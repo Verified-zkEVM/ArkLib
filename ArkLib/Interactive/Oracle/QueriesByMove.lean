@@ -63,7 +63,7 @@ namespace Interactive
 
 open Interaction
 
-open PFunctor FreeM Interaction.TwoParty.Lens OracleComp Oracle OracleSpec
+open PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec
 
 /-! ### Entries of the log -/
 
@@ -317,8 +317,7 @@ theorem concatQueries_publicQueries {ι : Type} {spec : OracleSpec ι} {protocol
 namespace OracleVerifier
 
 variable {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol : OracleProtocol}
-  {StmtOut : Path protocol → Type} {inputOracles : OracleBundle} {outputOracles : Path protocol →
-    OracleBundle}
+  {StmtOut : Type} {inputOracles : OracleBundle} {outputOracles : OracleBundle}
   {ProverOut : OracleTranscript protocol → Type}
 
 /-- The queries of a completed run by move: the entries of the prover and the sampler, and the full
@@ -334,7 +333,7 @@ structure QueriesByMove (V : OracleVerifier ambient protocol StmtIn StmtOut inpu
   /-- The decision's queries as the decision made them: its ambient queries and its queries to
   the input oracles and the oracle messages. -/
   decisionQueries : QueryLog
-    (ambient + (pathBundle inputOracles protocol (Generic.Transcript.path outcome.1)).spec)
+    (ambient + (pathBundle inputOracles protocol (toView protocol outcome.1).path).spec)
 
 namespace QueriesByMove
 
@@ -345,7 +344,7 @@ def toLog {V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outpu
   (⟨r.outcome, (concatQueries r.moves).fst, r.decisionQueries⟩ :
     (obs : Outcome oracleRoles protocol ProverOut (OracleVerifier.Output StmtOut outputOracles))
       × QueryLog ambient ×
-      QueryLog (ambient + (pathBundle inputOracles protocol (Generic.Transcript.path obs.1)).spec))
+      QueryLog (ambient + (pathBundle inputOracles protocol (toView protocol obs.1).path).spec))
 
 /-- The verifier's decision as an entry. Its partial transcript is the whole transcript of the
 run, and its querier is `decision`, which has the receiver role. -/
@@ -441,10 +440,10 @@ def runWithQueriesByMove (V : OracleVerifier ambient protocol StmtIn StmtOut inp
       (C := fun t => PartialTranscript oracleRoles t → PartialTranscript oracleRoles protocol)
       (@logMove _ full protocol) (@embedAfterMove protocol) id .counterpart
       (sampler oracleRoles protocol QueryImpl.challengeWithCoins))
-    (fun path view pathData => (simulateQ (QueryImpl.addLift
+    (fun view pathData => (simulateQ (QueryImpl.addLift
       (QueryImpl.verifierWithCoins : QueryImpl ambient (OracleComp full))
-      ((pathBundle inputOracles protocol path).answer pathData)).withLogging
-      (V.decide stmt path view).run).run)
+      ((pathBundle inputOracles protocol view.path).answer pathData)).withLogging
+      (V.verify stmt view).run).run)
 
 /-- Forgetting the entries gives the run with the queries of the interaction logged, followed by
 the decision with all its queries logged. -/
@@ -458,15 +457,15 @@ theorem runWithQueriesByMove_toLog (V : OracleVerifier ambient protocol StmtIn S
     (Interaction.TwoParty.Lens.run protocol
       (prover.simulate QueryImpl.proverWithCoins)
       (sampler oracleRoles protocol QueryImpl.challengeWithCoins))).run
-  let path := Generic.Transcript.path tr
   let view := toView protocol tr
-  let pathData : (pathBundle inputOracles protocol path).Data := (data, oracleMessages protocol tr)
-  let handler : QueryImpl (ambient + (pathBundle inputOracles protocol path).spec)
+  let pathData : (pathBundle inputOracles protocol view.path).Data :=
+    (data, viewMessages protocol tr)
+  let handler : QueryImpl (ambient + (pathBundle inputOracles protocol view.path).spec)
       (OracleComp full) := QueryImpl.addLift
     (QueryImpl.verifierWithCoins : QueryImpl ambient (OracleComp full))
-    ((pathBundle inputOracles protocol path).answer pathData)
-  let ⟨verdict, verifyLog⟩ ← (simulateQ handler.withLogging (V.decide stmt path view).run).run
-  pure ⟨⟨tr, out, verdict.map fun t => (t, (V.outputMap stmt path view).f pathData)⟩,
+    ((pathBundle inputOracles protocol view.path).answer pathData)
+  let ⟨verdict, verifyLog⟩ ← (simulateQ handler.withLogging (V.verify stmt view).run).run
+  pure ⟨⟨tr, out, verdict.map fun t => (t, (V.outputMap stmt view).f pathData)⟩,
     proveLog.publicQueries.fst, verifyLog⟩) := by
   simp only [runWithQueriesByMove, executeWith, Functor.map_map, _root_.map_bind, bind_map_left]
   have id_logging {α : Type} (p : OracleComp (unifSpec + (ambient + challengeSpec oracleRoles
@@ -483,8 +482,7 @@ theorem runWithQueriesByMove_toLog (V : OracleVerifier ambient protocol StmtIn S
 section AmbientQueriesByMove
 
 variable {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol : OracleProtocol}
-  {StmtOut : Path protocol → Type} {inputOracles : OracleBundle} {outputOracles : Path protocol →
-    OracleBundle}
+  {StmtOut : Type} {inputOracles : OracleBundle} {outputOracles : OracleBundle}
   {ProverOut : OracleTranscript protocol → Type}
 
 /-- The entries of the moves of a run, with their ambient queries and challenge draws, and the
@@ -570,11 +568,11 @@ def runWithAmbientQueriesByMove (V : OracleVerifier ambient protocol StmtIn Stmt
       (C := fun t => PartialTranscript oracleRoles t → PartialTranscript oracleRoles protocol)
       (@logMove _ full protocol) (@embedAfterMove protocol) id .counterpart
       (sampler oracleRoles protocol QueryImpl.challengeWithCoins))
-    (fun path view pathData => (simulateQ
-      (QueryImpl.addLift toFull.withLogging ((pathBundle inputOracles protocol path).answer
+    (fun view pathData => (simulateQ
+      (QueryImpl.addLift toFull.withLogging ((pathBundle inputOracles protocol view.path).answer
         pathData) :
         QueryImpl _ (WriterT (QueryLog ambient) (OracleComp full)))
-      (V.decide stmt path view).run).run)
+      (V.verify stmt view).run).run)
 
 /-- Forgetting the entries gives the run with the queries of the interaction logged, followed by
 the decision with its ambient queries logged. -/
@@ -589,15 +587,14 @@ theorem runWithAmbientQueriesByMove_toLog (V : OracleVerifier ambient protocol S
         (prover.simulate QueryImpl.proverWithCoins)
         (sampler oracleRoles protocol QueryImpl.challengeWithCoins))).run >>= fun x =>
       let tr := x.1.1
-      let path := Generic.Transcript.path tr
-      let pathData : (pathBundle inputOracles protocol path).Data := (data, oracleMessages protocol
-        tr)
+      let view := toView protocol tr
+      let pathData : (pathBundle inputOracles protocol view.path).Data :=
+        (data, viewMessages protocol tr)
       (simulateQ (QueryImpl.addLift toFull.withLogging
-          ((pathBundle inputOracles protocol path).answer pathData) :
+          ((pathBundle inputOracles protocol view.path).answer pathData) :
             QueryImpl _ (WriterT (QueryLog ambient) (OracleComp full)))
-        (V.decide stmt path (toView protocol tr)).run).run >>= fun y =>
-      pure (⟨tr, x.1.2.1, y.1.map fun t => (t, (V.outputMap stmt path (toView protocol tr)).f
-        pathData)⟩,
+        (V.verify stmt view).run).run >>= fun y =>
+      pure (⟨tr, x.1.2.1, y.1.map fun t => (t, (V.outputMap stmt view).f pathData)⟩,
         x.2.publicQueries.fst, y.2)) := by
   simp only [runWithAmbientQueriesByMove, executeWith, Functor.map_map,
     _root_.map_bind, bind_map_left]

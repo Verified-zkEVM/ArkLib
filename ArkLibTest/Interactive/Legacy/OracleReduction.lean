@@ -96,9 +96,9 @@ example : simulateQ ((pathBundle (family InStmt) _ msgChalPath).answer msgChalDa
 /-- The embedded oracle verifier reads the challenges from its view. -/
 example : viewChallenges (pSpec := msgChal) ⟨⟨⟩, ⟨(9 : Nat), ⟨⟩⟩⟩ ⟨1, rfl⟩ = (9 : Nat) := rfl
 
-example (stmt : Unit) (view : View (oracleProtocol msgChal) msgChalPath) :
-    (embedOracleVerifier sumVerifier).outputMap stmt msgChalPath view =
-      legacyOutputMap sumVerifier (viewChallenges view.val) msgChalPath := rfl
+example (stmt : Unit) (view : ViewTranscript (oracleProtocol msgChal)) :
+    (embedOracleVerifier sumVerifier).outputMap stmt view =
+      legacyOutputMap sumVerifier (viewChallenges view) view.path := rfl
 
 /-! ### A legacy output simulation as an oracle map -/
 

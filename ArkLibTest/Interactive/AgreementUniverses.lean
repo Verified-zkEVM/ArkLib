@@ -9,18 +9,18 @@ import ArkLib.Interactive.Legacy.OracleKnowledge
 /-! # Agreement clients
 
 Agreement transports runs and security statements between verifiers with the same decisions and
-outputs. Output families depend on the shape path, and knowledge witnesses depend on the statement
-and transcript. The security definitions take their data in `Type`, so every argument here does.
+outputs. Knowledge witnesses depend on the statement and transcript. The security definitions
+take their data in `Type`, so every argument here does.
 -/
 
-open PFunctor FreeM Interactive Interaction Interactive.OracleVerifier Interactive.Oracle OracleComp
+open PFunctor FreeM Interactive Interaction Interactive.OracleVerifier OracleComp
 
 namespace Interactive.AgreementUniversesTests
 
 variable {ι : Type} {StmtIn : Type} {I : Type}
   {ambient : OracleSpec ι} {protocol protocol' : OracleProtocol} {A : I → Type}
-  {StmtOut : Path protocol → Type} {O : ∀ i, OracleInterface (A i)}
-  {outputOracles : Path protocol → OracleBundle}
+  {StmtOut : Type} {O : ∀ i, OracleInterface (A i)}
+  {outputOracles : OracleBundle}
   {V V' : OracleVerifier ambient protocol StmtIn StmtOut (.ofIndexed A O) outputOracles}
 
 example (h : Agrees V V') (stmt : StmtIn) (data : ∀ i, A i)
@@ -30,8 +30,7 @@ example (h : Agrees V V') (stmt : StmtIn) (data : ∀ i, A i)
 
 example {σ : Type} [Nonempty σ] (h : Agrees V V') (impl : QueryImpl ambient (StateT σ ProbComp))
     (inputLanguage : Set (StmtIn × (∀ i, A i)))
-    (outputLanguage : (path : Path protocol) →
-      Set (OracleVerifier.Output StmtOut outputOracles path))
+    (outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles))
     (draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp)
     (ε : ChallengeNode oracleRoles protocol → ENNReal) :
     V.rbrSoundness impl inputLanguage outputLanguage draw ε ↔ V'.rbrSoundness impl inputLanguage
@@ -43,7 +42,7 @@ example {σ : Type} [Nonempty σ] {WitIn : (StmtIn × (∀ i, A i)) → Type}
     (h : Agrees V V') (impl : QueryImpl ambient (StateT σ ProbComp))
     (relIn : (stmt : StmtIn × (∀ i, A i)) → WitIn stmt → Prop)
     (relOut : (stmt : StmtIn × (∀ i, A i)) → (tr : OracleTranscript protocol) →
-      OracleVerifier.Output StmtOut outputOracles tr.path → W stmt tr → Prop)
+      OracleVerifier.Output StmtOut outputOracles → W stmt tr → Prop)
     (draw : PrefixDraw viewRoles ProbComp protocol) (ε : PrefixError oracleRoles protocol) :
     V.rbrKnowledgeSoundness impl relIn relOut draw ε ↔
       V'.rbrKnowledgeSoundness impl relIn relOut draw ε :=
@@ -78,15 +77,15 @@ variable {inputOracles : OracleBundle} {V V' : OracleVerifier ambient protocol S
 -- Agreement follows from equal decisions and outputs on every transcript.
 example
     (hd : ∀ (stmt : StmtIn) (tr : OracleTranscript protocol),
-      V.decide stmt _ (toView protocol tr) = V'.decide stmt _ (toView protocol tr))
+      V.verify stmt (toView protocol tr) = V'.verify stmt (toView protocol tr))
     (ho : ∀ (stmt : StmtIn) (data : inputOracles.Data) (tr : OracleTranscript protocol),
-      (V.outputMap stmt _ (toView protocol tr)).f (data, oracleMessages protocol tr) =
-        (V'.outputMap stmt _ (toView protocol tr)).f (data, oracleMessages protocol tr)) :
-    Agrees V V' := Agrees.of_decide_eq hd ho
+      (V.outputMap stmt (toView protocol tr)).f (data, viewMessages protocol tr) =
+        (V'.outputMap stmt (toView protocol tr)).f (data, viewMessages protocol tr)) :
+    Agrees V V' := Agrees.of_verify_eq hd ho
 
 #check OracleVerifier.outputMap_cast (StmtIn := StmtIn) (StmtOut := StmtOut) (ambient := ambient)
   (inputOracles := inputOracles) (outputOracles := outputOracles)
-#check OracleVerifier.simulateQ_decide_cast (StmtIn := StmtIn) (StmtOut := StmtOut)
+#check OracleVerifier.simulateQ_verify_cast (StmtIn := StmtIn) (StmtOut := StmtOut)
     (ambient := ambient)
   (inputOracles := inputOracles) (outputOracles := outputOracles)
 

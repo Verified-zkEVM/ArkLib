@@ -53,15 +53,14 @@ namespace Interactive
 
 open Interaction
 
-open PFunctor FreeM Interaction.TwoParty.Lens OracleComp Oracle OracleSpec
+open PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec
 
 namespace OracleVerifier
 
 section Execution
 
 variable {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol : OracleProtocol}
-  {StmtOut : Path protocol → Type} {inputOracles : OracleBundle} {outputOracles : Path protocol →
-    OracleBundle}
+  {StmtOut : Type} {inputOracles : OracleBundle} {outputOracles : OracleBundle}
   {ProverOut : OracleTranscript protocol → Type}
 
 /-- Run the prover setup `setup`, which computes a prover, and log its queries as an entry of its
@@ -104,8 +103,7 @@ end Execution
 section Logged
 
 variable {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol : OracleProtocol}
-  {StmtOut : Path protocol → Type} {inputOracles : OracleBundle} {outputOracles : Path protocol →
-    OracleBundle}
+  {StmtOut : Type} {inputOracles : OracleBundle} {outputOracles : OracleBundle}
   {ProverOut : OracleTranscript protocol → Type}
 
 /-- Forgetting the entries of `runWithQueriesByMove` gives `runWithLog`. -/
@@ -156,7 +154,7 @@ theorem toLog_runWithProverSetup
         (obs : Outcome oracleRoles protocol ProverOut (OracleVerifier.Output StmtOut
           outputOracles)) × QueryLog ambient ×
           QueryLog (ambient + (pathBundle inputOracles protocol
-            (Generic.Transcript.path obs.1)).spec)))
+            (toView protocol obs.1).path).spec)))
         <$> V.runWithLog stmt data prover) := by
   simp only [runWithProverSetup, _root_.map_bind, LawfulApplicative.map_pure]
   refine bind_congr fun r => ?_
@@ -202,8 +200,7 @@ end Logged
 section AmbientQueriesByMove
 
 variable {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol : OracleProtocol}
-  {StmtOut : Path protocol → Type} {inputOracles : OracleBundle} {outputOracles : Path protocol →
-    OracleBundle}
+  {StmtOut : Type} {inputOracles : OracleBundle} {outputOracles : OracleBundle}
   {ProverOut : OracleTranscript protocol → Type}
 
 /-- Forgetting the entries of `runWithAmbientQueriesByMove` gives `runWithAmbientLog`. -/

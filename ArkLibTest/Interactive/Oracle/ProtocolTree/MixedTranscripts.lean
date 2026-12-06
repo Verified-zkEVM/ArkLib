@@ -78,9 +78,9 @@ example : (oracleMessages mixedTree finPayload).1 = (2 : Fin 3) := rfl
 /-- The verifier view of the `true` branch erases the oracle message. Any two oracle messages
 therefore have the same view. -/
 example (x y : Fin 3) :
-    (toView mixedTree ⟨true, x, ⟨⟩⟩).val = (toView mixedTree ⟨true, y, ⟨⟩⟩).val := rfl
+    toView mixedTree ⟨true, x, ⟨⟩⟩ = toView mixedTree ⟨true, y, ⟨⟩⟩ := rfl
 
-example : (toView mixedTree finPayload).val = ⟨true, ⟨⟩, ⟨⟩⟩ := rfl
+example : toView mixedTree finPayload = ⟨true, ⟨⟩, ⟨⟩⟩ := rfl
 
 /-- The runtime transcript contains the public branch and the complete `Fin 3` oracle message. -/
 theorem finPayload_runtime : finPayload = ⟨true, (2 : Fin 3), ⟨⟩⟩ := rfl

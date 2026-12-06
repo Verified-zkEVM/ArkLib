@@ -19,10 +19,10 @@ The core's design principles stay as they are:
 
 | Legacy notion | Core counterpart | Shape |
 |---|---|---|
-| `Statement.Lens` | `StatementLens s OuterIn InnerIn OuterOut InnerOut` | `proj : OuterIn → InnerIn` and `lift : OuterIn → (p : Path s) → InnerOut p → OuterOut p` |
-| `Witness.Lens` | `WitnessLens l s projStmt OuterWit InnerWit OuterOut InnerOut` | `proj : (stmt : OuterIn) → OuterWit stmt → InnerWit (projStmt stmt)` and `lift : (stmt : OuterIn) → OuterWit stmt → (tr : Generic.Transcript l s) → InnerOut tr → OuterOut tr` |
-| `Context.Lens` | `ContextLens` | a statement lens `stmt` and a witness lens over `stmt.proj` |
-| `OracleStatement.ExecutableLens` | `OracleStatementLens` | a statement lens, `projOracle : OuterIn → OracleMap outerInputs innerInputs`, and `liftOracle : OuterIn → (p : Path s) → OracleMap (outerInputs.sum (outputs p)) (outerOutputs p)` |
+| `Statement.Lens` | `StatementLens s OuterIn InnerIn OuterOut InnerOut` | `proj : OuterIn → InnerIn` and `lift : OuterIn → Path s → InnerOut → OuterOut` |
+| `Witness.Lens` | `WitnessLens l s OuterIn OuterWit InnerWit OuterOut InnerOut` | `proj : OuterIn → OuterWit → InnerWit` and `lift : OuterIn → OuterWit → Generic.Transcript l s → InnerOut → OuterOut` |
+| `Context.Lens` | `ContextLens` | a statement lens `stmt` and a witness lens whose outputs are the pairs `OuterStmtOut × OuterWitOut` and `InnerStmtOut × InnerWitOut` |
+| `OracleStatement.ExecutableLens` | `OracleStatementLens` | a statement lens, `projOracle : OuterIn → OracleMap outerInputs innerInputs`, and `liftOracle : OuterIn → Path s → OracleMap (outerInputs.sum outputs) outerOutputs` |
 | `Witness.InvLens`, `Extractor.Lens` | `ExtractorLens` | a statement lens, `witOutProj` from outer to inner output witnesses, and `witInLift` from inner to outer input witnesses |
 
 Statements, witnesses, output families and oracle index families of every lens lie in `Type`,
@@ -32,19 +32,17 @@ provers do.
 
 Four differences from the legacy shapes follow from the core's types.
 
-1. **The statement lift is indexed by the shape path.** Core output statements have type
-   `StmtOut p`, which may depend on the public shape path `p` of the run. The lift therefore
-   takes the path. A verifier with one output type uses a constant family and ignores `p`.
-2. **The witness lens acts on the prover's output family.** A core prover returns
-   `Out tr`, a type indexed by the completed transcript, instead of a pair of output statement
-   and witness. The witness lens maps `InnerOut tr` to `OuterOut tr`. A legacy context lens
-   gives a core witness lens whose output family is the constant pair type
-   (`ContextLens.ofLegacy`).
-3. **Input witness types depend on the input statement.** A core reduction takes
-   `WitIn : StmtIn → Type`. The witness lens therefore takes the statement projection `projStmt`
-   as a parameter. It projects a witness for `stmt` to a witness for `projStmt stmt`. A context lens
-   uses its own statement projection, as `ExtractorLens.witInLift` does. A legacy context lens
-   gives constant witness families.
+1. **The statement lift takes the shape path.** Core output statement types are plain, but the
+   lift also receives the public shape path `p` of the run, so the outer output may depend on
+   it. A lift that does not need the path ignores `p`.
+2. **The witness lens maps the whole prover output.** An honest core prover returns a pair of
+   output statement and witness, `StmtOut × WitOut`. The witness lens maps the inner pair to the
+   outer pair, and its lift also receives the completed transcript. A legacy context lens gives a
+   core context lens with the same types (`ContextLens.ofLegacy`).
+3. **Witness types are plain.** A core reduction takes a plain input witness type `WitIn`, the
+   same for every input statement. A protocol whose witness depends on the statement tags the
+   witness with what it depends on, for example a sigma type. The witness lens therefore projects
+   an outer witness to an inner one without a statement projection.
 4. **Oracle lenses go through `OracleMap`.** The legacy executable lens has a materialization
    function and a query simulation for each direction, together with laws that they agree. An
    `OracleMap` is exactly such a pair with its law, so the core lens stores two oracle maps.
@@ -88,11 +86,11 @@ and the transfers built on it.
   law, and `OracleMap.withAmbient` already turns a map into a query router for decisions, as
   in oracle composition. The oracle lens reuses both.
 - **Output oracle maps that read the inner output statement.** The core's `outputMap` sees
-  the input statement, the path and the view, not the decision's result, because a decision
+  the input statement and the view transcript, not the decision's result, because a decision
   may query ambient oracles that a pure map cannot. The lifted output map keeps this
   restriction. A lift that needs the inner output statement must recompute it. For composition,
   `OracleVerifier.OutputCompatibility` recomputes the intermediate statement from the input
-  statement, the path and the view. The lens receives only the outer input statement and the
+  statement and the view. The lens receives only the outer input statement and the
   shape path, not the view, so it can recompute only values that those two determine. A value
   that depends on a challenge must be carried in the inner output oracle data (see
   [What the oracle lens sees](#what-the-oracle-lens-sees)).
@@ -106,9 +104,11 @@ and the transfers built on it.
 - `Verifier.liftContext lens V` decides with `V` on `lens.proj stmt` and maps an accepted
   inner statement through `lens.lift stmt p`. It makes no other query.
 - `Generic.ProverStrategy.liftContext proj wit P stmt w` runs `P (proj stmt) (wit.proj stmt w)` and
-  maps its output through `wit.lift stmt w tr`. It takes only the statement projection, not a whole
-  statement lens, because the prover never sees output statements. It is a `Strategy.mapOutput`, so
-  every node slot is the inner prover's slot.
+  maps its output pair `(stmtOut, witOut)` through `wit.lift stmt w tr`. The prover's own output
+  statement is part of that pair and is lifted by the witness lens. The statement lens's `lift`
+  maps only the statement the verifier accepts, so the prover takes only the statement
+  projection, not a whole statement lens. It is a `Strategy.mapOutput`, so every node slot is the
+  inner prover's slot.
 - `Reduction.liftContext` pairs the two.
 - `OracleVerifier.liftContext lens V` runs the inner decision with its bundle queries routed
   through `(lens.projOracle stmt).par (OracleMap.id messages)` and maps an accepted inner
@@ -187,8 +187,10 @@ Both round-by-round transfers keep the inner draw and the inner error unchanged.
 ## Legacy correspondence
 
 `ArkLib/Interactive/Legacy/LiftContext.lean` relates the two layers for plain reductions.
-`StatementLens.ofLegacy` and `ContextLens.ofLegacy` turn legacy lenses into core lenses with
-constant output families. Then:
+`StatementLens.ofLegacy` turns a legacy statement lens into a core statement lens between the
+same plain statement types. `ContextLens.ofLegacy` turns a legacy context lens into a core
+context lens. Its witness lens maps the prover's output pair of output statement and witness
+with the legacy lens's `lift`. Then:
 
 - `Legacy.embedVerifier_liftContext`: embedding a legacy verifier lifted along a legacy
   statement lens gives the core lift of the embedded verifier.

@@ -38,21 +38,19 @@ claim in its output relation.
 namespace Sumcheck
 open scoped ENNReal NNReal
 open Polynomial MvPolynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens
-  Interactive.Oracle OracleComp OracleSpec
+  OracleComp OracleSpec
 
 variable {R : Type} [CommSemiring R] [DecidableEq R] {deg n d : ℕ} (D : Fin d → R)
 
 /-- The indexed relation at any starting round, with the original polynomial as oracle data. -/
-def intervalInputRelation (i : Fin (n + 1)) : Relation
-    (RoundStatement R n i × (∀ j, PolynomialData R n deg j)) where
-  Witness _ := Unit
-  rel stmt _ := indexedRelation D i stmt.1 (stmt.2 ())
+def intervalInputRelation (i : Fin (n + 1)) :
+    Set ((RoundStatement R n i × (∀ j, PolynomialData R n deg j)) × Unit) :=
+  {x | indexedRelation D i x.1.1 (x.1.2 ())}
 
 /-- The endpoint relation, with the same polynomial retained as output oracle data. -/
-def intervalOutputRelation (stop : Fin (n + 1)) (count : ℕ) (_ : Path (protocol R deg count)) :
-    Relation (RoundStatement R n stop × (∀ j, PolynomialData R n deg j)) where
-  Witness _ := Unit
-  rel stmt _ := indexedRelation D stop stmt.1 (stmt.2 ())
+def intervalOutputRelation (stop : Fin (n + 1)) :
+    Set ((RoundStatement R n stop × (∀ j, PolynomialData R n deg j)) × Unit) :=
+  {x | indexedRelation D stop x.1.1 (x.1.2 ())}
 
 /-- A valid accepting decision returns a true endpoint claim of the actual transcript. -/
 theorem interval_validAcceptance {ι σ : Type} {ambient : OracleSpec ι}
@@ -61,12 +59,10 @@ theorem interval_validAcceptance {ι σ : Type} {ambient : OracleSpec ι}
     (stmt : RoundStatement R n ⟨start, by omega⟩ × (∀ i, PolynomialData R n deg i))
     (tr : OracleTranscript (protocol R deg count)) :
     (intervalVerifier R deg n D ambient start count bound).validAcceptance impl stmt tr
-        ((intervalOutputRelation D ⟨count + start, by omega⟩ count tr.path).language) →
+        ((intervalOutputRelation D ⟨count + start, by omega⟩).language) →
       ∃ t, intervalVerdict D count (intervalInitial start count bound stmt.1) tr = some t ∧
         indexedRelation D _ t (stmt.2 ()) := by
-  unfold OracleVerifier.validAcceptance
-  dsimp only
-  rw [simulateQ_intervalVerifier_decide]
+  rw [OracleVerifier.validAcceptance_iff_verify, simulateQ_intervalVerifier_verify]
   intro h
   obtain ⟨state, hs⟩ := h
   classical
@@ -75,7 +71,8 @@ theorem interval_validAcceptance {ι σ : Type} {ambient : OracleSpec ι}
   simp only [StateT.run'_eq, StateT.run_pure, LawfulApplicative.map_pure, evalDist_pure] at hs
   rw [MeasureTheory.Measure.dirac_apply, Set.indicator_of_notMem] at hs
   · exact (lt_irrefl 0) hs
-  · rintro ⟨t, ht, _, hrel⟩
+  · rintro ⟨t, ht, hmem⟩
+    obtain ⟨_, hrel⟩ := (Set.mem_language_iff _ _).mp hmem
     exact hf ⟨t, ht, hrel⟩
 
 /-- The suffix state follows the parent's interaction-layer indexed remaining-sum invariant. -/
@@ -88,12 +85,12 @@ noncomputable def intervalStateFunction {ι σ : Type} {ambient : OracleSpec ι}
       (fun stmt tr =>
         (intervalVerifier R deg (count + start) D ambient start count (by omega)).validAcceptance
           impl stmt tr
-        ((intervalOutputRelation D (Fin.last (count + start)) count tr.path).language)) where
+        ((intervalOutputRelation D (Fin.last (count + start))).language)) where
   toFun sp history stmt := foldPrefix (indexedGood D (stmt.2 ())) (fun _ => indexedNext D)
     count (some (intervalInitial start count (by omega) stmt.1 :
       IndexedClaim R (count + start) count)) sp history
   emptyTranscript stmt h := by
-    refine ⟨(), ?_⟩
+    refine (Set.mem_language_iff _ _).mpr ⟨(), ?_⟩
     change indexedRelation D _ stmt.1 (stmt.2 ())
     cases count with
     | zero => simpa [foldPrefix, indexedGood, intervalInitial] using h
@@ -114,11 +111,12 @@ theorem intervalVerifier_rbrSoundness [IsDomain R] [Fintype R] [SampleableType R
     (start count : ℕ) (finish : start + count = n) :
     (intervalVerifier R deg n D ambient start count finish.le).rbrSoundness impl
       (intervalInputRelation D ⟨start, by omega⟩).language
-      (Relation.Family.language (intervalOutputRelation D ⟨count + start, by omega⟩ count))
+      (intervalOutputRelation D ⟨count + start, by omega⟩).language
       (indexedDraw (R := R) (deg := deg) count)
       (fun _ => (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) := by
   have hn : n = count + start := by omega
   subst hn
+  rw [OracleVerifier.rbrSoundness_iff]
   refine ⟨intervalStateFunction D start count impl, fun stmt _ a rest sp h history => ?_⟩
   exact foldPrefix_indexed_flip_le D (stmt.2 ()) count _ sp h history
 
@@ -129,7 +127,7 @@ theorem intervalVerifier_soundness [IsDomain R] [Fintype R] [SampleableType R]
     (intervalVerifier R deg n D ambient start count finish.le).soundness
       (world.prod (.ofStateless (indexedDraw (R := R) (deg := deg) count)))
       (intervalInputRelation D ⟨start, by omega⟩).language
-      (Relation.Family.language (intervalOutputRelation D ⟨count + start, by omega⟩ count))
+      (intervalOutputRelation D ⟨count + start, by omega⟩).language
       ((count : ℝ≥0∞) * (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) := by
   let : Nonempty world.State := ⟨Classical.choose (OracleComp.support_nonempty world.init)⟩
   simpa only [nsmul_eq_mul] using
@@ -144,7 +142,7 @@ theorem intervalVerifier_soundness_list [IsDomain R] [Fintype R] [SampleableType
     (intervalVerifier R deg n domain.get ambient start count finish.le).soundness (world.prod
       (.ofStateless (indexedDraw (R := R) (deg := deg) count)))
       (intervalInputRelation domain.get ⟨start, by omega⟩).language
-      (Relation.Family.language (intervalOutputRelation domain.get ⟨count + start, by omega⟩ count))
+      (intervalOutputRelation domain.get ⟨count + start, by omega⟩).language
       ((count : ℝ≥0∞) * (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) :=
   intervalVerifier_soundness domain.get ambient world start count finish
 
@@ -156,8 +154,7 @@ theorem intervalVerifier_soundness_injective [IsDomain R] [Fintype R] [Sampleabl
     (intervalVerifier R deg n (⇑embedding) ambient start count finish.le).soundness (world.prod
       (.ofStateless (indexedDraw (R := R) (deg := deg) count)))
       (intervalInputRelation (⇑embedding) ⟨start, by omega⟩).language
-      (Relation.Family.language
-        (intervalOutputRelation (⇑embedding) ⟨count + start, by omega⟩ count))
+      (intervalOutputRelation (⇑embedding) ⟨count + start, by omega⟩).language
       ((count : ℝ≥0∞) * (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) :=
   intervalVerifier_soundness (⇑embedding) ambient world start count finish
 

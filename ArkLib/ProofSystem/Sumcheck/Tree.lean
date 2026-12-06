@@ -97,7 +97,7 @@ instance (R : Type) [CommSemiring R] [SampleableType R] (deg k : ℕ) :
 end Uniform
 
 variable (R deg)
-open OracleComp OracleSpec Interactive.Oracle
+open OracleComp OracleSpec
 
 /-- Lift the round-message queries into the queries of the final decision: the ambient oracle
 and the path's oracle bundle. This is the path lift `pathLift` with the input polynomial family.

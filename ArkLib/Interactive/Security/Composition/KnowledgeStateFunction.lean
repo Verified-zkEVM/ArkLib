@@ -38,7 +38,7 @@ map extracts.
   that the composed function is locally bounded by these combined errors.
 
 An oracle verifier's draws read only its view. `combineViewPrefixDraw` combines draws over
-`viewRoles` and chooses the suffix draw from the shape path and the first stage's view.
+`viewRoles` and chooses the suffix draw from the view transcript of the first stage.
 `ofView_combineViewPrefixDraw` relates it to `combinePrefixDraw`, and
 `appendViewPrefixSampler_eq_combineViewPrefixDraw` identifies the appended sampler.
 
@@ -54,7 +54,7 @@ namespace Interactive
 
 open Interaction
 
-open PFunctor FreeM Interaction.TwoParty.Lens OracleComp Oracle MeasureTheory
+open PFunctor FreeM Interaction.TwoParty.Lens OracleComp MeasureTheory
 open scoped ENNReal
 
 variable {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly0)
@@ -169,25 +169,24 @@ theorem combinePrefixError_ofNodes
 section View
 
 
-/-- Combine view draws for an oracle verifier. The suffix draw is chosen from the shape path and
-the verifier's view of the first stage, so oracle messages of the first stage cannot select it. -/
+/-- Combine view draws for an oracle verifier. The suffix draw is chosen from the verifier's view
+transcript of the first stage, so oracle messages of the first stage cannot select it. -/
 def combineViewPrefixDraw {m : Type → Type v} (protocol₁ : OracleProtocol)
     (protocol₂ : Path protocol₁ → OracleProtocol) (draw₁ : PrefixDraw viewRoles m protocol₁)
-    (draw₂ : (path : Path protocol₁) → View protocol₁ path → PrefixDraw viewRoles m
-      (protocol₂ path)) :
+    (draw₂ : (view₁ : ViewTranscript protocol₁) → PrefixDraw viewRoles m (protocol₂ view₁.path)) :
     PrefixDraw viewRoles m (protocol₁.append protocol₂) :=
-  combinePrefixDraw viewRoles protocol₁ protocol₂ draw₁ (fun tr => draw₂ tr.path ⟨tr, rfl⟩)
+  combinePrefixDraw viewRoles protocol₁ protocol₂ draw₁ draw₂
 
 /-- Reading a combined view draw through the view is the full-prefix combination of the view
-draws, with the suffix draw chosen from the first stage's view. -/
+draws, with the suffix draw chosen from the view of the first stage (`atView`). -/
 theorem ofView_combineViewPrefixDraw {m : Type → Type v} (protocol₁ : OracleProtocol)
     (protocol₂ : Path protocol₁ → OracleProtocol) (draw₁ : PrefixDraw viewRoles m protocol₁)
-    (draw₂ : (path' : Path protocol₁) → View protocol₁ path' → PrefixDraw viewRoles m
-      (protocol₂ path')) :
+    (draw₂ : (view₁ : ViewTranscript protocol₁) → PrefixDraw viewRoles m (protocol₂ view₁.path)) :
     (PrefixDraw.ofView (combineViewPrefixDraw protocol₁ protocol₂ draw₁ draw₂) :
       PrefixDraw oracleRoles m (protocol₁.append protocol₂)) =
       (fun {a next} => combinePrefixDraw oracleRoles protocol₁ protocol₂ (PrefixDraw.ofView draw₁)
-        (fun tr₁ => PrefixDraw.ofView (draw₂ tr₁.path (toView protocol₁ tr₁)))
+        (fun tr₁ => PrefixDraw.ofView
+          (atView protocol₁ (F := fun path => PrefixDraw viewRoles m (protocol₂ path)) draw₂ tr₁))
         (a := a) (next := next)) := by
   induction protocol₁ using FreeM.rec with
   | pure _ => rfl
@@ -197,33 +196,38 @@ theorem ofView_combineViewPrefixDraw {m : Type → Type v} (protocol₁ : Oracle
     | root => rfl
     | down b tail =>
       rcases history with ⟨⟨x, rfl⟩, history⟩
-      have key := congrArg (fun d : PrefixDraw oracleRoles m _ => d tail h history)
-        (ih (oracleRoles.toFunB a x) (fun path' => protocol₂ ⟨oracleRoles.toFunB a x, path'⟩)
-          (fun pathPrefix h history => draw₁ (.down (oracleRoles.toFunB a x) pathPrefix) h
-            ⟨⟨eraseOracle.map a x, eraseOracle.branch a x⟩, history⟩)
-          (fun path' v => draw₂ ⟨oracleRoles.toFunB a x, path'⟩
-            ⟨⟨eraseOracle.map a x, (congrArg (fun b => ViewTranscript (next b))
-              (eraseOracle.branch a x)).mpr v.1⟩, by
-                obtain ⟨tr, rfl⟩ := v
-                cases a <;> rfl⟩))
-      cases a <;> exact key
+      cases a with
+      | message X =>
+        exact congrArg (fun d : PrefixDraw oracleRoles m _ => d tail h history)
+          (ih x (fun path' => protocol₂ ⟨x, path'⟩)
+            (fun pathPrefix h history => draw₁ (.down x pathPrefix) h ⟨⟨x, rfl⟩, history⟩)
+            (fun view => draw₂ ⟨x, view⟩))
+      | challenge C =>
+        exact congrArg (fun d : PrefixDraw oracleRoles m _ => d tail h history)
+          (ih ⟨⟩ (fun path' => protocol₂ ⟨⟨⟩, path'⟩)
+            (fun pathPrefix h history => draw₁ (.down ⟨⟩ pathPrefix) h ⟨⟨x, rfl⟩, history⟩)
+            (fun view => draw₂ ⟨x, view⟩))
+      | oracle X I =>
+        exact congrArg (fun d : PrefixDraw oracleRoles m _ => d tail h history)
+          (ih ⟨⟩ (fun path' => protocol₂ ⟨⟨⟩, path'⟩)
+            (fun pathPrefix h history => draw₁ (.down ⟨⟩ pathPrefix) h ⟨⟨⟨⟩, rfl⟩, history⟩)
+            (fun view => draw₂ ⟨⟨⟩, view⟩))
 
 /-- Append oracle-verifier samplers. Each stage draws from the verifier's view, and the suffix
-sampler is chosen from the shape path and the first stage's view. -/
+sampler is chosen from the view of the first stage. -/
 def appendViewPrefixSampler {m : Type → Type} [Monad m] (protocol₁ : OracleProtocol)
     (protocol₂ : Path protocol₁ → OracleProtocol) (draw₁ : PrefixDraw viewRoles m protocol₁)
-    (draw₂ : (path : Path protocol₁) → View protocol₁ path → PrefixDraw viewRoles m
-      (protocol₂ path)) :
+    (draw₂ : (view₁ : ViewTranscript protocol₁) → PrefixDraw viewRoles m (protocol₂ view₁.path)) :
     Counterpart oracleRoles m (protocol₁.append protocol₂) (fun _ => Unit) :=
   appendPrefixSampler oracleRoles protocol₁ protocol₂ (PrefixDraw.ofView draw₁)
-    (fun tr₁ => PrefixDraw.ofView (draw₂ tr₁.path (toView protocol₁ tr₁)))
+    (fun tr₁ => PrefixDraw.ofView
+      (atView protocol₁ (F := fun path => PrefixDraw viewRoles m (protocol₂ path)) draw₂ tr₁))
 
 /-- Appending view samplers is sampling with the combined view draw read through the view. -/
 theorem appendViewPrefixSampler_eq_combineViewPrefixDraw {m : Type → Type} [Monad m]
     [LawfulMonad m] (protocol₁ : OracleProtocol) (protocol₂ : Path protocol₁ → OracleProtocol)
     (draw₁ : PrefixDraw viewRoles m protocol₁)
-    (draw₂ : (path : Path protocol₁) → View protocol₁ path → PrefixDraw viewRoles m
-      (protocol₂ path)) :
+    (draw₂ : (view₁ : ViewTranscript protocol₁) → PrefixDraw viewRoles m (protocol₂ view₁.path)) :
     appendViewPrefixSampler protocol₁ protocol₂ draw₁ draw₂ =
       prefixSampler oracleRoles (protocol₁.append protocol₂)
         (PrefixDraw.ofView (combineViewPrefixDraw protocol₁ protocol₂ draw₁ draw₂)) := by

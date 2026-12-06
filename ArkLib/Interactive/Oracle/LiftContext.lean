@@ -53,7 +53,7 @@ oracle data. A lifted run is the inner run with its output lifted along it
 
 ## Main statements
 
-* `OracleVerifier.liftContext_decideWith`, `OracleVerifier.liftContext_run`: the lifted decision
+* `OracleVerifier.liftContext_verifyWith`, `OracleVerifier.liftContext_run`: the lifted decision
   and the lifted run are the inner ones on the projected input, with the output lifted.
 * `OracleVerifier.validAcceptance_liftContext`: the lifted decision accepts an output in an
   event exactly when the inner decision accepts an output whose lift is in the event.
@@ -69,7 +69,7 @@ namespace Interactive
 
 open Interaction
 
-open PFunctor FreeM Interaction.TwoParty.Lens OracleComp Oracle
+open PFunctor FreeM Interaction.TwoParty.Lens OracleComp
 open scoped ENNReal
 
 /-! ### Oracle statement lenses -/
@@ -100,10 +100,10 @@ challenges. A lifted output oracle can therefore depend on a challenge through t
 oracle data (`OracleVerifier.outputMap` receives the view) or through a public message in the
 path. -/
 structure OracleStatementLens (protocol : OracleProtocol) (OuterIn : Type)
-    (InnerIn : Type) (OuterOut InnerOut : Path protocol → Type)
+    (InnerIn : Type) (OuterOut InnerOut : Type)
     (inputsO : OracleBundle) (inputsI : OracleBundle)
-    (outputsO : Path protocol → OracleBundle)
-    (outputsI : Path protocol → OracleBundle) where
+    (outputsO : OracleBundle)
+    (outputsI : OracleBundle) where
   /-- The statement part. -/
   stmt : StatementLens protocol OuterIn InnerIn OuterOut InnerOut
   /-- Inner input oracles, answered from outer input oracles. -/
@@ -112,15 +112,15 @@ structure OracleStatementLens (protocol : OracleProtocol) (OuterIn : Type)
   receives the outer input statement and the shape path, not the verifier's view. It sees no
   challenge value directly, but the public messages in the path may depend on challenges. -/
   liftOracle : OuterIn → (path : Path protocol) →
-    OracleMap (inputsO.sum (outputsI path)) (outputsO path)
+    OracleMap (inputsO.sum outputsI) outputsO
 
 namespace OracleStatementLens
 
 variable {protocol : OracleProtocol} {OuterIn : Type} {InnerIn : Type}
-  {OuterOut InnerOut : Path protocol → Type}
+  {OuterOut InnerOut : Type}
   {inputsO : OracleBundle} {inputsI : OracleBundle}
-  {outputsO : Path protocol → OracleBundle}
-  {outputsI : Path protocol → OracleBundle}
+  {outputsO : OracleBundle}
+  {outputsI : OracleBundle}
 
 /-- The statement lens on statements paired with their oracle data. It projects the statement with
 `stmt.proj` and the data with the input map, and it lifts the output statement with `stmt.lift`
@@ -164,11 +164,11 @@ def toExtractorLens
 ones with the oracle map `virt`, which may depend on the outer statement. Its output oracles are
 the outer input oracles, and its output statement pairs the outer input statement with the inner
 output statement. -/
-def virtual {protocol : OracleProtocol} {StmtIn Si : Type} {StmtOut : Path protocol → Type}
-    {Bo Bi : OracleBundle} {outsI : Path protocol → OracleBundle} (proj : StmtIn → Si)
+def virtual {protocol : OracleProtocol} {StmtIn Si : Type} {StmtOut : Type}
+    {Bo Bi : OracleBundle} {outsI : OracleBundle} (proj : StmtIn → Si)
     (virt : StmtIn → OracleMap Bo Bi) :
-    OracleStatementLens protocol StmtIn Si (fun path => StmtIn × StmtOut path) StmtOut Bo Bi
-      (fun _ => Bo) outsI where
+    OracleStatementLens protocol StmtIn Si (StmtIn × StmtOut) StmtOut Bo Bi
+      Bo outsI where
   stmt := ⟨proj, fun x _ t => (x, t)⟩
   projOracle := virt
   liftOracle _ _ := OracleMap.fst _ _
@@ -183,10 +183,10 @@ section Lift
 
 variable {ι : Type} {ambient : OracleSpec.{0, 0} ι}
   {protocol : OracleProtocol} {OuterIn : Type} {InnerIn : Type}
-  {OuterOut InnerOut : Path protocol → Type}
+  {OuterOut InnerOut : Type}
   {inputsO : OracleBundle} {inputsI : OracleBundle}
-  {outputsO : Path protocol → OracleBundle}
-  {outputsI : Path protocol → OracleBundle}
+  {outputsO : OracleBundle}
+  {outputsI : OracleBundle}
 
 /-- The oracle verifier `V`, lifted along `lens`. The lifted decision runs the decision of `V` on
 the projected statement, answers its queries to the inner input oracles through the lens's input
@@ -198,27 +198,26 @@ def liftContext
       outputsI)
     (V : OracleVerifier ambient protocol InnerIn InnerOut inputsI outputsI) :
     OracleVerifier ambient protocol OuterIn OuterOut inputsO outputsO where
-  decide stmt path v := lens.stmt.lift stmt path <$> OptionT.mk
-    (simulateQ ((lens.inputRoute stmt path).withAmbient ambient)
-      (V.decide (lens.stmt.proj stmt) path v).run)
-  outputMap stmt path v := (lens.liftOracle stmt path).comp
+  verify stmt v := lens.stmt.lift stmt v.path <$> OptionT.mk
+    (simulateQ ((lens.inputRoute stmt v.path).withAmbient ambient)
+      (V.verify (lens.stmt.proj stmt) v).run)
+  outputMap stmt v := (lens.liftOracle stmt v.path).comp
     ((OracleMap.fst inputsO _).pair
-      ((V.outputMap (lens.stmt.proj stmt) path v).comp (lens.inputRoute stmt path)))
+      ((V.outputMap (lens.stmt.proj stmt) v).comp (lens.inputRoute stmt v.path)))
 
 /-- With its oracle queries answered from `data`, the lifted decision is the decision of `V` on the
-inner data `(lens.inputRoute stmt path).f data`, with an accepted statement lifted. -/
-theorem liftContext_decideWith
+inner data `(lens.inputRoute stmt v.path).f data`, with an accepted statement lifted. -/
+theorem liftContext_verifyWith
     (lens : OracleStatementLens protocol OuterIn InnerIn OuterOut InnerOut inputsO inputsI outputsO
       outputsI)
     (V : OracleVerifier ambient protocol InnerIn InnerOut inputsI outputsI) (stmt : OuterIn)
-    (path : Path protocol) (v : View protocol path) (data : (pathBundle inputsO protocol
-      path).Data) :
-    (V.liftContext lens).decideWith stmt path v data =
-      Option.map (lens.stmt.lift stmt path) <$>
-        V.decideWith (lens.stmt.proj stmt) path v ((lens.inputRoute stmt path).f data) := by
-  simp only [decideWith, liftContext, OptionT.run_map, OptionT.run_mk, simulateQ_map]
+    (v : ViewTranscript protocol) (data : (pathBundle inputsO protocol v.path).Data) :
+    (V.liftContext lens).verifyWith stmt v data =
+      Option.map (lens.stmt.lift stmt v.path) <$>
+        V.verifyWith (lens.stmt.proj stmt) v ((lens.inputRoute stmt v.path).f data) := by
+  simp only [verifyWith, liftContext, OptionT.run_map, OptionT.run_mk, simulateQ_map]
   congr 1
-  exact OracleMap.simulate_withAmbient (lens.inputRoute stmt path) data _
+  exact OracleMap.simulate_withAmbient (lens.inputRoute stmt v.path) data _
 
 /-- The lifted output data is the lens's output map applied to the outer input data and to the
 output data of `V` on the inner data. -/
@@ -226,24 +225,23 @@ theorem liftContext_outputMap_f
     (lens : OracleStatementLens protocol OuterIn InnerIn OuterOut InnerOut inputsO inputsI outputsO
       outputsI)
     (V : OracleVerifier ambient protocol InnerIn InnerOut inputsI outputsI) (stmt : OuterIn)
-    (path' : Path protocol) (v : View protocol path') (data : (pathBundle inputsO protocol
-      path').Data) :
-    ((V.liftContext lens).outputMap stmt path' v).f data =
-      (lens.liftOracle stmt path').f
-        (data.1, (V.outputMap (lens.stmt.proj stmt) path' v).f ((lens.inputRoute stmt path').f
+    (v : ViewTranscript protocol) (data : (pathBundle inputsO protocol v.path).Data) :
+    ((V.liftContext lens).outputMap stmt v).f data =
+      (lens.liftOracle stmt v.path).f
+        (data.1, (V.outputMap (lens.stmt.proj stmt) v).f ((lens.inputRoute stmt v.path).f
           data)) :=
   rfl
 
 /-- An inner output, with its output data, is compatible with an inner input and its data at a
-path when the decision can return the statement on some view and oracle messages of that path,
-and the data is the output map's value there. -/
+path when the decision can return the statement on some view transcript with that path and some
+oracle messages along it, and the data is the output map's value there. -/
 def Compatible (V : OracleVerifier ambient protocol InnerIn InnerOut inputsI outputsI)
-    (stmt : InnerIn × inputsI.Data) (path : Path protocol) (t : OracleVerifier.Output InnerOut
-      outputsI path) :
-    Prop :=
-  ∃ (v : View protocol path) (msgs : (oracleMessageBundle protocol path).Data),
-    some t.1 ∈ support (V.decideWith stmt.1 path v (stmt.2, msgs)) ∧
-      t.2 = (V.outputMap stmt.1 path v).f (stmt.2, msgs)
+    (stmt : InnerIn × inputsI.Data) (path : Path protocol)
+    (t : OracleVerifier.Output InnerOut outputsI) : Prop :=
+  ∃ v : ViewTranscript protocol, v.path = path ∧
+    ∃ msgs : (oracleMessageBundle protocol v.path).Data,
+      some t.1 ∈ support (V.verifyWith stmt.1 v (stmt.2, msgs)) ∧
+        t.2 = (V.outputMap stmt.1 v).f (stmt.2, msgs)
 
 end Lift
 
@@ -253,10 +251,10 @@ section Run
 
 variable {ι : Type} {ambient : OracleSpec.{0, 0} ι}
   {protocol : OracleProtocol} {OuterIn : Type} {InnerIn : Type}
-  {OuterOut InnerOut : Path protocol → Type}
+  {OuterOut InnerOut : Type}
   {inputsO : OracleBundle} {inputsI : OracleBundle}
-  {outputsO : Path protocol → OracleBundle}
-  {outputsI : Path protocol → OracleBundle}
+  {outputsO : OracleBundle}
+  {outputsI : OracleBundle}
   {ProverOut : OracleTranscript protocol → Type}
 
 /-- The run of a lifted oracle verifier against any prover is the run of `V` on the projected
@@ -270,13 +268,17 @@ theorem liftContext_run
       (fun obs => ⟨obs.1, obs.2.1,
           obs.2.2.map (lens.toStatementLens.lift (stmt, data) obs.1.path)⟩) <$>
         V.run (lens.stmt.proj stmt) ((lens.projOracle stmt).f data) prover := by
-  rw [run_eq_decideWith, run_eq_decideWith]
-  simp only [liftContext_decideWith, simulateQ_map]
+  rw [run_eq_verifyWith, run_eq_verifyWith]
+  simp only [liftContext_verifyWith, simulateQ_map]
   simp only [map_eq_bind_pure_comp, bind_assoc]
   refine bind_congr fun r => ?_
   obtain ⟨tr, out, ⟨⟩⟩ := r
   refine bind_congr fun o => ?_
-  cases o <;> rfl
+  cases o with
+  | none => rfl
+  | some t =>
+    simp only [Function.comp_apply, Option.map_some, liftContext_outputMap_f, toView_path]
+    rfl
 
 /-- Running against a prover with a mapped output maps the prover output of the outcome. -/
 theorem run_mapOutput (V : OracleVerifier ambient protocol InnerIn InnerOut inputsI outputsI)
@@ -284,7 +286,7 @@ theorem run_mapOutput (V : OracleVerifier ambient protocol InnerIn InnerOut inpu
     (f : ∀ tr, A tr → B tr) (prover : OracleProverStrategy ambient protocol A) :
     V.run stmt data (Strategy.mapOutput f prover) =
       (fun obs => ⟨obs.1, f obs.1 obs.2.1, obs.2.2⟩) <$> V.run stmt data prover := by
-  rw [run_eq_decideWith, run_eq_decideWith, Generic.ProverStrategy.simulate_mapOutput,
+  rw [run_eq_verifyWith, run_eq_verifyWith, Generic.ProverStrategy.simulate_mapOutput,
     run_mapOutput_focal]
   simp only [map_eq_bind_pure_comp, bind_assoc]
   refine bind_congr fun r => ?_
@@ -298,13 +300,14 @@ theorem compatible_of_mem_support_run
     (data : inputsI.Data) (prover : OracleProverStrategy ambient protocol ProverOut)
     {obs : Outcome oracleRoles protocol ProverOut (OracleVerifier.Output InnerOut outputsI)}
     (h : obs ∈ support (V.run stmt data prover))
-    {t : OracleVerifier.Output InnerOut outputsI obs.1.path}
+    {t : OracleVerifier.Output InnerOut outputsI}
     (ht : obs.2.2 = some t) : V.Compatible (stmt, data) obs.1.path t := by
-  rw [run_eq_decideWith] at h
+  rw [run_eq_verifyWith] at h
   simp only [mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at h
   obtain ⟨⟨tr, out, ⟨⟩⟩, -, verdict, hv, rfl⟩ := h
   obtain ⟨t', rfl, rfl⟩ := Option.map_eq_some_iff.mp ht
-  exact ⟨toView protocol tr, oracleMessages protocol tr, support_simulateQ_subset _ _ hv, rfl⟩
+  exact ⟨toView protocol tr, toView_path protocol tr, viewMessages protocol tr,
+    support_simulateQ_subset _ _ hv, rfl⟩
 
 end Run
 
@@ -313,10 +316,10 @@ end Run
 section Security
 
 variable {ι σ : Type} {ambient : OracleSpec ι} {protocol : OracleProtocol}
-  {OuterIn : Type} {InnerIn : Type} {OuterOut InnerOut : Path protocol → Type}
+  {OuterIn : Type} {InnerIn : Type} {OuterOut InnerOut : Type}
   {inputsO : OracleBundle} {inputsI : OracleBundle}
-  {outputsO : Path protocol → OracleBundle}
-  {outputsI : Path protocol → OracleBundle}
+  {outputsO : OracleBundle}
+  {outputsI : OracleBundle}
 
 /-- Every statement that the decision can accept on a transcript, with its ambient queries
 answered by a stateful handler, is compatible with the input, together with the output data on
@@ -324,14 +327,14 @@ that transcript. -/
 theorem compatible_of_mem_support_simulateQ
     (V : OracleVerifier ambient protocol InnerIn InnerOut inputsI outputsI)
     (impl : QueryImpl ambient (StateT σ ProbComp)) (stmt : InnerIn × inputsI.Data)
-    (tr : OracleTranscript protocol) {state final : σ} {t : InnerOut tr.path}
-    (h : (some t, final) ∈ support ((simulateQ impl (V.decideWith stmt.1 tr.path
-      (toView protocol tr) (stmt.2, oracleMessages protocol tr))).run state)) :
+    (tr : OracleTranscript protocol) {state final : σ} {t : InnerOut}
+    (h : (some t, final) ∈ support ((simulateQ impl (V.verifyWith stmt.1 (toView protocol tr)
+      (stmt.2, viewMessages protocol tr))).run state)) :
     V.Compatible stmt tr.path
-      (t, (V.outputMap stmt.1 tr.path (toView protocol tr)).f (stmt.2, oracleMessages protocol
+      (t, (V.outputMap stmt.1 (toView protocol tr)).f (stmt.2, viewMessages protocol
         tr)) :=
-  ⟨toView protocol tr, oracleMessages protocol tr, mem_support_of_mem_support_simulateQ_run impl _
-    state h, rfl⟩
+  ⟨toView protocol tr, toView_path protocol tr, viewMessages protocol tr,
+    mem_support_of_mem_support_simulateQ_run impl _ state h, rfl⟩
 
 /-- The lifted decision accepts an output in the outer output language with positive probability
 exactly when the inner decision on the projected statement and data accepts an output whose lift
@@ -342,14 +345,13 @@ theorem validAcceptance_liftContext
     (V : OracleVerifier ambient protocol InnerIn InnerOut inputsI outputsI)
     (impl : QueryImpl ambient (StateT σ ProbComp)) (stmt : OuterIn × inputsO.Data)
     (tr : OracleTranscript protocol)
-    (outerOutputLanguage : Set (OracleVerifier.Output OuterOut outputsO tr.path)) :
+    (outerOutputLanguage : Set (OracleVerifier.Output OuterOut outputsO)) :
     (V.liftContext lens).validAcceptance impl stmt tr outerOutputLanguage ↔
       V.validAcceptance impl (lens.toStatementLens.proj stmt) tr
         {t | lens.toStatementLens.lift stmt tr.path t ∈ outerOutputLanguage} := by
   rw [validAcceptance_iff_support, validAcceptance_iff_support]
-  simp only [liftContext_decideWith, simulateQ_map, StateT.run_map, _root_.support_map,
-    Set.mem_image,
-    Prod.mk.injEq]
+  simp only [liftContext_verifyWith, simulateQ_map, StateT.run_map, _root_.support_map,
+    Set.mem_image, Prod.mk.injEq, liftContext_outputMap_f, toView_path]
   constructor
   · rintro ⟨state, t, final, ⟨⟨o, final'⟩, hmem, ho, rfl⟩, ht⟩
     obtain ⟨t', rfl, rfl⟩ := Option.map_eq_some_iff.mp ho
@@ -368,22 +370,27 @@ private theorem liftContext_liftWorld_run {ProverOut : OracleTranscript protocol
           obs.2.2.map (lens.toStatementLens.lift (stmt, data) obs.1.path)⟩) <$>
         (V.liftWorld (ambient := unifSpec + ambient)).run (lens.stmt.proj stmt)
           ((lens.projOracle stmt).f data) prover := by
-  rw [run_eq_decideWith, run_eq_decideWith]
-  simp only [decideWith_liftWorld_coins, liftContext_decideWith, liftComp_map, simulateQ_map]
+  rw [run_eq_verifyWith, run_eq_verifyWith]
+  simp only [verifyWith_liftWorld_coins, liftContext_verifyWith, liftComp_map, simulateQ_map]
   simp only [map_eq_bind_pure_comp, bind_assoc]
   refine bind_congr fun r => ?_
   obtain ⟨tr, out, ⟨⟩⟩ := r
   refine bind_congr fun o => ?_
-  cases o <;> rfl
+  cases o with
+  | none => rfl
+  | some t =>
+    simp only [Function.comp_apply, Option.map_some, OracleVerifier.liftWorld,
+      liftContext_outputMap_f, toView_path]
+    rfl
 
 /-- A verdict reachable through the world embedding is compatible with the original verifier. -/
 theorem Compatible.of_liftWorld_coins
     {V : OracleVerifier ambient protocol InnerIn InnerOut inputsI outputsI} {stmt path t}
     (h : (V.liftWorld (ambient := unifSpec + ambient)).Compatible stmt path t) :
     V.Compatible stmt path t := by
-  obtain ⟨view, msgs, hv, hd⟩ := h
-  rw [decideWith_liftWorld_coins] at hv
-  exact ⟨view, msgs, mem_support_of_mem_support_liftComp _ _ _ hv, hd⟩
+  obtain ⟨view, hpath, msgs, hv, hd⟩ := h
+  rw [verifyWith_liftWorld_coins] at hv
+  exact ⟨view, hpath, msgs, mem_support_of_mem_support_liftComp _ _ _ hv, hd⟩
 
 /-- If `V` is sound with error `ε` and the statement lens on statements with oracle data is sound
 for `V.Compatible`, the lifted verifier is sound with the same error. -/
@@ -394,10 +401,8 @@ theorem liftContext_soundness
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles protocol))
     {outerLanguage : Set (OuterIn × inputsO.Data)}
     {innerLanguage : Set (InnerIn × inputsI.Data)}
-    {outerOutputLanguage : (path : Path protocol) →
-      Set (OracleVerifier.Output OuterOut outputsO path)}
-    {innerOutputLanguage : (path : Path protocol) →
-      Set (OracleVerifier.Output InnerOut outputsI path)}
+    {outerOutputLanguage : Set (OracleVerifier.Output OuterOut outputsO)}
+    {innerOutputLanguage : Set (OracleVerifier.Output InnerOut outputsI)}
       {ε : ℝ≥0∞}
     (hlens : lens.toStatementLens.IsSound outerLanguage innerLanguage outerOutputLanguage
       innerOutputLanguage V.Compatible)
@@ -456,55 +461,46 @@ private theorem compatible_of_mem_support_runWithCoins {ProverOut : OracleTransc
 statements with oracle data is complete for `V.Compatible`, the lifted verifier with the lifted
 prover is complete with the same error. With `ε = 0` this is the transfer of perfect
 completeness. -/
-theorem liftContext_completeness {OuterWit : OuterIn × inputsO.Data → Type}
-    {InnerWit : InnerIn × inputsI.Data → Type}
-    {OuterO InnerO : OracleTranscript protocol → Type}
+theorem liftContext_completeness {OuterWit InnerWit OuterWitOut InnerWitOut : Type}
     (lens : OracleStatementLens protocol OuterIn InnerIn OuterOut InnerOut inputsO inputsI
       outputsO outputsI)
-    (witLens : WitnessLens oracleRoles protocol lens.toStatementLens.proj OuterWit InnerWit
-      OuterO InnerO)
+    (witLens : WitnessLens oracleRoles protocol (OuterIn × inputsO.Data) OuterWit InnerWit
+      (OracleVerifier.Output OuterOut outputsO × OuterWitOut)
+      (OracleVerifier.Output InnerOut outputsI × InnerWitOut))
     (V : OracleVerifier ambient protocol InnerIn InnerOut inputsI outputsI)
-    (prover : (stmt : InnerIn × inputsI.Data) → InnerWit stmt →
-      OracleProverStrategy (unifSpec + ambient) protocol InnerO)
+    (prover : InnerIn × inputsI.Data → InnerWit →
+      OracleProverStrategy (unifSpec + ambient) protocol
+        fun _ => OracleVerifier.Output InnerOut outputsI × InnerWitOut)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles protocol))
-    {inputO : Relation (OuterIn × inputsO.Data)}
-    {inputI : Relation (InnerIn × inputsI.Data)}
-    {outputO : Relation.Family (Path protocol) (OracleVerifier.Output OuterOut outputsO)}
-    {outputI : Relation.Family (Path protocol) (OracleVerifier.Output InnerOut outputsI)}
-    {readStatementO : ∀ tr, OuterO tr → Option (OracleVerifier.Output OuterOut outputsO tr.path)}
-    {readStatementI : ∀ tr, InnerO tr → Option (OracleVerifier.Output InnerOut outputsI tr.path)}
-    {readWitnessO :
-      ∀ obs : Outcome oracleRoles protocol OuterO (OracleVerifier.Output OuterOut outputsO), ∀ t,
-      obs.2.2 = some t → Option ((outputO (Generic.Transcript.path obs.1)).Witness t)}
-    {readWitnessI :
-      ∀ obs : Outcome oracleRoles protocol InnerO (OracleVerifier.Output InnerOut outputsI), ∀ t,
-      obs.2.2 = some t → Option ((outputI (Generic.Transcript.path obs.1)).Witness t)}
-    {witnessO : ∀ stmt, inputO.Witness stmt → OuterWit stmt}
-    {witnessI : ∀ stmt, inputI.Witness stmt → InnerWit stmt} {ε : ℝ≥0∞}
-    (hlens : ContextLens.IsComplete ⟨lens.toStatementLens, witLens⟩ inputO inputI witnessO witnessI
-      (OutputJudgement.ofOutcome outputO readStatementO readWitnessO).honest
-      (OutputJudgement.ofOutcome outputI readStatementI readWitnessI).honest V.Compatible)
-    (h : letI : MeasurableSpace (Outcome oracleRoles protocol InnerO
+    {inputO : Set ((OuterIn × inputsO.Data) × OuterWit)}
+    {inputI : Set ((InnerIn × inputsI.Data) × InnerWit)}
+    {outputO : Set (OracleVerifier.Output OuterOut outputsO × OuterWitOut)}
+    {outputI : Set (OracleVerifier.Output InnerOut outputsI × InnerWitOut)} {ε : ℝ≥0∞}
+    (hlens : ContextLens.IsComplete ⟨lens.toStatementLens, witLens⟩ inputO inputI
+      ((OutputJudgement.ofPair (roles := oracleRoles) (protocol := protocol)).honest outputO)
+      ((OutputJudgement.ofPair (roles := oracleRoles) (protocol := protocol)).honest outputI)
+      V.Compatible)
+    (h : letI : MeasurableSpace (Outcome oracleRoles protocol
+          (fun _ => OracleVerifier.Output InnerOut outputsI × InnerWitOut)
           (OracleVerifier.Output InnerOut outputsI)) := ⊤
-      Interactive.completeness inputI outputI
-        (OutputJudgement.ofOutcome outputI readStatementI readWitnessI)
-        (fun x w => 𝒟[oracle.experiment (V.runWithCoins x.1 x.2 (prover x (witnessI x w)))]) ε) :
-    letI : MeasurableSpace (Outcome oracleRoles protocol OuterO
+      Interactive.completeness inputI outputI OutputJudgement.ofPair
+        (fun x w => 𝒟[oracle.experiment (V.runWithCoins x.1 x.2 (prover x w))]) ε) :
+    letI : MeasurableSpace (Outcome oracleRoles protocol
+        (fun _ => OracleVerifier.Output OuterOut outputsO × OuterWitOut)
         (OracleVerifier.Output OuterOut outputsO)) := ⊤
-    Interactive.completeness inputO outputO
-      (OutputJudgement.ofOutcome outputO readStatementO readWitnessO)
+    Interactive.completeness inputO outputO OutputJudgement.ofPair
       (fun x w => 𝒟[oracle.experiment ((V.liftContext lens).runWithCoins x.1 x.2
-        (Generic.ProverStrategy.liftContext lens.toStatementLens.proj witLens prover x
-          (witnessO x w)))]) ε := by
-  let : MeasurableSpace
-      (Outcome oracleRoles protocol OuterO (OracleVerifier.Output OuterOut outputsO)) := ⊤
-  let : MeasurableSpace
-      (Outcome oracleRoles protocol InnerO (OracleVerifier.Output InnerOut outputsI)) := ⊤
+        (Generic.ProverStrategy.liftContext lens.toStatementLens.proj witLens prover x w))])
+      ε := by
+  let : MeasurableSpace (Outcome oracleRoles protocol
+    (fun _ => OracleVerifier.Output OuterOut outputsO × OuterWitOut)
+    (OracleVerifier.Output OuterOut outputsO)) := ⊤
+  let : MeasurableSpace (Outcome oracleRoles protocol
+    (fun _ => OracleVerifier.Output InnerOut outputsI × InnerWitOut)
+    (OracleVerifier.Output InnerOut outputsI)) := ⊤
   intro stmt w hrel
-  obtain ⟨w', hrel', hw'⟩ := hlens.proj_complete stmt w hrel
-  have hI := h _ w' hrel'
+  have hI := h _ _ (hlens.proj_complete stmt w hrel)
   dsimp only [Generic.ProverStrategy.liftContext] at hI ⊢
-  rw [hw'] at hI
   rw [liftContext_runWithCoins_mapOutput, StatefulOracle.experiment_map]
   rw [← prEvent_eq_evalDist_of_discrete] at hI ⊢
   refine le_trans hI (prEvent_le_map_of_support _ _ _ _ fun obs hobs hhon => ?_)
@@ -528,16 +524,15 @@ theorem liftContext_rbrSoundness [Nonempty σ]
     (impl : QueryImpl ambient (StateT σ ProbComp))
     {outerLanguage : Set (OuterIn × inputsO.Data)}
     {innerLanguage : Set (InnerIn × inputsI.Data)}
-    {outerOutputLanguage : (path : Path protocol) →
-      Set (OracleVerifier.Output OuterOut outputsO path)}
-    {innerOutputLanguage : (path : Path protocol) →
-      Set (OracleVerifier.Output InnerOut outputsI path)}
+    {outerOutputLanguage : Set (OracleVerifier.Output OuterOut outputsO)}
+    {innerOutputLanguage : Set (OracleVerifier.Output InnerOut outputsI)}
     {draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp}
     {ε : ChallengeNode oracleRoles protocol → ℝ≥0∞}
     (hlens : lens.toStatementLens.IsSound outerLanguage innerLanguage outerOutputLanguage
       innerOutputLanguage V.Compatible)
     (h : V.rbrSoundness impl innerLanguage innerOutputLanguage draw ε) :
     (V.liftContext lens).rbrSoundness impl outerLanguage outerOutputLanguage draw ε := by
+  rw [rbrSoundness_iff] at h ⊢
   refine rbrSoundness_liftContext lens.toStatementLens.proj hlens.proj_sound
     (fun x tr hlang hacc => ?_) h
   rw [validAcceptance_liftContext, validAcceptance_iff_support] at hacc
@@ -566,14 +561,15 @@ theorem liftContext_rbrKnowledgeSoundness [Nonempty σ]
     {relInO : (stmt : OuterIn × inputsO.Data) → OuterWitIn stmt → Prop}
     {relInI : (stmt : InnerIn × inputsI.Data) → InnerWitIn stmt → Prop}
     {relOutO : (stmt : OuterIn × inputsO.Data) → (tr : OracleTranscript protocol) →
-      OracleVerifier.Output OuterOut outputsO tr.path → OuterWitOut stmt tr → Prop}
+      OracleVerifier.Output OuterOut outputsO → OuterWitOut stmt tr → Prop}
     {relOutI : (stmt : InnerIn × inputsI.Data) → (tr : OracleTranscript protocol) →
-      OracleVerifier.Output InnerOut outputsI tr.path → InnerWitOut stmt tr → Prop}
+      OracleVerifier.Output InnerOut outputsI → InnerWitOut stmt tr → Prop}
     {draw : PrefixDraw viewRoles ProbComp protocol} {ε : PrefixError oracleRoles protocol}
     (hlens : (lens.toExtractorLens witOutProj witInLift).IsKnowledgeSound
       relInO relInI relOutO relOutI V.Compatible)
     (h : V.rbrKnowledgeSoundness impl relInI relOutI draw ε) :
     (V.liftContext lens).rbrKnowledgeSoundness impl relInO relOutO draw ε := by
+  rw [rbrKnowledgeSoundness_iff] at h ⊢
   refine rbrKnowledgeSoundness_liftContext lens.toStatementLens.proj witOutProj witInLift
     hlens.lift_knowledgeSound (fun x tr wo hacc => ?_) h
   rw [validAcceptance_liftContext, validAcceptance_iff_support] at hacc

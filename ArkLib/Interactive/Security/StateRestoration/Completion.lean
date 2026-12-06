@@ -21,25 +21,25 @@ namespace Interactive
 
 open Interaction PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec
 
-/-- Attach a move before a view of the selected subtree. -/
-def PlainView.prepend {a : PlainPos} {rest : PlainPoly.B a → Protocol}
+/-- Attach a move before a transcript of the selected subtree at a given path. -/
+def TranscriptAt.prepend {a : PlainPos} {rest : PlainPoly.B a → Protocol}
     (move : Move plainRoles a) {path : Path (rest (plainRoles.toFunB a move))}
-    (tail : PlainView (rest (plainRoles.toFunB a move)) path) :
-    PlainView (.liftBind a rest) ⟨plainRoles.toFunB a move, path⟩ :=
+    (tail : TranscriptAt plainRoles (rest (plainRoles.toFunB a move)) path) :
+    TranscriptAt plainRoles (.liftBind a rest) ⟨plainRoles.toFunB a move, path⟩ :=
   ⟨⟨move, tail.1⟩, congrArg (Sigma.mk (plainRoles.toFunB a move)) tail.2⟩
 
 /-- Fill a path with challenges drawn by the given computation at each challenge node. -/
 def completeWith {m : Type → Type} [Monad m] :
     (protocol : Protocol) → (path : Path protocol) →
     ((q : ChallengeNode plainRoles protocol) → m (challengeSpec plainRoles protocol q)) → m
-      (PlainView protocol path)
+      (TranscriptAt plainRoles protocol path)
   | .pure _, ⟨⟩, _ => pure ⟨⟨⟩, rfl⟩
   | .liftBind (.message X) rest, ⟨msg, path⟩, draw =>
-    PlainView.prepend (a := .message X) msg <$>
+    TranscriptAt.prepend (a := .message X) msg <$>
       completeWith (rest msg) path (childDraw plainRoles (.message X) rest draw msg)
   | .liftBind (.challenge C) rest, ⟨⟨⟩, path⟩, draw => do
     let value ← rootDraw plainRoles (.challenge C) rest draw rfl
-    PlainView.prepend (a := .challenge C) value <$>
+    TranscriptAt.prepend (a := .challenge C) value <$>
       completeWith (rest ()) path (childDraw plainRoles (.challenge C) rest draw ())
 
 /-- Simulating completion interprets each challenge draw in the target monad. -/
@@ -66,8 +66,8 @@ theorem simulateQ_completeWith {ι : Type} {spec : OracleSpec ι}
       rw [simulateQ_map, ih]
       rfl
 
-private def viewEntries {protocol : Protocol} {path : Path protocol} (view : PlainView protocol
-    path) :=
+private def viewEntries {protocol : Protocol} {path : Path protocol}
+    (view : TranscriptAt plainRoles protocol path) :=
   Generic.Transcript.challengeEntries view.1
 
 private theorem challengeEntries_completeWith {m : Type → Type} [Monad m] [LawfulMonad m]
@@ -78,7 +78,7 @@ private theorem challengeEntries_completeWith {m : Type → Type} [Monad m] [Law
   induction protocol using FreeM.rec with
   | pure u =>
     cases path
-    let view : PlainView (.pure u) ⟨⟩ := ⟨⟨⟩, rfl⟩
+    let view : TranscriptAt plainRoles (.pure u) ⟨⟩ := ⟨⟨⟩, rfl⟩
     change viewEntries <$> pure view = pure []
     exact LawfulApplicative.map_pure _ _
   | liftBind a rest ih =>
@@ -158,8 +158,10 @@ private theorem completeWith_run_of_replay {protocol : Protocol} {σ : Type}
     (draw : (q : ChallengeNode plainRoles protocol) → StateT σ ProbComp (challengeSpec plainRoles
       protocol q))
     (h : (replayChallenges protocol tr.path draw).run state = pure (tr.challengeEntries, state)) :
-    (completeWith protocol tr.path draw).run state = pure (toPlainView protocol tr, state) := by
-  refine (map_inj_right (f := fun z : PlainView protocol tr.path × σ => (viewEntries z.1, z.2))
+    (completeWith protocol tr.path draw).run state =
+      pure ((⟨tr, rfl⟩ : TranscriptAt plainRoles protocol tr.path), state) := by
+  refine (map_inj_right
+    (f := fun z : TranscriptAt plainRoles protocol tr.path × σ => (viewEntries z.1, z.2))
     ?_).mp ?_
   · intro ⟨view, st⟩ ⟨other, st'⟩ hz
     obtain ⟨hentries, hstate⟩ := Prod.mk.inj hz
@@ -170,14 +172,14 @@ private theorem completeWith_run_of_replay {protocol : Protocol} {σ : Type}
 
 /-- Fill a path with the challenge answers at its nodes for the statement `stmt`. -/
 def complete {StmtIn : Type} {protocol : Protocol} (stmt : StmtIn) (path : Path protocol) :
-    OracleComp (keyedChallengeSpec StmtIn protocol) (PlainView protocol path) :=
+    OracleComp (keyedChallengeSpec StmtIn protocol) (TranscriptAt plainRoles protocol path) :=
   completeWith protocol path (keyByStatement stmt)
 
-/-- Partial completion returns a given view exactly when each of its challenge entries has
+/-- Partial completion returns a given transcript exactly when each of its challenge entries has
 a defined draw with the same value. -/
 theorem completeWith_eq_some_iff (protocol : Protocol) (path : Path protocol)
     (draw : (q : ChallengeNode plainRoles protocol) → Option (challengeSpec plainRoles protocol q))
-    (view : PlainView protocol path) :
+    (view : TranscriptAt plainRoles protocol path) :
     completeWith protocol path draw = some view ↔ ∀ e ∈ view.1.challengeEntries, draw e.1 = some
       e.2 := by
   constructor
@@ -210,7 +212,7 @@ theorem completeWith_eq_some_iff (protocol : Protocol) (path : Path protocol)
       cases a with
       | message X =>
         change Transcript (rest x) at tail
-        change PlainView.prepend x <$> completeWith (m := Option) _ tail.path _ = _
+        change TranscriptAt.prepend x <$> completeWith (m := Option) _ tail.path _ = _
         rw [ih _ _ tail (fun e he => hits _ (List.mem_map_of_mem he))]
         rfl
       | challenge C =>
@@ -218,7 +220,7 @@ theorem completeWith_eq_some_iff (protocol : Protocol) (path : Path protocol)
         have root := hits _ (List.mem_cons_self ..)
         change (rootDraw plainRoles (.challenge C) rest draw rfl >>= _) = _
         rw [show rootDraw plainRoles (.challenge C) rest draw rfl = some x from root]
-        change PlainView.prepend x <$> completeWith (m := Option) _ tail.path _ = _
+        change TranscriptAt.prepend x <$> completeWith (m := Option) _ tail.path _ = _
         rw [ih _ _ tail (fun e he => hits _ (List.mem_cons_of_mem _ (List.mem_map_of_mem he)))]
         rfl
 
@@ -236,7 +238,7 @@ theorem complete_cache_hits {StmtIn : Type} {protocol : Protocol} [DecidableEq S
   simpa only [keyByStatement, simulateQ_spec_query, QueryCache.toPartialImpl_apply] using
     (completeWith_eq_some_iff protocol path _ z.1).mp hp
 
-/-- Completing a path against the world and challenge oracles gives the view and final
+/-- Completing a path against the world and challenge oracles gives the transcript and final
 challenge state of a run against the challenge oracle alone. The world state stays fixed. -/
 theorem StatefulOracle.runStage_complete {ι StmtIn : Type} {protocol : Protocol}
     {ambient : OracleSpec ι} (world : StatefulOracle unifSpec ambient)
@@ -263,13 +265,13 @@ variable {StmtIn : Type} {protocol : Protocol} [DecidableEq StmtIn] [DecidableEq
   [∀ q, SampleableType (challengeSpec plainRoles protocol q)]
 
 /-- If the cache contains the transcript's challenge answers at the keys for `stmt`, completion
-returns the transcript as a view on its path and leaves the cache unchanged. -/
+returns the transcript at its own path and leaves the cache unchanged. -/
 theorem complete_cached (stmt : StmtIn) (tr : Transcript protocol)
     (cache : (keyedChallengeSpec StmtIn protocol).QueryCache)
     (hit : ∀ e ∈ tr.challengeEntries, cache (stmt, e.1) = some e.2) :
     (simulateQ (keyedChallengeSpec StmtIn protocol).randomOracle (complete stmt tr.path)).run cache
       =
-      pure (toPlainView protocol tr, cache) := by
+      pure ((⟨tr, rfl⟩ : TranscriptAt plainRoles protocol tr.path), cache) := by
   rw [complete, simulateQ_completeWith]
   apply completeWith_run_of_replay
   simp only [keyByStatement, simulateQ_spec_query]
@@ -293,21 +295,22 @@ theorem StatefulOracle.runStage_complete_of_mem_support_keyed_run
         (sampler plainRoles protocol QueryImpl.challengeWithCoins)))).run state)) :
     (simulateQ (world.prod (.cached _)).withImports.impl
       (simulateQ QueryImpl.challengeWithCoins (complete stmt z.1.1.path))).run z.2 =
-      pure (toPlainView protocol z.1.1, z.2) := by
+      pure ((⟨z.1.1, rfl⟩ : TranscriptAt plainRoles protocol z.1.1.path), z.2) := by
   have hit := cache_hits_of_mem_support_keyed_run world stmt p state hz
   erw [StatefulOracle.runStage_complete world (.cached _), complete_cached stmt z.1.1 z.2.2 hit,
     LawfulApplicative.map_pure]
 
 /-- Completing the prover's path from the statement-keyed cache before deciding gives the same
 `pack` result and final state as deciding from the prover's transcript. -/
-theorem Verifier.runStage_complete_then_decide
+theorem Verifier.runStage_complete_then_verify
     {ι κ α : Type} {ambient : OracleSpec ι} {verifierSpec : OracleSpec κ}
-    {StmtOut : Path protocol → Type} {ProverOut : Transcript protocol → Type}
+    {StmtOut : Type} {ProverOut : Transcript protocol → Type}
     (V : Verifier verifierSpec protocol StmtIn StmtOut) (world : StatefulOracle unifSpec ambient)
       (stmt : StmtIn)
     (p : ProverStrategy (unifSpec + ambient) protocol ProverOut)
     (state : world.State × (keyedChallengeSpec StmtIn protocol).QueryCache)
-    (pack : ∀ tr, ProverOut tr → PlainView protocol tr.path → Option (StmtOut tr.path) → α)
+    (pack : ∀ tr, ProverOut tr → TranscriptAt plainRoles protocol tr.path → Option StmtOut →
+      α)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
     (simulateQ (world.prod (.cached _)).withImports.impl (do
@@ -316,11 +319,11 @@ theorem Verifier.runStage_complete_then_decide
         (sampler plainRoles protocol QueryImpl.challengeWithCoins))
       let view ← simulateQ QueryImpl.challengeWithCoins (complete stmt (Generic.Transcript.path tr))
       let verdict ← simulateQ QueryImpl.verifierWithCoins
-        ((V.liftWorld embedding).decide stmt (Generic.Transcript.path tr) view).run
+        ((V.liftWorld embedding).verify stmt view.1).run
       pure (pack tr out view verdict))).run state =
     (simulateQ (world.prod (.cached _)).withImports.impl
       ((fun obs : Outcome plainRoles protocol ProverOut StmtOut =>
-        pack obs.1 obs.2.1 (toPlainView protocol obs.1) obs.2.2) <$>
+        pack obs.1 obs.2.1 ⟨obs.1, rfl⟩ obs.2.2) <$>
           keyRunByStatement stmt (V.runWithCoins stmt p embedding))).run state := by
   rw [Verifier.runWithCoins, keyRunByStatement_bind, _root_.map_bind]
   erw [simulateQ_bind, StateT.run_bind, simulateQ_bind, StateT.run_bind]

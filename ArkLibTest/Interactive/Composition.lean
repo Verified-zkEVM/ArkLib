@@ -31,14 +31,14 @@ def composed : ProverStrategy ambient (done.append (fun _ => done)) (fun _ => PU
     pure suffix)
 
 /-- A verifier that queries the ambient oracle at `3` and then rejects. -/
-def reject : Verifier ambient done Unit (fun _ => Unit) where
-  decide _ _ _ := OptionT.mk do
+def reject : Verifier ambient done Unit Unit where
+  verify _ _ := OptionT.mk do
     liftM (ambient.query 3)
     pure none
 
 /-- A verifier that queries the ambient oracle at `4` and then accepts. -/
-def accept : Verifier ambient done Unit (fun _ => Unit) where
-  decide _ _ _ := do
+def accept : Verifier ambient done Unit Unit where
+  verify _ _ := do
     liftM (ambient.query 4)
     pure ()
 
@@ -60,17 +60,16 @@ run_cmd do
 open Interactive.OracleTests
 
 /-- A suffix computes a virtual output from an embedded prefix oracle. -/
-def virtualSuffix : OracleVerifier emptySpec0 emptyTree Nat (fun _ => Unit) functions
-    (fun _ => functions) where
-  decide _ _ _ := pure ()
-  outputMap _ _ _ := doubled.comp (OracleMap.fst _ _)
+def virtualSuffix : OracleVerifier emptySpec0 emptyTree Nat Unit functions
+    functions where
+  verify _ _ := pure ()
+  outputMap _ _ := doubled.comp (OracleMap.fst _ _)
 
 def compatible : OracleVerifier.OutputCompatibility queryDecision (fun _ => virtualSuffix) where
-  outputMap stmt path v :=
-    (virtualSuffix.outputMap 0 (Path.split tree (fun _ => emptyTree) path).2
-      (View.split tree (fun _ => emptyTree) path v).2).comp
-      (OracleVerifier.suffixRoute queryDecision stmt path v)
-  agrees _ _ _ _ _ _ := rfl
+  outputMap stmt v :=
+    (virtualSuffix.outputMap 0 (Generic.Transcript.split tree (fun _ => emptyTree) v).2).comp
+      (OracleVerifier.suffixRoute queryDecision stmt v)
+  agrees _ _ _ _ _ := rfl
 
 def combined := queryDecision.append (fun _ => virtualSuffix) compatible
 
@@ -113,21 +112,24 @@ def virtualOutput : PrefixOutput := fun path => doubled.comp (embeddedOutput pat
 
 /-- The prefix records label 10, then evaluates its message at 3. -/
 def routedPrefix (out : PrefixOutput) :
-    OracleVerifier labels tree Unit (fun _ => Nat) emptyFamily (fun _ => functions) where
-  decide _ path _ := by
-    rcases path with ⟨⟨⟩, ⟨⟩⟩
+    OracleVerifier labels tree Unit Nat emptyFamily functions where
+  verify _ v := by
+    rcases v with ⟨⟨⟩, ⟨⟩⟩
+    change OptionT (OracleComp (labels + (pathBundle emptyFamily tree ⟨⟨⟩, ⟨⟩⟩).spec)) Nat
     exact do
       let _ ← liftM ((labels + (pathBundle emptyFamily tree ⟨⟨⟩, ⟨⟩⟩).spec).query
         (.inl 10))
       let n : Nat ← pathLift labels emptyFamily (protocol := tree) ⟨⟨⟩, ⟨⟩⟩ (.inl (3 : Nat))
       pure n
-  outputMap _ path _ := out path
+  outputMap _ v := out v.path
 
 /-- The suffix records 20, evaluates its input oracle and its own message at 1, then records 30. -/
 def routedSuffix :
-    OracleVerifier labels tree Nat (fun _ => Nat × Nat × Nat) functions (fun _ => functions) where
-  decide mid path _ := by
-    rcases path with ⟨⟨⟩, ⟨⟩⟩
+    OracleVerifier labels tree Nat (Nat × Nat × Nat) functions functions where
+  verify mid v := by
+    rcases v with ⟨⟨⟩, ⟨⟩⟩
+    change OptionT (OracleComp (labels + (pathBundle functions tree ⟨⟨⟩, ⟨⟩⟩).spec))
+      (Nat × Nat × Nat)
     exact do
       let _ ← liftM ((labels + (pathBundle functions tree ⟨⟨⟩, ⟨⟩⟩).spec).query
         (.inl 20))
@@ -138,19 +140,18 @@ def routedSuffix :
       let _ ← liftM ((labels + (pathBundle functions tree ⟨⟨⟩, ⟨⟩⟩).spec).query
         (.inl 30))
       pure (mid, input, message)
-  outputMap _ path _ :=
+  outputMap _ v :=
     { f := fun x _ => x.2.1
-      impl := ⟨fun q => liftM ((pathBundle functions tree path).spec.query (.inr (.inl q.2)))⟩
+      impl := ⟨fun q => liftM ((pathBundle functions tree v.path).spec.query (.inr (.inl q.2)))⟩
       law := fun _ _ => rfl }
 
 /-- The suffix output map ignores the intermediate statement. -/
 def routedCompatible (out : PrefixOutput) :
     OracleVerifier.OutputCompatibility (routedPrefix out) (fun _ => routedSuffix) where
-  outputMap stmt path v :=
-    (routedSuffix.outputMap 0 (Path.split tree (fun _ => tree) path).2
-      (View.split tree (fun _ => tree) path v).2).comp
-      (OracleVerifier.suffixRoute (routedPrefix out) stmt path v)
-  agrees _ _ _ _ _ _ := rfl
+  outputMap stmt v :=
+    (routedSuffix.outputMap 0 (Generic.Transcript.split tree (fun _ => tree) v).2).comp
+      (OracleVerifier.suffixRoute (routedPrefix out) stmt v)
+  agrees _ _ _ _ _ := rfl
 
 def routed (out : PrefixOutput) :=
   (routedPrefix out).append (fun _ => routedSuffix) (routedCompatible out)
@@ -178,14 +179,14 @@ def twoStageHandler : QueryImpl (labels + challengeSpec oracleRoles twoStages)
 on the prefix's materialized output and its own payload. -/
 def materialized (out : PrefixOutput) : OracleComp labels (Option (Nat × Nat × Nat)) := do
   let prefixData : (pathBundle emptyFamily tree _).Data :=
-    (fun i => i.elim, oracleMessages tree firstMessage)
-  let mid ← (routedPrefix out).decideWith () _ (toView tree firstMessage) prefixData
+    (fun i => i.elim, viewMessages tree firstMessage)
+  let mid ← (routedPrefix out).verifyWith () (toView tree firstMessage) prefixData
   match mid with
   | none => pure none
   | some mid =>
-    let middleData := ((routedPrefix out).outputMap () _ (toView tree firstMessage)).f prefixData
-    routedSuffix.decideWith mid _ (toView tree secondMessage)
-      (middleData, oracleMessages tree secondMessage)
+    let middleData := ((routedPrefix out).outputMap () (toView tree firstMessage)).f prefixData
+    routedSuffix.verifyWith mid (toView tree secondMessage)
+      (middleData, viewMessages tree secondMessage)
 
 def checkRouting (out : PrefixOutput) (input : Nat) : Lean.Elab.Command.CommandElabM Unit := do
   let (obs, trace) := (simulateQ twoStageHandler
@@ -204,16 +205,16 @@ run_cmd checkRouting embeddedOutput 6
 run_cmd checkRouting virtualOutput 12
 
 /-- The prefix accepts only `false` and never consults the ambient oracle. -/
-def deterministicPrefix : OracleVerifier (Unit →ₒ Bool) emptyTree Unit (fun _ => Bool)
-    emptyFamily (fun _ => emptyFamily) where
-  decide _ _ _ := pure false
+def deterministicPrefix : OracleVerifier (Unit →ₒ Bool) emptyTree Unit Bool
+    emptyFamily emptyFamily where
+  verify _ _ := pure false
   outputMap := ambientPrefix.outputMap
 
 /-- Only the statement the prefix can accept constrains the composite output map. -/
 def deterministicCompatible :
     OracleVerifier.OutputCompatibility deterministicPrefix (fun _ => constantSuffix) :=
-  .ofStatement _ _ (fun _ _ _ => false) fun _ _ _ _ t h => by
-    simpa [OracleVerifier.decideWith, deterministicPrefix] using h
+  .ofStatement _ _ (fun _ _ => false) fun _ _ _ t h => by
+    simpa [OracleVerifier.verifyWith, deterministicPrefix] using h
 
 def deterministicAppend :=
   deterministicPrefix.append (fun _ => constantSuffix) deterministicCompatible
@@ -239,21 +240,19 @@ run_cmd do
 example : ¬ Nonempty
     (OracleVerifier.OutputCompatibility ambientPrefix (fun _ => constantSuffix)) := by
   rintro ⟨c⟩
-  let path : Path (emptyTree.append (fun _ => emptyTree)) := ⟨⟩
-  let v : View (emptyTree.append (fun _ => emptyTree)) path := ⟨⟨⟩, rfl⟩
-  have reach : ∀ bit, some bit ∈ support (ambientPrefix.decideWith ()
-      (Path.split emptyTree (fun _ => emptyTree) path).1
-      (View.split emptyTree (fun _ => emptyTree) path v).1
-      ((OracleVerifier.prefixRoute (inputOracles := emptyFamily) path).f emptyData)) := by
+  let v : ViewTranscript (emptyTree.append (fun _ => emptyTree)) := ⟨⟩
+  have reach : ∀ bit, some bit ∈ support (ambientPrefix.verifyWith ()
+      (Generic.Transcript.split emptyTree (fun _ => emptyTree) v).1
+      ((OracleVerifier.prefixRoute (inputOracles := emptyFamily) v).f emptyData)) := by
     intro bit
     change some bit ∈ support (simulateQ _
       ((liftM (((Unit →ₒ Bool) + emptyBundle.spec).query (.inl ())) :
         OptionT (OracleComp ((Unit →ₒ Bool) + emptyBundle.spec)) Bool).run))
     simp
-  have h₀ := congrFun (congrFun (c.agrees () path v emptyData false (reach false)) PUnit.unit) 0
-  have h₁ := congrFun (congrFun (c.agrees () path v emptyData true (reach true)) PUnit.unit) 0
-  change (c.outputMap () path v).f emptyData PUnit.unit 0 = 0 at h₀
-  change (c.outputMap () path v).f emptyData PUnit.unit 0 = 1 at h₁
+  have h₀ := congrFun (congrFun (c.agrees () v emptyData false (reach false)) PUnit.unit) 0
+  have h₁ := congrFun (congrFun (c.agrees () v emptyData true (reach true)) PUnit.unit) 0
+  change (c.outputMap () v).f emptyData PUnit.unit 0 = 0 at h₀
+  change (c.outputMap () v).f emptyData PUnit.unit 0 = 1 at h₁
   exact Nat.zero_ne_one (h₀.symm.trans h₁)
 
 /-- Draw splitting recovers prefix draws without any monad structure, at unequal universes. -/
@@ -293,7 +292,7 @@ run_cmd do
       ``Interactive.combineDraw_prefixDraw_suffixDraw,
       ``Interactive.run_appendSampler, ``Interactive.run_splitSampler,
       ``Interactive.OracleVerifier.append,
-      ``Interactive.OracleVerifier.append_decideWith,
+      ``Interactive.OracleVerifier.append_verifyWith,
       ``Interactive.OracleMap.simulate_withAmbient] do
     for ax in ← Lean.collectAxioms decl do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do

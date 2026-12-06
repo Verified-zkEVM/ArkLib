@@ -16,7 +16,7 @@ transferred soundness theorem: committed, randomized and adaptive provers on fal
 
 namespace Sumcheck.SoundnessTest
 
-open Polynomial PFunctor Interactive Interaction Interaction.TwoParty.Lens Interactive.Oracle
+open Polynomial PFunctor Interactive Interaction Interaction.TwoParty.Lens
   OracleComp OracleSpec ProtocolSpec MeasureTheory Interactive.Legacy
   Sumcheck.SingleRoundTest
 open scoped ENNReal NNReal
@@ -27,7 +27,7 @@ noncomputable section
 def accepted {R : Type} [CommSemiring R] {deg n : ℕ} {d : ℕ} (D : Fin d ↪ R)
     {Out : OracleTranscript (protocol R deg n) → Type} :
     Set (Outcome oracleRoles (protocol R deg n) Out
-      (fun _ => Spec.StatementRound R n (Fin.last n) × (∀ i, Spec.OracleStatement R n deg i))) :=
+      (Spec.StatementRound R n (Fin.last n) × (∀ i, Spec.OracleStatement R n deg i))) :=
   {⟨_, _, decision⟩ |
     ∃ t, decision = some t ∧ t ∈ (Spec.relationRound R n deg D (Fin.last n)).language}
 
@@ -79,13 +79,13 @@ theorem oneRound_soundness {Out : OracleTranscript (protocol R deg 1) → Type}
     (stmt : Spec.StatementRound R 1 0) (oStmt : ∀ i, Spec.OracleStatement R 1 deg i)
     (hfalse : (stmt, oStmt) ∉ (Spec.relationRound R 1 deg D 0).language) :
     letI : MeasurableSpace (Outcome oracleRoles (protocol R deg 1) Out
-      (fun _ => Spec.StatementRound R 1 (Fin.last 1) × (∀ i, Spec.OracleStatement R 1 deg i))) := ⊤
+      (Spec.StatementRound R 1 (Fin.last 1) × (∀ i, Spec.OracleStatement R 1 deg i))) := ⊤
     𝒟[((StatefulOracle.mk _ init impl).prod
       (@StatefulOracle.fresh _ _ (challengeSampleable R deg 1))).experiment
         (liftComp ((verifier R deg 1 D amb).run stmt oStmt P) _)] (accepted D) ≤
       (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞) := by
   let : MeasurableSpace (Outcome oracleRoles (protocol R deg 1) Out
-      (fun _ => Spec.StatementRound R 1 (Fin.last 1) × (∀ i, Spec.OracleStatement R 1 deg i))) := ⊤
+      (Spec.StatementRound R 1 (Fin.last 1) × (∀ i, Spec.OracleStatement R 1 deg i))) := ⊤
   let : MeasurableSpace (Spec.StatementRound R 1 0 × ∀ i, Spec.OracleStatement R 1 deg i) := ⊤
   have hs := verifier_soundness_rounds_of_legacy R deg 1 D amb ⟨_, init, impl⟩ Out
   rw [Interactive.OracleVerifier.classicalModel, AdversaryModel.soundness_ofFamily_iff] at hs
@@ -377,7 +377,7 @@ run_cmd do
         throwError "unexpected axiom {ax} in {decl}"
 
 namespace Sumcheck.IndexedSoundnessTest
-open Polynomial MvPolynomial PFunctor FreeM Interactive Interaction Interactive.Oracle
+open Polynomial MvPolynomial PFunctor FreeM Interactive Interaction
   OracleComp OracleSpec
 open scoped ENNReal NNReal
 
@@ -390,7 +390,7 @@ example (D : Fin d → R) :
     (indexedVerifier R deg n D ambient).soundness ((StatefulOracle.mk _ init impl).prod
       (.ofStateless (indexedDraw (R := R) (deg := deg) n)))
       (indexedInputRelation D).language
-        (Relation.Family.language (indexedOutputRelation (R := R) (deg := deg) (n := n)))
+        (indexedOutputRelation (R := R) (deg := deg) (n := n)).language
       ((n : ℝ≥0∞) * (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) :=
   indexedVerifier_soundness D ambient ⟨_, init, impl⟩
 
@@ -400,7 +400,7 @@ example (domain : List R) :
     (indexedVerifier R deg n domain.get ambient).soundness ((StatefulOracle.mk _ init impl).prod
       (.ofStateless (indexedDraw (R := R) (deg := deg) n)))
         (indexedInputRelation domain.get).language
-      (Relation.Family.language (indexedOutputRelation (R := R) (deg := deg) (n := n)))
+      (indexedOutputRelation (R := R) (deg := deg) (n := n)).language
       ((n : ℝ≥0∞) * (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) :=
   indexedVerifier_soundness_list ambient ⟨_, init, impl⟩ domain
 
@@ -442,14 +442,14 @@ noncomputable def oneInput : (ZMod 5)⦃≤ 0⦄[X Fin 1] :=
 example {ι : Type} (amb : OracleSpec ι) (impl : QueryImpl amb ProbComp) :
     let tr := consTranscript (n := 0) oneMessage (0 : ZMod 5) ⟨⟩
     simulateQ (QueryImpl.addLift impl ((pathBundle (polynomialFamily (ZMod 5) 1 0)
-      (protocol (ZMod 5) 0 1) tr.path).answer
-        ((fun _ => oneInput), oracleMessages _ tr)))
-      ((indexedVerifier (ZMod 5) 0 1 ([0, 0] : List (ZMod 5)).get amb).decide
-        ⟨2, Fin.elim0⟩ _ (toView _ tr)).run =
+      (protocol (ZMod 5) 0 1) (toView _ tr).path).answer
+        ((fun _ => oneInput), viewMessages _ tr)))
+      ((indexedVerifier (ZMod 5) 0 1 ([0, 0] : List (ZMod 5)).get amb).verify
+        ⟨2, Fin.elim0⟩ (toView _ tr)).run =
       (pure (some ⟨1, Fin.snoc Fin.elim0 0⟩) :
         ProbComp (Option (RoundStatement (ZMod 5) 1 (Fin.last 1)))) := by
   intro tr
-  refine (simulateQ_indexedVerifier_decide ([0, 0] : List (ZMod 5)).get impl
+  refine (simulateQ_indexedVerifier_verify ([0, 0] : List (ZMod 5)).get impl
     ⟨2, Fin.elim0⟩ (fun _ => oneInput) tr).trans ?_
   congr 1
   rw [indexedVerdict_succ]
@@ -476,7 +476,7 @@ theorem repeated_run {ι : Type} (amb : OracleSpec ι) :
       (some (IndexedClaim.initial ⟨2, Fin.elim0⟩)) tr).map
         (fun t => (t, fun _ => oneInput))⟩ :
       Outcome oracleRoles (protocol (ZMod 5) 0 1) (fun _ => ZMod 5)
-        (fun _ => RoundStatement (ZMod 5) 1 (Fin.last 1) ×
+        (RoundStatement (ZMod 5) 1 (Fin.last 1) ×
           (∀ i, PolynomialData (ZMod 5) 1 0 i)))) = _
   rw [run_roundProver]
   simp only [bind_map_left, LawfulMonad.pure_bind]

@@ -16,7 +16,7 @@ a uniform challenge. The input polynomial, not the sent message, decides the out
 
 namespace Sumcheck.SingleRoundTest
 
-open Polynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens Interactive.Oracle
+open Polynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens
   OracleComp OracleSpec ProtocolSpec MeasureTheory
 open scoped ENNReal NNReal
 
@@ -65,7 +65,7 @@ theorem verdict_fail (stmt : Spec.StatementRound R 1 0) (q : R⦃≤ deg⦄[X]) 
 /-- The outcome of a one-round run at the challenge `c`. -/
 abbrev Outcome1 (Out : Type) :=
   Outcome oracleRoles (protocol R deg 1) (fun _ => Out)
-    (fun _ => Spec.StatementRound R 1 (Fin.last 1) × ∀ i, Spec.OracleStatement R 1 deg i)
+    (Spec.StatementRound R 1 (Fin.last 1) × ∀ i, Spec.OracleStatement R 1 deg i)
 
 /-- The outcome of the committed run at the challenge `c`. -/
 noncomputable def outcome1 {Out : Type} (q : R⦃≤ deg⦄[X]) (finish : R → Out)

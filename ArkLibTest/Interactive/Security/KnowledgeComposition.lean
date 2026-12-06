@@ -16,7 +16,7 @@ carriers depend on the prefix oracle message. The tests extract on both challeng
 shapes, identify leaf relations and close the exported oracle with data from the same execution.
 -/
 
-open PFunctor PFunctor.FreeM Interactive Interaction Interactive.Oracle Interaction.TwoParty.Lens
+open PFunctor PFunctor.FreeM Interactive Interaction Interaction.TwoParty.Lens
   OracleComp MeasureTheory
 open scoped ENNReal
 
@@ -63,33 +63,32 @@ abbrev combined : OracleProtocol := firstProtocol.append suffix
 
 /-- The prefix verifier returns the challenge from its view and exports the sent oracle. -/
 def firstVerifier : OracleVerifier OracleSpec.emptySpec firstProtocol
-    Unit (fun _ => Bool) noInputs
-    (fun _ => exportFamily) where
-  decide _ _ v := pure (show Bool from v.val.2.1)
-  outputMap _ path _ :=
+    Unit Bool noInputs
+    exportFamily where
+  verify _ v := pure (show Bool from v.2.1)
+  outputMap _ v :=
     { f := fun x _ => x.2.1
-      impl := ⟨fun q => liftM ((pathBundle noInputs firstProtocol path).spec.query (.inr
+      impl := ⟨fun q => liftM ((pathBundle noInputs firstProtocol v.path).spec.query (.inr
         (.inl q.2)))⟩
       law := fun _ _ => rfl }
 
 /-- The suffix verifier accepts its input statement and passes the export through. -/
 def secondVerifier (path : Path firstProtocol) : OracleVerifier
     OracleSpec.emptySpec (suffix path)
-    Bool (fun _ => Bool)
+    Bool Bool
     exportFamily
-    (fun _ => exportFamily) where
-  decide stmt _ _ := pure stmt
-  outputMap _ _ _ := OracleMap.fst _ _
+    exportFamily where
+  verify stmt _ := pure stmt
+  outputMap _ _ := OracleMap.fst _ _
 
 /-- The composite output map is the suffix output map after `suffixRoute`. -/
 def compatible :
     OracleVerifier.OutputCompatibility firstVerifier secondVerifier where
-  outputMap stmt path v :=
-    ((secondVerifier (Path.split firstProtocol suffix path).1).outputMap false
-      (Path.split firstProtocol suffix path).2
-      (View.split firstProtocol suffix path v).2).comp
-      (OracleVerifier.suffixRoute firstVerifier stmt path v)
-  agrees _ _ _ _ _ _ := rfl
+  outputMap stmt v :=
+    ((secondVerifier (Generic.Transcript.split firstProtocol suffix v).1.path).outputMap false
+      (Generic.Transcript.split firstProtocol suffix v).2).comp
+      (OracleVerifier.suffixRoute firstVerifier stmt v)
+  agrees _ _ _ _ _ := rfl
 
 /-- The appended verifier. -/
 def composed := firstVerifier.append secondVerifier compatible
@@ -101,9 +100,9 @@ abbrev firstPath (n : Nat) (b : Bool) (choice : Bool) :
 -- Disposition KC-093.
 /-- The exported oracle of every completed prefix transcript is its sent oracle message. -/
 example (n : Nat) (b : Bool) (choice : Bool) :
-    (firstVerifier.outputMap () (Generic.Transcript.path (firstPath n b choice))
+    (firstVerifier.outputMap ()
       (toView firstProtocol (firstPath n b choice))).f
-        (noData, oracleMessages firstProtocol (firstPath n b choice)) ⟨⟩ = n := rfl
+        (noData, viewMessages firstProtocol (firstPath n b choice)) ⟨⟩ = n := rfl
 
 /-- A completed suffix transcript at either public selector value. -/
 def secondPath (choice : Bool) (m : Nat) : OracleTranscript (secondProtocol choice) := by
@@ -116,8 +115,8 @@ challenge. -/
 theorem composed_export_eq (n : Nat) (b choice : Bool) (m : Nat) :
     let tr := Generic.Transcript.append firstProtocol suffix
       (firstPath n b choice) (secondPath choice m)
-    (composed.outputMap () tr.path (toView combined tr)).f
-      (noData, oracleMessages combined tr) ⟨⟩ = n := by
+    (composed.outputMap () (toView combined tr)).f
+      (noData, viewMessages combined tr) ⟨⟩ = n := by
   dsimp only
   cases choice <;> kernel_rfl
 
@@ -261,6 +260,7 @@ def impl : QueryImpl OracleSpec.emptySpec (StateT Unit ProbComp) where
 theorem firstVerifier_validAcceptance_iff (stmt : Stmt)
     (tr : OracleTranscript firstProtocol) :
     firstVerifier.validAcceptance impl stmt tr {(claim, _) | claim = true} ↔ bit tr.2.1 = true := by
+  rw [OracleVerifier.validAcceptance_iff_verify]
   rcases tr with ⟨n, b, choice, ⟨⟩⟩
   let : MeasurableSpace (Option Bool) := ⊤
   change (∃ _ : Unit, 0 < 𝒟[(pure (some b) : ProbComp (Option Bool))]
@@ -270,6 +270,7 @@ theorem firstVerifier_validAcceptance_iff (stmt : Stmt)
 /-- The composite accepts with a true claim exactly when the challenge is true. -/
 theorem composed_validAcceptance_iff (stmt : Stmt) (tr : OracleTranscript combined) :
     composed.validAcceptance impl stmt tr {(claim, _) | claim = true} ↔ bit tr.2.1 = true := by
+  rw [OracleVerifier.validAcceptance_iff_verify]
   rcases tr with ⟨n, b, choice, tr⟩
   cases choice <;> rcases tr with ⟨m, ⟨⟩⟩
   all_goals
@@ -579,7 +580,7 @@ theorem first_rbrKnowledgeSoundness :
     OracleVerifier.rbrKnowledgeSoundnessOfNodes firstVerifier impl
     (fun _ (_ : Nat) => False)
       (fun _ tr z (_ : MidWitness tr) => z.1 = true) firstDraw (fun _ => 1) :=
-  ⟨firstState, fun _ a _ _ _ _ => by
+  (OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_nodes ..).2 ⟨firstState, fun _ a _ _ _ _ => by
     let : MeasurableSpace (Move oracleRoles a) := ⊤
     exact evalDist_apply_le_one _ _⟩
 
@@ -619,25 +620,33 @@ theorem composed_rbrKnowledgeSoundness :
       ⟨combineDraw oracleRoles firstProtocol suffix firstDraw fun path' => secondDraw path'⟩
       (combineDraw (m := fun _ => ℝ≥0∞) oracleRoles firstProtocol suffix (fun _ => 1)
         (fun _ _ => 1)) :=
-  rbrKnowledgeSoundness_append oracleRoles first_rbrKnowledgeSoundness second_rbrKnowledgeSoundness
-    (fun tr₁ stmt _ h => (firstVerifier_validAcceptance_iff stmt tr₁).2 h)
+  (OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_nodes ..).2
+    (rbrKnowledgeSoundness_append oracleRoles
+      ((OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_nodes ..).1 first_rbrKnowledgeSoundness)
+      second_rbrKnowledgeSoundness
+      (fun tr₁ stmt _ h => (firstVerifier_validAcceptance_iff stmt tr₁).2 h))
 
 /-- The appended verifier is round-by-round knowledge sound when its challenges read only the
 verifier view. The prefix draw reads the first-stage view, and the suffix draw is chosen from the
-shape path and the first-stage view. -/
+first-stage view. -/
 theorem composed_rbrKnowledgeSoundness_view :
     OracleVerifier.rbrKnowledgeSoundness composed impl (fun _ (_ : Nat) => False)
       (fun _ tr z (_ : OutWitness tr) => z.1 = true)
       (combineViewPrefixDraw firstProtocol suffix (PrefixDraw.ofNodesView firstDraw)
-        (fun path _ => PrefixDraw.ofNodesView (secondDraw path)))
+        (fun v => PrefixDraw.ofNodesView (secondDraw v.path)))
       (combinePrefixDraw (m := fun _ => ℝ≥0∞) oracleRoles firstProtocol suffix
         (PrefixError.ofNodes oracleRoles fun _ => 1)
         (fun _ => PrefixError.ofNodes oracleRoles fun _ => 1)) :=
-  rbrKnowledgeSoundness_append_view
-    ((OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff ..).1 first_rbrKnowledgeSoundness)
+  (OracleVerifier.rbrKnowledgeSoundness_iff ..).2 <| rbrKnowledgeSoundness_append_view
+    ((OracleVerifier.rbrKnowledgeSoundness_iff ..).1
+      ((OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff ..).1 first_rbrKnowledgeSoundness))
     (fun tr₁ => by
+      rcases tr₁ with ⟨n, b, choice, ⟨⟩⟩
+      refine (?_ : rbrKnowledgeSoundness oracleRoles _ _ _
+        (PrefixDraw.ofView (PrefixDraw.ofNodesView (secondDraw
+          (Generic.Transcript.path (⟨n, b, choice, ⟨⟩⟩ : OracleTranscript firstProtocol))))) _)
       rw [PrefixDraw.ofView_ofNodesView]
-      exact second_rbrKnowledgeSoundness tr₁)
+      exact second_rbrKnowledgeSoundness _)
     (fun tr₁ stmt _ h => (firstVerifier_validAcceptance_iff stmt tr₁).2 h)
 
 /-- The suffix state function over the suffix statement, a Boolean claim, after the prefix
@@ -696,9 +705,10 @@ example :
       ⟨combineDraw oracleRoles firstProtocol suffix firstDraw fun path => secondDraw path⟩
       (combineDraw (m := fun _ => ℝ≥0∞) oracleRoles firstProtocol suffix (fun _ => 1)
         (fun _ _ => 1)) :=
+  (OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_nodes ..).2 <|
   rbrKnowledgeSoundness_append_of_mid oracleRoles (T := fun _ => Bool)
     (fun _ tr₁ => bit tr₁.2.1)
-    first_rbrKnowledgeSoundness
+    ((OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_nodes ..).1 first_rbrKnowledgeSoundness)
     (fun tr₁ => ⟨suffixState tr₁, fun _ a _ _ _ _ => by
       let : MeasurableSpace (Move oracleRoles a) := ⊤
       exact evalDist_apply_le_one _ _⟩)
@@ -711,8 +721,8 @@ example :
 abbrev indexedProtocol : Protocol := .pure ⟨⟩
 
 /-- A verifier that returns its input natural-number statement. -/
-def indexedVerifier : Verifier OracleSpec.emptySpec indexedProtocol Nat (fun _ => Nat) where
-  decide n _ _ := pure n
+def indexedVerifier : Verifier OracleSpec.emptySpec indexedProtocol Nat Nat where
+  verify n _ := pure n
 
 /-- The empty protocol has no challenge. -/
 def indexedDraw : QueryImpl (challengeSpec plainRoles indexedProtocol) ProbComp where
@@ -762,8 +772,8 @@ def bitClaim (c : Bool) : Nat := cond c 1 0
 
 /-- A verifier that reads the challenge from its view and returns `bitClaim` of it. -/
 def challengeVerifier :
-    Verifier OracleSpec.emptySpec challengeProtocol Unit (fun _ => Nat) where
-  decide _ _ v := pure (bitClaim v.1.1)
+    Verifier OracleSpec.emptySpec challengeProtocol Unit Nat where
+  verify _ v := pure (bitClaim v.1)
 
 /-- The challenge is uniform. -/
 def challengeDraw : QueryImpl (challengeSpec plainRoles challengeProtocol) ProbComp where
@@ -836,14 +846,14 @@ def counterHandler : QueryImpl counterSpec (StateT Nat ProbComp) where
     pure n
 
 /-- The prefix returns the counter value that it reads. -/
-def counterFirst : Verifier counterSpec indexedProtocol Unit (fun _ => Nat) where
-  decide _ _ _ := OptionT.mk do
+def counterFirst : Verifier counterSpec indexedProtocol Unit Nat where
+  verify _ _ := OptionT.mk do
     let n ← liftM (counterSpec.query ())
     pure (some n)
 
 /-- The suffix accepts only if it reads the successor of the prefix result. -/
-def counterSecond : Verifier counterSpec indexedProtocol Nat (fun _ => Nat) where
-  decide n _ _ := OptionT.mk do
+def counterSecond : Verifier counterSpec indexedProtocol Nat Nat where
+  verify n _ := OptionT.mk do
     let next ← liftM (counterSpec.query ())
     pure (if next = n + 1 then some next else none)
 
@@ -851,17 +861,16 @@ def counterSecond : Verifier counterSpec indexedProtocol Nat (fun _ => Nat) wher
 an unrelated state for the suffix. -/
 example : ∃ mid between,
     (some mid, between) ∈ support ((simulateQ counterHandler
-      (counterFirst.decide () ⟨⟩ (toPlainView indexedProtocol ⟨⟩)).run).run 0) ∧
+      (counterFirst.verify () ⟨⟩).run).run 0) ∧
     (some 1, 2) ∈ support ((simulateQ counterHandler
-      (counterSecond.decide mid ⟨⟩ (toPlainView indexedProtocol ⟨⟩)).run).run between) ∧
+      (counterSecond.verify mid ⟨⟩).run).run between) ∧
     between = 1 := by
   have hc : (some 1, 2) ∈ support ((simulateQ counterHandler
-      ((counterFirst.append (fun _ => counterSecond)).decide () ⟨⟩
-        (toPlainView (indexedProtocol.append (fun _ => indexedProtocol)) ⟨⟩)).run).run 0) := by
+      ((counterFirst.append (fun _ => counterSecond)).verify () ⟨⟩).run).run 0) := by
     change (some 1, 2) ∈ support (pure (some 1, 2) : ProbComp (Option Nat × Nat))
     simp
   obtain ⟨mid, between, hp, hs⟩ := counterFirst.support_append (fun _ => counterSecond)
-    counterHandler () ⟨⟩ (toPlainView (indexedProtocol.append (fun _ => indexedProtocol)) ⟨⟩)
+    counterHandler () ⟨⟩
     0 2 1 hc
   have hb : between = 1 := by
     change (some mid, between) ∈ support (pure (some 0, 1) : ProbComp (Option Nat × Nat)) at hp
@@ -881,8 +890,7 @@ def largeCounterHandler : QueryImpl counterSpec (StateT Nat (OracleComp largeSpe
 
 /-- The decision-fold lemma permits an independently larger target monad universe. -/
 example : ((simulateQ largeCounterHandler
-    ((counterFirst.append (fun _ => counterSecond)).decide () ⟨⟩
-      (toPlainView (indexedProtocol.append (fun _ => indexedProtocol)) ⟨⟩)).run).run 0) =
+    ((counterFirst.append (fun _ => counterSecond)).verify () ⟨⟩).run).run 0) =
       (pure (some 1, 2) : OracleComp largeSpec (Option Nat × Nat)) := by
   rw [Verifier.simulateQ_append_run]
   rfl

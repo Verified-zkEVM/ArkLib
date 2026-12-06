@@ -15,7 +15,7 @@ fresh oracle. Availability is typing. The routed suffix decision is a program ov
 the oracles of the completed composed path. The prefix decision, routed into the composed run,
 never reaches the suffix oracle. Both routed reads of the export name the same prefix oracle. -/
 
-open PFunctor PFunctor.FreeM Interactive Interaction Interactive.Oracle Interaction.TwoParty.Lens
+open PFunctor PFunctor.FreeM Interactive Interaction Interaction.TwoParty.Lens
   OracleComp OracleSpec
 
 
@@ -44,6 +44,9 @@ abbrev singlePath : Path single := ⟨⟨⟩, ⟨⟩⟩
 /-- The only path of `combined`. -/
 abbrev combinedPath : Path combined := ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩
 
+/-- The only view of `combined`. Its path is `combinedPath`. -/
+abbrev combinedView : ViewTranscript combined := ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩
+
 /-- One exported scalar oracle. -/
 def exported : OracleBundle :=
   OracleBundle.ofIndexed (fun _ : Unit => Nat) fun _ => OracleInterface.instDefault
@@ -70,10 +73,10 @@ def view : OracleMap prefixBundle exported where
 
 /-- The prefix decision accepts; its output map is `view`. -/
 def prefixVerifier :
-    OracleVerifier ambient single Unit (fun _ => Unit) none' (fun _ => exported) where
-  decide _ _ _ := pure ()
-  outputMap _ path _ := by
-    rcases path with ⟨⟨⟩, ⟨⟩⟩
+    OracleVerifier ambient single Unit Unit none' exported where
+  verify _ _ := pure ()
+  outputMap _ v := by
+    rcases v with ⟨⟨⟩, ⟨⟩⟩
     exact view
 
 /-- The suffix decision program: read the export, then the suffix's own oracle, and add. -/
@@ -90,16 +93,17 @@ def noOutput (In : OracleBundle) : OracleMap In none' where
 
 /-- The suffix decision runs `suffixProgram`; it has no output oracles. -/
 def suffixVerifier :
-    OracleVerifier ambient single Unit (fun _ => Nat) exported (fun _ => none') where
-  decide _ path _ := by
-    rcases path with ⟨⟨⟩, ⟨⟩⟩
+    OracleVerifier ambient single Unit Nat exported none' where
+  verify _ v := by
+    rcases v with ⟨⟨⟩, ⟨⟩⟩
+    change OptionT (OracleComp (ambient + suffixBundle.spec)) Nat
     exact liftM suffixProgram
-  outputMap _ _ _ := noOutput _
+  outputMap _ _ := noOutput _
 
 /-- With no output oracles, the compatibility condition ranges over an empty index type. -/
 def compatible : OracleVerifier.OutputCompatibility prefixVerifier (fun _ => suffixVerifier) where
-  outputMap _ _ _ := noOutput _
-  agrees _ _ _ _ _ _ := funext fun i => i.elim
+  outputMap _ _ := noOutput _
+  agrees _ _ _ _ _ := funext fun i => i.elim
 
 /-- The composed verifier. -/
 def composed := prefixVerifier.append (fun _ => suffixVerifier) compatible
@@ -126,27 +130,27 @@ theorem prefixSlot_ne_suffixSlot : prefixSlot ≠ suffixSlot := by
   cases h
 
 /-- The suffix route of the composition at a view of the composed path. -/
-abbrev route (v : View combined combinedPath) :=
-  (OracleVerifier.suffixRoute prefixVerifier () combinedPath v).withAmbient ambient
+abbrev route (v : ViewTranscript combined) :=
+  (OracleVerifier.suffixRoute prefixVerifier () v).withAmbient ambient
 
 -- QueryBounds 4, restated: availability is typing. The suffix decision routed by `suffixRoute`
 -- is a program over the ambient oracle and the bundle of the completed composed path.
 /-- The routed suffix decision. -/
-def routedSuffix (v : View combined combinedPath) :
+def routedSuffix (v : ViewTranscript combined) :
     OracleComp (ambient + rawBundle.spec) Nat :=
   simulateQ (route v) suffixProgram
 
 -- QueryBounds 7, restated: node names are removed. Both routed reads of the export query the same
 -- prefix oracle of the composed bundle. The suffix's own read queries the suffix oracle, which is
 -- distinct.
-example (v : View combined combinedPath) :
-    (OracleVerifier.suffixRoute prefixVerifier () combinedPath v).impl (.inl ⟨(), ()⟩) = (do
+example (v : ViewTranscript combined) :
+    (OracleVerifier.suffixRoute prefixVerifier () v).impl (.inl ⟨(), ()⟩) = (do
       let left : Nat ← liftM (rawBundle.spec.query prefixSlot)
       let right : Nat ← liftM (rawBundle.spec.query prefixSlot)
-      pure (left + right)) := rfl
+      pure (left + right) : OracleComp rawBundle.spec Nat) := rfl
 
-example (v : View combined combinedPath) :
-    (OracleVerifier.suffixRoute prefixVerifier () combinedPath v).impl (.inr (.inl ())) =
+example (v : ViewTranscript combined) :
+    (OracleVerifier.suffixRoute prefixVerifier () v).impl (.inr (.inl ())) =
       (liftM (rawBundle.spec.query suffixSlot) : OracleComp rawBundle.spec Nat) := rfl
 
 example : prefixSlot ≠ suffixSlot := prefixSlot_ne_suffixSlot
@@ -155,7 +159,7 @@ example : prefixSlot ≠ suffixSlot := prefixSlot_ne_suffixSlot
 abbrev prefixRoute :=
   (OracleVerifier.prefixRoute (inputOracles := none') (protocol₁ := single) (protocol₂ := fun _ =>
     single)
-    combinedPath).withAmbient ambient
+    combinedView).withAmbient ambient
 
 -- QueryBounds 6, restated: at the join, the prefix decision's bundle consists of the inputs and
 -- the prefix oracles, which have no index for the suffix send. Routed into the composed run, every
@@ -217,17 +221,23 @@ example (a b : Nat) :
   kernel_rfl
 
 example (a b : Nat) :=
-  splitOracleMessages_oracleMessages single (fun _ => single)
+  splitViewMessages_append single (fun _ => single)
     (⟨a, ⟨⟩⟩ : OracleTranscript single) (⟨b, ⟨⟩⟩ : OracleTranscript single)
 
-example (a b : Nat) : ((splitOracleMessages single (fun _ => single) combinedPath).f
-    (oracleMessages combined
+example (a b : Nat) : ((splitOracleMessages single (fun _ => single)
+    (toView combined
+      (Generic.Transcript.append (roles := oracleRoles) single (fun _ => single) ⟨a, ⟨⟩⟩ ⟨b,
+        ⟨⟩⟩))).f
+    (viewMessages combined
       (Generic.Transcript.append (roles := oracleRoles) single (fun _ => single) ⟨a, ⟨⟩⟩ ⟨b,
         ⟨⟩⟩))).1.1 = a :=
   rfl
 
-example (a b : Nat) : ((splitOracleMessages single (fun _ => single) combinedPath).f
-    (oracleMessages combined
+example (a b : Nat) : ((splitOracleMessages single (fun _ => single)
+    (toView combined
+      (Generic.Transcript.append (roles := oracleRoles) single (fun _ => single) ⟨a, ⟨⟩⟩ ⟨b,
+        ⟨⟩⟩))).f
+    (viewMessages combined
       (Generic.Transcript.append (roles := oracleRoles) single (fun _ => single) ⟨a, ⟨⟩⟩ ⟨b,
         ⟨⟩⟩))).2.1 = b :=
   rfl
@@ -295,7 +305,7 @@ def decisionAllowed (a b : Nat) : (ambient + rawBundle.spec).Domain → Prop
 
 /-- The same routed program used by the cost bound only queries the bundle available at the
 decision entry. -/
-theorem routed_available (a b : Nat) (v : View combined combinedPath) :
+theorem routed_available (a b : Nat) (v : ViewTranscript combined) :
     AllQueriesSatisfy (routedSuffix v) (decisionAllowed a b) := by
   apply allQueriesSatisfy_of_forall
   intro q

@@ -18,7 +18,6 @@ challenge handlers may depend on the reached statement and all previous challeng
 
 namespace Sumcheck
 open Polynomial MvPolynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens
-  Interactive.Oracle
   OracleComp OracleSpec
 
 variable {R : Type} [CommSemiring R] [DecidableEq R] {deg n d : ℕ}
@@ -98,7 +97,7 @@ theorem intervalVerifier_honest_run {ι : Type} (ambient : OracleSpec ι)
         some ((foldState (intervalNext D p) count st chals).finish, fun _ => p)⟩ :
           Outcome oracleRoles (protocol R deg count) (fun _ => RoundStatement R n
             ⟨count + start, by omega⟩)
-            (fun _ => RoundStatement R n ⟨count + start, by omega⟩ ×
+            (RoundStatement R n ⟨count + start, by omega⟩ ×
               (∀ i, PolynomialData R n deg i)))) <$>
         drawChallenges count (fun c => liftM
           ((ambient + challengeSpec oracleRoles (protocol R deg count)).query (.inr c))) := by
@@ -112,7 +111,7 @@ theorem intervalVerifier_honest_run {ι : Type} (ambient : OracleSpec ι)
   dsimp only
   change pure (⟨_, _, (intervalVerdict D count _ _).map (fun t => (t, fun _ => p))⟩ :
     Outcome oracleRoles (protocol R deg count) (fun _ => RoundStatement R n
-      ⟨count + start, by omega⟩) (fun _ => RoundStatement R n ⟨count + start, by omega⟩ ×
+      ⟨count + start, by omega⟩) (RoundStatement R n ⟨count + start, by omega⟩ ×
         (∀ i, PolynomialData R n deg i))) = _
   rw [(intervalVerdict_honest D p count _ h chals).1]
   rfl

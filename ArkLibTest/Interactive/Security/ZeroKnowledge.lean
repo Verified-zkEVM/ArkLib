@@ -24,7 +24,7 @@ namespace Interactive.ZeroKnowledgeTests
 abbrev tree : Protocol := .liftBind (.message Bool) fun _ => .pure ⟨⟩
 
 /-- The relation accepts either Boolean witness for the sole input statement. -/
-abbrev input := Oracle.Relation.ofRel (fun (_ : Unit) (_ : Bool) => True)
+abbrev input : Set (Unit × Bool) := Set.univ
 
 /-- The one-message protocol has no challenge nodes. -/
 instance (c : ChallengeNode plainRoles tree) : SampleableType (challengeSpec plainRoles tree c) :=
@@ -37,28 +37,28 @@ def emptyHandler : QueryImpl emptySpec ProbComp := ⟨fun q => nomatch q⟩
 def world : StatefulOracle unifSpec emptySpec := .ofStateless emptyHandler
 
 /-- A verifier that rejects after receiving the prover's bit. -/
-def rejecting : Verifier emptySpec tree Unit (fun _ => Unit) where
-  decide _ _ _ := failure
+def rejecting : Verifier emptySpec tree Unit Unit where
+  verify _ _ := failure
 
 /-- The prover executes `draw` and sends the resulting bit. The verifier rejects. -/
 def sendBit (draw : OracleComp (unifSpec + emptySpec) Bool) :
-    Proof emptySpec tree Unit (fun _ => Bool) where
+    Proof emptySpec tree Unit Bool where
   prover _ _ := do
     let bit ← draw
-    pure ⟨bit, pure ()⟩
+    pure ⟨bit, pure ((), ())⟩
   verifier := rejecting
 
 /-- The prover sends a uniform private bit. The verifier rejects. -/
 def coinProof := sendBit (samplePrivateUniform Bool)
 
 /-- The prover sends its witness bit. The verifier rejects. -/
-def revealingProof : Proof emptySpec tree Unit (fun _ => Bool) where
-  prover _ bit := pure ⟨bit, pure ()⟩
+def revealingProof : Proof emptySpec tree Unit Bool where
+  prover _ bit := pure ⟨bit, pure ((), ())⟩
   verifier := rejecting
 
 /-- The honest-verifier view whose sole message is `bit`. -/
 def messageView (bit : Bool) : HonestVerifierView emptySpec tree :=
-  ⟨⟨bit, ⟨⟩⟩, toPlainView tree ⟨bit, ⟨⟩⟩, []⟩
+  ⟨⟨bit, ⟨⟩⟩, ⟨⟨bit, ⟨⟩⟩, rfl⟩, []⟩
 
 private abbrev handler (protocol : Protocol) [∀ c, SampleableType (challengeSpec plainRoles
     protocol c)] :=
@@ -86,7 +86,7 @@ view program with `handler s`. -/
 private theorem honestVerifierView_eq_simulateQ {protocol : Protocol} [∀ c, SampleableType
     (challengeSpec
     plainRoles protocol c)]
-    (P : Proof emptySpec protocol Unit (fun _ => Bool)) (stmt : Unit) (w : Bool) :
+    (P : Proof emptySpec protocol Unit Bool) (stmt : Unit) (w : Bool) :
     P.honestVerifierView world stmt w =
       simulateQ (handler protocol) (P.viewProgram stmt w) := by
   unfold Reduction.honestVerifierView world StatefulOracle.fresh
@@ -97,7 +97,7 @@ private theorem honestVerifierView_eq_simulateQ {protocol : Protocol} [∀ c, Sa
 message uniformly. -/
 private theorem sendBit_hvzkWith (draw : OracleComp (unifSpec + emptySpec) Bool)
     (hdraw : simulateQ (proverHandler tree) draw =ᵈ ($ᵗ Bool)) :
-    (sendBit draw).hvzkWith world input (fun _ w => w)
+    (sendBit draw).hvzkWith world input
     (fun _ => (some ∘ messageView) <$> ($ᵗ Bool)) (fun _ => 0) := by
   intro stmt w _
   suffices h : (sendBit draw).honestVerifierView world stmt w =ᵈ messageView <$> ($ᵗ Bool) by
@@ -119,12 +119,12 @@ private theorem sendBit_hvzkWith (draw : OracleComp (unifSpec + emptySpec) Bool)
     hdraw.map messageView
 
 /-- Sampling a uniform bit simulates the private-coin prover's view with zero error. -/
-example : coinProof.hvzkWith world input (fun _ w => w)
+example : coinProof.hvzkWith world input
     (fun _ => (some ∘ messageView) <$> ($ᵗ Bool)) (fun _ => 0) :=
   sendBit_hvzkWith _ (simulateQ_samplePrivateUniform_evalDist_eq tree)
 
 /-- A simulator that always sends false needs error at least one on the true witness. -/
-example (ε : Unit → ℝ≥0∞) (h : revealingProof.hvzkWith world input (fun _ w => w)
+example (ε : Unit → ℝ≥0∞) (h : revealingProof.hvzkWith world input
     (fun _ => pure (some (messageView false))) ε) : 1 ≤ ε () := by
   have bound := h () true trivial
   change ENNReal.ofReal (discreteTVDist (pure (some (messageView true)) : ProbComp _)
@@ -132,7 +132,7 @@ example (ε : Unit → ℝ≥0∞) (h : revealingProof.hvzkWith world input (fun
   rwa [discreteTVDist.pure_pure_of_ne (by intro heq; cases heq), ENNReal.ofReal_one] at bound
 
 /-- One simulator for both witnesses must incur error at least one half. -/
-example (ε : Unit → ℝ≥0∞) (h : revealingProof.hvzk world input (fun _ w => w) ε) :
+example (ε : Unit → ℝ≥0∞) (h : revealingProof.hvzk world input ε) :
     1 / 2 ≤ ε () := by
   obtain ⟨sim, hs⟩ := h
   let v (b : Bool) : ProbComp (Option (HonestVerifierView emptySpec tree)) :=
@@ -148,19 +148,23 @@ example (ε : Unit → ℝ≥0∞) (h : revealingProof.hvzk world input (fun _ w
   exact (ENNReal.div_le_iff (by norm_num) (by norm_num)).mpr
     (by simpa only [mul_two] using he.trans (add_le_add (bound false) (bound true)))
 
-/-- The statement `true` has one related witness and `false` has an empty witness type. -/
-def dependentInput : Oracle.Relation Bool where
-  Witness b := if b then Unit else Empty
-  rel _ _ := True
+/-- The statement `true` has one witness and `false` has an empty witness type. -/
+abbrev DependentWitness (b : Bool) : Type := if b then Unit else Empty
 
-/-- Every proof with this dependent witness family has a simulator with zero error. -/
-example (P : Proof emptySpec tree Bool dependentInput.Witness) :
-    P.hvzk world dependentInput (fun _ w => w) (fun _ => 0) := by
+/-- Every witness for a statement is related to it. A witness is tagged with the statement it is
+for, and the relation asks that the tag is the statement. -/
+def dependentInput : Set (Bool × ((b : Bool) × DependentWitness b)) := {x | x.2.1 = x.1}
+
+/-- Every proof whose witness is tagged with its statement has a simulator with zero error. -/
+example (P : Proof emptySpec tree Bool ((b : Bool) × DependentWitness b)) :
+    P.hvzk world dependentInput (fun _ => 0) := by
   apply Reduction.hvzk_of_uniqueWitness (fun _ => pure (some (messageView false)))
-  intro b u v _ _
-  cases b
-  · exact Subsingleton.elim (α := Empty) u v
-  · exact Subsingleton.elim (α := Unit) u v
+  rintro b ⟨c, u⟩ ⟨d, v⟩ (hu : c = b) (hv : d = b)
+  subst hv
+  subst hu
+  cases c
+  · exact (show Empty from u).elim
+  · exact congrArg (Sigma.mk true) (Subsingleton.elim (α := Unit) u v)
 
 /-- A bit message, a bit challenge, and a final bit message. -/
 abbrev xorTree : Protocol := .liftBind (.message Bool) fun _ =>
@@ -174,19 +178,19 @@ instance (c : ChallengeNode plainRoles xorTree) : SampleableType (challengeSpec 
 
 /-- The prover sends a private uniform bit and replies with its XOR with the challenge.
 The verifier rejects after the reply. -/
-def xorProof : Proof emptySpec xorTree Unit (fun _ => Bool) where
+def xorProof : Proof emptySpec xorTree Unit Bool where
   prover _ _ := do
     let r ← samplePrivateUniform Bool
-    pure ⟨r, pure (fun c => pure ⟨r ^^ c, pure ()⟩)⟩
-  verifier.decide _ _ _ := failure
+    pure ⟨r, pure (fun c => pure ⟨r ^^ c, pure ((), ())⟩)⟩
+  verifier.verify _ _ := failure
 
 /-- The honest-verifier view with first message `r`, challenge `c`, and reply `r ^^ c`. -/
 def xorView (r c : Bool) : HonestVerifierView emptySpec xorTree :=
   let tr : Transcript xorTree := ⟨r, c, r ^^ c, ⟨⟩⟩
-  ⟨tr.path, toPlainView xorTree tr, []⟩
+  ⟨tr.path, ⟨tr, rfl⟩, []⟩
 
 /-- Two independent uniform bits simulate the private bit, fresh challenge and XOR reply. -/
-example : xorProof.hvzkWith world input (fun _ w => w)
+example : xorProof.hvzkWith world input
     (fun _ => do let r ← $ᵗ Bool; let c ← $ᵗ Bool; pure (some (xorView r c))) (fun _ => 0) := by
   intro stmt w _
   apply le_of_eq
@@ -211,17 +215,17 @@ private def bitWorld : StatefulOracle unifSpec bitSpec where
   init := $ᵗ Bool
   impl := ⟨fun _ bit => pure (bit, bit)⟩
 
-private def maskedProof : Proof bitSpec tree Unit (fun _ => Bool) where
+private def maskedProof : Proof bitSpec tree Unit Bool where
   prover _ wit := do
     let bit ← liftM ((unifSpec + bitSpec).query (.inr ()))
-    pure ⟨wit ^^ bit, pure ()⟩
-  verifier.decide _ _ _ := do
+    pure ⟨wit ^^ bit, pure ((), ())⟩
+  verifier.verify _ _ := do
     let _ ← liftM (bitSpec.query ())
     pure ()
 
 private def maskedView (wit bit : Bool) : HonestVerifierView bitSpec tree :=
   let tr : Transcript tree := ⟨wit ^^ bit, ⟨⟩⟩
-  ⟨tr.path, toPlainView tree tr, [⟨(), bit⟩]⟩
+  ⟨tr.path, ⟨tr, rfl⟩, [⟨(), bit⟩]⟩
 
 private theorem maskedProof_view (wit : Bool) :
     maskedProof.honestVerifierView bitWorld () wit = maskedView wit <$> ($ᵗ Bool) := by
@@ -230,7 +234,7 @@ private theorem maskedProof_view (wit : Bool) :
 /-- The logged world answer allows the verifier to recover the witness, so no simulator has
 error zero. The old view kept only the uniform masked message and could be simulated exactly. -/
 theorem maskedProof_not_zeroError_hvzk :
-    ¬ maskedProof.hvzk bitWorld input (fun _ w => w) (fun _ => 0) := by
+    ¬ maskedProof.hvzk bitWorld input (fun _ => 0) := by
   rintro ⟨sim, hs⟩
   have heq (wit : Bool) : (some <$> maskedProof.honestVerifierView bitWorld () wit) =ᵈ
       sim () := by

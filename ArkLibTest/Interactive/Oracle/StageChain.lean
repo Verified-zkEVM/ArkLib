@@ -34,7 +34,7 @@ stages in which a message of the first selects the second. The last section appl
 lemma to a decision that queries an ambient `Bool`, under a chosen answer measure.
 -/
 
-open PFunctor PFunctor.FreeM Interactive Interaction Interactive.Oracle Interaction.TwoParty.Lens
+open PFunctor PFunctor.FreeM Interactive Interaction Interaction.TwoParty.Lens
   OracleComp Interactive.HeterogeneousAppendTests
 open Interactive.LoggedExecutionTests (inputs)
 open Interactive.DependentRoutingTests (done)
@@ -79,15 +79,15 @@ def negate (path : Path responseProtocol) : OracleMap (responseBundle path) bool
 
 /-- The decision records 6, reads the input oracle, and accepts the oracle answer with the
 statement plus the response if the response is the challenge plus 1. -/
-def responseVerifier : OracleVerifier ambient responseProtocol Nat (fun _ => Bool × Nat) booleans
-    (fun _ => booleans) where
-  decide stmt path v := OptionT.mk do
-    let _ ← liftM ((ambient + (responseBundle path).spec).query (.inl 6))
-    let b : Bool ← liftM ((ambient + (responseBundle path).spec).query (.inr (.inl ⟨(), ()⟩)))
-    let challenge : Nat := v.val.1
-    let response : Nat := v.val.2.1
+def responseVerifier : OracleVerifier ambient responseProtocol Nat (Bool × Nat) booleans
+    booleans where
+  verify stmt v := OptionT.mk do
+    let _ ← liftM ((ambient + (responseBundle v.path).spec).query (.inl 6))
+    let b : Bool ← liftM ((ambient + (responseBundle v.path).spec).query (.inr (.inl ⟨(), ()⟩)))
+    let challenge : Nat := v.1
+    let response : Nat := v.2.1
     pure (if response = challenge + 1 then some (b, stmt + response) else none)
-  outputMap _ path _ := negate path
+  outputMap _ v := negate v.path
 
 /-- The prover records 4, answers the challenge with its successor, and adds the challenge to its
 private memory. -/
@@ -107,7 +107,7 @@ def close {protocol : OracleProtocol} {Out : Type} (prover : OracleProverStrateg
 /-! ## Three heterogeneous stages -/
 
 /-- The third stage alone, closed by the empty chain. -/
-def thirdStages : StageChain ambient Nat booleans :=
+def thirdStages : StageChain ambient Nat booleans (Bool × Nat) booleans :=
   .cons responseProtocol responseVerifier responseDraw fun _ => .nil booleans
 
 /-- The third stage's output map does not read its input statement. -/
@@ -115,7 +115,7 @@ def thirdMaps : thirdStages.StatementFree :=
   ⟨responseVerifier.outputMap 0, fun _ => rfl, fun _ => ⟨⟩⟩
 
 /-- The second and third stages. -/
-def lastStages : StageChain ambient Bool inputs :=
+def lastStages : StageChain ambient Bool inputs (Bool × Nat) booleans :=
   .cons branchProtocol secondVerifier (fun c => (branchProtocol_noChallenge c).elim)
     fun _ => thirdStages
 
@@ -124,7 +124,7 @@ def lastMaps : lastStages.StatementFree :=
   ⟨secondVerifier.outputMap false, fun _ => rfl, fun _ => thirdMaps⟩
 
 /-- The three stages. The first decision accepts if `accept` holds. -/
-def stages (accept : Bool) : StageChain ambient Unit inputs :=
+def stages (accept : Bool) : StageChain ambient Unit inputs (Bool × Nat) booleans :=
   .cons done (firstVerifier accept) (fun c => c.val.elim) fun _ => lastStages
 
 /-- No output map of the three stages reads its input statement. -/
@@ -214,7 +214,7 @@ run_cmd do
 The old-layer ordered execution of the first two stages, ported to their passive composition. -/
 
 /-- The second stage alone, closed by the empty chain. -/
-def secondStages : StageChain ambient Bool inputs :=
+def secondStages : StageChain ambient Bool inputs Nat booleans :=
   .cons branchProtocol secondVerifier (fun c => (branchProtocol_noChallenge c).elim)
     fun _ => .nil booleans
 
@@ -223,7 +223,7 @@ def secondMaps : secondStages.StatementFree :=
   ⟨secondVerifier.outputMap false, fun _ => rfl, fun _ => ⟨⟩⟩
 
 /-- The first two stages. -/
-def twoStages (accept : Bool) : StageChain ambient Unit inputs :=
+def twoStages (accept : Bool) : StageChain ambient Unit inputs Nat booleans :=
   .cons done (firstVerifier accept) (fun c => c.val.elim) fun _ => secondStages
 
 /-- No output map of the two stages reads its input statement. -/
@@ -353,11 +353,11 @@ def pick : OracleProtocol :=
 
 /-- The first decision records 20 and accepts its input statement. It forwards the input oracle. -/
 def pickVerifier :
-    OracleVerifier ambient pick Nat (fun _ => Nat) booleans (fun _ => booleans) where
-  decide stmt path _ := OptionT.mk do
-    let _ ← liftM ((ambient + (pathBundle booleans pick path).spec).query (.inl 20))
+    OracleVerifier ambient pick Nat Nat booleans booleans where
+  verify stmt v := OptionT.mk do
+    let _ ← liftM ((ambient + (pathBundle booleans pick v.path).spec).query (.inl 20))
     pure (some stmt)
-  outputMap _ _ _ := OracleMap.fst _ _
+  outputMap _ _ := OracleMap.fst _ _
 
 /-- The prover sends one `Nat`. -/
 def reply : OracleProtocol :=
@@ -366,13 +366,13 @@ def reply : OracleProtocol :=
 /-- The decision records 22, reads the input oracle, and accepts its answer with the statement
 plus the message. It forwards the input oracle. -/
 def replyVerifier :
-    OracleVerifier ambient reply Nat (fun _ => Bool × Nat) booleans (fun _ => booleans) where
-  decide stmt path v := OptionT.mk do
-    let _ ← liftM ((ambient + (pathBundle booleans reply path).spec).query (.inl 22))
-    let b : Bool ← liftM ((ambient + (pathBundle booleans reply path).spec).query
+    OracleVerifier ambient reply Nat (Bool × Nat) booleans booleans where
+  verify stmt v := OptionT.mk do
+    let _ ← liftM ((ambient + (pathBundle booleans reply v.path).spec).query (.inl 22))
+    let b : Bool ← liftM ((ambient + (pathBundle booleans reply v.path).spec).query
       (.inr (.inl ⟨(), ()⟩)))
-    pure (some (b, stmt + (show Nat from v.val.1)))
-  outputMap _ _ _ := OracleMap.fst _ _
+    pure (some (b, stmt + (show Nat from v.1)))
+  outputMap _ _ := OracleMap.fst _ _
 
 /-- A single message has no challenges. -/
 theorem reply_noChallenge : ChallengeNode oracleRoles reply → False := by
@@ -381,7 +381,7 @@ theorem reply_noChallenge : ChallengeNode oracleRoles reply → False := by
   · exact n.elim
 
 /-- The second stage, selected by the first stage's message. -/
-def selected : (path : Path pick) → StageChain ambient Nat booleans
+def selected : (path : Path pick) → StageChain ambient Nat booleans (Bool × Nat) booleans
   | ⟨true, _⟩ => thirdStages
   | ⟨false, _⟩ =>
       .cons reply replyVerifier (fun c => (reply_noChallenge c).elim) fun _ => .nil booleans
@@ -393,7 +393,7 @@ theorem pick_noChallenge : ChallengeNode oracleRoles pick → False := by
   · exact n.elim
 
 /-- The first stage, then the stage its message selects. -/
-def shapeStages : StageChain ambient Nat booleans :=
+def shapeStages : StageChain ambient Nat booleans (Bool × Nat) booleans :=
   .cons pick pickVerifier (fun c => (pick_noChallenge c).elim) selected
 
 /-- No output map of the selected stages reads its input statement. -/
@@ -426,8 +426,8 @@ def shapeObserved (choice : Bool) :=
   (simulateQ logger (shapeStages.run shapeMaps.compatibility 7 (fun _ => true)
     (shapeProver choice (1, 2)))).run []
 
-/-- The path's message, the final statement, the private output, and the history. The type of the
-final statement is computed from the path. -/
+/-- The path's message, the final statement, the private output, and the history. Both branches
+end at the same final statement type. -/
 def shapeSummary (choice : Bool) :=
   let z := shapeObserved choice
   ((Generic.Transcript.path z.1.1).1, z.1.2.2.map (·.1), z.1.2.1, z.2)
@@ -455,32 +455,32 @@ def statementOracle (n : Nat) (R : OracleBundle) : OracleMap R inputs where
   law _ _ := rfl
 
 /-- Accept the input statement and export it as a scalar oracle. -/
-def echoVerifier : OracleVerifier ambient done Nat (fun _ => Nat) inputs (fun _ => inputs) where
-  decide stmt _ _ := pure stmt
-  outputMap stmt path _ := statementOracle stmt (pathBundle inputs done path)
+def echoVerifier : OracleVerifier ambient done Nat Nat inputs inputs where
+  verify stmt _ := pure stmt
+  outputMap stmt v := statementOracle stmt (pathBundle inputs done v.path)
 
 /-- The echo decision accepts its input statement. -/
-theorem echo_decideWith (stmt : Nat) (path : Path done) (v : View done path)
-    (data : (pathBundle inputs done path).Data) :
-    echoVerifier.decideWith stmt path v data = pure (some stmt) :=
+theorem echo_verifyWith (stmt : Nat) (v : ViewTranscript done)
+    (data : (pathBundle inputs done v.path).Data) :
+    echoVerifier.verifyWith stmt v data = pure (some stmt) :=
   simulateQ_pure _ _
 
 /-- The only statement the echo decision can accept is its input statement. -/
-theorem echo_accepted (stmt t : Nat) (path : Path done) (v : View done path)
-    (data : (pathBundle inputs done path).Data)
-    (h : some t ∈ support (echoVerifier.decideWith stmt path v data)) : t = stmt := by
-  rw [echo_decideWith] at h
+theorem echo_accepted (stmt t : Nat) (v : ViewTranscript done)
+    (data : (pathBundle inputs done v.path).Data)
+    (h : some t ∈ support (echoVerifier.verifyWith stmt v data)) : t = stmt := by
+  rw [echo_verifyWith] at h
   simpa using h
 
 /-- The echo stage alone, closed by the empty chain. -/
-def echoStages : StageChain ambient Nat inputs :=
+def echoStages : StageChain ambient Nat inputs Nat inputs :=
   .cons done echoVerifier (fun c => c.val.elim) fun _ => .nil inputs
 
 /-- The echo stage composed with the empty chain: the intermediate statement is the input. -/
 def echoEvidence : echoStages.Compatibility :=
   ⟨fun _ => ⟨⟩, OracleVerifier.OutputCompatibility.ofStatement echoVerifier _
-    (fun stmt _ _ => stmt) fun stmt path _ data t h =>
-      echo_accepted stmt t _ _ ((OracleVerifier.prefixRoute path).f data) h⟩
+    (fun stmt _ => stmt) fun stmt v data t h =>
+      echo_accepted stmt t _ ((OracleVerifier.prefixRoute v).f data) h⟩
 
 /-- The input data of a run of the echo stage: the input oracle holds 3. -/
 def echoData : (pathBundle inputs echoStages.protocol ⟨⟩).Data :=
@@ -488,48 +488,48 @@ def echoData : (pathBundle inputs echoStages.protocol ⟨⟩).Data :=
 
 -- The composed output data is the input statement, whatever the input oracle holds.
 example :
-    ((echoStages.verifier echoEvidence).outputMap 5 ⟨⟩ ⟨⟨⟩, rfl⟩).f echoData () = (5 : Nat) :=
+    ((echoStages.verifier echoEvidence).outputMap 5 ⟨⟩).f echoData () = (5 : Nat) :=
   rfl
 example :
-    ((echoStages.verifier echoEvidence).outputMap 6 ⟨⟩ ⟨⟨⟩, rfl⟩).f echoData () = (6 : Nat) :=
+    ((echoStages.verifier echoEvidence).outputMap 6 ⟨⟩).f echoData () = (6 : Nat) :=
   rfl
 
 /-- No statement-free output map describes the echo stage: inputs 0 and 1 export different
 data. -/
 theorem echoStages_not_statementFree : echoStages.StatementFree → False := fun m => by
-  have h := congrArg (fun map => (map ⟨⟩ ⟨⟨⟩, rfl⟩).f (fun _ => 3, ()) ())
+  have h := congrArg (fun map => (map ⟨⟩).f (fun _ => 3, ()) ())
     ((m.2.1 0).trans (m.2.1 1).symm)
   exact Nat.zero_ne_one (h : (0 : Nat) = 1)
 
 /-- Read the input oracle, accept the input statement if the oracle answers it, and export twice
 the input statement. -/
-def checkVerifier : OracleVerifier ambient done Nat (fun _ => Nat) inputs (fun _ => inputs) where
-  decide stmt path _ := OptionT.mk do
-    let value : Nat ← liftM ((ambient + (pathBundle inputs done path).spec).query
+def checkVerifier : OracleVerifier ambient done Nat Nat inputs inputs where
+  verify stmt v := OptionT.mk do
+    let value : Nat ← liftM ((ambient + (pathBundle inputs done v.path).spec).query
       (.inr (.inl ⟨(), ()⟩)))
     pure (if value = stmt then some stmt else none)
-  outputMap stmt path _ := statementOracle (2 * stmt) (pathBundle inputs done path)
+  outputMap stmt v := statementOracle (2 * stmt) (pathBundle inputs done v.path)
 
 /-- The check stage alone, closed by the empty chain. -/
-def checkStages : StageChain ambient Nat inputs :=
+def checkStages : StageChain ambient Nat inputs Nat inputs :=
   .cons done checkVerifier (fun c => c.val.elim) fun _ => .nil inputs
 
 /-- The check stage composed with the empty chain, whose output map ignores the statement. -/
 def checkEvidence : checkStages.Compatibility :=
   ⟨fun _ => ⟨⟩,
-    { outputMap := fun stmt path v =>
-        (OracleMap.fst _ _).comp (OracleVerifier.suffixRoute checkVerifier stmt path v)
-      agrees := fun _ _ _ _ _ _ => rfl }⟩
+    { outputMap := fun stmt v =>
+        (OracleMap.fst _ _).comp (OracleVerifier.suffixRoute checkVerifier stmt v)
+      agrees := fun _ _ _ _ _ => rfl }⟩
 
 /-- The echo stage, then the check stage, which reads the echoed statement. -/
-def echoCheck : StageChain ambient Nat inputs :=
+def echoCheck : StageChain ambient Nat inputs Nat inputs :=
   .cons done echoVerifier (fun c => c.val.elim) fun _ => checkStages
 
 /-- The echo stage passes its input statement to the check stage. -/
 def echoCheckEvidence : echoCheck.Compatibility :=
   ⟨fun _ => checkEvidence, OracleVerifier.OutputCompatibility.ofStatement echoVerifier _
-    (fun stmt _ _ => stmt) fun stmt path _ data t h =>
-      echo_accepted stmt t _ _ ((OracleVerifier.prefixRoute path).f data) h⟩
+    (fun stmt _ => stmt) fun stmt v data t h =>
+      echo_accepted stmt t _ ((OracleVerifier.prefixRoute v).f data) h⟩
 
 /-- The prover of the interaction-free stages returns nothing. -/
 def echoCheckProver : OracleProverStrategy ambient echoCheck.protocol (fun _ => Unit) := pure ()
@@ -575,28 +575,28 @@ def wideParity (messages : OracleBundle) :
 /-- Read the small input oracle, accept its parity, and export it as a wide oracle. Both query
 carriers lie in `Type`. -/
 def wideVerifier :
-    OracleVerifier ambient done Unit (fun _ => Bool) inputs (fun _ => wideBooleans) where
-  decide _ path _ := OptionT.mk do
-    let value : Nat ← liftM ((ambient + (pathBundle inputs done path).spec).query
+    OracleVerifier ambient done Unit Bool inputs wideBooleans where
+  verify _ v := OptionT.mk do
+    let value : Nat ← liftM ((ambient + (pathBundle inputs done v.path).spec).query
       (.inr (.inl ⟨(), ()⟩)))
     pure (some (value % 2 == 0))
-  outputMap _ path _ := wideParity (oracleMessageBundle done path)
+  outputMap _ v := wideParity (oracleMessageBundle done v.path)
 
 /-- Read the wide oracle, accept its answer with the statement, and export the answer as a small
 oracle. -/
 def narrowVerifier :
-    OracleVerifier ambient done Bool (fun _ => Bool) wideBooleans (fun _ => booleans) where
-  decide stmt path _ := OptionT.mk do
-    let b : Bool ← liftM ((ambient + (pathBundle wideBooleans done path).spec).query
+    OracleVerifier ambient done Bool Bool wideBooleans booleans where
+  verify stmt v := OptionT.mk do
+    let b : Bool ← liftM ((ambient + (pathBundle wideBooleans done v.path).spec).query
       (.inr (.inl ⟨(), ()⟩)))
     pure (some (b && stmt))
-  outputMap _ path _ :=
+  outputMap _ v :=
     { f := fun x _ => x.1 ()
-      impl := ⟨fun _ => liftM ((pathBundle wideBooleans done path).spec.query (.inl ⟨(), ()⟩))⟩
+      impl := ⟨fun _ => liftM ((pathBundle wideBooleans done v.path).spec.query (.inl ⟨(), ()⟩))⟩
       law := fun _ _ => rfl }
 
 /-- The first stage alone: natural-number inputs and Boolean outputs. -/
-def wideStages : StageChain ambient Unit inputs :=
+def wideStages : StageChain ambient Unit inputs Bool wideBooleans :=
   .cons done wideVerifier (fun c => c.val.elim) fun _ => .nil wideBooleans
 
 /-- The first stage's output map does not read its input statement. -/
@@ -604,16 +604,16 @@ def wideMaps : wideStages.StatementFree :=
   ⟨wideVerifier.outputMap (), fun _ => rfl, fun _ => ⟨⟩⟩
 
 /-- The one-stage chain decides as the original first stage on the original input data. -/
-example (path : Path wideStages.protocol) (v : View _ path)
-    (data : (pathBundle inputs wideStages.protocol path).Data) :
-    (wideStages.verifier wideMaps.compatibility).decideWith () path v data =
-      wideVerifier.decideWith () (Path.split done _ path).1 (View.split done _ path v).1
-        ((OracleVerifier.prefixRoute (inputOracles := inputs) path).f data) :=
-  StageChain.decideWith_one done _ _ _ _ () path v data
+example (v : ViewTranscript wideStages.protocol)
+    (data : (pathBundle inputs wideStages.protocol v.path).Data) :
+    (wideStages.verifier wideMaps.compatibility).verifyWith () v data =
+      wideVerifier.verifyWith () (Generic.Transcript.split done _ v).1
+        ((OracleVerifier.prefixRoute (inputOracles := inputs) v).f data) :=
+  StageChain.verifyWith_one done _ _ _ _ () v data
 
 /-- Both stages: the input query lies in `Type`, the middle query in `Type`, and the output
 query in `Type`. -/
-def wideNarrow : StageChain ambient Unit inputs :=
+def wideNarrow : StageChain ambient Unit inputs Bool booleans :=
   .cons done wideVerifier (fun c => c.val.elim) fun _ =>
     .cons done narrowVerifier (fun c => c.val.elim) fun _ =>
       .nil booleans
@@ -625,13 +625,12 @@ def wideNarrowMaps : wideNarrow.StatementFree :=
 
 /-- The composed verifier, exporting the original small family. -/
 def wideNarrowVerifier :
-    OracleVerifier ambient wideNarrow.protocol Unit wideNarrow.Out inputs
-      (fun _ => booleans) :=
+    OracleVerifier ambient wideNarrow.protocol Unit Bool inputs booleans :=
   wideNarrow.verifier wideNarrowMaps.compatibility
 
 /-- The composed verifier keeps the decision. -/
-example : wideNarrowVerifier.decideWith =
-    (wideNarrow.verifier wideNarrowMaps.compatibility).decideWith := rfl
+example : wideNarrowVerifier.verifyWith =
+    (wideNarrow.verifier wideNarrowMaps.compatibility).verifyWith := rfl
 
 /-- The prover of the interaction-free stages returns nothing. -/
 def wideNarrowProver : OracleProverStrategy ambient wideNarrow.protocol (fun _ => Unit) := pure ()
@@ -655,33 +654,33 @@ depends on the messages of the stages up to it. One hypothesis per stage gives t
 composed decision. -/
 
 /-- Accept the statement plus the message. -/
-def addVerifier : OracleVerifier ambient reply Nat (fun _ => Nat) inputs (fun _ => inputs) where
-  decide stmt path _ := pure (stmt + (show Nat from path.1))
-  outputMap _ _ _ := OracleMap.fst _ _
+def addVerifier : OracleVerifier ambient reply Nat Nat inputs inputs where
+  verify stmt v := pure (stmt + (show Nat from v.path.1))
+  outputMap _ _ := OracleMap.fst _ _
 
 /-- Accept the statement paired with the message. -/
 def pairVerifier :
-    OracleVerifier ambient reply Nat (fun _ => Nat × Nat) inputs (fun _ => inputs) where
-  decide stmt path _ := pure (stmt, (show Nat from path.1))
-  outputMap _ _ _ := OracleMap.fst _ _
+    OracleVerifier ambient reply Nat (Nat × Nat) inputs inputs where
+  verify stmt v := pure (stmt, (show Nat from v.path.1))
+  outputMap _ _ := OracleMap.fst _ _
 
 /-- Accept the sum of the pair. -/
 def sumVerifier :
-    OracleVerifier ambient done (Nat × Nat) (fun _ => Nat) inputs (fun _ => inputs) where
-  decide r _ _ := pure (r.1 + r.2)
-  outputMap _ _ _ := OracleMap.fst _ _
+    OracleVerifier ambient done (Nat × Nat) Nat inputs inputs where
+  verify r _ := pure (r.1 + r.2)
+  outputMap _ _ := OracleMap.fst _ _
 
 /-- The three stages. -/
-def sumStages : StageChain ambient Nat inputs :=
+def sumStages : StageChain ambient Nat inputs Nat inputs :=
   .cons reply addVerifier (fun c => (reply_noChallenge c).elim) fun _ =>
     .cons reply pairVerifier (fun c => (reply_noChallenge c).elim) fun _ =>
       .cons done sumVerifier (fun c => c.val.elim) fun _ => .nil inputs
 
 /-- No output map of the three stages reads its input statement. -/
 def sumMaps : sumStages.StatementFree :=
-  ⟨fun _ _ => OracleMap.fst _ _, fun _ => rfl, fun _ =>
-    ⟨fun _ _ => OracleMap.fst _ _, fun _ => rfl, fun _ =>
-      ⟨fun _ _ => OracleMap.fst _ _, fun _ => rfl, fun _ => ⟨⟩⟩⟩⟩
+  ⟨fun _ => OracleMap.fst _ _, fun _ => rfl, fun _ =>
+    ⟨fun _ => OracleMap.fst _ _, fun _ => rfl, fun _ =>
+      ⟨fun _ => OracleMap.fst _ _, fun _ => rfl, fun _ => ⟨⟩⟩⟩⟩
 
 /-- The predicates after each stage, for a first message `a` and a second message `b`. After the
 first stage the statement is at least `1 + a`. After the second it is a pair whose first entry is
@@ -694,11 +693,11 @@ def sumBounds : sumStages.Boundaries (· → Prop) :=
 /-- Each stage, separately, accepts deterministically a statement satisfying its predicate from a
 statement satisfying the predicate before it. -/
 theorem sumSteps : sumStages.AcceptsDeterministically (1 ≤ ·) sumBounds :=
-  ⟨fun stmt h pa _ _ => ⟨stmt + (show Nat from pa.1), simulateQ_pure _ _, by
+  ⟨fun stmt h pa _ => ⟨stmt + (show Nat from pa.path.1), simulateQ_pure _ _, by
       change 1 + _ ≤ _
       omega⟩,
-    fun pa => ⟨fun stmt h pb _ _ => ⟨(stmt, (show Nat from pb.1)), simulateQ_pure _ _, h, rfl⟩,
-      fun pb => ⟨fun r h _ _ _ => ⟨r.1 + r.2, simulateQ_pure _ _, by
+    fun pa => ⟨fun stmt h pb _ => ⟨(stmt, (show Nat from pb.path.1)), simulateQ_pure _ _, h, rfl⟩,
+      fun pb => ⟨fun r h _ _ => ⟨r.1 + r.2, simulateQ_pure _ _, by
           obtain ⟨h₁, h₂⟩ := h
           change 1 + _ + _ ≤ _
           omega⟩,
@@ -707,41 +706,43 @@ theorem sumSteps : sumStages.AcceptsDeterministically (1 ≤ ·) sumBounds :=
 /-- The composed decision folds the three decisions after all interactions. From every statement
 at least 1, it deterministically accepts a statement at least `1 + a + b`, where `a` and `b` are
 the first two messages. -/
-theorem sumStages_accepts (stmt : Nat) (h : 1 ≤ stmt) (a b : Nat)
-    (v : View sumStages.protocol ⟨a, b, ⟨⟩⟩)
-    (data : (pathBundle inputs sumStages.protocol ⟨a, b, ⟨⟩⟩).Data) :
-    ∃ out, (sumStages.verifier sumMaps.compatibility).decideWith stmt ⟨a, b, ⟨⟩⟩ v data =
-      pure (some out) ∧ 1 + a + b ≤ out :=
-  StageChain.decideWith_accepts_of_deterministic sumStages _ _ sumBounds sumSteps stmt h _ v data
+theorem sumStages_accepts (stmt : Nat) (h : 1 ≤ stmt) (v : ViewTranscript sumStages.protocol)
+    (data : (pathBundle inputs sumStages.protocol v.path).Data) :
+    ∃ out, (sumStages.verifier sumMaps.compatibility).verifyWith stmt v data = pure (some out) ∧
+      1 + (show Nat from v.path.1) + (show Nat from v.path.2.1) ≤ out := by
+  rcases v with ⟨a, b, ⟨⟩⟩
+  exact StageChain.verifyWith_accepts_of_deterministic sumStages _ _ sumBounds sumSteps stmt h _
+    data
 
 /-- Each stage, separately, accepts only statements satisfying its predicate. -/
 theorem sumSupportSteps : sumStages.AcceptsOnSupport (1 ≤ ·) sumBounds := by
-  refine ⟨fun stmt h pa v data r hr => ?_, fun pa => ⟨fun stmt h pb v data r hr => ?_,
-    fun pb => ⟨fun s h _ v data r hr => ?_, fun _ => trivial⟩⟩⟩
-  · obtain ⟨mid, hmid, hp⟩ := sumSteps.1 stmt h pa v data
+  refine ⟨fun stmt h v data r hr => ?_, fun pa => ⟨fun stmt h v data r hr => ?_,
+    fun pb => ⟨fun s h v data r hr => ?_, fun _ => trivial⟩⟩⟩
+  · obtain ⟨mid, hmid, hp⟩ := sumSteps.1 stmt h v data
     rw [hmid] at hr
     exact ⟨mid, by simpa using hr, hp⟩
-  · obtain ⟨mid, hmid, hp⟩ := (sumSteps.2 pa).1 stmt h pb v data
+  · obtain ⟨mid, hmid, hp⟩ := (sumSteps.2 pa).1 stmt h v data
     rw [hmid] at hr
     exact ⟨mid, by simpa using hr, hp⟩
-  · obtain ⟨mid, hmid, hp⟩ := ((sumSteps.2 pa).2 pb).1 s h _ v data
+  · obtain ⟨mid, hmid, hp⟩ := ((sumSteps.2 pa).2 pb).1 s h v data
     rw [hmid] at hr
     exact ⟨mid, by simpa using hr, hp⟩
 
 /-- Every possible result of the composed decision is an accepted statement at least `1 + a + b`.
 -/
-theorem sumStages_support (stmt : Nat) (h : 1 ≤ stmt) (a b : Nat)
-    (v : View sumStages.protocol ⟨a, b, ⟨⟩⟩)
-    (data : (pathBundle inputs sumStages.protocol ⟨a, b, ⟨⟩⟩).Data) :
-    ∀ r ∈ support ((sumStages.verifier sumMaps.compatibility).decideWith stmt ⟨a, b, ⟨⟩⟩ v data),
-      ∃ out, r = some out ∧ 1 + a + b ≤ out :=
-  StageChain.decideWith_accepts_of_onSupport sumStages _ _ sumBounds sumSupportSteps stmt h _ v data
+theorem sumStages_support (stmt : Nat) (h : 1 ≤ stmt) (v : ViewTranscript sumStages.protocol)
+    (data : (pathBundle inputs sumStages.protocol v.path).Data) :
+    ∀ r ∈ support ((sumStages.verifier sumMaps.compatibility).verifyWith stmt v data),
+      ∃ out, r = some out ∧ 1 + (show Nat from v.path.1) + (show Nat from v.path.2.1) ≤ out := by
+  rcases v with ⟨a, b, ⟨⟩⟩
+  exact StageChain.verifyWith_accepts_of_onSupport sumStages _ _ sumBounds sumSupportSteps stmt h _
+    data
 
 /-! ## Almost-sure acceptance with an ambient query
 
 A one-stage chain whose decision queries an ambient `Bool` and rejects on `false`. Under the answer
 measure `alwaysTrue`, which answers every ambient query with `true`, the composed decision accepts
-with probability one by `StageChain.decideWith_accepts_of_almostSurely`. The support lemma does not
+with probability one by `StageChain.verifyWith_accepts_of_almostSurely`. The support lemma does not
 apply to the same chain: every ambient answer is possible, so the rejection `none` is a possible
 result of the stage decision and of the composed decision. `alwaysTrue` answers each query
 independently and keeps no state. A persistent runtime with private state is not described by it,
@@ -758,14 +759,14 @@ abbrev coinAmbient : OracleSpec Unit := Unit →ₒ Bool
 
 /-- Query the ambient bit; accept the input statement on `true` and reject on `false`. -/
 def coinVerifier :
-    OracleVerifier coinAmbient done Unit (fun _ => Unit) inputs (fun _ => inputs) where
-  decide _ path _ := OptionT.mk do
-    let b : Bool ← liftM ((coinAmbient + (pathBundle inputs done path).spec).query (.inl ()))
+    OracleVerifier coinAmbient done Unit Unit inputs inputs where
+  verify _ v := OptionT.mk do
+    let b : Bool ← liftM ((coinAmbient + (pathBundle inputs done v.path).spec).query (.inl ()))
     pure (if b then some () else none)
-  outputMap _ _ _ := OracleMap.fst _ _
+  outputMap _ _ := OracleMap.fst _ _
 
 /-- The coin stage alone, closed by the empty chain. -/
-def coinStages : StageChain coinAmbient Unit inputs :=
+def coinStages : StageChain coinAmbient Unit inputs Unit inputs :=
   .cons done coinVerifier (fun c => c.val.elim) fun _ => .nil inputs
 
 /-- The coin stage's output map does not read its input statement. -/
@@ -773,18 +774,18 @@ def coinMaps : coinStages.StatementFree :=
   ⟨coinVerifier.outputMap (), fun _ => rfl, fun _ => ⟨⟩⟩
 
 /-- The coin decision queries the ambient bit and accepts exactly on `true`. -/
-theorem coinVerifier_decideWith (stmt : Unit) (path : Path done) (v : View done path)
-    (data : (pathBundle inputs done path).Data) :
-    coinVerifier.decideWith stmt path v data =
+theorem coinVerifier_verifyWith (stmt : Unit) (v : ViewTranscript done)
+    (data : (pathBundle inputs done v.path).Data) :
+    coinVerifier.verifyWith stmt v data =
       (liftM (coinAmbient.query ()) >>= fun b => pure (if b then some () else none) :
         OracleComp coinAmbient (Option Unit)) := by
-  simp [OracleVerifier.decideWith, coinVerifier]
+  simp [OracleVerifier.verifyWith, coinVerifier]
 
 /-- Rejection is a possible result of the coin decision. -/
-theorem coinVerifier_none_mem_support (stmt : Unit) (path : Path done) (v : View done path)
-    (data : (pathBundle inputs done path).Data) :
-    none ∈ support (coinVerifier.decideWith stmt path v data) := by
-  rw [coinVerifier_decideWith, mem_support_bind_iff]
+theorem coinVerifier_none_mem_support (stmt : Unit) (v : ViewTranscript done)
+    (data : (pathBundle inputs done v.path).Data) :
+    none ∈ support (coinVerifier.verifyWith stmt v data) := by
+  rw [coinVerifier_verifyWith, mem_support_bind_iff]
   exact ⟨false, mem_support_query _ _, by simp⟩
 
 /-- The trivial event on `Unit`. -/
@@ -800,9 +801,9 @@ attribute [local instance] alwaysTrue
 
 /-- Under `alwaysTrue`, the coin decision accepts with probability one. -/
 theorem coinSteps : coinStages.AcceptsAlmostSurely unitEvent.holds coinEvents := by
-  refine ⟨fun stmt _ path v data => ?_, fun _ => trivial⟩
-  change 𝒟[coinVerifier.decideWith stmt path v data] {r | ∃ mid, r = some mid ∧ True} = 1
-  rw [coinVerifier_decideWith]
+  refine ⟨fun stmt _ v data => ?_, fun _ => trivial⟩
+  change 𝒟[coinVerifier.verifyWith stmt v data] {r | ∃ mid, r = some mid ∧ True} = 1
+  rw [coinVerifier_verifyWith]
   refine OracleComp.evalDist_bind_apply_eq_one_of_ae _ _ MeasurableSet.of_discrete ?_
   rw [MeasureTheory.ae_iff]
   erw [OracleComp.evalDist_liftM_query_apply _ MeasurableSet.of_discrete]
@@ -813,44 +814,45 @@ theorem coinSteps : coinStages.AcceptsAlmostSurely unitEvent.holds coinEvents :=
   exact MeasureTheory.Measure.dirac_apply_of_mem ⟨(), rfl, trivial⟩
 
 /-- Under `alwaysTrue`, the composed decision accepts with probability one. -/
-theorem coinStages_almostSurely (path : Path coinStages.protocol) (v : View _ path)
-    (data : (pathBundle inputs coinStages.protocol path).Data) :
-    letI := (StageChain.Boundaries.final coinStages unitEvent coinEvents path).measurableSpace
-    𝒟[(coinStages.verifier coinMaps.compatibility).decideWith () path v data]
+theorem coinStages_almostSurely (v : ViewTranscript coinStages.protocol)
+    (data : (pathBundle inputs coinStages.protocol v.path).Data) :
+    letI := (StageChain.Boundaries.final coinStages unitEvent coinEvents v.path).measurableSpace
+    𝒟[(coinStages.verifier coinMaps.compatibility).verifyWith () v data]
       {r | ∃ out, r = some out ∧
-        (StageChain.Boundaries.final coinStages unitEvent coinEvents path).holds out} = 1 :=
-  StageChain.decideWith_accepts_of_almostSurely coinStages coinMaps.compatibility unitEvent
-    coinEvents coinSteps () trivial path v data
+        (StageChain.Boundaries.final coinStages unitEvent coinEvents v.path).holds out} = 1 :=
+  StageChain.verifyWith_accepts_of_almostSurely coinStages coinMaps.compatibility unitEvent
+    coinEvents coinSteps () trivial v data
 
 end AlwaysTrue
 
 /-- The support lemma's hypothesis fails for the coin stage: rejection is a possible result. -/
 theorem coinStages_not_acceptsOnSupport (b : coinStages.Boundaries (· → Prop)) :
     ¬ coinStages.AcceptsOnSupport (fun _ => True) b := fun h => by
-  obtain ⟨_, h, _⟩ := h.1 () trivial ⟨⟩ ⟨⟨⟩, rfl⟩ (fun _ => 3, ()) none
-    (coinVerifier_none_mem_support _ _ _ _)
+  obtain ⟨_, h, _⟩ := h.1 () trivial ⟨⟩ (fun _ => 3, ()) none
+    (coinVerifier_none_mem_support _ _ _)
   cases h
 
 /-- Rejection is also a possible result of the composed decision. -/
-theorem coinStages_none_mem_support (path : Path coinStages.protocol) (v : View _ path)
-    (data : (pathBundle inputs coinStages.protocol path).Data) :
-    none ∈ support ((coinStages.verifier coinMaps.compatibility).decideWith () path v data) := by
-  have h : (coinStages.verifier coinMaps.compatibility).decideWith () path v data = _ :=
-    StageChain.decideWith_one done coinVerifier (fun c => c.val.elim) coinMaps.compatibility.1
-      coinMaps.compatibility.2 () path v data
+theorem coinStages_none_mem_support (v : ViewTranscript coinStages.protocol)
+    (data : (pathBundle inputs coinStages.protocol v.path).Data) :
+    none ∈ support ((coinStages.verifier coinMaps.compatibility).verifyWith () v data) := by
+  have h : (coinStages.verifier coinMaps.compatibility).verifyWith () v data = _ :=
+    StageChain.verifyWith_one done coinVerifier (fun c => c.val.elim) coinMaps.compatibility.1
+      coinMaps.compatibility.2 () v data
   rw [h]
-  exact coinVerifier_none_mem_support _ _ _ _
+  exact coinVerifier_none_mem_support _ _ _
 
 /-! ## A split after the second stage
 
 The three stages are the concatenation of the first two stages with the third stage at every leaf.
-`StageChain.decideOn_then` and `StageChain.outputOn_then` split the composed verifier of the
+`StageChain.verifyOn_then` and `StageChain.outputOn_then` split the composed verifier of the
 three stages after the second stage, not after the first. On one run, the composed verifier of
 the three stages and the append of the composed verifiers of the two parts give the same decision
 and the same output data, and both are evaluated below. -/
 
 /-- The third stage at every leaf of the first two stages. -/
-def thirdAfterTwo (accept : Bool) : (twoStages accept).Suffix := fun _ _ => thirdStages
+def thirdAfterTwo (accept : Bool) : (twoStages accept).Suffix (Bool × Nat) booleans :=
+  fun _ _ => thirdStages
 
 /-- Concatenating the third stage after the first two gives the three stages. -/
 theorem twoStages_then (accept : Bool) :
@@ -893,14 +895,14 @@ theorem threeRun_heq (m r : Nat) :
     (thirdRun r) (thirdRun r) HEq.rfl).symm
 
 -- The split after the second stage: the decision of the three stages on the run.
-example := StageChain.decideOn_then (twoStages true) (thirdAfterTwo true)
+example := StageChain.verifyOn_then (twoStages true) (thirdAfterTwo true)
   (stagesMaps true).compatibility (twoMaps true).compatibility (fun _ => thirdMaps.compatibility)
   (splitCompatible true) () (fun _ => 7) (twoRun 7) (thirdRun 10) (threeRun 7 10)
   (threeRun_heq 7 10)
 
 -- The split after the second stage: the output data of the three stages on an accepted run.
 example (hacc : ∃ out, some out ∈ support
-    (((stages true).verifier (stagesMaps true).compatibility).decideOn () (fun _ => 7)
+    (((stages true).verifier (stagesMaps true).compatibility).verifyOn () (fun _ => 7)
       (threeRun 7 10))) :=
   StageChain.outputOn_then (twoStages true) (thirdAfterTwo true) (stagesMaps true).compatibility
     (twoMaps true).compatibility (fun _ => thirdMaps.compatibility) (splitCompatible true) ()
@@ -909,10 +911,10 @@ example (hacc : ∃ out, some out ∈ support
 -- Both sides accept the run with the response 10. The first decision reads the input 7, the
 -- second adds the message 7 to the exported 18, and the third adds the response 10 and reads the
 -- parity of 18. The decisions log 1, 3 and 6.
-example : (simulateQ logger (((stages true).verifier (stagesMaps true).compatibility).decideOn ()
+example : (simulateQ logger (((stages true).verifier (stagesMaps true).compatibility).verifyOn ()
     (fun _ => 7) (threeRun 7 10))).run [] = (some (true, 35), [1, 3, 6]) := rfl
 
-example : (simulateQ logger ((splitVerifier true).decideOn () (fun _ => 7)
+example : (simulateQ logger ((splitVerifier true).verifyOn () (fun _ => 7)
     (Generic.Transcript.append _ _ (twoRun 7) (thirdRun 10)))).run [] =
       (some (true, 35), [1, 3, 6]) :=
   rfl
@@ -925,10 +927,10 @@ example : (splitVerifier true).outputOn () (fun _ => 7)
     (Generic.Transcript.append _ _ (twoRun 7) (thirdRun 10)) () = false := rfl
 
 -- Both sides reject the response 11, which is not the challenge plus 1. All three decisions run.
-example : (simulateQ logger (((stages true).verifier (stagesMaps true).compatibility).decideOn ()
+example : (simulateQ logger (((stages true).verifier (stagesMaps true).compatibility).verifyOn ()
     (fun _ => 7) (threeRun 7 11))).run [] = (none, [1, 3, 6]) := rfl
 
-example : (simulateQ logger ((splitVerifier true).decideOn () (fun _ => 7)
+example : (simulateQ logger ((splitVerifier true).verifyOn () (fun _ => 7)
     (Generic.Transcript.append _ _ (twoRun 7) (thirdRun 11)))).run [] = (none, [1, 3, 6]) := rfl
 
 /-! The concatenation, the split lemmas and the reassociation lemmas use only the permitted kernel
@@ -937,21 +939,20 @@ run_cmd do
   for decl in [``Interactive.StageChain.then,
       ``Interactive.StageChain.protocol_then,
       ``Interactive.StageChain.suffixAt_ofFun,
-      ``Interactive.StageChain.Out_then,
-      ``Interactive.StageChain.decideOn_then,
+      ``Interactive.StageChain.verifyOn_then,
       ``Interactive.StageChain.outputOn_then,
-      ``Interactive.OracleVerifier.append_decideOn,
+      ``Interactive.OracleVerifier.append_verifyOn,
       ``Interactive.OracleVerifier.append_outputOn,
-      ``Interactive.OracleVerifier.append_append_decideOn,
+      ``Interactive.OracleVerifier.append_append_verifyOn,
       ``Interactive.OracleVerifier.append_append_outputOn,
       ``Interactive.StageChainTests.threeRun_heq] do
     for ax in ← Lean.collectAxioms decl do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "unexpected axiom {ax} in {decl}"
 
-#print axioms StageChain.decideOn_then
+#print axioms StageChain.verifyOn_then
 #print axioms StageChain.outputOn_then
-#print axioms OracleVerifier.append_append_decideOn
+#print axioms OracleVerifier.append_append_verifyOn
 #print axioms OracleVerifier.append_append_outputOn
 
 end Interactive.StageChainTests

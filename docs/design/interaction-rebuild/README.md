@@ -56,11 +56,11 @@ downstream module building. Rework 1 has merged; the others have no PR number ye
 | PR | Content | Records | Status |
 |---|---|---|---|
 | Rework 1 ([#1698](https://github.com/Verified-zkEVM/ArkLib/pull/1698)) | Renames transcripts and prover strategies at fixed role assignments: `Transcript`, `OracleTranscript`, `ViewTranscript`, `ProverStrategy`, `Generic.*` | none | merged |
-| Rework 2 | Plain verifier output types | D11 | planned |
-| Rework 3 | `verify` on one transcript; deletes `PlainView`, `toPlainView` and `View`; renames `decide` to `verify` | D11 | planned |
-| Rework 4 | Plain witnesses and prover outputs; the `Prover` function type; completeness without decoders | D11 | planned |
-| Rework 5 | Plain set relations replace `Relation`, `Relation.Family`, `pairWitness` and `sigmaCast`; plain extraction outcomes; measurable spaces inside the definitions | D10, D12 | planned |
-| Rework 6 | Oracle security through `OracleProtocol.toPlain` and `OracleVerifier.toPlain` | D11 | planned |
+| Rework 2 | Plain verifier output types | D11 | merged (#1700) |
+| Rework 3 | `verify` on one transcript; deletes `PlainView`, `toPlainView` and `View`; renames `decide` to `verify` | D11 | merged (#1701) |
+| Rework 4 | Plain witnesses and prover outputs; the `Prover` function type; completeness without decoders | D11 | merged (#1702) |
+| Rework 5 | Plain set relations replace `Relation`, `Relation.Family`, `pairWitness` and `sigmaCast`; plain extraction outcomes; measurable spaces inside the definitions | D10, D12 | merged (#1703) |
+| Rework 6 | Oracle security through `OracleProtocol.toPlain` and `OracleVerifier.toPlain` | D11 | merged (#1704, #1705) |
 | Rework 7 | Resources on adversary and extraction models | D12 | planned |
 | Rework 8 | Distinguisher and simulator interfaces for zero knowledge | D12 | planned |
 | Rework 9 | Send-then combinator and public-coin wrappers | D11 | planned |
@@ -74,10 +74,10 @@ Rewinding (record D12, section 5) is a design note only; issue #1410 tracks its 
 | [D0](D0-tree-and-transcripts.md) | One protocol tree `FreeM P PUnit`, the lens signature into `rolePoly`, and the two transcript types `Path` and `PathAlong` (`Transcript` in the core) | P | Proposed: awaiting maintainer approval |
 | [D1](D1-signatures-and-shape.md) | Plain and oracle positions, their signatures, and the rule that challenges and oracle payloads cannot select shape | A | Proposed: awaiting maintainer approval |
 | [D2](D2-ownership-and-universes.md) | Ownership read from the signature, the universe policy, and role-free metadata | P, A | Proposed: awaiting maintainer approval; universe policy adopted 2026-11-25, migration pending |
-| [D3](D3-transcript-indexed-state.md) | Which data is indexed by the full transcript, the verifier view (`TranscriptAt viewRoles s p`, over the shape path), or the shape path | P, A | Proposed: awaiting maintainer approval; D11 proposes to replace its decision typing |
+| [D3](D3-transcript-indexed-state.md) | Which data is indexed by the full transcript, the verifier view transcript (`ViewTranscript s`), or the shape path | P, A | Proposed: awaiting maintainer approval; D11 replaced its decision typing (#1701) |
 | [D4](D4-paired-run-and-passive-verifier.md) | Uniform effect slots, the two run schedules and their exchange, the legacy slot correspondence, zero rounds, swap, and the passive verifier | P, A, B | Proposed: awaiting maintainer approval |
 | [D5](D5-composition.md) | Sequential composition, its run laws, prefix decomposition, the end-decided composed verifier, and iteration | P, A | Proposed: awaiting maintainer approval |
-| [D6](D6-oracle-access.md) | Oracle families along a completed path, the output oracle map (which may read the statement and the verifier view), and query routing | A, D | Proposed: awaiting maintainer approval; D11 proposes to replace its path-indexed outputs |
+| [D6](D6-oracle-access.md) | Oracle families along a completed path, the output oracle map (which may read the statement and the verifier view), and query routing | A, D | Proposed: awaiting maintainer approval; D11 replaced its path-indexed outputs (#1700) |
 | [D7](D7-security-definitions.md) | Security experiments, adversary classes, admissibility, node-indexed errors, and transfer obligations | A, B, C, D | Proposed: awaiting maintainer approval |
 | [D8](D8-legacy-equivalence-observation.md) | The common observation for legacy equivalence and the Sumcheck equivalence statement | B, C | Proposed: awaiting maintainer approval |
 | [D9](D9-quantum-provers.md) | Which parties may be quantum, the quantum prover type, adversary models for the security notions, and what transfers to quantum provers | A (model argument); post-milestone quantum track | Proposed: awaiting maintainer approval |

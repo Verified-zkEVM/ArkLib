@@ -18,7 +18,7 @@ accepts the claim `⟨14, ![3, 5]⟩` with the input polynomial as output oracle
 
 namespace Sumcheck.RoundsTest
 
-open Polynomial PFunctor Interactive Interaction Interaction.TwoParty.Lens Interactive.Oracle
+open Polynomial PFunctor Interactive Interaction Interaction.TwoParty.Lens
   OracleComp OracleSpec ProtocolSpec
 open scoped ENNReal NNReal
 
@@ -81,7 +81,7 @@ theorem run_honest_eval (stmt : Spec.StatementRound R n 0) (p : Spec.OracleState
         honestOutput D stmt (fun _ => p) chals,
         some (⟨MvPolynomial.eval chals p.val, chals⟩, fun _ => p)⟩ :
           Outcome oracleRoles (protocol R deg n) (fun _ => HonestOutput R deg n)
-            (fun _ => Spec.StatementRound R n (Fin.last n) × ∀ i, Spec.OracleStatement R n deg i)))
+            (Spec.StatementRound R n (Fin.last n) × ∀ i, Spec.OracleStatement R n deg i)))
               <$>
         drawChallenges n (fun c =>
           liftM ((amb + challengeSpec oracleRoles (protocol R deg n)).query (.inr c))) := by
@@ -194,7 +194,7 @@ abbrev drawOf (n : ℕ) :=
 /-- The outcome of a three-round run on the claim `t` about `p3`. -/
 abbrev RunOutcome (n : ℕ) :=
   Outcome oracleRoles (protocol K 1 n) (fun _ => HonestOutput K 1 n)
-    (fun _ => Spec.StatementRound K n (Fin.last n) × ∀ i, Spec.OracleStatement K n 1 i)
+    (Spec.StatementRound K n (Fin.last n) × ∀ i, Spec.OracleStatement K n 1 i)
 
 /-! ## Three rounds -/
 
@@ -230,7 +230,7 @@ example : (some (⟨MvPolynomial.eval ![3, 5, 7] p3.val, ![3, 5, 7]⟩, fun _ =>
 
 /-- On the wrong target `12` the first honest message sums to `11`, so the verdict rejects; the
 run still queries the challenge oracle at all three challenge nodes, in round order. The decision
-queries the round messages but never the ambient oracle (`decide_ambient_trace`). -/
+queries the round messages but never the ambient oracle (`verify_ambient_trace`). -/
 theorem run_three_wrong :
     (verifier K 1 3 D₂ ambient).run ⟨12, Fin.elim0⟩ (fun _ => p3)
         (honestProver D₂ ⟨12, Fin.elim0⟩ fun _ => p3) =

@@ -10,16 +10,15 @@ import ArkLib.Interactive.NonInteractive.Composition
 
 namespace Interactive.Tests.NARGProof
 
-open PFunctor FreeM Oracle OracleSpec OracleComp MeasureTheory
+open PFunctor FreeM OracleSpec OracleComp MeasureTheory
 open scoped ENNReal
 
-private def input : Relation Unit :=
-  .ofRel (fun (_ _ : Unit) => False)
+private def input : Set (Unit × Unit) := ∅
 
 private def world : StatefulOracle unifSpec emptySpec := .ofStateless ⟨fun q => nomatch q⟩
 
-private def verifier : NARG.Verifier emptySpec Unit Unit (fun _ => Unit) where
-  decide _ _ _ := pure ()
+private def verifier : NARG.Verifier emptySpec Unit Unit Unit where
+  verify _ _ := pure ()
 
 private abbrev counts (_ : ℕ ⊕ PEmpty) : Prop := True
 
@@ -31,7 +30,7 @@ private def adversary : AdaptiveProver emptySpec Unit (Protocol.narg Unit) (fun 
 private def bounded : NARG.BoundedProver emptySpec Unit Unit (fun _ => Unit) counts 0 :=
   ⟨adversary, by simp [AdaptiveProver.nargProgram, adversary]⟩
 
-private abbrev RunOutcome := Outcome plainRoles (Protocol.narg Unit) (fun _ => Unit) (fun _ => Unit)
+private abbrev RunOutcome := Outcome plainRoles (Protocol.narg Unit) (fun _ => Unit) Unit
 
 private def accepted : Unit × RunOutcome := ((), ⟨⟨(), ()⟩, (), some ()⟩)
 
@@ -49,13 +48,12 @@ example : ¬ NARG.Verifier.proofKnowledgeSoundness verifier world counts input (
   unfold NARG.Verifier.proofKnowledgeSoundnessWith NARG.Verifier.knowledgeSoundnessWith
     Interactive.Verifier.adaptiveKnowledgeSoundnessWith AdversaryModel.knowledgeSoundnessWith at h
   obtain ⟨hmarginal, -, hbad⟩ := h bounded
-  let _ : MeasurableSpace Unit := ⊤
-  let _ : MeasurableSpace RunOutcome := ⊤
-  let _ : ∀ stmt, MeasurableSpace (input.Witness stmt) := fun _ => ⊤
+  let _ : MeasurableSpace (Unit × RunOutcome) := ⊤
+  let _ : MeasurableSpace (Unit × RunOutcome × Option Unit) := ⊤
   have hsingle : MeasurableSet ({accepted} : Set (Unit × RunOutcome)) :=
-    MeasurableSet.singleton _
+    MeasurableSpace.measurableSet_top
   have hm := congrArg (fun m : Measure (Unit × RunOutcome) => m {accepted}) hmarginal
-  rw [Measure.map_apply ExtractionInterface.measurable_observation hsingle] at hm
+  rw [Measure.map_apply measurable_from_top hsingle] at hm
   have hone : 𝒟[(world.prod (.fresh _)).experiment (verifier.adaptiveRun adversary)]
       ({accepted} : Set (Unit × RunOutcome)) = 1 := by
     rw [adaptive_run, evalDist_pure, Measure.dirac_apply' _ hsingle]
@@ -73,17 +71,16 @@ example : ¬ NARG.Verifier.proofKnowledgeSoundness verifier world counts input (
     have hverdict : z.2.1.2.2 = some () := congrArg (fun o => o.2.2.2) heq
     exact ⟨⟨(), hverdict, (), rfl, trivial⟩, fun _ _ => id⟩
 
-private def trueBit : Relation Bool := .ofRel (fun (b : Bool) (_ : Unit) => b = true)
+private def trueBit : Set (Bool × Unit) := {x | x.1 = true}
 
-private def copyBit : NARG.Reduction emptySpec Bool (fun _ => Unit) Unit (fun _ => Bool)
-    (fun _ => Bool) where
-  prover stmt _ := pure ⟨(), pure stmt⟩
-  verifier.decide stmt _ _ := pure stmt
+private def copyBit : NARG.Reduction emptySpec Bool Unit Unit Bool Unit where
+  prover stmt _ := pure ⟨(), pure (stmt, ())⟩
+  verifier.verify stmt _ := pure stmt
 
 private theorem copy_sound (Q : ℕ) :
     NARG.Verifier.soundness copyBit.verifier world counts trueBit.language
-      (trueBit.const Unit).language Q 0 := by
-  apply NARG.Verifier.soundness_of_decide
+      trueBit.language Q 0 := by
+  apply NARG.Verifier.soundness_of_verify
   intro stmt hf p t ht
   change some t ∈ support (pure (some stmt) : OracleComp emptySpec _) at ht
   rw [mem_support_pure_iff] at ht
@@ -92,10 +89,10 @@ private theorem copy_sound (Q : ℕ) :
 
 -- Both reductions copy their input bit. The first decision adds zero queries to the second budget.
 example (Q : ℕ) : NARG.Verifier.soundness
-    (NARG.Reduction.seq copyBit (fun _ b => ⟨b, ()⟩) copyBit).verifier
-    world counts trueBit.language (trueBit.const (Unit × Unit)).language Q 0 := by
+    (NARG.Reduction.seq copyBit copyBit).verifier
+    world counts trueBit.language trueBit.language Q 0 := by
   have h := NARG.Verifier.soundness_seq copyBit.verifier copyBit.verifier
-    trueBit.language trueBit.language (trueBit.const Unit).language world counts Q 0 0 0
+    trueBit.language trueBit.language trueBit.language world counts Q 0 0 0
     (copy_sound Q) (copy_sound (Q + 0))
     (fun _ _ => isQueryBoundP_pure ..)
   rw [add_zero] at h
@@ -105,18 +102,18 @@ private abbrev bitSpec : OracleSpec Unit := fun _ => Bool
 
 private def cachedWorld : StatefulOracle unifSpec bitSpec := .cached _
 
-private def middle : Relation Bool := .ofRel (fun (b : Bool) (_ : Unit) => b = true)
+private def middle : Set (Bool × Unit) := {x | x.1 = true}
 
 private def readTwiceDecision : OracleComp bitSpec (Option Bool) := do
   let a ← liftM (bitSpec.query ())
   let b ← liftM (bitSpec.query ())
   return some (a != b)
 
-private def readTwice : NARG.Verifier bitSpec Unit Unit (fun _ => Bool) where
-  decide _ _ _ := OptionT.mk readTwiceDecision
+private def readTwice : NARG.Verifier bitSpec Unit Unit Bool where
+  verify _ _ := OptionT.mk readTwiceDecision
 
-private def rejectEqual : NARG.Verifier bitSpec Bool Unit (fun _ => Unit) where
-  decide b _ _ := if b then pure () else failure
+private def rejectEqual : NARG.Verifier bitSpec Bool Unit Unit where
+  verify b _ := if b then pure () else failure
 
 private abbrev countAll (_ : ℕ ⊕ Unit) : Prop := True
 
@@ -146,17 +143,12 @@ private theorem readTwice_false (m : Bool) (st st' : bitSpec.QueryCache)
 
 private theorem readTwice_sound (Q : ℕ) :
     NARG.Verifier.soundness readTwice cachedWorld countAll input.language
-      (middle.const Unit).language Q 0 := by
+      middle.language Q 0 := by
   intro ProverOut adv
-  let : MeasurableSpace Unit := ⊤
-  let RunOutcome := Outcome plainRoles (Protocol.narg Unit) ProverOut (fun _ => Bool)
-  let : MeasurableSpace RunOutcome := ⊤
+  let RunOutcome := Outcome plainRoles (Protocol.narg Unit) ProverOut Bool
+  let : MeasurableSpace (Unit × RunOutcome) := ⊤
   have hm : MeasurableSet {z : Unit × RunOutcome | z.1 ∉ input.language ∧
-      ∃ t, z.2.2.2 = some t ∧ t ∈ middle.language} :=
-    (measurable_fst (MeasurableSpace.measurableSet_top
-      (s := {stmt : Unit | stmt ∉ input.language}))).inter
-      (measurable_snd (MeasurableSpace.measurableSet_top
-        (s := {obs : RunOutcome | ∃ t, obs.2.2 = some t ∧ t ∈ middle.language})))
+      ∃ t, z.2.2.2 = some t ∧ t ∈ middle.language} := MeasurableSpace.measurableSet_top
   dsimp only [Interactive.Verifier.adaptiveModelOn]
   rw [← prEvent_eq_evalDist _ _ (measurableSet_setOfPred.mp hm), NARG.adaptiveRun_eq,
     Protocol.narg.experiment_prod cachedWorld (.fresh _) PUnit.unit rfl]
@@ -178,7 +170,8 @@ private theorem readTwice_sound (Q : ℕ) :
   rw [QueryImpl.Stateful.runState_pure, mem_support_pure_iff] at hobs
   have hobs_eq := (Prod.mk.inj hobs).1
   subst obs
-  obtain ⟨_, t, hv, _, ht⟩ := hbad
+  obtain ⟨_, t, hv, hmem⟩ := hbad
+  obtain ⟨_, (ht : t = true)⟩ := (Set.mem_language_iff _ _).mp hmem
   change verdict = some t at hv
   rw [hv] at hdecision
   change (some t, after) ∈ support
@@ -189,10 +182,10 @@ private theorem readTwice_sound (Q : ℕ) :
 
 private theorem rejectEqual_sound (Q : ℕ) :
     NARG.Verifier.soundness rejectEqual cachedWorld countAll middle.language
-      (NARG.Verifier.proofOutput Unit).language Q 0 := by
-  apply NARG.Verifier.soundness_of_decide
+      NARG.Verifier.proofOutput.language Q 0 := by
+  apply NARG.Verifier.soundness_of_verify
   intro b hf _ t h
-  have hb : b = false := by cases b <;> simp_all [middle, Relation.language]
+  have hb : b = false := by cases b <;> simp_all [middle]
   subst b
   cases t
   change some () ∈ support (pure none : OracleComp bitSpec (Option Unit)) at h
@@ -211,9 +204,9 @@ rejects. The first decision adds two queries to the second adversary's budget. -
 example (Q : ℕ) :
     NARG.Verifier.soundness (NARG.Verifier.seq readTwice rejectEqual) cachedWorld countAll
       input.language
-      (NARG.Verifier.proofOutput (Unit × Unit)).language Q 0 := by
+      NARG.Verifier.proofOutput.language Q 0 := by
   have h := NARG.Verifier.soundness_seq readTwice rejectEqual input.language middle.language
-    (NARG.Verifier.proofOutput Unit).language cachedWorld countAll Q 2 0 0
+    NARG.Verifier.proofOutput.language cachedWorld countAll Q 2 0 0
     (readTwice_sound Q) (rejectEqual_sound (Q + 2))
     (fun _ _ => readTwice_cost)
   simpa only [add_zero] using h

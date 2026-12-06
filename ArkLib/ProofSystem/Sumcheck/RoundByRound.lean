@@ -42,7 +42,7 @@ with `supportedAnswer`, which supplies an answer that `impl` can give.
 
 namespace Sumcheck
 open scoped ENNReal NNReal
-open Polynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens Interactive.Oracle
+open Polynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens
   OracleComp OracleSpec ProtocolSpec Interactive.Legacy
 
 variable (R : Type) [CommSemiring R] [DecidableEq R] [SampleableType R] (deg n : ℕ)
@@ -71,9 +71,9 @@ theorem verifier_rbrKnowledgeSoundness [Fintype R] [IsDomain R] [Nonempty σ] :
     (Spec.oracleVerifier_rbrKnowledgeSoundness R deg D n ambient)
   rw [OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff] at hk
   have hc := OracleVerifier.rbrKnowledgeSoundness_cast
-    (StmtOut := fun _ => Spec.StatementRound R n (Fin.last n))
+    (StmtOut := Spec.StatementRound R n (Fin.last n))
     (inputOracles := family (Spec.OracleStatement R n deg))
-    (outputOracles := fun _ => family (Spec.OracleStatement R n deg))
+    (outputOracles := family (Spec.OracleStatement R n deg))
     (W := fun _ _ => Unit) (protocol_eq R deg n).symm
     (embedOracleVerifier (Spec.oracleVerifier R deg D n ambient)) impl
     (fun stmt w => (stmt, w) ∈ Spec.relationRound R n deg D 0)
@@ -82,7 +82,7 @@ theorem verifier_rbrKnowledgeSoundness [Fintype R] [IsDomain R] [Nonempty σ] :
     (PrefixError.ofNodes oracleRoles
       (fun _ => (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)))
   have hsource := hc.mpr (by simpa only [cast_eq] using hk)
-  have hcast := OracleVerifier.cast_const
+  have hcast := OracleVerifier.cast_eq_eqRec
     (inputOracles := family (Spec.OracleStatement R n deg))
     (outputOracles := family (Spec.OracleStatement R n deg)) (protocol_eq R deg n).symm
     (embedOracleVerifier (Spec.oracleVerifier R deg D n ambient))
@@ -101,7 +101,7 @@ state flips to true. It does not quantify over provers. -/
 theorem verifier_rbrSoundness [Fintype R] [IsDomain R] [Nonempty σ] :
     (verifier R deg n D ambient).rbrSoundness impl
       (Spec.relationRound R n deg D 0).language
-      (fun _ => (Spec.relationRound R n deg D (Fin.last n)).language)
+      (Spec.relationRound R n deg D (Fin.last n)).language
       (challengeQueryImpl oracleRoles (protocol R deg n))
       (fun _ => (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) := by
   let : ∀ t, Inhabited (ambient.Range t) := fun t => ⟨supportedAnswer init impl t⟩
@@ -114,19 +114,16 @@ theorem verifier_rbrSoundness [Fintype R] [IsDomain R] [Nonempty σ] :
     (_root_.Verifier.rbrSoundness_of_rbrKnowledgeSoundness (init := init) (impl := impl)
       (Spec.oracleVerifier_rbrKnowledgeSoundness R deg D n ambient))
   have hc := OracleVerifier.rbrSoundness_cast
-    (StmtOut := fun _ => Spec.StatementRound R n (Fin.last n))
+    (StmtOut := Spec.StatementRound R n (Fin.last n))
     (inputOracles := family (Spec.OracleStatement R n deg))
-    (outputOracles := fun _ => family (Spec.OracleStatement R n deg)) (protocol_eq R deg n).symm
+    (outputOracles := family (Spec.OracleStatement R n deg)) (protocol_eq R deg n).symm
     (embedOracleVerifier (Spec.oracleVerifier R deg D n ambient)) impl
     (Spec.relationRound R n deg D 0).language
-    (fun _ => (Spec.relationRound R n deg D (Fin.last n)).language)
+    (Spec.relationRound R n deg D (Fin.last n)).language
     (oracleChallengeImpl ProtocolSpec.challengeQueryImpl)
     (fun _ => (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞))
-  have hproblem := OracleVerifier.outputLanguage_cast (protocol_eq R deg n)
-    (Spec.relationRound R n deg D (Fin.last n)).language
-  rw [eqRec_eq_cast] at hproblem
-  have hsource := hc.mpr (by simpa only [hproblem] using hs)
-  have hcast := OracleVerifier.cast_const
+  have hsource := hc.mpr hs
+  have hcast := OracleVerifier.cast_eq_eqRec
     (inputOracles := family (Spec.OracleStatement R n deg))
     (outputOracles := family (Spec.OracleStatement R n deg)) (protocol_eq R deg n).symm
     (embedOracleVerifier (Spec.oracleVerifier R deg D n ambient))

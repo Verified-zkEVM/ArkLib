@@ -24,7 +24,7 @@ the embedded verifier's decision on that transcript adds its query log to the vi
 
 namespace Interactive.Legacy
 
-open OracleComp OracleSpec ProtocolSpec PFunctor FreeM Interaction.TwoParty.Lens Oracle
+open OracleComp OracleSpec ProtocolSpec PFunctor FreeM Interaction.TwoParty.Lens
 open scoped ENNReal ProbabilityTheory
 
 variable {n : ℕ} {pSpec : ProtocolSpec n} {ι : Type} {ambient : OracleSpec ι}
@@ -153,10 +153,9 @@ def encodeVerifierView (impl : QueryImpl ambient ProbComp)
     (v : _root_.Reduction.IPVerifierView StmtIn pSpec) :
     ProbComp (HonestVerifierView ambient (protocol pSpec)) := do
   let tr := (transcriptEquiv pSpec).symm v.2
-  let view := toPlainView _ tr
   let (_, log) ← simulateQ impl
-    ((embedReduction R).verifier.decide stmt tr.path view).run.withQueryLog
-  pure ⟨tr.path, view, log⟩
+    ((embedReduction R).verifier.verify stmt tr).run.withQueryLog
+  pure ⟨tr.path, ⟨tr, rfl⟩, log⟩
 
 /-- Running the embedded prover gives the encoded legacy transcript under the stateless
 handler. -/
@@ -242,10 +241,9 @@ theorem honestVerifierView_embedReduction [∀ i, Fintype (pSpec.Challenge i)]
   rw [experiment_eq] at h
   let finish (tr : Interactive.Transcript (protocol pSpec)) :
       ProbComp (HonestVerifierView ambient (protocol pSpec)) := do
-    let view := toPlainView _ tr
     let (_, log) ← simulateQ impl
-      ((embedReduction R).verifier.decide stmt tr.path view).run.withQueryLog
-    pure ⟨tr.path, view, log⟩
+      ((embedReduction R).verifier.verify stmt tr).run.withQueryLog
+    pure ⟨tr.path, ⟨tr, rfl⟩, log⟩
   refine EvalDistEq.trans ?_ ((h.bind_left finish).trans ?_)
   · unfold Reduction.honestVerifierView
     rw [Reduction.viewProgram_eq_bind, experiment_eq, simulateQ_bind, simulateQ_map,
@@ -271,7 +269,7 @@ theorem hvzkWith_embedReduction [∀ i, Fintype (pSpec.Challenge i)]
     (sim : _root_.Reduction.HonestVerifierSimulator StmtIn pSpec) (rel : Set (StmtIn × W))
     (error : StmtIn → ℝ≥0∞)
     (h : _root_.Reduction.honestVerifierZeroKnowledgeWithSimulator impl R.prover sim rel error) :
-    (embedReduction R).hvzkWith (.ofStateless impl) (legacyRel rel) (fun _ w => w)
+    (embedReduction R).hvzkWith (.ofStateless impl) rel
       (fun stmt => some <$> (sim stmt >>= encodeVerifierView impl R stmt)) error := by
   intro stmt wit hw
   apply le_trans _ (h stmt wit hw)

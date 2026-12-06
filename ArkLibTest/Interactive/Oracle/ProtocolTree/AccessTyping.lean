@@ -12,7 +12,7 @@ messages of that path, `pathBundle inputOracles protocol path`. A public bit sel
 An oracle exists only on paths that cross its send. Input oracles and oracle messages with the same
 signature stay distinct, and a non-faithful interface hides representation data. -/
 
-open PFunctor PFunctor.FreeM Interactive Interaction Interactive.Oracle OracleComp OracleSpec
+open PFunctor PFunctor.FreeM Interactive Interaction OracleComp OracleSpec
 
 namespace Interactive.AccessTypingTests
 

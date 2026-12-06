@@ -71,7 +71,7 @@ closing audits at L201 and L202 have those same exact targets in the
 
 Row 6 uses the closing prover and the final-decision interpreter. The test first runs the prover
 and captures the completed transcript, the private output and the prover query log. It then calls
-`OracleVerifier.decideCatching` on that transcript and the input data. Rejection is
+`OracleVerifier.verifyCatching` on that transcript and the input data. Rejection is
 `Except.ok none`, and acceptance is `Except.ok (some (message, old + message))`. Both keep the same
 transcript, an arbitrary hidden private output, the prover log, the decision's log of answered
 queries and the history `[9, 0, 1, 2]`. Acceptance closes with the same run's input and message.
@@ -85,7 +85,7 @@ the history records request 17 after `[9, 0, 1, 2]`.
 failure keeps its label 17, the transcript, the private output, the prover log and the queries
 answered before the failure. The failed request has no answer, so it adds no entry to the log of
 answered queries. This check is additional coverage: no old PhasedRun assertion runs a failing
-handler. No fault is encoded as an accepted value, and `OracleVerifier.decide` is unchanged.
+handler. No fault is encoded as an accepted value, and `OracleVerifier.verify` is unchanged.
 
 ## Prefix: 8 assertions
 
@@ -186,7 +186,7 @@ field holds only the ambient projection. The [run transcript][q-run],
 Rows 1, 2, 5, 8 and 16 use the input case of the parent's `queryNode`, `availableMap_node` and
 `liftNode` in [SentOracles][sent-api]. The prefix has no sent oracle: its export reads only its
 input, whose node name is `.inl` of that same input index at every partial transcript. The inclusion keeps that
-input index unchanged. The linked access and cost tests quantify over every relevant path and view,
+input index unchanged. The linked access and cost tests quantify over every relevant view,
 and use precisely that input query.
 
 Row 3's decision performs the dummy request and accepts the unit statement, and its output map is

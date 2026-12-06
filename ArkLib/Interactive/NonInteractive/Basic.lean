@@ -19,7 +19,7 @@ as in the non-interactive arguments of [CO25, Section 3.4] and [ChiesaYogev2024,
 
 namespace Interactive
 
-open PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec Oracle
+open PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec
 
 /-- The protocol with one prover message of type `ProofType`. -/
 @[reducible]
@@ -115,24 +115,21 @@ theorem Protocol.narg.experiment_cached_eq_fresh
 
 namespace NARG
 
-/-- A non-interactive verifier over `ambient`. Its output statement type may depend on the
-proof it receives. -/
+/-- A non-interactive verifier over `ambient`. It reads one proof and outputs a statement of
+type `StmtOut`. -/
 abbrev Verifier {ι : Type} (ambient : OracleSpec ι) (StmtIn ProofType : Type)
-    (StmtOut : ProofType → Type) :=
-  Interactive.Verifier ambient (Protocol.narg ProofType) StmtIn
-    (fun path => StmtOut (Protocol.narg.pathEquiv path))
+    (StmtOut : Type) :=
+  Interactive.Verifier ambient (Protocol.narg ProofType) StmtIn StmtOut
 
-/-- A reduction in which the honest prover uses private coins and `ambient` to send one proof.
-The verifier's output statement and the prover's local output may depend on the proof. A unit
-output statement makes the verifier's verdict an accept-or-reject decision. -/
-abbrev Reduction {ι : Type} (ambient : OracleSpec ι) (StmtIn : Type)
-    (WitIn : StmtIn → Type) (ProofType : Type) (StmtOut : ProofType → Type)
-    (ProverOut : Transcript (Protocol.narg ProofType) → Type) :=
-  Interactive.Reduction ambient (Protocol.narg ProofType) StmtIn WitIn
-    (fun path => StmtOut (Protocol.narg.pathEquiv path)) ProverOut
+/-- A reduction in which the honest prover uses private coins and `ambient` to send one proof,
+then outputs a statement of type `StmtOut` and a witness of type `WitOut`. A unit output
+statement makes the verifier's verdict an accept-or-reject decision. -/
+abbrev Reduction {ι : Type} (ambient : OracleSpec ι)
+    (StmtIn WitIn ProofType StmtOut WitOut : Type) :=
+  Interactive.Reduction ambient (Protocol.narg ProofType) StmtIn WitIn StmtOut WitOut
 
 variable {ι StmtIn ProofType : Type} {ambient : OracleSpec ι}
-  {StmtOut : ProofType → Type} {ProverOut : Transcript (Protocol.narg ProofType) → Type}
+  {StmtOut : Type} {ProverOut : Transcript (Protocol.narg ProofType) → Type}
 
 /-- A run sends the proof, finishes the prover's output and calls the decision in that order.
 The program uses only the private coins and the world. -/
@@ -142,7 +139,7 @@ theorem Verifier.runWithCoins_eq (V : Verifier ambient StmtIn ProofType StmtOut)
       let ⟨proof, finish⟩ ← p
       let out ← finish
       let tr : Transcript (Protocol.narg ProofType) := ⟨proof, ()⟩
-      let verdict ← liftComp (V.decide stmt tr.path (toPlainView _ tr)).run (unifSpec + ambient)
+      let verdict ← liftComp (V.verify stmt tr).run (unifSpec + ambient)
       pure ⟨tr, out, verdict⟩) := by
   unfold Interactive.Verifier.runWithCoins
   rw [Interactive.Verifier.liftWorld_self]

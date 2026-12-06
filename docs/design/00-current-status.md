@@ -111,7 +111,7 @@ commutativity assumption). It must not restore the legacy unrestricted compositi
 | General conditioning/dynamic-programming facade | not needed so far | the interaction-layer state-restoration proofs use the cached `randomOracle`, `IsTotalQueryBound` and its cost-distribution lemmas directly; add a facade only for a client that needs it |
 | Error-bearing and cost-bearing reduction package | incomplete | `ReductionWithCost` handles cost; later clients still need explicit additive/substitution error transport |
 
-A core verdict is an `Option`: `none` is rejection. `OracleVerifier.decideCatching` in
+A core verdict is an `Option`: `none` is rejection. `OracleVerifier.verifyCatching` in
 `Interactive/Oracle/LoggedExecution.lean` keeps the label of a handler failure. The core keeps
 missing runtime mass separate from rejection. PolyFun supplies the failure-to-return mass observed by
 ArkLib.

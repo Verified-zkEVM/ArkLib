@@ -27,7 +27,7 @@ file concerns the legacy honest prover and judges the output witness as well.
 
 namespace Sumcheck
 open scoped ENNReal NNReal
-open Polynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens Interactive.Oracle
+open Polynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens
   OracleComp OracleSpec ProtocolSpec Interactive.Legacy
 
 variable (R : Type) [CommSemiring R] [DecidableEq R] [SampleableType R] (deg n : ℕ)
@@ -39,12 +39,11 @@ interaction-layer Sumcheck verifier, with uniformly sampled challenges. -/
 theorem legacyProver_perfectCompleteness :
     letI : MeasurableSpace (Outcome oracleRoles (protocol R deg n)
       (fun _ => (Spec.StatementRound R n (Fin.last n) × (∀ i, Spec.OracleStatement R n deg i)) ×
-        Unit) (fun _ => Spec.StatementRound R n (Fin.last n) × (∀ i, Spec.OracleStatement R n deg
+        Unit) (Spec.StatementRound R n (Fin.last n) × (∀ i, Spec.OracleStatement R n deg
           i))) := ⊤
-    Interactive.completeness (legacyRel (Spec.relationRound R n deg D 0))
-      ((legacyRel (Spec.relationRound R n deg D (Fin.last n))).const _)
-      (knowledgeOutputDecoderOn (protocol R deg n)
-        (Spec.relationRound R n deg D (Fin.last n))).judgement
+    Interactive.completeness (Spec.relationRound R n deg D 0)
+      (Spec.relationRound R n deg D (Fin.last n))
+      (knowledgeOutputDecoderOn (protocol R deg n)).judgement
       (fun x w => 𝒟[
         (world.prod (.ofStateless (challengeQueryImpl oracleRoles (protocol R deg n)))).experiment
           ((verifier R deg n D ambient).runWithCoins x.1 x.2

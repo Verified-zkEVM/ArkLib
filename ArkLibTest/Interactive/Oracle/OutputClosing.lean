@@ -15,7 +15,7 @@ output data is the input plus the sent coordinate, materialized from the input a
 messages of the same run. A stateful logger exposes the exact effect order.
 -/
 
-open PFunctor PFunctor.FreeM Interactive Interaction Interactive.Oracle Interaction.TwoParty.Lens
+open PFunctor PFunctor.FreeM Interactive Interaction Interaction.TwoParty.Lens
   OracleComp
 open Interactive.LoggedExecutionTests (inputs exported seven pairSend pairBundle closeMap)
 
@@ -25,17 +25,18 @@ namespace Interactive.OutputClosingTests
 abbrev ambient : OracleSpec Nat := Nat →ₒ Unit
 
 /-- The decision records 1, records 2, reads the sent oracle, and accepts with it or rejects. -/
-def verifier (accept : Bool) : OracleVerifier ambient pairSend Unit (fun _ => Nat) inputs
-    (fun _ => exported) where
-  decide _ path _ := by
-    rcases path with ⟨⟨⟩, ⟨⟩⟩
+def verifier (accept : Bool) : OracleVerifier ambient pairSend Unit Nat inputs
+    exported where
+  verify _ v := by
+    rcases v with ⟨⟨⟩, ⟨⟩⟩
+    change OptionT (OracleComp (ambient + pairBundle.spec)) Nat
     exact OptionT.mk do
       let _ ← liftM ((ambient + pairBundle.spec).query (.inl 1))
       let _ ← liftM ((ambient + pairBundle.spec).query (.inl 2))
       let sent : Nat ← liftM ((ambient + pairBundle.spec).query (.inr (.inr (.inl ()))))
       pure (if accept then some sent else none)
-  outputMap _ path _ := by
-    rcases path with ⟨⟨⟩, ⟨⟩⟩
+  outputMap _ v := by
+    rcases v with ⟨⟨⟩, ⟨⟩⟩
     exact closeMap
 
 /-- The prover makes the `setup` events and event 0, sends `(message, hidden)`, and keeps

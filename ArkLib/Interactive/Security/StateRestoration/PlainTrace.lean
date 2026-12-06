@@ -21,7 +21,7 @@ namespace Interactive
 open Interaction PFunctor FreeM Interaction.TwoParty.Lens OracleSpec OracleComp
 
 variable {ι κ StmtIn α : Type} {ambient : OracleSpec ι} {keyed : OracleSpec κ} {protocol : Protocol}
-  {Out : StmtIn → Path protocol → Type} {StmtOut : Path protocol → Type}
+  {Out : StmtIn → Path protocol → Type} {StmtOut : Type}
 
 private theorem runStage_verifier (world : StatefulOracle unifSpec ambient)
     (challenges : StatefulOracle unifSpec keyed) (program : OracleComp ambient α)
@@ -39,22 +39,22 @@ private theorem runStage_verifier (world : StatefulOracle unifSpec ambient)
 
 private theorem supported_verdict (V : Verifier ambient protocol StmtIn StmtOut)
     (world : StatefulOracle unifSpec ambient)
-    (stmt : StmtIn) (path : Path protocol) (view : PlainView protocol path) (state : world.State)
-    (z : (Option (StmtOut path) × QueryLog ambient) × world.State)
-    (hz : z ∈ support ((simulateQ world.impl (V.decide stmt path view).run.withQueryLog).run state))
-    (t : StmtOut path) (ht : z.1.1 = some t) :
+    (stmt : StmtIn) (path : Path protocol) (view : TranscriptAt plainRoles protocol path)
+    (state : world.State) (z : (Option StmtOut × QueryLog ambient) × world.State)
+    (hz : z ∈ support ((simulateQ world.impl (V.verify stmt view.1).run.withQueryLog).run state))
+    (t : StmtOut) (ht : z.1.1 = some t) :
     V.validAcceptance world.impl stmt view.1
-      {out | out = cast (congrArg StmtOut view.2.symm) t} := by
+      {out | out = t} := by
   obtain ⟨tr, rfl⟩ := view
   apply (V.validAcceptance_iff_support ..).mpr
   refine ⟨state, t, z.2, ?_, rfl⟩
   have hm : (z.1.1, z.2) ∈ support
       ((simulateQ world.impl
-        (Prod.fst <$> (V.decide stmt tr.path (toPlainView protocol tr)).run.withQueryLog)).run
+        (Prod.fst <$> (V.verify stmt tr).run.withQueryLog)).run
           state) := by
     rw [simulateQ_map, StateT.run_map, _root_.support_map]
     exact ⟨z, hz, rfl⟩
-  have erase (p : OracleComp ambient (Option (StmtOut tr.path))) : Prod.fst <$> p.withQueryLog =
+  have erase (p : OracleComp ambient (Option StmtOut)) : Prod.fst <$> p.withQueryLog =
     p :=
     loggingOracle.fst_map_run_simulateQ p
   rwa [erase, ht] at hm
@@ -76,7 +76,7 @@ theorem srGame_cache_hits_and_verdict [DecidableEq StmtIn] [DecidableEq (Challen
       (srGame V adv)).run state)) :
     (∀ e ∈ z.1.view.1.challengeEntries, z.2.2 (z.1.stmt, e.1) = some e.2) ∧
     ∀ t, z.1.verdict = some t → V.validAcceptance world.impl z.1.stmt z.1.view.1
-      {out | out = cast (congrArg StmtOut z.1.view.2.symm) t} := by
+      {out | out = t} := by
   erw [srGame, Verifier.liftWorld_self, simulateQ_bind, StateT.run_bind, mem_support_bind_iff] at hz
   obtain ⟨⟨⟨⟨stmt, path, out⟩, log⟩, st⟩, _, hz⟩ := hz
   erw [simulateQ_bind, StateT.run_bind, mem_support_bind_iff] at hz

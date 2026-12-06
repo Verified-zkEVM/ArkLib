@@ -196,13 +196,13 @@ The equivalence runs through three correspondences:
 - **Tree and transcripts.** `protocol_eq` identifies `protocol R deg n` with the oracle tree of
   `Spec.pSpec R deg n`, and `oracleDecode_eq_decodeTranscript` identifies the two transcript
   decodings.
-- **Decision.** `decide_eq_legacy`: on every completed run, the decision of the compatibility
+- **Decision.** `verify_eq_legacy`: on every completed run, the decision of the compatibility
   `verifier` and that of the embedded legacy verifier `legacyVerifier` are the same `OracleComp` program,
   before any query is answered, so they make the same queries in the same order.
   `outputMap_eq_legacy` says both keep the input polynomial as output oracle, and
   `verifier_agrees` packages the two as `OracleVerifier.Agrees`. `runWithLog_eq_legacy` follows:
   the logged executions are equal, including the decision log of ambient, input and message
-  queries. `decide_ambient_trace` is narrower: once the input and message oracles are answered
+  queries. `verify_ambient_trace` is narrower: once the input and message oracles are answered
   from the run's data, both decisions are `pure` of the legacy verdict, so neither makes an
   ambient query. The decisions do query the round messages.
 - **Challenges.** `challengeQueryImpl_eq_legacy`: the uniform challenge oracle of the Sumcheck tree
@@ -333,7 +333,7 @@ two-coordinate indexed sum. Axiom checks permit only `propext`, `Classical.choic
 | `RoundByRound` | Clients of the round-by-round, knowledge and completeness transfers. |
 | `Rounds` | Two- and three-round runs: challenge draws in round order, the accepted claim, a wrong target that still runs every round and rejects. Two honest rounds on the bilinear input `1 + 2 X₀ + 3 X₁ + 4 X₀ X₁` with the challenges `3` and then `5`: exactly two challenge queries, in round order, and the accepted claim `⟨14, ![3, 5]⟩` with the input polynomial as output oracle. The honest messages on that input, `5 + 8 X` and `1 + 2 c + 3 X + 4 c X`, their sums, and the first-round relation transport. |
 | `Computable` | The honest message is the CompPoly projection; the interpreted honest prover; the run correspondence; the challenge transport round trip and uniformity; support completeness without an oracle distribution, and completeness and soundness over `ZMod 5`; the suffix soundness bound `1/17` over `ZMod 17` from a proved false starting claim, with a private output that depends on the challenge; the equality of `Spec.polynomialFamily` and `Sumcheck.polynomialFamily` by `rfl`; computability of the executable definitions and axiom guards. |
-| `Effects` | A prover with ambient effects before each message and after the last challenge: the run executes them in protocol order, and a recording handler observes the order. An accepted claim that is not in the final relation. A claim whose first check fails still runs both rounds and rejects, and the decision log holds only the first round's check queries (`decide_log_badFirst` for every completed run whose first message fails its check, at every round count; `runWithLog_wrong` for the logged execution of that prover). The round message's oracle interface. |
+| `Effects` | A prover with ambient effects before each message and after the last challenge: the run executes them in protocol order, and a recording handler observes the order. An accepted claim that is not in the final relation. A claim whose first check fails still runs both rounds and rejects, and the decision log holds only the first round's check queries (`verify_log_badFirst` for every completed run whose first message fails its check, at every round count; `runWithLog_wrong` for the logged execution of that prover). The round message's oracle interface. |
 
 ## Historical full-run limitations
 
@@ -413,7 +413,7 @@ effects. It does not claim equality with the frozen early-aborting program.
 | `ArbitraryRounds.lean` #1, L50 example (zero rounds) | C/Behavior.lean: `Sumcheck.behaviorIntervalVerifier_run_zero` | equivalent |
 | `ArbitraryRounds.lean` #2, L55 `three_rounds` | T/Rounds.lean: `RoundsTest.run_three` and recording example | premise-required (P2) |
 | `ArbitraryRounds.lean` #3, L85 example (record) | T/Rounds.lean: `RoundsTest.run_three` and recording example | premise-required (P2) |
-| `ArbitraryRounds.lean` #4, L93 example (rejection) | T/Rounds.lean: `RoundsTest.run_three_wrong`; T/Effects.lean: `EffectsTest.decide_log_badFirst` | premise-required (P1) |
+| `ArbitraryRounds.lean` #4, L93 example (rejection) | T/Rounds.lean: `RoundsTest.run_three_wrong`; T/Effects.lean: `EffectsTest.verify_log_badFirst` | premise-required (P1) |
 | `ArbitraryRounds.lean` #5, L105 `#print axioms executeRounds_honest` | C/IntervalCompleteness.lean: `Sumcheck.intervalVerdict_honest; intervalVerifier_honest_run` | equivalent |
 | `ArbitraryRounds.lean` #6, L106 `#print axioms closedRelation_last_iff` | C/Behavior.lean: `Sumcheck.behaviorRoundRelation_last; behaviorIntervalVerifier_run_zero` | equivalent |
 
@@ -469,7 +469,7 @@ effects. It does not claim equality with the frozen early-aborting program.
 | `Protocol.lean` #4, L107 example | T/Effects.lean: `EffectsTest.bad_first_rounds`, `EffectsTest.runWithLog_wrong` | premise-required (P1) |
 | `Protocol.lean` #5, L113 example | T/Effects.lean: `EffectsTest.target_seven_not_final` | equivalent |
 | `Protocol.lean` #6, L144 example | C/Soundness.lean: `indexedVerifier_run_soundness`; C/Indexed.lean: `indexedVerifier_soundness`; interaction-layer axiom checks | premise-required (P2) |
-| `Protocol.lean` #7, L171 example | T/Interval.lean: `EffectsTest.public_append_record`, the public interval append on the effect fixture with result `(some 7, [0, 1, 2, 1, 3])`; C/FoldComposition.lean: `Sumcheck.publicIntervalCompatibility; decideWith_append_publicInterval; run_append_public_intervalVerifier` | equivalent |
+| `Protocol.lean` #7, L171 example | T/Interval.lean: `EffectsTest.public_append_record`, the public interval append on the effect fixture with result `(some 7, [0, 1, 2, 1, 3])`; C/FoldComposition.lean: `Sumcheck.publicIntervalCompatibility; verifyWith_append_publicInterval; run_append_public_intervalVerifier` | equivalent |
 | `Protocol.lean` #8, L196 `#print axioms execute_soundness` | C/Soundness.lean: `indexedVerifier_run_soundness`; C/Indexed.lean: `indexedVerifier_soundness`; interaction-layer axiom checks | premise-required (P2) |
 | `Protocol.lean` #9, L197 `#print axioms execute_support_completeness` | C/Completeness.lean: `perfectCompleteness`; T/Completeness.lean: axiom checks | premise-required (P2) |
 | `Protocol.lean` #10, L198 `#print axioms execute_perfectCompleteness` | C/Completeness.lean: `perfectCompleteness`; T/Completeness.lean: axiom checks | premise-required (P2) |
@@ -579,7 +579,7 @@ security proofs do not use a legacy fold-to-sequential bridge.
 |---|---|
 | Virtual V1 (legacy output simulation as an oracle map) | Already covered on this base: `OracleMap.ofLegacySimulation` and `Legacy.simulateQ_ofLegacySimulation_impl`, instantiated at `ToyProblem.SimplifiedIOR.outputSimulation` in `ArkLibTest/Interactive/Legacy/OracleReduction.lean`. No duplicate lemma or fixture is added. |
 | LegacyVerifier #1, #2 | Keep the legacy tests `input_relation_false`, `message_sum_passes`. |
-| LegacyVerifier #3, #4 (bridge versions through `decide_ambient_trace`) | `LegacyVerifierBridgeTest.answered_pair` and `sent_target` check both core and embedded decisions; the next target is the message's evaluation one. |
+| LegacyVerifier #3, #4 (bridge versions through `verify_ambient_trace`) | `LegacyVerifierBridgeTest.answered_pair` and `sent_target` check both core and embedded decisions; the next target is the message's evaluation one. |
 | LegacyVerifier #5 (bridge version) | `LegacyVerifierBridgeTest.run_false_relation` checks the false output relation on each run's returned verdict, retaining input zero. |
 | LegacyVerifier #6, #7 (bridge versions) | `LegacyVerifierBridgeTest.inconsistent_sum_rejected`, `honest_zero_accepted`, on both verifiers at every challenge. |
 | LegacyVerifier #8, #9 (bridge versions) | `LegacyVerifierBridgeTest.linearMessage` and `linear_sent_target`: both decisions return `r + 1` for message `X + 1` at every `r : ZMod 5`. |
@@ -600,12 +600,12 @@ above rather than adding independent security claims.
 |---|---|
 | `Spec/PolynomialInterface` | `Spec.polynomialFamily`. The deletion of the frozen Sumcheck layer removed the plain alias `Interaction.MultivariateRound.polynomialFamily`. Core and `Impl/Projection` clients use the neutral name. |
 | `LegacyProjection` | `messageFamily`, `projectionMap`, `projectionMap_f`, `simulateQ_projectionMap`: the univariate output interface and lawful projection. |
-| `Interactive/OracleVerifier` | `Interactive.pathLift`, `Interactive.simulateQ_pathLift`: the path-query lift of any decision, for any input family and protocol, and its interpretation law in any lawful monad. `decisionLift`, `foldLift` and their laws `simulateQ_decisionLift`, `simulateQ_decisionLift_monad`, `simulateQ_foldLift` are instances. `OracleVerifier.run_eq_decideWith` expresses a run through `decideWith` for any input bundle, at the protocol query universe of `OracleVerifier.run_eq`, using the shared owner lemma `OracleVerifier.simulateQ_decideWith` in reverse. |
-| `Interactive/Composition` | `Interactive.TranscriptAt.split_val`: the split of a transcript at a path carries the transcripts of `Generic.Transcript.split`. |
+| `Interactive/OracleVerifier` | `Interactive.pathLift`, `Interactive.simulateQ_pathLift`: the path-query lift of any decision, for any input family and protocol, and its interpretation law in any lawful monad. `decisionLift`, `foldLift` and their laws `simulateQ_decisionLift`, `simulateQ_decisionLift_monad`, `simulateQ_foldLift` are instances. `OracleVerifier.run_eq_verifyWith` expresses a run through `verifyWith` for any input bundle, at the protocol query universe of `OracleVerifier.run_eq`, using the shared owner lemma `OracleVerifier.simulateQ_verifyWith` in reverse. |
+| `Interactive/Composition` | The composed decisions split the transcript itself with `Generic.Transcript.split`. The earlier lemma `Interactive.TranscriptAt.split_val` served the split of a path view and was deleted with it. |
 | `Composition`, input route | `inputRoute`: the projection `OracleMap.fst` onto the input oracles. |
-| `Composition`, round | `checkRoute`, `roundChallenges`, `checkVerifier`, `roundChallenges_eq`, `decideWith_checkVerifier`, `checkVerdict`, `run_checkVerifier`: reuse the legacy per-round check, with no ambient queries in that check. |
-| `Composition`, append | `split_toView_round`, `appendHead`, `appendTail`, `prefixRoute_round`, `suffixRoute_round`, `decideWith_append_checkVerifier`, `run_append_checkVerifier`: specialize the Core append routing to one Sumcheck round. The generic routing of part D, commit 1 is not duplicated. |
-| `Composition`, fold | `foldLift`, `legacyFoldVerifier`, `verifier_eq_legacyFoldVerifier`, `simulateQ_foldLift`, `decideWith_legacyFoldVerifier`, `foldHead`, `legacyFoldCompatibility`, `decideWith_append_legacyFoldVerifier`, `run_append_legacyFoldVerifier`, `run_append_verifier`: reuse `Spec.oracleVerifierProgram` and C's `simulateQ_oracleVerifierProgram_succ`, allowing a suffix that starts from a round-1 statement. |
+| `Composition`, round | `checkRoute`, `roundChallenges`, `checkVerifier`, `roundChallenges_eq`, `verifyWith_checkVerifier`, `checkVerdict`, `run_checkVerifier`: reuse the legacy per-round check, with no ambient queries in that check. |
+| `Composition`, append | `split_toView_round`, `appendHead`, `appendTail`, `prefixRoute_round`, `suffixRoute_round`, `verifyWith_append_checkVerifier`, `run_append_checkVerifier`: specialize the Core append routing to one Sumcheck round. The generic routing of part D, commit 1 is not duplicated. |
+| `Composition`, fold | `foldLift`, `legacyFoldVerifier`, `verifier_eq_legacyFoldVerifier`, `simulateQ_foldLift`, `verifyWith_legacyFoldVerifier`, `foldHead`, `legacyFoldCompatibility`, `verifyWith_append_legacyFoldVerifier`, `run_append_legacyFoldVerifier`, `run_append_verifier`: reuse `Spec.oracleVerifierProgram` and C's `simulateQ_oracleVerifierProgram_succ`, allowing a suffix that starts from a round-1 statement. |
 | `Composition`, projection | `simulate_roundProver`, `projectedVerifier`, `run_projectedVerifier_roundProver`, `projectedVerifier_relation`: run the standalone projected round with the injective-domain compatibility map `projectionMap`, and reuse `projected_sum_of_relationRound` and `relationRound_projected_output` for its mathematical relation. `projectedVerifier_relation` assumes a true starting claim and the honest projected polynomial in the transcript. The indexed-domain construction is `projectedMap` in `Projection`. |
 
 ## Departures
@@ -642,13 +642,18 @@ message representation or original-oracle behavior quantified by the correspondi
 
 ## Agreement universes and parent limits
 
-`Interactive.OracleVerifier.Agrees` and every law in `Security/Agreement.lean` accept
-path-dependent output statements `T p` and output oracle bundles `outputs p`. Outcomes and
+`Interactive.OracleVerifier.Agrees` and the laws in `Security/Agreement.lean` that transport a
+verifier use its fixed output statement type `T` and output oracle bundle `outputs`, the same at
+every path. The draw and error transport laws (`prefixDraw_ofNodes_cast`,
+`prefixError_ofNodes_cast`) transport no verifier output. Outcomes and
 output problems use `OracleVerifier.Output T outputs`. The decision and output-map cast laws and
 ordinary runs take the ambient index, output indices, moves and responses in `Type`, as the
-universe policy requires. `cast_const` identifies the general transport with ordinary equality
-substitution for constant output families. Ordinary substitution keeps those output carriers
-fixed while changing the tree.
+universe policy requires. `cast_eq_eqRec` identifies the transport of a verifier along a tree
+equality with ordinary equality substitution, which keeps the output carriers fixed while
+changing the tree. The interpreted decision and the output data of a transported verifier equal
+those of the original on corresponding transcripts (`simulateQ_verify_cast`, `outputMap_cast`).
+The raw decision is compared only up to `HEq` (`verify_cast`), because its oracle specification
+depends on the path.
 
 Agreement accepts general `OracleBundle` inputs. A bundle has no universe parameters, and its
 queries and data lie in `Type`. Indexed inputs specialize this API through
@@ -661,12 +666,13 @@ rewrites it to the view form with `rbrKnowledgeSoundnessOfNodes_iff`.
 
 | Reviewed contract | Status | Evidence |
 |---|---|---|
-| F7: path-dependent outputs throughout Agreement | equivalent | `Agrees`, all agreement consequences and every `*_cast` law reindex the statement and oracle families together. No constant-output replacement remains. |
+| F7: path-dependent outputs throughout Agreement | superseded by plain outputs | Verifier output types are plain (record D6): `Agrees`, its consequences and the laws that transport a verifier use the verifier's fixed output statement type `T` and output bundle `outputs`. A claim that should follow a public message carries a tag in its statement. Transporting a verifier along a tree equality is equality substitution (`cast_eq_eqRec`). |
 | 3A: statement-dependent knowledge witnesses and relations | equivalent | `Agrees.rbrKnowledgeSoundness_iff` and `rbrKnowledgeSoundness_cast` use the unchanged owner's argument shapes. Sumcheck passes `fun _ _ t w => (t, w) ∈ Spec.relationRound R n deg D (Fin.last n)`. |
 
-`ArkLibTest/Interactive/AgreementUniverses.lean` imports the public API. Its knowledge client
+`ArkLibTest/Interactive/AgreementUniverses.lean` imports the public API. Its verifiers have a
+plain output statement type `StmtOut` and output bundle `outputOracles`. Its knowledge client
 uses statement-dependent input witnesses and statement-and-transcript-dependent output witnesses.
-Output families depend on the shape path. Since step 2 of the
+Since step 2 of the
 [universe policy](../interaction-rebuild/D2-ownership-and-universes.md#migration) migration, the
 security definitions and these clients take their data in `Type`.
 
@@ -674,7 +680,7 @@ The parent interfaces add no restriction beyond the policy's data in `Type`:
 
 | New API | Parent interface | Universes |
 |---|---|---|
-| `OracleVerifier.runWithLog_eq_of_decide_eq` | `OracleVerifier.runWithLog` in `Security/Extractor.lean` | Bundle-query indices and oracle-node queries lie in `Type`. The full log is therefore a run output in `Type`. |
+| `OracleVerifier.runWithLog_eq_of_verify_eq` | `OracleVerifier.runWithLog` in `Security/Extractor.lean` | Bundle-query indices and oracle-node queries lie in `Type`. The full log is therefore a run output in `Type`. |
 | `Agrees.run_eq` and `run_cast` | `OracleVerifier.run` in `Interactive/Oracle/Verifier.lean` | Ambient and output indices, output statements, oracle data and queries lie in `Type`. |
 | Extraction and classical security laws | `classicalModel`, `extractionGame`, `classicalStraightLine`, `validAcceptance` and the RBR wrappers | Probability computations return values in `Type`, including output statements, output indices and extracted witnesses. Adversaries keep the model's universe. |
 
@@ -716,14 +722,14 @@ positive probability of failure.
 | Exact source | Exact target | Status |
 |---|---|---|
 | `Sumcheck.Interaction.MultivariateRound.roundInterfaces`, `ArkLib/ProofSystem/Sumcheck/Interaction/ArbitraryRounds.lean:33` | C/Interval.lean: `Sumcheck.IntervalClaim; intervalInitial` | equivalent |
-| `Sumcheck.Interaction.MultivariateRound.roundStages`, `ArkLib/ProofSystem/Sumcheck/Interaction/ArbitraryRounds.lean:44` | C/FoldComposition.lean: `Sumcheck.run_append_public_intervalVerifier; decideWith_append_publicInterval` | premise-required (P1) |
-| `Sumcheck.Interaction.MultivariateRound.roundStages_run`, `ArkLib/ProofSystem/Sumcheck/Interaction/ArbitraryRounds.lean:60` | C/FoldComposition.lean: `Sumcheck.run_append_public_intervalVerifier; decideWith_append_publicInterval` | premise-required (P1) |
-| `Sumcheck.Interaction.MultivariateRound.executeRoundsSampled`, `ArkLib/ProofSystem/Sumcheck/Interaction/ArbitraryRounds.lean:83` | C/FoldComposition.lean: `Sumcheck.run_append_public_intervalVerifier; decideWith_append_publicInterval` | premise-required (P1) |
-| `Sumcheck.Interaction.MultivariateRound.executeRounds`, `ArkLib/ProofSystem/Sumcheck/Interaction/ArbitraryRounds.lean:95` | C/FoldComposition.lean: `Sumcheck.run_append_public_intervalVerifier; decideWith_append_publicInterval` | premise-required (P1) |
+| `Sumcheck.Interaction.MultivariateRound.roundStages`, `ArkLib/ProofSystem/Sumcheck/Interaction/ArbitraryRounds.lean:44` | C/FoldComposition.lean: `Sumcheck.run_append_public_intervalVerifier; verifyWith_append_publicInterval` | premise-required (P1) |
+| `Sumcheck.Interaction.MultivariateRound.roundStages_run`, `ArkLib/ProofSystem/Sumcheck/Interaction/ArbitraryRounds.lean:60` | C/FoldComposition.lean: `Sumcheck.run_append_public_intervalVerifier; verifyWith_append_publicInterval` | premise-required (P1) |
+| `Sumcheck.Interaction.MultivariateRound.executeRoundsSampled`, `ArkLib/ProofSystem/Sumcheck/Interaction/ArbitraryRounds.lean:83` | C/FoldComposition.lean: `Sumcheck.run_append_public_intervalVerifier; verifyWith_append_publicInterval` | premise-required (P1) |
+| `Sumcheck.Interaction.MultivariateRound.executeRounds`, `ArkLib/ProofSystem/Sumcheck/Interaction/ArbitraryRounds.lean:95` | C/FoldComposition.lean: `Sumcheck.run_append_public_intervalVerifier; verifyWith_append_publicInterval` | premise-required (P1) |
 | `Sumcheck.Interaction.MultivariateRound.executeRoundsSampled_zero`, `ArkLib/ProofSystem/Sumcheck/Interaction/ArbitraryRounds.lean:108` | C/Behavior.lean: `Sumcheck.behaviorIntervalVerifier_run_zero` | equivalent |
 | `Sumcheck.Interaction.MultivariateRound.executeRoundsSampled_one`, `ArkLib/ProofSystem/Sumcheck/Interaction/ArbitraryRounds.lean:118` | C/Behavior.lean: `Sumcheck.behaviorIntervalVerifier_run_one` | equivalent |
-| `Sumcheck.Interaction.MultivariateRound.executeRoundsSampled_two`, `ArkLib/ProofSystem/Sumcheck/Interaction/ArbitraryRounds.lean:134` | C/FoldComposition.lean: `Sumcheck.run_append_public_intervalVerifier; decideWith_append_publicInterval` | premise-required (P1) |
-| `Sumcheck.Interaction.MultivariateRound.executeRounds_two`, `ArkLib/ProofSystem/Sumcheck/Interaction/ArbitraryRounds.lean:158` | C/FoldComposition.lean: `Sumcheck.run_append_public_intervalVerifier; decideWith_append_publicInterval` | premise-required (P1) |
+| `Sumcheck.Interaction.MultivariateRound.executeRoundsSampled_two`, `ArkLib/ProofSystem/Sumcheck/Interaction/ArbitraryRounds.lean:134` | C/FoldComposition.lean: `Sumcheck.run_append_public_intervalVerifier; verifyWith_append_publicInterval` | premise-required (P1) |
+| `Sumcheck.Interaction.MultivariateRound.executeRounds_two`, `ArkLib/ProofSystem/Sumcheck/Interaction/ArbitraryRounds.lean:158` | C/FoldComposition.lean: `Sumcheck.run_append_public_intervalVerifier; verifyWith_append_publicInterval` | premise-required (P1) |
 | `Sumcheck.Interaction.MultivariateRound.honestMessages`, `ArkLib/ProofSystem/Sumcheck/Interaction/ArbitraryRounds.lean:178` | C/IntervalCompleteness.lean: `Sumcheck.intervalMessage` | equivalent |
 | `Sumcheck.Interaction.MultivariateRound.roundStages_honest`, `ArkLib/ProofSystem/Sumcheck/Interaction/ArbitraryRounds.lean:184` | C/IntervalCompleteness.lean: `Sumcheck.intervalVerdict_honest; intervalVerifier_honest_run` | equivalent |
 | `Sumcheck.Interaction.MultivariateRound.executeRounds_honest`, `ArkLib/ProofSystem/Sumcheck/Interaction/ArbitraryRounds.lean:205` | C/IntervalCompleteness.lean: `Sumcheck.intervalVerdict_honest; intervalVerifier_honest_run` | equivalent |
@@ -766,19 +772,19 @@ positive probability of failure.
 | Exact source | Exact target | Status |
 |---|---|---|
 | `Interactive.Oracle.executeStrategiesCore_closed_eq_run` (private), `ArkLib/ProofSystem/Sumcheck/Interaction/Composition.lean:27` | C/Indexed.lean: `Sumcheck.foldPrefix`; `Interactive.StateFunction` | retired (TypeTree runtime, transcript observer and run-closing proof scaffolding) |
-| `Sumcheck.Interaction.Native.midpointStatement`, `ArkLib/ProofSystem/Sumcheck/Interaction/Composition.lean:58` | C/BehaviorComposition.lean: `Sumcheck.behaviorPublicIntervalCompatibility`, `Sumcheck.decideWith_append_behaviorPublicInterval`, `Sumcheck.run_append_behaviorIntervalVerifier` | premise-required (P1, P2) |
-| `Sumcheck.Interaction.Native.firstRoundFragment`, `ArkLib/ProofSystem/Sumcheck/Interaction/Composition.lean:65` | C/BehaviorComposition.lean: `Sumcheck.behaviorPublicIntervalCompatibility`, `Sumcheck.decideWith_append_behaviorPublicInterval`, `Sumcheck.run_append_behaviorIntervalVerifier` | premise-required (P1, P2) |
-| `Sumcheck.Interaction.Native.remainingVerifier`, `ArkLib/ProofSystem/Sumcheck/Interaction/Composition.lean:91` | C/BehaviorComposition.lean: `Sumcheck.behaviorPublicIntervalCompatibility`, `Sumcheck.decideWith_append_behaviorPublicInterval`, `Sumcheck.run_append_behaviorIntervalVerifier` | premise-required (P1, P2) |
-| `Sumcheck.Interaction.Native.composedVerifier`, `ArkLib/ProofSystem/Sumcheck/Interaction/Composition.lean:107` | C/BehaviorComposition.lean: `Sumcheck.behaviorPublicIntervalCompatibility`, `Sumcheck.decideWith_append_behaviorPublicInterval`, `Sumcheck.run_append_behaviorIntervalVerifier` | premise-required (P1, P2) |
-| `Sumcheck.Interaction.Native.firstRound_closingImpl`, `ArkLib/ProofSystem/Sumcheck/Interaction/Composition.lean:123` | C/BehaviorComposition.lean: `Sumcheck.behaviorPublicIntervalCompatibility`, `Sumcheck.decideWith_append_behaviorPublicInterval`, `Sumcheck.run_append_behaviorIntervalVerifier` | premise-required (P1, P2) |
+| `Sumcheck.Interaction.Native.midpointStatement`, `ArkLib/ProofSystem/Sumcheck/Interaction/Composition.lean:58` | C/BehaviorComposition.lean: `Sumcheck.behaviorPublicIntervalCompatibility`, `Sumcheck.verifyWith_append_behaviorPublicInterval`, `Sumcheck.run_append_behaviorIntervalVerifier` | premise-required (P1, P2) |
+| `Sumcheck.Interaction.Native.firstRoundFragment`, `ArkLib/ProofSystem/Sumcheck/Interaction/Composition.lean:65` | C/BehaviorComposition.lean: `Sumcheck.behaviorPublicIntervalCompatibility`, `Sumcheck.verifyWith_append_behaviorPublicInterval`, `Sumcheck.run_append_behaviorIntervalVerifier` | premise-required (P1, P2) |
+| `Sumcheck.Interaction.Native.remainingVerifier`, `ArkLib/ProofSystem/Sumcheck/Interaction/Composition.lean:91` | C/BehaviorComposition.lean: `Sumcheck.behaviorPublicIntervalCompatibility`, `Sumcheck.verifyWith_append_behaviorPublicInterval`, `Sumcheck.run_append_behaviorIntervalVerifier` | premise-required (P1, P2) |
+| `Sumcheck.Interaction.Native.composedVerifier`, `ArkLib/ProofSystem/Sumcheck/Interaction/Composition.lean:107` | C/BehaviorComposition.lean: `Sumcheck.behaviorPublicIntervalCompatibility`, `Sumcheck.verifyWith_append_behaviorPublicInterval`, `Sumcheck.run_append_behaviorIntervalVerifier` | premise-required (P1, P2) |
+| `Sumcheck.Interaction.Native.firstRound_closingImpl`, `ArkLib/ProofSystem/Sumcheck/Interaction/Composition.lean:123` | C/BehaviorComposition.lean: `Sumcheck.behaviorPublicIntervalCompatibility`, `Sumcheck.verifyWith_append_behaviorPublicInterval`, `Sumcheck.run_append_behaviorIntervalVerifier` | premise-required (P1, P2) |
 | `Sumcheck.Interaction.Native.firstRound_closingImpl_literal` (private), `ArkLib/ProofSystem/Sumcheck/Interaction/Composition.lean:131` | C/Indexed.lean: `Sumcheck.foldPrefix`; `Interactive.StateFunction` | retired (TypeTree runtime, transcript observer and run-closing proof scaffolding) |
 | `Sumcheck.Interaction.Native.onAppendedRuntime_native` (private), `ArkLib/ProofSystem/Sumcheck/Interaction/Composition.lean:142` | C/Indexed.lean: `Sumcheck.foldPrefix`; `Interactive.StateFunction` | retired (TypeTree runtime, transcript observer and run-closing proof scaffolding) |
 | `Sumcheck.Interaction.Native.splitPrefix_native` (private), `ArkLib/ProofSystem/Sumcheck/Interaction/Composition.lean:151` | C/Indexed.lean: `Sumcheck.foldPrefix`; `Interactive.StateFunction` | retired (TypeTree runtime, transcript observer and run-closing proof scaffolding) |
-| `Sumcheck.Interaction.Native.exportedPrefixRun_firstRound`, `ArkLib/ProofSystem/Sumcheck/Interaction/Composition.lean:179` | C/BehaviorComposition.lean: `Sumcheck.behaviorPublicIntervalCompatibility`, `Sumcheck.decideWith_append_behaviorPublicInterval`, `Sumcheck.run_append_behaviorIntervalVerifier` | premise-required (P1, P2) |
-| `Sumcheck.Interaction.Native.execute_appendExported_succ`, `ArkLib/ProofSystem/Sumcheck/Interaction/Composition.lean:232` | C/BehaviorComposition.lean: `Sumcheck.behaviorPublicIntervalCompatibility`, `Sumcheck.decideWith_append_behaviorPublicInterval`, `Sumcheck.run_append_behaviorIntervalVerifier` | premise-required (P1, P2) |
-| `Sumcheck.Interaction.Native.execute_eq_appendExported`, `ArkLib/ProofSystem/Sumcheck/Interaction/Composition.lean:337` | C/BehaviorComposition.lean: `Sumcheck.behaviorPublicIntervalCompatibility`, `Sumcheck.decideWith_append_behaviorPublicInterval`, `Sumcheck.run_append_behaviorIntervalVerifier` | premise-required (P1, P2) |
-| `Sumcheck.Interaction.Native.exportedSuffixRun_some`, `ArkLib/ProofSystem/Sumcheck/Interaction/Composition.lean:369` | C/BehaviorComposition.lean: `Sumcheck.behaviorPublicIntervalCompatibility`, `Sumcheck.decideWith_append_behaviorPublicInterval`, `Sumcheck.run_append_behaviorIntervalVerifier` | premise-required (P1, P2) |
-| `Sumcheck.Interaction.Native.exportedSuffixRun_none`, `ArkLib/ProofSystem/Sumcheck/Interaction/Composition.lean:398` | C/BehaviorComposition.lean: `Sumcheck.behaviorPublicIntervalCompatibility`, `Sumcheck.decideWith_append_behaviorPublicInterval`, `Sumcheck.run_append_behaviorIntervalVerifier` | premise-required (P1, P2) |
+| `Sumcheck.Interaction.Native.exportedPrefixRun_firstRound`, `ArkLib/ProofSystem/Sumcheck/Interaction/Composition.lean:179` | C/BehaviorComposition.lean: `Sumcheck.behaviorPublicIntervalCompatibility`, `Sumcheck.verifyWith_append_behaviorPublicInterval`, `Sumcheck.run_append_behaviorIntervalVerifier` | premise-required (P1, P2) |
+| `Sumcheck.Interaction.Native.execute_appendExported_succ`, `ArkLib/ProofSystem/Sumcheck/Interaction/Composition.lean:232` | C/BehaviorComposition.lean: `Sumcheck.behaviorPublicIntervalCompatibility`, `Sumcheck.verifyWith_append_behaviorPublicInterval`, `Sumcheck.run_append_behaviorIntervalVerifier` | premise-required (P1, P2) |
+| `Sumcheck.Interaction.Native.execute_eq_appendExported`, `ArkLib/ProofSystem/Sumcheck/Interaction/Composition.lean:337` | C/BehaviorComposition.lean: `Sumcheck.behaviorPublicIntervalCompatibility`, `Sumcheck.verifyWith_append_behaviorPublicInterval`, `Sumcheck.run_append_behaviorIntervalVerifier` | premise-required (P1, P2) |
+| `Sumcheck.Interaction.Native.exportedSuffixRun_some`, `ArkLib/ProofSystem/Sumcheck/Interaction/Composition.lean:369` | C/BehaviorComposition.lean: `Sumcheck.behaviorPublicIntervalCompatibility`, `Sumcheck.verifyWith_append_behaviorPublicInterval`, `Sumcheck.run_append_behaviorIntervalVerifier` | premise-required (P1, P2) |
+| `Sumcheck.Interaction.Native.exportedSuffixRun_none`, `ArkLib/ProofSystem/Sumcheck/Interaction/Composition.lean:398` | C/BehaviorComposition.lean: `Sumcheck.behaviorPublicIntervalCompatibility`, `Sumcheck.verifyWith_append_behaviorPublicInterval`, `Sumcheck.run_append_behaviorIntervalVerifier` | premise-required (P1, P2) |
 
 ### CompPoly runtime assertions
 
@@ -1045,13 +1051,13 @@ sum. These proofs do not call the compatibility security theorems.
 
 | Exact source | Exact target | Status |
 |---|---|---|
-| `Sumcheck.Interaction.MultivariateRound.executeTwo`, `ArkLib/ProofSystem/Sumcheck/Interaction/Sequential.lean:31` | C/FoldComposition.lean: `Sumcheck.decideWith_append_publicInterval; run_append_public_intervalVerifier (count = 1)` | premise-required (P1) |
-| `Sumcheck.Interaction.MultivariateRound.executeTwo_accepted`, `ArkLib/ProofSystem/Sumcheck/Interaction/Sequential.lean:47` | C/FoldComposition.lean: `Sumcheck.decideWith_append_publicInterval; run_append_public_intervalVerifier (count = 1)` | premise-required (P1) |
-| `Sumcheck.Interaction.MultivariateRound.executeTwo_rejected`, `ArkLib/ProofSystem/Sumcheck/Interaction/Sequential.lean:67` | C/FoldComposition.lean: `Sumcheck.decideWith_append_publicInterval; run_append_public_intervalVerifier (count = 1)` | premise-required (P1) |
-| `Sumcheck.Interaction.MultivariateRound.executeTwo_second_rejected`, `ArkLib/ProofSystem/Sumcheck/Interaction/Sequential.lean:78` | C/FoldComposition.lean: `Sumcheck.decideWith_append_publicInterval; run_append_public_intervalVerifier (count = 1)` | premise-required (P1) |
-| `Sumcheck.Interaction.MultivariateRound.executeTwoSampled`, `ArkLib/ProofSystem/Sumcheck/Interaction/Sequential.lean:96` | C/FoldComposition.lean: `Sumcheck.decideWith_append_publicInterval; run_append_public_intervalVerifier (count = 1)` | premise-required (P1) |
-| `Sumcheck.Interaction.MultivariateRound.executeTwoSampled_accepted`, `ArkLib/ProofSystem/Sumcheck/Interaction/Sequential.lean:114` | C/FoldComposition.lean: `Sumcheck.decideWith_append_publicInterval; run_append_public_intervalVerifier (count = 1)` | premise-required (P1) |
-| `Sumcheck.Interaction.MultivariateRound.executeTwoSampled_rejected`, `ArkLib/ProofSystem/Sumcheck/Interaction/Sequential.lean:144` | C/FoldComposition.lean: `Sumcheck.decideWith_append_publicInterval; run_append_public_intervalVerifier (count = 1)` | premise-required (P1) |
+| `Sumcheck.Interaction.MultivariateRound.executeTwo`, `ArkLib/ProofSystem/Sumcheck/Interaction/Sequential.lean:31` | C/FoldComposition.lean: `Sumcheck.verifyWith_append_publicInterval; run_append_public_intervalVerifier (count = 1)` | premise-required (P1) |
+| `Sumcheck.Interaction.MultivariateRound.executeTwo_accepted`, `ArkLib/ProofSystem/Sumcheck/Interaction/Sequential.lean:47` | C/FoldComposition.lean: `Sumcheck.verifyWith_append_publicInterval; run_append_public_intervalVerifier (count = 1)` | premise-required (P1) |
+| `Sumcheck.Interaction.MultivariateRound.executeTwo_rejected`, `ArkLib/ProofSystem/Sumcheck/Interaction/Sequential.lean:67` | C/FoldComposition.lean: `Sumcheck.verifyWith_append_publicInterval; run_append_public_intervalVerifier (count = 1)` | premise-required (P1) |
+| `Sumcheck.Interaction.MultivariateRound.executeTwo_second_rejected`, `ArkLib/ProofSystem/Sumcheck/Interaction/Sequential.lean:78` | C/FoldComposition.lean: `Sumcheck.verifyWith_append_publicInterval; run_append_public_intervalVerifier (count = 1)` | premise-required (P1) |
+| `Sumcheck.Interaction.MultivariateRound.executeTwoSampled`, `ArkLib/ProofSystem/Sumcheck/Interaction/Sequential.lean:96` | C/FoldComposition.lean: `Sumcheck.verifyWith_append_publicInterval; run_append_public_intervalVerifier (count = 1)` | premise-required (P1) |
+| `Sumcheck.Interaction.MultivariateRound.executeTwoSampled_accepted`, `ArkLib/ProofSystem/Sumcheck/Interaction/Sequential.lean:114` | C/FoldComposition.lean: `Sumcheck.verifyWith_append_publicInterval; run_append_public_intervalVerifier (count = 1)` | premise-required (P1) |
+| `Sumcheck.Interaction.MultivariateRound.executeTwoSampled_rejected`, `ArkLib/ProofSystem/Sumcheck/Interaction/Sequential.lean:144` | C/FoldComposition.lean: `Sumcheck.verifyWith_append_publicInterval; run_append_public_intervalVerifier (count = 1)` | premise-required (P1) |
 | `Sumcheck.Interaction.MultivariateRound.executeTwo_honest`, `ArkLib/ProofSystem/Sumcheck/Interaction/Sequential.lean:161` | C/IntervalCompleteness.lean: `Sumcheck.intervalVerifier_honest_run (count = 2)` | equivalent |
 | `Sumcheck.Interaction.MultivariateRound.executeTwo_complete`, `ArkLib/ProofSystem/Sumcheck/Interaction/Sequential.lean:181` | C/IntervalCompleteness.lean: `Sumcheck.intervalVerifier_supportCompleteness; intervalVerifier_perfectCompleteness (count = 2)` | equivalent |
 

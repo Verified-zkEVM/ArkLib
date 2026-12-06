@@ -18,7 +18,7 @@ an empty cache, the final cache contains precisely the entries in the outcome's 
 
 namespace Interactive
 
-open Interaction PFunctor FreeM Interaction.TwoParty.Lens OracleComp Oracle OracleSpec
+open Interaction PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec
 
 variable {ι : Type} {ambient : OracleSpec ι}
 
@@ -27,7 +27,7 @@ cache is the initial cache updated with the transcript's challenge entries. An i
 cache ends with exactly those entries. -/
 theorem Verifier.cache_eq_of_mem_support_runWithCoins {ν : Type}
     {verifierSpec : OracleSpec ν}
-    {protocol : Protocol} {StmtIn : Type} {StmtOut : Path protocol → Type} {ProverOut : Transcript
+    {protocol : Protocol} {StmtIn : Type} {StmtOut : Type} {ProverOut : Transcript
       protocol → Type}
     [DecidableEq (ChallengeNode plainRoles protocol)] [∀ q, SampleableType (challengeSpec
       plainRoles protocol q)]
@@ -53,8 +53,7 @@ theorem Verifier.cache_eq_of_mem_support_runWithCoins {ν : Type}
   cases hz
   have hcache := world.cache_eq_of_mem_support_run_nonKey
     (allQueriesSatisfy_simulateQ_nonChallenge QueryImpl.verifierWithCoins
-      ((V.liftWorld embedding).decide stmt (Generic.Transcript.path tr)
-        (toPlainView protocol tr)).run
+      ((V.liftWorld embedding).verify stmt tr).run
       verifierQuery_nonChallenge) afterInteraction hdecision
   exact hcache.trans hinteractionCache
 
@@ -63,8 +62,8 @@ cache is the initial cache updated with the transcript's challenge entries. An i
 cache ends with exactly those entries. -/
 theorem OracleVerifier.cache_eq_of_mem_support_runWithCoins {ν : Type}
     {verifierSpec : OracleSpec ν}
-    {protocol : OracleProtocol} {StmtIn : Type} {StmtOut : Path protocol → Type}
-    {inputOracles : OracleBundle} {outputOracles : Path protocol → OracleBundle}
+    {protocol : OracleProtocol} {StmtIn : Type} {StmtOut : Type}
+    {inputOracles : OracleBundle} {outputOracles : OracleBundle}
     {ProverOut : OracleTranscript protocol → Type}
     [DecidableEq (ChallengeNode oracleRoles protocol)] [∀ q, SampleableType (challengeSpec
       oracleRoles protocol
@@ -90,20 +89,20 @@ theorem OracleVerifier.cache_eq_of_mem_support_runWithCoins {ν : Type}
     world p st (z := (⟨tr, out, ()⟩, afterInteraction)) hinteraction
   simp only [simulateQ_pure, StateT.run_pure] at hz
   cases hz
-  let pathData : (pathBundle inputOracles protocol (Generic.Transcript.path tr)).Data := (data,
-    oracleMessages protocol tr)
+  let pathData : (pathBundle inputOracles protocol (toView protocol tr).path).Data :=
+    (data, viewMessages protocol tr)
   have hcache := world.cache_eq_of_mem_support_run_nonKey
     (allQueriesSatisfy_simulateQ_nonChallenge _ _
-      (oracleVerifierQuery_nonChallenge ((pathBundle inputOracles protocol (Generic.Transcript.path
-        tr)).answer
-        pathData))) afterInteraction hdecision
+      (oracleVerifierQuery_nonChallenge
+        ((pathBundle inputOracles protocol (toView protocol tr).path).answer pathData)))
+      afterInteraction hdecision
   exact hcache.trans hinteractionCache
 
 /-- Replaying the transcript's path from the final cache of a plain verifier run returns its
 recorded challenge entries and the same cache. -/
 theorem Verifier.replayChallenges_of_mem_support_runWithCoins {ν : Type}
     {verifierSpec : OracleSpec ν}
-    {protocol : Protocol} {StmtIn : Type} {StmtOut : Path protocol → Type} {ProverOut : Transcript
+    {protocol : Protocol} {StmtIn : Type} {StmtOut : Type} {ProverOut : Transcript
       protocol → Type}
     [DecidableEq (ChallengeNode plainRoles protocol)] [∀ q, SampleableType (challengeSpec
       plainRoles protocol q)]
@@ -128,8 +127,8 @@ theorem Verifier.replayChallenges_of_mem_support_runWithCoins {ν : Type}
 recorded challenge entries and the same cache. -/
 theorem OracleVerifier.replayChallenges_of_mem_support_runWithCoins {ν : Type}
     {verifierSpec : OracleSpec ν}
-    {protocol : OracleProtocol} {StmtIn : Type} {StmtOut : Path protocol → Type}
-    {inputOracles : OracleBundle} {outputOracles : Path protocol → OracleBundle}
+    {protocol : OracleProtocol} {StmtIn : Type} {StmtOut : Type}
+    {inputOracles : OracleBundle} {outputOracles : OracleBundle}
     {ProverOut : OracleTranscript protocol → Type}
     [DecidableEq (ChallengeNode oracleRoles protocol)] [∀ q, SampleableType (challengeSpec
       oracleRoles protocol

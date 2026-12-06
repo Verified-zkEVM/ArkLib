@@ -220,7 +220,7 @@ end Node
 section Outcome
 
 variable {StmtIn WitIn StmtOut WitOut : Type}
-  {StmtOutAt : Path (protocol pSpec) → Type}
+  {StmtOutAt : Type}
 
 /-- Run an embedded interaction under `order`, in the legacy query monad, against a prover on the
 plain tree, then decide. The challenge oracle is the legacy `[pSpec.Challenge]ₒ`. -/
@@ -232,8 +232,7 @@ def observeWith (order : Schedule)
       (Outcome plainRoles (protocol pSpec) ProverOut StmtOutAt) := do
   let r ← runWith order (protocol pSpec) (p.simulate (liftShared oSpec pSpec))
     (legacySampler pSpec (challengeOracle oSpec pSpec))
-  let verdict ← liftComp (V.decide stmt (Generic.Transcript.path r.1)
-    (toPlainView _ r.1)).run (oSpec + [pSpec.Challenge]ₒ)
+  let verdict ← liftComp (V.verify stmt r.1).run (oSpec + [pSpec.Challenge]ₒ)
   pure ⟨r.1, r.2.1, verdict⟩
 
 /-- The legacy result of a plain reduction: the prover's transcript and outputs with the
@@ -243,7 +242,7 @@ abbrev LegacyResult (pSpec : ProtocolSpec n) (StmtOut WitOut : Type) :=
 
 /-- Forget the rejected run and decode the transcript of an accepted one. -/
 def finalize
-    (r : Outcome plainRoles (protocol pSpec) (fun _ => StmtOut × WitOut) (fun _ => StmtOut)) :
+    (r : Outcome plainRoles (protocol pSpec) (fun _ => StmtOut × WitOut) StmtOut) :
     LegacyResult pSpec StmtOut WitOut :=
   r.2.2.map fun t => ((decode pSpec r.1, r.2.1), t)
 
@@ -403,7 +402,7 @@ end Exchange
 section Bridge
 
 variable {StmtIn WitIn StmtOut WitOut : Type}
-  {StmtOutAt : Path (protocol pSpec) → Type}
+  {StmtOutAt : Type}
 
 /-- Answer the challenge queries of a layout's tree with the legacy challenge oracle. -/
 def Layout.challengeReindex (L : Layout pSpec) (oSpec : OracleSpec ι) :
@@ -547,7 +546,7 @@ end Bridge
 section Distribution
 
 variable {StmtIn WitIn StmtOut WitOut σ : Type}
-  {StmtOutAt : Path (protocol pSpec) → Type}
+  {StmtOutAt : Type}
 
 /-- Mapping a function over programs that agree in distribution keeps them in agreement. -/
 theorem DistEqFrom.map {κ : Type} {ambient : OracleSpec ι} {chal : OracleSpec κ}
@@ -652,7 +651,7 @@ end Distribution
 section PureSlots
 
 variable {StmtIn WitIn StmtOut WitOut : Type}
-  {StmtOutAt : Path (protocol pSpec) → Type}
+  {StmtOutAt : Type}
 
 /-- A legacy prover whose `receiveChallenge` has no effect before the challenge arrives. -/
 def PureChallengeSlots (P : _root_.Prover oSpec StmtIn WitIn StmtOut WitOut pSpec) : Prop :=

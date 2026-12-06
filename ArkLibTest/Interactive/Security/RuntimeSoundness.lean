@@ -40,7 +40,7 @@ port table records the same disposition for the shared rows:
 https://github.com/Verified-zkEVM/ArkLib/blob/b898b53fd23acd06a8f262a48178db800cf0ba6f/docs/design/interaction-layer/port-oracle-access.md#L176-L192
 -/
 
-open PFunctor Interactive Interaction Interactive.Oracle Interaction.TwoParty.Lens
+open PFunctor Interactive Interaction Interaction.TwoParty.Lens
   OracleComp OracleSpec MeasureTheory
 open scoped ENNReal
 
@@ -53,7 +53,7 @@ noncomputable section
 /-- A final claim: the claimed bit and the output data. -/
 abbrev Claim := Bool × (∀ _ : Unit, Bool)
 /-- The observation of a run of the composed hidden-bit verifier. -/
-abbrev RunOutcome := Outcome oracleRoles bitCombined (fun _ => Nat) (fun _ => Claim)
+abbrev RunOutcome := Outcome oracleRoles bitCombined (fun _ => Nat) Claim
 
 /-- A final claim is true when its output oracle answers its statement. -/
 def TruthFinal (claim : Claim) : Prop := claim.2 () = claim.1
@@ -502,20 +502,24 @@ theorem fixed_hidden_half_fails (guess : Bool) (secret : Nat) :
 
 /-! ## Charged histories, costs and access -/
 
-/-- The suffix decision at a path of the combined protocol, routed through the prefix export. -/
-def routedSuffix (path : FreeM.Path bitCombined) (v : View bitCombined path) :=
-  simulateQ ((OracleVerifier.suffixRoute bitPrefix () path v).withAmbient bitAmbient)
-    (bitSuffix.decide () (FreeM.Path.split bitFirst (fun _ => bitSecond) path).2
-      (View.split bitFirst (fun _ => bitSecond) path v).2).run
+/-- The suffix decision at a view of the combined protocol, routed through the prefix export. -/
+def routedSuffix (v : ViewTranscript bitCombined) :=
+  simulateQ ((OracleVerifier.suffixRoute bitPrefix () v).withAmbient bitAmbient)
+    (bitSuffix.verify () (Generic.Transcript.split bitFirst (fun _ => bitSecond) v).2).run
+
+/-- The composed view after `guess`. -/
+abbrev combinedView (guess : Bool) : ViewTranscript bitCombined := ⟨⟨⟩, guess, ⟨⟩⟩
 
 /-- The routed suffix decision reads the pad from the input, then reveals the bit. -/
-theorem routedSuffix_eq (guess : Bool) (v : View bitCombined ⟨⟨⟩, guess, ⟨⟩⟩) :
-    routedSuffix ⟨⟨⟩, guess, ⟨⟩⟩ v = (do
+theorem routedSuffix_eq (guess : Bool) :
+    routedSuffix (combinedView guess) = (do
       let pad : Bool ← liftM
-        ((bitAmbient + (pathBundle bits bitCombined ⟨⟨⟩, guess, ⟨⟩⟩).spec).query
+        ((bitAmbient + (pathBundle bits bitCombined
+          (combinedView guess).path).spec).query
           (.inr (.inl ⟨(), ()⟩)))
       let hidden : Bool ← liftM
-        ((bitAmbient + (pathBundle bits bitCombined ⟨⟨⟩, guess, ⟨⟩⟩).spec).query (.inl true))
+        ((bitAmbient + (pathBundle bits bitCombined
+          (combinedView guess).path).spec).query (.inl true))
       pure (some (hidden ^^ pad))) := by
   rfl
 
@@ -539,23 +543,23 @@ def rawAllowed {I : Type} (spec : OracleSpec I) : (bitAmbient + spec).Domain →
 def importCost : CostModel coinSpec Nat := ⟨fun _ => 1⟩
 
 /-- Each export query makes one input query, of cost 2. -/
-theorem export_budget (path : FreeM.Path bitFirst) (v : View bitFirst path) (q) :
-    WorstCaseCostBound ((bitPrefix.outputMap () path v).impl q) (bundleQueryCost _) 2 :=
+theorem export_budget (v : ViewTranscript bitFirst) (q) :
+    WorstCaseCostBound ((bitPrefix.outputMap () v).impl q) (bundleQueryCost _) 2 :=
   worstCaseCostBound_query _ (bundleQueryCost _)
 
 /-- The routed suffix decision costs at most 5: the pad query 2 and the reveal 3. -/
-theorem routed_suffix_budget (path : FreeM.Path bitCombined) (v : View bitCombined path) :
-    WorstCaseCostBound (routedSuffix path v) (rawCost (combinedBundle path)) 5 := by
-  rcases path with ⟨⟨⟩, guess, ⟨⟩⟩
+theorem routed_suffix_budget (v : ViewTranscript bitCombined) :
+    WorstCaseCostBound (routedSuffix v) (rawCost (combinedBundle v.path)) 5 := by
+  rcases v with ⟨⟨⟩, guess, ⟨⟩⟩
   rw [routedSuffix_eq]
   exact WorstCaseCostBound.bind (A := 2) (B := 3) (worstCaseCostBound_query _ (rawCost _))
     (fun _ => WorstCaseCostBound.bind (A := 3) (B := 0) (worstCaseCostBound_query _ (rawCost _))
       (fun _ => (worstCaseCostBound_pure _ _ _).2 le_rfl))
 
 /-- The routed suffix decision makes only reveal requests. -/
-theorem routed_suffix_access (path : FreeM.Path bitCombined) (v : View bitCombined path) :
-    AllQueriesSatisfy (routedSuffix path v) (rawAllowed (combinedBundle path)) := by
-  rcases path with ⟨⟨⟩, guess, ⟨⟩⟩
+theorem routed_suffix_access (v : ViewTranscript bitCombined) :
+    AllQueriesSatisfy (routedSuffix v) (rawAllowed (combinedBundle v.path)) := by
+  rcases v with ⟨⟨⟩, guess, ⟨⟩⟩
   rw [routedSuffix_eq]
   apply allQueriesSatisfy_bind
   · exact (allQueriesSatisfy_query_iff _ _).mpr trivial
@@ -606,31 +610,31 @@ theorem split_history (prover : OracleProverStrategy bitAmbient bitCombined (fun
 
 /-- The prefix exports its input and its decision makes one dummy request. -/
 theorem prefix_returns_export :
-    (∀ path v, bitPrefix.outputMap () path v =
+    (∀ v, bitPrefix.outputMap () v =
       OracleMap.fst _ _) ∧
-    ∀ v, bitPrefix.decide () ⟨⟨⟩, ⟨⟩⟩ v = (do
+    ∀ v, bitPrefix.verify () v = (do
       let _ ← liftM ((bitAmbient + firstBundle.spec).query (.inl false))
       pure () : OptionT (OracleComp (bitAmbient + firstBundle.spec)) Unit) :=
-  ⟨fun _ _ => rfl, fun _ => rfl⟩
+  ⟨fun _ => rfl, fun _ => rfl⟩
 
 -- RuntimeQueryBounds row 16 (`fixed_native_resource_bounds`), restated: "for every boundary"
--- ranges over the paths and views of the combined protocol. The source-name and source-access
+-- ranges over the views of the combined protocol. The source-name and source-access
 -- conjuncts are redundant: oracle family indices are the names, and bundle access is
 -- fixed by the decision's type.
 /-- The export identity, the export and routed-suffix costs, the ambient access of the routed
 suffix, the import budget, the charged history and the `1/2` bound hold together. -/
 theorem fixed_cost_bounds (guess : Bool) (secret : Nat) :
-    ((∀ path v, bitPrefix.outputMap () path v =
+    ((∀ v, bitPrefix.outputMap () v =
       OracleMap.fst _ _) ∧
-    ∀ v, bitPrefix.decide () ⟨⟨⟩, ⟨⟩⟩ v = (do
+    ∀ v, bitPrefix.verify () v = (do
       let _ ← liftM ((bitAmbient + firstBundle.spec).query (.inl false))
       pure () : OptionT (OracleComp (bitAmbient + firstBundle.spec)) Unit)) ∧
-    (∀ (path : FreeM.Path bitCombined) (v : View bitCombined path),
-      (∀ q, WorstCaseCostBound ((bitPrefix.outputMap () (FreeM.Path.split bitFirst
-        (fun _ => bitSecond) path).1 (View.split bitFirst (fun _ => bitSecond) path v).1).impl q)
+    (∀ v : ViewTranscript bitCombined,
+      (∀ q, WorstCaseCostBound ((bitPrefix.outputMap ()
+        (Generic.Transcript.split bitFirst (fun _ => bitSecond) v).1).impl q)
         (bundleQueryCost _) 2) ∧
-      AllQueriesSatisfy (routedSuffix path v) (rawAllowed (combinedBundle path)) ∧
-      WorstCaseCostBound (routedSuffix path v) (rawCost (combinedBundle path)) 5) ∧
+      AllQueriesSatisfy (routedSuffix v) (rawAllowed (combinedBundle v.path)) ∧
+      WorstCaseCostBound (routedSuffix v) (rawCost (combinedBundle v.path)) 5) ∧
     WorstCaseCostBound (bitRuntime.run (bitVerifier.run () falseData (guessProver guess secret)))
       importCost 1 ∧
     ((fun result => (result.state, result.trace, bitCharge result.trace.fst)) <$>
@@ -641,8 +645,8 @@ theorem fixed_cost_bounds (guess : Bool) (secret : Nat) :
       <$> (coinSpec.query () : OracleComp coinSpec Bool)) ∧
     Pr{let result ← bitRuntime.run (bitVerifier.run () falseData (guessProver guess secret))}[
       Success result.output] ≤ 2⁻¹ :=
-  ⟨prefix_returns_export, fun path v => ⟨export_budget _ _, routed_suffix_access path v,
-    routed_suffix_budget path v⟩, import_budget guess secret, actual_history guess secret,
+  ⟨prefix_returns_export, fun v => ⟨export_budget _, routed_suffix_access v,
+    routed_suffix_budget v⟩, import_budget guess secret, actual_history guess secret,
     guess_bound guess secret⟩
 
 -- RuntimeQueryBounds row 17 (`informed_cost_does_not_give_half`), restated: the trace order

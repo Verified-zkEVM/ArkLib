@@ -20,7 +20,7 @@ bound of `1/17` over `ZMod 17` comes with a proved false starting claim. The com
 namespace Sumcheck.ComputableTest
 
 open scoped ENNReal NNReal
-open Polynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens Interactive.Oracle
+open Polynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens
   OracleComp OracleSpec Sumcheck.Computable Sumcheck.Impl.Representation
 
 /-- The test field `ZMod 5`. -/
@@ -84,8 +84,8 @@ example : Sumcheck.Interpreted.transportDraw (N := F⦃≤ 2⦄[X])
 example :
     letI : MeasurableSpace (Computable.HonestOutcome F 2 3) := ⊤
     Interactive.completeness (Computable.roundRelation F 2 3 D₂ 0)
-      ((Computable.roundRelation F 2 3 D₂ (Fin.last 3)).const _)
-      (Computable.judgement F 2 3 D₂)
+      (Computable.roundRelation F 2 3 D₂ (Fin.last 3))
+      (Computable.judgement F 2 3)
       (fun x _ => 𝒟[((StatefulOracle.mk _ init impl).prod
         (@StatefulOracle.fresh _ (challengeSpec oracleRoles (Computable.protocol F 2 3))
           (Sumcheck.Interpreted.challengeSampleable F _ _ 3))).experiment
@@ -99,25 +99,23 @@ example :
 
 /-- A supported run accepts a true output even before choosing any oracle distribution. -/
 example (stmt : Sumcheck.Spec.StatementRound F 3 0) (data : ∀ _ : Unit, Computable.Input F 2 3)
-    (htrue : (Computable.roundRelation F 2 3 D₂ 0).rel (stmt, data) ())
+    (htrue : ((stmt, data), ()) ∈ Computable.roundRelation F 2 3 D₂ 0)
     (obs : Computable.HonestOutcome F 2 3)
     (hs : obs ∈ support ((Computable.verifier F 2 3 D₂ ambient).run stmt data
       (Computable.honestProver D₂ stmt data))) :
-    ∃ t, obs.2.2 = some t ∧ (Computable.roundRelation F 2 3 D₂ (Fin.last 3)).rel t () := by
+    ∃ t, obs.2.2 = some t ∧ (t, ()) ∈ Computable.roundRelation F 2 3 D₂ (Fin.last 3) := by
   obtain ⟨t, ht, -, ⟨⟩, -, hrel⟩ :=
     Computable.support_completeness D₂ ambient stmt data htrue obs hs
   exact ⟨t, ht, hrel⟩
 
 /-- Soundness of the computable Sumcheck with uniform challenges, for every prover output. -/
 example (Out : OracleTranscript (Computable.protocol F 2 3) → Type) :
-    letI : MeasurableSpace (Computable.RunOutcome F 2 3 Out) := ⊤
-    letI : MeasurableSpace (Spec.StatementRound F 3 0 × ∀ _ : Unit, Computable.Input F 2 3) := ⊤
     ((Computable.verifier F 2 3 D₂ ambient).classicalModel (ProverOut := Out)
       ((StatefulOracle.mk _ init impl).prod
         (@StatefulOracle.fresh _ _ (Sumcheck.Interpreted.challengeSampleable F _ _ 3)))).soundness
       (Computable.language F 2 3 D₂ 0)
-      (fun _ => Computable.language F 2 3 D₂ (Fin.last 3))
-      (fun obs => Generic.Transcript.path obs.1) (fun obs => obs.2.2)
+      (Computable.language F 2 3 D₂ (Fin.last 3))
+      (fun obs => obs.2.2)
       ((∑ _ : (Sumcheck.Spec.pSpec F 2 3).ChallengeIdx, (2 : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞) :=
   Computable.soundness F 2 3 D₂ ambient ⟨_, init, impl⟩ Out
 
@@ -236,7 +234,7 @@ end Sumcheck.ComputableTest
 
 namespace Sumcheck.ComputableTest.Universes
 
-open Polynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens Interactive.Oracle
+open Polynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens
   OracleComp OracleSpec Sumcheck
 
 
@@ -248,7 +246,7 @@ variable {R : Type} [CommSemiring R] [DecidableEq R] [SampleableType R]
 /-- Construction over an input bundle with queries in `Type`. -/
 def verifierAtQueryUniverse :
     OracleVerifier ambient (protocolOn R M eval n) (Sumcheck.Spec.StatementRound R n 0)
-      (fun _ => Sumcheck.Spec.StatementRound R n (Fin.last n)) inputs (fun _ => inputs) :=
+      (Sumcheck.Spec.StatementRound R n (Fin.last n)) inputs inputs :=
   verifierOn R deg n D ambient M eval inputs
 
 omit [SampleableType R] in
@@ -258,17 +256,17 @@ theorem simulate_decision {f : M → R⦃≤ deg⦄[X]}
     (amb : QueryImpl ambient (OracleComp target)) (stmt : Sumcheck.Spec.StatementRound R n 0)
     (data : inputs.Data) (tr : OracleTranscript (protocolOn R M eval n)) :
     simulateQ (QueryImpl.addLift amb ((pathBundle inputs (protocolOn R M eval n)
-      tr.path).answer (data, oracleMessages _ tr)))
-      ((verifierAtQueryUniverse (deg := deg) D ambient inputs).decide stmt _ (toView _ tr)).run =
+      (toView _ tr).path).answer (data, viewMessages _ tr)))
+      ((verifierAtQueryUniverse (deg := deg) D ambient inputs).verify stmt (toView _ tr)).run =
       (pure (legacyVerdict R deg n D ambient stmt (decodeTranscript n (polyTranscript f n tr))) :
         OracleComp target _) :=
-  simulateQ_decideOn D inputs hf amb stmt data tr
+  simulateQ_verifyOn D inputs hf amb stmt data tr
 
 /-- The review's constant-evaluation constructor also accepts bundle queries in `Type`. -/
 example (domain : Fin 1 ↪ R) (family : OracleBundle) :
     OracleVerifier emptySpec (protocolOn R R (fun x _ => x) 1)
       (Sumcheck.Spec.StatementRound R 1 0)
-      (fun _ => Sumcheck.Spec.StatementRound R 1 (Fin.last 1)) family (fun _ => family) :=
+      (Sumcheck.Spec.StatementRound R 1 (Fin.last 1)) family family :=
   verifierOn R 1 1 domain emptySpec R (fun x _ => x) family
 
 end Sumcheck.ComputableTest.Universes
