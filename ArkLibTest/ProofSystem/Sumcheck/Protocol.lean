@@ -23,11 +23,11 @@ abbrev F := ZMod 5
 
 /-- Two rounds with different messages and challenges have the same shape path. -/
 example (msg₁ msg₂ : F⦃≤ 1⦄[X]) (c₁ c₂ : F) :
-    Transcript.path (roundTranscript msg₁ c₁) =
-      Transcript.path (roundTranscript msg₂ c₂) := rfl
+    Generic.Transcript.path (roundTranscript msg₁ c₁) =
+      Generic.Transcript.path (roundTranscript msg₂ c₂) := rfl
 
 /-- Any two runs, whatever their messages and challenge histories, have the same shape path. -/
-example (tr₁ tr₂ : Transcript oracleRoles (protocol F 1 3)) :
+example (tr₁ tr₂ : Generic.Transcript oracleRoles (protocol F 1 3)) :
     tr₁.path =
       tr₂.path := by
   rw [project_eq_shape, project_eq_shape]
@@ -112,7 +112,7 @@ run_cmd do
   for decl in [``Sumcheck.project_eq_shape, ``Sumcheck.run_roundProver,
       ``Sumcheck.run_consProver, ``Sumcheck.run_foldRounds,
       ``Sumcheck.simulate_foldRounds, ``Sumcheck.run_honestProver,
-      ``Sumcheck.simulate_honestProver, ``Interactive.Prover.simulate_node] do
+      ``Sumcheck.simulate_honestProver, ``Interactive.Generic.Prover.simulate_node] do
     for ax in ← Lean.collectAxioms decl do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "unexpected axiom {ax} in {decl}"

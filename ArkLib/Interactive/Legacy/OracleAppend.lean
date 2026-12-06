@@ -115,9 +115,9 @@ variable {P : PFunctor.{1, 0}} (roles : PFunctor.Lens P rolePoly0)
 /-- Heterogeneously equal paths through equal nodes have heterogeneously equal moves and
 rests. -/
 theorem heq_pathAlong_liftBind {a a' : P.A} {t t' : FreeM P Unit} (ha : a = a') (ht : t = t')
-    {d : Move roles a} {r : Transcript roles t} {d' : Move roles a'} {r' : Transcript roles t'}
-    (h : HEq (⟨d, r⟩ : Transcript roles (FreeM.liftBind a fun _ => t))
-      (⟨d', r'⟩ : Transcript roles (FreeM.liftBind a' fun _ => t'))) :
+    {d : Move roles a} {r : Generic.Transcript roles t} {d' : Move roles a'} {r' : Generic.Transcript roles t'}
+    (h : HEq (⟨d, r⟩ : Generic.Transcript roles (FreeM.liftBind a fun _ => t))
+      (⟨d', r'⟩ : Generic.Transcript roles (FreeM.liftBind a' fun _ => t'))) :
     HEq d d' ∧ HEq r r' := by
   subst ha ht
   cases eq_of_heq h
@@ -135,7 +135,7 @@ private theorem heq_of_sigma_heq {X X' Y Y' : Type} (hX : X = X') (hY : Y = Y') 
 theorem decodeFrom_congr_len {n : ℕ} {pSpec : ProtocolSpec n} (pos : Fin n → P.A)
     (e : (j : Fin n) → Move roles (pos j) ≃ pSpec.«Type» j) (k : ℕ) {m m' : ℕ} (hm : m = m')
     (h : k + m = n) (h' : k + m' = n) (pre : ProtocolSpec.Transcript ⟨k, by omega⟩ pSpec)
-    (p : Transcript roles (chain pos k m h)) (p' : Transcript roles (chain pos k m' h'))
+    (p : Generic.Transcript roles (chain pos k m h)) (p' : Generic.Transcript roles (chain pos k m' h'))
       (hp : HEq p p') :
     decodeFrom roles pos e k m' h' pre p' = decodeFrom roles pos e k m h pre p := by
   subst hm; cases eq_of_heq hp; rfl
@@ -163,8 +163,8 @@ part. -/
 theorem decodeFrom_append_natAdd : ∀ (k m : ℕ) (h : a + k + m = a + b) (h' : k + m = b)
     (pre : ProtocolSpec.Transcript ⟨a + k, by omega⟩ (A ++ₚ B))
       (pre' : ProtocolSpec.Transcript ⟨k, by omega⟩ B)
-    (q : Transcript oracleRoles (chain (oracleRound (A ++ₚ B)) (a + k) m h))
-    (q' : Transcript oracleRoles (chain (oracleRound B) k m h')) (_ : HEq q q')
+    (q : Generic.Transcript oracleRoles (chain (oracleRound (A ++ₚ B)) (a + k) m h))
+    (q' : Generic.Transcript oracleRoles (chain (oracleRound B) k m h')) (_ : HEq q q')
     (j : Fin b) (_ : k ≤ j.val),
     HEq (decodeFrom oracleRoles (oracleRound (A ++ₚ B))
         (fun j => oracleMoveEquiv (A ++ₚ B) j _ rfl) (a + k) m h pre q (Fin.natAdd a j))
@@ -173,7 +173,7 @@ theorem decodeFrom_append_natAdd : ∀ (k m : ℕ) (h : a + k + m = a + b) (h' :
   | k, m + 1, h, h', pre, pre', ⟨d, q⟩, ⟨d', q'⟩, hq, ⟨j, hjb⟩, hj => by
     obtain ⟨hd, hq⟩ := heq_of_sigma_heq
       (congrArg (Move oracleRoles) (oracleRound_append_natAdd A B ⟨k, by omega⟩))
-      (congrArg (Transcript oracleRoles)
+      (congrArg (Generic.Transcript oracleRoles)
         (chain_natAdd _ _ (oracleRound_append_natAdd A B) (k + 1) m (by omega) (by omega))) hq
     rcases Nat.lt_or_eq_of_le hj with hlt | rfl
     · rw [decodeFrom_succ, decodeFrom_succ]

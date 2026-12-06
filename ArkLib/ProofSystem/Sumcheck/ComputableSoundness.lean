@@ -54,13 +54,13 @@ theorem interval_closed_execute [SampleableType R] (D : Fin d → R)
     {ι Out : Type} (ambient : OracleSpec ι) (world : StatefulOracle unifSpec ambient)
     (start count : ℕ) (bound : start + count ≤ n)
     (stmt : RoundStatement R n ⟨start, by omega⟩) (data : ∀ j, PolynomialData R n deg j)
-    (prover : Prover oracleRoles ambient (protocol R deg count) (fun _ => Out)) :
+    (prover : Generic.Prover oracleRoles ambient (protocol R deg count) (fun _ => Out)) :
     (fun obs => (obs.2.1, obs.2.2)) <$>
       (world.prod (.ofStateless (indexedDraw (R := R) (deg := deg) count))).experiment
       ((intervalVerifier R deg n D ambient start count bound).run stmt data prover) =
       world.runGame (Interpreted.execute (liftM ($ᵗ R) : StateT world.State ProbComp R)
         (intervalCheck D) IntervalClaim.finish count (intervalInitial start count bound stmt) data
-        (Prover.simulate world.impl prover)) := by
+        (Generic.Prover.simulate world.impl prover)) := by
   rw [← liftComp_eq_liftM, ← StatefulOracle.experiment_map, ← liftComp_map, intervalVerifier_run]
   rw [StatefulOracle.experiment_prod_ofStateless, indexedDraw_eq_interpreted,
     StatefulOracle.runGame]
@@ -96,20 +96,20 @@ noncomputable def executeExperiment (D : Fin d → R) {ι Out : Type} (ambient :
     (world : StatefulOracle unifSpec ambient)
     (start count : ℕ) (bound : start + count ≤ n)
     (stmt : RoundStatement R n ⟨start, by omega⟩) (data : ∀ j, PolynomialData R n deg j)
-    (prover : Prover oracleRoles ambient (Interpreted.protocol R (Impl.Representation.Message R deg)
+    (prover : Generic.Prover oracleRoles ambient (Interpreted.protocol R (Impl.Representation.Message R deg)
       (Impl.Representation.evaluate R deg) count) (fun _ => Out)) :
     ProbComp (Out × Option (RoundStatement R n ⟨count + start, by omega⟩ ×
       (∀ j, PolynomialData R n deg j))) :=
   world.runGame (Interpreted.execute (liftM ($ᵗ R) : StateT world.State ProbComp R)
     (intervalCheck D) IntervalClaim.finish count (intervalInitial start count bound stmt) data
-    (Prover.simulate world.impl prover))
+    (Generic.Prover.simulate world.impl prover))
 
 /-- Interpreting every computational message preserves the actual closed interval experiment. -/
 theorem executeExperiment_eq_intervalVerifier [BEq R] [LawfulBEq R] (D : Fin d → R)
     {ι Out : Type} (ambient : OracleSpec ι) (world : StatefulOracle unifSpec ambient)
     (start count : ℕ) (bound : start + count ≤ n)
     (stmt : RoundStatement R n ⟨start, by omega⟩) (data : ∀ j, PolynomialData R n deg j)
-    (prover : Prover oracleRoles ambient (Interpreted.protocol R (Impl.Representation.Message R deg)
+    (prover : Generic.Prover oracleRoles ambient (Interpreted.protocol R (Impl.Representation.Message R deg)
       (Impl.Representation.evaluate R deg) count) (fun _ => Out)) :
     executeExperiment D ambient world start count bound stmt data prover =
       (fun obs => (obs.2.1, obs.2.2)) <$>
@@ -124,7 +124,7 @@ theorem executeExperiment_eq_intervalVerifier [BEq R] [LawfulBEq R] (D : Fin d �
     (liftM ($ᵗ R) : StateT world.State ProbComp R) (intervalCheck D) IntervalClaim.finish
     (Impl.Representation.toMessage R deg)
     (fun q r => (Impl.Representation.evaluate_eq R deg q r).symm)
-    count (intervalInitial start count bound stmt) data (Prover.simulate world.impl prover)
+    count (intervalInitial start count bound stmt) data (Generic.Prover.simulate world.impl prover)
   rw [h]
 
 /-- Every suffix has interaction-layer soundness against arbitrary computational-message
@@ -134,7 +134,7 @@ theorem execute_soundness [BEq R] [LawfulBEq R] [IsDomain R] [Fintype R] (D : Fi
     {ι Out : Type} (ambient : OracleSpec ι) (world : StatefulOracle unifSpec ambient)
     (start count : ℕ) (finish : start + count = n)
     (stmt : RoundStatement R n ⟨start, by omega⟩) (data : ∀ j, PolynomialData R n deg j)
-    (prover : Prover oracleRoles ambient (Interpreted.protocol R (Impl.Representation.Message R deg)
+    (prover : Generic.Prover oracleRoles ambient (Interpreted.protocol R (Impl.Representation.Message R deg)
       (Impl.Representation.evaluate R deg) count) (fun _ => Out))
     (hfalse : ¬ indexedRelation D _ stmt (data ())) :
     Pr{let (_, decision) ← (executeExperiment D ambient world start count finish.le stmt data

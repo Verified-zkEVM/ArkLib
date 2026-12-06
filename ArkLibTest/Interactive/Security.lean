@@ -94,13 +94,13 @@ theorem rejecting_rbrKnowledgeSoundness_emptyWitness :
   · intro _ _ _ spine
     cases spine
 
-private abbrev acceptsOutput (_ : Unit) (_ : Transcript plainRoles noMoves) (_ : Unit) : Prop :=
+private abbrev acceptsOutput (_ : Unit) (_ : Transcript noMoves) (_ : Unit) : Prop :=
   True
 
-private abbrev rejectsOutput (_ : Unit) (_ : Transcript plainRoles noMoves) (_ : Unit) : Prop :=
+private abbrev rejectsOutput (_ : Unit) (_ : Transcript noMoves) (_ : Unit) : Prop :=
   False
 
-private def liftEmptyWitness (_ : Unit) (_ : Transcript plainRoles noMoves) (_ : Unit)
+private def liftEmptyWitness (_ : Unit) (_ : Transcript noMoves) (_ : Unit)
     (wit : Empty) : Empty := wit
 
 /-- The old context-lifting criterion let a vacuous witness-lifting condition justify a valid
@@ -227,7 +227,7 @@ example :
 abbrev zero : Protocol := .pure ⟨⟩
 abbrev service : OracleSpec Nat := Nat →ₒ Nat
 
-def loggedProver : Prover plainRoles (unifSpec + service) zero (fun _ => Nat) := do
+def loggedProver : Generic.Prover plainRoles (unifSpec + service) zero (fun _ => Nat) := do
   let _ ← liftM (service.query 5)
   pure 7
 
@@ -282,7 +282,7 @@ example : readState.validAcceptance stateImpl () ⟨⟩ {b | b = true} := by
 
 open Interactive.OracleTests
 
-def oracleProver : Prover oracleRoles (unifSpec + OracleSpec.emptySpec) tree (fun _ => Nat) :=
+def oracleProver : Generic.Prover oracleRoles (unifSpec + OracleSpec.emptySpec) tree (fun _ => Nat) :=
   pure ⟨fun n => n + 5, pure 7⟩
 
 def oracleExtractor : Extractor.OracleStraightLine OracleSpec.emptySpec tree
@@ -408,7 +408,7 @@ theorem mem_anyOutput (path : Path coin) (out : Nat) : out ∈ (anyOutput path).
   ⟨(0 : Nat), trivial⟩
 
 theorem validAcceptance_iff {outputLanguage : Set Nat} (hl : ∀ t, t ∈ outputLanguage) (stmt : Bool)
-    (tr : Transcript plainRoles coin) :
+    (tr : Transcript coin) :
     coinVerifier.validAcceptance tick stmt tr outputLanguage ↔
       (stmt || (tr.1 : Bool)) = true := by
   rcases tr with ⟨x, ⟨⟩⟩
@@ -621,10 +621,10 @@ contract.
 abbrev payloadMsg : Protocol := .liftBind (.message Nat) (fun _ => .pure ⟨⟩)
 
 /-- The payload of a completed transcript. -/
-def payloadOf (tr : Transcript plainRoles payloadMsg) : Nat := tr.1
+def payloadOf (tr : Transcript payloadMsg) : Nat := tr.1
 
 /-- The output witness carrier: an index bounded by the payload. -/
-abbrev BoundedIndex (tr : Transcript plainRoles payloadMsg) : Type := Fin (payloadOf tr + 1)
+abbrev BoundedIndex (tr : Transcript payloadMsg) : Type := Fin (payloadOf tr + 1)
 
 /-- Accepts when the payload equals the statement, and outputs the payload. -/
 def payloadVerifier : Verifier counter payloadMsg Nat (fun _ => Nat) where
@@ -632,7 +632,7 @@ def payloadVerifier : Verifier counter payloadMsg Nat (fun _ => Nat) where
     (pure (if payloadOf v.val = stmt then some (payloadOf v.val) else none))
 
 theorem payload_validAcceptance_iff {outputLanguage : Set Nat} (stmt : Nat)
-    (tr : Transcript plainRoles payloadMsg) :
+    (tr : Transcript payloadMsg) :
     payloadVerifier.validAcceptance tick stmt tr outputLanguage
       ↔ payloadOf tr = stmt ∧ stmt ∈ outputLanguage := by
   rcases tr with ⟨x, ⟨⟩⟩
@@ -731,7 +731,7 @@ transcript.
 
 /-- Sends `n` and outputs the index `w`, whose type depends on the message. -/
 def payloadProver (n : Nat) (w : Fin (n + 1)) :
-    Prover plainRoles (unifSpec + counter) payloadMsg BoundedIndex :=
+    Generic.Prover plainRoles (unifSpec + counter) payloadMsg BoundedIndex :=
   pure ⟨sendPayload n, pure w⟩
 
 /-- Returns the value of the transcript-indexed output witness. -/
@@ -763,11 +763,11 @@ run_cmd do
     throwError "the accepting payload run lost the dependent output witness"
 
 /-- Reads the counter before the challenge and again after it, and outputs the second reading. -/
-def countingProver : Prover plainRoles counter coin (fun _ => Nat) := do
+def countingProver : Generic.Prover plainRoles counter coin (fun _ => Nat) := do
   let _ ← liftM (counter.query ())
   pure fun _ => liftM (counter.query ())
 
-private def countingProverWithCoins : Prover plainRoles (unifSpec + counter) coin (fun _ => Nat) :=
+private def countingProverWithCoins : Generic.Prover plainRoles (unifSpec + counter) coin (fun _ => Nat) :=
   countingProver.simulate (QueryImpl.ofLift counter (OracleComp (unifSpec + counter)))
 
 /-- The outcome of a run with challenge `b`. -/
@@ -786,7 +786,7 @@ instance : MeasurableSpace (Outcome plainRoles coin (fun _ => Nat) (fun _ => Nat
 instance : DiscreteMeasurableSpace (Outcome plainRoles coin (fun _ => Nat) (fun _ => Nat)) :=
   ⟨fun _ => MeasurableSpace.measurableSet_top⟩
 
-instance : Countable (Transcript plainRoles coin) :=
+instance : Countable (Transcript coin) :=
   Function.Injective.countable (β := Bool) (f := fun tr => tr.1) fun
     | ⟨_, ⟨⟩⟩, ⟨_, ⟨⟩⟩, rfl => rfl
 
@@ -877,7 +877,7 @@ def coinTranscriptExtractor :
   fun _ tr out => pure (tr.1, out)
 
 theorem accepted_of_mem_support (stmt : Bool)
-    (adv : Prover plainRoles (unifSpec + counter) coin (fun _ => Nat))
+    (adv : Generic.Prover plainRoles (unifSpec + counter) coin (fun _ => Nat))
     {obs : Outcome plainRoles coin (fun _ => Nat) (fun _ => Nat)}
     (h : obs ∈ support (coinVerifier.runWithCoins (ambient := counter) stmt adv))
     {t : Nat} (ht : obs.2.2 = some t) : (stmt || (obs.1.1 : Bool)) = true := by
@@ -897,7 +897,7 @@ fixed-statement extraction game. -/
 theorem bad_eq_zero (E : Extractor.StraightLine counter coin (coinInput.Witness) (fun _ => Nat))
     (hE : ∀ stmt tr out proveLog verifyLog, ∀ w ∈ support (E stmt tr out proveLog verifyLog).run,
       ∃ n, w = some ((tr.1 : Bool), n))
-    (stmt : Bool) (adv : Prover plainRoles (unifSpec + counter) coin (fun _ => Nat)) :
+    (stmt : Bool) (adv : Generic.Prover plainRoles (unifSpec + counter) coin (fun _ => Nat)) :
     𝒟[coinOracle.experiment (extractionGame
       (ambient := counter) (ProverOut := fun _ => Nat) coinVerifier
       coinReadWitness E stmt adv (OracleSpec.SubSpec.identity counter))]

@@ -156,30 +156,30 @@ theorem runWith_roundSlot {β Out : Type}
     (D : Direction) (hD : pSpec.dir j = D)
     (rest : PlainPoly.B (plainPos D (pSpec.«Type» j)) → Protocol)
     (q : (x : Move plainRoles (plainPos D (pSpec.«Type» j))) → P.PrvState j.succ →
-      Interactive.Prover plainRoles oSpec (rest (plainRoles.toFunB _ x)) (fun _ => Out))
+      Interactive.Generic.Prover plainRoles oSpec (rest (plainRoles.toFunB _ x)) (fun _ => Out))
     (draw : (c : ChallengeNode plainRoles (.liftBind (plainPos D (pSpec.«Type» j)) rest)) →
       OracleComp (oSpec + [pSpec.Challenge]ₒ)
         (challengeSpec plainRoles (.liftBind (plainPos D (pSpec.«Type» j)) rest) c))
     (hdraw : ∀ hc, draw ⟨.inl ⟨⟩, hc⟩ = (plainMoveEquiv D _).symm <$>
       challengeOracle oSpec pSpec ⟨j, hD.trans (dir_eq_of_owner hc)⟩)
     (st : P.PrvState j.castSucc) (pre : pSpec.Transcript j.castSucc)
-    (G : ((_ : Transcript plainRoles (.liftBind (plainPos D (pSpec.«Type» j)) rest)) × Out ×
+    (G : ((_ : Transcript (.liftBind (plainPos D (pSpec.«Type» j)) rest)) × Out ×
       PUnit) → OracleComp (oSpec + [pSpec.Challenge]ₒ) β)
     (F : pSpec.Transcript j.succ × P.PrvState j.succ →
       OracleComp (oSpec + [pSpec.Challenge]ₒ) β)
     (hK : ∀ x st', (runWith .counterpartFirst (rest (plainRoles.toFunB _ x))
-        (Prover.simulate (liftShared oSpec pSpec) (q x st'))
+        (Generic.Prover.simulate (liftShared oSpec pSpec) (q x st'))
         (sampler plainRoles (rest (plainRoles.toFunB _ x))
           (fun c => draw ⟨.inr ⟨plainRoles.toFunB _ x, c.val⟩, c.property⟩)) >>=
         fun r => G ⟨⟨x, r.1⟩, r.2⟩) = F (pre.concat (plainMoveEquiv D _ x), st')) :
     (runWith .counterpartFirst (.liftBind (plainPos D (pSpec.«Type» j)) rest)
-        (Prover.simulate (liftShared oSpec pSpec)
+        (Generic.Prover.simulate (liftShared oSpec pSpec)
           (Choice.map .focal _ q <$> roundSlot P j D hD st))
         (sampler plainRoles _ draw) >>= G) =
       P.processRound j (pure (pre, st)) >>= F := by
   rw [Interaction.TwoParty.Lens.runWith_node]
   simp only [interaction]
-  rw [step_bind, Prover.simulate_node, step_map_left, simulateQ_map,
+  rw [step_bind, Generic.Prover.simulate_node, step_map_left, simulateQ_map,
     step_map_left]
   refine step_counterpartFirst_roundSlot P j D hD rest draw hdraw st pre F _ fun x st' => ?_
   simp only [bind_assoc, LawfulMonad.pure_bind]
@@ -193,7 +193,7 @@ theorem runWith_embedFrom {β : Type}
     (m k : ℕ) → (h : k + m = n) → (pre : pSpec.Transcript ⟨k, by omega⟩) →
     (st : P.PrvState ⟨k, by omega⟩) →
     (runWith .counterpartFirst (suffix pSpec k m h)
-        (Prover.simulate (liftShared oSpec pSpec) (embedFrom P k m h st))
+        (Generic.Prover.simulate (liftShared oSpec pSpec) (embedFrom P k m h st))
         (samplerFrom (challengeOracle oSpec pSpec) k m h) >>=
       fun r => g (decodePlainFrom pSpec k m h pre r.1) r.2.1) =
     foldFrom P k m h (pre, st) >>= fun x => liftM (P.output x.2) >>= g x.1
@@ -226,13 +226,13 @@ variable {StmtIn WitIn StmtOut WitOut : Type}
 plain tree, then decide. The challenge oracle is the legacy `[pSpec.Challenge]ₒ`. -/
 def observeWith (order : Schedule)
     (V : Interactive.Verifier oSpec (protocol pSpec) StmtIn StmtOutAt)
-    (stmt : StmtIn) {ProverOut : Transcript plainRoles (protocol pSpec) → Type}
-    (p : Interactive.Prover plainRoles oSpec (protocol pSpec) ProverOut) :
+    (stmt : StmtIn) {ProverOut : Transcript (protocol pSpec) → Type}
+    (p : Interactive.Generic.Prover plainRoles oSpec (protocol pSpec) ProverOut) :
     OracleComp (oSpec + [pSpec.Challenge]ₒ)
       (Outcome plainRoles (protocol pSpec) ProverOut StmtOutAt) := do
   let r ← runWith order (protocol pSpec) (p.simulate (liftShared oSpec pSpec))
     (legacySampler pSpec (challengeOracle oSpec pSpec))
-  let verdict ← liftComp (V.decide stmt (Transcript.path r.1)
+  let verdict ← liftComp (V.decide stmt (Generic.Transcript.path r.1)
     (toPlainView _ r.1)).run (oSpec + [pSpec.Challenge]ₒ)
   pure ⟨r.1, r.2.1, verdict⟩
 
@@ -366,7 +366,7 @@ theorem stateless_query_inr (impl : QueryImpl ambient (StateT σ ProbComp))
 the two schedules give the same distribution of output and final state, for every prover. -/
 theorem distEqFrom_runWith (impl : QueryImpl ambient (StateT σ ProbComp))
     (chImpl : QueryImpl chal ProbComp) :
-    (protocol : Protocol) → {ProverOut : Transcript plainRoles protocol → Type} →
+    (protocol : Protocol) → {ProverOut : Transcript protocol → Type} →
     (p : Focal plainRoles (OracleComp (ambient + chal)) protocol ProverOut) →
     (draw : (c : ChallengeNode plainRoles protocol) →
       OracleComp (ambient + chal) (challengeSpec plainRoles protocol c)) →
@@ -419,8 +419,8 @@ abbrev challengeReindex (oSpec : OracleSpec ι) (pSpec : ProtocolSpec n) :
 
 /-- The prover-sampler run of the interaction layer, with its queries reindexed, is the
 focal-first run against the legacy sampler. -/
-theorem simulateQ_challengeReindex_run {ProverOut : Transcript plainRoles (protocol pSpec) → Type}
-    (p : Interactive.Prover plainRoles oSpec (protocol pSpec) ProverOut) :
+theorem simulateQ_challengeReindex_run {ProverOut : Transcript (protocol pSpec) → Type}
+    (p : Interactive.Generic.Prover plainRoles oSpec (protocol pSpec) ProverOut) :
     simulateQ (challengeReindex oSpec pSpec) (Interaction.TwoParty.Lens.run (protocol pSpec)
       (p.simulate ⟨fun q => liftM ((oSpec + challengeSpec plainRoles (protocol pSpec)).query
         (.inl q))⟩)
@@ -437,14 +437,14 @@ theorem simulateQ_challengeReindex_run {ProverOut : Transcript plainRoles (proto
       legacyDraw (challengeOracle oSpec pSpec) 0 n (Nat.zero_add n) :=
     funext fun c => QueryImpl.simulateQ_add_liftM_query_right (liftShared oSpec pSpec)
       ⟨(plainLayout pSpec).draw (challengeOracle oSpec pSpec) 0 n (Nat.zero_add n)⟩ c
-  rw [Interaction.TwoParty.Lens.run, simulateQ_runWith_sampler, Prover.simulate_simulate, hl, hr]
+  rw [Interaction.TwoParty.Lens.run, simulateQ_runWith_sampler, Generic.Prover.simulate_simulate, hl, hr]
   rfl
 
 /-- The run of the interaction layer, with its challenges answered by the legacy challenge
 oracle, is the focal-first outcome. -/
 theorem simulateQ_verifier_run (V : Interactive.Verifier oSpec (protocol pSpec) StmtIn StmtOutAt)
-    (stmt : StmtIn) {ProverOut : Transcript plainRoles (protocol pSpec) → Type}
-    (p : Interactive.Prover plainRoles oSpec (protocol pSpec) ProverOut) :
+    (stmt : StmtIn) {ProverOut : Transcript (protocol pSpec) → Type}
+    (p : Interactive.Generic.Prover plainRoles oSpec (protocol pSpec) ProverOut) :
     simulateQ (challengeReindex oSpec pSpec) (V.run stmt p) = observeWith .focalFirst V stmt p := by
   rw [Interactive.Verifier.run, observeWith, simulateQ_bind]
   erw [simulateQ_challengeReindex_run]
@@ -585,8 +585,8 @@ theorem experiment_prod_ofStateless_evalDistEq {κ₁ κ₂ α : Type}
 theorem distEqFrom_observeWith (impl : QueryImpl oSpec (StateT σ ProbComp))
     (chImpl : QueryImpl [pSpec.Challenge]ₒ ProbComp)
     (V : Interactive.Verifier oSpec (protocol pSpec) StmtIn StmtOutAt) (stmt : StmtIn)
-    {ProverOut : Transcript plainRoles (protocol pSpec) → Type}
-    (p : Interactive.Prover plainRoles oSpec (protocol pSpec) ProverOut) :
+    {ProverOut : Transcript (protocol pSpec) → Type}
+    (p : Interactive.Generic.Prover plainRoles oSpec (protocol pSpec) ProverOut) :
     DistEqFrom impl chImpl (observeWith .focalFirst V stmt p)
       (observeWith .counterpartFirst V stmt p) :=
   DistEqFrom.bind (distEqFrom_runWith impl chImpl _ _ _ fun _ =>
@@ -598,8 +598,8 @@ the counterpart-first schedule. -/
 theorem experiment_verifier_run_evalDistEq (world : StatefulOracle unifSpec oSpec)
     (chImpl : QueryImpl [pSpec.Challenge]ₒ ProbComp)
     (V : Interactive.Verifier oSpec (protocol pSpec) StmtIn StmtOutAt) (stmt : StmtIn)
-    {ProverOut : Transcript plainRoles (protocol pSpec) → Type}
-    (p : Interactive.Prover plainRoles oSpec (protocol pSpec) ProverOut) {β : Type}
+    {ProverOut : Transcript (protocol pSpec) → Type}
+    (p : Interactive.Generic.Prover plainRoles oSpec (protocol pSpec) ProverOut) {β : Type}
     (f : Outcome plainRoles (protocol pSpec) ProverOut StmtOutAt → β) :
     (world.prod (.ofStateless (plainChallengeImpl chImpl))).experiment
       (liftComp (f <$> V.run stmt p) _) =ᵈ
@@ -664,31 +664,31 @@ theorem pureObservers_roundSlot {Out : Type}
     (j : Fin n) (D : Direction) (hD : pSpec.dir j = D)
     (rest : PlainPoly.B (plainPos D (pSpec.«Type» j)) → Protocol)
     (q : (x : Move plainRoles (plainPos D (pSpec.«Type» j))) → P.PrvState j.succ →
-      Interactive.Prover plainRoles oSpec (rest (plainRoles.toFunB _ x)) (fun _ => Out))
+      Interactive.Generic.Prover plainRoles oSpec (rest (plainRoles.toFunB _ x)) (fun _ => Out))
     (draw : (c : ChallengeNode plainRoles (.liftBind (plainPos D (pSpec.«Type» j)) rest)) →
       OracleComp (oSpec + [pSpec.Challenge]ₒ)
         (challengeSpec plainRoles (.liftBind (plainPos D (pSpec.«Type» j)) rest) c))
     (st : P.PrvState j.castSucc)
     (hq : ∀ x st', PureObservers (l := plainRoles) (rest (plainRoles.toFunB _ x))
-      (Prover.simulate (liftShared oSpec pSpec) (q x st'))
+      (Generic.Prover.simulate (liftShared oSpec pSpec) (q x st'))
       (sampler plainRoles (rest (plainRoles.toFunB _ x))
         (fun c => draw ⟨.inr ⟨plainRoles.toFunB _ x, c.val⟩, c.property⟩))) :
     PureObservers (l := plainRoles) (m := OracleComp (oSpec + [pSpec.Challenge]ₒ))
       (.liftBind (plainPos D (pSpec.«Type» j)) rest) (OutP := fun _ => Out)
-      (Prover.simulate (roles := plainRoles) (protocol := .liftBind (plainPos D (pSpec.«Type» j))
+      (Generic.Prover.simulate (roles := plainRoles) (protocol := .liftBind (plainPos D (pSpec.«Type» j))
         rest)
         (ProverOut := fun _ => Out) (liftShared oSpec pSpec)
         (Choice.map .focal (owner plainRoles (plainPos D (pSpec.«Type» j))) q <$>
           roundSlot P j D hD st))
       (sampler plainRoles _ draw) := by
-  have hp : Prover.simulate (roles := plainRoles) (protocol := .liftBind (plainPos D (pSpec.«Type»
+  have hp : Generic.Prover.simulate (roles := plainRoles) (protocol := .liftBind (plainPos D (pSpec.«Type»
     j)) rest)
       (ProverOut := fun _ => Out) (liftShared oSpec pSpec)
       (Choice.map .focal (owner plainRoles (plainPos D (pSpec.«Type» j))) q <$>
         roundSlot P j D hD st) =
-      Choice.map .focal _ (fun x st' => Prover.simulate (liftShared oSpec pSpec) (q x st')) <$>
+      Choice.map .focal _ (fun x st' => Generic.Prover.simulate (liftShared oSpec pSpec) (q x st')) <$>
         simulateQ (liftShared oSpec pSpec) (roundSlot P j D hD st) := by
-    rw [Prover.simulate_node, simulateQ_map, Functor.map_map]
+    rw [Generic.Prover.simulate_node, simulateQ_map, Functor.map_map]
     exact congrArg (· <$> _) (funext fun a => congrFun (Choice.map_comp _ _ _ _) a)
   cases D with
   | P_to_V =>
@@ -717,7 +717,7 @@ theorem pureObservers_embedFrom (P : _root_.Prover oSpec StmtIn WitIn StmtOut Wi
     (src : (i : pSpec.ChallengeIdx) → OracleComp (oSpec + [pSpec.Challenge]ₒ) (pSpec.Challenge i)) :
     (m k : ℕ) → (h : k + m = n) → (st : P.PrvState ⟨k, by omega⟩) →
     PureObservers (l := plainRoles) (suffix pSpec k m h)
-      (Prover.simulate (liftShared oSpec pSpec) (embedFrom P k m h st)) (samplerFrom src k m h)
+      (Generic.Prover.simulate (liftShared oSpec pSpec) (embedFrom P k m h st)) (samplerFrom src k m h)
   | 0, _, _, _ => ⟨⟨⟩, rfl⟩
   | m + 1, k, h, st =>
     pureObservers_roundSlot P hP ⟨k, by omega⟩ _ rfl (fun _ => suffix pSpec (k + 1) m (by omega))

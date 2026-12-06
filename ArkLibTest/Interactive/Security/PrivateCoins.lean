@@ -28,7 +28,7 @@ abbrev service : OracleSpec Unit := Unit →ₒ Bool
 abbrev world : OracleSpec (Unit ⊕ Nat) := service + (Nat →ₒ Nat)
 
 /-- The prover sends a uniform private Boolean and returns unit. -/
-def prover : Prover plainRoles (unifSpec + world) tree (fun _ => Unit) := do
+def prover : Generic.Prover plainRoles (unifSpec + world) tree (fun _ => Unit) := do
   let b ← samplePrivateUniform Bool
   pure ⟨b, pure ()⟩
 

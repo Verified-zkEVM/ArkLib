@@ -97,8 +97,8 @@ induced legacy verifier, against the transported prover. -/
 theorem evalDist_experiment_embedOracleVerifier_run (world : StatefulOracle unifSpec oSpec)
     (chImpl : QueryImpl [pSpec.Challenge]ₒ ProbComp)
     (V : _root_.OracleVerifier oSpec StmtIn OStmtIn StmtOut OStmtOut pSpec) (stmt : StmtIn)
-    (oStmt : ∀ i, OStmtIn i) {ProverOut : Transcript oracleRoles (oracleProtocol pSpec) → Type}
-    (p : Interactive.Prover oracleRoles oSpec (oracleProtocol pSpec) ProverOut)
+    (oStmt : ∀ i, OStmtIn i) {ProverOut : Generic.Transcript oracleRoles (oracleProtocol pSpec) → Type}
+    (p : Interactive.Generic.Prover oracleRoles oSpec (oracleProtocol pSpec) ProverOut)
     (E : Set (Outcome oracleRoles (oracleProtocol pSpec) ProverOut
       (fun _ => StmtOut × (∀ i, OStmtOut i)))) :
     letI : MeasurableSpace
@@ -132,8 +132,8 @@ theorem experiment_embedOracleVerifier_runWithCoins (world : StatefulOracle unif
     (chImpl : QueryImpl [pSpec.Challenge]ₒ ProbComp)
     (V : _root_.OracleVerifier oSpec StmtIn OStmtIn StmtOut OStmtOut pSpec)
     (stmt : StmtIn) (oStmt : ∀ i, OStmtIn i)
-    {ProverOut : Transcript oracleRoles (oracleProtocol pSpec) → Type}
-    (p : Interactive.Prover oracleRoles (unifSpec + oSpec) (oracleProtocol pSpec) ProverOut) :
+    {ProverOut : Generic.Transcript oracleRoles (oracleProtocol pSpec) → Type}
+    (p : Interactive.Generic.Prover oracleRoles (unifSpec + oSpec) (oracleProtocol pSpec) ProverOut) :
     (world.prod (.ofStateless (oracleChallengeImpl chImpl))).experiment
         ((embedOracleVerifier V).runWithCoins stmt oStmt p) =
       toOracleOutcome <$>
@@ -156,8 +156,8 @@ theorem evalDist_experiment_embedOracleVerifier_runWithCoins (world : StatefulOr
     (chImpl : QueryImpl [pSpec.Challenge]ₒ ProbComp)
     (V : _root_.OracleVerifier oSpec StmtIn OStmtIn StmtOut OStmtOut pSpec)
     (stmt : StmtIn) (oStmt : ∀ i, OStmtIn i)
-    {ProverOut : Transcript oracleRoles (oracleProtocol pSpec) → Type}
-    (p : Interactive.Prover oracleRoles (unifSpec + oSpec) (oracleProtocol pSpec) ProverOut)
+    {ProverOut : Generic.Transcript oracleRoles (oracleProtocol pSpec) → Type}
+    (p : Interactive.Generic.Prover oracleRoles (unifSpec + oSpec) (oracleProtocol pSpec) ProverOut)
     (E : Set (Outcome oracleRoles (oracleProtocol pSpec) ProverOut
       (fun _ => StmtOut × (∀ i, OStmtOut i)))) :
     letI : MeasurableSpace
@@ -257,7 +257,7 @@ theorem oracleSoundness_iff [∀ i, SampleableType (pSpec.Challenge i)]
     (V : _root_.OracleVerifier oSpec StmtIn OStmtIn StmtOut OStmtOut pSpec)
     (langIn : Set (StmtIn × (∀ i, OStmtIn i))) (langOut : Set (StmtOut × (∀ i, OStmtOut i)))
     (ε : ℝ≥0) :
-    (∀ ProverOut : Transcript oracleRoles (oracleProtocol pSpec) → Type,
+    (∀ ProverOut : Generic.Transcript oracleRoles (oracleProtocol pSpec) → Type,
       letI : MeasurableSpace (StmtIn × (∀ i, OStmtIn i)) := ⊤
       letI : MeasurableSpace (Outcome oracleRoles (oracleProtocol pSpec) ProverOut
         (fun _ => StmtOut × (∀ i, OStmtOut i))) := ⊤
@@ -265,7 +265,7 @@ theorem oracleSoundness_iff [∀ i, SampleableType (pSpec.Challenge i)]
           (world.prod (.ofStateless
             (oracleChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))))).soundness
         langIn (fun _ => langOut)
-        (fun obs => Transcript.path obs.1) (fun obs => obs.2.2) ε) ↔
+        (fun obs => Generic.Transcript.path obs.1) (fun obs => obs.2.2) ε) ↔
       (V.toVerifier.liftOracles (targetSpec := unifSpec + oSpec)).soundness
         world.init world.withImports.impl langIn langOut ε := by
   let ch := ProtocolSpec.challengeQueryImpl (pSpec := pSpec)

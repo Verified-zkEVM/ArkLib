@@ -46,8 +46,8 @@ example [Nonempty σ] : (verifier F deg n D amb).rbrSoundness impl
 
 /-- Against every prover, a claim outside the input language reaches the final language with
 probability at most `n * deg / |F|`. -/
-theorem false_claim_bound {Out : Transcript oracleRoles (protocol F deg n) → Type}
-    (P : Prover oracleRoles amb (protocol F deg n) Out)
+theorem false_claim_bound {Out : Generic.Transcript oracleRoles (protocol F deg n) → Type}
+    (P : Generic.Prover oracleRoles amb (protocol F deg n) Out)
     (stmt : Spec.StatementRound F n 0) (oStmt : ∀ i, Spec.OracleStatement F n deg i)
     (hfalse : (stmt, oStmt) ∉ (Spec.relationRound F n deg D 0).language) :
     letI : MeasurableSpace (Outcome oracleRoles (protocol F deg n) Out

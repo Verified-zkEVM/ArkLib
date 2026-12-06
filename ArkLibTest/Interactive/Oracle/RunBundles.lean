@@ -41,7 +41,7 @@ def tree : OracleProtocol :=
       .liftBind (.oracle (Nat × Nat) interface) fun _ => .pure ⟨⟩
 
 /-- A run whose messages carry a private second coordinate. -/
-def path (hidden : Nat) : Transcript oracleRoles tree :=
+def path (hidden : Nat) : Generic.Transcript oracleRoles tree :=
   ⟨true, (11, hidden), (19, hidden + 1), ⟨⟩⟩
 
 /-- The decision bundle on the path of `path`. -/
@@ -60,15 +60,15 @@ def readAll : OracleComp pathData.spec (Nat × Nat × Nat) := do
 -- of the same transcript. The old-layer public `Bool` is a prover message, and the old-layer
 -- behaviour-only input `fun _ => 7` is input data 7. Holds for every hidden value.
 example (hidden : Nat) :
-    simulateQ ((pathBundle inputs tree (Transcript.path (path hidden))).answer
+    simulateQ ((pathBundle inputs tree (Generic.Transcript.path (path hidden))).answer
       (inputData, oracleMessages tree (path hidden))) readAll = (7, 11, 19) := rfl
 
 -- RunSourcesExample RS2, restated: the bundle handler of the run does not depend on the private
 -- coordinate of either message.
 example (hidden₁ hidden₂ : Nat) :
-    (pathBundle inputs tree (Transcript.path (path hidden₁))).answer
+    (pathBundle inputs tree (Generic.Transcript.path (path hidden₁))).answer
       (inputData, oracleMessages tree (path hidden₁)) =
-    (pathBundle inputs tree (Transcript.path (path hidden₂))).answer
+    (pathBundle inputs tree (Generic.Transcript.path (path hidden₂))).answer
       (inputData, oracleMessages tree (path hidden₂)) := by
   ext q : 1
   rcases q with _ | (_ | (_ | i))
@@ -87,7 +87,7 @@ example : IsEmpty (OracleMessage impossible ⟨⟨⟩, ⟨⟩⟩ (.inl ⟨⟩)) 
   change IsEmpty Empty
   infer_instance
 
-example : IsEmpty (Transcript oracleRoles impossible) :=
+example : IsEmpty (Generic.Transcript oracleRoles impossible) :=
   ⟨fun tr => tr.1.elim⟩
 
 /-! ## Dependent append with distinguishable oracles
@@ -111,20 +111,20 @@ def secondTree : Path firstTree → OracleProtocol
 abbrev combined := firstTree.append secondTree
 
 /-- The prefix run. -/
-def firstPath (branch : Bool) (hidden : Nat) : Transcript oracleRoles firstTree :=
+def firstPath (branch : Bool) (hidden : Nat) : Generic.Transcript oracleRoles firstTree :=
   ⟨branch, (11, hidden), ⟨⟩⟩
 
 /-- The suffix run selected by the prefix message. -/
 def secondPath (branch : Bool) (hidden : Nat) :
-    Transcript oracleRoles
-      (secondTree (Transcript.path (firstPath branch hidden))) :=
+    Generic.Transcript oracleRoles
+      (secondTree (Generic.Transcript.path (firstPath branch hidden))) :=
   match branch with
   | true => ⟨(19, hidden + 1), ⟨⟩⟩
   | false => ⟨(), (23, hidden + 1), (29, hidden + 2), ⟨⟩⟩
 
 /-- The appended run. -/
-def combinedPath (branch : Bool) (hidden : Nat) : Transcript oracleRoles combined :=
-  Transcript.append firstTree secondTree (firstPath branch hidden)
+def combinedPath (branch : Bool) (hidden : Nat) : Generic.Transcript oracleRoles combined :=
+  Generic.Transcript.append firstTree secondTree (firstPath branch hidden)
     (secondPath branch hidden)
 
 -- RunSourcesExample RS4: tree conversion is absent; the dependent appended shape is explicit.
@@ -142,9 +142,9 @@ example : combined = .liftBind (.message Bool) (fun branch =>
 -- RunSourcesExample RS7: the concrete transcript split keeps every sent and hidden coordinate.
 /-- Splitting the appended transcript recovers both full component transcripts. -/
 example (branch : Bool) (hidden : Nat) :
-    Transcript.split firstTree secondTree (combinedPath branch hidden) =
+    Generic.Transcript.split firstTree secondTree (combinedPath branch hidden) =
       ⟨firstPath branch hidden, secondPath branch hidden⟩ :=
-  Transcript.split_append firstTree secondTree (firstPath branch hidden)
+  Generic.Transcript.split_append firstTree secondTree (firstPath branch hidden)
     (secondPath branch hidden)
 
 -- RunSourcesExample RS8, restated: splitting the projected appended path selects the same
@@ -152,16 +152,16 @@ example (branch : Bool) (hidden : Nat) :
 -- concrete `PathAlong.split` of an appended run. Holds for every branch and hidden value.
 example (branch : Bool) (hidden : Nat) :
     Path.split firstTree secondTree
-      (Transcript.path (combinedPath branch hidden)) =
-      ⟨Transcript.path (firstPath branch hidden),
-        Transcript.path (secondPath branch hidden)⟩ := by
-  rw [← project_split, combinedPath, Transcript.split_append]
+      (Generic.Transcript.path (combinedPath branch hidden)) =
+      ⟨Generic.Transcript.path (firstPath branch hidden),
+        Generic.Transcript.path (secondPath branch hidden)⟩ := by
+  rw [← project_split, combinedPath, Generic.Transcript.split_append]
 
 /-- The component bundle: the input, the prefix oracles and the suffix oracles. -/
 abbrev splitPathBundle (branch : Bool) (hidden : Nat) :=
   inputs.sum
-    ((oracleMessageBundle firstTree (Transcript.path (firstPath branch hidden))).sum
-      (oracleMessageBundle _ (Transcript.path (secondPath branch hidden))))
+    ((oracleMessageBundle firstTree (Generic.Transcript.path (firstPath branch hidden))).sum
+      (oracleMessageBundle _ (Generic.Transcript.path (secondPath branch hidden))))
 
 /-- The component data of the two runs. -/
 def splitData (branch : Bool) (hidden : Nat) : (splitPathBundle branch hidden).Data :=
@@ -200,12 +200,12 @@ nodes go through `oracleMessageBundle_split`. -/
 def splitRoute (branch : Bool) (hidden : Nat) :=
   (OracleMap.id inputs).par
     (oracleMessageBundle_split firstTree secondTree
-      (Transcript.path (firstPath branch hidden))
-      (Transcript.path (secondPath branch hidden)))
+      (Generic.Transcript.path (firstPath branch hidden))
+      (Generic.Transcript.path (secondPath branch hidden)))
 
 /-- The appended run's bundle and data. -/
 abbrev combinedBundle (branch : Bool) (hidden : Nat) :=
-  pathBundle inputs combined (Transcript.path (combinedPath branch hidden))
+  pathBundle inputs combined (Generic.Transcript.path (combinedPath branch hidden))
 
 /-- The input data and oracle messages of the appended transcript. -/
 def combinedData (branch : Bool) (hidden : Nat) : (combinedBundle branch hidden).Data :=
@@ -215,8 +215,8 @@ def combinedData (branch : Bool) (hidden : Nat) : (combinedBundle branch hidden)
 theorem payloads_combined (branch : Bool) (hidden : Nat) :
     oracleMessages combined (combinedPath branch hidden) =
       (oracleMessageBundle_append firstTree secondTree
-        (Transcript.path (firstPath branch hidden))
-        (Transcript.path (secondPath branch hidden))).f
+        (Generic.Transcript.path (firstPath branch hidden))
+        (Generic.Transcript.path (secondPath branch hidden))).f
         (oracleMessages firstTree (firstPath branch hidden),
           oracleMessages _ (secondPath branch hidden)) :=
   eq_of_heq (Sigma.mk.inj (oracleMessages_append firstTree secondTree (firstPath branch hidden)

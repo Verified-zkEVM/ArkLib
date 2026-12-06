@@ -178,7 +178,7 @@ section ClassicalPlain
 
 variable {ι κ : Type} {ambient : OracleSpec ι} {verifierSpec : OracleSpec κ}
   {protocol : Protocol} {StmtIn : Type} {StmtOut : Path protocol → Type} {ProverOut WitOut :
-    Transcript plainRoles protocol → Type}
+    Transcript protocol → Type}
   [MeasurableSpace StmtIn] [DiscreteMeasurableSpace StmtIn]
   [MeasurableSpace (Outcome plainRoles protocol ProverOut StmtOut)]
   [DiscreteMeasurableSpace (Outcome plainRoles protocol ProverOut StmtOut)]
@@ -234,7 +234,7 @@ namespace OracleVerifier
 variable {ι κ : Type} {ambient : OracleSpec ι} {verifierSpec : OracleSpec κ}
   {protocol : OracleProtocol} {StmtIn : Type} {StmtOut : Path protocol → Type} {inputOracles :
     OracleBundle}
-  {outputOracles : Path protocol → OracleBundle} {ProverOut WitOut : Transcript oracleRoles
+  {outputOracles : Path protocol → OracleBundle} {ProverOut WitOut : Generic.Transcript oracleRoles
     protocol → Type}
   [MeasurableSpace (StmtIn × inputOracles.Data)] [DiscreteMeasurableSpace
     (StmtIn × inputOracles.Data)]

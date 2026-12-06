@@ -110,7 +110,7 @@ private theorem sendBit_hvzkWith (draw : OracleComp (unifSpec + emptySpec) Bool)
   rw [honestVerifierView_eq_simulateQ, Reduction.viewProgram_eq_bind, simulateQ_bind,
     simulateQ_run_simulate_sampler]
   rw [run_node, sampler_message]
-  simp only [tree, sendBit, Prover.simulate, simulateQ_bind, simulateQ_pure,
+  simp only [tree, sendBit, Generic.Prover.simulate, simulateQ_bind, simulateQ_pure,
     run_pure, owner, plainRoles, step, Schedule.seq, Choice.map,
     bind_assoc, LawfulMonad.pure_bind, _root_.map_bind, LawfulApplicative.map_pure]
   change (simulateQ (proverHandler tree) draw >>= fun b =>
@@ -182,7 +182,7 @@ def xorProof : Proof emptySpec xorTree Unit (fun _ => Bool) where
 
 /-- The honest-verifier view with first message `r`, challenge `c`, and reply `r ^^ c`. -/
 def xorView (r c : Bool) : HonestVerifierView emptySpec xorTree :=
-  let tr : Transcript plainRoles xorTree := ⟨r, c, r ^^ c, ⟨⟩⟩
+  let tr : Transcript xorTree := ⟨r, c, r ^^ c, ⟨⟩⟩
   ⟨tr.path, toPlainView xorTree tr, []⟩
 
 /-- Two independent uniform bits simulate the private bit, fresh challenge and XOR reply. -/
@@ -197,7 +197,7 @@ example : xorProof.hvzkWith world input (fun _ w => w)
   simp only [↓run_node (l := plainRoles) (.challenge Bool), ↓run_node (l := plainRoles)
     (.message Bool),
     ↓run_pure]
-  simp only [xorProof, Prover.simulate, simulateQ_bind, simulateQ_pure, owner, plainRoles, step,
+  simp only [xorProof, Generic.Prover.simulate, simulateQ_bind, simulateQ_pure, owner, plainRoles, step,
     Schedule.seq, Choice.map, bind_assoc, LawfulMonad.pure_bind, _root_.map_bind,
     LawfulApplicative.map_pure]
   apply EvalDistEq.bind (simulateQ_samplePrivateUniform_evalDist_eq xorTree)
@@ -220,7 +220,7 @@ private def maskedProof : Proof bitSpec tree Unit (fun _ => Bool) where
     pure ()
 
 private def maskedView (wit bit : Bool) : HonestVerifierView bitSpec tree :=
-  let tr : Transcript plainRoles tree := ⟨wit ^^ bit, ⟨⟩⟩
+  let tr : Transcript tree := ⟨wit ^^ bit, ⟨⟩⟩
   ⟨tr.path, toPlainView tree tr, [⟨(), bit⟩]⟩
 
 private theorem maskedProof_view (wit : Bool) :

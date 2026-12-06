@@ -29,22 +29,22 @@ open scoped ENNReal
 
 /-- A prover that chooses the input statement before interacting. -/
 structure AdaptiveProver {ι : Type} (ambient : OracleSpec ι) (StmtIn : Type)
-    (protocol : Protocol) (ProverOut : Transcript plainRoles protocol → Type) where
+    (protocol : Protocol) (ProverOut : Transcript protocol → Type) where
   /-- The prover's private state after choosing a statement. -/
   State : Type
   /-- Choose a statement and an initial prover state using private coins and world queries. -/
   choose : OracleComp (unifSpec + ambient) (StmtIn × State)
   /-- Interact on the chosen statement using the state returned by `choose`. -/
-  prover : StmtIn → State → Prover plainRoles (unifSpec + ambient) protocol ProverOut
+  prover : StmtIn → State → Generic.Prover plainRoles (unifSpec + ambient) protocol ProverOut
 
 variable {ι κ : Type} {ambient : OracleSpec ι} {verifierSpec : OracleSpec κ}
   {StmtIn : Type} {protocol : Protocol} {StmtOut : Path protocol → Type} {ProverOut WitOut :
-    Transcript plainRoles protocol → Type}
+    Transcript protocol → Type}
   {WitIn : StmtIn → Type}
 
 /-- Interpret a tagged classical prover as an adaptive prover with a pure chooser. -/
 def AdaptiveProver.ofProver
-    (adv : Σ _ : StmtIn, Prover plainRoles (unifSpec + ambient) protocol ProverOut) :
+    (adv : Σ _ : StmtIn, Generic.Prover plainRoles (unifSpec + ambient) protocol ProverOut) :
     AdaptiveProver ambient StmtIn protocol ProverOut where
   State := Unit
   choose := pure (adv.1, ())
@@ -132,7 +132,7 @@ noncomputable def adaptiveModel (world : StatefulOracle unifSpec ambient)
   V.adaptiveModelOn world (fun a : AdaptiveProver ambient StmtIn protocol ProverOut => a) embedding
 
 private theorem adaptiveModelOn_ofProver_outcome (world : StatefulOracle unifSpec ambient)
-    (adv : Σ _ : StmtIn, Prover plainRoles (unifSpec + ambient) protocol ProverOut)
+    (adv : Σ _ : StmtIn, Generic.Prover plainRoles (unifSpec + ambient) protocol ProverOut)
     (embedding : verifierSpec ⊂ₒ ambient) :
     (V.adaptiveModelOn world AdaptiveProver.ofProver embedding).outcome adv =
       (𝒟[(world.prod (.fresh _)).experiment
@@ -173,9 +173,9 @@ theorem soundness_adaptiveModelOn_ofProver_iff [DiscreteMeasurableSpace StmtIn]
       first | exact Function.injective_id | exact Sum.inl_injective | exact Sum.inr_injective) :
     AdversaryModel.soundness
       (V.adaptiveModelOn world (AdaptiveProver.ofProver (ProverOut := ProverOut)) embedding)
-        inputLanguage outputLanguage (fun obs => Transcript.path obs.1) (fun obs => obs.2.2) ε ↔
+        inputLanguage outputLanguage (fun obs => Generic.Transcript.path obs.1) (fun obs => obs.2.2) ε ↔
       AdversaryModel.soundness (V.classicalModel (ProverOut := ProverOut) (world.prod (.fresh _))
-        embedding lawful injective) inputLanguage outputLanguage (fun obs => Transcript.path obs.1)
+        embedding lawful injective) inputLanguage outputLanguage (fun obs => Generic.Transcript.path obs.1)
         (fun obs => obs.2.2) ε := by
   rw [V.adaptiveModelOn_ofProver_eq_classicalModel world embedding lawful injective]
 
@@ -215,7 +215,7 @@ theorem adaptiveStraightLineOn_ofProver_experiment (world : StatefulOracle unifS
     (readWitness : StmtIn → Extractor.OutputReader (roles := plainRoles) (ProverOut := ProverOut)
       (WitOut := WitOut) (StmtOut := StmtOut))
     (E : Extractor.StraightLine ambient protocol WitIn WitOut)
-    (adv : Σ _ : StmtIn, Prover plainRoles (unifSpec + ambient) protocol ProverOut)
+    (adv : Σ _ : StmtIn, Generic.Prover plainRoles (unifSpec + ambient) protocol ProverOut)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
     𝒟[(world.prod (.fresh _)).experiment

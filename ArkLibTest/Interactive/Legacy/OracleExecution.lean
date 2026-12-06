@@ -212,28 +212,28 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle uni
     (langIn : Set (Nat × ∀ i, InStmt i)) (langOut : Set (Nat × ∀ i, OutSum i)) (ε : NNReal)
     (h : (sumVerifier.toVerifier.liftOracles (targetSpec := unifSpec + []ₒ)).soundness
       world.init world.withImports.impl langIn langOut ε)
-    (ProverOut : Transcript oracleRoles (oracleProtocol twoWay) → Type) :
+    (ProverOut : Generic.Transcript oracleRoles (oracleProtocol twoWay) → Type) :
     letI : MeasurableSpace (Nat × (∀ i, InStmt i)) := ⊤
     letI : MeasurableSpace (Outcome oracleRoles (oracleProtocol twoWay) ProverOut
       (fun _ => Nat × ∀ i, OutSum i)) := ⊤
     ((embedOracleVerifier sumVerifier).classicalModel (ProverOut := ProverOut)
       (world.prod (.ofStateless (oracleChallengeImpl ProtocolSpec.challengeQueryImpl)))).soundness
       langIn (fun _ => langOut)
-      (fun obs => Transcript.path obs.1) (fun obs => obs.2.2) ε :=
+      (fun obs => Generic.Transcript.path obs.1) (fun obs => obs.2.2) ε :=
   (oracleSoundness_iff world sumVerifier langIn langOut ε).mpr h ProverOut
 
 /-- The original legacy oracle soundness predicate transfers at the same error. -/
 example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle unifSpec []ₒ)
     (langIn : Set (Nat × ∀ i, InStmt i)) (langOut : Set (Nat × ∀ i, OutSum i)) (ε : NNReal)
     (h : sumVerifier.soundness world.init world.impl langIn langOut ε)
-    (ProverOut : Transcript oracleRoles (oracleProtocol twoWay) → Type) :
+    (ProverOut : Generic.Transcript oracleRoles (oracleProtocol twoWay) → Type) :
     letI : MeasurableSpace (Nat × (∀ i, InStmt i)) := ⊤
     letI : MeasurableSpace (Outcome oracleRoles (oracleProtocol twoWay) ProverOut
       (fun _ => Nat × ∀ i, OutSum i)) := ⊤
     ((embedOracleVerifier sumVerifier).classicalModel (ProverOut := ProverOut)
       (world.prod (.ofStateless (oracleChallengeImpl ProtocolSpec.challengeQueryImpl)))).soundness
       langIn (fun _ => langOut)
-      (fun obs => Transcript.path obs.1) (fun obs => obs.2.2) ε :=
+      (fun obs => Generic.Transcript.path obs.1) (fun obs => obs.2.2) ε :=
   oracleSoundness_of_legacy world sumVerifier h ProverOut
 
 example [∀ i, SampleableType (twoWay.Challenge i)] (init : ProbComp Unit)

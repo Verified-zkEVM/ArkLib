@@ -240,7 +240,7 @@ theorem honestVerifierView_embedReduction [∀ i, Fintype (pSpec.Challenge i)]
       LawfulMonad.pure_bind]
   have h := honestTranscript_embedReduction impl R stmt wit
   rw [experiment_eq] at h
-  let finish (tr : Interactive.Transcript plainRoles (protocol pSpec)) :
+  let finish (tr : Interactive.Transcript (protocol pSpec)) :
       ProbComp (HonestVerifierView ambient (protocol pSpec)) := do
     let view := toPlainView _ tr
     let (_, log) ← simulateQ impl

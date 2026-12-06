@@ -126,12 +126,12 @@ theorem projected_relation :
 
 /-- The append equivalence at two rounds on `bilinear`: the round-`0` check appended to the
 one-round verifier of the rest, run against any composed prover, is the two-round verifier. -/
-theorem run_append_bilinear {Mid : Transcript oracleRoles (round K 1) → Type}
-    {Out : Transcript oracleRoles (protocol K 1 2) → Type}
-    (p : Prover oracleRoles ambient (round K 1) Mid)
-    (f : (tr : Transcript oracleRoles (round K 1)) → Mid tr →
-      OracleComp ambient (Prover oracleRoles ambient (protocol K 1 1)
-        fun tail => Out (Transcript.append (round K 1) (fun _ => protocol K 1 1) tr
+theorem run_append_bilinear {Mid : Generic.Transcript oracleRoles (round K 1) → Type}
+    {Out : Generic.Transcript oracleRoles (protocol K 1 2) → Type}
+    (p : Generic.Prover oracleRoles ambient (round K 1) Mid)
+    (f : (tr : Generic.Transcript oracleRoles (round K 1)) → Mid tr →
+      OracleComp ambient (Generic.Prover oracleRoles ambient (protocol K 1 1)
+        fun tail => Out (Generic.Transcript.append (round K 1) (fun _ => protocol K 1 1) tr
           tail))) :
     ((checkVerifier ambient (Spec.polynomialFamily K 2 1)
         (foldHead (roundCheck K 1 2 D₂ ambient)) fun _ p _ => inputRoute _ p).append

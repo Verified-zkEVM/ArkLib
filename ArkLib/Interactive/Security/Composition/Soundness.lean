@@ -70,26 +70,26 @@ the counterpart's midpoint output. The continuation carries the prover's private
 effects. -/
 abbrev AppendBoundary {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly0)
     (m : Type → Type) (protocol₁ : FreeM P Unit) (protocol₂ : Path protocol₁ → FreeM P Unit)
-    (OutP : Transcript roles (protocol₁.append protocol₂) → Type) (MidC : Transcript roles
+    (OutP : Generic.Transcript roles (protocol₁.append protocol₂) → Type) (MidC : Generic.Transcript roles
       protocol₁ → Type) :=
-  (tr : Transcript roles protocol₁) ×
+  (tr : Generic.Transcript roles protocol₁) ×
     Focal roles m (protocol₂ tr.path)
-      (fun tail => OutP (Transcript.append protocol₁ protocol₂ tr tail)) × MidC tr
+      (fun tail => OutP (Generic.Transcript.append protocol₁ protocol₂ tr tail)) × MidC tr
 
 section seam
 variable {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly0}
   {m : Type → Type} [Monad m] [LawfulMonad m] [EvalDistSemantics m] [LawfulEvalDistSemantics m]
   {protocol₁ : FreeM P PUnit} {protocol₂ : Path protocol₁ → FreeM P PUnit}
-  {MidC : Transcript roles protocol₁ → Type} {OutP OutC : Transcript roles (protocol₁.append
+  {MidC : Generic.Transcript roles protocol₁ → Type} {OutP OutC : Generic.Transcript roles (protocol₁.append
     protocol₂) → Type}
 
 variable (prover : Focal roles m (protocol₁.append protocol₂) OutP)
   (counterpart₁ : PureEnd roles m .counterpart protocol₁ MidC)
-  (counterpart₂ : (tr : Transcript roles protocol₁) → MidC tr →
+  (counterpart₂ : (tr : Generic.Transcript roles protocol₁) → MidC tr →
     Counterpart roles m (protocol₂ tr.path)
-      (fun tail => OutC (Transcript.append protocol₁ protocol₂ tr tail)))
+      (fun tail => OutC (Generic.Transcript.append protocol₁ protocol₂ tr tail)))
   (Exceptional : AppendBoundary roles m protocol₁ protocol₂ OutP MidC → Prop)
-  (Success : (tr : Transcript roles (protocol₁.append protocol₂)) → OutC tr → Prop)
+  (Success : (tr : Generic.Transcript roles (protocol₁.append protocol₂)) → OutC tr → Prop)
 
 /-- Run `finish` after the whole interaction and bound the success of its returned value.
 
@@ -100,14 +100,14 @@ final verifier action that may query oracles or reject. The premise only holds a
 everywhere. Neither phase nor `finish` must be lossless, and no commutativity of effects is
 required. -/
 theorem run_appendFlat_soundness_weighted_ae_finish {α : Type}
-    (finish : (tr : Transcript roles (protocol₁.append protocol₂)) → OutP tr → OutC tr → m α)
+    (finish : (tr : Generic.Transcript roles (protocol₁.append protocol₂)) → OutP tr → OutC tr → m α)
     (FinalSuccess : α → Prop) (error : AppendBoundary roles m protocol₁ protocol₂ OutP MidC → ℝ≥0∞)
     (hsuffix : letI : MeasurableSpace (AppendBoundary roles m protocol₁ protocol₂ OutP MidC) := ⊤
       ∀ᵐ b ∂𝒟[Interaction.TwoParty.Lens.run protocol₁ (Focal.splitPrefix prover)
         counterpart₁.toStrategy], ¬ Exceptional b →
           Pr{let value ← (do
             let result ← Interaction.TwoParty.Lens.run _ b.2.1 (counterpart₂ b.1 b.2.2)
-            finish (Transcript.append protocol₁ protocol₂ b.1 result.1) result.2.1
+            finish (Generic.Transcript.append protocol₁ protocol₂ b.1 result.1) result.2.1
               result.2.2)}[FinalSuccess value] ≤ error b) :
     let : MeasurableSpace (AppendBoundary roles m protocol₁ protocol₂ OutP MidC) := ⊤
     Pr{let value ← (do
@@ -126,7 +126,7 @@ theorem run_appendFlat_soundness_weighted_ae_finish {α : Type}
       let b ← Interaction.TwoParty.Lens.run protocol₁ (Focal.splitPrefix prover)
         counterpart₁.toStrategy
       let result ← Interaction.TwoParty.Lens.run _ b.2.1 (counterpart₂ b.1 b.2.2)
-      finish (Transcript.append protocol₁ protocol₂ b.1 result.1) result.2.1 result.2.2) := by
+      finish (Generic.Transcript.append protocol₁ protocol₂ b.1 result.1) result.2.1 result.2.2) := by
     rw [run_appendFlat_splitPrefix]
     simp only [bind_assoc, LawfulMonad.pure_bind]
   rw [execution]
@@ -141,7 +141,7 @@ theorem run_appendFlat_soundness_weighted_ae
       ∀ᵐ b ∂𝒟[Interaction.TwoParty.Lens.run protocol₁ (Focal.splitPrefix prover)
         counterpart₁.toStrategy], ¬ Exceptional b →
           Pr{let result ← (Interaction.TwoParty.Lens.run _ b.2.1 (counterpart₂ b.1 b.2.2))}[Success
-              (Transcript.append protocol₁ protocol₂ b.1 result.1) result.2.2] ≤ error b) :
+              (Generic.Transcript.append protocol₁ protocol₂ b.1 result.1) result.2.2] ≤ error b) :
     let : MeasurableSpace (AppendBoundary roles m protocol₁ protocol₂ OutP MidC) := ⊤
     Pr{let result ← Interaction.TwoParty.Lens.run (protocol₁.append protocol₂) prover
         (Counterpart.appendFlat counterpart₁ counterpart₂)}[Success result.1 result.2.2] ≤
@@ -151,7 +151,7 @@ theorem run_appendFlat_soundness_weighted_ae
           ∂𝒟[TwoParty.Lens.run protocol₁ (Focal.splitPrefix prover) counterpart₁.toStrategy] := by
   let : MeasurableSpace (AppendBoundary roles m protocol₁ protocol₂ OutP MidC) := ⊤
   have h := run_appendFlat_soundness_weighted_ae_finish prover counterpart₁ counterpart₂
-    Exceptional (fun tr _ out => pure (⟨tr, out⟩ : (tr : Transcript roles (protocol₁.append
+    Exceptional (fun tr _ out => pure (⟨tr, out⟩ : (tr : Generic.Transcript roles (protocol₁.append
       protocol₂)) × OutC tr))
     (fun result => Success result.1 result.2) error
     (by simpa only [bind_assoc, LawfulMonad.pure_bind, prEvent_norm] using hsuffix)
@@ -166,7 +166,7 @@ theorem run_appendFlat_soundness_weighted_of_support [MonadAttach m] [WeaklyLawf
         (Interaction.TwoParty.Lens.run protocol₁ (Focal.splitPrefix prover)
           counterpart₁.toStrategy), ¬ Exceptional b →
         Pr{let result ← (Interaction.TwoParty.Lens.run _ b.2.1 (counterpart₂ b.1 b.2.2))}[Success
-            (Transcript.append protocol₁ protocol₂ b.1 result.1) result.2.2] ≤ error b) :
+            (Generic.Transcript.append protocol₁ protocol₂ b.1 result.1) result.2.2] ≤ error b) :
     let : MeasurableSpace (AppendBoundary roles m protocol₁ protocol₂ OutP MidC) := ⊤
     Pr{let result ← Interaction.TwoParty.Lens.run (protocol₁.append protocol₂) prover
         (Counterpart.appendFlat counterpart₁ counterpart₂)}[Success result.1 result.2.2] ≤
@@ -189,7 +189,7 @@ theorem run_appendFlat_soundness_ae (ε₁ ε₂ : ℝ≥0∞)
       ∀ᵐ b ∂𝒟[Interaction.TwoParty.Lens.run protocol₁ (Focal.splitPrefix prover)
         counterpart₁.toStrategy], ¬ Exceptional b →
           Pr{let result ← (Interaction.TwoParty.Lens.run _ b.2.1 (counterpart₂ b.1 b.2.2))}[Success
-              (Transcript.append protocol₁ protocol₂ b.1 result.1) result.2.2] ≤ ε₂) :
+              (Generic.Transcript.append protocol₁ protocol₂ b.1 result.1) result.2.2] ≤ ε₂) :
     Pr{let result ← Interaction.TwoParty.Lens.run (protocol₁.append protocol₂) prover
         (Counterpart.appendFlat counterpart₁ counterpart₂)}[Success result.1 result.2.2] ≤
       ε₁ + ε₂ := by
@@ -212,7 +212,7 @@ theorem run_appendFlat_soundness_of_support
         (Interaction.TwoParty.Lens.run protocol₁ (Focal.splitPrefix prover)
           counterpart₁.toStrategy), ¬ Exceptional b →
         Pr{let result ← (Interaction.TwoParty.Lens.run _ b.2.1 (counterpart₂ b.1 b.2.2))}[Success
-            (Transcript.append protocol₁ protocol₂ b.1 result.1) result.2.2] ≤ ε₂) :
+            (Generic.Transcript.append protocol₁ protocol₂ b.1 result.1) result.2.2] ≤ ε₂) :
     Pr{let result ← Interaction.TwoParty.Lens.run (protocol₁.append protocol₂) prover
         (Counterpart.appendFlat counterpart₁ counterpart₂)}[Success result.1 result.2.2] ≤
       ε₁ + ε₂ := by
@@ -230,7 +230,7 @@ theorem run_appendFlat_soundness_fixed (ε₁ ε₂ : ℝ≥0∞)
       counterpart₁.toStrategy)}[Exceptional b] ≤ ε₁)
     (hsuffix : ∀ b, ¬ Exceptional b →
       Pr{let result ← (Interaction.TwoParty.Lens.run _ b.2.1 (counterpart₂ b.1 b.2.2))}[Success
-          (Transcript.append protocol₁ protocol₂ b.1 result.1) result.2.2] ≤ ε₂) :
+          (Generic.Transcript.append protocol₁ protocol₂ b.1 result.1) result.2.2] ≤ ε₂) :
     Pr{let result ← Interaction.TwoParty.Lens.run (protocol₁.append protocol₂) prover
         (Counterpart.appendFlat counterpart₁ counterpart₂)}[Success result.1 result.2.2] ≤
       ε₁ + ε₂ :=
@@ -243,16 +243,16 @@ against every whole prover. Prefix outputs retain arbitrary suffix strategies, s
 soundness covers every private continuation the prefix can return. The suffix hypothesis covers
 every false prefix transcript and midpoint, reachable or not. -/
 theorem run_appendFlat_soundness (prover : Focal roles m (protocol₁.append protocol₂) OutP)
-    (Good : (tr : Transcript roles protocol₁) → MidC tr → Prop) (ε₁ ε₂ : ℝ≥0∞)
+    (Good : (tr : Generic.Transcript roles protocol₁) → MidC tr → Prop) (ε₁ ε₂ : ℝ≥0∞)
     (hprefix : ∀ strategy : Focal roles m protocol₁ (fun tr => Focal roles m (protocol₂
-      (Transcript.path tr)) (fun tail => OutP (Transcript.append protocol₁ protocol₂ tr tail))),
+      (Generic.Transcript.path tr)) (fun tail => OutP (Generic.Transcript.append protocol₁ protocol₂ tr tail))),
       Pr{let result ← (Interaction.TwoParty.Lens.run protocol₁ strategy
         counterpart₁.toStrategy)}[Good result.1 result.2.2] ≤ ε₁)
-    (hsuffix : ∀ (tr : Transcript roles protocol₁) (mid : MidC tr), ¬ Good tr mid →
+    (hsuffix : ∀ (tr : Generic.Transcript roles protocol₁) (mid : MidC tr), ¬ Good tr mid →
       ∀ strategy : Focal roles m (protocol₂ tr.path)
-          (fun tail => OutP (Transcript.append protocol₁ protocol₂ tr tail)),
+          (fun tail => OutP (Generic.Transcript.append protocol₁ protocol₂ tr tail)),
         Pr{let result ← (Interaction.TwoParty.Lens.run _ strategy
-          (counterpart₂ tr mid))}[Success (Transcript.append protocol₁ protocol₂ tr result.1)
+          (counterpart₂ tr mid))}[Success (Generic.Transcript.append protocol₁ protocol₂ tr result.1)
             result.2.2] ≤ ε₂) :
     Pr{let result ← Interaction.TwoParty.Lens.run (protocol₁.append protocol₂) prover
         (Counterpart.appendFlat counterpart₁ counterpart₂)}[Success result.1 result.2.2] ≤
@@ -273,7 +273,7 @@ returns, over the full run interface of the appended protocol. -/
 abbrev RunBoundary {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly0)
     {ι : Type} (ambient : OracleSpec.{0, 0} ι)
     (protocol₁ : FreeM P Unit) (protocol₂ : Path protocol₁ → FreeM P Unit)
-    (ProverOut : Transcript roles (protocol₁.append protocol₂) → Type) :=
+    (ProverOut : Generic.Transcript roles (protocol₁.append protocol₂) → Type) :=
   AppendBoundary roles (OracleComp (ambient + challengeSpec roles (protocol₁.append protocol₂)))
     protocol₁ protocol₂ ProverOut
     (fun _ => PUnit)
@@ -283,8 +283,8 @@ boundary: the prefix transcript and the continuation the whole prover returns, w
 prover's private memory. Ambient and challenge queries go to the full run interface. -/
 def appendPrefixRun {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly0}
     {protocol₁ : FreeM P Unit} {protocol₂ : Path protocol₁ → FreeM P Unit}
-    {ProverOut : Transcript roles (protocol₁.append protocol₂) → Type}
-    (prover : Prover roles ambient (protocol₁.append protocol₂) ProverOut) :
+    {ProverOut : Generic.Transcript roles (protocol₁.append protocol₂) → Type}
+    (prover : Generic.Prover roles ambient (protocol₁.append protocol₂) ProverOut) :
     OracleComp (ambient + challengeSpec roles (protocol₁.append protocol₂)) (RunBoundary roles
       ambient protocol₁ protocol₂ ProverOut) :=
   Interaction.TwoParty.Lens.run protocol₁ (Focal.splitPrefix (prover.simulate
@@ -298,7 +298,7 @@ def appendPrefixRun {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly0}
 returned continuation, then the end decision on the whole transcript. -/
 def Verifier.suffixRun {protocol₁ : Protocol} {protocol₂ : Path protocol₁ → Protocol} {StmtIn :
     Type} {StmtOut : Path (protocol₁.append protocol₂) → Type}
-    {ProverOut : Transcript plainRoles (protocol₁.append protocol₂) → Type}
+    {ProverOut : Transcript (protocol₁.append protocol₂) → Type}
     (V : Verifier ambient (protocol₁.append protocol₂) StmtIn StmtOut) (stmt : StmtIn)
     (b : RunBoundary plainRoles ambient protocol₁ protocol₂ ProverOut) :
     OracleComp (ambient + challengeSpec plainRoles (protocol₁.append protocol₂))
@@ -307,8 +307,8 @@ def Verifier.suffixRun {protocol₁ : Protocol} {protocol₂ : Path protocol₁ 
     (sampler plainRoles _ (suffixDraw plainRoles protocol₁ protocol₂
       (QueryImpl.ofLift (challengeSpec plainRoles (protocol₁.append protocol₂))
         (OracleComp (ambient + challengeSpec plainRoles (protocol₁.append protocol₂))))
-      (Transcript.path b.1)))
-  let tr := Transcript.append protocol₁ protocol₂ b.1 tail
+      (Generic.Transcript.path b.1)))
+  let tr := Generic.Transcript.append protocol₁ protocol₂ b.1 tail
   let verdict ← OracleComp.liftComp (V.decide stmt tr.path (toPlainView _ tr)).run
     (ambient + challengeSpec plainRoles (protocol₁.append protocol₂))
   pure ⟨tr, out, verdict⟩
@@ -317,9 +317,9 @@ def Verifier.suffixRun {protocol₁ : Protocol} {protocol₂ : Path protocol₁ 
 run at the actual boundary. The verifier is arbitrary, so this covers `Verifier.append`. -/
 theorem Verifier.run_eq_bind {protocol₁ : Protocol} {protocol₂ : Path protocol₁ → Protocol}
     {StmtIn : Type} {StmtOut : Path (protocol₁.append protocol₂) → Type}
-    {ProverOut : Transcript plainRoles (protocol₁.append protocol₂) → Type}
+    {ProverOut : Transcript (protocol₁.append protocol₂) → Type}
     (V : Verifier ambient (protocol₁.append protocol₂) StmtIn StmtOut) (stmt : StmtIn)
-    (prover : Prover plainRoles ambient (protocol₁.append protocol₂) ProverOut) :
+    (prover : Generic.Prover plainRoles ambient (protocol₁.append protocol₂) ProverOut) :
     V.run stmt prover = appendPrefixRun prover >>= V.suffixRun stmt := by
   simp only [Verifier.run, appendPrefixRun]
   rw [plainSampler_append_eq, run_splitSampler]
@@ -333,7 +333,7 @@ def OracleVerifier.suffixRun {protocol₁ : OracleProtocol} {protocol₂ : Path 
     OracleProtocol} {inputOracles : OracleBundle}
     {outputOracles : Path (protocol₁.append protocol₂) → OracleBundle} {StmtIn : Type}
     {StmtOut : Path (protocol₁.append protocol₂) → Type}
-    {ProverOut : Transcript oracleRoles (protocol₁.append protocol₂) → Type}
+    {ProverOut : Generic.Transcript oracleRoles (protocol₁.append protocol₂) → Type}
     (V : OracleVerifier ambient (protocol₁.append protocol₂) StmtIn StmtOut inputOracles
       outputOracles) (stmt : StmtIn) (data : inputOracles.Data)
     (b : RunBoundary oracleRoles ambient protocol₁ protocol₂ ProverOut) :
@@ -344,8 +344,8 @@ def OracleVerifier.suffixRun {protocol₁ : OracleProtocol} {protocol₂ : Path 
     (sampler oracleRoles _ (suffixDraw oracleRoles protocol₁ protocol₂
       (QueryImpl.ofLift (challengeSpec oracleRoles (protocol₁.append protocol₂))
         (OracleComp (ambient + challengeSpec oracleRoles (protocol₁.append protocol₂))))
-      (Transcript.path b.1)))
-  let tr := Transcript.append protocol₁ protocol₂ b.1 tail
+      (Generic.Transcript.path b.1)))
+  let tr := Generic.Transcript.append protocol₁ protocol₂ b.1 tail
   let path := tr.path
   let view := toView _ tr
   let resources := (data, oracleMessages _ tr)
@@ -365,10 +365,10 @@ theorem OracleVerifier.run_eq_bind {protocol₁ : OracleProtocol}
     {protocol₂ : Path protocol₁ → OracleProtocol} {inputOracles : OracleBundle}
     {outputOracles : Path (protocol₁.append protocol₂) → OracleBundle} {StmtIn : Type}
     {StmtOut : Path (protocol₁.append protocol₂) → Type}
-    {ProverOut : Transcript oracleRoles (protocol₁.append protocol₂) → Type}
+    {ProverOut : Generic.Transcript oracleRoles (protocol₁.append protocol₂) → Type}
     (V : OracleVerifier ambient (protocol₁.append protocol₂) StmtIn StmtOut inputOracles
       outputOracles) (stmt : StmtIn)
-    (data : inputOracles.Data) (prover : Prover oracleRoles ambient (protocol₁.append protocol₂)
+    (data : inputOracles.Data) (prover : Generic.Prover oracleRoles ambient (protocol₁.append protocol₂)
       ProverOut) :
     V.run stmt data prover = appendPrefixRun prover >>= V.suffixRun stmt data := by
   simp only [OracleVerifier.run_eq, appendPrefixRun]
@@ -412,11 +412,11 @@ so this covers `Verifier.append`. -/
 theorem Verifier.append_soundness_weighted_ae {protocol₁ : Protocol} {protocol₂ : Path protocol₁ →
     Protocol}
     {StmtIn : Type} {StmtOut : Path (protocol₁.append protocol₂) → Type} {ProverOut : Transcript
-      plainRoles (protocol₁.append protocol₂) → Type}
+      (protocol₁.append protocol₂) → Type}
     (V : Verifier ambient (protocol₁.append protocol₂) StmtIn StmtOut)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles (protocol₁.append
       protocol₂))) (stmt : StmtIn)
-    (prover : Prover plainRoles ambient (protocol₁.append protocol₂) ProverOut)
+    (prover : Generic.Prover plainRoles ambient (protocol₁.append protocol₂) ProverOut)
     (Exceptional : RunBoundary plainRoles ambient protocol₁ protocol₂ ProverOut × oracle.State →
       Prop) (Success : Outcome plainRoles (protocol₁.append protocol₂) ProverOut StmtOut → Prop)
     (error : RunBoundary plainRoles ambient protocol₁ protocol₂ ProverOut × oracle.State → ℝ≥0∞)
@@ -444,11 +444,11 @@ run succeeds with probability at most `ε₂`. Each boundary records the prefix 
 oracle state. The suffix runs the returned prover continuation and makes the end decision. -/
 theorem Verifier.append_soundness {protocol₁ : Protocol} {protocol₂ : Path protocol₁ → Protocol}
     {StmtIn : Type} {StmtOut : Path (protocol₁.append protocol₂) → Type} {ProverOut : Transcript
-      plainRoles (protocol₁.append protocol₂) → Type}
+      (protocol₁.append protocol₂) → Type}
     (V : Verifier ambient (protocol₁.append protocol₂) StmtIn StmtOut)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles (protocol₁.append
       protocol₂))) (stmt : StmtIn)
-    (prover : Prover plainRoles ambient (protocol₁.append protocol₂) ProverOut)
+    (prover : Generic.Prover plainRoles ambient (protocol₁.append protocol₂) ProverOut)
     (Good : RunBoundary plainRoles ambient protocol₁ protocol₂ ProverOut × oracle.State
       → Prop) (Success : Outcome plainRoles (protocol₁.append protocol₂) ProverOut StmtOut → Prop)
       (ε₁ ε₂ : ℝ≥0∞) (hprefix : Pr{let b ←
@@ -472,12 +472,12 @@ theorem OracleVerifier.append_soundness_weighted_ae {protocol₁ : OracleProtoco
     {protocol₂ : Path protocol₁ → OracleProtocol} {inputOracles : OracleBundle}
     {outputOracles : Path (protocol₁.append protocol₂) → OracleBundle} {StmtIn : Type}
     {StmtOut : Path (protocol₁.append protocol₂) → Type}
-    {ProverOut : Transcript oracleRoles (protocol₁.append protocol₂) → Type}
+    {ProverOut : Generic.Transcript oracleRoles (protocol₁.append protocol₂) → Type}
     (V : OracleVerifier ambient (protocol₁.append protocol₂) StmtIn StmtOut inputOracles
       outputOracles)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles (protocol₁.append
       protocol₂))) (stmt : StmtIn)
-    (data : inputOracles.Data) (prover : Prover oracleRoles ambient (protocol₁.append protocol₂)
+    (data : inputOracles.Data) (prover : Generic.Prover oracleRoles ambient (protocol₁.append protocol₂)
       ProverOut)
     (Exceptional : RunBoundary oracleRoles ambient protocol₁ protocol₂ ProverOut ×
       oracle.State → Prop)
@@ -506,12 +506,12 @@ theorem OracleVerifier.append_soundness_ae {protocol₁ : OracleProtocol}
     {protocol₂ : Path protocol₁ → OracleProtocol} {inputOracles : OracleBundle}
     {outputOracles : Path (protocol₁.append protocol₂) → OracleBundle} {StmtIn : Type}
     {StmtOut : Path (protocol₁.append protocol₂) → Type}
-    {ProverOut : Transcript oracleRoles (protocol₁.append protocol₂) → Type}
+    {ProverOut : Generic.Transcript oracleRoles (protocol₁.append protocol₂) → Type}
     (V : OracleVerifier ambient (protocol₁.append protocol₂) StmtIn StmtOut inputOracles
       outputOracles)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles (protocol₁.append
       protocol₂))) (stmt : StmtIn)
-    (data : inputOracles.Data) (prover : Prover oracleRoles ambient (protocol₁.append protocol₂)
+    (data : inputOracles.Data) (prover : Generic.Prover oracleRoles ambient (protocol₁.append protocol₂)
       ProverOut)
     (Exceptional : RunBoundary oracleRoles ambient protocol₁ protocol₂ ProverOut ×
       oracle.State → Prop)
@@ -536,14 +536,14 @@ theorem OracleVerifier.run_append_soundness_weighted_ae {protocol₁ : OraclePro
     {protocol₂ : Path protocol₁ → OracleProtocol} {inputOracles : OracleBundle}
     {outputOracles : Path (protocol₁.append protocol₂) → OracleBundle} {StmtIn : Type}
     {StmtOut : Path (protocol₁.append protocol₂) → Type}
-    {ProverOut : Transcript oracleRoles (protocol₁.append protocol₂) → Type}
+    {ProverOut : Generic.Transcript oracleRoles (protocol₁.append protocol₂) → Type}
     [EvalDistSemantics (OracleComp (ambient + challengeSpec oracleRoles (protocol₁.append
       protocol₂)))]
     [LawfulEvalDistSemantics (OracleComp (ambient + challengeSpec oracleRoles (protocol₁.append
       protocol₂)))]
     (V : OracleVerifier ambient (protocol₁.append protocol₂) StmtIn StmtOut inputOracles
       outputOracles) (stmt : StmtIn)
-    (data : inputOracles.Data) (prover : Prover oracleRoles ambient (protocol₁.append protocol₂)
+    (data : inputOracles.Data) (prover : Generic.Prover oracleRoles ambient (protocol₁.append protocol₂)
       ProverOut)
     (Exceptional : RunBoundary oracleRoles ambient protocol₁ protocol₂ ProverOut → Prop)
     (Success : Outcome oracleRoles (protocol₁.append protocol₂) ProverOut (OracleVerifier.Output
@@ -572,14 +572,14 @@ theorem OracleVerifier.append_soundness_runtime {protocol₁ : OracleProtocol}
     {protocol₂ : Path protocol₁ → OracleProtocol} {inputOracles : OracleBundle}
     {outputOracles : Path (protocol₁.append protocol₂) → OracleBundle} {StmtIn : Type}
     {StmtOut : Path (protocol₁.append protocol₂) → Type}
-    {ProverOut : Transcript oracleRoles (protocol₁.append protocol₂) → Type} {κ : Type} {imports :
+    {ProverOut : Generic.Transcript oracleRoles (protocol₁.append protocol₂) → Type} {κ : Type} {imports :
       OracleSpec κ}
     [EvalDistSemantics (OracleComp imports)] [LawfulEvalDistSemantics (OracleComp imports)]
     (runtime : StatefulOracle imports (ambient + challengeSpec oracleRoles (protocol₁.append
       protocol₂)))
     (V : OracleVerifier ambient (protocol₁.append protocol₂) StmtIn StmtOut inputOracles
       outputOracles) (stmt : StmtIn)
-    (data : inputOracles.Data) (prover : Prover oracleRoles ambient (protocol₁.append protocol₂)
+    (data : inputOracles.Data) (prover : Generic.Prover oracleRoles ambient (protocol₁.append protocol₂)
       ProverOut) (Exceptional : StatefulOracle.RunResult runtime
         (RunBoundary oracleRoles ambient protocol₁ protocol₂ ProverOut) → Prop)
     (Success : Outcome oracleRoles (protocol₁.append protocol₂) ProverOut (OracleVerifier.Output
@@ -606,13 +606,13 @@ that bound to the whole run and adds the probability of the exceptional set.
 `Verifier.append_soundness_runtime_ae` takes a pointwise premise instead. -/
 theorem Verifier.append_soundness_runtime {protocol₁ : Protocol} {protocol₂ : Path protocol₁ →
     Protocol} {StmtIn : Type} {StmtOut : Path (protocol₁.append protocol₂) → Type}
-    {ProverOut : Transcript plainRoles (protocol₁.append protocol₂) → Type} {κ : Type}
+    {ProverOut : Transcript (protocol₁.append protocol₂) → Type} {κ : Type}
     {imports : OracleSpec κ}
     [EvalDistSemantics (OracleComp imports)] [LawfulEvalDistSemantics (OracleComp imports)]
     (runtime : StatefulOracle imports (ambient + challengeSpec plainRoles (protocol₁.append
       protocol₂)))
     (V : Verifier ambient (protocol₁.append protocol₂) StmtIn StmtOut) (stmt : StmtIn)
-    (prover : Prover plainRoles ambient (protocol₁.append protocol₂) ProverOut)
+    (prover : Generic.Prover plainRoles ambient (protocol₁.append protocol₂) ProverOut)
     (Exceptional : StatefulOracle.RunResult runtime
         (RunBoundary plainRoles ambient protocol₁ protocol₂ ProverOut) → Prop)
     (Success : Outcome plainRoles (protocol₁.append protocol₂) ProverOut StmtOut → Prop)
@@ -639,14 +639,14 @@ theorem OracleVerifier.append_soundness_runtime_ae {protocol₁ : OracleProtocol
     {protocol₂ : Path protocol₁ → OracleProtocol} {inputOracles : OracleBundle}
     {outputOracles : Path (protocol₁.append protocol₂) → OracleBundle} {StmtIn : Type}
     {StmtOut : Path (protocol₁.append protocol₂) → Type}
-    {ProverOut : Transcript oracleRoles (protocol₁.append protocol₂) → Type} {κ : Type} {imports :
+    {ProverOut : Generic.Transcript oracleRoles (protocol₁.append protocol₂) → Type} {κ : Type} {imports :
       OracleSpec κ}
     [EvalDistSemantics (OracleComp imports)] [LawfulEvalDistSemantics (OracleComp imports)]
     (runtime : StatefulOracle imports (ambient + challengeSpec oracleRoles (protocol₁.append
       protocol₂)))
     (V : OracleVerifier ambient (protocol₁.append protocol₂) StmtIn StmtOut inputOracles
       outputOracles) (stmt : StmtIn)
-    (data : inputOracles.Data) (prover : Prover oracleRoles ambient (protocol₁.append protocol₂)
+    (data : inputOracles.Data) (prover : Generic.Prover oracleRoles ambient (protocol₁.append protocol₂)
       ProverOut) (Exceptional : StatefulOracle.RunResult runtime
         (RunBoundary oracleRoles ambient protocol₁ protocol₂ ProverOut) → Prop)
     (Success : Outcome oracleRoles (protocol₁.append protocol₂) ProverOut (OracleVerifier.Output
@@ -670,13 +670,13 @@ every non-exceptional joint boundary, the resumed run succeeds with probability 
 at that boundary. -/
 theorem Verifier.append_soundness_runtime_ae {protocol₁ : Protocol} {protocol₂ : Path protocol₁ →
     Protocol} {StmtIn : Type} {StmtOut : Path (protocol₁.append protocol₂) → Type}
-    {ProverOut : Transcript plainRoles (protocol₁.append protocol₂) → Type} {κ : Type}
+    {ProverOut : Transcript (protocol₁.append protocol₂) → Type} {κ : Type}
     {imports : OracleSpec κ}
     [EvalDistSemantics (OracleComp imports)] [LawfulEvalDistSemantics (OracleComp imports)]
     (runtime : StatefulOracle imports (ambient + challengeSpec plainRoles (protocol₁.append
       protocol₂)))
     (V : Verifier ambient (protocol₁.append protocol₂) StmtIn StmtOut) (stmt : StmtIn)
-    (prover : Prover plainRoles ambient (protocol₁.append protocol₂) ProverOut)
+    (prover : Generic.Prover plainRoles ambient (protocol₁.append protocol₂) ProverOut)
     (Exceptional : StatefulOracle.RunResult runtime
         (RunBoundary plainRoles ambient protocol₁ protocol₂ ProverOut) → Prop)
     (Success : Outcome plainRoles (protocol₁.append protocol₂) ProverOut StmtOut → Prop)
@@ -716,42 +716,42 @@ and then rejects (`Verifier.onAccept_run_none`). Queries go to the run interface
 protocol. -/
 def Verifier.boundaryDecidedRun {protocol₁ : Protocol} {protocol₂ : Path protocol₁ → Protocol}
     {StmtIn : Type} {StmtOut U : Type}
-    {ProverOut : Transcript plainRoles (protocol₁.append protocol₂) → Type}
+    {ProverOut : Transcript (protocol₁.append protocol₂) → Type}
     (V₁ : Verifier ambient protocol₁ StmtIn (fun _ => StmtOut))
     (V₂ : (path : Path protocol₁) → Verifier ambient (protocol₂ path) StmtOut (fun _ => U))
-    (stmt : StmtIn) (prover : Prover plainRoles ambient (protocol₁.append protocol₂) ProverOut) :
+    (stmt : StmtIn) (prover : Generic.Prover plainRoles ambient (protocol₁.append protocol₂) ProverOut) :
     OracleComp (ambient + challengeSpec plainRoles (protocol₁.append protocol₂))
       (Outcome plainRoles (protocol₁.append protocol₂) ProverOut (fun _ => U)) := do
   let o ← simulateQ (prefixQueries plainRoles protocol₁ protocol₂) (V₁.run stmt (Focal.splitPrefix
     prover))
-  let r ← simulateQ (suffixQueries plainRoles protocol₁ protocol₂ (Transcript.path o.1))
+  let r ← simulateQ (suffixQueries plainRoles protocol₁ protocol₂ (Generic.Transcript.path o.1))
     ((V₂ _).onAccept.run o.2.2 o.2.1)
-  pure ⟨Transcript.append protocol₁ protocol₂ o.1 r.1, r.2.1, r.2.2⟩
+  pure ⟨Generic.Transcript.append protocol₁ protocol₂ o.1 r.1, r.2.1, r.2.2⟩
 
 /-- A run of `V₁.append V₂` is the prefix interaction, the suffix interaction against the
 returned continuation, the prefix decision, and the suffix decision on its result. -/
 theorem Verifier.append_run_eq {protocol₁ : Protocol} {protocol₂ : Path protocol₁ → Protocol}
     {StmtIn : Type} {StmtOut U : Type}
-    {ProverOut : Transcript plainRoles (protocol₁.append protocol₂) → Type}
+    {ProverOut : Transcript (protocol₁.append protocol₂) → Type}
     (V₁ : Verifier ambient protocol₁ StmtIn (fun _ => StmtOut))
     (V₂ : (path : Path protocol₁) → Verifier ambient (protocol₂ path) StmtOut (fun _ => U))
-    (stmt : StmtIn) (prover : Prover plainRoles ambient (protocol₁.append protocol₂) ProverOut) :
+    (stmt : StmtIn) (prover : Generic.Prover plainRoles ambient (protocol₁.append protocol₂) ProverOut) :
     let full := ambient + challengeSpec plainRoles (protocol₁.append protocol₂)
     let toFull : QueryImpl ambient (OracleComp full) := ⟨fun q => liftM (full.query (.inl q))⟩
     let draw : (c : ChallengeNode plainRoles (protocol₁.append protocol₂)) →
         OracleComp full (challengeSpec plainRoles (protocol₁.append protocol₂) c) :=
       fun c => liftM (full.query (.inr c))
     (V₁.append V₂).run stmt prover = (do
-      let o ← Interaction.TwoParty.Lens.run protocol₁ (Prover.simulate toFull (Focal.splitPrefix
+      let o ← Interaction.TwoParty.Lens.run protocol₁ (Generic.Prover.simulate toFull (Focal.splitPrefix
         prover))
         (sampler plainRoles protocol₁ (prefixDraw plainRoles protocol₁ protocol₂ draw))
-      let r ← Interaction.TwoParty.Lens.run _ (Prover.simulate toFull o.2.1)
-        (sampler plainRoles _ (suffixDraw plainRoles protocol₁ protocol₂ draw (Transcript.path
+      let r ← Interaction.TwoParty.Lens.run _ (Generic.Prover.simulate toFull o.2.1)
+        (sampler plainRoles _ (suffixDraw plainRoles protocol₁ protocol₂ draw (Generic.Transcript.path
           o.1)))
-      let mid ← liftComp (V₁.decide stmt (Transcript.path o.1) (toPlainView protocol₁ o.1)).run full
-      let v ← liftComp ((V₂ _).onAccept.decide mid (Transcript.path r.1)
+      let mid ← liftComp (V₁.decide stmt (Generic.Transcript.path o.1) (toPlainView protocol₁ o.1)).run full
+      let v ← liftComp ((V₂ _).onAccept.decide mid (Generic.Transcript.path r.1)
         (toPlainView _ r.1)).run full
-      pure ⟨Transcript.append protocol₁ protocol₂ o.1 r.1, r.2.1, v⟩) := by
+      pure ⟨Generic.Transcript.append protocol₁ protocol₂ o.1 r.1, r.2.1, v⟩) := by
   intro full toFull draw
   rw [Verifier.run_eq_bind, appendPrefixRun, splitPrefix_simulate]
   conv_lhs => rw [← Strategy.mapOutput_id (sampler plainRoles protocol₁ _), run_mapOutput_mapOutput]
@@ -763,10 +763,10 @@ theorem Verifier.append_run_eq {protocol₁ : Protocol} {protocol₂ : Path prot
   refine bind_congr fun r => ?_
   rcases r with ⟨tail, out, ⟨⟩⟩
   have hd : ((V₁.append V₂).decide stmt
-      (Transcript.path (Transcript.append protocol₁ protocol₂ tr₁ tail))
-      (toPlainView _ (Transcript.append protocol₁ protocol₂ tr₁ tail))).run =
-      (V₁.decide stmt (Transcript.path tr₁) (toPlainView protocol₁ tr₁) >>= fun mid =>
-        (V₂ _).decide mid (Transcript.path tail) (toPlainView _ tail)).run := by
+      (Generic.Transcript.path (Generic.Transcript.append protocol₁ protocol₂ tr₁ tail))
+      (toPlainView _ (Generic.Transcript.append protocol₁ protocol₂ tr₁ tail))).run =
+      (V₁.decide stmt (Generic.Transcript.path tr₁) (toPlainView protocol₁ tr₁) >>= fun mid =>
+        (V₂ _).decide mid (Generic.Transcript.path tail) (toPlainView _ tail)).run := by
     rw [Verifier.append_decide]
     exact TranscriptAt.split_append plainRoles protocol₁ protocol₂
       (fun path q v₁ v₂ => (V₁.decide stmt path v₁ >>= fun mid => (V₂ path).decide mid q v₂).run)
@@ -781,26 +781,26 @@ theorem Verifier.append_run_eq {protocol₁ : Protocol} {protocol₂ : Path prot
 interaction against the returned continuation, and the suffix decision on its result. -/
 theorem Verifier.boundaryDecidedRun_eq {protocol₁ : Protocol} {protocol₂ : Path protocol₁ →
     Protocol} {StmtIn : Type} {StmtOut U : Type}
-    {ProverOut : Transcript plainRoles (protocol₁.append protocol₂) → Type}
+    {ProverOut : Transcript (protocol₁.append protocol₂) → Type}
     (V₁ : Verifier ambient protocol₁ StmtIn (fun _ => StmtOut))
     (V₂ : (path : Path protocol₁) → Verifier ambient (protocol₂ path) StmtOut (fun _ => U))
-    (stmt : StmtIn) (prover : Prover plainRoles ambient (protocol₁.append protocol₂) ProverOut) :
+    (stmt : StmtIn) (prover : Generic.Prover plainRoles ambient (protocol₁.append protocol₂) ProverOut) :
     let full := ambient + challengeSpec plainRoles (protocol₁.append protocol₂)
     let toFull : QueryImpl ambient (OracleComp full) := ⟨fun q => liftM (full.query (.inl q))⟩
     let draw : (c : ChallengeNode plainRoles (protocol₁.append protocol₂)) →
         OracleComp full (challengeSpec plainRoles (protocol₁.append protocol₂) c) :=
       fun c => liftM (full.query (.inr c))
     Verifier.boundaryDecidedRun V₁ V₂ stmt prover = (do
-      let o ← Interaction.TwoParty.Lens.run protocol₁ (Prover.simulate toFull (Focal.splitPrefix
+      let o ← Interaction.TwoParty.Lens.run protocol₁ (Generic.Prover.simulate toFull (Focal.splitPrefix
         prover))
         (sampler plainRoles protocol₁ (prefixDraw plainRoles protocol₁ protocol₂ draw))
-      let mid ← liftComp (V₁.decide stmt (Transcript.path o.1) (toPlainView protocol₁ o.1)).run full
-      let r ← Interaction.TwoParty.Lens.run _ (Prover.simulate toFull o.2.1)
-        (sampler plainRoles _ (suffixDraw plainRoles protocol₁ protocol₂ draw (Transcript.path
+      let mid ← liftComp (V₁.decide stmt (Generic.Transcript.path o.1) (toPlainView protocol₁ o.1)).run full
+      let r ← Interaction.TwoParty.Lens.run _ (Generic.Prover.simulate toFull o.2.1)
+        (sampler plainRoles _ (suffixDraw plainRoles protocol₁ protocol₂ draw (Generic.Transcript.path
           o.1)))
-      let v ← liftComp ((V₂ _).onAccept.decide mid (Transcript.path r.1)
+      let v ← liftComp ((V₂ _).onAccept.decide mid (Generic.Transcript.path r.1)
         (toPlainView _ r.1)).run full
-      pure ⟨Transcript.append protocol₁ protocol₂ o.1 r.1, r.2.1, v⟩) := by
+      pure ⟨Generic.Transcript.append protocol₁ protocol₂ o.1 r.1, r.2.1, v⟩) := by
   intro full toFull draw
   have routeAmbient (t : Protocol) :
       QueryImpl.ofLift ambient (OracleComp (ambient + challengeSpec plainRoles t)) =
@@ -829,15 +829,15 @@ theorem Verifier.boundaryDecidedRun_eq {protocol₁ : Protocol} {protocol₂ : P
 equal. -/
 theorem Verifier.boundaryDecidedRun_eq_of_pure {protocol₁ : Protocol} {protocol₂ : Path protocol₁ →
     Protocol}
-    {StmtIn : Type} {StmtOut U : Type} {ProverOut : Transcript plainRoles (protocol₁.append
+    {StmtIn : Type} {StmtOut U : Type} {ProverOut : Transcript (protocol₁.append
       protocol₂) → Type} (V₁ : Verifier ambient protocol₁ StmtIn (fun _ => StmtOut))
     (V₂ : (path : Path protocol₁) → Verifier ambient (protocol₂ path) StmtOut (fun _ => U))
-    (stmt : StmtIn) (prover : Prover plainRoles ambient (protocol₁.append protocol₂) ProverOut)
+    (stmt : StmtIn) (prover : Generic.Prover plainRoles ambient (protocol₁.append protocol₂) ProverOut)
     (hpure : ∀ path v, ∃ r, (V₁.decide stmt path v).run = pure r) :
     (V₁.append V₂).run stmt prover = Verifier.boundaryDecidedRun V₁ V₂ stmt prover := by
   rw [Verifier.append_run_eq, Verifier.boundaryDecidedRun_eq]
   refine bind_congr fun o => ?_
-  obtain ⟨r, hr⟩ := hpure (Transcript.path o.1) (toPlainView protocol₁ o.1)
+  obtain ⟨r, hr⟩ := hpure (Generic.Transcript.path o.1) (toPlainView protocol₁ o.1)
   rw [hr, liftComp_pure]
   erw [LawfulMonad.pure_bind]
   refine bind_congr fun x => ?_
@@ -847,10 +847,10 @@ theorem Verifier.boundaryDecidedRun_eq_of_pure {protocol₁ : Protocol} {protoco
 the two experiments are equal in distribution. -/
 theorem Verifier.boundaryDecidedRun_evalDistEq_of_stateless
     {protocol₁ : Protocol} {protocol₂ : Path protocol₁ → Protocol}
-    {StmtIn : Type} {StmtOut U : Type} {ProverOut : Transcript plainRoles (protocol₁.append
+    {StmtIn : Type} {StmtOut U : Type} {ProverOut : Transcript (protocol₁.append
       protocol₂) → Type} (V₁ : Verifier ambient protocol₁ StmtIn (fun _ => StmtOut))
     (V₂ : (path : Path protocol₁) → Verifier ambient (protocol₂ path) StmtOut (fun _ => U))
-    (stmt : StmtIn) (prover : Prover plainRoles ambient (protocol₁.append protocol₂) ProverOut)
+    (stmt : StmtIn) (prover : Generic.Prover plainRoles ambient (protocol₁.append protocol₂) ProverOut)
     (init : ProbComp σ) (g : QueryImpl ambient ProbComp)
     (challenges : QueryImpl (challengeSpec plainRoles (protocol₁.append protocol₂)) ProbComp) :
     ((StatefulOracle.mk σ init (g.liftTarget _)).prod (.ofStateless challenges)).experiment
@@ -877,13 +877,13 @@ theorem Verifier.boundaryDecidedRun_evalDistEq_of_stateless
 
 private theorem append_soundness_of_standalone_run {protocol₁ : Protocol} {protocol₂ : Path
     protocol₁ → Protocol}
-    {StmtIn : Type} {StmtOut U : Type} {ProverOut : Transcript plainRoles (protocol₁.append
+    {StmtIn : Type} {StmtOut U : Type} {ProverOut : Transcript (protocol₁.append
       protocol₂) → Type} (V₁ : Verifier ambient protocol₁ StmtIn (fun _ => StmtOut))
     (V₂ : (path : Path protocol₁) → Verifier ambient (protocol₂ path) StmtOut (fun _ => U))
     (world : StatefulOracle unifSpec ambient)
     (challenges : QueryImpl (challengeSpec plainRoles (protocol₁.append protocol₂)) ProbComp)
     (middleLanguage : Set StmtOut) (outputLanguage : Set U) (stmt : StmtIn)
-    (prover : Prover plainRoles ambient (protocol₁.append protocol₂) ProverOut) (ε₁ ε₂ : ℝ≥0∞)
+    (prover : Generic.Prover plainRoles ambient (protocol₁.append protocol₂) ProverOut) (ε₁ ε₂ : ℝ≥0∞)
     (hreorder : (fun obs => obs.2.2) <$> (world.prod (.ofStateless challenges)).experiment
           (liftComp ((V₁.append V₂).run stmt prover) _) =ᵈ (fun obs => obs.2.2) <$>
         (world.prod (.ofStateless challenges)).experiment
@@ -892,9 +892,9 @@ private theorem append_soundness_of_standalone_run {protocol₁ : Protocol} {pro
         ((world.prod (.ofStateless ⟨prefixDraw plainRoles protocol₁ protocol₂
           challenges⟩)).experiment (liftComp (V₁.run stmt (Focal.splitPrefix prover)) _))}[∃ t,
             decision = some t ∧ t ∈ middleLanguage] ≤ ε₁)
-    (hsuffix : ∀ path state (ProverOut : Transcript plainRoles (protocol₂ path) → Type),
+    (hsuffix : ∀ path state (ProverOut : Transcript (protocol₂ path) → Type),
       ∀ stmt ∉ middleLanguage,
-      ∀ prover : Prover plainRoles ambient (protocol₂ path) ProverOut,
+      ∀ prover : Generic.Prover plainRoles ambient (protocol₂ path) ProverOut,
         Pr{let ⟨_, _, decision⟩ ← (({ world with init := pure state }).prod
             (.ofStateless ⟨suffixDraw plainRoles protocol₁ protocol₂ challenges path⟩)).experiment
             (liftComp ((V₂ path).run stmt prover) _)}[
@@ -939,13 +939,13 @@ suffix verifier is sound with error `ε₂` from every ambient state, even again
 private coins. The suffix models use the discrete measurable space on intermediate statements. -/
 theorem Verifier.append_soundness_of_standalone {protocol₁ : Protocol} {protocol₂ : Path protocol₁
     → Protocol}
-    {StmtIn : Type} {StmtOut U : Type} {ProverOut : Transcript plainRoles (protocol₁.append
+    {StmtIn : Type} {StmtOut U : Type} {ProverOut : Transcript (protocol₁.append
       protocol₂) → Type} (V₁ : Verifier ambient protocol₁ StmtIn (fun _ => StmtOut))
     (V₂ : (path : Path protocol₁) → Verifier ambient (protocol₂ path) StmtOut (fun _ => U))
     (world : StatefulOracle unifSpec ambient)
     (challenges : QueryImpl (challengeSpec plainRoles (protocol₁.append protocol₂)) ProbComp)
     (middleLanguage : Set StmtOut) (outputLanguage : Set U) (stmt : StmtIn)
-    (prover : Prover plainRoles ambient (protocol₁.append protocol₂) ProverOut) (ε₁ ε₂ : ℝ≥0∞)
+    (prover : Generic.Prover plainRoles ambient (protocol₁.append protocol₂) ProverOut) (ε₁ ε₂ : ℝ≥0∞)
     (hreorder : (fun obs => obs.2.2) <$> (world.prod (.ofStateless challenges)).experiment
           (liftComp ((V₁.append V₂).run stmt prover) _) =ᵈ (fun obs => obs.2.2) <$>
         (world.prod (.ofStateless challenges)).experiment
@@ -954,7 +954,7 @@ theorem Verifier.append_soundness_of_standalone {protocol₁ : Protocol} {protoc
         ((world.prod (.ofStateless ⟨prefixDraw plainRoles protocol₁ protocol₂
           challenges⟩)).experiment (liftComp (V₁.run stmt (Focal.splitPrefix prover)) _))}[∃ t,
             decision = some t ∧ t ∈ middleLanguage] ≤ ε₁)
-    (hsuffix : ∀ path state (ProverOut : Transcript plainRoles (protocol₂ path) → Type),
+    (hsuffix : ∀ path state (ProverOut : Transcript (protocol₂ path) → Type),
       letI : MeasurableSpace StmtOut := ⊤
       letI : MeasurableSpace (Outcome plainRoles (protocol₂ path) ProverOut (fun _ => U)) := ⊤
       ((V₂ path).classicalModel (ProverOut := ProverOut) (({ world with init := pure state }).prod
@@ -980,13 +980,13 @@ theorem Verifier.append_soundness_of_standalone {protocol₁ : Protocol} {protoc
 the boundary leaves the distribution of the whole observation unchanged. -/
 theorem Verifier.append_soundness_of_standalone_of_evalDistEq {protocol₁ : Protocol}
     {protocol₂ : Path protocol₁ → Protocol} {StmtIn : Type} {StmtOut U : Type}
-    {ProverOut : Transcript plainRoles (protocol₁.append protocol₂) → Type}
+    {ProverOut : Transcript (protocol₁.append protocol₂) → Type}
     (V₁ : Verifier ambient protocol₁ StmtIn (fun _ => StmtOut))
     (V₂ : (path : Path protocol₁) → Verifier ambient (protocol₂ path) StmtOut (fun _ => U))
     (world : StatefulOracle unifSpec ambient)
     (challenges : QueryImpl (challengeSpec plainRoles (protocol₁.append protocol₂)) ProbComp)
     (middleLanguage : Set StmtOut) (outputLanguage : Set U) (stmt : StmtIn)
-    (prover : Prover plainRoles ambient (protocol₁.append protocol₂) ProverOut) (ε₁ ε₂ : ℝ≥0∞)
+    (prover : Generic.Prover plainRoles ambient (protocol₁.append protocol₂) ProverOut) (ε₁ ε₂ : ℝ≥0∞)
     (hreorder : (world.prod (.ofStateless challenges)).experiment
       (liftComp ((V₁.append V₂).run stmt prover) _) =ᵈ
       (world.prod (.ofStateless challenges)).experiment
@@ -995,7 +995,7 @@ theorem Verifier.append_soundness_of_standalone_of_evalDistEq {protocol₁ : Pro
         ((world.prod (.ofStateless ⟨prefixDraw plainRoles protocol₁ protocol₂
           challenges⟩)).experiment (liftComp (V₁.run stmt (Focal.splitPrefix prover)) _))}[∃ t,
             decision = some t ∧ t ∈ middleLanguage] ≤ ε₁)
-    (hsuffix : ∀ path state (ProverOut : Transcript plainRoles (protocol₂ path) → Type),
+    (hsuffix : ∀ path state (ProverOut : Transcript (protocol₂ path) → Type),
       letI : MeasurableSpace StmtOut := ⊤
       letI : MeasurableSpace (Outcome plainRoles (protocol₂ path) ProverOut (fun _ => U)) := ⊤
       ((V₂ path).classicalModel (ProverOut := ProverOut) (({ world with init := pure state }).prod
@@ -1012,19 +1012,19 @@ theorem Verifier.append_soundness_of_standalone_of_evalDistEq {protocol₁ : Pro
 `ε₁ + ε₂`. -/
 theorem Verifier.append_soundness_of_standalone_of_pure {protocol₁ : Protocol}
     {protocol₂ : Path protocol₁ → Protocol} {StmtIn : Type} {StmtOut U : Type}
-    {ProverOut : Transcript plainRoles (protocol₁.append protocol₂) → Type}
+    {ProverOut : Transcript (protocol₁.append protocol₂) → Type}
     (V₁ : Verifier ambient protocol₁ StmtIn (fun _ => StmtOut))
     (V₂ : (path : Path protocol₁) → Verifier ambient (protocol₂ path) StmtOut (fun _ => U))
     (world : StatefulOracle unifSpec ambient)
     (challenges : QueryImpl (challengeSpec plainRoles (protocol₁.append protocol₂)) ProbComp)
     (middleLanguage : Set StmtOut) (outputLanguage : Set U) (stmt : StmtIn)
-    (prover : Prover plainRoles ambient (protocol₁.append protocol₂) ProverOut) (ε₁ ε₂ : ℝ≥0∞)
+    (prover : Generic.Prover plainRoles ambient (protocol₁.append protocol₂) ProverOut) (ε₁ ε₂ : ℝ≥0∞)
     (hpure : ∀ path v, ∃ r, (V₁.decide stmt path v).run = pure r)
       (hprefix : Pr{let ⟨_, _, decision⟩ ←
         ((world.prod (.ofStateless ⟨prefixDraw plainRoles protocol₁ protocol₂
           challenges⟩)).experiment (liftComp (V₁.run stmt (Focal.splitPrefix prover)) _))}[∃ t,
             decision = some t ∧ t ∈ middleLanguage] ≤ ε₁)
-    (hsuffix : ∀ path state (ProverOut : Transcript plainRoles (protocol₂ path) → Type),
+    (hsuffix : ∀ path state (ProverOut : Transcript (protocol₂ path) → Type),
       letI : MeasurableSpace StmtOut := ⊤
       letI : MeasurableSpace (Outcome plainRoles (protocol₂ path) ProverOut (fun _ => U)) := ⊤
       ((V₂ path).classicalModel (ProverOut := ProverOut) (({ world with init := pure state }).prod
@@ -1042,18 +1042,18 @@ theorem Verifier.append_soundness_of_standalone_of_pure {protocol₁ : Protocol}
 suffix at `ε₁ + ε₂`. -/
 theorem Verifier.append_soundness_of_standalone_of_stateless {protocol₁ : Protocol}
     {protocol₂ : Path protocol₁ → Protocol} {StmtIn : Type} {StmtOut U : Type}
-    {ProverOut : Transcript plainRoles (protocol₁.append protocol₂) → Type}
+    {ProverOut : Transcript (protocol₁.append protocol₂) → Type}
     (V₁ : Verifier ambient protocol₁ StmtIn (fun _ => StmtOut))
     (V₂ : (path : Path protocol₁) → Verifier ambient (protocol₂ path) StmtOut (fun _ => U))
     (init : ProbComp σ) (g : QueryImpl ambient ProbComp)
     (challenges : QueryImpl (challengeSpec plainRoles (protocol₁.append protocol₂)) ProbComp)
     (middleLanguage : Set StmtOut) (outputLanguage : Set U) (stmt : StmtIn)
-    (prover : Prover plainRoles ambient (protocol₁.append protocol₂) ProverOut) (ε₁ ε₂ : ℝ≥0∞)
+    (prover : Generic.Prover plainRoles ambient (protocol₁.append protocol₂) ProverOut) (ε₁ ε₂ : ℝ≥0∞)
     (hprefix : Pr{let ⟨_, _, decision⟩ ← (((StatefulOracle.mk σ init (g.liftTarget _)).prod
           (.ofStateless ⟨prefixDraw plainRoles protocol₁ protocol₂ challenges⟩)).experiment
             (liftComp (V₁.run stmt (Focal.splitPrefix prover)) _))}[∃ t,
         decision = some t ∧ t ∈ middleLanguage] ≤ ε₁)
-    (hsuffix : ∀ path state (ProverOut : Transcript plainRoles (protocol₂ path) → Type),
+    (hsuffix : ∀ path state (ProverOut : Transcript (protocol₂ path) → Type),
       letI : MeasurableSpace StmtOut := ⊤
       letI : MeasurableSpace (Outcome plainRoles (protocol₂ path) ProverOut (fun _ => U)) := ⊤
       ((V₂ path).classicalModel (ProverOut := ProverOut)
@@ -1183,8 +1183,8 @@ theorem Verifier.append_soundness_of_soundness {protocol₁ : Protocol} {protoco
     (inputLanguage : Set StmtIn) (middleLanguage : Set StmtOut)
       (outputLanguage : Set U) (ε₁ ε₂ : ℝ≥0∞)
     (hreorder : ∀ stmt ∉ inputLanguage,
-      ∀ (ProverOut : Transcript plainRoles (protocol₁.append protocol₂) → Type)
-        (prover : Prover plainRoles (unifSpec + ambient) (protocol₁.append protocol₂) ProverOut),
+      ∀ (ProverOut : Transcript (protocol₁.append protocol₂) → Type)
+        (prover : Generic.Prover plainRoles (unifSpec + ambient) (protocol₁.append protocol₂) ProverOut),
         (fun obs => obs.2.2) <$> (world.prod (.ofStateless challenges)).experiment
               ((V₁.append V₂).runWithCoins stmt prover) =ᵈ (fun obs => obs.2.2) <$>
             (world.prod (.ofStateless challenges)).experiment

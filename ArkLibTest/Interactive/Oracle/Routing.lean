@@ -140,21 +140,21 @@ def composed := prefixVerifier.append (fun _ => suffixVerifier) compatible
 
 /-- The prefix prover records 1, sends `(20, secret)`, and keeps `secret` as private memory. -/
 def prefixProver (secret : Nat) :
-    Prover oracleRoles ambient firstProtocol (fun _ => Nat) := do
+    Generic.Prover oracleRoles ambient firstProtocol (fun _ => Nat) := do
   let _ ← liftM (ambient.query 1)
   pure ⟨(20, secret), pure secret⟩
 
 /-- The suffix prover records 20 at the seam. After the challenge it queries 50, echoes the
 challenge, and keeps `memory + challenge + answer` as private output. -/
 def suffixProver (memory : Nat) :
-    OracleComp ambient (Prover oracleRoles ambient secondProtocol (fun _ => Nat)) := do
+    OracleComp ambient (Generic.Prover oracleRoles ambient secondProtocol (fun _ => Nat)) := do
   let _ ← liftM (ambient.query 20)
   pure (pure fun c => do
     let answer : Nat ← liftM (ambient.query 50)
     pure ⟨c, pure (memory + (show Nat from c) + answer)⟩)
 
 /-- The whole prover, built by `Prover.append`. -/
-def prover (secret : Nat) : Prover oracleRoles ambient combined (fun _ => Nat) :=
+def prover (secret : Nat) : Generic.Prover oracleRoles ambient combined (fun _ => Nat) :=
   Prover.append (prefixProver secret) (fun _ memory => suffixProver memory)
 
 /-- Record ambient tags and answer each with its tag; answer the suffix challenge with 23. -/
@@ -237,7 +237,7 @@ def closingCompatible :
   agrees _ _ _ _ _ _ := rfl
 
 /-- Both concrete pairs are sent before the challenge is received; private memory survives. -/
-def closingProver (secret : Nat) : Prover oracleRoles ambient closingProtocol (fun _ => Nat) :=
+def closingProver (secret : Nat) : Generic.Prover oracleRoles ambient closingProtocol (fun _ => Nat) :=
   Prover.append (s₂ := fun _ => closingSuffix)
     (do
       let _ ← liftM (ambient.query 1)
@@ -289,25 +289,25 @@ prefix and suffix transcripts, the routed prefix data is the prefix transcript's
 message. -/
 
 /-- The prefix transcript with observable value 20 and a private second coordinate. -/
-def prefixTranscript (secret : Nat) : Transcript oracleRoles firstProtocol := ⟨(20, secret), ⟨⟩⟩
+def prefixTranscript (secret : Nat) : Generic.Transcript oracleRoles firstProtocol := ⟨(20, secret), ⟨⟩⟩
 
 /-- The suffix transcript with challenge 23 and scalar message 23. -/
-def suffixTranscript : Transcript oracleRoles secondProtocol :=
+def suffixTranscript : Generic.Transcript oracleRoles secondProtocol :=
   ⟨(23 : Nat), ⟨(23 : Nat), ⟨⟩⟩⟩
 
 example (hidden secret : Nat) :
     (⟨(Path.split firstProtocol (fun _ => secondProtocol)
-        (Transcript.path (Transcript.append firstProtocol (fun _ => secondProtocol)
+        (Generic.Transcript.path (Generic.Transcript.append firstProtocol (fun _ => secondProtocol)
             (prefixTranscript secret) suffixTranscript))).1,
       (OracleVerifier.prefixRoute (inputOracles := inputs)
-        (Transcript.path (Transcript.append firstProtocol (fun _ => secondProtocol)
+        (Generic.Transcript.path (Generic.Transcript.append firstProtocol (fun _ => secondProtocol)
             (prefixTranscript secret) suffixTranscript))).f
         (inputData hidden, oracleMessages combined
-          (Transcript.append firstProtocol (fun _ => secondProtocol)
+          (Generic.Transcript.append firstProtocol (fun _ => secondProtocol)
             (prefixTranscript secret) suffixTranscript))⟩ :
       (path : FreeM.Path firstProtocol) ×
         (pathBundle inputs firstProtocol path).Data) =
-      ⟨Transcript.path (prefixTranscript secret),
+      ⟨Generic.Transcript.path (prefixTranscript secret),
         (inputData hidden, oracleMessages firstProtocol (prefixTranscript secret))⟩ :=
   OracleVerifier.prefixRoute_oracleMessages (inputOracles := inputs) (protocol₂ := fun _ =>
     secondProtocol)
@@ -372,8 +372,8 @@ example {protocol₁ : OracleProtocol} {protocol₂ : Path protocol₁ → Oracl
       (middle path) (outputOracles path))
     (compatible : OracleVerifier.OutputCompatibility V₁ V₂) (stmt : StmtIn)
       (data : inputOracles.Data)
-    {ProverOut : Transcript oracleRoles (protocol₁.append protocol₂) → Type}
-    (prover : Prover oracleRoles ambient (protocol₁.append protocol₂) ProverOut) :=
+    {ProverOut : Generic.Transcript oracleRoles (protocol₁.append protocol₂) → Type}
+    (prover : Generic.Prover oracleRoles ambient (protocol₁.append protocol₂) ProverOut) :=
   OracleVerifier.run_append V₁ V₂ compatible stmt data prover
 
 

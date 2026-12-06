@@ -25,7 +25,7 @@ noncomputable section
 
 /-- The event that the verifier accepts a statement of the final Sumcheck language. -/
 def accepted {R : Type} [CommSemiring R] {deg n : ℕ} {d : ℕ} (D : Fin d ↪ R)
-    {Out : Transcript oracleRoles (protocol R deg n) → Type} :
+    {Out : Generic.Transcript oracleRoles (protocol R deg n) → Type} :
     Set (Outcome oracleRoles (protocol R deg n) Out
       (fun _ => Spec.StatementRound R n (Fin.last n) × (∀ i, Spec.OracleStatement R n deg i))) :=
   {⟨_, _, decision⟩ |
@@ -74,8 +74,8 @@ variable {R : Type} [Field R] [Fintype R] [DecidableEq R] [SampleableType R] {de
 
 /-- Against every prover, a false one-round claim is accepted into the final language with
 probability at most `deg / |R|`. -/
-theorem oneRound_soundness {Out : Transcript oracleRoles (protocol R deg 1) → Type}
-    (P : Prover oracleRoles amb (protocol R deg 1) Out)
+theorem oneRound_soundness {Out : Generic.Transcript oracleRoles (protocol R deg 1) → Type}
+    (P : Generic.Prover oracleRoles amb (protocol R deg 1) Out)
     (stmt : Spec.StatementRound R 1 0) (oStmt : ∀ i, Spec.OracleStatement R 1 deg i)
     (hfalse : (stmt, oStmt) ∉ (Spec.relationRound R 1 deg D 0).language) :
     letI : MeasurableSpace (Outcome oracleRoles (protocol R deg 1) Out
@@ -109,7 +109,7 @@ theorem committed_soundness {Out : Type} (q : R⦃≤ deg⦄[X]) (finish : R →
 
 /-- The prover that obtains its message from an ambient computation and commits to it. -/
 def randomCommitted {Out : Type} (commit : OracleComp amb (R⦃≤ deg⦄[X])) (finish : R → Out)
-    (c₀ : R) : Prover oracleRoles amb (protocol R deg 1) (fun _ => Out) :=
+    (c₀ : R) : Generic.Prover oracleRoles amb (protocol R deg 1) (fun _ => Out) :=
   show OracleComp amb _ from commit >>= fun q => oneRound amb q finish c₀
 
 /-- A message committed by an arbitrary ambient computation, sampled before the round, obeys

@@ -52,8 +52,8 @@ example (stmt : Sumcheck.Spec.StatementRound F 3 0) (data : ∀ _ : Unit, Comput
 /-- A computable run, renamed and mapped, is the interaction-layer run of the interpreted
 prover against `Sumcheck.verifier`. -/
 example (stmt : Sumcheck.Spec.StatementRound F 3 0) (data : ∀ _ : Unit, Computable.Input F 2 3)
-    {Out : Transcript oracleRoles (Computable.protocol F 2 3) → Type}
-    (P : Prover oracleRoles ambient (Computable.protocol F 2 3) Out) :
+    {Out : Generic.Transcript oracleRoles (Computable.protocol F 2 3) → Type}
+    (P : Generic.Prover oracleRoles ambient (Computable.protocol F 2 3) Out) :
     simulateQ (Sumcheck.renameQueries (M' := F⦃≤ 2⦄[X])
         (eval' := fun p x => p.val.eval x) ambient 3)
         (Sumcheck.mapOutcome (toMessage F 2) 3 (Out' := fun _ => Σ tr, Out tr)
@@ -109,7 +109,7 @@ example (stmt : Sumcheck.Spec.StatementRound F 3 0) (data : ∀ _ : Unit, Comput
   exact ⟨t, ht, hrel⟩
 
 /-- Soundness of the computable Sumcheck with uniform challenges, for every prover output. -/
-example (Out : Transcript oracleRoles (Computable.protocol F 2 3) → Type) :
+example (Out : Generic.Transcript oracleRoles (Computable.protocol F 2 3) → Type) :
     letI : MeasurableSpace (Computable.RunOutcome F 2 3 Out) := ⊤
     letI : MeasurableSpace (Spec.StatementRound F 3 0 × ∀ _ : Unit, Computable.Input F 2 3) := ⊤
     ((Computable.verifier F 2 3 D₂ ambient).classicalModel (ProverOut := Out)
@@ -117,7 +117,7 @@ example (Out : Transcript oracleRoles (Computable.protocol F 2 3) → Type) :
         (@StatefulOracle.fresh _ _ (Sumcheck.Interpreted.challengeSampleable F _ _ 3)))).soundness
       (Computable.language F 2 3 D₂ 0)
       (fun _ => Computable.language F 2 3 D₂ (Fin.last 3))
-      (fun obs => Transcript.path obs.1) (fun obs => obs.2.2)
+      (fun obs => Generic.Transcript.path obs.1) (fun obs => obs.2.2)
       ((∑ _ : (Sumcheck.Spec.pSpec F 2 3).ChallengeIdx, (2 : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞) :=
   Computable.soundness F 2 3 D₂ ambient ⟨_, init, impl⟩ Out
 
@@ -167,12 +167,12 @@ over `[0, 0]`. -/
 def shiftStart : RoundStatement SumcheckRuntime.F 2 ⟨1, by decide⟩ := ⟨2, ![0]⟩
 
 /-- The private output records the actual challenge, so its type depends on the transcript. -/
-abbrev ChallengeOut (tr : Transcript oracleRoles (Computable.protocol SumcheckRuntime.F 1 1)) :
+abbrev ChallengeOut (tr : Generic.Transcript oracleRoles (Computable.protocol SumcheckRuntime.F 1 1)) :
     Type := {r : SumcheckRuntime.F // Interpreted.challenge tr = r}
 
 /-- The prover sends `X + 1` and outputs the challenge it receives. -/
 def shiftProver {ι : Type} (ambient : OracleSpec ι) :
-    Prover oracleRoles ambient (Computable.protocol SumcheckRuntime.F 1 1) ChallengeOut :=
+    Generic.Prover oracleRoles ambient (Computable.protocol SumcheckRuntime.F 1 1) ChallengeOut :=
   consProver (affine 1 1) fun chal => (pure ⟨chal, rfl⟩ : OracleComp ambient _)
 
 /-- The starting claim is false: the zero polynomial sums to zero, not two. -/
@@ -256,7 +256,7 @@ omit [SampleableType R] in
 theorem simulate_decision {f : M → R⦃≤ deg⦄[X]}
     (hf : ∀ x r, eval x r = (f x).val.eval r) {κ : Type} {target : OracleSpec κ}
     (amb : QueryImpl ambient (OracleComp target)) (stmt : Sumcheck.Spec.StatementRound R n 0)
-    (data : inputs.Data) (tr : Transcript oracleRoles (protocolOn R M eval n)) :
+    (data : inputs.Data) (tr : Generic.Transcript oracleRoles (protocolOn R M eval n)) :
     simulateQ (QueryImpl.addLift amb ((pathBundle inputs (protocolOn R M eval n)
       tr.path).answer (data, oracleMessages _ tr)))
       ((verifierAtQueryUniverse (deg := deg) D ambient inputs).decide stmt _ (toView _ tr)).run =

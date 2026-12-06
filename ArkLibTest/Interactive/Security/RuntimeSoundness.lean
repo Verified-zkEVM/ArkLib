@@ -67,7 +67,7 @@ def Answer (obs : RunOutcome) : Option (Bool × Bool) :=
 abbrev Boundary := RunBoundary oracleRoles bitAmbient bitFirst (fun _ => bitSecond) (fun _ => Nat)
 
 /-- The prefix interaction of a hidden-bit run, up to its append boundary. -/
-abbrev prefixRun (prover : Prover oracleRoles bitAmbient bitCombined (fun _ => Nat)) :=
+abbrev prefixRun (prover : Generic.Prover oracleRoles bitAmbient bitCombined (fun _ => Nat)) :=
   appendPrefixRun (protocol₂ := fun _ => bitSecond) prover
 
 -- RuntimeSoundness row 2 (`guess_answers`), restated over `OracleVerifier.run`.
@@ -83,7 +83,7 @@ theorem guess_answers (guess hidden : Bool) (secret : Nat) :
 -- interaction boundary, `OracleVerifier.run_eq_bind`, in any runtime.
 /-- Success of a run equals success of its prefix interaction followed by the rest of the run. -/
 theorem success_eq_split (world : StatefulOracle coinSpec bitFull)
-    (prover : Prover oracleRoles bitAmbient bitCombined (fun _ => Nat)) :
+    (prover : Generic.Prover oracleRoles bitAmbient bitCombined (fun _ => Nat)) :
     Pr{let result ← world.run (bitVerifier.run () falseData prover)}[Success result.output] =
       Pr{let result ← world.run (appendPrefixRun (protocol₂ := fun _ => bitSecond) prover >>=
         bitVerifier.suffixRun () falseData)}[Success result.output] := by
@@ -142,7 +142,7 @@ local instance : DiscreteMeasurableSpace (StatefulOracle.RunResult bitRuntime Bo
 -- RuntimeSoundness row 6 (`average_success`), restated: the boundary is the prefix interaction
 -- result with the runtime state and trace.
 /-- Success is the resumed success averaged over the joint boundary. -/
-theorem average_success (prover : Prover oracleRoles bitAmbient bitCombined (fun _ => Nat)) :
+theorem average_success (prover : Generic.Prover oracleRoles bitAmbient bitCombined (fun _ => Nat)) :
     Pr{let result ← bitRuntime.run (bitVerifier.run () falseData prover)}[
       Success result.output] =
     ∫⁻ b, Pr{let result ← bitRuntime.resume b (bitVerifier.suffixRun () falseData)}[
@@ -596,7 +596,7 @@ theorem import_budget (guess : Bool) (secret : Nat) :
 -- RuntimeQueryBounds row 12 (`native_split_history`), restated: the split at the prefix
 -- interaction boundary, with both decisions after the suffix interaction.
 /-- The split run has the same state, trace and charge as the run. -/
-theorem split_history (prover : Prover oracleRoles bitAmbient bitCombined (fun _ => Nat)) :
+theorem split_history (prover : Generic.Prover oracleRoles bitAmbient bitCombined (fun _ => Nat)) :
     (fun result => (result.state, result.trace, bitCharge result.trace.fst)) <$>
       bitRuntime.run (bitVerifier.run () falseData prover) =
     (fun result => (result.state, result.trace, bitCharge result.trace.fst)) <$>

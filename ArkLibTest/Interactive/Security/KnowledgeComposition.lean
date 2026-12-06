@@ -96,17 +96,17 @@ def composed := firstVerifier.append secondVerifier compatible
 
 /-- A completed prefix transcript. -/
 abbrev firstPath (n : Nat) (b : Bool) (choice : Bool) :
-    Transcript oracleRoles firstProtocol := ⟨n, b, choice, ⟨⟩⟩
+    Generic.Transcript oracleRoles firstProtocol := ⟨n, b, choice, ⟨⟩⟩
 
 -- Disposition KC-093.
 /-- The exported oracle of every completed prefix transcript is its sent oracle message. -/
 example (n : Nat) (b : Bool) (choice : Bool) :
-    (firstVerifier.outputMap () (Transcript.path (firstPath n b choice))
+    (firstVerifier.outputMap () (Generic.Transcript.path (firstPath n b choice))
       (toView firstProtocol (firstPath n b choice))).f
         (noData, oracleMessages firstProtocol (firstPath n b choice)) ⟨⟩ = n := rfl
 
 /-- A completed suffix transcript at either public selector value. -/
-def secondPath (choice : Bool) (m : Nat) : Transcript oracleRoles (secondProtocol choice) := by
+def secondPath (choice : Bool) (m : Nat) : Generic.Transcript oracleRoles (secondProtocol choice) := by
   cases choice
   · exact ⟨m, ⟨⟩⟩
   · exact ⟨(), ⟨⟩⟩
@@ -114,7 +114,7 @@ def secondPath (choice : Bool) (m : Nat) : Transcript oracleRoles (secondProtoco
 /-- The composite exports the prefix oracle message on either selected suffix shape and either
 challenge. -/
 theorem composed_export_eq (n : Nat) (b choice : Bool) (m : Nat) :
-    let tr := Transcript.append firstProtocol suffix
+    let tr := Generic.Transcript.append firstProtocol suffix
       (firstPath n b choice) (secondPath choice m)
     (composed.outputMap () tr.path (toView combined tr)).f
       (noData, oracleMessages combined tr) ⟨⟩ = n := by
@@ -124,15 +124,15 @@ theorem composed_export_eq (n : Nat) (b choice : Bool) (m : Nat) :
 /-! ### Runs -/
 
 /-- The prefix prover sends `7` and keeps it as private memory. -/
-def firstProver (choice : Bool) : Prover oracleRoles
+def firstProver (choice : Bool) : Generic.Prover oracleRoles
     OracleSpec.emptySpec firstProtocol (fun _ => Nat) :=
   pure ⟨(7 : Nat), pure fun _ => pure ⟨choice, pure (7 : Nat)⟩⟩
 
 /-- The suffix prover sends `5` after a true challenge and `99` after a false one, with private
 output `41` or `73`. -/
-def secondProver (tr : Transcript oracleRoles firstProtocol) (_ : Nat) :
+def secondProver (tr : Generic.Transcript oracleRoles firstProtocol) (_ : Nat) :
     OracleComp OracleSpec.emptySpec
-      (Prover oracleRoles OracleSpec.emptySpec
+      (Generic.Prover oracleRoles OracleSpec.emptySpec
         (suffix tr.path) (fun _ => Nat)) := by
   rcases tr with ⟨n, b, choice, ⟨⟩⟩
   cases choice
@@ -140,7 +140,7 @@ def secondProver (tr : Transcript oracleRoles firstProtocol) (_ : Nat) :
   · exact pure (pure ⟨(), pure (cond b 41 73 : Nat)⟩)
 
 /-- The whole prover. -/
-def prover (choice : Bool) : Prover oracleRoles OracleSpec.emptySpec combined (fun _ => Nat) :=
+def prover (choice : Bool) : Generic.Prover oracleRoles OracleSpec.emptySpec combined (fun _ => Nat) :=
   Prover.append (firstProver choice) secondProver
 
 /-- Answers the only challenge of the composite with `b`. -/
@@ -217,7 +217,7 @@ def secondProbProver (choice : Bool) :
   · exact pure ⟨(), pure (41 : Nat)⟩
 
 /-- The actual suffix message, with its public or oracle constructor. -/
-def secondMessage (choice : Bool) (tr : Transcript oracleRoles (secondProtocol choice)) :
+def secondMessage (choice : Bool) (tr : Generic.Transcript oracleRoles (secondProtocol choice)) :
     Unit ⊕ Nat := by
   cases choice
   · exact .inr (payload tr.1)
@@ -259,7 +259,7 @@ def impl : QueryImpl OracleSpec.emptySpec (StateT Unit ProbComp) where
 
 /-- The prefix accepts with a true claim exactly when the challenge is true. -/
 theorem firstVerifier_validAcceptance_iff (stmt : Stmt)
-    (tr : Transcript oracleRoles firstProtocol) :
+    (tr : Generic.Transcript oracleRoles firstProtocol) :
     firstVerifier.validAcceptance impl stmt tr {(claim, _) | claim = true} ↔ bit tr.2.1 = true := by
   rcases tr with ⟨n, b, choice, ⟨⟩⟩
   let : MeasurableSpace (Option Bool) := ⊤
@@ -268,7 +268,7 @@ theorem firstVerifier_validAcceptance_iff (stmt : Stmt)
   cases b <;> simp
 
 /-- The composite accepts with a true claim exactly when the challenge is true. -/
-theorem composed_validAcceptance_iff (stmt : Stmt) (tr : Transcript oracleRoles combined) :
+theorem composed_validAcceptance_iff (stmt : Stmt) (tr : Generic.Transcript oracleRoles combined) :
     composed.validAcceptance impl stmt tr {(claim, _) | claim = true} ↔ bit tr.2.1 = true := by
   rcases tr with ⟨n, b, choice, tr⟩
   cases choice <;> rcases tr with ⟨m, ⟨⟩⟩
@@ -279,24 +279,24 @@ theorem composed_validAcceptance_iff (stmt : Stmt) (tr : Transcript oracleRoles 
     cases b <;> simp
 
 /-- The prefix output witnesses: numbers below the sent oracle message plus one. -/
-abbrev MidWitness (tr : Transcript oracleRoles firstProtocol) : Type := Fin (payload tr.1 + 1)
+abbrev MidWitness (tr : Generic.Transcript oracleRoles firstProtocol) : Type := Fin (payload tr.1 + 1)
 
 /-- The composite output witnesses: numbers below the prefix oracle message plus one, with a
 unit. -/
-abbrev OutWitness (tr : Transcript oracleRoles combined) : Type := Fin (payload tr.1 + 1) × Unit
+abbrev OutWitness (tr : Generic.Transcript oracleRoles combined) : Type := Fin (payload tr.1 + 1) × Unit
 
 /-- The prefix valid output: acceptance with a true claim. -/
-abbrev validMid (stmt : Stmt) (tr : Transcript oracleRoles firstProtocol) (_ : MidWitness tr) :
+abbrev validMid (stmt : Stmt) (tr : Generic.Transcript oracleRoles firstProtocol) (_ : MidWitness tr) :
     Prop :=
   firstVerifier.validAcceptance impl stmt tr {(claim, _) | claim = true}
 
 /-- The composite valid output: acceptance with a true claim. -/
-abbrev validOutput (stmt : Stmt) (tr : Transcript oracleRoles combined)
+abbrev validOutput (stmt : Stmt) (tr : Generic.Transcript oracleRoles combined)
     (_ : OutWitness tr) : Prop :=
   composed.validAcceptance impl stmt tr {(claim, _) | claim = true}
 
 /-- The suffix input relation: the prefix challenge was true. -/
-abbrev relMid (tr₁ : Transcript oracleRoles firstProtocol) (_ : Stmt) (_ : MidWitness tr₁) : Prop :=
+abbrev relMid (tr₁ : Generic.Transcript oracleRoles firstProtocol) (_ : Stmt) (_ : MidWitness tr₁) : Prop :=
   bit tr₁.2.1 = true
 
 /-- The prefix state function. After the oracle message `n`, witnesses lie in `Fin (n + 1)`, the
@@ -358,11 +358,11 @@ def firstState : KnowledgeStateFunction oracleRoles firstProtocol Stmt (fun _ =>
 `Fin (n + 1)` for the prefix oracle message `n`, paired with a unit after the suffix message;
 these are the carriers of its input and output witnesses, and its root and leaf maps are
 identities. Its state holds exactly when the prefix challenge was true. -/
-def secondState (tr₁ : Transcript oracleRoles firstProtocol) :
+def secondState (tr₁ : Generic.Transcript oracleRoles firstProtocol) :
     KnowledgeStateFunction oracleRoles (suffix tr₁.path) Stmt
-      (fun _ tr₂ => OutWitness (Transcript.append firstProtocol suffix tr₁ tr₂))
+      (fun _ tr₂ => OutWitness (Generic.Transcript.append firstProtocol suffix tr₁ tr₂))
       (fun _ => MidWitness tr₁) (relMid tr₁)
-      (fun stmt tr₂ w => validOutput stmt (Transcript.append firstProtocol suffix tr₁ tr₂)
+      (fun stmt tr₂ w => validOutput stmt (Generic.Transcript.append firstProtocol suffix tr₁ tr₂)
         w) := by
   rcases tr₁ with ⟨n, b, choice, ⟨⟩⟩
   cases choice
@@ -389,7 +389,7 @@ def secondState (tr₁ : Transcript oracleRoles firstProtocol) :
           cases tail
           rcases history with ⟨⟨m, rfl⟩, ⟨⟩⟩
           exact (composed_validAcceptance_iff stmt
-            (Transcript.append firstProtocol suffix ⟨n, b, false, ⟨⟩⟩ ⟨m, ⟨⟩⟩)).1 h
+            (Generic.Transcript.append firstProtocol suffix ⟨n, b, false, ⟨⟩⟩ ⟨m, ⟨⟩⟩)).1 h
     }
   · exact {
       Witness _ {_} pathPrefix _ := match pathPrefix with
@@ -414,11 +414,11 @@ def secondState (tr₁ : Transcript oracleRoles firstProtocol) :
           cases tail
           rcases history with ⟨⟨m, rfl⟩, ⟨⟩⟩
           exact (composed_validAcceptance_iff stmt
-            (Transcript.append firstProtocol suffix ⟨n, b, true, ⟨⟩⟩ ⟨m, ⟨⟩⟩)).1 h
+            (Generic.Transcript.append firstProtocol suffix ⟨n, b, true, ⟨⟩⟩ ⟨m, ⟨⟩⟩)).1 h
     }
 
 /-- A suffix root state extracts a witness that the prefix accepts as a valid output. -/
-theorem suffixRoot_extract_validMid (tr₁ : Transcript oracleRoles firstProtocol) (stmt : Stmt)
+theorem suffixRoot_extract_validMid (tr₁ : Generic.Transcript oracleRoles firstProtocol) (stmt : Stmt)
     (w : (secondState tr₁).Witness stmt (.root _) ⟨⟩) (h : (secondState tr₁).toFun stmt (.root _) ⟨⟩
       w) :
     ∃ wit, (secondState tr₁).extractRoot stmt w = some wit ∧ validMid stmt tr₁ wit := by
@@ -439,12 +439,12 @@ example (n : Nat) (choice : Bool) (w : Fin (n + 1)) :
     ((firstVerifier_validAcceptance_iff stmt₀ _).2 rfl) (fun _ _ => id)
 
 /-- The composite transcript with challenge `true`. -/
-def truePath : Transcript oracleRoles combined :=
-  Transcript.append firstProtocol suffix (firstPath 7 true true) (secondPath true 5)
+def truePath : Generic.Transcript oracleRoles combined :=
+  Generic.Transcript.append firstProtocol suffix (firstPath 7 true true) (secondPath true 5)
 
 /-- The composite transcript with challenge `false`. -/
-def falsePath : Transcript oracleRoles combined :=
-  Transcript.append firstProtocol suffix (firstPath 7 false false) (secondPath false 99)
+def falsePath : Generic.Transcript oracleRoles combined :=
+  Generic.Transcript.append firstProtocol suffix (firstPath 7 false false) (secondPath false 99)
 
 -- Disposition KC-095.
 /-- Prefix extraction on the oracle message `7` takes its output witness in `Fin 8`. -/
@@ -459,7 +459,7 @@ example :
 /-- The output witnesses of the composite at every transcript are the carrier `Fin (n + 1) × Unit`
 of the prefix oracle message `n`. -/
 example (n : Nat) (b : Bool) (choice : Bool) (m : Nat) :
-    OutWitness (Transcript.append firstProtocol suffix (firstPath n b choice)
+    OutWitness (Generic.Transcript.append firstProtocol suffix (firstPath n b choice)
       (secondPath choice m)) =
       (Fin (n + 1) × Unit) := by cases choice <;> rfl
 
@@ -469,7 +469,7 @@ extraction and then prefix extraction. -/
 theorem compositeState_extractAlong (n : Nat) (b : Bool) (choice : Bool) (m : Nat)
     (w : Fin (n + 1) × Unit) :
     compositeState.extractAlong stmt₀
-      (Transcript.append firstProtocol suffix (firstPath n b choice)
+      (Generic.Transcript.append firstProtocol suffix (firstPath n b choice)
         (secondPath choice m)) w = some w.1.val := by
   cases choice <;> exact
     (KnowledgeStateFunction.extractAlong_append firstState secondState
@@ -506,20 +506,20 @@ the leaf witness is the output witness. -/
 theorem composite_leafWitness (n : Nat) (b : Bool) (choice : Bool) (m : Nat)
     (w : Fin (n + 1) × Unit) :
     HEq (compositeState.leafWitness stmt₀
-      (Transcript.append firstProtocol suffix
+      (Generic.Transcript.append firstProtocol suffix
         (firstPath n b choice) (secondPath choice m)) w) w := by
   cases choice <;> rfl
 
 /-- The oracle suffix's leaf witness equals the supplied witness, on either challenge. -/
 example (n : Nat) (b : Bool) (m : Nat) (w : Fin (n + 1) × Unit) :
     compositeState.leafWitness stmt₀
-      (Transcript.append firstProtocol suffix
+      (Generic.Transcript.append firstProtocol suffix
         (firstPath n b false) (secondPath false m)) w = w := rfl
 
 /-- The public suffix's leaf witness equals the supplied witness, on either challenge. -/
 example (n : Nat) (b : Bool) (w : Fin (n + 1) × Unit) :
     compositeState.leafWitness stmt₀
-      (Transcript.append firstProtocol suffix
+      (Generic.Transcript.append firstProtocol suffix
         (firstPath n b true) (secondPath true 0)) w = w := rfl
 
 /-- The composite state at the leaf holds exactly when the composite accepts. -/
@@ -527,20 +527,20 @@ theorem composite_leaf_iff (n : Nat) (b : Bool) (choice : Bool) (m : Nat)
     (w : Fin (n + 1) × Unit) :
     compositeState.toFun stmt₀
         (completeSpine oracleRoles
-          (Transcript.append firstProtocol suffix (firstPath n b choice)
+          (Generic.Transcript.append firstProtocol suffix (firstPath n b choice)
             (secondPath choice m)))
         (completeMoves oracleRoles _)
         (compositeState.leafWitness stmt₀
-          (Transcript.append firstProtocol suffix (firstPath n b choice)
+          (Generic.Transcript.append firstProtocol suffix (firstPath n b choice)
             (secondPath choice m)) w) ↔
       validOutput stmt₀
-        (Transcript.append firstProtocol suffix (firstPath n b choice)
+        (Generic.Transcript.append firstProtocol suffix (firstPath n b choice)
           (secondPath choice m)) w := by
   cases choice <;> exact
     (KnowledgeStateFunction.toFun_leafWitness_append firstState secondState
       suffixRoot_extract_validMid stmt₀ (firstPath n b _) (secondPath _ m) w).trans
       (composed_validAcceptance_iff stmt₀
-        (Transcript.append firstProtocol suffix
+        (Generic.Transcript.append firstProtocol suffix
           (firstPath n b _) (secondPath _ m))).symm
 
 -- Direct-family corollaries: the witness is given in the family at the completed transcript.
@@ -551,7 +551,7 @@ abbrev afterFirst : OracleProtocol := .liftBind (.challenge Bool) fun _ =>
 /-- Prefix extraction below the oracle message `n` is the extraction of the restricted state
 function on the same output witness. -/
 example (n : Move oracleRoles (.oracle Nat OracleInterface.instDefault))
-    (tr : Transcript oracleRoles afterFirst)
+    (tr : Generic.Transcript oracleRoles afterFirst)
     (w : MidWitness ⟨n, PartialTranscriptAt.completeWith oracleRoles (.root afterFirst) ⟨⟩ tr⟩) :
     firstState.extractFrom stmt₀ (.down (oracleRoles.toFunB _ n) (.root afterFirst))
         ⟨⟨n, rfl⟩, ⟨⟩⟩ tr
@@ -564,7 +564,7 @@ example (n : Move oracleRoles (.oracle Nat OracleInterface.instDefault))
 /-- The direct-family corollary for composites applies to an output witness given in the family at
 the completed transcript, without a transport argument. -/
 example (n : Move oracleRoles (.oracle Nat OracleInterface.instDefault))
-    (tr : Transcript oracleRoles (afterFirst.append fun path => suffix ⟨oracleRoles.toFunB _ n,
+    (tr : Generic.Transcript oracleRoles (afterFirst.append fun path => suffix ⟨oracleRoles.toFunB _ n,
       path⟩))
     (w : OutWitness ⟨n, PartialTranscriptAt.completeWith oracleRoles (.root _) ⟨⟩ tr⟩) : True := by
   have _ := KnowledgeStateFunction.extractFrom_append_down_family firstState secondState
@@ -585,11 +585,11 @@ theorem first_rbrKnowledgeSoundness :
 
 -- Disposition KC-120, KC-131.
 /-- Every suffix state function is locally bounded with error one. -/
-theorem second_rbrKnowledgeSoundness (tr₁ : Transcript oracleRoles firstProtocol) :
+theorem second_rbrKnowledgeSoundness (tr₁ : Generic.Transcript oracleRoles firstProtocol) :
     rbrKnowledgeSoundnessOfNodes oracleRoles (suffix
-    (Transcript.path
+    (Generic.Transcript.path
     tr₁)) (relMid tr₁)
-      (fun stmt tr₂ w => validOutput stmt (Transcript.append firstProtocol suffix tr₁ tr₂)
+      (fun stmt tr₂ w => validOutput stmt (Generic.Transcript.append firstProtocol suffix tr₁ tr₂)
         w)
       (secondDraw tr₁.path) (fun _ => 1) :=
   ⟨secondState tr₁, fun _ a _ _ _ _ => by
@@ -642,9 +642,9 @@ theorem composed_rbrKnowledgeSoundness_view :
 
 /-- The suffix state function over the suffix statement, a Boolean claim, after the prefix
 transcript `tr₁`; its witness carriers read the prefix oracle message. -/
-def suffixState (tr₁ : Transcript oracleRoles firstProtocol) :
+def suffixState (tr₁ : Generic.Transcript oracleRoles firstProtocol) :
     KnowledgeStateFunction oracleRoles (suffix tr₁.path) Bool
-      (fun _ tr₂ => OutWitness (Transcript.append firstProtocol suffix tr₁ tr₂))
+      (fun _ tr₂ => OutWitness (Generic.Transcript.append firstProtocol suffix tr₁ tr₂))
       (fun _ => MidWitness tr₁) (fun t _ => t = true) (fun t _ _ => t = true) := by
   rcases tr₁ with ⟨n, b, choice, ⟨⟩⟩
   cases choice
@@ -705,7 +705,7 @@ example :
     (fun _ _ w => w) (fun _ _ _ w => w)
     (fun tr₁ stmt _ h => (firstVerifier_validAcceptance_iff stmt tr₁).2 h)
     (fun stmt tr₁ tr₂ _ h => (composed_validAcceptance_iff stmt
-      (Transcript.append firstProtocol suffix tr₁ tr₂)).1 h)
+      (Generic.Transcript.append firstProtocol suffix tr₁ tr₂)).1 h)
 
 /-- An empty protocol used to check statement-indexed verifier composition. -/
 abbrev indexedProtocol : Protocol := .pure ⟨⟩
