@@ -181,7 +181,7 @@ composition of the same two stages in `HeterogeneousAppend.lean` ([compRow3to5],
 | --- | --- | --- |
 | L69, universe canary | retired | Removed mechanism: independent shared, statement, witness and interaction universes. [depCanary] and [depCanaryUse] kept them until step 3 of the D2 migration, which puts statements, witnesses and moves in `Type`. A family of reductions over a shared index is still a function from the index. |
 | L24 and L32, role decorations | removed | Removed mechanism: role decorations. The prover and verifier signatures assign each move to a participant. |
-| L99, `Reduction.then` over a shared index with `packAppend` outputs | removed | Removed mechanism: composition over a shared index that records the prefix path. [depComposed] composes with `Prover.append` and `Verifier.append`. Outputs are typed over the appended transcript, so `PFunctor.FreeM.Path.packAppend` is not needed. |
+| L99, `Reduction.then` over a shared index with `packAppend` outputs | removed | Removed mechanism: composition over a shared index that records the prefix path. [depComposed] composes with `Generic.ProverStrategy.append` and `Verifier.append`. Outputs are typed over the appended transcript, so `PFunctor.FreeM.Path.packAppend` is not needed. |
 | L107, the false prefix selects the `Bool` branch | ported | [depRow2]. |
 | L111, the true prefix selects the `Fin 3` branch | ported | [depRow3]. |
 | L115, both participants' results on the `Bool` branch | ported | [depRow4] and [depObserveFalse]: the path, the prover's statement 0 with unit witness, and the verifier's statement 0. |

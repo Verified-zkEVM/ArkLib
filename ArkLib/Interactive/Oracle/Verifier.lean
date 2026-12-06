@@ -342,7 +342,7 @@ def OracleVerifier.run {ι : Type} {ambient : OracleSpec ι}
     {ProverOut : OracleTranscript protocol → Type}
     (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles) (stmt : StmtIn)
       (data : inputOracles.Data)
-    (prover : OracleProver ambient protocol ProverOut) :
+    (prover : OracleProverStrategy ambient protocol ProverOut) :
     OracleComp (ambient + challengeSpec oracleRoles protocol)
       (Outcome oracleRoles protocol ProverOut (OracleVerifier.Output StmtOut outputOracles)) :=
   Sigma.fst <$> V.executeWith stmt data
@@ -366,7 +366,7 @@ theorem OracleVerifier.run_eq {ι : Type} {ambient : OracleSpec ι}
     {ProverOut : OracleTranscript protocol → Type}
     (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles) (stmt : StmtIn)
       (data : inputOracles.Data)
-    (prover : OracleProver ambient protocol ProverOut) :
+    (prover : OracleProverStrategy ambient protocol ProverOut) :
     V.run stmt data prover = (do
   let ⟨tr, out, _⟩ ← Interaction.TwoParty.Lens.run protocol
     (prover.simulate ⟨fun q => liftM ((ambient + challengeSpec oracleRoles protocol).query
@@ -398,7 +398,7 @@ theorem OracleVerifier.run_eq_decideWith {ι : Type} {ambient : OracleSpec ι}
     {ProverOut : OracleTranscript protocol → Type}
     (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles) (stmt : StmtIn)
       (x : inputOracles.Data)
-    (prover : OracleProver ambient protocol ProverOut) :
+    (prover : OracleProverStrategy ambient protocol ProverOut) :
     V.run stmt x prover = (do
       let ⟨tr, out, _⟩ ← Interaction.TwoParty.Lens.run protocol
         (prover.simulate ⟨fun q => liftM ((ambient + challengeSpec oracleRoles protocol).query

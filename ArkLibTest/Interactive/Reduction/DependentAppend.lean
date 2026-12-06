@@ -11,7 +11,8 @@ import ArkLib.Interactive.Composition
 
 The prefix sends a `Bool`. A `false` prefix selects a `Bool` suffix message, while a `true` prefix
 selects a `Fin 3` suffix message. Both branches execute through one composed reduction, built with
-`Generic.Prover.append` and `Verifier.append`. A second composition keeps distinct prover and
+`Generic.ProverStrategy.append` and `Verifier.append`. A second composition keeps
+distinct prover and
 verifier intermediate statements and the prover's private witness. -/
 
 open PFunctor PFunctor.FreeM Interactive Interaction Interaction.TwoParty.Lens OracleComp
@@ -34,7 +35,7 @@ abbrev composedTree : Protocol := prefixTree.append suffixTree
 
 /-- The prefix prover sends its witness bit and keeps it as statement, with no private witness. -/
 def prefixProver (bit : Bool) :
-    Prover (unifSpec + ambient) prefixTree (fun _ => Bool × Unit) :=
+    ProverStrategy (unifSpec + ambient) prefixTree (fun _ => Bool × Unit) :=
   pure ⟨bit, pure (bit, ())⟩
 
 /-- The prefix verifier forwards the sent bit as its intermediate statement. -/
@@ -46,7 +47,7 @@ def prefixVerifier : Verifier ambient prefixTree Unit (fun _ => Bool) where
 The explicit dependent match is the canary: the two branches cannot be replaced by one constant
 continuation because their move types differ. -/
 def suffixProver : (path : Path prefixTree) →
-    Prover (unifSpec + ambient) (suffixTree path) (fun _ => Nat × Unit)
+    ProverStrategy (unifSpec + ambient) (suffixTree path) (fun _ => Nat × Unit)
   | ⟨false, ⟨⟩⟩ => pure ⟨false, pure (0, ())⟩
   | ⟨true, ⟨⟩⟩ => pure ⟨(2 : Fin 3), pure (2, ())⟩
 
@@ -59,7 +60,7 @@ def suffixVerifier : (path : Path prefixTree) → Verifier ambient (suffixTree p
 /-- The dependent two-stage reduction: the suffix prover is chosen by the prefix transcript. -/
 def composed :
     Reduction ambient composedTree Unit (fun _ => Bool) (fun _ => Nat) (fun _ => Nat × Unit) where
-  prover _ bit := Generic.Prover.append (prefixProver bit)
+  prover _ bit := Generic.ProverStrategy.append (prefixProver bit)
     (fun tr _ => pure (suffixProver (Generic.Transcript.path tr)))
   verifier := prefixVerifier.append suffixVerifier
 
@@ -106,7 +107,7 @@ even when the two statements disagree. -/
 
 /-- The prefix prover claims `true` with private witness 7. -/
 def disagreeingProver (bit : Bool) :
-    Prover (unifSpec + ambient) prefixTree (fun _ => Bool × Nat) :=
+    ProverStrategy (unifSpec + ambient) prefixTree (fun _ => Bool × Nat) :=
   pure ⟨bit, pure (true, 7)⟩
 
 /-- The prefix verifier decides `false`, whatever is sent. -/
@@ -115,7 +116,7 @@ def disagreeingVerifier : Verifier ambient prefixTree Unit (fun _ => Bool) where
 
 /-- A terminal suffix exposing the statement and witness it actually received. -/
 def observingProver (mid : Bool × Nat) :
-    Prover (unifSpec + ambient) (.pure ⟨⟩) (fun _ => Bool × Nat) :=
+    ProverStrategy (unifSpec + ambient) (.pure ⟨⟩) (fun _ => Bool × Nat) :=
   pure (mid.1, mid.2 + 1)
 
 /-- A terminal suffix decision that returns the statement it received. -/
@@ -129,7 +130,7 @@ abbrev observedTree : Protocol := prefixTree.append (fun _ => .pure ⟨⟩)
 prefix verifier's decided statement. -/
 def disagreeing : Reduction ambient observedTree Unit (fun _ => Bool) (fun _ => Bool)
     (fun _ => Bool × Nat) where
-  prover _ bit := Generic.Prover.append (disagreeingProver bit) (fun _ mid => pure
+  prover _ bit := Generic.ProverStrategy.append (disagreeingProver bit) (fun _ mid => pure
       (observingProver mid))
   verifier := disagreeingVerifier.append (fun _ => observingVerifier)
 

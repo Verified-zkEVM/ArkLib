@@ -40,7 +40,7 @@ noncomputable def badFirst {d : ℕ} (D : Fin d ↪ F) (bad : F⦃≤ 1⦄[X]) :
 /-- The prover that sends `bad` first and honest messages afterwards. -/
 noncomputable def badFirstProver {d : ℕ} (D : Fin d ↪ F) (bad : F⦃≤ 1⦄[X])
     (stmt : Spec.StatementRound F 2 0) (oStmt : ∀ i, Spec.OracleStatement F 2 1 i) :
-    OracleProver ambient (protocol F 1 2) (fun _ => HonestOutput F 1 2) :=
+    OracleProverStrategy ambient (protocol F 1 2) (fun _ => HonestOutput F 1 2) :=
   foldRounds (badFirst D bad) (fun k st _ => nextState (badFirst D bad) k st) finishState 2
     (initState stmt oStmt)
 

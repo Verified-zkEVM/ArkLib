@@ -35,7 +35,7 @@ structure AdaptiveProver {ι : Type} (ambient : OracleSpec ι) (StmtIn : Type)
   /-- Choose a statement and an initial prover state using private coins and world queries. -/
   choose : OracleComp (unifSpec + ambient) (StmtIn × State)
   /-- Interact on the chosen statement using the state returned by `choose`. -/
-  prover : StmtIn → State → Prover (unifSpec + ambient) protocol ProverOut
+  prover : StmtIn → State → ProverStrategy (unifSpec + ambient) protocol ProverOut
 
 variable {ι κ : Type} {ambient : OracleSpec ι} {verifierSpec : OracleSpec κ}
   {StmtIn : Type} {protocol : Protocol} {StmtOut : Path protocol → Type} {ProverOut WitOut :
@@ -44,7 +44,7 @@ variable {ι κ : Type} {ambient : OracleSpec ι} {verifierSpec : OracleSpec κ}
 
 /-- Interpret a tagged classical prover as an adaptive prover with a pure chooser. -/
 def AdaptiveProver.ofProver
-    (adv : Σ _ : StmtIn, Prover (unifSpec + ambient) protocol ProverOut) :
+    (adv : Σ _ : StmtIn, ProverStrategy (unifSpec + ambient) protocol ProverOut) :
     AdaptiveProver ambient StmtIn protocol ProverOut where
   State := Unit
   choose := pure (adv.1, ())
@@ -132,7 +132,7 @@ noncomputable def adaptiveModel (world : StatefulOracle unifSpec ambient)
   V.adaptiveModelOn world (fun a : AdaptiveProver ambient StmtIn protocol ProverOut => a) embedding
 
 private theorem adaptiveModelOn_ofProver_outcome (world : StatefulOracle unifSpec ambient)
-    (adv : Σ _ : StmtIn, Prover (unifSpec + ambient) protocol ProverOut)
+    (adv : Σ _ : StmtIn, ProverStrategy (unifSpec + ambient) protocol ProverOut)
     (embedding : verifierSpec ⊂ₒ ambient) :
     (V.adaptiveModelOn world AdaptiveProver.ofProver embedding).outcome adv =
       (𝒟[(world.prod (.fresh _)).experiment
@@ -217,7 +217,7 @@ theorem adaptiveStraightLineOn_ofProver_experiment (world : StatefulOracle unifS
     (readWitness : StmtIn → Extractor.OutputReader (roles := plainRoles) (ProverOut := ProverOut)
       (WitOut := WitOut) (StmtOut := StmtOut))
     (E : Extractor.StraightLine ambient protocol WitIn WitOut)
-    (adv : Σ _ : StmtIn, Prover (unifSpec + ambient) protocol ProverOut)
+    (adv : Σ _ : StmtIn, ProverStrategy (unifSpec + ambient) protocol ProverOut)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
     𝒟[(world.prod (.fresh _)).experiment

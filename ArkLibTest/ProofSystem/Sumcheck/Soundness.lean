@@ -75,7 +75,7 @@ variable {R : Type} [Field R] [Fintype R] [DecidableEq R] [SampleableType R] {de
 /-- Against every prover, a false one-round claim is accepted into the final language with
 probability at most `deg / |R|`. -/
 theorem oneRound_soundness {Out : OracleTranscript (protocol R deg 1) → Type}
-    (P : OracleProver amb (protocol R deg 1) Out)
+    (P : OracleProverStrategy amb (protocol R deg 1) Out)
     (stmt : Spec.StatementRound R 1 0) (oStmt : ∀ i, Spec.OracleStatement R 1 deg i)
     (hfalse : (stmt, oStmt) ∉ (Spec.relationRound R 1 deg D 0).language) :
     letI : MeasurableSpace (Outcome oracleRoles (protocol R deg 1) Out
@@ -109,7 +109,7 @@ theorem committed_soundness {Out : Type} (q : R⦃≤ deg⦄[X]) (finish : R →
 
 /-- The prover that obtains its message from an ambient computation and commits to it. -/
 def randomCommitted {Out : Type} (commit : OracleComp amb (R⦃≤ deg⦄[X])) (finish : R → Out)
-    (c₀ : R) : OracleProver amb (protocol R deg 1) (fun _ => Out) :=
+    (c₀ : R) : OracleProverStrategy amb (protocol R deg 1) (fun _ => Out) :=
   show OracleComp amb _ from commit >>= fun q => oneRound amb q finish c₀
 
 /-- A message committed by an arbitrary ambient computation, sampled before the round, obeys

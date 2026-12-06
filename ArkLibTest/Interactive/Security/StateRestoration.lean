@@ -742,7 +742,7 @@ def selectedPath (b : Bool) (m : Fin 8) (c : Bool) : OracleTranscript selectedPr
   ⟨b, path m c⟩
 
 /-- The prover authors the selector and then sends the original selected message. -/
-def selectedProver (b : Bool) : OracleProver []ₒ selectedProtocol (fun _ => PUnit) :=
+def selectedProver (b : Bool) : OracleProverStrategy []ₒ selectedProtocol (fun _ => PUnit) :=
   pure ⟨b, scriptedProver rounds messages⟩
 
 /-- Replay the recorded challenge after the authored selector. -/

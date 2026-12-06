@@ -61,7 +61,7 @@ structure OracleReduction {ι : Type} (ambient : OracleSpec ι) (protocol : Orac
     (ProverOut : OracleTranscript protocol → Type) where
   /-- The honest prover reads the input oracle data and has private coins. -/
   prover : (stmt : StmtIn) → (data : inputOracles.Data) → WitIn (stmt, data) →
-    OracleProver (unifSpec + ambient) protocol ProverOut
+    OracleProverStrategy (unifSpec + ambient) protocol ProverOut
   /-- The oracle verifier. -/
   verifier : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles
 

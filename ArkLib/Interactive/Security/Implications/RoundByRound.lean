@@ -810,7 +810,7 @@ theorem Verifier.soundnessUsing_of_localSoundness
                   ε (spineChallenge plainRoles pathPrefix h)) :
     V.soundnessUsing (fun c => do (simulateQ H c).run' (← init)) inputLanguage outputLanguage
       (⨆ path : Path protocol, ∑ c ∈ challengeNodesOn plainRoles protocol path, ε c) := by
-  intro ProverOut stmt hlang (p : Prover ambient protocol ProverOut)
+  intro ProverOut stmt hlang (p : ProverStrategy ambient protocol ProverOut)
   change Pr{let obs ← (do (simulateQ H (V.run stmt p)).run' (← init))}[_] ≤ _
   refine prEvent_bind_le_of_forall_le _ _ _ fun st => ?_
   let k : (tr : Transcript protocol) → ProverOut tr →
@@ -821,7 +821,8 @@ theorem Verifier.soundnessUsing_of_localSoundness
         (V.decide stmt tr.path (toPlainView protocol tr)).run
         (ambient + challengeSpec plainRoles protocol)
   have hrun : V.run stmt p = Interaction.TwoParty.Lens.run protocol
-      (Generic.Prover.simulate ⟨fun q => liftM ((ambient + challengeSpec plainRoles protocol).query
+      (Generic.ProverStrategy.simulate ⟨fun q => liftM ((ambient + challengeSpec plainRoles
+        protocol).query
         (.inl q))⟩ p)
       (sampler plainRoles protocol fun c => liftM ((ambient + challengeSpec plainRoles
         protocol).query (.inr c)))
@@ -1074,7 +1075,7 @@ theorem OracleVerifier.soundnessUsing_of_localSoundness
                   ε (spineChallenge oracleRoles pathPrefix h)) :
     V.soundnessUsing (fun c => do (simulateQ H c).run' (← init)) inputLanguage outputLanguage
       (⨆ path : Path protocol, ∑ c ∈ challengeNodesOn oracleRoles protocol path, ε c) := by
-  intro ProverOut stmt hlang (p : OracleProver ambient protocol ProverOut)
+  intro ProverOut stmt hlang (p : OracleProverStrategy ambient protocol ProverOut)
   change Pr{let obs ← (do (simulateQ H (V.run stmt.1 stmt.2 p)).run' (← init))}[_] ≤ _
   refine prEvent_bind_le_of_forall_le _ _ _ fun st => ?_
   let liftAmbient : QueryImpl ambient (OracleComp (ambient + challengeSpec oracleRoles protocol)) :=
@@ -1090,7 +1091,7 @@ theorem OracleVerifier.soundnessUsing_of_localSoundness
         ((pathBundle inputOracles protocol tr.path).answer
           (stmt.2, oracleMessages protocol tr)))
         (V.decide stmt.1 tr.path (toView protocol tr)).run
-  have hrun : V.run stmt.1 stmt.2 p = TwoParty.Lens.run protocol (Generic.Prover.simulate
+  have hrun : V.run stmt.1 stmt.2 p = TwoParty.Lens.run protocol (Generic.ProverStrategy.simulate
       liftAmbient p)
       (sampler oracleRoles protocol fun c => liftM ((ambient + challengeSpec oracleRoles
         protocol).query

@@ -162,9 +162,9 @@ abbrev transportProver {m : Type → Type} [Functor m] {Out : Type} (interpret :
 theorem simulate_step {ι : Type} {ambient : OracleSpec ι}
     {m : Type → Type} [Monad m] (impl : QueryImpl ambient m) (k : ℕ)
     {Out : OracleTranscript (protocol R M evaluate (k + 1)) → Type}
-    (prover : OracleProver ambient (protocol R M evaluate (k + 1)) Out) :
-    Generic.Prover.simulate impl prover =
-      ((fun r => ⟨r.1, (fun h chal => Generic.Prover.simulate impl (h chal)) <$>
+    (prover : OracleProverStrategy ambient (protocol R M evaluate (k + 1)) Out) :
+    Generic.ProverStrategy.simulate impl prover =
+      ((fun r => ⟨r.1, (fun h chal => Generic.ProverStrategy.simulate impl (h chal)) <$>
         simulateQ impl r.2⟩) <$> simulateQ impl prover :
         m ((x : M) × m ((chal : R) →
           Focal oracleRoles m (protocol R M evaluate k)
@@ -177,9 +177,9 @@ theorem simulate_transportFocal {ι : Type} {ambient : OracleSpec ι} {m : Type 
     {Out : OracleTranscript (protocol R M evaluate k) → Type} →
     {Out' : OracleTranscript (protocol R N evaluateN k) → Type} →
     (g : ∀ tr, Out tr → Out' (mapTranscript interpret k tr)) →
-    (prover : OracleProver ambient (protocol R M evaluate k) Out) →
-    Generic.Prover.simulate impl (transportFocal interpret k g prover) =
-      transportFocal interpret k g (Generic.Prover.simulate impl prover)
+    (prover : OracleProverStrategy ambient (protocol R M evaluate k) Out) →
+    Generic.ProverStrategy.simulate impl (transportFocal interpret k g prover) =
+      transportFocal interpret k g (Generic.ProverStrategy.simulate impl prover)
   | 0, _, _, g, prover => by
     change simulateQ impl (g ⟨⟩ <$> prover) = g ⟨⟩ <$> simulateQ impl prover
     rw [simulateQ_map]
@@ -303,11 +303,11 @@ theorem execute_eq_verifier {ι : Type} (ambient : OracleSpec ι)
     (impl : QueryImpl ambient m) (next : m R) {Out : Type} {State : ℕ → Type} {T : Type}
     (checks : RoundChecks R State) (finish : State 0 → T) (k : ℕ)
     (st : State k) (data : inputs.Data)
-    (prover : OracleProver ambient (protocol R M evaluate k) (fun _ => Out)) :
+    (prover : OracleProverStrategy ambient (protocol R M evaluate k) (fun _ => Out)) :
     (fun result => (result.2.1, result.2.2)) <$>
       simulateQ (QueryImpl.addLift impl (draw next k))
         ((verifier ambient inputs checks finish k).run st data prover) =
-      execute next checks finish k st data (Generic.Prover.simulate impl prover) := by
+      execute next checks finish k st data (Generic.ProverStrategy.simulate impl prover) := by
   rw [verifier_run]
   simp only [simulateQ_bind, simulateQ_pure, _root_.map_bind, LawfulApplicative.map_pure]
   rw [simulateQ_run_simulate_sampler]

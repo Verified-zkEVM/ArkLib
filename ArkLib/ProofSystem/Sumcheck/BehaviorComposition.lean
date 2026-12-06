@@ -82,7 +82,7 @@ The comparison preserves the entire transcript, private prover output and origin
 theorem run_append_behaviorIntervalVerifier (start count : ℕ) (bound : start + (count + 1) ≤ n)
     (stmt : RoundStatement R n ⟨start, by omega⟩) (data : ∀ _ : Unit, (Fin n → R) → R)
     {Out : OracleTranscript (protocol R deg (count + 1)) → Type}
-    (prover : OracleProver ambient (protocol R deg (count + 1)) Out) :
+    (prover : OracleProverStrategy ambient (protocol R deg (count + 1)) Out) :
     ((behaviorIntervalVerifier (n := n) (deg := deg) D ambient start 1 (by omega)).append
       (fun _ => behaviorIntervalVerifier (n := n) (deg := deg) D ambient
         (1 + start) count (by omega))

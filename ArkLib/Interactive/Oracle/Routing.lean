@@ -142,7 +142,7 @@ theorem run_append (V₁ : OracleVerifier ambient protocol₁ StmtIn StmtOut inp
       (middle path) (outputOracles path))
     (compatible : OutputCompatibility V₁ V₂) (stmt : StmtIn) (data : inputOracles.Data)
     {ProverOut : OracleTranscript (protocol₁.append protocol₂) → Type}
-    (prover : OracleProver ambient (protocol₁.append protocol₂) ProverOut) :
+    (prover : OracleProverStrategy ambient (protocol₁.append protocol₂) ProverOut) :
     let full := ambient + challengeSpec oracleRoles (protocol₁.append protocol₂)
     let toFull : QueryImpl ambient (OracleComp full) := ⟨fun q => liftM (full.query (.inl q))⟩
     let draw : (c : ChallengeNode oracleRoles (protocol₁.append protocol₂)) →

@@ -933,7 +933,7 @@ theorem actual_nonuniform_game_bound (b : Bool) :
 
 /-- The prover sends its authored selector and the original salted-message selection. -/
 def selectedProver (b : Bool) (ms : Messages Unit rounds) :
-    OracleProver []ₒ selectedProtocol (fun _ => Unit) :=
+    OracleProverStrategy []ₒ selectedProtocol (fun _ => Unit) :=
   pure ⟨b, scriptedProver rounds ms⟩
 
 /-- All full-protocol challenge queries are answered from the original recorded suffix. -/

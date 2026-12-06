@@ -27,7 +27,7 @@ variable {ι κ : Type} {ambient : OracleSpec ι} {verifierSpec : OracleSpec κ}
 
 /-- Use the messages and output of a prover that plays the protocol on a fixed statement. -/
 def SRProver.ofProver (stmt : StmtIn)
-    (p : Prover (unifSpec + ambient) protocol' (fun tr => Out stmt tr.path)) :
+    (p : ProverStrategy (unifSpec + ambient) protocol' (fun tr => Out stmt tr.path)) :
     SRProver ambient StmtIn protocol' Out :=
   (fun z => ⟨stmt, (Generic.Transcript.path z.1), z.2.1⟩) <$>
     keyRunByStatement stmt (Interaction.TwoParty.Lens.run protocol'
@@ -36,7 +36,7 @@ def SRProver.ofProver (stmt : StmtIn)
 
 /-- Retain a transcript-indexed prover output together with the transcript that types it. -/
 def SRProver.ofTranscriptProver {Payload : Transcript protocol' → Type} (stmt : StmtIn)
-    (p : Prover (unifSpec + ambient) protocol' Payload) :
+    (p : ProverStrategy (unifSpec + ambient) protocol' Payload) :
     SRProver ambient StmtIn protocol' (fun _ path => (view : PlainView protocol' path)
       × Payload view.1) :=
   SRProver.ofProver (Out := fun _ path => (view : PlainView protocol' path) × Payload view.1) stmt
@@ -61,7 +61,7 @@ private theorem simulateQ_withQueryLog_bind_fst {ι₀ ι₁ α β : Type}
 
 private theorem map_srGame_ofProver (V : Verifier verifierSpec protocol' StmtIn StmtOut)
     (stmt : StmtIn)
-    (p : Prover (unifSpec + ambient) protocol' (fun tr => Out stmt tr.path))
+    (p : ProverStrategy (unifSpec + ambient) protocol' (fun tr => Out stmt tr.path))
     (embedding : verifierSpec ⊂ₒ ambient) :
     SROutcome.toOutcome <$> srGame V (SRProver.ofProver stmt p) embedding = (do
       let ⟨tr, out, _⟩ ← keyRunByStatement stmt
@@ -101,11 +101,11 @@ private theorem map_srGame_ofProver (V : Verifier verifierSpec protocol' StmtIn 
 
 private theorem runWithCoins_mapOutput {A B : Transcript protocol' → Type}
     (V : Verifier verifierSpec protocol' StmtIn StmtOut) (stmt : StmtIn) (f : ∀ tr, A tr → B tr)
-    (p : Prover (unifSpec + ambient) protocol' A) (embedding : verifierSpec ⊂ₒ ambient) :
+    (p : ProverStrategy (unifSpec + ambient) protocol' A) (embedding : verifierSpec ⊂ₒ ambient) :
     V.runWithCoins stmt (Strategy.mapOutput f p) embedding =
       (fun obs => ⟨obs.1, f obs.1 obs.2.1, obs.2.2⟩) <$>
         V.runWithCoins stmt p embedding := by
-  rw [Verifier.runWithCoins, Verifier.runWithCoins, Generic.Prover.simulate_mapOutput,
+  rw [Verifier.runWithCoins, Verifier.runWithCoins, Generic.ProverStrategy.simulate_mapOutput,
     run_mapOutput_focal, bind_map_left, _root_.map_bind]
   apply bind_congr
   rintro ⟨tr, output, ⟨⟩⟩
@@ -120,7 +120,7 @@ variable [DecidableEq StmtIn] [DecidableEq (ChallengeNode plainRoles protocol')]
 as its keyed cached run. The projection keeps the input and outcome and drops the two logs. -/
 theorem Verifier.runStage_srGame_ofProver (V : Verifier verifierSpec protocol' StmtIn StmtOut)
     (world : StatefulOracle unifSpec ambient) (stmt : StmtIn)
-    (p : Prover (unifSpec + ambient) protocol' (fun tr => Out stmt tr.path))
+    (p : ProverStrategy (unifSpec + ambient) protocol' (fun tr => Out stmt tr.path))
     (state : world.State × (keyedChallengeSpec StmtIn protocol').QueryCache)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
@@ -142,7 +142,7 @@ distribution of statement and outcome as running that prover with cached challen
 input. -/
 theorem Verifier.experiment_srGame_ofProver (V : Verifier verifierSpec protocol' StmtIn StmtOut)
     (world : StatefulOracle unifSpec ambient) (stmt : StmtIn)
-    (p : Prover (unifSpec + ambient) protocol' (fun tr => Out stmt tr.path))
+    (p : ProverStrategy (unifSpec + ambient) protocol' (fun tr => Out stmt tr.path))
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
     SROutcome.toOutcome <$> (world.prod (.cached _)).experiment
@@ -163,7 +163,7 @@ theorem Verifier.experiment_srGame_ofTranscriptProver {Payload : Transcript prot
     Type}
     (V : Verifier verifierSpec protocol' StmtIn StmtOut) (world : StatefulOracle unifSpec ambient)
       (stmt : StmtIn)
-    (p : Prover (unifSpec + ambient) protocol' Payload)
+    (p : ProverStrategy (unifSpec + ambient) protocol' Payload)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
     SROutcome.toOutcome <$> (world.prod (.cached _)).experiment

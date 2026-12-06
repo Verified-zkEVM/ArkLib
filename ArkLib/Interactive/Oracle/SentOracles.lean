@@ -563,7 +563,7 @@ theorem runWithQueriesByMove_before_le {ι : Type} {StmtIn : Type} {ambient : Or
     {ProverOut : OracleTranscript protocol → Type}
     (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles) (stmt : StmtIn)
       (input : inputOracles.Data)
-    (prover : OracleProver (unifSpec + ambient) protocol ProverOut) {r : QueriesByMove V
+    (prover : OracleProverStrategy (unifSpec + ambient) protocol ProverOut) {r : QueriesByMove V
       ProverOut}
     (hr : r ∈ support (V.runWithQueriesByMove stmt input prover))
     (entry : QueriesAt ambient protocol) (hp : entry ∈ r.withDecision) :
@@ -589,7 +589,7 @@ theorem isSent_at_decision {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι}
     {ProverOut : OracleTranscript protocol → Type}
     (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles) (stmt : StmtIn)
       (input : inputOracles.Data)
-    (prover : OracleProver (unifSpec + ambient) protocol ProverOut) {r : QueriesByMove V
+    (prover : OracleProverStrategy (unifSpec + ambient) protocol ProverOut) {r : QueriesByMove V
       ProverOut}
     (hr : r ∈ support (V.runWithQueriesByMove stmt input prover))
     (entry : QueriesAt ambient protocol) (hp : entry ∈ r.withDecision) {n : Node protocol}
@@ -605,7 +605,8 @@ theorem runWithAmbientQueriesByMove_before_le {ι : Type} {StmtIn : Type} {ambie
     {ProverOut : OracleTranscript protocol → Type}
     (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles) (stmt : StmtIn)
       (input : inputOracles.Data)
-    (prover : OracleProver (unifSpec + ambient) protocol ProverOut) {r : AmbientQueriesByMove
+    (prover : OracleProverStrategy (unifSpec + ambient) protocol ProverOut) {r :
+      AmbientQueriesByMove
       V ProverOut}
     (hr : r ∈ support (V.runWithAmbientQueriesByMove stmt input prover))
     (entry : QueriesAt ambient protocol) (hp : entry ∈ r.withDecision) :

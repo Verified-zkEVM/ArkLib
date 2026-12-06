@@ -36,7 +36,7 @@ private instance (q : ChallengeNode plainRoles echo) :
 
 private def world : StatefulOracle unifSpec emptySpec := .ofStateless ⟨fun q => nomatch q⟩
 
-private def prover : Prover (unifSpec + emptySpec) echo (fun _ => Bool) :=
+private def prover : ProverStrategy (unifSpec + emptySpec) echo (fun _ => Bool) :=
   pure fun challenge => pure ⟨challenge, pure challenge⟩
 
 private def verifier : Readable.Verifier emptySpec echo Bool (fun _ => Bool) where
@@ -72,7 +72,7 @@ example :
 private def payload (tr : Transcript echo) : Type :=
   Fin (if (show Bool from tr.1) then 2 else 1)
 
-private def dependentProver : Prover (unifSpec + emptySpec) echo payload :=
+private def dependentProver : ProverStrategy (unifSpec + emptySpec) echo payload :=
   pure fun challenge => pure ⟨challenge, pure ⟨0, by cases challenge <;> decide⟩⟩
 
 /-- State restoration and the cached interactive run preserve the same challenge-dependent

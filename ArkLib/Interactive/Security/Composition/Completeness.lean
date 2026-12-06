@@ -242,14 +242,15 @@ theorem Reduction.appendBoundaryRun_eq
         OracleComp full (challengeSpec plainRoles (protocol₁.append protocol₂) c) :=
       QueryImpl.challengeWithCoins
     R₁.appendBoundaryRun R₂ stmt w = (do
-      let o ← Interaction.TwoParty.Lens.run protocol₁ (Generic.Prover.simulate toFull
+      let o ← Interaction.TwoParty.Lens.run protocol₁ (Generic.ProverStrategy.simulate toFull
         (R₁.prover stmt w))
         (sampler plainRoles protocol₁ (prefixDraw plainRoles protocol₁ protocol₂ draw))
       let mid ← simulateQ QueryImpl.verifierWithCoins (R₁.verifier.decide stmt
         (Generic.Transcript.path o.1)
         (toPlainView protocol₁ o.1)).run
       let r ← Interaction.TwoParty.Lens.run _
-        (Generic.Prover.simulate toFull ((R₂ (Generic.Transcript.path o.1)).prover o.2.1.1 o.2.1.2))
+        (Generic.ProverStrategy.simulate toFull ((R₂ (Generic.Transcript.path o.1)).prover
+          o.2.1.1 o.2.1.2))
         (sampler plainRoles _ (suffixDraw plainRoles protocol₁ protocol₂ draw
           (Generic.Transcript.path
           o.1)))
@@ -589,13 +590,13 @@ theorem OracleReduction.appendBoundaryRun_eq
         OracleComp full (challengeSpec oracleRoles (protocol₁.append protocol₂) c) :=
       QueryImpl.challengeWithCoins
     R₁.appendBoundaryRun R₂ stmt data w = (do
-      let o ← Interaction.TwoParty.Lens.run protocol₁ (Generic.Prover.simulate toFull
+      let o ← Interaction.TwoParty.Lens.run protocol₁ (Generic.ProverStrategy.simulate toFull
         (R₁.prover stmt data
         w))
         (sampler oracleRoles protocol₁ (prefixDraw oracleRoles protocol₁ protocol₂ draw))
       let mid ← simulateQ QueryImpl.verifierWithCoins (R₁.verifier.decideOn stmt data o.1)
       let r ← Interaction.TwoParty.Lens.run _
-        (Generic.Prover.simulate toFull
+        (Generic.ProverStrategy.simulate toFull
           ((R₂ (Generic.Transcript.path o.1)).prover o.2.1.1.1 o.2.1.1.2 o.2.1.2))
         (sampler oracleRoles _ (suffixDraw oracleRoles protocol₁ protocol₂ draw
           (Generic.Transcript.path

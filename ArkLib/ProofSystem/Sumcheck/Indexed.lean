@@ -334,7 +334,7 @@ messages. -/
 theorem indexedVerifier_run {ι : Type} (ambient : OracleSpec ι)
     (stmt : RoundStatement R n 0) (data : ∀ i, PolynomialData R n deg i)
     {Out : OracleTranscript (protocol R deg n) → Type}
-    (prover : OracleProver ambient (protocol R deg n) Out) :
+    (prover : OracleProverStrategy ambient (protocol R deg n) Out) :
     (indexedVerifier R deg n D ambient).run stmt data prover = (do
       let ⟨tr, out, _⟩ ← Interaction.TwoParty.Lens.run (protocol R deg n)
         (prover.simulate ⟨fun q =>
@@ -487,7 +487,7 @@ theorem indexedVerifier_soundness [IsDomain R] [Fintype R] [SampleableType R]
 /-- Commit a polynomial before drawing the one-round challenge. -/
 def committedProver {ι : Type} (ambient : OracleSpec ι) {R : Type} [CommSemiring R]
     {deg : ℕ} {Out : Type} (msg : R⦃≤ deg⦄[X]) (finish : R → Out) :
-    OracleProver ambient (protocol R deg 1) (fun _ => Out) :=
+    OracleProverStrategy ambient (protocol R deg 1) (fun _ => Out) :=
   pure ⟨msg, pure fun r => pure (finish r)⟩
 
 /-- The complete one-round outcome, retaining the original input polynomial data. -/

@@ -94,7 +94,7 @@ variable {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol : Oracl
 
 /-- Agreeing verifiers have equal runs against every prover. -/
 theorem Agrees.run_eq (h : Agrees V V') (stmt : StmtIn) (data : inputOracles.Data)
-    {ProverOut : OracleTranscript protocol → Type} (p : OracleProver ambient protocol
+    {ProverOut : OracleTranscript protocol → Type} (p : OracleProverStrategy ambient protocol
       ProverOut) :
     V.run stmt data p = V'.run stmt data p := by
   simp only [OracleVerifier.run_eq]
@@ -104,7 +104,7 @@ theorem Agrees.run_eq (h : Agrees V V') (stmt : StmtIn) (data : inputOracles.Dat
 
 /-- Agreeing verifiers have equal runs against provers that use private coins. -/
 theorem Agrees.runWithCoins_eq (h : Agrees V V') (stmt : StmtIn) (data : inputOracles.Data)
-    {ProverOut : OracleTranscript protocol → Type} (p : OracleProver
+    {ProverOut : OracleTranscript protocol → Type} (p : OracleProverStrategy
       (unifSpec + ambient) protocol ProverOut) :
     V.runWithCoins stmt data p = V'.runWithCoins stmt data p := by
   simp only [OracleVerifier.runWithCoins_eq, liftWorld_self]
@@ -134,7 +134,7 @@ theorem runWithLog_eq_of_decide_eq {protocol : OracleProtocol}
       (V.outputMap stmt _ (toView protocol tr)).f (data, oracleMessages protocol tr) =
         (V'.outputMap stmt _ (toView protocol tr)).f (data, oracleMessages protocol tr))
     (stmt : StmtIn) (data : inputOracles.Data) {ProverOut : OracleTranscript protocol → Type}
-    (p : OracleProver (unifSpec + ambient) protocol ProverOut) :
+    (p : OracleProverStrategy (unifSpec + ambient) protocol ProverOut) :
     V.runWithLog stmt data p = V'.runWithLog stmt data p := by
   simp only [runWithLog_eq]
   refine bind_congr fun r => ?_
@@ -159,7 +159,7 @@ theorem Agrees.extractionGame_eq (h : Agrees V V') {ProverOut WitOut : OracleTra
       (WitOut := WitOut)
       (StmtOut := OracleVerifier.Output StmtOut outputOracles))
     (E : Extractor.OracleStraightLine ambient protocol WitIn WitOut)
-    (stmt : StmtIn × inputOracles.Data) (p : OracleProver (unifSpec + ambient)
+    (stmt : StmtIn × inputOracles.Data) (p : OracleProverStrategy (unifSpec + ambient)
       protocol ProverOut) :
     V.extractionGame readOut E stmt p = V'.extractionGame readOut E stmt p := by
   simp only [OracleVerifier.extractionGame, liftWorld_self, runWithAmbientLog_eq, bind_assoc]
@@ -243,7 +243,7 @@ theorem Agrees.completeness_iff (h : Agrees V V') {ProverOut : OracleTranscript 
       outputOracles))
     (J : OutputJudgement (Outcome oracleRoles protocol ProverOut (OracleVerifier.Output StmtOut
       outputOracles)) outputRelation)
-    (honestProver : ∀ stmt, inputRelation.Witness stmt → OracleProver (unifSpec + ambient)
+    (honestProver : ∀ stmt, inputRelation.Witness stmt → OracleProverStrategy (unifSpec + ambient)
       protocol ProverOut)
     (ε : ℝ≥0∞) :
     completeness inputRelation outputRelation J
@@ -433,7 +433,8 @@ theorem run_cast {κ X : Type} {spec : OracleSpec κ} (e : protocol' = protocol)
       (fun path => OracleVerifier.Output StmtOut outputOracles (e ▸ path)) → X)
     (hfg : ∀ tr out verdict,
       f ⟨e ▸ tr, out, _root_.cast (by subst e; rfl) verdict⟩ = g ⟨tr, out, verdict⟩)
-    (stmt : StmtIn) (data : inputOracles.Data) (p : OracleProver ambient protocol ProverOut) :
+    (stmt : StmtIn) (data : inputOracles.Data) (p : OracleProverStrategy ambient
+      protocol ProverOut) :
     simulateQ (e ▸ impl) (f <$> (V.cast e).run stmt data p) =
       simulateQ impl (g <$> V.run stmt data (_root_.cast (by subst e; rfl) p)) := by
   subst e

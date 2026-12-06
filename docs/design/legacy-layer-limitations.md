@@ -30,12 +30,12 @@ also holds the migration plan.
   states between them with dependent casts (`dcast`, in `Composition/Sequential/Append/Basic.lean`);
   reductions over protocol specs that are equal but not definitionally equal are related by the
   cast lemmas in `OracleReduction/Cast.lean` and `ProtocolSpec/Cast.lean`. In the interaction layer
-  a prover is a PolyFun focal strategy on the tree (`Prover`, in `Interactive/Reduction.lean`)
-  whose continuation keeps its private memory, and composition avoids concatenating round-indexed
-  prover-state families. The legacy receiver's effectful computation returns a pure
-  challenge-to-state function, so challenge-dependent effects must be deferred to a later action.
-  An interaction-layer prover has an effect slot at every boundary, so it can perform effects
-  depending on a received challenge immediately.
+  a prover is a PolyFun focal strategy on the tree (`ProverStrategy`, in
+  `Interactive/Reduction.lean`) whose continuation keeps its private memory, and composition avoids
+  concatenating round-indexed prover-state families. The legacy receiver's effectful computation
+  returns a pure challenge-to-state function, so challenge-dependent effects must be deferred to a
+  later action. An interaction-layer prover has an effect slot at every boundary, so it can perform
+  effects depending on a received challenge immediately.
 - **The verifier acts only after the interaction.** A legacy verifier is one function of the full
   transcript (`Verifier.verify`), and each challenge is sampled uniformly from its type by the
   execution (`ProtocolSpec.challengeQueryImpl`). The verifier cannot stop the protocol early. The

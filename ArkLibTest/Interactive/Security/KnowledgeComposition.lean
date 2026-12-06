@@ -124,7 +124,7 @@ theorem composed_export_eq (n : Nat) (b choice : Bool) (m : Nat) :
 /-! ### Runs -/
 
 /-- The prefix prover sends `7` and keeps it as private memory. -/
-def firstProver (choice : Bool) : OracleProver
+def firstProver (choice : Bool) : OracleProverStrategy
     OracleSpec.emptySpec firstProtocol (fun _ => Nat) :=
   pure ⟨(7 : Nat), pure fun _ => pure ⟨choice, pure (7 : Nat)⟩⟩
 
@@ -132,7 +132,7 @@ def firstProver (choice : Bool) : OracleProver
 output `41` or `73`. -/
 def secondProver (tr : OracleTranscript firstProtocol) (_ : Nat) :
     OracleComp OracleSpec.emptySpec
-      (OracleProver OracleSpec.emptySpec
+      (OracleProverStrategy OracleSpec.emptySpec
         (suffix tr.path) (fun _ => Nat)) := by
   rcases tr with ⟨n, b, choice, ⟨⟩⟩
   cases choice
@@ -140,8 +140,8 @@ def secondProver (tr : OracleTranscript firstProtocol) (_ : Nat) :
   · exact pure (pure ⟨(), pure (cond b 41 73 : Nat)⟩)
 
 /-- The whole prover. -/
-def prover (choice : Bool) : OracleProver OracleSpec.emptySpec combined (fun _ => Nat) :=
-  Generic.Prover.append (firstProver choice) secondProver
+def prover (choice : Bool) : OracleProverStrategy OracleSpec.emptySpec combined (fun _ => Nat) :=
+  Generic.ProverStrategy.append (firstProver choice) secondProver
 
 /-- Answers the only challenge of the composite with `b`. -/
 def handler (b : Bool) :

@@ -192,7 +192,7 @@ theorem intervalVerifier_run {ι : Type} (ambient : OracleSpec ι)
     (start count : ℕ) (bound : start + count ≤ n)
     (stmt : RoundStatement R n ⟨start, by omega⟩) (data : ∀ i, PolynomialData R n deg i)
     {Out : OracleTranscript (protocol R deg count) → Type}
-    (prover : OracleProver ambient (protocol R deg count) Out) :
+    (prover : OracleProverStrategy ambient (protocol R deg count) Out) :
     (intervalVerifier R deg n D ambient start count bound).run stmt data prover =
       (foldVerifier R deg ambient (polynomialFamily R n deg) (intervalCheck D)
         IntervalClaim.finish count).run (intervalInitial start count bound stmt) data prover := rfl

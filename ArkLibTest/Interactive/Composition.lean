@@ -17,16 +17,16 @@ namespace Interactive.CompositionTests
 abbrev done : Protocol := .pure ⟨⟩
 abbrev ambient : OracleSpec Nat := Nat →ₒ PUnit
 
-def firstProver : Prover ambient done (fun _ => PUnit) := do
+def firstProver : ProverStrategy ambient done (fun _ => PUnit) := do
   liftM (ambient.query 0)
   pure ⟨⟩
 
-def suffix : Prover ambient done (fun _ => PUnit) := do
+def suffix : ProverStrategy ambient done (fun _ => PUnit) := do
   liftM (ambient.query 2)
   pure ⟨⟩
 
-def composed : Prover ambient (done.append (fun _ => done)) (fun _ => PUnit) :=
-  Generic.Prover.append firstProver (fun _ _ => do
+def composed : ProverStrategy ambient (done.append (fun _ => done)) (fun _ => PUnit) :=
+  Generic.ProverStrategy.append firstProver (fun _ _ => do
     liftM (ambient.query 1)
     pure suffix)
 
@@ -75,7 +75,7 @@ def compatible : OracleVerifier.OutputCompatibility queryDecision (fun _ => virt
 def combined := queryDecision.append (fun _ => virtualSuffix) compatible
 
 /-- The prover sends the function `n ↦ n + 5` and finishes. -/
-def oracleProver : OracleProver emptySpec0
+def oracleProver : OracleProverStrategy emptySpec0
     (tree.append (fun _ => emptyTree)) (fun _ => PUnit) :=
   pure ⟨fun n => n + 5, pure ⟨⟩⟩
 
@@ -158,7 +158,7 @@ def routed (out : PrefixOutput) :=
 def firstMessage : OracleTranscript tree := ⟨fun n => n + 5, ⟨⟩⟩
 def secondMessage : OracleTranscript tree := ⟨fun n => 7 * n, ⟨⟩⟩
 
-def twoStageProver : OracleProver labels twoStages (fun _ => PUnit) :=
+def twoStageProver : OracleProverStrategy labels twoStages (fun _ => PUnit) :=
   pure ⟨firstMessage.1, pure ⟨secondMessage.1, pure ⟨⟩⟩⟩
 
 def labelHandler : QueryImpl labels (StateM (List Nat)) where
@@ -218,7 +218,7 @@ def deterministicCompatible :
 def deterministicAppend :=
   deterministicPrefix.append (fun _ => constantSuffix) deterministicCompatible
 
-def unitProver : OracleProver (Unit →ₒ Bool) (emptyTree.append (fun _ => emptyTree))
+def unitProver : OracleProverStrategy (Unit →ₒ Bool) (emptyTree.append (fun _ => emptyTree))
     (fun _ => PUnit) := pure ⟨⟩
 
 def bitHandler : QueryImpl

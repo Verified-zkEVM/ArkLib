@@ -92,7 +92,7 @@ theorem decideWith_append_foldVerifier (k : ℕ) (stmt : State (k + 1)) (data : 
 /-- Appending a round to the remaining checks gives the actual interaction-layer fold run. -/
 theorem run_append_foldVerifier (k : ℕ) (stmt : State (k + 1)) (data : inputs.Data)
     {Out : OracleTranscript (protocol R deg (k + 1)) → Type}
-    (prover : OracleProver ambient (protocol R deg (k + 1)) Out) :
+    (prover : OracleProverStrategy ambient (protocol R deg (k + 1)) Out) :
     ((foldHeadVerifier (deg := deg) ambient inputs V k).append
       (fun _ => foldVerifier R deg ambient inputs V finish k)
       (foldCompatibility (deg := deg) ambient inputs V finish k)).run stmt data prover =
@@ -110,7 +110,7 @@ theorem run_append_intervalVerifier [DecidableEq R] {n d : ℕ} (D : Fin d → R
     (start count : ℕ) (bound : start + (count + 1) ≤ n)
     (stmt : RoundStatement R n ⟨start, by omega⟩) (data : ∀ i, PolynomialData R n deg i)
     {Out : OracleTranscript (protocol R deg (count + 1)) → Type}
-    (prover : OracleProver ambient (protocol R deg (count + 1)) Out) :
+    (prover : OracleProverStrategy ambient (protocol R deg (count + 1)) Out) :
     let checks := intervalCheck (stop := ⟨count + 1 + start, by omega⟩) D
     ((foldHeadVerifier (deg := deg) ambient (polynomialFamily R n deg) checks count).append
       (fun _ => foldVerifier R deg ambient (polynomialFamily R n deg) checks
@@ -185,7 +185,7 @@ The comparison preserves the entire transcript, private prover output and origin
 theorem run_append_public_intervalVerifier (start count : ℕ) (bound : start + (count + 1) ≤ n)
     (stmt : RoundStatement R n ⟨start, by omega⟩) (data : ∀ i, PolynomialData R n deg i)
     {Out : OracleTranscript (protocol R deg (count + 1)) → Type}
-    (prover : OracleProver ambient (protocol R deg (count + 1)) Out) :
+    (prover : OracleProverStrategy ambient (protocol R deg (count + 1)) Out) :
     ((intervalVerifier R deg n D ambient start 1 (by omega)).append
       (fun _ => intervalVerifier R deg n D ambient (1 + start) count (by omega))
       (publicIntervalCompatibility ambient D start count bound)).run stmt data prover =

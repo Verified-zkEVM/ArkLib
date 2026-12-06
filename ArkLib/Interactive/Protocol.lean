@@ -69,7 +69,7 @@ A protocol is built from three cases:
   continues as `rest`.
 
 A message may decide the rest of the protocol. A challenge never does. A protocol fixes only the
-shape of an interaction. `Prover` and `Verifier` say how the moves are computed.
+shape of an interaction. `ProverStrategy` and `Verifier` say how the moves are computed.
 
 For example, a round in which the prover sends a natural number and the verifier replies with a
 bit is `Protocol.message ℕ fun _ => Protocol.challenge Bool Protocol.done`.

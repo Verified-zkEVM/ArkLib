@@ -615,7 +615,7 @@ def draws : PrefixChallengePrograms plainRoles ambient protocol
   | _, _, .down _ (.down _ tail), _, _ => nomatch tail
 
 /-- A focal strategy that observes both challenges and returns a unit output. -/
-def prover : Prover ambient protocol (fun _ => Unit) :=
+def prover : ProverStrategy ambient protocol (fun _ => Unit) :=
   pure (fun _ => pure (fun _ => pure ()))
 
 /-- The actual executor retains the first challenge when choosing the second sampler. -/
@@ -710,7 +710,7 @@ def copyOracle : PrefixChallengePrograms oracleRoles spec protocol
   | _, _, .down _ (.down _ tail), _, _ => nomatch tail
 
 /-- The prover sends the oracle bit `b`, then observes the challenge. -/
-def prover (b : Bool) : OracleProver spec protocol (fun _ => Unit) :=
+def prover (b : Bool) : OracleProverStrategy spec protocol (fun _ => Unit) :=
   pure ⟨b, pure fun _ => pure ()⟩
 
 /-- The generic run returns the oracle bit as the challenge. -/
@@ -886,7 +886,7 @@ def handler : QueryImpl ambient (OptionT ProbComp) where
 def protocol : Protocol := .liftBind (.message Unit) (fun _ => .pure ⟨⟩)
 
 /-- The prover must obtain an impossible answer before sending. -/
-def prover : Prover ambient protocol (fun _ => Unit) := do
+def prover : ProverStrategy ambient protocol (fun _ => Unit) := do
   let impossible ← liftM (ambient.query ())
   nomatch impossible
 
@@ -897,7 +897,7 @@ def verifier : Verifier ambient protocol Unit (fun _ => Unit) where
 /-- The empty-response query fails before the prover can produce a move. -/
 theorem interpreted_action : simulateQ handler prover =
     (failure : OptionT ProbComp ((_move : Unit) ×
-      Prover ambient (.pure ⟨⟩) (fun _ => Unit))) := by
+      ProverStrategy ambient (.pure ⟨⟩) (fun _ => Unit))) := by
   simp [prover, handler, simulateQ_bind]
 
 /-- There are no challenge nodes in the one-message protocol. -/

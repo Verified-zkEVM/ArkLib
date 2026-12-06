@@ -142,7 +142,7 @@ theorem comapInputs_run {ι : Type} {ambient : OracleSpec ι} {protocol : Oracle
     {ProverOut : OracleTranscript protocol → Type}
     (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles)
     (r : OracleMap inputOracles' inputOracles) (stmt : StmtIn)
-    (data : inputOracles'.Data) (prover : OracleProver ambient protocol ProverOut) :
+    (data : inputOracles'.Data) (prover : OracleProverStrategy ambient protocol ProverOut) :
     (V.comapInputs r).run stmt data prover = V.run stmt (r.f data) prover := by
   rw [OracleVerifier.run_eq, OracleVerifier.run_eq]
   refine _root_.bind_congr fun z => ?_
@@ -405,7 +405,7 @@ def run {StmtIn : Type} {inputOracles : OracleBundle}
     (c : StageChain ambient StmtIn inputOracles) (e : c.Compatibility) (stmt : StmtIn)
       (data : inputOracles.Data)
     {ProverOut : OracleTranscript c.protocol → Type}
-    (prover : OracleProver ambient c.protocol ProverOut) :
+    (prover : OracleProverStrategy ambient c.protocol ProverOut) :
     OracleComp ambient
       (Outcome oracleRoles c.protocol ProverOut (OracleVerifier.Output c.Out c.outputs)) :=
   simulateQ c.challengeImpl ((c.verifier e).run stmt data prover)
@@ -495,7 +495,7 @@ the first decision and, after its acceptance only, the rest's decision. This is 
 the first stage, not a split at an arbitrary stage. -/
 theorem run_cons (stmt : StmtIn) (data : inputOracles.Data)
     {ProverOut : OracleTranscript (protocol'.append fun path => (rest path).protocol) → Type}
-    (prover : OracleProver ambient (protocol'.append fun path => (rest path).protocol)
+    (prover : OracleProverStrategy ambient (protocol'.append fun path => (rest path).protocol)
       ProverOut) :
     (cons protocol' V draw₁ rest).run ⟨e, compatible⟩ stmt data prover =
       simulateQ (QueryImpl.id' ambient + QueryImpl.mk

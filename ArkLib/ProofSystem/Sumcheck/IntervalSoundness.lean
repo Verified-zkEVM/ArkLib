@@ -167,7 +167,7 @@ identifying its endpoint with `n`. -/
 theorem intervalVerifier_full_run {ι : Type} (ambient : OracleSpec ι)
     (stmt : RoundStatement R n 0) (data : ∀ i, PolynomialData R n deg i)
     {Out : OracleTranscript (protocol R deg n) → Type}
-    (prover : OracleProver ambient (protocol R deg n) Out) :
+    (prover : OracleProverStrategy ambient (protocol R deg n) Out) :
     (intervalVerifier R deg n D ambient 0 n (by omega)).run stmt data prover =
       (indexedVerifier R deg n D ambient).run stmt data prover := by
   rw [indexedVerifier_run]

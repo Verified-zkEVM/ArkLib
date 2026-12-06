@@ -96,7 +96,7 @@ theorem quarterReduction_runOutcome (n : ℕ) (i : Fin (n + 1)) (h : 4 * i.val =
   have hmod : n % 4 = 0 := by omega
   have hhalf : n / 2 = 2 * i.val := by omega
   simp only [Reduction.runOutcome, Verifier.runWithCoins, Verifier.liftWorld_self,
-    TwoParty.Lens.run, Generic.Prover.simulate,
+    TwoParty.Lens.run, Generic.ProverStrategy.simulate,
     quarterReduction, quarterVerifier, simulateQ_pure, hmod, ↓reduceIte, OptionT.run_pure,
     LawfulMonad.bind_pure_comp, LawfulApplicative.map_pure]
   rw [Interaction.TwoParty.Lens.runWith_pure]
@@ -110,7 +110,7 @@ theorem halfReduction_runOutcome (t : ℕ) (j : Fin (t + 1)) (h : 2 * j.val = t)
         OracleComp (unifSpec + (emptySpec + challengeSpec plainRoles zero)) _) := by
   have heven : t % 2 = 0 := by omega
   simp only [Reduction.runOutcome, Verifier.runWithCoins, Verifier.liftWorld_self,
-    TwoParty.Lens.run, Generic.Prover.simulate,
+    TwoParty.Lens.run, Generic.ProverStrategy.simulate,
     halfReduction, evenVerifier, simulateQ_pure, heven, ↓reduceIte, OptionT.run_pure,
     LawfulMonad.bind_pure_comp, LawfulApplicative.map_pure]
   rw [Interaction.TwoParty.Lens.runWith_pure]

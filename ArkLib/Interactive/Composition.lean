@@ -22,7 +22,8 @@ the two parts: the provers, the samplers and the verifiers.
   a transcript of `protocol₁` and a transcript of the suffix. `TranscriptAt.split` does the same for
   a transcript at a given path, such as a verifier's view, and `PlainView.split` and `View.split`
   are its cases for the two kinds of verifier.
-* **Provers.** `Generic.Prover.append p f` runs the prover `p` on `protocol₁`. When `p` finishes,
+* **Provers.** `Generic.ProverStrategy.append p f` runs the prover `p` on `protocol₁`.
+  When `p` finishes,
   the effectful function `f` computes the suffix prover from the prefix transcript and the prefix
   output.
 * **Samplers.** `appendSampler` draws the challenges of `protocol₁`, then those of the suffix
@@ -47,7 +48,7 @@ the two parts: the provers, the samplers and the verifiers.
 
 * `TranscriptAt.split`, `PlainView.split`, `View.split`: split a transcript at a path of the
   appended protocol.
-* `Generic.Prover.append`: run a prover on `protocol₁`, then the suffix prover it computes.
+* `Generic.ProverStrategy.append`: run a prover on `protocol₁`, then the suffix prover it computes.
 * `appendSampler`: the sampler of `protocol₁` followed by the sampler of the suffix.
 * `prefixDraw`, `suffixDraw`, `combineDraw`: restrict and combine families of challenge draws.
 * `Verifier.append`: the prefix decision followed, on acceptance, by the suffix decision.
@@ -59,7 +60,8 @@ the two parts: the provers, the samplers and the verifiers.
 
 ## Main statements
 
-* `run_appendSampler`: running `Generic.Prover.append p f` against `appendSampler` runs `p` against
+* `run_appendSampler`: running `Generic.ProverStrategy.append p f` against `appendSampler`
+  runs `p` against
   the prefix sampler, then `f`, then the suffix prover against the suffix sampler.
 * `run_splitSampler`: any prover of the appended protocol runs in the same way, through its prefix
   part `Focal.splitPrefix`.
@@ -364,11 +366,12 @@ theorem Verifier.support_append {ι : Type} {σ : Type} {ambient : OracleSpec ι
 
 /-! ### Appending provers and samplers -/
 
-/-- The prover of `protocol₁.append protocol₂`. `Generic.Prover.append p f` runs `p` on `protocol₁`.
+/-- The prover of `protocol₁.append protocol₂`. `Generic.ProverStrategy.append p f` runs `p`
+on `protocol₁`.
 When `p` finishes with transcript `tr` and output `mid`, it runs `f tr mid`, which computes the
 suffix prover, and then runs that prover on `protocol₂ tr.path`. This is PolyFun's `Focal.compFlat`.
 -/
-abbrev Generic.Prover.append := @Focal.compFlat
+abbrev Generic.ProverStrategy.append := @Focal.compFlat
 
 /-- The sampler of `protocol₁.append protocol₂`: it answers the challenges of `protocol₁` with
 `draw₁`, then those of the suffix `protocol₂ path` with `draw₂ path`, where `path` is the prefix
@@ -602,7 +605,8 @@ theorem plainSampler_append_eq {m : Type → Type} [Monad m] [LawfulMonad m]
         draw) := by
   rw [appendSampler_eq, combineDraw_prefixDraw_suffixDraw]
 
-/-- Running `Generic.Prover.append p f` against `appendSampler` runs `p` against the prefix sampler,
+/-- Running `Generic.ProverStrategy.append p f` against `appendSampler` runs `p` against the
+prefix sampler,
 then `f` on the prefix transcript and output, then the resulting suffix prover against the suffix
 sampler. The effects happen in this order, and the transcript is the append of the two transcripts.
 -/
@@ -619,7 +623,7 @@ theorem run_appendSampler {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePo
     (draw₁ : (c : ChallengeNode roles protocol₁) → m (challengeSpec roles protocol₁ c))
     (draw₂ : (path : Path protocol₁) → (c : ChallengeNode roles (protocol₂ path)) → m
       (challengeSpec roles (protocol₂ path) c)) :
-    TwoParty.Lens.run (protocol₁.append protocol₂) (Generic.Prover.append p f)
+    TwoParty.Lens.run (protocol₁.append protocol₂) (Generic.ProverStrategy.append p f)
       (appendSampler protocol₁
       protocol₂ draw₁ draw₂) =
       (do

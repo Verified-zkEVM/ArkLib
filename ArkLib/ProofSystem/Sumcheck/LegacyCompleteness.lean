@@ -58,9 +58,9 @@ theorem legacyProver_perfectCompleteness :
   rw [← statefulOracle_prod_cast (protocol_eq R deg n).symm world
     (oracleChallengeImpl ProtocolSpec.challengeQueryImpl)]
   have transport {a b : OracleProtocol} (e : a = b) {O : Type}
-      (p : OracleProver ambient a (fun _ => O)) :
-      (e ▸ p.withCoins : OracleProver (unifSpec + ambient) b (fun _ => O)) =
-        (e ▸ p : OracleProver ambient b (fun _ => O)).withCoins := by
+      (p : OracleProverStrategy ambient a (fun _ => O)) :
+      (e ▸ p.withCoins : OracleProverStrategy (unifSpec + ambient) b (fun _ => O)) =
+        (e ▸ p : OracleProverStrategy ambient b (fun _ => O)).withCoins := by
     subst e
     rfl
   have hc := (completeness_cast (protocol_eq R deg n).symm _ _ _ _

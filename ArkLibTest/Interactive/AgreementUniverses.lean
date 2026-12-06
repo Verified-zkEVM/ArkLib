@@ -24,7 +24,7 @@ variable {ι : Type} {StmtIn : Type} {I : Type}
   {V V' : OracleVerifier ambient protocol StmtIn StmtOut (.ofIndexed A O) outputOracles}
 
 example (h : Agrees V V') (stmt : StmtIn) (data : ∀ i, A i)
-    {ProverOut : OracleTranscript protocol → Type} (p : OracleProver ambient protocol
+    {ProverOut : OracleTranscript protocol → Type} (p : OracleProverStrategy ambient protocol
       ProverOut) :
     V.run stmt data p = V'.run stmt data p := h.run_eq stmt data p
 

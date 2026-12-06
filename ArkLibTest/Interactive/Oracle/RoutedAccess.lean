@@ -105,8 +105,8 @@ def compatible : OracleVerifier.OutputCompatibility prefixVerifier (fun _ => suf
 def composed := prefixVerifier.append (fun _ => suffixVerifier) compatible
 
 /-- The prover sends the answer to query `a`, then the answer to query `b`, and keeps their sum. -/
-def prover (a b : Nat) : OracleProver ambient combined (fun _ => Nat) :=
-  Generic.Prover.append (s₂ := fun _ => single)
+def prover (a b : Nat) : OracleProverStrategy ambient combined (fun _ => Nat) :=
+  Generic.ProverStrategy.append (s₂ := fun _ => single)
     (do
       let first : Nat ← liftM (ambient.query a)
       pure ⟨first, pure first⟩)

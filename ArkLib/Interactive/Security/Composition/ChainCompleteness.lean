@@ -93,7 +93,7 @@ inductive StageChain.Provers :
         Wfin : Type}
       (rel : StmtIn × B.Data → Win → Prop)
       (prover : (stmt : StmtIn) → (data : B.Data) → Win →
-        OracleProver (unifSpec + ambient) protocol fun tr =>
+        OracleProverStrategy (unifSpec + ambient) protocol fun tr =>
         (_ : OracleVerifier.Output StmtOut middle tr.path) × Wmid)
       (ε : ℝ≥0∞) (next : (path : Path protocol) → Provers (rest path) Wmid Wfin) :
       Provers (.cons protocol V draw rest) Win Wfin
@@ -154,11 +154,13 @@ def readWitness : {StmtIn : Type} → {B : OracleBundle} → {c : StageChain amb
 witness that the stage hands over. This is the prover of `OracleReduction.append`. -/
 def prover : {StmtIn : Type} → {B : OracleBundle} → {c : StageChain ambient StmtIn B} →
     {Win Wfin : Type} → (Ps : Provers c Win Wfin) →
-    (stmt : StmtIn) → (data : B.Data) → Win → OracleProver (unifSpec + ambient) c.protocol Ps.Out
+    (stmt : StmtIn) → (data : B.Data) → Win → OracleProverStrategy (unifSpec + ambient)
+      c.protocol Ps.Out
   | _, _, _, _, _, .nil _, stmt, data, w =>
     show OracleComp (unifSpec + ambient) _ from pure ⟨(stmt, data), w⟩
   | _, _, .cons _ _ _ rest, _, _, .cons _ P _ next, stmt, data, w =>
-    Generic.Prover.append (s₂ := fun path => (rest path).protocol) (P stmt data w) fun tr mid =>
+    Generic.ProverStrategy.append (s₂ := fun path => (rest path).protocol) (P stmt data
+      w) fun tr mid =>
       pure (Strategy.mapOutput (fun tail => splitOut.ofAppend (fun path => (next path).Out) tr tail)
         ((next (Generic.Transcript.path tr)).prover mid.1.1 mid.1.2 mid.2))
 
@@ -189,7 +191,7 @@ variable {StmtIn : Type} {B : OracleBundle} {protocol : OracleProtocol} {StmtOut
 /-- The first stage of a chain as an oracle reduction: its prover and its verifier. -/
 abbrev stage (V : OracleVerifier ambient protocol StmtIn StmtOut B middle)
     (P : (stmt : StmtIn) → (data : B.Data) → Win →
-      OracleProver (unifSpec + ambient) protocol fun tr =>
+      OracleProverStrategy (unifSpec + ambient) protocol fun tr =>
         (_ : OracleVerifier.Output StmtOut middle tr.path) × Wmid) :
     OracleReduction ambient protocol StmtIn B (fun _ => Win) StmtOut middle
       (fun tr => (_ : OracleVerifier.Output StmtOut middle tr.path) × Wmid) :=
@@ -199,7 +201,7 @@ abbrev stage (V : OracleVerifier ambient protocol StmtIn StmtOut B middle)
 reductions of the rest. -/
 theorem reduction_cons (rel : StmtIn × B.Data → Win → Prop)
     (P : (stmt : StmtIn) → (data : B.Data) → Win →
-      OracleProver (unifSpec + ambient) protocol fun tr =>
+      OracleProverStrategy (unifSpec + ambient) protocol fun tr =>
         (_ : OracleVerifier.Output StmtOut middle tr.path) × Wmid)
     (ε : ℝ≥0∞) (next : (path' : Path protocol) → Provers (rest path') Wmid Wfin)
     (e : ∀ path', (rest path').Compatibility)
@@ -241,7 +243,7 @@ theorem error_cons {StmtIn : Type} {B : OracleBundle} {protocol : OracleProtocol
       Wfin : Type}
     (rel : StmtIn × B.Data → Win → Prop)
     (P : (stmt : StmtIn) → (data : B.Data) → Win →
-      OracleProver (unifSpec + ambient) protocol fun tr =>
+      OracleProverStrategy (unifSpec + ambient) protocol fun tr =>
         (_ : OracleVerifier.Output StmtOut middle tr.path) × Wmid)
     (ε : ℝ≥0∞) (next : (path' : Path protocol) → Provers (rest path') Wmid Wfin) :
     (Provers.cons (V := V) (draw := draw) rel P ε next).error =
@@ -260,7 +262,7 @@ theorem complete_cons (impl : QueryImpl ambient (StateT σ ProbComp)) {StmtIn : 
       Wfin : Type}
     (rel : StmtIn × B.Data → Win → Prop)
     (P : (stmt : StmtIn) → (data : B.Data) → Win →
-      OracleProver (unifSpec + ambient) protocol fun tr =>
+      OracleProverStrategy (unifSpec + ambient) protocol fun tr =>
         (_ : OracleVerifier.Output StmtOut middle tr.path) × Wmid)
     (ε : ℝ≥0∞) (next : (path : Path protocol) → Provers (rest path) Wmid Wfin)
     (hstage : ∀ (init : ProbComp σ) (challenges : QueryImpl (challengeSpec oracleRoles protocol)
@@ -303,7 +305,8 @@ theorem nil_runOutcome {StmtIn : Type} {B : OracleBundle} {W : Type} (rel : Stmt
     ((Provers.nil (ambient := ambient) rel).reduction ⟨⟩).runOutcome stmt data w =
       pure ⟨⟨⟩, ⟨(stmt, data), w⟩, some (stmt, data)⟩ := by
   rw [OracleReduction.runOutcome, OracleVerifier.runWithCoins_eq_decideOn]
-  simp only [TwoParty.Lens.run, Generic.Prover.simulate, reduction, prover, StageChain.protocol]
+  simp only [TwoParty.Lens.run, Generic.ProverStrategy.simulate, reduction, prover,
+      StageChain.protocol]
   erw [Interaction.TwoParty.Lens.runWith_pure (m := OracleComp
     (unifSpec + (ambient + challengeSpec oracleRoles
       (StageChain.nil (ambient := ambient) (StmtIn := StmtIn) B).protocol)))]

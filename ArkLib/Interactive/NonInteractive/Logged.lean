@@ -22,12 +22,12 @@ open PFunctor FreeM Interaction.TwoParty.Lens OracleSpec OracleComp
 variable {ι StmtIn P α : Type} {world : OracleSpec ι} {StmtOut : P → Type}
   {ProverOut WitOut : Transcript (Protocol.narg P) → Type} {WitIn : StmtIn → Type}
 
-private def send (p : Prover (unifSpec + world) (Protocol.narg P) ProverOut) :
+private def send (p : ProverStrategy (unifSpec + world) (Protocol.narg P) ProverOut) :
     OracleComp (unifSpec + world) ((path : P) × ProverOut ⟨path, ()⟩) := do
   let ⟨proof, finish⟩ ← p
   return ⟨proof, ← finish⟩
 
-private theorem nargRun (p : Prover (unifSpec + world) (Protocol.narg P) ProverOut) :
+private theorem nargRun (p : ProverStrategy (unifSpec + world) (Protocol.narg P) ProverOut) :
     run (Protocol.narg P) (p.simulate QueryImpl.proverWithCoins)
         (sampler plainRoles _ QueryImpl.challengeWithCoins) =
       simulateQ QueryImpl.proverWithCoins

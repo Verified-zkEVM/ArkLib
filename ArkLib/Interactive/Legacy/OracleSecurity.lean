@@ -98,7 +98,7 @@ theorem evalDist_experiment_embedOracleVerifier_run (world : StatefulOracle unif
     (chImpl : QueryImpl [pSpec.Challenge]ₒ ProbComp)
     (V : _root_.OracleVerifier oSpec StmtIn OStmtIn StmtOut OStmtOut pSpec) (stmt : StmtIn)
     (oStmt : ∀ i, OStmtIn i) {ProverOut : OracleTranscript (oracleProtocol pSpec) → Type}
-    (p : Interactive.OracleProver oSpec (oracleProtocol pSpec) ProverOut)
+    (p : Interactive.OracleProverStrategy oSpec (oracleProtocol pSpec) ProverOut)
     (E : Set (Outcome oracleRoles (oracleProtocol pSpec) ProverOut
       (fun _ => StmtOut × (∀ i, OStmtOut i)))) :
     letI : MeasurableSpace
@@ -133,7 +133,7 @@ theorem experiment_embedOracleVerifier_runWithCoins (world : StatefulOracle unif
     (V : _root_.OracleVerifier oSpec StmtIn OStmtIn StmtOut OStmtOut pSpec)
     (stmt : StmtIn) (oStmt : ∀ i, OStmtIn i)
     {ProverOut : OracleTranscript (oracleProtocol pSpec) → Type}
-    (p : Interactive.OracleProver (unifSpec + oSpec) (oracleProtocol pSpec) ProverOut) :
+    (p : Interactive.OracleProverStrategy (unifSpec + oSpec) (oracleProtocol pSpec) ProverOut) :
     (world.prod (.ofStateless (oracleChallengeImpl chImpl))).experiment
         ((embedOracleVerifier V).runWithCoins stmt oStmt p) =
       toOracleOutcome <$>
@@ -157,7 +157,7 @@ theorem evalDist_experiment_embedOracleVerifier_runWithCoins (world : StatefulOr
     (V : _root_.OracleVerifier oSpec StmtIn OStmtIn StmtOut OStmtOut pSpec)
     (stmt : StmtIn) (oStmt : ∀ i, OStmtIn i)
     {ProverOut : OracleTranscript (oracleProtocol pSpec) → Type}
-    (p : Interactive.OracleProver (unifSpec + oSpec) (oracleProtocol pSpec) ProverOut)
+    (p : Interactive.OracleProverStrategy (unifSpec + oSpec) (oracleProtocol pSpec) ProverOut)
     (E : Set (Outcome oracleRoles (oracleProtocol pSpec) ProverOut
       (fun _ => StmtOut × (∀ i, OStmtOut i)))) :
     letI : MeasurableSpace

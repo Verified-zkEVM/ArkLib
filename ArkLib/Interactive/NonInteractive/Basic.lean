@@ -137,7 +137,7 @@ variable {ι StmtIn ProofType : Type} {ambient : OracleSpec ι}
 /-- A run sends the proof, finishes the prover's output and calls the decision in that order.
 The program uses only the private coins and the world. -/
 theorem Verifier.runWithCoins_eq (V : Verifier ambient StmtIn ProofType StmtOut) (stmt : StmtIn)
-    (p : Prover (unifSpec + ambient) (Protocol.narg ProofType) ProverOut) :
+    (p : ProverStrategy (unifSpec + ambient) (Protocol.narg ProofType) ProverOut) :
     V.runWithCoins stmt p = simulateQ QueryImpl.proverWithCoins (do
       let ⟨proof, finish⟩ ← p
       let out ← finish
@@ -173,7 +173,7 @@ theorem Verifier.runWithCoins_eq (V : Verifier ambient StmtIn ProofType StmtOut)
 /-- A one-message run has the same distribution with cached and fresh challenge oracles. -/
 theorem Verifier.experiment_cached_eq_fresh (V : Verifier ambient StmtIn ProofType StmtOut)
     (world : StatefulOracle unifSpec ambient) (stmt : StmtIn)
-    (p : Prover (unifSpec + ambient) (Protocol.narg ProofType) ProverOut) :
+    (p : ProverStrategy (unifSpec + ambient) (Protocol.narg ProofType) ProverOut) :
     (world.prod (.cached _)).experiment (V.runWithCoins stmt p) =
       (world.prod (.fresh _)).experiment (V.runWithCoins stmt p) :=
   Protocol.narg.experiment_cached_eq_fresh world _

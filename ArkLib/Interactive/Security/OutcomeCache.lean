@@ -33,7 +33,7 @@ theorem Verifier.cache_eq_of_mem_support_runWithCoins {ν : Type}
       plainRoles protocol q)]
     (V : Verifier verifierSpec protocol StmtIn StmtOut) (world : StatefulOracle unifSpec ambient)
       (stmt : StmtIn)
-    (p : Prover (unifSpec + ambient) protocol ProverOut)
+    (p : ProverStrategy (unifSpec + ambient) protocol ProverOut)
     (st : world.State × (challengeSpec plainRoles protocol).QueryCache)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance)
@@ -71,7 +71,7 @@ theorem OracleVerifier.cache_eq_of_mem_support_runWithCoins {ν : Type}
       q)]
     (V : OracleVerifier verifierSpec protocol StmtIn StmtOut inputOracles outputOracles)
       (world : StatefulOracle unifSpec ambient)
-    (stmt : StmtIn) (data : inputOracles.Data) (p : OracleProver (unifSpec + ambient)
+    (stmt : StmtIn) (data : inputOracles.Data) (p : OracleProverStrategy (unifSpec + ambient)
       protocol ProverOut)
     (st : world.State × (challengeSpec oracleRoles protocol).QueryCache)
     (embedding : verifierSpec ⊂ₒ ambient := by
@@ -109,7 +109,7 @@ theorem Verifier.replayChallenges_of_mem_support_runWithCoins {ν : Type}
       plainRoles protocol q)]
     (V : Verifier verifierSpec protocol StmtIn StmtOut) (world : StatefulOracle unifSpec ambient)
       (stmt : StmtIn)
-    (p : Prover (unifSpec + ambient) protocol ProverOut)
+    (p : ProverStrategy (unifSpec + ambient) protocol ProverOut)
     (st : world.State × (challengeSpec plainRoles protocol).QueryCache)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance)
@@ -136,7 +136,7 @@ theorem OracleVerifier.replayChallenges_of_mem_support_runWithCoins {ν : Type}
       q)]
     (V : OracleVerifier verifierSpec protocol StmtIn StmtOut inputOracles outputOracles)
       (world : StatefulOracle unifSpec ambient)
-    (stmt : StmtIn) (data : inputOracles.Data) (p : OracleProver (unifSpec + ambient)
+    (stmt : StmtIn) (data : inputOracles.Data) (p : OracleProverStrategy (unifSpec + ambient)
       protocol ProverOut)
     (st : world.State × (challengeSpec oracleRoles protocol).QueryCache)
     (embedding : verifierSpec ⊂ₒ ambient := by

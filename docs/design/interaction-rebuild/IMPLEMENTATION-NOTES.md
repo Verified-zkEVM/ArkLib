@@ -404,8 +404,8 @@ or `Wout : OracleTranscript s → Type`. Their arguments are ordered
 with it. The extraction games read the prover output through `readOut : ∀ tr, Out tr → Wout tr`;
 the identity is a valid `readOut` when `Wout = Out`. The `withLogs` adapters, both extraction
 games, `mem_support_extractionGame`, the classical interfaces and their marginal lemmas carry the
-family. `Prover`, the generic `knowledgeSoundnessWith` and `knowledgeSoundness`, and the input
-witness types are unchanged.
+family. `ProverStrategy`, the generic `knowledgeSoundnessWith` and `knowledgeSoundness`, and the
+input witness types are unchanged.
 
 There is one theory for each notion. Constant witness types are the constant family `fun _ => W`
 at the use site. The legacy round-by-round transfers in `Legacy/Security.lean` and
@@ -837,12 +837,12 @@ The generic `OracleModel.satisfies_guarantee` interface has no Core counterpart.
 rows that used it, `degreeModel` and `degreeGuarantee`, are retired: their only client,
 `message_degree`, reads the bound from the message type.
 
-`Interactive.Generic.Prover.simulate_joinSlot` belongs beside `Generic.Prover.simulate` in
-`Interactive/Reduction.lean`. It now covers every protocol tree, lens, dependent prover
-output family and lawful target monad, including trees that are a single leaf. The Sumcheck tests use this law.
-`decodeTranscript_succ` is a simplification equation beside `decodeTranscript` in
-`Sumcheck/Execution.lean`. The four local transparency attributes added by the Sumcheck
-migration have been removed.
+`Interactive.Generic.ProverStrategy.simulate_joinSlot` belongs beside
+`Generic.ProverStrategy.simulate` in `Interactive/Reduction.lean`. It now covers every protocol
+tree, lens, dependent prover output family and lawful target monad, including trees that are a
+single leaf. The Sumcheck tests use this law. `decodeTranscript_succ` is a simplification equation
+beside `decodeTranscript` in `Sumcheck/Execution.lean`. The four local transparency attributes added
+by the Sumcheck migration have been removed.
 
 The affine message construction, evaluation law and oracle-answer law in `Effects` now quantify
 over every commutative semiring. Their natural-number instances use `2 * X + 1`, and an actual
@@ -1005,9 +1005,9 @@ on the end-decided program, without assuming that decision queries commute with 
 
 **Code.** `Reduction.append` and `OracleReduction.append` in
 [`Composition/Reduction.lean`](../../../ArkLib/Interactive/Composition/Reduction.lean) pair the
-composed verifier with `Prover.append`. The prefix prover hands over a statement, or a statement
-with its oracle data, and a witness whose type may depend on it. The composed prover casts the
-suffix prover's output to the split transcript (`splitOut.ofAppend`). The run laws
+composed verifier with `Generic.ProverStrategy.append`. The prefix prover hands over a statement, or
+a statement with its oracle data, and a witness whose type may depend on it. The composed prover
+casts the suffix prover's output to the split transcript (`splitOut.ofAppend`). The run laws
 `Reduction.append_runOutcome`, `OracleReduction.append_runOutcome` and
 `OracleReduction.append_runOutcome_eq_onAccept` are equalities of open oracle programs.
 

@@ -98,7 +98,7 @@ theorem oracleExtractionGame_embed
     (E : _root_.Extractor.StraightlineWithCoins oSpec (StmtIn × ∀ i, OStmtIn i)
       WitIn WitOut pSpec)
     (stmt : StmtIn) (oStmt : ∀ i, OStmtIn i)
-    (adv : Interactive.OracleProver CoinWorld (oracleProtocol pSpec)
+    (adv : Interactive.OracleProverStrategy CoinWorld (oracleProtocol pSpec)
       (fun _ => (StmtOut × (∀ i, OStmtOut i)) × WitOut)) :
     (fun z => z.1.2.2.map fun t => ((stmt, oStmt), z.2, t, z.1.2.1.2)) <$>
         (embedOracleVerifier V).extractionGame Interactive.Extractor.OutputReader.ofPair
@@ -151,7 +151,7 @@ transported prover on the plain tree, including the transcript, prover output, s
 final shared state. -/
 theorem runEq_ambientLogged_oracleProver (impl : QueryImpl oSpec (StateT σ ProbComp))
     (chImpl : QueryImpl [pSpec.Challenge]ₒ ProbComp) {X : Type}
-    (p : Interactive.OracleProver oSpec (oracleProtocol pSpec) (fun _ => X)) :
+    (p : Interactive.OracleProverStrategy oSpec (oracleProtocol pSpec) (fun _ => X)) :
     RunEq (expHandler impl (oracleChallengeImpl chImpl))
       (expHandler impl (plainChallengeImpl chImpl))
       ((fun z : ((_ : OracleTranscript (oracleProtocol pSpec)) × X × PUnit) × QueryLog oSpec
@@ -166,10 +166,10 @@ theorem runEq_ambientLogged_oracleProver (impl : QueryImpl oSpec (StateT σ Prob
       ((fun z : ((_ : Transcript (protocol pSpec)) × X × PUnit) × QueryLog oSpec =>
           ((decode pSpec z.1.1, z.1.2.1), z.2)) <$> ambientLogged
         (Interaction.TwoParty.Lens.run (protocol pSpec)
-          (Interactive.Generic.Prover.simulate ⟨fun q =>
+          (Interactive.Generic.ProverStrategy.simulate ⟨fun q =>
               liftM ((oSpec + challengeSpec plainRoles (protocol pSpec)).query (.inl q))⟩
             (toPlainFrom .focal 0 n (Nat.zero_add n) p :
-              Interactive.Prover oSpec (protocol pSpec) (fun _ => X)))
+              Interactive.ProverStrategy oSpec (protocol pSpec) (fun _ => X)))
           (sampler plainRoles (protocol pSpec) (fun c =>
             liftM ((oSpec + challengeSpec plainRoles (protocol pSpec)).query (.inr c)))))) :=
   RunEq.of_eq fun st => by
@@ -209,7 +209,7 @@ theorem prEvent_legacy_oracleKnowledge [MeasurableSpace WitIn] {Aux : Type}
     (stmt : StmtIn) (oStmt : ∀ i, OStmtIn i) (aux : Aux)
     (P : _root_.Prover CoinWorld (StmtIn × ∀ i, OStmtIn i) Aux
       (StmtOut × ∀ i, OStmtOut i) WitOut pSpec)
-    (adv : Interactive.OracleProver CoinWorld (oracleProtocol pSpec)
+    (adv : Interactive.OracleProverStrategy CoinWorld (oracleProtocol pSpec)
       (fun _ => (StmtOut × (∀ i, OStmtOut i)) × WitOut))
     (hadv : toPlainFrom .focal 0 n (Nat.zero_add n) adv = embedProver P (stmt, oStmt) aux)
     (hW : ∀ s : Set WitIn, MeasurableSet s) :
@@ -436,7 +436,7 @@ theorem completeness_cast (e : protocol' = protocol) (V : OracleVerifier ambient
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles protocol'))
     (relIn : Set ((StmtIn' × ∀ i, A i) × WIn)) (relOut : Set ((StmtOut' × ∀ j, B j) × WOut))
     (honestProver : ∀ (_ : StmtIn' × ∀ i, A i) (_ : WIn),
-      OracleProver (unifSpec + ambient) protocol' (fun _ => (StmtOut' × (∀ j, B j)) × WOut))
+      OracleProverStrategy (unifSpec + ambient) protocol' (fun _ => (StmtOut' × (∀ j, B j)) × WOut))
     (ε : ℝ≥0∞) :
     (letI : MeasurableSpace (Outcome oracleRoles protocol (fun _ => (StmtOut' × (∀ j, B j)) × WOut)
       (fun _ => StmtOut' × (∀ j, B j))) := ⊤

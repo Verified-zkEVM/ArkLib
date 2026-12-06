@@ -442,7 +442,7 @@ order. -/
 theorem runWithLog_eq_legacy (stmt : Spec.StatementRound R n 0)
     (data : ∀ i, Spec.OracleStatement R n deg i)
     {Out : OracleTranscript (protocol R deg n) → Type}
-    (p : OracleProver (unifSpec + ambient) (protocol R deg n) Out) :
+    (p : OracleProverStrategy (unifSpec + ambient) (protocol R deg n) Out) :
     (verifier R deg n D ambient).runWithLog stmt data p =
       (legacyVerifier R deg n D ambient).runWithLog stmt data p :=
   OracleVerifier.runWithLog_eq_of_decide_eq decide_eq_legacy outputMap_eq_legacy stmt data p
@@ -548,7 +548,7 @@ a final statement, its oracle data and a witness of type `WitOut`. It assumes in
 response types. The program includes every ambient query of the prover and of the decision. -/
 theorem run_eq_legacy {WitOut : Type} (stmt : Spec.StatementRound R n 0)
     (oStmt : ∀ i, Spec.OracleStatement R n deg i)
-    (p : OracleProver ambient (protocol R deg n) (fun _ =>
+    (p : OracleProverStrategy ambient (protocol R deg n) (fun _ =>
       (Spec.StatementRound R n (Fin.last n) × (∀ i, Spec.OracleStatement R n deg i)) × WitOut)) :
     simulateQ (challengeReindex R deg n ambient)
         (finalize <$> (verifier R deg n D ambient).run stmt oStmt p) =
@@ -609,7 +609,7 @@ variable (R : Type) [CommSemiring R] [DecidableEq R] [SampleableType R] (deg n :
 /-- The legacy honest Sumcheck prover, embedded and read on the interaction-layer tree. -/
 noncomputable def legacyProver
     (stmt : Spec.StatementRound R n 0 × ∀ i, Spec.OracleStatement R n deg i)
-    (wit : Unit) : OracleProver ambient (protocol R deg n)
+    (wit : Unit) : OracleProverStrategy ambient (protocol R deg n)
       (fun _ => (Spec.StatementRound R n (Fin.last n) × (∀ i, Spec.OracleStatement R n deg i)) ×
         Unit) :=
   (protocol_eq R deg n).symm ▸
@@ -642,7 +642,7 @@ theorem run_legacyProver (stmt : Spec.StatementRound R n 0)
       ((Spec.oracleReduction R deg D n ambient).run stmt oStmt ()).run := by
   rw [run_eq_legacy]
   simp only [legacyProver]
-  have h := eqRec_eqRec_symm (F := fun s => OracleProver ambient s (fun _ =>
+  have h := eqRec_eqRec_symm (F := fun s => OracleProverStrategy ambient s (fun _ =>
       (Spec.StatementRound R n (Fin.last n) × (∀ i, Spec.OracleStatement R n deg i)) × Unit))
     (protocol_eq R deg n)
     (embedOracleProver (Spec.oracleReduction R deg D n ambient).prover stmt oStmt ())

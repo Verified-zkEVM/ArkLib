@@ -30,7 +30,7 @@ theorem Verifier.freshChallengeQueries_runWithCoins {ν : Type}
     {protocol : Protocol} {StmtIn : Type} {StmtOut : Path protocol → Type} {ProverOut : Transcript
       protocol → Type}
     (V : Verifier verifierSpec protocol StmtIn StmtOut) (stmt : StmtIn)
-    (p : Prover (unifSpec + ambient) protocol ProverOut)
+    (p : ProverStrategy (unifSpec + ambient) protocol ProverOut)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
     FreshKeyQueries keySlot Set.univ (V.runWithCoins stmt p embedding) := by
@@ -50,7 +50,7 @@ theorem OracleVerifier.freshChallengeQueries_runWithCoins {ν : Type}
     {ProverOut : OracleTranscript protocol → Type}
     (V : OracleVerifier verifierSpec protocol StmtIn StmtOut inputOracles outputOracles)
       (stmt : StmtIn) (data : inputOracles.Data)
-    (p : OracleProver (unifSpec + ambient) protocol ProverOut)
+    (p : OracleProverStrategy (unifSpec + ambient) protocol ProverOut)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
     FreshKeyQueries keySlot Set.univ (V.runWithCoins stmt data p embedding) := by
@@ -74,7 +74,7 @@ theorem Verifier.evalDist_experiment_cached_eq_fresh {ν : Type}
     [MeasurableSpace (Outcome plainRoles protocol ProverOut StmtOut)]
     (V : Verifier verifierSpec protocol StmtIn StmtOut) (world : StatefulOracle unifSpec ambient)
       (stmt : StmtIn)
-    (p : Prover (unifSpec + ambient) protocol ProverOut)
+    (p : ProverStrategy (unifSpec + ambient) protocol ProverOut)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
     𝒟[(world.prod (.cached _)).experiment (V.runWithCoins stmt p embedding)] =
@@ -120,7 +120,7 @@ theorem OracleVerifier.evalDist_experiment_cached_eq_fresh {ν : Type}
     (V : OracleVerifier verifierSpec protocol StmtIn StmtOut inputOracles outputOracles)
       (world : StatefulOracle unifSpec ambient)
     (stmt : StmtIn) (data : inputOracles.Data)
-    (p : OracleProver (unifSpec + ambient) protocol ProverOut)
+    (p : OracleProverStrategy (unifSpec + ambient) protocol ProverOut)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
     𝒟[(world.prod (.cached _)).experiment (V.runWithCoins stmt data p embedding)] =

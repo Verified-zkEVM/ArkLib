@@ -82,7 +82,7 @@ theorem halfReduction_runOutcome (n : ℕ) (i : Fin (n + 1)) (h : 2 * i.val = n)
         OracleComp (unifSpec + (emptySpec + challengeSpec plainRoles zero)) _) := by
   have heven : n % 2 = 0 := by omega
   simp only [Reduction.runOutcome, Verifier.runWithCoins, Verifier.liftWorld_self,
-    TwoParty.Lens.run, Generic.Prover.simulate,
+    TwoParty.Lens.run, Generic.ProverStrategy.simulate,
     halfReduction, evenVerifier, simulateQ_pure, heven, ↓reduceIte, OptionT.run_pure,
     LawfulMonad.bind_pure_comp, LawfulApplicative.map_pure]
   rw [Interaction.TwoParty.Lens.runWith_pure]

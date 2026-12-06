@@ -301,7 +301,7 @@ def isEven (x : ℕ × noOracles.Data) (_ : Unit) : Prop := x.1 % 2 = 0
 
 /-- The honest even prover hands over the statement plus 2 and the input data. -/
 def evenProver (stmt : ℕ) (data : noOracles.Data) (_ : Unit) :
-    OracleProver (unifSpec + coin) zero fun tr =>
+    OracleProverStrategy (unifSpec + coin) zero fun tr =>
       (_ : OracleVerifier.Output (fun _ => ℕ) (fun _ => noOracles) tr.path) × Unit :=
   show OracleComp (unifSpec + coin) _ from pure ⟨(stmt + 2, data), ()⟩
 
@@ -310,7 +310,7 @@ theorem even_runOutcome (stmt : ℕ) (data : noOracles.Data) (h : stmt % 2 = 0) 
     (StageChain.Provers.stage evenVerifier evenProver).runOutcome stmt data () =
       pure ⟨⟨⟩, ⟨(stmt + 2, data), ()⟩, some (stmt + 2, data)⟩ := by
   rw [OracleReduction.runOutcome, OracleVerifier.runWithCoins_eq_decideOn]
-  simp only [TwoParty.Lens.run, Generic.Prover.simulate]
+  simp only [TwoParty.Lens.run, Generic.ProverStrategy.simulate]
   erw [Interaction.TwoParty.Lens.runWith_pure
     (m := OracleComp (unifSpec + (coin + challengeSpec oracleRoles zero)))]
   simp only [OracleVerifier.decideOn, OracleVerifier.decideWith, evenVerifier, h, ↓reduceIte,

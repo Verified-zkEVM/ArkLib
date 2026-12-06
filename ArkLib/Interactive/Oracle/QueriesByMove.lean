@@ -424,7 +424,7 @@ then log the verifier's decision. The decision's log has both its bundle queries
 ambient queries. -/
 def runWithQueriesByMove (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles
     outputOracles) (stmt : StmtIn)
-    (data : inputOracles.Data) (prover : OracleProver (unifSpec + ambient)
+    (data : inputOracles.Data) (prover : OracleProverStrategy (unifSpec + ambient)
       protocol ProverOut) :
     OracleComp (unifSpec + (ambient + challengeSpec oracleRoles protocol)) (QueriesByMove V
       ProverOut) :=
@@ -450,7 +450,7 @@ def runWithQueriesByMove (V : OracleVerifier ambient protocol StmtIn StmtOut inp
 the decision with all its queries logged. -/
 theorem runWithQueriesByMove_toLog (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles
     outputOracles) (stmt : StmtIn)
-    (data : inputOracles.Data) (prover : OracleProver (unifSpec + ambient)
+    (data : inputOracles.Data) (prover : OracleProverStrategy (unifSpec + ambient)
       protocol ProverOut) :
     QueriesByMove.toLog <$> V.runWithQueriesByMove stmt data prover = (do
   let full := unifSpec + (ambient + challengeSpec oracleRoles protocol)
@@ -552,7 +552,7 @@ end AmbientQueriesByMove
 only the ambient queries of the final decision. -/
 def runWithAmbientQueriesByMove (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles
     outputOracles) (stmt : StmtIn)
-    (data : inputOracles.Data) (prover : OracleProver (unifSpec + ambient)
+    (data : inputOracles.Data) (prover : OracleProverStrategy (unifSpec + ambient)
       protocol ProverOut) :
     OracleComp (unifSpec + (ambient + challengeSpec oracleRoles protocol)) (AmbientQueriesByMove V
       ProverOut) :=
@@ -580,7 +580,7 @@ def runWithAmbientQueriesByMove (V : OracleVerifier ambient protocol StmtIn Stmt
 the decision with its ambient queries logged. -/
 theorem runWithAmbientQueriesByMove_toLog (V : OracleVerifier ambient protocol StmtIn StmtOut
     inputOracles outputOracles)
-    (stmt : StmtIn) (data : inputOracles.Data) (prover : OracleProver (unifSpec + ambient)
+    (stmt : StmtIn) (data : inputOracles.Data) (prover : OracleProverStrategy (unifSpec + ambient)
       protocol ProverOut) :
     AmbientQueriesByMove.toLog <$> V.runWithAmbientQueriesByMove stmt data prover = (
       let full := unifSpec + (ambient + challengeSpec oracleRoles protocol)

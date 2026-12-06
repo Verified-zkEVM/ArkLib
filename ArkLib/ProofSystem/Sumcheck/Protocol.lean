@@ -214,18 +214,18 @@ theorem simulate_foldRounds {ι : Type} {ambient : OracleSpec ι} {m : Type → 
     (msg : (k : ℕ) → State (k + 1) → M)
     (next : (k : ℕ) → State (k + 1) → M → R → State k) (finish : State 0 → Out) (k : ℕ)
     (st : State k) :
-    Generic.Prover.simulate impl (foldRounds (m := OracleComp ambient) (eval := eval)
+    Generic.ProverStrategy.simulate impl (foldRounds (m := OracleComp ambient) (eval := eval)
         msg next finish k st) =
       foldRounds (m := m) msg next finish k st := by
   induction k with
-  | zero => exact (Generic.Prover.simulate_done impl _).trans (simulateQ_pure impl _)
+  | zero => exact (Generic.ProverStrategy.simulate_done impl _).trans (simulateQ_pure impl _)
   | succ k ih =>
-    refine (Generic.Prover.simulate_node impl _ _ _).trans ?_
+    refine (Generic.ProverStrategy.simulate_node impl _ _ _).trans ?_
     simp only [foldRounds, consProver]
     erw [simulateQ_pure, LawfulApplicative.map_pure]
     refine congrArg (pure (f := m)) (Sigma.ext rfl (heq_of_eq ?_))
-    change Generic.Prover.simulate impl _ = _
-    refine (Generic.Prover.simulate_node impl _ _ _).trans ?_
+    change Generic.ProverStrategy.simulate impl _ = _
+    refine (Generic.ProverStrategy.simulate_node impl _ _ _).trans ?_
     erw [simulateQ_pure, LawfulApplicative.map_pure]
     exact congrArg (pure (f := m)) (funext fun _ => ih _)
 

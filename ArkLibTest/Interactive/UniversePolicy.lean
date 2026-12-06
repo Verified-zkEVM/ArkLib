@@ -281,7 +281,7 @@ def handler : QueryImpl (smallAmbient + challengeSpec oracleRoles oracleDone) Id
   | .inr c => c.val.elim
 
 /-- The prover of the protocol with no rounds. -/
-def idle : OracleProver smallAmbient oracleDone (fun _ => PUnit) := pure ⟨⟩
+def idle : OracleProverStrategy smallAmbient oracleDone (fun _ => PUnit) := pure ⟨⟩
 
 /-- The run on input data that is `3` at every index. -/
 def observation := simulateQ handler (runnable.run () (fun _ => 3) idle)

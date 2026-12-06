@@ -487,7 +487,7 @@ def compatible : OracleVerifier.OutputCompatibility firstVerifier secondVerifier
 def verifier := firstVerifier.append secondVerifier compatible
 
 /-- The prover sends nothing and keeps no output. -/
-def prover : OracleProver ambient combined (fun _ => Unit) := pure fun _ => pure ()
+def prover : OracleProverStrategy ambient combined (fun _ => Unit) := pure fun _ => pure ()
 
 /-- The append boundary of a run. -/
 abbrev Boundary := RunBoundary oracleRoles ambient first (fun _ => second) (fun _ => Unit)
@@ -693,7 +693,7 @@ theorem append_soundness_of_pure_decide
     (world : StatefulOracle unifSpec ambient)
     (challenges : QueryImpl (challengeSpec plainRoles (protocol₁.append protocol₂)) ProbComp)
     (middleLanguage : Set StmtOut) (outputLanguage : Set U) (stmt : StmtIn)
-    (prover : Prover ambient (protocol₁.append protocol₂) ProverOut) (ε₁ ε₂ : ℝ≥0∞)
+    (prover : ProverStrategy ambient (protocol₁.append protocol₂) ProverOut) (ε₁ ε₂ : ℝ≥0∞)
     (hpure : ∀ path v, ∃ r, (V₁.decide stmt path v).run = pure r)
     (hprefix : Pr{let ⟨_, _, decision⟩ ←
       ((world.prod (.ofStateless ⟨prefixDraw plainRoles protocol₁ protocol₂ challenges⟩)).experiment
@@ -723,7 +723,7 @@ theorem append_soundness_of_stateless
     (init : ProbComp σ) (g : QueryImpl ambient ProbComp)
     (challenges : QueryImpl (challengeSpec plainRoles (protocol₁.append protocol₂)) ProbComp)
     (middleLanguage : Set StmtOut) (outputLanguage : Set U) (stmt : StmtIn)
-    (prover : Prover ambient (protocol₁.append protocol₂) ProverOut) (ε₁ ε₂ : ℝ≥0∞)
+    (prover : ProverStrategy ambient (protocol₁.append protocol₂) ProverOut) (ε₁ ε₂ : ℝ≥0∞)
     (hprefix : Pr{let ⟨_, _, decision⟩ ← (((StatefulOracle.mk _ init (g.liftTarget (StateT σ
       ProbComp))).prod
         (.ofStateless ⟨prefixDraw plainRoles protocol₁ protocol₂ challenges⟩)).experiment

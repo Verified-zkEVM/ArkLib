@@ -111,7 +111,7 @@ theorem verifier_run {ι : Type} (ambient : OracleSpec ι) (inputs : OracleBundl
     {State : ℕ → Type} {T : Type}
     (checks : RoundChecks R State) (finish : State 0 → T) (k : ℕ) (st : State k)
     (data : inputs.Data) {Out : OracleTranscript (protocol R M evaluate k) → Type}
-    (prover : OracleProver ambient (protocol R M evaluate k) Out) :
+    (prover : OracleProverStrategy ambient (protocol R M evaluate k) Out) :
     (verifier ambient inputs checks finish k).run st data prover = (do
       let ⟨tr, out, _⟩ ← Interaction.TwoParty.Lens.run (protocol R M evaluate k)
         (prover.simulate ⟨fun q => liftM

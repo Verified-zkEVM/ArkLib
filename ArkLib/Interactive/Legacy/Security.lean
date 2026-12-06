@@ -177,12 +177,12 @@ theorem simulate_mapOutput {P : PFunctor.{1, 0}} {roles : PFunctor.Lens P rolePo
     {spec : OracleSpec κ} {M : Type → Type} [Monad M] [LawfulMonad M] (F : QueryImpl spec M) :
     (protocol : FreeM P Unit) → {ProverOut ProverOut' : Generic.Transcript roles protocol → Type} →
       (f : ∀ tr, ProverOut tr → ProverOut' tr) →
-    (p : Interactive.Generic.Prover roles spec protocol ProverOut) →
-    Generic.Prover.simulate F (Strategy.mapOutput f p) = Strategy.mapOutput f
-      (Generic.Prover.simulate F p)
+    (p : Interactive.Generic.ProverStrategy roles spec protocol ProverOut) →
+    Generic.ProverStrategy.simulate F (Strategy.mapOutput f p) = Strategy.mapOutput f
+      (Generic.ProverStrategy.simulate F p)
   | .pure _, _, _, f, p => simulateQ_map F p (f ⟨⟩)
   | .liftBind a rest, _, _, f, p => by
-    rw [Generic.Prover.simulate_node, Generic.Prover.simulate_node]
+    rw [Generic.ProverStrategy.simulate_node, Generic.ProverStrategy.simulate_node]
     change _ <$> simulateQ F (_ <$> p) = _ <$> (_ <$> simulateQ F p)
     rw [simulateQ_map, Functor.map_map, Functor.map_map]
     refine congrArg (· <$> simulateQ F p) (funext fun c => ?_)
@@ -197,7 +197,7 @@ theorem verifier_run_mapOutput {StmtIn : Type} {protocol : Protocol} {StmtOut : 
     Type}
     (V : Interactive.Verifier oSpec protocol StmtIn StmtOut) (stmt : StmtIn)
       {ProverOut ProverOut' : Transcript protocol → Type}
-    (f : ∀ tr, ProverOut tr → ProverOut' tr) (p : Interactive.Prover oSpec protocol
+    (f : ∀ tr, ProverOut tr → ProverOut' tr) (p : Interactive.ProverStrategy oSpec protocol
       ProverOut) :
     V.run stmt (Strategy.mapOutput f p) =
       (fun obs => ⟨obs.1, f obs.1 obs.2.1, obs.2.2⟩) <$> V.run stmt p := by
@@ -224,7 +224,7 @@ variable (oSpec pSpec) in
 tree. -/
 def TranslState (Out : Type) (i : Fin (n + 1)) : Type :=
   Σ' (m : ℕ) (h : i.1 + m = n),
-    Interactive.Prover oSpec (suffix pSpec i.1 m h) (fun _ => Out)
+    Interactive.ProverStrategy oSpec (suffix pSpec i.1 m h) (fun _ => Out)
 
 /-- View the slot of round `j` at the node of direction `D`. -/
 def toSlot (j : Fin n) {A : Type} : (D : Direction) → pSpec.dir j = D →
@@ -236,7 +236,7 @@ def toSlot (j : Fin n) {A : Type} : (D : Direction) → pSpec.dir j = D →
 
 /-- The first slot of a remaining strategy, continuing in the translated state. -/
 def nextSlot {Out : Type} (j : Fin n) (m : ℕ) (h : j.1 + (m + 1) = n)
-    (q : Interactive.Prover oSpec (suffix pSpec j.1 (m + 1) h) (fun _ => Out)) :
+    (q : Interactive.ProverStrategy oSpec (suffix pSpec j.1 (m + 1) h) (fun _ => Out)) :
     OracleComp oSpec (Choice .focal (owner plainRoles (plainRound pSpec j))
       (Move plainRoles (plainRound pSpec j)) (fun _ => TranslState oSpec pSpec Out j.succ)) :=
   Choice.map .focal _ (fun _ next => ⟨m, by simp only [Fin.val_succ]; omega, next⟩) <$> q
@@ -244,7 +244,7 @@ def nextSlot {Out : Type} (j : Fin n) (m : ℕ) (h : j.1 + (m + 1) = n)
 /-- The legacy prover that plays a plain-tree strategy slot for slot and outputs the strategy's
 output. Its private input is trivial. -/
 def translate {StmtIn StmtOut WitOut : Type}
-    (p : Interactive.Prover oSpec (protocol pSpec) (fun _ => StmtOut × WitOut)) :
+    (p : Interactive.ProverStrategy oSpec (protocol pSpec) (fun _ => StmtOut × WitOut)) :
     _root_.Prover oSpec StmtIn PUnit StmtOut WitOut pSpec where
   PrvState := TranslState oSpec pSpec (StmtOut × WitOut)
   input _ := ⟨n, Nat.zero_add n, p⟩
@@ -263,9 +263,9 @@ variable {StmtIn StmtOut WitOut : Type}
 /-- The round slot of the translated prover, in the state with remaining strategy `q`, is the
 first slot of `q`. -/
 theorem roundSlot_translate
-    (p : Interactive.Prover oSpec (protocol pSpec) (fun _ => StmtOut × WitOut))
+    (p : Interactive.ProverStrategy oSpec (protocol pSpec) (fun _ => StmtOut × WitOut))
     (j : Fin n) (D : Direction) (hD : pSpec.dir j = D) (m : ℕ) (h : j.1 + (m + 1) = n)
-    (q : Interactive.Prover oSpec (suffix pSpec j.1 (m + 1) h)
+    (q : Interactive.ProverStrategy oSpec (suffix pSpec j.1 (m + 1) h)
       (fun _ => StmtOut × WitOut)) :
     roundSlot (translate (StmtIn := StmtIn) p) j D hD ⟨m + 1, h, q⟩ =
       toSlot j D hD (nextSlot j m h q) := by
@@ -279,9 +279,9 @@ theorem roundSlot_translate
 
 /-- The embedded translated prover from round `k` is the remaining strategy. -/
 theorem embedFrom_translate
-    (p : Interactive.Prover oSpec (protocol pSpec) (fun _ => StmtOut × WitOut)) :
+    (p : Interactive.ProverStrategy oSpec (protocol pSpec) (fun _ => StmtOut × WitOut)) :
     (m k : ℕ) → (h : k + m = n) →
-    (q : Interactive.Prover oSpec (suffix pSpec k m h) (fun _ => StmtOut × WitOut)) →
+    (q : Interactive.ProverStrategy oSpec (suffix pSpec k m h) (fun _ => StmtOut × WitOut)) →
     embedFrom (translate (StmtIn := StmtIn) p) k m h ⟨m, h, q⟩ = q
   | 0, k, h, q => by
     subst h
@@ -300,7 +300,7 @@ theorem embedFrom_translate
 
 /-- Translating an interaction-layer prover and embedding it back gives the same prover. -/
 theorem embedProver_translate
-    (p : Interactive.Prover oSpec (protocol pSpec) (fun _ => StmtOut × WitOut))
+    (p : Interactive.ProverStrategy oSpec (protocol pSpec) (fun _ => StmtOut × WitOut))
     (stmt : StmtIn) : embedProver (translate p) stmt ⟨⟩ = p :=
   embedFrom_translate p n 0 (Nat.zero_add n) p
 
@@ -342,7 +342,7 @@ theorem soundness_iff [∀ i, SampleableType (pSpec.Challenge i)]
   rw [Interactive.Verifier.soundness_iff]
   let V' := V.liftOracles (targetSpec := unifSpec + oSpec)
   have run_eq {ProverOut : Transcript (protocol pSpec) → Type} (stmt : StmtIn)
-      (p : Interactive.Prover (unifSpec + oSpec) (protocol pSpec) ProverOut) :
+      (p : Interactive.ProverStrategy (unifSpec + oSpec) (protocol pSpec) ProverOut) :
       (world.prod (.ofStateless
         (plainChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec))))).experiment
         ((embedVerifier V).runWithCoins stmt p) =
@@ -453,7 +453,7 @@ lifted legacy extractor, read as a legacy result, is the decoded logged prover-s
 followed by `knowledgeTail`. -/
 theorem extractionGame_embed (V : _root_.Verifier oSpec StmtIn StmtOut pSpec)
     (E : _root_.Extractor.StraightlineWithCoins oSpec StmtIn WitIn WitOut pSpec) (stmt : StmtIn)
-    (adv : Interactive.Prover (unifSpec + oSpec) (protocol pSpec)
+    (adv : Interactive.ProverStrategy (unifSpec + oSpec) (protocol pSpec)
       (fun _ => StmtOut × WitOut)) :
     (fun z => z.1.2.2.map fun t => (stmt, z.2, t, z.1.2.1.2)) <$>
         extractionGame (embedVerifier V) Interactive.Extractor.OutputReader.ofPair

@@ -92,17 +92,17 @@ def responseVerifier : OracleVerifier ambient responseProtocol Nat (fun _ => Boo
 /-- The prover records 4, answers the challenge with its successor, and adds the challenge to its
 private memory. -/
 def responseProver (memory : Nat × Nat) :
-    OracleProver ambient responseProtocol (fun _ => Nat × Nat × Nat) := do
+    OracleProverStrategy ambient responseProtocol (fun _ => Nat × Nat × Nat) := do
   liftM (ambient.query 4)
   pure fun (challenge : Nat) => pure ⟨challenge + 1, pure (memory.1, memory.2, challenge)⟩
 
 /-- A prover of `protocol` followed by the empty chain's protocol, which returns the prover's
 output. -/
-def close {protocol : OracleProtocol} {Out : Type} (prover : OracleProver ambient protocol
+def close {protocol : OracleProtocol} {Out : Type} (prover : OracleProverStrategy ambient protocol
     (fun _ => Out)) :
-    OracleProver ambient (protocol.append fun _ => (.pure ⟨⟩ : OracleProtocol))
+    OracleProverStrategy ambient (protocol.append fun _ => (.pure ⟨⟩ : OracleProtocol))
       (fun _ => Out) :=
-  Generic.Prover.append prover fun _ out => pure (pure out)
+  Generic.ProverStrategy.append prover fun _ out => pure (pure out)
 
 /-! ## Three heterogeneous stages -/
 
@@ -152,11 +152,11 @@ example (accept : Bool) :
 /-- The honest prover. The first prover records 0 and passes on `hidden + 1` with the parity of
 the input. The seam records 2 and starts the second prover on the chosen branch. The third prover
 records 4 and answers the challenge. -/
-def prover (answer hidden : Nat) : OracleProver ambient threeProtocol
+def prover (answer hidden : Nat) : OracleProverStrategy ambient threeProtocol
     (fun _ => Nat × Nat × Nat) :=
-  Generic.Prover.append (firstProver (answer % 2 == 0) hidden) fun _ mid => do
+  Generic.ProverStrategy.append (firstProver (answer % 2 == 0) hidden) fun _ mid => do
     liftM (ambient.query 2)
-    pure (Generic.Prover.append (secondProver mid.2 mid.1) fun _ memory =>
+    pure (Generic.ProverStrategy.append (secondProver mid.2 mid.1) fun _ memory =>
       pure (close (responseProver memory)))
 
 /-- Log each ambient event. -/
@@ -236,8 +236,8 @@ abbrev twoProtocol : OracleProtocol :=
 
 /-- The prover of the two stages with an explicit branch choice. -/
 def twoProverWith (choice : Bool) (hidden : Nat) :
-    OracleProver ambient twoProtocol (fun _ => Nat × Nat) :=
-  Generic.Prover.append (firstProver choice hidden) fun _ mid => do
+    OracleProverStrategy ambient twoProtocol (fun _ => Nat × Nat) :=
+  Generic.ProverStrategy.append (firstProver choice hidden) fun _ mid => do
     liftM (ambient.query 2)
     pure (close (secondProver mid.2 mid.1))
 
@@ -408,16 +408,16 @@ def shapeMaps : shapeStages.StatementFree :=
 /-- The prover on the selected branch: on `true` it answers the challenge, on `false` it records
 33 and sends 5. -/
 def selectedProver : (b : Bool) → (memory : Nat × Nat) →
-    OracleProver ambient (selected ⟨b, ⟨⟩⟩).protocol (fun _ => Nat × Nat × Nat)
+    OracleProverStrategy ambient (selected ⟨b, ⟨⟩⟩).protocol (fun _ => Nat × Nat × Nat)
   | true, memory => close (responseProver memory)
   | false, memory => close (do
       liftM (ambient.query 33)
       pure ⟨(5 : Nat), pure (memory.1, memory.2, 0)⟩ :
-        OracleProver ambient reply (fun _ => Nat × Nat × Nat))
+        OracleProverStrategy ambient reply (fun _ => Nat × Nat × Nat))
 
 /-- The prover records 30, sends `choice`, and continues on the branch it selected. -/
 def shapeProver (choice : Bool) (memory : Nat × Nat) :
-    OracleProver ambient shapeStages.protocol (fun _ => Nat × Nat × Nat) := do
+    OracleProverStrategy ambient shapeStages.protocol (fun _ => Nat × Nat × Nat) := do
   liftM (ambient.query 30)
   pure ⟨choice, selectedProver choice memory⟩
 
@@ -532,7 +532,7 @@ def echoCheckEvidence : echoCheck.Compatibility :=
       echo_accepted stmt t _ _ ((OracleVerifier.prefixRoute path).f data) h⟩
 
 /-- The prover of the interaction-free stages returns nothing. -/
-def echoCheckProver : OracleProver ambient echoCheck.protocol (fun _ => Unit) := pure ()
+def echoCheckProver : OracleProverStrategy ambient echoCheck.protocol (fun _ => Unit) := pure ()
 
 /-- The verdict of the two stages on the input statement, with the final oracle's answer. -/
 def echoCheckSummary (stmt : Nat) : Option (Nat × Nat) :=
@@ -634,7 +634,7 @@ example : wideNarrowVerifier.decideWith =
     (wideNarrow.verifier wideNarrowMaps.compatibility).decideWith := rfl
 
 /-- The prover of the interaction-free stages returns nothing. -/
-def wideNarrowProver : OracleProver ambient wideNarrow.protocol (fun _ => Unit) := pure ()
+def wideNarrowProver : OracleProverStrategy ambient wideNarrow.protocol (fun _ => Unit) := pure ()
 
 /-- The verdict and the final oracle's answer on the input data `answer`. -/
 def wideNarrowSummary (answer : Nat) : Option (Bool × Bool) :=

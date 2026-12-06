@@ -112,7 +112,7 @@ run_cmd do
   for decl in [``Sumcheck.project_eq_shape, ``Sumcheck.run_roundProver,
       ``Sumcheck.run_consProver, ``Sumcheck.run_foldRounds,
       ``Sumcheck.simulate_foldRounds, ``Sumcheck.run_honestProver,
-      ``Sumcheck.simulate_honestProver, ``Interactive.Generic.Prover.simulate_node] do
+      ``Sumcheck.simulate_honestProver, ``Interactive.Generic.ProverStrategy.simulate_node] do
     for ax in ← Lean.collectAxioms decl do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "unexpected axiom {ax} in {decl}"

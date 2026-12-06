@@ -18,7 +18,8 @@ statement back. Its witness part does the same for the prover's input witness an
 
 * `Verifier.liftContext` decides with the inner verifier on the projected statement and lifts
   an accepted output. The decision stays passive.
-* `Generic.Prover.liftContext` runs the inner prover on the projected input and maps its output. It
+* `Generic.ProverStrategy.liftContext` runs the inner prover on the projected input and maps
+  its output. It
   changes no node slot.
 * `Verifier.liftContext_run` and `Reduction.liftContext_runOutcome` state that a lifted run is a
   post-map of the inner run on the projected input. The verifier lemma holds for every prover.
@@ -104,14 +105,16 @@ structure ExtractorLens {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly
 
 /-- Run the inner prover on the projected input and map its output through the witness lens.
 Every node slot is the inner prover's slot. -/
-def Generic.Prover.liftContext {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly0}
+def Generic.ProverStrategy.liftContext {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly0}
     {ι : Type} {ambient : OracleSpec.{0, 0} ι} {protocol : FreeM P Unit}
     {OuterIn : Type} {InnerIn : Type} {OuterWit : OuterIn → Type} {InnerWit : InnerIn → Type}
     {OuterOut InnerOut : Generic.Transcript roles protocol → Type}
     (proj : OuterIn → InnerIn) (lens : WitnessLens roles protocol proj OuterWit InnerWit OuterOut
       InnerOut)
-    (prover : (stmt : InnerIn) → InnerWit stmt → Generic.Prover roles ambient protocol InnerOut)
-    (stmt : OuterIn) (wit : OuterWit stmt) : Generic.Prover roles ambient protocol OuterOut :=
+    (prover : (stmt : InnerIn) → InnerWit stmt → Generic.ProverStrategy roles ambient
+      protocol InnerOut)
+    (stmt : OuterIn) (wit : OuterWit stmt) : Generic.ProverStrategy roles ambient
+      protocol OuterOut :=
   Strategy.mapOutput (lens.lift stmt wit) (prover (proj stmt) (lens.proj stmt wit))
 
 /-- Decide with the inner verifier on the projected statement and lift an accepted output. -/
@@ -132,24 +135,25 @@ def Reduction.liftContext {ι : Type} {ambient : OracleSpec.{0, 0} ι} {protocol
       OuterOut InnerOut)
     (R : Reduction ambient protocol InnerIn InnerWit InnerStmtOut InnerOut) :
     Reduction ambient protocol OuterIn OuterWit OuterStmtOut OuterOut where
-  prover := Generic.Prover.liftContext lens.stmt.proj lens.wit R.prover
+  prover := Generic.ProverStrategy.liftContext lens.stmt.proj lens.wit R.prover
   verifier := R.verifier.liftContext lens.stmt
 
 /-! ### Run lemmas -/
 
 /-- Simulating a prover commutes with mapping its output. -/
-theorem Generic.Prover.simulate_mapOutput {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly0}
+theorem Generic.ProverStrategy.simulate_mapOutput {P : PFunctor.{uA, 0}} {roles :
+    PFunctor.Lens P rolePoly0}
     {ι : Type} {ambient : OracleSpec.{0, 0} ι} {m : Type → Type} [Monad m] [LawfulMonad m]
     (impl : QueryImpl ambient m) :
     (protocol : FreeM P Unit) → {A B : Generic.Transcript roles protocol → Type} →
-    (f : ∀ tr, A tr → B tr) → (p : Generic.Prover roles ambient protocol A) →
-    Generic.Prover.simulate impl (Strategy.mapOutput f p) = Strategy.mapOutput f
-      (Generic.Prover.simulate impl p)
+    (f : ∀ tr, A tr → B tr) → (p : Generic.ProverStrategy roles ambient protocol A) →
+    Generic.ProverStrategy.simulate impl (Strategy.mapOutput f p) = Strategy.mapOutput f
+      (Generic.ProverStrategy.simulate impl p)
   | .pure _, _, _, f, p => by
     change simulateQ impl (f _ <$> p) = f _ <$> simulateQ impl p
     rw [simulateQ_map]
   | .liftBind a rest, _, _, f, p => by
-    rw [Generic.Prover.simulate_node, Generic.Prover.simulate_node]
+    rw [Generic.ProverStrategy.simulate_node, Generic.ProverStrategy.simulate_node]
     change _ <$> simulateQ impl (Choice.map .focal (owner roles a) _ <$> p) =
       Choice.map .focal (owner roles a) _ <$> (_ <$> simulateQ impl p)
     rw [simulateQ_map, Functor.map_map, Functor.map_map]
@@ -157,7 +161,7 @@ theorem Generic.Prover.simulate_mapOutput {P : PFunctor.{uA, 0}} {roles : PFunct
     refine (congrFun (Choice.map_comp _ _ _ _) v).trans ?_
     refine Eq.trans ?_ (congrFun (Choice.map_comp _ _ _ _) v).symm
     exact congrArg (fun g => Choice.map .focal (owner roles a) g v)
-      (funext fun x => funext fun r => Generic.Prover.simulate_mapOutput impl _ (fun tr
+      (funext fun x => funext fun r => Generic.ProverStrategy.simulate_mapOutput impl _ (fun tr
         => f ⟨x, tr⟩) r)
 
 /-- Running a focal strategy with a mapped output maps the focal output of the run. -/
@@ -180,11 +184,11 @@ theorem Verifier.run_mapOutput {ι : Type} {ambient : OracleSpec.{0, 0} ι}
     {protocol : Protocol} {StmtIn : Type} {StmtOut : Path protocol → Type} {A B : Transcript
       protocol → Type}
     (V : Verifier ambient protocol StmtIn StmtOut) (stmt : StmtIn) (f : ∀ tr, A tr → B tr)
-    (p : Prover ambient protocol A) :
+    (p : ProverStrategy ambient protocol A) :
     V.run stmt (Strategy.mapOutput f p) =
       (fun obs => ⟨obs.1, f obs.1 obs.2.1, obs.2.2⟩) <$> V.run stmt p := by
   unfold Verifier.run
-  rw [Generic.Prover.simulate_mapOutput]
+  rw [Generic.ProverStrategy.simulate_mapOutput]
   have h := run_mapOutput_mapOutput protocol f (fun _ x => x)
     (p.simulate (QueryImpl.ofLift ambient (OracleComp (ambient + challengeSpec plainRoles
       protocol))))
@@ -203,7 +207,7 @@ theorem Verifier.liftContext_run {ι : Type} {ambient : OracleSpec.{0, 0} ι}
     {protocol : Protocol} {OuterIn : Type} {InnerIn : Type}
     {OuterOut InnerOut : Path protocol → Type} {ProverOut : Transcript protocol → Type}
     (lens : StatementLens protocol OuterIn InnerIn OuterOut InnerOut)
-    (V : Verifier ambient protocol InnerIn InnerOut) (stmt : OuterIn) (p : Prover
+    (V : Verifier ambient protocol InnerIn InnerOut) (stmt : OuterIn) (p : ProverStrategy
       ambient protocol
       ProverOut) :
     (V.liftContext lens).run stmt p =
@@ -230,7 +234,7 @@ def Verifier.Compatible {ι : Type} {ambient : OracleSpec.{0, 0} ι} {protocol :
 theorem Verifier.compatible_of_mem_support_run {ι : Type} {ambient : OracleSpec.{0, 0} ι}
     {protocol : Protocol} {StmtIn : Type} {StmtOut : Path protocol → Type} {ProverOut : Transcript
       protocol → Type}
-    (V : Verifier ambient protocol StmtIn StmtOut) (stmt : StmtIn) (p : Prover ambient
+    (V : Verifier ambient protocol StmtIn StmtOut) (stmt : StmtIn) (p : ProverStrategy ambient
       protocol ProverOut)
     {obs : Outcome plainRoles protocol ProverOut StmtOut} (h : obs ∈ support (V.run stmt p))
       {t : StmtOut obs.1.path}
@@ -529,7 +533,7 @@ theorem Reduction.liftContext_runOutcome {ι : Type} {ambient : OracleSpec.{0, 0
       (fun obs => ⟨obs.1, lens.wit.lift stmt wit obs.1 obs.2.1,
           obs.2.2.map (lens.stmt.lift stmt obs.1.path)⟩) <$>
         R.runOutcome (lens.stmt.proj stmt) (lens.wit.proj stmt wit) := by
-  simp only [Reduction.runOutcome, Reduction.liftContext, Generic.Prover.liftContext,
+  simp only [Reduction.runOutcome, Reduction.liftContext, Generic.ProverStrategy.liftContext,
     Verifier.runWithCoins_eq_reassocRight, Verifier.liftWorld_self,
     Verifier.liftContext_liftWorld_coins, Verifier.liftContext_run, Verifier.run_mapOutput,
     Functor.map_map, simulateQ_map]

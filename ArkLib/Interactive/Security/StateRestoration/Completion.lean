@@ -283,7 +283,7 @@ and preserves the world state and challenge cache. -/
 theorem StatefulOracle.runStage_complete_of_mem_support_keyed_run
     {ι : Type} {ambient : OracleSpec ι} {ProverOut : Transcript protocol → Type}
     (world : StatefulOracle unifSpec ambient) (stmt : StmtIn)
-    (p : Prover (unifSpec + ambient) protocol ProverOut)
+    (p : ProverStrategy (unifSpec + ambient) protocol ProverOut)
     (state : world.State × (keyedChallengeSpec StmtIn protocol).QueryCache)
     {z : ((tr : Transcript protocol) × ProverOut tr × Unit) ×
       (world.State × (keyedChallengeSpec StmtIn protocol).QueryCache)}
@@ -305,7 +305,7 @@ theorem Verifier.runStage_complete_then_decide
     {StmtOut : Path protocol → Type} {ProverOut : Transcript protocol → Type}
     (V : Verifier verifierSpec protocol StmtIn StmtOut) (world : StatefulOracle unifSpec ambient)
       (stmt : StmtIn)
-    (p : Prover (unifSpec + ambient) protocol ProverOut)
+    (p : ProverStrategy (unifSpec + ambient) protocol ProverOut)
     (state : world.State × (keyedChallengeSpec StmtIn protocol).QueryCache)
     (pack : ∀ tr, ProverOut tr → PlainView protocol tr.path → Option (StmtOut tr.path) → α)
     (embedding : verifierSpec ⊂ₒ ambient := by

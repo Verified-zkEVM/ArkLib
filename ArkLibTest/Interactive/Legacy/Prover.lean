@@ -38,7 +38,7 @@ def noQueries : QueryImpl []ₒ Id where
 
 /-- The embedded prover, with its slots interpreted in `Id`. -/
 def counterEmbedded : Focal plainRoles Id (protocol twoWay) (fun _ => Nat × Nat) :=
-  Generic.Prover.simulate noQueries (embedProver counterProver 2 3)
+  Generic.ProverStrategy.simulate noQueries (embedProver counterProver 2 3)
 
 /-- The first slot is the legacy first message. -/
 example : (counterEmbedded : Id _).1 = (5 : Nat) := rfl

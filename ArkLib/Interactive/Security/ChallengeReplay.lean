@@ -219,7 +219,7 @@ private theorem cache_eq_foldl_of_mem_support_run
     (frame : ∀ {α} (p : OracleComp ambient α) (st : σ × C) (z : α × (σ × C)),
       z ∈ support ((simulateQ impl p).run st) → z.2.2 = st.2)
     (protocol : FreeM P Unit) {ProverOut : Generic.Transcript roles protocol → Type} (p :
-      Generic.Prover roles
+      Generic.ProverStrategy roles
       ambient protocol ProverOut)
     (draw : (q : ChallengeNode roles protocol) → StateT (σ × C) ProbComp (challengeSpec roles
       protocol q))
@@ -248,7 +248,7 @@ private theorem cache_eq_foldl_of_mem_support_run
       rw [_root_.bind_pure]
       exact hz
     rcases h : owner roles a with _ | _
-    · rw [run_sampler_sender h, Generic.Prover.simulate_node, cast_map_choice_simulateQ h,
+    · rw [run_sampler_sender h, Generic.ProverStrategy.simulate_node, cast_map_choice_simulateQ h,
         bind_map_left] at hz'
       simp only [StateT.run_bind, StateT.run_pure, mem_support_bind_iff,
         mem_support_pure_iff] at hz'
@@ -264,7 +264,7 @@ private theorem cache_eq_foldl_of_mem_support_run
         cases h.symm.trans hr
       · rw [List.foldl_map]
         rfl
-    · rw [run_sampler_receiver h, Generic.Prover.simulate_node, cast_map_choice_simulateQ h,
+    · rw [run_sampler_receiver h, Generic.ProverStrategy.simulate_node, cast_map_choice_simulateQ h,
         bind_map_left] at hz'
       simp only [StateT.run_bind, StateT.run_pure, mem_support_bind_iff,
         mem_support_pure_iff] at hz'
@@ -312,7 +312,7 @@ variable {ι : Type} {ambient : OracleSpec ι} {protocol : FreeM P Unit}
 cache updated with the transcript's challenge entries. Entries outside the transcript are
 preserved. -/
 theorem cache_eq_of_mem_support_cached_run (world : StatefulOracle unifSpec ambient)
-    {ProverOut : Generic.Transcript roles protocol → Type} (p : Generic.Prover roles
+    {ProverOut : Generic.Transcript roles protocol → Type} (p : Generic.ProverStrategy roles
       (unifSpec + ambient)
       protocol ProverOut)
     (st : world.State × (challengeSpec roles protocol).QueryCache)
@@ -349,7 +349,7 @@ theorem cache_eq_of_mem_support_cached_run (world : StatefulOracle unifSpec ambi
 /-- For every outcome in the support of a cached interaction, replaying its path from the final
 cache returns the transcript's challenge entries in order and preserves the cache. -/
 theorem replayChallenges_of_mem_support_cached_run (world : StatefulOracle unifSpec ambient)
-    {ProverOut : Generic.Transcript roles protocol → Type} (p : Generic.Prover roles
+    {ProverOut : Generic.Transcript roles protocol → Type} (p : Generic.ProverStrategy roles
       (unifSpec + ambient)
       protocol ProverOut)
     (st : world.State × (challengeSpec roles protocol).QueryCache)

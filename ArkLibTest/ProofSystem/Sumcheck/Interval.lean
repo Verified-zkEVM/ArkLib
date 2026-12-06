@@ -52,7 +52,7 @@ theorem interval_verdict_adaptive (a b r s : K) :
   exact funext fun i => by fin_cases i <;> rfl
 
 /-- The interval run maps the verdict over the protocol run, for every prover. -/
-theorem interval_run_eq (P : OracleProver events (protocol K 1 2) (fun _ => Unit)) :
+theorem interval_run_eq (P : OracleProverStrategy events (protocol K 1 2) (fun _ => Unit)) :
     (intervalVerifier K 1 2 (⇑D₀) events 0 2 (by decide)).run intervalStart
       (fun _ => original) P =
       (fun x => (⟨x.1, x.2.1, (intervalVerdict (⇑D₀) 2

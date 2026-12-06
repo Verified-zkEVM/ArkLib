@@ -36,9 +36,9 @@ example : (Readable.Transcript.toTranscript (protocol := round) ⟨3, true, ()�
   rfl
 
 /-- A prover for `round` that sends `3` and outputs the challenge it received, typed with the
-library's `Prover`. The numeral needs its type: Lean sees the message type as PolyFun's
+library's `ProverStrategy`. The numeral needs its type: Lean sees the message type as PolyFun's
 `Move plainRoles (.message ℕ)`, which instance search does not unfold to `ℕ`. -/
-def sendThree : Interactive.Prover []ₒ round (fun _ => Bool) :=
+def sendThree : ProverStrategy []ₒ round (fun _ => Bool) :=
   pure ⟨(3 : ℕ), pure fun b => pure b⟩
 
 /-- The same prover typed with the definition from scratch. Here the message type is `ℕ`
@@ -47,7 +47,7 @@ def sendThree' : Readable.Prover []ₒ round (fun _ => Bool) :=
   pure ⟨3, pure fun b => pure b⟩
 
 /-- The two provers are the same term. -/
-example : (sendThree' : Interactive.Prover []ₒ round (fun _ => Bool)) = sendThree := rfl
+example : (sendThree' : ProverStrategy []ₒ round (fun _ => Bool)) = sendThree := rfl
 
 /-- `Readable.prover_eq` transports a readable prover to the library's type. -/
 example : cast (Readable.prover_eq []ₒ round (fun _ => Bool)) sendThree' = sendThree := rfl
@@ -109,11 +109,11 @@ example : Readable.ViewTranscript oracleRound = ((_ : Bool) × Unit) := rfl
 def sendDouble : Readable.OracleProver []ₒ oracleRound (fun _ => Unit) :=
   pure ⟨fun n => 2 * n, pure fun _ => pure ()⟩
 
-/-- `Readable.oracleProver_eq` transports it to the library's `OracleProver`. -/
-def sendDouble' : OracleProver []ₒ oracleRound (fun _ => Unit) :=
+/-- `Readable.oracleProver_eq` transports it to the library's `OracleProverStrategy`. -/
+def sendDouble' : OracleProverStrategy []ₒ oracleRound (fun _ => Unit) :=
   cast (Readable.oracleProver_eq []ₒ oracleRound (fun _ => Unit)) sendDouble
 
-example : (sendDouble : OracleProver []ₒ oracleRound (fun _ => Unit)) = sendDouble' := rfl
+example : (sendDouble : OracleProverStrategy []ₒ oracleRound (fun _ => Unit)) = sendDouble' := rfl
 
 /-- An oracle verifier for `oracleRound` that accepts exactly when the challenge bit is `true`,
 stated on the readable view. It has no input oracles and no output oracles. -/

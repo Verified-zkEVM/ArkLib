@@ -120,7 +120,7 @@ def Verifier.soundnessUsing {m : Type → Type v} [Monad m] [EvalDistSemantics m
     (inputLanguage : Set StmtIn) (outputLanguage : (path : Path protocol) → Set (StmtOut path))
     (ε : ℝ≥0∞) : Prop :=
   ∀ (ProverOut : Transcript protocol → Type), ∀ stmt ∉ inputLanguage,
-    ∀ prover : Prover ambient protocol ProverOut,
+    ∀ prover : ProverStrategy ambient protocol ProverOut,
       Pr{let ⟨transcript, _, decision⟩ ← run (V.run stmt prover)}[
         ∃ stmtOut, decision = some stmtOut ∧ stmtOut ∈ outputLanguage transcript.path] ≤ ε
 
@@ -175,7 +175,7 @@ def OracleVerifier.soundnessUsing {m : Type → Type v} [Monad m] [EvalDistSeman
       path))
     (ε : ℝ≥0∞) : Prop :=
   ∀ (ProverOut : OracleTranscript protocol → Type), ∀ stmt ∉ inputLanguage,
-    ∀ prover : OracleProver ambient protocol ProverOut,
+    ∀ prover : OracleProverStrategy ambient protocol ProverOut,
       Pr{let ⟨transcript, _, decision⟩ ← run (V.run stmt.1 stmt.2 prover)}[
         ∃ stmtOut, decision = some stmtOut ∧ stmtOut ∈ outputLanguage transcript.path] ≤ ε
 
@@ -261,7 +261,7 @@ theorem Verifier.soundness_iff {ι : Type} {StmtIn : Type} {ambient : OracleSpec
       ∀ (ProverOut : Transcript protocol → Type),
         letI : MeasurableSpace (Outcome plainRoles protocol ProverOut StmtOut) := ⊤
         ∀ stmt ∉ inputLanguage,
-          ∀ prover : Prover (unifSpec + ambient) protocol ProverOut,
+          ∀ prover : ProverStrategy (unifSpec + ambient) protocol ProverOut,
             𝒟[oracle.experiment (V.runWithCoins stmt prover)]
               {⟨transcript, _, decision⟩ : Outcome plainRoles protocol ProverOut StmtOut |
                 ∃ stmtOut, decision = some stmtOut ∧ stmtOut ∈ outputLanguage transcript.path} ≤
@@ -347,7 +347,7 @@ theorem OracleVerifier.soundness_iff {ι : Type} {StmtIn : Type}
         letI : MeasurableSpace (Outcome oracleRoles protocol ProverOut (OracleVerifier.Output
           StmtOut outputOracles)) := ⊤
         ∀ stmt ∉ inputLanguage,
-          ∀ prover : OracleProver (unifSpec + ambient) protocol ProverOut,
+          ∀ prover : OracleProverStrategy (unifSpec + ambient) protocol ProverOut,
             𝒟[oracle.experiment (V.runWithCoins stmt.1 stmt.2 prover)]
               {⟨transcript, _, decision⟩ : Outcome oracleRoles protocol ProverOut
                   (OracleVerifier.Output StmtOut outputOracles) |

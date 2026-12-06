@@ -354,7 +354,7 @@ implementation, and the law from `simulateProjectedRoundPolynomial_eq`.
   the derived query handler. The tests state the first-round relation transport on the round-`0`
   check, which retains the original input polynomial; this is not that execution.
 - The split of `n + 1` rounds into an appended first round and `n` rounds, as program equality
-  through `Prover.append` and `OracleVerifier.append`.
+  through `Generic.ProverStrategy.append` and `OracleVerifier.append`.
 - A two-round composition through an exported oracle, with a first-round verifier that exports a
   transformed oracle: acceptance, rejection in either part, and the output-relation implication,
   for an arbitrary hidden component.

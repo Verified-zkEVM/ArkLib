@@ -140,22 +140,22 @@ def composed := prefixVerifier.append (fun _ => suffixVerifier) compatible
 
 /-- The prefix prover records 1, sends `(20, secret)`, and keeps `secret` as private memory. -/
 def prefixProver (secret : Nat) :
-    OracleProver ambient firstProtocol (fun _ => Nat) := do
+    OracleProverStrategy ambient firstProtocol (fun _ => Nat) := do
   let _ ← liftM (ambient.query 1)
   pure ⟨(20, secret), pure secret⟩
 
 /-- The suffix prover records 20 at the seam. After the challenge it queries 50, echoes the
 challenge, and keeps `memory + challenge + answer` as private output. -/
 def suffixProver (memory : Nat) :
-    OracleComp ambient (OracleProver ambient secondProtocol (fun _ => Nat)) := do
+    OracleComp ambient (OracleProverStrategy ambient secondProtocol (fun _ => Nat)) := do
   let _ ← liftM (ambient.query 20)
   pure (pure fun c => do
     let answer : Nat ← liftM (ambient.query 50)
     pure ⟨c, pure (memory + (show Nat from c) + answer)⟩)
 
-/-- The whole prover, built by `Generic.Prover.append`. -/
-def prover (secret : Nat) : OracleProver ambient combined (fun _ => Nat) :=
-  Generic.Prover.append (prefixProver secret) (fun _ memory => suffixProver memory)
+/-- The whole prover, built by `Generic.ProverStrategy.append`. -/
+def prover (secret : Nat) : OracleProverStrategy ambient combined (fun _ => Nat) :=
+  Generic.ProverStrategy.append (prefixProver secret) (fun _ memory => suffixProver memory)
 
 /-- Record ambient tags and answer each with its tag; answer the suffix challenge with 23. -/
 def traceHandler : QueryImpl (ambient + challengeSpec oracleRoles combined) (StateM
@@ -237,8 +237,8 @@ def closingCompatible :
   agrees _ _ _ _ _ _ := rfl
 
 /-- Both concrete pairs are sent before the challenge is received; private memory survives. -/
-def closingProver (secret : Nat) : OracleProver ambient closingProtocol (fun _ => Nat) :=
-  Generic.Prover.append (s₂ := fun _ => closingSuffix)
+def closingProver (secret : Nat) : OracleProverStrategy ambient closingProtocol (fun _ => Nat) :=
+  Generic.ProverStrategy.append (s₂ := fun _ => closingSuffix)
     (do
       let _ ← liftM (ambient.query 1)
       pure ⟨(11, secret), pure secret⟩)
@@ -278,7 +278,8 @@ run_cmd do
         throwError "the composed run summary is wrong: {resultSummary hidden secret}"
 
 -- SourceRoutingExample SR3: the routing theorem instantiated at the ordinary whole prover.
-/-- The routing theorem accepts the ordinary whole prover, built by `Generic.Prover.append`, and the
+/-- The routing theorem accepts the ordinary whole prover, built by
+`Generic.ProverStrategy.append`, and the
 actual input data. -/
 example (hidden secret : Nat) :=
   OracleVerifier.run_append prefixVerifier (fun _ => suffixVerifier) compatible ()
@@ -373,7 +374,7 @@ example {protocol₁ : OracleProtocol} {protocol₂ : Path protocol₁ → Oracl
     (compatible : OracleVerifier.OutputCompatibility V₁ V₂) (stmt : StmtIn)
       (data : inputOracles.Data)
     {ProverOut : OracleTranscript (protocol₁.append protocol₂) → Type}
-    (prover : OracleProver ambient (protocol₁.append protocol₂) ProverOut) :=
+    (prover : OracleProverStrategy ambient (protocol₁.append protocol₂) ProverOut) :=
   OracleVerifier.run_append V₁ V₂ compatible stmt data prover
 
 

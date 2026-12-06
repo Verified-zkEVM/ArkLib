@@ -34,7 +34,7 @@ def phased : OracleProtocol :=
 
 /-- The prover records 9, 9 and 1, sends `true`, records 4, receives the challenge, records 5,
 then sends `payload` and keeps `hidden` as private output. -/
-def prover (payload hidden : Nat) : OracleProver ambient phased (fun _ => Nat) := do
+def prover (payload hidden : Nat) : OracleProverStrategy ambient phased (fun _ => Nat) := do
   for t in [9, 9, 1] do let _ ← liftM (ambient.query t)
   pure ⟨true, do
     let _ ← liftM (ambient.query 4)

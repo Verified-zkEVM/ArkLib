@@ -117,11 +117,11 @@ def composite := exportInput.append (fun _ => announce) compatible
 
 /-- The prover announces whether its input is zero and keeps a branch-dependent private result.
 -/
-def prover (input : Nat) : OracleProver ambient combined (fun _ => Nat) :=
+def prover (input : Nat) : OracleProverStrategy ambient combined (fun _ => Nat) :=
   pure ⟨decide (input = 0), pure (if input = 0 then 13 else 29)⟩
 
 /-- A prover that announces a fixed Boolean, whatever the input. -/
-def announcer (b : Bool) : OracleProver ambient combined (fun _ => Nat) :=
+def announcer (b : Bool) : OracleProverStrategy ambient combined (fun _ => Nat) :=
   pure ⟨b, pure 0⟩
 
 /-- Read the statement (zero for the unit statement) and the final oracle's answer at the unit

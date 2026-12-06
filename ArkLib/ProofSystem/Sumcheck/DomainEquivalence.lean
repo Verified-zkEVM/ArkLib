@@ -206,7 +206,7 @@ theorem verifier_run_eq_indexedVerifier [DecidableEq R] [SampleableType R]
     (D : Fin d ↪ R) {ι : Type} (ambient : OracleSpec ι)
     (stmt : Spec.StatementRound R n 0) (data : ∀ i, PolynomialData R n deg i)
     {Out : OracleTranscript (protocol R deg n) → Type}
-    (P : OracleProver ambient (protocol R deg n) Out) :
+    (P : OracleProverStrategy ambient (protocol R deg n) Out) :
     outcomeOfSpec <$> (verifier R deg n D ambient).run stmt data P =
       (indexedVerifier R deg n (⇑D) ambient).run (RoundStatement.ofSpec stmt) data P := by
   rw [indexedVerifier_run]
@@ -228,7 +228,7 @@ theorem verifier_run_full_interval [DecidableEq R] [SampleableType R]
     (D : Fin d ↪ R) {ι : Type} (ambient : OracleSpec ι)
     (stmt : Spec.StatementRound R n 0) (data : ∀ i, PolynomialData R n deg i)
     {Out : OracleTranscript (protocol R deg n) → Type}
-    (P : OracleProver ambient (protocol R deg n) Out) :
+    (P : OracleProverStrategy ambient (protocol R deg n) Out) :
     outcomeOfSpec <$> (verifier R deg n D ambient).run stmt data P =
       (intervalVerifier R deg n (⇑D) ambient 0 n (by omega)).run
         (RoundStatement.ofSpec stmt) data P := by

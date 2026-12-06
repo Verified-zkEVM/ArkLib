@@ -21,30 +21,36 @@ For a plain protocol the prover type unfolds as follows, by `rfl`:
 
 * at `done`, the prover computes its output, `OracleComp ambient (ProverOut ⟨⟩)`;
 * at `message X rest`, it computes a message `x : X` together with its prover for `rest x`,
-  `OracleComp ambient ((x : X) × Prover … (rest x) …)`;
+  `OracleComp ambient ((x : X) × ProverStrategy … (rest x) …)`;
 * at `challenge C rest`, it computes how it answers every challenge, `OracleComp ambient ((c : C) →
-  Prover … rest …)`.
+  ProverStrategy … rest …)`.
 
 ## Main definitions
 
-* `Generic.Prover roles ambient protocol ProverOut`: a prover for the protocol `protocol` with
+* `Generic.ProverStrategy roles ambient protocol ProverOut`: a prover for the protocol
+  `protocol` with
   output `ProverOut tr` after the transcript `tr`. The role assignment `roles` makes it a plain
   prover (`plainRoles`) or an oracle prover (`oracleRoles`).
-* `Prover ambient protocol ProverOut`: `Generic.Prover` at `plainRoles`, the prover of a plain
-  protocol. `OracleProver` in `ArkLib.Interactive.Oracle.Prover` is the same at `oracleRoles`.
+* `ProverStrategy ambient protocol ProverOut`: `Generic.ProverStrategy` at `plainRoles`, the
+  prover of a plain
+  protocol. `OracleProverStrategy` in `ArkLib.Interactive.Oracle.Prover` is the same at
+  `oracleRoles`.
 * `Readable.Prover`: the plain prover, written by recursion on the protocol.
-* `Generic.Prover.simulate impl p`: the prover `p` with its oracle queries answered by `impl`.
+* `Generic.ProverStrategy.simulate impl p`: the prover `p` with its oracle queries
+  answered by `impl`.
 
 ## Main statements
 
-* `Prover.done_eq`, `Prover.message_eq`, `Prover.challenge_eq`: the three cases above.
+* `ProverStrategy.done_eq`, `ProverStrategy.message_eq`, `ProverStrategy.challenge_eq`: the
+  three cases above.
 * `Readable.prover_eq`: `Readable.Prover` is the library's prover.
-* `Generic.Prover.simulate_simulate`: answering the queries twice is answering them once with the
+* `Generic.ProverStrategy.simulate_simulate`: answering the queries twice is answering
+  them once with the
   composed implementation.
 
 ## Implementation notes
 
-`Generic.Prover roles ambient protocol ProverOut` is PolyFun's focal strategy
+`Generic.ProverStrategy roles ambient protocol ProverOut` is PolyFun's focal strategy
 `Focal roles (OracleComp ambient) protocol ProverOut`. The role assignment `roles` says who makes
 each move. At each node PolyFun's `Choice` gives the focal party a pair `(x : X) × next x` at its
 own moves and a function `(x : X) → next x` at the other party's moves. `Strategy` puts an effect,
@@ -66,43 +72,45 @@ Every step is an oracle computation in `ambient`. The challenges reach the prove
 the protocol: it cannot query the challenge oracle. After the full transcript `tr` the prover
 outputs a value of type `ProverOut tr`.
 
-For plain protocols, `Prover.done_eq`, `Prover.message_eq` and `Prover.challenge_eq` unfold this
+For plain protocols, `ProverStrategy.done_eq`, `ProverStrategy.message_eq` and
+`ProverStrategy.challenge_eq` unfold this
 type case by case. `Readable.prover_eq` proves it equal to `Readable.Prover`, which is written by
 recursion on the protocol. -/
-abbrev Generic.Prover {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly0)
+abbrev Generic.ProverStrategy {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly0)
     {ι : Type} (ambient : OracleSpec ι) (protocol : FreeM P Unit)
     (ProverOut : Generic.Transcript roles protocol → Type) := Focal roles (OracleComp ambient)
       protocol ProverOut
 
-/-- A prover for the plain protocol `protocol`: `Generic.Prover` at the role assignment
+/-- A prover for the plain protocol `protocol`: `Generic.ProverStrategy` at the role assignment
 `plainRoles`. Every step is an oracle computation in `ambient`. After the full transcript `tr` the
 prover outputs a value of type `ProverOut tr`. -/
-abbrev Prover {ι : Type} (ambient : OracleSpec ι) (protocol : Protocol)
-    (ProverOut : Transcript protocol → Type) := Generic.Prover plainRoles ambient protocol ProverOut
+abbrev ProverStrategy {ι : Type} (ambient : OracleSpec ι) (protocol : Protocol)
+    (ProverOut : Transcript protocol → Type) := Generic.ProverStrategy plainRoles ambient
+      protocol ProverOut
 
 section Plain
 
 variable {ι : Type} {ambient : OracleSpec ι}
 
 /-- At the end of a plain protocol, the prover computes its output. -/
-theorem Prover.done_eq (ProverOut : Transcript Protocol.done → Type) :
-    Prover ambient Protocol.done ProverOut = OracleComp ambient (ProverOut ⟨⟩) := rfl
+theorem ProverStrategy.done_eq (ProverOut : Transcript Protocol.done → Type) :
+    ProverStrategy ambient Protocol.done ProverOut = OracleComp ambient (ProverOut ⟨⟩) := rfl
 
 /-- At a message, the prover computes the message `x` together with its prover for the rest of
 the protocol after `x`. -/
-theorem Prover.message_eq (X : Type) (rest : X → Protocol)
+theorem ProverStrategy.message_eq (X : Type) (rest : X → Protocol)
     (ProverOut : Transcript (Protocol.message X rest) → Type) :
-    Prover ambient (Protocol.message X rest) ProverOut =
-      OracleComp ambient ((x : X) × Prover ambient (rest x) (fun tr => ProverOut ⟨x,
+    ProverStrategy ambient (Protocol.message X rest) ProverOut =
+      OracleComp ambient ((x : X) × ProverStrategy ambient (rest x) (fun tr => ProverOut ⟨x,
         tr⟩)) :=
   rfl
 
 /-- At a challenge, the prover computes its prover for the rest of the protocol after each
 challenge `c`. -/
-theorem Prover.challenge_eq (C : Type) (rest : Protocol)
+theorem ProverStrategy.challenge_eq (C : Type) (rest : Protocol)
     (ProverOut : Transcript (Protocol.challenge C rest) → Type) :
-    Prover ambient (Protocol.challenge C rest) ProverOut =
-      OracleComp ambient ((c : C) → Prover ambient rest (fun tr => ProverOut ⟨c, tr⟩)) :=
+    ProverStrategy ambient (Protocol.challenge C rest) ProverOut =
+      OracleComp ambient ((c : C) → ProverStrategy ambient rest (fun tr => ProverOut ⟨c, tr⟩)) :=
   rfl
 
 end Plain
@@ -111,7 +119,7 @@ namespace Readable
 
 /-- The prover of a plain protocol, by recursion on the protocol. After the readable transcript
 `tr` (`Readable.Transcript`) the prover outputs a value of type `ProverOut tr`. `prover_eq` proves
-that it is the type `Interactive.Prover` used by the library.
+that it is the type `ProverStrategy` used by the library.
 
 * At `done` the prover computes its output.
 * At `message X rest` it computes a message `x : X` and its prover for `rest x`.
@@ -127,12 +135,12 @@ def Prover {ι : Type} (ambient : OracleSpec ι) :
   | .liftBind (.challenge C) rest, ProverOut =>
     OracleComp ambient ((c : C) → Prover ambient (rest ()) (fun tr => ProverOut ⟨c, tr⟩))
 
-/-- The readable prover `Readable.Prover` is the library's `Interactive.Prover`. The
+/-- The readable prover `Readable.Prover` is the library's `ProverStrategy`. The
 library indexes the output by its own transcripts, which `Transcript.ofTranscript` converts. -/
 theorem prover_eq {ι : Type} (ambient : OracleSpec ι) :
     (protocol : Protocol) → (ProverOut : Transcript protocol → Type) →
       Prover ambient protocol ProverOut =
-        Interactive.Prover ambient protocol (fun tr => ProverOut
+        ProverStrategy ambient protocol (fun tr => ProverOut
           (Transcript.ofTranscript tr))
   | Protocol.done, _ => rfl
   | Protocol.message X rest, ProverOut =>
@@ -149,87 +157,95 @@ oracle computation through `simulateQ impl`.
 
 This is PolyFun's map of strategies along `simulateQ impl`, written out so that its equations at a
 node and at the leaf unfold in other modules. -/
-def Generic.Prover.simulate {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly0}
+def Generic.ProverStrategy.simulate {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly0}
     {ι : Type} {ambient : OracleSpec ι} {m : Type → Type} [Monad m]
     (impl : QueryImpl ambient m) : {protocol : FreeM P Unit} →
-    {ProverOut : Generic.Transcript roles protocol → Type} → Generic.Prover roles ambient
+    {ProverOut : Generic.Transcript roles protocol → Type} → Generic.ProverStrategy roles ambient
       protocol ProverOut →
       Focal roles m protocol ProverOut
   | .pure _, _, p => simulateQ impl p
   | .liftBind a _, _, p =>
-    Choice.map .focal (owner roles a) (fun _ next => Generic.Prover.simulate impl next) <$>
+    Choice.map .focal (owner roles a) (fun _ next => Generic.ProverStrategy.simulate impl next) <$>
       simulateQ impl p
 
 /-- Lift a prover that uses only ambient queries into the interface with private coins. -/
-abbrev Generic.Prover.withCoins {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly0}
+abbrev Generic.ProverStrategy.withCoins {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly0}
     {ι : Type} {ambient : OracleSpec ι} {protocol' : FreeM P Unit} {ProverOut :
       Generic.Transcript roles
       protocol' → Type}
-    (p : Generic.Prover roles ambient protocol' ProverOut) : Generic.Prover roles
+    (p : Generic.ProverStrategy roles ambient protocol' ProverOut) : Generic.ProverStrategy roles
       (unifSpec + ambient)
       protocol' ProverOut :=
   p.simulate (QueryImpl.ofLift ambient (OracleComp (unifSpec + ambient)))
 
-/-- At the end of the protocol, `Generic.Prover.simulate` answers the queries of the output
+/-- At the end of the protocol, `Generic.ProverStrategy.simulate` answers the queries of the output
 computation. -/
-theorem Generic.Prover.simulate_done {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly0}
+theorem Generic.ProverStrategy.simulate_done {P : PFunctor.{uA, 0}} {roles :
+    PFunctor.Lens P rolePoly0}
     {ι : Type} {ambient : OracleSpec ι} {m : Type → Type} [Monad m]
     (impl : QueryImpl ambient m)
     {ProverOut : Generic.Transcript roles (Pure.pure (f := FreeM P) PUnit.unit) → Type}
-    (p : Generic.Prover roles ambient (Pure.pure (f := FreeM P) PUnit.unit) ProverOut) :
-    Generic.Prover.simulate impl p = (simulateQ impl p : m (ProverOut ⟨⟩)) := rfl
+    (p : Generic.ProverStrategy roles ambient (Pure.pure (f := FreeM P) PUnit.unit) ProverOut) :
+    Generic.ProverStrategy.simulate impl p = (simulateQ impl p : m (ProverOut ⟨⟩)) := rfl
 
-/-- At a node, `Generic.Prover.simulate` answers the queries of the step and continues with
-`Generic.Prover.simulate` on each next prover. -/
-theorem Generic.Prover.simulate_node {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly0}
+/-- At a node, `Generic.ProverStrategy.simulate` answers the queries of the step and continues with
+`Generic.ProverStrategy.simulate` on each next prover. -/
+theorem Generic.ProverStrategy.simulate_node {P : PFunctor.{uA, 0}} {roles :
+    PFunctor.Lens P rolePoly0}
     {ι : Type} {ambient : OracleSpec ι} {m : Type → Type} [Monad m]
     (impl : QueryImpl ambient m) (a : P.A) (rest : P.B a → FreeM P Unit)
     {ProverOut : Generic.Transcript roles (.liftBind a rest) → Type}
-    (p : Generic.Prover roles ambient (.liftBind a rest) ProverOut) :
-    Generic.Prover.simulate impl p =
-      Choice.map .focal (owner roles a) (fun _ next => Generic.Prover.simulate impl next) <$>
+    (p : Generic.ProverStrategy roles ambient (.liftBind a rest) ProverOut) :
+    Generic.ProverStrategy.simulate impl p =
+      Choice.map .focal (owner roles a) (fun _ next => Generic.ProverStrategy.simulate
+        impl next) <$>
         simulateQ impl p := rfl
 
 /-- Answering the queries of a prover built by an oracle computation `p` answers the queries of `p`,
 then those of the prover it returns. -/
-theorem Generic.Prover.simulate_joinSlot {P : PFunctor.{uA, 0}}
+theorem Generic.ProverStrategy.simulate_joinSlot {P : PFunctor.{uA, 0}}
     {roles : PFunctor.Lens P rolePoly0} {ι : Type}
     {ambient : OracleSpec ι} {m : Type → Type} [Monad m] [LawfulMonad m]
     (impl : QueryImpl ambient m) {protocol : FreeM P Unit}
     {ProverOut : Generic.Transcript roles protocol → Type} (p : OracleComp ambient
-      (Generic.Prover roles ambient
+      (Generic.ProverStrategy roles ambient
       protocol ProverOut)) :
-    Generic.Prover.simulate impl (Strategy.joinSlot p) =
-      Strategy.joinSlot (Generic.Prover.simulate impl <$> simulateQ impl p) := by
+    Generic.ProverStrategy.simulate impl (Strategy.joinSlot p) =
+      Strategy.joinSlot (Generic.ProverStrategy.simulate impl <$> simulateQ impl p) := by
   cases protocol with
   | pure x =>
-      simp only [Strategy.joinSlot, Generic.Prover.simulate, simulateQ_bind, bind_map_left, id_eq]
+      simp only [Strategy.joinSlot, Generic.ProverStrategy.simulate, simulateQ_bind,
+        bind_map_left, id_eq]
   | liftBind a rest =>
-      rw [Generic.Prover.simulate_node]
+      rw [Generic.ProverStrategy.simulate_node]
       change _ <$> simulateQ impl (p >>= id) = (_ <$> simulateQ impl p) >>= id
       rw [simulateQ_bind, _root_.map_bind, bind_map_left]
       rfl
 
 /-- Answering the queries with `G` and then with `F` is answering them once with `G` followed by
 `F`. -/
-theorem Generic.Prover.simulate_simulate {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly0}
+theorem Generic.ProverStrategy.simulate_simulate {P : PFunctor.{uA, 0}} {roles :
+    PFunctor.Lens P rolePoly0}
     {κ κ' : Type} {spec : OracleSpec κ} {spec' : OracleSpec κ'}
     {n : Type → Type} [Monad n] [LawfulMonad n]
     (F : QueryImpl spec' n) (G : QueryImpl spec (OracleComp spec')) :
     (protocol : FreeM P Unit) → {ProverOut : Generic.Transcript roles protocol → Type} →
-    (p : Generic.Prover roles spec protocol ProverOut) →
-    Generic.Prover.simulate F (Generic.Prover.simulate G p) = Generic.Prover.simulate ⟨fun q =>
+    (p : Generic.ProverStrategy roles spec protocol ProverOut) →
+    Generic.ProverStrategy.simulate F (Generic.ProverStrategy.simulate G p) =
+      Generic.ProverStrategy.simulate ⟨fun q =>
       simulateQ F (G q)⟩ p
   | .pure _, _, p => by
-    rw [Generic.Prover.simulate_done, Generic.Prover.simulate_done, Generic.Prover.simulate_done]
+    rw [Generic.ProverStrategy.simulate_done, Generic.ProverStrategy.simulate_done,
+      Generic.ProverStrategy.simulate_done]
     exact QueryImpl.simulateQ_simulateQ_eq_of_apply (fun _ => rfl) p
   | .liftBind a rest, _, p => by
-    rw [Generic.Prover.simulate_node, Generic.Prover.simulate_node, Generic.Prover.simulate_node,
+    rw [Generic.ProverStrategy.simulate_node, Generic.ProverStrategy.simulate_node,
+      Generic.ProverStrategy.simulate_node,
       simulateQ_map,
       Functor.map_map, QueryImpl.simulateQ_simulateQ_eq_mk_of_apply (fun _ => rfl) p]
     refine congrArg (· <$> _) (funext fun v => ?_)
     refine (congrFun (Choice.map_comp _ _ _ _) v).trans ?_
     exact congrArg (fun f => Choice.map .focal (owner roles a) f v)
-      (funext fun x => funext fun r => Generic.Prover.simulate_simulate F G _ r)
+      (funext fun x => funext fun r => Generic.ProverStrategy.simulate_simulate F G _ r)
 
 end Interactive

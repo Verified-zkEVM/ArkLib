@@ -77,7 +77,7 @@ theorem keyRunByStatement_pure {α : Type} (stmt : StmtIn) (x : α) :
 
 /-- Keying a prover's interaction changes the sampler's queries to statement-keyed queries. -/
 theorem keyRunByStatement_run {ProverOut : Transcript protocol → Type}
-    (stmt : StmtIn) (p : Prover (unifSpec + ambient) protocol ProverOut) :
+    (stmt : StmtIn) (p : ProverStrategy (unifSpec + ambient) protocol ProverOut) :
     keyRunByStatement stmt (Interaction.TwoParty.Lens.run protocol
       (p.simulate QueryImpl.proverWithCoins)
       (sampler plainRoles protocol QueryImpl.challengeWithCoins)) =
@@ -123,7 +123,7 @@ theorem Verifier.experiment_fresh_keyRunByStatement
     {StmtOut : Path protocol → Type} {ProverOut : Transcript protocol → Type}
     (V : Verifier verifierSpec protocol StmtIn StmtOut) (world : StatefulOracle unifSpec ambient)
       (stmt : StmtIn)
-    (p : Prover (unifSpec + ambient) protocol ProverOut)
+    (p : ProverStrategy (unifSpec + ambient) protocol ProverOut)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
     (world.prod (.fresh _)).experiment (keyRunByStatement stmt (V.runWithCoins stmt p embedding)) =
@@ -223,7 +223,7 @@ theorem Verifier.experiment_cached_keyRunByStatement
     {StmtOut : Path protocol → Type} {ProverOut : Transcript protocol → Type}
     (V : Verifier verifierSpec protocol StmtIn StmtOut) (world : StatefulOracle unifSpec ambient)
       (stmt : StmtIn)
-    (p : Prover (unifSpec + ambient) protocol ProverOut)
+    (p : ProverStrategy (unifSpec + ambient) protocol ProverOut)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
     (world.prod (.cached _)).experiment (keyRunByStatement stmt (V.runWithCoins stmt p embedding)) =
@@ -255,7 +255,7 @@ theorem Verifier.experiment_cached_keyRunByStatement_eq_fresh
     {StmtOut : Path protocol → Type} {ProverOut : Transcript protocol → Type}
     (V : Verifier verifierSpec protocol StmtIn StmtOut) (world : StatefulOracle unifSpec ambient)
       (stmt : StmtIn)
-    (p : Prover (unifSpec + ambient) protocol ProverOut)
+    (p : ProverStrategy (unifSpec + ambient) protocol ProverOut)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
     (world.prod (.cached _)).experiment (keyRunByStatement stmt (V.runWithCoins stmt p embedding)) =
@@ -267,7 +267,7 @@ theorem Verifier.experiment_cached_keyRunByStatement_eq_fresh
 challenge answer at the key formed by the input statement and the challenge node. -/
 theorem cache_hits_of_mem_support_keyed_run (world : StatefulOracle unifSpec ambient)
     {ProverOut : Transcript protocol → Type} (stmt : StmtIn)
-    (p : Prover (unifSpec + ambient) protocol ProverOut)
+    (p : ProverStrategy (unifSpec + ambient) protocol ProverOut)
     (st : world.State × (keyedChallengeSpec StmtIn protocol).QueryCache)
     {z : ((tr : Transcript protocol) × ProverOut tr × Unit) ×
       (world.State × (keyedChallengeSpec StmtIn protocol).QueryCache)}

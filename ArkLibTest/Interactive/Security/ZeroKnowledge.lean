@@ -110,7 +110,7 @@ private theorem sendBit_hvzkWith (draw : OracleComp (unifSpec + emptySpec) Bool)
   rw [honestVerifierView_eq_simulateQ, Reduction.viewProgram_eq_bind, simulateQ_bind,
     simulateQ_run_simulate_sampler]
   rw [run_node, sampler_message]
-  simp only [tree, sendBit, Generic.Prover.simulate, simulateQ_bind, simulateQ_pure,
+  simp only [tree, sendBit, Generic.ProverStrategy.simulate, simulateQ_bind, simulateQ_pure,
     run_pure, owner, plainRoles, step, Schedule.seq, Choice.map,
     bind_assoc, LawfulMonad.pure_bind, _root_.map_bind, LawfulApplicative.map_pure]
   change (simulateQ (proverHandler tree) draw >>= fun b =>
@@ -197,7 +197,7 @@ example : xorProof.hvzkWith world input (fun _ w => w)
   simp only [↓run_node (l := plainRoles) (.challenge Bool), ↓run_node (l := plainRoles)
     (.message Bool),
     ↓run_pure]
-  simp only [xorProof, Generic.Prover.simulate, simulateQ_bind, simulateQ_pure, owner,
+  simp only [xorProof, Generic.ProverStrategy.simulate, simulateQ_bind, simulateQ_pure, owner,
       plainRoles, step,
     Schedule.seq, Choice.map, bind_assoc, LawfulMonad.pure_bind, _root_.map_bind,
     LawfulApplicative.map_pure]

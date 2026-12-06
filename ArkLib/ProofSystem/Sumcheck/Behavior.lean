@@ -90,7 +90,7 @@ theorem behaviorIntervalVerifier_run (D : Fin d → R) {ι : Type} (ambient : Or
     (start count : ℕ) (bound : start + count ≤ n)
     (stmt : RoundStatement R n ⟨start, by omega⟩) (evaluate : (Fin n → R) → R)
     {Out : OracleTranscript (protocol R deg count) → Type}
-    (prover : OracleProver ambient (protocol R deg count) Out) :
+    (prover : OracleProverStrategy ambient (protocol R deg count) Out) :
     (behaviorIntervalVerifier (deg := deg) D ambient start count bound).run stmt
       (fun _ => evaluate) prover =
       (foldVerifier R deg ambient (evaluationFamily R (Fin n → R))

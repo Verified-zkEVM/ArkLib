@@ -235,7 +235,7 @@ def OracleVerifier.runWithCoins {ι κ : Type} {verifierSpec : OracleSpec ι}
     {ProverOut : OracleTranscript protocol → Type}
     (V : OracleVerifier verifierSpec protocol StmtIn StmtOut inputOracles outputOracles)
       (stmt : StmtIn) (data : inputOracles.Data)
-    (p : OracleProver (unifSpec + ambient) protocol ProverOut)
+    (p : OracleProverStrategy (unifSpec + ambient) protocol ProverOut)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
     OracleComp (unifSpec + (ambient + challengeSpec oracleRoles protocol))
@@ -262,7 +262,7 @@ theorem OracleVerifier.runWithCoins_eq {ι κ : Type} {verifierSpec : OracleSpec
     {ProverOut : OracleTranscript protocol → Type}
     (V : OracleVerifier verifierSpec protocol StmtIn StmtOut inputOracles outputOracles)
       (stmt : StmtIn) (data : inputOracles.Data)
-    (p : OracleProver (unifSpec + ambient) protocol ProverOut)
+    (p : OracleProverStrategy (unifSpec + ambient) protocol ProverOut)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
     V.runWithCoins stmt data p embedding = (do
@@ -297,7 +297,7 @@ theorem reassocRight_run {ι : Type} {ambient : OracleSpec ι} {P : PFunctor.{uA
       liftM (((unifSpec + ambient) + challengeSpec roles protocol).query (.inl q)))
     (challenge_query : ∀ q, challengeRoute q =
       liftM (((unifSpec + ambient) + challengeSpec roles protocol).query (.inr q)))
-    (p : Generic.Prover roles (unifSpec + ambient) protocol ProverOut) :
+    (p : Generic.ProverStrategy roles (unifSpec + ambient) protocol ProverOut) :
     simulateQ QueryImpl.reassocRight
       (Interaction.TwoParty.Lens.run protocol (p.simulate proverRoute) (sampler roles protocol
         challengeRoute)) =
@@ -322,7 +322,7 @@ theorem Verifier.runWithCoins_eq_reassocRight {ι κ : Type}
     {verifierSpec : OracleSpec ι} {ambient : OracleSpec κ}
     {protocol : Protocol} {StmtIn : Type} {StmtOut : Path protocol → Type} {ProverOut : Transcript
       protocol → Type}
-    (V : Verifier verifierSpec protocol StmtIn StmtOut) (stmt : StmtIn) (p : Prover
+    (V : Verifier verifierSpec protocol StmtIn StmtOut) (stmt : StmtIn) (p : ProverStrategy
       (unifSpec + ambient) protocol ProverOut)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
@@ -349,7 +349,7 @@ theorem OracleVerifier.runWithCoins_eq_reassocRight {ι κ : Type}
     {ProverOut : OracleTranscript protocol → Type}
     (V : OracleVerifier verifierSpec protocol StmtIn StmtOut inputOracles outputOracles)
       (stmt : StmtIn) (data : inputOracles.Data)
-    (p : OracleProver (unifSpec + ambient) protocol ProverOut)
+    (p : OracleProverStrategy (unifSpec + ambient) protocol ProverOut)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
     V.runWithCoins stmt data p embedding =
@@ -409,16 +409,16 @@ theorem liftComp_run_liftProver {ι : Type} {ambient : OracleSpec ι} {P : PFunc
       (.inl q)))
     (challenge_query : ∀ q,
       challengeRoute q = liftM ((ambient + challengeSpec roles protocol).query (.inr q)))
-    (p : Generic.Prover roles ambient protocol ProverOut) :
+    (p : Generic.ProverStrategy roles ambient protocol ProverOut) :
     liftComp (Interaction.TwoParty.Lens.run protocol (p.simulate proverRoute)
       (sampler roles protocol challengeRoute)) (unifSpec + (ambient + challengeSpec roles
         protocol)) =
       Interaction.TwoParty.Lens.run protocol
-        (Generic.Prover.simulate QueryImpl.proverWithCoins p.withCoins)
+        (Generic.ProverStrategy.simulate QueryImpl.proverWithCoins p.withCoins)
         (sampler roles protocol QueryImpl.challengeWithCoins) := by
-  rw [liftComp_def, simulateQ_run_simulate_sampler, Generic.Prover.simulate_simulate]
+  rw [liftComp_def, simulateQ_run_simulate_sampler, Generic.ProverStrategy.simulate_simulate]
   congr 1
-  · apply congrArg (fun handler => Generic.Prover.simulate handler p)
+  · apply congrArg (fun handler => Generic.ProverStrategy.simulate handler p)
     ext q
     simp only [prover_query]
     change simulateQ _ (liftM ((ambient + challengeSpec roles protocol).query (.inl q))) =
@@ -434,7 +434,7 @@ theorem liftComp_run_liftProver {ι : Type} {ambient : OracleSpec ι} {P : PFunc
 theorem Verifier.runWithCoins_liftProver {ι : Type} {ambient : OracleSpec ι}
     {protocol : Protocol} {StmtIn : Type} {StmtOut : Path protocol → Type} {ProverOut : Transcript
       protocol → Type}
-    (V : Verifier ambient protocol StmtIn StmtOut) (stmt : StmtIn) (p : Prover ambient
+    (V : Verifier ambient protocol StmtIn StmtOut) (stmt : StmtIn) (p : ProverStrategy ambient
       protocol ProverOut) :
     V.runWithCoins stmt p.withCoins =
       liftComp (V.run stmt p) (unifSpec + (ambient + challengeSpec plainRoles protocol)) := by
@@ -456,7 +456,7 @@ theorem OracleVerifier.runWithCoins_liftProver {ι : Type} {ambient : OracleSpec
     {ProverOut : OracleTranscript protocol → Type}
     (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles) (stmt : StmtIn)
       (data : inputOracles.Data)
-    (p : OracleProver ambient protocol ProverOut) :
+    (p : OracleProverStrategy ambient protocol ProverOut) :
     V.runWithCoins stmt data p.withCoins =
       liftComp (V.run stmt data p) (unifSpec + (ambient + challengeSpec oracleRoles protocol)) := by
   rw [@OracleVerifier.runWithCoins_eq, OracleVerifier.liftWorld_self,
@@ -482,7 +482,7 @@ interprets `V.run` with `oracle.impl` from the same initial state distribution. 
 theorem Verifier.experiment_runWithCoins_liftProver {ι : Type} {ambient : OracleSpec ι}
     {protocol : Protocol} {StmtIn : Type} {StmtOut : Path protocol → Type} {ProverOut : Transcript
       protocol → Type}
-    (V : Verifier ambient protocol StmtIn StmtOut) (stmt : StmtIn) (p : Prover ambient
+    (V : Verifier ambient protocol StmtIn StmtOut) (stmt : StmtIn) (p : ProverStrategy ambient
       protocol ProverOut)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol)) :
     oracle.experiment (V.runWithCoins stmt p.withCoins) =
@@ -497,7 +497,7 @@ theorem OracleVerifier.experiment_runWithCoins_liftProver {ι : Type} {ambient :
     {ProverOut : OracleTranscript protocol' → Type}
     (V : OracleVerifier ambient protocol' StmtIn StmtOut inputOracles outputOracles)
       (stmt : StmtIn) (data : inputOracles.Data)
-    (p : OracleProver ambient protocol' ProverOut)
+    (p : OracleProverStrategy ambient protocol' ProverOut)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles protocol')) :
     oracle.experiment (V.runWithCoins stmt data p.withCoins) =
       oracle.runGame (simulateQ oracle.impl (V.run stmt data p)) := by
@@ -524,7 +524,7 @@ noncomputable def Verifier.classicalModel {ι : Type} {ambient : OracleSpec ι}
     (_ : Function.Injective embedding.onQuery := by
       first | exact Function.injective_id | exact Sum.inl_injective | exact Sum.inr_injective) :
     AdversaryModel StmtIn (Outcome plainRoles protocol' ProverOut StmtOut) :=
-  .ofFamily (fun _ => Prover (unifSpec + ambient) protocol' ProverOut)
+  .ofFamily (fun _ => ProverStrategy (unifSpec + ambient) protocol' ProverOut)
     (fun stmt adv => 𝒟[oracle.experiment (V.runWithCoins stmt adv embedding)])
     (fun _ _ => evalDist_apply_univ_le_one _)
 
@@ -555,7 +555,7 @@ noncomputable def OracleVerifier.classicalModel {ι : Type}
       first | exact Function.injective_id | exact Sum.inl_injective | exact Sum.inr_injective) :
     AdversaryModel (StmtIn × inputOracles.Data)
       (Outcome oracleRoles protocol ProverOut (OracleVerifier.Output StmtOut outputOracles)) :=
-  .ofFamily (fun _ => OracleProver (unifSpec + ambient) protocol ProverOut)
+  .ofFamily (fun _ => OracleProverStrategy (unifSpec + ambient) protocol ProverOut)
     (fun stmt adv => 𝒟[oracle.experiment (V.runWithCoins stmt.1 stmt.2 adv embedding)])
     (fun _ _ => evalDist_apply_univ_le_one _)
 

@@ -488,7 +488,7 @@ section Replay
 /-- The prover that sends the selected messages and makes no query. Salts are not sent. -/
 def scriptedProver {ι : Type} {ambient : OracleSpec ι} :
     (rounds : List Round) → Messages Salt rounds →
-      OracleProver ambient (protocol rounds) (fun _ => PUnit)
+      OracleProverStrategy ambient (protocol rounds) (fun _ => PUnit)
   | [], _ => (pure ⟨⟩ : OracleComp ambient PUnit)
   | _ :: rounds, (message, _, messages) =>
       pure ⟨message, pure fun _ => scriptedProver rounds messages⟩
@@ -550,24 +550,24 @@ private theorem simulate_scriptedProver_cons {ι κ : Type} {ambient : OracleSpe
     {spec : OracleSpec κ} (impl : QueryImpl ambient (OracleComp spec)) (round : Round)
     (rounds : List Round) (message : round.Message) (salt : Salt)
     (messages : Messages Salt rounds) :
-    Generic.Prover.simulate impl (scriptedProver (ambient := ambient) (round :: rounds)
+    Generic.ProverStrategy.simulate impl (scriptedProver (ambient := ambient) (round :: rounds)
       (message, salt, messages)) =
-      (pure ⟨message, pure fun _ => Generic.Prover.simulate impl
+      (pure ⟨message, pure fun _ => Generic.ProverStrategy.simulate impl
         (scriptedProver (ambient := ambient) rounds messages)⟩ : OracleComp spec _) := rfl
 
 /-- Interpreting the scripted prover's moves leaves it the scripted prover. -/
 theorem simulate_scriptedProver {ι κ : Type} {ambient : OracleSpec ι} {spec : OracleSpec κ}
     (impl : QueryImpl ambient (OracleComp spec)) : (rounds : List Round) →
     (messages : Messages Salt rounds) →
-    Generic.Prover.simulate impl (scriptedProver (ambient := ambient) rounds messages) =
+    Generic.ProverStrategy.simulate impl (scriptedProver (ambient := ambient) rounds messages) =
       scriptedProver rounds messages
   | [], _ => rfl
   | round :: rounds, (message, salt, messages) => by
     rw [simulate_scriptedProver_cons]
-    exact congrArg (fun next : OracleProver spec (protocol rounds) (fun _ => PUnit) =>
+    exact congrArg (fun next : OracleProverStrategy spec (protocol rounds) (fun _ => PUnit) =>
       (pure ⟨message, pure fun _ => next⟩ : OracleComp spec
         ((_ : round.Message) × OracleComp spec (round.Challenge →
-          OracleProver spec (protocol rounds) (fun _ => PUnit)))))
+          OracleProverStrategy spec (protocol rounds) (fun _ => PUnit)))))
       (simulate_scriptedProver impl rounds messages)
 
 /-- The runner at a challenge node: the focal party's receive step, then the counterpart draw. -/

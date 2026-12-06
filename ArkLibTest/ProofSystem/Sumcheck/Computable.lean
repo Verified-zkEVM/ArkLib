@@ -53,7 +53,7 @@ example (stmt : Sumcheck.Spec.StatementRound F 3 0) (data : ∀ _ : Unit, Comput
 prover against `Sumcheck.verifier`. -/
 example (stmt : Sumcheck.Spec.StatementRound F 3 0) (data : ∀ _ : Unit, Computable.Input F 2 3)
     {Out : OracleTranscript (Computable.protocol F 2 3) → Type}
-    (P : OracleProver ambient (Computable.protocol F 2 3) Out) :
+    (P : OracleProverStrategy ambient (Computable.protocol F 2 3) Out) :
     simulateQ (Sumcheck.renameQueries (M' := F⦃≤ 2⦄[X])
         (eval' := fun p x => p.val.eval x) ambient 3)
         (Sumcheck.mapOutcome (toMessage F 2) 3 (Out' := fun _ => Σ tr, Out tr)
@@ -172,7 +172,7 @@ abbrev ChallengeOut (tr : OracleTranscript (Computable.protocol SumcheckRuntime.
 
 /-- The prover sends `X + 1` and outputs the challenge it receives. -/
 def shiftProver {ι : Type} (ambient : OracleSpec ι) :
-    OracleProver ambient (Computable.protocol SumcheckRuntime.F 1 1) ChallengeOut :=
+    OracleProverStrategy ambient (Computable.protocol SumcheckRuntime.F 1 1) ChallengeOut :=
   consProver (affine 1 1) fun chal => (pure ⟨chal, rfl⟩ : OracleComp ambient _)
 
 /-- The starting claim is false: the zero polynomial sums to zero, not two. -/
