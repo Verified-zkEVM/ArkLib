@@ -1,5 +1,5 @@
 {
-  "count": 109,
+  "count": 111,
   "entries": {
     "ABF26": {
       "authors": [
@@ -684,6 +684,34 @@
       "venue": "Proceedings of the 11th Innovations in Theoretical Computer Science Conference",
       "year": "2020"
     },
+    "BertoniDPV12": {
+      "authors": [
+        "Bertoni, Guido",
+        "Daemen, Joan",
+        "Peeters, Micha{\\\"e}l",
+        "Van Assche, Gilles"
+      ],
+      "authors_text": "Bertoni, Guido and Daemen, Joan and Peeters, Micha{\\\"e}l and Van Assche, Gilles",
+      "doi": "",
+      "entry_type": "inproceedings",
+      "fields": {
+        "address": "Berlin, Heidelberg",
+        "author": "Bertoni, Guido and Daemen, Joan and Peeters, Micha{\\\"e}l and Van Assche, Gilles",
+        "booktitle": "Selected Areas in Cryptography",
+        "isbn": "978-3-642-28496-0",
+        "note": "\\url{https://keccak.team/files/SpongeDuplex.pdf}",
+        "pages": "320--337",
+        "publisher": "Springer Berlin Heidelberg",
+        "title": "Duplexing the Sponge: Single-Pass Authenticated Encryption and Other Applications",
+        "url": "https://keccak.team/files/SpongeDuplex.pdf",
+        "year": "2012"
+      },
+      "key": "BertoniDPV12",
+      "title": "Duplexing the Sponge: Single-Pass Authenticated Encryption and Other Applications",
+      "url": "https://keccak.team/files/SpongeDuplex.pdf",
+      "venue": "Selected Areas in Cryptography",
+      "year": "2012"
+    },
     "CCHLRRW19": {
       "authors": [
         "Canetti, Ran",
@@ -778,6 +806,28 @@
       "url": "https://eprint.iacr.org/2019/834",
       "venue": "Theory of Cryptography Conference (TCC)",
       "year": "2019"
+    },
+    "CO25": {
+      "authors": [
+        "Alessandro Chiesa",
+        "Michele Orr{\\`u}"
+      ],
+      "authors_text": "Alessandro Chiesa and Michele Orr{\\`u}",
+      "doi": "",
+      "entry_type": "misc",
+      "fields": {
+        "author": "Alessandro Chiesa and Michele Orr{\\`u}",
+        "howpublished": "Cryptology {ePrint} Archive, Paper 2025/536",
+        "note": "Revision of March 27, 2026",
+        "title": "A {Fiat--Shamir} Transformation From Duplex Sponges",
+        "url": "https://eprint.iacr.org/2025/536",
+        "year": "2025"
+      },
+      "key": "CO25",
+      "title": "A {Fiat--Shamir} Transformation From Duplex Sponges",
+      "url": "https://eprint.iacr.org/2025/536",
+      "venue": "",
+      "year": "2025"
     },
     "CS25": {
       "authors": [
@@ -881,13 +931,14 @@
       "entry_type": "book",
       "fields": {
         "author": "Chiesa, Alessandro and Yogev, Eylon",
+        "note": "Version 1.2, March 25, 2026. \\url{https://snargsbook.org/}",
         "title": "Building Cryptographic Proofs from Hash Functions",
-        "url": "https://github.com/hash-based-snargs-book",
+        "url": "https://snargsbook.org/",
         "year": "2024"
       },
       "key": "ChiesaYogev2024",
       "title": "Building Cryptographic Proofs from Hash Functions",
-      "url": "https://github.com/hash-based-snargs-book",
+      "url": "https://snargsbook.org/",
       "venue": "",
       "year": "2024"
     },

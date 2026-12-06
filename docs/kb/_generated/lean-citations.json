@@ -1,8 +1,8 @@
 {
   "counts": {
-    "files_with_citations": 618,
-    "keys_cited": 87,
-    "total_citation_edges": 827
+    "files_with_citations": 637,
+    "keys_cited": 88,
+    "total_citation_edges": 854
   },
   "files": {
     "ArkLib/Commitments/Functional/Basic.lean": [
@@ -1692,25 +1692,78 @@
     "ArkLib/Data/Probability/Uniform.lean": [
       "AGL24"
     ],
-    "ArkLib/Interaction/Security/Implications.lean": [
+    "ArkLib/Interactive/Security/Completeness.lean": [
+      "ChiesaYogev2024"
+    ],
+    "ArkLib/Interactive/Security/Implications/RoundByRound.lean": [
       "CMS19",
       "ChiesaYogev2024"
     ],
-    "ArkLib/Interaction/Security/RoundByRound.lean": [
+    "ArkLib/Interactive/Security/KnowledgeSoundness.lean": [
+      "ChiesaYogev2024"
+    ],
+    "ArkLib/Interactive/Security/RoundByRound/KnowledgeSoundness.lean": [
       "ABF26",
       "ACFY24",
       "BCFW25"
     ],
-    "ArkLib/Interaction/Security/StateRestoration.lean": [
+    "ArkLib/Interactive/Security/RoundByRound/Soundness.lean": [
+      "CCHLRRW19"
+    ],
+    "ArkLib/Interactive/Security/Soundness.lean": [
+      "ChiesaYogev2024"
+    ],
+    "ArkLib/Interactive/Security/StateRestoration/Budget.lean": [
       "BCFW25",
       "ChiesaYogev2024"
     ],
-    "ArkLib/Interaction/Security/StateRestorationBudget.lean": [
+    "ArkLib/Interactive/Security/StateRestoration/Game.lean": [
       "BCFW25",
       "ChiesaYogev2024"
+    ],
+    "ArkLib/Interactive/Security/StateRestoration/OfRoundByRound.lean": [
+      "CCHLRRW19"
+    ],
+    "ArkLib/NonInteractiveArgument/NARG.lean": [
+      "CO25",
+      "ChiesaYogev2024"
+    ],
+    "ArkLib/NonInteractiveArgument/ZeroKnowledge.lean": [
+      "CO25"
     ],
     "ArkLib/OracleReduction/Basic.lean": [
       "BCS16"
+    ],
+    "ArkLib/OracleReduction/InteractiveProof/IP.lean": [
+      "CO25"
+    ],
+    "ArkLib/OracleReduction/InteractiveProof/Soundness.lean": [
+      "ChiesaYogev2024"
+    ],
+    "ArkLib/OracleReduction/InteractiveProof/StateRestorationSoundness.lean": [
+      "CO25",
+      "ChiesaYogev2024"
+    ],
+    "ArkLib/OracleReduction/InteractiveProof/ZeroKnowledge.lean": [
+      "CO25"
+    ],
+    "ArkLib/OracleReduction/NARG/FiatShamir/Canonical/Construction.lean": [
+      "CO25",
+      "ChiesaYogev2024"
+    ],
+    "ArkLib/OracleReduction/NARG/FiatShamir/Canonical/Security/Proofs/Soundness.lean": [
+      "CO25",
+      "ChiesaYogev2024"
+    ],
+    "ArkLib/OracleReduction/NARG/FiatShamir/Canonical/Security/Soundness.lean": [
+      "CO25",
+      "ChiesaYogev2024"
+    ],
+    "ArkLib/OracleReduction/NARG/FiatShamir/DuplexSponge/Completeness.lean": [
+      "CO25"
+    ],
+    "ArkLib/OracleReduction/NARG/FiatShamir/DuplexSponge/Completeness/Perfect.lean": [
+      "CO25"
     ],
     "ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness.lean": [
       "FMN24",
@@ -1724,6 +1777,10 @@
       "DBKVBGLZT26",
       "FMN24"
     ],
+    "ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Combinatorics.lean": [
+      "FMN24",
+      "NOZ26"
+    ],
     "ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/CommittedScalar.lean": [
       "HMZ25",
       "NOZ26"
@@ -1734,8 +1791,16 @@
     "ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Guarded.lean": [
       "NOZ26"
     ],
+    "ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Homogeneous.lean": [
+      "FMN24",
+      "NOZ26"
+    ],
     "ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Layout.lean": [
       "DBKVBGLZT26"
+    ],
+    "ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutBlockFinder.lean": [
+      "DBKVBGLZT26",
+      "FMN24"
     ],
     "ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutVecTree.lean": [
       "DBKVBGLZT26"
@@ -2104,7 +2169,7 @@
       "ArkLib/Data/CodingTheory/ReedSolomon/Multiplicity.lean",
       "ArkLib/Data/CodingTheory/SubspaceDesign.lean",
       "ArkLib/Data/Probability/Combinatorial.lean",
-      "ArkLib/Interaction/Security/RoundByRound.lean",
+      "ArkLib/Interactive/Security/RoundByRound/KnowledgeSoundness.lean",
       "ArkLib/OracleReduction/Security/RoundByRound.lean",
       "ArkLib/ProofSystem/ToyProblem/ConstrainedCode.lean",
       "ArkLib/ProofSystem/ToyProblem/Definitions.lean",
@@ -2132,7 +2197,7 @@
       "ArkLib/Data/Domain/CosetFftDomain/Pullback.lean",
       "ArkLib/Data/Polynomial/FoldingPolynomial.lean",
       "ArkLib/Data/Polynomial/Indicator.lean",
-      "ArkLib/Interaction/Security/RoundByRound.lean"
+      "ArkLib/Interactive/Security/RoundByRound/KnowledgeSoundness.lean"
     ],
     "ACFY24stir": [
       "ArkLib/Data/CodingTheory/ListDecodability.lean",
@@ -2191,9 +2256,9 @@
     ],
     "BCFW25": [
       "ArkLib/Data/CodingTheory/ExtensionCodes.lean",
-      "ArkLib/Interaction/Security/RoundByRound.lean",
-      "ArkLib/Interaction/Security/StateRestoration.lean",
-      "ArkLib/Interaction/Security/StateRestorationBudget.lean"
+      "ArkLib/Interactive/Security/RoundByRound/KnowledgeSoundness.lean",
+      "ArkLib/Interactive/Security/StateRestoration/Budget.lean",
+      "ArkLib/Interactive/Security/StateRestoration/Game.lean"
     ],
     "BCGM25": [
       "ArkLib/Data/CodingTheory/Basic/LinearCode.lean",
@@ -2348,6 +2413,8 @@
       "ArkLib/Data/CodingTheory/ProximityGap/CapacityBounds.lean"
     ],
     "CCHLRRW19": [
+      "ArkLib/Interactive/Security/RoundByRound/Soundness.lean",
+      "ArkLib/Interactive/Security/StateRestoration/OfRoundByRound.lean",
       "ArkLib/OracleReduction/Security/RoundByRound.lean"
     ],
     "CGKY25": [
@@ -2359,7 +2426,19 @@
       "ArkLib/Data/MvPolynomial/PrimeFingerprint.lean"
     ],
     "CMS19": [
-      "ArkLib/Interaction/Security/Implications.lean"
+      "ArkLib/Interactive/Security/Implications/RoundByRound.lean"
+    ],
+    "CO25": [
+      "ArkLib/NonInteractiveArgument/NARG.lean",
+      "ArkLib/NonInteractiveArgument/ZeroKnowledge.lean",
+      "ArkLib/OracleReduction/InteractiveProof/IP.lean",
+      "ArkLib/OracleReduction/InteractiveProof/StateRestorationSoundness.lean",
+      "ArkLib/OracleReduction/InteractiveProof/ZeroKnowledge.lean",
+      "ArkLib/OracleReduction/NARG/FiatShamir/Canonical/Construction.lean",
+      "ArkLib/OracleReduction/NARG/FiatShamir/Canonical/Security/Proofs/Soundness.lean",
+      "ArkLib/OracleReduction/NARG/FiatShamir/Canonical/Security/Soundness.lean",
+      "ArkLib/OracleReduction/NARG/FiatShamir/DuplexSponge/Completeness/Perfect.lean",
+      "ArkLib/OracleReduction/NARG/FiatShamir/DuplexSponge/Completeness.lean"
     ],
     "CS25": [
       "ArkLib/Data/CodingTheory/Connections/ListDecodingAndCA/CS25.lean",
@@ -2422,13 +2501,23 @@
       "ArkLib/Data/CodingTheory/ListDecodability/Bounds.lean"
     ],
     "ChiesaYogev2024": [
-      "ArkLib/Interaction/Security/Implications.lean",
-      "ArkLib/Interaction/Security/StateRestoration.lean",
-      "ArkLib/Interaction/Security/StateRestorationBudget.lean"
+      "ArkLib/Interactive/Security/Completeness.lean",
+      "ArkLib/Interactive/Security/Implications/RoundByRound.lean",
+      "ArkLib/Interactive/Security/KnowledgeSoundness.lean",
+      "ArkLib/Interactive/Security/Soundness.lean",
+      "ArkLib/Interactive/Security/StateRestoration/Budget.lean",
+      "ArkLib/Interactive/Security/StateRestoration/Game.lean",
+      "ArkLib/NonInteractiveArgument/NARG.lean",
+      "ArkLib/OracleReduction/InteractiveProof/Soundness.lean",
+      "ArkLib/OracleReduction/InteractiveProof/StateRestorationSoundness.lean",
+      "ArkLib/OracleReduction/NARG/FiatShamir/Canonical/Construction.lean",
+      "ArkLib/OracleReduction/NARG/FiatShamir/Canonical/Security/Proofs/Soundness.lean",
+      "ArkLib/OracleReduction/NARG/FiatShamir/Canonical/Security/Soundness.lean"
     ],
     "DBKVBGLZT26": [
       "ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/BlockStructure.lean",
       "ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Layout.lean",
+      "ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutBlockFinder.lean",
       "ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutVecTree.lean"
     ],
     "DG25": [
@@ -2718,6 +2807,9 @@
       "ArkLib/Commitments/Functional/Hachi/ZeroCheck/Reduction.lean",
       "ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Basic.lean",
       "ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/BlockStructure.lean",
+      "ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Combinatorics.lean",
+      "ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Homogeneous.lean",
+      "ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutBlockFinder.lean",
       "ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness.lean"
     ],
     "FRI1216": [
@@ -2986,9 +3078,11 @@
       "ArkLib/Data/Lattices/Vectors.lean",
       "ArkLib/Data/MvPolynomial/Multilinear.lean",
       "ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Basic.lean",
+      "ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Combinatorics.lean",
       "ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/CommittedScalar.lean",
       "ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Escape.lean",
       "ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Guarded.lean",
+      "ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Homogeneous.lean",
       "ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Package.lean",
       "ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/ScalarRound.lean",
       "ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/SingleRound.lean",
