@@ -642,8 +642,10 @@ message representation or original-oracle behavior quantified by the correspondi
 
 ## Agreement universes and parent limits
 
-`Interactive.OracleVerifier.Agrees` and every law in `Security/Agreement.lean` take a plain
-output statement type `T` and output oracle bundle `outputs`, the same at every path. Outcomes and
+`Interactive.OracleVerifier.Agrees` and the laws in `Security/Agreement.lean` that transport a
+verifier use its fixed output statement type `T` and output oracle bundle `outputs`, the same at
+every path. The draw and error transport laws (`prefixDraw_ofNodes_cast`,
+`prefixError_ofNodes_cast`) transport no verifier output. Outcomes and
 output problems use `OracleVerifier.Output T outputs`. The decision and output-map cast laws and
 ordinary runs take the ambient index, output indices, moves and responses in `Type`, as the
 universe policy requires. `cast_eq_eqRec` identifies the transport of a verifier along a tree
@@ -664,7 +666,7 @@ rewrites it to the view form with `rbrKnowledgeSoundnessOfNodes_iff`.
 
 | Reviewed contract | Status | Evidence |
 |---|---|---|
-| F7: path-dependent outputs throughout Agreement | superseded by plain outputs | Verifier output types are plain (record D6): `Agrees`, all agreement consequences and every `*_cast` law take one output statement type `T` and one output bundle `outputs`. A claim that should follow a public message carries a tag in its statement. Transporting a verifier along a tree equality is equality substitution (`cast_eq_eqRec`). |
+| F7: path-dependent outputs throughout Agreement | superseded by plain outputs | Verifier output types are plain (record D6): `Agrees`, its consequences and the laws that transport a verifier use the verifier's fixed output statement type `T` and output bundle `outputs`. A claim that should follow a public message carries a tag in its statement. Transporting a verifier along a tree equality is equality substitution (`cast_eq_eqRec`). |
 | 3A: statement-dependent knowledge witnesses and relations | equivalent | `Agrees.rbrKnowledgeSoundness_iff` and `rbrKnowledgeSoundness_cast` use the unchanged owner's argument shapes. Sumcheck passes `fun _ _ t w => (t, w) ∈ Spec.relationRound R n deg D (Fin.last n)`. |
 
 `ArkLibTest/Interactive/AgreementUniverses.lean` imports the public API. Its verifiers have a

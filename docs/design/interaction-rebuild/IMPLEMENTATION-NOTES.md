@@ -191,7 +191,8 @@ input specification and the path's specification, with their data kept as a pair
 (`OracleBundle.sum`). Since step 4, both query types and all bundle data lie in `Type`.
 Consolidation PR 5 deleted `OracleFamily`, `OracleBundle.ofFamily` and `OracleMap.embedding`: an
 indexed family of oracles is the bundle `OracleBundle.ofIndexed A O`, and `OracleMap.reindex`
-renames its indices. Record D6 still describes outputs that form an `OracleFamily`. The oracle
+renames its indices. Record D6 describes outputs that form an indexed family of oracles as the
+bundle `OracleBundle.ofIndexed A O`. The oracle
 messages on a path form the bundle `oracleMessageBundle s p`, built from `OracleBundle.empty`,
 `OracleBundle.sum` and `OracleBundle.of`. It and `splitOracleMessages` take an `OracleProtocol`,
 as the verifier APIs do. The R26/R27 client `ArkLibTest/Interactive/Oracle/BundleFamilies.lean`
@@ -200,9 +201,10 @@ shared run, now in `Type`. Its assertions of independent universes are retired u
 adopted in #1580.
 
 **Agreement output and witness families (F7 superseded, 3A equivalent).** Plain verifier
-outputs supersede F7, the path-dependent output interface. Every agreement and tree transport law
-in `Security/Agreement.lean` takes a plain output statement type `T` and output bundle `outputs`,
-the same at every path. A claim that should follow a public message carries a tag in its
+outputs supersede F7, the path-dependent output interface. Agreement and the laws in
+`Security/Agreement.lean` that transport a verifier use its fixed output statement type `T` and
+output bundle `outputs`, the same at every path. The draw and error transport laws transport no
+verifier output. A claim that should follow a public message carries a tag in its
 statement (record D6). The output type is `OracleVerifier.Output T outputs`.
 Transporting a verifier along a tree equality is equality substitution
 (`OracleVerifier.cast_eq_eqRec`). Since step 2 of the policy
@@ -667,7 +669,8 @@ challenge-selected `Fin 8`/`Fin 9` statement carriers are **premise-required and
 They are not a missing parent dependency, as entry 26 also records.
 
 The replacement fixture prepends a prover-authored Boolean `b` to the original one- or two-round
-protocol. That public message selects the exact statement carriers `Fin 8` and `Fin 9`. The
+protocol. That public message selects the payload carrier, `Fin 8` or `Fin 9`, within the output
+statement type `SelectedOutput`. The
 challenge remains independent and continues to control acceptance, rejection and knowledge-state
 transitions. The fixtures quantify over both selectors and every original challenge, statement,
 message and output witness. In particular the diagonal selectors reproduce the numerical frozen
