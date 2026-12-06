@@ -87,32 +87,6 @@ theorem split_path_append {P : PFunctor.{uA, u}} {α : Type v} {β : Type w}
 
 end Generic.Transcript
 
-/-! ### Equalities of dependent pairs -/
-
-/-- Extend an equality of dependent pairs by a heterogeneously equal component. -/
-theorem sigma_extend {Q : Type _} {A : Q → Type _} {B : Q → Type _} {q q' : Q} {a : A q}
-    {a' : A q'} {b : B q} {b' : B q'} (h : (⟨q, a⟩ : (q : Q) × A q) = ⟨q', a'⟩)
-    (hb : HEq b b') : (⟨q, (a, b)⟩ : (q : Q) × A q × B q) = ⟨q', (a', b')⟩ := by
-  obtain ⟨rfl, ha⟩ := Sigma.mk.inj_iff.mp h
-  cases ha
-  cases hb
-  rfl
-
-/-- Pair two equalities of dependent pairs over the same index. -/
-theorem sigma_extend' {Q : Type _} {A : Q → Type _} {B : Q → Type _} {q q' : Q} {a : A q}
-    {a' : A q'} {b : B q} {b' : B q'} (h : (⟨q, a⟩ : (q : Q) × A q) = ⟨q', a'⟩)
-    (hb : (⟨q, b⟩ : (q : Q) × B q) = ⟨q', b'⟩) :
-    (⟨q, (a, b)⟩ : (q : Q) × A q × B q) = ⟨q', (a', b')⟩ :=
-  sigma_extend h (Sigma.mk.inj_iff.mp hb).2
-
-/-- A dependent function of equal arguments gives heterogeneously equal values. -/
-theorem heq_apply₂ {X : Type _} {M : X → Type _} {R : (x : X) → M x → Type _}
-    (G : (x : X) → (m : M x) → R x m) {x x' : X} (hx : x = x') {m : M x} {m' : M x'}
-    (hm : HEq m m') : HEq (G x m) (G x' m') := by
-  subst hx
-  cases hm
-  rfl
-
 namespace OracleVerifier
 
 section Transcripts
@@ -292,12 +266,6 @@ theorem append_verifyOn_bind {Y : (path₁ : Path protocol₁) → Path (protoco
     | none => rfl
     | some out =>
       exact congrArg (k _ _ y' out) (append_outputOn V₁ V₂ compatible stmt data tr₁ tr₂ mid ho)
-
-/-- Binding a computation to a continuation that returns every result unchanged is the
-computation. -/
-theorem bind_eq_self_of_forall {α : Type} (x : OracleComp ambient α)
-    {f : α → OracleComp ambient α} (hf : ∀ a, f a = pure a) : x >>= f = x := by
-  rw [funext hf, _root_.bind_pure]
 
 /-- The decision of an appended verifier on an appended run, packaged with its statement type. -/
 theorem append_verifyOn_sigma
