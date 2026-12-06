@@ -176,7 +176,9 @@ same run; `oracleMessageFamily_append` on a composed oracle protocol.
   round-by-round soundness and round-by-round knowledge soundness of an oracle verifier are the
   plain notions of `OracleVerifier.toPlain` (`ArkLib/Interactive/Oracle/ToPlain.lean`). The forms
   with an arbitrary interpretation or handler keep their definitions over the oracle run and are
-  related to `toPlain` by lemmas that assume lawful monads.
+  related to `toPlain` by lemmas whose exact conditions
+  [implementation notes, entry 28](IMPLEMENTATION-NOTES.md#28-oracle-security-through-toplain)
+  lists.
   `OracleProtocol.toPlain` sends each oracle message as a public message whose value does not
   select the rest of the protocol, and the plain verifier answers its oracle queries from the
   input data and the transcript. The static oracle access of this record is unchanged: `verify`

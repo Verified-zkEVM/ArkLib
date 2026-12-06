@@ -1127,22 +1127,31 @@ for the new one. Consumers rewrite with it.
 | `OracleVerifier.rbrKnowledgeSoundnessOfNodes` | `V.toPlain.rbrKnowledgeSoundnessOfNodes` with `plainDrawImpl draw` and `fun c => ε c.erase` | `rbrKnowledgeSoundnessOfNodes_iff_nodes` |
 
 The forms with an arbitrary interpretation or handler keep their definitions over the runs of
-`V`, and a conditional lemma relates each to `V.toPlain`.
+`V`, and a lemma relates each to `V.toPlain`. The soundness forms route each plain challenge
+query to the oracle challenge query at the erased node. The acceptance forms use the same ambient
+handler `impl` and the same interpretation `run` at the translated transcript.
 
 | Notion | Plain form | Lemma and condition |
 | --- | --- | --- |
-| `OracleVerifier.soundnessUsing V run` | `V.toPlain.soundnessUsing (run ∘ simulateQ routeChallenges)` | `soundnessUsing_iff_toPlain`: `run` commutes with `map` in a lawful functor |
-| `OracleVerifier.soundnessWith V handler` | `V.toPlain.soundnessWith (plainHandler handler)` | `soundnessWith_iff_toPlain`: lawful monad |
-| `OracleVerifier.validAcceptanceUsing` | `V.toPlain.validAcceptanceUsing` at `toPlainTranscript tr` | `validAcceptanceUsing_iff_toPlain`: lawful simulation monad, `run` commutes with `map` |
-| `OracleVerifier.validAcceptanceWith` | `V.toPlain.validAcceptanceWith` at `toPlainTranscript tr` | `validAcceptanceWith_iff_toPlain`: lawful monad |
+| `OracleVerifier.soundnessUsing V run` | `V.toPlain.soundnessUsing (run ∘ simulateQ routeChallenges)` | `soundnessUsing_iff_toPlain`: none, for every `run` |
+| `OracleVerifier.soundnessWith V handler` | `V.toPlain.soundnessWith (plainHandler handler)` | `soundnessWith_iff_toPlain`: `[LawfulMonad m]` |
+| `OracleVerifier.validAcceptanceUsing` | `V.toPlain.validAcceptanceUsing` at `toPlainTranscript tr` | `validAcceptanceUsing_iff_toPlain`: `[LawfulMonad m]`, `[LawfulFunctor n]`, and `run` commutes with `map` |
+| `OracleVerifier.validAcceptanceWith` | `V.toPlain.validAcceptanceWith` at `toPlainTranscript tr` | `validAcceptanceWith_iff_toPlain`: `[LawfulMonad m]` |
 
-The conditions are needed. The two sides hand `run` programs with different outcome types, so a
-`run` that treats one type differently from another can accept on one side and not on the other.
-For example, a `run` from `Id` to `ProbComp` that returns `pure none` only at `Option Unit` gives
-acceptance probability 0 on the oracle side and 1 on the plain side, whose decision type is
-`Option (Unit × Bool)` for an output bundle with data `Bool`. Every interpretation in the library
-meets the conditions, and `soundness_iff_soundnessUsing` relates classical soundness to
-`soundnessUsing` for the classical interpretation. In the round-by-round knowledge forms the
+The soundness lemma holds for every `run`. The two sides hand `run` programs whose outcome types
+differ only in the transcript type, and `Transcript protocol.toPlain` and
+`OracleTranscript protocol` are equal types. The relabelling of outcomes is transport along that
+equality, so `run` receives the same program on both sides. The handler lemma uses a lawful monad
+to rewrite `simulateQ handler ∘ simulateQ routeChallenges` as `simulateQ (plainHandler handler)`.
+
+The condition on `run` in `validAcceptanceUsing_iff_toPlain` is needed. Its two sides hand `run`
+decisions of different types, `Option StmtOut` and `Option (OracleVerifier.Output StmtOut
+outputOracles)`, so a `run` that treats one type differently from another can accept on one side
+and not on the other. For example, a `run` from `Id` to `ProbComp` that returns `pure none` only
+at `Option Unit` gives acceptance probability 0 on the oracle side and 1 on the plain side, whose
+decision type is `Option (Unit × Bool)` for an output bundle with data `Bool`. Every
+interpretation in the library meets the condition. `soundness_iff_soundnessUsing` relates
+classical soundness to `soundnessUsing` for the classical interpretation. In the round-by-round knowledge forms the
 output witness family and the output relation read the oracle transcript through
 `ofPlainTranscript`.
 

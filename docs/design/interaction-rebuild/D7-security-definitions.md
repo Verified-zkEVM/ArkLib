@@ -79,16 +79,19 @@ worst-case-per-prefix forms, as in legacy `rbrSoundness` (`Security/RoundByRound
 **Oracle verifiers.** Classical soundness, round-by-round soundness and round-by-round knowledge
 soundness of an oracle verifier are the plain notions of its plain verifier `V.toPlain`
 ([`Oracle/ToPlain.lean`](../../../ArkLib/Interactive/Oracle/ToPlain.lean)), which reads the input
-oracle data and the oracle messages as data. The plain challenge at a node is drawn with the
-oracle draw at its erased node (`ChallengeNode.erase`), and a node-indexed error `ε` on oracle
-challenge nodes becomes `fun c => ε c.erase`. `OracleProtocol.rbrSoundness_toPlain_iff` and
+oracle data and the oracle messages as data. In the node-indexed forms (`rbrSoundness` and
+`rbrKnowledgeSoundnessOfNodes`), the plain challenge at a node is drawn with the oracle draw at
+its erased node (`ChallengeNode.erase`), and an error `ε` on oracle challenge nodes becomes
+`fun c => ε c.erase`. The general knowledge form `rbrKnowledgeSoundness` takes a draw that
+depends on the view and an error on full prefixes, and `prefixDrawToPlain` moves both to the
+matching plain prefixes. `OracleProtocol.rbrSoundness_toPlain_iff` and
 `OracleProtocol.rbrKnowledgeSoundness_toPlain_iff` prove that the per-node conditions on the two
-protocols are the same, so each oracle notion keeps its meaning. Soundness under an arbitrary
-interpretation or handler keeps its definition over the oracle run, because an interpretation
-that does not commute with `map` can tell the two runs apart. Classical knowledge soundness of
-an oracle verifier is not yet stated through `toPlain`.
+protocols are the same, so each oracle notion keeps its meaning. Soundness and valid acceptance
+under an arbitrary interpretation or handler keep their definitions over the oracle run, and
+lemmas ending in `_iff_toPlain` relate them to `V.toPlain`. Classical knowledge soundness of an
+oracle verifier is not yet stated through `toPlain`.
 [Implementation notes, entry 28](IMPLEMENTATION-NOTES.md#28-oracle-security-through-toplain)
-lists the definitions and their `_iff` lemmas.
+lists the definitions, their `_iff` lemmas and the conditions of the `_iff_toPlain` lemmas.
 
 **Translating adversaries to the legacy layer.** The legacy layer is not changed. Security
 transfer needs every interaction-layer adversary translated into a legacy prover. By the slot

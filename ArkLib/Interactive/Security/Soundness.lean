@@ -57,12 +57,17 @@ The last section treats oracle verifiers. Classical soundness and `validAcceptan
 oracle verifier are the plain notions of `V.toPlain` (`Oracle/ToPlain.lean`), and
 `soundness_iff_classicalModel` and `validAcceptance_iff_verify` state them for the oracle verifier
 itself. The forms with an arbitrary interpretation or handler (`soundnessUsing`, `soundnessWith`,
-`validAcceptanceUsing`, `validAcceptanceWith`) are stated for the runs of `V`. The lemmas
-`soundnessUsing_iff_toPlain`, `soundnessWith_iff_toPlain`, `validAcceptanceUsing_iff_toPlain` and
-`validAcceptanceWith_iff_toPlain` relate them to `V.toPlain`, where the handler `h` becomes
-`plainHandler h` and the interpretation `run` becomes `run ∘ simulateQ routeChallenges`. These
-lemmas assume lawful monads, and the interpretation forms also assume that the interpretation
-commutes with `map`.
+`validAcceptanceUsing`, `validAcceptanceWith`) are stated for the runs of `V`, and lemmas
+ending in `_iff_toPlain` relate them to `V.toPlain`.
+
+* `soundnessUsing_iff_toPlain` holds for every interpretation `run`, which becomes
+  `run ∘ simulateQ routeChallenges` for `V.toPlain`. `soundnessWith_iff_toPlain` holds in a lawful
+  monad, and the handler `h` becomes `plainHandler h`. Both route each challenge query of
+  `V.toPlain` to the challenge query of `V` at the erased node.
+* `validAcceptanceUsing_iff_toPlain` and `validAcceptanceWith_iff_toPlain` use the same ambient
+  handler `impl` and the same interpretation `run` at the translated transcript, with no routing.
+  Both assume a lawful monad `m`. The first also assumes a lawful functor `n` and that `run`
+  commutes with `map`.
 
 ## References
 
@@ -303,11 +308,11 @@ theorem Verifier.validAcceptance_iff_validAcceptanceUsing {ι σ : Type} {StmtIn
 Classical soundness and valid acceptance of an oracle verifier `V` are the plain notions of its
 plain verifier `V.toPlain` (`Oracle/ToPlain.lean`). The forms with an arbitrary interpretation or
 handler are stated for the runs of `V`, and lemmas ending in `_iff_toPlain` relate them to
-`V.toPlain` under lawfulness conditions. The input is a pair `(stmt, data)` of a statement and
-the data of the input oracles, so `inputLanguage` is a set of such pairs. The output claim is the
-verifier's output statement together with the data of its output oracles, read from the
-verifier's output map. An indexed family of input oracles enters as
-`OracleBundle.ofIndexed A O`. A run of `V.toPlain` queries the challenge at a plain node, and
+`V.toPlain`. The module docstring lists the conditions of these lemmas. The input is a pair
+`(stmt, data)` of a statement and the data of the input oracles, so `inputLanguage` is a set of
+such pairs. The output claim is the verifier's output statement together with the data of its
+output oracles, read from the verifier's output map. An indexed family of input oracles enters
+as `OracleBundle.ofIndexed A O`. A run of `V.toPlain` queries the challenge at a plain node, and
 `OracleProtocol.routeChallenges` sends that query to the challenge query of `V` at the erased node
 (`ChallengeNode.erase`).
 
@@ -322,8 +327,8 @@ variable {ι σ : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol : Or
 /-- `Verifier.soundnessUsing` for an oracle verifier: for every prover output type, every input
 pair outside `inputLanguage` and every oracle prover, the run of `V` interpreted by `run` accepts
 with an output in `outputLanguage` with probability at most `ε`. The output claim is the output
-statement together with the data of its output oracles. When `run` commutes with `map`,
-`soundnessUsing_iff_toPlain` states it as `Verifier.soundnessUsing` for `V.toPlain`. -/
+statement together with the data of its output oracles. `soundnessUsing_iff_toPlain` states it
+as `Verifier.soundnessUsing` for `V.toPlain`, for every `run`. -/
 def soundnessUsing {m : Type → Type v} [Monad m] [EvalDistSemantics m]
     (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles)
     (run : {α : Type} → OracleComp (ambient + challengeSpec oracleRoles protocol) α → m α)
@@ -344,21 +349,89 @@ abbrev soundnessWith {m : Type → Type v} [Monad m] [EvalDistSemantics m]
     (ε : ℝ≥0∞) : Prop :=
   V.soundnessUsing (simulateQ handler) inputLanguage outputLanguage ε
 
-/-- When `run` commutes with `map`, soundness of an oracle verifier with the run interpreted by
-`run` is `Verifier.soundnessUsing` for `V.toPlain`, whose challenge queries reach `run` as the
-challenge queries of `V` at the erased nodes.
+/-- The plain transcript type of `protocol.toPlain` is the oracle transcript type of
+`protocol`: both record one value per node, and translation only relabels the nodes. -/
+private theorem transcript_toPlain_eq : (protocol : OracleProtocol) →
+    Transcript protocol.toPlain = OracleTranscript protocol
+  | .pure _ => rfl
+  | .liftBind (.message X) next =>
+    congrArg (Sigma (α := X)) (funext fun x => transcript_toPlain_eq (next x))
+  | .liftBind (.challenge C) next =>
+    congrArg (Sigma (α := C)) (funext fun _ => transcript_toPlain_eq (next ⟨⟩))
+  | .liftBind (.oracle X _) next =>
+    congrArg (Sigma (α := X)) (funext fun _ => transcript_toPlain_eq (next ⟨⟩))
 
-`run` receives programs with different outcome types on the two sides, so without the condition
-the two bounds can differ. Every interpretation in the library meets it: `ProbComp`,
-`StateT σ ProbComp`, `simulateQ` handlers in lawful monads, `StateT.run'`,
-`experiment ∘ reassocRight` and `experiment ∘ liftComp`. -/
-theorem soundnessUsing_iff_toPlain {m : Type → Type v} [Monad m] [LawfulFunctor m]
-    [EvalDistSemantics m]
+private theorem cast_sigma_mk {X : Type} {A B : X → Type} (h : ∀ x, A x = B x)
+    (e : Sigma A = Sigma B) (x : X) (t : A x) :
+    cast e (⟨x, t⟩ : Sigma A) = ⟨x, cast (h x) t⟩ := by
+  obtain rfl : A = B := funext h
+  rfl
+
+/-- `ofPlainTranscript` is transport along `transcript_toPlain_eq`. -/
+private theorem ofPlainTranscript_eq_cast : (protocol : OracleProtocol) →
+    (tr : Transcript protocol.toPlain) →
+    protocol.ofPlainTranscript tr = cast (transcript_toPlain_eq protocol) tr
+  | .pure _, ⟨⟩ => rfl
+  | .liftBind (.message _) next, ⟨x, tr⟩ =>
+    (congrArg (Sigma.mk x) (ofPlainTranscript_eq_cast (next x) tr)).trans
+      (cast_sigma_mk (A := fun x => Transcript (OracleProtocol.toPlain (next x)))
+        (B := fun x => OracleTranscript (next x))
+        (fun x => transcript_toPlain_eq (next x)) _ x tr).symm
+  | .liftBind (.challenge C) next, ⟨x, tr⟩ =>
+    (congrArg (Sigma.mk x) (ofPlainTranscript_eq_cast (next ⟨⟩) tr)).trans
+      (cast_sigma_mk (A := fun _ : C => Transcript (OracleProtocol.toPlain (next ⟨⟩)))
+        (B := fun _ => OracleTranscript (next ⟨⟩))
+        (fun _ => transcript_toPlain_eq (next ⟨⟩)) _ x tr).symm
+  | .liftBind (.oracle X _) next, ⟨x, tr⟩ =>
+    (congrArg (Sigma.mk x) (ofPlainTranscript_eq_cast (next ⟨⟩) tr)).trans
+      (cast_sigma_mk (A := fun _ : X => Transcript (OracleProtocol.toPlain (next ⟨⟩)))
+        (B := fun _ => OracleTranscript (next ⟨⟩))
+        (fun _ => transcript_toPlain_eq (next ⟨⟩)) _ x tr).symm
+
+/-- `toPlainTranscript` is transport along `transcript_toPlain_eq`, read backwards. -/
+private theorem toPlainTranscript_eq_cast (protocol : OracleProtocol)
+    (tr : OracleTranscript protocol) :
+    protocol.toPlainTranscript tr = cast (transcript_toPlain_eq protocol).symm tr := by
+  have h : protocol.ofPlainTranscript (cast (transcript_toPlain_eq protocol).symm tr) = tr := by
+    rw [ofPlainTranscript_eq_cast, cast_cast, cast_eq]
+  calc protocol.toPlainTranscript tr
+      = protocol.toPlainTranscript
+          (protocol.ofPlainTranscript (cast (transcript_toPlain_eq protocol).symm tr)) := by
+        rw [h]
+    _ = _ := OracleProtocol.toPlainTranscript_ofPlainTranscript _ _
+
+/-- Relabelling the transcript of an outcome by a transport `g` of transcript types is itself a
+transport of outcome types. -/
+private theorem outcome_transport {T T' : Type} (h : T = T') (g : T → T')
+    (hg : ∀ t, g t = cast h t) (P : T' → Type) (C : Type) :
+    ∃ e : ((t : T) × P (g t) × C) = ((t' : T') × P t' × C),
+      ∀ x, (⟨g x.1, x.2.1, x.2.2⟩ : (t' : T') × P t' × C) = cast e x := by
+  subst h
+  obtain rfl : g = id := funext fun t => (hg t).trans (cast_eq _ _)
+  exact ⟨rfl, fun _ => rfl⟩
+
+/-- Any interpretation `run` commutes with a map `f` that is a transport of types, as far as
+the probability of an event is concerned. -/
+private theorem prEvent_run_map_cast {m : Type → Type v} [Monad m] [EvalDistSemantics m]
+    {κ : Type} {spec : OracleSpec κ} (run : {α : Type} → OracleComp spec α → m α)
+    {A B : Type} (f : A → B) (hf : ∃ e : A = B, ∀ a, f a = cast e a)
+    (program : OracleComp spec A) (event : B → Prop) :
+    prEvent (event <$> run (f <$> program)) =
+      prEvent ((fun a => event (f a)) <$> run program) := by
+  obtain ⟨e, hf⟩ := hf
+  subst e
+  obtain rfl : f = id := funext fun a => (hf a).trans (cast_eq _ _)
+  rw [LawfulFunctor.id_map]
+  rfl
+
+/-- Soundness of an oracle verifier with the run interpreted by `run` is
+`Verifier.soundnessUsing` for `V.toPlain`, whose challenge queries reach `run` as the challenge
+queries of `V` at the erased nodes. The lemma holds for every interpretation `run`: the two runs
+differ by a relabelling of transcripts that is a transport of types, so `run` sees the same
+program on both sides. -/
+theorem soundnessUsing_iff_toPlain {m : Type → Type v} [Monad m] [EvalDistSemantics m]
     (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles)
     (run : {α : Type} → OracleComp (ambient + challengeSpec oracleRoles protocol) α → m α)
-    (run_map : ∀ {α β : Type} (f : α → β)
-      (program : OracleComp (ambient + challengeSpec oracleRoles protocol) α),
-      run (f <$> program) = f <$> run program)
     (inputLanguage : Set (StmtIn × inputOracles.Data))
     (outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles)) (ε : ℝ≥0∞) :
     V.soundnessUsing run inputLanguage outputLanguage ε ↔
@@ -372,14 +445,17 @@ theorem soundnessUsing_iff_toPlain {m : Type → Type v} [Monad m] [LawfulFuncto
     refine le_of_eq_of_le ?_ (h (fun tr => ProverOut (protocol.toPlainTranscript tr))
       (statement, data) hstmt (protocol.focalOfPlain prover))
     dsimp only
-    rw [← V.map_run_focalOfPlain statement data prover, run_map, Functor.map_map]
+    rw [← V.map_run_focalOfPlain statement data prover]
+    exact prEvent_run_map_cast run _ (outcome_transport (transcript_toPlain_eq protocol).symm _
+      (toPlainTranscript_eq_cast protocol) ProverOut _) _ _
   · intro h ProverOut stmt hstmt prover
     obtain ⟨statement, data⟩ := stmt
     refine le_of_eq_of_le ?_ (h (fun tr => ProverOut (protocol.ofPlainTranscript tr))
       (statement, data) hstmt (protocol.focalToPlain prover))
     dsimp only
-    rw [← V.map_simulateQ_run_toPlain_focalToPlain statement data prover, run_map,
-      Functor.map_map]
+    rw [← V.map_simulateQ_run_toPlain_focalToPlain statement data prover]
+    exact prEvent_run_map_cast run _ (outcome_transport (transcript_toPlain_eq protocol) _
+      (ofPlainTranscript_eq_cast protocol) ProverOut _) _ _
 
 /-- In a lawful monad, soundness of an oracle verifier with the run's queries answered by
 `handler` is `Verifier.soundnessWith` for `V.toPlain` with the handler
@@ -393,7 +469,7 @@ theorem soundnessWith_iff_toPlain {m : Type → Type v} [Monad m] [LawfulMonad m
     (outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles)) (ε : ℝ≥0∞) :
     V.soundnessWith handler inputLanguage outputLanguage ε ↔
       V.toPlain.soundnessWith (protocol.plainHandler handler) inputLanguage outputLanguage ε := by
-  rw [soundnessWith, soundnessUsing_iff_toPlain _ _ fun f program => simulateQ_map _ _ _]
+  rw [soundnessWith, soundnessUsing_iff_toPlain]
   simp only [OracleProtocol.simulateQ_routeChallenges]
 
 /-- `Verifier.validAcceptanceUsing` for an oracle verifier. Its queries to the input oracles
@@ -504,16 +580,6 @@ theorem experiment_route_routeChallenges
       protocol _ c)
     congr 1
 
-/-- The classical experiment of `oracle` after `reassocRight` commutes with `map`. -/
-theorem experiment_reassocRight_map
-    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles protocol))
-    {α β : Type} (f : α → β)
-    (program : OracleComp ((unifSpec + ambient) + challengeSpec oracleRoles protocol) α) :
-    oracle.experiment (f <$> program).reassocRight =
-      f <$> oracle.experiment program.reassocRight := by
-  rw [OracleComp.reassocRight, simulateQ_map, StatefulOracle.experiment_map]
-  rfl
-
 /-- Soundness of an oracle verifier against every prover: `Verifier.soundness` for `V.toPlain`,
 with the challenge at each plain node drawn by `oracle` at the erased node. `soundness_iff`
 states it for the classical runs of `V`. -/
@@ -538,7 +604,7 @@ theorem soundness_iff_soundnessUsing
       (V.liftWorld (ambient := unifSpec + ambient) inferInstance).soundnessUsing
         (fun program => oracle.experiment program.reassocRight)
         inputLanguage outputLanguage ε := by
-  rw [soundnessUsing_iff_toPlain _ _ (experiment_reassocRight_map oracle), soundness,
+  rw [soundnessUsing_iff_toPlain, soundness,
     Verifier.soundness_iff_soundnessUsing, toPlain_liftWorld_coins]
   simp only [experiment_route_routeChallenges]
 
