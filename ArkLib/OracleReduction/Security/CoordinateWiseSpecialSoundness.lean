@@ -13,6 +13,7 @@ public import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.Blo
 public import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.Composition
 public import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.Layout
 public import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.LayoutBlockFinder
+public import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.LayoutTreeFinder
 public import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.LayoutVecTree
 public import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.NoChallenge
 
@@ -51,6 +52,8 @@ public import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.NoC
   * `LayoutVecTree` — trees of a layout as structured `Rewinding.VecTree`s of the VCVio finders.
   * `LayoutBlockFinder` — a block and VCVio's block finder: stars as block stars, and the block's
     error and arity as the finder's error and cost.
+  * `LayoutTreeFinder` — VCVio's multi-round block finder on the blocks of a layout: its tree-finder
+    contract at the layout's error and arity, and its returned trees as trees of the layout.
   * `NoChallenge` — the degenerate bridge for protocols with no challenge rounds
     (`IsEmpty pSpec.ChallengeIdx`): tree special soundness collapses to a transcript-level extractor
     (`Verifier.treeSpecialSoundWith_of_isEmpty_challengeIdx`).

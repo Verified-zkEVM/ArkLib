@@ -16,9 +16,10 @@ public import VCVio.CryptoFoundations.Rewinding.Finder
   A tree of a layout (`CoordinateWise.Layout.IsTree`) is such a tree over the blocks of the layout,
   read through `Layout.pathEquiv`, whose nodes satisfy the star condition of their block.
 
-  This file and `LayoutBlockFinder.lean`, which relates a block to VCVio's block finder, are the
-  only places where the layouts meet the rewinding framework. The files that define layouts and
-  structures import neither, so the protocol layer does not depend on the finder.
+  This file, `LayoutBlockFinder.lean`, which relates a block to VCVio's block finder, and
+  `LayoutTreeFinder.lean`, which runs VCVio's multi-round block finder on a layout, are the only
+  places where the layouts meet the rewinding framework. The files that define layouts and
+  structures import none of them, so the protocol layer does not depend on the finder.
 
   ## Main results
 
