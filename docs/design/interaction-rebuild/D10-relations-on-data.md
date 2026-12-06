@@ -4,8 +4,9 @@
 **Implemented by:** Interface rework 5 (plain set relations); see the order of work in the
 [README](README.md#interface-rework).
 
-Names follow PR #1698. `Transcript` is the transcript of a plain protocol. `OracleTranscript`
-and `ViewTranscript` are the full and verifier-visible transcripts of an oracle protocol.
+Names are those on `main` since PR #1698. `Transcript` is the transcript of a plain protocol.
+`OracleTranscript` and `ViewTranscript` are the full and verifier-visible transcripts of an oracle
+protocol.
 `ProverStrategy` is the focal strategy, and `Generic.*` holds the versions at an arbitrary role
 assignment. Lean blocks marked "intended, not existing" specify work; the other blocks quote
 `main`.
@@ -28,10 +29,12 @@ The following go away in the Interactive layer and its consumers (Sumcheck, FRI,
 - `Relation.Family`, `Relation.const` and `Relation.ofRel` (same file, lines 48–59);
 - `pairWitness` and `pairWitness_honest_iff` (same file);
 - `sigmaCast` (`ArkLib/ToMathlib/Logic/SigmaCast.lean`). Its uses on `main` are in
-  `pairWitness` and in sequential completeness
-  (`ArkLib/Interactive/Security/Composition/Completeness.lean`), where it moves path-indexed
-  output statements along the split of an appended transcript. With plain output types (record
-  D11) and plain witnesses, neither use remains;
+  `pairWitness`, in the composed reductions (`ArkLib/Interactive/Composition/Reduction.lean`, lines
+  110, 212, 413, 455 and 513), and in sequential completeness
+  (`ArkLib/Interactive/Security/Composition/Completeness.lean`). In the composed reductions it
+  transports both the prover's output and the verifier's verdict. In every case it moves a value
+  indexed by the shape path along the split of an appended transcript. With plain output types
+  (record D11) and plain witnesses, none of these uses remains;
 - the witness decoders of `OutputJudgement` (`ArkLib/Interactive/Security/Model.lean:87`) and
   the sigma-typed extraction outcome (`ExtractionInterface.experiment`,
   `ArkLib/Interactive/Security/Extractor.lean:66`), which become plain products
@@ -45,7 +48,8 @@ Sumcheck relations use `Witness _ := Unit` (for example
 The legacy layer states its relations as `Set (StmtIn × WitIn)` already
 (`ArkLib/OracleReduction/Security/Basic.lean`). A relation whose witness type truly depends on
 the statement uses one sigma type `(s : S) × W s` as its plain witness type, or a send-then
-reduction (record D11).
+reduction (record D11). The lifted relation then keeps the equality between the witness's tag and
+the input statement: `{x | ∃ h : x.2.1 = x.1, R.rel x.1 (h ▸ x.2.2)}` for a dependent `R`.
 
 **Oracle relations: on data or on answers.** An oracle bundle `B : OracleBundle`
 (`ArkLib/Relation/OracleBundle.lean:38`) has concrete data `B.Data` and answers every query
@@ -79,9 +83,19 @@ theorem OracleRel.exists_onData_iff (S : Set ((Stmt × B.Data) × Wit)) :
 **Promises.** A relation on answers states every promise explicitly. Suppose the honest data type
 guarantees a property `A` of the answers, for example that they come from a polynomial of
 bounded degree. Then the soundness language on answers is `L ∪ ¬A`. Answers outside the promise
-are in the language, and soundness says nothing about them. Knowledge soundness uses the
-relation `R ∪ {x | x.1 ∉ A}` in the same way. This is the convention the `Relation` docstring on
-`main` already states for promise problems (`ArkLib/Relation/Basic.lean:17`).
+are in the language, and soundness says nothing about them. The `Relation` docstring on `main`
+states this convention for soundness (`ArkLib/Relation/Basic.lean:17–19`).
+
+Knowledge soundness needs more care. The relation `R ∪ {x | x.1 ∉ A}` has language `L ∪ Aᶜ` only
+when the witness type is inhabited. With `Wit := Empty` it stays empty even when `Aᶜ` is
+nonempty, and the extractor would have to find a witness that does not exist. A promise relation
+for knowledge soundness therefore does one of the following:
+
+- it requires `Nonempty Wit`, and uses `R ∪ {x | x.1 ∉ A}`;
+- it uses the witness type `Option Wit`, with `none` related exactly to the statements outside
+  the promise;
+- it keeps `R` and guards the knowledge claim by the promise directly: the bad event counts only
+  statements in `A`.
 
 **When to use which form.**
 
@@ -98,8 +112,14 @@ relation `R ∪ {x | x.1 ∉ A}` in the same way. This is the convention the `Re
 
 A relation decided by a query program, `ofCheck check := {x | simulate x.1.2 (check x.1.1 x.2)
 = true}` for `check : Stmt → Wit → OracleComp B.spec Bool`, is always a relation on answers. The
-converse fails: a degree bound is a relation on answers that no finite query program decides
-over an infinite ring.
+converse fails. Take an infinite field `F`, at least one variable, and a bundle whose queries are
+evaluations at points of `Fⁿ` and whose behaviors are all total evaluation functions `Fⁿ → F`.
+Let `LowDegree` say that a behavior agrees everywhere with a polynomial of degree at most `deg`.
+Suppose `check` decided `LowDegree`. Since `check` queries only `B.spec`, it is deterministic given
+the answers. Run it on the zero polynomial: it accepts after finitely many queries. Change the
+answer at one point outside that query path to a nonzero value. `check` sees the same answers and
+accepts again, but the new behavior is not low degree, because a polynomial that vanishes on all
+of `Fⁿ` except one point is zero.
 
 ## Evidence
 
@@ -121,7 +141,7 @@ These build on the Sumcheck behavior relations on `main` (`behaviorRoundSum`,
 `behaviorRoundRelation`, `behaviorRoundRelation_last` in
 `ArkLib/ProofSystem/Sumcheck/Behavior.lean`).
 
-## Why
+## Rationale
 
 The dependent `Relation` exists so that a witness type can depend on the statement. On `main`
 almost no relation uses that freedom. Every security notion still carries its cost: knowledge

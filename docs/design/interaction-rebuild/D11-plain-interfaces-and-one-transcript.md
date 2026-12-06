@@ -5,10 +5,10 @@
 witnesses and prover outputs), 6 (oracle security through `toPlain`) and 9 (send-then); see the
 order of work in the [README](README.md#interface-rework).
 
-Names follow PR #1698 (`Transcript`, `OracleTranscript`, `ViewTranscript`, `ProverStrategy`,
-`Generic.*`). On `main` the same objects are still called `Readable.*`, `Prover` and
-`Transcript roles`. Lean blocks marked "intended, not existing" specify work; the other blocks
-quote `main`.
+Names are those on `main` since PR #1698 (`Transcript`, `OracleTranscript`, `ViewTranscript`,
+`ProverStrategy`, `Generic.*`). The one-transcript verifier forms are still in the `Readable`
+namespace. Lean blocks marked "intended, not existing" specify work; the other blocks quote
+`main`.
 
 ## Decision
 
@@ -25,15 +25,19 @@ structure OracleVerifier (ambient : OracleSpec ι) (protocol : OracleProtocol)
 ```
 
 On `main` they are `StmtOut : Path protocol → Type` (`ArkLib/Interactive/Verifier.lean:53`) and
-`outputOracles : Path protocol → OracleBundle` (`ArkLib/Interactive/Oracle/Verifier.lean:102`).
-Output languages become `Set StmtOut` and output relations `Set (StmtOut × WitOut)` (record D10).
+`outputOracles : Path protocol → OracleBundle` (`ArkLib/Interactive/Oracle/Verifier.lean:103`).
+
+Rework 2 changes only the output types. The relations stay `Relation` and `Relation.Family` until
+rework 5, and rework 2 passes constant families (`fun _ => StmtOut`) where a statement takes a
+family over the shape path. Rework 5 then makes output languages `Set StmtOut` and output
+relations `Set (StmtOut × WitOut)` (record D10), and removes the constant families.
 
 Sequential composition keeps a suffix protocol that depends on the prefix path,
 `protocol₂ : Path protocol₁ → Protocol`, and a family of suffix verifiers
 `V₂ : (path₁ : Path protocol₁) → Verifier ambient (protocol₂ path₁) StmtMid StmtOut`. The
 composed verifier has output `StmtOut`. Since no output type is indexed by a path any more,
-`splitFamily` and `OracleVerifier.splitOutputs` (`ArkLib/Interactive/Composition.lean:230` and
-`:756`) go away.
+`splitFamily` and `OracleVerifier.splitOutputs` (`ArkLib/Interactive/Composition.lean:232` and
+`:760`) go away.
 
 **The one remaining path index.** The composition theorems for a dependent suffix
 (`appendDep`, an intended name; nothing by that name exists on `main`) take an intermediate
@@ -59,15 +63,16 @@ outputMap : StmtIn → (v : ViewTranscript protocol) →
   OracleMap (pathBundle inputOracles protocol v.path) outputOracles
 ```
 
-`PlainView`, `toPlainView` and `View` (`ArkLib/Interactive/Protocol.lean:204` and `:208`; the
-oracle `View` in `ArkLib/Interactive/Oracle/Protocol.lean`) are deleted, with their `split`
+`PlainView`, `toPlainView` and `View` (`ArkLib/Interactive/Protocol.lean:210` and `:214`; the
+oracle `View` in `ArkLib/Interactive/Oracle/Protocol.lean:309`) are deleted, with their `split`
 forms. The forms on `main` that already take one transcript, `Readable.Verifier.decide` and
 `Readable.OracleVerifier.decide` (`ArkLib/Interactive/Verifier.lean:79`,
-`ArkLib/Interactive/Oracle/Verifier.lean:130`), become the library forms.
+`ArkLib/Interactive/Oracle/Verifier.lean:131`), become the library forms.
 
 The oracle verifier's query spec is indexed by `v.path`, the path of the view, while a run
 answers oracle queries from the oracles on the full transcript's path `tr.path`. The two are
-equal by `path_mapMoves` (`ArkLib/Interactive/Transcript.lean:135`), but not definitionally.
+equal by `Generic.Transcript.path_mapMoves` (`ArkLib/Interactive/Transcript.lean:141`), but not
+definitionally.
 Exactly one definition transports the run's oracle implementation along that equation, and one
 helper runs a decision against it. Every other statement reaches the transport through the
 helper's equations.
@@ -88,13 +93,18 @@ structure Reduction (ambient : OracleSpec ι) (protocol : Protocol)
 ```
 
 On `main`, `WitIn : StmtIn → Type` and the prover output is a family over transcripts
-(`ArkLib/Interactive/Reduction.lean:56`). After #1698 the name `Prover` is free for the function
+(`ArkLib/Interactive/Reduction.lean:56`). Since #1698 the name `Prover` is free for the function
 type above, and `ProverStrategy` is the strategy at fixed role assignments.
+
+Rework 4 comes before rework 5, which replaces `Relation`. Rework 4 therefore states relations
+through temporary adapters: a `Relation` whose witness family is constant, as `Relation.ofRel`
+builds (`ArkLib/Relation/Basic.lean`), and the plain witness type `W` in place of
+`inputRelation.Witness stmt`. Rework 5 deletes the adapters.
 
 **Completeness without decoders.** For every `(stmt, wit) ∈ relIn`, with probability at least
 `1 - ε` the honest run accepts with some `stmtOut`, the prover outputs `(stmtOut', witOut)` with
 `stmtOut' = stmtOut`, and `(stmtOut, witOut) ∈ relOut`. The `readStatement` and `readWitness`
-arguments of `Reduction.completeness` (`ArkLib/Interactive/Security/Completeness.lean:141`) and
+arguments of `Reduction.completeness` (`ArkLib/Interactive/Security/Completeness.lean:142`) and
 the `witness` conversion go away, because the prover's output already has the relation's types.
 
 Adversarial provers keep an arbitrary output type. Record D12 restricts soundness to output
@@ -107,14 +117,16 @@ witness type of the rest is a message followed by a family of reductions:
 
 ```lean
 -- intended, not existing
-def Reduction.sendThen (header : StmtIn → (h : H) × BodyWit h → H)
+def Reduction.sendThen
     (body : (h : H) → Reduction ambient (protocol h) (StmtIn × H) (BodyWit h) StmtOut WitOut) :
     Reduction ambient (.message H protocol) StmtIn ((h : H) × BodyWit h) StmtOut WitOut
 ```
 
-The honest prover sends `w.1` and runs `body w.1` on `w.2`. Because `h` is the first message,
-the body is indexed by the value the transcript records and no cast arises. The signature above is
-a sketch; the exact form of `header` is part of rework 9.
+The honest prover sends `w.1` and runs `body w.1` on `w.2`, which has type `BodyWit w.1`. Because
+`h` is the first message, the body is indexed by the value the transcript records and no cast
+arises. A variant that computes the header from the statement as well must return the witness
+with it, as `header : StmtIn → WitIn → (h : H) × BodyWit h`. A header function that returns only
+`h : H` gives no evidence that the witness has type `BodyWit h`.
 
 **Public-coin wrappers.** Most protocols use no ambient oracle. Wrappers named `pure*` fix
 `ambient := []ₒ` and the world to VCVio's `StatefulOracle.empty`, and answer the challenges
@@ -141,12 +153,36 @@ An oracle message becomes a message whose continuation ignores its value. Hence 
 respects the fixed premise that oracle messages never select shape. `OracleVerifier.toPlain`
 answers the oracle queries of `verify` from the input data and the message values, with
 `simulateQ` and `OracleBundle.answer`, and computes the output data with `(V.outputMap stmt v).f`
-(`OracleMap.f`, `ArkLib/Relation/OracleBundle.lean:134`). Rework 6 proves the equivalences
-`OracleTranscript protocol ≃ Transcript protocol.toPlain`, between the challenge nodes of the two
-protocols, and between their prover strategies.
+(`OracleMap.f`, `ArkLib/Relation/OracleBundle.lean:134`). Two equivalences are targets of rework
+6: `OracleTranscript protocol ≃ Transcript protocol.toPlain`, and the equivalence between the
+prover strategies of the two protocols.
+
+**Challenge nodes do not correspond one to one.** In `toPlain` an oracle payload becomes an
+ordinary message, and an ordinary message is a branch label, even when every branch has the same
+continuation. An oracle message of type `Bool` followed by a challenge has one oracle challenge
+node but two plain challenge nodes, one for each payload. In the oracle protocol the oracle
+position has a single branch (`OraclePoly`, `ArkLib/Interactive/Signature.lean:103`), and the
+challenge node records no payload. Rework 6 therefore relates the nodes by an erasure map, not by
+an equivalence:
+
+```lean
+-- intended, not existing
+/-- Forget the oracle payloads that a plain challenge node of `toPlain` records. -/
+def ChallengeNode.erase :
+    ChallengeNode plainRoles protocol.toPlain → ChallengeNode oracleRoles protocol
+```
+
+together with a correspondence between full prefixes. Challenge laws and node-indexed errors pull
+back along the map: the plain challenge oracle answers node `n` with the oracle protocol's law at
+`n.erase`, and a round-by-round error `ε` on oracle nodes becomes `ε ∘ ChallengeNode.erase`.
+Record D7 indexes round-by-round errors by challenge node. Each round-by-round equivalence is
+therefore stated with these pullbacks. A shared handler, such as a cached challenge oracle, keys
+its queries by the erased node wherever the oracle experiment shares a challenge between
+payloads.
 
 Soundness, knowledge soundness and both round-by-round notions of an oracle verifier are then
-defined as the plain notions of `V.toPlain`, as legacy special soundness already does
+defined as the plain notions of `V.toPlain`, with round-by-round errors pulled back along
+`ChallengeNode.erase`. Legacy special soundness already takes this route
 (`OracleVerifier.specialSound := verifier.toVerifier.specialSound`,
 `ArkLib/OracleReduction/Security/SpecialSoundness.lean:135`). Oracle completeness on `main`
 already takes inputs as pairs `(x, d)` of a statement and input oracle data
@@ -159,20 +195,27 @@ Because `toPlain` gives the verifier the data, these notions see relations on da
 does not cover three things, which keep oracle-specific statements: query complexity (how many
 oracle queries `verify` makes), zero knowledge against an oracle verifier (through `toPlain` the
 simulator would have to produce the whole oracle data, not only the answers to the verifier's
-queries), and the keying of state-restoration games. Those games key
-challenges by the input statement and the challenge node (`keyedChallengeSpec`,
-`ArkLib/Interactive/Security/StateRestoration/Keyed.lean`). An oracle message does not branch
-the tree (`OraclePoly`, `ArkLib/Interactive/Signature.lean:103`), and an oracle protocol's
-challenge node therefore records no oracle payloads. A challenge node of `toPlain` records them.
-The plain game would key challenges by payloads that the oracle game never sees.
+queries), and the keying of state-restoration games.
 
-## Why
+The library has two state-restoration games, and they key challenges differently. The
+statement-keyed game for plain protocols keys a challenge by the input statement and the challenge
+node (`keyedChallengeSpec`, `ArkLib/Interactive/Security/StateRestoration/Keyed.lean:26`). On
+`toPlain` its nodes record the oracle payloads. The fixed-round oracle game keys a challenge by
+the input, the oracle messages so far and a salt per round (`Key`,
+`ArkLib/Interactive/Security/StateRestoration/Game.lean:87`), and
+`stateRestoration_knowledge_soundness` (`StateRestoration/KnowledgeSoundness.lean:295`) is stated
+for it. `toPlain` does not identify the two keyings, because of the salts. Rework 6 keeps each
+game with its keys explicit, and states state-restoration results for the game they are proved
+for.
+
+## Rationale
 
 **The casts.** On `main` the output type is indexed by the shape path, and a run produces a
 transcript whose path is computed from it. Composition splits the appended path with
 `Path.split` (`splitFamily` reads its output there), while runs split transcripts with
-`Generic.Transcript.split` and map views with `mapMoves`. The two give equal paths only by a
-proof (`Transcript.split_paths_eq`, `ArkLib/Interactive/Composition.lean:119`; `path_mapMoves`).
+`Generic.Transcript.split` and map views with `Generic.Transcript.mapMoves`. The two give equal
+paths only by a proof (`Generic.Transcript.split_paths_eq`,
+`ArkLib/Interactive/Composition.lean:119`; `Generic.Transcript.path_mapMoves`).
 The output type is a function of the path. Every lemma that relates a composed decision to its
 parts must therefore move the output along that proof. About 15 public lemmas do so, with a
 transport (`TranscriptAt.split`), a heterogeneous equality (`TranscriptAt.split_val`;
@@ -228,8 +271,8 @@ equivalence. The legacy layer has used this route for special soundness.
 
 - Whether `appendDep` is a separate combinator or the only `append`, with the non-dependent case
   as a special case.
-- The final signature of `sendThen`: whether the header is read from the witness, from the
-  statement, or from both.
+- The final signature of `sendThen`: whether the header is read from the witness alone, as in
+  section 4, or from the statement and the witness, with the witness returned beside it.
 - Whether the oracle-verifier transport of section 2 is defined in `Oracle/Verifier.lean` or in
   the run (`Execution.lean`).
 - How much of query complexity can still be stated through `toPlain`, by counting the queries

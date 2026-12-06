@@ -80,8 +80,8 @@ design note awaiting approval; the record lists the open questions.
 **Interface rework.** Records D10–D12 propose plain relations and plain interfaces, a verifier
 that decides on one transcript, oracle security through `toPlain`, resources on adversary and
 extraction models, and zero-knowledge interfaces. The
-[order of work](interaction-rebuild/README.md#interface-rework) lists the PRs, starting with the
-renames in #1698.
+[order of work](interaction-rebuild/README.md#interface-rework) lists the PRs. The first, the
+renames in #1698, has merged.
 
 **From state restoration to compiled protocols.** The interaction-layer state-restoration theorem
 bounds the restoration game for the interaction-layer verifier. Fiat–Shamir and BCS still need bridges that state their

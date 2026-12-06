@@ -51,11 +51,11 @@ complete when C merges.
 
 Records D10, D11 and D12 propose a rework of the interfaces of the interaction layer
 (`ArkLib/Interactive/`) as it is on `main`. Each PR stacks on the previous one and keeps every
-downstream module building. Only the first has a PR number.
+downstream module building. Rework 1 has merged; the others have no PR number yet.
 
 | PR | Content | Records | Status |
 |---|---|---|---|
-| Rework 1 (#1698) | Renames transcripts and prover strategies at fixed role assignments: `Transcript`, `OracleTranscript`, `ViewTranscript`, `ProverStrategy`, `Generic.*` | none | open |
+| Rework 1 ([#1698](https://github.com/Verified-zkEVM/ArkLib/pull/1698)) | Renames transcripts and prover strategies at fixed role assignments: `Transcript`, `OracleTranscript`, `ViewTranscript`, `ProverStrategy`, `Generic.*` | none | merged |
 | Rework 2 | Plain verifier output types | D11 | planned |
 | Rework 3 | `verify` on one transcript; deletes `PlainView`, `toPlainView` and `View`; renames `decide` to `verify` | D11 | planned |
 | Rework 4 | Plain witnesses and prover outputs; the `Prover` function type; completeness without decoders | D11 | planned |
@@ -85,8 +85,9 @@ Rewinding (record D12, section 5) is a design note only; issue #1410 tracks its 
 | [D11](D11-plain-interfaces-and-one-transcript.md) | Plain statement, witness and output types, `verify` on one transcript, the `Prover` type, send-then, and oracle security through `toPlain` | Reworks 2, 3, 4, 6, 9 | Proposed: awaiting maintainer approval |
 | [D12](D12-resources-and-rewinding.md) | Resources and resource-typed errors on adversary and extraction models, zero-knowledge interfaces, realization certificates, and the rewinding design | Reworks 5, 7, 8; rewinding later (#1410) | Proposed: awaiting maintainer approval |
 
-A record is committed and approved before the PR that implements it starts: D0, D2, D4 and D5
-before P; D1–D7 before A; D8 before B's execution theorem and before C.
+For the first milestone's PRs (P to E above), a record is committed and approved before the PR
+that implements it starts: D0, D2, D4 and D5 before P; D1–D7 before A; D8 before B's execution
+theorem and before C.
 
 ## Terms
 
