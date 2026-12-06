@@ -379,8 +379,9 @@ theorem embedOracleVerifier_rbrKnowledgeSoundness [Nonempty σ] (init : ProbComp
       (fun stmt w => (stmt, w) ∈ relIn) (fun _ _ t w => (t, w) ∈ relOut)
       (oracleChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))
       (fun c => ε (oracleChallengeRound 0 n (Nat.zero_add n) c)) :=
-  (oracleLayout pSpec).rbrKnowledgeSoundness_of_legacy (oracleAcceptanceAgrees impl V) relIn
-    relOut ε hcert h
+  (Interactive.OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_nodes _ _ _ _ _ _).2
+    ((oracleLayout pSpec).rbrKnowledgeSoundness_of_legacy (oracleAcceptanceAgrees impl V) relIn
+      relOut ε hcert h)
 
 /-- **Round-by-round knowledge soundness of an oracle verifier, interaction layer to legacy.** If
 the embedded oracle verifier is round-by-round knowledge sound, then the legacy oracle verifier is
@@ -400,7 +401,7 @@ theorem rbrKnowledgeSoundness_of_embedOracleVerifier [Nonempty σ] [Nonempty Wit
       (fun c => ε (oracleChallengeRound 0 n (Nat.zero_add n) c))) :
     V.rbrKnowledgeSoundness init impl relIn relOut ε :=
   (oracleLayout pSpec).legacy_rbrKnowledgeSoundness (oracleAcceptanceAgrees impl V) relIn relOut
-    ε h
+    ε ((Interactive.OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_nodes _ _ _ _ _ _).1 h)
 
 end RoundByRound
 

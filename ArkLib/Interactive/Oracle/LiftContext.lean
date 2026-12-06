@@ -570,6 +570,7 @@ theorem liftContext_rbrKnowledgeSoundness [Nonempty σ]
       relInO relInI relOutO relOutI V.Compatible)
     (h : V.rbrKnowledgeSoundness impl relInI relOutI draw ε) :
     (V.liftContext lens).rbrKnowledgeSoundness impl relInO relOutO draw ε := by
+  rw [rbrKnowledgeSoundness_iff] at h ⊢
   refine rbrKnowledgeSoundness_liftContext lens.toStatementLens.proj witOutProj witInLift
     hlens.lift_knowledgeSound (fun x tr wo hacc => ?_) h
   rw [validAcceptance_liftContext, validAcceptance_iff_support] at hacc

@@ -280,8 +280,7 @@ theorem Agrees.rbrKnowledgeSoundness_iff [Nonempty σ] (h : Agrees V V')
       (fun stmt tr wit => V'.validAcceptance impl stmt tr {t | relOut stmt tr t wit}) :=
     funext fun stmt => funext fun tr => funext fun _ =>
       propext (h.validAcceptance_iff impl stmt tr _)
-  unfold OracleVerifier.rbrKnowledgeSoundness
-  rw [eq]
+  rw [OracleVerifier.rbrKnowledgeSoundness_iff, OracleVerifier.rbrKnowledgeSoundness_iff, eq]
 
 end Classical
 
