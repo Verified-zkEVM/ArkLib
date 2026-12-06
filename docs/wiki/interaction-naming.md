@@ -311,7 +311,10 @@ plain prefixes, and `prefixDrawToPlain` moves a prefix draw or a prefix error. C
 (`soundness_iff_classicalModel`, `rbrSoundness_iff`). The forms with an arbitrary interpretation
 or handler (`soundnessUsing`, `soundnessWith`, `validAcceptanceUsing`, `validAcceptanceWith`) are
 defined over the runs of the oracle verifier, and lemmas ending in `_iff_toPlain` relate them to
-`toPlain` under lawfulness conditions. Lemmas that compare the conditions on the two protocols
+`toPlain`. `soundnessUsing_iff_toPlain` holds for every interpretation; the other three need the
+conditions listed in
+[implementation notes, entry 28](../design/interaction-rebuild/IMPLEMENTATION-NOTES.md#28-oracle-security-through-toplain).
+Lemmas that compare the conditions on the two protocols
 end in `_toPlain_iff` (`OracleProtocol.rbrSoundness_toPlain_iff`).
 
 ## Other interaction names
