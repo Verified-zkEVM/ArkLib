@@ -294,6 +294,22 @@ not yet linked to `availableContext`; these equations establish neither permitte
 cost bound. Handler-internal work is outside this surface log. Runtime `GeneratedBy` or support
 hypotheses remain necessary when a theorem asserts that a record came from execution.
 
+## Oracle protocols as plain protocols
+
+`OracleProtocol.toPlain` sends each oracle message as a public message of the same type whose
+value does not select the rest of the protocol. `toPlainTranscript` and `ofPlainTranscript` are
+the two directions of `transcriptEquiv`, and `focalToPlain` and `focalOfPlain` translate prover
+strategies. `OracleVerifier.toPlain` is the plain verifier that makes the oracle verifier's
+decision on a statement paired with its input oracle data; `decisionOn` is that decision on one
+full transcript. `ChallengeNode.erase` and `eraseNode` name the node of the oracle protocol that a
+plain node comes from: they forget the values of earlier oracle messages. `plainDraw`,
+`plainDrawImpl`, `routeChallenges` and `plainHandler` draw, route or answer a plain challenge at
+its erased node. For partial transcripts, `prefixToPlain` and `prefixOfPlain` match oracle and
+plain prefixes, and `prefixDrawToPlain` moves a prefix draw or a prefix error. Lemmas that state
+an oracle security notion over the oracle protocol end in `_iff` (`soundnessUsing_iff_run`,
+`rbrSoundness_iff`), and lemmas that compare the conditions on the two protocols end in
+`_toPlain_iff` (`OracleProtocol.rbrSoundness_toPlain_iff`).
+
 ## Other interaction names
 
 `RoleDecoration.toExplicitRoles` fills the implicit sender role at oracle nodes while retaining
@@ -368,6 +384,11 @@ unchanged. For named contexts and their views, replace old `tensor` uses by `dis
 | Claim `substWith`, `closeWith_substWith` | `substWithSuffix`, `closeWith_substWithSuffix` |
 | `ExecutionInterface.Idx`, `ExecutionInterface.Obj` | `ExecutionInterface.Index`, `ExecutionInterface.Realization` |
 | `ExecutionInterface.Out` | `ExecutionInterface.oracles` |
+| Unfolding `OracleVerifier.soundnessUsing`, `soundnessWith` | `soundnessUsing_iff_run`, `soundnessWith_iff_run` |
+| Unfolding `OracleVerifier.validAcceptanceUsing`, `validAcceptanceWith`, `validAcceptance` | `validAcceptanceUsing_iff_verify`, `validAcceptanceWith_iff_verify`, `validAcceptance_iff_verify` |
+| Unfolding `OracleVerifier.soundness` | `OracleVerifier.soundness_iff`, `soundness_iff_soundnessUsing` |
+| Unfolding `OracleVerifier.rbrSoundness` | `OracleVerifier.rbrSoundness_iff` |
+| Unfolding `OracleVerifier.rbrKnowledgeSoundness`, `rbrKnowledgeSoundnessOfNodes` | `rbrKnowledgeSoundness_iff`, `rbrKnowledgeSoundnessOfNodes_iff_nodes` |
 
 For virtual oracles, rename old `mapSource` uses to `substSource` before renaming `rebase` to
 `mapSource`. Apply the same substitutions to associated theorem names and explicit `Tree` named arguments

@@ -171,6 +171,9 @@ quantifier and permits dependent model result types. The [ordinary-import exampl
 retains the frozen rank-indexed error and equal-rank premise.
 
 Both `soundnessWith` predicates are specializations of `soundnessUsing` by `simulateQ handler`.
+For the oracle predicates this is the lemma `OracleVerifier.soundnessWith_iff_soundnessUsing`
+under a lawful monad, because both are now defined through the plain verifier `V.toPlain`
+(implementation notes, entry 28).
 The [plain soundness bridge][plain-bridge] and [oracle soundness bridge][oracle-bridge] specialize
 the same interface by the **whole** `experiment init impl draw`. The experiment samples `init`
 once and threads the resulting state across all queries. The [plain acceptance bridge][plain-acc]

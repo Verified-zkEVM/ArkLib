@@ -172,3 +172,13 @@ same run; `oracleMessageFamily_append` on a composed oracle protocol.
   `OracleBundle.ofFamily`, which consolidation PR 5 deleted). A public message changes the claim
   through a tag (Decision, item 2). An earlier version of this record indexed both types by the
   shape path.
+- **Security through the plain verifier, not open.** The security notions of an oracle verifier
+  (soundness, valid acceptance, round-by-round soundness and round-by-round knowledge soundness)
+  are the plain notions of `OracleVerifier.toPlain` (`ArkLib/Interactive/Oracle/ToPlain.lean`).
+  `OracleProtocol.toPlain` sends each oracle message as a public message whose value does not
+  select the rest of the protocol, and the plain verifier answers its oracle queries from the
+  input data and the transcript. The static oracle access of this record is unchanged: `verify`
+  still queries only the path bundle, and query complexity and zero knowledge keep their oracle
+  statements.
+  [Implementation notes, entry 28](IMPLEMENTATION-NOTES.md#28-oracle-security-through-toplain)
+  gives the definitions.
