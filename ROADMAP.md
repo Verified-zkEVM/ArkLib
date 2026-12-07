@@ -169,7 +169,8 @@ entry says so, the specification is not claimed to be executable.
   one witness-sending stage shared by Plonk and Spartan (`SendWitness.lean`) and batched quotient
   zero tests.
 - **Fiat-Shamir**: the canonical transform, its completeness and security theorems, and the
-  duplex-sponge construction and perfect completeness
+  duplex-sponge construction with perfect completeness and a completeness-error bound for
+  protocols with nonzero completeness error
   ([`OracleReduction/NARG/FiatShamir/`](ArkLib/OracleReduction/NARG/FiatShamir/)).
 - **Interaction layer** ([`ArkLib/Interactive/`](ArkLib/Interactive/)): execution,
   soundness, round-by-round soundness, knowledge state functions and their composition, and

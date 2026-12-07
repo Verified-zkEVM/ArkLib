@@ -103,7 +103,10 @@ DuplexSponge.absorbPos_lt_N
 DuplexSponge.squeeze
 DuplexSponge.squeezePos_lt_N
 DuplexSponge.start
+DuplexSpongeFS.NondegenerateRounds
 DuplexSpongeFS.duplex_sponge_fiat_shamir_bytes_perfect_completeness
+DuplexSpongeFS.duplex_sponge_fiat_shamir_completeness
+DuplexSpongeFS.duplex_sponge_fiat_shamir_payload_completeness
 DuplexSpongeFS.duplex_sponge_fiat_shamir_perfect_completeness
 Extractor.Lens
 Extractor.Lens.IsKnowledgeSound
@@ -303,6 +306,8 @@ ProtocolSpec.ChallengeTree
 ProtocolSpec.ChallengeTreeShape
 ProtocolSpec.Challenges
 ProtocolSpec.Codec
+ProtocolSpec.Codec.DecoderBias
+ProtocolSpec.Codec.DecoderBias.ofCloseToUniform
 ProtocolSpec.Codec.mk'
 ProtocolSpec.FullTranscript
 ProtocolSpec.FullTranscript.append

@@ -14,11 +14,17 @@ import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Completeness
 
 A salt of seven and a permutation that increments each byte give verifier message eight.
 The inverse decrements bytes, so the expected NARG string also checks forward-query routing.
+The last section discharges every hypothesis of the DSFS completeness-error bound for this
+protocol, with an identity decoder of bias zero, and evaluates the bound to `9 / 65536`.
 -/
 
 open OracleComp OracleSpec ProtocolSpec
 
 namespace ProtocolDuplexSpongeRegression
+
+local instance : SampleableType UInt8 :=
+  SampleableType.ofEquiv
+    (⟨UInt8.ofFin, UInt8.toFin, by intro i; simp, by intro u; simp⟩ : Fin 256 ≃ UInt8)
 
 instance : SpongeSize UInt8 where
   N := 4
@@ -139,10 +145,6 @@ section UniformSalt
 
 open scoped QueryImpl
 
-local instance : SampleableType UInt8 :=
-  SampleableType.ofEquiv
-    (⟨UInt8.ofFin, UInt8.toFin, by intro i; simp, by intro u; simp⟩ : Fin 256 ≃ UInt8)
-
 -- Route salt, prover coins, and verifier coins to the leading slot.
 run_cmd do
   let IP : InteractiveProtocol ambient Unit Bool spec := protocol
@@ -203,6 +205,91 @@ example (impl : QueryImpl ambient (StateT Bool ProbComp))
   simp [hRun, StateT.run'_eq]
 
 end UniformSalt
+
+section QuantitativeCompleteness
+
+open scoped QueryImpl NNReal
+
+local instance : VCVCompatible Unit where
+
+local instance : VCVCompatible UInt8 where
+
+/-- Finite message types carry the discrete measurable space, as in `DecoderBias.lean`. -/
+local instance (α : Type) : MeasurableSpace α := ⊤
+
+/-- The codec's identity decoder maps a uniform word to a uniform verifier message. -/
+noncomputable instance closeToUniform (i : spec.ChallengeIdx) :
+    @Deserialize.CloseToUniform (spec.Challenge i) (Vector UInt8 (verifierMessageSize i))
+      _ _ _ _ _ _ _ _ (Codec.instDeserializeChallenge i) :=
+  @Deserialize.CloseToUniform.mk _ _ _ _ _ _ _ _ _ _ (Codec.instDeserializeChallenge i) 0 (by
+    change (∑ x : Vector UInt8 1, |((ProbabilityTheory.uniformOn Set.univ :
+        MeasureTheory.Measure (Vector UInt8 1)) {x}).toReal -
+      (((ProbabilityTheory.uniformOn Set.univ :
+        MeasureTheory.Measure (Vector UInt8 1)).map id) {x}).toReal|) ≤ ((0 : NNReal) : ℝ)
+    simp)
+
+/-- The identity decoder has zero bias in every round. -/
+noncomputable def bias : Codec.DecoderBias (inferInstance : Codec spec UInt8) :=
+  Codec.DecoderBias.ofCloseToUniform
+
+theorem bias_bound (i : spec.ChallengeIdx) : bias.bound i = 0 := zero_div 2
+
+/-- Both parties occur, every message is one byte, and the two rounds alternate. -/
+theorem nondegenerate : DuplexSpongeFS.NondegenerateRounds spec where
+  hasProverMessage := ⟨⟨1, rfl⟩⟩
+  hasVerifierMessage := ⟨⟨0, rfl⟩⟩
+  proverMessagePos _ := Nat.one_pos
+  verifierMessagePos _ := Nat.one_pos
+  noAdjacentVerifierMessages := by decide
+  noAdjacentProverMessages := by decide
+
+/-- One salt block and one block per message give `L = 3`; the capacity is two bytes. -/
+theorem spongeLoss_eq :
+    DuplexSpongeFS.CompletenessError.spongeLoss (pSpec := spec) (U := UInt8) 1 = 9 / 65536 := by
+  have hL : DuplexSpongeFS.CompletenessError.blockBudget (pSpec := spec) (U := UInt8) 1 = 3 := by
+    decide
+  have hU : Fintype.card UInt8 = 256 := FinEnum.card_eq_fintypeCard.symm.trans FinEnum.card_UInt8
+  rw [DuplexSpongeFS.CompletenessError.spongeLoss, hL, hU]
+  change min (1 : NNReal) ((3 : ℕ) ^ 2 / 256 ^ 2) = 9 / 65536
+  rw [min_eq_right (by rw [div_le_one (by positivity)]; norm_num)]
+  norm_num
+
+/-- The honest protocol is perfectly complete for every ambient oracle handler. -/
+theorem protocol_completeness (impl : QueryImpl ambient (StateT Bool ProbComp)) :
+    (protocol : InteractiveProtocol ambient Unit Bool spec).completeness (pure false) impl
+      {p | p.2 = false} 0 := by
+  rintro ⟨⟩ wit (rfl : wit = false)
+  have hRun : (protocol : InteractiveProtocol ambient Unit Bool spec).run () false = (do
+      let _ ← spec.getChallenge ⟨0, rfl⟩
+      pure true) := by
+    change (do
+      let c ← liftM (spec.getChallenge ⟨0, rfl⟩)
+      pure (c == c) : OracleComp ((unifSpec + ambient) + [spec.Challenge]ₒ'challengeOracleInterface)
+        Bool) = _
+    simp
+  simp [hRun, StateT.run'_eq]
+
+/-- The DSFS argument using a payload fails with probability at most `9 / 65536`. -/
+example (impl : QueryImpl ambient (StateT Bool ProbComp)) :
+    ((protocol : InteractiveProtocol ambient Unit Bool spec).duplexSpongeFiatShamirUniform
+      (U := UInt8) 1).completeness (DuplexSpongeOracleFamily.sampleWithState (pure false))
+      (DuplexSpongeOracleFamily.withStatefulOracle impl) {p | p.2 = false} (9 / 65536) := by
+  have h := DuplexSpongeFS.duplex_sponge_fiat_shamir_payload_completeness _ (pure false) impl bias
+    1 nondegenerate (ProverRound.PreservesTerminalState.of_lastIsProverMessage _ _ rfl)
+    (protocol_completeness impl)
+  simpa only [spongeLoss_eq, bias_bound, Finset.sum_const_zero, add_zero, zero_add] using h
+
+/-- The serialized DSFS argument fails with probability at most `9 / 65536`. -/
+example (impl : QueryImpl ambient (StateT Bool ProbComp)) :
+    ((protocol : InteractiveProtocol ambient Unit Bool spec).duplexSpongeFiatShamirBytesUniform
+      1 serializer).completeness (DuplexSpongeOracleFamily.sampleWithState (pure false))
+      (DuplexSpongeOracleFamily.withStatefulOracle impl) {p | p.2 = false} (9 / 65536) := by
+  have h := DuplexSpongeFS.duplex_sponge_fiat_shamir_completeness _ (pure false) impl bias
+    serializer nondegenerate (ProverRound.PreservesTerminalState.of_lastIsProverMessage _ _ rfl)
+    (protocol_completeness impl)
+  simpa only [spongeLoss_eq, bias_bound, Finset.sum_const_zero, add_zero, zero_add] using h
+
+end QuantitativeCompleteness
 
 /-- The forward interface has no inverse-permutation slot. -/
 def forwardImpl : QueryImpl (ambient + duplexSpongeForwardOracle Unit UInt8) Id where
