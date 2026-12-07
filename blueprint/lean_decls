@@ -156,6 +156,12 @@ IP.srKnowledgeSoundnessFailureProb
 IP.srKnowledgeSoundnessWithExtractor
 IP.srKnowledgeSoundness_iff_srSoundness
 IP.srSoundness
+Interactive.DuplexSponge.Codec
+Interactive.DuplexSponge.Reduction.duplexSpongeFiatShamir
+Interactive.DuplexSponge.StaticProtocol
+Interactive.DuplexSponge.Verifier.duplexSpongeFiatShamir
+Interactive.DuplexSponge.Verifier.duplexSpongeFiatShamirForward
+Interactive.DuplexSponge.completeFromStart
 Interactive.KnowledgeStateFunction
 Interactive.KnowledgeStateFunction.LocallyBounded
 Interactive.MeasuredKnowledgeStateFunction
