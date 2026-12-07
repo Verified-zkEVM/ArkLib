@@ -828,6 +828,16 @@ public import ArkLib.Interactive.FiatShamir.DuplexSponge.Nondegeneracy
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.Programming
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.Runner
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.Simulator
+public import ArkLib.Interactive.FiatShamir.DuplexSponge.Soundness.CollisionHazard
+public import ArkLib.Interactive.FiatShamir.DuplexSponge.Soundness.D2SSimulator
+public import ArkLib.Interactive.FiatShamir.DuplexSponge.Soundness.HybridGames
+public import ArkLib.Interactive.FiatShamir.DuplexSponge.Soundness.LazyDomination
+public import ArkLib.Interactive.FiatShamir.DuplexSponge.Soundness.LazySponge
+public import ArkLib.Interactive.FiatShamir.DuplexSponge.Soundness.LazySpongeEquiv
+public import ArkLib.Interactive.FiatShamir.DuplexSponge.Soundness.SpongeTable
+public import ArkLib.Interactive.FiatShamir.DuplexSponge.Soundness.WordGameBound
+public import ArkLib.Interactive.FiatShamir.DuplexSponge.Soundness.WordGames
+public import ArkLib.Interactive.FiatShamir.DuplexSponge.Soundness.WordIntertwining
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.StaticProtocol
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.ZeroKnowledge
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.ZeroKnowledge.CapacityMonitor
@@ -886,6 +896,7 @@ public import ArkLib.Interactive.NonInteractive.Composition
 public import ArkLib.Interactive.NonInteractive.LegacyZeroKnowledge
 public import ArkLib.Interactive.NonInteractive.Logged
 public import ArkLib.Interactive.NonInteractive.Security
+public import ArkLib.Interactive.NonInteractive.SoundnessProgram
 public import ArkLib.Interactive.NonInteractive.ZeroKnowledge
 public import ArkLib.Interactive.Oracle.Accepts
 public import ArkLib.Interactive.Oracle.Cost
