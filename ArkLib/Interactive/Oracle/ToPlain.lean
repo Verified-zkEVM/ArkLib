@@ -51,6 +51,9 @@ defined as the plain notions of its translation (`Security/Soundness.lean`).
 * `OracleProtocol.focalToPlain`, `OracleProtocol.focalOfPlain`,
   `OracleProtocol.classicalProverToPlain`, `OracleProtocol.classicalProverOfPlain`,
   `OracleProtocol.ofPlainOutcome`.
+* `Protocol.toOracle`, `Protocol.toOracleTranscript`, `Protocol.ofOracleTranscript`,
+  `Protocol.toPlain_toOracle`: embed a plain protocol into `OracleProtocol` with zero oracle
+  moves.
 * `OracleVerifier.decisionOn`, `OracleVerifier.toPlain`.
 -/
 
@@ -171,6 +174,67 @@ theorem owner_position_eraseNode : (protocol : OracleProtocol) → (n : Node pro
   | .liftBind (.oracle _ _) next, .inr ⟨_, n⟩ => owner_position_eraseNode (next ⟨⟩) n
 
 end OracleProtocol
+
+/-! ### Embedding plain protocols into oracle protocols -/
+
+namespace Protocol
+
+/-- Embed a plain `Protocol` into `OracleProtocol` with zero `.oracle` moves. -/
+def toOracle : Protocol → OracleProtocol
+  | .pure u => .pure u
+  | .liftBind (.message X) next => .liftBind (.message X) fun x => toOracle (next x)
+  | .liftBind (.challenge C) next => .liftBind (.challenge C) fun _ => toOracle (next ⟨⟩)
+
+@[simp] theorem toOracle_done : toOracle Protocol.done = OracleProtocol.done := rfl
+
+@[simp] theorem toOracle_message (X : Type) (rest : X → Protocol) :
+    toOracle (Protocol.message X rest) = OracleProtocol.message X fun x => toOracle (rest x) := rfl
+
+@[simp] theorem toOracle_challenge (C : Type) (rest : Protocol) :
+    toOracle (Protocol.challenge C rest) = OracleProtocol.challenge C (toOracle rest) := rfl
+
+/-- Erasing `p.toOracle` recovers `p`. -/
+@[simp] theorem toPlain_toOracle : (p : Protocol) → (toOracle p).toPlain = p
+  | .pure () => rfl
+  | .liftBind (.message _) next =>
+      congrArg (Protocol.message _) (funext fun x => toPlain_toOracle (next x))
+  | .liftBind (.challenge C) next => by
+      simp only [toOracle, OracleProtocol.toPlain]
+      congr 1
+      funext u
+      cases u
+      exact toPlain_toOracle (next _)
+
+/-- Map a transcript of `p` to an `OracleTranscript p.toOracle`. -/
+def toOracleTranscript : (p : Protocol) → Transcript p → OracleTranscript (toOracle p)
+  | .pure _, _ => ⟨⟩
+  | .liftBind (.message _) next, ⟨x, tr⟩ => ⟨x, toOracleTranscript (next x) tr⟩
+  | .liftBind (.challenge _) next, ⟨c, tr⟩ => ⟨c, toOracleTranscript (next ⟨⟩) tr⟩
+
+/-- Map an `OracleTranscript p.toOracle` back to a plain `Transcript p`. -/
+def ofOracleTranscript : (p : Protocol) → OracleTranscript (toOracle p) → Transcript p
+  | .pure _, _ => ⟨⟩
+  | .liftBind (.message _) next, ⟨x, tr⟩ => ⟨x, ofOracleTranscript (next x) tr⟩
+  | .liftBind (.challenge _) next, ⟨c, tr⟩ => ⟨c, ofOracleTranscript (next ⟨⟩) tr⟩
+
+@[simp] theorem ofOracleTranscript_toOracleTranscript : (p : Protocol) → (tr : Transcript p) →
+    ofOracleTranscript p (toOracleTranscript p tr) = tr
+  | .pure _, ⟨⟩ => rfl
+  | .liftBind (.message _) next, ⟨x, tr⟩ =>
+      congrArg (Sigma.mk x) (ofOracleTranscript_toOracleTranscript (next x) tr)
+  | .liftBind (.challenge _) next, ⟨c, tr⟩ =>
+      congrArg (Sigma.mk c) (ofOracleTranscript_toOracleTranscript (next ⟨⟩) tr)
+
+@[simp] theorem toOracleTranscript_ofOracleTranscript : (p : Protocol) →
+    (tr : OracleTranscript (toOracle p)) →
+    toOracleTranscript p (ofOracleTranscript p tr) = tr
+  | .pure _, ⟨⟩ => rfl
+  | .liftBind (.message _) next, ⟨x, tr⟩ =>
+      congrArg (Sigma.mk x) (toOracleTranscript_ofOracleTranscript (next x) tr)
+  | .liftBind (.challenge _) next, ⟨c, tr⟩ =>
+      congrArg (Sigma.mk c) (toOracleTranscript_ofOracleTranscript (next ⟨⟩) tr)
+
+end Protocol
 
 /-- The challenge node of the oracle protocol `protocol` that a challenge node of
 `protocol.toPlain` comes from. It forgets the values of the oracle messages before the node. -/
