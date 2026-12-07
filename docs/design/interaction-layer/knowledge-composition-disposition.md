@@ -77,7 +77,7 @@ oracle verifier composition theorem.
 Structural equivalences use the approved Core protocol domain. P2's domain change is recorded on
 the extractor and selector rows; equivalent extraction equations do not restore challenge-selected
 shape. P1 removes effectful verifier interaction phases, while preserving final bundle access
-and the actual shared ambient state between decisions. A retired leaf adapter is distinct from
+and, for plain verifiers, the actual shared ambient state between decisions. A retired leaf adapter is distinct from
 its execution equations, which are listed separately.
 
 ## Full-prefix challenge schedules

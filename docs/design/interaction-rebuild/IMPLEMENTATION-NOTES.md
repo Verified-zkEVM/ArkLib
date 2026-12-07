@@ -1051,24 +1051,29 @@ does not depend on the transcript, so the composed prover needs no cast. The run
 [`Security/Composition/Completeness.lean`](../../../ArkLib/Interactive/Security/Composition/Completeness.lean)
 proves `Reduction.append_completeness` and `OracleReduction.append_completeness` with error
 `ε₁ + ε₂`. Both take the completeness of the prefix stage and of every suffix stage. The
-intermediate relation relates the handed-over statement and witness, so no premise is needed to
-identify the suffix prover. Besides the two completeness hypotheses, both theorems take one
-premise.
+intermediate relation relates the handed-over statement and witness, and no premise is needed to
+identify the suffix prover.
 
-- `hreorder` says that the experiment over the composed run has the same law as the experiment
-  over the boundary-decided run (`Reduction.appendBoundaryRun`,
-  `OracleReduction.appendBoundaryRun`). A counter oracle shows that the premise is needed. Let
-  the prefix verifier accept only when the counter reads 0, and let the suffix prover query the
-  counter once. Then the honest prefix decision rejects in the composed run. The `_of_pure`
-  corollaries discharge `hreorder` for a prefix decision without ambient queries, and the
-  `_of_stateless` corollaries for a stateless ambient implementation.
+- For plain reductions, `Reduction.append_completeness` takes one premise `hreorder` stating that
+  the experiment over the composed run has the same law as the experiment over the boundary-decided
+  run (`Reduction.appendBoundaryRun`). A counter oracle shows that this premise is needed when a
+  plain prefix decision can query a stateful ambient oracle: if the prefix verifier accepts only
+  when the counter reads 0 and the suffix prover queries the counter once, the honest prefix
+  decision rejects in the composed run. `Reduction.append_completeness_of_pure` discharges
+  `hreorder` for a prefix decision without ambient queries, and
+  `Reduction.append_completeness_of_stateless` discharges it for a stateless ambient
+  implementation.
+- For oracle reductions, `OracleReduction.append_completeness` takes no reordering premise. An
+  oracle verifier queries no ambient oracle, and `OracleReduction.append_runOutcome_eq_appendBoundaryRun`
+  identifies the composed run with `OracleReduction.appendBoundaryRun` unconditionally.
 
 The oracle theorem needs no premise on the output-map certificate. On an accepted run the
 certificate's output data equals the suffix output data (`OracleVerifier.append_outputOn`). The
 composed run therefore equals a run that outputs the suffix output data
 (`OracleReduction.append_runOutcome_eq_onAccept`).
 
-**Disposition.** Premise-required: `hreorder`, discharged in the two cases above.
+**Disposition.** Plain composition is premise-required (`hreorder`, discharged in the two cases
+above); oracle composition is unconditional.
 `ArkLibTest/Interactive/Reduction/AppendCompleteness.lean` composes two perfectly complete stages
 whose middle witness is tagged with the middle statement it is for.
 
@@ -1083,24 +1088,24 @@ by challenge node, are pulled back along `ChallengeNode.erase`.
 defines the translation.
 
 - `OracleProtocol.toPlain` turns each oracle message `oracle X I rest` into the public message
-  `message X fun _ => rest`, so the value still does not select the rest of the protocol.
+  `message X fun _ => rest`, keeping shape independent of the message value.
   `transcriptEquiv : OracleTranscript protocol ≃ Transcript protocol.toPlain` identifies the full
   transcripts, with `toPlainTranscript` and `ofPlainTranscript` as its two directions.
-- `OracleVerifier.toPlain V : Verifier ambient protocol.toPlain (StmtIn × inputOracles.Data)
-  (OracleVerifier.Output StmtOut outputOracles)` makes the decision of `V`. It answers the queries
-  to the input oracles and to the oracle messages from the input data and the transcript, and an
-  accepted decision returns the output statement with its output oracle data
-  (`OracleVerifier.decisionOn`).
-- `focalToPlain` and `focalOfPlain` translate prover strategies in both directions. The library
-  does not state them as an equivalence: the security proofs use only the two run lemmas
-  `map_simulateQ_run_toPlain_focalToPlain` and `map_run_focalOfPlain`. Each says that the run of
-  `V.toPlain` is the run of `V`, as an equality of programs, once `routeChallenges` sends each
-  plain challenge query to the oracle challenge query at the erased node.
+- `OracleVerifier.toPlain V : Verifier []ₒ protocol.toPlain (StmtIn × inputOracles.Data)
+  (OracleVerifier.Output StmtOut outputOracles)` makes the decision of `V` over the empty ambient
+  spec `[]ₒ`. It answers the queries to the input oracles and to the oracle messages from the input
+  data and the transcript, and an accepted decision returns the output statement with its output
+  oracle data (`OracleVerifier.decisionOn`).
+- `focalToPlain` and `focalOfPlain` translate prover strategies in both directions, and
+  `classicalProverToPlain` and `classicalProverOfPlain` translate classical provers (which draw
+  private coins from `unifSpec`). The security proofs use `map_simulateQ_runWithCoins_toPlain` and
+  `map_run_classicalProverOfPlain`. Each says that the classical run of `V.toPlain` equals the run
+  of `V` once `routeChallenges protocol` sends each plain challenge query to the oracle challenge
+  query at its erased node.
 - `ChallengeNode.erase` sends a plain challenge node to the oracle challenge node it comes from and
   forgets the values of earlier oracle messages. It is not injective: an oracle message of type
   `Bool` followed by a challenge has one oracle challenge node and two plain ones. `plainDraw` and
-  `plainDrawImpl` draw at a plain node with the oracle draw at its erased node, and `plainHandler`
-  answers a plain run the way a handler of the oracle run does.
+  `plainDrawImpl` draw at a plain node with the oracle draw at its erased node.
 
 [`RoundByRound/ToPlain.lean`](../../../ArkLib/Interactive/Security/RoundByRound/ToPlain.lean)
 matches partial transcripts. `prefixToPlain` sends an oracle cursor and history to the plain ones
@@ -1108,54 +1113,27 @@ with the same moves, and `prefixOfPlain` goes back. The two are inverse
 (`prefixOfPlain_prefixToPlain`, `prefixToPlain_prefixOfPlain`), commute with adding a move
 (`prefixToPlain_snoc_*`, `prefixOfPlain_snoc_*`) and with completing a transcript
 (`ofPlainTranscript_complete_prefixToPlain`). At a challenge the matched plain node erases to the
-oracle node (`erase_spineChallenge_prefixToPlain`), so it draws and errs as the oracle node does
-(`sampleAt_prefixToPlain`). `prefixDrawToPlain` moves a draw or an error on oracle prefixes to plain
-prefixes (`prefixDrawToPlain_prefixToPlain`).
+oracle node (`erase_spineChallenge_prefixToPlain`), and therefore draws and errs as the oracle node
+does (`sampleAt_prefixToPlain`). `prefixDrawToPlain` moves a draw or an error on oracle prefixes to
+plain prefixes (`prefixDrawToPlain_prefixToPlain`).
 
-**Security notions.** The oracle notions fall into two groups.
+**Security notions.** Classical soundness, classical knowledge soundness and the round-by-round
+notions of an oracle verifier are defined through `V.toPlain`. They keep their names, and an
+unconditional `_iff` lemma states the direct oracle form for each. `OracleVerifier.validAcceptance`
+reads `V.decisionOn` directly as a value without an ambient handler, and
+`toPlain_validAcceptance_iff` equates it to `Verifier.validAcceptance` for `V.toPlain` under every
+implementation of `[]ₒ`. In the round-by-round knowledge forms the output witness family and the
+output relation read the oracle transcript through `ofPlainTranscript`.
 
-Classical soundness, classical knowledge soundness, valid acceptance and the round-by-round
-notions are defined through `V.toPlain`. They keep their names, and an unconditional `_iff` lemma
-states the old definition for the new one. Consumers rewrite with it.
-
-| Notion | Definition | Old meaning |
+| Notion | Definition | Direct oracle form |
 | --- | --- | --- |
-| `OracleVerifier.soundness V oracle` | `V.toPlain.soundness (oracle.route (routeChallenges ambient protocol))` | `soundness_iff_classicalModel`; also `soundness_iff` |
-| `OracleVerifier.validAcceptance` | `V.toPlain.validAcceptance` at `toPlainTranscript tr` | `validAcceptance_iff_verify`, `validAcceptance_iff_support` |
+| `OracleVerifier.soundness V oracle` | `V.toPlain.soundness (oracle.route (routeChallenges protocol))` | `soundness_iff_classicalModel`; also `soundness_iff` |
+| `OracleVerifier.validAcceptance` | `∃ stmtOut, V.decisionOn stmt tr = some stmtOut ∧ stmtOut ∈ outputLanguage` | `validAcceptance_iff_verifyWith`, `toPlain_validAcceptance_iff` |
 | `OracleVerifier.rbrSoundness` | `V.toPlain.rbrSoundness` with `plainDrawImpl draw` and `fun c => ε c.erase` | `rbrSoundness_iff` |
 | `OracleVerifier.rbrKnowledgeSoundness` | `V.toPlain.rbrKnowledgeSoundness` with the draw and error moved by `prefixDrawToPlain` | `rbrKnowledgeSoundness_iff` |
 | `OracleVerifier.rbrKnowledgeSoundnessOfNodes` | `V.toPlain.rbrKnowledgeSoundnessOfNodes` with `plainDrawImpl draw` and `fun c => ε c.erase` | `rbrKnowledgeSoundnessOfNodes_iff_nodes` |
-| `OracleVerifier.classicalKnowledgeSoundnessWith V oracle L L' D E` | `V.toPlain.classicalKnowledgeSoundnessWith (oracle.route (routeChallenges ambient protocol)) L L' D.toPlain E.toPlain` | `classicalKnowledgeSoundnessWith_iff` |
-| `OracleVerifier.classicalKnowledgeSoundness V oracle L L' D` | `V.toPlain.classicalKnowledgeSoundness (oracle.route (routeChallenges ambient protocol)) L L' D.toPlain` | `classicalKnowledgeSoundness_iff` |
-
-The forms with an arbitrary interpretation or handler keep their definitions over the runs of
-`V`, and a lemma relates each to `V.toPlain`. The soundness forms route each plain challenge
-query to the oracle challenge query at the erased node. The acceptance forms use the same ambient
-handler `impl` and the same interpretation `run` at the translated transcript.
-
-| Notion | Plain form | Lemma and condition |
-| --- | --- | --- |
-| `OracleVerifier.soundnessUsing V run` | `V.toPlain.soundnessUsing (run ∘ simulateQ routeChallenges)` | `soundnessUsing_iff_toPlain`: none, for every `run` |
-| `OracleVerifier.soundnessWith V handler` | `V.toPlain.soundnessWith (plainHandler handler)` | `soundnessWith_iff_toPlain`: `[LawfulMonad m]` |
-| `OracleVerifier.validAcceptanceUsing` | `V.toPlain.validAcceptanceUsing` at `toPlainTranscript tr` | `validAcceptanceUsing_iff_toPlain`: `[LawfulMonad m]`, `[LawfulFunctor n]`, and `run` commutes with `map` |
-| `OracleVerifier.validAcceptanceWith` | `V.toPlain.validAcceptanceWith` at `toPlainTranscript tr` | `validAcceptanceWith_iff_toPlain`: `[LawfulMonad m]` |
-
-The soundness lemma holds for every `run`. The two sides hand `run` programs whose outcome types
-differ only in the transcript type, and `Transcript protocol.toPlain` and
-`OracleTranscript protocol` are equal types. The relabelling of outcomes is transport along that
-equality, so `run` receives the same program on both sides. The handler lemma uses a lawful monad
-to rewrite `simulateQ handler ∘ simulateQ routeChallenges` as `simulateQ (plainHandler handler)`.
-
-The condition on `run` in `validAcceptanceUsing_iff_toPlain` is needed. Its two sides hand `run`
-decisions of different types, `Option StmtOut` and `Option (OracleVerifier.Output StmtOut
-outputOracles)`, so a `run` that treats one type differently from another can accept on one side
-and not on the other. For example, a `run` from `Id` to `ProbComp` that returns `pure none` only
-at `Option Unit` gives acceptance probability 0 on the oracle side and 1 on the plain side, whose
-decision type is `Option (Unit × Bool)` for an output bundle with data `Bool`. Every
-interpretation in the library meets the condition. `soundness_iff_soundnessUsing` relates
-classical soundness to `soundnessUsing` for the classical interpretation. In the round-by-round knowledge forms the
-output witness family and the output relation read the oracle transcript through
-`ofPlainTranscript`.
+| `OracleVerifier.classicalKnowledgeSoundnessWith V oracle L L' D E` | `V.toPlain.classicalKnowledgeSoundnessWith (oracle.route (routeChallenges protocol)) L L' D.toPlain E.toPlain` | `classicalKnowledgeSoundnessWith_iff` |
+| `OracleVerifier.classicalKnowledgeSoundness V oracle L L' D` | `V.toPlain.classicalKnowledgeSoundness (oracle.route (routeChallenges protocol)) L L' D.toPlain` | `classicalKnowledgeSoundness_iff` |
 
 **Round-by-round pullback.** `OracleProtocol.rbrSoundness_toPlain_iff` and
 `OracleProtocol.rbrKnowledgeSoundness_toPlain_iff` prove that the per-node conditions on an oracle
@@ -1163,8 +1141,8 @@ protocol and on its plain protocol are the same. A plain prefix is matched with 
 its challenge is drawn with the oracle draw at the erased node, and its error is the oracle error
 there. The proofs move state functions, and for knowledge also witnesses and extractors, along the
 match of partial transcripts. The soundness theorems derived from round-by-round soundness keep
-their bound as a supremum over oracle paths of the sum of the errors on that path, so their
-statements are unchanged.
+their bound as a supremum over oracle paths of the sum of the errors on that path, leaving their
+statements unchanged.
 
 **What stays oracle-specific.** Query complexity, zero knowledge against an oracle verifier, and
 the keying of the two state-restoration games keep their oracle statements. The statement-keyed
@@ -1178,14 +1156,37 @@ forms read each plain transcript as an oracle transcript: `Extractor.OutputDecod
 `Extractor.OracleStraightLine.toPlain` compose with `ofPlainTranscript`, and
 `OracleProtocol.ofPlainOutcome` reads a plain outcome as an oracle outcome.
 [`Security/ExtractorToPlain.lean`](../../../ArkLib/Interactive/Security/ExtractorToPlain.lean)
-relates the two extraction games, query logs included. For an oracle prover `P`, the extraction
-game of `P` against `V` gives each set of outcomes and extracted witnesses the probability that
-the plain game of `focalToPlain P` gives its preimage under `ofPlainOutcome`
-(`evalDist_extractionGame_focalToPlain`). For a plain prover there is an oracle prover with the
-same relation (`exists_evalDist_extractionGame_toPlain`). Since `OracleStraightLine.toPlain` is
-surjective (`OracleStraightLine.toPlain_surjective`), the existential form ranges over the same
-extractors on both sides. Both `_iff` lemmas are unconditional. The oracle prover built from a
-plain prover and the oracle extractor built from a plain extractor transport an output along
-`ofPlainTranscript_toPlainTranscript`, and both stay private to that file.
-`Generic.ProverStrategy.simulate_mapOutput` moved to `Prover.lean` and `run_mapOutput_focal` to
-`Execution.lean`, since `LiftContext.lean` imports the knowledge-soundness files.
+relates the two extraction games. For an oracle prover `P`, the extraction game of `P` against `V`
+gives each set of outcomes and extracted witnesses the probability that the plain game of
+`classicalProverToPlain protocol P` gives its preimage under `ofPlainOutcome`
+(`evalDist_extractionGame_classicalProverToPlain`). For a plain prover there is an oracle prover
+with the same relation (`exists_evalDist_extractionGame_toPlain`). Since
+`OracleStraightLine.toPlain` is surjective (`OracleStraightLine.toPlain_surjective`), the
+existential form ranges over the same extractors on both sides. Both `_iff` lemmas are
+unconditional. The oracle prover built from a plain prover and the oracle extractor built from a
+plain extractor transport an output along `ofPlainTranscript_toPlainTranscript`, and both stay
+private to that file. `Generic.ProverStrategy.simulate_mapOutput` moved to `Prover.lean` and
+`run_mapOutput_focal` to `Execution.lean`, since `LiftContext.lean` imports the knowledge-soundness
+files.
+
+## 29. Oracle reductions have no ambient oracle
+
+**Decision.** `OracleVerifier` no longer takes an ambient oracle spec or implementation. An oracle
+verifier queries only its input oracles and the prover's sent oracle messages. Its decision on a
+completed run is therefore a pure value (`OracleVerifier.verifyWith`), and `V.run stmt data prover`
+runs a prover over its own oracle spec against the challenge oracle alone.
+
+**Why.** Five facts settle the design:
+
+- No real interactive oracle reduction (IOR) queries an ambient oracle.
+- State restoration needs no ambient oracle.
+- Fiat–Shamir in this layer is plain-only.
+- BCS is currently a stub.
+- A game world with shared oracles belongs to the resources work, not to `OracleVerifier`.
+
+**Effect.** Removing the ambient parameter from oracle reductions drops the world slot from oracle
+runs (`OracleVerifier.run` replaces `runWithCoins`), eliminates the `Using`/`With` oracle soundness
+and acceptance forms, drops `hreorder` from `OracleReduction.append_completeness`, drops world-query
+logs from oracle extractors (`OracleTranscriptOnly`, `runWithAmbientLog`, `AmbientQueriesByMove`),
+and specializes the legacy oracle bridges to the empty legacy spec `[]ₒ`. Plain reductions
+(`Verifier`, `Reduction`) retain their ambient oracle parameter `ambient`.

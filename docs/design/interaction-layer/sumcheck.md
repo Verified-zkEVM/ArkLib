@@ -23,7 +23,7 @@ The proof first bounds a false-to-true transition of the remaining-sum relation 
 challenge. `indexedVerifier_rbrSoundness` packages these bounds as a core state function.
 `indexedVerifier_soundness` then applies the parent stack's
 `OracleVerifier.soundness_of_rbrSoundness_uniform`, using exactly one challenge per round.
-For every ambient-effectful prover and every output family, the probability that the run
+For every classical prover (over `unifSpec`) and every output family, the probability that the run
 returns a claim satisfying the final evaluation relation, from a false input claim, is at most
 `n * (deg / |R|)`. The ring assumptions are a finite
 commutative semiring with `IsDomain`; the domain map need not be injective or nonempty.
@@ -33,7 +33,7 @@ The three interval contracts have different scopes:
 - **Verifier and honest completeness.** `intervalVerifier` and `IntervalCompleteness` apply to
   every bounded interval `start + count ≤ n`, including nonzero starts and zero rounds. A
   zero-round run returns the original claim and still runs the prover's leaf computation
-  (`intervalVerifier_run_zero`). Challenge handlers may share state with ambient effects and
+  (`intervalVerifier_run_zero`). Challenge handlers may be stateful and
   depend on the reached statement.
 - **Suffix soundness.** `intervalVerifier_soundness` assumes `start + count = n` and fresh uniform
   challenges. It bounds by `count * (deg / |R|)` the probability that the run returns an accepted
@@ -68,7 +68,7 @@ relation.
 | `RoundByRound` | Round-by-round soundness and knowledge soundness, transferred, with error `deg / \|R\|` at every challenge. |
 | `Computable` | The executable instance at CompPoly messages and inputs: protocol, verifier, verdict reader and honest prover. The run correspondence `run_eq_interpret`, perfect completeness and soundness, transported. |
 | `Types` | Interaction layer round statements, polynomial oracle data and prefix/suffix coordinates. `roundSuffix` is the interaction layer's only suffix definition; `roundSuffix_eq_spec` shows it is the frozen `Spec.SingleRound.roundSuffix`. |
-| `SingleRound`, `MessageTree`, `Tree` | The oracle-message/challenge round, the fixed full-run tree at any message carrier with its uniform challenge sampler, and transcript prepending. `Tree.challengeSampleable` is the sampler at polynomial evaluation. Transcript access uses the `InterpretedPath` helpers. `Tree` owns the decision lift `decisionLift` and its answer law `simulateQ_decisionLift_monad`, which both verifiers use. |
+| `SingleRound`, `MessageTree`, `Tree` | The oracle-message/challenge round, the fixed full-run tree at any message carrier with its uniform challenge sampler, and transcript prepending. `Tree.challengeSampleable` is the sampler at polynomial evaluation. Transcript access uses the `InterpretedPath` helpers. `Tree` owns the decision lift `decisionLift` and its answer law `simulateQ_answer_decisionLift`, which both verifiers use. |
 | `IndexedDomain` | Indexed remaining sums, honest projected polynomials, the successor identity and final evaluation relation. |
 | `Indexed` | The interaction-layer indexed verifier, whose verdict and decision are the interval fold ending at the last round, its actual-run equation, the state function and interaction-layer local-to-global soundness proof. |
 | `Soundness` | `indexedVerifier` full-run, arbitrary-list and injective corollaries; actual-run committed and randomized bounds in probability and measure form. |
@@ -117,7 +117,7 @@ their agreement points, whose uniform mass is at most `deg / |R|`.
 | `indexedVerifier_soundness_injective` | The same interaction-layer bound for an embedding. |
 | `indexedVerifier_run_soundness` | Probability that the actual run returns a claim satisfying the final evaluation relation. |
 | `indexedVerifier_committed_soundness`, `indexedVerifier_committed_measureSoundness` | An arbitrary polynomial committed before the one-round challenge. |
-| `indexedVerifier_randomized_soundness`, `indexedVerifier_randomized_measureSoundness` | An ambient, possibly failing commitment before the fresh challenge, including shared state. |
+| `indexedVerifier_randomized_soundness`, `indexedVerifier_randomized_measureSoundness` | A randomized (`ProbComp`), possibly failing commitment before the fresh challenge. |
 
 These bounds concern returned claims that satisfy the final evaluation relation. They do not
 assert that every returned claim is valid. A dishonest message can pass a sum check while the
@@ -132,7 +132,7 @@ when they share the decision code.
 
 ## Arbitrary interval endpoints
 
-`intervalVerifier R deg n D ambient start count bound` retains the earlier challenge prefix and
+`intervalVerifier R deg n D start count bound` retains the earlier challenge prefix and
 original polynomial. Its output index is written `count + start`; commutativity identifies it
 with `start + count`. This order makes the full endpoint `n + 0` definitionally `n`.
 
@@ -152,7 +152,7 @@ and its common proofs. `Impl/Projection` specializes it to an injective domain, 
 `Computable.projectedMessage_toMessage` and `Computable.interpret_intervalHonestProver` identify the
 computed honest messages with the interaction-layer interval fold. `Computable.execute_soundness`
 transfers the interaction-layer suffix bound to every computational-message prover, including
-ambient effects and arbitrary private continuations. These modules do not import the legacy `Spec`.
+private coins and arbitrary private continuations. These modules do not import the legacy `Spec`.
 
 The interval proofs retain the parent's full-run statements. `IntervalTest.nonzero_run`,
 `nonzero_rejects`, `zero_count` and `zero_run` instantiate boundary execution at `Nat` with a
@@ -201,26 +201,25 @@ The equivalence runs through three correspondences:
   before any query is answered, so they make the same queries in the same order.
   `outputMap_eq_legacy` says both keep the input polynomial as output oracle, and
   `verifier_agrees` packages the two as `OracleVerifier.Agrees`. `runWithLog_eq_legacy` follows:
-  the logged executions are equal, including the decision log of ambient, input and message
-  queries. `verify_ambient_trace` is narrower: once the input and message oracles are answered
-  from the run's data, both decisions are `pure` of the legacy verdict, so neither makes an
-  ambient query. The decisions do query the round messages.
+  the logged executions are equal, including the decision log of input and message queries.
+  `verifyWith_legacyVerifier` is narrower: once the input and message oracles are answered from the
+  run's data, the embedded legacy decision equals `legacyVerdict`, matching `verifyWith_verifier`.
+  The decisions query only the round messages.
 - **Challenges.** `challengeQueryImpl_eq_legacy`: the uniform challenge oracle of the Sumcheck tree
   is the reindexed uniform legacy challenge oracle.
 
 The main results are:
 
 - `run_eq_legacy`: the reindexed and finalized run of the compatibility `verifier` is the
-  reindexed and finalized run of the embedded legacy verifier, as a program. It covers every
-  prover whose output is a final statement, its oracle data and a witness of some type `WitOut`.
-  It assumes inhabited ambient response types, which the embedding requires. It includes every ambient query of
-  the prover and the decision, and keeps the decoded transcript, the prover's output and the
-  accepted statement apart.
-- `run_legacyProver`: for the embedded legacy honest prover `legacyProver`, with `Unit`
-  witnesses and inhabited ambient response types, that program is the legacy run
-  `OracleReduction.run`. It requires the legacy honest prover's challenge slots to be `pure`,
-  which `legacyProver_pureChallengeSlots` proves. That is the hypothesis of the program-equality
-  exchange between challenge sampling and the prover's challenge step.
+  reindexed and finalized run of the embedded legacy verifier (specialized to legacy spec `[]ₒ`),
+  as a program. It covers every prover over a spec `spec` whose output is a final statement, its
+  oracle data and a witness of some type `WitOut`, keeping the prover's queries, the decoded
+  transcript, the prover's output and the accepted statement apart.
+- `run_legacyProver`: for the embedded legacy honest prover `legacyProver` (over `[]ₒ`), with
+  `Unit` witnesses, that program is the legacy run `OracleReduction.run`. It requires the legacy
+  honest prover's challenge slots to be `pure`, which `legacyProver_pureChallengeSlots` proves. That
+  is the hypothesis of the program-equality exchange between challenge sampling and the prover's
+  challenge step.
 
 `OracleVerifier.Agrees` in `ArkLib/Interactive/Security/Agreement.lean` collects what
 decision agreement gives: equal runs and logged runs, and equal completeness, soundness, knowledge
@@ -247,9 +246,10 @@ as a comparison check. The interaction-layer security statements do not use them
 every challenge implementation. `legacyProver_perfectCompleteness` concerns the embedded legacy
 honest prover with uniform challenges and also judges its output witness. The compatibility
 round-by-round transfers use the guarded certificates of departure 15
-(`StateTerminalCertificate.of_guarded` and `KnowledgeTerminalCertificate.of_guarded`). No transfer
-requires inhabited ambient response types: `supportedAnswer` obtains answers from support.
-The knowledge transfers extract the constant `Unit` output witness from the prover's output.
+(`StateTerminalCertificate.of_guarded` and `KnowledgeTerminalCertificate.of_guarded`). Since the
+legacy oracle embedding specializes `oSpec` to `[]ₒ`, no transfer needs an `Inhabited` instance on
+oracle response types. The knowledge transfers extract the constant `Unit` output witness from the
+prover's output.
 
 ## The computable instance
 
@@ -280,8 +280,8 @@ the individual degree bound. `toOracleStatement` reads an input as the mathemati
   (`projectedMessage_toMessage`, `projectedMessage_evaluate`).
 - **Security.** `Computable.support_completeness` accepts a true output on every supported
   honest run, before any oracle distribution is chosen. `Computable.perfectCompleteness` follows
-  for a stateful ambient handler and every `ProbComp` challenge handler indexed by challenge
-  node. `Computable.soundness` holds for uniform challenges, with
+  for every challenge-only `StatefulOracle` (and every `ProbComp` challenge handler indexed by
+  challenge node). `Computable.soundness` holds for uniform challenges, with
   the error of `indexedVerifier_soundness_nsmul`. The relations and languages are those of
   `Spec.relationRound` on the interpreted input; the proofs transport the mathematical core
   results through `run_eq_interpret`.
@@ -290,7 +290,7 @@ the individual degree bound. `toOracleStatement` reads an input as the mathemati
 
 `scripts/SumcheckRuntime.lean` (`lake exe sumcheck-runtime`) compiles and runs the computable
 instance over `ZMod 17`. The challenge handler answers a fixed value and logs each draw; the
-ambient handler answers prover events from a fixed table and logs each event. The log holds prover
+prover-event handler answers prover events from a fixed table and logs each event. The log holds prover
 events `.inl i` and challenge draws `.inr j` in execution order.
 
 | # | Check | Expected |
@@ -333,7 +333,7 @@ two-coordinate indexed sum. Axiom checks permit only `propext`, `Classical.choic
 | `RoundByRound` | Clients of the round-by-round, knowledge and completeness transfers. |
 | `Rounds` | Two- and three-round runs: challenge draws in round order, the accepted claim, a wrong target that still runs every round and rejects. Two honest rounds on the bilinear input `1 + 2 X₀ + 3 X₁ + 4 X₀ X₁` with the challenges `3` and then `5`: exactly two challenge queries, in round order, and the accepted claim `⟨14, ![3, 5]⟩` with the input polynomial as output oracle. The honest messages on that input, `5 + 8 X` and `1 + 2 c + 3 X + 4 c X`, their sums, and the first-round relation transport. |
 | `Computable` | The honest message is the CompPoly projection; the interpreted honest prover; the run correspondence; the challenge transport round trip and uniformity; support completeness without an oracle distribution, and completeness and soundness over `ZMod 5`; the suffix soundness bound `1/17` over `ZMod 17` from a proved false starting claim, with a private output that depends on the challenge; the equality of `Spec.polynomialFamily` and `Sumcheck.polynomialFamily` by `rfl`; computability of the executable definitions and axiom guards. |
-| `Effects` | A prover with ambient effects before each message and after the last challenge: the run executes them in protocol order, and a recording handler observes the order. An accepted claim that is not in the final relation. A claim whose first check fails still runs both rounds and rejects, and the decision log holds only the first round's check queries (`verify_log_badFirst` for every completed run whose first message fails its check, at every round count; `runWithLog_wrong` for the logged execution of that prover). The round message's oracle interface. |
+| `Effects` | A prover with private effects (events) before each message and after the last challenge: the run executes them in protocol order, and a recording handler observes the order. An accepted claim that is not in the final relation. A claim whose first check fails still runs both rounds and rejects, and the decision log holds only the first round's check queries (`verify_log_badFirst` for every completed run whose first message fails its check, at every round count; `runWithLog_wrong` for the logged execution of `sampledAdaptive`). The round message's oracle interface. |
 
 ## Historical full-run limitations
 
@@ -365,7 +365,7 @@ The former migration list deferred the generic implication to part D, commit 6. 
 exports it; see the generic soundness disposition below. The Sumcheck soundness theorems do not need
 it: they transfer the legacy soundness, which is derived through the legacy guarded implication.
 `Rounds` keeps the two- and three-round examples, including the bilinear input and challenge
-order. `Effects` checks ambient effects, routed polynomial answers over every commutative
+order. `Effects` checks prover effects, routed polynomial answers over every commutative
 semiring, the `Nat` instance, and decision-query short circuiting after a bad first check.
 `SingleRound` keeps honest, dishonest and rejected outputs. `Soundness` retains the exact repair
 probability, the challenge-first attack, empty-domain rejection and the degree-carrier check.
@@ -579,7 +579,7 @@ security proofs do not use a legacy fold-to-sequential bridge.
 |---|---|
 | Virtual V1 (legacy output simulation as an oracle map) | Already covered on this base: `OracleMap.ofLegacySimulation` and `Legacy.simulateQ_ofLegacySimulation_impl`, instantiated at `ToyProblem.SimplifiedIOR.outputSimulation` in `ArkLibTest/Interactive/Legacy/OracleReduction.lean`. No duplicate lemma or fixture is added. |
 | LegacyVerifier #1, #2 | Keep the legacy tests `input_relation_false`, `message_sum_passes`. |
-| LegacyVerifier #3, #4 (bridge versions through `verify_ambient_trace`) | `LegacyVerifierBridgeTest.answered_pair` and `sent_target` check both core and embedded decisions; the next target is the message's evaluation one. |
+| LegacyVerifier #3, #4 (bridge versions through `verifyWith_legacyVerifier`) | `LegacyVerifierBridgeTest.answered_pair` and `sent_target` check both core and embedded decisions; the next target is the message's evaluation one. |
 | LegacyVerifier #5 (bridge version) | `LegacyVerifierBridgeTest.run_false_relation` checks the false output relation on each run's returned verdict, retaining input zero. |
 | LegacyVerifier #6, #7 (bridge versions) | `LegacyVerifierBridgeTest.inconsistent_sum_rejected`, `honest_zero_accepted`, on both verifiers at every challenge. |
 | LegacyVerifier #8, #9 (bridge versions) | `LegacyVerifierBridgeTest.linearMessage` and `linear_sent_target`: both decisions return `r + 1` for message `X + 1` at every `r : ZMod 5`. |
@@ -603,7 +603,7 @@ above rather than adding independent security claims.
 | `Interactive/OracleVerifier` | `Interactive.pathLift`, `Interactive.simulateQ_pathLift`: the path-query lift of any decision, for any input family and protocol, and its interpretation law in any lawful monad. `decisionLift`, `foldLift` and their laws `simulateQ_decisionLift`, `simulateQ_decisionLift_monad`, `simulateQ_foldLift` are instances. `OracleVerifier.run_eq_verifyWith` expresses a run through `verifyWith` for any input bundle, at the protocol query universe of `OracleVerifier.run_eq`, using the shared owner lemma `OracleVerifier.simulateQ_verifyWith` in reverse. |
 | `Interactive/Composition` | The composed decisions split the transcript itself with `Generic.Transcript.split`. The earlier lemma `Interactive.TranscriptAt.split_val` served the split of a path view and was deleted with it. |
 | `Composition`, input route | `inputRoute`: the projection `OracleMap.fst` onto the input oracles. |
-| `Composition`, round | `checkRoute`, `roundChallenges`, `checkVerifier`, `roundChallenges_eq`, `verifyWith_checkVerifier`, `checkVerdict`, `run_checkVerifier`: reuse the legacy per-round check, with no ambient queries in that check. |
+| `Composition`, round | `checkRoute`, `roundChallenges`, `checkVerifier`, `roundChallenges_eq`, `verifyWith_checkVerifier`, `checkVerdict`, `run_checkVerifier`: reuse the legacy per-round check, querying only the round messages. |
 | `Composition`, append | `split_toView_round`, `appendHead`, `appendTail`, `prefixRoute_round`, `suffixRoute_round`, `verifyWith_append_checkVerifier`, `run_append_checkVerifier`: specialize the Core append routing to one Sumcheck round. The generic routing of part D, commit 1 is not duplicated. |
 | `Composition`, fold | `foldLift`, `legacyFoldVerifier`, `verifier_eq_legacyFoldVerifier`, `simulateQ_foldLift`, `verifyWith_legacyFoldVerifier`, `foldHead`, `legacyFoldCompatibility`, `verifyWith_append_legacyFoldVerifier`, `run_append_legacyFoldVerifier`, `run_append_verifier`: reuse `Spec.oracleVerifierProgram` and C's `simulateQ_oracleVerifierProgram_succ`, allowing a suffix that starts from a round-1 statement. |
 | `Composition`, projection | `simulate_roundProver`, `projectedVerifier`, `run_projectedVerifier_roundProver`, `projectedVerifier_relation`: run the standalone projected round with the injective-domain compatibility map `projectionMap`, and reuse `projected_sum_of_relationRound` and `relationRound_projected_output` for its mathematical relation. `projectedVerifier_relation` assumes a true starting claim and the honest projected polynomial in the transcript. The indexed-domain construction is `projectedMap` in `Projection`. |
@@ -647,7 +647,7 @@ verifier use its fixed output statement type `T` and output oracle bundle `outpu
 every path. The draw and error transport laws (`prefixDraw_ofNodes_cast`,
 `prefixError_ofNodes_cast`) transport no verifier output. Outcomes and
 output problems use `OracleVerifier.Output T outputs`. The decision and output-map cast laws and
-ordinary runs take the ambient index, output indices, moves and responses in `Type`, as the
+ordinary runs take the prover-spec index, output indices, moves and responses in `Type`, as the
 universe policy requires. `cast_eq_eqRec` identifies the transport of a verifier along a tree
 equality with ordinary equality substitution, which keeps the output carriers fixed while
 changing the tree. The interpreted decision and the output data of a transported verifier equal
@@ -681,7 +681,7 @@ The parent interfaces add no restriction beyond the policy's data in `Type`:
 | New API | Parent interface | Universes |
 |---|---|---|
 | `OracleVerifier.runWithLog_eq_of_verify_eq` | `OracleVerifier.runWithLog` in `Security/Extractor.lean` | Bundle-query indices and oracle-node queries lie in `Type`. The full log is therefore a run output in `Type`. |
-| `Agrees.run_eq` and `run_cast` | `OracleVerifier.run` in `Interactive/Oracle/Verifier.lean` | Ambient and output indices, output statements, oracle data and queries lie in `Type`. |
+| `Agrees.run_eq` and `run_cast` | `OracleVerifier.run` in `Interactive/Oracle/Verifier.lean` | Prover-spec and output indices, output statements, oracle data and queries lie in `Type`. |
 | Extraction and classical security laws | `classicalModel`, `extractionGame`, `classicalStraightLine`, `validAcceptance` and the RBR wrappers | Probability computations return values in `Type`, including output statements, output indices and extracted witnesses. Adversaries keep the model's universe. |
 
 ## Production declaration inventory
@@ -695,7 +695,7 @@ Compiler-generated recursors, constructors and equation lemmas are not separate 
 interval contract. Each row retains the source
 `start`/`count` scope, including arbitrary prefixes and the full endpoint `start + count = n`.
 For generic and computable carriers, the execution interpretation preserves endpoints and, for a
-fixed output type `Out`, ambient effects, the challenge draws and the private value. Restricting
+fixed output type `Out`, prover effects, the challenge draws and the private value. Restricting
 those rows to this branch’s mathematical polynomial
 carrier would not close them.
 
@@ -755,8 +755,8 @@ positive probability of failure.
 | `Sumcheck.Interaction.SingleRound.closedOutputRelation`, `ArkLib/ProofSystem/Sumcheck/Interaction/Closing.lean:136` | C/IndexedDomain.lean: `Sumcheck.behaviorOutputRelation` (`point := r`, arbitrary evaluation behavior) | equivalent |
 | `Sumcheck.Interaction.SingleRound.closedInputRelation`, `ArkLib/ProofSystem/Sumcheck/Interaction/Closing.lean:140` | C/IndexedDomain.lean: `Sumcheck.behaviorInputRelation` (arbitrary evaluation behavior) | equivalent |
 | `Sumcheck.Interaction.SingleRound.honestRun_closed_related`, `ArkLib/ProofSystem/Sumcheck/Interaction/Closing.lean:145` | C/Indexed.lean: `Sumcheck.indexedRoundResult_univariate_honest` | equivalent |
-| `Sumcheck.Interaction.SingleRound.executeCore_complete`, `ArkLib/ProofSystem/Sumcheck/Interaction/Closing.lean:151` | C/Indexed.lean: `Sumcheck.indexedExecute_univariate_complete` (monad `OracleComp ambient`, challenge `pure r`) | equivalent |
-| `Sumcheck.Interaction.SingleRound.executeCore_degree_complete`, `ArkLib/ProofSystem/Sumcheck/Interaction/Closing.lean:161` | C/Indexed.lean: `Sumcheck.indexedExecute_univariate_degree_complete` (monad `OracleComp ambient`, challenge `pure r`) | equivalent |
+| `Sumcheck.Interaction.SingleRound.executeCore_complete`, `ArkLib/ProofSystem/Sumcheck/Interaction/Closing.lean:151` | C/Indexed.lean: `Sumcheck.indexedExecute_univariate_complete` (monad `OracleComp spec`, challenge `pure r`) | equivalent |
+| `Sumcheck.Interaction.SingleRound.executeCore_degree_complete`, `ArkLib/ProofSystem/Sumcheck/Interaction/Closing.lean:161` | C/Indexed.lean: `Sumcheck.indexedExecute_univariate_degree_complete` (monad `OracleComp spec`, challenge `pure r`) | equivalent |
 | `Sumcheck.Interaction.SingleRound.sampledClaimVerifier`, `ArkLib/ProofSystem/Sumcheck/Interaction/Closing.lean:171` | C/Indexed.lean: `Sumcheck.indexedVerifier`; C/Indexed.lean: `Sumcheck.indexedExecute` | premise-required (P1) |
 | `Sumcheck.Interaction.SingleRound.sampledClaimReduction`, `ArkLib/ProofSystem/Sumcheck/Interaction/Closing.lean:187` | C/Indexed.lean: `Sumcheck.indexedVerifier`; C/Indexed.lean: `Sumcheck.indexedExecute` | premise-required (P1) |
 | `Sumcheck.Interaction.SingleRound.simulate_challenge`, `ArkLib/ProofSystem/Sumcheck/Interaction/Closing.lean:197` | C/Indexed.lean: `Sumcheck.indexedExecute_eq` (arbitrary lawful monad and challenge computation) | equivalent |
@@ -809,7 +809,7 @@ checks of the prover output; they do not replace the verifier assertion.
 `interval_run_eq_interpret` is the exact oracle-program bridge to the parent's mathematical
 `intervalVerifier`, including dependent private outputs. `interval_support_completeness`,
 `interval_perfectCompleteness` and `interval_measureCompleteness` accept every interval with
-`start + count ≤ n`, under one stateful handler for the ambient and challenge queries.
+`start + count ≤ n`, under one stateful handler for the prover's spec and challenge queries.
 `interval_soundness` has the suffix endpoint `start + count = n` and error
 `count * (deg / |R|)`: with fresh uniform challenges, it bounds the probability of an accepted
 output that satisfies the endpoint relation. The bound is the per-round agreement bound with the

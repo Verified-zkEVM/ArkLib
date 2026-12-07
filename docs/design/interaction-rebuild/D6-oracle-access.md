@@ -27,13 +27,15 @@ theorem oracleMessageImpl_append : oracleMessageImpl (append tr₁ tr₂) ≅ or
 ```
 
 The index set depends on the path, because public messages select the suffix, but only through
-the shape path, which the verifier reads from its view `v` as `v.path` (record D3). The decision
-is typed
-`StmtIn → (v : ViewTranscript s) → OptionT (OracleComp (oSpec + [OStmtIn]ₒ + oracleMessageSpec s
-v.path)) StmtOut`; in a run `v` is `toView s tr`, whose path equals `tr.path` only by a proof, so
-the run answers its queries from `viewMessages s tr`, the oracle messages of `tr` at the view's
-path (records D3 and D4). Round-by-round state functions and extractors read prefix oracle
-messages as transcript data, not through queries (record D7).
+the shape path, which the verifier reads from its view `v` as `v.path` (record D3). An oracle
+verifier has no ambient oracle ([implementation notes, entry 29](IMPLEMENTATION-NOTES.md#29-oracle-reductions-have-no-ambient-oracle)).
+Its decision is typed
+`StmtIn → (v : ViewTranscript s) → OptionT (OracleComp ([OStmtIn]ₒ + oracleMessageSpec s v.path)) StmtOut`.
+In a run `v` is `toView s tr`, whose path equals `tr.path` only by a proof; the run answers its
+queries from `viewMessages s tr`, the oracle messages of `tr` at the view's path (records D3 and
+D4). Since the decision queries nothing outside the path bundle, answering those queries yields a
+pure value (`OracleVerifier.verifyWith`). Round-by-round state functions and extractors read prefix
+oracle messages as transcript data, not through queries (record D7).
 
 **2. The output interface is one oracle map.** The output oracle statements of a reduction are
 given by a single structure from the inputs to the outputs:
@@ -53,8 +55,9 @@ outputMap : StmtIn → (v : ViewTranscript s) → OracleMap (OStmtIn + oracleMes
 The output map may read the input statement and the verifier view (challenges and public
 messages). Its source, the input oracle statements and the oracle messages on `v.path`, depends on
 the shape path `v.path`. Its target does not: the output statement type `StmtOut` and the output
-family `OStmtOut` are the same at every path (see the open points below). `impl` queries only the
-input oracle statements and the oracle messages on `v.path`, never the ambient oracles `oSpec`.
+family `OStmtOut` are the same at every path (see the open points below). Neither `verify` nor
+`outputMap.impl` takes an ambient oracle spec: both query only the input oracle statements and the
+oracle messages on `v.path` ([implementation notes, entry 29](IMPLEMENTATION-NOTES.md#29-oracle-reductions-have-no-ambient-oracle)).
 
 - An *embedding* (every output is an input oracle or an oracle message, renamed) is a smart
   constructor that ignores the statement and the view: `impl` asks one renamed query and `f`
@@ -103,12 +106,14 @@ Two differences from the legacy simulation are deliberate.
   `α`, so neither its data nor its simulation is a function of the oracles alone. Public messages
   and the input statement are already values the verifier holds, so reading them grants nothing
   new.
-- *`impl` never queries `oSpec`.* Legacy `simulateOutputQuery` is typed in
+- *No ambient oracle in `OracleVerifier`.* Legacy `simulateOutputQuery` is typed in
   `OracleComp (oSpec + ([OStmtIn]ₒ + [pSpec.Message]ₒ))`, but its law equates the simulation with
-  `pure` of the materialized answer, so a lawful simulation never uses `oSpec`. Excluding it from
-  the type states this and removes the ambient oracles from every composition of maps. Composition routes by hand: `firstQueryImpl`, `secondQueryImpl` and
-`appendOutputSimulation` (`Composition/Sequential/Append/Basic.lean:491, 537, 601`), used by
-`OracleVerifier.append` (line 619).
+  `pure` of the materialized answer, meaning a lawful simulation never uses `oSpec`. Excluding
+  `oSpec` from both `verify` and `outputMap.impl` states this in the type and removes ambient
+  oracles from every composition of oracle maps and oracle verifiers. Legacy composition routes by
+  hand: `firstQueryImpl`, `secondQueryImpl` and
+  `appendOutputSimulation` (`Composition/Sequential/Append/Basic.lean:491, 537, 601`), used by
+  `OracleVerifier.append` (line 619).
 
 ## Alternatives considered
 
@@ -135,13 +140,10 @@ Two differences from the legacy simulation are deliberate.
   oracles: Sumcheck (`ProofSystem/Sumcheck/Spec/SingleRound.lean:806`), BatchedFri
   (`ProofSystem/BatchedFri/Spec/SingleRound.lean:203`), BinaryBasefold
   (`ProofSystem/Binius/BinaryBasefold/ReductionLogic.lean:220`) and ToyProblem
-  (`ProofSystem/ToyProblem/Spec/SimplifiedIOR.lean:278`). For the generic embedding B narrows the
-  type of `simulateOutputQuery` by induction on the computation: a reachable `oSpec` query
-  contradicts the agreement law, because the simulated computation is `pure`. Typing the
-  unreachable branch needs an answer value, so the lemma assumes inhabited `oSpec` ranges.
-  VCVio uses `[∀ t, Inhabited (spec.Range t)]` as a hypothesis and provides it for sums
-  (`VCVio/OracleComp/OracleSpec.lean:145`, read at VCVio's reviewed head, not ArkLib's pin);
-  whether VCVio already provides the narrowing lemma itself is unverified.
+  (`ProofSystem/ToyProblem/Spec/SimplifiedIOR.lean:278`). Because `OracleVerifier` has no ambient
+  oracle, the legacy oracle embedding specializes the legacy spec `oSpec` to `[]ₒ`; narrowing
+  `simulateOutputQuery` (`dropAmbient`, `OracleMap.ofLegacySimulation`) therefore needs no
+  `Inhabited` instance on `oSpec.Range`.
 - Under this choice `f` supplies the legacy materialization directly (record D8).
 - Per-node access has no replacement. PR D restates each test of mid-run access growth for passive
   verifiers (for example, "a decision cannot name an oracle outside its path" becomes a typing
@@ -172,17 +174,17 @@ same run; `oracleMessageFamily_append` on a composed oracle protocol.
   `OracleBundle.ofFamily`, which consolidation PR 5 deleted). A public message changes the claim
   through a tag (Decision, item 2). An earlier version of this record indexed both types by the
   shape path.
-- **Security through the plain verifier, not open.** Classical soundness, valid acceptance,
-  classical knowledge soundness, round-by-round soundness and round-by-round knowledge soundness
-  of an oracle verifier are the plain notions of `OracleVerifier.toPlain` (`ArkLib/Interactive/Oracle/ToPlain.lean`). The forms
-  with an arbitrary interpretation or handler keep their definitions over the oracle run and are
-  related to `toPlain` by lemmas whose exact conditions
-  [implementation notes, entry 28](IMPLEMENTATION-NOTES.md#28-oracle-security-through-toplain)
-  lists.
+- **Security through the plain verifier, not open.** Classical soundness, classical knowledge
+  soundness, round-by-round soundness and round-by-round knowledge soundness of an oracle verifier
+  are the plain notions of `OracleVerifier.toPlain` (`ArkLib/Interactive/Oracle/ToPlain.lean`),
+  which lives over the empty ambient spec `[]ₒ`. `OracleVerifier.validAcceptance` reads
+  `V.decisionOn` directly as a value (`validAcceptance_iff_verifyWith`,
+  `toPlain_validAcceptance_iff`). The `Using`/`With` oracle soundness and acceptance forms were
+  removed when the ambient oracle was dropped from `OracleVerifier`.
   `OracleProtocol.toPlain` sends each oracle message as a public message whose value does not
   select the rest of the protocol, and the plain verifier answers its oracle queries from the
   input data and the transcript. The static oracle access of this record is unchanged: `verify`
   still queries only the path bundle, and query complexity and zero knowledge keep their oracle
   statements.
-  [Implementation notes, entry 28](IMPLEMENTATION-NOTES.md#28-oracle-security-through-toplain)
-  gives the definitions.
+  [Implementation notes, entries 28 and 29](IMPLEMENTATION-NOTES.md#28-oracle-security-through-toplain)
+  give the definitions and rationale.

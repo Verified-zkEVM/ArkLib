@@ -41,7 +41,8 @@ home_page/            site assets and assembled website root
   `Protocol.lean`, `Transcript.lean`, `Prover.lean`, `Verifier.lean`, `Reduction.lean` and the
   challenge sampler `Sampler.lean`. The oracle versions are in `Oracle/`: `Protocol.lean`,
   `Message.lean` (the oracle messages of a run), `Prover.lean`, `Verifier.lean` (oracle
-  verifiers with routed input and message oracles) and `Reduction.lean`. Beside each core
+  verifiers with routed input and message oracles and no ambient oracle, deciding as pure values
+  via `OracleVerifier.verifyWith`) and `Reduction.lean`. Beside each core
   definition, a `Readable.*` definition states it from scratch, with a proof that the two agree.
   The readable transcripts (`Readable.Transcript`, `Readable.OracleTranscript` and
   `Readable.ViewTranscript`) store each move as a value of its own type, and the readable provers

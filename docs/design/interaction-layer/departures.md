@@ -43,10 +43,10 @@ first four statuses. The [port table](port-logged-execution.md) explains them.
 | 18 | Agreement preserves path-dependent output statements, oracle indices, carriers and interfaces | superseded by plain outputs: agreement takes one output statement type and one output bundle (record D6). A claim that should follow a public message carries a tag (F7 in the [Agreement inventory](sumcheck.md#agreement-universes-and-parent-limits)) |
 | 18 | Agreement preserves general bundle inputs and statement-dependent RBR knowledge relations | equivalent: 3A uses the unchanged owner interfaces; see the [Agreement inventory](sumcheck.md#agreement-universes-and-parent-limits) |
 | 18 | Run outputs and a prover's ambient index lie in `Type`, the monad's value universe | equivalent: since step 3 of the D2 migration, the prover's monad is `OracleComp ambient : Type → Type`; neither P1 nor P2 changes this contract |
-| 18 | The full-log runner returns only small bundle-query logs; ambient-log execution supports arbitrary bundle-query universes | retired: under record D2's universe policy, bundle-query indices lie in `Type`, and since step 4 of its migration `runWithLog` accepts every oracle verifier. Before the policy, VCVio had no logging interface that returns large query indices through the small computation monad, and `runWithAmbientLog` and `runWithAmbientQueriesByMove` were the workaround |
+| 18 | The full-log runner returns only small bundle-query logs; ambient-log execution supports arbitrary bundle-query universes | retired: under record D2's universe policy, bundle-query indices lie in `Type`, and since step 4 of its migration `runWithLog` accepts every oracle verifier. `runWithAmbientLog` and `runWithAmbientQueriesByMove` were later deleted when oracle reductions dropped the ambient oracle |
 | 26 | Full-prefix knowledge composition with independent witness carriers and measured root, step and leaf maps | equivalent; node-indexed bounds specialize full-prefix bounds, see the knowledge inventory below |
 | 21 | Round-by-round soundness implies soundness for lawful distribution monads, with prefix-indexed freshness | equivalent; see the soundness disposition record below |
-| 27 | Completeness of appended reductions and oracle reductions, with error `ε₁ + ε₂`, under a glue premise on the handed-over witness and a decision-order premise (`hreorder`) | premise-required; `hreorder` is discharged for a prefix decision without ambient queries and for a stateless ambient implementation |
+| 27 | Completeness of appended reductions and oracle reductions, with error `ε₁ + ε₂`, under a glue premise on the handed-over witness and (for plain reductions) a decision-order premise (`hreorder`) | plain reductions are premise-required (`hreorder`, discharged for a pure prefix decision or stateless ambient implementation); oracle reductions are unconditional because oracle verifiers have no ambient oracle |
 
 Record D2's [universe policy](../interaction-rebuild/D2-ownership-and-universes.md#universe-policy)
 supersedes the entry-18 rows. Its [migration](../interaction-rebuild/D2-ownership-and-universes.md#migration)
@@ -148,8 +148,9 @@ path data and output maps rather than a run.
 - `oracleKnowledgeSoundnessWith_iff` and `oracleKnowledgeSoundness_iff` transfer straight-line
   knowledge soundness, with the same relations, error, rejection semantics and explicit
   extraction failure. They rest on the logged form of the oracle correspondence
-  (`runEq_ambientLogged_oracleProver`, `oracleExtractionGame_embed`): the decoded transcript,
-  outputs, shared-oracle logs and final shared state agree with the legacy knowledge game.
+  (`runEq_ambientLogged_oracleProver`, `oracleExtractionGame_embed`): specialized to legacy spec
+  `[]ₒ`, the decoded transcript, outputs and (empty) shared-oracle logs agree with the legacy
+  knowledge game.
 - `OracleMap.ofLegacySimulation` turns a legacy output-oracle simulation into an oracle map, and
   `legacyOutputMap` is defined through it.
 
@@ -170,8 +171,8 @@ The [port table](port-logged-execution.md) lists each assertion in the old layer
 and where it is ported or what remains. It also lists which assertions the approved
 passive-verifier and fixed-shape premises (P1 and P2) exclude. The rows about the queries by move are ported under
 the passive schedule. There is no separate step executor. Instrumented strategies run through
-`TwoParty.Lens.run`, and the ordinary run, the queries by move and the ambient queries by move
-share `OracleVerifier.executeWith`. Erasure follows from a general law about running
+`TwoParty.Lens.run`, and the ordinary run and the queries by move share
+`OracleVerifier.executeWith`. Erasure follows from a general law about running
 instrumented strategies and from the writer laws. The rows excluded by P1 name the intermediate
 verifier actions and move assignments that P1 excludes.
 

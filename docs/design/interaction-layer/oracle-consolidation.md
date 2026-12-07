@@ -126,10 +126,10 @@ It belongs to the legacy `OracleReduction/` layer and retires with that layer. F
 | `OracleBundle.liftResponse` | `ArkLib/Interactive/Oracle/BundleOps.lean:60` | 1 / 1 | 13 | Response-universe adapter. Scheduled for deletion in universe migration step 4. |
 | `OracleBundle.Lens` / `Equiv` | `ArkLib/Interactive/Oracle/BundleOps.lean:73,141` | 1 / 1 | 24 / 11 | Single-query polynomial lens paired with `pullData`. Only production instance is `OracleBundle.Equiv.liftResponse` (`BundleOps.lean:168`); only test user is `OracleMaps.lean`. Step 4 deleted both, so neither type has a user outside `BundleOps.lean`. |
 | `OracleMap.id` / `comp` / `fst` / `snd` / `par` / `sumAssoc` / `sumAssocSymm` | `ArkLib/Interactive/Oracle/Verifier.lean:158-231` | 14 / 17 | 84 | Core bundle-level `OracleMap` combinators (`fst` carries `@[macro_inline]`). |
-| `OracleMap.withAmbient` | `ArkLib/Interactive/Composition.lean:492` | 3 / 5 | 18 | Lifts an `OracleMap` past `ambient` queries. Used in `Composition.lean`, `StageChain.lean`, `Oracle/Cost.lean`, and 5 interaction tests. |
+| `OracleMap.withAmbient` | `ArkLib/Interactive/Composition.lean:492` (historical; later removed) | 3 / 5 | 18 | Lifted an `OracleMap` past `ambient` queries before oracle verifiers dropped the ambient oracle. |
 | `OracleMap.embedding` | `ArkLib/Interactive/Oracle/Verifier.lean:239` | 5 / 13 | 43 | Slot-renaming map `In → In.reindex rename` on `OracleFamily`. |
 | `ofSumFamily` / `toSumFamily` / `familySumAssoc` / `familySumAssocSymm` / `OracleMap.sum` | `ArkLib/Interactive/Oracle/Verifier.lean:246-320` | 2 / 1 | 26+ | Representation bridges converting between `sumFamily a b` and `OracleBundle.sum a b`. Used almost exclusively inside `OracleVerifier.lean`, `Composition.lean`, `SentOracles.lean`, and `BundleFamilies.lean`. |
-| `pathLift` | `ArkLib/Interactive/Oracle/Verifier.lean:519` | 7 / 7 | 40 | `@[macro_inline]` query lift from `oracleMessageSpec` into `ambient + (pathBundle inputs s p).spec`. Currently takes `inputs : OracleFamily` even though `pathBundle` takes `OracleBundle`. |
+| `pathLift` | `ArkLib/Interactive/Oracle/Verifier.lean:519` | 7 / 7 | 40 | `@[macro_inline]` query lift from `oracleMessageSpec` into `(pathBundle inputs s p).spec` (formerly `ambient + (pathBundle inputs s p).spec`). |
 | `splitOracleMessages` / `splitPathBundle` / `prefixRoute` / `suffixRoute` | `ArkLib/Interactive/Composition.lean:474-571` | 9 / 16 | 110 | Path splitting and routing combinators for sequential verifier composition. |
 | `comapInputs` / `mapOutputs` | `ArkLib/Interactive/StageChain.lean:124,132` | 1 / 0 | 10 | Pre- and post-composition of `OracleVerifier` with `OracleMap`s, currently constrained to `OracleFamily` endpoints. |
 
@@ -579,9 +579,9 @@ equivalences) and let elaboration and proof evidence choose the fields.
 **A test for future reworks.** Abstract over what varies across the uses, and check that the
 operations used most compute by `rfl` in the abstraction. `OracleContext` failed both tests for
 oracle data. An `m` parameter on `answer` becomes worth its cost if ArkLib needs oracle data whose
-answers are effectful, such as stateful or randomized oracles stored as data. Ambient random
-oracles do not count: they live in the verifier's `ambient` specification and go through
-`simulateQ`.
+answers are effectful, such as stateful or randomized oracles stored as data. Random oracles
+shared with a plain verifier do not count: they live in the plain verifier's `ambient`
+specification and go through `simulateQ` (oracle verifiers have no ambient oracle).
 
 ### Effectful answers
 
@@ -603,7 +603,7 @@ def merkleHandler (root : Digest) (openings : Openings) :
   guard (← Merkle.verify root i v path)
   pure v
 
-compiledDecide := simulateQ (QueryImpl.id ambient + merkleHandler roots openings) (decide …)
+compiledDecide := simulateQ (merkleHandler roots openings) (decide …)
 ```
 
 The arkworks BCS crate has the same structure: its verifier's query phase is written once against
@@ -649,10 +649,9 @@ Pure bundles represent deterministic oracle data. `OracleMap.law` equates every 
 a pure function of the backing data. Neither a bundle nor an oracle map can therefore describe
 effectful behavior: a counter that changes between identical queries, fresh randomness on each call, or a
 checked opening that can reject. That behavior lives in a separate handler of type `QueryImpl spec
-m`, as in the `merkleHandler` sketch above. `OracleMap.withAmbient` adds no effects. It forwards
-the ambient queries a computation already makes and routes the computation's bundle queries through
-the map. The interface therefore stays pure: its answers describe the data, and each use supplies
-the effectful handler it needs.
+m`, as in the `merkleHandler` sketch above. `OracleMap.impl` adds no effects: it routes the
+computation's bundle queries directly through the map. The interface therefore stays pure: its
+answers describe the data, and each use supplies the effectful handler it needs.
 
 ### Answer to record D1 open point and alignment with record D6
 
