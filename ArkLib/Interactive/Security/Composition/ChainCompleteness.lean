@@ -44,6 +44,8 @@ hands its output claim and witness to the next stage unchanged, so the induction
 * `StageChain.Provers.complete_cons`, `StageChain.Provers.error_cons`: unfolding `Complete` and
   `error` at a chain that is not syntactically a `cons`.
 * `StageChain.Provers.iterate_induction`: induction over `iterate` at symbolic length.
+* `OracleReduction.comapInputs_completeness`: transport `OracleReduction.completeness` through
+  `OracleVerifier.comapInputs`.
 
 ## Implementation notes
 
@@ -330,5 +332,24 @@ theorem iterate_induction :
       (fun i => P i.succ) (fun i t Pt => hseg i.succ t Pt) tail tailP htail)
 
 end StageChain.Provers
+
+/-- Transport `OracleReduction.completeness` through `OracleVerifier.comapInputs`. -/
+theorem OracleReduction.comapInputs_completeness {protocol : OracleProtocol}
+    {StmtIn StmtOut WitIn WitOut : Type} {In In' Out : OracleBundle}
+    (P : OracleProver protocol StmtIn In WitIn StmtOut Out WitOut)
+    (V : OracleVerifier protocol StmtIn StmtOut In Out) (r : OracleMap In' In)
+    {oracle : StatefulOracle unifSpec (challengeSpec oracleRoles protocol)}
+    {L : Set ((StmtIn × In.Data) × WitIn)} {L' : Set ((StmtIn × In'.Data) × WitIn)}
+    {Lout : Set (OracleVerifier.Output StmtOut Out × WitOut)} {ε : ℝ≥0∞}
+    (hL : ∀ stmt w, (stmt, w) ∈ L' → ((stmt.1, r.f stmt.2), w) ∈ L)
+    (h : (OracleReduction.mk P V).completeness oracle L Lout ε) :
+    (OracleReduction.mk (fun stmt data w => P stmt (r.f data) w) (V.comapInputs r)).completeness
+      oracle L' Lout ε := by
+  intro stmt w hmem
+  have hrun := h (stmt.1, r.f stmt.2) w (hL stmt w hmem)
+  change 1 - ε ≤ _
+  dsimp only [OracleReduction.runOutcome]
+  rw [OracleVerifier.comapInputs_run]
+  exact hrun
 
 end Interactive

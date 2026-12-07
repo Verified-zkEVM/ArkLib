@@ -41,6 +41,8 @@ every statement.
   soundness composition.
 * `OracleVerifier.rbrSoundness_append`: oracle verifier RBR soundness composition using
   `OracleVerifier.Accepts`.
+* `OracleVerifier.comapInputs_rbrSoundness`: transport `OracleVerifier.rbrSoundness` through
+  `OracleVerifier.comapInputs`.
 * `OracleVerifier.rbrKnowledgeSoundnessOfNodes_append`: oracle verifier RBR knowledge-soundness
   composition using `OracleVerifier.Accepts`.
 * `StageChain.RbrSoundnessStages.rbrSoundness`,
@@ -731,6 +733,38 @@ theorem OracleVerifier.rbrKnowledgeSoundnessOfNodes_append
   · rintro tr₁ stmt w ⟨hg, v, hv, rfl⟩
     obtain ⟨y, hy, rfl⟩ := hg
     exact ⟨acc₁.claim stmt tr₁, hy, glue stmt tr₁ v hv⟩
+
+/-- Transport `OracleVerifier.rbrSoundness` through `OracleVerifier.comapInputs`. -/
+theorem OracleVerifier.comapInputs_rbrSoundness {protocol : OracleProtocol}
+    {StmtIn StmtOut : Type} {In In' Out : OracleBundle}
+    (V : OracleVerifier protocol StmtIn StmtOut In Out) (r : OracleMap In' In)
+    {L : Set (StmtIn × In.Data)} {L' : Set (StmtIn × In'.Data)}
+    {Lout : Set (OracleVerifier.Output StmtOut Out)}
+    {draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp}
+    {ε : ChallengeNode oracleRoles protocol → ℝ≥0∞}
+    (hL : ∀ stmt : StmtIn × In'.Data, (stmt.1, r.f stmt.2) ∈ L → stmt ∈ L')
+    (h : V.rbrSoundness L Lout draw ε) :
+    (V.comapInputs r).rbrSoundness L' Lout draw ε := by
+  rw [OracleVerifier.rbrSoundness_iff] at h ⊢
+  obtain ⟨F, hF⟩ := h
+  have hacc : ∀ stmt tr,
+      (V.comapInputs r).validAcceptance stmt tr Lout →
+      V.validAcceptance (stmt.1, r.f stmt.2) tr Lout := by
+    intro stmt tr ha
+    obtain ⟨out, hs, ho⟩ := (OracleVerifier.validAcceptance_iff_verifyWith ..).mp ha
+    rw [OracleVerifier.comapInputs_verifyWith] at hs
+    exact (OracleVerifier.validAcceptance_iff_verifyWith ..).mpr ⟨out, hs, ho⟩
+  let G := F.comap (fun stmt : StmtIn × In'.Data => (stmt.1, r.f stmt.2)) hacc
+  refine ⟨{ toFun := G.toFun
+            emptyTranscript := fun stmt hmem => hL stmt (G.emptyTranscript stmt hmem)
+            proverMove := G.proverMove
+            fullTranscript := G.fullTranscript }, ?_⟩
+  intro stmt hnot
+  have hnot' : (stmt.1, r.f stmt.2) ∉ L := fun hmem => hnot (hL stmt hmem)
+  exact StateFunction.BoundedAt.comap
+    (f := fun stmt : StmtIn × In'.Data => (stmt.1, r.f stmt.2))
+    (hout := hacc)
+    (hF (stmt.1, r.f stmt.2) hnot')
 
 end OracleVerifierComposition
 

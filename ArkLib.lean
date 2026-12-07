@@ -1250,6 +1250,7 @@ public import ArkLib.ProofSystem.Stir.ProximityGap
 public import ArkLib.ProofSystem.Stir.Quotienting
 public import ArkLib.ProofSystem.Sumcheck.Behavior
 public import ArkLib.ProofSystem.Sumcheck.BehaviorComposition
+public import ArkLib.ProofSystem.Sumcheck.Choreo
 public import ArkLib.ProofSystem.Sumcheck.Completeness
 public import ArkLib.ProofSystem.Sumcheck.Composition
 public import ArkLib.ProofSystem.Sumcheck.Computable
