@@ -154,6 +154,14 @@ core counterpart or records why it was retired.
 | Embedding of legacy reductions and security transfers | `Legacy/*`; see [legacy-embedding.md](interaction-layer/legacy-embedding.md) | #1480, #1481 |
 | Context lifting along lenses, run laws and security transfers | `LiftContext`, `Oracle/LiftContext`, `Legacy/LiftContext`; see [lift-context.md](interaction-layer/lift-context.md) | this branch |
 
+Pending stacked PRs (not yet merged to `main`):
+
+| Area | Modules under `Interactive/` | Stacked PR |
+|---|---|---|
+| Binder-style RBR certificates | `Security/RoundByRound/Tree` (`RBRTree`) | #1715 (open) |
+| Mode-indexed choreographies, projections, erasure, and sequential composition | `Choreo/Context`, `Choreo/Basic`, `Choreo/Projection`, `Choreo/Erase`, `Choreo/Composition` | #1716, #1717 (open) |
+| Stage-chain RBR soundness and knowledge composition | `Security/Composition/RoundByRoundSoundness` (`StageChain.RbrSoundnessStages`, `StageChain.RbrKnowledgeStages`) | #1718 (open) |
+
 Oracle bundles, their constructors and the oracle maps between them are in
 [`ArkLib/Relation/OracleBundle.lean`](../../ArkLib/Relation/OracleBundle.lean), beside
 `OracleInterface`, because they depend on no protocol tree.
@@ -175,6 +183,12 @@ exact scope of each theorem and maps every deleted declaration to its core count
 | Interval verifiers: completeness for every bounded interval, soundness for suffixes | `intervalVerifier_perfectCompleteness` in `IntervalCompleteness`; `intervalVerifier_soundness` in `IntervalSoundness`; `intervalRoundExecute_soundness` in `IntervalRoundSoundness` | #1488 |
 | Computable instance at CompPoly messages and inputs | `Computable.verifier`, `Computable.honestProver`, `Computable.perfectCompleteness`, `Computable.interval_soundness` in `Computable` | #1487 |
 | Computable honest messages and original oracle | `Impl/Projection` | #1243 |
+
+Pending stacked Sumcheck PR (not yet merged to `main`):
+
+| Result | Evidence | Stacked PR |
+|---|---|---|
+| Relative one-round Sumcheck via `Choreo` and `n`-round statement-free iteration | `sumcheckRoundChoreo`, `sumcheckIteratedChain`, `sumcheckIteratedChain_completeness`, `sumcheckIteratedChain_rbrSoundness_uniform`, `sumcheckIteratedChain_soundness` in `Choreo` | relative Sumcheck PR (this branch) |
 
 `indexedVerifier` is a passive verifier over an arbitrary finite indexed domain. Each round sends
 a degree-bounded polynomial as an oracle message and draws a challenge. The prover is an ordinary

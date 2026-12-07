@@ -34,6 +34,32 @@ an effect at that boundary, represent it as a protocol move or prove the local e
 For Sumcheck, the final equality between the original polynomial oracle and the claimed value stays
 in the output oracle relation; it is not an extra final verifier query.
 
+### One protocol description (`Choreo`)
+
+Record [D13](interaction-rebuild/D13-choreo.md) adds `ArkLib/Interactive/Choreo/` as the single
+protocol-description layer over `Protocol` (`Mode.plain`) and `OracleProtocol` (`Mode.oracle`),
+with zero duplicate interaction types (`Choreo.toCentral` is a reference interpreter proved equal
+to endpoint execution rather than an independent protocol runner):
+
+- **Endpoint projection and erasure.** One `Choreo` script compiles directly to `Verifier`,
+  `OracleVerifier` (plus `Accepts`), `Prover`/`OracleProver`, `Reduction`/`OracleReduction`, and
+  `Choreo.toCentral` with unconditional projection theorems, and erases from `.oracle` to
+  `PlainChoreo` cleanly along `p.toPlain` (PR #1716).
+- **Sequential composition.** `Choreo.bind` compiles to `Verifier.append` in `.plain` mode. In
+  `.oracle` mode, `Choreo.bind_oracleVerifier_acceptAgrees_append` proves
+  `OracleVerifier.AcceptAgrees` with `OracleVerifier.append` for every `OutputCompatibility`, and
+  `Choreo.bind_oracleVerifier_agrees_append` proves full `OracleVerifier.Agrees` when the suffix
+  `outputMap` ignores the intermediate statement (`OutputCompatibility.ofSuffixStatementFree`).
+  `Choreo.toOracleMode` embeds plain stages into `.oracle` mode for mixed composition (PR #1717).
+- **Round-by-round security and stage-chain iteration.** Generic `RBRTree`
+  (`ArkLib/Interactive/Security/RoundByRound/Tree.lean`, PR #1715) compiles single-protocol
+  round-by-round proofs directly to `Interactive.rbrSoundness`, `Verifier.rbrSoundness`, and
+  `OracleVerifier.rbrSoundness`, while `StageChain.RbrSoundnessStages` and
+  `StageChain.RbrKnowledgeStages` (PR #1718) lift RBR composition to `StageChain.Composed.iterate`
+  and `ofFinThen`. Relative Sumcheck (`ArkLib/ProofSystem/Sumcheck/Choreo.lean`) uses one relative
+  round (`sumcheckRoundChoreo`) over `MvPolyFamily.fixFirstVar` and iterates it `n` times with
+  statement-free `StageChain.Composed.consFree` composition (matching `StageChain.Composed.iterate`).
+
 ## Interaction-layer protocol clients
 
 [Current status](00-current-status.md#interaction-layer-security) records which protocols use the

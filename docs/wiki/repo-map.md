@@ -76,9 +76,12 @@ home_page/            site assets and assembled website root
   repeated points, through the core soundness implication. `DomainEquivalence` and
   `LegacyEquivalence` check legacy agreement separately; `LegacySoundness` retains the old
   transferred bound for comparison. The compatibility honest prover, completeness and knowledge
-  transfers remain available. [The Sumcheck design page](../design/interaction-layer/sumcheck.md)
+  transfers remain available. `Choreo.lean` implements relative one-round Sumcheck
+  (`sumcheckRoundChoreo`) over `MvPolyFamily.fixFirstVar` and iterates `n` statement-free rounds via
+  `StageChain.Composed.consFree` (`sumcheckIteratedChain`, matching `StageChain.Composed.iterate`
+  on `.chain`, with completeness, uniform RBR soundness, and classical soundness). [The Sumcheck design page](../design/interaction-layer/sumcheck.md)
   gives exact ownership and migration dispositions. Tests live in
-  `ArkLibTest/ProofSystem/Sumcheck/`.
+  `ArkLibTest/ProofSystem/Sumcheck/`, including `Choreo.lean`.
 - `ArkLib/OracleReduction/` remains the conceptual center of the legacy reduction and security
   layer while protocol clients migrate. Core transcript operations live in `ProtocolSpec/Basic.lean`.
   Message and challenge prefix lemmas live in `ProtocolSpec/PrefixLemmas.lean`. Round and
@@ -1212,4 +1215,6 @@ oracles), `Composition.lean` (routed composed oracle queries), `Security.lean`
 (binder-style round-by-round soundness certificates), `Choreo/Basic.lean`
 (choreographic projection, erasure, transport, and completeness tests), and
 `Choreo/Composition.lean` (plain and oracle `Choreo.bind`, `AcceptAgrees`, and `toOracleMode`
-tests).
+tests). `ArkLibTest/ProofSystem/Sumcheck/Choreo.lean` tests computable `ZMod 17` relative Sumcheck,
+`PolyVec` / `R⦃≤ deg⦄[X]` refinement, `ZMod 17` iterated completeness and soundness specializations,
+and axiom checks.

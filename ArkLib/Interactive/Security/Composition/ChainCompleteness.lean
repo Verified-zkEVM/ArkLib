@@ -279,6 +279,25 @@ theorem completeness {StmtIn : Type} {B : OracleBundle}
       (fun path => OracleReduction.completeness_mono
         (ih path (e.1 path) (hc.2 path) _) (le_iSup (fun path => (next path).error) path))
 
+/-- Transport `OracleReduction.completeness` through `OracleVerifier.comapInputs`. -/
+theorem _root_.Interactive.OracleReduction.comapInputs_completeness {protocol : OracleProtocol}
+    {StmtIn StmtOut WitIn WitOut : Type} {In In' Out : OracleBundle}
+    (P : OracleProver protocol StmtIn In WitIn StmtOut Out WitOut)
+    (V : OracleVerifier protocol StmtIn StmtOut In Out) (r : OracleMap In' In)
+    {oracle : StatefulOracle unifSpec (challengeSpec oracleRoles protocol)}
+    {L : Set ((StmtIn × In.Data) × WitIn)} {L' : Set ((StmtIn × In'.Data) × WitIn)}
+    {Lout : Set (OracleVerifier.Output StmtOut Out × WitOut)} {ε : ℝ≥0∞}
+    (hL : ∀ stmt w, (stmt, w) ∈ L' → ((stmt.1, r.f stmt.2), w) ∈ L)
+    (h : (OracleReduction.mk P V).completeness oracle L Lout ε) :
+    (OracleReduction.mk (fun stmt data w => P stmt (r.f data) w) (V.comapInputs r)).completeness
+      oracle L' Lout ε := by
+  intro stmt w hmem
+  have hrun := h (stmt.1, r.f stmt.2) w (hL stmt w hmem)
+  change 1 - ε ≤ _
+  dsimp only [OracleReduction.runOutcome]
+  rw [OracleVerifier.comapInputs_run]
+  exact hrun
+
 /-! ### Provers for iterated chains -/
 
 /-- Provers for `StageChain.Composed.iterate n seg tail`. The segment provers `segP i` extend
