@@ -56,15 +56,15 @@ instance : DecidableEq (Key Stmt Unit rounds) :=
 
 /-- On challenge `true` read the oracle message and return it, on `false` reject. The output
 oracle is the sent message. -/
-def verifier : OracleVerifier []ₒ (protocol rounds) Nat (Fin 8)
+def verifier : OracleVerifier (protocol rounds) Nat (Fin 8)
     emptyFamily
     outputFamily where
   verify _ v := by
     rcases v with ⟨⟨⟩, ⟨challenge, ⟨⟩⟩⟩
-    change OptionT (OracleComp ([]ₒ + (pathBundle emptyFamily (protocol rounds)
-      ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩).spec)) (Fin 8)
+    change OptionT (OracleComp (pathBundle emptyFamily (protocol rounds)
+      ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩).spec) (Fin 8)
     exact if (show Bool from challenge) then
-      pathLift []ₒ emptyFamily (protocol := protocol rounds) ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩ (.inl ())
+      pathLift emptyFamily (protocol := protocol rounds) ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩ (.inl ())
     else failure
   outputMap _ v := by
     rcases v with ⟨⟨⟩, ⟨_, ⟨⟩⟩⟩
@@ -179,13 +179,13 @@ theorem constantOracleReplayResult_eq (c : Bool) :
 #eval constantOracleReplayResult false
 
 /-- The plain verifier always reads and returns the sent oracle message, on either challenge. -/
-def constantPlainVerifier : OracleVerifier []ₒ (protocol rounds) Nat (Fin 8) emptyFamily
+def constantPlainVerifier : OracleVerifier (protocol rounds) Nat (Fin 8) emptyFamily
     outputFamily where
   verify _ v := by
     rcases v with ⟨⟨⟩, ⟨_, ⟨⟩⟩⟩
-    change OptionT (OracleComp ([]ₒ + (pathBundle emptyFamily (protocol rounds)
-      ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩).spec)) (Fin 8)
-    exact liftM (pathLift []ₒ emptyFamily (protocol := protocol rounds)
+    change OptionT (OracleComp (pathBundle emptyFamily (protocol rounds)
+      ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩).spec) (Fin 8)
+    exact liftM (pathLift emptyFamily (protocol := protocol rounds)
       ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩ (.inl ()))
   outputMap := verifier.outputMap
 
@@ -692,11 +692,11 @@ so it covers both carriers. -/
 
 /-- Read the original oracle message and return it in the selected carrier, tagged with `b`. -/
 def readSelected (b : Bool) (path : Path (protocol rounds)) :
-    OptionT (OracleComp ([]ₒ + (pathBundle emptyFamily (protocol rounds) path).spec))
+    OptionT (OracleComp (pathBundle emptyFamily (protocol rounds) path).spec)
       SelectedOutput := by
   rcases path with ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩
   exact do
-    let m ← pathLift []ₒ emptyFamily (protocol := protocol rounds)
+    let m ← pathLift emptyFamily (protocol := protocol rounds)
       ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩ (.inl ())
     pure ⟨b, selectedMessage b m⟩
 
@@ -731,25 +731,25 @@ def selectedMap (_b : Bool) (path : Path (protocol rounds)) :
       law := fun _ _ => rfl }
 
 /-- The suffix of the plain verifier at a fixed authored selector. -/
-def plainSuffixVerifier (b : Bool) : OracleVerifier []ₒ (protocol rounds) Nat
+def plainSuffixVerifier (b : Bool) : OracleVerifier (protocol rounds) Nat
     SelectedOutput emptyFamily outputFamily where
   verify _ v := readSelected b v.path
   outputMap _ v := selectedMap b v.path
 
 /-- The suffix of the rejecting verifier at a fixed authored selector. -/
-def oracleSuffixVerifier (b : Bool) : OracleVerifier []ₒ (protocol rounds) Nat
+def oracleSuffixVerifier (b : Bool) : OracleVerifier (protocol rounds) Nat
     SelectedOutput emptyFamily outputFamily where
   verify _ v := if (show Bool from v.2.1) then readSelected b v.path else failure
   outputMap _ v := selectedMap b v.path
 
 /-- The plain verifier has an authored statement carrier and the original output oracle. -/
-def plainVerifier : OracleVerifier []ₒ selectedProtocol Nat
+def plainVerifier : OracleVerifier selectedProtocol Nat
     SelectedOutput emptyFamily outputFamily where
   verify _ v := readSelected v.path.1 v.path.2
   outputMap _ v := selectedMap v.path.1 v.path.2
 
 /-- The oracle verifier rejects false challenges independently of the authored shape branch. -/
-def selectedVerifier : OracleVerifier []ₒ selectedProtocol Nat
+def selectedVerifier : OracleVerifier selectedProtocol Nat
     SelectedOutput emptyFamily outputFamily where
   verify _ v := if (show Bool from v.2.2.1) then readSelected v.path.1 v.path.2 else failure
   outputMap _ v := selectedMap v.path.1 v.path.2
@@ -1060,7 +1060,7 @@ example (b : Bool) :
 
 /-- Additional coverage: the tag of the output oracle, and so the carrier and interface it answers
 through, follow the public path. -/
-def varyingVerifier : OracleVerifier []ₒ selectedProtocol Nat SelectedOutput
+def varyingVerifier : OracleVerifier selectedProtocol Nat SelectedOutput
     emptyFamily varyingFamily where
   verify _ v := readSelected v.path.1 v.path.2
   outputMap _ v := varyingMap v.path.1 v.path.2

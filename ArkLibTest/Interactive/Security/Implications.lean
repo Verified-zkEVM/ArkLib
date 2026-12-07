@@ -19,11 +19,9 @@ open MeasureTheory
 open scoped ENNReal
 
 
--- These ordinary imports expose both classical specialization lemmas for each verifier form.
+-- These ordinary imports expose both classical specialization lemmas for plain verifiers.
 #check Verifier.soundness_iff_soundnessUsing
-#check OracleVerifier.soundness_iff_soundnessUsing
 #check Verifier.validAcceptance_iff_validAcceptanceUsing
-#check OracleVerifier.validAcceptance_iff_validAcceptanceUsing
 
 #check runPrefixChallenges_eq_run
 #check prEvent_runPrefixChallenges_le
@@ -64,64 +62,58 @@ example {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol : Protoc
   Verifier.soundness_of_rbrSoundness_uniform h (fun _ => le_rfl) hcount
 
 -- Disposition S2, oracle form: soundness-implication-disposition.md#soundnesslean.
-example {ι : Type} {I : Type} {StmtIn : Type}
-    {ambient : OracleSpec ι} {protocol : OracleProtocol} {StmtOut : Type} {A : I →
-      Type}
+example {I : Type} {StmtIn : Type}
+    {protocol : OracleProtocol} {StmtOut : Type} {A : I → Type}
     {O : ∀ i, OracleInterface (A i)}
     {outputOracles : OracleBundle}
-    (V : OracleVerifier ambient protocol StmtIn StmtOut (.ofIndexed A O) outputOracles)
-    (world : StatefulOracle unifSpec ambient) [Nonempty world.State]
+    (V : OracleVerifier protocol StmtIn StmtOut (.ofIndexed A O) outputOracles)
     (inputLanguage : Set (StmtIn × (∀ i, A i)))
     (outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles))
     (draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp)
     (ε : ChallengeNode oracleRoles protocol → ℝ≥0∞)
-    (h : V.rbrSoundness world.impl inputLanguage outputLanguage draw ε) :
-    V.soundness (world.prod (.ofStateless draw)) inputLanguage outputLanguage
+    (h : V.rbrSoundness inputLanguage outputLanguage draw ε) :
+    V.soundness (.ofStateless draw) inputLanguage outputLanguage
       (⨆ path : Path protocol, ∑ c ∈ challengeNodesOn oracleRoles protocol path, ε c) ∧
-    V.soundness (world.prod (.ofStateless draw)) inputLanguage outputLanguage (∑' c, ε c) :=
+    V.soundness (.ofStateless draw) inputLanguage outputLanguage (∑' c, ε c) :=
   ⟨OracleVerifier.soundness_of_rbrSoundness h, OracleVerifier.soundness_of_rbrSoundness_tsum h⟩
 
 -- Disposition S3, oracle form: soundness-implication-disposition.md#soundnesslean.
-example {ι : Type} {I : Type} {StmtIn : Type}
-    {ambient : OracleSpec ι} {protocol : OracleProtocol} {StmtOut : Type} {A : I →
-      Type}
+example {I : Type} {StmtIn : Type}
+    {protocol : OracleProtocol} {StmtOut : Type} {A : I → Type}
     {O : ∀ i, OracleInterface (A i)}
     {outputOracles : OracleBundle}
-    (V : OracleVerifier ambient protocol StmtIn StmtOut (.ofIndexed A O) outputOracles)
-    (world : StatefulOracle unifSpec ambient) [Nonempty world.State]
+    (V : OracleVerifier protocol StmtIn StmtOut (.ofIndexed A O) outputOracles)
     (inputLanguage : Set (StmtIn × (∀ i, A i)))
     (outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles))
     (draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp) (e : ℝ≥0∞) (k : ℕ)
     (hcount : ∀ path, (challengeNodesOn oracleRoles protocol path).card ≤ k)
-    (h : V.rbrSoundness world.impl inputLanguage outputLanguage draw fun _ => e) :
-    V.soundness (world.prod (.ofStateless draw)) inputLanguage outputLanguage (k • e) :=
+    (h : V.rbrSoundness inputLanguage outputLanguage draw fun _ => e) :
+    V.soundness (.ofStateless draw) inputLanguage outputLanguage (k • e) :=
   OracleVerifier.soundness_of_rbrSoundness_uniform h (fun _ => le_rfl) hcount
 
 -- The oracle implication takes any input bundle, as `OracleVerifier.run` does; the examples above
 -- specialize it to an indexed bundle built by `OracleBundle.ofIndexed`.
-example {ι : Type} {StmtIn : Type}
-    {ambient : OracleSpec ι} {protocol : OracleProtocol} {StmtOut : Type}
+example {StmtIn : Type}
+    {protocol : OracleProtocol} {StmtOut : Type}
     {inputOracles : OracleBundle}
     {outputOracles : OracleBundle}
-    (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles)
-    (world : StatefulOracle unifSpec ambient) [Nonempty world.State]
+    (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles)
     (inputLanguage : Set (StmtIn × inputOracles.Data))
     (outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles))
     (draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp)
     (ε : ChallengeNode oracleRoles protocol → ℝ≥0∞)
-    (h : V.rbrSoundness world.impl inputLanguage outputLanguage draw ε) :
-    V.soundness (world.prod (.ofStateless draw)) inputLanguage outputLanguage (∑' c, ε c) :=
+    (h : V.rbrSoundness inputLanguage outputLanguage draw ε) :
+    V.soundness (.ofStateless draw) inputLanguage outputLanguage (∑' c, ε c) :=
   OracleVerifier.soundness_of_rbrSoundness_tsum h
 
 -- The oracle conclusion is the model soundness of the classical oracle model, with acceptance read
 -- from the verdict and the output oracle data of the outcome.
-example {ι : Type} {I : Type} {StmtIn : Type}
-    {ambient : OracleSpec ι} {protocol : OracleProtocol} {StmtOut : Type} {A : I →
-      Type}
+example {I : Type} {StmtIn : Type}
+    {protocol : OracleProtocol} {StmtOut : Type} {A : I → Type}
     {O : ∀ i, OracleInterface (A i)}
     {outputOracles : OracleBundle}
-    (V : OracleVerifier ambient protocol StmtIn StmtOut (.ofIndexed A O) outputOracles)
-    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles protocol))
+    (V : OracleVerifier protocol StmtIn StmtOut (.ofIndexed A O) outputOracles)
+    (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles protocol))
     (inputLanguage : Set (StmtIn × (∀ i, A i)))
     (outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles))
     (ε : ℝ≥0∞) :
@@ -822,29 +814,6 @@ theorem optional_counting_bound :
     obtain ⟨_, h⟩ := (Set.mem_language_iff _ _).mp hmem
     exact Bool.false_ne_true h) countingProver
 
-/-- The oracle implication also accepts a handler in the optional distribution monad.
-Its challenge premise is discharged by the separate lifted draw. -/
-example {ι : Type} {I : Type} {StmtIn : Type}
-    {ambient : OracleSpec ι} {protocol : OracleProtocol} {StmtOut : Type}
-    {A : I → Type} {O : ∀ i, OracleInterface (A i)}
-    {outputOracles : OracleBundle}
-    (V : OracleVerifier ambient protocol StmtIn StmtOut (.ofIndexed A O) outputOracles)
-    (impl : QueryImpl ambient (OptionT ProbComp))
-    (draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp)
-    (inputLanguage : Set (StmtIn × (∀ i, A i)))
-    (outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles))
-    (ε : ChallengeNode oracleRoles protocol → ℝ≥0∞)
-    (h : rbrSoundness oracleRoles protocol inputLanguage
-      (V.validAcceptanceWith impl outputLanguage) draw ε) :
-    V.soundnessWith
-      (impl.addLift draw : QueryImpl (ambient + challengeSpec oracleRoles protocol)
-        (OptionT ProbComp))
-      inputLanguage outputLanguage (∑' c, ε c) := by
-  apply OracleVerifier.soundnessWith_of_rbrSoundness_tsum (h := h)
-  intro c event
-  simp only [QueryImpl.addLift_def, QueryImpl.add_apply_inr, QueryImpl.liftTarget_apply,
-    OptionT.prEvent_liftM]
-
 /-- The ambient handler really loses half its mass; this is not a lossless transformer test. -/
 theorem optionalAmbient_mass : Pr{let _ ← optionalAmbient ()}[True] = 1 / 2 := by
   rw [OptionT.prEvent_eq_run]
@@ -936,18 +905,13 @@ run_cmd do
       ``Interactive.ReceiverPrefix.flip_le_of_encoded_marginals,
       ``Interactive.iSup_sum_challengeNodesOn_le_rank_sum,
       ``Interactive.Verifier.soundnessUsing_of_localSoundness,
-      ``Interactive.OracleVerifier.soundnessUsing_of_localSoundness,
       ``Interactive.Verifier.soundness_iff_soundnessUsing,
-      ``Interactive.OracleVerifier.soundness_iff_soundnessUsing,
       ``Interactive.Verifier.validAcceptance_iff_validAcceptanceUsing,
-      ``Interactive.OracleVerifier.validAcceptance_iff_validAcceptanceUsing,
       ``Interactive.Verifier.soundnessWith_of_rbrSoundness,
-      ``Interactive.OracleVerifier.soundnessWith_of_rbrSoundness,
       ``Interactive.ImplicationsTests.optional_soundness,
       ``Interactive.ImplicationsTests.optionalAmbient_mass,
       ``Interactive.ImplicationsTests.EmptyResponse.interpreted_action,
       ``Interactive.ImplicationsTests.EmptyResponse.run_mass,
-      ``Interactive.simulateQ_addLift_bundleAnswer,
       ``Interactive.StateFunction.escapeAlong,
       ``Interactive.flip_random_prefix_le,
       ``Interactive.flip_random_history_le,

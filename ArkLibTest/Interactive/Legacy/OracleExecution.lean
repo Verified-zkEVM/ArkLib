@@ -214,7 +214,7 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle uni
       world.init world.withImports.impl langIn langOut ε)
     (ProverOut : OracleTranscript (oracleProtocol twoWay) → Type) :
     ((embedOracleVerifier sumVerifier).classicalModel (ProverOut := ProverOut)
-      (world.prod (.ofStateless (oracleChallengeImpl ProtocolSpec.challengeQueryImpl)))).soundness
+      (.ofStateless (oracleChallengeImpl ProtocolSpec.challengeQueryImpl))).soundness
       langIn langOut
       (fun obs => obs.2.2) ε :=
   (oracleSoundness_iff world sumVerifier langIn langOut ε).mpr h ProverOut
@@ -225,7 +225,7 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle uni
     (h : sumVerifier.soundness world.init world.impl langIn langOut ε)
     (ProverOut : OracleTranscript (oracleProtocol twoWay) → Type) :
     ((embedOracleVerifier sumVerifier).classicalModel (ProverOut := ProverOut)
-      (world.prod (.ofStateless (oracleChallengeImpl ProtocolSpec.challengeQueryImpl)))).soundness
+      (.ofStateless (oracleChallengeImpl ProtocolSpec.challengeQueryImpl))).soundness
       langIn langOut
       (fun obs => obs.2.2) ε :=
   (Interactive.OracleVerifier.soundness_iff_classicalModel _ _ _ _ _).mp
@@ -236,7 +236,7 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (init : ProbComp Unit)
     (langOut : Set (Nat × ∀ i, OutSum i)) (ε : twoWay.ChallengeIdx → NNReal)
     (h : sumVerifier.rbrSoundness init impl langIn langOut ε)
     (hinit : ∀ st, st ∈ support init) :
-    (embedOracleVerifier sumVerifier).rbrSoundness impl langIn langOut
+    (embedOracleVerifier sumVerifier).rbrSoundness langIn langOut
       (oracleChallengeImpl ProtocolSpec.challengeQueryImpl)
       (fun c => ε (oracleChallengeRound 0 3 (Nat.zero_add 3) c)) :=
   embedOracleVerifier_rbrSoundness init impl sumVerifier langIn langOut ε

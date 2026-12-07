@@ -221,8 +221,8 @@ end LargeMonad
 
 /-! ### Oracle bundles at `Type` -/
 
-/-- An ambient oracle that a prover can query. -/
-abbrev smallAmbient : OracleSpec Unit := Unit →ₒ Bool
+/-- An oracle that a prover can query. -/
+abbrev proverOracle : OracleSpec Unit := Unit →ₒ Bool
 
 /-- A natural number answers the unit query with itself. -/
 @[reducible]
@@ -258,22 +258,20 @@ def smallOutputs : OracleBundle :=
   OracleBundle.ofIndexed (fun _ : Unit => Nat) fun _ => natInterface
 
 /-- An oracle verifier with all indices, data and statements in `Type`. -/
-def runnable : OracleVerifier smallAmbient oracleDone Unit Nat bigInputs
-    smallOutputs where
+def runnable : OracleVerifier oracleDone Unit Nat bigInputs smallOutputs where
   verify _ v := by
-    exact liftM ((smallAmbient + (pathBundle bigInputs oracleDone v.path).spec).query
-      (.inr (.inl ⟨true, ()⟩)))
+    exact liftM ((pathBundle bigInputs oracleDone v.path).spec.query (.inl ⟨true, ()⟩))
   outputMap _ _ := (OracleMap.reindex bigInputSlot (fun _ : Unit => true)).comp
     (OracleMap.fst _ _)
 
-/-- The ambient oracle answers `true`; the protocol has no challenges. -/
-def handler : QueryImpl (smallAmbient + challengeSpec oracleRoles oracleDone) Id where
+/-- The prover's oracle answers `true`; the protocol has no challenges. -/
+def handler : QueryImpl (proverOracle + challengeSpec oracleRoles oracleDone) Id where
   toFun
   | .inl _ => true
   | .inr c => c.val.elim
 
 /-- The prover of the protocol with no rounds. -/
-def idle : OracleProverStrategy smallAmbient oracleDone (fun _ => PUnit) := pure ⟨⟩
+def idle : OracleProverStrategy proverOracle oracleDone (fun _ => PUnit) := pure ⟨⟩
 
 /-- The run on input data that is `3` at every index. -/
 def observation := simulateQ handler (runnable.run () (fun _ => 3) idle)
@@ -310,11 +308,10 @@ def forwardQueries (path : Path oracleDone) :
   law _ _ := rfl
 
 /-- An oracle verifier with unit input queries and Boolean output queries, all at `Type`. -/
-def typeQueryVerifier : OracleVerifier smallAmbient oracleDone Unit Nat
+def typeQueryVerifier : OracleVerifier oracleDone Unit Nat
     typeQueryInputs bigQueryOracles where
   verify _ v := by
-    exact liftM ((smallAmbient + (pathBundle typeQueryInputs oracleDone v.path).spec).query
-      (.inr (.inl ⟨(), ()⟩)))
+    exact liftM ((pathBundle typeQueryInputs oracleDone v.path).spec.query (.inl ⟨(), ()⟩))
   outputMap _ v := forwardQueries v.path
 
 /-- The run answers the unit input query from the data `5`, and the output oracle
@@ -326,12 +323,11 @@ example :
 
 /-- A suffix with Boolean input queries and unit output queries.
 It adds the input oracle answer to its statement. -/
-def typeQuerySuffix : OracleVerifier smallAmbient oracleDone Nat Nat
+def typeQuerySuffix : OracleVerifier oracleDone Nat Nat
     bigQueryOracles smallOutputs where
   verify n v := by
     exact (fun m => n + m) <$> liftM
-      ((smallAmbient + (pathBundle bigQueryOracles oracleDone v.path).spec).query
-        (.inr (.inl ⟨(), true⟩)))
+      ((pathBundle bigQueryOracles oracleDone v.path).spec.query (.inl ⟨(), true⟩))
   outputMap _ v :=
     { f := fun x _ => x.1 ()
       impl := ⟨fun _ =>
@@ -355,11 +351,10 @@ theorem typeQueryAppend_verifyWith (stmt : Unit)
     (v : ViewTranscript (oracleDone.append (fun _ => oracleDone)))
     (data : (pathBundle typeQueryInputs (oracleDone.append (fun _ => oracleDone)) v.path).Data) :
     typeQueryAppend.verifyWith stmt v data =
-      typeQueryVerifier.verifyWith stmt
+      (typeQueryVerifier.verifyWith stmt
           (Generic.Transcript.split oracleDone (fun _ => oracleDone) v).1
-          ((OracleVerifier.prefixRoute (inputOracles := typeQueryInputs) v).f data) >>= fun
-        | none => pure none
-        | some mid => typeQuerySuffix.verifyWith mid
+          ((OracleVerifier.prefixRoute (inputOracles := typeQueryInputs) v).f data)).bind
+        fun mid => typeQuerySuffix.verifyWith mid
             (Generic.Transcript.split oracleDone (fun _ => oracleDone) v).2
             ((OracleVerifier.suffixRoute typeQueryVerifier stmt v).f data) :=
   OracleVerifier.append_verifyWith _ _ _ _ _ _

@@ -62,8 +62,7 @@ abbrev suffix : Path firstProtocol → OracleProtocol := fun path => secondProto
 abbrev combined : OracleProtocol := firstProtocol.append suffix
 
 /-- The prefix verifier returns the challenge from its view and exports the sent oracle. -/
-def firstVerifier : OracleVerifier OracleSpec.emptySpec firstProtocol
-    Unit Bool noInputs
+def firstVerifier : OracleVerifier firstProtocol Unit Bool noInputs
     exportFamily where
   verify _ v := pure (show Bool from v.2.1)
   outputMap _ v :=
@@ -73,11 +72,8 @@ def firstVerifier : OracleVerifier OracleSpec.emptySpec firstProtocol
       law := fun _ _ => rfl }
 
 /-- The suffix verifier accepts its input statement and passes the export through. -/
-def secondVerifier (path : Path firstProtocol) : OracleVerifier
-    OracleSpec.emptySpec (suffix path)
-    Bool Bool
-    exportFamily
-    exportFamily where
+def secondVerifier (path : Path firstProtocol) : OracleVerifier (suffix path)
+    Bool Bool exportFamily exportFamily where
   verify stmt _ := pure stmt
   outputMap _ _ := OracleMap.fst _ _
 
@@ -252,32 +248,35 @@ theorem appendSampler_eq_combineDraw :
 /-- The input statement: a unit statement and no input data. -/
 abbrev Stmt := Unit × (∀ i, NoData i)
 
-/-- Ambient queries have no answer. -/
+/-- The empty oracle spec has no queries, so this implementation has nothing to answer. -/
 def impl : QueryImpl OracleSpec.emptySpec (StateT Unit ProbComp) where
   toFun i := i.elim
 
 /-- The prefix accepts with a true claim exactly when the challenge is true. -/
 theorem firstVerifier_validAcceptance_iff (stmt : Stmt)
     (tr : OracleTranscript firstProtocol) :
-    firstVerifier.validAcceptance impl stmt tr {(claim, _) | claim = true} ↔ bit tr.2.1 = true := by
-  rw [OracleVerifier.validAcceptance_iff_verify]
+    firstVerifier.validAcceptance stmt tr {(claim, _) | claim = true} ↔ bit tr.2.1 = true := by
+  rw [OracleVerifier.validAcceptance_iff_verifyWith]
   rcases tr with ⟨n, b, choice, ⟨⟩⟩
-  let : MeasurableSpace (Option Bool) := ⊤
-  change (∃ _ : Unit, 0 < 𝒟[(pure (some b) : ProbComp (Option Bool))]
-    {v | ∃ t, v = some t ∧ t = true}) ↔ b = true
-  cases b <;> simp
+  have hv : firstVerifier.verifyWith stmt.1 (toView firstProtocol ⟨n, b, choice, ⟨⟩⟩)
+      (stmt.2, viewMessages firstProtocol ⟨n, b, choice, ⟨⟩⟩) = some b := rfl
+  rw [hv]
+  cases b <;> simp [bit]
 
 /-- The composite accepts with a true claim exactly when the challenge is true. -/
 theorem composed_validAcceptance_iff (stmt : Stmt) (tr : OracleTranscript combined) :
-    composed.validAcceptance impl stmt tr {(claim, _) | claim = true} ↔ bit tr.2.1 = true := by
-  rw [OracleVerifier.validAcceptance_iff_verify]
+    composed.validAcceptance stmt tr {(claim, _) | claim = true} ↔ bit tr.2.1 = true := by
+  rw [OracleVerifier.validAcceptance_iff_verifyWith]
   rcases tr with ⟨n, b, choice, tr⟩
   cases choice <;> rcases tr with ⟨m, ⟨⟩⟩
-  all_goals
-    let : MeasurableSpace (Option Bool) := ⊤
-    change (∃ _ : Unit, 0 < 𝒟[(pure (some b) : ProbComp (Option Bool))]
-      {v | ∃ t, v = some t ∧ t = true}) ↔ b = true
-    cases b <;> simp
+  · have hv : composed.verifyWith stmt.1 (toView combined ⟨n, b, false, m, ⟨⟩⟩)
+        (stmt.2, viewMessages combined ⟨n, b, false, m, ⟨⟩⟩) = some b := rfl
+    rw [hv]
+    cases b <;> simp [bit]
+  · have hv : composed.verifyWith stmt.1 (toView combined ⟨n, b, true, m, ⟨⟩⟩)
+        (stmt.2, viewMessages combined ⟨n, b, true, m, ⟨⟩⟩) = some b := rfl
+    rw [hv]
+    cases b <;> simp [bit]
 
 /-- The prefix output witnesses: numbers below the sent oracle message plus one. -/
 abbrev MidWitness (tr : OracleTranscript firstProtocol) : Type := Fin (payload tr.1 + 1)
@@ -289,12 +288,12 @@ abbrev OutWitness (tr : OracleTranscript combined) : Type := Fin (payload tr.1 +
 /-- The prefix valid output: acceptance with a true claim. -/
 abbrev validMid (stmt : Stmt) (tr : OracleTranscript firstProtocol) (_ : MidWitness tr) :
     Prop :=
-  firstVerifier.validAcceptance impl stmt tr {(claim, _) | claim = true}
+  firstVerifier.validAcceptance stmt tr {(claim, _) | claim = true}
 
 /-- The composite valid output: acceptance with a true claim. -/
 abbrev validOutput (stmt : Stmt) (tr : OracleTranscript combined)
     (_ : OutWitness tr) : Prop :=
-  composed.validAcceptance impl stmt tr {(claim, _) | claim = true}
+  composed.validAcceptance stmt tr {(claim, _) | claim = true}
 
 /-- The suffix input relation: the prefix challenge was true. -/
 abbrev relMid (tr₁ : OracleTranscript firstProtocol) (_ : Stmt) (_ : MidWitness tr₁) : Prop :=
@@ -577,7 +576,7 @@ example (n : Move oracleRoles (.oracle Nat OracleInterface.instDefault))
 -- Disposition KC-068.
 /-- The prefix verifier is round-by-round knowledge sound with error one. -/
 theorem first_rbrKnowledgeSoundness :
-    OracleVerifier.rbrKnowledgeSoundnessOfNodes firstVerifier impl
+    OracleVerifier.rbrKnowledgeSoundnessOfNodes firstVerifier
     (fun _ (_ : Nat) => False)
       (fun _ tr z (_ : MidWitness tr) => z.1 = true) firstDraw (fun _ => 1) :=
   (OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_nodes ..).2 ⟨firstState, fun _ a _ _ _ _ => by
@@ -614,7 +613,7 @@ example : compositeState.LocallyBoundedOfNodes
 -- Disposition KC-135, KC-303.
 /-- The appended verifier is round-by-round knowledge sound with the combined errors. -/
 theorem composed_rbrKnowledgeSoundness :
-    OracleVerifier.rbrKnowledgeSoundnessOfNodes composed impl (fun
+    OracleVerifier.rbrKnowledgeSoundnessOfNodes composed (fun
     _ (_ : Nat) => False)
       (fun _ tr z (_ : OutWitness tr) => z.1 = true)
       ⟨combineDraw oracleRoles firstProtocol suffix firstDraw fun path' => secondDraw path'⟩
@@ -630,7 +629,7 @@ theorem composed_rbrKnowledgeSoundness :
 verifier view. The prefix draw reads the first-stage view, and the suffix draw is chosen from the
 first-stage view. -/
 theorem composed_rbrKnowledgeSoundness_view :
-    OracleVerifier.rbrKnowledgeSoundness composed impl (fun _ (_ : Nat) => False)
+    OracleVerifier.rbrKnowledgeSoundness composed (fun _ (_ : Nat) => False)
       (fun _ tr z (_ : OutWitness tr) => z.1 = true)
       (combineViewPrefixDraw firstProtocol suffix (PrefixDraw.ofNodesView firstDraw)
         (fun v => PrefixDraw.ofNodesView (secondDraw v.path)))
@@ -699,7 +698,7 @@ def suffixState (tr₁ : OracleTranscript firstProtocol) :
 -- Disposition KC-135.
 /-- The appended verifier is knowledge sound from a suffix stated over its own statement. -/
 example :
-    OracleVerifier.rbrKnowledgeSoundnessOfNodes composed impl (fun
+    OracleVerifier.rbrKnowledgeSoundnessOfNodes composed (fun
     _ (_ : Nat) => False)
       (fun _ tr z (_ : OutWitness tr) => z.1 = true)
       ⟨combineDraw oracleRoles firstProtocol suffix firstDraw fun path => secondDraw path⟩
