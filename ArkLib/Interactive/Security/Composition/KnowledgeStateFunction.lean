@@ -925,7 +925,7 @@ theorem BoundedAt.append :
     intro a' next' pathPrefix ho history
     cases pathPrefix with
     | root =>
-      refine le_trans (measure_mono ?_) (h₁ a cont (.root _) ho ⟨⟩)
+      refine le_trans (prEvent_mono _ _ _ ?_) (h₁ a cont (.root _) ho ⟨⟩)
       rintro y ⟨wit, hbad, hgood⟩
       obtain ⟨w₁, he, hw₁⟩ := appendToFun_root (protocol₂ := fun path => protocol₂ ⟨roles.toFunB a
         y, path⟩)

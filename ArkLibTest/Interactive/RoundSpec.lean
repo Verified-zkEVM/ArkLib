@@ -148,8 +148,7 @@ private theorem rbr (world : StatefulOracle unifSpec []ₒ) [Nonempty world.Stat
   | down _ pathPrefix =>
     cases pathPrefix with
     | root =>
-      change 𝒟[id <$> ($ᵗ Fin 4 : ProbComp (Fin 4))]
-        (Set.ofPred fun _ : Fin 4 => ¬ False ∧ False) ≤ _
+      change Pr{let _ ← id <$> ($ᵗ Fin 4 : ProbComp (Fin 4))}[¬ False ∧ False] ≤ _
       simp
     | down _ pathPrefix =>
       cases pathPrefix with
@@ -157,15 +156,15 @@ private theorem rbr (world : StatefulOracle unifSpec []ₒ) [Nonempty world.Stat
       | down _ pathPrefix =>
         cases pathPrefix with
         | root =>
-          change 𝒟[id <$> ($ᵗ Fin 4 : ProbComp (Fin 4))] _ ≤ _
+          change Pr{let x ← id <$> ($ᵗ Fin 4 : ProbComp (Fin 4))}[_] ≤ _
           rw [LawfulFunctor.id_map]
           calc
-            _ ≤ 𝒟[($ᵗ Fin 4 : ProbComp (Fin 4))] {0} := by
-              apply MeasureTheory.measure_mono
+            _ ≤ Pr{let x ← ($ᵗ Fin 4 : ProbComp (Fin 4))}[x = 0] := by
+              apply prEvent_mono
               rintro x ⟨_, hx⟩
               exact hx
             _ = _ := by
-              rw [SampleableType.evalDist_uniformSample_singleton, Fintype.card_fin, one_div]
+              rw [SampleableType.prEvent_uniformSample_eq_singleton, Fintype.card_fin, one_div]
               rfl
         | down _ pathPrefix => cases pathPrefix
 

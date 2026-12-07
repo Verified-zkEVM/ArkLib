@@ -120,7 +120,7 @@ namespace Interactive
 
 open Interaction
 
-open PFunctor FreeM Interaction.TwoParty.Lens OracleComp MeasureTheory
+open PFunctor FreeM Interaction.TwoParty.Lens OracleComp
 open scoped ENNReal
 
 variable {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly0)
@@ -184,11 +184,10 @@ def rbrKnowledgeSoundness {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePo
     ∀ stmt, ∀ (a : P.A) (next : P.B a → FreeM P Unit)
       (pathPrefix : Cursor.Spine protocol (.liftBind a next)) (h : owner roles a = .receiver)
       (history : PartialTranscriptAt roles pathPrefix),
-      letI : MeasurableSpace (Move roles a) := ⊤
-      𝒟[prefixSampleAt roles draw pathPrefix h history] {challenge | ∃ wit,
+      Pr{let challenge ← prefixSampleAt roles draw pathPrefix h history}[∃ wit,
         ¬ F.toFun stmt pathPrefix history (F.extractStep stmt pathPrefix history challenge wit) ∧
         F.toFun stmt (pathPrefix.comp (.down (roles.toFunB a challenge) (.root _)))
-          (PartialTranscriptAt.snoc roles pathPrefix history challenge) wit} ≤
+          (PartialTranscriptAt.snoc roles pathPrefix history challenge) wit] ≤
         ε pathPrefix h history
 
 /-- `rbrKnowledgeSoundness` with a draw and an error that depend only on the challenge node,
@@ -498,7 +497,7 @@ theorem rbrKnowledgeSoundness_toPlain_iff {StmtIn : Type} {WitIn : StmtIn → Ty
       | challenge C =>
         dsimp only [prefixSampleAt]
         rw [← hDraw pathPrefix history, ← hError pathPrefix history]
-        refine le_trans (measure_mono ?_)
+        refine le_trans (prEvent_mono _ _ _ ?_)
           (hF stmt _ _ (prefixToPlain pathPrefix history).1 rfl
             (prefixToPlain pathPrefix history).2)
         rintro c ⟨wit, hnot, htrue⟩
@@ -580,7 +579,7 @@ theorem rbrKnowledgeSoundness_toPlain_iff {StmtIn : Type} {WitIn : StmtIn → Ty
         cases e
         dsimp only [prefixSampleAt]
         rw [hDraw pathPrefix history, hError pathPrefix history]
-        refine le_trans (measure_mono ?_) (hF stmt _ _ pathPrefix rfl history)
+        refine le_trans (prEvent_mono _ _ _ ?_) (hF stmt _ _ pathPrefix rfl history)
         rintro c ⟨wit, hnot, htrue⟩
         exact ⟨cast (congrArg (fun o => F.Witness stmt o.2.1 o.2.2)
             (prefixOfPlain_snoc_challenge pathPrefix history c)) wit,

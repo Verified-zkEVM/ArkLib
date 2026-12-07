@@ -345,12 +345,15 @@ theorem bounded : knowledge.LocallyBoundedOfNodes (uniformDraw rounds) (roundEps
           exact ⟨(0 : Nat), id, isZero⟩
       have hsample : sampleAt oracleRoles (uniformDraw rounds) firstChallenge rfl = ($ᵗ Fin 8) :=
         sampleAt_keySpine (Key.here (Salt := Unit) z m₁ ())
-      have eighth : (letI : MeasurableSpace (Move oracleRoles (OraclePos.challenge (Fin 8))) := ⊤
-          𝒟[sampleAt oracleRoles (uniformDraw rounds) firstChallenge rfl]
-            (knowledge.badChallenge firstChallenge ⟨⟨m₁, rfl⟩, ⟨⟩⟩ z)) = 1 / 8 := by
-        simp only
-        rw [hsample, hset]
-        exact uniform_zero_eight
+      have eighth :
+          Pr{let challenge ← sampleAt oracleRoles (uniformDraw rounds) firstChallenge rfl}[
+            challenge ∈ knowledge.badChallenge firstChallenge ⟨⟨m₁, rfl⟩, ⟨⟩⟩ z] = 1 / 8 := by
+        have hmem : ∀ c, c ∈ knowledge.badChallenge firstChallenge ⟨⟨m₁, rfl⟩, ⟨⟩⟩ z ↔
+            c = (0 : Fin 8) := fun c => by rw [hset]; rfl
+        rw [prEvent_congr _ _ _ hmem, hsample]
+        change Pr{let x ← ($ᵗ Fin 8 : ProbComp (Fin 8))}[x = (0 : Fin 8)] = 1 / 8
+        rw [SampleableType.prEvent_uniformSample_eq_singleton, Fintype.card_fin, one_div]
+        rfl
       exact eighth.le
     | down _ tail =>
       cases tail with
@@ -369,11 +372,14 @@ theorem bounded : knowledge.LocallyBoundedOfNodes (uniformDraw rounds) (roundEps
             sampleAt_keySpine (Key.later (Salt := Unit) (round := firstRound) m₁ ()
               (Key.here z m₂ ()))
           have sixteenth :
-              (letI : MeasurableSpace (Move oracleRoles (OraclePos.challenge (Fin 16))) := ⊤
-              𝒟[sampleAt oracleRoles (uniformDraw rounds) secondChallenge rfl]
-                (knowledge.badChallenge secondChallenge (lateMoves m₁ c₁ m₂) z)) ≤ 1 / 16 := by
-            rw [hsample, ← uniform_zero_sixteen]
-            exact MeasureTheory.measure_mono hsubset
+              Pr{let challenge ← sampleAt oracleRoles (uniformDraw rounds) secondChallenge rfl}[
+                challenge ∈ knowledge.badChallenge secondChallenge (lateMoves m₁ c₁ m₂) z] ≤
+                1 / 16 := by
+            refine (prEvent_mono _ _ (fun c => c = (0 : Fin 16)) fun c hc => hsubset hc).trans_eq
+              ?_
+            rw [hsample, SampleableType.prEvent_uniformSample_eq_singleton, Fintype.card_fin,
+              one_div]
+            rfl
           exact sixteenth
         | down _ tail => cases tail
 

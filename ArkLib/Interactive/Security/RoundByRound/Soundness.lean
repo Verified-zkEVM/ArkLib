@@ -77,7 +77,7 @@ namespace Interactive
 
 open Interaction
 
-open PFunctor FreeM Interaction.TwoParty.Lens OracleComp MeasureTheory
+open PFunctor FreeM Interaction.TwoParty.Lens OracleComp
 open scoped ENNReal
 
 variable {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly0)
@@ -117,10 +117,10 @@ def rbrSoundness {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly)
     ∀ (a : P.A) (next : P.B a → FreeM P Unit)
       (pathPrefix : Cursor.Spine protocol (.liftBind a next)) (h : owner roles a = .receiver)
       (history : PartialTranscriptAt roles pathPrefix),
-      letI : MeasurableSpace (Move roles a) := ⊤
-      𝒟[sampleAt roles draw pathPrefix h] {challenge | ¬ F.toFun pathPrefix history stmt ∧
+      Pr{let challenge ← sampleAt roles draw pathPrefix h}[
+        ¬ F.toFun pathPrefix history stmt ∧
         F.toFun (pathPrefix.comp (.down (roles.toFunB a challenge) (.root _)))
-          (PartialTranscriptAt.snoc roles pathPrefix history challenge) stmt} ≤
+          (PartialTranscriptAt.snoc roles pathPrefix history challenge) stmt] ≤
         ε (spineChallenge roles pathPrefix h)
 
 /-- Round-by-round soundness of a plain verifier: `Interactive.rbrSoundness` for `plainRoles`, with
@@ -180,8 +180,8 @@ theorem OracleProtocol.rbrSoundness_toPlain_iff {StmtIn : Type} (protocol : Orac
           (prefixToPlain pathPrefix history).2
         rw [← sampleAt_prefixToPlain draw pathPrefix history rfl hreceiver,
           ← erase_spineChallenge_prefixToPlain pathPrefix history rfl hreceiver]
-        refine le_of_eq_of_le (congrArg _ (Set.ext fun challenge => ?_)) bound
-        simp only [Set.mem_ofPred_eq]
+        refine le_of_eq_of_le (prEvent_congr _ _ _ fun challenge => ?_) bound
+        dsimp only
         rw [prefixToPlain_snoc_challenge]
         exact Iff.rfl
       | message X => cases hreceiver
@@ -241,7 +241,7 @@ theorem OracleProtocol.rbrSoundness_toPlain_iff {StmtIn : Type} (protocol : Orac
       | challenge C =>
         cases e
         rw [sampleAt_prefixToPlain draw pathPrefix history _ rfl]
-        refine le_of_eq_of_le (congrArg _ (Set.ext fun challenge => ?_))
+        refine le_of_eq_of_le (prEvent_congr _ _ _ fun challenge => ?_)
           ((hF stmt hstmt _ _ pathPrefix rfl history).trans_eq
             (congrArg ε (erase_spineChallenge_prefixToPlain pathPrefix history _ rfl).symm))
         have step := congrArg (fun rest => F.toFun (prefixOfPlain protocol rest.1 rest.2).2.1

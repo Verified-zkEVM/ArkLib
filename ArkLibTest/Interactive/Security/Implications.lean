@@ -143,10 +143,9 @@ example {P : PFunctor.{1, 0}} (roles : PFunctor.Lens P rolePoly) {protocol : Fre
     (hF : ∀ (a : P.A) (next : P.B a → FreeM P PUnit)
       (pathPrefix : Cursor.Spine protocol (.liftBind a next)) (h : owner roles a = .receiver)
       (history : PartialTranscriptAt roles pathPrefix),
-      letI : MeasurableSpace (Move roles a) := ⊤
-      𝒟[sampleAt roles draw pathPrefix h] {x | ¬ F.toFun pathPrefix history stmt ∧
+      Pr{let x ← sampleAt roles draw pathPrefix h}[¬ F.toFun pathPrefix history stmt ∧
         F.toFun (pathPrefix.comp (.down (roles.toFunB a x) (.root _)))
-          (PartialTranscriptAt.snoc roles pathPrefix history x) stmt} ≤ ε (spineChallenge roles
+          (PartialTranscriptAt.snoc roles pathPrefix history x) stmt] ≤ ε (spineChallenge roles
             pathPrefix h))
     {α : Type} (author : OptionT ProbComp α) (select : α → ReceiverPrefix roles protocol) (e : ℝ≥0∞)
     (hselect : ∀ y, ε (select y).node ≤ e) :
@@ -167,10 +166,9 @@ example {P : PFunctor.{1, 0}} (roles : PFunctor.Lens P rolePoly) {protocol : Fre
     (hF : ∀ (a : P.A) (next : P.B a → FreeM P PUnit)
       (pathPrefix : Cursor.Spine protocol (.liftBind a next)) (h : owner roles a = .receiver)
       (history : PartialTranscriptAt roles pathPrefix),
-      letI : MeasurableSpace (Move roles a) := ⊤
-      𝒟[sampleAt roles draw pathPrefix h] {x | ¬ F.toFun pathPrefix history stmt ∧
+      Pr{let x ← sampleAt roles draw pathPrefix h}[¬ F.toFun pathPrefix history stmt ∧
         F.toFun (pathPrefix.comp (.down (roles.toFunB a x) (.root _)))
-          (PartialTranscriptAt.snoc roles pathPrefix history x) stmt} ≤ ε (spineChallenge roles
+          (PartialTranscriptAt.snoc roles pathPrefix history x) stmt] ≤ ε (spineChallenge roles
             pathPrefix h))
     {a : P.A} {next : P.B a → FreeM P PUnit} (pathPrefix : Cursor.Spine protocol (.liftBind a next))
     (h : owner roles a = .receiver) {α : Type} (author : ProbComp α)
@@ -219,10 +217,9 @@ example
     (hlocal : ∀ (a : PlainPos) (next : PlainPoly.B a → Protocol)
       (pathPrefix : Cursor.Spine branchy (.liftBind a next)) (h : owner plainRoles a = .receiver)
       (history : PartialTranscriptAt plainRoles pathPrefix),
-      letI : MeasurableSpace (Move plainRoles a) := ⊤
-      𝒟[sampleAt plainRoles draw pathPrefix h] {x | ¬ G pathPrefix history ∧
+      Pr{let x ← sampleAt plainRoles draw pathPrefix h}[¬ G pathPrefix history ∧
         G (pathPrefix.comp (.down (plainRoles.toFunB a x) (.root _)))
-          (PartialTranscriptAt.snoc plainRoles pathPrefix history x)} ≤ ε (spineChallenge
+          (PartialTranscriptAt.snoc plainRoles pathPrefix history x)] ≤ ε (spineChallenge
             plainRoles pathPrefix h))
     (author : OptionT ProbComp Bool) (e : ℝ≥0∞) (htrue : ε (afterBit true).node ≤ e)
     (hfalse : ε (afterBit false).node ≤ e) :
@@ -453,28 +450,32 @@ theorem two_rbrSoundness :
   intro stmt _ a next pathPrefix h history
   cases pathPrefix with
   | root =>
-    change 𝒟[id <$> ($ᵗ Fin 4 : ProbComp (Fin 4))] _ ≤ _
-    rw [LawfulFunctor.id_map, ← uniform_zero]
-    refine measure_mono fun x hx => ?_
-    obtain ⟨hstmt, hx⟩ := hx
-    change ¬ stmt = true at hstmt
-    change (stmt || isZero x) = true at hx
-    cases stmt
-    · simpa [isZero] using hx
-    · exact absurd rfl hstmt
+    change Pr{let x ← id <$> ($ᵗ Fin 4 : ProbComp (Fin 4))}[_] ≤ _
+    rw [LawfulFunctor.id_map]
+    refine le_trans (prEvent_mono _ _ (fun x => x = 0) fun x hx => ?_) ?_
+    · obtain ⟨hstmt, hx⟩ := hx
+      change ¬ stmt = true at hstmt
+      change (stmt || isZero x) = true at hx
+      cases stmt
+      · simpa [isZero] using hx
+      · exact absurd rfl hstmt
+    · rw [SampleableType.prEvent_uniformSample_eq_singleton, Fintype.card_fin, one_div]
+      rfl
   | down b tail =>
     cases tail with
     | root =>
-      change 𝒟[id <$> ($ᵗ Fin 4 : ProbComp (Fin 4))] _ ≤ _
-      rw [LawfulFunctor.id_map, ← uniform_zero]
-      refine measure_mono fun y hy => ?_
-      obtain ⟨hprev, hy⟩ := hy
-      rcases history with ⟨⟨x, _⟩, ⟨⟩⟩
-      change ¬ (stmt || isZero x) = true at hprev
-      change (stmt || isZero x || isZero y) = true at hy
-      simp only [Bool.or_eq_true, not_or, Bool.not_eq_true] at hprev
-      simp only [hprev.1, hprev.2, Bool.or_false, Bool.false_or] at hy
-      simpa [isZero] using hy
+      change Pr{let y ← id <$> ($ᵗ Fin 4 : ProbComp (Fin 4))}[_] ≤ _
+      rw [LawfulFunctor.id_map]
+      refine le_trans (prEvent_mono _ _ (fun y => y = 0) fun y hy => ?_) ?_
+      · obtain ⟨hprev, hy⟩ := hy
+        rcases history with ⟨⟨x, _⟩, ⟨⟩⟩
+        change ¬ (stmt || isZero x) = true at hprev
+        change (stmt || isZero x || isZero y) = true at hy
+        simp only [Bool.or_eq_true, not_or, Bool.not_eq_true] at hprev
+        simp only [hprev.1, hprev.2, Bool.or_false, Bool.false_or] at hy
+        simpa [isZero] using hy
+      · rw [SampleableType.prEvent_uniformSample_eq_singleton, Fintype.card_fin, one_div]
+        rfl
     | down _ tail => cases tail
 
 /-- Every path of the two-challenge protocol meets at most two challenge nodes. -/
