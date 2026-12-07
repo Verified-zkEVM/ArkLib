@@ -62,7 +62,10 @@ home_page/            site assets and assembled website root
   soundness, and `Composition/` holds the composition theorems for soundness and round-by-round
   knowledge soundness. `Security/Agreement.lean` transfers runs, logged runs and every security
   notion between two oracle verifiers whose decisions and output maps agree, and along an
-  equality of protocol trees. `Legacy/` embeds legacy protocol specifications
+  equality of protocol trees. `Choreo/` holds oracle scopes, slots, handles, verifier computations,
+  and `Choreo.Mode` (`Context.lean`), step-by-step choreographies with `verifier`,
+  `oracleVerifier`, and `oracleAccepts` (`Basic.lean`), prover and reduction projections with
+  joint execution (`Projection.lean`), and oracle-bundle erasure (`Erase.lean`). `Legacy/` embeds legacy protocol specifications
   ([legacy embedding](../design/interaction-layer/legacy-embedding.md)), including the oracle
   tree of appended specifications (`Legacy/OracleAppend.lean`) and pure challenge slots
   (`Legacy/PureSlots.lean`). Its acceptance tests live in `ArkLibTest/Interactive/`.
@@ -1203,5 +1206,7 @@ the generated `ArkLib.lean` umbrella and production modules must not import them
 `ArkLibTest/Interactive/` holds the rebuilt core's tests: `Plain.lean` (shapes, recorded
 challenges and the public-coin sampler), `Oracle.lean` (query-only decisions and output
 oracles), `Composition.lean` (routed composed oracle queries), `Security.lean`
-(classical-model and round-by-round security) and `Security/RoundByRoundTree.lean`
-(step-by-step inductive round-by-round soundness proofs via `RBRSoundnessTree`).
+(classical-model and round-by-round security), `Security/RoundByRoundTree.lean`
+(step-by-step inductive round-by-round soundness proofs via `RBRSoundnessTree`), and
+`Choreo/Basic.lean` (choreographic projection, joint execution, erasure, transport, and
+completeness tests).

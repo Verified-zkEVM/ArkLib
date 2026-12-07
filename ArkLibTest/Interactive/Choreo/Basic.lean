@@ -1,0 +1,630 @@
+/-
+Copyright (c) 2026 ArkLib Contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Quang Dao
+-/
+
+import ArkLib.Interactive.Choreo.Erase
+import ArkLib.Interactive.Security.Completeness
+import Mathlib.Data.ZMod.Basic
+
+/-!
+# Acceptance tests for `Choreo`
+
+1. Plain-mode `PlainChoreo` test: `#guard_msgs` execution, `Choreo.verifier`, `Choreo.reduction`,
+   and unconditional plain endpoint projection (`Choreo.reduction_run_eq_jointRun`).
+2. Oracle-mode Sumcheck (`sumcheckRoundScript`): `#guard_msgs` tests over `ZMod 17` and
+   `OracleReduction.completeness` (`ε = 0`) via `Choreo.oracleReduction_runOutcome_eq_jointRun`.
+3. Virtual oracle `linComb` and `batchedFriBatchScript` with `#guard_msgs` check over `ZMod 17`.
+4. `Choreo.erase` commutation checks (both theorem-level and `#guard_msgs` over `ZMod 17`).
+5. Universe, smart-constructor, `mapBundle` transport, `oracleAccepts`, and deterministic `#eval`
+   execution checks.
+6. Axiom-cleanliness guards (`Lean.collectAxioms`).
+-/
+
+open Interactive Choreo Interaction PFunctor FreeM Interaction.TwoParty.Lens OracleComp
+open scoped ENNReal
+
+namespace Choreo.BasicTests
+
+/-! ### 1. Plain-mode `PlainChoreo` test -/
+
+section PlainTest
+
+/-- Simple 1-round plain protocol: prover sends `a : R`, verifier sends challenge `c : R`,
+verifier checks `a + 1 = stmt` and outputs `a * c`. -/
+def plainMulProto (R : Type) : Protocol :=
+  Protocol.message R fun _ => Protocol.challenge R Protocol.done
+
+/-- Plain choreography checking `a + 1 = stmt` and returning `a * c`. -/
+def plainMulChoreo {R : Type} [Add R] [Mul R] [One R] [DecidableEq R] (stmt : R) :
+    PlainChoreo R Unit R (plainMulProto R) :=
+  .plainSendDet R (fun wit => ⟨wit, ()⟩) fun a =>
+  .challenge R fun c =>
+  .guard "witness_plus_one" (decide (a + 1 = stmt)) <|
+  .plainDone (a * c)
+
+-- Accepting plain transcript over `ZMod 17`: `stmt = 5`, `wit = 4`, `c = 3` -> `4 * 3 = 12`.
+/-- info: true -/
+#guard_msgs in
+#eval
+  let tr : Transcript (plainMulProto (ZMod 17)) := ⟨(4 : ZMod 17), ⟨(3 : ZMod 17), ⟨⟩⟩⟩
+  let ev := (plainMulChoreo (5 : ZMod 17)).eval () tr
+  ev.1.all VerifierCheck.holds && (ev.2.1 == (12 : ZMod 17))
+
+-- Rejecting plain transcript over `ZMod 17`: `stmt = 5`, `wit = 6` -> check fails.
+/-- info: true -/
+#guard_msgs in
+#eval
+  let tr : Transcript (plainMulProto (ZMod 17)) := ⟨(6 : ZMod 17), ⟨(3 : ZMod 17), ⟨⟩⟩⟩
+  let ev := (plainMulChoreo (5 : ZMod 17)).eval () tr
+  ev.1 == [⟨"witness_plus_one", false⟩]
+
+/-- Unconditional plain-mode endpoint projection example for `plainMulChoreo`. -/
+theorem plainMul_run_eq {R : Type} [Add R] [Mul R] [One R] [DecidableEq R] (stmt wit : R) :
+    (Interactive.Choreo.reduction (plainMulChoreo (R := R))).run stmt wit =
+      Interactive.Choreo.plainJointRun (plainMulChoreo (R := R)) stmt wit :=
+  Interactive.Choreo.reduction_run_eq_jointRun (plainMulChoreo (R := R)) stmt wit
+
+end PlainTest
+
+/-! ### 2. Oracle-mode Sumcheck over `ZMod 17` + Perfect Completeness -/
+
+section OracleSumcheck
+
+/-- Concrete multivariate evaluation oracle on `Fin n → R`. -/
+structure EvalFn (R : Type) (n : ℕ) where
+  eval : (Fin n → R) → R
+
+instance (R : Type) (n : ℕ) : OracleInterface (EvalFn R n) where
+  Query := Fin n → R
+  spec := fun _ => R
+  answer f pt := f.eval pt
+
+/-- Oracle slot for a multivariate polynomial evaluation oracle. -/
+def mvSlot (R : Type) (n : ℕ) : OracleSlot where
+  X := EvalFn R n
+  I := inferInstance
+
+/-- Abstract univariate evaluation carrier over `R`. -/
+structure UnivCarrier (R : Type) : Type 1 where
+  U : Type
+  evalAt : U → R → R
+
+@[reducible]
+def UnivCarrier.toInterface {R : Type} (C : UnivCarrier R) : OracleInterface C.U where
+  Query := R
+  spec := fun _ => R
+  answer u r := C.evalAt u r
+
+/-- Computable univariate polynomial carrier as a coefficient vector. -/
+structure PolyVec (R : Type) (deg : ℕ) where
+  coeffs : Fin (deg + 1) → R
+
+/-- Evaluate a `PolyVec` at a point `x : R`. -/
+def PolyVec.eval {R : Type} [CommSemiring R] {deg : ℕ} (p : PolyVec R deg) (x : R) : R :=
+  ∑ i : Fin (deg + 1), p.coeffs i * x ^ (i : ℕ)
+
+@[reducible]
+def polyVecCarrier (R : Type) [CommSemiring R] (deg : ℕ) : UnivCarrier R where
+  U := PolyVec R deg
+  evalAt := PolyVec.eval
+
+/-- Degree-1 computable polynomial `c0 + (c1 - c0) * X`. -/
+def PolyVec.linear {R : Type} [CommRing R] (c0 c1 : R) : PolyVec R 1 where
+  coeffs := ![c0, c1 - c0]
+
+@[simp] theorem PolyVec.linear_eval_zero {R : Type} [CommRing R] (c0 c1 : R) :
+    (PolyVec.linear c0 c1).eval 0 = c0 := by
+  simp [PolyVec.eval, PolyVec.linear, Fin.sum_univ_two]
+
+@[simp] theorem PolyVec.linear_eval_one {R : Type} [CommRing R] (c0 c1 : R) :
+    (PolyVec.linear c0 c1).eval 1 = c1 := by
+  simp [PolyVec.eval, PolyVec.linear, Fin.sum_univ_two]
+
+/-- Carrier-generic 1-round oracle Sumcheck choreography. -/
+def sumcheckRoundScript {R : Type} [CommRing R] [DecidableEq R]
+    (C : UnivCarrier R) (n : ℕ) (roundFn : EvalFn R n → List R → C.U)
+    (h_f : OracleHandle (.base (mvSlot R n).bundle) (mvSlot R n))
+    (stmt : R × List R) :
+    Interactive.Choreo .oracle (.base (mvSlot R n).bundle) (mvSlot R n).bundle Unit Unit
+      (R × List R)
+      (OracleProtocol.oracle C.U C.toInterface
+        (OracleProtocol.challenge R OracleProtocol.done)) :=
+  .sendOracleInterface C.U C.toInterface (fun () f => pure (roundFn f stmt.2, ())) fun h_g =>
+  .challenge R fun r =>
+  .finish h_f.weaken do
+    let v0 ← VerifierComp.ask h_g 0
+    let v1 ← VerifierComp.ask h_g 1
+    VerifierComp.check "sum_eq_claim" (decide (v0 + v1 = stmt.1))
+    let vr ← VerifierComp.ask h_g r
+    pure (vr, stmt.2 ++ [r])
+
+private def testF : EvalFn (ZMod 17) 1 := ⟨fun x => 3 + 5 * x 0⟩
+private def testRoundFn (f : EvalFn (ZMod 17) 1) (_ : List (ZMod 17)) : PolyVec (ZMod 17) 1 :=
+  PolyVec.linear (f.eval ![0]) (f.eval ![1])
+
+-- Accepting `ZMod 17` Sumcheck round: `f(0) = 3`, `f(1) = 8`, sum = `11`, `g(4) = 6`.
+/-- info: true -/
+#guard_msgs in
+#eval
+  let ev := (sumcheckRoundScript (polyVecCarrier (ZMod 17) 1)
+    1 testRoundFn (OracleMap.id _) (11, [])).eval
+    testF ⟨testRoundFn testF [], ⟨(4 : ZMod 17), ⟨⟩⟩⟩
+  ev.1.all VerifierCheck.holds && (ev.2.1.1 == (6 : ZMod 17)) && (ev.2.1.2 == [4])
+
+-- Rejecting `ZMod 17` Sumcheck round (`12` instead of `11`):
+/-- info: true -/
+#guard_msgs in
+#eval
+  let ev := (sumcheckRoundScript (polyVecCarrier (ZMod 17) 1)
+    1 testRoundFn (OracleMap.id _) (12, [])).eval
+    testF ⟨testRoundFn testF [], ⟨(4 : ZMod 17), ⟨⟩⟩⟩
+  ev.1 == [⟨"sum_eq_claim", false⟩]
+
+/-- Input relation for 1-round multilinear Sumcheck: `f` is linear and sums to `stmt.1`. -/
+def mlInRel (R : Type) [CommRing R] :
+    Set (((R × List R) × (mvSlot R 1).bundle.Data) × Unit) :=
+  {p | p.1.1.2 = [] ∧ p.1.2.eval ![0] + p.1.2.eval ![1] = p.1.1.1 ∧
+    ∀ r : R, p.1.2.eval ![r] = (PolyVec.linear (p.1.2.eval ![0]) (p.1.2.eval ![1])).eval r}
+
+/-- Output relation for 1-round multilinear Sumcheck: `f(r)` matches the reduced claim. -/
+def mlOutRel (R : Type) [CommRing R] :
+    Set (OracleVerifier.Output (R × List R) (mvSlot R 1).bundle × Unit) :=
+  {p | ∃ r : R, p.1.1.2 = [r] ∧ p.1.2.eval ![r] = p.1.1.1}
+
+/-- Perfect completeness (`ε = 0`) for 1-round oracle Sumcheck proved via
+`Choreo.oracleReduction_runOutcome_eq_jointRun`. -/
+theorem sumcheckRound_perfectCompleteness {R : Type} [CommRing R] [DecidableEq R]
+    (draw : QueryImpl (challengeSpec oracleRoles
+      (OracleProtocol.oracle (PolyVec R 1) (polyVecCarrier R 1).toInterface
+        (OracleProtocol.challenge R OracleProtocol.done))) ProbComp)
+    (hdraw_lossless : ∀ c,
+      letI : MeasurableSpace (challengeSpec oracleRoles _ c) := ⊤
+      𝒟[draw c] Set.univ = 1) :
+    let roundFn : EvalFn R 1 → List R → PolyVec R 1 :=
+      fun f _ => PolyVec.linear (f.eval ![0]) (f.eval ![1])
+    let red := Interactive.Choreo.oracleReduction
+      (sumcheckRoundScript (polyVecCarrier R 1) 1 roundFn (OracleMap.id _))
+    red.completeness (StatefulOracle.ofStateless draw) (mlInRel R) (mlOutRel R) 0 := by
+  intro roundFn red ⟨stmt, f⟩ ⟨⟩ hrel
+  rcases hrel with ⟨hempty, hsum, hml⟩
+  dsimp only at hempty hsum hml
+  rw [tsub_zero]
+  have hproj : red.runOutcome stmt f () =
+      Interactive.Choreo.jointRun
+        (sumcheckRoundScript (polyVecCarrier R 1) 1 roundFn (OracleMap.id _))
+        stmt f () :=
+    Interactive.Choreo.oracleReduction_runOutcome_eq_jointRun _ stmt f ()
+  dsimp only [OracleReduction.completeness, completeness]
+  rw [hproj]
+  let proto := OracleProtocol.oracle (PolyVec R 1) (polyVecCarrier R 1).toInterface
+    (OracleProtocol.challenge R OracleProtocol.done)
+  let mkOut (r : R) :
+      Outcome oracleRoles proto
+        (fun _ => OracleVerifier.Output (R × List R) (mvSlot R 1).bundle × Unit)
+        (OracleVerifier.Output (R × List R) (mvSlot R 1).bundle) :=
+    ⟨⟨roundFn f stmt.2, ⟨r, ⟨⟩⟩⟩,
+      ((((roundFn f stmt.2).eval r, stmt.2 ++ [r]), f), ()),
+      some (((roundFn f stmt.2).eval r, stmt.2 ++ [r]), f)⟩
+  have hjoint :
+      Interactive.Choreo.jointRun
+        (sumcheckRoundScript (polyVecCarrier R 1) 1 roundFn (OracleMap.id _))
+        stmt f () =
+      (do
+        let r : R ← liftM ((unifSpec + challengeSpec oracleRoles proto).query
+            (.inr ⟨.inr ⟨⟨⟩, .inl ⟨⟩⟩, rfl⟩))
+        pure (mkOut r)) := by
+    simp only [Interactive.Choreo.jointRun, Interactive.Choreo.jointRunAux, sumcheckRoundScript,
+      Interactive.Choreo.liftUnif, Interactive.Choreo.liftChalOracle,
+      Interactive.Choreo.liftChalChallenge, Interactive.Choreo.drawRootChal,
+      VerifierComp.eval_monadBind, VerifierComp.eval_ask, VerifierComp.eval_check,
+      VerifierComp.eval_monadPure, PrefixOf.map, OracleMap.id, OracleMap.snd, OracleMap.fst,
+      OracleMap.comp, Function.comp_apply, polyVecCarrier, UnivCarrier.toInterface,
+      OracleInterface.answer, simulateQ_pure, simulateQ_bind, LawfulMonad.pure_bind,
+      List.nil_append, List.cons_append, List.all_cons, List.all_nil, Bool.and_true,
+      Bool.true_and, roundFn, PolyVec.linear_eval_zero, PolyVec.linear_eval_one, hsum,
+      decide_true, ↓reduceIte, proto, mkOut]
+    rfl
+  rw [hjoint]
+  let chalNode : ChallengeNode oracleRoles proto := ⟨.inr ⟨⟨⟩, .inl ⟨⟩⟩, rfl⟩
+  let drawR : ProbComp R := draw chalNode
+  have hprob :
+      (StatefulOracle.ofStateless draw).experiment
+        (do
+          let r : R ← liftM ((unifSpec + challengeSpec oracleRoles proto).query
+              (.inr chalNode))
+          pure (mkOut r)) =
+      mkOut <$> drawR := by
+    rw [experiment_ofStateless, ← LawfulMonad.bind_pure_comp, simulateQ_bind]
+    simp only [simulateQ_pure]
+    congr 1
+    erw [simulateQ_query]
+    exact LawfulFunctor.id_map _
+  rw [hprob]
+  have hall : ∀ r : R, OutputJudgement.ofPair.honest (mlOutRel R) (mkOut r) := by
+    intro r
+    rw [OutputJudgement.ofPair_honest_iff]
+    exact ⟨_, rfl, rfl, r, by simp [hempty], by dsimp only [roundFn, mkOut]; exact hml r⟩
+  let _ : MeasurableSpace (Outcome oracleRoles proto
+    (fun _ => OracleVerifier.Output (R × List R) (mvSlot R 1).bundle × Unit)
+    (OracleVerifier.Output (R × List R) (mvSlot R 1).bundle)) := ⊤
+  let _ : MeasurableSpace R := ⊤
+  have hmeas :
+      𝒟[mkOut <$> drawR] {obs | OutputJudgement.ofPair.honest (mlOutRel R) obs} = 1 := by
+    rw [evalDist_map_of_discrete, MeasureTheory.Measure.map_apply Measurable.of_discrete
+      MeasurableSet.of_discrete]
+    have hpre : mkOut ⁻¹' {obs | OutputJudgement.ofPair.honest (mlOutRel R) obs} = Set.univ := by
+      ext r
+      simp [hall r]
+    rw [hpre]
+    exact hdraw_lossless chalNode
+  exact le_of_eq hmeas.symm
+
+end OracleSumcheck
+
+/-! ### 3. Virtual Oracle (`linComb` / Batched FRI) -/
+
+section VirtualOracle
+
+/-- A word on domain `D` over field `F` with evaluation queries. -/
+structure Word (D F : Type) where
+  eval : D → F
+
+@[reducible]
+instance (D F : Type) : OracleInterface (Word D F) where
+  Query := D
+  spec := fun _ => F
+  answer w x := w.eval x
+
+@[reducible]
+def wordSlot (D F : Type) : OracleSlot where
+  X := Word D F
+  I := inferInstance
+
+/-- Sum `m` oracle-computed ring values sequentially. -/
+def sumComp {ι : Type} {spec : OracleSpec.{0, 0} ι} {F : Type} [CommSemiring F] :
+    (m : ℕ) → (Fin m → OracleComp spec F) → OracleComp spec F
+  | 0, _ => pure 0
+  | m + 1, fs => do
+      let v ← fs 0
+      let rest ← sumComp m (fun i => fs i.succ)
+      pure (v + rest)
+
+/-- Interpreting `sumComp` produces the finite sum of the interpreted components. -/
+theorem simulateQ_sumComp {ι : Type} {spec : OracleSpec.{0, 0} ι} {F : Type} [CommSemiring F]
+    (impl : QueryImpl spec Id) :
+    ∀ (m : ℕ) (fs : Fin m → OracleComp spec F),
+    Id.run (simulateQ impl (sumComp m fs)) = ∑ i : Fin m, Id.run (simulateQ impl (fs i))
+  | 0, _ => rfl
+  | m + 1, fs => by
+      simp only [sumComp, simulateQ_bind, simulateQ_pure, Fin.sum_univ_succ,
+        ← simulateQ_sumComp impl m]
+      rfl
+
+/-- Virtual oracle for linear combination `∑ i, γ ^ (i : ℕ) * w_i` over named handles. -/
+def linComb {D F : Type} [CommSemiring F] {k : ℕ} {c : OracleScope}
+    (γ : F) (hs : Fin k → OracleHandle c (wordSlot D F)) :
+    OracleHandle c (wordSlot D F) where
+  f data := ⟨fun x => ∑ i : Fin k, γ ^ (i : ℕ) * ((hs i).f data).eval x⟩
+  impl := ⟨fun (x : D) =>
+    sumComp k fun i => (fun (v : F) => γ ^ (i : ℕ) * v) <$> ((hs i).impl x : OracleComp _ F)⟩
+  law data x := by
+    change Id.run (simulateQ (c.bundle.answer data)
+      (sumComp k fun i => (fun (v : F) => γ ^ (i : ℕ) * v) <$> ((hs i).impl x : OracleComp _ F))) =
+      _
+    rw [simulateQ_sumComp]
+    refine Finset.sum_congr rfl fun i _ => ?_
+    rw [simulateQ_map]
+    exact congrArg (fun v : F => γ ^ (i : ℕ) * v) ((hs i).law data x)
+
+/-- Batched FRI batching stage drawing `γ : F` and outputting the virtual linear combination
+`linComb γ hs`. -/
+def batchedFriBatchScript {D F : Type} [CommSemiring F] (k : ℕ) :
+    Unit →
+    Interactive.Choreo .oracle
+      (.base (OracleBundle.indexed fun (_ : Fin k) => (wordSlot D F).bundle))
+      (wordSlot D F).bundle Unit Unit F (OracleProtocol.challenge F OracleProtocol.done) :=
+  fun () =>
+    let hs : Fin k → OracleHandle (.base _) (wordSlot D F) :=
+      fun i => OracleMap.component (fun _ => (wordSlot D F).bundle) i
+    .challenge F fun γ =>
+    .done γ (linComb γ hs)
+
+private def word0 : Word (ZMod 17) (ZMod 17) := ⟨fun x => 2 + x⟩
+private def word1 : Word (ZMod 17) (ZMod 17) := ⟨fun x => 3 + 4 * x⟩
+private def friInData :
+    (OracleBundle.indexed fun (_ : Fin 2) => (wordSlot (ZMod 17) (ZMod 17)).bundle).Data :=
+  fun i => if i = 0 then word0 else word1
+
+-- `γ = 5`, `x = 2`: `w₀(2) + 5 * w₁(2) = 4 + 5 * 11 = 59 ≡ 8 (mod 17)`.
+/-- info: true -/
+#guard_msgs in
+#eval
+  let p := OracleProtocol.challenge (ZMod 17) OracleProtocol.done
+  let tr : OracleTranscript p := ⟨(5 : ZMod 17), ⟨⟩⟩
+  let v : ViewTranscript p := ⟨(5 : ZMod 17), ⟨⟩⟩
+  let ev := (batchedFriBatchScript (D := ZMod 17) (F := ZMod 17) 2 ()).eval friInData tr
+  let B := OracleBundle.indexed fun (_ : Fin 2) => (wordSlot (ZMod 17) (ZMod 17)).bundle
+  let qAns : ZMod 17 := Id.run (simulateQ ((pathBundle B p v.path).answer (friInData, ()))
+    (((Interactive.Choreo.oracleVerifier
+      (batchedFriBatchScript (D := ZMod 17) (F := ZMod 17) 2)).outputMap
+      () v).impl (2 : ZMod 17)))
+  ev.1.isEmpty && (ev.2.1 == (5 : ZMod 17)) && (ev.2.2.eval 2 == (8 : ZMod 17)) &&
+    (qAns == (8 : ZMod 17))
+
+end VirtualOracle
+
+/-! ### 4. `Choreo.erase` commutation checks -/
+
+section EraseCheck
+
+/-- Verifier erasure commutation instantiated on `sumcheckRoundScript`. -/
+theorem sumcheckRound_erase_verifier_eq {R : Type} [CommRing R] [DecidableEq R]
+    (C : UnivCarrier R) (n : ℕ) (roundFn : EvalFn R n → List R → C.U) :
+    (Interactive.Choreo.oracleVerifier
+        (sumcheckRoundScript C n roundFn (OracleMap.id _))).toPlain =
+      Interactive.Choreo.verifier
+        (Interactive.Choreo.erase (sumcheckRoundScript C n roundFn (OracleMap.id _))) :=
+  Interactive.Choreo.toPlain_oracleVerifier_eq_verifier_erase _
+
+/-- Prover erasure commutation instantiated on `sumcheckRoundScript`. -/
+theorem sumcheckRound_erase_prover_eq {R : Type} [CommRing R] [DecidableEq R]
+    (C : UnivCarrier R) (n : ℕ) (roundFn : EvalFn R n → List R → C.U)
+    (stmt : R × List R) (inData : (mvSlot R n).bundle.Data) :
+    Interactive.Choreo.prover
+        (Interactive.Choreo.erase (sumcheckRoundScript C n roundFn (OracleMap.id _)))
+        (stmt, inData) () =
+      OracleProtocol.classicalProverToPlain _
+        (Interactive.Choreo.oracleProver
+          (sumcheckRoundScript C n roundFn (OracleMap.id _)) stmt inData ()) :=
+  Interactive.Choreo.prover_erase _ stmt inData ()
+
+-- Executable `#guard_msgs` comparing `(oracleVerifier s).toPlain` with `verifier (erase s)`:
+/-- info: true -/
+#guard_msgs in
+#eval
+  let s := sumcheckRoundScript (polyVecCarrier (ZMod 17) 1) 1 testRoundFn (OracleMap.id _)
+  let tr : Transcript (OracleProtocol.oracle (PolyVec (ZMod 17) 1)
+      (polyVecCarrier (ZMod 17) 1).toInterface
+      (OracleProtocol.challenge (ZMod 17) OracleProtocol.done)).toPlain :=
+    ⟨testRoundFn testF [], ⟨(4 : ZMod 17), ⟨⟩⟩⟩
+  let v1 := (Interactive.Choreo.oracleVerifier s).toPlain.verify ((11, []), testF) tr
+  let v2 := (Interactive.Choreo.verifier (Interactive.Choreo.erase s)).verify ((11, []), testF) tr
+  let vBad1 := (Interactive.Choreo.oracleVerifier s).toPlain.verify ((12, []), testF) tr
+  let vBad2 :=
+    (Interactive.Choreo.verifier (Interactive.Choreo.erase s)).verify ((12, []), testF) tr
+  let proj (r : Option ((ZMod 17 × List (ZMod 17)) × EvalFn (ZMod 17) 1)) :=
+    r.map fun o => (o.1, o.2.eval ![0], o.2.eval ![1])
+  let r1 := proj (Id.run (simulateQ QueryImpl.empty v1.run))
+  let r2 := proj (Id.run (simulateQ QueryImpl.empty v2.run))
+  let rBad1 := proj (Id.run (simulateQ QueryImpl.empty vBad1.run))
+  let rBad2 := proj (Id.run (simulateQ QueryImpl.empty vBad2.run))
+  (r1 == r2) && (rBad1 == rBad2) &&
+    (r1 == some ((6, [4]), testF.eval ![0], testF.eval ![1])) && (rBad1 == none)
+
+end EraseCheck
+
+/-! ### 5. Universe, smart-constructor, transport, and execution checks -/
+
+section CoverageTests
+
+example : Interactive.Choreo.Mode.Tree .plain = Protocol := rfl
+example : Interactive.Choreo.Mode.Tree .oracle = OracleProtocol := rfl
+
+example (c : OracleScope) (α : Type) : Type 1 := VerifierComp c α
+example (m : Interactive.Choreo.Mode) (c : OracleScope) (Out : OracleBundle)
+    (P Q StmtOut : Type) (p : m.Tree) : Type 1 :=
+  Interactive.Choreo m c Out P Q StmtOut p
+example (P Q StmtOut : Type) (p : Protocol) : Type 1 :=
+  Interactive.PlainChoreo P Q StmtOut p
+
+/-- Indexed bundle pairing `mvSlot (ZMod 17) 1` at index `0` with `OracleBundle.empty` at `1`. -/
+@[reducible] def pairBundle : Fin 2 → OracleBundle
+  | 0 => (mvSlot (ZMod 17) 1).bundle
+  | 1 => OracleBundle.empty
+
+/-- info: true -/
+#guard_msgs in
+#eval
+  let B := (mvSlot (ZMod 17) 1).bundle
+  let toE := Interactive.OracleMap.toEmpty B
+  let tup := Interactive.OracleMap.tuple (B := B) (F := pairBundle) fun
+    | 0 => OracleMap.id B
+    | 1 => toE
+  let c0 := Interactive.OracleMap.component pairBundle (0 : Fin 2)
+  let c1 := Interactive.OracleMap.component pairBundle (1 : Fin 2)
+  let q0Ans : ZMod 17 := Id.run (simulateQ (B.answer testF) ((c0.comp tup).impl ![0]))
+  ((c1.f (tup.f testF) : Unit) == ()) && ((c0.f (tup.f testF)).eval ![0] == testF.eval ![0]) &&
+    (q0Ans == testF.eval ![0])
+
+/-- Deterministic coin handler returning `min 3 n` in `Fin (n + 1)`. -/
+def detUnifImpl : QueryImpl unifSpec Id where
+  toFun n := pure ⟨min 3 n, Nat.lt_succ_of_le (Nat.min_le_right 3 n)⟩
+
+/-- Plain protocol tree for `plainCoinScript`. -/
+abbrev plainCoinTree : Protocol :=
+  Protocol.message ℕ fun _ =>
+    Protocol.challenge ℕ
+      (Protocol.message ℕ fun _ => Protocol.done)
+
+/-- Plain-mode script exercising `plainProve`, `plainSend`, `sendDet`, `.verifierStep`, `.guard`,
+and `.challenge`. -/
+def plainCoinScript (expected : ℕ) :
+    Interactive.PlainChoreo ℕ ℕ ℕ plainCoinTree :=
+  Interactive.Choreo.plainProve (fun p => do
+      let r : Fin 5 ← liftM (unifSpec.query 4)
+      pure (p + r.val)) <|
+    Interactive.Choreo.plainSend ℕ (fun p => do
+      let c : Fin 3 ← liftM (unifSpec.query 2)
+      pure ⟨p + c.val, p + c.val⟩) fun a =>
+      .verifierStep (.check "msg_nonneg" (a ≥ expected) >>= fun _ => .pure (a + 1)) fun b =>
+        .challenge ℕ fun ch =>
+          .guard "chal_ok" (ch == 7) <|
+            Interactive.Choreo.sendDet ℕ (fun p _ => ⟨p + ch, p + b⟩) fun z =>
+              Interactive.Choreo.plainDone (z + b)
+
+/-- Challenge handler returning `7` for the plain coin script. -/
+def plainCoinChallenges :
+    QueryImpl (challengeSpec plainRoles plainCoinTree) Id where
+  toFun
+  | ⟨.inl _, h⟩ => nomatch h
+  | ⟨.inr ⟨_, .inl _⟩, _⟩ => pure (7 : ℕ)
+  | ⟨.inr ⟨_, .inr ⟨_, .inl _⟩⟩, h⟩ => nomatch h
+  | ⟨.inr ⟨_, .inr ⟨_, .inr ⟨_, n⟩⟩⟩, _⟩ => n.elim
+
+/-- `Reduction.run` equals `plainJointRun` on `plainCoinScript`. -/
+theorem plainCoinScript_run_eq (expected : ℕ) (stmt : Unit) (wit : ℕ) :
+    (Interactive.Choreo.reduction (fun (_ : Unit) => plainCoinScript expected)).run stmt wit =
+      Interactive.Choreo.plainJointRun
+        (fun (_ : Unit) => plainCoinScript expected) stmt wit :=
+  Interactive.Choreo.reduction_run_eq_jointRun _ stmt wit
+
+/-- info: true -/
+#guard_msgs in
+#eval
+  let handler : QueryImpl
+      (unifSpec + (([]ₒ : OracleSpec PEmpty.{1}) +
+        challengeSpec plainRoles plainCoinTree)) Id :=
+    detUnifImpl + ((⟨fun q => q.elim⟩ : QueryImpl ([]ₒ : OracleSpec PEmpty.{1}) Id) +
+      plainCoinChallenges)
+  let projRun (r : Option (Transcript plainCoinTree × (ℕ × ℕ) × ℕ)) :
+      Option ((ℕ × ℕ × ℕ) × (ℕ × ℕ) × ℕ) :=
+    r.map fun x => (((x.1.1 : ℕ), (x.1.2.1 : ℕ), (x.1.2.2.1 : ℕ)), x.2)
+  let rRun := projRun (Id.run (simulateQ handler
+    ((Interactive.Choreo.reduction (fun (_ : Unit) => plainCoinScript 5)).run () 2).run))
+  let rJoint := projRun (Id.run (simulateQ handler
+    (Interactive.Choreo.plainJointRun (fun (_ : Unit) => plainCoinScript 5) () 2).run))
+  let rReject := projRun (Id.run (simulateQ handler
+    ((Interactive.Choreo.reduction (fun (_ : Unit) => plainCoinScript 10)).run () 2).run))
+  (rRun == rJoint) && (rRun == some ((7, 7, 14), (22, 15), 22)) && (rReject == none)
+
+/-- Output oracle bundle for `richOracleScript`. -/
+abbrev richOutBundle : OracleBundle :=
+  OracleBundle.of (PolyVec (ZMod 17) 1) (polyVecCarrier (ZMod 17) 1).toInterface
+
+/-- Oracle protocol tree for `richOracleScript`. -/
+abbrev richOracleTree : OracleProtocol :=
+  OracleProtocol.oracle (PolyVec (ZMod 17) 1) (polyVecCarrier (ZMod 17) 1).toInterface
+    (OracleProtocol.message (ZMod 17) fun _ =>
+      OracleProtocol.challenge (ZMod 17) OracleProtocol.done)
+
+/-- Deterministic `sendOracle` script exercising `Choreo.sendOracle` on an `OracleSlot`,
+`sendDet`, `.challenge`, and `.finish`. -/
+def sendOracleSmoke (stmt : ZMod 17) :
+    Interactive.Choreo .oracle (.base (mvSlot (ZMod 17) 1).bundle)
+      richOutBundle Unit Unit (ZMod 17) richOracleTree :=
+  let slot : OracleSlot := ⟨PolyVec (ZMod 17) 1, (polyVecCarrier (ZMod 17) 1).toInterface⟩
+  Interactive.Choreo.sendOracle slot
+    (fun () inFn => pure (testRoundFn inFn [], ())) fun hOut =>
+    Interactive.Choreo.sendDet (ZMod 17) (fun () _ => ⟨stmt, ()⟩) fun claimed =>
+      .challenge (ZMod 17) fun r =>
+        .finish (OracleHandle.weaken hOut)
+          (VerifierComp.pure (claimed + r))
+
+/-- Oracle-mode script exercising `sendOracleDet`, oracle-mode `.send`, `.proverStep`, mid-script
+`.verifierStep`, oracle-mode `.guard`, `.challenge`, and `.finish`. -/
+def richOracleScript (threshold : ℕ) (stmt : ZMod 17) :
+    Interactive.Choreo .oracle (.base (mvSlot (ZMod 17) 1).bundle)
+      richOutBundle ℕ (ℕ × ZMod 17) (ZMod 17) richOracleTree :=
+  letI := (polyVecCarrier (ZMod 17) 1).toInterface
+  Interactive.Choreo.sendOracleDet (PolyVec (ZMod 17) 1)
+    (fun p inFn => (testRoundFn inFn [], p + 1)) fun hOut =>
+    .proverStep (fun p _ => do
+        let r : Fin 5 ← liftM (unifSpec.query 4)
+        pure (p + r.val)) <|
+      .verifierStep (do
+          let v0 : ZMod 17 ← VerifierComp.ask hOut (0 : ZMod 17)
+          let v1 : ZMod 17 ← VerifierComp.ask hOut (1 : ZMod 17)
+          VerifierComp.check "sum_eq" (v0 + v1 == stmt)
+          VerifierComp.pure (v0 + v1)) fun sumVal =>
+        Interactive.Choreo.sendDet (ZMod 17) (fun p _ => ⟨sumVal, (p, sumVal)⟩) fun claimed =>
+          .guard "bound_ok" (claimed.val ≤ threshold) <|
+            .challenge (ZMod 17) fun r =>
+              .finish (OracleHandle.weaken hOut)
+                (VerifierComp.check "final_ok" (sumVal == claimed) >>= fun _ =>
+                  VerifierComp.pure (claimed + r))
+
+/-- Deterministic challenge handler for `richOracleScript`. -/
+def richOracleChallenges :
+    QueryImpl (challengeSpec oracleRoles richOracleTree) Id where
+  toFun
+  | ⟨.inl _, h⟩ => nomatch h
+  | ⟨.inr ⟨_, .inl _⟩, h⟩ => nomatch h
+  | ⟨.inr ⟨_, .inr ⟨_, .inl _⟩⟩, _⟩ => pure (6 : ZMod 17)
+  | ⟨.inr ⟨_, .inr ⟨_, .inr ⟨_, n⟩⟩⟩, _⟩ => n.elim
+
+/-- `OracleVerifier.Accepts` certificate for `richOracleScript`. -/
+def richOracleAccepts (threshold : ℕ) :
+    (Interactive.Choreo.oracleVerifier (richOracleScript threshold)).Accepts :=
+  Interactive.Choreo.oracleAccepts (richOracleScript threshold)
+
+/-- `eval_mapBundle` specialized to `richOracleScript` over an extended oracle scope. -/
+theorem richOracleMapBundle_eval (threshold : ℕ) (stmt : ZMod 17)
+    (c' : OracleScope)
+    (m : OracleMap c'.bundle (mvSlot (ZMod 17) 1).bundle)
+    (d' : c'.bundle.Data)
+    (tr : OracleTranscript richOracleTree) :
+    ((richOracleScript threshold stmt).mapBundle (c' := c') m).eval d' tr =
+      (richOracleScript threshold stmt).eval (m.f d') tr :=
+  Interactive.Choreo.eval_mapBundle (richOracleScript threshold stmt) (c' := c') m d' tr
+
+/-- info: true -/
+#guard_msgs in
+#eval
+  let s := richOracleScript 16
+  let handler : QueryImpl (unifSpec + challengeSpec oracleRoles richOracleTree) Id :=
+    detUnifImpl + richOracleChallenges
+  let oRed := Id.run (simulateQ handler
+    ((Interactive.Choreo.oracleReduction s).runOutcome (11 : ZMod 17) testF 2))
+  let oJoint := Id.run (simulateQ handler (Interactive.Choreo.jointRun s (11 : ZMod 17) testF 2))
+  let oBad := Id.run (simulateQ handler
+    ((Interactive.Choreo.oracleReduction (richOracleScript 5)).runOutcome (11 : ZMod 17) testF 2))
+  let extCtx : OracleScope :=
+    .extend (.base (mvSlot (ZMod 17) 1).bundle) richOutBundle
+  let m : OracleMap extCtx.bundle (mvSlot (ZMod 17) 1).bundle :=
+    OracleMap.fst (mvSlot (ZMod 17) 1).bundle richOutBundle
+  let extData : extCtx.bundle.Data := (testF, testRoundFn testF [])
+  let evMapped := ((s 11).mapBundle (c' := extCtx) m).eval extData oRed.1
+  let evDirect := (s 11).eval (m.f extData) oRed.1
+  let evSmoke := (sendOracleSmoke 11).eval testF oRed.1
+  let acceptOut := (richOracleAccepts 16).out 11 (toView _ oRed.1)
+    (testF, viewMessages _ oRed.1)
+  ((oRed.2.1.1.1 : ZMod 17) == (0 : ZMod 17)) &&
+    (oRed.2.1.2 == (6, (11 : ZMod 17))) &&
+    (oRed.2.2.map (Prod.fst : ZMod 17 × PolyVec (ZMod 17) 1 → ZMod 17) == some (0 : ZMod 17)) &&
+    (oJoint.2.2.map (Prod.fst : ZMod 17 × PolyVec (ZMod 17) 1 → ZMod 17) == some (0 : ZMod 17)) &&
+    (oRed.2.1.1.2.eval 0 == oJoint.2.1.1.2.eval 0) &&
+    (oBad.2.2.isNone) &&
+    (evMapped.1 == evDirect.1) && (evMapped.2.1 == evDirect.2.1) &&
+    (evSmoke.2.1 == (0 : ZMod 17)) &&
+    (acceptOut == (0 : ZMod 17))
+
+end CoverageTests
+
+end Choreo.BasicTests
+
+/-! ### 6. Axiom checks -/
+
+run_cmd do
+  for decl in [``Interactive.Choreo.VerifierComp.simulate_run,
+      ``Interactive.Choreo.VerifierComp.simulate_value,
+      ``Interactive.Choreo.eval_mapBundle,
+      ``Interactive.Choreo.verifier_verify_eq_some_iff,
+      ``Interactive.Choreo.verifier_validAcceptance_iff,
+      ``Interactive.Choreo.oracleVerifier_verifyWith_eq,
+      ``Interactive.Choreo.oracleVerifier_decisionOn_eq,
+      ``Interactive.Choreo.oracleVerifier_verifyWith_eq_some_iff,
+      ``Interactive.Choreo.oracleVerifier_validAcceptance_iff,
+      ``Interactive.Choreo.oracleReduction_runOutcome_eq_jointRun,
+      ``Interactive.Choreo.reduction_runOutcome_eq_jointRun,
+      ``Interactive.Choreo.reduction_run_eq_jointRun,
+      ``Interactive.Choreo.toPlain_oracleVerifier_eq_verifier_erase,
+      ``Interactive.Choreo.prover_erase,
+      ``Choreo.BasicTests.sumcheckRound_perfectCompleteness,
+      ``Choreo.BasicTests.plainCoinScript_run_eq,
+      ``Choreo.BasicTests.richOracleAccepts,
+      ``Choreo.BasicTests.richOracleMapBundle_eval] do
+    for ax in ← Lean.collectAxioms decl do
+      unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
+        throwError "unexpected axiom {ax} in {decl}"
