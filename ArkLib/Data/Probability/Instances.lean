@@ -1,8 +1,7 @@
 /-
 Copyright (c) 2024 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Quang Dao, Chung Thai Nguyen, Katerina Hristova,
-  Ilia Vlasov, Aristotle (Harmonic), Alexander Hicks
+Authors: Quang Dao, Chung Thai Nguyen, Katerina Hristova, Ilia Vlasov, Alexander Hicks
 -/
 module
 
@@ -17,6 +16,8 @@ public import CompPoly.Data.Fin.BigOperators
 ArkLib's specialized counting arguments are exposed here over VCVio's native `ProbComp`
 uniform sampler. Generic event algebra, counting formulas, transport along equivalences, and product
 sampling are provided by `SampleableType.Measure`.
+
+Parts of this file were produced with Aristotle (Harmonic).
 -/
 
 @[expose] public section

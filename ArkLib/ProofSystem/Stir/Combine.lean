@@ -1,8 +1,7 @@
 /-
 Copyright (c) 2025 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: František Silváši, Ilia Vlasov, Mirco Richter, Poulami Das (Least Authority),
-  Aristotle (Harmonic)
+Authors: František Silváši, Ilia Vlasov, Mirco Richter, Poulami Das (Least Authority)
 -/
 module
 
@@ -24,6 +23,8 @@ public import ArkLib.ProofSystem.Stir.ProximityBound
 
 * [Arnon, G., Chiesa, A., Fenzi, G., and Yogev, E., *STIR: Reed-Solomon proximity testing
     with fewer queries*][ACFY24stir]
+
+Parts of this file were produced with Aristotle (Harmonic).
 -/
 
 @[expose] public section
