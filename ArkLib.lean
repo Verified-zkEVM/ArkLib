@@ -815,6 +815,10 @@ public import ArkLib.Data.Probability.Instances
 public import ArkLib.Data.Probability.KoalaBear
 public import ArkLib.Data.Probability.MaxEventProbability
 public import ArkLib.Data.Probability.Uniform
+public import ArkLib.Interactive.Choreo.Basic
+public import ArkLib.Interactive.Choreo.Context
+public import ArkLib.Interactive.Choreo.Erase
+public import ArkLib.Interactive.Choreo.Projection
 public import ArkLib.Interactive.Composition
 public import ArkLib.Interactive.Composition.Reduction
 public import ArkLib.Interactive.Execution

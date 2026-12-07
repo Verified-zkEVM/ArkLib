@@ -1,0 +1,560 @@
+/-
+Copyright (c) 2026 ArkLib Contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Quang Dao
+-/
+module
+
+public import ArkLib.Interactive.Choreo.Basic
+
+/-!
+# Prover projections, centralized semantics, and endpoint-projection correctness
+
+This module defines the honest prover projections (`Choreo.prover`, `Choreo.oracleProver`), the
+combined reduction projections (`Choreo.reduction`, `Choreo.oracleReduction`), and the centralized
+execution semantics (`Choreo.toCentral`, `Choreo.toPlainCentralRun`).
+
+It proves the two unconditional endpoint-projection correctness theorems:
+* `Choreo.reduction_run_eq_toCentral`: running the plain `Interactive.Reduction` projected from
+  any `PlainChoreo` equals `toPlainCentralRun`.
+* `Choreo.oracleReduction_runOutcome_eq_toCentral`: running the `Interactive.OracleReduction`
+  projected from any oracle-mode `Choreo` equals `toCentral`.
+
+Because the prover's private state is a type index rather than a binder, both theorems hold
+unconditionally by structural induction with no parametricity argument.
+-/
+
+@[expose] public section
+
+namespace Interactive
+
+open Interaction
+open PFunctor FreeM Interaction.TwoParty.Lens OracleComp
+
+namespace Choreo
+
+/-! ### Prover and reduction projections -/
+
+/-- Project a `Choreo` into a generic prover strategy over private coins `unifSpec`. -/
+def toProverStrategy : {m : Mode} → {c : LiveCtx} → {Out : OracleBundle} →
+    {P Q StmtOut : Type} → {p : m.Tree} →
+    Choreo m c Out P Q StmtOut p → P → c.bundle.Data →
+    Generic.ProverStrategy m.roles unifSpec p (fun _ => (StmtOut × Out.Data) × Q)
+  | _, _, _, _, _, _, _, .finish fwdMap body, q, d =>
+      pure (((body.eval d).2, fwdMap.f d), q)
+  | .plain, _, _, _, _, _, _, .send _ msg k, pState, d => do
+      let ⟨x, p'⟩ ← msg pState d
+      pure ⟨x, (k x).toProverStrategy p' d⟩
+  | .oracle, _, _, _, _, _, _, .send _ msg k, pState, d => do
+      let ⟨x, p'⟩ ← msg pState d
+      pure ⟨x, (k x).toProverStrategy p' d⟩
+  | .oracle, c, _, _, _, _, _, .sendOracleRaw X I msg k, pState, d => do
+      let (x, p') ← msg pState d
+      pure ⟨x, (k (OracleMap.snd c.bundle (OracleBundle.of X I))).toProverStrategy p' (d, x)⟩
+  | .plain, _, _, _, _, _, _, .challenge _ k, pState, d =>
+      pure fun ch => (k ch).toProverStrategy pState d
+  | .oracle, _, _, _, _, _, _, .challenge _ k, pState, d =>
+      pure fun ch => (k ch).toProverStrategy pState d
+  | _, _, _, _, _, _, _, .prove step k, pState, d =>
+      Strategy.joinSlot do
+        let p' ← step pState d
+        pure (k.toProverStrategy p' d)
+  | _, _, _, _, _, _, _, .guard _ _ k, pState, d => k.toProverStrategy pState d
+  | _, _, _, _, _, _, _, .vprog prog k, pState, d =>
+      (k (prog.eval d).2).toProverStrategy pState d
+
+/-- Project a plain-mode `PlainChoreo` into an `Interactive.Prover` over
+`([]ₒ : OracleSpec PEmpty.{1})`. -/
+def prover {StmtIn P Q StmtOut : Type} {p : Protocol}
+    (s : StmtIn → PlainChoreo P Q StmtOut p) :
+    Prover ([]ₒ : OracleSpec PEmpty.{1}) p StmtIn P StmtOut Q :=
+  fun stmt wit =>
+    Strategy.mapOutput (fun _ x => (x.1.1, x.2))
+      ((s stmt).toProverStrategy wit () |>.simulate
+        (QueryImpl.ofLift unifSpec (OracleComp (unifSpec + ([]ₒ : OracleSpec PEmpty.{1})))))
+
+/-- Project a plain-mode `PlainChoreo` into an `Interactive.Reduction` over
+`([]ₒ : OracleSpec PEmpty.{1})`. -/
+def reduction {StmtIn P Q StmtOut : Type} {p : Protocol}
+    (s : StmtIn → PlainChoreo P Q StmtOut p) :
+    Reduction ([]ₒ : OracleSpec PEmpty.{1}) p StmtIn P StmtOut Q where
+  prover := prover s
+  verifier := verifier s
+
+/-- Project an oracle-mode `Choreo` into an `Interactive.OracleProver`. -/
+def oracleProver {In Out : OracleBundle} {StmtIn P Q StmtOut : Type} {p : OracleProtocol}
+    (s : StmtIn → Choreo .oracle (.base In) Out P Q StmtOut p) :
+    OracleProver p StmtIn In P StmtOut Out Q :=
+  fun stmt inData wit => (s stmt).toProverStrategy wit inData
+
+/-- Project an oracle-mode `Choreo` into an `Interactive.OracleReduction`. -/
+def oracleReduction {In Out : OracleBundle} {StmtIn P Q StmtOut : Type} {p : OracleProtocol}
+    (s : StmtIn → Choreo .oracle (.base In) Out P Q StmtOut p) :
+    OracleReduction p StmtIn In P StmtOut Out Q where
+  prover := oracleProver s
+  verifier := oracleVerifier s
+
+/-! ### Centralized semantics (`toCentral`) -/
+
+/-- Lift `unifSpec + challengeSpec` queries from a child subtree `next b` into
+`FreeM.liftBind a next`. -/
+def liftChalChild {P : PFunctor.{1, 0}} (roles : PFunctor.Lens P rolePoly0)
+    {a : P.A} {next : P.B a → FreeM P Unit} (b : P.B a) :
+    QueryImpl (unifSpec + challengeSpec roles (next b))
+      (OracleComp (unifSpec + challengeSpec roles (.liftBind a next))) :=
+  ⟨fun
+    | .inl q => liftM ((unifSpec + challengeSpec roles (.liftBind a next)).query (.inl q))
+    | .inr ch => liftM ((unifSpec + challengeSpec roles (.liftBind a next)).query
+        (.inr (ChallengeNode.child b ch)))⟩
+
+/-- Lift `unifSpec + challengeSpec` queries into the child of a `message` node. -/
+def liftChalMessage : (m : Mode) → {X : Type} → {rest : X → m.Tree} → (x : X) →
+    QueryImpl (unifSpec + challengeSpec m.roles (rest x))
+      (OracleComp (unifSpec + challengeSpec m.roles (m.message X rest)))
+  | .plain, X, _, x => liftChalChild plainRoles (a := .message X) x
+  | .oracle, X, _, x => liftChalChild oracleRoles (a := .message X) x
+
+/-- Lift `unifSpec + challengeSpec` queries into the child of an `oracle` node. -/
+def liftChalOracle {X : Type} {I : OracleInterface X} {rest : OracleProtocol} :
+    QueryImpl (unifSpec + challengeSpec oracleRoles rest)
+      (OracleComp (unifSpec + challengeSpec oracleRoles (OracleProtocol.oracle X I rest))) :=
+  liftChalChild oracleRoles (a := .oracle X I) (next := fun _ => rest) ()
+
+/-- Lift `unifSpec + challengeSpec` queries into the child of a `challenge` node. -/
+def liftChalChallenge : (m : Mode) → {C : Type} → {rest : m.Tree} →
+    QueryImpl (unifSpec + challengeSpec m.roles rest)
+      (OracleComp (unifSpec + challengeSpec m.roles (m.challenge C rest)))
+  | .plain, C, rest => liftChalChild plainRoles (a := .challenge C) (next := fun _ => rest) ()
+  | .oracle, C, rest => liftChalChild oracleRoles (a := .challenge C) (next := fun _ => rest) ()
+
+/-- Lift `unifSpec` queries into `unifSpec + challengeSpec roles p`. -/
+def liftUnifImpl {P : PFunctor.{1, 0}} (roles : PFunctor.Lens P rolePoly0)
+    (p : FreeM P Unit) : QueryImpl unifSpec (OracleComp (unifSpec + challengeSpec roles p)) :=
+  ⟨fun q => liftM ((unifSpec + challengeSpec roles p).query (.inl q))⟩
+
+/-- Lift `unifSpec` coins into `unifSpec + challengeSpec m.roles p`. -/
+def liftUnif {m : Mode} {p : m.Tree} {α : Type} (comp : ProbComp α) :
+    OracleComp (unifSpec + challengeSpec m.roles p) α :=
+  simulateQ (liftUnifImpl m.roles p) comp
+
+/-- Draw the root challenge of a `challenge` node from `challengeSpec`. -/
+def drawRootChal : (m : Mode) → {C : Type} → {rest : m.Tree} →
+    OracleComp (unifSpec + challengeSpec m.roles (m.challenge C rest)) C
+  | .plain, C, rest =>
+      rootDraw plainRoles (.challenge C) (fun _ => rest)
+        (fun ch => liftM ((unifSpec + challengeSpec plainRoles
+          (Protocol.challenge C rest)).query (.inr ch))) rfl
+  | .oracle, C, rest =>
+      rootDraw oracleRoles (.challenge C) (fun _ => rest)
+        (fun ch => liftM ((unifSpec + challengeSpec oracleRoles
+          (OracleProtocol.challenge C rest)).query (.inr ch))) rfl
+
+/-- Centralized execution of a `Choreo` in `OracleComp (unifSpec + challengeSpec m.roles p)`,
+tracking `okSoFar : Bool` across all checks. -/
+def toCentralAux {Out : OracleBundle} {Q StmtOut : Type} :
+    {m : Mode} → {c : LiveCtx} → {P : Type} → {p : m.Tree} →
+    Choreo m c Out P Q StmtOut p → P → c.bundle.Data → Bool →
+    OracleComp (unifSpec + challengeSpec m.roles p)
+      (Outcome m.roles p (fun _ => (StmtOut × Out.Data) × Q) (StmtOut × Out.Data))
+  | _, _, _, _, .finish fwdMap body, q, d, okSoFar =>
+      let (cs, out) := body.eval d
+      let outPair : StmtOut × Out.Data := (out, fwdMap.f d)
+      let verdict := if okSoFar && cs.all Check.holds then some outPair else none
+      pure ⟨⟨⟩, (outPair, q), verdict⟩
+  | .plain, _, _, _, .send _ msg k, pState, d, okSoFar => do
+      let ⟨x, p'⟩ ← liftUnif (msg pState d)
+      let res ← simulateQ (liftChalMessage .plain x) ((k x).toCentralAux p' d okSoFar)
+      pure ⟨⟨x, res.1⟩, res.2.1, res.2.2⟩
+  | .oracle, _, _, _, .send _ msg k, pState, d, okSoFar => do
+      let ⟨x, p'⟩ ← liftUnif (msg pState d)
+      let res ← simulateQ (liftChalMessage .oracle x) ((k x).toCentralAux p' d okSoFar)
+      pure ⟨⟨x, res.1⟩, res.2.1, res.2.2⟩
+  | .oracle, c, _, _, .sendOracleRaw X I msg k, pState, d, okSoFar => do
+      let (x, p') ← liftUnif (msg pState d)
+      let res ← simulateQ liftChalOracle
+        ((k (OracleMap.snd c.bundle (OracleBundle.of X I))).toCentralAux p' (d, x) okSoFar)
+      pure ⟨⟨x, res.1⟩, res.2.1, res.2.2⟩
+  | .plain, _, _, _, .challenge _ k, pState, d, okSoFar => do
+      let ch ← drawRootChal .plain
+      let res ← simulateQ (liftChalChallenge .plain) ((k ch).toCentralAux pState d okSoFar)
+      pure ⟨⟨ch, res.1⟩, res.2.1, res.2.2⟩
+  | .oracle, _, _, _, .challenge _ k, pState, d, okSoFar => do
+      let ch ← drawRootChal .oracle
+      let res ← simulateQ (liftChalChallenge .oracle) ((k ch).toCentralAux pState d okSoFar)
+      pure ⟨⟨ch, res.1⟩, res.2.1, res.2.2⟩
+  | _, _, _, _, .prove step k, pState, d, okSoFar => do
+      let p' ← liftUnif (step pState d)
+      k.toCentralAux p' d okSoFar
+  | _, _, _, _, .guard _ ok k, pState, d, okSoFar =>
+      k.toCentralAux pState d (okSoFar && ok)
+  | _, _, _, _, .vprog prog k, pState, d, okSoFar =>
+      let (cs, a) := prog.eval d
+      (k a).toCentralAux pState d (okSoFar && cs.all Check.holds)
+
+/-- Centralized execution starting with `okSoFar := true`. -/
+def toCentral {m : Mode} {In Out : OracleBundle} {StmtIn P Q StmtOut : Type} {p : m.Tree}
+    (s : StmtIn → Choreo m (.base In) Out P Q StmtOut p)
+    (stmt : StmtIn) (inData : In.Data) (wit : P) :
+    OracleComp (unifSpec + challengeSpec m.roles p)
+      (Outcome m.roles p (fun _ => (StmtOut × Out.Data) × Q) (StmtOut × Out.Data)) :=
+  (s stmt).toCentralAux wit inData true
+
+/-- Route `(unifSpec + challengeSpec plainRoles p)` into
+`(unifSpec + (([]ₒ : OracleSpec PEmpty.{1}) + challengeSpec plainRoles p))`. -/
+def liftPlainSpec (p : Protocol) :
+    QueryImpl (unifSpec + challengeSpec plainRoles p)
+      (OracleComp (unifSpec + (([]ₒ : OracleSpec PEmpty.{1}) + challengeSpec plainRoles p))) :=
+  ⟨fun
+    | .inl q => liftM ((unifSpec + (([]ₒ : OracleSpec PEmpty.{1}) +
+        challengeSpec plainRoles p)).query (.inl q))
+    | .inr ch => liftM ((unifSpec + (([]ₒ : OracleSpec PEmpty.{1}) +
+        challengeSpec plainRoles p)).query (.inr (.inr ch)))⟩
+
+/-- Plain-mode centralized execution returning an `OptionT` result matching `Reduction.run`. -/
+def toPlainCentralRun {StmtIn P Q StmtOut : Type} {p : Protocol}
+    (s : StmtIn → PlainChoreo P Q StmtOut p) (stmt : StmtIn) (wit : P) :
+    OptionT (OracleComp (unifSpec + (([]ₒ : OracleSpec PEmpty.{1}) +
+        challengeSpec plainRoles p)))
+      (Transcript p × (StmtOut × Q) × StmtOut) :=
+  OptionT.mk do
+    let ⟨tr, out, verdict⟩ ← simulateQ (liftPlainSpec p) (toCentral s stmt () wit)
+    pure (verdict.map fun t => (tr, (out.1.1, out.2), t.1))
+
+/-! ### Unconditional endpoint-projection correctness -/
+
+private theorem cast_choice_map_sender {m : Type → Type} [Monad m]
+    {r : TwoParty.Role} (h : r = .sender)
+    {M : Type} {A B : M → Type} (f : ∀ x, A x → B x) (p : m (Choice .focal r M A)) :
+    cast (congrArg (fun r' => m (Choice .focal r' M B)) h)
+      (Choice.map .focal r f <$> p) =
+      (fun v => ⟨v.1, f v.1 v.2⟩) <$>
+        cast (congrArg (fun r' => m (Choice .focal r' M A)) h) p := by
+  subst h
+  rfl
+
+private theorem cast_choice_map_receiver {m : Type → Type} [Monad m]
+    {r : TwoParty.Role} (h : r = .receiver)
+    {M : Type} {A B : M → Type} (f : ∀ ch, A ch → B ch) (p : m (Choice .focal r M A)) :
+    cast (congrArg (fun r' => m (Choice .focal r' M B)) h)
+      (Choice.map .focal r f <$> p) =
+      (fun g ch => f ch (g ch)) <$>
+        cast (congrArg (fun r' => m (Choice .focal r' M A)) h) p := by
+  subst h
+  rfl
+
+private theorem cast_simulateQ_choice {ι₁ ι₂ : Type} {s₁ : OracleSpec ι₁} {s₂ : OracleSpec ι₂}
+    (impl : QueryImpl s₁ (OracleComp s₂)) {r₁ r₂ : TwoParty.Role} (h : r₁ = r₂)
+    {M : Type} {A : M → Type} (p : OracleComp s₁ (Choice .focal r₁ M A)) :
+    cast (congrArg (fun r => OracleComp s₂ (Choice .focal r M A)) h) (simulateQ impl p) =
+      simulateQ impl (cast (congrArg (fun r => OracleComp s₁ (Choice .focal r M A)) h) p) := by
+  subst h
+  rfl
+
+private theorem run_toProverStrategy_sender_step
+    {P : PFunctor.{1, 0}} (roles : PFunctor.Lens P rolePoly0)
+    {a : P.A} (howner : owner roles a = .sender)
+    {next : P.B a → FreeM P Unit} {P' : Move roles a → Type}
+    {ProverOut : Type} {VerOut : Type} (okSoFar : Bool)
+    (msg : ProbComp ((x : Move roles a) × P' x))
+    (kStrat : (x : Move roles a) → P' x →
+      Generic.ProverStrategy roles unifSpec (next (roles.toFunB a x)) (fun _ => ProverOut))
+    (strat : Generic.ProverStrategy roles unifSpec (.liftBind a next) (fun _ => ProverOut))
+    (hstrat : cast (congrArg (fun r => OracleComp unifSpec
+      (Choice .focal r (Move roles a) (fun d =>
+        Generic.ProverStrategy roles unifSpec (next (roles.toFunB a d)) (fun _ => ProverOut))))
+      howner) strat = do
+        let ⟨x, p'⟩ ← msg
+        pure ⟨x, kStrat x p'⟩)
+    (ev : Generic.Transcript roles (.liftBind a next) → List Check × VerOut)
+    (liftChal : (x : Move roles a) →
+      QueryImpl (unifSpec + challengeSpec roles (next (roles.toFunB a x)))
+        (OracleComp (unifSpec + challengeSpec roles (.liftBind a next))))
+    (hlift : ∀ x, liftChal x = liftChalChild roles (roles.toFunB a x))
+    (toCentralChild : (x : Move roles a) → P' x →
+      OracleComp (unifSpec + challengeSpec roles (next (roles.toFunB a x)))
+        (Outcome roles (next (roles.toFunB a x)) (fun _ => ProverOut) VerOut))
+    (hih : ∀ x p',
+      (do
+        let ⟨tr, out, _⟩ ← Interaction.TwoParty.Lens.run (next (roles.toFunB a x))
+          (Generic.ProverStrategy.simulate
+            (liftUnifImpl roles (next (roles.toFunB a x))) (kStrat x p'))
+          (sampler roles (next (roles.toFunB a x)) fun ch =>
+            liftM ((unifSpec + challengeSpec roles (next (roles.toFunB a x))).query (.inr ch)))
+        let e := ev ⟨x, tr⟩
+        pure (⟨tr, out, if okSoFar && e.1.all Check.holds then some e.2 else none⟩ :
+          Outcome roles (next (roles.toFunB a x)) (fun _ => ProverOut) VerOut)) =
+      toCentralChild x p') :
+    (do
+      let ⟨tr, out, _⟩ ← Interaction.TwoParty.Lens.run (.liftBind a next)
+        (Generic.ProverStrategy.simulate (liftUnifImpl roles (.liftBind a next)) strat)
+        (sampler roles (.liftBind a next) fun ch =>
+          liftM ((unifSpec + challengeSpec roles (.liftBind a next)).query (.inr ch)))
+      let e := ev tr
+      pure (⟨tr, out, if okSoFar && e.1.all Check.holds then some e.2 else none⟩ :
+        Outcome roles (.liftBind a next) (fun _ => ProverOut) VerOut)) =
+    (do
+      let ⟨x, p'⟩ ← simulateQ (liftUnifImpl roles (.liftBind a next)) msg
+      let res ← simulateQ (liftChal x) (toCentralChild x p')
+      pure ⟨⟨x, res.1⟩, res.2.1, res.2.2⟩) := by
+  erw [run_sampler_sender (roles := roles) (a := a) howner]
+  rw [Generic.ProverStrategy.simulate_node]
+  erw [cast_choice_map_sender howner, cast_simulateQ_choice _ howner, hstrat]
+  rw [bind_map_left, simulateQ_bind, bind_assoc]
+  refine bind_congr fun ⟨x, p'⟩ => ?_
+  erw [simulateQ_pure, LawfulMonad.pure_bind]
+  dsimp only
+  rw [hlift x, ← hih x p', simulateQ_bind, simulateQ_run_simulate_sampler]
+  simp only [liftUnifImpl, simulateQ_spec_query, simulateQ_pure, liftChalChild,
+    ChallengeNode.child, bind_assoc, LawfulMonad.pure_bind]
+  rfl
+
+private theorem run_toProverStrategy_receiver_step
+    {P : PFunctor.{1, 0}} (roles : PFunctor.Lens P rolePoly0)
+    {a : P.A} (howner : owner roles a = .receiver)
+    {next : P.B a → FreeM P Unit}
+    {ProverOut : Type} {VerOut : Type} (okSoFar : Bool)
+    (kStrat : (ch : Move roles a) →
+      Generic.ProverStrategy roles unifSpec (next (roles.toFunB a ch)) (fun _ => ProverOut))
+    (strat : Generic.ProverStrategy roles unifSpec (.liftBind a next) (fun _ => ProverOut))
+    (hstrat : cast (congrArg (fun r => OracleComp unifSpec
+      (Choice .focal r (Move roles a) (fun ch =>
+        Generic.ProverStrategy roles unifSpec (next (roles.toFunB a ch)) (fun _ => ProverOut))))
+      howner) strat = pure kStrat)
+    (ev : Generic.Transcript roles (.liftBind a next) → List Check × VerOut)
+    (liftChal : (ch : Move roles a) →
+      QueryImpl (unifSpec + challengeSpec roles (next (roles.toFunB a ch)))
+        (OracleComp (unifSpec + challengeSpec roles (.liftBind a next))))
+    (hlift : ∀ ch, liftChal ch = liftChalChild roles (roles.toFunB a ch))
+    (toCentralChild : (ch : Move roles a) →
+      OracleComp (unifSpec + challengeSpec roles (next (roles.toFunB a ch)))
+        (Outcome roles (next (roles.toFunB a ch)) (fun _ => ProverOut) VerOut))
+    (hih : ∀ ch,
+      (do
+        let ⟨tr, out, _⟩ ← Interaction.TwoParty.Lens.run (next (roles.toFunB a ch))
+          (Generic.ProverStrategy.simulate
+            (liftUnifImpl roles (next (roles.toFunB a ch))) (kStrat ch))
+          (sampler roles (next (roles.toFunB a ch)) fun ch' =>
+            liftM ((unifSpec + challengeSpec roles (next (roles.toFunB a ch))).query (.inr ch')))
+        let e := ev ⟨ch, tr⟩
+        pure (⟨tr, out, if okSoFar && e.1.all Check.holds then some e.2 else none⟩ :
+          Outcome roles (next (roles.toFunB a ch)) (fun _ => ProverOut) VerOut)) =
+      toCentralChild ch) :
+    (do
+      let ⟨tr, out, _⟩ ← Interaction.TwoParty.Lens.run (.liftBind a next)
+        (Generic.ProverStrategy.simulate (liftUnifImpl roles (.liftBind a next)) strat)
+        (sampler roles (.liftBind a next) fun ch =>
+          liftM ((unifSpec + challengeSpec roles (.liftBind a next)).query (.inr ch)))
+      let e := ev tr
+      pure (⟨tr, out, if okSoFar && e.1.all Check.holds then some e.2 else none⟩ :
+        Outcome roles (.liftBind a next) (fun _ => ProverOut) VerOut)) =
+    (do
+      let ch ← rootDraw roles a next
+        (fun ch => liftM ((unifSpec + challengeSpec roles (.liftBind a next)).query (.inr ch)))
+        howner
+      let res ← simulateQ (liftChal ch) (toCentralChild ch)
+      pure ⟨⟨ch, res.1⟩, res.2.1, res.2.2⟩) := by
+  erw [run_sampler_receiver (roles := roles) (a := a) howner]
+  rw [Generic.ProverStrategy.simulate_node]
+  erw [cast_choice_map_receiver howner, cast_simulateQ_choice _ howner, hstrat]
+  rw [simulateQ_pure, LawfulApplicative.map_pure, LawfulMonad.pure_bind]
+  refine bind_congr fun ch => ?_
+  rw [hlift ch, ← hih ch, simulateQ_bind, simulateQ_run_simulate_sampler]
+  simp only [liftUnifImpl, simulateQ_spec_query, simulateQ_pure, liftChalChild,
+    ChallengeNode.child, bind_assoc, LawfulMonad.pure_bind]
+  rfl
+
+/-- Core induction for endpoint-projection correctness across both `.plain` and `.oracle` modes. -/
+theorem run_toProverStrategy_eq_toCentralAux :
+    {m : Mode} → {c : LiveCtx} → {Out : OracleBundle} →
+    {P Q StmtOut : Type} → {p : m.Tree} →
+    (s : Choreo m c Out P Q StmtOut p) →
+    (pState : P) → (d : c.bundle.Data) → (okSoFar : Bool) →
+    (do
+      let ⟨tr, out, _⟩ ← Interaction.TwoParty.Lens.run p
+        (Generic.ProverStrategy.simulate (liftUnifImpl m.roles p) (s.toProverStrategy pState d))
+        (sampler m.roles p fun ch =>
+          liftM ((unifSpec + challengeSpec m.roles p).query (.inr ch)))
+      let ev := s.eval d tr
+      pure (⟨tr, out, if okSoFar && ev.1.all Check.holds then some (ev.2.1, ev.2.2) else none⟩ :
+        Outcome m.roles p (fun _ => (StmtOut × Out.Data) × Q) (StmtOut × Out.Data))) =
+    s.toCentralAux pState d okSoFar
+  | _, _, _, _, _, _, _, .finish _ _, q, d, okSoFar => by
+      simp only [toProverStrategy, toCentralAux, eval, Generic.ProverStrategy.simulate_done,
+        simulateQ_pure]
+      erw [run_done]
+      simp [sampler, samplerEnd, PureEnd.toStrategy, PureEnd.mapOutput]
+  | .plain, _, _, _, _, _, _, .send X msg k, pState, d, okSoFar => by
+      have hstep := run_toProverStrategy_sender_step plainRoles (a := .message X) rfl okSoFar
+        (msg pState d) (fun x p' => (k x).toProverStrategy p' d)
+        ((send X msg k).toProverStrategy pState d) rfl
+        (fun tr => let e := (send X msg k).eval d tr; (e.1, (e.2.1, e.2.2)))
+        (liftChalMessage .plain) (fun _ => rfl)
+        (fun x p' => (k x).toCentralAux p' d okSoFar)
+        (fun x p' => run_toProverStrategy_eq_toCentralAux (k x) p' d okSoFar)
+      dsimp only [toCentralAux, liftUnif, Mode.Poly, Mode.roles, Mode.message, Protocol.message]
+      convert hstep; rfl
+  | .oracle, _, _, _, _, _, _, .send X msg k, pState, d, okSoFar => by
+      have hstep := run_toProverStrategy_sender_step oracleRoles (a := .message X) rfl okSoFar
+        (msg pState d) (fun x p' => (k x).toProverStrategy p' d)
+        ((send X msg k).toProverStrategy pState d) rfl
+        (fun tr => let e := (send X msg k).eval d tr; (e.1, (e.2.1, e.2.2)))
+        (liftChalMessage .oracle) (fun _ => rfl)
+        (fun x p' => (k x).toCentralAux p' d okSoFar)
+        (fun x p' => run_toProverStrategy_eq_toCentralAux (k x) p' d okSoFar)
+      dsimp only [toCentralAux, liftUnif, Mode.Poly, Mode.roles, Mode.message,
+        OracleProtocol.message]
+      convert hstep; rfl
+  | .oracle, c, _, _, _, _, _, .sendOracleRaw X I msg k, pState, d, okSoFar => by
+      have hstep := run_toProverStrategy_sender_step oracleRoles (a := .oracle X I) rfl okSoFar
+        ((fun (x, p') => ⟨x, p'⟩) <$> msg pState d)
+        (fun x p' => (k (OracleMap.snd c.bundle (OracleBundle.of X I))).toProverStrategy p' (d, x))
+        ((sendOracleRaw X I msg k).toProverStrategy pState d)
+        (by simp only [toProverStrategy, bind_map_left]; rfl)
+        (fun tr =>
+          let e := (sendOracleRaw X I msg k).eval d tr
+          (e.1, (e.2.1, e.2.2)))
+        (fun _ => liftChalOracle) (fun _ => rfl)
+        (fun x p' => (k (OracleMap.snd c.bundle (OracleBundle.of X I))).toCentralAux p' (d, x)
+          okSoFar)
+        (fun x p' => run_toProverStrategy_eq_toCentralAux
+          (k (OracleMap.snd c.bundle (OracleBundle.of X I))) p' (d, x) okSoFar)
+      rw [simulateQ_map, bind_map_left] at hstep
+      dsimp only [toCentralAux, liftUnif, Mode.Poly, Mode.roles, OracleProtocol.oracle]
+      convert hstep
+  | .plain, _, _, _, _, _, _, .challenge C k, pState, d, okSoFar => by
+      have hstep := run_toProverStrategy_receiver_step plainRoles (a := .challenge C) rfl okSoFar
+        (fun ch => (k ch).toProverStrategy pState d)
+        ((challenge C k).toProverStrategy pState d) rfl
+        (fun tr => let e := (challenge C k).eval d tr; (e.1, (e.2.1, e.2.2)))
+        (fun _ => liftChalChallenge .plain) (fun _ => rfl)
+        (fun ch => (k ch).toCentralAux pState d okSoFar)
+        (fun ch => run_toProverStrategy_eq_toCentralAux (k ch) pState d okSoFar)
+      dsimp only [toCentralAux, drawRootChal, Mode.Poly, Mode.roles, Mode.challenge,
+        Protocol.challenge]
+      convert hstep; rfl
+  | .oracle, _, _, _, _, _, _, .challenge C k, pState, d, okSoFar => by
+      have hstep := run_toProverStrategy_receiver_step oracleRoles (a := .challenge C) rfl okSoFar
+        (fun ch => (k ch).toProverStrategy pState d)
+        ((challenge C k).toProverStrategy pState d) rfl
+        (fun tr => let e := (challenge C k).eval d tr; (e.1, (e.2.1, e.2.2)))
+        (fun _ => liftChalChallenge .oracle) (fun _ => rfl)
+        (fun ch => (k ch).toCentralAux pState d okSoFar)
+        (fun ch => run_toProverStrategy_eq_toCentralAux (k ch) pState d okSoFar)
+      dsimp only [toCentralAux, drawRootChal, Mode.Poly, Mode.roles, Mode.challenge,
+        OracleProtocol.challenge]
+      convert hstep; rfl
+  | m, _, _, _, _, _, p, .prove step k, pState, d, okSoFar => by
+      simp only [toProverStrategy, toCentralAux, liftUnif, eval]
+      rw [Generic.ProverStrategy.simulate_joinSlot, simulateQ_bind]
+      have hjoin : ∀ (p' : OracleComp (unifSpec + challengeSpec m.roles p) _),
+          Interaction.TwoParty.Lens.run p
+            (Strategy.joinSlot (Generic.ProverStrategy.simulate (liftUnifImpl m.roles p) <$>
+              (p' >>= fun v => pure (k.toProverStrategy v d))))
+            (sampler m.roles p fun ch =>
+              liftM ((unifSpec + challengeSpec m.roles p).query (.inr ch))) =
+          p' >>= fun v =>
+            Interaction.TwoParty.Lens.run p
+              (Generic.ProverStrategy.simulate (liftUnifImpl m.roles p) (k.toProverStrategy v d))
+              (sampler m.roles p fun ch =>
+                liftM ((unifSpec + challengeSpec m.roles p).query (.inr ch))) := by
+        intro p'
+        simp only [_root_.map_bind, LawfulApplicative.map_pure]
+        cases p with
+        | pure u =>
+            simp only [Strategy.joinSlot, bind_assoc]
+            erw [run_done]
+            simp only [bind_assoc, LawfulMonad.pure_bind, id_eq]
+            refine bind_congr fun v => ?_
+            erw [run_done]
+        | liftBind a next =>
+            simp only [Strategy.joinSlot, run_node, bind_assoc]
+            cases m <;> cases a <;> exact bind_assoc p' _ _
+      simp only [simulateQ_pure]
+      rw [hjoin, bind_assoc]
+      refine bind_congr fun p' => ?_
+      exact run_toProverStrategy_eq_toCentralAux k p' d okSoFar
+  | _, _, _, _, _, _, _, .guard name ok k, pState, d, okSoFar => by
+      have ih := run_toProverStrategy_eq_toCentralAux k pState d (okSoFar && ok)
+      simp only [toProverStrategy, toCentralAux, eval, List.all_cons, Bool.and_assoc] at ih ⊢
+      exact ih
+  | _, _, _, _, _, _, _, .vprog prog k, pState, d, okSoFar => by
+      have ih := run_toProverStrategy_eq_toCentralAux (k (prog.eval d).2) pState d
+        (okSoFar && (prog.eval d).1.all Check.holds)
+      simp only [toProverStrategy, toCentralAux, eval, List.all_append, Bool.and_assoc] at ih ⊢
+      exact ih
+
+/-- **Unconditional Endpoint-Projection Correctness (Oracle Mode)**:
+For every oracle-mode `Choreo`, running the projected `Interactive.OracleReduction` equals
+`toCentral`. -/
+theorem oracleReduction_runOutcome_eq_toCentral
+    {In Out : OracleBundle} {StmtIn P Q StmtOut : Type} {p : OracleProtocol}
+    (s : StmtIn → Choreo .oracle (.base In) Out P Q StmtOut p)
+    (stmt : StmtIn) (inData : In.Data) (wit : P) :
+    (oracleReduction s).runOutcome stmt inData wit = toCentral s stmt inData wit := by
+  unfold OracleReduction.runOutcome oracleReduction oracleProver toCentral
+  rw [OracleVerifier.run_eq]
+  refine Eq.trans ?_ (run_toProverStrategy_eq_toCentralAux (s stmt) wit inData true)
+  refine bind_congr fun ⟨tr, out, _⟩ => ?_
+  dsimp only
+  have hve := oracleVerifier_verifyWith_eq s stmt inData tr
+  rw [hve.1, hve.2]
+  cases ((s stmt).eval inData tr).1.all Check.holds <;> simp
+
+/-- Unconditional plain-mode `Reduction.runOutcome` projection correctness. -/
+theorem reduction_runOutcome_eq_toCentral
+    {StmtIn P Q StmtOut : Type} {p : Protocol}
+    (s : StmtIn → PlainChoreo P Q StmtOut p) (stmt : StmtIn) (wit : P) :
+    (reduction s).runOutcome stmt wit =
+      (fun o => ⟨o.1, (o.2.1.1.1, o.2.1.2), o.2.2.map Prod.fst⟩) <$>
+        simulateQ (liftPlainSpec p) (toCentral s stmt () wit) := by
+  unfold Reduction.runOutcome reduction prover
+  rw [Verifier.runWithCoins, Verifier.liftWorld_self]
+  rw [Generic.ProverStrategy.simulate_mapOutput, Generic.ProverStrategy.simulate_simulate]
+  rw [run_mapOutput_focal]
+  simp only [bind_map_left]
+  have hrun := congrArg (simulateQ (liftPlainSpec p))
+    (run_toProverStrategy_eq_toCentralAux (s stmt) wit () true)
+  dsimp only [toCentral]
+  rw [← hrun, simulateQ_bind, _root_.map_bind, simulateQ_run_simulate_sampler]
+  have hprover :
+      (⟨fun q => simulateQ QueryImpl.proverWithCoins
+        (QueryImpl.ofLift unifSpec (OracleComp (unifSpec + ([]ₒ : OracleSpec PEmpty.{1}))) q)⟩ :
+        QueryImpl unifSpec (OracleComp (unifSpec + (([]ₒ : OracleSpec PEmpty.{1}) +
+          challengeSpec plainRoles p)))) =
+      ⟨fun q => simulateQ (liftPlainSpec p)
+        (liftM ((unifSpec + challengeSpec plainRoles p).query (.inl q)))⟩ := by
+    ext q
+    dsimp only
+    rw [QueryImpl.ofLift_apply, OracleComp.liftM_eq_liftM_liftM,
+      OracleQuery.liftM_add_left_query, simulateQ_spec_query, simulateQ_spec_query]
+    rfl
+  have hchal :
+      ⇑(QueryImpl.challengeWithCoins (ambient := ([]ₒ : OracleSpec PEmpty.{1}))
+        (chal := challengeSpec plainRoles p)) =
+      fun (ch : ChallengeNode plainRoles p) =>
+        simulateQ (liftPlainSpec p)
+          (liftM ((unifSpec + challengeSpec plainRoles p).query (.inr ch))) := by
+    funext ch
+    rw [simulateQ_spec_query]
+    rfl
+  rw [hprover, hchal]
+  refine bind_congr fun ⟨tr, out, _⟩ => ?_
+  simp only [simulateQ_pure, LawfulApplicative.map_pure, LawfulMonad.pure_bind,
+    verifier_verify_eq, Bool.true_and]
+  cases ((s stmt).eval () tr).1.all Check.holds <;> rfl
+
+/-- **Unconditional Endpoint-Projection Correctness (Plain Mode)**:
+For every `PlainChoreo`, `(reduction s).run stmt wit` equals `toPlainCentralRun s stmt wit`. -/
+theorem reduction_run_eq_toCentral
+    {StmtIn P Q StmtOut : Type} {p : Protocol}
+    (s : StmtIn → PlainChoreo P Q StmtOut p) (stmt : StmtIn) (wit : P) :
+    (reduction s).run stmt wit = toPlainCentralRun s stmt wit := by
+  unfold Reduction.run toPlainCentralRun
+  rw [reduction_runOutcome_eq_toCentral, bind_map_left]
+  congr 2
+  ext ⟨tr, out, verdict⟩
+  cases verdict <;> rfl
+
+end Choreo
+
+end Interactive
