@@ -32,10 +32,10 @@ as decoding on demand.
   for each squeeze query.
 * `DuplexSpongeFS.CompletenessError.iidImpl` applies this independent handler only to tagged
   squeezing calls.
-* `DuplexSpongeFS.CompletenessError.decodeVerifierMessages` decodes an encoded challenge tuple
-  coordinatewise.
-* `DuplexSpongeFS.CompletenessError.plannedFinalState` runs the prover on a supplied challenge tuple
-  and retains its final state.
+* `DuplexSpongeFS.CompletenessError.decodeVerifierMessages` decodes an encoded verifier message
+  tuple coordinatewise.
+* `DuplexSpongeFS.CompletenessError.plannedFinalState` runs the prover on a supplied verifier
+  message tuple and retains its final state.
 
 ## Main results
 
@@ -45,7 +45,8 @@ as decoding on demand.
   at a fixed salt under the independent squeeze interpretation with the law from a presampled
   uniform encoded tuple.
 * `DuplexSpongeFS.CompletenessError.decoded_finalState_distance_le` bounds the final-state distance
-  for decoded uniform challenges versus uniform interactive challenges by the sum of decoder biases.
+  for decoded uniform verifier messages versus uniform interactive verifier messages by the sum of
+  decoder biases.
 The IID proof uses ideal uniform samplers for finite alphabets and encoded verifier messages.
 The compiled prover derives verifier messages from the sponge.
 
@@ -341,7 +342,7 @@ end DuplexSpongeFS.CompletenessError.IIDSqueeze
 
 end
 
-/-! ## Decoder bias for presampled challenges -/
+/-! ## Decoder bias for presampled verifier messages -/
 
 section
 
@@ -376,7 +377,7 @@ def decodeVerifierMessages
     (encoded : EncodedVerifierMessages (pSpec := pSpec) (U := U)) : pSpec.Challenges :=
   fun i => codec.decode i (encoded i)
 
-/-- The decoded and uniform challenge tuples satisfy `TV((Vᵢ)ᵢ, (Yᵢ)ᵢ) ≤ ∑ᵢ εᵢ`.
+/-- The decoded and uniform verifier message tuples satisfy `TV((Vᵢ)ᵢ, (Yᵢ)ᵢ) ≤ ∑ᵢ εᵢ`.
 The `Yᵢ ∼ Unif(Challenge(i))` are independent uniform verifier messages, and
 `εᵢ = bias.bound i`. -/
 theorem discreteTVDist_decodeVerifierMessages_uniform_le_sum
@@ -417,7 +418,8 @@ variable [∀ i, VCVCompatible (pSpec.Challenge i)]
 
 noncomputable local instance decodedPlanSampler :
     SampleableType pSpec.Challenges := sampleableVerifierMessages
-/-- Presampling a uniform plan gives the same honest state as drawing each challenge on demand. -/
+/-- Presampling a uniform plan gives the same honest state as drawing each verifier message on
+demand. -/
 theorem plannedFinalState_uniform
     (P : Prover unifSpec StmtIn WitIn StmtOut WitOut pSpec) (stmt : StmtIn) (wit : WitIn) :
     (($ᵗ pSpec.Challenges) >>= plannedFinalState P stmt wit) =ᵈ
@@ -483,7 +485,7 @@ private def decodedChallengeImpl (decode : ∀ i, Code i → pSpec.Challenge i) 
   toFun q := decode q.1 <$> ($ᵗ (Code q.1))
 
 /-- Presampling `c ∼ Unif(∏ᵢ Code(i))` and returning `decodeᵢ(cᵢ)` gives the same joint law
-`(result, σ_final)` as drawing `cᵢ ∼ Unif(Code(i))` at each ordered challenge call.
+`(result, σ_final)` as drawing `cᵢ ∼ Unif(Code(i))` at each ordered verifier message call.
 Here `σ_final` is the final ambient state. -/
 private theorem OrderedChallenges.presample_decoded {α σ : Type} {lo hi : ℕ}
     {oa : OracleComp (oSpec + [pSpec.Challenge]ₒ) α}

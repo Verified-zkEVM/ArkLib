@@ -186,14 +186,13 @@ run_cmd do
       Id.run (simulateQ (zeroCoins + oracleImpl) (dsfs.verifier () dsfsBytes)) then
     throwError "Both verifiers must observe the private coin answer"
 
-/-- The honest witness echoes every challenge, so the compiled verifier accepts for every
-fixed sponge realization. The final prover message discharges the terminal-state condition. -/
+/-- The honest witness echoes every verifier message, so the compiled verifier accepts for every
+fixed sponge realization. -/
 example (impl : QueryImpl ambient (StateT Bool ProbComp))
     (f : QueryImpl (duplexSpongeOracle Unit UInt8) Id) :
     (protocol.duplexSpongeFiatShamir 1 (pure #v[7])).completeness (pure false)
       (DuplexSpongeFS.ScheduledExecution.interp impl f) {p | p.2 = false} 0 := by
   apply DuplexSpongeFS.payload_perfectCompleteness_fixed protocol (pure false) impl f #v[7] _
-    (.of_lastIsProverMessage _ _ rfl)
   rintro ⟨⟩ wit (rfl : wit = false)
   have hRun : protocol.run () false = (do
       let _ ← spec.getChallenge ⟨0, rfl⟩
@@ -275,7 +274,7 @@ example (impl : QueryImpl ambient (StateT Bool ProbComp)) :
       (U := UInt8) 1).completeness (DuplexSpongeOracleFamily.sampleWithState (pure false))
       (DuplexSpongeOracleFamily.withStatefulOracle impl) {p | p.2 = false} (9 / 65536) := by
   have h := DuplexSpongeFS.duplex_sponge_fiat_shamir_payload_completeness _ (pure false) impl bias
-    1 nondegenerate (ProverRound.PreservesTerminalState.of_lastIsProverMessage _ _ rfl)
+    1 nondegenerate
     (protocol_completeness impl)
   simpa only [spongeLoss_eq, bias_bound, Finset.sum_const_zero, add_zero, zero_add] using h
 
@@ -285,7 +284,7 @@ example (impl : QueryImpl ambient (StateT Bool ProbComp)) :
       1 serializer).completeness (DuplexSpongeOracleFamily.sampleWithState (pure false))
       (DuplexSpongeOracleFamily.withStatefulOracle impl) {p | p.2 = false} (9 / 65536) := by
   have h := DuplexSpongeFS.duplex_sponge_fiat_shamir_completeness _ (pure false) impl bias
-    serializer nondegenerate (ProverRound.PreservesTerminalState.of_lastIsProverMessage _ _ rfl)
+    serializer nondegenerate
     (protocol_completeness impl)
   simpa only [spongeLoss_eq, bias_bound, Finset.sum_const_zero, add_zero, zero_add] using h
 

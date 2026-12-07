@@ -276,7 +276,7 @@ home_page/            site assets and assembled website root
   to those compatibility views without changing oracle effects. See
   [fiat-shamir.md](fiat-shamir.md) for entry points and hypotheses.
 - `FiatShamir/Codec.lean` owns the protocol-message codec. `DuplexSponge/Sponge.lean` owns the
-  ideal-oracle sponge. `DuplexSponge/Construction.lean` owns the optimized round runner and the
+  ideal-oracle sponge. `DuplexSponge/Construction.lean` owns the full-walk round runner and the
   length-parameterized prover and verifier compilers.
   `duplexSpongeFiatShamir δ sampleSalt` samples one private ambient salt, absorbs it once, and
   uses the same salt for every round. The canonical FS transformation is `fiatShamirSalted δ sampleSalt`
@@ -285,15 +285,15 @@ home_page/            site assets and assembled website root
   supplies the generic salt adapter; state restoration carries the salt separately from the IP statement.
   The sampler cannot inspect application inputs, witness-bearing prover states, or the FS oracle.
   The uniform-salt compilers take `InteractiveProtocol oSpec` and produce
-  `NonInteractiveArgument.Randomized (oSpec + fsSpec)`, where `fsSpec` is the canonical challenge
-  or duplex-sponge oracle. The completeness predicates supply uniform private coins internally.
-  DSFS perfect completeness requires that omitted trailing challenge handlers preserve the
-  ambient state. A zero-length
-  salt has no encoded symbols and no wire-format marker.
+  `NonInteractiveArgument.Randomized (oSpec + fsSpec)`, where `fsSpec` is the canonical verifier
+  message or duplex-sponge oracle. The completeness predicates supply uniform private coins internally.
+  Default DSFS completeness runs all verifier message handlers and needs no terminal-state
+  preservation hypothesis. A zero-length salt has no encoded symbols and no wire-format marker.
   Use `pure #v[]` for a query-free zero-length sampler; arbitrary zero-length sampler computations
   can still make ambient queries, even though their return value is unique.
-  The shared runner absorbs messages only when later verifier messages are needed for another
-  prover message. It stops at `ProtocolSpec.proverMessageEnd` and returns the prover messages.
+  The default runner absorbs messages whenever a later verifier message exists and runs through
+  `Fin.last n`. `DuplexSponge/Optimized.lean` exposes the variant that stops at
+  `ProtocolSpec.proverMessageEnd`, with conditional completeness results.
   The reduction prover's terminal output is `(true, ())`.
   `Canonical/Security/Soundness.lean` exposes soundness and knowledge-soundness statements;
   their proofs live in `Canonical/Security/Proofs/Soundness.lean`.
@@ -303,9 +303,10 @@ home_page/            site assets and assembled website root
   typed inverse slot. Keep explicit lifts when stating routing equations or crossing ambiguous
   oracle interfaces.
   `DuplexSponge/Completeness/ReferenceExecution.lean` contains the full reference runner and
-  `Prover.withTranscript`. `DuplexSponge/Completeness/MessageLaw.lean` compares the reference and
-  compiled proof distributions. `DuplexSponge/Completeness/Execution.lean` compares the optimized
-  and reference executions including the state passed to the verifier. `Perfect.lean`
+  `Prover.withTranscript`. `DuplexSponge/Completeness/Execution.lean` tracks the reference
+  execution's ambient state. `Completeness/FullWalk.lean` identifies the default prover with
+  that execution; `Optimized/MessageLaw.lean` and `Optimized/Completeness.lean` establish the
+  corresponding conditional results for the optimized prover. `Perfect.lean`
   gives transcript reconstruction and fixed-oracle support inclusion. The public
   statements live in `DuplexSponge/Completeness.lean`.
   The quantitative proof uses `Security/PermutationProgramming/Comparison.lean` and

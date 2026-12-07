@@ -14,7 +14,8 @@ public import VCVio.OracleComp.Coercions.SubSpec.Routing
 /-!
 # The duplex-sponge Fiat–Shamir construction
 
-The prover samples one salt, absorbs it, and runs the rounds needed to produce the NARG string.
+ArkLib's default DSFS prover samples one salt, absorbs it, and runs every protocol round, including
+verifier message handlers. This preserves the ambient effects of the honest interactive execution.
 The verifier reconstructs the transcript using hash and forward permutation queries.
 A salt length of zero requires no separate wire-format marker. The reduction compiler and
 the byte-facing argument compiler use the same payload and transcript routines.
@@ -26,6 +27,10 @@ the byte-facing argument compiler use the same payload and transcript routines.
 * `InteractiveProtocol.Core.duplexSpongeFiatShamirBytes` compiles it with byte proofs.
 * `InteractiveProtocol.duplexSpongeFiatShamirUniform` and
   `InteractiveProtocol.duplexSpongeFiatShamirBytesUniform` draw salt from the leading private slot.
+
+## References
+
+* [Chiesa, A. and Orrù, M., *A Fiat–Shamir Transformation From Duplex Sponges*][CO25]
 -/
 
 @[expose] public section
@@ -34,7 +39,6 @@ open OracleComp OracleSpec ProtocolSpec
 
 variable {n : ℕ} {pSpec : ProtocolSpec n} {ι : Type} {oSpec : OracleSpec ι}
   {StmtIn WitIn StmtOut WitOut : Type}
-  [VCVCompatible StmtIn] [∀ i, VCVCompatible (pSpec.Challenge i)]
   {U : Type} [SpongeUnit U] [SpongeSize U]
   [Codec pSpec U]
 
@@ -101,78 +105,53 @@ end DuplexSpongeFS
 
 open scoped DuplexSpongeFS
 
-/-! ## Shared proof execution
+/-! ## Full-walk proof execution
 
-The canonical prover absorbs prover messages immediately when a later verifier message can affect a
-subsequent prover message, and stops immediately after the last prover message. The runner takes
-an initialized sponge; it neither samples nor requires a salt.
+The prover runs every round, including trailing verifier message handlers. It absorbs a prover
+message whenever a later verifier message exists. The runner takes an initialized sponge and does
+not sample salt.
 -/
 
-section SharedProofExecution
-
-namespace DuplexSpongeFS
-
-/-- Absorb a prover message only if a later verifier message precedes another prover message. -/
-def needsNARGAbsorption (pSpec : ProtocolSpec n) (j : Fin n) : Prop :=
-  ∃ k : Fin n, j < k ∧ pSpec.dir k = .V_to_P ∧
-    ∃ l : pSpec.MessageIdx, k < l.1
-
-instance (pSpec : ProtocolSpec n) (j : Fin n) :
-    Decidable (needsNARGAbsorption pSpec j) :=
-  inferInstanceAs (Decidable (∃ k : Fin n, j < k ∧ pSpec.dir k = .V_to_P ∧
-    ∃ l : pSpec.MessageIdx, k < l.1))
-
-end DuplexSpongeFS
-
-open DuplexSpongeFS in
-/-- Execute one step of the prefix needed to produce the NARG string. Absorption is immediate
-and occurs only when a later verifier message can affect a subsequent prover message. -/
-def Prover.processRoundDSFS (P : Prover oSpec StmtIn WitIn Bool Unit pSpec) (j : Fin n)
-    (previousRound : OracleComp (oSpec + duplexSpongeOracle StmtIn U)
+/-- One round of the full walk. A prover round sends the message and absorbs its encoding when a
+later verifier message exists. A verifier round first runs `receiveChallenge` to obtain a
+continuation, then squeezes and decodes the verifier message and applies that continuation. -/
+def Prover.processRoundDSFS (P : Prover oSpec StmtIn WitIn StmtOut WitOut pSpec) (j : Fin n)
+    (previous : OracleComp (oSpec + duplexSpongeOracle StmtIn U)
       (pSpec.MessagesUpTo j.castSucc × CanonicalDuplexSponge U × P.PrvState j.castSucc)) :
     OracleComp (oSpec + duplexSpongeOracle StmtIn U)
       (pSpec.MessagesUpTo j.succ × CanonicalDuplexSponge U × P.PrvState j.succ) := do
-  let (messages, sponge, prvState) ← previousRound
+  let (messages, sponge, prvState) ← previous
   match hd : pSpec.dir j with
   | .P_to_V => do
     let (message, nextPrvState) ← P.sendMessage ⟨j, hd⟩ prvState
-    let sponge ← if needsNARGAbsorption pSpec j then do
+    let sponge ← if HasLaterVerifierMessage pSpec j then
         sponge.absorb ((Codec.instSerializeMessage ⟨j, hd⟩).serialize message).toList
       else pure sponge
     return (messages.concat hd message, sponge, nextPrvState)
   | .V_to_P => do
-    let receiveChallenge ← P.receiveChallenge ⟨j, hd⟩ prvState
-    let (verifierMessage, sponge) ← sponge.squeeze (verifierMessageSize ⟨j, hd⟩)
+    let receive ← P.receiveChallenge ⟨j, hd⟩ prvState
+    let (challenge, sponge) ← sponge.squeeze (verifierMessageSize ⟨j, hd⟩)
     return (messages.extend hd, sponge,
-      receiveChallenge ((Codec.instDeserializeChallenge ⟨j, hd⟩).deserialize verifierMessage))
+      receive ((Codec.instDeserializeChallenge ⟨j, hd⟩).deserialize challenge))
 
-/-- Execute a prover prefix in increasing round order, starting from an initialized sponge.
-The prefix must end at or before the last prover message. Beyond that point, the optimized
-sponge state can omit absorbed messages needed to reconstruct the verifier's transcript. -/
-def Prover.runToRoundDSFS (P : Prover oSpec StmtIn WitIn Bool Unit pSpec)
-    (i : Fin (n + 1)) (_hi : i ≤ proverMessageEnd pSpec)
-    (sponge : CanonicalDuplexSponge U) (initialPrvState : P.PrvState 0) :
+/-- Run the full walk from an initialized sponge through the first `i` rounds. -/
+def Prover.runToRoundDSFS (P : Prover oSpec StmtIn WitIn StmtOut WitOut pSpec)
+    (sponge : CanonicalDuplexSponge U) (initialPrvState : P.PrvState 0) (i : Fin (n + 1)) :
     OracleComp (oSpec + duplexSpongeOracle StmtIn U)
       (pSpec.MessagesUpTo i × CanonicalDuplexSponge U × P.PrvState i) :=
-  Fin.induction
-    (zero := pure (default, sponge, initialPrvState))
-    (succ := P.processRoundDSFS) i
+  Fin.induction (pure (default, sponge, initialPrvState)) (P.processRoundDSFS) i
 
-/-- Generate all NARG messages from an initialized sponge. The stopping boundary and
-conversion from a complete prefix are internal; no terminal verifier steps are executed. -/
+/-- Run every protocol round and return all prover messages. Trailing verifier message handlers
+are executed even though they add no messages to the proof. -/
 def Prover.runDSFS (P : Prover oSpec StmtIn WitIn Bool Unit pSpec)
     (sponge : CanonicalDuplexSponge U) (initialPrvState : P.PrvState 0) :
     OracleComp (oSpec + duplexSpongeOracle StmtIn U) pSpec.Messages := do
-  let (messages, _sponge, _lastPrvState) ←
-    P.runToRoundDSFS (proverMessageEnd pSpec) le_rfl sponge initialPrvState
-  pure (MessagesUpTo.completeMessages (i := proverMessageEnd pSpec) messages
-    (message_lt_proverMessageEnd pSpec))
-
-end SharedProofExecution
+  let result ← P.runToRoundDSFS sponge initialPrvState (Fin.last n)
+  pure result.1.toMessages
 
 /-! ## Salted construction
 
-The prover initializes the sponge, samples and absorbs the salt, then runs the shared prefix.
+The prover initializes the sponge, samples and absorbs the salt, then runs every protocol round.
 The NARG string contains the salt and prover messages; the verifier reconstructs the full
 transcript.
 -/
@@ -229,7 +208,7 @@ def Verifier.duplexSpongeFiatShamir (δ : Nat)
   (V.duplexSpongeFiatShamirForward δ).liftOracles
 
 /-- Initialize the sponge, sample and absorb one salt, and produce the prover's NARG payload.
-A pure result conversion can package the payload with the terminal state for a reduction. -/
+A pure result conversion packages the payload for the application or proof-reduction interface. -/
 def Prover.generateDSFSPayload (P : Prover oSpec StmtIn WitIn Bool Unit pSpec) {δ : ℕ}
     (sampleSalt : OracleComp oSpec (Vector U δ)) (stmt : StmtIn)
     (initialPrvState : P.PrvState 0) {α : Type}
@@ -241,8 +220,9 @@ def Prover.generateDSFSPayload (P : Prover oSpec StmtIn WitIn Bool Unit pSpec) {
   let messages ← P.runDSFS sponge initialPrvState
   pure (finish (salt, messages))
 
-/-- **[CO25, Construction 4.3]** — Argument prover for an interactive proof. The final output is an
-accepting claim; only the verifier decides whether the NARG string is accepted. -/
+/-- **[CO25, Construction 4.3]** — Default DSFS argument prover, adapted to run every round.
+The final output is an accepting claim; only the verifier decides whether the NARG string is
+accepted. -/
 def Prover.duplexSpongeFiatShamir (δ : ℕ)
     (P : Prover oSpec StmtIn WitIn Bool Unit pSpec)
     (sampleSalt : OracleComp oSpec (Vector U δ)) :
@@ -265,9 +245,9 @@ end Execution
 
 /-! ## Application-facing construction -/
 
-/-- Generate only the salted NARG string, using the optimized CO25 execution schedule.
-The shared payload routine runs the rounds needed to produce prover messages and omits
-terminal reduction output. -/
+/-- Generate the salted NARG string after running every protocol round.
+The shared payload routine includes trailing verifier message handlers and omits the proof-reduction
+output, which is the fixed accepting claim `(true, ())` in this interface. -/
 def InteractiveProver.duplexSpongeFiatShamir (δ : ℕ)
     (P : InteractiveProver oSpec StmtIn WitIn pSpec)
     (sampleSalt : OracleComp oSpec (Vector U δ)) (stmt : StmtIn) (wit : WitIn) :
@@ -292,15 +272,14 @@ def InteractiveVerifier.duplexSpongeFiatShamir (δ : ℕ)
 
 /-- Compile an interactive protocol to a non-interactive argument with one public salt. -/
 def InteractiveProtocol.Core.duplexSpongeFiatShamir (δ : ℕ)
-    (protocol : InteractiveProtocol.Core oSpec StmtIn WitIn pSpec)
+    (IP : InteractiveProtocol.Core oSpec StmtIn WitIn pSpec)
     (sampleSalt : OracleComp oSpec (Vector U δ)) :
     NonInteractiveArgument (oSpec + duplexSpongeOracle StmtIn U)
       StmtIn WitIn (DSFSTypedNARGString (pSpec := pSpec) (U := U) δ) where
-  prover := protocol.prover.duplexSpongeFiatShamir δ sampleSalt
-  verifier := protocol.verifier.duplexSpongeFiatShamir δ
+  prover := IP.prover.duplexSpongeFiatShamir δ sampleSalt
+  verifier := IP.verifier.duplexSpongeFiatShamir δ
 
-omit [VCVCompatible StmtIn] [∀ i, VCVCompatible (pSpec.Challenge i)] in
-/-- The existing compiler sends exactly the protocol-facing NARG string
+/-- The reduction compiler sends exactly the protocol-facing NARG string
 and a trivial local state. -/
 theorem InteractiveProver.duplexSpongeFiatShamir_sendMessage (δ : ℕ)
     (P : InteractiveProver oSpec StmtIn WitIn pSpec)
@@ -312,7 +291,6 @@ theorem InteractiveProver.duplexSpongeFiatShamir_sendMessage (δ : ℕ)
   simp [InteractiveProver.duplexSpongeFiatShamir, Prover.duplexSpongeFiatShamir,
     Prover.generateDSFSPayload, map_bind]
 
-omit [VCVCompatible StmtIn] [∀ i, VCVCompatible (pSpec.Challenge i)] in
 /-- Wrapping the Boolean verifier in the reduction interface adds only `some`, not new queries. -/
 theorem InteractiveVerifier.duplexSpongeFiatShamir_verify (δ : ℕ)
     (V : InteractiveVerifier oSpec StmtIn pSpec) (stmt : StmtIn)
@@ -336,22 +314,21 @@ def InteractiveVerifier.duplexSpongeFiatShamirBytesForward (δ : ℕ)
 
 /-- Compile DSFS with a serialized proof using the supplied serializer. -/
 def InteractiveProtocol.Core.duplexSpongeFiatShamirBytes (δ : ℕ)
-    (protocol : InteractiveProtocol.Core oSpec StmtIn WitIn pSpec)
+    (IP : InteractiveProtocol.Core oSpec StmtIn WitIn pSpec)
     (serializer : Serializer (DSFSTypedNARGString pSpec U δ))
     (sampleSalt : OracleComp oSpec (Vector U δ)) :
     NonInteractiveArgument (oSpec + duplexSpongeOracle StmtIn U)
       StmtIn WitIn DSFSNARGString :=
-  (protocol.duplexSpongeFiatShamir δ sampleSalt).serialize serializer
+  (IP.duplexSpongeFiatShamir δ sampleSalt).serialize serializer
 
-omit [VCVCompatible StmtIn] [∀ i, VCVCompatible (pSpec.Challenge i)] in
 /-- Lifting the forward-only byte verifier gives the verifier of the serialized argument. -/
 theorem InteractiveProtocol.Core.duplexSpongeFiatShamirBytesForward_lift (δ : ℕ)
-    (protocol : InteractiveProtocol.Core oSpec StmtIn WitIn pSpec)
+    (IP : InteractiveProtocol.Core oSpec StmtIn WitIn pSpec)
     (serializer : Serializer (DSFSTypedNARGString pSpec U δ))
     (sampleSalt : OracleComp oSpec (Vector U δ)) (stmt : StmtIn) (bytes : DSFSNARGString) :
-    (protocol.verifier.duplexSpongeFiatShamirBytesForward δ serializer stmt bytes).liftComp
+    (IP.verifier.duplexSpongeFiatShamirBytesForward δ serializer stmt bytes).liftComp
       (oSpec + duplexSpongeOracle StmtIn U) =
-        (protocol.duplexSpongeFiatShamirBytes δ serializer sampleSalt).verifier stmt bytes := by
+        (IP.duplexSpongeFiatShamirBytes δ serializer sampleSalt).verifier stmt bytes := by
   cases h : serializer.deserialize bytes <;>
     simp [InteractiveVerifier.duplexSpongeFiatShamirBytesForward, duplexSpongeFiatShamirBytes,
       NonInteractiveArgument.serialize, Serializer.verifyBytes, duplexSpongeFiatShamir,

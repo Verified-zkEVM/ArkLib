@@ -22,14 +22,18 @@ ambient state and hash function, their joint laws satisfy
 The same verifier continues from each pair, so the difference between the two acceptance
 probabilities is bounded by the same right-hand side.
 
+The proof uses noncomputable local samplers obtained from finite-type instances for sponge units,
+permutations and encoded verifier message tuples. These describe comparison distributions; the
+executable DSFS compiler uses its supplied salt sampler and oracle handlers.
+
 ## Main results
 
 * `DuplexSpongeFS.CompletenessError.finalState_distance_le` bounds the honest final-state distance
   at a fixed hash function by the capacity loss and the sum of decoder biases for nondegenerate
   rounds.
-* `DuplexSpongeFS.CompletenessError.statefulCompleteness` adds the capacity loss and the sum of
-  decoder biases to the interactive completeness error for nondegenerate rounds when omitted
-  challenge handlers preserve the ambient state.
+* `DuplexSpongeFS.CompletenessError.completeness_of_recordedAcceptance` adds the capacity loss
+  and decoder biases to the interactive completeness error for any argument whose acceptance
+  law agrees with the recorded reference execution.
 -/
 
 @[expose] public section
@@ -402,24 +406,6 @@ theorem completeness_of_recordedAcceptance (δ : ℕ) [SampleableType (Vector U 
   refine (discreteTVDist.bind_le _ _ accept).trans ?_
   simpa only [loss, NNReal.coe_add, NNReal.coe_sum] using
     stateful_finalState_distance_le δ bias IP ambient stmt wit s hashTable hnd
-
-/-- The uniform-salt compiler adds the capacity loss and decoder biases to the IP error. -/
-theorem statefulCompleteness (δ : ℕ) [SampleableType (Vector U δ)]
-    (bias : Codec.DecoderBias (inferInstance : Codec pSpec U))
-    (IP : InteractiveProtocol oSpec StmtIn WitIn pSpec)
-    (init : ProbComp σ) (impl : QueryImpl oSpec (StateT σ ProbComp))
-    (relation : Set (StmtIn × WitIn)) (ε : ℝ≥0) (hnd : NondegenerateRounds pSpec)
-    (hTerminal : IP.PreservesTerminalState impl)
-    (h : IP.completeness init impl relation ε) :
-    (IP.duplexSpongeFiatShamirUniform (U := U) δ).completeness
-      (DuplexSpongeOracleFamily.sampleWithState init)
-      (DuplexSpongeOracleFamily.withStatefulOracle impl) relation
-      (ε + (spongeLoss (pSpec := pSpec) (U := U) δ +
-        ∑ i, bias.bound i)) :=
-  (uniform_completeness_iff (U := U) δ IP _ impl relation _).mpr
-    (completeness_of_recordedAcceptance δ bias IP init impl relation ε hnd h _
-      fun stmt wit => uniform_payload_acceptance_eq_recorded (U := U) δ IP init impl hTerminal
-        stmt wit)
 
 end QuantitativeCompleteness
 

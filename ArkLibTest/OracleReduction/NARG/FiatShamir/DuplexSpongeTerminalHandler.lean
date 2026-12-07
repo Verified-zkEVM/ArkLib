@@ -1,18 +1,19 @@
 /-
 Copyright (c) 2026 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Quang Dao
+Authors: Quang Dao, Chung Thai Nguyen, Yuxi Zheng, Michele Orrù
 -/
 
 import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Construction
-import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.FullWalk
+import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Completeness
+import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Optimized
 
 /-!
-# A trailing challenge handler that changes ambient state
+# A trailing verifier message handler that changes ambient state
 
-The protocol has one prover message followed by one challenge. The prover's handler for that
-trailing challenge sets a flag in a stateful ambient oracle, and the verifier accepts exactly when
-the flag is set. The interactive protocol accepts on every run.
+The protocol has one prover message followed by one verifier message. The prover's handler for that
+trailing verifier message sets a flag in a stateful ambient oracle, and the verifier accepts
+exactly when the flag is set. The interactive protocol accepts on every run.
 
 * The optimized compiled prover stops after the prover message and never runs the handler, so
   the compiled verifier reads an unset flag and rejects.
@@ -26,11 +27,15 @@ open OracleComp OracleSpec ProtocolSpec
 
 namespace DuplexSpongeTerminalHandler
 
+local instance : SampleableType UInt8 :=
+  SampleableType.ofEquiv
+    (⟨UInt8.ofFin, UInt8.toFin, by intro i; simp, by intro u; simp⟩ : Fin 256 ≃ UInt8)
+
 instance : SpongeSize UInt8 where
   N := 4
   R := 2
 
-/-- One prover message, then one challenge. -/
+/-- One prover message, then one verifier message. -/
 abbrev spec : ProtocolSpec 2 :=
   ⟨fun i => if i.val = 0 then .P_to_V else .V_to_P, fun _ => Vector UInt8 1⟩
 
@@ -57,7 +62,7 @@ abbrev flagSpec : OracleSpec Bool := Bool →ₒ Bool
 def flagImpl {m : Type → Type} [Monad m] : QueryImpl flagSpec (StateT Bool m) :=
   ⟨fun q flag => pure (if q then (true, true) else (flag, flag))⟩
 
-/-- The prover sends a zero byte; its handler for the trailing challenge sets the flag.
+/-- The prover sends a zero byte; its handler for the trailing verifier message sets the flag.
 The verifier accepts exactly when the flag is set. -/
 def protocol : InteractiveProtocol.Core flagSpec Unit Unit spec where
   prover :=
@@ -83,19 +88,19 @@ def impl : QueryImpl (flagSpec + duplexSpongeOracle Unit UInt8) (StateT Bool Id)
 def runFrom {α : Type} (comp : OracleComp (flagSpec + duplexSpongeOracle Unit UInt8) α) : α :=
   Id.run ((simulateQ impl comp).run' false)
 
-/-- The challenge oracle of the interactive experiment answers every challenge with `#v[5]`. -/
+/-- The interactive experiment's verifier message oracle always returns `#v[5]`. -/
 def ipImpl : QueryImpl (flagSpec + [spec.Challenge]ₒ'challengeOracleInterface) (StateT Bool Id) :=
   (flagImpl (m := Id)) + (⟨fun _ => pure #v[5]⟩ :
     QueryImpl ([spec.Challenge]ₒ'challengeOracleInterface) (StateT Bool Id))
 
-/-- The interactive protocol accepts when every challenge is `#v[5]`. -/
+/-- The interactive protocol accepts when every verifier message is `#v[5]`. -/
 theorem interactive_accepts :
     Id.run ((simulateQ ipImpl (protocol.run () ())).run' false) = true := by
   decide
 
-def optimized := protocol.duplexSpongeFiatShamir (U := UInt8) 1 (pure #v[7])
+def optimized := protocol.duplexSpongeFiatShamirOptimized (U := UInt8) 1 (pure #v[7])
 
-def fullWalk := DuplexSpongeFS.FullWalk.argument (U := UInt8) 1 protocol (pure #v[7])
+def fullWalk := protocol.duplexSpongeFiatShamir (U := UInt8) 1 (pure #v[7])
 
 run_cmd do
   unless Id.run ((simulateQ ipImpl (protocol.run () ())).run' false) do
@@ -114,6 +119,37 @@ theorem optimized_rejects : runFrom (optimized.run () ()) = false := by
 /-- The full-walk argument accepts at the fixed salt and sponge answers. -/
 theorem fullWalk_accepts : runFrom (fullWalk.run () ()) = true := by
   decide
+
+/-- The interactive protocol accepts for every sampled verifier message, despite changing ambient
+state. -/
+theorem interactive_perfectCompleteness :
+    protocol.completeness (pure false) (flagImpl (m := ProbComp)) Set.univ 0 := by
+  rintro ⟨⟩ ⟨⟩ _
+  have hRun : protocol.run () () = (do
+      let _ ← spec.getChallenge ⟨1, rfl⟩
+      let _ ← liftM (flagSpec.query true : OracleComp flagSpec Bool)
+      liftM (flagSpec.query false : OracleComp flagSpec Bool)) := by
+    simp [InteractiveProtocol.Core.run, Prover.runToRound, Prover.processRound,
+      InteractiveProver.toReductionProver, protocol, spec]
+  simp only [hRun, simulateQ_bind, QueryImpl.simulateQ_addLift_liftM_left,
+    QueryImpl.simulateQ_addLift_liftM_right]
+  simp only [Fin.isValue, Challenge, ChallengeIdx,
+    HasQuery.instOfMonadLift_query, flagImpl, simulateQ_query, OracleQuery.input_query,
+    OracleQuery.cont_query, ↓reduceIte, id_map, monadLift_self, Bool.false_eq_true,
+    StateT.run'_eq, StateT.run_bind, StateT.run_monadLift, bind_pure_comp, bind_map_left,
+    map_bind, Functor.map_map, pure_bind, _root_.prEvent_bind_const, ↓prEvent_true_eq_one,
+    one_mul, ENNReal.coe_zero, tsub_zero, ge_iff_le]
+  change (1 : ENNReal) ≤ Pr{let b ← (pure true : ProbComp Bool)}[b = true]
+  simp
+
+/-- The public default theorem applies to the state-changing terminal handler without a
+terminal-state preservation hypothesis. -/
+example :
+    fullWalk.completeness (pure false)
+      (DuplexSpongeFS.ScheduledExecution.interp (flagImpl (m := ProbComp)) spongeAnswers)
+      Set.univ 0 :=
+  DuplexSpongeFS.payload_perfectCompleteness_fixed protocol (pure false) flagImpl spongeAnswers
+    #v[7] Set.univ interactive_perfectCompleteness
 
 end DuplexSpongeTerminalHandler
 
