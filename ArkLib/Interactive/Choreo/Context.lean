@@ -1,0 +1,302 @@
+/-
+Copyright (c) 2026 ArkLib Contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Quang Dao
+-/
+module
+
+public import ArkLib.Interactive.Oracle.LiftContext
+
+/-!
+# Oracle scopes, slots, handles, verifier computations, and protocol modes
+
+This module provides the context and verifier-computation infrastructure for mode-indexed
+protocol descriptions (`Choreo`):
+
+* `OracleSlot`, `OracleScope`, `OracleHandle`, `PrefixOf`, `OracleHandle.weaken`: typed oracle
+  slots and right-growing oracle scopes whose `PrefixOf` typeclass resolves linearly without
+  unfolding bundle sums.
+* `VerifierCheck`, `VerifierComp`: small computable verifier computations with named checks
+  (`VerifierComp.check`), handle queries (`VerifierComp.ask`), pure evaluation
+  (`VerifierComp.eval`), oracle execution (`VerifierComp.run`, `VerifierComp.value`), and
+  simulation agreement theorems (`VerifierComp.simulate_run`, `VerifierComp.simulate_value`).
+* `Choreo.Mode`: protocol mode (`.plain` or `.oracle`) indexing `Mode.Poly`, `Mode.roles`, and
+  `Mode.Tree`. Because `Mode.Poly .plain` reduces to `PlainPoly` and `Mode.Poly .oracle` reduces
+  to `OraclePoly`, `Mode.Tree .plain` is definitionally `Protocol` and `Mode.Tree .oracle` is
+  definitionally `OracleProtocol`.
+-/
+
+@[expose] public section
+
+namespace Interactive.Choreo
+
+open Interaction
+open PFunctor FreeM Interaction.TwoParty.Lens OracleComp
+
+/-! ### Oracle slots, scopes, and handles -/
+
+/-- An oracle slot: a carrier type together with its query interface. -/
+structure OracleSlot : Type 1 where
+  X : Type
+  I : OracleInterface X
+
+namespace OracleSlot
+
+/-- The query type of an oracle slot. -/
+abbrev Query (o : OracleSlot) : Type := o.I.Query
+
+/-- The response type of a query to an oracle slot. -/
+abbrev Resp (o : OracleSlot) (q : o.Query) : Type := o.I.spec q
+
+/-- The singleton `OracleBundle` for an oracle slot. -/
+@[reducible]
+def bundle (o : OracleSlot) : OracleBundle := OracleBundle.of o.X o.I
+
+end OracleSlot
+
+/-- A structured oracle scope that grows on the right at each `sendOracle`. Because
+`OracleScope` is an inductive type rather than `@[reducible] OracleBundle.sum`, typeclass synthesis
+for `PrefixOf` matches directly on `.extend` without unfolding bundles. -/
+inductive OracleScope : Type 1 where
+  | base (B : OracleBundle) : OracleScope
+  | extend (c : OracleScope) (B : OracleBundle) : OracleScope
+
+namespace OracleScope
+
+/-- Interpret an `OracleScope` as an `OracleBundle`. -/
+@[reducible]
+def bundle : OracleScope → OracleBundle
+  | .base B => B
+  | .extend c B => c.bundle.sum B
+
+end OracleScope
+
+/-- A handle to oracle slot `o` created at oracle scope `c` is an `OracleMap` from `c.bundle` to
+`o.bundle`. Because it is first-order (`f`, `impl`, `law`), both oracle verification and plain
+evaluation run on the same handle term. -/
+abbrev OracleHandle (c : OracleScope) (o : OracleSlot) : Type := OracleMap c.bundle o.bundle
+
+/-- `PrefixOf c₁ c₂` witnesses that `c₁` is a prefix of `c₂`. Only two linear instances exist
+(reflexivity and `.extend`), giving a linear, unambiguous search in scope depth. -/
+class PrefixOf (c₁ c₂ : OracleScope) : Type where
+  map : OracleMap c₂.bundle c₁.bundle
+
+instance (priority := high) PrefixOf.refl (c : OracleScope) : PrefixOf c c where
+  map := OracleMap.id c.bundle
+
+instance PrefixOf.left {c₁ c₂ : OracleScope} {B : OracleBundle} [h : PrefixOf c₁ c₂] :
+    PrefixOf c₁ (.extend c₂ B) where
+  map := h.map.comp (OracleMap.fst c₂.bundle B)
+
+namespace OracleHandle
+
+/-- Weaken an `OracleHandle` from any earlier prefix scope `c₀` into the current oracle scope
+`c`. -/
+@[reducible]
+def weaken {c₀ c : OracleScope} {o : OracleSlot} [PrefixOf c₀ c] (h : OracleHandle c₀ o) :
+    OracleHandle c o :=
+  h.comp (PrefixOf.map (c₁ := c₀) (c₂ := c))
+
+end OracleHandle
+
+/-! ### Named checks and verifier computations (`VerifierComp`) -/
+
+/-- A named, decidable, computable verifier check. -/
+structure VerifierCheck where
+  name : String
+  holds : Bool
+deriving DecidableEq, Repr
+
+/-- A small verifier computation over the oracle scope `c`. It can query any handle in scope (via
+`PrefixOf`), emit named computable checks, and return a value of type `α` in `do` notation. -/
+inductive VerifierComp (c : OracleScope) : Type → Type 1 where
+  | pure {α : Type} (a : α) : VerifierComp c α
+  | query {c₀ : OracleScope} (inst : PrefixOf c₀ c) {o : OracleSlot}
+      (h : OracleHandle c₀ o) (q : o.Query) {α : Type} (k : o.Resp q → VerifierComp c α) :
+      VerifierComp c α
+  | require (name : String) (ok : Bool) {α : Type} (k : VerifierComp c α) : VerifierComp c α
+
+namespace VerifierComp
+
+/-- Bind for `VerifierComp`, enabling standard `do` notation. -/
+def bind {c : OracleScope} {α β : Type} :
+    VerifierComp c α → (α → VerifierComp c β) → VerifierComp c β
+  | .pure a, f => f a
+  | .query inst h q k, f => .query inst h q fun r => bind (k r) f
+  | .require name ok k, f => .require name ok (bind k f)
+
+instance (c : OracleScope) : Monad (VerifierComp c) where
+  pure := VerifierComp.pure
+  bind := VerifierComp.bind
+
+/-- Query a handle in scope inside a `VerifierComp` `do` block. -/
+def ask {c₀ c : OracleScope} [inst : PrefixOf c₀ c] {o : OracleSlot}
+    (h : OracleHandle c₀ o) (q : o.Query) : VerifierComp c (o.Resp q) :=
+  .query inst h q .pure
+
+/-- Emit a named computable check inside a `VerifierComp` `do` block. -/
+def check {c : OracleScope} (name : String) (ok : Bool) : VerifierComp c Unit :=
+  .require name ok (.pure ())
+
+/-- Translate a `VerifierComp c α` into `VerifierComp c' α` along
+`m : OracleMap c'.bundle c.bundle`. -/
+def mapBundle {c c' : OracleScope} {α : Type} :
+    VerifierComp c α → OracleMap c'.bundle c.bundle → VerifierComp c' α
+  | .pure a, _ => .pure a
+  | .query inst h q k, m =>
+      .query (PrefixOf.refl c') ((h.comp inst.map).comp m) q fun r => (k r).mapBundle m
+  | .require name ok k, m => .require name ok (k.mapBundle m)
+
+/-- Pure computable evaluation of a `VerifierComp` against concrete scope data
+`d : c.bundle.Data`, returning the list of named checks and the computed output value. -/
+def eval {c : OracleScope} {α : Type} (d : c.bundle.Data) :
+    VerifierComp c α → List VerifierCheck × α
+  | .pure a => ([], a)
+  | .query inst (o := o) h q k =>
+      let ans : o.Resp q := o.I.answer (h.f (inst.map.f d)) q
+      (k ans).eval d
+  | .require name ok k =>
+      let (cs, a) := k.eval d
+      (⟨name, ok⟩ :: cs, a)
+
+/-- Run a `VerifierComp` as an oracle verifier computation over `FullB`, rejecting on any failed
+check. -/
+def run {FullB : OracleBundle} {c : OracleScope} (route : OracleMap FullB c.bundle) {α : Type} :
+    VerifierComp c α → OptionT (OracleComp FullB.spec) α
+  | .pure a => OptionT.mk (Pure.pure (some a))
+  | .query inst h q k => OptionT.mk do
+      let ans ← ((h.comp inst.map).comp route).impl q
+      ((k ans).run route).run
+  | .require _ ok k => OptionT.mk do
+      if ok then (k.run route).run else Pure.pure none
+
+/-- Run a `VerifierComp` as a total query computation over `FullB`, skipping checks. -/
+def value {FullB : OracleBundle} {c : OracleScope} (route : OracleMap FullB c.bundle)
+    {α : Type} : VerifierComp c α → OracleComp FullB.spec α
+  | .pure a => Pure.pure a
+  | .query inst h q k => do
+      let ans ← ((h.comp inst.map).comp route).impl q
+      (k ans).value route
+  | .require _ _ k => k.value route
+
+/-- Evaluating `prog.mapBundle m` on `d'` equals evaluating `prog` on `m.f d'`. -/
+theorem eval_mapBundle {c c' : OracleScope} {α : Type}
+    (m : OracleMap c'.bundle c.bundle) (d' : c'.bundle.Data) : (prog : VerifierComp c α) →
+    (prog.mapBundle m).eval d' = prog.eval (m.f d')
+  | .pure _ => rfl
+  | .query _ _ _ k => eval_mapBundle m d' (k _)
+  | .require name ok k => by
+      simp only [mapBundle, eval, eval_mapBundle m d' k]
+
+/-- Answering `prog.run route` from `fullData` returns `some val` iff every named check holds. -/
+theorem simulate_run {FullB : OracleBundle} {c : OracleScope} (route : OracleMap FullB c.bundle)
+    (fullData : FullB.Data) {α : Type} : (prog : VerifierComp c α) →
+    simulateQ (FullB.answer fullData) (prog.run route).run =
+      if (prog.eval (route.f fullData)).1.all VerifierCheck.holds then
+        some (prog.eval (route.f fullData)).2
+      else none
+  | .pure _ => rfl
+  | .query inst (o := o) h q k => by
+      simp only [run, OptionT.run_mk, simulateQ_bind]
+      have hlaw := ((h.comp inst.map).comp route).law fullData q
+      rw [hlaw]
+      exact simulate_run route fullData
+        (k (o.I.answer (h.f (inst.map.f (route.f fullData))) q))
+  | .require name ok k => by
+      simp only [run, OptionT.run_mk, eval]
+      cases ok
+      · rfl
+      · simp [simulate_run route fullData k]
+
+/-- Answering `prog.value route` from `fullData` always equals `(prog.eval _).2`. -/
+theorem simulate_value {FullB : OracleBundle} {c : OracleScope} (route : OracleMap FullB c.bundle)
+    (fullData : FullB.Data) {α : Type} : (prog : VerifierComp c α) →
+    simulateQ (FullB.answer fullData) (prog.value route) = (prog.eval (route.f fullData)).2
+  | .pure _ => rfl
+  | .query inst (o := o) h q k => by
+      simp only [value, simulateQ_bind]
+      have hlaw := ((h.comp inst.map).comp route).law fullData q
+      rw [hlaw]
+      exact simulate_value route fullData
+        (k (o.I.answer (h.f (inst.map.f (route.f fullData))) q))
+  | .require _ _ k => simulate_value route fullData k
+
+/-- `VerifierComp.eval` distributes over `VerifierComp.bind`. -/
+@[simp] theorem eval_bind {c : OracleScope} {α β : Type} (d : c.bundle.Data) :
+    (p : VerifierComp c α) → (f : α → VerifierComp c β) →
+    (p.bind f).eval d =
+      let (cs₁, a) := p.eval d
+      let (cs₂, b) := (f a).eval d
+      (cs₁ ++ cs₂, b)
+  | .pure a, f => rfl
+  | .query _ _ _ k, f => eval_bind d (k _) f
+  | .require name ok k, f => by
+      simp only [bind, eval, eval_bind d k f, List.cons_append]
+
+@[simp] theorem eval_pure {c : OracleScope} {α : Type} (d : c.bundle.Data) (a : α) :
+    (VerifierComp.pure a : VerifierComp c α).eval d = ([], a) := rfl
+
+@[simp] theorem eval_monadPure {c : OracleScope} {α : Type} (d : c.bundle.Data) (a : α) :
+    (Pure.pure a : VerifierComp c α).eval d = ([], a) := rfl
+
+@[simp] theorem eval_monadBind {c : OracleScope} {α β : Type} (d : c.bundle.Data)
+    (p : VerifierComp c α) (f : α → VerifierComp c β) :
+    (p >>= f).eval d =
+      let (cs₁, a) := p.eval d
+      let (cs₂, b) := (f a).eval d
+      (cs₁ ++ cs₂, b) :=
+  eval_bind d p f
+
+@[simp] theorem eval_ask {c₀ c : OracleScope} [inst : PrefixOf c₀ c] {o : OracleSlot}
+    (d : c.bundle.Data) (h : OracleHandle c₀ o) (q : o.Query) :
+    (VerifierComp.ask h q : VerifierComp c (o.Resp q)).eval d =
+      ([], o.I.answer (h.f (inst.map.f d)) q) := rfl
+
+@[simp] theorem eval_check {c : OracleScope} (d : c.bundle.Data) (name : String) (ok : Bool) :
+    (VerifierComp.check name ok : VerifierComp c Unit).eval d = ([⟨name, ok⟩], ()) := rfl
+
+end VerifierComp
+
+/-! ### Protocol mode (`Choreo.Mode`) -/
+
+/-- Protocol mode: plain protocols (`PlainPoly`, `plainRoles`) or oracle protocols (`OraclePoly`,
+`oracleRoles`). -/
+inductive Mode : Type where
+  | plain : Mode
+  | oracle : Mode
+deriving DecidableEq, Repr
+
+namespace Mode
+
+/-- Move polynomial functor of a mode. Because `Mode.Poly .plain` reduces to `PlainPoly` and
+`Mode.Poly .oracle` reduces to `OraclePoly`, `Tree .plain` is definitionally `Protocol` and
+`Tree .oracle` is definitionally `OracleProtocol`. -/
+@[reducible]
+def Poly : Mode → PFunctor.{1, 0}
+  | .plain => PlainPoly
+  | .oracle => OraclePoly
+
+/-- Role assignment of a mode (`plainRoles` or `oracleRoles`). -/
+@[reducible]
+def roles : (m : Mode) → PFunctor.Lens m.Poly rolePoly0
+  | .plain => plainRoles
+  | .oracle => oracleRoles
+
+/-- Protocol tree type of a mode (`Protocol` for `.plain`, `OracleProtocol` for `.oracle`). -/
+abbrev Tree (m : Mode) : Type 1 := FreeM m.Poly Unit
+
+/-- Prover public message node in mode `m`. -/
+@[reducible]
+def message : (m : Mode) → (X : Type) → (X → m.Tree) → m.Tree
+  | .plain, X, rest => Protocol.message X rest
+  | .oracle, X, rest => OracleProtocol.message X rest
+
+/-- Verifier challenge node in mode `m`. -/
+@[reducible]
+def challenge : (m : Mode) → (C : Type) → m.Tree → m.Tree
+  | .plain, C, rest => Protocol.challenge C rest
+  | .oracle, C, rest => OracleProtocol.challenge C rest
+
+end Mode
+
+end Interactive.Choreo
