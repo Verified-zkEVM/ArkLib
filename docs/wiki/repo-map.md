@@ -70,7 +70,8 @@ home_page/            site assets and assembled website root
   `ArkLib/Security/DuplexSponge/`. Its zero-knowledge simulator is in `Simulator.lean` and
   `Programming.lean`, the zero-knowledge hybrids are in `ZeroKnowledge/`, and the
   zero-knowledge theorem is in `ZeroKnowledge.lean`, with its round and decoder conditions in
-  `Nondegeneracy.lean` and `DecoderBias.lean`; the soundness hybrids are in `Soundness/`; see
+  `Nondegeneracy.lean` and `DecoderBias.lean`; static codecs are in `StaticCodec.lean`, the salted
+  verifier is in `SaltedVerifier.lean`, and the soundness hybrids are in `Soundness/`; see
   [fiat-shamir.md](fiat-shamir.md#interaction-layer-duplex-sponge-compiler).
 - `ProofSystem/Sumcheck/` contains native Sumcheck statements and arithmetic (`Types`,
   `IndexedDomain`), its fixed protocol (`Tree`), and its indexed verifier and round-by-round proof
