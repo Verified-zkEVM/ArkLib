@@ -63,8 +63,10 @@ home_page/            site assets and assembled website root
   notion between two oracle verifiers whose decisions and output maps agree, and along an
   equality of protocol trees. `Choreo/` holds live oracle contexts, handles, verifier programs,
   and `Mode` (`Context.lean`), choreographies with `verifier`, `oracleVerifier`, and
-  `oracleAccepts` (`Basic.lean`), prover/reduction projections (`Projection.lean`), and
-  oracle-bundle erasure (`Erase.lean`). `Legacy/` embeds legacy protocol specifications
+  `oracleAccepts` (`Basic.lean`), prover/reduction projections (`Projection.lean`),
+  oracle-bundle erasure (`Erase.lean`), and sequential composition (`bindPath`, `bind`),
+  accept-only agreement (`AcceptAgrees`), and `toOracleMode` (`Composition.lean`). `Legacy/`
+  embeds legacy protocol specifications
   ([legacy embedding](../design/interaction-layer/legacy-embedding.md)), including the oracle
   tree of appended specifications (`Legacy/OracleAppend.lean`) and pure challenge slots
   (`Legacy/PureSlots.lean`). Its acceptance tests live in `ArkLibTest/Interactive/`.
@@ -1206,5 +1208,7 @@ the generated `ArkLib.lean` umbrella and production modules must not import them
 challenges and the public-coin sampler), `Oracle.lean` (query-only decisions and output
 oracles), `Composition.lean` (routed composed oracle queries), `Security.lean`
 (classical-model and round-by-round security), `Security/RoundByRoundTree.lean`
-(binder-style round-by-round soundness certificates), and `Choreo/Basic.lean`
-(choreographic projection, erasure, transport, and completeness tests).
+(binder-style round-by-round soundness certificates), `Choreo/Basic.lean`
+(choreographic projection, erasure, transport, and completeness tests), and
+`Choreo/Composition.lean` (plain and oracle `Choreo.bind`, `AcceptAgrees`, and `toOracleMode`
+tests).
