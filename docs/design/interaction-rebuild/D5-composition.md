@@ -102,9 +102,9 @@ composed run: the two interactions, then the two decisions.
 ([`Security/Composition/Completeness.lean`](../../../ArkLib/Interactive/Security/Composition/Completeness.lean))
 give error `ε₁ + ε₂` from the errors of the two stages. The intermediate relation relates the
 handed-over statement and witness directly, so the suffix prover in the composed run is the one
-that the suffix's completeness covers. The theorems take one further hypothesis.
+that the suffix's completeness covers. The plain theorem takes one further hypothesis.
 
-- `hreorder` (plain reductions only): taking the prefix decision at the boundary leaves the law of
+- `hreorder` (plain reductions only): taking the prefix decision at the boundary leaves the distribution of
   the experiment unchanged. The composed run decides the prefix after the suffix interaction. With a
   stateful ambient oracle the suffix prover can therefore change what a plain prefix decision sees.
   The hypothesis holds when the prefix decision makes no ambient query and when the ambient

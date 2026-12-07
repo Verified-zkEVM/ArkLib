@@ -1055,7 +1055,7 @@ intermediate relation relates the handed-over statement and witness, and no prem
 identify the suffix prover.
 
 - For plain reductions, `Reduction.append_completeness` takes one premise `hreorder` stating that
-  the experiment over the composed run has the same law as the experiment over the boundary-decided
+  the experiment over the composed run has the same distribution as the experiment over the boundary-decided
   run (`Reduction.appendBoundaryRun`). A counter oracle shows that this premise is needed when a
   plain prefix decision can query a stateful ambient oracle: if the prefix verifier accepts only
   when the counter reads 0 and the suffix prover queries the counter once, the honest prefix
@@ -1122,7 +1122,7 @@ notions of an oracle verifier are defined through `V.toPlain`. They keep their n
 unconditional `_iff` lemma states the direct oracle form for each. `OracleVerifier.validAcceptance`
 reads `V.decisionOn` directly as a value without an ambient handler, and
 `toPlain_validAcceptance_iff` equates it to `Verifier.validAcceptance` for `V.toPlain` under every
-implementation of `[]ₒ`. In the round-by-round knowledge forms the output witness family and the
+implementation of `[]ₒ` with `[Nonempty σ]`. In the round-by-round knowledge forms the output witness family and the
 output relation read the oracle transcript through `ofPlainTranscript`.
 
 | Notion | Definition | Direct oracle form |

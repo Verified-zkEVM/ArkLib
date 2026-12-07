@@ -220,10 +220,10 @@ defined as the plain notions of `V.toPlain`, with round-by-round errors pulled b
 `ArkLib/OracleReduction/Security/SpecialSoundness.lean:135`). Oracle completeness on `main`
 already takes inputs as pairs `(x, d)` of a statement and input oracle data
 (`OracleReduction.completeness`, `ArkLib/Interactive/Security/Completeness.lean`). Rework 6
-proves an `_iff` lemma against each oracle statement before the no-ambient refactor removes the
-parallel families `OracleVerifier.soundnessUsing`, `soundnessWith`, `validAcceptanceUsing`, and
-`validAcceptanceWith`, leaving `OracleVerifier.validAcceptance` deterministic
-(`ArkLib/Interactive/Security/Soundness.lean`, `Oracle/Accepts.lean`).
+proved an `_iff` lemma against each ambient-oracle statement, and the no-ambient refactor then
+removed the parallel families `OracleVerifier.soundnessUsing`, `soundnessWith`,
+`validAcceptanceUsing`, and `validAcceptanceWith`, leaving `OracleVerifier.validAcceptance`
+deterministic (`ArkLib/Interactive/Security/Soundness.lean`, `Oracle/Accepts.lean`).
 
 Because `toPlain` gives the verifier the data, these notions see relations on data (record D10). It
 does not cover three things, which keep oracle-specific statements: query complexity (how many
