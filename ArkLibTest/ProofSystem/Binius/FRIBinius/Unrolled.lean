@@ -6,18 +6,23 @@ Authors: Chung Thai Nguyen, Alexander Hicks
 
 import ArkLibTest.ProofSystem.RingSwitching.Conformance.BiniusComposition
 import ArkLib.ProofSystem.Binius.FRIBinius.Unrolled.General
+import CompPoly.Fields.Binary.Tower.Concrete.Basis
 
 /-!
 # Unrolled FRI-Binius regression checks
 
-The checks use the `GF(16)/GF(2)` instance of the separate-sum-check composition test: two packed
-variables, one retained variable, the nonconstant source `X₀ + X₂` and its honest first oracle.
+The first checks use the `GF(16)/GF(2)` instance of the separate-sum-check composition test:
+packing eliminates two of the three variables of the source `X₀ + X₂`.
 
 * Both compositions are stated for the same input relation.
 * The honest source is accepted with probability one.
 * The unrolled bound is the separate-sum-check bound minus `2ℓ'/|L|`, and is below one.
 * The Binary Basefold final check multiplies by the multiplier value: with a zero multiplier it
   still requires a zero target, and at `evalMultiplier` it is the `eq̃` check.
+
+The `GF(256)/GF(4)` checks use a four-vector packing basis and an eight-vector additive-domain
+basis. In particular, both compositions support two folds per block with `ℓ' + R = 4`, where
+the earlier requirement `ℓ' + R < 2^κ` would fail.
 -/
 
 open OracleComp OracleSpec ProtocolSpec Module MvPolynomial
@@ -34,27 +39,28 @@ local instance : SampleableType Gf16 := SampleableType.ofFintype Gf16
 local instance : Fact (Fintype.card (ZMod 2) = 2) := ⟨by simp⟩
 local instance : Fact ((1 : ℕ) ∣ 1) := ⟨by decide⟩
 local instance : Fact (basis 0 = 1) := ⟨betaBasis_zero⟩
+local instance : Fact (LinearIndependent (ZMod 2) ⇑basis) := ⟨basis.linearIndependent⟩
 local instance : Fact (Nat.Prime (ringChar (ZMod 2))) :=
   ⟨CharP.prime_ringChar (ZMod 2)⟩
 
 /-- The unrolled composition is secure for the input relation of the separate-sum-check
 composition. -/
 example {σ : Type} (init : ProbComp σ) (impl : QueryImpl []ₒ (StateT σ ProbComp)) :
-    ((Binius.FRIBinius.Unrolled.fullVerifier 2 (ZMod 2) basis
+    ((Binius.FRIBinius.Unrolled.fullVerifier 2 (ZMod 2) basis basis
       (ℓ' := 1) (R := 1) (ϑ := 1) (by decide) (ℓ := 3) rfl 8).toVerifier
       (Oₛₒ := fun i : Empty => nomatch i)).rbrKnowledgeSoundness init impl
       (TensorPrefix.relIn profile rfl interface) acceptRejectOracleRel
-      (Binius.FRIBinius.Unrolled.fullError 2 (ZMod 2) basis (ϑ := 1) (by decide) 8) :=
-  Binius.FRIBinius.Unrolled.fullVerifier_rbrKnowledgeSoundness 2 (ZMod 2) basis
+      (Binius.FRIBinius.Unrolled.fullError 2 (ZMod 2) basis basis (ϑ := 1) (by decide) 8) :=
+  Binius.FRIBinius.Unrolled.fullVerifier_rbrKnowledgeSoundness 2 (ZMod 2) basis basis
     (ℓ' := 1) (R := 1) (ϑ := 1) (by decide) (ℓ := 3) rfl 8 init impl
 
 /-- The unrolled composite accepts the nonconstant honest source with probability one. -/
 theorem honest_probability {σ : Type} (init : ProbComp σ)
     (impl : QueryImpl []ₒ (StateT σ ProbComp)) :
     let R := OracleReduction.toReduction (Oₛₒ := fun i : Empty => nomatch i)
-      (Binius.FRIBinius.Unrolled.fullReduction 2 (ZMod 2) basis
+      (Binius.FRIBinius.Unrolled.fullReduction 2 (ZMod 2) basis basis
         (ℓ' := 1) (R := 1) (ϑ := 1) (by decide) (ℓ := 3) rfl 8)
-    let pSpec := Binius.FRIBinius.Unrolled.pSpec 2 (ZMod 2) basis
+    let pSpec := Binius.FRIBinius.Unrolled.pSpec 2 (ZMod 2) basis basis
       (ℓ' := 1) (R := 1) (ϑ := 1) (by decide) 8
     let pImpl : QueryImpl ([]ₒ + [pSpec.Challenge]ₒ'challengeOracleInterface)
       (StateT σ ProbComp) := QueryImpl.addLift impl challengeQueryImpl
@@ -62,12 +68,12 @@ theorem honest_probability {σ : Type} (init : ProbComp σ)
       let st ← init
       (simulateQ pImpl (R.run ((point, aeval point source.val), honestOracle) source).run).run' st}[
         (out.2, out.1.2.2) ∈ acceptRejectOracleRel ∧ out.1.2.1 = out.2] = 1 := by
-  have h := Binius.FRIBinius.Unrolled.fullReduction_perfectCompleteness 2 (ZMod 2) basis
+  have h := Binius.FRIBinius.Unrolled.fullReduction_perfectCompleteness 2 (ZMod 2) basis basis
     (ℓ' := 1) (R := 1) (ϑ := 1) (by decide) (ℓ := 3) rfl 8 init impl
   change Reduction.perfectCompleteness init impl
     (TensorPrefix.relIn profile rfl interface.strictView)
     acceptRejectOracleRel (OracleReduction.toReduction (Oₛₒ := fun i : Empty => nomatch i)
-      (Binius.FRIBinius.Unrolled.fullReduction 2 (ZMod 2) basis
+      (Binius.FRIBinius.Unrolled.fullReduction 2 (ZMod 2) basis basis
         (ℓ' := 1) (R := 1) (ϑ := 1) (by decide) (ℓ := 3) rfl 8)) at h
   rw [Reduction.perfectCompleteness_eq_prob_one] at h
   exact h ((point, aeval point source.val), honestOracle) source honest_input_actual
@@ -124,6 +130,125 @@ example (s : Statement (L := Gf16) (SumcheckBaseContext Gf16 1) (Fin.last 1) ×
 end FinalCheck
 
 end ArkLibTest.FRIBinius.Unrolled
+
+/-! ### A ground field larger than the prime field -/
+
+namespace ArkLibTest.FRIBinius.NonBitGroundField
+
+open ConcreteBinaryTower
+open scoped Binius.FRIBinius
+
+private abbrev K := ConcreteBTField 1 -- 4 elements
+private abbrev L := ConcreteBTField 3 -- 256 elements
+
+local instance : Algebra K L := ConcreteBTFieldAlgebra (h_le := by decide)
+local instance : Fintype L := (getBTFResult 3).instFintype
+local instance : SampleableType L := SampleableType.ofFintype L
+
+private def packingBasis : Basis (Fin (2 ^ 2)) K L := multilinearBasis 1 3 (by decide)
+
+private theorem card_extension : Fintype.card L = 256 :=
+  (getBTFResult 3).fieldFintypeCard.trans (by norm_num)
+
+private def rawDomainBasis : Basis (Fin 8) (ZMod 2) L :=
+  Module.finBasisOfFinrankEq (ZMod 2) L (by
+    apply Nat.pow_right_injective (show 2 ≤ (2 : ℕ) by decide)
+    simpa [ZMod.card] using
+      (Module.card_eq_pow_finrank (K := ZMod 2) (V := L)).symm.trans card_extension)
+
+private def domainBasis : Basis (Fin 8) (ZMod 2) L :=
+  rawDomainBasis.map ((Units.mk0 (rawDomainBasis 0) (rawDomainBasis.ne_zero 0)).mulLeftLinearEquiv
+    (ZMod 2) L).symm
+
+local instance : Fact (domainBasis 0 = 1) := ⟨by
+  change ((Units.mk0 (rawDomainBasis 0) (rawDomainBasis.ne_zero 0)).mulLeftLinearEquiv
+    (ZMod 2) L).symm (rawDomainBasis 0) = 1
+  rw [Units.symm_mulLeftLinearEquiv_apply]
+  simp [rawDomainBasis.ne_zero]⟩
+local instance : Fact ((1 : ℕ) ∣ 1) := ⟨dvd_refl 1⟩
+
+private theorem hrate : 1 + 1 < 8 := by decide
+private theorem hdim : 3 = 1 + 2 := rfl
+private abbrev profile := Binius.FRIBinius.biniusProfile 2 L K packingBasis
+private abbrev interface :=
+  Binius.FRIBinius.RingSwitch.inputInterface domainBasis (ℓ' := 1) (R := 1) (ϑ := 1) hrate
+private abbrev modularVerifier :=
+  Binius.FRIBinius.RingSwitch.fullVerifier 2 K packingBasis domainBasis
+    (ℓ' := 1) (R := 1) (ϑ := 1) hrate hdim 8
+private abbrev unrolledVerifier :=
+  Binius.FRIBinius.Unrolled.fullVerifier 2 K packingBasis domainBasis
+    (ℓ' := 1) (R := 1) (ϑ := 1) hrate hdim 8
+
+example : Fintype.card K = 4 := (getBTFResult 1).fieldFintypeCard
+
+/-- Both verifiers have round-by-round knowledge soundness for the same input relation over
+the four-element ground field. -/
+example {σ : Type} (init : ProbComp σ) (impl : QueryImpl []ₒ (StateT σ ProbComp)) :
+    (modularVerifier.toVerifier
+      (Oₛₒ := fun i : Empty => nomatch i)).rbrKnowledgeSoundness init impl
+      (TensorPrefix.relIn profile hdim interface) acceptRejectOracleRel
+      (Binius.FRIBinius.RingSwitch.fullError 2 K packingBasis domainBasis
+        (ℓ' := 1) (R := 1) (ϑ := 1) hrate 8) ∧
+    (unrolledVerifier.toVerifier
+      (Oₛₒ := fun i : Empty => nomatch i)).rbrKnowledgeSoundness init impl
+      (TensorPrefix.relIn profile hdim interface) acceptRejectOracleRel
+      (Binius.FRIBinius.Unrolled.fullError 2 K packingBasis domainBasis
+        (ℓ' := 1) (R := 1) (ϑ := 1) hrate 8) :=
+  ⟨Binius.FRIBinius.RingSwitch.fullVerifier_rbrKnowledgeSoundness 2 K packingBasis domainBasis
+      (ℓ' := 1) (R := 1) (ϑ := 1) hrate hdim 8 init impl,
+    Binius.FRIBinius.Unrolled.fullVerifier_rbrKnowledgeSoundness 2 K packingBasis domainBasis
+      (ℓ' := 1) (R := 1) (ϑ := 1) hrate hdim 8 init impl⟩
+
+example {σ : Type} (init : ProbComp σ) (impl : QueryImpl []ₒ (StateT σ ProbComp)) :
+    OracleProof.perfectCompleteness
+      (oracleProof := Binius.FRIBinius.Unrolled.fullReduction 2 K packingBasis domainBasis
+        (ℓ' := 1) (R := 1) (ϑ := 1) hrate hdim 8)
+      (relation := TensorPrefix.relIn profile hdim interface.strictView)
+      (init := init) (impl := impl) ∧
+    OracleProof.knowledgeSoundness init impl (TensorPrefix.relIn profile hdim interface)
+      unrolledVerifier
+      (Binius.FRIBinius.Unrolled.concreteError 2 (L := L) (ℓ' := 1) (R := 1) 8) :=
+  Binius.FRIBinius.Unrolled.fullReduction_perfectCompleteness_and_knowledgeSoundness
+    2 K packingBasis domainBasis (ℓ' := 1) (R := 1) (ϑ := 1) hrate hdim 8 init impl
+
+example :
+    Binius.FRIBinius.RingSwitch.concreteError 2 (L := L) (ℓ' := 1) (R := 1) 8 < 1 ∧
+    Binius.FRIBinius.Unrolled.concreteError 2 (L := L) (ℓ' := 1) (R := 1) 8 < 1 := by
+  constructor
+  · norm_num [Binius.FRIBinius.RingSwitch.concreteError,
+      Binius.BinaryBasefold.FullBinaryBasefold.concreteBinaryBasefoldKnowledgeError, card_extension]
+  · norm_num [Binius.FRIBinius.Unrolled.concreteError, card_extension]
+
+/-! ### Two folds per block with more domain vectors than packing vectors -/
+
+local instance : Fact ((2 : ℕ) ∣ 2) := ⟨dvd_refl 2⟩
+
+private theorem twoFoldsRate : 2 + 2 < 8 := by decide
+private theorem twoFoldsDim : 4 = 2 + 2 := rfl
+private abbrev twoFoldsRelation :=
+  TensorPrefix.relIn profile twoFoldsDim
+    (Binius.FRIBinius.binaryBasefoldInput L domainBasis 2 2 2 twoFoldsRate)
+private abbrev twoFoldsVerifier :=
+  Binius.FRIBinius.Unrolled.fullVerifier 2 K packingBasis domainBasis
+    (ℓ' := 2) (R := 2) (ϑ := 2) twoFoldsRate twoFoldsDim 8
+
+/-- The modular opening also accepts this choice, which violates the old
+requirement `ℓ' + R < 2 ^ κ`. -/
+example {σ : Type} (init : ProbComp σ) (impl : QueryImpl []ₒ (StateT σ ProbComp)) :=
+  Binius.FRIBinius.RingSwitch.fullReduction_perfectCompleteness 2 K packingBasis domainBasis
+    (ϑ := 2) twoFoldsRate twoFoldsDim 8 init impl
+
+/-- The unrolled opening also has ordinary knowledge soundness and soundness at these parameters. -/
+example {σ : Type} (init : ProbComp σ) (impl : QueryImpl []ₒ (StateT σ ProbComp)) :
+    let err := Binius.FRIBinius.Unrolled.concreteError 2 (L := L) (ℓ' := 2) (R := 2) 8
+    OracleProof.knowledgeSoundness init impl twoFoldsRelation twoFoldsVerifier err ∧
+      OracleProof.soundness init impl twoFoldsRelation.language twoFoldsVerifier err :=
+  ⟨Binius.FRIBinius.Unrolled.fullVerifier_knowledgeSoundness 2 K packingBasis domainBasis
+      twoFoldsRate twoFoldsDim 8 init impl,
+    Binius.FRIBinius.Unrolled.fullVerifier_soundness 2 K packingBasis domainBasis
+      twoFoldsRate twoFoldsDim 8 init impl⟩
+
+end ArkLibTest.FRIBinius.NonBitGroundField
 
 /--
 info: 'Binius.FRIBinius.Unrolled.fullVerifier_rbrKnowledgeSoundness' depends on axioms:
