@@ -903,6 +903,7 @@ public import ArkLib.Interactive.Security.RoundByRound.MeasuredExtraction
 public import ArkLib.Interactive.Security.RoundByRound.Prefix
 public import ArkLib.Interactive.Security.RoundByRound.Soundness
 public import ArkLib.Interactive.Security.RoundByRound.ToPlain
+public import ArkLib.Interactive.Security.RoundByRound.Tree
 public import ArkLib.Interactive.Security.Soundness
 public import ArkLib.Interactive.Security.StateRestoration.Adaptive
 public import ArkLib.Interactive.Security.StateRestoration.Budget

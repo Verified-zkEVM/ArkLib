@@ -54,8 +54,8 @@ home_page/            site assets and assembled website root
   `Soundness.lean` states soundness of a verifier. `Extractor.lean` defines the extraction
   interfaces, and `KnowledgeSoundness.lean` states knowledge soundness of a verifier with an
   extractor. `RoundByRound/` holds the prefix draws (`Prefix.lean`), round-by-round soundness and
-  knowledge soundness, backward extraction and local bounds (`Extraction.lean`), and measured
-  extraction.
+  knowledge soundness, binder-style soundness certificates (`Tree.lean`), backward extraction and
+  local bounds (`Extraction.lean`), and measured extraction.
   `StateRestoration/` holds the state-restoration game, its knowledge soundness and its per-round
   budgets. `Implications/RoundByRound.lean` proves that round-by-round soundness implies
   soundness, and `Composition/` holds the composition theorems for soundness and round-by-round
@@ -1201,5 +1201,6 @@ home_page/            site assets and assembled website root
 the generated `ArkLib.lean` umbrella and production modules must not import them.
 `ArkLibTest/Interactive/` holds the rebuilt core's tests: `Plain.lean` (shapes, recorded
 challenges and the public-coin sampler), `Oracle.lean` (query-only decisions and output
-oracles), `Composition.lean` (routed composed oracle queries) and `Security.lean`
-(classical-model and round-by-round security).
+oracles), `Composition.lean` (routed composed oracle queries), `Security.lean`
+(classical-model and round-by-round security) and `Security/RoundByRoundTree.lean`
+(binder-style round-by-round soundness certificates).
