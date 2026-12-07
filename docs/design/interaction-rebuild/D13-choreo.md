@@ -1,7 +1,12 @@
 # D13. Mode-indexed choreographies (`Choreo`), `RBRTree`, and relative Sumcheck
 
 **Status:** Proposed (staged across PRs #1715–#1718 and the relative Sumcheck PR).
-**Scope:** Adds `ArkLib/Interactive/Security/RoundByRound/Tree.lean` (#1715), `ArkLib/Interactive/Choreo/` (`Context.lean`, `Basic.lean`, `Projection.lean`, `Erase.lean` in #1716; `Composition.lean` in #1717), `ArkLib/Interactive/Security/Composition/RoundByRoundSoundness.lean` (#1718), and `ArkLib/ProofSystem/Sumcheck/Choreo.lean` (with this design record).
+**Scope:** Adds `ArkLib/Interactive/Security/RoundByRound/Tree.lean` (#1715),
+`ArkLib/Interactive/Choreo/` (`Context.lean`, `Basic.lean`, `Projection.lean`, `Erase.lean` in
+#1716; `Composition.lean` in #1717),
+`ArkLib/Interactive/Security/Composition/RoundByRoundSoundness.lean` (#1718),
+`ArkLib/ProofSystem/Sumcheck/Choreo.lean` (#1719), and
+`ArkLib/Interactive/Security/RoundByRound/KnowledgeTree.lean`.
 
 Every `ArkLib/Interactive/` module keeps Lean 4.36 module structure (`module`, `public import`,
 `@[expose] public section`), satisfies the universe rule, and introduces zero new protocol trees or
@@ -147,3 +152,24 @@ single relative round:
   adapters (`OracleVerifier.Accepts.comapInputs`, `OracleVerifier.comapInputs_rbrSoundness`,
   `OracleReduction.comapInputs_completeness`, `OracleVerifier.rbrSoundness_mono`) sit beside their
   interaction-layer owners.
+
+### 7. Binder-style RBR knowledge certificates (`KnowledgeTree.lean`)
+
+* **Tree and root certificate:** `RBRKnowledgeTree` mirrors `RBRTree` for witness-extracting
+  protocols over any `roles : PFunctor.Lens P rolePoly0`. Each node tracks a universe-0 witness
+  type `Wit : Type` and predicate `good : Wit → Prop`. Prover-move nodes transform child
+  witnesses via `extractMove : ∀ x, WitNext x → Wit` with soundness `hmove`, and challenge nodes
+  bound the probability that a sampled challenge yields a valid child witness whose extracted
+  parent witness fails `good`. `RBRKnowledgeCert` wraps the root tree together with `extractRoot :
+  WitRoot → Option WitIn` establishing `relIn`.
+* **Compilation targets:** `RBRKnowledgeCert` compiles via `stateAt` and `extractStepAt` into
+  `KnowledgeStateFunction` (`toKnowledgeStateFunction`), and from there into
+  `Interactive.rbrKnowledgeSoundness*`, `Verifier.rbrKnowledgeSoundness*`, and
+  `OracleVerifier.rbrKnowledgeSoundness*` (in both prefix-draw and node-indexed `*OfNodes` forms,
+  with `Plain`/`Oracle` smart constructors).
+* **Pairing with `Choreo`:** For oracle protocols such as FRI folding, a `Choreo .oracle`
+  protocol uses `.vprog` (`VProg.ask`) and `.guard` to specify verifier checks. Because
+  `RBRKnowledgeTree.done` assumes `validOut ⟨⟩ w` from acceptance and requires proving
+  `good (extractLeaf w)`, leaf proofs deduce `good` directly from
+  `Choreo.oracleVerifier_validAcceptance_iff` without unfolding `OracleVerifier.validAcceptance` or
+  `Cursor.Spine` boilerplate.

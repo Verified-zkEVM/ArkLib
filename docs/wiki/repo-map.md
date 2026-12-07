@@ -54,8 +54,9 @@ home_page/            site assets and assembled website root
   `Soundness.lean` states soundness of a verifier. `Extractor.lean` defines the extraction
   interfaces, and `KnowledgeSoundness.lean` states knowledge soundness of a verifier with an
   extractor. `RoundByRound/` holds the prefix draws (`Prefix.lean`), round-by-round soundness and
-  knowledge soundness, binder-style soundness certificates (`Tree.lean`), backward extraction and
-  local bounds (`Extraction.lean`), and measured extraction.
+  knowledge soundness, binder-style soundness certificates (`Tree.lean`), binder-style
+  knowledge certificates (`KnowledgeTree.lean`), backward extraction and local bounds
+  (`Extraction.lean`), and measured extraction.
   `StateRestoration/` holds the state-restoration game, its knowledge soundness and its per-round
   budgets. `Implications/RoundByRound.lean` proves that round-by-round soundness implies
   soundness, and `Composition/` holds the composition theorems for soundness, round-by-round
@@ -1212,7 +1213,8 @@ challenges and the public-coin sampler), `Oracle.lean` (query-only decisions and
 oracles), `Composition.lean` (routed composed oracle queries), `Security.lean`
 (classical-model and round-by-round security), `Security/RoundByRoundComposition.lean`
 (sequential and iterated RBR soundness and knowledge composition), `Security/RoundByRoundTree.lean`
-(binder-style round-by-round soundness certificates), `Choreo/Basic.lean`
+(binder-style round-by-round soundness certificates), `Security/RoundByRoundKnowledgeTree.lean`
+(binder-style round-by-round knowledge extraction certificates), `Choreo/Basic.lean`
 (choreographic projection, erasure, transport, and completeness tests), and
 `Choreo/Composition.lean` (plain and oracle `Choreo.bind`, `AcceptAgrees`, and `toOracleMode`
 tests). `ArkLibTest/ProofSystem/Sumcheck/Choreo.lean` tests computable `ZMod 17` relative Sumcheck,
