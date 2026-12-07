@@ -84,7 +84,7 @@ example (γ : ℕ) {σ : Type} (init : ProbComp σ)
         (roundRelation (multpoly := evalMultiplier.polynomial) K β (ϑ := ϑ)
           (h_ℓ_add_R_rate := h_rate) (𝓑 := 𝓑) 0)
         (fullOracleVerifier K β evalMultiplier γ (ϑ := ϑ) (h_ℓ_add_R_rate := h_rate) (𝓑 := 𝓑))
-        (concreteBinaryBasefoldKnowledgeError L ℓ R γ) :=
+        (concreteBinaryBasefoldKnowledgeErrorWithBlockSize L ℓ R ϑ γ) :=
   fullOracleReduction_perfectCompleteness_and_knowledgeSoundness K β evalMultiplier γ
 end FullBasefold
 
@@ -109,9 +109,7 @@ example (γ : ℕ) {σ : Type} (init : ProbComp σ)
         (TensorPrefix.relIn (biniusProfile κ L K β) h_dim
           (inputInterface b (ϑ := ϑ) h_rate))
         (fullVerifier κ K β b (ϑ := ϑ) h_rate h_dim γ)
-        -- Spelled out on purpose: `RingSwitch.concreteError` must unfold to this bound.
-        ((κ : ℝ≥0) / Fintype.card L + (ℓ' : ℝ≥0) * (2 / Fintype.card L) +
-          Binius.BinaryBasefold.FullBinaryBasefold.concreteBinaryBasefoldKnowledgeError L ℓ' R γ) :=
+        (∑ j, fullError κ K β b (ϑ := ϑ) h_rate γ j) :=
   fullReduction_perfectCompleteness_and_knowledgeSoundness κ K β b h_rate h_dim γ init impl
 
 example (Context : Type) (γ : ℕ) {σ : Type} (init : ProbComp σ)
@@ -121,7 +119,8 @@ example (Context : Type) (γ : ℕ) {σ : Type} (init : ProbComp σ)
         (ϑ := ϑ) (h_rate := h_rate))
       (Binius.BinaryBasefold.Opening.contextualVerifier 𝔽₂ b Context γ
         (ϑ := ϑ) (h_rate := h_rate))
-      (Binius.BinaryBasefold.FullBinaryBasefold.concreteBinaryBasefoldKnowledgeError L ℓ' R γ) :=
+      (∑ j, Binius.BinaryBasefold.ProductClaim.openingError 𝔽₂ b γ (ϑ := ϑ)
+        (h_rate := h_rate) j) :=
   Binius.BinaryBasefold.Opening.contextualVerifier_knowledgeSoundness 𝔽₂ b Context γ init impl
 end FullFRIBinius
 

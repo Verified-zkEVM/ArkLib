@@ -20,10 +20,9 @@ formatting the evaluation claim; no additional formatting phase is inserted.
 
 Completeness uses exact first-codeword encodings. Round-by-round knowledge soundness
 uses unique-radius compatibility, whose functionality follows from encoding injectivity and code
-distance. The challenge
-errors are the frontend's exact `κ/|L| + 2ℓ'/|L|` and the opening's error function.
-`fullReduction_perfectCompleteness_and_rbrKnowledgeSoundness` combines both guarantees
-with the total-error bound.
+distance. Ordinary knowledge soundness and soundness use the sum of the challenge errors:
+`κ/|L| + 2ℓ'/|L|` for the frontend plus the Binary Basefold opening's sum. The closed-form
+bound `concreteErrorWithBlockSize` retains `ϑ / (2^ϑ - 1)` on the folding term.
 -/
 
 @[expose] public section
@@ -145,16 +144,40 @@ def concreteError (γ : ℕ) : ℝ≥0 :=
   (κ : ℝ≥0) / Fintype.card L + (ℓ' : ℝ≥0) * (2 / Fintype.card L) +
     BinaryBasefold.FullBinaryBasefold.concreteBinaryBasefoldKnowledgeError L ℓ' R γ
 
+/-- The same frontend loss plus the Binary Basefold bound with its block-size coefficient. -/
+def concreteErrorWithBlockSize (γ : ℕ) : ℝ≥0 :=
+  (κ : ℝ≥0) / Fintype.card L + (ℓ' : ℝ≥0) * (2 / Fintype.card L) +
+    BinaryBasefold.FullBinaryBasefold.concreteBinaryBasefoldKnowledgeErrorWithBlockSize
+      L ℓ' R ϑ γ
+
+omit [Field L] [DecidableEq L] [SampleableType L] [NeZero ℓ'] [NeZero R] [NeZero ϑ]
+  [Fact (ϑ ∣ ℓ')] in
+/-- Replacing the folding coefficient by `1` recovers the coarser modular bound. -/
+theorem concreteErrorWithBlockSize_le_concrete (γ : ℕ) :
+    concreteErrorWithBlockSize κ (L := L) (ℓ' := ℓ') (R := R) (ϑ := ϑ) γ ≤
+      concreteError κ (L := L) (ℓ' := ℓ') (R := R) γ :=
+  add_le_add le_rfl
+    (BinaryBasefold.FullBinaryBasefold.concreteBinaryBasefoldKnowledgeErrorWithBlockSize_le_concrete
+      L ℓ' R ϑ γ)
+
+omit [DecidableEq 𝔽₂] [Fact (b 0 = 1)] in
+/-- Bound the opening's challenge-error sum, leaving the frontend contribution unchanged. -/
+theorem fullError_sum_le_concreteWithBlockSize (γ : ℕ) :
+    (∑ j, fullError κ K β b (ϑ := ϑ) h_rate (ℓ' := ℓ') γ j) ≤
+      concreteErrorWithBlockSize κ (L := L) (ℓ' := ℓ') (R := R) (ϑ := ϑ) γ := by
+  rw [fullError_sum, concreteErrorWithBlockSize]
+  exact add_le_add le_rfl
+    (BinaryBasefold.ProductClaim.openingError_sum_le_concreteWithBlockSize 𝔽₂ b γ
+      (ϑ := ϑ) (h_rate := h_rate))
+
 omit [DecidableEq 𝔽₂] [Fact (b 0 = 1)] in
 /-- The challenge sum is bounded by the frontend loss and the opening's closed-form bound,
 `concreteError`. -/
 theorem fullError_sum_le (γ : ℕ) :
     (∑ j, fullError κ K β b (ϑ := ϑ) h_rate (ℓ' := ℓ') γ j) ≤
-      concreteError κ (L := L) (ℓ' := ℓ') (R := R) γ := by
-  rw [fullError_sum, concreteError]
-  exact add_le_add (le_refl _)
-    (BinaryBasefold.ProductClaim.openingError_sum_le_concrete 𝔽₂ b γ
-      (ϑ := ϑ) (h_rate := h_rate))
+      concreteError κ (L := L) (ℓ' := ℓ') (R := R) γ :=
+  (fullError_sum_le_concreteWithBlockSize κ K β b h_rate γ).trans
+    (concreteErrorWithBlockSize_le_concrete κ (ϑ := ϑ) γ)
 
 omit [DecidableEq 𝔽₂] [Fact (b 0 = 1)] [NeZero R] in
 /-- The frontend is round-by-round knowledge sound for first-oracle compatibility. -/
@@ -246,10 +269,10 @@ theorem fullReduction_perfectCompleteness_and_rbrKnowledgeSoundness
           (inputInterface b (ϑ := ϑ) h_rate))
         acceptRejectOracleRel (fullError κ K β b (ϑ := ϑ) h_rate γ) ∧
       (∑ j, fullError κ K β b (ϑ := ϑ) h_rate (ℓ' := ℓ') γ j) ≤
-        concreteError κ (L := L) (ℓ' := ℓ') (R := R) γ :=
+        concreteErrorWithBlockSize κ (L := L) (ℓ' := ℓ') (R := R) (ϑ := ϑ) γ :=
   ⟨fullReduction_perfectCompleteness κ K β b h_rate h_dim γ init impl,
     fullVerifier_rbrKnowledgeSoundness κ K β b h_rate h_dim γ init impl,
-    fullError_sum_le κ K β b h_rate γ⟩
+    fullError_sum_le_concreteWithBlockSize κ K β b h_rate γ⟩
 
 omit [DecidableEq 𝔽₂] [Fact (b 0 = 1)] [NeZero R] in
 /-- The frontend is ordinarily knowledge sound for first-oracle compatibility. -/
@@ -265,22 +288,55 @@ theorem verifier_knowledgeSoundness {σ : Type} (init : ProbComp σ)
   change (BinaryBasefold.Opening.abstractInput 𝔽₂ b (ϑ := ϑ) (h_rate := h_rate)).Functional
   exact BinaryBasefold.Opening.abstractInput_functional 𝔽₂ b
 
-/-- The full verifier is ordinarily knowledge sound at the frontend and Binary Basefold errors. -/
+/-- Ordinary knowledge soundness at the sum of the frontend and opening challenge errors. -/
 theorem fullVerifier_knowledgeSoundness {σ : Type} (γ : ℕ) (init : ProbComp σ)
     (impl : QueryImpl []ₒ (StateT σ ProbComp)) :
     OracleProof.knowledgeSoundness init impl
       (TensorPrefix.relIn (biniusProfile κ L K β) h_dim
         (inputInterface b (ϑ := ϑ) h_rate))
       (fullVerifier κ K β b h_rate h_dim γ)
-      (concreteError κ (L := L) (ℓ' := ℓ') (R := R) γ) := by
-  apply Verifier.knowledgeSoundness_error_mono init impl
-    (fullError_sum_le κ K β b (ϑ := ϑ) h_rate γ)
-  exact Verifier.GuardedForm.knowledgeSoundness_of_rbrKnowledgeSoundness
+      (∑ j, fullError κ K β b (ϑ := ϑ) h_rate γ j) :=
+  Verifier.GuardedForm.knowledgeSoundness_of_rbrKnowledgeSoundness
     (Verifier.GuardedForm.ofEmpty _ (fun _ => (false, fun i : Empty => nomatch i)))
     (fullVerifier_rbrKnowledgeSoundness κ K β b h_rate h_dim γ init impl)
 
+/-- Ordinary soundness for the input language at the same challenge-error sum. -/
+theorem fullVerifier_soundness {σ : Type} (γ : ℕ) (init : ProbComp σ)
+    (impl : QueryImpl []ₒ (StateT σ ProbComp)) :
+    OracleProof.soundness init impl
+      (TensorPrefix.relIn (biniusProfile κ L K β) h_dim (inputInterface b (ϑ := ϑ) h_rate)).language
+      (fullVerifier κ K β b h_rate h_dim γ)
+      (∑ j, fullError κ K β b (ϑ := ϑ) h_rate γ j) :=
+  Verifier.GuardedForm.soundness_of_rbrSoundness
+    (Verifier.GuardedForm.ofEmpty _ (fun _ => (false, fun i => nomatch i)))
+    (Verifier.rbrSoundness_of_rbrKnowledgeSoundness
+      (fullVerifier_rbrKnowledgeSoundness κ K β b h_rate h_dim γ init impl))
+
+/-- Ordinary knowledge soundness with the block-size coefficient on the folding term. -/
+theorem fullVerifier_knowledgeSoundness_withBlockSize {σ : Type} (γ : ℕ) (init : ProbComp σ)
+    (impl : QueryImpl []ₒ (StateT σ ProbComp)) :
+    OracleProof.knowledgeSoundness init impl
+      (TensorPrefix.relIn (biniusProfile κ L K β) h_dim
+        (inputInterface b (ϑ := ϑ) h_rate))
+      (fullVerifier κ K β b h_rate h_dim γ)
+      (concreteErrorWithBlockSize κ (L := L) (ℓ' := ℓ') (R := R) (ϑ := ϑ) γ) :=
+  Verifier.knowledgeSoundness_error_mono init impl
+    (fullError_sum_le_concreteWithBlockSize κ K β b h_rate γ)
+    (fullVerifier_knowledgeSoundness κ K β b h_rate h_dim γ init impl)
+
+/-- Ordinary soundness for the input language with the block-size-dependent bound. -/
+theorem fullVerifier_soundness_withBlockSize {σ : Type} (γ : ℕ) (init : ProbComp σ)
+    (impl : QueryImpl []ₒ (StateT σ ProbComp)) :
+    OracleProof.soundness init impl
+      (TensorPrefix.relIn (biniusProfile κ L K β) h_dim (inputInterface b (ϑ := ϑ) h_rate)).language
+      (fullVerifier κ K β b h_rate h_dim γ)
+      (concreteErrorWithBlockSize κ (L := L) (ℓ' := ℓ') (R := R) (ϑ := ϑ) γ) :=
+  Verifier.soundness_error_mono init impl
+    (by exact_mod_cast fullError_sum_le_concreteWithBlockSize κ K β b (ϑ := ϑ) h_rate γ)
+    (fullVerifier_soundness κ K β b h_rate h_dim γ init impl)
+
 /-- The prefix followed by Binary Basefold is perfectly complete on exact encodings and
-ordinarily knowledge sound at the frontend loss plus the concrete Binary Basefold error. -/
+ordinarily knowledge sound at the sum of its challenge errors. -/
 theorem fullReduction_perfectCompleteness_and_knowledgeSoundness {σ : Type} (γ : ℕ)
     (init : ProbComp σ) (impl : QueryImpl []ₒ (StateT σ ProbComp)) :
     OracleProof.perfectCompleteness
@@ -291,7 +347,7 @@ theorem fullReduction_perfectCompleteness_and_knowledgeSoundness {σ : Type} (γ
         (TensorPrefix.relIn (biniusProfile κ L K β) h_dim
           (inputInterface b (ϑ := ϑ) h_rate))
         (fullVerifier κ K β b h_rate h_dim γ)
-        (concreteError κ (L := L) (ℓ' := ℓ') (R := R) γ) :=
+        (∑ j, fullError κ K β b (ϑ := ϑ) h_rate γ j) :=
   ⟨fullReduction_perfectCompleteness κ K β b h_rate h_dim γ init impl,
     fullVerifier_knowledgeSoundness κ K β b h_rate h_dim γ init impl⟩
 

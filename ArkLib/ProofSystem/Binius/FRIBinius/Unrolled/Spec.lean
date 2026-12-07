@@ -18,15 +18,16 @@ sum-check-and-fold loop runs the ring-switching product sum-check itself. No sep
 ring-switching sum-check precedes it.
 
 `fullError` assigns the batching loss to the head's challenge and the opening's errors
-(`ProductClaim.openingError`) to the remaining challenges. `fullError_sum_le_concrete` bounds
-their sum by `concreteError`, `(κ + 2ℓ')/|L| + 2^(ℓ' + R)/|L| + (1/2 + 1/(2 · 2^R))^γ`.
-`concreteError_add_eq` accounts for the extra sum-check term `2ℓ'/|L|` in
-`FRIBinius.RingSwitch.concreteError`.
+(`ProductClaim.openingError`) to the remaining challenges. `fullError_sum_le_concreteWithBlockSize`
+bounds their sum by `concreteErrorWithBlockSize`, which retains the block-size coefficient
+`ϑ / (2^ϑ - 1)` from DP24's concrete soundness bound. The modular opening retains the same
+factor but pays `2ℓ'/|L|` for its separate sum-check (`concreteErrorWithBlockSize_add_eq`).
+Replacing the factor by `1` in both bounds gives the same difference (`concreteError_add_eq`).
 
 ## References
 
 * [Diamond, B. E., and Posen, J., *Polylogarithmic Proofs for Multilinears over Binary
-  Towers*][DP24], §5.2. The bound above uses one in place of DP24's folding coefficient.
+  Towers*][DP24], §5.2, equation (42) in the 14 May 2026 full version.
 -/
 
 @[expose] public section
@@ -74,6 +75,47 @@ theorem concreteError_eq (γ : ℕ) :
     add_div]
   ring
 
+/-- The closed-form bound with block-size coefficient `ϑ / (2^ϑ - 1)`. -/
+noncomputable def concreteErrorWithBlockSize (γ : ℕ) : ℝ≥0 :=
+  ((κ : ℝ≥0) + 2 * ℓ') / Fintype.card L +
+    BinaryBasefold.CoreInteraction.foldingBlockFactor ϑ *
+      ((2 ^ (ℓ' + R) : ℝ≥0) / Fintype.card L) +
+    ((1 / 2 : ℝ≥0) + 1 / (2 * 2 ^ R)) ^ γ
+
+omit [Field L] [DecidableEq L] [SampleableType L] [NeZero ℓ'] [NeZero R] [NeZero ϑ]
+  [Fact (ϑ ∣ ℓ')] in
+/-- Retaining the block-size coefficient changes only the Binary Basefold term. -/
+theorem concreteErrorWithBlockSize_eq (γ : ℕ) :
+    concreteErrorWithBlockSize κ (L := L) (ℓ' := ℓ') (R := R) (ϑ := ϑ) γ =
+      (κ : ℝ≥0) / Fintype.card L +
+        BinaryBasefold.FullBinaryBasefold.concreteBinaryBasefoldKnowledgeErrorWithBlockSize
+          L ℓ' R ϑ γ := by
+  simp only [concreteErrorWithBlockSize,
+    BinaryBasefold.FullBinaryBasefold.concreteBinaryBasefoldKnowledgeErrorWithBlockSize, add_div]
+  ring
+
+omit [Field L] [DecidableEq L] [SampleableType L] [NeZero ℓ'] [NeZero R] [NeZero ϑ]
+  [Fact (ϑ ∣ ℓ')] in
+/-- Replacing the block-size coefficient by `1` gives the coarser bound. -/
+theorem concreteErrorWithBlockSize_le_concrete (γ : ℕ) :
+    concreteErrorWithBlockSize κ (L := L) (ℓ' := ℓ') (R := R) (ϑ := ϑ) γ ≤
+      concreteError κ (L := L) (ℓ' := ℓ') (R := R) γ := by
+  rw [concreteErrorWithBlockSize_eq, concreteError_eq]
+  exact add_le_add le_rfl
+    (BinaryBasefold.FullBinaryBasefold.concreteBinaryBasefoldKnowledgeErrorWithBlockSize_le_concrete
+      L ℓ' R ϑ γ)
+
+omit [Field L] [DecidableEq L] [SampleableType L] [NeZero ℓ'] [NeZero R] [NeZero ϑ]
+  [Fact (ϑ ∣ ℓ')] in
+/-- At the same block size, the modular bound pays for one additional sum-check. -/
+theorem concreteErrorWithBlockSize_add_eq (γ : ℕ) :
+    concreteErrorWithBlockSize κ (L := L) (ℓ' := ℓ') (R := R) (ϑ := ϑ) γ +
+        (ℓ' : ℝ≥0) * (2 / Fintype.card L) =
+      FRIBinius.RingSwitch.concreteErrorWithBlockSize κ
+        (L := L) (ℓ' := ℓ') (R := R) (ϑ := ϑ) γ := by
+  rw [concreteErrorWithBlockSize_eq, FRIBinius.RingSwitch.concreteErrorWithBlockSize]
+  ring
+
 omit [Field L] [DecidableEq L] [SampleableType L] [NeZero ℓ'] [NeZero R] in
 /-- Adding one sum-check term `2ℓ'/|L|` to `concreteError` gives the bound of the composition
 with a separate ring-switching sum-check (`FRIBinius.RingSwitch.concreteError`). -/
@@ -96,13 +138,20 @@ theorem fullError_sum (γ : ℕ) :
   simp only [Sum.elim_inl, Sum.elim_inr]
   rw [TensorPrefix.headRbrError_sum]
 
+/-- The challenge-error sum is at most the bound retaining the folding block size. -/
+theorem fullError_sum_le_concreteWithBlockSize (γ : ℕ) :
+    (∑ i, fullError κ K β b (ϑ := ϑ) h_rate γ i) ≤
+      concreteErrorWithBlockSize κ (L := L) (ℓ' := ℓ') (R := R) (ϑ := ϑ) γ := by
+  rw [fullError_sum, concreteErrorWithBlockSize_eq]
+  exact add_le_add_right
+    (BinaryBasefold.ProductClaim.openingError_sum_le_concreteWithBlockSize 𝔽₂ b γ
+      (ϑ := ϑ) (h_rate := h_rate)) _
+
 /-- The challenge-error sum is at most `concreteError`. -/
 theorem fullError_sum_le_concrete (γ : ℕ) :
     (∑ i, fullError κ K β b (ϑ := ϑ) h_rate γ i) ≤
-      concreteError κ (L := L) (ℓ' := ℓ') (R := R) γ := by
-  rw [fullError_sum, concreteError_eq]
-  exact add_le_add_right
-    (BinaryBasefold.ProductClaim.openingError_sum_le_concrete 𝔽₂ b γ
-      (ϑ := ϑ) (h_rate := h_rate)) _
+      concreteError κ (L := L) (ℓ' := ℓ') (R := R) γ :=
+  (fullError_sum_le_concreteWithBlockSize κ K β b (ϑ := ϑ) h_rate γ).trans
+    (concreteErrorWithBlockSize_le_concrete κ (ϑ := ϑ) γ)
 
 end Binius.FRIBinius.Unrolled

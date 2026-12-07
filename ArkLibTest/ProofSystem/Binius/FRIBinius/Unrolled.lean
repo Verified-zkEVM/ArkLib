@@ -17,12 +17,14 @@ packing eliminates two of the three variables of the source `X₀ + X₂`.
 * Both compositions are stated for the same input relation.
 * The honest source is accepted with probability one.
 * The unrolled bound is the separate-sum-check bound minus `2ℓ'/|L|`, and is below one.
+  Retaining the folding coefficient does not change that bound at block size one.
 * The Binary Basefold final check multiplies by the multiplier value: with a zero multiplier it
   still requires a zero target, and at `evalMultiplier` it is the `eq̃` check.
 
 The `GF(256)/GF(4)` checks use a four-vector packing basis and an eight-vector additive-domain
-basis. In particular, both compositions support two folds per block with `ℓ' + R = 4`, where
-the earlier requirement `ℓ' + R < 2^κ` would fail.
+basis. Both compositions support two folds per block with `ℓ' + R = 4`, where the earlier
+requirement `ℓ' + R < 2^κ` would fail. For both openings, the sharper bound applies to ordinary
+knowledge soundness and soundness; the modular opening pays for one extra sum-check.
 -/
 
 open OracleComp OracleSpec ProtocolSpec Module MvPolynomial
@@ -97,6 +99,14 @@ theorem concreteError_lt :
       (Binius.FRIBinius.Unrolled.concreteError 2 (L := Gf16) (ℓ' := 1) (R := 1) 8) hpos
     rw [hadd] at h
     exact_mod_cast h
+
+example :
+    Binius.FRIBinius.Unrolled.concreteErrorWithBlockSize 2
+        (L := Gf16) (ℓ' := 1) (R := 1) (ϑ := 1) 8 =
+      Binius.FRIBinius.Unrolled.concreteError 2 (L := Gf16) (ℓ' := 1) (R := 1) 8 := by
+  have hsub : (2 : ℝ≥0) - 1 = 1 := tsub_eq_of_eq_add (by norm_num)
+  norm_num [Binius.FRIBinius.Unrolled.concreteErrorWithBlockSize,
+    Binius.FRIBinius.Unrolled.concreteError, CoreInteraction.foldingBlockFactor, hsub]
 
 /-! ### The Binary Basefold final check -/
 
@@ -210,7 +220,8 @@ example {σ : Type} (init : ProbComp σ) (impl : QueryImpl []ₒ (StateT σ Prob
       (init := init) (impl := impl) ∧
     OracleProof.knowledgeSoundness init impl (TensorPrefix.relIn profile hdim interface)
       unrolledVerifier
-      (Binius.FRIBinius.Unrolled.concreteError 2 (L := L) (ℓ' := 1) (R := 1) 8) :=
+      (∑ j, Binius.FRIBinius.Unrolled.fullError 2 K packingBasis domainBasis
+        (ℓ' := 1) (R := 1) (ϑ := 1) hrate 8 j) :=
   Binius.FRIBinius.Unrolled.fullReduction_perfectCompleteness_and_knowledgeSoundness
     2 K packingBasis domainBasis (ℓ' := 1) (R := 1) (ϑ := 1) hrate hdim 8 init impl
 
@@ -234,6 +245,9 @@ private abbrev twoFoldsRelation :=
 private abbrev twoFoldsVerifier :=
   Binius.FRIBinius.Unrolled.fullVerifier 2 K packingBasis domainBasis
     (ℓ' := 2) (R := 2) (ϑ := 2) twoFoldsRate twoFoldsDim 8
+private abbrev twoFoldsModularVerifier :=
+  Binius.FRIBinius.RingSwitch.fullVerifier 2 K packingBasis domainBasis
+    (ℓ' := 2) (R := 2) (ϑ := 2) twoFoldsRate twoFoldsDim 8
 
 /-- The modular opening also accepts this choice, which violates the old
 requirement `ℓ' + R < 2 ^ κ`. -/
@@ -241,15 +255,47 @@ example {σ : Type} (init : ProbComp σ) (impl : QueryImpl []ₒ (StateT σ Prob
   Binius.FRIBinius.RingSwitch.fullReduction_perfectCompleteness 2 K packingBasis domainBasis
     (ϑ := 2) twoFoldsRate twoFoldsDim 8 init impl
 
-/-- The unrolled opening also has ordinary knowledge soundness and soundness at these parameters. -/
+/-- Ordinary security at the sharper bound for two folds per block over a non-bit ground field. -/
 example {σ : Type} (init : ProbComp σ) (impl : QueryImpl []ₒ (StateT σ ProbComp)) :
-    let err := Binius.FRIBinius.Unrolled.concreteError 2 (L := L) (ℓ' := 2) (R := 2) 8
+    let err := Binius.FRIBinius.Unrolled.concreteErrorWithBlockSize 2
+      (L := L) (ℓ' := 2) (R := 2) (ϑ := 2) 8
     OracleProof.knowledgeSoundness init impl twoFoldsRelation twoFoldsVerifier err ∧
       OracleProof.soundness init impl twoFoldsRelation.language twoFoldsVerifier err :=
-  ⟨Binius.FRIBinius.Unrolled.fullVerifier_knowledgeSoundness 2 K packingBasis domainBasis
-      twoFoldsRate twoFoldsDim 8 init impl,
-    Binius.FRIBinius.Unrolled.fullVerifier_soundness 2 K packingBasis domainBasis
+  ⟨Binius.FRIBinius.Unrolled.fullVerifier_knowledgeSoundness_withBlockSize
+      2 K packingBasis domainBasis twoFoldsRate twoFoldsDim 8 init impl,
+    Binius.FRIBinius.Unrolled.fullVerifier_soundness_withBlockSize 2 K packingBasis domainBasis
       twoFoldsRate twoFoldsDim 8 init impl⟩
+
+example {σ : Type} (init : ProbComp σ) (impl : QueryImpl []ₒ (StateT σ ProbComp)) :
+    let err := Binius.FRIBinius.RingSwitch.concreteErrorWithBlockSize 2
+      (L := L) (ℓ' := 2) (R := 2) (ϑ := 2) 8
+    OracleProof.knowledgeSoundness init impl twoFoldsRelation twoFoldsModularVerifier err ∧
+      OracleProof.soundness init impl twoFoldsRelation.language twoFoldsModularVerifier err :=
+  ⟨Binius.FRIBinius.RingSwitch.fullVerifier_knowledgeSoundness_withBlockSize
+      2 K packingBasis domainBasis twoFoldsRate twoFoldsDim 8 init impl,
+    Binius.FRIBinius.RingSwitch.fullVerifier_soundness_withBlockSize
+      2 K packingBasis domainBasis twoFoldsRate twoFoldsDim 8 init impl⟩
+
+example :
+    let err := Binius.FRIBinius.Unrolled.concreteErrorWithBlockSize 2
+      (L := L) (ℓ' := 2) (R := 2) (ϑ := 2) 8
+    err = 6 / 256 + (2 / 3 : ℝ≥0) * (16 / 256) + (5 / 8 : ℝ≥0) ^ 8 ∧
+      err < Binius.FRIBinius.Unrolled.concreteError 2 (L := L) (ℓ' := 2) (R := 2) 8 ∧
+      err < 1 := by
+  have hsub : (4 : ℝ≥0) - 1 = 3 := tsub_eq_of_eq_add (by norm_num)
+  norm_num [Binius.FRIBinius.Unrolled.concreteErrorWithBlockSize,
+    Binius.FRIBinius.Unrolled.concreteError, CoreInteraction.foldingBlockFactor, card_extension,
+    hsub]
+
+-- Both folding terms have coefficient 2/3; modular pays 4/256 for the separate sum-check.
+example :
+    Binius.FRIBinius.Unrolled.concreteErrorWithBlockSize 2 (L := L) (ℓ' := 2) (R := 2) (ϑ := 2) 8
+        + 4 / 256 =
+      Binius.FRIBinius.RingSwitch.concreteErrorWithBlockSize 2
+        (L := L) (ℓ' := 2) (R := 2) (ϑ := 2) 8 := by
+  rw [← Binius.FRIBinius.Unrolled.concreteErrorWithBlockSize_add_eq]
+  rw [add_right_inj]
+  norm_num [card_extension]
 
 end ArkLibTest.FRIBinius.NonBitGroundField
 
@@ -280,3 +326,17 @@ info: 'Binius.FRIBinius.Unrolled.fullError_sum_le_concrete' depends on axioms:
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Binius.FRIBinius.Unrolled.fullError_sum_le_concrete
+
+/--
+info: 'Binius.FRIBinius.Unrolled.fullVerifier_knowledgeSoundness_withBlockSize' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Binius.FRIBinius.Unrolled.fullVerifier_knowledgeSoundness_withBlockSize
+
+/--
+info: 'Binius.FRIBinius.Unrolled.fullVerifier_soundness_withBlockSize' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Binius.FRIBinius.Unrolled.fullVerifier_soundness_withBlockSize

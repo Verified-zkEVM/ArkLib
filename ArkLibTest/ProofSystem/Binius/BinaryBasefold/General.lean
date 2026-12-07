@@ -169,6 +169,18 @@ example (input : Statement (L := L) (SumcheckBaseContext L ℓ) 0 ×
     Verifier.append_run, hcore]
   simp
 
+-- Ordinary security of the same verifier at the block-size bound.
+example {σ : Type} (init : ProbComp σ) (impl : QueryImpl []ₒ (StateT σ ProbComp)) :
+    let rel := roundRelation (multpoly := evalMultiplier.polynomial) 𝔽q β (ϑ := ϑ)
+      (h_ℓ_add_R_rate := h_rate) (𝓑 := 𝓑) 0
+    let verifier := fullOracleVerifier 𝔽q β evalMultiplier γ (ϑ := ϑ)
+      (h_ℓ_add_R_rate := h_rate) (𝓑 := 𝓑)
+    let err := concreteBinaryBasefoldKnowledgeErrorWithBlockSize L ℓ 𝓡 ϑ γ
+    OracleProof.knowledgeSoundness init impl rel verifier err ∧
+      OracleProof.soundness init impl rel.language verifier err :=
+  ⟨fullOracleVerifier_knowledgeSoundness_withBlockSize 𝔽q β evalMultiplier γ,
+    fullOracleVerifier_soundness_withBlockSize 𝔽q β evalMultiplier γ⟩
+
 -- The scalar display is usefully below one for an admissible field size and parameters.
 example (hcard : Fintype.card L = 16) :
     concreteBinaryBasefoldKnowledgeError L 1 1 4 = (177 / 256 : ℝ≥0) ∧

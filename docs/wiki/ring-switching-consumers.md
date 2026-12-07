@@ -119,16 +119,17 @@ in `ArkLib/OracleReduction/Security/GuardedBridges.lean`.
 `Binius.FRIBinius.RingSwitch.fullReduction_perfectCompleteness_and_knowledgeSoundness` pairs
 perfect completeness on exact encodings (the strict view of the input interface) with
 `Binius.FRIBinius.RingSwitch.fullVerifier_knowledgeSoundness` on the relaxed compatibility
-relation. The knowledge error is `Binius.FRIBinius.RingSwitch.concreteError`: `κ/|L| + ℓ' * (2/|L|)`
-plus the concrete Binary Basefold knowledge error
-`BinaryBasefold.FullBinaryBasefold.concreteBinaryBasefoldKnowledgeError L ℓ' R γ`.
+relation. Its ordinary error is the sum of the challenge errors. `RingSwitch.fullError_sum`
+splits this sum into `κ/|L|` for batching, `2ℓ'/|L|` for the ring-switching sum-check,
+and the sum of the Binary Basefold opening errors.
 A backend whose own sum-check accepts a product claim can instead take the head's output
 directly. The [unrolled Binius protocol][unrolled] composes `TensorPrefix.headVerifier` with the
 Binary Basefold product-claim opening at `TensorPrefix.multiplier`, so the ring-switching product
-sum-check is the Binary Basefold loop. It is stated for the same input relation as the
-separate-sum-check composition; its bound
-`Binius.FRIBinius.Unrolled.concreteError` is lower by one sum-check term
-(`Binius.FRIBinius.Unrolled.concreteError_add_eq`).
+sum-check is the Binary Basefold loop. It uses the same input relation as the separate-sum-check
+composition but omits the separate `2ℓ'/|L|` term. For either opening, the `_withBlockSize`
+corollaries retain `ϑ / (2^ϑ - 1)` on the Binary Basefold folding term. The unrolled bound
+matches DP24's equation (42) in the 14 May 2026 full version; the modular bound exceeds it
+by `2ℓ'/|L|` at the same parameters (`Unrolled.concreteErrorWithBlockSize_add_eq`).
 For the generic packing ring switch,
 `RingSwitching.Packing.RingSwitch.perfectCompleteness_and_knowledgeSoundness` gives ordinary
 knowledge error `bat.error + m * (2/|C|)` through
