@@ -245,3 +245,26 @@ salted one-message `NARG.Reduction` over the ambient oracles plus the duplex-spo
 The definitions are computable. `ArkLibTest/Interactive/DuplexSpongeFiatShamir.lean` runs the
 compiled prover and verifier on a one-unit rate. No interaction-layer completeness statement
 exists for this compiler yet; perfect completeness is proved for the legacy construction only.
+
+### Zero-knowledge simulator and first hybrid
+
+`Interactive.DuplexSponge.zkSimulator`, in `DuplexSponge/Simulator.lean`, is the simulator of
+[CO25, Construction 7.5]. It samples a uniform salt and an honest-verifier view, draws an
+encoding of each challenge from a `Interactive.DuplexSponge.ChallengeSampler`, replays the view
+through the sponge, and returns the proof and the permutation edges to program. Installation
+(`Interactive.DuplexSponge.programmedRealization`) always succeeds and overwrites conflicting
+entries. The simulator is executable: `ArkLibTest/Interactive/DuplexSpongeFiatShamir.lean` runs it
+on a prover that masks its witness with a private byte, and checks that the compiled verifier
+accepts the simulated proof when the programmed edges answer its forward queries and rejects it
+without them.
+
+`Interactive.DuplexSponge.FirstHybridBound.zkRealExp_tv_programmedHonestGame_le_bound` bounds the
+real zero-knowledge game, `Interactive.NARG.zeroKnowledgeWith` for the compiled reduction, against
+the programmed honest game, in which challenge squeezes return fresh uniform states that are
+installed into the permutation. The bound is the salt-guessing and capacity-collision term
+`Q / |U|^(min δ R) + H (2Q + H) / |U|^C` for `Q` chooser permutation queries and `H` honest
+permutation calls. When every encoded length depends only on its position,
+`Interactive.DuplexSponge.HonestBudget.runProverFromStartTagged_bound` bounds the honest calls by
+`⌈δ / R⌉` plus the rate blocks of all moves. The proof is in `DuplexSponge/ZeroKnowledge/`; the
+generic lazy permutation trace it uses is
+`ArkLib/Security/PermutationProgramming/PermutationTrace.lean`.

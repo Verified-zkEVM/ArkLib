@@ -67,7 +67,8 @@ home_page/            site assets and assembled website root
   (`Legacy/PureSlots.lean`). Its acceptance tests live in `ArkLibTest/Interactive/`.
   `FiatShamir/DuplexSponge/` holds the duplex-sponge Fiat–Shamir compiler for static
   protocols (`Codec`, `StaticProtocol`, `Runner`, `Compiler`). Its sponge and oracles live in
-  `ArkLib/Security/DuplexSponge/`; see
+  `ArkLib/Security/DuplexSponge/`. Its zero-knowledge simulator is in `Simulator.lean` and
+  `Programming.lean`, and the zero-knowledge hybrids are in `ZeroKnowledge/`; see
   [fiat-shamir.md](fiat-shamir.md#interaction-layer-duplex-sponge-compiler).
 - `ProofSystem/Sumcheck/` contains native Sumcheck statements and arithmetic (`Types`,
   `IndexedDomain`), its fixed protocol (`Tree`), and its indexed verifier and round-by-round proof
@@ -330,7 +331,9 @@ home_page/            site assets and assembled website root
   `DuplexSponge/Permutation/CapacityBounds.lean`. The rate-block budget and capacity loss live in
   `DuplexSponge/Completeness/ErrorBound.lean`. Generic permutation oracle specifications,
   conditioning, subdistribution, uniform restriction, programming, and comparison lemmas live
-  in `ArkLib/Security/PermutationProgramming/`; `ArkLib/Security/DuplexSponge/Sponge.lean`
+  in `ArkLib/Security/PermutationProgramming/`, with the lazy permutation trace of the
+  interaction-layer zero-knowledge proof in `PermutationTrace.lean`;
+  `ArkLib/Security/DuplexSponge/Sponge.lean`
   re-exports the oracle specifications from `Oracle.lean` there. `Data/Equiv/VectorAppend.lean` splits a
   vector into two fixed-length pieces.
 - General DSFS probability and sampling infrastructure comes from VCV-io: `discreteTVDist` with
