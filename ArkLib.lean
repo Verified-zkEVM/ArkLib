@@ -892,6 +892,7 @@ public import ArkLib.Interactive.Security.Composition.Completeness
 public import ArkLib.Interactive.Security.Composition.Experiment
 public import ArkLib.Interactive.Security.Composition.KnowledgeStateFunction
 public import ArkLib.Interactive.Security.Composition.RoundByRoundKnowledge
+public import ArkLib.Interactive.Security.Composition.RoundByRoundSoundness
 public import ArkLib.Interactive.Security.Composition.Soundness
 public import ArkLib.Interactive.Security.Extractor
 public import ArkLib.Interactive.Security.ExtractorToPlain

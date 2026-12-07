@@ -58,8 +58,8 @@ home_page/            site assets and assembled website root
   local bounds (`Extraction.lean`), and measured extraction.
   `StateRestoration/` holds the state-restoration game, its knowledge soundness and its per-round
   budgets. `Implications/RoundByRound.lean` proves that round-by-round soundness implies
-  soundness, and `Composition/` holds the composition theorems for soundness and round-by-round
-  knowledge soundness. `Security/Agreement.lean` transfers runs, logged runs and every security
+  soundness, and `Composition/` holds the composition theorems for soundness, round-by-round
+  soundness (`RoundByRoundSoundness.lean`), and round-by-round knowledge soundness. `Security/Agreement.lean` transfers runs, logged runs and every security
   notion between two oracle verifiers whose decisions and output maps agree, and along an
   equality of protocol trees. `Choreo/` holds live oracle contexts, handles, verifier programs,
   and `Mode` (`Context.lean`), choreographies with `verifier`, `oracleVerifier`, and
@@ -1207,7 +1207,8 @@ the generated `ArkLib.lean` umbrella and production modules must not import them
 `ArkLibTest/Interactive/` holds the rebuilt core's tests: `Plain.lean` (shapes, recorded
 challenges and the public-coin sampler), `Oracle.lean` (query-only decisions and output
 oracles), `Composition.lean` (routed composed oracle queries), `Security.lean`
-(classical-model and round-by-round security), `Security/RoundByRoundTree.lean`
+(classical-model and round-by-round security), `Security/RoundByRoundComposition.lean`
+(sequential and iterated RBR soundness and knowledge composition), `Security/RoundByRoundTree.lean`
 (binder-style round-by-round soundness certificates), `Choreo/Basic.lean`
 (choreographic projection, erasure, transport, and completeness tests), and
 `Choreo/Composition.lean` (plain and oracle `Choreo.bind`, `AcceptAgrees`, and `toOracleMode`
