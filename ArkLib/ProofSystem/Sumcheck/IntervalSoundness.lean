@@ -53,38 +53,28 @@ def intervalOutputRelation (stop : Fin (n + 1)) :
   {x | indexedRelation D stop x.1.1 (x.1.2 ())}
 
 /-- A valid accepting decision returns a true endpoint claim of the actual transcript. -/
-theorem interval_validAcceptance {ι σ : Type} {ambient : OracleSpec ι}
-    (impl : QueryImpl ambient (StateT σ ProbComp)) (start count : ℕ)
+theorem interval_validAcceptance (start count : ℕ)
     (bound : start + count ≤ n)
     (stmt : RoundStatement R n ⟨start, by omega⟩ × (∀ i, PolynomialData R n deg i))
     (tr : OracleTranscript (protocol R deg count)) :
-    (intervalVerifier R deg n D ambient start count bound).validAcceptance impl stmt tr
+    (intervalVerifier R deg n D start count bound).validAcceptance stmt tr
         ((intervalOutputRelation D ⟨count + start, by omega⟩).language) →
       ∃ t, intervalVerdict D count (intervalInitial start count bound stmt.1) tr = some t ∧
         indexedRelation D _ t (stmt.2 ()) := by
-  rw [OracleVerifier.validAcceptance_iff_verify, simulateQ_intervalVerifier_verify]
-  intro h
-  obtain ⟨state, hs⟩ := h
-  classical
-  by_contra hf
-  let : MeasurableSpace (Option (RoundStatement R n ⟨count + start, by omega⟩)) := ⊤
-  simp only [StateT.run'_eq, StateT.run_pure, LawfulApplicative.map_pure, evalDist_pure] at hs
-  rw [MeasureTheory.Measure.dirac_apply, Set.indicator_of_notMem] at hs
-  · exact (lt_irrefl 0) hs
-  · rintro ⟨t, ht, hmem⟩
-    obtain ⟨_, hrel⟩ := (Set.mem_language_iff _ _).mp hmem
-    exact hf ⟨t, ht, hrel⟩
+  rw [OracleVerifier.validAcceptance_iff_verifyWith, verifyWith_intervalVerifier]
+  rintro ⟨t, ht, hmem⟩
+  obtain ⟨_, hrel⟩ := (Set.mem_language_iff _ _).mp hmem
+  exact ⟨t, ht, hrel⟩
 
 /-- The suffix state follows the parent's interaction-layer indexed remaining-sum invariant. -/
-noncomputable def intervalStateFunction {ι σ : Type} {ambient : OracleSpec ι}
-    (start count : ℕ) (impl : QueryImpl ambient (StateT σ ProbComp)) :
+noncomputable def intervalStateFunction (start count : ℕ) :
     StateFunction oracleRoles (protocol R deg count)
       (RoundStatement R (count + start) ⟨start, by omega⟩ ×
         (∀ i, PolynomialData R (count + start) deg i))
       ((intervalInputRelation D ⟨start, by omega⟩).language)
       (fun stmt tr =>
-        (intervalVerifier R deg (count + start) D ambient start count (by omega)).validAcceptance
-          impl stmt tr
+        (intervalVerifier R deg (count + start) D start count (by omega)).validAcceptance
+          stmt tr
         ((intervalOutputRelation D (Fin.last (count + start))).language)) where
   toFun sp history stmt := foldPrefix (indexedGood D (stmt.2 ())) (fun _ => indexedNext D)
     count (some (intervalInitial start count (by omega) stmt.1 :
@@ -99,17 +89,15 @@ noncomputable def intervalStateFunction {ι σ : Type} {ambient : OracleSpec ι}
   proverMove sp history stmt howner hfalse x := by
     rwa [foldPrefix_send _ _ _ _ _ _ howner x]
   fullTranscript sp history stmt hfalse hacc := by
-    obtain ⟨t, ht, hrel⟩ := interval_validAcceptance D impl start count (by omega) stmt _ hacc
+    obtain ⟨t, ht, hrel⟩ := interval_validAcceptance D start count (by omega) stmt _ hacc
     exact hfalse ((foldPrefix_indexed_leaf D (stmt.2 ()) count _ sp history).mpr
       ⟨t, ht, (indexedRelation_last D t (stmt.2 ())).mp hrel⟩)
 
 /-- Every suffix has interaction-layer round-by-round soundness, with one polynomial error per
 challenge. -/
 theorem intervalVerifier_rbrSoundness [IsDomain R] [Fintype R] [SampleableType R]
-    {ι σ : Type} [Nonempty σ] (ambient : OracleSpec ι)
-      (impl : QueryImpl ambient (StateT σ ProbComp))
     (start count : ℕ) (finish : start + count = n) :
-    (intervalVerifier R deg n D ambient start count finish.le).rbrSoundness impl
+    (intervalVerifier R deg n D start count finish.le).rbrSoundness
       (intervalInputRelation D ⟨start, by omega⟩).language
       (intervalOutputRelation D ⟨count + start, by omega⟩).language
       (indexedDraw (R := R) (deg := deg) count)
@@ -117,56 +105,51 @@ theorem intervalVerifier_rbrSoundness [IsDomain R] [Fintype R] [SampleableType R
   have hn : n = count + start := by omega
   subst hn
   rw [OracleVerifier.rbrSoundness_iff]
-  refine ⟨intervalStateFunction D start count impl, fun stmt _ a rest sp h history => ?_⟩
+  refine ⟨intervalStateFunction D start count, fun stmt _ a rest sp h history => ?_⟩
   exact foldPrefix_indexed_flip_le D (stmt.2 ()) count _ sp h history
 
 /-- The actual suffix run is sound with error `count * (deg / |R|)`, at every start. -/
 theorem intervalVerifier_soundness [IsDomain R] [Fintype R] [SampleableType R]
-    {ι : Type} (ambient : OracleSpec ι) (world : StatefulOracle unifSpec ambient)
     (start count : ℕ) (finish : start + count = n) :
-    (intervalVerifier R deg n D ambient start count finish.le).soundness
-      (world.prod (.ofStateless (indexedDraw (R := R) (deg := deg) count)))
+    (intervalVerifier R deg n D start count finish.le).soundness
+      (.ofStateless (indexedDraw (R := R) (deg := deg) count))
       (intervalInputRelation D ⟨start, by omega⟩).language
       (intervalOutputRelation D ⟨count + start, by omega⟩).language
       ((count : ℝ≥0∞) * (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) := by
-  let : Nonempty world.State := ⟨Classical.choose (OracleComp.support_nonempty world.init)⟩
   simpa only [nsmul_eq_mul] using
-    (OracleVerifier.soundness_of_rbrSoundness_uniform (world := world)
-      (intervalVerifier_rbrSoundness D ambient world.impl start count finish) (fun _ => le_rfl)
+    (OracleVerifier.soundness_of_rbrSoundness_uniform
+      (intervalVerifier_rbrSoundness D start count finish) (fun _ => le_rfl)
       (fun path => (card_challengeNodesOn_protocol count path).le))
 
 /-- A list domain keeps repetitions in the interaction-layer suffix verifier. -/
 theorem intervalVerifier_soundness_list [IsDomain R] [Fintype R] [SampleableType R]
-    (domain : List R) {ι : Type} (ambient : OracleSpec ι) (world : StatefulOracle unifSpec ambient)
-    (start count : ℕ) (finish : start + count = n) :
-    (intervalVerifier R deg n domain.get ambient start count finish.le).soundness (world.prod
-      (.ofStateless (indexedDraw (R := R) (deg := deg) count)))
+    (domain : List R) (start count : ℕ) (finish : start + count = n) :
+    (intervalVerifier R deg n domain.get start count finish.le).soundness
+      (.ofStateless (indexedDraw (R := R) (deg := deg) count))
       (intervalInputRelation domain.get ⟨start, by omega⟩).language
       (intervalOutputRelation domain.get ⟨count + start, by omega⟩).language
       ((count : ℝ≥0∞) * (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) :=
-  intervalVerifier_soundness domain.get ambient world start count finish
+  intervalVerifier_soundness domain.get start count finish
 
 /-- The injective-domain form is a specialization of interaction-layer indexed suffix soundness. -/
 theorem intervalVerifier_soundness_injective [IsDomain R] [Fintype R] [SampleableType R]
-    (embedding : Fin d ↪ R) {ι : Type} (ambient : OracleSpec ι)
-    (world : StatefulOracle unifSpec ambient)
-    (start count : ℕ) (finish : start + count = n) :
-    (intervalVerifier R deg n (⇑embedding) ambient start count finish.le).soundness (world.prod
-      (.ofStateless (indexedDraw (R := R) (deg := deg) count)))
+    (embedding : Fin d ↪ R) (start count : ℕ) (finish : start + count = n) :
+    (intervalVerifier R deg n (⇑embedding) start count finish.le).soundness
+      (.ofStateless (indexedDraw (R := R) (deg := deg) count))
       (intervalInputRelation (⇑embedding) ⟨start, by omega⟩).language
       (intervalOutputRelation (⇑embedding) ⟨count + start, by omega⟩).language
       ((count : ℝ≥0∞) * (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) :=
-  intervalVerifier_soundness (⇑embedding) ambient world start count finish
+  intervalVerifier_soundness (⇑embedding) start count finish
 
 
 /-- The full interaction-layer run is the interval from zero through all variables, after
 identifying its endpoint with `n`. -/
-theorem intervalVerifier_full_run {ι : Type} (ambient : OracleSpec ι)
+theorem intervalVerifier_full_run {ι : Type} {spec : OracleSpec ι}
     (stmt : RoundStatement R n 0) (data : ∀ i, PolynomialData R n deg i)
     {Out : OracleTranscript (protocol R deg n) → Type}
-    (prover : OracleProverStrategy ambient (protocol R deg n) Out) :
-    (intervalVerifier R deg n D ambient 0 n (by omega)).run stmt data prover =
-      (indexedVerifier R deg n D ambient).run stmt data prover := by
+    (prover : OracleProverStrategy spec (protocol R deg n) Out) :
+    (intervalVerifier R deg n D 0 n (by omega)).run stmt data prover =
+      (indexedVerifier R deg n D).run stmt data prover := by
   rw [indexedVerifier_run]
   erw [intervalVerifier_run, Interpreted.verifier_run]
   rfl

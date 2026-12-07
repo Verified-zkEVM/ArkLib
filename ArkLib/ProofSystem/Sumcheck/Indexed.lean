@@ -74,11 +74,11 @@ def indexedDecision (k : ℕ) : Option (IndexedClaim R n k) →
 
 /-- The passive Sumcheck verifier counts all domain indices in its final decision. -/
 def indexedVerifier (R : Type) [CommSemiring R] [DecidableEq R] (deg n : ℕ)
-    {d : ℕ} (D : Fin d → R) {ι : Type} (ambient : OracleSpec ι) :
-    OracleVerifier ambient (protocol R deg n) (RoundStatement R n 0)
+    {d : ℕ} (D : Fin d → R) :
+    OracleVerifier (protocol R deg n) (RoundStatement R n 0)
       (RoundStatement R n (Fin.last n)) (polynomialFamily R n deg)
       (polynomialFamily R n deg) where
-  verify stmt v := OptionT.mk (simulateQ (decisionLift R deg n ambient v.path)
+  verify stmt v := OptionT.mk (simulateQ (decisionLift R deg n v.path)
     (indexedDecision D n (some (IndexedClaim.initial stmt)) v))
   outputMap _ _ := OracleMap.fst _ _
 
@@ -316,39 +316,34 @@ theorem foldPrefix_indexed_flip_le [IsDomain R] [Fintype R] [SampleableType R]
         rw [indexed_sampleAt_tail]
         exact ih _ tail h history.2.2
 
-/-- Bundle answers make the indexed verifier's final decision a pure indexed verdict. -/
-theorem simulateQ_indexedVerifier_verify {ι : Type} {ambient : OracleSpec ι}
-    {m : Type → Type} [Monad m] [LawfulMonad m] (impl : QueryImpl ambient m)
-    (stmt : RoundStatement R n 0) (data : ∀ i, PolynomialData R n deg i)
-    (tr : OracleTranscript (protocol R deg n)) :
-    simulateQ (QueryImpl.addLift impl ((pathBundle (polynomialFamily R n deg) (protocol R deg n)
-      (toView _ tr).path).answer (data, viewMessages _ tr)))
-      ((indexedVerifier R deg n D ambient).verify stmt (toView _ tr)).run =
-      (pure (indexedVerdict D n (some (IndexedClaim.initial stmt)) tr) : m _) := by
-  change simulateQ _ (simulateQ (decisionLift R deg n ambient _) _) = _
-  rw [simulateQ_decisionLift_monad]
-  exact congrArg pure (simulateQ_indexedDecision D n _ tr)
+/-- Bundle answers make the indexed verifier's final decision the indexed verdict. -/
+theorem verifyWith_indexedVerifier (stmt : RoundStatement R n 0)
+    (data : ∀ i, PolynomialData R n deg i) (tr : OracleTranscript (protocol R deg n)) :
+    (indexedVerifier R deg n D).verifyWith stmt (toView _ tr) (data, viewMessages _ tr) =
+      indexedVerdict D n (some (IndexedClaim.initial stmt)) tr := by
+  change simulateQ _ (simulateQ (decisionLift R deg n _) _) = _
+  rw [simulateQ_answer_decisionLift]
+  exact simulateQ_indexedDecision D n _ tr
 
 /-- The actual core run records its transcript and applies the indexed verdict to its oracle
 messages. -/
-theorem indexedVerifier_run {ι : Type} (ambient : OracleSpec ι)
+theorem indexedVerifier_run {ι : Type} {spec : OracleSpec ι}
     (stmt : RoundStatement R n 0) (data : ∀ i, PolynomialData R n deg i)
     {Out : OracleTranscript (protocol R deg n) → Type}
-    (prover : OracleProverStrategy ambient (protocol R deg n) Out) :
-    (indexedVerifier R deg n D ambient).run stmt data prover = (do
+    (prover : OracleProverStrategy spec (protocol R deg n) Out) :
+    (indexedVerifier R deg n D).run stmt data prover = (do
       let ⟨tr, out, _⟩ ← Interaction.TwoParty.Lens.run (protocol R deg n)
         (prover.simulate ⟨fun q =>
-          liftM ((ambient + challengeSpec oracleRoles (protocol R deg n)).query (.inl q))⟩)
+          liftM ((spec + challengeSpec oracleRoles (protocol R deg n)).query (.inl q))⟩)
         (sampler oracleRoles (protocol R deg n) (fun c =>
-          liftM ((ambient + challengeSpec oracleRoles (protocol R deg n)).query (.inr c))))
+          liftM ((spec + challengeSpec oracleRoles (protocol R deg n)).query (.inr c))))
       pure ⟨tr, out, (indexedVerdict D n (some (IndexedClaim.initial stmt)) tr).map
         (fun t => (t, data))⟩) := by
   rw [OracleVerifier.run_eq]
   refine bind_congr fun result => ?_
   rcases result with ⟨tr, out, u⟩
   dsimp only
-  rw [simulateQ_indexedVerifier_verify]
-  simp only [LawfulMonad.pure_bind]
+  rw [verifyWith_indexedVerifier]
   rfl
 
 omit [DecidableEq R] in
@@ -395,34 +390,23 @@ def indexedOutputRelation :
   {x | (x.1.2 ()).val.eval x.1.1.challenges = x.1.1.target}
 
 /-- A valid accepting decision certifies truth at the completed indexed prefix. -/
-theorem indexed_validAcceptance {ι σ : Type} {ambient : OracleSpec ι}
-    (impl : QueryImpl ambient (StateT σ ProbComp))
-    (stmt : RoundStatement R n 0 × (∀ i, PolynomialData R n deg i))
+theorem indexed_validAcceptance (stmt : RoundStatement R n 0 × (∀ i, PolynomialData R n deg i))
     (tr : OracleTranscript (protocol R deg n)) :
-    (indexedVerifier R deg n D ambient).validAcceptance impl stmt tr
+    (indexedVerifier R deg n D).validAcceptance stmt tr
         ((indexedOutputRelation (R := R) (deg := deg) (n := n)).language) →
       ∃ t, indexedVerdict D n (some (IndexedClaim.initial stmt.1)) tr = some t ∧
         (stmt.2 ()).val.eval t.challenges = t.target := by
-  rw [OracleVerifier.validAcceptance_iff_verify, simulateQ_indexedVerifier_verify]
-  intro h
-  obtain ⟨state, hs⟩ := h
-  classical
-  by_contra hf
-  let : MeasurableSpace (Option (RoundStatement R n (Fin.last n))) := ⊤
-  simp only [StateT.run'_eq, StateT.run_pure, LawfulApplicative.map_pure, evalDist_pure] at hs
-  rw [MeasureTheory.Measure.dirac_apply, Set.indicator_of_notMem] at hs
-  · exact (lt_irrefl 0) hs
-  · rintro ⟨t, ht, hmem⟩
-    obtain ⟨_, hrel⟩ := (Set.mem_language_iff _ _).mp hmem
-    exact hf ⟨t, ht, hrel⟩
+  rw [OracleVerifier.validAcceptance_iff_verifyWith, verifyWith_indexedVerifier]
+  rintro ⟨t, ht, hmem⟩
+  obtain ⟨_, hrel⟩ := (Set.mem_language_iff _ _).mp hmem
+  exact ⟨t, ht, hrel⟩
 
 /-- The indexed verifier's soundness state follows the current remaining-sum claim. -/
-noncomputable def indexedStateFunction {ι σ : Type} {ambient : OracleSpec ι}
-    (impl : QueryImpl ambient (StateT σ ProbComp)) :
+noncomputable def indexedStateFunction :
     StateFunction oracleRoles (protocol R deg n)
       (RoundStatement R n 0 × (∀ i, PolynomialData R n deg i))
       ((indexedInputRelation D).language)
-      (fun stmt tr => (indexedVerifier R deg n D ambient).validAcceptance impl stmt tr
+      (fun stmt tr => (indexedVerifier R deg n D).validAcceptance stmt tr
         ((indexedOutputRelation (R := R) (deg := deg) (n := n)).language)) where
   toFun sp history stmt := foldPrefix (indexedGood D (stmt.2 ())) (fun _ => indexedNext D)
     n (some (IndexedClaim.initial stmt.1)) sp history
@@ -436,19 +420,17 @@ noncomputable def indexedStateFunction {ι σ : Type} {ambient : OracleSpec ι}
     rwa [foldPrefix_send _ _ _ _ _ _ howner x]
   fullTranscript sp history stmt hfalse hacc :=
     hfalse ((foldPrefix_indexed_leaf D (stmt.2 ()) n _ sp history).mpr
-      (indexed_validAcceptance D impl stmt _ hacc))
+      (indexed_validAcceptance D stmt _ hacc))
 
 /-- Native round-by-round soundness holds over every finite indexed domain. -/
-theorem indexedVerifier_rbrSoundness [IsDomain R] [Fintype R] [SampleableType R]
-    {ι σ : Type} [Nonempty σ] (ambient : OracleSpec ι)
-      (impl : QueryImpl ambient (StateT σ ProbComp)) :
-    (indexedVerifier R deg n D ambient).rbrSoundness impl
+theorem indexedVerifier_rbrSoundness [IsDomain R] [Fintype R] [SampleableType R] :
+    (indexedVerifier R deg n D).rbrSoundness
       (indexedInputRelation D).language
         (indexedOutputRelation (R := R) (deg := deg) (n := n)).language
       (indexedDraw (R := R) (deg := deg) n)
       (fun _ => (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) := by
   rw [OracleVerifier.rbrSoundness_iff]
-  refine ⟨indexedStateFunction D impl, fun stmt _ a rest sp h history => ?_⟩
+  refine ⟨indexedStateFunction D, fun stmt _ a rest sp h history => ?_⟩
   exact foldPrefix_indexed_flip_le D (stmt.2 ()) n _ sp h history
 
 omit [DecidableEq R] in
@@ -467,25 +449,23 @@ theorem card_challengeNodesOn_protocol : ∀ (k : ℕ) (path : Path (protocol R 
 
 /-- Soundness of `indexedVerifier` over arbitrary domains, with error `n * (deg / |R|)`. From a
 false input claim, the actual run returns a claim satisfying the final evaluation relation with
-at most this probability. The quantification includes every ambient-effectful prover and every
+at most this probability. The quantification includes every prover with private coins and every
 prover output family. -/
-theorem indexedVerifier_soundness [IsDomain R] [Fintype R] [SampleableType R]
-    {ι : Type} (ambient : OracleSpec ι) (world : StatefulOracle unifSpec ambient) :
-    (indexedVerifier R deg n D ambient).soundness
-      (world.prod (.ofStateless (indexedDraw (R := R) (deg := deg) n)))
+theorem indexedVerifier_soundness [IsDomain R] [Fintype R] [SampleableType R] :
+    (indexedVerifier R deg n D).soundness
+      (.ofStateless (indexedDraw (R := R) (deg := deg) n))
       (indexedInputRelation D).language
         (indexedOutputRelation (R := R) (deg := deg) (n := n)).language
       ((n : ℝ≥0∞) * (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) := by
-  let : Nonempty world.State := ⟨Classical.choose (OracleComp.support_nonempty world.init)⟩
   simpa only [nsmul_eq_mul] using
-    (OracleVerifier.soundness_of_rbrSoundness_uniform (world := world)
-      (indexedVerifier_rbrSoundness D ambient world.impl) (fun _ => le_rfl)
+    (OracleVerifier.soundness_of_rbrSoundness_uniform
+      (indexedVerifier_rbrSoundness D) (fun _ => le_rfl)
       (fun path => (card_challengeNodesOn_protocol n path).le))
 
 /-- Commit a polynomial before drawing the one-round challenge. -/
-def committedProver {ι : Type} (ambient : OracleSpec ι) {R : Type} [CommSemiring R]
+def committedProver {ι : Type} (spec : OracleSpec ι) {R : Type} [CommSemiring R]
     {deg : ℕ} {Out : Type} (msg : R⦃≤ deg⦄[X]) (finish : R → Out) :
-    OracleProverStrategy ambient (protocol R deg 1) (fun _ => Out) :=
+    OracleProverStrategy spec (protocol R deg 1) (fun _ => Out) :=
   pure ⟨msg, pure fun r => pure (finish r)⟩
 
 /-- The complete one-round outcome, retaining the original input polynomial data. -/
@@ -499,19 +479,19 @@ noncomputable def indexedRoundResult (data : ∀ i, PolynomialData R 1 deg i)
 
 /-- The actual one-round run draws exactly one challenge and counts every domain index.
 No distribution or sampling structure is required. -/
-theorem indexedVerifier_run_one {ι : Type} (ambient : OracleSpec ι)
+theorem indexedVerifier_run_one {ι : Type} (spec : OracleSpec ι)
     (data : ∀ i, PolynomialData R 1 deg i) (msg : R⦃≤ deg⦄[X]) (target : R) :
-    (indexedVerifier R deg 1 D ambient).run ⟨target, Fin.elim0⟩ data
-      (committedProver ambient msg (fun r => (msg.val.eval r, r))) =
+    (indexedVerifier R deg 1 D).run ⟨target, Fin.elim0⟩ data
+      (committedProver spec msg (fun r => (msg.val.eval r, r))) =
       indexedRoundResult D data msg target <$>
-        (liftM ((ambient + challengeSpec oracleRoles (protocol R deg 1)).query
+        (liftM ((spec + challengeSpec oracleRoles (protocol R deg 1)).query
           (.inr (roundChallengeNode (R := R) (deg := deg))))) := by
   rw [indexedVerifier_run]
   change (do
     let ⟨tr, out, _⟩ ← Interaction.TwoParty.Lens.run (round R deg)
       (roundProver msg (fun r => (msg.val.eval r, r)))
       (sampler oracleRoles (round R deg) (fun c =>
-        liftM ((ambient + challengeSpec oracleRoles (protocol R deg 1)).query (.inr c))))
+        liftM ((spec + challengeSpec oracleRoles (protocol R deg 1)).query (.inr c))))
     pure (⟨tr, out, (indexedVerdict D 1
       (some (IndexedClaim.initial ⟨target, Fin.elim0⟩)) tr).map
       (fun t => (t, data))⟩ : Outcome oracleRoles (protocol R deg 1)
@@ -542,22 +522,22 @@ def indexedRoundDraw {m : Type → Type} (challenge : m R) :
       · cases pos
 
 /-- Execute the actual indexed verifier with any challenge program, including a fixed value. -/
-noncomputable def indexedExecute {ι : Type} (ambient : OracleSpec ι) {m : Type → Type} [Monad m]
-    (impl : QueryImpl ambient m) (challenge : m R)
+noncomputable def indexedExecute {ι : Type} (spec : OracleSpec ι) {m : Type → Type} [Monad m]
+    (impl : QueryImpl spec m) (challenge : m R)
     (data : ∀ i, PolynomialData R 1 deg i) (msg : R⦃≤ deg⦄[X]) (target : R) :
     m (Outcome oracleRoles (protocol R deg 1) (fun _ => R × R)
       (RoundStatement R 1 (Fin.last 1) × (∀ i, PolynomialData R 1 deg i))) :=
   simulateQ (QueryImpl.addLift (r := m) impl (indexedRoundDraw (deg := deg) challenge))
-    ((indexedVerifier R deg 1 D ambient).run ⟨target, Fin.elim0⟩ data
-      (committedProver ambient msg (fun r => (msg.val.eval r, r))))
+    ((indexedVerifier R deg 1 D).run ⟨target, Fin.elim0⟩ data
+      (committedProver spec msg (fun r => (msg.val.eval r, r))))
 
 /-- Execution transports the supplied challenge computation to complete outcomes in the
 interaction layer. -/
-theorem indexedExecute_eq {ι : Type} (ambient : OracleSpec ι)
+theorem indexedExecute_eq {ι : Type} (spec : OracleSpec ι)
     {m : Type → Type} [Monad m] [LawfulMonad m]
-    (impl : QueryImpl ambient m) (challenge : m R)
+    (impl : QueryImpl spec m) (challenge : m R)
     (data : ∀ i, PolynomialData R 1 deg i) (msg : R⦃≤ deg⦄[X]) (target : R) :
-    indexedExecute D ambient impl challenge data msg target =
+    indexedExecute D spec impl challenge data msg target =
       indexedRoundResult D data msg target <$> challenge := by
   unfold indexedExecute
   rw [indexedVerifier_run_one, simulateQ_map]
@@ -565,26 +545,26 @@ theorem indexedExecute_eq {ι : Type} (ambient : OracleSpec ι)
   exact QueryImpl.simulateQ_add_query_right _ _ _
 
 /-- Prescribing a challenge gives the full deterministic execution equation over arbitrary maps. -/
-theorem indexedExecuteAt_eq {ι : Type} (ambient : OracleSpec ι)
+theorem indexedExecuteAt_eq {ι : Type} (spec : OracleSpec ι)
     (data : ∀ i, PolynomialData R 1 deg i) (msg : R⦃≤ deg⦄[X]) (target r : R) :
-    indexedExecute D ambient (QueryImpl.id' ambient) (pure r) data msg target =
+    indexedExecute D spec (QueryImpl.id' spec) (pure r) data msg target =
       pure (indexedRoundResult D data msg target r) := by
   rw [indexedExecute_eq, LawfulApplicative.map_pure]
 
 /-- A successful sum check gives an accepted deterministic outcome at every challenge. -/
-theorem indexedExecuteAt_accepted {ι : Type} (ambient : OracleSpec ι)
+theorem indexedExecuteAt_accepted {ι : Type} (spec : OracleSpec ι)
     (data : ∀ i, PolynomialData R 1 deg i) (msg : R⦃≤ deg⦄[X]) (target r : R)
     (h : (∑ a : Fin d, msg.val.eval (D a)) = target) :
-    indexedExecute D ambient (QueryImpl.id' ambient) (pure r) data msg target =
+    indexedExecute D spec (QueryImpl.id' spec) (pure r) data msg target =
       pure ⟨roundTranscript msg r, (msg.val.eval r, r),
         some (⟨msg.val.eval r, Fin.snoc Fin.elim0 r⟩, data)⟩ := by
   rw [indexedExecuteAt_eq]
   simp only [indexedRoundResult, ite_eq_left h]
 
 /-- The arbitrary-list deterministic equation retains every occurrence of a domain point. -/
-theorem indexedExecuteAt_list_eq {ι : Type} (ambient : OracleSpec ι) (domain : List R)
+theorem indexedExecuteAt_list_eq {ι : Type} (spec : OracleSpec ι) (domain : List R)
     (data : ∀ i, PolynomialData R 1 deg i) (msg : R⦃≤ deg⦄[X]) (target r : R) :
-    indexedExecute domain.get ambient (QueryImpl.id' ambient) (pure r) data msg target =
+    indexedExecute domain.get spec (QueryImpl.id' spec) (pure r) data msg target =
       pure ⟨roundTranscript msg r, (msg.val.eval r, r),
         if (domain.map (fun x => msg.val.eval x)).sum = target then
           some (⟨msg.val.eval r, Fin.snoc Fin.elim0 r⟩, data) else none⟩ := by
@@ -593,10 +573,10 @@ theorem indexedExecuteAt_list_eq {ι : Type} (ambient : OracleSpec ι) (domain :
   rw [sum_domain_list domain (fun x => msg.val.eval x)]
 
 /-- Accepted arbitrary-list execution needs only the list sum condition, with no sampler. -/
-theorem indexedExecuteAt_list_accepted {ι : Type} (ambient : OracleSpec ι) (domain : List R)
+theorem indexedExecuteAt_list_accepted {ι : Type} (spec : OracleSpec ι) (domain : List R)
     (data : ∀ i, PolynomialData R 1 deg i) (msg : R⦃≤ deg⦄[X]) (target r : R)
     (h : (domain.map (fun x => msg.val.eval x)).sum = target) :
-    indexedExecute domain.get ambient (QueryImpl.id' ambient) (pure r) data msg target =
+    indexedExecute domain.get spec (QueryImpl.id' spec) (pure r) data msg target =
       pure ⟨roundTranscript msg r, (msg.val.eval r, r),
         some (⟨msg.val.eval r, Fin.snoc Fin.elim0 r⟩, data)⟩ := by
   rw [indexedExecuteAt_list_eq, ite_eq_left h]
@@ -609,10 +589,10 @@ theorem indexedRoundResult_rejects (data : ∀ i, PolynomialData R 1 deg i)
   simp [indexedRoundResult, h]
 
 /-- Executing a committed message preserves exactly the challenge computation's total mass. -/
-theorem indexedExecute_failure {ι : Type} (ambient : OracleSpec ι)
-    (impl : QueryImpl ambient ProbComp) (challenge : ProbComp R)
+theorem indexedExecute_failure {ι : Type} (spec : OracleSpec ι)
+    (impl : QueryImpl spec ProbComp) (challenge : ProbComp R)
     (data : ∀ i, PolynomialData R 1 deg i) (msg : R⦃≤ deg⦄[X]) (target : R) :
-    Pr{let _ ← indexedExecute D ambient impl challenge data msg target}[True] =
+    Pr{let _ ← indexedExecute D spec impl challenge data msg target}[True] =
       Pr{let _ ← challenge}[True] := by
   rw [indexedExecute_eq, prEvent_map]
 
@@ -648,12 +628,12 @@ theorem indexedRoundResult_honest (data : ∀ i, PolynomialData R 1 deg i) (targ
     exact hl
 
 /-- Honest execution with an arbitrary challenge program transports the complete outcome. -/
-theorem indexedExecute_honest_eq {ι : Type} (ambient : OracleSpec ι)
+theorem indexedExecute_honest_eq {ι : Type} (spec : OracleSpec ι)
     {m : Type → Type} [Monad m] [LawfulMonad m]
-    (impl : QueryImpl ambient m) (challenge : m R)
+    (impl : QueryImpl spec m) (challenge : m R)
     (data : ∀ i, PolynomialData R 1 deg i) (target : R)
     (h : indexedRelation D 0 ⟨target, Fin.elim0⟩ (data ())) :
-    indexedExecute D ambient impl challenge data (indexedHonestMessage D data) target =
+    indexedExecute D spec impl challenge data (indexedHonestMessage D data) target =
       (fun r => ⟨roundTranscript (indexedHonestMessage D data) r,
         ((indexedHonestMessage D data).val.eval r, r),
         some (⟨(indexedHonestMessage D data).val.eval r, Fin.snoc Fin.elim0 r⟩, data)⟩) <$>
@@ -667,13 +647,13 @@ theorem indexedExecute_honest_eq {ι : Type} (ambient : OracleSpec ι)
   rw [ite_eq_left hs]
 
 /-- Every supported honest execution satisfies the final evaluation relation. -/
-theorem indexedExecute_honest_support {ι : Type} (ambient : OracleSpec ι)
-    (impl : QueryImpl ambient ProbComp) (challenge : ProbComp R)
+theorem indexedExecute_honest_support {ι : Type} (spec : OracleSpec ι)
+    (impl : QueryImpl spec ProbComp) (challenge : ProbComp R)
     (data : ∀ i, PolynomialData R 1 deg i) (target : R)
     (h : indexedRelation D 0 ⟨target, Fin.elim0⟩ (data ()))
     (obs : Outcome oracleRoles (protocol R deg 1) (fun _ => R × R)
       (RoundStatement R 1 (Fin.last 1) × (∀ i, PolynomialData R 1 deg i)))
-    (ho : obs ∈ support (indexedExecute D ambient impl challenge data
+    (ho : obs ∈ support (indexedExecute D spec impl challenge data
       (indexedHonestMessage D data) target)) :
     obs.2.2.map (fun out => (out.2 ()).val.eval out.1.challenges = out.1.target) =
       some True := by
@@ -683,28 +663,28 @@ theorem indexedExecute_honest_support {ι : Type} (ambient : OracleSpec ι)
 
 /-- Honest one-round completeness holds for every challenge computation, without sampling
 assumptions on the semiring. -/
-theorem indexedExecute_perfectCompleteness {ι : Type} (ambient : OracleSpec ι)
-    (impl : QueryImpl ambient ProbComp) (challenge : ProbComp R)
+theorem indexedExecute_perfectCompleteness {ι : Type} (spec : OracleSpec ι)
+    (impl : QueryImpl spec ProbComp) (challenge : ProbComp R)
     (data : ∀ i, PolynomialData R 1 deg i) (target : R)
     (h : indexedRelation D 0 ⟨target, Fin.elim0⟩ (data ())) :
-    Pr{let obs ← (indexedExecute D ambient impl challenge data
+    Pr{let obs ← (indexedExecute D spec impl challenge data
       (indexedHonestMessage D data) target)}[
         obs.2.2.map (fun out => (out.2 ()).val.eval out.1.challenges = out.1.target) =
           some True] = 1 :=
   OracleComp.prEvent_eq_one_of_forall_mem_support _ _
-    (indexedExecute_honest_support D ambient impl challenge data target h)
+    (indexedExecute_honest_support D spec impl challenge data target h)
 
 /-- The measure of honest valid accepted outputs is one for an arbitrary challenge program. -/
-theorem indexedExecute_measureCompleteness {ι : Type} (ambient : OracleSpec ι)
-    (impl : QueryImpl ambient ProbComp) (challenge : ProbComp R)
+theorem indexedExecute_measureCompleteness {ι : Type} (spec : OracleSpec ι)
+    (impl : QueryImpl spec ProbComp) (challenge : ProbComp R)
     (data : ∀ i, PolynomialData R 1 deg i) (target : R)
     (h : indexedRelation D 0 ⟨target, Fin.elim0⟩ (data ())) :
     𝒟[(fun obs => obs.2.2.map
       (fun out => (out.2 ()).val.eval out.1.challenges = out.1.target) = some True) <$>
-        indexedExecute D ambient impl challenge data (indexedHonestMessage D data) target]
+        indexedExecute D spec impl challenge data (indexedHonestMessage D data) target]
       {True} = 1 := by
   rw [← prEvent_eq_evalDist_map]
-  exact indexedExecute_perfectCompleteness D ambient impl challenge data target h
+  exact indexedExecute_perfectCompleteness D spec impl challenge data target h
 
 /-- A degree-bounded message has degree at most its bound. -/
 theorem message_degree {R : Type} [CommSemiring R] {deg : ℕ} (p : R⦃≤ deg⦄[X]) :
@@ -738,22 +718,22 @@ theorem univariateData_eval {R : Type} [CommSemiring R] {deg : ℕ}
 
 /-- Honest univariate execution over any list retains the original input and accepts every
 prescribed challenge whenever the list sum claim holds. -/
-theorem indexedExecuteAt_univariate_honest {ι : Type} (ambient : OracleSpec ι)
+theorem indexedExecuteAt_univariate_honest {ι : Type} (spec : OracleSpec ι)
     (domain : List R) (p : R⦃≤ deg⦄[X]) (target r : R)
     (h : (domain.map (fun x => p.val.eval x)).sum = target) :
-    indexedExecute domain.get ambient (QueryImpl.id' ambient) (pure r)
+    indexedExecute domain.get spec (QueryImpl.id' spec) (pure r)
       (fun _ => univariateData p) p target =
       pure ⟨roundTranscript p r, (p.val.eval r, r),
         some (⟨p.val.eval r, Fin.snoc Fin.elim0 r⟩, fun _ => univariateData p)⟩ :=
-  indexedExecuteAt_list_accepted ambient domain (fun _ => univariateData p) p target r h
+  indexedExecuteAt_list_accepted spec domain (fun _ => univariateData p) p target r h
 
 /-- The full honest outcome equation transports every lawful challenge program. -/
-theorem indexedExecute_univariate_honest_eq {ι : Type} (ambient : OracleSpec ι)
+theorem indexedExecute_univariate_honest_eq {ι : Type} (spec : OracleSpec ι)
     {m : Type → Type} [Monad m] [LawfulMonad m]
-    (impl : QueryImpl ambient m) (challenge : m R)
+    (impl : QueryImpl spec m) (challenge : m R)
     (domain : List R) (p : R⦃≤ deg⦄[X]) (target : R)
     (h : (domain.map (fun x => p.val.eval x)).sum = target) :
-    indexedExecute domain.get ambient impl challenge (fun _ => univariateData p) p target =
+    indexedExecute domain.get spec impl challenge (fun _ => univariateData p) p target =
       (fun r => ⟨roundTranscript p r, (p.val.eval r, r),
         some (⟨p.val.eval r, Fin.snoc Fin.elim0 r⟩, fun _ => univariateData p)⟩) <$>
           challenge := by
@@ -772,14 +752,14 @@ theorem indexedRoundResult_univariate_honest (domain : List R) (p : R⦃≤ deg�
   exact ⟨(sum_domain_list domain (fun x => p.val.eval x)).trans h, univariateData_eval p r⟩
 
 /-- Evaluating the actual honest output yields `some True`, preserving all challenge effects. -/
-theorem indexedExecute_univariate_complete {ι : Type} (ambient : OracleSpec ι)
+theorem indexedExecute_univariate_complete {ι : Type} (spec : OracleSpec ι)
     {m : Type → Type} [Monad m] [LawfulMonad m]
-    (impl : QueryImpl ambient m) (challenge : m R)
+    (impl : QueryImpl spec m) (challenge : m R)
     (domain : List R) (p : R⦃≤ deg⦄[X]) (target : R)
     (h : (domain.map (fun x => p.val.eval x)).sum = target) :
     (fun obs => obs.2.2.map
       (fun out => (out.2 ()).val.eval out.1.challenges = out.1.target)) <$>
-        indexedExecute domain.get ambient impl challenge (fun _ => univariateData p) p target =
+        indexedExecute domain.get spec impl challenge (fun _ => univariateData p) p target =
       (fun _ => some True) <$> challenge := by
   rw [indexedExecute_eq, Functor.map_map]
   congr 1
@@ -788,26 +768,26 @@ theorem indexedExecute_univariate_complete {ι : Type} (ambient : OracleSpec ι)
 
 /-- The message degree bound and actual execution completeness hold together, preserving every
 challenge effect. -/
-theorem indexedExecute_univariate_degree_complete {ι : Type} (ambient : OracleSpec ι)
+theorem indexedExecute_univariate_degree_complete {ι : Type} (spec : OracleSpec ι)
     {m : Type → Type} [Monad m] [LawfulMonad m]
-    (impl : QueryImpl ambient m) (challenge : m R)
+    (impl : QueryImpl spec m) (challenge : m R)
     (domain : List R) (p : R⦃≤ deg⦄[X]) (target : R)
     (h : (domain.map (fun x => p.val.eval x)).sum = target) :
     p.val.degree ≤ deg ∧
       (fun obs => obs.2.2.map
         (fun out => (out.2 ()).val.eval out.1.challenges = out.1.target)) <$>
-          indexedExecute domain.get ambient impl challenge (fun _ => univariateData p) p target =
+          indexedExecute domain.get spec impl challenge (fun _ => univariateData p) p target =
         (fun _ => some True) <$> challenge :=
-  ⟨message_degree p, indexedExecute_univariate_complete ambient impl challenge domain p target h⟩
+  ⟨message_degree p, indexedExecute_univariate_complete spec impl challenge domain p target h⟩
 
 /-- Every supported honest univariate run has a true accepted output, for an arbitrary list. -/
-theorem indexedExecute_univariate_support {ι : Type} (ambient : OracleSpec ι)
-    (impl : QueryImpl ambient ProbComp) (challenge : ProbComp R)
+theorem indexedExecute_univariate_support {ι : Type} (spec : OracleSpec ι)
+    (impl : QueryImpl spec ProbComp) (challenge : ProbComp R)
     (domain : List R) (p : R⦃≤ deg⦄[X]) (target : R)
     (h : (domain.map (fun x => p.val.eval x)).sum = target)
     (obs : Outcome oracleRoles (protocol R deg 1) (fun _ => R × R)
       (RoundStatement R 1 (Fin.last 1) × (∀ i, PolynomialData R 1 deg i)))
-    (ho : obs ∈ support (indexedExecute domain.get ambient impl challenge
+    (ho : obs ∈ support (indexedExecute domain.get spec impl challenge
       (fun _ => univariateData p) p target)) :
     obs.2.2.map (fun out => (out.2 ()).val.eval out.1.challenges = out.1.target) =
       some True := by
@@ -817,27 +797,27 @@ theorem indexedExecute_univariate_support {ι : Type} (ambient : OracleSpec ι)
 
 /-- The arbitrary-list honest univariate executor is perfectly complete for every challenge
 program, without a sampling structure on the semiring. -/
-theorem indexedExecute_univariate_perfectCompleteness {ι : Type} (ambient : OracleSpec ι)
-    (impl : QueryImpl ambient ProbComp) (challenge : ProbComp R)
+theorem indexedExecute_univariate_perfectCompleteness {ι : Type} (spec : OracleSpec ι)
+    (impl : QueryImpl spec ProbComp) (challenge : ProbComp R)
     (domain : List R) (p : R⦃≤ deg⦄[X]) (target : R)
     (h : (domain.map (fun x => p.val.eval x)).sum = target) :
-    Pr{let obs ← (indexedExecute domain.get ambient impl challenge
+    Pr{let obs ← (indexedExecute domain.get spec impl challenge
       (fun _ => univariateData p) p target)}[
         obs.2.2.map (fun out => (out.2 ()).val.eval out.1.challenges = out.1.target) =
           some True] = 1 :=
   OracleComp.prEvent_eq_one_of_forall_mem_support _ _
-    (indexedExecute_univariate_support ambient impl challenge domain p target h)
+    (indexedExecute_univariate_support spec impl challenge domain p target h)
 
 /-- The same honest arbitrary-list event has measure one in the actual run. -/
-theorem indexedExecute_univariate_measureCompleteness {ι : Type} (ambient : OracleSpec ι)
-    (impl : QueryImpl ambient ProbComp) (challenge : ProbComp R)
+theorem indexedExecute_univariate_measureCompleteness {ι : Type} (spec : OracleSpec ι)
+    (impl : QueryImpl spec ProbComp) (challenge : ProbComp R)
     (domain : List R) (p : R⦃≤ deg⦄[X]) (target : R)
     (h : (domain.map (fun x => p.val.eval x)).sum = target) :
     𝒟[(fun obs => obs.2.2.map
       (fun out => (out.2 ()).val.eval out.1.challenges = out.1.target) = some True) <$>
-        indexedExecute domain.get ambient impl challenge (fun _ => univariateData p) p target]
+        indexedExecute domain.get spec impl challenge (fun _ => univariateData p) p target]
       {True} = 1 := by
   rw [← prEvent_eq_evalDist_map]
-  exact indexedExecute_univariate_perfectCompleteness ambient impl challenge domain p target h
+  exact indexedExecute_univariate_perfectCompleteness spec impl challenge domain p target h
 
 end Sumcheck

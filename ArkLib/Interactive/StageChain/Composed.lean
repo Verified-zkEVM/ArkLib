@@ -61,14 +61,12 @@ namespace Interactive
 open Interaction
 open PFunctor FreeM Interaction.TwoParty.Lens OracleComp
 
-variable {ι : Type} {ambient : OracleSpec.{0, 0} ι}
-
 /-- A stage chain from `StmtIn` and `B` to `StmtOut` and `outputOracles`, with its compatibility
 evidence and what its composed verifier accepts. -/
-structure StageChain.Composed (ambient : OracleSpec.{0, 0} ι) (StmtIn : Type) (B : OracleBundle)
+structure StageChain.Composed (StmtIn : Type) (B : OracleBundle)
     (StmtOut : Type) (outputOracles : OracleBundle) : Type 1 where
   /-- The stages. -/
-  chain : StageChain ambient StmtIn B StmtOut outputOracles
+  chain : StageChain StmtIn B StmtOut outputOracles
   /-- The compatibility evidence at every stage boundary. -/
   compatibility : chain.Compatibility
   /-- What the composed verifier accepts. -/
@@ -80,26 +78,24 @@ variable {StmtOut : Type} {outputOracles : OracleBundle}
 
 /-- The composed verifier of a composed chain. -/
 abbrev verifier {StmtIn : Type} {B : OracleBundle}
-    (c : StageChain.Composed ambient StmtIn B StmtOut outputOracles) :
-    OracleVerifier ambient c.chain.protocol StmtIn StmtOut B outputOracles :=
+    (c : StageChain.Composed StmtIn B StmtOut outputOracles) :
+    OracleVerifier c.chain.protocol StmtIn StmtOut B outputOracles :=
   c.chain.verifier c.compatibility
 
 /-- The accepted statement of a composed chain, from the statement, view and path data. -/
 abbrev out {StmtIn : Type} {B : OracleBundle}
-    (c : StageChain.Composed ambient StmtIn B StmtOut outputOracles) :=
+    (c : StageChain.Composed StmtIn B StmtOut outputOracles) :=
   c.accepts.out
 
 /-- The empty chain. It accepts its input statement. -/
-def nil {StmtIn : Type} (B : OracleBundle) : StageChain.Composed ambient StmtIn B StmtIn B where
+def nil {StmtIn : Type} (B : OracleBundle) : StageChain.Composed StmtIn B StmtIn B where
   chain := .nil B
   compatibility := ⟨⟩
   accepts :=
     { out stmt _ _ := stmt
       outQ stmt _ := pure stmt
       simulateQ_outQ _ _ _ := rfl
-      accepted stmt v data t h := by
-        erw [StageChain.verifyWith_nil] at h
-        exact Option.some.inj (eq_of_mem_support_pure _ h) }
+      accepted _ _ _ _ h := (Option.some.inj h).symm }
 
 /-- **A first stage, then a composed chain at each of its paths.** The first stage is a verifier
 with what it accepts. The compatibility certificate is `OutputCompatibility.ofQueried`, so the
@@ -107,13 +103,13 @@ first stage's accepted statement may depend on query answers and the rest may re
 output maps. The whole chain accepts what the rest accepts from the first stage's accepted
 statement, with the data routed by `prefixRoute` and `suffixRoute`. -/
 def cons {StmtIn : Type} {B : OracleBundle} (protocol : OracleProtocol) {StmtMid : Type}
-    {middle : OracleBundle} (V : OracleVerifier ambient protocol StmtIn StmtMid B middle)
-    (draw : (c : ChallengeNode oracleRoles protocol) → OracleComp ambient (challengeSpec
+    {middle : OracleBundle} (V : OracleVerifier protocol StmtIn StmtMid B middle)
+    (draw : (c : ChallengeNode oracleRoles protocol) → ProbComp (challengeSpec
       oracleRoles protocol c))
     (acc : OracleVerifier.Accepts V)
-    (rest : (path' : Path protocol) → StageChain.Composed ambient StmtMid middle StmtOut
+    (rest : (path' : Path protocol) → StageChain.Composed StmtMid middle StmtOut
       outputOracles) :
-    StageChain.Composed ambient StmtIn B StmtOut outputOracles where
+    StageChain.Composed StmtIn B StmtOut outputOracles where
   chain := .cons protocol V draw fun path' => (rest path').chain
   compatibility := ⟨fun path' => (rest path').compatibility,
     OracleVerifier.OutputCompatibility.ofQueried _ _
@@ -143,25 +139,22 @@ def cons {StmtIn : Type} {B : OracleBundle} (protocol : OracleProtocol) {StmtMid
         rw [acc.simulateQ_outQ]
         exact (rest _).accepts.simulateQ_outQ _ _ _)
       accepted stmt v data t h := by
-        erw [StageChain.verifier_cons, OracleVerifier.append_verifyWith, mem_support_bind_iff] at h
-        obtain ⟨r, hr, h⟩ := h
-        cases r with
-        | none => exact (Option.some_ne_none t (eq_of_mem_support_pure _ h)).elim
-        | some m =>
-          cases acc.accepted _ _ _ _ hr
-          exact (rest _).accepts.accepted _ _ _ _ h }
+        erw [StageChain.verifier_cons, OracleVerifier.append_verifyWith] at h
+        obtain ⟨m, hr, h⟩ := Option.bind_eq_some_iff.mp h
+        cases acc.accepted _ _ _ _ hr
+        exact (rest _).accepts.accepted _ _ _ _ h }
 
 /-- **Lifting.** A composed chain, treated as one stage and lifted through an oracle statement
 lens with `OracleVerifier.liftContext`, then a composed chain at each path. The lifted stage
 accepts the lens's lift of the inner accepted statement (`OracleVerifier.Accepts.lift`). -/
 abbrev lift {StmtIn Si InnerOut : Type} {Bo Bi outputsI : OracleBundle}
-    (inner : StageChain.Composed ambient Si Bi InnerOut outputsI) {OuterOut : Type}
+    (inner : StageChain.Composed Si Bi InnerOut outputsI) {OuterOut : Type}
     {outputsO : OracleBundle}
     (lens : OracleStatementLens inner.chain.protocol StmtIn Si OuterOut InnerOut Bo Bi outputsO
       outputsI)
     (rest : (path : Path inner.chain.protocol) →
-      StageChain.Composed ambient OuterOut outputsO StmtOut outputOracles) :
-    StageChain.Composed ambient StmtIn Bo StmtOut outputOracles :=
+      StageChain.Composed OuterOut outputsO StmtOut outputOracles) :
+    StageChain.Composed StmtIn Bo StmtOut outputOracles :=
   .cons inner.chain.protocol (inner.verifier.liftContext lens) inner.chain.draw
     (inner.accepts.lift lens) rest
 
@@ -169,7 +162,7 @@ abbrev lift {StmtIn Si InnerOut : Type} {Bo Bi outputsI : OracleBundle}
 
 /-- A composed chain whose composed output map does not read the input statement. -/
 structure Free {StmtIn : Type} {B : OracleBundle}
-    (c : StageChain.Composed ambient StmtIn B StmtOut outputOracles) where
+    (c : StageChain.Composed StmtIn B StmtOut outputOracles) where
   /-- The composed output map. -/
   map : (v : ViewTranscript c.chain.protocol) →
     OracleMap (pathBundle B c.chain.protocol v.path) outputOracles
@@ -178,7 +171,7 @@ structure Free {StmtIn : Type} {B : OracleBundle}
 
 /-- The empty chain forwards its inputs whatever the statement. -/
 def nil_free {StmtIn : Type} (B : OracleBundle) :
-    (nil (ambient := ambient) (StmtIn := StmtIn) B).Free :=
+    (nil (StmtIn := StmtIn) B).Free :=
   ⟨fun _ => OracleMap.fst _ _, fun _ => rfl⟩
 
 /-- **A boundary with no queried statement.** `StageChain.Composed.cons` with the certificate
@@ -188,16 +181,16 @@ is `appendOutputMap`, so a query to an output oracle makes one query, while `ofQ
 the first stage's accepted-statement program. The chain accepts what `cons` accepts, since the two
 composites decide alike. -/
 def consFree {StmtIn : Type} {B : OracleBundle} (protocol : OracleProtocol) {StmtMid : Type}
-    {middle : OracleBundle} (V : OracleVerifier ambient protocol StmtIn StmtMid B middle)
-    (draw : (c : ChallengeNode oracleRoles protocol) → OracleComp ambient (challengeSpec
+    {middle : OracleBundle} (V : OracleVerifier protocol StmtIn StmtMid B middle)
+    (draw : (c : ChallengeNode oracleRoles protocol) → ProbComp (challengeSpec
       oracleRoles protocol c))
     (acc : OracleVerifier.Accepts V)
     (map : (v : ViewTranscript protocol) → OracleMap (pathBundle B protocol v.path) middle)
     (hmap : ∀ stmt, V.outputMap stmt = map)
-    (rest : (path : Path protocol) → StageChain.Composed ambient StmtMid middle StmtOut
+    (rest : (path : Path protocol) → StageChain.Composed StmtMid middle StmtOut
       outputOracles)
     (free : ∀ path, (rest path).Free) :
-    StageChain.Composed ambient StmtIn B StmtOut outputOracles where
+    StageChain.Composed StmtIn B StmtOut outputOracles where
   chain := .cons protocol V draw fun path => (rest path).chain
   compatibility := ⟨fun path => (rest path).compatibility,
     OracleVerifier.OutputCompatibility.ofStatementFree V _ map hmap (fun path => (free path).map)
@@ -207,13 +200,13 @@ def consFree {StmtIn : Type} {B : OracleBundle} (protocol : OracleProtocol) {Stm
 
 /-- A `consFree` chain is itself `Free`, so `consFree` composes. -/
 def consFree_free {StmtIn : Type} {B : OracleBundle} (protocol : OracleProtocol) {StmtMid : Type}
-    {middle : OracleBundle} (V : OracleVerifier ambient protocol StmtIn StmtMid B middle)
-    (draw : (c : ChallengeNode oracleRoles protocol) → OracleComp ambient (challengeSpec
+    {middle : OracleBundle} (V : OracleVerifier protocol StmtIn StmtMid B middle)
+    (draw : (c : ChallengeNode oracleRoles protocol) → ProbComp (challengeSpec
       oracleRoles protocol c))
     (acc : OracleVerifier.Accepts V)
     (map : (v : ViewTranscript protocol) → OracleMap (pathBundle B protocol v.path) middle)
     (hmap : ∀ stmt, V.outputMap stmt = map)
-    (rest : (path : Path protocol) → StageChain.Composed ambient StmtMid middle StmtOut
+    (rest : (path : Path protocol) → StageChain.Composed StmtMid middle StmtOut
       outputOracles)
     (free : ∀ path, (rest path).Free) :
     (consFree protocol V draw acc map hmap rest free).Free :=
@@ -225,30 +218,30 @@ def consFree_free {StmtIn : Type} {B : OracleBundle} (protocol : OracleProtocol)
 /-- `n` chain segments, then the chain `tail`. Segment `i` turns a chain from boundary `i.succ`
 into a chain from boundary `i.castSucc`, so a segment can itself be a chain of stages. -/
 def iterate : (n : ℕ) → {StmtIn : Fin (n + 1) → Type} → {B : Fin (n + 1) → OracleBundle} →
-    ((i : Fin n) → StageChain.Composed ambient (StmtIn i.succ) (B i.succ) StmtOut outputOracles →
-      StageChain.Composed ambient (StmtIn i.castSucc) (B i.castSucc) StmtOut outputOracles) →
-    StageChain.Composed ambient (StmtIn (Fin.last n)) (B (Fin.last n)) StmtOut outputOracles →
-      StageChain.Composed ambient (StmtIn 0) (B 0) StmtOut outputOracles
+    ((i : Fin n) → StageChain.Composed (StmtIn i.succ) (B i.succ) StmtOut outputOracles →
+      StageChain.Composed (StmtIn i.castSucc) (B i.castSucc) StmtOut outputOracles) →
+    StageChain.Composed (StmtIn (Fin.last n)) (B (Fin.last n)) StmtOut outputOracles →
+      StageChain.Composed (StmtIn 0) (B 0) StmtOut outputOracles
   | 0, _, _, _, tail => tail
   | n + 1, StmtIn, B, seg, tail =>
     seg 0 (iterate n (StmtIn := StmtIn ∘ Fin.succ) (B := B ∘ Fin.succ) (fun i => seg i.succ) tail)
 
 /-- Zero segments followed by `tail` is `tail`. -/
 @[simp] theorem iterate_zero {StmtIn : Fin 1 → Type} {B : Fin 1 → OracleBundle}
-    (seg : (i : Fin 0) → StageChain.Composed ambient (StmtIn i.succ) (B i.succ)
+    (seg : (i : Fin 0) → StageChain.Composed (StmtIn i.succ) (B i.succ)
       StmtOut outputOracles →
-      StageChain.Composed ambient (StmtIn i.castSucc) (B i.castSucc) StmtOut outputOracles)
-    (tail : StageChain.Composed ambient (StmtIn (Fin.last 0)) (B (Fin.last 0))
+      StageChain.Composed (StmtIn i.castSucc) (B i.castSucc) StmtOut outputOracles)
+    (tail : StageChain.Composed (StmtIn (Fin.last 0)) (B (Fin.last 0))
       StmtOut outputOracles) :
     iterate 0 seg tail = tail := rfl
 
 /-- `n + 1` segments followed by `tail` is segment `0` applied to the remaining `n` segments,
 reindexed by `Fin.succ`, followed by `tail`. -/
 theorem iterate_succ (n : ℕ) {StmtIn : Fin (n + 2) → Type} {B : Fin (n + 2) → OracleBundle}
-    (seg : (i : Fin (n + 1)) → StageChain.Composed ambient (StmtIn i.succ) (B i.succ)
+    (seg : (i : Fin (n + 1)) → StageChain.Composed (StmtIn i.succ) (B i.succ)
       StmtOut outputOracles →
-      StageChain.Composed ambient (StmtIn i.castSucc) (B i.castSucc) StmtOut outputOracles)
-    (tail : StageChain.Composed ambient (StmtIn (Fin.last (n + 1))) (B (Fin.last (n + 1)))
+      StageChain.Composed (StmtIn i.castSucc) (B i.castSucc) StmtOut outputOracles)
+    (tail : StageChain.Composed (StmtIn (Fin.last (n + 1))) (B (Fin.last (n + 1)))
       StmtOut outputOracles) :
     iterate (n + 1) seg tail =
       seg 0 (iterate n (StmtIn := StmtIn ∘ Fin.succ) (B := B ∘ Fin.succ) (fun i => seg i.succ)
@@ -260,17 +253,17 @@ end StageChain.Composed
 /-- Stage `i` of `n` uniform stages: a protocol with a verifier from `StmtIn i.castSucc` and
 `B i.castSucc` to `StmtIn i.succ` and `B i.succ` at every path, its challenge draws, and what the
 verifier accepts. -/
-structure StageChain.UniformStage {n : ℕ} (ambient : OracleSpec.{0, 0} ι) (StmtIn : Fin (n + 1)
+structure StageChain.UniformStage {n : ℕ} (StmtIn : Fin (n + 1)
     → Type)
     (B : Fin (n + 1) → OracleBundle) (i : Fin n) where
   /-- The stage's protocol. -/
   protocol : OracleProtocol
   /-- The stage's verifier. -/
-  verifier : OracleVerifier ambient protocol (StmtIn i.castSucc) (StmtIn i.succ)
+  verifier : OracleVerifier protocol (StmtIn i.castSucc) (StmtIn i.succ)
     (B i.castSucc) (B i.succ)
   /-- The stage's challenge draws. -/
   draw : (c : ChallengeNode oracleRoles protocol) →
-    OracleComp ambient (challengeSpec oracleRoles protocol c)
+    ProbComp (challengeSpec oracleRoles protocol c)
   /-- What the stage's verifier accepts. -/
   accepts : OracleVerifier.Accepts verifier
 
@@ -280,15 +273,15 @@ variable {StmtOut : Type} {outputOracles : OracleBundle}
 
 /-- A uniform stage as a chain segment: the stage, then `tail` at every path. -/
 abbrev seg {n : ℕ} {StmtIn : Fin (n + 1) → Type} {B : Fin (n + 1) → OracleBundle} {i : Fin n}
-    (st : StageChain.UniformStage ambient StmtIn B i)
-    (tail : StageChain.Composed ambient (StmtIn i.succ) (B i.succ) StmtOut outputOracles) :
-    StageChain.Composed ambient (StmtIn i.castSucc) (B i.castSucc) StmtOut outputOracles :=
+    (st : StageChain.UniformStage StmtIn B i)
+    (tail : StageChain.Composed (StmtIn i.succ) (B i.succ) StmtOut outputOracles) :
+    StageChain.Composed (StmtIn i.castSucc) (B i.castSucc) StmtOut outputOracles :=
   .cons st.protocol st.verifier st.draw st.accepts fun _ => tail
 
 /-- A uniform stage at index `i.succ`, seen at index `i` of the shifted families. -/
 abbrev shift {n : ℕ} {StmtIn : Fin (n + 2) → Type} {B : Fin (n + 2) → OracleBundle} {i : Fin n}
-    (st : StageChain.UniformStage ambient StmtIn B i.succ) :
-    StageChain.UniformStage ambient (StmtIn ∘ Fin.succ) (B ∘ Fin.succ) i :=
+    (st : StageChain.UniformStage StmtIn B i.succ) :
+    StageChain.UniformStage (StmtIn ∘ Fin.succ) (B ∘ Fin.succ) i :=
   ⟨st.protocol, st.verifier, st.draw, st.accepts⟩
 
 end StageChain.UniformStage
@@ -299,24 +292,24 @@ variable {StmtOut : Type} {outputOracles : OracleBundle}
 
 /-- `n` uniform stages, then the chain `tail`. -/
 abbrev ofFinThen (n : ℕ) {StmtIn : Fin (n + 1) → Type} {B : Fin (n + 1) → OracleBundle}
-    (st : (i : Fin n) → StageChain.UniformStage ambient StmtIn B i)
-    (tail : StageChain.Composed ambient (StmtIn (Fin.last n)) (B (Fin.last n))
+    (st : (i : Fin n) → StageChain.UniformStage StmtIn B i)
+    (tail : StageChain.Composed (StmtIn (Fin.last n)) (B (Fin.last n))
       StmtOut outputOracles) :
-    StageChain.Composed ambient (StmtIn 0) (B 0) StmtOut outputOracles :=
+    StageChain.Composed (StmtIn 0) (B 0) StmtOut outputOracles :=
   iterate n (fun i => (st i).seg) tail
 
 /-- Zero uniform stages followed by `tail` is `tail`. -/
 theorem ofFinThen_zero {StmtIn : Fin 1 → Type} {B : Fin 1 → OracleBundle}
-    (st : (i : Fin 0) → StageChain.UniformStage ambient StmtIn B i)
-    (tail : StageChain.Composed ambient (StmtIn (Fin.last 0)) (B (Fin.last 0))
+    (st : (i : Fin 0) → StageChain.UniformStage StmtIn B i)
+    (tail : StageChain.Composed (StmtIn (Fin.last 0)) (B (Fin.last 0))
       StmtOut outputOracles) :
     ofFinThen 0 st tail = tail := rfl
 
 /-- `n + 1` uniform stages followed by `tail` is stage `0` as a segment, followed by the
 remaining `n` stages, shifted to the families reindexed by `Fin.succ`, and then `tail`. -/
 theorem ofFinThen_succ (n : ℕ) {StmtIn : Fin (n + 2) → Type} {B : Fin (n + 2) → OracleBundle}
-    (st : (i : Fin (n + 1)) → StageChain.UniformStage ambient StmtIn B i)
-    (tail : StageChain.Composed ambient (StmtIn (Fin.last (n + 1))) (B (Fin.last (n + 1)))
+    (st : (i : Fin (n + 1)) → StageChain.UniformStage StmtIn B i)
+    (tail : StageChain.Composed (StmtIn (Fin.last (n + 1))) (B (Fin.last (n + 1)))
       StmtOut outputOracles) :
     ofFinThen (n + 1) st tail = (st 0).seg (ofFinThen n (fun i => (st i.succ).shift) tail) :=
   rfl

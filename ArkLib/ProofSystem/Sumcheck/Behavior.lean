@@ -73,51 +73,51 @@ variable [DecidableEq R]
 
 /-- An interval verifier can retain arbitrary original evaluation behavior as its input and
 output oracle, because its checks query only the sent messages. -/
-def behaviorIntervalVerifier (D : Fin d → R) {ι : Type} (ambient : OracleSpec ι)
+def behaviorIntervalVerifier (D : Fin d → R)
     (start count : ℕ) (bound : start + count ≤ n) :
-    OracleVerifier ambient (protocol R deg count) (RoundStatement R n ⟨start, by omega⟩)
+    OracleVerifier (protocol R deg count) (RoundStatement R n ⟨start, by omega⟩)
       (RoundStatement R n ⟨count + start, by omega⟩)
       (evaluationFamily R (Fin n → R)) (evaluationFamily R (Fin n → R)) where
   verify stmt v :=
-    (foldVerifier R deg ambient (evaluationFamily R (Fin n → R))
+    (foldVerifier R deg (evaluationFamily R (Fin n → R))
       (intervalCheck D) IntervalClaim.finish count).verify
       (intervalInitial start count bound stmt) v
   outputMap _ _ := OracleMap.fst _ _
 
 /-- The arbitrary-behavior interval is the same interaction-layer passive fold, with its original
 data retained, without assuming that those answers have a polynomial realization. -/
-theorem behaviorIntervalVerifier_run (D : Fin d → R) {ι : Type} (ambient : OracleSpec ι)
+theorem behaviorIntervalVerifier_run (D : Fin d → R) {ι : Type} (spec : OracleSpec ι)
     (start count : ℕ) (bound : start + count ≤ n)
     (stmt : RoundStatement R n ⟨start, by omega⟩) (evaluate : (Fin n → R) → R)
     {Out : OracleTranscript (protocol R deg count) → Type}
-    (prover : OracleProverStrategy ambient (protocol R deg count) Out) :
-    (behaviorIntervalVerifier (deg := deg) D ambient start count bound).run stmt
+    (prover : OracleProverStrategy spec (protocol R deg count) Out) :
+    (behaviorIntervalVerifier (deg := deg) D start count bound).run stmt
       (fun _ => evaluate) prover =
-      (foldVerifier R deg ambient (evaluationFamily R (Fin n → R))
+      (foldVerifier R deg (evaluationFamily R (Fin n → R))
         (intervalCheck D) IntervalClaim.finish count).run
         (intervalInitial start count bound stmt) (fun _ => evaluate) prover := rfl
 
 /-- A one-round interval draws once and retains the original evaluation function and the private
 output. -/
-theorem behaviorIntervalVerifier_run_one (D : Fin d → R) {ι : Type} (ambient : OracleSpec ι)
+theorem behaviorIntervalVerifier_run_one (D : Fin d → R) {ι : Type} (spec : OracleSpec ι)
     (start : ℕ) (bound : start + 1 ≤ n)
     (stmt : RoundStatement R n ⟨start, by omega⟩) (evaluate : (Fin n → R) → R)
     (msg : R⦃≤ deg⦄[X]) {Out : Type} (finish : R → Out) :
-    (behaviorIntervalVerifier (deg := deg) D ambient start 1 bound).run stmt (fun _ => evaluate)
-      (committedProver ambient msg finish) =
+    (behaviorIntervalVerifier (deg := deg) D start 1 bound).run stmt (fun _ => evaluate)
+      (committedProver spec msg finish) =
       (fun r => (⟨roundTranscript msg r, finish r,
         (intervalVerdict D 1 (intervalInitial start 1 bound stmt) (roundTranscript msg r)).map
           (fun t => (t, fun _ => evaluate))⟩ :
           Outcome oracleRoles (protocol R deg 1) (fun _ => Out)
             (RoundStatement R n ⟨1 + start, by omega⟩ ×
               (∀ _ : Unit, (Fin n → R) → R)))) <$>
-        (liftM ((ambient + challengeSpec oracleRoles (protocol R deg 1)).query
+        (liftM ((spec + challengeSpec oracleRoles (protocol R deg 1)).query
           (.inr (roundChallengeNode (R := R) (deg := deg))))) := by
   rw [behaviorIntervalVerifier_run, Interpreted.verifier_run]
   change (do
     let ⟨tr, out, _⟩ ← Interaction.TwoParty.Lens.run (round R deg)
       (roundProver msg finish) (sampler oracleRoles (round R deg) (fun c =>
-        liftM ((ambient + challengeSpec oracleRoles (protocol R deg 1)).query (.inr c))))
+        liftM ((spec + challengeSpec oracleRoles (protocol R deg 1)).query (.inr c))))
     pure (⟨tr, out, (intervalVerdict D 1 (intervalInitial start 1 bound stmt) tr).map
       (fun t => (t, fun _ => evaluate))⟩ :
           Outcome oracleRoles (protocol R deg 1) (fun _ => Out)
@@ -130,11 +130,11 @@ theorem behaviorIntervalVerifier_run_one (D : Fin d → R) {ι : Type} (ambient 
 
 /-- An empty actual run retains arbitrary original behavior, accepts, and executes the prover's
 effects and private output at the leaf. -/
-theorem behaviorIntervalVerifier_run_zero (D : Fin d → R) {ι : Type} (ambient : OracleSpec ι)
+theorem behaviorIntervalVerifier_run_zero (D : Fin d → R) {ι : Type} (spec : OracleSpec ι)
     (start : ℕ) (bound : start + 0 ≤ n)
     (stmt : RoundStatement R n ⟨start, by omega⟩) (evaluate : (Fin n → R) → R)
-    {Out : Type} (prover : OracleComp ambient Out) :
-    (behaviorIntervalVerifier (deg := deg) D ambient start 0 bound).run
+    {Out : Type} (prover : OracleComp spec Out) :
+    (behaviorIntervalVerifier (deg := deg) D start 0 bound).run
       (ProverOut := fun _ => Out) stmt (fun _ => evaluate) prover =
       (fun out => (⟨PUnit.unit, out,
         some ((intervalInitial start 0 bound stmt).finish, fun _ => evaluate)⟩ :
@@ -142,7 +142,7 @@ theorem behaviorIntervalVerifier_run_zero (D : Fin d → R) {ι : Type} (ambient
             (RoundStatement R n ⟨0 + start, by omega⟩ ×
               (∀ _ : Unit, (Fin n → R) → R)))) <$>
         simulateQ ⟨fun q => liftM
-          ((ambient + challengeSpec oracleRoles (protocol R deg 0)).query (.inl q))⟩ prover := by
+          ((spec + challengeSpec oracleRoles (protocol R deg 0)).query (.inl q))⟩ prover := by
   rw [behaviorIntervalVerifier_run, Interpreted.verifier_run]
   change (do
     let ⟨tr, out, _⟩ ← Interaction.TwoParty.Lens.run (OutP := fun _ => Out) (OutC := fun _ => PUnit)

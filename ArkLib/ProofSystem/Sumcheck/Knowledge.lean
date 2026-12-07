@@ -14,9 +14,8 @@ public import ArkLib.Interactive.Legacy.OracleKnowledge
 The compatibility `verifier` of `Execution` over an injective domain is knowledge sound for the
 Sumcheck relations. The legacy knowledge-soundness theorem gives error `deg / |R|` summed
 over the challenges. `LegacyEquivalence` and `oracleKnowledgeSoundness_of_legacy` transfer
-that bound to the interaction layer. The game orders the slots as private coins, world queries
-and challenges. The verifier uses the identity world embedding and the model samples challenges
-uniformly.
+that bound to the interaction layer. The game gives the prover private coins and samples the
+challenges uniformly.
 -/
 
 @[expose] public section
@@ -27,27 +26,27 @@ open Polynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens
   OracleComp OracleSpec ProtocolSpec Interactive.Legacy
 
 variable (R : Type) [CommSemiring R] [DecidableEq R] [SampleableType R] (deg n : ℕ)
-  {d : ℕ} (D : Fin d ↪ R) {ι : Type} (ambient : OracleSpec ι)
-  (world : StatefulOracle unifSpec ambient)
+  {d : ℕ} (D : Fin d ↪ R)
 
 /-- Knowledge soundness of the compatibility `verifier`, with the error of the legacy Sumcheck:
 `deg / |R|` for each challenge. -/
 theorem verifier_knowledgeSoundness [Fintype R] [IsDomain R] :
-    let oracle := world.prod (.ofStateless (challengeQueryImpl oracleRoles (protocol R deg n)))
-    (verifier R deg n D ambient).classicalKnowledgeSoundness oracle
+    let oracle := StatefulOracle.ofStateless (challengeQueryImpl oracleRoles (protocol R deg n))
+    (verifier R deg n D).classicalKnowledgeSoundness oracle
       (Spec.relationRound R n deg D 0)
       (Spec.relationRound R n deg D (Fin.last n))
       (knowledgeOutputDecoderOn (protocol R deg n))
       ((∑ _ : (Spec.pSpec R deg n).ChallengeIdx, (deg : ℝ≥0) / Fintype.card R : ℝ≥0) :
         ℝ≥0∞) := by
-  let : ∀ t, Inhabited (ambient.Range t) := fun t => ⟨supportedAnswer world.init world.impl t⟩
   rw [challengeQueryImpl_eq_legacy]
-  refine ((verifier_agrees R deg n D ambient).knowledgeSoundness_iff _
+  refine ((verifier_agrees R deg n D).knowledgeSoundness_iff _
     (Spec.relationRound R n deg D 0) _ _ _).mpr ?_
-  have h := oracleKnowledgeSoundness_of_legacy world (Spec.oracleVerifier R deg D n ambient) _ _ _
-    (Spec.oracleVerifier_knowledgeSoundness R deg D n ambient
+  let world : StatefulOracle unifSpec emptySpec0 :=
+    .ofStateless (QueryImpl.empty (m := ProbComp))
+  have h := oracleKnowledgeSoundness_of_legacy world (Spec.oracleVerifier R deg D n emptySpec0)
+    _ _ _ (Spec.oracleVerifier_knowledgeSoundness R deg D n emptySpec0
       (init := world.init) (impl := world.impl))
-  rw [← statefulOracle_prod_cast (protocol_eq R deg n).symm world
+  rw [← statefulOracle_ofStateless_cast (protocol_eq R deg n).symm
     (oracleChallengeImpl ProtocolSpec.challengeQueryImpl)]
   exact (knowledgeSoundness_cast (protocol_eq R deg n).symm _ _ _ _ _).mpr h
 

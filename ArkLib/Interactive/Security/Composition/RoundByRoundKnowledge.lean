@@ -32,8 +32,7 @@ its stage's error. The proofs glue the two knowledge state functions with
   verifier into acceptance of each stage, with the ambient state at the seam.
 * **Oracle verifiers.** There is no standalone oracle-verifier theorem.
   `OracleVerifier.validAcceptance_append` splits a composed acceptance into accepted prefix and
-  suffix decisions on the routed oracle data, with the prefix's final ambient state as the
-  suffix's initial one. A client combines it with the relation-level theorems.
+  suffix decisions on the routed oracle data. A client combines it with the relation-level theorems.
 -/
 
 @[expose] public section
@@ -687,50 +686,37 @@ theorem Verifier.rbrKnowledgeSoundness_append_of_pure {ι σ : Type} [Nonempty �
       V₁ V₂ impl mid decision midWitness outWitness h₁ h₂ glue hout)
 
 /-- Suppose `V₁.append V₂ compatible` accepts a transcript with an output in `outputLanguage`. Then
-`V₁`'s decision accepts the routed prefix data with some intermediate statement `mid`. From the
-ambient state that `V₁`'s decision left, `V₂`'s decision accepts `mid` and the routed suffix data
-with an output in `outputLanguage`. -/
-theorem OracleVerifier.validAcceptance_append {ι σ : Type} {StmtIn : Type}
-    {ambient : OracleSpec ι} {protocol₁ : OracleProtocol} {protocol₂ : Path protocol₁ →
-      OracleProtocol}
+`V₁`'s decision accepts the routed prefix data with some intermediate statement `mid`, and `V₂`'s
+decision accepts `mid` and the routed suffix data with an output in `outputLanguage`. -/
+theorem OracleVerifier.validAcceptance_append {StmtIn : Type}
+    {protocol₁ : OracleProtocol} {protocol₂ : Path protocol₁ → OracleProtocol}
     {StmtOut : Type} {U : Type}
     {inputOracles : OracleBundle}
     {middle : OracleBundle}
     {outputOracles : OracleBundle}
-    (V₁ : OracleVerifier ambient protocol₁ StmtIn StmtOut inputOracles middle)
-    (V₂ : (path : Path protocol₁) → OracleVerifier ambient (protocol₂ path) StmtOut U
+    (V₁ : OracleVerifier protocol₁ StmtIn StmtOut inputOracles middle)
+    (V₂ : (path : Path protocol₁) → OracleVerifier (protocol₂ path) StmtOut U
       middle outputOracles)
-    (compatible : V₁.OutputCompatibility V₂) (impl : QueryImpl ambient (StateT σ ProbComp))
+    (compatible : V₁.OutputCompatibility V₂)
     (stmt : StmtIn × inputOracles.Data) (tr : OracleTranscript (protocol₁.append protocol₂))
     (outputLanguage : Set (OracleVerifier.Output U outputOracles))
-    (h : (V₁.append V₂ compatible).validAcceptance impl stmt tr outputLanguage) :
+    (h : (V₁.append V₂ compatible).validAcceptance stmt tr outputLanguage) :
     let v := toView _ tr
     let views := Generic.Transcript.split protocol₁ protocol₂ v
     let data := (stmt.2, viewMessages _ tr)
-    ∃ state mid between out final,
-      (some mid, between) ∈ support ((simulateQ impl
-        (V₁.verifyWith stmt.1 views.1
-          ((OracleVerifier.prefixRoute (inputOracles := inputOracles) v).f data))).run state) ∧
-      (some out, final) ∈ support ((simulateQ impl
-        ((V₂ views.1.path).verifyWith mid views.2
-          ((OracleVerifier.suffixRoute V₁ stmt.1 v).f data))).run between) ∧
+    ∃ mid out,
+      V₁.verifyWith stmt.1 views.1
+          ((OracleVerifier.prefixRoute (inputOracles := inputOracles) v).f data) = some mid ∧
+      (V₂ views.1.path).verifyWith mid views.2
+          ((OracleVerifier.suffixRoute V₁ stmt.1 v).f data) = some out ∧
       (out, ((V₂ views.1.path).outputMap mid views.2).f
         ((OracleVerifier.suffixRoute V₁ stmt.1 v).f data)) ∈ outputLanguage := by
-  obtain ⟨state, out, final, hr, ho⟩ := (OracleVerifier.validAcceptance_iff_support ..).mp h
-  obtain ⟨mid, between, hp, hs⟩ := V₁.support_append V₂ compatible impl stmt.1
-    (toView _ tr) ((stmt.2, viewMessages _ tr))
-    state final out hr
-  have hp' : some mid ∈ support (V₁.verifyWith stmt.1
-      (Generic.Transcript.split protocol₁ protocol₂ (toView _ tr)).1
-      ((OracleVerifier.prefixRoute (inputOracles := inputOracles)
-        (toView _ tr)).f ((stmt.2, viewMessages _ tr)))) := by
-    apply OracleComp.support_simulateQ_run'_subset impl _ state
-    rw [StateT.run'_eq, _root_.support_map]
-    exact ⟨(some mid, between), hp, rfl⟩
-  have he := compatible.agrees stmt.1 (toView _ tr)
-    ((stmt.2, viewMessages _ tr)) mid hp'
+  obtain ⟨out, hr, ho⟩ := (OracleVerifier.validAcceptance_iff_verifyWith ..).mp h
+  rw [OracleVerifier.append_verifyWith] at hr
+  obtain ⟨mid, hp, hs⟩ := Option.bind_eq_some_iff.mp hr
+  have he := compatible.agrees stmt.1 (toView _ tr) ((stmt.2, viewMessages _ tr)) mid hp
   change (out, (compatible.outputMap stmt.1 _).f _) ∈ outputLanguage at ho
   rw [he] at ho
-  exact ⟨state, mid, between, out, final, hp, hs, ho⟩
+  exact ⟨mid, out, hp, hs, ho⟩
 
 end Interactive

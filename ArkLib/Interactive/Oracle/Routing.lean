@@ -23,8 +23,8 @@ the appended protocol as four parts, in this order:
 4. only if the prefix accepts, the suffix decision, on the data that `suffixRoute` computes.
 
 The output data is the composed output map applied to the inputs and all oracle messages of the
-same run. The statement is an equality of oracle computations whose ambient and challenge
-queries are not answered. It therefore keeps the order of those queries exactly.
+same run. The statement is an equality of oracle computations whose prover and challenge queries
+are not answered. It therefore keeps the order of those queries exactly.
 
 ## Main definitions
 
@@ -41,7 +41,8 @@ queries are not answered. It therefore keeps the order of those queries exactly.
 * `OracleVerifier.prefixRoute_viewMessages`: in an appended run, the prefix decision receives
   the input data and the oracle messages of the prefix transcript.
 * `OracleVerifier.run_append`: the run of an appended oracle verifier is the prefix interaction,
-  the suffix interaction, the prefix decision and, after acceptance, the suffix decision.
+  the suffix interaction, and the decision that `OracleVerifier.append_verifyWith` describes: the
+  prefix decision and, after acceptance, the suffix decision.
 -/
 
 @[expose] public section
@@ -102,7 +103,7 @@ theorem splitViewMessages_append : (protocol₁ : OracleProtocol) →
       (splitViewMessages_append (next ⟨⟩) (fun path => protocol₂ ⟨⟨⟩, path⟩) tr₁ tr₂)
 
 namespace OracleVerifier
-variable {ι : Type} {ambient : OracleSpec ι}
+variable {ι : Type} {spec : OracleSpec ι}
   {inputOracles : OracleBundle}
   {protocol₁ : OracleProtocol} {protocol₂ : Path protocol₁ → OracleProtocol} {StmtIn : Type}
   {StmtOut : Type} {U : Type}
@@ -127,19 +128,19 @@ theorem prefixRoute_viewMessages (data : inputOracles.Data)
     (splitViewMessages_append protocol₁ protocol₂ tr₁ tr₂)
 
 /-- The run of the appended oracle verifier `V₁.append V₂ compatible` against any prover of the
-appended protocol. It is the prefix interaction and the suffix interaction, followed by the prefix
-decision on the data that `prefixRoute` computes. Only if the prefix accepts, the suffix decision
-follows, on the data that `suffixRoute` computes. The output data is the composed output map on
-the inputs and all oracle messages of the same run. Ambient and challenge queries keep their
-order. -/
-theorem run_append (V₁ : OracleVerifier ambient protocol₁ StmtIn StmtOut inputOracles middle)
-    (V₂ : (path : Path protocol₁) → OracleVerifier ambient (protocol₂ path) StmtOut U
+appended protocol, whose steps query the oracles `spec`. It is the prefix interaction and the suffix
+interaction, followed by the prefix decision on the data that `prefixRoute` computes. Only if the
+prefix accepts, the suffix decision follows, on the data that `suffixRoute` computes. The output
+data is the composed output map on the inputs and all oracle messages of the same run. Prover and
+challenge queries keep their order. -/
+theorem run_append (V₁ : OracleVerifier protocol₁ StmtIn StmtOut inputOracles middle)
+    (V₂ : (path : Path protocol₁) → OracleVerifier (protocol₂ path) StmtOut U
       middle outputOracles)
     (compatible : OutputCompatibility V₁ V₂) (stmt : StmtIn) (data : inputOracles.Data)
     {ProverOut : OracleTranscript (protocol₁.append protocol₂) → Type}
-    (prover : OracleProverStrategy ambient (protocol₁.append protocol₂) ProverOut) :
-    let full := ambient + challengeSpec oracleRoles (protocol₁.append protocol₂)
-    let toFull : QueryImpl ambient (OracleComp full) := ⟨fun q => liftM (full.query (.inl q))⟩
+    (prover : OracleProverStrategy spec (protocol₁.append protocol₂) ProverOut) :
+    let full := spec + challengeSpec oracleRoles (protocol₁.append protocol₂)
+    let toFull : QueryImpl spec (OracleComp full) := ⟨fun q => liftM (full.query (.inl q))⟩
     let draw : (c : ChallengeNode oracleRoles (protocol₁.append protocol₂)) →
         OracleComp full (challengeSpec oracleRoles (protocol₁.append protocol₂) c) :=
       fun c => liftM (full.query (.inr c))
@@ -153,17 +154,10 @@ theorem run_append (V₁ : OracleVerifier ambient protocol₁ StmtIn StmtOut inp
       let v := toView _ tr
       let views := Generic.Transcript.split protocol₁ protocol₂ v
       let pathData := (data, viewMessages _ tr)
-      let mid ← simulateQ (QueryImpl.addLift toFull
-          ((pathBundle inputOracles protocol₁ views.1.path).answer
-            ((prefixRoute (inputOracles := inputOracles) v).f pathData)))
-        (V₁.verify stmt views.1).run
-      match mid with
-      | none => pure ⟨tr, out, none⟩
-      | some mid => do
-        let verdict ← simulateQ (QueryImpl.addLift toFull
-            ((pathBundle middle _ views.2.path).answer ((suffixRoute V₁ stmt v).f pathData)))
-          ((V₂ views.1.path).verify mid views.2).run
-        pure ⟨tr, out, verdict.map fun u => (u, (compatible.outputMap stmt v).f pathData)⟩) := by
+      let verdict := (V₁.verifyWith stmt views.1
+          ((prefixRoute (inputOracles := inputOracles) v).f pathData)).bind fun mid =>
+        (V₂ views.1.path).verifyWith mid views.2 ((suffixRoute V₁ stmt v).f pathData)
+      pure ⟨tr, out, verdict.map fun u => (u, (compatible.outputMap stmt v).f pathData)⟩) := by
   intro full toFull draw
   simp only [OracleVerifier.run_eq]
   rw [sampler_append_eq, run_splitSampler]
@@ -173,18 +167,8 @@ theorem run_append (V₁ : OracleVerifier ambient protocol₁ StmtIn StmtOut inp
   refine bind_congr fun y => ?_
   obtain ⟨tr₂, out, _⟩ := y
   refine (pure_bind _ _).trans ?_
-  simp only [append, OptionT.run_mk, simulateQ_bind, bind_assoc]
-  erw [OracleMap.simulate_withAmbient_addLift toFull
-    (prefixRoute (inputOracles := inputOracles)
-      (toView _ (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂)))
-    (data, viewMessages _ (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂))]
-  refine bind_congr fun mid => ?_
-  cases mid with
-  | none => simp
-  | some mid =>
-    erw [OracleMap.simulate_withAmbient_addLift toFull
-      (suffixRoute V₁ stmt (toView _ (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂)))
-      (data, viewMessages _ (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂))]
+  rw [append_verifyWith]
+  rfl
 
 end OracleVerifier
 end Interactive
