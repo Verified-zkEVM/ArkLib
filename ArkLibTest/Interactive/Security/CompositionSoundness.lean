@@ -23,10 +23,10 @@ Reachable boundaries and branch-dependent errors: an oracle with three structura
 `1/2` each on `0` and `1` and none on `2`. The prefix counterpart publishes the answer and stores it
 in `Fin 4`; the suffix accepts exactly when that stored value is nonzero.
 
-An exported derived oracle and a fresh final decision: the prefix challenge has the same
-distribution, and the prefix exports its input `7` plus the challenge. The suffix reads only the
-export, makes a fresh ambient query, and may reject. The bound charges a true midpoint separately
-from the remaining branch's `1/2` error, giving `3/4`.
+An exported derived oracle and a fresh suffix challenge: the prefix challenge has the same
+distribution, and the prefix exports its input `7` plus the challenge. The suffix draws a fresh
+challenge with the same distribution, reads the export, and may reject. The bound charges a true
+midpoint separately from the remaining branch's `1/2` error, giving `3/4`.
 -/
 
 open PFunctor PFunctor.FreeM Interactive Interaction Interaction.TwoParty.Lens OracleComp OracleSpec
@@ -402,8 +402,9 @@ open Weighted (branchSpec branchMeasure)
 
 noncomputable section
 
-/-- The ambient oracle: a three-valued coin with mass `1/2` on each of `0` and `1`. -/
-abbrev ambient := branchSpec
+/-- The prover's oracle: a three-valued coin with mass `1/2` on each of `0` and `1`. The prover
+never queries it. -/
+abbrev proverCoins := branchSpec
 
 /-- One natural-number input slot, used for the exports as well. -/
 @[instance_reducible] def nats : OracleBundle :=
@@ -416,30 +417,33 @@ def input : ∀ _ : Unit, Nat := fun _ => 7
 def first : OracleProtocol :=
   .liftBind (.challenge (Fin 3)) (fun _ => .pure ⟨⟩)
 
-/-- The empty suffix. -/
-def second : OracleProtocol := .pure ⟨⟩
+/-- The suffix: the verifier sends a fresh `Fin 3` challenge. -/
+def second : OracleProtocol :=
+  .liftBind (.challenge (Fin 3)) (fun _ => .pure ⟨⟩)
 
-/-- The challenge, then nothing. -/
+/-- The prefix challenge, then the suffix challenge. -/
 abbrev combined : OracleProtocol := first.append (fun _ => second)
 
-/-- The full run interface: ambient coins and the challenge. -/
-abbrev full := ambient + challengeSpec oracleRoles combined
+/-- The full run interface: the prover's coins and the two challenges. -/
+abbrev full := proverCoins + challengeSpec oracleRoles combined
 
 /-- `branchMeasure` is a probability measure. -/
 theorem branchMeasure_isProbability : IsProbabilityMeasure branchMeasure :=
   inferInstanceAs
     (IsProbabilityMeasure (OracleSpec.AnswerMeasure.toMeasure (spec := branchSpec) ()))
 
-/-- Ambient coins and the challenge both have the distribution `branchMeasure`. -/
+/-- The prover's coins and both challenges have the distribution `branchMeasure`. -/
 def fullMeasure : (c : full.Domain) → @Measure (full.Range c) ⊤
   | .inl _ => branchMeasure
   | .inr ⟨.inl _, _⟩ => branchMeasure
-  | .inr ⟨.inr ⟨_, n⟩, _⟩ => n.elim
+  | .inr ⟨.inr ⟨_, .inl _⟩, _⟩ => branchMeasure
+  | .inr ⟨.inr ⟨_, .inr ⟨_, n⟩⟩, _⟩ => n.elim
 
-/-- Ambient coins and challenges are answered by `fullMeasure`. -/
+/-- The prover's coins and the challenges are answered by `fullMeasure`. -/
 instance : OracleSpec.AnswerMeasure full :=
   @PFunctor.AnswerMeasure.mk full.toPFunctor (fun _ => ⊤) fullMeasure fun c => by
-    rcases c with _ | ⟨_ | ⟨_, n⟩, _⟩
+    rcases c with _ | ⟨_ | ⟨_, _ | ⟨_, n⟩⟩, _⟩
+    · exact branchMeasure_isProbability
     · exact branchMeasure_isProbability
     · exact branchMeasure_isProbability
     · exact n.elim
@@ -457,19 +461,17 @@ def exportMap (sample : Fin 3) (path : Path first) :
   law _ _ := rfl
 
 /-- The prefix decision returns the sample; its output is the derived export. -/
-def firstVerifier : OracleVerifier ambient first Unit (Fin 3) nats nats where
+def firstVerifier : OracleVerifier first Unit (Fin 3) nats nats where
   verify _ v := pure (sampleOf v)
   outputMap _ v := exportMap (sampleOf v) v.path
 
-/-- The suffix decision reads the export, makes a fresh ambient query, and accepts iff the export
-is `7` or the coin is `1`. It returns the export value and keeps the exported oracle. -/
-def secondVerifier (_ : Path first) : OracleVerifier ambient second (Fin 3)
+/-- The suffix decision reads the export and the fresh challenge, and accepts iff the export is
+`7` or the challenge is `1`. It returns the export value and keeps the exported oracle. -/
+def secondVerifier (_ : Path first) : OracleVerifier second (Fin 3)
     Nat nats nats where
   verify _ v := OptionT.mk do
-    let value : Nat ← liftM ((ambient + (pathBundle nats second v.path).spec).query
-      (.inr (.inl ⟨(), ()⟩)))
-    let coin : Fin 3 ← liftM ((ambient + (pathBundle nats second v.path).spec).query
-      (.inl ()))
+    let value : Nat ← liftM ((pathBundle nats second v.path).spec.query (.inl ⟨(), ()⟩))
+    let coin : Fin 3 := v.1
     pure (if value = 7 ∨ coin = 1 then some value else none)
   outputMap _ _ := OracleMap.fst _ _
 
@@ -485,10 +487,11 @@ def compatible : OracleVerifier.OutputCompatibility firstVerifier secondVerifier
 def verifier := firstVerifier.append secondVerifier compatible
 
 /-- The prover sends nothing and keeps no output. -/
-def prover : OracleProverStrategy ambient combined (fun _ => Unit) := pure fun _ => pure ()
+def prover : OracleProverStrategy proverCoins combined (fun _ => Unit) :=
+  pure fun _ => pure fun _ => pure ()
 
 /-- The append boundary of a run. -/
-abbrev Boundary := RunBoundary oracleRoles ambient first (fun _ => second) (fun _ => Unit)
+abbrev Boundary := RunBoundary oracleRoles proverCoins first (fun _ => second) (fun _ => Unit)
 
 /-- Every set of boundaries is measurable. -/
 instance : MeasurableSpace Boundary := ⊤
@@ -498,26 +501,32 @@ instance : DiscreteMeasurableSpace Boundary := ⟨fun _ => trivial⟩
 
 /-- The boundary after the challenge `sample`. -/
 @[reducible] def boundary (sample : Fin 3) : Boundary :=
-  ⟨⟨sample, ⟨⟩⟩, (pure () : OracleComp full Unit), ⟨⟩⟩
+  ⟨⟨sample, ⟨⟩⟩, (pure fun _ => pure () : OracleComp full _), ⟨⟩⟩
 
-/-- The challenge query of the combined run. -/
+/-- The prefix challenge query of the combined run. -/
 def challengeQuery : full.Domain := .inr ⟨.inl ⟨⟩, rfl⟩
 
-/-- The challenge draw of the combined run. -/
+/-- The prefix challenge draw of the combined run. -/
 def challengeDraw : OracleComp full (Fin 3) := query (spec := full) challengeQuery
 
-/-- The ambient coin of the combined run. -/
-def coinDraw : OracleComp full (Fin 3) := query (spec := full) (.inl ())
+/-- The suffix challenge query of the combined run. The prefix challenge has a single branch, so
+the query does not depend on its value. -/
+def coinQuery : full.Domain :=
+  .inr ⟨.inr ⟨(show OraclePoly.B (.challenge (Fin 3)) from ⟨⟩), .inl ⟨⟩⟩, rfl⟩
+
+/-- The suffix challenge draw of the combined run. -/
+def coinDraw : OracleComp full (Fin 3) := query (spec := full) coinQuery
 
 /-- The challenge has distribution `branchMeasure`. -/
 theorem challengeDraw_measure : 𝒟[challengeDraw] = branchMeasure := by
   let : MeasurableSpace (full.Range challengeQuery) := ⊤
   exact (OracleComp.evalDist_query (spec := full) challengeQuery).trans MeasureTheory.trim_eq_self
 
-/-- The ambient coin has distribution `branchMeasure`. -/
+/-- The suffix challenge has distribution `branchMeasure`. -/
 theorem coinDraw_measure : 𝒟[coinDraw] = branchMeasure := by
-  let : MeasurableSpace (full.Range (.inl ())) := ⊤
-  exact (OracleComp.evalDist_query (spec := full) (.inl ())).trans MeasureTheory.trim_eq_self
+  let : MeasurableSpace (full.Range coinQuery) := ⊤
+  exact (OracleComp.evalDist_query (spec := full) coinQuery).trans
+    MeasureTheory.trim_eq_self
 
 -- Oracle example row 1 (`prefix_execution`), restated: the sample is the run's challenge and the
 -- boundary is the prefix interaction result.
@@ -592,12 +601,12 @@ def suffixTrue (obs : Outcome oracleRoles combined (fun _ => Unit) Claim) : Prop
 
 -- Oracle example row 9 (`suffix_execution`), restated: the rest of the run after the boundary,
 -- with both decisions and the routed export query.
-/-- After a boundary, the run makes one fresh ambient query and accepts iff the export is `7` or
-the coin is `1`. -/
+/-- After a boundary, the run draws the fresh suffix challenge and accepts iff the export is `7`
+or the challenge is `1`. -/
 theorem suffix_execution (sample : Fin 3) : verifier.suffixRun () input (boundary sample) =
     (do
       let coin ← coinDraw
-      pure ⟨⟨sample, ⟨⟩⟩, (), (if 7 + sample.val = 7 ∨ coin = 1 then some (7 + sample.val)
+      pure ⟨⟨sample, coin, ⟨⟩⟩, (), (if 7 + sample.val = 7 ∨ coin = 1 then some (7 + sample.val)
         else none).map fun t => (t, fun _ => 7 + sample.val)⟩) := by
   rfl
 

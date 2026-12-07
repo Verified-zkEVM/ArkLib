@@ -79,84 +79,84 @@ open Polynomial PFunctor FreeM Interactive Interaction OracleComp
 
 /-- The general deterministic list equation needs no sampling, finiteness or distinctness. -/
 example {R : Type} [CommSemiring R] [DecidableEq R] {deg : ℕ} {ι : Type}
-    (ambient : OracleSpec ι) (domain : List R)
+    (spec : OracleSpec ι) (domain : List R)
     (data : ∀ i, PolynomialData R 1 deg i) (q : R⦃≤ deg⦄[X]) (target r : R) :
-    indexedExecute domain.get ambient (QueryImpl.id' ambient) (pure r) data q target =
+    indexedExecute domain.get spec (QueryImpl.id' spec) (pure r) data q target =
       pure ⟨roundTranscript q r, (q.val.eval r, r),
         if (domain.map (fun x => q.val.eval x)).sum = target then
           some (⟨q.val.eval r, Fin.snoc Fin.elim0 r⟩, data) else none⟩ :=
-  indexedExecuteAt_list_eq ambient domain data q target r
+  indexedExecuteAt_list_eq spec domain data q target r
 
 /-- The general honest list equation keeps the legacy univariate input and message parameters. -/
 example {R : Type} [CommSemiring R] [DecidableEq R] {deg : ℕ} {ι : Type}
-    (ambient : OracleSpec ι) (domain : List R) (p : R⦃≤ deg⦄[X]) (target r : R)
+    (spec : OracleSpec ι) (domain : List R) (p : R⦃≤ deg⦄[X]) (target r : R)
     (h : (domain.map (fun x => p.val.eval x)).sum = target) :
-    indexedExecute domain.get ambient (QueryImpl.id' ambient) (pure r)
+    indexedExecute domain.get spec (QueryImpl.id' spec) (pure r)
       (fun _ => univariateData p) p target =
       pure ⟨roundTranscript p r, (p.val.eval r, r),
         some (⟨p.val.eval r, Fin.snoc Fin.elim0 r⟩, fun _ => univariateData p)⟩ :=
-  indexedExecuteAt_univariate_honest ambient domain p target r h
+  indexedExecuteAt_univariate_honest spec domain p target r h
 
 /-- A degree-zero natural-number message, where there is no finite uniform sampler. -/
 noncomputable def natOne : ℕ⦃≤ 0⦄[X] := ⟨1, Polynomial.mem_degreeLE.mpr (by simp)⟩
 
 /-- The actual deterministic run in the interaction layer over two zeroes accepts target two at
 every challenge. -/
-example {ι : Type} (ambient : OracleSpec ι) (r : ℕ) :
-    indexedExecute ([0, 0] : List ℕ).get ambient (QueryImpl.id' ambient) (pure r)
+example {ι : Type} (spec : OracleSpec ι) (r : ℕ) :
+    indexedExecute ([0, 0] : List ℕ).get spec (QueryImpl.id' spec) (pure r)
       (fun _ => univariateData natOne) natOne 2 =
       pure ⟨roundTranscript natOne r, (1, r),
         some (⟨1, Fin.snoc Fin.elim0 r⟩, fun _ => univariateData natOne)⟩ := by
   simpa [natOne] using
-    indexedExecuteAt_univariate_honest ambient [0, 0] natOne 2 r (by simp [natOne])
+    indexedExecuteAt_univariate_honest spec [0, 0] natOne 2 r (by simp [natOne])
 
 /-- A target obtained by deduplicating the list explicitly rejects, for every challenge. -/
-example {ι : Type} (ambient : OracleSpec ι) (r : ℕ) :
-    indexedExecute ([0, 0] : List ℕ).get ambient (QueryImpl.id' ambient) (pure r)
+example {ι : Type} (spec : OracleSpec ι) (r : ℕ) :
+    indexedExecute ([0, 0] : List ℕ).get spec (QueryImpl.id' spec) (pure r)
       (fun _ => univariateData natOne) natOne 1 =
       pure ⟨roundTranscript natOne r, (1, r), none⟩ := by
   rw [indexedExecuteAt_list_eq]
   simp [natOne]
 
 /-- Honest closing observes the retained input polynomial in an actual deterministic run. -/
-example {ι : Type} (ambient : OracleSpec ι) (r : ℕ) :
+example {ι : Type} (spec : OracleSpec ι) (r : ℕ) :
     (fun obs => obs.2.2.map
       (fun out => (out.2 ()).val.eval out.1.challenges = out.1.target)) <$>
-      indexedExecute ([0, 0] : List ℕ).get ambient (QueryImpl.id' ambient) (pure r)
+      indexedExecute ([0, 0] : List ℕ).get spec (QueryImpl.id' spec) (pure r)
         (fun _ => univariateData natOne) natOne 2 = pure (some True) := by
   simpa only [LawfulApplicative.map_pure] using
-    indexedExecute_univariate_complete ambient (QueryImpl.id' ambient) (pure r)
+    indexedExecute_univariate_complete spec (QueryImpl.id' spec) (pure r)
       [0, 0] natOne 2 (by simp [natOne])
 
 /-- The degree bound of a message follows from its carrier. -/
 example : natOne.val.degree ≤ (0 : ℕ) := message_degree natOne
 
 /-- The degree bound and honest closing hold together in an actual deterministic run. -/
-example {ι : Type} (ambient : OracleSpec ι) (r : ℕ) :
+example {ι : Type} (spec : OracleSpec ι) (r : ℕ) :
     natOne.val.degree ≤ (0 : ℕ) ∧
       (fun obs => obs.2.2.map
         (fun out => (out.2 ()).val.eval out.1.challenges = out.1.target)) <$>
-        indexedExecute ([0, 0] : List ℕ).get ambient (QueryImpl.id' ambient) (pure r)
+        indexedExecute ([0, 0] : List ℕ).get spec (QueryImpl.id' spec) (pure r)
           (fun _ => univariateData natOne) natOne 2 = pure (some True) := by
-  have h := indexedExecute_univariate_degree_complete ambient (QueryImpl.id' ambient) (pure r)
+  have h := indexedExecute_univariate_degree_complete spec (QueryImpl.id' spec) (pure r)
     [0, 0] natOne 2 (by simp [natOne])
   exact ⟨h.1, by simpa only [LawfulApplicative.map_pure] using h.2⟩
 
 /-- Rejection preserves challenge mass as a separate property of the actual run. -/
-example {ι : Type} (ambient : OracleSpec ι) (impl : QueryImpl ambient ProbComp)
+example {ι : Type} (spec : OracleSpec ι) (impl : QueryImpl spec ProbComp)
     (challenge : ProbComp ℕ) :
-    Pr{let _ ← (indexedExecute ([0, 0] : List ℕ).get ambient impl challenge
+    Pr{let _ ← (indexedExecute ([0, 0] : List ℕ).get spec impl challenge
       (fun _ => univariateData natOne) natOne 1)}[True] = Pr{let _ ← challenge}[True] :=
-  indexedExecute_failure _ ambient impl challenge (fun _ => univariateData natOne) natOne 1
+  indexedExecute_failure _ spec impl challenge (fun _ => univariateData natOne) natOne 1
 
 /-- Every supported honest arbitrary challenge program produces a valid accepted claim. -/
-example {ι : Type} (ambient : OracleSpec ι) (impl : QueryImpl ambient ProbComp)
+example {ι : Type} (spec : OracleSpec ι) (impl : QueryImpl spec ProbComp)
     (challenge : ProbComp ℕ) :
-    Pr{let obs ← (indexedExecute ([0, 0] : List ℕ).get ambient impl challenge
+    Pr{let obs ← (indexedExecute ([0, 0] : List ℕ).get spec impl challenge
       (fun _ => univariateData natOne) natOne 2)}[
         obs.2.2.map (fun out => (out.2 ()).val.eval out.1.challenges = out.1.target) =
           some True] = 1 :=
-  indexedExecute_univariate_perfectCompleteness ambient impl challenge [0, 0] natOne 2
+  indexedExecute_univariate_perfectCompleteness spec impl challenge [0, 0] natOne 2
     (by simp [natOne])
 
 run_cmd

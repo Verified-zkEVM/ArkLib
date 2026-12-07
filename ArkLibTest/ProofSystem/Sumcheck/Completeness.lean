@@ -26,42 +26,39 @@ abbrev F := ZMod 5
 /-- The evaluation domain `{0, 1}`. -/
 def D₂ : Fin 2 ↪ F := ⟨fun i => (i.val : F), by decide⟩
 
-variable {ι : Type} (ambient : OracleSpec ι) {σ : Type} (init : ProbComp σ)
-  (impl : QueryImpl ambient (StateT σ ProbComp))
+variable {ι : Type} (spec : OracleSpec ι)
 
 /-- Three rounds of degree two over `ZMod 5` with uniform challenges. -/
 example :
     letI : MeasurableSpace (HonestOutcome F 2 3) := ⊤
     Interactive.completeness (roundRelation F 2 3 D₂ 0)
       (roundRelation F 2 3 D₂ (Fin.last 3)) (judgement F 2 3)
-      (fun x _ => 𝒟[((StatefulOracle.mk _ init impl).prod
-        (@StatefulOracle.fresh _ _ (challengeSampleable F 2 3))).experiment
-        (liftComp ((verifier F 2 3 D₂ ambient).run x.1 x.2 (honestProver D₂ x.1 x.2)) _)]) 0 := by
-  simpa only [OracleVerifier.runWithCoins_liftProver] using
-    perfectCompleteness_uniform D₂ ambient ⟨_, init, impl⟩
+      (fun x _ => 𝒟[(@StatefulOracle.fresh _ _ (challengeSampleable F 2 3)).experiment
+        ((verifier F 2 3 D₂).run x.1 x.2
+          (honestProver (m := OracleComp unifSpec) D₂ x.1 x.2))]) 0 :=
+  perfectCompleteness_uniform D₂
 
 /-- On a satisfied claim the honest event has mass one in the uniform-challenge experiment. -/
 example (stmt : Spec.StatementRound F 2 0) (oStmt : ∀ i, Spec.OracleStatement F 2 1 i)
     (h : ((stmt, oStmt), ()) ∈ Spec.relationRound F 2 1 D₂ 0) :
     letI : MeasurableSpace (HonestOutcome F 1 2) := ⊤
-    1 ≤ 𝒟[((StatefulOracle.mk _ init impl).prod
-      (@StatefulOracle.fresh _ _ (challengeSampleable F 1 2))).experiment
-      (liftComp ((verifier F 1 2 D₂ ambient).run stmt oStmt (honestProver D₂ stmt oStmt)) _)]
+    1 ≤ 𝒟[(@StatefulOracle.fresh _ _ (challengeSampleable F 1 2)).experiment
+      ((verifier F 1 2 D₂).run stmt oStmt (honestProver (m := OracleComp unifSpec) D₂ stmt oStmt))]
         {obs | (judgement F 1 2).honest (roundRelation F 1 2 D₂ (Fin.last 2)) obs} := by
   let : MeasurableSpace (HonestOutcome F 1 2) := ⊤
-  have hmass := (perfectCompleteness_uniform D₂ ambient ⟨_, init, impl⟩) (stmt, oStmt) () h
-  simp only [tsub_zero, OracleVerifier.runWithCoins_liftProver] at hmass
+  have hmass := perfectCompleteness_uniform D₂ (stmt, oStmt) () h
+  simp only [tsub_zero] at hmass
   exact hmass
 
 /-- On a satisfied claim the legacy verdict accepts the honest output statement and the output
 oracle is the input polynomial, for every choice of challenges. -/
 example (stmt : Spec.StatementRound F 2 0) (oStmt : ∀ i, Spec.OracleStatement F 2 1 i)
     (h : ((stmt, oStmt), ()) ∈ Spec.relationRound F 2 1 D₂ 0) (chals : Fin 2 → F) :
-    legacyVerdict F 1 2 D₂ ambient stmt (decodeTranscript 2 (honestTranscript D₂ stmt oStmt chals))
+    legacyVerdict F 1 2 D₂ stmt (decodeTranscript 2 (honestTranscript D₂ stmt oStmt chals))
         = some (honestOutput D₂ stmt oStmt chals).1.1 ∧
       (honestOutput D₂ stmt oStmt chals).1.2 = oStmt :=
-  ⟨(legacyVerdict_honestTranscript D₂ ambient stmt oStmt h chals).1,
-    (legacyVerdict_honestTranscript D₂ ambient stmt oStmt h chals).2.1⟩
+  ⟨(legacyVerdict_honestTranscript D₂ stmt oStmt h chals).1,
+    (legacyVerdict_honestTranscript D₂ stmt oStmt h chals).2.1⟩
 
 /-- The zero-polynomial claim with target zero satisfies the round-`0` relation, so the theorem
 is not vacuous on it. -/
@@ -125,11 +122,11 @@ theorem honestOutput_X (c : F) :
 /-- On `X₀` with challenge `c`, the completeness lemma gives acceptance of the statement with
 target `c` and challenge history `c`, which lies in the final relation. -/
 theorem legacyVerdict_honest_X (c : F) :
-    legacyVerdict F 1 1 D₂ ambient stmtX
+    legacyVerdict F 1 1 D₂ stmtX
         (decodeTranscript 1 (honestTranscript D₂ stmtX (fun _ => polyX) fun _ => c)) =
       some ⟨c, fun _ => c⟩ ∧
       (((⟨c, fun _ => c⟩, fun _ => polyX), ()) ∈ Spec.relationRound F 1 1 D₂ (Fin.last 1)) := by
-  obtain ⟨hv, -, hr⟩ := legacyVerdict_honestTranscript D₂ ambient stmtX _ relation_X fun _ => c
+  obtain ⟨hv, -, hr⟩ := legacyVerdict_honestTranscript D₂ stmtX _ relation_X fun _ => c
   rw [honestOutput_X] at hv hr
   exact ⟨hv, hr⟩
 
@@ -137,17 +134,17 @@ theorem legacyVerdict_honest_X (c : F) :
 `c`, challenge history `c` and the oracle `X₀`, and the verifier accepts exactly that statement
 with the oracle `X₀`. -/
 theorem run_honest_X :
-    (verifier F 1 1 D₂ ambient).run stmtX (fun _ => polyX)
-        (honestProver D₂ stmtX fun _ => polyX) =
+    (verifier F 1 1 D₂).run stmtX (fun _ => polyX)
+        (honestProver (m := OracleComp spec) D₂ stmtX fun _ => polyX) =
       (fun chals => (⟨honestTranscript D₂ stmtX (fun _ => polyX) chals,
         ((⟨chals 0, fun _ => chals 0⟩, fun _ => polyX), ()),
         some (⟨chals 0, fun _ => chals 0⟩, fun _ => polyX)⟩ : HonestOutcome F 1 1)) <$>
         drawChallenges 1 (fun c =>
-          liftM ((ambient + challengeSpec oracleRoles (protocol F 1 1)).query (.inr c))) := by
+          liftM ((spec + challengeSpec oracleRoles (protocol F 1 1)).query (.inr c))) := by
   rw [run_verifier_honestProver]
   refine congrArg (· <$> _) (funext fun chals => ?_)
   have hc : chals = fun _ => chals 0 := funext fun j => by rw [Subsingleton.elim j 0]
-  have hv := (legacyVerdict_honest_X ambient (chals 0)).1
+  have hv := (legacyVerdict_honest_X (chals 0)).1
   have ho := honestOutput_X (chals 0)
   rw [← hc] at hv ho
   simp only [hv, ho, Option.map_some]
@@ -156,15 +153,13 @@ theorem run_honest_X :
 the uniform-challenge experiment. -/
 example :
     letI : MeasurableSpace (HonestOutcome F 1 1) := ⊤
-    1 ≤ 𝒟[((StatefulOracle.mk _ init impl).prod
-      (@StatefulOracle.fresh _ _ (challengeSampleable F 1 1))).experiment
-      (liftComp ((verifier F 1 1 D₂ ambient).run stmtX (fun _ => polyX)
-        (honestProver D₂ stmtX fun _ => polyX)) _)]
+    1 ≤ 𝒟[(@StatefulOracle.fresh _ _ (challengeSampleable F 1 1)).experiment
+      ((verifier F 1 1 D₂).run stmtX (fun _ => polyX)
+        (honestProver (m := OracleComp unifSpec) D₂ stmtX fun _ => polyX))]
         {obs | (judgement F 1 1).honest (roundRelation F 1 1 D₂ (Fin.last 1)) obs} := by
   let : MeasurableSpace (HonestOutcome F 1 1) := ⊤
-  have hmass := (perfectCompleteness_uniform D₂ ambient ⟨_, init, impl⟩)
-    (stmtX, fun _ => polyX) () relation_X
-  simp only [tsub_zero, OracleVerifier.runWithCoins_liftProver] at hmass
+  have hmass := perfectCompleteness_uniform D₂ (stmtX, fun _ => polyX) () relation_X
+  simp only [tsub_zero] at hmass
   exact hmass
 
 end Sumcheck.CompletenessTest

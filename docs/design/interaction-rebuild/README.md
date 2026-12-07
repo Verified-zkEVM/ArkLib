@@ -51,7 +51,9 @@ complete when C merges.
 
 Records D10, D11 and D12 propose a rework of the interfaces of the interaction layer
 (`ArkLib/Interactive/`) as it is on `main`. Each PR stacks on the previous one and keeps every
-downstream module building. Rework 1 has merged; the others have no PR number yet.
+downstream module building. Reworks 1 through 6 have merged; reworks 7 through 9 are planned. The
+follow-up to Rework 6 drops the ambient oracle from oracle reductions
+([implementation notes, entry 29](IMPLEMENTATION-NOTES.md#29-oracle-reductions-have-no-ambient-oracle)).
 
 | PR | Content | Records | Status |
 |---|---|---|---|

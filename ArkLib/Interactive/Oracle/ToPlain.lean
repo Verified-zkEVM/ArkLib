@@ -13,12 +13,12 @@ public import ArkLib.Interactive.Oracle.Verifier
 An oracle verifier never reads an oracle message, but the full transcript of a run records every
 oracle message. Replacing each oracle message by a public message of the same type therefore turns
 an oracle protocol into a plain protocol with the same full transcripts, and an oracle verifier
-into a plain verifier of that protocol. Classical soundness, valid acceptance, classical
-knowledge soundness and the round-by-round notions of an oracle verifier are defined as the plain
-notions of its translation. The forms of soundness and valid acceptance under an arbitrary
-interpretation or handler are defined over the oracle run, and lemmas relate them to the
-translation (`Security/Soundness.lean`). `Security/ExtractorToPlain.lean` relates the extraction
-games of the two verifiers.
+into a plain verifier of that protocol. The oracle verifier queries only the input oracles and
+the oracle messages, which the plain verifier answers from its input and the transcript, so the
+plain verifier queries no oracle: it lives over the empty spec `[]ₒ`. Classical soundness, valid
+acceptance, classical knowledge soundness and the round-by-round notions of an oracle verifier are
+defined as the plain notions of its translation (`Security/Soundness.lean`).
+`Security/ExtractorToPlain.lean` relates the extraction games of the two verifiers.
 
 * `OracleProtocol.toPlain` turns each oracle message `oracle X I rest` into the public message
   `message X fun _ => rest`. Its value does not select the rest of the protocol, as before.
@@ -26,7 +26,9 @@ games of the two verifiers.
   transcripts of `protocol.toPlain`.
 * `OracleProtocol.focalToPlain` and `OracleProtocol.focalOfPlain` translate prover strategies in
   both directions. `run_focalToPlain` and `run_focalOfPlain` show that a run against the sampler
-  gives the same transcripts.
+  gives the same transcripts. `OracleProtocol.classicalProverToPlain` and
+  `OracleProtocol.classicalProverOfPlain` translate the classical provers, which draw private
+  coins.
 * `ChallengeNode.erase` sends a challenge node of `protocol.toPlain` to the challenge node of
   `protocol` it comes from. It forgets the values of earlier oracle messages, so it is not
   injective: an oracle message of type `Bool` followed by a challenge has one oracle challenge
@@ -35,19 +37,20 @@ games of the two verifiers.
 * `OracleVerifier.toPlain` is the plain verifier of `protocol.toPlain` that decides like the oracle
   verifier on the input statement paired with the input oracle data. It answers the queries to the
   input oracles and to the oracle messages from that data and from the transcript.
-* `OracleVerifier.map_simulateQ_run_toPlain_focalToPlain` and
-  `OracleVerifier.map_run_focalOfPlain` show that the run of `V.toPlain` is the run of `V`, once
-  `OracleProtocol.routeChallenges` sends each challenge query of the plain run to the oracle
-  challenge query at its erased node. `OracleProtocol.plainHandler` answers the queries of a plain
-  run the way a handler of the oracle run answers them (`simulateQ_routeChallenges`).
+* `OracleVerifier.map_simulateQ_runWithCoins_toPlain` and
+  `OracleVerifier.map_run_classicalProverOfPlain` show that the classical run of `V.toPlain` is
+  the run of `V`, once `OracleProtocol.routeChallenges` sends each challenge query of the plain
+  run to the oracle challenge query at its erased node.
 
 ## Main definitions
 
 * `OracleProtocol.toPlain`, `OracleProtocol.toPlainTranscript`,
   `OracleProtocol.ofPlainTranscript`, `OracleProtocol.transcriptEquiv`.
 * `OracleProtocol.eraseNode`, `ChallengeNode.erase`, `OracleProtocol.plainDraw`,
-  `OracleProtocol.plainDrawImpl`, `OracleProtocol.routeChallenges`, `OracleProtocol.plainHandler`.
-* `OracleProtocol.focalToPlain`, `OracleProtocol.focalOfPlain`.
+  `OracleProtocol.plainDrawImpl`, `OracleProtocol.routeChallenges`.
+* `OracleProtocol.focalToPlain`, `OracleProtocol.focalOfPlain`,
+  `OracleProtocol.classicalProverToPlain`, `OracleProtocol.classicalProverOfPlain`,
+  `OracleProtocol.ofPlainOutcome`.
 * `OracleVerifier.decisionOn`, `OracleVerifier.toPlain`.
 -/
 
@@ -201,27 +204,16 @@ def plainDrawImpl {m : Type → Type v} (protocol : OracleProtocol)
     QueryImpl (challengeSpec plainRoles protocol.toPlain) m :=
   ⟨plainDraw protocol fun c => draw c⟩
 
-/-- Answer the queries of a run of `protocol.toPlain` with the oracles of a run of `protocol`.
-Ambient queries pass through, and the challenge query at a plain node becomes the challenge query
-at its erased node. -/
-def routeChallenges {ι : Type} (ambient : OracleSpec ι) (protocol : OracleProtocol) :
-    QueryImpl (ambient + challengeSpec plainRoles protocol.toPlain)
-      (OracleComp (ambient + challengeSpec oracleRoles protocol)) :=
+/-- Answer the queries of a run of `protocol.toPlain` with the challenge oracle of a run of
+`protocol`. The plain verifier `OracleVerifier.toPlain` lives over the empty spec `[]ₒ`, which has
+no query, and the challenge query at a plain node becomes the challenge query at its erased node. -/
+def routeChallenges (protocol : OracleProtocol) :
+    QueryImpl (([]ₒ : OracleSpec PEmpty.{1}) + challengeSpec plainRoles protocol.toPlain)
+      (OracleComp (challengeSpec oracleRoles protocol)) :=
   ⟨fun
-    | .inl q => liftM ((ambient + challengeSpec oracleRoles protocol).query (.inl q))
+    | .inl q => PEmpty.elim q
     | .inr c => plainDraw protocol
-        (fun c => liftM ((ambient + challengeSpec oracleRoles protocol).query (.inr c))) c⟩
-
-/-- A handler for the oracles of a run of `protocol` as a handler for a run of
-`protocol.toPlain`: ambient queries go to `handler`, and the challenge query at a plain node is
-the challenge query at its erased node. -/
-def plainHandler {ι : Type} {ambient : OracleSpec ι} {m : Type → Type v}
-    (protocol : OracleProtocol)
-    (handler : QueryImpl (ambient + challengeSpec oracleRoles protocol) m) :
-    QueryImpl (ambient + challengeSpec plainRoles protocol.toPlain) m :=
-  ⟨fun
-    | .inl q => handler (.inl q)
-    | .inr c => plainDraw protocol (fun c => handler (.inr c)) c⟩
+        (fun c => liftM ((challengeSpec oracleRoles protocol).query c)) c⟩
 
 /-! ### Prover strategies -/
 
@@ -256,10 +248,10 @@ def focalOfPlain {m : Type → Type} [Functor m] : (protocol : OracleProtocol) �
     (fun v => ⟨v.1, focalOfPlain (next ⟨⟩) v.2⟩) <$> prover
 
 /-- Answering the queries of `focalToPlain` answers the queries of the oracle prover. -/
-theorem simulate_focalToPlain {ι : Type} {ambient : OracleSpec ι} {n : Type → Type} [Monad n]
-    [LawfulMonad n] (impl : QueryImpl ambient n) : (protocol : OracleProtocol) →
+theorem simulate_focalToPlain {ι : Type} {spec : OracleSpec ι} {n : Type → Type} [Monad n]
+    [LawfulMonad n] (impl : QueryImpl spec n) : (protocol : OracleProtocol) →
     {Out : OracleTranscript protocol → Type} →
-    (prover : OracleProverStrategy ambient protocol Out) →
+    (prover : OracleProverStrategy spec protocol Out) →
     Generic.ProverStrategy.simulate impl (focalToPlain protocol prover) =
       focalToPlain protocol (Generic.ProverStrategy.simulate impl prover)
   | .pure _, _, _ => rfl
@@ -298,10 +290,10 @@ theorem simulate_focalToPlain {ι : Type} {ambient : OracleSpec ι} {n : Type �
     exact congrArg (Sigma.mk v.1) (simulate_focalToPlain impl (next ⟨⟩) v.2)
 
 /-- Answering the queries of `focalOfPlain` answers the queries of the plain prover. -/
-theorem simulate_focalOfPlain {ι : Type} {ambient : OracleSpec ι} {n : Type → Type} [Monad n]
-    [LawfulMonad n] (impl : QueryImpl ambient n) : (protocol : OracleProtocol) →
+theorem simulate_focalOfPlain {ι : Type} {spec : OracleSpec ι} {n : Type → Type} [Monad n]
+    [LawfulMonad n] (impl : QueryImpl spec n) : (protocol : OracleProtocol) →
     {Out : Transcript protocol.toPlain → Type} →
-    (prover : ProverStrategy ambient protocol.toPlain Out) →
+    (prover : ProverStrategy spec protocol.toPlain Out) →
     Generic.ProverStrategy.simulate impl (focalOfPlain protocol prover) =
       focalOfPlain protocol (Generic.ProverStrategy.simulate impl prover)
   | .pure _, _, _ => rfl
@@ -470,8 +462,6 @@ namespace OracleProtocol
 
 section Route
 
-variable {ι : Type} {ambient : OracleSpec.{0, 0} ι}
-
 /-- `plainDraw` commutes with any map applied to every draw. -/
 theorem plainDraw_map {m : Type → Type v} {n : Type → Type v'} (F : {α : Type} → m α → n α) :
     (protocol : OracleProtocol) →
@@ -491,59 +481,96 @@ theorem plainDraw_map {m : Type → Type v} {n : Type → Type v'} (F : {α : Ty
     @plainDraw_map m n F (next PUnit.unit)
       (fun c => draw ⟨.inr ⟨PUnit.unit, c.val⟩, c.property⟩) ⟨node, h⟩
 
-/-- Routing the queries of a plain run and then answering them with `handler` answers them with
-`plainHandler protocol handler`. -/
-theorem simulateQ_routeChallenges {m : Type → Type v} [Monad m] [LawfulMonad m]
-    (protocol : OracleProtocol)
-    (handler : QueryImpl (ambient + challengeSpec oracleRoles protocol) m) {α : Type}
-    (program : OracleComp (ambient + challengeSpec plainRoles protocol.toPlain) α) :
-    simulateQ handler (simulateQ (routeChallenges ambient protocol) program) =
-      simulateQ (plainHandler protocol handler) program := by
-  rw [← QueryImpl.simulateQ_compose]
-  congr 1
-  ext q
-  rcases q with q | c
-  · exact simulateQ_spec_query _ _
-  · refine (plainDraw_map
-      (fun {β} (program : OracleComp (ambient + challengeSpec oracleRoles protocol) β) =>
-        simulateQ handler program) protocol
-      (fun c => liftM ((ambient + challengeSpec oracleRoles protocol).query (.inr c)))
-      c).symm.trans ?_
-    exact congrArg (fun draw => plainDraw protocol draw c)
-      (funext fun c => simulateQ_spec_query handler (Sum.inr c))
-
-/-- Routing the queries of a lifted ambient program sends each ambient query to the same ambient
-query. -/
-theorem simulateQ_routeChallenges_liftComp (protocol : OracleProtocol) {α : Type}
-    (program : OracleComp ambient α) :
-    simulateQ (routeChallenges ambient protocol)
-        (liftComp program (ambient + challengeSpec plainRoles protocol.toPlain)) =
-      simulateQ (⟨fun q => liftM ((ambient + challengeSpec oracleRoles protocol).query (.inl q))⟩ :
-        QueryImpl ambient (OracleComp (ambient + challengeSpec oracleRoles protocol))) program := by
-  rw [liftComp_def, ← QueryImpl.simulateQ_compose]
-  congr 1
-
-/-- Routing the ambient queries that a plain run sends to the prover. -/
-theorem routeChallenges_ofLift (protocol : OracleProtocol) :
-    (⟨fun q => simulateQ (routeChallenges ambient protocol)
-        (QueryImpl.ofLift ambient
-          (OracleComp (ambient + challengeSpec plainRoles protocol.toPlain)) q)⟩ :
-      QueryImpl ambient (OracleComp (ambient + challengeSpec oracleRoles protocol))) =
-      ⟨fun q => liftM ((ambient + challengeSpec oracleRoles protocol).query (.inl q))⟩ := by
-  ext q
-  exact simulateQ_spec_query (routeChallenges ambient protocol) (Sum.inl q)
-
-/-- Routing the challenge draws of a plain run. -/
-theorem routeChallenges_draw (protocol : OracleProtocol) :
-    (fun c => simulateQ (routeChallenges ambient protocol)
-        (QueryImpl.ofLift (challengeSpec plainRoles protocol.toPlain)
-          (OracleComp (ambient + challengeSpec plainRoles protocol.toPlain)) c)) =
+/-- The routing of a plain run, applied to the private coins and the challenges of a classical
+run: a coin query stays a coin query, and the challenge query at a plain node becomes the
+challenge query at its erased node. -/
+theorem routeWithCoins_routeChallenges_draw (protocol : OracleProtocol) :
+    (fun c => simulateQ (routeChallenges protocol).routeWithCoins
+        (QueryImpl.challengeWithCoins (ambient := []ₒ)
+          (chal := challengeSpec plainRoles protocol.toPlain) c)) =
       plainDraw protocol
-        (fun c => liftM ((ambient + challengeSpec oracleRoles protocol).query (.inr c))) := by
+        (fun c => liftM ((unifSpec + challengeSpec oracleRoles protocol).query (.inr c))) := by
   funext c
-  exact simulateQ_spec_query (routeChallenges ambient protocol) (Sum.inr c)
+  change simulateQ _ (liftM ((unifSpec + ([]ₒ + challengeSpec plainRoles
+      protocol.toPlain)).query (.inr (.inr c)))) = _
+  rw [simulateQ_spec_query]
+  change liftComp (plainDraw protocol _ c) _ = _
+  refine (plainDraw_map
+    (fun {β} (x : OracleComp (challengeSpec oracleRoles protocol) β) =>
+      liftComp x (unifSpec + challengeSpec oracleRoles protocol)) protocol _ c).symm.trans ?_
+  congr 1
+
+/-- The routing of a plain run sends the prover's coin queries to the coin queries of the oracle
+run. The empty spec has no query. -/
+theorem routeWithCoins_routeChallenges_prover (protocol : OracleProtocol) :
+    (⟨fun q => simulateQ (routeChallenges protocol).routeWithCoins
+        (QueryImpl.proverWithCoins (ambient := []ₒ)
+          (chal := challengeSpec plainRoles protocol.toPlain) q)⟩ :
+      QueryImpl (unifSpec + []ₒ) (OracleComp (unifSpec + challengeSpec oracleRoles protocol))) =
+      QueryImpl.ofLift unifSpec (OracleComp (unifSpec + challengeSpec oracleRoles protocol)) +
+        QueryImpl.empty (m := OracleComp (unifSpec + challengeSpec oracleRoles protocol)) := by
+  ext q
+  rcases q with q | q
+  · change simulateQ _ (liftM ((unifSpec + ([]ₒ + challengeSpec plainRoles
+      protocol.toPlain)).query (.inl q))) = _
+    rw [simulateQ_spec_query]
+    rfl
+  · exact q.elim
 
 end Route
+
+/-! ### Classical provers
+
+A classical prover of an oracle protocol draws private coins from `unifSpec`. The classical
+prover of the plain protocol `protocol.toPlain` also has the plain verifier's oracles, which are
+the empty spec `[]ₒ`. The two translations below add and remove that empty spec. -/
+
+/-- Answer the queries of a prover over `unifSpec + []ₒ` with its coins alone. -/
+def coinsOfPlain : QueryImpl (unifSpec + ([]ₒ : OracleSpec PEmpty.{1})) (OracleComp unifSpec) :=
+  QueryImpl.id' unifSpec + QueryImpl.empty (m := OracleComp unifSpec)
+
+/-- A classical prover of `protocol` as a classical prover of `protocol.toPlain`: the same moves
+with the same coins. -/
+def classicalProverToPlain (protocol : OracleProtocol)
+    {ProverOut : OracleTranscript protocol → Type}
+    (prover : OracleProverStrategy unifSpec protocol ProverOut) :
+    ProverStrategy (unifSpec + []ₒ) protocol.toPlain
+      (fun tr => ProverOut (protocol.ofPlainTranscript tr)) :=
+  protocol.focalToPlain (prover.simulate (QueryImpl.ofLift unifSpec (OracleComp (unifSpec + []ₒ))))
+
+/-- A classical prover of `protocol.toPlain` as a classical prover of `protocol`: the same moves
+with the same coins. -/
+def classicalProverOfPlain (protocol : OracleProtocol)
+    {ProverOut : Transcript protocol.toPlain → Type}
+    (prover : ProverStrategy (unifSpec + []ₒ) protocol.toPlain ProverOut) :
+    OracleProverStrategy unifSpec protocol (fun tr => ProverOut (protocol.toPlainTranscript tr)) :=
+  protocol.focalOfPlain (prover.simulate coinsOfPlain)
+
+/-- Lifting the coin queries of a prover into `unifSpec + []ₒ` and then answering them by its coins
+alone gives the prover back. -/
+theorem simulate_coinsOfPlain_simulate_ofLift {protocol : OracleProtocol}
+    {ProverOut : OracleTranscript protocol → Type}
+    (prover : OracleProverStrategy unifSpec protocol ProverOut) :
+    Generic.ProverStrategy.simulate coinsOfPlain
+        (Generic.ProverStrategy.simulate
+          (QueryImpl.ofLift unifSpec (OracleComp (unifSpec + []ₒ))) prover) = prover := by
+  rw [Generic.ProverStrategy.simulate_simulate]
+  have handler : (⟨fun q => simulateQ coinsOfPlain
+      (QueryImpl.ofLift unifSpec (OracleComp (unifSpec + []ₒ)) q)⟩ :
+        QueryImpl unifSpec (OracleComp unifSpec)) = QueryImpl.id' unifSpec := by
+    ext q : 1
+    change simulateQ coinsOfPlain (liftM (unifSpec.query q)) = _
+    rw [OracleComp.liftM_eq_liftM_liftM, OracleQuery.liftM_add_left_query, simulateQ_spec_query]
+    rfl
+  rw [handler, Generic.ProverStrategy.simulate_id']
+
+/-- The oracle outcome with the transcript, prover output and verdict of a plain outcome. -/
+def ofPlainOutcome (protocol : OracleProtocol) {ProverOut : OracleTranscript protocol → Type}
+    {S : Type}
+    (obs : Outcome plainRoles protocol.toPlain
+      (fun tr => ProverOut (protocol.ofPlainTranscript tr)) S) :
+    Outcome oracleRoles protocol ProverOut S :=
+  ⟨protocol.ofPlainTranscript obs.1, obs.2.1, obs.2.2⟩
 
 end OracleProtocol
 
@@ -551,76 +578,98 @@ end OracleProtocol
 
 namespace OracleVerifier
 
-variable {ι : Type} {ambient : OracleSpec.{0, 0} ι} {protocol : OracleProtocol}
+variable {protocol : OracleProtocol}
   {StmtIn StmtOut : Type} {inputOracles outputOracles : OracleBundle}
 
 /-- The decision of `V` on the full transcript `tr`, for the input statement `stmt.1` with input
 oracle data `stmt.2`. Its queries to the input oracles and the oracle messages are answered from
 `stmt.2` and the message values in `tr`. An accepted decision returns the output statement with
 the data of its output oracles. -/
-def decisionOn (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles)
+def decisionOn (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles)
     (stmt : StmtIn × inputOracles.Data) (tr : OracleTranscript protocol) :
-    OracleComp ambient (Option (Output StmtOut outputOracles)) :=
-  (fun verdict => verdict.map fun t =>
-    (t, (V.outputMap stmt.1 (toView protocol tr)).f (stmt.2, viewMessages protocol tr))) <$>
-    V.verifyWith stmt.1 (toView protocol tr) (stmt.2, viewMessages protocol tr)
+    Option (Output StmtOut outputOracles) :=
+  (V.verifyWith stmt.1 (toView protocol tr) (stmt.2, viewMessages protocol tr)).map fun t =>
+    (t, (V.outputMap stmt.1 (toView protocol tr)).f (stmt.2, viewMessages protocol tr))
 
 /-- The plain verifier of `protocol.toPlain` that makes the decision of `V`. Its input is a
 statement with the data of the input oracles, and it reads the full transcript, oracle message
 values included. Its queries to the input oracles and the oracle messages are answered from the
-input data and the transcript, and an accepted decision outputs the output statement with the data
-of the output oracles. -/
-def toPlain (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles) :
-    Verifier ambient protocol.toPlain (StmtIn × inputOracles.Data)
+input data and the transcript, so it queries no oracle: it lives over the empty spec `[]ₒ`. An
+accepted decision outputs the output statement with the data of the output oracles. -/
+def toPlain (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles) :
+    Verifier []ₒ protocol.toPlain (StmtIn × inputOracles.Data)
       (Output StmtOut outputOracles) where
-  verify stmt tr := OptionT.mk (V.decisionOn stmt (protocol.ofPlainTranscript tr))
+  verify stmt tr := OptionT.mk (pure (V.decisionOn stmt (protocol.ofPlainTranscript tr)))
 
 @[simp] theorem toPlain_verify
-    (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles)
+    (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles)
     (stmt : StmtIn × inputOracles.Data) (tr : Transcript protocol.toPlain) :
-    (V.toPlain.verify stmt tr).run = V.decisionOn stmt (protocol.ofPlainTranscript tr) := rfl
+    (V.toPlain.verify stmt tr).run = pure (V.decisionOn stmt (protocol.ofPlainTranscript tr)) :=
+  rfl
 
-/-- The plain run of `V.toPlain` against `focalToPlain prover`, with its queries routed to the
-queries of the oracle run, is the oracle run of `V` against `prover`. -/
-theorem map_simulateQ_run_toPlain_focalToPlain
-    (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles)
+/-- The classical run of `V.toPlain` against `classicalProverToPlain prover`, with its challenge
+queries routed to the challenge queries of the oracle run, is the run of `V` against `prover`. -/
+theorem map_simulateQ_runWithCoins_toPlain
+    (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles)
     (stmt : StmtIn) (data : inputOracles.Data) {ProverOut : OracleTranscript protocol → Type}
-    (prover : OracleProverStrategy ambient protocol ProverOut) :
-    (fun outcome => ⟨protocol.ofPlainTranscript outcome.1, outcome.2.1, outcome.2.2⟩) <$>
-        simulateQ (routeChallenges ambient protocol)
-          (V.toPlain.run (stmt, data) (protocol.focalToPlain prover)) =
+    (prover : OracleProverStrategy unifSpec protocol ProverOut) :
+    protocol.ofPlainOutcome <$> simulateQ (routeChallenges protocol).routeWithCoins
+        (V.toPlain.runWithCoins (stmt, data) (protocol.classicalProverToPlain prover)) =
       V.run stmt data prover := by
-  rw [OracleVerifier.run_eq_verifyWith, Verifier.run, simulateQ_bind,
-    simulateQ_run_simulate_sampler, routeChallenges_ofLift, routeChallenges_draw,
-    simulate_focalToPlain, _root_.map_bind]
+  rw [OracleVerifier.run_eq, Verifier.runWithCoins, Verifier.liftWorld_self, simulateQ_bind,
+    simulateQ_run_simulate_sampler, OracleProtocol.routeWithCoins_routeChallenges_prover,
+    OracleProtocol.routeWithCoins_routeChallenges_draw, OracleProtocol.classicalProverToPlain,
+    OracleProtocol.simulate_focalToPlain,
+    Generic.ProverStrategy.simulate_simulate, _root_.map_bind]
+  have handler : (⟨fun q => simulateQ
+      (QueryImpl.ofLift unifSpec (OracleComp (unifSpec + challengeSpec oracleRoles protocol)) +
+        QueryImpl.empty (m := OracleComp (unifSpec + challengeSpec oracleRoles protocol)))
+      (QueryImpl.ofLift unifSpec (OracleComp (unifSpec + []ₒ)) q)⟩ :
+        QueryImpl unifSpec (OracleComp (unifSpec + challengeSpec oracleRoles protocol))) =
+      ⟨fun q => liftM ((unifSpec + challengeSpec oracleRoles protocol).query (.inl q))⟩ := by
+    ext q
+    exact simulateQ_spec_query _ (Sum.inl q)
+  rw [handler]
   refine Eq.trans ?_ (OracleProtocol.run_focalToPlain protocol _ _ _)
   refine bind_congr fun r => ?_
   obtain ⟨tr, out, ⟨⟩⟩ := r
-  simp only [simulateQ_bind, simulateQ_pure, toPlain_verify, simulateQ_routeChallenges_liftComp,
-    _root_.map_bind, decisionOn, simulateQ_map, bind_map_left]
-  exact bind_congr fun _ => LawfulApplicative.map_pure _ _
+  simp only [simulateQ_bind, simulateQ_pure, toPlain_verify, _root_.map_bind]
+  rfl
 
-/-- The oracle run of `V` against `focalOfPlain prover`, with each transcript sent to the plain
-transcript with the same moves, is the plain run of `V.toPlain` against `prover` with its queries
-routed to the queries of the oracle run. -/
-theorem map_run_focalOfPlain
-    (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles)
+/-- The run of `V` against `classicalProverOfPlain prover`, with each transcript sent to the plain
+transcript with the same moves, is the classical run of `V.toPlain` against `prover` with its
+challenge queries routed to the challenge queries of the oracle run. -/
+theorem map_run_classicalProverOfPlain
+    (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles)
     (stmt : StmtIn) (data : inputOracles.Data) {ProverOut : Transcript protocol.toPlain → Type}
-    (prover : ProverStrategy ambient protocol.toPlain ProverOut) :
+    (prover : ProverStrategy (unifSpec + []ₒ) protocol.toPlain ProverOut) :
     (fun outcome => ⟨protocol.toPlainTranscript outcome.1, outcome.2.1, outcome.2.2⟩) <$>
-        V.run stmt data (protocol.focalOfPlain prover) =
-      simulateQ (routeChallenges ambient protocol) (V.toPlain.run (stmt, data) prover) := by
-  rw [OracleVerifier.run_eq_verifyWith, Verifier.run, simulateQ_bind,
-    simulateQ_run_simulate_sampler, routeChallenges_ofLift, routeChallenges_draw,
-    simulate_focalOfPlain, _root_.map_bind]
+        V.run stmt data (protocol.classicalProverOfPlain prover) =
+      simulateQ (routeChallenges protocol).routeWithCoins
+        (V.toPlain.runWithCoins (stmt, data) prover) := by
+  rw [OracleVerifier.run_eq, Verifier.runWithCoins, Verifier.liftWorld_self, simulateQ_bind,
+    simulateQ_run_simulate_sampler, OracleProtocol.routeWithCoins_routeChallenges_prover,
+    OracleProtocol.routeWithCoins_routeChallenges_draw, OracleProtocol.classicalProverOfPlain,
+    OracleProtocol.simulate_focalOfPlain,
+    Generic.ProverStrategy.simulate_simulate, _root_.map_bind]
+  have handler : (⟨fun q => simulateQ
+      (⟨fun q => liftM ((unifSpec + challengeSpec oracleRoles protocol).query (.inl q))⟩ :
+        QueryImpl unifSpec (OracleComp (unifSpec + challengeSpec oracleRoles protocol)))
+      (OracleProtocol.coinsOfPlain q)⟩ :
+        QueryImpl (unifSpec + []ₒ) (OracleComp (unifSpec + challengeSpec oracleRoles protocol))) =
+      QueryImpl.ofLift unifSpec (OracleComp (unifSpec + challengeSpec oracleRoles protocol)) +
+        QueryImpl.empty (m := OracleComp (unifSpec + challengeSpec oracleRoles protocol)) := by
+    ext q
+    rcases q with q | q
+    · exact simulateQ_spec_query _ q
+    · exact q.elim
+  rw [handler]
   refine Eq.trans ?_ (OracleProtocol.run_focalOfPlain protocol _ _ _)
   refine bind_congr fun r => ?_
   obtain ⟨tr, out, ⟨⟩⟩ := r
-  simp only [simulateQ_bind, simulateQ_pure, toPlain_verify, simulateQ_routeChallenges_liftComp,
-    decisionOn, simulateQ_map, bind_map_left]
-  rw [OracleProtocol.ofPlainTranscript_toPlainTranscript]
-  simp only [_root_.map_bind]
-  exact bind_congr fun _ => LawfulApplicative.map_pure _ _
+  simp only [simulateQ_bind, simulateQ_pure, toPlain_verify,
+    OracleProtocol.ofPlainTranscript_toPlainTranscript]
+  rfl
 
 end OracleVerifier
 

@@ -118,21 +118,20 @@ example :
 /-- An oracle verifier for `oracleRound` that accepts exactly when the challenge bit is `true`,
 stated on the readable form of the view. It has no input oracles and no output oracles. -/
 def acceptOnTrueOracle :
-    OracleVerifier []ₒ oracleRound Unit Unit OracleBundle.empty
-      OracleBundle.empty where
+    OracleVerifier oracleRound Unit Unit OracleBundle.empty OracleBundle.empty where
   verify _ v := if (Readable.ViewTranscript.ofTranscript v).1 then pure () else failure
   outputMap _ _ := { f := fun _ => (), impl := ⟨fun q => q.elim⟩, law := fun _ q => q.elim }
 
 /-- An oracle proof for `oracleRound`: the readable oracle prover and oracle verifier. -/
 def oracleRoundProof :
-    Readable.OracleReduction []ₒ oracleRound Unit OracleBundle.empty Unit Unit
+    Readable.OracleReduction oracleRound Unit OracleBundle.empty Unit Unit
       OracleBundle.empty Unit where
-  prover _ _ _ := cast (Readable.oracleProver_eq (unifSpec + []ₒ) oracleRound _).symm
-    (sendDouble'.simulate (QueryImpl.ofLift []ₒ (OracleComp (unifSpec + []ₒ))))
+  prover _ _ _ := cast (Readable.oracleProver_eq unifSpec oracleRound _).symm
+    (sendDouble'.simulate (QueryImpl.empty (m := OracleComp unifSpec)))
   verifier := acceptOnTrueOracle
 
 /-- The library form of the readable oracle proof is an `OracleProof`. -/
-def oracleRoundProof' : OracleProof []ₒ oracleRound Unit OracleBundle.empty Unit :=
+def oracleRoundProof' : OracleProof oracleRound Unit OracleBundle.empty Unit :=
   oracleRoundProof.toOracleReduction
 
 end Interactive.Tests.Readable

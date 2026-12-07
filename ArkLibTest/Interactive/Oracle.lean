@@ -50,13 +50,12 @@ example : first.path = second.path := rfl
 example : toView tree first = toView tree second := rfl
 
 /-- The decision can name an evaluation query but receives no function payload. -/
-def queryDecision : OracleVerifier emptySpec0 tree Unit Nat emptyFamily
-    functions where
+def queryDecision : OracleVerifier tree Unit Nat emptyFamily functions where
   verify _ v := by
     rcases v with ⟨⟨⟩, ⟨⟩⟩
-    change OptionT (OracleComp (emptySpec0 + (pathBundle emptyFamily tree ⟨⟨⟩, ⟨⟩⟩).spec)) Nat
+    change OptionT (OracleComp (pathBundle emptyFamily tree ⟨⟨⟩, ⟨⟩⟩).spec) Nat
     exact do
-      let n : Nat ← pathLift emptySpec0 emptyFamily (protocol := tree) ⟨⟨⟩, ⟨⟩⟩ (.inl (3 : Nat))
+      let n : Nat ← pathLift emptyFamily (protocol := tree) ⟨⟨⟩, ⟨⟩⟩ (.inl (3 : Nat))
       pure n
   outputMap _ v :=
     { f := fun x _ => x.2.1
@@ -83,30 +82,16 @@ abbrev emptyBundle := pathBundle emptyFamily emptyTree ⟨⟩
 /-- The empty pair of input data and path oracle messages. -/
 def emptyData : emptyBundle.Data := (fun i => i.elim, ())
 
-/-- The prefix can return a statement obtained from an ambient query. -/
-def ambientPrefix : OracleVerifier (Unit →ₒ Bool) emptyTree Unit Bool
-    emptyFamily emptyFamily where
-  verify _ v := by
-    cases v
-    change OptionT (OracleComp ((Unit →ₒ Bool) + emptyBundle.spec)) Bool
-    exact do
-      let bit : Bool ← liftM (((Unit →ₒ Bool) + emptyBundle.spec).query (.inl ()))
-      pure bit
-  outputMap _ _ :=
-    { f := fun _ i => i.elim
-      impl := ⟨fun q => q.1.elim⟩
-      law := fun _ q => q.1.elim }
-
 /-- The suffix can lawfully expose its input statement as a constant oracle. -/
-def constantSuffix : OracleVerifier (Unit →ₒ Bool) emptyTree Bool Unit
-    emptyFamily functions where
+def constantSuffix : OracleVerifier emptyTree Bool Unit emptyFamily functions where
   verify _ _ := pure ()
   outputMap bit _ :=
     { f := fun _ _ _ => if bit then 1 else 0
       impl := ⟨fun _ => pure (if bit then (1 : Nat) else (0 : Nat))⟩
       law := fun _ _ => rfl }
 
-/-- With no bundle data or public moves, one output map cannot expose both ambient answers. -/
+/-- With no bundle data or public moves, one output map cannot expose the constant oracle for both
+input statements: the output map must read the statement. -/
 example (output : OracleMap emptyBundle functions) :
     ¬ ∀ bit, output.f emptyData ⟨⟩ 0 =
       ((constantSuffix.outputMap bit ⟨⟩).f emptyData) ⟨⟩ 0 := by

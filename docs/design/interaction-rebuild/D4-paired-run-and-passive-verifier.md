@@ -163,8 +163,9 @@ intermediate nodes, which removes the per-node access machinery (record D6).
   `LawfulCommMonad` (`TwoParty/Compose.lean:57`, used at line 780).
 - **An active verifier that may reject at any round.** Excluded by the no-early-rejection
   commitment; it would also need oracle access that grows during the run.
-- **Private-coin verifiers.** Out of scope; no ArkLib protocol uses one. The decision may still
-  use randomness through the ambient oracles.
+- **Private-coin verifiers.** Out of scope; no ArkLib protocol uses one. A plain verifier's
+  decision may still use randomness through its ambient oracles; oracle verifiers have no ambient
+  oracle ([implementation notes, entry 29](IMPLEMENTATION-NOTES.md#29-oracle-reductions-have-no-ambient-oracle)).
 
 ## Consequences
 

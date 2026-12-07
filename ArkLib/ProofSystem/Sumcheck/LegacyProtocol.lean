@@ -104,11 +104,11 @@ theorem run_honestProver {m : Type → Type} [Monad m] [LawfulMonad m]
         drawChallenges n draw :=
   run_foldRounds _ _ _ n _ draw
 
-/-- Simulating the ambient oracle leaves the honest prover unchanged. -/
-theorem simulate_honestProver {ι : Type} {ambient : OracleSpec ι} {m : Type → Type} [Monad m]
-    [LawfulMonad m] (impl : QueryImpl ambient m)
+/-- Simulating the prover's oracles `spec` leaves the honest prover unchanged. -/
+theorem simulate_honestProver {ι : Type} {spec : OracleSpec ι} {m : Type → Type} [Monad m]
+    [LawfulMonad m] (impl : QueryImpl spec m)
     (stmt : Spec.StatementRound R n 0) (oStmt : ∀ i, Spec.OracleStatement R n deg i) :
-    Generic.ProverStrategy.simulate impl (honestProver (m := OracleComp ambient) D stmt oStmt) =
+    Generic.ProverStrategy.simulate impl (honestProver (m := OracleComp spec) D stmt oStmt) =
       honestProver (m := m) D stmt oStmt :=
   simulate_foldRounds impl _ _ _ n _
 

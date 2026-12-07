@@ -10,8 +10,9 @@ public import ArkLib.Interactive.Security.ChallengeRun
 /-!
 # Cached challenges in classical experiments
 
-Each verifier makes its decision after the interaction. Its decision queries access only the
-world and, for an oracle verifier, the data supplied along the transcript's path.
+A plain verifier makes its decision after the interaction, and its decision queries access only
+the world. With a challenge cache that starts empty, the coin-aware run therefore has the same
+outcome distribution as with fresh challenge draws.
 -/
 
 @[expose] public section
@@ -39,27 +40,6 @@ theorem Verifier.freshChallengeQueries_runWithCoins {ν : Type}
   rintro ⟨tr, out, ⟨⟩⟩
   apply allQueriesSatisfy_bind
   · exact allQueriesSatisfy_simulateQ_nonChallenge _ _ verifierQuery_nonChallenge
-  intro verdict
-  exact allQueriesSatisfy_pure _ _
-
-/-- The oracle verifier's coin-aware run queries each challenge node at most once. -/
-theorem OracleVerifier.freshChallengeQueries_runWithCoins {ν : Type}
-    {verifierSpec : OracleSpec ν}
-    {protocol : OracleProtocol} {StmtIn : Type} {StmtOut : Type}
-    {inputOracles : OracleBundle} {outputOracles : OracleBundle}
-    {ProverOut : OracleTranscript protocol → Type}
-    (V : OracleVerifier verifierSpec protocol StmtIn StmtOut inputOracles outputOracles)
-      (stmt : StmtIn) (data : inputOracles.Data)
-    (p : OracleProverStrategy (unifSpec + ambient) protocol ProverOut)
-    (embedding : verifierSpec ⊂ₒ ambient := by
-      first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
-    FreshKeyQueries keySlot Set.univ (V.runWithCoins stmt data p embedding) := by
-  rw [OracleVerifier.runWithCoins_eq V stmt data p embedding]
-  apply (freshChallengeQueries_run p).bind_right
-  rintro ⟨tr, out, ⟨⟩⟩
-  apply allQueriesSatisfy_bind
-  · exact allQueriesSatisfy_simulateQ_nonChallenge _ _
-      (oracleVerifierQuery_nonChallenge _)
   intro verdict
   exact allQueriesSatisfy_pure _ _
 
@@ -104,55 +84,5 @@ theorem Verifier.classicalModel_cached_eq_fresh {ν : Type}
   funext stmt adv
   let : MeasurableSpace (Outcome plainRoles protocol ProverOut StmtOut) := ⊤
   exact V.evalDist_experiment_cached_eq_fresh world stmt adv embedding
-
-/-- For an oracle verifier's coin-aware run, an initially empty challenge cache gives the same
-outcome distribution as fresh uniform draws in the same world. -/
-theorem OracleVerifier.evalDist_experiment_cached_eq_fresh {ν : Type}
-    {verifierSpec : OracleSpec ν}
-    {protocol : OracleProtocol} {StmtIn : Type} {StmtOut : Type}
-    {inputOracles : OracleBundle} {outputOracles : OracleBundle}
-    {ProverOut : OracleTranscript protocol → Type}
-    [DecidableEq (ChallengeNode oracleRoles protocol)] [∀ c, SampleableType (challengeSpec
-      oracleRoles protocol
-      c)]
-    [MeasurableSpace (Outcome oracleRoles protocol ProverOut (OracleVerifier.Output StmtOut
-      outputOracles))]
-    (V : OracleVerifier verifierSpec protocol StmtIn StmtOut inputOracles outputOracles)
-      (world : StatefulOracle unifSpec ambient)
-    (stmt : StmtIn) (data : inputOracles.Data)
-    (p : OracleProverStrategy (unifSpec + ambient) protocol ProverOut)
-    (embedding : verifierSpec ⊂ₒ ambient := by
-      first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
-    𝒟[(world.prod (.cached _)).experiment (V.runWithCoins stmt data p embedding)] =
-      𝒟[(world.prod (.fresh _)).experiment (V.runWithCoins stmt data p embedding)] := by
-  rw [StatefulOracle.experiment_cached_eq_fresh world _ (V.freshChallengeQueries_runWithCoins
-    stmt data p embedding)]
-
-/-- An oracle verifier has the same classical model with an initially empty challenge cache
-as with fresh uniform challenge draws in the same world. -/
-theorem OracleVerifier.classicalModel_cached_eq_fresh {ν : Type}
-    {verifierSpec : OracleSpec ν}
-    {protocol : OracleProtocol} {StmtIn : Type} {StmtOut : Type}
-    {inputOracles : OracleBundle} {outputOracles : OracleBundle}
-    {ProverOut : OracleTranscript protocol → Type}
-    [DecidableEq (ChallengeNode oracleRoles protocol)] [∀ c, SampleableType (challengeSpec
-      oracleRoles protocol
-      c)]
-    (V : OracleVerifier verifierSpec protocol StmtIn StmtOut inputOracles outputOracles)
-      (world : StatefulOracle unifSpec ambient)
-    (embedding : verifierSpec ⊂ₒ ambient := by
-      first | exact OracleSpec.SubSpec.identity _ | infer_instance)
-    (lawful : @LawfulSubSpec _ _ verifierSpec ambient embedding := by
-      first | exact OracleSpec.SubSpec.identity_lawful _ | infer_instance)
-    (inj : Function.Injective embedding.onQuery := by
-      first | exact Function.injective_id | exact Sum.inl_injective | exact Sum.inr_injective) :
-    V.classicalModel (ProverOut := ProverOut) (world.prod (.cached _)) embedding lawful inj =
-      V.classicalModel (world.prod (.fresh _)) embedding lawful inj := by
-  unfold OracleVerifier.classicalModel
-  congr 1
-  funext stmt adv
-  let : MeasurableSpace (Outcome oracleRoles protocol ProverOut (OracleVerifier.Output StmtOut
-    outputOracles)) := ⊤
-  exact V.evalDist_experiment_cached_eq_fresh world stmt.1 stmt.2 adv embedding
 
 end Interactive

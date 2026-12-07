@@ -269,38 +269,37 @@ example : readState.validAcceptance stateImpl () ⟨⟩ {b | b = true} := by
 
 open Interactive.OracleTests
 
-def oracleProver : OracleProverStrategy (unifSpec + OracleSpec.emptySpec) tree (fun _ => Nat) :=
+def oracleProver : OracleProverStrategy unifSpec tree (fun _ => Nat) :=
   pure ⟨fun n => n + 5, pure 7⟩
 
-def oracleExtractor : Extractor.OracleStraightLine OracleSpec.emptySpec tree
+def oracleExtractor : Extractor.OracleStraightLine tree
     (Unit × emptyFamily.Data) Nat (fun _ => Nat) :=
-  fun _ _ out proveLog verifyLog => pure (out + proveLog.length + verifyLog.length)
+  fun _ _ out => pure out
 
 def oracleHandler :
-    QueryImpl (unifSpec + (OracleSpec.emptySpec + challengeSpec oracleRoles tree)) Id where
+    QueryImpl (unifSpec + challengeSpec oracleRoles tree) Id where
   toFun
   | .inl n => pure (0 : Fin (n + 1))
-  | .inr (.inl i) => i.elim
-  | .inr (.inr ⟨.inl _, h⟩) => nomatch h
-  | .inr (.inr ⟨.inr ⟨_, i⟩, _⟩) => i.elim
+  | .inr ⟨.inl _, h⟩ => nomatch h
+  | .inr ⟨.inr ⟨_, i⟩, _⟩ => i.elim
 
 run_cmd do
   let (obs, extracted) := simulateQ oracleHandler
     (queryDecision.extractionGame (fun obs _ _ => some obs.2.1) oracleExtractor
       ((), fun i => i.elim) oracleProver)
-  unless extracted == some 7 do throwError "oracle bundle queries polluted ambient logs"
+  unless extracted == some 7 do throwError "oracle extraction failed"
   match obs.2.2 with
-  | none => throwError "logged oracle decision rejected"
+  | none => throwError "oracle decision rejected"
   | some (n, data) =>
     unless n == 8 && data ⟨⟩ 3 == 8 do
-      throwError "logged oracle decision disagrees with the materialized input"
+      throwError "oracle decision disagrees with the materialized input"
 
--- The decision log records the message query before routing; its ambient part stays empty.
+-- The decision log records the message query.
 run_cmd do
   let z := simulateQ oracleHandler
     (queryDecision.runWithLog () (fun i => i.elim) oracleProver)
-  unless z.2.2.length == 1 && z.2.2.fst.isEmpty do
-    throwError "the decision log lost the message query or mixed it into the ambient log"
+  unless z.2.length == 1 do
+    throwError "the decision log lost the message query"
 
 abbrev coin : Protocol := .liftBind (.challenge Bool) (fun _ => .pure ⟨⟩)
 
@@ -972,7 +971,7 @@ run_cmd do
       ``Interactive.rbrKnowledgeSoundness, ``Interactive.Verifier.verdict_mem_support_run,
       ``Interactive.mem_support_extractionGame,
       ``Interactive.map_run_withLogging_addLift_fst,
-      ``Interactive.OracleVerifier.runWithLog_fst,
+      ``Interactive.OracleVerifier.map_fst_runWithLog,
       ``Interactive.classicalStraightLine_marginal,
       ``Interactive.classicalTranscriptOnly_marginal,
       ``Interactive.SecurityTests.coin_rbrSoundness,

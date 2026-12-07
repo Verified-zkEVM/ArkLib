@@ -293,7 +293,7 @@ every adversary with at most `Q` queries, the verifier accepts a related output 
 extraction returns no valid input witness with probability at most `(Q + rounds.length) * error`.
 -/
 theorem stateRestoration_knowledge_soundness [DecidableEq (Key (StmtIn × (∀ i, A i)) Salt rounds)]
-    (V : OracleVerifier []ₒ (protocol rounds) StmtIn StmtOut (.ofIndexed A Oᵢ) outputOracles)
+    (V : OracleVerifier (protocol rounds) StmtIn StmtOut (.ofIndexed A Oᵢ) outputOracles)
     (relOut : StmtIn × (∀ i, A i) → (tr : OracleTranscript (protocol rounds)) →
       StmtOut → W → Prop)
     (F : KnowledgeStateFunction oracleRoles (protocol rounds)
@@ -327,7 +327,7 @@ output oracles, computed from the same transcript. The probability of a valid ou
 valid extracted input witness is at most `(Q + rounds.length) * error`. -/
 theorem stateRestoration_oracle_knowledge_soundness
     [DecidableEq (Key (StmtIn × (∀ i, A i)) Salt rounds)]
-    (V : OracleVerifier []ₒ (protocol rounds) StmtIn StmtOut (.ofIndexed A Oᵢ) outputOracles)
+    (V : OracleVerifier (protocol rounds) StmtIn StmtOut (.ofIndexed A Oᵢ) outputOracles)
     (relOut : StmtIn × (∀ i, A i) → (tr : OracleTranscript (protocol rounds)) →
       OracleVerifier.Output StmtOut outputOracles → W → Prop)
     (F : KnowledgeStateFunction oracleRoles (protocol rounds)
@@ -362,7 +362,7 @@ The probability of a valid output without a valid extracted input witness is at 
 `(Q + rounds.length) * error`. -/
 theorem stateRestoration_knowledge_soundness_privateCoins
     [DecidableEq (Key (StmtIn × (∀ i, A i)) Salt rounds)]
-    (V : OracleVerifier []ₒ (protocol rounds) StmtIn StmtOut (.ofIndexed A Oᵢ) outputOracles)
+    (V : OracleVerifier (protocol rounds) StmtIn StmtOut (.ofIndexed A Oᵢ) outputOracles)
     (relOut : StmtIn × (∀ i, A i) → (tr : OracleTranscript (protocol rounds)) →
       StmtOut → W → Prop)
     (F : KnowledgeStateFunction oracleRoles (protocol rounds)
@@ -395,7 +395,7 @@ theorem stateRestoration_knowledge_soundness_privateCoins
 Coin failure contributes missing mass. -/
 theorem stateRestoration_oracle_knowledge_soundness_privateCoins
     [DecidableEq (Key (StmtIn × (∀ i, A i)) Salt rounds)]
-    (V : OracleVerifier []ₒ (protocol rounds) StmtIn StmtOut (.ofIndexed A Oᵢ) outputOracles)
+    (V : OracleVerifier (protocol rounds) StmtIn StmtOut (.ofIndexed A Oᵢ) outputOracles)
     (relOut : StmtIn × (∀ i, A i) → (tr : OracleTranscript (protocol rounds)) →
       OracleVerifier.Output StmtOut outputOracles → W → Prop)
     (F : KnowledgeStateFunction oracleRoles (protocol rounds)

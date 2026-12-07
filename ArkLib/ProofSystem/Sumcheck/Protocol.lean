@@ -208,13 +208,13 @@ theorem run_foldRounds {m : Type → Type} [Monad m] [LawfulMonad m] {Out : Type
     simp only [LawfulMonad.bind_pure_comp, Functor.map_map]
     rfl
 
-/-- Simulating the ambient oracle leaves a fold of pure rounds unchanged. -/
-theorem simulate_foldRounds {ι : Type} {ambient : OracleSpec ι} {m : Type → Type} [Monad m]
-    [LawfulMonad m] (impl : QueryImpl ambient m) {Out : Type}
+/-- Simulating the prover's oracles `spec` leaves a fold of pure rounds unchanged. -/
+theorem simulate_foldRounds {ι : Type} {spec : OracleSpec ι} {m : Type → Type} [Monad m]
+    [LawfulMonad m] (impl : QueryImpl spec m) {Out : Type}
     (msg : (k : ℕ) → State (k + 1) → M)
     (next : (k : ℕ) → State (k + 1) → M → R → State k) (finish : State 0 → Out) (k : ℕ)
     (st : State k) :
-    Generic.ProverStrategy.simulate impl (foldRounds (m := OracleComp ambient) (eval := eval)
+    Generic.ProverStrategy.simulate impl (foldRounds (m := OracleComp spec) (eval := eval)
         msg next finish k st) =
       foldRounds (m := m) msg next finish k st := by
   induction k with

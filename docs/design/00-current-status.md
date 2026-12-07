@@ -111,10 +111,10 @@ commutativity assumption). It must not restore the legacy unrestricted compositi
 | General conditioning/dynamic-programming facade | not needed so far | the interaction-layer state-restoration proofs use the cached `randomOracle`, `IsTotalQueryBound` and its cost-distribution lemmas directly; add a facade only for a client that needs it |
 | Error-bearing and cost-bearing reduction package | incomplete | `ReductionWithCost` handles cost; later clients still need explicit additive/substitution error transport |
 
-A core verdict is an `Option`: `none` is rejection. `OracleVerifier.verifyCatching` in
-`Interactive/Oracle/LoggedExecution.lean` keeps the label of a handler failure. The core keeps
-missing runtime mass separate from rejection. PolyFun supplies the failure-to-return mass observed by
-ArkLib.
+A core verdict is an `Option`: `none` is rejection. An oracle verifier queries only its input and
+message oracles, with no ambient oracle, so its decision is a pure `Option` value
+(`OracleVerifier.verifyWith`). The core keeps missing runtime mass separate from rejection.
+PolyFun supplies the failure-to-return mass observed by ArkLib.
 
 These gaps are integration boundaries, not permission to introduce ArkLib-private probability,
 trace, or cost semantics. The first client should either add the smallest upstream API or provide a
@@ -225,8 +225,8 @@ algorithms remain separate work.
 decision runs after the whole interaction: it is the prefix decision followed by the suffix
 decision on routed data. `OracleVerifier.run_append` in `Oracle/Routing.lean` splits a run of an
 appended oracle verifier against an arbitrary prover into the two interactions and the two
-decisions. The statement is an equality of open oracle programs, so the order of ambient and
-challenge queries is preserved exactly. `StageChain` composes a finite chain of passive oracle
+decisions. The statement is an equality of open oracle programs that preserves the order of
+prover and challenge queries exactly. `StageChain` composes a finite chain of passive oracle
 verifiers whose statement types and oracle bundles may change at every stage. `StageChain.Composed`
 bundles a chain with its compatibility evidence and the statement each stage accepts, and builds
 chains by `cons`, `lift`, `iterate` and `ofFinThen`. `Security/Composition/ChainCompleteness.lean`
@@ -248,13 +248,13 @@ The runtime results transport a bound on the resumed success to a persistent `St
 These bounds concern unconditioned successful-output mass; they need neither losslessness nor
 commuting effects.
 
-**Logged execution and cost.** `OracleVerifier.runWithLog` in `Security/Extractor.lean` records the
-prover's ambient queries and every query of the decision, and forgetting both logs gives
-`OracleVerifier.run` exactly. `Oracle/QueriesByMove.lean` records the queries of a run move by
-move, and `Oracle/QueriesByMoveLemmas.lean` proves that erasing the entries gives the aggregate logs.
-`OracleMap.withAmbient_worstCaseCost` in `Oracle/Cost.lean` transfers a weighted cost bound through
+**Logged execution and cost.** `OracleVerifier.runWithLog` in `Security/Extractor.lean` records
+every bundle query of the decision, and forgetting the decision log gives `OracleVerifier.run`.
+`Oracle/QueriesByMove.lean` records the queries of a run move by move, and
+`Oracle/QueriesByMoveLemmas.lean` proves that erasing the entries gives the aggregate log.
+`OracleMap.worstCaseCost_simulateQ` in `Oracle/Cost.lean` transfers a weighted cost bound through
 an oracle map with VCVio's `WorstCaseCostBound.simulateQ`. The full-log runner and the cost lemma
-keep some indices in `Type`; ArkLib accepts both restrictions as upstream limits, which the
+keep their indices in `Type`; ArkLib accepts both restrictions as upstream limits, which the
 [migration list](interaction-layer/migration-list.md#unresolved-rows-and-options) records.
 
 The deleted Sumcheck interaction layer applied the old composition theorem in

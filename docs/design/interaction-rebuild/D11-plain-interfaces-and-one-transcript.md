@@ -3,7 +3,9 @@
 **Status:** Proposed: awaiting maintainer approval.
 **Implemented by:** Interface reworks 2 (plain outputs), 3 (one-transcript verify), 4 (plain
 witnesses and prover outputs), 6 (oracle security through `toPlain`) and 9 (send-then); see the
-order of work in the [README](README.md#interface-rework).
+order of work in the [README](README.md#interface-rework). Oracle reductions drop the ambient
+oracle parameter in the follow-up recorded in
+[implementation notes, entry 29](IMPLEMENTATION-NOTES.md#29-oracle-reductions-have-no-ambient-oracle).
 
 Names are those on `main` since PR #1698 (`Transcript`, `OracleTranscript`, `ViewTranscript`,
 `ProverStrategy`, `Generic.*`). The one-transcript verifier forms are still in the `Readable`
@@ -20,9 +22,12 @@ depend on the shape path:
 ```lean
 -- intended, not existing (ArkLib/Interactive/Verifier.lean, Oracle/Verifier.lean)
 structure Verifier (ambient : OracleSpec ι) (protocol : Protocol) (StmtIn StmtOut : Type)
-structure OracleVerifier (ambient : OracleSpec ι) (protocol : OracleProtocol)
+structure OracleVerifier (protocol : OracleProtocol)
     (StmtIn StmtOut : Type) (inputOracles outputOracles : OracleBundle)
 ```
+
+`Verifier` keeps its `ambient` oracle spec, while `OracleVerifier` omits it
+([implementation notes, entry 29](IMPLEMENTATION-NOTES.md#29-oracle-reductions-have-no-ambient-oracle)).
 
 On `main` they are `StmtOut : Path protocol → Type` (`ArkLib/Interactive/Verifier.lean:53`) and
 `outputOracles : Path protocol → OracleBundle` (`ArkLib/Interactive/Oracle/Verifier.lean:103`).
@@ -58,9 +63,9 @@ The decision takes one transcript, and the second commit of rework 3 renames `de
 -- intended, not existing
 verify : StmtIn → Transcript protocol → OptionT (OracleComp ambient) StmtOut
 
--- oracle verifier
+-- oracle verifier (no ambient oracle; see implementation notes, entry 29)
 verify : StmtIn → (v : ViewTranscript protocol) →
-  OptionT (OracleComp (ambient + (pathBundle inputOracles protocol v.path).spec)) StmtOut
+  OptionT (OracleComp (pathBundle inputOracles protocol v.path).spec) StmtOut
 outputMap : StmtIn → (v : ViewTranscript protocol) →
   OracleMap (pathBundle inputOracles protocol v.path) outputOracles
 ```
@@ -92,7 +97,24 @@ structure Reduction (ambient : OracleSpec ι) (protocol : Protocol)
     (StmtIn WitIn StmtOut WitOut : Type) where
   prover : Prover ambient protocol StmtIn WitIn StmtOut WitOut
   verifier : Verifier ambient protocol StmtIn StmtOut
+
+-- oracle reductions have no ambient oracle (ArkLib/Interactive/Oracle/Reduction.lean)
+abbrev OracleProver (protocol : OracleProtocol)
+    (StmtIn : Type) (inputOracles : OracleBundle) (WitIn StmtOut : Type)
+    (outputOracles : OracleBundle) (WitOut : Type) :=
+  StmtIn → inputOracles.Data → WitIn →
+    OracleProverStrategy unifSpec protocol
+      (fun _ => OracleVerifier.Output StmtOut outputOracles × WitOut)
+
+structure OracleReduction (protocol : OracleProtocol)
+    (StmtIn : Type) (inputOracles : OracleBundle) (WitIn : Type)
+    (StmtOut : Type) (outputOracles : OracleBundle) (WitOut : Type) where
+  prover : OracleProver protocol StmtIn inputOracles WitIn StmtOut outputOracles WitOut
+  verifier : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles
 ```
+
+`OracleProver` and `OracleReduction` omit `ambient` and run the honest prover over `unifSpec`
+([implementation notes, entry 29](IMPLEMENTATION-NOTES.md#29-oracle-reductions-have-no-ambient-oracle)).
 
 On `main`, `WitIn : StmtIn → Type` and the prover output is a family over transcripts
 (`ArkLib/Interactive/Reduction.lean:56`). Since #1698 the name `Prover` is free for the function
@@ -130,7 +152,7 @@ arises. A variant that computes the header from the statement as well must retur
 with it, as `header : StmtIn → WitIn → (h : H) × BodyWit h`. A header function that returns only
 `h : H` gives no evidence that the witness has type `BodyWit h`.
 
-**Public-coin wrappers.** Most protocols use no ambient oracle. Wrappers named `pure*` fix
+**Public-coin wrappers.** Most plain protocols use no ambient oracle. Wrappers named `pure*` fix
 `ambient := []ₒ` and the world to VCVio's `StatefulOracle.empty`, and answer the challenges
 with `StatefulOracle.fresh` (`VCVio/OracleComp/StatefulOracle/Basic.lean`). The experiment's
 oracle is then `StatefulOracle.empty.prod (.fresh (challengeSpec …))`. They state
@@ -147,12 +169,21 @@ theorem toPlain_message : (message X rest).toPlain = .message X (fun x => (rest 
 theorem toPlain_oracle : (oracle X I rest).toPlain = .message X (fun _ => rest.toPlain)
 theorem toPlain_challenge : (challenge C rest).toPlain = .challenge C rest.toPlain
 
-def OracleVerifier.toPlain (V : OracleVerifier ambient protocol StmtIn StmtOut ins outs) :
-    Verifier ambient protocol.toPlain (StmtIn × ins.Data) (StmtOut × outs.Data)
+def OracleVerifier.toPlain (V : OracleVerifier protocol StmtIn StmtOut ins outs) :
+    Verifier []ₒ protocol.toPlain (StmtIn × ins.Data) (OracleVerifier.Output StmtOut outs)
+
+def OracleProtocol.routeChallenges (protocol : OracleProtocol) :
+    QueryImpl (([]ₒ : OracleSpec PEmpty.{1}) + challengeSpec plainRoles protocol.toPlain)
+      (OracleComp (challengeSpec oracleRoles protocol))
 ```
 
 An oracle message becomes a message whose continuation ignores its value. Hence `toPlain`
-respects the fixed premise that oracle messages never select shape. `OracleVerifier.toPlain`
+respects the fixed premise that oracle messages never select shape. Because `OracleVerifier` has
+no ambient oracle
+([implementation notes, entry 29](IMPLEMENTATION-NOTES.md#29-oracle-reductions-have-no-ambient-oracle)),
+`OracleVerifier.toPlain` produces a plain verifier over the empty ambient spec `[]ₒ`, and
+`OracleProtocol.routeChallenges` routes `[]ₒ + challengeSpec plainRoles protocol.toPlain` into the
+oracle protocol's challenge spec by erasing each plain challenge node. `OracleVerifier.toPlain`
 answers the oracle queries of `verify` from the input data and the message values, with
 `simulateQ` and `OracleBundle.answer`, and computes the output data with `(V.outputMap stmt v).f`
 (`OracleMap.f`, `ArkLib/Relation/OracleBundle.lean:134`). Two equivalences are targets of rework
@@ -189,9 +220,10 @@ defined as the plain notions of `V.toPlain`, with round-by-round errors pulled b
 `ArkLib/OracleReduction/Security/SpecialSoundness.lean:135`). Oracle completeness on `main`
 already takes inputs as pairs `(x, d)` of a statement and input oracle data
 (`OracleReduction.completeness`, `ArkLib/Interactive/Security/Completeness.lean`). Rework 6
-proves an `_iff` lemma against each current oracle statement before deleting it. This removes the
-parallel families `OracleVerifier.soundnessUsing` and `validAcceptance*`
-(`ArkLib/Interactive/Security/Soundness.lean`).
+proved an `_iff` lemma against each ambient-oracle statement, and the no-ambient refactor then
+removed the parallel families `OracleVerifier.soundnessUsing`, `soundnessWith`,
+`validAcceptanceUsing`, and `validAcceptanceWith`, leaving `OracleVerifier.validAcceptance`
+deterministic (`ArkLib/Interactive/Security/Soundness.lean`, `Oracle/Accepts.lean`).
 
 Because `toPlain` gives the verifier the data, these notions see relations on data (record D10). It
 does not cover three things, which keep oracle-specific statements: query complexity (how many
@@ -254,7 +286,7 @@ equivalence. The legacy layer has used this route for special soundness.
   type.
 - **Keep both the path-and-view form and the one-transcript form.** This is the state on `main`.
   The conversion between them is where the casts sit today.
-- **Oracle notions stated directly** (today's `OracleVerifier.soundnessUsing` family). Each notion
+- **Oracle notions stated directly** (formerly the `OracleVerifier.soundnessUsing` family). Each notion
   and each composition theorem exists twice.
 
 ## Consequences

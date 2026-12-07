@@ -34,8 +34,9 @@ For a proof with `ε = 0` this is the book's definition. The legacy layer also d
 * **One run.** `Reduction.runOutcome` gives the honest prover private coins and returns an
   `Outcome` with the transcript, the prover's output and the verdict. The verdict `none` records
   rejection.
-* **The probability.** The oracle answers ambient and challenge queries in the same state.
-  For independent uniform challenges, use `world.prod (.fresh _)`. The distribution of the run
+* **The probability.** The oracle answers ambient and challenge queries in the same state. An
+  oracle reduction has no ambient oracle, so its oracle answers only challenge queries. For
+  independent uniform challenges, use `world.prod (.fresh _)`. The distribution of the run
   is `𝒟[oracle.experiment program]`. A failed run contributes no mass to the completeness event.
 * **The event.** `OutputJudgement.honest` for `OutputJudgement.ofPair`: the verdict is
   `some x'`, the prover outputs `(x', w')`, and `(x', w') ∈ outputRelation`.
@@ -169,12 +170,15 @@ abbrev Reduction.completeness {ι : Type} {ambient : OracleSpec ι} {protocol : 
   `inputOracles`. The input relation `inputRelation` judges the pair with the witness.
 * An output claim is an `OracleVerifier.Output StmtOut outputOracles`: the output statement
   together with the output oracle data. The output relation `outputRelation` judges that claim
-  with the prover's output witness. -/
-abbrev OracleReduction.completeness {ι : Type} {ambient : OracleSpec ι}
+  with the prover's output witness.
+
+The honest prover's steps query only its private coins `unifSpec`, so `oracle` answers only the
+challenge queries. -/
+abbrev OracleReduction.completeness
     {protocol : OracleProtocol} {StmtIn : Type} {inputOracles : OracleBundle} {WitIn : Type}
     {StmtOut : Type} {outputOracles : OracleBundle} {WitOut : Type}
-    (R : OracleReduction ambient protocol StmtIn inputOracles WitIn StmtOut outputOracles WitOut)
-    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles protocol))
+    (R : OracleReduction protocol StmtIn inputOracles WitIn StmtOut outputOracles WitOut)
+    (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles protocol))
     (inputRelation : Set ((StmtIn × inputOracles.Data) × WitIn))
     (outputRelation : Set (OracleVerifier.Output StmtOut outputOracles × WitOut))
     (ε : ℝ≥0∞) : Prop :=
@@ -195,11 +199,11 @@ theorem Reduction.completeness_mono {ι : Type} {ambient : OracleSpec ι} {proto
   fun stmt wit hrel => (tsub_le_tsub_left hε 1).trans (h stmt wit hrel)
 
 /-- `OracleReduction.completeness` with error `ε` implies it with any larger error. -/
-theorem OracleReduction.completeness_mono {ι : Type} {ambient : OracleSpec ι}
+theorem OracleReduction.completeness_mono
     {protocol : OracleProtocol} {StmtIn : Type} {inputOracles : OracleBundle} {WitIn : Type}
     {StmtOut : Type} {outputOracles : OracleBundle} {WitOut : Type}
-    {R : OracleReduction ambient protocol StmtIn inputOracles WitIn StmtOut outputOracles WitOut}
-    {oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles protocol)}
+    {R : OracleReduction protocol StmtIn inputOracles WitIn StmtOut outputOracles WitOut}
+    {oracle : StatefulOracle unifSpec (challengeSpec oracleRoles protocol)}
     {inputRelation : Set ((StmtIn × inputOracles.Data) × WitIn)}
     {outputRelation : Set (OracleVerifier.Output StmtOut outputOracles × WitOut)}
     {ε ε' : ℝ≥0∞} (h : R.completeness oracle inputRelation outputRelation ε) (hε : ε ≤ ε') :

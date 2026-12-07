@@ -18,17 +18,15 @@ an oracle payload with its legacy query interface. This file embeds its two part
 * The oracle verifier's sampler draws legacy challenges, as for plain verifiers.
 * The decision reads the challenges off the verifier's view and runs legacy `verify`. Its
   queries to input statement oracles and to prover messages become queries to the oracle family
-  of the completed path.
+  of the completed path. An oracle verifier of the interaction layer has no shared oracles, so
+  `embedOracleVerifier` takes a legacy verifier over the empty spec `[]ₒ`.
 * The output map has the legacy materialization as its data map `f`. Its query implementation is
   legacy `simulateOutputQuery`, which covers both legacy output representations. Its agreement
   equation is legacy `simulateOutputQuery_eq`.
 
-The output query implementation of the interaction layer cannot query the shared oracles. Legacy
-`simulateOutputQuery` is typed with access to them, but its agreement equation shows that no
-reachable query uses them. `dropAmbient` removes those queries by answering them with a default
-value, so the embedding assumes inhabited answer types of the shared oracles. A security statement
-comes with an interpreter of the shared oracles, and `supportedAnswer` reads an answer off that
-interpreter, so such statements need no separate inhabitance assumption.
+Legacy `simulateOutputQuery` of a verifier over `[]ₒ` is typed with access to the empty spec,
+which has no queries. `dropAmbient` removes that summand, so the output query implementation of
+the interaction layer queries only the input and path oracles.
 -/
 
 @[expose] public section
@@ -36,65 +34,71 @@ interpreter, so such statements need no separate inhabitance assumption.
 namespace Interactive.Legacy
 open PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec ProtocolSpec
 
-/-! ### Removing unreachable ambient queries -/
+/-! ### Removing the empty shared-oracle spec -/
 
 section DropAmbient
 
-variable {ι κ : Type} {oSpec : OracleSpec ι} {spec : OracleSpec κ}
+variable {κ : Type} {spec : OracleSpec κ}
 
-/-- Answer each shared-oracle query with a default value, and keep the other queries. -/
-def dropAmbient [∀ t, Inhabited (oSpec.Range t)] :
-    QueryImpl (oSpec + spec) (OracleComp spec) :=
-  QueryImpl.add ⟨fun _ => pure default⟩ (QueryImpl.id' spec)
+/-- Answer the queries of a program over `[]ₒ + spec`, all of which are queries of `spec`. -/
+def dropAmbient : QueryImpl (emptySpec0 + spec) (OracleComp spec) :=
+  QueryImpl.add ⟨fun t => PEmpty.elim t⟩ (QueryImpl.id' spec)
 
-/-- If a computation simulates to `pure x` while its shared-oracle queries are passed through,
-then it reaches no shared-oracle query, and dropping those queries leaves the value `x`. -/
-theorem simulateQ_dropAmbient_of_eq_pure [∀ t, Inhabited (oSpec.Range t)]
-    (g : QueryImpl spec Id) {α : Type} (oa : OracleComp (oSpec + spec) α) (x : α)
-    (h : simulateQ (QueryImpl.addLift (QueryImpl.id oSpec) g :
-      QueryImpl (oSpec + spec) (OracleComp oSpec)) oa = pure x) :
+/-- If a computation simulates to `pure x` while its `[]ₒ` summand is passed through, then
+removing that summand leaves the value `x`. -/
+theorem simulateQ_dropAmbient_of_eq_pure (g : QueryImpl spec Id) {α : Type}
+    (oa : OracleComp (emptySpec0 + spec) α) (x : α)
+    (h : simulateQ (QueryImpl.addLift (QueryImpl.id emptySpec0) g :
+      QueryImpl (emptySpec0 + spec) (OracleComp emptySpec0)) oa = pure x) :
     simulateQ g (simulateQ dropAmbient oa) = x := by
-  let fallback : QueryImpl oSpec Id := ⟨fun _ => default⟩
+  let fallback : QueryImpl emptySpec0 Id := ⟨fun t => PEmpty.elim t⟩
   have routed : QueryImpl.compose g dropAmbient =
-      QueryImpl.compose fallback (QueryImpl.addLift (QueryImpl.id oSpec) g) := by
+      QueryImpl.compose fallback (QueryImpl.addLift (QueryImpl.id emptySpec0) g) := by
     ext t : 1
-    cases t <;>
-      simp [QueryImpl.compose, dropAmbient, QueryImpl.addLift_def, QueryImpl.add, fallback] <;> rfl
+    rcases t with t | t
+    · exact PEmpty.elim t
+    · simp [QueryImpl.compose, dropAmbient, QueryImpl.addLift_def, QueryImpl.add, fallback]
+      rfl
   rw [← QueryImpl.simulateQ_compose, routed, QueryImpl.simulateQ_compose, h]
   rfl
 
+/-- The empty spec `[]ₒ` has no queries, so every answer type is vacuously inhabited. -/
+instance emptySpec_range_inhabited (t : emptySpec0.Domain) : Inhabited (emptySpec0.Range t) :=
+  PEmpty.elim t
+
+/-- The value of a program over the empty spec `[]ₒ`, which makes no query. -/
+abbrev emptyValue {α : Type} (oa : OracleComp emptySpec0 α) : α :=
+  simulateQ (QueryImpl.empty : QueryImpl emptySpec0 Id) oa
+
+/-- A program over the empty spec `[]ₒ` returns its value. -/
+theorem eq_pure_emptyValue {α : Type} (oa : OracleComp emptySpec0 α) :
+    oa = pure (emptyValue oa) := by
+  induction oa using OracleComp.inductionOn with
+  | pure a => rfl
+  | query_bind t _ _ => exact PEmpty.elim t
+
+/-- Every implementation of the empty spec `[]ₒ` runs a program as its value. -/
+theorem simulateQ_emptySpec0 {m : Type → Type} [Monad m] [LawfulMonad m]
+    (impl : QueryImpl emptySpec0 m) {α : Type} (oa : OracleComp emptySpec0 α) :
+    simulateQ impl oa = pure (emptyValue oa) := by
+  conv_lhs => rw [eq_pure_emptyValue oa]
+  exact simulateQ_pure _ _
+
+/-- Lifting a program over the empty spec `[]ₒ` into any spec returns its value. -/
+theorem liftComp_emptySpec0 {κ : Type} (spec : OracleSpec.{0, 0} κ)
+    [MonadLiftT (OracleQuery emptySpec0) (OracleQuery spec)] {α : Type}
+    (oa : OracleComp emptySpec0 α) :
+    liftComp oa spec = pure (emptyValue oa) := by
+  rw [liftComp_def]
+  exact simulateQ_emptySpec0 (m := OracleComp spec) _ oa
+
+/-- The value of a mapped program over the empty spec `[]ₒ` is the mapped value. -/
+theorem emptyValue_map {α β : Type} (f : α → β) (oa : OracleComp emptySpec0 α) :
+    emptyValue (f <$> oa) = f (emptyValue oa) := by
+  simp only [emptyValue, simulateQ_map]
+  rfl
+
 end DropAmbient
-
-/-! ### Answers given by an interpreter -/
-
-section SupportedAnswer
-
-variable {ι σ : Type} {oSpec : OracleSpec ι}
-
-/-- An interpreter of the shared oracles answers every query: run `impl` from a supported initial
-state of `init` and take a supported answer. -/
-theorem exists_supportedAnswer (init : ProbComp σ) (impl : QueryImpl oSpec (StateT σ ProbComp))
-    (t : oSpec.Domain) :
-    ∃ a : oSpec.Range t, ∃ st ∈ support init, ∃ st', (a, st') ∈ support ((impl t).run st) := by
-  obtain ⟨st, hst⟩ := OracleComp.support_nonempty init
-  obtain ⟨⟨a, st'⟩, ha⟩ := OracleComp.support_nonempty ((impl t).run st)
-  exact ⟨a, st, hst, st', ha⟩
-
-/-- An answer to each shared-oracle query that the interpreter `impl` gives from a supported
-initial state of `init`. It inhabits the answer types that `dropAmbient` needs. A security
-statement about an interpreter therefore needs no separate inhabitance assumption. -/
-noncomputable def supportedAnswer (init : ProbComp σ) (impl : QueryImpl oSpec (StateT σ ProbComp))
-    (t : oSpec.Domain) : oSpec.Range t :=
-  Classical.choose (exists_supportedAnswer init impl t)
-
-/-- The chosen answer is given by `impl` from a supported initial state of `init`. -/
-theorem supportedAnswer_mem (init : ProbComp σ) (impl : QueryImpl oSpec (StateT σ ProbComp))
-    (t : oSpec.Domain) :
-    ∃ st ∈ support init, ∃ st',
-      (supportedAnswer init impl t, st') ∈ support ((impl t).run st) :=
-  Classical.choose_spec (exists_supportedAnswer init impl t)
-
-end SupportedAnswer
 
 variable {n : ℕ} {pSpec : ProtocolSpec n} [Oₘ : ∀ i, OracleInterface (pSpec.Message i)]
 
@@ -333,22 +337,18 @@ theorem simulateQ_pathBundleImpl_eq (path : Path (oracleProtocol pSpec))
       (impl := (oracleMessageBundle _ path).answer r.2)
       (fun _ => rfl) _).trans (simulateQ_queryMsg_eq 0 n _ path _ q.1 _ q.2)
 
-/-- Route all legacy decision queries, passing shared-oracle queries through. -/
+/-- Route all legacy decision queries. The empty shared-oracle spec `[]ₒ` has no queries, and
+the input-statement and message queries go to the oracle bundle of the path. -/
 def decisionImpl (path' : Path (oracleProtocol pSpec)) :
-    QueryImpl (oSpec + ([OStmtIn]ₒ + [pSpec.Message]ₒ))
-      (OracleComp (oSpec + (pathBundle (family OStmtIn) (oracleProtocol pSpec) path').spec)) :=
-  QueryImpl.add
-    (QueryImpl.id' (oSpec +
-      (pathBundle (family OStmtIn) (oracleProtocol pSpec) path').spec)).restrictLeft
-    ⟨fun q => simulateQ (QueryImpl.id' (oSpec +
-      (pathBundle (family OStmtIn) (oracleProtocol pSpec) path').spec)).restrictRight
-      (pathBundleImpl path' q)⟩
+    QueryImpl (emptySpec0 + ([OStmtIn]ₒ + [pSpec.Message]ₒ))
+      (OracleComp (pathBundle (family OStmtIn) (oracleProtocol pSpec) path').spec) :=
+  QueryImpl.add ⟨fun q => PEmpty.elim q⟩ (pathBundleImpl path')
 
 /-- The output map of a legacy output-oracle simulation, for the challenges of a run. Its data
 map is the legacy materialization on the input data and the path's messages, and its queries
 follow legacy `simulateOutputQuery`, routed to the input and path oracles. -/
-def _root_.Interactive.OracleMap.ofLegacySimulation [∀ t, Inhabited (oSpec.Range t)]
-    (S : OracleOutputSimulation oSpec OStmtIn OStmtOut pSpec)
+def _root_.Interactive.OracleMap.ofLegacySimulation
+    (S : OracleOutputSimulation emptySpec0 OStmtIn OStmtOut pSpec)
     (challenges : pSpec.Challenges) (path' : Path (oracleProtocol pSpec)) :
     OracleMap (pathBundle (family OStmtIn) (oracleProtocol pSpec) path')
       (family OStmtOut) where
@@ -363,14 +363,14 @@ def _root_.Interactive.OracleMap.ofLegacySimulation [∀ t, Inhabited (oSpec.Ran
 /-- **Agreement with the legacy simulation.** The answer to a query of the output map from
 realized input and path data is the answer of legacy `simulateOutputQuery` under `simOracle2` on
 the input data and the path's messages. -/
-theorem simulateQ_ofLegacySimulation_impl [∀ t, Inhabited (oSpec.Range t)]
-    (S : OracleOutputSimulation oSpec OStmtIn OStmtOut pSpec)
+theorem simulateQ_ofLegacySimulation_impl
+    (S : OracleOutputSimulation emptySpec0 OStmtIn OStmtOut pSpec)
     (challenges : pSpec.Challenges) (path : Path (oracleProtocol pSpec))
     (r : (pathBundle (family OStmtIn) (oracleProtocol pSpec) path).Data)
     (q : [OStmtOut]ₒ.Domain) :
     (pure (simulateQ ((pathBundle (family OStmtIn) (oracleProtocol pSpec) path).answer r)
-        ((OracleMap.ofLegacySimulation S challenges path).impl q)) : OracleComp oSpec _) =
-      simulateQ (OracleInterface.simOracle2 (T₁ := OStmtIn) (T₂ := pSpec.Message) oSpec
+        ((OracleMap.ofLegacySimulation S challenges path).impl q)) : OracleComp emptySpec0 _) =
+      simulateQ (OracleInterface.simOracle2 (T₁ := OStmtIn) (T₂ := pSpec.Message) emptySpec0
         r.1 (pathMessages path r.2))
         (S.simulateOutputQuery challenges q) := by
   rw [(OracleMap.ofLegacySimulation S challenges path).law]
@@ -378,19 +378,19 @@ theorem simulateQ_ofLegacySimulation_impl [∀ t, Inhabited (oSpec.Range t)]
 
 /-- The output map of a legacy oracle verifier, for the challenges of a run: the output map of
 its output-oracle semantics read as a simulation. -/
-def legacyOutputMap [∀ t, Inhabited (oSpec.Range t)]
-    (V : _root_.OracleVerifier oSpec StmtIn OStmtIn StmtOut OStmtOut pSpec)
+def legacyOutputMap
+    (V : _root_.OracleVerifier emptySpec0 StmtIn OStmtIn StmtOut OStmtOut pSpec)
     (challenges : pSpec.Challenges) (path : Path (oracleProtocol pSpec)) :
     OracleMap (pathBundle (family OStmtIn) (oracleProtocol pSpec) path)
       (family OStmtOut) :=
   OracleMap.ofLegacySimulation ⟨V.materializeOutput, V.simulateOutputQuery,
     V.simulateOutputQuery_eq⟩ challenges path
 
-/-- The embedded oracle verifier. It decides by running legacy `verify` on the challenges of its
-view, and outputs the legacy output oracles. -/
-def embedOracleVerifier [∀ t, Inhabited (oSpec.Range t)]
-    (V : _root_.OracleVerifier oSpec StmtIn OStmtIn StmtOut OStmtOut pSpec) :
-    Interactive.OracleVerifier oSpec (oracleProtocol pSpec) StmtIn StmtOut
+/-- The embedded oracle verifier of a legacy oracle verifier with no shared oracles. It decides by
+running legacy `verify` on the challenges of its view, and outputs the legacy output oracles. -/
+def embedOracleVerifier
+    (V : _root_.OracleVerifier emptySpec0 StmtIn OStmtIn StmtOut OStmtOut pSpec) :
+    Interactive.OracleVerifier (oracleProtocol pSpec) StmtIn StmtOut
       (family OStmtIn) (family OStmtOut) where
   verify stmt view :=
     OptionT.mk (simulateQ (decisionImpl view.path) (V.verify stmt (viewChallenges view)).run)

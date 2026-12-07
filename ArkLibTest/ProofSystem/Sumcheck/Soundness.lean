@@ -36,7 +36,7 @@ def accepted {R : Type} [CommSemiring R] {deg n : ℕ} {d : ℕ} (D : Fin d ↪ 
 section Rejection
 
 variable {R : Type} [CommSemiring R] [DecidableEq R] [SampleableType R] {deg : ℕ} {d : ℕ}
-  (D : Fin d ↪ R) {ι : Type} (amb : OracleSpec ι) (world : StatefulOracle unifSpec amb)
+  (D : Fin d ↪ R)
 
 omit [SampleableType R] in
 /-- A committed message whose sum over the domain misses the target is rejected with probability
@@ -47,15 +47,15 @@ theorem rejection_one {Out : Type}
     (stmt : Spec.StatementRound R 1 0) (oStmt : ∀ i, Spec.OracleStatement R 1 deg i)
     (h : ∑ x ∈ Finset.univ.map D, q.val.eval x ≠ stmt.target) :
     letI : MeasurableSpace (Outcome1 (R := R) (deg := deg) Out) := ⊤
-    𝒟[(world.prod (.ofStateless ch)).experiment
-      (liftComp ((verifier R deg 1 D amb).run stmt oStmt
-        (oneRound amb q finish c₀)) _)] {obs | obs.2.2 = none} = 1 := by
+    𝒟[(StatefulOracle.ofStateless ch).experiment
+      ((verifier R deg 1 D).run stmt oStmt
+        (oneRound unifSpec q finish c₀))] {obs | obs.2.2 = none} = 1 := by
   let : MeasurableSpace R := ⊤
   rw [outcome_oneRound]
-  have hall : outcome1 amb D q finish stmt oStmt ⁻¹' {obs | obs.2.2 = none} = Set.univ := by
+  have hall : outcome1 D q finish stmt oStmt ⁻¹' {obs | obs.2.2 = none} = Set.univ := by
     refine Set.eq_univ_of_forall fun c => ?_
     change Option.map _ _ = none
-    rw [verdict_fail amb D stmt q c h]
+    rw [verdict_fail D stmt q c h]
     rfl
   erw [hall]
   exact OracleComp.evalDist_apply_univ_eq_one _
@@ -69,29 +69,25 @@ end Rejection
 section Universal
 
 variable {R : Type} [Field R] [Fintype R] [DecidableEq R] [SampleableType R] {deg : ℕ} {d : ℕ}
-  (D : Fin d ↪ R) {ι : Type} (amb : OracleSpec ι) {σ : Type}
-  (init : ProbComp σ) (impl : QueryImpl amb (StateT σ ProbComp))
+  (D : Fin d ↪ R)
 
 /-- Against every prover, a false one-round claim is accepted into the final language with
 probability at most `deg / |R|`. -/
 theorem oneRound_soundness {Out : OracleTranscript (protocol R deg 1) → Type}
-    (P : OracleProverStrategy amb (protocol R deg 1) Out)
+    (P : OracleProverStrategy unifSpec (protocol R deg 1) Out)
     (stmt : Spec.StatementRound R 1 0) (oStmt : ∀ i, Spec.OracleStatement R 1 deg i)
     (hfalse : (stmt, oStmt) ∉ (Spec.relationRound R 1 deg D 0).language) :
     letI : MeasurableSpace (Outcome oracleRoles (protocol R deg 1) Out
       (Spec.StatementRound R 1 (Fin.last 1) × (∀ i, Spec.OracleStatement R 1 deg i))) := ⊤
-    𝒟[((StatefulOracle.mk _ init impl).prod
-      (@StatefulOracle.fresh _ _ (challengeSampleable R deg 1))).experiment
-        (liftComp ((verifier R deg 1 D amb).run stmt oStmt P) _)] (accepted D) ≤
+    𝒟[(@StatefulOracle.fresh _ _ (challengeSampleable R deg 1)).experiment
+        ((verifier R deg 1 D).run stmt oStmt P)] (accepted D) ≤
       (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞) := by
   let : MeasurableSpace (Outcome oracleRoles (protocol R deg 1) Out
       (Spec.StatementRound R 1 (Fin.last 1) × (∀ i, Spec.OracleStatement R 1 deg i))) := ⊤
   let : MeasurableSpace (Spec.StatementRound R 1 0 × ∀ i, Spec.OracleStatement R 1 deg i) := ⊤
-  have hs := verifier_soundness_rounds_of_legacy R deg 1 D amb ⟨_, init, impl⟩ Out
+  have hs := verifier_soundness_rounds_of_legacy R deg 1 D Out
   rw [Interactive.OracleVerifier.classicalModel, AdversaryModel.soundness_ofFamily_iff] at hs
-  have h := hs (stmt, oStmt) hfalse
-    (P.simulate (QueryImpl.ofLift amb (OracleComp (unifSpec + amb))))
-  rw [OracleVerifier.runWithCoins_liftProver] at h
+  have h := hs (stmt, oStmt) hfalse P
   rw [Nat.cast_one, one_mul] at h
   exact h
 
@@ -100,31 +96,29 @@ theorem committed_soundness {Out : Type} (q : R⦃≤ deg⦄[X]) (finish : R →
     (stmt : Spec.StatementRound R 1 0) (oStmt : ∀ i, Spec.OracleStatement R 1 deg i)
     (hfalse : (stmt, oStmt) ∉ (Spec.relationRound R 1 deg D 0).language) :
     letI : MeasurableSpace (Outcome1 (R := R) (deg := deg) Out) := ⊤
-    𝒟[((StatefulOracle.mk _ init impl).prod
-      (@StatefulOracle.fresh _ _ (challengeSampleable R deg 1))).experiment
-        (liftComp ((verifier R deg 1 D amb).run stmt oStmt (oneRound amb q finish c₀)) _)]
+    𝒟[(@StatefulOracle.fresh _ _ (challengeSampleable R deg 1)).experiment
+        ((verifier R deg 1 D).run stmt oStmt (oneRound unifSpec q finish c₀))]
       (accepted D) ≤
       (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞) :=
-  oneRound_soundness D amb init impl _ stmt oStmt hfalse
+  oneRound_soundness D _ stmt oStmt hfalse
 
-/-- The prover that obtains its message from an ambient computation and commits to it. -/
-def randomCommitted {Out : Type} (commit : OracleComp amb (R⦃≤ deg⦄[X])) (finish : R → Out)
-    (c₀ : R) : OracleProverStrategy amb (protocol R deg 1) (fun _ => Out) :=
-  show OracleComp amb _ from commit >>= fun q => oneRound amb q finish c₀
+/-- The prover that draws its message with private coins and commits to it. -/
+def randomCommitted {Out : Type} (commit : ProbComp (R⦃≤ deg⦄[X])) (finish : R → Out)
+    (c₀ : R) : OracleProverStrategy unifSpec (protocol R deg 1) (fun _ => Out) :=
+  show ProbComp _ from commit >>= fun q => oneRound unifSpec q finish c₀
 
-/-- A message committed by an arbitrary ambient computation, sampled before the round, obeys
-the same bound. -/
-theorem randomCommitment_soundness {Out : Type} (commit : OracleComp amb (R⦃≤ deg⦄[X]))
+/-- A message drawn by an arbitrary probabilistic computation before the round obeys the same
+bound. -/
+theorem randomCommitment_soundness {Out : Type} (commit : ProbComp (R⦃≤ deg⦄[X]))
     (finish : R → Out) (c₀ : R)
     (stmt : Spec.StatementRound R 1 0) (oStmt : ∀ i, Spec.OracleStatement R 1 deg i)
     (hfalse : (stmt, oStmt) ∉ (Spec.relationRound R 1 deg D 0).language) :
     letI : MeasurableSpace (Outcome1 (R := R) (deg := deg) Out) := ⊤
-    𝒟[((StatefulOracle.mk _ init impl).prod
-      (@StatefulOracle.fresh _ _ (challengeSampleable R deg 1))).experiment
-        (liftComp ((verifier R deg 1 D amb).run stmt oStmt
-          (randomCommitted amb commit finish c₀)) _)] (accepted D) ≤
+    𝒟[(@StatefulOracle.fresh _ _ (challengeSampleable R deg 1)).experiment
+        ((verifier R deg 1 D).run stmt oStmt
+          (randomCommitted commit finish c₀))] (accepted D) ≤
       (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞) :=
-  oneRound_soundness D amb init impl _ stmt oStmt hfalse
+  oneRound_soundness D _ stmt oStmt hfalse
 
 end Universal
 
@@ -165,14 +159,12 @@ theorem claim_false :
 
 /-- The committed cheating message on the false claim is accepted into the final language with
 probability at most `1/17`. -/
-example {σ Out : Type} (init : ProbComp σ) (impl : QueryImpl ambient (StateT σ ProbComp))
-    (finish : K → Out) (c₀ : K) :
+example {Out : Type} (finish : K → Out) (c₀ : K) :
     letI : MeasurableSpace (Outcome1 (R := K) (deg := 1) Out) := ⊤
-    𝒟[((StatefulOracle.mk _ init impl).prod
-      (@StatefulOracle.fresh _ _ (challengeSampleable K 1 1))).experiment
-        (liftComp ((verifier K 1 1 D₀₁₇ ambient).run ⟨1, Fin.elim0⟩ (fun _ => polyXK)
-          (oneRound ambient cheating finish c₀)) _)] (accepted D₀₁₇) ≤ 1 / 17 := by
-  refine (committed_soundness D₀₁₇ ambient init impl cheating finish c₀ _ _ claim_false).trans ?_
+    𝒟[(@StatefulOracle.fresh _ _ (challengeSampleable K 1 1)).experiment
+        ((verifier K 1 1 D₀₁₇).run ⟨1, Fin.elim0⟩ (fun _ => polyXK)
+          (oneRound unifSpec cheating finish c₀))] (accepted D₀₁₇) ≤ 1 / 17 := by
+  refine (committed_soundness D₀₁₇ cheating finish c₀ _ _ claim_false).trans ?_
   rw [ZMod.card]
   norm_num
 
@@ -194,34 +186,30 @@ def msgZero (deg : ℕ) : F⦃≤ deg⦄[X] := ⟨0, Polynomial.mem_degreeLE.mpr
 
 /-- A failed sum check rejects with probability one: the zero message on the false claim that
 the zero polynomial sums to one over `{0, 1}`. -/
-theorem rejection_probability {σ : Type} (init : ProbComp σ)
-    (impl : QueryImpl ambient (StateT σ ProbComp)) :
+theorem rejection_probability :
     letI : MeasurableSpace (Outcome1 (R := F) (deg := 1) Out) := ⊤
-    𝒟[((StatefulOracle.mk _ init impl).prod
-      (@StatefulOracle.fresh _ _ (challengeSampleable F 1 1))).experiment
-        (liftComp ((verifier F 1 1 D₂ ambient).run (claim 1) (fun _ => poly0 1)
-          (oneRound ambient (msgZero 1) finish c₀)) _)] {obs | obs.2.2 = none} = 1 :=
-  rejection_one D₂ ambient ⟨_, init, impl⟩ (@challengeQueryImpl _ oracleRoles (protocol F 1 1)
-    (challengeSampleable F 1 1)) (msgZero 1)
-    finish c₀ (claim 1) (fun _ => poly0 1) (by
+    𝒟[(@StatefulOracle.fresh _ _ (challengeSampleable F 1 1)).experiment
+        ((verifier F 1 1 D₂).run (claim 1) (fun _ => poly0 1)
+          (oneRound unifSpec (msgZero 1) finish c₀))] {obs | obs.2.2 = none} = 1 := by
+  rw [StatefulOracle.fresh]
+  exact rejection_one D₂ _ (msgZero 1) finish c₀ (claim 1) (fun _ => poly0 1) (by
     simp [msgZero, claim])
 
 -- Migration rows: Sumcheck Interactive/Soundness #6, #16.
 
 /-- Exactly the challenge zero repairs the false claim that the zero polynomial sums to one over
 `{0, 1}` with the message `X`: the final language is reached with probability exactly `1/5`. -/
-theorem exact_repair_probability (impl : QueryImpl ambient (StateT Unit ProbComp)) :
+theorem exact_repair_probability :
     letI : MeasurableSpace (Outcome1 (R := F) (deg := 1) Out) := ⊤
-    𝒟[((StatefulOracle.mk _ (pure ()) impl).prod
-      (@StatefulOracle.fresh _ _ (challengeSampleable F 1 1))).experiment
-        (liftComp ((verifier F 1 1 D₂ ambient).run (claim 1) (fun _ => poly0 1)
-          (oneRound ambient msgX finish c₀)) _)] (accepted D₂) = 1 / 5 := by
+    𝒟[(@StatefulOracle.fresh _ _ (challengeSampleable F 1 1)).experiment
+        ((verifier F 1 1 D₂).run (claim 1) (fun _ => poly0 1)
+          (oneRound unifSpec msgX finish c₀))] (accepted D₂) = 1 / 5 := by
   let : MeasurableSpace F := ⊤
   have : MeasurableSingletonClass F := ⟨fun _ => MeasurableSpace.measurableSet_top⟩
   rw [StatefulOracle.fresh, outcome_oneRound]
-  have hpass (c : F) := verdict_pass ambient D₂ (claim 1) msgX c (by
+  have hpass (c : F) := verdict_pass D₂ (claim 1) msgX c (by
     simp [msgX, D₂, claim, Fin.sum_univ_two])
-  have h : outcome1 ambient D₂ msgX finish (claim 1) (fun _ => poly0 1) ⁻¹' accepted D₂ =
+  have h : outcome1 D₂ msgX finish (claim 1) (fun _ => poly0 1) ⁻¹' accepted D₂ =
       {0} := by
     ext c
     change (∃ t, Option.map _ _ = some t ∧ _) ↔ _
@@ -247,17 +235,13 @@ theorem exact_repair_probability (impl : QueryImpl ambient (StateT Unit ProbComp
 
 /-- Over the empty domain every message sums to zero, so every message rejects the target one
 with probability one. -/
-theorem empty_domain_rejection {σ : Type} (init : ProbComp σ)
-    (impl : QueryImpl ambient (StateT σ ProbComp)) (p : Spec.OracleStatement F 1 1 ())
-    (q : F⦃≤ 1⦄[X]) :
+theorem empty_domain_rejection (p : Spec.OracleStatement F 1 1 ()) (q : F⦃≤ 1⦄[X]) :
     letI : MeasurableSpace (Outcome1 (R := F) (deg := 1) Out) := ⊤
-    𝒟[((StatefulOracle.mk _ init impl).prod
-      (@StatefulOracle.fresh _ _ (challengeSampleable F 1 1))).experiment
-        (liftComp ((verifier F 1 1 D₀ ambient).run (claim 1) (fun _ => p)
-          (oneRound ambient q finish c₀)) _)] {obs | obs.2.2 = none} = 1 :=
-  rejection_one D₀ ambient ⟨_, init, impl⟩ (@challengeQueryImpl _ oracleRoles (protocol F 1 1)
-    (challengeSampleable F 1 1)) q finish c₀
-    (claim 1) (fun _ => p) (by
+    𝒟[(@StatefulOracle.fresh _ _ (challengeSampleable F 1 1)).experiment
+        ((verifier F 1 1 D₀).run (claim 1) (fun _ => p)
+          (oneRound unifSpec q finish c₀))] {obs | obs.2.2 = none} = 1 := by
+  rw [StatefulOracle.fresh]
+  exact rejection_one D₀ _ q finish c₀ (claim 1) (fun _ => p) (by
     rw [Finset.univ_eq_empty, Finset.map_empty, Finset.sum_empty]
     exact (by decide : (0 : F) ≠ 1))
 
@@ -305,19 +289,17 @@ def fixedAt (r : F) : QueryImpl (challengeSpec oracleRoles (protocol F 2 1)) Pro
 
 /-- If the challenge is sampled before the message, the adaptive message reaches the final
 language with probability one: the order of sampling matters. -/
-theorem challenge_first_probability (impl : QueryImpl ambient (StateT Unit ProbComp)) :
+theorem challenge_first_probability :
     letI : MeasurableSpace (Outcome1 (R := F) (deg := 2) Out) := ⊤
-    𝒟[($ᵗ F) >>= fun r => ((StatefulOracle.mk _ (pure ()) impl).prod
-      (.ofStateless (fixedAt r))).experiment
-        (liftComp ((verifier F 2 1 D₂ ambient).run (claim 1) (fun _ => poly0 2)
-          (oneRound ambient (adaptive r) finish c₀)) _)] (accepted D₂) = 1 := by
+    𝒟[($ᵗ F) >>= fun r => (StatefulOracle.ofStateless (fixedAt r)).experiment
+        ((verifier F 2 1 D₂).run (claim 1) (fun _ => poly0 2)
+          (oneRound unifSpec (adaptive r) finish c₀))] (accepted D₂) = 1 := by
   let : MeasurableSpace (Outcome1 (R := F) (deg := 2) Out) := ⊤
   let : MeasurableSpace F := ⊤
-  have hprog : (($ᵗ F) >>= fun r => ((StatefulOracle.mk _ (pure ()) impl).prod
-    (.ofStateless (fixedAt r))).experiment
-      (liftComp ((verifier F 2 1 D₂ ambient).run (claim 1) (fun _ => poly0 2)
-        (oneRound ambient (adaptive r) finish c₀)) _)) =
-      (fun r => outcome1 ambient D₂ (adaptive r) finish (claim 1) (fun _ => poly0 2) r) <$>
+  have hprog : (($ᵗ F) >>= fun r => (StatefulOracle.ofStateless (fixedAt r)).experiment
+      ((verifier F 2 1 D₂).run (claim 1) (fun _ => poly0 2)
+        (oneRound unifSpec (adaptive r) finish c₀))) =
+      (fun r => outcome1 D₂ (adaptive r) finish (claim 1) (fun _ => poly0 2) r) <$>
         ($ᵗ F) := by
     rw [map_eq_bind_pure_comp]
     refine bind_congr fun r => ?_
@@ -326,11 +308,11 @@ theorem challenge_first_probability (impl : QueryImpl ambient (StateT Unit ProbC
     rfl
   rw [hprog, evalDist_map _ measurable_from_top,
     Measure.map_apply measurable_from_top MeasurableSpace.measurableSet_top]
-  have hall : (fun r => outcome1 ambient D₂ (adaptive r) finish (claim 1) (fun _ => poly0 2) r) ⁻¹'
+  have hall : (fun r => outcome1 D₂ (adaptive r) finish (claim 1) (fun _ => poly0 2) r) ⁻¹'
       accepted D₂ = Set.univ := by
     refine Set.eq_univ_of_forall fun r => ?_
     change ∃ t, Option.map _ _ = some t ∧ _
-    rw [verdict_pass ambient D₂ (claim 1) (adaptive r) r (by
+    rw [verdict_pass D₂ (claim 1) (adaptive r) r (by
       simpa [D₂, claim, Fin.sum_univ_two] using adaptive_endpoints r)]
     have hch : Fin.snoc (claim 1).challenges r = fun _ : Fin 1 => r :=
       funext fun i => by fin_cases i; rfl
@@ -382,54 +364,52 @@ open Polynomial MvPolynomial PFunctor FreeM Interactive Interaction
 open scoped ENNReal NNReal
 
 variable {R : Type} [CommSemiring R] [DecidableEq R] [Fintype R] [SampleableType R]
-  [IsDomain R] {n deg d : ℕ} {ι σ : Type} (ambient : OracleSpec ι)
-  (init : ProbComp σ) (impl : QueryImpl ambient (StateT σ ProbComp))
+  [IsDomain R] {n deg d : ℕ}
 
 /-- The interaction layer's headline includes every prover over an arbitrary indexed domain. -/
 example (D : Fin d → R) :
-    (indexedVerifier R deg n D ambient).soundness ((StatefulOracle.mk _ init impl).prod
-      (.ofStateless (indexedDraw (R := R) (deg := deg) n)))
+    (indexedVerifier R deg n D).soundness
+      (.ofStateless (indexedDraw (R := R) (deg := deg) n))
       (indexedInputRelation D).language
         (indexedOutputRelation (R := R) (deg := deg) (n := n)).language
       ((n : ℝ≥0∞) * (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) :=
-  indexedVerifier_soundness D ambient ⟨_, init, impl⟩
+  indexedVerifier_soundness D
 
 /-- List domains, including repeated points, use the soundness theorem for the actual run in the
 interaction layer. -/
 example (domain : List R) :
-    (indexedVerifier R deg n domain.get ambient).soundness ((StatefulOracle.mk _ init impl).prod
-      (.ofStateless (indexedDraw (R := R) (deg := deg) n)))
+    (indexedVerifier R deg n domain.get).soundness
+      (.ofStateless (indexedDraw (R := R) (deg := deg) n))
         (indexedInputRelation domain.get).language
       (indexedOutputRelation (R := R) (deg := deg) (n := n)).language
       ((n : ℝ≥0∞) * (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) :=
-  indexedVerifier_soundness_list ambient ⟨_, init, impl⟩ domain
+  indexedVerifier_soundness_list domain
 
 /-- A committed message is bounded on the actual run in the interaction layer over any list, with
 repetitions. -/
 example (domain : List R) (msg : R⦃≤ deg⦄[X]) (stmt : RoundStatement R 1 0)
     (data : ∀ i, PolynomialData R 1 deg i)
     (hfalse : ¬ indexedRelation domain.get 0 stmt (data ())) :
-    Pr{let obs ← (((StatefulOracle.mk _ init impl).prod (.ofStateless
-      (indexedDraw (R := R) (deg := deg) 1))).experiment
-      (liftComp ((indexedVerifier R deg 1 domain.get ambient).run stmt data
-        (committedProver ambient msg (fun r => r))) _))}[
+    Pr{let obs ← ((StatefulOracle.ofStateless
+      (indexedDraw (R := R) (deg := deg) 1)).experiment
+      ((indexedVerifier R deg 1 domain.get).run stmt data
+        (committedProver unifSpec msg (fun r => r))))}[
       ∃ t, obs.2.2 = some t ∧ (t.2 ()).val.eval t.1.challenges = t.1.target] ≤
       (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞) :=
-  indexedVerifier_committed_soundness domain.get ambient ⟨_, init, impl⟩ msg (fun r => r) stmt data
-    hfalse
+  indexedVerifier_committed_soundness domain.get msg (fun r => r) stmt data hfalse
 
-/-- An ambient randomized commitment is also bounded before the receiver samples its challenge. -/
-example (domain : List R) (commit : OracleComp ambient (R⦃≤ deg⦄[X]))
+/-- A commitment drawn with private coins is also bounded before the receiver samples its
+challenge. -/
+example (domain : List R) (commit : ProbComp (R⦃≤ deg⦄[X]))
     (stmt : RoundStatement R 1 0) (data : ∀ i, PolynomialData R 1 deg i)
     (hfalse : ¬ indexedRelation domain.get 0 stmt (data ())) :
-    Pr{let obs ← (((StatefulOracle.mk _ init impl).prod (.ofStateless
-      (indexedDraw (R := R) (deg := deg) 1))).experiment
-      (liftComp ((indexedVerifier R deg 1 domain.get ambient).run stmt data
-        (randomizedProver ambient commit (fun r => r))) _))}[
+    Pr{let obs ← ((StatefulOracle.ofStateless
+      (indexedDraw (R := R) (deg := deg) 1)).experiment
+      ((indexedVerifier R deg 1 domain.get).run stmt data
+        (randomizedProver unifSpec commit (fun r => r))))}[
       ∃ t, obs.2.2 = some t ∧ (t.2 ()).val.eval t.1.challenges = t.1.target] ≤
       (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞) :=
-  indexedVerifier_randomized_soundness domain.get ambient ⟨_, init, impl⟩ commit (fun r => r)
-    stmt data hfalse
+  indexedVerifier_randomized_soundness domain.get commit (fun r => r) stmt data hfalse
 
 /-- The constant round message one has degree zero. -/
 noncomputable def oneMessage : (ZMod 5)⦃≤ 0⦄[X] := ⟨1, Polynomial.mem_degreeLE.mpr (by simp)⟩
@@ -439,19 +419,14 @@ noncomputable def oneInput : (ZMod 5)⦃≤ 0⦄[X Fin 1] :=
   ⟨1, by rw [MvPolynomial.mem_restrictDegree_iff_degreeOf_le]; intro i; simp⟩
 
 /-- The actual final decision accepts target two on `[0, 0]` when the sent message is one. -/
-example {ι : Type} (amb : OracleSpec ι) (impl : QueryImpl amb ProbComp) :
+example :
     let tr := consTranscript (n := 0) oneMessage (0 : ZMod 5) ⟨⟩
-    simulateQ (QueryImpl.addLift impl ((pathBundle (polynomialFamily (ZMod 5) 1 0)
-      (protocol (ZMod 5) 0 1) (toView _ tr).path).answer
-        ((fun _ => oneInput), viewMessages _ tr)))
-      ((indexedVerifier (ZMod 5) 0 1 ([0, 0] : List (ZMod 5)).get amb).verify
-        ⟨2, Fin.elim0⟩ (toView _ tr)).run =
-      (pure (some ⟨1, Fin.snoc Fin.elim0 0⟩) :
-        ProbComp (Option (RoundStatement (ZMod 5) 1 (Fin.last 1)))) := by
+    (indexedVerifier (ZMod 5) 0 1 ([0, 0] : List (ZMod 5)).get).verifyWith
+        ⟨2, Fin.elim0⟩ (toView _ tr) ((fun _ => oneInput), viewMessages _ tr) =
+      some ⟨1, Fin.snoc Fin.elim0 0⟩ := by
   intro tr
-  refine (simulateQ_indexedVerifier_verify ([0, 0] : List (ZMod 5)).get impl
+  refine (verifyWith_indexedVerifier ([0, 0] : List (ZMod 5)).get
     ⟨2, Fin.elim0⟩ (fun _ => oneInput) tr).trans ?_
-  congr 1
   rw [indexedVerdict_succ]
   simp [indexedVerdict, intervalVerdict, Interpreted.verdict, indexedNext, Interpreted.message,
     Interpreted.challenge, tr, consTranscript, oneMessage, IndexedClaim.initial,
@@ -459,19 +434,19 @@ example {ι : Type} (amb : OracleSpec ι) (impl : QueryImpl amb ProbComp) :
 
 
 /-- Constant one over `[0, 0]` gives an accepting actual run with final target one. -/
-theorem repeated_run {ι : Type} (amb : OracleSpec ι) :
-    (indexedVerifier (ZMod 5) 0 1 ([0, 0] : List (ZMod 5)).get amb).run
-      ⟨2, Fin.elim0⟩ (fun _ => oneInput) (committedProver amb oneMessage id) =
+theorem repeated_run {ι : Type} (spec : OracleSpec ι) :
+    (indexedVerifier (ZMod 5) 0 1 ([0, 0] : List (ZMod 5)).get).run
+      ⟨2, Fin.elim0⟩ (fun _ => oneInput) (committedProver spec oneMessage id) =
       (fun r => ⟨consTranscript (n := 0) oneMessage r ⟨⟩, r,
         some (⟨1, Fin.snoc Fin.elim0 r⟩, fun _ => oneInput)⟩) <$>
-        (liftM ((amb + challengeSpec oracleRoles (protocol (ZMod 5) 0 1)).query
+        (liftM ((spec + challengeSpec oracleRoles (protocol (ZMod 5) 0 1)).query
           (.inr (roundChallengeNode (R := ZMod 5) (deg := 0))))) := by
   rw [indexedVerifier_run]
   change (do
     let ⟨tr, out, _⟩ ← Interaction.TwoParty.Lens.run (round (ZMod 5) 0)
       (roundProver (Out := fun _ => ZMod 5) oneMessage (fun r => r))
       (sampler oracleRoles (round (ZMod 5) 0) (fun c =>
-        liftM ((amb + challengeSpec oracleRoles (protocol (ZMod 5) 0 1)).query (.inr c))))
+        liftM ((spec + challengeSpec oracleRoles (protocol (ZMod 5) 0 1)).query (.inr c))))
     pure (⟨tr, out, (indexedVerdict ([0, 0] : List (ZMod 5)).get 1
       (some (IndexedClaim.initial ⟨2, Fin.elim0⟩)) tr).map
         (fun t => (t, fun _ => oneInput))⟩ :
@@ -513,12 +488,12 @@ theorem shiftMessage_sum :
 
 /-- At challenge zero, the actual run returns the claim that the input polynomial is one at
 zero. -/
-theorem verdict_at_zero {ι : Type} (amb : OracleSpec ι) :
-    indexedExecute ([0, 0] : List (ZMod 5)).get amb (QueryImpl.id' amb) (pure 0)
+theorem verdict_at_zero {ι : Type} (spec : OracleSpec ι) :
+    indexedExecute ([0, 0] : List (ZMod 5)).get spec (QueryImpl.id' spec) (pure 0)
         (fun _ => zeroInput) shiftMessage 2 =
       pure ⟨roundTranscript shiftMessage 0, (shiftMessage.val.eval 0, 0),
         some (⟨1, Fin.snoc Fin.elim0 0⟩, fun _ => zeroInput)⟩ := by
-  rw [indexedExecuteAt_list_accepted amb _ _ _ _ _ shiftMessage_sum]
+  rw [indexedExecuteAt_list_accepted spec _ _ _ _ _ shiftMessage_sum]
   simp [shiftMessage]
 
 /-- The claim returned at challenge zero fails the final evaluation relation. -/
@@ -543,28 +518,25 @@ theorem success_iff (r : ZMod 5) :
 
 /-- In an experiment with uniform challenges, the one-round challenge query is a uniform
 sample. -/
-theorem experiment_challenge {ι : Type} (amb : OracleSpec ι) {α : Type}
-    (impl : QueryImpl amb (StateT Unit ProbComp)) (f : ZMod 5 → α) :
-    ((StatefulOracle.mk _ (pure ()) impl).prod (.ofStateless
-      (indexedDraw (R := ZMod 5) (deg := 1) 1))).experiment
-        (liftComp (f <$> (liftM ((amb + challengeSpec oracleRoles (protocol (ZMod 5) 1 1)).query
+theorem experiment_challenge {α : Type} (f : ZMod 5 → α) :
+    (StatefulOracle.ofStateless (indexedDraw (R := ZMod 5) (deg := 1) 1)).experiment
+        (f <$> (liftM ((unifSpec + challengeSpec oracleRoles (protocol (ZMod 5) 1 1)).query
           (.inr (roundChallengeNode (R := ZMod 5) (deg := 1)))) :
-            OracleComp (amb + challengeSpec oracleRoles (protocol (ZMod 5) 1 1)) (ZMod 5))) _) =
+            OracleComp (unifSpec + challengeSpec oracleRoles (protocol (ZMod 5) 1 1)) (ZMod 5))) =
       f <$> ($ᵗ ZMod 5 : ProbComp (ZMod 5)) := by
-  rw [StatefulOracle.experiment_prod_ofStateless, StatefulOracle.runGame,
-    LawfulMonad.pure_bind, simulateQ_map]
-  erw [simulateQ_spec_query, StateT.run'_eq, StateT.run_map, Functor.map_map]
+  rw [experiment_ofStateless, simulateQ_map]
+  erw [simulateQ_spec_query]
+  rfl
 
 /-- On the false claim that zero sums to two over `[0, 0]`, the committed message `X + 1` makes
 the actual run return a claim satisfying the final evaluation relation with probability exactly
 `1/5`. -/
-theorem exact_success_probability {ι : Type} (amb : OracleSpec ι)
-    (impl : QueryImpl amb (StateT Unit ProbComp)) :
-    Pr{let obs ← (((StatefulOracle.mk _ (pure ()) impl).prod (.ofStateless
-      (indexedDraw (R := ZMod 5) (deg := 1) 1))).experiment
-      (liftComp ((indexedVerifier (ZMod 5) 1 1 ([0, 0] : List (ZMod 5)).get amb).run ⟨2, Fin.elim0⟩
+theorem exact_success_probability :
+    Pr{let obs ← ((StatefulOracle.ofStateless
+      (indexedDraw (R := ZMod 5) (deg := 1) 1)).experiment
+      ((indexedVerifier (ZMod 5) 1 1 ([0, 0] : List (ZMod 5)).get).run ⟨2, Fin.elim0⟩
         (fun _ => zeroInput)
-        (committedProver amb shiftMessage (fun r => (shiftMessage.val.eval r, r)))) _))}[
+        (committedProver unifSpec shiftMessage (fun r => (shiftMessage.val.eval r, r)))))}[
       ∃ t, obs.2.2 = some t ∧ (t.2 ()).val.eval t.1.challenges = t.1.target] = 1 / 5 := by
   rw [indexedVerifier_run_one, experiment_challenge]
   change Pr{let r ← ($ᵗ ZMod 5 : ProbComp (ZMod 5))}[
