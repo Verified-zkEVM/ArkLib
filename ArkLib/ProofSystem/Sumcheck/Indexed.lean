@@ -280,12 +280,11 @@ theorem foldPrefix_indexed_flip_le [IsDomain R] [Fintype R] [SampleableType R]
       {rest : OraclePoly.B a → OracleProtocol}
       (sp : Cursor.Spine (protocol R deg k) (.liftBind a rest))
       (h : owner oracleRoles a = .receiver) (history : PartialTranscriptAt oracleRoles sp),
-      letI : MeasurableSpace (Move oracleRoles a) := ⊤
-      𝒟[sampleAt oracleRoles (indexedDraw (R := R) (deg := deg) k) sp h]
-        {x | ¬ foldPrefix (indexedGood D p) (fun _ => indexedNext D) k st sp history ∧
+      Pr{let x ← sampleAt oracleRoles (indexedDraw (R := R) (deg := deg) k) sp h}[
+        ¬ foldPrefix (indexedGood D p) (fun _ => indexedNext D) k st sp history ∧
           foldPrefix (indexedGood D p) (fun _ => indexedNext D) k st
             (sp.comp (.down (oracleRoles.toFunB a x) (.root _)))
-            (PartialTranscriptAt.snoc oracleRoles sp history x)} ≤
+            (PartialTranscriptAt.snoc oracleRoles sp history x)] ≤
           (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞) := by
   intro k
   induction k with
@@ -303,8 +302,6 @@ theorem foldPrefix_indexed_flip_le [IsDomain R] [Fintype R] [SampleableType R]
             (.down ⟨⟩ (.root _)) h = ($ᵗ R) := by
           exact LawfulFunctor.id_map _
         rw [hs]
-        let : MeasurableSpace (Move oracleRoles (.challenge R)) := ⊤
-        rw [← prEvent_eq_evalDist_of_discrete]
         change Pr{let x ← $ᵗ R}[¬ indexedGood D p (k + 1) st ∧
           foldPrefix (indexedGood D p) (fun _ => indexedNext D) k
             (indexedNext D st history.1.val x) (.root (protocol R deg k)) (PUnit.unit)] ≤ _

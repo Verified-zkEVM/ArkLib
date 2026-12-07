@@ -127,7 +127,7 @@ theorem BoundedAt.condition {F : KnowledgeStateFunction roles protocol StmtIn W 
     {draw : PrefixDraw roles ProbComp protocol} {ε : PrefixError roles protocol} {stmt : StmtIn}
     (h : F.BoundedAt draw ε stmt) : (F.condition gate hout).BoundedAt draw ε stmt := by
   intro a next pathPrefix ho history
-  refine le_trans (measure_mono ?_) (h a next pathPrefix ho history)
+  refine le_trans (prEvent_mono _ _ _ ?_) (h a next pathPrefix ho history)
   rintro x ⟨w, hbad, hgood⟩
   exact ⟨w, fun h' => hbad ⟨hgood.1, h'⟩, hgood.2⟩
 

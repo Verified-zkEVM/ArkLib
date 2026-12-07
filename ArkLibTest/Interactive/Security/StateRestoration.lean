@@ -356,16 +356,15 @@ theorem bounded :
     cases tail with
     | root =>
       rcases history with ⟨⟨m, ⟨⟩⟩, ⟨⟩⟩
-      have hset : knowledge.badChallenge challengeSpine ⟨⟨m, rfl⟩, ⟨⟩⟩ z = {true} :=
-        Set.ext fun c => badChallenge_iff z m c
       have hsample : sampleAt oracleRoles (uniformDraw rounds) challengeSpine rfl = ($ᵗ Bool) :=
         sampleAt_keySpine (Key.here (Salt := Unit) z m ())
-      have half : (letI : MeasurableSpace (Move oracleRoles (OraclePos.challenge Bool)) := ⊤
-          𝒟[sampleAt oracleRoles (uniformDraw rounds) challengeSpine rfl]
-            (knowledge.badChallenge challengeSpine ⟨⟨m, rfl⟩, ⟨⟩⟩ z)) = 1 / 2 := by
-        simp only
-        rw [hsample, hset]
-        exact uniform_true
+      have half : Pr{let challenge ← sampleAt oracleRoles (uniformDraw rounds) challengeSpine rfl}[
+          challenge ∈ knowledge.badChallenge challengeSpine ⟨⟨m, rfl⟩, ⟨⟩⟩ z] = 1 / 2 := by
+        rw [prEvent_congr _ _ _ (badChallenge_iff z m), hsample,
+          SampleableType.prEvent_uniformSample_eq_singleton, Fintype.card_bool,
+          Nat.cast_ofNat, one_div]
+      change Pr{let challenge ← sampleAt oracleRoles (uniformDraw rounds) challengeSpine rfl}[
+        challenge ∈ knowledge.badChallenge challengeSpine ⟨⟨m, rfl⟩, ⟨⟩⟩ z] ≤ 1 / 2
       exact half.le
     | down _ tail => cases tail
 

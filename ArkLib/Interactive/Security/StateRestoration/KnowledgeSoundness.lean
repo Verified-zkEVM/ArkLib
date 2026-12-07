@@ -190,13 +190,9 @@ theorem badKey_resample_bound [DecidableEq (Key StmtIn Salt rounds)]
     unfold badKey
     rw [keyHistory_update, Function.update_self]
   simp_rw [event]
-  let : MeasurableSpace key.Challenge := ⊤
-  rw [prEvent_eq_evalDist_of_discrete]
-  let : MeasurableSpace (Move oracleRoles (.challenge key.Challenge)) := ⊤
-  have h := bounded key.input _ _ (keySpine key) rfl (keyHistory key table)
-  change 𝒟[(sampleAt oracleRoles (uniformDraw rounds) (keySpine key) rfl : ProbComp
-    key.Challenge)]
-    (F.badChallenge (keySpine key) (keyHistory key table) key.input) ≤ ε (keyNode key) at h
+  have h : Pr{let x ← sampleAt oracleRoles (uniformDraw rounds) (keySpine key) rfl}[
+      x ∈ F.badChallenge (keySpine key) (keyHistory key table) key.input] ≤ ε (keyNode key) :=
+    bounded key.input _ _ (keySpine key) rfl (keyHistory key table)
   rw [sampleAt_keySpine] at h
   exact h
 

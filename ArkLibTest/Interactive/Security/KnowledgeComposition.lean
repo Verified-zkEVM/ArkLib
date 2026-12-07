@@ -579,9 +579,8 @@ theorem first_rbrKnowledgeSoundness :
     OracleVerifier.rbrKnowledgeSoundnessOfNodes firstVerifier
     (fun _ (_ : Nat) => False)
       (fun _ tr z (_ : MidWitness tr) => z.1 = true) firstDraw (fun _ => 1) :=
-  (OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_nodes ..).2 ⟨firstState, fun _ a _ _ _ _ => by
-    let : MeasurableSpace (Move oracleRoles a) := ⊤
-    exact evalDist_apply_le_one _ _⟩
+  (OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_nodes ..).2
+    ⟨firstState, fun _ _ _ _ _ _ => prEvent_le_one _⟩
 
 -- Disposition KC-120, KC-131.
 /-- Every suffix state function is locally bounded with error one. -/
@@ -592,9 +591,7 @@ theorem second_rbrKnowledgeSoundness (tr₁ : OracleTranscript firstProtocol) :
       (fun stmt tr₂ w => validOutput stmt (Generic.Transcript.append firstProtocol suffix tr₁ tr₂)
         w)
       (secondDraw tr₁.path) (fun _ => 1) :=
-  ⟨secondState tr₁, fun _ a _ _ _ _ => by
-    let : MeasurableSpace (Move oracleRoles a) := ⊤
-    exact evalDist_apply_le_one _ _⟩
+  ⟨secondState tr₁, fun _ _ _ _ _ _ => prEvent_le_one _⟩
 
 -- Disposition KC-135.
 /-- The composite state function is locally bounded by the combined errors. -/
@@ -603,12 +600,8 @@ example : compositeState.LocallyBoundedOfNodes
     (combineDraw (m := fun _ => ℝ≥0∞) oracleRoles firstProtocol suffix (fun _ => 1)
       (fun _ _ => 1)) :=
   KnowledgeStateFunction.LocallyBoundedOfNodes.append suffixRoot_extract_validMid
-    (fun _ a _ _ _ _ => by
-      let : MeasurableSpace (Move oracleRoles a) := ⊤
-      exact evalDist_apply_le_one _ _)
-    (fun _ _ a _ _ _ _ => by
-      let : MeasurableSpace (Move oracleRoles a) := ⊤
-      exact evalDist_apply_le_one _ _)
+    (fun _ _ _ _ _ _ => prEvent_le_one _)
+    (fun _ _ _ _ _ _ _ => prEvent_le_one _)
 
 -- Disposition KC-135, KC-303.
 /-- The appended verifier is round-by-round knowledge sound with the combined errors. -/
@@ -708,9 +701,7 @@ example :
   rbrKnowledgeSoundness_append_of_mid oracleRoles (T := fun _ => Bool)
     (fun _ tr₁ => bit tr₁.2.1)
     ((OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_nodes ..).1 first_rbrKnowledgeSoundness)
-    (fun tr₁ => ⟨suffixState tr₁, fun _ a _ _ _ _ => by
-      let : MeasurableSpace (Move oracleRoles a) := ⊤
-      exact evalDist_apply_le_one _ _⟩)
+    (fun tr₁ => ⟨suffixState tr₁, fun _ _ _ _ _ _ => prEvent_le_one _⟩)
     (fun _ _ w => w) (fun _ _ _ w => w)
     (fun tr₁ stmt _ h => (firstVerifier_validAcceptance_iff stmt tr₁).2 h)
     (fun stmt tr₁ tr₂ _ h => (composed_validAcceptance_iff stmt
@@ -810,9 +801,7 @@ theorem challenge_standalone :
       (fun _ (_ : Unit) => True)
       (fun _ tr t (_ : Fin (bitClaim tr.1 + 1)) => t = bitClaim tr.1)
       challengeDraw (fun _ => 0) :=
-  ⟨challengeCertificate, fun _ a _ _ _ _ => by
-    let : MeasurableSpace (Move plainRoles a) := ⊤
-    simp [challengeCertificate]⟩
+  ⟨challengeCertificate, fun _ a _ _ _ _ => by simp [challengeCertificate]⟩
 
 /-- Verifier composition with an actual challenge. The challenge selects the middle claim, and
 the suffix witness carrier `Fin (n + 1)` at that claim is the prefix output witness carrier. -/

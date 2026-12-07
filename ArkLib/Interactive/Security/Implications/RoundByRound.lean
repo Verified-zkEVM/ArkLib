@@ -209,21 +209,19 @@ theorem flip_random_history_le {α : Type} {protocol : FreeM P PUnit}
     (pathPrefix : Cursor.Spine protocol (.liftBind a next)) (h : owner roles a = .receiver)
       {e : ℝ≥0∞}
     (hlocal : ∀ history : PartialTranscriptAt roles pathPrefix,
-      letI : MeasurableSpace (Move roles a) := ⊤
-      𝒟[sampleAt roles draw pathPrefix h] {x | ¬ G pathPrefix history ∧
+      Pr{let x ← sampleAt roles draw pathPrefix h}[¬ G pathPrefix history ∧
         G (pathPrefix.comp (.down (roles.toFunB a x) (.root _))) (PartialTranscriptAt.snoc roles
-          pathPrefix history x)} ≤ e)
+          pathPrefix history x)] ≤ e)
     (author : ProbComp α) (prefixOf : α → PartialTranscriptAt roles pathPrefix) :
     Pr{let y ← author; let x ← sampleAt roles draw pathPrefix h}[¬ G pathPrefix (prefixOf y) ∧
       G (pathPrefix.comp (.down (roles.toFunB a x) (.root _)))
         (PartialTranscriptAt.snoc roles pathPrefix (prefixOf y) x)] ≤ e := by
-  let : MeasurableSpace (Move roles a) := ⊤
   have bound := prEvent_bind_le_of_forall_le author (fun y => (fun x => ¬ G pathPrefix (prefixOf y)
     ∧
     G (pathPrefix.comp (.down (roles.toFunB a x) (.root _))) (PartialTranscriptAt.snoc roles
       pathPrefix (prefixOf y) x)) <$>
       sampleAt roles draw pathPrefix h) (fun z => z) (ε := e) fun y => by
-    rw [prEvent_map, prEvent_eq_evalDist (α := Move roles a) _ _ measurable_from_top]
+    rw [prEvent_map]
     exact hlocal (prefixOf y)
   rwa [id_map'] at bound
 
@@ -277,10 +275,9 @@ theorem flip_random_prefix_le {α : Type} {protocol : FreeM P PUnit}
     (hlocal : ∀ (a : P.A) (next : P.B a → FreeM P PUnit)
       (pathPrefix : Cursor.Spine protocol (.liftBind a next)) (h : owner roles a = .receiver)
       (history : PartialTranscriptAt roles pathPrefix),
-      letI : MeasurableSpace (Move roles a) := ⊤
-      𝒟[sampleAt roles draw pathPrefix h] {x | ¬ G pathPrefix history ∧
+      Pr{let x ← sampleAt roles draw pathPrefix h}[¬ G pathPrefix history ∧
         G (pathPrefix.comp (.down (roles.toFunB a x) (.root _)))
-          (PartialTranscriptAt.snoc roles pathPrefix history x)} ≤ ε (spineChallenge roles
+          (PartialTranscriptAt.snoc roles pathPrefix history x)] ≤ ε (spineChallenge roles
             pathPrefix h))
     (author : OptionT ProbComp α) (select : α → ReceiverPrefix roles protocol) {e : ℝ≥0∞}
     (hselect : ∀ y, ε (select y).node ≤ e) :
@@ -288,9 +285,7 @@ theorem flip_random_prefix_le {α : Type} {protocol : FreeM P PUnit}
       OptionT.lift (sampleAt roles draw (select y).spine (select y).receiver))}[flip] ≤ e := by
   have bound := prEvent_bind_le_of_forall_le author (fun y => (select y).Flips roles G <$>
     OptionT.lift (sampleAt roles draw (select y).spine (select y).receiver)) id (ε := e) fun y => by
-      let : MeasurableSpace (Move roles (select y).pos) := ⊤
-      rw [prEvent_map, OptionT.prEvent_lift,
-        prEvent_eq_evalDist (α := Move roles (select y).pos) _ _ measurable_from_top]
+      rw [prEvent_map, OptionT.prEvent_lift]
       exact (hlocal _ _ (select y).spine (select y).receiver (select y).history).trans
         (hselect y)
   simpa only [prEvent_norm, id_eq] using bound
@@ -515,10 +510,9 @@ theorem prEvent_run_state_le {m : Type → Type v} [Monad m] [LawfulMonad m]
       (∀ (a : P.A) (next : P.B a → FreeM P PUnit)
         (pathPrefix : Cursor.Spine t (.liftBind a next)) (h : owner roles a = .receiver)
         (history : PartialTranscriptAt roles pathPrefix),
-        letI : MeasurableSpace (Move roles a) := ⊤
-        𝒟[sampleAt roles draw pathPrefix h] {x | ¬ G pathPrefix history ∧
+        Pr{let x ← sampleAt roles draw pathPrefix h}[¬ G pathPrefix history ∧
           G (pathPrefix.comp (.down (roles.toFunB a x) (.root _)))
-            (PartialTranscriptAt.snoc roles pathPrefix history x)} ≤ ε (spineChallenge roles
+            (PartialTranscriptAt.snoc roles pathPrefix history x)] ≤ ε (spineChallenge roles
               pathPrefix h)) →
       (∀ tr out st, ¬ EscapeAlong roles t G tr →
         Pr{let y ← (simulateQ H (k tr out)).run' st}[ev y] = 0) →
@@ -532,13 +526,10 @@ theorem prEvent_run_state_le {m : Type → Type v} [Monad m] [LawfulMonad m]
   let event : Move roles a → Prop := fun x => ¬ G pathPrefix history ∧
     G (pathPrefix.comp (.down (roles.toFunB a x) (.root _))) (PartialTranscriptAt.snoc roles
       pathPrefix history x)
-  let : MeasurableSpace (Move roles a) := ⊤
   calc
     _ = Pr{let x ← sampleAt roles draw pathPrefix h}[event x] :=
       challengeActionAt_marginals H d draw hd pathPrefix h st event
-    _ ≤ _ := by
-      rw [prEvent_eq_evalDist_of_discrete]
-      exact hlocal a next pathPrefix h history
+    _ ≤ _ := hlocal a next pathPrefix h history
 
 /-- `prEvent_run_state_le` for a stateless interpretation `H` in any lawful monad with a
 probability semantics. If the interpreted challenge programs give every event the probability it
@@ -561,10 +552,9 @@ theorem prEvent_run_le {m : Type → Type v} [Monad m] [LawfulMonad m]
     (hlocal : ∀ (a : P.A) (next : P.B a → FreeM P PUnit)
       (pathPrefix : Cursor.Spine t (.liftBind a next)) (h : owner roles a = .receiver)
       (history : PartialTranscriptAt roles pathPrefix),
-      letI : MeasurableSpace (Move roles a) := ⊤
-      𝒟[sampleAt roles draw pathPrefix h] {x | ¬ G pathPrefix history ∧
+      Pr{let x ← sampleAt roles draw pathPrefix h}[¬ G pathPrefix history ∧
         G (pathPrefix.comp (.down (roles.toFunB a x) (.root _)))
-          (PartialTranscriptAt.snoc roles pathPrefix history x)} ≤ ε (spineChallenge roles
+          (PartialTranscriptAt.snoc roles pathPrefix history x)] ≤ ε (spineChallenge roles
             pathPrefix h))
     (hk : ∀ tr out, ¬ EscapeAlong roles t G tr →
       Pr{let y ← simulateQ H (k tr out)}[ev y] = 0)
@@ -871,15 +861,12 @@ theorem Verifier.soundnessUsing_of_rbrSoundness
   let event : Move plainRoles a → Prop := fun x => ¬ F.toFun pathPrefix history stmt ∧
     F.toFun (pathPrefix.comp (.down (plainRoles.toFunB a x) (.root _)))
       (PartialTranscriptAt.snoc plainRoles pathPrefix history x) stmt
-  let : MeasurableSpace (Move plainRoles a) := ⊤
   calc
     _ = Pr{let x ← sampleAt plainRoles draw pathPrefix h}[event x] :=
       challengeActionAt_marginals H _ draw (fun c st event => by
         rw [simulateQ_spec_query]
         exact fresh st c event) pathPrefix h st event
-    _ ≤ _ := by
-      rw [prEvent_eq_evalDist_of_discrete]
-      exact hF stmt hlang a next pathPrefix h history
+    _ ≤ _ := hF stmt hlang a next pathPrefix h history
 
 /-- Round-by-round soundness implies `Verifier.soundnessWith H` when `H` answers challenges with
 the distribution of `draw` (`FreshChallenges`). The error is the supremum, over shape paths, of

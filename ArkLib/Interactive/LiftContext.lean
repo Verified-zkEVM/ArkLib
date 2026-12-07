@@ -392,7 +392,7 @@ theorem rbrKnowledgeSoundness_liftContext {WO : SO → Generic.Transcript roles 
   obtain ⟨F, hF⟩ := h
   refine ⟨F.liftContext proj witOutProj witInLift hlift hvalid,
     fun x a next pathPrefix ho history => ?_⟩
-  refine le_trans (MeasureTheory.measure_mono ?_) (hF (proj x) a next pathPrefix ho
+  refine le_trans (prEvent_mono _ _ _ ?_) (hF (proj x) a next pathPrefix ho
     history)
   rintro m ⟨⟨c, wi⟩, hnot, hafter⟩
   simp only [KnowledgeStateFunction.liftContext, not_or] at hnot hafter
