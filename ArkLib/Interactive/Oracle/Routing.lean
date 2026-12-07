@@ -40,6 +40,8 @@ are not answered. It therefore keeps the order of those queries exactly.
   gives the views and the oracle messages of its two parts.
 * `OracleVerifier.prefixRoute_viewMessages`: in an appended run, the prefix decision receives
   the input data and the oracle messages of the prefix transcript.
+* `OracleVerifier.suffixRoute_viewMessages`: in an appended run, the suffix decision receives
+  `V₁.outputMap` on the prefix and the oracle messages of the suffix transcript.
 * `OracleVerifier.run_append`: the run of an appended oracle verifier is the prefix interaction,
   the suffix interaction, and the decision that `OracleVerifier.append_verifyWith` describes: the
   prefix decision and, after acceptance, the suffix decision.
@@ -126,6 +128,66 @@ theorem prefixRoute_viewMessages (data : inputOracles.Data)
       (⟨z.2.1.1, (data, z.2.1.2)⟩ :
         (view₁ : ViewTranscript protocol₁) × (pathBundle inputOracles protocol₁ view₁.path).Data))
     (splitViewMessages_append protocol₁ protocol₂ tr₁ tr₂)
+
+/-- In an appended run, the suffix path, view, and routed oracle data equal `tr₁.path`, the view
+of `tr₂`, and `(V₁.outputMap stmt (toView protocol₁ tr₁)).f (data, viewMessages protocol₁ tr₁)`
+paired with the oracle messages of `tr₂`. -/
+theorem suffixRoute_viewMessages
+    (V₁ : OracleVerifier protocol₁ StmtIn StmtOut inputOracles middle)
+    (stmt : StmtIn) (data : inputOracles.Data)
+    (tr₁ : OracleTranscript protocol₁) (tr₂ : OracleTranscript (protocol₂ tr₁.path)) :
+    (⟨(Generic.Transcript.split protocol₁ protocol₂
+        (toView _ (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂))).1.path,
+      ⟨(Generic.Transcript.split protocol₁ protocol₂
+          (toView _ (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂))).2,
+        (suffixRoute V₁ stmt
+          (toView _ (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂))).f
+          (data, viewMessages _ (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂))⟩⟩ :
+      (path₁ : Path protocol₁) ×
+        (view₂ : ViewTranscript (protocol₂ path₁)) ×
+        (pathBundle middle (protocol₂ path₁) view₂.path).Data) =
+      ⟨tr₁.path,
+        ⟨toView (protocol₂ tr₁.path) tr₂,
+          ((V₁.outputMap stmt (toView protocol₁ tr₁)).f (data, viewMessages protocol₁ tr₁),
+            viewMessages (protocol₂ tr₁.path) tr₂)⟩⟩ := by
+  have hpref := prefixRoute_viewMessages (inputOracles := inputOracles) (protocol₂ := protocol₂)
+    data tr₁ tr₂
+  have hprefOut :
+      ((V₁.outputMap stmt
+        (Generic.Transcript.split protocol₁ protocol₂
+          (toView _ (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂))).1).f
+        ((prefixRoute (inputOracles := inputOracles)
+          (toView _ (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂))).f
+          (data, viewMessages _ (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂)))) =
+      (V₁.outputMap stmt (toView protocol₁ tr₁)).f (data, viewMessages protocol₁ tr₁) :=
+    congrArg (fun z : (view₁ : ViewTranscript protocol₁) ×
+        (pathBundle inputOracles protocol₁ view₁.path).Data =>
+      (V₁.outputMap stmt z.1).f z.2) hpref
+  have hsvm := splitViewMessages_append protocol₁ protocol₂ tr₁ tr₂
+  unfold splitViewMessages at hsvm
+  change (⟨(Generic.Transcript.split protocol₁ protocol₂
+      (toView _ (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂))).1.path,
+    ⟨(Generic.Transcript.split protocol₁ protocol₂
+        (toView _ (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂))).2,
+      ((V₁.outputMap stmt
+        (Generic.Transcript.split protocol₁ protocol₂
+          (toView _ (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂))).1).f
+        ((prefixRoute (inputOracles := inputOracles)
+          (toView _ (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂))).f
+          (data, viewMessages _ (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂))),
+        ((splitOracleMessages protocol₁ protocol₂
+          (toView _ (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂))).f
+          (viewMessages _ (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂))).2)⟩⟩ :
+    (path₁ : Path protocol₁) ×
+      (view₂ : ViewTranscript (protocol₂ path₁)) ×
+      (pathBundle middle (protocol₂ path₁) view₂.path).Data) = _
+  rw [hprefOut]
+  exact congrArg (fun z : SplitViewMessages protocol₁ protocol₂ =>
+    (⟨z.1, ⟨z.2.2.1, ((V₁.outputMap stmt (toView protocol₁ tr₁)).f
+      (data, viewMessages protocol₁ tr₁), z.2.2.2)⟩⟩ :
+      (path₁ : Path protocol₁) ×
+        (view₂ : ViewTranscript (protocol₂ path₁)) ×
+        (pathBundle middle (protocol₂ path₁) view₂.path).Data)) hsvm
 
 /-- The run of the appended oracle verifier `V₁.append V₂ compatible` against any prover of the
 appended protocol, whose steps query the oracles `spec`. It is the prefix interaction and the suffix
