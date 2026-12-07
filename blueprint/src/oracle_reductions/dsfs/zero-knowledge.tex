@@ -3,6 +3,29 @@ Fix a reduction over a static protocol with ambient oracles, a codec over a fini
 \(\Alphabet\) with \(q=|\Alphabet|\), sponge rate \(\SpongeRate\) and capacity \(\SpongeCapacity\),
 and salt length \(\SaltLength\). The ambient oracles are answered by a stateless handler.
 
+\begin{definition}[Nondegenerate static schedule]
+  \label{def:dsfs_interaction_nondegenerate}
+  A static schedule with a codec has nondegenerate rounds when adjacent moves belong to different
+  parties and every encoded prover message has positive length. Either party may send the first or
+  last move.
+  \lean{Interactive.DuplexSponge.alternatingSchedule,
+    Interactive.DuplexSponge.NondegenerateRounds}
+  \leanok
+  \uses{def:dsfs_interaction_compiler}
+\end{definition}
+
+\begin{definition}[Positional decoder bias]
+  \label{def:dsfs_interaction_decoder_bias}
+  A positional decoder bias assigns to the \(i\)-th challenge position a bound
+  \(\DSFSCodecBias{i}\) on the statistical distance between a uniform challenge and the decoding
+  of a uniform encoding, for every challenge node at that position. Its total is
+  \(\sum_i\DSFSCodecBias{i}\).
+  \lean{Interactive.DuplexSponge.Codec.PositionBias,
+    Interactive.DuplexSponge.Codec.PositionBias.total}
+  \leanok
+  \uses{def:dsfs_codec, def:dsfs_decoder_bias, def:dsfs_interaction_compiler}
+\end{definition}
+
 \begin{definition}[Zero-knowledge simulator {\cite[adapted from Construction~7.5]{CO25}}]
   \label{def:dsfs_interaction_zk_simulator}
   Sample a uniform salt and run the honest-verifier simulator on the instance. For each
@@ -75,3 +98,64 @@ and salt length \(\SaltLength\). The ambient oracles are answered by a stateless
   \(H(2\PublicOracleQueryBound+H)/q^{\SpongeCapacity}\).
   \leanok
 \end{proof}
+
+\begin{lemma}[Programmed to simulated {\cite[adapted from Claims~7.9--7.11]{CO25}}]
+  \label{lem:dsfs_interaction_second_hybrid}
+  Suppose the reduction is honest-verifier zero knowledge with error \(\IPHVZKError\) in the
+  stateless ambient world, the codec has positional decoder bias \(\DSFSCodecBias{i}\), the
+  challenge sampler draws uniform decoder preimages, and the schedule has nondegenerate rounds.
+  Then the statistical distance between the programmed honest game and the simulated experiment
+  is at most \(\IPHVZKError+\sum_i\DSFSCodecBias{i}\).
+  \lean{Interactive.DuplexSponge.ProgrammedHonestSponge.SamplesUniformPreimages,
+    Interactive.DuplexSponge.ProgrammedHonestSponge.samplesUniformPreimages_uniform,
+    Interactive.DuplexSponge.SecondHybrid.programmedHonestGame_tv_zkSimExp_le}
+  \leanok
+  \uses{def:hvzk, def:dsfs_interaction_decoder_bias, def:dsfs_interaction_nondegenerate,
+    def:dsfs_interaction_zk_simulator, lem:dsfs_interaction_first_hybrid}
+\end{lemma}
+\begin{proof}
+  Resampling each uniform encoding uniformly within its decoder fiber does not change the game.
+  Replacing the decoded challenges by uniform challenges costs the decoder bias at each position.
+  Replacing the honest view by the simulated view costs the honest-verifier error.
+  \leanok
+\end{proof}
+
+\begin{theorem}[Adaptive zero knowledge {\cite[adapted from Theorem~7.1]{CO25}}]
+  \label{thm:dsfs_interaction_zero_knowledge}
+  Under the hypotheses of \Cref{lem:dsfs_interaction_second_hybrid}, if every encoded length
+  depends only on its position, the compiled reduction with a uniform salt of length
+  \(\SaltLength\) is adaptively zero knowledge with the simulator of
+  \Cref{def:dsfs_interaction_zk_simulator} against \(\PublicOracleQueryBound\) public permutation
+  queries, with error
+  \[
+    \min\left\{1,\frac{\PublicOracleQueryBound}{q^{\min\{\SaltLength,\SpongeRate\}}}
+      +\frac{H(2\PublicOracleQueryBound+H)}{q^{\SpongeCapacity}}\right\}
+    +\IPHVZKError+\sum_i\DSFSCodecBias{i},
+  \]
+  where \(H\) is the honest budget of \Cref{def:dsfs_interaction_honest_budget}.
+  \lean{Interactive.DuplexSponge.zeroKnowledgeError,
+    Interactive.DuplexSponge.Reduction.duplexSpongeFiatShamir_zeroKnowledgeWith}
+  \leanok
+  \uses{def:dsfs_interaction_zk, def:dsfs_interaction_honest_budget,
+    def:dsfs_interaction_nondegenerate, def:dsfs_interaction_decoder_bias}
+\end{theorem}
+\begin{proof}
+  \uses{lem:dsfs_interaction_first_hybrid, lem:dsfs_interaction_second_hybrid}
+  Combine the two lemmas with the triangle inequality, using the honest budget bound for the
+  compiled prover.
+  \leanok
+\end{proof}
+
+\begin{remark}[Comparison with {\cite[Theorem~7.1]{CO25}}]
+  \label{rem:dsfs_interaction_zk_comparison}
+  \Cref{thm:dsfs_interaction_zero_knowledge} is adapted from \cite[Theorem~7.1]{CO25} with the
+  following differences. The salt term has exponent \(\min\{\SaltLength,\SpongeRate\}\), since a
+  salt-prefix hit fixes the salt symbols absorbed in the first rate block. The capacity term is
+  quadratic in the honest budget \(H\), which counts the permutation calls for the salt and for
+  every move of the schedule. The sponge term is capped at one, and the decoder term is the sum of
+  the per-position biases. Only the chooser's permutation queries enter the error; hash queries,
+  ambient queries and private coins are not counted. The ambient world is stateless: the
+  honest-verifier view is sampled in a fresh world, while the compiled prover shares the world
+  with the distinguisher. The salt is uniform, and the simulator's challenge sampler draws uniform
+  decoder preimages. The statement fixes one configuration rather than being asymptotic.
+\end{remark}
