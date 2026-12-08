@@ -162,12 +162,14 @@ and runs the verifier message handler and squeeze at every verifier message posi
   DuplexSpongeFS.Optimized.duplex_sponge_fiat_shamir_payload_completeness}
 \leanok
 \uses{constr:dsfs_transformation}
-The optimized prover in \cite[Construction~4.3]{CO25} omits the final absorb, squeeze, and
-verifier message handler. For general schedules it stops after its last prover message and absorbs a
-message only if a later verifier message precedes another prover message. With a stateful ambient
-oracle, this can change the state seen by the verifier: a skipped handler could set a flag required for
-acceptance. The optimized completeness results therefore require every omitted verifier message
-handler to preserve the ambient state. The condition is automatic if the final round is a prover message
+The prover in \cite[Construction~4.3]{CO25} omits the final absorb and squeeze, since no later
+prover message depends on them. The optimized prover follows this rule for general schedules: it
+stops after its last prover message and absorbs a message only if a later verifier message precedes
+another prover message. CO25's prover has no ambient oracle. In ArkLib the prover also runs a
+handler for each verifier message, and the optimized prover skips the handlers of the verifier
+messages it omits. With a stateful ambient oracle, this can change the state seen by the verifier:
+a skipped handler could set a flag required for acceptance. The optimized completeness results
+therefore require every omitted verifier message handler to preserve the ambient state. The condition is automatic if the final round is a prover message
 or the ambient state type is \texttt{Unit}. Under that condition, the optimized prover's messages and
 final ambient state have the same distribution as the full walk's, so the optimized argument
 inherits the perfect and quantitative completeness guarantees of the default full-walk prover.

@@ -238,9 +238,9 @@ theorem monitored_squeeze_preserves (sponge : CanonicalDuplexSponge U) (len : Na
     cases hRun
     exact ⟨⟨ht, hInv.freshProgram⟩, hInv⟩
   | succ len ih =>
-    simp only [DuplexSponge.squeeze] at hRun
+    simp only [DuplexSponge.squeeze, DuplexSponge.squeezeOne] at hRun
     split at hRun
-    · simp only [pure_bind, simulateQ_bind, simulateQ_pure, StateT.run_bind,
+    · simp only [pure_bind, bind_assoc, simulateQ_bind, simulateQ_pure, StateT.run_bind,
         StateT.run_pure, mem_support_bind_iff, mem_support_pure_iff] at hRun
       obtain ⟨mid, hMid, rest, hRest, hResult⟩ := hRun
       cases hResult

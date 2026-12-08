@@ -5,6 +5,7 @@ Authors: Chung Thai Nguyen, Yuxi Zheng, Michele Orrù
 -/
 module
 
+public import ArkLib.Security.PermutationProgramming.Oracle
 public import VCVio.OracleComp.Constructions.RandomPermutation.Conditioning
 public import VCVio.OracleComp.EvalDist.Measure
 
@@ -35,12 +36,6 @@ open PermutationConditioning OracleComp.UniformPreimage
 
 variable {α : Type} [Fintype α] [DecidableEq α]
 
-/-- The two directions use one and the same underlying permutation. -/
-def reply (p : Equiv.Perm α) : QueryImpl ((α →ₒ α) + (α →ₒ α)) Id where
-  toFun
-  | .inl x => p x
-  | .inr y => p.symm y
-
 /-- Normalize either query direction to a forward edge. -/
 def edge (q : (α ⊕ α)) : ((α →ₒ α) + (α →ₒ α)).Range q → α × α :=
   match q with
@@ -49,9 +44,9 @@ def edge (q : (α ⊕ α)) : ((α →ₒ α) + (α →ₒ α)).Range q → α ×
 
 omit [Fintype α] [DecidableEq α] in
 /-- An answer is correct exactly when its normalized edge belongs to the permutation. -/
-theorem reply_eq_iff (p : Equiv.Perm α) (q : (α ⊕ α))
+theorem permutationOracleImpl_eq_iff (p : Equiv.Perm α) (q : (α ⊕ α))
     (r : ((α →ₒ α) + (α →ₒ α)).Range q) :
-    reply p q = r ↔ p (edge q r).1 = (edge q r).2 := by
+    permutationOracleImpl p q = r ↔ p (edge q r).1 = (edge q r).2 := by
   cases q with
   | inl x => rfl
   | inr y => exact p.symm_apply_eq.trans eq_comm
@@ -67,24 +62,24 @@ structure Trace (α : Type) where
 /-- Recording an answer from a compatible completion preserves compatibility. -/
 def record (t : Trace α) (q : (α ⊕ α)) (p : Extensions t.edges) :
     Trace α :=
-  ⟨edge q (reply p.1 q) :: t.edges, ⟨⟨p.1, by
+  ⟨edge q (permutationOracleImpl p.1 q) :: t.edges, ⟨⟨p.1, by
     intro e he
     rcases List.mem_cons.mp he with rfl | he
-    · exact (reply_eq_iff p.1 q _).mp rfl
+    · exact (permutationOracleImpl_eq_iff p.1 q _).mp rfl
     · exact p.2 e he⟩⟩⟩
 
 /-- Draw `p ∼ Unif(Ext(T))` from the completions of trace `T` and answer query `q` with
-`a = reply(p, q)`. Record the normalized edge and draw `p′` uniformly from the updated
+`a = permutationOracleImpl p q`. Record the normalized edge and draw `p′` uniformly from the updated
 completions. Then `(a, p′) =ᵈ (a, p)` for either query direction, including a repeated query. -/
 theorem bind_uniformExtensions_record (t : Trace α) (q : (α ⊕ α))
     {β : Type} [MeasurableSpace β]
     (k : ((α →ₒ α) + (α →ₒ α)).Range q → Equiv.Perm α → ProbComp β) :
     𝒟[uniformExtensions t.edges t.compatible >>= fun p =>
       uniformExtensions (record t q p).edges (record t q p).compatible >>=
-        fun p' => k (reply p.1 q) p'.1] =
-    𝒟[uniformExtensions t.edges t.compatible >>= fun p => k (reply p.1 q) p.1] := by
+        fun p' => k (permutationOracleImpl p.1 q) p'.1] =
+    𝒟[uniformExtensions t.edges t.compatible >>= fun p => k (permutationOracleImpl p.1 q) p.1] := by
   classical
-  let observe := fun p : Extensions t.edges => reply p.1 q
+  let observe := fun p : Extensions t.edges => permutationOracleImpl p.1 q
   let := t.compatible
   let := SampleableType.ofFintype (Extensions t.edges)
   refine Eq.trans ?_ (bind_uniform_fiber_observe observe (fun a p => k a p.1))
@@ -93,10 +88,10 @@ theorem bind_uniformExtensions_record (t : Trace α) (q : (α ⊕ α))
     { toFun := fun u => ⟨u.1.1, by
         intro edge he
         rcases List.mem_cons.mp he with rfl | he
-        · exact (reply_eq_iff u.1.1 q _).mp u.2
+        · exact (permutationOracleImpl_eq_iff u.1.1 q _).mp u.2
         · exact u.1.2 edge he⟩
       invFun := fun u => ⟨⟨u.1, fun edge he => u.2 edge (List.mem_cons_of_mem _ he)⟩,
-        (reply_eq_iff u.1 q _).mpr (u.2 _ (List.mem_cons_self ..))⟩
+        (permutationOracleImpl_eq_iff u.1 q _).mpr (u.2 _ (List.mem_cons_self ..))⟩
       left_inv := fun _ => rfl
       right_inv := fun _ => rfl }
   let := preimage_apply_nonempty observe p
@@ -355,8 +350,8 @@ instance instDecidableNormalSafe (program : List (α × α)) (edge : α × α) :
 /-- Record either query direction by appending its normalized forward edge. -/
 def recordNormal (t : RandomPermutation.Trace α) (q : (α ⊕ α))
     (p : Extensions t.edges) : RandomPermutation.Trace α :=
-  ⟨t.edges ++ [RandomPermutation.edge q (RandomPermutation.reply p.1 q)],
-    ⟨recordExtension t.edges p _ ((RandomPermutation.reply_eq_iff p.1 q _).mp rfl)⟩⟩
+  ⟨t.edges ++ [RandomPermutation.edge q (permutationOracleImpl p.1 q)],
+    ⟨recordExtension t.edges p _ ((RandomPermutation.permutationOracleImpl_eq_iff p.1 q _).mp rfl)⟩⟩
 
 /-- Resampling after recording an answer preserves the joint law of the answer and permutation. -/
 theorem bind_uniformExtensions_recordNormal (t : RandomPermutation.Trace α)
@@ -364,9 +359,9 @@ theorem bind_uniformExtensions_recordNormal (t : RandomPermutation.Trace α)
     (k : ((α →ₒ α) + (α →ₒ α)).Range q → Equiv.Perm α → ProbComp β) :
     𝒟[uniformExtensions t.edges t.compatible >>= fun p =>
       uniformExtensions (recordNormal t q p).edges (recordNormal t q p).compatible >>=
-        fun p' => k (RandomPermutation.reply p.1 q) p'.1] =
+        fun p' => k (permutationOracleImpl p.1 q) p'.1] =
       𝒟[uniformExtensions t.edges t.compatible >>=
-        fun p => k (RandomPermutation.reply p.1 q) p.1] := by
+        fun p => k (permutationOracleImpl p.1 q) p.1] := by
   refine Eq.trans ?_ (RandomPermutation.bind_uniformExtensions_record t q k)
   refine evalDist_bind_congr _ _ _ fun p => ?_
   have hu := uniformPermutations_congr (recordNormal t q p).edges
@@ -377,7 +372,7 @@ theorem bind_uniformExtensions_recordNormal (t : RandomPermutation.Trace α)
         List.mem_cons, List.not_mem_nil, or_false]
       exact or_comm)
   have hk := ((evalDistEq_iff_evalDist_eq.mpr
-    hu).bind_left (k (RandomPermutation.reply p.1 q))).evalDist_eq
+    hu).bind_left (k (permutationOracleImpl p.1 q))).evalDist_eq
   simpa only [uniformPermutations, bind_map_left] using hk
 
 end OracleComp.DualTable
@@ -404,13 +399,13 @@ variable {α : Type} [Fintype α] [DecidableEq α]
 /-- Answer law of a uniform trace extension in either direction. -/
 noncomputable def answerLaw (trace : List (α × α)) (htrace : Nonempty (Extensions trace))
     (q : (α ⊕ α)) : ProbComp (((α →ₒ α) + (α →ₒ α)).Range q) :=
-  (fun p => RandomPermutation.reply p q) <$> uniformPermutations trace htrace
+  (fun p => permutationOracleImpl p q) <$> uniformPermutations trace htrace
 
 /-- The answer law can equivalently be sampled directly from the extension subtype. -/
 theorem answerLaw_eq_uniformExtensions (trace : List (α × α))
     (htrace : Nonempty (Extensions trace)) (q : (α ⊕ α)) :
     answerLaw trace htrace q =
-      (fun p => RandomPermutation.reply p.1 q) <$> uniformExtensions trace htrace := by
+      (fun p => permutationOracleImpl p.1 q) <$> uniformExtensions trace htrace := by
   simp only [answerLaw, uniformPermutations, Functor.map_map]
 
 /-- For a safe answer, conditioning on the original trace plus a fresh program can only
@@ -425,16 +420,16 @@ theorem normal_answer_mass_le (trace program : List (α × α))
         (extensions_append_nonempty trace program h htrace) q)}[r = a] := by
   have hm := (evalDistEq_iff_evalDist_eq.mpr
     (map_install_uniformPermutations trace program h htrace)).prEvent_eq
-    (fun p => RandomPermutation.reply p q = a)
+    (fun p => permutationOracleImpl p q = a)
   rw [prEvent_map] at hm
   calc
-    _ ≤ Pr{let r ← (fun p => RandomPermutation.reply (install p program) q) <$>
+    _ ≤ Pr{let r ← (fun p => permutationOracleImpl (install p program) q) <$>
         uniformPermutations trace htrace}[r = a] := by
       apply map_apply_le_map_apply_of_imp
       intro p _ hp
-      apply (RandomPermutation.reply_eq_iff (install p program) q a).mpr
+      apply (RandomPermutation.permutationOracleImpl_eq_iff (install p program) q a).mpr
       exact install_preserves_normal p program _
-        ((RandomPermutation.reply_eq_iff p q a).mp hp) hsafe
+        ((RandomPermutation.permutationOracleImpl_eq_iff p q a).mp hp) hsafe
     _ = _ := by
       rw [prEvent_map, hm, answerLaw, prEvent_map]
 
@@ -462,9 +457,9 @@ theorem answerLaw_eq_pure_of_recorded (trace : List (α × α))
   let : MeasurableSpace (((α →ₒ α) + (α →ₒ α)).Range q) := ⊤
   let : MeasurableSpace (Extensions trace) := ⊤
   rw [answerLaw_eq_uniformExtensions]
-  have hr : (fun p : Extensions trace => RandomPermutation.reply p.1 q) = fun _ => a := by
+  have hr : (fun p : Extensions trace => permutationOracleImpl p.1 q) = fun _ => a := by
     funext p
-    exact (RandomPermutation.reply_eq_iff p.1 q a).mpr (p.2 _ ha)
+    exact (RandomPermutation.permutationOracleImpl_eq_iff p.1 q a).mpr (p.2 _ ha)
   rw [hr, _root_.evalDist_map_const, measure_univ, one_smul, evalDist_pure]
 
 /-- A fresh forward answer has exactly the uniform unused-output law in the ambient type:

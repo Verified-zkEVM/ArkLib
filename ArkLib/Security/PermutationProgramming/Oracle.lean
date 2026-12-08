@@ -28,13 +28,28 @@ def backwardPermutationOracle (α : Type*) : OracleSpec α := α →ₒ α
 def permutationOracle (α : Type*) : OracleSpec (α ⊕ α) :=
   forwardPermutationOracle α + backwardPermutationOracle α
 
-/-- For a fixed permutation `p`, reply with `p(x)` to forward input `x` and `p⁻¹(y)` to
-inverse input `y`. -/
-@[simps]
+/-- Answer queries with one fixed permutation `p`: `p(x)` for forward input `x` and `p⁻¹(y)`
+for inverse input `y`. Both directions use the same permutation. -/
+def permutationOracleImpl {α : Type} (p : Equiv.Perm α) : QueryImpl (permutationOracle α) Id where
+  toFun
+  | Sum.inl state => p state
+  | Sum.inr state => p.symm state
+
+@[simp] theorem permutationOracleImpl_inl {α : Type} (p : Equiv.Perm α) (x : α) :
+    permutationOracleImpl p (Sum.inl x) = p x := rfl
+
+@[simp] theorem permutationOracleImpl_inr {α : Type} (p : Equiv.Perm α) (y : α) :
+    permutationOracleImpl p (Sum.inr y) = p.symm y := rfl
+
+/-- `permutationOracleImpl p` as a deterministic `ProbComp` interpreter. -/
 def permutationOracleQueryImpl {α : Type} (p : Equiv.Perm α) :
     QueryImpl (permutationOracle α) ProbComp where
-  toFun
-  | Sum.inl state => pure (p state)
-  | Sum.inr state => pure (p.symm state)
+  toFun q := pure (permutationOracleImpl p q)
+
+@[simp] theorem permutationOracleQueryImpl_inl {α : Type} (p : Equiv.Perm α) (x : α) :
+    permutationOracleQueryImpl p (Sum.inl x) = pure (p x) := rfl
+
+@[simp] theorem permutationOracleQueryImpl_inr {α : Type} (p : Equiv.Perm α) (y : α) :
+    permutationOracleQueryImpl p (Sum.inr y) = pure (p.symm y) := rfl
 
 end OracleSpec

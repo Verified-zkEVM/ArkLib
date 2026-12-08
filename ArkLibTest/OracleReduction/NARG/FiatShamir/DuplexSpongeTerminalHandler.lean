@@ -148,13 +148,10 @@ example :
 end DuplexSpongeTerminalHandler
 
 -- The library axiom sweep covers the production theorems. These two regressions live only in
--- the test tree, so their axioms are checked here.
-/-- info: 'DuplexSpongeTerminalHandler.optimized_rejects' depends on axioms:
-[propext, Classical.choice, Quot.sound] -/
-#guard_msgs (whitespace := lax) in
-#print axioms DuplexSpongeTerminalHandler.optimized_rejects
-
-/-- info: 'DuplexSpongeTerminalHandler.fullWalk_accepts' depends on axioms:
-[propext, Classical.choice, Quot.sound] -/
-#guard_msgs (whitespace := lax) in
-#print axioms DuplexSpongeTerminalHandler.fullWalk_accepts
+-- the test tree, so this check rejects any axiom outside the three standard ones.
+run_cmd do
+  for decl in [``DuplexSpongeTerminalHandler.optimized_rejects,
+      ``DuplexSpongeTerminalHandler.fullWalk_accepts] do
+    for ax in ← Lean.collectAxioms decl do
+      unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
+        throwError "unexpected axiom {ax} in {decl}"

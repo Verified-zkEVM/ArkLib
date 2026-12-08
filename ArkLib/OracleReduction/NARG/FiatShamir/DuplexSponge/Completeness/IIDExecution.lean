@@ -132,16 +132,6 @@ end Vectors
 
 variable {U : Type} [SpongeUnit U] [SpongeSize U]
 
-/-- One operational squeeze step, with the absorbing cursor reset before reading. -/
-private def readStep (sponge : CanonicalDuplexSponge U) :
-    OracleComp (forwardPermutationOracle (CanonicalSpongeState U))
-      (U × CanonicalDuplexSponge U) := do
-  let next ← if sponge.squeezePos.val = (SpongeSize.R U) then do
-      let state ← query (spec := forwardPermutationOracle (CanonicalSpongeState U)) sponge.state
-      pure ({ state := state, absorbPos := 0, squeezePos := 0 } : CanonicalDuplexSponge U)
-    else pure { sponge with absorbPos := 0 }
-  pure (next.state[next.squeezePos.val], { next with squeezePos := next.squeezePos + 1 })
-
 /-- List-valued view of the actual squeeze, avoiding irrelevant output-vector casts. -/
 private def squeezeList (sponge : CanonicalDuplexSponge U) (len : ℕ) :
     OracleComp (forwardPermutationOracle (CanonicalSpongeState U))
@@ -156,10 +146,10 @@ private def squeezeList (sponge : CanonicalDuplexSponge U) (len : ℕ) :
 /-- A positive squeeze is its first operational step followed by the remaining output. -/
 private theorem squeezeList_succ (sponge : CanonicalDuplexSponge U) (len : ℕ) :
     squeezeList sponge (len + 1) = (do
-      let head ← readStep sponge
+      let head ← sponge.squeezeOne
       let rest ← squeezeList head.2 len
       pure (head.1 :: rest.1, rest.2)) := by
-  simp only [squeezeList, DuplexSponge.squeeze, readStep, pure_bind]
+  simp only [squeezeList, DuplexSponge.squeeze, DuplexSponge.squeezeOne, pure_bind]
   split <;> simp [SpongeState.get, Vector.toList_cast, Vector.toList_append]
 
 /-- Splitting a squeeze into consecutive lengths preserves all oracle operations. -/
@@ -190,12 +180,13 @@ private theorem squeezeList_within_rate (state : CanonicalSpongeState U) (pos le
       apply Fin.ext
       exact Fin.val_add_one_of_lt hpos
     rw [squeezeList_succ]
-    simp only [readStep, ite_eq_right (Nat.ne_of_lt hpos), pure_bind, hnext]
+    simp only [DuplexSponge.squeezeOne, ite_eq_right (Nat.ne_of_lt hpos), pure_bind, hnext]
     rw [ih (pos + 1) (by omega)]
     have hstate : pos < state.toList.length := by
       simpa using hpos.trans (SpongeSize.R_lt_N (U := U))
     rw [List.drop_eq_getElem_cons hstate, List.take_succ_cons]
-    simp only [pure_bind, Vector.getElem_toList, Nat.add_assoc, Nat.add_comm 1 len]
+    simp only [pure_bind, Vector.getElem_toList, Nat.add_assoc, Nat.add_comm 1 len,
+      SpongeState.get, Fin.getElem_fin, id_eq]
 
 /-- A positive squeeze at the exhausted cursor first requests the next full state. -/
 private theorem squeezeList_full (sponge : CanonicalDuplexSponge U) (len : ℕ) (hlen : 0 < len)
@@ -207,7 +198,7 @@ private theorem squeezeList_full (sponge : CanonicalDuplexSponge U) (len : ℕ) 
   cases len with
   | zero => omega
   | succ len =>
-    simp only [squeezeList_succ, readStep, hpos, Fin.val_last, ↓reduceIte,
+    simp only [squeezeList_succ, DuplexSponge.squeezeOne, hpos, Fin.val_last, ↓reduceIte,
       Fin.val_zero, ite_eq_right (Nat.ne_of_lt (SpongeSize.R_pos U)), pure_bind, bind_assoc]
 
 /-- A short positive squeeze from an exhausted cursor reads a prefix of one fresh state. -/

@@ -8,6 +8,7 @@ import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Construction
 import ArkLib.OracleReduction.NARG.FiatShamir.Canonical.Construction
 import VCVio.OracleComp.EvalDist.DiscreteTVDistBind
 import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Completeness
+import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Optimized
 
 /-!
 # Protocol-facing duplex-sponge execution regressions
@@ -16,6 +17,8 @@ A salt of seven and a permutation that increments each byte give verifier messag
 The inverse decrements bytes, so the expected NARG string also checks forward-query routing.
 The last section discharges every hypothesis of the DSFS completeness-error bound for this
 protocol, with an identity decoder of bias zero, and evaluates the bound to `9 / 65536`.
+A variant whose verifier accepts on a fair private coin has source error `1 / 2` and is not
+perfectly complete. The default and optimized DSFS bounds then evaluate to `1 / 2 + 9 / 65536`.
 Two small schedules check that `NondegenerateRounds` rejects adjacent verifier messages and an
 empty prover message just before a verifier message.
 -/
@@ -297,15 +300,78 @@ example (impl : QueryImpl ambient (StateT Bool ProbComp)) :
     (protocol_completeness impl)
   simpa only [spongeLoss_eq, bias_bound, Finset.sum_const_zero, add_zero, zero_add] using h
 
-/-- The serialized DSFS argument fails with probability at most `9 / 65536`. -/
-example (impl : QueryImpl ambient (StateT Bool ProbComp)) :
-    ((protocol : InteractiveProtocol ambient Unit Bool spec).duplexSpongeFiatShamirBytesUniform
-      1 serializer).completeness (DuplexSpongeOracleFamily.sampleWithState (pure false))
-      (DuplexSpongeOracleFamily.withStatefulOracle impl) {p | p.2 = false} (9 / 65536) := by
-  have h := DuplexSpongeFS.duplex_sponge_fiat_shamir_completeness _ (pure false) impl bias
-    serializer nondegenerate
-    (protocol_completeness impl)
-  simpa only [spongeLoss_eq, bias_bound, Finset.sum_const_zero, add_zero, zero_add] using h
+/-- The same protocol, except that the verifier accepts on a fair private coin. -/
+def coinProtocol : InteractiveProtocol ambient Unit Bool spec :=
+  { (protocol : InteractiveProtocol ambient Unit Bool spec) with
+    verifier := ⟨fun _ _ => return (← samplePrivateUniform (Fin 2)) == 0⟩ }
+
+/-- An ambient handler that answers every query with zero. -/
+def zeroImpl : QueryImpl ambient (StateT Bool ProbComp) := ⟨fun _ => pure #v[0]⟩
+
+theorem coinProtocol_run : coinProtocol.run () false = (do
+    let _ ← spec.getChallenge ⟨0, rfl⟩
+    liftM (do return (← samplePrivateUniform (Fin 2)) == 0 :
+      OracleComp (unifSpec + ambient) Bool)) := by
+  simp [coinProtocol, InteractiveProtocol.Core.run, Prover.runToRound, Prover.processRound,
+    InteractiveProver.toReductionProver, InteractiveProtocol.Core.withPrivateCoins,
+    ProverRound.mapOracles, protocol, spec]
+
+/-- The coin verifier accepts the honest run with probability `1 / 2`. -/
+theorem coinProtocol_completeness :
+    coinProtocol.completeness (pure false) zeroImpl {p | p.2 = false} (1 / 2) := by
+  rintro ⟨⟩ wit (rfl : wit = false)
+  rw [coinProtocol_run]
+  simp only [simulateQ_bind, QueryImpl.simulateQ_addLift_liftM_left,
+    QueryImpl.simulateQ_addLift_liftM_right, simulateQ_map, simulateQ_samplePrivateUniform,
+    StateT.run'_eq, StateT.run_bind, StateT.run_monadLift, monadLift_self, bind_pure_comp,
+    bind_map_left, map_bind, pure_bind, Functor.map_map]
+  simp only [prEvent_norm, OracleComp.prEvent_bind_const]
+  rw [StateT.run_map, StateT.run_monadLift]
+  simp only [monadLift_self, prEvent_norm, beq_iff_eq]
+  rw [SampleableType.prEvent_uniformSample_eq_singleton]
+  norm_num
+
+/-- The coin verifier is not perfectly complete, so the clients below need a nonzero source
+error. -/
+theorem coinProtocol_not_perfect :
+    ¬ coinProtocol.completeness (pure false) zeroImpl {p | p.2 = false} 0 := by
+  intro h
+  have hp := h () false rfl
+  rw [coinProtocol_run] at hp
+  simp only [simulateQ_bind, QueryImpl.simulateQ_addLift_liftM_left,
+    QueryImpl.simulateQ_addLift_liftM_right, simulateQ_map, simulateQ_samplePrivateUniform,
+    StateT.run'_eq, StateT.run_bind, StateT.run_monadLift, monadLift_self, bind_pure_comp,
+    bind_map_left, map_bind, pure_bind, Functor.map_map] at hp
+  simp only [prEvent_norm, OracleComp.prEvent_bind_const] at hp
+  rw [StateT.run_map, StateT.run_monadLift] at hp
+  simp only [monadLift_self, prEvent_norm, beq_iff_eq] at hp
+  rw [SampleableType.prEvent_uniformSample_eq_singleton] at hp
+  norm_num at hp
+
+/-- The serialized default DSFS argument of the coin protocol fails with probability at most
+`1 / 2 + 9 / 65536`. -/
+example : (coinProtocol.duplexSpongeFiatShamirBytesUniform 1 serializer).completeness
+    (DuplexSpongeOracleFamily.sampleWithState (pure false))
+    (DuplexSpongeOracleFamily.withStatefulOracle zeroImpl) {p | p.2 = false}
+    (1 / 2 + 9 / 65536) := by
+  have h := DuplexSpongeFS.duplex_sponge_fiat_shamir_completeness coinProtocol (pure false)
+    zeroImpl bias serializer nondegenerate coinProtocol_completeness
+  simpa only [spongeLoss_eq, bias_bound, Finset.sum_const_zero, add_zero] using h
+
+/-- The serialized optimized DSFS argument of the coin protocol has the same bound. The final
+round is a prover message, so the optimized prover skips no verifier message handler. -/
+example : (coinProtocol.duplexSpongeFiatShamirBytesUniformOptimized 1 serializer).completeness
+    (DuplexSpongeOracleFamily.sampleWithState (pure false))
+    (DuplexSpongeOracleFamily.withStatefulOracle zeroImpl) {p | p.2 = false}
+    (1 / 2 + 9 / 65536) := by
+  have ht : coinProtocol.PreservesTerminalState zeroImpl :=
+    ProverRound.PreservesTerminalState.of_lastIsProverMessage _ _ rfl
+  have h := DuplexSpongeFS.Optimized.duplex_sponge_fiat_shamir_completeness coinProtocol
+    (pure false) zeroImpl bias serializer nondegenerate ht coinProtocol_completeness
+  simpa only [spongeLoss_eq, bias_bound, Finset.sum_const_zero, add_zero] using h
+
+/-- The bound is below one, so both arguments accept with positive probability. -/
+example : (1 / 2 + 9 / 65536 : NNReal) < 1 := by norm_num
 
 end QuantitativeCompleteness
 
