@@ -34,8 +34,9 @@ Each such challenge has probability at most its error.
   `k • e` when every node error is at most `e` and every path has at most `k` challenges.
 * `card_challengeNodesOn_append` splits the challenge count of a path through an appended
   protocol into the counts of its two parts. `card_challengeNodesOn_countdown_le` bounds the
-  count on a count-down iteration (`StageChain.Composed.iterateDownFree`) by the sum of the stage
-  counts, which supplies the `k` of the `_uniform` forms for a composed chain.
+  count on a protocol that appends the same suffix on every path of each stage, as chains built
+  by uniform-suffix builders such as `StageChain.Composed.consFreeSeg` do, by the sum of the stage
+  counts. This supplies the `k` of the `_uniform` forms for such a chain.
 * For plain verifiers, the `soundnessWith_of_rbrSoundness` and `soundnessUsing_of_rbrSoundness`
   forms give the bound under interpretations that preserve the prescribed challenge
   distributions. An oracle verifier queries no oracle besides its input and message oracles, so
@@ -358,8 +359,8 @@ theorem card_challengeNodesOn_receiver {a : P.A} {next : P.B a → FreeM P Unit}
 `path₁` of `protocol₁` followed by a path of the suffix `protocol₂ path₁` (`Path.split`). The
 challenge nodes it meets are those `path₁` meets in `protocol₁` and those the suffix path meets in
 `protocol₂ path₁`, so their numbers add. When every challenge node of the composition has error
-at most a common `e`, `OracleVerifier.soundness_of_rbrSoundness_uniform` turns this count into
-the bound `e` times the sum of the stages' challenge counts. -/
+at most a common `e`, and the sum of the stages' challenge counts is at most `k` on every complete
+path, `OracleVerifier.soundness_of_rbrSoundness_uniform` gives the soundness bound `k • e`. -/
 theorem card_challengeNodesOn_append :
     (protocol₁ : FreeM P Unit) → (protocol₂ : Path protocol₁ → FreeM P Unit) →
     (path : Path (protocol₁.append protocol₂)) →
@@ -384,8 +385,10 @@ left, in which `protocol (k + 1)` runs the stage protocol `stage k` and then `pr
 every path. If every path of `stage i` meets at most `count i` challenge nodes and every path of
 `protocol 0` at most `last`, then every path of `protocol k` meets at most
 `∑ i < k, count i + last`. This is the special case of `card_challengeNodesOn_append` in which
-the suffix `protocol k` is the same on every path of `stage k`. It is the shape of a chain built
-by `StageChain.Composed.iterateDownFree`; Sum-check's chain, for example, has one challenge per
+the suffix `protocol k` is the same on every path of `stage k`. Chains built by
+`StageChain.Composed.iterateDownFree` with a uniform-suffix builder such as
+`StageChain.Composed.consFreeSeg` have this shape; a builder that continues with different
+suffixes on different paths does not. Sum-check's chain, for example, has one challenge per
 stage and none after the last. -/
 theorem card_challengeNodesOn_countdown_le (protocol stage : ℕ → FreeM P Unit)
     (hprotocol : ∀ k, protocol (k + 1) = (stage k).append fun _ => protocol k)
