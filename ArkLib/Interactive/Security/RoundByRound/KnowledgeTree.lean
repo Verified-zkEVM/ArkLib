@@ -82,7 +82,7 @@ each input statement, adds the root extraction into the input relation and gives
   `.down b tail` the history holds a move `x` with `roles.toFunB a x = b`. Matching that equation
   against `rfl` substitutes `b`. The recursive call is then on `tail` itself, in the subtree for
   `x`. `extractStepAt` and `extractLeafAt` match the same way but recurse structurally on the
-  tree, from `T` to the subtree `k x`. Their types only mention `WitnessAt`. They need no
+  tree, from `T` to the subtree `k x`. Since their types mention only `WitnessAt`, they need no
   reduction of their own.
 * **The root step.** The tree has no root extraction: its root witness type `Wit` is whatever the
   first step maps into. `RBRKnowledgeCert` adds `extractRoot : WitRoot → Option WitIn`, which
