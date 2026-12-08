@@ -106,9 +106,13 @@ follows it. A green build does not check these rules, so check them yourself:
    theorem. Test the public interface with a real caller and satisfiable hypotheses.
 5. **Computability**: apply the [computability policy](../../CONTRIBUTING.md#computability), and
    use [`make-computable.md`](make-computable.md) to sort the blockers. Protocols and functions
-   that calculate values must run. From an ordinary caller, run concrete examples with known
-   results. Include success, failure, and boundary cases, and record the results. An admitted
-   body can produce code that panics.
+   that calculate values must run. Trace computational steps through helpers and instances;
+   reject classical existence/choice shortcuts that supply runtime data or branch decisions.
+   Classical reasoning in erased proofs is permitted. Identify the concrete implementation of
+   each claimed construction and check its correctness contract against the theorem that uses it.
+   From an ordinary caller, run concrete examples with known results. Include success, failure,
+   and boundary cases, and record the results. An admitted body can produce code that panics.
+   This check does not require an efficiency bound.
 6. **Performance**: measure before you change a proof for speed. Use the build timings or the Lean
    profiler to find the slow declaration and tactic. Compare the times on the same workload. Do
    not expand a stable terminal `simp` into a `simp only` list. A shorter proof is not always
