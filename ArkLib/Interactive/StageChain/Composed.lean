@@ -43,8 +43,6 @@ grows with the chain.
 ## Main statements
 
 * `StageChain.Composed.iterate_zero`, `StageChain.Composed.iterate_succ`: unfolding `iterate`.
-* `OracleVerifier.Accepts.comapInputs`: transport `OracleVerifier.Accepts` through
-  `OracleVerifier.comapInputs`.
 * `StageChain.Composed.iterateDown_zero`, `StageChain.Composed.iterateDown_succ` and their
   `iterateDownFree` versions: unfolding the count-down iterations.
 
@@ -415,20 +413,5 @@ theorem ofFinThen_succ (n : ℕ) {StmtIn : Fin (n + 2) → Type} {B : Fin (n + 2
   rfl
 
 end StageChain.Composed
-
-/-- Transport `OracleVerifier.Accepts` through `OracleVerifier.comapInputs`. -/
-def OracleVerifier.Accepts.comapInputs {protocol : OracleProtocol} {StmtIn StmtOut : Type}
-    {In In' Out : OracleBundle}
-    {V : OracleVerifier protocol StmtIn StmtOut In Out}
-    (acc : V.Accepts) (r : OracleMap In' In) :
-    (V.comapInputs r).Accepts where
-  out stmt v data := acc.out stmt v (r.f data.1, data.2)
-  outQ stmt v := simulateQ (r.par (OracleMap.id _)).impl (acc.outQ stmt v)
-  simulateQ_outQ stmt v data :=
-    (OracleMap.simulate_eq (r.par (OracleMap.id _)) data _).trans
-      (acc.simulateQ_outQ stmt v (r.f data.1, data.2))
-  accepted stmt v data t h := by
-    rw [OracleVerifier.comapInputs_verifyWith] at h
-    exact acc.accepted stmt v (r.f data.1, data.2) t h
 
 end Interactive

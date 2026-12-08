@@ -7,7 +7,7 @@ and this design record).
 `ArkLib/Interactive/Choreo/` (`Context.lean`, `Basic.lean`, `Projection.lean`, `Erase.lean` in
 #1716; `Composition.lean` in #1717),
 `ArkLib/Interactive/Security/Composition/RoundByRoundSoundness.lean` (#1718), and
-`ArkLib/ProofSystem/Sumcheck/Choreo.lean` (#1719, with this design record).
+`ArkLib/ProofSystem/Sumcheck/Relative.lean` (#1719, with this design record).
 
 Every `ArkLib/Interactive/` module keeps Lean 4.36 module structure (`module`, `public import`,
 `@[expose] public section`), satisfies the universe rule (`lake exe universe-rule`), and introduces
@@ -136,50 +136,47 @@ manual `Cursor.Spine` or `PartialTranscriptAt` induction in protocol proofs.
   `iterate`, and `ofFinThen` for multi-stage chains (`StageChain.Composed`, whose own `iterate`
   combinator landed earlier in #1633).
 
-### 6. Relative Sumcheck (`ArkLib/ProofSystem/Sumcheck/Choreo.lean`)
+### 6. Relative Sumcheck (`ArkLib/ProofSystem/Sumcheck/Relative.lean`)
 
-In PR #1719 (building on #1714–#1718 and #1722), using `Choreo` (#1716, #1717), `RBRSoundnessTree`
-(#1715), `StageChain.Composed.consFree` (#1633), and `StageChain.RbrSoundnessStages.iterate`
-(#1718), `Sumcheck.Choreo` expresses Sumcheck as one relative round iterated `n` times (in parallel
-with `indexedVerifier`):
+PR #1719 states Sumcheck as one relative round, repeated once per variable, in parallel with
+`indexedVerifier`. `Sumcheck.Relative` builds on `Choreo` (#1716, #1717), `RBRSoundnessTree`
+(#1715), `StageChain.Composed.consFree` (#1633) and `StageChain.RbrSoundnessStages` (#1718):
 
-- `MvPolyFamily.fixFirstVar` binds coordinate `0` of a `(k + 1)`-variable oracle to the
-  challenge `r`, leaving a `k`-variable virtual oracle (`MvPolyFamily.slot k`).
-- `UniPolyCarrier` and `MvPolyFamily` decouple the round choreography `sumcheckRoundChoreo`
-  (whose verifier body uses `verifierSumFin` over `VerifierComp`) from the polynomial
-  representation. Computable `PolyVec R deg` and `EvalFn R k` provide self-contained evaluation
-  fixtures (`boolEvalRoundFn` tests the multilinear case by linearly interpolating `{0, 1}`
-  evaluations) independent of `CompPoly`, and run directly in `#guard_msgs in #eval` checks.
-  Mathlib's degree-bounded carriers `R⦃≤ deg⦄[X]` (`mathlibUniPolyCarrier`) and
-  `R⦃≤ deg⦄[X Fin k]` (`mvPolyFamily`) connect pointwise via the executable oracle-interface
-  refinements `polyVecToPolyMap`, `polyToPolyVecMap`, and `mvPolyToEvalFnMap`.
-  `MvPolyFamily.zeroEndpointMap` and `MvPolyFamily.evalAtZero` adapt the countdown endpoint
-  `n - Fin.last n` back to `0` for symbolic-`n` callers.
-- `sumcheckIteratedChain` builds the `n`-round chain with statement-free
-  `StageChain.Composed.consFree` composition (`iterateFree`, matching `StageChain.Composed.iterate`
-  on `.chain` via `sumcheckIteratedChain_chain_eq`). Consequently, each query to the final oracle
-  makes one query to the input polynomial and none to the round messages. `sumcheckIteratedProversFor`
-  builds executable carrier-generic provers for the chain.
-- Because `Choreo.oracleVerifier` and `Choreo.oracleAccepts` take the whole `Choreo` script
-  (including the prover's `roundFn`), projecting directly through noncomputable `relRoundPoly`
-  would block code generation, and no generic `roundFn` transport for `oracleAccepts` exists yet.
-  Therefore `ArkLib/ProofSystem/Sumcheck/Choreo.lean` defines `sumcheckRoundRoute`,
-  `sumcheckRoundVerifier`, and `sumcheckRoundAccepts` separately from `roundFn`, and proves
-  `sumcheckRoundVerifier_eq` (`Choreo.oracleVerifier (sumcheckRoundChoreo ...) = sumcheckRoundVerifier ...`).
-- All security theorems cover the Mathlib carriers (`mvPolyFamily` with `mathlibUniPolyCarrier`)
-  and use the noncomputable honest round function `relRoundPoly`:
-  - Over any commutative semiring `R` with decidable equality, `sumcheckIteratedChain_completeness`
-    proves perfect `n`-round completeness (`ε = 0` via `StageChain.Provers.completeness`) for every
-    stateless challenge implementation.
-  - Over any finite `IsDomain` commutative semiring `R` and any challenge sampler whose single-round
-    output distribution matches `$ᵗ R` (`IsUniformRoundDraw`), `sumcheckIteratedChain_rbrSoundness_uniform`
-    proves `n`-round RBR soundness (`deg / |R|` per challenge) under `⟨chain.draw⟩`.
-  - When `⟨chain.draw⟩` runs independently at each challenge node via
-    `StatefulOracle.ofStateless ⟨chain.draw⟩`, `sumcheckIteratedChain_soundness` (from
-    `OracleVerifier.soundness_of_rbrSoundness_uniform`) bounds by `n * deg / |R|` the probability
-    that a false input produces both verifier acceptance and a true terminal evaluation claim
-    `(outStmt, outData) ∈ sumcheckLang D (n - Fin.last n)` (equivalent to
-    `(mvPolyFamily R deg).evalAtZero outData = outStmt` by `mem_sumcheckLang_sub_finLast_iff`).
+- **Claims and oracles.** A claim with `k` variables left is a target `t` and a polynomial
+  `f : CMvPolynomial k R` with degree at most `deg` in each variable. It holds when
+  `∑ x : Fin k → Fin d, f(D ∘ x) = t` (`sumcheckLang`). The input oracle `input R deg k` answers
+  evaluation queries at points `Fin k → R`. The round message is
+  `Sumcheck.Impl.Representation.Message R deg`, queried at points of `R`.
+- **One round.** `round deg D k t` is a `Choreo` script. The prover sends `roundMessage`, the
+  computable honest polynomial `g(X) = ∑ x, f(X, D ∘ x)`, as an oracle. The verifier draws `r`,
+  checks `∑ i, g(D i) = t` with `d` queries (`roundCheck`, through `VerifierComp.sumFin`) and
+  outputs the claim `g(r)` about the virtual oracle `fixFirstVar r`. The data of `fixFirstVar r`
+  is `CMvPolynomial.partialEvalFirst r f`, and it answers a query `x` with the single query
+  `Fin.cons r x`. The verifier, acceptance certificate, prover and reduction are
+  `Choreo.oracleVerifier`, `Choreo.oracleAccepts`, `Choreo.oracleProver` and
+  `Choreo.oracleReduction` of the script. No verifier is written by hand, and all four are
+  computable because the carriers are CompPoly types.
+- **One-round security.** `round_completeness` proves perfect completeness for every challenge
+  implementation from the joint run (`Choreo.oracleReduction_completeness_of_jointRun`).
+  `round_rbrSoundness` proves round-by-round soundness with error `deg / |R|` through
+  `RBRSoundnessTree`. From a false claim, a message that passes the check differs from the honest
+  message but has the same sum over `D`. The two then agree at `r` with probability at most
+  `deg / |R|`.
+- **The chain.** `chain D k` runs `k` rounds, from `k` variables down to `0`. It is built by
+  `StageChain.Composed.iterateDownFree` from one `consFree` segment per round (`roundSegment`).
+  The chain recurses on the number of remaining variables, so `chain D (k + 1)` is
+  `round deg D k` in front of `chain D k` by definition, and no cast between variable counts
+  appears. The output oracle of a round does not depend on the claim, so every boundary is
+  statement-free. A query to the final oracle therefore makes one query to the input polynomial,
+  at the challenge point, and none to the round messages.
+- **Chain security.** `StageChain.Provers.iterateDown` and
+  `StageChain.RbrSoundnessStages.iterateDown` build the certificates `provers` and `rbrStages`
+  from the one-round theorems. `chain_completeness` is perfect completeness for every challenge
+  implementation. Under uniform challenges (`$ᵗ R`), `chain_rbrSoundness` and
+  `rbrStages_error_le` give round-by-round soundness with error at most `deg / |R|` at every
+  challenge, and `chain_soundness` gives soundness with error `k * deg / |R|` through
+  `OracleVerifier.soundness_of_rbrSoundness_uniform`. The challenge count comes from
+  `card_challengeNodesOn_countdown_le`.
 
 ## Alternatives considered
 
@@ -187,15 +184,18 @@ with `indexedVerifier`):
    translation pass to `Protocol` / `OracleProtocol` would duplicate transcripts, execution, and
    security definitions. Indexing `Choreo` directly over `Mode.Tree` (`Protocol` and `OracleProtocol`)
    avoids duplicate interaction types.
-2. **Prover-dependent `Choreo.oracleVerifier` only vs. a separate executable `sumcheckRoundVerifier`.**
-   Using `Choreo.oracleVerifier` directly with `relRoundPoly` makes the verifier depend on a
-   noncomputable `roundFn`. Defining `sumcheckRoundVerifier` separately and proving
-   `sumcheckRoundVerifier_eq` keeps the verifier executable while preserving soundness against the
-   choreography.
+2. **Mathlib carriers with a hand-written executable verifier.** An earlier version of #1719 used
+   Mathlib polynomials and a noncomputable honest round polynomial, so the projected verifier
+   could not run. It wrote a second, executable verifier and proved the two equal. With CompPoly
+   carriers the honest message is computable, so the projected verifier runs as it is.
 3. **Full `OracleVerifier.Agrees` for sequential composition.** Requiring `outputMap.f` agreement on
    rejecting transcripts fails when `Choreo.bind` skips suffix queries after an early `guard`
    failure. Weakening to `OracleVerifier.DecisionAgrees` keeps every security transfer while allowing
    unconditional composition.
+4. **The `Fin`-indexed `StageChain.Composed.iterate` for the Sumcheck chain.** Indexing round `i`
+   by `i : Fin (n + 1)` with `n - i` variables left needs a cast between `n - i.succ + 1` and
+   `n - i` at every round, and transports of provers and certificates along chain equalities.
+   Counting down on the number `k : ℕ` of remaining variables makes each step hold by definition.
 
 ## Consequences
 
@@ -203,36 +203,18 @@ with `indexedVerifier`):
   provers, verifiers, `Accepts` certificates, and `Choreo.erase` plain reductions, with proved
   equivalence to `Choreo.jointRun` / `Choreo.plainJointRun` and unconditional `DecisionAgrees`
   under `Choreo.bind`.
-- **Coexisting Sumcheck formulations:** `Sumcheck.Choreo` lives alongside `indexedVerifier` as a
+- **Coexisting Sumcheck formulations:** `Sumcheck.Relative` lives alongside `indexedVerifier` as a
   parallel relative-round formulation without altering `indexedVerifier` or its existing proofs.
-- **Hand-written Sumcheck verifier (`sumcheckRoundVerifier`):** until a verifier-only projection
-  exists on `Choreo`, `Sumcheck.Choreo` defines `sumcheckRoundRoute`, `sumcheckRoundVerifier`, and
-  `sumcheckRoundAccepts` explicitly and equates the verifier via `sumcheckRoundVerifier_eq`.
-- **New carriers vs. existing Sumcheck abstractions:** `UniPolyCarrier` parallels the `(M, eval)`
-  pair used by `protocolOn` and `verifierOn`, and `PolyVec` / `EvalFn` run in self-contained
-  `#guard_msgs in #eval` fixtures alongside `Sumcheck.Impl.Representation.Message`.
-- **Placement of generic helpers:** the four `comapInputs` / `rbrSoundness_mono` adapters sit beside
-  their owners in `ArkLib/Interactive/`, whereas several generic helpers (`verifierSumFin`,
-  `iterateFree`, `iterateFree_chain_eq`, `proversCastChain*`, `rbrStagesCastChain*`,
-  `combineDraw_le*`, `iterate_rbrStages_error_le`, `card_challengeNodesOn_eq_of_eq`,
-  `card_challengeNodesOn_eq_pure`) remain in `ArkLib/ProofSystem/Sumcheck/Choreo.lean`.
+- **Executable relative Sumcheck:** `Sumcheck.Relative` uses the CompPoly carriers of
+  `Sumcheck.Computable` (`CMvPolynomial` inputs and `Representation.Message`), so its tests run the
+  honest provers against the projected verifiers.
+- **Placement of generic helpers:** the generic lemmas that the chain needs (`VerifierComp.sumFin`,
+  the count-down iterators, `combineDraw_le`, `StageChain.RbrSoundnessStages.error_le` and the
+  challenge-count lemmas) live with their owners in `ArkLib/Interactive/`. The Sumcheck module
+  contains no generic lemma.
 
 ## Open points
 
-1. **Computable security transfer and `indexedVerifier` equivalence (tracked on the
-   [roadmap](../05-roadmap.md)).** Instantiate `UniPolyCarrier` at `Sumcheck.Impl.Representation.Message`
-   (or unify `UniPolyCarrier` with `protocolOn` / `verifierOn`), prove protocol-level execution
-   correspondence and security transfer to the computable instantiation (reusing `Sumcheck.Computable`
-   transfers where applicable), and relate `Sumcheck.Choreo` to `indexedVerifier`.
-2. **Verifier-only projection from `Choreo`.** Factor a projection out of `Choreo.oracleVerifier`
-   and `Choreo.oracleAccepts` that ignores the prover's `roundFn`, removing the need for a separate
-   `sumcheckRoundVerifier` and `sumcheckRoundAccepts`.
-3. **Move generic helpers to their `Interactive/` owners.** Move:
-   - `verifierSumFin` to `ArkLib/Interactive/Choreo/Context.lean`,
-   - `iterateFree` and `iterateFree_chain_eq` to `ArkLib/Interactive/StageChain/Composed.lean`,
-   - `proversCastChain*` to `ArkLib/Interactive/Security/Composition/ChainCompleteness.lean`,
-   - `rbrStagesCastChain*` and `iterate_rbrStages_error_le` to
-     `ArkLib/Interactive/Security/Composition/RoundByRoundSoundness.lean`,
-   - `combineDraw_le*` to `ArkLib/Interactive/Composition.lean`, and
-   - `card_challengeNodesOn_eq_of_eq` and `card_challengeNodesOn_eq_pure` to
-     `ArkLib/Interactive/Security/Implications/RoundByRound.lean`.
+1. **Relation to `indexedVerifier` (tracked on the [roadmap](../05-roadmap.md)).** Relate
+   `Sumcheck.Relative.chain` to `indexedVerifier`, the passive verifier that carries the prefix
+   of challenges in its statement.

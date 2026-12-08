@@ -1250,7 +1250,6 @@ public import ArkLib.ProofSystem.Stir.ProximityGap
 public import ArkLib.ProofSystem.Stir.Quotienting
 public import ArkLib.ProofSystem.Sumcheck.Behavior
 public import ArkLib.ProofSystem.Sumcheck.BehaviorComposition
-public import ArkLib.ProofSystem.Sumcheck.Choreo
 public import ArkLib.ProofSystem.Sumcheck.Completeness
 public import ArkLib.ProofSystem.Sumcheck.Composition
 public import ArkLib.ProofSystem.Sumcheck.Computable
@@ -1287,6 +1286,7 @@ public import ArkLib.ProofSystem.Sumcheck.Message.Quadratic
 public import ArkLib.ProofSystem.Sumcheck.MessageTree
 public import ArkLib.ProofSystem.Sumcheck.Projection
 public import ArkLib.ProofSystem.Sumcheck.Protocol
+public import ArkLib.ProofSystem.Sumcheck.Relative
 public import ArkLib.ProofSystem.Sumcheck.RoundByRound
 public import ArkLib.ProofSystem.Sumcheck.SingleRound
 public import ArkLib.ProofSystem.Sumcheck.Soundness

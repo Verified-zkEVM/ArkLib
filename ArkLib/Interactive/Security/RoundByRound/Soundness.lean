@@ -292,21 +292,6 @@ theorem rbrSoundness_iff
       OracleProtocol.toPlainTranscript_ofPlainTranscript]
   simp only [rbrSoundness, Verifier.rbrSoundness, leaf]
 
-/-- Relax the per-node error bound in `OracleVerifier.rbrSoundness`. -/
-theorem rbrSoundness_mono
-    (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles)
-    {L : Set (StmtIn × inputOracles.Data)}
-    {Lout : Set (OracleVerifier.Output StmtOut outputOracles)}
-    {draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp}
-    {ε ε' : ChallengeNode oracleRoles protocol → ℝ≥0∞}
-    (hε : ∀ c, ε c ≤ ε' c)
-    (h : V.rbrSoundness L Lout draw ε) :
-    V.rbrSoundness L Lout draw ε' := by
-  rw [rbrSoundness_iff] at h ⊢
-  obtain ⟨F, hF⟩ := h
-  exact ⟨F, fun stmt hnot a next pathPrefix hrec history =>
-    (hF stmt hnot a next pathPrefix hrec history).trans (hε _)⟩
-
 end OracleVerifier
 
 end Interactive

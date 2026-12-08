@@ -1,6 +1,6 @@
 # Interaction framework roadmap
 
-**Last reviewed:** 2026-12-07. This page lists the remaining design and implementation work for
+**Last reviewed:** 2026-12-08. This page lists the remaining design and implementation work for
 ArkLib's interaction layer (`ArkLib/Interactive/`). The
 [current-status page](00-current-status.md) records what has landed and the supported dependency
 versions. Protocol-level status, including the legacy-layer protocol developments, is on the
@@ -44,17 +44,9 @@ port a protocol.
    CompPoly evaluation tables, with proved message/update algorithms and separately stated costs.
    The computable general prover alone makes no efficiency claim. Extend the single-round
    legacy correspondence to relate the complete legacy-layer and interaction-layer security games;
-   do not treat the interaction-layer result as silently proving the legacy declarations. For the
-   relative `Choreo` formulation ([D13](interaction-rebuild/D13-choreo.md)), instantiate
-   `UniPolyCarrier` at `Sumcheck.Impl.Representation.Message` (or connect `UniPolyCarrier` with
-   `protocolOn` / `verifierOn`), prove protocol-level execution correspondence and security transfer
-   to the computable instantiation, relate `Sumcheck.Choreo` to `indexedVerifier`, add a
-   verifier-only projection from `Choreo` independent of the prover's `roundFn`, and move generic
-   helpers to their owner modules (`verifierSumFin` to `Choreo/Context.lean`, `iterateFree` and
-   `iterateFree_chain_eq` to `StageChain/Composed.lean`, `proversCastChain*` to
-   `ChainCompleteness.lean`, `rbrStagesCastChain*` and `iterate_rbrStages_error_le` to
-   `RoundByRoundSoundness.lean`, `combineDraw_le*` to `Interactive/Composition.lean`, and
-   `card_challengeNodesOn_eq_of_eq` / `_pure` to `Implications/RoundByRound.lean`).
+   do not treat the interaction-layer result as silently proving the legacy declarations. Relate
+   the relative formulation `Sumcheck.Relative.chain`
+   ([D13](interaction-rebuild/D13-choreo.md)) to `indexedVerifier`.
 2. **An interaction-layer knowledge client.** Instantiate `KnowledgeStateFunction` for a protocol
    with a nontrivial witness, for example a committed or hidden polynomial. State the witness
    relation explicitly and prove `OracleVerifier.rbrKnowledgeSoundness` for the actual verifier,
