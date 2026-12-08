@@ -50,13 +50,14 @@ absolute point-mass differences has bias \(\epsilon/2\).
 \lean{DuplexSpongeFS.NondegenerateRounds}
 \leanok
 \uses{def:dsfs_codec}
-A round schedule with codec lengths has \defemph{nondegenerate rounds} if it contains at least
-one prover message and at least one verifier message, every encoded message has positive length,
-and no two consecutive messages are sent by the same party. Either party may send the first or
-the last message. \cite[Construction~4.3]{CO25} uses prover--verifier message pairs. Lean's
-protocol interface allows arbitrary schedules, so the quantitative completeness theorem states
-these conditions explicitly. A zero-length message leaves the sponge unchanged, and consecutive
-verifier messages share one squeeze stream.
+A round schedule with codec lengths has \defemph{nondegenerate rounds} if every encoded prover
+message has positive length and no two consecutive messages are verifier messages. Either party
+may send the first or the last message, and consecutive prover messages are allowed.
+\cite[Construction~4.3]{CO25} uses prover--verifier message pairs. Lean's protocol interface
+allows arbitrary schedules, so the quantitative completeness theorem states these conditions
+explicitly. A zero-length prover message would leave the sponge unchanged, and consecutive
+verifier messages would share one squeeze stream. The two conditions exclude both cases, so a
+nonempty absorption precedes every verifier message after the first round.
 \end{definition}
 
 \begin{definition}[Ideal permutation oracle distribution {\cite[Definition~4.2]{CO25}}]

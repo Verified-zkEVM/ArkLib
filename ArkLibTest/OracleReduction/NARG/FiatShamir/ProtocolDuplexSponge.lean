@@ -233,14 +233,10 @@ noncomputable def bias : Codec.DecoderBias (inferInstance : Codec spec UInt8) :=
 
 theorem bias_bound (i : spec.ChallengeIdx) : bias.bound i = 0 := zero_div 2
 
-/-- Both parties occur, every message is one byte, and the two rounds alternate. -/
+/-- The prover message is one byte, and the schedule has only one verifier message. -/
 theorem nondegenerate : DuplexSpongeFS.NondegenerateRounds spec where
-  hasProverMessage := ⟨⟨1, rfl⟩⟩
-  hasVerifierMessage := ⟨⟨0, rfl⟩⟩
   proverMessagePos _ := Nat.one_pos
-  verifierMessagePos _ := Nat.one_pos
   noAdjacentVerifierMessages := by decide
-  noAdjacentProverMessages := by decide
 
 /-- One salt block and one block per message give `L = 3`; the capacity is two bytes. -/
 theorem spongeLoss_eq :

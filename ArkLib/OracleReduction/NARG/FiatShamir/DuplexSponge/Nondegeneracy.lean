@@ -16,15 +16,17 @@ Writing `A(ℓ)` for absorption and `S(ℓ)` for squeezing `ℓ` units, the pair
 encoded message lengths in pair `i`.
 
 In ArkLib, `ProtocolSpec` permits arbitrary schedules. `DuplexSpongeFS.NondegenerateRounds`
-requires both parties to occur, positive encoded lengths, and strict alternation. Either party
-may send the first or last message. The steps `A(0)` and `S(0)` leave the sponge unchanged.
-Adjacent squeezes `S(a), S(b)` consume `a + b` units from a single squeeze stream.
-The salt length is unrestricted, including `δ = 0`.
+requires every encoded prover message to be nonempty and no two verifier messages to be adjacent.
+Every verifier message after the first round then follows a nonempty absorption. Either party
+may send the first or last message, prover messages may be adjacent, and a schedule may contain
+messages from only one party. The steps `A(0)` and `S(0)` leave the sponge unchanged.
+Adjacent squeezes `S(a), S(b)` would consume `a + b` units from a single squeeze stream;
+`NondegenerateRounds` excludes them. The salt length is unrestricted, including `δ = 0`.
 
 ## Main definitions
 
-* `DuplexSpongeFS.NondegenerateRounds` requires strict alternation, a message from each party,
-  and positive encoded message lengths.
+* `DuplexSpongeFS.NondegenerateRounds` requires nonempty encoded prover messages and no two
+  adjacent verifier messages.
 
 ## Main results
 
@@ -44,30 +46,20 @@ open ProtocolSpec
 
 variable {n : ℕ}
 
-/-- A strictly alternating schedule containing both parties and having positive encoded lengths.
-Either party may send the first or last message: `P…V`, `P…P`, `V…V`, and `V…P` are allowed,
-where `P` denotes a prover message and `V` a verifier message. The ellipsis denotes an
-alternating interior; both parties must occur even when the endpoints coincide. -/
-structure NondegenerateRounds (pSpec : ProtocolSpec n) [HasProverMessageSize pSpec]
-    [HasVerifierMessageSize pSpec] : Prop where
-  /-- The schedule contains at least one prover message. -/
-  hasProverMessage : Nonempty pSpec.MessageIdx
-  /-- The schedule contains at least one verifier message. -/
-  hasVerifierMessage : Nonempty pSpec.ChallengeIdx
+/-- A schedule whose encoded prover messages are nonempty and whose verifier messages are never
+adjacent. These are the two conditions the quantitative completeness proof uses: every verifier
+message after the first round follows a nonempty absorption. Either party may send the first or
+last message, prover messages may be adjacent, and verifier messages may have length zero. -/
+structure NondegenerateRounds (pSpec : ProtocolSpec n) [HasProverMessageSize pSpec] : Prop where
   /-- Every encoded prover message is nonempty. -/
   proverMessagePos : ∀ i : pSpec.MessageIdx, 0 < proverMessageSize i
-  /-- Every encoded verifier message is nonempty. -/
-  verifierMessagePos : ∀ i : pSpec.ChallengeIdx, 0 < verifierMessageSize i
   /-- No two verifier messages are adjacent. -/
   noAdjacentVerifierMessages : ∀ i j : Fin n, pSpec.dir i = .V_to_P → pSpec.dir j = .V_to_P →
-    (j : ℕ) + 1 = (i : ℕ) → False
-  /-- No two prover messages are adjacent. -/
-  noAdjacentProverMessages : ∀ i j : Fin n, pSpec.dir i = .P_to_V → pSpec.dir j = .P_to_V →
     (j : ℕ) + 1 = (i : ℕ) → False
 
 namespace NondegenerateRounds
 
-variable {pSpec : ProtocolSpec n} [HasProverMessageSize pSpec] [HasVerifierMessageSize pSpec]
+variable {pSpec : ProtocolSpec n} [HasProverMessageSize pSpec]
 
 /-- Every noninitial verifier message is immediately preceded by a prover message. -/
 lemma dir_pred_eq_P_to_V (h : NondegenerateRounds pSpec) {i : Fin n}

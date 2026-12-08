@@ -125,9 +125,8 @@ Fiat–Shamir payload has completeness error at most `ε + min 1 (L² / |U|^C) +
 The compiler samples a uniform private salt and derives verifier messages from the sponge.
 The proof compares those messages with uniform samples from the interactive protocol's verifier
 message spaces. All verifier message handlers run, including those after the last prover message.
-`NondegenerateRounds` requires strictly alternating rounds with nonempty encoded messages.
-`Nondegeneracy.lean` explains the resulting sponge schedule. This proof uses only positive
-prover-message lengths and the absence of adjacent verifier messages.
+`NondegenerateRounds` requires nonempty encoded prover messages and no two adjacent verifier
+messages. `Nondegeneracy.lean` explains the resulting sponge schedule.
 
 For `ε = 0` and `εᵢ = 0` at every verifier round, the bound reduces to `min 1 (L² / |U|^C)`.
 The exact zero-error guarantee is stated by `duplex_sponge_fiat_shamir_perfect_completeness`
