@@ -277,10 +277,13 @@ remaining stages be written without casts. `iterate` is the `Fin`-indexed counte
 counts boundaries from the front.
 
 Each boundary carries the chain together with its `Free` evidence, because `consFree` needs the
-evidence of the chain it puts a stage in front of. Every boundary built by `consFreeSeg` then
-uses `OutputCompatibility.ofStatementFree`, so no query to the output oracles reruns an earlier
-verifier. `k` counts calls of `seg`; a builder may add no stage, so `k` need not be the number of
-stages. -/
+evidence of the chain it puts a stage in front of. A boundary that `consFreeSeg` introduces uses
+`OutputCompatibility.ofStatementFree`, so a query to the output oracles does not rerun the
+verifier in front of that boundary. A chain that starts from `.nil` and is built only by
+`consFreeSeg` therefore answers each output query without rerunning any of its verifiers. This
+does not extend to an arbitrary `tail`: a boundary inside `tail` built with
+`OutputCompatibility.ofQueried` still recomputes its accepted statement. Since a builder may add
+no stage, `k` counts calls of `seg` and need not be the number of stages. -/
 def iterateDownFree
     (seg : (k : ℕ) → (t : StageChain.Composed (StmtIn k) (B k) StmtOut outputOracles) → t.Free →
       (c : StageChain.Composed (StmtIn (k + 1)) (B (k + 1)) StmtOut outputOracles) × c.Free)

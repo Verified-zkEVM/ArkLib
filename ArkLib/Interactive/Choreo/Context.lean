@@ -343,11 +343,15 @@ that `h` selects. -/
 @[simp] theorem eval_check {c : OracleScope} (d : c.bundle.Data) (name : String) (ok : Bool) :
     (VerifierComp.check name ok : VerifierComp c Unit).eval d = ([⟨name, ok⟩], ()) := rfl
 
-/-- **A verifier sum over `Fin d`.** Runs each summand `f 0, …, f (d - 1)` once, in order, and
-adds their results. A verifier that sums oracle answers over an evaluation domain, as the Sum-check
+/-- **A verifier sum over `Fin d`.** Folds over the indices `0, …, d - 1` in ascending order,
+sequencing the summands `f 0, …, f (d - 1)` and adding their results to a running total that
+starts at `0`. A verifier that sums oracle answers over an evaluation domain, as the Sum-check
 verifier does with the round polynomial, uses this instead of a `Finset` sum, which is not a
-`VerifierComp`. The fold makes it computable in time linear in `d`, and `eval_sumFin` gives its
-checks and value. -/
+`VerifierComp`.
+
+The pure interpreter `eval` visits every summand and collects all of their checks in index order
+(`eval_sumFin`). The oracle interpreter `run` rejects at the first failed check and makes no
+query after it. Apart from the summands themselves, the fold costs `d` additions. -/
 def sumFin {c : OracleScope} {R : Type} [AddCommMonoid R] (d : ℕ) (f : Fin d → VerifierComp c R) :
     VerifierComp c R :=
   (List.finRange d).foldlM (fun acc i => do
@@ -365,8 +369,8 @@ private theorem eval_foldlM_add {c : OracleScope} {R : Type} [AddCommMonoid R] {
     simp only [List.foldlM_cons, eval_monadBind, ha, eval_pure, List.append_nil, ih,
       List.flatMap_cons, List.map_cons, List.sum_cons, add_assoc]
 
-/-- **Evaluating a verifier sum.** `sumFin d f` makes the checks of `f 0, …, f (d - 1)` in that
-order, each summand once, and evaluates to the sum of the summands' values. -/
+/-- **Evaluating a verifier sum.** Under `eval`, `sumFin d f` returns the checks of
+`f 0, …, f (d - 1)` concatenated in that order, and the sum of the summands' values. -/
 theorem eval_sumFin {c : OracleScope} {R : Type} [AddCommMonoid R] (d : ℕ)
     (f : Fin d → VerifierComp c R) (data : c.bundle.Data) :
     (sumFin d f).eval data =

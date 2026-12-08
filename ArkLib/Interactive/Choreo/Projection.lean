@@ -69,11 +69,14 @@ becomes a statement about `jointRun`, which a concrete script's proof unfolds on
 * The query lifts `liftChalChild`, `liftChalMessage`, `liftChalOracle`, `liftChalChallenge`,
   `liftUnifImpl` and `liftUnif` move a computation over the challenges of a subtree to the
   challenges of the whole protocol. `drawRootChal` draws the challenge at the root.
-* The `@[simp]` equations `Choreo.jointRunAux_finish`, `Choreo.jointRunAux_send` and their
-  siblings unfold `jointRunAux` one constructor at a time in oracle mode. They state the
-  challenge specification for the oracle protocol (`oracleRoles`, `OracleProtocol.challenge`)
-  rather than through `Mode.roles`, so that `simp` and `rw` apply to a concrete script's joint
-  run. The possible outcomes then follow from `support_bind` and `support_simulateQ_subset`.
+* The equations `Choreo.jointRunAux_finish`, `Choreo.jointRunAux_send` and their siblings
+  unfold `jointRunAux` one constructor at a time. Those for `finish`, `proverStep`, `guard` and
+  `verifierStep` hold in both modes. Those for `send`, `sendOracleInterface` and `challenge` are
+  stated in oracle mode, with the challenge specification written for the oracle protocol
+  (`oracleRoles`, `OracleProtocol.challenge`) rather than through `Mode.roles`, so that they
+  apply to a concrete script's joint run. They are not `@[simp]`: a proof names the ones it
+  needs (`simp only [jointRunAux_finish, …]` or `rw`). The possible outcomes then follow from
+  `support_bind` and `support_simulateQ_subset`.
 -/
 @[expose] public section
 
@@ -271,7 +274,7 @@ def jointRun {m : Mode} {In Out : OracleBundle} {StmtIn P Q StmtOut : Type} {p :
       (Outcome m.roles p (fun _ => (StmtOut × Out.Data) × Q) (StmtOut × Out.Data)) :=
   (s stmt).jointRunAux wit inData true
 
-/-! ### Equations for joint execution in oracle mode -/
+/-! ### Equations for joint execution -/
 
 section jointRunAux
 
@@ -280,7 +283,7 @@ variable {Out : OracleBundle} {Q StmtOut : Type} {c : OracleScope}
 /-- Joint execution of a leaf: the verifier body's checks and output statement, with the output
 oracles forwarded by `fwdMap`. The verdict is the output claim exactly when every check so far
 and every check of the body holds. -/
-@[simp] theorem jointRunAux_finish {m : Mode} (fwdMap : OracleMap c.bundle Out)
+theorem jointRunAux_finish {m : Mode} (fwdMap : OracleMap c.bundle Out)
     (body : VerifierComp c StmtOut) (q : Q) (d : c.bundle.Data) (okSoFar : Bool) :
     (finish (m := m) fwdMap body).jointRunAux q d okSoFar =
       pure ⟨⟨⟩, (((body.eval d).2, fwdMap.f d), q),
@@ -289,7 +292,7 @@ and every check of the body holds. -/
   rfl
 
 /-- Joint execution of a prover-only step: the prover updates its state with its coins. -/
-@[simp] theorem jointRunAux_proverStep {m : Mode} {P P' : Type} {p : m.Tree}
+theorem jointRunAux_proverStep {m : Mode} {P P' : Type} {p : m.Tree}
     (step : P → c.bundle.Data → ProbComp P') (k : Choreo m c Out P' Q StmtOut p) (pState : P)
     (d : c.bundle.Data) (okSoFar : Bool) :
     (proverStep step k).jointRunAux pState d okSoFar =
@@ -297,14 +300,14 @@ and every check of the body holds. -/
   cases m <;> rfl
 
 /-- Joint execution of a named check: the check joins the running verdict. -/
-@[simp] theorem jointRunAux_guard {m : Mode} {P : Type} {p : m.Tree} (name : String) (ok : Bool)
+theorem jointRunAux_guard {m : Mode} {P : Type} {p : m.Tree} (name : String) (ok : Bool)
     (k : Choreo m c Out P Q StmtOut p) (pState : P) (d : c.bundle.Data) (okSoFar : Bool) :
     (guard name ok k).jointRunAux pState d okSoFar = k.jointRunAux pState d (okSoFar && ok) := by
   cases m <;> rfl
 
-/-- Joint execution of a verifier step: its checks join the running verdict and its result enters
-scope. -/
-@[simp] theorem jointRunAux_verifierStep {m : Mode} {P α : Type} {p : m.Tree}
+/-- Joint execution of a verifier step: its checks join the running verdict, and the continuation
+receives its result under total evaluation. -/
+theorem jointRunAux_verifierStep {m : Mode} {P α : Type} {p : m.Tree}
     (prog : VerifierComp c α) (k : α → Choreo m c Out P Q StmtOut p) (pState : P)
     (d : c.bundle.Data) (okSoFar : Bool) :
     (verifierStep prog k).jointRunAux pState d okSoFar =
@@ -314,7 +317,7 @@ scope. -/
 
 /-- Joint execution of a public message in oracle mode: the prover samples the message, and the
 rest runs with its challenge queries lifted into the message's child. -/
-@[simp] theorem jointRunAux_send {P : Type} {X : Type} {P' : X → Type}
+theorem jointRunAux_send {P : Type} {X : Type} {P' : X → Type}
     {rest : X → OracleProtocol} (msg : P → c.bundle.Data → ProbComp ((x : X) × P' x))
     (k : (x : X) → Choreo .oracle c Out (P' x) Q StmtOut (rest x)) (pState : P)
     (d : c.bundle.Data) (okSoFar : Bool) :
@@ -328,7 +331,7 @@ rest runs with its challenge queries lifted into the message's child. -/
 
 /-- Joint execution of an oracle message: the prover samples the message, which joins the oracle
 scope, and the rest runs with its challenge queries lifted into the message's child. -/
-@[simp] theorem jointRunAux_sendOracleInterface {P : Type} (X : Type) (I : OracleInterface X)
+theorem jointRunAux_sendOracleInterface {P : Type} (X : Type) (I : OracleInterface X)
     {P' : Type} {rest : OracleProtocol} (msg : P → c.bundle.Data → ProbComp (X × P'))
     (k : OracleHandle (.extend c (OracleBundle.of X I)) ⟨X, I⟩ →
       Choreo .oracle (.extend c (OracleBundle.of X I)) Out P' Q StmtOut rest)
@@ -345,7 +348,7 @@ scope, and the rest runs with its challenge queries lifted into the message's ch
 
 /-- Joint execution of a challenge in oracle mode: the root challenge is drawn, and the rest runs
 with its challenge queries lifted into the node's child. -/
-@[simp] theorem jointRunAux_challenge {P : Type} {C : Type} {rest : OracleProtocol}
+theorem jointRunAux_challenge {P : Type} {C : Type} {rest : OracleProtocol}
     (k : C → Choreo .oracle c Out P Q StmtOut rest) (pState : P) (d : c.bundle.Data)
     (okSoFar : Bool) :
     (challenge (m := .oracle) C k).jointRunAux pState d okSoFar =
