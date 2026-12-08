@@ -32,6 +32,10 @@ Each such challenge has probability at most its error.
   shape path, and the bound takes the worst path.
 * The `_tsum` forms bound this by the sum of all node errors, and the `_uniform` forms by
   `k • e` when every node error is at most `e` and every path has at most `k` challenges.
+* `card_challengeNodesOn_append` splits the challenge count of a path through an appended
+  protocol into the counts of its two parts. `card_challengeNodesOn_countdown_le` bounds the
+  count on a count-down iteration (`StageChain.Composed.iterateDown`) by the sum of the stage
+  counts, which supplies the `k` of the `_uniform` forms for a composed chain.
 * For plain verifiers, the `soundnessWith_of_rbrSoundness` and `soundnessUsing_of_rbrSoundness`
   forms give the bound under interpretations that preserve the prescribed challenge
   distributions. An oracle verifier queries no oracle besides its input and message oracles, so
@@ -322,6 +326,85 @@ theorem sum_challengeNodesOn_receiver {a : P.A} {next : P.B a → FreeM P Unit}
     rfl
   · rename_i h'
     cases h.symm.trans h'
+
+/-- A finished protocol has no challenge nodes on its one path. -/
+@[simp] theorem challengeNodesOn_pure (u : Unit) (path : Path (FreeM.pure (P := P) u)) :
+    challengeNodesOn roles (.pure u) path = ∅ :=
+  rfl
+
+/-- A path through a sender node meets the challenge nodes of its subpath; the counting form of
+`sum_challengeNodesOn_sender`. -/
+theorem card_challengeNodesOn_sender {a : P.A} {next : P.B a → FreeM P Unit}
+    (h : owner roles a = .sender) (b : P.B a) (path : Path (next b)) :
+    (challengeNodesOn roles (.liftBind a next) ⟨b, path⟩).card =
+      (challengeNodesOn roles (next b) path).card := by
+  simp only [challengeNodesOn]
+  split
+  · rename_i h'
+    cases h.symm.trans h'
+  · exact Finset.card_map _
+
+/-- A path through a receiver node meets one more challenge node than its subpath, the node
+itself; the counting form of `sum_challengeNodesOn_receiver`. -/
+theorem card_challengeNodesOn_receiver {a : P.A} {next : P.B a → FreeM P Unit}
+    (h : owner roles a = .receiver) (b : P.B a) (path : Path (next b)) :
+    (challengeNodesOn roles (.liftBind a next) ⟨b, path⟩).card =
+      (challengeNodesOn roles (next b) path).card + 1 := by
+  simp only [challengeNodesOn]
+  split
+  · rw [Finset.card_cons, Finset.card_map]
+  · rename_i h'
+    cases h.symm.trans h'
+
+/-- **Challenges along an appended protocol.** A path of `protocol₁.append protocol₂` is a path
+`path₁` of `protocol₁` followed by a path of the suffix `protocol₂ path₁` (`Path.split`). The
+challenge nodes it meets are those `path₁` meets in `protocol₁` and those the suffix path meets in
+`protocol₂ path₁`, so their numbers add. With `OracleVerifier.soundness_of_rbrSoundness_uniform`
+this bounds the soundness error of a sequential composition by the sum of the stages' challenge
+counts. -/
+theorem card_challengeNodesOn_append :
+    (protocol₁ : FreeM P Unit) → (protocol₂ : Path protocol₁ → FreeM P Unit) →
+    (path : Path (protocol₁.append protocol₂)) →
+    (challengeNodesOn roles (protocol₁.append protocol₂) path).card =
+      (challengeNodesOn roles protocol₁ (Path.split protocol₁ protocol₂ path).1).card +
+        (challengeNodesOn roles (protocol₂ (Path.split protocol₁ protocol₂ path).1)
+          (Path.split protocol₁ protocol₂ path).2).card
+  | .pure _, _, _ => (zero_add _).symm
+  | .liftBind a next, protocol₂, ⟨b, path⟩ => by
+    have ih := card_challengeNodesOn_append (next b) (fun path' => protocol₂ ⟨b, path'⟩) path
+    dsimp only [Path.split]
+    rcases h : owner roles a
+    · rw [card_challengeNodesOn_sender (next := next) h, ← ih]
+      exact card_challengeNodesOn_sender (next := fun b => (next b).append fun path' =>
+        protocol₂ ⟨b, path'⟩) h b path
+    · rw [card_challengeNodesOn_receiver (next := next) h, add_right_comm, ← ih]
+      exact card_challengeNodesOn_receiver (next := fun b => (next b).append fun path' =>
+        protocol₂ ⟨b, path'⟩) h b path
+
+/-- **Challenges along a count-down iteration.** Let `protocol k` be a protocol with `k` stages
+left, in which `protocol (k + 1)` runs the stage protocol `stage k` and then `protocol k` on
+every path. If every path of `stage i` meets at most `count i` challenge nodes and every path of
+`protocol 0` at most `last`, then every path of `protocol k` meets at most
+`∑ i < k, count i + last`. This is the shape of a chain built by
+`StageChain.Composed.iterateDown`; Sum-check's chain, for example, has one challenge per stage
+and none after the last. -/
+theorem card_challengeNodesOn_countdown_le (protocol stage : ℕ → FreeM P Unit)
+    (hprotocol : ∀ k, protocol (k + 1) = (stage k).append fun _ => protocol k)
+    (count : ℕ → ℕ) (last : ℕ)
+    (hstage : ∀ k path, (challengeNodesOn roles (stage k) path).card ≤ count k)
+    (hlast : ∀ path, (challengeNodesOn roles (protocol 0) path).card ≤ last) :
+    ∀ k path, (challengeNodesOn roles (protocol k) path).card ≤
+      ∑ i ∈ Finset.range k, count i + last
+  | 0, path => by simpa using hlast path
+  | k + 1, path => by
+    revert path
+    rw [hprotocol k]
+    intro path
+    rw [card_challengeNodesOn_append, Finset.sum_range_succ]
+    have h₁ := hstage k (Path.split (stage k) (fun _ => protocol k) path).1
+    have h₂ := card_challengeNodesOn_countdown_le protocol stage hprotocol count last hstage hlast
+      k (Path.split (stage k) (fun _ => protocol k) path).2
+    omega
 
 variable {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly}
 
