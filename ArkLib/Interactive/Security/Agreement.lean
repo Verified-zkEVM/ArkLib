@@ -60,10 +60,15 @@ agree exactly when their plain verifiers are equal, so agreement transfers every
   one queries an oracle before rejecting and the other does not, and their decision logs differ.
   So `runWithLog_eq_of_verify_eq` assumes equal decision programs and agreeing output oracle data,
   not `Agrees`.
-* `Agrees` does not constrain the output oracle data on a rejecting transcript. Sequential
-  composition needs this freedom: after an early failed check, the verifier of `Choreo.bind`
-  skips the suffix's queries, so its output data on that transcript can differ from that of
-  `OracleVerifier.append`.
+* `Agrees` does not constrain the output oracle data on a rejecting transcript, because
+  `decisionOn` returns output data only on acceptance. Sequential composition needs this freedom.
+  `OracleVerifier.OutputCompatibility.agrees` constrains the raw output map of
+  `OracleVerifier.append` only where the prefix accepts. The raw `Choreo.Public.outputMap` of a
+  bound script ignores the guards and computes the values of verifier steps with
+  `VerifierComp.value`. On a transcript where the prefix rejects, the two raw output maps can
+  therefore differ. The rejecting-tag test in `ArkLibTest/Interactive/Choreo/Composition.lean`
+  is an example: both decisions are `none`, but the bound script's raw output oracle evaluates to
+  16 and that of the appended verifier to 1.
 -/
 @[expose] public section
 

@@ -270,7 +270,14 @@ current scope, and the route `msgs` to the oracle messages still to come on `v`'
 returns the `VerifierComp` program over `FullB` that makes every check and query of the script
 along `v` and returns its output statement. Each oracle message moves from `msgs` into the scope;
 each `guard` becomes a named check; each `verifierStep` and the final body run their programs
-along `route`. Plain scripts are sent to `PUnit.unit`. -/
+along `route`. Plain scripts are sent to `PUnit.unit`.
+
+`compile` builds the program after a check whether or not the check holds: a `guard` becomes
+`.require name ok rest` with `rest` already in place, and `VerifierComp.bind` applies the
+continuation of a `verifierStep` as soon as its program returns. `VerifierComp.run` rejects at the
+first failed check and makes no later query, so the verdict and the oracle queries are those of a
+verifier that stops there. A rejecting transcript can still cost pure work after the failed check,
+up to the next query. -/
 def compile {FullB Out : OracleBundle} {StmtOut : Type} :
     {m : Mode} → {c : OracleScope} → {p : m.Tree} →
     Public m c Out StmtOut p → CompileType FullB c StmtOut m p
@@ -397,8 +404,9 @@ theorem outputMap_f {FullB Out : OracleBundle} {c : OracleScope} {StmtOut : Type
 
 /-- **The oracle verifier of an oracle public script.** On input statement `stmt` and view `v`,
 its decision runs the compiled program `(s stmt).compile v` as an oracle computation over the
-input oracles and the oracle messages on `v`'s path, rejecting at the first failed check; its
-output oracles are `(s stmt).outputMap v`. -/
+input oracles and the oracle messages on `v`'s path. It rejects at the first failed check and
+makes no later query; the pure work of `compile` after that check is not skipped (see `compile`).
+Its output oracles are `(s stmt).outputMap v`. -/
 def oracleVerifier {In Out : OracleBundle} {StmtIn StmtOut : Type} {p : OracleProtocol}
     (s : StmtIn → Public .oracle (.base In) Out StmtOut p) :
     OracleVerifier p StmtIn StmtOut In Out where

@@ -959,8 +959,18 @@ inductive StageChain.RbrKnowledgeStages {StmtOut : Type} {outputOracles : Oracle
     {Wfin : Type} (relFin : OracleVerifier.Output StmtOut outputOracles → Wfin → Prop) :
     {StmtIn : Type} → {B : OracleBundle} → StageChain StmtIn B StmtOut outputOracles →
     (Win : Type) → (OracleVerifier.Output StmtIn B → Win → Prop) → Type 1
+  /-- The empty chain, whose input relation is `relFin` with witness type `Wfin`. -/
   | nil : StageChain.RbrKnowledgeStages relFin
       (StageChain.nil (StmtIn := StmtOut) outputOracles) Wfin relFin
+  /-- A first stage `V` with input relation `rel` over witnesses of type `Win`, followed by the
+  chains `rest path`. Unlike `StageChain.RbrSoundnessStages.cons`, it also names the intermediate
+  witness type `Wmid` of the relation `relMid` between the stages.
+  * `acc`: the certificate that names the output `V` accepts (`OracleVerifier.Accepts`).
+  * `ε`: the errors of `V` at its challenges.
+  * `ks`: `V` is round-by-round knowledge sound from `rel` to `relMid` with draws `draw` and
+    errors `ε`.
+  * `next`: the certificates for the rest of the chain after each first-stage path, starting at
+    `relMid`. -/
   | cons {StmtIn : Type} {B : OracleBundle} {protocol : OracleProtocol} {StmtMid : Type}
       {middle : OracleBundle} {V : OracleVerifier protocol StmtIn StmtMid B middle}
       {draw : (c : ChallengeNode oracleRoles protocol) →

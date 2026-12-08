@@ -164,7 +164,9 @@ end OracleHandle
 /-- A named verifier check: the Boolean `holds` and a `name` for reporting which check failed.
 The verifier accepts when every check holds. -/
 structure VerifierCheck where
+  /-- The name under which the check is reported. -/
   name : String
+  /-- Whether the check holds. -/
   holds : Bool
 deriving DecidableEq, Repr
 
@@ -312,12 +314,16 @@ theorem simulate_value {FullB : OracleBundle} {c : OracleScope} (route : OracleM
   | .require name ok k, f => by
       simp only [bind, eval, eval_bind d k f, List.cons_append]
 
+/-- `VerifierComp.pure a` makes no checks and evaluates to `a`. -/
 @[simp] theorem eval_pure {c : OracleScope} {α : Type} (d : c.bundle.Data) (a : α) :
     (VerifierComp.pure a : VerifierComp c α).eval d = ([], a) := rfl
 
+/-- The monad's `pure a` makes no checks and evaluates to `a`. -/
 @[simp] theorem eval_monadPure {c : OracleScope} {α : Type} (d : c.bundle.Data) (a : α) :
     (Pure.pure a : VerifierComp c α).eval d = ([], a) := rfl
 
+/-- `VerifierComp.eval` distributes over the monad's bind `p >>= f`: the checks of `p` come
+before those of `f`, which runs on the result of `p`. -/
 @[simp] theorem eval_monadBind {c : OracleScope} {α β : Type} (d : c.bundle.Data)
     (p : VerifierComp c α) (f : α → VerifierComp c β) :
     (p >>= f).eval d =
@@ -326,11 +332,14 @@ theorem simulate_value {FullB : OracleBundle} {c : OracleScope} (route : OracleM
       (cs₁ ++ cs₂, b) :=
   eval_bind d p f
 
+/-- `VerifierComp.ask h q` makes no checks and evaluates to the answer to `q` of the oracle data
+that `h` selects. -/
 @[simp] theorem eval_ask {c₀ c : OracleScope} [inst : PrefixOf c₀ c] {o : OracleSlot}
     (d : c.bundle.Data) (h : OracleHandle c₀ o) (q : o.Query) :
     (VerifierComp.ask h q : VerifierComp c (o.Resp q)).eval d =
       ([], o.I.answer (h.f (inst.map.f d)) q) := rfl
 
+/-- `VerifierComp.check name ok` makes the single check `⟨name, ok⟩` and returns `()`. -/
 @[simp] theorem eval_check {c : OracleScope} (d : c.bundle.Data) (name : String) (ok : Bool) :
     (VerifierComp.check name ok : VerifierComp c Unit).eval d = ([⟨name, ok⟩], ()) := rfl
 
@@ -380,7 +389,9 @@ end VerifierComp
 /-- Protocol mode: plain protocols (`PlainPoly`, `plainRoles`) or oracle protocols (`OraclePoly`,
 `oracleRoles`). -/
 inductive Mode : Type where
+  /-- Plain protocols: every message is sent in the clear. -/
   | plain : Mode
+  /-- Oracle protocols: a message may be sent as an oracle that the verifier queries. -/
   | oracle : Mode
 deriving DecidableEq, Repr
 

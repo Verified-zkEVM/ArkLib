@@ -25,9 +25,9 @@ projections of `ArkLib.Interactive.Choreo.Basic`, this gives the reductions `Cho
 passing between two parties. The prover's coins and the challenges are queries to
 `unifSpec + challengeSpec`, the same oracles that `Reduction.run` uses. At each message it
 samples the message with the prover's coins; at each challenge it draws the challenge; at each
-check it records the result. It returns an `Outcome`: the transcript, the prover's output and
-the verifier's verdict, which is the output statement and output oracles when every check holds
-and `none` otherwise.
+check it updates one Boolean verdict, the conjunction of the checks so far. It returns an
+`Outcome`: the transcript, the prover's output and the verifier's verdict, which is the output
+statement and output oracles when every check holds and `none` otherwise.
 
 **Endpoint projection is correct.** Running the projected reduction gives the same distribution
 of outcomes as the joint run: `Choreo.oracleReduction_runOutcome_eq_jointRun` and
@@ -212,8 +212,8 @@ def drawRootChal : (m : Mode) → {C : Type} → {rest : m.Tree} →
 /-- **Joint execution from a point inside a script.** `s.jointRunAux pState d okSoFar` runs `s`
 from private state `pState` with oracle data `d`, where `okSoFar` is the conjunction of the
 checks made before `s`. It samples each message with the prover's coins and draws each challenge.
-At each check it updates one cumulative Boolean verdict and continues, also after a check has
-failed, so the run always reaches the end of the protocol. It returns the transcript of `s`, the
+At each check it updates one cumulative Boolean verdict. A failed check sets the verdict to
+false, and the rest of the interaction still runs. It returns the transcript of `s`, the
 prover's output, and the verdict: the output statement and output oracles if `okSoFar` and every
 check of `s` hold, and `none` otherwise. -/
 def jointRunAux {Out : OracleBundle} {Q StmtOut : Type} :
