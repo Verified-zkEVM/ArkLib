@@ -75,10 +75,12 @@ each input statement, adds the root extraction into the input relation and gives
   history. Uniform public-coin challenges, as in Sumcheck, FRI and BaseFold, are of this form.
 * **Structural recursion.** `WitnessAt` returns a type, so `stateAt`, `extractStepAt` and
   `extractLeafAt` typecheck only if `WitnessAt` reduces by definition, also when the tree is a
-  variable. The four functions therefore recurse structurally on the cursor, not on the tree, and
-  `T.WitnessAt (.root _) _` is `Wit` by `rfl`. At a cursor `.down b tail` the history holds a move
-  `x` with `roles.toFunB a x = b`. Matching that equation against `rfl` substitutes `b`, so the
-  recursive call is on `tail` itself, in the subtree for `x`.
+  variable. `WitnessAt` and `stateAt` therefore recurse structurally on the cursor, not on the
+  tree, and `T.WitnessAt (.root _) _` is `Wit` by `rfl`. At a cursor `.down b tail` the history
+  holds a move `x` with `roles.toFunB a x = b`. Matching that equation against `rfl` substitutes
+  `b`, so the recursive call is on `tail` itself, in the subtree for `x`. `extractStepAt` and
+  `extractLeafAt` match the same way but recurse structurally on the tree, from `T` to the subtree
+  `k x`. Their types only mention `WitnessAt`, so they need no reduction of their own.
 * **The root step.** The tree has no root extraction: its root witness type `Wit` is whatever the
   first step maps into. `RBRKnowledgeCert` adds `extractRoot : WitRoot → Option WitIn`, which
   matches `KnowledgeStateFunction.extractRoot` and may fail on a root witness whose state is false.

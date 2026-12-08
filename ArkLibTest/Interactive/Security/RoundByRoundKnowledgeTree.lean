@@ -207,11 +207,11 @@ noncomputable def friFoldErr [Fintype F] : ChallengeNode oracleRoles (friFoldPro
 
 /-- The extractor at the fold challenge: find `p₀` by search and set `p₁ = α⁻¹ • (q - p₀)`.
 
-The search is complete when `enumF` lists every element of `F`. Then it finds `p₀` exactly when
-`f₀` is the evaluation of a polynomial of degree at most `d`. If the search finds nothing, the
-extractor returns the zero pair, which need not explain `(f₀, f₁)`. In that case `f₀` has no
-representation and no input witness exists, and the challenge bound in `friFoldCert` covers this
-case. -/
+If the search finds nothing, the extractor returns the zero pair, which need not explain
+`(f₀, f₁)`. When `enumF` lists every element of `F`, the search is complete: it finds `p₀` exactly
+when `f₀` is the evaluation of a polynomial of degree at most `d`, so a failed search means that
+no input witness exists. With an incomplete `enumF`, for example `[]`, the search can fail even
+though a witness exists. `friFoldCert` assumes a complete `enumF`. -/
 def friFoldExtract (enumF : List F) (d : ℕ) (f₀ : F → F) (α : F) (q : Fin (d + 1) → F) :
     (Fin (d + 1) → F) × (Fin (d + 1) → F) :=
   match findPolyVec enumF d f₀ with
