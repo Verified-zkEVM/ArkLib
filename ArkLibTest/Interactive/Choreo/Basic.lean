@@ -20,6 +20,7 @@ import Mathlib.Data.ZMod.Basic
 5. Universe, smart-constructor, `mapBundle` transport, `oracleAccepts`, and deterministic `#eval`
    execution checks.
 6. Axiom-cleanliness guards (`Lean.collectAxioms`).
+7. `VerifierComp.sumFin` on an empty domain and with passing and failing checks.
 -/
 
 open Interactive Choreo Interaction PFunctor FreeM Interaction.TwoParty.Lens OracleComp
@@ -601,6 +602,33 @@ theorem richOracleMapBundle_eval (threshold : ℕ) (stmt : ZMod 17)
     (acceptOut == (0 : ZMod 17))
 
 end CoverageTests
+
+/-! ### 7. `VerifierComp.sumFin` -/
+
+section SumFinTests
+
+variable {c : OracleScope} (d : c.bundle.Data)
+
+/-- The name of summand `i`'s check. -/
+def summandName : Fin 3 → String
+  | 0 => "summand_0"
+  | 1 => "summand_1"
+  | 2 => "summand_2"
+
+/-- Summand `i` makes a check named after `i` that holds unless `i = 1`, and returns `i`. -/
+def checkedSummand (i : Fin 3) : VerifierComp c ℕ := do
+  VerifierComp.check (summandName i) (i.val != 1)
+  pure i.val
+
+-- An empty sum makes no checks and evaluates to `0`.
+example : (VerifierComp.sumFin (c := c) (R := ℕ) 0 Fin.elim0).eval d = ([], 0) := rfl
+
+-- The summands' checks appear once each, in index order, failing ones included, and the value
+-- is the sum `0 + 1 + 2`. The check names differ, so a fold in the wrong order fails.
+example : (VerifierComp.sumFin 3 checkedSummand).eval d =
+    ([⟨"summand_0", true⟩, ⟨"summand_1", false⟩, ⟨"summand_2", true⟩], 3) := rfl
+
+end SumFinTests
 
 end Choreo.BasicTests
 

@@ -5,6 +5,7 @@ Authors: Quang Dao
 -/
 
 import ArkLib.Interactive.Security.Composition.RoundByRoundSoundness
+import ArkLib.Interactive.Security.Implications.RoundByRound
 
 /-!
 # Acceptance tests for `RoundByRoundSoundness` (Slice 4)
@@ -14,7 +15,12 @@ import ArkLib.Interactive.Security.Composition.RoundByRoundSoundness
    `StageChain.RbrSoundnessStages.ofFinThen` and `StageChain.RbrSoundnessStages.composed`.
 3. Symbolic `n`-stage iterated `StageChain.Composed.ofFinThen` RBR knowledge soundness via
    `StageChain.RbrKnowledgeStages.ofFinThen` and `StageChain.RbrKnowledgeStages.composed`.
-4. Axiom-cleanliness guards (`Lean.collectAxioms`).
+4. Count-down chains from `StageChain.Composed.iterateDownFree`: their stages from
+   `StageChain.RbrSoundnessStages.iterateDown`, error bounds below one from
+   `StageChain.RbrSoundnessStages.iterateDown_errorsLE` and `error_le`, challenge counts from
+   `card_challengeNodesOn_countdown_le`, and soundness from
+   `OracleVerifier.soundness_of_rbrSoundness_uniform`, checked against concrete values.
+5. Axiom-cleanliness guards (`Lean.collectAxioms`).
 -/
 
 open scoped ENNReal NNReal
@@ -727,9 +733,166 @@ example : ((1 : ℝ≥0) / 2 : ℝ≥0∞) < 1 ∧ ((1 : ℝ≥0) / 3 : ℝ≥0�
 
 end StageChainIterated
 
+/-! ### 4. Count-down iteration with errors below one
+
+The chain `guessDownChain R k` runs `k` guessing stages. Segment `i` guesses in `R i`, and the
+segment added last runs first.
+Over `Fin 4` every challenge has error `1 / 4`, every path meets exactly `2` challenges when
+`k = 2`, and the soundness error is `2 • (1 / 4) = 1 / 2`. Over `R k = Fin (k + 2)` the two
+stages of the `k = 2` chain have different errors, so the node-by-node values check that the
+chain's error takes each challenge's error from the stage that draws it. -/
+
+section CountDown
+
+variable (R : ℕ → Type) [∀ k, DecidableEq (R k)] [∀ k, SampleableType (R k)]
+
+/-- Segment `k` of the count-down guessing chain: the guessing stage over `R k`, put in front of
+the chain `t` by `StageChain.Composed.consFreeSeg`. -/
+def guessDownSeg (k : ℕ)
+    (t : StageChain.Composed Bool OracleBundle.empty Bool OracleBundle.empty) (ht : t.Free) :
+    (c : StageChain.Composed Bool OracleBundle.empty Bool OracleBundle.empty) × c.Free :=
+  StageChain.Composed.consFreeSeg (oracleGuessProto (R k)) (oracleGuessVerifier (R k))
+    (oracleGuessDraw (R k)) (oracleGuessAccepts (R k))
+    (fun _ => OracleMap.fst OracleBundle.empty _) (fun _ => rfl) t ht
+
+/-- The count-down guessing chain with `k` segments in front of the empty chain, built by
+`StageChain.Composed.iterateDownFree`. It runs the guess over `R (k - 1)` first and the guess over
+`R 0` last. -/
+def guessDownChain (k : ℕ) :
+    StageChain.Composed Bool OracleBundle.empty Bool OracleBundle.empty :=
+  (StageChain.Composed.iterateDownFree (StmtIn := fun _ => Bool)
+    (B := fun _ => OracleBundle.empty) (guessDownSeg R) (.nil OracleBundle.empty)
+    (StageChain.Composed.nil_free OracleBundle.empty) k).1
+
+/-- The language of every boundary of the guessing chains: the statement is `true`. -/
+abbrev guessLang : Set (Bool × OracleBundle.empty.Data) := {p | p.1 = true}
+
+/-- Every path of one guessing stage meets exactly one challenge, by
+`card_challengeNodesOn_sender`, `card_challengeNodesOn_receiver` and `challengeNodesOn_pure`. -/
+theorem card_challengeNodesOn_oracleGuessProto (X : Type) (path : Path (oracleGuessProto X)) :
+    (challengeNodesOn oracleRoles (oracleGuessProto X) path).card = 1 := by
+  rcases path with ⟨x, ⟨u, ⟨⟩⟩⟩
+  rw [card_challengeNodesOn_sender rfl, card_challengeNodesOn_receiver rfl,
+    challengeNodesOn_pure]
+  rfl
+
+/-- Every path of `guessDownChain R k` meets at most `k` challenges:
+`card_challengeNodesOn_countdown_le` with one challenge per stage and none after the last. -/
+theorem guessDownChain_card_le (k : ℕ) (path : Path (guessDownChain R k).chain.protocol) :
+    (challengeNodesOn oracleRoles (guessDownChain R k).chain.protocol path).card ≤ k := by
+  have h := card_challengeNodesOn_countdown_le (roles := oracleRoles)
+    (fun k => (guessDownChain R k).chain.protocol) (fun k => oracleGuessProto (R k))
+    (fun _ => rfl) (fun _ => 1) 0
+    (fun k path => (card_challengeNodesOn_oracleGuessProto (R k) path).le)
+    (fun _ => Nat.le_of_eq rfl) k path
+  simpa using h
+
+variable [∀ k, Fintype (R k)]
+
+/-- The RBR stage builder of the count-down guessing chain: the guessing stage over `R k`, with
+error `1 / |R k|` from `oracleGuess_rbrSoundness`, in front of the stages `T`. -/
+noncomputable def guessDownStep (k : ℕ)
+    (T : StageChain.RbrSoundnessStages guessLang (guessDownChain R k).chain guessLang) :
+    StageChain.RbrSoundnessStages guessLang (guessDownChain R (k + 1)).chain guessLang :=
+  .cons guessLang (oracleGuessAccepts (R k))
+    (fun _ => ((1 : ℝ≥0) / Fintype.card (R k) : ℝ≥0∞)) oracleGuess_rbrSoundness fun _ => T
+
+/-- The RBR stages of `guessDownChain R k`, built by `StageChain.RbrSoundnessStages.iterateDown`
+from `guessDownStep`. -/
+noncomputable def guessDownStages : (k : ℕ) →
+    StageChain.RbrSoundnessStages guessLang (guessDownChain R k).chain guessLang :=
+  StageChain.RbrSoundnessStages.iterateDown (guessDownStep R) .nil
+
+/-- If every stage error `1 / |R k|` is at most `e`, every stage of `guessDownStages R k` has
+error at most `e`, by `StageChain.RbrSoundnessStages.iterateDown_errorsLE`. -/
+theorem guessDownStages_errorsLE {e : ℝ≥0∞}
+    (he : ∀ k, ((1 : ℝ≥0) / Fintype.card (R k) : ℝ≥0∞) ≤ e) (k : ℕ) :
+    (guessDownStages R k).StageErrorsLE e :=
+  StageChain.RbrSoundnessStages.iterateDown_errorsLE (guessDownStep R) .nil
+    (fun k _ hT => ⟨fun _ => he k, fun _ => hT⟩) trivial k
+
+end CountDown
+
+/-- Over `Fin 4`, every stage of the count-down guessing chain has error at most `1 / 4`, for
+every number of segments `k`. -/
+theorem guessDownFin4_errorsLE (k : ℕ) :
+    (guessDownStages (fun _ => Fin 4) k).StageErrorsLE (1 / 4) :=
+  guessDownStages_errorsLE _ (fun _ => by simp) k
+
+/-- Over `Fin 4`, the count-down guessing chain's error is at most `1 / 4` at every challenge, by
+`StageChain.RbrSoundnessStages.error_le`. -/
+theorem guessDownFin4_error_le (k : ℕ)
+    (ch : ChallengeNode oracleRoles (guessDownChain (fun _ => Fin 4) k).chain.protocol) :
+    (guessDownStages (fun _ => Fin 4) k).error ch ≤ 1 / 4 :=
+  (guessDownStages (fun _ => Fin 4) k).error_le (guessDownFin4_errorsLE k) ch
+
+/-- The `1 / 4` bound of `guessDownFin4_error_le` is attained: at the first challenge of the
+two-segment chain over `Fin 4`, after the message `x₁`, the error is exactly `1 / 4`. -/
+theorem guessDownFin4_error_first (x₁ : Fin 4) :
+    (guessDownStages (fun _ => Fin 4) 2).error ⟨.inr ⟨x₁, .inl ⟨⟩⟩, rfl⟩ = 1 / 4 := by
+  change ((1 : ℝ≥0) / Fintype.card (Fin 4) : ℝ≥0∞) = 1 / 4
+  simp
+
+/-- The `k` bound of `guessDownChain_card_le` is attained: every path of the two-segment chain
+over `Fin 4` meets exactly `2` challenges. -/
+theorem guessDownFin4_card_two
+    (path : Path (guessDownChain (fun _ => Fin 4) 2).chain.protocol) :
+    (challengeNodesOn oracleRoles (guessDownChain (fun _ => Fin 4) 2).chain.protocol
+      path).card = 2 := by
+  rcases path with ⟨x₁, u₁, x₂, u₂, p⟩
+  rfl
+
+/-- Soundness of the `k`-segment guessing chain over `Fin 4` with error `k • (1 / 4)`, from the
+composed RBR soundness of `guessDownStages`, the bound `guessDownFin4_error_le`, and the count
+`guessDownChain_card_le`, through `OracleVerifier.soundness_of_rbrSoundness_uniform`. -/
+theorem guessDownFin4_soundness (k : ℕ) :
+    (guessDownChain (fun _ => Fin 4) k).verifier.soundness
+      (.ofStateless ⟨(guessDownChain (fun _ => Fin 4) k).chain.draw⟩) guessLang guessLang
+      (k • (1 / 4)) :=
+  OracleVerifier.soundness_of_rbrSoundness_uniform
+    ((guessDownStages (fun _ => Fin 4) k).composed (guessDownChain (fun _ => Fin 4) k))
+    (guessDownFin4_error_le k) (guessDownChain_card_le _ k)
+
+/-- Soundness of the two-segment guessing chain over `Fin 4` with error
+`2 • (1 / 4) = 1 / 2`, which is below one. -/
+theorem guessDownFin4_soundness_two :
+    (guessDownChain (fun _ => Fin 4) 2).verifier.soundness
+      (.ofStateless ⟨(guessDownChain (fun _ => Fin 4) 2).chain.draw⟩) guessLang guessLang
+      (1 / 2) := by
+  have h4 : (4 : ℝ≥0∞) = 2 * 2 := by norm_num
+  have h2 : (2 • (1 / 4 : ℝ≥0∞)) = 1 / 2 := by
+    rw [nsmul_eq_mul, Nat.cast_ofNat, h4, one_div, one_div, ENNReal.mul_inv (by simp) (by simp),
+      ← mul_assoc, ENNReal.mul_inv_cancel (by simp) (by simp), one_mul]
+  simpa only [h2] using guessDownFin4_soundness 2
+
+/-- Routing check, first challenge: in the two-segment chain over `R k = Fin (k + 2)`, the first
+stage guesses in `Fin 3`, so the error at its challenge is `1 / 3`, not the second stage's
+`1 / 2`. -/
+theorem guessDownFinSucc_error_first (x₁ : Fin 3) :
+    (guessDownStages (fun k => Fin (k + 2)) 2).error ⟨.inr ⟨x₁, .inl ⟨⟩⟩, rfl⟩ = 1 / 3 := by
+  change ((1 : ℝ≥0) / Fintype.card (Fin 3) : ℝ≥0∞) = 1 / 3
+  simp
+
+/-- Routing check, second challenge: in the two-segment chain over `R k = Fin (k + 2)`, the second
+stage guesses in `Fin 2`, so the error at its challenge is `1 / 2`, not the first stage's
+`1 / 3`. -/
+theorem guessDownFinSucc_error_second (x₁ : Fin 3) (x₂ : Fin 2) :
+    (guessDownStages (fun k => Fin (k + 2)) 2).error
+      ⟨.inr ⟨x₁, .inr ⟨(), .inr ⟨x₂, .inl ⟨⟩⟩⟩⟩, rfl⟩ = 1 / 2 := by
+  change ((1 : ℝ≥0) / Fintype.card (Fin 2) : ℝ≥0∞) = 1 / 2
+  simp
+
+/-- The two routed errors differ, so `guessDownFinSucc_error_first` and
+`guessDownFinSucc_error_second` cannot both hold if the stages' errors are swapped. -/
+example : (1 / 3 : ℝ≥0∞) ≠ 1 / 2 := by
+  intro h
+  have h' := congrArg (·⁻¹) h
+  simp only [one_div, inv_inv] at h'
+  norm_num at h'
+
 end Security.RoundByRoundCompositionTests
 
-/-! ### 4. Axiom checks -/
+/-! ### 5. Axiom checks -/
 
 run_cmd do
   for decl in [``Interactive.StateFunction.append,
@@ -753,7 +916,21 @@ run_cmd do
       ``Security.RoundByRoundCompositionTests.guessIteratedChain_rbrSoundness,
       ``Security.RoundByRoundCompositionTests.guessIteratedChain_rbrKnowledgeSoundness,
       ``Security.RoundByRoundCompositionTests.twoStageDistinct_rbrKnowledgeSoundness,
-      ``Security.RoundByRoundCompositionTests.twoStageFin2Fin3_rbrKnowledgeSoundness] do
+      ``Security.RoundByRoundCompositionTests.twoStageFin2Fin3_rbrKnowledgeSoundness,
+      ``Interactive.StageChain.RbrSoundnessStages.iterateDown,
+      ``Interactive.StageChain.RbrSoundnessStages.iterateDown_errorsLE,
+      ``Interactive.StageChain.RbrSoundnessStages.error_le,
+      ``Interactive.card_challengeNodesOn_countdown_le,
+      ``Interactive.OracleVerifier.soundness_of_rbrSoundness_uniform,
+      ``Security.RoundByRoundCompositionTests.guessDownChain_card_le,
+      ``Security.RoundByRoundCompositionTests.guessDownStages_errorsLE,
+      ``Security.RoundByRoundCompositionTests.guessDownFin4_error_le,
+      ``Security.RoundByRoundCompositionTests.guessDownFin4_error_first,
+      ``Security.RoundByRoundCompositionTests.guessDownFin4_card_two,
+      ``Security.RoundByRoundCompositionTests.guessDownFin4_soundness,
+      ``Security.RoundByRoundCompositionTests.guessDownFin4_soundness_two,
+      ``Security.RoundByRoundCompositionTests.guessDownFinSucc_error_first,
+      ``Security.RoundByRoundCompositionTests.guessDownFinSucc_error_second] do
     for ax in ← Lean.collectAxioms decl do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "unexpected axiom {ax} in {decl}"
