@@ -28,8 +28,9 @@ One round (`round`) reduces a claim with `k + 1` variables to a claim with `k` v
 prover sends the univariate polynomial
 `g(X) = ∑ x : Fin k → Fin d, f(X, D ∘ x)` as an oracle (`roundMessage`). The verifier draws
 `r : R`, checks `∑ i, g(D i) = t` with `d` queries to `g`, and outputs the claim `(g(r), f(r, ·))`.
-If the input claim is false and the check passes, the prover's message differs from the honest
-`g` but has the same sum over `D`, so the two agree at `r` with probability at most `deg / |R|`.
+If the input claim is false and the check passes, the prover's message sums to `t` over `D` and
+the honest `g` does not. The two messages are then different polynomials of degree at most `deg`,
+and they agree at `r` with probability at most `deg / |R|`.
 
 ## Relative rounds and the virtual oracle
 
@@ -384,9 +385,9 @@ section Soundness
 variable [IsDomain R] [Fintype R] [SampleableType R]
 
 /-- **Round-by-round soundness of one round**, with error `deg / |R|` at its challenge. From a
-false claim, the prover's message `g` either fails the check, or differs from the honest message
-while having the same sum over `D`. Then the output claim is true only if `g` agrees with the
-honest message at `r`, which has probability at most `deg / |R|`
+false claim `t`, the prover's message `g` either fails the check, or sums to `t` over `D` while
+the honest message does not. In the second case the two messages differ, and the output claim is
+true only if `g` agrees with the honest message at `r`, which has probability at most `deg / |R|`
 (`Probability.prob_agreement_of_sum_ne`). -/
 theorem round_rbrSoundness (k : ℕ) :
     (Choreo.oracleVerifier (round deg D k)).rbrSoundness (sumcheckLang deg D (k + 1))

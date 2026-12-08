@@ -159,9 +159,9 @@ PR #1719 states Sumcheck as one relative round, repeated once per variable, in p
 - **One-round security.** `round_completeness` proves perfect completeness for every challenge
   implementation from the joint run (`Choreo.oracleReduction_completeness_of_jointRun`).
   `round_rbrSoundness` proves round-by-round soundness with error `deg / |R|` through
-  `RBRSoundnessTree`. From a false claim, a message that passes the check differs from the honest
-  message but has the same sum over `D`. The two then agree at `r` with probability at most
-  `deg / |R|`.
+  `RBRSoundnessTree`. From a false claim `t`, a message that passes the check sums to `t` over `D`
+  and the honest message does not. The two messages therefore differ, and they agree at `r` with
+  probability at most `deg / |R|`.
 - **The chain.** `chain D k` runs `k` rounds, from `k` variables down to `0`. It is built by
   `StageChain.Composed.iterateDownFree` from one `consFree` segment per round (`roundSegment`).
   The chain recurses on the number of remaining variables, so `chain D (k + 1)` is
