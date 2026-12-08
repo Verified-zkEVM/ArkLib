@@ -68,29 +68,39 @@ def runChain (t : F) :=
 
 -- The honest prover sends `5 + 5X` and the round accepts with the claim `6` about
 -- `f(3, ·)`, whose sum over `{0, 1}` is `6`.
-#guard
+/-- info: true -/
+#guard_msgs in
+#eval
   match (runRound 1 3).2.2 with
   | some (claim, next) =>
     claim == 6 && (∑ y : Fin 2, next.val.eval ![D y]) == claim
   | none => false
 
 -- The round rejects the wrong claim `2`.
-#guard (runRound 2 3).2.2.isNone
+/-- info: true -/
+#guard_msgs in
+#eval (runRound 2 3).2.2.isNone
 
 /-! ### Two rounds -/
 
 -- The chain accepts, and the final claim is `f(3, 5) = 2`, the value of the final oracle.
-#guard
+/-- info: true -/
+#guard_msgs in
+#eval
   match (runChain 1).2.2 with
   | some (claim, final) =>
     claim == 2 && claim == f.val.eval ![3, 5] && final.val.eval Fin.elim0 == claim
   | none => false
 
 -- The chain rejects the wrong claim `2`.
-#guard (runChain 2).2.2.isNone
+/-- info: true -/
+#guard_msgs in
+#eval (runChain 2).2.2.isNone
 
 -- The chain rejects a second message whose sum over `{0, 1}` is not the first round's claim.
-#guard ((chain 1 D 2).verifier.decisionOn (1, f)
+/-- info: true -/
+#guard_msgs in
+#eval ((chain 1 D 2).verifier.decisionOn (1, f)
   ⟨roundMessage 1 D f, (3 : F), roundMessage 1 D f, (5 : F), ⟨⟩⟩).isNone
 
 end Sumcheck.RelativeTest
