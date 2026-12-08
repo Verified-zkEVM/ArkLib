@@ -8,42 +8,75 @@ module
 public import ArkLib.Interactive.Security.RoundByRound.Soundness
 
 /-!
-# Step-by-step round-by-round soundness trees (`RBRSoundnessTree`)
+# Round-by-round soundness, one move at a time (`RBRSoundnessTree`)
 
-`RBRSoundnessTree` is an inductive round-by-round soundness certificate for
-`Interactive.rbrSoundness` over any move polynomial `P : PFunctor.{uA, 0}` and role assignment
-`roles : PFunctor.Lens P rolePoly0` (covering both `PlainPoly`/`plainRoles` and
-`OraclePoly`/`oracleRoles`).
+A protocol is *round-by-round sound* [CCHLRRW19] when there is a *state function*: a predicate on
+partial transcripts that is false at the start for every statement outside the language, that no
+prover message can make true, that a challenge makes true only with small probability, and that
+is false at the end of every transcript the verifier accepts. `Interactive.rbrSoundness` states
+this with a state function indexed by a cursor into the protocol and a partial transcript at that
+cursor.
 
-Unlike `Interactive.StateFunction`, which requires a state predicate indexed by `Cursor.Spine`
-and `PartialTranscriptAt`, `RBRSoundnessTree` walks the protocol one message or challenge at a
-time. Each step names the prover message (including concrete oracle messages) or verifier
-challenge directly instead of indexing into a partial transcript. Each round predicate refers
-directly to the moves in scope. Both Markovian protocols (such as Sumcheck) and history-carrying
-protocols (such as FRI) avoid cursor and partial-transcript plumbing.
+`RBRSoundnessTree` is a certificate of round-by-round soundness that follows the protocol one
+move at a time. At each node it gives the current state `curState`, a proposition that may mention
+the moves made so far as ordinary bound variables. `curState` true means the prover can still
+reach an accepting transcript; false means it cannot. The tree's three obligations are the
+conditions above:
+
+* `done` (at the end): `hfull : ¬ curState → ¬ accepts ⟨⟩`, a false state does not accept;
+* `proverMove`: `hmove : ¬ curState → ∀ x, ¬ nextState x`, no prover message makes a false state
+  true;
+* `challenge`: `hbound : ¬ curState → Pr[nextState ch] ≤ ε node`, a challenge drawn by `draw`
+  makes a false state true with probability at most the error `ε` at this node.
+
+`RBRSoundnessTree.toRbrSoundness` turns a tree for each statement outside the language into a
+state function (`RBRSoundnessTree.stateAt`) and proves `Interactive.rbrSoundness`. Writing a tree
+is easier than writing a state function: each state is stated where its moves are in scope, with
+no cursor or partial-transcript indexing. This suits both protocols whose state depends only on
+the last round, such as Sum-check, and protocols whose state depends on the whole history, such as
+FRI.
+
+The tree is generic over the move polynomial `P` and the role assignment `roles`, so it covers
+plain protocols (`PlainPoly`, `plainRoles`) and oracle protocols (`OraclePoly`, `oracleRoles`).
 
 ## Main definitions
 
-* `RBRSoundnessTree`: step-by-step round-by-round soundness tree over
-  `roles : PFunctor.Lens P rolePoly0`.
+* `RBRSoundnessTree roles p curState accepts draw ε`: a round-by-round soundness certificate for
+  the protocol `p` from the state `curState`, with acceptance predicate `accepts`, challenge draw
+  `draw` and per-challenge errors `ε`.
 * `RBRSoundnessTree.plainMessage`, `RBRSoundnessTree.plainMessageKeep`,
-  `RBRSoundnessTree.plainChallenge`: smart constructors for plain protocols
-  (`PlainPoly`, `plainRoles`).
+  `RBRSoundnessTree.plainChallenge`: constructors for plain protocols.
 * `RBRSoundnessTree.message`, `RBRSoundnessTree.messageKeep`, `RBRSoundnessTree.oracle`,
-  `RBRSoundnessTree.oracleKeep`, `RBRSoundnessTree.oracleChallenge`: smart constructors for oracle
-  protocols (`OraclePoly`, `oracleRoles`).
-* `RBRSoundnessTree.weaken`: weaken the root state or strengthen the leaf acceptance predicate.
-* `RBRSoundnessTree.stateAt`: evaluate an `RBRSoundnessTree` at a cursor and partial transcript.
+  `RBRSoundnessTree.oracleKeep`, `RBRSoundnessTree.oracleChallenge`: constructors for oracle
+  protocols.
+* `RBRSoundnessTree.weaken`: weaken the root state or strengthen the acceptance predicate.
+* `RBRSoundnessTree.stateAt`: the state function of a tree, at a cursor and partial transcript.
 
 ## Main statements
 
-* `RBRSoundnessTree.toRbrSoundness`: compile an `RBRSoundnessTree` family directly to
+* `RBRSoundnessTree.toRbrSoundness`: a tree for each statement outside the language gives
   `Interactive.rbrSoundness`.
-* `RBRSoundnessTree.verifier_rbrSoundness`: compile directly to `Verifier.rbrSoundness`.
-* `RBRSoundnessTree.oracleVerifier_rbrSoundness`: compile directly to
-  `OracleVerifier.rbrSoundness`.
--/
+* `RBRSoundnessTree.verifier_rbrSoundness`, `RBRSoundnessTree.oracleVerifier_rbrSoundness`: the
+  same for `Verifier.rbrSoundness` and `OracleVerifier.rbrSoundness`.
 
+## Implementation notes
+
+* The constructors for plain and oracle protocols fix `P` and `roles` and discharge the role
+  hypothesis (`hsender`, `hrec`) by `rfl`, so that elaboration does not have to solve for the move
+  polynomial. The `Keep` variants keep the state unchanged across a prover message, which
+  discharges `hmove`.
+* In `plainChallenge` and `oracleChallenge`, `@id (ProbComp C)` ascribes the type `ProbComp C` to
+  the root draw. As written, the draw returns the response type of `challengeSpec` at the root
+  node, which equals `C` only by unfolding; the ascription gives `ch` the type `C`, so that
+  `nextState ch` elaborates directly.
+* `drawChild` and `errChild` restrict the draw and the errors to the subtree after a move; they
+  appear in the type of every constructor.
+
+## References
+
+* [Canetti, R., Chen, Y., Holmgren, J., Lombardi, A., Rothblum, G. N., Rothblum, R. D., and
+    Wichs, D., *Fiat-Shamir: from practice to theory*][CCHLRRW19]
+-/
 @[expose] public section
 
 namespace Interactive
@@ -56,7 +89,8 @@ universe uA
 
 /-! ### Child draws and child error bounds -/
 
-/-- Restrict a challenge draw into the child subtree after move `x : Move roles a`. -/
+/-- The challenge draw of the subtree after the move `x` at the root: the restriction of `draw` to
+the challenge nodes below `x` (`childDraw`). -/
 def drawChild {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly0)
     {a : P.A} {next : P.B a → FreeM P Unit}
     (draw : QueryImpl (challengeSpec roles (.liftBind a next)) ProbComp)
@@ -64,7 +98,8 @@ def drawChild {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly0)
     QueryImpl (challengeSpec roles (next (roles.toFunB a x))) ProbComp :=
   ⟨childDraw roles a next draw (roles.toFunB a x)⟩
 
-/-- Restrict a per-node error bound into the child subtree after move `x : Move roles a`. -/
+/-- The per-challenge errors of the subtree after the move `x` at the root: the restriction of `ε`
+to the challenge nodes below `x` (`ChallengeNode.child`). -/
 def errChild {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly0)
     {a : P.A} {next : P.B a → FreeM P Unit}
     (ε : ChallengeNode roles (.liftBind a next) → ℝ≥0∞)
@@ -74,21 +109,28 @@ def errChild {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly0)
 
 /-! ### Generic `RBRSoundnessTree` -/
 
-/-- An inductive round-by-round soundness tree for `p : FreeM P Unit` under role assignment
-`roles : PFunctor.Lens P rolePoly0`. It walks the protocol one message or challenge at a time. Each
-step names the prover move (public or oracle) or verifier challenge directly instead of indexing
-into a partial transcript. -/
+/-- **A round-by-round soundness certificate, one move at a time.** A tree
+`RBRSoundnessTree roles p curState accepts draw ε` certifies that, from the state `curState`, a
+prover in the protocol `p` reaches a transcript that satisfies `accepts` only by winning some
+challenge, where the challenge at node `c`, drawn by `draw`, is won with probability at most
+`ε c`. The state `curState` is true when the prover can still reach an accepting transcript. The
+tree has one node per move of `p`, and each node states the next state as a function of the
+move. -/
 inductive RBRSoundnessTree {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly0) :
     (p : FreeM P Unit) →
     (curState : Prop) →
     (accepts : Generic.Transcript roles p → Prop) →
     (draw : QueryImpl (challengeSpec roles p) ProbComp) →
     (ε : ChallengeNode roles p → ℝ≥0∞) → Type uA
+  /-- The end of the protocol: a false state does not accept the (empty) remaining
+  transcript. -/
   | done {curState : Prop} {accepts : Generic.Transcript roles (.pure ()) → Prop}
       {draw : QueryImpl (challengeSpec roles (.pure ())) ProbComp}
       {ε : ChallengeNode roles (.pure ()) → ℝ≥0∞}
       (hfull : ¬ curState → ¬ accepts ⟨⟩) :
       RBRSoundnessTree roles (.pure ()) curState accepts draw ε
+  /-- A prover move (a message, public or oracle): the next state after the move `x` is
+  `nextState x`, and no move makes a false state true (`hmove`). -/
   | proverMove {a : P.A} {next : P.B a → FreeM P Unit}
       (hsender : owner roles a = .sender)
       {curState : Prop}
@@ -101,6 +143,9 @@ inductive RBRSoundnessTree {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P roleP
         RBRSoundnessTree roles (next (roles.toFunB a x)) (nextState x)
           (fun tr => accepts ⟨x, tr⟩) (drawChild roles draw x) (errChild roles ε x)) :
       RBRSoundnessTree roles (.liftBind a next) curState accepts draw ε
+  /-- A verifier challenge: the next state after the challenge `ch` is `nextState ch`, and from a
+  false state, a challenge drawn by the root draw `rootDraw roles a next draw hrec` makes the next
+  state true with probability at most the error `ε` at the root (`hbound`). -/
   | challenge {a : P.A} {next : P.B a → FreeM P Unit}
       (hrec : owner roles a = .receiver)
       {curState : Prop}
@@ -220,38 +265,6 @@ abbrev oracleChallenge {C : Type} {rest : OracleProtocol} {curState : Prop}
         (drawChild oracleRoles draw ch) (errChild oracleRoles ε ch)) :
     RBRSoundnessTree oracleRoles (OracleProtocol.challenge C rest) curState accepts draw ε :=
   .challenge rfl nextState hbound k
-
-namespace Plain
-
-/-- Alias for `RBRSoundnessTree.plainMessage`. -/
-abbrev message := @RBRSoundnessTree.plainMessage
-
-/-- Alias for `RBRSoundnessTree.plainMessageKeep`. -/
-abbrev messageKeep := @RBRSoundnessTree.plainMessageKeep
-
-/-- Alias for `RBRSoundnessTree.plainChallenge`. -/
-abbrev challenge := @RBRSoundnessTree.plainChallenge
-
-end Plain
-
-namespace Oracle
-
-/-- Alias for `RBRSoundnessTree.message`. -/
-abbrev message := @RBRSoundnessTree.message
-
-/-- Alias for `RBRSoundnessTree.messageKeep`. -/
-abbrev messageKeep := @RBRSoundnessTree.messageKeep
-
-/-- Alias for `RBRSoundnessTree.oracle`. -/
-abbrev oracle := @RBRSoundnessTree.oracle
-
-/-- Alias for `RBRSoundnessTree.oracleKeep`. -/
-abbrev oracleKeep := @RBRSoundnessTree.oracleKeep
-
-/-- Alias for `RBRSoundnessTree.oracleChallenge`. -/
-abbrev challenge := @RBRSoundnessTree.oracleChallenge
-
-end Oracle
 
 /-! ### Structural transformations and cursor evaluation -/
 
@@ -470,8 +483,10 @@ theorem stateAt_challengeBound {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P r
 
 /-! ### Compilation to `Interactive` RBR soundness -/
 
-/-- Compile an `RBRSoundnessTree` family into `Interactive.rbrSoundness` for any role
-assignment `roles`. -/
+/-- **Trees give round-by-round soundness.** If every statement outside `language` has a tree from
+the false state, then the protocol is round-by-round sound for `language` with errors `ε`. The
+state function is `stateAt` of the tree of each statement outside the language, and `True` on the
+language. -/
 theorem toRbrSoundness {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly0)
     {StmtIn : Type} {protocol : FreeM P Unit}
     (language : Set StmtIn)
@@ -504,7 +519,8 @@ theorem toRbrSoundness {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly0
   simp only [hstmt, ↓reduceDIte]
   exact (build stmt hstmt).stateAt_challengeBound pathPrefix hrec history
 
-/-- Compile a plain-protocol `RBRSoundnessTree` family directly into `Verifier.rbrSoundness`. -/
+/-- A plain verifier is round-by-round sound when every statement outside `inputLanguage` has a
+tree from the false state for the predicate "the verifier accepts validly". -/
 theorem verifier_rbrSoundness {ι σ : Type} [Nonempty σ] {StmtIn : Type}
     {ambient : OracleSpec ι} {protocol : Protocol} {StmtOut : Type}
     (V : Verifier ambient protocol StmtIn StmtOut)
@@ -518,8 +534,8 @@ theorem verifier_rbrSoundness {ι σ : Type} [Nonempty σ] {StmtIn : Type}
     V.rbrSoundness impl inputLanguage outputLanguage draw ε :=
   toRbrSoundness plainRoles inputLanguage _ draw ε build
 
-/-- Compile an oracle-protocol `RBRSoundnessTree` family directly into
-`OracleVerifier.rbrSoundness`. -/
+/-- An oracle verifier is round-by-round sound when every statement outside `inputLanguage` has a
+tree from the false state for the predicate "the verifier accepts validly". -/
 theorem oracleVerifier_rbrSoundness {protocol : OracleProtocol} {StmtIn StmtOut : Type}
     {In Out : OracleBundle}
     (V : OracleVerifier protocol StmtIn StmtOut In Out)

@@ -62,10 +62,11 @@ home_page/            site assets and assembled website root
   soundness, and `Composition/` holds the composition theorems for soundness, round-by-round
   soundness (`RoundByRoundSoundness.lean`), and round-by-round knowledge soundness.
   `Security/Agreement.lean` transfers runs, logged runs and every security notion between two oracle
-  verifiers whose decisions agree (`DecisionAgrees` and `Agrees`), and along an equality of
+  verifiers whose decisions agree (`Agrees`), and along an equality of
   protocol trees. `Choreo/` holds oracle scopes, slots, handles, verifier computations, and
-  `Choreo.Mode` (`Context.lean`), step-by-step choreographies with `verifier`, `oracleVerifier`,
-  and `oracleAccepts` (`Basic.lean`), prover and reduction projections with joint execution
+  `Choreo.Mode` (`Context.lean`), the prover-free public part of a choreography with its
+  `verifier`, `oracleVerifier`, and `oracleAccepts` (`Public.lean`), step-by-step choreographies
+  and their verifier projections through `toPublic` (`Basic.lean`), prover and reduction projections with joint execution
   (`Projection.lean`), and oracle-bundle erasure (`Erase.lean`). `Choreo/Composition.lean` adds
   sequential composition (`bindPath`, `bind`) and `toOracleMode`. `Legacy/` embeds legacy protocol
   specifications
@@ -1214,4 +1215,4 @@ oracles), `Composition.lean` (routed composed oracle queries), `Security.lean`
 (step-by-step inductive round-by-round soundness proofs via `RBRSoundnessTree`),
 `Choreo/Basic.lean` (choreographic projection, joint execution, erasure, transport, and
 completeness tests), and `Choreo/Composition.lean` (plain and oracle `Choreo.bind`,
-`DecisionAgrees`, and `toOracleMode` tests).
+`Agrees`, and `toOracleMode` tests).
