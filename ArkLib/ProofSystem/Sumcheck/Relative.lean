@@ -29,8 +29,11 @@ prover sends the univariate polynomial
 `g(X) = ∑ x : Fin k → Fin d, f(X, D ∘ x)` as an oracle (`roundMessage`). The verifier draws
 `r : R`, checks `∑ i, g(D i) = t` with `d` queries to `g`, and outputs the claim `(g(r), f(r, ·))`.
 If the input claim is false and the check passes, the prover's message sums to `t` over `D` and
-the honest `g` does not. The two messages are then different polynomials of degree at most `deg`,
-and they agree at `r` with probability at most `deg / |R|`.
+the honest `g` does not. The two messages are then different polynomials of degree at most `deg`.
+When `R` is a finite integral domain and `r` is uniform on `R`, they agree at `r` with probability
+at most `deg / |R|`. The soundness theorems therefore assume `IsDomain R` and `Fintype R` and draw
+the challenges uniformly. Without `IsDomain R` the bound can fail: over `ZMod 4`, the polynomial
+`2X` has degree `1` and the two roots `0` and `2`.
 
 ## Relative rounds and the virtual oracle
 
@@ -46,8 +49,9 @@ definition serves every round, with no prefix of challenges in its types.
 
 `chain D k` is the `k`-round protocol: `k` copies of `round`, from `k` variables down to `0`,
 built with `StageChain.Composed.iterateDownFree` from one `consFree` segment per round
-(`roundSegment`). At `0` variables the final claim is `f() = t`, which a verifier checks with
-one query (`mem_sumcheckLang_zero`). Security follows from the one-round theorems by composition:
+(`roundSegment`). The chain does not check its final claim: it outputs the claim `(t, f)` with
+`0` variables, which holds when `f() = t` (`mem_sumcheckLang_zero`). A downstream verifier checks
+it with one query to the output oracle. Security follows from the one-round theorems by composition:
 `StageChain.Provers.completeness` composes `round_completeness`, and
 `StageChain.RbrSoundnessStages.composed` composes `round_rbrSoundness`. Every path of the chain
 meets `k` challenges, so `OracleVerifier.soundness_of_rbrSoundness_uniform` turns the bound
@@ -89,11 +93,12 @@ meets `k` challenges, so `OracleVerifier.soundness_of_rbrSoundness_uniform` turn
   `StageChain.Provers.iterateDown` and `StageChain.RbrSoundnessStages.iterateDown` need none.
 * **`consFree` and query cost.** The output oracle of a round does not depend on the input
   statement. `StageChain.Composed.consFree` uses this to compose output oracles without running
-  the earlier verifiers again, so a query to the final oracle of `chain D k` costs one query to
-  the input oracle, at the point `(r₁, …, r_k)`. With `StageChain.Composed.cons`, each query
-  would rerun every earlier round's verifier.
+  the earlier verifiers again. Each round's map `fixFirstVar r` answers a query with one query to
+  its input, so a query to the final oracle of `chain D k` makes one query to the input oracle, at
+  the point `(r₁, …, r_k)`. With `StageChain.Composed.cons`, each query would rerun every earlier
+  round's verifier.
 * **Uniform challenges.** The chain draws every challenge with `$ᵗ R` (`draw`), which is what the
-  soundness bound needs. Completeness holds for every challenge implementation.
+  soundness bound needs. Completeness holds for every stateless challenge implementation.
 
 ## References
 
@@ -148,7 +153,8 @@ def draw [SampleableType R] (c : ChallengeNode oracleRoles (roundProtocol R deg)
 variable {d : ℕ} (D : Fin d → R)
 
 /-- **The Sum-check claims with `k` variables left**: pairs `(t, f)` with
-`∑ x : Fin k → Fin d, f(D ∘ x) = t`. -/
+`∑ x : Fin k → Fin d, f(D ∘ x) = t`. The sum runs over indices into `D`, so a point that `D` lists
+twice is counted twice. -/
 def sumcheckLang (k : ℕ) : Set (R × Input R deg k) :=
   {q | ∑ x : Fin k → Fin d, q.2.val.eval (D ∘ x) = q.1}
 
@@ -161,7 +167,9 @@ theorem mem_sumcheckLang_zero (t : R) (f : Input R deg 0) :
 
 /-- **The verifier's check in a round.** With the round message in scope as the oracle `g`, it
 checks `∑ i, g(D i) = t` with `d` queries to `g` and returns the new claim `g(r)` with one more
-query. `round` runs it once the challenge `r` is drawn. -/
+query. `round` runs it once the challenge `r` is drawn. Run against the oracles
+(`VerifierComp.run`), it stops at a failing check, so it asks for `g(r)` only after the check
+passes. -/
 def roundCheck [DecidableEq R] {c : Choreo.OracleScope}
     (g : Choreo.OracleHandle c ⟨Message R deg, Interpreted.messageInterface (evaluate R deg)⟩)
     (t r : R) : VerifierComp c R := do
@@ -177,7 +185,8 @@ theorem eval_roundCheck [DecidableEq R] {c : Choreo.OracleScope}
     (roundCheck deg D g t r).eval data =
       ([⟨"sum", decide (∑ i, evaluate R deg (g.f data) (D i) = t)⟩],
         evaluate R deg (g.f data) r) := by
-  rw [roundCheck, VerifierComp.eval_monadBind, VerifierComp.eval_sumFin d _ _ fun _ => rfl]
+  rw [roundCheck, VerifierComp.eval_monadBind,
+    VerifierComp.eval_sumFin_of_checks_eq_nil d _ _ fun _ => rfl]
   rfl
 
 variable [DecidableEq R]
@@ -276,7 +285,8 @@ def round (k : ℕ) (t : R) :
   .finish ((fixFirstVar r).comp (OracleMap.fst _ _)) (roundCheck deg D g t r)
 
 /-- On the transcript `(g, r)`, the round makes the one check `∑ i, g(D i) = t` and outputs the
-claim `g(r)` about `fixFirstVar r`. -/
+claim `g(r)` about `fixFirstVar r`. `Choreo.eval` is total: it records the check and computes the
+output also on transcripts where the check fails. -/
 @[simp]
 theorem eval_round (k : ℕ) (t : R) (f : Input R deg (k + 1)) (g : Message R deg) (r : R) :
     (round deg D k t).eval f ⟨g, r, ⟨⟩⟩ =
@@ -286,7 +296,8 @@ theorem eval_round (k : ℕ) (t : R) (f : Input R deg (k + 1)) (g : Message R de
   rw [eval_roundCheck]
   rfl
 
-/-- **Perfect completeness of one round**, for every challenge implementation: from a true claim
+/-- **Perfect completeness of one round**, for every stateless challenge implementation
+(`.ofStateless challenges`): from a true claim
 with `k + 1` variables, the honest prover makes the verifier accept, and the output claim with
 `k` variables is true. The check passes by `sum_evaluate_roundMessage` and the output claim holds
 by `evaluate_roundMessage_eq_sum_fixFirstVar`. -/
@@ -342,7 +353,8 @@ def provers (k : ℕ) :
     (R := fun k => {q | q.1 ∈ sumcheckLang deg D k})
     (fun k Ps => .cons _ (Choreo.oracleProver (round deg D k)) 0 fun _ => Ps) .nil k
 
-/-- **Perfect completeness of the chain**, for every challenge implementation: from a true claim
+/-- **Perfect completeness of the chain**, for every stateless challenge implementation
+(`.ofStateless challenges`): from a true claim
 with `k` variables, the honest provers make the chain verifier accept, and the final claim is
 true. Every stage is complete by `round_completeness`, and `StageChain.Provers.completeness`
 composes them. -/
@@ -371,9 +383,8 @@ theorem card_challengeNodesOn_chain (k : ℕ)
     (fun _ => roundProtocol R deg) (fun _ => rfl) (fun _ => 1) 0
     (fun _ path => by
       rcases path with ⟨g, r, ⟨⟩⟩
-      simp only [challengeNodesOn, TwoParty.Lens.owner, oracleRoles]
-      exact ((Finset.card_map _).trans ((Finset.card_cons _).trans
-        (congrArg (· + 1) ((Finset.card_map _).trans Finset.card_empty)))).le)
+      rw [card_challengeNodesOn_sender rfl, card_challengeNodesOn_receiver rfl,
+        challengeNodesOn_pure, Finset.card_empty])
     (fun _ => Nat.le_of_eq rfl) k path
 
 end Chain

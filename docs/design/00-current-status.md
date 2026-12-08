@@ -178,7 +178,7 @@ exact scope of each theorem and maps every deleted declaration to its core count
 | Interval verifiers: completeness for every bounded interval, soundness for suffixes | `intervalVerifier_perfectCompleteness` in `IntervalCompleteness`; `intervalVerifier_soundness` in `IntervalSoundness`; `intervalRoundExecute_soundness` in `IntervalRoundSoundness` | #1488 |
 | Computable instance at CompPoly messages and inputs | `Computable.verifier`, `Computable.honestProver`, `Computable.perfectCompleteness`, `Computable.interval_soundness` in `Computable` | #1487 |
 | Computable honest messages and original oracle | `Impl/Projection` | #1243 |
-| Relative Sumcheck at CompPoly carriers: one `Choreo` round per variable and the `k`-round chain, with perfect completeness, RBR soundness, and soundness with error `k * deg` over the size of `R` | `round`, `chain`, `chain_completeness`, `chain_rbrSoundness`, `chain_soundness` in `Sumcheck/Relative` | #1719 |
+| Relative Sumcheck at CompPoly carriers: one `Choreo` round per variable and the `k`-round chain, with perfect completeness and, over a finite integral domain `R` with uniform challenges, RBR soundness and soundness with error `k * deg` over the size of `R`; the chain outputs its final claim for a downstream check | `round`, `chain`, `chain_completeness`, `chain_rbrSoundness`, `chain_soundness` in `Sumcheck/Relative` | #1719 |
 
 `indexedVerifier` is a passive verifier over an arbitrary finite indexed domain. Each round sends
 a degree-bounded polynomial as an oracle message and draws a challenge. The prover is an ordinary

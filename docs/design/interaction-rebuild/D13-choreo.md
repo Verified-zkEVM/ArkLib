@@ -107,10 +107,12 @@ manual `Cursor.Spine` or `PartialTranscriptAt` induction in protocol proofs.
 - `OracleVerifier.DecisionAgrees` (`∀ stmt data tr, V.decisionOn (stmt, data) tr = V'.decisionOn (stmt, data) tr`,
   in `ArkLib/Interactive/Security/Agreement.lean`): weakens `OracleVerifier.Agrees` so that
   rejecting transcripts need not have identical `outputMap.f`, while still transferring `toPlain`,
-  `run`, `validAcceptance`, `soundness`, `completeness`, `knowledgeSoundness`, `rbrSoundness`, and
-  `rbrKnowledgeSoundness`.
+  `run`, `validAcceptance`, `soundness`, `knowledgeSoundness`, `rbrSoundness`,
+  `rbrKnowledgeSoundness`, and `completeness` for the same honest prover paired with either
+  verifier.
   - `Choreo.bindPath_oracleVerifier_decisionAgrees_append` and
-    `Choreo.bind_oracleVerifier_decisionAgrees_append`: hold for every `OutputCompatibility`.
+    `Choreo.bind_oracleVerifier_decisionAgrees_append`: hold for every `OutputCompatibility`
+    passed to `OracleVerifier.append`. `Choreo.bind` itself takes none.
   - `Choreo.bindPath_oracleVerifier_agrees_append` and `Choreo.bind_oracleVerifier_agrees_append`:
     hold with full `OracleVerifier.Agrees` when the suffix `outputMap` ignores the intermediate
     statement (`OutputCompatibility.ofSuffixStatementFree`).
@@ -160,19 +162,21 @@ PR #1719 states Sumcheck as one relative round, repeated once per variable, in p
   implementation from the joint run (`Choreo.oracleReduction_completeness_of_jointRun`).
   `round_rbrSoundness` proves round-by-round soundness with error `deg / |R|` through
   `RBRSoundnessTree`. From a false claim `t`, a message that passes the check sums to `t` over `D`
-  and the honest message does not. The two messages therefore differ, and they agree at `r` with
-  probability at most `deg / |R|`.
+  and the honest message does not. The two messages therefore differ. When `R` is a finite integral
+  domain and `r` is uniform, they agree at `r` with probability at most `deg / |R|`.
 - **The chain.** `chain D k` runs `k` rounds, from `k` variables down to `0`. It is built by
   `StageChain.Composed.iterateDownFree` from one `consFree` segment per round (`roundSegment`).
   The chain recurses on the number of remaining variables, so `chain D (k + 1)` is
   `round deg D k` in front of `chain D k` by definition, and no cast between variable counts
   appears. The output oracle of a round does not depend on the claim, so every boundary is
-  statement-free. A query to the final oracle therefore makes one query to the input polynomial,
-  at the challenge point, and none to the round messages.
+  statement-free, and no query to the final oracle reruns an earlier verifier. Each round's output
+  map `fixFirstVar r` answers a query with one query to its input, so a query to the final oracle
+  makes one query to the input polynomial, at the challenge point, and none to the round messages.
+  The chain does not check its final claim; a downstream verifier checks it with one query.
 - **Chain security.** `StageChain.Provers.iterateDown` and
   `StageChain.RbrSoundnessStages.iterateDown` build the certificates `provers` and `rbrStages`
-  from the one-round theorems. `chain_completeness` is perfect completeness for every challenge
-  implementation. Under uniform challenges (`$ᵗ R`), `chain_rbrSoundness` and
+  from the one-round theorems. `chain_completeness` is perfect completeness for every stateless
+  challenge implementation. Under uniform challenges (`$ᵗ R`), `chain_rbrSoundness` and
   `rbrStages_error_le` give round-by-round soundness with error at most `deg / |R|` at every
   challenge, and `chain_soundness` gives soundness with error `k * deg / |R|` through
   `OracleVerifier.soundness_of_rbrSoundness_uniform`. The challenge count comes from
@@ -210,8 +214,8 @@ PR #1719 states Sumcheck as one relative round, repeated once per variable, in p
   honest provers against the projected verifiers.
 - **Placement of generic helpers:** the generic lemmas that the chain needs (`VerifierComp.sumFin`,
   the count-down iterators, `combineDraw_le`, `StageChain.RbrSoundnessStages.error_le` and the
-  challenge-count lemmas) live with their owners in `ArkLib/Interactive/`. The Sumcheck module
-  contains no generic lemma.
+  challenge-count lemmas) live with their owners in `ArkLib/Interactive/`, added by PR #1727. The
+  Sumcheck module contains no generic lemma.
 
 ## Open points
 

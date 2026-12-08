@@ -12,7 +12,8 @@ import Mathlib.Algebra.Field.ZMod
 These checks run the honest provers of `Sumcheck.Relative.round` and `Sumcheck.Relative.chain`
 against their verifiers over `ZMod 7`, on `f = 1 + 2x₀ + 3x₁ + x₀x₁` and the domain `{0, 1}`, where
 `∑ f = 1`. With the challenges `3` and `5`, the honest messages are `5 + 5X` and `6X`, and the
-final claim is `f(3, 5) = 2`.
+final claim is `f(3, 5) = 2`. A query to the final oracle of the chain makes one query to `f`, at
+`(3, 5)`.
 -/
 
 namespace Sumcheck.RelativeTest
@@ -102,5 +103,31 @@ def runChain (t : F) :=
 #guard_msgs in
 #eval ((chain 1 D 2).verifier.decisionOn (1, f)
   ⟨roundMessage 1 D f, (3 : F), roundMessage 1 D f, (5 : F), ⟨⟩⟩).isNone
+
+/-! ### Queries of the final oracle -/
+
+/-- The honest transcript of the two-round chain on `f`, with challenges `3` and `5`. -/
+def honestTranscript : OracleTranscript (chain 1 D 2).chain.protocol :=
+  ⟨roundMessage 1 D f, (3 : F), roundMessage 1 D ((fixFirstVar (3 : F)).f f), (5 : F), ⟨⟩⟩
+
+/-- Answer one query to the final oracle of the chain from `f` and the honest messages, and log
+every query it makes: `some x` for the input query at `x`, `none` for a query to a round
+message. -/
+def finalQueryLog : F × List (Option (F × F)) :=
+  let tr := honestTranscript
+  let data : (pathBundle (input F 1 2) (chain 1 D 2).chain.protocol (toView _ tr).path).Data :=
+    (f, viewMessages _ tr)
+  let log : QueryImpl
+      (pathBundle (input F 1 2) (chain 1 D 2).chain.protocol (toView _ tr).path).spec
+      (StateM (List (Option (F × F)))) := ⟨fun q => do
+    modify (· ++ [match q with | .inl x => some (x 0, x 1) | .inr _ => none])
+    pure (OracleBundle.answer _ data q)⟩
+  (simulateQ log (((chain 1 D 2).verifier.outputMap 1 (toView _ tr)).impl Fin.elim0)).run []
+
+-- The final oracle answers `f(3, 5) = 2` with one query, to the input oracle at `(3, 5)`, and
+-- none to the round messages.
+/-- info: true -/
+#guard_msgs in
+#eval finalQueryLog == (2, [some (3, 5)])
 
 end Sumcheck.RelativeTest
