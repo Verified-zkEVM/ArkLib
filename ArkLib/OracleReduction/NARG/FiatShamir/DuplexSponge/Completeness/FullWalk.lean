@@ -40,13 +40,6 @@ variable {n : ℕ} {pSpec : ProtocolSpec n} {ι : Type} {oSpec : OracleSpec ι}
 
 open ProofExecution (referenceRunDSFSSalted)
 
-private theorem round_eq_bind (P : Prover oSpec StmtIn WitIn StmtOut WitOut pSpec) (j : Fin n)
-    {α : Type} (mx : OracleComp (oSpec + duplexSpongeOracle StmtIn U) α)
-    (previous : α → OracleComp (oSpec + duplexSpongeOracle StmtIn U)
-      (pSpec.MessagesUpTo j.castSucc × CanonicalDuplexSponge U × P.PrvState j.castSucc)) :
-    P.processRoundDSFS j (mx >>= previous) = mx >>= fun a => P.processRoundDSFS j (previous a) := by
-  simp only [Prover.processRoundDSFS, bind_assoc]
-
 /-- The full walk, started from the salted sponge, is the reference runner of
 `ReferenceExecution.lean`. -/
 theorem run_eq_reference (P : Prover oSpec StmtIn WitIn StmtOut WitOut pSpec) {δ : ℕ}
@@ -56,13 +49,8 @@ theorem run_eq_reference (P : Prover oSpec StmtIn WitIn StmtOut WitOut pSpec) {�
       let sponge ← sponge0.absorb salt.toList
       P.runToRoundDSFS sponge initialPrvState i :
         OracleComp (oSpec + duplexSpongeOracle StmtIn U) _) =
-      referenceRunDSFSSalted P salt i stmt initialPrvState := by
-  induction i using Fin.induction with
-  | zero => simp [Prover.runToRoundDSFS, referenceRunDSFSSalted]
-  | succ i ih =>
-    simp only [Prover.runToRoundDSFS, referenceRunDSFSSalted, Fin.induction_succ] at ih ⊢
-    rw [← ih]
-    simp only [round_eq_bind]
+      referenceRunDSFSSalted P salt i stmt initialPrvState :=
+  rfl
 
 /-- With a fixed salt, the full-walk prover outputs the salt and the messages of the reference
 runner. -/
@@ -89,11 +77,9 @@ theorem acceptance_eq_recorded {δ : ℕ}
     (stmt : StmtIn) (wit : WitIn) (salt : Vector U δ) (s : σ) :
     (simulateQ (ScheduledExecution.interp impl f)
       ((IP.duplexSpongeFiatShamir δ (pure salt)).run stmt wit)).run' s =ᵈ
-    ((simulateQ (ScheduledExecution.interp impl f)
-      (referenceRunDSFSSalted IP.prover.toReductionProver.withTranscript salt
-        (Fin.last n) stmt (IP.prover.toReductionProver.withTranscript.input (stmt, wit)))).run s >>=
-      fun z => (simulateQ impl (IP.verifier.verify stmt z.1.2.2.1)).run' z.2) := by
+    CompletenessError.recordedAcceptance IP impl f salt stmt wit s := by
   let : MeasurableSpace Bool := ⊤
+  unfold CompletenessError.recordedAcceptance
   have hPayload :
       (simulateQ (ScheduledExecution.interp impl f)
         (IP.prover.duplexSpongeFiatShamir δ (pure salt) stmt wit)).run s =
@@ -127,6 +113,7 @@ theorem perfectCompleteness_fixed {δ : ℕ}
     acceptance_eq_recorded IP impl f stmt wit salt s
   have hRecorded := ProofExecution.stateful_reference_perfectCompleteness
     salt IP init impl f relation h stmt wit hrel
+  unfold CompletenessError.recordedAcceptance at hLaw
   simpa only [ENNReal.coe_zero, tsub_zero, ← map_bind,
     hLaw.prEvent_eq (· = true)] using hRecorded.ge
 
@@ -217,12 +204,20 @@ theorem uniform_acceptance_eq_recorded (δ : ℕ) [SampleableType (Vector U δ)]
   refine EvalDistEq.bind_right ($ᵗ (Vector U δ) : ProbComp (Vector U δ)) fun salt => ?_
   exact acceptance_eq_recorded IP _ _ stmt wit salt s
 
+/-- A sampleable type is finite and nonempty, so it carries a noncomputable `VCVCompatible`
+structure. The quantitative proof uses it for the challenge spaces, so the public theorem needs
+only their samplers. -/
+@[instance_reducible]
+private noncomputable def vcvCompatibleOfSampleable (α : Type) [SampleableType α] :
+    VCVCompatible α :=
+  letI := Fintype.ofFinite α
+  { default := Classical.arbitrary α, type_decidableEq' := Classical.decEq α }
+
 /-- **Full-walk completeness error.** For an interactive protocol with completeness error `ε`,
 the full-walk argument has completeness error at most `ε + min 1 (L² / |U|^C) + ∑ᵢ εᵢ`, the
 bound of `duplex_sponge_fiat_shamir_payload_completeness`, with no hypothesis on the verifier
 message handlers. -/
-theorem uniform_completeness [∀ i, VCVCompatible (pSpec.Challenge i)]
-    (δ : ℕ) [SampleableType (Vector U δ)]
+theorem uniform_completeness (δ : ℕ) [SampleableType (Vector U δ)]
     (bias : Codec.DecoderBias (inferInstance : Codec pSpec U))
     (IP : InteractiveProtocol oSpec StmtIn WitIn pSpec)
     (init : ProbComp σ) (impl : QueryImpl oSpec (StateT σ ProbComp))
@@ -232,6 +227,7 @@ theorem uniform_completeness [∀ i, VCVCompatible (pSpec.Challenge i)]
       (sampleWithState init) (withStatefulOracle impl) relation
       (ε + (CompletenessError.spongeLoss (pSpec := pSpec) (U := U) δ +
         ∑ i, bias.bound i)) :=
+  letI : ∀ i, VCVCompatible (pSpec.Challenge i) := fun _ => vcvCompatibleOfSampleable _
   (withLeadingPrivateCoins_completeness_iff _ _ impl relation _).mpr
     (CompletenessError.completeness_of_recordedAcceptance δ bias IP init impl relation ε hnd h _
       fun stmt wit => uniform_acceptance_eq_recorded δ IP init impl stmt wit)

@@ -57,7 +57,9 @@ may send the first or the last message, and consecutive prover messages are allo
 allows arbitrary schedules, so the quantitative completeness theorem states these conditions
 explicitly. A zero-length prover message would leave the sponge unchanged, and consecutive
 verifier messages would share one squeeze stream. The two conditions exclude both cases, so a
-nonempty absorption precedes every verifier message after the first round.
+nonempty absorption precedes every verifier message after the first round. The proof uses positive
+length only for a prover message immediately before a verifier message, so requiring it of every
+prover message is a deliberately conservative condition.
 \end{definition}
 
 \begin{definition}[Ideal permutation oracle distribution {\cite[Definition~4.2]{CO25}}]

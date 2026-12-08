@@ -16,6 +16,8 @@ A salt of seven and a permutation that increments each byte give verifier messag
 The inverse decrements bytes, so the expected NARG string also checks forward-query routing.
 The last section discharges every hypothesis of the DSFS completeness-error bound for this
 protocol, with an identity decoder of bias zero, and evaluates the bound to `9 / 65536`.
+Two small schedules check that `NondegenerateRounds` rejects adjacent verifier messages and an
+empty prover message just before a verifier message.
 -/
 
 open OracleComp OracleSpec ProtocolSpec
@@ -237,6 +239,27 @@ theorem bias_bound (i : spec.ChallengeIdx) : bias.bound i = 0 := zero_div 2
 theorem nondegenerate : DuplexSpongeFS.NondegenerateRounds spec where
   proverMessagePos _ := Nat.one_pos
   noAdjacentVerifierMessages := by decide
+
+/-- Two verifier messages in a row. -/
+abbrev adjacentChallenges : ProtocolSpec 2 := ⟨fun _ => .V_to_P, fun _ => Unit⟩
+
+instance : HasProverMessageSize adjacentChallenges := ⟨fun _ => 1⟩
+
+/-- `NondegenerateRounds` rejects two adjacent verifier messages. -/
+theorem adjacentChallenges_not_nondegenerate :
+    ¬ DuplexSpongeFS.NondegenerateRounds adjacentChallenges :=
+  fun h => h.noAdjacentVerifierMessages 1 0 rfl rfl rfl
+
+/-- An empty prover message followed by a verifier message. -/
+abbrev emptyMessageThenChallenge : ProtocolSpec 2 :=
+  ⟨fun i => if i.val = 0 then .P_to_V else .V_to_P, fun _ => Unit⟩
+
+instance : HasProverMessageSize emptyMessageThenChallenge := ⟨fun _ => 0⟩
+
+/-- `NondegenerateRounds` rejects an empty prover message just before a verifier message. -/
+theorem emptyMessageThenChallenge_not_nondegenerate :
+    ¬ DuplexSpongeFS.NondegenerateRounds emptyMessageThenChallenge :=
+  fun h => Nat.lt_irrefl 0 (h.proverMessagePos ⟨0, rfl⟩)
 
 /-- One salt block and one block per message give `L = 3`; the capacity is two bytes. -/
 theorem spongeLoss_eq :

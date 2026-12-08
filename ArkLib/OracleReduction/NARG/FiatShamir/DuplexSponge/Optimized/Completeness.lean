@@ -5,9 +5,10 @@ Authors: Chung Thai Nguyen, Yuxi Zheng, Michele Orrù
 -/
 module
 
-public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Completeness.FullWalk
+public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Completeness.ReferenceExecution
 public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Optimized.Construction
 public import VCVio.OracleComp.SimSemantics.StateT.PreservesInv
+import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Completeness.FullWalk
 
 /-!
 # Conditional completeness of the optimized DSFS prover
@@ -83,7 +84,7 @@ variable {n : ℕ} {pSpec : ProtocolSpec n} {ι : Type} {oSpec : OracleSpec ι}
   {StmtIn WitIn U σ : Type} [SpongeUnit U] [SpongeSize U] [Codec pSpec U]
 
 /-- Run the full walk from round `i` to the end and return the completed prover messages. -/
-def remainingProverMessages (P : Prover oSpec StmtIn WitIn Bool Unit pSpec)
+private def remainingProverMessages (P : Prover oSpec StmtIn WitIn Bool Unit pSpec)
     (i : Fin (n + 1)) : pSpec.MessagesUpTo i → CanonicalDuplexSponge U → P.PrvState i →
       OracleComp (oSpec + duplexSpongeOracle StmtIn U) pSpec.Messages :=
   Fin.reverseInduction
@@ -114,7 +115,7 @@ private theorem runToRound_then_remainingProverMessages
   | cast j ih =>
     rw [← ih]
     simp only [Prover.runToRoundDSFS, Fin.induction_succ, remainingProverMessages_step,
-      Prover.processRoundDSFS, bind_assoc, pure_bind]
+      Prover.processRoundDSFS, Prover.processRoundDSFSWith, bind_assoc, pure_bind]
 
 private theorem remainingProverMessages_zero (P : Prover oSpec StmtIn WitIn Bool Unit pSpec)
     (sponge : CanonicalDuplexSponge U) (initialPrvState : P.PrvState 0) :
@@ -153,7 +154,7 @@ private theorem remaining_send (P : Prover oSpec StmtIn WitIn Bool Unit pSpec)
         else pure sponge
       remainingProverMessages P j.succ (messages.concat hd message) sponge nextState) := by
   rw [remainingProverMessages_step]
-  simp only [Prover.processRoundDSFS, pure_bind]
+  simp only [Prover.processRoundDSFS, Prover.processRoundDSFSWith, pure_bind]
   split
   · split <;> simp_all only [bind_assoc, pure_bind]
   · rename_i hv
@@ -168,7 +169,7 @@ private theorem remaining_receive (P : Prover oSpec StmtIn WitIn Bool Unit pSpec
       remainingProverMessages P j.succ (messages.extend hd) sponge
         (receive ((Codec.instDeserializeChallenge ⟨j, hd⟩).deserialize message))) := by
   rw [remainingProverMessages_step]
-  simp only [Prover.processRoundDSFS, pure_bind]
+  simp only [Prover.processRoundDSFS, Prover.processRoundDSFSWith, pure_bind]
   split
   · rename_i hp
     cases hd.symm.trans hp
@@ -256,7 +257,7 @@ private theorem process_then_remaining (P : Prover oSpec StmtIn WitIn Bool Unit 
       remainingProverMessages P j.succ result.1 result.2.1 result.2.2)).run s =ᵈ
     (simulateQ (ScheduledExecution.interp impl f)
       (remainingProverMessages P j.castSucc messages sponge prvState)).run s := by
-  simp only [Prover.processRoundDSFSOptimized, pure_bind]
+  simp only [Prover.processRoundDSFSOptimized, Prover.processRoundDSFSWith, pure_bind]
   split
   · rename_i hd
     rw [remaining_send P j hd]
@@ -310,7 +311,7 @@ private theorem runToRound_then_remaining (P : Prover oSpec StmtIn WitIn Bool Un
       (fun result s' => process_then_remaining P impl ht f j result.1 result.2.1 result.2.2 s')
     refine EvalDistEq.trans ?_ (ih hprev)
     simpa only [prefixRun, Prover.runToRoundDSFSOptimized, Fin.induction_succ,
-      Prover.processRoundDSFSOptimized,
+      Prover.processRoundDSFSOptimized, Prover.processRoundDSFSWith,
       simulateQ_bind, bind_assoc, pure_bind] using h
 
 private theorem runDSFS_eq_remaining (P : Prover oSpec StmtIn WitIn Bool Unit pSpec)

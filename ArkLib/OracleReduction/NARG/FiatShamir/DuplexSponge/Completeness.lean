@@ -109,8 +109,7 @@ section Quantitative
 
 variable (bias : Codec.DecoderBias (inferInstance : Codec pSpec U))
 
-variable [∀ i, VCVCompatible (pSpec.Challenge i)]
-  [∀ i, SampleableType (pSpec.Challenge i)] {ε : ℝ≥0}
+variable [∀ i, SampleableType (pSpec.Challenge i)] {ε : ℝ≥0}
 
 /-- For an interactive protocol with completeness error `ε`, the salted duplex-sponge
 Fiat–Shamir payload has completeness error at most `ε + min 1 (L² / |U|^C) + ∑ᵢ εᵢ`.

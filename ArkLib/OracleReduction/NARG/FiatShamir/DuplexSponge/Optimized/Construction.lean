@@ -48,26 +48,15 @@ instance (pSpec : ProtocolSpec n) (j : Fin n) :
 end DuplexSpongeFS
 
 open DuplexSpongeFS in
-/-- Execute one step of the prefix needed to produce the NARG string. Absorption is immediate
-and occurs only when a later verifier message can affect a subsequent prover message. -/
+/-- Execute one step of the prefix needed to produce the NARG string:
+`Prover.processRoundDSFSWith` that absorbs a prover message only when a later verifier message
+can affect a subsequent prover message. -/
 def Prover.processRoundDSFSOptimized (P : Prover oSpec StmtIn WitIn Bool Unit pSpec) (j : Fin n)
     (previousRound : OracleComp (oSpec + duplexSpongeOracle StmtIn U)
       (pSpec.MessagesUpTo j.castSucc × CanonicalDuplexSponge U × P.PrvState j.castSucc)) :
     OracleComp (oSpec + duplexSpongeOracle StmtIn U)
-      (pSpec.MessagesUpTo j.succ × CanonicalDuplexSponge U × P.PrvState j.succ) := do
-  let (messages, sponge, prvState) ← previousRound
-  match hd : pSpec.dir j with
-  | .P_to_V => do
-    let (message, nextPrvState) ← P.sendMessage ⟨j, hd⟩ prvState
-    let sponge ← if needsNARGAbsorption pSpec j then do
-        sponge.absorb ((Codec.instSerializeMessage ⟨j, hd⟩).serialize message).toList
-      else pure sponge
-    return (messages.concat hd message, sponge, nextPrvState)
-  | .V_to_P => do
-    let receiveChallenge ← P.receiveChallenge ⟨j, hd⟩ prvState
-    let (verifierMessage, sponge) ← sponge.squeeze (verifierMessageSize ⟨j, hd⟩)
-    return (messages.extend hd, sponge,
-      receiveChallenge ((Codec.instDeserializeChallenge ⟨j, hd⟩).deserialize verifierMessage))
+      (pSpec.MessagesUpTo j.succ × CanonicalDuplexSponge U × P.PrvState j.succ) :=
+  P.processRoundDSFSWith (needsNARGAbsorption pSpec) j previousRound
 
 /-- Execute a prover prefix in increasing round order, starting from an initialized sponge.
 The prefix must end at or before the last prover message. Beyond that point, the optimized

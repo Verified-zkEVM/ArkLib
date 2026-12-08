@@ -10,6 +10,7 @@ public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Completeness.E
 public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Optimized.Completeness
 public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Nondegeneracy
 public import ArkLib.OracleReduction.NARG.FiatShamir.DecoderBias
+import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Completeness.FullWalk
 
 /-!
 # Optimized duplex-sponge Fiat–Shamir and conditional completeness
@@ -17,8 +18,9 @@ public import ArkLib.OracleReduction.NARG.FiatShamir.DecoderBias
 The structured and serialized arguments share the stateful ambient oracle handler of the interactive
 protocol. The leading slot supplies private uniform draws to both parties, including the prover’s
 salt. The ambient and public sponge oracles follow it in the compiled interface.
-`DuplexSpongeOracleFamily.sampleWithState` samples the public sponge realization independently
-of the ambient initialization.
+In the uniform-salt theorems, `DuplexSpongeOracleFamily.sampleWithState` samples the public sponge
+realization independently of the ambient initialization. `payload_perfectCompleteness_fixed`
+instead takes the salt and the sponge answers as arguments.
 The optimized prover omits the terminal sponge work. The omitted verifier message
 handlers must preserve the ambient state, as stated by
 `InteractiveProtocol.PreservesTerminalState`.
@@ -97,8 +99,7 @@ section Quantitative
 
 variable (bias : Codec.DecoderBias (inferInstance : Codec pSpec U))
 
-variable [∀ i, VCVCompatible (pSpec.Challenge i)]
-  [∀ i, SampleableType (pSpec.Challenge i)] {ε : ℝ≥0}
+variable [∀ i, SampleableType (pSpec.Challenge i)] {ε : ℝ≥0}
 
 /-- For an interactive protocol with completeness error `ε`, the salted duplex-sponge
 Fiat–Shamir payload has completeness error at most `ε + min 1 (L² / |U|^C) + ∑ᵢ εᵢ`.

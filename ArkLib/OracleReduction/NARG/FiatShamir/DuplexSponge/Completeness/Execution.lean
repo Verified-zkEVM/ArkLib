@@ -41,7 +41,8 @@ separately by `fixedFinalState` and does not use that abstract permutation sampl
 @[expose] public section
 
 open OracleComp OracleSpec ProtocolSpec MeasureTheory
-open DuplexSpongeFS.ProofExecution (referenceRunDSFSSalted)
+open DuplexSpongeFS.ProofExecution (referenceRunDSFSSalted referenceRunDSFSSalted_zero
+  referenceRunDSFSSalted_succ)
 open scoped DuplexSpongeFS ProbabilityTheory
 
 /-! ## Recording the transcript in the reference execution -/
@@ -68,13 +69,13 @@ theorem referenceRun_forgetTranscript {ι : Type} {oSpec : OracleSpec ι}
       referenceRunDSFSSalted P salt i stmt prvState := by
   induction i using Fin.induction with
   | zero =>
-    simp only [referenceRunDSFSSalted, Fin.induction_zero]
+    erw [referenceRunDSFSSalted_zero P.withTranscript, referenceRunDSFSSalted_zero P]
     dsimp only [Prover.withTranscript]
     simp only [map_bind, map_pure, forgetTranscript]
   | succ i ih =>
-    simp only [referenceRunDSFSSalted, Fin.induction_succ] at ih ⊢
+    erw [referenceRunDSFSSalted_succ P.withTranscript, referenceRunDSFSSalted_succ P]
     rw [← ih]
-    simp only [Prover.processRoundDSFS]
+    simp only [Prover.processRoundDSFS, Prover.processRoundDSFSWith]
     dsimp only [Prover.withTranscript]
     simp only [map_bind, bind_map_left]
     apply bind_congr

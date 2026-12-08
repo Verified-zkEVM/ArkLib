@@ -189,7 +189,8 @@ the conditional proofs are in `Optimized/Completeness.lean`. Optimized-only proo
 `DuplexSpongeFS.ProofExecution` and `DuplexSpongeFS.CompletenessError` own the shared reference
 execution and error bounds.
 The `duplexSpongeFiatShamirOptimized` and `duplexSpongeFiatShamirUniformOptimized` entry points stop
-after the last prover message. Their completeness results require `IP.PreservesTerminalState impl`,
+after the last prover message. Both provers run `Prover.processRoundDSFSWith`, which takes the rule
+for absorbing prover messages as an argument. Their completeness results require `IP.PreservesTerminalState impl`,
 discharged by `of_lastIsProverMessage` or `of_unit` when applicable.
 `DuplexSpongeFS.payload_perfectCompleteness_fixed` works with a supplied salt and oracle
 realization, including over an infinite statement type.

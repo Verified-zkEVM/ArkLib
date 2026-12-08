@@ -91,23 +91,38 @@ namespace DuplexSpongeFS.ProofExecution
 variable {n : ℕ} {pSpec : ProtocolSpec n} {ι : Type} {oSpec : OracleSpec ι}
   {StmtIn WitIn StmtOut WitOut U : Type} [SpongeUnit U] [SpongeSize U] [Codec pSpec U]
 
-/-- Start the sponge from the statement, absorb the salt, and run `Prover.processRoundDSFS`
-through a protocol prefix. -/
+/-- Start the sponge from the statement, absorb the salt, and run the full walk
+`Prover.runToRoundDSFS` through a protocol prefix. -/
 def referenceRunDSFSSalted (P : Prover oSpec StmtIn WitIn StmtOut WitOut pSpec)
     {δ : Nat} (salt : Vector U δ) (i : Fin (n + 1)) (stmt : StmtIn)
     (initialPrvState : P.PrvState 0) :
     OracleComp (oSpec + duplexSpongeOracle StmtIn U)
-      (pSpec.MessagesUpTo i × CanonicalDuplexSponge U × P.PrvState i) :=
-  Fin.induction
-    (zero := do
+      (pSpec.MessagesUpTo i × CanonicalDuplexSponge U × P.PrvState i) := do
+  let initialSponge : CanonicalDuplexSponge U ← liftM (DuplexSponge.start stmt)
+  let sponge ← initialSponge.absorb salt.toList
+  P.runToRoundDSFS sponge initialPrvState i
+
+/-- The empty prefix of the reference runner starts the sponge and absorbs the salt. -/
+theorem referenceRunDSFSSalted_zero (P : Prover oSpec StmtIn WitIn StmtOut WitOut pSpec)
+    {δ : Nat} (salt : Vector U δ) (stmt : StmtIn) (initialPrvState : P.PrvState 0) :
+    referenceRunDSFSSalted P salt 0 stmt initialPrvState = (do
       let initialSponge : CanonicalDuplexSponge U ← liftM (DuplexSponge.start stmt)
       let sponge ← initialSponge.absorb salt.toList
-      return (default, sponge, initialPrvState))
-    (succ := P.processRoundDSFS) i
+      return (default, sponge, initialPrvState)) := by
+  simp only [referenceRunDSFSSalted, Prover.runToRoundDSFS, Fin.induction_zero]
+
+/-- Each further prefix of the reference runner runs one more full-walk round. -/
+theorem referenceRunDSFSSalted_succ (P : Prover oSpec StmtIn WitIn StmtOut WitOut pSpec)
+    {δ : Nat} (salt : Vector U δ) (j : Fin n) (stmt : StmtIn) (initialPrvState : P.PrvState 0) :
+    referenceRunDSFSSalted P salt j.succ stmt initialPrvState =
+      P.processRoundDSFS j (referenceRunDSFSSalted P salt j.castSucc stmt initialPrvState) := by
+  simp only [referenceRunDSFSSalted, Prover.runToRoundDSFS, Fin.induction_succ,
+    Prover.processRoundDSFS, Prover.processRoundDSFSWith, bind_assoc]
 
 end DuplexSpongeFS.ProofExecution
 
-open DuplexSpongeFS.ProofExecution (referenceRunDSFSSalted)
+open DuplexSpongeFS.ProofExecution (referenceRunDSFSSalted referenceRunDSFSSalted_zero
+  referenceRunDSFSSalted_succ)
 
 namespace DuplexSpongeFS.ScheduledExecution
 
@@ -148,8 +163,8 @@ lemma reconstructedRun_zero (P : Prover o SI WI SO WO p) {δ : Nat}
       let sponge ← liftComp (sponge0.absorb salt.toList)
         (o + duplexSpongeOracle SI U) (h := dsfsForwardPermutationLift)
       return (default, sponge, initialPrvState)) := by
-  simp only [reconstructedRun, referenceRunDSFSSalted, Fin.induction_zero,
-    restoreSponge, monadLift_pure, bind_assoc, pure_bind]
+  simp only [reconstructedRun, referenceRunDSFSSalted_zero,
+    restoreSponge, bind_assoc, pure_bind]
   rfl
 
 
@@ -322,7 +337,7 @@ private lemma reconstruct_processRound (a : QueryImpl o Target)
       let sponge ← liftComp (restoreSponge j.succ runResult.1 runResult.2.1)
         (o + duplexSpongeOracle SI U) (h := dsfsForwardPermutationLift)
       return (runResult.1, sponge, runResult.2.2)) := by
-  simp only [Prover.processRoundDSFS, liftComp_eq_liftM,
+  simp only [Prover.processRoundDSFS, Prover.processRoundDSFSWith, liftComp_eq_liftM,
     simulateQ_bind, bind_assoc, pure_bind, interp_forward]
   apply bind_congr
   rintro ⟨messages, sponge, prvState⟩
@@ -373,7 +388,7 @@ lemma reconstructedRun_succ (a : QueryImpl o Target)
         return ⟨messages.concat hDir msg, newSponge, nextPrvState⟩) := by
   have h := (reconstruct_processRound a f P i
     (referenceRunDSFSSalted P salt i.castSucc stmt initialPrvState)).symm
-  simp only [reconstructedRun, referenceRunDSFSSalted, Fin.induction_succ] at h ⊢
+  simp only [reconstructedRun, referenceRunDSFSSalted_succ] at h ⊢
   convert h using 1
   simp only [simulateQ_bind]
   apply bind_congr

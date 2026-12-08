@@ -112,10 +112,13 @@ message whenever a later verifier message exists. The runner takes an initialize
 not sample salt.
 -/
 
-/-- One round of the full walk. A prover round sends the message and absorbs its encoding when a
-later verifier message exists. A verifier round first runs `receiveChallenge` to obtain a
-continuation, then squeezes and decodes the verifier message and applies that continuation. -/
-def Prover.processRoundDSFS (P : Prover oSpec StmtIn WitIn StmtOut WitOut pSpec) (j : Fin n)
+/-- One prover round, given the rule `absorb` for which prover messages enter the sponge.
+A prover round sends the message and absorbs its encoding when `absorb j` holds. A verifier round
+first runs `receiveChallenge` to obtain a continuation, then squeezes and decodes the verifier
+message and applies that continuation. The full walk and the optimized prover differ only in
+`absorb` and in where they stop. -/
+def Prover.processRoundDSFSWith (absorb : Fin n → Prop) [DecidablePred absorb]
+    (P : Prover oSpec StmtIn WitIn StmtOut WitOut pSpec) (j : Fin n)
     (previous : OracleComp (oSpec + duplexSpongeOracle StmtIn U)
       (pSpec.MessagesUpTo j.castSucc × CanonicalDuplexSponge U × P.PrvState j.castSucc)) :
     OracleComp (oSpec + duplexSpongeOracle StmtIn U)
@@ -124,7 +127,7 @@ def Prover.processRoundDSFS (P : Prover oSpec StmtIn WitIn StmtOut WitOut pSpec)
   match hd : pSpec.dir j with
   | .P_to_V => do
     let ⟨message, nextPrvState⟩ ← P.sendMessage ⟨j, hd⟩ prvState
-    if HasLaterVerifierMessage pSpec j then
+    if absorb j then
       let sponge ← sponge.absorb ((Codec.instSerializeMessage ⟨j, hd⟩).serialize message).toList
       return (messages.concat hd message, sponge, nextPrvState)
     else return (messages.concat hd message, sponge, nextPrvState)
@@ -133,6 +136,15 @@ def Prover.processRoundDSFS (P : Prover oSpec StmtIn WitIn StmtOut WitOut pSpec)
     let (challenge, sponge) ← sponge.squeeze (verifierMessageSize ⟨j, hd⟩)
     return (messages.extend hd, sponge,
       receive ((Codec.instDeserializeChallenge ⟨j, hd⟩).deserialize challenge))
+
+/-- One round of the full walk: `Prover.processRoundDSFSWith` that absorbs a prover message
+whenever a later verifier message exists. -/
+def Prover.processRoundDSFS (P : Prover oSpec StmtIn WitIn StmtOut WitOut pSpec) (j : Fin n)
+    (previous : OracleComp (oSpec + duplexSpongeOracle StmtIn U)
+      (pSpec.MessagesUpTo j.castSucc × CanonicalDuplexSponge U × P.PrvState j.castSucc)) :
+    OracleComp (oSpec + duplexSpongeOracle StmtIn U)
+      (pSpec.MessagesUpTo j.succ × CanonicalDuplexSponge U × P.PrvState j.succ) :=
+  P.processRoundDSFSWith (HasLaterVerifierMessage pSpec) j previous
 
 /-- Run the full walk from an initialized sponge through the first `i` rounds. -/
 def Prover.runToRoundDSFS (P : Prover oSpec StmtIn WitIn StmtOut WitOut pSpec)

@@ -40,7 +40,8 @@ executable DSFS compiler uses its supplied salt sampler and oracle handlers.
 
 open OracleComp OracleSpec ProtocolSpec
 open scoped NNReal ENNReal
-open DuplexSpongeFS.ProofExecution (referenceRunDSFSSalted)
+open DuplexSpongeFS.ProofExecution (referenceRunDSFSSalted referenceRunDSFSSalted_zero
+  referenceRunDSFSSalted_succ)
 
 /-! ## Ambient state in the prover execution -/
 
@@ -125,12 +126,13 @@ private theorem threadAmbient_referenceRunDSFSSalted
       (referenceRunDSFSSalted (P.threadAmbient impl) salt i stmt (prv, s)) := by
   induction i using Fin.induction with
   | zero =>
-    simp only [referenceRunDSFSSalted, Fin.induction_zero, simulateQ_bind,
+    simp only [referenceRunDSFSSalted_zero, simulateQ_bind,
       ScheduledExecution.interp_start,
       ScheduledExecution.interp_forward, simulateQ_pure, pure_bind, StateT.run_pure, map_pure]
   | succ j ih =>
-    simp only [referenceRunDSFSSalted, Fin.induction_succ] at ih ⊢
-    simp only [Prover.processRoundDSFS, simulateQ_bind, StateT.run_bind, map_bind]
+    simp only [referenceRunDSFSSalted_succ] at ih ⊢
+    simp only [Prover.processRoundDSFS, Prover.processRoundDSFSWith, simulateQ_bind,
+      StateT.run_bind, map_bind]
     rw [← ih, bind_map_left]
     apply bind_congr
     rintro ⟨⟨messages, sponge, prv'⟩, s'⟩

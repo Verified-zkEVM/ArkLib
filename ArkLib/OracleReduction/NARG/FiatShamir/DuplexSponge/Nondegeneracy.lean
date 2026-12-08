@@ -17,7 +17,9 @@ encoded message lengths in pair `i`.
 
 In ArkLib, `ProtocolSpec` permits arbitrary schedules. `DuplexSpongeFS.NondegenerateRounds`
 requires every encoded prover message to be nonempty and no two verifier messages to be adjacent.
-Every verifier message after the first round then follows a nonempty absorption. Either party
+Every verifier message after the first round then follows a nonempty absorption. The proof uses
+nonempty encoding only for the prover message just before such a verifier message; requiring it
+of every prover message is a deliberately conservative condition. Either party
 may send the first or last message, prover messages may be adjacent, and a schedule may contain
 messages from only one party. The steps `A(0)` and `S(0)` leave the sponge unchanged.
 Adjacent squeezes `S(a), S(b)` would consume `a + b` units from a single squeeze stream;
@@ -47,9 +49,11 @@ open ProtocolSpec
 variable {n : ℕ}
 
 /-- A schedule whose encoded prover messages are nonempty and whose verifier messages are never
-adjacent. These are the two conditions the quantitative completeness proof uses: every verifier
-message after the first round follows a nonempty absorption. Either party may send the first or
-last message, prover messages may be adjacent, and verifier messages may have length zero. -/
+adjacent. The quantitative completeness proof needs every verifier message after the first round
+to follow a nonempty absorption. It uses nonempty encoding only for the prover message just before
+such a verifier message, so `proverMessagePos` is a conservative sufficient condition. Either party
+may send the first or last message, prover messages may be adjacent, and verifier messages may
+have length zero. -/
 structure NondegenerateRounds (pSpec : ProtocolSpec n) [HasProverMessageSize pSpec] : Prop where
   /-- Every encoded prover message is nonempty. -/
   proverMessagePos : ∀ i : pSpec.MessageIdx, 0 < proverMessageSize i

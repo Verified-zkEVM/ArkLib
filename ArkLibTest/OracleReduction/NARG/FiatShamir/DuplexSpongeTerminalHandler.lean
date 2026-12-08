@@ -147,26 +147,8 @@ example :
 
 end DuplexSpongeTerminalHandler
 
-/-- info: 'DuplexSpongeFS.FullWalk.uniform_perfectCompleteness' depends on axioms:
-[propext, Classical.choice, Quot.sound] -/
-#guard_msgs (whitespace := lax) in
-#print axioms DuplexSpongeFS.FullWalk.uniform_perfectCompleteness
-
-/-- info: 'DuplexSpongeFS.FullWalk.uniform_completeness' depends on axioms:
-[propext, Classical.choice, Quot.sound] -/
-#guard_msgs (whitespace := lax) in
-#print axioms DuplexSpongeFS.FullWalk.uniform_completeness
-
-/-- info: 'DuplexSpongeFS.FullWalk.perfectCompleteness_fixed' depends on axioms:
-[propext, Classical.choice, Quot.sound] -/
-#guard_msgs (whitespace := lax) in
-#print axioms DuplexSpongeFS.FullWalk.perfectCompleteness_fixed
-
-/-- info: 'DuplexSpongeFS.Optimized.Completeness.uniform_completeness_iff' depends on axioms:
-[propext, Classical.choice, Quot.sound] -/
-#guard_msgs (whitespace := lax) in
-#print axioms DuplexSpongeFS.Optimized.Completeness.uniform_completeness_iff
-
+-- The library axiom sweep covers the production theorems. These two regressions live only in
+-- the test tree, so their axioms are checked here.
 /-- info: 'DuplexSpongeTerminalHandler.optimized_rejects' depends on axioms:
 [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
