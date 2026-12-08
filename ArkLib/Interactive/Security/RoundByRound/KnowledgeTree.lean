@@ -11,7 +11,7 @@ public import ArkLib.Interactive.Security.RoundByRound.Tree
 /-!
 # Step-by-step round-by-round knowledge soundness trees (`RBRKnowledgeTree`)
 
-`RBRKnowledgeTree` is an inductive certificate for round-by-round knowledge soundness
+`RBRKnowledgeTree` is the local part of a certificate for round-by-round knowledge soundness
 (`Interactive.rbrKnowledgeSoundnessOfNodes`). It is the knowledge counterpart of
 `RBRSoundnessTree` (`RoundByRound/Tree.lean`) and works over any move polynomial
 `P : PFunctor.{uA, 0}` and role assignment `roles : PFunctor.Lens P rolePoly0`, so it covers both
@@ -31,6 +31,13 @@ At a leaf, `done` maps an output witness to the leaf witness type and shows that
 gives a true leaf state. An `RBRKnowledgeCert` adds the root step: a map from the root witness
 type to an input witness, which may fail, and the proof that a true root state extracts a valid
 input witness.
+
+A tree alone does not prove knowledge soundness. It takes no input relation, and its root
+predicate `good` is arbitrary, so trees exist also for protocols that are not knowledge sound. For
+example, a zero-round protocol with a valid output has the tree `.done id` with `good` always
+true, even when its input relation is always false. A family of `RBRKnowledgeCert` values, one for
+each input statement, adds the root extraction into the input relation and gives
+`Interactive.rbrKnowledgeSoundnessOfNodes`.
 
 ## Main definitions
 
@@ -97,30 +104,26 @@ assignment `roles`.
 
 The indices are the protocol `p`, the witness type `Wit` before the first move, the predicate
 `good` on it, the type `W tr` of output witnesses for each complete transcript `tr`, the output
-validity predicate `validOut`, and the node-indexed challenge draw `draw` and error `ε`.
-
-* `done extract hfull`: at the end of the protocol, `extract` maps an output witness to `Wit`,
-  and a valid output witness maps to a `good` one.
-* `proverMove hsender WitNext goodNext extract hmove k`: at a prover move, for each move `x`,
-  `extract x` maps a witness after the move back to `Wit`, a `goodNext x` witness maps to a
-  `good` one, and `k x` is the tree for the rest of the protocol.
-* `challenge hrec WitNext goodNext extract hbound k`: at a challenge, for each challenge `ch`,
-  `extract ch` maps a witness after the challenge back to `Wit` and `k ch` is the tree for the rest
-  of the protocol. The bound `hbound` says that the drawn challenge is bad with probability at
-  most `ε` at this node: a challenge is bad if some witness is `goodNext` after it while its
-  extracted witness is not `good`. -/
+validity predicate `validOut`, and the node-indexed challenge draw `draw` and error `ε`. A tree
+has one constructor for each kind of node: `done` at the end of the protocol, `proverMove` at a
+prover move and `challenge` at a verifier challenge. -/
 inductive RBRKnowledgeTree {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly0) :
     (p : FreeM P Unit) → (Wit : Type) → (good : Wit → Prop) →
     (W : Generic.Transcript roles p → Type) →
     (validOut : (tr : Generic.Transcript roles p) → W tr → Prop) →
     (draw : QueryImpl (challengeSpec roles p) ProbComp) →
     (ε : ChallengeNode roles p → ℝ≥0∞) → Type (max uA 1)
+  /-- The end of the protocol: `extract` maps an output witness to `Wit`, and `hfull` shows that a
+  valid output witness maps to a `good` one. -/
   | done {Wit : Type} {good : Wit → Prop} {W : Generic.Transcript roles (.pure ()) → Type}
       {validOut : (tr : Generic.Transcript roles (.pure ())) → W tr → Prop}
       {draw : QueryImpl (challengeSpec roles (.pure ())) ProbComp}
       {ε : ChallengeNode roles (.pure ()) → ℝ≥0∞}
       (extract : W ⟨⟩ → Wit) (hfull : ∀ w, validOut ⟨⟩ w → good (extract w)) :
       RBRKnowledgeTree roles (.pure ()) Wit good W validOut draw ε
+  /-- A prover move: for each move `x`, `extract x` maps a witness after the move back to `Wit`,
+  `hmove` shows that a `goodNext x` witness maps to a `good` one, and `k x` is the tree for the
+  rest of the protocol. -/
   | proverMove {a : P.A} {next : P.B a → FreeM P Unit} (hsender : owner roles a = .sender)
       {Wit : Type} {good : Wit → Prop} {W : Generic.Transcript roles (.liftBind a next) → Type}
       {validOut : (tr : Generic.Transcript roles (.liftBind a next)) → W tr → Prop}
@@ -133,6 +136,10 @@ inductive RBRKnowledgeTree {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P roleP
           (fun tr => W ⟨x, tr⟩) (fun tr => validOut ⟨x, tr⟩)
           (drawChild roles draw x) (errChild roles ε x)) :
       RBRKnowledgeTree roles (.liftBind a next) Wit good W validOut draw ε
+  /-- A verifier challenge: for each challenge `ch`, `extract ch` maps a witness after the challenge
+  back to `Wit`, and `k ch` is the tree for the rest of the protocol. A challenge is bad if some
+  witness is `goodNext` after it while its extracted witness is not `good`. The bound `hbound`
+  says that the drawn challenge is bad with probability at most `ε` at this node. -/
   | challenge {a : P.A} {next : P.B a → FreeM P Unit} (hrec : owner roles a = .receiver)
       {Wit : Type} {good : Wit → Prop} {W : Generic.Transcript roles (.liftBind a next) → Type}
       {validOut : (tr : Generic.Transcript roles (.liftBind a next)) → W tr → Prop}

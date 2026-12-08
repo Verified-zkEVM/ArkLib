@@ -19,10 +19,12 @@ import Mathlib.Algebra.Field.ZMod
    `g = f₀ + α • f₁`, and the verifier checks `g` at one random point `z`. The extractor finds `p₀`
    by finite search and sets `p₁ = α⁻¹ • (q - p₀)`. The proof goes through
    `RBRKnowledgeCert.oracleVerifier_rbrKnowledgeSoundnessOfNodes` and `Choreo.oracleVerifier`.
-3. Over `ZMod 5`, an `#eval` runs the FRI fold verifier on an honest and a tampered transcript and
+3. A one-move oracle protocol whose payload selects the child witness type (`ℕ` or `Bool`) and
+   the extraction maps, with an `#eval` that extracts along both payloads.
+4. Over `ZMod 5`, an `#eval` runs the FRI fold verifier on an honest and a tampered transcript and
    runs backward extraction through `RBRKnowledgeCert.toKnowledgeStateFunction` and
    `KnowledgeStateFunction.extractAlong`.
-4. The theorems of `KnowledgeTree.lean` and of this file use only the standard axioms.
+5. The theorems of `KnowledgeTree.lean` and of this file use only the standard axioms.
 -/
 
 open scoped ENNReal
@@ -161,23 +163,19 @@ private theorem eval_friFoldChoreo (f₀ f₁ g : F → F) (α z : F) :
       ([⟨"fold_consistent", decide (g z = f₀ z + α * f₁ z)⟩], (α, z), g) :=
   rfl
 
-/-- All vectors `Fin m → α` with entries in `xs`. -/
-def allVecs {α : Type} (xs : List α) : (m : ℕ) → List (Fin m → α)
-  | 0 => [Fin.elim0]
-  | m + 1 => xs.flatMap fun a => (allVecs xs m).map (Fin.cons a)
+/-- All coefficient vectors `Fin (d + 1) → F` with entries in `enumF`, built with `List.pi`. -/
+def allPolyVecs {F : Type} (enumF : List F) (d : ℕ) : List (Fin (d + 1) → F) :=
+  ((List.finRange (d + 1)).pi fun _ => enumF).map fun g i => g i (List.mem_finRange i)
 
-private theorem mem_allVecs {α : Type} {xs : List α} (hxs : ∀ a, a ∈ xs) :
-    ∀ {m : ℕ} (v : Fin m → α), v ∈ allVecs xs m
-  | 0, v => by simp [allVecs, Subsingleton.elim v Fin.elim0]
-  | m + 1, v => by
-      simp only [allVecs, List.mem_flatMap, List.mem_map]
-      exact ⟨v 0, hxs _, Fin.tail v, mem_allVecs hxs _, Fin.cons_self_tail v⟩
+private theorem mem_allPolyVecs {F : Type} {enumF : List F} (hEnum : ∀ x, x ∈ enumF) {d : ℕ}
+    (v : Fin (d + 1) → F) : v ∈ allPolyVecs enumF d :=
+  List.mem_map.mpr ⟨fun i _ => v i, (List.mem_pi _ _).mpr fun i _ => hEnum (v i), rfl⟩
 
 /-- A coefficient vector of degree at most `d` that agrees with `f` on every point of `enumF`,
-found by search. -/
+found by search through `allPolyVecs enumF d`. -/
 def findPolyVec {F : Type} [Semiring F] [DecidableEq F] (enumF : List F) (d : ℕ) (f : F → F) :
     Option (Fin (d + 1) → F) :=
-  (allVecs enumF (d + 1)).find? fun p => enumF.all fun x => f x == evalCoeffs p x
+  (allPolyVecs enumF d).find? fun p => enumF.all fun x => f x == evalCoeffs p x
 
 /-- The input relation: `f₀` and `f₁` are the evaluations of `p₀` and `p₁`. -/
 def friRelIn (d : ℕ) (stmt : Unit × ((F → F) × (F → F)))
@@ -207,7 +205,13 @@ noncomputable def friFoldErr [Fintype F] : ChallengeNode oracleRoles (friFoldPro
   | ⟨.inr ⟨_, .inl ⟨⟩⟩, h⟩ => nomatch h
   | ⟨.inr ⟨_, .inr ⟨⟨⟩, .inr ⟨_, n⟩⟩⟩, _⟩ => n.elim
 
-/-- The extractor at the fold challenge: find `p₀` by search and set `p₁ = α⁻¹ • (q - p₀)`. -/
+/-- The extractor at the fold challenge: find `p₀` by search and set `p₁ = α⁻¹ • (q - p₀)`.
+
+The search is complete when `enumF` lists every element of `F`. Then it finds `p₀` exactly when
+`f₀` is the evaluation of a polynomial of degree at most `d`. If the search finds nothing, the
+extractor returns the zero pair, which need not explain `(f₀, f₁)`. In that case `f₀` has no
+representation and no input witness exists, and the challenge bound in `friFoldCert` covers this
+case. -/
 def friFoldExtract (enumF : List F) (d : ℕ) (f₀ : F → F) (α : F) (q : Fin (d + 1) → F) :
     (Fin (d + 1) → F) × (Fin (d + 1) → F) :=
   match findPolyVec enumF d f₀ with
@@ -249,7 +253,7 @@ private theorem friFold_bad_unique {enumF : List F} (hEnum : ∀ x, x ∈ enumF)
       have hp₁ : ∀ x, evalCoeffs p₁ x = f₁ x := fun x =>
         evalCoeffs_extract hsub (by rw [← hq₁ x, ← hq₂ x]; ring)
       unfold findPolyVec at hfind
-      have hmem := List.find?_eq_none.mp hfind (q₁ - α₁ • p₁) (mem_allVecs hEnum _)
+      have hmem := List.find?_eq_none.mp hfind (q₁ - α₁ • p₁) (mem_allPolyVecs hEnum _)
       refine absurd (List.all_eq_true.mpr fun x _ => beq_iff_eq.mpr ?_) hmem
       simp only [evalCoeffs, Pi.sub_apply, Pi.smul_apply, smul_eq_mul, sub_mul,
         Finset.sum_sub_distrib, mul_assoc, ← Finset.mul_sum]
@@ -303,6 +307,53 @@ theorem friFold_rbrKnowledgeSoundness [Fintype F] [SampleableType F] (d : ℕ) (
     (friFoldCert d enumF hEnum (friFoldErr F) le_rfl fun _ _ => le_rfl)
 
 end FriFold
+
+/-! ### Payload-dependent witness types at an oracle move -/
+
+section PayloadWitness
+
+/-- A one-move oracle protocol: the prover sends an oracle `b : Unit → Bool`. -/
+abbrev payloadProto : OracleProtocol :=
+  OracleProtocol.oracle (Unit → Bool) OracleInterface.instFunction OracleProtocol.done
+
+/-- The witness type after the oracle move, chosen by its payload: `ℕ` for `false` and `Bool` for
+`true`. -/
+abbrev PayloadWit : Bool → Type
+  | false => ℕ
+  | true => Bool
+
+/-- The map back to the root witness in `ℕ`, chosen by the payload. -/
+def payloadExtract : (c : Bool) → PayloadWit c → ℕ
+  | false, n => n + 1
+  | true, t => if t then 10 else 20
+
+/-- The leaf map from an output witness in `ℕ`, chosen by the payload. -/
+def payloadLeaf : (c : Bool) → ℕ → PayloadWit c
+  | false, n => n
+  | true, n => n == 0
+
+/-- The draw of `payloadProto`, which has no challenge node. -/
+def payloadDraw : QueryImpl (challengeSpec oracleRoles payloadProto) ProbComp :=
+  ⟨fun
+    | ⟨.inl ⟨⟩, h⟩ => nomatch h
+    | ⟨.inr ⟨_, n⟩, _⟩ => n.elim⟩
+
+/-- A tree whose oracle move selects the child witness type and maps by the payload `b ()`. -/
+def payloadTree : RBRKnowledgeTree oracleRoles payloadProto ℕ (fun _ => True) (fun _ => ℕ)
+    (fun _ _ => True) payloadDraw (fun _ => 0) :=
+  .oracle (fun b => PayloadWit (b ())) (fun _ _ => True) (fun b => payloadExtract (b ()))
+    (fun _ _ _ => trivial) fun b => .done (payloadLeaf (b ())) fun _ _ => trivial
+
+-- At the same oracle cursor, the payload `false` extracts `7 + 1` through `ℕ`, and the payload
+-- `true` extracts `10` through `Bool`.
+/-- info: (some 8, some 10) -/
+#guard_msgs in
+#eval
+  let ksf := RBRKnowledgeCert.toKnowledgeStateFunction (fun (_ : Unit) (_ : ℕ) => True)
+    (fun _ _ (_ : ℕ) => True) fun _ => .ofTree payloadTree
+  (ksf.extractAlong () ⟨fun _ => false, ⟨⟩⟩ 7, ksf.extractAlong () ⟨fun _ => true, ⟨⟩⟩ 0)
+
+end PayloadWitness
 
 /-! ### Execution over `ZMod 5` -/
 
