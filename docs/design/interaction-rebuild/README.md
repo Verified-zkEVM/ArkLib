@@ -86,6 +86,7 @@ Rewinding (record D12, section 5) is a design note only; issue #1410 tracks its 
 | [D10](D10-relations-on-data.md) | Relations as plain sets, relations on oracle data or on oracle answers, the extensionality criterion, and promises as `L ∪ ¬A` | Rework 5 | Proposed: awaiting maintainer approval |
 | [D11](D11-plain-interfaces-and-one-transcript.md) | Plain statement, witness and output types, `verify` on one transcript, the `Prover` type, send-then, and oracle security through `toPlain` | Reworks 2, 3, 4, 6, 9 | Proposed: awaiting maintainer approval |
 | [D12](D12-resources-and-rewinding.md) | Resources and resource-typed errors on adversary and extraction models, zero-knowledge interfaces, realization certificates, and the rewinding design | Reworks 5, 7, 8; rewinding later (#1410) | Proposed: awaiting maintainer approval |
+| [D13](D13-choreo.md) | One protocol description (`Choreo` over `Mode.Tree`), generic `RBRSoundnessTree`, `Choreo.erase`, sequential `bind` with `DecisionAgrees`/`Agrees`, `StageChain` RBR composition, and relative Sumcheck | #1715–#1719, #1727 | Proposed: awaiting maintainer approval |
 
 For the first milestone's PRs (P to E above), a record is committed and approved before the PR
 that implements it starts: D0, D2, D4 and D5 before P; D1–D7 before A; D8 before B's execution
@@ -99,3 +100,9 @@ theorem and before C.
 - **Interaction layer:** the rebuilt layer under `ArkLib/Interactive/`.
 - **Focal party / counterpart:** the two participants of a PolyFun two-party run. In ArkLib the
   prover is focal and the verifier's sampler is the counterpart.
+- **Choreography (`Choreo`):** the single-source protocol description layer over ArkLib's
+  `Protocol` and `OracleProtocol` trees, which ArkLib defines over PolyFun's `FreeM` (`D13`). A
+  plain-mode script projects to the honest prover, verifier and joint execution
+  (`plainJointRun`). An oracle-mode script over a base scope projects to the honest prover,
+  oracle verifier, `Accepts` certificate, plain erasure (`Choreo.erase`) and joint execution
+  (`jointRun`).

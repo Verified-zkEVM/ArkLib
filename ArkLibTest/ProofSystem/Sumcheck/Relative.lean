@@ -1,0 +1,186 @@
+/-
+Copyright (c) 2026 ArkLib Contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Quang Dao
+-/
+import ArkLib.ProofSystem.Sumcheck.Relative
+import Mathlib.Algebra.Field.ZMod
+
+/-!
+# Relative Sum-check on a two-variable polynomial
+
+These checks run the honest provers of `Sumcheck.Relative.round` and `Sumcheck.Relative.chain`
+against their verifiers over `ZMod 7`, on `f = 1 + 2x₀ + 3x₁ + x₀x₁` and the domain `{0, 1}`, where
+`∑ f = 1`. With the challenges `3` and `5`, the honest messages are `5 + 5X` and `6X`, and the
+final claim is `f(3, 5) = 2`. A query to the final oracle of the chain makes one query to `f`, at
+`(3, 5)`.
+
+A second group of checks uses the domain `[0, 0]`, which lists the point `0` twice. The constant
+`1` then sums to `2`, and the honest round accepts `2` and rejects `1`. A cheating prover with the
+false claim `2` about the zero polynomial sends `X + 1`, which passes the round's check. The chain
+does not check its final claim: it returns the claim `r + 1` about the zero constant for every
+challenge `r`, and that claim is true only at `r = 6`, one challenge in seven.
+-/
+
+namespace Sumcheck.RelativeTest
+
+open CPoly Interactive Interaction OracleComp OracleSpec Sumcheck.Relative
+
+/-- The test field `ZMod 7`. -/
+abbrev F := ZMod 7
+
+/-- `7` is prime, which gives `ZMod 7` its field structure. -/
+instance : Fact (Nat.Prime 7) := ⟨by decide⟩
+
+/-- The evaluation domain `{0, 1}`. -/
+def D : Fin 2 → F := ![0, 1]
+
+/-- The polynomial `1 + 2x₀ + 3x₁ + x₀x₁`, with sum `1` over `{0, 1}²`. -/
+def f : Input F 1 2 :=
+  ⟨1 + CMvPolynomial.C 2 * CMvPolynomial.X 0 + CMvPolynomial.C 3 * CMvPolynomial.X 1 +
+    CMvPolynomial.X 0 * CMvPolynomial.X 1, by decide +kernel⟩
+
+/-- The challenge handler of one round, which answers `r`. -/
+def roundChallenge (r : F) (c : ChallengeNode oracleRoles (roundProtocol F 1)) :
+    Id (challengeSpec oracleRoles (roundProtocol F 1) c) :=
+  match c with
+  | ⟨.inl ⟨⟩, h⟩ => nomatch h
+  | ⟨.inr ⟨_, .inl ⟨⟩⟩, _⟩ => pure r
+  | ⟨.inr ⟨_, .inr ⟨⟨⟩, n⟩⟩, _⟩ => n.elim
+
+/-- The challenge handler of the two-round chain, which answers `r₀` and then `r₁`. -/
+def chainChallenges (r₀ r₁ : F) :
+    QueryImpl (challengeSpec oracleRoles (chain 1 D 2).chain.protocol) Id where
+  toFun := combineDraw oracleRoles (roundProtocol F 1) _ (roundChallenge r₀) fun _ =>
+    combineDraw oracleRoles (roundProtocol F 1) _ (roundChallenge r₁) fun _ c => nomatch c.val
+
+/-- The public coins, which the honest prover never reads. -/
+def coins : QueryImpl unifSpec Id where
+  toFun n := pure ⟨0, Nat.zero_lt_succ n⟩
+
+/-- Run the honest prover of one round against its verifier on the claim `t` about `f`, with
+challenge `r`. -/
+def runRound (t r : F) :=
+  simulateQ (coins + (⟨roundChallenge r⟩ :
+      QueryImpl (challengeSpec oracleRoles (roundProtocol F 1)) Id))
+    ((Choreo.oracleReduction (round 1 D 1)).runOutcome t f ())
+
+/-- Run the honest provers of the two-round chain against its verifier on the claim `t` about
+`f`, with challenges `3` and `5`. -/
+def runChain (t : F) :=
+  simulateQ (coins + chainChallenges 3 5)
+    (((provers 1 D 2).reduction (chain 1 D 2).compatibility).runOutcome t f ())
+
+/-! ### One round -/
+
+-- The honest prover sends `5 + 5X` and the round accepts with the claim `6` about
+-- `f(3, ·)`, whose sum over `{0, 1}` is `6`.
+/-- info: true -/
+#guard_msgs in
+#eval
+  match (runRound 1 3).2.2 with
+  | some (claim, next) =>
+    claim == 6 && (∑ y : Fin 2, next.val.eval ![D y]) == claim
+  | none => false
+
+-- The round rejects the wrong claim `2`.
+/-- info: true -/
+#guard_msgs in
+#eval (runRound 2 3).2.2.isNone
+
+/-! ### Two rounds -/
+
+-- The chain accepts, and the final claim is `f(3, 5) = 2`, the value of the final oracle.
+/-- info: true -/
+#guard_msgs in
+#eval
+  match (runChain 1).2.2 with
+  | some (claim, final) =>
+    claim == 2 && claim == f.val.eval ![3, 5] && final.val.eval Fin.elim0 == claim
+  | none => false
+
+-- The chain rejects the wrong claim `2`.
+/-- info: true -/
+#guard_msgs in
+#eval (runChain 2).2.2.isNone
+
+-- The chain rejects a second message whose sum over `{0, 1}` is not the first round's claim.
+/-- info: true -/
+#guard_msgs in
+#eval ((chain 1 D 2).verifier.decisionOn (1, f)
+  ⟨roundMessage 1 D f, (3 : F), roundMessage 1 D f, (5 : F), ⟨⟩⟩).isNone
+
+/-! ### Queries of the final oracle -/
+
+/-- The honest transcript of the two-round chain on `f`, with challenges `3` and `5`. -/
+def honestTranscript : OracleTranscript (chain 1 D 2).chain.protocol :=
+  ⟨roundMessage 1 D f, (3 : F), roundMessage 1 D ((fixFirstVar (3 : F)).f f), (5 : F), ⟨⟩⟩
+
+/-- Answer one query to the final oracle of the chain from `f` and the honest messages, and log
+every query it makes: `some x` for the input query at `x`, `none` for a query to a round
+message. -/
+def finalQueryLog : F × List (Option (F × F)) :=
+  let tr := honestTranscript
+  let data : (pathBundle (input F 1 2) (chain 1 D 2).chain.protocol (toView _ tr).path).Data :=
+    (f, viewMessages _ tr)
+  let log : QueryImpl
+      (pathBundle (input F 1 2) (chain 1 D 2).chain.protocol (toView _ tr).path).spec
+      (StateM (List (Option (F × F)))) := ⟨fun q => do
+    modify (· ++ [match q with | .inl x => some (x 0, x 1) | .inr _ => none])
+    pure (OracleBundle.answer _ data q)⟩
+  (simulateQ log (((chain 1 D 2).verifier.outputMap 1 (toView _ tr)).impl Fin.elim0)).run []
+
+-- The final oracle answers `f(3, 5) = 2` with one query, to the input oracle at `(3, 5)`, and
+-- none to the round messages.
+/-- info: true -/
+#guard_msgs in
+#eval finalQueryLog == (2, [some (3, 5)])
+
+/-! ### Repeated domain points -/
+
+/-- The domain `[0, 0]`, which lists the point `0` twice. -/
+def Drep : Fin 2 → F := ![0, 0]
+
+/-- The constant polynomial `1` in one variable. Its sum over `[0, 0]` is `2`. -/
+def one : Input F 1 1 := ⟨1, by decide +kernel⟩
+
+/-- The zero polynomial in one variable. Its sum over `[0, 0]` is `0`. -/
+def zero : Input F 1 1 := ⟨0, by decide +kernel⟩
+
+/-- The cheating message `X + 1`. It sums to `2` over `[0, 0]`, so it passes the check for the
+false claim `2` about `zero`. -/
+def cheat : Sumcheck.Impl.Representation.Message F 1 :=
+  ⟨CompPoly.CPolynomial.X + 1, by decide +kernel⟩
+
+/-- Run the honest prover of one round over `[0, 0]` on the claim `t` about `one`, with challenge
+`r`. -/
+def runRepeated (t r : F) :=
+  simulateQ (coins + (⟨roundChallenge r⟩ :
+      QueryImpl (challengeSpec oracleRoles (roundProtocol F 1)) Id))
+    ((Choreo.oracleReduction (round 1 Drep 0)).runOutcome t one ())
+
+-- The honest round accepts `2`, the sum of `1` with the point `0` counted twice.
+/-- info: true -/
+#guard_msgs in
+#eval (runRepeated 2 3).2.2.isSome
+
+-- The honest round rejects `1`, the sum over the set `{0}`.
+/-- info: true -/
+#guard_msgs in
+#eval (runRepeated 1 3).2.2.isNone
+
+/-- For each challenge `r`, whether the one-round chain over `[0, 0]` accepts the cheating message
+`X + 1` for the false claim `2` about `zero`, and if so whether its output claim is true. -/
+def cheatOutcomes : List (Option Bool) :=
+  (List.finRange 7).map fun r =>
+    ((chain 1 Drep 1).verifier.decisionOn (2, zero) ⟨cheat, (r : F), ⟨⟩⟩).map
+      fun out => out.2.val.eval Fin.elim0 == out.1
+
+-- The chain accepts the cheating message at every challenge. Its output claim `r + 1` about the
+-- zero constant is true only at `r = 6`.
+/-- info: true -/
+#guard_msgs in
+#eval cheatOutcomes ==
+  [some false, some false, some false, some false, some false, some false, some true]
+
+end Sumcheck.RelativeTest
