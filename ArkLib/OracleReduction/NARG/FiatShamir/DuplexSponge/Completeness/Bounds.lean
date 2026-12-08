@@ -41,7 +41,6 @@ executable DSFS compiler uses its supplied salt sampler and oracle handlers.
 open OracleComp OracleSpec ProtocolSpec
 open scoped NNReal ENNReal
 open DuplexSpongeFS.ProofExecution (referenceRunDSFSSalted)
-open DuplexSpongeFS.ProofExecution (referenceRoundDSFS)
 
 /-! ## Ambient state in the prover execution -/
 
@@ -131,7 +130,7 @@ private theorem threadAmbient_referenceRunDSFSSalted
       ScheduledExecution.interp_forward, simulateQ_pure, pure_bind, StateT.run_pure, map_pure]
   | succ j ih =>
     simp only [referenceRunDSFSSalted, Fin.induction_succ] at ih ⊢
-    simp only [referenceRoundDSFS, simulateQ_bind, StateT.run_bind, map_bind]
+    simp only [Prover.processRoundDSFS, simulateQ_bind, StateT.run_bind, map_bind]
     rw [← ih, bind_map_left]
     apply bind_congr
     rintro ⟨⟨messages, sponge, prv'⟩, s'⟩
@@ -155,12 +154,15 @@ open OracleComp.PermutationProgramming.Endpoints
 variable {n : ℕ} {pSpec : ProtocolSpec n} {StmtIn WitIn StmtOut WitOut U : Type}
   [SpongeUnit U] [SpongeSize U] [Codec pSpec U] [VCVCompatible U]
 
+/-- Sample the sponge alphabet uniformly through its `Fintype` instance. -/
 noncomputable local instance comparisonUnitSampler :
     SampleableType U := SampleableType.ofFintype _
+/-- Sample sponge permutations uniformly through their `Fintype` instance. -/
 noncomputable local instance comparisonPermutationSampler :
     SampleableType (Equiv.Perm (CanonicalSpongeState U)) :=
   SampleableType.ofFintype _
 
+omit [SpongeUnit U] in
 private theorem simulateQ_reindex_iid {A : Type}
     (hashTable : QueryImpl (StmtIn →ₒ Vector U (SpongeSize.C U)) Id)
     (p : Equiv.Perm (CanonicalSpongeState U))
@@ -182,11 +184,12 @@ private theorem simulateQ_reindex_iid {A : Type}
 
 variable [∀ i, VCVCompatible (pSpec.Challenge i)]
   [∀ i, SampleableType (pSpec.Challenge i)]
+/-- Sample a complete plan of encoded verifier messages uniformly. -/
 noncomputable local instance comparisonEncodedSampler :
     SampleableType (EncodedVerifierMessages (pSpec := pSpec) (U := U)) :=
   sampleableEncodedVerifierMessages
 
-omit [∀ i, SampleableType (pSpec.Challenge i)] in
+omit [∀ i, VCVCompatible (pSpec.Challenge i)] [∀ i, SampleableType (pSpec.Challenge i)] in
 private theorem realSource_finalState (δ : ℕ) [SampleableType (Vector U δ)]
     (P : Prover unifSpec StmtIn WitIn StmtOut WitOut pSpec) (stmt : StmtIn) (wit : WitIn)
     (hashTable : QueryImpl (StmtIn →ₒ Vector U (SpongeSize.C U)) Id) :

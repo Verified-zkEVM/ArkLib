@@ -155,6 +155,7 @@ and runs the verifier message handler and squeeze at every verifier message posi
 \lean{InteractiveProtocol.Core.duplexSpongeFiatShamirOptimized,
   InteractiveProtocol.duplexSpongeFiatShamirUniformOptimized,
   InteractiveProtocol.PreservesTerminalState,
+  DuplexSpongeFS.Optimized.Completeness.uniform_completeness_iff,
   DuplexSpongeFS.Optimized.duplex_sponge_fiat_shamir_perfect_completeness,
   DuplexSpongeFS.Optimized.duplex_sponge_fiat_shamir_payload_completeness}
 \leanok
@@ -165,8 +166,9 @@ message only if a later verifier message precedes another prover message. With a
 oracle, this can change the state seen by the verifier: a skipped handler could set a flag required for
 acceptance. The optimized completeness results therefore require every omitted verifier message
 handler to preserve the ambient state. The condition is automatic if the final round is a prover message
-or the ambient state type is \texttt{Unit}. Under that condition, the optimized prover has the
-same perfect and quantitative completeness guarantees as the default full-walk prover.
+or the ambient state type is \texttt{Unit}. Under that condition, the optimized prover's messages and
+final ambient state have the same distribution as the full walk's, so the optimized argument
+inherits the perfect and quantitative completeness guarantees of the default full-walk prover.
 \end{remark}
 
 \paragraph{Perfect completeness}

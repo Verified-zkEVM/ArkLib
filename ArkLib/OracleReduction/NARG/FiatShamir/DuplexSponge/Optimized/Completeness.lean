@@ -5,16 +5,17 @@ Authors: Chung Thai Nguyen, Yuxi Zheng, Michele Orrù
 -/
 module
 
-public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Completeness.Bounds
-public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Optimized.MessageLaw
+public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Completeness.FullWalk
+public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Optimized.Construction
 public import VCVio.OracleComp.SimSemantics.StateT.PreservesInv
 
 /-!
 # Conditional completeness of the optimized DSFS prover
 
-Omitted verifier message handlers must preserve the ambient state. Under this condition, the
-optimized prover has the reference runner's payload and final ambient-state distribution. The common
-reference-execution bounds then give perfect and quantitative completeness.
+The optimized prover stops after the last prover message and skips absorptions that no later
+prover message observes. If the omitted verifier message handlers preserve the ambient state, the
+optimized prover's messages and final ambient state have the same law as the full walk's. The
+optimized argument therefore inherits every completeness result of the full-walk argument.
 
 ## Main definitions
 
@@ -24,16 +25,19 @@ reference-execution bounds then give perfect and quantitative completeness.
 
 ## Main results
 
-* `DuplexSpongeFS.Optimized.ProofExecution.proof_prover_messages_with_state` compares optimized
-  execution with the reference execution, including the final ambient state.
-* `DuplexSpongeFS.Optimized.Completeness.uniform_perfect_completeness` proves perfect completeness.
-* `DuplexSpongeFS.Optimized.Completeness.uniform_completeness` bounds the completeness error.
+* `DuplexSpongeFS.Optimized.ProofExecution.runDSFSOptimized_eq_runDSFS` equates the laws of the
+  optimized and full-walk message runs, including the final ambient state.
+* `DuplexSpongeFS.Optimized.Completeness.run'_eq_fullWalk` lifts that equality to the compiled
+  arguments for any salt sampler.
+* `DuplexSpongeFS.Optimized.Completeness.payload_perfectCompleteness_fixed` handles a fixed salt
+  and fixed sponge answers.
+* `DuplexSpongeFS.Optimized.Completeness.uniform_completeness_iff` transfers completeness, with
+  the same error, from the full-walk uniform-salt argument to the optimized one.
 -/
 
 @[expose] public section
 
 open OracleComp OracleSpec ProtocolSpec MeasureTheory
-open DuplexSpongeFS.ProofExecution (referenceRoundDSFS referenceRunDSFSSalted)
 open scoped DuplexSpongeFS ProbabilityTheory
 
 /-! ## Terminal prover rounds and payload distribution -/
@@ -78,6 +82,47 @@ namespace DuplexSpongeFS.Optimized.ProofExecution
 variable {n : ℕ} {pSpec : ProtocolSpec n} {ι : Type} {oSpec : OracleSpec ι}
   {StmtIn WitIn U σ : Type} [SpongeUnit U] [SpongeSize U] [Codec pSpec U]
 
+/-- Run the full walk from round `i` to the end and return the completed prover messages. -/
+def remainingProverMessages (P : Prover oSpec StmtIn WitIn Bool Unit pSpec)
+    (i : Fin (n + 1)) : pSpec.MessagesUpTo i → CanonicalDuplexSponge U → P.PrvState i →
+      OracleComp (oSpec + duplexSpongeOracle StmtIn U) pSpec.Messages :=
+  Fin.reverseInduction
+    (last := fun messages _sponge _lastPrvState => pure messages)
+    (cast := fun j next messages sponge prvState => do
+      let result ← P.processRoundDSFS j (pure (messages, sponge, prvState))
+      next result.1 result.2.1 result.2.2) i
+
+private theorem remainingProverMessages_step (P : Prover oSpec StmtIn WitIn Bool Unit pSpec)
+    (j : Fin n) (messages : pSpec.MessagesUpTo j.castSucc)
+    (sponge : CanonicalDuplexSponge U) (state : P.PrvState j.castSucc) :
+    remainingProverMessages P j.castSucc messages sponge state = (do
+      let result ← P.processRoundDSFS j (pure (messages, sponge, state))
+      remainingProverMessages P j.succ result.1 result.2.1 result.2.2) := by
+  simp only [remainingProverMessages, Fin.reverseInduction_castSucc]
+
+private theorem runToRound_then_remainingProverMessages
+    (P : Prover oSpec StmtIn WitIn Bool Unit pSpec) (sponge : CanonicalDuplexSponge U)
+    (initialPrvState : P.PrvState 0) (i : Fin (n + 1)) :
+    (do
+      let result ← P.runToRoundDSFS sponge initialPrvState i
+      remainingProverMessages P i result.1 result.2.1 result.2.2) =
+      P.runDSFS sponge initialPrvState := by
+  induction i using Fin.reverseInduction with
+  | last =>
+    simp only [remainingProverMessages, Fin.reverseInduction_last, Prover.runDSFS]
+    rfl
+  | cast j ih =>
+    rw [← ih]
+    simp only [Prover.runToRoundDSFS, Fin.induction_succ, remainingProverMessages_step,
+      Prover.processRoundDSFS, bind_assoc, pure_bind]
+
+private theorem remainingProverMessages_zero (P : Prover oSpec StmtIn WitIn Bool Unit pSpec)
+    (sponge : CanonicalDuplexSponge U) (initialPrvState : P.PrvState 0) :
+    remainingProverMessages P 0 default sponge initialPrvState =
+      P.runDSFS sponge initialPrvState := by
+  simpa only [Prover.runToRoundDSFS, Fin.induction_zero, pure_bind] using
+    runToRound_then_remainingProverMessages P sponge initialPrvState 0
+
 private theorem proverMessageEnd_le (i : Fin (n + 1))
     (h : ∀ k : pSpec.MessageIdx, k.1.val < i.val) : proverMessageEnd pSpec ≤ i := by
   exact Finset.sup_le fun k _ => Nat.succ_le_of_lt (h k)
@@ -108,7 +153,7 @@ private theorem remaining_send (P : Prover oSpec StmtIn WitIn Bool Unit pSpec)
         else pure sponge
       remainingProverMessages P j.succ (messages.concat hd message) sponge nextState) := by
   rw [remainingProverMessages_step]
-  simp only [referenceRoundDSFS, pure_bind]
+  simp only [Prover.processRoundDSFS, pure_bind]
   split
   · split <;> simp_all only [bind_assoc, pure_bind]
   · rename_i hv
@@ -123,7 +168,7 @@ private theorem remaining_receive (P : Prover oSpec StmtIn WitIn Bool Unit pSpec
       remainingProverMessages P j.succ (messages.extend hd) sponge
         (receive ((Codec.instDeserializeChallenge ⟨j, hd⟩).deserialize message))) := by
   rw [remainingProverMessages_step]
-  simp only [referenceRoundDSFS, pure_bind]
+  simp only [Prover.processRoundDSFS, pure_bind]
   split
   · rename_i hp
     cases hd.symm.trans hp
@@ -284,103 +329,67 @@ private theorem runDSFS_eq_remaining (P : Prover oSpec StmtIn WitIn Bool Unit pS
   rw [StateT.run_pure]
   exact (remaining_done P impl ht f _ _ _ _ (message_lt_proverMessageEnd pSpec) s').symm
 
-/-- The optimized and reference provers satisfy `(payload_opt, σ_opt) =ᵈ (payload_ref, σ_ref)`,
-where each `σ` is the final ambient state. The runs share the fixed public answers, salt,
-and initial ambient state.
-The omitted verifier message handlers preserve the ambient state. -/
-theorem proof_prover_messages_with_state (P : Prover oSpec StmtIn WitIn Bool Unit pSpec)
+/-- If the omitted verifier message handlers preserve the ambient state, the optimized and
+full-walk message runs have the same law of messages and final ambient state. -/
+theorem runDSFSOptimized_eq_runDSFS (P : Prover oSpec StmtIn WitIn Bool Unit pSpec)
     (impl : QueryImpl oSpec (StateT σ ProbComp)) (ht : P.toProverRound.PreservesTerminalState impl)
     (f : QueryImpl (duplexSpongeOracle StmtIn U) Id)
-    {δ : ℕ} (salt : Vector U δ) (stmt : StmtIn) (wit : WitIn) (s : σ) :
+    (sponge : CanonicalDuplexSponge U) (initialPrvState : P.PrvState 0) (s : σ) :
     (simulateQ (ScheduledExecution.interp impl f)
-      (P.generateDSFSPayloadOptimized (pure salt) stmt (P.input (stmt, wit)) id)).run s =ᵈ
-      (fun z => ((salt, z.1.1.toMessages), z.2)) <$>
-        (simulateQ (ScheduledExecution.interp impl f)
-          (referenceRunDSFSSalted P salt (Fin.last n) stmt (P.input (stmt, wit)))).run s := by
-  have hr := run_then_remainingProverMessages (U := U) P salt stmt (P.input (stmt, wit)) 0
-  change _ = (do
-    let result ← referenceRunDSFSSalted P salt (Fin.last n) stmt (P.input (stmt, wit))
-    pure result.1.toMessages) at hr
-  have ho := congrArg (fun oa => ((simulateQ (ScheduledExecution.interp impl f)
-    (do let messages ← oa; pure (salt, messages))).run s)) hr
-  simp only [simulateQ_bind, simulateQ_pure, StateT.run_bind, StateT.run_pure,
-    bind_assoc, pure_bind] at ho
-  simp only [map_eq_bind_pure_comp, Function.comp_def]
-  rw [← ho]
-  simp only [Prover.generateDSFSPayloadOptimized, referenceRunDSFSSalted, Fin.induction_zero,
-    simulateQ_bind, simulateQ_pure, monadLift_pure, bind_assoc, pure_bind, StateT.run_bind]
-  apply EvalDistEq.bind_right
-  intro start
-  apply EvalDistEq.bind_right
-  intro absorbed
-  exact (runDSFS_eq_remaining P impl ht f absorbed.1 (P.input (stmt, wit)) absorbed.2).bind_left _
+      (P.runDSFSOptimized sponge initialPrvState)).run s =ᵈ
+    (simulateQ (ScheduledExecution.interp impl f) (P.runDSFS sponge initialPrvState)).run s := by
+  rw [← remainingProverMessages_zero]
+  exact runDSFS_eq_remaining P impl ht f sponge initialPrvState s
+
+/-- The payload routine has the same law with the optimized and full-walk message runs. -/
+theorem generateDSFSPayload_runDSFSOptimized (P : Prover oSpec StmtIn WitIn Bool Unit pSpec)
+    (impl : QueryImpl oSpec (StateT σ ProbComp)) (ht : P.toProverRound.PreservesTerminalState impl)
+    (f : QueryImpl (duplexSpongeOracle StmtIn U) Id) {δ : ℕ}
+    (sampleSalt : OracleComp oSpec (Vector U δ)) (stmt : StmtIn)
+    (initialPrvState : P.PrvState 0) {α : Type}
+    (finish : DSFSTypedNARGString (pSpec := pSpec) (U := U) δ → α) (s : σ) :
+    (simulateQ (ScheduledExecution.interp impl f)
+      (P.generateDSFSPayload P.runDSFSOptimized sampleSalt stmt initialPrvState finish)).run s =ᵈ
+    (simulateQ (ScheduledExecution.interp impl f)
+      (P.generateDSFSPayload P.runDSFS sampleSalt stmt initialPrvState finish)).run s := by
+  simp only [Prover.generateDSFSPayload, simulateQ_bind]
+  refine run_bind_congr s EvalDistEq.rfl fun initialSponge s₁ => ?_
+  refine run_bind_congr s₁ EvalDistEq.rfl fun salt s₂ => ?_
+  refine run_bind_congr s₂ EvalDistEq.rfl fun sponge s₃ => ?_
+  exact run_bind_congr s₃ (runDSFSOptimized_eq_runDSFS P impl ht f sponge initialPrvState s₃)
+    fun _ _ => EvalDistEq.rfl
 
 end DuplexSpongeFS.Optimized.ProofExecution
 
 namespace DuplexSpongeFS.Optimized.Completeness
 
-open DuplexSpongeFS.CompletenessError
+open CompletenessError
 
 variable {n : ℕ} {pSpec : ProtocolSpec n} {ι : Type} {oSpec : OracleSpec ι}
   {StmtIn WitIn U σ : Type} [SpongeUnit U] [SpongeSize U] [Codec pSpec U]
 
-section Fixed
-
-variable [∀ i, SampleableType (pSpec.Challenge i)]
-
-/-- If a compiled prover and its tracked reference run agree on the payload and ambient state,
-the compiled argument has the acceptance distribution of the recorded transcript. -/
-private theorem payload_acceptance_eq_recorded_with_state_of_payload {δ : ℕ}
-    (IP : InteractiveProtocol.Core oSpec StmtIn WitIn pSpec)
-    (impl : QueryImpl oSpec (StateT σ ProbComp))
-    (f : QueryImpl (duplexSpongeOracle StmtIn U) Id)
-    (stmt : StmtIn) (wit : WitIn) (salt : Vector U δ) (s : σ)
-    (hPayload :
-      (simulateQ (ScheduledExecution.interp impl f)
-        (IP.prover.duplexSpongeFiatShamirOptimized δ (pure salt) stmt wit)).run s =ᵈ
-      (fun z => ((salt, z.1.1.toMessages), z.2)) <$>
-        ((simulateQ (ScheduledExecution.interp impl f)
-          (referenceRunDSFSSalted IP.prover.toReductionProver.withTranscript salt
-            (Fin.last n) stmt (IP.prover.toReductionProver.withTranscript.input (stmt, wit)))).run
-              s)) :
-    (simulateQ (ScheduledExecution.interp impl f)
-      ((IP.duplexSpongeFiatShamirOptimized δ (pure salt)).run stmt wit)).run' s =ᵈ
-    ((simulateQ (ScheduledExecution.interp impl f)
-      (referenceRunDSFSSalted IP.prover.toReductionProver.withTranscript salt
-        (Fin.last n) stmt (IP.prover.toReductionProver.withTranscript.input (stmt, wit)))).run s >>=
-      fun z => (simulateQ impl (IP.verifier.verify stmt z.1.2.2.1)).run' z.2) := by
-  let : MeasurableSpace Bool := ⊤
-  apply EvalDistEq.of_evalDist_eq
-  simp only [NonInteractiveArgument.run, InteractiveProtocol.Core.duplexSpongeFiatShamirOptimized,
-    simulateQ_bind, StateT.run'_bind']
-  rw [(hPayload.bind_left _).evalDist_eq, bind_map_left]
-  apply OracleComp.evalDist_bind_congr_of_support
-  intro z hz
-  rw [reference_verifies_recorded_with_state IP impl f stmt wit salt s z hz]
-
-/-- At a fixed salt and fixed sponge realization, compiled acceptance has the same law as
-the original verifier checking the reference prover's recorded transcript and ambient state. -/
-theorem payload_acceptance_eq_recorded_with_state {δ : ℕ}
-    (IP : InteractiveProtocol.Core oSpec StmtIn WitIn pSpec)
+/-- If the omitted verifier message handlers preserve the ambient state, the optimized and
+full-walk arguments accept with the same law for any salt sampler and sponge answers. -/
+theorem run'_eq_fullWalk {δ : ℕ} (IP : InteractiveProtocol.Core oSpec StmtIn WitIn pSpec)
     (impl : QueryImpl oSpec (StateT σ ProbComp))
     (hTerminal : IP.prover.toProverRound.PreservesTerminalState impl)
     (f : QueryImpl (duplexSpongeOracle StmtIn U) Id)
-    (stmt : StmtIn) (wit : WitIn) (salt : Vector U δ) (s : σ) :
+    (sampleSalt : OracleComp oSpec (Vector U δ)) (stmt : StmtIn) (wit : WitIn) (s : σ) :
     (simulateQ (ScheduledExecution.interp impl f)
-      ((IP.duplexSpongeFiatShamirOptimized δ (pure salt)).run stmt wit)).run' s =ᵈ
-    ((simulateQ (ScheduledExecution.interp impl f)
-      (referenceRunDSFSSalted IP.prover.toReductionProver.withTranscript salt
-        (Fin.last n) stmt (IP.prover.toReductionProver.withTranscript.input (stmt, wit)))).run s >>=
-      fun z => (simulateQ impl (IP.verifier.verify stmt z.1.2.2.1)).run' z.2) := by
-  apply payload_acceptance_eq_recorded_with_state_of_payload
-  rw [← reference_payload_eq_tracked_with_state IP.prover.toReductionProver
-    impl f stmt wit salt s]
-  exact ProofExecution.proof_prover_messages_with_state
-    IP.prover.toReductionProver impl hTerminal f salt stmt wit s
+      ((IP.duplexSpongeFiatShamirOptimized δ sampleSalt).run stmt wit)).run' s =ᵈ
+    (simulateQ (ScheduledExecution.interp impl f)
+      ((IP.duplexSpongeFiatShamir δ sampleSalt).run stmt wit)).run' s := by
+  simp only [NonInteractiveArgument.run, InteractiveProtocol.Core.duplexSpongeFiatShamirOptimized,
+    InteractiveProtocol.Core.duplexSpongeFiatShamir,
+    InteractiveProver.duplexSpongeFiatShamirOptimized, InteractiveProver.duplexSpongeFiatShamir,
+    simulateQ_bind, StateT.run'_eq]
+  exact EvalDistEq.map_congr Prod.fst (ProofExecution.run_bind_congr s
+    (ProofExecution.generateDSFSPayload_runDSFSOptimized IP.prover.toReductionProver impl
+      hTerminal f sampleSalt stmt _ id s) fun _ _ => EvalDistEq.rfl)
 
-/-- The fixed-salt compiler is perfectly complete for any supplied realization and ambient state
-distribution whenever the original protocol is perfectly complete. -/
-theorem payload_perfectCompleteness_fixed {δ : ℕ}
+/-- The fixed-salt optimized argument is perfectly complete for any sponge answers whenever the
+interactive protocol is perfectly complete and the omitted handlers preserve the ambient state. -/
+theorem payload_perfectCompleteness_fixed [∀ i, SampleableType (pSpec.Challenge i)] {δ : ℕ}
     (IP : InteractiveProtocol.Core oSpec StmtIn WitIn pSpec)
     (init : ProbComp σ) (impl : QueryImpl oSpec (StateT σ ProbComp))
     (f : QueryImpl (duplexSpongeOracle StmtIn U) Id) (salt : Vector U δ)
@@ -388,149 +397,29 @@ theorem payload_perfectCompleteness_fixed {δ : ℕ}
     (hTerminal : IP.prover.toProverRound.PreservesTerminalState impl)
     (h : IP.completeness init impl relation 0) :
     (IP.duplexSpongeFiatShamirOptimized δ (pure salt)).completeness init
-      (ScheduledExecution.interp impl f) relation 0 := by
-  intro stmt wit hrel
-  have hLaw := EvalDistEq.bind_right init fun s =>
-    payload_acceptance_eq_recorded_with_state IP impl hTerminal f stmt wit salt s
-  have hRecorded := DuplexSpongeFS.ProofExecution.stateful_reference_perfectCompleteness
-    salt IP init impl f relation h stmt wit hrel
-  simpa only [ENNReal.coe_zero, tsub_zero, ← map_bind,
-    hLaw.prEvent_eq (· = true)] using hRecorded.ge
+      (ScheduledExecution.interp impl f) relation 0 :=
+  (completeness_iff_of_run'_eq init _ relation 0 fun stmt wit s =>
+    run'_eq_fullWalk IP impl hTerminal f (pure salt) stmt wit s).mpr
+    (FullWalk.perfectCompleteness_fixed IP init impl f salt relation h)
 
-end Fixed
+open DuplexSpongeOracleFamily (withStatefulOracle)
 
-section UniformSalt
-
-open DuplexSpongeOracleFamily (realizationAnswer sampleWithState withStatefulOracle)
-open scoped QueryImpl NNReal
-
-/-- The leading private-coin interface preserves completeness with the same error. -/
-theorem uniform_completeness_iff
-    {n : ℕ} {pSpec : ProtocolSpec n} [Codec pSpec U]
-    (saltLength : ℕ) (IP : InteractiveProtocol oSpec StmtIn WitIn pSpec)
-    [SampleableType (Vector U saltLength)]
+/-- With a uniform private salt and a random sponge realization, the optimized argument has the
+completeness error of the full-walk argument when the omitted handlers preserve the ambient
+state. -/
+theorem uniform_completeness_iff (δ : ℕ) [SampleableType (Vector U δ)]
+    (IP : InteractiveProtocol oSpec StmtIn WitIn pSpec)
     (init : ProbComp (σ × DuplexSpongeOracleFamily StmtIn U))
-    (impl : QueryImpl oSpec (StateT σ ProbComp))
-    (relation : Set (StmtIn × WitIn)) (ε : ℝ≥0) :
-    (IP.duplexSpongeFiatShamirUniformOptimized saltLength).completeness init
+    (impl : QueryImpl oSpec (StateT σ ProbComp)) (hTerminal : IP.PreservesTerminalState impl)
+    (relation : Set (StmtIn × WitIn)) (ε : NNReal) :
+    (IP.duplexSpongeFiatShamirUniformOptimized (U := U) δ).completeness init
       (withStatefulOracle impl) relation ε ↔
-    NonInteractiveArgument.completeness
-      (IP.duplexSpongeFiatShamirOptimized saltLength (samplePrivateUniform (Vector U saltLength)))
-      init (withStatefulOracle impl.withUniformCoins) relation ε := by
-  have hRun (stmt : StmtIn) (wit : WitIn) :
-      simulateQ (withStatefulOracle impl).withUniformCoins
-        ((IP.duplexSpongeFiatShamirUniformOptimized saltLength).run stmt wit) =
-      simulateQ (withStatefulOracle impl.withUniformCoins)
-        ((IP.duplexSpongeFiatShamirOptimized saltLength
-          (samplePrivateUniform (Vector U saltLength))).run stmt wit) := by
-    rw [← simulateQ_withStatefulOracle_assocRight]
-    congr 1
-    simp only [InteractiveProtocol.duplexSpongeFiatShamirUniformOptimized,
-      NonInteractiveArgument.run, OracleComp.assocRight, simulateQ_bind]
-  simp only [NonInteractiveArgument.Randomized.completeness,
-    NonInteractiveArgument.completeness, hRun]
-
-/-- A private salt draw leaves the initial ambient state of the fixed-salt execution intact. -/
-theorem payload_run_split_private_salt (δ : ℕ) [SampleableType (Vector U δ)]
-    (IP : InteractiveProtocol oSpec StmtIn WitIn pSpec)
-    (impl : QueryImpl oSpec (StateT σ ProbComp))
-    (f : QueryImpl (duplexSpongeOracle StmtIn U) Id) (stmt : StmtIn) (wit : WitIn) (s : σ) :
-    let ambient : QueryImpl _ (StateT σ ProbComp) := impl.withUniformCoins
-    (simulateQ (ScheduledExecution.interp ambient f)
-      ((IP.duplexSpongeFiatShamirOptimized δ
-        (samplePrivateUniform (publicSpec := oSpec) (Vector U δ))).run stmt wit)).run' s =
-    ($ᵗ (Vector U δ)) >>= fun salt =>
-      (simulateQ (ScheduledExecution.interp ambient f)
-        ((IP.duplexSpongeFiatShamirOptimized δ (pure salt)).run stmt wit)).run' s := by
-  let ambient : QueryImpl _ (StateT σ ProbComp) := impl.withUniformCoins
-  change (simulateQ (ScheduledExecution.interp ambient f) _).run' s = _
-  have hStart := ScheduledExecution.interp_start ambient f stmt
-  have hSalt := (QueryImpl.simulateQ_add_liftM_left ambient
-    (⟨fun q => pure (f q)⟩ : QueryImpl _ (StateT σ ProbComp))
-    (samplePrivateUniform (publicSpec := oSpec) (Vector U δ))).trans
-    (simulateQ_samplePrivateUniform impl (Vector U δ))
-  change simulateQ (ScheduledExecution.interp ambient f) _ = _ at hSalt
-  simp only [ambient] at hStart hSalt ⊢
-  simp only [NonInteractiveArgument.run, InteractiveProtocol.Core.duplexSpongeFiatShamirOptimized,
-    InteractiveProver.duplexSpongeFiatShamirOptimized, Prover.generateDSFSPayloadOptimized,
-    simulateQ_bind,
-    bind_assoc, pure_bind, id_eq, monadLift_pure, hStart, hSalt,
-    StateT.run'_eq, StateT.run_bind, StateT.run_monadLift, monadLift_self, bind_pure_comp,
-    bind_map_left, map_bind]
-
-variable [VCVCompatible U] [VCVCompatible StmtIn] [∀ i, SampleableType (pSpec.Challenge i)]
-
-/-- The optimized uniform-salt argument and the recorded reference have the same acceptance law. -/
-theorem uniform_payload_acceptance_eq_recorded (δ : ℕ) [SampleableType (Vector U δ)]
-    (IP : InteractiveProtocol oSpec StmtIn WitIn pSpec)
-    (init : ProbComp σ) (impl : QueryImpl oSpec (StateT σ ProbComp))
-    (hTerminal : IP.prover.toProverRound.PreservesTerminalState impl.withUniformCoins)
-    (stmt : StmtIn) (wit : WitIn) :
-    let ambient : QueryImpl _ (StateT σ ProbComp) := impl.withUniformCoins
-    (do
-      let initial ← sampleWithState init
-      (simulateQ (withStatefulOracle ambient)
-        ((IP.duplexSpongeFiatShamirOptimized δ
-          (samplePrivateUniform (Vector U δ))).run stmt wit)).run' initial) =ᵈ
-    (do
-      let s ← init
-      let realization ← DuplexSpongeOracleFamily.sample StmtIn U
-      let salt ← ($ᵗ (Vector U δ) : ProbComp (Vector U δ))
-      recordedAcceptance IP ambient (realizationAnswer realization) salt stmt wit s) := by
-  dsimp only
-  simp only [sampleWithState, bind_assoc, pure_bind,
-    simulateQ_withStatefulOracle_run', payload_run_split_private_salt]
-  refine EvalDistEq.bind_right init fun s => ?_
-  refine EvalDistEq.bind_right (DuplexSpongeOracleFamily.sample StmtIn U) fun realization => ?_
-  refine EvalDistEq.bind_right ($ᵗ (Vector U δ) : ProbComp (Vector U δ)) fun salt => ?_
-  exact payload_acceptance_eq_recorded_with_state IP _ hTerminal _ stmt wit salt s
-
-/-- The uniform-salt compiler preserves perfect completeness with stateful ambient oracles. -/
-theorem uniform_perfect_completeness (δ : ℕ) [SampleableType (Vector U δ)]
-    (IP : InteractiveProtocol oSpec StmtIn WitIn pSpec)
-    (init : ProbComp σ) (impl : QueryImpl oSpec (StateT σ ProbComp))
-    (relation : Set (StmtIn × WitIn))
-    (hTerminal : IP.PreservesTerminalState impl)
-    (h : IP.completeness init impl relation 0) :
-    (IP.duplexSpongeFiatShamirUniformOptimized (U := U) δ).completeness
-      (sampleWithState init) (withStatefulOracle impl) relation 0 := by
-  apply (uniform_completeness_iff (U := U) δ IP _ impl relation 0).mpr
-  intro stmt wit hrel
-  simp only [sampleWithState, bind_assoc, pure_bind, simulateQ_withStatefulOracle_run',
-    payload_run_split_private_salt, ENNReal.coe_zero, tsub_zero, ← map_bind]
-  apply le_of_eq
-  symm
-  apply prEvent_eq_one_of_forall_mem_support
-  intro b hb
-  simp only [mem_support_bind_iff] at hb
-  obtain ⟨s, hs, realization, _, salt, _, hb⟩ := hb
-  have hFixed := payload_perfectCompleteness_fixed IP init impl.withUniformCoins
-    (realizationAnswer realization) salt relation hTerminal h stmt wit hrel
-  simp only [ENNReal.coe_zero, tsub_zero, ← map_bind] at hFixed
-  apply (prEvent_eq_one_iff _ (· = true)).mp (le_antisymm (prEvent_le_one _) hFixed) b
-  simp only [mem_support_bind_iff]
-  exact ⟨s, hs, hb⟩
-
-variable [∀ i, VCVCompatible (pSpec.Challenge i)]
-
-/-- The uniform-salt compiler adds the capacity loss and decoder biases to the IP error. -/
-theorem uniform_completeness (δ : ℕ) [SampleableType (Vector U δ)]
-    (bias : Codec.DecoderBias (inferInstance : Codec pSpec U))
-    (IP : InteractiveProtocol oSpec StmtIn WitIn pSpec)
-    (init : ProbComp σ) (impl : QueryImpl oSpec (StateT σ ProbComp))
-    (relation : Set (StmtIn × WitIn)) (ε : ℝ≥0) (hnd : NondegenerateRounds pSpec)
-    (hTerminal : IP.PreservesTerminalState impl)
-    (h : IP.completeness init impl relation ε) :
-    (IP.duplexSpongeFiatShamirUniformOptimized (U := U) δ).completeness
-      (DuplexSpongeOracleFamily.sampleWithState init)
-      (DuplexSpongeOracleFamily.withStatefulOracle impl) relation
-      (ε + (spongeLoss (pSpec := pSpec) (U := U) δ +
-        ∑ i, bias.bound i)) :=
-  (uniform_completeness_iff (U := U) δ IP _ impl relation _).mpr
-    (completeness_of_recordedAcceptance δ bias IP init impl relation ε hnd h _
-      fun stmt wit => uniform_payload_acceptance_eq_recorded (U := U) δ IP init impl hTerminal
-        stmt wit)
-
-end UniformSalt
+    (IP.duplexSpongeFiatShamirUniform (U := U) δ).completeness init
+      (withStatefulOracle impl) relation ε :=
+  (withLeadingPrivateCoins_completeness_iff _ init impl relation ε).trans <|
+    (completeness_iff_of_run'_eq init _ relation ε fun stmt wit ⟨s, realization⟩ => by
+      rw [simulateQ_withStatefulOracle_run', simulateQ_withStatefulOracle_run']
+      exact run'_eq_fullWalk IP impl.withUniformCoins hTerminal _ _ stmt wit s).trans
+    (withLeadingPrivateCoins_completeness_iff _ init impl relation ε).symm
 
 end DuplexSpongeFS.Optimized.Completeness

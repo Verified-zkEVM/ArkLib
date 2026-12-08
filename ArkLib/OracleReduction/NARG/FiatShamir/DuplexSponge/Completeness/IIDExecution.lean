@@ -416,6 +416,7 @@ def plannedFinalState (P : Prover unifSpec StmtIn WitIn StmtOut WitOut pSpec)
 variable [∀ i, VCVCompatible (pSpec.Challenge i)]
   [∀ i, SampleableType (pSpec.Challenge i)]
 
+/-- Sample a complete plan of decoded verifier messages uniformly. -/
 noncomputable local instance decodedPlanSampler :
     SampleableType pSpec.Challenges := sampleableVerifierMessages
 /-- Presampling a uniform plan gives the same honest state as drawing each verifier message on
@@ -553,6 +554,7 @@ variable {n : ℕ} {pSpec : ProtocolSpec n}
   {StmtIn WitIn StmtOut WitOut U : Type}
   [SpongeUnit U] [SpongeSize U] [Codec pSpec U] [VCVCompatible U]
 
+/-- Sample the sponge alphabet uniformly through its `Fintype` instance. -/
 noncomputable local instance iidExecutionUnitSampler :
     SampleableType U := SampleableType.ofFintype _
 
@@ -561,6 +563,7 @@ noncomputable def iidImpl (publicImpl : QueryImpl (duplexSpongeOracle StmtIn U) 
     QueryImpl (TaggedExecution.spec StmtIn U) ProbComp :=
   QueryImpl.id' unifSpec + (publicImpl + iidForward)
 
+omit [SpongeUnit U] in
 /-- Private coins retain their original law in the IID interpretation. -/
 theorem simulateQ_iid_coins {A : Type}
     (publicImpl : QueryImpl (duplexSpongeOracle StmtIn U) ProbComp)
@@ -574,6 +577,7 @@ theorem simulateQ_iid_coins {A : Type}
   rw [h]
   simp
 
+omit [SpongeUnit U] in
 private theorem simulateQ_iid_hash {A : Type}
     (publicImpl : QueryImpl (duplexSpongeOracle StmtIn U) ProbComp)
     (oa : OracleComp (StmtIn →ₒ Vector U (SpongeSize.C U)) A) :
@@ -584,6 +588,7 @@ private theorem simulateQ_iid_hash {A : Type}
   apply QueryImpl.ext; intro q
   simp [QueryImpl.compose, iidImpl]
 
+omit [SpongeUnit U] in
 private theorem simulateQ_iid_normal {A : Type}
     (publicImpl : QueryImpl (duplexSpongeOracle StmtIn U) ProbComp)
     (oa : OracleComp (forwardPermutationOracle (CanonicalSpongeState U)) A) :
@@ -594,6 +599,7 @@ private theorem simulateQ_iid_normal {A : Type}
   apply QueryImpl.ext; intro q
   simp [QueryImpl.compose, iidImpl]
 
+omit [SpongeUnit U] in
 private theorem simulateQ_iid_special {A : Type}
     (publicImpl : QueryImpl (duplexSpongeOracle StmtIn U) ProbComp)
     (oa : OracleComp (forwardPermutationOracle (CanonicalSpongeState U)) A) :

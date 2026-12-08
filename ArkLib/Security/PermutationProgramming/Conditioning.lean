@@ -59,7 +59,9 @@ theorem reply_eq_iff (p : Equiv.Perm α) (q : (α ⊕ α))
 /-- A trace is compatible if it admits at least one permutation completion. Repeated edges
 are allowed, so repeated or cross-direction queries need no special-case semantics. -/
 structure Trace (α : Type) where
+  /-- Recorded forward edges, in recording order. -/
   edges : List (α × α)
+  /-- Some permutation is consistent with every recorded edge. -/
   compatible : Nonempty (Extensions edges)
 
 /-- Recording an answer from a compatible completion preserves compatibility. -/

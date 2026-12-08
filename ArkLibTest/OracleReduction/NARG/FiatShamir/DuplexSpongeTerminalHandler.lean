@@ -102,22 +102,16 @@ def optimized := protocol.duplexSpongeFiatShamirOptimized (U := UInt8) 1 (pure #
 
 def fullWalk := protocol.duplexSpongeFiatShamir (U := UInt8) 1 (pure #v[7])
 
-run_cmd do
-  unless Id.run ((simulateQ ipImpl (protocol.run () ())).run' false) do
-    throwError "The interactive protocol must accept: its handler sets the flag"
-  if runFrom (optimized.run () ()) then
-    throwError "The optimized compiled prover skips the handler, so the verifier must reject"
-  unless runFrom (fullWalk.run () ()) do
-    throwError "The full-walk prover runs the handler, so the verifier must accept"
-  unless runFrom (optimized.prover () ()) == runFrom (fullWalk.prover () ()) do
-    throwError "Both provers must send the same NARG string"
-
 /-- The optimized argument rejects at the fixed salt and sponge answers. -/
 theorem optimized_rejects : runFrom (optimized.run () ()) = false := by
   decide
 
 /-- The full-walk argument accepts at the fixed salt and sponge answers. -/
 theorem fullWalk_accepts : runFrom (fullWalk.run () ()) = true := by
+  decide
+
+/-- Both provers send the same NARG string; only the ambient state after the run differs. -/
+theorem provers_agree : runFrom (optimized.prover () ()) = runFrom (fullWalk.prover () ()) := by
   decide
 
 /-- The interactive protocol accepts for every sampled verifier message, despite changing ambient
@@ -153,8 +147,32 @@ example :
 
 end DuplexSpongeTerminalHandler
 
+/-- info: 'DuplexSpongeFS.FullWalk.uniform_perfectCompleteness' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
 #print axioms DuplexSpongeFS.FullWalk.uniform_perfectCompleteness
+
+/-- info: 'DuplexSpongeFS.FullWalk.uniform_completeness' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
 #print axioms DuplexSpongeFS.FullWalk.uniform_completeness
+
+/-- info: 'DuplexSpongeFS.FullWalk.perfectCompleteness_fixed' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
 #print axioms DuplexSpongeFS.FullWalk.perfectCompleteness_fixed
+
+/-- info: 'DuplexSpongeFS.Optimized.Completeness.uniform_completeness_iff' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms DuplexSpongeFS.Optimized.Completeness.uniform_completeness_iff
+
+/-- info: 'DuplexSpongeTerminalHandler.optimized_rejects' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
 #print axioms DuplexSpongeTerminalHandler.optimized_rejects
+
+/-- info: 'DuplexSpongeTerminalHandler.fullWalk_accepts' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
 #print axioms DuplexSpongeTerminalHandler.fullWalk_accepts

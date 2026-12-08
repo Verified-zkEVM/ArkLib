@@ -32,12 +32,16 @@ separately by `fixedFinalState` and does not use that abstract permutation sampl
   verification with verification of the recorded transcript.
 * `DuplexSpongeFS.CompletenessError.simulateQ_withStatefulOracle_assocRight` preserves execution
   when reassociating the private-coin and shared oracle interfaces.
+* `DuplexSpongeFS.CompletenessError.withLeadingPrivateCoins_completeness_iff` transfers
+  completeness across that reassociation.
+* `DuplexSpongeFS.CompletenessError.completeness_iff_of_run'_eq` transfers completeness between
+  arguments whose runs have the same law.
 -/
 
 @[expose] public section
 
 open OracleComp OracleSpec ProtocolSpec MeasureTheory
-open DuplexSpongeFS.ProofExecution (referenceRoundDSFS referenceRunDSFSSalted)
+open DuplexSpongeFS.ProofExecution (referenceRunDSFSSalted)
 open scoped DuplexSpongeFS ProbabilityTheory
 
 /-! ## Recording the transcript in the reference execution -/
@@ -70,7 +74,7 @@ theorem referenceRun_forgetTranscript {ι : Type} {oSpec : OracleSpec ι}
   | succ i ih =>
     simp only [referenceRunDSFSSalted, Fin.induction_succ] at ih ⊢
     rw [← ih]
-    simp only [referenceRoundDSFS]
+    simp only [Prover.processRoundDSFS]
     dsimp only [Prover.withTranscript]
     simp only [map_bind, bind_map_left]
     apply bind_congr
@@ -299,7 +303,42 @@ theorem simulateQ_withStatefulOracle_assocRight {α : Type}
   rw [hApp, hCoins]
   exact simulateQ_assocRight coins app sponge oa
 
+/-- Moving the private-coin slot to the front preserves completeness with the same error. -/
+theorem withLeadingPrivateCoins_completeness_iff {Proof : Type}
+    (argument : NonInteractiveArgument ((unifSpec + oSpec) + duplexSpongeOracle StmtIn U)
+      StmtIn WitIn Proof)
+    (init : ProbComp (σ × DuplexSpongeOracleFamily StmtIn U))
+    (impl : QueryImpl oSpec (StateT σ ProbComp))
+    (relation : Set (StmtIn × WitIn)) (ε : NNReal) :
+    (withLeadingPrivateCoins argument).completeness init (withStatefulOracle impl) relation ε ↔
+      argument.completeness init (withStatefulOracle impl.withUniformCoins) relation ε := by
+  have hRun (stmt : StmtIn) (wit : WitIn) :
+      simulateQ (withStatefulOracle impl).withUniformCoins
+        ((withLeadingPrivateCoins argument).run stmt wit) =
+      simulateQ (withStatefulOracle impl.withUniformCoins) (argument.run stmt wit) := by
+    rw [← simulateQ_withStatefulOracle_assocRight]
+    congr 1
+    simp only [withLeadingPrivateCoins, NonInteractiveArgument.run, OracleComp.assocRight,
+      simulateQ_bind]
+  simp only [NonInteractiveArgument.Randomized.completeness,
+    NonInteractiveArgument.completeness, hRun]
+
 end PrivateCoins
+
+/-- Two arguments over the same oracles have the same completeness if their runs have the same
+law from every initial state. -/
+theorem completeness_iff_of_run'_eq {κ τ Proof Proof' : Type} {spec : OracleSpec κ}
+    {A : NonInteractiveArgument spec StmtIn WitIn Proof}
+    {B : NonInteractiveArgument spec StmtIn WitIn Proof'}
+    (init : ProbComp τ) (impl : QueryImpl spec (StateT τ ProbComp))
+    (relation : Set (StmtIn × WitIn)) (ε : NNReal)
+    (h : ∀ stmt wit t, (simulateQ impl (A.run stmt wit)).run' t =ᵈ
+      (simulateQ impl (B.run stmt wit)).run' t) :
+    A.completeness init impl relation ε ↔ B.completeness init impl relation ε := by
+  simp only [NonInteractiveArgument.completeness]
+  refine forall_congr' fun stmt => forall_congr' fun wit => imp_congr_right fun _ => ?_
+  rw [← map_bind, ← map_bind,
+    (EvalDistEq.bind_right init fun t => h stmt wit t).prEvent_eq (· = true)]
 
 variable [SpongeUnit U]
 

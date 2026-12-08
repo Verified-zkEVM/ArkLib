@@ -997,7 +997,6 @@ public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Nondegeneracy
 public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Optimized
 public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Optimized.Completeness
 public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Optimized.Construction
-public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Optimized.MessageLaw
 public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Permutation.CapacityBounds
 public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.QueryBounds
 public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Sponge

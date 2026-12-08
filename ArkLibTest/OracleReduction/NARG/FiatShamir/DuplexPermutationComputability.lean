@@ -24,6 +24,4 @@ def recordedEdges : List (Bool × Bool) :=
 
 example : recordedEdges = [(true, false), (false, true)] := by decide
 
-#eval recordedEdges
-
 end DuplexPermutationComputabilityTest

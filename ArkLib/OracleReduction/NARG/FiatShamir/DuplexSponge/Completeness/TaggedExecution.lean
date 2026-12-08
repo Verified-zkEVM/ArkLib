@@ -50,10 +50,10 @@ open OracleComp OracleSpec ProtocolSpec
 namespace DuplexSpongeFS.CompletenessError.TaggedExecution
 
 variable {n : ℕ} {pSpec : ProtocolSpec n} {StmtIn WitIn StmtOut WitOut U : Type}
-  [SpongeUnit U] [SpongeSize U] [Codec pSpec U]
+  [SpongeSize U] [Codec pSpec U]
 
 /-- Private coins, the original public oracle, and separately tagged squeezing calls. -/
-abbrev spec (StmtIn U : Type) [SpongeUnit U] [SpongeSize U] :=
+abbrev spec (StmtIn U : Type) [SpongeSize U] :=
   unifSpec + (duplexSpongeOracle StmtIn U +
     forwardPermutationOracle (CanonicalSpongeState U))
 
@@ -131,6 +131,8 @@ theorem simulateQ_real_special {A : Type}
   apply QueryImpl.ext; intro q
   simp [QueryImpl.compose, realImpl]
 
+variable [SpongeUnit U]
+
 /-- Honest prover state, with exactly the messages accumulated by the existing DSFS runner. -/
 abbrev RunState (prover : Prover unifSpec StmtIn WitIn StmtOut WitOut pSpec)
     (i : Fin (n + 1)) :=
@@ -168,7 +170,7 @@ def initializeSalt {δ : ℕ} (stmt : StmtIn) (salt : Vector U δ) :
   normal (sponge.absorb salt.toList)
 
 /-- Run the honest salted prover while retaining the complete final state. -/
-def saltedRun (δ : ℕ) [VCVCompatible U] [SampleableType (Vector U δ)]
+def saltedRun (δ : ℕ) [SampleableType (Vector U δ)]
     (P : Prover unifSpec StmtIn WitIn StmtOut WitOut pSpec)
     (stmt : StmtIn) (wit : WitIn) :
     OracleComp (spec StmtIn U) (Vector U δ × RunState (U := U) P (Fin.last n)) := do
@@ -208,7 +210,7 @@ theorem simulateQ_base_coins {A : Type}
     QueryImpl.simulateQ_add_liftM_left (QueryImpl.id' unifSpec) publicImpl oa
 
 /-- Each tagged real round is exactly the existing executable DSFS prover round. -/
-theorem simulateQ_real_round [∀ i, VCVCompatible (pSpec.Challenge i)]
+theorem simulateQ_real_round
     (P : Prover unifSpec StmtIn WitIn StmtOut WitOut pSpec)
     (publicImpl : QueryImpl (duplexSpongeOracle StmtIn U) ProbComp)
     (i : Fin n) (state : RunState (U := U) P i.castSucc) :
@@ -253,7 +255,7 @@ theorem simulateQ_real_round [∀ i, VCVCompatible (pSpec.Challenge i)]
   · cases hDir.symm.trans hDir'
 
 /-- The real interpretation recovers each reconstructed prefix of the full reference runner. -/
-theorem simulateQ_real_run [∀ i, VCVCompatible (pSpec.Challenge i)]
+theorem simulateQ_real_run
     (P : Prover unifSpec StmtIn WitIn StmtOut WitOut pSpec)
     (publicAnswer : QueryImpl (duplexSpongeOracle StmtIn U) Id)
     {δ : ℕ} (salt : Vector U δ) (stmt : StmtIn) (state : P.PrvState 0)
@@ -286,8 +288,7 @@ theorem simulateQ_real_run [∀ i, VCVCompatible (pSpec.Challenge i)]
       (⟨fun q => pure (publicAnswer q)⟩ : QueryImpl _ ProbComp) i previous
 
 /-- Discarding the reconstructed sponge gives the actual reference runner's final private state. -/
-theorem saltedRun_real_finalState [VCVCompatible U]
-    [∀ i, VCVCompatible (pSpec.Challenge i)] (δ : ℕ)
+theorem saltedRun_real_finalState (δ : ℕ)
     [SampleableType (Vector U δ)]
     (P : Prover unifSpec StmtIn WitIn StmtOut WitOut pSpec)
     (f : QueryImpl (duplexSpongeOracle StmtIn U) Id) (stmt : StmtIn) (wit : WitIn) :
@@ -368,7 +369,7 @@ theorem simulateQ_count_bound {ι κ A : Type} {src : OracleSpec ι} {dst : Orac
   exact h.simulateQ_of_step (fun q hq => by simpa [hq] using hstep q)
     (fun q hq => by simpa [hq] using hstep q)
 
-omit [VCVCompatible U] in
+omit [SpongeUnit U] [VCVCompatible U] in
 /-- Arbitrarily many private-coin queries use no permutation budget. -/
 theorem coins_bound {A : Type} (oa : ProbComp A) :
     IsQueryBoundP (coins (StmtIn := StmtIn) (U := U) oa)
@@ -377,7 +378,7 @@ theorem coins_bound {A : Type} (oa : ProbComp A) :
   intro q
   exact ⟨Or.inl (by change ¬(false = true); decide), fun _ => trivial⟩
 
-omit [VCVCompatible U] in
+omit [SpongeUnit U] [VCVCompatible U] in
 /-- Arbitrarily many hash queries use no permutation budget. -/
 theorem hash_bound {A : Type} (oa : OracleComp (StmtIn →ₒ Vector U (SpongeSize.C U)) A) :
     IsQueryBoundP (hash (U := U) oa) (fun q => permutationQuery q = true) 0 := by
@@ -385,7 +386,7 @@ theorem hash_bound {A : Type} (oa : OracleComp (StmtIn →ₒ Vector U (SpongeSi
   intro q
   exact ⟨Or.inl (by change ¬(false = true); decide), fun _ => trivial⟩
 
-omit [VCVCompatible U] in
+omit [SpongeUnit U] [VCVCompatible U] in
 /-- The normal tag preserves an ordinary forward-oracle query bound. -/
 theorem normal_bound {A : Type}
     (oa : OracleComp (forwardPermutationOracle (CanonicalSpongeState U)) A)
@@ -397,7 +398,7 @@ theorem normal_bound {A : Type}
   intro q
   exact ⟨Or.inr (by decide), fun _ => trivial⟩
 
-omit [VCVCompatible U] in
+omit [SpongeUnit U] [VCVCompatible U] in
 /-- The squeezing tag preserves an ordinary forward-oracle query bound. -/
 theorem special_bound {A : Type}
     (oa : OracleComp (forwardPermutationOracle (CanonicalSpongeState U)) A)
@@ -486,6 +487,7 @@ theorem run_blocks_bound (P : Prover unifSpec StmtIn WitIn StmtOut WitOut pSpec)
     have h := isQueryBoundP_bind ih (fun previous _ => round_blocks_bound P i previous)
     simpa only [run, blockPrefixCost, Nat.add_assoc] using h
 
+omit [VCVCompatible U] in
 /-- The absorption and squeezing query counts satisfy
 `q_absorb + q_squeeze ≤ ⌈δ / R⌉ + ∑ᵢ ⌈ℓᵢ / R⌉`. Here `δ` is the salt length,
 `R` is the sponge rate, and `ℓᵢ` is the encoded message length at round `i`. -/
@@ -519,11 +521,11 @@ namespace DuplexSpongeFS.CompletenessError.TaggedGame
 variable {StmtIn U : Type} [SpongeUnit U] [SpongeSize U]
 
 /-- The part of the public execution independent of the hidden permutation. -/
-abbrev auxiliary (StmtIn U : Type) [SpongeUnit U] [SpongeSize U] :=
+abbrev auxiliary (StmtIn U : Type) [SpongeSize U] :=
   unifSpec + (StmtIn →ₒ Vector U (SpongeSize.C U))
 
 /-- Oracle layout consumed by the permutation comparison. -/
-abbrev source (StmtIn U : Type) [SpongeUnit U] [SpongeSize U] :=
+abbrev source (StmtIn U : Type) [SpongeSize U] :=
   auxiliary StmtIn U +
     (permutationOracle (CanonicalSpongeState U) + forwardPermutationOracle (CanonicalSpongeState U))
 
@@ -555,6 +557,7 @@ def permutationQuery : (source StmtIn U).Domain → Bool
   | .inl _ => false
   | .inr _ => true
 
+omit [SpongeUnit U] in
 /-- Reindexing preserves the honest permutation budget. -/
 theorem reindex_bound {A : Type} (oa : OracleComp (TaggedExecution.spec StmtIn U) A)
     {bound : ℕ} (h : IsQueryBoundP oa (fun q => TaggedBounds.permutationQuery q = true) bound) :
@@ -566,6 +569,7 @@ theorem reindex_bound {A : Type} (oa : OracleComp (TaggedExecution.spec StmtIn U
     refine ⟨?_, fun _ => trivial⟩
     simp [permutationQuery, TaggedBounds.permutationQuery, OracleSpec.query]
 
+omit [SpongeUnit U] in
 /-- Reindexing preserves the real interpretation exactly. -/
 theorem simulateQ_reindex_real {A : Type} (realization : DuplexSpongeOracleFamily StmtIn U)
     (oa : OracleComp (TaggedExecution.spec StmtIn U) A) :

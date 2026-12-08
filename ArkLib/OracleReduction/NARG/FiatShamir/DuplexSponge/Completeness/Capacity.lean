@@ -266,6 +266,7 @@ open ProtocolSpec
 variable {n : Nat} {pSpec : ProtocolSpec n} {StmtIn WitIn StmtOut WitOut U : Type}
   [SpongeUnit U] [SpongeSize U] [Codec pSpec U] [VCVCompatible U]
 
+/-- Sample the sponge alphabet uniformly through its `Fintype` instance. -/
 noncomputable local instance : SampleableType U := SampleableType.ofFintype _
 
 /-- The very same passive monitor, in the actual honest argument prover's oracle layout. -/
@@ -279,6 +280,7 @@ noncomputable def taggedMonitor
   | .inr (.inl (.inr q)) => monitoredImpl capacitySegment (.inl q)
   | .inr (.inr q) => monitoredImpl capacitySegment (.inr q)
 
+omit [SpongeUnit U] in
 /-- Exact reindexing to the monitored source used by the honest source. -/
 theorem simulateQ_reindex_monitor {A : Type}
     (aux : QueryImpl (TaggedGame.auxiliary StmtIn U) (OptionT ProbComp))
@@ -291,6 +293,7 @@ theorem simulateQ_reindex_monitor {A : Type}
   rcases q with q | ((q | q) | q)
   all_goals simp [QueryImpl.compose, TaggedGame.reindex, taggedMonitor, monitoredWithAux]
 
+omit [SpongeUnit U] in
 /-- Honest coin computations leave both tables and the passive flag unchanged. -/
 theorem simulateQ_tagged_coins {A : Type}
     (aux : QueryImpl (TaggedGame.auxiliary StmtIn U) (OptionT ProbComp)) (oa : ProbComp A) :
@@ -324,6 +327,7 @@ theorem auxiliary_state_of_mem_support {A : Type} (oa : OptionT ProbComp A)
   obtain ⟨a, _, rfl⟩ := hz
   rfl
 
+omit [SpongeUnit U] in
 /-- Honest absorption uses the original-permutation arm of the passive monitor. -/
 theorem simulateQ_tagged_normal {A : Type}
     (aux : QueryImpl (TaggedGame.auxiliary StmtIn U) (OptionT ProbComp))
@@ -335,6 +339,7 @@ theorem simulateQ_tagged_normal {A : Type}
   apply QueryImpl.ext; intro q
   simp [QueryImpl.compose, taggedMonitor, forwardMonitor]
 
+omit [SpongeUnit U] in
 /-- Honest squeezing uses the iid-special arm of the same passive monitor. -/
 theorem simulateQ_tagged_special {A : Type}
     (aux : QueryImpl (TaggedGame.auxiliary StmtIn U) (OptionT ProbComp))
@@ -346,6 +351,7 @@ theorem simulateQ_tagged_special {A : Type}
   apply QueryImpl.ext; intro q
   simp [QueryImpl.compose, taggedMonitor, forwardMonitor]
 
+omit [SpongeUnit U] in
 /-- A false flag at the end of any tagged computation implies a false flag at its start.
 This uses only the monitor's cumulative flag, not an honest-execution invariant. -/
 theorem taggedMonitor_false_of_final {A : Type}
@@ -425,8 +431,10 @@ open CapacityBounds CanonicalSpongeState TaggedFreshness
 variable {n : ℕ} {pSpec : ProtocolSpec n} {StmtIn WitIn StmtOut WitOut U : Type}
   [SpongeUnit U] [SpongeSize U] [Codec pSpec U] [VCVCompatible U]
 
+/-- Sample the sponge alphabet uniformly through its `Fintype` instance. -/
 noncomputable local instance capacityUnitSampler :
     SampleableType U := SampleableType.ofFintype _
+/-- Sample sponge permutations uniformly through their `Fintype` instance. -/
 noncomputable local instance capacityPermutationSampler :
     SampleableType (Equiv.Perm (CanonicalSpongeState U)) :=
   SampleableType.ofFintype _
@@ -439,24 +447,22 @@ noncomputable def source (δ : ℕ) [SampleableType (Vector U δ)]
       (Vector U δ × TaggedExecution.RunState (U := U) P (Fin.last n)) :=
   simulateQ TaggedGame.reindex (TaggedExecution.saltedRun δ P stmt wit)
 
-/-- A length equality transports vectors bijectively. -/
-private def vectorCastEquiv {α : Type} {a b : ℕ} (h : a = b) : Vector α a ≃ Vector α b where
-  toFun := Vector.cast h
-  invFun := Vector.cast h.symm
-  left_inv := by intro v; simp
-  right_inv := by intro v; simp
-
 /-- A rate segment and a capacity segment together are exactly one full state. -/
 private def stateEquiv :
     Vector U (SpongeSize.R U) × Vector U (SpongeSize.C U) ≃ CanonicalSpongeState U :=
   (Vector.appendEquiv (SpongeSize.R U) (SpongeSize.C U)).trans
-    (vectorCastEquiv (SpongeSize.R_plus_C_eq_N U))
+    (Equiv.cast (congrArg (Vector U) (SpongeSize.R_plus_C_eq_N U)))
 
 omit [VCVCompatible U] [SpongeUnit U] in
 private theorem stateEquiv_capacity (state : CanonicalSpongeState U) :
     (stateEquiv.symm state).2 = capacitySegment state := by
-  apply Vector.toArray_inj.mp
-  solve_by_elim
+  have key : ∀ {n : ℕ} (h : SpongeSize.R U + SpongeSize.C U = n) (v : Vector U n),
+      ((Vector.appendEquiv _ _).symm (cast (congrArg (Vector U) h).symm v)).2 =
+        (v.drop (SpongeSize.R U)).cast (by omega) := by
+    intro n h v
+    subst h
+    rfl
+  exact key (SpongeSize.R_plus_C_eq_N U) state
 
 /-- The exact state returned by `DuplexSponge.start` when the hash answer is `root`. -/
 private def canonicalStart (root : Vector U (SpongeSize.C U)) : CanonicalDuplexSponge U where
@@ -572,6 +578,7 @@ private theorem source_good (δ : ℕ) [SampleableType (Vector U δ)]
   exact monitored_absorb_preserves (canonicalStart (hashTable stmt)) salt.1.toList
     emptyTables empty_original_compatible (empty_invariant _) false after habs hfalse
 
+omit [VCVCompatible U] in
 private theorem source_blocks_bound (δ : ℕ) [SampleableType (Vector U δ)]
     (P : Prover unifSpec StmtIn WitIn StmtOut WitOut pSpec) (stmt : StmtIn) (wit : WitIn) :
     IsQueryBoundP (source (U := U) δ P stmt wit)

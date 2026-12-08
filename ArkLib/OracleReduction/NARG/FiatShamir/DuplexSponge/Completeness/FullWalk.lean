@@ -11,13 +11,15 @@ public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Completeness.B
 /-!
 # Completeness of the full-walk DSFS prover
 
-The full-walk runner agrees with the recorded reference execution, including its final ambient
-state. These proofs establish fixed-salt perfect completeness and uniform-salt perfect and
-quantitative completeness without requiring terminal handlers to preserve ambient state.
+The salted runner `referenceRunDSFSSalted` runs the default prover's rounds, so the full walk
+agrees with it after the salt is absorbed. These proofs establish fixed-salt perfect
+completeness and uniform-salt perfect and quantitative completeness without requiring terminal
+handlers to preserve ambient state.
 
 ## Main results
 
-* `DuplexSpongeFS.FullWalk.run_eq_reference` identifies the full walk with the reference runner.
+* `DuplexSpongeFS.FullWalk.run_eq_reference` identifies the full walk after salting with
+  `referenceRunDSFSSalted`.
 * `DuplexSpongeFS.FullWalk.perfectCompleteness_fixed` handles fixed salt and sponge answers.
 * `DuplexSpongeFS.FullWalk.uniform_perfectCompleteness` proves perfect completeness.
 * `DuplexSpongeFS.FullWalk.uniform_completeness` bounds the completeness error.
@@ -36,7 +38,7 @@ variable {n : ℕ} {pSpec : ProtocolSpec n} {ι : Type} {oSpec : OracleSpec ι}
 
 /-! ## Agreement with the reference runner -/
 
-open ProofExecution (referenceRoundDSFS referenceRunDSFSSalted)
+open ProofExecution (referenceRunDSFSSalted)
 
 private theorem round_eq_bind (P : Prover oSpec StmtIn WitIn StmtOut WitOut pSpec) (j : Fin n)
     {α : Type} (mx : OracleComp (oSpec + duplexSpongeOracle StmtIn U) α)
@@ -44,20 +46,6 @@ private theorem round_eq_bind (P : Prover oSpec StmtIn WitIn StmtOut WitOut pSpe
       (pSpec.MessagesUpTo j.castSucc × CanonicalDuplexSponge U × P.PrvState j.castSucc)) :
     P.processRoundDSFS j (mx >>= previous) = mx >>= fun a => P.processRoundDSFS j (previous a) := by
   simp only [Prover.processRoundDSFS, bind_assoc]
-
-private theorem round_eq_reference (P : Prover oSpec StmtIn WitIn StmtOut WitOut pSpec)
-    (j : Fin n)
-    (previous : OracleComp (oSpec + duplexSpongeOracle StmtIn U)
-      (pSpec.MessagesUpTo j.castSucc × CanonicalDuplexSponge U × P.PrvState j.castSucc)) :
-    P.processRoundDSFS j previous = referenceRoundDSFS P j previous := by
-  simp only [Prover.processRoundDSFS, referenceRoundDSFS]
-  apply bind_congr
-  intro z
-  split <;> split <;> (try split)
-  all_goals first
-    | exact absurd ((‹pSpec.dir j = .P_to_V›).symm.trans ‹pSpec.dir j = .V_to_P›)
-        (by decide)
-    | simp_all
 
 /-- The full walk, started from the salted sponge, is the reference runner of
 `ReferenceExecution.lean`. -/
@@ -73,7 +61,7 @@ theorem run_eq_reference (P : Prover oSpec StmtIn WitIn StmtOut WitOut pSpec) {�
   | zero => simp [Prover.runToRoundDSFS, referenceRunDSFSSalted]
   | succ i ih =>
     simp only [Prover.runToRoundDSFS, referenceRunDSFSSalted, Fin.induction_succ] at ih ⊢
-    rw [← ih, ← round_eq_reference]
+    rw [← ih]
     simp only [round_eq_bind]
 
 /-- With a fixed salt, the full-walk prover outputs the salt and the messages of the reference
@@ -145,34 +133,8 @@ theorem perfectCompleteness_fixed {δ : ℕ}
 /-! ## Uniform private salt and a random sponge realization -/
 
 open DuplexSpongeOracleFamily (realizationAnswer sampleWithState withStatefulOracle)
-open CompletenessError (simulateQ_withStatefulOracle_run' simulateQ_withStatefulOracle_assocRight)
+open CompletenessError (simulateQ_withStatefulOracle_run' withLeadingPrivateCoins_completeness_iff)
 open scoped NNReal
-
-omit [∀ i, SampleableType (pSpec.Challenge i)] in
-/-- The leading private-coin slot does not change completeness. -/
-theorem uniform_completeness_iff (saltLength : ℕ)
-    (IP : InteractiveProtocol oSpec StmtIn WitIn pSpec)
-    [SampleableType (Vector U saltLength)]
-    (init : ProbComp (σ × DuplexSpongeOracleFamily StmtIn U))
-    (impl : QueryImpl oSpec (StateT σ ProbComp))
-    (relation : Set (StmtIn × WitIn)) (ε : ℝ≥0) :
-    (IP.duplexSpongeFiatShamirUniform saltLength).completeness init
-      (withStatefulOracle impl) relation ε ↔
-    NonInteractiveArgument.completeness
-      (IP.duplexSpongeFiatShamir saltLength (samplePrivateUniform (Vector U saltLength)))
-      init (withStatefulOracle impl.withUniformCoins) relation ε := by
-  have hRun (stmt : StmtIn) (wit : WitIn) :
-      simulateQ (withStatefulOracle impl).withUniformCoins
-        ((IP.duplexSpongeFiatShamirUniform saltLength).run stmt wit) =
-      simulateQ (withStatefulOracle impl.withUniformCoins)
-        ((IP.duplexSpongeFiatShamir saltLength (samplePrivateUniform (Vector U saltLength))).run
-          stmt wit) := by
-    rw [← simulateQ_withStatefulOracle_assocRight]
-    congr 1
-    simp only [InteractiveProtocol.duplexSpongeFiatShamirUniform, NonInteractiveArgument.run,
-      OracleComp.assocRight, simulateQ_bind]
-  simp only [NonInteractiveArgument.Randomized.completeness,
-    NonInteractiveArgument.completeness, hRun]
 
 omit [∀ i, SampleableType (pSpec.Challenge i)] in
 /-- A private salt draw leaves the ambient state of the fixed-salt run intact. -/
@@ -214,7 +176,7 @@ theorem uniform_perfectCompleteness (δ : ℕ) [SampleableType (Vector U δ)]
     (h : IP.completeness init impl relation 0) :
     (IP.duplexSpongeFiatShamirUniform (U := U) δ).completeness
       (sampleWithState init) (withStatefulOracle impl) relation 0 := by
-  apply (uniform_completeness_iff (U := U) δ IP _ impl relation 0).mpr
+  apply (withLeadingPrivateCoins_completeness_iff _ _ impl relation 0).mpr
   intro stmt wit hrel
   simp only [sampleWithState, bind_assoc, pure_bind, simulateQ_withStatefulOracle_run',
     run_split_private_salt, ENNReal.coe_zero, tsub_zero, ← map_bind]
@@ -270,7 +232,7 @@ theorem uniform_completeness [∀ i, VCVCompatible (pSpec.Challenge i)]
       (sampleWithState init) (withStatefulOracle impl) relation
       (ε + (CompletenessError.spongeLoss (pSpec := pSpec) (U := U) δ +
         ∑ i, bias.bound i)) :=
-  (uniform_completeness_iff (U := U) δ IP _ impl relation _).mpr
+  (withLeadingPrivateCoins_completeness_iff _ _ impl relation _).mpr
     (CompletenessError.completeness_of_recordedAcceptance δ bias IP init impl relation ε hnd h _
       fun stmt wit => uniform_acceptance_eq_recorded δ IP init impl stmt wit)
 

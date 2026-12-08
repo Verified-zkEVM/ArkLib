@@ -12,11 +12,11 @@ public import ArkLib.OracleReduction.ProtocolSpec.PrefixLemmas
 /-!
 # Scheduled DSFS execution
 
-The proof-only reference runner executes every private-state transition and omits absorptions
-after the last verifier step. For proofs, an auxiliary observation reconstructs the unused final
-sponge state, allowing the existing verifier reconstruction invariant to be reused. This
-observation is not executed by the prover or its output phase. Equalities hold after interpreting
-fixed public sponge functions, not as raw oracle traces.
+The salted runner `referenceRunDSFSSalted` starts the sponge, absorbs the salt and then runs the
+default prover's rounds `Prover.processRoundDSFS`. For proofs, an auxiliary observation
+reconstructs the unused final sponge state, allowing the existing verifier reconstruction
+invariant to be reused. This observation is not executed by the prover or its output phase.
+Equalities hold after interpreting fixed public sponge functions, not as raw oracle traces.
 
 ## Main definitions
 
@@ -91,30 +91,8 @@ namespace DuplexSpongeFS.ProofExecution
 variable {n : ℕ} {pSpec : ProtocolSpec n} {ι : Type} {oSpec : OracleSpec ι}
   {StmtIn WitIn StmtOut WitOut U : Type} [SpongeUnit U] [SpongeSize U] [Codec pSpec U]
 
-/-- Execute one protocol step. Every verifier message is derived and delivered to the
-prover. A prover message is absorbed exactly when a later verifier step exists. These rules
-preserve the original private-state transitions for arbitrary protocol schedules. -/
-def referenceRoundDSFS (P : Prover oSpec StmtIn WitIn StmtOut WitOut pSpec) (j : Fin n)
-    (previousRound : OracleComp (oSpec + duplexSpongeOracle StmtIn U)
-      (pSpec.MessagesUpTo j.castSucc × CanonicalDuplexSponge U × P.PrvState j.castSucc)) :
-    OracleComp (oSpec + duplexSpongeOracle StmtIn U)
-      (pSpec.MessagesUpTo j.succ × CanonicalDuplexSponge U × P.PrvState j.succ) := do
-  let ⟨messages, sponge, prvState⟩ ← previousRound
-  match hd : pSpec.dir j with
-  | .P_to_V => do
-    let ⟨msg, nextPrvState⟩ ← P.sendMessage ⟨j, hd⟩ prvState
-    if HasLaterVerifierMessage pSpec j then
-      let encodedMessage := ((Codec.instSerializeMessage ⟨j, hd⟩).serialize msg).toList
-      let sponge ← sponge.absorb encodedMessage
-      return (messages.concat hd msg, sponge, nextPrvState)
-    else return (messages.concat hd msg, sponge, nextPrvState)
-  | .V_to_P => do
-    let receiveChallenge ← P.receiveChallenge ⟨j, hd⟩ prvState
-    let (verifierMessage, sponge) ← sponge.squeeze (verifierMessageSize ⟨j, hd⟩)
-    return (messages.extend hd, sponge,
-      receiveChallenge ((Codec.instDeserializeChallenge ⟨j, hd⟩).deserialize verifierMessage))
-
-/-- Run the salted DSFS prover through a protocol prefix using schedule-directed guards. -/
+/-- Start the sponge from the statement, absorb the salt, and run `Prover.processRoundDSFS`
+through a protocol prefix. -/
 def referenceRunDSFSSalted (P : Prover oSpec StmtIn WitIn StmtOut WitOut pSpec)
     {δ : Nat} (salt : Vector U δ) (i : Fin (n + 1)) (stmt : StmtIn)
     (initialPrvState : P.PrvState 0) :
@@ -125,11 +103,11 @@ def referenceRunDSFSSalted (P : Prover oSpec StmtIn WitIn StmtOut WitOut pSpec)
       let initialSponge : CanonicalDuplexSponge U ← liftM (DuplexSponge.start stmt)
       let sponge ← initialSponge.absorb salt.toList
       return (default, sponge, initialPrvState))
-    (succ := referenceRoundDSFS P) i
+    (succ := P.processRoundDSFS) i
 
 end DuplexSpongeFS.ProofExecution
 
-open DuplexSpongeFS.ProofExecution (referenceRoundDSFS referenceRunDSFSSalted)
+open DuplexSpongeFS.ProofExecution (referenceRunDSFSSalted)
 
 namespace DuplexSpongeFS.ScheduledExecution
 
@@ -340,11 +318,11 @@ private lemma reconstruct_processRound (a : QueryImpl o Target)
           (o + duplexSpongeOracle SI U) (h := dsfsForwardPermutationLift)
         return ⟨messages.concat hDir msg, newSponge, nextPrvState⟩) =
     simulateQ (interp a f) (do
-      let runResult ← referenceRoundDSFS P j previousRound
+      let runResult ← P.processRoundDSFS j previousRound
       let sponge ← liftComp (restoreSponge j.succ runResult.1 runResult.2.1)
         (o + duplexSpongeOracle SI U) (h := dsfsForwardPermutationLift)
       return (runResult.1, sponge, runResult.2.2)) := by
-  simp only [referenceRoundDSFS, liftComp_eq_liftM,
+  simp only [Prover.processRoundDSFS, liftComp_eq_liftM,
     simulateQ_bind, bind_assoc, pure_bind, interp_forward]
   apply bind_congr
   rintro ⟨messages, sponge, prvState⟩

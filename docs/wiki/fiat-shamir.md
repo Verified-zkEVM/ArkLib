@@ -195,7 +195,9 @@ discharged by `of_lastIsProverMessage` or `of_unit` when applicable.
 realization, including over an infinite statement type.
 
 `DuplexSponge/Completeness/ReferenceExecution.lean` runs the full reference protocol.
-`Optimized/MessageLaw.lean` compares optimized proof distributions. `Perfect.lean` establishes support
+`Optimized/Completeness.lean` equates the optimized and full-walk message laws under
+`IP.PreservesTerminalState impl` and derives the optimized results from the full-walk ones.
+`Perfect.lean` establishes support
 inclusion for the reference run, and `Execution.lean` tracks the ambient state
 for both variants. `Completeness/FullWalk.lean` identifies the default prover with that reference
 execution and proves its perfect and quantitative completeness. `QueryBounds.lean` owns the

@@ -74,7 +74,8 @@ theorem duplex_sponge_fiat_shamir_perfect_completeness
     (IP.duplexSpongeFiatShamirUniformOptimized (U := U) saltLength).completeness
       (DuplexSpongeOracleFamily.sampleWithState init)
       (DuplexSpongeOracleFamily.withStatefulOracle impl) relation 0 :=
-  Completeness.uniform_perfect_completeness saltLength IP init impl relation hTerminal hComplete
+  (Completeness.uniform_completeness_iff saltLength IP _ impl hTerminal relation 0).mpr
+    (FullWalk.uniform_perfectCompleteness saltLength IP init impl relation hComplete)
 
 /-- Serializing the DSFS payload preserves perfect completeness. -/
 theorem duplex_sponge_fiat_shamir_bytes_perfect_completeness
@@ -128,8 +129,8 @@ theorem duplex_sponge_fiat_shamir_payload_completeness
       (DuplexSpongeOracleFamily.withStatefulOracle impl) relation
       (ε + (spongeLoss (pSpec := pSpec) (U := U) saltLength +
         ∑ i, bias.bound i)) :=
-  Completeness.uniform_completeness saltLength bias IP init impl relation ε hNondegenerate
-    hTerminal hComplete
+  (Completeness.uniform_completeness_iff saltLength IP _ impl hTerminal relation _).mpr
+    (FullWalk.uniform_completeness saltLength bias IP init impl relation ε hNondegenerate hComplete)
 
 /-- The serialized salted DSFS argument has the same completeness error bound
 `ε + min 1 (L² / |U|^C) + ∑ᵢ εᵢ` as `duplex_sponge_fiat_shamir_payload_completeness`. -/

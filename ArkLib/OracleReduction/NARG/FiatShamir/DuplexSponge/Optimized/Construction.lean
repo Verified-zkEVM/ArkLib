@@ -91,37 +91,6 @@ def Prover.runDSFSOptimized (P : Prover oSpec StmtIn WitIn Bool Unit pSpec)
   pure (MessagesUpTo.completeMessages (i := proverMessageEnd pSpec) messages
     (message_lt_proverMessageEnd pSpec))
 
-/-- Initialize the sponge, sample and absorb one salt, and produce the prover's NARG payload.
-A pure result conversion packages the payload for the application or proof-reduction interface. -/
-def Prover.generateDSFSPayloadOptimized (P : Prover oSpec StmtIn WitIn Bool Unit pSpec) {δ : ℕ}
-    (sampleSalt : OracleComp oSpec (Vector U δ)) (stmt : StmtIn)
-    (initialPrvState : P.PrvState 0) {α : Type}
-    (finish : DSFSTypedNARGString (pSpec := pSpec) (U := U) δ → α) :
-    OracleComp (oSpec + duplexSpongeOracle StmtIn U) α := do
-  let initialSponge : CanonicalDuplexSponge U ← liftM (DuplexSponge.start stmt)
-  let salt ← sampleSalt
-  let sponge ← initialSponge.absorb salt.toList
-  let messages ← P.runDSFSOptimized sponge initialPrvState
-  pure (finish (salt, messages))
-
-/-- **[CO25, Construction 4.3]** — Argument prover for an interactive proof. The final output is an
-accepting claim; only the verifier decides whether the NARG string is accepted. -/
-def Prover.duplexSpongeFiatShamirOptimized (δ : ℕ)
-    (P : Prover oSpec StmtIn WitIn Bool Unit pSpec)
-    (sampleSalt : OracleComp oSpec (Vector U δ)) :
-    NonInteractiveProver (DSFSTypedNARGString (pSpec := pSpec) (U := U) δ)
-      (oSpec + duplexSpongeOracle StmtIn U) StmtIn WitIn Bool Unit where
-  PrvState
-    | 0 => StmtIn × P.PrvState 0
-    | 1 => Unit
-  input := fun ctx => (ctx.1, P.input ctx)
-  sendMessage
-    | ⟨0, _⟩ => fun (stmt, initialPrvState) =>
-      P.generateDSFSPayloadOptimized sampleSalt stmt initialPrvState fun payload => (payload, ())
-  receiveChallenge
-    | ⟨0, h⟩ => nomatch h
-  output := fun _lastPrvState => pure (true, ())
-
 /-- Generate only the salted NARG string, using the optimized CO25 execution schedule.
 The shared payload routine runs the rounds needed to produce prover messages and omits
 terminal reduction output. -/
@@ -130,7 +99,8 @@ def InteractiveProver.duplexSpongeFiatShamirOptimized (δ : ℕ)
     (sampleSalt : OracleComp oSpec (Vector U δ)) (stmt : StmtIn) (wit : WitIn) :
     OracleComp (oSpec + duplexSpongeOracle StmtIn U)
       (DSFSTypedNARGString (pSpec := pSpec) (U := U) δ) :=
-  P.toReductionProver.generateDSFSPayloadOptimized sampleSalt stmt (P.input (stmt, wit)) id
+  P.toReductionProver.generateDSFSPayload P.toReductionProver.runDSFSOptimized sampleSalt stmt
+    (P.input (stmt, wit)) id
 
 /-- Compile an interactive protocol to a non-interactive argument with one public salt. -/
 def InteractiveProtocol.Core.duplexSpongeFiatShamirOptimized (δ : ℕ)
@@ -140,18 +110,6 @@ def InteractiveProtocol.Core.duplexSpongeFiatShamirOptimized (δ : ℕ)
       StmtIn WitIn (DSFSTypedNARGString (pSpec := pSpec) (U := U) δ) where
   prover := IP.prover.duplexSpongeFiatShamirOptimized δ sampleSalt
   verifier := IP.verifier.duplexSpongeFiatShamir δ
-
-/-- The optimized reduction compiler sends exactly the protocol-facing NARG string
-and a trivial local state. -/
-theorem InteractiveProver.duplexSpongeFiatShamirOptimized_sendMessage (δ : ℕ)
-    (P : InteractiveProver oSpec StmtIn WitIn pSpec)
-    (sampleSalt : OracleComp oSpec (Vector U δ)) (stmt : StmtIn) (wit : WitIn) :
-    (P.toReductionProver.duplexSpongeFiatShamirOptimized δ sampleSalt).sendMessage
-      ⟨0, rfl⟩ (stmt, P.input (stmt, wit)) =
-      (fun nargString => (nargString, ())) <$>
-        P.duplexSpongeFiatShamirOptimized δ sampleSalt stmt wit := by
-  simp [InteractiveProver.duplexSpongeFiatShamirOptimized, Prover.duplexSpongeFiatShamirOptimized,
-    Prover.generateDSFSPayloadOptimized, map_bind]
 
 /-- Compile DSFS with a serialized proof using the supplied serializer. -/
 def InteractiveProtocol.Core.duplexSpongeFiatShamirBytesOptimized (δ : ℕ)
@@ -169,10 +127,8 @@ def InteractiveProtocol.duplexSpongeFiatShamirUniformOptimized (saltLength : ℕ
     [SampleableType (Vector U saltLength)] :
     NonInteractiveArgument.Randomized (oSpec + duplexSpongeOracle StmtIn U)
       StmtIn WitIn (DSFSTypedNARGString pSpec U saltLength) :=
-  let argument := IP.duplexSpongeFiatShamirOptimized saltLength
-    (samplePrivateUniform (Vector U saltLength))
-  { prover := fun stmt wit => (argument.prover stmt wit).assocRight
-    verifier := fun stmt proof => (argument.verifier stmt proof).assocRight }
+  DuplexSpongeFS.withLeadingPrivateCoins
+    (IP.duplexSpongeFiatShamirOptimized saltLength (samplePrivateUniform (Vector U saltLength)))
 
 /-- Serialize the uniform-salt DSFS argument. -/
 def InteractiveProtocol.duplexSpongeFiatShamirBytesUniformOptimized (saltLength : ℕ)

@@ -93,8 +93,9 @@ home_page/            site assets and assembled website root
   completeness and shared lazy random-oracle completeness, with execution lemmas in
   `Completeness/Shared.lean`.
 - `ArkLib/Security/` contains only shared security machinery: `Game.lean` initializes
-  and executes a shared oracle, and `PrivateCoins.lean` separates private samples from
-  public-query budgets and logs. With `open scoped QueryImpl`, `left + right` also combines
+  and executes a shared oracle, `PrivateCoins.lean` separates private samples from
+  public-query budgets and logs, and `PermutationProgramming/` holds the generic permutation
+  oracle lemmas described with DSFS below. With `open scoped QueryImpl`, `left + right` also combines
   handlers in different monads when one lifts into the other. Same-monad sums keep their existing
   meaning; otherwise the left monad is preferred, then the right. Use `addLift` with an explicit
   target when both handlers need lifting into a third monad. The lemmas `QueryImpl.add_lift_right`
@@ -305,8 +306,9 @@ home_page/            site assets and assembled website root
   `DuplexSponge/Completeness/ReferenceExecution.lean` contains the full reference runner and
   `Prover.withTranscript`. `DuplexSponge/Completeness/Execution.lean` tracks the reference
   execution's ambient state. `Completeness/FullWalk.lean` identifies the default prover with
-  that execution; `Optimized/MessageLaw.lean` and `Optimized/Completeness.lean` establish the
-  corresponding conditional results for the optimized prover. `Perfect.lean`
+  that execution. `Optimized/Completeness.lean` shows that the optimized prover has the full
+  walk's law when the omitted handlers preserve the ambient state, and transfers the full-walk
+  results to it. `Perfect.lean`
   gives transcript reconstruction and fixed-oracle support inclusion. The public
   statements live in `DuplexSponge/Completeness.lean`.
   The quantitative proof uses `Security/PermutationProgramming/Comparison.lean` and
