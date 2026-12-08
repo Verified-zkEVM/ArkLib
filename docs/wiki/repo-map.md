@@ -55,7 +55,8 @@ home_page/            site assets and assembled website root
   interfaces, and `KnowledgeSoundness.lean` states knowledge soundness of a verifier with an
   extractor. `RoundByRound/` holds the prefix draws (`Prefix.lean`), round-by-round soundness and
   knowledge soundness, step-by-step inductive round-by-round soundness trees (`Tree.lean`,
-  `RBRSoundnessTree`), backward extraction and local bounds (`Extraction.lean`), and measured
+  `RBRSoundnessTree`), their knowledge counterparts (`KnowledgeTree.lean`, `RBRKnowledgeTree` and
+  `RBRKnowledgeCert`), backward extraction and local bounds (`Extraction.lean`), and measured
   extraction.
   `StateRestoration/` holds the state-restoration game, its knowledge soundness and its per-round
   budgets. `Implications/RoundByRound.lean` proves that round-by-round soundness implies
@@ -1212,6 +1213,8 @@ oracles), `Composition.lean` (routed composed oracle queries), `Security.lean`
 (classical-model and round-by-round security), `Security/RoundByRoundComposition.lean`
 (sequential and iterated RBR soundness and knowledge composition), `Security/RoundByRoundTree.lean`
 (step-by-step inductive round-by-round soundness proofs via `RBRSoundnessTree`),
+`Security/RoundByRoundKnowledgeTree.lean` (round-by-round knowledge soundness of a plain fold and
+an oracle FRI-style fold via `RBRKnowledgeCert`, with extraction run over `ZMod 5`),
 `Choreo/Basic.lean` (choreographic projection, joint execution, erasure, transport, and
 completeness tests), and `Choreo/Composition.lean` (plain and oracle `Choreo.bind`,
 `DecisionAgrees`, and `toOracleMode` tests).
