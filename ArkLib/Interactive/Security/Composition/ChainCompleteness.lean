@@ -34,6 +34,9 @@ hands its output claim and witness to the next stage unchanged, so the induction
 * `StageChain.Provers.Complete`: every stage is complete for every challenge sampler.
 * `StageChain.Provers.iterate`: provers for `StageChain.Composed.iterate` and
   `StageChain.Composed.ofFinThen`, from one prover builder per segment.
+* `StageChain.Provers.iterateDown`: provers for a count-down family of chains, such as
+  `StageChain.Composed.iterateDown`, from provers of the chain with no segments left and one
+  prover builder per segment.
 
 ## Main statements
 
@@ -46,6 +49,9 @@ hands its output claim and witness to the next stage unchanged, so the induction
 * `StageChain.Provers.iterate_induction`: induction over `iterate` at symbolic length.
 * `OracleReduction.comapInputs_completeness`: transport `OracleReduction.completeness` through
   `OracleVerifier.comapInputs`.
+* `StageChain.Provers.iterateDown_complete`, `StageChain.Provers.iterateDown_error_le`: the
+  count-down provers are complete, with error at most `k • e` plus the error with no segments
+  left, if every segment keeps completeness and adds at most `e`.
 
 ## Implementation notes
 
@@ -330,6 +336,52 @@ theorem iterate_induction :
     hseg 0 _ _ (iterate_induction n (S := S ∘ Fin.succ) (B := B ∘ Fin.succ)
       (W := W ∘ Fin.succ) (R := fun i => R i.succ) (fun i => seg i.succ) (fun i => segP i.succ)
       (fun i => P i.succ) (fun i t Pt => hseg i.succ t Pt) tail tailP htail)
+
+/-! ### Provers for count-down chains -/
+
+section iterateDown
+
+variable {S : ℕ → Type} {B : ℕ → OracleBundle}
+  {c : (k : ℕ) → StageChain (S k) (B k) StmtOut outputOracles} {W : ℕ → Type}
+  {R : (k : ℕ) → Set ((S k × (B k).Data) × W k)}
+
+/-- **Provers for a count-down family of chains.** `c k` is the chain with `k` segments left, as
+in `StageChain.Composed.iterateDown`, and `R k` and `W k` are the relation and witness type it
+starts from. From provers `base` for `c 0` and a builder `step k` that extends provers of `c k` to
+provers of `c (k + 1)`, this gives provers of every `c k`. The family `c` is arbitrary, so the
+same iterator serves chains built by `iterateDown` and by `iterateDownFree`. -/
+def iterateDown
+    (step : (k : ℕ) → Provers final (c k) (W k) (R k) → Provers final (c (k + 1)) (W (k + 1))
+      (R (k + 1)))
+    (base : Provers final (c 0) (W 0) (R 0)) : (k : ℕ) → Provers final (c k) (W k) (R k)
+  | 0 => base
+  | k + 1 => step k (iterateDown step base k)
+
+/-- Count-down provers are complete if the provers with no segments left are complete and every
+segment builder keeps completeness. -/
+theorem iterateDown_complete
+    (step : (k : ℕ) → Provers final (c k) (W k) (R k) → Provers final (c (k + 1)) (W (k + 1))
+      (R (k + 1)))
+    (base : Provers final (c 0) (W 0) (R 0))
+    (hstep : ∀ k (Ps : Provers final (c k) (W k) (R k)), Ps.Complete → (step k Ps).Complete)
+    (hbase : base.Complete) : ∀ k, (iterateDown step base k).Complete
+  | 0 => hbase
+  | k + 1 => hstep k _ (iterateDown_complete step base hstep hbase k)
+
+/-- The error of count-down provers with `k` segments left is at most `k • e` plus the error of
+`base`, if every segment builder adds at most `e` to the error of the provers it extends. -/
+theorem iterateDown_error_le
+    (step : (k : ℕ) → Provers final (c k) (W k) (R k) → Provers final (c (k + 1)) (W (k + 1))
+      (R (k + 1)))
+    (base : Provers final (c 0) (W 0) (R 0)) {e : ℝ≥0∞}
+    (hstep : ∀ k (Ps : Provers final (c k) (W k) (R k)), (step k Ps).error ≤ e + Ps.error) :
+    ∀ k, (iterateDown step base k).error ≤ k • e + base.error
+  | 0 => by simp [iterateDown]
+  | k + 1 => (hstep k _).trans <| by
+    rw [succ_nsmul', add_assoc]
+    exact add_le_add_right (iterateDown_error_le step base hstep k) e
+
+end iterateDown
 
 end StageChain.Provers
 
