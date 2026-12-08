@@ -22,6 +22,8 @@ uses the world slot. This file holds the tools the two proofs share.
   the queries of a standalone run of the prefix `protocol₁`, or of the suffix `protocol₂ path`,
   through the query interface of the appended protocol. Ambient queries pass through, and challenge
   queries go to the matching challenge node of the appended protocol (`prefixDraw`, `suffixDraw`).
+* `coinStageQueries draw`: the same routing for an oracle run, which has only coin and challenge
+  slots.
 
 ## Main statements
 
@@ -31,6 +33,8 @@ uses the world slot. This file holds the tools the two proofs share.
 * `simulateQ_simulateQ_prefixQueries` and `simulateQ_simulateQ_suffixQueries` identify a routed
   stage with its standalone run when the ambient oracle and the stateless challenge handler form
   a product.
+* `simulateQ_coinStageQueries_prefixDraw` and `simulateQ_coinStageQueries_suffixDraw` do the same
+  for a stateless challenge handler and an oracle run.
 * `simulateQ_inl_eq_liftComp` identifies routing ambient queries to the left summand with
   `liftComp`.
 
@@ -277,5 +281,95 @@ theorem simulateQ_inl_eq_liftComp {κ : Type} {chal : OracleSpec κ} {α : Type}
       QueryImpl ambient (OracleComp (ambient + chal))) x = liftComp x (ambient + chal) := rfl
 
 end routing
+
+/-! ## Routing standalone oracle runs into an appended protocol
+
+An oracle run has no world slot: its queries are private coins and challenges. -/
+
+section coinRouting
+
+variable {α : Type} {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly0}
+  {protocol₁ : FreeM P Unit} {protocol₂ : Path protocol₁ → FreeM P Unit}
+
+/-- Route private coins unchanged and use `draw` for each stage challenge. This is `stageQueries`
+for a run with only coin and challenge slots, such as an oracle run. -/
+def coinStageQueries {κ ν : Type} {ch : OracleSpec κ} {full : OracleSpec ν}
+    (draw : QueryImpl ch (OracleComp (unifSpec + full))) :
+    QueryImpl (unifSpec + ch) (OracleComp (unifSpec + full)) :=
+  QueryImpl.ofLift unifSpec (OracleComp (unifSpec + full)) + draw
+
+/-- Routing a private coin query with `coinStageQueries draw` sends it to the coin slot. -/
+theorem coinStageQueries_coins {κ ν : Type} {ch : OracleSpec κ} {full : OracleSpec ν}
+    (draw : QueryImpl ch (OracleComp (unifSpec + full))) :
+    (⟨fun q => simulateQ (coinStageQueries draw)
+        (QueryImpl.ofLift unifSpec (OracleComp (unifSpec + ch)) q)⟩ : QueryImpl unifSpec _) =
+      QueryImpl.ofLift unifSpec (OracleComp (unifSpec + full)) := by
+  ext q
+  exact simulateQ_spec_query (coinStageQueries draw) (.inl q)
+
+/-- Routing a stage challenge query `c` with `coinStageQueries draw` returns `draw c`. -/
+theorem coinStageQueries_challenge {κ ν : Type} {ch : OracleSpec κ} {full : OracleSpec ν}
+    (draw : QueryImpl ch (OracleComp (unifSpec + full))) (c : κ) :
+    simulateQ (coinStageQueries draw) (QueryImpl.ofLift ch (OracleComp (unifSpec + ch)) c) =
+      draw c :=
+  simulateQ_spec_query (coinStageQueries draw) (.inr c)
+
+/-- Running a prefix program routed by `coinStageQueries` under the challenge handler `ch` of the
+appended protocol equals running it under the restricted handler
+`prefixDraw roles protocol₁ protocol₂ ch`. Both runs answer private coins directly. -/
+theorem simulateQ_coinStageQueries_prefixDraw
+    (ch : QueryImpl (challengeSpec roles (protocol₁.append protocol₂)) ProbComp)
+    (program : OracleComp (unifSpec + challengeSpec roles protocol₁) α) :
+    simulateQ (QueryImpl.id' unifSpec + ch)
+        (simulateQ (coinStageQueries (ch := challengeSpec roles protocol₁)
+          (full := challengeSpec roles (protocol₁.append protocol₂))
+          ⟨prefixDraw roles protocol₁ protocol₂
+            (QueryImpl.ofLift (challengeSpec roles (protocol₁.append protocol₂))
+              (OracleComp (unifSpec + challengeSpec roles (protocol₁.append protocol₂))))⟩)
+          program) =
+      simulateQ (QueryImpl.id' unifSpec +
+        (⟨prefixDraw roles protocol₁ protocol₂ ch⟩ :
+          QueryImpl (challengeSpec roles protocol₁) ProbComp)) program := by
+  apply QueryImpl.simulateQ_simulateQ_eq_of_apply
+  rintro (q | c)
+  · exact simulateQ_spec_query (QueryImpl.id' unifSpec + ch) (.inl q)
+  · refine (prefixDraw_comp roles
+      (m := OracleComp (unifSpec + challengeSpec roles (protocol₁.append protocol₂)))
+      (fun x => simulateQ (QueryImpl.id' unifSpec + ch) x) protocol₁ protocol₂
+      (QueryImpl.ofLift (challengeSpec roles (protocol₁.append protocol₂))
+        (OracleComp (unifSpec + challengeSpec roles (protocol₁.append protocol₂)))) c).symm.trans ?_
+    exact congrArg (fun draw => prefixDraw roles protocol₁ protocol₂ draw c)
+      (funext fun c' => simulateQ_spec_query (QueryImpl.id' unifSpec + ch) (.inr c'))
+
+/-- Running a suffix program routed by `coinStageQueries` under the challenge handler `ch` of the
+appended protocol equals running it under the restricted handler
+`suffixDraw roles protocol₁ protocol₂ ch path`. Both runs answer private coins directly. -/
+theorem simulateQ_coinStageQueries_suffixDraw
+    (ch : QueryImpl (challengeSpec roles (protocol₁.append protocol₂)) ProbComp)
+    (path : Path protocol₁)
+    (program : OracleComp (unifSpec + challengeSpec roles (protocol₂ path)) α) :
+    simulateQ (QueryImpl.id' unifSpec + ch)
+        (simulateQ (coinStageQueries (ch := challengeSpec roles (protocol₂ path))
+          (full := challengeSpec roles (protocol₁.append protocol₂))
+          ⟨suffixDraw roles protocol₁ protocol₂
+            (QueryImpl.ofLift (challengeSpec roles (protocol₁.append protocol₂))
+              (OracleComp (unifSpec + challengeSpec roles (protocol₁.append protocol₂)))) path⟩)
+          program) =
+      simulateQ (QueryImpl.id' unifSpec +
+        (⟨suffixDraw roles protocol₁ protocol₂ ch path⟩ :
+          QueryImpl (challengeSpec roles (protocol₂ path)) ProbComp)) program := by
+  apply QueryImpl.simulateQ_simulateQ_eq_of_apply
+  rintro (q | c)
+  · exact simulateQ_spec_query (QueryImpl.id' unifSpec + ch) (.inl q)
+  · refine (suffixDraw_comp roles
+      (m := OracleComp (unifSpec + challengeSpec roles (protocol₁.append protocol₂)))
+      (fun x => simulateQ (QueryImpl.id' unifSpec + ch) x) protocol₁ protocol₂
+      (QueryImpl.ofLift (challengeSpec roles (protocol₁.append protocol₂))
+        (OracleComp (unifSpec + challengeSpec roles (protocol₁.append protocol₂)))) path
+        c).symm.trans ?_
+    exact congrArg (fun draw => suffixDraw roles protocol₁ protocol₂ draw path c)
+      (funext fun c' => simulateQ_spec_query (QueryImpl.id' unifSpec + ch) (.inr c'))
+
+end coinRouting
 
 end Interactive

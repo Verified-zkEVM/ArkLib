@@ -816,6 +816,11 @@ public import ArkLib.Data.Probability.Instances
 public import ArkLib.Data.Probability.KoalaBear
 public import ArkLib.Data.Probability.MaxEventProbability
 public import ArkLib.Data.Probability.Uniform
+public import ArkLib.Interactive.Choreo.Basic
+public import ArkLib.Interactive.Choreo.Composition
+public import ArkLib.Interactive.Choreo.Context
+public import ArkLib.Interactive.Choreo.Erase
+public import ArkLib.Interactive.Choreo.Projection
 public import ArkLib.Interactive.Composition
 public import ArkLib.Interactive.Composition.Reduction
 public import ArkLib.Interactive.Execution
@@ -870,6 +875,7 @@ public import ArkLib.Interactive.Oracle.Reassociation
 public import ArkLib.Interactive.Oracle.Reduction
 public import ArkLib.Interactive.Oracle.Routing
 public import ArkLib.Interactive.Oracle.SentOracles
+public import ArkLib.Interactive.Oracle.ToPlain
 public import ArkLib.Interactive.Oracle.Verifier
 public import ArkLib.Interactive.Protocol
 public import ArkLib.Interactive.Prover
@@ -887,8 +893,10 @@ public import ArkLib.Interactive.Security.Composition.Completeness
 public import ArkLib.Interactive.Security.Composition.Experiment
 public import ArkLib.Interactive.Security.Composition.KnowledgeStateFunction
 public import ArkLib.Interactive.Security.Composition.RoundByRoundKnowledge
+public import ArkLib.Interactive.Security.Composition.RoundByRoundSoundness
 public import ArkLib.Interactive.Security.Composition.Soundness
 public import ArkLib.Interactive.Security.Extractor
+public import ArkLib.Interactive.Security.ExtractorToPlain
 public import ArkLib.Interactive.Security.FreshChallenges
 public import ArkLib.Interactive.Security.Implications.RoundByRound
 public import ArkLib.Interactive.Security.KnowledgeSoundness
@@ -901,6 +909,8 @@ public import ArkLib.Interactive.Security.RoundByRound.KnowledgeSoundness
 public import ArkLib.Interactive.Security.RoundByRound.MeasuredExtraction
 public import ArkLib.Interactive.Security.RoundByRound.Prefix
 public import ArkLib.Interactive.Security.RoundByRound.Soundness
+public import ArkLib.Interactive.Security.RoundByRound.ToPlain
+public import ArkLib.Interactive.Security.RoundByRound.Tree
 public import ArkLib.Interactive.Security.Soundness
 public import ArkLib.Interactive.Security.StateRestoration.Adaptive
 public import ArkLib.Interactive.Security.StateRestoration.Budget
@@ -1384,7 +1394,6 @@ public import ArkLib.ToMathlib.LinearAlgebra.Submodule.Union
 public import ArkLib.ToMathlib.LinearAlgebra.TriangularInjective
 public import ArkLib.ToMathlib.List.Basic
 public import ArkLib.ToMathlib.Logic.HEq
-public import ArkLib.ToMathlib.Logic.SigmaCast
 public import ArkLib.ToMathlib.MeasureTheory.Integral.NatFloorCells
 public import ArkLib.ToMathlib.MeasureTheory.Integral.PositivePart
 public import ArkLib.ToMathlib.MvPolynomial.ClearedSubstitution

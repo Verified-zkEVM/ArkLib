@@ -44,6 +44,8 @@ For a plain protocol the prover type unfolds as follows, by `rfl`:
 * `Readable.prover_eq`: `Readable.Prover` is the library's prover.
 * `Generic.ProverStrategy.simulate_simulate`: answering the queries twice is answering them once
   with the composed implementation.
+* `Generic.ProverStrategy.simulate_mapOutput`: answering the queries commutes with mapping the
+  prover's output.
 
 ## Implementation notes
 
@@ -235,5 +237,44 @@ theorem Generic.ProverStrategy.simulate_simulate {P : PFunctor.{uA, 0}}
     refine (congrFun (Choice.map_comp _ _ _ _) v).trans ?_
     exact congrArg (fun f => Choice.map .focal (owner roles a) f v)
       (funext fun x => funext fun r => Generic.ProverStrategy.simulate_simulate F G _ r)
+
+/-- Answering each query with the same query leaves a prover unchanged. -/
+theorem Generic.ProverStrategy.simulate_id' {P : PFunctor.{uA, 0}}
+    {roles : PFunctor.Lens P rolePoly0} {κ : Type} {spec : OracleSpec κ} :
+    (protocol : FreeM P Unit) → {ProverOut : Generic.Transcript roles protocol → Type} →
+    (p : Generic.ProverStrategy roles spec protocol ProverOut) →
+    Generic.ProverStrategy.simulate (QueryImpl.id' spec) p = p
+  | .pure _, _, p => by
+    rw [Generic.ProverStrategy.simulate_done]
+    exact simulateQ_id' p
+  | .liftBind a rest, _, p => by
+    rw [Generic.ProverStrategy.simulate_node, simulateQ_id']
+    refine (congrArg (· <$> p) (funext fun v => ?_)).trans (LawfulFunctor.id_map p)
+    exact (congrArg (fun f => Choice.map .focal (owner roles a) f v)
+      (funext fun x => funext fun r => Generic.ProverStrategy.simulate_id' _ r)).trans
+      (congrFun (Choice.map_id _ _) v)
+
+/-- Simulating a prover commutes with mapping its output. -/
+theorem Generic.ProverStrategy.simulate_mapOutput {P : PFunctor.{uA, 0}}
+    {roles : PFunctor.Lens P rolePoly0} {ι : Type} {ambient : OracleSpec.{0, 0} ι} {m : Type → Type}
+    [Monad m] [LawfulMonad m] (impl : QueryImpl ambient m) :
+    (protocol : FreeM P Unit) → {A B : Generic.Transcript roles protocol → Type} →
+    (f : ∀ tr, A tr → B tr) → (p : Generic.ProverStrategy roles ambient protocol A) →
+    Generic.ProverStrategy.simulate impl (Strategy.mapOutput f p) =
+      Strategy.mapOutput f (Generic.ProverStrategy.simulate impl p)
+  | .pure _, _, _, f, p => by
+    change simulateQ impl (f _ <$> p) = f _ <$> simulateQ impl p
+    rw [simulateQ_map]
+  | .liftBind a rest, _, _, f, p => by
+    rw [Generic.ProverStrategy.simulate_node, Generic.ProverStrategy.simulate_node]
+    change _ <$> simulateQ impl (Choice.map .focal (owner roles a) _ <$> p) =
+      Choice.map .focal (owner roles a) _ <$> (_ <$> simulateQ impl p)
+    rw [simulateQ_map, Functor.map_map, Functor.map_map]
+    refine congrArg (· <$> _) (funext fun v => ?_)
+    refine (congrFun (Choice.map_comp _ _ _ _) v).trans ?_
+    refine Eq.trans ?_ (congrFun (Choice.map_comp _ _ _ _) v).symm
+    exact congrArg (fun g => Choice.map .focal (owner roles a) g v)
+      (funext fun x => funext fun r => Generic.ProverStrategy.simulate_mapOutput impl _
+        (fun tr => f ⟨x, tr⟩) r)
 
 end Interactive

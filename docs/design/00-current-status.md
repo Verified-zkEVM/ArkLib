@@ -24,10 +24,25 @@ results:
   and honest prover.
 
 The knowledge, state-restoration and measured-extraction results are generic definitions and
-theorems. What remains open is their use: no protocol under `ArkLib/ProofSystem/` instantiates
-them yet, there is no interaction-layer rewinding extractor, and state restoration does not yet
-cover an adversary whose private randomness interleaves with its oracle queries (see
+theorems. Sumcheck instantiates the knowledge notions: `verifier_knowledgeSoundness` concludes
+`classicalKnowledgeSoundness` and `verifier_rbrKnowledgeSoundness` concludes round-by-round
+knowledge soundness for the interaction-layer verifier, both by transfer from the legacy layer
+(`ArkLib/ProofSystem/Sumcheck/Knowledge.lean` and `RoundByRound.lean`). What remains open: no
+protocol under `ArkLib/ProofSystem/` instantiates the state-restoration or measured-extraction
+certificates or proves interaction-layer knowledge soundness natively, there is no
+interaction-layer rewinding extractor, and state restoration does not yet cover an adversary
+whose private randomness interleaves with its oracle queries (see
 [below](#interaction-layer-security)).
+
+A rework of the interaction layer's interfaces is proposed and not yet merged. Records
+[D10](interaction-rebuild/D10-relations-on-data.md),
+[D11](interaction-rebuild/D11-plain-interfaces-and-one-transcript.md) and
+[D12](interaction-rebuild/D12-resources-and-rewinding.md) make relations plain sets and make
+statement, witness and output types plain. The verifier decides on one transcript, oracle
+security is stated through `toPlain`, and adversary and extraction models gain resources. D12 also
+designs the rewinding extractor. The first rework PR, #1698 (renames), has merged; the other
+rework PRs are planned, in the [order of work](interaction-rebuild/README.md#interface-rework). The
+tables below describe `main`.
 
 No declaration under `ArkLib/` depends on `sorryAx`; `lake exe axiomsweep --check` enforces this.
 
@@ -96,10 +111,10 @@ commutativity assumption). It must not restore the legacy unrestricted compositi
 | General conditioning/dynamic-programming facade | not needed so far | the interaction-layer state-restoration proofs use the cached `randomOracle`, `IsTotalQueryBound` and its cost-distribution lemmas directly; add a facade only for a client that needs it |
 | Error-bearing and cost-bearing reduction package | incomplete | `ReductionWithCost` handles cost; later clients still need explicit additive/substitution error transport |
 
-A core verdict is an `Option`: `none` is rejection. `OracleVerifier.decideCatching` in
-`Interactive/Oracle/LoggedExecution.lean` keeps the label of a handler failure. The core keeps
-missing runtime mass separate from rejection. PolyFun supplies the failure-to-return mass observed by
-ArkLib.
+A core verdict is an `Option`: `none` is rejection. An oracle verifier queries only its input and
+message oracles, with no ambient oracle, so its decision is a pure `Option` value
+(`OracleVerifier.verifyWith`). The core keeps missing runtime mass separate from rejection.
+PolyFun supplies the failure-to-return mass observed by ArkLib.
 
 These gaps are integration boundaries, not permission to introduce ArkLib-private probability,
 trace, or cost semantics. The first client should either add the smallest upstream API or provide a
@@ -210,8 +225,8 @@ algorithms remain separate work.
 decision runs after the whole interaction: it is the prefix decision followed by the suffix
 decision on routed data. `OracleVerifier.run_append` in `Oracle/Routing.lean` splits a run of an
 appended oracle verifier against an arbitrary prover into the two interactions and the two
-decisions. The statement is an equality of open oracle programs, so the order of ambient and
-challenge queries is preserved exactly. `StageChain` composes a finite chain of passive oracle
+decisions. The statement is an equality of open oracle programs that preserves the order of
+prover and challenge queries exactly. `StageChain` composes a finite chain of passive oracle
 verifiers whose statement types and oracle bundles may change at every stage. `StageChain.Composed`
 bundles a chain with its compatibility evidence and the statement each stage accepts, and builds
 chains by `cons`, `lift`, `iterate` and `ofFinThen`. `Security/Composition/ChainCompleteness.lean`
@@ -233,13 +248,13 @@ The runtime results transport a bound on the resumed success to a persistent `St
 These bounds concern unconditioned successful-output mass; they need neither losslessness nor
 commuting effects.
 
-**Logged execution and cost.** `OracleVerifier.runWithLog` in `Security/Extractor.lean` records the
-prover's ambient queries and every query of the decision, and forgetting both logs gives
-`OracleVerifier.run` exactly. `Oracle/QueriesByMove.lean` records the queries of a run move by
-move, and `Oracle/QueriesByMoveLemmas.lean` proves that erasing the entries gives the aggregate logs.
-`OracleMap.withAmbient_worstCaseCost` in `Oracle/Cost.lean` transfers a weighted cost bound through
+**Logged execution and cost.** `OracleVerifier.runWithLog` in `Security/Extractor.lean` records
+every bundle query of the decision, and forgetting the decision log gives `OracleVerifier.run`.
+`Oracle/QueriesByMove.lean` records the queries of a run move by move, and
+`Oracle/QueriesByMoveLemmas.lean` proves that erasing the entries gives the aggregate log.
+`OracleMap.worstCaseCost_simulateQ` in `Oracle/Cost.lean` transfers a weighted cost bound through
 an oracle map with VCVio's `WorstCaseCostBound.simulateQ`. The full-log runner and the cost lemma
-keep some indices in `Type`; ArkLib accepts both restrictions as upstream limits, which the
+keep their indices in `Type`; ArkLib accepts both restrictions as upstream limits, which the
 [migration list](interaction-layer/migration-list.md#unresolved-rows-and-options) records.
 
 The deleted Sumcheck interaction layer applied the old composition theorem in
@@ -307,10 +322,13 @@ these certificates. The [native composition priorities](05-roadmap.md#native-res
 own the remaining client and resource-closure work.
 
 **Open.** There is no interaction-layer rewinding extractor and no Fiat–Shamir or BCS bridge from
-state restoration. The `privateCoins` forms are the only randomized-adversary state-restoration
-results; coin sampling interleaved with oracle queries is not covered. No protocol under
-`ArkLib/ProofSystem/` instantiates the interaction-layer knowledge or state-restoration
-certificates yet; their clients are the acceptance examples. Probability bounds use small moves
+state restoration. Record
+[D12](interaction-rebuild/D12-resources-and-rewinding.md#5-rewinding-design-note) proposes the
+rewinding design. The `privateCoins` forms are the only randomized-adversary state-restoration
+results; coin sampling interleaved with oracle queries is not covered. Sumcheck's
+interaction-layer knowledge certificates are transfers from the legacy layer. No protocol under
+`ArkLib/ProofSystem/` instantiates the state-restoration or measured-extraction certificates yet;
+their clients are the acceptance examples. Probability bounds use small moves
 only, an upstream limit of VCVio's `ProbComp` that the module docstring of
 `Security/RoundByRound/Prefix.lean` records. The [design roadmap](05-roadmap.md) lists this work.
 

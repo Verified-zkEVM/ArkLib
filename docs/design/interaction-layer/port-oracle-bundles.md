@@ -166,10 +166,10 @@ ported under handler failure.
 
 This branch adds a cost check to the routing tests' export map in
 [`ExportCost`][nsrc]. The exported query's implementation has worst-case cost two at unit cost per
-bundle query. By `OracleMap.withAmbient_worstCaseCost`, an exported query charged two units and
-routed through the map then costs at most two unit-cost bundle queries. That check uses an empty
-ambient interface. A second check adds an ambient query that the target charges less than the
-source. The cost checks supplement SR2 and do not discharge an old-layer row.
+bundle query. By `OracleMap.worstCaseCost_simulateQ` (originally
+`OracleMap.withAmbient_worstCaseCost`), an exported query charged two units and routed through the
+map costs at most two unit-cost bundle queries. The cost check supplements SR2 and does not
+discharge an old-layer row.
 
 V1 quantifies over every pure input handler, as the old-layer test does. `OracleBundle.ofSpec`
 uses arbitrary handlers as backing data, and `OracleMap.ofImpl` supplies the simulated output
@@ -246,12 +246,12 @@ raw-routing canaries also keep all their old-layer universe instantiations.
 
 Under the universe policy of record D2, query indices, responses and costs are data and lie in
 `Type`. The restriction below is therefore the policy rather than an upstream limit. Since step 4 bundle
-data also lies in `Type`, and `OracleMap.withAmbient_worstCaseCost` has no universe parameters.
+data also lies in `Type`, and `OracleMap.worstCaseCost_simulateQ` (originally
+`OracleMap.withAmbient_worstCaseCost`) has no universe parameters.
 The rest of this section describes the port at the pinned commit.
 
-[`OracleMap.withAmbient_worstCaseCost`][cost] has independent backing-data universes `dX`, `dY`.
-Its ambient index, both bundle-query indices, response/result types and cost carrier `ω` remain
-in `Type`. This was a restriction of the VCVio cost API at the previous pin
+[`OracleMap.worstCaseCost_simulateQ`][cost] originally had independent backing-data universes `dX`,
+`dY`, with both bundle-query indices, response/result types and cost carrier `ω` in `Type`. This was a restriction of the VCVio cost API at the previous pin
 `f8d7f8ef52b9afaf4e6d897804b9dce347cdb1db`, and ArkLib accepts it as an upstream limit.
 [VCVio#1220](https://github.com/Verified-zkEVM/VCVio/pull/1220) generalizes the cost API universes,
 and the current pin `f1a4a8ecef2e76b3af3dbe5205c604066dba85e3` includes it. ArkLib has not yet

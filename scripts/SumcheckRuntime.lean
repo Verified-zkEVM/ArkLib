@@ -109,7 +109,7 @@ def readVerdict (v : Option (Sumcheck.Spec.StatementRound F 2 (Fin.last 2) × F)
 def adaptiveObserve {d : ℕ} (D : Fin d ↪ F) : Option (F × F × F × F) × List Entry :=
   (simulateQ (QueryImpl.add record (draw 3 2))
     ((fun obs => readVerdict (observe obs)) <$>
-      (verifier F 1 2 D events).run initial original adaptive)).run []
+      (verifier F 1 2 D).run initial original adaptive)).run []
 
 /-- Run a named check, failing with an error if it returns `false`. -/
 def check (label : String) (ok : Unit → Bool) : IO Unit := do
@@ -171,7 +171,7 @@ def quadraticInitial : Sumcheck.Spec.StatementRound F 2 0 := ⟨15, Fin.elim0⟩
 def quadraticObserve : Option (F × F × F × F) × List Entry :=
   (simulateQ (QueryImpl.add record (draw 4 2))
     ((fun obs => readVerdict (observe obs)) <$>
-      (verifier F 2 2 three events).run quadraticInitial (fun _ => quadraticInput)
+      (verifier F 2 2 three).run quadraticInitial (fun _ => quadraticInput)
         (honestProver three quadraticInitial fun _ => quadraticInput))).run []
 
 /-- The final statement of the honest runs with challenges `4`. -/
@@ -196,7 +196,7 @@ def quadraticZeroObserve : Option (F × F × F × F) × List Entry :=
     ((fun obs => obs.2.2.map fun v =>
       (v.1.target, v.1.challenges ⟨0, by decide⟩, v.1.challenges ⟨1, by decide⟩,
         (v.2 ()).val.eval v.1.challenges)) <$>
-      (intervalVerifier (⇑three) events 2 0 (by decide)).run ⟨16, ![4, 4]⟩
+      (intervalVerifier (⇑three) 2 0 (by decide)).run ⟨16, ![4, 4]⟩
         (fun _ => quadraticInput)
         (intervalHonestProver (⇑three) quadratic quadratic_degree 0
           (Sumcheck.intervalInitial 2 0 (by decide) ⟨16, ![4, 4]⟩)))).run []
@@ -226,7 +226,7 @@ def intervalObserve (target : F) : Option (F × F × F × F) × List Entry :=
     ((fun obs => obs.2.2.map fun v =>
       (v.1.target, v.1.challenges ⟨0, by decide⟩, v.1.challenges ⟨1, by decide⟩,
         (v.2 ()).val.eval (Fin.snoc v.1.challenges 0))) <$>
-      (intervalVerifier zeroZero events 1 1 (by decide)).run (afterPrefix target)
+      (intervalVerifier zeroZero 1 1 (by decide)).run (afterPrefix target)
         (fun _ => oneInput)
         (intervalHonestProver zeroZero 1 one_degree 1
           (Sumcheck.intervalInitial 1 1 (by decide) (afterPrefix target))))).run []

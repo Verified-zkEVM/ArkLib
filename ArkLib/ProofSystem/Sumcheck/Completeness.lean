@@ -23,15 +23,15 @@ the honest prover the relation says that the two statements agree and satisfy th
 relation; the round step uses the legacy facts `projected_sum_of_relationRound` and
 `relationRound_projected_output`.
 
-The main result is `perfectCompleteness`. It holds for every ambient state, ambient oracle
-implementation and challenge implementation, since the honest run accepts on every challenge;
-`perfectCompleteness_uniform` specializes it to uniform challenges, as in the legacy statement.
+The main result is `perfectCompleteness`. It holds for every challenge oracle, since the honest
+run accepts on every challenge; `perfectCompleteness_uniform` specializes it to uniform
+challenges, as in the legacy statement.
 -/
 
 @[expose] public section
 
 namespace Sumcheck
-open Polynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens Interactive.Oracle
+open Polynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens
   OracleComp OracleSpec ProtocolSpec MeasureTheory
 open scoped ENNReal
 
@@ -91,7 +91,7 @@ end Fold
 section Honest
 
 variable {R : Type} [CommSemiring R] [DecidableEq R] [SampleableType R] {deg n : ℕ}
-  {d : ℕ} (D : Fin d ↪ R) {ι : Type} (ambient : OracleSpec ι)
+  {d : ℕ} (D : Fin d ↪ R)
 
 /-- The honest prover's state agrees with the fold's statement, keeps the input polynomial, and
 satisfies the Sumcheck relation of its round. -/
@@ -107,7 +107,7 @@ theorem honestRel_step (p : Spec.OracleStatement R n deg ()) (i : Fin n) (r : �
     (h : HonestRel D p i.castSucc (r + 1) st s) : ∃ s',
       simulateQ (OracleInterface.simOracle0 _
           (roundFullTranscript (honestMessage D r st) chal).messages)
-        (roundCheck R deg n D ambient i s
+        (roundCheck R deg n D i s
           (roundFullTranscript (honestMessage D r st) chal).challenges).run = some s' ∧
       HonestRel D p i.succ r (nextState (honestMessage D) r st chal) s' := by
   obtain ⟨round, hadd, stmt, poly⟩ := st
@@ -126,13 +126,13 @@ the honest output statement, on every choice of challenges. -/
 theorem legacyVerdict_honestTranscript (stmt : Spec.StatementRound R n 0)
     (oStmt : ∀ i, Spec.OracleStatement R n deg i)
     (h : ((stmt, oStmt), ()) ∈ Spec.relationRound R n deg D 0) (chals : Fin n → R) :
-    legacyVerdict R deg n D ambient stmt (decodeTranscript n (honestTranscript D stmt oStmt chals))
+    legacyVerdict R deg n D stmt (decodeTranscript n (honestTranscript D stmt oStmt chals))
         = some (honestOutput D stmt oStmt chals).1.1 ∧
       (honestOutput D stmt oStmt chals).1.2 = oStmt ∧
       ((honestOutput D stmt oStmt chals).1, ()) ∈ Spec.relationRound R n deg D (Fin.last n) := by
   obtain ⟨s', hs', hrel⟩ := verdict_foldTranscript (honestMessage D) (nextState (honestMessage D))
-    n (Spec.StatementRound R n) (roundCheck R deg n D ambient) (HonestRel D (oStmt ()))
-    (fun i r st s chal h => honestRel_step D ambient (oStmt ()) i r st s chal h)
+    n (Spec.StatementRound R n) (roundCheck R deg n D) (HonestRel D (oStmt ()))
+    (fun i r st s chal h => honestRel_step D (oStmt ()) i r st s chal h)
     (initState stmt oStmt) stmt chals ⟨rfl, HEq.rfl, rfl, h⟩
   unfold honestOutput
   generalize foldState (nextState (honestMessage D)) n (initState stmt oStmt) chals = st at hrel
@@ -156,64 +156,60 @@ variable (R : Type) [CommSemiring R] (deg n : ℕ) {d : ℕ} (D : Fin d ↪ R)
 
 /-- The Sumcheck relation at round `i` with a unit witness. -/
 def roundRelation (i : Fin (n + 1)) :
-    Relation (Spec.StatementRound R n i × ∀ j, Spec.OracleStatement R n deg j) where
-  Witness _ := Unit
-  rel x _ := (x, ()) ∈ Spec.relationRound R n deg D i
+    Set ((Spec.StatementRound R n i × ∀ j, Spec.OracleStatement R n deg j) × Unit) :=
+  {x | (x.1, ()) ∈ Spec.relationRound R n deg D i}
 
 /-- The outcome of a Sumcheck run with the honest prover's output type. -/
 abbrev HonestOutcome :=
   Outcome oracleRoles (protocol R deg n) (fun _ => HonestOutput R deg n)
-    (fun _ => Spec.StatementRound R n (Fin.last n) × ∀ i, Spec.OracleStatement R n deg i)
+    (Spec.StatementRound R n (Fin.last n) × ∀ i, Spec.OracleStatement R n deg i)
 
 /-- Judge a Sumcheck run by the verifier verdict and the statement in the prover output. -/
 def judgement :
     OutputJudgement (HonestOutcome R deg n)
-      ((roundRelation R deg n D (Fin.last n)).const (Path (protocol R deg n))) :=
-  OutputJudgement.ofOutcome _ (fun _ out => some out.1) fun obs _ _ => some obs.2.1.2
+      (Spec.StatementRound R n (Fin.last n) × ∀ i, Spec.OracleStatement R n deg i) Unit :=
+  OutputJudgement.ofPair
 
-variable {R deg n} [DecidableEq R] [SampleableType R] {ι : Type} (ambient : OracleSpec ι)
+variable {R deg n} [DecidableEq R] [SampleableType R]
 
 omit [SampleableType R] in
 /-- Perfect completeness of the interaction-layer Sumcheck.
 
-For every joint oracle, the verifier accepts an honest prover on an input in the round-`0`
+For every challenge oracle, the verifier accepts an honest prover on an input in the round-`0`
 relation with probability one. The accepted statement equals the prover's output statement
 and lies in the final relation. -/
 theorem perfectCompleteness
-    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles (protocol R deg n))) :
+    (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles (protocol R deg n))) :
     letI : MeasurableSpace (HonestOutcome R deg n) := ⊤
     Interactive.completeness (roundRelation R deg n D 0)
-      ((roundRelation R deg n D (Fin.last n)).const _) (judgement R deg n D)
+      (roundRelation R deg n D (Fin.last n)) (judgement R deg n)
       (fun x _ => 𝒟[oracle.experiment
-        ((verifier R deg n D ambient).runWithCoins x.1 x.2
-          (Generic.ProverStrategy.withCoins (ambient := ambient)
-            (honestProver D x.1 x.2)))]) 0 := by
+        ((verifier R deg n D).run x.1 x.2
+          (honestProver (m := OracleComp unifSpec) D x.1 x.2))]) 0 := by
   let : MeasurableSpace (HonestOutcome R deg n) := ⊤
   let : MeasurableSpace (Fin n → R) := ⊤
   intro x _ hx
   rcases x with ⟨stmt, oStmt⟩
   dsimp only
-  rw [OracleVerifier.runWithCoins_liftProver, run_verifier_honestProver, liftComp_map,
-    StatefulOracle.experiment_map, evalDist_map _ measurable_from_top,
+  rw [run_verifier_honestProver, StatefulOracle.experiment_map, evalDist_map _ measurable_from_top,
     Measure.map_apply measurable_from_top MeasurableSpace.measurableSet_top, tsub_zero]
   refine le_of_eq_of_le (OracleComp.evalDist_apply_univ_eq_one _).symm
     (measure_mono fun chals _ => ?_)
-  obtain ⟨hverdict, hout, hrel⟩ := legacyVerdict_honestTranscript D ambient stmt oStmt hx chals
+  obtain ⟨hverdict, hout, hrel⟩ := legacyVerdict_honestTranscript D stmt oStmt hx chals
   refine ⟨(honestOutput D stmt oStmt chals).1, ?_, rfl, (), rfl, hrel⟩
-  change Option.map _ (legacyVerdict R deg n D ambient stmt _) = _
+  change Option.map _ (legacyVerdict R deg n D stmt _) = _
   rw [hverdict, Option.map_some]
   exact congrArg some (Prod.ext rfl hout.symm)
 
 /-- Perfect completeness of the interaction-layer Sumcheck with uniformly sampled challenges. -/
-theorem perfectCompleteness_uniform (world : StatefulOracle unifSpec ambient) :
+theorem perfectCompleteness_uniform :
     letI : MeasurableSpace (HonestOutcome R deg n) := ⊤
     Interactive.completeness (roundRelation R deg n D 0)
-      ((roundRelation R deg n D (Fin.last n)).const _) (judgement R deg n D)
-      (fun x _ => 𝒟[
-        (world.prod (@StatefulOracle.fresh _ _ (challengeSampleable R deg n))).experiment
-        ((verifier R deg n D ambient).runWithCoins x.1 x.2
-          (Generic.ProverStrategy.withCoins (ambient := ambient) (honestProver D x.1 x.2)))]) 0 :=
-  perfectCompleteness D ambient _
+      (roundRelation R deg n D (Fin.last n)) (judgement R deg n)
+      (fun x _ => 𝒟[(@StatefulOracle.fresh _ _ (challengeSampleable R deg n)).experiment
+        ((verifier R deg n D).run x.1 x.2
+          (honestProver (m := OracleComp unifSpec) D x.1 x.2))]) 0 :=
+  perfectCompleteness D _
 
 end Completeness
 

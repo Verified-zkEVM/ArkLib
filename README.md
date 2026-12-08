@@ -182,3 +182,6 @@ toolchain changes on `main`.
 ## License
 
 ArkLib is licensed under the [Apache License 2.0](LICENSE).
+Contributors keep the copyright in their contributions. "ArkLib Contributors" in file headers
+means the people and organizations recorded in the Git history; see
+[Copyright notices](CONTRIBUTING.md#copyright-notices).

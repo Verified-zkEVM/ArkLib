@@ -29,7 +29,7 @@ proof in `Soundness` does not import this file.
 
 namespace Sumcheck
 open Polynomial MvPolynomial Finset PFunctor FreeM Interactive Interaction
-  Interaction.TwoParty.Lens Interactive.Oracle OracleComp OracleSpec ProtocolSpec
+  Interaction.TwoParty.Lens OracleComp OracleSpec ProtocolSpec
 /-- The interaction layer's suffix assignment `roundSuffix` is the frozen legacy
 `Spec.SingleRound.roundSuffix`, by definition. -/
 theorem roundSuffix_eq_spec {R : Type} [CommSemiring R] {n : ℕ} (i : Fin n)
@@ -164,12 +164,12 @@ private theorem indexedVerdict_claimFold [DecidableEq R] (D : Fin d → R) :
 /-- The compatibility and interaction-layer full-run verdicts agree after fieldwise statement
 conversion. -/
 theorem legacyVerdict_map_ofSpec [DecidableEq R] [SampleableType R]
-    (D : Fin d ↪ R) {ι : Type} (ambient : OracleSpec ι)
+    (D : Fin d ↪ R)
     (stmt : Spec.StatementRound R n 0) (tr : OracleTranscript (protocol R deg n)) :
-    (legacyVerdict R deg n D ambient stmt (decodeTranscript n tr)).map RoundStatement.ofSpec =
+    (legacyVerdict R deg n D stmt (decodeTranscript n tr)).map RoundStatement.ofSpec =
       indexedVerdict (⇑D) n (some (IndexedClaim.initial (RoundStatement.ofSpec stmt))) tr := by
   have h := legacyProgram_claimFold (claimStep (⇑D)) n (Spec.StatementRound R n)
-    (roundCheck R deg n D ambient) (fun i stmt => ⟨i, RoundStatement.ofSpec stmt⟩)
+    (roundCheck R deg n D) (fun i stmt => ⟨i, RoundStatement.ofSpec stmt⟩)
     (fun i s msg r => ?_) stmt tr
   · have hn := indexedVerdict_claimFold (⇑D) n
       (some (IndexedClaim.initial (RoundStatement.ofSpec stmt))) tr
@@ -193,47 +193,46 @@ transcript, private output and the original oracle data. -/
 def outcomeOfSpec {s : OracleProtocol} {Out : OracleTranscript s → Type}
     {Data : Type}
     (obs : Outcome oracleRoles s Out
-      (fun _ => Spec.StatementRound R n (Fin.last n) × Data)) :
+      (Spec.StatementRound R n (Fin.last n) × Data)) :
     Outcome oracleRoles s Out
-      (fun _ => RoundStatement R n (Fin.last n) × Data) :=
+      (RoundStatement R n (Fin.last n) × Data) :=
   ⟨obs.1, obs.2.1, obs.2.2.map (fun t => (RoundStatement.ofSpec t.1, t.2))⟩
 
 /-- Every compatibility run is the interaction-layer indexed run after converting the verdict
 statement. The equality keeps the transcript and private output directly. It compares runs after
 the verifier's bundle queries are answered. A statement about the raw decision queries, their
-order or their charges needs its own law. -/
+order or their charges needs its own lemma. -/
 theorem verifier_run_eq_indexedVerifier [DecidableEq R] [SampleableType R]
-    (D : Fin d ↪ R) {ι : Type} (ambient : OracleSpec ι)
+    (D : Fin d ↪ R) {ι : Type} {spec : OracleSpec ι}
     (stmt : Spec.StatementRound R n 0) (data : ∀ i, PolynomialData R n deg i)
     {Out : OracleTranscript (protocol R deg n) → Type}
-    (P : OracleProverStrategy ambient (protocol R deg n) Out) :
-    outcomeOfSpec <$> (verifier R deg n D ambient).run stmt data P =
-      (indexedVerifier R deg n (⇑D) ambient).run (RoundStatement.ofSpec stmt) data P := by
+    (P : OracleProverStrategy spec (protocol R deg n) Out) :
+    outcomeOfSpec <$> (verifier R deg n D).run stmt data P =
+      (indexedVerifier R deg n (⇑D)).run (RoundStatement.ofSpec stmt) data P := by
   rw [indexedVerifier_run]
   rw [OracleVerifier.run_eq]
   rw [_root_.map_bind]
   refine bind_congr fun x => ?_
   rcases x with ⟨tr, out, u⟩
   dsimp only
-  rw [simulateQ_decide]
-  simp only [LawfulMonad.pure_bind, LawfulApplicative.map_pure, outcomeOfSpec,
-    Option.map_map]
-  rw [← legacyVerdict_map_ofSpec D ambient stmt tr]
+  rw [verifyWith_verifier]
+  simp only [LawfulApplicative.map_pure, outcomeOfSpec, Option.map_map]
+  rw [← legacyVerdict_map_ofSpec D stmt tr]
   simp only [verifier_outputMap, OracleMap.fst, Option.map_map]
   rfl
 
 /-- The compatibility run is precisely the zero-start interaction-layer interval, including
 arbitrary private continuations and output families. -/
 theorem verifier_run_full_interval [DecidableEq R] [SampleableType R]
-    (D : Fin d ↪ R) {ι : Type} (ambient : OracleSpec ι)
+    (D : Fin d ↪ R) {ι : Type} {spec : OracleSpec ι}
     (stmt : Spec.StatementRound R n 0) (data : ∀ i, PolynomialData R n deg i)
     {Out : OracleTranscript (protocol R deg n) → Type}
-    (P : OracleProverStrategy ambient (protocol R deg n) Out) :
-    outcomeOfSpec <$> (verifier R deg n D ambient).run stmt data P =
-      (intervalVerifier R deg n (⇑D) ambient 0 n (by omega)).run
+    (P : OracleProverStrategy spec (protocol R deg n) Out) :
+    outcomeOfSpec <$> (verifier R deg n D).run stmt data P =
+      (intervalVerifier R deg n (⇑D) 0 n (by omega)).run
         (RoundStatement.ofSpec stmt) data P := by
-  exact (verifier_run_eq_indexedVerifier D ambient stmt data P).trans
-    (intervalVerifier_full_run (⇑D) ambient (RoundStatement.ofSpec stmt) data P).symm
+  exact (verifier_run_eq_indexedVerifier D stmt data P).trans
+    (intervalVerifier_full_run (⇑D) (RoundStatement.ofSpec stmt) data P).symm
 
 /-- Interpret the public state of the compatibility honest prover as a full-suffix claim. -/
 def IntervalClaim.ofRoundState {k : ℕ} (st : RoundState R deg n k) :
@@ -296,10 +295,10 @@ private theorem honestFold_poly (D : Fin d ↪ R) :
 endpoints `0, n`. The accepted statement equals the honest prover output, and the original
 polynomial is retained. -/
 theorem honest_full_interval [DecidableEq R] [SampleableType R]
-    (D : Fin d ↪ R) {ι : Type} (ambient : OracleSpec ι)
+    (D : Fin d ↪ R)
     (stmt : Spec.StatementRound R n 0) (data : ∀ i, Spec.OracleStatement R n deg i)
     (htrue : ((stmt, data), ()) ∈ Spec.relationRound R n deg D 0) (chals : Fin n → R) :
-    legacyVerdict R deg n D ambient stmt
+    legacyVerdict R deg n D stmt
         (decodeTranscript n (honestTranscript D stmt data chals)) =
       some (honestOutput D stmt data chals).1.1 ∧
     (honestOutput D stmt data chals).1.2 = data ∧
@@ -311,8 +310,8 @@ theorem honest_full_interval [DecidableEq R] [SampleableType R]
   have hf := honestFold_eq_intervalFold (n := n) D n (initState stmt data) chals
   change honestTranscript D stmt data chals = _ ∧ _ at hf
   rw [← hf.1, ← hf.2] at h
-  have he := legacyVerdict_map_ofSpec D ambient stmt (honestTranscript D stmt data chals)
-  have hv : legacyVerdict R deg n D ambient stmt
+  have he := legacyVerdict_map_ofSpec D stmt (honestTranscript D stmt data chals)
+  have hv : legacyVerdict R deg n D stmt
       (decodeTranscript n (honestTranscript D stmt data chals)) =
       some (honestOutput D stmt data chals).1.1 := by
     apply Option.map_injective RoundStatement.ofSpec_injective

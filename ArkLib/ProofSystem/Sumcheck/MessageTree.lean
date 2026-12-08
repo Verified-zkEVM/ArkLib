@@ -12,7 +12,7 @@ public import ArkLib.ProofSystem.Sumcheck.Types
 @[expose] public section
 
 namespace Sumcheck.Interpreted
-open PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens Interactive.Oracle
+open PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens
   OracleComp OracleSpec
 
 /-- Evaluation access to an arbitrary message representation. -/

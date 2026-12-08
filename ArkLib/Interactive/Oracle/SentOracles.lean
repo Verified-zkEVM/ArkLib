@@ -15,8 +15,8 @@ A verifier or extractor that acts partway through a run may query only the oracl
 so far. This file names those messages at a partial transcript and shows how they relate to the
 oracle messages of the completed run.
 
-Logged runs use the coin, world and challenge slots in that order. The verifier's world
-embedding routes its declared ambient queries. The log of each move keeps only public queries.
+Logged runs use the prover's coins and the challenges, in that order. The log of each move keeps
+only the challenge draws.
 
 A prover oracle can be queried only after the prover has sent its oracle message. At a partial
 transcript, the sent oracle messages are the oracle messages that the moves already made contain.
@@ -76,7 +76,7 @@ namespace Interactive
 
 open Interaction
 
-open PFunctor FreeM Interaction.TwoParty.Lens OracleComp Oracle OracleSpec
+open PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec
 
 namespace PartialTranscript
 
@@ -557,72 +557,42 @@ namespace OracleVerifier
 
 /-- The partial transcript of every entry in the queries by move of a run, including the decision,
 is a prefix of the whole transcript of the run. -/
-theorem runWithQueriesByMove_before_le {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι}
-    {protocol : OracleProtocol} {StmtOut : Path protocol → Type} {inputOracles : OracleBundle}
-    {outputOracles : Path protocol → OracleBundle}
+theorem runWithQueriesByMove_before_le {StmtIn : Type}
+    {protocol : OracleProtocol} {StmtOut : Type} {inputOracles : OracleBundle}
+    {outputOracles : OracleBundle}
     {ProverOut : OracleTranscript protocol → Type}
-    (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles) (stmt : StmtIn)
+    (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles) (stmt : StmtIn)
       (input : inputOracles.Data)
-    (prover : OracleProverStrategy (unifSpec + ambient) protocol ProverOut) {r : QueriesByMove V
-      ProverOut}
+    (prover : OracleProverStrategy unifSpec protocol ProverOut) {r : QueriesByMove V ProverOut}
     (hr : r ∈ support (V.runWithQueriesByMove stmt input prover))
-    (entry : QueriesAt ambient protocol) (hp : entry ∈ r.withDecision) :
+    (entry : QueriesAt (challengeSpec oracleRoles protocol) protocol)
+    (hp : entry ∈ r.withDecision) :
     Nonempty (PartialTranscript.Le entry.before
       (PartialTranscript.ofTranscript protocol r.outcome.1)) := by
   simp only [runWithQueriesByMove, executeWith, _root_.map_bind, LawfulApplicative.map_pure,
     bind_map_left,
     mem_support_bind_iff, mem_support_pure_iff] at hr
-  obtain ⟨entries, hi, decision, _, heq⟩ := hr
-  subst r
+  obtain ⟨entries, hi, _, rfl, rfl⟩ := hr
   simp only [QueriesByMove.withDecision, List.mem_append, List.mem_singleton] at hp
   rcases hp with hp | rfl
-  · obtain ⟨raw, hraw, heq⟩ := List.mem_map.mp hp
-    subst entry
-    obtain ⟨original, hmem, rfl⟩ := List.mem_map.mp hraw
+  · obtain ⟨original, hmem, rfl⟩ := List.mem_map.mp hp
     exact PartialTranscript.runLoggingMoves_before_le protocol _ _ hi original hmem
   · exact ⟨PartialTranscript.Le.refl _⟩
 
 /-- An oracle message sent before an entry of the run is still sent at the decision. -/
-theorem isSent_at_decision {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι}
-    {protocol : OracleProtocol} {StmtOut : Path protocol → Type} {inputOracles : OracleBundle}
-    {outputOracles : Path protocol → OracleBundle}
+theorem isSent_at_decision {StmtIn : Type}
+    {protocol : OracleProtocol} {StmtOut : Type} {inputOracles : OracleBundle}
+    {outputOracles : OracleBundle}
     {ProverOut : OracleTranscript protocol → Type}
-    (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles) (stmt : StmtIn)
+    (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles) (stmt : StmtIn)
       (input : inputOracles.Data)
-    (prover : OracleProverStrategy (unifSpec + ambient) protocol ProverOut) {r : QueriesByMove V
-      ProverOut}
+    (prover : OracleProverStrategy unifSpec protocol ProverOut) {r : QueriesByMove V ProverOut}
     (hr : r ∈ support (V.runWithQueriesByMove stmt input prover))
-    (entry : QueriesAt ambient protocol) (hp : entry ∈ r.withDecision) {n : Node protocol}
+    (entry : QueriesAt (challengeSpec oracleRoles protocol) protocol)
+    (hp : entry ∈ r.withDecision) {n : Node protocol}
     (sent : entry.before.IsSent n) : r.decision.before.IsSent n := by
   obtain ⟨e⟩ := V.runWithQueriesByMove_before_le stmt input prover hr entry hp
   exact sent.mono e
-
-/-- The partial transcript of every entry in the ambient queries by move of a run, including the
-decision, is a prefix of the whole transcript of the run. -/
-theorem runWithAmbientQueriesByMove_before_le {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι}
-    {protocol : OracleProtocol} {StmtOut : Path protocol → Type} {inputOracles : OracleBundle}
-    {outputOracles : Path protocol → OracleBundle}
-    {ProverOut : OracleTranscript protocol → Type}
-    (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles) (stmt : StmtIn)
-      (input : inputOracles.Data)
-    (prover : OracleProverStrategy (unifSpec + ambient) protocol ProverOut)
-    {r : AmbientQueriesByMove V ProverOut}
-    (hr : r ∈ support (V.runWithAmbientQueriesByMove stmt input prover))
-    (entry : QueriesAt ambient protocol) (hp : entry ∈ r.withDecision) :
-    Nonempty (PartialTranscript.Le entry.before
-      (PartialTranscript.ofTranscript protocol r.outcome.1)) := by
-  simp only [runWithAmbientQueriesByMove, executeWith, _root_.map_bind, LawfulApplicative.map_pure,
-    bind_map_left,
-    mem_support_bind_iff, mem_support_pure_iff] at hr
-  obtain ⟨entries, hi, decision, _, heq⟩ := hr
-  subst r
-  simp only [AmbientQueriesByMove.withDecision, List.mem_append, List.mem_singleton] at hp
-  rcases hp with hp | rfl
-  · obtain ⟨raw, hraw, heq⟩ := List.mem_map.mp hp
-    subst entry
-    obtain ⟨original, hmem, rfl⟩ := List.mem_map.mp hraw
-    exact PartialTranscript.runLoggingMoves_before_le protocol _ _ hi original hmem
-  · exact ⟨PartialTranscript.Le.refl _⟩
 
 end OracleVerifier
 end Interactive

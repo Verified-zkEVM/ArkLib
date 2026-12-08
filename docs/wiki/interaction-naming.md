@@ -111,9 +111,11 @@ membership or proves that its inputs came from a protocol execution.
 representation tags and different programs can disappear under interpretation. In particular,
 concrete realizations need not be honest, and an open claim need not be accepted.
 
-A `Relation S` relates statements of type `S` to statement-dependent witnesses. Its `language`
-existentially quantifies the witness. `Relation.Family Ctx T` gives a relation on `T ctx`
-for each public context. `Relation.const` uses the same relation in every context.
+A relation between statements of type `S` and witnesses of type `W` is a set `Set (S × W)`.
+Its language `R.language` (`Set.language`) existentially quantifies the witness. A relation whose
+witness type varies with the statement takes the tagged witness type `(s : S) × W s` and requires
+the tag to equal the statement. A family of relations indexed by a public context is a function
+`(ctx : Ctx) → Set (T ctx × W ctx)`.
 
 ## Verifier strategies and fragments
 
@@ -292,6 +294,32 @@ not yet linked to `availableContext`; these equations establish neither permitte
 cost bound. Handler-internal work is outside this surface log. Runtime `GeneratedBy` or support
 hypotheses remain necessary when a theorem asserts that a record came from execution.
 
+## Oracle protocols as plain protocols
+
+`OracleProtocol.toPlain` sends each oracle message as a public message of the same type whose
+value does not select the rest of the protocol. `toPlainTranscript` and `ofPlainTranscript` are
+the two directions of `transcriptEquiv`. `focalToPlain` and `focalOfPlain` translate prover
+strategies, and `classicalProverToPlain` and `classicalProverOfPlain` translate classical provers
+over `unifSpec`. `OracleVerifier.toPlain` is the plain verifier over the empty ambient spec `[]ₒ`
+that makes the oracle verifier's decision on a statement paired with its input oracle data;
+`decisionOn` is that decision on one full transcript. `ChallengeNode.erase` and `eraseNode` give
+the node of the oracle protocol that a plain node comes from: they forget the values of earlier
+oracle messages. `plainDraw`, `plainDrawImpl`, and `routeChallenges` draw or route a plain
+challenge at its erased node. For partial transcripts, `prefixToPlain` and `prefixOfPlain` match
+oracle and plain prefixes, and `prefixDrawToPlain` moves a prefix draw or a prefix error.
+`OracleProtocol.ofPlainOutcome` reads a plain outcome as an oracle outcome, and
+`Extractor.OutputDecoder.toPlain` and `Extractor.OracleStraightLine.toPlain` read an oracle
+decoder or extractor on plain transcripts. Classical soundness, classical knowledge soundness, and
+the round-by-round notions of an oracle verifier are defined through `OracleVerifier.toPlain`.
+`OracleVerifier.validAcceptance` reads `V.decisionOn` directly as a value
+(`validAcceptance_iff_verifyWith`), and `toPlain_validAcceptance_iff` equates it to
+`Verifier.validAcceptance` for `V.toPlain`. Lemmas that state the oracle notions directly end in
+`_iff` (`soundness_iff_classicalModel`, `rbrSoundness_iff`, `classicalKnowledgeSoundness_iff`).
+Lemmas that compare the conditions on the two protocols end in `_toPlain_iff`
+(`OracleProtocol.rbrSoundness_toPlain_iff`).
+[Implementation notes, entries 28 and 29](../design/interaction-rebuild/IMPLEMENTATION-NOTES.md#28-oracle-security-through-toplain)
+list the definitions and `_iff` lemmas.
+
 ## Other interaction names
 
 `RoleDecoration.toExplicitRoles` fills the implicit sender role at oracle nodes while retaining
@@ -358,13 +386,19 @@ unchanged. For named contexts and their views, replace old `tensor` uses by `dis
 | `Verifier.loggedReadImpl`, `loggedReadImpl_erase` | `loggedLiftAccessImpl`, `loggedLiftAccessImpl_erase` |
 | `ProverOutputRealizes`, `proverOutputRealizes_iff` | `ConcreteClaim.closesTo`, `closesTo_iff` |
 | `ClaimSchema`, `ClaimSchema.oracle` | Removed; a relation takes a statement type |
-| `Problem`, `StatementProblem` | `Relation` |
-| `PathProblem s T`, `Problem.toPathProblem` | `Relation.Family (Path s) T`, `Relation.const` |
-| Promise-free subtype `Relation`, `Relation.ofPredicate` | Structure `Relation` with fields `Witness` and `rel` |
+| `Problem`, `StatementProblem` | `Set (S × W)` |
+| `PathProblem s T` | `(path : Path s) → Set (T path × W path)` |
+| `Problem.toPathProblem` | Removed; pass the plain relation to verifier security, or `fun _ => R` where a caller still needs a constant family |
+| Promise-free subtype `Relation`, `Relation.ofPredicate` | `Set (S × W)` |
 | Claim `rebase`, `closeWith_rebase` | `mapSource`, `closeWith_mapSource` |
 | Claim `substWith`, `closeWith_substWith` | `substWithSuffix`, `closeWith_substWithSuffix` |
 | `ExecutionInterface.Idx`, `ExecutionInterface.Obj` | `ExecutionInterface.Index`, `ExecutionInterface.Realization` |
 | `ExecutionInterface.Out` | `ExecutionInterface.oracles` |
+| Unfolding `OracleVerifier.validAcceptance` | `OracleVerifier.validAcceptance_iff_verify` |
+| Unfolding `OracleVerifier.soundness` | `OracleVerifier.soundness_iff_classicalModel` |
+| Unfolding `OracleVerifier.rbrSoundness` | `OracleVerifier.rbrSoundness_iff` |
+| Unfolding `OracleVerifier.rbrKnowledgeSoundness`, `rbrKnowledgeSoundnessOfNodes` | `rbrKnowledgeSoundness_iff`, `rbrKnowledgeSoundnessOfNodes_iff_nodes` |
+| Unfolding `OracleVerifier.classicalKnowledgeSoundnessWith`, `classicalKnowledgeSoundness` | `classicalKnowledgeSoundnessWith_iff`, `classicalKnowledgeSoundness_iff` |
 
 For virtual oracles, rename old `mapSource` uses to `substSource` before renaming `rebase` to
 `mapSource`. Apply the same substitutions to associated theorem names and explicit `Tree` named arguments

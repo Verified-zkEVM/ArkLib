@@ -15,8 +15,8 @@ a one-variable oracle: the input with its first variable fixed to the round chal
 the round message at `r`. The second round is the one-round Sumcheck verifier over the exported
 oracle, so its final claim is a claim about the exported polynomial.
 
-The composite is `OracleVerifier.append` of the two. The prover sends `2 X + 1`, runs an ambient
-event, sends `X + 3 r + 1 + bump`, and runs another event; its private output is an arbitrary
+The composite is `OracleVerifier.append` of the two. The prover sends `2 X + 1`, queries an
+event, sends `X + 3 r + 1 + bump`, and queries another event; its private output is an arbitrary
 `hidden` natural number plus both answers. Both rounds always run. The challenges come from the
 challenge oracle.
 
@@ -30,7 +30,7 @@ The affine messages and their oracle answers, the source routing rows #1 and #2,
 -/
 
 namespace Sumcheck.RoutingTest
-open Polynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens Interactive.Oracle
+open Polynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens
   OracleComp OracleSpec ProtocolSpec Sumcheck.EffectsTest
 
 noncomputable section
@@ -38,26 +38,27 @@ noncomputable section
 /-- Natural-number coefficients and deterministic challenges. -/
 abbrev K := ℕ
 
-/-- Ambient events return natural numbers, independently of the polynomial coefficients. -/
+/-- An oracle of events that the prover queries. Events return natural numbers, independently of
+the polynomial coefficients. -/
 abbrev events : OracleSpec (Fin 4) := Fin 4 →ₒ ℕ
 
-/-- An ambient event. -/
+/-- An event. -/
 def event (i : Fin 4) : OracleComp events ℕ := liftM (events.query i)
 
-/-- The ambient events and the two-round challenge oracle. -/
+/-- The events and the two-round challenge oracle. -/
 abbrev Q := events + challengeSpec oracleRoles (protocol K 1 2)
 
-/-- Lift an ambient event into the run's oracle. -/
+/-- Lift an event into the run's oracle. -/
 abbrev eventE (i : Fin 4) : OracleComp Q ℕ := (QueryImpl.id' Q).restrictLeft i
 
 /-- The challenge requests of the two-round run. -/
 abbrev drawE := fun c : ChallengeNode oracleRoles (protocol K 1 2) =>
   (QueryImpl.id' Q).restrictRight c
 
-/-- Preserve ambient queries when simulating the prover in the run. -/
+/-- Preserve event queries when simulating the prover in the run. -/
 abbrev liftEvents : QueryImpl events (OracleComp Q) := (QueryImpl.id' Q).restrictLeft
 
-/-- Simulating an event sends it to the ambient part of the run's oracle. -/
+/-- Simulating an event sends it to the event part of the run's oracle. -/
 theorem simulate_event (i : Fin 4) : simulateQ liftEvents (event i) = eventE i :=
   simulateQ_spec_query _ _
 
@@ -125,10 +126,10 @@ def exportMap (r : K) : OracleMap (firstBundle (K := K)) (Spec.polynomialFamily 
     exact (eval_exportPoly r (x.1 ()) x.2.1 y).symm
 
 /-- The output map of the first round: the export map at the round's challenge. -/
-def exportOut : K → (p : Path (round K 1)) → View (round K 1) p →
-    OracleMap (pathBundle (Spec.polynomialFamily K 2 1) (round K 1) p)
+def exportOut : K → (v : ViewTranscript (round K 1)) →
+    OracleMap (pathBundle (Spec.polynomialFamily K 2 1) (round K 1) v.path)
       (Spec.polynomialFamily K 1 1)
-  | _, ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩, v => exportMap (viewChallenge v)
+  | _, v => exportMap (viewChallenge v)
 
 end Routing
 
@@ -148,9 +149,9 @@ def firstCheck (target : K) (chals : (Spec.SingleRound.pSpec K 1).Challenges) :
   else failure
 
 /-- The first round: the sum check, exporting the input at the challenge plus the message. -/
-def firstVerifier : OracleVerifier events (round K 1) K (fun _ => Spec.StatementRound K 1 0)
-    (Spec.polynomialFamily K 2 1) (fun _ => Spec.polynomialFamily K 1 1) :=
-  checkVerifier events _ firstCheck exportOut
+def firstVerifier : OracleVerifier (round K 1) K (Spec.StatementRound K 1 0)
+    (Spec.polynomialFamily K 2 1) (Spec.polynomialFamily K 1 1) :=
+  checkVerifier _ firstCheck exportOut
 
 /-- The second check counts both domain points and extends the challenge prefix. -/
 def secondCheck (stmt : Spec.StatementRound K 1 0)
@@ -165,17 +166,17 @@ def secondCheck (stmt : Spec.StatementRound K 1 0)
   else failure
 
 /-- The second round: the Sumcheck verifier of one round over the exported oracle. -/
-def secondVerifier : OracleVerifier events (protocol K 1 1) (Spec.StatementRound K 1 0)
-    (fun _ => Spec.StatementRound K 1 (Fin.last 1)) (Spec.polynomialFamily K 1 1)
-    (fun _ => Spec.polynomialFamily K 1 1) :=
-  checkVerifier events _ secondCheck (fun _ p _ => inputRoute _ p)
+def secondVerifier : OracleVerifier (protocol K 1 1) (Spec.StatementRound K 1 0)
+    (Spec.StatementRound K 1 (Fin.last 1)) (Spec.polynomialFamily K 1 1)
+    (Spec.polynomialFamily K 1 1) :=
+  checkVerifier _ secondCheck (fun _ v => inputRoute _ v.path)
 
 /-- The composite keeps the exported oracle, whatever the intermediate statement. -/
 def compatible : OracleVerifier.OutputCompatibility firstVerifier fun _ => secondVerifier where
-  outputMap stmt p v := (secondVerifier.outputMap ⟨0, Fin.elim0⟩ _
-    (View.split (round K 1) (fun _ => protocol K 1 1) p v).2).comp
-      (OracleVerifier.suffixRoute firstVerifier stmt p v)
-  agrees _ _ _ _ _ _ := rfl
+  outputMap stmt v := (secondVerifier.outputMap ⟨0, Fin.elim0⟩
+    (Generic.Transcript.split (round K 1) (fun _ => protocol K 1 1) v).2).comp
+      (OracleVerifier.suffixRoute firstVerifier stmt v)
+  agrees _ _ _ _ _ := rfl
 
 /-- The two rounds through the exported oracle. -/
 def routed := firstVerifier.append (fun _ => secondVerifier) compatible
@@ -277,17 +278,17 @@ def routedVerdict (target bump : K) (x : ∀ i, Spec.OracleStatement K 2 1 i) (r
 /-- The composite's output oracle is the exported polynomial at the first challenge. -/
 theorem compatible_output (target r : K) (msg : K⦃≤ 1⦄[X])
     (tail : OracleTranscript (protocol K 1 1)) (x : ∀ i, Spec.OracleStatement K 2 1 i) :
-    (compatible.outputMap target _
+    (compatible.outputMap target
         (toView ((round K 1).append fun _ => protocol K 1 1) ⟨msg, ⟨r, tail⟩⟩)).f
-      ((x, (oracleMessages ((round K 1).append fun _ => protocol K 1 1) ⟨msg, ⟨r, tail⟩⟩))) =
+      ((x, (viewMessages ((round K 1).append fun _ => protocol K 1 1) ⟨msg, ⟨r, tail⟩⟩))) =
       fun _ => exportPoly r (x ()) msg := by
   funext u
-  change ((OracleVerifier.suffixRoute firstVerifier target _
+  change ((OracleVerifier.suffixRoute firstVerifier target
     (toView ((round K 1).append fun _ => protocol K 1 1) ⟨msg, ⟨r, tail⟩⟩)).f
-      ((x, (oracleMessages ((round K 1).append fun _ => protocol K 1 1) ⟨msg, ⟨r, tail⟩⟩)))
+      ((x, (viewMessages ((round K 1).append fun _ => protocol K 1 1) ⟨msg, ⟨r, tail⟩⟩)))
       ).1 u = _
   exact congrFun (congrArg Prod.fst
-    (suffixRoute_round events _ firstCheck exportOut target x msg r tail)) u
+    (suffixRoute_round _ firstCheck exportOut target x msg r tail)) u
 
 /-- The composite run of the whole prover: the two draws and the two events in protocol order,
 then the composite verdict. -/
@@ -299,9 +300,9 @@ theorem run_routed (target : K) (hidden : ℕ) (bump : K) (x : ∀ i, Spec.Oracl
       let fin ← eventE 3
       pure (⟨wholeTranscript bump r s, hidden + tag + fin, routedVerdict target bump x r s⟩ :
         Outcome oracleRoles (protocol K 1 2) (fun _ => ℕ)
-          (fun _ => Spec.StatementRound K 1 (Fin.last 1) ×
+          (Spec.StatementRound K 1 (Fin.last 1) ×
             ∀ i, Spec.OracleStatement K 1 1 i))) := by
-  refine (run_append_checkVerifier (s := protocol K 1 1) _ _ _ _ _ _ _ _ _).trans ?_
+  refine (run_append_checkVerifier (s := protocol K 1 1) _ _ _ _ _ _ _ _).trans ?_
   erw [run_wholeProver]
   erw [LawfulMonad.bind_assoc]
   refine bind_congr fun r => ?_
@@ -316,13 +317,11 @@ theorem run_routed (target : K) (hidden : ℕ) (bump : K) (x : ∀ i, Spec.Oracl
   split <;> rename_i hc
   · rw [routedVerdict, show checkVerdict firstCheck target (roundTranscript (affine 2 1) r) = none
       from hc]
-    erw [simulateQ_pure, LawfulMonad.pure_bind]
     rfl
   · rename_i mid
     rw [routedVerdict,
       show checkVerdict firstCheck target (roundTranscript (affine 2 1) r) = some mid from hc]
-    erw [decideWith_checkVerifier]
-    erw [simulateQ_pure, LawfulMonad.pure_bind]
+    erw [verifyWith_checkVerifier]
     erw [compatible_output]
     rfl
 

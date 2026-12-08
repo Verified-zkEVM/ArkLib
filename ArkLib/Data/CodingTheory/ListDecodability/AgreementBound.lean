@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2026 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Aristotle (Harmonic)
+Authors: Alexander Hicks, Ilia Vlasov
 -/
 module
 
@@ -16,6 +16,8 @@ distance `1 - s - η` of any word.
 This is the alphabet-agnostic core of `ReedSolomon.card_le_of_subset_closeCodewords`, and is what
 lets the Reed–Solomon list-decoding bound be transported to interleaved Reed–Solomon codes, whose
 alphabet is `Fin s → F`.
+
+Parts of this file were produced with Aristotle (Harmonic).
 -/
 
 @[expose] public section

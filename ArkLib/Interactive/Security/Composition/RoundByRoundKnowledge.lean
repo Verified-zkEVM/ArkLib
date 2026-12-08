@@ -32,8 +32,7 @@ its stage's error. The proofs glue the two knowledge state functions with
   verifier into acceptance of each stage, with the ambient state at the seam.
 * **Oracle verifiers.** There is no standalone oracle-verifier theorem.
   `OracleVerifier.validAcceptance_append` splits a composed acceptance into accepted prefix and
-  suffix decisions on the routed oracle data, with the prefix's final ambient state as the
-  suffix's initial one. A client combines it with the relation-level theorems.
+  suffix decisions on the routed oracle data. A client combines it with the relation-level theorems.
 -/
 
 @[expose] public section
@@ -44,7 +43,7 @@ namespace Interactive
 
 open Interaction
 
-open PFunctor FreeM Interaction.TwoParty.Lens OracleComp Oracle MeasureTheory
+open PFunctor FreeM Interaction.TwoParty.Lens OracleComp MeasureTheory
 open scoped ENNReal
 
 variable {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly0)
@@ -128,7 +127,7 @@ theorem BoundedAt.condition {F : KnowledgeStateFunction roles protocol StmtIn W 
     {draw : PrefixDraw roles ProbComp protocol} {ε : PrefixError roles protocol} {stmt : StmtIn}
     (h : F.BoundedAt draw ε stmt) : (F.condition gate hout).BoundedAt draw ε stmt := by
   intro a next pathPrefix ho history
-  refine le_trans (measure_mono ?_) (h a next pathPrefix ho history)
+  refine le_trans (prEvent_mono _ _ _ ?_) (h a next pathPrefix ho history)
   rintro x ⟨w, hbad, hgood⟩
   exact ⟨w, fun h' => hbad ⟨hgood.1, h'⟩, hgood.2⟩
 
@@ -367,20 +366,21 @@ variable {protocol₁ : OracleProtocol} {protocol₂ : Path protocol₁ → Orac
 
 /-- Round-by-round knowledge soundness composes for oracle protocols whose challenges read only
 the verifier's view. The prefix draw reads the view of each prefix, and the suffix draw is chosen
-from the shape path and the first stage's view (`combineViewPrefixDraw`). The errors, the state
+from the view transcript of the first stage (`combineViewPrefixDraw`). The errors, the state
 functions and the seam keep the full prefix, oracle messages included. -/
 theorem rbrKnowledgeSoundness_append_view
     {relMid : (tr₁ : OracleTranscript protocol₁) → (stmt : StmtIn) → Wmid stmt tr₁ → Prop}
     {draw₁ : PrefixDraw viewRoles ProbComp protocol₁}
-    {draw₂ : (path : Path protocol₁) → View protocol₁ path →
-      PrefixDraw viewRoles ProbComp (protocol₂ path)}
+    {draw₂ : (view₁ : ViewTranscript protocol₁) →
+      PrefixDraw viewRoles ProbComp (protocol₂ view₁.path)}
     {ε₁ : PrefixError oracleRoles protocol₁}
     {ε₂ : (tr₁ : OracleTranscript protocol₁) → PrefixError oracleRoles (protocol₂ tr₁.path)}
     (h₁ : rbrKnowledgeSoundness oracleRoles protocol₁ relIn validMid (PrefixDraw.ofView draw₁) ε₁)
     (h₂ : ∀ tr₁, rbrKnowledgeSoundness oracleRoles (protocol₂ tr₁.path)
       (relMid tr₁) (fun stmt tr₂ w => validOutput stmt
         (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂) w)
-      (PrefixDraw.ofView (draw₂ tr₁.path (toView protocol₁ tr₁))) (ε₂ tr₁))
+      (PrefixDraw.ofView (atView protocol₁
+        (F := fun path => PrefixDraw viewRoles ProbComp (protocol₂ path)) draw₂ tr₁)) (ε₂ tr₁))
     (glue : ∀ tr₁ stmt w, relMid tr₁ stmt w → validMid stmt tr₁ w) :
     rbrKnowledgeSoundness oracleRoles (protocol₁.append protocol₂) relIn validOutput
       (PrefixDraw.ofView (combineViewPrefixDraw protocol₁ protocol₂ draw₁ draw₂))
@@ -396,41 +396,36 @@ ambient state that `V₁`'s decision left, `V₂`'s decision accepts `mid` with 
 `outputLanguage`. -/
 theorem Verifier.validAcceptance_append {ι σ : Type} {StmtIn : Type}
     {ambient : OracleSpec ι} {protocol₁ : Protocol} {protocol₂ : Path protocol₁ → Protocol}
-    {StmtOut : Path protocol₁ → Type} {U : (path : Path protocol₁) → Path (protocol₂ path) → Type}
+    {StmtOut : Type} {U : Type}
     (V₁ : Verifier ambient protocol₁ StmtIn StmtOut)
-    (V₂ : (path : Path protocol₁) → Verifier ambient (protocol₂ path) (StmtOut path) (U path))
+    (V₂ : (path : Path protocol₁) → Verifier ambient (protocol₂ path) StmtOut U)
     (impl : QueryImpl ambient (StateT σ ProbComp)) (stmt : StmtIn)
     (tr₁ : Transcript protocol₁)
     (tr₂ : Transcript (protocol₂ tr₁.path))
-    (outputLanguage : Set (splitFamily U
-      (Generic.Transcript.path (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂))))
+    (outputLanguage : Set U)
     (h : (V₁.append V₂).validAcceptance impl stmt
       (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂) outputLanguage) :
     ∃ state mid between out final original,
       (some mid, between) ∈ support ((simulateQ impl
-        (V₁.decide stmt tr₁.path (toPlainView protocol₁ tr₁)).run).run state) ∧
+        (V₁.verify stmt tr₁).run).run state) ∧
       (some out, final) ∈ support ((simulateQ impl
-        ((V₂ tr₁.path).decide mid
-          tr₂.path (toPlainView _ tr₂)).run).run between) ∧
+        ((V₂ tr₁.path).verify mid
+          tr₂).run).run between) ∧
       HEq out original ∧ original ∈ outputLanguage := by
   obtain ⟨state, out, final, hr, ho⟩ := (Verifier.validAcceptance_iff_support ..).mp h
-  obtain ⟨mid, between, hp, hs⟩ := V₁.support_append V₂ impl stmt _ _ state final out hr
-  let pred := fun z : (ps : (path₁ : Path protocol₁) × Path (protocol₂ path₁)) ×
-      TranscriptAt plainRoles protocol₁ ps.1 × TranscriptAt plainRoles (protocol₂ ps.1) ps.2 =>
+  obtain ⟨mid, between, hp, hs⟩ := V₁.support_append V₂ impl stmt _ state final out hr
+  let pred := fun z : (tr₁ : Transcript protocol₁) × Transcript (protocol₂ tr₁.path) =>
     ∃ state mid between out final original,
       (some mid, between) ∈ support
-        ((simulateQ impl (V₁.decide stmt z.1.1 z.2.1).run).run state) ∧
+        ((simulateQ impl (V₁.verify stmt z.1).run).run state) ∧
       (some out, final) ∈ support
-        ((simulateQ impl ((V₂ z.1.1).decide mid z.1.2 z.2.2).run).run between) ∧
+        ((simulateQ impl ((V₂ z.1.path).verify mid z.2).run).run between) ∧
       HEq out original ∧ original ∈ outputLanguage
-  have hp' : pred ⟨_, PlainView.split protocol₁ protocol₂ _
-      (toPlainView _ (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂))⟩ :=
+  have hp' : pred (Generic.Transcript.split protocol₁ protocol₂
+      (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂)) :=
     ⟨state, mid, between, out, final, out, hp, hs, HEq.rfl, ho⟩
-  have he := TranscriptAt.split_pair plainRoles protocol₁ protocol₂ _
-    (toPlainView _ (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂))
-  dsimp only [toPlainView] at he
-  rw [Generic.Transcript.split_append] at he
-  exact (congrArg pred he).mp hp'
+  rw [Generic.Transcript.split_append] at hp'
+  exact hp'
 
 /-- `V₁.append V₂` is round-by-round knowledge sound when `V₁` and every `V₂` are, and every
 supported accepted result of `V₁`'s decision is the intermediate statement `mid stmt tr₁`. The
@@ -439,36 +434,36 @@ and its own output relation. -/
 theorem Verifier.rbrKnowledgeSoundness_append_prefix {ι σ : Type} [Nonempty σ] {StmtIn : Type}
     {ambient : OracleSpec ι}
     {protocol₁ : Protocol} {protocol₂ : Path protocol₁ → Protocol}
-    {StmtOut : Path protocol₁ → Type} {U : (path : Path protocol₁) → Path (protocol₂ path) → Type}
+    {StmtOut : Type} {U : Type}
     {WitIn : StmtIn → Type} {Wmid : StmtIn → Transcript protocol₁ → Type}
     {WitIn₂ : (tr₁ : Transcript protocol₁) →
-      StmtOut tr₁.path → Type}
+      StmtOut → Type}
     {W : StmtIn → Transcript (protocol₁.append protocol₂) → Type}
-    {W₂ : (tr₁ : Transcript protocol₁) → StmtOut tr₁.path →
+    {W₂ : (tr₁ : Transcript protocol₁) → StmtOut →
       Transcript (protocol₂ tr₁.path) → Type}
     (V₁ : Verifier ambient protocol₁ StmtIn StmtOut) (V₂ : (path : Path protocol₁)
-      → Verifier ambient (protocol₂ path) (StmtOut path) (U path))
+      → Verifier ambient (protocol₂ path) StmtOut U)
     (impl : QueryImpl ambient (StateT σ ProbComp))
     {relIn : (stmt : StmtIn) → WitIn stmt → Prop}
-    {relOut₁ : (stmt : StmtIn) → (tr : Transcript protocol₁) → StmtOut tr.path
+    {relOut₁ : (stmt : StmtIn) → (tr : Transcript protocol₁) → StmtOut
     → Wmid stmt tr → Prop}
-    {relMid : (tr₁ : Transcript protocol₁) → (t : StmtOut tr₁.path) → WitIn₂ tr₁ t →
+    {relMid : (tr₁ : Transcript protocol₁) → (t : StmtOut) → WitIn₂ tr₁ t →
       Prop}
-    {relOut₂ : (tr₁ : Transcript protocol₁) → (t : StmtOut tr₁.path) →
+    {relOut₂ : (tr₁ : Transcript protocol₁) → (t : StmtOut) →
       (tr₂ : Transcript (protocol₂ tr₁.path)) →
-      U tr₁.path tr₂.path → W₂ tr₁ t tr₂ → Prop}
+      U → W₂ tr₁ t tr₂ → Prop}
     {relOut : (stmt : StmtIn) → (tr : Transcript (protocol₁.append protocol₂)) →
-      splitFamily U tr.path → W stmt tr → Prop}
+      U → W stmt tr → Prop}
     {draw₁ : PrefixDraw plainRoles ProbComp protocol₁}
     {draw₂ : (tr₁ : Transcript protocol₁) →
       PrefixDraw plainRoles ProbComp (protocol₂ tr₁.path)}
     {ε₁ : PrefixError plainRoles protocol₁}
     {ε₂ : (tr₁ : Transcript protocol₁) →
       PrefixError plainRoles (protocol₂ tr₁.path)}
-    (mid : (stmt : StmtIn) → (tr₁ : Transcript protocol₁) → StmtOut tr₁.path)
+    (mid : (stmt : StmtIn) → (tr₁ : Transcript protocol₁) → StmtOut)
     (accepted : ∀ stmt tr state t final,
       (some t, final) ∈ support ((simulateQ impl
-        (V₁.decide stmt (Generic.Transcript.path tr) (toPlainView protocol₁ tr)).run).run state) →
+        (V₁.verify stmt tr).run).run state) →
       t = mid stmt tr)
     (midWitness : ∀ stmt tr₁, WitIn₂ tr₁ (mid stmt tr₁) → Wmid stmt tr₁)
     (outWitness : ∀ stmt tr₁ tr₂,
@@ -520,35 +515,34 @@ decision returns the intermediate statement `mid stmt tr₁` without effects. -/
 theorem Verifier.rbrKnowledgeSoundness_append_of_pure_prefix {ι σ : Type} [Nonempty σ]
     {StmtIn : Type} {ambient : OracleSpec ι}
     {protocol₁ : Protocol} {protocol₂ : Path protocol₁ → Protocol}
-    {StmtOut : Path protocol₁ → Type} {U : (path : Path protocol₁) → Path (protocol₂ path) → Type}
+    {StmtOut : Type} {U : Type}
     {WitIn : StmtIn → Type} {Wmid : StmtIn → Transcript protocol₁ → Type}
     {WitIn₂ : (tr₁ : Transcript protocol₁) →
-      StmtOut tr₁.path → Type}
+      StmtOut → Type}
     {W : StmtIn → Transcript (protocol₁.append protocol₂) → Type}
-    {W₂ : (tr₁ : Transcript protocol₁) → StmtOut tr₁.path →
+    {W₂ : (tr₁ : Transcript protocol₁) → StmtOut →
       Transcript (protocol₂ tr₁.path) → Type}
     (V₁ : Verifier ambient protocol₁ StmtIn StmtOut) (V₂ : (path : Path protocol₁)
-      → Verifier ambient (protocol₂ path) (StmtOut path) (U path))
+      → Verifier ambient (protocol₂ path) StmtOut U)
     (impl : QueryImpl ambient (StateT σ ProbComp))
     {relIn : (stmt : StmtIn) → WitIn stmt → Prop}
-    {relOut₁ : (stmt : StmtIn) → (tr : Transcript protocol₁) → StmtOut tr.path
+    {relOut₁ : (stmt : StmtIn) → (tr : Transcript protocol₁) → StmtOut
     → Wmid stmt tr → Prop}
-    {relMid : (tr₁ : Transcript protocol₁) → (t : StmtOut tr₁.path) → WitIn₂ tr₁ t →
+    {relMid : (tr₁ : Transcript protocol₁) → (t : StmtOut) → WitIn₂ tr₁ t →
       Prop}
-    {relOut₂ : (tr₁ : Transcript protocol₁) → (t : StmtOut tr₁.path) →
+    {relOut₂ : (tr₁ : Transcript protocol₁) → (t : StmtOut) →
       (tr₂ : Transcript (protocol₂ tr₁.path)) →
-      U tr₁.path tr₂.path → W₂ tr₁ t tr₂ → Prop}
+      U → W₂ tr₁ t tr₂ → Prop}
     {relOut : (stmt : StmtIn) → (tr : Transcript (protocol₁.append protocol₂)) →
-      splitFamily U tr.path → W stmt tr → Prop}
+      U → W stmt tr → Prop}
     {draw₁ : PrefixDraw plainRoles ProbComp protocol₁}
     {draw₂ : (tr₁ : Transcript protocol₁) →
       PrefixDraw plainRoles ProbComp (protocol₂ tr₁.path)}
     {ε₁ : PrefixError plainRoles protocol₁}
     {ε₂ : (tr₁ : Transcript protocol₁) →
       PrefixError plainRoles (protocol₂ tr₁.path)}
-    (mid : (stmt : StmtIn) → (tr₁ : Transcript protocol₁) → StmtOut tr₁.path)
-    (decision : ∀ stmt tr, V₁.decide stmt (Generic.Transcript.path tr)
-      (toPlainView protocol₁ tr) = pure (mid stmt tr))
+    (mid : (stmt : StmtIn) → (tr₁ : Transcript protocol₁) → StmtOut)
+    (decision : ∀ stmt tr, V₁.verify stmt tr = pure (mid stmt tr))
     (midWitness : ∀ stmt tr₁, WitIn₂ tr₁ (mid stmt tr₁) → Wmid stmt tr₁)
     (outWitness : ∀ stmt tr₁ tr₂,
       W stmt (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂) → W₂ tr₁ (mid stmt tr₁) tr₂)
@@ -578,35 +572,35 @@ node: the composite draw and error are `combineDraw` of the stage draws and erro
 theorem Verifier.rbrKnowledgeSoundness_append {ι σ : Type} [Nonempty σ] {StmtIn : Type}
     {ambient : OracleSpec ι}
     {protocol₁ : Protocol} {protocol₂ : Path protocol₁ → Protocol}
-    {StmtOut : Path protocol₁ → Type} {U : (path : Path protocol₁) → Path (protocol₂ path) → Type}
+    {StmtOut : Type} {U : Type}
     {WitIn : StmtIn → Type} {Wmid : StmtIn → Transcript protocol₁ → Type}
     {WitIn₂ : (tr₁ : Transcript protocol₁) →
-      StmtOut tr₁.path → Type}
+      StmtOut → Type}
     {W : StmtIn → Transcript (protocol₁.append protocol₂) → Type}
-    {W₂ : (tr₁ : Transcript protocol₁) → StmtOut tr₁.path →
+    {W₂ : (tr₁ : Transcript protocol₁) → StmtOut →
       Transcript (protocol₂ tr₁.path) → Type}
     (V₁ : Verifier ambient protocol₁ StmtIn StmtOut) (V₂ : (path : Path protocol₁)
-      → Verifier ambient (protocol₂ path) (StmtOut path) (U path))
+      → Verifier ambient (protocol₂ path) StmtOut U)
     (impl : QueryImpl ambient (StateT σ ProbComp))
     {relIn : (stmt : StmtIn) → WitIn stmt → Prop}
-    {relOut₁ : (stmt : StmtIn) → (tr : Transcript protocol₁) → StmtOut tr.path
+    {relOut₁ : (stmt : StmtIn) → (tr : Transcript protocol₁) → StmtOut
     → Wmid stmt tr → Prop}
-    {relMid : (tr₁ : Transcript protocol₁) → (t : StmtOut tr₁.path) → WitIn₂ tr₁ t →
+    {relMid : (tr₁ : Transcript protocol₁) → (t : StmtOut) → WitIn₂ tr₁ t →
       Prop}
-    {relOut₂ : (tr₁ : Transcript protocol₁) → (t : StmtOut tr₁.path) →
+    {relOut₂ : (tr₁ : Transcript protocol₁) → (t : StmtOut) →
       (tr₂ : Transcript (protocol₂ tr₁.path)) →
-      U tr₁.path tr₂.path → W₂ tr₁ t tr₂ → Prop}
+      U → W₂ tr₁ t tr₂ → Prop}
     {relOut : (stmt : StmtIn) → (tr : Transcript (protocol₁.append protocol₂)) →
-      splitFamily U tr.path → W stmt tr → Prop}
+      U → W stmt tr → Prop}
     {draw₁ : QueryImpl (challengeSpec plainRoles protocol₁) ProbComp}
     {draw₂ : (path : Path protocol₁) → QueryImpl (challengeSpec plainRoles (protocol₂ path))
       ProbComp}
     {ε₁ : ChallengeNode plainRoles protocol₁ → ℝ≥0∞}
     {ε₂ : (path : Path protocol₁) → ChallengeNode plainRoles (protocol₂ path) → ℝ≥0∞}
-    (mid : (stmt : StmtIn) → (tr₁ : Transcript protocol₁) → StmtOut tr₁.path)
+    (mid : (stmt : StmtIn) → (tr₁ : Transcript protocol₁) → StmtOut)
     (accepted : ∀ stmt tr state t final,
       (some t, final) ∈ support ((simulateQ impl
-        (V₁.decide stmt (Generic.Transcript.path tr) (toPlainView protocol₁ tr)).run).run state) →
+        (V₁.verify stmt tr).run).run state) →
       t = mid stmt tr)
     (midWitness : ∀ stmt tr₁, WitIn₂ tr₁ (mid stmt tr₁) → Wmid stmt tr₁)
     (outWitness : ∀ stmt tr₁ tr₂,
@@ -638,34 +632,33 @@ challenge node: the composite draw and error are `combineDraw` of the stage draw
 theorem Verifier.rbrKnowledgeSoundness_append_of_pure {ι σ : Type} [Nonempty σ] {StmtIn : Type}
     {ambient : OracleSpec ι}
     {protocol₁ : Protocol} {protocol₂ : Path protocol₁ → Protocol}
-    {StmtOut : Path protocol₁ → Type} {U : (path : Path protocol₁) → Path (protocol₂ path) → Type}
+    {StmtOut : Type} {U : Type}
     {WitIn : StmtIn → Type} {Wmid : StmtIn → Transcript protocol₁ → Type}
     {WitIn₂ : (tr₁ : Transcript protocol₁) →
-      StmtOut tr₁.path → Type}
+      StmtOut → Type}
     {W : StmtIn → Transcript (protocol₁.append protocol₂) → Type}
-    {W₂ : (tr₁ : Transcript protocol₁) → StmtOut tr₁.path →
+    {W₂ : (tr₁ : Transcript protocol₁) → StmtOut →
       Transcript (protocol₂ tr₁.path) → Type}
     (V₁ : Verifier ambient protocol₁ StmtIn StmtOut) (V₂ : (path : Path protocol₁)
-      → Verifier ambient (protocol₂ path) (StmtOut path) (U path))
+      → Verifier ambient (protocol₂ path) StmtOut U)
     (impl : QueryImpl ambient (StateT σ ProbComp))
     {relIn : (stmt : StmtIn) → WitIn stmt → Prop}
-    {relOut₁ : (stmt : StmtIn) → (tr : Transcript protocol₁) → StmtOut tr.path
+    {relOut₁ : (stmt : StmtIn) → (tr : Transcript protocol₁) → StmtOut
     → Wmid stmt tr → Prop}
-    {relMid : (tr₁ : Transcript protocol₁) → (t : StmtOut tr₁.path) → WitIn₂ tr₁ t →
+    {relMid : (tr₁ : Transcript protocol₁) → (t : StmtOut) → WitIn₂ tr₁ t →
       Prop}
-    {relOut₂ : (tr₁ : Transcript protocol₁) → (t : StmtOut tr₁.path) →
+    {relOut₂ : (tr₁ : Transcript protocol₁) → (t : StmtOut) →
       (tr₂ : Transcript (protocol₂ tr₁.path)) →
-      U tr₁.path tr₂.path → W₂ tr₁ t tr₂ → Prop}
+      U → W₂ tr₁ t tr₂ → Prop}
     {relOut : (stmt : StmtIn) → (tr : Transcript (protocol₁.append protocol₂)) →
-      splitFamily U tr.path → W stmt tr → Prop}
+      U → W stmt tr → Prop}
     {draw₁ : QueryImpl (challengeSpec plainRoles protocol₁) ProbComp}
     {draw₂ : (path : Path protocol₁) → QueryImpl (challengeSpec plainRoles (protocol₂ path))
       ProbComp}
     {ε₁ : ChallengeNode plainRoles protocol₁ → ℝ≥0∞}
     {ε₂ : (path : Path protocol₁) → ChallengeNode plainRoles (protocol₂ path) → ℝ≥0∞}
-    (mid : (stmt : StmtIn) → (tr₁ : Transcript protocol₁) → StmtOut tr₁.path)
-    (decision : ∀ stmt tr, V₁.decide stmt (Generic.Transcript.path tr)
-      (toPlainView protocol₁ tr) = pure (mid stmt tr))
+    (mid : (stmt : StmtIn) → (tr₁ : Transcript protocol₁) → StmtOut)
+    (decision : ∀ stmt tr, V₁.verify stmt tr = pure (mid stmt tr))
     (midWitness : ∀ stmt tr₁, WitIn₂ tr₁ (mid stmt tr₁) → Wmid stmt tr₁)
     (outWitness : ∀ stmt tr₁ tr₂,
       W stmt (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂) → W₂ tr₁ (mid stmt tr₁) tr₂)
@@ -693,58 +686,37 @@ theorem Verifier.rbrKnowledgeSoundness_append_of_pure {ι σ : Type} [Nonempty �
       V₁ V₂ impl mid decision midWitness outWitness h₁ h₂ glue hout)
 
 /-- Suppose `V₁.append V₂ compatible` accepts a transcript with an output in `outputLanguage`. Then
-`V₁`'s decision accepts the routed prefix data with some intermediate statement `mid`. From the
-ambient state that `V₁`'s decision left, `V₂`'s decision accepts `mid` and the routed suffix data
-with an output in `outputLanguage`. -/
-theorem OracleVerifier.validAcceptance_append {ι σ : Type} {StmtIn : Type}
-    {ambient : OracleSpec ι} {protocol₁ : OracleProtocol} {protocol₂ : Path protocol₁ →
-      OracleProtocol}
-    {StmtOut : Path protocol₁ → Type} {U : (path : Path protocol₁) → Path (protocol₂ path) → Type}
+`V₁`'s decision accepts the routed prefix data with some intermediate statement `mid`, and `V₂`'s
+decision accepts `mid` and the routed suffix data with an output in `outputLanguage`. -/
+theorem OracleVerifier.validAcceptance_append {StmtIn : Type}
+    {protocol₁ : OracleProtocol} {protocol₂ : Path protocol₁ → OracleProtocol}
+    {StmtOut : Type} {U : Type}
     {inputOracles : OracleBundle}
-    {middle : Path protocol₁ → OracleBundle}
-    {outputOracles : (path₁ : Path protocol₁) → Path (protocol₂ path₁) → OracleBundle}
-    (V₁ : OracleVerifier ambient protocol₁ StmtIn StmtOut inputOracles middle)
-    (V₂ : (path : Path protocol₁) → OracleVerifier ambient (protocol₂ path) (StmtOut path) (U path)
-      (middle path) (outputOracles path))
-    (compatible : V₁.OutputCompatibility V₂) (impl : QueryImpl ambient (StateT σ ProbComp))
+    {middle : OracleBundle}
+    {outputOracles : OracleBundle}
+    (V₁ : OracleVerifier protocol₁ StmtIn StmtOut inputOracles middle)
+    (V₂ : (path : Path protocol₁) → OracleVerifier (protocol₂ path) StmtOut U
+      middle outputOracles)
+    (compatible : V₁.OutputCompatibility V₂)
     (stmt : StmtIn × inputOracles.Data) (tr : OracleTranscript (protocol₁.append protocol₂))
-    (outputLanguage : Set (OracleVerifier.Output (splitFamily U) (OracleVerifier.splitOutputs
-      outputOracles)
-      tr.path))
-    (h : (V₁.append V₂ compatible).validAcceptance impl stmt tr outputLanguage) :
-    let path := tr.path
+    (outputLanguage : Set (OracleVerifier.Output U outputOracles))
+    (h : (V₁.append V₂ compatible).validAcceptance stmt tr outputLanguage) :
     let v := toView _ tr
-    let data := (stmt.2, oracleMessages _ tr)
-    ∃ state mid between out final,
-      (some mid, between) ∈ support ((simulateQ impl
-        (V₁.decideWith stmt.1 (Path.split protocol₁ protocol₂ path).1 (View.split protocol₁
-          protocol₂ path v).1
-          ((OracleVerifier.prefixRoute (inputOracles := inputOracles) path).f data))).run state) ∧
-      (some out, final) ∈ support ((simulateQ impl
-        ((V₂ (Path.split protocol₁ protocol₂ path).1).decideWith mid (Path.split protocol₁
-          protocol₂ path).2
-          (View.split protocol₁ protocol₂ path v).2
-          ((OracleVerifier.suffixRoute V₁ stmt.1 path v).f data))).run between) ∧
-      (out, ((V₂ (Path.split protocol₁ protocol₂ path).1).outputMap mid
-        (Path.split protocol₁ protocol₂ path).2
-        (View.split protocol₁ protocol₂ path v).2).f ((OracleVerifier.suffixRoute V₁ stmt.1 path
-          v).f data)) ∈ outputLanguage := by
-  obtain ⟨state, out, final, hr, ho⟩ := (OracleVerifier.validAcceptance_iff_support ..).mp h
-  obtain ⟨mid, between, hp, hs⟩ := V₁.support_append V₂ compatible impl stmt.1
-    tr.path (toView _ tr) ((stmt.2, oracleMessages _ tr))
-    state final out hr
-  have hp' : some mid ∈ support (V₁.decideWith stmt.1
-      (Path.split protocol₁ protocol₂ tr.path).1
-      (View.split protocol₁ protocol₂ _ (toView _ tr)).1
-      ((OracleVerifier.prefixRoute (inputOracles := inputOracles)
-        tr.path).f ((stmt.2, oracleMessages _ tr)))) := by
-    apply OracleComp.support_simulateQ_run'_subset impl _ state
-    rw [StateT.run'_eq, _root_.support_map]
-    exact ⟨(some mid, between), hp, rfl⟩
-  have he := compatible.agrees stmt.1 tr.path (toView _ tr)
-    ((stmt.2, oracleMessages _ tr)) mid hp'
-  change (out, (compatible.outputMap stmt.1 _ _).f _) ∈ outputLanguage at ho
+    let views := Generic.Transcript.split protocol₁ protocol₂ v
+    let data := (stmt.2, viewMessages _ tr)
+    ∃ mid out,
+      V₁.verifyWith stmt.1 views.1
+          ((OracleVerifier.prefixRoute (inputOracles := inputOracles) v).f data) = some mid ∧
+      (V₂ views.1.path).verifyWith mid views.2
+          ((OracleVerifier.suffixRoute V₁ stmt.1 v).f data) = some out ∧
+      (out, ((V₂ views.1.path).outputMap mid views.2).f
+        ((OracleVerifier.suffixRoute V₁ stmt.1 v).f data)) ∈ outputLanguage := by
+  obtain ⟨out, hr, ho⟩ := (OracleVerifier.validAcceptance_iff_verifyWith ..).mp h
+  rw [OracleVerifier.append_verifyWith] at hr
+  obtain ⟨mid, hp, hs⟩ := Option.bind_eq_some_iff.mp hr
+  have he := compatible.agrees stmt.1 (toView _ tr) ((stmt.2, viewMessages _ tr)) mid hp
+  change (out, (compatible.outputMap stmt.1 _).f _) ∈ outputLanguage at ho
   rw [he] at ho
-  exact ⟨state, mid, between, out, final, hp, hs, ho⟩
+  exact ⟨mid, out, hp, hs, ho⟩
 
 end Interactive

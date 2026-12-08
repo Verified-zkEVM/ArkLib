@@ -14,13 +14,13 @@ checking the messages in order, and keeps the input oracle as its output oracle.
 
 The polynomial fold is the interpreted fold of `Interpreted` at polynomial evaluation. Each name
 below abbreviates that instance, so the generic laws `Interpreted.simulate_decision`,
-`Interpreted.simulate_verifier` and `Interpreted.verifier_run` apply to it unchanged.
+`Interpreted.verifyWith_verifier` and `Interpreted.verifier_run` apply to it unchanged.
 -/
 
 @[expose] public section
 
 namespace Sumcheck
-open Polynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens Interactive.Oracle
+open Polynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens
   OracleComp OracleSpec
 
 variable {R : Type} [CommSemiring R] {deg : ℕ}
@@ -47,17 +47,15 @@ theorem foldVerdict_succ {State : ℕ → Type} {T : Type} (V : RoundChecks R St
 /-- The final decision queries every round through its own oracle message. -/
 abbrev foldDecision {State : ℕ → Type} {T : Type}
     (V : RoundChecks R State) (finish : State 0 → T) :
-    (k : ℕ) → State k → (p : Path (protocol R deg k)) → View (protocol R deg k) p →
-      OracleComp (oracleMessageSpec (protocol R deg k) p) (Option T) :=
+    (k : ℕ) → State k → (v : ViewTranscript (protocol R deg k)) →
+      OracleComp (oracleMessageSpec (protocol R deg k) v.path) (Option T) :=
   Interpreted.decision (evaluate := fun (q : R⦃≤ deg⦄[X]) r => q.val.eval r) V finish
 
 /-- A passive verifier that retains its input oracle and checks all messages at the end. -/
-abbrev foldVerifier (R : Type) [CommSemiring R] (deg : ℕ) {ι : Type} (ambient : OracleSpec ι)
-    (inputs : OracleBundle)
+abbrev foldVerifier (R : Type) [CommSemiring R] (deg : ℕ) (inputs : OracleBundle)
     {State : ℕ → Type} {T : Type} (V : RoundChecks R State) (finish : State 0 → T) (k : ℕ) :
-    OracleVerifier ambient (protocol R deg k) (State k) (fun _ => T) inputs
-      (fun _ => inputs) :=
+    OracleVerifier (protocol R deg k) (State k) T inputs inputs :=
   Interpreted.verifier (evaluate := fun (q : R⦃≤ deg⦄[X]) r => q.val.eval r)
-    ambient inputs V finish k
+    inputs V finish k
 
 end Sumcheck

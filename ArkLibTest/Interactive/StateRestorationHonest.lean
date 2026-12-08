@@ -39,17 +39,19 @@ private def world : StatefulOracle unifSpec emptySpec := .ofStateless ⟨fun q =
 private def prover : ProverStrategy (unifSpec + emptySpec) echo (fun _ => Bool) :=
   pure fun challenge => pure ⟨challenge, pure challenge⟩
 
-private def verifier : Readable.Verifier emptySpec echo Bool (fun _ => Bool) where
-  decide stmt tr := if tr.1 = tr.2.1 then pure stmt else failure
+private def verifier : Verifier emptySpec echo Bool Bool where
+  verify stmt tr :=
+    let readable := Readable.Transcript.ofTranscript tr
+    if readable.1 = readable.2.1 then pure stmt else failure
 
 /-- Replaying the messages before verification gives the same result as the interactive run. -/
 example :
     SROutcome.toOutcome <$> (world.prod (.cached _)).experiment
-      (srGame verifier.toVerifier
+      (srGame verifier
         (SRProver.ofProverStrategy (Out := fun _ _ => Bool) true prover)) =
       (Sigma.mk true) <$> (world.prod (.cached _)).experiment
-        (verifier.toVerifier.runWithCoins true prover) := by
-  have agreement := verifier.toVerifier.experiment_srGame_ofProverStrategy
+        (verifier.runWithCoins true prover) := by
+  have agreement := verifier.experiment_srGame_ofProverStrategy
     (Out := fun _ _ => Bool) world true prover
   exact agreement
 
@@ -62,7 +64,7 @@ private def cache : (keyedChallengeSpec Bool echo).QueryCache :=
 example :
     (simulateQ (keyedChallengeSpec Bool echo).randomOracle
       (complete true transcript.path)).run cache =
-      pure (toPlainView echo transcript, cache) := by
+      pure ((⟨transcript, rfl⟩ : TranscriptAt plainRoles echo transcript.path), cache) := by
   apply complete_cached
   intro entry h
   change entry ∈ [⟨root, true⟩] at h
@@ -79,12 +81,12 @@ private def dependentProver : ProverStrategy (unifSpec + emptySpec) echo payload
 payload with its completed view. -/
 example :
     SROutcome.toOutcome <$> (world.prod (.cached _)).experiment
-      (srGame verifier.toVerifier (SRProver.ofTranscriptProverStrategy true dependentProver)) =
-      (fun obs : Outcome plainRoles echo payload (fun _ => Bool) =>
-        ⟨true, obs.1, ⟨toPlainView echo obs.1, obs.2.1⟩, obs.2.2⟩) <$>
+      (srGame verifier (SRProver.ofTranscriptProverStrategy true dependentProver)) =
+      (fun obs : Outcome plainRoles echo payload Bool =>
+        ⟨true, obs.1, ⟨⟨obs.1, rfl⟩, obs.2.1⟩, obs.2.2⟩) <$>
         (world.prod (.cached _)).experiment
-          (verifier.toVerifier.runWithCoins true dependentProver) := by
-  have agreement := verifier.toVerifier.experiment_srGame_ofTranscriptProverStrategy
+          (verifier.runWithCoins true dependentProver) := by
+  have agreement := verifier.experiment_srGame_ofTranscriptProverStrategy
     world true dependentProver
   exact agreement
 
@@ -96,6 +98,6 @@ example : completeFromLog false transcript.path publicLog =
     some ⟨⟨false, true, ()⟩, rfl⟩ := rfl
 
 example : completeFromLog true transcript.path publicLog =
-    some (toPlainView echo transcript) := rfl
+    some ⟨transcript, rfl⟩ := rfl
 
 end Interactive.Tests.PlainSRHonest

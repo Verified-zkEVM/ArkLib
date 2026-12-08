@@ -182,7 +182,7 @@ mass only when a caller supplies the named fault value; otherwise the caller pro
 has full mass before decoding a terminal outcome.
 
 The interaction core keeps missing runtime mass separate from rejection: a core verdict is an
-`Option`, and `OracleVerifier.decideCatching` in `ArkLib/Interactive/Oracle/LoggedExecution.lean`
+`Option`, and `OracleVerifier.verifyCatching` in `ArkLib/Interactive/Oracle/LoggedExecution.lean`
 keeps the label of a handler failure. The deleted old layer decoded missing mass as a named fault
 through `Terminal.observe`; the [migration list](interaction-layer/migration-list.md) records its
 retirement.

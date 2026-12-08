@@ -28,7 +28,7 @@ The last sections check oracle bundles, routing, append and runs with all data i
 leaf types of oracle protocols.
 -/
 
-open PFunctor PFunctor.FreeM Interactive Interaction Interactive.Oracle OracleComp OracleSpec
+open PFunctor PFunctor.FreeM Interactive Interaction OracleComp OracleSpec
 open Interaction.TwoParty Interaction.TwoParty.Lens
 open scoped ENNReal
 
@@ -54,7 +54,6 @@ run_cmd checkMonomorphic [``Interactive.Protocol, ``Interactive.OracleProtocol,
     ``Interactive.viewRoles, ``Interactive.eraseOracle, ``Interactive.rolePoly0,
     ``OracleInterface, ``emptySpec0,
     ``Interactive.OracleBundle,
-    ``Interactive.Oracle.Relation, ``Interactive.Oracle.Relation,
     ``Interactive.OracleVerifier, ``Interactive.Verifier]
 
 /-- A constant without arguments takes no universe annotation. -/
@@ -164,35 +163,31 @@ structure CarrierAdversary : Type 1 where
 /-- Each carrier adversary chooses the unit statement and returns its claim as the outcome. -/
 noncomputable def carrierModel : AdversaryModel Unit Bool where
   Adv := CarrierAdversary
-  outcome a := MeasureTheory.Measure.dirac ((), a.claim a.state)
+  outcome a := @MeasureTheory.Measure.dirac _ ⊤ ((), a.claim a.state)
   mass_le_one _ := by simp
 
 /-- The model's adversary universe is `1`, which Lean reads from `Adv`. -/
 example : (carrierModel.Adv : Type 1) = CarrierAdversary := rfl
 
 /-- A relation whose language is empty. -/
-def emptyLanguage : Relation Unit where
-  Witness _ := PEmpty
-  rel _ _ := False
+def emptyLanguage : Set (Unit × PEmpty) := ∅
 
 /-- An output relation whose language is all of `Bool`. -/
-def anyBool : Relation Bool where
-  Witness _ := Unit
-  rel _ _ := True
+def anyBool : Set (Bool × Unit) := Set.univ
 
 /-- Soundness at the large model needs no universe annotation. Every outcome's mass is at most
 one. Soundness therefore holds with error one. -/
 example :
-    carrierModel.soundness emptyLanguage.language (anyBool.const Unit).language
-      (fun _ => ()) (fun b => some b)
+    carrierModel.soundness emptyLanguage.language anyBool.language
+      (fun b => some b)
       1 := by
   intro a
   exact (MeasureTheory.measure_mono (Set.subset_univ _)).trans (carrierModel.mass_le_one a)
 
 /-- The extraction interface of the large model has extractors in `Type 1`, with no annotation. -/
-noncomputable def carrierExtraction : ExtractionInterface carrierModel (fun _ => Unit) where
+noncomputable def carrierExtraction : ExtractionInterface carrierModel Unit where
   Ext := CarrierAdversary → Unit
-  experiment ext a := MeasureTheory.Measure.dirac ⟨(), a.claim a.state, some (ext a)⟩
+  experiment ext a := @MeasureTheory.Measure.dirac _ ⊤ ⟨(), a.claim a.state, some (ext a)⟩
   cost _ _ := 0
 
 example : (carrierExtraction.Ext : Type 1) = (CarrierAdversary → Unit) := rfl
@@ -215,10 +210,10 @@ example {P : PFunctor.{1, 0}} (roles : PFunctor.Lens P rolePoly0)
 
 /-- Soundness of a plain run interpreted in a monad `Type → Type 1` with no annotation. -/
 example {m : Type → Type 1} [Monad m] [EvalDistSemantics m] {ι StmtIn : Type}
-    {ambient : OracleSpec ι} {protocol : Protocol} {StmtOut : Path protocol → Type} (V : Verifier
+    {ambient : OracleSpec ι} {protocol : Protocol} {StmtOut : Type} (V : Verifier
       ambient protocol StmtIn StmtOut)
     (run : {α : Type} → OracleComp (ambient + challengeSpec plainRoles protocol) α → m α)
-    (inputLanguage : Set StmtIn) (outputLanguage : (path : Path protocol) → Set (StmtOut path))
+    (inputLanguage : Set StmtIn) (outputLanguage : Set StmtOut)
       (ε : ℝ≥0∞) : Prop :=
   V.soundnessUsing run inputLanguage outputLanguage ε
 
@@ -226,8 +221,8 @@ end LargeMonad
 
 /-! ### Oracle bundles at `Type` -/
 
-/-- An ambient oracle that a prover can query. -/
-abbrev smallAmbient : OracleSpec Unit := Unit →ₒ Bool
+/-- An oracle that a prover can query. -/
+abbrev proverOracle : OracleSpec Unit := Unit →ₒ Bool
 
 /-- A natural number answers the unit query with itself. -/
 @[reducible]
@@ -263,23 +258,20 @@ def smallOutputs : OracleBundle :=
   OracleBundle.ofIndexed (fun _ : Unit => Nat) fun _ => natInterface
 
 /-- An oracle verifier with all indices, data and statements in `Type`. -/
-def runnable : OracleVerifier smallAmbient oracleDone Unit (fun _ => Nat) bigInputs
-    (fun _ => smallOutputs) where
-  decide _ path _ := by
-    cases path
-    exact liftM ((smallAmbient + (pathBundle bigInputs oracleDone ⟨⟩).spec).query
-      (.inr (.inl ⟨true, ()⟩)))
-  outputMap _ _ _ := (OracleMap.reindex bigInputSlot (fun _ : Unit => true)).comp
+def runnable : OracleVerifier oracleDone Unit Nat bigInputs smallOutputs where
+  verify _ v := by
+    exact liftM ((pathBundle bigInputs oracleDone v.path).spec.query (.inl ⟨true, ()⟩))
+  outputMap _ _ := (OracleMap.reindex bigInputSlot (fun _ : Unit => true)).comp
     (OracleMap.fst _ _)
 
-/-- The ambient oracle answers `true`; the protocol has no challenges. -/
-def handler : QueryImpl (smallAmbient + challengeSpec oracleRoles oracleDone) Id where
+/-- The prover's oracle answers `true`; the protocol has no challenges. -/
+def handler : QueryImpl (proverOracle + challengeSpec oracleRoles oracleDone) Id where
   toFun
   | .inl _ => true
   | .inr c => c.val.elim
 
 /-- The prover of the protocol with no rounds. -/
-def idle : OracleProverStrategy smallAmbient oracleDone (fun _ => PUnit) := pure ⟨⟩
+def idle : OracleProverStrategy proverOracle oracleDone (fun _ => PUnit) := pure ⟨⟩
 
 /-- The run on input data that is `3` at every index. -/
 def observation := simulateQ handler (runnable.run () (fun _ => 3) idle)
@@ -316,13 +308,11 @@ def forwardQueries (path : Path oracleDone) :
   law _ _ := rfl
 
 /-- An oracle verifier with unit input queries and Boolean output queries, all at `Type`. -/
-def typeQueryVerifier : OracleVerifier smallAmbient oracleDone Unit (fun _ => Nat)
-    typeQueryInputs (fun _ => bigQueryOracles) where
-  decide _ path _ := by
-    cases path
-    exact liftM ((smallAmbient + (pathBundle typeQueryInputs oracleDone ⟨⟩).spec).query
-      (.inr (.inl ⟨(), ()⟩)))
-  outputMap _ path _ := forwardQueries path
+def typeQueryVerifier : OracleVerifier oracleDone Unit Nat
+    typeQueryInputs bigQueryOracles where
+  verify _ v := by
+    exact liftM ((pathBundle typeQueryInputs oracleDone v.path).spec.query (.inl ⟨(), ()⟩))
+  outputMap _ v := forwardQueries v.path
 
 /-- The run answers the unit input query from the data `5`, and the output oracle
 answers a Boolean query with the same value. -/
@@ -333,46 +323,41 @@ example :
 
 /-- A suffix with Boolean input queries and unit output queries.
 It adds the input oracle answer to its statement. -/
-def typeQuerySuffix : OracleVerifier smallAmbient oracleDone Nat (fun _ => Nat)
-    bigQueryOracles (fun _ => smallOutputs) where
-  decide n path _ := by
-    cases path
+def typeQuerySuffix : OracleVerifier oracleDone Nat Nat
+    bigQueryOracles smallOutputs where
+  verify n v := by
     exact (fun m => n + m) <$> liftM
-      ((smallAmbient + (pathBundle bigQueryOracles oracleDone ⟨⟩).spec).query
-        (.inr (.inl ⟨(), true⟩)))
-  outputMap _ path _ :=
+      ((pathBundle bigQueryOracles oracleDone v.path).spec.query (.inl ⟨(), true⟩))
+  outputMap _ v :=
     { f := fun x _ => x.1 ()
       impl := ⟨fun _ =>
-        (OracleMap.fst bigQueryOracles (oracleMessageBundle oracleDone path)).impl ⟨(), true⟩⟩
+        (OracleMap.fst bigQueryOracles (oracleMessageBundle oracleDone v.path)).impl ⟨(), true⟩⟩
       law := fun _ _ => rfl }
 
 /-- The composite output map ignores the intermediate statement. Any certificate holds. -/
 def typeQueryCompatible :
     OracleVerifier.OutputCompatibility typeQueryVerifier (fun _ => typeQuerySuffix) where
-  outputMap stmt path v :=
-    (typeQuerySuffix.outputMap 0 (Path.split oracleDone (fun _ => oracleDone) path).2
-      (View.split oracleDone (fun _ => oracleDone) path v).2).comp
-      (OracleVerifier.suffixRoute typeQueryVerifier stmt path v)
-  agrees _ _ _ _ _ _ := rfl
+  outputMap stmt v :=
+    (typeQuerySuffix.outputMap 0
+      (Generic.Transcript.split oracleDone (fun _ => oracleDone) v).2).comp
+      (OracleVerifier.suffixRoute typeQueryVerifier stmt v)
+  agrees _ _ _ _ _ := rfl
 
 /-- Oracle append with unit input, Boolean middle and unit output query types. -/
 def typeQueryAppend := typeQueryVerifier.append (fun _ => typeQuerySuffix) typeQueryCompatible
 
 /-- The oracle routing lemma with distinct query carriers at stage boundaries. -/
-theorem typeQueryAppend_decideWith (stmt : Unit)
-    (path : Path (oracleDone.append (fun _ => oracleDone)))
-    (v : View (oracleDone.append (fun _ => oracleDone)) path)
-    (data : (pathBundle typeQueryInputs (oracleDone.append (fun _ => oracleDone)) path).Data) :
-    typeQueryAppend.decideWith stmt path v data =
-      typeQueryVerifier.decideWith stmt (Path.split oracleDone (fun _ => oracleDone) path).1
-          (View.split oracleDone (fun _ => oracleDone) path v).1
-          ((OracleVerifier.prefixRoute (inputOracles := typeQueryInputs) path).f data) >>= fun
-        | none => pure none
-        | some mid => typeQuerySuffix.decideWith mid
-            (Path.split oracleDone (fun _ => oracleDone) path).2
-            (View.split oracleDone (fun _ => oracleDone) path v).2
-            ((OracleVerifier.suffixRoute typeQueryVerifier stmt path v).f data) :=
-  OracleVerifier.append_decideWith _ _ _ _ _ _ _
+theorem typeQueryAppend_verifyWith (stmt : Unit)
+    (v : ViewTranscript (oracleDone.append (fun _ => oracleDone)))
+    (data : (pathBundle typeQueryInputs (oracleDone.append (fun _ => oracleDone)) v.path).Data) :
+    typeQueryAppend.verifyWith stmt v data =
+      (typeQueryVerifier.verifyWith stmt
+          (Generic.Transcript.split oracleDone (fun _ => oracleDone) v).1
+          ((OracleVerifier.prefixRoute (inputOracles := typeQueryInputs) v).f data)).bind
+        fun mid => typeQuerySuffix.verifyWith mid
+            (Generic.Transcript.split oracleDone (fun _ => oracleDone) v).2
+            ((OracleVerifier.suffixRoute typeQueryVerifier stmt v).f data) :=
+  OracleVerifier.append_verifyWith _ _ _ _ _ _
 
 /-! ### Leaf types of oracle protocols -/
 

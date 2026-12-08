@@ -10,7 +10,7 @@ import ArkLib.Interactive.Legacy.RoundSpec
 
 namespace Interactive.Tests.RoundSpec
 
-open Interaction PFunctor FreeM OracleSpec OracleComp Oracle
+open Interaction PFunctor FreeM OracleSpec OracleComp
 open scoped ENNReal
 
 private abbrev rounds : Interactive.RoundSpec 2 where
@@ -93,22 +93,18 @@ example : Legacy.protocol (legacySpec 5) = (Legacy.toRoundSpec 2 true (legacySpe
     (by intro i; fin_cases i <;> rfl)
     (by intro _; simp [legacySpec])
 
-private def input : Relation Unit where
-  Witness _ := Unit
-  rel _ _ := False
+private def input : Set (Unit × Unit) := ∅
 
-private def output (_ : Path rounds.protocol) : Relation (Fin 4) where
-  Witness _ := Unit
-  rel t _ := t = 0
+private def output : Set (Fin 4 × Unit) := {x | x.1 = 0}
 
 -- The verifier returns the second challenge. A false statement succeeds exactly when that
 -- challenge is zero.
-private def verifier : Verifier []ₒ rounds.protocol Unit (fun _ => Fin 4) where
-  decide _ _ view := pure view.1.2.2.2.1
+private def verifier : Verifier []ₒ rounds.protocol Unit (Fin 4) where
+  verify _ tr := pure tr.2.2.2.1
 
 private def state (world : StatefulOracle unifSpec []ₒ) :
     StateFunction plainRoles rounds.protocol Unit input.language
-      (fun stmt tr => verifier.validAcceptance world.impl stmt tr (output tr.path).language) where
+      (fun stmt tr => verifier.validAcceptance world.impl stmt tr output.language) where
   toFun {_} pathPrefix history _ := match pathPrefix, history with
     | .down _ (.down _ (.down _ (.down _ _))), hist => hist.2.2.2.1.1 = (0 : Fin 4)
     | _, _ => False
@@ -135,13 +131,14 @@ private def state (world : StatefulOracle unifSpec []ₒ) :
             rcases hist with ⟨⟨m, hm⟩, ⟨x, hx⟩, ⟨m', hm'⟩, ⟨y, hy⟩, ⟨⟩⟩
             subst_vars
             rintro accept
-            obtain ⟨s, t, final, ht, _, hz⟩ := (verifier.validAcceptance_iff_support ..).mp accept
+            obtain ⟨s, t, final, ht, hmem⟩ := (verifier.validAcceptance_iff_support ..).mp accept
+            obtain ⟨_, (hz : t = 0)⟩ := (Set.mem_language_iff _ _).mp hmem
             change (some t, final) ∈ support (pure (some (show Fin 4 from y), s) : ProbComp _) at ht
             rw [support_pure, Set.mem_singleton_iff] at ht
             exact h ((Option.some.inj (congrArg Prod.fst ht)).symm.trans hz)
 
 private theorem rbr (world : StatefulOracle unifSpec []ₒ) [Nonempty world.State] :
-    verifier.rbrSoundness world.impl input.language (Relation.Family.language output)
+    verifier.rbrSoundness world.impl input.language output.language
       (challengeQueryImpl plainRoles rounds.protocol)
       (fun _ => 1 / 4) := by
   refine ⟨state world, ?_⟩
@@ -151,8 +148,7 @@ private theorem rbr (world : StatefulOracle unifSpec []ₒ) [Nonempty world.Stat
   | down _ pathPrefix =>
     cases pathPrefix with
     | root =>
-      change 𝒟[id <$> ($ᵗ Fin 4 : ProbComp (Fin 4))]
-        (Set.ofPred fun _ : Fin 4 => ¬ False ∧ False) ≤ _
+      change Pr{let _ ← id <$> ($ᵗ Fin 4 : ProbComp (Fin 4))}[¬ False ∧ False] ≤ _
       simp
     | down _ pathPrefix =>
       cases pathPrefix with
@@ -160,15 +156,15 @@ private theorem rbr (world : StatefulOracle unifSpec []ₒ) [Nonempty world.Stat
       | down _ pathPrefix =>
         cases pathPrefix with
         | root =>
-          change 𝒟[id <$> ($ᵗ Fin 4 : ProbComp (Fin 4))] _ ≤ _
+          change Pr{let x ← id <$> ($ᵗ Fin 4 : ProbComp (Fin 4))}[_] ≤ _
           rw [LawfulFunctor.id_map]
           calc
-            _ ≤ 𝒟[($ᵗ Fin 4 : ProbComp (Fin 4))] {0} := by
-              apply MeasureTheory.measure_mono
+            _ ≤ Pr{let x ← ($ᵗ Fin 4 : ProbComp (Fin 4))}[x = 0] := by
+              apply prEvent_mono
               rintro x ⟨_, hx⟩
               exact hx
             _ = _ := by
-              rw [SampleableType.evalDist_uniformSample_singleton, Fintype.card_fin, one_div]
+              rw [SampleableType.prEvent_uniformSample_eq_singleton, Fintype.card_fin, one_div]
               rfl
         | down _ pathPrefix => cases pathPrefix
 
@@ -176,7 +172,7 @@ private theorem rbr (world : StatefulOracle unifSpec []ₒ) [Nonempty world.Stat
 -- most three quarters.
 example (world : StatefulOracle unifSpec []ₒ) :
     verifier.srSoundness world (fun _ => True) input.language
-      (Relation.Family.language output) 1 (3 / 4) := by
+      output.language 1 (3 / 4) := by
   let : Nonempty world.State := ⟨Classical.choose (OracleComp.support_nonempty world.init)⟩
   convert Verifier.srSoundness_of_rbrSoundness_rounds_uniform (rounds := rounds)
     (world := world) (counts := fun _ => True) (Q := 1) (rbr world)

@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2024-2026 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Ilia Vlasov, Aristotle (Harmonic)
+Authors: Ilia Vlasov
 -/
 module
 
@@ -32,6 +32,7 @@ maps to it.
 - `log_right_inverse`: `log` is a right inverse.
 - `log_left_inverse`: `log` is a left inverse.
 
+Parts of this file were produced with Aristotle (Harmonic).
 -/
 
 @[expose] public section

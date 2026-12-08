@@ -30,7 +30,7 @@ The proof runs through three correspondences.
   `decodeTranscript` (`oracleDecode_eq_decodeTranscript`).
 * **Decision.** On every completed run, the decision of the compatibility `verifier` and the
   decision of the embedded legacy verifier, read on the Sumcheck tree (`legacyVerifier`), are the
-  same program before any query is answered (`decide_eq_legacy`). Both run the legacy decision
+  same program before any query is answered (`verify_eq_legacy`). Both run the legacy decision
   fold, and `route` sends each legacy message query to the node that the embedding's routing
   `queryMsg` selects on the legacy oracle tree (`route_heq_queryMsg`). Hence the two verifiers make
   the same queries in the same order, and their logged runs are equal (`runWithLog_eq_legacy`).
@@ -41,11 +41,11 @@ The main results are:
 
 * `run_eq_legacy`: the reindexed and finalized run of `verifier` is the reindexed and finalized
   run of the embedded legacy verifier against the same prover. It covers every prover whose
-  output is a final statement, its oracle data and a witness of some type `WitOut`. It assumes
-  inhabited ambient response types, which the embedding requires. The result keeps the decoded
-  transcript, the prover's output and the accepted statement separately.
-* `run_legacyProver`: for the embedded legacy honest prover `legacyProver`, with `Unit` witnesses
-  and inhabited ambient response types, that program is the legacy run `OracleReduction.run`.
+  output is a final statement, its oracle data and a witness of some type `WitOut`, whatever
+  oracles the prover queries. The result keeps the decoded transcript, the prover's output and
+  the accepted statement separately.
+* `run_legacyProver`: for the embedded legacy honest prover `legacyProver`, with `Unit` witnesses,
+  that program is the legacy run `OracleReduction.run`.
   The premise is that the legacy honest prover's challenge slots are `pure`, which
   `legacyProver_pureChallengeSlots` proves, so the exchange of challenge sampling and the
   prover's challenge step holds as program equality.
@@ -54,15 +54,16 @@ The main results are:
   the classical model from the embedded legacy verifier to the compatibility `verifier`. The
   transfers themselves are in `LegacyCompleteness`, `LegacySoundness`, `Knowledge` and
   `RoundByRound`.
-* `decide_ambient_trace`: once the input and path oracles are answered from the run's data, both
-  decisions are `pure` of the legacy verdict in every lawful monad, so they make no ambient query.
+* `verifyWith_legacyVerifier`: once the input and path oracles are answered from the run's data,
+  the decision of the embedded legacy verifier returns the legacy verdict, as the decision of
+  `verifier` does (`verifyWith_verifier`).
 -/
 
 @[expose] public section
 
 namespace Sumcheck
 open scoped ENNReal NNReal
-open Polynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens Interactive.Oracle
+open Polynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens
   OracleComp OracleSpec ProtocolSpec Interactive.Legacy
 
 /-! ## Tree and transcript correspondence -/
@@ -158,30 +159,6 @@ theorem oracleDecode_eq_decodeTranscript : ∀ (n : ℕ) (tr : OracleTranscript 
 
 end Tree
 
-/-! ## The decision in any lawful monad -/
-
-section DecideM
-variable {R : Type} [CommSemiring R] [DecidableEq R] [SampleableType R] {deg n : ℕ}
-  {d : ℕ} (D : Fin d ↪ R) {ι : Type} {ambient : OracleSpec ι}
-
-omit [SampleableType R] in
-/-- On any completed run, the decision returns the legacy verdict of the decoded transcript, for
-ambient queries answered in any lawful monad. -/
-theorem simulateQ_decide_monad {m : Type → Type} [Monad m] [LawfulMonad m]
-    (amb : QueryImpl ambient m) (stmt : Spec.StatementRound R n 0)
-    (data : ∀ i, Spec.OracleStatement R n deg i) (tr : OracleTranscript (protocol R deg n)) :
-    simulateQ (QueryImpl.addLift amb ((pathBundle (Spec.polynomialFamily R n deg)
-        (protocol R deg n)
-        tr.path).answer (data, oracleMessages _ tr)))
-      ((verifier R deg n D ambient).decide stmt _ (toView _ tr)).run =
-      (pure (legacyVerdict R deg n D ambient stmt (decodeTranscript n tr)) : m _) := by
-  rw [verifier_decide]
-  refine (simulateQ_decisionLift_monad amb tr.path data (oracleMessages _ tr) _).trans ?_
-  rw [viewChallenges_toView]
-  congr 1
-  exact QueryImpl.simulateQ_simulateQ_eq_of_apply (simulateQ_route n tr) _
-
-end DecideM
 /-! ## Routing correspondence -/
 
 section Routing
@@ -286,153 +263,152 @@ end Simulate
 
 section LegacyVerifier
 variable (R : Type) [CommSemiring R] [DecidableEq R] [SampleableType R] (deg n : ℕ)
-  {d : ℕ} (D : Fin d ↪ R) {ι : Type} (ambient : OracleSpec ι)
+  {d : ℕ} (D : Fin d ↪ R)
 
-/-- The target of the decision's queries on a path of an oracle tree: the ambient oracle, the
-input polynomial and the path's oracles. -/
+/-- The target of the decision's queries on a path of an oracle tree: the input polynomial and
+the path's oracles. -/
 private abbrev decisionSpec (x : Σ s : OracleProtocol, Path s) :=
-  ambient + (pathBundle (Spec.polynomialFamily R n deg) x.1 x.2).spec
+  (pathBundle (Spec.polynomialFamily R n deg) x.1 x.2).spec
 
 /-- Lift path-oracle queries into the decision's query interface, on any oracle tree: the shared
 `Interactive.pathLift` at the polynomial input family, packaged over a sigma so that the
 transport proof below can move along the tree. -/
 private def pathLift (x : Σ s : OracleProtocol, Path s) :
-    QueryImpl (oracleMessageSpec x.1 x.2) (OracleComp (decisionSpec R deg n ambient x)) :=
-  Interactive.pathLift ambient (Spec.polynomialFamily R n deg) x.2
+    QueryImpl (oracleMessageSpec x.1 x.2) (OracleComp (decisionSpec R deg n x)) :=
+  Interactive.pathLift (Spec.polynomialFamily R n deg) x.2
 
-variable {R deg n ambient}
+variable {R deg n}
 
 omit [DecidableEq R] [SampleableType R] in
 /-- The embedding's routing of a legacy message query, lifted into the decision's interface, is a
 query of the path oracles lifted by `pathLift`. -/
 private theorem decisionImpl_message (p : Path (oracleProtocol (Spec.pSpec R deg n)))
     (q : [(Spec.pSpec R deg n).Message]ₒ.Domain) :
-    decisionImpl (oSpec := ambient) (OStmtIn := Spec.OracleStatement R n deg) p (.inr (.inr q)) =
-      simulateQ (pathLift R deg n ambient ⟨_, p⟩)
+    decisionImpl (OStmtIn := Spec.OracleStatement R n deg) p (.inr (.inr q)) =
+      simulateQ (pathLift R deg n ⟨_, p⟩)
         (queryMsg (pSpec := Spec.pSpec R deg n) 0 _ _ p q.1 (Nat.zero_le _) q.2) := by
-  change simulateQ _ (simulateQ _ _) = _
-  refine QueryImpl.simulateQ_simulateQ_eq_of_apply (fun t => ?_) _
-  simp [pathLift, Interactive.pathLift]
+  change simulateQ _ _ = _
+  refine congrArg (fun impl => simulateQ impl _) (QueryImpl.ext fun t => ?_)
   rfl
 
-variable (R deg n ambient) [∀ t, Inhabited (ambient.Range t)]
+variable (R deg n)
 
 /-- The embedding of the legacy Sumcheck oracle verifier, read on the interaction-layer Sumcheck
 tree. -/
-noncomputable def legacyVerifier : OracleVerifier ambient (protocol R deg n)
-    (Spec.StatementRound R n 0) (fun _ => Spec.StatementRound R n (Fin.last n))
-    (Spec.polynomialFamily R n deg) (fun _ => Spec.polynomialFamily R n deg) :=
-  (protocol_eq R deg n).symm ▸ embedOracleVerifier (Spec.oracleVerifier R deg D n ambient)
+noncomputable def legacyVerifier : OracleVerifier (protocol R deg n)
+    (Spec.StatementRound R n 0) (Spec.StatementRound R n (Fin.last n))
+    (Spec.polynomialFamily R n deg) (Spec.polynomialFamily R n deg) :=
+  (protocol_eq R deg n).symm ▸ embedOracleVerifier (Spec.oracleVerifier R deg D n emptySpec0)
 
-variable {R deg n D ambient}
+variable {R deg n D}
 
 omit [SampleableType R] in
 /-- On corresponding transcripts, the decision of the compatibility `verifier` and the decision of
 the embedded legacy verifier are the same program before any query is answered: both run the legacy
 decision fold on the same challenges, and each message query goes to the same oracle node. -/
-theorem decide_heq_embed (stmt : Spec.StatementRound R n 0)
+theorem verify_heq_embed (stmt : Spec.StatementRound R n 0)
     (tr : OracleTranscript (protocol R deg n))
     (tr' : OracleTranscript (oracleProtocol (Spec.pSpec R deg n))) (htr : HEq tr tr') :
-    HEq ((verifier R deg n D ambient).decide stmt _ (toView _ tr))
-      ((embedOracleVerifier (Spec.oracleVerifier R deg D n ambient)).decide stmt _
+    HEq ((verifier R deg n D).verify stmt (toView _ tr))
+      ((embedOracleVerifier (Spec.oracleVerifier R deg D n emptySpec0)).verify stmt
         (toView _ tr')) := by
-  have hp : HEq tr.path tr'.path := by
+  have hp : HEq (toView _ tr).path (toView _ tr').path := by
     have key : ∀ (s s' : OracleProtocol) (_ : s = s') (t : OracleTranscript s)
         (t' : OracleTranscript s'), HEq t t' →
-          HEq t.path t'.path := by
+          HEq (toView s t).path (toView s' t').path := by
       intro s s' e t t' h; subst e; cases h; rfl
     exact key _ _ (protocol_eq R deg n) tr tr' htr
-  have hx : (⟨protocol R deg n, tr.path⟩ : Σ s : OracleProtocol,
-      Path s) = ⟨_, tr'.path⟩ := Sigma.ext (protocol_eq R deg n) hp
-  have hch : viewChallenges (toView _ tr) = Legacy.viewChallenges (toView _ tr').val := by
+  have hx : (⟨protocol R deg n, (toView _ tr).path⟩ : Σ s : OracleProtocol,
+      Path s) = ⟨_, (toView _ tr').path⟩ := Sigma.ext (protocol_eq R deg n) hp
+  have hch : viewChallenges (toView _ tr) = Legacy.viewChallenges (toView _ tr') := by
     rw [viewChallenges_toView, Legacy.viewChallenges_toView,
       oracleDecode_eq_decodeTranscript n tr tr' htr]
-  change HEq (simulateQ (decisionLift R deg n ambient _) (simulateQ (route R deg n _)
-      (legacyProgram R deg n D ambient stmt (viewChallenges (toView _ tr)))))
-    (simulateQ (decisionImpl _) (OracleComp.liftComp (legacyProgram R deg n D ambient stmt
-      (Legacy.viewChallenges (toView _ tr').val)) _))
+  change HEq (simulateQ (decisionLift R deg n _) (simulateQ (route R deg n _)
+      (legacyProgram R deg n D stmt (viewChallenges (toView _ tr)))))
+    (simulateQ (decisionImpl _) (OracleComp.liftComp (legacyProgram R deg n D stmt
+      (Legacy.viewChallenges (toView _ tr'))) _))
   rw [hch, OracleComp.liftComp_def, ← QueryImpl.simulateQ_compose,
     ← QueryImpl.simulateQ_compose]
-  refine simulateQ_heq_of_apply (decisionSpec R deg n ambient) hx _ _ (fun ⟨i, q⟩ => ?_) _
+  refine simulateQ_heq_of_apply (decisionSpec R deg n) hx _ _ (fun ⟨i, q⟩ => ?_) _
   rw [QueryImpl.apply_compose, QueryImpl.apply_compose]
-  change _ ≍ simulateQ (decisionImpl _) (liftM ((ambient + ([Spec.OracleStatement R n deg]ₒ +
+  change _ ≍ simulateQ (decisionImpl _) (liftM ((emptySpec0 + ([Spec.OracleStatement R n deg]ₒ +
     [(Spec.pSpec R deg n).Message]ₒ)).query (.inr (.inr ⟨i, q⟩))))
   rw [simulateQ_spec_query]
   refine HEq.trans ?_ (heq_of_eq (decisionImpl_message _ ⟨i, q⟩).symm)
   exact simulateQ_heq_of_heq (fun x => oracleMessageSpec x.1 x.2)
-    (decisionSpec R deg n ambient) (pathLift R deg n ambient) hx
+    (decisionSpec R deg n) (pathLift R deg n) hx
     (route_heq_queryMsg n _ _ hp i q)
 
 omit [SampleableType R] in
 /-- **Decision correspondence.** On every completed run, the decision of the compatibility
 `verifier` is the decision of the embedded legacy verifier read on the Sumcheck tree, as a program
 before any query is answered. -/
-theorem decide_eq_legacy (stmt : Spec.StatementRound R n 0)
+theorem verify_eq_legacy (stmt : Spec.StatementRound R n 0)
     (tr : OracleTranscript (protocol R deg n)) :
-    (verifier R deg n D ambient).decide stmt _ (toView _ tr) =
-      (legacyVerifier R deg n D ambient).decide stmt _ (toView _ tr) := by
+    (verifier R deg n D).verify stmt (toView _ tr) =
+      (legacyVerifier R deg n D).verify stmt (toView _ tr) := by
   have htr : HEq tr (cast (congrArg (OracleTranscript) (protocol_eq R deg n)) tr) :=
     (cast_heq _ _).symm
-  have hcast := OracleVerifier.cast_const
+  have hcast := OracleVerifier.cast_eq_eqRec
     (StmtOut := Spec.StatementRound R n (Fin.last n)) (outputOracles := family
       (Spec.OracleStatement R n deg))
     (inputOracles := family (Spec.OracleStatement R n deg)) (protocol_eq R deg n).symm
-    (embedOracleVerifier (Spec.oracleVerifier R deg D n ambient))
-  have hc := OracleVerifier.decide_cast
-    (StmtOut := fun _ => Spec.StatementRound R n (Fin.last n))
+    (embedOracleVerifier (Spec.oracleVerifier R deg D n emptySpec0))
+  have hc := OracleVerifier.verify_cast
+    (StmtOut := Spec.StatementRound R n (Fin.last n))
     (inputOracles := family (Spec.OracleStatement R n deg))
-    (outputOracles := fun _ => family (Spec.OracleStatement R n deg))
-    (protocol_eq R deg n).symm (embedOracleVerifier (Spec.oracleVerifier R deg D n ambient))
+    (outputOracles := family (Spec.OracleStatement R n deg))
+    (protocol_eq R deg n).symm (embedOracleVerifier (Spec.oracleVerifier R deg D n emptySpec0))
     stmt tr _ htr
   rw [hcast] at hc
-  have hc' : HEq ((legacyVerifier R deg n D ambient).decide stmt _ (toView _ tr))
-      ((embedOracleVerifier (Spec.oracleVerifier R deg D n ambient)).decide stmt _
+  have hc' : HEq ((legacyVerifier R deg n D).verify stmt (toView _ tr))
+      ((embedOracleVerifier (Spec.oracleVerifier R deg D n emptySpec0)).verify stmt
         (toView _ (cast (congrArg (OracleTranscript) (protocol_eq R deg n)) tr))) := by
     dsimp only [legacyVerifier]
     convert hc using 1
-  exact eq_of_heq ((decide_heq_embed stmt tr _ htr).trans hc'.symm)
+  exact eq_of_heq ((verify_heq_embed stmt tr _ htr).trans hc'.symm)
 
 omit [SampleableType R] in
 /-- On every completed run, the compatibility `verifier` and the embedded legacy verifier keep the
 same output data: the input polynomial. -/
 theorem outputMap_eq_legacy (stmt : Spec.StatementRound R n 0)
     (data : ∀ i, Spec.OracleStatement R n deg i) (tr : OracleTranscript (protocol R deg n)) :
-    ((verifier R deg n D ambient).outputMap stmt _ (toView _ tr)).f
-        (data, oracleMessages _ tr) =
-      ((legacyVerifier R deg n D ambient).outputMap stmt _ (toView _ tr)).f
-        (data, oracleMessages _ tr) := by
+    ((verifier R deg n D).outputMap stmt (toView _ tr)).f
+        (data, viewMessages _ tr) =
+      ((legacyVerifier R deg n D).outputMap stmt (toView _ tr)).f
+        (data, viewMessages _ tr) := by
   have htr : HEq tr (cast (congrArg (OracleTranscript) (protocol_eq R deg n)) tr) :=
     (cast_heq _ _).symm
-  have hcast := OracleVerifier.cast_const
+  have hcast := OracleVerifier.cast_eq_eqRec
     (StmtOut := Spec.StatementRound R n (Fin.last n)) (outputOracles := family
       (Spec.OracleStatement R n deg))
     (inputOracles := family (Spec.OracleStatement R n deg)) (protocol_eq R deg n).symm
-    (embedOracleVerifier (Spec.oracleVerifier R deg D n ambient))
+    (embedOracleVerifier (Spec.oracleVerifier R deg D n emptySpec0))
   have hc := OracleVerifier.outputMap_cast
-    (StmtOut := fun _ => Spec.StatementRound R n (Fin.last n))
+    (StmtOut := Spec.StatementRound R n (Fin.last n))
     (inputOracles := family (Spec.OracleStatement R n deg))
-    (outputOracles := fun _ => family (Spec.OracleStatement R n deg))
-    (protocol_eq R deg n).symm (embedOracleVerifier (Spec.oracleVerifier R deg D n ambient))
+    (outputOracles := family (Spec.OracleStatement R n deg))
+    (protocol_eq R deg n).symm (embedOracleVerifier (Spec.oracleVerifier R deg D n emptySpec0))
     stmt data tr _ htr
   rw [hcast] at hc
-  have hc' : ((legacyVerifier R deg n D ambient).outputMap stmt _ (toView _ tr)).f
-      (data, oracleMessages _ tr) =
-      ((embedOracleVerifier (Spec.oracleVerifier R deg D n ambient)).outputMap stmt _
+  have hc' : ((legacyVerifier R deg n D).outputMap stmt (toView _ tr)).f
+      (data, viewMessages _ tr) =
+      ((embedOracleVerifier (Spec.oracleVerifier R deg D n emptySpec0)).outputMap stmt
         (toView _ (cast (congrArg (OracleTranscript) (protocol_eq R deg n)) tr))).f
-        (data, oracleMessages _ _) := by
+        (data, viewMessages _ _) := by
     simpa only [legacyVerifier, Spec.polynomialFamily, family, inferInstance, eqRec_eq_cast]
-      using eq_of_heq hc
-  exact (embedOracleVerifier_outputMap_f (Spec.oracleVerifier R deg D n ambient)
+      using hc
+  exact (embedOracleVerifier_outputMap_f (Spec.oracleVerifier R deg D n emptySpec0)
     stmt data _).symm.trans hc'.symm
 
-variable (R deg n D ambient)
+variable (R deg n D)
 
 omit [SampleableType R] in
 /-- **Agreement.** The compatibility `verifier` agrees with the embedded legacy verifier, so every
 security notion of the classical model transfers between them. -/
 theorem verifier_agrees :
-    OracleVerifier.Agrees (verifier R deg n D ambient) (legacyVerifier R deg n D ambient) :=
-  OracleVerifier.Agrees.of_decide_eq decide_eq_legacy outputMap_eq_legacy
+    OracleVerifier.Agrees (verifier R deg n D) (legacyVerifier R deg n D) :=
+  OracleVerifier.Agrees.of_verify_eq verify_eq_legacy outputMap_eq_legacy
 
 omit [SampleableType R] in
 /-- **Query trace.** For every prover, the logged run of the compatibility `verifier` is the logged
@@ -442,10 +418,10 @@ order. -/
 theorem runWithLog_eq_legacy (stmt : Spec.StatementRound R n 0)
     (data : ∀ i, Spec.OracleStatement R n deg i)
     {Out : OracleTranscript (protocol R deg n) → Type}
-    (p : OracleProverStrategy (unifSpec + ambient) (protocol R deg n) Out) :
-    (verifier R deg n D ambient).runWithLog stmt data p =
-      (legacyVerifier R deg n D ambient).runWithLog stmt data p :=
-  OracleVerifier.runWithLog_eq_of_decide_eq decide_eq_legacy outputMap_eq_legacy stmt data p
+    (p : OracleProverStrategy unifSpec (protocol R deg n) Out) :
+    (verifier R deg n D).runWithLog stmt data p =
+      (legacyVerifier R deg n D).runWithLog stmt data p :=
+  OracleVerifier.runWithLog_eq_of_verify_eq verify_eq_legacy outputMap_eq_legacy stmt data p
 
 end LegacyVerifier
 
@@ -502,13 +478,11 @@ theorem challengeQueryImpl_eq_legacy (n : ℕ) :
   OracleVerifier.queryImpl_eq_cast _ _ _ fun c c' _ =>
     (challengeQueryImpl_heq R deg n c).trans (legacyChallengeImpl_heq R deg n c').symm
 
-/-- Transporting a joint oracle with a separate challenge handler transports only that handler. -/
-theorem statefulOracle_prod_cast {ι : Type} {ambient : OracleSpec ι}
-    {s s' : OracleProtocol} (e : s' = s) (world : StatefulOracle unifSpec ambient)
+/-- Transporting a stateless challenge oracle transports its handler. -/
+theorem statefulOracle_ofStateless_cast {s s' : OracleProtocol} (e : s' = s)
     (draw : QueryImpl (challengeSpec oracleRoles s') ProbComp) :
-    (e ▸ world.prod (.ofStateless draw) :
-        StatefulOracle unifSpec (ambient + challengeSpec oracleRoles s)) =
-      world.prod (.ofStateless (e ▸ draw)) := by
+    (e ▸ StatefulOracle.ofStateless draw : StatefulOracle unifSpec (challengeSpec oracleRoles s)) =
+      .ofStateless (e ▸ draw) := by
   subst e
   rfl
 
@@ -518,13 +492,14 @@ end ChallengeImpl
 
 section Run
 variable (R : Type) [CommSemiring R] [DecidableEq R] [SampleableType R] (deg n : ℕ)
-  {d : ℕ} (D : Fin d ↪ R) {ι : Type} (ambient : OracleSpec ι) [∀ t, Inhabited (ambient.Range t)]
+  {d : ℕ} (D : Fin d ↪ R) {ι : Type} (spec : OracleSpec ι)
 
-/-- The legacy challenge oracle answering the challenge nodes of the Sumcheck tree. -/
+/-- The legacy challenge oracle answering the challenge nodes of the Sumcheck tree. The queries
+of `spec`, the prover's oracles, pass through unchanged. -/
 noncomputable def challengeReindex :
-    QueryImpl (ambient + challengeSpec oracleRoles (protocol R deg n))
-    (OracleComp (ambient + [(Spec.pSpec R deg n).Challenge]ₒ)) :=
-  (protocol_eq R deg n).symm ▸ oracleChallengeReindex ambient (Spec.pSpec R deg n)
+    QueryImpl (spec + challengeSpec oracleRoles (protocol R deg n))
+    (OracleComp (spec + [(Spec.pSpec R deg n).Challenge]ₒ)) :=
+  (protocol_eq R deg n).symm ▸ oracleChallengeReindex spec (Spec.pSpec R deg n)
 
 variable {R deg n}
 
@@ -533,7 +508,7 @@ def finalize {WitOut : Type}
     (r : Outcome oracleRoles (protocol R deg n)
       (fun _ => (Spec.StatementRound R n (Fin.last n) × (∀ i, Spec.OracleStatement R n deg i)) ×
         WitOut)
-      (fun _ => Spec.StatementRound R n (Fin.last n) × (∀ i, Spec.OracleStatement R n deg i))) :
+      (Spec.StatementRound R n (Fin.last n) × (∀ i, Spec.OracleStatement R n deg i))) :
     LegacyResult (Spec.pSpec R deg n)
       (Spec.StatementRound R n (Fin.last n) × (∀ i, Spec.OracleStatement R n deg i)) WitOut :=
   r.2.2.map fun t => ((decodeTranscript n r.1, r.2.1), t)
@@ -544,32 +519,32 @@ omit [SampleableType R] in
 /-- **Program equality.** The run of the compatibility `verifier`, with challenges reindexed to
 the legacy challenge oracle and read as a legacy result, is the same program as the run of the
 embedded legacy verifier against the same prover. The theorem covers every prover whose output is
-a final statement, its oracle data and a witness of type `WitOut`. It assumes inhabited ambient
-response types. The program includes every ambient query of the prover and of the decision. -/
+a final statement, its oracle data and a witness of type `WitOut`. The program includes every
+query of the prover to `spec`. -/
 theorem run_eq_legacy {WitOut : Type} (stmt : Spec.StatementRound R n 0)
     (oStmt : ∀ i, Spec.OracleStatement R n deg i)
-    (p : OracleProverStrategy ambient (protocol R deg n) (fun _ =>
+    (p : OracleProverStrategy spec (protocol R deg n) (fun _ =>
       (Spec.StatementRound R n (Fin.last n) × (∀ i, Spec.OracleStatement R n deg i)) × WitOut)) :
-    simulateQ (challengeReindex R deg n ambient)
-        (finalize <$> (verifier R deg n D ambient).run stmt oStmt p) =
-      simulateQ (oracleChallengeReindex ambient (Spec.pSpec R deg n))
-        (oracleFinalize <$> (embedOracleVerifier (Spec.oracleVerifier R deg D n ambient)).run
+    simulateQ (challengeReindex R deg n spec)
+        (finalize <$> (verifier R deg n D).run stmt oStmt p) =
+      simulateQ (oracleChallengeReindex spec (Spec.pSpec R deg n))
+        (oracleFinalize <$> (embedOracleVerifier (Spec.oracleVerifier R deg D n emptySpec0)).run
           stmt oStmt ((protocol_eq R deg n) ▸ p)) := by
-  rw [(verifier_agrees R deg n D ambient).run_eq]
-  have hcast := OracleVerifier.cast_const
+  rw [(verifier_agrees R deg n D).run_eq]
+  have hcast := OracleVerifier.cast_eq_eqRec
     (StmtOut := Spec.StatementRound R n (Fin.last n)) (outputOracles := family
       (Spec.OracleStatement R n deg))
     (inputOracles := family (Spec.OracleStatement R n deg)) (protocol_eq R deg n).symm
-    (embedOracleVerifier (Spec.oracleVerifier R deg D n ambient))
+    (embedOracleVerifier (Spec.oracleVerifier R deg D n emptySpec0))
   simpa only [legacyVerifier, challengeReindex, hcast, Spec.polynomialFamily, family, inferInstance,
     eqRec_eq_cast] using
-    (OracleVerifier.run_cast (StmtOut := fun _ => Spec.StatementRound R n (Fin.last n))
+    (OracleVerifier.run_cast (StmtOut := Spec.StatementRound R n (Fin.last n))
       (inputOracles := family (Spec.OracleStatement R n deg))
-      (outputOracles := fun _ => family (Spec.OracleStatement R n deg))
-      (protocol_eq R deg n).symm (embedOracleVerifier (Spec.oracleVerifier R deg D n ambient))
-      (oracleChallengeReindex ambient (Spec.pSpec R deg n)) finalize oracleFinalize
+      (outputOracles := family (Spec.OracleStatement R n deg))
+      (protocol_eq R deg n).symm (embedOracleVerifier (Spec.oracleVerifier R deg D n emptySpec0))
+      (oracleChallengeReindex spec (Spec.pSpec R deg n)) finalize oracleFinalize
       (fun tr out v => by
-        simp only [finalize, oracleFinalize, cast_eq]
+        simp only [finalize, oracleFinalize]
         rw [← oracleDecode_eq_decodeTranscript n _ tr (eqRec_heq _ _)]) stmt oStmt p)
 
 end Run
@@ -604,20 +579,21 @@ end Slots
 
 section LegacyProver
 variable (R : Type) [CommSemiring R] [DecidableEq R] [SampleableType R] (deg n : ℕ)
-  {d : ℕ} (D : Fin d ↪ R) {ι : Type} (ambient : OracleSpec ι)
+  {d : ℕ} (D : Fin d ↪ R)
 
-/-- The legacy honest Sumcheck prover, embedded and read on the interaction-layer tree. -/
+/-- The legacy honest Sumcheck prover over the empty shared-oracle spec `[]ₒ`, embedded and read
+on the interaction-layer tree. -/
 noncomputable def legacyProver
     (stmt : Spec.StatementRound R n 0 × ∀ i, Spec.OracleStatement R n deg i)
-    (wit : Unit) : OracleProverStrategy ambient (protocol R deg n)
+    (wit : Unit) : OracleProverStrategy emptySpec0 (protocol R deg n)
       (fun _ => (Spec.StatementRound R n (Fin.last n) × (∀ i, Spec.OracleStatement R n deg i)) ×
         Unit) :=
   (protocol_eq R deg n).symm ▸
-    embedOracleProver (Spec.oracleReduction R deg D n ambient).prover stmt.1 stmt.2 wit
+    embedOracleProver (Spec.oracleReduction R deg D n emptySpec0).prover stmt.1 stmt.2 wit
 
 end LegacyProver
 
-/-! ## The honest legacy run and the ambient trace of the decision -/
+/-! ## The honest legacy run and the value of the embedded decision -/
 
 section Honest
 
@@ -627,50 +603,42 @@ private theorem eqRec_eqRec_symm {α : Sort*} {F : α → Sort*} {a b : α} (e :
   subst e; rfl
 
 variable (R : Type) [CommSemiring R] [DecidableEq R] [SampleableType R] (deg n : ℕ)
-  {d : ℕ} (D : Fin d ↪ R) {ι : Type} (ambient : OracleSpec ι) [∀ t, Inhabited (ambient.Range t)]
+  {d : ℕ} (D : Fin d ↪ R)
 
 omit [SampleableType R] in
-/-- **Honest run.** Against the embedded legacy honest prover `legacyProver`, with inhabited
-ambient response types, the reindexed and finalized run of the compatibility `verifier` is the
-legacy run of `Spec.oracleReduction`, as a program. The proof uses that the legacy honest
+/-- **Honest run.** Against the embedded legacy honest prover `legacyProver`, the reindexed and
+finalized run of the compatibility `verifier` is the legacy run of `Spec.oracleReduction`, as a
+program. The proof uses that the legacy honest
 prover's challenge slots are `pure` (`legacyProver_pureChallengeSlots`). -/
 theorem run_legacyProver (stmt : Spec.StatementRound R n 0)
     (oStmt : ∀ i, Spec.OracleStatement R n deg i) :
-    simulateQ (challengeReindex R deg n ambient)
-        (finalize <$> (verifier R deg n D ambient).run stmt oStmt
-          (legacyProver R deg n D ambient (stmt, oStmt) ())) =
-      ((Spec.oracleReduction R deg D n ambient).run stmt oStmt ()).run := by
+    simulateQ (challengeReindex R deg n emptySpec0)
+        (finalize <$> (verifier R deg n D).run stmt oStmt
+          (legacyProver R deg n D (stmt, oStmt) ())) =
+      ((Spec.oracleReduction R deg D n emptySpec0).run stmt oStmt ()).run := by
   rw [run_eq_legacy]
   simp only [legacyProver]
-  have h := eqRec_eqRec_symm (F := fun s => OracleProverStrategy ambient s (fun _ =>
+  have h := eqRec_eqRec_symm (F := fun s => OracleProverStrategy emptySpec0 s (fun _ =>
       (Spec.StatementRound R n (Fin.last n) × (∀ i, Spec.OracleStatement R n deg i)) × Unit))
     (protocol_eq R deg n)
-    (embedOracleProver (Spec.oracleReduction R deg D n ambient).prover stmt oStmt ())
+    (embedOracleProver (Spec.oracleReduction R deg D n emptySpec0).prover stmt oStmt ())
   rw [h]
   exact simulateQ_oracleFinalize_run _
-    (legacyProver_pureChallengeSlots R deg D n ambient) stmt oStmt ()
+    (legacyProver_pureChallengeSlots R deg D n emptySpec0) stmt oStmt ()
 
 omit [SampleableType R] in
-/-- **Ambient trace of the decision.** Answer the input and path oracles from the run's data, and
-the ambient oracle by any implementation in any lawful monad. Then the decisions of the Sumcheck
-verifier and of the embedded legacy verifier are both `pure` of the legacy verdict, so neither
-reaches the ambient oracle: a monad that logs ambient queries records none. The queries to the
-message oracles, which the decisions do make, are compared by `runWithLog_eq_legacy`. -/
-theorem decide_ambient_trace {m : Type → Type} [Monad m] [LawfulMonad m]
-    (amb : QueryImpl ambient m) (stmt : Spec.StatementRound R n 0)
+/-- **Value of the embedded decision.** Answer the input and path oracles from the run's data.
+Then the decision of the embedded legacy verifier, read on the Sumcheck tree, returns the legacy
+verdict of the decoded transcript, as the decision of `verifier` does (`verifyWith_verifier`). The
+queries to the message oracles, which the decisions do make, are compared by
+`runWithLog_eq_legacy`. -/
+theorem verifyWith_legacyVerifier (stmt : Spec.StatementRound R n 0)
     (data : ∀ i, Spec.OracleStatement R n deg i) (tr : OracleTranscript (protocol R deg n)) :
-    simulateQ (QueryImpl.addLift amb ((pathBundle (Spec.polynomialFamily R n deg)
-        (protocol R deg n)
-        tr.path).answer (data, oracleMessages _ tr)))
-      ((verifier R deg n D ambient).decide stmt _ (toView _ tr)).run =
-      (pure (legacyVerdict R deg n D ambient stmt (decodeTranscript n tr)) : m _) ∧
-    simulateQ (QueryImpl.addLift amb ((pathBundle (Spec.polynomialFamily R n deg)
-        (protocol R deg n)
-        tr.path).answer (data, oracleMessages _ tr)))
-      ((legacyVerifier R deg n D ambient).decide stmt _ (toView _ tr)).run =
-      (pure (legacyVerdict R deg n D ambient stmt (decodeTranscript n tr)) : m _) :=
-  ⟨simulateQ_decide_monad D amb stmt data tr, by
-    rw [← decide_eq_legacy]; exact simulateQ_decide_monad D amb stmt data tr⟩
+    (legacyVerifier R deg n D).verifyWith stmt (toView _ tr) (data, viewMessages _ tr) =
+      legacyVerdict R deg n D stmt (decodeTranscript n tr) := by
+  unfold OracleVerifier.verifyWith
+  rw [← verify_eq_legacy]
+  exact verifyWith_verifier D stmt data tr
 
 end Honest
 section SimpleCompatibility
@@ -695,13 +663,13 @@ theorem simpleLegacyTranscript_challenge (p : R⦃≤ deg⦄[X]) (r : R) :
     simpleLegacyTranscript R deg p r 1 = r := rfl
 
 /-- Run the actual legacy prover with its challenge query answered by the chosen challenge. -/
-theorem simpleLegacyProver_run {ι : Type} (ambient : OracleSpec ι)
+theorem simpleLegacyProver_run {ι : Type} (oSpec : OracleSpec ι)
     (p : R⦃≤ deg⦄[X]) (target r : R) :
-    simulateQ (OracleInterface.simOracle ambient
+    simulateQ (OracleInterface.simOracle oSpec
       (T := (Spec.SingleRound.pSpec R deg).Challenge) (simpleLegacyTranscript R deg p r).challenges)
-      ((Spec.SingleRound.Simple.prover R deg ambient).run (target, fun _ => p) ()) =
+      ((Spec.SingleRound.Simple.prover R deg oSpec).run (target, fun _ => p) ()) =
       pure (simpleLegacyTranscript R deg p r, ((p.val.eval r, r), fun _ : Unit => p), ()) := by
-  have hfirst : (Spec.SingleRound.Simple.prover R deg ambient).runToRound (1 : Fin 3)
+  have hfirst : (Spec.SingleRound.Simple.prover R deg oSpec).runToRound (1 : Fin 3)
       (target, fun _ => p) () =
       pure (ProtocolSpec.Transcript.concat (m := (0 : Fin 2))
         (pSpec := Spec.SingleRound.pSpec R deg) p (fun i => Fin.elim0 i), p) := by
@@ -710,9 +678,9 @@ theorem simpleLegacyProver_run {ι : Type} (ambient : OracleSpec ι)
     simp [Spec.SingleRound.Simple.prover]
     rfl
   have hsecond : simulateQ
-      (OracleInterface.simOracle ambient (T := (Spec.SingleRound.pSpec R deg).Challenge)
+      (OracleInterface.simOracle oSpec (T := (Spec.SingleRound.pSpec R deg).Challenge)
         (simpleLegacyTranscript R deg p r).challenges)
-      ((Spec.SingleRound.Simple.prover R deg ambient).runToRound (2 : Fin 3)
+      ((Spec.SingleRound.Simple.prover R deg oSpec).runToRound (2 : Fin 3)
         (target, fun _ => p) ()) =
       pure (ProtocolSpec.Transcript.concat (m := (1 : Fin 2)) r
         (ProtocolSpec.Transcript.concat (m := (0 : Fin 2))
@@ -726,7 +694,7 @@ theorem simpleLegacyProver_run {ι : Type} (ambient : OracleSpec ι)
     erw [simulateQ_query]
     rfl
   simp only [Prover.run, simulateQ_bind]
-  change (simulateQ _ ((Spec.SingleRound.Simple.prover R deg ambient).runToRound
+  change (simulateQ _ ((Spec.SingleRound.Simple.prover R deg oSpec).runToRound
     (2 : Fin 3) (target, fun _ => p) ()) >>= _) = _
   rw [hsecond]
   have ht : ProtocolSpec.Transcript.concat (m := (1 : Fin 2)) r
@@ -741,14 +709,14 @@ theorem simpleLegacyProver_run {ι : Type} (ambient : OracleSpec ι)
 /-- The Simple legacy verifier has the same scalar verdict as the arbitrary-message run in the
 interaction layer, including rejection and retention of the original input polynomial. -/
 theorem simpleLegacyVerifier_correspondence [DecidableEq R]
-    {ι : Type} (ambient : OracleSpec ι) {m : ℕ} (D : Fin m ↪ R)
+    {ι : Type} (oSpec : OracleSpec ι) {m : ℕ} (D : Fin m ↪ R)
     (p q : R⦃≤ deg⦄[X]) (target r : R) :
     (Option.map Prod.fst) <$>
-      ((Spec.SingleRound.Simple.oracleVerifier R deg D ambient).toVerifier.verify
+      ((Spec.SingleRound.Simple.oracleVerifier R deg D oSpec).toVerifier.verify
         (target, fun _ => p) (simpleLegacyTranscript R deg q r)).run =
       (fun result => result.2.2.map
         (fun out => (out.1.target, out.1.challenges ⟨0, by decide⟩))) <$>
-        indexedExecute (Finset.univ.map D).toList.get ambient (QueryImpl.id' ambient) (pure r)
+        indexedExecute (Finset.univ.map D).toList.get oSpec (QueryImpl.id' oSpec) (pure r)
           (fun _ => univariateData p) q target := by
   rw [Spec.SingleRound.Simple.oracleVerifier_eq_verifier, indexedExecuteAt_list_eq]
   by_cases h : (∑ x, q.val.eval (D x)) = target <;>

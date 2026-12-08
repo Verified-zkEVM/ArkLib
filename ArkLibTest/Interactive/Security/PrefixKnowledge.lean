@@ -71,15 +71,17 @@ theorem zero_error : rbrKnowledgeSoundness plainRoles twoBits
   cases pathPrefix with
   | root =>
     cases history
-    change 𝒟[($ᵗ Bool : ProbComp Bool)] {x | ∃ _ : Unit, ¬ False ∧ False} ≤ 0
+    rw [prefixSampleAt]
+    change Pr{let x ← ($ᵗ Bool : ProbComp Bool)}[∃ _ : Unit, ¬ False ∧ False] ≤ 0
     simp
   | down _ tail =>
     cases tail with
     | root =>
       rcases history with ⟨⟨first, rfl⟩, history⟩
       cases history
-      change 𝒟[(pure (!first) : ProbComp Bool)] {x | ∃ _ : Unit, ¬ False ∧ x = first} ≤ 0
-      cases first <;> simp [evalDist_pure]
+      rw [prefixSampleAt]
+      change Pr{let x ← (pure (!first) : ProbComp Bool)}[∃ _ : Unit, ¬ False ∧ x = first] ≤ 0
+      cases first <;> simp
     | down _ tail => cases tail
 
 /-- A one-challenge protocol used on either side of the seam. -/
@@ -141,8 +143,7 @@ abbrev challengeBit : OracleProtocol := .liftBind (.challenge Bool) fun _ => .pu
 /-- The view combinator chooses the suffix draw from the first-stage view, so the suffix
 challenge is drawn the same way after either first-stage oracle bit. -/
 theorem combineView_oracleBit_eq (d₁ : PrefixDraw viewRoles ProbComp oracleBit)
-    (d₂ : (path : Path oracleBit) → View oracleBit path → PrefixDraw viewRoles ProbComp
-      challengeBit) :
+    (d₂ : (view : ViewTranscript oracleBit) → PrefixDraw viewRoles ProbComp challengeBit) :
     PrefixDraw.ofView (combineViewPrefixDraw oracleBit (fun _ => challengeBit) d₁ d₂)
         (.down ⟨⟩ (.root _)) rfl ⟨⟨true, rfl⟩, ⟨⟩⟩ =
       PrefixDraw.ofView (combineViewPrefixDraw oracleBit (fun _ => challengeBit) d₁ d₂)

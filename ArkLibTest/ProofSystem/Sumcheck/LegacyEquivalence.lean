@@ -12,13 +12,13 @@ import Mathlib.Data.ZMod.Basic
 
 The embedded legacy single-round prover generates the expected transcript and output; against a
 prover whose first round fails, the embedded legacy verifier draws every challenge and rejects, and
-both decisions reject without an ambient query; with zero rounds the embedded legacy verifier
-accepts the input claim at once.
+both decisions return `none` on the transcript of that run; with zero rounds the embedded legacy
+verifier accepts the input claim at once.
 -/
 
 namespace Sumcheck.LegacyEquivalenceTest
 
-open Polynomial PFunctor Interactive Interaction Interaction.TwoParty.Lens Interactive.Oracle
+open Polynomial PFunctor Interactive Interaction Interaction.TwoParty.Lens
   OracleComp OracleSpec ProtocolSpec Interactive.Legacy
 
 /-! ## The embedded legacy prover generates the transcript -/
@@ -30,8 +30,8 @@ noncomputable section
 /-- The degree-one message `X`. -/
 def polynomial : (ZMod 17)⦃≤ 1⦄[X] := ⟨X, Polynomial.mem_degreeLE.mpr Polynomial.degree_X_le⟩
 
-/-- An oracle-capable ambient context, unused by the prover. -/
-abbrev ambient : OracleSpec Unit := Unit →ₒ Unit
+/-- A shared oracle that the legacy prover may query. This prover never queries it. -/
+abbrev shared : OracleSpec Unit := Unit →ₒ Unit
 
 local instance : ∀ i, OracleInterface ((Spec.SingleRound.pSpec (ZMod 17) 1).Challenge i) :=
   ProtocolSpec.challengeOracleInterface
@@ -39,11 +39,11 @@ local instance : ∀ i, OracleInterface ((Spec.SingleRound.pSpec (ZMod 17) 1).Ch
 /-- The legacy single-round prover, with its challenge answered by `r`, sends `p`, receives `r`
 and outputs the target `p(r)` with history `r` and the unchanged oracle statement. -/
 theorem legacy_prover_run (p : (ZMod 17)⦃≤ 1⦄[X]) (target r : ZMod 17) :
-    simulateQ (OracleInterface.simOracle ambient
+    simulateQ (OracleInterface.simOracle shared
       (T := (Spec.SingleRound.pSpec (ZMod 17) 1).Challenge) (roundFullTranscript p r).challenges)
-      ((Spec.SingleRound.Simple.prover (ZMod 17) 1 ambient).run (target, fun _ => p) ()) =
+      ((Spec.SingleRound.Simple.prover (ZMod 17) 1 shared).run (target, fun _ => p) ()) =
       pure (roundFullTranscript p r, ((p.val.eval r, r), fun _ : Unit => p), ()) := by
-  have hfirst : (Spec.SingleRound.Simple.prover (ZMod 17) 1 ambient).runToRound (1 : Fin 3)
+  have hfirst : (Spec.SingleRound.Simple.prover (ZMod 17) 1 shared).runToRound (1 : Fin 3)
       (target, fun _ => p) () =
       pure (ProtocolSpec.Transcript.concat (m := (0 : Fin 2))
         (pSpec := Spec.SingleRound.pSpec (ZMod 17) 1) p (fun i => Fin.elim0 i), p) := by
@@ -52,9 +52,9 @@ theorem legacy_prover_run (p : (ZMod 17)⦃≤ 1⦄[X]) (target r : ZMod 17) :
     simp [Spec.SingleRound.Simple.prover]
     rfl
   have hsecond : simulateQ
-      (OracleInterface.simOracle ambient (T := (Spec.SingleRound.pSpec (ZMod 17) 1).Challenge)
+      (OracleInterface.simOracle shared (T := (Spec.SingleRound.pSpec (ZMod 17) 1).Challenge)
         (roundFullTranscript p r).challenges)
-      ((Spec.SingleRound.Simple.prover (ZMod 17) 1 ambient).runToRound (2 : Fin 3)
+      ((Spec.SingleRound.Simple.prover (ZMod 17) 1 shared).runToRound (2 : Fin 3)
         (target, fun _ => p) ()) =
       pure (ProtocolSpec.Transcript.concat (m := (1 : Fin 2)) r
         (ProtocolSpec.Transcript.concat (m := (0 : Fin 2))
@@ -65,7 +65,7 @@ theorem legacy_prover_run (p : (ZMod 17)⦃≤ 1⦄[X]) (target r : ZMod 17) :
     simp [Spec.SingleRound.Simple.prover, ProtocolSpec.getChallenge]
     rfl
   simp only [Prover.run, simulateQ_bind]
-  change (simulateQ _ ((Spec.SingleRound.Simple.prover (ZMod 17) 1 ambient).runToRound
+  change (simulateQ _ ((Spec.SingleRound.Simple.prover (ZMod 17) 1 shared).runToRound
     (2 : Fin 3) (target, fun _ => p) ()) >>= _) = _
   rw [hsecond]
   have ht : ProtocolSpec.Transcript.concat (m := (1 : Fin 2)) r
@@ -80,40 +80,40 @@ theorem legacy_prover_run (p : (ZMod 17)⦃≤ 1⦄[X]) (target r : ZMod 17) :
 /-- The embedded legacy single-round prover, run counterpart-first and decoded, generates the
 same transcript and output as the legacy prover. -/
 theorem embedded_prover_generates (p : (ZMod 17)⦃≤ 1⦄[X]) (target r : ZMod 17) :
-    simulateQ (OracleInterface.simOracle ambient
+    simulateQ (OracleInterface.simOracle shared
       (T := (Spec.SingleRound.pSpec (ZMod 17) 1).Challenge) (roundFullTranscript p r).challenges)
       ((fun z => (decode _ z.1, z.2.1)) <$>
         runWith .counterpartFirst (Legacy.protocol (Spec.SingleRound.pSpec (ZMod 17) 1))
-          ((embedProver (Spec.SingleRound.Simple.prover (ZMod 17) 1 ambient)
-            (target, fun _ => p) ()).simulate (liftShared ambient _))
-          (legacySampler _ (challengeOracle ambient _))) =
+          ((embedProver (Spec.SingleRound.Simple.prover (ZMod 17) 1 shared)
+            (target, fun _ => p) ()).simulate (liftShared shared _))
+          (legacySampler _ (challengeOracle shared _))) =
       pure (roundFullTranscript p r, ((p.val.eval r, r), fun _ : Unit => p), ()) := by
   rw [decode_runWith_counterpartFirst, legacy_prover_run]
 
 /-- The legacy single-round prover on `X` with challenge five sends `X`, receives five and
 outputs target `X(5) = 5` with history five; the oracle statement stays `X`. -/
-example : simulateQ (OracleInterface.simOracle ambient
+example : simulateQ (OracleInterface.simOracle shared
       (T := (Spec.SingleRound.pSpec (ZMod 17) 1).Challenge)
       (roundFullTranscript polynomial 5).challenges)
       ((fun z => (decode _ z.1, z.2.1)) <$>
         runWith .counterpartFirst (Legacy.protocol (Spec.SingleRound.pSpec (ZMod 17) 1))
-          ((embedProver (Spec.SingleRound.Simple.prover (ZMod 17) 1 ambient)
-            (1, fun _ => polynomial) ()).simulate (liftShared ambient _))
-          (legacySampler _ (challengeOracle ambient _))) =
+          ((embedProver (Spec.SingleRound.Simple.prover (ZMod 17) 1 shared)
+            (1, fun _ => polynomial) ()).simulate (liftShared shared _))
+          (legacySampler _ (challengeOracle shared _))) =
       pure (roundFullTranscript polynomial 5,
         (((5 : ZMod 17), 5), fun _ : Unit => polynomial), ()) := by
   rw [embedded_prover_generates]
   simp [polynomial]
 
 /-- Generation does not read the claim: a wrong target two with challenge three. -/
-example : simulateQ (OracleInterface.simOracle ambient
+example : simulateQ (OracleInterface.simOracle shared
       (T := (Spec.SingleRound.pSpec (ZMod 17) 1).Challenge)
       (roundFullTranscript polynomial 3).challenges)
       ((fun z => (decode _ z.1, z.2.1)) <$>
         runWith .counterpartFirst (Legacy.protocol (Spec.SingleRound.pSpec (ZMod 17) 1))
-          ((embedProver (Spec.SingleRound.Simple.prover (ZMod 17) 1 ambient)
-            (2, fun _ => polynomial) ()).simulate (liftShared ambient _))
-          (legacySampler _ (challengeOracle ambient _))) =
+          ((embedProver (Spec.SingleRound.Simple.prover (ZMod 17) 1 shared)
+            (2, fun _ => polynomial) ()).simulate (liftShared shared _))
+          (legacySampler _ (challengeOracle shared _))) =
       pure (roundFullTranscript polynomial 3,
         (((3 : ZMod 17), 3), fun _ : Unit => polynomial), ()) := by
   rw [embedded_prover_generates]
@@ -127,7 +127,7 @@ section Reject
 
 open ExecutionTest
 
-variable {ι : Type} (amb : OracleSpec ι) [∀ t, Inhabited (amb.Range t)]
+variable {ι : Type} (spec : OracleSpec ι)
 
 /-- Against a prover whose first message misses the target, the embedded legacy verifier still
 draws both challenges and rejects: its finalized run is the Sumcheck run's, which is `none` on
@@ -135,35 +135,30 @@ every challenge. -/
 theorem legacy_run_badFirst {d : ℕ} (D : Fin d ↪ F) (bad : F⦃≤ 1⦄[X])
     (stmt : Spec.StatementRound F 2 0) (oStmt : ∀ i, Spec.OracleStatement F 2 1 i)
     (hbad : ∑ x ∈ Finset.univ.map D, bad.val.eval x ≠ stmt.target) :
-    simulateQ (oracleChallengeReindex amb (Spec.pSpec F 1 2))
-        (oracleFinalize <$> (embedOracleVerifier (Spec.oracleVerifier F 1 D 2 amb)).run
-          stmt oStmt ((protocol_eq F 1 2) ▸ badFirstProver amb D bad stmt oStmt)) =
-      simulateQ (challengeReindex F 1 2 amb)
-        ((fun _ => none) <$> drawChallenges 2 (drawOf amb 2)) := by
-  rw [← run_eq_legacy, run_badFirstProver amb D bad stmt oStmt hbad, Functor.map_map]
+    simulateQ (oracleChallengeReindex spec (Spec.pSpec F 1 2))
+        (oracleFinalize <$> (embedOracleVerifier (Spec.oracleVerifier F 1 D 2 emptySpec0)).run
+          stmt oStmt ((protocol_eq F 1 2) ▸ badFirstProver spec D bad stmt oStmt)) =
+      simulateQ (challengeReindex F 1 2 spec)
+        ((fun _ => none) <$> drawChallenges 2 (drawOf spec 2)) := by
+  rw [← run_eq_legacy, run_badFirstProver spec D bad stmt oStmt hbad, Functor.map_map]
   rfl
 
-/-- On the transcript of a bad first round, both decisions are `pure none` in every lawful
-monad: they make no ambient query and reject together. -/
-example {m : Type → Type} [Monad m] [LawfulMonad m] (impl : QueryImpl amb m) {d : ℕ}
-    (D : Fin d ↪ F) (bad : F⦃≤ 1⦄[X]) (stmt : Spec.StatementRound F 2 0)
+/-- On the transcript of a bad first round, both decisions, with their queries answered from the
+input polynomial and the transcript's messages, are `none`. -/
+example {d : ℕ} (D : Fin d ↪ F) (bad : F⦃≤ 1⦄[X]) (stmt : Spec.StatementRound F 2 0)
     (oStmt : ∀ i, Spec.OracleStatement F 2 1 i)
     (hbad : ∑ x ∈ Finset.univ.map D, bad.val.eval x ≠ stmt.target) (chals : Fin 2 → F) :
     let tr := foldTranscript (badFirst D bad) (nextState (badFirst D bad)) 2
       (initState stmt oStmt) chals
-    simulateQ (QueryImpl.addLift impl ((pathBundle (Spec.polynomialFamily F 2 1) (protocol F 1 2)
-        tr.path).answer (oStmt, oracleMessages _ tr)))
-      ((verifier F 1 2 D amb).decide stmt _ (toView _ tr)).run = (pure none : m _) ∧
-    simulateQ (QueryImpl.addLift impl ((pathBundle (Spec.polynomialFamily F 2 1) (protocol F 1 2)
-        tr.path).answer (oStmt, oracleMessages _ tr)))
-      ((legacyVerifier F 1 2 D amb).decide stmt _ (toView _ tr)).run = (pure none : m _) := by
+    (verifier F 1 2 D).verifyWith stmt (toView _ tr) (oStmt, viewMessages _ tr) = none ∧
+    (legacyVerifier F 1 2 D).verifyWith stmt (toView _ tr) (oStmt, viewMessages _ tr) =
+      none := by
   intro tr
-  have hv : legacyVerdict F 1 2 D amb stmt (decodeTranscript 2 tr) = none :=
+  have hv : legacyVerdict F 1 2 D stmt (decodeTranscript 2 tr) = none :=
     legacyVerdict_eq_none (k := 1) stmt (roundFullTranscript bad (chals 0))
       (legacyTranscript 1 _ _) hbad
-  have h := decide_ambient_trace F 1 2 D amb impl stmt oStmt tr
-  rw [hv] at h
-  exact h
+  exact ⟨(verifyWith_verifier D stmt oStmt tr).trans hv,
+    (verifyWith_legacyVerifier F 1 2 D stmt oStmt tr).trans hv⟩
 
 end Reject
 
@@ -171,13 +166,14 @@ end Reject
 
 /-- With zero rounds the embedded legacy verifier accepts the input claim at once against the
 Sumcheck honest prover, and the run draws nothing. -/
-example {ι : Type} (amb : OracleSpec ι) [∀ t, Inhabited (amb.Range t)] {d : ℕ}
+example {ι : Type} (spec : OracleSpec ι) {d : ℕ}
     (D : Fin d ↪ ExecutionTest.F) (stmt : Spec.StatementRound ExecutionTest.F 0 0)
     (oStmt : ∀ i, Spec.OracleStatement ExecutionTest.F 0 1 i) :
-    simulateQ (oracleChallengeReindex amb (Spec.pSpec ExecutionTest.F 1 0))
+    simulateQ (oracleChallengeReindex spec (Spec.pSpec ExecutionTest.F 1 0))
         (oracleFinalize <$>
-          (embedOracleVerifier (Spec.oracleVerifier ExecutionTest.F 1 D 0 amb)).run
-            stmt oStmt ((protocol_eq ExecutionTest.F 1 0) ▸ honestProver D stmt oStmt)) =
+          (embedOracleVerifier (Spec.oracleVerifier ExecutionTest.F 1 D 0 emptySpec0)).run
+            stmt oStmt ((protocol_eq ExecutionTest.F 1 0) ▸
+              honestProver (m := OracleComp spec) D stmt oStmt)) =
       pure (some ((decodeTranscript 0 ⟨⟩, finishState (initState stmt oStmt)),
         (stmt, oStmt))) := by
   rw [← run_eq_legacy, run_verifier_honestProver]
@@ -189,7 +185,7 @@ run_cmd do
   for decl in [``Sumcheck.protocol_eq, ``Sumcheck.oracleDecode_eq_decodeTranscript,
       ``Sumcheck.verifier_agrees, ``Sumcheck.challengeQueryImpl_eq_legacy,
       ``Sumcheck.run_eq_legacy, ``Sumcheck.legacyProver_pureChallengeSlots,
-      ``Sumcheck.run_legacyProver, ``Sumcheck.decide_ambient_trace,
+      ``Sumcheck.run_legacyProver, ``Sumcheck.verifyWith_legacyVerifier,
       ``Sumcheck.LegacyEquivalenceTest.legacy_prover_run,
       ``Sumcheck.LegacyEquivalenceTest.embedded_prover_generates,
       ``Sumcheck.LegacyEquivalenceTest.legacy_run_badFirst] do

@@ -61,7 +61,7 @@ namespace Interactive
 
 open Interaction
 
-open PFunctor FreeM Interaction.TwoParty.Lens OracleComp Oracle MeasureTheory
+open PFunctor FreeM Interaction.TwoParty.Lens OracleComp
 open scoped ENNReal
 
 variable {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly0)
@@ -478,9 +478,9 @@ def BoundedAt (draw : PrefixDraw roles ProbComp protocol) (ε : PrefixError role
     (stmt : StmtIn) : Prop :=
   ∀ (a : P.A) (next : P.B a → FreeM P Unit) (pathPrefix : Cursor.Spine protocol (.liftBind a next))
     (h : owner roles a = .receiver) (history : PartialTranscriptAt roles pathPrefix),
-    letI : MeasurableSpace (Move roles a) := ⊤
-    𝒟[prefixSampleAt roles draw pathPrefix h history] (F.badChallenge pathPrefix history stmt)
-      ≤ ε pathPrefix h history
+    Pr{let challenge ← prefixSampleAt roles draw pathPrefix h history}[
+      challenge ∈ F.badChallenge pathPrefix history stmt] ≤
+      ε pathPrefix h history
 
 /-- Every statement has the local error bound at every receiver prefix. -/
 def LocallyBounded (draw : PrefixDraw roles ProbComp protocol)

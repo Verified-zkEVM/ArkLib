@@ -39,7 +39,7 @@ answer at a key is bad with probability at most the round error (`badKey_resampl
 namespace Interactive.StateRestoration
 
 open Interaction
-open PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec Oracle
+open PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec
 
 variable {Input Salt W : Type}
 
@@ -190,13 +190,9 @@ theorem badKey_resample_bound [DecidableEq (Key StmtIn Salt rounds)]
     unfold badKey
     rw [keyHistory_update, Function.update_self]
   simp_rw [event]
-  let : MeasurableSpace key.Challenge := ⊤
-  rw [prEvent_eq_evalDist_of_discrete]
-  let : MeasurableSpace (Move oracleRoles (.challenge key.Challenge)) := ⊤
-  have h := bounded key.input _ _ (keySpine key) rfl (keyHistory key table)
-  change 𝒟[(sampleAt oracleRoles (uniformDraw rounds) (keySpine key) rfl : ProbComp
-    key.Challenge)]
-    (F.badChallenge (keySpine key) (keyHistory key table) key.input) ≤ ε (keyNode key) at h
+  have h : Pr{let x ← sampleAt oracleRoles (uniformDraw rounds) (keySpine key) rfl}[
+      x ∈ F.badChallenge (keySpine key) (keyHistory key table) key.input] ≤ ε (keyNode key) :=
+    bounded key.input _ _ (keySpine key) rfl (keyHistory key table)
   rw [sampleAt_keySpine] at h
   exact h
 
@@ -276,9 +272,9 @@ end Knowledge
 section Games
 
 variable {rounds : List Round} {I StmtIn Salt W : Type} {A : I → Type}
-  {StmtOut : Path (protocol rounds) → Type} {WitIn : StmtIn × (∀ i, A i) → Type}
+  {StmtOut : Type} {WitIn : StmtIn × (∀ i, A i) → Type}
   {Oᵢ : ∀ i, OracleInterface (A i)}
-  {outputOracles : Path (protocol rounds) → OracleBundle}
+  {outputOracles : OracleBundle}
   {relIn : (stmt : StmtIn × (∀ i, A i)) → WitIn stmt →
     Prop}
   {WitOut : (StmtIn × (∀ i, A i)) → OracleTranscript (protocol rounds) → Type}
@@ -293,9 +289,9 @@ every adversary with at most `Q` queries, the verifier accepts a related output 
 extraction returns no valid input witness with probability at most `(Q + rounds.length) * error`.
 -/
 theorem stateRestoration_knowledge_soundness [DecidableEq (Key (StmtIn × (∀ i, A i)) Salt rounds)]
-    (V : OracleVerifier []ₒ (protocol rounds) StmtIn StmtOut (.ofIndexed A Oᵢ) outputOracles)
+    (V : OracleVerifier (protocol rounds) StmtIn StmtOut (.ofIndexed A Oᵢ) outputOracles)
     (relOut : StmtIn × (∀ i, A i) → (tr : OracleTranscript (protocol rounds)) →
-      StmtOut tr.path → W → Prop)
+      StmtOut → W → Prop)
     (F : KnowledgeStateFunction oracleRoles (protocol rounds)
       (StmtIn × (∀ i, A i)) WitOut WitIn relIn validOutput)
     (readWitness : (stmt : StmtIn × (∀ i, A i)) → (tr : OracleTranscript (protocol rounds))
@@ -327,9 +323,9 @@ output oracles, computed from the same transcript. The probability of a valid ou
 valid extracted input witness is at most `(Q + rounds.length) * error`. -/
 theorem stateRestoration_oracle_knowledge_soundness
     [DecidableEq (Key (StmtIn × (∀ i, A i)) Salt rounds)]
-    (V : OracleVerifier []ₒ (protocol rounds) StmtIn StmtOut (.ofIndexed A Oᵢ) outputOracles)
+    (V : OracleVerifier (protocol rounds) StmtIn StmtOut (.ofIndexed A Oᵢ) outputOracles)
     (relOut : StmtIn × (∀ i, A i) → (tr : OracleTranscript (protocol rounds)) →
-      OracleVerifier.Output StmtOut outputOracles tr.path → W → Prop)
+      OracleVerifier.Output StmtOut outputOracles → W → Prop)
     (F : KnowledgeStateFunction oracleRoles (protocol rounds)
       (StmtIn × (∀ i, A i)) WitOut WitIn relIn validOutput)
     (readWitness : (stmt : StmtIn × (∀ i, A i)) → (tr : OracleTranscript (protocol rounds))
@@ -362,9 +358,9 @@ The probability of a valid output without a valid extracted input witness is at 
 `(Q + rounds.length) * error`. -/
 theorem stateRestoration_knowledge_soundness_privateCoins
     [DecidableEq (Key (StmtIn × (∀ i, A i)) Salt rounds)]
-    (V : OracleVerifier []ₒ (protocol rounds) StmtIn StmtOut (.ofIndexed A Oᵢ) outputOracles)
+    (V : OracleVerifier (protocol rounds) StmtIn StmtOut (.ofIndexed A Oᵢ) outputOracles)
     (relOut : StmtIn × (∀ i, A i) → (tr : OracleTranscript (protocol rounds)) →
-      StmtOut tr.path → W → Prop)
+      StmtOut → W → Prop)
     (F : KnowledgeStateFunction oracleRoles (protocol rounds)
       (StmtIn × (∀ i, A i)) WitOut WitIn relIn validOutput)
     (readWitness : (stmt : StmtIn × (∀ i, A i)) → (tr : OracleTranscript (protocol rounds))
@@ -395,9 +391,9 @@ theorem stateRestoration_knowledge_soundness_privateCoins
 Coin failure contributes missing mass. -/
 theorem stateRestoration_oracle_knowledge_soundness_privateCoins
     [DecidableEq (Key (StmtIn × (∀ i, A i)) Salt rounds)]
-    (V : OracleVerifier []ₒ (protocol rounds) StmtIn StmtOut (.ofIndexed A Oᵢ) outputOracles)
+    (V : OracleVerifier (protocol rounds) StmtIn StmtOut (.ofIndexed A Oᵢ) outputOracles)
     (relOut : StmtIn × (∀ i, A i) → (tr : OracleTranscript (protocol rounds)) →
-      OracleVerifier.Output StmtOut outputOracles tr.path → W → Prop)
+      OracleVerifier.Output StmtOut outputOracles → W → Prop)
     (F : KnowledgeStateFunction oracleRoles (protocol rounds)
       (StmtIn × (∀ i, A i)) WitOut WitIn relIn validOutput)
     (readWitness : (stmt : StmtIn × (∀ i, A i)) → (tr : OracleTranscript (protocol rounds))

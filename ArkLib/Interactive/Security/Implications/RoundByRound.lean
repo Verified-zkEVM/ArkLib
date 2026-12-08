@@ -32,8 +32,10 @@ Each such challenge has probability at most its error.
   shape path, and the bound takes the worst path.
 * The `_tsum` forms bound this by the sum of all node errors, and the `_uniform` forms by
   `k • e` when every node error is at most `e` and every path has at most `k` challenges.
-* The `soundnessWith_of_rbrSoundness` and `soundnessUsing_of_rbrSoundness` forms give the bound
-  under interpretations that preserve the prescribed challenge distributions.
+* For plain verifiers, the `soundnessWith_of_rbrSoundness` and `soundnessUsing_of_rbrSoundness`
+  forms give the bound under interpretations that preserve the prescribed challenge
+  distributions. An oracle verifier queries no oracle besides its input and message oracles, so
+  its classical forms need no such interpretation.
 
 ## The proof
 
@@ -79,7 +81,7 @@ namespace Interactive
 
 open Interaction
 
-open PFunctor FreeM Interaction.TwoParty.Lens OracleComp Oracle MeasureTheory
+open PFunctor FreeM Interaction.TwoParty.Lens OracleComp MeasureTheory
 open scoped ENNReal
 
 section Escape
@@ -207,21 +209,19 @@ theorem flip_random_history_le {α : Type} {protocol : FreeM P PUnit}
     (pathPrefix : Cursor.Spine protocol (.liftBind a next)) (h : owner roles a = .receiver)
       {e : ℝ≥0∞}
     (hlocal : ∀ history : PartialTranscriptAt roles pathPrefix,
-      letI : MeasurableSpace (Move roles a) := ⊤
-      𝒟[sampleAt roles draw pathPrefix h] {x | ¬ G pathPrefix history ∧
+      Pr{let x ← sampleAt roles draw pathPrefix h}[¬ G pathPrefix history ∧
         G (pathPrefix.comp (.down (roles.toFunB a x) (.root _))) (PartialTranscriptAt.snoc roles
-          pathPrefix history x)} ≤ e)
+          pathPrefix history x)] ≤ e)
     (author : ProbComp α) (prefixOf : α → PartialTranscriptAt roles pathPrefix) :
     Pr{let y ← author; let x ← sampleAt roles draw pathPrefix h}[¬ G pathPrefix (prefixOf y) ∧
       G (pathPrefix.comp (.down (roles.toFunB a x) (.root _)))
         (PartialTranscriptAt.snoc roles pathPrefix (prefixOf y) x)] ≤ e := by
-  let : MeasurableSpace (Move roles a) := ⊤
   have bound := prEvent_bind_le_of_forall_le author (fun y => (fun x => ¬ G pathPrefix (prefixOf y)
     ∧
     G (pathPrefix.comp (.down (roles.toFunB a x) (.root _))) (PartialTranscriptAt.snoc roles
       pathPrefix (prefixOf y) x)) <$>
       sampleAt roles draw pathPrefix h) (fun z => z) (ε := e) fun y => by
-    rw [prEvent_map, prEvent_eq_evalDist (α := Move roles a) _ _ measurable_from_top]
+    rw [prEvent_map]
     exact hlocal (prefixOf y)
   rwa [id_map'] at bound
 
@@ -275,10 +275,9 @@ theorem flip_random_prefix_le {α : Type} {protocol : FreeM P PUnit}
     (hlocal : ∀ (a : P.A) (next : P.B a → FreeM P PUnit)
       (pathPrefix : Cursor.Spine protocol (.liftBind a next)) (h : owner roles a = .receiver)
       (history : PartialTranscriptAt roles pathPrefix),
-      letI : MeasurableSpace (Move roles a) := ⊤
-      𝒟[sampleAt roles draw pathPrefix h] {x | ¬ G pathPrefix history ∧
+      Pr{let x ← sampleAt roles draw pathPrefix h}[¬ G pathPrefix history ∧
         G (pathPrefix.comp (.down (roles.toFunB a x) (.root _)))
-          (PartialTranscriptAt.snoc roles pathPrefix history x)} ≤ ε (spineChallenge roles
+          (PartialTranscriptAt.snoc roles pathPrefix history x)] ≤ ε (spineChallenge roles
             pathPrefix h))
     (author : OptionT ProbComp α) (select : α → ReceiverPrefix roles protocol) {e : ℝ≥0∞}
     (hselect : ∀ y, ε (select y).node ≤ e) :
@@ -286,9 +285,7 @@ theorem flip_random_prefix_le {α : Type} {protocol : FreeM P PUnit}
       OptionT.lift (sampleAt roles draw (select y).spine (select y).receiver))}[flip] ≤ e := by
   have bound := prEvent_bind_le_of_forall_le author (fun y => (select y).Flips roles G <$>
     OptionT.lift (sampleAt roles draw (select y).spine (select y).receiver)) id (ε := e) fun y => by
-      let : MeasurableSpace (Move roles (select y).pos) := ⊤
-      rw [prEvent_map, OptionT.prEvent_lift,
-        prEvent_eq_evalDist (α := Move roles (select y).pos) _ _ measurable_from_top]
+      rw [prEvent_map, OptionT.prEvent_lift]
       exact (hlocal _ _ (select y).spine (select y).receiver (select y).history).trans
         (hselect y)
   simpa only [prEvent_norm, id_eq] using bound
@@ -513,10 +510,9 @@ theorem prEvent_run_state_le {m : Type → Type v} [Monad m] [LawfulMonad m]
       (∀ (a : P.A) (next : P.B a → FreeM P PUnit)
         (pathPrefix : Cursor.Spine t (.liftBind a next)) (h : owner roles a = .receiver)
         (history : PartialTranscriptAt roles pathPrefix),
-        letI : MeasurableSpace (Move roles a) := ⊤
-        𝒟[sampleAt roles draw pathPrefix h] {x | ¬ G pathPrefix history ∧
+        Pr{let x ← sampleAt roles draw pathPrefix h}[¬ G pathPrefix history ∧
           G (pathPrefix.comp (.down (roles.toFunB a x) (.root _)))
-            (PartialTranscriptAt.snoc roles pathPrefix history x)} ≤ ε (spineChallenge roles
+            (PartialTranscriptAt.snoc roles pathPrefix history x)] ≤ ε (spineChallenge roles
               pathPrefix h)) →
       (∀ tr out st, ¬ EscapeAlong roles t G tr →
         Pr{let y ← (simulateQ H (k tr out)).run' st}[ev y] = 0) →
@@ -530,13 +526,10 @@ theorem prEvent_run_state_le {m : Type → Type v} [Monad m] [LawfulMonad m]
   let event : Move roles a → Prop := fun x => ¬ G pathPrefix history ∧
     G (pathPrefix.comp (.down (roles.toFunB a x) (.root _))) (PartialTranscriptAt.snoc roles
       pathPrefix history x)
-  let : MeasurableSpace (Move roles a) := ⊤
   calc
     _ = Pr{let x ← sampleAt roles draw pathPrefix h}[event x] :=
       challengeActionAt_marginals H d draw hd pathPrefix h st event
-    _ ≤ _ := by
-      rw [prEvent_eq_evalDist_of_discrete]
-      exact hlocal a next pathPrefix h history
+    _ ≤ _ := hlocal a next pathPrefix h history
 
 /-- `prEvent_run_state_le` for a stateless interpretation `H` in any lawful monad with a
 probability semantics. If the interpreted challenge programs give every event the probability it
@@ -559,10 +552,9 @@ theorem prEvent_run_le {m : Type → Type v} [Monad m] [LawfulMonad m]
     (hlocal : ∀ (a : P.A) (next : P.B a → FreeM P PUnit)
       (pathPrefix : Cursor.Spine t (.liftBind a next)) (h : owner roles a = .receiver)
       (history : PartialTranscriptAt roles pathPrefix),
-      letI : MeasurableSpace (Move roles a) := ⊤
-      𝒟[sampleAt roles draw pathPrefix h] {x | ¬ G pathPrefix history ∧
+      Pr{let x ← sampleAt roles draw pathPrefix h}[¬ G pathPrefix history ∧
         G (pathPrefix.comp (.down (roles.toFunB a x) (.root _)))
-          (PartialTranscriptAt.snoc roles pathPrefix history x)} ≤ ε (spineChallenge roles
+          (PartialTranscriptAt.snoc roles pathPrefix history x)] ≤ ε (spineChallenge roles
             pathPrefix h))
     (hk : ∀ tr out, ¬ EscapeAlong roles t G tr →
       Pr{let y ← simulateQ H (k tr out)}[ev y] = 0)
@@ -701,9 +693,8 @@ statement outside the input language, `ev` has probability at most the supremum 
 summed node errors over shape paths. The final continuation `k` is explicit and may fail. The
 premise `final` requires
 the state function's acceptance predicate only when the final event has positive probability.
-`Verifier.soundnessUsing_of_localSoundness` and `OracleVerifier.soundnessUsing_of_localSoundness`
-prove the same link from the verifier's decision for runs with node-indexed challenges, through
-`prEvent_run_state_le_of_local`. -/
+`Verifier.soundnessUsing_of_localSoundness` proves the same link from a plain verifier's decision
+for runs with node-indexed challenges, through `prEvent_run_state_le_of_local`. -/
 theorem prEvent_runPrefixChallenges_soundness {m : Type → Type v}
     [Monad m] [LawfulMonad m] [EvalDistSemantics m] [LawfulEvalDistSemantics m]
     {ι β : Type} {spec : OracleSpec ι} {protocol : FreeM P PUnit} {StmtIn : Type}
@@ -790,10 +781,10 @@ theorem Verifier.soundnessUsing_of_localSoundness
     {m : Type → Type v} [Monad m] [LawfulMonad m]
     [EvalDistSemantics m] [LawfulEvalDistSemantics m]
     {ι σ : Type} {StmtIn : Type} {ambient : OracleSpec ι}
-    {protocol : Protocol} {StmtOut : Path protocol → Type} {V : Verifier ambient protocol StmtIn
+    {protocol : Protocol} {StmtOut : Type} {V : Verifier ambient protocol StmtIn
       StmtOut} {init : m σ}
     {H : QueryImpl (ambient + challengeSpec plainRoles protocol) (StateT σ m)}
-    {inputLanguage : Set StmtIn} {outputLanguage : (path : Path protocol) → Set (StmtOut path)}
+    {inputLanguage : Set StmtIn} {outputLanguage : Set StmtOut}
     {ε : ChallengeNode plainRoles protocol → ℝ≥0∞}
     (F : StateFunction plainRoles protocol _ inputLanguage
       (fun stmt tr => ∃ st, V.validAcceptanceUsing ⟨fun q => H (.inl q)⟩
@@ -818,7 +809,7 @@ theorem Verifier.soundnessUsing_of_localSoundness
         ProverOut StmtOut) :=
     fun tr out => (fun v => (⟨tr, out, v⟩ : Outcome plainRoles protocol ProverOut StmtOut)) <$>
       OracleComp.liftComp
-        (V.decide stmt tr.path (toPlainView protocol tr)).run
+        (V.verify stmt tr).run
         (ambient + challengeSpec plainRoles protocol)
   have hrun : V.run stmt p = Interaction.TwoParty.Lens.run protocol
       (Generic.ProverStrategy.simulate
@@ -840,7 +831,7 @@ theorem Verifier.soundnessUsing_of_localSoundness
   refine ⟨st, pos_iff_ne_zero.2 ?_⟩
   have hdec := QueryImpl.simulateQ_liftComp_left_eq_of_apply H
     ⟨fun q => H (.inl q)⟩ (fun _ => rfl)
-    (V.decide stmt tr.path (toPlainView protocol tr)).run
+    (V.verify stmt tr).run
   simpa only [Verifier.validAcceptanceUsing, k, simulateQ_map, hdec,
     StateT.run'_eq, StateT.run_map, prEvent_map] using hpos
 
@@ -851,10 +842,10 @@ theorem Verifier.soundnessUsing_of_rbrSoundness
     {m : Type → Type v} [Monad m] [LawfulMonad m]
     [EvalDistSemantics m] [LawfulEvalDistSemantics m]
     {ι σ : Type} {StmtIn : Type} {ambient : OracleSpec ι}
-    {protocol : Protocol} {StmtOut : Path protocol → Type} {V : Verifier ambient protocol StmtIn
+    {protocol : Protocol} {StmtOut : Type} {V : Verifier ambient protocol StmtIn
       StmtOut} {init : m σ}
     {H : QueryImpl (ambient + challengeSpec plainRoles protocol) (StateT σ m)}
-    {inputLanguage : Set StmtIn} {outputLanguage : (path : Path protocol) → Set (StmtOut path)}
+    {inputLanguage : Set StmtIn} {outputLanguage : Set StmtOut}
     {draw : QueryImpl (challengeSpec plainRoles protocol) ProbComp}
     {ε : ChallengeNode plainRoles protocol → ℝ≥0∞}
     (fresh : FreshChallengesAt H draw)
@@ -870,15 +861,12 @@ theorem Verifier.soundnessUsing_of_rbrSoundness
   let event : Move plainRoles a → Prop := fun x => ¬ F.toFun pathPrefix history stmt ∧
     F.toFun (pathPrefix.comp (.down (plainRoles.toFunB a x) (.root _)))
       (PartialTranscriptAt.snoc plainRoles pathPrefix history x) stmt
-  let : MeasurableSpace (Move plainRoles a) := ⊤
   calc
     _ = Pr{let x ← sampleAt plainRoles draw pathPrefix h}[event x] :=
       challengeActionAt_marginals H _ draw (fun c st event => by
         rw [simulateQ_spec_query]
         exact fresh st c event) pathPrefix h st event
-    _ ≤ _ := by
-      rw [prEvent_eq_evalDist_of_discrete]
-      exact hF stmt hlang a next pathPrefix h history
+    _ ≤ _ := hF stmt hlang a next pathPrefix h history
 
 /-- Round-by-round soundness implies `Verifier.soundnessWith H` when `H` answers challenges with
 the distribution of `draw` (`FreshChallenges`). The error is the supremum, over shape paths, of
@@ -887,9 +875,9 @@ lose probability mass. -/
 theorem Verifier.soundnessWith_of_rbrSoundness {m : Type → Type v} [Monad m] [LawfulMonad m]
     [EvalDistSemantics m] [LawfulEvalDistSemantics m]
     {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol : Protocol}
-    {StmtOut : Path protocol → Type} {V : Verifier ambient protocol StmtIn StmtOut}
+    {StmtOut : Type} {V : Verifier ambient protocol StmtIn StmtOut}
     {H : QueryImpl (ambient + challengeSpec plainRoles protocol) m}
-    {inputLanguage : Set StmtIn} {outputLanguage : (path : Path protocol) → Set (StmtOut path)}
+    {inputLanguage : Set StmtIn} {outputLanguage : Set StmtOut}
     {draw : QueryImpl (challengeSpec plainRoles protocol) ProbComp}
     {ε : ChallengeNode plainRoles protocol → ℝ≥0∞}
     (fresh : FreshChallenges H draw)
@@ -916,8 +904,8 @@ theorem Verifier.soundnessWith_of_rbrSoundness {m : Type → Type v} [Monad m] [
     change (∃ st : Unit, 0 < Pr{let v ←
       (simulateQ (QueryImpl.liftTarget (StateT Unit m)
           (⟨fun q => H (.inl q)⟩ : QueryImpl ambient m))
-        (V.decide stmt tr.path (toPlainView protocol tr)).run).run' st}[
-          ∃ t, v = some t ∧ t ∈ outputLanguage tr.path]) ↔ _
+        (V.verify stmt tr).run).run' st}[
+          ∃ t, v = some t ∧ t ∈ outputLanguage]) ↔ _
     simp only [simulateQ_stateLift_run', exists_const]
     rfl
   have h' : Interactive.rbrSoundness plainRoles protocol
@@ -933,9 +921,9 @@ when `H` answers challenges with the distribution of `draw` (`FreshChallenges`).
 theorem Verifier.soundnessWith_of_rbrSoundness_tsum {m : Type → Type v} [Monad m] [LawfulMonad m]
     [EvalDistSemantics m] [LawfulEvalDistSemantics m]
     {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol : Protocol}
-    {StmtOut : Path protocol → Type} {V : Verifier ambient protocol StmtIn StmtOut}
+    {StmtOut : Type} {V : Verifier ambient protocol StmtIn StmtOut}
     {H : QueryImpl (ambient + challengeSpec plainRoles protocol) m}
-    {inputLanguage : Set StmtIn} {outputLanguage : (path : Path protocol) → Set (StmtOut path)}
+    {inputLanguage : Set StmtIn} {outputLanguage : Set StmtOut}
     {draw : QueryImpl (challengeSpec plainRoles protocol) ProbComp}
     {ε : ChallengeNode plainRoles protocol → ℝ≥0∞}
     (fresh : FreshChallenges H draw)
@@ -953,9 +941,9 @@ shape path meets at most `k` challenge nodes. -/
 theorem Verifier.soundnessWith_of_rbrSoundness_uniform {m : Type → Type v} [Monad m] [LawfulMonad m]
     [EvalDistSemantics m] [LawfulEvalDistSemantics m]
     {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol : Protocol}
-    {StmtOut : Path protocol → Type} {V : Verifier ambient protocol StmtIn StmtOut}
+    {StmtOut : Type} {V : Verifier ambient protocol StmtIn StmtOut}
     {H : QueryImpl (ambient + challengeSpec plainRoles protocol) m}
-    {inputLanguage : Set StmtIn} {outputLanguage : (path : Path protocol) → Set (StmtOut path)}
+    {inputLanguage : Set StmtIn} {outputLanguage : Set StmtOut}
     {draw : QueryImpl (challengeSpec plainRoles protocol) ProbComp}
     {ε : ChallengeNode plainRoles protocol → ℝ≥0∞}
     {e : ℝ≥0∞} {k : ℕ}
@@ -973,10 +961,10 @@ theorem Verifier.soundnessWith_of_rbrSoundness_uniform {m : Type → Type v} [Mo
 /-- Round-by-round soundness implies soundness for every initial state distribution. The error is
 the supremum, over shape paths, of the sum of the node errors along the path. -/
 theorem Verifier.soundness_of_rbrSoundness {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι}
-    {protocol : Protocol} {StmtOut : Path protocol → Type} {V : Verifier ambient protocol StmtIn
+    {protocol : Protocol} {StmtOut : Type} {V : Verifier ambient protocol StmtIn
       StmtOut}
     {world : StatefulOracle unifSpec ambient} [Nonempty world.State]
-    {inputLanguage : Set StmtIn} {outputLanguage : (path : Path protocol) → Set (StmtOut path)}
+    {inputLanguage : Set StmtIn} {outputLanguage : Set StmtOut}
     {draw : QueryImpl (challengeSpec plainRoles protocol) ProbComp}
     {ε : ChallengeNode plainRoles protocol → ℝ≥0∞}
     (h : V.rbrSoundness world.impl inputLanguage outputLanguage draw ε) :
@@ -996,7 +984,7 @@ theorem Verifier.soundness_of_rbrSoundness {ι : Type} {StmtIn : Type} {ambient 
     refine exists_congr fun st => ?_
     unfold Verifier.validAcceptanceUsing
     change 0 < Pr{let v ← (simulateQ world.withImports.impl
-      (liftComp (V.decide stmt tr.path (toPlainView protocol tr)).run _)).run' st}[_] ↔ _
+      (liftComp (V.verify stmt tr).run _)).run' st}[_] ↔ _
     simp only [StatefulOracle.withImports, QueryImpl.passthrough_add,
       QueryImpl.simulateQ_add_liftComp_right]
   have ambientHandler : (⟨fun q => world.withImports.impl q⟩ :
@@ -1009,10 +997,10 @@ theorem Verifier.soundness_of_rbrSoundness {ι : Type} {StmtIn : Type} {ambient 
 
 /-- Round-by-round soundness implies soundness with the sum of all node errors. -/
 theorem Verifier.soundness_of_rbrSoundness_tsum {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι}
-    {protocol : Protocol} {StmtOut : Path protocol → Type} {V : Verifier ambient protocol StmtIn
+    {protocol : Protocol} {StmtOut : Type} {V : Verifier ambient protocol StmtIn
       StmtOut}
     {world : StatefulOracle unifSpec ambient} [Nonempty world.State]
-    {inputLanguage : Set StmtIn} {outputLanguage : (path : Path protocol) → Set (StmtOut path)}
+    {inputLanguage : Set StmtIn} {outputLanguage : Set StmtOut}
     {draw : QueryImpl (challengeSpec plainRoles protocol) ProbComp}
     {ε : ChallengeNode plainRoles protocol → ℝ≥0∞}
     (h : V.rbrSoundness world.impl inputLanguage outputLanguage draw ε) :
@@ -1026,10 +1014,10 @@ theorem Verifier.soundness_of_rbrSoundness_tsum {ι : Type} {StmtIn : Type} {amb
 round-by-round soundness implies soundness with error `k • e`. -/
 theorem Verifier.soundness_of_rbrSoundness_uniform {ι : Type} {StmtIn : Type}
     {ambient : OracleSpec ι}
-    {protocol : Protocol} {StmtOut : Path protocol → Type} {V : Verifier ambient protocol StmtIn
+    {protocol : Protocol} {StmtOut : Type} {V : Verifier ambient protocol StmtIn
       StmtOut}
     {world : StatefulOracle unifSpec ambient} [Nonempty world.State]
-    {inputLanguage : Set StmtIn} {outputLanguage : (path : Path protocol) → Set (StmtOut path)}
+    {inputLanguage : Set StmtIn} {outputLanguage : Set StmtOut}
     {draw : QueryImpl (challengeSpec plainRoles protocol) ProbComp}
     {ε : ChallengeNode plainRoles protocol → ℝ≥0∞} {e : ℝ≥0∞} {k : ℕ}
     (h : V.rbrSoundness world.impl inputLanguage outputLanguage draw ε) (hε : ∀ c, ε c ≤ e)
@@ -1042,299 +1030,64 @@ theorem Verifier.soundness_of_rbrSoundness_uniform {ι : Type} {StmtIn : Type}
 
 end Plain
 
-/-- Soundness when the queries are answered by a stateful implementation `H`, starting from an
-initial state drawn from `init`. The local bound must hold from every ambient state `st`, and the
-full-transcript condition asks for acceptance from some ambient state. The conclusion bounds the
-cheating probability for every initial distribution by the worst-path sum of the node errors;
-`run'` discards the final state. -/
-theorem OracleVerifier.soundnessUsing_of_localSoundness
-    {m : Type → Type v} [Monad m] [LawfulMonad m]
-    [EvalDistSemantics m] [LawfulEvalDistSemantics m]
-    {ι σ : Type} {StmtIn : Type} {ambient : OracleSpec ι}
-  {protocol : OracleProtocol} {StmtOut : Path protocol → Type} {inputOracles : OracleBundle}
-  {outputOracles : Path protocol → OracleBundle}
-  {V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles} {init : m σ}
-  {H : QueryImpl (ambient + challengeSpec oracleRoles protocol) (StateT σ m)}
-  {inputLanguage : Set (StmtIn × inputOracles.Data)}
-  {outputLanguage : (path : Path protocol) →
-    Set (OracleVerifier.Output StmtOut outputOracles path)}
-  {ε : ChallengeNode oracleRoles protocol → ℝ≥0∞}
-    (F : StateFunction oracleRoles protocol _ inputLanguage
-      (fun stmt tr => ∃ st, V.validAcceptanceUsing ⟨fun q => H (.inl q)⟩
-        (fun x => x.run' st) outputLanguage stmt tr))
-    (localBound : ∀ stmt ∉ inputLanguage,
-      ∀ a next (pathPrefix : Cursor.Spine protocol (.liftBind a next)) (h : owner oracleRoles a =
-        .receiver)
-        (history : PartialTranscriptAt oracleRoles pathPrefix) st,
-        Pr{let x ← (challengeActionAt H
-          (fun c => liftM ((ambient + challengeSpec oracleRoles protocol).query (.inr c)))
-            pathPrefix h).run' st}[¬ F.toFun pathPrefix history stmt ∧
-              F.toFun (pathPrefix.comp (.down (oracleRoles.toFunB a x) (.root _)))
-                (PartialTranscriptAt.snoc oracleRoles pathPrefix history x) stmt] ≤
-                  ε (spineChallenge oracleRoles pathPrefix h)) :
-    V.soundnessUsing (fun c => do (simulateQ H c).run' (← init)) inputLanguage outputLanguage
-      (⨆ path : Path protocol, ∑ c ∈ challengeNodesOn oracleRoles protocol path, ε c) := by
-  intro ProverOut stmt hlang (p : OracleProverStrategy ambient protocol ProverOut)
-  change Pr{let obs ← (do (simulateQ H (V.run stmt.1 stmt.2 p)).run' (← init))}[_] ≤ _
-  refine prEvent_bind_le_of_forall_le _ _ _ fun st => ?_
-  let liftAmbient : QueryImpl ambient (OracleComp (ambient + challengeSpec oracleRoles protocol)) :=
-    (QueryImpl.id' (ambient + challengeSpec oracleRoles protocol)).restrictLeft
-  let k : (tr : OracleTranscript protocol) → ProverOut tr →
-      OracleComp (ambient + challengeSpec oracleRoles protocol)
-        (Outcome oracleRoles protocol ProverOut (OracleVerifier.Output StmtOut outputOracles)) :=
-          fun tr out =>
-    (fun v => (⟨tr, out, v.map fun t => (t, (V.outputMap stmt.1 tr.path
-        (toView protocol tr)).f (stmt.2, oracleMessages protocol tr))⟩ :
-        Outcome oracleRoles protocol ProverOut (OracleVerifier.Output StmtOut outputOracles))) <$>
-      simulateQ (QueryImpl.addLift liftAmbient
-        ((pathBundle inputOracles protocol tr.path).answer
-          (stmt.2, oracleMessages protocol tr)))
-        (V.decide stmt.1 tr.path (toView protocol tr)).run
-  have hrun : V.run stmt.1 stmt.2 p =
-      TwoParty.Lens.run protocol (Generic.ProverStrategy.simulate liftAmbient p)
-      (sampler oracleRoles protocol fun c => liftM ((ambient + challengeSpec oracleRoles
-        protocol).query
-        (.inr c)))
-        >>= fun r => k r.1 r.2.1 := by
-    rw [OracleVerifier.run_eq]
-    refine bind_congr fun r => ?_
-    exact LawfulMonad.bind_pure_comp _ _
-  rw [hrun]
-  refine prEvent_run_state_le_of_local H _ protocol
-    (fun pathPrefix history => F.toFun pathPrefix history stmt) ε _ k
-    (localBound stmt hlang) ?_ _ st
-  intro tr out st hne
-  by_contra hpos
-  apply hne
-  apply StateFunction.escapeAlong oracleRoles F hlang
-  refine ⟨st, pos_iff_ne_zero.2 ?_⟩
-  unfold k liftAmbient QueryImpl.restrictLeft at hpos
-  simpa only [OracleVerifier.validAcceptanceUsing, QueryImpl.id'_apply, simulateQ_map,
-    simulateQ_bundleAnswer, StateT.run'_eq, StateT.run_map, prEvent_map,
-    exists_map_some_iff] using hpos
-
-/-- Round-by-round soundness of an oracle verifier implies `OracleVerifier.soundnessUsing` for a
-stateful interpretation `H` whose challenge answers have the distribution of `draw` from every
-state (`FreshChallengesAt`). The error is the supremum, over shape paths, of the summed node
-errors. -/
-theorem OracleVerifier.soundnessUsing_of_rbrSoundness
-    {m : Type → Type v} [Monad m] [LawfulMonad m]
-    [EvalDistSemantics m] [LawfulEvalDistSemantics m]
-    {ι σ : Type} {StmtIn : Type} {ambient : OracleSpec ι}
-  {protocol : OracleProtocol} {StmtOut : Path protocol → Type} {inputOracles : OracleBundle}
-  {outputOracles : Path protocol → OracleBundle}
-  {V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles} {init : m σ}
-  {H : QueryImpl (ambient + challengeSpec oracleRoles protocol) (StateT σ m)}
-  {inputLanguage : Set (StmtIn × inputOracles.Data)}
-  {outputLanguage : (path : Path protocol) →
-    Set (OracleVerifier.Output StmtOut outputOracles path)}
-  {draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp}
-  {ε : ChallengeNode oracleRoles protocol → ℝ≥0∞}
-    (fresh : FreshChallengesAt H draw)
-    (h : Interactive.rbrSoundness oracleRoles protocol
-      inputLanguage
-      (fun stmt tr => ∃ st, V.validAcceptanceUsing ⟨fun q => H (.inl q)⟩
-        (fun x => x.run' st) outputLanguage stmt tr) draw ε) :
-    V.soundnessUsing (fun c => do (simulateQ H c).run' (← init)) inputLanguage outputLanguage
-      (⨆ path : Path protocol, ∑ c ∈ challengeNodesOn oracleRoles protocol path, ε c) := by
-  obtain ⟨F, hF⟩ := h
-  apply OracleVerifier.soundnessUsing_of_localSoundness F
-  intro stmt hlang a next pathPrefix h history st
-  let event : Move oracleRoles a → Prop := fun x => ¬ F.toFun pathPrefix history stmt ∧
-    F.toFun (pathPrefix.comp (.down (oracleRoles.toFunB a x) (.root _)))
-      (PartialTranscriptAt.snoc oracleRoles pathPrefix history x) stmt
-  let : MeasurableSpace (Move oracleRoles a) := ⊤
-  calc
-    _ = Pr{let x ← sampleAt oracleRoles draw pathPrefix h}[event x] :=
-      challengeActionAt_marginals H _ draw (fun c st event => by
-        rw [simulateQ_spec_query]
-        exact fresh st c event) pathPrefix h st event
-    _ ≤ _ := by
-      rw [prEvent_eq_evalDist_of_discrete]
-      exact hF stmt hlang a next pathPrefix h history
-
-/-- Round-by-round soundness of an oracle verifier implies `OracleVerifier.soundnessWith H` when
-`H` answers challenges with the distribution of `draw` (`FreshChallenges`). The error is the
-supremum, over shape paths, of the summed node errors. The monad `m` is any lawful monad with a
-probability semantics. The run answers bundle queries from the actual data and reads the output
-through the verifier's output oracle map. -/
-theorem OracleVerifier.soundnessWith_of_rbrSoundness {m : Type → Type v}
-    [Monad m] [LawfulMonad m] [EvalDistSemantics m] [LawfulEvalDistSemantics m]
-    {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol : OracleProtocol}
-    {StmtOut : Path protocol → Type} {inputOracles : OracleBundle}
-    {outputOracles : Path protocol → OracleBundle}
-    {V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles}
-    {H : QueryImpl (ambient + challengeSpec oracleRoles protocol) m}
-    {inputLanguage : Set (StmtIn × inputOracles.Data)}
-    {outputLanguage : (path : Path protocol) →
-    Set (OracleVerifier.Output StmtOut outputOracles path)}
-    {draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp}
-    {ε : ChallengeNode oracleRoles protocol → ℝ≥0∞}
-    (fresh : FreshChallenges H draw)
-    (h : Interactive.rbrSoundness oracleRoles protocol
-      inputLanguage
-      (V.validAcceptanceWith ⟨fun q => H (.inl q)⟩ outputLanguage)
-        draw ε) :
-    V.soundnessWith H inputLanguage outputLanguage
-      (⨆ path : Path protocol, ∑ c ∈ challengeNodesOn oracleRoles protocol path, ε c) := by
-  let H' := H.liftTarget (StateT Unit m)
-  have hlift {α : Type} (c : OracleComp (ambient + challengeSpec oracleRoles protocol) α)
-      (st : Unit) : (simulateQ H' c).run' st = simulateQ H c := by
-    rw [simulateQ_liftTarget, StateT.liftM_def, StateT.run'_lift']
-  have hfresh : FreshChallengesAt H' draw := by
-    intro st c event
-    simpa only [H', QueryImpl.liftTarget_apply, StateT.liftM_def, StateT.run'_lift']
-      using fresh c event
-  have hacc : ∀ stmt tr,
-      (∃ st : Unit, V.validAcceptanceUsing ⟨fun q => H' (.inl q)⟩
-        (fun x => x.run' st) outputLanguage stmt tr) ↔
-      V.validAcceptanceWith ⟨fun q => H (.inl q)⟩ outputLanguage
-        stmt tr := by
-    intro stmt tr
-    dsimp only [OracleVerifier.validAcceptanceUsing, OracleVerifier.validAcceptanceWith]
-    change (∃ st : Unit, 0 < Pr{let v ←
-      (simulateQ ((QueryImpl.liftTarget (StateT Unit m)
-        (⟨fun q => H (.inl q)⟩ : QueryImpl ambient m)).addLift
-        ((pathBundle inputOracles protocol tr.path).answer
-          (stmt.2, oracleMessages protocol tr)) : QueryImpl
-            (ambient + (pathBundle inputOracles protocol tr.path).spec)
-            (StateT Unit m))
-        (V.decide stmt.1 tr.path (toView protocol tr)).run).run' st}[
-          ∃ t, v = some t ∧ (t, (V.outputMap stmt.1 tr.path (toView protocol tr)).f
-            (stmt.2, oracleMessages protocol tr)) ∈ outputLanguage tr.path]) ↔ _
-    simp only [stateLift_addLift, simulateQ_stateLift_run', exists_const]
-  have h' : Interactive.rbrSoundness oracleRoles protocol
-    inputLanguage
-      (fun stmt tr => ∃ st : Unit, V.validAcceptanceUsing ⟨fun q => H' (.inl q)⟩
-        (fun x => x.run' st) outputLanguage stmt tr) draw ε := by
-    simpa only [hacc] using h
-  have bound := OracleVerifier.soundnessUsing_of_rbrSoundness (init := pure ()) hfresh h'
-  simpa only [hlift, LawfulMonad.pure_bind] using bound
-
-/-- Round-by-round soundness of an oracle verifier implies `OracleVerifier.soundnessWith H` with
-the sum of all node errors, when `H` answers challenges with the distribution of `draw`
-(`FreshChallenges`). -/
-theorem OracleVerifier.soundnessWith_of_rbrSoundness_tsum {m : Type → Type v}
-    [Monad m] [LawfulMonad m] [EvalDistSemantics m] [LawfulEvalDistSemantics m]
-    {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol : OracleProtocol}
-    {StmtOut : Path protocol → Type} {inputOracles : OracleBundle}
-    {outputOracles : Path protocol → OracleBundle}
-    {V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles}
-    {H : QueryImpl (ambient + challengeSpec oracleRoles protocol) m}
-    {inputLanguage : Set (StmtIn × inputOracles.Data)}
-    {outputLanguage : (path : Path protocol) →
-    Set (OracleVerifier.Output StmtOut outputOracles path)}
-    {draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp}
-    {ε : ChallengeNode oracleRoles protocol → ℝ≥0∞}
-    (fresh : FreshChallenges H draw)
-    (h : Interactive.rbrSoundness oracleRoles protocol
-      inputLanguage
-      (V.validAcceptanceWith ⟨fun q => H (.inl q)⟩ outputLanguage)
-        draw ε) :
-    V.soundnessWith H inputLanguage outputLanguage (∑' c, ε c) := fun ProverOut stmt hlang p =>
-  (soundnessWith_of_rbrSoundness fresh h ProverOut stmt hlang p).trans
-    (iSup_sum_challengeNodesOn_le_tsum ε)
-
-/-- Round-by-round soundness of an oracle verifier implies `OracleVerifier.soundnessWith H` with
-error `k • e`, when `H` answers challenges with the distribution of `draw`, every node error is
-at most `e` and every shape path meets at most `k` challenge nodes. -/
-theorem OracleVerifier.soundnessWith_of_rbrSoundness_uniform {m : Type → Type v}
-    [Monad m] [LawfulMonad m] [EvalDistSemantics m] [LawfulEvalDistSemantics m]
-    {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol : OracleProtocol}
-    {StmtOut : Path protocol → Type} {inputOracles : OracleBundle}
-    {outputOracles : Path protocol → OracleBundle}
-    {V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles}
-    {H : QueryImpl (ambient + challengeSpec oracleRoles protocol) m}
-    {inputLanguage : Set (StmtIn × inputOracles.Data)}
-    {outputLanguage : (path : Path protocol) →
-    Set (OracleVerifier.Output StmtOut outputOracles path)}
-    {draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp}
-    {ε : ChallengeNode oracleRoles protocol → ℝ≥0∞}
-    {e : ℝ≥0∞} {k : ℕ}
-    (fresh : FreshChallenges H draw)
-    (h : Interactive.rbrSoundness oracleRoles protocol
-      inputLanguage
-      (V.validAcceptanceWith ⟨fun q => H (.inl q)⟩ outputLanguage)
-        draw ε)
-    (hε : ∀ c, ε c ≤ e)
-    (hcount : ∀ path, (challengeNodesOn oracleRoles protocol path).card ≤ k) :
-    V.soundnessWith H inputLanguage outputLanguage (k • e) := fun ProverOut stmt hlang p =>
-  (soundnessWith_of_rbrSoundness fresh h ProverOut stmt hlang p).trans
-    (iSup_sum_challengeNodesOn_le_nsmul hε hcount)
-
 section OracleVerifier
 
-variable {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι}
-  {protocol : OracleProtocol} {StmtOut : Path protocol → Type} {inputOracles : OracleBundle}
-  {outputOracles : Path protocol → OracleBundle}
-  {V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles} {world :
-    StatefulOracle unifSpec ambient} [Nonempty world.State]
+variable {StmtIn : Type} {protocol : OracleProtocol} {StmtOut : Type}
+  {inputOracles : OracleBundle} {outputOracles : OracleBundle}
+  {V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles}
   {inputLanguage : Set (StmtIn × inputOracles.Data)}
-  {outputLanguage : (path : Path protocol) →
-    Set (OracleVerifier.Output StmtOut outputOracles path)}
+  {outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles)}
   {draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp}
   {ε : ChallengeNode oracleRoles protocol → ℝ≥0∞}
 
-/-- Round-by-round soundness of an oracle verifier implies its soundness for every initial state
-distribution. The error is the supremum, over shape paths, of the sum of the node errors along the
-path. Acceptance is the verifier's decision on the input data and the run's oracle messages, with
-its output read through the verifier's output oracle map. -/
+/-- Round-by-round soundness of an oracle verifier implies its soundness when every challenge is
+drawn fresh from `draw`. The error is the supremum, over shape paths, of the sum of the node errors
+along the path. Acceptance is the verifier's decision on the input data and the run's oracle
+messages, with its output read through the verifier's output oracle map. -/
 theorem OracleVerifier.soundness_of_rbrSoundness
-    (h : V.rbrSoundness world.impl inputLanguage outputLanguage draw ε) :
-    V.soundness (world.prod (.ofStateless draw)) inputLanguage outputLanguage
+    (h : V.rbrSoundness inputLanguage outputLanguage draw ε) :
+    V.soundness (.ofStateless draw) inputLanguage outputLanguage
       (⨆ path : Path protocol, ∑ c ∈ challengeNodesOn oracleRoles protocol path, ε c) := by
-  apply (V.soundness_iff_soundnessUsing _ inputLanguage outputLanguage _).mpr
-  simp only [OracleVerifier.soundnessUsing,
-    StatefulOracle.experiment_reassocRight, StatefulOracle.experiment_prod_ofStateless]
-  apply OracleVerifier.soundnessUsing_of_rbrSoundness (init := world.init)
-    (freshChallengesAt_addLift world.withImports.impl draw)
-  have hacc (stmt : StmtIn × inputOracles.Data) (tr : OracleTranscript protocol) :
-      (∃ st : world.withImports.State,
-        (V.liftWorld (ambient := unifSpec + ambient)).validAcceptanceUsing world.withImports.impl
-          (fun x => x.run' st) outputLanguage stmt tr) ↔
-      (∃ st : world.State, V.validAcceptanceUsing world.impl
-        (fun x => x.run' st) outputLanguage stmt tr) := by
-    refine exists_congr fun st => ?_
-    unfold OracleVerifier.validAcceptanceUsing
-    let path := tr.path
-    let view := toView protocol tr
-    let data : (pathBundle inputOracles protocol path).Data := (stmt.2, oracleMessages protocol tr)
-    let V' := V.liftWorld (ambient := unifSpec + ambient)
-    have hsim :
-        simulateQ (r := StateT world.State ProbComp)
-          (world.withImports.impl.addLift ((pathBundle inputOracles protocol path).answer data))
-          (V'.decide stmt.1 path view).run =
-        simulateQ (r := StateT world.State ProbComp)
-          (world.impl.addLift ((pathBundle inputOracles protocol path).answer data))
-          (V.decide stmt.1 path view).run := by
-      calc
-        _ = simulateQ world.withImports.impl (V'.decideWith stmt.1 path view data) :=
-          (V'.simulateQ_decideWith world.withImports.impl stmt.1 path view data).symm
-        _ = simulateQ world.impl (V.decideWith stmt.1 path view data) := by
-          dsimp only [V']
-          simp only [OracleVerifier.decideWith_liftWorld_coins,
-            QueryImpl.passthrough_add, QueryImpl.simulateQ_add_liftComp_right]
-        _ = _ := V.simulateQ_decideWith world.impl stmt.1 path view data
-    change 0 < Pr{let v ← (StateT.run'
-      (simulateQ (world.withImports.impl.addLift ((pathBundle inputOracles protocol path).answer
-        data))
-        (V'.decide stmt.1 path view).run) st)}[_] ↔ _
-    rw [hsim]
+  obtain ⟨F, hF⟩ := (V.rbrSoundness_iff inputLanguage outputLanguage draw ε).mp h
+  rw [OracleVerifier.soundness_iff]
+  intro ProverOut stmt hlang p
+  let : MeasurableSpace
+      (Outcome oracleRoles protocol ProverOut (OracleVerifier.Output StmtOut outputOracles)) := ⊤
+  let spec := unifSpec + challengeSpec oracleRoles protocol
+  let k : (tr : OracleTranscript protocol) → ProverOut tr →
+      OracleComp spec
+        (Outcome oracleRoles protocol ProverOut (OracleVerifier.Output StmtOut outputOracles)) :=
+    fun tr out => pure ⟨tr, out, V.decisionOn stmt tr⟩
+  have hrun : V.run stmt.1 stmt.2 p =
+      TwoParty.Lens.run protocol (p.simulate ⟨fun q => liftM (spec.query (.inl q))⟩)
+        (sampler oracleRoles protocol fun c => liftM (spec.query (.inr c))) >>=
+        fun r => k r.1 r.2.1 := by
+    rw [OracleVerifier.run_eq]
     rfl
-  have ambientHandler : (⟨fun q => world.withImports.impl q⟩ :
-      QueryImpl (unifSpec + ambient) (StateT world.State ProbComp)) = world.withImports.impl := rfl
-  simp only [QueryImpl.addLift_def, QueryImpl.add_apply_inl, QueryImpl.liftTarget_self,
-    ambientHandler, hacc]
-  simpa only [OracleVerifier.rbrSoundness,
-    OracleVerifier.validAcceptance_iff_validAcceptanceUsing (outputLanguage := outputLanguage)]
-    using h
+  rw [experiment_ofStateless, hrun, ← prEvent_eq_evalDist_of_discrete]
+  refine prEvent_run_le (QueryImpl.id' unifSpec + draw)
+    (fun obs => ∃ stmtOut, obs.2.2 = some stmtOut ∧ stmtOut ∈ outputLanguage) protocol
+    (fun pathPrefix history => F.toFun pathPrefix history stmt) draw ε
+    (fun c => liftM (spec.query (.inr c))) k ?_ (hF stmt hlang) ?_ _
+  · intro c event
+    rw [simulateQ_spec_query]
+    rfl
+  · intro tr out hne
+    by_contra hpos
+    apply hne
+    refine StateFunction.escapeAlong oracleRoles F hlang ?_
+    by_contra hreject
+    apply hpos
+    classical
+    simp only [k, simulateQ_pure, LawfulApplicative.map_pure, prEvent_pure_prop]
+    exact ite_eq_right_iff.mpr fun h => (hreject h).elim
 
 /-- Round-by-round soundness of an oracle verifier implies its soundness with the sum of all node
 errors. -/
 theorem OracleVerifier.soundness_of_rbrSoundness_tsum
-    (h : V.rbrSoundness world.impl inputLanguage outputLanguage draw ε) :
-    V.soundness (world.prod (.ofStateless draw)) inputLanguage outputLanguage (∑' c, ε c) := by
-  have hs := soundness_of_rbrSoundness (world := world) h
+    (h : V.rbrSoundness inputLanguage outputLanguage draw ε) :
+    V.soundness (.ofStateless draw) inputLanguage outputLanguage (∑' c, ε c) := by
+  have hs := soundness_of_rbrSoundness h
   rw [OracleVerifier.soundness_iff] at hs ⊢
   intro ProverOut stmt hlang p
   exact (hs ProverOut stmt hlang p).trans (iSup_sum_challengeNodesOn_le_tsum ε)
@@ -1342,10 +1095,10 @@ theorem OracleVerifier.soundness_of_rbrSoundness_tsum
 /-- If every node error is at most `e` and every shape path meets at most `k` challenge nodes,
 round-by-round soundness of an oracle verifier implies its soundness with error `k • e`. -/
 theorem OracleVerifier.soundness_of_rbrSoundness_uniform {e : ℝ≥0∞} {k : ℕ}
-    (h : V.rbrSoundness world.impl inputLanguage outputLanguage draw ε) (hε : ∀ c, ε c ≤ e)
+    (h : V.rbrSoundness inputLanguage outputLanguage draw ε) (hε : ∀ c, ε c ≤ e)
     (hcount : ∀ path, (challengeNodesOn oracleRoles protocol path).card ≤ k) :
-    V.soundness (world.prod (.ofStateless draw)) inputLanguage outputLanguage (k • e) := by
-  have hs := soundness_of_rbrSoundness (world := world) h
+    V.soundness (.ofStateless draw) inputLanguage outputLanguage (k • e) := by
+  have hs := soundness_of_rbrSoundness h
   rw [OracleVerifier.soundness_iff] at hs ⊢
   intro ProverOut stmt hlang p
   exact (hs ProverOut stmt hlang p).trans (iSup_sum_challengeNodesOn_le_nsmul hε hcount)
