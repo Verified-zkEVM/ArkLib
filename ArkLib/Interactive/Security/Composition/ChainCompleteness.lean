@@ -347,8 +347,8 @@ variable {S : ℕ → Type} {B : ℕ → OracleBundle}
 /-- **Provers for a count-down family of chains.** `c k` is the chain with `k` segments left, as
 in `StageChain.Composed.iterateDownFree`, and `R k` and `W k` are the relation and witness type it
 starts from. From provers `base` for `c 0` and a builder `step k` that extends provers of `c k` to
-provers of `c (k + 1)`, this gives provers of every `c k`. The family `c` is arbitrary, so the
-same iterator serves chains built by `iterateDown` and by `iterateDownFree`. -/
+provers of `c (k + 1)`, this gives provers of every `c k`. The family `c` is arbitrary: it need not
+come from `StageChain.Composed.iterateDownFree`, only be indexed by the number of segments left. -/
 def iterateDown
     (step : (k : ℕ) → Provers final (c k) (W k) (R k) → Provers final (c (k + 1)) (W (k + 1))
       (R (k + 1)))

@@ -609,18 +609,24 @@ section SumFinTests
 
 variable {c : OracleScope} (d : c.bundle.Data)
 
-/-- Summand `i` checks that `i ≠ 1` and returns `i`. -/
+/-- The name of summand `i`'s check. -/
+def summandName : Fin 3 → String
+  | 0 => "summand_0"
+  | 1 => "summand_1"
+  | 2 => "summand_2"
+
+/-- Summand `i` makes a check named after `i` that holds unless `i = 1`, and returns `i`. -/
 def checkedSummand (i : Fin 3) : VerifierComp c ℕ := do
-  VerifierComp.check "ne_one" (i.val != 1)
+  VerifierComp.check (summandName i) (i.val != 1)
   pure i.val
 
 -- An empty sum makes no checks and evaluates to `0`.
 example : (VerifierComp.sumFin (c := c) (R := ℕ) 0 Fin.elim0).eval d = ([], 0) := rfl
 
 -- The summands' checks appear once each, in index order, failing ones included, and the value
--- is the sum `0 + 1 + 2`.
+-- is the sum `0 + 1 + 2`. The check names differ, so a fold in the wrong order fails.
 example : (VerifierComp.sumFin 3 checkedSummand).eval d =
-    ([⟨"ne_one", true⟩, ⟨"ne_one", false⟩, ⟨"ne_one", true⟩], 3) := rfl
+    ([⟨"summand_0", true⟩, ⟨"summand_1", false⟩, ⟨"summand_2", true⟩], 3) := rfl
 
 end SumFinTests
 
