@@ -14,6 +14,12 @@ against their verifiers over `ZMod 7`, on `f = 1 + 2x₀ + 3x₁ + x₀x₁` and
 `∑ f = 1`. With the challenges `3` and `5`, the honest messages are `5 + 5X` and `6X`, and the
 final claim is `f(3, 5) = 2`. A query to the final oracle of the chain makes one query to `f`, at
 `(3, 5)`.
+
+A second group of checks uses the domain `[0, 0]`, which lists the point `0` twice. The constant
+`1` then sums to `2`, and the honest round accepts `2` and rejects `1`. A cheating prover with the
+false claim `2` about the zero polynomial sends `X + 1`, which passes the round's check. The chain
+does not check its final claim: it returns the claim `r + 1` about the zero constant for every
+challenge `r`, and that claim is true only at `r = 6`, one challenge in seven.
 -/
 
 namespace Sumcheck.RelativeTest
@@ -129,5 +135,52 @@ def finalQueryLog : F × List (Option (F × F)) :=
 /-- info: true -/
 #guard_msgs in
 #eval finalQueryLog == (2, [some (3, 5)])
+
+/-! ### Repeated domain points -/
+
+/-- The domain `[0, 0]`, which lists the point `0` twice. -/
+def Drep : Fin 2 → F := ![0, 0]
+
+/-- The constant polynomial `1` in one variable. Its sum over `[0, 0]` is `2`. -/
+def one : Input F 1 1 := ⟨1, by decide +kernel⟩
+
+/-- The zero polynomial in one variable. Its sum over `[0, 0]` is `0`. -/
+def zero : Input F 1 1 := ⟨0, by decide +kernel⟩
+
+/-- The cheating message `X + 1`. It sums to `2` over `[0, 0]`, so it passes the check for the
+false claim `2` about `zero`. -/
+def cheat : Sumcheck.Impl.Representation.Message F 1 :=
+  ⟨CompPoly.CPolynomial.X + 1, by decide +kernel⟩
+
+/-- Run the honest prover of one round over `[0, 0]` on the claim `t` about `one`, with challenge
+`r`. -/
+def runRepeated (t r : F) :=
+  simulateQ (coins + (⟨roundChallenge r⟩ :
+      QueryImpl (challengeSpec oracleRoles (roundProtocol F 1)) Id))
+    ((Choreo.oracleReduction (round 1 Drep 0)).runOutcome t one ())
+
+-- The honest round accepts `2`, the sum of `1` with the point `0` counted twice.
+/-- info: true -/
+#guard_msgs in
+#eval (runRepeated 2 3).2.2.isSome
+
+-- The honest round rejects `1`, the sum over the set `{0}`.
+/-- info: true -/
+#guard_msgs in
+#eval (runRepeated 1 3).2.2.isNone
+
+/-- For each challenge `r`, whether the one-round chain over `[0, 0]` accepts the cheating message
+`X + 1` for the false claim `2` about `zero`, and if so whether its output claim is true. -/
+def cheatOutcomes : List (Option Bool) :=
+  (List.finRange 7).map fun r =>
+    ((chain 1 Drep 1).verifier.decisionOn (2, zero) ⟨cheat, (r : F), ⟨⟩⟩).map
+      fun out => out.2.val.eval Fin.elim0 == out.1
+
+-- The chain accepts the cheating message at every challenge. Its output claim `r + 1` about the
+-- zero constant is true only at `r = 6`.
+/-- info: true -/
+#guard_msgs in
+#eval cheatOutcomes ==
+  [some false, some false, some false, some false, some false, some false, some true]
 
 end Sumcheck.RelativeTest

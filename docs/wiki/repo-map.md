@@ -83,7 +83,8 @@ home_page/            site assets and assembled website root
   Separately, `Relative.lean` states Sumcheck as one relative `Choreo` round per variable at
   CompPoly carriers (`round`, whose output oracle `fixFirstVar r` fixes the first variable). It
   builds the `k`-round chain from statement-free segments (`chain`) and proves perfect
-  completeness, round-by-round soundness and soundness `k * deg / |R|`; see
+  completeness and, over a finite integral domain with uniform challenges, round-by-round
+  soundness and soundness `k * deg / |R|`; see
   [D13](../design/interaction-rebuild/D13-choreo.md). Tests live in
   `ArkLibTest/ProofSystem/Sumcheck/`, including `Relative.lean`.
 - `ArkLib/OracleReduction/` remains the conceptual center of the legacy reduction and security

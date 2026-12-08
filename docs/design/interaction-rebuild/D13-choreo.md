@@ -1,12 +1,13 @@
 # D13. Mode-indexed choreographies (`Choreo`), `RBRSoundnessTree`, and relative Sumcheck
 
 **Status:** Proposed: awaiting maintainer approval.
-**Implemented by:** PRs #1715–#1718 (building on #1714 and #1722) and PR #1719 (relative Sumcheck
-and this design record).
+**Implemented by:** PRs #1715–#1718 (building on #1714 and #1722), PR #1727 (iteration, error
+and verifier-sum helpers) and PR #1719 (relative Sumcheck and this design record).
 **Scope:** Adds `ArkLib/Interactive/Security/RoundByRound/Tree.lean` (#1715),
 `ArkLib/Interactive/Choreo/` (`Context.lean`, `Basic.lean`, `Projection.lean`, `Erase.lean` in
 #1716; `Composition.lean` in #1717),
-`ArkLib/Interactive/Security/Composition/RoundByRoundSoundness.lean` (#1718), and
+`ArkLib/Interactive/Security/Composition/RoundByRoundSoundness.lean` (#1718), helpers in those
+modules and in `StageChain` and the RBR implications (#1727), and
 `ArkLib/ProofSystem/Sumcheck/Relative.lean` (#1719, with this design record).
 
 Every `ArkLib/Interactive/` module keeps Lean 4.36 module structure (`module`, `public import`,
@@ -14,7 +15,7 @@ Every `ArkLib/Interactive/` module keeps Lean 4.36 module structure (`module`, `
 zero new protocol trees or ad-hoc executors: `Choreo` indexes directly over PolyFun's
 `FreeM PlainPoly Unit` (`Protocol`) and `FreeM OraclePoly Unit` (`OracleProtocol`).
 Unlike records D0–D12 (which specified work before implementation), this record documents code
-that landed in PRs #1715–#1718 and PR #1719; the Lean block below quotes
+from PRs #1715–#1718, #1727 and #1719; the Lean block below quotes
 `ArkLib/Interactive/Choreo/Context.lean`.
 
 ## Decision
@@ -142,7 +143,9 @@ manual `Cursor.Spine` or `PartialTranscriptAt` induction in protocol proofs.
 
 PR #1719 states Sumcheck as one relative round, repeated once per variable, in parallel with
 `indexedVerifier`. `Sumcheck.Relative` builds on `Choreo` (#1716, #1717), `RBRSoundnessTree`
-(#1715), `StageChain.Composed.consFree` (#1633) and `StageChain.RbrSoundnessStages` (#1718):
+(#1715), `StageChain.Composed.consFree` (#1633), `StageChain.RbrSoundnessStages` (#1718), and the
+helpers of #1727 (`VerifierComp.sumFin`, `Choreo.oracleReduction_completeness_of_jointRun`, the
+count-down iterators and the error and challenge-count lemmas):
 
 - **Claims and oracles.** A claim with `k` variables left is a target `t` and a polynomial
   `f : CMvPolynomial k R` with degree at most `deg` in each variable. It holds when
@@ -158,8 +161,8 @@ PR #1719 states Sumcheck as one relative round, repeated once per variable, in p
   `Choreo.oracleVerifier`, `Choreo.oracleAccepts`, `Choreo.oracleProver` and
   `Choreo.oracleReduction` of the script. No verifier is written by hand, and all four are
   computable because the carriers are CompPoly types.
-- **One-round security.** `round_completeness` proves perfect completeness for every challenge
-  implementation from the joint run (`Choreo.oracleReduction_completeness_of_jointRun`).
+- **One-round security.** `round_completeness` proves perfect completeness for every stateless
+  challenge implementation from the joint run (`Choreo.oracleReduction_completeness_of_jointRun`).
   `round_rbrSoundness` proves round-by-round soundness with error `deg / |R|` through
   `RBRSoundnessTree`. From a false claim `t`, a message that passes the check sums to `t` over `D`
   and the honest message does not. The two messages therefore differ. When `R` is a finite integral
@@ -193,9 +196,13 @@ PR #1719 states Sumcheck as one relative round, repeated once per variable, in p
    could not run. It wrote a second, executable verifier and proved the two equal. With CompPoly
    carriers the honest message is computable, so the projected verifier runs as it is.
 3. **Full `OracleVerifier.Agrees` for sequential composition.** Requiring `outputMap.f` agreement on
-   rejecting transcripts fails when `Choreo.bind` skips suffix queries after an early `guard`
-   failure. Weakening to `OracleVerifier.DecisionAgrees` keeps every security transfer while allowing
-   unconditional composition.
+   rejecting transcripts fails for `Choreo.bind`. Its output map computes the intermediate values
+   of the script on every transcript, while an `OutputCompatibility` passed to
+   `OracleVerifier.append` constrains the appended output map only when the prefix accepts. The
+   two maps can therefore differ on a transcript that both verifiers reject. Weakening to
+   `OracleVerifier.DecisionAgrees` keeps the security transfers listed in section 4 (completeness
+   for the same honest prover paired with either verifier) and holds for every
+   `OutputCompatibility`.
 4. **The `Fin`-indexed `StageChain.Composed.iterate` for the Sumcheck chain.** Indexing round `i`
    by `i : Fin (n + 1)` with `n - i` variables left needs a cast between `n - i.succ + 1` and
    `n - i` at every round, and transports of provers and certificates along chain equalities.
@@ -203,17 +210,20 @@ PR #1719 states Sumcheck as one relative round, repeated once per variable, in p
 
 ## Consequences
 
-- **Endpoint execution and security transfer:** every `Choreo` script compiles to `Interactive`
-  provers, verifiers, `Accepts` certificates, and `Choreo.erase` plain reductions, with proved
-  equivalence to `Choreo.jointRun` / `Choreo.plainJointRun` and unconditional `DecisionAgrees`
-  under `Choreo.bind`.
+- **Endpoint execution and security transfer:** a plain-mode `Choreo` script compiles to a plain
+  prover, verifier and reduction, equivalent to `Choreo.plainJointRun`. An oracle-mode script over
+  a base scope compiles to an oracle prover, verifier, `Accepts` certificate and reduction,
+  equivalent to `Choreo.jointRun`, and `Choreo.erase` turns it into a plain script. Under
+  `Choreo.bind` the oracle verifier satisfies `DecisionAgrees` with `OracleVerifier.append` for
+  every `OutputCompatibility`. The raw output maps can differ on rejecting transcripts, and
+  completeness transfers for the same honest prover paired with either verifier.
 - **Coexisting Sumcheck formulations:** `Sumcheck.Relative` lives alongside `indexedVerifier` as a
   parallel relative-round formulation without altering `indexedVerifier` or its existing proofs.
 - **Executable relative Sumcheck:** `Sumcheck.Relative` uses the CompPoly carriers of
   `Sumcheck.Computable` (`CMvPolynomial` inputs and `Representation.Message`), so its tests run the
   honest provers against the projected verifiers.
 - **Placement of generic helpers:** the generic lemmas that the chain needs (`VerifierComp.sumFin`,
-  the count-down iterators, `combineDraw_le`, `StageChain.RbrSoundnessStages.error_le` and the
+  `Choreo.oracleReduction_completeness_of_jointRun`, the count-down iterators, `combineDraw_le`, `StageChain.RbrSoundnessStages.error_le` and the
   challenge-count lemmas) live with their owners in `ArkLib/Interactive/`, added by PR #1727. The
   Sumcheck module contains no generic lemma.
 

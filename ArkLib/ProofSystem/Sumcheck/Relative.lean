@@ -95,10 +95,12 @@ meets `k` challenges, so `OracleVerifier.soundness_of_rbrSoundness_uniform` turn
   statement. `StageChain.Composed.consFree` uses this to compose output oracles without running
   the earlier verifiers again. Each round's map `fixFirstVar r` answers a query with one query to
   its input, so a query to the final oracle of `chain D k` makes one query to the input oracle, at
-  the point `(r₁, …, r_k)`. With `StageChain.Composed.cons`, each query would rerun every earlier
-  round's verifier.
+  the point `(r₁, …, r_k)`. With `StageChain.Composed.cons`, each query would first run every
+  earlier round's accepted-statement program (the `outQ` of `Choreo.oracleAccepts`), which
+  queries the round message to compute `g(r)`, even on a transcript that fails the check.
 * **Uniform challenges.** The chain draws every challenge with `$ᵗ R` (`draw`), which is what the
-  soundness bound needs. Completeness holds for every stateless challenge implementation.
+  soundness bound needs. Completeness holds for every stateless challenge implementation, but
+  `chain` still needs `SampleableType R` to store `draw` in each stage.
 
 ## References
 
@@ -137,11 +139,10 @@ def input (k : ℕ) : OracleBundle :=
 
 variable (R) in
 /-- The shape of one round: the prover sends a `Message R deg` as an oracle answering evaluation
-queries, then the verifier sends a challenge in `R`. This is `Interpreted.protocol` with one
-round. -/
+queries, then the verifier sends a challenge in `R`. It is `Interpreted.protocol` with one
+round, the protocol whose challenge `draw` samples. -/
 abbrev roundProtocol : OracleProtocol :=
-  OracleProtocol.oracle (Message R deg) (Interpreted.messageInterface (evaluate R deg))
-    (OracleProtocol.challenge R OracleProtocol.done)
+  Interpreted.protocol R (Message R deg) (evaluate R deg) 1
 
 variable (R) in
 /-- The uniform challenge sampler of `roundProtocol`: the one challenge is drawn with `$ᵗ R`. -/
@@ -177,7 +178,9 @@ def roundCheck [DecidableEq R] {c : Choreo.OracleScope}
   VerifierComp.check "sum" (decide (sum = t))
   VerifierComp.ask g r
 
-/-- The verifier's check makes one named check, `∑ i, g(D i) = t`, and returns `g(r)`. -/
+/-- Under total evaluation, the verifier's check makes one named check, `∑ i, g(D i) = t`, and
+returns the candidate value `g(r)`. `eval` computes `g(r)` also when the check fails; the
+verifier outputs it only when the check passes. -/
 @[simp]
 theorem eval_roundCheck [DecidableEq R] {c : Choreo.OracleScope}
     (g : Choreo.OracleHandle c ⟨Message R deg, Interpreted.messageInterface (evaluate R deg)⟩)
@@ -195,6 +198,16 @@ section Round
 
 variable [Nontrivial R]
 
+/-- Fixing the first variable does not raise the degree in any remaining variable:
+`(partialEvalFirst r f).degreeOf j ≤ f.degreeOf j.succ`. This packages CompPoly's bound on each
+monomial, `CMvPolynomial.partialEvalFirst_degreeOf_le`, as a bound on the polynomial. -/
+theorem degreeOf_partialEvalFirst_le {k : ℕ} (r : R) (j : Fin k)
+    (f : CMvPolynomial (k + 1) R) :
+    (CMvPolynomial.partialEvalFirst r f).degreeOf j ≤ f.degreeOf j.succ :=
+  Finset.sup_le fun m hm => CMvPolynomial.partialEvalFirst_degreeOf_le r j f
+    (fun m' hm' => Finset.le_sup (f := fun m : CMvMonomial (k + 1) => m.degreeOf j.succ)
+      (by simpa using hm')) m (by simpa using hm)
+
 variable {deg} in
 /-- **The virtual oracle `f(r, ·)`.** It turns the input oracle with `k + 1` variables into the
 input oracle with `k` variables by fixing the first variable to `r`. Its data is
@@ -203,41 +216,33 @@ with the single query `Fin.cons r x` to `f`. This is the output oracle of `round
 def fixFirstVar {k : ℕ} (r : R) : OracleMap (input R deg (k + 1)) (input R deg k)
     where
   f p := ⟨CMvPolynomial.partialEvalFirst r p.val, fun j =>
-    Finset.sup_le fun m hm => CMvPolynomial.partialEvalFirst_degreeOf_le r j p.val
-      (fun m' hm' => (Finset.le_sup (f := fun m : CMvMonomial (k + 1) => m.degreeOf j.succ)
-        (by simpa using hm')).trans (p.property j.succ)) m (by simpa using hm)⟩
+    (degreeOf_partialEvalFirst_le r j p.val).trans (p.property j.succ)⟩
   impl.toFun x := liftM ((input R deg (k + 1)).spec.query (Fin.cons r x))
   law p x := (CMvPolynomial.partialEvalFirst_eval r p.val x).symm
 
 /-! ### The honest round message -/
 
 /-- **The honest round polynomial** `g(X) = ∑ x : Fin k → Fin d, f(X, D ∘ x)`, computed on
-CompPoly's carriers: split off the first variable with `finSuccEquivNth 0`, evaluate the
-coefficients at `D ∘ x` and sum over every `x`. This is `indexedRoundPolynomial` at round `0`
+CompPoly's carriers as `Impl.Computable.restrictionSum` at variable `0` with the points `D ∘ x`:
+split off the first variable, evaluate the coefficients at `D ∘ x` and sum over every `x`. It
+agrees with `indexedRoundPolynomial` at round `0`
 with no challenges, without the casts that its prefix of challenges needs. -/
 def roundPolynomial {k : ℕ} (f : CMvPolynomial (k + 1) R) : CPolynomial R :=
-  ∑ x : Fin k → Fin d,
-    CPolynomial.mapRingHom (CMvPolynomial.evalHom (D ∘ x)) (CMvPolynomial.finSuccEquivNth 0 f)
+  Impl.Computable.restrictionSum 0 (fun x : Fin k → Fin d => D ∘ x) f
 
 /-- The honest round polynomial is the sum of the restrictions of `f` to the lines through
 `D ∘ x` in the first variable. -/
 theorem roundPolynomial_toPoly {k : ℕ} (f : CMvPolynomial (k + 1) R) :
     (roundPolynomial D f).toPoly =
-      ∑ x : Fin k → Fin d, (CPoly.fromCMvPolynomial f).evalExcept (0 : Fin (k + 1)) (D ∘ x) := by
-  rw [roundPolynomial, Impl.Computable.toPoly_sum]
-  simp_rw [Impl.Computable.projectedSummand_toPoly]
-  rfl
+      ∑ x : Fin k → Fin d, (CPoly.fromCMvPolynomial f).evalExcept (0 : Fin (k + 1)) (D ∘ x) :=
+  Impl.Computable.restrictionSum_toPoly 0 _ f
 
 /-- The honest round polynomial has degree at most `deg` when `f` has degree at most `deg` in
 its first variable. -/
 theorem roundPolynomial_degree_le {k : ℕ} (f : CMvPolynomial (k + 1) R)
     (hf : f.degreeOf 0 ≤ deg) :
-    (roundPolynomial D f).degree ≤ deg := by
-  rw [CPolynomial.degree_toPoly, roundPolynomial_toPoly]
-  refine Polynomial.natDegree_le_iff_degree_le.mp
-    (Polynomial.natDegree_sum_le_of_forall_le _ _ fun x _ => ?_)
-  exact (MvPolynomial.natDegree_evalExcept_le 0 _ _).trans
-    ((congrFun (CPoly.degreeOf_equiv (S := R) (p := f)) 0).symm.le.trans hf)
+    (roundPolynomial D f).degree ≤ deg :=
+  Impl.Computable.restrictionSum_degree_le 0 _ f hf
 
 /-- **The honest round message**: `roundPolynomial D f` with its degree bound, the oracle message
 that the honest prover sends in `round`. -/
@@ -297,10 +302,10 @@ theorem eval_round (k : ℕ) (t : R) (f : Input R deg (k + 1)) (g : Message R de
   rfl
 
 /-- **Perfect completeness of one round**, for every stateless challenge implementation
-(`.ofStateless challenges`): from a true claim
-with `k + 1` variables, the honest prover makes the verifier accept, and the output claim with
-`k` variables is true. The check passes by `sum_evaluate_roundMessage` and the output claim holds
-by `evaluate_roundMessage_eq_sum_fixFirstVar`. -/
+(`.ofStateless challenges`): from a true claim with `k + 1` variables, the honest prover makes the
+verifier accept, and the output claim with `k` variables is true. The check passes by
+`sum_evaluate_roundMessage` and the output claim holds by
+`evaluate_roundMessage_eq_sum_fixFirstVar`. -/
 theorem round_completeness (k : ℕ)
     (challenges : QueryImpl (challengeSpec oracleRoles (roundProtocol R deg)) ProbComp) :
     (Choreo.oracleReduction (round deg D k)).completeness (.ofStateless challenges)
@@ -344,8 +349,9 @@ def chain (k : ℕ) : StageChain.Composed R (input R deg k) R (input R deg 0) :=
   (StageChain.Composed.iterateDownFree (StmtIn := fun _ => R) (B := input R deg)
     (roundSegment deg D) (.nil _) (StageChain.Composed.nil_free _) k).1
 
-/-- **The honest provers of `chain`**: the prover of `round deg D k` at every stage, each with
-completeness error `0`. The chain prover is `(provers deg D k).prover`. -/
+/-- **The honest provers of `chain`**: the stage of `chain D k` that runs `round deg D i` gets
+the prover of `round deg D i`, for `i` from `k - 1` down to `0`, each with completeness error `0`.
+`chain D 0` has no stages and no prover moves. The chain prover is `(provers deg D k).prover`. -/
 def provers (k : ℕ) :
     StageChain.Provers {q : (R × Input R deg 0) × Unit | q.1 ∈ sumcheckLang deg D 0}
       (chain deg D k).chain Unit {q | q.1 ∈ sumcheckLang deg D k} :=
@@ -354,10 +360,11 @@ def provers (k : ℕ) :
     (fun k Ps => .cons _ (Choreo.oracleProver (round deg D k)) 0 fun _ => Ps) .nil k
 
 /-- **Perfect completeness of the chain**, for every stateless challenge implementation
-(`.ofStateless challenges`): from a true claim
-with `k` variables, the honest provers make the chain verifier accept, and the final claim is
-true. Every stage is complete by `round_completeness`, and `StageChain.Provers.completeness`
-composes them. -/
+(`.ofStateless challenges`): from a true claim with `k` variables, the honest provers make the
+chain verifier accept, and the final claim is true. Every stage is complete by
+`round_completeness`, and `StageChain.Provers.completeness` composes them. The theorem needs
+`SampleableType R` only because `chain` stores the uniform sampler `draw` in each stage; the
+completeness experiment draws challenges from `challenges`. -/
 theorem chain_completeness (k : ℕ)
     (challenges : QueryImpl (challengeSpec oracleRoles (chain deg D k).chain.protocol) ProbComp) :
     ((provers deg D k).reduction (chain deg D k).compatibility).completeness
@@ -395,10 +402,11 @@ section Soundness
 
 variable [IsDomain R] [Fintype R] [SampleableType R]
 
-/-- **Round-by-round soundness of one round**, with error `deg / |R|` at its challenge. From a
-false claim `t`, the prover's message `g` either fails the check, or sums to `t` over `D` while
-the honest message does not. In the second case the two messages differ, and the output claim is
-true only if `g` agrees with the honest message at `r`, which has probability at most `deg / |R|`
+/-- **Round-by-round soundness of one round**, with error `deg / |R|` at its challenge, when `R` is
+a finite integral domain and the challenge is drawn uniformly (`draw`). From a false claim `t`, the
+prover's message `g` either fails the check, or sums to `t` over `D` while the honest message does
+not. In the second case the two messages differ, and the output claim is true only if `g` agrees
+with the honest message at `r`, which has probability at most `deg / |R|`
 (`Probability.prob_agreement_of_sum_ne`). -/
 theorem round_rbrSoundness (k : ℕ) :
     (Choreo.oracleVerifier (round deg D k)).rbrSoundness (sumcheckLang deg D (k + 1))
@@ -444,7 +452,8 @@ theorem chain_rbrSoundness (k : ℕ) :
   (rbrStages deg D k).composed (chain deg D k)
 
 /-- The round-by-round soundness error of the chain is at most `deg / |R|` at every challenge,
-because every stage's error is. -/
+because every stage's error is. The bound is the per-round bound of `round_rbrSoundness`, which
+assumes a finite integral domain and uniform challenges. -/
 theorem rbrStages_error_le (k : ℕ)
     (ch : ChallengeNode oracleRoles (chain deg D k).chain.protocol) :
     (rbrStages deg D k).error ch ≤ (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞) := by
@@ -453,10 +462,10 @@ theorem rbrStages_error_le (k : ℕ)
       (fun _ _ hT => by exact ⟨fun _ => le_rfl, fun _ => hT⟩) (by exact trivial) k
   exact (rbrStages deg D k).error_le h ch
 
-/-- **Soundness of the chain**, with error `k * deg / |R|`: from a false claim with `k`
-variables, every prover makes the chain verifier output a true final claim with probability at
-most `k * deg / |R|`. This follows from `chain_rbrSoundness`, `rbrStages_error_le` and
-`card_challengeNodesOn_chain`. -/
+/-- **Soundness of the chain**, with error `k * deg / |R|`, when `R` is a finite integral domain and
+the chain draws its challenges uniformly (`draw`): from a false claim with `k` variables, every
+prover makes the chain verifier output a true final claim with probability at most `k * deg / |R|`.
+This follows from `chain_rbrSoundness`, `rbrStages_error_le` and `card_challengeNodesOn_chain`. -/
 theorem chain_soundness (k : ℕ) :
     (chain deg D k).verifier.soundness (.ofStateless ⟨(chain deg D k).chain.draw⟩)
       (sumcheckLang deg D k) (sumcheckLang deg D 0)
