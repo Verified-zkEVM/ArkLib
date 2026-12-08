@@ -34,24 +34,27 @@ grows with the chain.
 * `StageChain.Composed.iterate n seg tail`: `n` chain segments before `tail`.
 * `StageChain.UniformStage`, `StageChain.Composed.ofFinThen`: `iterate` where each segment is one
   stage.
-* `StageChain.Composed.iterateDown seg tail k`: the count-down iteration, a chain with `k` segments
-  left before `tail`, indexed by `k : ℕ`.
-* `StageChain.Composed.iterateDownFree`, `StageChain.Composed.consFreeSeg`: `iterateDown` for
-  segments that keep a chain `Free`, returning each chain with its `Free` evidence, and the
-  segment that puts one `consFree` stage in front.
+* `StageChain.Composed.iterateDownFree seg tail tailFree k`: the count-down iteration, the chain
+  after `k` calls of the segment builders `seg` in front of the `Free` chain `tail`, indexed by
+  `k : ℕ` and returned with its `Free` evidence.
+* `StageChain.Composed.consFreeSeg`: the segment that puts one `consFree` stage in front of a
+  `Free` chain.
 
 ## Main statements
 
 * `StageChain.Composed.iterate_zero`, `StageChain.Composed.iterate_succ`: unfolding `iterate`.
-* `StageChain.Composed.iterateDown_zero`, `StageChain.Composed.iterateDown_succ` and their
-  `iterateDownFree` versions: unfolding the count-down iterations.
+* `StageChain.Composed.iterateDownFree_zero`, `StageChain.Composed.iterateDownFree_succ`:
+  unfolding the count-down iteration.
 
 ## Implementation notes
 
 Through `cons`, a query to the composite output oracles first runs the accepted-statement program
 of every earlier stage, since each boundary recomputes its intermediate statement. `consFree`
-uses `OutputCompatibility.ofStatementFree` instead, and a query then costs one query. Use it for
-stages whose output maps ignore the statement.
+uses `OutputCompatibility.ofStatementFree` instead, which skips that program: a query then makes
+only the queries of the composed output maps (`appendOutputMap`). Use it for stages whose output
+maps ignore the statement. `Free` records only that the output maps ignore the statement, not
+how many queries they make; a chain of single-query maps, such as Sum-check's, answers each query
+with one query to its input oracles.
 
 `iterate` indexes statements and bundles by the `n + 1` boundaries, as
 `StmtIn : Fin (n + 1) → Type`. Segment `i` turns a chain from boundary `i.succ` into a chain from
@@ -61,10 +64,10 @@ several stages.
 A composed chain carries its output statement type and output bundle as indices, so
 `ofFinThen n st tail` has the output types of `tail` by definition, also at symbolic `n`.
 
-`iterateDown` serves protocols whose input type depends on how many stages remain, such as
+`iterateDownFree` serves protocols whose input type depends on how many stages remain, such as
 Sum-check, where the input oracle is a polynomial in as many variables as rounds remain. Its
-boundary `k : ℕ` is the chain with `k` segments left, and segment `k` turns the chain at boundary
-`k` into the chain at boundary `k + 1`. The families are indexed by `ℕ` rather than by
+boundary `k : ℕ` is the chain after `k` segments, and segment `k` turns the chain at boundary `k`
+into the chain at boundary `k + 1`. The families are indexed by `ℕ` rather than by
 `Fin (n + 1)`, so the chain at boundary `k + 1` unfolds by definition to segment `k` in front of the
 chain at boundary `k`. `iterate` instead reindexes its families by `Fin.succ` at each step, so a
 family such as `fun i : Fin (n + 1) => input (n - i)` needs casts between `n - i.succ + 1` and
@@ -193,9 +196,9 @@ def nil_free {StmtIn : Type} (B : OracleBundle) :
 /-- **A boundary with no queried statement.** `StageChain.Composed.cons` with the certificate
 `OutputCompatibility.ofStatementFree` instead of `ofQueried`, for a first verifier whose output map
 `map` does not read the statement and a rest that is `Free` at every path. The composite output map
-is `appendOutputMap`, so a query to an output oracle makes one query, while `ofQueried` first runs
-the first stage's accepted-statement program. The chain accepts what `cons` accepts, since the two
-composites decide alike. -/
+is `appendOutputMap`, so a query to an output oracle makes the queries of `map` and of the rest's
+output map, while `ofQueried` first runs the first stage's accepted-statement program. The chain
+accepts what `cons` accepts, since the two composites decide alike. -/
 def consFree {StmtIn : Type} {B : OracleBundle} (protocol : OracleProtocol) {StmtMid : Type}
     {middle : OracleBundle} (V : OracleVerifier protocol StmtIn StmtMid B middle)
     (draw : (c : ChallengeNode oracleRoles protocol) → ProbComp (challengeSpec
@@ -264,44 +267,23 @@ theorem iterate_succ (n : ℕ) {StmtIn : Fin (n + 2) → Type} {B : Fin (n + 2) 
         tail) :=
   rfl
 
-/-- **Count-down iteration.** The chain with `k` segments left before `tail`. Boundary `k` has
-input statement `StmtIn k` and input bundle `B k`, and segment `k` turns the chain at boundary `k`
-into the chain at boundary `k + 1` by putting stages in front. So `iterateDown seg tail (k + 1)` is
-`seg k (iterateDown seg tail k)` by definition, which lets a protocol whose input type depends on
-the number of remaining stages be written without casts. `iterate` is the `Fin`-indexed
-counterpart, which counts boundaries from the front. -/
-def iterateDown {StmtIn : ℕ → Type} {B : ℕ → OracleBundle}
-    (seg : (k : ℕ) → StageChain.Composed (StmtIn k) (B k) StmtOut outputOracles →
-      StageChain.Composed (StmtIn (k + 1)) (B (k + 1)) StmtOut outputOracles)
-    (tail : StageChain.Composed (StmtIn 0) (B 0) StmtOut outputOracles) :
-    (k : ℕ) → StageChain.Composed (StmtIn k) (B k) StmtOut outputOracles
-  | 0 => tail
-  | k + 1 => seg k (iterateDown seg tail k)
-
 section iterateDown
 
 variable {StmtIn : ℕ → Type} {B : ℕ → OracleBundle}
 
-/-- With no segments left, the count-down iteration is `tail`. -/
-@[simp] theorem iterateDown_zero
-    (seg : (k : ℕ) → StageChain.Composed (StmtIn k) (B k) StmtOut outputOracles →
-      StageChain.Composed (StmtIn (k + 1)) (B (k + 1)) StmtOut outputOracles)
-    (tail : StageChain.Composed (StmtIn 0) (B 0) StmtOut outputOracles) :
-    iterateDown seg tail 0 = tail := rfl
+/-- **Count-down iteration.** The chain after `k` calls of the segment builders in front of
+`tail`. Boundary `k` has input statement `StmtIn k` and input bundle `B k`, and `seg k` turns the
+chain at boundary `k` into the chain at boundary `k + 1`, usually by putting stages in front
+(`consFreeSeg`). So `iterateDownFree seg tail tailFree (k + 1)` is `seg k` applied to the
+iteration at `k` by definition, which lets a protocol whose input type depends on the number of
+remaining stages be written without casts. `iterate` is the `Fin`-indexed counterpart, which
+counts boundaries from the front.
 
-/-- With `k + 1` segments left, the count-down iteration is segment `k` in front of the iteration
-with `k` segments left. -/
-theorem iterateDown_succ
-    (seg : (k : ℕ) → StageChain.Composed (StmtIn k) (B k) StmtOut outputOracles →
-      StageChain.Composed (StmtIn (k + 1)) (B (k + 1)) StmtOut outputOracles)
-    (tail : StageChain.Composed (StmtIn 0) (B 0) StmtOut outputOracles) (k : ℕ) :
-    iterateDown seg tail (k + 1) = seg k (iterateDown seg tail k) := rfl
-
-/-- **Count-down iteration of statement-free segments.** `iterateDown` for segments that take a
-`Free` chain to a `Free` chain, such as `consFreeSeg`. Each boundary carries the chain together
-with its `Free` evidence, because `consFree` needs the evidence of the chain it puts a stage in
-front of. Every boundary then uses `OutputCompatibility.ofStatementFree`, so a query to the output
-oracles of the whole chain costs one query, however many stages it has. -/
+Each boundary carries the chain together with its `Free` evidence, because `consFree` needs the
+evidence of the chain it puts a stage in front of. Every boundary built by `consFreeSeg` then
+uses `OutputCompatibility.ofStatementFree`, so no query to the output oracles reruns an earlier
+verifier. `k` counts calls of `seg`; a builder may add no stage, so `k` need not be the number of
+stages. -/
 def iterateDownFree
     (seg : (k : ℕ) → (t : StageChain.Composed (StmtIn k) (B k) StmtOut outputOracles) → t.Free →
       (c : StageChain.Composed (StmtIn (k + 1)) (B (k + 1)) StmtOut outputOracles) × c.Free)

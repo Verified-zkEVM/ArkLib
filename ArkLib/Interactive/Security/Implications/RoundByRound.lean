@@ -34,7 +34,7 @@ Each such challenge has probability at most its error.
   `k • e` when every node error is at most `e` and every path has at most `k` challenges.
 * `card_challengeNodesOn_append` splits the challenge count of a path through an appended
   protocol into the counts of its two parts. `card_challengeNodesOn_countdown_le` bounds the
-  count on a count-down iteration (`StageChain.Composed.iterateDown`) by the sum of the stage
+  count on a count-down iteration (`StageChain.Composed.iterateDownFree`) by the sum of the stage
   counts, which supplies the `k` of the `_uniform` forms for a composed chain.
 * For plain verifiers, the `soundnessWith_of_rbrSoundness` and `soundnessUsing_of_rbrSoundness`
   forms give the bound under interpretations that preserve the prescribed challenge
@@ -300,9 +300,12 @@ section Run
 
 variable {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly0}
 
-/-- The node errors along a path through a sender node are those of the subpath. -/
-theorem sum_challengeNodesOn_sender {a : P.A} {next : P.B a → FreeM P Unit}
-    (h : owner roles a = .sender) (ε : ChallengeNode roles (.liftBind a next) → ℝ≥0∞) (b : P.B a)
+/-- The node errors along a path through a sender node are those of the subpath. The errors may
+take values in any additive commutative monoid; `card_challengeNodesOn_sender` is the case of the
+constant `1`. -/
+theorem sum_challengeNodesOn_sender {M : Type*} [AddCommMonoid M] {a : P.A}
+    {next : P.B a → FreeM P Unit} (h : owner roles a = .sender)
+    (ε : ChallengeNode roles (.liftBind a next) → M) (b : P.B a)
     (path : Path (next b)) :
     ∑ c ∈ challengeNodesOn roles (.liftBind a next) ⟨b, path⟩, ε c =
       ∑ c ∈ challengeNodesOn roles (next b) path, ε ⟨.inr ⟨b, c.val⟩, c.property⟩ := by
@@ -313,9 +316,11 @@ theorem sum_challengeNodesOn_sender {a : P.A} {next : P.B a → FreeM P Unit}
   · exact Finset.sum_map _ _ _
 
 /-- The node errors along a path through a receiver node are the node's error plus those of
-the subpath. -/
-theorem sum_challengeNodesOn_receiver {a : P.A} {next : P.B a → FreeM P Unit}
-    (h : owner roles a = .receiver) (ε : ChallengeNode roles (.liftBind a next) → ℝ≥0∞) (b : P.B a)
+the subpath. The errors may take values in any additive commutative monoid;
+`card_challengeNodesOn_receiver` is the case of the constant `1`. -/
+theorem sum_challengeNodesOn_receiver {M : Type*} [AddCommMonoid M] {a : P.A}
+    {next : P.B a → FreeM P Unit} (h : owner roles a = .receiver)
+    (ε : ChallengeNode roles (.liftBind a next) → M) (b : P.B a)
     (path : Path (next b)) :
     ∑ c ∈ challengeNodesOn roles (.liftBind a next) ⟨b, path⟩, ε c =
       ε ⟨.inl ⟨⟩, h⟩ + ∑ c ∈ challengeNodesOn roles (next b) path, ε ⟨.inr ⟨b, c.val⟩,
@@ -338,11 +343,7 @@ theorem card_challengeNodesOn_sender {a : P.A} {next : P.B a → FreeM P Unit}
     (h : owner roles a = .sender) (b : P.B a) (path : Path (next b)) :
     (challengeNodesOn roles (.liftBind a next) ⟨b, path⟩).card =
       (challengeNodesOn roles (next b) path).card := by
-  simp only [challengeNodesOn]
-  split
-  · rename_i h'
-    cases h.symm.trans h'
-  · exact Finset.card_map _
+  simpa only [Finset.card_eq_sum_ones] using sum_challengeNodesOn_sender h (fun _ => 1) b path
 
 /-- A path through a receiver node meets one more challenge node than its subpath, the node
 itself; the counting form of `sum_challengeNodesOn_receiver`. -/
@@ -350,18 +351,15 @@ theorem card_challengeNodesOn_receiver {a : P.A} {next : P.B a → FreeM P Unit}
     (h : owner roles a = .receiver) (b : P.B a) (path : Path (next b)) :
     (challengeNodesOn roles (.liftBind a next) ⟨b, path⟩).card =
       (challengeNodesOn roles (next b) path).card + 1 := by
-  simp only [challengeNodesOn]
-  split
-  · rw [Finset.card_cons, Finset.card_map]
-  · rename_i h'
-    cases h.symm.trans h'
+  rw [Finset.card_eq_sum_ones, Finset.card_eq_sum_ones, add_comm]
+  exact sum_challengeNodesOn_receiver h (fun _ => 1) b path
 
 /-- **Challenges along an appended protocol.** A path of `protocol₁.append protocol₂` is a path
 `path₁` of `protocol₁` followed by a path of the suffix `protocol₂ path₁` (`Path.split`). The
 challenge nodes it meets are those `path₁` meets in `protocol₁` and those the suffix path meets in
-`protocol₂ path₁`, so their numbers add. With `OracleVerifier.soundness_of_rbrSoundness_uniform`
-this bounds the soundness error of a sequential composition by the sum of the stages' challenge
-counts. -/
+`protocol₂ path₁`, so their numbers add. When every challenge node of the composition has error
+at most a common `e`, `OracleVerifier.soundness_of_rbrSoundness_uniform` turns this count into
+the bound `e` times the sum of the stages' challenge counts. -/
 theorem card_challengeNodesOn_append :
     (protocol₁ : FreeM P Unit) → (protocol₂ : Path protocol₁ → FreeM P Unit) →
     (path : Path (protocol₁.append protocol₂)) →
@@ -385,9 +383,10 @@ theorem card_challengeNodesOn_append :
 left, in which `protocol (k + 1)` runs the stage protocol `stage k` and then `protocol k` on
 every path. If every path of `stage i` meets at most `count i` challenge nodes and every path of
 `protocol 0` at most `last`, then every path of `protocol k` meets at most
-`∑ i < k, count i + last`. This is the shape of a chain built by
-`StageChain.Composed.iterateDown`; Sum-check's chain, for example, has one challenge per stage
-and none after the last. -/
+`∑ i < k, count i + last`. This is the special case of `card_challengeNodesOn_append` in which
+the suffix `protocol k` is the same on every path of `stage k`. It is the shape of a chain built
+by `StageChain.Composed.iterateDownFree`; Sum-check's chain, for example, has one challenge per
+stage and none after the last. -/
 theorem card_challengeNodesOn_countdown_le (protocol stage : ℕ → FreeM P Unit)
     (hprotocol : ∀ k, protocol (k + 1) = (stage k).append fun _ => protocol k)
     (count : ℕ → ℕ) (last : ℕ)
