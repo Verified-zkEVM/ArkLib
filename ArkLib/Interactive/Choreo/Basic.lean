@@ -125,7 +125,8 @@ inductive Choreo :
       (fwdMap : OracleMap c.bundle Out) (body : VerifierComp c StmtOut) :
       Choreo m c Out Q Q StmtOut (.pure ())
   /-- The prover sends a public message `x : X`, computed by `msg` from its private state and the
-  input oracle data; `msg` also returns the next private state. The rest of the protocol `rest x`
+  data of the current oracle scope `c`, which holds the input oracles and every oracle message
+  sent so far; `msg` also returns the next private state. The rest of the protocol `rest x`
   and the next private state type `P' x` may depend on `x`. -/
   | send {m : Mode} {c : OracleScope} {Out : OracleBundle} {P Q StmtOut : Type}
       (X : Type) {P' : X → Type} {rest : X → m.Tree}

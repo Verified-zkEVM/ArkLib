@@ -63,7 +63,9 @@ becomes a statement about `jointRun`, which a concrete script's proof unfolds on
   read. The correctness theorems therefore follow by structural induction on the script, with no
   parametricity argument.
 * `jointRunAux` carries `okSoFar : Bool`, the conjunction of the checks so far; `jointRun` starts
-  it at `true`.
+  it at `true`. It keeps only this cumulative verdict, not the list of checks, and continues after
+  a failed check. The decision program of `Choreo.Public.oracleVerifier` instead stops querying at
+  the first failed check. The two give the same verdict, but not the same query trace.
 * The query lifts `liftChalChild`, `liftChalMessage`, `liftChalOracle`, `liftChalChallenge`,
   `liftUnifImpl` and `liftUnif` move a computation over the challenges of a subtree to the
   challenges of the whole protocol. `drawRootChal` draws the challenge at the root.
@@ -117,8 +119,8 @@ def toProverStrategy : {m : Mode} → {c : OracleScope} → {Out : OracleBundle}
       (k (prog.eval d).2).toProverStrategy pState d
 
 /-- The honest prover of a plain script family, as an `Interactive.Prover` with no shared
-oracles (the ambient spec `[]ₒ`). Its output statement is dropped from the output oracles, which
-are empty in plain mode. -/
+oracles (the ambient spec `[]ₒ`). It returns the output statement and its final private state,
+and drops the output oracle data, which is empty in plain mode. -/
 def prover {StmtIn P Q StmtOut : Type} {p : Protocol}
     (s : StmtIn → PlainChoreo P Q StmtOut p) :
     Prover ([]ₒ : OracleSpec PEmpty.{1}) p StmtIn P StmtOut Q :=
@@ -209,10 +211,11 @@ def drawRootChal : (m : Mode) → {C : Type} → {rest : m.Tree} →
 
 /-- **Joint execution from a point inside a script.** `s.jointRunAux pState d okSoFar` runs `s`
 from private state `pState` with oracle data `d`, where `okSoFar` is the conjunction of the
-checks made before `s`. It samples each message with the prover's coins, draws each challenge,
-and records each check. It returns the transcript of `s`, the prover's output, and the verdict:
-the output statement and output oracles if `okSoFar` and every check of `s` hold, and `none`
-otherwise. -/
+checks made before `s`. It samples each message with the prover's coins and draws each challenge.
+At each check it updates one cumulative Boolean verdict and continues, also after a check has
+failed, so the run always reaches the end of the protocol. It returns the transcript of `s`, the
+prover's output, and the verdict: the output statement and output oracles if `okSoFar` and every
+check of `s` hold, and `none` otherwise. -/
 def jointRunAux {Out : OracleBundle} {Q StmtOut : Type} :
     {m : Mode} → {c : OracleScope} → {P : Type} → {p : m.Tree} →
     Choreo m c Out P Q StmtOut p → P → c.bundle.Data → Bool →

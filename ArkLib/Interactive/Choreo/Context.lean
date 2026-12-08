@@ -86,7 +86,9 @@ open PFunctor FreeM Interaction.TwoParty.Lens OracleComp
 
 /-- An oracle slot: a carrier type together with its query interface. -/
 structure OracleSlot : Type 1 where
+  /-- The type of the oracle's value. -/
   X : Type
+  /-- The queries to the oracle and their answers. -/
   I : OracleInterface X
 
 namespace OracleSlot
@@ -107,7 +109,9 @@ end OracleSlot
 `OracleScope` is an inductive type rather than `@[reducible] OracleBundle.sum`, typeclass synthesis
 for `PrefixOf` matches directly on `.extend` without unfolding bundles. -/
 inductive OracleScope : Type 1 where
+  /-- The scope at the start of a script: the input oracles `B`. -/
   | base (B : OracleBundle) : OracleScope
+  /-- The scope `c` with the oracles `B` of a new oracle message added on the right. -/
   | extend (c : OracleScope) (B : OracleBundle) : OracleScope
 
 namespace OracleScope
@@ -128,11 +132,16 @@ abbrev OracleHandle (c : OracleScope) (o : OracleSlot) : Type := OracleMap c.bun
 /-- `PrefixOf c₁ c₂` witnesses that `c₁` is a prefix of `c₂`. Only two linear instances exist
 (reflexivity and `.extend`), giving a linear, unambiguous search in scope depth. -/
 class PrefixOf (c₁ c₂ : OracleScope) : Type where
+  /-- The map that answers queries to the oracles of `c₁` from the oracles of `c₂`. -/
   map : OracleMap c₂.bundle c₁.bundle
 
+/-- Every scope is a prefix of itself, with the identity map. It has high priority, so that
+instance search tries it before stepping back with `PrefixOf.left`. -/
 instance (priority := high) PrefixOf.refl (c : OracleScope) : PrefixOf c c where
   map := OracleMap.id c.bundle
 
+/-- If `c₁` is a prefix of `c₂`, it is a prefix of `c₂` extended by `B`: the map first drops the
+new oracles `B` (`OracleMap.fst`) and then follows the map of `c₁` into `c₂`. -/
 instance PrefixOf.left {c₁ c₂ : OracleScope} {B : OracleBundle} [h : PrefixOf c₁ c₂] :
     PrefixOf c₁ (.extend c₂ B) where
   map := h.map.comp (OracleMap.fst c₂.bundle B)

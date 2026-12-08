@@ -114,7 +114,7 @@ def nil {StmtIn : Type} (B : OracleBundle) : StageChain.Composed StmtIn B StmtIn
       accepted _ _ _ _ h := (Option.some.inj h).symm }
 
 /-- **A first stage, then a composed chain at each of its paths.** The first stage is a verifier
-with what it accepts. The compatibility certificate is `OutputCompatibility.ofQueried`, so the
+with what it accepts. The compatibility certificate is `OutputCompatibility.ofAccepts`, so the
 first stage's accepted statement may depend on query answers and the rest may read it in its
 output maps. The whole chain accepts what the rest accepts from the first stage's accepted
 statement, with the data routed by `prefixRoute` and `suffixRoute`. -/
@@ -128,10 +128,7 @@ def cons {StmtIn : Type} {B : OracleBundle} (protocol : OracleProtocol) {StmtMid
     StageChain.Composed StmtIn B StmtOut outputOracles where
   chain := .cons protocol V draw fun path' => (rest path').chain
   compatibility := ⟨fun path' => (rest path').compatibility,
-    OracleVerifier.OutputCompatibility.ofQueried _ _
-      (fun stmt v => acc.outQ stmt (Generic.Transcript.split _ _ v).1)
-      (fun stmt v => acc.out stmt (Generic.Transcript.split _ _ v).1)
-      (fun _ _ _ => acc.simulateQ_outQ _ _ _) fun _ _ _ _ h => acc.accepted _ _ _ _ h⟩
+    OracleVerifier.OutputCompatibility.ofAccepts _ _ acc⟩
   accepts :=
     { out stmt v data :=
         (rest (Generic.Transcript.split protocol _ v).1.path).out

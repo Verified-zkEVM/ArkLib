@@ -11,23 +11,27 @@ public import ArkLib.Interactive.Security.RoundByRound.Soundness
 # Round-by-round soundness, one move at a time (`RBRSoundnessTree`)
 
 A protocol is *round-by-round sound* [CCHLRRW19] when there is a *state function*: a predicate on
-partial transcripts that is false at the start for every statement outside the language, that no
-prover message can make true, that a challenge makes true only with small probability, and that
-is false at the end of every transcript the verifier accepts. `Interactive.rbrSoundness` states
-this with a state function indexed by a cursor into the protocol and a partial transcript at that
-cursor.
+partial transcripts with four properties. It is false at the start for every statement outside
+the language. No prover message turns a false state true. A challenge turns a false state true
+only with small probability. A full transcript whose state is false is not accepted, so every
+accepted transcript ends in a true state. `Interactive.rbrSoundness` states this with a state
+function indexed by a cursor into the protocol and a partial transcript at that cursor. For a
+verifier with an output language, "accepted" means *valid acceptance*: the verifier accepts and
+its output lies in the output language.
 
 `RBRSoundnessTree` is a certificate of round-by-round soundness that follows the protocol one
 move at a time. At each node it gives the current state `curState`, a proposition that may mention
-the moves made so far as ordinary bound variables. `curState` true means the prover can still
-reach an accepting transcript; false means it cannot. The tree's three obligations are the
-conditions above:
+the moves made so far as ordinary bound variables. The tree's three obligations are the last
+three properties above:
 
-* `done` (at the end): `hfull : ¬ curState → ¬ accepts ⟨⟩`, a false state does not accept;
-* `proverMove`: `hmove : ¬ curState → ∀ x, ¬ nextState x`, no prover message makes a false state
+* `done` (at the end): `hfull : ¬ curState → ¬ accepts ⟨⟩`, a false final state does not accept;
+* `proverMove`: `hmove : ¬ curState → ∀ x, ¬ nextState x`, no prover message turns a false state
   true;
 * `challenge`: `hbound : ¬ curState → Pr[nextState ch] ≤ ε node`, a challenge drawn by `draw`
-  makes a false state true with probability at most the error `ε` at this node.
+  turns a false state true with probability at most the error `ε` at this node.
+
+Together they say that a prover who starts from a false state reaches an accepted transcript only
+if some challenge turns the state true.
 
 `RBRSoundnessTree.toRbrSoundness` turns a tree for each statement outside the language into a
 state function (`RBRSoundnessTree.stateAt`) and proves `Interactive.rbrSoundness`. Writing a tree
@@ -70,7 +74,8 @@ plain protocols (`PlainPoly`, `plainRoles`) and oracle protocols (`OraclePoly`, 
   node, which equals `C` only by unfolding; the ascription gives `ch` the type `C`, so that
   `nextState ch` elaborates directly.
 * `drawChild` and `errChild` restrict the draw and the errors to the subtree after a move; they
-  appear in the type of every constructor.
+  appear in the types of the move constructors `proverMove` and `challenge`, and of their plain
+  and oracle versions. The terminal constructor `done` has no subtree.
 
 ## References
 
@@ -110,12 +115,12 @@ def errChild {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly0)
 /-! ### Generic `RBRSoundnessTree` -/
 
 /-- **A round-by-round soundness certificate, one move at a time.** A tree
-`RBRSoundnessTree roles p curState accepts draw ε` certifies that, from the state `curState`, a
-prover in the protocol `p` reaches a transcript that satisfies `accepts` only by winning some
-challenge, where the challenge at node `c`, drawn by `draw`, is won with probability at most
-`ε c`. The state `curState` is true when the prover can still reach an accepting transcript. The
-tree has one node per move of `p`, and each node states the next state as a function of the
-move. -/
+`RBRSoundnessTree roles p curState accepts draw ε` gives a state at each node of the protocol `p`,
+starting from `curState`, with three obligations: a false final state does not satisfy `accepts`
+(`done`), no prover move turns a false state true (`proverMove`), and the challenge at node `c`,
+drawn by `draw`, turns a false state true with probability at most `ε c` (`challenge`). So if
+`curState` is false, a prover reaches a transcript that satisfies `accepts` only if some
+challenge turns the state true. Each node states the next state as a function of the move. -/
 inductive RBRSoundnessTree {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly0) :
     (p : FreeM P Unit) →
     (curState : Prop) →
@@ -288,8 +293,10 @@ def weaken {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly0} :
       .challenge hrec nextState (fun h' => hbound (hcur h')) fun ch =>
         (k ch).weaken (fun h => h) (fun tr ha => hacc ⟨ch, tr⟩ ha)
 
-/-- Evaluate an `RBRSoundnessTree` at any cursor `pathPrefix` and partial transcript `history`.
-Use `stateAt_root` to rewrite `T.stateAt (.root _) _` to `curState`. -/
+/-- **The state function of a tree.** `T.stateAt pathPrefix history` is the state of `T` after the
+moves in `history`, the partial transcript up to the cursor `pathPrefix`: it follows the moves of
+`history` down the tree and returns the state at the node it reaches. `stateAt_root`,
+`stateAt_proverMove_down` and `stateAt_challenge_down` compute it one step at a time. -/
 def stateAt {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly0}
     {p t : FreeM P Unit} {curState : Prop}
     {accepts : Generic.Transcript roles p → Prop}
@@ -307,6 +314,7 @@ def stateAt {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly0}
           let ⟨⟨ch, hch⟩, rest⟩ := history
           (k ch).stateAt (hch ▸ tail) (by cases hch; exact rest)
 
+/-- At the root cursor, the state of a tree is its root state `curState`. -/
 @[simp] theorem stateAt_root {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly0}
     {p : FreeM P Unit} {curState : Prop}
     {accepts : Generic.Transcript roles p → Prop}
@@ -318,6 +326,8 @@ def stateAt {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly0}
   unfold stateAt
   rfl
 
+/-- Below a prover move `x`, the state of a `proverMove` node is the state of its subtree `k x` on
+the rest of the partial transcript. -/
 @[simp] theorem stateAt_proverMove_down {P : PFunctor.{uA, 0}}
     {roles : PFunctor.Lens P rolePoly0}
     {a : P.A} {next : P.B a → FreeM P Unit} {t : FreeM P Unit}
@@ -337,6 +347,8 @@ def stateAt {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly0}
   conv_lhs => unfold stateAt
   rfl
 
+/-- Below a challenge `ch`, the state of a `challenge` node is the state of its subtree `k ch` on
+the rest of the partial transcript. -/
 @[simp] theorem stateAt_challenge_down {P : PFunctor.{uA, 0}}
     {roles : PFunctor.Lens P rolePoly0}
     {a : P.A} {next : P.B a → FreeM P Unit} {t : FreeM P Unit}

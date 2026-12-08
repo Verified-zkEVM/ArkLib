@@ -19,7 +19,8 @@ import Mathlib.Data.ZMod.Basic
 3. Virtual oracle `linComb` and `batchedFriBatchScript` with `#guard_msgs` check over `ZMod 17`.
 4. `Choreo.erase` commutation checks (both theorem-level and `#guard_msgs` over `ZMod 17`).
 5. Universe, smart-constructor, `mapBundle` transport, `oracleAccepts`, and deterministic `#eval`
-   execution checks.
+   execution checks. A public script written on its own (`Choreo.Public.oracleVerifier`) runs, and
+   equals the verifier of a script whose honest prover is noncomputable.
 6. Axiom-cleanliness guards (`Lean.collectAxioms`).
 -/
 
@@ -620,6 +621,60 @@ theorem richOracleMapBundle_eval (threshold : ℕ) (stmt : ZMod 17)
     (acceptOut == (0 : ZMod 17))
 
 end CoverageTests
+
+/-! ### 5b. A public script on its own -/
+
+section PublicTest
+
+/-- The protocol of `evalPublic`: one oracle message, a function `EvalFn (ZMod 17) 1`. -/
+abbrev evalTree : OracleProtocol :=
+  OracleProtocol.oracle (EvalFn (ZMod 17) 1) inferInstance OracleProtocol.done
+
+/-- The verifier's final step: query the oracle message at `![0]`, check that the answer is the
+statement, and output the answer. -/
+def evalBody (stmt : ZMod 17)
+    (h : OracleHandle (.extend (.base .empty) (OracleBundle.of (EvalFn (ZMod 17) 1) inferInstance))
+      ⟨EvalFn (ZMod 17) 1, inferInstance⟩) :
+    VerifierComp (.extend (.base .empty) (OracleBundle.of (EvalFn (ZMod 17) 1) inferInstance))
+      (ZMod 17) := do
+  let v : ZMod 17 ← VerifierComp.ask h ![0]
+  VerifierComp.check "eval_eq_stmt" (v == stmt)
+  pure v
+
+/-- A public script written directly, with no prover: the prover sends a function `f`, and the
+verifier accepts when `f ![0]` is the statement. -/
+def evalPublic (stmt : ZMod 17) :
+    Choreo.Public .oracle (.base .empty) .empty (ZMod 17) evalTree :=
+  .sendOracleInterface (EvalFn (ZMod 17) 1) inferInstance fun h =>
+    .finish (OracleMap.toEmpty _) (evalBody stmt h)
+
+-- The standalone public verifier runs: it accepts the function `x ↦ x 0 + 3` for the statement
+-- `3`, with output `3`, and rejects it for the statement `4`.
+/-- info: true -/
+#guard_msgs in
+#eval
+  let V := Choreo.Public.oracleVerifier evalPublic
+  let tr : OracleTranscript evalTree := ⟨(⟨fun x => x 0 + 3⟩ : EvalFn (ZMod 17) 1), ⟨⟩⟩
+  ((V.decisionOn ((3 : ZMod 17), ()) tr).map Prod.fst == some (3 : ZMod 17)) &&
+    (V.decisionOn ((4 : ZMod 17), ()) tr).isNone
+
+/-- A full script with the public part `evalPublic` whose honest prover is noncomputable: it
+sends a function chosen by `Classical.choice`. -/
+noncomputable def evalChoreo (stmt : ZMod 17) :
+    Interactive.Choreo .oracle (.base .empty) .empty Unit Unit (ZMod 17) evalTree :=
+  .sendOracleInterface (EvalFn (ZMod 17) 1) inferInstance
+    (fun () _ => pure (Classical.choice ⟨(⟨fun _ => stmt⟩ : EvalFn (ZMod 17) 1)⟩, ()))
+    fun h => .finish (OracleMap.toEmpty _) (evalBody stmt h)
+
+/-- The public part of the noncomputable script is `evalPublic`. -/
+example (stmt : ZMod 17) : (evalChoreo stmt).toPublic = evalPublic stmt := rfl
+
+/-- The verifier of the noncomputable script is the standalone public verifier, which runs
+above. -/
+example :
+    Interactive.Choreo.oracleVerifier evalChoreo = Choreo.Public.oracleVerifier evalPublic := rfl
+
+end PublicTest
 
 end Choreo.BasicTests
 

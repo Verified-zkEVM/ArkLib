@@ -14,7 +14,7 @@ import Mathlib.Data.ZMod.Basic
    `Choreo.bind_verifier_eq_append` / `Choreo.bindPath_verifier_eq_append`.
 2. Oracle-mode multi-round Sumcheck (`sumcheckNScript`) via `Choreo.bind`, `#guard_msgs` over
    `ZMod 17`, and `Choreo.bind_oracleVerifier_agrees_append` for all `k`, with the
-   `OutputCompatibility` that `Choreo.oracleAccepts` gives (`acceptsCompat`).
+   `OutputCompatibility` that `Choreo.oracleAccepts` gives (`OutputCompatibility.ofAccepts`).
 3. Statement-dependent `OutputCompatibility`, `Choreo.bind_oracleVerifier_agrees_append`,
    `Choreo.bindPath_oracleVerifier_agrees_append`, and `OracleVerifier.Agrees` security transfer
    (`oracleVerifier_soundness_iff`, `rbrSoundness_iff`). An `#eval` shows that agreeing verifiers
@@ -214,21 +214,6 @@ def sumcheckNScript {R : Type} [CommRing R] [DecidableEq R]
       (sumcheckRoundScript C n roundFn (OracleMap.id _) stmt).bind
         (sumcheckNScript C n roundFn k)
 
-/-- The `OutputCompatibility` of `oracleVerifier s₁` with any suffix verifiers that the acceptance
-certificate `Choreo.oracleAccepts s₁` gives (`OutputCompatibility.ofQueried`). -/
-abbrev acceptsCompat {In Mid Out : OracleBundle} {StmtIn StmtMid StmtOut P Q : Type}
-    {p₁ : OracleProtocol} {p₂ : Path p₁ → OracleProtocol}
-    (s₁ : StmtIn → Interactive.Choreo .oracle (.base In) Mid P Q StmtMid p₁)
-    (V₂ : (path : Path p₁) → OracleVerifier (p₂ path) StmtMid StmtOut Mid Out) :
-    OracleVerifier.OutputCompatibility (Interactive.Choreo.oracleVerifier s₁) V₂ :=
-  OracleVerifier.OutputCompatibility.ofQueried _ _
-    (fun stmt v => (Interactive.Choreo.oracleAccepts s₁).outQ stmt
-      (Generic.Transcript.split _ _ v).1)
-    (fun stmt v => (Interactive.Choreo.oracleAccepts s₁).out stmt
-      (Generic.Transcript.split _ _ v).1)
-    (fun _ _ _ => (Interactive.Choreo.oracleAccepts s₁).simulateQ_outQ _ _ _)
-    (fun _ _ _ _ h => (Interactive.Choreo.oracleAccepts s₁).accepted _ _ _ _ h)
-
 /-- The verifier of `sumcheckNScript (k + 1)` agrees with `OracleVerifier.append` of the one-round
 verifier and the verifier of `sumcheckNScript k`, for every `OutputCompatibility`. -/
 theorem sumcheckSucc_agrees_append {R : Type} [CommRing R] [DecidableEq R]
@@ -246,7 +231,8 @@ theorem sumcheckSucc_agrees_append {R : Type} [CommRing R] [DecidableEq R]
     (sumcheckNScript C n roundFn k) compat
 
 /-- The verifier of the 2-round `sumcheckNScript 2` agrees with `OracleVerifier.append`, with the
-compatibility certificate `acceptsCompat` of the first round. -/
+compatibility certificate that the first round's `Choreo.oracleAccepts` gives
+(`OutputCompatibility.ofAccepts`). -/
 theorem sumcheck2_agrees_append {R : Type} [CommRing R] [DecidableEq R]
     (C : UnivCarrier R) (n : ℕ) (roundFn : EvalFn R n → List R → C.U) :
     OracleVerifier.Agrees
@@ -254,8 +240,9 @@ theorem sumcheck2_agrees_append {R : Type} [CommRing R] [DecidableEq R]
       ((Interactive.Choreo.oracleVerifier
           (sumcheckRoundScript C n roundFn (OracleMap.id _))).append
         (fun _ => Interactive.Choreo.oracleVerifier (sumcheckNScript C n roundFn 1))
-        (acceptsCompat (sumcheckRoundScript C n roundFn (OracleMap.id _))
-          (fun _ => Interactive.Choreo.oracleVerifier (sumcheckNScript C n roundFn 1)))) :=
+        (OracleVerifier.OutputCompatibility.ofAccepts _ _
+          (Interactive.Choreo.oracleAccepts
+            (sumcheckRoundScript C n roundFn (OracleMap.id _))))) :=
   sumcheckSucc_agrees_append C n roundFn 1 _
 
 private def poly2 : EvalFn (ZMod 17) 2 := ⟨fun x => 1 + 2 * x 0 + 3 * x 1⟩
@@ -405,14 +392,15 @@ def tagBranchSuffix :
       .challenge (ZMod 17) fun r => .finish (OracleMap.id _) (pure (if b then r else 0))
 
 /-- Path-dependent oracle `Choreo.bindPath` agrees with `OracleVerifier.append`, with the
-compatibility certificate `acceptsCompat` of `tagPrefix`. -/
+compatibility certificate that `Choreo.oracleAccepts tagPrefix` gives
+(`OutputCompatibility.ofAccepts`). -/
 theorem tagBranch_agrees_append :
     OracleVerifier.Agrees
       (Interactive.Choreo.oracleVerifier (fun st => (tagPrefix st).bindPath tagBranchSuffix))
       ((Interactive.Choreo.oracleVerifier tagPrefix).append
         (fun path => Interactive.Choreo.oracleVerifier (tagBranchSuffix path))
-        (acceptsCompat tagPrefix
-          (fun path => Interactive.Choreo.oracleVerifier (tagBranchSuffix path)))) :=
+        (OracleVerifier.OutputCompatibility.ofAccepts _ _
+          (Interactive.Choreo.oracleAccepts tagPrefix))) :=
   Interactive.Choreo.bindPath_oracleVerifier_agrees_append tagPrefix tagBranchSuffix _
 
 -- Rejecting tag (`b = false` for `stmt = true`): both verifiers reject (`decisionOn = none`),

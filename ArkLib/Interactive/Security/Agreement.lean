@@ -15,34 +15,56 @@ public import ArkLib.Interactive.Security.Completeness
 
 Two oracle verifiers may be written differently but decide the same way. This file shows that
 such verifiers satisfy the same security notions, so a proof can replace a verifier by a simpler
-one that agrees with it.
+one that agrees with it. It also transports oracle verifiers and their security notions along an
+equality of oracle protocols.
 
 Classical runs put the prover's coins before the challenges. An oracle verifier queries only its
 input and message oracles, so its decision on a completed run is a value: `V.decisionOn`, the
-output statement and output oracle data if `V` accepts, and `none` otherwise.
+output statement and output oracle data if `V` accepts, and `none` otherwise. Two verifiers
+*agree* when these values are equal on every completed run. Every security notion of
+`OracleVerifier` is stated through the plain verifier `OracleVerifier.toPlain`, and two verifiers
+agree exactly when their plain verifiers are equal, so agreement transfers every security notion.
 
-* `OracleVerifier.Agrees V V'`: on every completed run, `V.decisionOn` and `V'.decisionOn` return
-  the same value. Equivalently, the decisions return the same value on every transcript, and the
-  output oracle data agree on every accepting transcript; nothing constrains the output oracles
-  on a rejecting transcript (`Agrees.of_verifyWith`).
-* `Agrees.iff_toPlain_eq`: two oracle verifiers agree exactly when their plain verifiers are
-  equal. Every security notion of `OracleVerifier` is stated through the plain verifier
-  `OracleVerifier.toPlain`, which is why agreement transfers all of them.
-* Agreeing verifiers have equal runs against every prover, equal extraction games and the same
-  `validAcceptance`. Every security notion of the classical and round-by-round models therefore
-  holds for one exactly when it holds for the other.
-* Two verifiers agree when their decisions are equal programs and their output oracle data
-  agree (`Agrees.of_verify_eq`).
+## Main definitions
 
-The second part transports oracle verifiers, challenge oracles, errors and witness families along
-an equality of oracle protocols, and shows that the transport keeps the run and the security
-notions.
+* `OracleVerifier.Agrees V V'`: on every input statement, input oracle data and full transcript,
+  `V.decisionOn` and `V'.decisionOn` return the same value. Nothing constrains the output oracle
+  data on a rejecting transcript.
+* `OracleVerifier.cast`: transport an oracle verifier to an equal oracle protocol.
 
-Agreement compares results, not query traces: two agreeing decisions may make different queries to
-the input and message oracles. Equal decision programs with agreeing output oracle data, as in
-`Agrees.of_verify_eq`, also give equal logged runs (`runWithLog_eq_of_verify_eq`).
+## Main statements
+
+* `Agrees.of_verifyWith`: two verifiers agree when their decisions return the same value on every
+  transcript and their output oracle data agree on every accepting transcript.
+* `Agrees.of_verify_eq`: two verifiers agree when their decisions are equal programs and their
+  output oracle data agree.
+* `Agrees.iff_toPlain_eq`: two verifiers agree exactly when their plain verifiers are equal.
+* `Agrees.run_eq`, `Agrees.extractionGame_eq`, `Agrees.classicalModel_eq`,
+  `Agrees.validAcceptance_iff`, `Agrees.validAcceptance_eq`: agreeing verifiers have equal runs
+  against every prover, equal extraction games and classical-model experiments, and the same valid
+  acceptance.
+* `Agrees.soundness_iff`, `Agrees.oracleVerifier_soundness_iff`, `Agrees.knowledgeSoundness_iff`,
+  `Agrees.completeness_iff`, `Agrees.oracleReduction_completeness_iff`, `Agrees.rbrSoundness_iff`,
+  `Agrees.rbrKnowledgeSoundness_iff`: every security notion of the classical and round-by-round
+  models holds for one of two agreeing verifiers exactly when it holds for the other, with the same
+  languages or relations, challenge oracle and error.
+* `runWithLog_eq_of_verify_eq`: verifiers whose decisions are equal programs and whose output
+  oracle data agree have equal logged runs.
+* `run_cast`, `soundness_cast`, `rbrSoundness_cast`, `rbrKnowledgeSoundness_cast`: transport along
+  an equality of oracle protocols keeps the run and the security notions.
+
+## Implementation notes
+
+* Agreement compares results, not query traces: two agreeing decisions may make different queries
+  to the input and message oracles. For example, two verifiers that always reject agree even if
+  one queries an oracle before rejecting and the other does not, and their decision logs differ.
+  So `runWithLog_eq_of_verify_eq` assumes equal decision programs and agreeing output oracle data,
+  not `Agrees`.
+* `Agrees` does not constrain the output oracle data on a rejecting transcript. Sequential
+  composition needs this freedom: after an early failed check, the verifier of `Choreo.bind`
+  skips the suffix's queries, so its output data on that transcript can differ from that of
+  `OracleVerifier.append`.
 -/
-
 @[expose] public section
 
 universe vDraw

@@ -61,9 +61,10 @@ home_page/            site assets and assembled website root
   budgets. `Implications/RoundByRound.lean` proves that round-by-round soundness implies
   soundness, and `Composition/` holds the composition theorems for soundness, round-by-round
   soundness (`RoundByRoundSoundness.lean`), and round-by-round knowledge soundness.
-  `Security/Agreement.lean` transfers runs, logged runs and every security notion between two oracle
-  verifiers whose decisions agree (`Agrees`), and along an equality of
-  protocol trees. `Choreo/` holds oracle scopes, slots, handles, verifier computations, and
+  `Security/Agreement.lean` transfers runs and every security notion between two oracle verifiers
+  whose decisions agree (`Agrees`), and along an equality of protocol trees. Logged runs need more
+  than `Agrees`: `runWithLog_eq_of_verify_eq` assumes equal decision programs and equal output
+  data. `Choreo/` holds oracle scopes, slots, handles, verifier computations, and
   `Choreo.Mode` (`Context.lean`), the prover-free public part of a choreography with its
   `verifier`, `oracleVerifier`, and `oracleAccepts` (`Public.lean`), step-by-step choreographies
   and their verifier projections through `toPublic` (`Basic.lean`), prover and reduction projections with joint execution

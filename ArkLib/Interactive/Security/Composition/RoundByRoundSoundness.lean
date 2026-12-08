@@ -26,11 +26,14 @@ every statement.
 **How errors combine.** A challenge of the composed protocol is a challenge of exactly one stage,
 and its error is that stage's error at that challenge (`combineDraw`, which also combines the
 draws). The composed error function is therefore not a sum: the sum happens when round-by-round
-soundness gives soundness. `OracleVerifier.soundness_of_rbrSoundness` bounds the soundness error
-by the largest sum of the errors along one path of the protocol, and
-`OracleVerifier.soundness_of_rbrSoundness_uniform` bounds it by `k • e` when every error is at most
-`e` and every path meets at most `k` challenges. `StageChain.RbrSoundnessStages.error_le` gives the
-first hypothesis for a chain from a bound on every stage.
+soundness gives soundness. Both bounds below hold for the soundness experiment in which every
+challenge is drawn fresh from the same `draw` as the round-by-round bounds
+(`StatefulOracle.ofStateless draw`). `OracleVerifier.soundness_of_rbrSoundness` bounds the
+soundness error by the supremum, over shape paths of the protocol, of the sum of the errors at the
+challenges on the path. `OracleVerifier.soundness_of_rbrSoundness_uniform` bounds it by `k • e`
+when every error is at most `e` and every shape path meets at most `k` challenges.
+`StageChain.RbrSoundnessStages.error_le` gives the first hypothesis for a chain from a bound on
+every stage.
 
 **Intermediate languages.** In plain mode, the first verifier's accepted output may depend on
 the ambient oracle, so `Verifier.rbrSoundness_append` takes a function `mid` that names the
