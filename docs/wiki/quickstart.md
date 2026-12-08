@@ -325,11 +325,10 @@ across differently-written probes, whereas the set of `sorryAx` carriers is.
 
 ## Compiled execution checks
 
-Apply the [computability policy](../../CONTRIBUTING.md#computability) when reviewing executable
-constructions, including extractors and simulators. It distinguishes computational steps from
-classical proofs and specifications; the [PR review workflow](../skills/make-pr-ready.md) includes
-this check. A search for `Classical.choice` or its presence in `#print axioms` cannot make that
-distinction on its own.
+Review [algorithmic implementation](../../CONTRIBUTING.md#algorithmic-implementations)
+separately from code generation. A `noncomputable` definition can still describe concrete
+computational steps. A keyword search or axiom report cannot determine whether classical choice
+replaces those steps. The [PR review workflow](../skills/make-pr-ready.md) covers this distinction.
 
 Some things a theorem cannot state — that a definition compiles to code at all, and that running
 it gives the expected answer — are checked by compiled executables under `scripts/`, declared as

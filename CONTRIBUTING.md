@@ -218,18 +218,13 @@ Use acceptance examples with satisfiable hypotheses that exercise the claimed be
 error bound is intended to be nontrivial, include an instance with error below one. Exercise a
 boundary or a necessary hypothesis when that distinguishes the intended statement from a weaker one.
 
-### Computability
+### Algorithmic Implementations
 
-Make definitions computable wherever possible. Protocols, provers, verifiers, extractors,
-simulators, security reductions, encoders, decoders, samplers, and anything whose purpose is to
-run a program or compute a value must be executable. Carry the necessary representations,
-decision procedures, and witnesses as data.
-Do not replace an algorithm with classical choice. If the current interface lacks that data,
-redesign it or provide a verified executable implementation before calling the contribution
-merge-ready.
-
-**Implement computational steps explicitly.** Do not use classical witness selection or
-classical decisions to supply the data or control flow of an implementation. For example:
+Provers, verifiers, extractors, simulators, security reductions, and other algorithmic
+constructions must describe their computational steps at the stated level of abstraction.
+Make the control flow, data transformations, state updates, and oracle or sampling operations
+explicit. Do not replace those steps with classical existence tests and witness selection.
+For example:
 
 ```lean
 noncomputable def chooseByExistence {α : Type} (property : α → Prop) : Option α := by
@@ -240,27 +235,44 @@ noncomputable def chooseByExistence {α : Type} (property : α → Prop) : Optio
     none
 ```
 
-This defines a mathematical result without implementing the computation that produces it.
-The restriction also covers classical unique-existence tests (`∃!`), `Exists.choose`, and
-equivalent uses through helper definitions or instances. It applies to every computational step,
-including parsing, inversion, sampling, and runtime branch decisions, not only witness recovery.
+This specifies an output satisfying `property` when one exists. It does not implement the
+construction that produces that output. The same restriction applies to classical
+unique-existence tests (`∃!`), `Exists.choose`, and equivalent shortcuts in helpers or instances.
+It covers all computational steps, including parsing, inversion, sampling, and branch decisions.
 
-Supply an implementation of each required operation, with its correctness laws. Generic
-constructions may accept these as parameters; executable clients must supply computable instances.
-Existence, uniqueness, injectivity, or surjectivity alone does not provide an implementation.
-Keep the oracle access permitted by the model explicit.
+A definition may be `noncomputable` in Lean and still satisfy this requirement. For example,
+a construction can explicitly traverse a transcript and update a table while using a
+noncomputable mathematical representation or probability model. Identify the source of
+noncomputability and check whether the algorithm's steps are present. Neither the keyword nor
+`Classical.choice` in an axiom report answers that question. Code generation is governed
+separately by the [computability policy](#computability).
+
+Generic constructions may take operations such as parsers or samplers as parameters with
+correctness laws. Identify these assumptions and the oracle access permitted by the model.
+A helper that selects an answer from an existence proof does not implement the operation merely
+because it has a name and a correctness theorem.
+
+Classical reasoning is permitted in proofs and mathematical specifications. Keep the
+specification distinct from the algorithmic construction and prove the contract needed by
+its consumers, such as a relation or probability law. Equality with an arbitrary classically
+chosen witness is not required unless the claimed result needs it.
+
+This requirement does not impose an efficiency bound. An explicit exhaustive algorithm can
+satisfy it; running-time and other resource bounds are separate obligations.
+
+### Computability
+
+Make definitions computable wherever possible. Protocols, provers, verifiers, encoders,
+decoders, samplers, and anything whose purpose is to run a program or compute a value must
+be executable. Carry the necessary representations, decision procedures, and witnesses as data.
+Do not replace an algorithm with classical choice. If the current interface lacks that data,
+redesign it or provide a verified executable implementation before calling the contribution
+merge-ready.
 
 Purely mathematical objects used in statements and proofs may remain `noncomputable` when
 there is a concrete reason. Mark those declarations individually and explain the blocker in
 the module overview. Avoid blanket `noncomputable section` declarations that hide accidental
-code-generation failures. Classical reasoning in proofs, including erased proof fields of
-executable structures, is permitted. Keep a noncomputable specification separate from its
-implementation. When a theorem uses the specification, prove that the concrete implementation
-satisfies the contract needed by that theorem. This may require a relation or a probability law;
-it does not always require equality with an arbitrary classically chosen witness.
-
-This is an implementation requirement, not an efficiency requirement. An explicit exhaustive
-algorithm can satisfy it. Running-time and other resource bounds are separate obligations.
+code-generation failures. Where executable data has a mathematical view, prove their agreement.
 
 Check code generation from a caller outside any `noncomputable section`. Then execute small concrete
 cases with independently known results, including relevant failure or boundary cases.
