@@ -64,6 +64,8 @@ the two parts: the provers, the samplers and the verifiers.
   part `Focal.splitPrefix`.
 * `plainSampler_append_eq`, `sampler_append_eq`: the sampler of an appended protocol is
   `appendSampler` of the restricted draws.
+* `combineDraw_le`: a family combined from two families bounded by `e` is bounded by `e`. Read
+  at error functions, this bounds the error of an appended verifier.
 * `splitOracleMessages_eq_oracleMessageBundle_split`: on every view of the appended protocol,
   `splitOracleMessages` is the canonical split `oracleMessageBundle_split` at the paths of the two
   parts of the view.
@@ -373,6 +375,28 @@ theorem combineDraw_prefixDraw_suffixDraw {P : PFunctor.{uA, 0}}
     exact congrFun (congrFun
       (suffixDraw_combineDraw roles (next b) (fun path => protocol₂ ⟨b, path⟩)
         (fun c => draw₁ ⟨.inr ⟨b, c.val⟩, c.property⟩) (fun path => draw₂ ⟨b, path⟩)) path) c
+
+/-- **A common bound on combined values.** Read `combineDraw` at a constant codomain `α`: it
+assigns to each challenge node of `protocol₁.append protocol₂` the value `ε₁` gives the node if
+it lies in `protocol₁`, and the value `ε₂ path` gives it if it lies in the suffix after the prefix
+path `path`. If both families are bounded by `e`, so is the combined family.
+
+The round-by-round error of an appended verifier is such a combination
+(`OracleVerifier.rbrSoundness_append`), so this lemma turns per-stage error bounds into a bound
+for a composed protocol (`StageChain.RbrSoundnessStages.error_le`). -/
+theorem combineDraw_le {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly0)
+    {α : Type v} [LE α] {e : α} :
+    (protocol₁ : FreeM P Unit) → (protocol₂ : Path protocol₁ → FreeM P Unit) →
+    (ε₁ : ChallengeNode roles protocol₁ → α) →
+    (ε₂ : (path : Path protocol₁) → ChallengeNode roles (protocol₂ path) → α) →
+    (∀ c, ε₁ c ≤ e) → (∀ path c, ε₂ path c ≤ e) →
+    ∀ c, combineDraw (m := fun _ => α) roles protocol₁ protocol₂ ε₁ ε₂ c ≤ e
+  | .pure _, _, _, _, _, h₂, c => h₂ ⟨⟩ c
+  | .liftBind _ _, _, _, _, h₁, _, ⟨.inl x, h⟩ => h₁ ⟨.inl x, h⟩
+  | .liftBind _ next, protocol₂, ε₁, ε₂, h₁, h₂, ⟨.inr ⟨b, c⟩, h⟩ =>
+    combineDraw_le roles (next b) (fun path => protocol₂ ⟨b, path⟩)
+      (fun c => ε₁ ⟨.inr ⟨b, c.val⟩, c.property⟩) (fun path => ε₂ ⟨b, path⟩)
+      (fun c => h₁ ⟨.inr ⟨b, c.val⟩, c.property⟩) (fun path => h₂ ⟨b, path⟩) ⟨c, h⟩
 
 /-- For a plain protocol, `appendSampler` is the sampler of the appended protocol with the combined
 challenge draws. -/

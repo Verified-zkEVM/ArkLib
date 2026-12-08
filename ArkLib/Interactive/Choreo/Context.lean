@@ -20,6 +20,9 @@ protocol descriptions (`Choreo`):
   (`VerifierComp.check`), handle queries (`VerifierComp.ask`), pure evaluation
   (`VerifierComp.eval`), oracle execution (`VerifierComp.run`, `VerifierComp.value`), and
   simulation agreement theorems (`VerifierComp.simulate_run`, `VerifierComp.simulate_value`).
+* `VerifierComp.sumFin`, `VerifierComp.eval_sumFin`: a computable verifier sum over `Fin d`, and
+  its checks and value; `VerifierComp.eval_sumFin_of_checks_eq_nil` is the form for summands that
+  make no checks.
 * `Choreo.Mode`: protocol mode (`.plain` or `.oracle`) indexing `Mode.Poly`, `Mode.roles`, and
   `Mode.Tree`. Because `Mode.Poly .plain` reduces to `PlainPoly` and `Mode.Poly .oracle` reduces
   to `OraclePoly`, `Mode.Tree .plain` is definitionally `Protocol` and `Mode.Tree .oracle` is
@@ -254,6 +257,49 @@ theorem simulate_value {FullB : OracleBundle} {c : OracleScope} (route : OracleM
 
 @[simp] theorem eval_check {c : OracleScope} (d : c.bundle.Data) (name : String) (ok : Bool) :
     (VerifierComp.check name ok : VerifierComp c Unit).eval d = ([⟨name, ok⟩], ()) := rfl
+
+/-- **A verifier sum over `Fin d`.** Folds over the indices `0, …, d - 1` in ascending order,
+sequencing the summands `f 0, …, f (d - 1)` and adding their results to a running total that
+starts at `0`. A verifier that sums oracle answers over an evaluation domain, as the Sum-check
+verifier does with the round polynomial, uses this instead of a `Finset` sum, which is not a
+`VerifierComp`.
+
+The pure interpreter `eval` visits every summand and collects all of their checks in index order
+(`eval_sumFin`). The oracle interpreter `run` rejects at the first failed check and then skips
+the remaining summands. Apart from the summands themselves, the fold costs `d` additions. -/
+def sumFin {c : OracleScope} {R : Type} [AddCommMonoid R] (d : ℕ) (f : Fin d → VerifierComp c R) :
+    VerifierComp c R :=
+  (List.finRange d).foldlM (fun acc i => do
+    let val ← f i
+    pure (acc + val)) 0
+
+private theorem eval_foldlM_add {c : OracleScope} {R : Type} [AddCommMonoid R] {α : Type}
+    (l : List α) (g : α → VerifierComp c R) (d : c.bundle.Data) (init : R) :
+    (l.foldlM (fun acc a => do let val ← g a; pure (acc + val)) init).eval d =
+      (l.flatMap fun a => ((g a).eval d).1, init + (l.map fun a => ((g a).eval d).2).sum) := by
+  induction l generalizing init with
+  | nil => simp
+  | cons a l ih =>
+    rcases ha : (g a).eval d with ⟨cs, v⟩
+    simp only [List.foldlM_cons, eval_monadBind, ha, eval_pure, List.append_nil, ih,
+      List.flatMap_cons, List.map_cons, List.sum_cons, add_assoc]
+
+/-- **Evaluating a verifier sum.** Under `eval`, `sumFin d f` returns the checks of
+`f 0, …, f (d - 1)` concatenated in that order, and the sum of the summands' values. -/
+theorem eval_sumFin {c : OracleScope} {R : Type} [AddCommMonoid R] (d : ℕ)
+    (f : Fin d → VerifierComp c R) (data : c.bundle.Data) :
+    (sumFin d f).eval data =
+      ((List.finRange d).flatMap fun i => ((f i).eval data).1,
+        ∑ i : Fin d, ((f i).eval data).2) := by
+  rw [sumFin, eval_foldlM_add, zero_add, ← Fin.sum_univ_def]
+
+/-- A verifier sum whose summands make no checks makes no checks and evaluates to the sum of the
+summands' values. -/
+theorem eval_sumFin_of_checks_eq_nil {c : OracleScope} {R : Type} [AddCommMonoid R] (d : ℕ)
+    (f : Fin d → VerifierComp c R) (data : c.bundle.Data) (hcs : ∀ i, ((f i).eval data).1 = []) :
+    (sumFin d f).eval data = ([], ∑ i : Fin d, ((f i).eval data).2) := by
+  rw [eval_sumFin]
+  simp [hcs]
 
 end VerifierComp
 

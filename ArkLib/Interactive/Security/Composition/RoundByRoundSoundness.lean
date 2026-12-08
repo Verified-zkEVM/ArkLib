@@ -16,13 +16,6 @@ This file proves that round-by-round soundness composes sequentially across `Fre
 and also provides sequential RBR knowledge-soundness composition for `OracleVerifier.append` and
 `StageChain.Composed`.
 
-At the generic role-assignment level (`roles : PFunctor.Lens P rolePoly0`), `StateFunction.append`
-switches from the prefix state function `F₁` to the transcript-indexed suffix state function
-`F₂ tr₁` upon crossing the seam `.pure ()`. To handle statements that happen to fall in the
-intermediate language `Lmid tr₁` on a lucky prefix transcript, `StateFunction.extendToLanguage`
-forces a state function to hold on its input language so that its local challenge bound holds on
-every statement.
-
 ## Main definitions
 
 * `StateFunction.BoundedAt`, `StateFunction.extendToLanguage`, `StateFunction.condition`,
@@ -30,6 +23,9 @@ every statement.
   round-by-round soundness state functions.
 * `StageChain.RbrSoundnessStages`: inductive per-stage RBR soundness specification for a
   `StageChain` / `StageChain.Composed`, including `iterate` and `ofFinThen`.
+* `StageChain.RbrSoundnessStages.StageErrorsLE`: every stage's error is at most a given bound.
+* `StageChain.RbrSoundnessStages.iterateDown`: RBR soundness stages for a count-down family of
+  chains, such as `StageChain.Composed.iterateDownFree`.
 * `StageChain.RbrKnowledgeStages`: inductive per-stage RBR knowledge-soundness specification for a
   `StageChain` / `StageChain.Composed`, including `iterate` and `ofFinThen`.
 
@@ -46,6 +42,18 @@ every statement.
 * `StageChain.RbrSoundnessStages.rbrSoundness`,
   `StageChain.RbrKnowledgeStages.rbrKnowledgeSoundness`: multi-stage composition theorems for
   `StageChain.Composed`, `StageChain.Composed.iterate`, and `StageChain.Composed.ofFinThen`.
+* `StageChain.RbrSoundnessStages.error_le`, `StageChain.RbrSoundnessStages.iterateDown_errorsLE`:
+  the chain's error at each challenge is the error of the stage that draws it, so a bound on
+  every stage's error bounds the chain's, also for count-down chains.
+
+## Implementation notes
+
+At the generic role-assignment level (`roles : PFunctor.Lens P rolePoly0`), `StateFunction.append`
+switches from the prefix state function `F₁` to the transcript-indexed suffix state function
+`F₂ tr₁` upon crossing the seam `.pure ()`. To handle statements that happen to fall in the
+intermediate language `Lmid tr₁` on a lucky prefix transcript, `StateFunction.extendToLanguage`
+forces a state function to hold on its input language so that its local challenge bound holds on
+every statement.
 -/
 
 @[expose] public section
@@ -840,6 +848,59 @@ def ofFinThen (n : ℕ) {S : Fin (n + 1) → Type} {B : Fin (n + 1) → OracleBu
   iterate n (fun i => (st i).seg)
     (fun i _ next => .cons (L i.castSucc) (st i).accepts (ε i) (hsound i) fun _ => next)
     tail tailS
+
+/-- **Every stage's error is at most `e`.** The chain's error at a challenge is the error of the
+stage that draws it (`combineDraw`), so this bounds the chain's error at every challenge by `e`
+(`error_le`). -/
+def StageErrorsLE (e : ℝ≥0∞) : {StmtIn : Type} → {B : OracleBundle} →
+    {c : StageChain StmtIn B StmtOut outputOracles} → {L : Set (StmtIn × B.Data)} →
+    StageChain.RbrSoundnessStages finalLang c L → Prop
+  | _, _, _, _, .nil => True
+  | _, _, _, _, .cons _ _ ε _ next => (∀ ch, ε ch ≤ e) ∧ ∀ path, (next path).StageErrorsLE e
+
+/-- If every stage's error is at most `e`, so is the chain's error at every challenge. With
+`OracleVerifier.soundness_of_rbrSoundness_uniform` this gives the soundness bound `k • e` for a
+chain with at most `k` challenges on each path. -/
+theorem error_le {e : ℝ≥0∞} : {StmtIn : Type} → {B : OracleBundle} →
+    {c : StageChain StmtIn B StmtOut outputOracles} → {L : Set (StmtIn × B.Data)} →
+    (S : StageChain.RbrSoundnessStages finalLang c L) → S.StageErrorsLE e → ∀ ch, S.error ch ≤ e
+  | _, _, _, _, .nil, _, ch => ch.val.elim
+  | _, _, .cons protocol _ _ rest, _, .cons _ _ ε _ next, h, ch =>
+    combineDraw_le oracleRoles protocol (fun path => (rest path).protocol) ε
+      (fun path => (next path).error) h.1 (fun path => error_le (next path) (h.2 path)) ch
+
+section iterateDown
+
+variable {S : ℕ → Type} {B : ℕ → OracleBundle}
+  {c : (k : ℕ) → StageChain (S k) (B k) StmtOut outputOracles}
+  {L : (k : ℕ) → Set (S k × (B k).Data)}
+
+/-- **RBR soundness stages for a count-down family of chains.** `c k` is the chain with `k`
+segments left, as in `StageChain.Composed.iterateDownFree`, and `L k` is the language it starts
+from. From stages `base` for `c 0` and a builder `step k` that extends stages of `c k` to stages of
+`c (k + 1)`, this gives stages of every `c k`. -/
+def iterateDown
+    (step : (k : ℕ) → StageChain.RbrSoundnessStages finalLang (c k) (L k) →
+      StageChain.RbrSoundnessStages finalLang (c (k + 1)) (L (k + 1)))
+    (base : StageChain.RbrSoundnessStages finalLang (c 0) (L 0)) :
+    (k : ℕ) → StageChain.RbrSoundnessStages finalLang (c k) (L k)
+  | 0 => base
+  | k + 1 => step k (iterateDown step base k)
+
+/-- If every segment builder keeps every stage's error at most `e`, and `base` has this property,
+then so do the count-down stages. With `error_le` this bounds the chain's error by `e` however
+many segments it has. -/
+theorem iterateDown_errorsLE
+    (step : (k : ℕ) → StageChain.RbrSoundnessStages finalLang (c k) (L k) →
+      StageChain.RbrSoundnessStages finalLang (c (k + 1)) (L (k + 1)))
+    (base : StageChain.RbrSoundnessStages finalLang (c 0) (L 0)) {e : ℝ≥0∞}
+    (hstep : ∀ k (T : StageChain.RbrSoundnessStages finalLang (c k) (L k)), T.StageErrorsLE e →
+      (step k T).StageErrorsLE e)
+    (hbase : base.StageErrorsLE e) : ∀ k, (iterateDown step base k).StageErrorsLE e
+  | 0 => hbase
+  | k + 1 => hstep k _ (iterateDown_errorsLE step base hstep hbase k)
+
+end iterateDown
 
 end StageChain.RbrSoundnessStages
 
