@@ -16,13 +16,6 @@ This file proves that round-by-round soundness composes sequentially across `Fre
 and also provides sequential RBR knowledge-soundness composition for `OracleVerifier.append` and
 `StageChain.Composed`.
 
-At the generic role-assignment level (`roles : PFunctor.Lens P rolePoly0`), `StateFunction.append`
-switches from the prefix state function `F₁` to the transcript-indexed suffix state function
-`F₂ tr₁` upon crossing the seam `.pure ()`. To handle statements that happen to fall in the
-intermediate language `Lmid tr₁` on a lucky prefix transcript, `StateFunction.extendToLanguage`
-forces a state function to hold on its input language so that its local challenge bound holds on
-every statement.
-
 ## Main definitions
 
 * `StateFunction.BoundedAt`, `StateFunction.extendToLanguage`, `StateFunction.condition`,
@@ -32,7 +25,7 @@ every statement.
   `StageChain` / `StageChain.Composed`, including `iterate` and `ofFinThen`.
 * `StageChain.RbrSoundnessStages.StageErrorsLE`: every stage's error is at most a given bound.
 * `StageChain.RbrSoundnessStages.iterateDown`: RBR soundness stages for a count-down family of
-  chains, such as `StageChain.Composed.iterateDown`.
+  chains, such as `StageChain.Composed.iterateDownFree`.
 * `StageChain.RbrKnowledgeStages`: inductive per-stage RBR knowledge-soundness specification for a
   `StageChain` / `StageChain.Composed`, including `iterate` and `ofFinThen`.
 
@@ -52,6 +45,15 @@ every statement.
 * `StageChain.RbrSoundnessStages.error_le`, `StageChain.RbrSoundnessStages.iterateDown_errorsLE`:
   the chain's error at each challenge is the error of the stage that draws it, so a bound on
   every stage's error bounds the chain's, also for count-down chains.
+
+## Implementation notes
+
+At the generic role-assignment level (`roles : PFunctor.Lens P rolePoly0`), `StateFunction.append`
+switches from the prefix state function `F₁` to the transcript-indexed suffix state function
+`F₂ tr₁` upon crossing the seam `.pure ()`. To handle statements that happen to fall in the
+intermediate language `Lmid tr₁` on a lucky prefix transcript, `StateFunction.extendToLanguage`
+forces a state function to hold on its input language so that its local challenge bound holds on
+every statement.
 -/
 
 @[expose] public section
@@ -874,8 +876,8 @@ variable {S : ℕ → Type} {B : ℕ → OracleBundle}
   {L : (k : ℕ) → Set (S k × (B k).Data)}
 
 /-- **RBR soundness stages for a count-down family of chains.** `c k` is the chain with `k`
-segments left, as in `StageChain.Composed.iterateDown`, and `L k` is the language it starts from.
-From stages `base` for `c 0` and a builder `step k` that extends stages of `c k` to stages of
+segments left, as in `StageChain.Composed.iterateDownFree`, and `L k` is the language it starts
+from. From stages `base` for `c 0` and a builder `step k` that extends stages of `c k` to stages of
 `c (k + 1)`, this gives stages of every `c k`. -/
 def iterateDown
     (step : (k : ℕ) → StageChain.RbrSoundnessStages finalLang (c k) (L k) →

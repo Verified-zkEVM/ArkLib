@@ -35,7 +35,7 @@ hands its output claim and witness to the next stage unchanged, so the induction
 * `StageChain.Provers.iterate`: provers for `StageChain.Composed.iterate` and
   `StageChain.Composed.ofFinThen`, from one prover builder per segment.
 * `StageChain.Provers.iterateDown`: provers for a count-down family of chains, such as
-  `StageChain.Composed.iterateDown`, from provers of the chain with no segments left and one
+  `StageChain.Composed.iterateDownFree`, from provers of the chain with no segments left and one
   prover builder per segment.
 
 ## Main statements
@@ -47,9 +47,10 @@ hands its output claim and witness to the next stage unchanged, so the induction
 * `StageChain.Provers.complete_cons`, `StageChain.Provers.error_cons`: unfolding `Complete` and
   `error` at a chain that is not syntactically a `cons`.
 * `StageChain.Provers.iterate_induction`: induction over `iterate` at symbolic length.
-* `StageChain.Provers.iterateDown_complete`, `StageChain.Provers.iterateDown_error_le`: the
-  count-down provers are complete, with error at most `k • e` plus the error with no segments
-  left, if every segment keeps completeness and adds at most `e`.
+* `StageChain.Provers.iterateDown_complete`: the count-down provers are complete if every
+  segment keeps completeness and the provers with no segments left are complete.
+* `StageChain.Provers.iterateDown_error_le`: the count-down provers' error is at most `k • e`
+  plus the error with no segments left, if every segment adds at most `e`.
 
 ## Implementation notes
 
@@ -344,7 +345,7 @@ variable {S : ℕ → Type} {B : ℕ → OracleBundle}
   {R : (k : ℕ) → Set ((S k × (B k).Data) × W k)}
 
 /-- **Provers for a count-down family of chains.** `c k` is the chain with `k` segments left, as
-in `StageChain.Composed.iterateDown`, and `R k` and `W k` are the relation and witness type it
+in `StageChain.Composed.iterateDownFree`, and `R k` and `W k` are the relation and witness type it
 starts from. From provers `base` for `c 0` and a builder `step k` that extends provers of `c k` to
 provers of `c (k + 1)`, this gives provers of every `c k`. The family `c` is arbitrary, so the
 same iterator serves chains built by `iterateDown` and by `iterateDownFree`. -/

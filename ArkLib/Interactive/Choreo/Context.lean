@@ -20,8 +20,9 @@ protocol descriptions (`Choreo`):
   (`VerifierComp.check`), handle queries (`VerifierComp.ask`), pure evaluation
   (`VerifierComp.eval`), oracle execution (`VerifierComp.run`, `VerifierComp.value`), and
   simulation agreement theorems (`VerifierComp.simulate_run`, `VerifierComp.simulate_value`).
-* `VerifierComp.sumFin`, `VerifierComp.eval_sumFin`: a computable verifier sum over `Fin d` and
-  its value when the summands make no checks.
+* `VerifierComp.sumFin`, `VerifierComp.eval_sumFin`: a computable verifier sum over `Fin d`, and
+  its checks and value; `VerifierComp.eval_sumFin_of_checks_eq_nil` is the form for summands that
+  make no checks.
 * `Choreo.Mode`: protocol mode (`.plain` or `.oracle`) indexing `Mode.Poly`, `Mode.roles`, and
   `Mode.Tree`. Because `Mode.Poly .plain` reduces to `PlainPoly` and `Mode.Poly .oracle` reduces
   to `OraclePoly`, `Mode.Tree .plain` is definitionally `Protocol` and `Mode.Tree .oracle` is
@@ -257,11 +258,11 @@ theorem simulate_value {FullB : OracleBundle} {c : OracleScope} (route : OracleM
 @[simp] theorem eval_check {c : OracleScope} (d : c.bundle.Data) (name : String) (ok : Bool) :
     (VerifierComp.check name ok : VerifierComp c Unit).eval d = ([⟨name, ok⟩], ()) := rfl
 
-/-- **A verifier sum over `Fin d`.** Runs the summands `f 0, …, f (d - 1)` in order and adds
-their results. A verifier that sums oracle answers over an evaluation domain, as the Sum-check
+/-- **A verifier sum over `Fin d`.** Runs each summand `f 0, …, f (d - 1)` once, in order, and
+adds their results. A verifier that sums oracle answers over an evaluation domain, as the Sum-check
 verifier does with the round polynomial, uses this instead of a `Finset` sum, which is not a
 `VerifierComp`. The fold makes it computable in time linear in `d`, and `eval_sumFin` gives its
-value when the summands make no checks. -/
+checks and value. -/
 def sumFin {c : OracleScope} {R : Type} [AddCommMonoid R] (d : ℕ) (f : Fin d → VerifierComp c R) :
     VerifierComp c R :=
   (List.finRange d).foldlM (fun acc i => do
@@ -269,26 +270,32 @@ def sumFin {c : OracleScope} {R : Type} [AddCommMonoid R] (d : ℕ) (f : Fin d �
     pure (acc + val)) 0
 
 private theorem eval_foldlM_add {c : OracleScope} {R : Type} [AddCommMonoid R] {α : Type}
-    (l : List α) (g : α → VerifierComp c R) (d : c.bundle.Data)
-    (hcs : ∀ a ∈ l, ((g a).eval d).1 = []) (init : R) :
+    (l : List α) (g : α → VerifierComp c R) (d : c.bundle.Data) (init : R) :
     (l.foldlM (fun acc a => do let val ← g a; pure (acc + val)) init).eval d =
-      ([], init + (l.map fun a => ((g a).eval d).2).sum) := by
+      (l.flatMap fun a => ((g a).eval d).1, init + (l.map fun a => ((g a).eval d).2).sum) := by
   induction l generalizing init with
   | nil => simp
   | cons a l ih =>
-    have ha : ((g a).eval d).1 = [] := hcs a (by simp)
-    simp only [List.foldlM_cons, eval_monadBind, ha, List.nil_append, List.map_cons,
-      List.sum_cons]
-    exact (ih (fun b hb => hcs b (by simp [hb])) (init + ((g a).eval d).2)).trans
-      (by simp [add_assoc])
+    rcases ha : (g a).eval d with ⟨cs, v⟩
+    simp only [List.foldlM_cons, eval_monadBind, ha, eval_pure, List.append_nil, ih,
+      List.flatMap_cons, List.map_cons, List.sum_cons, add_assoc]
+
+/-- **Evaluating a verifier sum.** `sumFin d f` makes the checks of `f 0, …, f (d - 1)` in that
+order, each summand once, and evaluates to the sum of the summands' values. -/
+theorem eval_sumFin {c : OracleScope} {R : Type} [AddCommMonoid R] (d : ℕ)
+    (f : Fin d → VerifierComp c R) (data : c.bundle.Data) :
+    (sumFin d f).eval data =
+      ((List.finRange d).flatMap fun i => ((f i).eval data).1,
+        ∑ i : Fin d, ((f i).eval data).2) := by
+  rw [sumFin, eval_foldlM_add, zero_add, ← Fin.sum_univ_def]
 
 /-- A verifier sum whose summands make no checks makes no checks and evaluates to the sum of the
 summands' values. -/
-theorem eval_sumFin {c : OracleScope} {R : Type} [AddCommMonoid R] (d : ℕ)
+theorem eval_sumFin_of_checks_eq_nil {c : OracleScope} {R : Type} [AddCommMonoid R] (d : ℕ)
     (f : Fin d → VerifierComp c R) (data : c.bundle.Data) (hcs : ∀ i, ((f i).eval data).1 = []) :
     (sumFin d f).eval data = ([], ∑ i : Fin d, ((f i).eval data).2) := by
-  rw [sumFin, eval_foldlM_add (List.finRange d) f data (fun i _ => hcs i) 0, zero_add,
-    ← Fin.sum_univ_def]
+  rw [eval_sumFin]
+  simp [hcs]
 
 end VerifierComp
 
