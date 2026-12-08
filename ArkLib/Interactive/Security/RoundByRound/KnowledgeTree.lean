@@ -14,8 +14,9 @@ public import ArkLib.Interactive.Security.RoundByRound.Tree
 `RBRKnowledgeTree` is the local part of a certificate for round-by-round knowledge soundness
 (`Interactive.rbrKnowledgeSoundnessOfNodes`). It is the knowledge counterpart of
 `RBRSoundnessTree` (`RoundByRound/Tree.lean`) and works over any move polynomial
-`P : PFunctor.{uA, 0}` and role assignment `roles : PFunctor.Lens P rolePoly0`, so it covers both
-plain protocols (`PlainPoly`, `plainRoles`) and oracle protocols (`OraclePoly`, `oracleRoles`).
+`P : PFunctor.{uA, 0}` and role assignment `roles : PFunctor.Lens P rolePoly0`. It therefore
+covers both plain protocols (`PlainPoly`, `plainRoles`) and oracle protocols (`OraclePoly`,
+`oracleRoles`).
 
 A `KnowledgeStateFunction` asks for a witness type, a state predicate and a backward extraction
 map at every cursor `Cursor.Spine` and partial transcript `PartialTranscriptAt`. A tree states the
@@ -33,7 +34,8 @@ type to an input witness, which may fail, and the proof that a true root state e
 input witness.
 
 A tree alone does not prove knowledge soundness. It takes no input relation, and its root
-predicate `good` is arbitrary, so trees exist also for protocols that are not knowledge sound. For
+predicate `good` is arbitrary. Trees therefore exist also for protocols that are not knowledge
+sound. For
 example, a zero-round protocol with a valid output has the tree `.done id` with `good` always
 true, even when its input relation is always false. A family of `RBRKnowledgeCert` values, one for
 each input statement, adds the root extraction into the input relation and gives
@@ -73,14 +75,15 @@ each input statement, adds the root extraction into the input relation and gives
   and a child subtree receives `drawChild` and `errChild`. The trees therefore prove the `OfNodes`
   forms of round-by-round knowledge soundness, where the draw and the error do not read the
   history. Uniform public-coin challenges, as in Sumcheck, FRI and BaseFold, are of this form.
-* **Structural recursion.** `WitnessAt` returns a type, so `stateAt`, `extractStepAt` and
-  `extractLeafAt` typecheck only if `WitnessAt` reduces by definition, also when the tree is a
-  variable. `WitnessAt` and `stateAt` therefore recurse structurally on the cursor, not on the
-  tree, and `T.WitnessAt (.root _) _` is `Wit` by `rfl`. At a cursor `.down b tail` the history
-  holds a move `x` with `roles.toFunB a x = b`. Matching that equation against `rfl` substitutes
-  `b`, so the recursive call is on `tail` itself, in the subtree for `x`. `extractStepAt` and
-  `extractLeafAt` match the same way but recurse structurally on the tree, from `T` to the subtree
-  `k x`. Their types only mention `WitnessAt`, so they need no reduction of their own.
+* **Structural recursion.** `WitnessAt` returns a type. Because of that, `stateAt`,
+  `extractStepAt` and `extractLeafAt` typecheck only if `WitnessAt` reduces by definition, also
+  when the tree is a variable. `WitnessAt` and `stateAt` therefore recurse structurally on the
+  cursor, not on the tree, and `T.WitnessAt (.root _) _` is `Wit` by `rfl`. At a cursor
+  `.down b tail` the history holds a move `x` with `roles.toFunB a x = b`. Matching that equation
+  against `rfl` substitutes `b`. The recursive call is then on `tail` itself, in the subtree for
+  `x`. `extractStepAt` and `extractLeafAt` match the same way but recurse structurally on the
+  tree, from `T` to the subtree `k x`. Their types only mention `WitnessAt`. They need no
+  reduction of their own.
 * **The root step.** The tree has no root extraction: its root witness type `Wit` is whatever the
   first step maps into. `RBRKnowledgeCert` adds `extractRoot : WitRoot → Option WitIn`, which
   matches `KnowledgeStateFunction.extractRoot` and may fail on a root witness whose state is false.

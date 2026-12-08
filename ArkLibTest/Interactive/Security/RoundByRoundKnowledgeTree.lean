@@ -209,8 +209,8 @@ noncomputable def friFoldErr [Fintype F] : ChallengeNode oracleRoles (friFoldPro
 
 If the search finds nothing, the extractor returns the zero pair, which need not explain
 `(f₀, f₁)`. When `enumF` lists every element of `F`, the search is complete: it finds `p₀` exactly
-when `f₀` is the evaluation of a polynomial of degree at most `d`, so a failed search means that
-no input witness exists. With an incomplete `enumF`, for example `[]`, the search can fail even
+when `f₀` is the evaluation of a polynomial of degree at most `d`. A failed search then means
+that no input witness exists. With an incomplete `enumF`, for example `[]`, the search can fail even
 though a witness exists. `friFoldCert` assumes a complete `enumF`. -/
 def friFoldExtract (enumF : List F) (d : ℕ) (f₀ : F → F) (α : F) (q : Fin (d + 1) → F) :
     (Fin (d + 1) → F) × (Fin (d + 1) → F) :=
