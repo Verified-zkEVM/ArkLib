@@ -28,7 +28,7 @@ open Polynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens
 
 section UnequalUniverses
 
-variable (clientAmbient : OracleSpec Unit) (inputs : OracleBundle) (outputs : OracleBundle)
+variable (inputs : OracleBundle) (outputs : OracleBundle)
   (check : ℕ → (Spec.SingleRound.pSpec ℕ 1).Challenges →
     OptionT (OracleComp [(Spec.SingleRound.pSpec ℕ 1).Message]ₒ) ℕ)
   (out : ℕ → (v : ViewTranscript (round ℕ 1)) →
@@ -36,16 +36,16 @@ variable (clientAmbient : OracleSpec Unit) (inputs : OracleBundle) (outputs : Or
 
 /-- Input bundle queries in `Type` pass through the round verifier. -/
 def largeQueryVerifier :
-    OracleVerifier clientAmbient (round ℕ 1) ℕ ℕ inputs
+    OracleVerifier (round ℕ 1) ℕ ℕ inputs
       outputs :=
-  checkVerifier clientAmbient inputs check out
+  checkVerifier inputs check out
 
 -- These ordinary-import clients exercise the decision, execution and append APIs too.
-#check verifyWith_checkVerifier clientAmbient inputs check out
-#check run_checkVerifier clientAmbient inputs check out
-#check suffixRoute_round clientAmbient inputs check out
-#check verifyWith_append_checkVerifier clientAmbient inputs check out
-#check run_append_checkVerifier clientAmbient inputs check out
+#check verifyWith_checkVerifier inputs check out
+#check run_checkVerifier inputs check out
+#check suffixRoute_round inputs check out
+#check verifyWith_append_checkVerifier inputs check out
+#check run_append_checkVerifier inputs check out
 
 end UnequalUniverses
 
@@ -65,9 +65,9 @@ theorem projection_answer (x : K) :
 
 /-- The round-`0` check on the honest first message at the challenge `3` accepts `⟨12, ![3]⟩`. -/
 theorem projected_verdict :
-    checkVerdict (roundCheck K 1 2 D₂ ambient 0) ⟨1, Fin.elim0⟩ (roundTranscript firstMsg 3) =
+    checkVerdict (roundCheck K 1 2 D₂ 0) ⟨1, Fin.elim0⟩ (roundTranscript firstMsg 3) =
       some ⟨12, ![3]⟩ := by
-  refine (projectedVerifier_relation (D := D₂) (ambient := ambient) 0 ⟨1, Fin.elim0⟩
+  refine (projectedVerifier_relation (D := D₂) 0 ⟨1, Fin.elim0⟩
     (fun _ => bilinear) bilinear_relation 3).1.trans ?_
   change some (⟨firstMsg.val.eval 3, Fin.snoc (Fin.elim0 : Fin 0 → K) 3⟩ :
     Spec.StatementRound K 2 (Fin.succ 0)) = _
@@ -86,8 +86,8 @@ theorem round_range (c : ChallengeNode oracleRoles (round K 1)) :
 
 -- Migration rows: Sumcheck Interactive/Projection #7, #8, ProjectionTransport #2.
 
-/-- A handler that answers every challenge with `3`. The ambient oracle is never queried. -/
-def answerThree : QueryImpl (ambient + challengeSpec oracleRoles (round K 1)) Id where
+/-- A handler that answers every challenge with `3`. The prover oracle is never queried. -/
+def answerThree : QueryImpl (proverOracle + challengeSpec oracleRoles (round K 1)) Id where
   toFun
   | .inl _ => pure ()
   | .inr c => pure (cast (round_range c).symm (3 : K))
@@ -96,11 +96,11 @@ def answerThree : QueryImpl (ambient + challengeSpec oracleRoles (round K 1)) Id
 projected round polynomial `5 + 8 X` as output oracle. -/
 theorem run_projected_bilinear :
     simulateQ answerThree ((fun obs => obs.2.2) <$>
-      (projectedVerifier 2 D₂ ambient 0).run ⟨1, Fin.elim0⟩ (fun _ => bilinear)
-        (roundProver (Out := fun _ => Unit) firstMsg fun _ => ())) =
+      (projectedVerifier 2 D₂ 0).run ⟨1, Fin.elim0⟩ (fun _ => bilinear)
+        (roundProver (m := OracleComp proverOracle) (Out := fun _ => Unit) firstMsg fun _ => ())) =
       some (⟨12, ![3]⟩, fun _ => firstMsg) := by
   rw [run_projectedVerifier_roundProver, Functor.map_map]
-  change Option.map _ (checkVerdict (roundCheck K 1 2 D₂ ambient 0) ⟨1, Fin.elim0⟩
+  change Option.map _ (checkVerdict (roundCheck K 1 2 D₂ 0) ⟨1, Fin.elim0⟩
     (roundTranscript firstMsg 3)) = _
   rw [projected_verdict]
   rfl
@@ -110,7 +110,7 @@ round's output relation, and `⟨12, ![3]⟩` with the original input is in the 
 theorem projected_relation :
     (((12, 3), fun _ => firstMsg), ()) ∈ Spec.SingleRound.Simple.outputRelation K 1 ∧
       ((⟨12, ![3]⟩, fun _ => bilinear), ()) ∈ Spec.relationRound K 2 1 D₂ (0 : Fin 2).succ := by
-  obtain ⟨-, h₁, h₂⟩ := projectedVerifier_relation (D := D₂) (ambient := ambient) 0
+  obtain ⟨-, h₁, h₂⟩ := projectedVerifier_relation (D := D₂) 0
     ⟨1, Fin.elim0⟩ (fun _ => bilinear) bilinear_relation 3
   have e : firstMsg.val.eval 3 = 12 := by rw [projected_eval]; decide
   have hv : (Fin.snoc (Fin.elim0 : Fin 0 → K) 3 : Fin 1 → K) = ![3] :=
@@ -128,19 +128,19 @@ theorem projected_relation :
 one-round verifier of the rest, run against any composed prover, is the two-round verifier. -/
 theorem run_append_bilinear {Mid : OracleTranscript (round K 1) → Type}
     {Out : OracleTranscript (protocol K 1 2) → Type}
-    (p : OracleProverStrategy ambient (round K 1) Mid)
+    (p : OracleProverStrategy proverOracle (round K 1) Mid)
     (f : (tr : OracleTranscript (round K 1)) → Mid tr →
-      OracleComp ambient (OracleProverStrategy ambient (protocol K 1 1)
+      OracleComp proverOracle (OracleProverStrategy proverOracle (protocol K 1 1)
         fun tail => Out (Generic.Transcript.append (round K 1)
           (fun _ => protocol K 1 1) tr tail))) :
-    ((checkVerifier ambient (Spec.polynomialFamily K 2 1)
-        (foldHead (roundCheck K 1 2 D₂ ambient)) fun _ v => inputRoute _ v.path).append
-        (fun _ => legacyFoldVerifier K 1 ambient (Spec.polynomialFamily K 2 1) 1
-          (Spec.StatementRound K 2 ∘ Fin.succ) fun i => roundCheck K 1 2 D₂ ambient i.succ)
-        (legacyFoldCompatibility K 1 ambient _ 1 _ _)).run ⟨1, Fin.elim0⟩ (fun _ => bilinear)
+    ((checkVerifier (Spec.polynomialFamily K 2 1)
+        (foldHead (roundCheck K 1 2 D₂)) fun _ v => inputRoute _ v.path).append
+        (fun _ => legacyFoldVerifier K 1 (Spec.polynomialFamily K 2 1) 1
+          (Spec.StatementRound K 2 ∘ Fin.succ) fun i => roundCheck K 1 2 D₂ i.succ)
+        (legacyFoldCompatibility K 1 _ 1 _ _)).run ⟨1, Fin.elim0⟩ (fun _ => bilinear)
         (Interactive.Generic.ProverStrategy.append (s₂ := fun _ => protocol K 1 1)
           (Out := Out) p f) =
-      (verifier K 1 2 D₂ ambient).run ⟨1, Fin.elim0⟩ (fun _ => bilinear)
+      (verifier K 1 2 D₂).run ⟨1, Fin.elim0⟩ (fun _ => bilinear)
         (Interactive.Generic.ProverStrategy.append (s₂ := fun _ => protocol K 1 1)
           (Out := Out) p f) :=
   run_append_verifier D₂ 1 ⟨1, Fin.elim0⟩ (fun _ => bilinear) p f
@@ -150,11 +150,12 @@ theorem run_projected_relation :
     simulateQ answerThree ((fun obs => obs.2.2.map fun out =>
         (((out.1.target, out.1.challenges ⟨0, by decide⟩), out.2), ()) ∈
           Spec.SingleRound.Simple.outputRelation K 1) <$>
-      (projectedVerifier 2 D₂ ambient 0).run ⟨1, Fin.elim0⟩ (fun _ => bilinear)
-        (roundProver (Out := fun _ => Unit) firstMsg fun _ => ())) = some True := by
+      (projectedVerifier 2 D₂ 0).run ⟨1, Fin.elim0⟩ (fun _ => bilinear)
+        (roundProver (m := OracleComp proverOracle) (Out := fun _ => Unit) firstMsg
+          fun _ => ())) = some True := by
   rw [run_projectedVerifier_roundProver, Functor.map_map]
   erw [simulateQ_map, simulateQ_spec_query]
-  change Option.map _ ((checkVerdict (roundCheck K 1 2 D₂ ambient 0) ⟨1, Fin.elim0⟩
+  change Option.map _ ((checkVerdict (roundCheck K 1 2 D₂ 0) ⟨1, Fin.elim0⟩
     (roundTranscript firstMsg 3)).map _) = _
   rw [projected_verdict]
   change some ((((12, 3), fun _ => firstMsg), ()) ∈

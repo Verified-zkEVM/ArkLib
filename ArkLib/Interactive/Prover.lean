@@ -238,6 +238,22 @@ theorem Generic.ProverStrategy.simulate_simulate {P : PFunctor.{uA, 0}}
     exact congrArg (fun f => Choice.map .focal (owner roles a) f v)
       (funext fun x => funext fun r => Generic.ProverStrategy.simulate_simulate F G _ r)
 
+/-- Answering each query with the same query leaves a prover unchanged. -/
+theorem Generic.ProverStrategy.simulate_id' {P : PFunctor.{uA, 0}}
+    {roles : PFunctor.Lens P rolePoly0} {κ : Type} {spec : OracleSpec κ} :
+    (protocol : FreeM P Unit) → {ProverOut : Generic.Transcript roles protocol → Type} →
+    (p : Generic.ProverStrategy roles spec protocol ProverOut) →
+    Generic.ProverStrategy.simulate (QueryImpl.id' spec) p = p
+  | .pure _, _, p => by
+    rw [Generic.ProverStrategy.simulate_done]
+    exact simulateQ_id' p
+  | .liftBind a rest, _, p => by
+    rw [Generic.ProverStrategy.simulate_node, simulateQ_id']
+    refine (congrArg (· <$> p) (funext fun v => ?_)).trans (LawfulFunctor.id_map p)
+    exact (congrArg (fun f => Choice.map .focal (owner roles a) f v)
+      (funext fun x => funext fun r => Generic.ProverStrategy.simulate_id' _ r)).trans
+      (congrFun (Choice.map_id _ _) v)
+
 /-- Simulating a prover commutes with mapping its output. -/
 theorem Generic.ProverStrategy.simulate_mapOutput {P : PFunctor.{uA, 0}}
     {roles : PFunctor.Lens P rolePoly0} {ι : Type} {ambient : OracleSpec.{0, 0} ι} {m : Type → Type}

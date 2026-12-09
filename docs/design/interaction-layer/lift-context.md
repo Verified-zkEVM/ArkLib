@@ -83,11 +83,11 @@ and the transfers built on it.
   also keeps error messages readable.
 - **Oracle lenses as a materialization and a simulation without a law.** This repeats the
   legacy split and would need a separate agreement proof at every use. `OracleMap` carries the
-  law, and `OracleMap.withAmbient` already turns a map into a query router for decisions, as
-  in oracle composition. The oracle lens reuses both.
+  law, and its `impl` routes queries directly for oracle decisions (which have no ambient oracle),
+  as in oracle composition. The oracle lens reuses both.
 - **Output oracle maps that read the inner output statement.** The core's `outputMap` sees
   the input statement and the view transcript, not the decision's result, because a decision
-  may query ambient oracles that a pure map cannot. The lifted output map keeps this
+  may reject (`OptionT`) whereas an output map is total. The lifted output map keeps this
   restriction. A lift that needs the inner output statement must recompute it. For composition,
   `OracleVerifier.OutputCompatibility` recomputes the intermediate statement from the input
   statement and the view. The lens receives only the outer input statement and the
@@ -134,7 +134,7 @@ strategy.
 
 The oracle laws `OracleVerifier.liftContext_run` and `OracleVerifier.run_mapOutput` have the same
 form, with the input data projected through `lens.projOracle` and the output data built by
-`lens.liftOracle`. Their proofs use `OracleMap.simulate_withAmbient`.
+`lens.liftOracle`. Their proofs use `OracleMap.simulate_eq`.
 
 These laws hold for every prover, not only for lifted ones. A soundness adversary against the
 lifted verifier is therefore already an adversary against the inner verifier on the projected

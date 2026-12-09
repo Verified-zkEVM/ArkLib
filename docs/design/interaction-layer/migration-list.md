@@ -103,7 +103,7 @@ status below comes from the test rows that exercise the module, and the row says
 | `ArkLib/Interactive/Oracle/Security/KnowledgeResources.lean` | ported (7 rows) | [`Interactive/Security/RoundByRound/MeasuredExtraction.lean`](../../../ArkLib/Interactive/Security/RoundByRound/MeasuredExtraction.lean) | [knowledge-composition-disposition.md](knowledge-composition-disposition.md), rows KR-* |
 | `ArkLib/Interactive/Oracle/Security/KnowledgeResources/Composition.lean` | ported (7 rows) | [`Interactive/Security/RoundByRound/MeasuredExtraction.lean`](../../../ArkLib/Interactive/Security/RoundByRound/MeasuredExtraction.lean) | [knowledge-composition-disposition.md](knowledge-composition-disposition.md), rows KRC-* |
 | `ArkLib/Interactive/Oracle/Security/RoundByRound.lean` | premise-required: R1–R4 give 1 ported, 3 premise-required; RBR-168 is premise-required (P1) and RBR-212 is retired | [`Interactive/Security/Implications/RoundByRound.lean`](../../../ArkLib/Interactive/Security/Implications/RoundByRound.lean), [`Interactive/Security/RoundByRound/Soundness.lean`](../../../ArkLib/Interactive/Security/RoundByRound/Soundness.lean) | [soundness-implication-disposition.md](soundness-implication-disposition.md), rows R1–R4; [knowledge-composition-disposition.md](knowledge-composition-disposition.md), rows RBR-168 and RBR-212 |
-| `ArkLib/Interactive/Oracle/Security/Soundness.lean` | premise-required: S1–S4 give 1 ported, 3 premise-required | [`Interactive/Security/Implications/RoundByRound.lean`](../../../ArkLib/Interactive/Security/Implications/RoundByRound.lean); in [`Interactive/Security/Soundness.lean`](../../../ArkLib/Interactive/Security/Soundness.lean), classical soundness and `validAcceptance` are defined through `OracleVerifier.toPlain` with unconditional `_iff` lemmas, and the interpretation and handler forms keep their ported definitions, related to `toPlain` by `_iff_toPlain` lemmas (unconditional for `soundnessUsing`, conditional for the other three; [implementation notes, entry 28](../interaction-rebuild/IMPLEMENTATION-NOTES.md#28-oracle-security-through-toplain)) | [soundness-implication-disposition.md](soundness-implication-disposition.md), rows S1–S4 |
+| `ArkLib/Interactive/Oracle/Security/Soundness.lean` | premise-required: S1–S4 give 1 ported, 3 premise-required | [`Interactive/Security/Implications/RoundByRound.lean`](../../../ArkLib/Interactive/Security/Implications/RoundByRound.lean); in [`Interactive/Security/Soundness.lean`](../../../ArkLib/Interactive/Security/Soundness.lean), classical soundness is defined through `OracleVerifier.toPlain` with unconditional `_iff` lemmas, and `OracleVerifier.validAcceptance` reads `OracleVerifier.decisionOn` directly as a value ([implementation notes, entries 28–29](../interaction-rebuild/IMPLEMENTATION-NOTES.md#28-oracle-security-through-toplain)) | [soundness-implication-disposition.md](soundness-implication-disposition.md), rows S1–S4 |
 | `ArkLib/Interactive/Oracle/Security/StateRestoration.lean` | premise-required: 30 ported, 1 premise-required, 5 retired | [`Interactive/Security/StateRestoration/KnowledgeSoundness.lean`](../../../ArkLib/Interactive/Security/StateRestoration/KnowledgeSoundness.lean) | [state-restoration-disposition.md](state-restoration-disposition.md) |
 | `ArkLib/Interactive/Oracle/Security/StateRestorationBudget.lean` | premise-required: 9 ported, 2 premise-required, 2 retired | [`Interactive/Security/StateRestoration/Budget.lean`](../../../ArkLib/Interactive/Security/StateRestoration/Budget.lean) | [state-restoration-disposition.md](state-restoration-disposition.md) |
 | `ArkLib/Interactive/Oracle/Security/StateRestorationCoins.lean` | premise-required: 2 premise-required | [`Interactive/Security/StateRestoration/KnowledgeSoundness.lean`](../../../ArkLib/Interactive/Security/StateRestoration/KnowledgeSoundness.lean) | [state-restoration-disposition.md](state-restoration-disposition.md) |
@@ -114,9 +114,9 @@ status below comes from the test rows that exercise the module, and the row says
 | `ArkLib/Interactive/Oracle/Sequential.lean` | premise-required (P1, P2): its fragments run each verifier to a decision before the next stage | `OracleVerifier.append` in [`Interactive/Composition.lean`](../../../ArkLib/Interactive/Composition.lean); `ArkLib/Interactive/StageChain.lean` (#1477) | No module ledger. ExecutionExample rows of `port-stages.md` (#1477); [D5](../interaction-rebuild/D5-composition.md); Sumcheck clients in [sumcheck.md](sumcheck.md), production section Sequential |
 | `ArkLib/Interactive/Oracle/Source.lean` | ported (all 18 SourceExample rows) | `OracleMap` and the bundle operations in [`Relation/OracleBundle.lean`](../../../ArkLib/Relation/OracleBundle.lean) | `port-oracle-bundles.md` (#1476), section SourceExample |
 | `ArkLib/Interactive/Oracle/SourceRouting.lean` | premise-required (P1) | [`Interactive/Oracle/Routing.lean`](../../../ArkLib/Interactive/Oracle/Routing.lean) | [port-logged-execution.md](port-logged-execution.md), section SourceRoutingExample.lean; `port-oracle-bundles.md` (#1476), section SourceRoutingExample; [D6](../interaction-rebuild/D6-oracle-access.md) on `appendExported` |
-| `ArkLib/Interactive/Oracle/Terminal.lean` | retired | None: a core verdict is an `Option`, and a handler failure keeps its label through `verifyCatching` in [`Interactive/Oracle/LoggedExecution.lean`](../../../ArkLib/Interactive/Oracle/LoggedExecution.lean) | `port-oracle-bundles.md` (#1476), section Representation changes; the Terminal/Examples row in [Tests](#tests) |
+| `ArkLib/Interactive/Oracle/Terminal.lean` | retired | None: a core oracle verdict is an `Option` value (`OracleVerifier.verifyWith`); `verifyCatching` was retired when oracle verifiers dropped the ambient oracle | `port-oracle-bundles.md` (#1476), section Representation changes; the Terminal/Examples row in [Tests](#tests) |
 | `ArkLib/Interactive/Oracle/TerminalMeasure.lean` | retired | None: the core keeps missing runtime mass separate from rejection instead of decoding it as a named fault | No module ledger and no old test imports it. [soundness-implication-disposition.md](soundness-implication-disposition.md), row T2; [D7](../interaction-rebuild/D7-security-definitions.md) |
-| `ArkLib/Interactive/Oracle/TerminalRun.lean` | premise-required (P1) | `verifyCatching` in [`Interactive/Oracle/LoggedExecution.lean`](../../../ArkLib/Interactive/Oracle/LoggedExecution.lean) | [port-logged-execution.md](port-logged-execution.md), section TerminalRun/Examples.lean (revised by #1567); `port-oracle-bundles.md` (#1476), section TerminalRun/Examples |
+| `ArkLib/Interactive/Oracle/TerminalRun.lean` | retired (P1 / no-ambient) | None: an oracle verifier decision queries only its path bundle (`runWithLog` records those reads) and makes no failing ambient query | [port-logged-execution.md](port-logged-execution.md), section TerminalRun/Examples.lean (revised by #1567); `port-oracle-bundles.md` (#1476), section TerminalRun/Examples |
 | `ArkLib/Interactive/Oracle/TypeTree.lean` | ported (all 9 MixedExample rows) | `oracleRoles` and `OraclePos` in [`Interactive/Signature.lean`](../../../ArkLib/Interactive/Signature.lean); `OracleProtocol` in [`Interactive/Protocol.lean`](../../../ArkLib/Interactive/Protocol.lean) | `port-oracle-access.md` (#1478), section MixedExample |
 | `ArkLib/Interactive/Oracle/TypeTree/Decoration.lean` | premise-required (P2), from its test: 8 ported, 1 P2, 4 retired | Role decorations are retired: ownership is read from the role assignment, and oracle interfaces sit in positions | `port-oracle-access.md` (#1478), section DecorationExample; [port-bundle-universes.md](port-bundle-universes.md) for the decoration canaries |
 | `ArkLib/Interactive/Oracle/Virtual.lean` | ported (all 3 Virtual rows) | `OracleMap` in [`Relation/OracleBundle.lean`](../../../ArkLib/Relation/OracleBundle.lean) | `port-oracle-bundles.md` (#1476), section Virtual; [D6](../interaction-rebuild/D6-oracle-access.md), Alternatives |
@@ -233,9 +233,11 @@ Decision: accepted as an upstream limit. The ambient-log runners `runWithAmbient
 universe-general `pathLogResult`, and the current pin includes them. Lifting the limit means
 rebuilding `runWithLog` on `subst` and reproving its laws, which is follow-up work.
 
-Status under the policy: retired. Since step 4 every bundle query index lies in `Type`, so
+Status under the policy: retired. Since step 4 every bundle query index lies in `Type`, meaning
 `runWithLog` accepts every oracle verifier and needs no larger logging interface
 ([implementation note 18](../interaction-rebuild/IMPLEMENTATION-NOTES.md#18-run-outputs-are-tied-to-the-monad-universe)).
+`runWithAmbientLog` and `runWithAmbientQueriesByMove` were subsequently deleted when the ambient
+oracle was removed from oracle reductions ([implementation note 29](../interaction-rebuild/IMPLEMENTATION-NOTES.md#29-oracle-reductions-have-no-ambient-oracle)).
 
 **2. PROB-031: probability bounds use small moves only.**
 Row PROB-031 of [knowledge-composition-disposition.md](knowledge-composition-disposition.md)
@@ -263,8 +265,9 @@ Status under the policy: not a limit. Challenges are data, and the policy puts e
 
 **3. VCVio cost universes.**
 `port-oracle-bundles.md` (#1476), section Cost universes, records it.
-`OracleMap.withAmbient_worstCaseCost` in `ArkLib/Interactive/Oracle/Cost.lean` (#1476) keeps
-the ambient index, both bundle-query indices, the responses and the cost carrier `ω` in `Type`.
+`OracleMap.worstCaseCost_simulateQ` in `ArkLib/Interactive/Oracle/Cost.lean` (originally
+`OracleMap.withAmbient_worstCaseCost` in #1476, before `OracleVerifier` dropped the ambient
+oracle) keeps both bundle-query indices, the responses and the cost carrier `ω` in `Type`.
 At the previous pin `f8d7f8ef` the restriction came from VCVio
 `VCVio/OracleComp/QueryTracking/CostModel.lean` (variables at line 63, `CostModel` at line 86,
 `WorstCaseCostBound` at line 217) and `CostModel/Simulation.lean` (variables at line 32). What
@@ -276,7 +279,7 @@ was missing is a VCVio cost API with explicit query-index, response and cost uni
 - retire universe-polymorphic cost bounds as out of scope.
 
 Decision: accepted as an upstream limit. The module docstring of `Interactive/Oracle/Cost.lean`, which
-holds `OracleMap.withAmbient_worstCaseCost`, documents it. VCVio PR
+holds `OracleMap.worstCaseCost_simulateQ`, documents it. VCVio PR
 [#1220](https://github.com/Verified-zkEVM/VCVio/pull/1220) generalizes the universes of the cost
 API, and the current pin includes it. Generalizing the wrapper to those universes, with results
 kept in the response universe as `simulateQ` requires, would have been a change of about ten

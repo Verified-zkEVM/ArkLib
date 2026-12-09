@@ -251,6 +251,26 @@ def ofImpl (R : OracleBundle) {J : Type}
 
 end OracleBundle
 
+/-- Map any bundle into the empty bundle. -/
+def toEmpty (B : OracleBundle) : OracleMap B OracleBundle.empty where
+  f _ := ()
+  impl := ⟨fun q => q.elim⟩
+  law _ q := q.elim
+
+/-- Project one component out of an indexed bundle. -/
+def component {I : Type} (F : I → OracleBundle) (i : I) :
+    OracleMap (OracleBundle.indexed F) (F i) where
+  f x := x i
+  impl := ⟨fun q => liftM ((OracleBundle.indexed F).spec.query ⟨i, q⟩)⟩
+  law _ _ := rfl
+
+/-- Combine oracle maps into an indexed output bundle. -/
+def tuple {B : OracleBundle} {I : Type} {F : I → OracleBundle}
+    (hs : (i : I) → OracleMap B (F i)) : OracleMap B (OracleBundle.indexed F) where
+  f x i := (hs i).f x
+  impl := ⟨fun q => (hs q.1).impl q.2⟩
+  law x q := (hs q.1).law x q.2
+
 end OracleMap
 
 end Interactive

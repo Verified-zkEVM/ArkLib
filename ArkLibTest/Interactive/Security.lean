@@ -269,38 +269,37 @@ example : readState.validAcceptance stateImpl () ⟨⟩ {b | b = true} := by
 
 open Interactive.OracleTests
 
-def oracleProver : OracleProverStrategy (unifSpec + OracleSpec.emptySpec) tree (fun _ => Nat) :=
+def oracleProver : OracleProverStrategy unifSpec tree (fun _ => Nat) :=
   pure ⟨fun n => n + 5, pure 7⟩
 
-def oracleExtractor : Extractor.OracleStraightLine OracleSpec.emptySpec tree
+def oracleExtractor : Extractor.OracleStraightLine tree
     (Unit × emptyFamily.Data) Nat (fun _ => Nat) :=
-  fun _ _ out proveLog verifyLog => pure (out + proveLog.length + verifyLog.length)
+  fun _ _ out => pure out
 
 def oracleHandler :
-    QueryImpl (unifSpec + (OracleSpec.emptySpec + challengeSpec oracleRoles tree)) Id where
+    QueryImpl (unifSpec + challengeSpec oracleRoles tree) Id where
   toFun
   | .inl n => pure (0 : Fin (n + 1))
-  | .inr (.inl i) => i.elim
-  | .inr (.inr ⟨.inl _, h⟩) => nomatch h
-  | .inr (.inr ⟨.inr ⟨_, i⟩, _⟩) => i.elim
+  | .inr ⟨.inl _, h⟩ => nomatch h
+  | .inr ⟨.inr ⟨_, i⟩, _⟩ => i.elim
 
 run_cmd do
   let (obs, extracted) := simulateQ oracleHandler
     (queryDecision.extractionGame (fun obs _ _ => some obs.2.1) oracleExtractor
       ((), fun i => i.elim) oracleProver)
-  unless extracted == some 7 do throwError "oracle bundle queries polluted ambient logs"
+  unless extracted == some 7 do throwError "oracle extraction failed"
   match obs.2.2 with
-  | none => throwError "logged oracle decision rejected"
+  | none => throwError "oracle decision rejected"
   | some (n, data) =>
     unless n == 8 && data ⟨⟩ 3 == 8 do
-      throwError "logged oracle decision disagrees with the materialized input"
+      throwError "oracle decision disagrees with the materialized input"
 
--- The decision log records the message query before routing; its ambient part stays empty.
+-- The decision log records the message query.
 run_cmd do
   let z := simulateQ oracleHandler
     (queryDecision.runWithLog () (fun i => i.elim) oracleProver)
-  unless z.2.2.length == 1 && z.2.2.fst.isEmpty do
-    throwError "the decision log lost the message query or mixed it into the ambient log"
+  unless z.2.length == 1 do
+    throwError "the decision log lost the message query"
 
 abbrev coin : Protocol := .liftBind (.challenge Bool) (fun _ => .pure ⟨⟩)
 
@@ -489,14 +488,16 @@ theorem coin_rbrSoundness :
   cases pathPrefix with
   | down _ tail => cases tail
   | root =>
-    rw [sampleAt_root, ← uniform_true]
-    refine measure_mono fun x hx => ?_
-    obtain ⟨hstmt, hx⟩ := hx
-    change ¬ stmt = true at hstmt
-    change (stmt || (x : Bool)) = true at hx
-    cases stmt
-    · simpa using hx
-    · exact absurd rfl hstmt
+    rw [sampleAt_root]
+    refine le_trans (prEvent_mono _ _ (fun x => x = true) fun x hx => ?_) ?_
+    · obtain ⟨hstmt, hx⟩ := hx
+      change ¬ stmt = true at hstmt
+      change (stmt || (x : Bool)) = true at hx
+      cases stmt
+      · simpa using hx
+      · exact absurd rfl hstmt
+    · rw [SampleableType.prEvent_uniformSample_eq_singleton, Fintype.card_bool, Nat.cast_ofNat,
+        one_div]
 
 /-- No state function achieves an error below one half. -/
 theorem coin_not_rbrSoundness (ε : ChallengeNode plainRoles coin → ℝ≥0∞)
@@ -517,11 +518,13 @@ theorem coin_not_rbrSoundness (ε : ChallengeNode plainRoles coin → ℝ≥0∞
   erw [sampleAt_root] at bound
   refine absurd (lt_of_le_of_lt ?_ hε) (lt_irrefl _)
   refine le_trans ?_ bound
-  rw [← uniform_true]
-  refine measure_mono fun x hx => ?_
-  rw [Set.mem_singleton_iff] at hx
-  subst hx
-  exact ⟨hroot, hleaf⟩
+  calc
+    (1 / 2 : ℝ≥0∞) = Pr{let x ← ($ᵗ Bool : ProbComp Bool)}[x = true] := by
+      rw [SampleableType.prEvent_uniformSample_eq_singleton, Fintype.card_bool, Nat.cast_ofNat,
+        one_div]
+    _ ≤ _ := prEvent_mono _ _ _ fun x hx => by
+      rcases hx with rfl
+      exact ⟨hroot, hleaf⟩
 
 /-- The knowledge state tracks the soundness state; its leaf witness records the challenge read
 from the transcript. -/
@@ -566,14 +569,17 @@ theorem coin_rbrKnowledgeSoundness :
   cases pathPrefix with
   | down _ tail => cases tail
   | root =>
-    rw [prefixSampleAt_ofNodes, sampleAt_root, ← uniform_true]
-    refine measure_mono fun x hx => ?_
-    obtain ⟨_, hstmt, hx⟩ := hx
-    change ¬ stmt = true at hstmt
-    change (stmt || (x : Bool)) = true at hx
-    cases stmt
-    · simpa using hx
-    · exact absurd rfl hstmt
+    rw [prefixSampleAt_ofNodes, sampleAt_root]
+    refine le_trans (prEvent_mono _ _ (fun x => x = true) fun x hx => ?_) ?_
+    · obtain ⟨_, hstmt, hx⟩ := hx
+      change ¬ stmt = true at hstmt
+      change (stmt || (x : Bool)) = true at hx
+      cases stmt
+      · simpa using hx
+      · exact absurd rfl hstmt
+    · rw [SampleableType.prEvent_uniformSample_eq_singleton, Fintype.card_bool, Nat.cast_ofNat,
+        one_div]
+      exact le_rfl
 
 /-- No knowledge state function achieves an error below one half. -/
 theorem coin_not_rbrKnowledgeSoundness (ε : ChallengeNode plainRoles coin → ℝ≥0∞)
@@ -588,17 +594,22 @@ theorem coin_not_rbrKnowledgeSoundness (ε : ChallengeNode plainRoles coin → �
     exact Bool.false_ne_true hrel
   have hleaf := F.fullTranscript (.down ⟨⟩ (.root _)) ⟨⟨true, rfl⟩, ⟨⟩⟩ false ()
     ((validAcceptance_iff (fun _ => Set.mem_univ _) _ _).2 rfl)
-  have bound := hF false _ _ (.root coin) rfl ⟨⟩
-  let : MeasurableSpace (Interaction.TwoParty.Lens.Move plainRoles (.challenge Bool)) := ⊤
-  change 𝒟[sampleAt plainRoles draw (.root coin) rfl] _ ≤ ε onlyChallenge at bound
+  have bound : Pr{let challenge ← sampleAt plainRoles draw (.root coin) rfl}[∃ wit,
+      ¬ F.toFun false (.root coin) ⟨⟩ (F.extractStep false (.root coin) ⟨⟩ challenge wit) ∧
+      F.toFun false ((Cursor.Spine.root coin).comp (.down (plainRoles.toFunB _ challenge)
+        (.root _))) (PartialTranscriptAt.snoc plainRoles (.root coin) ⟨⟩ challenge) wit] ≤
+      ε onlyChallenge :=
+    hF false _ _ (.root coin) rfl ⟨⟩
   erw [sampleAt_root] at bound
   refine absurd (lt_of_le_of_lt ?_ hε) (lt_irrefl _)
   refine le_trans ?_ bound
-  rw [← uniform_true]
-  refine measure_mono fun x hx => ?_
-  rw [Set.mem_singleton_iff] at hx
-  subst hx
-  exact ⟨_, hroot _, hleaf⟩
+  calc
+    (1 / 2 : ℝ≥0∞) = Pr{let x ← ($ᵗ Bool : ProbComp Bool)}[x = true] := by
+      rw [SampleableType.prEvent_uniformSample_eq_singleton, Fintype.card_bool, Nat.cast_ofNat,
+        one_div]
+    _ ≤ _ := prEvent_mono _ _ _ fun x hx => by
+      rcases hx with rfl
+      exact ⟨_, hroot _, hleaf⟩
 
 /-! ### A transcript-dependent output witness
 
@@ -972,7 +983,7 @@ run_cmd do
       ``Interactive.rbrKnowledgeSoundness, ``Interactive.Verifier.verdict_mem_support_run,
       ``Interactive.mem_support_extractionGame,
       ``Interactive.map_run_withLogging_addLift_fst,
-      ``Interactive.OracleVerifier.runWithLog_fst,
+      ``Interactive.OracleVerifier.map_fst_runWithLog,
       ``Interactive.classicalStraightLine_marginal,
       ``Interactive.classicalTranscriptOnly_marginal,
       ``Interactive.SecurityTests.coin_rbrSoundness,

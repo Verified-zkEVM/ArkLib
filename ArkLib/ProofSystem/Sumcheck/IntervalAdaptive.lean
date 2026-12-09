@@ -52,21 +52,22 @@ noncomputable def intervalAdaptiveDraw (D : Fin d → R) (p : R⦃≤ deg⦄[X F
 /-- Perfect completeness includes every current-statement challenge program from the arbitrary
 interval interface, implemented by the actual interaction-layer challenge oracle. -/
 theorem intervalVerifier_adaptive_perfectCompleteness (D : Fin d → R)
-    (p : R⦃≤ deg⦄[X Fin n]) {ι : Type} (ambient : OracleSpec ι)
+    (p : R⦃≤ deg⦄[X Fin n]) {ι : Type} (spec : OracleSpec ι)
     (start count : ℕ) (bound : start + count ≤ n)
-    (impl : QueryImpl ambient (StateT (IntervalMemory R n ⟨count + start, by omega⟩) ProbComp))
+    (impl : QueryImpl spec (StateT (IntervalMemory R n ⟨count + start, by omega⟩) ProbComp))
     (stmt : RoundStatement R n ⟨start, by omega⟩)
     (challenges : (i : Fin n) → RoundStatement R n i.castSucc → ProbComp R)
     (h : indexedRelation D _ stmt p) :
     let oracle : StatefulOracle unifSpec
-        (ambient + challengeSpec oracleRoles (protocol R deg count)) :=
+        (spec + challengeSpec oracleRoles (protocol R deg count)) :=
       ⟨IntervalMemory R n ⟨count + start, by omega⟩,
         pure ⟨count, intervalInitial start count bound stmt⟩,
         impl + intervalAdaptiveDraw (stop := ⟨count + start, by omega⟩) D p count challenges⟩
     Pr{let result ← (oracle.experiment
-      (liftComp ((intervalVerifier R deg n D ambient start count bound).run stmt (fun _ => p)
-        (intervalProver D p count (intervalInitial start count bound stmt))) _))}[
+      (liftComp ((intervalVerifier R deg n D start count bound).run stmt (fun _ => p)
+        (intervalProver (m := OracleComp spec) D p count
+          (intervalInitial start count bound stmt))) _))}[
       ∃ t, result.2.2 = some (t, fun _ => p) ∧ indexedRelation D _ t p] = 1 :=
-  intervalVerifier_perfectCompleteness D p ambient start count bound _ stmt h
+  intervalVerifier_perfectCompleteness D p spec start count bound _ stmt h
 
 end Sumcheck

@@ -31,11 +31,11 @@ open Polynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens
   OracleComp OracleSpec ProtocolSpec Interactive.Legacy
 
 variable (R : Type) [CommSemiring R] [DecidableEq R] [SampleableType R] (deg n : ℕ)
-  {d : ℕ} (D : Fin d ↪ R) {ι : Type} (ambient : OracleSpec ι)
-  (world : StatefulOracle unifSpec ambient)
+  {d : ℕ} (D : Fin d ↪ R)
 
 /-- Perfect completeness of the embedded legacy honest Sumcheck prover against the
-interaction-layer Sumcheck verifier, with uniformly sampled challenges. -/
+interaction-layer Sumcheck verifier, with uniformly sampled challenges. The legacy prover queries
+no oracle, and `QueryImpl.empty` reads it as a prover with private coins. -/
 theorem legacyProver_perfectCompleteness :
     letI : MeasurableSpace (Outcome oracleRoles (protocol R deg n)
       (fun _ => (Spec.StatementRound R n (Fin.last n) × (∀ i, Spec.OracleStatement R n deg i)) ×
@@ -45,26 +45,32 @@ theorem legacyProver_perfectCompleteness :
       (Spec.relationRound R n deg D (Fin.last n))
       (knowledgeOutputDecoderOn (protocol R deg n)).judgement
       (fun x w => 𝒟[
-        (world.prod (.ofStateless (challengeQueryImpl oracleRoles (protocol R deg n)))).experiment
-          ((verifier R deg n D ambient).runWithCoins x.1 x.2
-          (legacyProver R deg n D ambient x w).withCoins)]) ((0 : ℝ≥0) : ℝ≥0∞) := by
-  let : ∀ t, Inhabited (ambient.Range t) := fun t => ⟨supportedAnswer world.init world.impl t⟩
+        (StatefulOracle.ofStateless (challengeQueryImpl oracleRoles (protocol R deg n))).experiment
+          ((verifier R deg n D).run x.1 x.2
+            (Generic.ProverStrategy.simulate (QueryImpl.empty (m := OracleComp unifSpec))
+              (legacyProver R deg n D x w)))]) ((0 : ℝ≥0) : ℝ≥0∞) := by
   rw [challengeQueryImpl_eq_legacy]
-  refine ((verifier_agrees R deg n D ambient).completeness_iff (mObs := ⊤) _ _ _ _ _
+  refine ((verifier_agrees R deg n D).completeness_iff (mObs := ⊤) _ _ _ _ _
     _).mpr ?_
-  have h := (oracleCompleteness_iff world (Spec.oracleReduction R deg D n ambient) _ _ _).mpr
-    (Spec.oracleReduction_perfectCompleteness R deg D n ambient)
-  rw [← statefulOracle_prod_cast (protocol_eq R deg n).symm world
+  have h := (oracleCompleteness_iff
+    (StatefulOracle.ofStateless (QueryImpl.empty (m := ProbComp)) :
+      StatefulOracle unifSpec emptySpec0)
+    (Spec.oracleReduction R deg D n emptySpec0) _ _ _).mpr
+    (Spec.oracleReduction_perfectCompleteness R deg D n emptySpec0)
+  rw [← statefulOracle_ofStateless_cast (protocol_eq R deg n).symm
     (oracleChallengeImpl ProtocolSpec.challengeQueryImpl)]
   have transport {a b : OracleProtocol} (e : a = b) {O : Type}
-      (p : OracleProverStrategy ambient a (fun _ => O)) :
-      (e ▸ p.withCoins : OracleProverStrategy (unifSpec + ambient) b (fun _ => O)) =
-        (e ▸ p : OracleProverStrategy ambient b (fun _ => O)).withCoins := by
+      (p : OracleProverStrategy emptySpec0 a (fun _ => O)) :
+      (e ▸ Generic.ProverStrategy.simulate (QueryImpl.empty (m := OracleComp unifSpec)) p :
+        OracleProverStrategy unifSpec b (fun _ => O)) =
+        Generic.ProverStrategy.simulate (QueryImpl.empty (m := OracleComp unifSpec))
+          (e ▸ p : OracleProverStrategy emptySpec0 b (fun _ => O)) := by
     subst e
     rfl
   have hc := (completeness_cast (protocol_eq R deg n).symm _ _ _ _
-    (fun stmt wit => (embedOracleProver (Spec.oracleReduction R deg D n ambient).prover
-      stmt.1 stmt.2 wit).withCoins) _).mpr h
+    (fun stmt wit => Generic.ProverStrategy.simulate (QueryImpl.empty (m := OracleComp unifSpec))
+      (embedOracleProver (Spec.oracleReduction R deg D n emptySpec0).prover
+        stmt.1 stmt.2 wit)) _).mpr h
   simp only [transport, legacyProver, legacyVerifier] at hc ⊢
   exact hc
 

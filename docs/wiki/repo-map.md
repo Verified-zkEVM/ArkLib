@@ -41,7 +41,8 @@ home_page/            site assets and assembled website root
   `Protocol.lean`, `Transcript.lean`, `Prover.lean`, `Verifier.lean`, `Reduction.lean` and the
   challenge sampler `Sampler.lean`. The oracle versions are in `Oracle/`: `Protocol.lean`,
   `Message.lean` (the oracle messages of a run), `Prover.lean`, `Verifier.lean` (oracle
-  verifiers with routed input and message oracles) and `Reduction.lean`. Beside each core
+  verifiers with routed input and message oracles and no ambient oracle, deciding as pure values
+  via `OracleVerifier.verifyWith`) and `Reduction.lean`. Beside each core
   definition, a `Readable.*` definition states it from scratch, with a proof that the two agree.
   The readable transcripts (`Readable.Transcript`, `Readable.OracleTranscript` and
   `Readable.ViewTranscript`) store each move as a value of its own type, and the readable provers
@@ -53,14 +54,24 @@ home_page/            site assets and assembled website root
   `Soundness.lean` states soundness of a verifier. `Extractor.lean` defines the extraction
   interfaces, and `KnowledgeSoundness.lean` states knowledge soundness of a verifier with an
   extractor. `RoundByRound/` holds the prefix draws (`Prefix.lean`), round-by-round soundness and
-  knowledge soundness, backward extraction and local bounds (`Extraction.lean`), and measured
+  knowledge soundness, step-by-step inductive round-by-round soundness trees (`Tree.lean`,
+  `RBRSoundnessTree`), their knowledge counterparts (`KnowledgeTree.lean`, `RBRKnowledgeTree` and
+  `RBRKnowledgeCert`), backward extraction and local bounds (`Extraction.lean`), and measured
   extraction.
   `StateRestoration/` holds the state-restoration game, its knowledge soundness and its per-round
   budgets. `Implications/RoundByRound.lean` proves that round-by-round soundness implies
-  soundness, and `Composition/` holds the composition theorems for soundness and round-by-round
-  knowledge soundness. `Security/Agreement.lean` transfers runs, logged runs and every security
-  notion between two oracle verifiers whose decisions and output maps agree, and along an
-  equality of protocol trees. `Legacy/` embeds legacy protocol specifications
+  soundness, and `Composition/` holds the composition theorems for soundness, round-by-round
+  soundness (`RoundByRoundSoundness.lean`), and round-by-round knowledge soundness.
+  `Security/Agreement.lean` transfers runs and every security notion between two oracle verifiers
+  whose decisions agree (`Agrees`), and along an equality of protocol trees. Logged runs need more
+  than `Agrees`: `runWithLog_eq_of_verify_eq` assumes equal decision programs and equal output
+  data. `Choreo/` holds oracle scopes, slots, handles, verifier computations, and
+  `Choreo.Mode` (`Context.lean`), the prover-free public part of a choreography with its
+  `verifier`, `oracleVerifier`, and `oracleAccepts` (`Public.lean`), step-by-step choreographies
+  and their verifier projections through `toPublic` (`Basic.lean`), prover and reduction projections with joint execution
+  (`Projection.lean`), and oracle-bundle erasure (`Erase.lean`). `Choreo/Composition.lean` adds
+  sequential composition (`bindPath`, `bind`) and `toOracleMode`. `Legacy/` embeds legacy protocol
+  specifications
   ([legacy embedding](../design/interaction-layer/legacy-embedding.md)), including the oracle
   tree of appended specifications (`Legacy/OracleAppend.lean`) and pure challenge slots
   (`Legacy/PureSlots.lean`). Its acceptance tests live in `ArkLibTest/Interactive/`.
@@ -71,8 +82,18 @@ home_page/            site assets and assembled website root
   `LegacyEquivalence` check legacy agreement separately; `LegacySoundness` retains the old
   transferred bound for comparison. The compatibility honest prover, completeness and knowledge
   transfers remain available. [The Sumcheck design page](../design/interaction-layer/sumcheck.md)
-  gives exact ownership and migration dispositions. Tests live in
-  `ArkLibTest/ProofSystem/Sumcheck/`.
+  gives ownership and migration dispositions for `indexedVerifier` and the Sumcheck modules above.
+  Separately, `Relative/` states Sumcheck as one relative `Choreo` round per variable at
+  CompPoly carriers, over any summand. `Summand.lean` presents the summand by a public statement
+  and oracles (`Summand`, with plain Sumcheck as `oracleSummand`), `Round.lean` defines the round
+  (`Summand.round`, which sends its polynomial in the clear and whose output oracles
+  `S.fixOracle r` fix the first variable), and
+  `Chain.lean` builds the `k`-round chain from statement-free segments (`Summand.chain`). They
+  prove perfect completeness and, over a finite integral domain with uniform challenges,
+  round-by-round soundness and soundness `k * deg / |R|` for every summand; see
+  [D13](../design/interaction-rebuild/D13-choreo.md) and
+  [D14](../design/interaction-rebuild/D14-sumcheck-summands.md). Tests live in
+  `ArkLibTest/ProofSystem/Sumcheck/`, including `Relative.lean`.
 - `ArkLib/OracleReduction/` remains the conceptual center of the legacy reduction and security
   layer while protocol clients migrate. Core transcript operations live in `ProtocolSpec/Basic.lean`.
   Message and challenge prefix lemmas live in `ProtocolSpec/PrefixLemmas.lean`. Round and
@@ -1213,5 +1234,15 @@ home_page/            site assets and assembled website root
 the generated `ArkLib.lean` umbrella and production modules must not import them.
 `ArkLibTest/Interactive/` holds the rebuilt core's tests: `Plain.lean` (shapes, recorded
 challenges and the public-coin sampler), `Oracle.lean` (query-only decisions and output
-oracles), `Composition.lean` (routed composed oracle queries) and `Security.lean`
-(classical-model and round-by-round security).
+oracles), `Composition.lean` (routed composed oracle queries), `Security.lean`
+(classical-model and round-by-round security), `Security/RoundByRoundComposition.lean`
+(sequential and iterated RBR soundness and knowledge composition), `Security/RoundByRoundTree.lean`
+(step-by-step inductive round-by-round soundness proofs via `RBRSoundnessTree`),
+`Security/RoundByRoundKnowledgeTree.lean` (round-by-round knowledge soundness of a plain fold and
+an oracle FRI-style fold via `RBRKnowledgeCert`, with extraction run over `ZMod 5`),
+`Choreo/Basic.lean` (choreographic projection, joint execution, erasure, transport, and
+completeness tests), and `Choreo/Composition.lean` (plain and oracle `Choreo.bind`,
+`Agrees`, and `toOracleMode` tests). `ArkLibTest/ProofSystem/Sumcheck/Relative.lean` runs
+the honest provers of one relative Sumcheck round and of a two-round chain over `ZMod 7`, checks
+that the verifiers reject a wrong claim, and checks that `recordChallenges` lists the challenges
+in the final statement.

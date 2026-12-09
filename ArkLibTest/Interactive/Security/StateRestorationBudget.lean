@@ -82,12 +82,12 @@ abbrev shape : Path (protocol rounds) := ⟨⟨⟩, ⟨⟨⟩, ⟨⟨⟩, ⟨⟨
 
 /-- Accept when either challenge is `0`, reading the second oracle message as the claim. The
 output oracle is the second message. -/
-def verifier : OracleVerifier []ₒ (protocol rounds) Nat (Fin 8)
+def verifier : OracleVerifier (protocol rounds) Nat (Fin 8)
     emptyFamily
     outputFamily where
   verify _ v :=
     if (show Fin 8 from v.2.1) = 0 ∨ (show Fin 16 from v.2.2.2.1) = 0 then
-      pathLift []ₒ emptyFamily (protocol := protocol rounds) v.path (.inr (.inl ()))
+      pathLift emptyFamily (protocol := protocol rounds) v.path (.inr (.inl ()))
     else failure
   outputMap _ v :=
     { f := fun x _ => x.2.2.1
@@ -345,12 +345,15 @@ theorem bounded : knowledge.LocallyBoundedOfNodes (uniformDraw rounds) (roundEps
           exact ⟨(0 : Nat), id, isZero⟩
       have hsample : sampleAt oracleRoles (uniformDraw rounds) firstChallenge rfl = ($ᵗ Fin 8) :=
         sampleAt_keySpine (Key.here (Salt := Unit) z m₁ ())
-      have eighth : (letI : MeasurableSpace (Move oracleRoles (OraclePos.challenge (Fin 8))) := ⊤
-          𝒟[sampleAt oracleRoles (uniformDraw rounds) firstChallenge rfl]
-            (knowledge.badChallenge firstChallenge ⟨⟨m₁, rfl⟩, ⟨⟩⟩ z)) = 1 / 8 := by
-        simp only
-        rw [hsample, hset]
-        exact uniform_zero_eight
+      have eighth :
+          Pr{let challenge ← sampleAt oracleRoles (uniformDraw rounds) firstChallenge rfl}[
+            challenge ∈ knowledge.badChallenge firstChallenge ⟨⟨m₁, rfl⟩, ⟨⟩⟩ z] = 1 / 8 := by
+        have hmem : ∀ c, c ∈ knowledge.badChallenge firstChallenge ⟨⟨m₁, rfl⟩, ⟨⟩⟩ z ↔
+            c = (0 : Fin 8) := fun c => by rw [hset]; rfl
+        rw [prEvent_congr _ _ _ hmem, hsample]
+        change Pr{let x ← ($ᵗ Fin 8 : ProbComp (Fin 8))}[x = (0 : Fin 8)] = 1 / 8
+        rw [SampleableType.prEvent_uniformSample_eq_singleton, Fintype.card_fin, one_div]
+        rfl
       exact eighth.le
     | down _ tail =>
       cases tail with
@@ -369,11 +372,14 @@ theorem bounded : knowledge.LocallyBoundedOfNodes (uniformDraw rounds) (roundEps
             sampleAt_keySpine (Key.later (Salt := Unit) (round := firstRound) m₁ ()
               (Key.here z m₂ ()))
           have sixteenth :
-              (letI : MeasurableSpace (Move oracleRoles (OraclePos.challenge (Fin 16))) := ⊤
-              𝒟[sampleAt oracleRoles (uniformDraw rounds) secondChallenge rfl]
-                (knowledge.badChallenge secondChallenge (lateMoves m₁ c₁ m₂) z)) ≤ 1 / 16 := by
-            rw [hsample, ← uniform_zero_sixteen]
-            exact MeasureTheory.measure_mono hsubset
+              Pr{let challenge ← sampleAt oracleRoles (uniformDraw rounds) secondChallenge rfl}[
+                challenge ∈ knowledge.badChallenge secondChallenge (lateMoves m₁ c₁ m₂) z] ≤
+                1 / 16 := by
+            refine (prEvent_mono _ _ (fun c => c = (0 : Fin 16)) fun c hc => hsubset hc).trans_eq
+              ?_
+            rw [hsample, SampleableType.prEvent_uniformSample_eq_singleton, Fintype.card_fin,
+              one_div]
+            rfl
           exact sixteenth
         | down _ tail => cases tail
 
@@ -817,9 +823,9 @@ abbrev selectedProtocol : OracleProtocol := .liftBind (.message Bool) fun _ => p
 
 /-- Query the second oracle message and return it in the authored carrier, tagged with `b`. -/
 def readSelected (b : Bool) (path : Path (protocol rounds)) :
-    OptionT (OracleComp ([]ₒ + (pathBundle emptyFamily (protocol rounds) path).spec))
+    OptionT (OracleComp (pathBundle emptyFamily (protocol rounds) path).spec)
       SelectedOutput := do
-  let m ← pathLift []ₒ emptyFamily (protocol := protocol rounds) path (.inr (.inl ()))
+  let m ← pathLift emptyFamily (protocol := protocol rounds) path (.inr (.inl ()))
   pure ⟨b, selectedMessage b m⟩
 
 /-- The frozen output-oracle family routes the second message without changing its carrier. -/
@@ -831,7 +837,7 @@ def selectedMap (_b : Bool) (path : Path (protocol rounds)) :
     law := fun _ _ => rfl }
 
 /-- Carrier selection is fixed by the authored bit; acceptance still reads both challenges. -/
-def suffixVerifier (b : Bool) : OracleVerifier []ₒ (protocol rounds) Nat
+def suffixVerifier (b : Bool) : OracleVerifier (protocol rounds) Nat
     SelectedOutput emptyFamily outputFamily where
   verify _ v :=
     if (show Fin 8 from v.2.1) = 0 ∨ (show Fin 16 from v.2.2.2.1) = 0 then
@@ -840,7 +846,7 @@ def suffixVerifier (b : Bool) : OracleVerifier []ₒ (protocol rounds) Nat
 
 /-- The full verifier tags its statement with the authored Boolean and keeps the original output
 oracle. -/
-def verifier : OracleVerifier []ₒ selectedProtocol Nat SelectedOutput
+def verifier : OracleVerifier selectedProtocol Nat SelectedOutput
     emptyFamily outputFamily where
   verify _ v :=
     if (show Fin 8 from v.2.2.1) = 0 ∨ (show Fin 16 from v.2.2.2.2.1) = 0 then
@@ -963,37 +969,6 @@ theorem selectedInteraction_eq (b : Bool) (ms : Messages Unit rounds)
   rcases carried with ⟨rfl, rfl, _⟩
   kernel_rfl
 
-/-- Evaluate the selected verifier's final decision on the actual interaction result. -/
-def finishSelected (z : Stmt)
-    (answers : QueryImpl ([]ₒ + challengeSpec oracleRoles selectedProtocol) Id)
-    (r : (_ : OracleTranscript selectedProtocol) × Unit × Unit) :
-    Outcome oracleRoles selectedProtocol (fun _ => Unit)
-      (OracleVerifier.Output SelectedOutput outputFamily) :=
-  let view := toView selectedProtocol r.1
-  let viewData : (pathBundle emptyFamily selectedProtocol view.path).Data :=
-    (z.2, viewMessages selectedProtocol r.1)
-  let decision := evalWithAnswerFn answers (simulateQ
-    (QueryImpl.addLift
-      (((QueryImpl.id' ([]ₒ + challengeSpec oracleRoles selectedProtocol)).restrictLeft) :
-        QueryImpl []ₒ (OracleComp ([]ₒ + challengeSpec oracleRoles selectedProtocol)))
-      ((pathBundle emptyFamily selectedProtocol view.path).answer viewData))
-    (verifier.verify z.1 view).run)
-  ⟨r.1, r.2.1, decision.map fun t => (t, (verifier.outputMap z.1 view).f viewData)⟩
-
-/-- With no ambient queries, finalization is the full verifier's closed verdict. -/
-theorem finishSelected_eq (z : Stmt)
-    (answers : QueryImpl ([]ₒ + challengeSpec oracleRoles selectedProtocol) Id)
-    (r : (_ : OracleTranscript selectedProtocol) × Unit × Unit) :
-    finishSelected z answers r =
-      ⟨r.1, r.2.1, closedVerdict verifier z r.1⟩ := by
-  simp only [finishSelected, evalWithAnswerFn_simulateQ, closedVerdict,
-    verdict, OracleVerifier.verifyWith]
-  congr 4
-  ext q : 1
-  rcases q with q | q
-  · exact q.elim
-  · rfl
-
 /-- Authored selection followed by the real parties returns the full selected verdict. -/
 theorem run_selectedProver (b : Bool) (z : Stmt) (ms : Messages Unit rounds)
     (tr : OracleTranscript (protocol rounds)) (carried : MatchesMessages rounds ms tr) :
@@ -1001,7 +976,7 @@ theorem run_selectedProver (b : Bool) (z : Stmt) (ms : Messages Unit rounds)
       ⟨⟨b, tr⟩, ⟨⟩, closedVerdict verifier z ⟨b, tr⟩⟩ := by
   simp only [OracleVerifier.run_eq, evalWithAnswerFn_bind, evalWithAnswerFn_pure]
   rw [selectedInteraction_eq b ms tr carried]
-  exact finishSelected_eq z (selectedAnswers tr) ⟨⟨b, tr⟩, ⟨⟩, ⟨⟩⟩
+  rfl
 
 /-- Every table gives the same full transcript and verdict in the selected game. -/
 theorem game_eval (b : Bool) (table : Table Stmt Unit rounds) :

@@ -38,9 +38,9 @@ the two parts: the provers, the samplers and the verifiers.
   (`prefixRoute`). The input oracles of the suffix decision are the output oracles of `V₁`, so its
   queries to them go through `V₁.outputMap` (`suffixRoute`). The composed verifier also needs an
   output map. That map sees the statement and the view, but not the intermediate
-  statement, which the prefix decision computes and which may depend on ambient oracle answers. An
+  statement, which the prefix decision computes from the answers to its oracle queries. An
   `OutputCompatibility` supplies such a map with a proof that it agrees with the suffix's output map
-  at every intermediate statement the prefix decision can accept.
+  at the intermediate statement the prefix decision accepts with.
 
 ## Main definitions
 
@@ -64,6 +64,8 @@ the two parts: the provers, the samplers and the verifiers.
   part `Focal.splitPrefix`.
 * `plainSampler_append_eq`, `sampler_append_eq`: the sampler of an appended protocol is
   `appendSampler` of the restricted draws.
+* `combineDraw_le`: a family combined from two families bounded by `e` is bounded by `e`. Read
+  at error functions, this bounds the error of an appended verifier.
 * `splitOracleMessages_eq_oracleMessageBundle_split`: on every view of the appended protocol,
   `splitOracleMessages` is the canonical split `oracleMessageBundle_split` at the paths of the two
   parts of the view.
@@ -71,9 +73,9 @@ the two parts: the provers, the samplers and the verifiers.
   two transcripts it was built from.
 * `OracleVerifier.append_verifyWith`: with its oracle queries answered, the composed oracle decision
   is the prefix decision followed by the suffix decision on the routed data.
-* `Verifier.support_append`, `OracleVerifier.support_append`: an accepted result of the composed
-  decision comes from an accepted result of the prefix decision and an accepted result of the suffix
-  decision, run from the ambient state where the prefix decision ended.
+* `Verifier.support_append`: an accepted result of the composed plain decision comes from an
+  accepted result of the prefix decision and an accepted result of the suffix decision, run from
+  the ambient state where the prefix decision ended.
 
 ## Implementation notes
 
@@ -374,6 +376,28 @@ theorem combineDraw_prefixDraw_suffixDraw {P : PFunctor.{uA, 0}}
       (suffixDraw_combineDraw roles (next b) (fun path => protocol₂ ⟨b, path⟩)
         (fun c => draw₁ ⟨.inr ⟨b, c.val⟩, c.property⟩) (fun path => draw₂ ⟨b, path⟩)) path) c
 
+/-- **A common bound on combined values.** Read `combineDraw` at a constant codomain `α`: it
+assigns to each challenge node of `protocol₁.append protocol₂` the value `ε₁` gives the node if
+it lies in `protocol₁`, and the value `ε₂ path` gives it if it lies in the suffix after the prefix
+path `path`. If both families are bounded by `e`, so is the combined family.
+
+The round-by-round error of an appended verifier is such a combination
+(`OracleVerifier.rbrSoundness_append`), so this lemma turns per-stage error bounds into a bound
+for a composed protocol (`StageChain.RbrSoundnessStages.error_le`). -/
+theorem combineDraw_le {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly0)
+    {α : Type v} [LE α] {e : α} :
+    (protocol₁ : FreeM P Unit) → (protocol₂ : Path protocol₁ → FreeM P Unit) →
+    (ε₁ : ChallengeNode roles protocol₁ → α) →
+    (ε₂ : (path : Path protocol₁) → ChallengeNode roles (protocol₂ path) → α) →
+    (∀ c, ε₁ c ≤ e) → (∀ path c, ε₂ path c ≤ e) →
+    ∀ c, combineDraw (m := fun _ => α) roles protocol₁ protocol₂ ε₁ ε₂ c ≤ e
+  | .pure _, _, _, _, _, h₂, c => h₂ ⟨⟩ c
+  | .liftBind _ _, _, _, _, h₁, _, ⟨.inl x, h⟩ => h₁ ⟨.inl x, h⟩
+  | .liftBind _ next, protocol₂, ε₁, ε₂, h₁, h₂, ⟨.inr ⟨b, c⟩, h⟩ =>
+    combineDraw_le roles (next b) (fun path => protocol₂ ⟨b, path⟩)
+      (fun c => ε₁ ⟨.inr ⟨b, c.val⟩, c.property⟩) (fun path => ε₂ ⟨b, path⟩)
+      (fun c => h₁ ⟨.inr ⟨b, c.val⟩, c.property⟩) (fun path => h₂ ⟨b, path⟩) ⟨c, h⟩
+
 /-- For a plain protocol, `appendSampler` is the sampler of the appended protocol with the combined
 challenge draws. -/
 theorem appendSampler_eq {m : Type → Type} [Monad m] [LawfulMonad m]
@@ -583,59 +607,10 @@ theorem splitOracleMessages_eq_oracleMessageBundle_split : (protocol₁ : Oracle
           SplitOracleMap (.liftBind (.oracle X I) next) protocol₂ ⟨u, v⟩))
       (splitOracleMessages_eq_oracleMessageBundle_split (next ⟨⟩) (fun q => protocol₂ ⟨⟨⟩, q⟩) v)
 
-/-- Answer queries to the ambient oracles and the bundle `Out` with queries to the ambient oracles
-and the bundle `In`: ambient queries pass through, and bundle queries go through `route`. -/
-@[simps -isSimp]
-def OracleMap.withAmbient {ι : Type}
-    (ambient : OracleSpec ι) {In : OracleBundle}
-    {Out : OracleBundle}
-    (route : OracleMap In Out) :
-    QueryImpl (ambient + Out.spec) (OracleComp (ambient + In.spec)) where
-  toFun
-  | .inl q => liftM ((ambient + In.spec).query (.inl q))
-  | .inr q => simulateQ
-    ⟨fun r => liftM ((ambient + In.spec).query (.inr r))⟩ (route.impl q)
-
-/-- Answering the bundle queries through `route` and then from data `x` is answering them from the
-mapped data `route.f x`. This holds for any handler of the ambient queries. -/
-theorem OracleMap.simulate_withAmbient_addLift {ι : Type}
-    {ambient : OracleSpec ι} {m : Type → Type v} [Monad m] [LawfulMonad m]
-    {In : OracleBundle} {Out : OracleBundle}
-    (lift : QueryImpl ambient m) (route : OracleMap In Out) (x : In.Data)
-    {α : Type} (program : OracleComp (ambient + Out.spec) α) :
-    simulateQ (QueryImpl.addLift lift (In.answer x) :
-        QueryImpl (ambient + In.spec) m)
-        (simulateQ (route.withAmbient ambient) program) =
-      simulateQ (QueryImpl.addLift lift (Out.answer (route.f x)) :
-        QueryImpl (ambient + Out.spec) m) program := by
-  refine QueryImpl.simulateQ_simulateQ_eq_of_apply (fun q => ?_) program
-  rcases q with q | q
-  · simp [OracleMap.withAmbient]
-  · simp only [OracleMap.withAmbient, QueryImpl.addLift_def]
-    rw [QueryImpl.simulateQ_simulateQ_eq_of_apply
-      (impl := (In.answer x).liftTarget m)
-      (fun r => QueryImpl.simulateQ_add_query_right _ _ r), simulateQ_liftTarget, route.law]
-    rfl
-
-/-- `OracleMap.simulate_withAmbient_addLift` with the ambient queries left as queries. -/
-theorem OracleMap.simulate_withAmbient {ι : Type}
-    {ambient : OracleSpec ι} {In : OracleBundle}
-    {Out : OracleBundle}
-    (route : OracleMap In Out) (x : In.Data) {α : Type}
-    (program : OracleComp (ambient + Out.spec) α) :
-    simulateQ (QueryImpl.addLift (QueryImpl.id' ambient) (In.answer x) :
-        QueryImpl (ambient + In.spec) (OracleComp ambient))
-        (simulateQ (route.withAmbient ambient) program) =
-      simulateQ (QueryImpl.addLift (QueryImpl.id' ambient)
-        (Out.answer (route.f x)) :
-        QueryImpl (ambient + Out.spec) (OracleComp ambient)) program :=
-  OracleMap.simulate_withAmbient_addLift (QueryImpl.id' ambient) route x program
-
 /-! ### Appending oracle verifiers -/
 
 namespace OracleVerifier
-variable {ι : Type} {ambient : OracleSpec ι}
-  {inputOracles : OracleBundle}
+variable {inputOracles : OracleBundle}
   {protocol₁ : OracleProtocol} {protocol₂ : Path protocol₁ → OracleProtocol} {StmtIn : Type}
   {StmtOut U : Type} {middle outputOracles : OracleBundle}
 
@@ -662,7 +637,7 @@ def prefixRoute (v : ViewTranscript (protocol₁.append protocol₂)) :
 /-- Answer the oracle queries of the suffix decision from the oracles of the appended protocol. Its
 input oracles are the output oracles of `V₁` on the prefix view, which `V₁.outputMap` computes from
 the prefix oracles. Its messages are the suffix messages. -/
-def suffixRoute (V₁ : OracleVerifier ambient protocol₁ StmtIn StmtOut inputOracles middle)
+def suffixRoute (V₁ : OracleVerifier protocol₁ StmtIn StmtOut inputOracles middle)
     (stmt : StmtIn) (v : ViewTranscript (protocol₁.append protocol₂)) :
     OracleMap (pathBundle inputOracles (protocol₁.append protocol₂) v.path)
       (pathBundle middle _ (Generic.Transcript.split protocol₁ protocol₂ v).2.path) :=
@@ -675,36 +650,35 @@ def suffixRoute (V₁ : OracleVerifier ambient protocol₁ StmtIn StmtOut inputO
 output map of the suffix verifier.
 
 The output map of an oracle verifier sees only the statement and the view. The suffix verifier's
-output map also needs the intermediate statement, which the prefix decision computes and which may
-depend on ambient oracle answers. So the composed output map must agree with the suffix's at every
+output map also needs the intermediate statement, which the prefix decision computes from the
+answers to its oracle queries. So the composed output map must agree with the suffix's at the
 intermediate statement that the prefix decision, with its oracle queries answered from the routed
-data, can accept. Statements the prefix decision cannot accept impose no condition. -/
-structure OutputCompatibility (V₁ : OracleVerifier ambient protocol₁ StmtIn StmtOut inputOracles
-    middle)
-    (V₂ : (path' : Path protocol₁) → OracleVerifier ambient (protocol₂ path') StmtOut U middle
+data, accepts with. A rejecting prefix decision imposes no condition. -/
+structure OutputCompatibility (V₁ : OracleVerifier protocol₁ StmtIn StmtOut inputOracles middle)
+    (V₂ : (path' : Path protocol₁) → OracleVerifier (protocol₂ path') StmtOut U middle
       outputOracles) where
   /-- The composite output map, which sees only the statement and the view. -/
   outputMap : StmtIn → (v : ViewTranscript (protocol₁.append protocol₂)) →
     OracleMap (pathBundle inputOracles (protocol₁.append protocol₂) v.path) outputOracles
-  /-- On every accepted intermediate statement it agrees with the suffix's map after routing. -/
+  /-- On the accepted intermediate statement it agrees with the suffix's map after routing. -/
   agrees : ∀ stmt v data mid,
-    some mid ∈ support (V₁.verifyWith stmt (Generic.Transcript.split protocol₁ protocol₂ v).1
-      ((prefixRoute (inputOracles := inputOracles) v).f data)) →
+    V₁.verifyWith stmt (Generic.Transcript.split protocol₁ protocol₂ v).1
+      ((prefixRoute (inputOracles := inputOracles) v).f data) = some mid →
     (outputMap stmt v).f data =
       ((V₂ (Generic.Transcript.split protocol₁ protocol₂ v).1.path).outputMap mid
         (Generic.Transcript.split protocol₁ protocol₂ v).2).f ((suffixRoute V₁ stmt v).f data)
 
 /-- An `OutputCompatibility` for the case where a function `mid` of the statement and the view
-gives every intermediate statement the prefix decision can accept. The output map is the suffix's
+gives every intermediate statement the prefix decision accepts with. The output map is the suffix's
 output map at that statement. -/
-def OutputCompatibility.ofStatement (V₁ : OracleVerifier ambient protocol₁ StmtIn StmtOut
+def OutputCompatibility.ofStatement (V₁ : OracleVerifier protocol₁ StmtIn StmtOut
     inputOracles middle)
-    (V₂ : (path' : Path protocol₁) → OracleVerifier ambient (protocol₂ path') StmtOut U middle
+    (V₂ : (path' : Path protocol₁) → OracleVerifier (protocol₂ path') StmtOut U middle
       outputOracles)
     (mid : StmtIn → ViewTranscript (protocol₁.append protocol₂) → StmtOut)
     (accepted : ∀ stmt v data t,
-      some t ∈ support (V₁.verifyWith stmt (Generic.Transcript.split protocol₁ protocol₂ v).1
-        ((prefixRoute (inputOracles := inputOracles) v).f data)) → t = mid stmt v) :
+      V₁.verifyWith stmt (Generic.Transcript.split protocol₁ protocol₂ v).1
+        ((prefixRoute (inputOracles := inputOracles) v).f data) = some t → t = mid stmt v) :
     OutputCompatibility V₁ V₂ where
   outputMap stmt v :=
     ((V₂ (Generic.Transcript.split protocol₁ protocol₂ v).1.path).outputMap (mid stmt v)
@@ -720,100 +694,45 @@ of `V₂ path₁` from `mid` on the suffix view with its oracle queries sent thr
 where `path₁` is the path of the prefix view. Its output map is the one in `compatible`.
 
 The output statement type `U` and the output oracles `outputOracles` are those of the suffix. -/
-def append (V₁ : OracleVerifier ambient protocol₁ StmtIn StmtOut inputOracles middle)
-    (V₂ : (path : Path protocol₁) → OracleVerifier ambient (protocol₂ path) StmtOut U middle
+def append (V₁ : OracleVerifier protocol₁ StmtIn StmtOut inputOracles middle)
+    (V₂ : (path : Path protocol₁) → OracleVerifier (protocol₂ path) StmtOut U middle
       outputOracles)
     (compatible : OutputCompatibility V₁ V₂) :
-    OracleVerifier ambient (protocol₁.append protocol₂) StmtIn U inputOracles outputOracles where
+    OracleVerifier (protocol₁.append protocol₂) StmtIn U inputOracles outputOracles where
   verify stmt v := OptionT.mk do
     let views := Generic.Transcript.split protocol₁ protocol₂ v
-    let mid ← simulateQ ((prefixRoute (inputOracles := inputOracles) v).withAmbient ambient)
+    let mid ← simulateQ (prefixRoute (inputOracles := inputOracles) v).impl
       (V₁.verify stmt views.1).run
     match mid with
     | none => pure none
     | some mid => do
-      simulateQ ((suffixRoute V₁ stmt v).withAmbient ambient)
-        ((V₂ views.1.path).verify mid views.2).run
+      simulateQ (suffixRoute V₁ stmt v).impl ((V₂ views.1.path).verify mid views.2).run
   outputMap := compatible.outputMap
 
 /-- With its oracle queries answered from data, the decision of the composed oracle verifier is the
 prefix decision on the data routed by `prefixRoute`, followed, on acceptance, by the suffix decision
-on the data routed by `suffixRoute`.
-
-Ambient queries keep their order: those of the prefix decision come before those of the suffix
-decision. -/
-theorem append_verifyWith (V₁ : OracleVerifier ambient protocol₁ StmtIn StmtOut inputOracles middle)
-    (V₂ : (path : Path protocol₁) → OracleVerifier ambient (protocol₂ path) StmtOut U middle
+on the data routed by `suffixRoute`. -/
+theorem append_verifyWith (V₁ : OracleVerifier protocol₁ StmtIn StmtOut inputOracles middle)
+    (V₂ : (path : Path protocol₁) → OracleVerifier (protocol₂ path) StmtOut U middle
       outputOracles)
     (compatible : OutputCompatibility V₁ V₂) (stmt : StmtIn)
     (v : ViewTranscript (protocol₁.append protocol₂))
     (data : (pathBundle inputOracles (protocol₁.append protocol₂) v.path).Data) :
     (V₁.append V₂ compatible).verifyWith stmt v data =
-      V₁.verifyWith stmt (Generic.Transcript.split protocol₁ protocol₂ v).1
-          ((prefixRoute (inputOracles := inputOracles) v).f data) >>= fun
-        | none => pure none
-        | some mid => (V₂ (Generic.Transcript.split protocol₁ protocol₂ v).1.path).verifyWith mid
+      (V₁.verifyWith stmt (Generic.Transcript.split protocol₁ protocol₂ v).1
+          ((prefixRoute (inputOracles := inputOracles) v).f data)).bind fun mid =>
+        (V₂ (Generic.Transcript.split protocol₁ protocol₂ v).1.path).verifyWith mid
             (Generic.Transcript.split protocol₁ protocol₂ v).2
             ((suffixRoute V₁ stmt v).f data) := by
-  simp only [verifyWith, append, OptionT.run_mk, simulateQ_bind]
-  congr 1
-  · exact OracleMap.simulate_withAmbient (prefixRoute (inputOracles := inputOracles) v) data _
-  · funext mid
-    cases mid with
-    | none => simp
-    | some mid => exact OracleMap.simulate_withAmbient (suffixRoute V₁ stmt v) data _
-
-/-- With the ambient queries answered by a stateful handler, the composed oracle decision runs the
-prefix decision and then, on acceptance, the suffix decision from the state where the prefix
-decision ended. -/
-theorem simulateQ_append_run {σ : Type} {m : Type → Type v} [Monad m] [LawfulMonad m]
-    (V₁ : OracleVerifier ambient protocol₁ StmtIn StmtOut inputOracles middle)
-    (V₂ : (path : Path protocol₁) → OracleVerifier ambient (protocol₂ path) StmtOut U middle
-      outputOracles)
-    (compatible : OutputCompatibility V₁ V₂) (impl : QueryImpl ambient (StateT σ m))
-    (stmt : StmtIn) (v : ViewTranscript (protocol₁.append protocol₂))
-    (data : (pathBundle inputOracles (protocol₁.append protocol₂) v.path).Data) (state : σ) :
-    (simulateQ impl ((V₁.append V₂ compatible).verifyWith stmt v data)).run state =
-      (simulateQ impl (V₁.verifyWith stmt (Generic.Transcript.split protocol₁ protocol₂ v).1
-        ((prefixRoute (inputOracles := inputOracles) v).f data))).run state >>= fun
-        | (none, state') => pure (none, state')
-        | (some mid, state') => (simulateQ impl
-            ((V₂ (Generic.Transcript.split protocol₁ protocol₂ v).1.path).verifyWith mid
-              (Generic.Transcript.split protocol₁ protocol₂ v).2
-              ((suffixRoute V₁ stmt v).f data))).run state' := by
-  rw [append_verifyWith]
-  simp only [simulateQ_bind, StateT.run_bind]
-  congr 1
-  funext result
-  rcases result with ⟨_ | mid, state'⟩ <;> simp
-
-/-- If the composed oracle decision can accept with output `out` and final state `final`, then the
-prefix decision can accept with some `mid` and end in some state `between`, and the suffix decision
-from `mid` on the routed data, started in `between`, can accept with `out` and end in `final`. -/
-theorem support_append {σ : Type} {m : Type → Type v} [Monad m] [LawfulMonad m]
-    [MonadAttach m] [LawfulMonadAttach m]
-    (V₁ : OracleVerifier ambient protocol₁ StmtIn StmtOut inputOracles middle)
-    (V₂ : (path : Path protocol₁) → OracleVerifier ambient (protocol₂ path) StmtOut U middle
-      outputOracles)
-    (compatible : OutputCompatibility V₁ V₂) (impl : QueryImpl ambient (StateT σ m))
-    (stmt : StmtIn) (v : ViewTranscript (protocol₁.append protocol₂))
-    (data : (pathBundle inputOracles (protocol₁.append protocol₂) v.path).Data)
-    (state final : σ) (out : U)
-    (h : (some out, final) ∈ MonadAttach.support
-      ((simulateQ impl ((V₁.append V₂ compatible).verifyWith stmt v data)).run state)) :
-    ∃ mid between,
-      (some mid, between) ∈ MonadAttach.support
-        ((simulateQ impl (V₁.verifyWith stmt (Generic.Transcript.split protocol₁ protocol₂ v).1
-          ((prefixRoute (inputOracles := inputOracles) v).f data))).run state) ∧
-      (some out, final) ∈ MonadAttach.support
-        ((simulateQ impl ((V₂ (Generic.Transcript.split protocol₁ protocol₂ v).1.path).verifyWith
-          mid (Generic.Transcript.split protocol₁ protocol₂ v).2
-          ((suffixRoute V₁ stmt v).f data))).run between) := by
-  rw [simulateQ_append_run] at h
-  obtain ⟨⟨_ | mid, between⟩, hmid, hout⟩ := LawfulMonadAttach.canReturn_bind_imp' h
-  · have hn := LawfulMonadAttach.eq_of_canReturn_pure hout
-    cases congrArg Prod.fst hn
-  · exact ⟨mid, between, hmid, hout⟩
+  unfold verifyWith append
+  rw [OptionT.run_mk, simulateQ_bind,
+    OracleMap.simulate_eq (prefixRoute (inputOracles := inputOracles) v) data]
+  generalize (simulateQ (r := Id) _
+    (V₁.verify stmt (Generic.Transcript.split protocol₁ protocol₂ v).1).run : Option StmtOut)
+    = result
+  rcases result with _ | mid
+  · rfl
+  · exact OracleMap.simulate_eq (suffixRoute V₁ stmt v) data _
 
 end OracleVerifier
 end Interactive

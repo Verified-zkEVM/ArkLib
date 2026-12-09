@@ -13,8 +13,9 @@ public import ArkLib.ToMathlib.Data.ENNReal.Operations
 /-!
 # Completeness of appended reductions
 
-The experiment reserves the first slot for coins, then uses the world and challenge slots.
-The verifier's embedding sends its queries to the world.
+A plain experiment reserves the first slot for coins, then uses the world and challenge slots.
+The verifier's embedding sends its queries to the world. An oracle experiment has only the coin
+and challenge slots.
 
 This file proves that an appended reduction `R₁.append R₂` is complete with error `ε₁ + ε₂` when
 `R₁` is complete with error `ε₁` and every `R₂ path` is complete with error `ε₂`.
@@ -56,9 +57,10 @@ path in the intermediate statement.
   with `hreorder` discharged when the prefix decision makes no ambient query or when the ambient
   implementation keeps no state.
 * `Reduction.append_perfectCompleteness`: perfect completeness composes.
-* `OracleReduction.append_completeness`, `OracleReduction.append_completeness_of_pure`,
-  `OracleReduction.append_completeness_of_stateless`,
-  `OracleReduction.append_perfectCompleteness`: the same for oracle reductions.
+* `OracleReduction.append_completeness`, `OracleReduction.append_perfectCompleteness`: the same
+  for oracle reductions, with no hypothesis on the order of the decisions. An oracle decision is
+  a value of the transcript, so the composed run is its boundary run
+  (`OracleReduction.append_runOutcome_eq_appendBoundaryRun`).
 
 ## Implementation notes
 
@@ -342,113 +344,59 @@ end completeness
 
 section oracleBoundary
 
-variable {ι σ : Type} {ambient : OracleSpec ι} {inputOracles : OracleBundle}
+variable {inputOracles : OracleBundle}
   {protocol₁ : OracleProtocol} {protocol₂ : Path protocol₁ → OracleProtocol}
   {StmtIn WitIn StmtMid : Type} {middle : OracleBundle} {WitMid : Type}
   {StmtOut : Type} {outputOracles : OracleBundle} {WitOut : Type}
 
-/-- The run of an appended oracle reduction with the prefix decision taken at the boundary: the
-standalone run of `R₁`, then the standalone run of `(R₂ path).verifier.runOnAccept` on the prefix
-verdict against the handed-over suffix prover. The output claim of an accepted run is the suffix
-output claim. Queries go to the run interface of the appended protocol. -/
+/-- The run of an appended oracle reduction split at the boundary: the standalone run of `R₁`,
+then the standalone run of `(R₂ path).verifier.runOnAccept` on the prefix verdict against the
+handed-over suffix prover. The output claim of an accepted run is the suffix output claim.
+Queries go to the run interface of the appended protocol. -/
 def OracleReduction.appendBoundaryRun
-    (R₁ : OracleReduction ambient protocol₁ StmtIn inputOracles WitIn StmtMid middle WitMid)
+    (R₁ : OracleReduction protocol₁ StmtIn inputOracles WitIn StmtMid middle WitMid)
     (R₂ : (path : Path protocol₁) →
-      OracleReduction ambient (protocol₂ path) StmtMid middle WitMid StmtOut outputOracles WitOut)
+      OracleReduction (protocol₂ path) StmtMid middle WitMid StmtOut outputOracles WitOut)
     (stmt : StmtIn) (data : inputOracles.Data) (w : WitIn) :
-    OracleComp (unifSpec + (ambient + challengeSpec oracleRoles (protocol₁.append protocol₂)))
+    OracleComp (unifSpec + challengeSpec oracleRoles (protocol₁.append protocol₂))
       (Outcome oracleRoles (protocol₁.append protocol₂)
         (fun _ => OracleVerifier.Output StmtOut outputOracles × WitOut)
         (OracleVerifier.Output StmtOut outputOracles)) := do
-  let o ← simulateQ (stageQueries ⟨prefixDraw oracleRoles protocol₁ protocol₂
-    QueryImpl.challengeWithCoins⟩)
+  let o ← simulateQ (coinStageQueries (ch := challengeSpec oracleRoles protocol₁)
+    ⟨prefixDraw oracleRoles protocol₁ protocol₂
+      (QueryImpl.ofLift (challengeSpec oracleRoles (protocol₁.append protocol₂))
+        (OracleComp (unifSpec + challengeSpec oracleRoles (protocol₁.append protocol₂))))⟩)
     (R₁.runOutcome stmt data w)
   let r ← simulateQ
-    (stageQueries ⟨suffixDraw oracleRoles protocol₁ protocol₂ QueryImpl.challengeWithCoins
-      (Generic.Transcript.path o.1)⟩)
+    (coinStageQueries (ch := challengeSpec oracleRoles (protocol₂ (Generic.Transcript.path o.1)))
+      ⟨suffixDraw oracleRoles protocol₁ protocol₂
+        (QueryImpl.ofLift (challengeSpec oracleRoles (protocol₁.append protocol₂))
+          (OracleComp (unifSpec + challengeSpec oracleRoles (protocol₁.append protocol₂))))
+        (Generic.Transcript.path o.1)⟩)
     ((R₂ (Generic.Transcript.path o.1)).verifier.runOnAccept o.2.2
       ((R₂ (Generic.Transcript.path o.1)).prover o.2.1.1.1 o.2.1.1.2 o.2.1.2))
   pure ⟨Generic.Transcript.append protocol₁ protocol₂ o.1 r.1, r.2.1, r.2.2⟩
 
-/-- The oracle boundary run is the prefix interaction, the prefix decision, the suffix
-interaction against the handed-over suffix prover, and the suffix decision on the accepted
-claim. -/
-theorem OracleReduction.appendBoundaryRun_eq
-    (R₁ : OracleReduction ambient protocol₁ StmtIn inputOracles WitIn StmtMid middle WitMid)
+/-- A run of an appended oracle reduction is its boundary run. The prefix decision is a value of
+the prefix transcript, so taking it right after the prefix interaction changes nothing. -/
+theorem OracleReduction.append_runOutcome_eq_appendBoundaryRun
+    (R₁ : OracleReduction protocol₁ StmtIn inputOracles WitIn StmtMid middle WitMid)
     (R₂ : (path : Path protocol₁) →
-      OracleReduction ambient (protocol₂ path) StmtMid middle WitMid StmtOut outputOracles WitOut)
+      OracleReduction (protocol₂ path) StmtMid middle WitMid StmtOut outputOracles WitOut)
+    (compatible : OracleVerifier.OutputCompatibility R₁.verifier fun path => (R₂ path).verifier)
     (stmt : StmtIn) (data : inputOracles.Data) (w : WitIn) :
-    let full := unifSpec + (ambient + challengeSpec oracleRoles (protocol₁.append protocol₂))
-    let toFull : QueryImpl (unifSpec + ambient) (OracleComp full) := QueryImpl.proverWithCoins
-    let draw : (c : ChallengeNode oracleRoles (protocol₁.append protocol₂)) →
-        OracleComp full (challengeSpec oracleRoles (protocol₁.append protocol₂) c) :=
-      QueryImpl.challengeWithCoins
-    R₁.appendBoundaryRun R₂ stmt data w = (do
-      let o ← Interaction.TwoParty.Lens.run protocol₁
-        (Generic.ProverStrategy.simulate toFull (R₁.prover stmt data w))
-        (sampler oracleRoles protocol₁ (prefixDraw oracleRoles protocol₁ protocol₂ draw))
-      let mid ← simulateQ QueryImpl.verifierWithCoins (R₁.verifier.verifyOn stmt data o.1)
-      let r ← Interaction.TwoParty.Lens.run _
-        (Generic.ProverStrategy.simulate toFull
-          ((R₂ (Generic.Transcript.path o.1)).prover o.2.1.1.1 o.2.1.1.2 o.2.1.2))
-        (sampler oracleRoles _ (suffixDraw oracleRoles protocol₁ protocol₂ draw
-          (Generic.Transcript.path o.1)))
-      let v ← simulateQ QueryImpl.verifierWithCoins
-        ((R₂ (Generic.Transcript.path o.1)).verifier.verifyOnAccept
-        (mid.map fun t => (t, R₁.verifier.outputOn stmt data o.1)) r.1)
-      pure ⟨Generic.Transcript.append protocol₁ protocol₂ o.1 r.1, r.2.1, v⟩) := by
-  intro full toFull draw
-  simp only [OracleReduction.appendBoundaryRun, OracleReduction.runOutcome,
-    OracleVerifier.runWithCoins_eq_verifyOn, OracleVerifier.runOnAccept,
-    simulateQ_bind, simulateQ_pure, bind_assoc, simulateQ_run_simulate_sampler,
-    stageQueries_prover, stageQueries_challenge, stageQueries_verifier,
-    LawfulMonad.pure_bind]
-  rfl
-
-/-- An appended oracle run whose prefix decision makes no ambient query may take that decision
-at the boundary: the two runs are equal. -/
-theorem OracleReduction.appendBoundaryRun_eq_of_pure
-    (R₁ : OracleReduction ambient protocol₁ StmtIn inputOracles WitIn StmtMid middle WitMid)
-    (R₂ : (path : Path protocol₁) →
-      OracleReduction ambient (protocol₂ path) StmtMid middle WitMid StmtOut outputOracles WitOut)
-    (compatible : OracleVerifier.OutputCompatibility R₁.verifier fun path => (R₂ path).verifier)
-    (stmt : StmtIn) (data : inputOracles.Data) (w : WitIn)
-    (hpure : ∀ v d, ∃ r, R₁.verifier.verifyWith stmt v d = pure r) :
     (R₁.append R₂ compatible).runOutcome stmt data w = R₁.appendBoundaryRun R₂ stmt data w := by
-  rw [OracleReduction.append_runOutcome_eq_onAccept, OracleReduction.appendBoundaryRun_eq]
-  refine bind_congr fun o => ?_
-  obtain ⟨r, hr⟩ := hpure (toView protocol₁ o.1) (data, viewMessages protocol₁ o.1)
-  have hr' : R₁.verifier.verifyOn stmt data o.1 = pure r := hr
-  rw [hr', simulateQ_pure]
-  rw [LawfulMonad.pure_bind]
-  refine bind_congr fun x => ?_
-  rw [LawfulMonad.pure_bind]
-
-/-- With a stateless ambient implementation an appended oracle run may take the prefix decision
-at the boundary: the two experiments are equal in distribution. -/
-theorem OracleReduction.appendBoundaryRun_evalDistEq_of_stateless
-    (R₁ : OracleReduction ambient protocol₁ StmtIn inputOracles WitIn StmtMid middle WitMid)
-    (R₂ : (path : Path protocol₁) →
-      OracleReduction ambient (protocol₂ path) StmtMid middle WitMid StmtOut outputOracles WitOut)
-    (compatible : OracleVerifier.OutputCompatibility R₁.verifier fun path => (R₂ path).verifier)
-    (stmt : StmtIn) (data : inputOracles.Data) (w : WitIn)
-    (init : ProbComp σ) (g : QueryImpl ambient ProbComp)
-    (challenges : QueryImpl (challengeSpec oracleRoles (protocol₁.append protocol₂)) ProbComp) :
-    ((StatefulOracle.mk σ init (g.liftTarget _)).prod (.ofStateless challenges)).experiment
-        ((R₁.append R₂ compatible).runOutcome stmt data w) =ᵈ
-      ((StatefulOracle.mk σ init (g.liftTarget _)).prod (.ofStateless challenges)).experiment
-        (R₁.appendBoundaryRun R₂ stmt data w) := by
-  rw [OracleReduction.append_runOutcome_eq_onAccept, OracleReduction.appendBoundaryRun_eq]
-  simp only [StatefulOracle.experiment_stateless_withImports, simulateQ_bind]
-  refine EvalDistEq.bind (.refl _) fun _ => ?_
-  refine EvalDistEq.bind (.refl _) fun _ => ?_
-  exact EvalDistEq.bind_bind_swap _ _ _
+  rw [OracleReduction.append_runOutcome_eq_onAccept]
+  simp only [OracleReduction.appendBoundaryRun, OracleReduction.runOutcome,
+    OracleVerifier.run_eq_verifyOn, OracleVerifier.runOnAccept,
+    simulateQ_bind, simulateQ_pure, bind_assoc, simulateQ_run_simulate_sampler,
+    coinStageQueries_coins, coinStageQueries_challenge, LawfulMonad.pure_bind]
 
 end oracleBoundary
 
 section oracleCompleteness
 
-variable {ι σ : Type} {ambient : OracleSpec ι} {inputOracles : OracleBundle}
+variable {inputOracles : OracleBundle}
   {protocol₁ : OracleProtocol} {protocol₂ : Path protocol₁ → OracleProtocol}
   {StmtIn WitIn StmtMid : Type} {middle : OracleBundle} {WitMid : Type}
   {StmtOut : Type} {outputOracles : OracleBundle} {WitOut : Type}
@@ -460,159 +408,84 @@ relation `mid` judges claims with witnesses, and `output` judges the suffix outp
 witnesses. Both are plain, as in `Reduction.append_completeness`: a caller whose intermediate
 relation depends on the path of `protocol₁` records that path in the intermediate statement.
 
-The hypothesis `hreorder` says that taking the prefix decision at the boundary
-(`OracleReduction.appendBoundaryRun`) leaves the distribution of the experiment unchanged.
-`OracleReduction.append_completeness_of_pure` and
-`OracleReduction.append_completeness_of_stateless` discharge it.
+The challenges are drawn by the stateless handler `challenges`. `R₁` is complete when its
+challenges are drawn at the prefix nodes of the appended protocol, and each `R₂ path` when its
+challenges are drawn at the suffix nodes after `path`. Unlike `Reduction.append_completeness`,
+no hypothesis on the order of the decisions is needed: the prefix decision is a value of the
+prefix transcript (`OracleReduction.append_runOutcome_eq_appendBoundaryRun`).
 
 The certificate `compatible` does not appear in the hypotheses. On an accepted run the composed
 output data is the suffix output data (`OracleReduction.append_runOutcome_eq_onAccept`). -/
 theorem OracleReduction.append_completeness
-    (R₁ : OracleReduction ambient protocol₁ StmtIn inputOracles WitIn StmtMid middle WitMid)
+    (R₁ : OracleReduction protocol₁ StmtIn inputOracles WitIn StmtMid middle WitMid)
     (R₂ : (path : Path protocol₁) →
-      OracleReduction ambient (protocol₂ path) StmtMid middle WitMid StmtOut outputOracles WitOut)
+      OracleReduction (protocol₂ path) StmtMid middle WitMid StmtOut outputOracles WitOut)
     (compatible : OracleVerifier.OutputCompatibility R₁.verifier fun path => (R₂ path).verifier)
-    (world : StatefulOracle unifSpec ambient)
     (challenges : QueryImpl (challengeSpec oracleRoles (protocol₁.append protocol₂)) ProbComp)
     (inputRelation : Set ((StmtIn × inputOracles.Data) × WitIn))
     (mid : Set (OracleVerifier.Output StmtMid middle × WitMid))
     (output : Set (OracleVerifier.Output StmtOut outputOracles × WitOut)) {ε₁ ε₂ : ℝ≥0∞}
-    (hreorder : ∀ stmt w, (stmt, w) ∈ inputRelation →
-      (world.prod (.ofStateless challenges)).experiment
-          ((R₁.append R₂ compatible).runOutcome stmt.1 stmt.2 w) =ᵈ
-        (world.prod (.ofStateless challenges)).experiment
-          (R₁.appendBoundaryRun R₂ stmt.1 stmt.2 w))
-    (h₁ : R₁.completeness
-      (world.prod (.ofStateless ⟨prefixDraw oracleRoles protocol₁ protocol₂ challenges⟩))
+    (h₁ : R₁.completeness (.ofStateless ⟨prefixDraw oracleRoles protocol₁ protocol₂ challenges⟩)
         inputRelation mid ε₁)
-    (h₂ : ∀ path state, (R₂ path).completeness
-      (({ world with init := pure state }).prod
-        (.ofStateless ⟨suffixDraw oracleRoles protocol₁ protocol₂ challenges path⟩))
-      mid output ε₂) :
-    (R₁.append R₂ compatible).completeness
-      (world.prod (.ofStateless challenges)) inputRelation output (ε₁ + ε₂) := by
+    (h₂ : ∀ path, (R₂ path).completeness
+      (.ofStateless ⟨suffixDraw oracleRoles protocol₁ protocol₂ challenges path⟩) mid output ε₂) :
+    (R₁.append R₂ compatible).completeness (.ofStateless challenges) inputRelation output
+      (ε₁ + ε₂) := by
   let : MeasurableSpace (Outcome oracleRoles (protocol₁.append protocol₂)
     (fun _ => OracleVerifier.Output StmtOut outputOracles × WitOut)
     (OracleVerifier.Output StmtOut outputOracles)) := ⊤
   intro stmt w hrel
-  change 1 - (ε₁ + ε₂) ≤ 𝒟[(world.prod (.ofStateless challenges)).experiment
+  change 1 - (ε₁ + ε₂) ≤ 𝒟[(StatefulOracle.ofStateless challenges).experiment
     ((R₁.append R₂ compatible).runOutcome stmt.1 stmt.2 w)] _
-  rw [← prEvent_eq_evalDist_of_discrete, (hreorder stmt w hrel).prEvent_eq,
-    OracleReduction.appendBoundaryRun, StatefulOracle.experiment, simulateQ_bind, runGame_bind,
-    stageQueries_prefixDraw, simulateQ_simulateQ_prefixQueries]
+  rw [← prEvent_eq_evalDist_of_discrete,
+    OracleReduction.append_runOutcome_eq_appendBoundaryRun, OracleReduction.appendBoundaryRun,
+    experiment_ofStateless, simulateQ_bind, simulateQ_coinStageQueries_prefixDraw]
   refine (ENNReal.one_sub_add_le_mul ε₁ ε₂).trans
-    (mul_le_prEvent_bind_of_forall _ _
-      (fun b => OutputJudgement.ofPair.honest mid b.1) _ ?_ ?_)
+    (mul_le_prEvent_bind_of_forall _ _ (fun b => OutputJudgement.ofPair.honest mid b) _ ?_ ?_)
   · let : MeasurableSpace (Outcome oracleRoles protocol₁
       (fun _ => OracleVerifier.Output StmtMid middle × WitMid)
       (OracleVerifier.Output StmtMid middle)) := ⊤
     have h := h₁ stmt w hrel
-    change 1 - ε₁ ≤ 𝒟[(world.prod (.ofStateless ⟨prefixDraw oracleRoles protocol₁ protocol₂
-      challenges⟩)).experiment (R₁.runOutcome stmt.1 stmt.2 w)] _ at h
-    rw [← prEvent_eq_evalDist_of_discrete,
-      StatefulOracle.experiment_eq_map_experimentWithState, prEvent_map] at h
+    change 1 - ε₁ ≤ 𝒟[(StatefulOracle.ofStateless
+      ⟨prefixDraw oracleRoles protocol₁ protocol₂ challenges⟩).experiment
+        (R₁.runOutcome stmt.1 stmt.2 w)] _ at h
+    rw [← prEvent_eq_evalDist_of_discrete, experiment_ofStateless] at h
     exact h
-  · rintro ⟨⟨tr₁, ⟨c, w'⟩, verdict⟩, state⟩ hb
+  · rintro ⟨tr₁, ⟨c, w'⟩, verdict⟩ hb
     obtain ⟨c', hverdict, hclaim, hr⟩ := OutputJudgement.ofPair_honest_iff.mp hb
     dsimp only at hverdict hclaim hr
     subst hverdict hclaim
     dsimp only
-    rw [LawfulMonad.bind_pure_comp, simulateQ_map, StateT.run'_map', prEvent_map,
-      stageQueries_suffixDraw, simulateQ_simulateQ_suffixQueries]
-    erw [run'_simulateQ_prod_ofStateless, OracleVerifier.runOnAccept_some]
-    have h := (h₂ (Generic.Transcript.path tr₁) state.1) c w' hr
+    rw [LawfulMonad.bind_pure_comp, simulateQ_map, prEvent_map,
+      simulateQ_coinStageQueries_suffixDraw, OracleVerifier.runOnAccept_some]
+    have h := h₂ (Generic.Transcript.path tr₁) c w' hr
     let : MeasurableSpace (Outcome oracleRoles (protocol₂ (Generic.Transcript.path tr₁))
       (fun _ => OracleVerifier.Output StmtOut outputOracles × WitOut)
       (OracleVerifier.Output StmtOut outputOracles)) := ⊤
-    change 1 - ε₂ ≤ 𝒟[(({ world with init := pure state.1 }).prod
-        (.ofStateless ⟨suffixDraw oracleRoles protocol₁ protocol₂ challenges
-          (Generic.Transcript.path tr₁)⟩)).experiment
+    change 1 - ε₂ ≤ 𝒟[(StatefulOracle.ofStateless
+        ⟨suffixDraw oracleRoles protocol₁ protocol₂ challenges
+          (Generic.Transcript.path tr₁)⟩).experiment
       ((R₂ (Generic.Transcript.path tr₁)).runOutcome c.1 c.2 w')] _ at h
-    rw [← prEvent_eq_evalDist_of_discrete] at h
+    rw [← prEvent_eq_evalDist_of_discrete, experiment_ofStateless] at h
     exact h.trans (le_of_eq (prEvent_congr _ _ _ fun _ => Iff.rfl))
 
-/-- Completeness of an appended oracle reduction whose prefix decision makes no ambient query. -/
-theorem OracleReduction.append_completeness_of_pure
-    (R₁ : OracleReduction ambient protocol₁ StmtIn inputOracles WitIn StmtMid middle WitMid)
-    (R₂ : (path : Path protocol₁) →
-      OracleReduction ambient (protocol₂ path) StmtMid middle WitMid StmtOut outputOracles WitOut)
-    (compatible : OracleVerifier.OutputCompatibility R₁.verifier fun path => (R₂ path).verifier)
-    (world : StatefulOracle unifSpec ambient)
-    (challenges : QueryImpl (challengeSpec oracleRoles (protocol₁.append protocol₂)) ProbComp)
-    (inputRelation : Set ((StmtIn × inputOracles.Data) × WitIn))
-    (mid : Set (OracleVerifier.Output StmtMid middle × WitMid))
-    (output : Set (OracleVerifier.Output StmtOut outputOracles × WitOut)) {ε₁ ε₂ : ℝ≥0∞}
-    (hpure : ∀ stmt v d, ∃ r, R₁.verifier.verifyWith stmt v d = pure r)
-    (h₁ : R₁.completeness
-      (world.prod (.ofStateless ⟨prefixDraw oracleRoles protocol₁ protocol₂ challenges⟩))
-        inputRelation mid ε₁)
-    (h₂ : ∀ path state, (R₂ path).completeness
-      (({ world with init := pure state }).prod
-        (.ofStateless ⟨suffixDraw oracleRoles protocol₁ protocol₂ challenges path⟩))
-      mid output ε₂) :
-    (R₁.append R₂ compatible).completeness
-      (world.prod (.ofStateless challenges)) inputRelation output (ε₁ + ε₂) :=
-  OracleReduction.append_completeness R₁ R₂ compatible world challenges inputRelation mid output
-    (fun stmt _ _ => OracleReduction.appendBoundaryRun_eq_of_pure R₁ R₂ compatible stmt.1
-      stmt.2 _ (hpure stmt.1) ▸ .refl _)
-    h₁ h₂
-
-/-- Completeness of an appended oracle reduction under a stateless ambient implementation. -/
-theorem OracleReduction.append_completeness_of_stateless
-    (R₁ : OracleReduction ambient protocol₁ StmtIn inputOracles WitIn StmtMid middle WitMid)
-    (R₂ : (path : Path protocol₁) →
-      OracleReduction ambient (protocol₂ path) StmtMid middle WitMid StmtOut outputOracles WitOut)
-    (compatible : OracleVerifier.OutputCompatibility R₁.verifier fun path => (R₂ path).verifier)
-    (init : ProbComp σ) (g : QueryImpl ambient ProbComp)
-    (challenges : QueryImpl (challengeSpec oracleRoles (protocol₁.append protocol₂)) ProbComp)
-    (inputRelation : Set ((StmtIn × inputOracles.Data) × WitIn))
-    (mid : Set (OracleVerifier.Output StmtMid middle × WitMid))
-    (output : Set (OracleVerifier.Output StmtOut outputOracles × WitOut)) {ε₁ ε₂ : ℝ≥0∞}
-    (h₁ : R₁.completeness
-      ((StatefulOracle.mk σ init (g.liftTarget _)).prod
-        (.ofStateless ⟨prefixDraw oracleRoles protocol₁ protocol₂ challenges⟩)) inputRelation mid
-          ε₁)
-    (h₂ : ∀ path state, (R₂ path).completeness
-      ((StatefulOracle.mk σ (pure state) (g.liftTarget _)).prod
-        (.ofStateless ⟨suffixDraw oracleRoles protocol₁ protocol₂ challenges path⟩))
-      mid output ε₂) :
-    (R₁.append R₂ compatible).completeness
-      ((StatefulOracle.mk σ init (g.liftTarget _)).prod (.ofStateless challenges))
-      inputRelation output (ε₁ + ε₂) :=
-  OracleReduction.append_completeness R₁ R₂ compatible ⟨σ, init, g.liftTarget (StateT σ ProbComp)⟩
-    challenges inputRelation mid output
-    (fun stmt _ _ => OracleReduction.appendBoundaryRun_evalDistEq_of_stateless R₁ R₂ compatible
-      stmt.1 stmt.2 _ init g challenges)
-    h₁ h₂
-
-/-- Perfect completeness of an appended oracle reduction, under the same decision-order
-hypothesis as `OracleReduction.append_completeness`. -/
+/-- Perfect completeness of an appended oracle reduction. -/
 theorem OracleReduction.append_perfectCompleteness
-    (R₁ : OracleReduction ambient protocol₁ StmtIn inputOracles WitIn StmtMid middle WitMid)
+    (R₁ : OracleReduction protocol₁ StmtIn inputOracles WitIn StmtMid middle WitMid)
     (R₂ : (path : Path protocol₁) →
-      OracleReduction ambient (protocol₂ path) StmtMid middle WitMid StmtOut outputOracles WitOut)
+      OracleReduction (protocol₂ path) StmtMid middle WitMid StmtOut outputOracles WitOut)
     (compatible : OracleVerifier.OutputCompatibility R₁.verifier fun path => (R₂ path).verifier)
-    (world : StatefulOracle unifSpec ambient)
     (challenges : QueryImpl (challengeSpec oracleRoles (protocol₁.append protocol₂)) ProbComp)
     (inputRelation : Set ((StmtIn × inputOracles.Data) × WitIn))
     (mid : Set (OracleVerifier.Output StmtMid middle × WitMid))
     (output : Set (OracleVerifier.Output StmtOut outputOracles × WitOut))
-    (hreorder : ∀ stmt w, (stmt, w) ∈ inputRelation →
-      (world.prod (.ofStateless challenges)).experiment
-          ((R₁.append R₂ compatible).runOutcome stmt.1 stmt.2 w) =ᵈ
-        (world.prod (.ofStateless challenges)).experiment
-          (R₁.appendBoundaryRun R₂ stmt.1 stmt.2 w))
-    (h₁ : R₁.completeness
-      (world.prod (.ofStateless ⟨prefixDraw oracleRoles protocol₁ protocol₂ challenges⟩))
+    (h₁ : R₁.completeness (.ofStateless ⟨prefixDraw oracleRoles protocol₁ protocol₂ challenges⟩)
         inputRelation mid 0)
-    (h₂ : ∀ path state, (R₂ path).completeness
-      (({ world with init := pure state }).prod
-        (.ofStateless ⟨suffixDraw oracleRoles protocol₁ protocol₂ challenges path⟩))
-      mid output 0) :
-    (R₁.append R₂ compatible).completeness
-      (world.prod (.ofStateless challenges)) inputRelation output 0 := by
-  simpa only [add_zero] using OracleReduction.append_completeness R₁ R₂ compatible world
-    challenges inputRelation mid output hreorder h₁ h₂
+    (h₂ : ∀ path, (R₂ path).completeness
+      (.ofStateless ⟨suffixDraw oracleRoles protocol₁ protocol₂ challenges path⟩) mid output 0) :
+    (R₁.append R₂ compatible).completeness (.ofStateless challenges) inputRelation output 0 := by
+  simpa only [add_zero] using OracleReduction.append_completeness R₁ R₂ compatible challenges
+    inputRelation mid output h₁ h₂
 
 end oracleCompleteness
 

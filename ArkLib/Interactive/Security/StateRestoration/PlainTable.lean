@@ -261,11 +261,11 @@ theorem badPlainKey_resample_bound
       ∀ (a : PlainPos) (next : PlainPoly.B a → Protocol)
         (pathPrefix : Cursor.Spine protocol (.liftBind a next)) (h : owner plainRoles a = .receiver)
         (history : PartialTranscriptAt plainRoles pathPrefix),
-        let : MeasurableSpace (Move plainRoles a) := ⊤
-        𝒟[sampleAt plainRoles (challengeQueryImpl plainRoles protocol) pathPrefix h]
-          {x | ¬ F.toFun pathPrefix history stmt ∧
+        Pr{let x ←
+            sampleAt plainRoles (challengeQueryImpl plainRoles protocol)
+              pathPrefix h}[¬ F.toFun pathPrefix history stmt ∧
             F.toFun (pathPrefix.comp (.down (plainRoles.toFunB a x) (.root _)))
-              (PartialTranscriptAt.snoc plainRoles pathPrefix history x) stmt} ≤
+              (PartialTranscriptAt.snoc plainRoles pathPrefix history x) stmt] ≤
           ε (spineChallenge plainRoles pathPrefix h))
     (key : StmtIn × ChallengeNode plainRoles protocol) (table : PlainTable StmtIn protocol) :
     Pr{let u ← $ᵗ keyedChallengeSpec StmtIn protocol key}[
@@ -273,11 +273,7 @@ theorem badPlainKey_resample_bound
   by_cases hl : key.1 ∈ language
   · simp [badPlainKey, hl]
   · simp only [badPlainKey, hl, not_false_eq_true, true_and]
-    apply badPlainEntry_resample_bound _ _ key table
-    intro a next pathPrefix h history
-    let : MeasurableSpace (Move plainRoles a) := ⊤
-    rw [prEvent_eq_evalDist_of_discrete]
-    exact bounded key.1 hl a next pathPrefix h history
+    exact badPlainEntry_resample_bound _ _ key table (bounded key.1 hl)
 
 /-- An accepted transcript for a statement outside the input language contains a bad answer
 in every table that agrees with the transcript's challenge entries. -/
@@ -336,12 +332,8 @@ theorem badPlainKey_resample_bound
     (bounded : F.LocallyBoundedOfNodes (challengeQueryImpl plainRoles protocol) ε)
     (key : StmtIn × ChallengeNode plainRoles protocol) (table : PlainTable StmtIn protocol) :
     Pr{let u ← $ᵗ keyedChallengeSpec StmtIn protocol key}[
-      F.badPlainKey key (Function.update table key u)] ≤ ε key.2 := by
-  apply badPlainEntry_resample_bound _ _ key table
-  intro a next pathPrefix h history
-  let : MeasurableSpace (Move plainRoles a) := ⊤
-  rw [prEvent_eq_evalDist_of_discrete]
-  exact bounded key.1 a next pathPrefix h history
+      F.badPlainKey key (Function.update table key u)] ≤ ε key.2 :=
+  badPlainEntry_resample_bound _ _ key table (bounded key.1)
 
 /-- If backward extraction gives no valid input witness for a statement
 with a valid output witness, every table that agrees with the transcript has a bad key

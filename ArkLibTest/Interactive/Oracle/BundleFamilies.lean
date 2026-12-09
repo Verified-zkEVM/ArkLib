@@ -323,13 +323,12 @@ def viewVerifier {Response : (n : Name) → Query n → Type}
     (answer : ∀ n, Realization n → (q : Query n) → Response n q)
     {Index : Type} (name : Index → Name) {Visible : Type} (select : Visible → Index)
     (x : Visible) (query : Query (name (select x))) :
-    OracleVerifier (PEmpty →ₒ PUnit) (.pure ⟨⟩ : OracleProtocol)
+    OracleVerifier (.pure ⟨⟩ : OracleProtocol)
       PUnit (Response (name (select x)) query)
       (viewBundle answer name select) noOutputs where
   verify _ v := liftM
-    (((PEmpty →ₒ PUnit) +
-      (pathBundle (viewBundle answer name select)
-        (.pure ⟨⟩ : OracleProtocol) v.path).spec).query (.inr (.inl ⟨x, query⟩)))
+    ((pathBundle (viewBundle answer name select)
+        (.pure ⟨⟩ : OracleProtocol) v.path).spec.query (.inl ⟨x, query⟩))
   outputMap _ _ :=
     { f := fun _ x => x.elim
       impl := ⟨fun query => query.1.elim⟩
@@ -339,7 +338,7 @@ def viewVerifier {Response : (n : Name) → Query n → Type}
 abbrev namedVerifier {Response : (n : Name) → Query n → Type}
     (answer : ∀ n, Realization n → (q : Query n) → Response n q)
     {Index : Type} (name : Index → Name) (x : Index) (query : Query (name x)) :
-    OracleVerifier (PEmpty →ₒ PUnit) (.pure ⟨⟩ : OracleProtocol)
+    OracleVerifier (.pure ⟨⟩ : OracleProtocol)
       PUnit (Response (name x) query) (namedBundle answer name)
       noOutputs :=
   viewVerifier answer name id x query
@@ -349,7 +348,8 @@ example {Response : (n : Name) → Query n → Type}
     (answer : ∀ n, Realization n → (q : Query n) → Response n q)
     {Index : Type} (name : Index → Name) (x : Index) (query : Query (name x))
     (data : (x : Index) → Realization (name x)) :=
-  (namedVerifier answer name x query).run (ProverOut := fun _ => PUnit) ⟨⟩ data (pure ⟨⟩)
+  (namedVerifier answer name x query).run (spec := unifSpec) (ProverOut := fun _ => PUnit) ⟨⟩
+    data (pure ⟨⟩)
 
 /-- Both R26 and R27 are verifier inputs with the same original realization family. The view
 changes only which queries are visible, without encoding or restricting the backing data. -/
@@ -359,9 +359,9 @@ example {Response : (n : Name) → Query n → Type}
     (x : Visible) (query : Query (name (select x)))
     (data : (x : Index) → Realization (name x)) :=
   ((namedVerifier answer name (select x) query).run
-      (ProverOut := fun _ => PUnit) ⟨⟩ data (pure ⟨⟩),
+      (spec := unifSpec) (ProverOut := fun _ => PUnit) ⟨⟩ data (pure ⟨⟩),
     (viewVerifier answer name select x query).run
-      (ProverOut := fun _ => PUnit) ⟨⟩ data (pure ⟨⟩))
+      (spec := unifSpec) (ProverOut := fun _ => PUnit) ⟨⟩ data (pure ⟨⟩))
 
 end IndependentRealizations
 

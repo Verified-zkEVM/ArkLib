@@ -28,9 +28,11 @@ Two kinds of target theorem appear below:
   `runPrefixChallenges` followed by an explicit final continuation. Its premise `final` states
   that positive probability of the final event implies the state certificate's acceptance
   predicate. The caller proves this link.
-- **Verifier methods.** The plain and oracle theorems that conclude `soundnessUsing` or
-  `soundnessWith` use the ordinary runners `Verifier.run` and `OracleVerifier.run` with
-  node-indexed draws. They prove the link from the verifier's final decision.
+- **Verifier methods.** For plain verifiers, the theorems concluding `Verifier.soundnessUsing` or
+  `Verifier.soundnessWith` use `Verifier.run` with node-indexed draws. For oracle verifiers, which
+  have no ambient oracle, `OracleVerifier.soundness_of_rbrSoundness` (and its `_tsum` and
+  `_uniform` corollaries) conclude classical `OracleVerifier.soundness` over a challenge-only
+  oracle. They prove the link from the verifier's final decision.
 
 ## Soundness.lean
 
@@ -145,7 +147,7 @@ leaves that set. The port does not state the frozen certificate in Lean.
 
 `FreshChallenges` is stronger than frozen encoded freshness because it fixes raw marginals at
 all histories reaching a node. It remains a convenient specialization. The [raw-marginal
-bridge][action-marginals], `prEvent_run_state_le` and the plain/oracle `soundnessUsing` implications
+bridge][action-marginals], `prEvent_run_state_le` and the plain `Verifier.soundnessUsing` implications
 support that case. `FreshChallengesAt` additionally quantifies every ambient state. This is a
 sufficient condition for arbitrary stateful handlers, not an equivalence with frozen freshness.
 The classical wrappers introduce no such caller premise: [freshChallengesAt_addLift][fresh-state]
@@ -170,14 +172,16 @@ instance is needed. Optional prover actions and final computations can lose mass
 quantifier and permits dependent model result types. The [ordinary-import example][test-model]
 retains the frozen rank-indexed error and equal-rank premise.
 
-Both `soundnessWith` predicates are specializations of `soundnessUsing` by `simulateQ handler`.
-The [plain soundness bridge][plain-bridge] and [oracle soundness bridge][oracle-bridge] specialize
-the same interface by the **whole** `experiment init impl draw`. The experiment samples `init`
-once and threads the resulting state across all queries. The [plain acceptance bridge][plain-acc]
-and [oracle acceptance bridge][oracle-acc] retain `∃ state`, then evaluate the decision from that
-state. Bundle answers and the oracle output map remain those of the fixed transcript.
-[Ordinary-import checks][test-bridges] expose all four laws. The classical implication wrappers
-use them and the generic implication, without a separate run-to-decision or acceptance proof.
+For plain verifiers, `Verifier.soundnessWith` specializes `Verifier.soundnessUsing` by
+`simulateQ handler`, and the [plain soundness bridge][plain-bridge] specializes the same interface
+by the **whole** `experiment init impl draw`, which samples `init` once and threads the resulting
+state across all queries. The [plain acceptance bridge][plain-acc] retains `∃ state`, then evaluates
+the decision from that state. Oracle verifiers no longer take an ambient oracle or expose
+`soundnessUsing`/`soundnessWith`: their `OracleVerifier.validAcceptance` reads the decision directly
+as a value (`validAcceptance_iff_verifyWith`), and `OracleVerifier.soundness_of_rbrSoundness`
+targets classical soundness over a challenge-only `StatefulOracle.ofStateless draw`. Bundle answers
+and the oracle output map remain those of the fixed transcript. The classical implication wrappers
+use the generic implication without a separate run-to-decision or acceptance proof.
 
 Statements, input indices, input queries and output queries lie in `Type`, as record D2's
 universe policy requires. At the pinned target, acceptance and soundness take path-indexed

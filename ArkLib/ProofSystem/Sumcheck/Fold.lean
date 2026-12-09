@@ -14,7 +14,7 @@ checking the messages in order, and keeps the input oracle as its output oracle.
 
 The polynomial fold is the interpreted fold of `Interpreted` at polynomial evaluation. Each name
 below abbreviates that instance, so the generic laws `Interpreted.simulate_decision`,
-`Interpreted.simulate_verifier` and `Interpreted.verifier_run` apply to it unchanged.
+`Interpreted.verifyWith_verifier` and `Interpreted.verifier_run` apply to it unchanged.
 -/
 
 @[expose] public section
@@ -52,12 +52,10 @@ abbrev foldDecision {State : ℕ → Type} {T : Type}
   Interpreted.decision (evaluate := fun (q : R⦃≤ deg⦄[X]) r => q.val.eval r) V finish
 
 /-- A passive verifier that retains its input oracle and checks all messages at the end. -/
-abbrev foldVerifier (R : Type) [CommSemiring R] (deg : ℕ) {ι : Type} (ambient : OracleSpec ι)
-    (inputs : OracleBundle)
+abbrev foldVerifier (R : Type) [CommSemiring R] (deg : ℕ) (inputs : OracleBundle)
     {State : ℕ → Type} {T : Type} (V : RoundChecks R State) (finish : State 0 → T) (k : ℕ) :
-    OracleVerifier ambient (protocol R deg k) (State k) T inputs
-      inputs :=
+    OracleVerifier (protocol R deg k) (State k) T inputs inputs :=
   Interpreted.verifier (evaluate := fun (q : R⦃≤ deg⦄[X]) r => q.val.eval r)
-    ambient inputs V finish k
+    inputs V finish k
 
 end Sumcheck
