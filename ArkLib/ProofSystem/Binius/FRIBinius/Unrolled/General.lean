@@ -39,14 +39,13 @@ exact encoding.
   hence equivalent to relation soundness (`Verifier.knowledgeSoundness_iff_relationSoundness`).
 * `fullVerifier_soundness` is soundness for the language of the input relation.
 
-Knowledge soundness and soundness use `concreteError`, which bounds the sum of `fullError`
-(`fullError_sum_le_concrete`). No efficient-extraction or running-time claim is made.
+The ordinary security statements use `concreteError`, which bounds the sum of the challenge
+errors (`fullError_sum_le_concrete`). These statements do not verify extraction time.
 
-The field `K` has two elements, so DP24's degree `r` of `L` over `𝔽₂` is the basis size `2^κ`.
-Construction 5.1 allows any binary `K` and asks for `r ≥ ℓ + R`; the rate condition here is
-`ℓ' + R < 2^κ`. It uses `ℓ'` because only the packed polynomial is encoded, and it is strict as
-in all Binary Basefold statements (`docs/kb/papers/DP24.md`, known divergences).
-The same basis `β`, with `β 0 = 1`, packs the source polynomial and defines the additive NTT.
+`L` and `K` have characteristic two. Packing uses a `K`-basis `β` of `L`. Binary Basefold
+uses a separate `𝔽₂`-basis `b` of `L` with `b 0 = 1`. For `r = [L : 𝔽₂]` the rate condition
+here is `ℓ' + R < r`, where `ℓ'` is the packed arity; Construction 5.1 asks for `r ≥ ℓ + R`
+with the source arity `ℓ`.
 
 ## Computability
 
@@ -65,35 +64,35 @@ namespace Binius.FRIBinius.Unrolled
 
 open OracleSpec OracleComp ProtocolSpec Module RingSwitching RingSwitching.Packing
 open Binius.BinaryBasefold
-open scoped NNReal
+open scoped NNReal Binius.FRIBinius
 
 variable (κ : ℕ) {L : Type} [Field L] [Fintype L] [DecidableEq L] [SampleableType L]
-variable (K : Type) [Field K] [Fintype K] [DecidableEq K]
-  [Fact (Fintype.card K = 2)] [Algebra K L]
-variable (β : Basis (Fin (2 ^ κ)) K L) [Fact (β 0 = 1)]
+variable (K : Type) [Field K] [Algebra K L]
+variable (β : Basis (Fin (2 ^ κ)) K L)
+variable {𝔽₂ : Type} [Field 𝔽₂] [Fintype 𝔽₂] [Fact (Fintype.card 𝔽₂ = 2)]
+  [Algebra 𝔽₂ L] {r : ℕ} [NeZero r] (b : Basis (Fin r) 𝔽₂ L)
+variable [DecidableEq 𝔽₂] [Fact (b 0 = 1)]
 variable {ℓ ℓ' R ϑ : ℕ} [NeZero ℓ'] [NeZero R] [NeZero ϑ] [Fact (ϑ ∣ ℓ')]
-variable (h_rate : ℓ' + R < 2 ^ κ) (h_l : ℓ = ℓ' + κ)
-
-local instance [Finite K] : Fact (Nat.Prime (ringChar K)) := ⟨CharP.prime_ringChar K⟩
+variable (h_rate : ℓ' + R < r) (h_l : ℓ = ℓ' + κ)
 
 /-! ## Protocol definitions -/
 
 noncomputable instance (γ : ℕ) : ∀ i, OracleInterface
-    ((pSpec κ K β (ϑ := ϑ) h_rate γ).Message i) :=
+    ((pSpec κ K β b (ϑ := ϑ) h_rate γ).Message i) :=
   instOracleInterfaceMessageAppend
 
 noncomputable instance (γ : ℕ) : ∀ i, SampleableType
-    ((pSpec κ K β (ϑ := ϑ) h_rate γ).Challenge i) :=
+    ((pSpec κ K β b (ϑ := ϑ) h_rate γ).Challenge i) :=
   instSampleableTypeChallengeAppend
 
 /-- The Binary Basefold opening of the head's product claim at the ring-switching multiplier. -/
 noncomputable def tailVerifier (γ : ℕ) :=
-  ProductClaim.openingVerifier K β (TensorPrefix.multiplier (biniusProfile κ L K β) h_l)
+  ProductClaim.openingVerifier 𝔽₂ b (TensorPrefix.multiplier (biniusProfile κ L K β) h_l)
     (ProductSumcheck.Statement.claim (m := ℓ')) γ (ϑ := ϑ) (h_rate := h_rate)
 
 /-- The honest Binary Basefold opening of the head's product claim. -/
 noncomputable def tailReduction (γ : ℕ) :=
-  ProductClaim.openingReduction K β (TensorPrefix.multiplier (biniusProfile κ L K β) h_l)
+  ProductClaim.openingReduction 𝔽₂ b (TensorPrefix.multiplier (biniusProfile κ L K β) h_l)
     (ProductSumcheck.Statement.claim (m := ℓ')) (Equiv.refl _) γ (ϑ := ϑ)
     (h_rate := h_rate)
 
@@ -101,33 +100,33 @@ noncomputable def tailReduction (γ : ℕ) :=
 noncomputable def fullVerifier (γ : ℕ) :=
   OracleVerifier.append (Oₛ₃ := fun i : Empty => nomatch i)
     (TensorPrefix.headVerifier (biniusProfile κ L K β) h_l
-      (binaryBasefoldInput κ L K β ℓ' R ϑ h_rate))
-    (tailVerifier κ K β (ϑ := ϑ) h_rate h_l γ)
+      (binaryBasefoldInput L b ℓ' R ϑ h_rate))
+    (tailVerifier κ K β b (ϑ := ϑ) h_rate h_l γ)
 
 /-- The unrolled FRI-Binius reduction: the honest head, then `tailReduction`. Its verifier is
 `fullVerifier` (`fullReduction_verifier`). -/
 noncomputable def fullReduction (γ : ℕ) :=
   OracleReduction.append (Oₛ₃ := fun i : Empty => nomatch i)
     (TensorPrefix.headReduction (biniusProfile κ L K β) h_l
-      (binaryBasefoldInput κ L K β ℓ' R ϑ h_rate))
-    (tailReduction κ K β (ϑ := ϑ) h_rate h_l γ)
+      (binaryBasefoldInput L b ℓ' R ϑ h_rate))
+    (tailReduction κ K β b (ϑ := ϑ) h_rate h_l γ)
 
 /-- Completeness and soundness concern the same verifier. -/
 theorem fullReduction_verifier (γ : ℕ) :
-    (fullReduction κ K β (ϑ := ϑ) h_rate h_l γ).verifier (Oₛₒ := fun i : Empty => nomatch i) =
-      fullVerifier κ K β (ϑ := ϑ) h_rate h_l γ := rfl
+    (fullReduction κ K β b (ϑ := ϑ) h_rate h_l γ).verifier (Oₛₒ := fun i : Empty => nomatch i) =
+      fullVerifier κ K β b (ϑ := ϑ) h_rate h_l γ := rfl
 
 /-! ## Security
 
 ### The head's product claim -/
 
-omit [DecidableEq K] [Fact (β 0 = 1)] [NeZero R] in
+omit [DecidableEq 𝔽₂] [Fact (b 0 = 1)] [NeZero R] in
 /-- The head's output relation is the product-claim relation of Binary Basefold at the
 ring-switching multiplier. -/
 theorem headRelOut_eq :
     TensorPrefix.headRelOut (biniusProfile κ L K β) h_l
-        (binaryBasefoldInput κ L K β ℓ' R ϑ h_rate) =
-      ProductClaim.inputRelation K β (TensorPrefix.multiplier (biniusProfile κ L K β) h_l)
+        (binaryBasefoldInput L b ℓ' R ϑ h_rate) =
+      ProductClaim.inputRelation 𝔽₂ b (TensorPrefix.multiplier (biniusProfile κ L K β) h_l)
         (ProductSumcheck.Statement.claim (m := ℓ')) (Equiv.refl _) (ϑ := ϑ)
         (h_rate := h_rate) := by
   ext ⟨⟨s, ost⟩, p⟩
@@ -135,13 +134,13 @@ theorem headRelOut_eq :
   simp only [MvPolynomial.aeval_def]
   rfl
 
-omit [DecidableEq K] [Fact (β 0 = 1)] [NeZero R] in
+omit [DecidableEq 𝔽₂] [Fact (b 0 = 1)] [NeZero R] in
 /-- The head's strict output relation is the strict product-claim relation of Binary Basefold
 at the ring-switching multiplier. -/
 theorem headRelOut_strictView_eq :
     TensorPrefix.headRelOut (biniusProfile κ L K β) h_l
-        (binaryBasefoldInput κ L K β ℓ' R ϑ h_rate).strictView =
-      ProductClaim.strictInputRelation K β
+        (binaryBasefoldInput L b ℓ' R ϑ h_rate).strictView =
+      ProductClaim.strictInputRelation 𝔽₂ b
         (TensorPrefix.multiplier (biniusProfile κ L K β) h_l)
         (ProductSumcheck.Statement.claim (m := ℓ')) (Equiv.refl _) (ϑ := ϑ)
         (h_rate := h_rate) := by
@@ -156,31 +155,31 @@ theorem headRelOut_strictView_eq :
 to acceptance. -/
 theorem tailVerifier_rbrKnowledgeSoundness (γ : ℕ) {σ : Type}
     (init : ProbComp σ) (impl : QueryImpl []ₒ (StateT σ ProbComp)) :
-    ((tailVerifier κ K β (ϑ := ϑ) h_rate h_l γ).toVerifier
+    ((tailVerifier κ K β b (ϑ := ϑ) h_rate h_l γ).toVerifier
       (Oₛₒ := fun i : Empty => nomatch i)).rbrKnowledgeSoundness init impl
       (TensorPrefix.headRelOut (biniusProfile κ L K β) h_l
-        (binaryBasefoldInput κ L K β ℓ' R ϑ h_rate))
-      acceptRejectOracleRel (ProductClaim.openingError K β γ (ϑ := ϑ) (h_rate := h_rate)) :=
-  ProductClaim.openingVerifier_rbrKnowledgeSoundness K β
+        (binaryBasefoldInput L b ℓ' R ϑ h_rate))
+      acceptRejectOracleRel (ProductClaim.openingError 𝔽₂ b γ (ϑ := ϑ) (h_rate := h_rate)) :=
+  ProductClaim.openingVerifier_rbrKnowledgeSoundness 𝔽₂ b
     (TensorPrefix.multiplier (biniusProfile κ L K β) h_l)
     (ProductSumcheck.Statement.claim (m := ℓ')) (Equiv.refl _) _ γ init impl
-    (headRelOut_eq κ K β h_rate h_l).ge
+    (headRelOut_eq κ K β b h_rate h_l).ge
 
 /-- Round-by-round knowledge soundness of unrolled FRI-Binius, with error `fullError`. -/
 theorem fullVerifier_rbrKnowledgeSoundness (γ : ℕ) {σ : Type}
     (init : ProbComp σ) (impl : QueryImpl []ₒ (StateT σ ProbComp)) :
-    ((fullVerifier κ K β (ϑ := ϑ) h_rate h_l γ).toVerifier
+    ((fullVerifier κ K β b (ϑ := ϑ) h_rate h_l γ).toVerifier
       (Oₛₒ := fun i : Empty => nomatch i)).rbrKnowledgeSoundness init impl
       (TensorPrefix.relIn (biniusProfile κ L K β) h_l
-        (binaryBasefoldInput κ L K β ℓ' R ϑ h_rate))
-      acceptRejectOracleRel (fullError κ K β (ϑ := ϑ) h_rate γ) :=
+        (binaryBasefoldInput L b ℓ' R ϑ h_rate))
+      acceptRejectOracleRel (fullError κ K β b (ϑ := ϑ) h_rate γ) :=
   OracleVerifier.append_rbrKnowledgeSoundness_of_guarded_first
     (Oₛ₃ := fun i : Empty => nomatch i) _ _
     (TensorPrefix.headGuardedForm (biniusProfile κ L K β) h_l
-      (binaryBasefoldInput κ L K β ℓ' R ϑ h_rate))
+      (binaryBasefoldInput L b ℓ' R ϑ h_rate))
     (TensorPrefix.headVerifier_rbrKnowledgeSoundness (biniusProfile κ L K β) h_l _
-      (binaryBasefold_initialCompatibility_functional κ L K β ℓ' R ϑ h_rate) init impl)
-    (tailVerifier_rbrKnowledgeSoundness κ K β (ϑ := ϑ) h_rate h_l γ init impl)
+      (binaryBasefold_initialCompatibility_functional L b ℓ' R ϑ h_rate) init impl)
+    (tailVerifier_rbrKnowledgeSoundness κ K β b (ϑ := ϑ) h_rate h_l γ init impl)
 
 /-! ### Knowledge soundness and soundness -/
 
@@ -190,29 +189,29 @@ theorem fullVerifier_knowledgeSoundness (γ : ℕ) {σ : Type}
     (init : ProbComp σ) (impl : QueryImpl []ₒ (StateT σ ProbComp)) :
     OracleProof.knowledgeSoundness init impl
       (TensorPrefix.relIn (biniusProfile κ L K β) h_l
-        (binaryBasefoldInput κ L K β ℓ' R ϑ h_rate))
-      (fullVerifier κ K β (ϑ := ϑ) h_rate h_l γ)
+        (binaryBasefoldInput L b ℓ' R ϑ h_rate))
+      (fullVerifier κ K β b (ϑ := ϑ) h_rate h_l γ)
       (concreteError κ (L := L) (ℓ' := ℓ') (R := R) γ) := by
   apply Verifier.knowledgeSoundness_error_mono init impl
-    (fullError_sum_le_concrete κ K β (ϑ := ϑ) h_rate γ)
+    (fullError_sum_le_concrete κ K β b (ϑ := ϑ) h_rate γ)
   exact Verifier.GuardedForm.knowledgeSoundness_of_rbrKnowledgeSoundness
     (Verifier.GuardedForm.ofEmpty _ (fun _ => (false, fun i : Empty => nomatch i)))
-    (fullVerifier_rbrKnowledgeSoundness κ K β (ϑ := ϑ) h_rate h_l γ init impl)
+    (fullVerifier_rbrKnowledgeSoundness κ K β b (ϑ := ϑ) h_rate h_l γ init impl)
 
 /-- Soundness at `concreteError` for the language of the input relation. -/
 theorem fullVerifier_soundness (γ : ℕ) {σ : Type}
     (init : ProbComp σ) (impl : QueryImpl []ₒ (StateT σ ProbComp)) :
     OracleProof.soundness init impl
       (TensorPrefix.relIn (biniusProfile κ L K β) h_l
-        (binaryBasefoldInput κ L K β ℓ' R ϑ h_rate)).language
-      (fullVerifier κ K β (ϑ := ϑ) h_rate h_l γ)
+        (binaryBasefoldInput L b ℓ' R ϑ h_rate)).language
+      (fullVerifier κ K β b (ϑ := ϑ) h_rate h_l γ)
       (concreteError κ (L := L) (ℓ' := ℓ') (R := R) γ) :=
   Verifier.soundness_error_mono init impl
-    (by exact_mod_cast fullError_sum_le_concrete κ K β (ϑ := ϑ) h_rate γ)
+    (by exact_mod_cast fullError_sum_le_concrete κ K β b (ϑ := ϑ) h_rate γ)
     (Verifier.GuardedForm.soundness_of_rbrSoundness
       (Verifier.GuardedForm.ofEmpty _ (fun _ => (false, fun i => nomatch i)))
       (Verifier.rbrSoundness_of_rbrKnowledgeSoundness
-        (fullVerifier_rbrKnowledgeSoundness κ K β (ϑ := ϑ) h_rate h_l γ init impl)))
+        (fullVerifier_rbrKnowledgeSoundness κ K β b (ϑ := ϑ) h_rate h_l γ init impl)))
 
 /-! ### Perfect completeness -/
 
@@ -220,41 +219,41 @@ theorem fullVerifier_soundness (γ : ℕ) {σ : Type}
 theorem fullReduction_perfectCompleteness (γ : ℕ) {σ : Type}
     (init : ProbComp σ) (impl : QueryImpl []ₒ (StateT σ ProbComp)) :
     OracleProof.perfectCompleteness
-      (oracleProof := fullReduction κ K β (ϑ := ϑ) h_rate h_l γ)
+      (oracleProof := fullReduction κ K β b (ϑ := ϑ) h_rate h_l γ)
       (relation := TensorPrefix.relIn (biniusProfile κ L K β) h_l
-        (binaryBasefoldInput κ L K β ℓ' R ϑ h_rate).strictView) (init := init) (impl := impl) := by
+        (binaryBasefoldInput L b ℓ' R ϑ h_rate).strictView) (init := init) (impl := impl) := by
   have hhead := TensorPrefix.headReduction_perfectCompleteness (biniusProfile κ L K β) h_l
-    (binaryBasefoldInput κ L K β ℓ' R ϑ h_rate).strictView init impl
+    (binaryBasefoldInput L b ℓ' R ϑ h_rate).strictView init impl
   rw [TensorPrefix.headReduction_strictView_eq] at hhead
   apply OracleReduction.append_perfectCompleteness_of_guarded_verifiers
     (Oₛ₃ := fun i : Empty => nomatch i)
     (TensorPrefix.headReduction (biniusProfile κ L K β) h_l
-      (binaryBasefoldInput κ L K β ℓ' R ϑ h_rate))
-    (tailReduction κ K β (ϑ := ϑ) h_rate h_l γ)
+      (binaryBasefoldInput L b ℓ' R ϑ h_rate))
+    (tailReduction κ K β b (ϑ := ϑ) h_rate h_l γ)
     (TensorPrefix.headGuardedForm (biniusProfile κ L K β) h_l
-      (binaryBasefoldInput κ L K β ℓ' R ϑ h_rate))
+      (binaryBasefoldInput L b ℓ' R ϑ h_rate))
     (Verifier.GuardedForm.ofEmpty _ (fun _ => (false, fun i => nomatch i)))
     (fun _ => Or.inl inferInstance) hhead
   intro s
-  exact ProductClaim.openingReduction_perfectCompleteness K β
+  exact ProductClaim.openingReduction_perfectCompleteness 𝔽₂ b
     (TensorPrefix.multiplier (biniusProfile κ L K β) h_l)
     (ProductSumcheck.Statement.claim (m := ℓ')) (Equiv.refl _) _ γ (pure s) impl
-    (headRelOut_strictView_eq κ K β h_rate h_l).le
+    (headRelOut_strictView_eq κ K β b h_rate h_l).le
 
 /-- Unrolled FRI-Binius is perfectly complete for exact packed encodings and knowledge sound
 at `concreteError` for unique-radius compatibility. -/
 theorem fullReduction_perfectCompleteness_and_knowledgeSoundness (γ : ℕ) {σ : Type}
     (init : ProbComp σ) (impl : QueryImpl []ₒ (StateT σ ProbComp)) :
     OracleProof.perfectCompleteness
-        (oracleProof := fullReduction κ K β (ϑ := ϑ) h_rate h_l γ)
+        (oracleProof := fullReduction κ K β b (ϑ := ϑ) h_rate h_l γ)
         (relation := TensorPrefix.relIn (biniusProfile κ L K β) h_l
-          (binaryBasefoldInput κ L K β ℓ' R ϑ h_rate).strictView) (init := init) (impl := impl) ∧
+          (binaryBasefoldInput L b ℓ' R ϑ h_rate).strictView) (init := init) (impl := impl) ∧
       OracleProof.knowledgeSoundness init impl
         (TensorPrefix.relIn (biniusProfile κ L K β) h_l
-          (binaryBasefoldInput κ L K β ℓ' R ϑ h_rate))
-        (fullVerifier κ K β (ϑ := ϑ) h_rate h_l γ)
+          (binaryBasefoldInput L b ℓ' R ϑ h_rate))
+        (fullVerifier κ K β b (ϑ := ϑ) h_rate h_l γ)
         (concreteError κ (L := L) (ℓ' := ℓ') (R := R) γ) :=
-  ⟨fullReduction_perfectCompleteness κ K β (ϑ := ϑ) h_rate h_l γ init impl,
-    fullVerifier_knowledgeSoundness κ K β (ϑ := ϑ) h_rate h_l γ init impl⟩
+  ⟨fullReduction_perfectCompleteness κ K β b (ϑ := ϑ) h_rate h_l γ init impl,
+    fullVerifier_knowledgeSoundness κ K β b (ϑ := ϑ) h_rate h_l γ init impl⟩
 
 end Binius.FRIBinius.Unrolled

@@ -19,15 +19,14 @@ ring-switching sum-check precedes it.
 
 `fullError` assigns the batching loss to the head's challenge and the opening's errors
 (`ProductClaim.openingError`) to the remaining challenges. `fullError_sum_le_concrete` bounds
-its sum by `concreteError`, `(κ + 2ℓ')/|L| + 2^(ℓ' + R)/|L| + (1/2 + 1/(2 · 2^R))^γ`.
-`concreteError_add_eq` shows that this is the separate-sum-check bound
-`FRIBinius.RingSwitch.concreteError` minus one sum-check term `2ℓ'/|L|`. These are bounds on
-challenge-error sums, not on running time.
+their sum by `concreteError`, `(κ + 2ℓ')/|L| + 2^(ℓ' + R)/|L| + (1/2 + 1/(2 · 2^R))^γ`.
+`concreteError_add_eq` accounts for the extra sum-check term `2ℓ'/|L|` in
+`FRIBinius.RingSwitch.concreteError`.
 
 ## References
 
 * [Diamond, B. E., and Posen, J., *Polylogarithmic Proofs for Multilinears over Binary
-  Towers*][DP24], §5.2, equation (43).
+  Towers*][DP24], §5.2. The bound above uses one in place of DP24's folding coefficient.
 -/
 
 @[expose] public section
@@ -36,26 +35,27 @@ namespace Binius.FRIBinius.Unrolled
 
 open OracleSpec OracleComp ProtocolSpec Module
 open RingSwitching RingSwitching.Packing
-open scoped NNReal
+open scoped NNReal Binius.FRIBinius
 
 variable (κ : ℕ) {L : Type} [Field L] [Fintype L] [DecidableEq L] [SampleableType L]
-variable (K : Type) [Field K] [Fintype K] [DecidableEq K]
-  [Fact (Fintype.card K = 2)] [Algebra K L]
+variable (K : Type) [Field K] [Algebra K L]
 variable (β : Basis (Fin (2 ^ κ)) K L)
+variable {𝔽₂ : Type} [Field 𝔽₂] [Fintype 𝔽₂] [Fact (Fintype.card 𝔽₂ = 2)]
+  [Algebra 𝔽₂ L] {r : ℕ} [NeZero r] (b : Basis (Fin r) 𝔽₂ L)
 variable {ℓ' R ϑ : ℕ} [NeZero ℓ'] [NeZero R] [NeZero ϑ] [Fact (ϑ ∣ ℓ')]
-variable (h_rate : ℓ' + R < 2 ^ κ)
+variable (h_rate : ℓ' + R < r)
 
 /-- The batching head followed by the Binary Basefold opening wire. -/
 noncomputable abbrev pSpec (γ : ℕ) :=
   TensorPrefix.headPSpec (biniusProfile κ L K β) ++ₚ
-    ((!p[] : ProtocolSpec 0) ++ₚ BinaryBasefold.fullPSpec K β γ
+    ((!p[] : ProtocolSpec 0) ++ₚ BinaryBasefold.fullPSpec 𝔽₂ b γ
       (ϑ := ϑ) (h_ℓ_add_R_rate := h_rate))
 
 /-- The batching loss on the head's challenge, then the errors of the Binary Basefold opening. -/
 noncomputable def fullError (γ : ℕ) :
-    (pSpec κ K β (ϑ := ϑ) h_rate γ).ChallengeIdx → ℝ≥0 :=
+    (pSpec κ K β b (ϑ := ϑ) h_rate γ).ChallengeIdx → ℝ≥0 :=
   Sum.elim (TensorPrefix.headRbrError (biniusProfile κ L K β))
-    (BinaryBasefold.ProductClaim.openingError K β γ (ϑ := ϑ) (h_rate := h_rate)) ∘
+    (BinaryBasefold.ProductClaim.openingError 𝔽₂ b γ (ϑ := ϑ) (h_rate := h_rate)) ∘
     ChallengeIdx.sumEquiv.symm
 
 /-- The closed-form bound with one sum-check term `2ℓ'/|L|`. -/
@@ -83,26 +83,26 @@ theorem concreteError_add_eq (γ : ℕ) :
   rw [concreteError_eq, FRIBinius.RingSwitch.concreteError]
   ring
 
-omit [DecidableEq K] [Fact (Fintype.card K = 2)] [NeZero R] in
+omit [Fact (Fintype.card 𝔽₂ = 2)] [NeZero R] in
 /-- The challenge-error sum is the batching loss plus the opening's sum. -/
 theorem fullError_sum (γ : ℕ) :
-    (∑ i, fullError κ K β (ϑ := ϑ) h_rate γ i) =
+    (∑ i, fullError κ K β b (ϑ := ϑ) h_rate γ i) =
       (κ : ℝ≥0) / Fintype.card L +
-        ∑ i, BinaryBasefold.ProductClaim.openingError K β γ (ϑ := ϑ) (h_rate := h_rate) i := by
+        ∑ i, BinaryBasefold.ProductClaim.openingError 𝔽₂ b γ
+          (ϑ := ϑ) (h_rate := h_rate) i := by
   unfold fullError
   refine (Equiv.sum_comp ChallengeIdx.sumEquiv.symm (Sum.elim _ _)).trans ?_
   rw [Fintype.sum_sum_type]
   simp only [Sum.elim_inl, Sum.elim_inr]
   rw [TensorPrefix.headRbrError_sum]
 
-omit [DecidableEq K] in
 /-- The challenge-error sum is at most `concreteError`. -/
 theorem fullError_sum_le_concrete (γ : ℕ) :
-    (∑ i, fullError κ K β (ϑ := ϑ) h_rate γ i) ≤
+    (∑ i, fullError κ K β b (ϑ := ϑ) h_rate γ i) ≤
       concreteError κ (L := L) (ℓ' := ℓ') (R := R) γ := by
   rw [fullError_sum, concreteError_eq]
   exact add_le_add_right
-    (BinaryBasefold.ProductClaim.openingError_sum_le_concrete K β γ
+    (BinaryBasefold.ProductClaim.openingError_sum_le_concrete 𝔽₂ b γ
       (ϑ := ϑ) (h_rate := h_rate)) _
 
 end Binius.FRIBinius.Unrolled
