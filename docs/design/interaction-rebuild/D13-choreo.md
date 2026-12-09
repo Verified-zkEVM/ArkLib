@@ -139,6 +139,14 @@ manual `Cursor.Spine` or `PartialTranscriptAt` induction in protocol proofs.
 
 ### 6. Relative Sumcheck (`ArkLib/ProofSystem/Sumcheck/Relative.lean`)
 
+[D14](D14-sumcheck-summands.md) supersedes this section: it generalizes the round and the chain
+from the input polynomial to any summand and splits the file into
+`ArkLib/ProofSystem/Sumcheck/Relative/`. D14's round sends its polynomial in the clear. Its
+script places the sum check before the challenge line, which means the check reads only data fixed
+before the challenge `r` is drawn: the claim and the round polynomial. A failed check does not stop
+the run: the verifier draws `r` in every run and evaluates the check on the completed transcript.
+The text below records #1719 as merged.
+
 PR #1719 states Sumcheck as one relative round, repeated once per variable, in parallel with
 `indexedVerifier`. `Sumcheck.Relative` builds on `Choreo` (#1716, #1717), `RBRSoundnessTree`
 (#1715), `StageChain.Composed.consFree` (#1633), `StageChain.RbrSoundnessStages` (#1718), and the
@@ -228,5 +236,6 @@ count-down iterators and the error and challenge-count lemmas):
 ## Open points
 
 1. **Relation to `indexedVerifier` (tracked on the [roadmap](../05-roadmap.md)).** Relate
-   `Sumcheck.Relative.chain` to `indexedVerifier`, the passive verifier that carries the prefix
-   of challenges in its statement.
+   `(oracleSummand R deg).chain`, which replaced `Sumcheck.Relative.chain`
+   ([D14](D14-sumcheck-summands.md)), to `indexedVerifier`, the passive verifier that carries the
+   prefix of challenges in its statement.

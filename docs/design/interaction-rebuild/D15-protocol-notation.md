@@ -5,8 +5,9 @@
 **Scope:** The names of the steps of `Choreo` (`ArkLib/Interactive/Choreo/Basic.lean`) and of
 `VerifierComp` (`ArkLib/Interactive/Choreo/Context.lean`), and the `protocol` notation
 (`ArkLib/Interactive/Choreo/Notation.lean`), which writes a `Choreo` script one step per line.
-The tests are in `ArkLibTest/Interactive/Choreo/Notation.lean`. Section 9 lists intended work
-(not existing).
+The tests are in `ArkLibTest/Interactive/Choreo/Notation.lean`. The library writes
+`Sumcheck.Relative.Summand.round` (`ArkLib/ProofSystem/Sumcheck/Relative/Round.lean`,
+[D14](D14-sumcheck-summands.md)) in the notation. Section 9 lists intended work (not existing).
 
 ## 1. Goal
 
@@ -236,14 +237,15 @@ clause, and malformed scripts, also when another macro writes the script.
 
 ## 8. Known limits
 
-1. **Product oracles may need typed answers.** In the FRI fold,
+1. **Product oracles may need typed answers.** In the FRI-style fold test,
    `verifier queries f₀z : F := f (Sum.inl z)` needs `: F`, because
    `(friInSlot F).Resp (Sum.inl z)` does not reduce during elaboration. Named
    components of input oracles (`oracles (f₀, f₁)`) would remove this, and need projection maps
    for `OracleInterface.instProd`.
-2. **Round messages have no interface instance.** Sum-check rounds need
-   `using Interpreted.messageInterface (evaluate R deg)` because the interface depends on
-   `evaluate`. A named instance for `Message R deg` would remove the clause.
+2. **Round messages have no interface instance.** A Sum-check round that sends its message
+   `Message R deg` as an oracle needs `using Interpreted.messageInterface (evaluate R deg)` because
+   the interface depends on `evaluate`. The relative Sum-check round sends it in the clear and
+   needs no interface. A named instance for `Message R deg` would remove the clause.
 3. **The leak error names `f.f`**, because the data map of `OracleMap` is a field named `f`.
    Renaming the fields `f`, `impl` and `law` would make the message clearer.
 4. **Uncovered steps.** The notation does not yet cover prover randomness, prover-state updates
@@ -260,19 +262,16 @@ clause, and malformed scripts, also when another macro writes the script.
 
 ## 9. Intended work (not existing)
 
-1. **Sum-check rounds in the notation.** The rounds of the relative Sum-check
-   (`ArkLib/ProofSystem/Sumcheck/Relative.lean`) are hand-written scripts. Written in the notation,
-   they would keep their `eval` theorems.
-2. **Sub-protocols in a script.** Spartan runs Sum-check twice between its own messages. A line
+1. **Sub-protocols in a script.** Spartan runs Sum-check twice between its own messages. A line
    such as `sumcheck S at x on o, claim t, giving e, r` would split a script into stages and compose
    them with `StageChain`. This needs `StageChain.Composed.append` and its security theorems, and a
    way to carry the names of the surrounding script through the stages. It needs its own design.
-3. **An independent printer.** A command `#show_protocol s` would walk the elaborated `Choreo` term
+2. **An independent printer.** A command `#show_protocol s` would walk the elaborated `Choreo` term
    and print it as lines, and tests would check that printing the elaboration of a script gives back
    the script. Since the printer and the macro are separate code, a bug in the macro would pass
    such a test only if the printer had a matching bug or the bug did not change the printed lines
    of the tested scripts.
-4. **`OracleSlot` into `OracleBundle`.** A single oracle is `OracleBundle.of X I`, and
+3. **`OracleSlot` into `OracleBundle`.** A single oracle is `OracleBundle.of X I`, and
    `OracleHandle c B := OracleMap c.bundle B` would then work for any bundle. This also gives named
    components of a product oracle (section 8, item 1).
 
