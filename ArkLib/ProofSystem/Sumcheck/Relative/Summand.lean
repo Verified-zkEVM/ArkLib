@@ -55,8 +55,8 @@ soundness with error `k * deg / |R|` over `k` rounds.
   A caller with no private prover state uses the invariant `⊤` (`IsFixInvariant.top`).
 * `Sumcheck.Relative.Summand.mul`: the product of two summands with independent oracles.
 * `Sumcheck.Relative.Summand.eqWeighted`: a summand `G` weighted by `c · eq(τ, ·)`, the summand of
-  zero-checks and of Spartan's first Sum-check, for a grid that lists each of `0` and `1` once. The
-  weight is the computable `CPoly.CMvPolynomial.eqPolynomial` of
+  zero-checks and of Spartan's first Sum-check, for a grid whose entries are exactly `0` and `1`, in
+  either order. The weight is the computable `CPoly.CMvPolynomial.eqPolynomial` of
   `ArkLib.ToCompPoly.Multivariate.Eq`.
 
 ## Main results
@@ -106,8 +106,8 @@ soundness with error `k * deg / |R|` over `k` rounds.
 * **Combinators.** `S₁.mul S₂` and `G.eqWeighted` prove `poly_fix` from those of their parts, with
   CompPoly's `CMvPolynomial.partialEvalFirst_mul`, and their degree bounds with
   `CPoly.degreeOf_mul_le`. The weight of `eqWeighted` is the Boolean `eq`: the weighted sum is the
-  multilinear extension of `G` on `{0, 1}^k` when the grid lists each of `0` and `1` once, for
-  example `![0, 1]` or `![1, 0]`. Interpolation on other nodes needs a weight from the Lagrange
+  multilinear extension of `G` on `{0, 1}^k` when the grid's entries are exactly `0` and `1`, as in
+  `![0, 1]` or `![1, 0]`. Interpolation on other nodes needs a weight from the Lagrange
   basis of the nodes, under the conditions of design record D14 (section 6, item 1), and is not
   provided here. The factors of
   `mul` have independent oracles. A product whose factors share oracles, as in GKR, is not
@@ -373,8 +373,8 @@ with challenges `r₁, …, r_k`, starting from the scalar `c`, the scalar is
 the one scalar factor `c` by the factor of `eq` at the challenge, and it never expands the weight
 polynomial.
 
-The weight is the Boolean `eq`, and the construction is meant for a grid `D` that lists each of
-`0` and `1` once, such as `![0, 1]` or `![1, 0]`. There, a claim `((t, (g, c, τ)), o)` states
+The weight is the Boolean `eq`, and the construction is meant for a grid `D` whose entries are
+exactly `0` and `1`, as in `![0, 1]` or `![1, 0]`. There, a claim `((t, (g, c, τ)), o)` states
 `c · ∑ y ∈ {0, 1}^k, eq(τ, y) G(y) = t` (`mem_eqWeighted_language`), and a zero-check reduces
 the claim that `G` vanishes on the cube to this claim with `t = 0`, `c = 1` and a random `τ`. On
 another domain the weight does not have this meaning: with one variable, `R = 𝔽₃` and
@@ -422,9 +422,9 @@ variable {d : ℕ} (D : Fin d → R)
 
 /-- **The claims about `G.eqWeighted`.** A claim `((t, (g, c, τ)), o)` holds exactly when
 `c · ∑ y, eq(τ, D ∘ y) · G(D ∘ y) = t`, with `eq(τ, z) = ∏ i, (τ i z i + (1 - τ i)(1 - z i))`
-and `G = G.poly g o`. When `D` lists each of `0` and `1` once, as `![0, 1]` does, the point
-`D ∘ y` runs over the cube `{0, 1}^k` once, and the claim states that `c` times the multilinear
-extension of `G` on the cube, evaluated at `τ`, is `t`. -/
+and `G = G.poly g o`. When the entries of `D` are exactly `0` and `1`, as in `![0, 1]`, and
+`0 ≠ 1` in `R`, the point `D ∘ y` runs over the cube `{0, 1}^k` once, and the claim states that
+`c` times the multilinear extension of `G` on the cube, evaluated at `τ`, is `t`. -/
 theorem mem_eqWeighted_language {k : ℕ} (t : R) (g : G.Stmt k) (c : R) (τ : Fin k → R)
     (o : (G.Oracle k).Data) :
     ((t, (g, c, τ)), o) ∈ G.eqWeighted.language D k ↔

@@ -565,8 +565,8 @@ intended work.
    (`ArkLibTest/ProofSystem/Sumcheck/Relative/Combinators.lean`) run the chain over
    `(oracleSummand F 1).eqWeighted` with `D = ![0, 1]`.
    The rest of this item is intended, not existing. The random choice of `τ` stays in the
-   preceding zero-check reduction. That reduction needs a grid that lists each of `0` and `1`
-   once, such as the Boolean domain `D = ![0, 1]`: it turns the claim that `G` vanishes on `{0, 1}^k` into the
+   preceding zero-check reduction. That reduction needs a grid whose entries are exactly `0` and
+   `1`, in either order, such as the Boolean domain `D = ![0, 1]`: it turns the claim that `G` vanishes on `{0, 1}^k` into the
    Sum-check claim `∑_{y} eq(τ, y) · G(y) = 0` with `c = 1`. The sum is the multilinear extension
    of `G` on the cube, evaluated at `τ`. If `G` is nonzero somewhere on the cube, a uniform `τ`
    makes the sum zero with probability at most `k / |R|`, for a finite integral domain `R`. On
