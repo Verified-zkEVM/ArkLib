@@ -146,6 +146,39 @@ and salt length \(\SaltLength\). The ambient oracles are answered by a stateless
   \leanok
 \end{proof}
 
+\begin{theorem}[Adaptive zero knowledge with a full-salt or first-message bound]
+  \label{thm:dsfs_interaction_zk_entropy}
+  Under the hypotheses of \Cref{thm:dsfs_interaction_zero_knowledge}, let
+  \(Q=\PublicOracleQueryBound\) be the chooser's permutation-query bound and let \(H\) be the
+  honest permutation budget. The first-hybrid term can also be bounded by
+  \[
+    \min\left\{1,\frac{Q}{q^{\SaltLength}}+\frac{(Q+H)^2}{q^{\SpongeCapacity}}\right\}.
+  \]
+  The smaller of this term and the first-block estimate gives the better full-salt bound.
+
+  For an empty salt, suppose the protocol begins with a prover message and every encoded
+  verifier message has positive length. If every value of the first prover message has
+  probability at most \(\mu\) on each admissible honest input, the first-hybrid term is at most
+  \[
+    \min\left\{1,Q\mu+\frac{(Q+H)^2}{q^{\SpongeCapacity}}\right\}.
+  \]
+  Both results use the same simulator and add \(\IPHVZKError+\sum_i\DSFSCodecBias{i}\).
+  \lean{Interactive.DuplexSponge.Reduction.duplexSpongeFiatShamir_zeroKnowledgeWith_fullSalt,
+    Interactive.DuplexSponge.Reduction.duplexSpongeFiatShamir_zeroKnowledgeWith_firstMessageBound}
+  \leanok
+  \uses{thm:dsfs_interaction_zero_knowledge, lem:dsfs_interaction_second_hybrid}
+\end{theorem}
+\begin{proof}
+  Except for capacity collisions, the chooser's permutation trace forms a forest. If the first
+  programmed squeeze reuses an input from this trace before any fresh permutation call, that
+  input determines at most one complete salt, or one complete first-message encoding when the
+  salt is empty. This leaves at most \(Q\) candidates. The chooser and honest phases pay
+  \(Q^2/q^{\SpongeCapacity}\) and \(H(2Q+H)/q^{\SpongeCapacity}\), respectively, for
+  capacity collisions. The programmed-to-simulated transition is the one in
+  \Cref{lem:dsfs_interaction_second_hybrid}.
+  \leanok
+\end{proof}
+
 \begin{remark}[Comparison with {\cite[Theorem~7.1]{CO25}}]
   \label{rem:dsfs_interaction_zk_comparison}
   \Cref{thm:dsfs_interaction_zero_knowledge} is adapted from \cite[Theorem~7.1]{CO25} with the

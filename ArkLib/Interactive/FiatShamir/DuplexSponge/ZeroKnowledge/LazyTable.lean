@@ -80,6 +80,11 @@ variable {S : Type} {ι : Type} {aux : OracleSpec ι}
 
 abbrev Source := EagerTable.Source (aux := aux) (S := S)
 
+/-- Calls to the lazy bidirectional permutation. -/
+def lazyCall {κ τ : Type} : κ ⊕ ((τ ⊕ τ) ⊕ τ) → Bool
+  | .inr (.inl _) => true
+  | _ => false
+
 /-- The lazy trace with a log of the programmer's targets. A proof device, noncomputable through
 `PermutationTrace.lazyImpl`. -/
 noncomputable def logImpl (auxImpl : QueryImpl aux ProbComp) :

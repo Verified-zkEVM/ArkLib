@@ -344,7 +344,7 @@ variable (auxImpl : QueryImpl (TaggedProver.Full ambient StmtIn U) (StateT σ Pr
 
 omit [SpongeUnit U] in
 /-- Auxiliary-only computations leave the monitor's history and flag unchanged. -/
-private theorem monitor_left_run {α : Type}
+theorem monitor_left_run {α : Type}
     {X : OracleComp (CapacityMonitor.HonestSpec (TaggedProver.Full ambient StmtIn U)
       (CanonicalSpongeState U)) α}
     (hX : AllQueriesSatisfy X (fun t => t.isLeft = true)) (s : σ)
@@ -365,7 +365,7 @@ private theorem monitor_left_run {α : Type}
 
 omit [SpongeUnit U] in
 /-- Monitored normal routing of a forward computation is the normal forward monitor. -/
-private theorem monitor_route_forward {α : Type}
+theorem monitor_route_forward {α : Type}
     (P : OracleComp (forwardPermutationOracle (CanonicalSpongeState U)) α) :
     simulateQ (CapacityMonitor.monitor auxImpl capacity)
       (simulateQ TaggedProver.route
@@ -379,7 +379,7 @@ private theorem monitor_route_forward {α : Type}
 
 omit [SpongeUnit U] in
 /-- Monitored programming routing of a forward computation is the programming monitor. -/
-private theorem monitor_routeProgram_forward {α : Type}
+theorem monitor_routeProgram_forward {α : Type}
     (P : OracleComp (forwardPermutationOracle (CanonicalSpongeState U)) α) :
     simulateQ (CapacityMonitor.monitor auxImpl capacity)
       (simulateQ TaggedProver.routeProgram
@@ -494,7 +494,7 @@ private theorem tagged_invariant (hProg : h1.programmed = [])
         exact hfin
 
 /-- A monitored sponge start has its cursors at their initial positions. -/
-private theorem start_cursors (stmt : StmtIn)
+theorem start_cursors (stmt : StmtIn)
     (st : σ × CapacityMonitor.History (CanonicalSpongeState U) × Bool)
     {z : CanonicalDuplexSponge U × σ × CapacityMonitor.History (CanonicalSpongeState U) × Bool}
     (hz : z ∈ support ((simulateQ (CapacityMonitor.monitor auxImpl capacity)
@@ -564,5 +564,64 @@ theorem fromStart_final {δ : Nat} (schedule : StaticProtocol)
   exact tagged_invariant auxImpl h1 W hProg hfresh hW schedule codec prover _ _ _ _ hc' d hd
 
 end Tagged
+
+end Interactive.DuplexSponge.HonestTraversal
+
+/-! ## Continuation from a fresh state -/
+
+namespace Interactive.DuplexSponge.HonestTraversal
+
+open OracleSpec OracleComp PermutationConditioning Interaction PFunctor FreeM
+
+variable {U : Type} [SpongeUnit U] [SpongeSize U] [DecidableEq U]
+  [Fintype (CanonicalSpongeState U)] [SampleableType (CanonicalSpongeState U)]
+  {ι StmtIn σ : Type} {aux : OracleSpec ι} {ambient : OracleSpec ι}
+
+local notation "State" => CanonicalSpongeState U
+local notation "History" => CapacityMonitor.History State
+
+/-- A comparison history for reusing the generic continuation lemmas after ordinary freshness
+is established. The live monitor continues to use its actual history. -/
+def emptyHistory (S : Type) : CapacityMonitor.History S :=
+  ⟨[], ⟨⟨Equiv.refl S, by simp⟩⟩, []⟩
+
+omit [DecidableEq U] [Fintype (CanonicalSpongeState U)]
+    [SampleableType (CanonicalSpongeState U)] in
+/-- Once the flag is raised or the input invariant holds, no first-block condition is needed. -/
+private theorem ready_to_continue {h : History} {f : Bool} {sp : CanonicalDuplexSponge U}
+    (hready : f = true ∨ HonestFreshness.Invariant h capacity sp.state) :
+    Inv (emptyHistory State) [] h f sp [] := by
+  rcases hready with hf | hinv
+  · exact Or.inl hf
+  · exact Or.inr (Or.inr hinv)
+
+/-- A supported squeeze continues the native traversal once its input is fresh or the
+capacity monitor has raised the flag. -/
+theorem squeeze_from_ready
+    (auxImpl : QueryImpl aux (StateT σ ProbComp))
+    (len : Nat) (sp : CanonicalDuplexSponge U) (s : σ) (h : History) (f : Bool)
+    (hready : f = true ∨ HonestFreshness.Invariant h capacity sp.state)
+    {z : (Vector U len × CanonicalDuplexSponge U) × σ × History × Bool}
+    (hz : z ∈ support ((simulateQ (forwardMonitor auxImpl .program) (sp.squeeze len)).run
+      (s, h, f))) :
+    Inv (emptyHistory State) [] z.2.2.1 z.2.2.2 z.1.2 [] :=
+  squeeze_invariant auxImpl (emptyHistory State) [] rfl (by simp [emptyHistory])
+    len sp s h f (ready_to_continue hready) z hz
+
+/-- Finish a tagged prover after the first fresh call using the unchanged native traversal. -/
+theorem tagged_from_ready
+    (auxImpl : QueryImpl (TaggedProver.Full ambient StmtIn U) (StateT σ ProbComp))
+    (schedule : StaticProtocol) (codec : Codec schedule.toProtocol U)
+    {ProverOut : Transcript plainRoles schedule.toProtocol → Type}
+    (prover : Prover plainRoles (unifSpec + ambient) schedule.toProtocol ProverOut)
+    (sp : CanonicalDuplexSponge U) (s : σ) (h : History) (f : Bool)
+    (hinv : Inv (emptyHistory State) [] h f sp [])
+    {z : Path schedule.toProtocol × σ × History × Bool}
+    (hz : z ∈ support ((simulateQ (CapacityMonitor.monitor auxImpl capacity)
+        (TaggedProver.runProverSpongeTagged (StmtIn := StmtIn) schedule codec prover sp)).run
+          (s, h, f))) :
+    Final (emptyHistory State) z.2.2.1 z.2.2.2 :=
+  tagged_invariant auxImpl (emptyHistory State) [] rfl (by simp [emptyHistory]) (by simp)
+    schedule codec prover sp s h f hinv z hz
 
 end Interactive.DuplexSponge.HonestTraversal

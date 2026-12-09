@@ -5,6 +5,9 @@ Authors: Chung Thai Nguyen, Yuxi Zheng, Michele Orrù
 -/
 module
 
+public import ArkLib.Interactive.FiatShamir.DuplexSponge.ZeroKnowledge.CapacityForestBound
+public import ArkLib.Interactive.FiatShamir.DuplexSponge.ZeroKnowledge.FirstMessageBound
+public import ArkLib.Interactive.FiatShamir.DuplexSponge.ZeroKnowledge.FirstMessageProbability
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.ZeroKnowledge.Defs
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.ZeroKnowledge.FirstHybrid
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.ZeroKnowledge.MonitoredHonestPhase
@@ -101,7 +104,8 @@ first salt block, or hits an exposed capacity, or leaves a good table.
 namespace Interactive.DuplexSponge.FirstHybridBound
 
 open Interaction OracleComp OracleSpec Oracle Interactive.NARG PermutationProgramming
-open scoped ENNReal
+open LazyTable (lazyCall)
+open scoped ENNReal NNReal
 
 section Generic
 
@@ -120,7 +124,7 @@ private theorem run_withQueryLog_erase {κ σ α : Type} {spec : OracleSpec κ}
 
 /-- An event of a continuation whose outputs certify an event of the draw is bounded by the
 probability of that draw event. -/
-private theorem prEvent_bind_le_of_outputs {α β : Type} (mx : ProbComp α) (g : α → ProbComp β)
+theorem prEvent_bind_le_of_outputs {α β : Type} (mx : ProbComp α) (g : α → ProbComp β)
     (p : α → Prop) (q : β → Prop) (h : ∀ x ∈ support mx, ∀ y ∈ support (g x), q y → p x) :
     Pr{let y ← mx >>= g}[q y] ≤ Pr{let x ← mx}[p x] := by
   calc
@@ -145,11 +149,6 @@ private theorem allQueriesSatisfy_map_query {κ β : Type} {spec : OracleSpec κ
     AllQueriesSatisfy (f <$> (liftM (spec.query t) : OracleComp spec _)) P :=
   (allQueriesSatisfy_map_iff _ _ _).mpr ((allQueriesSatisfy_query_iff _ _).mpr h)
 
-/-- Calls to the lazy bidirectional permutation of the generic source. -/
-def lazyCall {κ S : Type} : κ ⊕ ((S ⊕ S) ⊕ S) → Bool
-  | .inr (.inl _) => true
-  | _ => false
-
 /-- Calls to the programming slot of the generic source. -/
 def programCall {κ S : Type} : κ ⊕ ((S ⊕ S) ⊕ S) → Bool
   | .inr (.inr _) => true
@@ -168,7 +167,7 @@ noncomputable local instance : SampleableType (CanonicalSpongeState U) :=
 
 omit [SpongeUnit U] [FinEnum U] [VCVCompatible StmtIn] in
 /-- Private coins of a lifted source computation pass through the monitor unchanged. -/
-private theorem coins_run {σ α : Type}
+theorem coins_run {σ α : Type}
     (auxImpl : QueryImpl (TaggedProver.Full ambient StmtIn U) (StateT σ ProbComp))
     (hcoin : ∀ n s, (auxImpl (.inl n)).run s =
       (fun r => (r, s)) <$> (query (spec := unifSpec) n : ProbComp _))
@@ -203,10 +202,44 @@ private theorem good_of_programmed_nil {S : Type} (h : CapacityMonitor.History S
   · intro edge he
     simp [EagerTable.tables, hp] at he
 
+omit [SpongeUnit U] [FinEnum U] [Nonempty U] [VCVCompatible U] [DecidableEq U]
+  [VCVCompatible StmtIn] in
+/-- Routing the chooser preserves its public permutation query bound. -/
+theorem routedChooser_queryBound (world : StatefulOracle unifSpec ambient)
+    (hash : QueryImpl (StmtIn →ₒ Vector U (SpongeSize.C U)) Id) {α : Type}
+    (choose : OracleComp (TaggedProver.Full ambient StmtIn U) α) (Q : Nat)
+    (hQ : choose.IsQueryBoundP
+      (fun q => publicPermutationQuery (ambient := ambient) (StmtIn := StmtIn) (U := U) q = true)
+      Q)
+    (s : world.State) :
+    ((simulateQ (FixedWorld.route hash)
+      (simulateQ ProgrammingRoute.routePublic choose)).run s).IsQueryBoundP
+        (fun t => lazyCall t = true) Q := by
+  have hroute : (simulateQ ProgrammingRoute.routePublic choose).IsQueryBoundP
+      (fun t => lazyCall t = true) Q := by
+    refine hQ.simulateQ_of_step (fun t ht => ?_) (fun t ht => ?_)
+    · rcases t with q | q | q | q | q
+      iterate 3 exact absurd ht Bool.false_ne_true
+      all_goals exact (isQueryBoundP_query_iff _ _ _).mpr fun _ => Nat.one_pos
+    · rcases t with q | q | q | q | q
+      iterate 3 exact (isQueryBoundP_query_iff _ _ _).mpr fun h => absurd h Bool.false_ne_true
+      all_goals exact absurd rfl ht
+  refine hroute.simulateQ_run_of_step (fun t ht s => ?_) (fun t ht s => ?_) s
+  · rcases t with (q | q | q) | (q | q) | q
+    iterate 3 exact absurd ht Bool.false_ne_true
+    iterate 2 exact isQueryBoundP_map_query _ fun _ => Nat.one_pos
+    exact absurd ht Bool.false_ne_true
+  · rcases t with (q | q | q) | (q | q) | q
+    · exact isQueryBoundP_map_query _ fun h => absurd h Bool.false_ne_true
+    · exact (isQueryBoundP_query_iff _ _ _).mpr fun h => absurd h Bool.false_ne_true
+    · exact isQueryBoundP_pure _ _ _
+    iterate 2 exact absurd rfl ht
+    exact isQueryBoundP_map_query _ fun h => absurd h Bool.false_ne_true
+
 omit [SpongeUnit U] [FinEnum U] [VCVCompatible StmtIn] in
 /-- After a chooser with at most `Q` public permutation calls, the lazy history has no
 programmed edges and at most `Q` original edges. -/
-private theorem chooser_state (world : StatefulOracle unifSpec ambient)
+theorem chooser_state (world : StatefulOracle unifSpec ambient)
     (hash : QueryImpl (StmtIn →ₒ Vector U (SpongeSize.C U)) Id) {α : Type}
     (choose : OracleComp (TaggedProver.Full ambient StmtIn U) α) (Q : Nat)
     (hQ : choose.IsQueryBoundP
@@ -220,29 +253,7 @@ private theorem chooser_state (world : StatefulOracle unifSpec ambient)
           (simulateQ ProgrammingRoute.routePublic choose)).run s)).run
             (PermutationTrace.emptyTrace, []))) :
     z.2.2 = [] ∧ z.2.1.edges.length ≤ Q := by
-  have hroute : (simulateQ ProgrammingRoute.routePublic choose).IsQueryBoundP
-      (fun t => lazyCall t = true) Q := by
-    refine hQ.simulateQ_of_step (fun t ht => ?_) (fun t ht => ?_)
-    · rcases t with q | q | q | q | q
-      iterate 3 exact absurd ht Bool.false_ne_true
-      all_goals exact (isQueryBoundP_query_iff _ _ _).mpr fun _ => Nat.one_pos
-    · rcases t with q | q | q | q | q
-      iterate 3 exact (isQueryBoundP_query_iff _ _ _).mpr fun h => absurd h Bool.false_ne_true
-      all_goals exact absurd rfl ht
-  have hstate : ((simulateQ (FixedWorld.route hash)
-      (simulateQ ProgrammingRoute.routePublic choose)).run s).IsQueryBoundP
-      (fun t => lazyCall t = true) Q := by
-    refine hroute.simulateQ_run_of_step (fun t ht s => ?_) (fun t ht s => ?_) s
-    · rcases t with (q | q | q) | (q | q) | q
-      iterate 3 exact absurd ht Bool.false_ne_true
-      iterate 2 exact isQueryBoundP_map_query _ fun _ => Nat.one_pos
-      exact absurd ht Bool.false_ne_true
-    · rcases t with (q | q | q) | (q | q) | q
-      · exact isQueryBoundP_map_query _ fun h => absurd h Bool.false_ne_true
-      · exact (isQueryBoundP_query_iff _ _ _).mpr fun h => absurd h Bool.false_ne_true
-      · exact isQueryBoundP_pure _ _ _
-      iterate 2 exact absurd rfl ht
-      exact isQueryBoundP_map_query _ fun h => absurd h Bool.false_ne_true
+  have hstate := routedChooser_queryBound world hash choose Q hQ s
   have hprog : AllQueriesSatisfy ((simulateQ (FixedWorld.route hash)
       (simulateQ ProgrammingRoute.routePublic choose)).run s)
       (fun t => programCall t = false) := by
@@ -508,6 +519,317 @@ theorem zkRealExp_tv_programmedHonestGame_le_bound {δ : Nat} (schedule : Static
   FirstHybrid.zkRealExp_tv_programmedHonestGame_le schedule codec _ R witness adv world
     (by positivity) fun s hash =>
       hybridEndpoint_bad_toReal_le schedule codec R witness adv world Q H hQ hH hash s
+
+/-- Run the chooser in the lazy first-hybrid table from an empty trace and program. -/
+noncomputable def lazyChooser {α : Type} (world : StatefulOracle unifSpec ambient)
+    (hash : QueryImpl (StmtIn →ₒ Vector U (SpongeSize.C U)) Id)
+    (choose : OracleComp (TaggedProver.Full ambient StmtIn U) α) (s : world.State) :
+    ProbComp ((α × world.State) × LazyTable.State (CanonicalSpongeState U)) :=
+  ((simulateQ (LazyTable.logImpl (FixedWorld.auxImpl world))
+      ((simulateQ (FixedWorld.route hash)
+        (simulateQ ProgrammingRoute.routePublic choose)).run s)).run
+            (PermutationTrace.emptyTrace, []))
+
+/-- Run the tagged honest prover from a reached chooser state. -/
+noncomputable def lazyHonest {δ : Nat} (schedule : StaticProtocol)
+    (codec : Codec schedule.toProtocol U)
+    (sampleSalt : OracleComp (unifSpec + ambient) (Vector U δ))
+    (stmt : StmtIn) {ProverOut : Transcript plainRoles schedule.toProtocol → Type}
+    (prover : Prover plainRoles (unifSpec + ambient) schedule.toProtocol ProverOut)
+    (world : StatefulOracle unifSpec ambient)
+    (hash : QueryImpl (StmtIn →ₒ Vector U (SpongeSize.C U)) Id)
+    (s : world.State) (st : LazyTable.State (CanonicalSpongeState U)) :
+    ProbComp ((Proof U δ schedule.toProtocol × world.State) ×
+      LazyTable.State (CanonicalSpongeState U)) :=
+  (simulateQ (LazyTable.logImpl (FixedWorld.auxImpl world))
+    ((simulateQ (FixedWorld.route hash)
+      (simulateQ ProgrammingRoute.route
+        (TaggedProver.runProverFromStartTagged schedule codec sampleSalt stmt prover))).run
+          s)).run st
+
+omit [FinEnum U] [VCVCompatible StmtIn] in
+/-- Split the first-hybrid loss into a bad chooser prefix and a continuation bound on its
+complement. -/
+theorem hybridEndpoint_bad_le_of_chooser {δ : Nat} (schedule : StaticProtocol)
+    (codec : Codec schedule.toProtocol U)
+    (sampleSalt : OracleComp (unifSpec + ambient) (Vector U δ))
+    {WitIn : StmtIn → Type} {StmtOut : PFunctor.FreeM.Path schedule.toProtocol → Type}
+    {ProverOut : Transcript plainRoles schedule.toProtocol → Type}
+    (R : Interactive.Reduction ambient schedule.toProtocol StmtIn WitIn StmtOut ProverOut)
+    {inputRelation : PromiseRelation StmtIn}
+    (witness : ∀ stmt, inputRelation.Witness stmt → WitIn stmt)
+    (adv : ZKDistinguisher (ambient + duplexSpongeOracle StmtIn U) inputRelation
+      (Proof U δ schedule.toProtocol) Output) (world : StatefulOracle unifSpec ambient)
+    (hash : QueryImpl (StmtIn →ₒ Vector U (SpongeSize.C U)) Id) (s : world.State)
+    (prefixBad : LazyTable.State (CanonicalSpongeState U) → Prop) {εc εh : ℝ≥0∞}
+    (hchoose : Pr{let c ← (lazyChooser world hash adv.choose s)}[prefixBad c.2] ≤ εc)
+    (hhonest : ∀ c ∈ support (lazyChooser world hash adv.choose s), ¬prefixBad c.2 →
+      Pr{let z ← (lazyHonest schedule codec sampleSalt c.1.1.1.1
+        (R.prover c.1.1.1.1 (witness _ c.1.1.1.2)) world hash c.1.2 c.2)}[¬KilledMass.Good
+          (EagerTable.tables (CapacityMonitor.toHistory z.2.1 z.2.2))] ≤ εh) :
+    Pr{let z ← (FirstHybrid.hybridEndpoint schedule codec sampleSalt
+        R witness adv world hash s)}[¬KilledMass.Good z.1.2] ≤ εc + εh := by
+  unfold FirstHybrid.hybridEndpoint
+  rw [LazyTable.hybrid_bad_eq_history_bad]
+  unfold LazyTable.completed
+  refine (prEvent_bind_le_of_outputs _ _ (fun z => ¬KilledMass.Good
+    (EagerTable.tables (CapacityMonitor.toHistory z.2.1 z.2.2))) _ ?_).trans ?_
+  · intro z _ w hw hbad
+    simp only [mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at hw
+    obtain ⟨p, -, rfl⟩ := hw
+    exact hbad
+  have herase := prEvent_map ((simulateQ (LazyTable.logImpl (FixedWorld.auxImpl world))
+      (FirstHybrid.honestCore schedule codec sampleSalt R witness adv world hash
+        s).withQueryLog).run (PermutationTrace.emptyTrace, [])) (fun z => (z.1.1, z.2))
+    (fun w => ¬KilledMass.Good (EagerTable.tables (CapacityMonitor.toHistory w.2.1 w.2.2)))
+  rw [run_withQueryLog_erase] at herase
+  refine herase.symm.le.trans ?_
+  unfold FirstHybrid.honestCore ProgrammingRoute.routedProgram
+  simp only [simulateQ_bind, StateT.run_bind]
+  refine (prEvent_bind_le_prEvent_add_of_support (lazyChooser world hash adv.choose s)
+    _ (fun c => prefixBad c.2) _ (ε := εh) ?_).trans (add_le_add_left hchoose εh)
+  intro c hc hgood
+  have h := hhonest c hc hgood
+  obtain ⟨⟨⟨⟨stmt, wit⟩, aux⟩, s1⟩, st1⟩ := c
+  simp only [simulateQ_pure, StateT.run_pure]
+  refine (prEvent_bind_le_of_outputs _ _ (fun w => ¬KilledMass.Good
+    (EagerTable.tables (CapacityMonitor.toHistory w.2.1 w.2.2))) _ ?_).trans ?_
+  · intro w _ y hy hbad
+    rw [support_pure, Set.mem_singleton_iff] at hy
+    subst hy
+    exact hbad
+  exact h
+
+omit [FinEnum U] in
+/-- The first transition with a separate chooser loss and conditional honest loss. -/
+theorem zkRealExp_tv_programmedHonestGame_le_of_chooser {δ : Nat} (schedule : StaticProtocol)
+    (codec : Codec schedule.toProtocol U)
+    (sampleSalt : OracleComp (unifSpec + ambient) (Vector U δ))
+    {WitIn : StmtIn → Type} {StmtOut : PFunctor.FreeM.Path schedule.toProtocol → Type}
+    {ProverOut : Transcript plainRoles schedule.toProtocol → Type}
+    (R : Interactive.Reduction ambient schedule.toProtocol StmtIn WitIn StmtOut ProverOut)
+    {inputRelation : PromiseRelation StmtIn}
+    (witness : ∀ stmt, inputRelation.Witness stmt → WitIn stmt)
+    (adv : ZKDistinguisher (ambient + duplexSpongeOracle StmtIn U) inputRelation
+      (Proof U δ schedule.toProtocol) Output) (world : StatefulOracle unifSpec ambient)
+    (prefixBad : LazyTable.State (CanonicalSpongeState U) → Prop) {εc εh : ℝ≥0∞}
+    (hfinite : εc + εh ≠ ⊤)
+    (hchoose : ∀ s hash, Pr{let c ← (lazyChooser world hash adv.choose s)}[prefixBad c.2] ≤ εc)
+    (hhonest : ∀ s hash, ∀ c ∈ support (lazyChooser world hash adv.choose s), ¬prefixBad c.2 →
+      Pr{let z ← (lazyHonest schedule codec sampleSalt c.1.1.1.1
+        (R.prover c.1.1.1.1 (witness _ c.1.1.1.2)) world hash c.1.2 c.2)}[¬KilledMass.Good
+          (EagerTable.tables (CapacityMonitor.toHistory z.2.1 z.2.2))] ≤ εh) :
+    discreteTVDist
+      (zkRealExp (Reduction.duplexSpongeFiatShamir schedule R codec δ sampleSalt)
+        (idealWorldWith world).toStatefulOracle witness adv)
+      (FirstHybrid.programmedHonestGame schedule codec sampleSalt R witness adv world) ≤
+      min 1 (εc + εh).toReal := by
+  apply le_min (discreteTVDist.le_one _ _)
+  refine FirstHybrid.zkRealExp_tv_programmedHonestGame_le schedule codec sampleSalt R witness adv
+    world ENNReal.toReal_nonneg fun s hash => ?_
+  exact ENNReal.toReal_mono hfinite
+    (hybridEndpoint_bad_le_of_chooser schedule codec sampleSalt R witness adv world hash s prefixBad
+      (hchoose s hash) (hhonest s hash))
+
+omit [FinEnum U] in
+/-- Bound the bad-table event in the actual lazy honest continuation by a proof-level event and
+the capacity monitor. The support-wise classification relates the proof event to traversal. -/
+theorem lazyHonest_bad_le_of_candidate {δ : Nat}
+    (world : StatefulOracle unifSpec ambient)
+    (hash : QueryImpl (StmtIn →ₒ Vector U (SpongeSize.C U)) Id)
+    (schedule : StaticProtocol) (codec : Codec schedule.toProtocol U)
+    (sampleSalt : OracleComp (unifSpec + ambient) (Vector U δ)) (stmt : StmtIn)
+    {ProverOut : Transcript plainRoles schedule.toProtocol → Type}
+    (prover : Prover plainRoles (unifSpec + ambient) schedule.toProtocol ProverOut)
+    (Q H : Nat)
+    (hH : (TaggedProver.runProverFromStartTagged schedule codec sampleSalt stmt
+      prover).IsQueryBoundP (fun q => q.isRight = true) H)
+    (s : world.State) (st : LazyTable.State (CanonicalSpongeState U))
+    (hprog : st.2 = []) (hlen : st.1.edges.length ≤ Q)
+    (candidate : Proof U δ schedule.toProtocol → Prop) (ε : ℝ≥0∞)
+    (hCandidate :
+      Pr{let z ← ((simulateQ (CapacityMonitor.monitor
+        (FixedWorld.fixedWorldHandler world hash (Equiv.refl (CanonicalSpongeState U)))
+        HonestTraversal.capacity)
+        (TaggedProver.runProverFromStartTagged schedule codec sampleSalt stmt prover)).run
+          (s, CapacityMonitor.toHistory st.1 st.2, false))}[candidate z.1] ≤ ε)
+    (hClassify : ∀ z ∈ support ((simulateQ (CapacityMonitor.monitor
+        (FixedWorld.fixedWorldHandler world hash (Equiv.refl (CanonicalSpongeState U)))
+        HonestTraversal.capacity)
+        (TaggedProver.runProverFromStartTagged schedule codec sampleSalt stmt prover)).run
+          (s, CapacityMonitor.toHistory st.1 st.2, false)),
+      candidate z.1 ∨ z.2.2.2 = true ∨ z.2.2.1.programmed = [] ∨
+        ∃ current, HonestFreshness.Invariant z.2.2.1 HonestTraversal.capacity current) :
+    Pr{let z ← (lazyHonest schedule codec sampleSalt stmt prover world hash s st)}[
+        ¬KilledMass.Good (EagerTable.tables (CapacityMonitor.toHistory z.2.1 z.2.2))] ≤
+      ε + ((H * (2 * Q + H) : ℕ) : ℝ≥0∞) / (Fintype.card U : ℝ≥0∞) ^ SpongeSize.C U := by
+  let T := TaggedProver.runProverFromStartTagged schedule codec sampleSalt stmt prover
+  let auxH := FixedWorld.fixedWorldHandler world hash (Equiv.refl (CanonicalSpongeState U))
+  let h1 := CapacityMonitor.toHistory st.1 st.2
+  have hrel := MonitoredHonestPhase.lazy_eq_handler world hash T
+    (MonitoredHonestPhase.fromStart_clean schedule codec sampleSalt stmt prover) s st
+  have hforget := CapacityMonitor.monitor_forget auxH HonestTraversal.capacity T s h1 false
+  have hmap := prEvent_map ((simulateQ (LazyTable.logImpl
+      (FixedWorld.auxImpl world)) ((simulateQ (FixedWorld.route hash)
+        (simulateQ ProgrammingRoute.route T)).run s)).run st)
+    (fun z => (z.1.1, z.1.2, CapacityMonitor.toHistory z.2.1 z.2.2))
+    (fun y => ¬KilledMass.Good (EagerTable.tables y.2.2))
+  rw [hrel, ← hforget, prEvent_map] at hmap
+  refine hmap.symm.le.trans ?_
+  refine (prEvent_mono_of_support _ _ (fun z => candidate z.1 ∨ z.2.2.2 = true) ?_).trans
+    ((prEvent_or_le _ _ _).trans ?_)
+  · intro z hz hbad
+    rcases hClassify z hz with hhit | hflag | hnil | ⟨current, hinv⟩
+    · exact Or.inl hhit
+    · exact Or.inr hflag
+    · exact absurd (good_of_programmed_nil z.2.2.1 hnil) hbad
+    · exact absurd (EagerTable.good_of_invariant _ _ _ hinv) hbad
+  · refine add_le_add hCandidate ?_
+    have hflag := CapacityMonitor.honestPhase_hit_le HonestTraversal.stateSplit auxH T s
+      h1 Q H (by simpa [h1, CapacityMonitor.History.edges, CapacityMonitor.toHistory,
+        hprog] using hlen) hH
+    rw [uniformSalt_card] at hflag
+    exact_mod_cast hflag
+
+omit [FinEnum U] in
+/-- The tagged hash initialization sets the public capacity read by the replay classifier. -/
+theorem monitoredStart_rootCapacity (world : StatefulOracle unifSpec ambient)
+    (hash : QueryImpl (StmtIn →ₒ Vector U (SpongeSize.C U)) Id) (stmt : StmtIn)
+    (s : world.State) (h : CapacityMonitor.History (CanonicalSpongeState U))
+    (a : CanonicalDuplexSponge U × world.State ×
+      CapacityMonitor.History (CanonicalSpongeState U) × Bool)
+    (ha : a ∈ support ((simulateQ (CapacityMonitor.monitor
+      (FixedWorld.fixedWorldHandler world hash (Equiv.refl (CanonicalSpongeState U)))
+      HonestTraversal.capacity) (simulateQ TaggedProver.route
+      (liftM (DuplexSponge.start (U := U) (C := CanonicalSpongeState U) stmt) :
+        OracleComp (TaggedProver.Full ambient StmtIn U) _))).run (s, h, false))) :
+    HonestTraversal.capacity a.1.state = hash stmt := by
+  unfold DuplexSponge.start at ha
+  simp only [liftM_bind, liftM_pure, simulateQ_bind, simulateQ_pure, StateT.run_bind,
+    StateT.run_pure, mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at ha
+  obtain ⟨v, hv, rfl⟩ := ha
+  have he : v = (hash stmt, s, h, false) := by
+    change v ∈ support ((simulateQ (CapacityMonitor.monitor
+      (FixedWorld.fixedWorldHandler world hash (Equiv.refl (CanonicalSpongeState U)))
+      HonestTraversal.capacity)
+      (query (spec := CapacityMonitor.HonestSpec (TaggedProver.Full ambient StmtIn U)
+        (CanonicalSpongeState U)) (.inl (.inr (.inr (.inl stmt)))))).run (s, h, false)) at hv
+    simpa [simulateQ_spec_query, CapacityMonitor.monitor, FixedWorld.fixedWorldHandler] using hv
+  subst v
+  exact CanonicalSpongeState.capacitySegment_startState (hash stmt) (SpongeSize.R_plus_C_eq_N U)
+
+/-- The chooser, candidate, and honest capacity losses have a finite sum. -/
+theorem firstHopLoss_fin (Q H d : Nat) (ε : ℝ≥0∞) (hd : d ≠ 0) (hε : ε ≠ ⊤) :
+    ((Q ^ 2 : Nat) : ℝ≥0∞) / d +
+      (ε + ((H * (2 * Q + H) : Nat) : ℝ≥0∞) / d) ≠ ⊤ := by
+  have hne : (d : ℝ≥0∞) ≠ 0 := by exact_mod_cast hd
+  exact ENNReal.add_ne_top.mpr ⟨ENNReal.div_ne_top (ENNReal.natCast_ne_top _) hne,
+    ENNReal.add_ne_top.mpr ⟨hε, ENNReal.div_ne_top (ENNReal.natCast_ne_top _) hne⟩⟩
+
+/-- The chooser and honest capacity losses sum to the square of the combined query budget. -/
+theorem firstHopLoss_real (Q H d : Nat) (ε : ℝ≥0∞) (hd : d ≠ 0) (hε : ε ≠ ⊤) :
+    (((Q ^ 2 : Nat) : ℝ≥0∞) / d +
+      (ε + ((H * (2 * Q + H) : Nat) : ℝ≥0∞) / d)).toReal =
+      ε.toReal + ((Q + H : Nat) : ℝ) ^ 2 / (d : ℝ) := by
+  have hne : (d : ℝ≥0∞) ≠ 0 := by exact_mod_cast hd
+  have hQ := ENNReal.div_ne_top (ENNReal.natCast_ne_top (Q ^ 2)) hne
+  have hH := ENNReal.div_ne_top (ENNReal.natCast_ne_top (H * (2 * Q + H))) hne
+  simp only [ENNReal.toReal_add hQ (ENNReal.add_ne_top.mpr ⟨hε, hH⟩),
+    ENNReal.toReal_add hε hH, ENNReal.toReal_div, ENNReal.toReal_natCast]
+  push_cast
+  ring
+
+omit [SpongeUnit U] [FinEnum U] [VCVCompatible StmtIn] in
+/-- The routed chooser fails to produce a capacity forest with probability at most
+the square of its permutation-query budget divided by the capacity cardinality. -/
+theorem lazyChooser_forestFailure_le (world : StatefulOracle unifSpec ambient)
+    (hash : QueryImpl (StmtIn →ₒ Vector U (SpongeSize.C U)) Id) {α : Type}
+    (choose : OracleComp (TaggedProver.Full ambient StmtIn U) α) (Q : Nat)
+    (hQ : choose.IsQueryBoundP
+      (fun q => publicPermutationQuery (ambient := ambient) (StmtIn := StmtIn) (U := U) q = true)
+      Q)
+    (s : world.State) :
+    Pr{let c ← (lazyChooser world hash choose s)}[
+        ¬ AbsorbTraceProof.CapacityForest c.2.1.edges HonestTraversal.capacity
+          AbsorbTraceProof.rateList] ≤
+      ((Q ^ 2 : Nat) : ℝ≥0∞) / (Fintype.card U : ℝ≥0∞) ^ SpongeSize.C U := by
+  change Pr{let c ← (lazyChooser world hash choose s)}[
+      ¬ AbsorbTraceProof.CapacityForest c.2.1.edges (fun x => (HonestTraversal.stateSplit x).2)
+        (fun x => x.rateSegment.toList)] ≤ _
+  simpa only [lazyChooser, uniformSalt_card, Nat.cast_pow] using
+    AbsorbTraceProof.logImpl_forestFailure_le (FixedWorld.auxImpl world)
+      HonestTraversal.stateSplit (fun x => x.rateSegment.toList)
+      ((simulateQ (FixedWorld.route hash) (simulateQ ProgrammingRoute.routePublic choose)).run s)
+      Q (routedChooser_queryBound world hash choose Q hQ s)
+
+/-- The zero-salt first transition with a point-mass estimate for the initial message.
+The chooser forest reduces the repeated programming input to a finite set of first messages. -/
+theorem zkRealExp_tv_programmedHonestGame_le_entropy
+    {X : Type} (tail : StaticProtocol)
+    (codec : Codec (StaticProtocol.message X tail).toProtocol U)
+    (hRounds : NondegenerateRounds (.message X tail) codec)
+    (hPositive : ∀ node, 0 < codec.challengeSize node)
+    {WitIn : StmtIn → Type}
+    {StmtOut : PFunctor.FreeM.Path (StaticProtocol.message X tail).toProtocol → Type}
+    {ProverOut : Transcript plainRoles (StaticProtocol.message X tail).toProtocol → Type}
+    (R : Interactive.Reduction ambient (StaticProtocol.message X tail).toProtocol
+      StmtIn WitIn StmtOut ProverOut)
+    {inputRelation : PromiseRelation StmtIn}
+    (witness : ∀ stmt, inputRelation.Witness stmt → WitIn stmt)
+    (adv : ZKDistinguisher (ambient + duplexSpongeOracle StmtIn U) inputRelation
+      (Proof U 0 (StaticProtocol.message X tail).toProtocol) Output)
+    (ambImpl : QueryImpl ambient ProbComp) (Q H : Nat) (μ : ℝ≥0)
+    (hQ : adv.choose.IsQueryBoundP
+      (fun q => publicPermutationQuery (ambient := ambient) (StmtIn := StmtIn) (U := U) q = true) Q)
+    (hH : ∀ stmt wit, (TaggedProver.runProverFromStartTagged (.message X tail) codec
+      (liftM (uniformSalt (U := U) 0)) stmt (R.prover stmt wit)).IsQueryBoundP
+        (fun q => q.isRight = true) H)
+    (hμ : FirstMessageProbabilityBound R inputRelation witness ambImpl μ) :
+    discreteTVDist
+      (zkRealExp (Reduction.duplexSpongeFiatShamir (.message X tail) R codec 0
+        (liftM (uniformSalt (U := U) 0)))
+        (idealWorldWith (StatefulOracle.ofStateless ambImpl)).toStatefulOracle witness adv)
+      (FirstHybrid.programmedHonestGame (.message X tail) codec (liftM (uniformSalt (U := U) 0))
+        R witness adv (StatefulOracle.ofStateless ambImpl)) ≤
+      min 1 ((Q : ℝ) * μ + ((Q + H : Nat) : ℝ) ^ 2 / (Fintype.card U : ℝ) ^ SpongeSize.C U) := by
+  let world := StatefulOracle.ofStateless ambImpl
+  let bad := fun st : LazyTable.State (CanonicalSpongeState U) =>
+    ¬ AbsorbTraceProof.CapacityForest st.1.edges HonestTraversal.capacity AbsorbTraceProof.rateList
+  let d : Nat := Fintype.card U ^ SpongeSize.C U
+  have hd : d ≠ 0 := pow_ne_zero _ Fintype.card_ne_zero
+  have hμfin : (Q : ℝ≥0∞) * (μ : ℝ≥0∞) ≠ ⊤ :=
+    ENNReal.mul_ne_top (ENNReal.natCast_ne_top _) ENNReal.coe_ne_top
+  have hTv := zkRealExp_tv_programmedHonestGame_le_of_chooser (.message X tail) codec
+    (liftM (uniformSalt (U := U) 0)) R witness adv world bad (firstHopLoss_fin Q H d _ hd hμfin)
+    (fun s hash => by
+      simpa only [bad, d, Nat.cast_pow, AbsorbTraceProof.rateList] using
+        lazyChooser_forestFailure_le world hash adv.choose Q hQ s)
+    (fun s hash c hc hGood => by
+      obtain ⟨hprog, hlen⟩ := chooser_state world hash adv.choose Q hQ s hc
+      have hforest : AbsorbTraceProof.CapacityForest c.2.1.edges HonestTraversal.capacity
+          AbsorbTraceProof.rateList := Classical.not_not.mp hGood
+      obtain ⟨⟨⟨⟨stmt, wit⟩, aux⟩, s1⟩, st⟩ := c
+      let h := CapacityMonitor.toHistory st.1 st.2
+      have hpg : h.programmed = [] := hprog
+      cases s1
+      have hMass' := FirstMessageBound.prEvent_monitored_honest_rootCandidate_le R codec
+        (liftM (uniformSalt (U := U) 0)) inputRelation witness ambImpl μ hμ
+        stmt wit hash (Equiv.refl _) PUnit.unit h Q hlen hforest
+      simpa only [d, Nat.cast_pow] using
+        (lazyHonest_bad_le_of_candidate world hash (.message X tail) codec
+          (liftM (uniformSalt (U := U) 0)) stmt (R.prover stmt (witness stmt wit))
+          Q H (hH _ _) PUnit.unit st hprog hlen
+          (fun proof => AbsorbTraceProof.PrefixCandidate h.original HonestTraversal.capacity
+            AbsorbTraceProof.rateList (hash stmt) (codec.encode ⟨.inl (), rfl⟩ proof.2.1))
+          ((Q : ℝ≥0∞) * μ) hMass' (fun z hz =>
+            FirstMessageBound.fromStart_first_message_candidate_or_safe
+              (FixedWorld.fixedWorldHandler world hash (Equiv.refl (CanonicalSpongeState U)))
+              tail codec hRounds hPositive (liftM (uniformSalt (U := U) 0)) stmt
+              (R.prover stmt (witness stmt wit)) PUnit.unit h hpg (hash stmt)
+              (monitoredStart_rootCapacity world hash stmt PUnit.unit h) hz)))
+  rwa [firstHopLoss_real Q H d _ hd hμfin, show (d : ℝ) = (Fintype.card U : ℝ) ^
+    SpongeSize.C U by exact Nat.cast_pow _ _, ENNReal.toReal_mul, ENNReal.toReal_natCast,
+    ENNReal.coe_toReal] at hTv
 
 end Bound
 

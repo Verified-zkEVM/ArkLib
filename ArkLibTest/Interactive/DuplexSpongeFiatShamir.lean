@@ -294,14 +294,46 @@ run_cmd do
     | _ => []
   unless trace.contains "hash" && !trace.contains "inverse" && !trace.contains "salt" do
     throwError "unexpected simulator queries: {trace}"
-  unless edges.length == 1 do
-    throwError "the simulator should program exactly the challenge squeeze: {edges.length}"
+  let [(input, output)] := edges
+    | throwError "the simulator should program exactly the challenge squeeze: {edges.length}"
+  let realization : DuplexSpongeOracleFamily Unit UInt8 :=
+    (⟨fun _ => #v[0]⟩, Equiv.refl _)
+  let installed := programmedRealization realization edges
+  unless Id.run (installed.realizationAnswer (.inr (.inl input))) == output &&
+      Id.run (installed.realizationAnswer (.inr (.inr output))) == input do
+    throwError "the installed program returned inconsistent forward or inverse answers"
   let (accepted, verifierTrace) := runMaskedVerifier edges proof
   unless accepted.isSome && verifierTrace.contains "programmed" do
     throwError "the verifier rejected the simulated proof: {verifierTrace}"
   unless (runMaskedVerifier [] proof).1.isNone do
     throwError "the verifier accepted the simulated proof without the programmed edges"
 
+
+/-- A zero-round simulated view has an empty path and no programmed edges. -/
+private def emptyCodec : DuplexSponge.Codec StaticProtocol.done.toProtocol UInt8 where
+  messageSize node := nomatch node.1
+  challengeSize node := nomatch node.1
+  encode node := nomatch node.1
+  encode_injective node := nomatch node.1
+  decode node := nomatch node.1
+  decode_surjective node := nomatch node.1
+
+private def emptySampler : ChallengeSampler StaticProtocol.done.toProtocol emptyCodec where
+  sample node := nomatch node.1
+
+private def emptyViewSimulator : HonestVerifierSimulator Unit StaticProtocol.done.toProtocol :=
+  fun _ => pure ⟨⟨⟩, toPlainView StaticProtocol.done.toProtocol ⟨⟩⟩
+
+run_cmd do
+  let simulator := zkSimulator (StmtIn := Unit) (U := UInt8)
+    StaticProtocol.done.toProtocol emptyCodec emptySampler (uniformSalt 1)
+    (.ofStateless ambientImpl) emptyViewSimulator
+  let ((proof, program), trace) := (simulateQ (privateImpl + publicImpl) (simulator ())).run #[]
+  unless proof.1 == #v[0] && trace == #["uniform", "hash"] do
+    throwError "unexpected zero-round simulator proof or queries: {trace}"
+  match program with
+  | (none, some []) => pure ()
+  | _ => throwError "the zero-round simulator returned a nonempty program"
 
 /-! ## First hybrid
 
@@ -340,6 +372,29 @@ private theorem firstHybrid_bound {Output : Type}
   have hR : SpongeSize.R UInt8 = 1 := rfl
   have hC : SpongeSize.C UInt8 = 1 := rfl
   rw [hH, hR, hC, card_UInt8] at h
+  refine h.trans (le_of_eq ?_)
+  norm_num
+
+/-- A two-byte salt at rate one is counted as a two-byte guess in the full-salt bound. -/
+private theorem firstHybrid_fullSalt_bound {Output : Type}
+    (adv : NARG.ZKDistinguisher (ambient + duplexSpongeOracle Unit UInt8) input
+      (DuplexSponge.Proof UInt8 2 schedule.toProtocol) Output)
+    (hQ : adv.choose.IsQueryBoundP
+      (fun q => publicPermutationQuery (ambient := ambient) (StmtIn := Unit) (U := UInt8) q = true)
+      3) :
+    discreteTVDist
+      (NARG.zkRealExp maskedCompiled (idealWorldWith (.ofStateless ambientImpl)).toStatefulOracle
+        (fun _ w => w) adv)
+      (FirstHybrid.programmedHonestGame schedule codec (liftM (uniformSalt 2)) maskedSource
+        (fun _ w => w) adv (.ofStateless ambientImpl)) ≤ 16387 / 65536 := by
+  have h := FullSaltBound.zkRealExp_tv_programmedHonestGame_le_fullSalt (δ := 2) schedule codec
+    maskedSource (fun _ w => w) adv (.ofStateless ambientImpl) 3
+    (rateBlocks UInt8 2 + honestBudget UInt8 schedule sizes) hQ
+    fun stmt wit => HonestBudget.runProverFromStartTagged_bound schedule codec sizes hasSizes _
+      stmt (maskedSource.prover stmt wit)
+  have hH : rateBlocks UInt8 2 + honestBudget UInt8 schedule sizes = 5 := rfl
+  have hC : SpongeSize.C UInt8 = 1 := rfl
+  rw [hH, hC, card_UInt8] at h
   refine h.trans (le_of_eq ?_)
   norm_num
 

@@ -280,8 +280,19 @@ knowledge (`Interactive.Reduction.hvzkWith`), the codec has a per-position decod
 preimages, the schedule alternates with positive message lengths
 (`Interactive.DuplexSponge.NondegenerateRounds`), and every encoded length depends only on its
 position. The error is the first-hybrid term capped at one, with `H` the honest permutation
-budget, plus the honest-verifier error and the sum of the decoder biases. Only the chooser's
-permutation queries are counted; hash queries, ambient queries and private coins are not. The
+budget, plus the honest-verifier error and the sum of the decoder biases.
+
+Two further bounds use the same simulator and the same honest-verifier and decoder terms.
+`Reduction.duplexSpongeFiatShamir_zeroKnowledgeWith_fullSalt` takes the smaller of the
+first-block bound and `min 1 (Q / |U|^δ + (Q + H)² / |U|^C)`.
+`Reduction.duplexSpongeFiatShamir_zeroKnowledgeWith_firstMessageBound` uses an empty salt and
+gives `min 1 (Q * μ + (Q + H)² / |U|^C)` for the first hop when the honest first prover
+message has point probabilities at most `μ` and all encoded verifier messages have positive
+length. These comparisons use the complete salt or first-message encoding, including when
+it spans multiple rate blocks.
+
+Only the chooser's permutation queries are counted. Hash queries, ambient queries and private
+coins are excluded. The
 second hybrid, `Interactive.DuplexSponge.SecondHybrid.programmedHonestGame_tv_zkSimExp_le`, bounds
 the programmed honest game against the simulated game. The blueprint remark
 `rem:dsfs_interaction_zk_comparison` lists the differences from [CO25, Theorem 7.1].

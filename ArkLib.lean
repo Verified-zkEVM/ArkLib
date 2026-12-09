@@ -828,12 +828,17 @@ public import ArkLib.Interactive.FiatShamir.DuplexSponge.Runner
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.Simulator
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.StaticProtocol
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.ZeroKnowledge
+public import ArkLib.Interactive.FiatShamir.DuplexSponge.ZeroKnowledge.AbsorbTrace
+public import ArkLib.Interactive.FiatShamir.DuplexSponge.ZeroKnowledge.CapacityForestBound
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.ZeroKnowledge.CapacityMonitor
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.ZeroKnowledge.Defs
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.ZeroKnowledge.EagerTable
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.ZeroKnowledge.FirstHybrid
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.ZeroKnowledge.FirstHybridBound
+public import ArkLib.Interactive.FiatShamir.DuplexSponge.ZeroKnowledge.FirstMessageBound
+public import ArkLib.Interactive.FiatShamir.DuplexSponge.ZeroKnowledge.FirstMessageProbability
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.ZeroKnowledge.FixedWorld
+public import ArkLib.Interactive.FiatShamir.DuplexSponge.ZeroKnowledge.FullSaltBound
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.ZeroKnowledge.HonestBudget
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.ZeroKnowledge.HonestFreshness
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.ZeroKnowledge.HonestInteraction
@@ -845,6 +850,7 @@ public import ArkLib.Interactive.FiatShamir.DuplexSponge.ZeroKnowledge.Monitored
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.ZeroKnowledge.ProgrammedHonestSponge
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.ZeroKnowledge.ProgrammedSqueeze
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.ZeroKnowledge.ProgrammingRoute
+public import ArkLib.Interactive.FiatShamir.DuplexSponge.ZeroKnowledge.ReplayWarmup
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.ZeroKnowledge.SecondHybrid
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.ZeroKnowledge.SecondHybridStatement
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.ZeroKnowledge.SimulatedGame

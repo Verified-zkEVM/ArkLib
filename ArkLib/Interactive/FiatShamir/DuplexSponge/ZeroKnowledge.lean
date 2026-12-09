@@ -6,6 +6,7 @@ Authors: Chung Thai Nguyen, Yuxi Zheng, Michele Orrù
 module
 
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.ZeroKnowledge.FirstHybridBound
+public import ArkLib.Interactive.FiatShamir.DuplexSponge.ZeroKnowledge.FullSaltBound
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.ZeroKnowledge.HonestBudget
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.ZeroKnowledge.SecondHybrid
 
@@ -20,6 +21,14 @@ Fiat–Shamir compilation with a uniform salt is adaptively zero knowledge, with
 salt guessing and capacity collisions. The second,
 `SecondHybrid.programmedHonestGame_tv_zkSimExp_le`, bounds it against the simulated game by the
 honest-verifier simulation error and the decoder bias.
+
+## Main results
+
+* `Reduction.duplexSpongeFiatShamir_zeroKnowledgeWith`: the first-block salt estimate.
+* `Reduction.duplexSpongeFiatShamir_zeroKnowledgeWith_firstMessageBound`: the empty-salt
+  estimate when the honest first prover message has bounded point probabilities.
+* `Reduction.duplexSpongeFiatShamir_zeroKnowledgeWith_fullSalt`: the smaller of the
+  first-block and full-salt estimates, using the same simulator.
 
 ## Differences from [CO25, Theorem 7.1]
 
@@ -130,5 +139,122 @@ theorem Reduction.duplexSpongeFiatShamir_zeroKnowledgeWith {δ : Nat} (schedule 
     linarith
   · rw [min_eq_right hle]
     linarith
+
+section FirstMessage
+
+variable {X : Type} {tail : StaticProtocol}
+
+local notation "schedule" => StaticProtocol.message X tail
+
+/-- The adaptive zero-knowledge error with no salt and first-message point probabilities
+bounded by `μ`. Here `Q` bounds chooser permutation queries and `H` bounds honest ones. -/
+noncomputable def firstMessageZeroKnowledgeError (U : Type) [SpongeSize U] [Fintype U]
+    (Q H : Nat) (μ hvzkError bias : ℝ≥0) : ℝ :=
+  min 1 ((Q : ℝ) * μ + ((Q + H : ℕ) : ℝ) ^ 2 /
+    (Fintype.card U : ℝ) ^ (SpongeSize.C U)) + hvzkError + bias
+
+/-- Adaptive zero knowledge with an empty salt. The honest prover's first message takes the
+place of the salt in the guessing bound. Its point probabilities are bounded over the
+complete message, including when its encoding crosses rate-block boundaries. -/
+theorem Reduction.duplexSpongeFiatShamir_zeroKnowledgeWith_firstMessageBound
+    (codec : Codec (schedule).toProtocol U) (sampler : ChallengeSampler (schedule).toProtocol codec)
+    [∀ c, SampleableType (challengeSpec plainRoles (schedule).toProtocol c)]
+    {WitIn : StmtIn → Type} {StmtOut : Path (schedule).toProtocol → Type}
+    {ProverOut : Transcript plainRoles (schedule).toProtocol → Type}
+    (R : Interactive.Reduction ambient (schedule).toProtocol StmtIn WitIn StmtOut ProverOut)
+    (inputRelation : PromiseRelation StmtIn)
+    (witness : ∀ stmt, inputRelation.Witness stmt → WitIn stmt)
+    (ambImpl : QueryImpl ambient ProbComp)
+    (viewSimulator : HonestVerifierSimulator StmtIn (schedule).toProtocol) (hvzkError : ℝ≥0)
+    (hvzk : R.hvzkWith (StatefulOracle.ofStateless ambImpl) inputRelation witness viewSimulator
+      (fun _ => (hvzkError : ℝ≥0∞)))
+    [SampleableType U] (bias : Codec.PositionBias schedule codec)
+    (hsampler : ProgrammedHonestSponge.SamplesUniformPreimages codec sampler)
+    (hrounds : NondegenerateRounds schedule codec)
+    (hPositive : ∀ node, 0 < codec.challengeSize node)
+    (sizes : (schedule).Sizes) (hsizes : Codec.HasSizes schedule codec sizes)
+    (Q : Nat) (μ : ℝ≥0)
+    (hμ : FirstMessageProbabilityBound R inputRelation witness ambImpl μ) :
+    NARG.zeroKnowledgeWith
+      (Reduction.duplexSpongeFiatShamir schedule R codec 0 (liftM (uniformSalt (U := U) 0)))
+      (idealWorldWith (StmtIn := StmtIn) (U := U) (StatefulOracle.ofStateless ambImpl))
+      inputRelation witness
+      (fun q => publicPermutationQuery (ambient := ambient) (StmtIn := StmtIn) (U := U) q = true)
+      Q (zkSimulator (schedule).toProtocol codec sampler (uniformSalt 0)
+        (StatefulOracle.ofStateless ambImpl) viewSimulator)
+      (ENNReal.ofReal (firstMessageZeroKnowledgeError U Q (honestBudget U schedule sizes)
+        μ hvzkError bias.total)) := by
+  intro Output adv hbound
+  apply ENNReal.ofReal_le_ofReal
+  have hzero : rateBlocks U 0 = 0 := by
+    unfold rateBlocks
+    have hrate := SpongeSize.R_pos U
+    exact Nat.div_eq_of_lt (by omega)
+  have hfirst := FirstHybridBound.zkRealExp_tv_programmedHonestGame_le_entropy
+    tail codec hrounds hPositive R witness adv ambImpl Q (honestBudget U schedule sizes) μ
+    hbound.1 (fun stmt wit => by
+      simpa only [hzero, zero_add] using
+        HonestBudget.runProverFromStartTagged_bound schedule codec sizes hsizes
+          (liftM (uniformSalt (U := U) 0)) stmt (R.prover stmt wit)) hμ
+  have hsecond := SecondHybrid.programmedHonestGame_tv_zkSimExp_le schedule codec sampler
+    R witness adv ambImpl viewSimulator hvzkError hvzk bias hsampler hrounds
+  have h := (discreteTVDist.triangle _ _ _).trans (add_le_add hfirst hsecond)
+  simpa only [firstMessageZeroKnowledgeError, add_assoc] using h
+
+end FirstMessage
+
+/-- The smaller of the first-block and full-salt adaptive zero-knowledge bounds.
+Here `H` includes the permutation calls for absorbing the salt. -/
+noncomputable def fullSaltZeroKnowledgeError (U : Type) [SpongeSize U] [Fintype U]
+    (δ Q H : Nat) (hvzkError bias : ℝ≥0) : ℝ :=
+  min (zeroKnowledgeError U δ Q H hvzkError bias)
+    (min 1 ((Q : ℝ) / (Fintype.card U : ℝ) ^ δ + ((Q + H : ℕ) : ℝ) ^ 2 /
+      (Fintype.card U : ℝ) ^ (SpongeSize.C U)) + hvzkError + bias)
+
+/-- Adaptive zero knowledge with the full-salt bound. On a collision-free chooser trace,
+each old permutation input that can be replayed at the first programmed squeeze determines
+at most one salt. The resulting bound can improve the first-block estimate when the salt
+spans multiple rate blocks. -/
+theorem Reduction.duplexSpongeFiatShamir_zeroKnowledgeWith_fullSalt
+    {δ : Nat} (schedule : StaticProtocol)
+    (codec : Codec schedule.toProtocol U) (sampler : ChallengeSampler schedule.toProtocol codec)
+    [∀ c, SampleableType (challengeSpec plainRoles schedule.toProtocol c)]
+    {WitIn : StmtIn → Type} {StmtOut : Path schedule.toProtocol → Type}
+    {ProverOut : Transcript plainRoles schedule.toProtocol → Type}
+    (R : Interactive.Reduction ambient schedule.toProtocol StmtIn WitIn StmtOut ProverOut)
+    (inputRelation : PromiseRelation StmtIn)
+    (witness : ∀ stmt, inputRelation.Witness stmt → WitIn stmt)
+    (ambImpl : QueryImpl ambient ProbComp)
+    (viewSimulator : HonestVerifierSimulator StmtIn schedule.toProtocol) (hvzkError : ℝ≥0)
+    (hvzk : R.hvzkWith (StatefulOracle.ofStateless ambImpl) inputRelation witness viewSimulator
+      (fun _ => (hvzkError : ℝ≥0∞)))
+    [SampleableType U] (bias : Codec.PositionBias schedule codec)
+    (hsampler : ProgrammedHonestSponge.SamplesUniformPreimages codec sampler)
+    (hrounds : NondegenerateRounds schedule codec)
+    (sizes : schedule.Sizes) (hsizes : Codec.HasSizes schedule codec sizes) (Q : Nat) :
+    NARG.zeroKnowledgeWith
+      (Reduction.duplexSpongeFiatShamir schedule R codec δ (liftM (uniformSalt (U := U) δ)))
+      (idealWorldWith (StmtIn := StmtIn) (U := U) (StatefulOracle.ofStateless ambImpl))
+      inputRelation witness
+      (fun q => publicPermutationQuery (ambient := ambient) (StmtIn := StmtIn) (U := U) q = true)
+      Q (zkSimulator schedule.toProtocol codec sampler (uniformSalt δ)
+        (StatefulOracle.ofStateless ambImpl) viewSimulator)
+      (ENNReal.ofReal (fullSaltZeroKnowledgeError U δ Q
+        (rateBlocks U δ + honestBudget U schedule sizes) hvzkError bias.total)) := by
+  intro Output adv hbound
+  rw [fullSaltZeroKnowledgeError, ENNReal.ofReal_min]
+  refine le_min (Reduction.duplexSpongeFiatShamir_zeroKnowledgeWith schedule codec sampler
+    R inputRelation witness ambImpl viewSimulator hvzkError hvzk bias hsampler hrounds
+    sizes hsizes Q Output adv hbound) ?_
+  apply ENNReal.ofReal_le_ofReal
+  have hfirst := FullSaltBound.zkRealExp_tv_programmedHonestGame_le_fullSalt
+    schedule codec R witness adv (StatefulOracle.ofStateless ambImpl)
+    Q (rateBlocks U δ + honestBudget U schedule sizes) hbound.1
+    (fun stmt wit => HonestBudget.runProverFromStartTagged_bound schedule codec sizes hsizes
+      (liftM (uniformSalt (U := U) δ)) stmt (R.prover stmt wit))
+  have hsecond := SecondHybrid.programmedHonestGame_tv_zkSimExp_le schedule codec sampler
+    R witness adv ambImpl viewSimulator hvzkError hvzk bias hsampler hrounds
+  have h := (discreteTVDist.triangle _ _ _).trans (add_le_add hfirst hsecond)
+  simpa only [add_assoc] using h
 
 end Interactive.DuplexSponge
