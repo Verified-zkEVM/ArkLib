@@ -51,6 +51,7 @@ for scripts of oracle protocols (`OracleProtocol`). One script type covers both 
 * `VerifierCheck`: a named Boolean check.
 * `VerifierComp`: verifier programs with queries and named checks, and their interpreters
   `VerifierComp.eval`, `VerifierComp.run` and `VerifierComp.value`.
+* `VerifierComp.ofFn`: verifier computations indexed by `Fin n`, with their results as a function.
 * `VerifierComp.sumFin`: a verifier sum over `Fin d`.
 * `Choreo.Mode`: the protocol mode, with its move polynomial `Mode.Poly`, roles `Mode.roles` and
   protocol type `Mode.Tree`.
@@ -61,6 +62,10 @@ for scripts of oracle protocols (`OracleProtocol`). One script type covers both 
   `eval`.
 * `VerifierComp.eval_bind`, `VerifierComp.eval_mapBundle`: `eval` commutes with `bind` and with a
   change of scope.
+* `VerifierComp.eval_ofFn`: the checks and the results of verifier computations indexed by
+  `Fin n`.
+* `VerifierComp.eval_ofFn_of_checks_eq_nil`: verifier computations indexed by `Fin n` that make no
+  checks make no checks together.
 * `VerifierComp.eval_sumFin`: the checks and the value of a verifier sum.
 * `VerifierComp.eval_sumFin_of_checks_eq_nil`: a verifier sum whose summands make no checks makes
   no checks, and its value is the sum of the summands' values.
@@ -340,6 +345,47 @@ that `h` selects. -/
 /-- `VerifierComp.check name ok` makes the single check `⟨name, ok⟩` and returns `()`. -/
 @[simp] theorem eval_check {c : OracleScope} (d : c.bundle.Data) (name : String) (ok : Bool) :
     (VerifierComp.check name ok : VerifierComp c Unit).eval d = ([⟨name, ok⟩], ()) := rfl
+
+/-- **Verifier computations indexed by `Fin n`.** `ofFn n f` runs `f 0, …, f (n - 1)` in this
+order and returns their results as a function on `Fin n`. The result type `β i` of `f i` may depend
+on `i`: for the queries `fun i => query h (q i)` it is the answer type `o.Resp (q i)`.
+
+The pure interpreter `eval` collects the checks of `f 0, …, f (n - 1)` in this order
+(`eval_ofFn`). The oracle interpreter `run` rejects at the first failed check and makes no query
+after it. -/
+def ofFn {c : OracleScope} : (n : ℕ) → {β : Fin n → Type} →
+    ((i : Fin n) → VerifierComp c (β i)) → VerifierComp c ((i : Fin n) → β i)
+  | 0, _, _ => pure fun i => i.elim0
+  | n + 1, _, f => do
+    let a ← f 0
+    let as ← ofFn n fun i => f i.succ
+    pure (Fin.cons a as)
+
+/-- **Evaluating verifier computations indexed by `Fin n`.** Under `eval`, `ofFn n f` returns the
+checks of `f 0, …, f (n - 1)` concatenated in that order, and the function of their results. -/
+@[simp] theorem eval_ofFn {c : OracleScope} (d : c.bundle.Data) : (n : ℕ) → {β : Fin n → Type} →
+    (f : (i : Fin n) → VerifierComp c (β i)) →
+    (ofFn n f).eval d = ((List.finRange n).flatMap fun i => ((f i).eval d).1,
+      fun i => ((f i).eval d).2)
+  | 0, _, _ => by
+    simp only [ofFn, List.finRange_zero, List.flatMap_nil]
+    exact Prod.ext rfl (funext fun i => i.elim0)
+  | n + 1, _, f => by
+    simp only [ofFn, eval_monadBind, eval_ofFn d n]
+    refine Prod.ext ?_ ?_
+    · simp [List.finRange_succ, List.flatMap_cons, List.flatMap_map]
+    · funext i
+      exact Fin.cases rfl (fun _ => rfl) i
+
+/-- Verifier computations indexed by `Fin n` that make no checks make no checks together, and
+return the function of their results. Queries make no checks, so this applies to
+`ofFn n fun i => query h (q i)`. -/
+theorem eval_ofFn_of_checks_eq_nil {c : OracleScope} (d : c.bundle.Data) (n : ℕ)
+    {β : Fin n → Type} (f : (i : Fin n) → VerifierComp c (β i))
+    (hcs : ∀ i, ((f i).eval d).1 = []) :
+    (ofFn n f).eval d = ([], fun i => ((f i).eval d).2) := by
+  rw [eval_ofFn]
+  exact Prod.ext (List.flatMap_eq_nil_iff.mpr fun i _ => hcs i) rfl
 
 /-- **A verifier sum over `Fin d`.** Folds over the indices `0, …, d - 1` in ascending order,
 sequencing the summands `f 0, …, f (d - 1)` and adding their results to a running total that
