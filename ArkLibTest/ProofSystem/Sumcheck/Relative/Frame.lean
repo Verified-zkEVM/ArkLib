@@ -28,27 +28,32 @@ and `framed_soundness` derives soundness with error `(1 + (2 + 0)) • (1 / 7)` 
 appended protocol.
 
 The runs use `ZMod 7`, `f = 1 + 2x₀ + 3x₁ + x₀x₁` with `∑ f = 1` over `{0, 1}²`, the witness
-`g = 2 + x₀x₁`, `τ = 4` and the round challenges `3` and `5`. The honest prover makes the verifier
-accept the true claim `1` and reject the false claim `2`. The final stage rejects a wrong opening
-and a wrong final claim. A query to the committed oracle after the two rounds makes one query, the
-same one, to the committed oracle before them, and a query to the final summand oracle makes one
-query to `f`, at `(3, 5)`.
+`g = 2 + x₀x₁`, `τ = 4` or `τ = 2`, and the round challenges `3` and `5`. The honest prover makes
+the verifier accept the true claim `1` and reject the false claim `2`. Its final message is
+`g(4, 4) = 4` with `τ = 4` and `g(2, 2) = 6` with `τ = 2`. The two values of `τ` test both uses of
+the `τ` that the rounds carry: the final prover reads it, and so does the final verifier, which
+accepts `6` and rejects `4` with `τ = 2`. The final stage also rejects a wrong opening and a wrong
+final claim. A query to the committed oracle after the two rounds makes one query, the same one, to
+the committed oracle before them, and a query to the final summand oracle makes one query to `f`,
+at `(3, 5)`.
 
 ## Implementation notes
 
-* **The summand.** Spartan's summand `eq(τ, ·) · G` reads `τ`. A summand that is a product needs
-  `partialEvalFirst` of a product and a degree bound for products in CompPoly, which are missing.
-  These tests use plain Sum-check, whose summand ignores `τ`. The frame works the same way for
-  every summand `S`.
+* **The summand.** Spartan's summand `eq(τ, ·) · G` reads `τ`. These tests use plain Sum-check,
+  whose summand ignores `τ`, to test the frame alone. The frame works the same way for every
+  summand `S`. A product summand needs `partialEvalFirst` of a product, which follows from
+  `bind₁_mul`, and a degree bound for products, which follows from `degreeOf_equiv`,
+  `CPoly.map_mul` and Mathlib's `MvPolynomial.degreeOf_mul_le`. Neither waits on a new CompPoly
+  result.
 * **Completeness needs an invariant.** The final stage opens the committed oracle at a value that
   the prover computes from its witness, which is complete only if the carried oracle is the
   witness. The invariant `committed` records this, and `Sf.provers D committed 2` keeps it through
   the rounds because fixing a variable leaves the carried oracle alone (`IsFixInvariant`).
-* **Soundness comes from the summand oracle.** The input language is the Sum-check claim about `f`.
-  The final stage is sound for `Sf.language D 0` because its `"final"` check reads the summand
-  oracle of the claim. The `"opening"` check plays no part in this soundness statement: the
-  languages say nothing about the committed oracle, and a check through it alone would not be
-  sound for them.
+* **Soundness comes from the summand claim.** The input language is the Sum-check claim about `f`.
+  The final stage is sound for `Sf.language D 0` because its `"final"` check compares the summand
+  oracle with the final claim: a false final claim fails it. The `"opening"` check reads only the
+  committed oracle and `τ`, which the framed language ignores. A false claim does not make it
+  fail, and it adds nothing to this soundness statement.
 -/
 
 namespace Sumcheck.RelativeFrameTest
@@ -408,34 +413,61 @@ def coins : QueryImpl unifSpec Id where
   toFun n := pure ⟨0, Nat.zero_lt_succ n⟩
 
 /-- Run the honest provers of the whole protocol against its verifier on the claim `t` about `f`
-with the witness `g`, with `τ = 4` and the round challenges `3` and `5`. -/
-def runFramed (t : F) :=
-  simulateQ (coins + framedChallenges 4 3 5)
+with the witness `g`, with the challenge `τ` and the round challenges `3` and `5`. -/
+def runFramed (τ t : F) :=
+  simulateQ (coins + framedChallenges τ 3 5)
     ((framedProvers.reduction framedProtocol.compatibility).runOutcome (t, ()) f g)
 
--- The verifier accepts the true claim `1`.
+/-- The message `v` of the final stage in a transcript of the whole protocol. The transcript is
+split after the commit stage and again after the Sum-check rounds, and `v` is the one message of
+the final stage. -/
+def finalMessage (tr : OracleTranscript framedProtocol.chain.protocol) : F :=
+  let afterCommit := (Generic.Transcript.split commitStage.chain.protocol
+    (fun _ => ((Sf.chain D 2).append finalStage).chain.protocol) tr).2
+  (Generic.Transcript.split (Sf.chain D 2).chain.protocol (fun _ => finalStage.chain.protocol)
+    afterCommit).2.1
+
+-- With `τ = 4`, the verifier accepts the true claim `1`, and the final prover sends
+-- `g(4, 4) = 18 = 4`.
 /-- info: true -/
 #guard_msgs in
-#eval (runFramed 1).2.2.isSome
+#eval
+  let run := runFramed 4 1
+  run.2.2.isSome && finalMessage run.1 == 4
+
+-- With `τ = 2`, the verifier accepts the true claim `1`, and the final prover sends
+-- `g(2, 2) = 6`. The final message depends on the `τ` drawn in the commit stage.
+/-- info: true -/
+#guard_msgs in
+#eval
+  let run := runFramed 2 1
+  run.2.2.isSome && finalMessage run.1 == 6
 
 -- The verifier rejects the false claim `2`: the first round's check fails.
 /-- info: true -/
 #guard_msgs in
-#eval (runFramed 2).2.2.isNone
+#eval (runFramed 4 2).2.2.isNone
 
 /-- The final summand oracle of the honest run, `f(3, 5) = 2` as a constant polynomial. -/
 def fFinal : Input F 1 0 := (fixFirstVar (5 : F)).f ((fixFirstVar (3 : F)).f f)
 
-/-- The decision of the final stage's verifier on the final claim `t`, with `τ = 4`, the final
-summand oracle `fFinal` and the committed oracle `g`, when the prover sends `v`. -/
-def finalDecision (t v : F) : Option (Unit × OracleBundle.empty.Data) :=
-  finalStage.verifier.decisionOn ((t, ((), 4)), (fFinal, g)) ⟨v, ⟨⟩⟩
+/-- The decision of the final stage's verifier on the final claim `t` with the challenge `τ`, the
+final summand oracle `fFinal` and the committed oracle `g`, when the prover sends `v`. -/
+def finalDecision (τ t v : F) : Option (Unit × OracleBundle.empty.Data) :=
+  finalStage.verifier.decisionOn ((t, ((), τ)), (fFinal, g)) ⟨v, ⟨⟩⟩
 
--- The final stage accepts the honest final claim `2` with the opening `g(4, 4) = 4`. It rejects the
--- opening `5` and the final claim `3`.
+-- With `τ = 4`, the final stage accepts the honest final claim `2` with the opening `g(4, 4) = 4`.
+-- It rejects the opening `5` and the final claim `3`.
 /-- info: true -/
 #guard_msgs in
-#eval (finalDecision 2 4).isSome && (finalDecision 2 5).isNone && (finalDecision 3 4).isNone
+#eval
+  (finalDecision 4 2 4).isSome && (finalDecision 4 2 5).isNone && (finalDecision 4 3 4).isNone
+
+-- With `τ = 2`, the final stage queries the committed oracle at `(2, 2)`. It accepts the opening
+-- `g(2, 2) = 6` and rejects the opening `4`, which is correct only at `τ = 4`.
+/-- info: true -/
+#guard_msgs in
+#eval (finalDecision 2 2 6).isSome && (finalDecision 2 2 4).isNone
 
 /-- The honest transcript of the two Sum-check rounds over `Sf` on `f`, with challenges `3` and
 `5`. The round messages are those of plain Sum-check, since the summand of `Sf` reads only `f`. -/

@@ -274,9 +274,9 @@ clause, and malformed scripts, also when another macro writes the script.
    ([D14](D14-sumcheck-summands.md) section 2). The test
    `ArkLibTest/ProofSystem/Sumcheck/Relative/Frame.lean` writes the stages before and after the
    rounds as two scripts, and passes `τ` and a committed oracle from the first to the second
-   through a framed chain. The line still needs a way to cut
-   one script into the stage before the call, the Sum-check chain and the stage after it, with
-   the frame chosen from the names that the later lines use. It needs its own design.
+   through a framed chain. The line still needs a way to cut one script into the stage before
+   the call, the Sum-check chain and the stage after it, with the frame chosen from the names that
+   the later lines use. It needs its own design.
 2. **An independent printer.** A command `#show_protocol s` would walk the elaborated `Choreo` term
    and print it as lines, and tests would check that printing the elaboration of a script gives back
    the script. Since the printer and the macro are separate code, a bug in the macro would pass

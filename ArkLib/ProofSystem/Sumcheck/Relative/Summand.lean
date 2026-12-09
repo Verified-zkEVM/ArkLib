@@ -49,6 +49,7 @@ soundness with error `k * deg / |R|` over `k` rounds.
 * `Sumcheck.Relative.Summand.relation`, `Sumcheck.Relative.Summand.IsFixInvariant`: the true claims
   together with a prover state that satisfies an invariant, and the condition that fixing a variable
   keeps the invariant. The completeness theorems of `round` and `chain` go between these relations.
+  A caller with no private prover state uses the invariant `⊤` (`IsFixInvariant.top`).
 
 ## Main results
 
@@ -56,6 +57,8 @@ soundness with error `k * deg / |R|` over `k` rounds.
   its part about `S` holds.
 * `Sumcheck.Relative.Summand.frame_fixOracle_impl_inr`: a round answers a query to the extra
   oracles with the same query to the extra oracles before the round.
+* `Sumcheck.Relative.Summand.IsFixInvariant.top`: fixing a variable keeps the trivial invariant
+  `⊤`, the invariant of a caller with no private prover state.
 * `Sumcheck.Relative.Summand.IsFixInvariant.frame`: an invariant of `S` together with a condition
   on the extra data and the prover state is an invariant of `S.frame P B`.
 
@@ -230,10 +233,10 @@ theorem frame_fixOracle_impl_inl {k : ℕ} (r : R) (q : (S.Oracle k).Query) :
 /-- **The true claims about `S` with `k` variables left, together with a prover state that
 satisfies `inv`**: the pairs `(((t, x), o), w)` with `((t, x), o) ∈ S.language D k` and
 `inv k x o w`. The invariant `inv` relates the statement `x`, the oracle data `o` and the prover's
-private state `w : W`; it does not read the target. With `W := Unit` and the invariant `True`, the
-relation holds exactly for the true claims. The completeness theorems of `round` and `chain` go
-from `S.relation D inv (k + 1)` to `S.relation D inv k` when fixing a variable keeps `inv`
-(`IsFixInvariant`). -/
+private state `w : W`; it does not read the target. With `W := Unit` and the invariant `⊤`, which
+holds everywhere, the relation holds exactly for the true claims. The completeness theorems of
+`round` and `chain` go from `S.relation D inv (k + 1)` to `S.relation D inv k` when fixing a
+variable keeps `inv` (`IsFixInvariant`). -/
 def relation {W : Type} (inv : (k : ℕ) → S.Stmt k → (S.Oracle k).Data → W → Prop) (k : ℕ) :
     Set (((R × S.Stmt k) × (S.Oracle k).Data) × W) :=
   {q | q.1 ∈ S.language D k ∧ inv k q.1.1.2 q.1.2 q.2}
@@ -246,6 +249,14 @@ def IsFixInvariant {W : Type} (inv : (k : ℕ) → S.Stmt k → (S.Oracle k).Dat
     Prop :=
   ∀ {k : ℕ} (r : R) (x : S.Stmt (k + 1)) (o : (S.Oracle (k + 1)).Data) (w : W),
     inv (k + 1) x o w → inv k (S.fixStmt r x) ((S.fixOracle r).f o) w
+
+/-- **The trivial invariant is kept.** Fixing a variable keeps the invariant `⊤`, which holds for
+every statement, oracle data and prover state. A caller with no private prover state passes
+`W := Unit` and `inv := ⊤`: then `S.relation D ⊤ k` holds exactly for the true claims, and this
+lemma is the `IsFixInvariant` hypothesis of the completeness theorems. -/
+theorem IsFixInvariant.top {S : Summand R deg} {W : Type} :
+    S.IsFixInvariant (⊤ : (k : ℕ) → S.Stmt k → (S.Oracle k).Data → W → Prop) :=
+  fun _ _ _ _ _ => trivial
 
 /-- **Invariants of a framed summand.** If fixing a variable keeps the invariant `inv` of `S`, it
 keeps the invariant of `S.frame P B` that asks `inv` of the parts about `S` and a condition `φ` of

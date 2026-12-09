@@ -21,14 +21,18 @@ final claim `((t, x), o)` holds when the constant summand `S.poly x o` is `t`
 (`mem_language_zero`). A downstream verifier can check it when it can compute that constant from
 queries to the final oracles, as for `oracleSummand` with one query.
 
-The honest provers carry a private state of any type `W` through the rounds unchanged
-(`provers`). Completeness holds for every invariant `inv` of the statement, the oracle data and the
-prover state that fixing a variable keeps, from `S.relation D inv k` to `S.relation D inv 0`. A
-protocol that runs the chain between its own stages uses this to bring its witness, and facts that
-relate the witness to the oracles, to the stage after the chain.
+The honest provers `S.provers D inv k` carry a private state of any type `W` through the rounds
+unchanged. The invariant `inv` of the statement, the oracle data and the prover state appears only
+in their relations. `provers_complete` and `chain_completeness` take a proof
+`hinv : S.IsFixInvariant inv` that fixing a variable keeps `inv`, and go from `S.relation D inv k`
+to `S.relation D inv 0`. A protocol that runs the chain between its own stages uses this to bring
+its witness, and facts that relate the witness to the oracles, to the stage after the chain. A
+caller with no prover state uses `inv := ⊤` and `IsFixInvariant.top`.
 
 Security follows from the one-round theorems by composition.
-`StageChain.Provers.completeness` composes `round_completeness`, and
+`StageChain.Provers.iterateDown_complete` composes `round_completeness` into the certificate
+`provers_complete`, which `StageChain.Provers.completeness` turns into `chain_completeness` and
+which `StageChain.Provers.complete_append` takes when the chain is appended to other stages.
 `StageChain.RbrSoundnessStages.composed` composes `round_rbrSoundness`. Since every path of the
 chain meets `k` challenges, `OracleVerifier.soundness_of_rbrSoundness_uniform` turns the bound
 `deg / |R|` at each challenge into soundness with error `k * deg / |R|`. Every bound holds for
@@ -43,8 +47,8 @@ every summand.
 ## Main results
 
 * `Sumcheck.Relative.Summand.provers_complete`, `Sumcheck.Relative.Summand.chain_completeness`:
-  the chain is perfectly complete, for every type of prover state and every invariant that fixing a
-  variable keeps.
+  the chain is perfectly complete, for every type of prover state and every invariant `inv` with
+  `S.IsFixInvariant inv`.
 * `Sumcheck.Relative.Summand.chain_rbrSoundness`, `Sumcheck.Relative.Summand.rbrStages_error_le`:
   the chain is round-by-round sound with error at most `deg / |R|` at every challenge.
 * `Sumcheck.Relative.Summand.chain_soundness`: the chain is sound with error `k * deg / |R|`.
@@ -97,8 +101,8 @@ def roundSegment (k : ℕ)
     (c : StageChain.Composed (R × S.Stmt (k + 1)) (S.Oracle (k + 1)) (R × S.Stmt 0)
       (S.Oracle 0)) × c.Free :=
   StageChain.Composed.consFreeSeg (roundProtocol R deg)
-    (Choreo.oracleVerifier (S.round D k Unit)) (draw R deg)
-    (Choreo.oracleAccepts (S.round D k Unit)) (S.roundOutputMap k)
+    (Choreo.oracleVerifier (S.round D k)) (draw R deg)
+    (Choreo.oracleAccepts (S.round D k)) (S.roundOutputMap k)
     (S.outputMap_round D k) t ht
 
 /-- **The `k`-round relative Sum-check over the summand `S`**, from claims with `k` variables left
@@ -176,7 +180,7 @@ noncomputable def rbrStages (k : ℕ) :
     StageChain.RbrSoundnessStages (S.language D 0) (S.chain D k).chain (S.language D k) :=
   StageChain.RbrSoundnessStages.iterateDown (c := fun k => (S.chain D k).chain)
     (L := S.language D)
-    (fun k T => .cons _ (Choreo.oracleAccepts (S.round D k Unit)) _ (S.round_rbrSoundness D k)
+    (fun k T => .cons _ (Choreo.oracleAccepts (S.round D k)) _ (S.round_rbrSoundness D k)
       fun _ => T) .nil k
 
 /-- **Round-by-round soundness of the chain**, with error `(S.rbrStages D k).error`, which is at
