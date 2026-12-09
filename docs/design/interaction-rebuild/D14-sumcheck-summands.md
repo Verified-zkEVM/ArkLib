@@ -5,9 +5,9 @@
 chain over a summand, and their security theorems). The prover state and the frame of section 2
 (`Summand.relation`, `Summand.frame`) are on the branch `feat/summand-frame`, which builds on the
 chain append of #1736. The `eq`-weighted and product summands of section 6, items 1 and 5
-(`Summand.eqWeighted`, `Summand.mul`), are on the branch `feat/summand-combinators`, which builds on
-`feat/summand-frame` (#1738). The zero-check reduction of section 6, item 1
-(`Summand.zeroCheckChain`), is on the branch `feat/zero-check` (#1742), which builds on
+(`Summand.eqWeighted`, `Summand.mul`), are on the branch `feat/summand-combinators` (#1742), which
+builds on `feat/summand-frame` (#1738). The zero-check reduction of section 6, item 1
+(`Summand.zeroCheckChain`), is on the branch `feat/zero-check`, which builds on
 `feat/summand-combinators`.
 **Scope:** Replaces `ArkLib/ProofSystem/Sumcheck/Relative.lean` (#1719, [D13](D13-choreo.md)
 section 6) with the folder `ArkLib/ProofSystem/Sumcheck/Relative/`:
@@ -570,9 +570,11 @@ intended work.
    (`ArkLibTest/ProofSystem/Sumcheck/Relative/Combinators.lean`) run the chain over
    `(oracleSummand F 1).eqWeighted` with `D = ![0, 1]`.
    The weighted summand does not draw `τ`. The zero-check reduction (`ZeroCheck.lean`) draws it
-   before Sum-check starts. The reduction proves that `G` vanishes on the cube `{0, 1}^k`: its
-   input language `Summand.zeroCheckLanguage` holds the claims `(g, o)` such that `G.poly g o` is
-   zero at `![0, 1] ∘ y` for every `y : Fin k → Fin 2`. In its one round,
+   before Sum-check starts. The reduction turns the claim that `G` vanishes on the cube
+   `{0, 1}^k` into a claim about a weighted evaluation, and leaves the final check to the
+   consumer, as `Summand.chain` does. Its input language `Summand.zeroCheckLanguage` holds the
+   claims `(g, o)` such that `G.poly g o` is zero at `![0, 1] ∘ y` for every
+   `y : Fin k → Fin 2`. In its one round,
    `Summand.zeroCheckRound`, the verifier sends a uniform `τ : Fin k → R` (`zeroCheckDraw`), and
    the round outputs the claim `((0, (g, 1, τ)), o)` about `G.eqWeighted`, which states
    `∑_{y} eq(τ, y) · G(y) = 0`. The oracles pass through unchanged, the round makes no query and
@@ -604,8 +606,8 @@ intended work.
    the cube, reject `x₀ x₁` for a point `τ` that is not a root, and accept `x₀ x₁` at a root,
    where the bad event occurs.
 
-   The rest of this item is intended, not existing. The zero-check reduction needs a grid whose
-   entries are exactly `0` and `1`, and the code uses `D = ![0, 1]`. On another domain the
+   The zero-check reduction needs a grid whose entries are exactly `0` and `1`, and the code uses
+   `D = ![0, 1]`. The rest of this item is intended, not existing. On another domain the
    Boolean weight fails: with one variable, `R = 𝔽₃` and `D = [0, 1, 2]`, the sum of
    `τ y + (1 − τ)(1 − y)` over `D` is `0` for every `τ`. There the weight is a product of the
    Lagrange basis polynomials of `D`, with degree `d − 1` in each variable. This construction

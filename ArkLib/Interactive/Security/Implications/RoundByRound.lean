@@ -37,6 +37,10 @@ Each such challenge has probability at most its error.
   count on a protocol that appends the same suffix on every path of each stage, as chains built
   by uniform-suffix builders such as `StageChain.Composed.consFreeSeg` do, by the sum of the stage
   counts. This supplies the `k` of the `_uniform` forms for such a chain.
+* `sum_challengeNodesOn_combineDraw` splits the errors that `combineDraw` assigns along a path
+  through an appended protocol into the errors of its two parts. With
+  `OracleVerifier.soundness_of_rbrSoundness`, it bounds the soundness error of a chain whose
+  stages have different errors by the sum of a bound for each stage.
 * For plain verifiers, the `soundnessWith_of_rbrSoundness` and `soundnessUsing_of_rbrSoundness`
   forms give the bound under interpretations that preserve the prescribed challenge
   distributions. An oracle verifier queries no oracle besides its input and message oracles, so
@@ -379,6 +383,34 @@ theorem card_challengeNodesOn_append :
     · rw [card_challengeNodesOn_receiver (next := next) h, add_right_comm, ← ih]
       exact card_challengeNodesOn_receiver (next := fun b => (next b).append fun path' =>
         protocol₂ ⟨b, path'⟩) h b path
+
+/-- **Errors along an appended protocol.** The errors that `combineDraw` combines, summed along a
+path of `p₁.append p₂`, are the errors of `ε₁` along the first part of the path (`Path.split`) plus
+the errors of `ε₂` along the second part. With `OracleVerifier.soundness_of_rbrSoundness`, this
+bounds the soundness error of a chain whose stages have different errors by the sum of a bound
+for each stage. -/
+theorem sum_challengeNodesOn_combineDraw :
+    (p₁ : FreeM P Unit) → (p₂ : Path p₁ → FreeM P Unit) →
+    (ε₁ : ChallengeNode roles p₁ → ℝ≥0∞) →
+    (ε₂ : (path : Path p₁) → ChallengeNode roles (p₂ path) → ℝ≥0∞) →
+    (path : Path (p₁.append p₂)) →
+    ∑ c ∈ challengeNodesOn roles (p₁.append p₂) path,
+        combineDraw (m := fun _ => ℝ≥0∞) roles p₁ p₂ ε₁ ε₂ c =
+      ∑ c ∈ challengeNodesOn roles p₁ (Path.split p₁ p₂ path).1, ε₁ c +
+        ∑ c ∈ challengeNodesOn roles (p₂ (Path.split p₁ p₂ path).1)
+          (Path.split p₁ p₂ path).2, ε₂ _ c
+  | .pure _, _, _, _, _ => (zero_add _).symm
+  | .liftBind a next, p₂, ε₁, ε₂, ⟨b, path⟩ => by
+    have ih := sum_challengeNodesOn_combineDraw (next b) (fun path' => p₂ ⟨b, path'⟩)
+      (fun c => ε₁ ⟨.inr ⟨b, c.val⟩, c.property⟩) (fun path' => ε₂ ⟨b, path'⟩) path
+    dsimp only [Path.split]
+    rcases h : owner roles a
+    · rw [sum_challengeNodesOn_sender (next := next) h, ← ih]
+      exact sum_challengeNodesOn_sender (next := fun b => (next b).append fun path' =>
+        p₂ ⟨b, path'⟩) h _ b path
+    · rw [sum_challengeNodesOn_receiver (next := next) h, add_assoc, ← ih]
+      exact sum_challengeNodesOn_receiver (next := fun b => (next b).append fun path' =>
+        p₂ ⟨b, path'⟩) h _ b path
 
 /-- **Challenges along a count-down iteration.** Let `protocol k` be a protocol with `k` stages
 left, in which `protocol (k + 1)` runs the stage protocol `stage k` and then `protocol k` on

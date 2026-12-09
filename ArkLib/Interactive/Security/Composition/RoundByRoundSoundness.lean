@@ -66,9 +66,6 @@ stage's input language `midInLang` may depend on the first transcript. In oracle
 * `StageChain.RbrSoundnessStages.rbrSoundness`,
   `StageChain.RbrKnowledgeStages.rbrKnowledgeSoundness`: multi-stage composition theorems for
   `StageChain.Composed`, `StageChain.Composed.iterate`, and `StageChain.Composed.ofFinThen`.
-* `sum_challengeNodesOn_combineDraw`: the errors along a path of an appended protocol are the
-  errors of the first part along its part of the path plus those of the second part along the
-  rest.
 * `StageChain.RbrSoundnessStages.error_le`, `StageChain.RbrSoundnessStages.iterateDown_errorsLE`:
   the chain's error at each challenge is the error of the stage that draws it, so a bound on
   every stage's error bounds the chain's, also for count-down chains.
@@ -794,42 +791,6 @@ theorem OracleVerifier.rbrKnowledgeSoundnessOfNodes_append
     exact ⟨acc₁.claim stmt tr₁, hy, glue stmt tr₁ v hv⟩
 
 end OracleVerifierComposition
-
-/-! ### Errors along an appended protocol -/
-
-section Errors
-
-variable {roles}
-
-/-- **Errors along an appended protocol.** The errors that `combineDraw` combines, summed along a
-path of `p₁.append p₂`, are the errors of `ε₁` along the first part of the path (`Path.split`) plus
-the errors of `ε₂` along the second part. With `OracleVerifier.soundness_of_rbrSoundness`, this
-bounds the soundness error of a chain whose stages have different errors by the sum of a bound
-for each stage. -/
-theorem sum_challengeNodesOn_combineDraw :
-    (p₁ : FreeM P Unit) → (p₂ : Path p₁ → FreeM P Unit) →
-    (ε₁ : ChallengeNode roles p₁ → ℝ≥0∞) →
-    (ε₂ : (path : Path p₁) → ChallengeNode roles (p₂ path) → ℝ≥0∞) →
-    (path : Path (p₁.append p₂)) →
-    ∑ c ∈ challengeNodesOn roles (p₁.append p₂) path,
-        combineDraw (m := fun _ => ℝ≥0∞) roles p₁ p₂ ε₁ ε₂ c =
-      ∑ c ∈ challengeNodesOn roles p₁ (Path.split p₁ p₂ path).1, ε₁ c +
-        ∑ c ∈ challengeNodesOn roles (p₂ (Path.split p₁ p₂ path).1)
-          (Path.split p₁ p₂ path).2, ε₂ _ c
-  | .pure _, _, _, _, _ => (zero_add _).symm
-  | .liftBind a next, p₂, ε₁, ε₂, ⟨b, path⟩ => by
-    have ih := sum_challengeNodesOn_combineDraw (next b) (fun path' => p₂ ⟨b, path'⟩)
-      (fun c => ε₁ ⟨.inr ⟨b, c.val⟩, c.property⟩) (fun path' => ε₂ ⟨b, path'⟩) path
-    dsimp only [Path.split]
-    rcases h : owner roles a
-    · rw [sum_challengeNodesOn_sender (next := next) h, ← ih]
-      exact sum_challengeNodesOn_sender (next := fun b => (next b).append fun path' =>
-        p₂ ⟨b, path'⟩) h _ b path
-    · rw [sum_challengeNodesOn_receiver (next := next) h, add_assoc, ← ih]
-      exact sum_challengeNodesOn_receiver (next := fun b => (next b).append fun path' =>
-        p₂ ⟨b, path'⟩) h _ b path
-
-end Errors
 
 /-! ### `StageChain.Composed` RBR soundness and RBR knowledge soundness -/
 
