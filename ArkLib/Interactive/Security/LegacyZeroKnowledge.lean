@@ -15,9 +15,9 @@ public import ArkLib.OracleReduction.Security.ChallengePresampling
 # Honest-verifier views of embedded legacy protocols
 
 The ambient oracle uses a stateless handler in both executions. The legacy view samples the whole
-challenge tuple before running the prover. The tree draws each challenge at its node.
-Both executions give the same distribution for the public transcript, after encoding the legacy
-transcript on the tree.
+challenge tuple before running the prover. The tree draws each challenge at its node. After
+encoding the legacy transcript, both executions give the same transcript distribution. Running
+the embedded verifier's decision on that transcript adds its query log to the view.
 -/
 
 @[expose] public section
@@ -146,19 +146,29 @@ private theorem fresh_reindex {α : Type} (world : StatefulOracle unifSpec ambie
     apply EvalDistEq.bind _ (fun _ => .refl _)
     exact h.symm
 
-/-- Encode the public transcript of a legacy view at its own tree path. -/
-def encodeVerifierView (v : _root_.Reduction.IPVerifierView StmtIn pSpec) :
-    HonestVerifierView (protocol pSpec) :=
+/-- Encode a legacy transcript and reconstruct the embedded verifier's query log under `impl`.
+The verifier decides on the supplied statement, not the statement recorded in the view. -/
+def encodeVerifierView (impl : QueryImpl ambient ProbComp)
+    (R : _root_.Reduction ambient StmtIn W T U pSpec) (stmt : StmtIn)
+    (v : _root_.Reduction.IPVerifierView StmtIn pSpec) :
+    ProbComp (HonestVerifierView ambient (protocol pSpec)) := do
   let tr := (transcriptEquiv pSpec).symm v.2
-  ⟨Transcript.path tr, toPlainView _ tr⟩
+  let (_, log) ← simulateQ impl
+    ((embedReduction R).verifier.verify stmt tr).run.withQueryLog
+  pure ⟨tr.path, ⟨tr, rfl⟩, log⟩
 
-/-- Under the stateless ambient handler `impl`, the embedded reduction's honest-verifier view
-has the same distribution as the encoded legacy view. -/
-theorem honestVerifierView_embedReduction [∀ i, Fintype (pSpec.Challenge i)]
+/-- Running the embedded prover gives the encoded legacy transcript under the stateless
+handler. -/
+private theorem honestTranscript_embedReduction [∀ i, Fintype (pSpec.Challenge i)]
     [∀ i, Inhabited (pSpec.Challenge i)] (impl : QueryImpl ambient ProbComp)
     (R : _root_.Reduction ambient StmtIn W T U pSpec) (stmt : StmtIn) (wit : W) :
-    (embedReduction R).honestVerifierView (.ofStateless impl) stmt wit =ᵈ
-      encodeVerifierView <$> _root_.Reduction.honestVerifierView impl R.prover stmt wit := by
+    ((StatefulOracle.ofStateless impl).prod (.fresh _)).experiment
+      ((fun r => r.1) <$> Interaction.TwoParty.Lens.run (protocol pSpec)
+        ((embedProver R.prover stmt wit).withCoins.simulate QueryImpl.proverWithCoins)
+        (sampler plainRoles (protocol pSpec) QueryImpl.challengeWithCoins)) =ᵈ
+      (fun v : _root_.Reduction.IPVerifierView StmtIn pSpec =>
+        (transcriptEquiv pSpec).symm v.2) <$>
+          _root_.Reduction.honestVerifierView impl R.prover stmt wit := by
   let protocol' := protocol pSpec
   let p := embedProver R.prover stmt wit
   let world := StatefulOracle.ofStateless impl
@@ -168,18 +178,16 @@ theorem honestVerifierView_embedReduction [∀ i, Fintype (pSpec.Challenge i)]
     (p.simulate (QueryImpl.ofLift ambient (OracleComp spec)))
     (sampler plainRoles protocol' (QueryImpl.ofLift (challengeSpec plainRoles protocol')
       (OracleComp spec)))
-  let view (tr : Interactive.Transcript plainRoles protocol') :=
-    (⟨Transcript.path tr, toPlainView protocol' tr⟩ : HonestVerifierView protocol')
   have hl := liftComp_run_liftProver
     (QueryImpl.ofLift ambient (OracleComp spec))
     (QueryImpl.ofLift (challengeSpec plainRoles protocol') (OracleComp spec))
     (fun _ => rfl) (fun _ => rfl) p
   change (world.prod (.fresh (challengeSpec plainRoles protocol'))).experiment
-    ((fun r => view r.1) <$> Interaction.TwoParty.Lens.run protocol'
+    ((fun r => r.1) <$> Interaction.TwoParty.Lens.run protocol'
       (p.withCoins.simulate QueryImpl.proverWithCoins)
       (sampler plainRoles protocol' QueryImpl.challengeWithCoins)) =ᵈ _
   rw [← hl, ← liftComp_map]
-  change (world.prod (.fresh _)).experiment (liftComp ((fun r => view r.1) <$> core) _) =ᵈ _
+  change (world.prod (.fresh _)).experiment (liftComp ((fun r => r.1) <$> core) _) =ᵈ _
   refine (fresh_reindex world _).trans ?_
   rw [experiment_challengeReindex, simulateQ_map]
   dsimp only [core]
@@ -190,45 +198,87 @@ theorem honestVerifierView_embedReduction [∀ i, Fintype (pSpec.Challenge i)]
     distEqFrom_runWith world.impl ch _ _ _ fun _ =>
       (stateless_challengeOracle world.impl ch _).map _
   refine (experiment_prod_ofStateless_evalDistEq world ch ch
-    (exch.map (fun r => view r.1))).trans ?_
+    (exch.map (fun r => r.1))).trans ?_
   rw [StatefulOracle.experiment_prod_ofStateless_ofStateless]
   have hd := decode_runWith_counterpartFirst R.prover stmt wit
   change (fun r => (decode pSpec r.1, r.2.1)) <$> legacyRun .counterpartFirst = _ at hd
-  let recover (z : pSpec.FullTranscript × T × U) := encodeVerifierView (stmt, z.1)
-  have hr : (fun r => view r.1) <$> legacyRun .counterpartFirst =
+  let recover (z : pSpec.FullTranscript × T × U) := (transcriptEquiv pSpec).symm z.1
+  have hr : (fun r => r.1) <$> legacyRun .counterpartFirst =
       recover <$> R.prover.run stmt wit := by
     rw [← hd, Functor.map_map]
     apply congrArg (· <$> _)
     funext r
-    exact congrArg view ((transcriptEquiv pSpec).symm_apply_apply r.1).symm
+    exact ((transcriptEquiv pSpec).symm_apply_apply r.1).symm
   rw [hr, simulateQ_map]
-  refine EvalDistEq.trans ?_ ((presampled_view impl R.prover stmt wit).map encodeVerifierView).symm
+  refine EvalDistEq.trans ?_ ((presampled_view impl R.prover stmt wit).map
+    (fun v => (transcriptEquiv pSpec).symm v.2)).symm
   simp only [_root_.Prover.run, simulateQ_bind, simulateQ_pure, map_eq_bind_pure_comp,
     bind_assoc, Function.comp_apply, LawfulMonad.pure_bind]
   apply EvalDistEq.bind_right
   intro z
   exact OracleComp.EvalDistEq.bind_const
     (simulateQ (impl + ch) (liftM (R.prover.output z.2)))
-    (pure (encodeVerifierView (stmt, z.1)) : ProbComp _)
+    (pure ((transcriptEquiv pSpec).symm z.1) : ProbComp _)
 
-/-- If `sim` achieves legacy statistical honest-verifier zero knowledge with error `error`
-under `impl`, encoding its output with `encodeVerifierView` achieves the same bound for the
-embedded reduction. -/
+/-- Under the stateless handler `impl`, the embedded honest-verifier view has the distribution
+of the legacy view followed by transcript encoding and the embedded verifier's logged decision. -/
+theorem honestVerifierView_embedReduction [∀ i, Fintype (pSpec.Challenge i)]
+    [∀ i, Inhabited (pSpec.Challenge i)] (impl : QueryImpl ambient ProbComp)
+    (R : _root_.Reduction ambient StmtIn W T U pSpec) (stmt : StmtIn) (wit : W) :
+    (embedReduction R).honestVerifierView (.ofStateless impl) stmt wit =ᵈ
+      (_root_.Reduction.honestVerifierView impl R.prover stmt wit >>=
+        encodeVerifierView impl R stmt) := by
+  let ch := uniformSampleImpl (spec := challengeSpec plainRoles (protocol pSpec))
+  let handler := QueryImpl.id' unifSpec + (impl + ch)
+  have experiment_eq {α : Type}
+      (program : OracleComp (unifSpec + (ambient + challengeSpec plainRoles (protocol pSpec))) α) :
+      ((StatefulOracle.ofStateless impl).prod (.fresh _)).experiment program =
+        simulateQ handler program := by
+    unfold StatefulOracle.fresh
+    erw [StatefulOracle.experiment_stateless_withImports (pure (PUnit.unit : PUnit)) _ _,
+      LawfulMonad.pure_bind]
+  have h := honestTranscript_embedReduction impl R stmt wit
+  rw [experiment_eq] at h
+  let finish (tr : Interactive.Transcript (protocol pSpec)) :
+      ProbComp (HonestVerifierView ambient (protocol pSpec)) := do
+    let (_, log) ← simulateQ impl
+      ((embedReduction R).verifier.verify stmt tr).run.withQueryLog
+    pure ⟨tr.path, ⟨tr, rfl⟩, log⟩
+  refine EvalDistEq.trans ?_ ((h.bind_left finish).trans ?_)
+  · unfold Reduction.honestVerifierView
+    rw [Reduction.viewProgram_eq_bind, experiment_eq, simulateQ_bind, simulateQ_map,
+      bind_map_left]
+    apply EvalDistEq.bind_right
+    intro result
+    simp only [simulateQ_bind, simulateQ_pure, run_withLogging_verifierWithCoins]
+    rw [liftComp_def, liftComp_def, ← QueryImpl.simulateQ_compose]
+    have hroute (q : ambient.Domain) :
+        simulateQ (handler ∘ₛ ⟨fun t => liftM ((unifSpec + ambient).query t)⟩)
+          (liftM ((unifSpec + ambient).query (.inr q))) = impl q := by
+      rw [simulateQ_spec_query, QueryImpl.apply_compose]
+      exact simulateQ_spec_query handler (.inr (.inl q))
+    erw [QueryImpl.simulateQ_simulateQ_eq_of_apply (impl := impl) hroute]
+  · rw [bind_map_left]
+    exact EvalDistEq.refl _
+
+/-- Encoding a legacy simulator's transcript and running the embedded verifier's logged
+decision preserves the legacy simulator's error bound under the stateless handler. -/
 theorem hvzkWith_embedReduction [∀ i, Fintype (pSpec.Challenge i)]
     [∀ i, Inhabited (pSpec.Challenge i)] (impl : QueryImpl ambient ProbComp)
     (R : _root_.Reduction ambient StmtIn W T U pSpec)
     (sim : _root_.Reduction.HonestVerifierSimulator StmtIn pSpec) (rel : Set (StmtIn × W))
     (error : StmtIn → ℝ≥0∞)
     (h : _root_.Reduction.honestVerifierZeroKnowledgeWithSimulator impl R.prover sim rel error) :
-    (embedReduction R).hvzkWith (.ofStateless impl) (legacyRel rel) (fun _ w => w)
-      (fun stmt => encodeVerifierView <$> sim stmt) error := by
+    (embedReduction R).hvzkWith (.ofStateless impl) rel
+      (fun stmt => some <$> (sim stmt >>= encodeVerifierView impl R stmt)) error := by
   intro stmt wit hw
   apply le_trans _ (h stmt wit hw)
   apply ENNReal.ofReal_le_ofReal
-  have heq := honestVerifierView_embedReduction impl R stmt wit
+  have heq := (honestVerifierView_embedReduction impl R stmt wit).map some
   refine (discreteTVDist.triangle _
-    (encodeVerifierView <$> _root_.Reduction.honestVerifierView impl R.prover stmt wit) _).trans ?_
+    (some <$> (_root_.Reduction.honestVerifierView impl R.prover stmt wit >>=
+      encodeVerifierView impl R stmt)) _).trans ?_
   rw [discreteTVDist.eq_zero_of_evalDistEq heq, zero_add]
-  exact discreteTVDist.map_le _ _ encodeVerifierView
+  exact (discreteTVDist.map_le _ _ some).trans (discreteTVDist.bind_le _ _ _)
 
 end Interactive.Legacy

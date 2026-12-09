@@ -6,8 +6,10 @@ and execution correspondence) and ArkLib PR C (commit 3: Sumcheck equivalence).
 
 ## Decision
 
-Legacy equivalence is stated at one named result type, after explicit finalization, in the same
-ambient query monad with the same challenge oracle.
+Legacy equivalence is stated at one named result type, after explicit finalization, with the same
+challenge oracle. Plain legacy reductions keep their shared ambient query monad `oSpec`; oracle
+legacy reductions specialize the legacy spec to `[]ₒ`, because `OracleVerifier` has no ambient
+oracle ([implementation notes, entry 29](IMPLEMENTATION-NOTES.md#29-oracle-reductions-have-no-ambient-oracle)).
 
 **Common result.** For a plain legacy reduction over `pSpec : ProtocolSpec n` this is the legacy
 result carrier, `Reduction.run`'s (`OracleReduction/Execution.lean:162`):

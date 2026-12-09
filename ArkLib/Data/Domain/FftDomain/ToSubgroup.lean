@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2024-2026 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Julian Sutherland, Ilia Vlasov, Aristotle (Harmonic)
+Authors: Julian Sutherland, Ilia Vlasov
 -/
 module
 
@@ -33,6 +33,7 @@ This file associates a multiplicative subgroup of `Fˣ` to an FFT domain.
 - `mem_subgroup_iff_mem_domain`:
   Membership in the subgroup is equivalent to membership in the FFT domain.
 
+Parts of this file were produced with Aristotle (Harmonic).
 -/
 
 @[expose] public section

@@ -13,7 +13,6 @@ public import CompPoly.Fields.Binary.AdditiveNTT.AdditiveNTT
 public import ArkLib.Data.MvPolynomial.Multilinear
 public import ArkLib.Data.MvPolynomial.RestrictDegree
 public import CompPoly.Data.Vector.Basic
-public import ArkLib.ProofSystem.Sumcheck.Spec.SingleRound
 public import ArkLib.ProofSystem.Sumcheck.Structured.SingleRound
 public import ArkLib.ToMathlib.InformationTheory.Hamming
 public import Mathlib.Data.Finsupp.Defs
@@ -51,7 +50,7 @@ block-matrix and tensor-expansion helpers that the folding identities use.
 
 namespace Binius.BinaryBasefold
 
-open OracleSpec ProtocolSpec Polynomial MvPolynomial Binius.BinaryBasefold
+open Polynomial MvPolynomial Binius.BinaryBasefold
 open scoped NNReal Polynomial
 open Finset AdditiveNTT Nat Matrix
 

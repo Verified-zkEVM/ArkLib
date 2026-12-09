@@ -76,7 +76,7 @@ abbrev tree (k m : ℕ) (h : k + m = n) : FreeM L.P Unit := chain L.pos k m h
 abbrev protocol : FreeM L.P Unit := L.tree 0 n (Nat.zero_add n)
 
 /-- Read the legacy full transcript off a completed run. -/
-abbrev decode (tr : Transcript L.l L.protocol) : FullTranscript pSpec :=
+abbrev decode (tr : Generic.Transcript L.l L.protocol) : FullTranscript pSpec :=
   chainEquiv L.l L.pos L.move tr
 
 /-- A sender node is a message round. -/
@@ -178,7 +178,7 @@ def roundSlot (P : _root_.Prover oSpec StmtIn WitIn StmtOut WitOut pSpec) (j : F
 /-- The embedded prover from round `k`, started in the legacy state before round `k`. -/
 def embedFrom (P : _root_.Prover oSpec StmtIn WitIn StmtOut WitOut pSpec) :
     (k m : ℕ) → (h : k + m = n) → P.PrvState ⟨k, by omega⟩ →
-    Interactive.Prover plainRoles oSpec (suffix pSpec k m h) (fun _ => StmtOut × WitOut)
+    Interactive.ProverStrategy oSpec (suffix pSpec k m h) (fun _ => StmtOut × WitOut)
   | k, 0, h, st => P.output (cast (congrArg P.PrvState (Fin.ext h)) st)
   | k, m + 1, h, st =>
     Choice.map .focal _ (fun _ st' => embedFrom P (k + 1) m (by omega) st') <$>
@@ -187,7 +187,7 @@ def embedFrom (P : _root_.Prover oSpec StmtIn WitIn StmtOut WitOut pSpec) :
 /-- The legacy prover `P` on input `(stmt, wit)`, embedded as a prover on the plain tree. -/
 def embedProver (P : _root_.Prover oSpec StmtIn WitIn StmtOut WitOut pSpec) (stmt : StmtIn)
     (wit : WitIn) :
-    Interactive.Prover plainRoles oSpec (protocol pSpec) (fun _ => StmtOut × WitOut) :=
+    Interactive.ProverStrategy oSpec (protocol pSpec) (fun _ => StmtOut × WitOut) :=
   embedFrom P 0 n (Nat.zero_add n) (P.input (stmt, wit))
 
 end Prover

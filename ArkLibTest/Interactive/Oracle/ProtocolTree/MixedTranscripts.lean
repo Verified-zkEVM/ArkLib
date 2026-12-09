@@ -29,9 +29,9 @@ abbrev UniverseTypeTree := OracleProtocol
 abbrev UniverseBranchPath (protocol' : OracleProtocol) := Path protocol'
 
 -- MixedExample 4, restated: execution paths are full transcripts
--- `Transcript oracleRoles protocol`.
+-- `OracleTranscript protocol`.
 /-- Full transcripts of an oracle protocol. -/
-abbrev UniverseExecutionPath (protocol : OracleProtocol) := Transcript oracleRoles protocol
+abbrev UniverseExecutionPath (protocol : OracleProtocol) := OracleTranscript protocol
 
 end UniverseCanary
 
@@ -43,13 +43,13 @@ def mixedTree : OracleProtocol :=
     | true => .liftBind (.oracle (Fin 3) OracleInterface.instDefault) (fun _ => .pure ⟨⟩)
 
 /-- The `false` branch with oracle message `false`. -/
-def falsePayload : Transcript oracleRoles mixedTree := ⟨false, false, ⟨⟩⟩
+def falsePayload : OracleTranscript mixedTree := ⟨false, false, ⟨⟩⟩
 
 /-- The `false` branch with oracle message `true`. -/
-def truePayload : Transcript oracleRoles mixedTree := ⟨false, true, ⟨⟩⟩
+def truePayload : OracleTranscript mixedTree := ⟨false, true, ⟨⟩⟩
 
 /-- The `true` branch with oracle message `2 : Fin 3`. -/
-def finPayload : Transcript oracleRoles mixedTree := ⟨true, (2 : Fin 3), ⟨⟩⟩
+def finPayload : OracleTranscript mixedTree := ⟨true, (2 : Fin 3), ⟨⟩⟩
 
 -- MixedExample 5, restated: the execution path is the full transcript.
 /-- Distinct oracle messages stay distinct in the full transcript. -/
@@ -78,9 +78,9 @@ example : (oracleMessages mixedTree finPayload).1 = (2 : Fin 3) := rfl
 /-- The verifier view of the `true` branch erases the oracle message. Any two oracle messages
 therefore have the same view. -/
 example (x y : Fin 3) :
-    (toView mixedTree ⟨true, x, ⟨⟩⟩).val = (toView mixedTree ⟨true, y, ⟨⟩⟩).val := rfl
+    toView mixedTree ⟨true, x, ⟨⟩⟩ = toView mixedTree ⟨true, y, ⟨⟩⟩ := rfl
 
-example : (toView mixedTree finPayload).val = ⟨true, ⟨⟩, ⟨⟩⟩ := rfl
+example : toView mixedTree finPayload = ⟨true, ⟨⟩, ⟨⟩⟩ := rfl
 
 /-- The runtime transcript contains the public branch and the complete `Fin 3` oracle message. -/
 theorem finPayload_runtime : finPayload = ⟨true, (2 : Fin 3), ⟨⟩⟩ := rfl

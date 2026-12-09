@@ -21,13 +21,13 @@ open OracleSpec
 
 abbrev F := ZMod 5
 
-variable {ι : Type} (ambient : OracleSpec ι)
+variable {ι : Type} (spec : OracleSpec ι)
 
 /-- The verifier's challenge requests in an execution: one query to the challenge oracle per
 challenge node. They are uniform when interpreted with `challengeQueryImpl`. -/
 abbrev drawOf (n : ℕ) :=
   fun c : ChallengeNode oracleRoles (protocol F 1 n) =>
-    (QueryImpl.id' (ambient + challengeSpec oracleRoles (protocol F 1 n))).restrictRight c
+    (QueryImpl.id' (spec + challengeSpec oracleRoles (protocol F 1 n))).restrictRight c
 
 /-! ## A bad round followed by good rounds -/
 
@@ -40,7 +40,7 @@ noncomputable def badFirst {d : ℕ} (D : Fin d ↪ F) (bad : F⦃≤ 1⦄[X]) :
 /-- The prover that sends `bad` first and honest messages afterwards. -/
 noncomputable def badFirstProver {d : ℕ} (D : Fin d ↪ F) (bad : F⦃≤ 1⦄[X])
     (stmt : Spec.StatementRound F 2 0) (oStmt : ∀ i, Spec.OracleStatement F 2 1 i) :
-    Prover oracleRoles ambient (protocol F 1 2) (fun _ => HonestOutput F 1 2) :=
+    OracleProverStrategy spec (protocol F 1 2) (fun _ => HonestOutput F 1 2) :=
   foldRounds (badFirst D bad) (fun k st _ => nextState (badFirst D bad) k st) finishState 2
     (initState stmt oStmt)
 
@@ -49,16 +49,16 @@ challenges and records both rounds, and the verdict rejects. -/
 theorem run_badFirstProver {d : ℕ} (D : Fin d ↪ F) (bad : F⦃≤ 1⦄[X])
     (stmt : Spec.StatementRound F 2 0) (oStmt : ∀ i, Spec.OracleStatement F 2 1 i)
     (hbad : ∑ x ∈ Finset.univ.map D, bad.val.eval x ≠ stmt.target) :
-    (verifier F 1 2 D ambient).run stmt oStmt (badFirstProver ambient D bad stmt oStmt) =
+    (verifier F 1 2 D).run stmt oStmt (badFirstProver spec D bad stmt oStmt) =
       (fun chals => (⟨foldTranscript (badFirst D bad) (nextState (badFirst D bad)) 2
           (initState stmt oStmt) chals,
         finishState (foldState (nextState (badFirst D bad)) 2 (initState stmt oStmt) chals),
         none⟩ : Outcome oracleRoles (protocol F 1 2) (fun _ => HonestOutput F 1 2)
-          (fun _ => Spec.StatementRound F 2 (Fin.last 2) × ∀ i, Spec.OracleStatement F 2 1 i))) <$>
-        drawChallenges 2 (drawOf ambient 2) := by
+          (Spec.StatementRound F 2 (Fin.last 2) × ∀ i, Spec.OracleStatement F 2 1 i))) <$>
+        drawChallenges 2 (drawOf spec 2) := by
   rw [badFirstProver, run_verifier_foldRounds]
   refine congrArg (· <$> _) (funext fun chals => ?_)
-  have hv : legacyVerdict F 1 2 D ambient stmt (decodeTranscript 2 (foldTranscript (badFirst D bad)
+  have hv : legacyVerdict F 1 2 D stmt (decodeTranscript 2 (foldTranscript (badFirst D bad)
       (nextState (badFirst D bad)) 2 (initState stmt oStmt) chals)) = none :=
     legacyVerdict_eq_none (k := 1) stmt (roundFullTranscript bad (chals 0))
       (legacyTranscript 1 _ _) hbad
@@ -68,7 +68,7 @@ theorem run_badFirstProver {d : ℕ} (D : Fin d ↪ F) (bad : F⦃≤ 1⦄[X])
 /-- The run records both rounds of the bad prover, with the drawn challenges in order. -/
 example {d : ℕ} (D : Fin d ↪ F) (bad : F⦃≤ 1⦄[X]) (stmt : Spec.StatementRound F 2 0)
     (oStmt : ∀ i, Spec.OracleStatement F 2 1 i) (chals : Fin 2 → F) :
-    let tr : Transcript oracleRoles (protocol F 1 2) :=
+    let tr : OracleTranscript (protocol F 1 2) :=
       foldTranscript (badFirst D bad) (nextState (badFirst D bad)) 2 (initState stmt oStmt) chals
     Interpreted.message tr = bad ∧ Interpreted.challenge tr = chals 0 ∧
       Interpreted.message (Interpreted.tail tr) =
@@ -85,14 +85,14 @@ noncomputable def one : F⦃≤ 1⦄[X] := ⟨C 1, mem_degreeLE.2 (degree_C_le.t
 /-- A concrete bad first message: the constant one sums to two over `{0, 1}`, not to zero. -/
 example (stmt : Spec.StatementRound F 2 0) (oStmt : ∀ i, Spec.OracleStatement F 2 1 i)
     (htarget : stmt.target = 0) :
-    (verifier F 1 2 D₂ ambient).run stmt oStmt (badFirstProver ambient D₂ one stmt oStmt) =
+    (verifier F 1 2 D₂).run stmt oStmt (badFirstProver spec D₂ one stmt oStmt) =
       (fun chals => (⟨foldTranscript (badFirst D₂ one) (nextState (badFirst D₂ one)) 2
           (initState stmt oStmt) chals,
         finishState (foldState (nextState (badFirst D₂ one)) 2 (initState stmt oStmt) chals),
         none⟩ : Outcome oracleRoles (protocol F 1 2) (fun _ => HonestOutput F 1 2)
-          (fun _ => Spec.StatementRound F 2 (Fin.last 2) × ∀ i, Spec.OracleStatement F 2 1 i))) <$>
-        drawChallenges 2 (drawOf ambient 2) := by
-  refine run_badFirstProver ambient _ _ stmt oStmt ?_
+          (Spec.StatementRound F 2 (Fin.last 2) × ∀ i, Spec.OracleStatement F 2 1 i))) <$>
+        drawChallenges 2 (drawOf spec 2) := by
+  refine run_badFirstProver spec _ _ stmt oStmt ?_
   rw [htarget, Finset.sum_map]
   simpa [one] using (by decide : (2 : F) ≠ 0)
 
@@ -101,7 +101,7 @@ example (stmt : Spec.StatementRound F 2 0) (oStmt : ∀ i, Spec.OracleStatement 
 /-- With zero rounds the execution draws nothing and accepts the input claim at once. -/
 example {d : ℕ} (D : Fin d ↪ F) (stmt : Spec.StatementRound F 0 0)
     (oStmt : ∀ i, Spec.OracleStatement F 0 1 i) :
-    (verifier F 1 0 D ambient).run stmt oStmt (honestProver D stmt oStmt) =
+    (verifier F 1 0 D).run stmt oStmt (honestProver (m := OracleComp spec) D stmt oStmt) =
       pure ⟨⟨⟩, finishState (initState stmt oStmt), some (stmt, oStmt)⟩ := by
   rw [run_verifier_honestProver]
   rfl
@@ -113,7 +113,7 @@ the challenge. -/
 theorem legacyVerdict_honest_one {d : ℕ} (D : Fin d ↪ F) (stmt : Spec.StatementRound F 1 0)
     (oStmt : ∀ i, Spec.OracleStatement F 1 1 i)
     (h : ((stmt, oStmt), ()) ∈ Spec.relationRound F 1 1 D 0) (chal : F) :
-    legacyVerdict F 1 1 D ambient stmt
+    legacyVerdict F 1 1 D stmt
         (decodeTranscript 1 (honestTranscript D stmt oStmt fun _ => chal)) =
       some ⟨(honestMessage D 0 (initState stmt oStmt)).val.eval chal,
         Fin.snoc stmt.challenges chal⟩ := by
@@ -130,18 +130,17 @@ output oracle is the input polynomial. -/
 theorem run_honest_one {d : ℕ} (D : Fin d ↪ F) (stmt : Spec.StatementRound F 1 0)
     (oStmt : ∀ i, Spec.OracleStatement F 1 1 i)
     (h : ((stmt, oStmt), ()) ∈ Spec.relationRound F 1 1 D 0) :
-    (verifier F 1 1 D ambient).run stmt oStmt (honestProver D stmt oStmt) =
+    (verifier F 1 1 D).run stmt oStmt (honestProver (m := OracleComp spec) D stmt oStmt) =
       (fun chals => (⟨honestTranscript D stmt oStmt chals, honestOutput D stmt oStmt chals,
         some (⟨(honestMessage D 0 (initState stmt oStmt)).val.eval (chals 0),
           Fin.snoc stmt.challenges (chals 0)⟩, oStmt)⟩ :
           Outcome oracleRoles (protocol F 1 1) (fun _ => HonestOutput F 1 1)
-            (fun _ =>
-              Spec.StatementRound F 1 (Fin.last 1) × ∀ i, Spec.OracleStatement F 1 1 i))) <$>
-        drawChallenges 1 (drawOf ambient 1) := by
+            (Spec.StatementRound F 1 (Fin.last 1) × ∀ i, Spec.OracleStatement F 1 1 i))) <$>
+        drawChallenges 1 (drawOf spec 1) := by
   rw [run_verifier_honestProver]
   refine congrArg (· <$> _) (funext fun chals => ?_)
   have hc : chals = fun _ => chals 0 := funext fun j => by rw [Subsingleton.elim j 0]
-  have hv := legacyVerdict_honest_one ambient D stmt oStmt h (chals 0)
+  have hv := legacyVerdict_honest_one D stmt oStmt h (chals 0)
   rw [← hc] at hv
   rw [hv]
   rfl
@@ -149,7 +148,7 @@ theorem run_honest_one {d : ℕ} (D : Fin d ↪ F) (stmt : Spec.StatementRound F
 /-! ## Shape independence -/
 
 /-- The verifier view of any two runs differs only in the challenges it records. -/
-example (tr₁ tr₂ : Transcript oracleRoles (protocol F 1 2))
+example (tr₁ tr₂ : OracleTranscript (protocol F 1 2))
     (h : transcriptChallenges 2 tr₁ = transcriptChallenges 2 tr₂) :
     viewChallenges (toView (protocol F 1 2) tr₁) =
       viewChallenges (toView (protocol F 1 2) tr₂) := by
@@ -160,7 +159,7 @@ example (tr₁ tr₂ : Transcript oracleRoles (protocol F 1 2))
   rw [h₁, h₂, h]
 
 /-- The decoded challenges are those recorded in the view, whatever the messages. -/
-example (tr : Transcript oracleRoles (protocol F 1 3)) :
+example (tr : OracleTranscript (protocol F 1 3)) :
     (decodeTranscript 3 tr).challenges = viewChallenges (toView (protocol F 1 3) tr) :=
   (viewChallenges_toView 3 tr).symm
 
@@ -168,7 +167,7 @@ end Sumcheck.ExecutionTest
 
 run_cmd do
   for decl in [``Sumcheck.simulateQ_route, ``Sumcheck.viewChallenges_toView,
-      ``Sumcheck.simulateQ_decide, ``Sumcheck.simulateQ_legacy_verify,
+      ``Sumcheck.verifyWith_verifier, ``Sumcheck.simulateQ_legacy_verify,
       ``Sumcheck.run_verifier_foldRounds, ``Sumcheck.run_verifier_honestProver,
       ``Sumcheck.simulateQ_oracleVerifierProgram_succ, ``Sumcheck.roundCheck_eq_none,
       ``Sumcheck.roundCheck_eq_some, ``Sumcheck.legacyVerdict_eq_none,

@@ -18,7 +18,7 @@ accepts the claim `⟨14, ![3, 5]⟩` with the input polynomial as output oracle
 
 namespace Sumcheck.RoundsTest
 
-open Polynomial PFunctor Interactive Interaction Interaction.TwoParty.Lens Interactive.Oracle
+open Polynomial PFunctor Interactive Interaction Interaction.TwoParty.Lens
   OracleComp OracleSpec ProtocolSpec
 open scoped ENNReal NNReal
 
@@ -67,7 +67,7 @@ theorem drawChallenges_three {m : Type → Type} [Monad m] [LawfulMonad m]
   erw [LawfulMonad.pure_bind, LawfulMonad.pure_bind]
   exact (LawfulMonad.pure_bind _ _).trans (congrArg pure (funext fun i => by fin_cases i <;> rfl))
 
-variable [DecidableEq R] [SampleableType R] {ι : Type} (amb : OracleSpec ι)
+variable [DecidableEq R] [SampleableType R] {ι : Type} (spec : OracleSpec ι)
 
 omit [SampleableType R] in
 /-- If the honest output records the drawn challenges, the honest run on a satisfied claim
@@ -76,24 +76,25 @@ oracle. -/
 theorem run_honest_eval (stmt : Spec.StatementRound R n 0) (p : Spec.OracleStatement R n deg ())
     (h : ((stmt, fun _ => p), ()) ∈ Spec.relationRound R n deg D 0)
     (hch : ∀ chals, (honestOutput D stmt (fun _ => p) chals).1.1.challenges = chals) :
-    (verifier R deg n D amb).run stmt (fun _ => p) (honestProver D stmt fun _ => p) =
+    (verifier R deg n D).run stmt (fun _ => p)
+        (honestProver (m := OracleComp spec) D stmt fun _ => p) =
       (fun chals => (⟨honestTranscript D stmt (fun _ => p) chals,
         honestOutput D stmt (fun _ => p) chals,
         some (⟨MvPolynomial.eval chals p.val, chals⟩, fun _ => p)⟩ :
           Outcome oracleRoles (protocol R deg n) (fun _ => HonestOutput R deg n)
-            (fun _ => Spec.StatementRound R n (Fin.last n) × ∀ i, Spec.OracleStatement R n deg i)))
+            (Spec.StatementRound R n (Fin.last n) × ∀ i, Spec.OracleStatement R n deg i)))
               <$>
         drawChallenges n (fun c =>
-          liftM ((amb + challengeSpec oracleRoles (protocol R deg n)).query (.inr c))) := by
+          liftM ((spec + challengeSpec oracleRoles (protocol R deg n)).query (.inr c))) := by
   rw [run_verifier_honestProver]
   refine congrArg (· <$> _) (funext fun chals => ?_)
-  obtain ⟨hv, -, hrel⟩ := legacyVerdict_honestTranscript D amb stmt _ h chals
+  obtain ⟨hv, -, hrel⟩ := legacyVerdict_honestTranscript D stmt _ h chals
   rw [hv]
   generalize hout : (honestOutput D stmt (fun _ => p) chals).1 = out at hrel
   obtain ⟨⟨t, ch⟩, o⟩ := out
   have hc : ch = chals := (congrArg (·.1.challenges) hout).symm.trans (hch chals)
   have ho : o = fun _ => p := (congrArg Prod.snd hout).symm.trans
-    (legacyVerdict_honestTranscript D amb stmt _ h chals).2.1
+    (legacyVerdict_honestTranscript D stmt _ h chals).2.1
   subst hc ho
   have ht := (relationLast_iff_eval D p t ch).1 hrel
   rw [← ht]
@@ -110,12 +111,12 @@ theorem firstRound_relation {k : ℕ} (stmt : Spec.StatementRound R (k + 1) 0)
     (h : ((stmt, fun _ => p), ()) ∈ Spec.relationRound R (k + 1) deg D 0) (r : R) : ∃ t,
       simulateQ (OracleInterface.simOracle0 _
           (roundFullTranscript (honestMessage D k (initState stmt fun _ => p)) r).messages)
-        (roundCheck R deg (k + 1) D amb 0 stmt
+        (roundCheck R deg (k + 1) D 0 stmt
           (roundFullTranscript (honestMessage D k (initState stmt fun _ => p)) r).challenges).run =
         some t ∧
       ((t, fun _ => p), ()) ∈ Spec.relationRound R (k + 1) deg D (0 : Fin (k + 1)).succ := by
   obtain ⟨t, ht, -, -, -, hrel⟩ :=
-    honestRel_step D amb p 0 k (initState stmt fun _ => p) stmt r ⟨rfl, HEq.rfl, rfl, h⟩
+    honestRel_step D p 0 k (initState stmt fun _ => p) stmt r ⟨rfl, HEq.rfl, rfl, h⟩
   exact ⟨t, ht, hrel⟩
 
 end Support
@@ -130,8 +131,8 @@ instance : Fact (Nat.Prime 17) := ⟨by decide⟩
 /-- The field with seventeen elements. -/
 abbrev K := ZMod 17
 
-/-- An oracle-capable ambient context, unused by the honest prover. -/
-abbrev ambient : OracleSpec Unit := Unit →ₒ Unit
+/-- An oracle that the prover may query. The honest prover never queries it. -/
+abbrev proverOracle : OracleSpec Unit := Unit →ₒ Unit
 
 /-- The domain `{0, 1}`. -/
 def D₂ : Fin 2 ↪ K := ⟨fun i => (i.val : K), by decide⟩
@@ -189,12 +190,12 @@ theorem eval_p2 : MvPolynomial.eval ![3, 5] p2.val = 14 := by
 /-- The challenge requests of a run: one query to the challenge oracle per challenge node. -/
 abbrev drawOf (n : ℕ) :=
   fun c : ChallengeNode oracleRoles (protocol K 1 n) =>
-    (QueryImpl.id' (ambient + challengeSpec oracleRoles (protocol K 1 n))).restrictRight c
+    (QueryImpl.id' (proverOracle + challengeSpec oracleRoles (protocol K 1 n))).restrictRight c
 
 /-- The outcome of a three-round run on the claim `t` about `p3`. -/
 abbrev RunOutcome (n : ℕ) :=
   Outcome oracleRoles (protocol K 1 n) (fun _ => HonestOutput K 1 n)
-    (fun _ => Spec.StatementRound K n (Fin.last n) × ∀ i, Spec.OracleStatement K n 1 i)
+    (Spec.StatementRound K n (Fin.last n) × ∀ i, Spec.OracleStatement K n 1 i)
 
 /-! ## Three rounds -/
 
@@ -204,8 +205,8 @@ abbrev RunOutcome (n : ℕ) :=
 oracle at the first, second and third round's challenge node, in that order, and accepts `p3`
 evaluated at the drawn challenges, with `p3` as output oracle. -/
 theorem run_three :
-    (verifier K 1 3 D₂ ambient).run ⟨11, Fin.elim0⟩ (fun _ => p3)
-        (honestProver D₂ ⟨11, Fin.elim0⟩ fun _ => p3) =
+    (verifier K 1 3 D₂).run ⟨11, Fin.elim0⟩ (fun _ => p3)
+        (honestProver (m := OracleComp proverOracle) D₂ ⟨11, Fin.elim0⟩ fun _ => p3) =
       (fun chals => (⟨honestTranscript D₂ ⟨11, Fin.elim0⟩ (fun _ => p3) chals,
         honestOutput D₂ ⟨11, Fin.elim0⟩ (fun _ => p3) chals,
         some (⟨MvPolynomial.eval chals p3.val, chals⟩, fun _ => p3)⟩ : RunOutcome 3)) <$> (do
@@ -213,7 +214,7 @@ theorem run_three :
           let c₁ : K ← tailDraw (drawOf 3) (headNode 1)
           let c₂ : K ← tailDraw (tailDraw (drawOf 3)) (headNode 0)
           pure ![c₀, c₁, c₂]) := by
-  rw [run_honest_eval D₂ ambient _ p3 relation_p3 fun chals => funext fun i => by
+  rw [run_honest_eval D₂ proverOracle _ p3 relation_p3 fun chals => funext fun i => by
     fin_cases i <;> rfl]
   rw [drawChallenges_three]
   rfl
@@ -230,10 +231,10 @@ example : (some (⟨MvPolynomial.eval ![3, 5, 7] p3.val, ![3, 5, 7]⟩, fun _ =>
 
 /-- On the wrong target `12` the first honest message sums to `11`, so the verdict rejects; the
 run still queries the challenge oracle at all three challenge nodes, in round order. The decision
-queries the round messages but never the ambient oracle (`decide_ambient_trace`). -/
+queries only the round messages (`verifyWith_verifier`). -/
 theorem run_three_wrong :
-    (verifier K 1 3 D₂ ambient).run ⟨12, Fin.elim0⟩ (fun _ => p3)
-        (honestProver D₂ ⟨12, Fin.elim0⟩ fun _ => p3) =
+    (verifier K 1 3 D₂).run ⟨12, Fin.elim0⟩ (fun _ => p3)
+        (honestProver (m := OracleComp proverOracle) D₂ ⟨12, Fin.elim0⟩ fun _ => p3) =
       (fun chals => (⟨honestTranscript D₂ ⟨12, Fin.elim0⟩ (fun _ => p3) chals,
         honestOutput D₂ ⟨12, Fin.elim0⟩ (fun _ => p3) chals, none⟩ : RunOutcome 3)) <$> (do
           let c₀ : K ← drawOf 3 (headNode 2)
@@ -247,7 +248,7 @@ theorem run_three_wrong :
   rw [Finset.sum_map_toList] at hsum
   change ∑ x ∈ Finset.univ.map D₂,
     (honestMessage D₂ 2 (initState ⟨11, Fin.elim0⟩ fun _ => p3)).val.eval x = 11 at hsum
-  have hv : legacyVerdict K 1 3 D₂ ambient ⟨12, Fin.elim0⟩ (decodeTranscript 3
+  have hv : legacyVerdict K 1 3 D₂ ⟨12, Fin.elim0⟩ (decodeTranscript 3
       (honestTranscript D₂ ⟨12, Fin.elim0⟩ (fun _ => p3) chals)) = none :=
     legacyVerdict_eq_none (k := 2) _ (roundFullTranscript _ (chals 0)) (legacyTranscript 2 _ _)
       (by
@@ -266,15 +267,15 @@ theorem run_three_wrong :
 oracle at the first and then the second round's challenge node, and accepts `p2` evaluated at the
 drawn challenges, with `p2` as output oracle. -/
 theorem run_two :
-    (verifier K 1 2 D₂ ambient).run ⟨10, Fin.elim0⟩ (fun _ => p2)
-        (honestProver D₂ ⟨10, Fin.elim0⟩ fun _ => p2) =
+    (verifier K 1 2 D₂).run ⟨10, Fin.elim0⟩ (fun _ => p2)
+        (honestProver (m := OracleComp proverOracle) D₂ ⟨10, Fin.elim0⟩ fun _ => p2) =
       (fun chals => (⟨honestTranscript D₂ ⟨10, Fin.elim0⟩ (fun _ => p2) chals,
         honestOutput D₂ ⟨10, Fin.elim0⟩ (fun _ => p2) chals,
         some (⟨MvPolynomial.eval chals p2.val, chals⟩, fun _ => p2)⟩ : RunOutcome 2)) <$> (do
           let c₀ : K ← drawOf 2 (headNode 1)
           let c₁ : K ← tailDraw (drawOf 2) (headNode 0)
           pure ![c₀, c₁]) := by
-  rw [run_honest_eval D₂ ambient _ p2 relation_p2 fun chals => funext fun i => by
+  rw [run_honest_eval D₂ proverOracle _ p2 relation_p2 fun chals => funext fun i => by
     fin_cases i <;> rfl]
   rw [drawChallenges_two]
   rfl
@@ -369,11 +370,11 @@ accepts the claim `⟨12, ![3]⟩`, and that claim with the unchanged input is i
 relation. -/
 example : ∃ t, simulateQ (OracleInterface.simOracle0 _ (roundFullTranscript
         (honestMessage D₂ 1 (initState ⟨1, Fin.elim0⟩ fun _ => bilinear)) 3).messages)
-      (roundCheck K 1 2 D₂ ambient 0 ⟨1, Fin.elim0⟩ (roundFullTranscript
+      (roundCheck K 1 2 D₂ 0 ⟨1, Fin.elim0⟩ (roundFullTranscript
         (honestMessage D₂ 1 (initState ⟨1, Fin.elim0⟩ fun _ => bilinear)) 3).challenges).run =
         some t ∧ t = ⟨12, ![3]⟩ ∧
       ((t, fun _ => bilinear), ()) ∈ Spec.relationRound K 2 1 D₂ 1 := by
-  obtain ⟨t, ht, hrel⟩ := firstRound_relation D₂ ambient ⟨1, Fin.elim0⟩ bilinear
+  obtain ⟨t, ht, hrel⟩ := firstRound_relation D₂ ⟨1, Fin.elim0⟩ bilinear
     bilinear_relation 3
   refine ⟨t, ht, ?_, hrel⟩
   have hsum := Spec.SingleRound.projected_sum_of_relationRound K 2 1 D₂ 0 ⟨1, Fin.elim0⟩ bilinear
@@ -409,8 +410,8 @@ theorem eval_bilinear : MvPolynomial.eval ![3, 5] bilinear.val = 14 := by
 oracle at the first and then the second round's challenge node, and accepts `bilinear` evaluated
 at the drawn challenges, with `bilinear` as output oracle. -/
 theorem run_two_bilinear :
-    (verifier K 1 2 D₂ ambient).run ⟨1, Fin.elim0⟩ (fun _ => bilinear)
-        (honestProver D₂ ⟨1, Fin.elim0⟩ fun _ => bilinear) =
+    (verifier K 1 2 D₂).run ⟨1, Fin.elim0⟩ (fun _ => bilinear)
+        (honestProver (m := OracleComp proverOracle) D₂ ⟨1, Fin.elim0⟩ fun _ => bilinear) =
       (fun chals => (⟨honestTranscript D₂ ⟨1, Fin.elim0⟩ (fun _ => bilinear) chals,
         honestOutput D₂ ⟨1, Fin.elim0⟩ (fun _ => bilinear) chals,
         some (⟨MvPolynomial.eval chals bilinear.val, chals⟩, fun _ => bilinear)⟩ :
@@ -418,7 +419,7 @@ theorem run_two_bilinear :
           let c₀ : K ← drawOf 2 (headNode 1)
           let c₁ : K ← tailDraw (drawOf 2) (headNode 0)
           pure ![c₀, c₁]) := by
-  rw [run_honest_eval D₂ ambient _ bilinear bilinear_relation fun chals => funext fun i => by
+  rw [run_honest_eval D₂ proverOracle _ bilinear bilinear_relation fun chals => funext fun i => by
     fin_cases i <;> rfl]
   rw [drawChallenges_two]
   rfl
@@ -440,9 +441,9 @@ def roundOf : ChallengeNode oracleRoles (protocol K 1 2) → ℕ
   | _ => 2
 
 /-- A handler that records the round of each challenge node it is asked for and answers `3` in
-the first round and `5` in the second. The ambient oracle is never queried. -/
+the first round and `5` in the second. The prover oracle is never queried. -/
 def recordChallenges :
-    QueryImpl (ambient + challengeSpec oracleRoles (protocol K 1 2)) (StateM (List ℕ)) where
+    QueryImpl (proverOracle + challengeSpec oracleRoles (protocol K 1 2)) (StateM (List ℕ)) where
   toFun
   | .inl _ => pure ()
   | .inr c => do
@@ -453,8 +454,8 @@ def recordChallenges :
 round's node and then at the second's, and accepts the claim `⟨14, ![3, 5]⟩` with `bilinear` as
 output oracle. -/
 example : (simulateQ recordChallenges ((fun obs => obs.2.2) <$>
-    (verifier K 1 2 D₂ ambient).run ⟨1, Fin.elim0⟩ (fun _ => bilinear)
-      (honestProver D₂ ⟨1, Fin.elim0⟩ fun _ => bilinear))).run [] =
+    (verifier K 1 2 D₂).run ⟨1, Fin.elim0⟩ (fun _ => bilinear)
+      (honestProver (m := OracleComp proverOracle) D₂ ⟨1, Fin.elim0⟩ fun _ => bilinear))).run [] =
       (some (⟨14, ![3, 5]⟩, fun _ => bilinear), [1, 2]) := by
   rw [run_two_bilinear, ← eval_bilinear]
   rfl

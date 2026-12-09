@@ -92,8 +92,8 @@ def pathEquiv : {n : ℕ} → (r : RoundSpec n) →
 /-- A transcript through at least one round is equivalent to its first message–challenge pair
 together with a transcript of the remaining protocol. -/
 def transcriptStep {n : ℕ} (r : RoundSpec (n + 1)) :
-    Transcript plainRoles r.protocol ≃
-      (r.Message 0 × r.Challenge 0) × Transcript plainRoles r.tail.protocol where
+    Transcript r.protocol ≃
+      (r.Message 0 × r.Challenge 0) × Transcript r.tail.protocol where
   toFun tr := ((tr.1, tr.2.1), tr.2.2)
   invFun tr := ⟨tr.1.1, tr.1.2, tr.2⟩
   left_inv _ := rfl
@@ -102,20 +102,20 @@ def transcriptStep {n : ℕ} (r : RoundSpec (n + 1)) :
 /-- The endpoint transcript is equivalent to the final response if present, and to `Unit`
 otherwise. -/
 def endpointTranscriptEquiv : (f : Option Type) →
-    Transcript plainRoles (endpointProtocol f) ≃ f.getD Unit
+    Transcript (endpointProtocol f) ≃ f.getD Unit
   | none => Equiv.refl _
   | some _ => ⟨fun tr => tr.1, fun x => ⟨x, ()⟩, fun _ => rfl, fun _ => rfl⟩
 
 /-- A transcript records each message–challenge pair and the final response. -/
 def transcriptEquiv : {n : ℕ} → (r : RoundSpec n) →
-    Transcript plainRoles r.protocol ≃ (∀ i, r.Message i × r.Challenge i) × r.FinalResponse
+    Transcript r.protocol ≃ (∀ i, r.Message i × r.Challenge i) × r.FinalResponse
   | 0, r => (endpointTranscriptEquiv r.finalMessage).trans (emptyTupleEquiv _ _)
   | _ + 1, r => (transcriptStep r).trans <|
       (Equiv.prodCongr (.refl _) r.tail.transcriptEquiv).trans
         (consTupleEquiv (fun i => r.Message i × r.Challenge i) _)
 
 /-- Taking the shape path of a transcript keeps the message in each round. -/
-theorem pathEquiv_transcript_path {n : ℕ} (r : RoundSpec n) (tr : Transcript plainRoles r.protocol)
+theorem pathEquiv_transcript_path {n : ℕ} (r : RoundSpec n) (tr : Transcript r.protocol)
     (i : Fin n) : (r.pathEquiv tr.path).1 i = ((r.transcriptEquiv tr).1 i).1 := by
   induction n with
   | zero => exact i.elim0
@@ -125,7 +125,7 @@ theorem pathEquiv_transcript_path {n : ℕ} (r : RoundSpec n) (tr : Transcript p
     · exact ih r.tail tr.2.2 j
 
 /-- Taking the shape path of a transcript keeps its final response. -/
-theorem pathEquiv_transcript_final {n : ℕ} (r : RoundSpec n) (tr : Transcript plainRoles
+theorem pathEquiv_transcript_final {n : ℕ} (r : RoundSpec n) (tr : Transcript
     r.protocol) :
     (r.pathEquiv tr.path).2 = (r.transcriptEquiv tr).2 := by
   induction n with

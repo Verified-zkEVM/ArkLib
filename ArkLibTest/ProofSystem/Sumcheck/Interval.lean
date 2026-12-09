@@ -21,7 +21,7 @@ import ArkLibTest.ProofSystem.Sumcheck.Effects
 /-! ## Public interval append on the effect fixture -/
 
 namespace Sumcheck.EffectsTest
-open Polynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens Interactive.Oracle
+open Polynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens
   OracleComp OracleSpec
 
 noncomputable section
@@ -52,14 +52,14 @@ theorem interval_verdict_adaptive (a b r s : K) :
   exact funext fun i => by fin_cases i <;> rfl
 
 /-- The interval run maps the verdict over the protocol run, for every prover. -/
-theorem interval_run_eq (P : Prover oracleRoles events (protocol K 1 2) (fun _ => Unit)) :
-    (intervalVerifier K 1 2 (⇑D₀) events 0 2 (by decide)).run intervalStart
+theorem interval_run_eq (P : OracleProverStrategy events (protocol K 1 2) (fun _ => Unit)) :
+    (intervalVerifier K 1 2 (⇑D₀) 0 2 (by decide)).run intervalStart
       (fun _ => original) P =
       (fun x => (⟨x.1, x.2.1, (intervalVerdict (⇑D₀) 2
           (intervalInitial 0 2 (by decide) intervalStart) x.1).map
             fun t => (t, fun _ => original)⟩ :
           Outcome oracleRoles (protocol K 1 2) (fun _ => Unit)
-            (fun _ => RoundStatement K 2 ⟨2 + 0, by decide⟩ × ∀ i, PolynomialData K 2 1 i)))
+            (RoundStatement K 2 ⟨2 + 0, by decide⟩ × ∀ i, PolynomialData K 2 1 i)))
               <$> Interaction.TwoParty.Lens.run (protocol K 1 2) (P.simulate liftEvents)
                 (sampler oracleRoles (protocol K 1 2) drawE) := by
   rw [intervalVerifier_run, Interpreted.verifier_run, map_eq_bind_pure_comp]
@@ -68,7 +68,7 @@ theorem interval_run_eq (P : Prover oracleRoles events (protocol K 1 2) (fun _ =
 
 /-- The full two-round interval run on the adaptive prover, in protocol order. -/
 theorem interval_two_rounds :
-    (intervalVerifier K 1 2 (⇑D₀) events 0 2 (by decide)).run intervalStart
+    (intervalVerifier K 1 2 (⇑D₀) 0 2 (by decide)).run intervalStart
       (fun _ => original) adaptive = (do
     let a ← eventE 0
     let r : K ← drawE (headNode 1)
@@ -78,7 +78,7 @@ theorem interval_two_rounds :
     pure (⟨consTranscript (affine a 1) r (consTranscript (affine (b + a) (a * r + 1)) s ⟨⟩), (),
       some (⟨(b + a) * s + (a * r + 1), ![r, s]⟩, fun _ => original)⟩ :
       Outcome oracleRoles (protocol K 1 2) (fun _ => Unit)
-        (fun _ => RoundStatement K 2 ⟨2 + 0, by decide⟩ × ∀ i, PolynomialData K 2 1 i))) := by
+        (RoundStatement K 2 ⟨2 + 0, by decide⟩ × ∀ i, PolynomialData K 2 1 i))) := by
   rw [interval_run_eq]
   erw [run_adaptive]
   refine (_root_.map_bind _ _ _).trans (bind_congr fun a => ?_)
@@ -94,10 +94,11 @@ theorem interval_two_rounds :
 /-- The public interval append of two one-round interval verifiers returns target `7` and records
 the order `[0, 1, 2, 1, 3]`, as frozen `Protocol.lean` #7 does for the composed run. -/
 theorem public_append_record :
-    (simulateQ record ((fun obs => obs.2.2.map fun t => t.1.target) <$>
-      ((intervalVerifier K 1 2 (⇑D₀) events 0 1 (by decide)).append
-        (fun _ => intervalVerifier K 1 2 (⇑D₀) events (1 + 0) 1 (by decide))
-        (publicIntervalCompatibility events (⇑D₀) 0 1 (by decide))).run intervalStart
+    (simulateQ record ((fun obs => obs.2.2.map fun t => RoundStatement.target (R := K) t.1) <$>
+      ((intervalVerifier K 1 2 (⇑D₀) 0 1 (by decide)).append
+        (protocol₂ := fun _ => protocol K 1 1)
+        (fun _ => intervalVerifier K 1 2 (⇑D₀) (1 + 0) 1 (by decide))
+        (publicIntervalCompatibility (n := 2) (⇑D₀) 0 1 (by decide))).run intervalStart
           (fun _ => original) adaptive)).run [] =
       (some 7, [0, 1, 2, 1, 3]) := by
   rw [run_append_public_intervalVerifier, Functor.map_map]
@@ -110,12 +111,13 @@ end Sumcheck.EffectsTest
 
 namespace Sumcheck.IntervalTest
 open Polynomial MvPolynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens
-  Interactive.Oracle OracleComp OracleSpec
+  OracleComp OracleSpec
 
 noncomputable section
 
-/-- An unused ambient oracle for deterministic interaction-layer executions. -/
-abbrev ambient : OracleSpec Unit := Unit →ₒ Unit
+/-- An oracle that the prover may query in deterministic executions. These provers never query
+it. -/
+abbrev proverOracle : OracleSpec Unit := Unit →ₒ Unit
 
 /-- A repeated indexed domain, with both occurrences retained. -/
 def repeated : Fin 2 → ℕ := fun _ => 0
@@ -130,7 +132,7 @@ def zeroInput : ℕ⦃≤ 0⦄[X Fin 3] := ⟨0, by simp⟩
 def initial : RoundStatement ℕ 3 1 := ⟨0, ![7]⟩
 
 /-- A deterministic one-round handler answers with `3` and never samples uniformly. -/
-def oneHandler : QueryImpl (ambient + challengeSpec oracleRoles (protocol ℕ 0 1)) Id :=
+def oneHandler : QueryImpl (proverOracle + challengeSpec oracleRoles (protocol ℕ 0 1)) Id :=
   QueryImpl.addLift ⟨fun _ => (pure () : Id Unit)⟩ (indexedRoundDraw (deg := 0) (pure 3 : Id ℕ))
 
 /-- The nonzero-start transcript accepts and appends its challenge to the earlier prefix. -/
@@ -145,15 +147,15 @@ theorem nonzero_verdict :
 
 /-- The actual interval run preserves its private output and the earlier challenge. -/
 theorem nonzero_run :
-    simulateQ oneHandler ((intervalVerifier ℕ 0 3 repeated ambient 1 1 (by decide)).run
-      initial (fun _ => zeroInput) (committedProver ambient zeroMessage (fun _ => 37))) =
+    simulateQ oneHandler ((intervalVerifier ℕ 0 3 repeated 1 1 (by decide)).run
+      initial (fun _ => zeroInput) (committedProver proverOracle zeroMessage (fun _ => 37))) =
       ⟨roundTranscript zeroMessage 3, 37, some (⟨0, ![7, 3]⟩, fun _ => zeroInput)⟩ := by
   rw [intervalVerifier_run_one, simulateQ_map]
   change (⟨roundTranscript zeroMessage 3, 37,
     (intervalVerdict repeated 1 (intervalInitial 1 1 (by decide) initial)
       (roundTranscript zeroMessage 3)).map (fun t => (t, fun _ => zeroInput))⟩ :
       Outcome oracleRoles (protocol ℕ 0 1) (fun _ => ℕ)
-        (fun _ => RoundStatement ℕ 3 2 × (∀ i, PolynomialData ℕ 3 0 i))) = _
+        (RoundStatement ℕ 3 2 × (∀ i, PolynomialData ℕ 3 0 i))) = _
   rw [nonzero_verdict]
   rfl
 
@@ -174,9 +176,9 @@ theorem zero_count :
 /-- The actual empty interval executes the prover's leaf action and accepts the same claim. -/
 theorem zero_run :
     ((fun obs => (obs.2.1, obs.2.2.map (fun t => (t.1.target, t.1.challenges 0)))) <$>
-      (intervalVerifier ℕ 0 3 repeated ambient 1 0 (by decide)).run (ProverOut := fun _ => ℕ)
+      (intervalVerifier ℕ 0 3 repeated 1 0 (by decide)).run (ProverOut := fun _ => ℕ)
         initial (fun _ => zeroInput)
-        (pure 43 : OracleComp ambient ℕ)) = pure (43, some (0, 7)) := by
+        (pure 43 : OracleComp proverOracle ℕ)) = pure (43, some (0, 7)) := by
   rw [intervalVerifier_run_zero]
   simp only [simulateQ_pure, LawfulApplicative.map_pure]
   rfl
@@ -198,16 +200,14 @@ theorem repeated_projectedMap (r : ℕ) :
 
 /-- Generic interaction-layer suffix soundness retains arbitrary nonzero starts and zero counts. -/
 example {R : Type} [CommSemiring R] [DecidableEq R] [IsDomain R] [Fintype R]
-    [SampleableType R] {n deg d : ℕ} (D : Fin d → R) {ι σ : Type} (a : OracleSpec ι)
-    (init : ProbComp σ) (impl : QueryImpl a (StateT σ ProbComp))
+    [SampleableType R] {n deg d : ℕ} (D : Fin d → R)
     (start count : ℕ) (finish : start + count = n) :
-    (intervalVerifier R deg n D a start count finish.le).soundness
-      ((StatefulOracle.mk _ init impl).prod (.ofStateless
-      (indexedDraw (R := R) (deg := deg) count)))
-      (intervalInputRelation D ⟨start, by omega⟩)
-      (intervalOutputRelation D ⟨count + start, by omega⟩ count)
+    (intervalVerifier R deg n D start count finish.le).soundness
+      (.ofStateless (indexedDraw (R := R) (deg := deg) count))
+      (intervalInputRelation D ⟨start, by omega⟩).language
+      (intervalOutputRelation D ⟨count + start, by omega⟩).language
       ((count : ENNReal) * (((deg : NNReal) / Fintype.card R : NNReal) : ENNReal)) :=
-  intervalVerifier_soundness D a ⟨_, init, impl⟩ start count finish
+  intervalVerifier_soundness D start count finish
 
 end
 
@@ -232,7 +232,7 @@ run_cmd
       ``Sumcheck.behaviorIntervalVerifier_run_zero,
       ``Sumcheck.Interpreted.run_transport,
       ``Sumcheck.projectedMap, ``Sumcheck.simulateQ_projectedQuery,
-      ``Sumcheck.projectedQuery_isChargeBound, ``OracleVerifier.run_eq_decideWith,
+      ``Sumcheck.projectedQuery_isChargeBound, ``OracleVerifier.run_eq,
       ``Sumcheck.Impl.Computable.indexedRoundPolynomial_toPoly,
       ``Sumcheck.Computable.indexedRoundPolynomial_toPoly,
       ``Sumcheck.Computable.projectedMessage_evaluate,

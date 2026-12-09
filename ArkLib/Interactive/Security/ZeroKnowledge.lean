@@ -6,140 +6,159 @@ Authors: ArkLib Contributors
 module
 
 public import ArkLib.Interactive.Security.Completeness
+public import ArkLib.Interactive.Security.Extractor
 public import VCVio.EvalDist.DiscreteTVDist
 
 /-!
 # Statistical honest-verifier zero knowledge
 
-The honest experiment returns the path and public transcript before the verifier decides.
-The verifier's decision can also depend on the world state left by the prover.
-The simulator samples a view from the input statement alone.
+The honest verifier's view is the shape path, the public transcript and the log of the world
+queries that the verifier makes while it decides, with their answers. The verifier has no private
+coins, so these determine everything it computes. The log matters because the verifier can read
+world state that the prover wrote: a view without it can hide what the verifier learns.
+
+The simulator samples a view from the input statement alone, or fails. A simulator that fails on
+a related statement is charged for it, since the honest view never fails. Failure lets a
+simulator exist when the view type is empty and no statement is related.
 -/
 
 @[expose] public section
 
 namespace Interactive
 
-open Interaction PFunctor FreeM Interaction.TwoParty.Lens OracleComp Oracle
+open Interaction PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec
 open scoped ENNReal ProbabilityTheory
 
-/-- The shape path and public transcript of an interaction on a fixed statement. -/
-abbrev HonestVerifierView (protocol : Protocol) := (path : Path protocol) × PlainView protocol path
+/-- The honest verifier's view of an interaction on a fixed statement: the shape path, the
+public transcript, and the log of the world queries the verifier makes while it decides. -/
+abbrev HonestVerifierView {ι : Type} (ambient : OracleSpec ι) (protocol : Protocol) :=
+  (path : Path protocol) × TranscriptAt plainRoles protocol path × QueryLog ambient
 
-/-- A simulator samples an honest-verifier view from the input statement alone. Its type
-places no running-time bound on the probabilistic computation. -/
-abbrev HonestVerifierSimulator (StmtIn : Type) (protocol : Protocol) := StmtIn → ProbComp
-    (HonestVerifierView protocol)
+/-- A simulator samples an honest-verifier view from the input statement alone, or returns
+`none`. Its type places no running-time bound on the probabilistic computation. -/
+abbrev HonestVerifierSimulator {ι : Type} (ambient : OracleSpec ι) (StmtIn : Type)
+    (protocol : Protocol) :=
+  StmtIn → ProbComp (Option (HonestVerifierView ambient protocol))
 
 namespace Reduction
 
 variable {ι : Type} {ambient : OracleSpec ι} {protocol : Protocol}
-  {StmtIn : Type} {WitIn : StmtIn → Type} {StmtOut : Path protocol → Type} {ProverOut : Transcript
-    plainRoles protocol → Type}
-  (R : Reduction ambient protocol StmtIn WitIn StmtOut ProverOut)
+  {StmtIn WitIn StmtOut WitOut : Type}
+  (R : Reduction ambient protocol StmtIn WitIn StmtOut WitOut)
 
-/-- Run the interaction and retain the path and public view before the verifier decides.
-The prover's terminal output computation runs with all its effects before its value is discarded. -/
-def viewProgram (stmt : StmtIn) (wit : WitIn stmt) :
-    OracleComp (unifSpec + (ambient + challengeSpec plainRoles protocol)) (HonestVerifierView
-      protocol) :=
-  (fun r => ⟨Transcript.path r.1, toPlainView protocol r.1⟩) <$>
-    Interaction.TwoParty.Lens.run protocol ((R.prover stmt wit).simulate QueryImpl.proverWithCoins)
-      (sampler plainRoles protocol QueryImpl.challengeWithCoins)
+/-- Run the honest prover against the verifier and keep the verifier's view: the path, the
+public transcript, and the log of the verifier's world queries. The prover's terminal output
+computation runs with all its effects before the verifier decides. The prover's private coins and
+world queries are not part of the view. -/
+def viewProgram (stmt : StmtIn) (wit : WitIn) :
+    OracleComp (unifSpec + (ambient + challengeSpec plainRoles protocol))
+      (HonestVerifierView ambient protocol) := do
+  let ⟨⟨tr, _, _⟩, _, verifierLog⟩ ← R.verifier.runWithLog stmt (R.prover stmt wit)
+  pure ⟨Generic.Transcript.path tr, ⟨tr, rfl⟩, verifierLog⟩
 
-/-- Running the verifier's decision after `viewProgram` is the same oracle program as running
-the full reduction and keeping its path and verdict. Both execute the prover's terminal
-computation before running the decision in the resulting world state. -/
-theorem viewProgram_bind_decide (stmt : StmtIn) (wit : WitIn stmt) :
-    (do
-      let ⟨path, view⟩ ← R.viewProgram stmt wit
-      let verdict ← simulateQ QueryImpl.verifierWithCoins (R.verifier.decide stmt path view).run
-      pure (⟨path, verdict⟩ : (path : Path protocol) × Option (StmtOut path))) =
-    (fun r => ⟨Transcript.path r.1, r.2.2⟩) <$> R.runOutcome stmt wit := by
-  simp only [viewProgram, runOutcome, Verifier.runWithCoins, Verifier.liftWorld_self,
-    bind_map_left, _root_.map_bind, LawfulApplicative.map_pure]
+/-- The view program runs the prover, then logs the verifier's decision on its transcript.
+The prover's query log does not affect the view. -/
+theorem viewProgram_eq_bind (stmt : StmtIn) (wit : WitIn) :
+    R.viewProgram stmt wit = (do
+      let result ← Interaction.TwoParty.Lens.run protocol
+        ((R.prover stmt wit).simulate QueryImpl.proverWithCoins)
+        (sampler plainRoles protocol QueryImpl.challengeWithCoins)
+      let tr : Transcript protocol := result.1
+      let (_, log) ←
+        (simulateQ QueryImpl.verifierWithCoins.withLogging
+          (R.verifier.verify stmt tr).run).run
+      pure ⟨tr.path, ⟨tr, rfl⟩, log⟩) := by
+  let finish (result : (_ : Transcript protocol) × (StmtOut × WitOut) × Unit) :
+      OracleComp (unifSpec + (ambient + challengeSpec plainRoles protocol))
+        (HonestVerifierView ambient protocol) := do
+    let tr := result.1
+    let (_, log) ← (simulateQ QueryImpl.verifierWithCoins.withLogging
+      (R.verifier.verify stmt tr).run).run
+    pure (⟨tr.path, ⟨tr, rfl⟩, log⟩ : HonestVerifierView ambient protocol)
+  unfold viewProgram Verifier.runWithLog
+  simp only [bind_assoc, LawfulMonad.pure_bind]
+  exact (bind_map_left Prod.fst _ finish).symm.trans
+    (congrArg (fun program => program >>= finish) (fst_map_withWorldQueryLog _))
 
 variable [∀ c, SampleableType (challengeSpec plainRoles protocol c)]
   (world : StatefulOracle unifSpec ambient)
 
-/-- Sample the honest verifier's path and public transcript before its decision, as in
-[CO25, Definition 7.2]. The experiment initializes `world`, draws fresh uniform challenges and
-private coins, and executes the prover's terminal computation before returning the view. -/
-def honestVerifierView (stmt : StmtIn) (wit : WitIn stmt) : ProbComp (HonestVerifierView
-    protocol) :=
+/-- Sample the honest verifier's view, as in [CO25, Definition 7.2], with the verifier's world
+queries added. The experiment initializes `world`, draws fresh uniform challenges and private
+coins, runs the prover and its terminal computation, and then runs the verifier's decision. -/
+def honestVerifierView (stmt : StmtIn) (wit : WitIn) : ProbComp (HonestVerifierView
+    ambient protocol) :=
   (world.prod (.fresh _)).experiment (R.viewProgram stmt wit)
 
 /-- For each related statement `stmt` and witness `w`, the total variation distance between
-the honest verifier's view and `simulator stmt` is at most `error stmt`. Each honest experiment
+the honest verifier's view and `simulator stmt` is at most `error stmt`. The honest view is
+tagged with `some`, so simulator failure counts towards the distance. Each honest experiment
 starts with a freshly initialized world. The distance condition of [CO25, §7.1, Definition 7.3]
 and [ChiesaYogev2024, Definitions 13.1.6–13.1.7] applies here to an unrestricted simulator. -/
-def hvzkWith (inputRelation : PromiseRelation StmtIn) (witness : ∀ stmt, inputRelation.Witness stmt
-    → WitIn stmt)
-    (simulator : HonestVerifierSimulator StmtIn protocol) (error : StmtIn → ℝ≥0∞) : Prop :=
-  ∀ stmt w, inputRelation.rel stmt w →
-    ENNReal.ofReal (discreteTVDist (R.honestVerifierView world stmt (witness stmt w))
+def hvzkWith (inputRelation : Set (StmtIn × WitIn))
+    (simulator : HonestVerifierSimulator ambient StmtIn protocol) (error : StmtIn → ℝ≥0∞) :
+    Prop :=
+  ∀ stmt w, (stmt, w) ∈ inputRelation →
+    ENNReal.ofReal (discreteTVDist (some <$> R.honestVerifierView world stmt w)
       (simulator stmt)) ≤ error stmt
 
 /-- Statistical honest-verifier zero knowledge means one unrestricted simulator achieves
 the stated error on every related statement and witness. The simulator receives only the
 statement. -/
-def hvzk (inputRelation : PromiseRelation StmtIn) (witness : ∀ stmt, inputRelation.Witness stmt →
-    WitIn stmt)
-    (error : StmtIn → ℝ≥0∞) : Prop :=
-  ∃ simulator, R.hvzkWith world inputRelation witness simulator error
+def hvzk (inputRelation : Set (StmtIn × WitIn)) (error : StmtIn → ℝ≥0∞) : Prop :=
+  ∃ simulator, R.hvzkWith world inputRelation simulator error
 
-variable {R world} {inputRelation : PromiseRelation StmtIn} {witness : ∀ stmt,
-    inputRelation.Witness stmt → WitIn stmt}
+variable {R world} {inputRelation : Set (StmtIn × WitIn)}
 
 /-- A simulator that achieves one error bound also achieves any larger pointwise bound. -/
-theorem hvzkWith_mono {simulator : HonestVerifierSimulator StmtIn protocol} {ε δ : StmtIn → ℝ≥0∞}
-    (h : R.hvzkWith world inputRelation witness simulator ε) (hle : ε ≤ δ) :
-    R.hvzkWith world inputRelation witness simulator δ :=
+theorem hvzkWith_mono {simulator : HonestVerifierSimulator ambient StmtIn protocol}
+    {ε δ : StmtIn → ℝ≥0∞}
+    (h : R.hvzkWith world inputRelation simulator ε) (hle : ε ≤ δ) :
+    R.hvzkWith world inputRelation simulator δ :=
   fun stmt w hw => (h stmt w hw).trans (hle stmt)
 
 /-- If each statement has the same view distribution for all of its related witnesses, there exists
 a simulator with zero error. The simulator may use `fallback` for statements outside the language.
 -/
-theorem hvzk_of_witness_independent (fallback : HonestVerifierSimulator StmtIn protocol)
-    (h : ∀ stmt u v, inputRelation.rel stmt u → inputRelation.rel stmt v →
-      R.honestVerifierView world stmt (witness stmt u) =ᵈ
-        R.honestVerifierView world stmt (witness stmt v)) :
-    R.hvzk world inputRelation witness (fun _ => 0) := by
+theorem hvzk_of_witness_independent (fallback : HonestVerifierSimulator ambient StmtIn protocol)
+    (h : ∀ stmt u v, (stmt, u) ∈ inputRelation → (stmt, v) ∈ inputRelation →
+      R.honestVerifierView world stmt u =ᵈ R.honestVerifierView world stmt v) :
+    R.hvzk world inputRelation (fun _ => 0) := by
   classical
-  refine ⟨fun stmt => if hs : ∃ w, inputRelation.rel stmt w then
-    R.honestVerifierView world stmt (witness stmt hs.choose) else fallback stmt, ?_⟩
+  refine ⟨fun stmt => if hs : ∃ w, (stmt, w) ∈ inputRelation then
+    some <$> R.honestVerifierView world stmt hs.choose else fallback stmt, ?_⟩
   intro stmt w hw
-  have hs : ∃ v, inputRelation.rel stmt v := ⟨w, hw⟩
-  have heq := h stmt w hs.choose hw hs.choose_spec
+  have hs : ∃ v, (stmt, v) ∈ inputRelation := ⟨w, hw⟩
+  have heq := (h stmt w hs.choose hw hs.choose_spec).map some
   simpa only [dite_eq_left hs, discreteTVDist.eq_zero_of_evalDistEq heq,
     ENNReal.ofReal_zero]
     using (le_refl (0 : ℝ≥0∞))
 
 /-- If each statement has at most one related witness, the reduction admits a simulator with
 zero error. -/
-theorem hvzk_of_uniqueWitness (fallback : HonestVerifierSimulator StmtIn protocol)
-    (h : ∀ stmt u v, inputRelation.rel stmt u → inputRelation.rel stmt v → u = v) :
-    R.hvzk world inputRelation witness (fun _ => 0) := by
+theorem hvzk_of_uniqueWitness (fallback : HonestVerifierSimulator ambient StmtIn protocol)
+    (h : ∀ stmt u v, (stmt, u) ∈ inputRelation → (stmt, v) ∈ inputRelation → u = v) :
+    R.hvzk world inputRelation (fun _ => 0) := by
   apply hvzk_of_witness_independent fallback
   intro stmt u v hu hv
   rw [h stmt u v hu hv]
 
 /-- The supremum of `error stmt` over statements in `inputRelation.language` with size at most `n`,
 equal to zero when there are no such statements. The supremum is noncomputable. -/
-noncomputable def honestVerifierErrorEnvelope (inputRelation : PromiseRelation StmtIn)
+noncomputable def honestVerifierErrorEnvelope (inputRelation : Set (StmtIn × WitIn))
     (size : StmtIn → ℕ)
     (error : StmtIn → ℝ≥0∞) (n : ℕ) : ℝ≥0∞ :=
-  ⨆ (stmt : StmtIn) (_ : inputRelation.language stmt) (_ : size stmt ≤ n), error stmt
+  ⨆ (stmt ∈ inputRelation.language) (_ : size stmt ≤ n), error stmt
 
 /-- A size envelope bounds the simulator's error on each related input within the size limit. -/
-theorem hvzkWith_le_envelope {simulator : HonestVerifierSimulator StmtIn protocol} {ε : StmtIn →
-    ℝ≥0∞}
-    (h : R.hvzkWith world inputRelation witness simulator ε) (size : StmtIn → ℕ) {n : ℕ}
-    {stmt : StmtIn} {w : inputRelation.Witness stmt} (hw : inputRelation.rel stmt w)
-      (hs : size stmt ≤ n) :
-    ENNReal.ofReal (discreteTVDist (R.honestVerifierView world stmt (witness stmt w))
+theorem hvzkWith_le_envelope {simulator : HonestVerifierSimulator ambient StmtIn protocol}
+    {ε : StmtIn → ℝ≥0∞}
+    (h : R.hvzkWith world inputRelation simulator ε) (size : StmtIn → ℕ) {n : ℕ}
+    {stmt : StmtIn} {w : WitIn} (hw : (stmt, w) ∈ inputRelation) (hs : size stmt ≤ n) :
+    ENNReal.ofReal (discreteTVDist (some <$> R.honestVerifierView world stmt w)
       (simulator stmt)) ≤ honestVerifierErrorEnvelope inputRelation size ε n :=
-  (h stmt w hw).trans (le_iSup_of_le stmt (le_iSup_of_le ⟨w, hw⟩ (le_iSup_of_le hs le_rfl)))
+  (h stmt w hw).trans (le_iSup_of_le stmt
+    (le_iSup_of_le ((Set.mem_language_iff _ _).mpr ⟨w, hw⟩) (le_iSup_of_le hs le_rfl)))
 
 end Reduction
 

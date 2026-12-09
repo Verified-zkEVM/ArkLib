@@ -18,8 +18,7 @@ namespace Interactive
 open PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec
 open scoped ENNReal
 
-variable {ι StmtIn : Type} {ambient : OracleSpec ι} {protocol : Protocol} {StmtOut : Path protocol
-    → Type}
+variable {ι StmtIn : Type} {ambient : OracleSpec ι} {protocol : Protocol} {StmtOut : Type}
   {Out : StmtIn → Path protocol → Type}
 
 /-- Charge each keyed query by its node error. The prover's coins and the world are free. -/

@@ -43,7 +43,7 @@ The *shape restriction* follows from the branch types. A challenge or an oracle 
 -- Two full transcripts that differ only in challenges and oracle payloads have the same shape
 -- path, and therefore the same suffix tree.
 theorem path_eq_of_publicMessages_eq
-    (tr tr' : Transcript plainRoles s) (h : publicMessages tr = publicMessages tr') :
+    (tr tr' : Transcript s) (h : publicMessages tr = publicMessages tr') :
     tr.path = tr'.path
 ```
 

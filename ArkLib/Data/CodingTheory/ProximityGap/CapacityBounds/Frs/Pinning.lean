@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2026 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Alexander Hicks, Aleph
+Authors: Alexander Hicks
 -/
 module
 
@@ -11,6 +11,8 @@ public import ArkLib.Data.CodingTheory.ProximityGap.CapacityBounds.Frs.LineDecod
 # Pinning induction for the folded Reed--Solomon capacity bound
 
 Internal pinning and rank-drop infrastructure used by the public FRS capacity theorem.
+
+Parts of this file were produced with Aleph (Logical Intelligence).
 -/
 
 @[expose] public section

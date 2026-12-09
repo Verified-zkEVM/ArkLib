@@ -25,7 +25,7 @@ rev = "23fdea477b23f85633d843fb9e152a7b5d3eb9dd"
 [[require]]
 name = "CompPoly"
 git = "https://github.com/Verified-zkEVM/CompPoly"
-rev = "46a6c395945ff6db6b6cb4879d501cc3b7f7f5b3"
+rev = "86af59e4b5ee3ab45308dda2cd0b0ca54613e595"
 
 [[lean_lib]]
 name = "ArkLibLintPlugin"

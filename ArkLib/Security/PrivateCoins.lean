@@ -74,9 +74,39 @@ scoped instance (priority := low - 1) instHAddLiftLeft
     (left : QueryImpl a m) (right : QueryImpl b n) :
     left + right = left.liftTarget n + right := rfl
 
+/-- Add uniform private coins before a stateful public handler. -/
+abbrev withUniformCoins {ι σ : Type} {publicSpec : OracleSpec ι}
+    (impl : QueryImpl publicSpec (StateT σ ProbComp)) :
+    QueryImpl (unifSpec + publicSpec) (StateT σ ProbComp) :=
+  (QueryImpl.id' unifSpec).addLift impl
+
+/-- Reassociate three oracle slots while retaining their order. -/
+@[simps]
+def assocRight {ι κ ν : Type} {a : OracleSpec ι} {b : OracleSpec κ} {c : OracleSpec ν} :
+    QueryImpl ((a + b) + c) (OracleComp (a + (b + c))) where
+  toFun
+  | .inl (.inl q) => (a + (b + c)).query (.inl q)
+  | .inl (.inr q) => (a + (b + c)).query (.inr (.inl q))
+  | .inr q => (a + (b + c)).query (.inr (.inr q))
+
 end QueryImpl
 
 namespace OracleComp
+
+/-- Reassociate a computation's oracle spec while retaining the order of the slots. -/
+def assocRight {ι κ ν α : Type} {a : OracleSpec ι} {b : OracleSpec κ} {c : OracleSpec ν}
+    (p : OracleComp ((a + b) + c) α) : OracleComp (a + (b + c)) α :=
+  simulateQ QueryImpl.assocRight p
+
+/-- Reassociation agrees with the same handlers grouped to match the original spec. -/
+theorem simulateQ_assocRight {ι κ ν α : Type} {a : OracleSpec ι} {b : OracleSpec κ}
+    {c : OracleSpec ν} {m : Type → Type} [Monad m] [LawfulMonad m]
+    (ha : QueryImpl a m) (hb : QueryImpl b m) (hc : QueryImpl c m)
+    (p : OracleComp ((a + b) + c) α) :
+    simulateQ (ha + (hb + hc)) p.assocRight = simulateQ ((ha + hb) + hc) p := by
+  apply QueryImpl.simulateQ_simulateQ_eq_of_apply
+  intro q
+  rcases q with (q | q) | q <;> simp [QueryImpl.assocRight_apply]
 
 variable {ι κ α σ : Type} {publicSpec : OracleSpec ι} {privateSpec : OracleSpec κ}
 
@@ -200,6 +230,20 @@ theorem snd_withQueryLog_liftComp_left {ι κ α : Type}
     simpa [QueryLog.snd] using ih u
 
 variable {ι κ α σ : Type} {publicSpec : OracleSpec ι} {privateSpec : OracleSpec κ}
+
+/-- Sampling uniform private coins leaves the public handler's state unchanged. -/
+theorem simulateQ_samplePrivateUniform
+    (publicImpl : QueryImpl publicSpec (StateT σ ProbComp))
+    (α : Type) [SampleableType α] :
+    simulateQ publicImpl.withUniformCoins (samplePrivateUniform (publicSpec := publicSpec) α) =
+      (liftM ($ᵗ α) : StateT σ ProbComp α) := by
+  unfold samplePrivateUniform
+  calc
+    _ = simulateQ ((QueryImpl.id' unifSpec).liftTarget (StateT σ ProbComp)) ($ᵗ α) := by
+      apply QueryImpl.simulateQ_simulateQ_eq_of_apply
+      intro q
+      simp [QueryImpl.withUniformCoins, QueryImpl.addLift_def]
+    _ = _ := by rw [simulateQ_liftTarget, simulateQ_id']
 
 /-- Normalization preserves the entire computation, including its public-oracle state. -/
 theorem simulateQ_normalizePrivateCoins

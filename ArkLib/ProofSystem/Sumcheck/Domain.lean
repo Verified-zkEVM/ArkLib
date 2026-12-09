@@ -40,8 +40,6 @@ case-by-case basis (Boolean hypercube, SWIRL-style hyperprism, …).
 * `SumcheckDomain.prepend` — prepend a coordinate (used to build heterogeneous domains).
 * `boolDomain R k` — the Boolean hypercube `{0,1}^k` (the canonical `0 ↦ 0, 1 ↦ 1` embedding in
   every coordinate). The plain multilinear sum-check instance.
-* `hyperprismDomain R Dskip k` — SWIRL's hyperprism `𝔻 = D × {0,1}^k`: coordinate `0` over a
-  `2^ℓ`-point univariate "skip" domain `Dskip`, the remaining `k` coordinates Boolean.
 
 The summation-domain abstraction is intentionally **degree-free**: the per-round polynomial degree
 (`d`, or a per-variable / prismalinear bound) is a separate parameter, kept out of this module.
@@ -202,12 +200,3 @@ theorem sum_cube_boolDomain {R : Type u} [CommSemiring R] [Nontrivial R] {M : Ty
     beta_reduce
     generalize y i = b
     fin_cases b <;> simp
-
-/-- A *hyperprism* domain `𝔻 = D × {0,1}^k` (SWIRL): coordinate `0` ranges over a given `2^ℓ`-point
-univariate "skip" domain `Dskip`, and the remaining `k` coordinates are Boolean.
-
-`Dskip` is taken as a parameter here; constructing the concrete smooth multiplicative coset of order
-`2^ℓ` (which needs the `2^ℓ ∣ |R×|` smoothness assumption and a chosen generator) is deferred. -/
-def hyperprismDomain (R : Type u) [CommSemiring R] [Nontrivial R] {ℓ : ℕ}
-    (Dskip : Fin (2 ^ ℓ) ↪ R) (k : ℕ) : SumcheckDomain R (k + 1) :=
-  SumcheckDomain.prepend Dskip (boolDomain R k)

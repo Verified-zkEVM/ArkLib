@@ -1,6 +1,6 @@
 # Interaction framework roadmap
 
-**Last reviewed:** 2026-11-04. This page lists the remaining design and implementation work for
+**Last reviewed:** 2026-12-08. This page lists the remaining design and implementation work for
 ArkLib's interaction layer (`ArkLib/Interactive/`). The
 [current-status page](00-current-status.md) records what has landed and the supported dependency
 versions. Protocol-level status, including the legacy-layer protocol developments, is on the
@@ -44,7 +44,10 @@ port a protocol.
    CompPoly evaluation tables, with proved message/update algorithms and separately stated costs.
    The computable general prover alone makes no efficiency claim. Extend the single-round
    legacy correspondence to relate the complete legacy-layer and interaction-layer security games;
-   do not treat the interaction-layer result as silently proving the legacy declarations.
+   do not treat the interaction-layer result as silently proving the legacy declarations. Relate
+   the relative formulation `(Sumcheck.Relative.oracleSummand R deg).chain`
+   ([D13](interaction-rebuild/D13-choreo.md), [D14](interaction-rebuild/D14-sumcheck-summands.md))
+   to `indexedVerifier`.
 2. **An interaction-layer knowledge client.** Instantiate `KnowledgeStateFunction` for a protocol
    with a nontrivial witness, for example a committed or hidden polynomial. State the witness
    relation explicitly and prove `OracleVerifier.rbrKnowledgeSoundness` for the actual verifier,
@@ -69,6 +72,19 @@ which one run executes the strategies against a verifier replaying a challenge s
 consumers (special soundness, coordinate-wise special soundness, Hachi). The issue records the
 decisions: a fixed private tape, expected and truncated run-count bounds, and public-coin
 verifiers only.
+
+Record [D12](interaction-rebuild/D12-resources-and-rewinding.md#5-rewinding-design-note) proposes
+the interaction-layer interface. A harness records handles at challenge nodes, and a
+`rewindSpec` oracle resumes a handle under a challenge script. The record also fixes the reset
+policy for each oracle, the extractor's expected and truncated resume counts, and the bounds to
+prove. It is a
+design note awaiting approval; the record lists the open questions.
+
+**Interface rework.** Records D10–D12 propose plain relations and plain interfaces, a verifier
+that decides on one transcript, oracle security through `toPlain`, resources on adversary and
+extraction models, and zero-knowledge interfaces. The
+[order of work](interaction-rebuild/README.md#interface-rework) lists the PRs. The first, the
+renames in #1698, has merged.
 
 **From state restoration to compiled protocols.** The interaction-layer state-restoration theorem
 bounds the restoration game for the interaction-layer verifier. Fiat–Shamir and BCS still need bridges that state their

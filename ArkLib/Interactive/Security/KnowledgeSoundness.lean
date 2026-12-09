@@ -5,7 +5,7 @@ Authors: Quang Dao
 -/
 module
 
-public import ArkLib.Interactive.Security.Extractor
+public import ArkLib.Interactive.Security.ExtractorToPlain
 
 /-!
 # Knowledge soundness
@@ -40,9 +40,9 @@ reduction form as `Verifier.knowledgeSoundness` in `ArkLib/OracleReduction/Secur
   cannot find a valid witness.
 * **Cost.** The extractor's cost, as its interface counts it, is at most `budget`.
   Straight-line interfaces have cost `0`, which is also the default budget.
-* **The bad event.** The adversary chooses an admissible statement, the verifier accepts with
+* **The bad event.** The adversary chooses a statement, the verifier accepts with
   a valid output (`OutputJudgement.valid`), and the extractor returns `none` or a wrong witness.
-  The outer measure of this event is at most `ε`.
+  The probability of this event is at most `ε`.
 
 `AdversaryModel.knowledgeSoundness` chooses one extractor before the adversary.
 `AdversaryModel.knowledgeSoundnessWith` requires all three conditions for every adversary.
@@ -50,12 +50,16 @@ reduction form as `Verifier.knowledgeSoundness` in `ArkLib/OracleReduction/Secur
 `AdversaryModel.knowledgeSoundnessWith_ofFamily_iff` recovers the per-statement bound from these
 constructors.
 
-Knowledge soundness requires a discrete measurable space on statements. Since every statement set
-is measurable, the marginal equality preserves the probability that the chosen statement belongs to
-any given set. With the indiscrete space on two statements, the adversary could always choose one
-statement and the extractor could always record the other with the same marginal distribution. As
-in the fixed-statement definition, a coarse measurable space on outcomes can likewise make distinct
-outcomes indistinguishable to the marginal check.
+The model's outcome distribution and the extraction experiment are measures for the discrete
+measurable space `⊤` on the whole types `StmtIn × Outcome` and
+`StmtIn × Outcome × Option WitIn`. Every set is then an event, whatever the statement, outcome
+and witness types. The bad event is measurable, and the marginal equality compares the two
+distributions on every set of statement–outcome pairs. A coarser space breaks these guarantees.
+With the indiscrete space on two statements, the adversary could always choose one statement and
+the extractor could always record the other with the same marginal distribution. With the
+indiscrete space on two witnesses, an extractor that always returns the valid witness would still
+be charged for the invalid one, since the only measurable set that contains the bad event is the
+whole space.
 
 ## Running time of classical extractors
 
@@ -63,7 +67,7 @@ The book's definitions also bound the extractor's running time `et`.
 `Extractor.StraightLine` allows arbitrary functions, including noncomputable ones, and
 `classicalStraightLine` gives every extractor cost `0`. An extractor can ignore the
 transcript and return a valid input witness whenever one exists. For that extractor the bad
-event consists of valid outputs on admissible false statements. Efficient extraction needs a
+event consists of valid outputs on false statements. Efficient extraction needs a
 separate resource bound on the same extractor.
 `RoundByRound/MeasuredExtraction.lean` attaches stage programs and budgets to round-by-round
 extraction, with the limits its module doc lists.
@@ -83,71 +87,74 @@ namespace Interactive
 
 open Interaction
 
-open PFunctor FreeM Interaction.TwoParty.Lens OracleComp Oracle OracleSpec MeasureTheory
+open PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec MeasureTheory
 open scoped ENNReal
 
 /-- For each adversary, the extraction experiment with `E` preserves the joint distribution of the
-statement and outcome, and `E` stays within `budget`. The probability of an admissible
-statement, a valid output, and no valid extracted witness is at most `ε`. -/
-def AdversaryModel.knowledgeSoundnessWith {StmtIn Outcome Context : Type} {StmtOut : Context → Type}
-    [MeasurableSpace StmtIn] [DiscreteMeasurableSpace StmtIn] [MeasurableSpace Outcome]
-    (M : AdversaryModel StmtIn Outcome) (inputRelation : PromiseRelation StmtIn) (outputRelation :
-      PromiseRelation.Family Context StmtOut)
-    [∀ stmt, MeasurableSpace (inputRelation.Witness stmt)]
-    (J : StmtIn → OutputJudgement Outcome outputRelation)
-    (I : ExtractionInterface M (inputRelation.Witness)) (E : I.Ext) (ε : ℝ≥0∞)
+statement and outcome, and `E` stays within `budget`. The probability that the experiment yields
+a statement `stmt`, an outcome `obs` with a valid output, and no witness for `stmt` from the
+extractor is at most `ε`. Both distributions are measures for the discrete measurable space `⊤`,
+so the bad event is measurable and the marginal condition compares every set of statement–outcome
+pairs. -/
+def AdversaryModel.knowledgeSoundnessWith {StmtIn WitIn Outcome StmtOut WitOut : Type}
+    (M : AdversaryModel StmtIn Outcome) (inputRelation : Set (StmtIn × WitIn))
+    (outputRelation : Set (StmtOut × WitOut))
+    (J : StmtIn → OutputJudgement Outcome StmtOut WitOut)
+    (I : ExtractionInterface M WitIn) (E : I.Ext) (ε : ℝ≥0∞)
     (budget : ℝ≥0∞ := 0) : Prop :=
   ∀ adv : M.Adv,
-    (I.experiment E adv).map ExtractionInterface.observation = M.outcome adv ∧
+    @Measure.map _ _ ⊤ ⊤ ExtractionInterface.observation (I.experiment E adv) =
+      M.outcome adv ∧
     I.cost E adv ≤ budget ∧
-    I.experiment E adv {z | inputRelation.admissible z.1 ∧ (J z.1).valid z.2.1 ∧
-      ∀ wit ∈ z.2.2, ¬ inputRelation.rel z.1 wit} ≤ ε
+    I.experiment E adv
+      {⟨stmt, obs, extracted⟩ : StmtIn × Outcome × Option WitIn |
+        (J stmt).valid outputRelation obs ∧ ∀ wit ∈ extracted, (stmt, wit) ∉ inputRelation} ≤ ε
 
 /-- One extractor from `I` must satisfy `AdversaryModel.knowledgeSoundnessWith` for every
 adversary, including the statements each adversary chooses. -/
-def AdversaryModel.knowledgeSoundness {StmtIn Outcome Context : Type} {StmtOut : Context → Type}
-    [MeasurableSpace StmtIn] [DiscreteMeasurableSpace StmtIn] [MeasurableSpace Outcome]
-    (M : AdversaryModel StmtIn Outcome) (inputRelation : PromiseRelation StmtIn) (outputRelation :
-      PromiseRelation.Family Context StmtOut)
-    [∀ stmt, MeasurableSpace (inputRelation.Witness stmt)]
-    (J : StmtIn → OutputJudgement Outcome outputRelation)
-    (I : ExtractionInterface M (inputRelation.Witness)) (ε : ℝ≥0∞)
+def AdversaryModel.knowledgeSoundness {StmtIn WitIn Outcome StmtOut WitOut : Type}
+    (M : AdversaryModel StmtIn Outcome) (inputRelation : Set (StmtIn × WitIn))
+    (outputRelation : Set (StmtOut × WitOut))
+    (J : StmtIn → OutputJudgement Outcome StmtOut WitOut)
+    (I : ExtractionInterface M WitIn) (ε : ℝ≥0∞)
     (budget : ℝ≥0∞ := 0) : Prop :=
   ∃ E : I.Ext, M.knowledgeSoundnessWith inputRelation outputRelation J I E ε budget
 
 /-- In a tagged model, each extraction experiment must preserve its fixed-statement outcome
-distribution and satisfy the cost bound. The bad-event bound applies to each admissible statement.
+distribution and satisfy the cost bound. The bad-event bound applies to each statement.
 -/
-theorem AdversaryModel.knowledgeSoundnessWith_ofFamily_iff {StmtIn Outcome Context : Type}
-    {StmtOut : Context → Type}
-    [MeasurableSpace StmtIn] [DiscreteMeasurableSpace StmtIn] [MeasurableSpace Outcome]
-    {Adv : StmtIn → Type w} {outcome : (stmt : StmtIn) → Adv stmt → Measure Outcome}
+theorem AdversaryModel.knowledgeSoundnessWith_ofFamily_iff
+    {StmtIn WitIn Outcome StmtOut WitOut : Type}
+    {Adv : StmtIn → Type w} {outcome : (stmt : StmtIn) → Adv stmt → Measure[⊤] Outcome}
     {mass_le_one : ∀ stmt adv, outcome stmt adv Set.univ ≤ 1}
-    {inputRelation : PromiseRelation StmtIn} {outputRelation : PromiseRelation.Family Context
-      StmtOut}
-    [∀ stmt, MeasurableSpace (inputRelation.Witness stmt)] {J : StmtIn → OutputJudgement Outcome
-      outputRelation}
+    {inputRelation : Set (StmtIn × WitIn)} {outputRelation : Set (StmtOut × WitOut)}
+    {J : StmtIn → OutputJudgement Outcome StmtOut WitOut}
     {Ext : Type w}
-    {experiment : Ext → (stmt : StmtIn) → Adv stmt → Measure (Outcome × Option
-      (inputRelation.Witness stmt))}
+    {experiment : Ext → (stmt : StmtIn) → Adv stmt → Measure[⊤] (Outcome × Option WitIn)}
     {cost : Ext → (stmt : StmtIn) → Adv stmt → ℝ≥0∞}
     {E : Ext} {ε budget : ℝ≥0∞} :
     (AdversaryModel.ofFamily Adv outcome mass_le_one).knowledgeSoundnessWith inputRelation
       outputRelation J
       (ExtractionInterface.ofFamily Ext experiment cost) E ε budget ↔
-    ∀ stmt (adv : Adv stmt), (experiment E stmt adv).map Prod.fst = outcome stmt adv ∧
+    ∀ stmt (adv : Adv stmt),
+      @Measure.map _ _ ⊤ ⊤ Prod.fst (experiment E stmt adv) = outcome stmt adv ∧
       cost E stmt adv ≤ budget ∧
-      (inputRelation.admissible stmt → experiment E stmt adv {z | (J stmt).valid z.1 ∧
-        ∀ wit ∈ z.2, ¬ inputRelation.rel stmt wit} ≤ ε) := by
+      experiment E stmt adv
+        {(obs, extracted) : Outcome × Option WitIn |
+          (J stmt).valid outputRelation obs ∧ ∀ wit ∈ extracted, (stmt, wit) ∉ inputRelation} ≤
+        ε := by
   have hevent (stmt : StmtIn) (adv : Adv stmt) :
-      (experiment E stmt adv).map (Sigma.mk (β := fun s => Outcome × Option (inputRelation.Witness
-        s)) stmt)
-        {z | inputRelation.admissible z.1 ∧ (J z.1).valid z.2.1 ∧
-        ∀ wit ∈ z.2.2, ¬ inputRelation.rel z.1 wit} ≤ ε ↔
-      (inputRelation.admissible stmt → experiment E stmt adv {z | (J stmt).valid z.1 ∧
-        ∀ wit ∈ z.2, ¬ inputRelation.rel stmt wit} ≤ ε) := by
-    rw [(ExtractionInterface.measurableEmbedding_sigmaMk stmt).map_apply]
-    by_cases h : inputRelation.admissible stmt <;> simp [h]
+      (ExtractionInterface.ofFamily (mass_le_one := mass_le_one) Ext experiment cost).experiment E
+          ⟨stmt, adv⟩
+        {⟨stmt, obs, extracted⟩ : StmtIn × Outcome × Option WitIn |
+          (J stmt).valid outputRelation obs ∧ ∀ wit ∈ extracted, (stmt, wit) ∉ inputRelation} ≤
+        ε ↔
+      experiment E stmt adv
+        {(obs, extracted) : Outcome × Option WitIn |
+          (J stmt).valid outputRelation obs ∧ ∀ wit ∈ extracted, (stmt, wit) ∉ inputRelation} ≤
+        ε := by
+    rw [ExtractionInterface.ofFamily_experiment_apply]
+    rfl
   constructor
   · intro h stmt adv
     have H := h ⟨stmt, adv⟩
@@ -161,22 +168,18 @@ theorem AdversaryModel.knowledgeSoundnessWith_ofFamily_iff {StmtIn Outcome Conte
 section ClassicalPlain
 
 variable {ι κ : Type} {ambient : OracleSpec ι} {verifierSpec : OracleSpec κ}
-  {protocol : Protocol} {StmtIn : Type} {StmtOut : Path protocol → Type} {ProverOut WitOut :
-    Transcript plainRoles protocol → Type}
-  [MeasurableSpace StmtIn] [DiscreteMeasurableSpace StmtIn] [MeasurableSpace (Outcome plainRoles
-    protocol ProverOut StmtOut)]
+  {protocol : Protocol} {StmtIn WitIn : Type} {StmtOut DecodedWit : Type} {ProverOut WitOut :
+    Transcript protocol → Type}
 
 /-- Classical knowledge soundness for a given straight-line extractor. Validity and extraction
 use the same witness decoder. -/
 abbrev Verifier.classicalKnowledgeSoundnessWith
     (V : Verifier verifierSpec protocol StmtIn StmtOut)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol))
-    (inputRelation : PromiseRelation StmtIn) (outputRelation : PromiseRelation.Family
-      (Path protocol) StmtOut)
-    [∀ stmt, MeasurableSpace (inputRelation.Witness stmt)]
+    (inputRelation : Set (StmtIn × WitIn)) (outputRelation : Set (StmtOut × DecodedWit))
     (D : Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut) (WitOut := WitOut)
-      outputRelation)
-    (E : Extractor.StraightLine ambient protocol inputRelation.Witness WitOut) (ε : ℝ≥0∞)
+      StmtOut DecodedWit)
+    (E : Extractor.StraightLine ambient protocol StmtIn WitIn WitOut) (ε : ℝ≥0∞)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance)
     (lawful : @LawfulSubSpec _ _ verifierSpec ambient embedding := by
@@ -185,18 +188,16 @@ abbrev Verifier.classicalKnowledgeSoundnessWith
       first | exact Function.injective_id | exact Sum.inl_injective | exact Sum.inr_injective) :
     Prop :=
   AdversaryModel.knowledgeSoundnessWith _ inputRelation outputRelation (fun _ => D.judgement)
-    (classicalStraightLine inputRelation.Witness V oracle D embedding lawful injective) E ε
+    (classicalStraightLine WitIn V oracle D embedding lawful injective) E ε
 
 /-- Classical knowledge soundness with one straight-line extractor for every tagged prover.
 Validity and extraction use the same witness decoder. -/
 abbrev Verifier.classicalKnowledgeSoundness
     (V : Verifier verifierSpec protocol StmtIn StmtOut)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol))
-    (inputRelation : PromiseRelation StmtIn) (outputRelation : PromiseRelation.Family
-      (Path protocol) StmtOut)
-    [∀ stmt, MeasurableSpace (inputRelation.Witness stmt)]
+    (inputRelation : Set (StmtIn × WitIn)) (outputRelation : Set (StmtOut × DecodedWit))
     (D : Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut) (WitOut := WitOut)
-      outputRelation)
+      StmtOut DecodedWit)
     (ε : ℝ≥0∞)
     (embedding : verifierSpec ⊂ₒ ambient := by
       first | exact OracleSpec.SubSpec.identity _ | infer_instance)
@@ -206,62 +207,121 @@ abbrev Verifier.classicalKnowledgeSoundness
       first | exact Function.injective_id | exact Sum.inl_injective | exact Sum.inr_injective) :
     Prop :=
   AdversaryModel.knowledgeSoundness _ inputRelation outputRelation (fun _ => D.judgement)
-    (classicalStraightLine inputRelation.Witness V oracle D embedding lawful injective) ε
+    (classicalStraightLine WitIn V oracle D embedding lawful injective) ε
 
 end ClassicalPlain
 
+/-! ### Oracle verifiers
+
+Classical knowledge soundness of an oracle verifier `V` is the plain notion of its plain verifier
+`V.toPlain` (`Oracle/ToPlain.lean`), which lives over the empty spec `[]ₒ`. The input is a pair
+`(stmt, data)` of a statement and the data of the input oracles, so `inputRelation` relates such
+pairs to witnesses. The output claim is the verifier's output statement together with the data of
+its output oracles. A run of `V.toPlain` queries the challenge at a plain node, and
+`OracleProtocol.routeChallenges` sends that query to the challenge query of `V` at the erased
+node. The output decoder and the extractor read each plain transcript as an oracle transcript
+(`Extractor.OutputDecoder.toPlain`, `Extractor.OracleStraightLine.toPlain`).
+
+The lemmas `classicalKnowledgeSoundnessWith_iff` and `classicalKnowledgeSoundness_iff` state the
+classical notions for the extraction games of `V` itself (`OracleVerifier.classicalStraightLine`).
+-/
+
 namespace OracleVerifier
 
-variable {ι κ : Type} {ambient : OracleSpec ι} {verifierSpec : OracleSpec κ}
-  {protocol : OracleProtocol} {StmtIn : Type} {StmtOut : Path protocol → Type} {inputOracles :
-    OracleBundle}
-  {outputOracles : Path protocol → OracleBundle} {ProverOut WitOut : Transcript oracleRoles
-    protocol → Type}
-  [MeasurableSpace (StmtIn × inputOracles.Data)] [DiscreteMeasurableSpace
-    (StmtIn × inputOracles.Data)]
-  [MeasurableSpace (Outcome oracleRoles protocol ProverOut (Output StmtOut outputOracles))]
+variable {protocol : OracleProtocol} {StmtIn WitIn : Type} {StmtOut DecodedWit : Type}
+  {inputOracles outputOracles : OracleBundle} {ProverOut WitOut : OracleTranscript protocol → Type}
 
-/-- Classical knowledge soundness for a given straight-line oracle extractor. Validity and
-extraction use the same witness decoder. -/
+/-- Classical knowledge soundness for a given straight-line oracle extractor:
+`Verifier.classicalKnowledgeSoundnessWith` for `V.toPlain`, with the challenge at each plain node
+drawn by `oracle` at the erased node, and with the decoder and the extractor read on plain
+transcripts. Validity and extraction use the same witness decoder.
+`classicalKnowledgeSoundnessWith_iff` states it for the extraction games of `V`. -/
 abbrev classicalKnowledgeSoundnessWith
-    (V : OracleVerifier verifierSpec protocol StmtIn StmtOut inputOracles outputOracles)
-    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles protocol))
-    (inputRelation : PromiseRelation (StmtIn × inputOracles.Data))
-    (outputRelation : PromiseRelation.Family (Path protocol) (Output StmtOut outputOracles))
-    [∀ stmt, MeasurableSpace (inputRelation.Witness stmt)]
+    (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles)
+    (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles protocol))
+    (inputRelation : Set ((StmtIn × inputOracles.Data) × WitIn))
+    (outputRelation : Set (Output StmtOut outputOracles × DecodedWit))
     (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut) (WitOut := WitOut)
-      outputRelation)
-    (E : Extractor.OracleStraightLine ambient protocol inputRelation.Witness WitOut) (ε : ℝ≥0∞)
-    (embedding : verifierSpec ⊂ₒ ambient := by
-      first | exact OracleSpec.SubSpec.identity _ | infer_instance)
-    (lawful : @LawfulSubSpec _ _ verifierSpec ambient embedding := by
-      first | exact OracleSpec.SubSpec.identity_lawful _ | infer_instance)
-    (injective : Function.Injective embedding.onQuery := by
-      first | exact Function.injective_id | exact Sum.inl_injective | exact Sum.inr_injective) :
-    Prop :=
-  AdversaryModel.knowledgeSoundnessWith _ inputRelation outputRelation (fun _ => D.judgement)
-    (V.classicalStraightLine inputRelation.Witness oracle D embedding lawful injective) E ε
+      (Output StmtOut outputOracles) DecodedWit)
+    (E : Extractor.OracleStraightLine protocol (StmtIn × inputOracles.Data) WitIn WitOut)
+    (ε : ℝ≥0∞) : Prop :=
+  V.toPlain.classicalKnowledgeSoundnessWith
+    (oracle.route (OracleProtocol.routeChallenges protocol)) inputRelation outputRelation
+    D.toPlain E.toPlain ε
 
-/-- Classical knowledge soundness with one straight-line oracle extractor for every tagged
-prover. Validity and extraction use the same witness decoder. -/
+/-- Classical knowledge soundness with one straight-line extractor for every tagged prover:
+`Verifier.classicalKnowledgeSoundness` for `V.toPlain`, with the challenge at each plain node
+drawn by `oracle` at the erased node, and with the decoder read on plain transcripts. Validity
+and extraction use the same witness decoder. `classicalKnowledgeSoundness_iff` states it with one
+straight-line oracle extractor for the extraction games of `V`. -/
 abbrev classicalKnowledgeSoundness
-    (V : OracleVerifier verifierSpec protocol StmtIn StmtOut inputOracles outputOracles)
-    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles protocol))
-    (inputRelation : PromiseRelation (StmtIn × inputOracles.Data))
-    (outputRelation : PromiseRelation.Family (Path protocol) (Output StmtOut outputOracles))
-    [∀ stmt, MeasurableSpace (inputRelation.Witness stmt)]
+    (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles)
+    (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles protocol))
+    (inputRelation : Set ((StmtIn × inputOracles.Data) × WitIn))
+    (outputRelation : Set (Output StmtOut outputOracles × DecodedWit))
     (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut) (WitOut := WitOut)
-      outputRelation)
-    (ε : ℝ≥0∞)
-    (embedding : verifierSpec ⊂ₒ ambient := by
-      first | exact OracleSpec.SubSpec.identity _ | infer_instance)
-    (lawful : @LawfulSubSpec _ _ verifierSpec ambient embedding := by
-      first | exact OracleSpec.SubSpec.identity_lawful _ | infer_instance)
-    (injective : Function.Injective embedding.onQuery := by
-      first | exact Function.injective_id | exact Sum.inl_injective | exact Sum.inr_injective) :
-    Prop :=
-  AdversaryModel.knowledgeSoundness _ inputRelation outputRelation (fun _ => D.judgement)
-    (V.classicalStraightLine inputRelation.Witness oracle D embedding lawful injective) ε
+      (Output StmtOut outputOracles) DecodedWit)
+    (ε : ℝ≥0∞) : Prop :=
+  V.toPlain.classicalKnowledgeSoundness
+    (oracle.route (OracleProtocol.routeChallenges protocol)) inputRelation outputRelation
+    D.toPlain ε
+
+/-- Classical knowledge soundness of an oracle verifier for a given extractor is
+`AdversaryModel.knowledgeSoundnessWith` for the classical straight-line interface of `V`, whose
+extraction games run the oracle provers against `V`. -/
+theorem classicalKnowledgeSoundnessWith_iff
+    (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles)
+    (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles protocol))
+    (inputRelation : Set ((StmtIn × inputOracles.Data) × WitIn))
+    (outputRelation : Set (Output StmtOut outputOracles × DecodedWit))
+    (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut) (WitOut := WitOut)
+      (Output StmtOut outputOracles) DecodedWit)
+    (E : Extractor.OracleStraightLine protocol (StmtIn × inputOracles.Data) WitIn WitOut)
+    (ε : ℝ≥0∞) :
+    V.classicalKnowledgeSoundnessWith oracle inputRelation outputRelation D E ε ↔
+      AdversaryModel.knowledgeSoundnessWith _ inputRelation outputRelation (fun _ => D.judgement)
+        (V.classicalStraightLine WitIn oracle D) E ε := by
+  simp only [classicalKnowledgeSoundnessWith, Verifier.classicalKnowledgeSoundnessWith,
+    Interactive.classicalStraightLine, Verifier.classicalModel,
+    OracleVerifier.classicalStraightLine, OracleVerifier.classicalModel,
+    AdversaryModel.knowledgeSoundnessWith_ofFamily_iff]
+  constructor
+  · intro h stmt prover
+    refine ⟨classicalStraightLine_marginal WitIn V oracle D.reader E stmt prover, le_rfl, ?_⟩
+    exact (evalDist_extractionGame_classicalProverToPlain V oracle D.reader E stmt prover
+      _).symm.trans_le (h stmt (protocol.classicalProverToPlain prover)).2.2
+  · intro h stmt prover
+    obtain ⟨oracleProver, hgame⟩ :=
+      exists_evalDist_extractionGame_toPlain V oracle D.reader E stmt prover
+    refine ⟨Interactive.classicalStraightLine_marginal WitIn V.toPlain
+      (oracle.route (OracleProtocol.routeChallenges protocol)) D.toPlain.reader E.toPlain
+      stmt prover, le_rfl, ?_⟩
+    exact (hgame _).trans_le (h stmt oracleProver).2.2
+
+/-- Classical knowledge soundness of an oracle verifier is `AdversaryModel.knowledgeSoundness` for
+the classical straight-line interface of `V`: one straight-line oracle extractor serves every
+oracle prover. -/
+theorem classicalKnowledgeSoundness_iff
+    (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles)
+    (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles protocol))
+    (inputRelation : Set ((StmtIn × inputOracles.Data) × WitIn))
+    (outputRelation : Set (Output StmtOut outputOracles × DecodedWit))
+    (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut) (WitOut := WitOut)
+      (Output StmtOut outputOracles) DecodedWit)
+    (ε : ℝ≥0∞) :
+    V.classicalKnowledgeSoundness oracle inputRelation outputRelation D ε ↔
+      AdversaryModel.knowledgeSoundness _ inputRelation outputRelation (fun _ => D.judgement)
+        (V.classicalStraightLine WitIn oracle D) ε := by
+  constructor
+  · rintro ⟨E, hE⟩
+    obtain ⟨E', rfl⟩ := Extractor.OracleStraightLine.toPlain_surjective
+      (protocol := protocol) (StmtIn := StmtIn × inputOracles.Data) (WitIn := WitIn)
+      (WitOut := WitOut) E
+    exact ⟨E', (classicalKnowledgeSoundnessWith_iff V oracle inputRelation outputRelation D E'
+      ε).mp hE⟩
+  · rintro ⟨E, hE⟩
+    exact ⟨E.toPlain, (classicalKnowledgeSoundnessWith_iff V oracle inputRelation outputRelation D
+      E ε).mpr hE⟩
 
 end OracleVerifier
 
