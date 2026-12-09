@@ -41,8 +41,7 @@ variant has its own definitions and proofs. This record gives Sum-check one pres
 summand, which covers the first three rows with one round, one chain and one set of security
 theorems. The code instantiates the first row. The second and third rows need the `eq`-weighted
 and product summands of section 6 and the zero-check reduction that draws `τ` before Sum-check
-starts. Their two polynomial facts follow from existing CompPoly and Mathlib lemmas (section 6,
-item 1). The record also names the extension that the fourth row needs (section 4).
+starts. CompPoly proves their two polynomial facts as named lemmas (section 6, item 1). The record also names the extension that the fourth row needs (section 4).
 
 ## Decision
 
@@ -534,11 +533,10 @@ witnesses: `CodeSummand` (section 4) or a compiled argument (section 3).
    `fixOracle` of `G`. Its summand is `c · eq(τ, ·) · G.poly g o`, and
    `fixStmt r (g, c, τ) = (G.fixStmt r g, c · (τ₀ r + (1 − τ₀)(1 − r)), Fin.tail τ)`. Its
    `poly_fix` needs `partialEvalFirst` to commute with products, and its degree bound needs a
-   degree bound for products. Both follow from existing lemmas. Unfolding `partialEvalFirst` and
-   applying `bind₁_mul` proves `partialEvalFirst_mul`. `degreeOf_equiv`, `CPoly.map_mul` and
-   Mathlib's `MvPolynomial.degreeOf_mul_le` prove the product degree bound. Both are small
-   bridges, and an upstream CompPoly change is adding them as named lemmas. The weighted summand
-   does not wait on that change. ArkLib already has computable Spartan virtual polynomials with
+   degree bound for products. CompPoly proves both, and ArkLib's pin includes them
+   ([CompPoly#461](https://github.com/Verified-zkEVM/CompPoly/pull/461), pinned by #1739):
+   `CMvPolynomial.partialEvalFirst_mul` (from the ring homomorphism `partialEvalFirstHom`) and
+   `CPoly.degreeOf_mul_le`, with `degreeOf_partialEvalFirst_le` for the fixed variable. ArkLib already has computable Spartan virtual polynomials with
    degree bounds `3` and `2` (`ArkLib/ProofSystem/Spartan/Algebra/Computable.lean`).
    The random choice of `τ` stays in the preceding zero-check reduction. That reduction needs the
    Boolean domain `D = ![0, 1]`: it turns the claim that `G` vanishes on `{0, 1}^k` into the
@@ -728,7 +726,7 @@ witnesses: `CodeSummand` (section 4) or a compiled argument (section 3).
    theorem, and whether the language is existential or a promise.
 3. **The concrete Spartan summands and handoff proofs** (section 6, items 1, 2 and 4). The two
    polynomial facts they use, `partialEvalFirst` of a product and the degree bound of a product,
-   follow from existing lemmas. An upstream CompPoly change is adding them as named lemmas.
+   are CompPoly's `CMvPolynomial.partialEvalFirst_mul` and `CPoly.degreeOf_mul_le`.
 4. **The compiled statement.** Once a functional BCS compiler exists, state the compiled
    Sum-check argument over a summand: its relation (doc 04's `ComProblem` with
    `RealizesHandles`, or a relation about coherent answers) and the error that doc 04's security
