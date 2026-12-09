@@ -34,16 +34,15 @@ sends the constant `c := f⁽ˡ⁾(0, …, 0)` and the verifier checks `s_ℓ = 
   knowledge soundness from the round relation at round `0` to the final sum-check output
   relation, with error `coreInteractionOracleRbrKnowledgeError`; guarded by the checks of the
   sum-check-and-fold rounds (`sumcheckFoldOracleVerifierGuardedForm`).
-* `sumcheckFoldKnowledgeError_le_geometric`: the challenge errors sum to at most
+* `sumcheckFoldKnowledgeError_le`: the challenge errors sum to at most
   `2ℓ / |L| + (ϑ / (2^ϑ - 1)) · 2^(ℓ + 𝓡) / |L|`. Each challenge pays `2 / |L|`
   for sumcheck and `|S⁽ᵏ⁾| / |L|` for folding, where `k` is the end of its block.
-  `sumcheckFoldKnowledgeError_le` uses the simpler coefficient `1` for the folding term.
 
 ## References
 
 * [Diamond, B.E. and Posen, J., *Polylogarithmic proofs for multilinears over binary towers*][DP24]
-  The core interaction is steps 1–3 of the evaluation IOP of Construction 4.12. The bad-event part
-  of `sumcheckFoldKnowledgeError_le_geometric` uses the geometric sum in Proposition 4.23.
+  The core interaction is steps 1–3 of the evaluation IOP of Construction 4.12. The folding term
+  in `sumcheckFoldKnowledgeError_le` comes from the geometric sum in Proposition 4.23.
 -/
 
 @[expose] public section
@@ -269,6 +268,12 @@ private lemma sum_nonLastBlocksRbrKnowledgeError :
 def foldingBlockFactor (ϑ : ℕ) : ℝ≥0 :=
   (ϑ : ℝ≥0) / ((2 : ℝ≥0) ^ ϑ - 1)
 
+/-- Folding one round at a time gives coefficient one. -/
+@[simp] theorem foldingBlockFactor_one : foldingBlockFactor 1 = 1 := by
+  norm_num [foldingBlockFactor]
+  rw [← one_add_one_eq_two, add_tsub_cancel_right]
+
+/-- Replacing the folding coefficient by one gives a bound independent of the block size. -/
 theorem foldingBlockFactor_le_one (ϑ : ℕ) : foldingBlockFactor ϑ ≤ 1 := by
   have h : (ϑ : ℝ≥0) + 1 ≤ 2 ^ ϑ := by
     exact_mod_cast Nat.succ_le_of_lt (Nat.lt_two_pow_self (n := ϑ))
@@ -301,7 +306,7 @@ private lemma sum_two_pow_sub_le (B ϑ R : ℕ) [NeZero ϑ] :
 omit [DecidableEq 𝔽q] h_β₀_eq_1 [SampleableType L] in
 /-- The challenge-error sum retains the geometric-series coefficient `ϑ / (2^ϑ - 1)`
 on the folding term. -/
-theorem sumcheckFoldKnowledgeError_le_geometric :
+theorem sumcheckFoldKnowledgeError_le :
     (∑ j : (pSpecSumcheckFold 𝔽q β (ϑ := ϑ) (h_ℓ_add_R_rate := h_ℓ_add_R_rate)).ChallengeIdx,
         sumcheckFoldKnowledgeError (L := L) 𝔽q β j)
       ≤ 2 * (ℓ : ℝ≥0) / (Fintype.card L : ℝ≥0)
@@ -338,16 +343,6 @@ theorem sumcheckFoldKnowledgeError_le_geometric :
   · rw [mul_left_comm, hrounds]
   · simpa only [foldingBlockFactor, div_mul_eq_mul_div, ← mul_div_assoc] using
       mul_le_mul_of_nonneg_left hfold (show 0 ≤ (ϑ : ℝ≥0) from zero_le)
-
-omit [DecidableEq 𝔽q] h_β₀_eq_1 [SampleableType L] in
-/-- The challenge-error sum is at most `2ℓ / |L| + 2^(ℓ + 𝓡) / |L|`. -/
-theorem sumcheckFoldKnowledgeError_le :
-    (∑ j : (pSpecSumcheckFold 𝔽q β (ϑ := ϑ) (h_ℓ_add_R_rate := h_ℓ_add_R_rate)).ChallengeIdx,
-        sumcheckFoldKnowledgeError (L := L) 𝔽q β j)
-      ≤ 2 * (ℓ : ℝ≥0) / (Fintype.card L : ℝ≥0)
-        + (2 ^ (ℓ + 𝓡) : ℝ≥0) / (Fintype.card L : ℝ≥0) :=
-  (sumcheckFoldKnowledgeError_le_geometric 𝔽q β).trans <|
-    add_le_add le_rfl (mul_le_of_le_one_left zero_le (foldingBlockFactor_le_one ϑ))
 
 omit [DecidableEq 𝔽q] in
 /-- Ordinary knowledge soundness of the core interaction, with the sum of its challenge errors. -/

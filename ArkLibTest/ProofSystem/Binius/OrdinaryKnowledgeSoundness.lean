@@ -84,7 +84,7 @@ example (γ : ℕ) {σ : Type} (init : ProbComp σ)
         (roundRelation (multpoly := evalMultiplier.polynomial) K β (ϑ := ϑ)
           (h_ℓ_add_R_rate := h_rate) (𝓑 := 𝓑) 0)
         (fullOracleVerifier K β evalMultiplier γ (ϑ := ϑ) (h_ℓ_add_R_rate := h_rate) (𝓑 := 𝓑))
-        (concreteBinaryBasefoldKnowledgeErrorWithBlockSize L ℓ R ϑ γ) :=
+        (concreteBinaryBasefoldKnowledgeError L ℓ R ϑ γ) :=
   fullOracleReduction_perfectCompleteness_and_knowledgeSoundness K β evalMultiplier γ
 end FullBasefold
 

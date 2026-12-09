@@ -32,16 +32,17 @@ exact encoding.
 ## What the security statements assert
 
 * `fullVerifier_rbrKnowledgeSoundness` is `Verifier.rbrKnowledgeSoundness`, with per-challenge
-  error `fullError`. Its extractors may be inefficient; since the source type is inhabited, it is
-  equivalent to round-by-round soundness of the languages
+  error `fullError`. The input witness type is inhabited, so with unrestricted extractors this
+  statement is equivalent to round-by-round soundness of the languages
   (`Verifier.rbrSoundness_iff_rbrKnowledgeSoundness`).
 * `fullVerifier_knowledgeSoundness` is terminal knowledge soundness with an unbounded extractor,
   hence equivalent to relation soundness (`Verifier.knowledgeSoundness_iff_relationSoundness`).
 * `fullVerifier_soundness` is soundness for the language of the input relation.
 
 Both ordinary theorems use the sum of `fullError`: the batching error plus the Binary Basefold
-opening’s challenge-error sum (`fullError_sum`). Their `withBlockSize` corollaries use the
-closed-form bound with the folding coefficient `ϑ / (2^ϑ - 1)`. None verifies extraction time.
+opening’s challenge-error sum (`fullError_sum`). Their `_concrete` corollaries use the
+closed-form bound with the folding coefficient `ϑ / (2^ϑ - 1)`. Neither knowledge-soundness
+bound guarantees efficient extraction.
 
 `L` and `K` have characteristic two. Packing uses a `K`-basis `β` of `L`. Binary Basefold
 uses a separate `𝔽₂`-basis `b` of `L` with `b 0 = 1`. For `r = [L : 𝔽₂]` the rate condition
@@ -210,28 +211,28 @@ theorem fullVerifier_soundness (γ : ℕ) {σ : Type}
       (fullVerifier_rbrKnowledgeSoundness κ K β b (ϑ := ϑ) h_rate h_l γ init impl))
 
 /-- Knowledge soundness with the error bound retaining the folding block size. -/
-theorem fullVerifier_knowledgeSoundness_withBlockSize (γ : ℕ) {σ : Type}
+theorem fullVerifier_knowledgeSoundness_concrete (γ : ℕ) {σ : Type}
     (init : ProbComp σ) (impl : QueryImpl []ₒ (StateT σ ProbComp)) :
     OracleProof.knowledgeSoundness init impl
       (TensorPrefix.relIn (biniusProfile κ L K β) h_l
         (binaryBasefoldInput L b ℓ' R ϑ h_rate))
       (fullVerifier κ K β b (ϑ := ϑ) h_rate h_l γ)
-      (concreteErrorWithBlockSize κ (L := L) (ℓ' := ℓ') (R := R) (ϑ := ϑ) γ) :=
+      (concreteError κ (L := L) (ℓ' := ℓ') (R := R) (ϑ := ϑ) γ) :=
   Verifier.knowledgeSoundness_error_mono init impl
-    (fullError_sum_le_concreteWithBlockSize κ K β b (ϑ := ϑ) h_rate γ)
+    (fullError_sum_le_concrete κ K β b (ϑ := ϑ) h_rate γ)
     (fullVerifier_knowledgeSoundness κ K β b (ϑ := ϑ) h_rate h_l γ init impl)
 
 /-- Soundness for the language of the input relation with the error bound retaining the folding
 block size. -/
-theorem fullVerifier_soundness_withBlockSize (γ : ℕ) {σ : Type}
+theorem fullVerifier_soundness_concrete (γ : ℕ) {σ : Type}
     (init : ProbComp σ) (impl : QueryImpl []ₒ (StateT σ ProbComp)) :
     OracleProof.soundness init impl
       (TensorPrefix.relIn (biniusProfile κ L K β) h_l
         (binaryBasefoldInput L b ℓ' R ϑ h_rate)).language
       (fullVerifier κ K β b (ϑ := ϑ) h_rate h_l γ)
-      (concreteErrorWithBlockSize κ (L := L) (ℓ' := ℓ') (R := R) (ϑ := ϑ) γ) :=
+      (concreteError κ (L := L) (ℓ' := ℓ') (R := R) (ϑ := ϑ) γ) :=
   Verifier.soundness_error_mono init impl
-    (fullError_sum_le_concreteWithBlockSize κ K β b (ϑ := ϑ) h_rate γ)
+    (fullError_sum_le_concrete κ K β b (ϑ := ϑ) h_rate γ)
     (fullVerifier_soundness κ K β b (ϑ := ϑ) h_rate h_l γ init impl)
 
 /-! ### Perfect completeness -/

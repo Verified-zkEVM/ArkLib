@@ -248,7 +248,8 @@ theorem contextualReduction_perfectCompleteness (Context : Type) (γ : ℕ) {σ 
       (init := init) (impl := impl) :=
   openingReduction_perfectCompleteness K β (contextualQuery Context) (Equiv.refl _) γ init impl
 
-/-- Knowledge soundness of evaluation opening at the sum of its challenge errors. -/
+/-- Knowledge soundness of evaluation opening at the sum of its challenge errors.
+The theorem gives no running-time bound for the extractor. -/
 theorem openingVerifier_knowledgeSoundness (γ : ℕ) {σ : Type} (init : ProbComp σ)
     (impl : QueryImpl []ₒ (StateT σ ProbComp)) :
     OracleProof.knowledgeSoundness init impl

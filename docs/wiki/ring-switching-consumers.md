@@ -126,10 +126,12 @@ A backend whose own sum-check accepts a product claim can instead take the head'
 directly. The [unrolled Binius protocol][unrolled] composes `TensorPrefix.headVerifier` with the
 Binary Basefold product-claim opening at `TensorPrefix.multiplier`, so the ring-switching product
 sum-check is the Binary Basefold loop. It uses the same input relation as the separate-sum-check
-composition but omits the separate `2ℓ'/|L|` term. For either opening, the `_withBlockSize`
-corollaries retain `ϑ / (2^ϑ - 1)` on the Binary Basefold folding term. The unrolled bound
-matches DP24's equation (42) in the 14 May 2026 full version; the modular bound exceeds it
-by `2ℓ'/|L|` at the same parameters (`Unrolled.concreteErrorWithBlockSize_add_eq`).
+composition. For both protocols, `fullVerifier_knowledgeSoundness` and `fullVerifier_soundness`
+use the sum of the challenge errors; their `_concrete` corollaries use `concreteError` at
+block size `ϑ`. Both closed-form bounds retain the folding coefficient `ϑ / (2^ϑ - 1)`.
+The unrolled bound is smaller by `2ℓ'/|L|`, the cost of the separate sum-check
+(`Unrolled.concreteError_add_eq`). The unrolled bound matches
+[DP24](../kb/papers/DP24.md) §5.2, equation (42), on the common parameters.
 For the generic packing ring switch,
 `RingSwitching.Packing.RingSwitch.perfectCompleteness_and_knowledgeSoundness` gives ordinary
 knowledge error `bat.error + m * (2/|C|)` through

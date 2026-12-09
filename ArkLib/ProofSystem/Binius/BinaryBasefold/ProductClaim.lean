@@ -268,18 +268,9 @@ omit [SampleableType L] [DecidableEq K] [Fact (β 0 = 1)] in
 /-- The opening's challenge-error sum is at most the Binary Basefold bound. -/
 theorem openingError_sum_le_concrete (γ : ℕ) :
     (∑ j, openingError K β γ (ϑ := ϑ) (h_rate := h_rate) j) ≤
-      FullBinaryBasefold.concreteBinaryBasefoldKnowledgeError L ℓ R γ := by
+      FullBinaryBasefold.concreteBinaryBasefoldKnowledgeError L ℓ R ϑ γ := by
   rw [openingError_sum]
   exact FullBinaryBasefold.fullRbrKnowledgeError_sum_le_concrete K β γ
-
-omit [SampleableType L] [DecidableEq K] [Fact (β 0 = 1)] in
-/-- The opening's challenge-error sum satisfies the Binary Basefold bound that retains the
-folding block size. -/
-theorem openingError_sum_le_concreteWithBlockSize (γ : ℕ) :
-    (∑ j, openingError K β γ (ϑ := ϑ) (h_rate := h_rate) j) ≤
-      FullBinaryBasefold.concreteBinaryBasefoldKnowledgeErrorWithBlockSize L ℓ R ϑ γ := by
-  rw [openingError_sum]
-  exact FullBinaryBasefold.fullRbrKnowledgeError_sum_le_concreteWithBlockSize K β γ
 
 variable (relIn : Set ((StmtIn × (∀ j, OracleStatement K β (ϑ := ϑ)
     (h_ℓ_add_R_rate := h_rate) 0 j)) × WitIn))
@@ -340,7 +331,7 @@ theorem openingVerifier_rbrKnowledgeSoundness (γ : ℕ) {σ : Type} (init : Pro
       (ϑ := ϑ) (h_ℓ_add_R_rate := h_rate) (𝓑 := boolEmbedding L))
 
 /-- Ordinary knowledge soundness at the sum of the challenge errors, for any relation
-containing `inputRelation`. -/
+containing `inputRelation`. The theorem gives no running-time bound for the extractor. -/
 theorem openingVerifier_knowledgeSoundness (γ : ℕ) {σ : Type} (init : ProbComp σ)
     (impl : QueryImpl []ₒ (StateT σ ProbComp))
     (hrel : inputRelation K β multiplier toClaim witnessEquiv (ϑ := ϑ) (h_rate := h_rate) ⊆
@@ -354,15 +345,15 @@ theorem openingVerifier_knowledgeSoundness (γ : ℕ) {σ : Type} (init : ProbCo
       hrel)
 
 /-- The same opening satisfies the closed-form bound with its block-size coefficient. -/
-theorem openingVerifier_knowledgeSoundness_withBlockSize (γ : ℕ) {σ : Type} (init : ProbComp σ)
+theorem openingVerifier_knowledgeSoundness_concrete (γ : ℕ) {σ : Type} (init : ProbComp σ)
     (impl : QueryImpl []ₒ (StateT σ ProbComp))
     (hrel : inputRelation K β multiplier toClaim witnessEquiv (ϑ := ϑ) (h_rate := h_rate) ⊆
       relIn) :
     OracleProof.knowledgeSoundness init impl relIn
       (openingVerifier K β multiplier toClaim γ (ϑ := ϑ) (h_rate := h_rate))
-      (FullBinaryBasefold.concreteBinaryBasefoldKnowledgeErrorWithBlockSize L ℓ R ϑ γ) :=
+      (FullBinaryBasefold.concreteBinaryBasefoldKnowledgeError L ℓ R ϑ γ) :=
   Verifier.knowledgeSoundness_error_mono init impl
-    (openingError_sum_le_concreteWithBlockSize K β γ (ϑ := ϑ) (h_rate := h_rate))
+    (openingError_sum_le_concrete K β γ (ϑ := ϑ) (h_rate := h_rate))
     (openingVerifier_knowledgeSoundness K β multiplier toClaim witnessEquiv relIn γ init impl hrel)
 
 /-! ### Perfect completeness -/

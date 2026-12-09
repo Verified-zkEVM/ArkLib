@@ -17,14 +17,14 @@ packing eliminates two of the three variables of the source `X₀ + X₂`.
 * Both compositions are stated for the same input relation.
 * The honest source is accepted with probability one.
 * The unrolled bound is the separate-sum-check bound minus `2ℓ'/|L|`, and is below one.
-  Retaining the folding coefficient does not change that bound at block size one.
+  The folding coefficient equals one at block size one.
 * The Binary Basefold final check multiplies by the multiplier value: with a zero multiplier it
   still requires a zero target, and at `evalMultiplier` it is the `eq̃` check.
 
 The `GF(256)/GF(4)` checks use a four-vector packing basis and an eight-vector additive-domain
 basis. Both compositions support two folds per block with `ℓ' + R = 4`, where the earlier
-requirement `ℓ' + R < 2^κ` would fail. For both openings, the sharper bound applies to ordinary
-knowledge soundness and soundness; the modular opening pays for one extra sum-check.
+requirement `ℓ' + R < 2^κ` would fail. Both ordinary security bounds have folding coefficient
+`2/3`; the modular opening pays an extra `4/256` for its separate sum-check.
 -/
 
 open OracleComp OracleSpec ProtocolSpec Module MvPolynomial
@@ -83,30 +83,18 @@ theorem honest_probability {σ : Type} (init : ProbComp σ)
 /-- The bound is `8/16 + (3/4)^8 < 1`, and one sum-check term `2/16` below the separate-sum-check
 bound. -/
 theorem concreteError_lt :
-    Binius.FRIBinius.Unrolled.concreteError 2 (L := Gf16) (ℓ' := 1) (R := 1) 8 =
-        8 / 16 + (3 / 4 : ℝ≥0) ^ 8 ∧
-      Binius.FRIBinius.Unrolled.concreteError 2 (L := Gf16) (ℓ' := 1) (R := 1) 8 < 1 ∧
-      Binius.FRIBinius.Unrolled.concreteError 2 (L := Gf16) (ℓ' := 1) (R := 1) 8 <
-        Binius.FRIBinius.RingSwitch.concreteError 2 (L := Gf16) (ℓ' := 1) (R := 1) 8 := by
-  have hadd := Binius.FRIBinius.Unrolled.concreteError_add_eq 2 (L := Gf16) (ℓ' := 1) (R := 1) 8
+    let err := Binius.FRIBinius.Unrolled.concreteError 2
+      (L := Gf16) (ℓ' := 1) (R := 1) (ϑ := 1) 8
+    err = 8 / 16 + (3 / 4 : ℝ≥0) ^ 8 ∧ err < 1 ∧
+      err < Binius.FRIBinius.RingSwitch.concreteError 2
+        (L := Gf16) (ℓ' := 1) (R := 1) (ϑ := 1) 8 := by
   refine ⟨?_, ?_, ?_⟩
-  · norm_num [Binius.FRIBinius.Unrolled.concreteError, card_gf16]
-  · norm_num [Binius.FRIBinius.Unrolled.concreteError, card_gf16]
-  · have hpos : 0 < ((1 : ℕ) : ℝ≥0) * (2 / Fintype.card Gf16) := by
-      rw [card_gf16]
-      norm_num
-    have h := lt_add_of_pos_right
-      (Binius.FRIBinius.Unrolled.concreteError 2 (L := Gf16) (ℓ' := 1) (R := 1) 8) hpos
-    rw [hadd] at h
-    exact_mod_cast h
-
-example :
-    Binius.FRIBinius.Unrolled.concreteErrorWithBlockSize 2
-        (L := Gf16) (ℓ' := 1) (R := 1) (ϑ := 1) 8 =
-      Binius.FRIBinius.Unrolled.concreteError 2 (L := Gf16) (ℓ' := 1) (R := 1) 8 := by
-  have hsub : (2 : ℝ≥0) - 1 = 1 := tsub_eq_of_eq_add (by norm_num)
-  norm_num [Binius.FRIBinius.Unrolled.concreteErrorWithBlockSize,
-    Binius.FRIBinius.Unrolled.concreteError, CoreInteraction.foldingBlockFactor, hsub]
+  · norm_num [Binius.FRIBinius.Unrolled.concreteError, CoreInteraction.foldingBlockFactor_one,
+      card_gf16]
+  · norm_num [Binius.FRIBinius.Unrolled.concreteError, CoreInteraction.foldingBlockFactor_one,
+      card_gf16]
+  · rw [← Binius.FRIBinius.Unrolled.concreteError_add_eq]
+    exact lt_add_of_pos_right _ (by norm_num [card_gf16])
 
 /-! ### The Binary Basefold final check -/
 
@@ -226,12 +214,14 @@ example {σ : Type} (init : ProbComp σ) (impl : QueryImpl []ₒ (StateT σ Prob
     2 K packingBasis domainBasis (ℓ' := 1) (R := 1) (ϑ := 1) hrate hdim 8 init impl
 
 example :
-    Binius.FRIBinius.RingSwitch.concreteError 2 (L := L) (ℓ' := 1) (R := 1) 8 < 1 ∧
-    Binius.FRIBinius.Unrolled.concreteError 2 (L := L) (ℓ' := 1) (R := 1) 8 < 1 := by
+    Binius.FRIBinius.RingSwitch.concreteError 2 (L := L) (ℓ' := 1) (R := 1) (ϑ := 1) 8 < 1 ∧
+    Binius.FRIBinius.Unrolled.concreteError 2 (L := L) (ℓ' := 1) (R := 1) (ϑ := 1) 8 < 1 := by
   constructor
   · norm_num [Binius.FRIBinius.RingSwitch.concreteError,
-      Binius.BinaryBasefold.FullBinaryBasefold.concreteBinaryBasefoldKnowledgeError, card_extension]
-  · norm_num [Binius.FRIBinius.Unrolled.concreteError, card_extension]
+      FullBinaryBasefold.concreteBinaryBasefoldKnowledgeError,
+      CoreInteraction.foldingBlockFactor_one, card_extension]
+  · norm_num [Binius.FRIBinius.Unrolled.concreteError, CoreInteraction.foldingBlockFactor_one,
+      card_extension]
 
 /-! ### Two folds per block with more domain vectors than packing vectors -/
 
@@ -255,45 +245,44 @@ example {σ : Type} (init : ProbComp σ) (impl : QueryImpl []ₒ (StateT σ Prob
   Binius.FRIBinius.RingSwitch.fullReduction_perfectCompleteness 2 K packingBasis domainBasis
     (ϑ := 2) twoFoldsRate twoFoldsDim 8 init impl
 
-/-- Ordinary security at the sharper bound for two folds per block over a non-bit ground field. -/
+/-- Ordinary security at the concrete bound for two folds per block over a non-bit ground field. -/
 example {σ : Type} (init : ProbComp σ) (impl : QueryImpl []ₒ (StateT σ ProbComp)) :
-    let err := Binius.FRIBinius.Unrolled.concreteErrorWithBlockSize 2
+    let err := Binius.FRIBinius.Unrolled.concreteError 2
       (L := L) (ℓ' := 2) (R := 2) (ϑ := 2) 8
     OracleProof.knowledgeSoundness init impl twoFoldsRelation twoFoldsVerifier err ∧
       OracleProof.soundness init impl twoFoldsRelation.language twoFoldsVerifier err :=
-  ⟨Binius.FRIBinius.Unrolled.fullVerifier_knowledgeSoundness_withBlockSize
+  ⟨Binius.FRIBinius.Unrolled.fullVerifier_knowledgeSoundness_concrete
       2 K packingBasis domainBasis twoFoldsRate twoFoldsDim 8 init impl,
-    Binius.FRIBinius.Unrolled.fullVerifier_soundness_withBlockSize 2 K packingBasis domainBasis
+    Binius.FRIBinius.Unrolled.fullVerifier_soundness_concrete 2 K packingBasis domainBasis
       twoFoldsRate twoFoldsDim 8 init impl⟩
 
 example {σ : Type} (init : ProbComp σ) (impl : QueryImpl []ₒ (StateT σ ProbComp)) :
-    let err := Binius.FRIBinius.RingSwitch.concreteErrorWithBlockSize 2
+    let err := Binius.FRIBinius.RingSwitch.concreteError 2
       (L := L) (ℓ' := 2) (R := 2) (ϑ := 2) 8
     OracleProof.knowledgeSoundness init impl twoFoldsRelation twoFoldsModularVerifier err ∧
       OracleProof.soundness init impl twoFoldsRelation.language twoFoldsModularVerifier err :=
-  ⟨Binius.FRIBinius.RingSwitch.fullVerifier_knowledgeSoundness_withBlockSize
+  ⟨Binius.FRIBinius.RingSwitch.fullVerifier_knowledgeSoundness_concrete
       2 K packingBasis domainBasis twoFoldsRate twoFoldsDim 8 init impl,
-    Binius.FRIBinius.RingSwitch.fullVerifier_soundness_withBlockSize
+    Binius.FRIBinius.RingSwitch.fullVerifier_soundness_concrete
       2 K packingBasis domainBasis twoFoldsRate twoFoldsDim 8 init impl⟩
 
 example :
-    let err := Binius.FRIBinius.Unrolled.concreteErrorWithBlockSize 2
+    let err := Binius.FRIBinius.Unrolled.concreteError 2
       (L := L) (ℓ' := 2) (R := 2) (ϑ := 2) 8
     err = 6 / 256 + (2 / 3 : ℝ≥0) * (16 / 256) + (5 / 8 : ℝ≥0) ^ 8 ∧
-      err < Binius.FRIBinius.Unrolled.concreteError 2 (L := L) (ℓ' := 2) (R := 2) 8 ∧
+      err < 6 / 256 + 16 / 256 + (5 / 8 : ℝ≥0) ^ 8 ∧
       err < 1 := by
   have hsub : (4 : ℝ≥0) - 1 = 3 := tsub_eq_of_eq_add (by norm_num)
-  norm_num [Binius.FRIBinius.Unrolled.concreteErrorWithBlockSize,
-    Binius.FRIBinius.Unrolled.concreteError, CoreInteraction.foldingBlockFactor, card_extension,
-    hsub]
+  norm_num [Binius.FRIBinius.Unrolled.concreteError, CoreInteraction.foldingBlockFactor,
+    card_extension, hsub]
 
 -- Both folding terms have coefficient 2/3; modular pays 4/256 for the separate sum-check.
 example :
-    Binius.FRIBinius.Unrolled.concreteErrorWithBlockSize 2 (L := L) (ℓ' := 2) (R := 2) (ϑ := 2) 8
+    Binius.FRIBinius.Unrolled.concreteError 2 (L := L) (ℓ' := 2) (R := 2) (ϑ := 2) 8
         + 4 / 256 =
-      Binius.FRIBinius.RingSwitch.concreteErrorWithBlockSize 2
+      Binius.FRIBinius.RingSwitch.concreteError 2
         (L := L) (ℓ' := 2) (R := 2) (ϑ := 2) 8 := by
-  rw [← Binius.FRIBinius.Unrolled.concreteErrorWithBlockSize_add_eq]
+  rw [← Binius.FRIBinius.Unrolled.concreteError_add_eq]
   rw [add_right_inj]
   norm_num [card_extension]
 
@@ -328,15 +317,15 @@ info: 'Binius.FRIBinius.Unrolled.fullError_sum_le_concrete' depends on axioms:
 #print axioms Binius.FRIBinius.Unrolled.fullError_sum_le_concrete
 
 /--
-info: 'Binius.FRIBinius.Unrolled.fullVerifier_knowledgeSoundness_withBlockSize' depends on axioms:
+info: 'Binius.FRIBinius.Unrolled.fullVerifier_knowledgeSoundness_concrete' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Binius.FRIBinius.Unrolled.fullVerifier_knowledgeSoundness_withBlockSize
+#print axioms Binius.FRIBinius.Unrolled.fullVerifier_knowledgeSoundness_concrete
 
 /--
-info: 'Binius.FRIBinius.Unrolled.fullVerifier_soundness_withBlockSize' depends on axioms:
+info: 'Binius.FRIBinius.Unrolled.fullVerifier_soundness_concrete' depends on axioms:
 [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Binius.FRIBinius.Unrolled.fullVerifier_soundness_withBlockSize
+#print axioms Binius.FRIBinius.Unrolled.fullVerifier_soundness_concrete

@@ -20,15 +20,16 @@ Sequential composition of:
 
 ## Error ledger
 
-`fullRbrKnowledgeError_sum_le_concreteWithBlockSize` bounds the core-and-query challenge sum by
+`fullRbrKnowledgeError_sum_le_concrete` bounds the core-and-query challenge sum by
 `2ℓ/|L| + (ϑ/(2^ϑ-1)) · 2^(ℓ+𝓡)/|L| + (1/2 + 1/(2·2^𝓡))^γ`, without ring-switching
-batching. `fullRbrKnowledgeError_sum_le_concrete` replaces the folding coefficient by `1`.
-The ordinary knowledge soundness and soundness theorems named `withBlockSize` retain it.
+batching. Ordinary knowledge soundness and soundness hold at the challenge-error sum and hence
+at this closed-form bound.
 
 ## References
 
 * [Diamond, B.E. and Posen, J., *Polylogarithmic proofs for multilinears over binary towers*][DP24]
-  The folding coefficient is from the concrete soundness bound in §5.2.
+  The folding coefficient in §5.2, equation (42), comes from the geometric sum in the
+  proof of Proposition 4.23.
 * [Zeilberger, H., Chen, B. and Fisch, B., *BaseFold: Efficient Field-Agnostic Polynomial
   Commitment Schemes from Foldable Codes*][ZCF24]
 
@@ -219,35 +220,19 @@ theorem fullOracleVerifier_rbrKnowledgeSoundness :
     (CoreInteraction.coreInteractionOracleVerifier_rbrKnowledgeSoundness 𝔽q β multiplier)
     (QueryPhase.queryOracleVerifier_rbrKnowledgeSoundness 𝔽q β γ_repetitions init impl)
 
-/-- Upper bound `2ℓ/|L| + 2^(ℓ+𝓡)/|L| + (1/2 + 1/(2·2^𝓡))^γ_rep` for the core-and-query
-RBR error sum, excluding batching. -/
-noncomputable def concreteBinaryBasefoldKnowledgeError (L : Type) [Fintype L] (ℓ 𝓡 γ_rep : ℕ) :
-    ℝ≥0 :=
-  2 * (ℓ : ℝ≥0) / (Fintype.card L : ℝ≥0)
-    + (2 ^ (ℓ + 𝓡) : ℝ≥0) / (Fintype.card L : ℝ≥0)
-    + ((1 / 2 : ℝ≥0) + 1 / (2 * 2 ^ 𝓡)) ^ γ_rep
-
-/-- The core-and-query bound with the folding coefficient `ϑ / (2^ϑ - 1)`. -/
-noncomputable def concreteBinaryBasefoldKnowledgeErrorWithBlockSize
+/-- Bound on the core-and-query challenge-error sum, excluding ring-switching batching. -/
+noncomputable def concreteBinaryBasefoldKnowledgeError
     (L : Type) [Fintype L] (ℓ 𝓡 ϑ γ_rep : ℕ) : ℝ≥0 :=
   2 * (ℓ : ℝ≥0) / (Fintype.card L : ℝ≥0)
     + foldingBlockFactor ϑ * ((2 ^ (ℓ + 𝓡) : ℝ≥0) / (Fintype.card L : ℝ≥0))
     + ((1 / 2 : ℝ≥0) + 1 / (2 * 2 ^ 𝓡)) ^ γ_rep
 
-theorem concreteBinaryBasefoldKnowledgeErrorWithBlockSize_le_concrete
-    (L : Type) [Fintype L] (ℓ 𝓡 ϑ γ_rep : ℕ) :
-    concreteBinaryBasefoldKnowledgeErrorWithBlockSize L ℓ 𝓡 ϑ γ_rep ≤
-      concreteBinaryBasefoldKnowledgeError L ℓ 𝓡 γ_rep := by
-  unfold concreteBinaryBasefoldKnowledgeErrorWithBlockSize concreteBinaryBasefoldKnowledgeError
-  exact add_le_add
-    (add_le_add le_rfl (mul_le_of_le_one_left zero_le (foldingBlockFactor_le_one ϑ))) le_rfl
-
 omit [DecidableEq 𝔽q] h_β₀_eq_1 [SampleableType L] in
 /-- The core-and-query challenge-error sum is at most the bound retaining the block size. -/
-theorem fullRbrKnowledgeError_sum_le_concreteWithBlockSize :
+theorem fullRbrKnowledgeError_sum_le_concrete :
     (∑ i : (fullPSpec 𝔽q β γ_repetitions (ϑ := ϑ) (h_ℓ_add_R_rate := h_ℓ_add_R_rate)).ChallengeIdx,
         fullRbrKnowledgeError 𝔽q β γ_repetitions (ϑ := ϑ) (h_ℓ_add_R_rate := h_ℓ_add_R_rate) i)
-      ≤ concreteBinaryBasefoldKnowledgeErrorWithBlockSize L ℓ 𝓡 ϑ γ_repetitions := by
+      ≤ concreteBinaryBasefoldKnowledgeError L ℓ 𝓡 ϑ γ_repetitions := by
   classical
   have h_full :
       (∑ i : (fullPSpec 𝔽q β γ_repetitions (ϑ := ϑ)
@@ -301,7 +286,7 @@ theorem fullRbrKnowledgeError_sum_le_concreteWithBlockSize :
           CoreInteraction.finalSumcheckKnowledgeError (L := L) i) = 0 := by
       exact Finset.sum_eq_zero (fun i _ => nomatch i)
     rw [h_final, add_zero]
-    exact Binius.BinaryBasefold.CoreInteraction.sumcheckFoldKnowledgeError_le_geometric (L := L)
+    exact Binius.BinaryBasefold.CoreInteraction.sumcheckFoldKnowledgeError_le (L := L)
       (𝔽q := 𝔽q) (β := β) (ϑ := ϑ) (h_ℓ_add_R_rate := h_ℓ_add_R_rate) (ℓ := ℓ)
   have h_query :
       (∑ i : (pSpecQuery 𝔽q β γ_repetitions (h_ℓ_add_R_rate := h_ℓ_add_R_rate)).ChallengeIdx,
@@ -309,17 +294,8 @@ theorem fullRbrKnowledgeError_sum_le_concreteWithBlockSize :
       = ((1 / 2 : ℝ≥0) + 1 / (2 * 2 ^ 𝓡)) ^ γ_repetitions := by
     simp [QueryPhase.queryRbrKnowledgeError, QueryPhase.queryRbrKnowledgeErrorSingleRepetition,
       pSpecQuery, ChallengeIdx]
-  rw [h_query, concreteBinaryBasefoldKnowledgeErrorWithBlockSize]
+  rw [h_query, concreteBinaryBasefoldKnowledgeError]
   exact add_le_add h_core_le le_rfl
-
-omit [DecidableEq 𝔽q] h_β₀_eq_1 [SampleableType L] in
-/-- The core-and-query challenge-error sum is at most the bound that omits the block size. -/
-theorem fullRbrKnowledgeError_sum_le_concrete :
-    (∑ i : (fullPSpec 𝔽q β γ_repetitions (ϑ := ϑ) (h_ℓ_add_R_rate := h_ℓ_add_R_rate)).ChallengeIdx,
-        fullRbrKnowledgeError 𝔽q β γ_repetitions (ϑ := ϑ) (h_ℓ_add_R_rate := h_ℓ_add_R_rate) i)
-      ≤ concreteBinaryBasefoldKnowledgeError L ℓ 𝓡 γ_repetitions :=
-  (fullRbrKnowledgeError_sum_le_concreteWithBlockSize 𝔽q β γ_repetitions).trans
-    (concreteBinaryBasefoldKnowledgeErrorWithBlockSize_le_concrete L ℓ 𝓡 ϑ γ_repetitions)
 
 /-- Ordinary knowledge soundness of full Binary Basefold, with the sum of its challenge errors. -/
 theorem fullOracleVerifier_knowledgeSoundness :
@@ -349,27 +325,27 @@ theorem fullOracleVerifier_soundness :
       (fullOracleVerifier_rbrKnowledgeSoundness 𝔽q β multiplier γ_repetitions))
 
 /-- Ordinary knowledge soundness with the block-size coefficient on the folding term. -/
-theorem fullOracleVerifier_knowledgeSoundness_withBlockSize :
+theorem fullOracleVerifier_knowledgeSoundness_concrete :
     OracleProof.knowledgeSoundness init impl
       (roundRelation (multpoly := multiplier.polynomial) 𝔽q β (ϑ := ϑ)
         (h_ℓ_add_R_rate := h_ℓ_add_R_rate) (𝓑 := 𝓑) 0)
       (fullOracleVerifier 𝔽q β multiplier γ_repetitions (ϑ := ϑ)
         (h_ℓ_add_R_rate := h_ℓ_add_R_rate) (𝓑 := 𝓑))
-      (concreteBinaryBasefoldKnowledgeErrorWithBlockSize L ℓ 𝓡 ϑ γ_repetitions) :=
+      (concreteBinaryBasefoldKnowledgeError L ℓ 𝓡 ϑ γ_repetitions) :=
   Verifier.knowledgeSoundness_error_mono init impl
-    (fullRbrKnowledgeError_sum_le_concreteWithBlockSize 𝔽q β γ_repetitions)
+    (fullRbrKnowledgeError_sum_le_concrete 𝔽q β γ_repetitions)
     (fullOracleVerifier_knowledgeSoundness 𝔽q β multiplier γ_repetitions)
 
 /-- Ordinary soundness for the language of the initial round relation at the same bound. -/
-theorem fullOracleVerifier_soundness_withBlockSize :
+theorem fullOracleVerifier_soundness_concrete :
     OracleProof.soundness init impl
       (roundRelation (multpoly := multiplier.polynomial) 𝔽q β (ϑ := ϑ)
         (h_ℓ_add_R_rate := h_ℓ_add_R_rate) (𝓑 := 𝓑) 0).language
       (fullOracleVerifier 𝔽q β multiplier γ_repetitions (ϑ := ϑ)
         (h_ℓ_add_R_rate := h_ℓ_add_R_rate) (𝓑 := 𝓑))
-      (concreteBinaryBasefoldKnowledgeErrorWithBlockSize L ℓ 𝓡 ϑ γ_repetitions) :=
+      (concreteBinaryBasefoldKnowledgeError L ℓ 𝓡 ϑ γ_repetitions) :=
   Verifier.soundness_error_mono init impl
-    (fullRbrKnowledgeError_sum_le_concreteWithBlockSize 𝔽q β γ_repetitions)
+    (fullRbrKnowledgeError_sum_le_concrete 𝔽q β γ_repetitions)
     (fullOracleVerifier_soundness 𝔽q β multiplier γ_repetitions)
 
 /-- Full Binary Basefold is perfectly complete on exact encodings and ordinarily
@@ -386,8 +362,8 @@ theorem fullOracleReduction_perfectCompleteness_and_knowledgeSoundness :
         (h_ℓ_add_R_rate := h_ℓ_add_R_rate) (𝓑 := 𝓑) 0)
       (fullOracleVerifier 𝔽q β multiplier γ_repetitions (ϑ := ϑ)
         (h_ℓ_add_R_rate := h_ℓ_add_R_rate) (𝓑 := 𝓑))
-      (concreteBinaryBasefoldKnowledgeErrorWithBlockSize L ℓ 𝓡 ϑ γ_repetitions) :=
+      (concreteBinaryBasefoldKnowledgeError L ℓ 𝓡 ϑ γ_repetitions) :=
   ⟨fullOracleReduction_perfectCompleteness 𝔽q β multiplier γ_repetitions,
-    fullOracleVerifier_knowledgeSoundness_withBlockSize 𝔽q β multiplier γ_repetitions⟩
+    fullOracleVerifier_knowledgeSoundness_concrete 𝔽q β multiplier γ_repetitions⟩
 
 end Binius.BinaryBasefold.FullBinaryBasefold
