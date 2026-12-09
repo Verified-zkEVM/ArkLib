@@ -8,27 +8,75 @@ module
 public import ArkLib.Interactive.Oracle.LiftContext
 
 /-!
-# Oracle scopes, slots, handles, verifier computations, and protocol modes
+# Oracle scopes and verifier computations for choreographies
 
-This module provides the context and verifier-computation infrastructure for mode-indexed
-protocol descriptions (`Choreo`):
+This module defines what a `Choreo` script needs besides the protocol: the oracles the verifier
+can query at each point of the script, the verifier's own computations over those oracles, and
+the protocol mode.
 
-* `OracleSlot`, `OracleScope`, `OracleHandle`, `PrefixOf`, `OracleHandle.weaken`: typed oracle
-  slots and right-growing oracle scopes whose `PrefixOf` typeclass resolves linearly without
-  unfolding bundle sums.
-* `VerifierCheck`, `VerifierComp`: small computable verifier computations with named checks
-  (`VerifierComp.check`), handle queries (`VerifierComp.ask`), pure evaluation
-  (`VerifierComp.eval`), oracle execution (`VerifierComp.run`, `VerifierComp.value`), and
-  simulation agreement theorems (`VerifierComp.simulate_run`, `VerifierComp.simulate_value`).
-* `VerifierComp.sumFin`, `VerifierComp.eval_sumFin`: a computable verifier sum over `Fin d`, and
-  its checks and value; `VerifierComp.eval_sumFin_of_checks_eq_nil` is the form for summands that
-  make no checks.
-* `Choreo.Mode`: protocol mode (`.plain` or `.oracle`) indexing `Mode.Poly`, `Mode.roles`, and
-  `Mode.Tree`. Because `Mode.Poly .plain` reduces to `PlainPoly` and `Mode.Poly .oracle` reduces
-  to `OraclePoly`, `Mode.Tree .plain` is definitionally `Protocol` and `Mode.Tree .oracle` is
-  definitionally `OracleProtocol`.
+**Oracle scopes.** In an interactive oracle reduction the verifier queries the input oracles and
+every oracle message sent so far. An `OracleScope` lists these oracles: `.base B` for the input
+oracles, and `.extend c B` when an oracle message `B` arrives after the oracles of `c`. An
+`OracleHandle c o` is a way to answer queries to the oracle slot `o` from the oracles of `c`. A
+handle made at an earlier scope `c₀` works at every later scope `c` through `PrefixOf c₀ c`.
+
+**Verifier computations.** A `VerifierComp c α` is a verifier program over the scope `c`: it
+queries handles in scope, makes named Boolean checks, and returns a value of type `α`. It has
+three interpreters, which agree:
+
+* `VerifierComp.eval d` answers every query from concrete oracle data `d` and returns the list of
+  checks with the result. It is a pure function, so it runs with `#eval` and reduces by `dsimp`
+  in proofs about concrete scripts.
+* `VerifierComp.run route` is the oracle computation of the verifier: it sends every query to the
+  oracles of a larger bundle through `route` and rejects when a check fails.
+* `VerifierComp.value route` is the same oracle computation without the checks.
+
+`VerifierComp.simulate_run` and `VerifierComp.simulate_value` state the agreement: answering the
+queries of `run` and `value` from concrete data gives the result of `eval`. `VerifierComp` is a
+separate type from `OracleComp`, rather than a program in `OracleComp`, for two reasons. Its pure
+interpreter `eval` needs no probability or oracle simulation. Its checks have names and are
+first-order data, so erasure (`ArkLib.Interactive.Choreo.Erase`) can turn each check into a
+`guard` step of a plain script.
+
+**Modes.** `Choreo.Mode` is `.plain` for scripts of plain protocols (`Protocol`) and `.oracle`
+for scripts of oracle protocols (`OracleProtocol`). One script type covers both modes.
+
+## Main definitions
+
+* `OracleSlot`: an oracle, given by a carrier type and a query interface.
+* `OracleScope`: the oracles in the verifier's scope, growing on the right.
+* `OracleHandle c o`: a way to answer queries to `o` from the oracles of `c`.
+* `PrefixOf c₀ c`: `c₀` is an earlier scope of `c`; `OracleHandle.weaken` moves a handle from
+  `c₀` to `c`.
+* `VerifierCheck`: a named Boolean check.
+* `VerifierComp`: verifier programs with queries and named checks, and their interpreters
+  `VerifierComp.eval`, `VerifierComp.run` and `VerifierComp.value`.
+* `VerifierComp.sumFin`: a verifier sum over `Fin d`.
+* `Choreo.Mode`: the protocol mode, with its move polynomial `Mode.Poly`, roles `Mode.roles` and
+  protocol type `Mode.Tree`.
+
+## Main statements
+
+* `VerifierComp.simulate_run`, `VerifierComp.simulate_value`: the oracle interpreters agree with
+  `eval`.
+* `VerifierComp.eval_bind`, `VerifierComp.eval_mapBundle`: `eval` commutes with `bind` and with a
+  change of scope.
+* `VerifierComp.eval_sumFin`: the checks and the value of a verifier sum.
+* `VerifierComp.eval_sumFin_of_checks_eq_nil`: a verifier sum whose summands make no checks makes
+  no checks, and its value is the sum of the summands' values.
+
+## Implementation notes
+
+* `OracleScope` is an inductive type rather than a reducible sum of bundles, so that instance
+  search for `PrefixOf` matches on `.extend` without unfolding bundles. `PrefixOf` has two
+  instances, reflexivity and `.extend`, so the search is linear in the depth of the scope.
+* A handle is an `OracleMap`, which has a data map `f`, a query implementation `impl` and a law
+  relating them. The same handle term therefore serves `eval` (through `f`) and `run` (through
+  `impl`).
+* `Mode.Poly .plain` reduces to `PlainPoly` and `Mode.Poly .oracle` to `OraclePoly`, so
+  `Mode.Tree .plain` is definitionally `Protocol` and `Mode.Tree .oracle` is definitionally
+  `OracleProtocol`.
 -/
-
 @[expose] public section
 
 namespace Interactive.Choreo
@@ -40,7 +88,9 @@ open PFunctor FreeM Interaction.TwoParty.Lens OracleComp
 
 /-- An oracle slot: a carrier type together with its query interface. -/
 structure OracleSlot : Type 1 where
+  /-- The type of the oracle's value. -/
   X : Type
+  /-- The queries to the oracle and their answers. -/
   I : OracleInterface X
 
 namespace OracleSlot
@@ -61,7 +111,9 @@ end OracleSlot
 `OracleScope` is an inductive type rather than `@[reducible] OracleBundle.sum`, typeclass synthesis
 for `PrefixOf` matches directly on `.extend` without unfolding bundles. -/
 inductive OracleScope : Type 1 where
+  /-- The scope at the start of a script: the input oracles `B`. -/
   | base (B : OracleBundle) : OracleScope
+  /-- The scope `c` with the oracles `B` of a new oracle message added on the right. -/
   | extend (c : OracleScope) (B : OracleBundle) : OracleScope
 
 namespace OracleScope
@@ -82,11 +134,16 @@ abbrev OracleHandle (c : OracleScope) (o : OracleSlot) : Type := OracleMap c.bun
 /-- `PrefixOf c₁ c₂` witnesses that `c₁` is a prefix of `c₂`. Only two linear instances exist
 (reflexivity and `.extend`), giving a linear, unambiguous search in scope depth. -/
 class PrefixOf (c₁ c₂ : OracleScope) : Type where
+  /-- The map that answers queries to the oracles of `c₁` from the oracles of `c₂`. -/
   map : OracleMap c₂.bundle c₁.bundle
 
+/-- Every scope is a prefix of itself, with the identity map. It has high priority, so that
+instance search tries it before stepping back with `PrefixOf.left`. -/
 instance (priority := high) PrefixOf.refl (c : OracleScope) : PrefixOf c c where
   map := OracleMap.id c.bundle
 
+/-- If `c₁` is a prefix of `c₂`, it is a prefix of `c₂` extended by `B`: the map first drops the
+new oracles `B` (`OracleMap.fst`) and then follows the map of `c₁` into `c₂`. -/
 instance PrefixOf.left {c₁ c₂ : OracleScope} {B : OracleBundle} [h : PrefixOf c₁ c₂] :
     PrefixOf c₁ (.extend c₂ B) where
   map := h.map.comp (OracleMap.fst c₂.bundle B)
@@ -104,19 +161,31 @@ end OracleHandle
 
 /-! ### Named checks and verifier computations (`VerifierComp`) -/
 
-/-- A named, decidable, computable verifier check. -/
+/-- A named verifier check: the Boolean `holds` and a `name` for reporting which check failed.
+The verifier accepts when every check holds. -/
 structure VerifierCheck where
+  /-- The name under which the check is reported. -/
   name : String
+  /-- Whether the check holds. -/
   holds : Bool
 deriving DecidableEq, Repr
 
-/-- A small verifier computation over the oracle scope `c`. It can query any handle in scope (via
-`PrefixOf`), emit named computable checks, and return a value of type `α` in `do` notation. -/
+/-- **A verifier program over the oracle scope `c`.** It queries oracles in scope, makes named
+Boolean checks, and returns a value of type `α`; it is a monad, so programs are written in `do`
+notation with `VerifierComp.ask` and `VerifierComp.check`. Its pure interpreter
+`VerifierComp.eval` computes the checks and the result from concrete oracle data; the oracle
+interpreters `VerifierComp.run` and `VerifierComp.value` agree with it
+(`VerifierComp.simulate_run`, `VerifierComp.simulate_value`). -/
 inductive VerifierComp (c : OracleScope) : Type → Type 1 where
+  /-- Return `a` with no queries or checks. -/
   | pure {α : Type} (a : α) : VerifierComp c α
+  /-- Query the handle `h`, made at the earlier scope `c₀`, at `q`, and continue with the
+  answer. -/
   | query {c₀ : OracleScope} (inst : PrefixOf c₀ c) {o : OracleSlot}
       (h : OracleHandle c₀ o) (q : o.Query) {α : Type} (k : o.Resp q → VerifierComp c α) :
       VerifierComp c α
+  /-- Check `ok` under the name `name`, then continue with `k`. The check does not stop the
+  program; the interpreters record it (`eval`) or reject when it fails (`run`). -/
   | require (name : String) (ok : Bool) {α : Type} (k : VerifierComp c α) : VerifierComp c α
 
 namespace VerifierComp
@@ -128,6 +197,7 @@ def bind {c : OracleScope} {α β : Type} :
   | .query inst h q k, f => .query inst h q fun r => bind (k r) f
   | .require name ok k, f => .require name ok (bind k f)
 
+/-- `VerifierComp c` is a monad with `pure` and `VerifierComp.bind`. -/
 instance (c : OracleScope) : Monad (VerifierComp c) where
   pure := VerifierComp.pure
   bind := VerifierComp.bind
@@ -150,8 +220,9 @@ def mapBundle {c c' : OracleScope} {α : Type} :
       .query (PrefixOf.refl c') ((h.comp inst.map).comp m) q fun r => (k r).mapBundle m
   | .require name ok k, m => .require name ok (k.mapBundle m)
 
-/-- Pure computable evaluation of a `VerifierComp` against concrete scope data
-`d : c.bundle.Data`, returning the list of named checks and the computed output value. -/
+/-- **The pure interpreter.** `prog.eval d` answers each query of `prog` from the concrete oracle
+data `d` and returns the checks of `prog`, in order, with its result. The verifier accepts when
+every returned check holds. -/
 def eval {c : OracleScope} {α : Type} (d : c.bundle.Data) :
     VerifierComp c α → List VerifierCheck × α
   | .pure a => ([], a)
@@ -162,8 +233,9 @@ def eval {c : OracleScope} {α : Type} (d : c.bundle.Data) :
       let (cs, a) := k.eval d
       (⟨name, ok⟩ :: cs, a)
 
-/-- Run a `VerifierComp` as an oracle verifier computation over `FullB`, rejecting on any failed
-check. -/
+/-- **The oracle interpreter.** `prog.run route` is the oracle computation of the verifier over a
+larger bundle `FullB`: it answers each query through the oracles of `FullB`, mapped to the scope
+by `route`, and returns `none` (rejects) at the first failed check. -/
 def run {FullB : OracleBundle} {c : OracleScope} (route : OracleMap FullB c.bundle) {α : Type} :
     VerifierComp c α → OptionT (OracleComp FullB.spec) α
   | .pure a => OptionT.mk (Pure.pure (some a))
@@ -173,7 +245,10 @@ def run {FullB : OracleBundle} {c : OracleScope} (route : OracleMap FullB c.bund
   | .require _ ok k => OptionT.mk do
       if ok then (k.run route).run else Pure.pure none
 
-/-- Run a `VerifierComp` as a total query computation over `FullB`, skipping checks. -/
+/-- **The oracle interpreter without checks.** `prog.value route` answers queries as
+`VerifierComp.run` does but ignores the checks, so it always returns the result. The Choreo
+projections use it where a value is needed without the checks: the output oracles after a
+`verifierStep`, and the accepted statement in `Choreo.Public.oracleAccepts`. -/
 def value {FullB : OracleBundle} {c : OracleScope} (route : OracleMap FullB c.bundle)
     {α : Type} : VerifierComp c α → OracleComp FullB.spec α
   | .pure a => Pure.pure a
@@ -191,7 +266,9 @@ theorem eval_mapBundle {c c' : OracleScope} {α : Type}
   | .require name ok k => by
       simp only [mapBundle, eval, eval_mapBundle m d' k]
 
-/-- Answering `prog.run route` from `fullData` returns `some val` iff every named check holds. -/
+/-- **`run` agrees with `eval`.** Answering the queries of `prog.run route` from `fullData` gives
+`some` of the result of `eval` on `route.f fullData` when every check holds, and `none`
+otherwise. -/
 theorem simulate_run {FullB : OracleBundle} {c : OracleScope} (route : OracleMap FullB c.bundle)
     (fullData : FullB.Data) {α : Type} : (prog : VerifierComp c α) →
     simulateQ (FullB.answer fullData) (prog.run route).run =
@@ -211,7 +288,8 @@ theorem simulate_run {FullB : OracleBundle} {c : OracleScope} (route : OracleMap
       · rfl
       · simp [simulate_run route fullData k]
 
-/-- Answering `prog.value route` from `fullData` always equals `(prog.eval _).2`. -/
+/-- **`value` agrees with `eval`.** Answering the queries of `prog.value route` from `fullData`
+gives the result of `eval` on `route.f fullData`. -/
 theorem simulate_value {FullB : OracleBundle} {c : OracleScope} (route : OracleMap FullB c.bundle)
     (fullData : FullB.Data) {α : Type} : (prog : VerifierComp c α) →
     simulateQ (FullB.answer fullData) (prog.value route) = (prog.eval (route.f fullData)).2
@@ -236,12 +314,16 @@ theorem simulate_value {FullB : OracleBundle} {c : OracleScope} (route : OracleM
   | .require name ok k, f => by
       simp only [bind, eval, eval_bind d k f, List.cons_append]
 
+/-- `VerifierComp.pure a` makes no checks and evaluates to `a`. -/
 @[simp] theorem eval_pure {c : OracleScope} {α : Type} (d : c.bundle.Data) (a : α) :
     (VerifierComp.pure a : VerifierComp c α).eval d = ([], a) := rfl
 
+/-- The monad's `pure a` makes no checks and evaluates to `a`. -/
 @[simp] theorem eval_monadPure {c : OracleScope} {α : Type} (d : c.bundle.Data) (a : α) :
     (Pure.pure a : VerifierComp c α).eval d = ([], a) := rfl
 
+/-- `VerifierComp.eval` distributes over the monad's bind `p >>= f`: the checks of `p` come
+before those of `f`, which runs on the result of `p`. -/
 @[simp] theorem eval_monadBind {c : OracleScope} {α β : Type} (d : c.bundle.Data)
     (p : VerifierComp c α) (f : α → VerifierComp c β) :
     (p >>= f).eval d =
@@ -250,11 +332,14 @@ theorem simulate_value {FullB : OracleBundle} {c : OracleScope} (route : OracleM
       (cs₁ ++ cs₂, b) :=
   eval_bind d p f
 
+/-- `VerifierComp.ask h q` makes no checks and evaluates to the answer to `q` of the oracle data
+that `h` selects. -/
 @[simp] theorem eval_ask {c₀ c : OracleScope} [inst : PrefixOf c₀ c] {o : OracleSlot}
     (d : c.bundle.Data) (h : OracleHandle c₀ o) (q : o.Query) :
     (VerifierComp.ask h q : VerifierComp c (o.Resp q)).eval d =
       ([], o.I.answer (h.f (inst.map.f d)) q) := rfl
 
+/-- `VerifierComp.check name ok` makes the single check `⟨name, ok⟩` and returns `()`. -/
 @[simp] theorem eval_check {c : OracleScope} (d : c.bundle.Data) (name : String) (ok : Bool) :
     (VerifierComp.check name ok : VerifierComp c Unit).eval d = ([⟨name, ok⟩], ()) := rfl
 
@@ -265,8 +350,8 @@ verifier does with the round polynomial, uses this instead of a `Finset` sum, wh
 `VerifierComp`.
 
 The pure interpreter `eval` visits every summand and collects all of their checks in index order
-(`eval_sumFin`). The oracle interpreter `run` rejects at the first failed check and then skips
-the remaining summands. Apart from the summands themselves, the fold costs `d` additions. -/
+(`eval_sumFin`). The oracle interpreter `run` rejects at the first failed check and makes no
+query after it. Apart from the summands themselves, the fold costs `d` additions. -/
 def sumFin {c : OracleScope} {R : Type} [AddCommMonoid R] (d : ℕ) (f : Fin d → VerifierComp c R) :
     VerifierComp c R :=
   (List.finRange d).foldlM (fun acc i => do
@@ -308,7 +393,9 @@ end VerifierComp
 /-- Protocol mode: plain protocols (`PlainPoly`, `plainRoles`) or oracle protocols (`OraclePoly`,
 `oracleRoles`). -/
 inductive Mode : Type where
+  /-- Plain protocols: every message is sent in the clear. -/
   | plain : Mode
+  /-- Oracle protocols: a message may be sent as an oracle that the verifier queries. -/
   | oracle : Mode
 deriving DecidableEq, Repr
 
@@ -331,13 +418,13 @@ def roles : (m : Mode) → PFunctor.Lens m.Poly rolePoly0
 /-- Protocol tree type of a mode (`Protocol` for `.plain`, `OracleProtocol` for `.oracle`). -/
 abbrev Tree (m : Mode) : Type 1 := FreeM m.Poly Unit
 
-/-- Prover public message node in mode `m`. -/
+/-- A public prover message of type `X`, followed by `rest`, as a protocol of mode `m`. -/
 @[reducible]
 def message : (m : Mode) → (X : Type) → (X → m.Tree) → m.Tree
   | .plain, X, rest => Protocol.message X rest
   | .oracle, X, rest => OracleProtocol.message X rest
 
-/-- Verifier challenge node in mode `m`. -/
+/-- A verifier challenge of type `C`, followed by `rest`, as a protocol of mode `m`. -/
 @[reducible]
 def challenge : (m : Mode) → (C : Type) → m.Tree → m.Tree
   | .plain, C, rest => Protocol.challenge C rest

@@ -15,32 +15,61 @@ public import ArkLib.Interactive.Security.Completeness
 
 Two oracle verifiers may be written differently but decide the same way. This file shows that
 such verifiers satisfy the same security notions, so a proof can replace a verifier by a simpler
-one that agrees with it.
+one that agrees with it. It also transports oracle verifiers and their security notions along an
+equality of oracle protocols.
 
 Classical runs put the prover's coins before the challenges. An oracle verifier queries only its
-input and message oracles, so its decision on a completed run is a value.
+input and message oracles, so its decision on a completed run is a value: `V.decisionOn`, the
+output statement and output oracle data if `V` accepts, and `none` otherwise. Two verifiers
+*agree* when these values are equal on every completed run. Every security notion of
+`OracleVerifier` is stated through the plain verifier `OracleVerifier.toPlain`, and two verifiers
+agree exactly when their plain verifiers are equal, so agreement transfers every security notion.
 
-* `OracleVerifier.DecisionAgrees V V'`: on every completed run, `V.decisionOn` and `V'.decisionOn`
-  return the same outcome. Equivalently, their decisions return the same value everywhere, and
-  their output oracle data agree on every accepting transcript (without constraining `outputMap` on
-  rejecting transcripts).
-* `OracleVerifier.Agrees V V'`: on every completed run, the two decisions return the same value
-  and the output oracle data agree everywhere. `Agrees` implies `DecisionAgrees`.
-* Decision-agreeing verifiers have equal runs against every prover, equal extraction games and the
-  same `validAcceptance`. Every security notion of the classical and round-by-round models therefore
-  holds for one exactly when it holds for the other.
-* Two verifiers agree when their decisions are equal programs and their output oracle data
-  agree (`Agrees.of_verify_eq`).
+## Main definitions
 
-The second part transports oracle verifiers, challenge oracles, errors and witness families along
-an equality of oracle protocols, and shows that the transport keeps the run and the security
-notions.
+* `OracleVerifier.Agrees V V'`: on every input statement, input oracle data and full transcript,
+  `V.decisionOn` and `V'.decisionOn` return the same value. Nothing constrains the output oracle
+  data on a rejecting transcript.
+* `OracleVerifier.cast`: transport an oracle verifier to an equal oracle protocol.
 
-Agreement compares results, not query traces: two agreeing decisions may make different queries to
-the input and message oracles. Equal decision programs with agreeing output oracle data, as in
-`Agrees.of_verify_eq`, also give equal logged runs (`runWithLog_eq_of_verify_eq`).
+## Main statements
+
+* `Agrees.of_verifyWith`: two verifiers agree when their decisions return the same value on every
+  transcript and their output oracle data agree on every accepting transcript.
+* `Agrees.of_verify_eq`: two verifiers agree when their decisions are equal programs and their
+  output oracle data agree.
+* `Agrees.iff_toPlain_eq`: two verifiers agree exactly when their plain verifiers are equal.
+* `Agrees.run_eq`, `Agrees.extractionGame_eq`, `Agrees.classicalModel_eq`,
+  `Agrees.validAcceptance_iff`, `Agrees.validAcceptance_eq`: agreeing verifiers have equal runs
+  against every prover, equal extraction games and classical-model experiments, and the same valid
+  acceptance.
+* `Agrees.soundness_iff`, `Agrees.oracleVerifier_soundness_iff`, `Agrees.knowledgeSoundness_iff`,
+  `Agrees.completeness_iff`, `Agrees.oracleReduction_completeness_iff`, `Agrees.rbrSoundness_iff`,
+  `Agrees.rbrKnowledgeSoundness_iff`: every security notion of the classical and round-by-round
+  models holds for one of two agreeing verifiers exactly when it holds for the other, with the same
+  languages or relations, challenge oracle and error.
+* `runWithLog_eq_of_verify_eq`: verifiers whose decisions are equal programs and whose output
+  oracle data agree have equal logged runs.
+* `run_cast`, `soundness_cast`, `rbrSoundness_cast`, `rbrKnowledgeSoundness_cast`: transport along
+  an equality of oracle protocols keeps the run and the security notions.
+
+## Implementation notes
+
+* Agreement compares results, not query traces: two agreeing decisions may make different queries
+  to the input and message oracles. For example, two verifiers that always reject agree even if
+  one queries an oracle before rejecting and the other does not, and their decision logs differ.
+  So `runWithLog_eq_of_verify_eq` assumes equal decision programs and agreeing output oracle data,
+  not `Agrees`.
+* `Agrees` does not constrain the output oracle data on a rejecting transcript, because
+  `decisionOn` returns output data only on acceptance. Sequential composition needs this freedom.
+  `OracleVerifier.OutputCompatibility.agrees` constrains the raw output map of
+  `OracleVerifier.append` only where the prefix accepts. The raw `Choreo.Public.outputMap` of a
+  bound script ignores the guards and computes the values of verifier steps with
+  `VerifierComp.value`. On a transcript where the prefix rejects, the two raw output maps can
+  therefore differ. The rejecting-tag test in `ArkLibTest/Interactive/Choreo/Composition.lean`
+  is an example: both decisions are `none`, but the bound script's raw output oracle evaluates to
+  16 and that of the appended verifier to 1.
 -/
-
 @[expose] public section
 
 universe vDraw
@@ -56,31 +85,19 @@ variable {StmtIn : Type} {protocol : OracleProtocol}
   {StmtOut : Type} {inputOracles : OracleBundle}
   {outputOracles : OracleBundle}
 
-/-- Decision-only agreement of two oracle verifiers on the same protocol tree: their `decisionOn`
-results coincide on every input statement, input oracle data, and full transcript. Equivalently,
-their `verifyWith` decisions agree everywhere, and their `outputMap.f` data agree on every
-accepting transcript (without constraining `outputMap` on rejecting transcripts). -/
-def DecisionAgrees (V V' : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles) :
-    Prop :=
+/-- **Agreement of oracle verifiers.** Two oracle verifiers on the same protocol agree when, on
+every input statement, input oracle data and full transcript, their decisions `decisionOn` are
+equal: both reject, or both accept with the same output statement and output oracle data.
+`Agrees.iff_toPlain_eq` characterizes agreement as equality of the plain verifiers. -/
+def Agrees (V V' : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles) : Prop :=
   ∀ (stmt : StmtIn) (data : inputOracles.Data) (tr : OracleTranscript protocol),
     V.decisionOn (stmt, data) tr = V'.decisionOn (stmt, data) tr
 
-/-- Two oracle verifiers on the same tree agree on every completed run: their decisions, with the
-input and path oracles answered from the actual data, return the same value, and their output data
-agree. -/
-def Agrees (V V' : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles) :
-    Prop :=
-  ∀ (stmt : StmtIn) (data : inputOracles.Data) (tr : OracleTranscript protocol),
-    V.verifyWith stmt (toView protocol tr) (data, viewMessages protocol tr) =
-        V'.verifyWith stmt (toView protocol tr) (data, viewMessages protocol tr) ∧
-    (V.outputMap stmt (toView protocol tr)).f (data, viewMessages protocol tr) =
-      (V'.outputMap stmt (toView protocol tr)).f (data, viewMessages protocol tr)
-
 variable {V V' : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles}
 
-/-- Construct `DecisionAgrees` from agreement of `verifyWith` and conditional agreement of
-`outputMap.f` on accepting transcripts. -/
-theorem DecisionAgrees.of_verifyWith
+/-- Two verifiers agree when their decisions `verifyWith` return the same value on every full
+transcript, and their output oracle data agree on every transcript that `V` accepts. -/
+theorem Agrees.of_verifyWith
     (hverify : ∀ (stmt : StmtIn) (data : inputOracles.Data) (tr : OracleTranscript protocol),
       V.verifyWith stmt (toView protocol tr) (data, viewMessages protocol tr) =
         V'.verifyWith stmt (toView protocol tr) (data, viewMessages protocol tr))
@@ -89,7 +106,7 @@ theorem DecisionAgrees.of_verifyWith
       V.verifyWith stmt (toView protocol tr) (data, viewMessages protocol tr) = some out →
       (V.outputMap stmt (toView protocol tr)).f (data, viewMessages protocol tr) =
         (V'.outputMap stmt (toView protocol tr)).f (data, viewMessages protocol tr)) :
-    DecisionAgrees V V' := by
+    Agrees V V' := by
   intro stmt data tr
   unfold OracleVerifier.decisionOn
   have hv := hverify stmt data tr
@@ -103,20 +120,14 @@ theorem DecisionAgrees.of_verifyWith
       rw [h1] at hv
       rw [← hv, ho]
 
-/-- Full `OracleVerifier.Agrees` implies `DecisionAgrees`. -/
-theorem Agrees.toDecisionAgrees (h : Agrees V V') : DecisionAgrees V V' :=
-  DecisionAgrees.of_verifyWith
-    (fun stmt data tr => (h stmt data tr).1)
-    (fun stmt data tr _ _ => (h stmt data tr).2)
-
-/-- `DecisionAgrees` preserves `decisionOn`. -/
-theorem DecisionAgrees.decisionOn_eq (h : DecisionAgrees V V')
+/-- Agreeing verifiers have the same decision on every input and full transcript. -/
+theorem Agrees.decisionOn_eq (h : Agrees V V')
     (stmt : StmtIn × inputOracles.Data) (tr : OracleTranscript protocol) :
     V.decisionOn stmt tr = V'.decisionOn stmt tr :=
   h stmt.1 stmt.2 tr
 
-/-- `DecisionAgrees` implies equality of the compiled plain verifiers `V.toPlain = V'.toPlain`. -/
-theorem DecisionAgrees.toPlain_eq (h : DecisionAgrees V V') : V.toPlain = V'.toPlain := by
+/-- Agreeing verifiers have equal plain verifiers. -/
+theorem Agrees.toPlain_eq (h : Agrees V V') : V.toPlain = V'.toPlain := by
   have hv : V.toPlain.verify = V'.toPlain.verify := by
     funext stmt tr
     change OptionT.mk (pure (V.decisionOn stmt (protocol.ofPlainTranscript tr))) =
@@ -127,6 +138,15 @@ theorem DecisionAgrees.toPlain_eq (h : DecisionAgrees V V') : V.toPlain = V'.toP
     _ = ⟨V'.toPlain.verify⟩ := congrArg Verifier.mk hv
     _ = V'.toPlain := rfl
 
+/-- **Agreement is equality of the plain verifiers.** Two oracle verifiers agree exactly when
+their plain verifiers `OracleVerifier.toPlain` are equal. -/
+theorem Agrees.iff_toPlain_eq : Agrees V V' ↔ V.toPlain = V'.toPlain := by
+  refine ⟨Agrees.toPlain_eq, fun h stmt data tr => ?_⟩
+  have hv := congrArg (fun W => (W.verify (stmt, data) (protocol.toPlainTranscript tr)).run) h
+  simp only [toPlain_verify, OracleComp.pure_inj,
+    OracleProtocol.ofPlainTranscript_toPlainTranscript] at hv
+  exact hv
+
 /-- Verifiers whose decisions on every completed run are the same program, and whose output data
 agree, agree. -/
 theorem Agrees.of_verify_eq
@@ -135,8 +155,9 @@ theorem Agrees.of_verify_eq
     (ho : ∀ (stmt : StmtIn) (data : inputOracles.Data) (tr : OracleTranscript protocol),
       (V.outputMap stmt (toView protocol tr)).f (data, viewMessages protocol tr) =
         (V'.outputMap stmt (toView protocol tr)).f (data, viewMessages protocol tr)) :
-    Agrees V V' := fun stmt data tr =>
-  ⟨by unfold OracleVerifier.verifyWith; rw [hd], ho stmt data tr⟩
+    Agrees V V' :=
+  Agrees.of_verifyWith (fun stmt data tr => by unfold OracleVerifier.verifyWith; rw [hd])
+    (fun stmt data tr _ _ => ho stmt data tr)
 
 end Agree
 
@@ -146,9 +167,9 @@ variable {StmtIn : Type} {protocol : OracleProtocol}
   {outputOracles : OracleBundle}
   {V V' : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles}
 
-/-- Decision-agreeing verifiers have equal runs against every prover, whatever oracles `spec` its
+/-- Agreeing verifiers have equal runs against every prover, whatever oracles `spec` its
 steps query. -/
-theorem DecisionAgrees.run_eq (h : DecisionAgrees V V') (stmt : StmtIn) (data : inputOracles.Data)
+theorem Agrees.run_eq (h : Agrees V V') (stmt : StmtIn) (data : inputOracles.Data)
     {ι : Type} {spec : OracleSpec ι}
     {ProverOut : OracleTranscript protocol → Type} (p : OracleProverStrategy spec protocol
       ProverOut) :
@@ -164,15 +185,6 @@ theorem DecisionAgrees.run_eq (h : DecisionAgrees V V') (stmt : StmtIn) (data : 
             (data, viewMessages protocol r.1))) :=
     h stmt data r.1
   rw [hd]
-
-/-- Agreeing verifiers have equal runs against every prover, whatever oracles `spec` its steps
-query. -/
-theorem Agrees.run_eq (h : Agrees V V') (stmt : StmtIn) (data : inputOracles.Data)
-    {ι : Type} {spec : OracleSpec ι}
-    {ProverOut : OracleTranscript protocol → Type} (p : OracleProverStrategy spec protocol
-      ProverOut) :
-    V.run stmt data p = V'.run stmt data p :=
-  h.toDecisionAgrees.run_eq stmt data p
 
 end Run
 
@@ -201,25 +213,17 @@ theorem runWithLog_eq_of_verify_eq {protocol : OracleProtocol}
   refine bind_congr fun r => ?_
   rw [hd, ho]
 
-/-- Decision-agreeing verifiers accept validly at the same statements and transcripts. -/
-theorem DecisionAgrees.validAcceptance_iff (h : DecisionAgrees V V')
+/-- Agreeing verifiers accept validly at the same statements and transcripts. -/
+theorem Agrees.validAcceptance_iff (h : Agrees V V')
     (stmt : StmtIn × inputOracles.Data) (tr : OracleTranscript protocol)
     (outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles)) :
     V.validAcceptance stmt tr outputLanguage
       ↔ V'.validAcceptance stmt tr outputLanguage := by
   simp only [OracleVerifier.validAcceptance, h.decisionOn_eq]
 
-/-- Agreeing verifiers accept validly at the same statements and transcripts. -/
-theorem Agrees.validAcceptance_iff (h : Agrees V V')
-    (stmt : StmtIn × inputOracles.Data) (tr : OracleTranscript protocol)
-    (outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles)) :
-    V.validAcceptance stmt tr outputLanguage
-      ↔ V'.validAcceptance stmt tr outputLanguage :=
-  h.toDecisionAgrees.validAcceptance_iff stmt tr outputLanguage
-
-/-- Decision-agreeing verifiers have equal extraction games, for every extractor, prover and family
+/-- Agreeing verifiers have equal extraction games, for every extractor, prover and family
 of output witnesses. -/
-theorem DecisionAgrees.extractionGame_eq (h : DecisionAgrees V V') {ProverOut WitOut :
+theorem Agrees.extractionGame_eq (h : Agrees V V') {ProverOut WitOut :
     OracleTranscript protocol → Type} {WitIn : Type}
     (readOut : Extractor.OutputReader (roles := oracleRoles) (ProverOut := ProverOut)
       (WitOut := WitOut)
@@ -229,36 +233,16 @@ theorem DecisionAgrees.extractionGame_eq (h : DecisionAgrees V V') {ProverOut Wi
     V.extractionGame readOut E stmt p = V'.extractionGame readOut E stmt p := by
   simp only [OracleVerifier.extractionGame, h.run_eq]
 
-/-- Agreeing verifiers have equal extraction games, for every extractor, prover and family of
-output witnesses. -/
-theorem Agrees.extractionGame_eq (h : Agrees V V') {ProverOut WitOut : OracleTranscript
-    protocol → Type}
-    {WitIn : Type}
-    (readOut : Extractor.OutputReader (roles := oracleRoles) (ProverOut := ProverOut)
-      (WitOut := WitOut)
-      (StmtOut := OracleVerifier.Output StmtOut outputOracles))
-    (E : Extractor.OracleStraightLine protocol (StmtIn × inputOracles.Data) WitIn WitOut)
-    (stmt : StmtIn × inputOracles.Data) (p : OracleProverStrategy unifSpec protocol ProverOut) :
-    V.extractionGame readOut E stmt p = V'.extractionGame readOut E stmt p :=
-  h.toDecisionAgrees.extractionGame_eq readOut E stmt p
-
-/-- Decision-agreeing verifiers have the same classical model. -/
-theorem DecisionAgrees.classicalModel_eq (h : DecisionAgrees V V') {ProverOut : OracleTranscript
+/-- Agreeing verifiers have the same classical model. -/
+theorem Agrees.classicalModel_eq (h : Agrees V V') {ProverOut : OracleTranscript
     protocol → Type}
     (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles protocol)) :
     V.classicalModel (ProverOut := ProverOut) oracle = V'.classicalModel oracle := by
   simp only [OracleVerifier.classicalModel, h.run_eq]
 
-/-- Agreeing verifiers have the same classical model. -/
-theorem Agrees.classicalModel_eq (h : Agrees V V') {ProverOut : OracleTranscript protocol →
-    Type}
-    (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles protocol)) :
-    V.classicalModel (ProverOut := ProverOut) oracle = V'.classicalModel oracle :=
-  h.toDecisionAgrees.classicalModel_eq oracle
-
-/-- Decision-agreeing verifiers are knowledge sound together in the classical straight-line
+/-- Agreeing verifiers are knowledge sound together in the classical straight-line
 interface, for every family of output witnesses. -/
-theorem DecisionAgrees.knowledgeSoundness_iff (h : DecisionAgrees V V') {ProverOut WitOut :
+theorem Agrees.knowledgeSoundness_iff (h : Agrees V V') {ProverOut WitOut :
     OracleTranscript protocol → Type} {WitIn DecodedWit : Type}
     (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles protocol))
     (inputRelation : Set ((StmtIn × inputOracles.Data) × WitIn))
@@ -280,22 +264,8 @@ theorem DecisionAgrees.knowledgeSoundness_iff (h : DecisionAgrees V V') {ProverO
   simp only [OracleVerifier.classicalStraightLine, OracleVerifier.classicalModel,
     AdversaryModel.knowledgeSoundnessWith_ofFamily_iff, h.run_eq, h.extractionGame_eq]
 
-/-- Agreeing verifiers are knowledge sound together in the classical straight-line interface, for
-every family of output witnesses. -/
-theorem Agrees.knowledgeSoundness_iff (h : Agrees V V') {ProverOut WitOut : OracleTranscript
-    protocol → Type} {WitIn DecodedWit : Type}
-    (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles protocol))
-    (inputRelation : Set ((StmtIn × inputOracles.Data) × WitIn))
-    (outputRelation : Set (OracleVerifier.Output StmtOut outputOracles × DecodedWit))
-    (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut) (WitOut := WitOut)
-      (OracleVerifier.Output StmtOut outputOracles) DecodedWit)
-    (ε : ℝ≥0∞) :
-    V.classicalKnowledgeSoundness oracle inputRelation outputRelation D ε ↔
-      V'.classicalKnowledgeSoundness oracle inputRelation outputRelation D ε :=
-  h.toDecisionAgrees.knowledgeSoundness_iff oracle inputRelation outputRelation D ε
-
-/-- Decision-agreeing verifiers satisfy `OracleVerifier.soundness` together via `toPlain_eq`. -/
-theorem DecisionAgrees.oracleVerifier_soundness_iff (h : DecisionAgrees V V')
+/-- Agreeing verifiers satisfy `OracleVerifier.soundness` together via `toPlain_eq`. -/
+theorem Agrees.oracleVerifier_soundness_iff (h : Agrees V V')
     (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles protocol))
     (inputLanguage : Set (StmtIn × inputOracles.Data))
     (outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles)) (ε : ℝ≥0∞) :
@@ -303,8 +273,8 @@ theorem DecisionAgrees.oracleVerifier_soundness_iff (h : DecisionAgrees V V')
       V'.soundness oracle inputLanguage outputLanguage ε := by
   rw [OracleVerifier.soundness, OracleVerifier.soundness, h.toPlain_eq]
 
-/-- Decision-agreeing verifiers are sound together in their classical models. -/
-theorem DecisionAgrees.soundness_iff (h : DecisionAgrees V V') {ProverOut : OracleTranscript
+/-- Agreeing verifiers are sound together in their classical models. -/
+theorem Agrees.soundness_iff (h : Agrees V V') {ProverOut : OracleTranscript
     protocol → Type}
     (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles protocol))
     (inputLanguage : Set (StmtIn × inputOracles.Data))
@@ -319,24 +289,9 @@ theorem DecisionAgrees.soundness_iff (h : DecisionAgrees V V') {ProverOut : Orac
         verdict ε := by
   rw [h.classicalModel_eq]
 
-/-- Agreeing verifiers are sound together. -/
-theorem Agrees.soundness_iff (h : Agrees V V') {ProverOut : OracleTranscript protocol → Type}
-    (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles protocol))
-    (inputLanguage : Set (StmtIn × inputOracles.Data))
-    (outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles))
-    (verdict : (obs : Outcome oracleRoles protocol ProverOut (OracleVerifier.Output StmtOut
-      outputOracles)) →
-      Option (OracleVerifier.Output StmtOut outputOracles))
-    (ε : ℝ≥0∞) :
-    (V.classicalModel oracle).soundness inputLanguage outputLanguage
-        verdict ε ↔
-      (V'.classicalModel oracle).soundness inputLanguage outputLanguage
-        verdict ε :=
-  h.toDecisionAgrees.soundness_iff oracle inputLanguage outputLanguage verdict ε
-
-/-- Decision-agreeing verifiers are complete together, for the same honest prover family
+/-- Agreeing verifiers are complete together, for the same honest prover family
 `honestProver`. -/
-theorem DecisionAgrees.completeness_iff (h : DecisionAgrees V V') {ProverOut : OracleTranscript
+theorem Agrees.completeness_iff (h : Agrees V V') {ProverOut : OracleTranscript
     protocol → Type} {WitIn WitOut : Type}
     [mObs : MeasurableSpace (Outcome oracleRoles protocol ProverOut (OracleVerifier.Output StmtOut
       outputOracles))]
@@ -358,9 +313,9 @@ theorem DecisionAgrees.completeness_iff (h : DecisionAgrees V V') {ProverOut : O
         (V'.run stmt.1 stmt.2 (honestProver stmt w))]) ε := by
   simp only [h.run_eq]
 
-/-- Decision-agreeing verifiers have the same `OracleReduction.completeness` for a shared honest
+/-- Agreeing verifiers have the same `OracleReduction.completeness` for a shared honest
 prover. -/
-theorem DecisionAgrees.oracleReduction_completeness_iff (h : DecisionAgrees V V')
+theorem Agrees.oracleReduction_completeness_iff (h : Agrees V V')
     {WitIn WitOut : Type}
     (prover : OracleProver protocol StmtIn inputOracles WitIn StmtOut outputOracles WitOut)
     (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles protocol))
@@ -371,31 +326,8 @@ theorem DecisionAgrees.oracleReduction_completeness_iff (h : DecisionAgrees V V'
       (OracleReduction.mk prover V').completeness oracle inputRelation outputRelation ε := by
   simp only [OracleReduction.completeness, OracleReduction.runOutcome, h.run_eq]
 
-/-- Agreeing verifiers are complete together, for the same honest prover family `honestProver`. -/
-theorem Agrees.completeness_iff (h : Agrees V V') {ProverOut : OracleTranscript protocol →
-    Type} {WitIn WitOut : Type}
-    [mObs : MeasurableSpace (Outcome oracleRoles protocol ProverOut (OracleVerifier.Output StmtOut
-      outputOracles))]
-    [DiscreteMeasurableSpace (Outcome oracleRoles protocol ProverOut
-      (OracleVerifier.Output StmtOut outputOracles))]
-    (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles protocol))
-    (inputRelation : Set ((StmtIn × inputOracles.Data) × WitIn))
-    (outputRelation : Set (OracleVerifier.Output StmtOut outputOracles × WitOut))
-    (J : OutputJudgement (Outcome oracleRoles protocol ProverOut (OracleVerifier.Output StmtOut
-      outputOracles)) (OracleVerifier.Output StmtOut outputOracles) WitOut)
-    (honestProver : StmtIn × inputOracles.Data → WitIn → OracleProverStrategy unifSpec
-      protocol ProverOut)
-    (ε : ℝ≥0∞) :
-    completeness inputRelation outputRelation J
-      (fun stmt w => 𝒟[oracle.experiment
-        (V.run stmt.1 stmt.2 (honestProver stmt w))]) ε ↔
-    completeness inputRelation outputRelation J
-      (fun stmt w => 𝒟[oracle.experiment
-        (V'.run stmt.1 stmt.2 (honestProver stmt w))]) ε :=
-  h.toDecisionAgrees.completeness_iff oracle inputRelation outputRelation J honestProver ε
-
-/-- Decision-agreeing verifiers have the same valid-acceptance predicate. -/
-theorem DecisionAgrees.validAcceptance_eq (h : DecisionAgrees V V')
+/-- Agreeing verifiers have the same valid-acceptance predicate. -/
+theorem Agrees.validAcceptance_eq (h : Agrees V V')
     (outputLanguage : (stmt : StmtIn × inputOracles.Data) → (tr : OracleTranscript protocol) →
       Set (OracleVerifier.Output StmtOut outputOracles)) :
     (fun stmt tr => V.validAcceptance stmt tr (outputLanguage stmt tr)) =
@@ -403,16 +335,8 @@ theorem DecisionAgrees.validAcceptance_eq (h : DecisionAgrees V V')
   funext stmt tr
   exact propext (h.validAcceptance_iff stmt tr _)
 
-/-- Agreeing verifiers have the same valid-acceptance predicate. -/
-theorem Agrees.validAcceptance_eq (h : Agrees V V')
-    (outputLanguage : (stmt : StmtIn × inputOracles.Data) → (tr : OracleTranscript protocol) →
-      Set (OracleVerifier.Output StmtOut outputOracles)) :
-    (fun stmt tr => V.validAcceptance stmt tr (outputLanguage stmt tr)) =
-      (fun stmt tr => V'.validAcceptance stmt tr (outputLanguage stmt tr)) :=
-  h.toDecisionAgrees.validAcceptance_eq outputLanguage
-
-/-- Decision-agreeing verifiers are round-by-round sound together. -/
-theorem DecisionAgrees.rbrSoundness_iff (h : DecisionAgrees V V')
+/-- Agreeing verifiers are round-by-round sound together. -/
+theorem Agrees.rbrSoundness_iff (h : Agrees V V')
     (inputLanguage : Set (StmtIn × inputOracles.Data))
     (outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles))
     (draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp)
@@ -424,19 +348,9 @@ theorem DecisionAgrees.rbrSoundness_iff (h : DecisionAgrees V V')
     funext fun stmt => funext fun tr => propext (h.validAcceptance_iff stmt tr _)
   rw [OracleVerifier.rbrSoundness_iff, OracleVerifier.rbrSoundness_iff, eq]
 
-/-- Agreeing verifiers are round-by-round sound together. -/
-theorem Agrees.rbrSoundness_iff (h : Agrees V V')
-    (inputLanguage : Set (StmtIn × inputOracles.Data))
-    (outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles))
-    (draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp)
-    (ε : ChallengeNode oracleRoles protocol → ℝ≥0∞) :
-    V.rbrSoundness inputLanguage outputLanguage draw ε ↔ V'.rbrSoundness inputLanguage
-      outputLanguage draw ε :=
-  h.toDecisionAgrees.rbrSoundness_iff inputLanguage outputLanguage draw ε
-
-/-- Decision-agreeing verifiers are round-by-round knowledge sound together, for every family of
+/-- Agreeing verifiers are round-by-round knowledge sound together, for every family of
 output witnesses and every statement-and-transcript-indexed output relation. -/
-theorem DecisionAgrees.rbrKnowledgeSoundness_iff (h : DecisionAgrees V V')
+theorem Agrees.rbrKnowledgeSoundness_iff (h : Agrees V V')
     {WitIn : (StmtIn × inputOracles.Data) → Type}
     {W : (StmtIn × inputOracles.Data) → OracleTranscript protocol → Type}
     (relIn : (stmt : StmtIn × inputOracles.Data) → WitIn stmt → Prop)
@@ -450,19 +364,6 @@ theorem DecisionAgrees.rbrKnowledgeSoundness_iff (h : DecisionAgrees V V')
     funext stmt tr _
     exact propext (h.validAcceptance_iff stmt tr _)
   rw [OracleVerifier.rbrKnowledgeSoundness_iff, OracleVerifier.rbrKnowledgeSoundness_iff, eq]
-
-/-- Agreeing verifiers are round-by-round knowledge sound together, for every family of output
-witnesses and every statement-and-transcript-indexed output relation. -/
-theorem Agrees.rbrKnowledgeSoundness_iff (h : Agrees V V')
-    {WitIn : (StmtIn × inputOracles.Data) → Type}
-    {W : (StmtIn × inputOracles.Data) → OracleTranscript protocol → Type}
-    (relIn : (stmt : StmtIn × inputOracles.Data) → WitIn stmt → Prop)
-    (relOut : (stmt : StmtIn × inputOracles.Data) → (tr : OracleTranscript protocol) →
-      OracleVerifier.Output StmtOut outputOracles → W stmt tr → Prop)
-    (draw : PrefixDraw viewRoles ProbComp protocol) (ε : PrefixError oracleRoles protocol) :
-    V.rbrKnowledgeSoundness relIn relOut draw ε ↔
-      V'.rbrKnowledgeSoundness relIn relOut draw ε :=
-  h.toDecisionAgrees.rbrKnowledgeSoundness_iff relIn relOut draw ε
 
 end Classical
 

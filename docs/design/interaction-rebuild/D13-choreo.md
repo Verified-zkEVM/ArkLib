@@ -105,18 +105,17 @@ manual `Cursor.Spine` or `PartialTranscriptAt` induction in protocol proofs.
   with `Choreo.eval_bindPath` and `Choreo.eval_bind`.
 - `Choreo.bindPath_verifier_eq_append` and `Choreo.bind_verifier_eq_append`: plain `Choreo.bindPath`
   and `Choreo.bind` equal `Verifier.append`.
-- `OracleVerifier.DecisionAgrees` (`∀ stmt data tr, V.decisionOn (stmt, data) tr = V'.decisionOn (stmt, data) tr`,
-  in `ArkLib/Interactive/Security/Agreement.lean`): weakens `OracleVerifier.Agrees` so that
-  rejecting transcripts need not have identical `outputMap.f`, while still transferring `toPlain`,
-  `run`, `validAcceptance`, `soundness`, `knowledgeSoundness`, `rbrSoundness`,
+- `OracleVerifier.Agrees` (`∀ stmt data tr, V.decisionOn (stmt, data) tr = V'.decisionOn (stmt, data) tr`,
+  in `ArkLib/Interactive/Security/Agreement.lean`): two verifiers agree when their decisions are
+  equal. Since only decisions are compared, rejecting transcripts need not have identical
+  `outputMap.f`. Agreement transfers
+  `toPlain`, `run`, `validAcceptance`, `soundness`, `knowledgeSoundness`, `rbrSoundness`,
   `rbrKnowledgeSoundness`, and `completeness` for the same honest prover paired with either
-  verifier.
-  - `Choreo.bindPath_oracleVerifier_decisionAgrees_append` and
-    `Choreo.bind_oracleVerifier_decisionAgrees_append`: hold for every `OutputCompatibility`
+  verifier. PR #1717 added this notion as `OracleVerifier.DecisionAgrees`, next to an `Agrees`
+  that also compared raw output maps; PR #1729 merged the two into `Agrees`.
+  - `Choreo.bindPath_oracleVerifier_agrees_append` and
+    `Choreo.bind_oracleVerifier_agrees_append`: hold for every `OutputCompatibility`
     passed to `OracleVerifier.append`. `Choreo.bind` itself takes none.
-  - `Choreo.bindPath_oracleVerifier_agrees_append` and `Choreo.bind_oracleVerifier_agrees_append`:
-    hold with full `OracleVerifier.Agrees` when the suffix `outputMap` ignores the intermediate
-    statement (`OutputCompatibility.ofSuffixStatementFree`).
 - `Protocol.toOracle` (`ArkLib/Interactive/Oracle/ToPlain.lean`) and `Choreo.toOracleMode`: embed
   `.plain` choreographies into `.oracle` mode at `p.toOracle` so that plain and oracle stages
   compose via `Choreo.bind`.
@@ -195,13 +194,13 @@ count-down iterators and the error and challenge-count lemmas):
    Mathlib polynomials and a noncomputable honest round polynomial, so the projected verifier
    could not run. It wrote a second, executable verifier and proved the two equal. With CompPoly
    carriers the honest message is computable, so the projected verifier runs as it is.
-3. **Full `OracleVerifier.Agrees` for sequential composition.** Requiring `outputMap.f` agreement on
+3. **Agreement that also compares raw output maps.** Requiring `outputMap.f` agreement on
    rejecting transcripts fails for `Choreo.bind`. Its output map computes the intermediate values
    of the script on every transcript, while an `OutputCompatibility` passed to
    `OracleVerifier.append` constrains the appended output map only when the prefix accepts. The
-   two maps can therefore differ on a transcript that both verifiers reject. Weakening to
-   `OracleVerifier.DecisionAgrees` keeps the security transfers listed in section 4 (completeness
-   for the same honest prover paired with either verifier) and holds for every
+   two maps can therefore differ on a transcript that both verifiers reject. Comparing decisions
+   only, as `OracleVerifier.Agrees` does, keeps the security transfers listed in section 4
+   (completeness for the same honest prover paired with either verifier) and holds for every
    `OutputCompatibility`.
 4. **The `Fin`-indexed `StageChain.Composed.iterate` for the Sumcheck chain.** Indexing round `i`
    by `i : Fin (n + 1)` with `n - i` variables left needs a cast between `n - i.succ + 1` and
@@ -214,7 +213,7 @@ count-down iterators and the error and challenge-count lemmas):
   prover, verifier and reduction, equivalent to `Choreo.plainJointRun`. An oracle-mode script over
   a base scope compiles to an oracle prover, verifier, `Accepts` certificate and reduction,
   equivalent to `Choreo.jointRun`, and `Choreo.erase` turns it into a plain script. Under
-  `Choreo.bind` the oracle verifier satisfies `DecisionAgrees` with `OracleVerifier.append` for
+  `Choreo.bind` the oracle verifier satisfies `Agrees` with `OracleVerifier.append` for
   every `OutputCompatibility`. The raw output maps can differ on rejecting transcripts, and
   completeness transfers for the same honest prover paired with either verifier.
 - **Coexisting Sumcheck formulations:** `Sumcheck.Relative` lives alongside `indexedVerifier` as a

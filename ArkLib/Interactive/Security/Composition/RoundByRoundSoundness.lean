@@ -16,6 +16,26 @@ This file proves that round-by-round soundness composes sequentially across `Fre
 and also provides sequential RBR knowledge-soundness composition for `OracleVerifier.append` and
 `StageChain.Composed`.
 
+**How errors combine.** A challenge of the composed protocol is a challenge of exactly one stage,
+and its error is that stage's error at that challenge (`combineDraw`, which also combines the
+draws). The composed error function is therefore not a sum: the sum happens when round-by-round
+soundness gives soundness. Both bounds below hold for the soundness experiment in which every
+challenge is drawn fresh from the same `draw` as the round-by-round bounds
+(`StatefulOracle.ofStateless draw`). `OracleVerifier.soundness_of_rbrSoundness` bounds the
+soundness error by the supremum, over shape paths of the protocol, of the sum of the errors at the
+challenges on the path. `OracleVerifier.soundness_of_rbrSoundness_uniform` bounds it by `k • e`
+when every error is at most `e` and every shape path meets at most `k` challenges.
+`StageChain.RbrSoundnessStages.error_le` gives the first hypothesis for a chain from a bound on
+every stage.
+
+**Intermediate languages.** In plain mode, the first verifier's accepted output may depend on
+the ambient oracle, so `Verifier.rbrSoundness_append` takes a function `mid` that names the
+accepted output and a hypothesis `accepted` that every accepted output equals it; the second
+stage's input language `midInLang` may depend on the first transcript. In oracle mode an
+`OracleVerifier.Accepts` certificate names the accepted output, so
+`OracleVerifier.rbrSoundness_append` needs no such hypothesis, and one intermediate language
+`midLanguage` serves every first transcript.
+
 ## Main definitions
 
 * `StateFunction.BoundedAt`, `StateFunction.extendToLanguage`, `StateFunction.condition`,
@@ -493,8 +513,15 @@ variable {ι σ : Type} [Nonempty σ] {StmtIn : Type} {ambient : OracleSpec ι}
   {protocol₁ : Protocol} {protocol₂ : Path protocol₁ → Protocol}
   {StmtOut U : Type}
 
-/-- Sequential composition of `Verifier.rbrSoundness` along `V₁.append V₂`, when every accepted
-result of `V₁` equals `mid stmt tr₁`. -/
+/-- **Round-by-round soundness composes along `Verifier.append` (plain mode).** If `V₁` is
+round-by-round sound from `inputLanguage` to `midOutLang`, and each `V₂ tr₁` is round-by-round
+sound from `midInLang tr₁` to `outputLanguage`, then `V₁.append V₂` is round-by-round sound from
+`inputLanguage` to `outputLanguage`, with the draws and errors combined by `combineDraw`.
+
+* `accepted`: every output that `V₁` accepts on `(stmt, tr₁)`, under any oracle state, is
+  `mid stmt tr₁`.
+* `glue`: if `mid stmt tr₁` is in the second stage's language `midInLang tr₁`, it is in the first
+  stage's output language `midOutLang`. -/
 theorem Verifier.rbrSoundness_append
     (V₁ : Verifier ambient protocol₁ StmtIn StmtOut)
     (V₂ : (path : Path protocol₁) → Verifier ambient (protocol₂ path) StmtOut U)
@@ -620,8 +647,12 @@ private theorem oracle_decompose_append
     rw [← hout]
     exact ho
 
-/-- Sequential composition of `OracleVerifier.rbrSoundness` along `V₁.append V₂ compatible`,
-using `acc₁ : V₁.Accepts` to identify the unique intermediate accepted claim if `V₁` accepts. -/
+/-- **Round-by-round soundness composes along `OracleVerifier.append` (oracle mode).** If `V₁` is
+round-by-round sound from `inputLanguage` to `midLanguage`, and each `V₂ path` is round-by-round
+sound from `midLanguage` to `outputLanguage`, then `V₁.append V₂ compatible` is round-by-round
+sound from `inputLanguage` to `outputLanguage`, with the draws and errors combined by
+`combineDraw`. The certificate `acc₁ : V₁.Accepts` names the output that `V₁` accepts on each
+first transcript. -/
 theorem OracleVerifier.rbrSoundness_append
     (V₁ : OracleVerifier protocol₁ StmtIn StmtMid inputOracles middle)
     (V₂ : (path : Path protocol₁) → OracleVerifier (protocol₂ path) StmtMid StmtOut
@@ -744,13 +775,26 @@ end OracleVerifierComposition
 
 /-! ### `StageChain.Composed` RBR soundness and RBR knowledge soundness -/
 
-/-- Per-stage RBR soundness certificates for a `StageChain` ending at `finalLang`. -/
+/-- **Round-by-round soundness of every stage of a chain.**
+`StageChain.RbrSoundnessStages finalLang c L` gives, for each stage of the chain `c`, its input
+language, an acceptance certificate, its errors and a proof that the stage is round-by-round
+sound from its input language to the input language of the next stage. The first stage starts at
+`L` and the last ends at `finalLang`. `StageChain.RbrSoundnessStages.rbrSoundness` composes them
+into round-by-round soundness of the whole chain with errors `error`. -/
 inductive StageChain.RbrSoundnessStages {StmtOut : Type} {outputOracles : OracleBundle}
     (finalLang : Set (OracleVerifier.Output StmtOut outputOracles)) :
     {StmtIn : Type} → {B : OracleBundle} → StageChain StmtIn B StmtOut outputOracles →
     Set (StmtIn × B.Data) → Type 1
+  /-- The empty chain, whose input and output language is `finalLang`. -/
   | nil : StageChain.RbrSoundnessStages finalLang
       (StageChain.nil (StmtIn := StmtOut) outputOracles) finalLang
+  /-- A first stage `V` with input language `L`, followed by the chains `rest path`.
+  * `acc`: the certificate that names the output `V` accepts (`OracleVerifier.Accepts`).
+  * `Lmid`: the input language of the rest of the chain, which is also the output language of
+    `V`.
+  * `ε`: the errors of `V` at its challenges.
+  * `sound`: `V` is round-by-round sound from `L` to `Lmid` with draws `draw` and errors `ε`.
+  * `next`: the certificates for the rest of the chain after each first-stage path. -/
   | cons {StmtIn : Type} {B : OracleBundle} {protocol : OracleProtocol} {StmtMid : Type}
       {middle : OracleBundle} {V : OracleVerifier protocol StmtIn StmtMid B middle}
       {draw : (c : ChallengeNode oracleRoles protocol) →
@@ -768,7 +812,9 @@ namespace StageChain.RbrSoundnessStages
 variable {StmtOut : Type} {outputOracles : OracleBundle}
   {finalLang : Set (OracleVerifier.Output StmtOut outputOracles)}
 
-/-- Combined per-challenge error function along the chain. -/
+/-- **The errors of the chain.** Each challenge of the composed protocol belongs to one stage, and
+its error is the error that stage gives it (`combineDraw`). `error_le` bounds it by a bound on
+every stage. -/
 def error : {StmtIn : Type} → {B : OracleBundle} →
     {c : StageChain StmtIn B StmtOut outputOracles} → {L : Set (StmtIn × B.Data)} →
     StageChain.RbrSoundnessStages finalLang c L →
@@ -904,13 +950,27 @@ end iterateDown
 
 end StageChain.RbrSoundnessStages
 
-/-- Per-stage RBR knowledge-soundness certificates for a `StageChain` ending at `relFin`. -/
+/-- **Round-by-round knowledge soundness of every stage of a chain.** The knowledge-soundness
+analogue of `StageChain.RbrSoundnessStages`: each stage carries an input relation instead of an
+input language, and a proof of round-by-round knowledge soundness (with extraction) from its input
+relation to the next stage's. The first stage starts at a relation with witness type `Win`, and
+the last ends at `relFin`. -/
 inductive StageChain.RbrKnowledgeStages {StmtOut : Type} {outputOracles : OracleBundle}
     {Wfin : Type} (relFin : OracleVerifier.Output StmtOut outputOracles → Wfin → Prop) :
     {StmtIn : Type} → {B : OracleBundle} → StageChain StmtIn B StmtOut outputOracles →
     (Win : Type) → (OracleVerifier.Output StmtIn B → Win → Prop) → Type 1
+  /-- The empty chain, whose input relation is `relFin` with witness type `Wfin`. -/
   | nil : StageChain.RbrKnowledgeStages relFin
       (StageChain.nil (StmtIn := StmtOut) outputOracles) Wfin relFin
+  /-- A first stage `V` with input relation `rel` over witnesses of type `Win`, followed by the
+  chains `rest path`. Unlike `StageChain.RbrSoundnessStages.cons`, it also names the intermediate
+  witness type `Wmid` of the relation `relMid` between the stages.
+  * `acc`: the certificate that names the output `V` accepts (`OracleVerifier.Accepts`).
+  * `ε`: the errors of `V` at its challenges.
+  * `ks`: `V` is round-by-round knowledge sound from `rel` to `relMid` with draws `draw` and
+    errors `ε`.
+  * `next`: the certificates for the rest of the chain after each first-stage path, starting at
+    `relMid`. -/
   | cons {StmtIn : Type} {B : OracleBundle} {protocol : OracleProtocol} {StmtMid : Type}
       {middle : OracleBundle} {V : OracleVerifier protocol StmtIn StmtMid B middle}
       {draw : (c : ChallengeNode oracleRoles protocol) →
@@ -931,7 +991,8 @@ namespace StageChain.RbrKnowledgeStages
 variable {StmtOut : Type} {outputOracles : OracleBundle} {Wfin : Type}
   {relFin : OracleVerifier.Output StmtOut outputOracles → Wfin → Prop}
 
-/-- Combined per-challenge error function along the chain. -/
+/-- **The errors of the chain.** Each challenge of the composed protocol belongs to one stage, and
+its error is the error that stage gives it (`combineDraw`). -/
 def error : {StmtIn : Type} → {B : OracleBundle} →
     {c : StageChain StmtIn B StmtOut outputOracles} → {Win : Type} →
     {rel : OracleVerifier.Output StmtIn B → Win → Prop} →

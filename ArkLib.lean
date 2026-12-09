@@ -820,6 +820,7 @@ public import ArkLib.Interactive.Choreo.Composition
 public import ArkLib.Interactive.Choreo.Context
 public import ArkLib.Interactive.Choreo.Erase
 public import ArkLib.Interactive.Choreo.Projection
+public import ArkLib.Interactive.Choreo.Public
 public import ArkLib.Interactive.Composition
 public import ArkLib.Interactive.Composition.Reduction
 public import ArkLib.Interactive.Execution
