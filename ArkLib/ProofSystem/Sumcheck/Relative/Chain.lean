@@ -102,36 +102,39 @@ def chain (k : ℕ) :
     (S.roundSegment D) (.nil _) (StageChain.Composed.nil_free _) k).1
 
 /-- **The honest provers of `chain`**: the stage of `S.chain D k` that runs `S.round D i` gets
-the prover of `S.round D i`, for `i` from `k - 1` down to `0`, each with completeness error `0`.
-`S.chain D 0` has no stages and no prover moves. The chain prover is `(S.provers D k).prover`. -/
+the prover of `S.round D i`, for `i` from `k - 1` down to `0`. `S.chain D 0` has no stages and no
+prover moves. The chain prover is `(S.provers D k).prover`, and it runs when the round provers
+do. -/
 def provers (k : ℕ) :
     StageChain.Provers {q : ((R × S.Stmt 0) × (S.Oracle 0).Data) × Unit | q.1 ∈ S.language D 0}
       (S.chain D k).chain Unit {q | q.1 ∈ S.language D k} :=
   StageChain.Provers.iterateDown (c := fun k => (S.chain D k).chain) (W := fun _ => Unit)
     (R := fun k => {q | q.1 ∈ S.language D k})
-    (fun k Ps => .cons _ (Choreo.oracleProver (S.round D k)) 0 fun _ => Ps) .nil k
+    (fun k Ps => .cons _ (Choreo.oracleProver (S.round D k)) fun _ => Ps) .nil k
+
+/-- **The honest provers of `chain` are complete with error `0`.** Every stage is complete for
+every stateless challenge implementation by `round_completeness`, and
+`StageChain.Provers.iterateDown_complete` composes the stages. A protocol that appends `chain` to
+other stages with `StageChain.Provers.append` passes this to `StageChain.Provers.complete_append`.
+-/
+theorem provers_complete (k : ℕ) : (S.provers D k).Complete 0 :=
+  (StageChain.Provers.iterateDown_complete (e := 0) (ε := 0) _ _
+    (fun k _ _ hPs => by
+      exact StageChain.Provers.complete_cons _ _ _
+        (fun challenges => S.round_completeness D k (.ofStateless challenges)) fun _ => hPs)
+    (by exact trivial) k).mono (by simp)
 
 /-- **Perfect completeness of the chain**, for every stateless challenge implementation
 (`.ofStateless challenges`): from a true claim with `k` variables left, the honest provers make
-the chain verifier accept, and the final claim is true. Every stage is complete by
-`round_completeness`, and `StageChain.Provers.completeness` composes them. The theorem needs
-`SampleableType R` only because `chain` stores the uniform sampler `draw` in each stage; the
-completeness experiment draws challenges from `challenges`. -/
+the chain verifier accept, and the final claim is true. This is `provers_complete` composed by
+`StageChain.Provers.completeness`. The theorem needs `SampleableType R` only because `chain`
+stores the uniform sampler `draw` in each stage; the completeness experiment draws challenges
+from `challenges`. -/
 theorem chain_completeness (k : ℕ)
     (challenges : QueryImpl (challengeSpec oracleRoles (S.chain D k).chain.protocol) ProbComp) :
     ((S.provers D k).reduction (S.chain D k).compatibility).completeness
-      (.ofStateless challenges) {q | q.1 ∈ S.language D k} {q | q.1 ∈ S.language D 0} 0 := by
-  have hcomplete : (S.provers D k).Complete :=
-    StageChain.Provers.iterateDown_complete _ _ (fun k _ hPs => by
-      exact StageChain.Provers.complete_cons _ _ _ _
-        (fun challenges => S.round_completeness D k (.ofStateless challenges)) fun _ => hPs)
-      (by exact trivial) k
-  have herror : (S.provers D k).error ≤ k • 0 + 0 :=
-    StageChain.Provers.iterateDown_error_le _ _ (fun _ _ => by
-      exact (StageChain.Provers.error_cons _ _ _ _).trans_le
-        (add_le_add le_rfl (iSup_le fun _ => le_rfl))) k
-  exact OracleReduction.completeness_mono
-    ((S.provers D k).completeness _ hcomplete challenges) (by simpa using herror)
+      (.ofStateless challenges) {q | q.1 ∈ S.language D k} {q | q.1 ∈ S.language D 0} 0 :=
+  (S.provers D k).completeness _ (S.provers_complete D k) challenges
 
 /-- Every path of `S.chain D k` meets at most `k` challenges, one per round. This is the count
 that `OracleVerifier.soundness_of_rbrSoundness_uniform` needs for `chain_soundness`. -/

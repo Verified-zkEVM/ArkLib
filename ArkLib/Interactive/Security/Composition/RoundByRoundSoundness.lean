@@ -6,6 +6,7 @@ Authors: Quang Dao
 module
 
 public import ArkLib.Interactive.Security.Composition.RoundByRoundKnowledge
+public import ArkLib.Interactive.Security.Implications.RoundByRound
 public import ArkLib.Interactive.StageChain.Composed
 
 /-!
@@ -48,6 +49,9 @@ stage's input language `midInLang` may depend on the first transcript. In oracle
   chains, such as `StageChain.Composed.iterateDownFree`.
 * `StageChain.RbrKnowledgeStages`: inductive per-stage RBR knowledge-soundness specification for a
   `StageChain` / `StageChain.Composed`, including `iterate` and `ofFinThen`.
+* `StageChain.RbrSoundnessStages.append`, `StageChain.RbrKnowledgeStages.append`: the stages of
+  `StageChain.Composed.append` and `StageChain.Composed.appendFree`, from the stages of the two
+  parts.
 
 ## Main statements
 
@@ -65,8 +69,23 @@ stage's input language `midInLang` may depend on the first transcript. In oracle
 * `StageChain.RbrSoundnessStages.error_le`, `StageChain.RbrSoundnessStages.iterateDown_errorsLE`:
   the chain's error at each challenge is the error of the stage that draws it, so a bound on
   every stage's error bounds the chain's, also for count-down chains.
+* `StageChain.RbrSoundnessStages.soundness`: a chain is sound with error `k • e` if every stage's
+  error is at most `e` and every path meets at most `k` challenges.
+  `StageChain.card_challengeNodesOn_cons_le` and
+  `StageChain.Composed.card_challengeNodesOn_append_le` give the challenge count part by part.
+* `StageChain.RbrSoundnessStages.rbrSoundness_append`,
+  `StageChain.RbrSoundnessStages.soundness_append`,
+  `StageChain.RbrKnowledgeStages.rbrKnowledgeSoundness_append`: round-by-round soundness,
+  soundness and round-by-round knowledge soundness of an appended chain from those of its parts,
+  with each challenge keeping the error of the stage that draws it
+  (`StageChain.RbrSoundnessStages.error_append`, `StageChain.RbrKnowledgeStages.error_append`).
 
 ## Implementation notes
+
+`StageChain.Composed.append c₁ c₂` has the whole chain `c₁` as its first stage. So the `append`
+of stage certificates is `cons` with the composed certificate of `c₁`, and a protocol built from
+several stages and chains gets its certificate by `cons` and `append` part by part, then
+`rbrSoundness`, `soundness` or `rbrKnowledgeSoundness` once for the whole.
 
 At the generic role-assignment level (`roles : PFunctor.Lens P rolePoly0`), `StateFunction.append`
 switches from the prefix state function `F₁` to the transcript-indexed suffix state function
@@ -775,6 +794,37 @@ end OracleVerifierComposition
 
 /-! ### `StageChain.Composed` RBR soundness and RBR knowledge soundness -/
 
+/-! ### Challenges along a chain -/
+
+/-- Every path of a chain with a first stage meets at most `k₁ + k₂` challenges, if every path of
+the first stage meets at most `k₁` and every path of the rest at most `k₂`, whatever the path of
+the first stage. This covers `StageChain.Composed.cons`, `consFree` and `lift`. -/
+theorem StageChain.card_challengeNodesOn_cons_le {StmtIn : Type} {B : OracleBundle}
+    {protocol : OracleProtocol} {StmtMid StmtOut : Type} {middle outputOracles : OracleBundle}
+    (V : OracleVerifier protocol StmtIn StmtMid B middle)
+    (draw : (c : ChallengeNode oracleRoles protocol) →
+      ProbComp (challengeSpec oracleRoles protocol c))
+    (rest : (path : Path protocol) → StageChain StmtMid middle StmtOut outputOracles)
+    {k₁ k₂ : ℕ} (h₁ : ∀ path, (challengeNodesOn oracleRoles protocol path).card ≤ k₁)
+    (h₂ : ∀ path₁ path, (challengeNodesOn oracleRoles (rest path₁).protocol path).card ≤ k₂)
+    (path : Path (StageChain.cons protocol V draw rest).protocol) :
+    (challengeNodesOn oracleRoles (StageChain.cons protocol V draw rest).protocol path).card ≤
+      k₁ + k₂ :=
+  (card_challengeNodesOn_append (roles := oracleRoles) protocol
+    (fun path => (rest path).protocol) path).trans_le (add_le_add (h₁ _) (h₂ _ _))
+
+/-- Every path of an appended chain meets at most `k₁ + k₂` challenges, if every path of `c₁` meets
+at most `k₁` and every path of `c₂` at most `k₂`. -/
+theorem StageChain.Composed.card_challengeNodesOn_append_le {StmtIn StmtMid StmtOut : Type}
+    {B middle outputOracles : OracleBundle} (c₁ : StageChain.Composed StmtIn B StmtMid middle)
+    (c₂ : StageChain.Composed StmtMid middle StmtOut outputOracles) {k₁ k₂ : ℕ}
+    (h₁ : ∀ path, (challengeNodesOn oracleRoles c₁.chain.protocol path).card ≤ k₁)
+    (h₂ : ∀ path, (challengeNodesOn oracleRoles c₂.chain.protocol path).card ≤ k₂)
+    (path : Path (c₁.append c₂).chain.protocol) :
+    (challengeNodesOn oracleRoles (c₁.append c₂).chain.protocol path).card ≤ k₁ + k₂ :=
+  StageChain.card_challengeNodesOn_cons_le c₁.verifier c₁.chain.draw (fun _ => c₂.chain) h₁
+    (fun _ => h₂) path
+
 /-- **Round-by-round soundness of every stage of a chain.**
 `StageChain.RbrSoundnessStages finalLang c L` gives, for each stage of the chain `c`, its input
 language, an acceptance certificate, its errors and a proof that the stage is round-by-round
@@ -914,6 +964,83 @@ theorem error_le {e : ℝ≥0∞} : {StmtIn : Type} → {B : OracleBundle} →
   | _, _, .cons protocol _ _ rest, _, .cons _ _ ε _ next, h, ch =>
     combineDraw_le oracleRoles protocol (fun path => (rest path).protocol) ε
       (fun path => (next path).error) h.1 (fun path => error_le (next path) (h.2 path)) ch
+
+/-- **Soundness of a chain from round-by-round soundness of its stages.** If every stage's error is
+at most `e` and every path of the chain meets at most `k` challenges, the chain is sound with error
+`k • e` when every challenge is drawn fresh from the stages' draws. This is
+`OracleVerifier.soundness_of_rbrSoundness_uniform` applied to `composed` and `error_le`.
+`StageChain.card_challengeNodesOn_cons_le` and
+`StageChain.Composed.card_challengeNodesOn_append_le` give `hcount` part by part. -/
+theorem soundness {StmtIn : Type} {B : OracleBundle}
+    (c : StageChain.Composed StmtIn B StmtOut outputOracles) {L : Set (StmtIn × B.Data)}
+    (S : StageChain.RbrSoundnessStages finalLang c.chain L) {e : ℝ≥0∞} {k : ℕ}
+    (he : S.StageErrorsLE e)
+    (hcount : ∀ path, (challengeNodesOn oracleRoles c.chain.protocol path).card ≤ k) :
+    c.verifier.soundness (.ofStateless ⟨c.chain.draw⟩) L finalLang (k • e) :=
+  OracleVerifier.soundness_of_rbrSoundness_uniform (S.composed c) (S.error_le he) hcount
+
+section append
+
+variable {StmtIn StmtMid : Type} {B middle : OracleBundle}
+  {c₁ : StageChain.Composed StmtIn B StmtMid middle}
+  {c₂ : StageChain.Composed StmtMid middle StmtOut outputOracles}
+  {L : Set (StmtIn × B.Data)} {Lmid : Set (OracleVerifier.Output StmtMid middle)}
+
+/-- **RBR soundness stages of an appended chain.** The stages `S₁` of `c₁`, which end at the
+language `Lmid`, then the stages `S₂` of `c₂`, which start from it. The first stage of
+`c₁.append c₂` is the whole chain `c₁`, with the certificate `c₁.accepts`, the errors `S₁.error`
+and the round-by-round soundness `S₁.composed c₁`. These are also stages of
+`StageChain.Composed.appendFree`, which has the same chain. -/
+def append (S₁ : StageChain.RbrSoundnessStages Lmid c₁.chain L)
+    (S₂ : StageChain.RbrSoundnessStages finalLang c₂.chain Lmid) :
+    StageChain.RbrSoundnessStages finalLang (c₁.append c₂).chain L :=
+  .cons L c₁.accepts S₁.error (S₁.composed c₁) fun _ => S₂
+
+/-- **The errors of an appended chain.** A challenge of `c₁.append c₂` is a challenge of `c₁` or
+of `c₂`, and its error is the error of that part there (`combineDraw`). Each challenge therefore
+keeps the error of the stage that draws it. -/
+theorem error_append (S₁ : StageChain.RbrSoundnessStages Lmid c₁.chain L)
+    (S₂ : StageChain.RbrSoundnessStages finalLang c₂.chain Lmid) :
+    (S₁.append S₂).error =
+      combineDraw (m := fun _ => ℝ≥0∞) oracleRoles c₁.chain.protocol
+        (fun _ => c₂.chain.protocol) S₁.error fun _ => S₂.error :=
+  rfl
+
+/-- If every stage of both parts has error at most `e`, so does every stage of the appended
+chain. -/
+theorem stageErrorsLE_append {e : ℝ≥0∞} (S₁ : StageChain.RbrSoundnessStages Lmid c₁.chain L)
+    (S₂ : StageChain.RbrSoundnessStages finalLang c₂.chain Lmid) (h₁ : S₁.StageErrorsLE e)
+    (h₂ : S₂.StageErrorsLE e) : (S₁.append S₂).StageErrorsLE e :=
+  ⟨S₁.error_le h₁, fun _ => h₂⟩
+
+/-- **Round-by-round soundness of an appended chain**, from the stages of its two parts, with the
+errors `error_append`. The compatibility evidence `e` is arbitrary. The theorem therefore
+covers both `StageChain.Composed.append` and `StageChain.Composed.appendFree`. -/
+theorem rbrSoundness_append (S₁ : StageChain.RbrSoundnessStages Lmid c₁.chain L)
+    (S₂ : StageChain.RbrSoundnessStages finalLang c₂.chain Lmid)
+    (e : (c₁.append c₂).chain.Compatibility) :
+    ((c₁.append c₂).chain.verifier e).rbrSoundness L finalLang ⟨(c₁.append c₂).chain.draw⟩
+      (S₁.append S₂).error :=
+  (S₁.append S₂).rbrSoundness e
+
+/-- **Soundness of an appended chain.** If every stage of both parts has error at most `e`, and
+every path of `c₁` meets at most `k₁` challenges and every path of `c₂` at most `k₂`, the appended
+chain is sound with error `(k₁ + k₂) • e` when every challenge is drawn fresh from the stages'
+draws. -/
+theorem soundness_append {e : ℝ≥0∞} {k₁ k₂ : ℕ}
+    (S₁ : StageChain.RbrSoundnessStages Lmid c₁.chain L)
+    (S₂ : StageChain.RbrSoundnessStages finalLang c₂.chain Lmid) (he₁ : S₁.StageErrorsLE e)
+    (he₂ : S₂.StageErrorsLE e)
+    (hcount₁ : ∀ path, (challengeNodesOn oracleRoles c₁.chain.protocol path).card ≤ k₁)
+    (hcount₂ : ∀ path, (challengeNodesOn oracleRoles c₂.chain.protocol path).card ≤ k₂)
+    (e' : (c₁.append c₂).chain.Compatibility) :
+    ((c₁.append c₂).chain.verifier e').soundness (.ofStateless ⟨(c₁.append c₂).chain.draw⟩) L
+      finalLang ((k₁ + k₂) • e) :=
+  OracleVerifier.soundness_of_rbrSoundness_uniform (rbrSoundness_append S₁ S₂ e')
+    ((S₁.append S₂).error_le (stageErrorsLE_append S₁ S₂ he₁ he₂))
+    (StageChain.Composed.card_challengeNodesOn_append_le c₁ c₂ hcount₁ hcount₂)
+
+end append
 
 section iterateDown
 
@@ -1099,6 +1226,48 @@ def ofFinThen (n : ℕ) {S : Fin (n + 1) → Type} {B : Fin (n + 1) → OracleBu
   iterate n (fun i => (st i).seg)
     (fun i _ next => .cons (R i.castSucc) (st i).accepts (ε i) (hks i) fun _ => next)
     tail tailK
+
+section append
+
+variable {StmtIn StmtMid : Type} {B middle : OracleBundle}
+  {c₁ : StageChain.Composed StmtIn B StmtMid middle}
+  {c₂ : StageChain.Composed StmtMid middle StmtOut outputOracles}
+  {Win Wmid : Type} {rel : OracleVerifier.Output StmtIn B → Win → Prop}
+  {relMid : OracleVerifier.Output StmtMid middle → Wmid → Prop}
+
+/-- **RBR knowledge-soundness stages of an appended chain.** The stages `K₁` of `c₁`, which end at
+the relation `relMid`, then the stages `K₂` of `c₂`, which start from it. The first stage of
+`c₁.append c₂` is the whole chain `c₁`, with the certificate `c₁.accepts`, the errors `K₁.error`
+and the round-by-round knowledge soundness `K₁.composed c₁`. These are also stages of
+`StageChain.Composed.appendFree`, which has the same chain. -/
+def append (K₁ : StageChain.RbrKnowledgeStages relMid c₁.chain Win rel)
+    (K₂ : StageChain.RbrKnowledgeStages relFin c₂.chain Wmid relMid) :
+    StageChain.RbrKnowledgeStages relFin (c₁.append c₂).chain Win rel :=
+  .cons rel c₁.accepts K₁.error (K₁.composed c₁) fun _ => K₂
+
+/-- **The errors of an appended chain.** Each challenge keeps the error of the part, and so of the
+stage, that draws it (`combineDraw`). -/
+theorem error_append (K₁ : StageChain.RbrKnowledgeStages relMid c₁.chain Win rel)
+    (K₂ : StageChain.RbrKnowledgeStages relFin c₂.chain Wmid relMid) :
+    (K₁.append K₂).error =
+      combineDraw (m := fun _ => ℝ≥0∞) oracleRoles c₁.chain.protocol
+        (fun _ => c₂.chain.protocol) K₁.error fun _ => K₂.error :=
+  rfl
+
+/-- **Round-by-round knowledge soundness of an appended chain**, from the stages of its two parts,
+with the errors `error_append`. The compatibility evidence `e` is arbitrary. The theorem therefore
+covers both `StageChain.Composed.append` and `StageChain.Composed.appendFree`. -/
+theorem rbrKnowledgeSoundness_append
+    (K₁ : StageChain.RbrKnowledgeStages relMid c₁.chain Win rel)
+    (K₂ : StageChain.RbrKnowledgeStages relFin c₂.chain Wmid relMid)
+    (e : (c₁.append c₂).chain.Compatibility) :
+    ((c₁.append c₂).chain.verifier e).rbrKnowledgeSoundnessOfNodes
+      (WitIn := fun _ => Win) (W := fun _ _ => Wfin)
+      (fun stmt w => rel stmt w) (fun _ _ out w => relFin out w)
+      ⟨(c₁.append c₂).chain.draw⟩ (K₁.append K₂).error :=
+  (K₁.append K₂).rbrKnowledgeSoundness e
+
+end append
 
 end StageChain.RbrKnowledgeStages
 

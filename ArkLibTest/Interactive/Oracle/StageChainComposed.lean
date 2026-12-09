@@ -330,34 +330,28 @@ boundary. -/
 def evensProvers (n : ℕ) : StageChain.Provers isEven (evens n).chain Unit isEven :=
   StageChain.Provers.iterate n (S := fun _ => ℕ) (B := fun _ => noOracles) (W := fun _ => Unit)
     (R := fun _ => isEven) (fun i => (even i).seg)
-    (fun _ _ Pt => .cons isEven evenProver 0 fun _ => Pt) (.nil noOracles) .nil
+    (fun _ _ Pt => .cons isEven evenProver fun _ => Pt) (.nil noOracles) .nil
 
-/-- The provers of `evens n` are complete, start from `isEven` and have error `0`, at symbolic
+/-- The provers of `evens n` are complete with error `0` and start from `isEven`, at symbolic
 `n`. -/
 theorem evensProvers_spec (n : ℕ) :
-    (evensProvers n).Complete ∧ (evensProvers n).relIn = isEven ∧
-      (evensProvers n).error = 0 :=
+    (evensProvers n).Complete 0 ∧ (evensProvers n).relIn = isEven :=
   StageChain.Provers.iterate_induction n (S := fun _ => ℕ) (B := fun _ => noOracles)
     (W := fun _ => Unit) (R := fun _ => isEven) (fun i => (even i).seg)
-    (fun _ _ Pt => .cons isEven evenProver 0 fun _ => Pt)
-    (fun _ _ Pt => Pt.Complete ∧ Pt.relIn = isEven ∧ Pt.error = 0)
-    (fun _ _ Pt ⟨hc, _, herr⟩ => by
-      refine ⟨StageChain.Provers.complete_cons _ _ _ _ (fun _ => even_completeness _)
-        fun _ => hc, rfl, ?_⟩
-      refine (StageChain.Provers.error_cons _ _ _ _).trans ?_
-      simp [herr])
-    (.nil noOracles) .nil ⟨trivial, rfl, rfl⟩
+    (fun _ _ Pt => .cons isEven evenProver fun _ => Pt)
+    (fun _ _ Pt => Pt.Complete 0 ∧ Pt.relIn = isEven)
+    (fun _ _ _ ⟨hc, _⟩ =>
+      ⟨(StageChain.Provers.complete_cons _ _ _ (fun _ => even_completeness _) fun _ => hc).mono
+        (add_zero 0).le, rfl⟩)
+    (.nil noOracles) .nil ⟨trivial, rfl⟩
 
 /-- Perfect completeness of `n` even stages, at symbolic `n`, for every challenge sampler. -/
 example (n : ℕ)
     (challenges : QueryImpl (challengeSpec oracleRoles (evens n).chain.protocol) ProbComp) :
     ((evensProvers n).reduction (evens n).compatibility).completeness
-      (.ofStateless challenges) isEven (evensProvers n).output 0 := by
-  obtain ⟨hc, -, herr⟩ := evensProvers_spec n
-  have h := StageChain.Provers.completeness (evensProvers n)
-    (evens n).compatibility hc challenges
-  rw [herr] at h
-  exact h
+      (.ofStateless challenges) isEven (evensProvers n).output 0 :=
+  StageChain.Provers.completeness (evensProvers n) (evens n).compatibility
+    (evensProvers_spec n).1 challenges
 
 /-! ## Count-down iteration -/
 

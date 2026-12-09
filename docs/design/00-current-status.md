@@ -234,9 +234,15 @@ decisions. The statement is an equality of open oracle programs that preserves t
 prover and challenge queries exactly. `StageChain` composes a finite chain of passive oracle
 verifiers whose statement types and oracle bundles may change at every stage. `StageChain.Composed`
 bundles a chain with its compatibility evidence and the statement each stage accepts, and builds
-chains by `cons`, `lift`, `iterate` and `ofFinThen`. `Security/Composition/ChainCompleteness.lean`
-proves a chain complete from the completeness of each stage, by induction with
-`OracleReduction.append_completeness`.
+chains by `cons`, `lift`, `iterate`, `ofFinThen`, `iterateDownFree`, and `append` and
+`appendFree`, which run one composed chain after another.
+`Security/Composition/ChainCompleteness.lean` proves a chain complete from the completeness of
+each stage, by induction with `OracleReduction.append_completeness`. `StageChain.Provers` holds
+only the stage provers, so the provers of a chain, an appended chain or an iterated chain run
+whenever the stage provers do, and `StageChain.Provers.Complete ε` states completeness with the
+error `ε`. The `append` forms of `StageChain.Provers`, `StageChain.RbrSoundnessStages` and
+`StageChain.RbrKnowledgeStages` give completeness, soundness and round-by-round (knowledge)
+soundness of an appended chain from those of its parts.
 
 Every oracle verifier in the core is passive: its only moves before the final decision are
 challenge draws, and every bundle query happens in the final decision. The old layer allowed
