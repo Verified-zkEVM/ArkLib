@@ -89,6 +89,7 @@ Rewinding (record D12, section 5) is a design note only; issue #1410 tracks its 
 | [D13](D13-choreo.md) | One protocol description (`Choreo` over `Mode.Tree`), generic `RBRSoundnessTree`, `Choreo.erase`, sequential `bind` with `Agrees`, `StageChain` RBR composition, and relative Sumcheck | #1715–#1719, #1727 | Proposed: awaiting maintainer approval |
 | [D14](D14-sumcheck-summands.md) | Summands of relative Sum-check (`Sumcheck.Relative.Summand`: public statement, oracles, `poly_fix`), one round, chain and set of security theorems for every summand, and the boundary with functional commitments, the compiler, code-presented summands and knowledge soundness | #1731 | Proposed: awaiting maintainer approval |
 | [D15](D15-protocol-notation.md) | The names and docstrings of the `Choreo` and `VerifierComp` steps, and the `protocol` notation that writes a script one step per line | #1732 (renames), #1733 (notation) | Proposed: awaiting maintainer approval |
+| [D16](D16-security-alongside-scripts.md) | Security proofs that follow a script line by line: bad events at challenge lines (`BadEventTree`), compiled into `RBRSoundnessTree`, with round-by-round and ordinary soundness for plain, oracle and `Choreo` verifiers | #1735 | Proposed: awaiting maintainer approval |
 
 For the first milestone's PRs (P to E above), a record is committed and approved before the PR
 that implements it starts: D0, D2, D4 and D5 before P; D1–D7 before A; D8 before B's execution

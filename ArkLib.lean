@@ -899,12 +899,14 @@ public import ArkLib.Interactive.Security.Composition.Soundness
 public import ArkLib.Interactive.Security.Extractor
 public import ArkLib.Interactive.Security.ExtractorToPlain
 public import ArkLib.Interactive.Security.FreshChallenges
+public import ArkLib.Interactive.Security.Implications.BadEvents
 public import ArkLib.Interactive.Security.Implications.RoundByRound
 public import ArkLib.Interactive.Security.KnowledgeSoundness
 public import ArkLib.Interactive.Security.LegacyZeroKnowledge
 public import ArkLib.Interactive.Security.Model
 public import ArkLib.Interactive.Security.OutcomeCache
 public import ArkLib.Interactive.Security.ProgrammableOracle
+public import ArkLib.Interactive.Security.RoundByRound.BadEvents
 public import ArkLib.Interactive.Security.RoundByRound.Extraction
 public import ArkLib.Interactive.Security.RoundByRound.KnowledgeSoundness
 public import ArkLib.Interactive.Security.RoundByRound.KnowledgeTree
