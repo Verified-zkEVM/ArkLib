@@ -1289,7 +1289,10 @@ public import ArkLib.ProofSystem.Sumcheck.Message.Quadratic
 public import ArkLib.ProofSystem.Sumcheck.MessageTree
 public import ArkLib.ProofSystem.Sumcheck.Projection
 public import ArkLib.ProofSystem.Sumcheck.Protocol
-public import ArkLib.ProofSystem.Sumcheck.Relative
+public import ArkLib.ProofSystem.Sumcheck.Relative.Basic
+public import ArkLib.ProofSystem.Sumcheck.Relative.Chain
+public import ArkLib.ProofSystem.Sumcheck.Relative.Round
+public import ArkLib.ProofSystem.Sumcheck.Relative.Summand
 public import ArkLib.ProofSystem.Sumcheck.RoundByRound
 public import ArkLib.ProofSystem.Sumcheck.SingleRound
 public import ArkLib.ProofSystem.Sumcheck.Soundness

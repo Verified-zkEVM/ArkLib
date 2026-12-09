@@ -83,12 +83,16 @@ home_page/            site assets and assembled website root
   transferred bound for comparison. The compatibility honest prover, completeness and knowledge
   transfers remain available. [The Sumcheck design page](../design/interaction-layer/sumcheck.md)
   gives ownership and migration dispositions for `indexedVerifier` and the Sumcheck modules above.
-  Separately, `Relative.lean` states Sumcheck as one relative `Choreo` round per variable at
-  CompPoly carriers (`round`, whose output oracle `fixFirstVar r` fixes the first variable). It
-  builds the `k`-round chain from statement-free segments (`chain`) and proves perfect
-  completeness and, over a finite integral domain with uniform challenges, round-by-round
-  soundness and soundness `k * deg / |R|`; see
-  [D13](../design/interaction-rebuild/D13-choreo.md). Tests live in
+  Separately, `Relative/` states Sumcheck as one relative `Choreo` round per variable at
+  CompPoly carriers, over any summand. `Summand.lean` presents the summand by a public statement
+  and oracles (`Summand`, with plain Sumcheck as `oracleSummand`), `Round.lean` defines the round
+  (`Summand.round`, which sends its polynomial in the clear and whose output oracles
+  `S.fixOracle r` fix the first variable), and
+  `Chain.lean` builds the `k`-round chain from statement-free segments (`Summand.chain`). They
+  prove perfect completeness and, over a finite integral domain with uniform challenges,
+  round-by-round soundness and soundness `k * deg / |R|` for every summand; see
+  [D13](../design/interaction-rebuild/D13-choreo.md) and
+  [D14](../design/interaction-rebuild/D14-sumcheck-summands.md). Tests live in
   `ArkLibTest/ProofSystem/Sumcheck/`, including `Relative.lean`.
 - `ArkLib/OracleReduction/` remains the conceptual center of the legacy reduction and security
   layer while protocol clients migrate. Core transcript operations live in `ProtocolSpec/Basic.lean`.
@@ -1226,5 +1230,6 @@ an oracle FRI-style fold via `RBRKnowledgeCert`, with extraction run over `ZMod 
 `Choreo/Basic.lean` (choreographic projection, joint execution, erasure, transport, and
 completeness tests), and `Choreo/Composition.lean` (plain and oracle `Choreo.bind`,
 `Agrees`, and `toOracleMode` tests). `ArkLibTest/ProofSystem/Sumcheck/Relative.lean` runs
-the honest provers of one relative Sumcheck round and of a two-round chain over `ZMod 7`, and
-checks that the verifiers reject a wrong claim.
+the honest provers of one relative Sumcheck round and of a two-round chain over `ZMod 7`, checks
+that the verifiers reject a wrong claim, and checks that `recordChallenges` lists the challenges
+in the final statement.
