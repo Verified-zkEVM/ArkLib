@@ -27,11 +27,13 @@ The summand follows design record D14 (section 6, item 2):
 
 * **The statement** is the public input `x`, which no round changes.
 * **The oracles** are the three matrix tables and the witness table, not `Az`, `Bz` and `Cz`. With
-  `k` row variables left, a query `(i, r_x, y)` to the matrix tables returns the value of the
-  multilinear extension of matrix `i` at the row point `(r₁, …, r_{ℓ_m - k}, r_x)` and the column
-  point `y`, where `r₁, …` are the challenges drawn so far (`Spartan.matrixOracle`). A query `p` to
-  the witness table returns the value of the multilinear extension of `w` at `p`
-  (`Spartan.witnessOracle`).
+  `k` row variables left, a query `(i, r_x, y)` to the matrix tables evaluates the column slices
+  of matrix `i` at `r_x` and interpolates the values at the column point `y`
+  (`Spartan.matrixOracle`). For the tables `Spartan.encodeMatrices M` of matrices `M` with the
+  first `ℓ_m - k` row variables fixed to the challenges `r₁, …` drawn so far, the answer is the
+  value of the multilinear extension of matrix `i` at the row point `(r₁, …, r_{ℓ_m - k}, r_x)` and
+  `y`. A query `p` to the witness table returns the value of the multilinear extension of `w` at
+  `p` (`Spartan.witnessOracle`).
 * **Fixing a row variable** to `r` answers a query `(i, r_x, y)` with the one query
   `(i, Fin.cons r r_x, y)` before the fix, and passes witness queries through
   (`Spartan.fixMatrixOracle`).
@@ -46,11 +48,24 @@ oracle data presents (`Spartan.zeroCheckLanguage_residualSummand`), and for the 
 holds, with no condition on padding: the language reads the oracle data only at the points of the
 row cube, and the relation reads the matrices only at their entries.
 
+**The input obligation.** The stage proves that a fixed instance is satisfied. It receives the
+matrix oracles of the indexed instance: the tables `P = encodeMatrices M` of the index `M`, or, for
+a commitment backend, authenticated answers to the multilinear extensions of the same `M`. It also
+receives a witness oracle that is fixed before `τ` is drawn, and the whole chain reads that
+witness. The soundness theorems bound the probability that the verifier accepts with a true final
+claim, for a claim `(x, (P, w))` outside the language. A caller that lets the prover choose the
+matrix tables gets no soundness: the tables of zero matrices satisfy the language for every public
+input and witness, also when the indexed instance has no satisfying witness.
+`Spartan.firstSumcheck_soundness_encodeMatrices` states soundness for the index `M` through the
+R1CS relation for `M`.
+
 ## Main definitions
 
 * `Spartan.MatrixTables`, `Spartan.matrixOracle`, `Spartan.witnessOracle`: the oracle data and the
   query interfaces of the three matrix tables with `k` row variables left and of the witness table.
 * `Spartan.fixMatrixOracle`: the matrix tables after one row variable is fixed.
+* `Spartan.restrictOracle`: the oracles after the first `k` row variables are fixed, in draw
+  order, as the rounds of Sum-check fix them.
 * `Spartan.encodeMatrices`, `Spartan.decodeMatrices`: the matrix tables of three matrices, and the
   matrices that matrix tables present.
 * `Spartan.mulVecPoly`, `Spartan.residualPoly`: the row polynomials `Mz` and `Az · Bz - Cz`.
@@ -64,22 +79,31 @@ row cube, and the relation reads the matrices only at their entries.
 ## Main results
 
 * `Spartan.decodeMatrices_encodeMatrices`: decoding the tables of `M` gives back `M`.
-* `Spartan.matrixOracle_answer_encodeMatrices`, `Spartan.witnessOracle_answer`: the tables answer
-  queries with the values of the multilinear extensions of the matrices and the witness.
+* `Spartan.matrixOracle_answer_encodeMatrices`, `Spartan.witnessOracle_answer`: with all row
+  variables left, the tables of `M` and the witness table answer queries with the values of the
+  multilinear extensions of the matrices and the witness.
+* `Spartan.matrixOracle_answer_fixMatrixOracle`, `Spartan.matrixOracle_answer_restrictOracle`:
+  fixing row variables moves them to the front of the row point of a query.
+* `Spartan.matrixOracle_answer_restrictOracle_encodeMatrices`,
+  `Spartan.witnessOracle_answer_restrictOracle`: the handoff. After the row variables of the
+  tables of `M` are fixed to `r_x`, a query at the column point `y` returns `M̃_i(r_x, y)`, and the
+  witness table answers as before.
 * `Spartan.zeroCheckLanguage_residualSummand`,
   `Spartan.mem_zeroCheckLanguage_encodeMatrices`: the bridge between the zero-check and R1CS.
 * `Spartan.firstSumcheck_completeness`: perfect completeness from the R1CS relation.
 * `Spartan.firstSumcheck_rbrSoundness`, `Spartan.firstSumcheck_soundness`: round-by-round
-  soundness, and soundness with error `ℓ_m / |R| + ℓ_m · 3 / |R|` over a finite integral domain.
+  soundness, and soundness with error `ℓ_m / |R| + ℓ_m · 3 / |R|` over a finite integral domain
+  with uniform challenges. `Spartan.firstSumcheck_soundness_encodeMatrices` states soundness for
+  the tables of an index `M` through the R1CS relation for `M`.
 
 ## Implementation notes
 
 * **The matrix tables as column slices.** With `k` row variables left, the data of matrix `i` is a
   family indexed by the columns `j : Fin (2 ^ ℓ_n)` of CompPoly polynomials in the `k` row
   variables, each with degree at most `1` in each variable (`Sumcheck.Relative.Input R 1 k`).
-  Column `j` holds the multilinear extension of column `j` of the matrix, with the first
-  `ℓ_m - k` row variables fixed to the challenges drawn so far. This choice has three
-  consequences.
+  The type admits any such family at any `k`. The honest data arise from `encodeMatrices M`, whose
+  column `j` is the multilinear extension of column `j` of `M i`, by fixing the first `ℓ_m - k` row
+  variables to the challenges drawn so far. This choice has three consequences.
   - Fixing a row variable is `CMvPolynomial.partialEvalFirst` on each slice. `fixMatrixOracle`
     needs no table folding, and `poly_fix` follows from CompPoly's `partialEvalFirst_sub`,
     `partialEvalFirst_mul` and `partialEvalFirst_C`, with `map_sum` for
@@ -101,9 +125,11 @@ row cube, and the relation reads the matrices only at their entries.
   state: it uses the invariant `⊤` and `IsFixInvariant.top`.
 * **The final claim.** `firstSumcheck` ends with a claim about `(residualSummand R pp).eqWeighted`
   with no row variables left: a target `t`, the public input, the scalar `eq(τ, r_x)` and the
-  matrix tables restricted to the row point `r_x`. Checking it is the evaluation step, batching,
-  the second Sum-check and the terminal check of design record D14 (section 6, items 3 and 4),
-  which this file does not build.
+  matrix tables restricted to the row point `r_x`, which are `(restrictOracle R pp r_x).f` of the
+  input tables. For the tables of `M`, a query at the column point `y` returns `M̃_i(r_x, y)`
+  (`matrixOracle_answer_restrictOracle_encodeMatrices`). Checking the claim is the evaluation
+  step, batching, the second Sum-check and the terminal check of design record D14 (section 6,
+  items 3 and 4), which this file does not build.
 
 ## References
 
@@ -122,17 +148,22 @@ variable (R : Type) [CommRing R] [DecidableEq R] (pp : PublicParams)
 /-! ### The oracles -/
 
 /-- **The data of the matrix tables with `k` row variables left.** For each matrix `i` and each
-column `j`, a polynomial in the `k` remaining row variables with degree at most `1` in each: the
-multilinear extension of column `j` of matrix `i`, with the first `ℓ_m - k` row variables fixed to
-the challenges drawn so far. -/
+column `j`, a polynomial in `k` row variables with degree at most `1` in each. The type admits any
+such family at any `k`. The honest data arise from `encodeMatrices M` by fixing row variables
+(`fixMatrixOracle`, `restrictOracle`): column slice `j` of matrix `i` is then the multilinear
+extension of column `j` of `M i`, with the first `ℓ_m - k` row variables fixed to the challenges
+drawn so far. -/
 abbrev MatrixTables (k : ℕ) : Type :=
   R1CS.MatrixIdx → Fin (2 ^ pp.ℓ_n) → Input R 1 k
 
 /-- **The matrix tables with `k` row variables left, as an oracle.** A query `(i, r_x, y)` names a
 matrix `i`, a point `r_x` of the remaining row variables and a column point `y`. The answer
-evaluates each column slice of matrix `i` at `r_x` and interpolates the values at `y`: it is the
-value of the multilinear extension of matrix `i` at the row point, with the fixed row variables in
-front of `r_x`, and the column point `y` (`matrixOracle_answer_encodeMatrices`). -/
+evaluates each column slice of matrix `i` at `r_x` and interpolates the values at `y`. For the
+tables `encodeMatrices M` with all row variables left, it is the value of the multilinear extension
+of `M i` at `(r_x, y)` (`matrixOracle_answer_encodeMatrices`). Fixing a row variable moves it to
+the front of `r_x` (`matrixOracle_answer_fixMatrixOracle`). Together they give the answers of the
+tables of `M` after the challenges are fixed
+(`matrixOracle_answer_restrictOracle_encodeMatrices`). -/
 @[reducible]
 def matrixOracle (k : ℕ) : OracleBundle :=
   OracleBundle.of (MatrixTables R pp k)
@@ -316,6 +347,91 @@ def residualSummand : Summand R 2 where
   fixOracle r := (fixMatrixOracle r).par (OracleMap.id (witnessOracle R pp))
   poly_fix r _ o := residualPoly_fixMatrixOracle r o.1 _
 
+/-! ### The oracles at a row point -/
+
+variable {R pp}
+
+/-- **Fixing a row variable moves it to the front of the row point.** After the first remaining
+row variable of the tables `P` is fixed to `r`, the query `(i, r_x, y)` has the answer of the query
+`(i, Fin.cons r r_x, y)` to `P`. This is the law of `fixMatrixOracle r` on the data. -/
+theorem matrixOracle_answer_fixMatrixOracle {k : ℕ} (r : R) (P : MatrixTables R pp (k + 1))
+    (i : R1CS.MatrixIdx) (r_x : Fin k → R) (y : Fin pp.ℓ_n → R) :
+    (matrixOracle R pp k).answer ((fixMatrixOracle r).f P) (i, r_x, y) =
+      (matrixOracle R pp (k + 1)).answer P (i, Fin.cons r r_x, y) := by
+  change CompPoly.CMlPolynomialEval.eval
+      (Vector.ofFn fun j => (CMvPolynomial.partialEvalFirst r (P i j).val).eval r_x)
+      (Vector.ofFn y) =
+    CompPoly.CMlPolynomialEval.eval
+      (Vector.ofFn fun j => (P i j).val.eval (Fin.cons r r_x)) (Vector.ofFn y)
+  simp only [CMvPolynomial.partialEvalFirst_eval]
+
+variable (R pp)
+
+/-- **The oracles of `residualSummand` after the first `k` row variables are fixed**, to
+`r 0`, …, `r (k - 1)` in this order: the composition of the maps
+`(residualSummand R pp).fixOracle (r 0)`, …, `(residualSummand R pp).fixOracle (r (k - 1))`. These
+are the maps that the `k` rounds of Sum-check over the residual apply, with the challenges in draw
+order. On the data it fixes the row variables of the matrix tables and keeps the witness table
+(`restrictOracle_snd`). A query `(i, e, y)` to the matrix tables of the result, where `e` is the
+empty row point, is answered by the query `(i, r, y)` to the tables before the fixes
+(`matrixOracle_answer_restrictOracle`). -/
+def restrictOracle : {k : ℕ} → (Fin k → R) →
+    OracleMap ((residualSummand R pp).Oracle k) ((residualSummand R pp).Oracle 0)
+  | 0, _ => OracleMap.id _
+  | _ + 1, r => (restrictOracle (Fin.tail r)).comp ((residualSummand R pp).fixOracle (r 0))
+
+variable {R pp}
+
+/-- `restrictOracle` keeps the witness table. -/
+@[simp]
+theorem restrictOracle_snd {k : ℕ} (r : Fin k → R) (o : ((residualSummand R pp).Oracle k).Data) :
+    ((restrictOracle R pp r).f o).2 = o.2 := by
+  induction k with
+  | zero => rfl
+  | succ k ih => exact ih (Fin.tail r) _
+
+/-- **The matrix tables at a row point.** After the row variables of the tables `o.1` are fixed to
+`r` in draw order (`restrictOracle`), a query `(i, e, y)` at the column point `y` has the answer of
+the query `(i, r, y)` to `o.1`. The proof iterates `matrixOracle_answer_fixMatrixOracle`. -/
+theorem matrixOracle_answer_restrictOracle {k : ℕ} (r : Fin k → R)
+    (o : ((residualSummand R pp).Oracle k).Data) (i : R1CS.MatrixIdx) (e : Fin 0 → R)
+    (y : Fin pp.ℓ_n → R) :
+    (matrixOracle R pp 0).answer ((restrictOracle R pp r).f o).1 (i, e, y) =
+      (matrixOracle R pp k).answer o.1 (i, r, y) := by
+  induction k with
+  | zero => rw [Subsingleton.elim e r]; rfl
+  | succ k ih =>
+    refine (ih (Fin.tail r) ((residualSummand R pp).fixOracle (r 0) |>.f o)).trans ?_
+    refine (matrixOracle_answer_fixMatrixOracle (r 0) o.1 i (Fin.tail r) y).trans ?_
+    rw [Fin.cons_self_tail]
+
+/-- **The handoff of Spartan's first stage.** Let the matrix tables be `encodeMatrices M`, and fix
+the row variables to `r_x` in draw order (`restrictOracle`). Then a query `(i, e, y)` at the
+column point `y` returns `M̃_i(r_x, y)`, the value of the multilinear extension of matrix `i` at the
+row point `r_x` and the column point `y`. The stages after the first Sum-check read the matrices
+through these answers. The proof combines `matrixOracle_answer_restrictOracle` with the
+correspondence `matrixOracle_answer_encodeMatrices` at all `ℓ_m` row variables. -/
+theorem matrixOracle_answer_restrictOracle_encodeMatrices
+    (M : ∀ i, R1CS.OracleStatement R pp.toSizeR1CS i) (w : R1CS.Witness R pp.toSizeR1CS)
+    (r_x : Fin pp.ℓ_m → R) (i : R1CS.MatrixIdx) (e : Fin 0 → R) (y : Fin pp.ℓ_n → R) :
+    (matrixOracle R pp 0).answer ((restrictOracle R pp r_x).f (encodeMatrices M, w)).1
+        (i, e, y) =
+      MvPolynomial.eval y (MvPolynomial.eval (MvPolynomial.C ∘ r_x) (M i).toMLE) :=
+  (matrixOracle_answer_restrictOracle r_x _ i e y).trans
+    (matrixOracle_answer_encodeMatrices M i r_x y)
+
+/-- **The witness table at the handoff.** After the row variables are fixed, the witness table
+still answers a query `p` with the value of the multilinear extension of the witness `o.2` at
+`p`. -/
+theorem witnessOracle_answer_restrictOracle {k : ℕ} (r : Fin k → R)
+    (o : ((residualSummand R pp).Oracle k).Data) (p : Fin pp.ℓ_w → R) :
+    (witnessOracle R pp).answer ((restrictOracle R pp r).f o).2 p =
+      MvPolynomial.eval p (MvPolynomial.MLE' o.2) := by
+  rw [restrictOracle_snd]
+  exact witnessOracle_answer o.2 p
+
+variable (R pp)
+
 /-! ### The bridge to R1CS -/
 
 /-- **The R1CS claims about the oracles of `residualSummand` with all row variables left**: the
@@ -410,8 +526,8 @@ abbrev firstSumcheckProvers :=
 implementation. From a public input `x` and oracle data `(P, w)` whose witness table satisfies the
 R1CS instance of `x` and `decodeMatrices P`, the honest provers make the verifier of
 `firstSumcheck` accept with probability one, and the final claim about
-`(residualSummand R pp).eqWeighted` is true. For the tables `encodeMatrices M` of matrices `M`, the
-hypothesis is the R1CS relation for `M` (`mem_zeroCheckLanguage_encodeMatrices`). -/
+`(residualSummand R pp).eqWeighted` is true. For the tables `encodeMatrices M` of the index `M`,
+the hypothesis is the R1CS relation for `M` (`mem_zeroCheckLanguage_encodeMatrices`). -/
 theorem firstSumcheck_completeness
     (challenges :
       QueryImpl (challengeSpec oracleRoles (firstSumcheck R pp).chain.protocol) ProbComp) :
@@ -439,7 +555,11 @@ variable [IsDomain R] [Fintype R] [SampleableType R]
 /-- **Round-by-round soundness of Spartan's first stage**, when `R` is a finite integral domain and
 every challenge is drawn uniformly. The error is that of the zero-check certificate
 `zeroCheckRbrStages`: `ℓ_m / |R|` at the challenge `τ` and at most `3 / |R|` at each challenge of
-Sum-check. The input language is `r1csLanguage R pp` (`zeroCheckLanguage_residualSummand`). -/
+Sum-check. The input language is `r1csLanguage R pp` (`zeroCheckLanguage_residualSummand`), which
+reads the matrices from the tables. The theorem gives soundness for an R1CS instance only when the
+tables are those of the index, `encodeMatrices M`, and the witness table is fixed before `τ` is
+drawn. A caller that lets the prover choose the tables gets none (see
+`firstSumcheck_soundness_encodeMatrices`). -/
 theorem firstSumcheck_rbrSoundness :
     (firstSumcheck R pp).verifier.rbrSoundness (r1csLanguage R pp)
       ((residualSummand R pp).eqWeighted.language ![0, 1] 0) ⟨(firstSumcheck R pp).chain.draw⟩
@@ -452,7 +572,13 @@ challenge is drawn uniformly. Let the witness table `w` of the oracle data `(P, 
 R1CS instance with public input `x` and the matrices `decodeMatrices P`. Then every prover makes
 the verifier of `firstSumcheck` output a true final claim with probability at most
 `ℓ_m / |R| + ℓ_m · 3 / |R|`: the first term bounds the choice of `τ`, and the second is the error
-of Sum-check over `eq(τ, ·) · G`, whose degree bound is `3` (`zeroCheckChain_soundness`). -/
+of Sum-check over `eq(τ, ·) · G`, whose degree bound is `3` (`zeroCheckChain_soundness`).
+
+The error bounds acceptance with a true final claim. A false final claim is for the later stages
+to reject. The input language reads the matrices from the tables, and the bound concerns the R1CS
+instance of the index `M` only when the tables are `encodeMatrices M`, or authenticated answers to
+the same multilinear extensions, and the witness table is fixed before `τ` is drawn.
+`firstSumcheck_soundness_encodeMatrices` states this case. -/
 theorem firstSumcheck_soundness :
     (firstSumcheck R pp).verifier.soundness (.ofStateless ⟨(firstSumcheck R pp).chain.draw⟩)
       (r1csLanguage R pp) ((residualSummand R pp).eqWeighted.language ![0, 1] 0)
@@ -461,6 +587,28 @@ theorem firstSumcheck_soundness :
   rw [← zeroCheckLanguage_residualSummand]
   have h := (residualSummand R pp).zeroCheckChain_soundness pp.ℓ_m
   rwa [show ((2 + 1 : ℕ) : ℝ≥0) = 3 by norm_num] at h
+
+/-- **Soundness of Spartan's first stage for an indexed instance**, stated through the R1CS
+relation for the index `M`. Let the matrix tables be `encodeMatrices M`, and let the witness table
+`w` not satisfy the R1CS instance with public input `x` and matrices `M`. Then every prover makes
+the verifier of `firstSumcheck` output a true final claim with probability at most
+`ℓ_m / |R| + ℓ_m · 3 / |R|`. The input language holds every claim whose matrix tables are not
+`encodeMatrices M`: the theorem makes no statement about them. A caller that lets the prover choose
+the matrix tables gets no soundness from it. The tables of zero matrices satisfy the stage's
+language for every witness. -/
+theorem firstSumcheck_soundness_encodeMatrices
+    (M : ∀ i, R1CS.OracleStatement R pp.toSizeR1CS i) :
+    (firstSumcheck R pp).verifier.soundness (.ofStateless ⟨(firstSumcheck R pp).chain.draw⟩)
+      {q | q.2.1 = encodeMatrices M → R1CS.relation R pp.toSizeR1CS q.1 M q.2.2}
+      ((residualSummand R pp).eqWeighted.language ![0, 1] 0)
+      ((((pp.ℓ_m : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞) +
+        (pp.ℓ_m : ℝ≥0∞) * (((3 : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) := by
+  have h := firstSumcheck_soundness R pp
+  rw [OracleVerifier.soundness_iff] at h ⊢
+  intro ProverOut q hq prover
+  refine h ProverOut q (fun hmem => hq fun hP => ?_) prover
+  change R1CS.relation R pp.toSizeR1CS q.1 (decodeMatrices q.2.1) q.2.2 at hmem
+  rwa [hP, decodeMatrices_encodeMatrices] at hmem
 
 end Soundness
 

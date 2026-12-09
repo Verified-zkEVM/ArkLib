@@ -6,13 +6,17 @@ Authors: Quang Dao
 module
 
 public import ArkLib.ProofSystem.Spartan.Algebra.Identities
-public import CompPoly.Multivariate.Eval
+public import ArkLib.ToCompPoly.Multivariate.Eq
 
 /-!
 # Executable Spartan virtual polynomials
 
 The virtual polynomials are constructed by finite enumeration of the retained matrix and
 assignment tables. Their polynomial interpretations agree with the algebraic definitions.
+
+The row products, the assignment and the column interpolation of a matrix slice are
+`CPoly.CMvPolynomial.MLE` of their tables on the Boolean cube, indexed little-endian by
+`finFunctionFinEquiv`. Their interpretations follow from `CMvPolynomial.fromCMvPolynomial_MLE`.
 -/
 
 @[expose] public section
@@ -27,49 +31,31 @@ variable {R : Type} [CommRing R] [BEq R] [LawfulBEq R] {m n : ℕ}
 /-- Construct the row-product polynomial directly from the matrix-vector product table. -/
 def rowProduct (M : Matrix (Fin (2 ^ m)) (Fin (2 ^ n)) R) (z : Fin (2 ^ n) → R) :
     CMvPolynomial m R :=
-  ∑ b : Fin m → Fin 2,
-    (∏ i : Fin m,
-      ((1 - CMvPolynomial.C (b i : R)) * (1 - CMvPolynomial.X i) +
-        CMvPolynomial.C (b i : R) * CMvPolynomial.X i)) *
-      CMvPolynomial.C ((M *ᵥ z) (finFunctionFinEquiv b))
+  CMvPolynomial.MLE fun b => (M *ᵥ z) (finFunctionFinEquiv b)
 
 /-- The constructed row polynomial is the multilinear extension of the row-product table. -/
 theorem rowProduct_toPolynomial (M : Matrix (Fin (2 ^ m)) (Fin (2 ^ n)) R)
     (z : Fin (2 ^ n) → R) :
-    CPoly.fromCMvPolynomial (rowProduct M z) = Algebra.rowProduct M z := by
-  simp only [rowProduct, fromCMvPolynomial_sum, fromCMvPolynomial_prod, CPoly.map_mul,
-    CPoly.map_add, sub_eq_add_neg, CPoly.map_neg, CPoly.map_one, fromCMvPolynomial_C,
-    fromCMvPolynomial_X, Algebra.rowProduct, MLE', MLE, eqPolynomial_expanded,
-    Function.comp_apply]
+    CPoly.fromCMvPolynomial (rowProduct M z) = Algebra.rowProduct M z :=
+  CMvPolynomial.fromCMvPolynomial_MLE _
 
 /-- Construct the assignment polynomial from its public and witness tables. -/
 def assignment (pp : PublicParams) (x : R1CS.Statement R pp.toSizeR1CS)
     (w : R1CS.Witness R pp.toSizeR1CS) : CMvPolynomial pp.ℓ_n R :=
-  ∑ b : Fin pp.ℓ_n → Fin 2,
-    (∏ i : Fin pp.ℓ_n,
-      ((1 - CMvPolynomial.C (b i : R)) * (1 - CMvPolynomial.X i) +
-        CMvPolynomial.C (b i : R) * CMvPolynomial.X i)) *
-      CMvPolynomial.C (R1CS.𝕫 x w (finFunctionFinEquiv b))
+  CMvPolynomial.MLE fun b => R1CS.𝕫 x w (finFunctionFinEquiv b)
 
 /-- The assignment construction has exactly the concatenated assignment's interpretation. -/
 theorem assignment_toPolynomial (pp : PublicParams) (x : R1CS.Statement R pp.toSizeR1CS)
     (w : R1CS.Witness R pp.toSizeR1CS) :
-    CPoly.fromCMvPolynomial (assignment pp x w) = MLE' (R1CS.𝕫 x w) := by
-  simp only [assignment, fromCMvPolynomial_sum, fromCMvPolynomial_prod, CPoly.map_mul,
-    CPoly.map_add, sub_eq_add_neg, CPoly.map_neg, CPoly.map_one, fromCMvPolynomial_C,
-    fromCMvPolynomial_X, MLE', MLE, eqPolynomial_expanded]
-  rfl
+    CPoly.fromCMvPolynomial (assignment pp x w) = MLE' (R1CS.𝕫 x w) :=
+  CMvPolynomial.fromCMvPolynomial_MLE _
 
 /-- Construct a matrix slice by evaluating the row equality weights in its column tables. -/
 def matrixSlice (M : Matrix (Fin (2 ^ m)) (Fin (2 ^ n)) R) (r_x : Fin m → R) :
     CMvPolynomial n R :=
-  ∑ b : Fin n → Fin 2,
-    (∏ i : Fin n,
-      ((1 - CMvPolynomial.C (b i : R)) * (1 - CMvPolynomial.X i) +
-        CMvPolynomial.C (b i : R) * CMvPolynomial.X i)) *
-      CMvPolynomial.C (∑ a : Fin m → Fin 2,
-        (∏ i : Fin m, ((a i : R) * r_x i + (1 - (a i : R)) * (1 - r_x i))) *
-          M (finFunctionFinEquiv a) (finFunctionFinEquiv b))
+  CMvPolynomial.MLE fun b => ∑ a : Fin m → Fin 2,
+    (∏ i : Fin m, ((a i : R) * r_x i + (1 - (a i : R)) * (1 - r_x i))) *
+      M (finFunctionFinEquiv a) (finFunctionFinEquiv b)
 
 /-- The constructed slice fixes the row coordinates of the matrix multilinear extension. -/
 theorem matrixSlice_toPolynomial (M : Matrix (Fin (2 ^ m)) (Fin (2 ^ n)) R)
@@ -84,9 +70,7 @@ theorem matrixSlice_toPolynomial (M : Matrix (Fin (2 ^ m)) (Fin (2 ^ n)) R)
             M (finFunctionFinEquiv a) b := by
     simp only [MLE', MLE_eval, eqTilde_eq_prod, Function.comp_apply]
   simp_rw [h]
-  simp only [matrixSlice, fromCMvPolynomial_sum, fromCMvPolynomial_prod, CPoly.map_mul,
-    CPoly.map_add, sub_eq_add_neg, CPoly.map_neg, CPoly.map_one, fromCMvPolynomial_C,
-    fromCMvPolynomial_X, MLE', MLE, eqPolynomial_expanded, Function.comp_apply]
+  exact CMvPolynomial.fromCMvPolynomial_MLE _
 
 /-- Construct the first virtual polynomial from equality weights and row products. -/
 def firstVirtual (matrix : R1CS.MatrixIdx → Matrix (Fin (2 ^ m)) (Fin (2 ^ n)) R)

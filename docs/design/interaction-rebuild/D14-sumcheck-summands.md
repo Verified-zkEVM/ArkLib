@@ -623,19 +623,21 @@ intended work.
 2. **Spartan's first Sum-check.** Here `G = Az · Bz − Cz`. `Spartan.residualSummand R pp`
    (`ArkLib/ProofSystem/Spartan/Choreo/FirstSumcheck.lean`) is `G` as a `Summand R 2` over the
    `ℓ_m` row variables. Its oracles are the tables that the legacy `Spartan.FirstSumcheck` keeps
-   (`Spartan.OracleStatement`): the three matrix tables and the witness table. `Az`, `Bz` and `Cz`
+   (`Spartan.Realization.OracleStatement`): the three matrix tables and the witness table. `Az`, `Bz` and `Cz`
    are not oracles.
 
    - **The oracles.** With `k` row variables left, the data of the matrix tables
-     (`Spartan.MatrixTables`) holds, for each matrix `i` and column `j`, a polynomial in the `k` row
-     variables with degree at most `1` in each: the multilinear extension of column `j` of matrix
-     `i`, with the first `ℓ_m − k` row variables fixed to the challenges drawn so far. A query
+     (`Spartan.MatrixTables`) holds, for each matrix `i` and column `j`, a polynomial in `k` row
+     variables with degree at most `1` in each. The type admits any such family at any `k`. The
+     honest data arise from the tables `Spartan.encodeMatrices M` of matrices `M` by fixing row
+     variables: column slice `j` of matrix `i` is then the multilinear extension of column `j` of
+     `M i`, with the first `ℓ_m − k` row variables fixed to the challenges drawn so far. A query
      `(i, r_x, y)` to `Spartan.matrixOracle` evaluates the column slices of matrix `i` at `r_x` and
-     interpolates the values at the column point `y`. For the tables `Spartan.encodeMatrices M` of
-     matrices `M`, with all row variables left, the answer is the value of the multilinear extension
-     of `M i` at `(r_x, y)` (`matrixOracle_answer_encodeMatrices`), the answer of the legacy matrix
-     oracle. The witness table `Spartan.witnessOracle` answers a query `p` with the value of the
-     multilinear extension of the witness at `p` (`witnessOracle_answer`).
+     interpolates the values at the column point `y`. For `encodeMatrices M`, with all row
+     variables left, the answer is the value of the multilinear extension of `M i` at `(r_x, y)`
+     (`matrixOracle_answer_encodeMatrices`), the answer of the legacy matrix oracle. The witness
+     table `Spartan.witnessOracle` answers a query `p` with the value of the multilinear extension
+     of the witness at `p` (`witnessOracle_answer`).
    - **The statement, the summand and the fix.** `G.Stmt k` is the public input `x`, which
      `fixStmt` keeps. `G.poly x (P, w)` is `Spartan.residualPoly P z`: the polynomial
      `mulVecPoly A z · mulVecPoly B z − mulVecPoly C z`, where `mulVecPoly M z = ∑ j, z j · M(·, j)`
@@ -648,8 +650,12 @@ intended work.
      `partialEvalFirstHom`. The degree bound `2` (`degreeOf_residualPoly_le`) follows from
      `degreeOf_add_le`, `degreeOf_mul_le` and `degreeOf_C` and the bound `1` of the slices, which
      is part of their type. A table of values on the row cube, folded by each challenge, would also
-     work. Its `poly_fix` would need a lemma that fixing a variable of a multilinear extension
-     gives the extension of the folded table, which CompPoly does not provide.
+     work. CompPoly already computes with such tables: `CompPoly.CMlPolynomialEval` stores a
+     multilinear polynomial by its values on the cube, `evalMleLayer` folds the table at the first
+     variable, and `CMlPolynomialEval.eval` evaluates by this recursion. The summand, however, is a
+     `CMvPolynomial`, and with folded tables `poly_fix` would need the identity in that
+     representation: `CMvPolynomial.partialEvalFirst r` of the multilinear extension of a table
+     (`CMvPolynomial.MLE`) is the extension of the folded table. That identity does not exist.
    - **The bridge to R1CS.** `Spartan.decodeMatrices P` reads the matrices that the tables `P`
      present at the points of the row cube, and `decodeMatrices_encodeMatrices` recovers `M` from
      its tables. `zeroCheckLanguage_residualSummand` states that the zero-check's input language at
@@ -657,19 +663,41 @@ intended work.
      `R1CS.relation x (decodeMatrices P) w`. `mem_zeroCheckLanguage_encodeMatrices` states the
      equivalence for the tables of given matrices. Neither needs a padding condition: the language
      reads the oracle data only on the row cube, and the relation reads only the matrix entries.
+   - **The input obligation.** The stage proves that a fixed, indexed instance is satisfied. It
+     receives the matrix oracles of the index `M`: the tables `P = encodeMatrices M`, or, for a
+     commitment backend, authenticated answers to the multilinear extensions of the same `M`. It
+     also receives a witness oracle that is fixed before `τ` is drawn, and the whole chain reads
+     that witness. A caller that lets the prover choose the matrix tables breaks soundness: the
+     tables of zero matrices satisfy `r1csLanguage` for every public input and witness, also when
+     the indexed instance has no satisfying witness. `firstSumcheck_soundness_encodeMatrices`
+     states soundness for the index `M`, with the input language
+     `{q | q.2.1 = encodeMatrices M → R1CS.relation q.1 M q.2.2}`.
    - **The first stage.** `Spartan.firstSumcheck R pp` is `G.zeroCheckChain ℓ_m`, and
      `Spartan.firstSumcheckProvers` are its honest provers with the invariant `⊤`. The witness is an
      oracle of `G`, and the honest prover needs no private state. `firstSumcheck_completeness`
      gives perfect completeness from `r1csLanguage`. Over a finite integral domain with uniform
      challenges, `firstSumcheck_rbrSoundness` gives round-by-round soundness with the error of
      `zeroCheckRbrStages`, and `firstSumcheck_soundness` gives soundness with error
-     `ℓ_m / |R| + ℓ_m · 3 / |R|`.
+     `ℓ_m / |R| + ℓ_m · 3 / |R|`. The error bounds the probability that the verifier accepts with
+     a true final claim. A false final claim is for the later stages to reject.
+   - **The handoff.** `Spartan.restrictOracle R pp r` composes the maps `G.fixOracle (r 0)`, …,
+     `G.fixOracle (r (k − 1))` that the rounds apply, with the challenges in draw order. Fixing a
+     row variable moves it to the front of the row point of a query
+     (`matrixOracle_answer_fixMatrixOracle`), and by induction a query `(i, e, y)` to the final
+     tables, where `e` is the empty row point, has the answer of the query `(i, r, y)` to the
+     input tables (`matrixOracle_answer_restrictOracle`). For `encodeMatrices M` and the row
+     challenges `r_x`, the answer is `M̃_i(r_x, y)`
+     (`matrixOracle_answer_restrictOracle_encodeMatrices`), and the witness table answers as before
+     (`witnessOracle_answer_restrictOracle`). Items 3 and 4 read the matrices through these
+     answers.
 
    The tests (`ArkLibTest/ProofSystem/Spartan/Choreo/FirstSumcheck.lean`) run the stage over
    `ZMod 17` on four constraints, with `ℓ_m = ℓ_n = 2`. They accept a satisfying witness, reject a
    witness that fails three rows for a point `τ` that is not a root, and compare the summand with
-   `Az · Bz − Cz` computed from the matrices, on the row cube and at a point outside it. The check
-   of the final claim (items 3 and 4) is intended, not existing.
+   `Az · Bz − Cz` computed from the matrices, on the row cube and at a point outside it. They also
+   query the final oracles of the accepting run, after the row challenges `(2, 7)`, at the column
+   point `(4, 7)`, and compare the answers for the three matrices and the witness with values
+   computed by hand. The check of the final claim (items 3 and 4) is intended, not existing.
 3. **The final check.** `S.chain` outputs its final claim and does not check it. A summand need not
    allow a check by queries. For example, take a bundle whose data is a scalar `b` and which has no
    queries, let `poly x b` be the constant `b` at every arity, and let `fixOracle r` be the

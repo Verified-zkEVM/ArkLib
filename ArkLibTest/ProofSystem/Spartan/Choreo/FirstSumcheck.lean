@@ -33,6 +33,15 @@ challenges `r = (2, 7)`.
   `G = (1, 0, 16, 1)`: rows `0`, `2` and `3` fail. The Sum-check claim of the zero-check round is
   `∑ y, eq(τ, y) G(y) = (1 - 3)(1 - 5) · 1 + (1 - 3) · 5 · 16 + 3 · 5 · 1 = 8 - 160 + 15 = 16`,
   not the target `0`, and the chain rejects.
+* **The handoff.** After the accepting run, the final matrix tables answer a query at the column
+  point `y = (4, 7)` with `M̃_i(r, y)`, the value of the multilinear extension of matrix `i` at the
+  row point `r = (2, 7)` and `y`. The weights `eq(b, y)` of the four columns are
+  `((1 - 4)(1 - 7), 4 (1 - 7), (1 - 4) 7, 4 · 7) = (18, -24, -21, 28) = (1, 10, 13, 11)`. With the
+  row weights `(6, 5, 10, 14)`, row `r` of `A` is `(5 + 10 + 14, 0, 6 + 14, 0) = (12, 0, 3, 0)`,
+  row `r` of `B` is `(0, 0, 6 + 5 + 14, 10) = (0, 0, 8, 10)` and row `r` of `C` is
+  `(0, 5 + 10 + 14, 10, 6 + 10 + 14) = (0, 12, 10, 13)`. Hence `Ã(r, y) = 12 + 3 · 13 = 51 = 0`,
+  `B̃(r, y) = 8 · 13 + 10 · 11 = 214 = 10` and `C̃(r, y) = 12 · 10 + 10 · 13 + 13 · 11 = 393 = 2`.
+  The witness table still answers the query `4` with `(1 - 4) · 3 + 4 · 9 = 27 = 10`.
 
 The values are computed by hand in `ZMod 17`. The last checks instantiate the bridge to R1CS,
 completeness and soundness. With `ℓ_m = 2`, the soundness error `ℓ_m / |F| + ℓ_m · 3 / |F|` is
@@ -182,6 +191,34 @@ def residualTable (w : R1CS.Witness F pp.toSizeR1CS) : Fin 4 → F :=
 #guard_msgs in
 #eval (run bad ![3, 5]).2.2.isNone
 
+/-! ### The handoff -/
+
+-- The final oracles of the accepting run, after the row challenges `2` and `7`, answer the column
+-- point `(4, 7)` with `Ã(r, y) = 0`, `B̃(r, y) = 10` and `C̃(r, y) = 2`, and the witness table
+-- answers `4` with `10`. The direct sums over the entries, with the weights `eq(a, r) eq(b, y)`,
+-- give the same values, and so do the tables `restrictOracle` computes from `encodeMatrices M`.
+/-- info: true -/
+#guard_msgs in
+#eval
+  let y : Fin 2 → F := ![4, 7]
+  let eqWeight (t : Fin 2 → F) (a : Fin 4) : F :=
+    (if a.val % 2 = 1 then t 0 else 1 - t 0) * (if a.val / 2 = 1 then t 1 else 1 - t 1)
+  let direct (i : R1CS.MatrixIdx) : F :=
+    let Mi : Matrix (Fin 4) (Fin 4) F := M i
+    ∑ a, ∑ b, eqWeight ![2, 7] a * eqWeight y b * Mi a b
+  let answer (P : MatrixTables F pp 0) (i : R1CS.MatrixIdx) : F :=
+    (matrixOracle F pp 0).answer P (i, Fin.elim0, y)
+  let witness (w : R1CS.Witness F pp.toSizeR1CS) : F := (witnessOracle F pp).answer w ![4]
+  let restricted := (restrictOracle F pp ![2, 7]).f (encodeMatrices M, good)
+  match (run good ![3, 5]).2.2 with
+  | some (_, final) =>
+    direct .A == 0 && direct .B == 10 && direct .C == 2 &&
+      answer final.1 .A == 0 && answer final.1 .B == 10 && answer final.1 .C == 2 &&
+      answer restricted.1 .A == 0 && answer restricted.1 .B == 10 &&
+      answer restricted.1 .C == 2 &&
+      witness final.2 == 10 && witness restricted.2 == 10
+  | none => false
+
 /-! ### The bridge to R1CS and security -/
 
 /-- The claim with the satisfying witness is in the zero-check's input language. -/
@@ -206,6 +243,16 @@ example :
       (G.eqWeighted.language ![0, 1] 0) ⟨(firstSumcheck F pp).chain.draw⟩
       (G.zeroCheckRbrStages 2).error :=
   firstSumcheck_rbrSoundness F pp
+
+/-- Soundness of the first stage for the indexed matrices `M`, through the R1CS relation for
+`M`. -/
+example :
+    (firstSumcheck F pp).verifier.soundness (.ofStateless ⟨(firstSumcheck F pp).chain.draw⟩)
+      {q | q.2.1 = encodeMatrices M → R1CS.relation F pp.toSizeR1CS q.1 M q.2.2}
+      (G.eqWeighted.language ![0, 1] 0)
+      ((((pp.ℓ_m : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞) +
+        (pp.ℓ_m : ℝ≥0∞) * (((3 : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞)) :=
+  firstSumcheck_soundness_encodeMatrices F pp M
 
 /-- **Soundness of the first stage** with error `2 / 17 + 2 · 3 / 17 = 8 / 17`. -/
 theorem firstSumcheck_soundness_eight_div :

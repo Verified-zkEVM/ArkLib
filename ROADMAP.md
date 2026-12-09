@@ -40,7 +40,9 @@ Developing the interaction layer is now the project's priority. The migration ha
    `indexedVerifier` to the legacy verifier. `ArkLib/Interactive/Legacy/` embeds individual
    legacy protocols, provers, verifiers and oracle verifiers into the core, but no general
    embedding of the legacy `OracleReduction` layer into the core exists yet. Spartan and Plonk
-   are complete in the legacy layer (below); their interaction-layer versions are not yet written.
+   are complete in the legacy layer (below). Of their interaction-layer versions, only Spartan's
+   first Sum-check exists
+   ([`ArkLib/ProofSystem/Spartan/Choreo/FirstSumcheck.lean`](ArkLib/ProofSystem/Spartan/Choreo/FirstSumcheck.lean)).
 3. **Delete the legacy layer.** Once the protocols are ported, delete the legacy layer as a whole.
    The interaction layer's core does not import the legacy layer: `OracleInterface` and the
    generic preliminaries that both layers use live in [`ArkLib/Relation/`](ArkLib/Relation/).
