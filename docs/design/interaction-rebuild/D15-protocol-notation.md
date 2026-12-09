@@ -62,7 +62,7 @@ of the script may depend on.
 | `challenge C k` | The verifier sends a public challenge `ch : C`. The rest `k ch` may depend on it. The distribution of `ch` comes from the challenge implementation of the security statement, not from the script. |
 | `proverUpdate step k` | The prover updates its private state. Nothing is sent. |
 | `check name ok k` | The verifier checks the Boolean `ok` under the label `name`. The verifier rejects if any check of the script fails. |
-| `verifierRun prog k` | The verifier runs `prog`, which may query oracles and make checks, before the last move. The result is bound for the rest of the script, and the prover's projection computes the same result from the oracle data. |
+| `verifierRun prog k` | The verifier runs `prog`, which may query oracles and make checks, and binds its result for the rest `k` of the script. The prover's projection computes the same result from the oracle data. The notation uses this step for queries before the last move (section 4). |
 | `finish outputOracles decision` | The verifier's last step: `decision` computes the output statement and may query oracles and make checks, and `outputOracles` maps the oracles in scope to the output oracles. |
 
 A verifier computation (`VerifierComp c α`) is built from `pure`, `query h q` (the constructor
@@ -166,7 +166,8 @@ does not name them, and the contents of each oracle whose name occurs in the exp
 `oracles` and `witness` clauses, they include the values bound up to and including the last move,
 and in the `witness` clause also the witness and the oracle data. These may include an earlier
 value with the name of a final query answer. The verifier's part of the term never receives the
-witness or the oracle data.
+witness or the oracle data as an argument. It learns about them only through what the protocol
+makes public.
 
 ## 6. What Lean checks and what a reader trusts
 
@@ -268,8 +269,9 @@ clause, and malformed scripts, also when another macro writes the script.
    way to carry the names of the surrounding script through the stages. It needs its own design.
 3. **An independent printer.** A command `#show_protocol s` would walk the elaborated `Choreo` term
    and print it as lines, and tests would check that printing the elaboration of a script gives back
-   the script. Since the printer and the macro are separate code, a bug would have to appear in
-   both, in matching ways, to go unnoticed.
+   the script. Since the printer and the macro are separate code, a bug in the macro would pass
+   such a test only if the printer had a matching bug or the bug did not change the printed lines
+   of the tested scripts.
 4. **`OracleSlot` into `OracleBundle`.** A single oracle is `OracleBundle.of X I`, and
    `OracleHandle c B := OracleMap c.bundle B` would then work for any bundle. This also gives named
    components of a product oracle (section 8, item 1).

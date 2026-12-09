@@ -112,7 +112,8 @@ does not name them, and the contents of each oracle whose name occurs in the exp
 `oracles` and `witness` clauses, they include the values bound up to and including the last move,
 and in the `witness` clause also the witness and the oracle data. These may include an earlier
 value with the name of a final query answer. The verifier's part of the term never receives the
-witness or the oracle data.
+witness or the oracle data as an argument. It learns about them only through what the protocol
+makes public.
 
 ## What Lean checks and what a reader trusts
 
