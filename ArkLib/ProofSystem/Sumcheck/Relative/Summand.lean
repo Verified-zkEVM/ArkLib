@@ -33,8 +33,9 @@ holds when `S.poly x o` sums to `t` over the grid (`Sumcheck.Relative.Summand.la
 round over `S`, the honest prover sends the round polynomial of `S.poly x o`, and the verifier
 checks it as in plain Sum-check and outputs the claim `(g(r), S.fixStmt r x)` about the oracles
 `S.fixOracle r`. The security proofs use only `S.poly_fix`. Every summand therefore has the
-security of plain Sum-check: perfect completeness, round-by-round soundness with error
-`deg / |R|` at each challenge, and soundness with error `k * deg / |R|` over `k` rounds.
+security of plain Sum-check: perfect completeness and, over a finite integral domain `R` with
+uniform challenges, round-by-round soundness with error `deg / |R|` at each challenge and
+soundness with error `k * deg / |R|` over `k` rounds.
 
 ## Main definitions
 

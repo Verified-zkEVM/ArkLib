@@ -136,20 +136,25 @@ the compiler's job, and its obligations are the compiler's theorem:
   `ComProblem` keeps commitment randomness and openings in the witness of the compiled relation,
   and requires `RealizesHandles`: the decoded data and the opening witness realize every handle
   in the statement.
-- **Binding alone does not give the compiled statement.** The binding games of #1609 and #1612
-  bound the probability that accepted openings of one handle have no common data. They do not
-  require that `commit` produced the handle. Take a correct, binding scheme and add a handle that
-  `commit` never outputs, whose verifier accepts exactly the evaluations of the zero polynomial.
-  Correctness and both binding bounds still hold. With that handle, a proof that the sum is `0`
-  passes, although no commitment randomness realizes the handle and the `ComProblem` statement
-  is false. Writing `RealizesHandles` into the compiled relation makes that statement false, but
-  the verifier still accepts it. The compiled theorem therefore also names what establishes
-  membership: the backend's security transfer connects the accepted answers to decoded data that
-  realizes the actual handles (for example by extraction), or the theorem assumes as an input
-  promise that `commit` produced the handles. A theorem about a relation on coherent answers is a
-  separate theorem with a weaker conclusion. The error follows from doc 04's backend-specific
-  security transfer, with that transfer's query and fork obligations. In general it is not the
-  sum of the binding errors and `k * deg / |R|`.
+- **Binding alone does not give the compiled statement.** The binding games of #1609 and #1612 bound
+  the probability that accepted openings of one handle have no common data. They do not require that
+  `commit` produced the handle. Take a correct, binding scheme and add a handle that `commit` never
+  outputs, whose verifier accepts exactly the evaluations of the zero polynomial. Correctness and
+  both binding bounds still hold. With that handle, a proof that the sum is `0` passes, although no
+  commitment randomness realizes the handle and the `ComProblem` statement is false. Writing
+  `RealizesHandles` into the compiled relation makes that statement false, but the verifier still
+  accepts it. The compiled theorem therefore also names what establishes membership: the backend's
+  security transfer must link the accepted answers to the data that realizes the handles, as
+  extraction does. A promise that `commit` can produce the handle is not enough. Suppose that
+  committing to the constant `1` emits, with probability `η`, a special handle whose verifier
+  accepts exactly the evaluations of `0`. This costs at most `η` in the correctness game of #1609
+  and keeps both binding bounds. A prover who supplies that handle still passes a proof that the sum
+  is `0`, with certainty. A theorem in an honest-input experiment, where the experiment samples the
+  commitments and the ideal run uses the sampled data, is a different theorem with its own transfer
+  error. A theorem about a relation on coherent answers is a separate theorem with a weaker
+  conclusion. The error follows from doc 04's backend-specific security transfer, with that
+  transfer's query and fork obligations. In general it is not the sum of the binding errors and
+  `k * deg / |R|`.
 - **What Sum-check asks of the compiler.** The input oracles and the round messages need separate
   counts. Since `fixOracle` is virtual, the rounds create no new input oracles and query none.
   Over `oracleSummand`, a final check that follows the chain makes one query to the input oracle,
@@ -230,12 +235,14 @@ structure CodeSummand (R : Type) [CommSemiring R] [DecidableEq R] (deg : ℕ) : 
 ```
 
 A claim `((t, x), o)` holds when some witness `w` satisfies `Near o w` and
-`∑_{y} (poly x w)(D ∘ y) = t`. A claim whose word is near no witness is false. The final stage must
-reject it, and must also link the final target to a nearby witness, with an error of its own.
-Binary BaseFold's query phase (`BinaryBasefold/QueryPhase/Protocol.lean`) does both: it samples
-positions, checks the folds between oracles sent `ϑ` rounds apart, and compares the last computed
-fold with the prover's `finalConstant`. Proximity to some constant alone would not certify the
-target.
+`∑_{y} (poly x w)(D ∘ y) = t`. A claim whose word is near no witness is false. The final stages
+must reject it, and must also link the final target to a nearby witness, with an error of their
+own. Binary BaseFold does this in two checks. First, the final Sum-check verifier links the target
+to the constant `c` that the prover sends, through a public multiplier: it checks
+`s_ℓ = Â(ctx, r') · c` (`finalSumcheckVerifierGuardedForm_check`). Then the query phase tests the
+folded oracles against the same constant: it samples positions, checks the folds between oracles
+sent `ϑ` rounds apart, and compares the last computed fold with `c` (`checkSingleRepetition`). A
+consumer composes both checks. Proximity to some constant alone would not certify the target.
 
 The soundness argument below is for this existential language. [D10](D10-relations-on-data.md)'s
 promise form `L ∪ ¬A` makes a claim whose word is far from the code true. A chain of promise
