@@ -222,8 +222,10 @@ The main results are:
   challenge step.
 
 `OracleVerifier.Agrees` in `ArkLib/Interactive/Security/Agreement.lean` collects what
-decision agreement gives: equal runs and logged runs, and equal completeness, soundness, knowledge
-soundness and round-by-round forms. The `*_cast` lemmas there and in
+decision agreement gives: equal runs, and equal completeness, soundness, knowledge soundness and
+round-by-round forms. Equal logged runs need more than decision agreement:
+`runWithLog_eq_of_verify_eq` assumes equal decision programs and equal output data, and the legacy
+equivalence supplies both. The `*_cast` lemmas there and in
 `Interactive/Legacy/OracleKnowledge.lean` carry each notion along `protocol_eq`. The chain and routing
 lemmas for appended legacy oracle specifications are in `Interactive/Legacy/OracleAppend.lean`, and the
 purity of challenge slots under appending is in `Interactive/Legacy/PureSlots.lean`.

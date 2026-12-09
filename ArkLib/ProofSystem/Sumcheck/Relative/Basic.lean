@@ -128,9 +128,9 @@ passes. -/
 def roundCheck [DecidableEq R] {c : Choreo.OracleScope}
     (g : Choreo.OracleHandle c ⟨Message R deg, Interpreted.messageInterface (evaluate R deg)⟩)
     (t r : R) : VerifierComp c R := do
-  let sum ← VerifierComp.sumFin d fun i => VerifierComp.ask g (D i)
+  let sum ← VerifierComp.sumFin d fun i => VerifierComp.query g (D i)
   VerifierComp.check "sum" (decide (sum = t))
-  VerifierComp.ask g r
+  VerifierComp.query g r
 
 /-- Under total evaluation, the verifier's check makes one named check, `∑ i, g(D i) = t`, and
 returns the candidate value `g(r)`. `eval` computes `g(r)` also when the check fails; the

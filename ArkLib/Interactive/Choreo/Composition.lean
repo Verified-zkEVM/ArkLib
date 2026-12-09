@@ -12,43 +12,56 @@ public import ArkLib.Interactive.Security.Agreement
 /-!
 # Sequential composition and mode lifting for `Choreo`
 
-This module defines sequential composition (`Choreo.bindPath`, `Choreo.bind`) for both `.plain`
-and `.oracle` choreographies, plain-mode verifier equality with `Verifier.append`, decision-only
-and full oracle-verifier agreement with `OracleVerifier.append`, and mode lifting
-(`Choreo.toOracleMode`) from `Protocol` to `OracleProtocol`.
+This module composes choreographies in sequence and lifts plain choreographies to oracle mode.
 
-Generic infrastructure used here lives in its owning modules:
-* `OracleVerifier.DecisionAgrees` in `ArkLib/Interactive/Security/Agreement.lean`.
-* `OracleVerifier.OutputCompatibility.ofSuffixStatementFree` in
-  `ArkLib/Interactive/Composition.lean`.
-* `OracleVerifier.suffixRoute_viewMessages` in `ArkLib/Interactive/Oracle/Routing.lean`.
-* `Protocol.toOracle`, `Protocol.toOracleTranscript`, `Protocol.ofOracleTranscript` in
-  `ArkLib/Interactive/Oracle/ToPlain.lean`.
+**Sequential composition.** `s₁.bindPath s₂` runs the script `s₁` and then, after the path
+`path` of `s₁`'s protocol and with `s₁`'s output statement `mid`, the script `s₂ path mid`. Its
+protocol is `FreeM.append p₁ p₂`, by definition. At the seam, the `finish outputOracles decision`
+leaf of `s₁` becomes a `verifierRun` step that runs `decision` and binds its result `mid`; the
+script `s₂ path mid`, written over `s₁`'s output oracles `Mid`, moves to `s₁`'s oracle scope along
+`outputOracles` (`Choreo.mapBundle`). The prover's state flows from `s₁` to `s₂` unchanged.
+`s₁.bind s₂` is the case where `s₂` does not depend on the path.
+
+The verifier of a composed script is the composition of the verifiers of its parts:
+`Verifier.append` in plain mode, and `OracleVerifier.append` in oracle mode, up to
+`OracleVerifier.Agrees`. Soundness, knowledge soundness and their round-by-round versions
+therefore transfer from the appended verifier to the composed script (`OracleVerifier.Agrees`).
+Completeness transfers only for one prover shared by both reductions: this file does not relate
+the honest prover of a composed script to the appended prover of its parts.
+
+`StageChain` (in `ArkLib.Interactive.StageChain`) composes verifiers given separately, each with
+its own soundness proof. `bind` composes scripts, so one script gives the composed prover and
+verifier together.
+
+**Mode lifting.** `s.toOracleMode` is the plain script `s` as an oracle-mode script over
+`Protocol.toOracle p`, the oracle protocol with the same messages and no oracle messages. It makes
+plain and oracle scripts composable with `bind`; `Choreo.erase` goes the other way.
 
 ## Main definitions
 
-* `Choreo.bindPath`, `Choreo.bind`: sequential composition along `FreeM.append`.
-* `Choreo.toOracleMode`: lift any `.plain` choreography into `.oracle` mode over
-  `Protocol.toOracle p`.
+* `Choreo.bindPath`, `Choreo.bind`: sequential composition of scripts along `FreeM.append`.
+* `Choreo.toOracleMode`: a plain script as an oracle-mode script over `Protocol.toOracle p`.
 
 ## Main statements
 
-* `Choreo.eval_bindPath`, `Choreo.eval_bind`: evaluation of `s₁.bindPath s₂` and `s₁.bind s₂`
-  on `Generic.Transcript.append tr₁ tr₂`.
-* `Choreo.bindPath_verifier_eq_append`, `Choreo.bind_verifier_eq_append`: plain-mode `bindPath`
-  and `bind` compile to `Verifier.append`.
-* `Choreo.bindPath_oracleVerifier_decisionAgrees_append`,
-  `Choreo.bind_oracleVerifier_decisionAgrees_append`: oracle-mode `bindPath` and `bind` satisfy
-  `OracleVerifier.DecisionAgrees` with `OracleVerifier.append` for every `OutputCompatibility`.
-* `Choreo.bindPath_oracleVerifier_agrees_append`, `Choreo.bind_oracleVerifier_agrees_append`:
-  full `OracleVerifier.Agrees` with `OracleVerifier.append` when the suffix `outputMap.f` ignores
-  the intermediate statement (`ofSuffixStatementFree`).
+* `Choreo.eval_bindPath`, `Choreo.eval_bind`: a composed script makes the checks of `s₁`, then
+  those of `s₂` on `s₁`'s output, and has the output of `s₂`.
+* `Choreo.bindPath_verifier_eq_append`, `Choreo.bind_verifier_eq_append`: in plain mode, the
+  verifier of a composed script is `Verifier.append` of the parts' verifiers.
+* `Choreo.bindPath_oracleVerifier_agrees_append`, `Choreo.bind_oracleVerifier_agrees_append`: in
+  oracle mode, the verifier of a composed script agrees with `OracleVerifier.append` of the parts'
+  verifiers, for every `OutputCompatibility`.
 * `Choreo.eval_toOracleMode`, `Choreo.toOracleMode_oracleVerifier_verifyWith`,
-  `Choreo.toOracleMode_oracleVerifier_decisionOn`,
-  `Choreo.toOracleMode_oracleVerifier_decisionOn_map_fst`: evaluation and verifier correspondence
-  for `toOracleMode`.
--/
+  `Choreo.toOracleMode_oracleVerifier_decisionOn`: the lifted script evaluates, and its verifier
+  decides, as the plain script does.
 
+## Implementation notes
+
+The prover side of `bind` is not yet related to `OracleReduction.append`: there is no theorem that
+the run of `oracleReduction (fun st => (s₁ st).bindPath s₂)` has the distribution of the run of
+the appended reductions. Such a theorem would let `OracleReduction.append_completeness` apply to
+composed scripts.
+-/
 @[expose] public section
 
 namespace Interactive
@@ -61,24 +74,27 @@ namespace Choreo
 
 /-! ### Sequential composition of `Choreo` (`bindPath` and `bind`) -/
 
-/-- Path-dependent sequential composition of choreographies. Its protocol index is definitionally
-`FreeM.append p₁ p₂`. -/
+/-- **Sequential composition.** `s₁.bindPath s₂` runs `s₁`, and then `s₂ path mid`, where `path` is
+the path of `s₁`'s protocol and `mid` is `s₁`'s output statement. The verifier's oracle scope in
+`s₂` is `s₁`'s output oracles `Mid`, which the composed script reaches through the
+`outputOracles` of `s₁`'s leaf. The protocol of the composed script is `FreeM.append p₁ p₂`, by
+definition. -/
 def bindPath {m : Mode} {c : OracleScope} {Mid Out : OracleBundle}
     {P Q R StmtMid StmtOut : Type} {p₁ : m.Tree} {p₂ : Path p₁ → m.Tree}
     (s₁ : Choreo m c Mid P Q StmtMid p₁)
     (s₂ : (path : Path p₁) → StmtMid → Choreo m (.base Mid) Out Q R StmtOut (p₂ path)) :
     Choreo m c Out P R StmtOut (FreeM.append p₁ p₂) :=
   match m, c, P, p₁, s₁, p₂, s₂ with
-  | _, _, _, _, .finish fwdMap body, _, s₂ =>
-      .verifierStep body fun mid => (s₂ ⟨⟩ mid).mapBundle (c' := _) fwdMap
+  | _, _, _, _, .finish outputOracles decision, _, s₂ =>
+      .verifierRun decision fun mid => (s₂ ⟨⟩ mid).mapBundle (c' := _) outputOracles
   | .plain, _, _, _, .send X msg k, p₂, s₂ =>
       .send X msg fun x =>
         (k x).bindPath (p₂ := fun path => p₂ ⟨x, path⟩) fun path => s₂ ⟨x, path⟩
   | .oracle, _, _, _, .send X msg k, p₂, s₂ =>
       .send X msg fun x =>
         (k x).bindPath (p₂ := fun path => p₂ ⟨x, path⟩) fun path => s₂ ⟨x, path⟩
-  | .oracle, _, _, _, .sendOracleInterface X I msg k, p₂, s₂ =>
-      .sendOracleInterface X I msg fun h =>
+  | .oracle, _, _, _, .sendOracle X I msg k, p₂, s₂ =>
+      .sendOracle X I msg fun h =>
         (k h).bindPath (p₂ := fun path => p₂ ⟨⟨⟩, path⟩) fun path => s₂ ⟨⟨⟩, path⟩
   | .plain, _, _, _, .challenge C k, p₂, s₂ =>
       .challenge C fun ch =>
@@ -86,12 +102,13 @@ def bindPath {m : Mode} {c : OracleScope} {Mid Out : OracleBundle}
   | .oracle, _, _, _, .challenge C k, p₂, s₂ =>
       .challenge C fun ch =>
         (k ch).bindPath (p₂ := fun path => p₂ ⟨⟨⟩, path⟩) fun path => s₂ ⟨⟨⟩, path⟩
-  | _, _, _, _, .proverStep step k, _, s₂ => .proverStep step (k.bindPath s₂)
-  | _, _, _, _, .guard name ok k, _, s₂ => .guard name ok (k.bindPath s₂)
-  | _, _, _, _, .verifierStep prog k, _, s₂ =>
-      .verifierStep prog fun a => (k a).bindPath s₂
+  | _, _, _, _, .proverUpdate step k, _, s₂ => .proverUpdate step (k.bindPath s₂)
+  | _, _, _, _, .check name ok k, _, s₂ => .check name ok (k.bindPath s₂)
+  | _, _, _, _, .verifierRun prog k, _, s₂ =>
+      .verifierRun prog fun a => (k a).bindPath s₂
 
-/-- Non-branching sequential composition (`FreeM.append p₁ (fun _ => p₂)`). -/
+/-- **Sequential composition** where the second script does not depend on the path of the first:
+`s₁.bindPath fun _ => s₂`. -/
 def bind {m : Mode} {c : OracleScope} {Mid Out : OracleBundle}
     {P Q R StmtMid StmtOut : Type} {p₁ p₂ : m.Tree}
     (s₁ : Choreo m c Mid P Q StmtMid p₁)
@@ -111,30 +128,33 @@ theorem eval_bindPath : {m : Mode} → {c : OracleScope} → {Mid Out : OracleBu
       let (cs₁, midStmt, midData) := s₁.eval d tr₁
       let (cs₂, outStmt, outData) := (s₂ tr₁.path midStmt).eval midData tr₂
       (cs₁ ++ cs₂, outStmt, outData)
-  | _, _, _, _, _, _, _, _, _, _, _, .finish fwdMap body, s₂, d, ⟨⟩, tr₂ => by
-      change ((VerifierComp.eval d body).1 ++
-          (((s₂ ⟨⟩ (VerifierComp.eval d body).2).mapBundle (c' := _) fwdMap).eval d tr₂).1,
-        (((s₂ ⟨⟩ (VerifierComp.eval d body).2).mapBundle (c' := _) fwdMap).eval d tr₂).2.1,
-        (((s₂ ⟨⟩ (VerifierComp.eval d body).2).mapBundle (c' := _) fwdMap).eval d tr₂).2.2) = _
+  | _, _, _, _, _, _, _, _, _, _, _, .finish outputOracles decision, s₂, d, ⟨⟩, tr₂ => by
+      change ((VerifierComp.eval d decision).1 ++
+          (((s₂ ⟨⟩ (VerifierComp.eval d decision).2).mapBundle (c' := _) outputOracles).eval d
+            tr₂).1,
+        (((s₂ ⟨⟩ (VerifierComp.eval d decision).2).mapBundle (c' := _) outputOracles).eval d
+          tr₂).2.1,
+        (((s₂ ⟨⟩ (VerifierComp.eval d decision).2).mapBundle (c' := _) outputOracles).eval d
+          tr₂).2.2) = _
       rw [eval_mapBundle]
       rfl
   | .plain, _, _, _, _, _, _, _, _, _, _, .send _ _ k, s₂, d, ⟨x, tr₁⟩, tr₂ =>
       eval_bindPath (k x) (fun path => s₂ ⟨x, path⟩) d tr₁ tr₂
   | .oracle, _, _, _, _, _, _, _, _, _, _, .send _ _ k, s₂, d, ⟨x, tr₁⟩, tr₂ =>
       eval_bindPath (k x) (fun path => s₂ ⟨x, path⟩) d tr₁ tr₂
-  | .oracle, c, _, _, _, _, _, _, _, _, _, .sendOracleInterface X I _ k, s₂, d, ⟨x, tr₁⟩, tr₂ =>
+  | .oracle, c, _, _, _, _, _, _, _, _, _, .sendOracle X I _ k, s₂, d, ⟨x, tr₁⟩, tr₂ =>
       eval_bindPath (k (OracleMap.snd c.bundle (OracleBundle.of X I)))
         (fun path => s₂ ⟨⟨⟩, path⟩) (d, x) tr₁ tr₂
   | .plain, _, _, _, _, _, _, _, _, _, _, .challenge _ k, s₂, d, ⟨ch, tr₁⟩, tr₂ =>
       eval_bindPath (k ch) (fun path => s₂ ⟨⟨⟩, path⟩) d tr₁ tr₂
   | .oracle, _, _, _, _, _, _, _, _, _, _, .challenge _ k, s₂, d, ⟨ch, tr₁⟩, tr₂ =>
       eval_bindPath (k ch) (fun path => s₂ ⟨⟨⟩, path⟩) d tr₁ tr₂
-  | _, _, _, _, _, _, _, _, _, _, _, .proverStep _ k, s₂, d, tr₁, tr₂ =>
+  | _, _, _, _, _, _, _, _, _, _, _, .proverUpdate _ k, s₂, d, tr₁, tr₂ =>
       eval_bindPath k s₂ d tr₁ tr₂
-  | _, _, _, _, _, _, _, _, _, _, _, .guard name ok k, s₂, d, tr₁, tr₂ => by
+  | _, _, _, _, _, _, _, _, _, _, _, .check name ok k, s₂, d, tr₁, tr₂ => by
       have ih := eval_bindPath k s₂ d tr₁ tr₂
       simp only [bindPath, eval, ih, List.cons_append]
-  | _, _, _, _, _, _, _, _, _, _, _, .verifierStep prog k, s₂, d, tr₁, tr₂ => by
+  | _, _, _, _, _, _, _, _, _, _, _, .verifierRun prog k, s₂, d, tr₁, tr₂ => by
       have ih := eval_bindPath (k (prog.eval d).2) s₂ d tr₁ tr₂
       simp only [bindPath, eval, ih, List.append_assoc]
 
@@ -165,7 +185,8 @@ theorem bindPath_verifier_verify_eq
   apply OptionT.ext
   rw [← Generic.Transcript.append_split p₁ p₂ tr]
   rw [Verifier.append_verify_transcript]
-  simp only [verifier, OptionT.run_bind, OptionT.run_mk, Option.elimM]
+  simp only [verifier, Public.verifier, OptionT.run_bind, OptionT.run_mk, Option.elimM,
+    eval_toPublic]
   rw [eval_bindPath]
   cases hc₁ : ((s₁ stmt).eval () (Generic.Transcript.split p₁ p₂ tr).1).1.all
       VerifierCheck.holds <;>
@@ -324,22 +345,24 @@ private theorem bindPath_oracleVerifier_verify_pointwise
       (compat.outputMap stmt (toView _ tr)).f (inData, viewMessages _ tr)
     rw [hag, hsuffOut, h2.2]
 
-/-- Projecting `fun stmt => (s₁ stmt).bindPath s₂` satisfies `OracleVerifier.DecisionAgrees` with
-`(oracleVerifier s₁).append (fun path => oracleVerifier (s₂ path)) compat` for every
-`OutputCompatibility`. Hence soundness, round-by-round soundness, knowledge soundness, and
-round-by-round knowledge soundness transfer between them, and completeness transfers for a shared
-honest prover (`DecisionAgrees.oracleReduction_completeness_iff`). -/
-theorem bindPath_oracleVerifier_decisionAgrees_append
+/-- **The oracle verifier of a composed script.** The verifier of
+`fun stmt => (s₁ stmt).bindPath s₂` agrees with `OracleVerifier.append` of the verifiers of `s₁`
+and `s₂`, for every `OutputCompatibility` `compat`. Soundness, knowledge soundness and their
+round-by-round versions therefore transfer between the two (`OracleVerifier.Agrees`).
+Completeness transfers only for one prover used with both verifiers
+(`Agrees.oracleReduction_completeness_iff`); no theorem yet relates the honest prover of the
+composed script to the appended prover. -/
+theorem bindPath_oracleVerifier_agrees_append
     {In Mid Out : OracleBundle} {StmtIn StmtMid StmtOut P Q R : Type}
     {p₁ : OracleProtocol} {p₂ : Path p₁ → OracleProtocol}
     (s₁ : StmtIn → Choreo .oracle (.base In) Mid P Q StmtMid p₁)
     (s₂ : (path : Path p₁) → StmtMid → Choreo .oracle (.base Mid) Out Q R StmtOut (p₂ path))
     (compat : OracleVerifier.OutputCompatibility
       (oracleVerifier s₁) (fun path => oracleVerifier (s₂ path))) :
-    OracleVerifier.DecisionAgrees
+    OracleVerifier.Agrees
       (oracleVerifier (fun st => (s₁ st).bindPath s₂))
       ((oracleVerifier s₁).append (fun path => oracleVerifier (s₂ path)) compat) := by
-  refine OracleVerifier.DecisionAgrees.of_verifyWith ?_ ?_
+  refine OracleVerifier.Agrees.of_verifyWith ?_ ?_
   · intro stmt inData tr
     rw [← Generic.Transcript.append_split p₁ p₂ tr]
     exact (bindPath_oracleVerifier_verify_pointwise s₁ s₂ compat stmt inData
@@ -351,163 +374,83 @@ theorem bindPath_oracleVerifier_decisionAgrees_append
       (Generic.Transcript.split p₁ p₂ tr).1
       (Generic.Transcript.split p₁ p₂ tr).2).2 out hacc
 
-/-- Projecting `fun stmt => (s₁ stmt).bind s₂` satisfies `OracleVerifier.DecisionAgrees` with
-`(oracleVerifier s₁).append (fun _ => oracleVerifier s₂) compat` for every `OutputCompatibility`.
-Hence soundness, round-by-round soundness, knowledge soundness, and round-by-round knowledge
-soundness transfer between them, and completeness transfers for a shared honest prover
-(`DecisionAgrees.oracleReduction_completeness_iff`). -/
-theorem bind_oracleVerifier_decisionAgrees_append
+/-- **The oracle verifier of a composed script**, where the second script does not depend on the
+path: the verifier of `fun stmt => (s₁ stmt).bind s₂` agrees with `OracleVerifier.append` of the
+verifiers of `s₁` and `s₂`. As in `bindPath_oracleVerifier_agrees_append`, completeness
+transfers only for one prover used with both verifiers. -/
+theorem bind_oracleVerifier_agrees_append
     {In Mid Out : OracleBundle} {StmtIn StmtMid StmtOut P Q R : Type}
     {p₁ p₂ : OracleProtocol}
     (s₁ : StmtIn → Choreo .oracle (.base In) Mid P Q StmtMid p₁)
     (s₂ : StmtMid → Choreo .oracle (.base Mid) Out Q R StmtOut p₂)
     (compat : OracleVerifier.OutputCompatibility
       (oracleVerifier s₁) (fun _ => oracleVerifier s₂)) :
-    OracleVerifier.DecisionAgrees
+    OracleVerifier.Agrees
       (oracleVerifier (fun st => (s₁ st).bind s₂))
       ((oracleVerifier s₁).append (fun _ => oracleVerifier s₂) compat) :=
-  bindPath_oracleVerifier_decisionAgrees_append s₁ (fun _ => s₂) compat
-
-/-- When the suffix `outputMap.f` ignores the intermediate statement `mid`
-(`ofSuffixStatementFree`), `Choreo.bindPath` satisfies full `OracleVerifier.Agrees` with
-`OracleVerifier.append` (both `verifyWith` and `outputMap.f` agree on every transcript, even
-rejecting ones). -/
-theorem bindPath_oracleVerifier_agrees_append
-    {In Mid Out : OracleBundle} {StmtIn StmtMid StmtOut P Q R : Type}
-    {p₁ : OracleProtocol} {p₂ : Path p₁ → OracleProtocol}
-    (s₁ : StmtIn → Choreo .oracle (.base In) Mid P Q StmtMid p₁)
-    (s₂ : (path : Path p₁) → StmtMid → Choreo .oracle (.base Mid) Out Q R StmtOut (p₂ path))
-    (m₂ : (path : Path p₁) → (v₂ : ViewTranscript (p₂ path)) →
-      OracleMap (pathBundle Mid (p₂ path) v₂.path) Out)
-    (hfree : ∀ path mid v₂ d,
-      ((oracleVerifier (s₂ path)).outputMap mid v₂).f d = (m₂ path v₂).f d) :
-    OracleVerifier.Agrees
-      (oracleVerifier (fun st => (s₁ st).bindPath s₂))
-      ((oracleVerifier s₁).append (fun path => oracleVerifier (s₂ path))
-        (OracleVerifier.OutputCompatibility.ofSuffixStatementFree
-          (oracleVerifier s₁) (fun path => oracleVerifier (s₂ path)) m₂ hfree)) := by
-  intro stmt inData tr
-  let compat := OracleVerifier.OutputCompatibility.ofSuffixStatementFree
-    (oracleVerifier s₁) (fun path => oracleVerifier (s₂ path)) m₂ hfree
-  rw [← Generic.Transcript.append_split p₁ p₂ tr]
-  set tr₁ := (Generic.Transcript.split p₁ p₂ tr).1
-  set tr₂ := (Generic.Transcript.split p₁ p₂ tr).2
-  set tr' := Generic.Transcript.append p₁ p₂ tr₁ tr₂
-  have hpt := bindPath_oracleVerifier_verify_pointwise s₁ s₂ compat stmt inData tr₁ tr₂
-  refine ⟨hpt.1, ?_⟩
-  have hbind := oracleVerifier_verifyWith_eq (fun st => (s₁ st).bindPath s₂) stmt inData tr'
-  have hev := eval_bindPath (s₁ stmt) s₂ inData tr₁ tr₂
-  have h1 := oracleVerifier_verifyWith_eq s₁ stmt inData tr₁
-  have h2 := oracleVerifier_verifyWith_eq (s₂ tr₁.path) ((s₁ stmt).eval inData tr₁).2.1
-    ((s₁ stmt).eval inData tr₁).2.2 tr₂
-  have hsuff := OracleVerifier.suffixRoute_viewMessages (oracleVerifier s₁) stmt inData tr₁ tr₂
-  have hsuffPair :
-      (⟨(Generic.Transcript.split p₁ p₂ (toView _ tr')).1.path,
-        ⟨(Generic.Transcript.split p₁ p₂ (toView _ tr')).2,
-          (OracleVerifier.suffixRoute (oracleVerifier s₁) stmt (toView _ tr')).f
-            (inData, viewMessages _ tr')⟩⟩ :
-        (path₁ : Path p₁) × (v₂ : ViewTranscript (p₂ path₁)) ×
-          (pathBundle Mid (p₂ path₁) v₂.path).Data) =
-      ⟨tr₁.path, ⟨toView (p₂ tr₁.path) tr₂,
-        (((s₁ stmt).eval inData tr₁).2.2, viewMessages (p₂ tr₁.path) tr₂)⟩⟩ := by
-    simpa only [h1.2] using hsuff
-  have hsuffOut :
-      (m₂ (Generic.Transcript.split p₁ p₂ (toView _ tr')).1.path
-        (Generic.Transcript.split p₁ p₂ (toView _ tr')).2).f
-        ((OracleVerifier.suffixRoute (oracleVerifier s₁) stmt (toView _ tr')).f
-          (inData, viewMessages _ tr')) =
-      (m₂ tr₁.path (toView (p₂ tr₁.path) tr₂)).f
-        (((s₁ stmt).eval inData tr₁).2.2, viewMessages (p₂ tr₁.path) tr₂) :=
-    congrArg (fun z : (path₁ : Path p₁) × (v₂ : ViewTranscript (p₂ path₁)) ×
-        (pathBundle Mid (p₂ path₁) v₂.path).Data =>
-      (m₂ z.1 z.2.1).f z.2.2) hsuffPair
-  rw [hbind.2, hev]
-  change ((s₂ tr₁.path ((s₁ stmt).eval inData tr₁).2.1).eval
-      ((s₁ stmt).eval inData tr₁).2.2 tr₂).2.2 =
-    (m₂ (Generic.Transcript.split p₁ p₂ (toView _ tr')).1.path
-      (Generic.Transcript.split p₁ p₂ (toView _ tr')).2).f
-      ((OracleVerifier.suffixRoute (oracleVerifier s₁) stmt (toView _ tr')).f
-        (inData, viewMessages _ tr'))
-  rw [hsuffOut, ← hfree tr₁.path ((s₁ stmt).eval inData tr₁).2.1 (toView (p₂ tr₁.path) tr₂), h2.2]
-
-/-- Non-branching specialization of `bindPath_oracleVerifier_agrees_append`. -/
-theorem bind_oracleVerifier_agrees_append
-    {In Mid Out : OracleBundle} {StmtIn StmtMid StmtOut P Q R : Type}
-    {p₁ p₂ : OracleProtocol}
-    (s₁ : StmtIn → Choreo .oracle (.base In) Mid P Q StmtMid p₁)
-    (s₂ : StmtMid → Choreo .oracle (.base Mid) Out Q R StmtOut p₂)
-    (m₂ : (v₂ : ViewTranscript p₂) → OracleMap (pathBundle Mid p₂ v₂.path) Out)
-    (hfree : ∀ mid v₂ d, ((oracleVerifier s₂).outputMap mid v₂).f d = (m₂ v₂).f d) :
-    OracleVerifier.Agrees
-      (oracleVerifier (fun st => (s₁ st).bind s₂))
-      ((oracleVerifier s₁).append (fun _ => oracleVerifier s₂)
-        (OracleVerifier.OutputCompatibility.ofSuffixStatementFree
-          (oracleVerifier s₁) (fun _ => oracleVerifier s₂) (fun _ => m₂) (fun _ => hfree))) :=
-  bindPath_oracleVerifier_agrees_append s₁ (fun _ => s₂) (fun _ => m₂) (fun _ => hfree)
+  bindPath_oracleVerifier_agrees_append s₁ (fun _ => s₂) compat
 
 /-! ### Lifting `.plain` choreographies into `.oracle` mode (`toOracleMode`) -/
 
-/-- Codomain type family for `toOracleModeAux`. The `.oracle` branch returns `PUnit.{2}` because
-oracle scripts never invoke it; public because `toOracleMode` is `@[expose]`. -/
-def ToOracleModeCod (c : OracleScope) (Out : OracleBundle) (P Q StmtOut : Type) :
+/-- The type of `toOracleMode` at mode `m`: an oracle-mode script over `Protocol.toOracle p` for
+a plain script, and `PUnit` for an oracle script, which `toOracleMode` does not lift. It is
+reducible, so that `s.toOracleMode` of a plain script has type `Choreo .oracle …` for
+elaboration. See the implementation notes of `ArkLib.Interactive.Choreo.Public` for why the
+lift is mode-indexed. -/
+@[reducible]
+def ToOracleModeType (c : OracleScope) (Out : OracleBundle) (P Q StmtOut : Type) :
     (m : Mode) → m.Tree → Type 1
   | .plain, p => Choreo .oracle c Out P Q StmtOut (Protocol.toOracle p)
   | .oracle, _ => PUnit.{2}
 
-/-- Mode-indexed worker for `toOracleMode` enabling structural recursion on `Choreo`. Public
-because `toOracleMode` is `@[expose]`. -/
-def toOracleModeAux {c : OracleScope} {Out : OracleBundle} {P Q StmtOut : Type} :
+/-- **A plain script in oracle mode.** `s.toOracleMode` has the steps of the plain script `s`, on
+the oracle protocol `Protocol.toOracle p`, which has the messages of `p` and no oracle messages.
+It lets plain and oracle scripts be composed with `bind`. -/
+def toOracleMode {c : OracleScope} {Out : OracleBundle} {P Q StmtOut : Type} :
     {m : Mode} → {p : m.Tree} →
-    Choreo m c Out P Q StmtOut p → ToOracleModeCod c Out P Q StmtOut m p
+    Choreo m c Out P Q StmtOut p → ToOracleModeType c Out P Q StmtOut m p
   | .oracle, _, _ => PUnit.unit
-  | .plain, _, .finish fwdMap body => .finish fwdMap body
-  | .plain, _, .send X msg k => .send X msg fun x => toOracleModeAux (k x)
-  | .plain, _, .challenge C k => .challenge C fun ch => toOracleModeAux (k ch)
-  | .plain, _, .proverStep step k => .proverStep step (toOracleModeAux k)
-  | .plain, _, .guard name ok k => .guard name ok (toOracleModeAux k)
-  | .plain, _, .verifierStep prog k => .verifierStep prog fun a => toOracleModeAux (k a)
-
-/-- Lift any `.plain` choreography into `.oracle` mode over `Protocol.toOracle p`. This enables
-mixed plain-then-oracle and oracle-then-plain `Choreo.bind` compositions. -/
-def toOracleMode {c : OracleScope} {Out : OracleBundle}
-    {P Q StmtOut : Type} {p : Protocol}
-    (s : Choreo .plain c Out P Q StmtOut p) :
-    Choreo .oracle c Out P Q StmtOut (Protocol.toOracle p) :=
-  toOracleModeAux s
+  | .plain, _, .finish outputOracles decision => .finish outputOracles decision
+  | .plain, _, .send X msg k => .send X msg fun x => toOracleMode (k x)
+  | .plain, _, .challenge C k => .challenge C fun ch => toOracleMode (k ch)
+  | .plain, _, .proverUpdate step k => .proverUpdate step (toOracleMode k)
+  | .plain, _, .check name ok k => .check name ok (toOracleMode k)
+  | .plain, _, .verifierRun prog k => .verifierRun prog fun a => toOracleMode (k a)
 
 private def EvalToOracleModeProp (c : OracleScope) (Out : OracleBundle) (P Q StmtOut : Type) :
     {m : Mode} → {p : m.Tree} → Choreo m c Out P Q StmtOut p → Prop
   | .oracle, _, _ => True
   | .plain, p, s =>
       ∀ (d : c.bundle.Data) (tr : Transcript p),
-        (toOracleMode s).eval d (Protocol.toOracleTranscript p tr) = s.eval d tr
+        (toOracleMode (m := .plain) s).eval d (Protocol.toOracleTranscript p tr) = s.eval d tr
 
-private theorem eval_toOracleModeAux {c : OracleScope} {Out : OracleBundle} {P Q StmtOut : Type} :
+private theorem eval_toOracleMode_aux {c : OracleScope} {Out : OracleBundle} {P Q StmtOut : Type} :
     {m : Mode} → {p : m.Tree} → (s : Choreo m c Out P Q StmtOut p) →
     EvalToOracleModeProp c Out P Q StmtOut s
   | .oracle, _, _ => trivial
   | .plain, _, .finish _ _ => fun _ ⟨⟩ => rfl
-  | .plain, _, .send _ _ k => fun d ⟨x, tr⟩ => eval_toOracleModeAux (k x) d tr
-  | .plain, _, .challenge _ k => fun d ⟨ch, tr⟩ => eval_toOracleModeAux (k ch) d tr
-  | .plain, _, .proverStep _ k => fun d tr => eval_toOracleModeAux k d tr
-  | .plain, _, .guard _ _ k => fun d tr => by
-      simp only [toOracleMode, toOracleModeAux, eval,
-        show (toOracleModeAux k).eval d (Protocol.toOracleTranscript _ tr) = k.eval d tr from
-          eval_toOracleModeAux k d tr]
-  | .plain, _, .verifierStep _ k => fun d tr => by
-      simp only [toOracleMode, toOracleModeAux, eval,
-        show (toOracleModeAux (k _)).eval d (Protocol.toOracleTranscript _ tr) = (k _).eval d tr
-          from eval_toOracleModeAux (k _) d tr]
+  | .plain, _, .send _ _ k => fun d ⟨x, tr⟩ => eval_toOracleMode_aux (k x) d tr
+  | .plain, _, .challenge _ k => fun d ⟨ch, tr⟩ => eval_toOracleMode_aux (k ch) d tr
+  | .plain, _, .proverUpdate _ k => fun d tr => eval_toOracleMode_aux k d tr
+  | .plain, _, .check _ _ k => fun d tr => by
+      simp only [toOracleMode, eval,
+        show (toOracleMode (m := .plain) k).eval d (Protocol.toOracleTranscript _ tr) =
+          k.eval d tr from eval_toOracleMode_aux k d tr]
+  | .plain, _, .verifierRun _ k => fun d tr => by
+      simp only [toOracleMode, eval,
+        show (toOracleMode (m := .plain) (k _)).eval d (Protocol.toOracleTranscript _ tr) =
+          (k _).eval d tr from eval_toOracleMode_aux (k _) d tr]
 
-/-- `eval` of `s.toOracleMode` on `Protocol.toOracleTranscript p tr` matches `s.eval` on `tr`. -/
+/-- The lifted script evaluates as the plain script: `eval` of `s.toOracleMode` on the lifted
+transcript `Protocol.toOracleTranscript p tr` is `s.eval` on `tr`. -/
 theorem eval_toOracleMode {c : OracleScope} {Out : OracleBundle}
     {P Q StmtOut : Type} {p : Protocol}
     (s : Choreo .plain c Out P Q StmtOut p) (d : c.bundle.Data) (tr : Transcript p) :
     s.toOracleMode.eval d (Protocol.toOracleTranscript p tr) = s.eval d tr :=
-  eval_toOracleModeAux s d tr
+  eval_toOracleMode_aux s d tr
 
-/-- Evaluating `(oracleVerifier fun st => (s st).toOracleMode).verifyWith` on a lifted plain
-transcript agrees with the plain `s.eval` checks and output statement. -/
+/-- The verifier of the lifted script accepts a lifted transcript exactly when every check of the
+plain script's `eval` holds, and then outputs the statement of `eval`. -/
 theorem toOracleMode_oracleVerifier_verifyWith
     {In Out : OracleBundle} {StmtIn P Q StmtOut : Type} {p : Protocol}
     (s : StmtIn → Choreo .plain (.base In) Out P Q StmtOut p)
@@ -522,8 +465,8 @@ theorem toOracleMode_oracleVerifier_verifyWith
     stmt inData (Protocol.toOracleTranscript p tr)).1
   simpa only [eval_toOracleMode] using h
 
-/-- `decisionOn` for `oracleVerifier (fun st => (s st).toOracleMode)` agrees with the plain
-`Choreo.eval` check outcome, output statement, and output oracle data. -/
+/-- The decision of the lifted script's verifier on a lifted transcript is the output statement and
+output oracle data of the plain script's `eval` if every check holds, and `none` otherwise. -/
 theorem toOracleMode_oracleVerifier_decisionOn
     {In Out : OracleBundle} {StmtIn P Q StmtOut : Type} {p : Protocol}
     (s : StmtIn → Choreo .plain (.base In) Out P Q StmtOut p)
@@ -536,18 +479,6 @@ theorem toOracleMode_oracleVerifier_decisionOn
   have h := oracleVerifier_decisionOn_eq (fun st => (s st).toOracleMode)
     stmt inData (Protocol.toOracleTranscript p tr)
   simpa only [eval_toOracleMode] using h
-
-/-- For a `PlainChoreo`, projecting `decisionOn` to the output statement matches running the plain
-`Verifier`. -/
-theorem toOracleMode_oracleVerifier_decisionOn_map_fst
-    {StmtIn P Q StmtOut : Type} {p : Protocol}
-    (s : StmtIn → PlainChoreo P Q StmtOut p) (stmt : StmtIn) (tr : Transcript p) :
-    (pure (((oracleVerifier (fun st => (s st).toOracleMode)).decisionOn (stmt, ())
-        (Protocol.toOracleTranscript p tr)).map Prod.fst) :
-        OracleComp ([]ₒ : OracleSpec PEmpty.{1}) (Option StmtOut)) =
-      ((verifier s).verify stmt tr).run := by
-  rw [toOracleMode_oracleVerifier_decisionOn, verifier_verify_eq]
-  cases ((s stmt).eval () tr).1.all VerifierCheck.holds <;> simp
 
 end Choreo
 

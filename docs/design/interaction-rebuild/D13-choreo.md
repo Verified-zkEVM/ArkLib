@@ -42,16 +42,16 @@ target `rolePoly0 : PFunctor.{1, 0}`. Consequently, `Mode.Tree .plain` is defini
 `Protocol`, and `Mode.Tree .oracle` is definitionally `OracleProtocol`, with no universe lift.
 
 - **Binders vs. private state (`Context.lean`, `Basic.lean`).** Every public message, verifier
-  challenge, oracle handle (`OracleHandle c o`), and query result (`VerifierComp.ask`) enters scope
-  as an ordinary Lean binder. Only the honest prover's private state is tracked as a type index
-  `P → Q` (`Choreo m c Out P Q StmtOut p`). Lean's typing enforces that protocol shape never depends
-  on challenges or oracle payloads, and that verifier checks (`VerifierComp`, `guard`,
-  `verifierStep`) never read prover state.
-- **Linear oracle scopes (`OracleScope`, `PrefixOf`).** Extending an oracle scope at
-  `.sendOracleInterface` (or `Choreo.sendOracle`) produces `.extend c B`. `PrefixOf` resolves
-  linearly along `.extend` chains without unfolding bundle sums. Thus `VerifierComp.ask h q` and
-  `OracleHandle.weaken` operate on first-order `OracleHandle` / `OracleMap` terms usable by both
-  `eval` and `OracleVerifier.verify`.
+  challenge, oracle handle (`OracleHandle c o`), and query result (`VerifierComp.query`) enters
+  scope as an ordinary Lean binder. Only the honest prover's private state is tracked as a type index
+  `P → Q` (`Choreo m c Out P Q StmtOut p`). Lean's typing enforces that the protocol shape fixed at
+  a challenge or an oracle message does not depend on that challenge or payload, and that verifier
+  checks (`VerifierComp`, `check`, `verifierRun`) never read prover state. A later public message
+  can still select the shape, whatever the prover computed it from.
+- **Linear oracle scopes (`OracleScope`, `PrefixOf`).** Extending an oracle scope at `.sendOracle`
+  produces `.extend c B`. `PrefixOf` resolves linearly along `.extend` chains without unfolding
+  bundle sums. Thus `VerifierComp.query h q` and `OracleMap.weaken` operate on first-order
+  `OracleHandle` / `OracleMap` terms usable by both `eval` and `OracleVerifier.verify`.
 - **Single-source projections (`Basic.lean`, `Projection.lean`).**
   - `Choreo.eval`: pure computable evaluation returning `(checks, stmtOut, outData)`.
   - `Choreo.verifier` (for `PlainChoreo := Choreo .plain (.base .empty) .empty`): projects to
@@ -71,8 +71,7 @@ target `rolePoly0 : PFunctor.{1, 0}`. Consequently, `Mode.Tree .plain` is defini
 `s : StmtIn → Choreo .oracle (.base In) Out P Q StmtOut p` into
 `Choreo.erase s : (StmtIn × In.Data) → PlainChoreo P Q (StmtOut × Out.Data) p.toPlain` by
 threading `d : c.bundle.Data` through the oracle scope. Because `d` updates on the right at each
-`.sendOracleInterface` (or `Choreo.sendOracle`), `.sendOracleInterface` erases definitionally to
-`.send` on `p.toPlain` with zero casts. The module proves `Choreo.toPlain_oracleVerifier_eq_verifier_erase`
+`.sendOracle`, `.sendOracle` erases definitionally to `.send` on `p.toPlain` with zero casts. The module proves `Choreo.toPlain_oracleVerifier_eq_verifier_erase`
 (`(Choreo.oracleVerifier s).toPlain = Choreo.verifier (Choreo.erase s)`) and `Choreo.prover_erase`
 (relating `Choreo.prover (Choreo.erase s)` to `OracleProtocol.classicalProverToPlain`).
 
@@ -105,18 +104,17 @@ manual `Cursor.Spine` or `PartialTranscriptAt` induction in protocol proofs.
   with `Choreo.eval_bindPath` and `Choreo.eval_bind`.
 - `Choreo.bindPath_verifier_eq_append` and `Choreo.bind_verifier_eq_append`: plain `Choreo.bindPath`
   and `Choreo.bind` equal `Verifier.append`.
-- `OracleVerifier.DecisionAgrees` (`∀ stmt data tr, V.decisionOn (stmt, data) tr = V'.decisionOn (stmt, data) tr`,
-  in `ArkLib/Interactive/Security/Agreement.lean`): weakens `OracleVerifier.Agrees` so that
-  rejecting transcripts need not have identical `outputMap.f`, while still transferring `toPlain`,
-  `run`, `validAcceptance`, `soundness`, `knowledgeSoundness`, `rbrSoundness`,
+- `OracleVerifier.Agrees` (`∀ stmt data tr, V.decisionOn (stmt, data) tr = V'.decisionOn (stmt, data) tr`,
+  in `ArkLib/Interactive/Security/Agreement.lean`): two verifiers agree when their decisions are
+  equal. Since only decisions are compared, rejecting transcripts need not have identical
+  `outputMap.f`. Agreement transfers
+  `toPlain`, `run`, `validAcceptance`, `soundness`, `knowledgeSoundness`, `rbrSoundness`,
   `rbrKnowledgeSoundness`, and `completeness` for the same honest prover paired with either
-  verifier.
-  - `Choreo.bindPath_oracleVerifier_decisionAgrees_append` and
-    `Choreo.bind_oracleVerifier_decisionAgrees_append`: hold for every `OutputCompatibility`
+  verifier. PR #1717 added this notion as `OracleVerifier.DecisionAgrees`, next to an `Agrees`
+  that also compared raw output maps; PR #1729 merged the two into `Agrees`.
+  - `Choreo.bindPath_oracleVerifier_agrees_append` and
+    `Choreo.bind_oracleVerifier_agrees_append`: hold for every `OutputCompatibility`
     passed to `OracleVerifier.append`. `Choreo.bind` itself takes none.
-  - `Choreo.bindPath_oracleVerifier_agrees_append` and `Choreo.bind_oracleVerifier_agrees_append`:
-    hold with full `OracleVerifier.Agrees` when the suffix `outputMap` ignores the intermediate
-    statement (`OutputCompatibility.ofSuffixStatementFree`).
 - `Protocol.toOracle` (`ArkLib/Interactive/Oracle/ToPlain.lean`) and `Choreo.toOracleMode`: embed
   `.plain` choreographies into `.oracle` mode at `p.toOracle` so that plain and oracle stages
   compose via `Choreo.bind`.
@@ -199,13 +197,13 @@ count-down iterators and the error and challenge-count lemmas):
    Mathlib polynomials and a noncomputable honest round polynomial, so the projected verifier
    could not run. It wrote a second, executable verifier and proved the two equal. With CompPoly
    carriers the honest message is computable, so the projected verifier runs as it is.
-3. **Full `OracleVerifier.Agrees` for sequential composition.** Requiring `outputMap.f` agreement on
+3. **Agreement that also compares raw output maps.** Requiring `outputMap.f` agreement on
    rejecting transcripts fails for `Choreo.bind`. Its output map computes the intermediate values
    of the script on every transcript, while an `OutputCompatibility` passed to
    `OracleVerifier.append` constrains the appended output map only when the prefix accepts. The
-   two maps can therefore differ on a transcript that both verifiers reject. Weakening to
-   `OracleVerifier.DecisionAgrees` keeps the security transfers listed in section 4 (completeness
-   for the same honest prover paired with either verifier) and holds for every
+   two maps can therefore differ on a transcript that both verifiers reject. Comparing decisions
+   only, as `OracleVerifier.Agrees` does, keeps the security transfers listed in section 4
+   (completeness for the same honest prover paired with either verifier) and holds for every
    `OutputCompatibility`.
 4. **The `Fin`-indexed `StageChain.Composed.iterate` for the Sumcheck chain.** Indexing round `i`
    by `i : Fin (n + 1)` with `n - i` variables left needs a cast between `n - i.succ + 1` and
@@ -218,7 +216,7 @@ count-down iterators and the error and challenge-count lemmas):
   prover, verifier and reduction, equivalent to `Choreo.plainJointRun`. An oracle-mode script over
   a base scope compiles to an oracle prover, verifier, `Accepts` certificate and reduction,
   equivalent to `Choreo.jointRun`, and `Choreo.erase` turns it into a plain script. Under
-  `Choreo.bind` the oracle verifier satisfies `DecisionAgrees` with `OracleVerifier.append` for
+  `Choreo.bind` the oracle verifier satisfies `Agrees` with `OracleVerifier.append` for
   every `OutputCompatibility`. The raw output maps can differ on rejecting transcripts, and
   completeness transfers for the same honest prover paired with either verifier.
 - **Coexisting Sumcheck formulations:** `Sumcheck.Relative` lives alongside `indexedVerifier` as a

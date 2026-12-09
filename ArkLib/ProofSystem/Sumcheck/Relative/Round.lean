@@ -66,7 +66,7 @@ oracle map does not depend on the claim. -/
 def round (k : ℕ) (claim : R × S.Stmt (k + 1)) :
     Choreo .oracle (.base (S.Oracle (k + 1))) (S.Oracle k) Unit Unit (R × S.Stmt k)
       (roundProtocol R deg) :=
-  .sendOracleInterface (Message R deg) (Interpreted.messageInterface (evaluate R deg))
+  .sendOracle (Message R deg) (Interpreted.messageInterface (evaluate R deg))
     (fun () o => pure (roundMessage deg D (S.poly claim.2 o), ())) fun g =>
   .challenge R fun r =>
   .finish ((S.fixOracle r).comp (OracleMap.fst _ _)) do
@@ -115,7 +115,7 @@ theorem round_completeness (k : ℕ)
   refine Choreo.oracleReduction_completeness_of_jointRun _ _ _ ?_ _
   rintro ⟨⟨t, x⟩, o⟩ ⟨⟩ hrel obs hobs
   simp only [Choreo.jointRun, round] at hobs
-  rw [Choreo.jointRunAux_sendOracleInterface, Choreo.liftUnif_pure, pure_bind] at hobs
+  rw [Choreo.jointRunAux_sendOracle, Choreo.liftUnif_pure, pure_bind] at hobs
   dsimp only at hobs
   rw [Choreo.jointRunAux_challenge] at hobs
   simp only [Choreo.jointRunAux_finish, simulateQ_bind, simulateQ_pure, support_bind,

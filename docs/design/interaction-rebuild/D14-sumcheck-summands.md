@@ -400,7 +400,7 @@ witnesses: `CodeSummand` (section 4) or a compiled argument (section 3).
 5. **Out of scope.** Hachi's Sum-check (`ArkLib/Commitments/Functional/Hachi/Sumcheck/`) proves
    vector claims with special soundness. LogUp and other lookup arguments sum fractions. Neither
    fits a scalar summand, and neither is planned here.
-6. **Round messages in the clear.** The round message is an oracle message (`sendOracleInterface`),
+6. **Round messages in the clear.** The round message is an oracle message (`sendOracle`),
    which the verifier queries `d + 1` times. Deployed systems send its coefficients in the clear.
    A plain-message round has the same soundness argument, since the argument uses only the
    evaluations of `g`, provided that the verifier rejects messages of degree above `deg`. The

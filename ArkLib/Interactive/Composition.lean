@@ -687,24 +687,6 @@ def OutputCompatibility.ofStatement (V₁ : OracleVerifier protocol₁ StmtIn St
     rw [accepted stmt v data t h]
     rfl
 
-/-- An `OutputCompatibility` for the case where `V₂`'s output map ignores the intermediate
-statement `mid`. Answering an output query still runs `m₂` through `OracleVerifier.suffixRoute`,
-so this needs no intermediate statement while keeping the suffix's output data. -/
-def OutputCompatibility.ofSuffixStatementFree
-    (V₁ : OracleVerifier protocol₁ StmtIn StmtOut inputOracles middle)
-    (V₂ : (path' : Path protocol₁) → OracleVerifier (protocol₂ path') StmtOut U middle
-      outputOracles)
-    (m₂ : (path' : Path protocol₁) → (v₂ : ViewTranscript (protocol₂ path')) →
-      OracleMap (pathBundle middle (protocol₂ path') v₂.path) outputOracles)
-    (hfree : ∀ path' mid v₂ d, ((V₂ path').outputMap mid v₂).f d = (m₂ path' v₂).f d) :
-    OutputCompatibility V₁ V₂ where
-  outputMap stmt v :=
-    (m₂ (Generic.Transcript.split protocol₁ protocol₂ v).1.path
-      (Generic.Transcript.split protocol₁ protocol₂ v).2).comp (suffixRoute V₁ stmt v)
-  agrees stmt v _ mid _ := by
-    rw [hfree]
-    rfl
-
 /-- The oracle verifier of `protocol₁.append protocol₂`. Its decision splits the view with
 `Generic.Transcript.split`. It runs the decision of `V₁` on the prefix view with its oracle queries
 sent through `prefixRoute` and, if `V₁` accepts with an intermediate statement `mid`, the decision
