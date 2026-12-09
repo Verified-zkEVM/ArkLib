@@ -1327,6 +1327,7 @@ public import ArkLib.Security.Game
 public import ArkLib.Security.PrivateCoins
 public import ArkLib.ToCompPoly.Multilinear.Basic
 public import ArkLib.ToCompPoly.Multilinear.NestedEvaluationTree
+public import ArkLib.ToCompPoly.Multivariate.Eq
 public import ArkLib.ToCompPoly.Univariate.Arithmetic
 public import ArkLib.ToCompPoly.Univariate.ArithmeticConvolutionCost
 public import ArkLib.ToCompPoly.Univariate.ArithmeticCost

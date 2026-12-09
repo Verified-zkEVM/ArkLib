@@ -45,7 +45,9 @@ variant has its own definitions and proofs. This record gives Sum-check one pres
 summand, which covers the first three rows with one round, one chain and one set of security
 theorems. The code instantiates the first row, and it builds the `eq`-weighted and product
 summands of section 6 from CompPoly's lemmas for products. The second and third rows still need
-the zero-check reduction that draws `τ` before Sum-check starts, and their concrete summands. The record also names the extension that the fourth row needs (section 4).
+their concrete summands. The second row, zero-checks and Spartan, also needs the zero-check
+reduction that draws `τ` before Sum-check starts. The record also names the extension that the
+fourth row needs (section 4).
 
 ## Decision
 
@@ -541,25 +543,30 @@ intended work.
    summand is `c · eq(τ, ·) · G.poly g o`, and
    `fixStmt r (g, c, τ) = (G.fixStmt r g, c · (τ₀ r + (1 − τ₀)(1 − r)), Fin.tail τ)`
    (`eqWeighted_fixStmt`). After `k` rounds the scalar is `c · eq(τ, (r₁, …, r_k))`.
-   The weight is the computable polynomial `eqPolynomial τ`, the product over `i` of
-   `(1 − τ i) + (2 τ i − 1) X i`. Its lemmas give its value
+   The weight is the computable polynomial `CPoly.CMvPolynomial.eqPolynomial τ`
+   (`ArkLib/ToCompPoly/Multivariate/Eq.lean`), the product over `i` of
+   `(1 − τ i) + (2 τ i − 1) X i`. `fromCMvPolynomial_eqPolynomial` states that the move to Mathlib
+   polynomials sends it to ArkLib's `MvPolynomial.eqPolynomial τ`. Its other lemmas give its value
    `∏ i, (τ i y i + (1 − τ i)(1 − y i))` (`eval_eqPolynomial`), its degree at most `1` in each
-   variable (`degreeOf_eqPolynomial_le`) and its first variable fixed to `r`, the scalar
-   `τ₀ r + (1 − τ₀)(1 − r)` times `eqPolynomial (Fin.tail τ)` (`partialEvalFirst_eqPolynomial`).
-   The proof of `poly_fix` rewrites with CompPoly's `CMvPolynomial.partialEvalFirst_mul`,
-   `partialEvalFirst_C`, `partialEvalFirst_add`, `partialEvalFirst_X_zero` and
-   `partialEvalFirst_X_succ` ([CompPoly#461](https://github.com/Verified-zkEVM/CompPoly/pull/461),
-   pinned by #1739) and with `G.poly_fix`. The degree bounds use `CPoly.degreeOf_mul_le`,
-   `degreeOf_add_le`, `degreeOf_C` and `degreeOf_X`. `mem_eqWeighted_language` states that a
+   variable (`degreeOf_eqPolynomial_le`, from `MvPolynomial.eqPolynomial_degreeOf` through that
+   correspondence) and its first variable fixed to `r`, the scalar `τ₀ r + (1 − τ₀)(1 − r)` times
+   `eqPolynomial (Fin.tail τ)` (`partialEvalFirst_eqPolynomial`). The proof of `poly_fix`
+   rewrites with CompPoly's `CMvPolynomial.partialEvalFirst_mul`, `partialEvalFirst_C`,
+   `partialEvalFirst_add`, `partialEvalFirst_X_zero` and `partialEvalFirst_X_succ`
+   ([CompPoly#461](https://github.com/Verified-zkEVM/CompPoly/pull/461), pinned by #1739) and with
+   `G.poly_fix`. The degree bound of the weighted summand uses `CPoly.degreeOf_mul_le`. The
+   construction needs a commutative ring with decidable equality and no nontriviality.
+   `mem_eqWeighted_language` states that a
    claim `((t, (g, c, τ)), o)` holds exactly when `c · ∑ y, eq(τ, D ∘ y) · G(D ∘ y) = t`, and
    `IsFixInvariant.eqWeighted` carries an invariant of `G` through the rounds. ArkLib's
    computable Spartan virtual polynomials (`ArkLib/ProofSystem/Spartan/Algebra/Computable.lean`,
-   degree bounds `3` and `2`) write the same weight inline. The tests
+   degree bounds `3` and `2`) write the same weight inline. They can later use
+   `CMvPolynomial.eqPolynomial` and its correspondence instead. The tests
    (`ArkLibTest/ProofSystem/Sumcheck/Relative/Combinators.lean`) run the chain over
    `(oracleSummand F 1).eqWeighted` with `D = ![0, 1]`.
    The rest of this item is intended, not existing. The random choice of `τ` stays in the
-   preceding zero-check reduction. That reduction needs the
-   Boolean domain `D = ![0, 1]`: it turns the claim that `G` vanishes on `{0, 1}^k` into the
+   preceding zero-check reduction. That reduction needs a grid that lists each of `0` and `1`
+   once, such as the Boolean domain `D = ![0, 1]`: it turns the claim that `G` vanishes on `{0, 1}^k` into the
    Sum-check claim `∑_{y} eq(τ, y) · G(y) = 0` with `c = 1`. The sum is the multilinear extension
    of `G` on the cube, evaluated at `τ`. If `G` is nonzero somewhere on the cube, a uniform `τ`
    makes the sum zero with probability at most `k / |R|`, for a finite integral domain `R`. On
@@ -606,8 +613,7 @@ intended work.
    to each matrix table. Spartan instead has the prover send `Az(r)`, `Bz(r)` and `Cz(r)`, and
    checks them with its second Sum-check.
 4. **Spartan's handoff and second Sum-check.** This item sketches how the first chain hands its
-   final claim to Spartan's second Sum-check. Like the rest of this section it is intended work,
-   not existing code. The legacy files it cites (`ArkLib/ProofSystem/Spartan/`) fix the
+   final claim to Spartan's second Sum-check. It is intended work, not existing code. The legacy files it cites (`ArkLib/ProofSystem/Spartan/`) fix the
    mathematics. Write `ℓ_m` and `ℓ_n` for the numbers of row and column variables, `M_A`, `M_B`
    and `M_C` for the multilinear extensions of the matrices, `Z` for the multilinear extension of
    the assignment built from the public input `x` and the witness, and `ρ_A`, `ρ_B`, `ρ_C` for the
@@ -667,7 +673,8 @@ intended work.
 5. **The product summand.** GKR and HyperPlonk multiply summands, and so does the `m · t` summand
    of `Structured.lean`, whose committed factor `t` also needs section 4. `Summand.mul`
    (`Summand.lean`) is the product of summands `S₁` and `S₂` with degrees `deg₁` and `deg₂` and
-   independent oracles. It has degree `deg₁ + deg₂`, the statement `S₁.Stmt k × S₂.Stmt k` and
+   independent oracles. Its degree bound is `deg₁ + deg₂` in each variable, an upper bound on the
+   degree of the product. It has the statement `S₁.Stmt k × S₂.Stmt k` and
    the bundle `(S₁.Oracle k).sum (S₂.Oracle k)`, which `fixOracle r` fixes with `OracleMap.par`.
    Its `poly_fix` is those of `S₁` and `S₂` combined by `CMvPolynomial.partialEvalFirst_mul`, and
    its degree bound is `CPoly.degreeOf_mul_le`. `mem_mul_language` states its claims. The tests

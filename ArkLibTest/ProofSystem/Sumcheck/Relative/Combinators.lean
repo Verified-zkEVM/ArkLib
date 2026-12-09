@@ -85,9 +85,9 @@ def runEq (t : F) :=
     (((Seq.provers D ⊤ 2).reduction (Seq.chain D 2).compatibility).runOutcome
       (t, ((), 1, τ)) f ())
 
-/-- The target `∑ y ∈ {0, 1}², eq(τ, y) f(y)`, computed from `eqPolynomial`. -/
+/-- The target `∑ y ∈ {0, 1}², eq(τ, y) f(y)`, computed from `CMvPolynomial.eqPolynomial`. -/
 def eqTarget : F :=
-  ∑ y : Fin 2 → Fin 2, (eqPolynomial τ).eval (D ∘ y) * f.val.eval (D ∘ y)
+  ∑ y : Fin 2 → Fin 2, (CMvPolynomial.eqPolynomial τ).eval (D ∘ y) * f.val.eval (D ∘ y)
 
 -- The target is `f(τ) = f(3, 5) = 3`, since `f` is multilinear.
 /-- info: true -/
@@ -101,7 +101,7 @@ def eqTarget : F :=
 #eval
   match (runEq eqTarget).2.2 with
   | some ((claim, ((), c, _)), final) =>
-    c == 13 && c == (eqPolynomial τ).eval ![2, 7] &&
+    c == 13 && c == (CMvPolynomial.eqPolynomial τ).eval ![2, 7] &&
       c == ∏ i, (τ i * ![2, 7] i + (1 - τ i) * (1 - ![2, 7] i)) &&
       final.val.eval Fin.elim0 == 6 && claim == 10 && claim == c * f.val.eval ![2, 7]
   | none => false

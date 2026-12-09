@@ -6,6 +6,7 @@ Authors: Quang Dao
 module
 
 public import ArkLib.ProofSystem.Sumcheck.Relative.Basic
+public import ArkLib.ToCompPoly.Multivariate.Eq
 public import CompPoly.Multivariate.Eval
 public import CompPoly.Multivariate.VarsDegrees
 
@@ -53,9 +54,10 @@ soundness with error `k * deg / |R|` over `k` rounds.
   keeps the invariant. The completeness theorems of `round` and `chain` go between these relations.
   A caller with no private prover state uses the invariant `⊤` (`IsFixInvariant.top`).
 * `Sumcheck.Relative.Summand.mul`: the product of two summands with independent oracles.
-* `Sumcheck.Relative.eqPolynomial`: the computable equality polynomial `eq(τ, ·)`.
 * `Sumcheck.Relative.Summand.eqWeighted`: a summand `G` weighted by `c · eq(τ, ·)`, the summand of
-  zero-checks and of Spartan's first Sum-check, for the Boolean domain `![0, 1]`.
+  zero-checks and of Spartan's first Sum-check, for a grid that lists each of `0` and `1` once. The
+  weight is the computable `CPoly.CMvPolynomial.eqPolynomial` of
+  `ArkLib.ToCompPoly.Multivariate.Eq`.
 
 ## Main results
 
@@ -69,9 +71,6 @@ soundness with error `k * deg / |R|` over `k` rounds.
   on the extra data and the prover state is an invariant of `S.frame P B`.
 * `Sumcheck.Relative.Summand.mem_mul_language`: a claim about `S₁.mul S₂` holds exactly when the
   product of the two summands sums to the target.
-* `Sumcheck.Relative.eval_eqPolynomial`, `Sumcheck.Relative.degreeOf_eqPolynomial_le`,
-  `Sumcheck.Relative.partialEvalFirst_eqPolynomial`: the value of `eq(τ, ·)`, its degree bound `1`
-  in each variable, and the scalar that fixing its first variable leaves.
 * `Sumcheck.Relative.Summand.mem_eqWeighted_language`: a claim `((t, (g, c, τ)), o)` about
   `G.eqWeighted` holds exactly when `c · ∑ y, eq(τ, D ∘ y) · G(D ∘ y) = t`.
 
@@ -107,8 +106,10 @@ soundness with error `k * deg / |R|` over `k` rounds.
 * **Combinators.** `S₁.mul S₂` and `G.eqWeighted` prove `poly_fix` from those of their parts, with
   CompPoly's `CMvPolynomial.partialEvalFirst_mul`, and their degree bounds with
   `CPoly.degreeOf_mul_le`. The weight of `eqWeighted` is the Boolean `eq`: the weighted sum is the
-  multilinear extension of `G` on `{0, 1}^k` only for the domain `![0, 1]`. Another domain needs
-  a weight from the Lagrange basis of its points, which is not provided here. The factors of
+  multilinear extension of `G` on `{0, 1}^k` when the grid lists each of `0` and `1` once, for
+  example `![0, 1]` or `![1, 0]`. Interpolation on other nodes needs a weight from the Lagrange
+  basis of the nodes, under the conditions of design record D14 (section 6, item 1), and is not
+  provided here. The factors of
   `mul` have independent oracles. A product whose factors share oracles, as in GKR, is not
   provided either.
 -/
@@ -357,97 +358,37 @@ section EqWeighted
 
 variable {R : Type} [CommRing R] [DecidableEq R]
 
-/-- **The equality polynomial** `eq(τ, ·)` in `k` variables, the product over `i` of the affine
-polynomials `(1 - τ i) + (2 τ i - 1) X i`. Its value at `y` is
-`∏ i, (τ i * y i + (1 - τ i) * (1 - y i))` (`eval_eqPolynomial`). On the Boolean cube it is the
-indicator of `τ` when `τ` is Boolean, and in general `∑ y ∈ {0, 1}^k, eq(τ, y) G(y)` is the
-multilinear extension of `G` on the cube, evaluated at `τ`. It has degree at most `1` in each
-variable (`degreeOf_eqPolynomial_le`), and fixing its first variable to `r` multiplies
-`eq(Fin.tail τ, ·)` by the scalar `τ 0 * r + (1 - τ 0) * (1 - r)`
-(`partialEvalFirst_eqPolynomial`). It is computable: its monomials are expanded by `#eval`. -/
-def eqPolynomial {k : ℕ} (τ : Fin k → R) : CMvPolynomial k R :=
-  ∏ i, (CMvPolynomial.C (1 - τ i) + CMvPolynomial.C (2 * τ i - 1) * CMvPolynomial.X i)
-
-/-- The value of `eq(τ, ·)` at `y` is `∏ i, (τ i * y i + (1 - τ i) * (1 - y i))`. -/
-theorem eval_eqPolynomial {k : ℕ} (τ y : Fin k → R) :
-    (eqPolynomial τ).eval y = ∏ i, (τ i * y i + (1 - τ i) * (1 - y i)) := by
-  rw [eqPolynomial, CMvPolynomial.eval_prod]
-  refine Finset.prod_congr rfl fun i _ => ?_
-  simp only [CMvPolynomial.eval_add, CMvPolynomial.eval_mul, CMvPolynomial.eval_C,
-    CMvPolynomial.eval_X]
-  ring
-
-/-- The degree of a finite product in variable `i` is at most the sum of the degrees of the
-factors. -/
-private theorem degreeOf_prod_le {k : ℕ} {ι : Type} (s : Finset ι)
-    (f : ι → CMvPolynomial k R) (i : Fin k) :
-    (∏ j ∈ s, f j).degreeOf i ≤ ∑ j ∈ s, (f j).degreeOf i := by
-  classical
-  induction s using Finset.induction_on with
-  | empty =>
-    rw [Finset.prod_empty, Finset.sum_empty, ← map_one (CMvPolynomial.CHom (n := k) (R := R))]
-    exact (degreeOf_C (1 : R) i).le
-  | insert a s ha ih =>
-    rw [Finset.prod_insert ha, Finset.sum_insert ha]
-    exact (degreeOf_mul_le i _ _).trans (Nat.add_le_add_left ih _)
-
-/-- `eq(τ, ·)` has degree at most `1` in each variable. -/
-theorem degreeOf_eqPolynomial_le [Nontrivial R] {k : ℕ} (τ : Fin k → R) (i : Fin k) :
-    (eqPolynomial τ).degreeOf i ≤ 1 := by
-  have hfactor : ∀ j, (CMvPolynomial.C (1 - τ j) + CMvPolynomial.C (2 * τ j - 1) *
-      CMvPolynomial.X j : CMvPolynomial k R).degreeOf i ≤ if i = j then 1 else 0 := fun j => by
-    refine (degreeOf_add_le i _ _).trans (max_le (by rw [degreeOf_C]; exact Nat.zero_le _) ?_)
-    refine (degreeOf_mul_le i _ _).trans ?_
-    rw [degreeOf_C, degreeOf_X, zero_add]
-  calc (eqPolynomial τ).degreeOf i
-      ≤ ∑ j, (CMvPolynomial.C (1 - τ j) + CMvPolynomial.C (2 * τ j - 1) *
-          CMvPolynomial.X j : CMvPolynomial k R).degreeOf i := degreeOf_prod_le _ _ i
-    _ ≤ ∑ j, if i = j then 1 else 0 := Finset.sum_le_sum fun j _ => hfactor j
-    _ = 1 := by simp
-
-/-- **Fixing the first variable of `eq(τ, ·)`.** Setting the first variable to `r` turns
-`eq(τ, ·)` into the scalar `τ 0 * r + (1 - τ 0) * (1 - r)` times `eq(Fin.tail τ, ·)`. -/
-theorem partialEvalFirst_eqPolynomial {k : ℕ} (r : R) (τ : Fin (k + 1) → R) :
-    CMvPolynomial.partialEvalFirst r (eqPolynomial τ) =
-      CMvPolynomial.C (τ 0 * r + (1 - τ 0) * (1 - r)) * eqPolynomial (Fin.tail τ) := by
-  rw [eqPolynomial, Fin.prod_univ_succ, ← CMvPolynomial.partialEvalFirstHom_apply,
-    _root_.map_mul, map_prod]
-  simp only [CMvPolynomial.partialEvalFirstHom_apply, CMvPolynomial.partialEvalFirst_add,
-    CMvPolynomial.partialEvalFirst_mul, CMvPolynomial.partialEvalFirst_C,
-    CMvPolynomial.partialEvalFirst_X_zero, CMvPolynomial.partialEvalFirst_X_succ]
-  congr 1
-  change CMvPolynomial.CHom _ + CMvPolynomial.CHom _ * CMvPolynomial.CHom _ =
-    CMvPolynomial.CHom _
-  rw [← _root_.map_mul, ← _root_.map_add]
-  congr 1
-  ring
-
 namespace Summand
 
-variable [Nontrivial R] {degG : ℕ}
+variable {degG : ℕ}
 
 /-- **The summand `G` weighted by `c · eq(τ, ·)`.** The statement with `k` variables left is a
 triple `(g, c, τ)` of a statement `g` of `G`, a scalar `c` and the remaining coordinates
 `τ : Fin k → R`, and the oracles are those of `G`. The summand is `c · eq(τ, ·) · G.poly g o`
-(`eqPolynomial`), with degree at most `degG + 1` in each variable. Fixing the first variable to
-`r` fixes it in `G` with `G.fixStmt r` and `G.fixOracle r`, multiplies the scalar by
-`τ 0 * r + (1 - τ 0) * (1 - r)` and drops the first coordinate of `τ`. After `k` rounds with
-challenges `r₁, …, r_k`, starting from the scalar `c`, the scalar is `c · eq(τ, (r₁, …, r_k))`.
-The verifier reads `c` and `τ` in the clear and never evaluates `eq`.
+(`CPoly.CMvPolynomial.eqPolynomial`), with degree at most `degG + 1` in each variable. Fixing the
+first variable to `r` fixes it in `G` with `G.fixStmt r` and `G.fixOracle r`, multiplies the
+scalar by `τ 0 * r + (1 - τ 0) * (1 - r)` and drops the first coordinate of `τ`. After `k` rounds
+with challenges `r₁, …, r_k`, starting from the scalar `c`, the scalar is
+`c · eq(τ, (r₁, …, r_k))`. The verifier reads `c` and `τ` in the clear. In each round it updates
+the one scalar factor `c` by the factor of `eq` at the challenge, and it never expands the weight
+polynomial.
 
-The weight is the Boolean `eq`, and the construction is meant for the domain `D = ![0, 1]`. There,
-a claim `((t, (g, c, τ)), o)` states `c · ∑ y ∈ {0, 1}^k, eq(τ, y) G(y) = t`
-(`mem_eqWeighted_language`), and a zero-check reduces the claim that `G` vanishes on the cube to
-this claim with `t = 0`, `c = 1` and a random `τ`. On another domain the weight does not have this
-meaning: with one variable, `R = 𝔽₃` and `D = ![0, 1, 2]`, the sum of `τ y + (1 - τ)(1 - y)` over
-`D` is `0` for every `τ`. Such a domain needs a weight built from the Lagrange basis of `D`, which
-design record D14 describes and this file does not provide. -/
+The weight is the Boolean `eq`, and the construction is meant for a grid `D` that lists each of
+`0` and `1` once, such as `![0, 1]` or `![1, 0]`. There, a claim `((t, (g, c, τ)), o)` states
+`c · ∑ y ∈ {0, 1}^k, eq(τ, y) G(y) = t` (`mem_eqWeighted_language`), and a zero-check reduces
+the claim that `G` vanishes on the cube to this claim with `t = 0`, `c = 1` and a random `τ`. On
+another domain the weight does not have this meaning: with one variable, `R = 𝔽₃` and
+`D = ![0, 1, 2]`, the sum of `τ y + (1 - τ)(1 - y)` over `D` is `0` for every `τ`. Interpolation
+on other nodes needs a weight built from the Lagrange basis of `D`, under the conditions of design
+record D14 (section 6, item 1): the nodes are distinct over a field, and more generally their
+pairwise differences are units. This file does not provide that weight. -/
 def eqWeighted (G : Summand R degG) : Summand R (degG + 1) where
   Stmt k := G.Stmt k × R × (Fin k → R)
   Oracle := G.Oracle
-  poly x o := ⟨CMvPolynomial.C x.2.1 * eqPolynomial x.2.2 * (G.poly x.1 o).val, fun j => by
-    have hc := degreeOf_mul_le j (CMvPolynomial.C x.2.1) (eqPolynomial x.2.2)
-    have hτ := degreeOf_eqPolynomial_le x.2.2 j
+  poly x o := ⟨CMvPolynomial.C x.2.1 * CMvPolynomial.eqPolynomial x.2.2 * (G.poly x.1 o).val,
+    fun j => by
+    have hc := degreeOf_mul_le j (CMvPolynomial.C x.2.1) (CMvPolynomial.eqPolynomial x.2.2)
+    have hτ := CMvPolynomial.degreeOf_eqPolynomial_le x.2.2 j
     have hG := (G.poly x.1 o).property j
     rw [degreeOf_C, zero_add] at hc
     exact (degreeOf_mul_le j _ _).trans (by omega)⟩
@@ -456,11 +397,12 @@ def eqWeighted (G : Summand R degG) : Summand R (degG + 1) where
   fixOracle := G.fixOracle
   poly_fix r x o := by
     change CMvPolynomial.C (x.2.1 * (x.2.2 0 * r + (1 - x.2.2 0) * (1 - r))) *
-        eqPolynomial (Fin.tail x.2.2) * (G.poly (G.fixStmt r x.1) ((G.fixOracle r).f o)).val =
+        CMvPolynomial.eqPolynomial (Fin.tail x.2.2) *
+          (G.poly (G.fixStmt r x.1) ((G.fixOracle r).f o)).val =
       CMvPolynomial.partialEvalFirst r
-        (CMvPolynomial.C x.2.1 * eqPolynomial x.2.2 * (G.poly x.1 o).val)
+        (CMvPolynomial.C x.2.1 * CMvPolynomial.eqPolynomial x.2.2 * (G.poly x.1 o).val)
     rw [CMvPolynomial.partialEvalFirst_mul, CMvPolynomial.partialEvalFirst_mul,
-      CMvPolynomial.partialEvalFirst_C, partialEvalFirst_eqPolynomial, G.poly_fix,
+      CMvPolynomial.partialEvalFirst_C, CMvPolynomial.partialEvalFirst_eqPolynomial, G.poly_fix,
       show ∀ a b : R, (CMvPolynomial.C (a * b) : CMvPolynomial _ R) =
         CMvPolynomial.C a * CMvPolynomial.C b from _root_.map_mul CMvPolynomial.CHom]
     ring
@@ -480,9 +422,9 @@ variable {d : ℕ} (D : Fin d → R)
 
 /-- **The claims about `G.eqWeighted`.** A claim `((t, (g, c, τ)), o)` holds exactly when
 `c · ∑ y, eq(τ, D ∘ y) · G(D ∘ y) = t`, with `eq(τ, z) = ∏ i, (τ i z i + (1 - τ i)(1 - z i))`
-and `G = G.poly g o`. On the Boolean domain `D = ![0, 1]` the point `D ∘ y` runs over the cube
-`{0, 1}^k`, and the claim states that `c` times the multilinear extension of `G` on the cube,
-evaluated at `τ`, is `t`. -/
+and `G = G.poly g o`. When `D` lists each of `0` and `1` once, as `![0, 1]` does, the point
+`D ∘ y` runs over the cube `{0, 1}^k` once, and the claim states that `c` times the multilinear
+extension of `G` on the cube, evaluated at `τ`, is `t`. -/
 theorem mem_eqWeighted_language {k : ℕ} (t : R) (g : G.Stmt k) (c : R) (τ : Fin k → R)
     (o : (G.Oracle k).Data) :
     ((t, (g, c, τ)), o) ∈ G.eqWeighted.language D k ↔
@@ -490,7 +432,8 @@ theorem mem_eqWeighted_language {k : ℕ} (t : R) (g : G.Stmt k) (c : R) (τ : F
         (∏ i, (τ i * D (y i) + (1 - τ i) * (1 - D (y i)))) * (G.poly g o).val.eval (D ∘ y) =
           t :=
   (G.eqWeighted.mem_language D t (g, c, τ) o).trans <| by
-    simp only [eqWeighted, CMvPolynomial.eval_mul, CMvPolynomial.eval_C, eval_eqPolynomial,
+    simp only [eqWeighted, CMvPolynomial.eval_mul, CMvPolynomial.eval_C,
+      CMvPolynomial.eval_eqPolynomial,
       Function.comp_apply, Finset.mul_sum, mul_assoc]
 
 /-- **Invariants of a weighted summand.** If fixing a variable keeps the invariant `inv` of `G`,
