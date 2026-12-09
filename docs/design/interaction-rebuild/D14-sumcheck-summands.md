@@ -7,7 +7,7 @@ chain over a summand, and their security theorems). The prover state and the fra
 chain append of #1736. The `eq`-weighted and product summands of section 6, items 1 and 5
 (`Summand.eqWeighted`, `Summand.mul`), are on the branch `feat/summand-combinators` (#1742), which
 builds on `feat/summand-frame` (#1738). The zero-check reduction of section 6, item 1
-(`Summand.zeroCheckChain`), is on the branch `feat/zero-check`, which builds on
+(`Summand.zeroCheckChain`), is on the branch `feat/zero-check` (#1743), which builds on
 `feat/summand-combinators`.
 **Scope:** Replaces `ArkLib/ProofSystem/Sumcheck/Relative.lean` (#1719, [D13](D13-choreo.md)
 section 6) with the folder `ArkLib/ProofSystem/Sumcheck/Relative/`:
