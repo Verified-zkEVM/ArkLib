@@ -14,12 +14,27 @@ public import ArkLib.ProofSystem.Fri.Choreo.Chain
 This file proves that FRI (`Fri.Choreo.chain`) is perfectly complete on codewords: if the input
 word is the evaluation on `ω` of a polynomial of degree less than `2 ^ (∑ j, s j) * d`, and the
 folds fit in the domain (`∑ j, s j ≤ n`), then the honest provers make the verifier accept with
-probability one. This is the statement of the legacy `Fri.Spec.perfect_completeness`, proved for
-the `Choreo` scripts of `Fri.Choreo.Rounds` without any legacy code. The legacy theorem assumes
-`2 ^ (∑ j, s j) * d ≤ 2 ^ n`, which implies `∑ j, s j ≤ n`.
+probability one, and the output satisfies `finalRel`. The proof uses no legacy code.
 
-Each stage is proved complete on its own, with `Choreo.oracleReduction_completeness_of_jointRun`,
-and `StageChain.Provers.completeness` composes the stages.
+`chain_completeness` is the codeword completeness counterpart of the legacy
+`Fri.Spec.perfect_completeness`, not the same statement. The two compare after restricting each
+word to its scheduled domain and moving the final polynomial from the legacy oracle slot to the
+public statement. They differ as follows:
+
+* **Output relation.** The legacy theorem relates the terminal evaluations at radius zero. Here
+  `finalRel` relates the whole word history to a chain of folded polynomials, and it states that
+  the prover's final witness is the public final polynomial.
+* **Words off their domains.** The output oracle answers every point of `F`, and `finalRel` states
+  that each later word equals its polynomial on all of `F`. Two histories that agree on every
+  scheduled domain can differ in their exported answers and in membership in `finalRel`.
+* **Experiment.** The theorem holds for every stateless challenge implementation
+  (`.ofStateless challenges`), not only the uniform draws stored in the chain.
+* **Domain size.** The theorem assumes `∑ j, s j ≤ n`. The legacy theorem assumes
+  `2 ^ (∑ j, s j) * d ≤ 2 ^ n`, which implies it.
+
+Each stage is proved complete on its own, with `Choreo.oracleReduction_completeness_of_jointRun`.
+`provers_complete` composes the stages, and `StageChain.Provers.completeness` turns that into the
+completeness of the chain reduction.
 
 ## Main definitions
 
@@ -29,7 +44,7 @@ and `StageChain.Provers.completeness` composes the stages.
   says that the input word is a codeword (`mem_foldRel_zero`).
 * `Fri.Choreo.finalRel`: the relation after the final fold, which also fixes the final polynomial
   and bounds its degree by `d`.
-* `Fri.Choreo.provers`: the honest provers of the chain, each with completeness error `0`.
+* `Fri.Choreo.provers`: the honest provers of the chain.
 
 ## Main results
 
@@ -37,6 +52,7 @@ and `StageChain.Provers.completeness` composes the stages.
 * `Fri.Choreo.finalFold_completeness`: the final fold takes `foldRel k` to `finalRel`.
 * `Fri.Choreo.foldConsistent_eq_true`: honest words pass every fold check.
 * `Fri.Choreo.queryRound_completeness`: the query round keeps `finalRel`.
+* `Fri.Choreo.provers_complete`: the honest provers are complete with error `0`.
 * `Fri.Choreo.chain_completeness`: the chain is perfectly complete from `foldRel 0` to
   `finalRel`.
 -/
@@ -49,7 +65,8 @@ open Interactive Interactive.Choreo Interaction Domain CompPoly OracleComp
 open CompPoly.CPolynomial.FoldingPolynomial (cpolyFold cpolyFold_natDegree_le)
 
 variable {F : Type} [Field F] [DecidableEq F]
-variable {n k : ℕ} (ω : SmoothCosetFftDomain n F) (s : Fin (k + 1) → ℕ+) (d : ℕ+)
+variable {n k : ℕ} (ω : SmoothCosetFftDomain n F) (s : Fin (k + 1) → ℕ+)
+  (hs : ∑ j, (s j : ℕ) ≤ n) (d : ℕ+)
 
 /-- `FoldsWith s h α Q`: each polynomial of `Q` after the first is the fold of the one before it
 with the challenge of its round, `Q (j + 1) = fold s j (Q j) (α j)`. -/
@@ -185,18 +202,17 @@ theorem finalFold_completeness
 domain, then the check of every query `z` at every level `i` passes. The values that the check
 reads are the values of `Q i` on the fiber of `z`, and the folded value is the value of `Q (i + 1)`
 at the next point. `roundConsistencyCheck_eq_true_of_pow_eq` therefore applies. -/
-theorem foldConsistent_eq_true (hs : ∑ j, (s j : ℕ) ≤ n) {α : Fin (k + 1) → F}
+theorem foldConsistent_eq_true {α : Fin (k + 1) → F}
     {w : Fin (k + 1) → F → F} {Q : Fin (k + 2) → CPolynomial F} (hQ : FoldsWith s le_rfl α Q)
     (hw0 : ∀ z, w 0 (ω z) = (Q 0).eval (ω z))
     (hw : ∀ j : Fin k, w j.succ = fun y => (Q j.succ.castSucc).eval y)
     (z : Fin (2 ^ n)) (i : Fin (k + 1)) :
-    foldConsistent ω s w α (Q (Fin.last (k + 1))) z i = true := by
-  have hi : foldingPrefix s i.succ ≤ n := (foldingPrefix_le s _).trans hs
+    foldConsistent ω s hs w α (Q (Fin.last (k + 1))) z i = true := by
   have hval (t : Fin (2 ^ (s i : ℕ))) :
-      w i (fiberPoint ω s z i t) = (Q i.castSucc).eval (fiberPoint ω s z i t) := by
+      w i (fiberPoint ω s hs z i t) = (Q i.castSucc).eval (fiberPoint ω s hs z i t) := by
     cases i using Fin.cases with
     | zero =>
-      obtain ⟨v, hv⟩ : ∃ v, fiberPoint ω s z 0 t = ω v ^ 2 ^ foldingPrefix s (Fin.castSucc 0) :=
+      obtain ⟨v, hv⟩ : ∃ v, fiberPoint ω s hs z 0 t = ω v ^ 2 ^ foldingPrefix s (Fin.castSucc 0) :=
         ⟨_, subdomain_apply_eq_pow ω _ _⟩
       rw [Fin.castSucc_zero, foldingPrefix_zero, pow_zero, pow_one] at hv
       rw [hv, Fin.castSucc_zero]
@@ -210,20 +226,20 @@ theorem foldConsistent_eq_true (hs : ∑ j, (s j : ℕ) ≤ n) {α : Fin (k + 1)
     · obtain rfl : i = Fin.last k := Fin.ext (by have := i.isLt; simp only [Fin.val_last]; omega)
       rw [Fin.succ_last]
   have hcheck := RoundConsistency.roundConsistencyCheck_eq_true_of_pow_eq
-    ⟨fiberPoint ω s z i, fiberPoint_injective ω s i hi z⟩ (Q i.castSucc) (fiberPoint ω s z i 0)
-    (α i) fun t => by
+    ⟨fiberPoint ω s hs z i, fiberPoint_injective ω s hs z i⟩ (Q i.castSucc)
+    (fiberPoint ω s hs z i 0) (α i) fun t => by
       simp only [Function.Embedding.coeFn_mk]
-      rw [fiberPoint_pow ω s i hi, fiberPoint_pow ω s i hi]
-  rw [fiberPoint_pow ω s i hi] at hcheck
+      rw [fiberPoint_pow, fiberPoint_pow]
+  rw [fiberPoint_pow] at hcheck
   rw [foldConsistent, hnext, hQ i]
   simp only [hval]
   exact hcheck
 
 /-- **Perfect completeness of the query round**: if the folds fit in the domain, the honest
 words pass every fold check, and the relation `finalRel` holds after the round as before. -/
-theorem queryRound_completeness (hs : ∑ j, (s j : ℕ) ≤ n) (l : ℕ)
+theorem queryRound_completeness (l : ℕ)
     (challenges : QueryImpl (challengeSpec oracleRoles (queryProtocol n l)) ProbComp) :
-    (Choreo.oracleReduction (queryRound ω s l)).completeness (.ofStateless challenges)
+    (Choreo.oracleReduction (queryRound ω s hs l)).completeness (.ofStateless challenges)
       (finalRel ω s d) (finalRel ω s d) 0 := by
   refine Choreo.oracleReduction_completeness_of_jointRun _ _ _ ?_ _
   rintro ⟨⟨α, q⟩, w⟩ p hrel obs hobs
@@ -249,40 +265,44 @@ section Chain
 variable [SampleableType F] (l : ℕ)
 
 /-- **The honest provers of `chain`**: the prover of each fold round, of the final fold and of the
-query round, each with completeness error `0`. The chain prover is `(provers ω s d l).prover`. -/
+query round. The chain prover is `(provers ω s hs d l).prover`. -/
 def provers :
-    StageChain.Provers (finalRel ω s d) (chain ω s d l).chain (CPolynomial F) (foldRel ω s d 0) :=
+    StageChain.Provers (finalRel ω s d) (chain ω s hs d l).chain (CPolynomial F)
+      (foldRel ω s d 0) :=
   StageChain.Provers.iterate (final := finalRel ω s d) k (S := fun i => Fin i → F)
     (B := fun i => (historySlot F i).bundle)
     (W := fun _ => CPolynomial F) (R := foldRel ω s d) (foldSegment s)
     (fun i _ Pt => by
-      exact .cons (foldRel ω s d i.castSucc) (Choreo.oracleProver (foldRound s i)) 0 fun _ => Pt)
-    (tail ω s d l)
-    (.cons (foldRel ω s d (Fin.last k)) (Choreo.oracleProver (finalFold s d)) 0 fun _ =>
-      .cons (finalRel ω s d) (Choreo.oracleProver (queryRound ω s l)) 0 fun _ => .nil)
+      exact .cons (foldRel ω s d i.castSucc) (Choreo.oracleProver (foldRound s i)) fun _ => Pt)
+    (tail ω s hs d l)
+    (.cons (foldRel ω s d (Fin.last k)) (Choreo.oracleProver (finalFold s d)) fun _ =>
+      .cons (finalRel ω s d) (Choreo.oracleProver (queryRound ω s hs l)) fun _ => .nil)
+
+/-- **The honest provers of `chain` are complete with error `0`.** The fold rounds are complete by
+`foldRound_completeness`, the final fold by `finalFold_completeness` and the query round by
+`queryRound_completeness`, each for every stateless challenge implementation.
+`StageChain.Provers.iterate_induction` composes the stages. A protocol that appends `chain` to
+other stages with `StageChain.Provers.append` passes this to `StageChain.Provers.complete_append`.
+-/
+theorem provers_complete : (provers ω s hs d l).Complete 0 :=
+  StageChain.Provers.iterate_induction k _ _ (fun _ _ Pt => Pt.Complete 0)
+    (fun i _ _ hPt => (StageChain.Provers.complete_cons _ _ _
+      (foldRound_completeness ω s d i) fun _ => hPt).mono (add_zero 0).le) _ _
+    ((StageChain.Provers.complete_cons _ _ _ (finalFold_completeness ω s d) fun _ =>
+      (StageChain.Provers.complete_cons (ε' := 0) _ _ _ (queryRound_completeness ω s hs d l)
+        fun _ => by exact trivial).mono (add_zero 0).le).mono (add_zero 0).le)
 
 /-- **Perfect completeness of FRI**, for every stateless challenge implementation: from a
 codeword (`foldRel ω s d 0`, see `mem_foldRel_zero`), the honest provers make the chain verifier
-accept, and the final relation `finalRel` holds. The fold rounds are complete by
-`foldRound_completeness`, the tail by `finalFold_completeness` and `queryRound_completeness`, and
-`StageChain.Provers.completeness` composes them. The theorem needs `SampleableType F` only because
-`chain` stores the uniform samplers; the experiment draws challenges from `challenges`. -/
-theorem chain_completeness (hs : ∑ j, (s j : ℕ) ≤ n)
-    (challenges : QueryImpl (challengeSpec oracleRoles (chain ω s d l).chain.protocol) ProbComp) :
-    ((provers ω s d l).reduction (chain ω s d l).compatibility).completeness
-      (.ofStateless challenges) (foldRel ω s d 0) (finalRel ω s d) 0 := by
-  have hcomplete : (provers ω s d l).Complete :=
-    StageChain.Provers.iterate_induction k _ _ (fun _ _ Pt => Pt.Complete)
-      (fun i _ _ hPt => StageChain.Provers.complete_cons _ _ _ _
-        (foldRound_completeness ω s d i) fun _ => hPt) _ _
-      (StageChain.Provers.complete_cons _ _ _ _ (finalFold_completeness ω s d) fun _ =>
-        StageChain.Provers.complete_cons _ _ _ _ (queryRound_completeness ω s d hs l) fun _ =>
-          trivial)
-  have herror : (provers ω s d l).error = 0 :=
-    StageChain.Provers.iterate_induction k _ _ (fun _ _ Pt => Pt.error = 0)
-      (fun _ _ _ hPt => (StageChain.Provers.error_cons _ _ _ _).trans (by simp [hPt])) _ _
-      (by simp [StageChain.Provers.error])
-  exact herror ▸ (provers ω s d l).completeness _ hcomplete challenges
+accept, and the final relation `finalRel` holds. This is `provers_complete` composed by
+`StageChain.Provers.completeness`. The theorem needs `SampleableType F` only because `chain`
+stores the uniform samplers; the experiment draws challenges from `challenges`. -/
+theorem chain_completeness
+    (challenges : QueryImpl (challengeSpec oracleRoles (chain ω s hs d l).chain.protocol)
+      ProbComp) :
+    ((provers ω s hs d l).reduction (chain ω s hs d l).compatibility).completeness
+      (.ofStateless challenges) (foldRel ω s d 0) (finalRel ω s d) 0 :=
+  (provers ω s hs d l).completeness _ (provers_complete ω s hs d l) challenges
 
 end Chain
 

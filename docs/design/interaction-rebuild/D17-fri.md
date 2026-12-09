@@ -6,11 +6,13 @@
 and its completeness, in the folder `ArkLib/ProofSystem/Fri/Choreo/`:
 
 - `Rounds.lean`: the committed words, the query program and the three scripts.
-- `Chain.lean`: the uniform challenge samplers and the chain.
+- `Chain.lean`: the acceptance certificate of the query round, the uniform challenge samplers and
+  the chain.
 - `Completeness.lean`: completeness of each stage and of the chain.
 
 The executable test is `ArkLibTest/ProofSystem/Fri/Choreo.lean`. Section 7 describes the
-security plan, which is intended, not existing.
+soundness plan, which is intended, not existing. It builds on the bad-event API of
+[D16](D16-security-alongside-scripts.md).
 
 ## 1. Goal
 
@@ -18,8 +20,15 @@ FRI should read in ArkLib as it reads in a paper, and its security should be pro
 interaction layer from framework-free mathematics. No module in `ArkLib/ProofSystem/Fri/Choreo/`
 imports the legacy layer (`ArkLib.OracleReduction`, `ArkLib.Interactive.Legacy`,
 `ArkLib.ProofSystem.Fri.Spec`, `ArkLib.ProofSystem.BatchedFri` or another legacy protocol
-specification), and no result transfers from it. The lane check `no_legacy_imports.py` enforces
-the import rule.
+specification), and no result transfers from it. The import rule is checked by
+`no_legacy_imports.py`, an external lane check of the development workflow. It is not a script
+in this repository and does not run in CI.
+
+The paper is BBHR18 (`BBHR18FRI` in `blueprint/src/references.bib`, ICALP 2018). Its formal
+presentation uses additive subspaces of binary fields and describes the multiplicative variant,
+which ArkLib follows: a smooth multiplicative coset, where a fold squares points. Its introductory
+protocol ends with a constant. As the legacy specification does, the scripts end with a polynomial
+of degree less than `d` sent in the clear, and `d = 1` recovers the constant.
 
 ## 2. Parameters
 
@@ -29,14 +38,27 @@ The parameters follow the legacy specification `Fri.Spec`:
 |---|---|
 | `ω : SmoothCosetFftDomain n F` | the initial evaluation domain, a coset of size `2 ^ n` |
 | `s : Fin (k + 1) → ℕ+` | folding exponents: round `i` folds by the factor `2 ^ s i` |
+| `hs : ∑ j, s j ≤ n` | the folds fit in the domain |
 | `d : ℕ+` | the degree bound of the final polynomial |
 | `l : ℕ` | the number of queries |
 
 There are `k` fold rounds that commit an oracle and one final fold that sends a polynomial in the
 clear, `k + 1` folds in total. The prover starts from a polynomial of degree less than
-`2 ^ (∑ j, s j) * d` (`Fri.foldingDegree s d 0`). Completeness assumes that the folds fit in the
-domain, `∑ j, s j ≤ n`. The legacy theorem assumes `2 ^ (∑ j, s j) * d ≤ 2 ^ n`, which implies
-it.
+`2 ^ (∑ j, s j) * d` (`Fri.foldingDegree s d 0`).
+
+**The schedule precondition.** `queryRound ω s hs l` and `chain ω s hs d l` take the proof
+`hs : ∑ j, s j ≤ n` as an argument. Neither can be built for a schedule that does not fit, and
+the proof is erased at runtime. Both stay computable. The proof enters the query program
+through `fiberIndex`, whose indices need `s i ≤ n - foldingPrefix s i` to stay below the size of
+the domain of word `i` (`le_sub_foldingPrefix`). Without it the points that a query reads would
+repeat. For example, on an eight-point domain with one fold of exponent `4`, the sixteen points
+of a fiber are only eight distinct points. The interpolation nodes then repeat, the Lagrange
+bases vanish, and the verifier accepts the constant word `1` against the final polynomial `0` at
+every position. The legacy query verifier takes the same hypothesis (`k_le_n` in
+`Fri.Spec.QueryRound.queryVerifier`). The fold rounds and the final fold do not need it.
+
+Completeness uses `hs` and nothing more about the domain. The legacy theorem assumes
+`2 ^ (∑ j, s j) * d ≤ 2 ^ n`, which implies it.
 
 ## 3. The scripts
 
@@ -58,35 +80,41 @@ protocol
   verifier checks "degree" : q.natDegree < d
   output (Fin.snoc α β, q), oracles f, witness q
 
--- The query round (queryRound ω s l)
+-- The query round (queryRound ω s hs l)
 protocol
   input (α, q), oracles f
   verifier sends challenge zs : Fin l → Fin (2 ^ n)
-  verifier runs _ := checkQueries ω s f α q zs
+  verifier runs _ := checkQueries ω s hs f α q zs
   output (α, q), oracles f
 ```
 
 The statement is the list of challenges so far, `α : Fin i → F`. The final fold adds the final
 polynomial `q`. The witness is the prover's current polynomial. `fold s j p β` is
-`cpolyFold p (2 ^ s j) β`. Its value at `y` is the interpolant of `p` on the points whose
-`2 ^ s j`-th power is `y`, evaluated at `β`.
+`cpolyFold p (2 ^ s j) β`. Its degree is at most the degree of `p` divided by `2 ^ s j`, rounded
+down (`cpolyFold_natDegree_le`); leading terms can cancel at `β`. If `y` has `2 ^ s j` distinct
+`2 ^ s j`-th roots in `F`, the value of `fold s j p β` at `y` is the interpolant of `p` on these
+roots, evaluated at `β`. The points of a query fiber are such roots when `hs` holds
+(`fiberPoint_injective`, `fiberPoint_pow`).
 
 ### 3.2 The query program
 
-`checkQueries ω s f α q zs` is a `VerifierComp` program. For each query position `z` in `zs` and
-each level `i ≤ k`, `checkFold` does the following:
+`checkQueries ω s hs f α q zs` is a `VerifierComp` program. For each query position `z` in `zs`
+and each level `i ≤ k`, `checkFold` does the following:
 
-1. It reads word `i` at the `2 ^ s i` points `fiberPoint ω s z i t` of the domain of word `i`,
-   `ω.subdomain (foldingPrefix s i)`. These are the points whose `2 ^ s i`-th power is
+1. It reads word `i` at the `2 ^ s i` distinct points `fiberPoint ω s hs z i t` of the domain of
+   word `i`, `ω.subdomain (foldingPrefix s i)`. These are the points whose `2 ^ s i`-th power is
    `foldPoint ω s z i = ω z ^ 2 ^ foldingPrefix s (i + 1)` (`fiberPoint_pow`). Their indices are
-   `fiberIndex (s i) u t`, where `u` is the index of `z` in that domain.
+   `fiberIndex hr u t`, where `u` is the index of `z` in that domain and `hr` is
+   `le_sub_foldingPrefix s hs i`.
 2. It reads the next value at `foldPoint ω s z i`: word `i + 1` if `i < k`, and the final
    polynomial `q` if `i = k` (`nextValue`).
 3. It checks `RoundConsistency.roundConsistencyCheck (α i) points next`: the interpolant of the
    values read in step 1, evaluated at `α i`, equals the next value.
 
 `eval_queryRound` states the result: one check named `"fold"` per query and level, in order,
-each equal to `foldConsistent ω s w α q (zs m) i`.
+each equal to `foldConsistent ω s hs w α q (zs m) i`. On acceptance the decision makes
+`l * (∑ i, 2 ^ s i + k)` reads. Like the legacy verifier, it rereads the point that two adjacent
+levels share; BBHR18 reads it once.
 
 ## 4. Decisions
 
@@ -103,8 +131,14 @@ type that depends on `foldingPrefix s j`, which needs casts whenever an index is
 `F → F` there are none: the history is a plain `Fin.snoc`, and the relations and proofs in
 `Completeness.lean` use `Fin.snoc_castSucc` and `Fin.snoc_last` only. The soundness mathematics
 fits this form. `Fri.exists_polynomial_agree_on_schedule` takes `w : Fin (k + 2) → F → F`, and a
-word on its own domain is `fun z => w j (ω.subdomain (foldingPrefix s j) z)`. The verifier queries
-word `j` only at points of its domain, so values off the domain never matter.
+word on its own domain is `fun z => w j (ω.subdomain (foldingPrefix s j) z)`.
+
+The choice exposes more than the legacy interface. The verifier's decision and the distance
+events of section 7 read word `j` only on its domain. The exported history, however, answers a
+query at every point of `F`, and the relations `foldRel` and `finalRel` state that each later
+word equals the evaluation map of its polynomial on all of `F`. Two histories that agree at every
+legacy location can therefore differ in their exported answers and in membership in these
+relations. Section 5 lists what this changes in the comparison with legacy FRI.
 
 ### 4.2 Query positions in the initial domain
 
@@ -112,8 +146,8 @@ The verifier samples each query as a position `z : Fin (2 ^ n)` of the initial d
 legacy specification does. The points read at level `i` are domain points at the indices
 `fiberIndex`, which is the form `RoundConsistency.roundConsistencyCheck_eq_foldValue` uses for
 soundness. All `l` positions come in one challenge, `Fin l → Fin (2 ^ n)`, drawn by `queryDraw` as
-`$ᵗ (Fin l → Fin (2 ^ n))`. The bad event of the query round is then one event of one challenge
-(section 7).
+`$ᵗ (Fin l → Fin (2 ^ n))`, a vector of independent uniform positions. The bad event of the query
+round is then one event of one challenge (section 7).
 
 ### 4.3 The `verifier runs` line
 
@@ -126,55 +160,96 @@ definition (`checkQueries`).
 
 ### 4.4 Composition
 
-`chain ω s d l` is `StageChain.Composed.iterate k (foldSegment s) (tail ω s d l)`. Segment `i`
-is the fold round `i` as one `cons` stage, and `tail` is two `cons` stages, the final fold and
+`chain ω s hs d l` is `StageChain.Composed.iterate k (foldSegment s) (tail ω s hs d l)`. Segment
+`i` is the fold round `i` as one `cons` stage, and `tail` is two `cons` stages, the final fold and
 the query round. The statement and oracle types are indexed by the boundary `i : Fin (k + 1)`
 (`Fin i → F` and `historySlot F i`), which is the form `Composed.iterate` takes. FRI needs no
 `Composed.append`. The honest provers are `StageChain.Provers.iterate` over the same segments
 (`provers`).
 
+**Output oracles.** `StageChain.Composed.cons` gives every boundary an output map that first
+recomputes the accepted statement of the stage before it, with the query program `outQ` of the
+stage's acceptance certificate, and then answers the query with the output map of the rest. Each
+query to the exported history runs these programs. The fold rounds and the final fold use
+`Choreo.oracleAccepts`, whose program is the stage's decision with the checks skipped. Their
+decisions make no oracle queries, and neither do these programs. For the query round,
+`Choreo.oracleAccepts` would rerun `checkQueries`, with its reads at every query position, on
+every query to the exported history. The query round instead uses `queryAccepts`, built with
+`OracleVerifier.Accepts.ofStatement` from the fact that the query round accepts its input
+statement (`oracleAccepts_out_queryRound`). Its program is `pure stmt` and makes no query.
+A query to an exported word therefore makes exactly one read: `appendWord` sends it to the old
+history or to the new word, and the final fold and the query round forward their oracles.
+
+The test pins this down with a read-count canary. On the fixture with two binary folds and one
+query, the composed decision makes five reads, and one query to either exported word makes one
+read. With `Choreo.oracleAccepts` for the query round, the same query makes six reads.
+
 ### 4.5 Computability
 
-The scripts, the samplers, the chain and the provers are computable. The test defines the chain
-verifier and the chain prover over `ZMod 17` without `noncomputable` and runs every stage under
-`#eval`. `StageChain.Provers.cons` stores a completeness error `ε : ℝ≥0∞` beside each prover. FRI
-passes `0`, which is computable. Moving that error out of `Provers` into the completeness
-theorems is a change to `ChainCompleteness.lean`, outside this PR.
+The scripts, the samplers, the certificate `queryAccepts`, the chain and the provers are
+computable. Since #1736, `StageChain.Provers` stores no completeness errors: `provers_complete`
+states the error. The test runs every stage and the whole composed reduction under `#eval`.
 
 ## 5. Completeness
 
-`Completeness.lean` proves perfect completeness on codewords, the statement of the legacy
-`Fri.Spec.perfect_completeness`.
+`Completeness.lean` proves perfect completeness on codewords.
 
 | Theorem | Statement |
 |---|---|
 | `foldRound_completeness` | fold round `i` takes `foldRel ω s d i` to `foldRel ω s d (i + 1)` with error `0` |
 | `finalFold_completeness` | the final fold takes `foldRel ω s d k` to `finalRel ω s d` with error `0` |
-| `queryRound_completeness` | if `∑ j, s j ≤ n`, the query round keeps `finalRel ω s d` with error `0` |
-| `chain_completeness` | if `∑ j, s j ≤ n`, the chain takes `foldRel ω s d 0` to `finalRel ω s d` with error `0` |
+| `queryRound_completeness` | the query round keeps `finalRel ω s d` with error `0` |
+| `provers_complete` | the honest provers `provers ω s hs d l` are complete with error `0` |
+| `chain_completeness` | the chain takes `foldRel ω s d 0` to `finalRel ω s d` with error `0` |
 
 Each holds for every stateless challenge implementation. `foldRel ω s d i` says that there are
 polynomials `Q 0, …, Q i` that fold into each other with the challenges, the input word agrees
 with `Q 0` on `ω`, every later word is the evaluation map of its polynomial, the prover holds
 `Q i`, and `Q i` has degree less than `foldingDegree s d i`. At `i = 0` this is the codeword
 condition (`mem_foldRel_zero`): the input word is the evaluation of `p` on `ω` and `p` has degree
-less than `2 ^ (∑ j, s j) * d`. `finalRel` also fixes the final polynomial and bounds its degree
-by `d`.
+less than `2 ^ (∑ j, s j) * d`. `finalRel` also fixes the final polynomial, bounds its degree by
+`d`, and states that the prover's final witness is that polynomial.
 
 The query round is the only stage with real work. `foldConsistent_eq_true` shows that honest
 words pass every check: the values read at level `i` are values of `Q i` on a fiber, the next
 value is `Q (i + 1)` at the fiber's image, and `roundConsistencyCheck_eq_true_of_pow_eq` applies
-with `fiberPoint_injective` and `fiberPoint_pow`.
+with `fiberPoint_injective` and `fiberPoint_pow`. `provers_complete` composes the stages with
+`StageChain.Provers.iterate_induction` and `complete_cons`, as `Sumcheck.Relative.Summand`
+does, and `chain_completeness` is `StageChain.Provers.completeness` applied to it.
+
+**Relation to the legacy theorem.** `chain_completeness` is the codeword completeness
+counterpart of the legacy `Fri.Spec.perfect_completeness`, not the same statement. The two
+compare after restricting each word to its scheduled domain and moving the final polynomial from
+the legacy oracle slot to the public statement. They differ in four ways:
+
+1. **Output relation.** The legacy conclusion relates the terminal evaluations at radius zero.
+   `finalRel` relates the whole word history to a chain of folded polynomials and identifies the
+   prover's final witness with the public final polynomial.
+2. **Words off their domains.** `finalRel` constrains each later word on all of `F`, and the
+   exported history answers there (section 4.1).
+3. **Experiment.** The theorem quantifies over every stateless challenge implementation
+   `QueryImpl … ProbComp`, which may be biased or deterministic. The chain stores uniform draws,
+   which section 7 uses.
+4. **Domain size.** The theorem assumes `∑ j, s j ≤ n`, weaker than the legacy
+   `2 ^ (∑ j, s j) * d ≤ 2 ^ n`.
+
+No theorem relates the two presentations in either direction. The roadmap
+(`docs/design/05-roadmap.md`) requires a two-way correspondence before legacy FRI is deleted.
 
 ## 6. Reused mathematics
 
 This PR moves two framework-free files out of `Fri/Spec/`, next to `Fri/FoldingSoundness.lean`.
-Declaration names and statements are unchanged, and the legacy files import the moved modules.
+Both the module paths and the namespaces change. The statements and the short names do not.
 
-| File | Content |
-|---|---|
-| `ArkLib/ProofSystem/Fri/Agreement.lean` | `foldingPrefix`, `foldingDegree` and their lemmas, and `exists_polynomial_agree_on_schedule` |
-| `ArkLib/ProofSystem/Fri/QueryCompleteness.lean` | `cleanFirstQueries`, `completenessError` and the counting lemmas for clean first blocks |
+| Old module and namespace | New module and namespace | Content |
+|---|---|---|
+| `ArkLib.ProofSystem.Fri.Spec.Agreement`, `Fri.Spec` | `ArkLib.ProofSystem.Fri.Agreement`, `Fri` | `foldingPrefix`, `foldingDegree` and their lemmas, and `exists_polynomial_agree_on_schedule` |
+| `ArkLib.ProofSystem.Fri.Spec.QueryCompleteness`, `Fri.Spec` | `ArkLib.ProofSystem.Fri.QueryCompleteness`, `Fri` | `cleanFirstQueries`, `completenessError` and the counting lemmas for clean first blocks |
+
+For example, `Fri.Spec.foldingPrefix` is now `Fri.foldingPrefix`. The moved `Agreement` imports
+`ArkLib.ToMathlib.Finset.Basic` instead of the legacy `ArkLib.ProofSystem.Fri.Spec.SingleRound`.
+The legacy files `Fri/Spec/Execution.lean` and `Fri/Spec/LocalCompleteness.lean` import the new
+modules. Inside `namespace Fri.Spec` the short names still resolve.
 
 The scripts and proofs also use these existing modules:
 
@@ -185,25 +260,80 @@ The scripts and proofs also use these existing modules:
 - `ArkLib/Data/Domain/CosetFftDomain/`: `subdomain`, `sqFoldMapGen`,
   `pow_eq_subdomain_sqFoldMapGen` and `injective`.
 
-## 7. Security plan (intended, not existing)
+## 7. Soundness plan (intended, not existing)
 
-None of this section exists yet. The soundness PR follows it.
+None of the FRI declarations in this section exist yet. The generic bad-event API of
+[D16](D16-security-alongside-scripts.md) exists on main (#1735):
 
-1. **RBR soundness from bad events.** Each challenge gets a bad event, and D16's bad-event theorem
-   turns the bounds into round-by-round soundness of the chain. Fold `i` costs `foldingError i`:
-   its bad event is that folding a word far from the code with the challenge gives a word close
-   to the folded code, which `Fri/FoldingSoundness.lean` bounds through the MCA error. The query
-   vector costs `(1 - min θ δ) ^ l`: if no fold was bad, the first word that disagrees with the
-   honest history disagrees on at least a `min θ δ` fraction of positions, and each of the `l`
-   independent queries misses that set with probability at most `1 - min θ δ`.
-   `roundConsistencyCheck_eq_foldValue` and `exists_polynomial_agree_on_schedule` connect a
-   passing check to agreement with the folded polynomials.
-2. **Soundness.** Ordinary soundness follows from RBR soundness, with error
-   `∑ i, foldingError i + (1 - min θ δ) ^ l`.
-3. **Knowledge soundness** comes later, with an extractor that decodes the input word.
-4. **Batched FRI** adds one batching round in front of the chain. The verifier sends a challenge,
-   and the fold rounds run on a virtual combined oracle whose answers combine the batched words.
-   No combined word is committed.
+- `Interactive.BadEventTree` with its constructors `BadEventTree.oracleChallenge`,
+  `BadEventTree.oracle` and `BadEventTree.message`, and the predicates `BadEventTree.Occurs` and
+  `BadEventTree.Bounded` (`ArkLib/Interactive/Security/RoundByRound/BadEvents.lean`);
+- `Interactive.OracleVerifier.rbrSoundness_of_badEvents` in the same module;
+- `Interactive.OracleVerifier.soundness_of_badEvents`
+  (`ArkLib/Interactive/Security/Implications/BadEvents.lean`);
+- `Interactive.iSup_sum_challengeNodesOn_le_rank_sum`
+  (`ArkLib/Interactive/Security/Implications/RoundByRound.lean`), which bounds the supremum over
+  paths in the error of `soundness_of_badEvents`.
+
+The soundness PR applies these to the composed verifier `(chain ω s hs d l).verifier` with the
+draws `(chain ω s hs d l).chain.draw`. The tree, the events and the bounds below are intended.
+
+**Languages.** The input language is the strict `δ`-neighborhood of the initial code: the inputs
+whose word, restricted to `ω`, has relative distance less than `δ` from some evaluation on `ω` of
+a polynomial of degree less than `2 ^ (∑ j, s j) * d`. Every input outside it has relative
+distance at least `δ` from every codeword, which is what the query bound needs. FRI tests
+proximity, and the output language is `Set.univ`.
+
+**The tree.** The bad-event tree follows the protocol of the chain. It has one `oracleChallenge`
+for each fold round, followed by `oracle` with the committed word; one `oracleChallenge` for the
+final fold, followed by `message` with the final polynomial; and one `oracleChallenge` for the
+query vector. The tree for an arbitrary `k` is defined by the same recursion as `chain`.
+
+**Fold events.** The event at fold `i` is `FoldingAgreementFailure`
+(`ArkLib/ProofSystem/Fri/FoldingSoundness.lean`) of the word `i` that is already fixed when the
+challenge is drawn: the input word at `i = 0`, and the word committed in round `i - 1` otherwise,
+read on its domain `ω.subdomain (foldingPrefix s i)`. The exponent is `s i` and the degree bound
+is `foldingDegree s d (i + 1)`. A challenge `β` is bad when some set `T` of at least a `1 - θ`
+fraction of the next domain has the following two properties. The fold of the fixed word with
+`β`, restricted to `T`, agrees with a codeword of the next code. That agreement does not lift: no
+codeword of the current code agrees with the fixed word on the whole preimage of `T`. The event
+depends on the fixed word and `β` only, not on the word the prover commits next. Its cost is
+`foldingError i`, the MCA error that `foldingAgreementFailure_prob_le` bounds, on every prefix.
+
+**Query event.** The event at the query vector is the conjunction of the degree check of the final
+fold, `q.natDegree < d`, and every sampled consistency check, `foldConsistent ω s hs w α q (zs m) i`
+for every query `m` and level `i`. An accepting transcript implies this event directly, from the
+checks of `eval_finalFold` and `eval_queryRound`. The event contains the degree check because
+locally consistent values can come from a polynomial above the degree bound. The absence of bad
+folds is not part of the event. It is a premise of the bound, which `BadEventTree.Bounded`
+supplies, since it recurses only through challenges that are not bad.
+
+**Query bound.** For an input outside the input language and a prefix with no bad fold, the query
+event has probability at most `(1 - min θ δ) ^ l`. The argument takes an arbitrary adversarial
+history. If the revealed polynomial passes the degree check, the local check bridge
+(`roundConsistencyCheck_eq_foldValue`, with `fiberPoint_injective` and `fiberPoint_pow`) turns a
+passing check into a fold equation, and backward lifting (`exists_polynomial_agree_on_schedule`)
+on the accepting positions gives a codeword of the initial code that agrees with the input word on
+their preimages, provided they are at least a `1 - θ` fraction. Since the input word has distance
+at least `δ` from every codeword, the accepting positions have density at most `1 - min θ δ`, and
+the `l` independent uniform positions all accept with probability at most `(1 - min θ δ) ^ l`.
+
+**Composed acceptance bridge (proof obligation).** D16's terminal hypothesis is stated through
+`OracleVerifier.validAcceptance` of the composed verifier. The soundness PR must prove that an
+accepting transcript of `(chain ω s hs d l).verifier` makes the degree check of the final fold and
+every check of the query round hold on the corresponding parts of the transcript. The
+`Choreo.oracleVerifier_*_of_badEvents` corollaries of D16 state the terminal hypothesis through
+`Choreo.eval`, but only for a single script, not for a composed chain.
+
+**Error.** Every path meets each fold and the query vector once. With errors that depend only on
+the round, `soundness_of_badEvents` gives `∑ i, foldingError i + (1 - min θ δ) ^ l`. The final
+polynomial is a public message. The query challenge therefore has one node per final polynomial,
+and `iSup_sum_challengeNodesOn_le_rank_sum` bounds the supremum over paths.
+
+**Later work.** Knowledge soundness needs an extractor that decodes the input word. Batched FRI
+adds one batching round in front of the chain: the verifier sends a challenge, and the fold rounds
+run on a virtual combined oracle whose answers combine the batched words. No combined word is
+committed.
 
 `foldingError` and `soundnessError` are defined in the legacy `Fri/Spec/` modules today. The
 soundness PR must move them, or the framework-free parts of them, next to
@@ -211,7 +341,7 @@ soundness PR must move them, or the framework-free parts of them, next to
 
 ## 8. Open items
 
-- The chain test runs each stage with fixed challenges and threads the outputs. It does not run
-  `(provers ω s d l).reduction` end to end, which needs a challenge handler for the whole chain
-  protocol.
 - The fold rounds make no checks. All consistency checks are in the query round, as in the paper.
+- No theorem relates `chain` to legacy FRI. The roadmap requires a two-way correspondence before
+  legacy FRI is deleted (section 5).
+- The query program rereads the point shared by adjacent levels (section 3.2).

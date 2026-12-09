@@ -14,12 +14,13 @@ public import ArkLib.ProofSystem.Fri.RoundConsistency
 
 FRI tests whether a word on a smooth coset FFT domain `ω` of size `2 ^ n` is close to a
 polynomial of low degree. Fix folding exponents `s : Fin (k + 1) → ℕ+`, a final degree bound `d`
-and a number `l` of queries. The prover starts from a polynomial `p₀` of degree less than
+and a number `l` of queries. The folds must fit in the domain, `∑ j, s j ≤ n` (see *The folding
+schedule* below). The prover starts from a polynomial `p₀` of degree less than
 `2 ^ (∑ j, s j) * d`, whose evaluations on `ω` are the input word.
 
 * **Fold round `i`** (`foldRound`, for `i < k`). The verifier sends a challenge `β`. The prover
-  folds its polynomial `p` to `fold s i p β`, which has `2 ^ s i` times smaller degree, and sends
-  its evaluations as an oracle `g : F → F`.
+  folds its polynomial `p` to `fold s i p β`, whose degree is at most the degree of `p` divided by
+  `2 ^ s i`, rounded down, and sends its evaluations as an oracle `g : F → F`.
 * **Final fold** (`finalFold`). The verifier sends a challenge `β`. The prover folds once more and
   sends the result `q` in the clear, and the verifier checks that `q` has degree less than `d`.
 * **Query round** (`queryRound`). The verifier sends `l` positions of the initial domain and runs
@@ -43,20 +44,31 @@ protocol
   verifier checks "degree" : q.natDegree < d
   output (Fin.snoc α β, q), oracles f, witness q
 
--- queryRound ω s l
+-- queryRound ω s hs l
 protocol
   input (α, q), oracles f
   verifier sends challenge zs : Fin l → Fin (2 ^ n)
-  verifier runs _ := checkQueries ω s f α q zs
+  verifier runs _ := checkQueries ω s hs f α q zs
   output (α, q), oracles f
 ```
+
+## The folding schedule
+
+The query program, `queryRound` and the chain of `Fri.Choreo.Chain` take a proof
+`hs : ∑ j, s j ≤ n` that the folds fit in the domain. The proof is erased at runtime, and the
+definitions stay computable. Without it, a fold could be larger than the domain of its word: the
+`2 ^ s i` indices that the query program reads at level `i` would then repeat, the interpolation
+nodes would not be distinct, and the fold check could accept words far from every codeword. The
+proof enters the program through `fiberIndex`, whose index needs it to fit in the domain without
+wrap-around.
 
 ## Committed words
 
 After `i` folds the verifier has oracle access to the words `w 0, …, w i`, each a function
 `F → F`, through the oracle `historySlot F i`: a query `(j, x)` returns `w j x`. Word `j` is meant
 to be evaluated on the domain `ω.subdomain (foldingPrefix s j)` of size
-`2 ^ (n - foldingPrefix s j)`, and the verifier only asks for it there. A fold round extends the
+`2 ^ (n - foldingPrefix s j)`, and the verifier's decision only asks for it there. The history
+that a stage exports still answers a query at every point of `F`. A fold round extends the
 history by one word with `appendWord`, which answers a query to an old word from the old history
 and a query to the new word from the new oracle. Since every word has the same type, the history
 needs no casts between domain sizes. `Fri.exists_polynomial_agree_on_schedule` states its
@@ -65,7 +77,7 @@ hypotheses on words of the same form, `w : Fin (k + 2) → F → F`.
 ## The query program
 
 For a position `z : Fin (2 ^ n)` and a level `i ≤ k`, the verifier reads word `i` at the
-`2 ^ s i` points of the domain of word `i` whose `2 ^ s i`-th power is
+`2 ^ s i` distinct points of the domain of word `i` whose `2 ^ s i`-th power is
 `foldPoint ω s z i = ω z ^ 2 ^ foldingPrefix s (i + 1)` (`fiberPoint`). The points are the domain
 points at the indices `fiberIndex`. The verifier interpolates these values and checks that the
 interpolant at `α i` equals the next value: word `i + 1` at `foldPoint ω s z i` if `i < k`, and
@@ -86,13 +98,13 @@ makes the check. `checkQueries` runs `checkFold` at every level for every query.
 * `Fri.Choreo.eval_foldRound`, `Fri.Choreo.eval_finalFold`, `Fri.Choreo.eval_queryRound`: what each
   script checks and outputs on a transcript.
 * `Fri.Choreo.eval_checkQueries`: the checks of the query program, one per query and level.
-* `Fri.Choreo.fiberIndex_injective`, `Fri.Choreo.fiberPoint_pow`: the fiber of a query has
+* `Fri.Choreo.fiberPoint_injective`, `Fri.Choreo.fiberPoint_pow`: the fiber of a query has
   `2 ^ s i` distinct points with the same image under `x ↦ x ^ 2 ^ s i`.
 
 ## References
 
 * [Ben-Sasson, E., Bentov, I., Horesh, Y., and Riabzev, M., *Fast Reed–Solomon Interactive Oracle
-  Proofs of Proximity*][BBHR18]
+  Proofs of Proximity*][BBHR18FRI]
 -/
 
 @[expose] public section
@@ -170,39 +182,46 @@ theorem appendWord_f {c₀ c : OracleScope} [PrefixOf c₀ c] {i : ℕ}
 
 variable [Field F] {n k : ℕ}
 
-/-- **The indices of a fiber.** In a domain of size `2 ^ m`, the `2 ^ r` indices
-`u mod 2 ^ (m - r) + t * 2 ^ (m - r)`, for `t < 2 ^ r`. When `r ≤ m`, the points at these indices
-are the points whose `2 ^ r`-th power is that of the point at `u` (`fiberIndex_pow`). -/
-def fiberIndex {m : ℕ} (r : ℕ) (u : Fin (2 ^ m)) (t : Fin (2 ^ r)) : Fin (2 ^ m) :=
-  ⟨(u.val % 2 ^ (m - r) + t.val * 2 ^ (m - r)) % 2 ^ m, Nat.mod_lt _ (Nat.two_pow_pos m)⟩
-
-/-- Without wrap-around, the index `u mod 2 ^ (m - r) + t * 2 ^ (m - r)` is less than `2 ^ m`. -/
-theorem fiberIndex_val {m r : ℕ} (hr : r ≤ m) (u : Fin (2 ^ m)) (t : Fin (2 ^ r)) :
-    (fiberIndex r u t).val = u.val % 2 ^ (m - r) + t.val * 2 ^ (m - r) := by
-  refine Nat.mod_eq_of_lt ?_
-  calc u.val % 2 ^ (m - r) + t.val * 2 ^ (m - r)
-      < 2 ^ (m - r) + t.val * 2 ^ (m - r) :=
-        Nat.add_lt_add_right (Nat.mod_lt u.val (Nat.two_pow_pos (m - r))) _
-    _ = (t.val + 1) * 2 ^ (m - r) := by ring
-    _ ≤ 2 ^ r * 2 ^ (m - r) := Nat.mul_le_mul_right _ t.isLt
+/-- For `r ≤ m` and `t < 2 ^ r`, the index `u mod 2 ^ (m - r) + t * 2 ^ (m - r)` is less than
+`2 ^ m`. -/
+theorem mod_add_mul_lt_two_pow {m r : ℕ} (hr : r ≤ m) (u : ℕ) {t : ℕ} (ht : t < 2 ^ r) :
+    u % 2 ^ (m - r) + t * 2 ^ (m - r) < 2 ^ m :=
+  calc u % 2 ^ (m - r) + t * 2 ^ (m - r)
+      < 2 ^ (m - r) + t * 2 ^ (m - r) :=
+        Nat.add_lt_add_right (Nat.mod_lt u (Nat.two_pow_pos (m - r))) _
+    _ = (t + 1) * 2 ^ (m - r) := by ring
+    _ ≤ 2 ^ r * 2 ^ (m - r) := Nat.mul_le_mul_right _ ht
     _ = 2 ^ m := by rw [← pow_add, Nat.add_sub_cancel' hr]
 
-/-- The `2 ^ r` indices of a fiber are distinct when `r ≤ m`. -/
+/-- **The indices of a fiber.** In a domain of size `2 ^ m`, for `r ≤ m`, the `2 ^ r` indices
+`u mod 2 ^ (m - r) + t * 2 ^ (m - r)`, for `t < 2 ^ r`. They are distinct
+(`fiberIndex_injective`), and the points at these indices are the points whose `2 ^ r`-th power is
+that of the point at `u` (`fiberIndex_pow`). The hypothesis `r ≤ m` keeps every index below
+`2 ^ m` (`mod_add_mul_lt_two_pow`). -/
+def fiberIndex {m r : ℕ} (hr : r ≤ m) (u : Fin (2 ^ m)) (t : Fin (2 ^ r)) : Fin (2 ^ m) :=
+  ⟨u.val % 2 ^ (m - r) + t.val * 2 ^ (m - r), mod_add_mul_lt_two_pow hr u.val t.isLt⟩
+
+@[simp]
+theorem fiberIndex_val {m r : ℕ} (hr : r ≤ m) (u : Fin (2 ^ m)) (t : Fin (2 ^ r)) :
+    (fiberIndex hr u t).val = u.val % 2 ^ (m - r) + t.val * 2 ^ (m - r) :=
+  rfl
+
+/-- The `2 ^ r` indices of a fiber are distinct. -/
 theorem fiberIndex_injective {m r : ℕ} (hr : r ≤ m) (u : Fin (2 ^ m)) :
-    Function.Injective (fiberIndex r u) := by
+    Function.Injective (fiberIndex hr u) := by
   intro t t' h
   have h' := congrArg Fin.val h
-  rw [fiberIndex_val hr, fiberIndex_val hr] at h'
+  rw [fiberIndex_val, fiberIndex_val] at h'
   exact Fin.ext (Nat.eq_of_mul_eq_mul_right (Nat.two_pow_pos _) (Nat.add_left_cancel h'))
 
 /-- The points of a fiber have the same `2 ^ r`-th power as the point at `u`. -/
 theorem fiberIndex_pow {m r : ℕ} (hr : r ≤ m) (D : SmoothCosetFftDomain m F) (u : Fin (2 ^ m))
-    (t : Fin (2 ^ r)) : D (fiberIndex r u t) ^ 2 ^ r = D u ^ 2 ^ r := by
+    (t : Fin (2 ^ r)) : D (fiberIndex hr u t) ^ 2 ^ r = D u ^ 2 ^ r := by
   rw [← CosetFftDomainClass.pow_eq_subdomain_sqFoldMapGen,
     ← CosetFftDomainClass.pow_eq_subdomain_sqFoldMapGen]
   congr 1
   refine Fin.ext ?_
-  simp only [CosetFftDomainClass.sqFoldMapGen, fiberIndex_val hr, Nat.add_mul_mod_self_right,
+  simp only [CosetFftDomainClass.sqFoldMapGen, fiberIndex_val, Nat.add_mul_mod_self_right,
     Nat.mod_mod]
 
 /-- A point of a subdomain is a power of a point of the domain. -/
@@ -215,6 +234,16 @@ theorem subdomain_apply_eq_pow (ω : SmoothCosetFftDomain n F) (r : ℕ) (v : Fi
 
 variable (ω : SmoothCosetFftDomain n F) (s : Fin (k + 1) → ℕ+)
 
+/-- If the folds fit in the domain, `∑ j, s j ≤ n`, the fold of round `i` fits in the domain of
+word `i`: `s i ≤ n - foldingPrefix s i`. -/
+theorem le_sub_foldingPrefix (hs : ∑ j, (s j : ℕ) ≤ n) (i : Fin (k + 1)) :
+    (s i : ℕ) ≤ n - foldingPrefix s i.castSucc := by
+  have hi := (foldingPrefix_le s i.succ).trans hs
+  rw [foldingPrefix_succ] at hi
+  omega
+
+variable (hs : ∑ j, (s j : ℕ) ≤ n)
+
 /-- **The point of word `i + 1` on the path of the query `z`**: `ω z ^ 2 ^ foldingPrefix s (i + 1)`.
 For `i = k` it is the point at which the verifier evaluates the final polynomial. -/
 def foldPoint (z : Fin (2 ^ n)) (i : Fin (k + 1)) : F :=
@@ -222,29 +251,22 @@ def foldPoint (z : Fin (2 ^ n)) (i : Fin (k + 1)) : F :=
 
 /-- **The points that the query `z` reads from word `i`**: the `2 ^ s i` points of the domain
 `ω.subdomain (foldingPrefix s i)` of word `i` whose `2 ^ s i`-th power is `foldPoint ω s z i`
-(`fiberPoint_pow`), at the indices `fiberIndex`. -/
+(`fiberPoint_pow`), at the indices `fiberIndex`. The proof `hs` that the folds fit in the domain
+makes them distinct (`fiberPoint_injective`). -/
 def fiberPoint (z : Fin (2 ^ n)) (i : Fin (k + 1)) (t : Fin (2 ^ (s i : ℕ))) : F :=
   ω.subdomain (foldingPrefix s i.castSucc)
-    (fiberIndex (s i) (sqFoldMapGen (i := foldingPrefix s i.castSucc) z) t)
+    (fiberIndex (le_sub_foldingPrefix s hs i) (sqFoldMapGen (i := foldingPrefix s i.castSucc) z) t)
 
-/-- The points that a query reads from word `i` are `2 ^ s i` distinct points, if the folds up to
-round `i` fit in the domain. -/
-theorem fiberPoint_injective (i : Fin (k + 1)) (hi : foldingPrefix s i.succ ≤ n)
-    (z : Fin (2 ^ n)) : Function.Injective (fiberPoint ω s z i) := by
-  have hr : (s i : ℕ) ≤ n - foldingPrefix s i.castSucc := by
-    rw [foldingPrefix_succ] at hi
-    omega
-  exact (CosetFftDomainClass.injective _).comp (fiberIndex_injective hr _)
+/-- The points that a query reads from word `i` are `2 ^ s i` distinct points. -/
+theorem fiberPoint_injective (z : Fin (2 ^ n)) (i : Fin (k + 1)) :
+    Function.Injective (fiberPoint ω s hs z i) :=
+  (CosetFftDomainClass.injective _).comp (fiberIndex_injective _ _)
 
 /-- **The points of a fiber fold to the next point**: the `2 ^ s i`-th power of every point that
-the query `z` reads from word `i` is `foldPoint ω s z i`, if the folds up to round `i` fit in the
-domain. -/
-theorem fiberPoint_pow (i : Fin (k + 1)) (hi : foldingPrefix s i.succ ≤ n) (z : Fin (2 ^ n))
-    (t : Fin (2 ^ (s i : ℕ))) : fiberPoint ω s z i t ^ 2 ^ (s i : ℕ) = foldPoint ω s z i := by
-  have hr : (s i : ℕ) ≤ n - foldingPrefix s i.castSucc := by
-    rw [foldingPrefix_succ] at hi
-    omega
-  rw [fiberPoint, fiberIndex_pow hr, CosetFftDomainClass.pow_eq_subdomain_sqFoldMapGen, ← pow_mul,
+the query `z` reads from word `i` is `foldPoint ω s z i`. -/
+theorem fiberPoint_pow (z : Fin (2 ^ n)) (i : Fin (k + 1)) (t : Fin (2 ^ (s i : ℕ))) :
+    fiberPoint ω s hs z i t ^ 2 ^ (s i : ℕ) = foldPoint ω s z i := by
+  rw [fiberPoint, fiberIndex_pow, CosetFftDomainClass.pow_eq_subdomain_sqFoldMapGen, ← pow_mul,
     ← pow_add, foldPoint, foldingPrefix_succ]
 
 /-! ### The query program -/
@@ -269,34 +291,36 @@ theorem eval_nextValue {c₀ c : OracleScope} [inst : PrefixOf c₀ c]
 
 variable [DecidableEq F]
 
-/-- **The honest fold of round `j`**: `cpolyFold p (2 ^ s j) β`. Its value at `x ^ 2 ^ s j` is the
-interpolant of `p` on the `2 ^ s j` roots of `x ^ 2 ^ s j`, evaluated at `β`, and its degree is
-`2 ^ s j` times smaller than that of `p`. -/
+/-- **The honest fold of round `j`**: `cpolyFold p (2 ^ s j) β`. If `y` has `2 ^ s j` distinct
+`2 ^ s j`-th roots in `F`, its value at `y` is the interpolant of `p` on these roots, evaluated at
+`β`; the points of a query fiber are such roots (`fiberPoint_injective`, `fiberPoint_pow`). Its
+degree is at most the degree of `p` divided by `2 ^ s j`, rounded down
+(`CompPoly.CPolynomial.FoldingPolynomial.cpolyFold_natDegree_le`). -/
 abbrev fold (j : Fin (k + 1)) (p : CPolynomial F) (β : F) : CPolynomial F :=
   cpolyFold p (2 ^ (s j : ℕ)) β
 
 /-- **The fold check of the query `z` at level `i`**, on the committed words `w` and the final
-polynomial `q`: the interpolant of the values of word `i` at the points `fiberPoint ω s z i`,
+polynomial `q`: the interpolant of the values of word `i` at the points `fiberPoint ω s hs z i`,
 evaluated at `α i`, equals the next value. The next value is word `i + 1` at `foldPoint ω s z i` if
 `i < k`, and `q` there if `i = k`. -/
 def foldConsistent (w : Fin (k + 1) → F → F) (α : Fin (k + 1) → F) (q : CPolynomial F)
     (z : Fin (2 ^ n)) (i : Fin (k + 1)) : Bool :=
   RoundConsistency.roundConsistencyCheck (α i)
-    (fun t => (fiberPoint ω s z i t, w i (fiberPoint ω s z i t)))
+    (fun t => (fiberPoint ω s hs z i t, w i (fiberPoint ω s hs z i t)))
     (if h : (i : ℕ) < k then w ⟨i + 1, by omega⟩ (foldPoint ω s z i)
       else q.eval (foldPoint ω s z i))
 
 /-- **The fold check of the query `z` at level `i`.** The verifier reads word `i` at the
-`2 ^ s i` points `fiberPoint ω s z i`, reads the next value (`nextValue`), and checks that the
+`2 ^ s i` points `fiberPoint ω s hs z i`, reads the next value (`nextValue`), and checks that the
 interpolant of the values at `α i` equals it. -/
 def checkFold {c₀ c : OracleScope} [PrefixOf c₀ c] (f : OracleHandle c₀ (historySlot F k))
     (α : Fin (k + 1) → F) (q : CPolynomial F) (z : Fin (2 ^ n)) (i : Fin (k + 1)) :
     VerifierComp c Unit := do
   let ys : Fin (2 ^ (s i : ℕ)) → F ←
-    VerifierComp.ofFn _ fun t => VerifierComp.query f (i, fiberPoint ω s z i t)
+    VerifierComp.ofFn _ fun t => VerifierComp.query f (i, fiberPoint ω s hs z i t)
   let next ← nextValue ω s f q z i
   VerifierComp.check "fold"
-    (RoundConsistency.roundConsistencyCheck (α i) (fun t => (fiberPoint ω s z i t, ys t)) next)
+    (RoundConsistency.roundConsistencyCheck (α i) (fun t => (fiberPoint ω s hs z i t, ys t)) next)
 
 /-- **The query phase of FRI.** For each query `zs m`, in order, the verifier checks every fold
 on its path, from level `0` to level `k` (`checkFold`). -/
@@ -304,7 +328,7 @@ def checkQueries {c₀ c : OracleScope} [PrefixOf c₀ c] (f : OracleHandle c₀
     (α : Fin (k + 1) → F) (q : CPolynomial F) {l : ℕ} (zs : Fin l → Fin (2 ^ n)) :
     VerifierComp c Unit := do
   let _ ← VerifierComp.ofFn l fun m => VerifierComp.ofFn (k + 1) fun i =>
-    checkFold ω s f α q (zs m) i
+    checkFold ω s hs f α q (zs m) i
   pure ()
 
 /-- Under total evaluation, `checkFold` makes one check, `foldConsistent`, on the words that `f`
@@ -312,8 +336,8 @@ selects. -/
 theorem eval_checkFold {c₀ c : OracleScope} [inst : PrefixOf c₀ c]
     (f : OracleHandle c₀ (historySlot F k)) (α : Fin (k + 1) → F) (q : CPolynomial F)
     (z : Fin (2 ^ n)) (i : Fin (k + 1)) (d : c.bundle.Data) :
-    (checkFold ω s f α q z i : VerifierComp c Unit).eval d =
-      ([⟨"fold", foldConsistent ω s (f.f (inst.map.f d)) α q z i⟩], ()) := by
+    (checkFold ω s hs f α q z i : VerifierComp c Unit).eval d =
+      ([⟨"fold", foldConsistent ω s hs (f.f (inst.map.f d)) α q z i⟩], ()) := by
   rw [checkFold, VerifierComp.eval_monadBind,
     VerifierComp.eval_ofFn_of_checks_eq_nil d _ _ fun _ => rfl]
   dsimp only
@@ -325,9 +349,9 @@ theorem eval_checkFold {c₀ c : OracleScope} [inst : PrefixOf c₀ c]
 theorem eval_checkQueries {c₀ c : OracleScope} [inst : PrefixOf c₀ c]
     (f : OracleHandle c₀ (historySlot F k)) (α : Fin (k + 1) → F) (q : CPolynomial F) {l : ℕ}
     (zs : Fin l → Fin (2 ^ n)) (d : c.bundle.Data) :
-    (checkQueries ω s f α q zs : VerifierComp c Unit).eval d =
+    (checkQueries ω s hs f α q zs : VerifierComp c Unit).eval d =
       ((List.finRange l).flatMap fun m => (List.finRange (k + 1)).map fun i =>
-        ⟨"fold", foldConsistent ω s (f.f (inst.map.f d)) α q (zs m) i⟩, ()) := by
+        ⟨"fold", foldConsistent ω s hs (f.f (inst.map.f d)) α q (zs m) i⟩, ()) := by
   rw [checkQueries, VerifierComp.eval_monadBind, VerifierComp.eval_ofFn]
   simp only [VerifierComp.eval_ofFn, eval_checkFold, VerifierComp.eval_monadPure,
     List.append_nil, ← List.map_eq_flatMap]
@@ -378,7 +402,9 @@ def finalFold (d : ℕ+) :
 
 /-- **The query round.** The verifier sends `l` positions `zs` of the initial domain and checks
 every fold on the path of each (`checkQueries`). The statement, the history and the witness are
-forwarded. -/
+forwarded. The proof `hs : ∑ j, s j ≤ n` that the folds fit in the domain is a precondition: it
+makes the points that a query reads at each level distinct (`fiberPoint_injective`), and it is
+erased at runtime. -/
 def queryRound (l : ℕ) :
     OracleScript ((Fin (k + 1) → F) × CPolynomial F) (historySlot F k).bundle
       ((Fin (k + 1) → F) × CPolynomial F) (historySlot F k).bundle (queryProtocol n l)
@@ -386,7 +412,7 @@ def queryRound (l : ℕ) :
   protocol
     input (α, q), oracles f
     verifier sends challenge zs : Fin l → Fin (2 ^ n)
-    verifier runs _ := checkQueries ω s f α q zs
+    verifier runs _ := checkQueries ω s hs f α q zs
     output (α, q), oracles f
 
 /-- On the transcript `(β, g)`, fold round `i` makes no checks, appends `β` to the challenges and
@@ -412,9 +438,9 @@ and level, in order, and forwards the statement and the words. -/
 @[simp]
 theorem eval_queryRound (l : ℕ) (α : Fin (k + 1) → F) (q : CPolynomial F)
     (w : Fin (k + 1) → F → F) (zs : Fin l → Fin (2 ^ n)) :
-    (queryRound ω s l (α, q)).eval w ⟨zs, ⟨⟩⟩ =
+    (queryRound ω s hs l (α, q)).eval w ⟨zs, ⟨⟩⟩ =
       ((List.finRange l).flatMap fun m => (List.finRange (k + 1)).map fun i =>
-        ⟨"fold", foldConsistent ω s w α q (zs m) i⟩, (α, q), w) := by
+        ⟨"fold", foldConsistent ω s hs w α q (zs m) i⟩, (α, q), w) := by
   simp only [queryRound, withInputOracles, Choreo.eval, VerifierComp.eval_monadBind,
     eval_checkQueries, VerifierComp.eval_monadPure, List.append_nil]
   rfl

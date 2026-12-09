@@ -6,19 +6,26 @@ Authors: Quang Dao
 
 import ArkLib.ProofSystem.Fri.Choreo.Completeness
 import Mathlib.Algebra.Field.ZMod
+import VCVio.OracleComp.RunIO
 
 /-!
 # Executable tests for the FRI `Choreo` scripts
 
 The fixture is FRI over `ZMod 17` on the eight-point coset `3 * ⟨2⟩`, with two binary folds
 (`s = ![1, 1]`: one fold round and the final fold), final degree bound `1` and the input
-polynomial `X ^ 3 + 2 * X + 5`. The tests run the honest prover and the verifier of each stage
-with fixed challenges, threading each stage's output into the next.
+polynomial `X ^ 3 + 2 * X + 5`.
 
-1. The honest run is accepted at every stage, with all eight positions queried.
-2. With the committed word of round one changed at one point, the verifier rejects a query that
-   reads that point and accepts one that does not.
-3. The chain prover and the chain verifier are computable definitions.
+1. Each stage, run with fixed challenges and with each stage's output threaded into the next,
+   accepts the honest run, with all eight positions queried.
+2. Each of the two fold checks of a query catches a change on its own. A change of the input word
+   fails only the check at level `0`, and a change of the revealed polynomial by a constant, which
+   keeps its degree below `1`, fails only the check at level `1`.
+3. The degree check of the final fold rejects a revealed polynomial of degree `1`.
+4. The whole composed reduction, `(provers …).reduction` run with `chain.challengeImpl` and
+   uniform challenges, accepts the honest witness with eight queries and with none, and rejects
+   `X ^ 4`, of degree `4 ≥ 2 ^ 2 * 1`, even with no queries.
+5. A read-count canary for the composed verifier with one query: its decision makes five reads of
+   the words, and one query to an exported word makes one read.
 -/
 
 /--
@@ -47,6 +54,9 @@ private def domain : SmoothCosetFftDomain 3 (ZMod 17) where
 
 /-- Two binary folds: one fold round and the final fold. -/
 private def schedule : Fin 2 → ℕ+ := fun _ ↦ 1
+
+/-- The two folds fit in the eight-point domain. -/
+private theorem scheduleFits : ∑ j, (schedule j : ℕ) ≤ 3 := by decide
 
 /-- The honest input polynomial, of degree `3 < 2 ^ 2 * 1`. -/
 private def p₀ : CPolynomial (ZMod 17) :=
@@ -93,20 +103,38 @@ private def finalRun :=
     ((Choreo.oracleReduction (finalFold schedule 1)).runOutcome foldRun.2.1.1.1
       foldRun.2.1.1.2 foldRun.2.1.2))
 
-/-- The query round with positions `zs` on the words `words`, from the output of `finalRun`. -/
-private def queryRun {l : ℕ} (zs : Fin l → Fin (2 ^ 3))
+/-- The honest statement after the final fold: the challenges `5, 7` and the final polynomial. -/
+private def finalStmt : FinalStatement (ZMod 17) 1 := finalRun.2.1.1.1
+
+/-- The honest words after the final fold. -/
+private def finalWords : Fin 2 → ZMod 17 → ZMod 17 := finalRun.2.1.1.2
+
+/-- The query round with positions `zs`, on the statement `stmt` and the words `words`. -/
+private def queryRun {l : ℕ} (zs : Fin l → Fin (2 ^ 3)) (stmt : FinalStatement (ZMod 17) 1)
     (words : Fin 2 → ZMod 17 → ZMod 17) :=
   Id.run (simulateQ (noCoins + queryChallenge zs)
-    ((Choreo.oracleReduction (queryRound domain schedule l)).runOutcome finalRun.2.1.1.1
+    ((Choreo.oracleReduction (queryRound domain schedule scheduleFits l)).runOutcome stmt
       words finalRun.2.1.2))
+
+/-- The results of the two fold checks, at levels `0` and `1`, of the query at position `z`, on
+the statement `stmt` and the words `words`. -/
+private def levelChecks (z : Fin (2 ^ 3)) (stmt : FinalStatement (ZMod 17) 1)
+    (words : Fin 2 → ZMod 17 → ZMod 17) : List Bool :=
+  (((queryRound domain schedule scheduleFits 1) stmt).eval words ⟨![z], ⟨⟩⟩).1.map
+    (·.holds)
 
 /-- All eight positions of the domain. -/
 private def allPositions : Fin 8 → Fin (2 ^ 3) := fun z ↦ ⟨z.val, z.isLt.trans_le (by decide)⟩
 
-/-- The honest words of `finalRun` with the word of round one changed at the point of index `1` of
-its domain. -/
-private def corrupted : Fin 2 → ZMod 17 → ZMod 17 := fun j x ↦
-  if j = 1 ∧ x = domain.subdomain 1 1 then finalRun.2.1.1.2 j x + 1 else finalRun.2.1.1.2 j x
+/-- The honest words with the input word changed at the domain point `domain 1`. The query at
+position `1` reads that point at level `0`. -/
+private def changedInput : Fin 2 → ZMod 17 → ZMod 17 := fun j x ↦
+  if j = 0 ∧ x = domain 1 then finalWords j x + 1 else finalWords j x
+
+/-- The honest statement with the revealed polynomial changed by the constant `1`. The new
+polynomial is still constant and passes the degree check of the final fold. -/
+private def changedReveal : FinalStatement (ZMod 17) 1 :=
+  (finalStmt.1, finalStmt.2 + CPolynomial.C 1)
 
 /-! ### The honest run is accepted -/
 
@@ -114,29 +142,98 @@ private def corrupted : Fin 2 → ZMod 17 → ZMod 17 := fun j x ↦
 /-- info: (true, true, true, 0) -/
 #guard_msgs in
 #eval (foldRun.2.2.isSome, finalRun.2.2.isSome,
-  (queryRun allPositions finalRun.2.1.1.2).2.2.isSome, finalRun.2.1.1.1.2.natDegree)
+  (queryRun allPositions finalStmt finalWords).2.2.isSome, finalStmt.2.natDegree)
 
-/-! ### A corrupted word is caught by a query that reads it -/
+/-! ### Each fold check catches a change on its own -/
 
--- Query `1` reads the corrupted point of the word of round one and rejects. Query `0` reads
--- only the even points of that word and accepts. The vector of all positions contains query `1`
--- and rejects.
-/-- info: (false, true, false) -/
+-- On the honest run both checks of the query at position `1` hold. A change of the input word
+-- fails only the check at level `0`. A change of the revealed polynomial by a constant fails
+-- only the check at level `1`, and its degree stays `0 < 1`.
+/-- info: ([true, true], [false, true], [true, false], 0) -/
 #guard_msgs in
-#eval ((queryRun ![(1 : Fin (2 ^ 3))] corrupted).2.2.isSome,
-  (queryRun ![(0 : Fin (2 ^ 3))] corrupted).2.2.isSome,
-  (queryRun allPositions corrupted).2.2.isSome)
+#eval (levelChecks 1 finalStmt finalWords, levelChecks 1 finalStmt changedInput,
+  levelChecks 1 changedReveal finalWords, changedReveal.2.natDegree)
 
-/-! ### The chain is executable -/
+-- The query round rejects both changes when it queries every position, and the query at
+-- position `0`, which does not read `domain 1`, accepts the changed input word.
+/-- info: (false, false, true) -/
+#guard_msgs in
+#eval ((queryRun allPositions finalStmt changedInput).2.2.isSome,
+  (queryRun allPositions changedReveal finalWords).2.2.isSome,
+  (queryRun ![(0 : Fin (2 ^ 3))] finalStmt changedInput).2.2.isSome)
+
+/-! ### The degree check of the final fold -/
+
+-- With the input `α = ![5]` and the words `finalWords`, the final fold accepts the revealed
+-- constant `3` and rejects the revealed polynomial `X`, of degree `1`.
+/-- info: ([true], [false]) -/
+#guard_msgs in
+#eval
+  (((finalFold schedule 1 ![5]).eval finalWords ⟨(7 : ZMod 17), ⟨CPolynomial.C 3, ⟨⟩⟩⟩).1.map
+      (·.holds),
+    ((finalFold schedule 1 ![5]).eval finalWords ⟨(7 : ZMod 17), ⟨CPolynomial.X, ⟨⟩⟩⟩).1.map
+      (·.holds))
+
+/-! ### The composed reduction -/
 
 /-- Uniform challenges in `ZMod 17 = Fin 17`. -/
 private instance : SampleableType (ZMod 17) := inferInstanceAs (SampleableType (Fin 17))
 
-/-- The chain verifier, as a computable definition. -/
-private def chainVerifier :=
-  (chain domain schedule 1 2).chain.verifier (chain domain schedule 1 2).compatibility
+/-- The chain with `l` queries. -/
+private def fri (l : ℕ) := chain domain schedule scheduleFits 1 l
 
-/-- The chain prover, as a computable definition. -/
-private def chainProver := (provers domain schedule 1 2).prover
+/-- The whole reduction with `l` queries, from the empty statement, the evaluations of `p` and the
+witness `p`, with every challenge drawn by `(fri l).chain.challengeImpl`. -/
+private def friOutcome (l : ℕ) (p : CPolynomial (ZMod 17)) :=
+  simulateQ (fri l).chain.challengeImpl
+    (((provers domain schedule scheduleFits 1 l).reduction (fri l).compatibility).runOutcome
+      Fin.elim0 (fun _ x ↦ p.eval x) p)
+
+/-- Whether the whole reduction accepts, with uniform challenges drawn in `IO`. -/
+private def friAccepts (l : ℕ) (p : CPolynomial (ZMod 17)) : IO Bool := do
+  let outcome ← OracleComp.runIO (friOutcome l p)
+  pure outcome.2.2.isSome
+
+-- The honest witness is accepted with eight queries and with none. The witness `X ^ 4` has
+-- degree `4`, not below `2 ^ 2 * 1`. Its two folds reveal `X` whatever the challenges, which
+-- fails the degree check of the final fold. The reduction rejects it even with no queries.
+/-- info: (true, true, false, false) -/
+#guard_msgs in
+#eval do
+  return (← friAccepts 8 p₀, ← friAccepts 0 p₀, ← friAccepts 0 (CPolynomial.X ^ 4),
+    ← friAccepts 8 (CPolynomial.X ^ 4))
+
+/-! ### Read counts of the composed verifier -/
+
+/-- Answer the queries of a bundle from `data` and count them. -/
+private def countingAnswer {B : OracleBundle} (data : B.Data) : QueryImpl B.spec (StateM ℕ) where
+  toFun q := do
+    modify (· + 1)
+    pure (B.answer data q)
+
+/-- The canary for the composed verifier with one query, on the honest run with every challenge
+`0`. The four components are whether the decision accepts and its number of reads, then whether
+one query `(j, domain 3)` to the exported history, for `j = 0` and for `j = 1`, returns the word
+value, with the number of reads of each. -/
+private def readCounts : (Bool × ℕ) × (Bool × ℕ) × (Bool × ℕ) :=
+  let outcome := Id.run (simulateQ noCoins (friOutcome 1 p₀))
+  let v := toView (fri 1).chain.protocol outcome.1
+  let data : (pathBundle (historySlot (ZMod 17) 0).bundle (fri 1).chain.protocol v.path).Data :=
+    (word₀, viewMessages (fri 1).chain.protocol outcome.1)
+  let decision := ((simulateQ (countingAnswer data)
+    ((fri 1).verifier.verify Fin.elim0 v).run).run 0 : Id _)
+  let read (j : Fin 2) :=
+    let r := ((simulateQ (countingAnswer data)
+      (((fri 1).verifier.outputMap Fin.elim0 v).impl (j, domain 3))).run 0 : Id _)
+    let value : ZMod 17 := r.1
+    (value == ((fri 1).verifier.outputMap Fin.elim0 v).f data j (domain 3), r.2)
+  ((decision.1.isSome, decision.2), read 0, read 1)
+
+-- The decision reads the words five times: two fiber points and the next value at level `0`,
+-- and two fiber points at level `1`, where the next value is the revealed polynomial. One query
+-- to the exported history makes one read: no stage reruns the query program for it.
+/-- info: ((true, 5), (true, 1), true, 1) -/
+#guard_msgs in
+#eval readCounts
 
 end Fri.Choreo.Test

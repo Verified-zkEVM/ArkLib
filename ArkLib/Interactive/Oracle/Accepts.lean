@@ -28,6 +28,8 @@ given oracle data, and a proof that every statement the decision of `V` accepts 
   `outQ`, with the equation stating that answering `outQ` from the data gives `out`, and the proof
   that every accepted statement is `out`.
 * `OracleVerifier.Accepts.ofVerify`: transfer to a verifier with the same decision.
+* `OracleVerifier.Accepts.ofStatement`: the certificate of a verifier whose accepted statement is
+  a function of the input statement and the view, with a query program that makes no query.
 * `OracleVerifier.Accepts.claim`: the accepted statement and the output data on a full
   transcript.
 * `OracleVerifier.Accepts.lift`: transfer along `OracleVerifier.liftContext`.
@@ -160,6 +162,20 @@ def ofVerify {V V' : OracleVerifier protocol StmtIn StmtOut B outs} (h : V'.veri
   outQ := acc.outQ
   simulateQ_outQ := acc.simulateQ_outQ
   accepted stmt v data t ht := acc.accepted stmt v data t (by rw [← h]; exact ht)
+
+/-- **A certificate whose accepted statement makes no query.** If a function `out` of the input
+statement and the view gives every statement the decision of `V` accepts, its query program is
+`pure (out stmt v)`. A later output map that recomputes the accepted statement through
+`OutputCompatibility.ofAccepts` then makes no query to the oracles of `V` for it. A stage that
+accepts its input statement, for example, has `out stmt v = stmt`. -/
+def ofStatement (V : OracleVerifier protocol StmtIn StmtOut B outs)
+    (out : StmtIn → ViewTranscript protocol → StmtOut)
+    (accepted : ∀ stmt v data t, V.verifyWith stmt v data = some t → t = out stmt v) :
+    Accepts V where
+  out stmt v _ := out stmt v
+  outQ stmt v := pure (out stmt v)
+  simulateQ_outQ _ _ _ := simulateQ_pure _ _
+  accepted := accepted
 
 /-- The output a verifier claims on a full transcript: the accepted statement `acc.out` on the
 transcript's view and data, with the output oracle data. -/
