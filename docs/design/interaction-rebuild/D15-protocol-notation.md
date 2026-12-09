@@ -90,18 +90,25 @@ witness) and `data` is the data of the oracles in scope.
 | `verifier sends challenge r : C` | `Choreo.challenge C fun r => k` |
 | `verifier queries a := h q` | `Choreo.verifierRun (VerifierComp.query h q) fun a => k` |
 | `verifier queries a i := h q for i < n` | `Choreo.verifierRun (VerifierComp.ofFn n fun (i : Fin n) => VerifierComp.query h q) fun a => k` |
+| `verifier runs v := prog` | `Choreo.verifierRun prog fun v => k` |
 | `verifier checks "name" : φ` | `Choreo.check "name" (decide φ) k` |
 | `output e, oracles M, witness e'` | `Choreo.proverUpdate (fun w data => pure e') (Choreo.finish M.weaken (pure e))` |
 
 After the last `prover sends` or `verifier sends challenge` line, a query or check line becomes a
 step of `decision`, the verifier's final computation: `VerifierComp.query h q >>= fun a => …`, the
-same with `VerifierComp.ofFn` for a query line over `i < n`, and
-`VerifierComp.check "name" (decide φ) >>= fun _ => …`, ending in `pure e`.
+same with `VerifierComp.ofFn` for a query line over `i < n`, `prog >>= fun v => …` for a
+`verifier runs` line, and `VerifierComp.check "name" (decide φ) >>= fun _ => …`, ending in
+`pure e`.
 
-Queries before the last move are replayed each time a query reaches an output oracle. The output
-oracle map (`Choreo.Public.outputMap`) needs their answers to follow the script to `finish`, and it
-reruns the queries of each `verifierRun` to get them. It skips `decision` and with it the queries
-after the last move. Scripts should therefore put queries after the last move when they can.
+A `verifier runs` line runs a verifier computation `prog : VerifierComp …` that the script's author
+defines outside the script, such as the FRI query phase, which checks every fold along the path of
+each query (D17). `prog` is a verifier line: it sees the oracles in scope as handles only. Its
+result is public, and its checks become checks of the script, in the order `prog` makes them.
+
+Queries before the last move, including those of a `verifier runs` program, are replayed each
+time a query reaches an output oracle. The output oracle map (`Choreo.Public.outputMap`) needs
+their answers to follow the script to `finish`, and it reruns the queries of each `verifierRun` to
+get them. It skips `decision` and with it the queries after the last move. Scripts should therefore put queries after the last move when they can.
 
 Optional parts:
 
@@ -109,6 +116,8 @@ Optional parts:
 - A query line may give the answer type, `verifier queries a : T := h q`. A query line over `i < n`
   may give the type of each answer, `verifier queries a i : T := h q for i < n`, where `T` may
   depend on `i`. The answers then have type `(i : Fin n) → T`.
+- A `verifier runs` line may give the result type, `verifier runs v : T := prog`, and may discard
+  the result, `verifier runs _ := prog`.
 - A check without a label is labelled by the source text of its condition.
 - Without `oracles` on the `input` line, the input oracles are not named. Without `oracles` on the
   `output` line, the output oracles are the empty bundle (`OracleMap.toEmpty`).
@@ -135,15 +144,16 @@ The names of oracles and of the witness mean different things to the two parties
 A name that rebinds an oracle or the witness would refer to the private value in prover expressions
 and to a public value in verifier lines. The macro therefore rejects a script in which an oracle or
 the witness has the name of anything else the script introduces (an input variable, a message, a
-challenge, a query answer, another oracle), whichever comes first. The index of a query line, which
+challenge, a query answer, the result of a `verifier runs` line, another oracle), whichever comes
+first. The index of a query line, which
 is bound in that line only, cannot have the name of an oracle or of the witness already in scope.
 Public names may be reused: a later message or challenge with the name of an earlier one shadows it
 for both parties, as in ordinary Lean.
 
 The clauses of the `output` line see different names. The output statement `e` is the result of
-`decision` and sees the answers of the queries after the last move. The `oracles M` and
-`witness e'` clauses lie outside `decision`, and the macro rejects them if they mention such an
-answer. Without this check, a mention would refer to an earlier value of the same name, or to a
+`decision` and sees the answers of the queries and the results of the `verifier runs` lines after
+the last move. The `oracles M` and `witness e'` clauses lie outside `decision`, and the macro
+rejects them if they mention such an answer or result. Without this check, a mention would refer to an earlier value of the same name, or to a
 variable outside the script.
 
 These checks look at the identifiers written in the lines, with their macro scopes, as Lean's

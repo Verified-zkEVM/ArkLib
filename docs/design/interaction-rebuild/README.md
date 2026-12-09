@@ -88,6 +88,7 @@ Rewinding (record D12, section 5) is a design note only; issue #1410 tracks its 
 | [D12](D12-resources-and-rewinding.md) | Resources and resource-typed errors on adversary and extraction models, zero-knowledge interfaces, realization certificates, and the rewinding design | Reworks 5, 7, 8; rewinding later (#1410) | Proposed: awaiting maintainer approval |
 | [D13](D13-choreo.md) | One protocol description (`Choreo` over `Mode.Tree`), generic `RBRSoundnessTree`, `Choreo.erase`, sequential `bind` with `Agrees`, `StageChain` RBR composition, and relative Sumcheck | #1715–#1719, #1727 | Proposed: awaiting maintainer approval |
 | [D15](D15-protocol-notation.md) | The names and docstrings of the `Choreo` and `VerifierComp` steps, and the `protocol` notation that writes a script one step per line | #1732 (renames), #1733 (notation) | Proposed: awaiting maintainer approval |
+| [D17](D17-fri.md) | FRI as `Choreo` scripts in the `protocol` notation: the word history, the query program, the `StageChain` composition, completeness, and the security plan | FRI `Choreo` PR (scripts and completeness); soundness next | Proposed: awaiting maintainer approval |
 
 For the first milestone's PRs (P to E above), a record is committed and approved before the PR
 that implements it starts: D0, D2, D4 and D5 before P; D1–D7 before A; D8 before B's execution

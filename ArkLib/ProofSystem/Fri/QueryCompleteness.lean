@@ -20,7 +20,7 @@ word can contain errors; a block is clean when it avoids all disagreements with 
 
 @[expose] public section
 
-namespace Fri.Spec
+namespace Fri
 
 open Domain Finset Domain.CosetFftDomainClass
 open scoped NNReal ENNReal
@@ -219,4 +219,4 @@ theorem one_sub_completenessError_le_prob_uniform_queries {k : ℕ}
       simpa using (ENNReal.coe_le_coe.mpr h)
     _ ≤ _ := cleanFirstQueries_pow_le_prob_uniform_queries ω (s 0).val f g A hA l
 
-end Fri.Spec
+end Fri

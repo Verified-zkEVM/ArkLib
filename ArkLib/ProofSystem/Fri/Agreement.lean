@@ -7,18 +7,20 @@ Authors: Alexander Hicks
 module
 
 public import ArkLib.ProofSystem.Fri.Projection
-public import ArkLib.ProofSystem.Fri.Spec.SingleRound
+public import ArkLib.ToMathlib.Finset.Basic
 
 /-!
-# Agreement certificates for the indexed FRI specification
+# Folding schedules and agreement certificates for FRI
 
-The specification records all domains relative to the original domain, rather than as
-nested subdomains. We lift a certificate backwards along that precise folding schedule.
+FRI records all domains relative to the original domain, rather than as nested subdomains. This
+file defines the folding schedule (`foldingPrefix`, `foldingDegree`) and lifts an agreement
+certificate backwards along it (`exists_polynomial_agree_on_schedule`). The legacy specification
+`Fri.Spec` and the `Choreo` scripts of `Fri.Choreo` both use it.
 -/
 
 @[expose] public section
 
-namespace Fri.Spec
+namespace Fri
 
 open Domain Polynomial ProximityGap Finset
 open CosetFftDomainClass (sqFoldMapGen)
@@ -104,4 +106,4 @@ theorem exists_polynomial_agree_on_schedule
     refine ⟨q, by rwa [foldingDegree_castSucc], fun z hz ↦ ?_⟩
     simpa only [CosetFftDomainClass.pow_eq_subdomain_sqFoldMapGen] using hqagree z hz
 
-end Fri.Spec
+end Fri

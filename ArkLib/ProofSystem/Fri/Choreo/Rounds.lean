@@ -1,0 +1,422 @@
+/-
+Copyright (c) 2026 ArkLib Contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Quang Dao
+-/
+module
+
+public import ArkLib.Interactive.Choreo.Notation
+public import ArkLib.ProofSystem.Fri.Agreement
+public import ArkLib.ProofSystem.Fri.RoundConsistency
+
+/-!
+# The rounds of FRI as `Choreo` scripts
+
+FRI tests whether a word on a smooth coset FFT domain `ω` of size `2 ^ n` is close to a
+polynomial of low degree. Fix folding exponents `s : Fin (k + 1) → ℕ+`, a final degree bound `d`
+and a number `l` of queries. The prover starts from a polynomial `p₀` of degree less than
+`2 ^ (∑ j, s j) * d`, whose evaluations on `ω` are the input word.
+
+* **Fold round `i`** (`foldRound`, for `i < k`). The verifier sends a challenge `β`. The prover
+  folds its polynomial `p` to `fold s i p β`, which has `2 ^ s i` times smaller degree, and sends
+  its evaluations as an oracle `g : F → F`.
+* **Final fold** (`finalFold`). The verifier sends a challenge `β`. The prover folds once more and
+  sends the result `q` in the clear, and the verifier checks that `q` has degree less than `d`.
+* **Query round** (`queryRound`). The verifier sends `l` positions of the initial domain and runs
+  `checkQueries`, which checks every fold along the path of each position.
+
+Written in the `protocol` notation, the scripts read
+
+```
+-- foldRound s i
+protocol
+  input α, oracles f, witness p
+  verifier sends challenge β : F
+  prover sends oracle g : F → F := fun x => (fold s i.castSucc p β).eval x
+  output Fin.snoc α β, oracles appendWord f g, witness fold s i.castSucc p β
+
+-- finalFold s d
+protocol
+  input α, oracles f, witness p
+  verifier sends challenge β : F
+  prover sends q : CPolynomial F := fold s (Fin.last k) p β
+  verifier checks "degree" : q.natDegree < d
+  output (Fin.snoc α β, q), oracles f, witness q
+
+-- queryRound ω s l
+protocol
+  input (α, q), oracles f
+  verifier sends challenge zs : Fin l → Fin (2 ^ n)
+  verifier runs _ := checkQueries ω s f α q zs
+  output (α, q), oracles f
+```
+
+## Committed words
+
+After `i` folds the verifier has oracle access to the words `w 0, …, w i`, each a function
+`F → F`, through the oracle `historySlot F i`: a query `(j, x)` returns `w j x`. Word `j` is meant
+to be evaluated on the domain `ω.subdomain (foldingPrefix s j)` of size
+`2 ^ (n - foldingPrefix s j)`, and the verifier only asks for it there. A fold round extends the
+history by one word with `appendWord`, which answers a query to an old word from the old history
+and a query to the new word from the new oracle. Since every word has the same type, the history
+needs no casts between domain sizes. `Fri.exists_polynomial_agree_on_schedule` states its
+hypotheses on words of the same form, `w : Fin (k + 2) → F → F`.
+
+## The query program
+
+For a position `z : Fin (2 ^ n)` and a level `i ≤ k`, the verifier reads word `i` at the
+`2 ^ s i` points of the domain of word `i` whose `2 ^ s i`-th power is
+`foldPoint ω s z i = ω z ^ 2 ^ foldingPrefix s (i + 1)` (`fiberPoint`). The points are the domain
+points at the indices `fiberIndex`. The verifier interpolates these values and checks that the
+interpolant at `α i` equals the next value: word `i + 1` at `foldPoint ω s z i` if `i < k`, and
+the final polynomial there if `i = k` (`checkFold`). `RoundConsistency.roundConsistencyCheck`
+makes the check. `checkQueries` runs `checkFold` at every level for every query.
+
+## Main definitions
+
+* `Fri.Choreo.historySlot`, `Fri.Choreo.wordSlot`, `Fri.Choreo.appendWord`: the committed words.
+* `Fri.Choreo.fold`: the honest fold of round `j`.
+* `Fri.Choreo.fiberIndex`, `Fri.Choreo.fiberPoint`, `Fri.Choreo.foldPoint`: the points the query
+  program reads.
+* `Fri.Choreo.checkFold`, `Fri.Choreo.checkQueries`: the query program.
+* `Fri.Choreo.foldRound`, `Fri.Choreo.finalFold`, `Fri.Choreo.queryRound`: the scripts.
+
+## Main results
+
+* `Fri.Choreo.eval_foldRound`, `Fri.Choreo.eval_finalFold`, `Fri.Choreo.eval_queryRound`: what each
+  script checks and outputs on a transcript.
+* `Fri.Choreo.eval_checkQueries`: the checks of the query program, one per query and level.
+* `Fri.Choreo.fiberIndex_injective`, `Fri.Choreo.fiberPoint_pow`: the fiber of a query has
+  `2 ^ s i` distinct points with the same image under `x ↦ x ^ 2 ^ s i`.
+
+## References
+
+* [Ben-Sasson, E., Bentov, I., Horesh, Y., and Riabzev, M., *Fast Reed–Solomon Interactive Oracle
+  Proofs of Proximity*][BBHR18]
+-/
+
+@[expose] public section
+
+namespace Fri.Choreo
+
+open Interactive Interactive.Choreo Domain CompPoly
+open CompPoly.CPolynomial.FoldingPolynomial (cpolyFold)
+open CosetFftDomainClass (sqFoldMapGen)
+open scoped Interactive.Choreo.ProtocolNotation
+
+variable {F : Type}
+
+/-! ### Committed words -/
+
+variable (F) in
+/-- The query interface of the words `w 0, …, w i` committed after `i` folds: the query `(j, x)`
+asks for `w j x`. Each answer is one field element. The default interface of a function type
+would instead answer `j` with the whole word `w j`. -/
+@[reducible]
+def historyInterface (i : ℕ) : OracleInterface (Fin (i + 1) → F → F) where
+  Query := Fin (i + 1) × F
+  spec := (Fin (i + 1) × F) →ₒ F
+  answer w q := w q.1 q.2
+
+variable (F) in
+/-- **The words committed after `i` folds**, `w 0, …, w i`, queried pointwise through
+`historyInterface`. -/
+@[reducible]
+def historySlot (i : ℕ) : OracleSlot :=
+  ⟨Fin (i + 1) → F → F, historyInterface F i⟩
+
+variable (F) in
+/-- One committed word `F → F`, queried pointwise. -/
+@[reducible]
+def wordSlot : OracleSlot :=
+  ⟨F → F, OracleInterface.instFunction⟩
+
+/-- **Append a word to the history.** From the history `f` of `i + 1` words, made at an earlier
+scope, and a new word `g`, the history of `i + 2` words. Its data is `Fin.snoc` of the two, and it
+answers a query `(j, x)` with one query `(j, x)` to `f` when `j ≤ i`, and with one query `x` to
+`g` when `j = i + 1`. -/
+def appendWord {c₀ c : OracleScope} [PrefixOf c₀ c] {i : ℕ}
+    (f : OracleHandle c₀ (historySlot F i)) (g : OracleHandle c (wordSlot F)) :
+    OracleHandle c (historySlot F (i + 1)) where
+  f d := Fin.snoc (α := fun _ => F → F) ((OracleMap.weaken (c := c) f).f d) (g.f d)
+  impl.toFun q :=
+    if h : (q.1 : ℕ) < i + 1 then (OracleMap.weaken (c := c) f).impl (⟨q.1, h⟩, q.2)
+    else g.impl q.2
+  law d q := by
+    obtain ⟨j, x⟩ := q
+    by_cases h : (j : ℕ) < i + 1
+    · refine (congrArg _ (dite_eq_left h)).trans
+        (((OracleMap.weaken (c := c) f).law d (⟨j, h⟩, x)).trans ?_)
+      change _ = Fin.snoc (α := fun _ => F → F) _ _ (Fin.castSucc ⟨j, h⟩) x
+      rw [Fin.snoc_castSucc]
+      rfl
+    · refine (congrArg _ (dite_eq_right h)).trans ((g.law d x).trans ?_)
+      have hj : j = Fin.last (i + 1) := Fin.ext (by rw [Fin.val_last]; have := j.isLt; omega)
+      subst hj
+      change _ = Fin.snoc (α := fun _ => F → F) _ _ (Fin.last (i + 1)) x
+      rw [Fin.snoc_last]
+      rfl
+
+/-- The data of `appendWord f g` is the data of `f` with the word of `g` appended. -/
+@[simp]
+theorem appendWord_f {c₀ c : OracleScope} [PrefixOf c₀ c] {i : ℕ}
+    (f : OracleHandle c₀ (historySlot F i)) (g : OracleHandle c (wordSlot F))
+    (d : c.bundle.Data) :
+    (appendWord f g).f d =
+      Fin.snoc (α := fun _ => F → F) ((OracleMap.weaken (c := c) f).f d) (g.f d) :=
+  rfl
+
+/-! ### The points of a query -/
+
+variable [Field F] {n k : ℕ}
+
+/-- **The indices of a fiber.** In a domain of size `2 ^ m`, the `2 ^ r` indices
+`u mod 2 ^ (m - r) + t * 2 ^ (m - r)`, for `t < 2 ^ r`. When `r ≤ m`, the points at these indices
+are the points whose `2 ^ r`-th power is that of the point at `u` (`fiberIndex_pow`). -/
+def fiberIndex {m : ℕ} (r : ℕ) (u : Fin (2 ^ m)) (t : Fin (2 ^ r)) : Fin (2 ^ m) :=
+  ⟨(u.val % 2 ^ (m - r) + t.val * 2 ^ (m - r)) % 2 ^ m, Nat.mod_lt _ (Nat.two_pow_pos m)⟩
+
+/-- Without wrap-around, the index `u mod 2 ^ (m - r) + t * 2 ^ (m - r)` is less than `2 ^ m`. -/
+theorem fiberIndex_val {m r : ℕ} (hr : r ≤ m) (u : Fin (2 ^ m)) (t : Fin (2 ^ r)) :
+    (fiberIndex r u t).val = u.val % 2 ^ (m - r) + t.val * 2 ^ (m - r) := by
+  refine Nat.mod_eq_of_lt ?_
+  calc u.val % 2 ^ (m - r) + t.val * 2 ^ (m - r)
+      < 2 ^ (m - r) + t.val * 2 ^ (m - r) :=
+        Nat.add_lt_add_right (Nat.mod_lt u.val (Nat.two_pow_pos (m - r))) _
+    _ = (t.val + 1) * 2 ^ (m - r) := by ring
+    _ ≤ 2 ^ r * 2 ^ (m - r) := Nat.mul_le_mul_right _ t.isLt
+    _ = 2 ^ m := by rw [← pow_add, Nat.add_sub_cancel' hr]
+
+/-- The `2 ^ r` indices of a fiber are distinct when `r ≤ m`. -/
+theorem fiberIndex_injective {m r : ℕ} (hr : r ≤ m) (u : Fin (2 ^ m)) :
+    Function.Injective (fiberIndex r u) := by
+  intro t t' h
+  have h' := congrArg Fin.val h
+  rw [fiberIndex_val hr, fiberIndex_val hr] at h'
+  exact Fin.ext (Nat.eq_of_mul_eq_mul_right (Nat.two_pow_pos _) (Nat.add_left_cancel h'))
+
+/-- The points of a fiber have the same `2 ^ r`-th power as the point at `u`. -/
+theorem fiberIndex_pow {m r : ℕ} (hr : r ≤ m) (D : SmoothCosetFftDomain m F) (u : Fin (2 ^ m))
+    (t : Fin (2 ^ r)) : D (fiberIndex r u t) ^ 2 ^ r = D u ^ 2 ^ r := by
+  rw [← CosetFftDomainClass.pow_eq_subdomain_sqFoldMapGen,
+    ← CosetFftDomainClass.pow_eq_subdomain_sqFoldMapGen]
+  congr 1
+  refine Fin.ext ?_
+  simp only [CosetFftDomainClass.sqFoldMapGen, fiberIndex_val hr, Nat.add_mul_mod_self_right,
+    Nat.mod_mod]
+
+/-- A point of a subdomain is a power of a point of the domain. -/
+theorem subdomain_apply_eq_pow (ω : SmoothCosetFftDomain n F) (r : ℕ) (v : Fin (2 ^ (n - r))) :
+    ω.subdomain r v =
+      ω ⟨v.val, v.isLt.trans_le (Nat.pow_le_pow_right two_pos (Nat.sub_le n r))⟩ ^ 2 ^ r := by
+  rw [← CosetFftDomainClass.pow_eq_subdomain_sqFoldMapGen]
+  congr 1
+  exact Fin.ext (Nat.mod_eq_of_lt v.isLt).symm
+
+variable (ω : SmoothCosetFftDomain n F) (s : Fin (k + 1) → ℕ+)
+
+/-- **The point of word `i + 1` on the path of the query `z`**: `ω z ^ 2 ^ foldingPrefix s (i + 1)`.
+For `i = k` it is the point at which the verifier evaluates the final polynomial. -/
+def foldPoint (z : Fin (2 ^ n)) (i : Fin (k + 1)) : F :=
+  ω z ^ 2 ^ foldingPrefix s i.succ
+
+/-- **The points that the query `z` reads from word `i`**: the `2 ^ s i` points of the domain
+`ω.subdomain (foldingPrefix s i)` of word `i` whose `2 ^ s i`-th power is `foldPoint ω s z i`
+(`fiberPoint_pow`), at the indices `fiberIndex`. -/
+def fiberPoint (z : Fin (2 ^ n)) (i : Fin (k + 1)) (t : Fin (2 ^ (s i : ℕ))) : F :=
+  ω.subdomain (foldingPrefix s i.castSucc)
+    (fiberIndex (s i) (sqFoldMapGen (i := foldingPrefix s i.castSucc) z) t)
+
+/-- The points that a query reads from word `i` are `2 ^ s i` distinct points, if the folds up to
+round `i` fit in the domain. -/
+theorem fiberPoint_injective (i : Fin (k + 1)) (hi : foldingPrefix s i.succ ≤ n)
+    (z : Fin (2 ^ n)) : Function.Injective (fiberPoint ω s z i) := by
+  have hr : (s i : ℕ) ≤ n - foldingPrefix s i.castSucc := by
+    rw [foldingPrefix_succ] at hi
+    omega
+  exact (CosetFftDomainClass.injective _).comp (fiberIndex_injective hr _)
+
+/-- **The points of a fiber fold to the next point**: the `2 ^ s i`-th power of every point that
+the query `z` reads from word `i` is `foldPoint ω s z i`, if the folds up to round `i` fit in the
+domain. -/
+theorem fiberPoint_pow (i : Fin (k + 1)) (hi : foldingPrefix s i.succ ≤ n) (z : Fin (2 ^ n))
+    (t : Fin (2 ^ (s i : ℕ))) : fiberPoint ω s z i t ^ 2 ^ (s i : ℕ) = foldPoint ω s z i := by
+  have hr : (s i : ℕ) ≤ n - foldingPrefix s i.castSucc := by
+    rw [foldingPrefix_succ] at hi
+    omega
+  rw [fiberPoint, fiberIndex_pow hr, CosetFftDomainClass.pow_eq_subdomain_sqFoldMapGen, ← pow_mul,
+    ← pow_add, foldPoint, foldingPrefix_succ]
+
+/-! ### The query program -/
+
+/-- **The value after level `i` on the path of the query `z`**: one query to word `i + 1` at
+`foldPoint ω s z i` if `i < k`, and the final polynomial `q` there, with no query, if `i = k`. -/
+def nextValue {c₀ c : OracleScope} [PrefixOf c₀ c] (f : OracleHandle c₀ (historySlot F k))
+    (q : CPolynomial F) (z : Fin (2 ^ n)) (i : Fin (k + 1)) : VerifierComp c F :=
+  if h : (i : ℕ) < k then VerifierComp.query f (⟨i + 1, by omega⟩, foldPoint ω s z i)
+  else pure (q.eval (foldPoint ω s z i))
+
+/-- Under total evaluation, `nextValue` makes no checks and returns word `i + 1` at
+`foldPoint ω s z i` if `i < k`, and the final polynomial there if `i = k`. -/
+theorem eval_nextValue {c₀ c : OracleScope} [inst : PrefixOf c₀ c]
+    (f : OracleHandle c₀ (historySlot F k)) (q : CPolynomial F) (z : Fin (2 ^ n))
+    (i : Fin (k + 1)) (d : c.bundle.Data) :
+    (nextValue ω s f q z i : VerifierComp c F).eval d =
+      ([], if h : (i : ℕ) < k then f.f (inst.map.f d) ⟨i + 1, by omega⟩ (foldPoint ω s z i)
+        else q.eval (foldPoint ω s z i)) := by
+  unfold nextValue
+  split_ifs <;> rfl
+
+variable [DecidableEq F]
+
+/-- **The honest fold of round `j`**: `cpolyFold p (2 ^ s j) β`. Its value at `x ^ 2 ^ s j` is the
+interpolant of `p` on the `2 ^ s j` roots of `x ^ 2 ^ s j`, evaluated at `β`, and its degree is
+`2 ^ s j` times smaller than that of `p`. -/
+abbrev fold (j : Fin (k + 1)) (p : CPolynomial F) (β : F) : CPolynomial F :=
+  cpolyFold p (2 ^ (s j : ℕ)) β
+
+/-- **The fold check of the query `z` at level `i`**, on the committed words `w` and the final
+polynomial `q`: the interpolant of the values of word `i` at the points `fiberPoint ω s z i`,
+evaluated at `α i`, equals the next value. The next value is word `i + 1` at `foldPoint ω s z i` if
+`i < k`, and `q` there if `i = k`. -/
+def foldConsistent (w : Fin (k + 1) → F → F) (α : Fin (k + 1) → F) (q : CPolynomial F)
+    (z : Fin (2 ^ n)) (i : Fin (k + 1)) : Bool :=
+  RoundConsistency.roundConsistencyCheck (α i)
+    (fun t => (fiberPoint ω s z i t, w i (fiberPoint ω s z i t)))
+    (if h : (i : ℕ) < k then w ⟨i + 1, by omega⟩ (foldPoint ω s z i)
+      else q.eval (foldPoint ω s z i))
+
+/-- **The fold check of the query `z` at level `i`.** The verifier reads word `i` at the
+`2 ^ s i` points `fiberPoint ω s z i`, reads the next value (`nextValue`), and checks that the
+interpolant of the values at `α i` equals it. -/
+def checkFold {c₀ c : OracleScope} [PrefixOf c₀ c] (f : OracleHandle c₀ (historySlot F k))
+    (α : Fin (k + 1) → F) (q : CPolynomial F) (z : Fin (2 ^ n)) (i : Fin (k + 1)) :
+    VerifierComp c Unit := do
+  let ys : Fin (2 ^ (s i : ℕ)) → F ←
+    VerifierComp.ofFn _ fun t => VerifierComp.query f (i, fiberPoint ω s z i t)
+  let next ← nextValue ω s f q z i
+  VerifierComp.check "fold"
+    (RoundConsistency.roundConsistencyCheck (α i) (fun t => (fiberPoint ω s z i t, ys t)) next)
+
+/-- **The query phase of FRI.** For each query `zs m`, in order, the verifier checks every fold
+on its path, from level `0` to level `k` (`checkFold`). -/
+def checkQueries {c₀ c : OracleScope} [PrefixOf c₀ c] (f : OracleHandle c₀ (historySlot F k))
+    (α : Fin (k + 1) → F) (q : CPolynomial F) {l : ℕ} (zs : Fin l → Fin (2 ^ n)) :
+    VerifierComp c Unit := do
+  let _ ← VerifierComp.ofFn l fun m => VerifierComp.ofFn (k + 1) fun i =>
+    checkFold ω s f α q (zs m) i
+  pure ()
+
+/-- Under total evaluation, `checkFold` makes one check, `foldConsistent`, on the words that `f`
+selects. -/
+theorem eval_checkFold {c₀ c : OracleScope} [inst : PrefixOf c₀ c]
+    (f : OracleHandle c₀ (historySlot F k)) (α : Fin (k + 1) → F) (q : CPolynomial F)
+    (z : Fin (2 ^ n)) (i : Fin (k + 1)) (d : c.bundle.Data) :
+    (checkFold ω s f α q z i : VerifierComp c Unit).eval d =
+      ([⟨"fold", foldConsistent ω s (f.f (inst.map.f d)) α q z i⟩], ()) := by
+  rw [checkFold, VerifierComp.eval_monadBind,
+    VerifierComp.eval_ofFn_of_checks_eq_nil d _ _ fun _ => rfl]
+  dsimp only
+  rw [VerifierComp.eval_monadBind, eval_nextValue]
+  rfl
+
+/-- **The checks of the query phase**: for each query `zs m`, in order, the fold checks
+`foldConsistent` at the levels `0, …, k`, on the words that `f` selects. -/
+theorem eval_checkQueries {c₀ c : OracleScope} [inst : PrefixOf c₀ c]
+    (f : OracleHandle c₀ (historySlot F k)) (α : Fin (k + 1) → F) (q : CPolynomial F) {l : ℕ}
+    (zs : Fin l → Fin (2 ^ n)) (d : c.bundle.Data) :
+    (checkQueries ω s f α q zs : VerifierComp c Unit).eval d =
+      ((List.finRange l).flatMap fun m => (List.finRange (k + 1)).map fun i =>
+        ⟨"fold", foldConsistent ω s (f.f (inst.map.f d)) α q (zs m) i⟩, ()) := by
+  rw [checkQueries, VerifierComp.eval_monadBind, VerifierComp.eval_ofFn]
+  simp only [VerifierComp.eval_ofFn, eval_checkFold, VerifierComp.eval_monadPure,
+    List.append_nil, ← List.map_eq_flatMap]
+
+/-! ### The scripts -/
+
+variable (F) in
+/-- The protocol of a fold round: a challenge in `F`, then an oracle word `F → F`. -/
+abbrev foldProtocol : OracleProtocol :=
+  OracleProtocol.challenge F
+    (OracleProtocol.oracle (F → F) OracleInterface.instFunction OracleProtocol.done)
+
+variable (F) in
+/-- The protocol of the final fold: a challenge in `F`, then the final polynomial in the clear. -/
+abbrev finalProtocol : OracleProtocol :=
+  OracleProtocol.challenge F (OracleProtocol.message (CPolynomial F) fun _ => OracleProtocol.done)
+
+variable (n) in
+/-- The protocol of the query round: one challenge, `l` positions of the initial domain. -/
+abbrev queryProtocol (l : ℕ) : OracleProtocol :=
+  OracleProtocol.challenge (Fin l → Fin (2 ^ n)) OracleProtocol.done
+
+/-- **Fold round `i`**, for `i < k`, from the history of `i + 1` words to the history of `i + 2`.
+The statement is the list `α` of the challenges so far and the prover's witness is its current
+polynomial `p`. The verifier sends `β`, and the prover sends the evaluations of
+`fold s i p β` as the new word `g`. The round makes no checks: the query round checks the fold. -/
+def foldRound (i : Fin k) :
+    OracleScript (Fin i → F) (historySlot F i).bundle (Fin (i + 1) → F)
+      (historySlot F (i + 1)).bundle (foldProtocol F) (CPolynomial F) (CPolynomial F) :=
+  protocol
+    input α, oracles f, witness p
+    verifier sends challenge β : F
+    prover sends oracle g : F → F := fun x => (fold s i.castSucc p β).eval x
+    output Fin.snoc α β, oracles appendWord f g, witness fold s i.castSucc p β
+
+/-- **The final fold.** The verifier sends `β`, the prover sends `q = fold s k p β` in the clear,
+and the verifier checks that `q` has degree less than `d`. The output statement is the list of all
+`k + 1` challenges with `q`. The history of `k + 1` words is forwarded. -/
+def finalFold (d : ℕ+) :
+    OracleScript (Fin k → F) (historySlot F k).bundle ((Fin (k + 1) → F) × CPolynomial F)
+      (historySlot F k).bundle (finalProtocol F) (CPolynomial F) (CPolynomial F) :=
+  protocol
+    input α, oracles f, witness p
+    verifier sends challenge β : F
+    prover sends q : CPolynomial F := fold s (Fin.last k) p β
+    verifier checks "degree" : q.natDegree < d
+    output (Fin.snoc α β, q), oracles f, witness q
+
+/-- **The query round.** The verifier sends `l` positions `zs` of the initial domain and checks
+every fold on the path of each (`checkQueries`). The statement, the history and the witness are
+forwarded. -/
+def queryRound (l : ℕ) :
+    OracleScript ((Fin (k + 1) → F) × CPolynomial F) (historySlot F k).bundle
+      ((Fin (k + 1) → F) × CPolynomial F) (historySlot F k).bundle (queryProtocol n l)
+      (CPolynomial F) (CPolynomial F) :=
+  protocol
+    input (α, q), oracles f
+    verifier sends challenge zs : Fin l → Fin (2 ^ n)
+    verifier runs _ := checkQueries ω s f α q zs
+    output (α, q), oracles f
+
+/-- On the transcript `(β, g)`, fold round `i` makes no checks, appends `β` to the challenges and
+appends `g` to the words. -/
+@[simp]
+theorem eval_foldRound (i : Fin k) (α : Fin i → F) (w : Fin (i + 1) → F → F) (β : F)
+    (g : F → F) :
+    (foldRound s i α).eval w ⟨β, ⟨g, ⟨⟩⟩⟩ =
+      ([], Fin.snoc α β, Fin.snoc (α := fun _ => F → F) w g) :=
+  rfl
+
+/-- On the transcript `(β, q)`, the final fold checks that `q` has degree less than `d`, outputs
+the challenges with `β` appended and `q`, and forwards the words. -/
+@[simp]
+theorem eval_finalFold (d : ℕ+) (α : Fin k → F) (w : Fin (k + 1) → F → F) (β : F)
+    (q : CPolynomial F) :
+    (finalFold s d α).eval w ⟨β, ⟨q, ⟨⟩⟩⟩ =
+      ([⟨"degree", decide (q.natDegree < d)⟩], (Fin.snoc α β, q), w) :=
+  rfl
+
+/-- On the queries `zs`, the query round makes the fold checks `foldConsistent` for each query
+and level, in order, and forwards the statement and the words. -/
+@[simp]
+theorem eval_queryRound (l : ℕ) (α : Fin (k + 1) → F) (q : CPolynomial F)
+    (w : Fin (k + 1) → F → F) (zs : Fin l → Fin (2 ^ n)) :
+    (queryRound ω s l (α, q)).eval w ⟨zs, ⟨⟩⟩ =
+      ((List.finRange l).flatMap fun m => (List.finRange (k + 1)).map fun i =>
+        ⟨"fold", foldConsistent ω s w α q (zs m) i⟩, (α, q), w) := by
+  simp only [queryRound, withInputOracles, Choreo.eval, VerifierComp.eval_monadBind,
+    eval_checkQueries, VerifierComp.eval_monadPure, List.append_nil]
+  rfl
+
+end Fri.Choreo

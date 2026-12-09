@@ -1111,13 +1111,17 @@ public import ArkLib.ProofSystem.ConstraintSystem.Lookup
 public import ArkLib.ProofSystem.ConstraintSystem.MemoryChecking
 public import ArkLib.ProofSystem.ConstraintSystem.Plonk
 public import ArkLib.ProofSystem.ConstraintSystem.R1CS
+public import ArkLib.ProofSystem.Fri.Agreement
+public import ArkLib.ProofSystem.Fri.Choreo.Chain
+public import ArkLib.ProofSystem.Fri.Choreo.Completeness
+public import ArkLib.ProofSystem.Fri.Choreo.Rounds
 public import ArkLib.ProofSystem.Fri.ErrorBounds
 public import ArkLib.ProofSystem.Fri.FoldingSoundness
 public import ArkLib.ProofSystem.Fri.Projection
+public import ArkLib.ProofSystem.Fri.QueryCompleteness
 public import ArkLib.ProofSystem.Fri.QuerySoundness
 public import ArkLib.ProofSystem.Fri.RoundConsistency
 public import ArkLib.ProofSystem.Fri.Spec.AdaptiveSoundness
-public import ArkLib.ProofSystem.Fri.Spec.Agreement
 public import ArkLib.ProofSystem.Fri.Spec.BadEvents
 public import ArkLib.ProofSystem.Fri.Spec.Completeness
 public import ArkLib.ProofSystem.Fri.Spec.Execution
@@ -1154,7 +1158,6 @@ public import ArkLib.ProofSystem.Fri.Spec.InputRelation
 public import ArkLib.ProofSystem.Fri.Spec.KnowledgeSoundness
 public import ArkLib.ProofSystem.Fri.Spec.LocalCompleteness
 public import ArkLib.ProofSystem.Fri.Spec.MeasuredKnowledgeSoundness
-public import ArkLib.ProofSystem.Fri.Spec.QueryCompleteness
 public import ArkLib.ProofSystem.Fri.Spec.QueryExecution
 public import ArkLib.ProofSystem.Fri.Spec.QuerySoundness
 public import ArkLib.ProofSystem.Fri.Spec.RoundSoundness
