@@ -16,11 +16,11 @@ This module composes choreographies in sequence and lifts plain choreographies t
 
 **Sequential composition.** `s₁.bindPath s₂` runs the script `s₁` and then, after the path
 `path` of `s₁`'s protocol and with `s₁`'s output statement `mid`, the script `s₂ path mid`. Its
-protocol is `FreeM.append p₁ p₂`, by definition. At the seam, the `finish fwdMap body` leaf of `s₁`
-becomes a verifier step that runs `body` and binds its result `mid`; the script `s₂ path mid`,
-written over `s₁`'s output oracles `Mid`, moves to `s₁`'s oracle scope along `fwdMap`
-(`Choreo.mapBundle`). The prover's state flows from `s₁` to `s₂` unchanged. `s₁.bind s₂` is the
-case where `s₂` does not depend on the path.
+protocol is `FreeM.append p₁ p₂`, by definition. At the seam, the `finish outputOracles decision`
+leaf of `s₁` becomes a `verifierRun` step that runs `decision` and binds its result `mid`; the
+script `s₂ path mid`, written over `s₁`'s output oracles `Mid`, moves to `s₁`'s oracle scope along
+`outputOracles` (`Choreo.mapBundle`). The prover's state flows from `s₁` to `s₂` unchanged.
+`s₁.bind s₂` is the case where `s₂` does not depend on the path.
 
 The verifier of a composed script is the composition of the verifiers of its parts:
 `Verifier.append` in plain mode, and `OracleVerifier.append` in oracle mode, up to
@@ -76,24 +76,25 @@ namespace Choreo
 
 /-- **Sequential composition.** `s₁.bindPath s₂` runs `s₁`, and then `s₂ path mid`, where `path` is
 the path of `s₁`'s protocol and `mid` is `s₁`'s output statement. The verifier's oracle scope in
-`s₂` is `s₁`'s output oracles `Mid`, which the composed script reaches through the `fwdMap` of
-`s₁`'s leaf. The protocol of the composed script is `FreeM.append p₁ p₂`, by definition. -/
+`s₂` is `s₁`'s output oracles `Mid`, which the composed script reaches through the
+`outputOracles` of `s₁`'s leaf. The protocol of the composed script is `FreeM.append p₁ p₂`, by
+definition. -/
 def bindPath {m : Mode} {c : OracleScope} {Mid Out : OracleBundle}
     {P Q R StmtMid StmtOut : Type} {p₁ : m.Tree} {p₂ : Path p₁ → m.Tree}
     (s₁ : Choreo m c Mid P Q StmtMid p₁)
     (s₂ : (path : Path p₁) → StmtMid → Choreo m (.base Mid) Out Q R StmtOut (p₂ path)) :
     Choreo m c Out P R StmtOut (FreeM.append p₁ p₂) :=
   match m, c, P, p₁, s₁, p₂, s₂ with
-  | _, _, _, _, .finish fwdMap body, _, s₂ =>
-      .verifierStep body fun mid => (s₂ ⟨⟩ mid).mapBundle (c' := _) fwdMap
+  | _, _, _, _, .finish outputOracles decision, _, s₂ =>
+      .verifierRun decision fun mid => (s₂ ⟨⟩ mid).mapBundle (c' := _) outputOracles
   | .plain, _, _, _, .send X msg k, p₂, s₂ =>
       .send X msg fun x =>
         (k x).bindPath (p₂ := fun path => p₂ ⟨x, path⟩) fun path => s₂ ⟨x, path⟩
   | .oracle, _, _, _, .send X msg k, p₂, s₂ =>
       .send X msg fun x =>
         (k x).bindPath (p₂ := fun path => p₂ ⟨x, path⟩) fun path => s₂ ⟨x, path⟩
-  | .oracle, _, _, _, .sendOracleInterface X I msg k, p₂, s₂ =>
-      .sendOracleInterface X I msg fun h =>
+  | .oracle, _, _, _, .sendOracle X I msg k, p₂, s₂ =>
+      .sendOracle X I msg fun h =>
         (k h).bindPath (p₂ := fun path => p₂ ⟨⟨⟩, path⟩) fun path => s₂ ⟨⟨⟩, path⟩
   | .plain, _, _, _, .challenge C k, p₂, s₂ =>
       .challenge C fun ch =>
@@ -101,10 +102,10 @@ def bindPath {m : Mode} {c : OracleScope} {Mid Out : OracleBundle}
   | .oracle, _, _, _, .challenge C k, p₂, s₂ =>
       .challenge C fun ch =>
         (k ch).bindPath (p₂ := fun path => p₂ ⟨⟨⟩, path⟩) fun path => s₂ ⟨⟨⟩, path⟩
-  | _, _, _, _, .proverStep step k, _, s₂ => .proverStep step (k.bindPath s₂)
-  | _, _, _, _, .guard name ok k, _, s₂ => .guard name ok (k.bindPath s₂)
-  | _, _, _, _, .verifierStep prog k, _, s₂ =>
-      .verifierStep prog fun a => (k a).bindPath s₂
+  | _, _, _, _, .proverUpdate step k, _, s₂ => .proverUpdate step (k.bindPath s₂)
+  | _, _, _, _, .check name ok k, _, s₂ => .check name ok (k.bindPath s₂)
+  | _, _, _, _, .verifierRun prog k, _, s₂ =>
+      .verifierRun prog fun a => (k a).bindPath s₂
 
 /-- **Sequential composition** where the second script does not depend on the path of the first:
 `s₁.bindPath fun _ => s₂`. -/
@@ -127,30 +128,33 @@ theorem eval_bindPath : {m : Mode} → {c : OracleScope} → {Mid Out : OracleBu
       let (cs₁, midStmt, midData) := s₁.eval d tr₁
       let (cs₂, outStmt, outData) := (s₂ tr₁.path midStmt).eval midData tr₂
       (cs₁ ++ cs₂, outStmt, outData)
-  | _, _, _, _, _, _, _, _, _, _, _, .finish fwdMap body, s₂, d, ⟨⟩, tr₂ => by
-      change ((VerifierComp.eval d body).1 ++
-          (((s₂ ⟨⟩ (VerifierComp.eval d body).2).mapBundle (c' := _) fwdMap).eval d tr₂).1,
-        (((s₂ ⟨⟩ (VerifierComp.eval d body).2).mapBundle (c' := _) fwdMap).eval d tr₂).2.1,
-        (((s₂ ⟨⟩ (VerifierComp.eval d body).2).mapBundle (c' := _) fwdMap).eval d tr₂).2.2) = _
+  | _, _, _, _, _, _, _, _, _, _, _, .finish outputOracles decision, s₂, d, ⟨⟩, tr₂ => by
+      change ((VerifierComp.eval d decision).1 ++
+          (((s₂ ⟨⟩ (VerifierComp.eval d decision).2).mapBundle (c' := _) outputOracles).eval d
+            tr₂).1,
+        (((s₂ ⟨⟩ (VerifierComp.eval d decision).2).mapBundle (c' := _) outputOracles).eval d
+          tr₂).2.1,
+        (((s₂ ⟨⟩ (VerifierComp.eval d decision).2).mapBundle (c' := _) outputOracles).eval d
+          tr₂).2.2) = _
       rw [eval_mapBundle]
       rfl
   | .plain, _, _, _, _, _, _, _, _, _, _, .send _ _ k, s₂, d, ⟨x, tr₁⟩, tr₂ =>
       eval_bindPath (k x) (fun path => s₂ ⟨x, path⟩) d tr₁ tr₂
   | .oracle, _, _, _, _, _, _, _, _, _, _, .send _ _ k, s₂, d, ⟨x, tr₁⟩, tr₂ =>
       eval_bindPath (k x) (fun path => s₂ ⟨x, path⟩) d tr₁ tr₂
-  | .oracle, c, _, _, _, _, _, _, _, _, _, .sendOracleInterface X I _ k, s₂, d, ⟨x, tr₁⟩, tr₂ =>
+  | .oracle, c, _, _, _, _, _, _, _, _, _, .sendOracle X I _ k, s₂, d, ⟨x, tr₁⟩, tr₂ =>
       eval_bindPath (k (OracleMap.snd c.bundle (OracleBundle.of X I)))
         (fun path => s₂ ⟨⟨⟩, path⟩) (d, x) tr₁ tr₂
   | .plain, _, _, _, _, _, _, _, _, _, _, .challenge _ k, s₂, d, ⟨ch, tr₁⟩, tr₂ =>
       eval_bindPath (k ch) (fun path => s₂ ⟨⟨⟩, path⟩) d tr₁ tr₂
   | .oracle, _, _, _, _, _, _, _, _, _, _, .challenge _ k, s₂, d, ⟨ch, tr₁⟩, tr₂ =>
       eval_bindPath (k ch) (fun path => s₂ ⟨⟨⟩, path⟩) d tr₁ tr₂
-  | _, _, _, _, _, _, _, _, _, _, _, .proverStep _ k, s₂, d, tr₁, tr₂ =>
+  | _, _, _, _, _, _, _, _, _, _, _, .proverUpdate _ k, s₂, d, tr₁, tr₂ =>
       eval_bindPath k s₂ d tr₁ tr₂
-  | _, _, _, _, _, _, _, _, _, _, _, .guard name ok k, s₂, d, tr₁, tr₂ => by
+  | _, _, _, _, _, _, _, _, _, _, _, .check name ok k, s₂, d, tr₁, tr₂ => by
       have ih := eval_bindPath k s₂ d tr₁ tr₂
       simp only [bindPath, eval, ih, List.cons_append]
-  | _, _, _, _, _, _, _, _, _, _, _, .verifierStep prog k, s₂, d, tr₁, tr₂ => by
+  | _, _, _, _, _, _, _, _, _, _, _, .verifierRun prog k, s₂, d, tr₁, tr₂ => by
       have ih := eval_bindPath (k (prog.eval d).2) s₂ d tr₁ tr₂
       simp only [bindPath, eval, ih, List.append_assoc]
 
@@ -406,12 +410,12 @@ def toOracleMode {c : OracleScope} {Out : OracleBundle} {P Q StmtOut : Type} :
     {m : Mode} → {p : m.Tree} →
     Choreo m c Out P Q StmtOut p → ToOracleModeType c Out P Q StmtOut m p
   | .oracle, _, _ => PUnit.unit
-  | .plain, _, .finish fwdMap body => .finish fwdMap body
+  | .plain, _, .finish outputOracles decision => .finish outputOracles decision
   | .plain, _, .send X msg k => .send X msg fun x => toOracleMode (k x)
   | .plain, _, .challenge C k => .challenge C fun ch => toOracleMode (k ch)
-  | .plain, _, .proverStep step k => .proverStep step (toOracleMode k)
-  | .plain, _, .guard name ok k => .guard name ok (toOracleMode k)
-  | .plain, _, .verifierStep prog k => .verifierStep prog fun a => toOracleMode (k a)
+  | .plain, _, .proverUpdate step k => .proverUpdate step (toOracleMode k)
+  | .plain, _, .check name ok k => .check name ok (toOracleMode k)
+  | .plain, _, .verifierRun prog k => .verifierRun prog fun a => toOracleMode (k a)
 
 private def EvalToOracleModeProp (c : OracleScope) (Out : OracleBundle) (P Q StmtOut : Type) :
     {m : Mode} → {p : m.Tree} → Choreo m c Out P Q StmtOut p → Prop
@@ -427,12 +431,12 @@ private theorem eval_toOracleMode_aux {c : OracleScope} {Out : OracleBundle} {P 
   | .plain, _, .finish _ _ => fun _ ⟨⟩ => rfl
   | .plain, _, .send _ _ k => fun d ⟨x, tr⟩ => eval_toOracleMode_aux (k x) d tr
   | .plain, _, .challenge _ k => fun d ⟨ch, tr⟩ => eval_toOracleMode_aux (k ch) d tr
-  | .plain, _, .proverStep _ k => fun d tr => eval_toOracleMode_aux k d tr
-  | .plain, _, .guard _ _ k => fun d tr => by
+  | .plain, _, .proverUpdate _ k => fun d tr => eval_toOracleMode_aux k d tr
+  | .plain, _, .check _ _ k => fun d tr => by
       simp only [toOracleMode, eval,
         show (toOracleMode (m := .plain) k).eval d (Protocol.toOracleTranscript _ tr) =
           k.eval d tr from eval_toOracleMode_aux k d tr]
-  | .plain, _, .verifierStep _ k => fun d tr => by
+  | .plain, _, .verifierRun _ k => fun d tr => by
       simp only [toOracleMode, eval,
         show (toOracleMode (m := .plain) (k _)).eval d (Protocol.toOracleTranscript _ tr) =
           (k _).eval d tr from eval_toOracleMode_aux (k _) d tr]

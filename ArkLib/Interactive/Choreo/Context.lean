@@ -36,7 +36,7 @@ queries of `run` and `value` from concrete data gives the result of `eval`. `Ver
 separate type from `OracleComp`, rather than a program in `OracleComp`, for two reasons. Its pure
 interpreter `eval` needs no probability or oracle simulation. Its checks have names and are
 first-order data, so erasure (`ArkLib.Interactive.Choreo.Erase`) can turn each check into a
-`guard` step of a plain script.
+`check` step of a plain script.
 
 **Modes.** `Choreo.Mode` is `.plain` for scripts of plain protocols (`Protocol`) and `.oracle`
 for scripts of oracle protocols (`OracleProtocol`). One script type covers both modes.
@@ -46,8 +46,8 @@ for scripts of oracle protocols (`OracleProtocol`). One script type covers both 
 * `OracleSlot`: an oracle, given by a carrier type and a query interface.
 * `OracleScope`: the oracles in the verifier's scope, growing on the right.
 * `OracleHandle c o`: a way to answer queries to `o` from the oracles of `c`.
-* `PrefixOf c₀ c`: `c₀` is an earlier scope of `c`; `OracleHandle.weaken` moves a handle from
-  `c₀` to `c`.
+* `PrefixOf c₀ c`: `c₀` is an earlier scope of `c`; `OracleMap.weaken` moves a handle, or any
+  oracle map out of the oracles of `c₀`, to `c`.
 * `VerifierCheck`: a named Boolean check.
 * `VerifierComp`: verifier programs with queries and named checks, and their interpreters
   `VerifierComp.eval`, `VerifierComp.run` and `VerifierComp.value`.
@@ -148,16 +148,12 @@ instance PrefixOf.left {c₁ c₂ : OracleScope} {B : OracleBundle} [h : PrefixO
     PrefixOf c₁ (.extend c₂ B) where
   map := h.map.comp (OracleMap.fst c₂.bundle B)
 
-namespace OracleHandle
-
-/-- Weaken an `OracleHandle` from any earlier prefix scope `c₀` into the current oracle scope
-`c`. -/
+/-- Move an oracle map `h` from the oracles of an earlier scope `c₀` to those of the current scope
+`c`. For a handle `h : OracleHandle c₀ o`, `h.weaken : OracleHandle c o`. -/
 @[reducible]
-def weaken {c₀ c : OracleScope} {o : OracleSlot} [PrefixOf c₀ c] (h : OracleHandle c₀ o) :
-    OracleHandle c o :=
+def _root_.Interactive.OracleMap.weaken {c₀ c : OracleScope} {B : OracleBundle} [PrefixOf c₀ c]
+    (h : OracleMap c₀.bundle B) : OracleMap c.bundle B :=
   h.comp (PrefixOf.map (c₁ := c₀) (c₂ := c))
-
-end OracleHandle
 
 /-! ### Named checks and verifier computations (`VerifierComp`) -/
 
@@ -172,7 +168,7 @@ deriving DecidableEq, Repr
 
 /-- **A verifier program over the oracle scope `c`.** It queries oracles in scope, makes named
 Boolean checks, and returns a value of type `α`; it is a monad, so programs are written in `do`
-notation with `VerifierComp.ask` and `VerifierComp.check`. Its pure interpreter
+notation with `VerifierComp.query` and `VerifierComp.check`. Its pure interpreter
 `VerifierComp.eval` computes the checks and the result from concrete oracle data; the oracle
 interpreters `VerifierComp.run` and `VerifierComp.value` agree with it
 (`VerifierComp.simulate_run`, `VerifierComp.simulate_value`). -/
@@ -180,13 +176,14 @@ inductive VerifierComp (c : OracleScope) : Type → Type 1 where
   /-- Return `a` with no queries or checks. -/
   | pure {α : Type} (a : α) : VerifierComp c α
   /-- Query the handle `h`, made at the earlier scope `c₀`, at `q`, and continue with the
-  answer. -/
-  | query {c₀ : OracleScope} (inst : PrefixOf c₀ c) {o : OracleSlot}
+  answer. Programs use the helper `VerifierComp.query`, which continues with `pure`. -/
+  | queryThen {c₀ : OracleScope} (inst : PrefixOf c₀ c) {o : OracleSlot}
       (h : OracleHandle c₀ o) (q : o.Query) {α : Type} (k : o.Resp q → VerifierComp c α) :
       VerifierComp c α
   /-- Check `ok` under the name `name`, then continue with `k`. The check does not stop the
-  program; the interpreters record it (`eval`) or reject when it fails (`run`). -/
-  | require (name : String) (ok : Bool) {α : Type} (k : VerifierComp c α) : VerifierComp c α
+  program; the interpreters record it (`eval`) or reject when it fails (`run`). Programs use the
+  helper `VerifierComp.check`. -/
+  | checkThen (name : String) (ok : Bool) {α : Type} (k : VerifierComp c α) : VerifierComp c α
 
 namespace VerifierComp
 
@@ -194,31 +191,32 @@ namespace VerifierComp
 def bind {c : OracleScope} {α β : Type} :
     VerifierComp c α → (α → VerifierComp c β) → VerifierComp c β
   | .pure a, f => f a
-  | .query inst h q k, f => .query inst h q fun r => bind (k r) f
-  | .require name ok k, f => .require name ok (bind k f)
+  | .queryThen inst h q k, f => .queryThen inst h q fun r => bind (k r) f
+  | .checkThen name ok k, f => .checkThen name ok (bind k f)
 
 /-- `VerifierComp c` is a monad with `pure` and `VerifierComp.bind`. -/
 instance (c : OracleScope) : Monad (VerifierComp c) where
   pure := VerifierComp.pure
   bind := VerifierComp.bind
 
-/-- Query a handle in scope inside a `VerifierComp` `do` block. -/
-def ask {c₀ c : OracleScope} [inst : PrefixOf c₀ c] {o : OracleSlot}
+/-- Query the oracle that the handle `h` selects at `q`, and return the answer. The handle may
+come from an earlier scope `c₀`; the instance `PrefixOf c₀ c` moves it to the current scope. -/
+def query {c₀ c : OracleScope} [inst : PrefixOf c₀ c] {o : OracleSlot}
     (h : OracleHandle c₀ o) (q : o.Query) : VerifierComp c (o.Resp q) :=
-  .query inst h q .pure
+  .queryThen inst h q .pure
 
-/-- Emit a named computable check inside a `VerifierComp` `do` block. -/
+/-- Check the Boolean `ok` under the name `name`. The verifier rejects if the check fails. -/
 def check {c : OracleScope} (name : String) (ok : Bool) : VerifierComp c Unit :=
-  .require name ok (.pure ())
+  .checkThen name ok (.pure ())
 
 /-- Translate a `VerifierComp c α` into `VerifierComp c' α` along
 `m : OracleMap c'.bundle c.bundle`. -/
 def mapBundle {c c' : OracleScope} {α : Type} :
     VerifierComp c α → OracleMap c'.bundle c.bundle → VerifierComp c' α
   | .pure a, _ => .pure a
-  | .query inst h q k, m =>
-      .query (PrefixOf.refl c') ((h.comp inst.map).comp m) q fun r => (k r).mapBundle m
-  | .require name ok k, m => .require name ok (k.mapBundle m)
+  | .queryThen inst h q k, m =>
+      .queryThen (PrefixOf.refl c') ((h.comp inst.map).comp m) q fun r => (k r).mapBundle m
+  | .checkThen name ok k, m => .checkThen name ok (k.mapBundle m)
 
 /-- **The pure interpreter.** `prog.eval d` answers each query of `prog` from the concrete oracle
 data `d` and returns the checks of `prog`, in order, with its result. The verifier accepts when
@@ -226,10 +224,10 @@ every returned check holds. -/
 def eval {c : OracleScope} {α : Type} (d : c.bundle.Data) :
     VerifierComp c α → List VerifierCheck × α
   | .pure a => ([], a)
-  | .query inst (o := o) h q k =>
+  | .queryThen inst (o := o) h q k =>
       let ans : o.Resp q := o.I.answer (h.f (inst.map.f d)) q
       (k ans).eval d
-  | .require name ok k =>
+  | .checkThen name ok k =>
       let (cs, a) := k.eval d
       (⟨name, ok⟩ :: cs, a)
 
@@ -239,31 +237,31 @@ by `route`, and returns `none` (rejects) at the first failed check. -/
 def run {FullB : OracleBundle} {c : OracleScope} (route : OracleMap FullB c.bundle) {α : Type} :
     VerifierComp c α → OptionT (OracleComp FullB.spec) α
   | .pure a => OptionT.mk (Pure.pure (some a))
-  | .query inst h q k => OptionT.mk do
+  | .queryThen inst h q k => OptionT.mk do
       let ans ← ((h.comp inst.map).comp route).impl q
       ((k ans).run route).run
-  | .require _ ok k => OptionT.mk do
+  | .checkThen _ ok k => OptionT.mk do
       if ok then (k.run route).run else Pure.pure none
 
 /-- **The oracle interpreter without checks.** `prog.value route` answers queries as
 `VerifierComp.run` does but ignores the checks, so it always returns the result. The Choreo
 projections use it where a value is needed without the checks: the output oracles after a
-`verifierStep`, and the accepted statement in `Choreo.Public.oracleAccepts`. -/
+`verifierRun`, and the accepted statement in `Choreo.Public.oracleAccepts`. -/
 def value {FullB : OracleBundle} {c : OracleScope} (route : OracleMap FullB c.bundle)
     {α : Type} : VerifierComp c α → OracleComp FullB.spec α
   | .pure a => Pure.pure a
-  | .query inst h q k => do
+  | .queryThen inst h q k => do
       let ans ← ((h.comp inst.map).comp route).impl q
       (k ans).value route
-  | .require _ _ k => k.value route
+  | .checkThen _ _ k => k.value route
 
 /-- Evaluating `prog.mapBundle m` on `d'` equals evaluating `prog` on `m.f d'`. -/
 theorem eval_mapBundle {c c' : OracleScope} {α : Type}
     (m : OracleMap c'.bundle c.bundle) (d' : c'.bundle.Data) : (prog : VerifierComp c α) →
     (prog.mapBundle m).eval d' = prog.eval (m.f d')
   | .pure _ => rfl
-  | .query _ _ _ k => eval_mapBundle m d' (k _)
-  | .require name ok k => by
+  | .queryThen _ _ _ k => eval_mapBundle m d' (k _)
+  | .checkThen name ok k => by
       simp only [mapBundle, eval, eval_mapBundle m d' k]
 
 /-- **`run` agrees with `eval`.** Answering the queries of `prog.run route` from `fullData` gives
@@ -276,13 +274,13 @@ theorem simulate_run {FullB : OracleBundle} {c : OracleScope} (route : OracleMap
         some (prog.eval (route.f fullData)).2
       else none
   | .pure _ => rfl
-  | .query inst (o := o) h q k => by
+  | .queryThen inst (o := o) h q k => by
       simp only [run, OptionT.run_mk, simulateQ_bind]
       have hlaw := ((h.comp inst.map).comp route).law fullData q
       rw [hlaw]
       exact simulate_run route fullData
         (k (o.I.answer (h.f (inst.map.f (route.f fullData))) q))
-  | .require name ok k => by
+  | .checkThen name ok k => by
       simp only [run, OptionT.run_mk, eval]
       cases ok
       · rfl
@@ -294,13 +292,13 @@ theorem simulate_value {FullB : OracleBundle} {c : OracleScope} (route : OracleM
     (fullData : FullB.Data) {α : Type} : (prog : VerifierComp c α) →
     simulateQ (FullB.answer fullData) (prog.value route) = (prog.eval (route.f fullData)).2
   | .pure _ => rfl
-  | .query inst (o := o) h q k => by
+  | .queryThen inst (o := o) h q k => by
       simp only [value, simulateQ_bind]
       have hlaw := ((h.comp inst.map).comp route).law fullData q
       rw [hlaw]
       exact simulate_value route fullData
         (k (o.I.answer (h.f (inst.map.f (route.f fullData))) q))
-  | .require _ _ k => simulate_value route fullData k
+  | .checkThen _ _ k => simulate_value route fullData k
 
 /-- `VerifierComp.eval` distributes over `VerifierComp.bind`. -/
 @[simp] theorem eval_bind {c : OracleScope} {α β : Type} (d : c.bundle.Data) :
@@ -310,8 +308,8 @@ theorem simulate_value {FullB : OracleBundle} {c : OracleScope} (route : OracleM
       let (cs₂, b) := (f a).eval d
       (cs₁ ++ cs₂, b)
   | .pure a, f => rfl
-  | .query _ _ _ k, f => eval_bind d (k _) f
-  | .require name ok k, f => by
+  | .queryThen _ _ _ k, f => eval_bind d (k _) f
+  | .checkThen name ok k, f => by
       simp only [bind, eval, eval_bind d k f, List.cons_append]
 
 /-- `VerifierComp.pure a` makes no checks and evaluates to `a`. -/
@@ -332,11 +330,11 @@ before those of `f`, which runs on the result of `p`. -/
       (cs₁ ++ cs₂, b) :=
   eval_bind d p f
 
-/-- `VerifierComp.ask h q` makes no checks and evaluates to the answer to `q` of the oracle data
+/-- `VerifierComp.query h q` makes no checks and evaluates to the answer to `q` of the oracle data
 that `h` selects. -/
-@[simp] theorem eval_ask {c₀ c : OracleScope} [inst : PrefixOf c₀ c] {o : OracleSlot}
+@[simp] theorem eval_query {c₀ c : OracleScope} [inst : PrefixOf c₀ c] {o : OracleSlot}
     (d : c.bundle.Data) (h : OracleHandle c₀ o) (q : o.Query) :
-    (VerifierComp.ask h q : VerifierComp c (o.Resp q)).eval d =
+    (VerifierComp.query h q : VerifierComp c (o.Resp q)).eval d =
       ([], o.I.answer (h.f (inst.map.f d)) q) := rfl
 
 /-- `VerifierComp.check name ok` makes the single check `⟨name, ok⟩` and returns `()`. -/

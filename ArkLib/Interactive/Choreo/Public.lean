@@ -75,7 +75,7 @@ noncomputable still has a computable verifier, by writing its public script dire
 * **Mode-indexed workers.** `compile` and `outputMap` interpret only oracle-mode scripts, but they
   are defined by structural recursion on `Public m c Out StmtOut p` for every mode `m`. Lean's
   structural recursion on an inductive family needs the index `m` to stay a variable, and
-  `sendOracleInterface` exists only at `m = .oracle`. Each worker therefore has a codomain family
+  `sendOracle` exists only at `m = .oracle`. Each worker therefore has a codomain family
   (`CompileType`, `OutputMapType`) that is `PUnit` at `.plain` and the intended function type at
   `.oracle`. On an oracle-mode script the worker's type reduces to the function type, so the
   worker is applied directly: `s.compile v route msgs`.
@@ -84,10 +84,11 @@ noncomputable still has a computable verifier, by writing its public script dire
   accepted statement as a function of the oracle data are then `VerifierComp.run`,
   `VerifierComp.value` and `VerifierComp.eval` of the same program, and their agreement is
   `VerifierComp.simulate_run` and `VerifierComp.simulate_value`.
-* **Output oracles outside the body.** At `finish fwdMap body`, the output oracles are `fwdMap`,
-  a map from the oracle scope that does not see the output statement. Answering an output oracle
-  query therefore runs no check of `body`. A `verifierStep` before the leaf can still bind values
-  that `fwdMap` uses; `outputMap` reruns that step's queries for each output query.
+* **Output oracles outside the decision.** At `finish outputOracles decision`, the output oracles
+  are `outputOracles`, a map from the oracle scope that does not see the output statement.
+  Answering an output oracle query therefore runs no check of `decision`. A `verifierRun` before
+  the leaf can still bind values that `outputOracles` uses; `outputMap` reruns that step's queries
+  for each output query.
 * **Routes.** The oracle data of a script at scope `c` is a function of the verifier's full oracle
   data `FullB` (the input oracles and the oracle messages on the view's path). `compile` carries
   this function as `route : OracleMap FullB c.bundle` and the oracle messages still to come as
@@ -118,20 +119,20 @@ the prover's message functions and private-state updates, so the verifier projec
 it cannot depend on the prover. `Choreo.toPublic` forgets the prover of a full script. -/
 inductive Public :
     (m : Mode) → (c : OracleScope) → (Out : OracleBundle) → (StmtOut : Type) → m.Tree → Type 1
-  /-- The end of the protocol. The verifier runs `body`, whose result is the output statement, and
-  exposes the output oracles `fwdMap`, a map from the current oracle scope. -/
+  /-- The verifier's last step. It runs `decision`, whose result is the output statement, and
+  outputs the oracles `outputOracles`, a map from the current oracle scope. -/
   | finish {m : Mode} {c : OracleScope} {Out : OracleBundle} {StmtOut : Type}
-      (fwdMap : OracleMap c.bundle Out) (body : VerifierComp c StmtOut) :
+      (outputOracles : OracleMap c.bundle Out) (decision : VerifierComp c StmtOut) :
       Public m c Out StmtOut (.pure ())
   /-- The prover sends a public message `x : X`, which enters the verifier's scope. The rest of
   the protocol may depend on `x`. -/
   | send {m : Mode} {c : OracleScope} {Out : OracleBundle} {StmtOut : Type}
       (X : Type) {rest : X → m.Tree} (k : (x : X) → Public m c Out StmtOut (rest x)) :
       Public m c Out StmtOut (m.message X rest)
-  /-- The prover sends an oracle message of type `X` with query interface `I` (oracle mode only).
-  The verifier does not read the message; it receives a handle to query it, and the oracle scope
-  grows by one slot. The rest of the protocol does not depend on the message. -/
-  | sendOracleInterface {c : OracleScope} {Out : OracleBundle} {StmtOut : Type}
+  /-- The prover sends `x : X` as an oracle, which the verifier may query through the interface
+  `I` but cannot read (oracle mode only). The oracle scope gains a slot for `x`, and the rest of
+  the script receives a handle to that slot. The rest of the protocol does not depend on `x`. -/
+  | sendOracle {c : OracleScope} {Out : OracleBundle} {StmtOut : Type}
       (X : Type) (I : OracleInterface X) {rest : OracleProtocol}
       (k : OracleHandle (.extend c (OracleBundle.of X I)) ⟨X, I⟩ →
         Public .oracle (.extend c (OracleBundle.of X I)) Out StmtOut rest) :
@@ -142,12 +143,12 @@ inductive Public :
       (C : Type) {rest : m.Tree} (k : C → Public m c Out StmtOut rest) :
       Public m c Out StmtOut (m.challenge C rest)
   /-- The verifier makes a named check `ok`; it rejects if `ok` is false. -/
-  | guard {m : Mode} {c : OracleScope} {Out : OracleBundle} {StmtOut : Type} {p : m.Tree}
+  | check {m : Mode} {c : OracleScope} {Out : OracleBundle} {StmtOut : Type} {p : m.Tree}
       (name : String) (ok : Bool) (k : Public m c Out StmtOut p) :
       Public m c Out StmtOut p
   /-- The verifier runs a query-and-check computation `prog` in the middle of the protocol. Its
   result `a : α` enters the verifier's scope. -/
-  | verifierStep {m : Mode} {c : OracleScope} {Out : OracleBundle} {StmtOut α : Type}
+  | verifierRun {m : Mode} {c : OracleScope} {Out : OracleBundle} {StmtOut α : Type}
       {p : m.Tree} (prog : VerifierComp c α) (k : α → Public m c Out StmtOut p) :
       Public m c Out StmtOut p
 
@@ -168,19 +169,19 @@ verifier from the concrete data. The verifier projections are characterized thro
 def eval : {m : Mode} → {c : OracleScope} → {Out : OracleBundle} → {StmtOut : Type} →
     {p : m.Tree} → Public m c Out StmtOut p → c.bundle.Data → Generic.Transcript m.roles p →
     List VerifierCheck × StmtOut × Out.Data
-  | _, _, _, _, _, .finish fwdMap body, d, _ =>
-      let (cs, out) := body.eval d
-      (cs, out, fwdMap.f d)
+  | _, _, _, _, _, .finish outputOracles decision, d, _ =>
+      let (cs, out) := decision.eval d
+      (cs, out, outputOracles.f d)
   | .plain, _, _, _, _, .send _ k, d, ⟨x, tr⟩ => (k x).eval d tr
   | .oracle, _, _, _, _, .send _ k, d, ⟨x, tr⟩ => (k x).eval d tr
-  | .oracle, c, _, _, _, .sendOracleInterface X I k, d, ⟨x, tr⟩ =>
+  | .oracle, c, _, _, _, .sendOracle X I k, d, ⟨x, tr⟩ =>
       (k (OracleMap.snd c.bundle (OracleBundle.of X I))).eval (d, x) tr
   | .plain, _, _, _, _, .challenge _ k, d, ⟨ch, tr⟩ => (k ch).eval d tr
   | .oracle, _, _, _, _, .challenge _ k, d, ⟨ch, tr⟩ => (k ch).eval d tr
-  | _, _, _, _, _, .guard name ok k, d, tr =>
+  | _, _, _, _, _, .check name ok k, d, tr =>
       let (cs, out, outD) := k.eval d tr
       (⟨name, ok⟩ :: cs, out, outD)
-  | _, _, _, _, _, .verifierStep prog k, d, tr =>
+  | _, _, _, _, _, .verifierRun prog k, d, tr =>
       let (cs₁, a) := prog.eval d
       let (cs₂, out, outD) := (k a).eval d tr
       (cs₁ ++ cs₂, out, outD)
@@ -269,12 +270,12 @@ view `v` of the transcript, the route `route` from the verifier's full oracle da
 current scope, and the route `msgs` to the oracle messages still to come on `v`'s path, `compile`
 returns the `VerifierComp` program over `FullB` that makes every check and query of the script
 along `v` and returns its output statement. Each oracle message moves from `msgs` into the scope;
-each `guard` becomes a named check; each `verifierStep` and the final body run their programs
-along `route`. Plain scripts are sent to `PUnit.unit`.
+each `check` becomes a named check; each `verifierRun` and the final `decision` run their
+programs along `route`. Plain scripts are sent to `PUnit.unit`.
 
-`compile` builds the program after a check whether or not the check holds: a `guard` becomes
-`.require name ok rest` with `rest` already in place, and `VerifierComp.bind` applies the
-continuation of a `verifierStep` as soon as its program returns. `VerifierComp.run` rejects at the
+`compile` builds the program after a check whether or not the check holds: a `check` becomes
+`.checkThen name ok rest` with `rest` already in place, and `VerifierComp.bind` applies the
+continuation of a `verifierRun` as soon as its program returns. `VerifierComp.run` rejects at the
 first failed check and makes no later query, so the verdict and the oracle queries are those of a
 verifier that stops there. A rejecting transcript can still cost pure work after the failed check,
 up to the next query. -/
@@ -282,16 +283,17 @@ def compile {FullB Out : OracleBundle} {StmtOut : Type} :
     {m : Mode} → {c : OracleScope} → {p : m.Tree} →
     Public m c Out StmtOut p → CompileType FullB c StmtOut m p
   | .plain, _, _, _ => PUnit.unit
-  | .oracle, _, _, .finish _ body => fun _ route _ => body.mapBundle (c' := .base FullB) route
+  | .oracle, _, _, .finish _ decision => fun _ route _ =>
+      decision.mapBundle (c' := .base FullB) route
   | .oracle, _, _, .send _ k => fun ⟨x, v⟩ route msgs => compile (k x) v route msgs
-  | .oracle, c, _, .sendOracleInterface X I k => fun ⟨⟨⟩, v⟩ route msgs =>
+  | .oracle, c, _, .sendOracle X I k => fun ⟨⟨⟩, v⟩ route msgs =>
       compile (k (OracleMap.snd c.bundle (OracleBundle.of X I))) v
         (route.pair ((OracleMap.fst _ _).comp msgs))
         ((OracleMap.snd (OracleBundle.of X I) _).comp msgs)
   | .oracle, _, _, .challenge _ k => fun ⟨ch, v⟩ route msgs => compile (k ch) v route msgs
-  | .oracle, _, _, .guard name ok k => fun v route msgs =>
-      .require name ok (compile k v route msgs)
-  | .oracle, _, _, .verifierStep prog k => fun v route msgs =>
+  | .oracle, _, _, .check name ok k => fun v route msgs =>
+      .checkThen name ok (compile k v route msgs)
+  | .oracle, _, _, .verifierRun prog k => fun v route msgs =>
       (prog.mapBundle (c' := .base FullB) route).bind fun a => compile (k a) v route msgs
 
 /-- The type of `outputMap` at mode `m`: `PUnit` for plain scripts, which `outputMap` does not
@@ -305,22 +307,23 @@ def OutputMapType (FullB : OracleBundle) (c : OracleScope) (Out : OracleBundle) 
 
 /-- **The output oracles of an oracle script along a view.** With `v`, `route` and `msgs` as in
 `compile`, `outputMap` is the oracle map from the verifier's full oracle data to the output
-oracles: `fwdMap.comp route` at the leaf `finish fwdMap body`. It does not run the checks of
-`body`. Values bound by an earlier `verifierStep` are recomputed with that step's queries
-(`OracleMap.bind`) whenever an output oracle is queried. Plain scripts are sent to `PUnit.unit`. -/
+oracles: `outputOracles.comp route` at the leaf `finish outputOracles decision`. It does not run
+the checks of `decision`. Values bound by an earlier `verifierRun` are recomputed with that step's
+queries (`OracleMap.bind`) whenever an output oracle is queried. Plain scripts are sent to
+`PUnit.unit`. -/
 def outputMap {FullB Out : OracleBundle} {StmtOut : Type} :
     {m : Mode} → {c : OracleScope} → {p : m.Tree} →
     Public m c Out StmtOut p → OutputMapType FullB c Out m p
   | .plain, _, _, _ => PUnit.unit
-  | .oracle, _, _, .finish fwdMap _ => fun _ route _ => fwdMap.comp route
+  | .oracle, _, _, .finish outputOracles _ => fun _ route _ => outputOracles.comp route
   | .oracle, _, _, .send _ k => fun ⟨x, v⟩ route msgs => outputMap (k x) v route msgs
-  | .oracle, c, _, .sendOracleInterface X I k => fun ⟨⟨⟩, v⟩ route msgs =>
+  | .oracle, c, _, .sendOracle X I k => fun ⟨⟨⟩, v⟩ route msgs =>
       outputMap (k (OracleMap.snd c.bundle (OracleBundle.of X I))) v
         (route.pair ((OracleMap.fst _ _).comp msgs))
         ((OracleMap.snd (OracleBundle.of X I) _).comp msgs)
   | .oracle, _, _, .challenge _ k => fun ⟨ch, v⟩ route msgs => outputMap (k ch) v route msgs
-  | .oracle, _, _, .guard _ _ k => fun v route msgs => outputMap k v route msgs
-  | .oracle, _, _, .verifierStep prog k => fun v route msgs =>
+  | .oracle, _, _, .check _ _ k => fun v route msgs => outputMap k v route msgs
+  | .oracle, _, _, .verifierRun prog k => fun v route msgs =>
       OracleMap.bind (prog.value route) (fun d => (prog.eval (route.f d)).2)
         (fun d => VerifierComp.simulate_value route d prog)
         fun a => outputMap (k a) v route msgs
@@ -340,11 +343,11 @@ private theorem eval_compile_aux {FullB Out : OracleBundle} {StmtOut : Type} :
     {m : Mode} → {c : OracleScope} → {p : m.Tree} → (s : Public m c Out StmtOut p) →
     EvalCompileProp FullB Out StmtOut s
   | .plain, _, _, _ => trivial
-  | .oracle, _, _, .finish _ body => fun ⟨⟩ route _ fullData _ =>
+  | .oracle, _, _, .finish _ decision => fun ⟨⟩ route _ fullData _ =>
       ⟨by simp only [compile, eval, VerifierComp.eval_mapBundle], rfl⟩
   | .oracle, _, _, .send _ k => fun ⟨x, tr⟩ route msgs fullData hmsgs =>
       eval_compile_aux (k x) tr route msgs fullData hmsgs
-  | .oracle, c, _, .sendOracleInterface X I k => fun ⟨x, tr⟩ route msgs fullData hmsgs => by
+  | .oracle, c, _, .sendOracle X I k => fun ⟨x, tr⟩ route msgs fullData hmsgs => by
       have hsnd : ((OracleMap.snd (OracleBundle.of X I) _).comp msgs).f fullData =
           viewMessages _ tr := by
         change (msgs.f fullData).2 = viewMessages _ tr
@@ -362,13 +365,13 @@ private theorem eval_compile_aux {FullB Out : OracleBundle} {StmtOut : Type} :
       exact ih
   | .oracle, _, _, .challenge _ k => fun ⟨ch, tr⟩ route msgs fullData hmsgs =>
       eval_compile_aux (k ch) tr route msgs fullData hmsgs
-  | .oracle, _, _, .guard name ok k => fun tr route msgs fullData hmsgs => by
+  | .oracle, _, _, .check name ok k => fun tr route msgs fullData hmsgs => by
       have ⟨ih1, ih2⟩ := eval_compile_aux k tr route msgs fullData hmsgs
       refine ⟨?_, ih2⟩
       change VerifierComp.eval (c := .base FullB) fullData
-        (VerifierComp.require name ok (k.compile (toView _ tr) route msgs)) = _
+        (VerifierComp.checkThen name ok (k.compile (toView _ tr) route msgs)) = _
       simp only [VerifierComp.eval, ih1, eval]
-  | .oracle, _, _, .verifierStep prog k => fun tr route msgs fullData hmsgs => by
+  | .oracle, _, _, .verifierRun prog k => fun tr route msgs fullData hmsgs => by
       have ⟨ih1, ih2⟩ := eval_compile_aux (k (prog.eval (route.f fullData)).2) tr route msgs
         fullData hmsgs
       refine ⟨?_, ?_⟩

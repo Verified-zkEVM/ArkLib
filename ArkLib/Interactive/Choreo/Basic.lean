@@ -48,9 +48,8 @@ defined on the public part, so they do not depend on the honest prover.
 * `Choreo`: a choreography of a two-party interactive proof (plain mode) or interactive oracle
   reduction (oracle mode).
 * `PlainChoreo`: a plain-mode choreography with no input or output oracles.
-* `Choreo.sendOracle`, `Choreo.done`, `Choreo.plainDone`, `Choreo.sendDet`, `Choreo.plainSend`,
-  `Choreo.plainSendDet`, `Choreo.sendOracleDet`, `Choreo.plainProve`: smart constructors for
-  common steps.
+* `Choreo.done`, `Choreo.plainDone`, `Choreo.sendDet`, `Choreo.plainSend`, `Choreo.plainSendDet`,
+  `Choreo.sendOracleDet`, `Choreo.plainProverUpdate`: smart constructors for common steps.
 * `Choreo.mapBundle`: move a script to a larger oracle scope along an `OracleMap`.
 * `Choreo.eval`: the checks, output statement and output oracle data of a script on a full
   transcript, computed from the concrete oracle data.
@@ -75,7 +74,7 @@ defined on the public part, so they do not depend on the honest prover.
 * `eval` is defined by its own recursion rather than as `toPublic` followed by `Public.eval`, so
   that `dsimp only [Choreo.eval]` unfolds it on a concrete script. `eval_toPublic` relates the
   two.
-* `sendOracleInterface` gives its continuation an abstract handle. Every interpreter passes
+* `sendOracle` gives its continuation an abstract handle. Every interpreter passes
   `OracleMap.snd c.bundle (OracleBundle.of X I)`, the handle to the newest slot.
 * The verifier projections are `abbrev`s for the projections of the public part. Their
   characterization theorems are stated with `Choreo.eval`, which proofs about concrete scripts
@@ -108,7 +107,7 @@ the protocol `p`. It ends with the output statement and output oracles.
 
 * `m`: the protocol mode, `.plain` (`Protocol`) or `.oracle` (`OracleProtocol`).
 * `c`: the oracles the verifier can query so far: the input oracles, then one slot per oracle
-  message. Each `sendOracleInterface` adds a slot on the right.
+  message. Each `sendOracle` adds a slot on the right.
 * `Out`: the output oracle bundle.
 * `P`, `Q`: the types of the honest prover's private state at the start and at the end. They are
   only type indices, so no verifier check can read a private value.
@@ -117,28 +116,29 @@ the protocol `p`. It ends with the output statement and output oracles.
 inductive Choreo :
     (m : Mode) → (c : OracleScope) → (Out : OracleBundle) → (P Q StmtOut : Type) →
     m.Tree → Type 1
-  /-- The end of the script. The verifier runs `body`, which may query the oracles in scope and
-  make named checks, and returns the output statement. The output oracles are `fwdMap`, a
-  selection of the oracles in scope that does not depend on the statement or on `body`'s
-  result. -/
+  /-- The verifier's last step. It runs `decision`, which may query the oracles in scope and make
+  named checks, and whose result is the output statement. The output oracles are `outputOracles`,
+  a map from the oracles in scope; they do not depend on the output statement or on the result of
+  `decision`. -/
   | finish {m : Mode} {c : OracleScope} {Out : OracleBundle} {Q StmtOut : Type}
-      (fwdMap : OracleMap c.bundle Out) (body : VerifierComp c StmtOut) :
+      (outputOracles : OracleMap c.bundle Out) (decision : VerifierComp c StmtOut) :
       Choreo m c Out Q Q StmtOut (.pure ())
-  /-- The prover sends a public message `x : X`, computed by `msg` from its private state and the
-  data of the current oracle scope `c`, which holds the input oracles and every oracle message
-  sent so far; `msg` also returns the next private state. The rest of the protocol `rest x`
-  and the next private state type `P' x` may depend on `x`. -/
+  /-- The prover sends the public message `x : X`. It computes `x` and its next private state with
+  `msg`, from its private state and the data of the oracles in scope (the input oracles and every
+  oracle message so far). The verifier reads `x`, and the rest of the protocol `rest x` and the
+  next private-state type `P' x` may depend on it. -/
   | send {m : Mode} {c : OracleScope} {Out : OracleBundle} {P Q StmtOut : Type}
       (X : Type) {P' : X → Type} {rest : X → m.Tree}
       (msg : P → c.bundle.Data → ProbComp ((x : X) × P' x))
       (k : (x : X) → Choreo m c Out (P' x) Q StmtOut (rest x)) :
       Choreo m c Out P Q StmtOut (m.message X rest)
-  /-- The prover sends an oracle message of type `X` with query interface `I` (oracle mode
-  only). The verifier does not see the message; it gets a new oracle slot, and the continuation
-  receives a handle to that slot for later queries. The rest of the protocol cannot depend on the
-  message. Every interpreter passes `OracleMap.snd c.bundle (OracleBundle.of X I)`, the handle to
-  the newest slot. -/
-  | sendOracleInterface {c : OracleScope} {Out : OracleBundle} {P Q StmtOut : Type}
+  /-- The prover sends `x : X` as an oracle, which the verifier may query through the interface
+  `I` but cannot read (oracle mode only). The prover computes `x` and its next private state with
+  `msg`, as for `send`. The oracle scope gains a slot for `x`, and the rest of the script `k`
+  receives a handle to that slot, through which the verifier queries `x`. The rest of the protocol
+  cannot depend on `x`. Every interpreter passes `OracleMap.snd c.bundle (OracleBundle.of X I)`,
+  the handle to the newest slot. -/
+  | sendOracle {c : OracleScope} {Out : OracleBundle} {P Q StmtOut : Type}
       (X : Type) (I : OracleInterface X) {P' : Type} {rest : OracleProtocol}
       (msg : P → c.bundle.Data → ProbComp (X × P'))
       (k : OracleHandle (.extend c (OracleBundle.of X I)) ⟨X, I⟩ →
@@ -150,22 +150,22 @@ inductive Choreo :
       (C : Type) {rest : m.Tree}
       (k : C → Choreo m c Out P Q StmtOut rest) :
       Choreo m c Out P Q StmtOut (m.challenge C rest)
-  /-- The prover updates its private state by `step`, with no message. The verifier does not see
-  this step. -/
-  | proverStep {m : Mode} {c : OracleScope} {Out : OracleBundle} {P P' Q StmtOut : Type}
+  /-- The prover updates its private state with `step`, which may read the data of the oracles in
+  scope. Nothing is sent, and the verifier does not see this step. -/
+  | proverUpdate {m : Mode} {c : OracleScope} {Out : OracleBundle} {P P' Q StmtOut : Type}
       {p : m.Tree}
       (step : P → c.bundle.Data → ProbComp P')
       (k : Choreo m c Out P' Q StmtOut p) :
       Choreo m c Out P Q StmtOut p
-  /-- The verifier checks the Boolean `ok`, computed from the public values in scope, and
-  records the check under `name`. The verifier rejects if any check fails. -/
-  | guard {m : Mode} {c : OracleScope} {Out : OracleBundle} {P Q StmtOut : Type} {p : m.Tree}
+  /-- The verifier checks the Boolean `ok`, computed from the public values in scope, under the
+  name `name`. The verifier rejects if any check fails. -/
+  | check {m : Mode} {c : OracleScope} {Out : OracleBundle} {P Q StmtOut : Type} {p : m.Tree}
       (name : String) (ok : Bool)
       (k : Choreo m c Out P Q StmtOut p) :
       Choreo m c Out P Q StmtOut p
-  /-- The verifier runs `prog` in the middle of the script: oracle queries and named checks with
-  a result `a : α`. Later steps may use `a`. -/
-  | verifierStep {m : Mode} {c : OracleScope} {Out : OracleBundle} {P Q StmtOut α : Type}
+  /-- The verifier runs `prog`, which may query the oracles in scope and make named checks, in the
+  middle of the script. Its result `a : α` is public, and later steps may use it. -/
+  | verifierRun {m : Mode} {c : OracleScope} {Out : OracleBundle} {P Q StmtOut α : Type}
       {p : m.Tree}
       (prog : VerifierComp c α)
       (k : α → Choreo m c Out P Q StmtOut p) :
@@ -178,27 +178,21 @@ abbrev PlainChoreo (P Q StmtOut : Type) (p : Protocol) : Type 1 :=
 
 namespace Choreo
 
-/-- Ergonomic `sendOracle` smart constructor taking an `OracleSlot`. -/
-abbrev sendOracle {c : OracleScope} {Out : OracleBundle} {P Q StmtOut : Type}
-    (o : OracleSlot) {P' : Type} {rest : OracleProtocol}
-    (msg : P → c.bundle.Data → ProbComp (o.X × P'))
-    (k : OracleHandle (.extend c o.bundle) o →
-      Choreo .oracle (.extend c o.bundle) Out P' Q StmtOut rest) :
-    Choreo .oracle c Out P Q StmtOut (OracleProtocol.oracle o.X o.I rest) :=
-  .sendOracleInterface o.X o.I msg k
-
-/-- Pure leaf with no extra queries or checks. -/
+/-- The end of a script whose verifier makes no queries or checks: the output statement is `out`
+and the output oracles are `outputOracles`. -/
 abbrev done {m : Mode} {c : OracleScope} {Out : OracleBundle} {Q StmtOut : Type}
-    (out : StmtOut) (fwdMap : OracleMap c.bundle Out) :
+    (out : StmtOut) (outputOracles : OracleMap c.bundle Out) :
     Choreo m c Out Q Q StmtOut (.pure ()) :=
-  .finish fwdMap (.pure out)
+  .finish outputOracles (.pure out)
 
-/-- Pure leaf for plain-mode choreographies with empty output bundle. -/
+/-- The end of a plain script with no output oracles whose verifier makes no queries or checks:
+the output statement is `out`. -/
 abbrev plainDone {Q StmtOut : Type} (out : StmtOut) :
     PlainChoreo Q Q StmtOut Protocol.done :=
   .finish (OracleMap.id .empty) (.pure out)
 
-/-- Pure deterministic prover message (no coins). -/
+/-- `send` with a deterministic message function: the prover computes the message and its next
+private state without randomness. -/
 abbrev sendDet {m : Mode} {c : OracleScope} {Out : OracleBundle} {P Q StmtOut : Type}
     (X : Type) {P' : X → Type} {rest : X → m.Tree}
     (msg : P → c.bundle.Data → (x : X) × P' x)
@@ -206,7 +200,7 @@ abbrev sendDet {m : Mode} {c : OracleScope} {Out : OracleBundle} {P Q StmtOut : 
     Choreo m c Out P Q StmtOut (m.message X rest) :=
   .send X (fun p d => pure (msg p d)) k
 
-/-- Plain-mode prover message ignoring the empty oracle data. -/
+/-- `send` in a plain script, with a message function that does not read the oracle data. -/
 abbrev plainSend {c : OracleScope} {Out : OracleBundle} {P Q StmtOut : Type}
     (X : Type) {P' : X → Type} {rest : X → Protocol}
     (msg : P → ProbComp ((x : X) × P' x))
@@ -214,7 +208,8 @@ abbrev plainSend {c : OracleScope} {Out : OracleBundle} {P Q StmtOut : Type}
     Choreo .plain c Out P Q StmtOut (Protocol.message X rest) :=
   .send X (fun p _ => msg p) k
 
-/-- Pure deterministic plain-mode prover message. -/
+/-- `send` in a plain script, with a deterministic message function that does not read the
+oracle data. -/
 abbrev plainSendDet {c : OracleScope} {Out : OracleBundle} {P Q StmtOut : Type}
     (X : Type) {P' : X → Type} {rest : X → Protocol}
     (msg : P → (x : X) × P' x)
@@ -222,21 +217,23 @@ abbrev plainSendDet {c : OracleScope} {Out : OracleBundle} {P Q StmtOut : Type}
     Choreo .plain c Out P Q StmtOut (Protocol.message X rest) :=
   .send X (fun p _ => pure (msg p)) k
 
-/-- Pure deterministic oracle message (no coins). -/
+/-- `sendOracle` with a deterministic message function and the query interface found by
+instance search. -/
 abbrev sendOracleDet {c : OracleScope} {Out : OracleBundle} {P Q StmtOut : Type}
     (X : Type) [I : OracleInterface X] {P' : Type} {rest : OracleProtocol}
     (msg : P → c.bundle.Data → X × P')
     (k : OracleHandle (.extend c (OracleBundle.of X I)) ⟨X, I⟩ →
       Choreo .oracle (.extend c (OracleBundle.of X I)) Out P' Q StmtOut rest) :
     Choreo .oracle c Out P Q StmtOut (OracleProtocol.oracle X I rest) :=
-  .sendOracleInterface X I (fun p d => pure (msg p d)) k
+  .sendOracle X I (fun p d => pure (msg p d)) k
 
-/-- Plain-mode prover private update ignoring the empty oracle data. -/
-abbrev plainProve {c : OracleScope} {Out : OracleBundle} {P P' Q StmtOut : Type} {p : Protocol}
+/-- `proverUpdate` in a plain script, with an update that does not read the oracle data. -/
+abbrev plainProverUpdate {c : OracleScope} {Out : OracleBundle} {P P' Q StmtOut : Type}
+    {p : Protocol}
     (step : P → ProbComp P')
     (k : Choreo .plain c Out P' Q StmtOut p) :
     Choreo .plain c Out P Q StmtOut p :=
-  .proverStep (fun p _ => step p) k
+  .proverUpdate (fun p _ => step p) k
 
 /-! ### Context transport -/
 
@@ -246,23 +243,23 @@ def mapBundle : {mode : Mode} → {c c' : OracleScope} → {Out : OracleBundle} 
     {P Q StmtOut : Type} → {p : mode.Tree} →
     Choreo mode c Out P Q StmtOut p → OracleMap c'.bundle c.bundle →
     Choreo mode c' Out P Q StmtOut p
-  | _, _, _, _, _, _, _, _, .finish fwdMap body, m =>
-      .finish (fwdMap.comp m) (body.mapBundle m)
+  | _, _, _, _, _, _, _, _, .finish outputOracles decision, m =>
+      .finish (outputOracles.comp m) (decision.mapBundle m)
   | _, _, _, _, _, _, _, _, .send X msg k, m =>
       .send X (fun p d' => msg p (m.f d')) fun x => (k x).mapBundle m
-  | .oracle, c, c', _, _, _, _, _, .sendOracleInterface X I msg k, m =>
-      .sendOracleInterface X I (fun p d' => msg p (m.f d')) fun _ =>
+  | .oracle, c, c', _, _, _, _, _, .sendOracle X I msg k, m =>
+      .sendOracle X I (fun p d' => msg p (m.f d')) fun _ =>
         (k (OracleMap.snd c.bundle (OracleBundle.of X I))).mapBundle
           (c' := .extend c' (OracleBundle.of X I))
           (m.par (OracleMap.id (OracleBundle.of X I)))
   | _, _, _, _, _, _, _, _, .challenge C k, m =>
       .challenge C fun ch => (k ch).mapBundle m
-  | _, _, _, _, _, _, _, _, .proverStep step k, m =>
-      .proverStep (fun p d' => step p (m.f d')) (k.mapBundle m)
-  | _, _, _, _, _, _, _, _, .guard name ok k, m =>
-      .guard name ok (k.mapBundle m)
-  | _, _, _, _, _, _, _, _, .verifierStep prog k, m =>
-      .verifierStep (prog.mapBundle m) fun a => (k a).mapBundle m
+  | _, _, _, _, _, _, _, _, .proverUpdate step k, m =>
+      .proverUpdate (fun p d' => step p (m.f d')) (k.mapBundle m)
+  | _, _, _, _, _, _, _, _, .check name ok k, m =>
+      .check name ok (k.mapBundle m)
+  | _, _, _, _, _, _, _, _, .verifierRun prog k, m =>
+      .verifierRun (prog.mapBundle m) fun a => (k a).mapBundle m
 
 /-! ### Pure computable evaluation (`eval`) -/
 
@@ -272,20 +269,20 @@ def eval : {m : Mode} → {c : OracleScope} → {Out : OracleBundle} →
     {P Q StmtOut : Type} → {p : m.Tree} →
     Choreo m c Out P Q StmtOut p → c.bundle.Data → Generic.Transcript m.roles p →
     List VerifierCheck × StmtOut × Out.Data
-  | _, _, _, _, _, _, _, .finish fwdMap body, d, _ =>
-      let (cs, out) := body.eval d
-      (cs, out, fwdMap.f d)
+  | _, _, _, _, _, _, _, .finish outputOracles decision, d, _ =>
+      let (cs, out) := decision.eval d
+      (cs, out, outputOracles.f d)
   | .plain, _, _, _, _, _, _, .send _ _ k, d, ⟨x, tr⟩ => (k x).eval d tr
   | .oracle, _, _, _, _, _, _, .send _ _ k, d, ⟨x, tr⟩ => (k x).eval d tr
-  | .oracle, c, _, _, _, _, _, .sendOracleInterface X I _ k, d, ⟨x, tr⟩ =>
+  | .oracle, c, _, _, _, _, _, .sendOracle X I _ k, d, ⟨x, tr⟩ =>
       (k (OracleMap.snd c.bundle (OracleBundle.of X I))).eval (d, x) tr
   | .plain, _, _, _, _, _, _, .challenge _ k, d, ⟨ch, tr⟩ => (k ch).eval d tr
   | .oracle, _, _, _, _, _, _, .challenge _ k, d, ⟨ch, tr⟩ => (k ch).eval d tr
-  | _, _, _, _, _, _, _, .proverStep _ k, d, tr => k.eval d tr
-  | _, _, _, _, _, _, _, .guard name ok k, d, tr =>
+  | _, _, _, _, _, _, _, .proverUpdate _ k, d, tr => k.eval d tr
+  | _, _, _, _, _, _, _, .check name ok k, d, tr =>
       let (cs, out, outD) := k.eval d tr
       (⟨name, ok⟩ :: cs, out, outD)
-  | _, _, _, _, _, _, _, .verifierStep prog k, d, tr =>
+  | _, _, _, _, _, _, _, .verifierRun prog k, d, tr =>
       let (cs₁, a) := prog.eval d
       let (cs₂, out, outD) := (k a).eval d tr
       (cs₁ ++ cs₂, out, outD)
@@ -303,7 +300,7 @@ theorem eval_mapBundle : {mode : Mode} → {c c' : OracleScope} → {Out : Oracl
       eval_mapBundle (k x) m d' tr
   | .oracle, _, _, _, _, _, _, _, .send _ _ k, m, d', ⟨x, tr⟩ =>
       eval_mapBundle (k x) m d' tr
-  | .oracle, c, c', _, _, _, _, _, .sendOracleInterface X I _ k, m, d', ⟨x, tr⟩ => by
+  | .oracle, c, c', _, _, _, _, _, .sendOracle X I _ k, m, d', ⟨x, tr⟩ => by
       have ih := eval_mapBundle (k (OracleMap.snd c.bundle (OracleBundle.of X I)))
         (c' := .extend c' (OracleBundle.of X I)) (m.par (OracleMap.id (OracleBundle.of X I)))
         (d', x) tr
@@ -312,10 +309,10 @@ theorem eval_mapBundle : {mode : Mode} → {c c' : OracleScope} → {Out : Oracl
       eval_mapBundle (k ch) m d' tr
   | .oracle, _, _, _, _, _, _, _, .challenge _ k, m, d', ⟨ch, tr⟩ =>
       eval_mapBundle (k ch) m d' tr
-  | _, _, _, _, _, _, _, _, .proverStep _ k, m, d', tr => eval_mapBundle k m d' tr
-  | _, _, _, _, _, _, _, _, .guard _ _ k, m, d', tr => by
+  | _, _, _, _, _, _, _, _, .proverUpdate _ k, m, d', tr => eval_mapBundle k m d' tr
+  | _, _, _, _, _, _, _, _, .check _ _ k, m, d', tr => by
       simp only [mapBundle, eval, eval_mapBundle k m d' tr]
-  | _, _, _, _, _, _, _, _, .verifierStep _ k, m, d', tr => by
+  | _, _, _, _, _, _, _, _, .verifierRun _ k, m, d', tr => by
       simp only [mapBundle, eval, VerifierComp.eval_mapBundle, eval_mapBundle (k _) m d' tr]
 
 
@@ -323,18 +320,18 @@ theorem eval_mapBundle : {mode : Mode} → {c c' : OracleScope} → {Out : Oracl
 
 /-- **The public part of a choreography.** `s.toPublic` keeps the protocol shape, the
 challenges, the oracle handles and the verifier's checks and computations of `s`, and drops the
-prover's message functions and private-state updates (`proverStep`). The verifier projections of
+prover's message functions and private-state updates (`proverUpdate`). The verifier projections of
 `s` are those of `s.toPublic`. -/
 def toPublic : {m : Mode} → {c : OracleScope} → {Out : OracleBundle} → {P Q StmtOut : Type} →
     {p : m.Tree} → Choreo m c Out P Q StmtOut p → Public m c Out StmtOut p
-  | _, _, _, _, _, _, _, .finish fwdMap body => .finish fwdMap body
+  | _, _, _, _, _, _, _, .finish outputOracles decision => .finish outputOracles decision
   | _, _, _, _, _, _, _, .send X _ k => .send X fun x => (k x).toPublic
-  | _, _, _, _, _, _, _, .sendOracleInterface X I _ k =>
-      .sendOracleInterface X I fun h => (k h).toPublic
+  | _, _, _, _, _, _, _, .sendOracle X I _ k =>
+      .sendOracle X I fun h => (k h).toPublic
   | _, _, _, _, _, _, _, .challenge C k => .challenge C fun ch => (k ch).toPublic
-  | _, _, _, _, _, _, _, .proverStep _ k => k.toPublic
-  | _, _, _, _, _, _, _, .guard name ok k => .guard name ok k.toPublic
-  | _, _, _, _, _, _, _, .verifierStep prog k => .verifierStep prog fun a => (k a).toPublic
+  | _, _, _, _, _, _, _, .proverUpdate _ k => k.toPublic
+  | _, _, _, _, _, _, _, .check name ok k => .check name ok k.toPublic
+  | _, _, _, _, _, _, _, .verifierRun prog k => .verifierRun prog fun a => (k a).toPublic
 
 /-- The public part of a script evaluates as the script does. -/
 @[simp]
@@ -345,14 +342,14 @@ theorem eval_toPublic : {m : Mode} → {c : OracleScope} → {Out : OracleBundle
   | _, _, _, _, _, _, _, .finish _ _, _, _ => rfl
   | .plain, _, _, _, _, _, _, .send _ _ k, d, ⟨x, tr⟩ => eval_toPublic (k x) d tr
   | .oracle, _, _, _, _, _, _, .send _ _ k, d, ⟨x, tr⟩ => eval_toPublic (k x) d tr
-  | .oracle, c, _, _, _, _, _, .sendOracleInterface X I _ k, d, ⟨x, tr⟩ =>
+  | .oracle, c, _, _, _, _, _, .sendOracle X I _ k, d, ⟨x, tr⟩ =>
       eval_toPublic (k (OracleMap.snd c.bundle (OracleBundle.of X I))) (d, x) tr
   | .plain, _, _, _, _, _, _, .challenge _ k, d, ⟨ch, tr⟩ => eval_toPublic (k ch) d tr
   | .oracle, _, _, _, _, _, _, .challenge _ k, d, ⟨ch, tr⟩ => eval_toPublic (k ch) d tr
-  | _, _, _, _, _, _, _, .proverStep _ k, d, tr => eval_toPublic k d tr
-  | _, _, _, _, _, _, _, .guard _ _ k, d, tr => by
+  | _, _, _, _, _, _, _, .proverUpdate _ k, d, tr => eval_toPublic k d tr
+  | _, _, _, _, _, _, _, .check _ _ k, d, tr => by
       simp only [toPublic, Public.eval, eval, eval_toPublic k d tr]
-  | _, _, _, _, _, _, _, .verifierStep _ k, d, tr => by
+  | _, _, _, _, _, _, _, .verifierRun _ k, d, tr => by
       simp only [toPublic, Public.eval, eval, eval_toPublic (k _) d tr]
 
 /-! ### The plain verifier -/
@@ -405,8 +402,8 @@ theorem verifier_validAcceptance_iff {σ : Type} [Nonempty σ]
 
 /-- **The oracle verifier of an oracle choreography**: the oracle verifier of its public part
 (`Choreo.Public.oracleVerifier`). Its decision runs the verifier's checks and queries over the
-input oracles and the oracle messages, and its output oracles are the `fwdMap` of the script's
-`finish` leaf. -/
+input oracles and the oracle messages, and its output oracles are the `outputOracles` of the
+script's `finish` leaf. -/
 abbrev oracleVerifier {In Out : OracleBundle} {StmtIn P Q StmtOut : Type} {p : OracleProtocol}
     (s : StmtIn → Choreo .oracle (.base In) Out P Q StmtOut p) :
     OracleVerifier p StmtIn StmtOut In Out :=
