@@ -6,6 +6,8 @@ Authors: Quang Dao
 module
 
 public import ArkLib.ProofSystem.Sumcheck.Relative.Basic
+public import CompPoly.Multivariate.Eval
+public import CompPoly.Multivariate.VarsDegrees
 
 /-!
 # Summands of relative Sum-check
@@ -50,6 +52,10 @@ soundness with error `k * deg / |R|` over `k` rounds.
   together with a prover state that satisfies an invariant, and the condition that fixing a variable
   keeps the invariant. The completeness theorems of `round` and `chain` go between these relations.
   A caller with no private prover state uses the invariant `⊤` (`IsFixInvariant.top`).
+* `Sumcheck.Relative.Summand.mul`: the product of two summands with independent oracles.
+* `Sumcheck.Relative.eqPolynomial`: the computable equality polynomial `eq(τ, ·)`.
+* `Sumcheck.Relative.Summand.eqWeighted`: a summand `G` weighted by `c · eq(τ, ·)`, the summand of
+  zero-checks and of Spartan's first Sum-check, for the Boolean domain `![0, 1]`.
 
 ## Main results
 
@@ -61,6 +67,13 @@ soundness with error `k * deg / |R|` over `k` rounds.
   `⊤`, the invariant of a caller with no private prover state.
 * `Sumcheck.Relative.Summand.IsFixInvariant.frame`: an invariant of `S` together with a condition
   on the extra data and the prover state is an invariant of `S.frame P B`.
+* `Sumcheck.Relative.Summand.mem_mul_language`: a claim about `S₁.mul S₂` holds exactly when the
+  product of the two summands sums to the target.
+* `Sumcheck.Relative.eval_eqPolynomial`, `Sumcheck.Relative.degreeOf_eqPolynomial_le`,
+  `Sumcheck.Relative.partialEvalFirst_eqPolynomial`: the value of `eq(τ, ·)`, its degree bound `1`
+  in each variable, and the scalar that fixing its first variable leaves.
+* `Sumcheck.Relative.Summand.mem_eqWeighted_language`: a claim `((t, (g, c, τ)), o)` about
+  `G.eqWeighted` holds exactly when `c · ∑ y, eq(τ, D ∘ y) · G(D ∘ y) = t`.
 
 ## Implementation notes
 
@@ -91,6 +104,13 @@ soundness with error `k * deg / |R|` over `k` rounds.
   state, and the completeness theorems hold for every invariant that fixing a variable keeps
   (`IsFixInvariant`). Soundness concerns only the claims, and the soundness theorems apply to
   `S.frame P B` as to any summand.
+* **Combinators.** `S₁.mul S₂` and `G.eqWeighted` prove `poly_fix` from those of their parts, with
+  CompPoly's `CMvPolynomial.partialEvalFirst_mul`, and their degree bounds with
+  `CPoly.degreeOf_mul_le`. The weight of `eqWeighted` is the Boolean `eq`: the weighted sum is the
+  multilinear extension of `G` on `{0, 1}^k` only for the domain `![0, 1]`. Another domain needs
+  a weight from the Lagrange basis of its points, which is not provided here. The factors of
+  `mul` have independent oracles. A product whose factors share oracles, as in GKR, is not
+  provided either.
 -/
 
 @[expose] public section
@@ -270,6 +290,8 @@ theorem IsFixInvariant.frame {W : Type} {inv : (k : ℕ) → S.Stmt k → (S.Ora
 
 end Summand
 
+section OracleSummand
+
 variable (R : Type) [CommSemiring R] [DecidableEq R] [Nontrivial R] (deg : ℕ)
 
 /-- **Plain Sum-check as a summand: the oracle holds the summand itself.** The oracle with `k`
@@ -283,5 +305,205 @@ def oracleSummand : Summand R deg where
   fixStmt _ _ := ()
   fixOracle r := fixFirstVar r
   poly_fix _ _ _ := rfl
+
+end OracleSummand
+
+/-! ### Products of summands -/
+
+namespace Summand
+
+variable {R : Type} [CommSemiring R] [DecidableEq R] {deg₁ deg₂ : ℕ}
+
+/-- **The product of two summands with independent oracles.** The statement with `k` variables
+left is a pair of statements of `S₁` and `S₂`, and the oracle bundle is that of `S₁` with that of
+`S₂` on the right (`OracleBundle.sum`). The summand is the product `S₁.poly x₁ o₁ * S₂.poly x₂ o₂`,
+with degree at most `deg₁ + deg₂` in each variable (`CPoly.degreeOf_mul_le`). Fixing the first
+variable fixes it in both factors: `fixStmt` acts on both statements and `fixOracle` is
+`OracleMap.par` of the two virtual oracles. `poly_fix` follows from those of `S₁` and `S₂`, since
+fixing a variable commutes with products (`CMvPolynomial.partialEvalFirst_mul`).
+
+The factors share no oracle. A product whose factors query one oracle bundle, as the wiring and
+layer polynomials of GKR do, needs one bundle and fixes that agree on it, which this construction
+does not provide. -/
+def mul (S₁ : Summand R deg₁) (S₂ : Summand R deg₂) : Summand R (deg₁ + deg₂) where
+  Stmt k := S₁.Stmt k × S₂.Stmt k
+  Oracle k := (S₁.Oracle k).sum (S₂.Oracle k)
+  poly x o := ⟨(S₁.poly x.1 o.1).val * (S₂.poly x.2 o.2).val, fun j =>
+    (degreeOf_mul_le j _ _).trans
+      (Nat.add_le_add ((S₁.poly x.1 o.1).property j) ((S₂.poly x.2 o.2).property j))⟩
+  fixStmt r x := (S₁.fixStmt r x.1, S₂.fixStmt r x.2)
+  fixOracle r := (S₁.fixOracle r).par (S₂.fixOracle r)
+  poly_fix r x o :=
+    (congrArg₂ (· * ·) (S₁.poly_fix r x.1 o.1) (S₂.poly_fix r x.2 o.2)).trans
+      (CMvPolynomial.partialEvalFirst_mul r _ _).symm
+
+variable {d : ℕ} (D : Fin d → R) (S₁ : Summand R deg₁) (S₂ : Summand R deg₂)
+
+/-- A claim `((t, (x₁, x₂)), (o₁, o₂))` about `S₁.mul S₂` holds exactly when the product of the
+two summands sums to `t` over the grid `D`. -/
+theorem mem_mul_language {k : ℕ} (t : R) (x₁ : S₁.Stmt k) (x₂ : S₂.Stmt k)
+    (o₁ : (S₁.Oracle k).Data) (o₂ : (S₂.Oracle k).Data) :
+    ((t, (x₁, x₂)), (o₁, o₂)) ∈ (S₁.mul S₂).language D k ↔
+      ∑ y : Fin k → Fin d,
+        (S₁.poly x₁ o₁).val.eval (D ∘ y) * (S₂.poly x₂ o₂).val.eval (D ∘ y) = t :=
+  ((S₁.mul S₂).mem_language D t (x₁, x₂) (o₁, o₂)).trans <| by
+    simp only [mul, CMvPolynomial.eval_mul]
+
+end Summand
+
+/-! ### The `eq`-weighted summand -/
+
+section EqWeighted
+
+variable {R : Type} [CommRing R] [DecidableEq R]
+
+/-- **The equality polynomial** `eq(τ, ·)` in `k` variables, the product over `i` of the affine
+polynomials `(1 - τ i) + (2 τ i - 1) X i`. Its value at `y` is
+`∏ i, (τ i * y i + (1 - τ i) * (1 - y i))` (`eval_eqPolynomial`). On the Boolean cube it is the
+indicator of `τ` when `τ` is Boolean, and in general `∑ y ∈ {0, 1}^k, eq(τ, y) G(y)` is the
+multilinear extension of `G` on the cube, evaluated at `τ`. It has degree at most `1` in each
+variable (`degreeOf_eqPolynomial_le`), and fixing its first variable to `r` multiplies
+`eq(Fin.tail τ, ·)` by the scalar `τ 0 * r + (1 - τ 0) * (1 - r)`
+(`partialEvalFirst_eqPolynomial`). It is computable: its monomials are expanded by `#eval`. -/
+def eqPolynomial {k : ℕ} (τ : Fin k → R) : CMvPolynomial k R :=
+  ∏ i, (CMvPolynomial.C (1 - τ i) + CMvPolynomial.C (2 * τ i - 1) * CMvPolynomial.X i)
+
+/-- The value of `eq(τ, ·)` at `y` is `∏ i, (τ i * y i + (1 - τ i) * (1 - y i))`. -/
+theorem eval_eqPolynomial {k : ℕ} (τ y : Fin k → R) :
+    (eqPolynomial τ).eval y = ∏ i, (τ i * y i + (1 - τ i) * (1 - y i)) := by
+  rw [eqPolynomial, CMvPolynomial.eval_prod]
+  refine Finset.prod_congr rfl fun i _ => ?_
+  simp only [CMvPolynomial.eval_add, CMvPolynomial.eval_mul, CMvPolynomial.eval_C,
+    CMvPolynomial.eval_X]
+  ring
+
+/-- The degree of a finite product in variable `i` is at most the sum of the degrees of the
+factors. -/
+private theorem degreeOf_prod_le {k : ℕ} {ι : Type} (s : Finset ι)
+    (f : ι → CMvPolynomial k R) (i : Fin k) :
+    (∏ j ∈ s, f j).degreeOf i ≤ ∑ j ∈ s, (f j).degreeOf i := by
+  classical
+  induction s using Finset.induction_on with
+  | empty =>
+    rw [Finset.prod_empty, Finset.sum_empty, ← map_one (CMvPolynomial.CHom (n := k) (R := R))]
+    exact (degreeOf_C (1 : R) i).le
+  | insert a s ha ih =>
+    rw [Finset.prod_insert ha, Finset.sum_insert ha]
+    exact (degreeOf_mul_le i _ _).trans (Nat.add_le_add_left ih _)
+
+/-- `eq(τ, ·)` has degree at most `1` in each variable. -/
+theorem degreeOf_eqPolynomial_le [Nontrivial R] {k : ℕ} (τ : Fin k → R) (i : Fin k) :
+    (eqPolynomial τ).degreeOf i ≤ 1 := by
+  have hfactor : ∀ j, (CMvPolynomial.C (1 - τ j) + CMvPolynomial.C (2 * τ j - 1) *
+      CMvPolynomial.X j : CMvPolynomial k R).degreeOf i ≤ if i = j then 1 else 0 := fun j => by
+    refine (degreeOf_add_le i _ _).trans (max_le (by rw [degreeOf_C]; exact Nat.zero_le _) ?_)
+    refine (degreeOf_mul_le i _ _).trans ?_
+    rw [degreeOf_C, degreeOf_X, zero_add]
+  calc (eqPolynomial τ).degreeOf i
+      ≤ ∑ j, (CMvPolynomial.C (1 - τ j) + CMvPolynomial.C (2 * τ j - 1) *
+          CMvPolynomial.X j : CMvPolynomial k R).degreeOf i := degreeOf_prod_le _ _ i
+    _ ≤ ∑ j, if i = j then 1 else 0 := Finset.sum_le_sum fun j _ => hfactor j
+    _ = 1 := by simp
+
+/-- **Fixing the first variable of `eq(τ, ·)`.** Setting the first variable to `r` turns
+`eq(τ, ·)` into the scalar `τ 0 * r + (1 - τ 0) * (1 - r)` times `eq(Fin.tail τ, ·)`. -/
+theorem partialEvalFirst_eqPolynomial {k : ℕ} (r : R) (τ : Fin (k + 1) → R) :
+    CMvPolynomial.partialEvalFirst r (eqPolynomial τ) =
+      CMvPolynomial.C (τ 0 * r + (1 - τ 0) * (1 - r)) * eqPolynomial (Fin.tail τ) := by
+  rw [eqPolynomial, Fin.prod_univ_succ, ← CMvPolynomial.partialEvalFirstHom_apply,
+    _root_.map_mul, map_prod]
+  simp only [CMvPolynomial.partialEvalFirstHom_apply, CMvPolynomial.partialEvalFirst_add,
+    CMvPolynomial.partialEvalFirst_mul, CMvPolynomial.partialEvalFirst_C,
+    CMvPolynomial.partialEvalFirst_X_zero, CMvPolynomial.partialEvalFirst_X_succ]
+  congr 1
+  change CMvPolynomial.CHom _ + CMvPolynomial.CHom _ * CMvPolynomial.CHom _ =
+    CMvPolynomial.CHom _
+  rw [← _root_.map_mul, ← _root_.map_add]
+  congr 1
+  ring
+
+namespace Summand
+
+variable [Nontrivial R] {degG : ℕ}
+
+/-- **The summand `G` weighted by `c · eq(τ, ·)`.** The statement with `k` variables left is a
+triple `(g, c, τ)` of a statement `g` of `G`, a scalar `c` and the remaining coordinates
+`τ : Fin k → R`, and the oracles are those of `G`. The summand is `c · eq(τ, ·) · G.poly g o`
+(`eqPolynomial`), with degree at most `degG + 1` in each variable. Fixing the first variable to
+`r` fixes it in `G` with `G.fixStmt r` and `G.fixOracle r`, multiplies the scalar by
+`τ 0 * r + (1 - τ 0) * (1 - r)` and drops the first coordinate of `τ`. After `k` rounds with
+challenges `r₁, …, r_k`, starting from the scalar `c`, the scalar is `c · eq(τ, (r₁, …, r_k))`.
+The verifier reads `c` and `τ` in the clear and never evaluates `eq`.
+
+The weight is the Boolean `eq`, and the construction is meant for the domain `D = ![0, 1]`. There,
+a claim `((t, (g, c, τ)), o)` states `c · ∑ y ∈ {0, 1}^k, eq(τ, y) G(y) = t`
+(`mem_eqWeighted_language`), and a zero-check reduces the claim that `G` vanishes on the cube to
+this claim with `t = 0`, `c = 1` and a random `τ`. On another domain the weight does not have this
+meaning: with one variable, `R = 𝔽₃` and `D = ![0, 1, 2]`, the sum of `τ y + (1 - τ)(1 - y)` over
+`D` is `0` for every `τ`. Such a domain needs a weight built from the Lagrange basis of `D`, which
+design record D14 describes and this file does not provide. -/
+def eqWeighted (G : Summand R degG) : Summand R (degG + 1) where
+  Stmt k := G.Stmt k × R × (Fin k → R)
+  Oracle := G.Oracle
+  poly x o := ⟨CMvPolynomial.C x.2.1 * eqPolynomial x.2.2 * (G.poly x.1 o).val, fun j => by
+    have hc := degreeOf_mul_le j (CMvPolynomial.C x.2.1) (eqPolynomial x.2.2)
+    have hτ := degreeOf_eqPolynomial_le x.2.2 j
+    have hG := (G.poly x.1 o).property j
+    rw [degreeOf_C, zero_add] at hc
+    exact (degreeOf_mul_le j _ _).trans (by omega)⟩
+  fixStmt r x := (G.fixStmt r x.1, x.2.1 * (x.2.2 0 * r + (1 - x.2.2 0) * (1 - r)),
+    Fin.tail x.2.2)
+  fixOracle := G.fixOracle
+  poly_fix r x o := by
+    change CMvPolynomial.C (x.2.1 * (x.2.2 0 * r + (1 - x.2.2 0) * (1 - r))) *
+        eqPolynomial (Fin.tail x.2.2) * (G.poly (G.fixStmt r x.1) ((G.fixOracle r).f o)).val =
+      CMvPolynomial.partialEvalFirst r
+        (CMvPolynomial.C x.2.1 * eqPolynomial x.2.2 * (G.poly x.1 o).val)
+    rw [CMvPolynomial.partialEvalFirst_mul, CMvPolynomial.partialEvalFirst_mul,
+      CMvPolynomial.partialEvalFirst_C, partialEvalFirst_eqPolynomial, G.poly_fix,
+      show ∀ a b : R, (CMvPolynomial.C (a * b) : CMvPolynomial _ R) =
+        CMvPolynomial.C a * CMvPolynomial.C b from _root_.map_mul CMvPolynomial.CHom]
+    ring
+
+variable (G : Summand R degG)
+
+/-- Fixing the first variable of a statement `(g, c, τ)` of `G.eqWeighted` to `r` fixes it in `g`,
+multiplies `c` by `τ 0 * r + (1 - τ 0) * (1 - r)` and drops `τ 0`. -/
+@[simp]
+theorem eqWeighted_fixStmt {k : ℕ} (r : R) (g : G.Stmt (k + 1)) (c : R)
+    (τ : Fin (k + 1) → R) :
+    G.eqWeighted.fixStmt r (g, c, τ) =
+      (G.fixStmt r g, c * (τ 0 * r + (1 - τ 0) * (1 - r)), Fin.tail τ) :=
+  rfl
+
+variable {d : ℕ} (D : Fin d → R)
+
+/-- **The claims about `G.eqWeighted`.** A claim `((t, (g, c, τ)), o)` holds exactly when
+`c · ∑ y, eq(τ, D ∘ y) · G(D ∘ y) = t`, with `eq(τ, z) = ∏ i, (τ i z i + (1 - τ i)(1 - z i))`
+and `G = G.poly g o`. On the Boolean domain `D = ![0, 1]` the point `D ∘ y` runs over the cube
+`{0, 1}^k`, and the claim states that `c` times the multilinear extension of `G` on the cube,
+evaluated at `τ`, is `t`. -/
+theorem mem_eqWeighted_language {k : ℕ} (t : R) (g : G.Stmt k) (c : R) (τ : Fin k → R)
+    (o : (G.Oracle k).Data) :
+    ((t, (g, c, τ)), o) ∈ G.eqWeighted.language D k ↔
+      c * ∑ y : Fin k → Fin d,
+        (∏ i, (τ i * D (y i) + (1 - τ i) * (1 - D (y i)))) * (G.poly g o).val.eval (D ∘ y) =
+          t :=
+  (G.eqWeighted.mem_language D t (g, c, τ) o).trans <| by
+    simp only [eqWeighted, CMvPolynomial.eval_mul, CMvPolynomial.eval_C, eval_eqPolynomial,
+      Function.comp_apply, Finset.mul_sum, mul_assoc]
+
+/-- **Invariants of a weighted summand.** If fixing a variable keeps the invariant `inv` of `G`,
+it keeps the invariant of `G.eqWeighted` that asks `inv` of the statement of `G` and the oracle
+data. A protocol whose witness is an oracle of `G`, as in Spartan's first Sum-check, uses this to
+carry the fact that the witness oracle holds the prover's witness through the rounds. -/
+theorem IsFixInvariant.eqWeighted {W : Type}
+    {inv : (k : ℕ) → G.Stmt k → (G.Oracle k).Data → W → Prop} (h : G.IsFixInvariant inv) :
+    G.eqWeighted.IsFixInvariant fun k x o w => inv k x.1 o w :=
+  fun r x o w hw => h r x.1 o w hw
+
+end Summand
+
+end EqWeighted
 
 end Sumcheck.Relative

@@ -4,21 +4,25 @@
 **Implemented by:** #1731 (`Sumcheck.Relative.Summand`, the round and the
 chain over a summand, and their security theorems). The prover state and the frame of section 2
 (`Summand.relation`, `Summand.frame`) are on the branch `feat/summand-frame`, which builds on the
-chain append of #1736.
+chain append of #1736. The `eq`-weighted and product summands of section 6, items 1 and 5
+(`Summand.eqWeighted`, `Summand.mul`), are on the branch `feat/summand-combinators`, which builds on
+`feat/summand-frame` (#1738).
 **Scope:** Replaces `ArkLib/ProofSystem/Sumcheck/Relative.lean` (#1719, [D13](D13-choreo.md)
 section 6) with the folder `ArkLib/ProofSystem/Sumcheck/Relative/`:
 
 - `Basic.lean`: claims, input oracles, the round protocol and the honest round message, which do
   not depend on the summand (the contents of #1719 before its round, without its round check);
 - `Summand.lean`: the structure `Summand`, its language, `oracleSummand`, `recordChallenges`,
-  `frame`, and the completeness relations with a prover state;
+  `frame`, the completeness relations with a prover state, the product `mul` and the
+  `eq`-weighted summand `eqWeighted`;
 - `Round.lean`: `Summand.round` and its completeness and round-by-round soundness;
 - `Chain.lean`: `Summand.chain` and its completeness, round-by-round soundness and soundness.
 
 The record also fixes what Sum-check leaves to functional commitments and to the compiler, and
 how code-presented summands (BaseFold, FRI-Binius, WHIR, Blaze) and knowledge soundness extend
 the design. Sections 1 and 2 document existing code and quote it. Sections 3 to 6 describe
-intended work: their Lean blocks are intended, not existing. Section 6 of D13 described the
+intended work: their Lean blocks are intended, not existing. The exceptions are items 1 and 5 of
+section 6, which document the existing `eq`-weighted and product summands. Section 6 of D13 described the
 layout of #1719; this record supersedes that section and leaves the rest of D13 unchanged.
 
 ## Context
@@ -39,9 +43,9 @@ Legacy ArkLib handles the second row by lifting plain Sum-check into the larger 
 witness-mode Sum-check (`ArkLib/ProofSystem/Sumcheck/Structured.lean`) for the fourth row. Each
 variant has its own definitions and proofs. This record gives Sum-check one presentation of the
 summand, which covers the first three rows with one round, one chain and one set of security
-theorems. The code instantiates the first row. The second and third rows need the `eq`-weighted
-and product summands of section 6 and the zero-check reduction that draws `τ` before Sum-check
-starts. CompPoly proves their two polynomial facts as named lemmas (section 6, item 1). The record also names the extension that the fourth row needs (section 4).
+theorems. The code instantiates the first row, and it builds the `eq`-weighted and product
+summands of section 6 from CompPoly's lemmas for products. The second and third rows still need
+the zero-check reduction that draws `τ` before Sum-check starts, and their concrete summands. The record also names the extension that the fourth row needs (section 4).
 
 ## Decision
 
@@ -524,21 +528,37 @@ with the per-challenge errors that `rbrStages_error_le` bounds. A knowledge-stag
 as `StageChain.RbrKnowledgeStages.iterateDown` becomes useful only for a client with nontrivial
 witnesses: `CodeSummand` (section 4) or a compiled argument (section 3).
 
-### 6. Instances and follow-ups (intended)
+### 6. Instances and follow-ups
+
+Items 1 and 5 describe existing code, except where they say otherwise. The other items are
+intended work.
 
 1. **The `eq`-weighted summand.** Zero-checks and Spartan weight a summand `G` of degree `degG` by
-   `eq(τ, ·)`. Since the factor `1 − τ₀` needs subtraction, the weighted summand is defined over a
-   commutative ring. It has degree `degG + 1`, the statement `G.Stmt k × R × (Fin k → R)` with
-   `G`'s statement, a scalar `c` and the remaining coordinates of `τ`, and the oracles and
-   `fixOracle` of `G`. Its summand is `c · eq(τ, ·) · G.poly g o`, and
-   `fixStmt r (g, c, τ) = (G.fixStmt r g, c · (τ₀ r + (1 − τ₀)(1 − r)), Fin.tail τ)`. Its
-   `poly_fix` needs `partialEvalFirst` to commute with products, and its degree bound needs a
-   degree bound for products. CompPoly proves both, and ArkLib's pin includes them
-   ([CompPoly#461](https://github.com/Verified-zkEVM/CompPoly/pull/461), pinned by #1739):
-   `CMvPolynomial.partialEvalFirst_mul` (from the ring homomorphism `partialEvalFirstHom`) and
-   `CPoly.degreeOf_mul_le`, with `degreeOf_partialEvalFirst_le` for the fixed variable. ArkLib already has computable Spartan virtual polynomials with
-   degree bounds `3` and `2` (`ArkLib/ProofSystem/Spartan/Algebra/Computable.lean`).
-   The random choice of `τ` stays in the preceding zero-check reduction. That reduction needs the
+   `eq(τ, ·)`. `Summand.eqWeighted` (`Summand.lean`) builds the weighted summand over a
+   commutative ring, since the factor `1 − τ₀` needs subtraction. For `G : Summand R degG` it is
+   a `Summand R (degG + 1)` with the statement `G.Stmt k × R × (Fin k → R)` (`G`'s statement, a
+   scalar `c` and the remaining coordinates of `τ`) and the oracles and `fixOracle` of `G`. Its
+   summand is `c · eq(τ, ·) · G.poly g o`, and
+   `fixStmt r (g, c, τ) = (G.fixStmt r g, c · (τ₀ r + (1 − τ₀)(1 − r)), Fin.tail τ)`
+   (`eqWeighted_fixStmt`). After `k` rounds the scalar is `c · eq(τ, (r₁, …, r_k))`.
+   The weight is the computable polynomial `eqPolynomial τ`, the product over `i` of
+   `(1 − τ i) + (2 τ i − 1) X i`. Its lemmas give its value
+   `∏ i, (τ i y i + (1 − τ i)(1 − y i))` (`eval_eqPolynomial`), its degree at most `1` in each
+   variable (`degreeOf_eqPolynomial_le`) and its first variable fixed to `r`, the scalar
+   `τ₀ r + (1 − τ₀)(1 − r)` times `eqPolynomial (Fin.tail τ)` (`partialEvalFirst_eqPolynomial`).
+   The proof of `poly_fix` rewrites with CompPoly's `CMvPolynomial.partialEvalFirst_mul`,
+   `partialEvalFirst_C`, `partialEvalFirst_add`, `partialEvalFirst_X_zero` and
+   `partialEvalFirst_X_succ` ([CompPoly#461](https://github.com/Verified-zkEVM/CompPoly/pull/461),
+   pinned by #1739) and with `G.poly_fix`. The degree bounds use `CPoly.degreeOf_mul_le`,
+   `degreeOf_add_le`, `degreeOf_C` and `degreeOf_X`. `mem_eqWeighted_language` states that a
+   claim `((t, (g, c, τ)), o)` holds exactly when `c · ∑ y, eq(τ, D ∘ y) · G(D ∘ y) = t`, and
+   `IsFixInvariant.eqWeighted` carries an invariant of `G` through the rounds. ArkLib's
+   computable Spartan virtual polynomials (`ArkLib/ProofSystem/Spartan/Algebra/Computable.lean`,
+   degree bounds `3` and `2`) write the same weight inline. The tests
+   (`ArkLibTest/ProofSystem/Sumcheck/Relative/Combinators.lean`) run the chain over
+   `(oracleSummand F 1).eqWeighted` with `D = ![0, 1]`.
+   The rest of this item is intended, not existing. The random choice of `τ` stays in the
+   preceding zero-check reduction. That reduction needs the
    Boolean domain `D = ![0, 1]`: it turns the claim that `G` vanishes on `{0, 1}^k` into the
    Sum-check claim `∑_{y} eq(τ, y) · G(y) = 0` with `c = 1`. The sum is the multilinear extension
    of `G` on the cube, evaluated at `τ`. If `G` is nonzero somewhere on the cube, a uniform `τ`
@@ -640,17 +660,20 @@ witnesses: `CodeSummand` (section 4) or a compiled argument (section 3).
    batching's `1 / |R|`, the total is the legacy ledger `(4 ℓ_m + 2 ℓ_n + 1) / |R|`
    (`Spartan.totalError`, `Spartan.error_ledger`). Open: the concrete Spartan summands, with
    their degree bounds and `poly_fix`, and the handoff proofs between the stages. The degree
-   bounds use the bridges of item 1. `StageChain.Composed.append` (#1736) appends the stages, and
-   `Summand.frame` (section 2) carries data that a summand ignores through a chain. The tests
+   bounds use the CompPoly lemmas of item 1. `StageChain.Composed.append` (#1736) appends the
+   stages, and `Summand.frame` (section 2) carries data that a summand ignores through a chain. The tests
    compose a three-part protocol of this shape over plain Sum-check. The five Spartan stages
    themselves are not written yet.
 5. **The product summand.** GKR and HyperPlonk multiply summands, and so does the `m · t` summand
-   of `Structured.lean`, whose committed factor `t` also needs section 4. The product of summands
-   `S₁` and `S₂` with degrees `deg₁` and `deg₂` has degree `deg₁ + deg₂` and the statement
-   `S₁.Stmt k × S₂.Stmt k`. If the factors have independent oracles, the product uses the bundle
-   `(S₁.Oracle k).sum (S₂.Oracle k)` and fixes it with `OracleMap.par`. If they share oracles, as
-   the wiring and layer polynomials of GKR do, the product uses one bundle and fixes that agree on
-   it. The product uses the same two bridges as item 1.
+   of `Structured.lean`, whose committed factor `t` also needs section 4. `Summand.mul`
+   (`Summand.lean`) is the product of summands `S₁` and `S₂` with degrees `deg₁` and `deg₂` and
+   independent oracles. It has degree `deg₁ + deg₂`, the statement `S₁.Stmt k × S₂.Stmt k` and
+   the bundle `(S₁.Oracle k).sum (S₂.Oracle k)`, which `fixOracle r` fixes with `OracleMap.par`.
+   Its `poly_fix` is those of `S₁` and `S₂` combined by `CMvPolynomial.partialEvalFirst_mul`, and
+   its degree bound is `CPoly.degreeOf_mul_le`. `mem_mul_language` states its claims. The tests
+   run the chain over the product of two `oracleSummand`s. Intended, not existing: if the factors
+   share oracles, as the wiring and layer polynomials of GKR do, the product uses one bundle and
+   fixes that agree on it.
 6. **Out of scope.** Hachi's Sum-check (`ArkLib/Commitments/Functional/Hachi/Sumcheck/`) proves
    vector claims with special soundness. LogUp and other lookup arguments sum fractions. Neither
    fits a scalar summand, and neither is planned here.
@@ -712,6 +735,12 @@ witnesses: `CodeSummand` (section 4) or a compiled argument (section 3).
   target is rejected when either the scale or the oracle polynomial changes.
   `ArkLibTest/ProofSystem/Sumcheck/Relative/Frame.lean` runs the three-part protocol of section 2
   over a framed summand, with `τ = 4` and `τ = 2`.
+  `ArkLibTest/ProofSystem/Sumcheck/Relative/Combinators.lean` runs the two-round chain over
+  `(oracleSummand F 1).eqWeighted` with `D = ![0, 1]`, `c = 1` and `τ = (3, 5)` over `ZMod 17`.
+  It accepts the target `∑ y, eq(τ, y) f(y) = f(τ)` and rejects a wrong one, checks that the
+  honest messages have degree `2`, and checks that the final scalar is `eq(τ, r)` for the drawn
+  challenges `r`. It runs the same accept and reject pair over the product of two
+  `oracleSummand`s.
 - **Commitments stay outside Sum-check.** The functional commitment PRs #1609 and #1612 and a
   later BCS compiler need no change to `Summand`, its round or its chain. The compiled statement
   needs what section 3 lists: the compiled relation with its handle-validity condition and doc
@@ -724,9 +753,8 @@ witnesses: `CodeSummand` (section 4) or a compiled argument (section 3).
 2. **The interface of `CodeSummand`** (section 4), to be fixed against Binary BaseFold or WHIR:
    the distance and radius of `Near` at each stage, the list bound, the form of the reflection
    theorem, and whether the language is existential or a promise.
-3. **The concrete Spartan summands and handoff proofs** (section 6, items 1, 2 and 4). The two
-   polynomial facts they use, `partialEvalFirst` of a product and the degree bound of a product,
-   are CompPoly's `CMvPolynomial.partialEvalFirst_mul` and `CPoly.degreeOf_mul_le`.
+3. **The concrete Spartan summands and handoff proofs** (section 6, items 2 and 4), and the
+   zero-check reduction of item 1. The first Sum-check is `Summand.eqWeighted` of Spartan's `G`.
 4. **The compiled statement.** Once a functional BCS compiler exists, state the compiled
    Sum-check argument over a summand: its relation (doc 04's `ComProblem` with
    `RealizesHandles`, or a relation about coherent answers) and the error that doc 04's security
