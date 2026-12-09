@@ -5,6 +5,7 @@ Authors: Quang Dao
 -/
 
 import ArkLib.ProofSystem.Fri.Choreo.Completeness
+import ArkLib.ProofSystem.Fri.Choreo.Soundness
 import Mathlib.Algebra.Field.ZMod
 import VCVio.OracleComp.RunIO
 
@@ -26,6 +27,8 @@ polynomial `X ^ 3 + 2 * X + 5`.
    `X ^ 4`, of degree `4 ≥ 2 ^ 2 * 1`, even with no queries.
 5. A read-count canary for the composed verifier with one query: its decision makes five reads of
    the words, and one query to an exported word makes one read.
+6. Soundness: `chain_rbrSoundness` and `chain_soundness` depend only on the standard axioms, and
+   `chain_soundness` instantiates on the fixture with two queries, `θ = 1 / 4` and `δ = 1 / 2`.
 -/
 
 /--
@@ -33,6 +36,18 @@ info: 'Fri.Choreo.chain_completeness' depends on axioms: [propext, Classical.cho
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Fri.Choreo.chain_completeness
+
+/--
+info: 'Fri.Choreo.chain_rbrSoundness' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Fri.Choreo.chain_rbrSoundness
+
+/--
+info: 'Fri.Choreo.chain_soundness' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Fri.Choreo.chain_soundness
 
 namespace Fri.Choreo.Test
 
@@ -238,5 +253,16 @@ private def readCounts : (Bool × ℕ) × (Bool × ℕ) × (Bool × ℕ) :=
 #guard_msgs in
 #eval readCounts.1.1 && readCounts.1.2 ≤ 5 && readCounts.2.1 == (true, 1) &&
   readCounts.2.2 == (true, 1)
+
+/-! ### Soundness -/
+
+open scoped ENNReal in
+/-- Soundness of the composed verifier of the fixture with two queries, for inputs at relative
+distance at least `1 / 2` from the code of degree below `2 ^ 2 * 1`, with radius `θ = 1 / 4`. -/
+example : (fri 2).verifier.soundness (.ofStateless ⟨(fri 2).chain.draw⟩)
+    (proximityLanguage domain schedule 1 (1 / 2)) Set.univ
+    (∑ j, (foldingError (ω := domain) schedule 1 (1 / 4) j : ℝ≥0∞) +
+      ENNReal.ofReal (1 - min (1 / 4) (1 / 2)) ^ 2) :=
+  chain_soundness domain schedule scheduleFits 1 2 (1 / 4) (1 / 2)
 
 end Fri.Choreo.Test

@@ -1,18 +1,19 @@
 # D17. FRI as `Choreo` scripts
 
 **Status:** Proposed: awaiting maintainer approval.
-**Implemented by:** #1737 (scripts and completeness). Soundness is the next PR.
+**Implemented by:** #1737 (scripts and completeness) and the soundness PR that follows it.
 **Scope:** FRI written in the `protocol` notation (D15), its composition as a `StageChain` (D13),
-and its completeness, in the folder `ArkLib/ProofSystem/Fri/Choreo/`:
+its completeness and its soundness, in the folder `ArkLib/ProofSystem/Fri/Choreo/`:
 
 - `Rounds.lean`: the committed words, the query program and the three scripts.
 - `Chain.lean`: the acceptance certificate of the query round, the uniform challenge samplers and
   the chain.
 - `Completeness.lean`: completeness of each stage and of the chain.
+- `Soundness.lean`: the bad events, their bounds, and round-by-round soundness and soundness of the
+  chain.
 
 The executable test is `ArkLibTest/ProofSystem/Fri/Choreo.lean`. Section 7 describes the
-soundness plan, which is intended, not existing. It builds on the bad-event API of
-[D16](D16-security-alongside-scripts.md).
+soundness proof. It builds on the bad-event API of [D16](D16-security-alongside-scripts.md).
 
 ## 1. Goal
 
@@ -260,10 +261,13 @@ The scripts and proofs also use these existing modules:
 - `ArkLib/Data/Domain/CosetFftDomain/`: `subdomain`, `sqFoldMapGen`,
   `pow_eq_subdomain_sqFoldMapGen` and `injective`.
 
-## 7. Soundness plan (intended, not existing)
+## 7. Soundness
 
-None of the FRI declarations in this section exist yet. The generic bad-event API of
-[D16](D16-security-alongside-scripts.md) exists on main (#1735):
+`ArkLib/ProofSystem/Fri/Choreo/Soundness.lean` proves round-by-round soundness and soundness of
+the composed verifier `(chain ω s hs d l).verifier` with the challenge oracle
+`⟨(chain ω s hs d l).chain.draw⟩`, a `QueryImpl` of the challenges only.
+`(chain ω s hs d l).chain.challengeImpl` has a different type: it also covers the prover's
+private coins. The proof uses the generic bad-event API of [D16](D16-security-alongside-scripts.md):
 
 - `Interactive.BadEventTree` with its constructors `BadEventTree.oracleChallenge`,
   `BadEventTree.oracle` and `BadEventTree.message`, and the predicates `BadEventTree.Occurs` and
@@ -271,78 +275,114 @@ None of the FRI declarations in this section exist yet. The generic bad-event AP
 - `Interactive.OracleVerifier.rbrSoundness_of_badEvents` in the same module;
 - `Interactive.OracleVerifier.soundness_of_badEvents`
   (`ArkLib/Interactive/Security/Implications/BadEvents.lean`);
-- `Interactive.iSup_sum_challengeNodesOn_le_rank_sum`
-  (`ArkLib/Interactive/Security/Implications/RoundByRound.lean`), which bounds the supremum over
-  paths in the error of `soundness_of_badEvents`.
+- the composition lemmas of `ArkLib/Interactive/Security/Composition/BadEvents.lean`, added with
+  this proof and described below.
 
-The soundness PR applies these to the composed verifier `(chain ω s hs d l).verifier` with the
-challenge oracle `⟨(chain ω s hs d l).chain.draw⟩`, a `QueryImpl` of the challenges only.
-`(chain ω s hs d l).chain.challengeImpl` has a different type: it also covers the prover's
-private coins. The tree, the events and the bounds below are intended.
+The main statements are:
 
-**Languages.** The input language is the strict `δ`-neighborhood of the initial code: the inputs
-whose word, restricted to `ω`, has relative distance less than `δ` from some evaluation on `ω` of
-a polynomial of degree less than `2 ^ (∑ j, s j) * d`. Every input outside it has relative
-distance at least `δ` from every codeword, which is what the query bound needs. FRI tests
-proximity, and the output language is `Set.univ`.
+```lean
+theorem Fri.Choreo.chain_rbrSoundness :
+    (chain ω s hs d l).verifier.rbrSoundness (proximityLanguage ω s d δ) Set.univ
+      ⟨(chain ω s hs d l).chain.draw⟩ (rbrError ω s hs d l θ δ)
 
-**The tree.** The bad-event tree follows the protocol of the chain. It has one `oracleChallenge`
-for each fold round, followed by `oracle` with the committed word; one `oracleChallenge` for the
-final fold, followed by `message` with the final polynomial; and one `oracleChallenge` for the
-query vector. The tree for an arbitrary `k` is defined by the same recursion as `chain`.
+theorem Fri.Choreo.chain_soundness :
+    (chain ω s hs d l).verifier.soundness (.ofStateless ⟨(chain ω s hs d l).chain.draw⟩)
+      (proximityLanguage ω s d δ) Set.univ
+      (∑ j, (foldingError (ω := ω) s d θ j : ℝ≥0∞) + ENNReal.ofReal (1 - min θ δ) ^ l)
+```
 
-**Fold events.** The event at fold `i` is `FoldingAgreementFailure`
-(`ArkLib/ProofSystem/Fri/FoldingSoundness.lean`) of the word `i` that is already fixed when the
+They hold for every `θ` and `δ`, with no hypothesis beyond the schedule fit `hs`.
+
+**Languages.** The input language `proximityLanguage ω s d δ` is the strict `δ`-neighborhood of
+the initial code: the inputs whose word, restricted to `ω`, has relative distance less than `δ`
+from some evaluation on `ω` of a polynomial of degree less than `2 ^ (∑ j, s j) * d`. Every input
+outside it has relative distance at least `δ` from every codeword, which is what the query bound
+needs. FRI tests proximity, and the output language is `Set.univ`.
+
+**The tree.** `badEvents` follows the protocol of the chain. `foldBadEvents` puts one
+`oracleChallenge` on each fold round, followed by `oracle` with the committed word.
+`tailBadEvents` puts one `oracleChallenge` on the final fold, followed by `message` with the final
+polynomial, and one `oracleChallenge` on the query vector. `badEvents` joins them with
+`BadEventTree.ofFinThen`, the same recursion as `StageChain.Composed.ofFinThen`, and
+`chain_eq_ofFinThen` states that `chain` is that recursion over the uniform stages `foldStage s`.
+
+**Fold events.** The event `FoldBad ω s d θ i f β` at fold `i` is `FoldingAgreementFailure`
+(`ArkLib/ProofSystem/Fri/FoldingSoundness.lean`) of the word `f` that is already fixed when the
 challenge is drawn: the input word at `i = 0`, and the word committed in round `i - 1` otherwise,
 read on its domain `ω.subdomain (foldingPrefix s i)`. The exponent is `s i` and the degree bound
 is `foldingDegree s d (i + 1)`. A challenge `β` is bad when some set `T` of at least a `1 - θ`
 fraction of the next domain has the following two properties. The fold of the fixed word with
 `β`, restricted to `T`, agrees with a codeword of the next code. That agreement does not lift: no
 codeword of the current code agrees with the fixed word on the whole preimage of `T`. The event
-depends on the fixed word and `β` only, not on the word the prover commits next. Its cost is
-`foldingError i`, the MCA error that `foldingAgreementFailure_prob_le` bounds, on every prefix.
+depends on the fixed word and `β` only, not on the word the prover commits next. `prob_foldBad_le`
+bounds it by `foldingError i` through `foldingAgreementFailure_prob_le_powers`.
 
-**Query event.** The event at the query vector is the conjunction of the degree check of the final
-fold, `q.natDegree < d`, and every sampled consistency check, `foldConsistent ω s hs w α q (zs m) i`
-for every query `m` and level `i`. An accepting transcript implies this event directly, from the
-checks of `eval_finalFold` and `eval_queryRound`. The event contains the degree check because
-locally consistent values can come from a polynomial above the degree bound. The absence of bad
-folds is not part of the event. It is a premise of the bound, which `BadEventTree.Bounded`
-supplies, since it recurses only through challenges that are not bad.
+`foldingError` now lives in the framework-free module `ArkLib/ProofSystem/Fri/ErrorBounds.lean`,
+in namespace `Fri`. The legacy `Fri/Spec/RoundSoundness.lean` imports it from there, and inside
+`namespace Fri.Spec` the short name still resolves. The legacy `soundnessError` stays where it is,
+since the new proof does not use it.
 
-**Query bound.** For an input outside the input language and a prefix with no bad fold, the query
-event has probability at most `ENNReal.ofReal (1 - min θ δ) ^ l`, an error in `ℝ≥0∞` as
-D16's costs are, with `θ` and `δ` real. The argument takes an arbitrary adversarial
-history. If the revealed polynomial passes the degree check, the local check bridge
-(`roundConsistencyCheck_eq_foldValue`, with `fiberPoint_injective` and `fiberPoint_pow`) turns a
-passing check into a fold equation, and backward lifting (`exists_polynomial_agree_on_schedule`)
-on the accepting positions gives a codeword of the initial code that agrees with the input word on
-their preimages, provided they are at least a `1 - θ` fraction. Since the input word has distance
-at least `δ` from every codeword, the accepting positions have density at most `1 - min θ δ`, and
-the `l` independent uniform positions all accept with probability at most `(1 - min θ δ) ^ l`.
+**Query event.** The event `QueryChecksPass` at the query vector is the conjunction of the degree
+check of the final fold, `q.natDegree < d`, and every sampled consistency check,
+`foldConsistent ω s hs w α q (zs m) i` for every query `m` and level `i`. The event contains the
+degree check because locally consistent values can come from a polynomial above the degree bound.
+The absence of bad folds is not part of the event. It is a premise of the bound, which
+`BadEventTree.Bounded` supplies, since it recurses only through challenges that are not bad. The
+predicate `SafeBoundary` carries that premise, together with the distance of the input word, from
+one stage boundary to the next (`safeBoundary_foldRound`).
 
-**Composed acceptance bridge (proof obligation).** D16's terminal hypothesis is stated through
-`OracleVerifier.validAcceptance` of the composed verifier. The soundness PR must prove that an
-accepting transcript of `(chain ω s hs d l).verifier` makes the degree check of the final fold and
-every check of the query round hold on the corresponding parts of the transcript. The
-`Choreo.oracleVerifier_*_of_badEvents` corollaries of D16 state the terminal hypothesis through
-`Choreo.eval`, but only for a single script, not for a composed chain.
+**Query bound.** `prob_queryChecksPass_le` bounds the query event by
+`ENNReal.ofReal (1 - min θ δ) ^ l` for every adversarial history with no bad fold and an input word
+at relative distance at least `δ` from the initial code. The error is in `ℝ≥0∞`, as D16's costs
+are, with `θ` and `δ` real. If the revealed polynomial passes the degree check,
+`exists_codeword_agree_of_foldConsistent` uses the local check bridge
+(`roundConsistencyCheck_eq_foldValue`, with `fiberIndex_injective` and `fiberPoint_pow`) to turn
+each passing check into a fold equation. Backward lifting (`exists_polynomial_agree_on_schedule`)
+on the accepting positions then gives a codeword of the initial code that agrees with the input
+word on them, provided they are at least a `1 - θ` fraction. `card_filter_foldConsistent_div_le`
+combines this with `accepting_density_le_of_agreement`: the accepting positions have density at
+most `1 - min θ δ`. The `l` independent uniform positions all accept with probability at most
+`(1 - min θ δ) ^ l` (`Probability.prob_uniform_pi_mem_finset_eq`).
 
-**Error.** Every path meets each fold and the query vector once. With errors that depend only on
-the round, `soundness_of_badEvents` gives the supremum over paths of the sum of the costs on the path.
-The final polynomial is a public message. The query challenge therefore has one node per final
-polynomial, and `iSup_sum_challengeNodesOn_le_rank_sum`, with monotonicity of soundness in the
-error, bounds that supremum by `∑ i, foldingError i + ENNReal.ofReal (1 - min θ δ) ^ l`, with
-`foldingError i` taken in `ℝ≥0∞`.
+**Composed acceptance bridge.** D16's terminal hypothesis is stated through
+`OracleVerifier.validAcceptance` of the composed verifier. The proof splits an accepting
+transcript of the chain stage by stage with three lemmas of
+`ArkLib/Interactive/Security/Composition/BadEvents.lean`:
 
-**Later work.** Knowledge soundness needs an extractor that decodes the input word. Batched FRI
-adds one batching round in front of the chain: the verifier sends a challenge, and the fold rounds
-run on a virtual combined oracle whose answers combine the batched words. No combined word is
-committed.
+- `OracleVerifier.validAcceptance_append_transcript`: an accepting transcript of an appended
+  verifier gives an output `mid` of the first verifier on the first part of the transcript, and an
+  accepting transcript of the second verifier, started from `mid`, on the second part.
+- `BadEventTree.occurs_cons_of_validAcceptance`: for `StageChain.Composed.cons`, suppose that
+  whenever the first verifier accepts a first part with output `mid` and the rest accepts a second
+  part from `mid`, the first tree occurs on the first part or the rest tree occurs on the second.
+  Then the appended tree occurs on every transcript that the composed verifier accepts.
+- `BadEventTree.occurs_ofFinThen_of_validAcceptance`: the same along `ofFinThen`, given a step
+  function that computes the next stage boundary from the verifier output.
 
-`foldingError` and `soundnessError` are defined in the legacy `Fri/Spec/` modules today. The
-soundness PR must move them, or the framework-free parts of them, next to
-`Fri/FoldingSoundness.lean` before it can use them.
+On each script the lemmas `Choreo.oracleVerifier_verifyWith_eq_some_iff`, `eval_foldRound`,
+`eval_finalFold` and `eval_queryRound` read the verifier output and the checks off the script's
+`eval`. `tailBadEvents_occurs` and `badEvents_occurs` assemble the bridge: an accepting transcript
+makes the degree check of the final fold and every check of the query round hold, or a fold
+before was bad.
+
+**Bounds of the tree.** `BadEventTree.bounded_append`, `bounded_cons` and `bounded_ofFinThen`
+compose `Bounded` along an appended protocol, a `cons` and an `ofFinThen` chain, with per-challenge
+errors combined by `combineDraw`. `foldBadEvents_bounded`, `tailBadEvents_bounded` and
+`badEvents_bounded` instantiate them, starting from any input outside the input language.
+
+**Error.** `rbrError` assigns `foldingError i` to the challenge of fold `i` and
+`ENNReal.ofReal (1 - min θ δ) ^ l` to the query vector, combined along the chain by
+`StageChain.Composed.ofFinThenError`. `soundness_of_badEvents` gives the supremum over paths of the
+sum of the costs on the path. Every path meets each fold and the query vector once.
+`StageChain.Composed.iSup_sum_ofFinThenError_le` bounds the supremum stage by stage, and
+`iSup_sum_rbrError_le` evaluates it to `∑ i, foldingError i + ENNReal.ofReal (1 - min θ δ) ^ l`.
+This replaces the plan of an earlier draft, which used `iSup_sum_challengeNodesOn_le_rank_sum`
+with one node per final polynomial: the per-stage lemma needs no ranking of the nodes.
+
+**Later work (intended, not existing).** Knowledge soundness needs an extractor that decodes the
+input word. Batched FRI adds one batching round in front of the chain: the verifier sends a
+challenge, and the fold rounds run on a virtual combined oracle whose answers combine the batched
+words. No combined word is committed.
 
 ## 8. Open items
 

@@ -3,7 +3,9 @@
 **Status:** Proposed: awaiting maintainer approval.
 **Implemented by:** `ArkLib.Interactive.Security.RoundByRound.BadEvents` (bad-event
 round-by-round soundness) and `ArkLib.Interactive.Security.Implications.BadEvents` (ordinary
-soundness and the `Choreo` corollaries). Section 7 lists intended work (not existing).
+soundness and the `Choreo` corollaries), with the composition lemmas of
+`ArkLib.Interactive.Security.Composition.BadEvents` added by the FRI soundness proof (D17,
+section 7). Section 7 lists intended work (not existing).
 **Scope:** How a security proof of a `Choreo` script (D13), written in the `protocol` notation
 (D15), follows the script line by line. The new modules are
 `ArkLib/Interactive/Security/RoundByRound/BadEvents.lean` and
@@ -250,10 +252,27 @@ check is intended (section 7).
 A script composed of stages is a `StageChain` (D13, section 5). Round-by-round soundness composes
 per stage: `rbrSoundness_append` and `StageChain.RbrSoundnessStages` take one round-by-round
 soundness proof per stage, and each stage's proof may come from its own bad-event tree through the
-theorems of section 3. A bad-event tree for an appended protocol, built from the trees of the
-stages, is intended, not existing; with `StageChain.Composed.append` (also intended, D15
-section 9, item 2) it would let a script that calls Sum-check as a sub-protocol state its bad events
-stage by stage.
+theorems of section 3.
+
+A single bad-event tree can also cover the whole chain.
+`ArkLib/Interactive/Security/Composition/BadEvents.lean` builds it from the trees of the stages:
+
+- `BadEventTree.append` joins a tree of the first protocol with a family of trees of the second,
+  along `FreeM.append`. `occurs_append` splits `Occurs` over the two parts of the transcript, and
+  `bounded_append` composes `Bounded` with the per-challenge errors combined by `combineDraw`.
+- `BadEventTree.ofFinThen` follows `StageChain.Composed.ofFinThen`, a chain of uniform stages
+  followed by a tail, with a step function that computes each stage boundary. `bounded_cons` and
+  `bounded_ofFinThen` compose `Bounded` along it.
+- `OracleVerifier.validAcceptance_append_transcript`, `occurs_cons_of_validAcceptance` and
+  `occurs_ofFinThen_of_validAcceptance` reduce the terminal hypothesis of the composed verifier to
+  one obligation per stage, stated through each stage verifier's `verifyWith`.
+- `StageChain.Composed.ofFinThenError` combines per-stage errors, and
+  `sum_ofFinThenError_le` and `iSup_sum_ofFinThenError_le` bound the sum along every path by the
+  sum of the per-stage bounds.
+
+FRI (D17, section 7) uses these lemmas. `StageChain.Composed.append` (D15 section 9, item 2) is
+still intended, not existing. With it, a script that calls Sum-check as a sub-protocol could state
+its bad events stage by stage.
 
 ## 7. What exists, what D16 adds, what is intended
 
@@ -271,7 +290,8 @@ stage by stage.
 | Tactics that walk a script and leave one obligation per challenge line and one terminal lemma | Intended, not existing |
 | A completeness theorem with one hypothesis per `verifier checks` line | Intended, not existing |
 | Bad-event trees for `RBRKnowledgeTree` (round-by-round knowledge soundness) | Intended, not existing |
-| `BadEventTree.append` for appended protocols and `StageChain` | Intended, not existing |
+| `BadEventTree.append`, `BadEventTree.ofFinThen` and their `Occurs`, `Bounded` and error lemmas for appended protocols and `StageChain.Composed.ofFinThen` | Added in `ArkLib.Interactive.Security.Composition.BadEvents` (with D17) |
+| Bad-event trees for `StageChain.Composed.append` | Intended, not existing |
 | A bound on the probability of any terminal event that implies a bad event, as the legacy `prob_terminal_event_le_of_badEvents` gives | Intended, not existing |
 
 The intended parts, in more detail:
@@ -301,8 +321,8 @@ The intended parts, in more detail:
      witness extracts to an input witness in the input relation. `RBRKnowledgeCert.ofTree` gives
      this when the root witness type is the input witness type and the root predicate is the
      input relation.
-3. **Composition.** `BadEventTree.append` along `FreeM.append` would join the trees of two stages,
-   with `Bounded` and `Occurs` splitting over the two parts.
+3. **Composition.** `BadEventTree.append` along `FreeM.append` exists (section 6). Trees for
+   `StageChain.Composed.append`, once that combinator exists, are intended, not existing.
 4. **Terminal events.** The legacy union bound `Verifier.prob_terminal_event_le_of_badEvents`
    bounds every terminal event `E : pSpec.FullTranscript → Prop` that implies a bad event. Its
    experiment runs the prover, including the prover's output computation, but `E` reads only the
