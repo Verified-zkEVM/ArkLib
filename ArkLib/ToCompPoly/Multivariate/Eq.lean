@@ -20,9 +20,15 @@ The definition is the direct product of the affine factors `(1 - τ i) + (2 τ i
 `#eval` expands its monomials. Building it as the image of `MvPolynomial.eqPolynomial τ` under
 `CPoly.toCMvPolynomial` would make it noncomputable.
 
+The file also defines `CPoly.CMvPolynomial.MLE v`, the multilinear extension of a table `v` on
+the Boolean cube, as the sum of `v y` times `eq(y, ·)` over the points `y` of the cube. It is
+computable for the same reason.
+
 ## Main definitions
 
 * `CPoly.CMvPolynomial.eqPolynomial`: the computable equality polynomial `eq(τ, ·)`.
+* `CPoly.CMvPolynomial.MLE`: the computable multilinear extension of a table on the Boolean cube,
+  the sum of the table's values times `eq(y, ·)` over the points `y` of the cube.
 
 ## Main results
 
@@ -33,6 +39,10 @@ The definition is the direct product of the affine factors `(1 - τ i) + (2 τ i
   variable.
 * `CPoly.CMvPolynomial.partialEvalFirst_eqPolynomial`: fixing the first variable of `eq(τ, ·)` to
   `r` leaves the scalar `τ 0 * r + (1 - τ 0) * (1 - r)` times `eq(Fin.tail τ, ·)`.
+* `CPoly.CMvPolynomial.fromCMvPolynomial_MLE`, `CPoly.CMvPolynomial.eval_MLE_boolean`,
+  `CPoly.CMvPolynomial.degreeOf_MLE_le`: the computable multilinear extension is ArkLib's
+  `MvPolynomial.MLE`, takes the table's values on the cube and has degree at most `1` in each
+  variable.
 -/
 
 @[expose] public section
@@ -91,5 +101,34 @@ theorem partialEvalFirst_eqPolynomial (r : R) (τ : Fin (k + 1) → R) :
   rw [← _root_.map_mul, ← _root_.map_add]
   congr 1
   ring
+
+/-! ### Multilinear extensions of Boolean tables -/
+
+/-- **The multilinear extension of a table on the Boolean cube**, as a computable polynomial: the
+sum over `y : Fin k → Fin 2` of `v y` times `eq(y, ·)`. It is the unique polynomial with degree at
+most `1` in each variable that takes the value `v y` at each point `y` of `{0, 1}^k`
+(`eval_MLE_boolean`, `degreeOf_MLE_le`), and the move to Mathlib polynomials sends it to ArkLib's
+`MvPolynomial.MLE v` (`fromCMvPolynomial_MLE`). It is computable: `#eval` expands its monomials. -/
+def MLE (v : (Fin k → Fin 2) → R) : CMvPolynomial k R :=
+  ∑ y : Fin k → Fin 2, C (v y) * eqPolynomial (fun i => ((y i : ℕ) : R))
+
+/-- **The computable multilinear extension is ArkLib's multilinear extension.** The move to
+Mathlib polynomials sends `MLE v` to `MvPolynomial.MLE v`. -/
+theorem fromCMvPolynomial_MLE (v : (Fin k → Fin 2) → R) :
+    fromCMvPolynomial (MLE v) = MvPolynomial.MLE v := by
+  rw [MLE, fromCMvPolynomial_sum, MvPolynomial.MLE]
+  refine Finset.sum_congr rfl fun y _ => ?_
+  rw [CPoly.map_mul, fromCMvPolynomial_C, fromCMvPolynomial_eqPolynomial, mul_comm]
+
+/-- The multilinear extension of `v` takes the value `v y` at each point `y` of the cube. -/
+theorem eval_MLE_boolean (v : (Fin k → Fin 2) → R) (y : Fin k → Fin 2) :
+    (MLE v).eval (fun i => ((y i : ℕ) : R)) = v y := by
+  rw [eval_equiv, fromCMvPolynomial_MLE]
+  exact MvPolynomial.MLE_eval_zeroOne y v
+
+/-- The multilinear extension of a table has degree at most `1` in each variable. -/
+theorem degreeOf_MLE_le (v : (Fin k → Fin 2) → R) (i : Fin k) : (MLE v).degreeOf i ≤ 1 := by
+  rw [congrFun (degreeOf_equiv (S := R) (p := MLE v)) i, fromCMvPolynomial_MLE]
+  exact MvPolynomial.MLE_degreeOf v i
 
 end CPoly.CMvPolynomial

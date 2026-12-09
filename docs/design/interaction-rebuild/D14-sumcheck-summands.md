@@ -8,7 +8,9 @@ chain append of #1736. The `eq`-weighted and product summands of section 6, item
 (`Summand.eqWeighted`, `Summand.mul`), are on the branch `feat/summand-combinators` (#1742), which
 builds on `feat/summand-frame` (#1738). The zero-check reduction of section 6, item 1
 (`Summand.zeroCheckChain`), is on the branch `feat/zero-check` (#1743), which builds on
-`feat/summand-combinators`.
+`feat/summand-combinators`. Spartan's first Sum-check of section 6, item 2
+(`Spartan.residualSummand`, `Spartan.firstSumcheck`), is on the branch
+`feat/spartan-first-sumcheck`, which builds on `feat/zero-check`.
 **Scope:** Replaces `ArkLib/ProofSystem/Sumcheck/Relative.lean` (#1719, [D13](D13-choreo.md)
 section 6) with the folder `ArkLib/ProofSystem/Sumcheck/Relative/`:
 
@@ -25,10 +27,10 @@ section 6) with the folder `ArkLib/ProofSystem/Sumcheck/Relative/`:
 The record also fixes what Sum-check leaves to functional commitments and to the compiler, and
 how code-presented summands (BaseFold, FRI-Binius, WHIR, Blaze) and knowledge soundness extend
 the design. Sections 1 and 2 document existing code and quote it. Sections 3 to 6 describe
-intended work: their Lean blocks are intended, not existing. The exceptions are items 1 and 5 of
-section 6, which document the existing `eq`-weighted and product summands and the zero-check
-reduction. Section 6 of D13 described the layout of #1719; this record supersedes that section
-and leaves the rest of D13 unchanged.
+intended work: their Lean blocks are intended, not existing. The exceptions are items 1, 2 and 5 of
+section 6, which document the existing `eq`-weighted and product summands, the zero-check
+reduction and Spartan's first Sum-check. Section 6 of D13 described the layout of #1719; this
+record supersedes that section and leaves the rest of D13 unchanged.
 
 ## Context
 
@@ -50,9 +52,9 @@ variant has its own definitions and proofs. This record gives Sum-check one pres
 summand, which covers the first three rows with one round, one chain and one set of security
 theorems. The code instantiates the first row, and it builds the `eq`-weighted and product
 summands of section 6 from CompPoly's lemmas for products. For the second row it also builds the
-zero-check reduction, which draws `τ` before Sum-check starts (section 6, item 1). The second and
-third rows still need their concrete summands, such as Spartan's. The record also names the
-extension that the fourth row needs (section 4).
+zero-check reduction, which draws `τ` before Sum-check starts (section 6, item 1), and Spartan's
+first Sum-check over it (section 6, item 2). The third row still needs its concrete summands.
+The record also names the extension that the fourth row needs (section 4).
 
 ## Decision
 
@@ -279,12 +281,14 @@ rules follow for a protocol that runs a framed chain.
 Completeness is different: the invariant `inv` may link `b` to the prover state, as `φ` in
 `IsFixInvariant.frame` does.
 
-**Spartan's data (intended, not existing).** In Spartan's first Sum-check the summand
+**Spartan's data.** In Spartan's first Sum-check the summand
 `eq(τ, ·) · (Az · Bz − Cz)` reads `τ`, the public input, the matrix tables and the witness table.
 By the first rule, all of them belong to the summand: `τ` and the public input go in `S.Stmt`, and
 the matrix tables and the witness table go in `S.Oracle`. The witness table passes through every
 `fixOracle` unchanged, and the matrix tables answer each query with the fixed coordinate in front
-(section 6, item 2). The final check then reads the same witness oracle that the language reads.
+(section 6, item 2, which describes the existing `Spartan.residualSummand`; `τ` goes in the
+statement of `eqWeighted`). The final check, which is intended, not existing, then reads the same
+witness oracle that the language reads.
 A separate framed copy of the witness would need a proof that the copy equals the oracle of the
 summand, which the language cannot provide. The prover state `W` is for extra honest state that
 the stages after the chain need and the verifier never sees.
@@ -537,7 +541,7 @@ witnesses: `CodeSummand` (section 4) or a compiled argument (section 3).
 
 ### 6. Instances and follow-ups
 
-Items 1 and 5 describe existing code, except where they say otherwise. The other items are
+Items 1, 2 and 5 describe existing code, except where they say otherwise. The other items are
 intended work.
 
 1. **The `eq`-weighted summand.** Zero-checks and Spartan weight a summand `G` of degree `degG` by
@@ -616,13 +620,56 @@ intended work.
    twice. Two equal points have no Lagrange basis polynomials that are `1` at one index and `0` at
    the other. A weighted summand over such a `D` therefore needs another weight or a deduplicated
    domain.
-2. **Spartan's first Sum-check.** Here `G = Az · Bz − Cz`. The oracles of `G` are the tables that
-   `Spartan.FirstSumcheck` keeps: the three matrix tables and the witness table
-   (`Spartan.OracleStatement`). `Az`, `Bz` and `Cz` are not oracles. `G.poly` computes them by
-   contracting the matrix tables with the assignment built from the public input and the witness,
-   and `G.Stmt k` holds the public input. `G.fixOracle r` answers a query `(r_x, r_y)` to a matrix
-   table with the query `(Fin.cons r r_x, r_y)` and passes witness queries through. This summand
-   changes when its public statement changes, like the public summand in the tests.
+2. **Spartan's first Sum-check.** Here `G = Az · Bz − Cz`. `Spartan.residualSummand R pp`
+   (`ArkLib/ProofSystem/Spartan/Choreo/FirstSumcheck.lean`) is `G` as a `Summand R 2` over the
+   `ℓ_m` row variables. Its oracles are the tables that the legacy `Spartan.FirstSumcheck` keeps
+   (`Spartan.OracleStatement`): the three matrix tables and the witness table. `Az`, `Bz` and `Cz`
+   are not oracles.
+
+   - **The oracles.** With `k` row variables left, the data of the matrix tables
+     (`Spartan.MatrixTables`) holds, for each matrix `i` and column `j`, a polynomial in the `k` row
+     variables with degree at most `1` in each: the multilinear extension of column `j` of matrix
+     `i`, with the first `ℓ_m − k` row variables fixed to the challenges drawn so far. A query
+     `(i, r_x, y)` to `Spartan.matrixOracle` evaluates the column slices of matrix `i` at `r_x` and
+     interpolates the values at the column point `y`. For the tables `Spartan.encodeMatrices M` of
+     matrices `M`, with all row variables left, the answer is the value of the multilinear extension
+     of `M i` at `(r_x, y)` (`matrixOracle_answer_encodeMatrices`), the answer of the legacy matrix
+     oracle. The witness table `Spartan.witnessOracle` answers a query `p` with the value of the
+     multilinear extension of the witness at `p` (`witnessOracle_answer`).
+   - **The statement, the summand and the fix.** `G.Stmt k` is the public input `x`, which
+     `fixStmt` keeps. `G.poly x (P, w)` is `Spartan.residualPoly P z`: the polynomial
+     `mulVecPoly A z · mulVecPoly B z − mulVecPoly C z`, where `mulVecPoly M z = ∑ j, z j · M(·, j)`
+     contracts the column slices with the assignment `z = R1CS.𝕫 x w`. `G.fixOracle r` is
+     `Spartan.fixMatrixOracle r` on the matrix tables, in parallel with `OracleMap.id` on the
+     witness table. `fixMatrixOracle r` applies `CMvPolynomial.partialEvalFirst r` to each slice and
+     answers a query `(i, r_x, y)` with the query `(i, Fin.cons r r_x, y)`. `poly_fix`
+     (`residualPoly_fixMatrixOracle`) follows from CompPoly's `partialEvalFirst_sub`,
+     `partialEvalFirst_mul` and `partialEvalFirst_C` and from `map_sum` for
+     `partialEvalFirstHom`. The degree bound `2` (`degreeOf_residualPoly_le`) follows from
+     `degreeOf_add_le`, `degreeOf_mul_le` and `degreeOf_C` and the bound `1` of the slices, which
+     is part of their type. A table of values on the row cube, folded by each challenge, would also
+     work. Its `poly_fix` would need a lemma that fixing a variable of a multilinear extension
+     gives the extension of the folded table, which CompPoly does not provide.
+   - **The bridge to R1CS.** `Spartan.decodeMatrices P` reads the matrices that the tables `P`
+     present at the points of the row cube, and `decodeMatrices_encodeMatrices` recovers `M` from
+     its tables. `zeroCheckLanguage_residualSummand` states that the zero-check's input language at
+     `k = ℓ_m` is `Spartan.r1csLanguage`, the claims `(x, (P, w))` with
+     `R1CS.relation x (decodeMatrices P) w`. `mem_zeroCheckLanguage_encodeMatrices` states the
+     equivalence for the tables of given matrices. Neither needs a padding condition: the language
+     reads the oracle data only on the row cube, and the relation reads only the matrix entries.
+   - **The first stage.** `Spartan.firstSumcheck R pp` is `G.zeroCheckChain ℓ_m`, and
+     `Spartan.firstSumcheckProvers` are its honest provers with the invariant `⊤`. The witness is an
+     oracle of `G`, and the honest prover needs no private state. `firstSumcheck_completeness`
+     gives perfect completeness from `r1csLanguage`. Over a finite integral domain with uniform
+     challenges, `firstSumcheck_rbrSoundness` gives round-by-round soundness with the error of
+     `zeroCheckRbrStages`, and `firstSumcheck_soundness` gives soundness with error
+     `ℓ_m / |R| + ℓ_m · 3 / |R|`.
+
+   The tests (`ArkLibTest/ProofSystem/Spartan/Choreo/FirstSumcheck.lean`) run the stage over
+   `ZMod 17` on four constraints, with `ℓ_m = ℓ_n = 2`. They accept a satisfying witness, reject a
+   witness that fails three rows for a point `τ` that is not a root, and compare the summand with
+   `Az · Bz − Cz` computed from the matrices, on the row cube and at a point outside it. The check
+   of the final claim (items 3 and 4) is intended, not existing.
 3. **The final check.** `S.chain` outputs its final claim and does not check it. A summand need not
    allow a check by queries. For example, take a bundle whose data is a scalar `b` and which has no
    queries, let `poly x b` be the constant `b` at every arity, and let `fixOracle r` be the
@@ -702,12 +749,13 @@ intended work.
 
    The two chains add `3 ℓ_m / |R|` and `2 ℓ_n / |R|`. With the zero-check's `ℓ_m / |R|` and
    batching's `1 / |R|`, the total is the legacy ledger `(4 ℓ_m + 2 ℓ_n + 1) / |R|`
-   (`Spartan.totalError`, `Spartan.error_ledger`). Open: the concrete Spartan summands, with
-   their degree bounds and `poly_fix`, and the handoff proofs between the stages. The degree
-   bounds use the CompPoly lemmas of item 1. `StageChain.Composed.append` (#1736) appends the
+   (`Spartan.totalError`, `Spartan.error_ledger`). The first summand and the first stage exist
+   (item 2). Open: the second summand, with its degree bound and `poly_fix`, and the handoff
+   proofs between the stages. The degree bounds use the CompPoly lemmas of item 1. `StageChain.Composed.append` (#1736) appends the
    stages, and `Summand.frame` (section 2) carries data that a summand ignores through a chain. The tests
-   compose a three-part protocol of this shape over plain Sum-check. The five Spartan stages
-   themselves are not written yet.
+   compose a three-part protocol of this shape over plain Sum-check. Of the Spartan stages, the
+   zero-check and the first Sum-check exist (item 2). The evaluation step, batching, the second
+   Sum-check and the terminal check are not written yet.
 5. **The product summand.** GKR and HyperPlonk multiply summands, and so does the `m · t` summand
    of `Structured.lean`, whose committed factor `t` also needs section 4. `Summand.mul`
    (`Summand.lean`) is the product of summands `S₁` and `S₂` with degrees `deg₁` and `deg₂` and
@@ -798,8 +846,9 @@ intended work.
 2. **The interface of `CodeSummand`** (section 4), to be fixed against Binary BaseFold or WHIR:
    the distance and radius of `Near` at each stage, the list bound, the form of the reflection
    theorem, and whether the language is existential or a promise.
-3. **The concrete Spartan summands and handoff proofs** (section 6, items 2 and 4). The first
-   Sum-check is `Summand.eqWeighted` of Spartan's `G`, after the zero-check reduction of item 1.
+3. **The second Spartan summand and the handoff proofs** (section 6, item 4). The first Sum-check
+   exists: it is `Summand.eqWeighted` of Spartan's `G`, after the zero-check reduction (section 6,
+   items 1 and 2).
 4. **The compiled statement.** Once a functional BCS compiler exists, state the compiled
    Sum-check argument over a summand: its relation (doc 04's `ComProblem` with
    `RealizesHandles`, or a relation about coherent answers) and the error that doc 04's security

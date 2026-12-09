@@ -1234,6 +1234,7 @@ public import ArkLib.ProofSystem.Spartan.Algebra.Realization
 public import ArkLib.ProofSystem.Spartan.Basic
 public import ArkLib.ProofSystem.Spartan.Batching.Reduction
 public import ArkLib.ProofSystem.Spartan.Batching.Relation
+public import ArkLib.ProofSystem.Spartan.Choreo.FirstSumcheck
 public import ArkLib.ProofSystem.Spartan.Context
 public import ArkLib.ProofSystem.Spartan.Error
 public import ArkLib.ProofSystem.Spartan.Evaluation.Reduction

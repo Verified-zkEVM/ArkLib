@@ -17,6 +17,8 @@ little-endian indexings. Evaluating a `CMlPolynomialEval` at any point therefore
 evaluating ArkLib's multilinear extension of the same table there.
 
 Hachi's zero-check uses this identity to apply a nested-tree zero test to its computable tables.
+Spartan's matrix and witness oracles (`ArkLib.ProofSystem.Spartan.Choreo.FirstSumcheck`) use it,
+for tables indexed by `Fin (2 ^ n)`, to answer queries with the values of multilinear extensions.
 -/
 
 @[expose] public section
@@ -58,5 +60,13 @@ theorem eval_eq_MvPolynomial_MLE (evals : (Fin n → Fin 2) → R) (x : Fin n �
   have hv := ((finFunctionFinEquiv.symm i) j).isLt
   interval_cases hval : ((finFunctionFinEquiv.symm i) j).val <;>
     simp [Fin.ext_iff, hval]
+
+/-- `eval_eq_MvPolynomial_MLE` for a table indexed by `Fin (2 ^ n)`: evaluating the vector of the
+table's values at `x` gives the value at `x` of ArkLib's `MvPolynomial.MLE' v`. -/
+theorem eval_ofFn_eq_MvPolynomial_MLE' (v : Fin (2 ^ n) → R) (x : Fin n → R) :
+    eval (Vector.ofFn v) (Vector.ofFn x) = MvPolynomial.eval x (MvPolynomial.MLE' v) := by
+  have h := eval_eq_MvPolynomial_MLE (v ∘ finFunctionFinEquiv) x
+  simp only [Function.comp_apply, Equiv.apply_symm_apply] at h
+  exact h
 
 end CompPoly.CMlPolynomialEval
