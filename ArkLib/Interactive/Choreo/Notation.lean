@@ -65,8 +65,8 @@ Optional parts:
 * Without `oracles` on the `input` line, the input oracles are not named. Without `oracles` on the
   `output` line, the output oracles are the empty bundle (`OracleMap.toEmpty`).
 * Without `witness` on the `input` line, the prover's private state is not named, and prover
-  expressions cannot use it. Without `witness` on the `output` line, the prover's private state at
-  the end is its state at the start.
+  expressions cannot refer to it by name. Without `witness` on the `output` line, the prover's
+  private state at the end is its state at the start.
 
 ## Names
 
@@ -79,7 +79,8 @@ different things to the two parties.
   line), an oracle name stands for the oracle's contents. The prover function reads them from the
   data of the oracles in scope, `let F := (OracleMap.weaken F).f data`, for each oracle whose name
   occurs in the expression. Since the test for an occurrence does not look at binders, a local
-  variable of the same name inside the expression adds a `let` that the expression does not use.
+  variable of the same name inside the expression also adds this `let`, which the local variable
+  then shadows.
 * In a verifier line and in the `oracles M` clause of the `output` line, an oracle name stands for
   query access, an `OracleMap` from the oracles in scope. The verifier can query it but cannot
   read it.
@@ -87,10 +88,10 @@ different things to the two parties.
 
 A name that rebinds an oracle or the witness would therefore refer to the private value in prover
 expressions and to the public value in verifier lines. The macro rejects it: an oracle or the
-witness needs a name that no other line of the script introduces, and no later line may reuse
-it, not even as the index of a query line. Public names (input variables, messages, challenges and
-query answers) may be reused; the new value shadows the old one for both parties, as in ordinary
-Lean.
+witness needs a name that no earlier line has introduced, other than as the index of a query
+line, and no later line may reuse it, not even as the index of a query line. Public names (input
+variables, messages, challenges and query answers) may be reused; the new value shadows the old one
+for both parties, as in ordinary Lean.
 
 The clauses of the `output` line see different names. The output statement `e` is the result of
 the verifier's final computation and sees the answers of the queries after the last move. The
@@ -101,11 +102,17 @@ These checks look at the identifiers written in the lines, with their macro scop
 also apply to scripts that a macro writes. They are conservative. Every identifier without a dot
 in the input pattern counts as a variable, including constructor names and type names in
 ascriptions. In the `oracles` and `witness` clauses, any identifier with the name of a final query
-answer is rejected, including a local binder and a named argument `(a := e)`. A term that reaches
-a variable without writing its name, such as `‹ℕ›`, a tactic block or a macro that expands to the
-name, sees the variables in scope where Lean elaborates it. For the `oracles` and `witness`
-clauses, these are the variables bound before the last move, which may include an earlier value
-with the name of a final query answer.
+answer is rejected, including a local binder and a named argument `(a := e)`.
+
+A term that reaches a variable without writing its name, such as `‹ℕ›`, a tactic block or a macro
+that expands to a name or a binder, sees every variable in scope where Lean elaborates it,
+including those the macro generates, and the checks do not apply to it. In a prover expression,
+these variables include the witness and the data of the oracles in scope, even when the script
+does not name them, and the contents of each oracle whose name occurs in the expression. In the
+`oracles` and `witness` clauses, they include the values bound up to and including the last move,
+and in the `witness` clause also the witness and the oracle data. These may include an earlier
+value with the name of a final query answer. The verifier's part of the term never receives the
+witness or the oracle data.
 
 ## What Lean checks and what a reader trusts
 

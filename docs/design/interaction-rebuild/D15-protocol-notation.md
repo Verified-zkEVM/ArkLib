@@ -113,8 +113,8 @@ Optional parts:
 - Without `oracles` on the `input` line, the input oracles are not named. Without `oracles` on the
   `output` line, the output oracles are the empty bundle (`OracleMap.toEmpty`).
 - Without `witness` on the `input` line, the prover's private state is not named, and prover
-  expressions cannot use it. Without `witness` on the `output` line, the prover's private state at
-  the end is its state at the start.
+  expressions cannot refer to it by name. Without `witness` on the `output` line, the prover's
+  private state at the end is its state at the start.
 
 Since the words of a line are non-reserved tokens, `input`, `output` and `verifier` remain
 ordinary identifiers. `protocol` is a scoped keyword: it parses only where
@@ -135,10 +135,10 @@ The names of oracles and of the witness mean different things to the two parties
 A name that rebinds an oracle or the witness would refer to the private value in prover expressions
 and to a public value in verifier lines. The macro therefore rejects a script in which an oracle or
 the witness has the name of anything else the script introduces (an input variable, a message, a
-challenge, a query answer, the index of a query line, another oracle), whichever comes first.
-Public names may be reused: a
-later message or challenge with the name of an earlier one shadows it for both parties, as in
-ordinary Lean.
+challenge, a query answer, another oracle), whichever comes first. The index of a query line, which
+is bound in that line only, cannot have the name of an oracle or of the witness already in scope.
+Public names may be reused: a later message or challenge with the name of an earlier one shadows it
+for both parties, as in ordinary Lean.
 
 The clauses of the `output` line see different names. The output statement `e` is the result of
 `decision` and sees the answers of the queries after the last move. The `oracles M` and
@@ -153,14 +153,20 @@ conservative:
 - Every identifier without a dot in the input pattern counts as a variable, including constructor
   names and type names in ascriptions.
 - The test for an occurrence of a name ignores binders. A local variable inside a prover
-  expression with the name of an oracle adds a `let` that the expression does not use. In the
+  expression with the name of an oracle also adds the `let` that reads the oracle's contents,
+  which the local variable then shadows. In the
   `oracles` and `witness` clauses, a local binder or a named argument `(a := e)` with the name of a
   final query answer makes the macro reject the clause.
 
 A term that reaches a variable without writing its name, such as `‹ℕ›`, a tactic block or a macro
-that expands to the name, sees the variables in scope where Lean elaborates it. For the `oracles`
-and `witness` clauses these are the variables bound before the last move, which may include an
-earlier value with the name of a final query answer. The checks do not cover such terms.
+that expands to a name or a binder, sees every variable in scope where Lean elaborates it,
+including those the macro generates, and the checks do not apply to it. In a prover expression,
+these variables include the witness and the data of the oracles in scope, even when the script
+does not name them, and the contents of each oracle whose name occurs in the expression. In the
+`oracles` and `witness` clauses, they include the values bound up to and including the last move,
+and in the `witness` clause also the witness and the oracle data. These may include an earlier
+value with the name of a final query answer. The verifier's part of the term never receives the
+witness or the oracle data.
 
 ## 6. What Lean checks and what a reader trusts
 
