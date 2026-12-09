@@ -468,13 +468,15 @@ witnesses: `CodeSummand` (section 4) or a compiled argument (section 3).
      `ρ_C` independently and uniformly, and the new target is `∑ᵢ ρᵢ vᵢ`
      (`Spartan.Batching.batch`). If some `v_i` is wrong, the vector of errors is nonzero, and over
      a finite field the new claim is true with probability exactly `1 / |R|`
-     (`Spartan.Batching.batch_rbrKnowledgeSoundness`). This loss is separate from the Sum-check
-     errors.
+     (`Spartan.Batching.independent_batch_collision_eq_inv_card`, for a fixed false vector and
+     uniform coefficients; `Spartan.Batching.batch_rbrKnowledgeSoundness` gives the matching
+     security bound). This loss is separate from the Sum-check errors.
    - **The second summand.** Over the `ℓ_n` column variables, the second chain proves
      `∑_{y} (∑ᵢ ρᵢ M_i(r_x, y)) · Z(y) = ∑ᵢ ρᵢ vᵢ` (`Spartan.Algebra.secondVirtual`,
      `Spartan.Batching.outputRelation`). For the true row values the left side equals the right
      side (`Spartan.Batching.cubeSum_eq_batchedClaim`). The summand is a product of two multilinear
-     polynomials and has degree `2` in each variable. One workable choice keeps the row-restricted
+     polynomials and has individual degree at most two (`Spartan.Algebra` proves
+     `degreeOf i ≤ 2`). One workable choice keeps the row-restricted
      matrix tables and the original witness table as oracles throughout the chain. The statement
      holds the public input, the coefficients `ρ` and the prefix of column challenges drawn so
      far, from which `poly` computes `Z` with its first variables fixed. `fixStmt r` appends `r`
