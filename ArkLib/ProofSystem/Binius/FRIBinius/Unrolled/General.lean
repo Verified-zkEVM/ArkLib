@@ -69,7 +69,9 @@ open scoped NNReal Binius.FRIBinius
 variable (κ : ℕ) {L : Type} [Field L] [Fintype L] [DecidableEq L] [SampleableType L]
 variable (K : Type) [Field K] [Algebra K L]
 variable (β : Basis (Fin (2 ^ κ)) K L)
-variable [Algebra (ZMod 2) L] {r : ℕ} [NeZero r] (b : Basis (Fin r) (ZMod 2) L) [Fact (b 0 = 1)]
+variable {𝔽₂ : Type} [Field 𝔽₂] [Fintype 𝔽₂] [Fact (Fintype.card 𝔽₂ = 2)]
+  [Algebra 𝔽₂ L] {r : ℕ} [NeZero r] (b : Basis (Fin r) 𝔽₂ L)
+variable [DecidableEq 𝔽₂] [Fact (b 0 = 1)]
 variable {ℓ ℓ' R ϑ : ℕ} [NeZero ℓ'] [NeZero R] [NeZero ϑ] [Fact (ϑ ∣ ℓ')]
 variable (h_rate : ℓ' + R < r) (h_l : ℓ = ℓ' + κ)
 
@@ -85,12 +87,12 @@ noncomputable instance (γ : ℕ) : ∀ i, SampleableType
 
 /-- The Binary Basefold opening of the head's product claim at the ring-switching multiplier. -/
 noncomputable def tailVerifier (γ : ℕ) :=
-  ProductClaim.openingVerifier (ZMod 2) b (TensorPrefix.multiplier (biniusProfile κ L K β) h_l)
+  ProductClaim.openingVerifier 𝔽₂ b (TensorPrefix.multiplier (biniusProfile κ L K β) h_l)
     (ProductSumcheck.Statement.claim (m := ℓ')) γ (ϑ := ϑ) (h_rate := h_rate)
 
 /-- The honest Binary Basefold opening of the head's product claim. -/
 noncomputable def tailReduction (γ : ℕ) :=
-  ProductClaim.openingReduction (ZMod 2) b (TensorPrefix.multiplier (biniusProfile κ L K β) h_l)
+  ProductClaim.openingReduction 𝔽₂ b (TensorPrefix.multiplier (biniusProfile κ L K β) h_l)
     (ProductSumcheck.Statement.claim (m := ℓ')) (Equiv.refl _) γ (ϑ := ϑ)
     (h_rate := h_rate)
 
@@ -118,13 +120,13 @@ theorem fullReduction_verifier (γ : ℕ) :
 
 ### The head's product claim -/
 
-omit [Fact (b 0 = 1)] [NeZero R] in
+omit [DecidableEq 𝔽₂] [Fact (b 0 = 1)] [NeZero R] in
 /-- The head's output relation is the product-claim relation of Binary Basefold at the
 ring-switching multiplier. -/
 theorem headRelOut_eq :
     TensorPrefix.headRelOut (biniusProfile κ L K β) h_l
         (binaryBasefoldInput L b ℓ' R ϑ h_rate) =
-      ProductClaim.inputRelation (ZMod 2) b (TensorPrefix.multiplier (biniusProfile κ L K β) h_l)
+      ProductClaim.inputRelation 𝔽₂ b (TensorPrefix.multiplier (biniusProfile κ L K β) h_l)
         (ProductSumcheck.Statement.claim (m := ℓ')) (Equiv.refl _) (ϑ := ϑ)
         (h_rate := h_rate) := by
   ext ⟨⟨s, ost⟩, p⟩
@@ -132,13 +134,13 @@ theorem headRelOut_eq :
   simp only [MvPolynomial.aeval_def]
   rfl
 
-omit [Fact (b 0 = 1)] [NeZero R] in
+omit [DecidableEq 𝔽₂] [Fact (b 0 = 1)] [NeZero R] in
 /-- The head's strict output relation is the strict product-claim relation of Binary Basefold
 at the ring-switching multiplier. -/
 theorem headRelOut_strictView_eq :
     TensorPrefix.headRelOut (biniusProfile κ L K β) h_l
         (binaryBasefoldInput L b ℓ' R ϑ h_rate).strictView =
-      ProductClaim.strictInputRelation (ZMod 2) b
+      ProductClaim.strictInputRelation 𝔽₂ b
         (TensorPrefix.multiplier (biniusProfile κ L K β) h_l)
         (ProductSumcheck.Statement.claim (m := ℓ')) (Equiv.refl _) (ϑ := ϑ)
         (h_rate := h_rate) := by
@@ -157,8 +159,8 @@ theorem tailVerifier_rbrKnowledgeSoundness (γ : ℕ) {σ : Type}
       (Oₛₒ := fun i : Empty => nomatch i)).rbrKnowledgeSoundness init impl
       (TensorPrefix.headRelOut (biniusProfile κ L K β) h_l
         (binaryBasefoldInput L b ℓ' R ϑ h_rate))
-      acceptRejectOracleRel (ProductClaim.openingError (ZMod 2) b γ (ϑ := ϑ) (h_rate := h_rate)) :=
-  ProductClaim.openingVerifier_rbrKnowledgeSoundness (ZMod 2) b
+      acceptRejectOracleRel (ProductClaim.openingError 𝔽₂ b γ (ϑ := ϑ) (h_rate := h_rate)) :=
+  ProductClaim.openingVerifier_rbrKnowledgeSoundness 𝔽₂ b
     (TensorPrefix.multiplier (biniusProfile κ L K β) h_l)
     (ProductSumcheck.Statement.claim (m := ℓ')) (Equiv.refl _) _ γ init impl
     (headRelOut_eq κ K β b h_rate h_l).ge
@@ -233,7 +235,7 @@ theorem fullReduction_perfectCompleteness (γ : ℕ) {σ : Type}
     (Verifier.GuardedForm.ofEmpty _ (fun _ => (false, fun i => nomatch i)))
     (fun _ => Or.inl inferInstance) hhead
   intro s
-  exact ProductClaim.openingReduction_perfectCompleteness (ZMod 2) b
+  exact ProductClaim.openingReduction_perfectCompleteness 𝔽₂ b
     (TensorPrefix.multiplier (biniusProfile κ L K β) h_l)
     (ProductSumcheck.Statement.claim (m := ℓ')) (Equiv.refl _) _ γ (pure s) impl
     (headRelOut_strictView_eq κ K β b h_rate h_l).le

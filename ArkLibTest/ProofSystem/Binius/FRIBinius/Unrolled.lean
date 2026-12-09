@@ -131,6 +131,17 @@ end FinalCheck
 
 end ArkLibTest.FRIBinius.Unrolled
 
+namespace Binius.FRIBinius
+
+/-- The FRI-Binius scope preserves the standard scalar action on Galois fields. -/
+example : Module.finrank (ZMod 2) (GaloisField 2 3) = 3 :=
+  GaloisField.finrank 2 (by decide)
+
+example : Module.finrank (ZMod 2) (GaloisField 2 3) = 3 := by
+  rw [GaloisField.finrank 2 (by decide)]
+
+end Binius.FRIBinius
+
 /-! ### A ground field larger than the prime field -/
 
 namespace ArkLibTest.FRIBinius.NonBitGroundField
@@ -138,33 +149,25 @@ namespace ArkLibTest.FRIBinius.NonBitGroundField
 open ConcreteBinaryTower
 open scoped Binius.FRIBinius
 
+private abbrev 𝔽₂ := ConcreteBTField 0
 private abbrev K := ConcreteBTField 1 -- 4 elements
 private abbrev L := ConcreteBTField 3 -- 256 elements
 
 local instance : Algebra K L := ConcreteBTFieldAlgebra (h_le := by decide)
+local instance : Algebra 𝔽₂ L := ConcreteBTFieldAlgebra (h_le := by decide)
+local instance : Fact (Fintype.card 𝔽₂ = 2) := ⟨(getBTFResult 0).fieldFintypeCard⟩
 local instance : Fintype L := (getBTFResult 3).instFintype
 local instance : SampleableType L := SampleableType.ofFintype L
 
 private def packingBasis : Basis (Fin (2 ^ 2)) K L := multilinearBasis 1 3 (by decide)
+private def domainBasis : Basis (Fin 8) 𝔽₂ L := multilinearBasis 0 3 (by decide)
 
 private theorem card_extension : Fintype.card L = 256 :=
   (getBTFResult 3).fieldFintypeCard.trans (by norm_num)
 
-private def rawDomainBasis : Basis (Fin 8) (ZMod 2) L :=
-  Module.finBasisOfFinrankEq (ZMod 2) L (by
-    apply Nat.pow_right_injective (show 2 ≤ (2 : ℕ) by decide)
-    simpa [ZMod.card] using
-      (Module.card_eq_pow_finrank (K := ZMod 2) (V := L)).symm.trans card_extension)
-
-private def domainBasis : Basis (Fin 8) (ZMod 2) L :=
-  rawDomainBasis.map ((Units.mk0 (rawDomainBasis 0) (rawDomainBasis.ne_zero 0)).mulLeftLinearEquiv
-    (ZMod 2) L).symm
-
 local instance : Fact (domainBasis 0 = 1) := ⟨by
-  change ((Units.mk0 (rawDomainBasis 0) (rawDomainBasis.ne_zero 0)).mulLeftLinearEquiv
-    (ZMod 2) L).symm (rawDomainBasis 0) = 1
-  rw [Units.symm_mulLeftLinearEquiv_apply]
-  simp [rawDomainBasis.ne_zero]⟩
+  rw [domainBasis, multilinearBasis_apply]
+  simp [Nat.getBit_zero_eq_zero]⟩
 local instance : Fact ((1 : ℕ) ∣ 1) := ⟨dvd_refl 1⟩
 
 private theorem hrate : 1 + 1 < 8 := by decide

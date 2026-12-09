@@ -25,7 +25,8 @@ open scoped Binius.FRIBinius
 
 variable (κ : ℕ) {L : Type} [Field L] [Fintype L] [DecidableEq L]
   (K : Type) [Field K] [Algebra K L] (β : Basis (Fin (2 ^ κ)) K L)
-variable [Algebra (ZMod 2) L] {r : ℕ} [NeZero r] (b : Basis (Fin r) (ZMod 2) L)
+variable {𝔽₂ : Type} [Field 𝔽₂] [Fintype 𝔽₂] [Fact (Fintype.card 𝔽₂ = 2)] [Algebra 𝔽₂ L]
+variable {r : ℕ} [NeZero r] (b : Basis (Fin r) 𝔽₂ L)
 variable {ℓ ℓ' R ϑ : ℕ} [NeZero ℓ'] [NeZero ϑ] [Fact (ϑ ∣ ℓ')]
   (h_rate : ℓ' + R < r) (h_dim : ℓ = ℓ' + κ)
 
@@ -35,9 +36,9 @@ theorem mem_relIn_iff (z : Fin ℓ → L) (s : L)
     (t : MultilinearPoly K ℓ) :
     (((z, s), ost), t) ∈ TensorPrefix.relIn (biniusProfile κ L K β) h_dim
         (binaryBasefoldInput L b ℓ' R ϑ h_rate) ↔
-      s = aeval z t.val ∧ BinaryBasefold.FirstOracleWitnessConsistent (ZMod 2) b
+      s = aeval z t.val ∧ BinaryBasefold.FirstOracleWitnessConsistent 𝔽₂ b
         (packMLE κ L K ℓ ℓ' h_dim (biniusProfile κ L K β).basis t)
-        (BinaryBasefold.getFirstOracle (ZMod 2) b ost) := by
+        (BinaryBasefold.getFirstOracle 𝔽₂ b ost) := by
   change (s = aeval z t.val ∧ _ ) ↔ _
   rw [TensorPrefix.packedMLE_components_eq_packMLE]
   rfl

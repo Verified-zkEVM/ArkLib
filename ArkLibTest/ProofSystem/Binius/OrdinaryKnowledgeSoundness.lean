@@ -93,9 +93,9 @@ open Binius.FRIBinius Binius.FRIBinius.RingSwitch
 open scoped Binius.FRIBinius
 
 variable (κ : ℕ) {L : Type} [Field L] [Fintype L] [DecidableEq L] [SampleableType L]
-  [CharP L 2]
   (K : Type) [Field K] [Algebra K L] (β : Module.Basis (Fin (2 ^ κ)) K L)
-  {r : ℕ} [NeZero r] (b : Module.Basis (Fin r) (ZMod 2) L) [Fact (b 0 = 1)]
+  {𝔽₂ : Type} [Field 𝔽₂] [Fintype 𝔽₂] [DecidableEq 𝔽₂] [Fact (Fintype.card 𝔽₂ = 2)]
+  [Algebra 𝔽₂ L] {r : ℕ} [NeZero r] (b : Module.Basis (Fin r) 𝔽₂ L) [Fact (b 0 = 1)]
   {ℓ ℓ' R ϑ : ℕ} [NeZero ℓ'] [NeZero R] [NeZero ϑ] [Fact (ϑ ∣ ℓ')]
   (h_rate : ℓ' + R < r) (h_dim : ℓ = ℓ' + κ)
 
@@ -117,12 +117,12 @@ example (γ : ℕ) {σ : Type} (init : ProbComp σ)
 example (Context : Type) (γ : ℕ) {σ : Type} (init : ProbComp σ)
     (impl : QueryImpl []ₒ (StateT σ ProbComp)) :
     OracleProof.knowledgeSoundness init impl
-      (Binius.BinaryBasefold.Opening.contextualInputRelation (ZMod 2) b Context
+      (Binius.BinaryBasefold.Opening.contextualInputRelation 𝔽₂ b Context
         (ϑ := ϑ) (h_rate := h_rate))
-      (Binius.BinaryBasefold.Opening.contextualVerifier (ZMod 2) b Context γ
+      (Binius.BinaryBasefold.Opening.contextualVerifier 𝔽₂ b Context γ
         (ϑ := ϑ) (h_rate := h_rate))
       (Binius.BinaryBasefold.FullBinaryBasefold.concreteBinaryBasefoldKnowledgeError L ℓ' R γ) :=
-  Binius.BinaryBasefold.Opening.contextualVerifier_knowledgeSoundness (ZMod 2) b Context γ init impl
+  Binius.BinaryBasefold.Opening.contextualVerifier_knowledgeSoundness 𝔽₂ b Context γ init impl
 end FullFRIBinius
 
 end ArkLibTest.Binius.OrdinaryKnowledgeSoundness
