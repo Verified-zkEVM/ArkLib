@@ -248,20 +248,20 @@ theorem contextualReduction_perfectCompleteness (Context : Type) (γ : ℕ) {σ 
       (init := init) (impl := impl) :=
   openingReduction_perfectCompleteness K β (contextualQuery Context) (Equiv.refl _) γ init impl
 
-/-- Knowledge soundness of evaluation opening at the Binary Basefold bound, with an unbounded
-extractor. -/
+/-- Knowledge soundness of evaluation opening at the sum of its challenge errors.
+The theorem gives no running-time bound for the extractor. -/
 theorem openingVerifier_knowledgeSoundness (γ : ℕ) {σ : Type} (init : ProbComp σ)
     (impl : QueryImpl []ₒ (StateT σ ProbComp)) :
     OracleProof.knowledgeSoundness init impl
       (inputRelation K β evalQuery witnessEquiv (ϑ := ϑ) (h_rate := h_rate))
       (openingVerifier K β evalQuery γ (ϑ := ϑ) (h_rate := h_rate))
-      (FullBinaryBasefold.concreteBinaryBasefoldKnowledgeError L ℓ R γ) :=
+      (∑ j, ProductClaim.openingError K β γ (ϑ := ϑ) (h_rate := h_rate) j) :=
   ProductClaim.openingVerifier_knowledgeSoundness K β evalMultiplier
     (toProductClaim ∘ evalQuery) witnessEquiv _ γ init impl
     (inputRelation_eq K β evalQuery witnessEquiv).ge
 
 /-- Evaluation opening is perfectly complete on exact encodings and ordinarily knowledge sound
-for unique-radius compatibility at the concrete Binary Basefold error. -/
+for unique-radius compatibility at the sum of its challenge errors. -/
 theorem openingReduction_perfectCompleteness_and_knowledgeSoundness (γ : ℕ) {σ : Type}
     (init : ProbComp σ) (impl : QueryImpl []ₒ (StateT σ ProbComp)) :
     OracleProof.perfectCompleteness
@@ -272,21 +272,21 @@ theorem openingReduction_perfectCompleteness_and_knowledgeSoundness (γ : ℕ) {
       OracleProof.knowledgeSoundness init impl
         (inputRelation K β evalQuery witnessEquiv (ϑ := ϑ) (h_rate := h_rate))
         (openingVerifier K β evalQuery γ (ϑ := ϑ) (h_rate := h_rate))
-        (FullBinaryBasefold.concreteBinaryBasefoldKnowledgeError L ℓ R γ) :=
+        (∑ j, ProductClaim.openingError K β γ (ϑ := ϑ) (h_rate := h_rate) j) :=
   ⟨openingReduction_perfectCompleteness K β evalQuery witnessEquiv γ init impl,
     openingVerifier_knowledgeSoundness K β evalQuery witnessEquiv γ init impl⟩
 
-/-- Contextual evaluation opening is ordinarily knowledge sound at the concrete error. -/
+/-- Adding public context to the opening does not change the challenge-error sum. -/
 theorem contextualVerifier_knowledgeSoundness (Context : Type) (γ : ℕ) {σ : Type}
     (init : ProbComp σ) (impl : QueryImpl []ₒ (StateT σ ProbComp)) :
     OracleProof.knowledgeSoundness init impl
       (contextualInputRelation K β Context (ϑ := ϑ) (h_rate := h_rate))
       (contextualVerifier K β Context γ (ϑ := ϑ) (h_rate := h_rate))
-      (FullBinaryBasefold.concreteBinaryBasefoldKnowledgeError L ℓ R γ) :=
+      (∑ j, ProductClaim.openingError K β γ (ϑ := ϑ) (h_rate := h_rate) j) :=
   openingVerifier_knowledgeSoundness K β (contextualQuery Context) (Equiv.refl _) γ init impl
 
 /-- Contextual evaluation opening is perfectly complete on exact encodings and ordinarily
-knowledge sound for unique-radius compatibility at the concrete Binary Basefold error. -/
+knowledge sound for unique-radius compatibility at the sum of its challenge errors. -/
 theorem contextualReduction_perfectCompleteness_and_knowledgeSoundness (Context : Type) (γ : ℕ)
     {σ : Type} (init : ProbComp σ) (impl : QueryImpl []ₒ (StateT σ ProbComp)) :
     OracleProof.perfectCompleteness
@@ -296,19 +296,19 @@ theorem contextualReduction_perfectCompleteness_and_knowledgeSoundness (Context 
       OracleProof.knowledgeSoundness init impl
         (contextualInputRelation K β Context (ϑ := ϑ) (h_rate := h_rate))
         (contextualVerifier K β Context γ (ϑ := ϑ) (h_rate := h_rate))
-        (FullBinaryBasefold.concreteBinaryBasefoldKnowledgeError L ℓ R γ) :=
+        (∑ j, ProductClaim.openingError K β γ (ϑ := ϑ) (h_rate := h_rate) j) :=
   ⟨contextualReduction_perfectCompleteness K β Context γ init impl,
     contextualVerifier_knowledgeSoundness K β Context γ init impl⟩
 
 attribute [local instance] MLIOPCS.Oₘ MLIOPCS.O_challenges
 
-/-- The multilinear opening oracle reduction is ordinarily knowledge sound at the concrete error. -/
+/-- Ordinary knowledge soundness of the multilinear opening at the sum of its challenge errors. -/
 theorem mliopcs_knowledgeSoundness (γ : ℕ) {σ : Type} (init : ProbComp σ)
     (impl : QueryImpl []ₒ (StateT σ ProbComp)) :
     OracleProof.knowledgeSoundness init impl
       (mliopcs K β γ (ϑ := ϑ) (h_rate := h_rate)).toRelInput
       (mliopcs K β γ (ϑ := ϑ) (h_rate := h_rate)).oracleReduction.toOracleVerifier
-      (FullBinaryBasefold.concreteBinaryBasefoldKnowledgeError L ℓ R γ) :=
+      (∑ j, ProductClaim.openingError K β γ (ϑ := ϑ) (h_rate := h_rate) j) :=
   openingVerifier_knowledgeSoundness K β id mlpWitnessEquiv γ init impl
 
 end Binius.BinaryBasefold.Opening

@@ -117,7 +117,8 @@ theorem full_error_sum_lt_one :
   apply lt_of_le_of_lt (Binius.FRIBinius.RingSwitch.fullError_sum_le 2 (ZMod 2) basis basis
     (ℓ' := 1) (R := 1) (ϑ := 1) (by decide) 8)
   norm_num [Binius.FRIBinius.RingSwitch.concreteError,
-    Binius.BinaryBasefold.FullBinaryBasefold.concreteBinaryBasefoldKnowledgeError, card_gf16]
+    Binius.BinaryBasefold.FullBinaryBasefold.concreteBinaryBasefoldKnowledgeError,
+    Binius.BinaryBasefold.CoreInteraction.foldingBlockFactor_one, card_gf16]
 
 end Actual
 end ArkLibTest.RingSwitchingConformance.BiniusComposition
