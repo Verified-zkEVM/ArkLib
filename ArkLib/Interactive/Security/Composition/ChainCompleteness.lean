@@ -37,6 +37,8 @@ hands its output claim and witness to the next stage unchanged, so the induction
 * `StageChain.Provers.iterateDown`: provers for a count-down family of chains, such as
   `StageChain.Composed.iterateDownFree`, from provers of the chain with no segments left and one
   prover builder per segment.
+* `StageChain.Provers.append`: provers for `StageChain.Composed.append` and
+  `StageChain.Composed.appendFree`, from provers of the two parts.
 
 ## Main statements
 
@@ -51,8 +53,17 @@ hands its output claim and witness to the next stage unchanged, so the induction
   segment keeps completeness and the provers with no segments left are complete.
 * `StageChain.Provers.iterateDown_error_le`: the count-down provers' error is at most `k • e`
   plus the error with no segments left, if every segment adds at most `e`.
+* `StageChain.Provers.complete_append`, `StageChain.Provers.error_append_le`: the provers of an
+  appended chain are complete if those of both parts are, with at most the sum of their errors.
+* `StageChain.Provers.completeness_append`: an appended chain is complete with the sum of the
+  errors of its two parts.
 
 ## Implementation notes
+
+An appended chain `c₁.append c₂` has the whole chain `c₁` as its first stage, so
+`StageChain.Provers.append` is `cons` with the chain prover of `c₁` and its error. A protocol
+built from several stages and chains gets its provers by `cons` and `append` part by part, and
+`StageChain.Provers.completeness` once for the whole.
 
 The error takes a supremum because the stages after the first may differ from one prefix path to
 another, and the composed bound must hold on every path.
@@ -285,6 +296,74 @@ theorem completeness {StmtIn : Type} {B : OracleBundle}
       (ε₁ := ε) (ε₂ := ⨆ path, (next path).error) (hc.1 _)
       (fun path => OracleReduction.completeness_mono
         (ih path (e.1 path) (hc.2 path) _) (le_iSup (fun path => (next path).error) path))
+
+/-! ### Provers for appended chains -/
+
+section append
+
+variable {StmtIn StmtMid : Type} {B middle : OracleBundle}
+  {c₁ : StageChain.Composed StmtIn B StmtMid middle}
+  {c₂ : StageChain.Composed StmtMid middle StmtOut outputOracles}
+  {Win Wmid : Type} {rel : Set ((StmtIn × B.Data) × Win)}
+  {relMid : Set ((StmtMid × middle.Data) × Wmid)}
+
+/-- **Provers for an appended chain.** The provers `Ps₁` of `c₁`, which end at the relation
+`relMid`, then the provers `Ps₂` of `c₂`, which start from it. The first stage of
+`c₁.append c₂` is the whole chain `c₁`. Its prover is the chain prover `Ps₁.prover` and its
+error is `Ps₁.error`. These are also provers of `StageChain.Composed.appendFree`, which has the same
+chain. The definition is noncomputable only because it stores the error, a supremum.
+`prover_append` gives its prover as a computable term, which runs under `#eval`. -/
+noncomputable def append (Ps₁ : Provers relMid c₁.chain Win rel)
+    (Ps₂ : Provers final c₂.chain Wmid relMid) :
+    Provers final (c₁.append c₂).chain Win rel :=
+  .cons rel Ps₁.prover Ps₁.error fun _ => Ps₂
+
+/-- The chain prover of an appended chain runs the chain prover of `c₁` and then, from the claim
+and the witness it hands over, the chain prover of `c₂`. -/
+theorem prover_append (Ps₁ : Provers relMid c₁.chain Win rel)
+    (Ps₂ : Provers final c₂.chain Wmid relMid) (stmt : StmtIn) (data : B.Data) (w : Win) :
+    (Ps₁.append Ps₂).prover stmt data w =
+      Generic.ProverStrategy.append (s₂ := fun _ => c₂.chain.protocol)
+        (Ps₁.prover stmt data w) fun _ mid => pure (Ps₂.prover mid.1.1 mid.1.2 mid.2) :=
+  rfl
+
+/-- The provers of an appended chain are complete when the provers of both parts are. -/
+theorem complete_append (Ps₁ : Provers relMid c₁.chain Win rel)
+    (Ps₂ : Provers final c₂.chain Wmid relMid) (h₁ : Ps₁.Complete) (h₂ : Ps₂.Complete) :
+    (Ps₁.append Ps₂).Complete :=
+  complete_cons _ _ _ _ (fun challenges => Ps₁.completeness c₁.compatibility h₁ challenges)
+    fun _ => h₂
+
+/-- The error of an appended chain is the error of `c₁` plus the error of `c₂`, the latter as a
+supremum over the paths of `c₁`, which is `0` if `c₁` has no path. -/
+theorem error_append (Ps₁ : Provers relMid c₁.chain Win rel)
+    (Ps₂ : Provers final c₂.chain Wmid relMid) :
+    (Ps₁.append Ps₂).error = Ps₁.error + ⨆ _ : Path c₁.chain.protocol, Ps₂.error :=
+  error_cons _ _ _ _
+
+/-- The error of an appended chain is at most the sum of the errors of the two parts. -/
+theorem error_append_le (Ps₁ : Provers relMid c₁.chain Win rel)
+    (Ps₂ : Provers final c₂.chain Wmid relMid) :
+    (Ps₁.append Ps₂).error ≤ Ps₁.error + Ps₂.error := by
+  rw [error_append]
+  exact add_le_add le_rfl (iSup_le fun _ => le_rfl)
+
+/-- **Completeness of an appended chain.** If the provers of `c₁` are complete from `rel` to
+`relMid` and those of `c₂` from `relMid` to `final`, the appended reduction is complete from `rel`
+to `final` with the sum of the two errors, for every stateless challenge implementation. The
+compatibility evidence `e` is arbitrary. The theorem therefore covers both
+`StageChain.Composed.append` and `StageChain.Composed.appendFree`. -/
+theorem completeness_append (Ps₁ : Provers relMid c₁.chain Win rel)
+    (Ps₂ : Provers final c₂.chain Wmid relMid) (h₁ : Ps₁.Complete) (h₂ : Ps₂.Complete)
+    (e : (c₁.append c₂).chain.Compatibility)
+    (challenges : QueryImpl (challengeSpec oracleRoles (c₁.append c₂).chain.protocol) ProbComp) :
+    ((Ps₁.append Ps₂).reduction e).completeness (.ofStateless challenges) rel final
+      (Ps₁.error + Ps₂.error) :=
+  OracleReduction.completeness_mono
+    ((Ps₁.append Ps₂).completeness e (complete_append Ps₁ Ps₂ h₁ h₂) challenges)
+    (error_append_le Ps₁ Ps₂)
+
+end append
 
 /-! ### Provers for iterated chains -/
 

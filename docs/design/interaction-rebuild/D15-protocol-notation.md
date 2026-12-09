@@ -265,8 +265,14 @@ clause, and malformed scripts, also when another macro writes the script.
    they would keep their `eval` theorems.
 2. **Sub-protocols in a script.** Spartan runs Sum-check twice between its own messages. A line
    such as `sumcheck S at x on o, claim t, giving e, r` would split a script into stages and compose
-   them with `StageChain`. This needs `StageChain.Composed.append` and its security theorems, and a
-   way to carry the names of the surrounding script through the stages. It needs its own design.
+   them with `StageChain`. `StageChain.Composed.append` and `StageChain.Composed.appendFree` now
+   run one composed chain after another, and the security of the result follows from that of its
+   parts: `StageChain.Provers.append` with `StageChain.Provers.completeness_append`,
+   `StageChain.RbrSoundnessStages.append` with `rbrSoundness_append` and `soundness_append`, and
+   `StageChain.RbrKnowledgeStages.append` with `rbrKnowledgeSoundness_append`. The line still
+   needs a way to cut a script into the stage before the call, the Sum-check chain and the stage
+   after it, and to carry the names of the surrounding script through the stages. It needs its
+   own design.
 3. **An independent printer.** A command `#show_protocol s` would walk the elaborated `Choreo` term
    and print it as lines, and tests would check that printing the elaboration of a script gives back
    the script. Since the printer and the macro are separate code, a bug in the macro would pass
