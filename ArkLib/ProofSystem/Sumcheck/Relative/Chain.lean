@@ -21,6 +21,12 @@ final claim `((t, x), o)` holds when the constant summand `S.poly x o` is `t`
 (`mem_language_zero`). A downstream verifier can check it when it can compute that constant from
 queries to the final oracles, as for `oracleSummand` with one query.
 
+The honest provers carry a private state of any type `W` through the rounds unchanged
+(`provers`). Completeness holds for every invariant `inv` of the statement, the oracle data and the
+prover state that fixing a variable keeps, from `S.relation D inv k` to `S.relation D inv 0`. A
+protocol that runs the chain between its own stages uses this to bring its witness, and facts that
+relate the witness to the oracles, to the stage after the chain.
+
 Security follows from the one-round theorems by composition.
 `StageChain.Provers.completeness` composes `round_completeness`, and
 `StageChain.RbrSoundnessStages.composed` composes `round_rbrSoundness`. Since every path of the
@@ -36,7 +42,9 @@ every summand.
 
 ## Main results
 
-* `Sumcheck.Relative.Summand.chain_completeness`: the chain is perfectly complete.
+* `Sumcheck.Relative.Summand.provers_complete`, `Sumcheck.Relative.Summand.chain_completeness`:
+  the chain is perfectly complete, for every type of prover state and every invariant that fixing a
+  variable keeps.
 * `Sumcheck.Relative.Summand.chain_rbrSoundness`, `Sumcheck.Relative.Summand.rbrStages_error_le`:
   the chain is round-by-round sound with error at most `deg / |R|` at every challenge.
 * `Sumcheck.Relative.Summand.chain_soundness`: the chain is sound with error `k * deg / |R|`.
@@ -88,8 +96,9 @@ def roundSegment (k : ℕ)
     (ht : t.Free) :
     (c : StageChain.Composed (R × S.Stmt (k + 1)) (S.Oracle (k + 1)) (R × S.Stmt 0)
       (S.Oracle 0)) × c.Free :=
-  StageChain.Composed.consFreeSeg (roundProtocol R deg) (Choreo.oracleVerifier (S.round D k))
-    (draw R deg) (Choreo.oracleAccepts (S.round D k)) (S.roundOutputMap k)
+  StageChain.Composed.consFreeSeg (roundProtocol R deg)
+    (Choreo.oracleVerifier (S.round D k Unit)) (draw R deg)
+    (Choreo.oracleAccepts (S.round D k Unit)) (S.roundOutputMap k)
     (S.outputMap_round D k) t ht
 
 /-- **The `k`-round relative Sum-check over the summand `S`**, from claims with `k` variables left
@@ -101,40 +110,46 @@ def chain (k : ℕ) :
   (StageChain.Composed.iterateDownFree (StmtIn := fun k => R × S.Stmt k) (B := S.Oracle)
     (S.roundSegment D) (.nil _) (StageChain.Composed.nil_free _) k).1
 
-/-- **The honest provers of `chain`**: the stage of `S.chain D k` that runs `S.round D i` gets
-the prover of `S.round D i`, for `i` from `k - 1` down to `0`. `S.chain D 0` has no stages and no
-prover moves. The chain prover is `(S.provers D k).prover`, and it runs when the round provers
-do. -/
-def provers (k : ℕ) :
-    StageChain.Provers {q : ((R × S.Stmt 0) × (S.Oracle 0).Data) × Unit | q.1 ∈ S.language D 0}
-      (S.chain D k).chain Unit {q | q.1 ∈ S.language D k} :=
-  StageChain.Provers.iterateDown (c := fun k => (S.chain D k).chain) (W := fun _ => Unit)
-    (R := fun k => {q | q.1 ∈ S.language D k})
-    (fun k Ps => .cons _ (Choreo.oracleProver (S.round D k)) fun _ => Ps) .nil k
+/-- **The honest provers of `chain`**, with a private state of type `W`: the stage of
+`S.chain D k` that runs `S.round D i` gets the prover of `S.round D i W`, for `i` from `k - 1` down
+to `0`, and each hands on the prover state unchanged. `S.chain D 0` has no stages and no prover
+moves. The provers start from the relation `S.relation D inv k` and end at `S.relation D inv 0`.
+The invariant `inv` appears only in these relations: the provers are the same for every `inv`. The
+chain prover is `(S.provers D inv k).prover`, and it runs when the round provers do. -/
+def provers {W : Type} (inv : (k : ℕ) → S.Stmt k → (S.Oracle k).Data → W → Prop) (k : ℕ) :
+    StageChain.Provers (S.relation D inv 0) (S.chain D k).chain W (S.relation D inv k) :=
+  StageChain.Provers.iterateDown (c := fun k => (S.chain D k).chain) (W := fun _ => W)
+    (R := S.relation D inv)
+    (fun k Ps => .cons _ (Choreo.oracleProver (S.round D k W)) fun _ => Ps) .nil k
 
-/-- **The honest provers of `chain` are complete with error `0`.** Every stage is complete for
-every stateless challenge implementation by `round_completeness`, and
-`StageChain.Provers.iterateDown_complete` composes the stages. A protocol that appends `chain` to
-other stages with `StageChain.Provers.append` passes this to `StageChain.Provers.complete_append`.
--/
-theorem provers_complete (k : ℕ) : (S.provers D k).Complete 0 :=
+/-- **The honest provers of `chain` are complete with error `0`**, for every invariant `inv` that
+fixing a variable keeps. Every stage is complete for every stateless challenge implementation by
+`round_completeness`, and `StageChain.Provers.iterateDown_complete` composes the stages. A protocol
+that appends `chain` to other stages with `StageChain.Provers.append` passes this to
+`StageChain.Provers.complete_append`. -/
+theorem provers_complete {W : Type} {inv : (k : ℕ) → S.Stmt k → (S.Oracle k).Data → W → Prop}
+    (hinv : S.IsFixInvariant inv) (k : ℕ) : (S.provers D inv k).Complete 0 :=
   (StageChain.Provers.iterateDown_complete (e := 0) (ε := 0) _ _
     (fun k _ _ hPs => by
       exact StageChain.Provers.complete_cons _ _ _
-        (fun challenges => S.round_completeness D k (.ofStateless challenges)) fun _ => hPs)
+        (fun challenges => S.round_completeness D k inv hinv (.ofStateless challenges))
+        fun _ => hPs)
     (by exact trivial) k).mono (by simp)
 
 /-- **Perfect completeness of the chain**, for every stateless challenge implementation
-(`.ofStateless challenges`): from a true claim with `k` variables left, the honest provers make
-the chain verifier accept, and the final claim is true. This is `provers_complete` composed by
+(`.ofStateless challenges`) and every invariant `inv` that fixing a variable keeps: from a true
+claim with `k` variables left and a prover state `w` that satisfies `inv`, the honest provers make
+the chain verifier accept, the final claim is true, and the provers hand on the same `w`, which
+satisfies `inv` for the final claim. This is `provers_complete` composed by
 `StageChain.Provers.completeness`. The theorem needs `SampleableType R` only because `chain`
 stores the uniform sampler `draw` in each stage; the completeness experiment draws challenges
 from `challenges`. -/
-theorem chain_completeness (k : ℕ)
+theorem chain_completeness {W : Type} {inv : (k : ℕ) → S.Stmt k → (S.Oracle k).Data → W → Prop}
+    (hinv : S.IsFixInvariant inv) (k : ℕ)
     (challenges : QueryImpl (challengeSpec oracleRoles (S.chain D k).chain.protocol) ProbComp) :
-    ((S.provers D k).reduction (S.chain D k).compatibility).completeness
-      (.ofStateless challenges) {q | q.1 ∈ S.language D k} {q | q.1 ∈ S.language D 0} 0 :=
-  (S.provers D k).completeness _ (S.provers_complete D k) challenges
+    ((S.provers D inv k).reduction (S.chain D k).compatibility).completeness
+      (.ofStateless challenges) (S.relation D inv k) (S.relation D inv 0) 0 :=
+  (S.provers D inv k).completeness _ (S.provers_complete D hinv k) challenges
 
 /-- Every path of `S.chain D k` meets at most `k` challenges, one per round. This is the count
 that `OracleVerifier.soundness_of_rbrSoundness_uniform` needs for `chain_soundness`. -/
@@ -161,7 +176,7 @@ noncomputable def rbrStages (k : ℕ) :
     StageChain.RbrSoundnessStages (S.language D 0) (S.chain D k).chain (S.language D k) :=
   StageChain.RbrSoundnessStages.iterateDown (c := fun k => (S.chain D k).chain)
     (L := S.language D)
-    (fun k T => .cons _ (Choreo.oracleAccepts (S.round D k)) _ (S.round_rbrSoundness D k)
+    (fun k T => .cons _ (Choreo.oracleAccepts (S.round D k Unit)) _ (S.round_rbrSoundness D k)
       fun _ => T) .nil k
 
 /-- **Round-by-round soundness of the chain**, with error `(S.rbrStages D k).error`, which is at

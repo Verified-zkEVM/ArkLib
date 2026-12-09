@@ -268,10 +268,15 @@ clause, and malformed scripts, also when another macro writes the script.
    run one composed chain after another, and the security of the result follows from that of its
    parts: `StageChain.Provers.append` with `StageChain.Provers.completeness_append`,
    `StageChain.RbrSoundnessStages.append` with `rbrSoundness_append` and `soundness_append`, and
-   `StageChain.RbrKnowledgeStages.append` with `rbrKnowledgeSoundness_append`. The line still
-   needs a way to cut a script into the stage before the call, the Sum-check chain and the stage
-   after it, and to carry the names of the surrounding script through the stages. It needs its
-   own design.
+   `StageChain.RbrKnowledgeStages.append` with `rbrKnowledgeSoundness_append`. The data of the
+   surrounding script can pass through the rounds: `Summand.frame` carries public data and
+   oracles that the summand ignores, and the round provers carry a private state of any type
+   ([D14](D14-sumcheck-summands.md) section 2). The test
+   `ArkLibTest/ProofSystem/Sumcheck/Relative/Frame.lean` writes the stages before and after the
+   rounds as two scripts, and passes `τ` and a committed oracle from the first to the second
+   through a framed chain. The line still needs a way to cut
+   one script into the stage before the call, the Sum-check chain and the stage after it, with
+   the frame chosen from the names that the later lines use. It needs its own design.
 2. **An independent printer.** A command `#show_protocol s` would walk the elaborated `Choreo` term
    and print it as lines, and tests would check that printing the elaboration of a script gives back
    the script. Since the printer and the macro are separate code, a bug in the macro would pass

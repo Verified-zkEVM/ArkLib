@@ -44,6 +44,20 @@ soundness with error `k * deg / |R|` over `k` rounds.
 * `Sumcheck.Relative.oracleSummand`: plain Sum-check, where the oracle holds the summand itself.
 * `Sumcheck.Relative.Summand.recordChallenges`: the same summand, with the challenges drawn so far
   added to the statement.
+* `Sumcheck.Relative.Summand.frame`: the same summand inside a larger protocol, with extra public
+  data and extra oracles that every round passes on unchanged.
+* `Sumcheck.Relative.Summand.relation`, `Sumcheck.Relative.Summand.IsFixInvariant`: the true claims
+  together with a prover state that satisfies an invariant, and the condition that fixing a variable
+  keeps the invariant. The completeness theorems of `round` and `chain` go between these relations.
+
+## Main results
+
+* `Sumcheck.Relative.Summand.mem_frame_language`: a claim about `S.frame P B` holds exactly when
+  its part about `S` holds.
+* `Sumcheck.Relative.Summand.frame_fixOracle_impl_inr`: a round answers a query to the extra
+  oracles with the same query to the extra oracles before the round.
+* `Sumcheck.Relative.Summand.IsFixInvariant.frame`: an invariant of `S` together with a condition
+  on the extra data and the prover state is an invariant of `S.frame P B`.
 
 ## Implementation notes
 
@@ -63,6 +77,17 @@ soundness with error `k * deg / |R|` over `k` rounds.
   oracles to commit to.
 * **Public and oracle data.** Data that the verifier reads in the clear belongs in `S.Stmt k`, and
   data that it only queries belongs in `S.Oracle k`. A compiler commits to exactly the oracles.
+* **Framing.** A protocol that runs Sum-check between its own stages has data that the summand
+  does not read but a later stage needs: public values such as a point `τ` or the instance, other
+  oracles such as a committed witness, and the prover's private state. `S.frame P B` adds the
+  public data `P` to the statement and the oracles `B` to the oracle bundle, and every round passes
+  them on unchanged. The rounds carry the prover's private state, of any type `W`, unchanged as
+  well (`Summand.round`). Completeness may need more than the truth of each claim: a later stage
+  may need that the extra oracle holds the prover's witness, for example. `S.relation D inv k`
+  pairs the true claims with an invariant `inv` of the statement, the oracle data and the prover
+  state, and the completeness theorems hold for every invariant that fixing a variable keeps
+  (`IsFixInvariant`). Soundness concerns only the claims, and the soundness theorems apply to
+  `S.frame P B` as to any summand.
 -/
 
 @[expose] public section
@@ -141,6 +166,96 @@ def recordChallenges : Summand R deg where
   fixStmt r x := (S.fixStmt r x.1, x.2 ++ [r])
   fixOracle := S.fixOracle
   poly_fix r x o := S.poly_fix r x.1 o
+
+/-! ### Framing -/
+
+/-- **The summand `S` inside a larger protocol, with extra data that the rounds carry.** The
+statement with `k` variables left is a statement of `S` with extra public data of type `P`, and the
+oracle bundle is that of `S` with the extra oracles `B` on the right (`OracleBundle.sum`). The
+summand is `S.poly` of the parts about `S`, and it reads neither the extra data nor the extra
+oracles. Fixing the first variable fixes it in the parts about `S` and keeps the extra data. The
+extra oracles pass through the identity map (`OracleMap.par` with `OracleMap.id B`). A protocol
+that commits to a witness, draws a point `τ` and then runs Sum-check uses this summand to bring
+`τ` and the committed oracle to the stage after the Sum-check. -/
+def frame (P : Type) (B : OracleBundle) : Summand R deg where
+  Stmt k := S.Stmt k × P
+  Oracle k := (S.Oracle k).sum B
+  poly x o := S.poly x.1 o.1
+  fixStmt r x := (S.fixStmt r x.1, x.2)
+  fixOracle r := (S.fixOracle r).par (OracleMap.id B)
+  poly_fix r x o := S.poly_fix r x.1 o.1
+
+variable (P : Type) (B : OracleBundle)
+
+/-- A claim `((t, (x, p)), (o, b))` about `S.frame P B` holds exactly when its part `((t, x), o)`
+about `S` holds. The extra data `p` and `b` play no role. -/
+@[simp]
+theorem mem_frame_language {k : ℕ} (t : R) (x : S.Stmt k) (p : P) (o : (S.Oracle k).Data)
+    (b : B.Data) :
+    ((t, (x, p)), (o, b)) ∈ (S.frame P B).language D k ↔ ((t, x), o) ∈ S.language D k :=
+  Iff.rfl
+
+/-- Fixing the first variable of a statement of `S.frame P B` fixes it in the statement of `S` and
+keeps the extra data. -/
+@[simp]
+theorem frame_fixStmt {k : ℕ} (r : R) (x : S.Stmt (k + 1)) (p : P) :
+    (S.frame P B).fixStmt r (x, p) = (S.fixStmt r x, p) :=
+  rfl
+
+/-- Fixing the first variable of the oracle data of `S.frame P B` fixes it in the data of `S` and
+keeps the data of the extra oracles. -/
+@[simp]
+theorem frame_fixOracle_f {k : ℕ} (r : R) (o : (S.Oracle (k + 1)).Data) (b : B.Data) :
+    ((S.frame P B).fixOracle r).f (o, b) = ((S.fixOracle r).f o, b) :=
+  rfl
+
+/-- **The extra oracles stay as they are.** After a round, a query `q` to the extra oracles `B`
+runs as the same query `q` to the extra oracles before the round. Over a chain of rounds, a query
+to `B` about the final claim therefore runs as the same query to `B` about the first claim. -/
+theorem frame_fixOracle_impl_inr {k : ℕ} (r : R) (q : B.Query) :
+    ((S.frame P B).fixOracle (k := k) r).impl (.inr q) =
+      liftM (((S.frame P B).Oracle (k + 1)).spec.query
+        (Sum.inr q : (S.Oracle (k + 1)).Query ⊕ B.Query)) :=
+  simulateQ_spec_query _ q
+
+/-- After a round, a query `q` to the oracles of `S` runs as the queries of `S.fixOracle r` to the
+oracles of `S` before the round, and makes no query to `B`. -/
+theorem frame_fixOracle_impl_inl {k : ℕ} (r : R) (q : (S.Oracle k).Query) :
+    ((S.frame P B).fixOracle r).impl (.inl q) =
+      simulateQ (OracleMap.fst (S.Oracle (k + 1)) B).impl ((S.fixOracle r).impl q) :=
+  rfl
+
+/-! ### Completeness relations with a prover state -/
+
+/-- **The true claims about `S` with `k` variables left, together with a prover state that
+satisfies `inv`**: the pairs `(((t, x), o), w)` with `((t, x), o) ∈ S.language D k` and
+`inv k x o w`. The invariant `inv` relates the statement `x`, the oracle data `o` and the prover's
+private state `w : W`; it does not read the target. With `W := Unit` and the invariant `True`, the
+relation holds exactly for the true claims. The completeness theorems of `round` and `chain` go
+from `S.relation D inv (k + 1)` to `S.relation D inv k` when fixing a variable keeps `inv`
+(`IsFixInvariant`). -/
+def relation {W : Type} (inv : (k : ℕ) → S.Stmt k → (S.Oracle k).Data → W → Prop) (k : ℕ) :
+    Set (((R × S.Stmt k) × (S.Oracle k).Data) × W) :=
+  {q | q.1 ∈ S.language D k ∧ inv k q.1.1.2 q.1.2 q.2}
+
+/-- **Fixing a variable keeps the invariant `inv`.** For every challenge `r`, if a statement `x`,
+oracle data `o` and prover state `w` with `k + 1` variables left satisfy `inv`, then so do
+`S.fixStmt r x`, `(S.fixOracle r).f o` and the same `w` with `k` variables left. The rounds of
+Sum-check keep the prover state, and their completeness needs exactly this of an invariant. -/
+def IsFixInvariant {W : Type} (inv : (k : ℕ) → S.Stmt k → (S.Oracle k).Data → W → Prop) :
+    Prop :=
+  ∀ {k : ℕ} (r : R) (x : S.Stmt (k + 1)) (o : (S.Oracle (k + 1)).Data) (w : W),
+    inv (k + 1) x o w → inv k (S.fixStmt r x) ((S.fixOracle r).f o) w
+
+/-- **Invariants of a framed summand.** If fixing a variable keeps the invariant `inv` of `S`, it
+keeps the invariant of `S.frame P B` that asks `inv` of the parts about `S` and a condition `φ` of
+the extra data, the extra oracle data and the prover state. Since the rounds keep all three, `φ`
+needs no condition of its own. For example, `φ p b w` can state that the extra oracle `b` holds
+the prover's witness `w`. -/
+theorem IsFixInvariant.frame {W : Type} {inv : (k : ℕ) → S.Stmt k → (S.Oracle k).Data → W → Prop}
+    (h : S.IsFixInvariant inv) (φ : P → B.Data → W → Prop) :
+    (S.frame P B).IsFixInvariant fun k x o w => inv k x.1 o.1 w ∧ φ x.2 o.2 w :=
+  fun r x o w hw => ⟨h r x.1 o.1 w hw.1, hw.2⟩
 
 end Summand
 

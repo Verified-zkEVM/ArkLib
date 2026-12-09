@@ -65,6 +65,11 @@ def chainChallenges (r₀ r₁ : F) :
   toFun := combineDraw oracleRoles (roundProtocol F 1) _ (roundChallenge r₀) fun _ =>
     combineDraw oracleRoles (roundProtocol F 1) _ (roundChallenge r₁) fun _ c => nomatch c.val
 
+/-- The invariant `True` on the prover state `()`. With it, the honest chain provers start from the
+true claims and end at the true final claims. -/
+abbrev noInv {T : Summand F 1} : (k : ℕ) → T.Stmt k → (T.Oracle k).Data → Unit → Prop :=
+  fun _ _ _ _ => True
+
 /-- The public coins, which the honest prover never reads. -/
 def coins : QueryImpl unifSpec Id where
   toFun n := pure ⟨0, Nat.zero_lt_succ n⟩
@@ -74,13 +79,13 @@ challenge `r`. -/
 def runRound (t r : F) :=
   simulateQ (coins + (⟨roundChallenge r⟩ :
       QueryImpl (challengeSpec oracleRoles (roundProtocol F 1)) Id))
-    ((Choreo.oracleReduction (S.round D 1)).runOutcome (t, ()) f ())
+    ((Choreo.oracleReduction (S.round D 1 Unit)).runOutcome (t, ()) f ())
 
 /-- Run the honest provers of the two-round chain against its verifier on the claim `t` about
 `f`, with challenges `3` and `5`. -/
 def runChain (t : F) :=
   simulateQ (coins + chainChallenges 3 5)
-    (((S.provers D 2).reduction (S.chain D 2).compatibility).runOutcome (t, ()) f ())
+    (((S.provers D noInv 2).reduction (S.chain D 2).compatibility).runOutcome (t, ()) f ())
 
 /-! ### One round -/
 
@@ -164,7 +169,7 @@ def recChallenges : QueryImpl (challengeSpec oracleRoles (Srec.chain D 2).chain.
 #guard_msgs in
 #eval
   match (simulateQ (coins + recChallenges)
-      (((Srec.provers D 2).reduction (Srec.chain D 2).compatibility).runOutcome
+      (((Srec.provers D noInv 2).reduction (Srec.chain D 2).compatibility).runOutcome
         (1, ((), [])) f ())).2.2 with
   | some ((claim, (), point), _) => claim == 2 && point == [3, 5]
   | none => false
@@ -195,7 +200,8 @@ def pubChallenges :
 #guard_msgs in
 #eval
   match (simulateQ (coins + pubChallenges)
-      (((publicSummand.provers D 2).reduction (publicSummand.chain D 2).compatibility).runOutcome
+      (((publicSummand.provers D noInv 2).reduction
+        (publicSummand.chain D 2).compatibility).runOutcome
         (1, f) () ())).2.2 with
   | some ((claim, last), ()) => claim == 2 && last.val.eval Fin.elim0 == 2
   | none => false
@@ -249,7 +255,8 @@ def mixedChallenges :
 claim with target `t`, scale `s` and oracle polynomial `p`, with challenges `3` and `5`. -/
 def runMixed (t s : F) (p : Input F 1 2) :=
   simulateQ (coins + mixedChallenges)
-    (((mixedSummand.provers D 2).reduction (mixedSummand.chain D 2).compatibility).runOutcome
+    (((mixedSummand.provers D noInv 2).reduction
+      (mixedSummand.chain D 2).compatibility).runOutcome
       (t, s) p ())
 
 -- The sum of `2 · f` over `{0, 1}²` is `2 · 1 = 2`, and the chain accepts. The final claim is
@@ -294,7 +301,7 @@ def cheat : Sumcheck.Impl.Representation.Message F 1 :=
 def runRepeated (t r : F) :=
   simulateQ (coins + (⟨roundChallenge r⟩ :
       QueryImpl (challengeSpec oracleRoles (roundProtocol F 1)) Id))
-    ((Choreo.oracleReduction (S.round Drep 0)).runOutcome (t, ()) one ())
+    ((Choreo.oracleReduction (S.round Drep 0 Unit)).runOutcome (t, ()) one ())
 
 -- The honest round accepts `2`, the sum of `1` with the point `0` counted twice.
 /-- info: true -/

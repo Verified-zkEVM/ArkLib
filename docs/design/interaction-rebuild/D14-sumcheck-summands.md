@@ -2,13 +2,16 @@
 
 **Status:** Proposed: awaiting maintainer approval.
 **Implemented by:** #1731 (`Sumcheck.Relative.Summand`, the round and the
-chain over a summand, and their security theorems).
+chain over a summand, and their security theorems). The prover state and the frame of section 2
+(`Summand.relation`, `Summand.frame`) are on the branch `feat/summand-frame`, which builds on the
+chain append of #1736.
 **Scope:** Replaces `ArkLib/ProofSystem/Sumcheck/Relative.lean` (#1719, [D13](D13-choreo.md)
 section 6) with the folder `ArkLib/ProofSystem/Sumcheck/Relative/`:
 
 - `Basic.lean`: claims, input oracles, the round protocol and the honest round message, which do
   not depend on the summand (the contents of #1719 before its round, without its round check);
-- `Summand.lean`: the structure `Summand`, its language, `oracleSummand` and `recordChallenges`;
+- `Summand.lean`: the structure `Summand`, its language, `oracleSummand`, `recordChallenges`,
+  `frame`, and the completeness relations with a prover state;
 - `Round.lean`: `Summand.round` and its completeness and round-by-round soundness;
 - `Chain.lean`: `Summand.chain` and its completeness, round-by-round soundness and soundness.
 
@@ -92,9 +95,9 @@ without the list.
 left, written in the `protocol` notation of [D15](D15-protocol-notation.md):
 
 ```lean
-def round (k : ℕ) :
+def round (k : ℕ) (W : Type) :
     Choreo.OracleScript (R × S.Stmt (k + 1)) (S.Oracle (k + 1)) (R × S.Stmt k) (S.Oracle k)
-      (roundProtocol R deg) :=
+      (roundProtocol R deg) W W :=
   protocol
     input (t, x), oracles o
     prover sends g : Message R deg := roundMessage deg D (S.poly x o)
@@ -107,7 +110,11 @@ With `F = S.poly x o`, the prover sends the polynomial `g(X) = ∑_{y} F(X, D �
 The verifier draws `r`, accepts when `∑ i, g(D i) = t`, and outputs the claim
 `(g(r), S.fixStmt r x)` about the oracles `S.fixOracle r` over the input oracles. It evaluates `g`
 itself and queries no oracle. `eval_round` states the checks and the output of the script on each
-transcript and holds by `rfl`.
+transcript and holds by `rfl`. The prover's private state has type `W`, and the script has no
+`witness` clause: the prover hands the state on unchanged. The verifier does not read it, and
+`oracleVerifier_round` states `Choreo.oracleVerifier (S.round D k W) =
+Choreo.oracleVerifier (S.round D k Unit)` by `rfl`. The chain stores the verifier of
+`S.round D k Unit`, and its soundness theorems do not mention `W`.
 
 **When the check runs.** The script places the check before the challenge line. This placement
 means that the check reads only data fixed before `r` is drawn: the claim and `g`. It does not
@@ -154,9 +161,9 @@ The theorems hold for every summand `S`, with no hypothesis on it:
 
 | Theorem | Statement |
 |---|---|
-| `round_completeness` | perfect completeness for every challenge oracle, stateful or stateless |
-| `provers_complete` | the honest chain provers are complete with error `0`, the form `StageChain.Provers.append` takes |
-| `chain_completeness` | perfect completeness for every stateless challenge implementation |
+| `round_completeness` | perfect completeness from `S.relation D inv (k + 1)` to `S.relation D inv k` for every challenge oracle, stateful or stateless, every type `W` of prover state and every invariant `inv` with `S.IsFixInvariant inv` |
+| `provers_complete` | the honest chain provers `S.provers D inv k` are complete with error `0` when `S.IsFixInvariant inv`, the form `StageChain.Provers.append` takes |
+| `chain_completeness` | perfect completeness from `S.relation D inv k` to `S.relation D inv 0` for every stateless challenge implementation |
 | `round_rbrSoundness` | round-by-round soundness with error `deg / \|R\|` |
 | `chain_rbrSoundness`, `rbrStages_error_le` | round-by-round soundness with error at most `deg / \|R\|` at every challenge |
 | `chain_soundness` | soundness with error `k * deg / \|R\|` |
@@ -164,6 +171,99 @@ The theorems hold for every summand `S`, with no hypothesis on it:
 The soundness theorems assume that `R` is a finite integral domain (`IsDomain R`, `Fintype R`)
 and that the chain draws its challenges uniformly (`draw`, through `SampleableType R`). The proofs
 are those of #1719 with one rewrite by `poly_fix`.
+
+#### The prover's private state
+
+A protocol that runs Sum-check after other stages has a prover that holds a witness through the
+rounds, for example the witness it committed to before the rounds and opens after them. The
+completeness relations therefore carry a prover state:
+
+```lean
+def relation {W : Type} (inv : (k : ℕ) → S.Stmt k → (S.Oracle k).Data → W → Prop) (k : ℕ) :
+    Set (((R × S.Stmt k) × (S.Oracle k).Data) × W) :=
+  {q | q.1 ∈ S.language D k ∧ inv k q.1.1.2 q.1.2 q.2}
+
+def IsFixInvariant {W : Type} (inv : (k : ℕ) → S.Stmt k → (S.Oracle k).Data → W → Prop) :
+    Prop :=
+  ∀ {k : ℕ} (r : R) (x : S.Stmt (k + 1)) (o : (S.Oracle (k + 1)).Data) (w : W),
+    inv (k + 1) x o w → inv k (S.fixStmt r x) ((S.fixOracle r).f o) w
+```
+
+`S.relation D inv k` holds for a true claim with a prover state `w` that satisfies `inv`.
+`IsFixInvariant inv` states that fixing a variable keeps `inv`. The round, `S.provers D inv k`
+and the three completeness theorems take `W` and `inv`, and the completeness theorems take
+`IsFixInvariant inv`. The provers themselves do not depend on `inv`. A caller with no prover state
+passes `W := Unit` and the invariant `fun _ _ _ _ => True`, whose `IsFixInvariant` proof is
+`fun _ _ _ _ h => h`.
+
+**Decision.** The existing `round`, `provers`, `provers_complete` and `chain_completeness` take
+the prover state and the invariant. No copies specialized to `Unit` remain, and no alias names
+the old forms. Soundness is unchanged.
+
+**Reason.** The stage after the rounds needs a fact that links the prover's witness to the data
+that the rounds carry, for example that a carried oracle is the witness. A generic transfer that
+adds a constant witness to every stage of a chain cannot state such a fact, because the fact also
+mentions the oracle data. An invariant on the statement, the oracle data and the prover state can,
+and `IsFixInvariant` is the one condition the rounds need. The verifier is the same for every `W`
+(`oracleVerifier_round`). The change therefore leaves the chain, its stages and its soundness
+alone.
+
+#### Sum-check inside a larger protocol
+
+A protocol often runs Sum-check over part of its data and needs the rest after the rounds.
+Spartan draws `τ` before its first Sum-check and has the witness committed before that. The stage
+after the rounds reads `τ` and queries the committed witness. `S.frame P B` is `S` with public
+data of type `P` and oracles `B` that the rounds carry unchanged:
+
+```lean
+def frame (P : Type) (B : OracleBundle) : Summand R deg where
+  Stmt k := S.Stmt k × P
+  Oracle k := (S.Oracle k).sum B
+  poly x o := S.poly x.1 o.1
+  fixStmt r x := (S.fixStmt r x.1, x.2)
+  fixOracle r := (S.fixOracle r).par (OracleMap.id B)
+  poly_fix r x o := S.poly_fix r x.1 o.1
+```
+
+The summand reads only the parts about `S`, and `poly_fix` is that of `S`. The round, the chain
+and all their theorems apply to `S.frame P B` with no new proof. The module states:
+
+| Lemma | Statement |
+|---|---|
+| `mem_frame_language` | `((t, (x, p)), (o, b)) ∈ (S.frame P B).language D k ↔ ((t, x), o) ∈ S.language D k`, by `Iff.rfl` |
+| `frame_fixStmt`, `frame_fixOracle_f` | fixing a variable fixes it in the parts about `S` and keeps `p` and `b`, by `rfl` |
+| `frame_fixOracle_impl_inr` | after a round, a query `q` to `B` runs as the same query `q` to `B` before the round |
+| `frame_fixOracle_impl_inl` | after a round, a query to the oracles of `S` runs as the queries of `S.fixOracle r`, with no query to `B` |
+| `IsFixInvariant.frame` | if `S.IsFixInvariant inv`, then fixing a variable keeps `inv` on the parts about `S` together with any condition `φ p b w` |
+
+The carried oracles therefore stay virtual through the chain: a query to `B` about the final
+claim runs as the same query to `B` about the first claim.
+
+**Soundness through the frame.** The language of `S.frame P B` is that of `S`. A stage after the
+rounds is sound for it only through the oracles of `S`, for example by a final check that queries
+the summand oracle. A check through `B` alone is not sound for this language, because nothing
+relates `B` to the data of `S`. Data that the summand reads therefore belongs to `S`, and the
+frame carries only data that the summand ignores. Completeness is different: the invariant `inv`
+may link `b` to the prover state, as `φ` in `IsFixInvariant.frame` does.
+
+**A worked consumer.** `ArkLibTest/ProofSystem/Sumcheck/Relative/Frame.lean` appends three parts
+with `StageChain.Composed.append` (#1736):
+
+1. a commit stage, in the `protocol` notation, in which the prover sends its witness `w` as an
+   oracle and the verifier draws `τ`;
+2. the chain over `(oracleSummand F 1).frame F Bc`, which carries `τ` and the committed oracle,
+   with the provers `S.provers D committed 2` for the invariant `committed k x o w := o.2 = w`;
+3. a final stage, in the `protocol` notation, in which the prover sends `v = w(τ, τ)` and the
+   verifier checks the final claim with one query to the summand oracle and checks `v` with one
+   query to the carried oracle at `(τ, τ)`.
+
+`framed_completeness` follows from `StageChain.Provers.completeness_append`, and
+`framed_soundness` gives the error `(1 + (2 + 0)) • (1 / |F|)` by
+`StageChain.RbrSoundnessStages.soundness_append`. Under `#eval` over `ZMod 7`, the honest prover
+makes the verifier accept the true claim and reject a false one, and a query to the carried
+oracle after the rounds makes the same query to the carried oracle before them. The consumer uses
+plain Sum-check, not `eq(τ, ·) · G`: the weighted summand needs the CompPoly lemmas of section 6,
+item 1.
 
 ### 3. Oracles are ideal in Sum-check; commitments and their binding belong to the compiler
 
@@ -497,7 +597,10 @@ witnesses: `CodeSummand` (section 4) or a compiled argument (section 3).
    batching's `1 / |R|`, the total is the legacy ledger `(4 ℓ_m + 2 ℓ_n + 1) / |R|`
    (`Spartan.totalError`, `Spartan.error_ledger`). Open: the degree bounds and `poly_fix` of the
    two Spartan summands need proofs in a Spartan port, and the degree bounds need the CompPoly
-   lemmas of item 1. The composition of the five stages into one reduction is also open.
+   lemmas of item 1. `StageChain.Composed.append` (#1736) appends the stages, and `Summand.frame`
+(section 2) carries data that a summand ignores through a chain. The tests compose a three-part
+protocol of this shape over plain Sum-check. The five Spartan stages themselves are not written
+yet.
 5. **The product summand.** GKR and HyperPlonk multiply summands, and so does the `m · t` summand
    of `Structured.lean`, whose committed factor `t` also needs section 4. The product of summands
    `S₁` and `S₂` with degrees `deg₁` and `deg₂` has degree `deg₁ + deg₂` and the statement
@@ -547,9 +650,14 @@ witnesses: `CodeSummand` (section 4) or a compiled argument (section 3).
 ## Consequences
 
 - **API change from #1719.** `Sumcheck.Relative.round deg D k t` becomes
-  `(oracleSummand R deg).round D k (t, ())`, `chain D k` becomes `(oracleSummand R deg).chain D k`,
-  and claims carry their public statement: the input `((t, ()), f)` replaces `(t, f)`. The
-  summand-independent definitions keep their names in `Basic.lean`.
+  `(oracleSummand R deg).round D k Unit (t, ())`, `chain D k` becomes
+  `(oracleSummand R deg).chain D k`, and claims carry their public statement: the input
+  `((t, ()), f)` replaces `(t, f)`. The summand-independent definitions keep their names in
+  `Basic.lean`.
+- **API change for the prover state.** `S.round D k` becomes `S.round D k W`, `S.provers D k`
+  becomes `S.provers D inv k`, and the completeness theorems take `inv` and
+  `hinv : S.IsFixInvariant inv`. Their relations are `S.relation D inv k` in place of
+  `{q | q.1 ∈ S.language D k}`.
 - **Security for every summand.** A new summand proves `poly_fix` and gets completeness,
   round-by-round soundness and soundness from section 2.
 - **Tests.** `ArkLibTest/ProofSystem/Sumcheck/Relative.lean` runs the two-round chain over
@@ -558,6 +666,8 @@ witnesses: `CodeSummand` (section 4) or a compiled argument (section 3).
   checks that the final statement lists the challenges `[3, 5]` in the second case and is the
   constant `2` in the third. In the fourth case it checks the final claim `4`, and that the same
   target is rejected when either the scale or the oracle polynomial changes.
+  `ArkLibTest/ProofSystem/Sumcheck/Relative/Frame.lean` runs the three-part protocol of section 2
+  over a framed summand.
 - **Commitments stay outside Sum-check.** The functional commitment PRs #1609 and #1612 and a
   later BCS compiler need no change to `Summand`, its round or its chain. The compiled statement
   needs what section 3 lists: the compiled relation with its handle-validity condition and doc

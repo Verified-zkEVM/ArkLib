@@ -63,8 +63,8 @@ def headSegment (m k : ℕ)
     (c : StageChain.Composed (R × S.Stmt (m + (k + 1))) (S.Oracle (m + (k + 1))) (R × S.Stmt m)
       (S.Oracle m)) × c.Free :=
   StageChain.Composed.consFreeSeg (roundProtocol R deg)
-    (Choreo.oracleVerifier (S.round D (m + k))) (draw R deg)
-    (Choreo.oracleAccepts (S.round D (m + k))) (S.roundOutputMap (m + k))
+    (Choreo.oracleVerifier (S.round D (m + k) Unit)) (draw R deg)
+    (Choreo.oracleAccepts (S.round D (m + k) Unit)) (S.roundOutputMap (m + k))
     (S.outputMap_round D (m + k)) t ht
 
 /-- The count-down iteration of `headSegment`, with the chain and its `Free` evidence. -/
@@ -110,13 +110,17 @@ def threePart (m k₂ k₁ : ℕ) :
 
 /-! ### Completeness -/
 
+/-- The invariant `True` on the prover state `()`. With it, the completeness relations of the
+Sum-check chains are the true claims. -/
+abbrev noInv : (k : ℕ) → S.Stmt k → (S.Oracle k).Data → Unit → Prop := fun _ _ _ _ => True
+
 /-- The honest provers of `head`, one round prover per stage. -/
 def headProvers (m k : ℕ) :
-    StageChain.Provers {q : ((R × S.Stmt m) × (S.Oracle m).Data) × Unit | q.1 ∈ S.language D m}
-      (head S D m k).chain Unit {q | q.1 ∈ S.language D (m + k)} :=
+    StageChain.Provers (S.relation D (noInv S) m) (head S D m k).chain Unit
+      (S.relation D (noInv S) (m + k)) :=
   StageChain.Provers.iterateDown (c := fun k => (head S D m k).chain) (W := fun _ => Unit)
-    (R := fun k => {q | q.1 ∈ S.language D (m + k)})
-    (fun k Ps => .cons _ (Choreo.oracleProver (S.round D (m + k))) fun _ => Ps) .nil k
+    (R := fun k => S.relation D (noInv S) (m + k))
+    (fun k Ps => .cons _ (Choreo.oracleProver (S.round D (m + k) Unit)) fun _ => Ps) .nil k
 
 /-- The provers of `head` are complete with error `0`, from `round_completeness` at every
 stage. -/
@@ -124,7 +128,8 @@ theorem headProvers_complete (m k : ℕ) : (headProvers S D m k).Complete 0 :=
   (StageChain.Provers.iterateDown_complete (e := 0) (ε := 0) _ _
     (fun k _ _ hPs => by
       exact StageChain.Provers.complete_cons _ _ _
-        (fun challenges => S.round_completeness D (m + k) (.ofStateless challenges))
+        (fun challenges => S.round_completeness D (m + k) (noInv S) (fun _ _ _ _ h => h)
+          (.ofStateless challenges))
         fun _ => hPs)
     (by exact trivial) k).mono (by simp)
 
@@ -133,12 +138,12 @@ theorem headProvers_complete (m k : ℕ) : (headProvers S D m k).Complete 0 :=
 theorem twoPart_completeness (m k : ℕ)
     (challenges : QueryImpl (challengeSpec oracleRoles (twoPart S D m k).chain.protocol)
       ProbComp) :
-    (((headProvers S D m k).append (S.provers D m)).reduction
+    (((headProvers S D m k).append (S.provers D (noInv S) m)).reduction
         (twoPart S D m k).compatibility).completeness (.ofStateless challenges)
-      {q | q.1 ∈ S.language D (m + k)} {q | q.1 ∈ S.language D 0} 0 :=
+      (S.relation D (noInv S) (m + k)) (S.relation D (noInv S) 0) 0 :=
   OracleReduction.completeness_mono
-    (StageChain.Provers.completeness_append (headProvers S D m k) (S.provers D m)
-      (headProvers_complete S D m k) (S.provers_complete D m)
+    (StageChain.Provers.completeness_append (headProvers S D m k) (S.provers D (noInv S) m)
+      (headProvers_complete S D m k) (S.provers_complete D (fun _ _ _ _ h => h) m)
       (twoPart S D m k).compatibility challenges)
     (add_zero 0).le
 
@@ -146,20 +151,20 @@ theorem twoPart_completeness (m k : ℕ)
 theorem twoPartQueried_completeness (m k : ℕ)
     (challenges : QueryImpl (challengeSpec oracleRoles (twoPartQueried S D m k).chain.protocol)
       ProbComp) :
-    (((headProvers S D m k).append (S.provers D m)).reduction
+    (((headProvers S D m k).append (S.provers D (noInv S) m)).reduction
         (twoPartQueried S D m k).compatibility).completeness (.ofStateless challenges)
-      {q | q.1 ∈ S.language D (m + k)} {q | q.1 ∈ S.language D 0} 0 :=
+      (S.relation D (noInv S) (m + k)) (S.relation D (noInv S) 0) 0 :=
   OracleReduction.completeness_mono
-    (StageChain.Provers.completeness_append (headProvers S D m k) (S.provers D m)
-      (headProvers_complete S D m k) (S.provers_complete D m)
+    (StageChain.Provers.completeness_append (headProvers S D m k) (S.provers D (noInv S) m)
+      (headProvers_complete S D m k) (S.provers_complete D (fun _ _ _ _ h => h) m)
       (twoPartQueried S D m k).compatibility challenges)
     (add_zero 0).le
 
 /-- The honest provers of `threePart`, appended part by part. -/
 def threePartProvers (m k₂ k₁ : ℕ) :
-    StageChain.Provers {q : ((R × S.Stmt 0) × (S.Oracle 0).Data) × Unit | q.1 ∈ S.language D 0}
-      (threePart S D m k₂ k₁).chain Unit {q | q.1 ∈ S.language D (m + k₂ + k₁)} :=
-  (headProvers S D (m + k₂) k₁).append ((headProvers S D m k₂).append (S.provers D m))
+    StageChain.Provers (S.relation D (noInv S) 0) (threePart S D m k₂ k₁).chain Unit
+      (S.relation D (noInv S) (m + k₂ + k₁)) :=
+  (headProvers S D (m + k₂) k₁).append ((headProvers S D m k₂).append (S.provers D (noInv S) m))
 
 /-- **Perfect completeness of `threePart`.** `complete_append` gives completeness with the sum of
 the errors part by part, and `StageChain.Provers.completeness` applies once. -/
@@ -168,11 +173,11 @@ theorem threePart_completeness (m k₂ k₁ : ℕ)
       ProbComp) :
     ((threePartProvers S D m k₂ k₁).reduction
         (threePart S D m k₂ k₁).compatibility).completeness (.ofStateless challenges)
-      {q | q.1 ∈ S.language D (m + k₂ + k₁)} {q | q.1 ∈ S.language D 0} 0 := by
+      (S.relation D (noInv S) (m + k₂ + k₁)) (S.relation D (noInv S) 0) 0 := by
   have hcomplete : (threePartProvers S D m k₂ k₁).Complete (0 + (0 + 0)) :=
     StageChain.Provers.complete_append _ _ (headProvers_complete S D (m + k₂) k₁)
       (StageChain.Provers.complete_append _ _ (headProvers_complete S D m k₂)
-        (S.provers_complete D m))
+        (S.provers_complete D (fun _ _ _ _ h => h) m))
   exact (threePartProvers S D m k₂ k₁).completeness _ (hcomplete.mono (by simp)) challenges
 
 /-! ### Challenge counts -/
@@ -205,7 +210,7 @@ noncomputable def headStages (m k : ℕ) :
       (S.language D (m + k)) :=
   StageChain.RbrSoundnessStages.iterateDown (c := fun k => (head S D m k).chain)
     (L := fun k => S.language D (m + k))
-    (fun k T => .cons _ (Choreo.oracleAccepts (S.round D (m + k))) _
+    (fun k T => .cons _ (Choreo.oracleAccepts (S.round D (m + k) Unit)) _
       (S.round_rbrSoundness D (m + k)) fun _ => T) .nil k
 
 theorem headStages_errorsLE (m k : ℕ) :
@@ -306,11 +311,11 @@ def twoPartChallenges (r₀ r₁ : F) :
 def coins : QueryImpl unifSpec Id where
   toFun n := pure ⟨0, Nat.zero_lt_succ n⟩
 
-/-- Run the appended honest prover `(headProvers S D 1 1).append (S.provers D 1)` against the
-appended verifier on the claim `t` about `f`, with challenges `3` and `5`. -/
+/-- Run the appended honest prover `(headProvers S D 1 1).append (S.provers D (noInv S) 1)`
+against the appended verifier on the claim `t` about `f`, with challenges `3` and `5`. -/
 def runTwoPart (t : F) :=
   simulateQ (coins + twoPartChallenges 3 5)
-    ((((headProvers S D 1 1).append (S.provers D 1)).reduction
+    ((((headProvers S D 1 1).append (S.provers D (noInv S) 1)).reduction
       (twoPart S D 1 1).compatibility).runOutcome (t, ()) f ())
 
 -- The appended chain accepts, and the final claim is `f(3, 5) = 2`, the value of the final
