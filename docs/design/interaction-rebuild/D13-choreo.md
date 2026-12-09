@@ -141,6 +141,10 @@ manual `Cursor.Spine` or `PartialTranscriptAt` induction in protocol proofs.
 
 ### 6. Relative Sumcheck (`ArkLib/ProofSystem/Sumcheck/Relative.lean`)
 
+[D14](D14-sumcheck-summands.md) supersedes this section: it generalizes the round and the chain
+from the input polynomial to any summand and splits the file into
+`ArkLib/ProofSystem/Sumcheck/Relative/`. The text below records #1719 as merged.
+
 PR #1719 states Sumcheck as one relative round, repeated once per variable, in parallel with
 `indexedVerifier`. `Sumcheck.Relative` builds on `Choreo` (#1716, #1717), `RBRSoundnessTree`
 (#1715), `StageChain.Composed.consFree` (#1633), `StageChain.RbrSoundnessStages` (#1718), and the
