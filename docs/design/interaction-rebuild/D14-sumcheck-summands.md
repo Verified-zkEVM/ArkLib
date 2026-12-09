@@ -1,7 +1,7 @@
 # D14. Summands of relative Sum-check, and the boundary with commitments
 
 **Status:** Proposed: awaiting maintainer approval.
-**Implemented by:** the PR that adds this record (`Sumcheck.Relative.Summand`, the round and the
+**Implemented by:** #1731 (`Sumcheck.Relative.Summand`, the round and the
 chain over a summand, and their security theorems).
 **Scope:** Replaces `ArkLib/ProofSystem/Sumcheck/Relative.lean` (#1719, [D13](D13-choreo.md)
 section 6) with the folder `ArkLib/ProofSystem/Sumcheck/Relative/`:
