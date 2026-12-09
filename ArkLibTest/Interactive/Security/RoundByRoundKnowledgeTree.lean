@@ -77,7 +77,7 @@ def plainFoldChoreo (stmt : (Fin (d + 1) → F) × (Fin n → F)) :
     PlainChoreo (Fin (d + 1) → F) Unit F (plainFoldProto F d) :=
   .challenge F fun r =>
   .plainSendDet (Fin (d + 1) → F) (fun p₁ => ⟨stmt.1 + r • p₁, ()⟩) fun q =>
-  .guard "fold_eval"
+  .check "fold_eval"
     (decide (∀ i, evalCoeffs q (dom i) = evalCoeffs stmt.1 (dom i) + r * stmt.2 i))
     (.plainDone r)
 
@@ -149,12 +149,13 @@ def friFoldChoreo (_ : Unit) :
     Choreo .oracle (.base (friInSlot F).bundle) (friOutSlot F).bundle Unit Unit (F × F)
       (friFoldProto F) :=
   .challenge F fun α =>
-  .sendOracle (friOutSlot F) (fun () f => pure (fun x => f.1 x + α * f.2 x, ())) fun hG =>
+  .sendOracle (F → F) OracleInterface.instFunction
+    (fun () f => pure (fun x => f.1 x + α * f.2 x, ())) fun hG =>
   .challenge F fun z =>
   .finish hG do
-    let f₀z : F ← VerifierComp.ask (friInHandle F) (Sum.inl z)
-    let f₁z : F ← VerifierComp.ask (friInHandle F) (Sum.inr z)
-    let gz : F ← VerifierComp.ask hG z
+    let f₀z : F ← VerifierComp.query (friInHandle F) (Sum.inl z)
+    let f₁z : F ← VerifierComp.query (friInHandle F) (Sum.inr z)
+    let gz : F ← VerifierComp.query hG z
     VerifierComp.check "fold_consistent" (decide (gz = f₀z + α * f₁z))
     pure (α, z)
 

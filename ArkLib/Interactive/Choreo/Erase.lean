@@ -26,13 +26,13 @@ choreography, `Choreo.erase s`, so results proved for plain choreographies apply
 `Choreo.erase s` takes the input statement together with the input oracle data, and outputs the
 output statement together with the output oracle data. It threads the concrete data
 `d : c.bundle.Data` of the oracle scope through the script. An oracle message `x` joins `d`, and
-the step `sendOracleInterface X I` becomes `send X` on the plain protocol `p.toPlain`; this holds
+the step `sendOracle X I` becomes `send X` on the plain protocol `p.toPlain`; this holds
 by definition, with no casts. Each verifier computation runs on `d` (`VerifierComp.eval`), and its
-checks become `guard` steps (`Choreo.emitChecks`).
+checks become `check` steps (`Choreo.emitChecks`).
 
 ## Main definitions
 
-* `Choreo.emitChecks`: prepend a list of already evaluated checks to a plain script as `guard`
+* `Choreo.emitChecks`: prepend a list of already evaluated checks to a plain script as `check`
   steps.
 * `Choreo.eraseAux`: the erasure of an oracle-mode script at oracle scope `c`, given the concrete
   data of `c`.
@@ -65,11 +65,11 @@ namespace Choreo
 
 /-! ### Oracle erasure -/
 
-/-- Prepend a list of already evaluated checks to a plain script as `guard` steps, in order. -/
+/-- Prepend a list of already evaluated checks to a plain script as `check` steps, in order. -/
 def emitChecks {P Q α : Type} {p : Protocol} :
     List VerifierCheck → PlainChoreo P Q α p → PlainChoreo P Q α p
   | [], k => k
-  | chk :: cs, k => .guard chk.name chk.holds (emitChecks cs k)
+  | chk :: cs, k => .check chk.name chk.holds (emitChecks cs k)
 
 /-- The checks of `emitChecks cs k` are `cs` followed by the checks of `k`; the output is that of
 `k`. -/
@@ -98,28 +98,28 @@ def EraseAuxType (c : OracleScope) (Out : OracleBundle) (P Q StmtOut : Type) :
 
 /-- **Oracle erasure at scope `c`.** Given the concrete data `d` of the oracle scope `c`,
 `s.eraseAux d` is the plain script on `p.toPlain` in which each oracle message is a plain message
-that joins `d`, each verifier computation runs on `d` and its checks become `guard` steps, and the
+that joins `d`, each verifier computation runs on `d` and its checks become `check` steps, and the
 output is the output statement paired with the output oracle data. The prover's steps are kept
 unchanged. -/
 def eraseAux {Out : OracleBundle} {P Q StmtOut : Type} :
     {m : Mode} → {c : OracleScope} → {p : m.Tree} →
     Choreo m c Out P Q StmtOut p → EraseAuxType c Out P Q StmtOut m p
   | .plain, _, _, _ => PUnit.unit
-  | .oracle, _, _, .finish fwdMap body => fun d =>
-      let (cs, out) := body.eval d
-      emitChecks cs (plainDone (out, fwdMap.f d))
+  | .oracle, _, _, .finish outputOracles decision => fun d =>
+      let (cs, out) := decision.eval d
+      emitChecks cs (plainDone (out, outputOracles.f d))
   | .oracle, _, _, .send X msg k => fun d =>
       .send X (fun pState _ => msg pState d) fun x => eraseAux (k x) d
-  | .oracle, c, _, .sendOracleInterface X I msg k => fun d =>
+  | .oracle, c, _, .sendOracle X I msg k => fun d =>
       .send X (fun pState _ => (fun (x, p') => ⟨x, p'⟩) <$> msg pState d) fun x =>
         eraseAux (k (OracleMap.snd c.bundle (OracleBundle.of X I))) (d, x)
   | .oracle, _, _, .challenge C k => fun d =>
       .challenge C fun ch => eraseAux (k ch) d
-  | .oracle, _, _, .proverStep step k => fun d =>
-      .proverStep (fun pState _ => step pState d) (eraseAux k d)
-  | .oracle, _, _, .guard name ok k => fun d =>
-      .guard name ok (eraseAux k d)
-  | .oracle, _, _, .verifierStep prog k => fun d =>
+  | .oracle, _, _, .proverUpdate step k => fun d =>
+      .proverUpdate (fun pState _ => step pState d) (eraseAux k d)
+  | .oracle, _, _, .check name ok k => fun d =>
+      .check name ok (eraseAux k d)
+  | .oracle, _, _, .verifierRun prog k => fun d =>
       let (cs, a) := prog.eval d
       emitChecks cs (eraseAux (k a) d)
 
@@ -152,15 +152,15 @@ private theorem eval_eraseAux_aux {Out : OracleBundle} {P Q StmtOut : Type} :
       rw [eval_emitChecks]
       simp only [eval, VerifierComp.eval_pure, List.append_nil]
   | .oracle, _, _, .send _ _ k => fun d ⟨x, tr⟩ => eval_eraseAux_aux (k x) d tr
-  | .oracle, c, _, .sendOracleInterface X I _ k => fun d ⟨x, tr⟩ =>
+  | .oracle, c, _, .sendOracle X I _ k => fun d ⟨x, tr⟩ =>
       eval_eraseAux_aux (k (OracleMap.snd c.bundle (OracleBundle.of X I))) (d, x) tr
   | .oracle, _, _, .challenge _ k => fun d ⟨ch, tr⟩ => eval_eraseAux_aux (k ch) d tr
-  | .oracle, _, _, .proverStep _ k => fun d tr => eval_eraseAux_aux k d tr
-  | .oracle, _, _, .guard _ _ k => fun d tr => by
+  | .oracle, _, _, .proverUpdate _ k => fun d tr => eval_eraseAux_aux k d tr
+  | .oracle, _, _, .check _ _ k => fun d tr => by
       have ih := eval_eraseAux_aux k d tr
       dsimp only [eraseAux] at ih ⊢
       simp only [eval, ih]
-  | .oracle, _, _, .verifierStep prog k => fun d tr => by
+  | .oracle, _, _, .verifierRun prog k => fun d tr => by
       have ih := eval_eraseAux_aux (k (prog.eval d).2) d tr
       dsimp only [eraseAux] at ih ⊢
       rw [eval_emitChecks, ih]
@@ -252,7 +252,7 @@ private theorem toProverStrategy_eraseAux_aux {Out : OracleBundle} {Q StmtOut : 
     (s : Choreo m c Out P Q StmtOut p) →
     ToProverStrategyEraseAuxProp Out P Q StmtOut s
   | .plain, _, _, _, _ => trivial
-  | .oracle, _, _, _, .finish fwdMap body => fun d q => by
+  | .oracle, _, _, _, .finish outputOracles decision => fun d q => by
       dsimp only [eraseAux, OracleProtocol.toPlain, OracleProtocol.focalToPlain]
       rw [toProverStrategy_emitChecks]
       simp only [toProverStrategy, Strategy.mapOutput, PureEnd.mapOutput,
@@ -266,7 +266,7 @@ private theorem toProverStrategy_eraseAux_aux {Out : OracleBundle} {Q StmtOut : 
         Choice.map, owner, plainRoles, _root_.map_bind, LawfulApplicative.map_pure]
       refine bind_congr fun ⟨x, p'⟩ => ?_
       exact congrArg pure (congrArg (Sigma.mk x) (ih x p'))
-  | .oracle, c, _, _, .sendOracleInterface X I msg k => fun d pState => by
+  | .oracle, c, _, _, .sendOracle X I msg k => fun d pState => by
       have ih := fun x p' =>
         toProverStrategy_eraseAux_aux (k (OracleMap.snd c.bundle (OracleBundle.of X I))) (d, x) p'
       dsimp only [eraseAux, OracleProtocol.toPlain,
@@ -282,7 +282,7 @@ private theorem toProverStrategy_eraseAux_aux {Out : OracleBundle} {Q StmtOut : 
       simp only [toProverStrategy, Strategy.mapOutput, PureEnd.mapOutput,
         Choice.map, owner, plainRoles, LawfulApplicative.map_pure]
       exact congrArg pure (funext fun ch => ih ch)
-  | .oracle, _, _, _, .proverStep step k => fun d pState => by
+  | .oracle, _, _, _, .proverUpdate step k => fun d pState => by
       have ih := fun p' => toProverStrategy_eraseAux_aux k d p'
       dsimp only [eraseAux] at ih ⊢
       simp only [toProverStrategy, mapOutput_joinSlot, focalToPlain_joinSlot, _root_.map_bind,
@@ -290,9 +290,9 @@ private theorem toProverStrategy_eraseAux_aux {Out : OracleBundle} {Q StmtOut : 
       congr 1
       refine bind_congr fun p' => ?_
       exact congrArg pure (ih p')
-  | .oracle, _, _, _, .guard _ _ k => fun d pState =>
+  | .oracle, _, _, _, .check _ _ k => fun d pState =>
       toProverStrategy_eraseAux_aux k d pState
-  | .oracle, _, _, _, .verifierStep prog k => fun d pState => by
+  | .oracle, _, _, _, .verifierRun prog k => fun d pState => by
       have ih := toProverStrategy_eraseAux_aux (k (prog.eval d).2) d pState
       dsimp only [eraseAux] at ih ⊢
       rw [toProverStrategy_emitChecks]

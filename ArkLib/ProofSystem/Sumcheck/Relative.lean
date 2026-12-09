@@ -174,9 +174,9 @@ passes. -/
 def roundCheck [DecidableEq R] {c : Choreo.OracleScope}
     (g : Choreo.OracleHandle c ⟨Message R deg, Interpreted.messageInterface (evaluate R deg)⟩)
     (t r : R) : VerifierComp c R := do
-  let sum ← VerifierComp.sumFin d fun i => VerifierComp.ask g (D i)
+  let sum ← VerifierComp.sumFin d fun i => VerifierComp.query g (D i)
   VerifierComp.check "sum" (decide (sum = t))
-  VerifierComp.ask g r
+  VerifierComp.query g r
 
 /-- Under total evaluation, the verifier's check makes one named check, `∑ i, g(D i) = t`, and
 returns the candidate value `g(r)`. `eval` computes `g(r)` also when the check fails; the
@@ -284,7 +284,7 @@ check `roundCheck` sits in the body of `finish`, so the output oracle map does n
 def round (k : ℕ) (t : R) :
     Choreo .oracle (.base (input R deg (k + 1))) (input R deg k) Unit Unit R
       (roundProtocol R deg) :=
-  .sendOracleInterface (Message R deg) (Interpreted.messageInterface (evaluate R deg))
+  .sendOracle (Message R deg) (Interpreted.messageInterface (evaluate R deg))
     (fun () f => pure (roundMessage deg D f, ())) fun g =>
   .challenge R fun r =>
   .finish ((fixFirstVar r).comp (OracleMap.fst _ _)) (roundCheck deg D g t r)
@@ -313,7 +313,7 @@ theorem round_completeness (k : ℕ)
   refine Choreo.oracleReduction_completeness_of_jointRun _ _ _ ?_ _
   rintro ⟨t, f⟩ ⟨⟩ hrel obs hobs
   simp only [Choreo.jointRun, round] at hobs
-  rw [Choreo.jointRunAux_sendOracleInterface, Choreo.liftUnif_pure, pure_bind] at hobs
+  rw [Choreo.jointRunAux_sendOracle, Choreo.liftUnif_pure, pure_bind] at hobs
   dsimp only at hobs
   rw [Choreo.jointRunAux_challenge] at hobs
   simp only [Choreo.jointRunAux_finish, simulateQ_bind, simulateQ_pure, support_bind,

@@ -185,13 +185,13 @@ def sumcheckRoundScript {R : Type} [CommRing R] [DecidableEq R]
     Interactive.Choreo .oracle (.base (mvSlot R n).bundle) (mvSlot R n).bundle Unit Unit
       (R × List R)
       (OracleProtocol.oracle C.U C.toInterface (OracleProtocol.challenge R OracleProtocol.done)) :=
-  .sendOracleInterface C.U C.toInterface (fun () f => pure (roundFn f stmt.2, ())) fun h_g =>
+  .sendOracle C.U C.toInterface (fun () f => pure (roundFn f stmt.2, ())) fun h_g =>
   .challenge R fun r =>
   .finish h_f.weaken do
-    let v0 ← VerifierComp.ask h_g 0
-    let v1 ← VerifierComp.ask h_g 1
+    let v0 ← VerifierComp.query h_g 0
+    let v1 ← VerifierComp.query h_g 1
     VerifierComp.check "sum_eq_claim" (decide (v0 + v1 = stmt.1))
-    let vr ← VerifierComp.ask h_g r
+    let vr ← VerifierComp.query h_g r
     pure (vr, stmt.2 ++ [r])
 
 /-- Protocol shape for `k` Sumcheck rounds over carrier `C`. -/
@@ -312,7 +312,7 @@ def tagSuffix (b : Bool) :
          impl.toFun := fun q =>
            (fun r : ZMod 17 => -r) <$> liftM ((mvSlot (ZMod 17) 1).bundle.spec.query q)
          law := fun _ _ => rfl })
-    (VerifierComp.ask (c₀ := .base (mvSlot (ZMod 17) 1).bundle) (o := mvSlot (ZMod 17) 1)
+    (VerifierComp.query (c₀ := .base (mvSlot (ZMod 17) 1).bundle) (o := mvSlot (ZMod 17) 1)
       (OracleMap.id _) ![r])
 
 /-- Unique intermediate statement predicted from `(stmt, v)`. -/
