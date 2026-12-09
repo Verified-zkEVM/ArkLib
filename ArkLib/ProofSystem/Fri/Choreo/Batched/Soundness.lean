@@ -85,7 +85,7 @@ variable (s : Fin (k + 1) → ℕ+) (hs : ∑ j, (s j : ℕ) ≤ n) (d : ℕ+) (
 `ω`, are jointly `δ`-close to the code of degree less than `2 ^ (∑ j, s j) * d`: the interleaved
 word has relative distance at most `δ` from the interleaved code (`jointProximity`). The
 statement, `()`, plays no role. -/
-def batchedProximityLanguage (δ : ℝ≥0) : Set (Unit × (historySlot F m).bundle.Data) :=
+def batchedProximityLanguage (δ : ℝ≥0) : Set (Unit × (batchInput F m).bundle.Data) :=
   {x | jointProximity
     ((code ω (2 ^ (∑ j, (s j : ℕ)) * (d : ℕ)) : Submodule F (Fin (2 ^ n) → F)) :
       Set (Fin (2 ^ n) → F)) (batchStack ω x.2) δ}
@@ -126,7 +126,7 @@ theorem combineWords_not_mem_proximityLanguage (w : Fin (m + 1) → F → F) (x 
 `BatchBad` holds for the input words, and after it come FRI's bad events (`badEvents`) from the
 output of the batching round, the history of the combined word. -/
 def batchedBadEvents [SampleableType S] [SampleableType F]
-    (x : Unit × (historySlot F m).bundle.Data) :
+    (x : Unit × (batchInput F m).bundle.Data) :
     BadEventTree oracleRoles (batchedChain ω s hs d l G).chain.protocol :=
   (BadEventTree.oracleChallenge (fun r => BatchBad ω s d G δ x.2 r) fun _ => .done).append
     fun tr => badEvents ω s hs d l θ ((batchRound G x.1).eval x.2 tr).2
@@ -164,7 +164,7 @@ bad events `batchedBadEvents` are bounded by `batchedRbrError` under the chain's
 is bounded by `prob_batchBad_le`. After a seed that is not bad, FRI's input lies outside FRI's
 language (`combineWords_not_mem_proximityLanguage`), and FRI's tree is bounded by
 `badEvents_bounded`. -/
-theorem batchedBadEvents_bounded (x : Unit × (historySlot F m).bundle.Data)
+theorem batchedBadEvents_bounded (x : Unit × (batchInput F m).bundle.Data)
     (hx : x ∉ batchedProximityLanguage ω s d δ) :
     (batchedBadEvents ω s hs d l G θ δ x).Bounded ⟨(batchedChain ω s hs d l G).chain.draw⟩
       (batchedRbrError ω s hs d l G θ δ) := by
@@ -180,7 +180,7 @@ theorem batchedBadEvents_bounded (x : Unit × (historySlot F m).bundle.Data)
 verifier of batched FRI accepts, a bad event of `batchedBadEvents` occurs: the batching round
 outputs the history of the combined word, and FRI's tree occurs on the rest of the transcript
 (`badEvents_occurs`). -/
-theorem batchedBadEvents_occurs (x : Unit × (historySlot F m).bundle.Data)
+theorem batchedBadEvents_occurs (x : Unit × (batchInput F m).bundle.Data)
     (tr : OracleTranscript (batchedChain ω s hs d l G).chain.protocol)
     (h : (batchedChain ω s hs d l G).verifier.validAcceptance x tr Set.univ) :
     (batchedBadEvents ω s hs d l G θ δ x).Occurs tr :=

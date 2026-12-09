@@ -429,7 +429,7 @@ as legacy batched FRI. No module imports legacy batched FRI, and no result is tr
 
 ```lean
 def batchRound (G : CoreDefinitions.Generator S (Fin (m + 1)) F) :
-    OracleScript Unit (historySlot F m).bundle (Fin 0 → F) (historySlot F 0).bundle
+    OracleScript Unit (batchInput F m).bundle (Fin 0 → F) (historySlot F 0).bundle
       (batchProtocol S) (Fin (m + 1) → CPolynomial F) (CPolynomial F) :=
   protocol
     input (), oracles f, witness ps
@@ -437,14 +437,16 @@ def batchRound (G : CoreDefinitions.Generator S (Fin (m + 1)) F) :
     output Fin.elim0, oracles (combineWords (G x)).comp f, witness ∑ i, G x i • ps i
 ```
 
-`batchProtocol S` is `OracleProtocol.challenge S OracleProtocol.done`. The input oracle is the
-history slot of `m + 1` words, and the output is FRI's input: the empty list of challenges and the
-history slot of one word. The round makes no checks, since FRI tests the combined word.
-`batchDraw S` draws the seed with `$ᵗ S`. The whole protocol is
+`batchProtocol S` is `OracleProtocol.challenge S OracleProtocol.done`. The input oracle is
+`batchInput F m`, the `m + 1` input words queried pointwise. It is the slot of FRI's word history
+`historySlot F m`, read here as the batch of input words rather than as the words of `m` folds.
+The output is FRI's input: the empty list of challenges and the history slot of one word. The
+round makes no checks, since FRI tests the combined word. `batchDraw S` draws the seed with
+`$ᵗ S`. The whole protocol is
 
 ```lean
 def batchedChain :
-    StageChain.Composed Unit (historySlot F m).bundle (FinalStatement F k)
+    StageChain.Composed Unit (batchInput F m).bundle (FinalStatement F k)
       (historySlot F k).bundle :=
   .cons (batchProtocol S) (Choreo.oracleVerifier (batchRound G)) (batchDraw S)
     (Choreo.oracleAccepts (batchRound G)) fun _ => chain ω s hs d l
@@ -453,16 +455,19 @@ def batchedChain :
 The verifier, the prover, the sampler and the composed reduction are computable, and the test
 runs them with `#eval`. The FRI scripts are unchanged.
 
-**The virtual combined oracle.** `combineWords a` is an `OracleMap` from the history slot of
-`m + 1` words to the history slot of one word. Its function is `fun w _ y => ∑ i, a i * w i y`.
+**The virtual combined oracle.** `combineWords a` is an `OracleMap` from `batchInput F m` to the
+history slot of one word. Its function is `fun w _ y => ∑ i, a i * w i y`.
 Its implementation answers the query `(0, y)` with the verifier program `combineQuery a y`, which
 queries every input word at `y` through `VerifierComp.sumFin` and sums the answers weighted by
 `a`. The implementation is `(combineQuery a y).value (OracleMap.id _)`, and its law follows from
 `VerifierComp.simulate_value` and `eval_combineQuery`. The output oracle of the round is
 `(combineWords (G x)).comp f`, the composition with the input handle, as in the Sumcheck round
-with a virtual output oracle. One query to the combined word reads each input word once. The test
-checks this count: a query to word `0` of the exported history makes `m + 1` reads, and a query
-to a later word makes one. The framework needed no new piece.
+with a virtual output oracle. One query to the combined word at `y` queries `(i, y)` once for each
+input word `i`, also when the coefficient `a i` is `0`. The test logs every query of the composed
+verifier, tagged by its source, on the fixture with two input words and with the seeds `3` and
+`0`. A query to word `0` of the exported history reads input word `0` and input word `1`, both at
+the requested point. A query to word `1` reads the word that the prover sent, once, and no input
+word. The framework needed no new piece.
 
 ### 8.2 Completeness
 
@@ -483,9 +488,10 @@ theorem batchedChain_completeness
 ```
 
 `batchRound_completeness` proves that the batching round maps `batchRel` into `foldRel ω s d 0`
-for every seed, by linearity of evaluation (`eval_sum_smul`) and of the degree bound
-(`natDegree_sum_smul_lt`). `StageChain.Provers.complete_cons` composes it with
-`provers_complete`. The hypotheses match FRI's: FRI's input relation `foldRel ω s d 0` asks the
+for every seed, by linearity of evaluation (`Polynomial.generatorBatch_eval`) and of the degree
+bound (`Polynomial.natDegree_generatorBatch_lt`), both from
+`ArkLib/Data/Polynomial/GeneratorBatch.lean` and applied through `CPolynomial.toPoly`.
+`StageChain.Provers.complete_cons` composes it with `provers_complete`. The hypotheses match FRI's: FRI's input relation `foldRel ω s d 0` asks the
 same of one word.
 
 ### 8.3 Soundness
@@ -495,7 +501,7 @@ tests at boundary `0`. `batchStack ω w` is the word stack whose row `i` is `w i
 input language is the tuples jointly `δ`-close to `C`, the `jointProximity` convention:
 
 ```lean
-def batchedProximityLanguage (δ : ℝ≥0) : Set (Unit × (historySlot F m).bundle.Data) :=
+def batchedProximityLanguage (δ : ℝ≥0) : Set (Unit × (batchInput F m).bundle.Data) :=
   {x | jointProximity C (batchStack ω x.2) δ}
 ```
 
@@ -511,6 +517,15 @@ from `C`, and in particular it is not within distance `< δ`.
 `combineWords_not_mem_proximityLanguage` states this step. FRI's soundness then applies to the
 combined word at the same `δ`. The batched language is the closed one because `caError` is stated
 for it. A tuple at joint distance exactly `δ` is in the language and needs no bound.
+
+The composition at the same radius is conservative at equality. `BatchBad` charges the seed when
+the combination is at distance exactly `δ` from `C`, although such a combination is already
+outside FRI's strict language and FRI's bound would apply to it. Such seeds exist for inputs
+outside the language. On the test fixture, the corruption of each of two honest words at a
+different point gives joint distance `2 / 8`, and the seed `0` gives a combination at distance
+`1 / 8`. The test proves the boundary case at one corruption: at `δ = 1 / 8` the changed words
+are in the closed language, the seed `3` is bad for them, and the combined word is outside FRI's
+strict language.
 
 **The tree.** `batchedBadEvents` is `BadEventTree.oracleChallenge BatchBad` at the seed, appended
 with FRI's tree `badEvents ω s hs d l θ` on the output of the batching round.
@@ -544,10 +559,20 @@ In Lean, `C` is written
 
 Both theorems hold for every generator `G`, every real `θ` and every `δ : ℝ≥0`. Their only
 hypothesis is the schedule fit `hs`, which the chain needs. The test instantiates
-`batchedChain_soundness` on the `ZMod 17` fixture with two words and the generator `x ↦ ![1, x]`.
+`batchedChain_soundness` on the `ZMod 17` fixture with two words, the generator `x ↦ ![1, x]`,
+radii `θ = δ = 1 / 16` and eight queries. It proves that the honest words are in
+`batchedProximityLanguage` at `1 / 16` and that the words with one point changed are not, so the
+instance applies to an input outside the language.
 
 **Numerical use.** As in section 7, the theorems are symbolic. `caError G C δ δ` is a supremum
-over all word stacks, and no theorem in this folder evaluates it for a concrete generator.
+over all word stacks. ArkLib bounds it for two generator families on Reed–Solomon codes, below
+the Johnson radius `1 - ReedSolomon.sqrtRate deg domain`:
+[`caError_powers_le`](../../../ArkLib/Data/CodingTheory/ProximityGap/BCIKS20/GeneratorBounds.lean)
+for the powers generator `univariatePowersGenerator F m`, and
+[`caError_affineSpace_le`](../../../ArkLib/Data/CodingTheory/ProximityGap/BCIKS20/GeneratorBounds.lean)
+for the affine-space generator `AffineSpaceGenerator F m`. No theorem in the batched folder
+specializes `batchedChain_soundness` to these generators, and no theorem certifies a numerical
+instance.
 
 ## 9. Open items
 
@@ -555,5 +580,7 @@ over all word stacks, and no theorem in this folder evaluates it for a concrete 
 - No theorem relates `chain` to legacy FRI. The roadmap requires a two-way correspondence before
   legacy FRI is deleted (section 5).
 - The query program rereads the point shared by adjacent levels (section 3.2).
-- Batched FRI has no knowledge soundness and no theorem that bounds `caError` for a concrete
-  generator and code (intended, not existing).
+- Batched FRI has no knowledge soundness (intended, not existing).
+- Batched FRI has no specialization of `batchedChain_soundness` to the generators of
+  `caError_powers_le` and `caError_affineSpace_le`, and no certified numerical instance (intended,
+  not existing).

@@ -5,6 +5,7 @@ Authors: Quang Dao
 -/
 module
 
+public import ArkLib.Data.Polynomial.GeneratorBatch
 public import ArkLib.ProofSystem.Fri.Choreo.Batched.Chain
 public import ArkLib.ProofSystem.Fri.Choreo.Completeness
 
@@ -18,11 +19,12 @@ probability one, and the output satisfies FRI's final relation `finalRel`.
 
 The batching round takes `batchRel` to FRI's relation at boundary `0`, `foldRel ω s d 0`, for every
 seed: the combined word is the evaluation of the combined polynomial `∑ i, G x i • p i`
-(`eval_sum_smul`), and a linear combination of polynomials of degree less than a bound has degree
-less than that bound (`natDegree_sum_smul_lt`). The code is linear, and the combination of
-codewords is a codeword. FRI's completeness (`provers_complete`) does the rest, and
-`StageChain.Provers.complete_cons` composes the two. The hypotheses are those of FRI's
-completeness: the schedule fits, `hs : ∑ j, s j ≤ n`, and nothing about the generator.
+(`Polynomial.generatorBatch_eval`), and a linear combination of polynomials of degree less than
+a bound has degree less than that bound (`Polynomial.natDegree_generatorBatch_lt`). Both facts are
+stated for Mathlib polynomials and reach `CPolynomial` through `CPolynomial.toPoly`. The code is
+linear, and the combination of codewords is a codeword. FRI's completeness (`provers_complete`)
+does the rest, and `StageChain.Provers.complete_cons` composes the two. The hypotheses are those of
+FRI's completeness: the schedule fits, `hs : ∑ j, s j ≤ n`, and nothing about the generator.
 
 ## Main definitions
 
@@ -44,23 +46,6 @@ namespace Fri.Choreo
 open Interactive Interactive.Choreo Interaction Domain CompPoly OracleComp
 
 variable {F : Type} [Field F] [DecidableEq F]
-
-/-- The evaluation of a linear combination of polynomials is the linear combination of their
-evaluations. -/
-theorem eval_sum_smul {m : ℕ} (a : Fin (m + 1) → F) (p : Fin (m + 1) → CPolynomial F) (y : F) :
-    (∑ i, a i • p i).eval y = ∑ i, a i * (p i).eval y := by
-  simp only [CPolynomial.eval_toPoly, CPolynomial.toPoly_sum, CPolynomial.toPoly_smul,
-    Polynomial.eval_finsetSum, Polynomial.eval_smul, smul_eq_mul]
-
-/-- A linear combination of polynomials of degree less than `D` has degree less than `D`. -/
-theorem natDegree_sum_smul_lt {m D : ℕ} (a : Fin (m + 1) → F) (p : Fin (m + 1) → CPolynomial F)
-    (hp : ∀ i, (p i).natDegree < D) : (∑ i, a i • p i).natDegree < D := by
-  have hD : 0 < D := (Nat.zero_le _).trans_lt (hp 0)
-  simp only [CPolynomial.natDegree_toPoly, CPolynomial.toPoly_sum, CPolynomial.toPoly_smul]
-    at hp ⊢
-  refine (Polynomial.natDegree_sum_le_of_forall_le _ _ (n := D - 1) fun i _ => ?_).trans_lt
-    (Nat.sub_lt hD one_pos)
-  exact (Polynomial.natDegree_smul_le _ _).trans (Nat.le_sub_one_of_lt (hp i))
 
 variable {m n k : ℕ} (ω : SmoothCosetFftDomain n F) (s : Fin (k + 1) → ℕ+)
   (hs : ∑ j, (s j : ℕ) ≤ n) (d : ℕ+) (l : ℕ)
@@ -91,11 +76,19 @@ theorem batchRound_completeness
     simulateQ_pure, support_bind, support_pure, Set.mem_iUnion, Set.mem_singleton_iff,
     exists_prop] at hobs
   obtain ⟨x, -, rfl⟩ := hobs
-  refine ⟨rfl, (mem_foldRel_zero ω s d _ _ _).mpr ⟨fun z => ?_,
-    natDegree_sum_smul_lt _ _ fun i => (hrel i).2⟩⟩
-  change ∑ i, G x i * w i (ω z) = _
-  rw [eval_sum_smul]
-  exact Finset.sum_congr rfl fun i _ => congrArg (G x i * ·) ((hrel i).1 z)
+  have hbatch : (∑ i, G x i • ps i).toPoly =
+      Polynomial.generatorBatch (fun i => (ps i).toPoly) (G x) := by
+    simp only [CPolynomial.toPoly_sum, CPolynomial.toPoly_smul, Polynomial.generatorBatch]
+  refine ⟨rfl, (mem_foldRel_zero ω s d _ _ _).mpr ⟨fun z => ?_, ?_⟩⟩
+  · change ∑ i, G x i * w i (ω z) = _
+    rw [CPolynomial.eval_toPoly, hbatch, Polynomial.generatorBatch_eval]
+    exact Finset.sum_congr rfl fun i _ => by
+      rw [← CPolynomial.eval_toPoly]
+      exact congrArg (G x i * ·) ((hrel i).1 z)
+  · rw [CPolynomial.natDegree_toPoly, hbatch]
+    exact Polynomial.natDegree_generatorBatch_lt (foldingDegree_pos s d 0) _ fun i => by
+      rw [← CPolynomial.natDegree_toPoly]
+      exact (hrel i).2
 
 variable [SampleableType S] [SampleableType F]
 

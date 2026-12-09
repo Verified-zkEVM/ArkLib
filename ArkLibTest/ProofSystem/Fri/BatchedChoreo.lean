@@ -26,10 +26,17 @@ evaluations of `X ^ 3 + 2 * X + 5` and of `X ^ 2 + 1`, with the generator `x ↦
    `3`. A second word changed at the point `domain 3`, with the honest polynomials, fails the fold
    check at level `0` of the query at position `3`. A second word `x ↦ x ^ 4`, with the witness
    `X ^ 4`, fails the degree check of the final fold even with no queries.
-4. A read-count canary: one query to the exported word `0`, the combined word, makes two reads of
-   the input words, and one query to the exported word `1` makes one read.
-5. Axiom guards on the completeness and soundness theorems, and `batchedChain_soundness`
-   instantiated on the fixture.
+4. A log of the reads of the composed verifier, with the seed `3` and with the seed `0`. One
+   query to the exported word `0`, the combined word, reads input word `0` and input word `1` at
+   the requested point, even when the coefficient of word `1` is `0`. One query to the exported
+   word `1` reads the word that the prover sent, once, and no input word.
+5. The input language. At the radius `1 / 16` the honest words are in
+   `batchedProximityLanguage` and the changed words are not. At `1 / 8`, the equality case, the
+   changed words are in the closed language, the seed `3` is bad for them (`BatchBad`), and the
+   combined word that the batching round outputs is outside FRI's strict language.
+6. Axiom guards on the completeness and soundness theorems, and `batchedChain_soundness`
+   instantiated on the fixture at `θ = δ = 1 / 16` with eight queries, where item 5 shows that
+   the changed words are outside the input language.
 -/
 
 /--
@@ -56,6 +63,7 @@ info: 'Fri.Choreo.batchedChain_soundness' depends on axioms: [propext, Classical
 namespace Fri.Choreo.BatchedTest
 
 open Interactive Interactive.Choreo Interaction Domain CompPoly OracleComp
+open scoped NNReal
 
 private instance : Fact (Nat.Prime 17) := ⟨by decide⟩
 
@@ -175,48 +183,287 @@ private def acceptsAtThree (l : ℕ) (ws : Fin 2 → ZMod 17 → ZMod 17)
     acceptsAtThree 8 (words ![polys 0, CPolynomial.X ^ 4]) ![polys 0, CPolynomial.X ^ 4],
     acceptsAtThree 0 (words ![polys 0, CPolynomial.X ^ 4]) ![polys 0, CPolynomial.X ^ 4])
 
-/-! ### Read counts of the composed verifier -/
+/-! ### Reads of the composed verifier -/
 
-/-- Answer the queries of a bundle from `data` and count them. -/
-private def countingAnswer {B : OracleBundle} (data : B.Data) : QueryImpl B.spec (StateM ℕ) where
-  toFun q := do
-    modify (· + 1)
-    pure (B.answer data q)
+/-- One read of the composed verifier: `some (i, y)` for a query `(i, y)` to the input words, and
+`none` for a query to a word that the prover sent. -/
+private abbrev Read := Option (Fin 2 × ZMod 17)
 
-/-- The canary for the composed verifier with one query, on the honest run with every sample `3`.
-For `j = 0` and `j = 1`, whether one query `(j, domain 5)` to the exported history returns the
-word value, with the number of reads of the input words. -/
-private def readCounts : (Bool × ℕ) × (Bool × ℕ) :=
-  let outcome := Id.run (simulateQ threeCoins (batchedOutcome 1 (words polys) polys))
+/-- Answer the queries of the input words and of the prover's words from `data`, and append each
+query to the log: a query `(i, y)` to the input words as `some (i, y)`, a query to a word that the
+prover sent as `none`. -/
+private def loggingAnswer {M : OracleBundle}
+    (data : ((batchInput (ZMod 17) 1).bundle.sum M).Data) :
+    QueryImpl ((batchInput (ZMod 17) 1).bundle.sum M).spec (StateM (List Read)) where
+  toFun
+  | .inl q => do
+    modify (· ++ [some q])
+    pure (((batchInput (ZMod 17) 1).bundle.sum M).answer data (.inl q))
+  | .inr q => do
+    modify (· ++ [none])
+    pure (((batchInput (ZMod 17) 1).bundle.sum M).answer data (.inr q))
+
+/-- The reads of one query `(j, domain 5)` to the exported history of `bfri 1`, on the honest run
+whose uniform samples all come from `coins`, with whether its answer is the value of word `j`. -/
+private def queryLog (coins : QueryImpl unifSpec Id) (j : Fin 2) : Bool × List Read :=
+  let outcome := Id.run (simulateQ coins (batchedOutcome 1 (words polys) polys))
   let v := toView (bfri 1).chain.protocol outcome.1
-  let data : (pathBundle (historySlot (ZMod 17) 1).bundle (bfri 1).chain.protocol v.path).Data :=
+  let data : (pathBundle (batchInput (ZMod 17) 1).bundle (bfri 1).chain.protocol v.path).Data :=
     (words polys, viewMessages (bfri 1).chain.protocol outcome.1)
-  let read (j : Fin 2) :=
-    let r := ((simulateQ (countingAnswer data)
-      (((bfri 1).verifier.outputMap () v).impl (j, domain 5))).run 0 : Id _)
-    let value : ZMod 17 := r.1
-    (value == ((bfri 1).verifier.outputMap () v).f data j (domain 5), r.2)
-  (read 0, read 1)
+  let r := ((simulateQ (loggingAnswer data)
+    (((bfri 1).verifier.outputMap () v).impl (j, domain 5))).run [] : Id _)
+  let value : ZMod 17 := r.1
+  (value == ((bfri 1).verifier.outputMap () v).f data j (domain 5), r.2)
 
--- A query to the combined word reads both input words once. A query to the committed word reads
--- it once. No stage reruns a query program for either.
-/-- info: ((true, 2), true, 1) -/
+-- The query point `domain 5` is `3 * 2 ^ 5 = 11`. With the seed `3` (`threeCoins`) and with the
+-- seed `0` (`noCoins`), a query to the combined word `0` reads input word `0` and then input word
+-- `1`, both at `11`, even when the coefficient of word `1` is `0`. A query to word `1` makes one
+-- read, of the word that the prover sent, and no read of the input words.
+/-- info: (true, true, true, true) -/
 #guard_msgs in
-#eval readCounts
+#eval
+  let combined : Bool × List Read := (true, [some (0, 11), some (1, 11)])
+  let later : Bool × List Read := (true, [none])
+  (queryLog threeCoins 0 == combined, queryLog threeCoins 1 == later,
+    queryLog noCoins 0 == combined, queryLog noCoins 1 == later)
+
+/-! ### The input language -/
+
+/-- The initial code of the fixture: evaluations on the eight points of polynomials of degree less
+than `2 ^ 2 * 1 = 4`. -/
+private noncomputable abbrev initialCode : Submodule (ZMod 17) (Fin (2 ^ 3) → ZMod 17) :=
+  ReedSolomon.code domain (2 ^ (∑ j, (schedule j : ℕ)) * ((1 : ℕ+) : ℕ))
+
+/-- The degree bound of the initial code is `4`. -/
+private theorem initialDegree : 2 ^ (∑ j, (schedule j : ℕ)) * ((1 : ℕ+) : ℕ) = 4 := by decide
+
+/-- The word `Pi.single j e` with `e ≠ 0` is not in the initial code: a polynomial of degree less
+than `4` that vanishes at the seven other points is zero. -/
+private theorem single_not_mem_initialCode (j : Fin (2 ^ 3)) {e : ZMod 17} (he : e ≠ 0) :
+    Pi.single j e ∉ initialCode := by
+  intro h
+  obtain ⟨p, hp, hev⟩ := ReedSolomon.mem_code_iff_eval.1 h
+  have hp0 : p = 0 := by
+    by_contra hne
+    rw [initialDegree, ← Polynomial.natDegree_lt_iff_degree_lt hne] at hp
+    refine hne (Polynomial.eq_zero_of_natDegree_lt_card_of_eval_eq_zero p
+      (ι := {z : Fin (2 ^ 3) // z ≠ j}) (f := fun z ↦ domain z.1)
+      (fun a b hab ↦ Subtype.ext (CosetFftDomain.injective hab)) (fun z ↦ ?_) ?_)
+    · exact (hev z.1).trans (by simp [z.2])
+    · rw [Fintype.card_subtype_compl, Fintype.card_fin, Fintype.card_unique]
+      omega
+  have := hev j
+  rw [hp0, Polynomial.eval_zero, Pi.single_eq_same] at this
+  exact he this.symm
+
+/-- The evaluations on the domain of a polynomial of degree less than `4` form a codeword. -/
+private theorem eval_mem_initialCode (q : CPolynomial (ZMod 17)) (hq : q.natDegree < 4) :
+    (fun z ↦ q.eval (domain z)) ∈ initialCode := by
+  refine ReedSolomon.mem_code_of_polynomial_of_natDegree_lt_of_eval q.toPoly ?_ fun z ↦ ?_
+  · rw [initialDegree, ← CPolynomial.natDegree_toPoly]
+    exact hq
+  · exact CPolynomial.eval_toPoly _ _
+
+/-- The honest polynomials have degree less than `4`. -/
+private theorem polys_natDegree_lt (i : Fin 2) : (polys i).natDegree < 4 := by
+  rw [CPolynomial.natDegree_toPoly]
+  fin_cases i
+  · change (CPolynomial.X ^ 3 + CPolynomial.C 2 * CPolynomial.X +
+      CPolynomial.C (5 : ZMod 17)).toPoly.natDegree < 4
+    rw [CPolynomial.toPoly_add, CPolynomial.toPoly_add, CPolynomial.toPoly_mul,
+      CPolynomial.toPoly_pow, CPolynomial.X_toPoly, CPolynomial.C_toPoly, CPolynomial.C_toPoly]
+    refine lt_of_le_of_lt (b := 3) ?_ (by norm_num)
+    compute_degree!
+  · change (CPolynomial.X ^ 2 + CPolynomial.C (1 : ZMod 17)).toPoly.natDegree < 4
+    rw [CPolynomial.toPoly_add, CPolynomial.toPoly_pow, CPolynomial.X_toPoly,
+      CPolynomial.C_toPoly]
+    refine lt_of_le_of_lt (b := 2) ?_ (by norm_num)
+    compute_degree!
+
+/-- Each honest word on the domain is a codeword. -/
+private theorem honest_mem_initialCode (i : Fin 2) :
+    (fun z ↦ words polys i (domain z)) ∈ initialCode :=
+  eval_mem_initialCode (polys i) (polys_natDegree_lt i)
+
+/-- The changed words agree with the honest words on the domain, except word `1` at point `3`,
+where it is larger by `1`. -/
+private theorem changedWords_apply (i : Fin 2) (z : Fin (2 ^ 3)) :
+    changedWords i (domain z) =
+      words polys i (domain z) + Pi.single (M := fun _ ↦ ZMod 17) 3 (if i = 1 then 1 else 0) z := by
+  by_cases hz : z = 3
+  · subst hz
+    fin_cases i <;> simp [changedWords]
+  · have hne : domain z ≠ domain 3 := fun h ↦ hz (CosetFftDomain.injective h)
+    simp [changedWords, hne, Pi.single_eq_of_ne hz]
+
+/-- Two functions on the eight points that agree off one point are at relative distance at most
+`1 / 8`. -/
+private theorem relHammingDist_le_of_eqOn {A : Type} [DecidableEq A] {u v : Fin (2 ^ 3) → A}
+    (j : Fin (2 ^ 3)) (h : ∀ z, z ≠ j → u z = v z) :
+    ((Code.relHammingDist u v : ℚ≥0) : ℝ≥0) ≤ 1 / 8 := by
+  have hcard : hammingDist u v ≤ 1 := by
+    calc hammingDist u v = (Finset.univ.filter fun z ↦ u z ≠ v z).card := rfl
+      _ ≤ ({j} : Finset (Fin (2 ^ 3))).card := Finset.card_le_card fun z hz ↦ by
+          rw [Finset.mem_filter] at hz
+          rw [Finset.mem_singleton]
+          by_contra hzj
+          exact hz.2 (h z hzj)
+      _ = 1 := Finset.card_singleton j
+  simp only [Code.relHammingDist, Fintype.card_fin]
+  have : (hammingDist u v : ℝ≥0) ≤ 1 := by exact_mod_cast hcard
+  push_cast
+  exact div_le_div_of_nonneg_right this (by positivity)
+
+/-- Two functions on the eight points at relative distance less than `1 / 8` are equal. -/
+private theorem eq_of_relHammingDist_lt {A : Type} [DecidableEq A] {u v : Fin (2 ^ 3) → A}
+    (h : (Code.relHammingDist u v : ℝ) < 1 / 8) : u = v := by
+  simp only [Code.relHammingDist, Fintype.card_fin] at h
+  push_cast at h
+  have hlt : (hammingDist u v : ℝ) < 1 := by linarith
+  exact hammingDist_eq_zero.1 (Nat.lt_one_iff.1 (by exact_mod_cast hlt))
+
+/-- The relative distance is at most a radius `δ : ℝ≥0` exactly when its real value is. -/
+private theorem relHammingDist_le_nnreal_iff {A : Type} [DecidableEq A]
+    {u v : Fin (2 ^ 3) → A} (δ : ℝ≥0) :
+    ((Code.relHammingDist u v : ℚ≥0) : ℝ≥0) ≤ δ ↔ (Code.relHammingDist u v : ℝ) ≤ δ := by
+  rw [← NNReal.coe_le_coe]
+  rfl
+
+/-- A function on the eight points is at relative distance `0` from itself. -/
+private theorem relHammingDist_self_le {A : Type} [DecidableEq A] (u : Fin (2 ^ 3) → A)
+    (δ : ℝ≥0) : ((Code.relHammingDist u u : ℚ≥0) : ℝ≥0) ≤ δ := by
+  simp [Code.relHammingDist]
+
+/-- The stack of the honest words. -/
+private theorem batchStack_words (i : Fin 2) (z : Fin (2 ^ 3)) :
+    batchStack domain (words polys) i z = words polys i (domain z) := rfl
+
+/-- The honest stack is jointly within any radius of the initial code: each word is a codeword. -/
+private theorem words_mem_language (δ : ℝ≥0) :
+    ((), words polys) ∈ batchedProximityLanguage domain schedule 1 δ := by
+  change δᵣ(⋈|batchStack domain (words polys), Code.interleavedCodeSet _) ≤ _
+  refine (Code.relCloseToCode_iff_relCloseToCodeword_of_minDist _ δ).2
+    ⟨⋈|batchStack domain (words polys), fun k ↦ honest_mem_initialCode k,
+      relHammingDist_self_le (⋈|batchStack domain (words polys)) δ⟩
+
+/-- **The one-point corruption is outside the language below `1 / 8`.** Every codeword stack
+differs from the changed stack in at least one column, since word `1` is a codeword plus
+`Pi.single 3 1`. -/
+private theorem changedWords_not_mem_language {δ : ℝ≥0} (hδ : δ < 1 / 8) :
+    ((), changedWords) ∉ batchedProximityLanguage domain schedule 1 δ := by
+  intro h
+  change δᵣ(⋈|batchStack domain changedWords, Code.interleavedCodeSet _) ≤ _ at h
+  obtain ⟨v, hv, hdist⟩ := (Code.relCloseToCode_iff_relCloseToCodeword_of_minDist _ δ).1 h
+  have heq := eq_of_relHammingDist_lt
+    (((relHammingDist_le_nnreal_iff δ).1 hdist).trans_lt (by exact_mod_cast hδ))
+  subst heq
+  have hrow : (fun z ↦ changedWords 1 (domain z)) ∈ initialCode := hv 1
+  refine single_not_mem_initialCode 3 one_ne_zero ?_
+  convert initialCode.sub_mem hrow (honest_mem_initialCode 1) using 1
+  funext z
+  change Pi.single (M := fun _ ↦ ZMod 17) 3 1 z =
+    changedWords 1 (domain z) - words polys 1 (domain z)
+  rw [changedWords_apply, add_sub_cancel_left, ite_eq_left_of_eq_true _ _ (eq_self 1)]
+
+/-- **The equality case: the one-point corruption is in the language at `1 / 8`.** The honest
+stack differs from it in the column `3` alone. With `changedWords_not_mem_language`, its joint
+distance to the initial code is exactly `1 / 8`. -/
+private theorem changedWords_mem_language_eighth :
+    ((), changedWords) ∈ batchedProximityLanguage domain schedule 1 (1 / 8) := by
+  change δᵣ(⋈|batchStack domain changedWords, Code.interleavedCodeSet _) ≤ _
+  refine (Code.relCloseToCode_iff_relCloseToCodeword_of_minDist _ _).2
+    ⟨⋈|batchStack domain (words polys), fun k ↦ honest_mem_initialCode k, ?_⟩
+  exact relHammingDist_le_of_eqOn (u := ⋈|batchStack domain changedWords)
+    (v := ⋈|batchStack domain (words polys)) 3 fun z hz ↦ by
+      funext k
+      change changedWords k (domain z) = words polys k (domain z)
+      rw [changedWords_apply, Pi.single_eq_of_ne hz, add_zero]
+
+/-- The combined changed word with the seed `3` is the combined honest word plus
+`Pi.single 3 3`. -/
+private theorem combined_changed_apply (z : Fin (2 ^ 3)) :
+    ∑ i, gen 3 i * changedWords i (domain z) =
+      ∑ i, gen 3 i * words polys i (domain z) + Pi.single (M := fun _ ↦ ZMod 17) 3 3 z := by
+  rw [Fin.sum_univ_two, Fin.sum_univ_two, changedWords_apply, changedWords_apply]
+  by_cases hz : z = 3
+  · subst hz
+    simp only [gen, Pi.single_eq_same]
+    norm_num
+    ring
+  · simp only [Pi.single_eq_of_ne hz, add_zero]
+
+/-- The combined honest word with the seed `3` is a codeword. -/
+private theorem combined_honest_mem :
+    (fun z ↦ ∑ i, gen 3 i * words polys i (domain z)) ∈ initialCode := by
+  convert initialCode.sum_mem fun i (_ : i ∈ Finset.univ) ↦
+    initialCode.smul_mem (gen 3 i) (honest_mem_initialCode i) using 1
+  funext z
+  simp [Finset.sum_apply]
+
+/-- **The equality case: the seed `3` is bad at `1 / 8`.** The combination of the changed words
+with `gen 3` differs from a codeword at the point `3` alone, so `BatchBad` holds at the radius
+`1 / 8`. -/
+private theorem batchBad_three : BatchBad domain schedule 1 gen (1 / 8) changedWords 3 := by
+  refine (Code.relCloseToCode_iff_relCloseToCodeword_of_minDist _ _).2
+    ⟨_, combined_honest_mem, ?_⟩
+  exact relHammingDist_le_of_eqOn
+    (u := ∑ i, gen 3 i • batchStack domain changedWords i)
+    (v := fun z ↦ ∑ i, gen 3 i * words polys i (domain z)) 3 fun z hz ↦ by
+      have h := combined_changed_apply z
+      rw [Pi.single_eq_of_ne hz, add_zero] at h
+      simpa [Finset.sum_apply, batchStack, Matrix.of_apply] using h
+
+/-- **The equality case: the combined word is outside FRI's strict language at `1 / 8`.** The
+batching round with the seed `3` outputs the combined changed word, which is a codeword plus
+`Pi.single 3 3`, so it is at distance at least `1 / 8` from every codeword. -/
+private theorem combined_not_mem_proximityLanguage :
+    ((Fin.elim0, (combineWords (gen 3)).f changedWords) :
+        (Fin 0 → ZMod 17) × (historySlot (ZMod 17) 0).bundle.Data) ∉
+      proximityLanguage domain schedule 1 (1 / 8 : ℝ) := by
+  rintro ⟨u, hu, hlt⟩
+  have heq := eq_of_relHammingDist_lt hlt
+  refine single_not_mem_initialCode 3 (by decide : (3 : ZMod 17) ≠ 0) ?_
+  have hu' : u ∈ initialCode := hu
+  convert initialCode.sub_mem hu' combined_honest_mem using 1
+  funext z
+  rw [← heq]
+  change Pi.single (M := fun _ ↦ ZMod 17) 3 3 z =
+    (∑ i, gen 3 i * changedWords i (domain z)) - ∑ i, gen 3 i * words polys i (domain z)
+  rw [combined_changed_apply, add_sub_cancel_left]
+
+-- The honest words are in the language at `1 / 16`, and the changed words are not.
+example : ((), words polys) ∈ batchedProximityLanguage domain schedule 1 (1 / 16) :=
+  words_mem_language _
+
+example : ((), changedWords) ∉ batchedProximityLanguage domain schedule 1 (1 / 16) :=
+  changedWords_not_mem_language (by norm_num)
+
+-- At `1 / 8` the changed words are in the closed language. The seed `3` is bad for them, and the
+-- combined word that the batching round outputs is outside FRI's strict language.
+example : ((), changedWords) ∈ batchedProximityLanguage domain schedule 1 (1 / 8) ∧
+    BatchBad domain schedule 1 gen (1 / 8) changedWords 3 ∧
+    ((Fin.elim0, (combineWords (gen 3)).f changedWords) :
+        (Fin 0 → ZMod 17) × (historySlot (ZMod 17) 0).bundle.Data) ∉
+      proximityLanguage domain schedule 1 (1 / 8 : ℝ) :=
+  ⟨changedWords_mem_language_eighth, batchBad_three, combined_not_mem_proximityLanguage⟩
 
 /-! ### Soundness -/
 
 open scoped ENNReal NNReal in
-/-- Soundness of the composed verifier of the fixture with two queries, for pairs of words that
-are not jointly `1 / 2`-close to the code of degree below `2 ^ 2 * 1`, with radius `θ = 1 / 4`. -/
-example : (bfri 2).verifier.soundness (.ofStateless ⟨(bfri 2).chain.draw⟩)
-    (batchedProximityLanguage domain schedule 1 (1 / 2)) Set.univ
+/-- Soundness of the composed verifier of the fixture with eight queries and radii
+`θ = δ = 1 / 16`. The input language at `1 / 16` contains the honest words
+(`words_mem_language`) and not the changed words (`changedWords_not_mem_language`), so the bound
+applies to the changed words. At these radii every agreement test needs full agreement on its
+domain, and the reviewer's calculation outside Lean bounds the error by
+`3 / 17 + (15 / 16) ^ 8 < 1`. No Lean theorem here certifies that number. -/
+example : (bfri 8).verifier.soundness (.ofStateless ⟨(bfri 8).chain.draw⟩)
+    (batchedProximityLanguage domain schedule 1 (1 / 16)) Set.univ
     (ProximityGap.caError gen
         ((ReedSolomon.code domain (2 ^ (∑ j, (schedule j : ℕ)) * 1) :
           Submodule (ZMod 17) (Fin (2 ^ 3) → ZMod 17)) : Set (Fin (2 ^ 3) → ZMod 17))
-        (1 / 2) (1 / 2) +
-      ∑ j, (foldingError (ω := domain) schedule 1 (1 / 4) j : ℝ≥0∞) +
-      ENNReal.ofReal (1 - min (1 / 4) (((1 / 2 : ℝ≥0)) : ℝ)) ^ 2) :=
-  batchedChain_soundness domain schedule scheduleFits 1 2 gen (1 / 4) (1 / 2)
+        (1 / 16) (1 / 16) +
+      ∑ j, (foldingError (ω := domain) schedule 1 (1 / 16) j : ℝ≥0∞) +
+      ENNReal.ofReal (1 - min (1 / 16) (((1 / 16 : ℝ≥0)) : ℝ)) ^ 8) :=
+  batchedChain_soundness domain schedule scheduleFits 1 8 gen (1 / 16) (1 / 16)
 
 end Fri.Choreo.BatchedTest

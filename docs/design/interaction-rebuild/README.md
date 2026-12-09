@@ -11,8 +11,10 @@ layer, Sumcheck written in the interaction layer, and a proof that the new Sumch
 equivalent to the embedded legacy Sumcheck at a stated observation (record D8).
 
 Each record below states one design decision precisely enough to approve before the code that
-implements it is written. Lean blocks in the records are marked "intended, not existing": they
-specify work and are not evidence that a declaration exists or that a theorem is proved.
+implements it is written. A Lean block marked "intended, not existing" specifies work and is not
+evidence that a declaration exists or that a theorem is proved. Some records also quote
+implemented declarations, for example the statements in [D17](D17-fri.md) sections 5, 7 and 8.
+The record names the modules that hold them, and the Lean source is the authority.
 
 ## Fixed premises
 

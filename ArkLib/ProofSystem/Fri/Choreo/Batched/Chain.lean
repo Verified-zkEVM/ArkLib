@@ -34,10 +34,11 @@ protocol
 
 ## The words
 
-The `m + 1` input words are held as one oracle of type `Fin (m + 1) → F → F`, queried pointwise
-through `historySlot F m`: the query `(i, y)` asks for `f i y`. This is the form of the word
-history of FRI, and FRI's chain starts from the history `historySlot F 0` of one word. The output
-oracle of the batching round is that history, and its only word is the combined word.
+Throughout, `m + 1` is the number of input words. They are held as one oracle of type
+`Fin (m + 1) → F → F`, queried pointwise through `batchInput F m`: the query `(i, y)` asks for
+`f i y`. `batchInput F m` is the slot of FRI's word history `historySlot F m`, and FRI's chain
+starts from the history `historySlot F 0` of one word. The output oracle of the batching round is
+that history, and its only word is the combined word.
 
 ## The virtual combined word
 
@@ -57,6 +58,7 @@ makes no query (its decision has none).
 
 ## Main definitions
 
+* `Fri.Choreo.batchInput`: the oracle slot of the `m + 1` input words.
 * `Fri.Choreo.combineQuery`, `Fri.Choreo.combineWords`: the virtual combined word.
 * `Fri.Choreo.batchProtocol`, `Fri.Choreo.batchRound`: the batching round as a `Choreo` script.
 * `Fri.Choreo.batchDraw`: the uniform sampler of the seed.
@@ -83,14 +85,22 @@ open scoped Interactive.Choreo.ProtocolNotation
 
 variable {F : Type} [Field F] {m : ℕ}
 
+variable (F m) in
+/-- **The input oracle of batched FRI**: the `m + 1` input words `f 0, …, f m`, held as one
+function `Fin (m + 1) → F → F` and queried pointwise. The query `(i, y)` asks for `f i y`. It is
+the oracle slot of FRI's word history `historySlot F m`, which holds the words of `m` folds; here
+the same slot holds the batch of input words. -/
+abbrev batchInput : OracleSlot :=
+  historySlot F m
+
 /-! ### The virtual combined word -/
 
 /-- **A query to the combined word at `y`**: the verifier sum over `i = 0, …, m` of `a i` times the
 answer to the query `(i, y)` to the input words. It runs over the scope of the input words alone. -/
 def combineQuery (a : Fin (m + 1) → F) (y : F) :
-    VerifierComp (.base (historySlot F m).bundle) F :=
+    VerifierComp (.base (batchInput F m).bundle) F :=
   VerifierComp.sumFin (m + 1) fun i => do
-    let v : F ← VerifierComp.query (c₀ := .base (historySlot F m).bundle) (o := historySlot F m)
+    let v : F ← VerifierComp.query (c₀ := .base (batchInput F m).bundle) (o := batchInput F m)
       (OracleMap.id _) (i, y)
     pure (a i * v)
 
@@ -106,7 +116,7 @@ theorem eval_combineQuery (a : Fin (m + 1) → F) (y : F) (w : Fin (m + 1) → F
 words. Its data is the history of the one word `y ↦ ∑ i, a i * w i y`. It answers a query `(0, y)`
 with `combineQuery a y`, which makes the `m + 1` queries `(i, y)` to the input words. -/
 def combineWords (a : Fin (m + 1) → F) :
-    OracleMap (historySlot F m).bundle (historySlot F 0).bundle where
+    OracleMap (batchInput F m).bundle (historySlot F 0).bundle where
   f w := fun _ y => ∑ i, a i * w i y
   impl.toFun q := (combineQuery a q.2).value (OracleMap.id _)
   law w q := (VerifierComp.simulate_value (c := .base _) _ w _).trans
@@ -134,7 +144,7 @@ empty list of challenges and the history of the combined word, the virtual oracl
 `combineWords (G x)` over the input words, and the prover's witness becomes the combined
 polynomial `∑ i, G x i • ps i`. The round makes no checks: FRI tests the combined word. -/
 def batchRound (G : CoreDefinitions.Generator S (Fin (m + 1)) F) :
-    OracleScript Unit (historySlot F m).bundle (Fin 0 → F) (historySlot F 0).bundle
+    OracleScript Unit (batchInput F m).bundle (Fin 0 → F) (historySlot F 0).bundle
       (batchProtocol S) (Fin (m + 1) → CPolynomial F) (CPolynomial F) :=
   protocol
     input (), oracles f, witness ps
@@ -167,7 +177,7 @@ FRI (`chain ω s hs d l`) on the combined word. It starts from the `m + 1` input
 as FRI does, with the `k + 1` challenges of the folds, the final polynomial and the history of
 `k + 1` words, whose word `0` is the combined word. -/
 def batchedChain :
-    StageChain.Composed Unit (historySlot F m).bundle (FinalStatement F k)
+    StageChain.Composed Unit (batchInput F m).bundle (FinalStatement F k)
       (historySlot F k).bundle :=
   .cons (batchProtocol S) (Choreo.oracleVerifier (batchRound G)) (batchDraw S)
     (Choreo.oracleAccepts (batchRound G)) fun _ => chain ω s hs d l
