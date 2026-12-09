@@ -17,8 +17,10 @@ public import ArkLib.Data.Probability.Instances
 The composed FRI verifier `(chain ω s hs d l).verifier`, with challenges drawn by the chain's
 samplers, is round-by-round sound and sound for proximity to the initial Reed–Solomon code. An
 input is in the language `proximityLanguage ω s d δ` when its word, on the domain `ω`, has relative
-distance less than `δ` from a codeword of degree less than `2 ^ (∑ j, s j) * d`. The output
-language is `Set.univ`: FRI tests proximity and outputs nothing that a later protocol checks.
+distance less than `δ` from a codeword of degree less than `2 ^ (∑ j, s j) * d`. The chain
+outputs the `k + 1` challenges, the final polynomial and the history of the `k + 1` committed
+words. The output language is `Set.univ`: the soundness game counts every run that the verifier
+accepts, whatever these outputs are, and no relation on them is checked.
 
 The proof gives one bad event per challenge (`badEvents`) and applies
 `OracleVerifier.rbrSoundness_of_badEvents` and `OracleVerifier.soundness_of_badEvents`.
@@ -31,7 +33,7 @@ The proof gives one bad event per challenge (`badEvents`) and applies
   every fold check `foldConsistent` holds at every query (`QueryChecksPass`). If no fold was bad and
   the input word is `δ`-far from the code, the checks pass at a fraction at most `1 - min θ δ` of
   the positions (`card_filter_foldConsistent_div_le`), and the `l` uniform positions all pass with
-  probability at most `(1 - min θ δ) ^ l` (`prob_queryChecksPass_le`).
+  probability at most `ENNReal.ofReal (1 - min θ δ) ^ l` (`prob_queryChecksPass_le`).
 
 The tree follows the chain: `BadEventTree.ofFinThen` places the trees of the fold rounds in front
 of the tree of the final fold and the query round (`tailBadEvents`), and the state at a stage
@@ -47,8 +49,8 @@ if the final fold's degree check and every check of the query round hold
 * `Fri.Choreo.proximityLanguage`: the inputs within relative distance `δ` of the initial code.
 * `Fri.Choreo.FoldBad`, `Fri.Choreo.QueryChecksPass`: the events at a fold and at the queries.
 * `Fri.Choreo.badEvents`: the bad events of the whole chain.
-* `Fri.Choreo.rbrError`: the error `foldingError j` at fold `j` and `(1 - min θ δ) ^ l` at the
-  queries.
+* `Fri.Choreo.rbrError`: the error `foldingError j` at the challenge of fold `j` and
+  `ENNReal.ofReal (1 - min θ δ) ^ l` at the query vector.
 
 ## Main statements
 
@@ -195,7 +197,7 @@ theorem card_filter_foldConsistent_div_le (w : Fin (k + 1) → F → F) (α : Fi
 omit [SampleableType F] in
 /-- **The query bound.** If no fold is bad and the input word has relative distance at least `δ`
 from the initial code, then `l` independent uniform positions pass the degree check and every
-fold check with probability at most `(1 - min θ δ) ^ l`. -/
+fold check with probability at most `ENNReal.ofReal (1 - min θ δ) ^ l`. -/
 theorem prob_queryChecksPass_le (w : Fin (k + 1) → F → F) (α : Fin (k + 1) → F)
     (q : CPolynomial F) (hsafe : ∀ j, ¬ FoldBad ω s d θ j (w j) (α j))
     (hdist : ∀ u ∈ code ω (2 ^ (∑ j, (s j : ℕ)) * (d : ℕ)),
@@ -265,7 +267,7 @@ def badEvents (x : (Fin 0 → F) × (historySlot F 0).bundle.Data) :
     (tailBadEvents ω s hs d l θ) x
 
 /-- **The errors of the final fold and the query round**: `foldingError k` at the final challenge
-and `(1 - min θ δ) ^ l` at the query vector. -/
+and `ENNReal.ofReal (1 - min θ δ) ^ l` at the query vector. -/
 noncomputable def tailError :
     ChallengeNode oracleRoles (tail ω s hs d l).chain.protocol → ℝ≥0∞ :=
   combineDraw (m := fun _ => ℝ≥0∞) oracleRoles (finalProtocol F) _
@@ -273,15 +275,19 @@ noncomputable def tailError :
       combineDraw (m := fun _ => ℝ≥0∞) oracleRoles (queryProtocol n l) _
         (fun _ => ENNReal.ofReal (1 - min θ δ) ^ l) fun _ _ => 0
 
-/-- **The round-by-round errors of FRI**: `foldingError j` at the challenge of fold `j`, and
-`(1 - min θ δ) ^ l` at the query vector. -/
+/-- **The round-by-round errors of FRI.** The error at a challenge node is `foldingError j` if the
+node is the challenge of fold `j`, and `ENNReal.ofReal (1 - min θ δ) ^ l` if it is the query
+vector. The base `1 - min θ δ` is clipped at `0` by `ENNReal.ofReal` before the power. Every path
+meets each fold and the query vector once, and the error of a whole run is their sum
+(`iSup_sum_rbrError_le`). -/
 noncomputable def rbrError : ChallengeNode oracleRoles (chain ω s hs d l).chain.protocol → ℝ≥0∞ :=
   StageChain.Composed.ofFinThenError k (foldStage s) (tail ω s hs d l)
     (fun i _ => foldingError (ω := ω) s d θ i.castSucc) (tailError ω s hs d l θ δ)
 
 /-! ### Bounds -/
 
-/-- From a safe boundary, the bad events of fold round `i` are bounded by `foldingError i`. -/
+/-- The bad events of fold round `i` are bounded by `foldingError i`, from every boundary
+state `x`. -/
 theorem foldBadEvents_bounded (i : Fin k) (x : (Fin i → F) × (Fin (i + 1) → F → F)) :
     (foldBadEvents ω s d θ i x).Bounded ⟨foldDraw F⟩
       fun _ => foldingError (ω := ω) s d θ i.castSucc :=
@@ -399,7 +405,7 @@ theorem badEvents_occurs (x : (Fin 0 → F) × (historySlot F 0).bundle.Data)
 /-! ### Errors -/
 
 /-- Every path of FRI meets each fold once and the query vector once: the errors `rbrError` along a
-path sum to at most `∑ j, foldingError j + (1 - min θ δ) ^ l`. -/
+path sum to at most `∑ j, foldingError j + ENNReal.ofReal (1 - min θ δ) ^ l`. -/
 theorem iSup_sum_rbrError_le :
     ⨆ path : Path (chain ω s hs d l).chain.protocol,
         ∑ c ∈ challengeNodesOn oracleRoles (chain ω s hs d l).chain.protocol path,
@@ -437,8 +443,8 @@ theorem iSup_sum_rbrError_le :
 
 /-- **Round-by-round soundness of FRI.** For inputs outside the strict `δ`-neighborhood of the
 initial code, the composed FRI verifier, with the chain's samplers, is round-by-round sound with
-error `foldingError j` at the challenge of fold `j` and `(1 - min θ δ) ^ l` at the query vector
-(`rbrError`). The output language is `Set.univ`. -/
+error `foldingError j` at the challenge of fold `j` and `ENNReal.ofReal (1 - min θ δ) ^ l` at the
+query vector (`rbrError`). The output language is `Set.univ`. -/
 theorem chain_rbrSoundness :
     (chain ω s hs d l).verifier.rbrSoundness (proximityLanguage ω s d δ) Set.univ
       ⟨(chain ω s hs d l).chain.draw⟩ (rbrError ω s hs d l θ δ) :=
@@ -447,7 +453,7 @@ theorem chain_rbrSoundness :
 
 /-- **Soundness of FRI.** For inputs outside the strict `δ`-neighborhood of the initial code, the
 composed FRI verifier, with the chain's samplers, accepts with probability at most
-`∑ j, foldingError j + (1 - min θ δ) ^ l`. The output language is `Set.univ`. -/
+`∑ j, foldingError j + ENNReal.ofReal (1 - min θ δ) ^ l`. The output language is `Set.univ`. -/
 theorem chain_soundness :
     (chain ω s hs d l).verifier.soundness (.ofStateless ⟨(chain ω s hs d l).chain.draw⟩)
       (proximityLanguage ω s d δ) Set.univ

@@ -7,6 +7,7 @@ module
 
 public import ArkLib.Interactive.Security.RoundByRound.BadEvents
 public import ArkLib.Interactive.Security.Implications.RoundByRound
+public import ArkLib.Interactive.Security.Composition.RoundByRoundKnowledge
 public import ArkLib.Interactive.StageChain.Composed
 public import ArkLib.Interactive.Oracle.Routing
 
@@ -31,8 +32,10 @@ The bounds compose with the errors combined by `combineDraw`. A bound after a bo
 that no event before it occurred (`bounded_append`), and a chain of bounds may thread a predicate
 that holds while no event has occurred (`bounded_ofFinThen`). An accepting transcript of a composed
 verifier splits into accepting transcripts of its parts
-(`OracleVerifier.validAcceptance_append_transcript`), and the terminal obligation of a chain reduces
-to that of its last part (`occurs_ofFinThen_of_validAcceptance`).
+(`OracleVerifier.validAcceptance_append_transcript`). The terminal obligation of a chain of uniform
+stages reduces to two facts (`occurs_ofFinThen_of_validAcceptance`): each accepting stage outputs
+the state that `step` computes, and every accepting transcript of the tail makes an event of the
+tail's tree occur.
 
 ## Main definitions
 
@@ -178,8 +181,9 @@ variable {protocol₁ : OracleProtocol} {protocol₂ : Path protocol₁ → Orac
 `V₁.append V₂ compatible` accepts the joined transcript of `tr₁` and `tr₂` from the input `x`, with
 an output in `outputLanguage`. Then `V₁` accepts `tr₁` from `x` with some statement `mid`, and
 `V₂ tr₁.path` accepts `tr₂` from `mid` and the output oracle data of `V₁` on `tr₁`, with an output
-in `outputLanguage`. Unlike `validAcceptance_append`, the conclusion reads the two transcripts
-directly, without the routing maps. -/
+in `outputLanguage`. Unlike `validAcceptance_append`, from which it follows, the conclusion reads
+the two transcripts directly, without the routing maps: `prefixRoute_viewMessages` and
+`suffixRoute_viewMessages` evaluate those maps on a joined transcript. -/
 theorem validAcceptance_append_transcript
     (V₁ : OracleVerifier protocol₁ StmtIn StmtMid inputOracles middle)
     (V₂ : (path : Path protocol₁) → OracleVerifier (protocol₂ path) StmtMid StmtOut middle
@@ -193,12 +197,7 @@ theorem validAcceptance_append_transcript
       (V₂ tr₁.path).validAcceptance
         (mid, (V₁.outputMap x.1 (toView protocol₁ tr₁)).f (x.2, viewMessages protocol₁ tr₁))
         tr₂ outputLanguage := by
-  obtain ⟨out, hr, ho⟩ := (validAcceptance_iff_verifyWith ..).mp h
-  rw [append_verifyWith] at hr
-  obtain ⟨mid, hp, hs⟩ := Option.bind_eq_some_iff.mp hr
-  have he := compatible.agrees x.1 _ _ mid hp
-  change (out, (compatible.outputMap x.1 _).f _) ∈ outputLanguage at ho
-  rw [he] at ho
+  obtain ⟨mid, out, hp, hs, ho⟩ := validAcceptance_append V₁ V₂ compatible x _ outputLanguage h
   have hpref := prefixRoute_viewMessages (inputOracles := inputOracles) (protocol₂ := protocol₂)
     x.2 tr₁ tr₂
   have hsuff := suffixRoute_viewMessages V₁ x.1 x.2 tr₁ tr₂

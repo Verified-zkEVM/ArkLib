@@ -180,8 +180,10 @@ shows this for `foldZeroTest`, whose error is `(1 + d) / |R|`.
 ## 4. FRI
 
 This section maps the legacy FRI proof (`ArkLib/ProofSystem/Fri/Spec/`) onto `BadEventTree`. The
-native port does not exist yet. The legacy files are cited for the argument only, and the new
-modules do not import them.
+native proof exists: `Fri.Choreo.chain_rbrSoundness` and `Fri.Choreo.chain_soundness` in
+`ArkLib/ProofSystem/Fri/Choreo/Soundness.lean` follow this mapping, and
+[D17, section 7](D17-fri.md#7-soundness) describes them. The legacy files are cited for the
+argument only. The native modules do not import them, and no result transfers from them.
 
 **Schedule.** For `s : Fin (k + 1) → ℕ+`, legacy FRI (`pSpec` in
 `ArkLib/ProofSystem/Fri/Spec/General.lean`) has `k + 1` fold challenges, indexed by `i : Fin (k +
@@ -234,7 +236,8 @@ round (which fold, or the query vector), every path sums to
 `∑ i, foldingError i + ENNReal.ofReal (1 - min θ δ) ^ l`, the legacy `soundnessError`. This holds
 also if the port sends the final polynomial as a public message, which gives the query challenge
 one node for each final polynomial. `iSup_sum_challengeNodesOn_le_rank_sum` gives the upper bound
-on the supremum.
+on the supremum. The native proof bounds it stage by stage instead, with
+`StageChain.Composed.iSup_sum_ofFinThenError_le` (section 6).
 
 ## 5. Completeness along the same lines
 
@@ -263,16 +266,29 @@ A single bad-event tree can also cover the whole chain.
 - `BadEventTree.ofFinThen` follows `StageChain.Composed.ofFinThen`, a chain of uniform stages
   followed by a tail, with a step function that computes each stage boundary. `bounded_cons` and
   `bounded_ofFinThen` compose `Bounded` along it.
-- `OracleVerifier.validAcceptance_append_transcript`, `occurs_cons_of_validAcceptance` and
-  `occurs_ofFinThen_of_validAcceptance` reduce the terminal hypothesis of the composed verifier to
-  one obligation per stage, stated through each stage verifier's `verifyWith`.
+- `OracleVerifier.validAcceptance_append_transcript` splits an accepting transcript of an appended
+  verifier into an accepting first part, with output `mid`, and an accepting second part started
+  from `mid`. `occurs_cons_of_validAcceptance` uses it for a `cons`: if every such pair of
+  accepting parts makes the first tree occur on the first part or the second tree occur on the
+  second part, the appended tree occurs on every accepting transcript.
+- `occurs_ofFinThen_of_validAcceptance` proves the terminal hypothesis of an `ofFinThen` chain from
+  two facts: each accepting stage outputs the boundary state that the tree's step function
+  computes (per-stage output agreement), and every accepting transcript of the tail makes an event
+  of the tail's tree occur. Only the tail has to force an event.
 - `StageChain.Composed.ofFinThenError` combines per-stage errors, and
   `sum_ofFinThenError_le` and `iSup_sum_ofFinThenError_le` bound the sum along every path by the
   sum of the per-stage bounds.
 
-FRI (D17, section 7) uses these lemmas. `StageChain.Composed.append` (D15 section 9, item 2) is
-still intended, not existing. With it, a script that calls Sum-check as a sub-protocol could state
-its bad events stage by stage.
+FRI (D17, section 7) uses these lemmas.
+
+`StageChain.Composed.append` (D15 section 9, item 1) runs one composed chain after another. It is
+`cons` with the composed verifier of the first chain as its only first stage, by definition. The
+`cons` lemmas therefore apply to it directly: `BadEventTree.append` builds its tree,
+`bounded_cons` composes the bounds of the two chains' trees, `occurs_cons_of_validAcceptance`
+splits its terminal hypothesis, and `sum_challengeNodesOn_combineDraw` splits the errors along a
+path. A script-level line that calls a sub-protocol, such as Sum-check inside Spartan, is intended,
+not existing (D15 section 9, item 1). So is a convenience API that states these lemmas in terms of
+`append` itself.
 
 ## 7. What exists, what D16 adds, what is intended
 
@@ -291,7 +307,8 @@ its bad events stage by stage.
 | A completeness theorem with one hypothesis per `verifier checks` line | Intended, not existing |
 | Bad-event trees for `RBRKnowledgeTree` (round-by-round knowledge soundness) | Intended, not existing |
 | `BadEventTree.append`, `BadEventTree.ofFinThen` and their `Occurs`, `Bounded` and error lemmas for appended protocols and `StageChain.Composed.ofFinThen` | Added in `ArkLib.Interactive.Security.Composition.BadEvents` (with D17) |
-| Bad-event trees for `StageChain.Composed.append` | Intended, not existing |
+| Bad-event trees, bounds and terminal splitting for `StageChain.Composed.append`, through the `cons` lemmas above (section 6) | Exist |
+| Script-level sub-protocol calls, and a convenience API that states the bad-event lemmas for `StageChain.Composed.append` itself | Intended, not existing |
 | A bound on the probability of any terminal event that implies a bad event, as the legacy `prob_terminal_event_le_of_badEvents` gives | Intended, not existing |
 
 The intended parts, in more detail:
@@ -321,8 +338,9 @@ The intended parts, in more detail:
      witness extracts to an input witness in the input relation. `RBRKnowledgeCert.ofTree` gives
      this when the root witness type is the input witness type and the root predicate is the
      input relation.
-3. **Composition.** `BadEventTree.append` along `FreeM.append` exists (section 6). Trees for
-   `StageChain.Composed.append`, once that combinator exists, are intended, not existing.
+3. **Composition.** `BadEventTree.append` along `FreeM.append` exists, and the `cons` lemmas apply
+   to `StageChain.Composed.append` (section 6). A script-level line for a sub-protocol call, and
+   lemmas stated for `append` itself, are intended, not existing.
 4. **Terminal events.** The legacy union bound `Verifier.prob_terminal_event_le_of_badEvents`
    bounds every terminal event `E : pSpec.FullTranscript → Prop` that implies a bad event. Its
    experiment runs the prover, including the prover's output computation, but `E` reads only the

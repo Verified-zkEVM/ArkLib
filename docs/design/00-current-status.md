@@ -165,8 +165,11 @@ Oracle bundles, their constructors and the oracle maps between them are in
 FRI on the interaction layer is written as `Choreo` scripts in `ArkLib/ProofSystem/Fri/Choreo/`
 ([D17](interaction-rebuild/D17-fri.md)). `chain_completeness` (#1737) proves completeness of the
 chain. `chain_rbrSoundness` and `chain_soundness` (this branch) prove round-by-round soundness and
-soundness from the strict `δ`-neighborhood of the initial code, with error
-`∑ i, foldingError i + (1 - min θ δ) ^ l`. Neither uses the legacy FRI specification.
+soundness for inputs outside the strict `δ`-neighborhood of the initial code. The round-by-round
+error is `foldingError i` at the challenge of fold `i` and `ENNReal.ofReal (1 - min θ δ) ^ l` at
+the query vector. The soundness error of a whole run is
+`∑ i, foldingError i + ENNReal.ofReal (1 - min θ δ) ^ l`. Neither theorem uses the legacy FRI
+specification.
 
 Sumcheck on the interaction layer is the Sumcheck core. The frozen Sumcheck interaction layer under
 `ArkLib/ProofSystem/Sumcheck/Interaction/` has been deleted; its last version is at commit

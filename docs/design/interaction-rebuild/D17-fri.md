@@ -291,7 +291,8 @@ theorem Fri.Choreo.chain_soundness :
       (∑ j, (foldingError (ω := ω) s d θ j : ℝ≥0∞) + ENNReal.ofReal (1 - min θ δ) ^ l)
 ```
 
-They hold for every `θ` and `δ`, with no hypothesis beyond the schedule fit `hs`.
+They hold for every `θ` and `δ`, with no hypothesis beyond the schedule fit `hs`. The paragraph
+"Numerical use" below explains what a useful numerical instance needs.
 
 **Languages.** The input language `proximityLanguage ω s d δ` is the strict `δ`-neighborhood of
 the initial code: the inputs whose word, restricted to `ω`, has relative distance less than `δ`
@@ -356,8 +357,10 @@ transcript of the chain stage by stage with three lemmas of
   whenever the first verifier accepts a first part with output `mid` and the rest accepts a second
   part from `mid`, the first tree occurs on the first part or the rest tree occurs on the second.
   Then the appended tree occurs on every transcript that the composed verifier accepts.
-- `BadEventTree.occurs_ofFinThen_of_validAcceptance`: the same along `ofFinThen`, given a step
-  function that computes the next stage boundary from the verifier output.
+- `BadEventTree.occurs_ofFinThen_of_validAcceptance`: along `ofFinThen`, the appended tree occurs
+  on every accepting transcript if each accepting stage outputs the boundary state that the
+  tree's step function computes, and every accepting transcript of the tail makes an event of the
+  tail's tree occur.
 
 On each script the lemmas `Choreo.oracleVerifier_verifyWith_eq_some_iff`, `eval_foldRound`,
 `eval_finalFold` and `eval_queryRound` read the verifier output and the checks off the script's
@@ -378,6 +381,32 @@ sum of the costs on the path. Every path meets each fold and the query vector on
 `iSup_sum_rbrError_le` evaluates it to `∑ i, foldingError i + ENNReal.ofReal (1 - min θ δ) ^ l`.
 This replaces the plan of an earlier draft, which used `iSup_sum_challengeNodesOn_le_rank_sum`
 with one node per final polynomial: the per-stage lemma needs no ranking of the nodes.
+
+**Numerical use.** The theorems are symbolic, and a numerical instance needs more work.
+`foldingError i` is the worst-case MCA probability of fold `i`: the supremum, over all words, of
+the probability that a uniform challenge breaks mutual correlated agreement of the powers
+generator with the next code at radius `θ`. The proof does not compute it, and the total
+`∑ i, foldingError i + ENNReal.ofReal (1 - min θ δ) ^ l` can reach one. It is at least one when
+`l = 0` or `min θ δ ≤ 0`, for example. `foldingAgreementFailure_prob_le_generalizedJohnson` in
+`ArkLib/ProofSystem/Fri/ErrorBounds.lean` bounds the failure probability for one fixed word, which
+does not bound the supremum. The theorem that does is `linear_mcaError_powers_le`
+(`ArkLib/Data/CodingTheory/ProximityGap/CapacityBounds/Powers.lean`). It applies to the exact
+generator `univariatePowersGenerator F (2 ^ s i - 1)` and the next code of fold `i`, under four
+premises, besides `1 ≤ 2 ^ s i - 1`, which holds since `s i` is positive:
+
+- field size: `2 ^ s i ≤ |F|`;
+- minimum distance: `δ_min` is the exact relative minimum distance of the next code;
+- positive slack: `0 < η < δ_min`;
+- radius: `θ ≤ 1 - (1 - δ_min + η) ^ (1 / (2 ^ s i + 1))`.
+
+A useful instance also needs a far word, an input at relative distance at least `δ` from the
+initial code, and a total below one. Every word agrees with a codeword on at least
+`min (2 ^ (∑ j, s j) * d) (2 ^ n)` positions. Far words therefore exist only when `δ` is at most
+one minus that number divided by `2 ^ n`. For example, take two binary folds on eight points,
+`d = 1`, `θ = 1 / 8`, `δ = 1 / 2`, `l = 8`, a field of size `65537` and slack `η = 1 / 4` at each
+fold. The next codes have relative minimum distances `3 / 4` and `1`. The bound of
+`linear_mcaError_powers_le` then gives a total below `0.347`. The reviewer of the soundness PR
+computed this number outside Lean, and no Lean theorem certifies it.
 
 **Later work (intended, not existing).** Knowledge soundness needs an extractor that decodes the
 input word. Batched FRI adds one batching round in front of the chain: the verifier sends a
