@@ -18,6 +18,10 @@ A query to the final oracle of the chain makes one query to `f`, at `(3, 5)`. Ov
 `(oracleSummand F 1).recordChallenges`, the final statement lists the challenges `[3, 5]`. Over a
 summand whose statement is the public polynomial `f`, the final statement is the constant `2`.
 
+A mixed summand reads both inputs: its statement is a public scale `s`, its oracle holds `f`, and
+its polynomial is `s · f`. With `s = 2` the claim `2 · 1 = 2` holds, and the final claim is
+`2 · f(3, 5) = 4`. The same target `2` fails with the scale `1` or with the zero oracle polynomial.
+
 A second group of checks uses the domain `[0, 0]`, which lists the point `0` twice. The constant
 `1` then sums to `2`, and the honest round accepts `2` and rejects `1`. A cheating prover with the
 false claim `2` about the zero polynomial sends `X + 1`, which passes the round's check. The chain
@@ -195,6 +199,79 @@ def pubChallenges :
         (1, f) () ())).2.2 with
   | some ((claim, last), ()) => claim == 2 && last.val.eval Fin.elim0 == 2
   | none => false
+
+/-! ### A summand that reads the statement and the oracle -/
+
+/-- The move to Mathlib polynomials sends `C s * p` to `C s * p`. -/
+theorem fromCMvPolynomial_C_mul {k : ℕ} (s : F) (p : CMvPolynomial k F) :
+    CPoly.fromCMvPolynomial (CMvPolynomial.C s * p) =
+      MvPolynomial.C s * CPoly.fromCMvPolynomial p := by
+  have h : CPoly.fromCMvPolynomial (CMvPolynomial.C s * p) =
+      CPoly.fromCMvPolynomial (CMvPolynomial.C s) * CPoly.fromCMvPolynomial p :=
+    _root_.map_mul CPoly.polyRingEquiv _ _
+  rw [h, CMvPolynomial.fromCMvPolynomial_C]
+
+/-- The polynomial `p` multiplied by the scalar `s`. Multiplying by a constant does not raise the
+degree in any variable, which `MvPolynomial.degreeOf_C_mul_le` shows after the move to Mathlib
+polynomials. -/
+def scale {k : ℕ} (s : F) (p : Input F 1 k) : Input F 1 k :=
+  ⟨CMvPolynomial.C s * p.val, fun j => by
+    rw [congrFun (degreeOf_equiv (S := F) (p := CMvPolynomial.C s * p.val)) j,
+      fromCMvPolynomial_C_mul]
+    exact (MvPolynomial.degreeOf_C_mul_le _ j _).trans
+      ((congrFun (degreeOf_equiv (S := F) (p := p.val)) j).symm.trans_le (p.property j))⟩
+
+/-- Sum-check over `s · f`, where the statement is the public scale `s` and the oracle holds the
+polynomial `f`. The verifier reads `s` in the clear and only queries `f`. Fixing the first
+variable keeps `s` and fixes the first variable of `f` (`fixFirstVar`). The honest round
+polynomial depends on both inputs. -/
+abbrev mixedSummand : Summand F 1 where
+  Stmt _ := F
+  Oracle := input F 1
+  poly := scale
+  fixStmt _ := id
+  fixOracle := fixFirstVar
+  poly_fix r s p := by
+    change CMvPolynomial.C s * CMvPolynomial.partialEvalFirst r p.val =
+      CMvPolynomial.partialEvalFirst r (CMvPolynomial.C s * p.val)
+    apply fromCMvPolynomial_injective
+    simp only [CMvPolynomial.partialEvalFirst, CMvPolynomial.fromCMvPolynomial_bind₁,
+      fromCMvPolynomial_C_mul, MvPolynomial.eval₂_mul, MvPolynomial.eval₂_C]
+
+/-- The challenge handler of the two-round chain over `mixedSummand`, which answers `3` and then
+`5`. -/
+def mixedChallenges :
+    QueryImpl (challengeSpec oracleRoles (mixedSummand.chain D 2).chain.protocol) Id where
+  toFun := combineDraw oracleRoles (roundProtocol F 1) _ (roundChallenge 3) fun _ =>
+    combineDraw oracleRoles (roundProtocol F 1) _ (roundChallenge 5) fun _ c => nomatch c.val
+
+/-- Run the honest provers of the two-round chain over `mixedSummand` against its verifier on the
+claim with target `t`, scale `s` and oracle polynomial `p`, with challenges `3` and `5`. -/
+def runMixed (t s : F) (p : Input F 1 2) :=
+  simulateQ (coins + mixedChallenges)
+    (((mixedSummand.provers D 2).reduction (mixedSummand.chain D 2).compatibility).runOutcome
+      (t, s) p ())
+
+-- The sum of `2 · f` over `{0, 1}²` is `2 · 1 = 2`, and the chain accepts. The final claim is
+-- `2 · f(3, 5) = 2 · 2 = 4`: the scale stays `2`, and the final oracle holds `f(3, 5) = 2`.
+-- The values of `f` come from `1 + 2x₀ + 3x₁ + x₀x₁` by hand: `f(0, 0) + f(1, 0) + f(0, 1) +
+-- f(1, 1) = 1 + 3 + 4 + 7 = 15 = 1` and `f(3, 5) = 1 + 6 + 15 + 15 = 37 = 2` in `ZMod 7`.
+/-- info: true -/
+#guard_msgs in
+#eval
+  match (runMixed 2 2 f).2.2 with
+  | some ((claim, c), last) => claim == 4 && c == 2 && last.val.eval Fin.elim0 == 2
+  | none => false
+
+-- With the scale `1`, the sum is `1 · 1 = 1`, and the chain rejects the target `2`.
+/-- info: true -/
+#guard_msgs in
+#eval (runMixed 2 1 f).2.2.isNone
+
+-- With the zero oracle polynomial, the sum is `0`, and the chain rejects the target `2`.
+/-- info: true -/
+#guard_msgs in
+#eval (runMixed 2 2 ⟨0, by decide +kernel⟩).2.2.isNone
 
 /-! ### Repeated domain points -/
 

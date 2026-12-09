@@ -45,6 +45,16 @@ sum-check protocol formalization under `ProofSystem/Sumcheck`.
   interactive-proof object.
 - The repo uses modern Lean abstractions for oracle statements and round composition rather than the
   original paper's presentation.
+- **Indexed domain.** The relative Sum-check (`ArkLib/ProofSystem/Sumcheck/Relative/`) sums over
+  an indexed domain `D : Fin d → R`, not over a set: `sumcheckLang` and `Summand.language` sum over
+  `x : Fin k → Fin d`. A point that `D` lists twice is counted twice, and the round check
+  `∑ i, g(D i) = t` counts it twice as well. The paper sums over a set of distinct points.
+- **Terminal claim.** The relative Sum-check chain is a reduction. It outputs its final claim, a
+  target about the summand with every variable fixed to the challenges, and does not check it. In
+  the paper the verifier ends by evaluating the polynomial at the random point and comparing the
+  value with the last claim. A client of the chain must check the final claim or reduce it
+  further. The soundness error `k * deg / |R|` of `Summand.chain_soundness` bounds the probability
+  that the verifier accepts a false input claim and outputs a true final claim.
 
 ## Open Formalization Gaps
 

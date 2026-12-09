@@ -123,7 +123,8 @@ theorem chain_completeness (k : ℕ)
       (.ofStateless challenges) {q | q.1 ∈ S.language D k} {q | q.1 ∈ S.language D 0} 0 := by
   have hcomplete : (S.provers D k).Complete :=
     StageChain.Provers.iterateDown_complete _ _ (fun k _ hPs => by
-      exact StageChain.Provers.complete_cons _ _ _ _ (S.round_completeness D k) fun _ => hPs)
+      exact StageChain.Provers.complete_cons _ _ _ _
+        (fun challenges => S.round_completeness D k (.ofStateless challenges)) fun _ => hPs)
       (by exact trivial) k
   have herror : (S.provers D k).error ≤ k • 0 + 0 :=
     StageChain.Provers.iterateDown_error_le _ _ (fun _ _ => by

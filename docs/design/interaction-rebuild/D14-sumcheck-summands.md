@@ -104,13 +104,28 @@ def round (k : ℕ) :
 ```
 
 With `F = S.poly x o`, the prover sends the polynomial `g(X) = ∑_{y} F(X, D ∘ y)` in the clear.
-The verifier checks `∑ i, g(D i) = t`, draws `r`, and outputs the claim `(g(r), S.fixStmt r x)`
-about the oracles `S.fixOracle r` over the input oracles. It evaluates `g` itself and queries no
-oracle. `eval_round` states the checks and the output of the script on each transcript and holds
-by `rfl`. The output oracles depend only on the challenge (`outputMap_round`). The explicit map
-`roundOutputMap` sends the view `⟨g, r, ⟨⟩⟩` to `(S.fixOracle r).comp (OracleMap.fst _ _)`, an
-oracle map from the path bundle `(S.Oracle (k + 1)).sum OracleBundle.empty`: a public message adds
-no oracles to the path.
+The verifier draws `r`, accepts when `∑ i, g(D i) = t`, and outputs the claim
+`(g(r), S.fixStmt r x)` about the oracles `S.fixOracle r` over the input oracles. It evaluates `g`
+itself and queries no oracle. `eval_round` states the checks and the output of the script on each
+transcript and holds by `rfl`.
+
+**When the check runs.** The script places the check before the challenge line. This placement
+means that the check reads only data fixed before `r` is drawn: the claim and `g`. It does not
+mean that the verifier stops before the challenge. The projected verifier
+`Choreo.oracleVerifier (S.round D k)` runs the whole interaction, including the draw of `r`, and
+then evaluates its checks on the completed transcript (`OracleVerifier.run_eq`). The honest joint
+run `Choreo.jointRun` also continues after a failed check and only records the failure in its
+verdict. In a chain, a prover whose first check fails therefore still receives every later
+challenge and can send every later message. The verifier rejects the run. Soundness uses only
+that `g` is fixed before `r` is drawn: the bound `deg / |R|` is over the uniform `r` for a fixed,
+degree-bounded `g`. A protocol that must withhold the challenge after a failed check needs a
+different runner and its own security transfer.
+
+The output oracle map depends only on the challenge: it reads neither the claim nor `g`
+(`outputMap_round`). The output oracle data `(S.fixOracle r).f o` also depends on the input oracle
+data `o`. The explicit map `roundOutputMap` sends the view `⟨g, r, ⟨⟩⟩` to
+`(S.fixOracle r).comp (OracleMap.fst _ _)`, an oracle map from the path bundle
+`(S.Oracle (k + 1)).sum OracleBundle.empty`: a public message adds no oracles to the path.
 
 **Round messages in the clear.** The round sends `g` as a public message and not as an oracle
 message, for four reasons:
@@ -120,9 +135,11 @@ message, for four reasons:
   `g(r)` in the next claim. The argument is the same whether the verifier reads `g` or queries it.
 - The message type `Message R deg` (`Sumcheck.Impl.Representation.Message`) is a subtype that
   carries the degree bound, and a prover therefore cannot send a polynomial of higher degree. A
-  protocol that serializes the message, for example as a list of coefficients, must check the
-  length of the list when it reads the message back. That check belongs to the serialization,
-  not to this round.
+  protocol that serializes the message must have its decoder enforce the bound: the decoder
+  rejects every encoding of a polynomial of degree above `deg`. For a list of coefficients, one
+  way is to check that the list has at most `deg + 1` entries, after the decoder has removed
+  trailing zero coefficients if the encoding allows them. That check belongs to the
+  serialization, not to this round.
 - A compiler that replaces oracles by commitments has no round-message oracles to commit to
   (section 3).
 
@@ -137,7 +154,8 @@ The theorems hold for every summand `S`, with no hypothesis on it:
 
 | Theorem | Statement |
 |---|---|
-| `round_completeness`, `chain_completeness` | perfect completeness for every stateless challenge implementation |
+| `round_completeness` | perfect completeness for every challenge oracle, stateful or stateless |
+| `chain_completeness` | perfect completeness for every stateless challenge implementation |
 | `round_rbrSoundness` | round-by-round soundness with error `deg / \|R\|` |
 | `chain_rbrSoundness`, `rbrStages_error_le` | round-by-round soundness with error at most `deg / \|R\|` at every challenge |
 | `chain_soundness` | soundness with error `k * deg / \|R\|` |
@@ -383,7 +401,12 @@ witnesses: `CodeSummand` (section 4) or a compiled argument (section 3).
    makes the sum zero with probability at most `k / |R|`, for a finite integral domain `R`. On
    another domain the Boolean weight fails: with one variable, `R = 𝔽₃` and `D = [0, 1, 2]`, the
    sum of `τ y + (1 − τ)(1 − y)` over `D` is `0` for every `τ`. There the weight is a product of
-   the Lagrange basis polynomials of `D`, with degree `|D| − 1` in each variable.
+   the Lagrange basis polynomials of `D`, with degree `d − 1` in each variable. This construction
+   needs the points `D 0, …, D (d − 1)` to be distinct when `R` is a field, and more generally
+   their pairwise differences to be units of `R`. The code allows `D : Fin d → R` to list a point
+   twice. Two equal points have no Lagrange basis polynomials that are `1` at one index and `0` at
+   the other. A weighted summand over such a `D` therefore needs another weight or a deduplicated
+   domain.
 2. **Spartan's first Sum-check.** Here `G = Az · Bz − Cz`. The oracles of `G` are the tables that
    `Spartan.FirstSumcheck` keeps: the three matrix tables and the witness table
    (`Spartan.OracleStatement`). `Az`, `Bz` and `Cz` are not oracles. `G.poly` computes them by
@@ -418,14 +441,68 @@ witnesses: `CodeSummand` (section 4) or a compiled argument (section 3).
    witness table, and multiplies the result by the accumulated scalar. It makes `2^{ℓ_n}` queries
    to each matrix table. Spartan instead has the prover send `Az(r)`, `Bz(r)` and `Cz(r)`, and
    checks them with its second Sum-check.
-4. **The product summand.** GKR and HyperPlonk multiply summands, and so does the `m · t` summand
+4. **Spartan's handoff and second Sum-check.** This item sketches how the first chain hands its
+   final claim to Spartan's second Sum-check. Like the rest of this section it is intended work,
+   not existing code. The legacy files it cites (`ArkLib/ProofSystem/Spartan/`) fix the
+   mathematics. Write `ℓ_m` and `ℓ_n` for the numbers of row and column variables, `M_A`, `M_B`
+   and `M_C` for the multilinear extensions of the matrices, `Z` for the multilinear extension of
+   the assignment built from the public input `x` and the witness, and `ρ_A`, `ρ_B`, `ρ_C` for the
+   batching coefficients. The domain is `D = ![0, 1]`.
+
+   - **The first chain's final claim.** The first chain runs the `eq`-weighted summand of item 1
+     with `G` of item 2 and degree `3` over the `ℓ_m` row variables, from the claim with target
+     `0`, scalar `c = 1` and point `τ`. Its final claim has a target `t`, the public input, and
+     the scalar `c = eq(τ, r_x)`, where `r_x` lists the row challenges in draw order. Its oracles
+     are the row-restricted matrix tables, which answer a column query `y` with the query
+     `(r_x, y)` to the original tables, and the original witness table. The point `r_x` itself is
+     needed only by a stage that queries the original matrix tables. `recordChallenges` adds it
+     to the statement.
+   - **The evaluation step.** The prover sends the three row values `v_A`, `v_B`, `v_C` in the
+     clear, and the verifier checks `eq(τ, r_x) · (v_A v_B − v_C) = t`
+     (`Spartan.Evaluation.check`). The check keeps the factor `eq(τ, r_x)` also when it is zero.
+     The output claim states that each `v_i` is the value of the `i`-th row product at `r_x`
+     (`Spartan.Evaluation.outputRelation`). The check alone does not establish this claim, and
+     the step draws no challenge. If the input claim is false and the check passes, some `v_i` is
+     wrong, which makes the output claim false.
+   - **Batching.** After the prover has sent the three values, the verifier draws `ρ_A`, `ρ_B`,
+     `ρ_C` independently and uniformly, and the new target is `∑ᵢ ρᵢ vᵢ`
+     (`Spartan.Batching.batch`). If some `v_i` is wrong, the vector of errors is nonzero, and over
+     a finite field the new claim is true with probability exactly `1 / |R|`
+     (`Spartan.Batching.batch_rbrKnowledgeSoundness`). This loss is separate from the Sum-check
+     errors.
+   - **The second summand.** Over the `ℓ_n` column variables, the second chain proves
+     `∑_{y} (∑ᵢ ρᵢ M_i(r_x, y)) · Z(y) = ∑ᵢ ρᵢ vᵢ` (`Spartan.Algebra.secondVirtual`,
+     `Spartan.Batching.outputRelation`). For the true row values the left side equals the right
+     side (`Spartan.Batching.cubeSum_eq_batchedClaim`). The summand is a product of two multilinear
+     polynomials and has degree `2` in each variable. One workable choice keeps the row-restricted
+     matrix tables and the original witness table as oracles throughout the chain. The statement
+     holds the public input, the coefficients `ρ` and the prefix of column challenges drawn so
+     far, from which `poly` computes `Z` with its first variables fixed. `fixStmt r` appends `r`
+     to the prefix. `fixOracle r` answers a matrix query at the remaining column point `y` with
+     the query `Fin.cons r y` and forwards witness queries unchanged. The present `Summand`
+     structure expresses this choice without a new field.
+   - **The terminal check.** The final claim of the second chain has a target `e` and the column
+     point `r_y`. The verifier queries each restricted matrix table once, which queries the
+     original table at `(r_x, r_y)`, and queries the witness table once at the first coordinates
+     of `r_y` (`Spartan.Realization.witnessPoint`). It computes
+     `(∑ᵢ ρᵢ M_i(r_x, r_y)) · Z(r_y)` from these four answers, `ρ`, `r_y` and the public input,
+     and compares the result with `e` (`Spartan.Terminal.queryValue`,
+     `Spartan.Realization.terminalValue`).
+     This is a `Summand.FinalEval` program for the second summand (item 3).
+
+   The two chains add `3 ℓ_m / |R|` and `2 ℓ_n / |R|`. With the zero-check's `ℓ_m / |R|` and
+   batching's `1 / |R|`, the total is the legacy ledger `(4 ℓ_m + 2 ℓ_n + 1) / |R|`
+   (`Spartan.totalError`, `Spartan.error_ledger`). Open: the degree bounds and `poly_fix` of the
+   two Spartan summands need proofs in a Spartan port, and the degree bounds need the CompPoly
+   lemmas of item 1. The composition of the five stages into one reduction is also open.
+5. **The product summand.** GKR and HyperPlonk multiply summands, and so does the `m · t` summand
    of `Structured.lean`, whose committed factor `t` also needs section 4. The product of summands
    `S₁` and `S₂` with degrees `deg₁` and `deg₂` has degree `deg₁ + deg₂` and the statement
    `S₁.Stmt k × S₂.Stmt k`. If the factors have independent oracles, the product uses the bundle
    `(S₁.Oracle k).sum (S₂.Oracle k)` and fixes it with `OracleMap.par`. If they share oracles, as
    the wiring and layer polynomials of GKR do, the product uses one bundle and fixes that agree on
    it. The product needs the same two CompPoly lemmas as item 1.
-5. **Out of scope.** Hachi's Sum-check (`ArkLib/Commitments/Functional/Hachi/Sumcheck/`) proves
+6. **Out of scope.** Hachi's Sum-check (`ArkLib/Commitments/Functional/Hachi/Sumcheck/`) proves
    vector claims with special soundness. LogUp and other lookup arguments sum fractions. Neither
    fits a scalar summand, and neither is planned here.
 
@@ -473,9 +550,11 @@ witnesses: `CodeSummand` (section 4) or a compiled argument (section 3).
 - **Security for every summand.** A new summand proves `poly_fix` and gets completeness,
   round-by-round soundness and soundness from section 2.
 - **Tests.** `ArkLibTest/ProofSystem/Sumcheck/Relative.lean` runs the two-round chain over
-  `oracleSummand`, over its `recordChallenges` and over a public summand whose statement is the
-  polynomial. It checks that the final statement lists the challenges `[3, 5]` in the second case
-  and is the constant `2` in the third.
+  `oracleSummand`, over its `recordChallenges`, over a public summand whose statement is the
+  polynomial, and over a mixed summand `s · f` with a public scale `s` and the oracle `f`. It
+  checks that the final statement lists the challenges `[3, 5]` in the second case and is the
+  constant `2` in the third. In the fourth case it checks the final claim `4`, and that the same
+  target is rejected when either the scale or the oracle polynomial changes.
 - **Commitments stay outside Sum-check.** The functional commitment PRs #1609 and #1612 and a
   later BCS compiler need no change to `Summand`, its round or its chain. The compiled statement
   needs what section 3 lists: the compiled relation with its handle-validity condition and doc
@@ -489,7 +568,7 @@ witnesses: `CodeSummand` (section 4) or a compiled argument (section 3).
    the distance and radius of `Near` at each stage, the list bound, the form of the reflection
    theorem, and whether the language is existential or a promise.
 3. **The CompPoly lemmas** `partialEvalFirst_mul` and `degreeOf_mul_le` (section 6, items 1
-   and 4).
+   and 5).
 4. **The compiled statement.** Once a functional BCS compiler exists, state the compiled
    Sum-check argument over a summand: its relation (doc 04's `ComProblem` with
    `RealizesHandles`, or a relation about coherent answers) and the error that doc 04's security

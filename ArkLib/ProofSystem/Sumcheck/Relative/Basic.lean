@@ -25,14 +25,18 @@ a point that `D` lists twice is counted twice.
 
 In a round on the claim `(t, f)` with `k + 1` variables, the prover sends the univariate
 polynomial `g(X) = ∑ x : Fin k → Fin d, f(X, D ∘ x)` (`roundMessage`) in the clear. The verifier
-checks `∑ i, g(D i) = t`, draws `r : R`, and continues with the claim `(g(r), f(r, ·))` with `k`
-variables. The polynomial `f(r, ·)` is the data of the virtual oracle `fixFirstVar r`, which
-answers a query `x` with one query `Fin.cons r x` to `f`.
+draws `r : R`, accepts when `∑ i, g(D i) = t`, and continues with the claim `(g(r), f(r, ·))` with
+`k` variables. The check reads only the claim and `g`, which are fixed before `r` is drawn. The
+verifier evaluates it on the completed transcript, after the draw. The polynomial `f(r, ·)` is the
+data of the virtual oracle `fixFirstVar r`, which answers a query `x` with one query
+`Fin.cons r x` to `f`.
 
 The round message has type `Message R deg`, a polynomial together with a proof that its degree is
 at most `deg`. A prover therefore cannot send a polynomial of higher degree. A protocol that
-serializes the message as a list of coefficients must check the length of the list when it reads
-the message back.
+serializes the message must have its decoder enforce this bound and reject every encoding of a
+polynomial of degree above `deg`. For a list of coefficients, one way is to check that the list
+has at most `deg + 1` entries, after the decoder has removed trailing zero coefficients if the
+encoding allows them.
 
 ## Main definitions
 

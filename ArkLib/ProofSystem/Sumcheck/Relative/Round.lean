@@ -17,11 +17,19 @@ public import ArkLib.Data.Probability.Instances
 `S.round D k` reduces a claim about the summand `S` with `k + 1` variables left to a claim with
 `k` variables left. On the claim `(t, x)` with oracle data `o`, let `F = S.poly x o`. The prover
 sends the univariate polynomial `g(X) = ∑ y : Fin k → Fin d, F(X, D ∘ y)` in the clear
-(`roundMessage`). The verifier checks `∑ i, g(D i) = t`, draws `r : R`, and outputs the claim
-`(g(r), S.fixStmt r x)` about the virtual oracles `S.fixOracle r`. The verifier evaluates `g`
-itself and makes no oracle queries. The output oracles do not depend on the claim or on `g`
-(`outputMap_round`). The script is written in the `protocol` notation
+(`roundMessage`). The verifier draws `r : R`, accepts when `∑ i, g(D i) = t`, and outputs the
+claim `(g(r), S.fixStmt r x)` about the virtual oracles `S.fixOracle r`. The verifier evaluates
+`g` itself and makes no oracle queries. The script is written in the `protocol` notation
 (`Interactive.Choreo.ProtocolNotation`).
+
+The script places the check before the challenge line. The check therefore reads only data fixed
+before `r` is drawn: the claim and `g`. The check does not stop the run. The verifier
+`Choreo.oracleVerifier (S.round D k)` runs the whole interaction, including the draw of `r`, and
+evaluates the check on the completed transcript. The soundness proof uses only that `g` is fixed
+before `r` is drawn.
+
+The output oracle map depends only on `r`: it reads neither the claim nor `g`. The output oracle
+data `(S.fixOracle r).f o` also depends on the input oracle data `o` (`outputMap_round`).
 
 If the input claim is false and the check passes, the prover's message sums to `t` over `D` and
 the honest message does not. The two messages are then different polynomials of degree at most
@@ -41,7 +49,8 @@ roots `0` and `2`.
 
 ## Main results
 
-* `Sumcheck.Relative.Summand.round_completeness`: one round is perfectly complete.
+* `Sumcheck.Relative.Summand.round_completeness`: one round is perfectly complete for every
+  challenge oracle.
 * `Sumcheck.Relative.Summand.round_rbrSoundness`: one round is round-by-round sound with error
   `deg / |R|`.
 -/
@@ -63,10 +72,14 @@ variable [Nontrivial R]
 
 /-- **One round of relative Sum-check over the summand `S`**, as a `Choreo` script on the claim
 `(t, x)` with `k + 1` variables left and input oracles `o`. The prover sends the honest round
-polynomial `g = roundMessage deg D (S.poly x o)` in the clear. The verifier checks
-`∑ i, g(D i) = t`, draws `r`, and outputs the claim `(g(r), S.fixStmt r x)` about the virtual
-oracles `S.fixOracle r` over `o`. The verifier reads `g` and queries no oracle. The output oracles
-depend only on `r`, not on the claim or on `g` (`outputMap_round`). -/
+polynomial `g = roundMessage deg D (S.poly x o)` in the clear. The verifier draws `r`, accepts when
+`∑ i, g(D i) = t`, and outputs the claim `(g(r), S.fixStmt r x)` about the virtual oracles
+`S.fixOracle r` over `o`. The verifier reads `g` and queries no oracle.
+
+The check line comes before the challenge line, which means the check reads only the claim and
+`g`, both fixed before `r` is drawn. The verifier evaluates the check on the completed transcript,
+after `r` is drawn. The output oracle map depends only on `r`, and the output oracle data
+`(S.fixOracle r).f o` also depends on `o` (`outputMap_round`). -/
 def round (k : ℕ) :
     Choreo.OracleScript (R × S.Stmt (k + 1)) (S.Oracle (k + 1)) (R × S.Stmt k) (S.Oracle k)
       (roundProtocol R deg) :=
@@ -88,21 +101,24 @@ theorem eval_round (k : ℕ) (t : R) (x : S.Stmt (k + 1)) (o : (S.Oracle (k + 1)
         (S.fixOracle r).f o) :=
   rfl
 
-/-- **The output oracles of a round** on the view `⟨g, r, ⟨⟩⟩`: the oracles `S.fixOracle r` over
-the input oracles. Since the round message is public, the oracles along the path are the input
-oracles and the empty bundle, `(S.Oracle (k + 1)).sum OracleBundle.empty`. The output oracles
-read neither the claim nor `g` (`outputMap_round`). -/
+/-- **The output oracle map of a round** on the view `⟨g, r, ⟨⟩⟩`: the virtual oracles
+`S.fixOracle r` over the input oracles. Since the round message is public, the oracles along the
+path are the input oracles and the empty bundle, `(S.Oracle (k + 1)).sum OracleBundle.empty`. The
+map reads neither the claim nor `g`. Its output data `(S.fixOracle r).f o` depends on `r` and on
+the input oracle data `o`. -/
 def roundOutputMap (k : ℕ) :
     (v : ViewTranscript (roundProtocol R deg)) →
       OracleMap (pathBundle (S.Oracle (k + 1)) (roundProtocol R deg) v.path) (S.Oracle k)
   | ⟨_, r, ⟨⟩⟩ => (S.fixOracle r).comp (OracleMap.fst _ _)
 
-/-- The output oracle map of the round's verifier is `roundOutputMap` for every claim. The
-notation writes the output oracles as `((S.fixOracle r).comp (OracleMap.id _)).weaken`, which
-composes `S.fixOracle r` with two identity maps. Each identity map runs the queries through one
-more `simulateQ`, which `simulateQ_ofLift_eq_self` removes. -/
+/-- **The output oracle map of a round does not depend on the claim.** For every claim, the
+round's verifier maps the view `⟨g, r, ⟨⟩⟩` to the oracles `S.fixOracle r` over the input
+oracles, which is `roundOutputMap`. In particular the map reads neither the claim nor `g`. -/
 theorem outputMap_round (k : ℕ) (claim : R × S.Stmt (k + 1)) :
     (Choreo.oracleVerifier (S.round D k)).outputMap claim = S.roundOutputMap k := by
+  -- The notation writes the output oracles as `((S.fixOracle r).comp (OracleMap.id _)).weaken`,
+  -- which composes `S.fixOracle r` with two identity maps. Each identity map runs the queries
+  -- through one more `simulateQ`, and `simulateQ_ofLift_eq_self` removes it (`hid`).
   have hid {A B : OracleBundle} (m : OracleMap A B) : m.comp (OracleMap.id A) = m := by
     obtain ⟨f, impl, law⟩ := m
     simp only [OracleMap.comp, OracleMap.mk.injEq]
@@ -113,16 +129,17 @@ theorem outputMap_round (k : ℕ) (claim : R × S.Stmt (k + 1)) :
     (OracleMap.fst _ _) = (S.fixOracle r).comp (OracleMap.fst _ _)
   rw [hid, hid]
 
-/-- **Perfect completeness of one round**, for every stateless challenge implementation
-(`.ofStateless challenges`): from a true claim with `k + 1` variables left, the honest prover
-makes the verifier accept, and the output claim with `k` variables left is true. The check passes
-by `sum_evaluate_roundMessage`, and the output claim holds by `S.poly_fix` and
+/-- **Perfect completeness of one round**, for every challenge oracle `oracle`, stateful or
+stateless: from a true claim with `k + 1` variables left, the honest prover makes the verifier
+accept, and the output claim with `k` variables left is true. The proof holds for every challenge
+`r` and therefore does not depend on how `oracle` chooses it. The check passes by
+`sum_evaluate_roundMessage`, and the output claim holds by `S.poly_fix` and
 `evaluate_roundMessage_eq_sum_fixFirstVar`. -/
 theorem round_completeness (k : ℕ)
-    (challenges : QueryImpl (challengeSpec oracleRoles (roundProtocol R deg)) ProbComp) :
-    (Choreo.oracleReduction (S.round D k)).completeness (.ofStateless challenges)
+    (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles (roundProtocol R deg))) :
+    (Choreo.oracleReduction (S.round D k)).completeness oracle
       {q | q.1 ∈ S.language D (k + 1)} {q | q.1 ∈ S.language D k} 0 := by
-  refine Choreo.oracleReduction_completeness_of_jointRun _ _ _ ?_ _
+  refine Choreo.oracleReduction_completeness_of_jointRun _ _ _ ?_ oracle
   rintro ⟨⟨t, x⟩, o⟩ ⟨⟩ hrel obs hobs
   have hsum : ∑ i, evaluate R deg (roundMessage deg D (S.poly x o)) (D i) = t :=
     (sum_evaluate_roundMessage deg D (S.poly x o)).trans hrel
