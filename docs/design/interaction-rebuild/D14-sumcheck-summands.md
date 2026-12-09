@@ -6,7 +6,9 @@ chain over a summand, and their security theorems). The prover state and the fra
 (`Summand.relation`, `Summand.frame`) are on the branch `feat/summand-frame`, which builds on the
 chain append of #1736. The `eq`-weighted and product summands of section 6, items 1 and 5
 (`Summand.eqWeighted`, `Summand.mul`), are on the branch `feat/summand-combinators`, which builds on
-`feat/summand-frame` (#1738).
+`feat/summand-frame` (#1738). The zero-check reduction of section 6, item 1
+(`Summand.zeroCheckChain`), is on the branch `feat/zero-check` (#1742), which builds on
+`feat/summand-combinators`.
 **Scope:** Replaces `ArkLib/ProofSystem/Sumcheck/Relative.lean` (#1719, [D13](D13-choreo.md)
 section 6) with the folder `ArkLib/ProofSystem/Sumcheck/Relative/`:
 
@@ -16,14 +18,17 @@ section 6) with the folder `ArkLib/ProofSystem/Sumcheck/Relative/`:
   `frame`, the completeness relations with a prover state, the product `mul` and the
   `eq`-weighted summand `eqWeighted`;
 - `Round.lean`: `Summand.round` and its completeness and round-by-round soundness;
-- `Chain.lean`: `Summand.chain` and its completeness, round-by-round soundness and soundness.
+- `Chain.lean`: `Summand.chain` and its completeness, round-by-round soundness and soundness;
+- `ZeroCheck.lean`: the zero-check reduction `Summand.zeroCheckChain`, a challenge round in front
+  of Sum-check over `eqWeighted`, and its completeness, round-by-round soundness and soundness.
 
 The record also fixes what Sum-check leaves to functional commitments and to the compiler, and
 how code-presented summands (BaseFold, FRI-Binius, WHIR, Blaze) and knowledge soundness extend
 the design. Sections 1 and 2 document existing code and quote it. Sections 3 to 6 describe
 intended work: their Lean blocks are intended, not existing. The exceptions are items 1 and 5 of
-section 6, which document the existing `eq`-weighted and product summands. Section 6 of D13 described the
-layout of #1719; this record supersedes that section and leaves the rest of D13 unchanged.
+section 6, which document the existing `eq`-weighted and product summands and the zero-check
+reduction. Section 6 of D13 described the layout of #1719; this record supersedes that section
+and leaves the rest of D13 unchanged.
 
 ## Context
 
@@ -44,10 +49,10 @@ witness-mode Sum-check (`ArkLib/ProofSystem/Sumcheck/Structured.lean`) for the f
 variant has its own definitions and proofs. This record gives Sum-check one presentation of the
 summand, which covers the first three rows with one round, one chain and one set of security
 theorems. The code instantiates the first row, and it builds the `eq`-weighted and product
-summands of section 6 from CompPoly's lemmas for products. The second and third rows still need
-their concrete summands. The second row, zero-checks and Spartan, also needs the zero-check
-reduction that draws `τ` before Sum-check starts. The record also names the extension that the
-fourth row needs (section 4).
+summands of section 6 from CompPoly's lemmas for products. For the second row it also builds the
+zero-check reduction, which draws `τ` before Sum-check starts (section 6, item 1). The second and
+third rows still need their concrete summands, such as Spartan's. The record also names the
+extension that the fourth row needs (section 4).
 
 ## Decision
 
@@ -564,15 +569,46 @@ intended work.
    `CMvPolynomial.eqPolynomial` and its correspondence instead. The tests
    (`ArkLibTest/ProofSystem/Sumcheck/Relative/Combinators.lean`) run the chain over
    `(oracleSummand F 1).eqWeighted` with `D = ![0, 1]`.
-   The rest of this item is intended, not existing. The random choice of `τ` stays in the
-   preceding zero-check reduction. That reduction needs a grid whose entries are exactly `0` and
-   `1`, in either order, such as the Boolean domain `D = ![0, 1]`: it turns the claim that `G` vanishes on `{0, 1}^k` into the
-   Sum-check claim `∑_{y} eq(τ, y) · G(y) = 0` with `c = 1`. The sum is the multilinear extension
-   of `G` on the cube, evaluated at `τ`. If `G` is nonzero somewhere on the cube, a uniform `τ`
-   makes the sum zero with probability at most `k / |R|`, for a finite integral domain `R`. On
-   another domain the Boolean weight fails: with one variable, `R = 𝔽₃` and `D = [0, 1, 2]`, the
-   sum of `τ y + (1 − τ)(1 − y)` over `D` is `0` for every `τ`. There the weight is a product of
-   the Lagrange basis polynomials of `D`, with degree `d − 1` in each variable. This construction
+   The weighted summand does not draw `τ`. The zero-check reduction (`ZeroCheck.lean`) draws it
+   before Sum-check starts. The reduction proves that `G` vanishes on the cube `{0, 1}^k`: its
+   input language `Summand.zeroCheckLanguage` holds the claims `(g, o)` such that `G.poly g o` is
+   zero at `![0, 1] ∘ y` for every `y : Fin k → Fin 2`. In its one round,
+   `Summand.zeroCheckRound`, the verifier sends a uniform `τ : Fin k → R` (`zeroCheckDraw`), and
+   the round outputs the claim `((0, (g, 1, τ)), o)` about `G.eqWeighted`, which states
+   `∑_{y} eq(τ, y) · G(y) = 0`. The oracles pass through unchanged, the round makes no query and
+   the prover sends nothing. `Summand.zeroCheckChain` puts the round in front of
+   `G.eqWeighted.chain ![0, 1] k` with `StageChain.Composed.cons`, as batched FRI puts its
+   batching round in front of FRI. Its output language is the chain's final language
+   `G.eqWeighted.language ![0, 1] 0`.
+
+   - **Completeness.** When `G` vanishes on the cube, every term of the sum is zero, and the
+     target `0` is correct for every `τ` (`zeroCheckRound_completeness`).
+     `zeroCheckProvers_complete` and `zeroCheckChain_completeness` compose the round with the
+     chain's `provers_complete` through `IsFixInvariant.eqWeighted`, for every invariant of `G`
+     that fixing a variable keeps.
+   - **Soundness.** The sum is the multilinear extension `MvPolynomial.MLE` of the values of `G`
+     on the cube, evaluated at `τ` (`MLE_eval`). If `G` is nonzero somewhere on the cube, the
+     extension is a nonzero polynomial (`MLE_eq_zero_iff`) with degree at most `1` in each
+     variable (`MLE_degreeOf`). For a finite integral domain `R`, the Schwartz–Zippel bound
+     `Probability.prob_polynomial_identity_le` then makes the sum zero with probability at most
+     `k / |R|` (`prob_mem_eqWeighted_language_le`). This is the error of
+     `zeroCheckRound_rbrSoundness`. `zeroCheckRbrStages` puts this certificate in front of the
+     chain's `rbrStages`, which gives `zeroCheckChain_rbrSoundness`. Along each path the errors
+     sum to `k / |R|` plus at most `k` errors of the chain, each at most `(degG + 1) / |R|`
+     (`sum_challengeNodesOn_combineDraw` in
+     `ArkLib/Interactive/Security/Composition/RoundByRoundSoundness.lean`).
+     `zeroCheckChain_soundness` therefore has the error `k / |R| + k · (degG + 1) / |R|`.
+
+   The tests (`ArkLibTest/ProofSystem/Sumcheck/Relative/ZeroCheck.lean`) run the reduction over
+   `oracleSummand F 2` on `ZMod 17`. They accept `x₀ (1 − x₀) + x₁ (x₁ − 1)`, which vanishes on
+   the cube, reject `x₀ x₁` for a point `τ` that is not a root, and accept `x₀ x₁` at a root,
+   where the bad event occurs.
+
+   The rest of this item is intended, not existing. The zero-check reduction needs a grid whose
+   entries are exactly `0` and `1`, and the code uses `D = ![0, 1]`. On another domain the
+   Boolean weight fails: with one variable, `R = 𝔽₃` and `D = [0, 1, 2]`, the sum of
+   `τ y + (1 − τ)(1 − y)` over `D` is `0` for every `τ`. There the weight is a product of the
+   Lagrange basis polynomials of `D`, with degree `d − 1` in each variable. This construction
    needs the points `D 0, …, D (d − 1)` to be distinct when `R` is a field, and more generally
    their pairwise differences to be units of `R`. The code allows `D : Fin d → R` to list a point
    twice. Two equal points have no Lagrange basis polynomials that are `1` at one index and `0` at
@@ -760,8 +796,8 @@ intended work.
 2. **The interface of `CodeSummand`** (section 4), to be fixed against Binary BaseFold or WHIR:
    the distance and radius of `Near` at each stage, the list bound, the form of the reflection
    theorem, and whether the language is existential or a promise.
-3. **The concrete Spartan summands and handoff proofs** (section 6, items 2 and 4), and the
-   zero-check reduction of item 1. The first Sum-check is `Summand.eqWeighted` of Spartan's `G`.
+3. **The concrete Spartan summands and handoff proofs** (section 6, items 2 and 4). The first
+   Sum-check is `Summand.eqWeighted` of Spartan's `G`, after the zero-check reduction of item 1.
 4. **The compiled statement.** Once a functional BCS compiler exists, state the compiled
    Sum-check argument over a summand: its relation (doc 04's `ComProblem` with
    `RealizesHandles`, or a relation about coherent answers) and the error that doc 04's security
