@@ -21,7 +21,8 @@ Each script below is written in the `protocol` notation and checked in up to thr
 1. One round of oracle Sum-check, against `Choreo.BasicTests.sumcheckRoundScript`.
 2. The same round with the sum over an evaluation domain `D : Fin d → R`, which exercises the
    query line over `i < d` and `VerifierComp.eval_ofFn`.
-3. The FRI fold, against `Security.RoundByRoundKnowledgeTreeTests.friFoldChoreo`.
+3. The FRI fold, against `Security.RoundByRoundKnowledgeTreeTests.friFoldChoreo`, also written by
+   a macro.
 4. The plain fold with a witness, against `Security.RoundByRoundKnowledgeTreeTests.plainFoldChoreo`,
    including a run of the honest prover whose private witness differs from the public values.
 5. A check without a name, which the notation names by its source text.
@@ -32,7 +33,7 @@ Each script below is written in the `protocol` notation and checked in up to thr
    failed check.
 8. Scripts that must not elaborate: a verifier line that reads an oracle's contents or the witness,
    reused names of oracles and of the witness, a query answer after the last move in the `witness`
-   clause, and malformed scripts.
+   clause, and malformed scripts. The name checks also apply to scripts that a macro writes.
 -/
 
 open Interactive Interactive.Choreo Interaction OracleComp
@@ -175,6 +176,27 @@ theorem eval_friFoldPP (f₀ f₁ g : F → F) (α z : F) :
   rfl
 
 end FriFold
+
+/-- The FRI fold over `ℚ`, written by a macro. Inside a quotation, Lean adds the quotation's macro
+scopes to every name, and the dotted names `f.fst` and `f.snd` must still read the input oracles. -/
+local macro "quotedFriFold" : term => `(
+  protocol
+    input (), oracles f
+    verifier sends challenge α : ℚ
+    prover sends oracle g : ℚ → ℚ := fun y => f.fst y + α * f.snd y
+    verifier sends challenge z : ℚ
+    verifier queries f₀z : ℚ := f (Sum.inl z)
+    verifier queries f₁z : ℚ := f (Sum.inr z)
+    verifier queries gz : ℚ := g z
+    verifier checks "fold_consistent" : gz = f₀z + α * f₁z
+    output (α, z), oracles g)
+
+/-- The macro writes the same script as `friFoldInferredPP`. -/
+example :
+    (quotedFriFold :
+      OracleScript Unit (friInSlot ℚ).bundle (ℚ × ℚ) (friOutSlot ℚ).bundle (friFoldProto ℚ)) =
+      friFoldInferredPP ℚ :=
+  rfl
 
 /-! ### 4. The plain fold, with a witness -/
 
@@ -533,6 +555,42 @@ def finalAnswerInWitness :
     input a, oracles f, witness w
     verifier queries a : ℕ := f (4 : ℕ)
     output a, oracles f, witness a + w
+
+/-- A script written by a macro, whose input variable and witness are both `w`. Both names carry
+the quotation's macro scopes. -/
+local macro "quotedWitnessReusesInput" : term => `(
+  protocol
+    input w, witness w
+    prover sends a : ℕ := w + 1
+    output w + a, witness w + 2)
+
+-- The macro's script is rejected as `witnessReusesInput` is.
+/--
+error: `w` already names a value of this script. An oracle or the witness needs a name of its
+own, because prover expressions and verifier lines read it differently.
+-/
+#guard_msgs (error, drop warning) in
+def quotedSplit : PlainScript ℕ ℕ oneMessageProto ℕ ℕ :=
+  quotedWitnessReusesInput
+
+/-- A script written by a macro, whose `witness` clause uses `a.succ`, a dotted name headed by the
+answer `a` of the query after the last move. -/
+local macro "quotedFinalAnswer" : term => `(
+  protocol
+    input a, oracles f, witness w
+    verifier queries a : ℕ := f (4 : ℕ)
+    output a, oracles f, witness a.succ + w)
+
+-- The macro's script is rejected as `finalAnswerInWitness` is. Without the check, `a.succ` would
+-- read the input `a`.
+/--
+error: `a` is the answer of a query after the last move. The output statement can use it, but the
+`oracles` and `witness` clauses cannot.
+-/
+#guard_msgs (error, drop warning) in
+def quotedFinalAnswerInWitness :
+    OracleScript ℕ natSlot.bundle ℕ natSlot.bundle OracleProtocol.done ℕ ℕ :=
+  quotedFinalAnswer
 
 end Rejected
 

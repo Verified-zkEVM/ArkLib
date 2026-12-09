@@ -62,15 +62,18 @@ Optional parts:
   `i < n` may give the type of each answer, `verifier queries a i : T := h q for i < n`, where `T`
   may depend on `i`; the answers then have type `(i : Fin n) → T`.
 * A check without a name is named by its source text.
-* Without `oracles`, the input oracles are not named, and the output oracles are the empty bundle
-  (`OracleMap.toEmpty`). Without `witness`, the prover's state passes through unchanged and is not
-  named.
+* Without `oracles` on the `input` line, the input oracles are not named. Without `oracles` on the
+  `output` line, the output oracles are the empty bundle (`OracleMap.toEmpty`).
+* Without `witness` on the `input` line, the prover's private state is not named, and prover
+  expressions cannot use it. Without `witness` on the `output` line, the prover's private state at
+  the end is its state at the start.
 
 ## Names
 
 The lines introduce names: the variables of the input pattern, the input oracles, the witness,
-and the names of messages, oracles, challenges and query answers. The names of oracles and of the
-witness mean different things to the two parties.
+the names of messages, oracles, challenges and query answers, and the index of each query line
+over `i < n`, which is bound in that line only. The names of oracles and of the witness mean
+different things to the two parties.
 
 * In a prover expression (the `:= e` of a `prover sends` line and the `witness e'` of the `output`
   line), an oracle name stands for the oracle's contents. The prover function reads them from the
@@ -85,20 +88,32 @@ witness mean different things to the two parties.
 A name that rebinds an oracle or the witness would therefore refer to the private value in prover
 expressions and to the public value in verifier lines. The macro rejects it: an oracle or the
 witness needs a name that no other line of the script introduces, and no later line may reuse
-it. Public names (input variables, messages, challenges and query answers) may be reused; the new
-value shadows the old one for both parties, as in ordinary Lean.
+it, not even as the index of a query line. Public names (input variables, messages, challenges and
+query answers) may be reused; the new value shadows the old one for both parties, as in ordinary
+Lean.
 
 The clauses of the `output` line see different names. The output statement `e` is the result of
 the verifier's final computation and sees the answers of the queries after the last move. The
 `oracles M` and `witness e'` clauses lie outside that computation, and the macro rejects them if
 they mention such an answer.
 
+These checks look at the identifiers written in the lines, with their macro scopes, so that they
+also apply to scripts that a macro writes. They are conservative. Every identifier without a dot
+in the input pattern counts as a variable, including constructor names and type names in
+ascriptions. In the `oracles` and `witness` clauses, any identifier with the name of a final query
+answer is rejected, including a local binder and a named argument `(a := e)`. A term that reaches
+a variable without writing its name, such as `‹ℕ›`, a tactic block or a macro that expands to the
+name, sees the variables in scope where Lean elaborates it. For the `oracles` and `witness`
+clauses, these are the variables bound before the last move, which may include an earlier value
+with the name of a final query answer.
+
 ## What Lean checks and what a reader trusts
 
 A theorem about a script is checked against the elaborated `Choreo` term, while a reader reads the
 notation. The reader therefore trusts that the macro translates each line as the list above
-states. Since the macro emits ordinary terms that the kernel checks and adds no axioms, this trust
-concerns what a script means, not whether a proof about it is correct.
+states, including what each line makes public. Since the macro emits ordinary terms that the
+kernel checks and adds no axioms, this trust concerns what a script means, not whether a proof
+about it is correct.
 
 * **The translation.** The macro works line by line on the syntax: each line becomes the
   constructor or the verifier step that the list above gives. It also inserts the helper terms of
@@ -106,18 +121,23 @@ concerns what a script means, not whether a proof about it is correct.
   `inferInstance` for an omitted `using` clause, which Lean resolves by instance search. It names
   a check without a label by the source text of the condition. Lean elaborates the terms written
   in a line, including any `by` blocks, as written.
-* **Information flow.** `Choreo.send` and `Choreo.sendOracle` give the oracle data only to the
-  prover's message function, and the witness is only an argument of the prover's functions. The
-  rest of the script receives the public message or a query handle. A verifier line therefore
-  cannot read an oracle's contents or the witness, whatever the macro emits. A verifier line that
-  names the witness fails to elaborate, unless a variable outside the script has the same name; it
-  then refers to that variable.
-* **The evaluation theorem.** A protocol written in the notation comes with a theorem that states
-  `Choreo.eval` of the script in ordinary Lean: on each transcript, the list of checks with their
-  names and outcomes, the output statement and the output oracles. A dropped check changes that
-  list, and so do two reordered checks unless they have the same name and the same outcome.
-  `Choreo.eval` does not run the prover's message functions and does not see the order or the
-  number of the verifier's queries. Tests that run the honest prover and the verifier cover them.
+* **Information flow.** In the elaborated term, `Choreo.send` and `Choreo.sendOracle` pass the
+  oracle data only to the prover's message function, and the witness is only an argument of the
+  prover's functions. The verifier's part of the script receives the public messages, the
+  challenges, query handles and query answers. A verifier line therefore has no oracle data and no
+  witness to read: it can query an oracle through its handle, but the handle's data map needs the
+  data as an argument. The verifier learns what the protocol makes public, which includes messages
+  computed from the witness and the answers of an interface that may reveal a whole oracle. A
+  verifier line that names the witness fails to elaborate, unless a variable outside the script
+  has the same name; it then refers to that variable.
+* **The evaluation theorem.** A protocol written in the notation should come with a theorem that
+  states `Choreo.eval` of the script in ordinary Lean: on each transcript, the list of checks with
+  their names and outcomes, the output statement and the output oracles. The notation does not
+  generate this theorem; its author states it and proves it, usually by `rfl` or `simp`. A dropped
+  check changes that list, and so do two reordered checks unless they have the same name and the
+  same outcome. `Choreo.eval` does not run the prover's message functions and does not see the
+  order or the number of the verifier's queries. Tests that run the honest prover and the verifier
+  cover them.
 
 The tests in `ArkLibTest/Interactive/Choreo/Notation.lean` prove evaluation theorems, prove that
 scripts in the notation agree with hand-written scripts, and run an oracle script to check its
@@ -136,8 +156,13 @@ honest message, its output witness and the order of its queries.
 * Since the words of a line are non-reserved tokens, `input`, `output` and `verifier` remain
   ordinary identifiers outside the notation.
 * The notation does not yet cover prover randomness, prover-state updates before the `output`
-  line, or named components of a product oracle. A query to a product oracle needs its answer
-  type, as in `verifier queries f₀z : F := f (Sum.inl z)`.
+  line, or named components of a product oracle. A query to a product oracle may need its answer
+  type, as in `verifier queries f₀z : F := f (Sum.inl z)`, where `F` is the answer type of the
+  left component.
+* `oracles M` expands to `OracleMap.weaken M`, which infers the scope that `M` starts from. A map
+  built from oracle names, such as `g` or `M.comp g`, has that scope in its type. A map built
+  without them, such as `OracleMap.id B`, has only a bundle in its type: give it a type of the
+  form `OracleMap c.bundle B` for a scope `c`.
 -/
 
 @[expose] public section
@@ -229,19 +254,31 @@ documentation of `ArkLib.Interactive.Choreo.Notation` for the lines, their expan
 for names. -/
 scoped syntax (name := protocolNotation) "protocol" many1Indent(protocolLine) : term
 
-/-- An occurrence in `s` of the identifier `n`, alone or as the head of a dotted identifier such
-as `n.foo`. The search does not look at binders: an occurrence bound inside `s` counts. -/
+/-- Whether the identifier `v` refers to the variable `n`, alone or as the head of a dotted
+identifier such as `n.foo`. As in Lean's resolution of local names, the two must have the same
+macro scopes, and the name of `n` without its scopes must be a prefix of that of `v`. A quotation
+appends its scopes after the last component: `n.foo` written next to `n` in the same quotation
+becomes `n.foo` with the scopes of `n`. -/
+private meta def refersTo (n v : Name) : Bool :=
+  let nv := extractMacroScopes n
+  let vv := extractMacroScopes v
+  nv.scopes == vv.scopes && nv.ctx == vv.ctx && nv.imported == vv.imported &&
+    nv.name.isPrefixOf vv.name
+
+/-- An identifier in `s` that refers to the variable `n` (see `refersTo`). The search does not look
+at binders: an occurrence bound inside `s` counts, and so does a named argument `(n := e)`. -/
 private meta partial def findIdent (n : Name) (s : Syntax) : Option Syntax :=
   match s with
-  | .ident _ _ v _ => if n.isPrefixOf v then some s else none
+  | .ident _ _ v _ => if refersTo n v then some s else none
   | .node _ _ args => args.findSome? (findIdent n)
   | _ => none
 
-/-- The identifiers without a dot in an input pattern: its variables, and constructor names such
-as `none` if the pattern has them. -/
+/-- The identifiers of an input pattern whose names, without macro scopes, have no dot: the
+variables of the pattern, and also constructor names such as `none` and type names in ascriptions
+if the pattern has them. -/
 private meta partial def patternVars (s : Syntax) : Array Name :=
   match s with
-  | .ident _ _ v _ => if v.isAtomic then #[v] else #[]
+  | .ident _ _ v _ => if v.eraseMacroScopes.isAtomic then #[v] else #[]
   | .node _ _ args => args.foldl (fun acc a => acc ++ patternVars a) #[]
   | _ => #[]
 
@@ -262,11 +299,13 @@ private meta def checkFresh (names : Array (Name × String) × Array Name) (x : 
     (isPrivate : Bool) : MacroM Unit := do
   let n := x.getId
   if let some (_, what) := names.1.find? (·.1 == n) then
-    Macro.throwErrorAt x s!"`{n}` already names {what}. A script cannot reuse the name of an \
-      oracle or of the witness, because prover expressions and verifier lines read it differently."
+    Macro.throwErrorAt x s!"`{n.eraseMacroScopes}` already names {what}. A script cannot reuse the \
+      name of an oracle or of the witness, because prover expressions and verifier lines read it \
+      differently."
   if isPrivate && names.2.contains n then
-    Macro.throwErrorAt x s!"`{n}` already names a value of this script. An oracle or the witness \
-      needs a name of its own, because prover expressions and verifier lines read it differently."
+    Macro.throwErrorAt x s!"`{n.eraseMacroScopes}` already names a value of this script. An oracle \
+      or the witness needs a name of its own, because prover expressions and verifier lines read \
+      it differently."
 
 /-- Record a public name: an input variable, a message, a challenge or a query answer. -/
 private meta def addPublic (names : Array (Name × String) × Array Name) (n : Name) :
@@ -303,7 +342,8 @@ private meta def queryEachParts (names : Array (Name × String) × Array Name) (
   let j : Ident := ⟨s[9]⟩
   let n : Term := ⟨s[11]⟩
   unless i.getId == j.getId do
-    Macro.throwErrorAt j s!"expected the index `{i.getId}` of `{a.getId} {i.getId}`"
+    Macro.throwErrorAt j s!"expected the index `{i.getId.eraseMacroScopes}` of \
+      `{a.getId.eraseMacroScopes} {i.getId.eraseMacroScopes}`"
   checkFresh names i false
   let binder ← match optArg s[4] 1 with
     | some A => `(($a : ($i : Fin $n) → $(⟨A⟩)))
@@ -336,8 +376,9 @@ private meta partial def finalComp (names : Array (Name × String) × Array Name
       for a in finals do
         for clause in [M, w] do
           if let some occ := clause.bind (findIdent a.getId ·.raw) then
-            Macro.throwErrorAt occ s!"`{a.getId}` is the answer of a query after the last move. \
-              The output statement can use it, but the `oracles` and `witness` clauses cannot."
+            Macro.throwErrorAt occ s!"`{a.getId.eraseMacroScopes}` is the answer of a query \
+              after the last move. The output statement can use it, but the `oracles` and \
+              `witness` clauses cannot."
       return (← `(pure $(⟨s[1]⟩)), M, w)
     else if kind == ``queryLine then
       let a : Ident := ⟨s[2]⟩
@@ -420,18 +461,19 @@ private meta partial def expand (oracles : Array Ident) (wit : Ident)
     else Macro.throwErrorAt stx "unexpected line"
 
 /-- Check the order of the lines: an `input` line first, an `output` line last, and neither
-anywhere else. -/
+anywhere else. The error points at the first misplaced line. -/
 private meta def checkOrder (first : Syntax) (rest : List Syntax) : MacroM Unit := do
   unless first.getKind == ``inputLine do
     Macro.throwErrorAt first "a protocol starts with an `input` line"
-  for s in rest do
+  for s in rest.dropLast do
     if s.getKind == ``inputLine then
       Macro.throwErrorAt s "`input` must be the first line"
-  for s in rest.dropLast do
     if s.getKind == ``outputLine then
       Macro.throwErrorAt s "`output` must be the last line"
   match rest.getLast? with
   | some last =>
+    if last.getKind == ``inputLine then
+      Macro.throwErrorAt last "`input` must be the first line"
     unless last.getKind == ``outputLine do
       Macro.throwErrorAt last "a protocol ends with an `output` line"
   | none => Macro.throwErrorAt first "a protocol ends with an `output` line"
