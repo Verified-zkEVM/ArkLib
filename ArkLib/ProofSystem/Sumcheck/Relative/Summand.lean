@@ -49,10 +49,11 @@ security of plain Sum-check: perfect completeness, round-by-round soundness with
 * **Functional presentation.** The summand is a function of the statement and the oracle data.
   Every claim is therefore true or false independently of any prover, and soundness needs no
   hypothesis on `S`. In some protocols the oracles only constrain the summand: in BaseFold,
-  FRI-Binius and WHIR the oracle is a codeword, and the summand is the polynomial whose encoding
-  the codeword is close to. Such a presentation goes through a witness and needs a binding
-  property and a reflection property with an error of its own. It is not covered here; design
-  record D14 (`docs/design/interaction-rebuild/D14-sumcheck-summands.md`) describes it.
+  FRI-Binius and WHIR the oracle is a word, and the summand comes from a polynomial whose encoding
+  is close to the word. Several polynomials can be that close. Such a presentation goes through a
+  witness, and its soundness needs a bound on the number of nearby summands and a reflection
+  property of folding with an error of its own. It is not covered here. Design record D14
+  (`docs/design/interaction-rebuild/D14-sumcheck-summands.md`) describes it.
 * **Virtual oracles.** `S.fixOracle r` is an `OracleMap`: it answers each query by queries to the
   oracles before the fix, and it does not read the statement. The rounds therefore create no new
   input oracles. A query to the oracles of the final claim runs as queries to the oracles of the

@@ -142,11 +142,14 @@ the compiler's job, and its obligations are the compiler's theorem:
   `commit` never outputs, whose verifier accepts exactly the evaluations of the zero polynomial.
   Correctness and both binding bounds still hold. With that handle, a proof that the sum is `0`
   passes, although no commitment randomness realizes the handle and the `ComProblem` statement
-  is false. The compiled statement therefore names its relation and how it guarantees valid
-  handles: `ComProblem` with `RealizesHandles`, an input condition that implies it, or a separate
-  relation about coherent answers. Its error follows from doc 04's backend-specific security
-  transfer, with that transfer's query and fork obligations. In general it is not the sum of the
-  binding errors and `k * deg / |R|`.
+  is false. Writing `RealizesHandles` into the compiled relation makes that statement false, but
+  the verifier still accepts it. The compiled theorem therefore also names what establishes
+  membership: the backend's security transfer connects the accepted answers to decoded data that
+  realizes the actual handles (for example by extraction), or the theorem assumes as an input
+  promise that `commit` produced the handles. A theorem about a relation on coherent answers is a
+  separate theorem with a weaker conclusion. The error follows from doc 04's backend-specific
+  security transfer, with that transfer's query and fork obligations. In general it is not the
+  sum of the binding errors and `k * deg / |R|`.
 - **What Sum-check asks of the compiler.** The input oracles and the round messages need separate
   counts. Since `fixOracle` is virtual, the rounds create no new input oracles and query none.
   Over `oracleSummand`, a final check that follows the chain makes one query to the input oracle,
@@ -227,27 +230,54 @@ structure CodeSummand (R : Type) [CommSemiring R] [DecidableEq R] (deg : ℕ) : 
 ```
 
 A claim `((t, x), o)` holds when some witness `w` satisfies `Near o w` and
-`∑_{y} (poly x w)(D ∘ y) = t`. A claim whose word is near no witness is false, and the final stage
-must reject it: in BaseFold and WHIR, the query phase tests the proximity of the last word.
-[D10](D10-relations-on-data.md)'s promise form `L ∪ ¬A` would instead make such a claim true, and
-would need a proximity test before Sum-check. The first consumer decides which form it uses.
+`∑_{y} (poly x w)(D ∘ y) = t`. A claim whose word is near no witness is false. The final stage must
+reject it, and must also link the final target to a nearby witness, with an error of its own.
+Binary BaseFold's query phase (`BinaryBasefold/QueryPhase/Protocol.lean`) does both: it samples
+positions, checks the folds between oracles sent `ϑ` rounds apart, and compares the last computed
+fold with the prover's `finalConstant`. Proximity to some constant alone would not certify the
+target.
+
+The soundness argument below is for this existential language. [D10](D10-relations-on-data.md)'s
+promise form `L ∪ ¬A` makes a claim whose word is far from the code true. A chain of promise
+languages then needs a further obligation at each round: a promised input folds to a promised
+output, or the probability that it does not is bounded and added to the error. WHIR's forward
+containment `ProximityGap.folding_preserves_block_balls` bears on that obligation. The first
+consumer decides which form it uses.
 
 The round has the same script as in section 2, with the honest message computed from the
-witness. Its round-by-round soundness error is `listSize * deg / |R| + reflectError`. Take a false
+witness. Under the hypotheses of `Summand.round_rbrSoundness` (a finite integral domain `R` and a
+uniform challenge), its round-by-round soundness error is `listSize * deg / |R| + reflectError`.
+The structure itself needs only a commutative semiring, but the bound fails without them: over
+`ZMod 4` with `D = [1]`, the zero summand, the false target `2` and the message `g = 2X`, the
+check passes and the next claim is true for two of the four challenges. Take a false
 claim: for every witness `w` near `o`, the honest round polynomial `h_w` of `poly x w` sums over
 `D` to a value other than `t`. A prover message `g` that passes the check therefore differs from
 every `h_w`. Outside the event of `reflects`, a witness that makes the next claim
 `(g(r), fixStmt r x, fold_r o)` true has the summand `(poly x w)(r, ·)` for some `w` near `o`. By
 `poly_fix`, the sum of that summand is `h_w(r)`. The next claim is therefore true only if
-`g(r) = h_w(r)` for one of at most `listSize` distinct polynomials `h_w`. Each of them agrees with
-`g` at no more than `deg` points, and the union bound gives `listSize * deg / |R|`.
+`g(r) = h_w(r)` for one of the polynomials `h_w`. They are the images under `roundMessage` of at
+most `listSize` summands. Each of them agrees with `g` at no more than `deg` points, and the union
+bound gives `listSize * deg / |R|`.
 
 In the unique-decoding regime, `listSize = 1`: `Near` uses a radius below half the minimum
 distance of stage `k`, and the summand depends on the witness only through the decoded message.
-The error is then `deg / |R| + reflectError`. For WHIR, ArkLib states the reflection in block
-distance as `ProximityGap.folding_reflects_balls` (Lemma 4.21 of WHIR by Arnon, Chiesa, Fenzi and Yogev): except with
-probability `ε_mca δ` over the challenge, the block list of the folded word is the image of the
-block list of the input word under folding. A functional `Summand` is the case
+The error is then `deg / |R| + reflectError`.
+
+For WHIR, ArkLib states the reflection for words, in block distance:
+`ProximityGap.folding_reflects_balls` is Lemma 4.21 of WHIR (Arnon, Chiesa, Fenzi and Yogev).
+Under a mutual correlated agreement hypothesis and for `δ < 1 − rate`, except with probability
+`ε_mca δ` over the challenge, the block list of the folded word is the image of the block list of
+the input word under folding. To obtain `reflects` from it, an instance needs a map from the
+codewords of each stage to summands with two properties. The image of the block list of a word is
+the set of summands of the witnesses near that word. The summand of a folded codeword is the
+restriction of the summand of the codeword before the fold. For the message polynomial, the
+encoding identity `ProximityGap.foldWord_eq_evalOnPoints_powAlgHom` gives the second property.
+The bad event of `reflects` is then contained in the event of `folding_reflects_balls`, and a
+bound on the size of the block list gives `card_summands_le`. Witnesses that carry more than the
+codeword need care: if two witnesses near a word give one folded codeword two summands, equality
+of the word lists says nothing about the second summand.
+
+A functional `Summand` is the case
 `Wit k = (Oracle k).Data`, `Encodes o w ↔ o = w`, `Near o w ↔ o = w`, `listSize = 1` and
 `reflectError = 0`.
 
@@ -258,17 +288,18 @@ This record does not add `CodeSummand` yet, for three reasons:
   differ between WHIR and Binary BaseFold. The interface should be fixed against the first such
   consumer. Doc 04 states that proximity testing establishes closeness, not consistency with an
   exact codeword.
-- In the virtual-fold protocol above, the next word is the computed fold by construction, and a
-  query to the last word costs `2^k` queries to `π`. BaseFold, FRI-Binius and WHIR instead have
-  the prover send each folded word as a new oracle. A malicious prover can then send a word other
-  than the fold. A commitment to the new word does not link it to its predecessor, even if the
-  commitment is perfectly binding. These protocols add a consistency test: Binary BaseFold's query
-  phase samples positions and checks each word against the fold of its predecessor
-  (`OracleFoldingConsistent` in `BinaryBasefold/Relations.lean`), and its error and query cost
-  enter the soundness bound. The protocol with prover-sent words is a different reduction from the
-  virtual-fold protocol, and a compiler does not obtain it by materializing the folds. Doc 04's
-  seal-and-link mode, which requires a malicious link proof at a materialized boundary, describes
-  its compiled form.
+- In the virtual-fold protocol above, the next word is the computed fold by construction. Each
+  binary fold reads two positions of the word before it. A query to the word after `k` folds
+  therefore expands to `2^k` queries to `π`. BaseFold, FRI-Binius and WHIR instead have the prover
+  send folded words as new oracles (Binary BaseFold sends one every `ϑ` rounds). A malicious prover
+  can then send a word other than the fold. A commitment to the new word does not link it to its
+  predecessor, even if the commitment is perfectly binding. These protocols add a consistency test:
+  Binary BaseFold's query phase checks sampled positions of each oracle against the fold of the
+  previous one (`OracleFoldingConsistent` in `BinaryBasefold/Relations.lean`), and its error and
+  query cost enter the soundness bound. The protocol with prover-sent words is a different reduction
+  from the virtual-fold protocol, and a compiler does not obtain it by materializing the folds. Doc
+  04's seal-and-link mode, which requires a malicious link proof at a materialized boundary,
+  describes its compiled form.
 
 ### 5. Knowledge soundness follows from soundness for these relations (intended)
 
@@ -310,8 +341,14 @@ witnesses: `CodeSummand` (section 4) or a compiled argument (section 3).
    `fixStmt r (g, c, τ) = (G.fixStmt r g, c · (τ₀ r + (1 − τ₀)(1 − r)), Fin.tail τ)`. Its
    `poly_fix` needs `partialEvalFirst` to commute with products, and its degree bound needs
    `degreeOf_mul_le`. CompPoly has neither lemma yet (`partialEvalFirst_mul`, `degreeOf_mul_le`).
-   The random choice of `τ` stays in the preceding zero-check reduction, which turns the claim
-   that `G` vanishes on `D^k` into the Sum-check claim `∑_{y} eq(τ, y) · G(y) = 0`.
+   The random choice of `τ` stays in the preceding zero-check reduction. That reduction needs the
+   Boolean domain `D = ![0, 1]`: it turns the claim that `G` vanishes on `{0, 1}^k` into the
+   Sum-check claim `∑_{y} eq(τ, y) · G(y) = 0` with `c = 1`. The sum is the multilinear extension
+   of `G` on the cube, evaluated at `τ`. If `G` is nonzero somewhere on the cube, a uniform `τ`
+   makes the sum zero with probability at most `k / |R|`, for a finite integral domain `R`. On
+   another domain the Boolean weight fails: with one variable, `R = 𝔽₃` and `D = [0, 1, 2]`, the
+   sum of `τ y + (1 − τ)(1 − y)` over `D` is `0` for every `τ`. There the weight is a product of
+   the Lagrange basis polynomials of `D`, with degree `|D| − 1` in each variable.
 2. **Spartan's first Sum-check.** Here `G = Az · Bz − Cz`. The oracles of `G` are the tables that
    `Spartan.FirstSumcheck` keeps: the three matrix tables and the witness table
    (`Spartan.OracleStatement`). `Az`, `Bz` and `Cz` are not oracles. `G.poly` computes them by
@@ -323,8 +360,8 @@ witnesses: `CodeSummand` (section 4) or a compiled argument (section 3).
    allow a check by queries. For example, take a bundle whose data is a scalar `b` and which has no
    queries, let `poly x b` be the constant `b` at every arity, and let `fixOracle r` be the
    identity. This summand satisfies `poly_fix`, and two values of `b` give different true targets
-   while every query program sees the same answers. A functional commitment to that bundle cannot
-   tell them apart either. A final check is therefore a capability in addition to `Summand`:
+   while every query program sees the same answers. Openings for this query interface cannot tell
+   them apart either. A final check is therefore a capability in addition to `Summand`:
 
    ```lean
    -- intended, not existing
@@ -339,9 +376,13 @@ witnesses: `CodeSummand` (section 4) or a compiled argument (section 3).
    `eval x`, compares the result with the target, and is appended to the chain without changing
    the existing definitions. A program `eval` exists only if the constant `S.poly x o` depends on
    `o` only through the answers of the bundle. This is D10's extensionality criterion, applied to
-   the final claim. Spartan's first Sum-check has such a program, `Spartan.VirtualOracle.first`,
-   but it makes `2^{ℓ_n}` queries to each matrix table. Spartan instead has the prover send
-   `Az(r)`, `Bz(r)` and `Cz(r)`, and checks them with its second Sum-check.
+   the final claim. Spartan's first Sum-check has such a program, with
+   `Spartan.VirtualOracle.first` as the reference computation. That function takes the original
+   `τ`, the full row point and the original matrix tables. Its counterpart at arity zero queries
+   each restricted matrix table at the empty row point and every Boolean column, queries the
+   witness table, and multiplies the result by the accumulated scalar. It makes `2^{ℓ_n}` queries
+   to each matrix table. Spartan instead has the prover send `Az(r)`, `Bz(r)` and `Cz(r)`, and
+   checks them with its second Sum-check.
 4. **The product summand.** GKR and HyperPlonk multiply summands, and so does the `m · t` summand
    of `Structured.lean`, whose committed factor `t` also needs section 4. The product of summands
    `S₁` and `S₂` with degrees `deg₁` and `deg₂` has degree `deg₁ + deg₂` and the statement
