@@ -383,8 +383,8 @@ This replaces the plan of an earlier draft, which used `iSup_sum_challengeNodesO
 with one node per final polynomial: the per-stage lemma needs no ranking of the nodes.
 
 **Numerical use.** The theorems are symbolic, and a numerical instance needs more work.
-`foldingError i` is the worst-case MCA probability of fold `i`: the supremum, over all words, of
-the probability that a uniform challenge breaks mutual correlated agreement of the powers
+`foldingError i` is the worst-case MCA probability of fold `i`: the supremum, over all tuples of
+`2 ^ s i` coefficient words on the next domain, of the probability that a uniform challenge breaks mutual correlated agreement of the powers
 generator with the next code at radius `θ`. The proof does not compute it, and the total
 `∑ i, foldingError i + ENNReal.ofReal (1 - min θ δ) ^ l` can reach one. It is at least one when
 `l = 0` or `min θ δ ≤ 0`, for example. `foldingAgreementFailure_prob_le_generalizedJohnson` in
@@ -397,7 +397,8 @@ premises, besides `1 ≤ 2 ^ s i - 1`, which holds since `s i` is positive:
 - field size: `2 ^ s i ≤ |F|`;
 - minimum distance: `δ_min` is the exact relative minimum distance of the next code;
 - positive slack: `0 < η < δ_min`;
-- radius: `θ ≤ 1 - (1 - δ_min + η) ^ (1 / (2 ^ s i + 1))`.
+- radius: `0 ≤ θ ≤ 1 - (1 - δ_min + η) ^ (1 / (2 ^ s i + 1))`. The theorem takes its radius in
+  `ℝ≥0`, while the soundness theorems accept any real `θ`.
 
 A useful instance also needs a far word, an input at relative distance at least `δ` from the
 initial code, and a total below one. Every word agrees with a codeword on at least
