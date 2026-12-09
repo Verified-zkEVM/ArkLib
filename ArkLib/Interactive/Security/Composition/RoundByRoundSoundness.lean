@@ -991,7 +991,7 @@ language `Lmid`, then the stages `S₂` of `c₂`, which start from it. The firs
 `c₁.append c₂` is the whole chain `c₁`, with the certificate `c₁.accepts`, the errors `S₁.error`
 and the round-by-round soundness `S₁.composed c₁`. These are also stages of
 `StageChain.Composed.appendFree`, which has the same chain. -/
-noncomputable def append (S₁ : StageChain.RbrSoundnessStages Lmid c₁.chain L)
+def append (S₁ : StageChain.RbrSoundnessStages Lmid c₁.chain L)
     (S₂ : StageChain.RbrSoundnessStages finalLang c₂.chain Lmid) :
     StageChain.RbrSoundnessStages finalLang (c₁.append c₂).chain L :=
   .cons L c₁.accepts S₁.error (S₁.composed c₁) fun _ => S₂
@@ -1240,7 +1240,7 @@ the relation `relMid`, then the stages `K₂` of `c₂`, which start from it. Th
 `c₁.append c₂` is the whole chain `c₁`, with the certificate `c₁.accepts`, the errors `K₁.error`
 and the round-by-round knowledge soundness `K₁.composed c₁`. These are also stages of
 `StageChain.Composed.appendFree`, which has the same chain. -/
-noncomputable def append (K₁ : StageChain.RbrKnowledgeStages relMid c₁.chain Win rel)
+def append (K₁ : StageChain.RbrKnowledgeStages relMid c₁.chain Win rel)
     (K₂ : StageChain.RbrKnowledgeStages relFin c₂.chain Wmid relMid) :
     StageChain.RbrKnowledgeStages relFin (c₁.append c₂).chain Win rel :=
   .cons rel c₁.accepts K₁.error (K₁.composed c₁) fun _ => K₂

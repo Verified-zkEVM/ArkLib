@@ -51,8 +51,8 @@ grows with the chain.
   unfolding the count-down iteration.
 * `StageChain.Composed.protocol_append`, `StageChain.Composed.draw_append`,
   `StageChain.Composed.verifier_append`, `StageChain.Composed.out_append`,
-  `StageChain.Composed.outputData_append`: the protocol, draws, verifier, accepted statement and
-  output data of an appended chain in terms of its two parts.
+  `StageChain.Composed.outputData_append`: the protocol, draws, verifier, designated output
+  statement and output data of an appended chain in terms of its two parts.
 * `StageChain.Composed.chain_appendFree`, `StageChain.Composed.verifier_appendFree`,
   `StageChain.Composed.outputMap_appendFree`, `StageChain.Composed.outputData_appendFree`:
   `appendFree` builds the chain of `append`, with the statement-free output map
@@ -429,9 +429,11 @@ theorem verifier_appendFree (h₁ : c₁.Free) (h₂ : c₂.Free) :
           fun _ => h₂.eq) :=
   rfl
 
-/-- An appended chain accepts what `c₂` accepts from the statement that `c₁` accepts. The view and
-the data are split between the two parts by `Generic.Transcript.split`, `prefixRoute` and
-`suffixRoute`. -/
+/-- The designated output statement of an appended chain is that of `c₂`, computed from the
+designated output statement of `c₁`. The view and the data are split between the two parts by
+`Generic.Transcript.split`, `prefixRoute` and `suffixRoute`. Like every `out`, it is defined on
+every transcript, including those the verifier rejects. `OracleVerifier.append_verifyWith` gives
+the decision, and with it the condition under which `c₂` runs from the statement of `c₁`. -/
 theorem out_append (stmt : StmtIn) (v : ViewTranscript (c₁.append c₂).chain.protocol)
     (data : (pathBundle B (c₁.append c₂).chain.protocol v.path).Data) :
     (c₁.append c₂).out stmt v data =
@@ -443,13 +445,15 @@ theorem out_append (stmt : StmtIn) (v : ViewTranscript (c₁.append c₂).chain.
           v).f data) :=
   rfl
 
-/-- A statement-free appended chain accepts what `append` accepts. -/
+/-- A statement-free appended chain has the designated output statement of `append`, on every
+transcript. The two chains also make the same decision, since `OracleVerifier.append` takes its
+decision from the component verifiers alone and only its output map from the certificate. -/
 theorem out_appendFree (h₁ : c₁.Free) (h₂ : c₂.Free) :
     (appendFree c₁ h₁ c₂ h₂).out = (c₁.append c₂).out :=
   rfl
 
-/-- The output data of an appended chain is the output data of `c₂`, at the statement that `c₁`
-accepts, on the data that `suffixRoute` hands to `c₂`. -/
+/-- The output data of an appended chain is the output data of `c₂`, at the designated output
+statement of `c₁`, on the data that `suffixRoute` hands to `c₂`. -/
 theorem outputData_append (stmt : StmtIn) (v : ViewTranscript (c₁.append c₂).chain.protocol)
     (data : (pathBundle B (c₁.append c₂).chain.protocol v.path).Data) :
     ((c₁.append c₂).verifier.outputMap stmt v).f data =
@@ -463,8 +467,8 @@ theorem outputData_append (stmt : StmtIn) (v : ViewTranscript (c₁.append c₂)
   rfl
 
 /-- The output map of a statement-free appended chain is `appendOutputMap` of the composed output
-maps of the two parts, at every statement. It reads neither the input statement nor the statement
-that `c₁` accepts. -/
+maps of the two parts, at every statement. It reads neither the input statement nor the designated
+output statement of `c₁`. -/
 theorem outputMap_appendFree (h₁ : c₁.Free) (h₂ : c₂.Free) (stmt : StmtIn) :
     (appendFree c₁ h₁ c₂ h₂).verifier.outputMap stmt =
       OracleVerifier.appendOutputMap (protocol₂ := fun _ => c₂.chain.protocol) h₁.map
@@ -473,7 +477,7 @@ theorem outputMap_appendFree (h₁ : c₁.Free) (h₂ : c₂.Free) (stmt : StmtI
 
 /-- The output data of a statement-free appended chain is that of `append`: the output data of
 `c₂` on the data that `suffixRoute` hands to it, at any statement of `c₂`, in particular at the
-one that `c₁` accepts. -/
+designated output statement of `c₁`. -/
 theorem outputData_appendFree (h₁ : c₁.Free) (h₂ : c₂.Free) (stmt : StmtIn)
     (v : ViewTranscript (c₁.append c₂).chain.protocol)
     (data : (pathBundle B (c₁.append c₂).chain.protocol v.path).Data) :
