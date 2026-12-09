@@ -1,8 +1,9 @@
 # D16. Security alongside scripts: bad events at challenge lines
 
 **Status:** Proposed: awaiting maintainer approval.
-**Implemented by:** branch `feat/rbr-bad-events` (bad-event round-by-round soundness and its
-corollaries). Section 7 lists intended work (not existing).
+**Implemented by:** `ArkLib.Interactive.Security.RoundByRound.BadEvents` (bad-event
+round-by-round soundness) and `ArkLib.Interactive.Security.Implications.BadEvents` (ordinary
+soundness and the `Choreo` corollaries). Section 7 lists intended work (not existing).
 **Scope:** How a security proof of a `Choreo` script (D13), written in the `protocol` notation
 (D15), follows the script line by line. The new modules are
 `ArkLib/Interactive/Security/RoundByRound/BadEvents.lean` and
@@ -12,8 +13,11 @@ corollaries). Section 7 lists intended work (not existing).
 ## 1. Goal
 
 A protocol written in the notation should come with a security proof whose structure mirrors the
-script: a reader who checks one line of the script finds the one obligation that line creates, and
-no proof step reaches across lines. Paper proofs of round-by-round soundness for FRI, Sum-check and
+script: a reader who checks one line of the script finds the obligation that line creates. Each
+challenge line creates one bound, and the checks and the output together create one terminal
+implication. The obligations are local in this sense only. The bound at a challenge may read the
+earlier moves and assume that no earlier challenge was bad, and the terminal implication combines
+all the checks of the script. Paper proofs of round-by-round soundness for FRI, Sum-check and
 their relatives already have this shape. They name one bad event per challenge, bound it, and show
 that a transcript with no bad event is rejected.
 
@@ -159,22 +163,71 @@ theorem OracleVerifier.rbrSoundness_of_badEvents {protocol : OracleProtocol}
 The union bound is `Verifier.soundness_of_rbrSoundness` and `OracleVerifier.soundness_of_rbrSoundness`
 (`ArkLib/Interactive/Security/Implications/RoundByRound.lean`). The bad-event corollaries add no
 second union bound. Their error is `⨆ path, ∑ c ∈ challengeNodesOn roles protocol path, ε c`, the
-largest sum of the errors on one shape path. For a protocol whose shape does not depend on prover
-messages, every path meets every challenge, and `sum_challengeNodesOn_receiver` and
-`sum_challengeNodesOn_sender` compute the sum; the test shows that `foldZeroTest` has error
-`(1 + d) / |R|`.
+supremum over shape paths of the sum of the errors of the challenge nodes on the path. The
+supremum need not be attained: a protocol can let the prover send a number `n : ℕ` and then draw
+one challenge with error `n / (n + 1)`, so the supremum is `1` and no path reaches it.
+
+A challenge node records the public messages before it. Two paths can therefore meet the same
+sequence of challenges at different nodes, and `ε` may give those nodes different errors. The sum
+simplifies only when every path meets the same sequence of challenges and `ε` gives the `i`-th
+challenge the same error `e i` on every path. The error is then `∑ i, e i`, and
+`sum_challengeNodesOn_receiver` and `sum_challengeNodesOn_sender` compute it path by path. The
+test shows this for `foldZeroTest`, whose error is `(1 + d) / |R|`.
 
 ## 4. FRI
 
-The FRI port needs `k` fold challenges and one query challenge. Its bad-event tree has one
-`oracleChallenge` per fold, with the event "folding a function far from the code gives a function
-close to it" and the bound `foldingError i`, which holds for every prefix. The query challenge
-draws the vector of `l` query points, with the event "every query misses the disagreement set" and
-the bound `(1 - min θ δ)^l`. This bound holds when no fold was bad, which `Bounded` provides. The
-terminal lemma says that if every consistency check passes and no fold was bad, the queries missed
-every disagreement. The fold rounds are a recursive protocol; the tree is defined by the same
-recursion, as `buildIndexedRBR` in `ArkLibTest/Interactive/Security/RoundByRoundTree.lean` builds a
-tree for indexed Sum-check.
+This section maps the legacy FRI proof (`ArkLib/ProofSystem/Fri/Spec/`) onto `BadEventTree`. The
+native port does not exist yet. The legacy files are cited for the argument only, and the new
+modules do not import them.
+
+**Schedule.** For `s : Fin (k + 1) → ℕ+`, legacy FRI (`pSpec` in
+`ArkLib/ProofSystem/Fri/Spec/General.lean`) has `k + 1` fold challenges, indexed by
+`i : Fin (k + 1)`. The first `k` are ordinary folds (`pSpecFold`), each followed by a committed
+word. The last is the final fold (`FinalFoldPhase.pSpec`), followed by the final polynomial. One
+more challenge then draws the vector of `l` query points (`QueryRound.pSpec`). The bad-event tree
+has one `oracleChallenge` for each of the `k + 1` folds and one for the query vector. The folds are
+a recursive protocol, and the tree is defined by the same recursion, as `buildIndexedRBR` in
+`ArkLibTest/Interactive/Security/RoundByRoundTree.lean` builds a tree for indexed Sum-check.
+
+**Fold events.** The event at fold `i` is `foldingBad`
+(`ArkLib/ProofSystem/Fri/Spec/RoundSoundness.lean`). It applies `FoldingAgreementFailure` (`ArkLib/ProofSystem/Fri/FoldingSoundness.lean`) to the word
+`f` read at fold `i`, the arity `s i` and the degree bound `foldingDegree s d i.succ`. The word is
+the input word at `i = 0` and the word committed before the challenge otherwise. A challenge `α`
+is bad when there is a set `T` of positions of the folded domain such that
+
+* `T` contains at least a `1 - θ` fraction of the folded domain,
+* the word folded with `α`, restricted to `T`, agrees with a codeword of the folded code, and
+* no codeword of the unfolded code (degree bound `2 ^ (s i) * foldingDegree s d i.succ`) agrees
+  with `f` at every position that folds into `T`.
+
+The folded word thus agrees with the folded code on `T`, but this agreement does not lift to the
+positions of `f` above `T`. The bound is `foldingError i`, the MCA error of the powers generator
+(`foldingBad_prob_le`). It holds on every prefix, so it does not use the hypothesis of `Bounded`.
+
+**Query event.** The event at the query vector is `queryBad`
+(`ArkLib/ProofSystem/Fri/Spec/BadEvents.lean`): the final polynomial has degree less than `d`,
+**and** every queried consistency check passes. It reads the committed words, the fold challenges
+and the final polynomial of the prefix. Its bound is `ENNReal.ofReal (1 - min θ δ) ^ l`
+(`queryBad_prob_le`) under two hypotheses: the input word lies at relative distance at least `δ`
+from the initial code, which holds on an input outside the language, and no fold on the prefix was
+bad, which `Bounded` provides. The proof splits on the degree check. If the degree is less than
+`d`, the bound is the query estimate `QueryRound.verifyQueries_soundness`, whose premises are the
+degree bound, the safe history that the clean prefix gives (`safeHistory_queryHistory`) and the
+distance of the input word. Otherwise the event is empty. A port must keep the degree check inside the event, since the query estimate
+needs it as a premise.
+
+**Terminal implication.** The verifier accepts exactly when the degree check and every query check
+pass (`reduction_run` in `ArkLib/ProofSystem/Fri/Spec/VerifierExecution.lean`). An accepting
+transcript therefore satisfies `queryBad` directly from the terminal checks. The terminal
+implication uses neither the fold events nor the hypothesis that no fold was bad. With the output
+language `Set.univ`, this is the whole terminal obligation.
+
+**Error.** Every path meets each fold and the query vector once. With errors that depend only on the
+round (which fold, or the query vector), every path sums to
+`∑ i, foldingError i + ENNReal.ofReal (1 - min θ δ) ^ l`, the legacy `soundnessError`. This holds
+also if the port sends the final polynomial as a public message, which gives the query challenge
+one node for each final polynomial. `iSup_sum_challengeNodesOn_le_rank_sum` gives the upper bound
+on the supremum.
 
 ## 5. Completeness along the same lines
 
@@ -197,7 +250,7 @@ stages, is intended, not existing; with `StageChain.Composed.append` (also inten
 section 9, item 2) it would let a script that calls Sum-check as a sub-protocol state its bad events
 stage by stage.
 
-## 7. What exists, what this branch adds, what is intended
+## 7. What exists, what D16 adds, what is intended
 
 | Part | State |
 |---|---|
@@ -206,9 +259,10 @@ stage by stage.
 | `Choreo.oracleVerifier_validAcceptance_iff`, `Choreo.verifier_validAcceptance_iff` | Exist |
 | `Choreo.oracleReduction_completeness_of_jointRun` | Exists |
 | `rbrSoundness_append`, `StageChain.RbrSoundnessStages` | Exist |
-| `BadEventTree`, `Occurs`, `Bounded`, `RBRSoundnessTree.ofBadEvents` | Added by this branch |
-| `rbrSoundness_of_badEvents` and its plain, oracle and `Choreo` forms | Added by this branch |
-| `Verifier.soundness_of_badEvents`, `OracleVerifier.soundness_of_badEvents` and their `Choreo` forms | Added by this branch |
+| `BadEventTree`, `Occurs`, `Bounded`, `RBRSoundnessTree.ofBadEvents` | Added in `ArkLib.Interactive.Security.RoundByRound.BadEvents` |
+| `rbrSoundness_of_badEvents` and its plain and oracle forms | Added in `ArkLib.Interactive.Security.RoundByRound.BadEvents` |
+| `Choreo.verifier_rbrSoundness_of_badEvents`, `Choreo.oracleVerifier_rbrSoundness_of_badEvents` | Added in `ArkLib.Interactive.Security.Implications.BadEvents` |
+| `Verifier.soundness_of_badEvents`, `OracleVerifier.soundness_of_badEvents` and their `Choreo` forms | Added in `ArkLib.Interactive.Security.Implications.BadEvents` |
 | Tactics that walk a script and leave one obligation per challenge line and one terminal lemma | Intended, not existing |
 | A completeness theorem with one hypothesis per `verifier checks` line | Intended, not existing |
 | Bad-event trees for `RBRKnowledgeTree` (round-by-round knowledge soundness) | Intended, not existing |
@@ -222,18 +276,35 @@ The intended parts, in more detail:
    "no earlier bad event" in context) and the terminal lemma, with `Choreo.eval` unfolded to the
    script's checks. The obligations are those of `BadEventTree.Bounded` and `Occurs`: the tactic
    would only build the tree and split the conjunctions of `Bounded`.
-2. **Round-by-round knowledge soundness.** `RBRKnowledgeTree` (`RoundByRound/KnowledgeTree.lean`)
-   asks at each challenge that a bad step be unlikely (`hbound`). The same scheme applies: the
-   state is "the extracted witness is valid, or a bad event has happened", the challenge
-   obligation is a bound on the bad event, and the leaf obligation says that a valid output with no
-   bad event extracts a valid witness. A builder `RBRKnowledgeTree.ofBadEvents` with the same
-   events would keep `RBRKnowledgeCert` the one route to `rbrKnowledgeSoundnessOfNodes`.
+2. **Round-by-round knowledge soundness (intended, not existing).** `RBRKnowledgeTree`
+   (`RoundByRound/KnowledgeTree.lean`) carries a witness backward through the protocol, and the
+   state at a node is "the witness is good, or a bad event has happened". A builder
+   `RBRKnowledgeTree.ofBadEvents` with the same events would keep `RBRKnowledgeCert` the one route
+   to `rbrKnowledgeSoundnessOfNodes`. Bounded events and a leaf lemma are not enough to build the
+   certificate. The builder would take these obligations:
+   * **Prover moves.** A backward witness map `extract x` at each prover move `x`, and a proof that
+     it maps every good witness after the move to a good witness before it (`hmove`). Prover moves
+     carry no bad event, so this is a statement about the witnesses alone.
+   * **Challenges.** The bound `hbound` of a challenge node is on the event that *some* good witness
+     after the challenge maps, under `extract ch`, to a witness before it that is not good. A
+     bound on `bad ch` discharges this only with a coverage lemma: on a prefix on which no earlier
+     challenge was bad, every such failure implies `bad ch`. The bound on `bad ch` then gives
+     `hbound` by monotonicity.
+   * **Leaf.** A leaf map from the output witness, and a proof that a valid output witness on a
+     transcript with no bad event maps to a good leaf witness (`hfull`).
+   * **Root.** A root extraction `extractRoot` and its validity `extractRoot_valid`: every good root
+     witness extracts to an input witness in the input relation. `RBRKnowledgeCert.ofTree` gives
+     this when the root witnesses are the input witnesses.
 3. **Composition.** `BadEventTree.append` along `FreeM.append` would join the trees of two stages,
    with `Bounded` and `Occurs` splitting over the two parts.
-4. **Terminal events.** The legacy union bound bounds every terminal event that implies a bad
-   event, including events that read the prover's output. The new layer bounds valid acceptance
-   (soundness). A bound for any terminal event would follow `prEvent_runPrefixChallenges_soundness`
-   (`Implications/RoundByRound.lean`).
+4. **Terminal events.** The legacy union bound `Verifier.prob_terminal_event_le_of_badEvents`
+   bounds every terminal event `E : pSpec.FullTranscript → Prop` that implies a bad event. Its
+   experiment runs the prover, including the prover's output computation, but `E` reads only the
+   full transcript (`E x.1.1`). The new layer bounds valid acceptance (soundness). A bound for any
+   terminal event, possibly one that also reads the prover's output, would extend the legacy
+   interface. It would follow `prEvent_runPrefixChallenges_soundness`
+   (`Implications/RoundByRound.lean`), whose final continuation `k tr out` is explicit and receives
+   both the transcript and the prover's output.
 
 ## 8. Alternatives considered
 

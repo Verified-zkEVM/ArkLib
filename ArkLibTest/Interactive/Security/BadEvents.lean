@@ -43,6 +43,27 @@ The tests prove round-by-round soundness of `Choreo.oracleVerifier foldZeroTest`
 `1 / |R|` and `d / |R|` through `Choreo.oracleVerifier_rbrSoundness_of_badEvents`, and soundness
 with error `(1 + d) / |R|` through `Choreo.oracleVerifier_soundness_of_badEvents`, then instantiate
 both over `ZMod 5`.
+
+The plain script `agreeTest` covers two cases that `foldZeroTest` does not. It draws two bits and
+checks that they agree, and its output language is `{true}`, not `Set.univ`:
+
+```text
+protocol
+  input ()
+  verifier sends challenge r₁ : Bool
+  verifier sends challenge r₂ : Bool
+  verifier checks "agree" : r₁ = r₂
+  output r₂
+```
+
+* The first challenge is bad when `r₁ = true`, which has probability `1 / 2`. The second carries
+  the event `False`, with error `0`. On an accepted transcript the first event alone occurs, so the
+  terminal proof uses the earlier event.
+* The transcript `(false, false)` passes every check and outputs `false`, outside `{true}`. No bad
+  event occurs on it, and the terminal obligation needs none there.
+
+The tests prove round-by-round soundness of `Choreo.verifier agreeTest` with errors `1 / 2` and
+`0`, and soundness with error `1 / 2`, for every input, since the input language is empty.
 -/
 
 open scoped ENNReal NNReal
@@ -248,6 +269,131 @@ example : (2 / 5 : ℝ≥0∞) < 1 := by
   rw [ENNReal.div_lt_iff (by norm_num) (by norm_num)]
   norm_num
 
+/-! ### A plain script with an output language -/
+
+section Agree
+
+/-- The plain protocol of `agreeTest`: two challenges. -/
+abbrev agreeProto : Protocol :=
+  Protocol.challenge Bool (Protocol.challenge Bool Protocol.done)
+
+/-- **The agreement test.** The verifier draws two bits `r₁, r₂`, checks that they agree, and
+outputs `r₂`. -/
+def agreeTest : Choreo.PlainScript Unit Bool agreeProto :=
+  protocol
+    input ()
+    verifier sends challenge r₁ : Bool
+    verifier sends challenge r₂ : Bool
+    verifier checks "agree" : r₁ = r₂
+    output r₂
+
+/-- On the transcript `(r₁, r₂)`, the script checks `r₁ = r₂` and outputs `r₂`. -/
+theorem eval_agreeTest (r₁ r₂ : Bool) :
+    (agreeTest ()).eval () ⟨r₁, ⟨r₂, ⟨⟩⟩⟩ = ([⟨"agree", decide (r₁ = r₂)⟩], r₂, ()) :=
+  rfl
+
+/-- Uniform draws at both challenge nodes of `agreeProto`. -/
+def agreeDraw : QueryImpl (challengeSpec plainRoles agreeProto) ProbComp :=
+  ⟨fun
+    | ⟨.inl ⟨⟩, _⟩ => (SampleableType.selectElem : ProbComp Bool)
+    | ⟨.inr ⟨_, .inl ⟨⟩⟩, _⟩ => (SampleableType.selectElem : ProbComp Bool)
+    | ⟨.inr ⟨_, .inr ⟨_, n⟩⟩, _⟩ => n.elim⟩
+
+/-- The errors: `1 / 2` at the first challenge and `0` at the second. -/
+noncomputable def agreeErr : ChallengeNode plainRoles agreeProto → ℝ≥0∞
+  | ⟨.inl ⟨⟩, _⟩ => 2⁻¹
+  | ⟨.inr ⟨_, .inl ⟨⟩⟩, _⟩ => 0
+  | ⟨.inr ⟨_, .inr ⟨_, n⟩⟩, _⟩ => n.elim
+
+/-- The bad events of `agreeTest`: the first challenge is bad when `r₁ = true`, and the second
+challenge is never bad. -/
+def agreeBad (_ : Unit) : BadEventTree plainRoles agreeProto :=
+  .plainChallenge (fun r₁ : Bool => r₁ = true) fun _ =>
+  .plainChallenge (fun _ : Bool => False) fun _ =>
+  .done
+
+/-- The bad events of `agreeTest` are bounded by `agreeErr`: a uniform bit is `true` with
+probability `1 / 2`, and the event `False` has probability `0`. -/
+theorem agreeBad_bounded (x : Unit) : (agreeBad x).Bounded agreeDraw agreeErr := by
+  refine ⟨?_, fun _ _ => ⟨?_, fun _ _ => trivial⟩⟩
+  · change Pr{let r ← $ᵗ Bool}[r = true] ≤ 2⁻¹
+    have hcard : (Finset.univ.filter fun r : Bool => r = true).card = 1 := by decide
+    rw [SampleableType.prEvent_uniformSample, hcard, Fintype.card_bool, Nat.cast_one, one_div,
+      Nat.cast_ofNat]
+  · change Pr{let r ← $ᵗ Bool}[False] ≤ 0
+    simp
+
+/-- If the check of `agreeTest` passes and the output `r₂` is `true`, then `r₁ = true`: the bad
+event of the first challenge has occurred. The proof uses only this earlier event. -/
+theorem agreeBad_occurs (x : Unit) (tr : Transcript agreeProto)
+    (hchecks : ∀ chk ∈ ((agreeTest x).eval () tr).1, chk.holds = true)
+    (hout : ((agreeTest x).eval () tr).2.1 ∈ ({true} : Set Bool)) :
+    (agreeBad x).Occurs tr := by
+  obtain ⟨r₁, r₂, ⟨⟩⟩ := tr
+  rw [eval_agreeTest] at hchecks hout
+  simp only [List.mem_cons, List.not_mem_nil, or_false, forall_eq, decide_eq_true_eq] at hchecks
+  exact .inl (hchecks.trans hout)
+
+/-- The transcript `(false, false)` passes every check of `agreeTest`, its output `false` lies
+outside `{true}`, and no bad event occurs on it. The terminal obligation of `agreeTest` therefore
+holds only because it is restricted to outputs in the output language. -/
+example :
+    (∀ chk ∈ ((agreeTest ()).eval () ⟨false, ⟨false, ⟨⟩⟩⟩).1, chk.holds = true) ∧
+      ((agreeTest ()).eval () ⟨false, ⟨false, ⟨⟩⟩⟩).2.1 ∉ ({true} : Set Bool) ∧
+      ¬ (agreeBad ()).Occurs ⟨false, ⟨false, ⟨⟩⟩⟩ := by
+  refine ⟨?_, ?_, ?_⟩
+  · rw [eval_agreeTest]
+    simp
+  · rw [eval_agreeTest]
+    simp
+  · rintro (h | h | h)
+    · exact Bool.false_ne_true h
+    · exact h
+    · exact h
+
+/-- A bad event of `agreeTest` occurs exactly when the first challenge is `true`. The second
+challenge never contributes, so on an accepted transcript the earlier event alone occurs. -/
+example (r₁ r₂ : Bool) : (agreeBad ()).Occurs ⟨r₁, ⟨r₂, ⟨⟩⟩⟩ ↔ r₁ = true := by
+  constructor
+  · rintro (h | h | h)
+    · exact h
+    · exact h.elim
+    · exact h.elim
+  · exact .inl
+
+/-- **Round-by-round soundness of the agreement test** for the output language `{true}`, with error
+`1 / 2` at the first challenge and `0` at the second, through
+`Choreo.verifier_rbrSoundness_of_badEvents`. -/
+theorem agreeTest_rbrSoundness {σ : Type} [Nonempty σ]
+    (impl : QueryImpl ([]ₒ : OracleSpec PEmpty.{1}) (StateT σ ProbComp)) :
+    (Choreo.verifier agreeTest).rbrSoundness impl ∅ {true} agreeDraw agreeErr :=
+  Choreo.verifier_rbrSoundness_of_badEvents agreeTest impl ∅ {true} agreeDraw agreeErr agreeBad
+    (fun x _ => agreeBad_bounded x) fun x _ tr hchecks hout => agreeBad_occurs x tr hchecks hout
+
+/-- Every path of `agreeProto` meets both challenges, and their errors sum to `1 / 2 + 0`. -/
+theorem iSup_sum_agreeErr_le :
+    (⨆ path : Path agreeProto,
+        ∑ c ∈ challengeNodesOn plainRoles agreeProto path, agreeErr c) ≤ 2⁻¹ := by
+  refine iSup_le fun ⟨r₁, ⟨r₂, ⟨⟩⟩⟩ => ?_
+  rw [sum_challengeNodesOn_receiver (h := rfl), sum_challengeNodesOn_receiver (h := rfl),
+    challengeNodesOn_pure, Finset.sum_empty, add_zero]
+  change (2⁻¹ : ℝ≥0∞) + 0 ≤ 2⁻¹
+  rw [add_zero]
+
+/-- **Soundness of the agreement test** for the output language `{true}`, with error `1 / 2`,
+through `Choreo.verifier_soundness_of_badEvents`. -/
+theorem agreeTest_soundness (world : StatefulOracle unifSpec ([]ₒ : OracleSpec PEmpty.{1}))
+    [Nonempty world.State] :
+    (Choreo.verifier agreeTest).soundness (world.prod (.ofStateless agreeDraw)) ∅ {true} 2⁻¹ := by
+  have hs := Choreo.verifier_soundness_of_badEvents agreeTest world ∅ {true} agreeDraw agreeErr
+    agreeBad (fun x _ => agreeBad_bounded x)
+    fun x _ tr hchecks hout => agreeBad_occurs x tr hchecks hout
+  rw [Verifier.soundness_iff] at hs ⊢
+  intro ProverOut stmt hlang p
+  exact (hs ProverOut stmt hlang p).trans iSup_sum_agreeErr_le
+
+end Agree
+
 end Security.BadEventsTests
 
 /-! ### Axiom checks -/
@@ -265,7 +411,9 @@ run_cmd do
       ``Interactive.Choreo.oracleVerifier_soundness_of_badEvents,
       ``Security.BadEventsTests.foldZeroTest_rbrSoundness,
       ``Security.BadEventsTests.foldZeroTest_soundness,
-      ``Security.BadEventsTests.foldZeroTest_soundness_zmod5] do
+      ``Security.BadEventsTests.foldZeroTest_soundness_zmod5,
+      ``Security.BadEventsTests.agreeTest_rbrSoundness,
+      ``Security.BadEventsTests.agreeTest_soundness] do
     for ax in ← Lean.collectAxioms decl do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "unexpected axiom {ax} in {decl}"

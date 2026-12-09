@@ -19,10 +19,11 @@ parts:
 * a prover message carries no bad event and keeps the state;
 * a transcript on which no challenge was bad is not accepted.
 
-FRI is the standard example: the bad event of a fold challenge is that folding a far function gives
-a close one, and the bad event of the query challenge is that the queries miss every disagreement.
-The fold bound holds for every earlier transcript, while the query bound holds only when no fold
-was bad.
+FRI is the standard example. The bad event of a fold challenge is that the folded word agrees with
+the folded code on a large set of positions while this agreement does not lift to the word before
+folding. The bad event of the query challenge is that the final polynomial has degree below the
+bound and every queried check passes. The fold bound holds for every earlier transcript, while the
+query bound holds only when no fold was bad.
 
 `BadEventTree roles p` names one bad event at each challenge node of the protocol `p`. The event is
 a predicate on the challenge, and it may read every move before it as an ordinary bound variable.
@@ -41,8 +42,8 @@ certificate to `Interactive.rbrSoundness`.
   `BadEventTree.oracle`, `BadEventTree.oracleChallenge`: constructors for plain and oracle
   protocols.
 * `BadEventTree.Occurs`: some challenge of a full transcript is bad.
-* `BadEventTree.Bounded draw ε`: at every challenge node reached with no bad event, the challenge
-  drawn by `draw` is bad with probability at most its error `ε`.
+* `BadEventTree.Bounded draw ε`: at every challenge node and every compatible transcript prefix
+  with no bad event, the challenge drawn by `draw` is bad with probability at most its error `ε`.
 * `RBRSoundnessTree.ofBadEvents`: the round-by-round soundness tree of a bounded bad-event tree.
 
 ## Main statements
@@ -139,9 +140,11 @@ def Occurs : {p : FreeM P Unit} → BadEventTree roles p → Generic.Transcript 
   | _, .proverMove _ k, ⟨x, tr⟩ => (k x).Occurs tr
   | _, .challenge _ bad k, ⟨ch, tr⟩ => bad ch ∨ (k ch).Occurs tr
 
-/-- **The bad events are bounded by `ε`.** At every challenge node `c` reached by a transcript
-prefix on which no challenge was bad, the challenge drawn by `draw` at `c` is bad with probability
-at most `ε c`. -/
+/-- **The bad events are bounded by `ε`.** At every challenge node `c` and every transcript prefix
+compatible with `c` on which no challenge was bad, the challenge drawn by `draw` at `c` is bad with
+probability at most `ε c`. The bound is required at every such prefix, including prefixes that
+`draw` produces with probability zero: `Bounded` quantifies over all prover moves and all
+challenges that are not bad, not only over those in the support of `draw`. -/
 def Bounded : {p : FreeM P Unit} → BadEventTree roles p →
     QueryImpl (challengeSpec roles p) ProbComp → (ChallengeNode roles p → ℝ≥0∞) → Prop
   | _, .done, _, _ => True
