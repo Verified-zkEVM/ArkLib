@@ -34,17 +34,50 @@ grows with the chain.
 * `StageChain.Composed.iterate n seg tail`: `n` chain segments before `tail`.
 * `StageChain.UniformStage`, `StageChain.Composed.ofFinThen`: `iterate` where each segment is one
   stage.
+* `StageChain.Composed.iterateDownFree seg tail tailFree k`: the count-down iteration, the chain
+  after `k` calls of the segment builders `seg` in front of the `Free` chain `tail`, indexed by
+  `k : ℕ` and returned with its `Free` evidence.
+* `StageChain.Composed.consFreeSeg`: the segment that puts one `consFree` stage in front of a
+  `Free` chain.
+* `StageChain.Composed.append`, `StageChain.Composed.appendFree`: one composed chain, then
+  another whose input types are the first chain's output types, with the boundary certificate of
+  `cons` or of `consFree`.
+* `StageChain.Composed.appendFree_free`: the `Free` evidence of `appendFree`.
 
 ## Main statements
 
 * `StageChain.Composed.iterate_zero`, `StageChain.Composed.iterate_succ`: unfolding `iterate`.
+* `StageChain.Composed.iterateDownFree_zero`, `StageChain.Composed.iterateDownFree_succ`:
+  unfolding the count-down iteration.
+* `StageChain.Composed.protocol_append`, `StageChain.Composed.draw_append`,
+  `StageChain.Composed.verifier_append`, `StageChain.Composed.out_append`,
+  `StageChain.Composed.outputData_append`: the protocol, draws, verifier, designated output
+  statement and output data of an appended chain in terms of its two parts.
+* `StageChain.Composed.chain_appendFree`, `StageChain.Composed.verifier_appendFree`,
+  `StageChain.Composed.outputMap_appendFree`, `StageChain.Composed.outputData_appendFree`:
+  `appendFree` builds the chain of `append`, with the statement-free output map
+  `appendOutputMap` and the same output data.
 
 ## Implementation notes
 
 Through `cons`, a query to the composite output oracles first runs the accepted-statement program
 of every earlier stage, since each boundary recomputes its intermediate statement. `consFree`
-uses `OutputCompatibility.ofStatementFree` instead, and a query then costs one query. Use it for
-stages whose output maps ignore the statement.
+uses `OutputCompatibility.ofStatementFree` instead, which skips that program: a query then makes
+only the queries of the composed output maps (`appendOutputMap`). Use it for stages whose output
+maps ignore the statement. `Free` records only that the output maps ignore the statement, not
+how many queries they make; a chain of single-query maps, such as Sum-check's, answers each query
+with one query to its input oracles.
+
+`append c₁ c₂` is `cons` with the whole chain `c₁` as its first stage, as `lift` treats a lifted
+chain. Its protocol, draws and verifier are then the binary appends of those of `c₁` and `c₂` by
+definition, and the security of the appended chain follows from that of its parts through the
+`cons` case of the chain theorems (`StageChain.Provers.append`,
+`StageChain.RbrSoundnessStages.append` and `StageChain.RbrKnowledgeStages.append`). The flat
+concatenation `StageChain.then` builds the same stages without nesting, but a `Composed` chain
+would then need a new certificate at every boundary of `c₁`, between its stage and the stages of
+`c₁` after it followed by `c₂`. The certificates of `c₁` relate its stages to the stages after
+them in `c₁` alone, and `StageChain.verifyOn_then` and `StageChain.outputOn_then` relate the two
+only on data, not on the queries that an `OutputCompatibility` certificate answers.
 
 `iterate` indexes statements and bundles by the `n + 1` boundaries, as
 `StmtIn : Fin (n + 1) → Type`. Segment `i` turns a chain from boundary `i.succ` into a chain from
@@ -53,6 +86,15 @@ several stages.
 
 A composed chain carries its output statement type and output bundle as indices, so
 `ofFinThen n st tail` has the output types of `tail` by definition, also at symbolic `n`.
+
+`iterateDownFree` serves protocols whose input type depends on how many stages remain, such as
+Sum-check, where the input oracle is a polynomial in as many variables as rounds remain. Its
+boundary `k : ℕ` is the chain after `k` segments, and segment `k` turns the chain at boundary `k`
+into the chain at boundary `k + 1`. The families are indexed by `ℕ` rather than by
+`Fin (n + 1)`, so the chain at boundary `k + 1` unfolds by definition to segment `k` in front of the
+chain at boundary `k`. `iterate` instead reindexes its families by `Fin.succ` at each step, so a
+family such as `fun i : Fin (n + 1) => input (n - i)` needs casts between `n - i.succ + 1` and
+`n - i`. The count-down form has none.
 -/
 
 @[expose] public section
@@ -98,7 +140,7 @@ def nil {StmtIn : Type} (B : OracleBundle) : StageChain.Composed StmtIn B StmtIn
       accepted _ _ _ _ h := (Option.some.inj h).symm }
 
 /-- **A first stage, then a composed chain at each of its paths.** The first stage is a verifier
-with what it accepts. The compatibility certificate is `OutputCompatibility.ofQueried`, so the
+with what it accepts. The compatibility certificate is `OutputCompatibility.ofAccepts`, so the
 first stage's accepted statement may depend on query answers and the rest may read it in its
 output maps. The whole chain accepts what the rest accepts from the first stage's accepted
 statement, with the data routed by `prefixRoute` and `suffixRoute`. -/
@@ -112,10 +154,7 @@ def cons {StmtIn : Type} {B : OracleBundle} (protocol : OracleProtocol) {StmtMid
     StageChain.Composed StmtIn B StmtOut outputOracles where
   chain := .cons protocol V draw fun path' => (rest path').chain
   compatibility := ⟨fun path' => (rest path').compatibility,
-    OracleVerifier.OutputCompatibility.ofQueried _ _
-      (fun stmt v => acc.outQ stmt (Generic.Transcript.split _ _ v).1)
-      (fun stmt v => acc.out stmt (Generic.Transcript.split _ _ v).1)
-      (fun _ _ _ => acc.simulateQ_outQ _ _ _) fun _ _ _ _ h => acc.accepted _ _ _ _ h⟩
+    OracleVerifier.OutputCompatibility.ofAccepts _ _ acc⟩
   accepts :=
     { out stmt v data :=
         (rest (Generic.Transcript.split protocol _ v).1.path).out
@@ -177,9 +216,9 @@ def nil_free {StmtIn : Type} (B : OracleBundle) :
 /-- **A boundary with no queried statement.** `StageChain.Composed.cons` with the certificate
 `OutputCompatibility.ofStatementFree` instead of `ofQueried`, for a first verifier whose output map
 `map` does not read the statement and a rest that is `Free` at every path. The composite output map
-is `appendOutputMap`, so a query to an output oracle makes one query, while `ofQueried` first runs
-the first stage's accepted-statement program. The chain accepts what `cons` accepts, since the two
-composites decide alike. -/
+is `appendOutputMap`, so a query to an output oracle makes the queries of `map` and of the rest's
+output map, while `ofQueried` first runs the first stage's accepted-statement program. The chain
+accepts what `cons` accepts, since the two composites decide alike. -/
 def consFree {StmtIn : Type} {B : OracleBundle} (protocol : OracleProtocol) {StmtMid : Type}
     {middle : OracleBundle} (V : OracleVerifier protocol StmtIn StmtMid B middle)
     (draw : (c : ChallengeNode oracleRoles protocol) → ProbComp (challengeSpec
@@ -247,6 +286,208 @@ theorem iterate_succ (n : ℕ) {StmtIn : Fin (n + 2) → Type} {B : Fin (n + 2) 
       seg 0 (iterate n (StmtIn := StmtIn ∘ Fin.succ) (B := B ∘ Fin.succ) (fun i => seg i.succ)
         tail) :=
   rfl
+
+section iterateDown
+
+variable {StmtIn : ℕ → Type} {B : ℕ → OracleBundle}
+
+/-- **Count-down iteration.** The chain after `k` calls of the segment builders in front of
+`tail`. Boundary `k` has input statement `StmtIn k` and input bundle `B k`, and `seg k` turns the
+chain at boundary `k` into the chain at boundary `k + 1`, usually by putting stages in front
+(`consFreeSeg`). So `iterateDownFree seg tail tailFree (k + 1)` is `seg k` applied to the
+iteration at `k` by definition, which lets a protocol whose input type depends on the number of
+remaining stages be written without casts. `iterate` is the `Fin`-indexed counterpart, which
+counts boundaries from the front.
+
+Each boundary carries the chain together with its `Free` evidence, because `consFree` needs the
+evidence of the chain it puts a stage in front of. A boundary that `consFreeSeg` introduces uses
+`OutputCompatibility.ofStatementFree`, so a query to the output oracles does not rerun the
+verifier in front of that boundary. A chain that starts from `.nil` and is built only by
+`consFreeSeg` therefore answers each output query without rerunning any of its verifiers. This
+does not extend to an arbitrary `tail`: a boundary inside `tail` built with
+`OutputCompatibility.ofQueried` still recomputes its accepted statement. Since a builder may add
+no stage, `k` counts calls of `seg` and need not be the number of stages. -/
+def iterateDownFree
+    (seg : (k : ℕ) → (t : StageChain.Composed (StmtIn k) (B k) StmtOut outputOracles) → t.Free →
+      (c : StageChain.Composed (StmtIn (k + 1)) (B (k + 1)) StmtOut outputOracles) × c.Free)
+    (tail : StageChain.Composed (StmtIn 0) (B 0) StmtOut outputOracles) (tailFree : tail.Free) :
+    (k : ℕ) → (c : StageChain.Composed (StmtIn k) (B k) StmtOut outputOracles) × c.Free
+  | 0 => ⟨tail, tailFree⟩
+  | k + 1 => seg k (iterateDownFree seg tail tailFree k).1 (iterateDownFree seg tail tailFree k).2
+
+/-- With no segments left, the statement-free count-down iteration is `tail`. -/
+@[simp] theorem iterateDownFree_zero
+    (seg : (k : ℕ) → (t : StageChain.Composed (StmtIn k) (B k) StmtOut outputOracles) → t.Free →
+      (c : StageChain.Composed (StmtIn (k + 1)) (B (k + 1)) StmtOut outputOracles) × c.Free)
+    (tail : StageChain.Composed (StmtIn 0) (B 0) StmtOut outputOracles) (tailFree : tail.Free) :
+    iterateDownFree seg tail tailFree 0 = ⟨tail, tailFree⟩ := rfl
+
+/-- With `k + 1` segments left, the statement-free count-down iteration is segment `k` applied to
+the iteration with `k` segments left. -/
+theorem iterateDownFree_succ
+    (seg : (k : ℕ) → (t : StageChain.Composed (StmtIn k) (B k) StmtOut outputOracles) → t.Free →
+      (c : StageChain.Composed (StmtIn (k + 1)) (B (k + 1)) StmtOut outputOracles) × c.Free)
+    (tail : StageChain.Composed (StmtIn 0) (B 0) StmtOut outputOracles) (tailFree : tail.Free)
+    (k : ℕ) :
+    iterateDownFree seg tail tailFree (k + 1) =
+      seg k (iterateDownFree seg tail tailFree k).1 (iterateDownFree seg tail tailFree k).2 :=
+  rfl
+
+end iterateDown
+
+/-- **One `consFree` stage as a segment.** The stage `V`, then the `Free` chain `t` at every path,
+with the `Free` evidence `consFree_free` of the result. This is the segment shape that
+`iterateDownFree` takes, for protocols whose later stages do not depend on the first stage's
+path. -/
+def consFreeSeg {StmtIn : Type} {B : OracleBundle} (protocol : OracleProtocol) {StmtMid : Type}
+    {middle : OracleBundle} (V : OracleVerifier protocol StmtIn StmtMid B middle)
+    (draw : (c : ChallengeNode oracleRoles protocol) → ProbComp (challengeSpec
+      oracleRoles protocol c))
+    (acc : OracleVerifier.Accepts V)
+    (map : (v : ViewTranscript protocol) → OracleMap (pathBundle B protocol v.path) middle)
+    (hmap : ∀ stmt, V.outputMap stmt = map)
+    (t : StageChain.Composed StmtMid middle StmtOut outputOracles) (ht : t.Free) :
+    (c : StageChain.Composed StmtIn B StmtOut outputOracles) × c.Free :=
+  ⟨consFree protocol V draw acc map hmap (fun _ => t) (fun _ => ht),
+    consFree_free protocol V draw acc map hmap (fun _ => t) (fun _ => ht)⟩
+
+/-! ### Appending composed chains -/
+
+section append
+
+variable {StmtIn StmtMid : Type} {B middle : OracleBundle}
+
+/-- **One composed chain, then another.** The chain `c₁`, run as one stage, then the chain `c₂` at
+every path of `c₁`. The input types of `c₂` are the output types of `c₁`. This is `cons` with the
+composed verifier of `c₁` as the first stage and what `c₁` accepts as its certificate. The
+protocol, the draws and the verifier are therefore the binary appends of those of `c₁` and `c₂` by
+definition (`protocol_append`, `draw_append`, `verifier_append`). The boundary certificate is
+`OutputCompatibility.ofAccepts`: a query to the output oracles first runs the accepted-statement
+program of `c₁`. `appendFree` builds the same chain without that program when both parts are
+`Free`. -/
+def append (c₁ : StageChain.Composed StmtIn B StmtMid middle)
+    (c₂ : StageChain.Composed StmtMid middle StmtOut outputOracles) :
+    StageChain.Composed StmtIn B StmtOut outputOracles :=
+  cons c₁.chain.protocol c₁.verifier c₁.chain.draw c₁.accepts fun _ => c₂
+
+/-- **One `Free` composed chain, then another.** `append` with the certificate
+`OutputCompatibility.ofStatementFree` of `consFree` at the boundary, for chains whose composed
+output maps do not read the statement. A query to the output oracles makes only the queries of the
+two composed output maps (`outputMap_appendFree`), and the result is again `Free`
+(`appendFree_free`). The chain itself is that of `append` (`chain_appendFree`). The provers and
+security certificates of `append` therefore serve it too. -/
+def appendFree (c₁ : StageChain.Composed StmtIn B StmtMid middle) (h₁ : c₁.Free)
+    (c₂ : StageChain.Composed StmtMid middle StmtOut outputOracles) (h₂ : c₂.Free) :
+    StageChain.Composed StmtIn B StmtOut outputOracles :=
+  consFree c₁.chain.protocol c₁.verifier c₁.chain.draw c₁.accepts h₁.map h₁.eq (fun _ => c₂)
+    fun _ => h₂
+
+/-- Appending two `Free` chains with `appendFree` gives a `Free` chain. The result can be appended
+again with `appendFree` and can be the tail of `iterateDownFree`. -/
+def appendFree_free (c₁ : StageChain.Composed StmtIn B StmtMid middle) (h₁ : c₁.Free)
+    (c₂ : StageChain.Composed StmtMid middle StmtOut outputOracles) (h₂ : c₂.Free) :
+    (appendFree c₁ h₁ c₂ h₂).Free :=
+  consFree_free c₁.chain.protocol c₁.verifier c₁.chain.draw c₁.accepts h₁.map h₁.eq (fun _ => c₂)
+    fun _ => h₂
+
+variable (c₁ : StageChain.Composed StmtIn B StmtMid middle)
+  (c₂ : StageChain.Composed StmtMid middle StmtOut outputOracles)
+
+/-- `append` and `appendFree` build the same chain of stages. They differ only in the boundary
+certificate. -/
+@[simp] theorem chain_appendFree (h₁ : c₁.Free) (h₂ : c₂.Free) :
+    (appendFree c₁ h₁ c₂ h₂).chain = (c₁.append c₂).chain :=
+  rfl
+
+/-- The protocol of an appended chain is the protocol of `c₁`, followed at every path by the
+protocol of `c₂`. -/
+theorem protocol_append :
+    (c₁.append c₂).chain.protocol = c₁.chain.protocol.append fun _ => c₂.chain.protocol :=
+  rfl
+
+/-- The draws of an appended chain combine the draws of `c₁` with those of `c₂`. -/
+theorem draw_append :
+    (c₁.append c₂).chain.draw =
+      combineDraw oracleRoles c₁.chain.protocol (fun _ => c₂.chain.protocol) c₁.chain.draw
+        fun _ => c₂.chain.draw :=
+  rfl
+
+/-- The verifier of an appended chain is the binary append of the verifiers of `c₁` and `c₂`,
+with the certificate given by what `c₁` accepts. -/
+theorem verifier_append :
+    (c₁.append c₂).verifier =
+      c₁.verifier.append (fun _ => c₂.verifier)
+        (OracleVerifier.OutputCompatibility.ofAccepts _ _ c₁.accepts) :=
+  rfl
+
+/-- The verifier of a statement-free appended chain is the binary append of the verifiers of `c₁`
+and `c₂`, with the certificate built from their statement-free output maps. -/
+theorem verifier_appendFree (h₁ : c₁.Free) (h₂ : c₂.Free) :
+    (appendFree c₁ h₁ c₂ h₂).verifier =
+      c₁.verifier.append (fun _ => c₂.verifier)
+        (OracleVerifier.OutputCompatibility.ofStatementFree _ _ h₁.map h₁.eq (fun _ => h₂.map)
+          fun _ => h₂.eq) :=
+  rfl
+
+/-- The designated output statement of an appended chain is that of `c₂`, computed from the
+designated output statement of `c₁`. The view and the data are split between the two parts by
+`Generic.Transcript.split`, `prefixRoute` and `suffixRoute`. Like every `out`, it is defined on
+every transcript, including those the verifier rejects. `OracleVerifier.append_verifyWith` gives
+the decision, and with it the condition under which `c₂` runs from the statement of `c₁`. -/
+theorem out_append (stmt : StmtIn) (v : ViewTranscript (c₁.append c₂).chain.protocol)
+    (data : (pathBundle B (c₁.append c₂).chain.protocol v.path).Data) :
+    (c₁.append c₂).out stmt v data =
+      c₂.out
+        (c₁.out stmt (Generic.Transcript.split c₁.chain.protocol (fun _ => c₂.chain.protocol) v).1
+          ((OracleVerifier.prefixRoute (protocol₂ := fun _ => c₂.chain.protocol) v).f data))
+        (Generic.Transcript.split c₁.chain.protocol (fun _ => c₂.chain.protocol) v).2
+        ((OracleVerifier.suffixRoute (protocol₂ := fun _ => c₂.chain.protocol) c₁.verifier stmt
+          v).f data) :=
+  rfl
+
+/-- A statement-free appended chain has the designated output statement of `append`, on every
+transcript. The two chains also make the same decision, since `OracleVerifier.append` takes its
+decision from the component verifiers alone and only its output map from the certificate. -/
+theorem out_appendFree (h₁ : c₁.Free) (h₂ : c₂.Free) :
+    (appendFree c₁ h₁ c₂ h₂).out = (c₁.append c₂).out :=
+  rfl
+
+/-- The output data of an appended chain is the output data of `c₂`, at the designated output
+statement of `c₁`, on the data that `suffixRoute` hands to `c₂`. -/
+theorem outputData_append (stmt : StmtIn) (v : ViewTranscript (c₁.append c₂).chain.protocol)
+    (data : (pathBundle B (c₁.append c₂).chain.protocol v.path).Data) :
+    ((c₁.append c₂).verifier.outputMap stmt v).f data =
+      (c₂.verifier.outputMap
+          (c₁.out stmt
+            (Generic.Transcript.split c₁.chain.protocol (fun _ => c₂.chain.protocol) v).1
+            ((OracleVerifier.prefixRoute (protocol₂ := fun _ => c₂.chain.protocol) v).f data))
+          (Generic.Transcript.split c₁.chain.protocol (fun _ => c₂.chain.protocol) v).2).f
+        ((OracleVerifier.suffixRoute (protocol₂ := fun _ => c₂.chain.protocol) c₁.verifier stmt
+          v).f data) :=
+  rfl
+
+/-- The output map of a statement-free appended chain is `appendOutputMap` of the composed output
+maps of the two parts, at every statement. It reads neither the input statement nor the designated
+output statement of `c₁`. -/
+theorem outputMap_appendFree (h₁ : c₁.Free) (h₂ : c₂.Free) (stmt : StmtIn) :
+    (appendFree c₁ h₁ c₂ h₂).verifier.outputMap stmt =
+      OracleVerifier.appendOutputMap (protocol₂ := fun _ => c₂.chain.protocol) h₁.map
+        fun _ => h₂.map :=
+  rfl
+
+/-- The output data of a statement-free appended chain is that of `append`: the output data of
+`c₂` on the data that `suffixRoute` hands to it, at any statement of `c₂`, in particular at the
+designated output statement of `c₁`. -/
+theorem outputData_appendFree (h₁ : c₁.Free) (h₂ : c₂.Free) (stmt : StmtIn)
+    (v : ViewTranscript (c₁.append c₂).chain.protocol)
+    (data : (pathBundle B (c₁.append c₂).chain.protocol v.path).Data) :
+    ((appendFree c₁ h₁ c₂ h₂).verifier.outputMap stmt v).f data =
+      ((c₁.append c₂).verifier.outputMap stmt v).f data := by
+  rw [outputMap_appendFree, outputData_append, h₂.eq]
+  simp only [OracleVerifier.appendOutputMap, OracleVerifier.suffixRoute, h₁.eq]
+  rfl
+
+end append
 
 end StageChain.Composed
 

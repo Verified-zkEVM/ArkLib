@@ -150,9 +150,12 @@ core counterpart or records why it was retired.
 | Round-by-round soundness implies soundness | `Security/Implications/RoundByRound` | #1486 |
 | Knowledge composition and measured extraction | `Security/Composition/RoundByRoundKnowledge`, `Security/Composition/KnowledgeStateFunction`, `Security/RoundByRound/MeasuredExtraction` | #1482 |
 | State restoration with per-round errors | `Security/StateRestoration/Game`, `Security/StateRestoration/KnowledgeSoundness`, `Security/StateRestoration/Budget` | #1483 |
-| Agreeing oracle verifiers | `Security/Agreement` | #1484 |
+| Agreeing oracle verifiers | `Security/Agreement` | #1484, #1717 |
 | Embedding of legacy reductions and security transfers | `Legacy/*`; see [legacy-embedding.md](interaction-layer/legacy-embedding.md) | #1480, #1481 |
 | Context lifting along lenses, run laws and security transfers | `LiftContext`, `Oracle/LiftContext`, `Legacy/LiftContext`; see [lift-context.md](interaction-layer/lift-context.md) | this branch |
+| Step-by-step inductive RBR soundness certificates | `Security/RoundByRound/Tree` (`RBRSoundnessTree`) | #1715 |
+| Mode-indexed choreographies, projections, erasure, and sequential composition | `Choreo/Context`, `Choreo/Basic`, `Choreo/Projection`, `Choreo/Erase`, `Choreo/Composition` | #1716, #1717 |
+| Stage-chain RBR soundness and knowledge composition | `Security/Composition/RoundByRoundSoundness` (`StageChain.RbrSoundnessStages`, `StageChain.RbrKnowledgeStages`) | #1718 |
 
 Oracle bundles, their constructors and the oracle maps between them are in
 [`ArkLib/Relation/OracleBundle.lean`](../../ArkLib/Relation/OracleBundle.lean), beside
@@ -175,6 +178,8 @@ exact scope of each theorem and maps every deleted declaration to its core count
 | Interval verifiers: completeness for every bounded interval, soundness for suffixes | `intervalVerifier_perfectCompleteness` in `IntervalCompleteness`; `intervalVerifier_soundness` in `IntervalSoundness`; `intervalRoundExecute_soundness` in `IntervalRoundSoundness` | #1488 |
 | Computable instance at CompPoly messages and inputs | `Computable.verifier`, `Computable.honestProver`, `Computable.perfectCompleteness`, `Computable.interval_soundness` in `Computable` | #1487 |
 | Computable honest messages and original oracle | `Impl/Projection` | #1243 |
+| Relative Sumcheck at CompPoly carriers: one `Choreo` round per variable and the `k`-round chain, with perfect completeness and, over a finite integral domain `R` with uniform challenges, RBR soundness and soundness with error `k * deg` over the size of `R`; the chain outputs its final claim for a downstream check | since #1731, the theorems of the next row over `oracleSummand` | #1719 |
+| Relative Sumcheck over any summand (`Summand`: public statement, oracles and the law `poly_fix`), with the same completeness and soundness theorems for every summand; each round sends its polynomial in the clear; plain Sumcheck is `oracleSummand` ([D14](interaction-rebuild/D14-sumcheck-summands.md)) | `Summand.round`, `Summand.chain`, `Summand.chain_completeness`, `Summand.chain_rbrSoundness`, `Summand.chain_soundness` in `Sumcheck/Relative/` | #1731 |
 
 `indexedVerifier` is a passive verifier over an arbitrary finite indexed domain. Each round sends
 a degree-bounded polynomial as an oracle message and draws a challenge. The prover is an ordinary
@@ -229,9 +234,15 @@ decisions. The statement is an equality of open oracle programs that preserves t
 prover and challenge queries exactly. `StageChain` composes a finite chain of passive oracle
 verifiers whose statement types and oracle bundles may change at every stage. `StageChain.Composed`
 bundles a chain with its compatibility evidence and the statement each stage accepts, and builds
-chains by `cons`, `lift`, `iterate` and `ofFinThen`. `Security/Composition/ChainCompleteness.lean`
-proves a chain complete from the completeness of each stage, by induction with
-`OracleReduction.append_completeness`.
+chains by `cons`, `lift`, `iterate`, `ofFinThen`, `iterateDownFree`, and `append` and
+`appendFree`, which run one composed chain after another.
+`Security/Composition/ChainCompleteness.lean` proves a chain complete from the completeness of
+each stage, by induction with `OracleReduction.append_completeness`. `StageChain.Provers` holds
+only the stage provers, so the provers of a chain, an appended chain or an iterated chain run
+whenever the stage provers do, and `StageChain.Provers.Complete ε` states completeness with the
+error `ε`. The `append` forms of `StageChain.Provers`, `StageChain.RbrSoundnessStages` and
+`StageChain.RbrKnowledgeStages` give completeness, soundness and round-by-round (knowledge)
+soundness of an appended chain from those of its parts.
 
 Every oracle verifier in the core is passive: its only moves before the final decision are
 challenge draws, and every bundle query happens in the final decision. The old layer allowed

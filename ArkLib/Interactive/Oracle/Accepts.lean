@@ -35,6 +35,8 @@ given oracle data, and a proof that every statement the decision of `V` accepts 
 * `OracleVerifier.OutputCompatibility.ofQueried`: an `OutputCompatibility` of two appended
   verifiers, built from a query program for the prefix's accepted statement. Its output map
   computes that statement with `OracleMap.bind` and continues with the suffix's output map.
+* `OracleVerifier.OutputCompatibility.ofAccepts`: the case of `ofQueried` whose query program is
+  the one of an acceptance certificate of the prefix.
 
 ## Main statements
 
@@ -193,6 +195,24 @@ def lift {Si : Type} {Ti : Type} {Bi : OracleBundle} {outsI : OracleBundle}
     rw [accI.accepted _ _ _ _ hm]
 
 end Accepts
+
+/-- **The `OutputCompatibility` given by what the prefix accepts.** For any prefix verifier `V₁`
+with an acceptance certificate `acc`, and any suffix verifiers `V₂`, this is
+`OutputCompatibility.ofQueried` with the intermediate statement computed by `acc`: the composed
+output map runs `acc.outQ` on the prefix part of the view, and applies the suffix's output map at
+the statement it returns. -/
+def OutputCompatibility.ofAccepts {inputOracles : OracleBundle} {protocol₁ : OracleProtocol}
+    {protocol₂ : Path protocol₁ → OracleProtocol} {StmtIn StmtOut U : Type}
+    {middle outputOracles : OracleBundle}
+    (V₁ : OracleVerifier protocol₁ StmtIn StmtOut inputOracles middle)
+    (V₂ : (path' : Path protocol₁) → OracleVerifier (protocol₂ path') StmtOut
+      U middle outputOracles)
+    (acc : Accepts V₁) :
+    OutputCompatibility V₁ V₂ :=
+  OutputCompatibility.ofQueried V₁ V₂
+    (fun stmt v => acc.outQ stmt (Generic.Transcript.split protocol₁ protocol₂ v).1)
+    (fun stmt v => acc.out stmt (Generic.Transcript.split protocol₁ protocol₂ v).1)
+    (fun _ _ _ => acc.simulateQ_outQ _ _ _) fun _ _ _ _ h => acc.accepted _ _ _ _ h
 
 end OracleVerifier
 

@@ -1,0 +1,235 @@
+/-
+Copyright (c) 2026 ArkLib Contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Quang Dao, Chung Thai Nguyen, Yuxi Zheng, Michele Orrù
+-/
+module
+
+public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Completeness.Execution
+public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Completeness.Bounds
+
+/-!
+# Completeness of the full-walk DSFS prover
+
+The salted runner `referenceRunDSFSSalted` runs the default prover's rounds, so the full walk
+agrees with it after the salt is absorbed. These proofs establish fixed-salt perfect
+completeness and uniform-salt perfect and quantitative completeness without requiring terminal
+handlers to preserve ambient state.
+
+## Main results
+
+* `DuplexSpongeFS.FullWalk.run_eq_reference` identifies the full walk after salting with
+  `referenceRunDSFSSalted`.
+* `DuplexSpongeFS.FullWalk.perfectCompleteness_fixed` handles fixed salt and sponge answers.
+* `DuplexSpongeFS.FullWalk.uniform_perfectCompleteness` proves perfect completeness.
+* `DuplexSpongeFS.FullWalk.uniform_completeness` bounds the completeness error.
+-/
+
+@[expose] public section
+
+open OracleComp OracleSpec ProtocolSpec
+open scoped DuplexSpongeFS
+
+namespace DuplexSpongeFS.FullWalk
+
+variable {n : ℕ} {pSpec : ProtocolSpec n} {ι : Type} {oSpec : OracleSpec ι}
+  {StmtIn WitIn StmtOut WitOut : Type}
+  {U : Type} [SpongeUnit U] [SpongeSize U] [Codec pSpec U]
+
+/-! ## Agreement with the reference runner -/
+
+open ProofExecution (referenceRunDSFSSalted)
+
+/-- The full walk, started from the salted sponge, is the reference runner of
+`ReferenceExecution.lean`. -/
+theorem run_eq_reference (P : Prover oSpec StmtIn WitIn StmtOut WitOut pSpec) {δ : ℕ}
+    (salt : Vector U δ) (stmt : StmtIn) (initialPrvState : P.PrvState 0) (i : Fin (n + 1)) :
+    (do
+      let sponge0 : CanonicalDuplexSponge U ← liftM (DuplexSponge.start stmt)
+      let sponge ← sponge0.absorb salt.toList
+      P.runToRoundDSFS sponge initialPrvState i :
+        OracleComp (oSpec + duplexSpongeOracle StmtIn U) _) =
+      referenceRunDSFSSalted P salt i stmt initialPrvState :=
+  rfl
+
+/-- With a fixed salt, the full-walk prover outputs the salt and the messages of the reference
+runner. -/
+theorem prover_pure_salt (IP : InteractiveProtocol.Core oSpec StmtIn WitIn pSpec) {δ : ℕ}
+    (salt : Vector U δ) (stmt : StmtIn) (wit : WitIn) :
+    IP.prover.duplexSpongeFiatShamir δ (pure salt) stmt wit =
+      (fun z => (salt, z.1.toMessages)) <$>
+        referenceRunDSFSSalted IP.prover.toReductionProver salt (Fin.last n) stmt
+          (IP.prover.toReductionProver.input (stmt, wit)) := by
+  rw [← run_eq_reference]
+  simp [InteractiveProver.duplexSpongeFiatShamir, Prover.generateDSFSPayload, Prover.runDSFS,
+    InteractiveProver.toReductionProver, map_bind]
+
+/-! ## Perfect completeness at a fixed salt and fixed sponge answers -/
+
+variable {σ : Type} [∀ i, SampleableType (pSpec.Challenge i)]
+
+/-- At a fixed salt and fixed sponge answers, the full-walk argument accepts with the law of the
+interactive verifier on the reference runner's recorded transcript and final ambient state. -/
+theorem acceptance_eq_recorded {δ : ℕ}
+    (IP : InteractiveProtocol.Core oSpec StmtIn WitIn pSpec)
+    (impl : QueryImpl oSpec (StateT σ ProbComp))
+    (f : QueryImpl (duplexSpongeOracle StmtIn U) Id)
+    (stmt : StmtIn) (wit : WitIn) (salt : Vector U δ) (s : σ) :
+    (simulateQ (ScheduledExecution.interp impl f)
+      ((IP.duplexSpongeFiatShamir δ (pure salt)).run stmt wit)).run' s =ᵈ
+    CompletenessError.recordedAcceptance IP impl f salt stmt wit s := by
+  let : MeasurableSpace Bool := ⊤
+  unfold CompletenessError.recordedAcceptance
+  have hPayload :
+      (simulateQ (ScheduledExecution.interp impl f)
+        (IP.prover.duplexSpongeFiatShamir δ (pure salt) stmt wit)).run s =
+      (fun z => ((salt, z.1.1.toMessages), z.2)) <$>
+        ((simulateQ (ScheduledExecution.interp impl f)
+          (referenceRunDSFSSalted IP.prover.toReductionProver.withTranscript salt
+            (Fin.last n) stmt (IP.prover.toReductionProver.withTranscript.input (stmt, wit)))).run
+              s) := by
+    rw [prover_pure_salt, ← CompletenessError.reference_payload_eq_tracked_with_state]
+    simp only [simulateQ_map, StateT.run_map]
+  apply EvalDistEq.of_evalDist_eq
+  simp only [NonInteractiveArgument.run, InteractiveProtocol.Core.duplexSpongeFiatShamir,
+    simulateQ_bind, StateT.run'_bind']
+  rw [hPayload, bind_map_left]
+  apply OracleComp.evalDist_bind_congr_of_support
+  intro z hz
+  rw [CompletenessError.reference_verifies_recorded_with_state IP impl f stmt wit salt s z hz]
+
+/-- The full-walk argument at a fixed salt is perfectly complete for any sponge answers and any
+stateful ambient oracle whenever the interactive protocol is perfectly complete. -/
+theorem perfectCompleteness_fixed {δ : ℕ}
+    (IP : InteractiveProtocol.Core oSpec StmtIn WitIn pSpec)
+    (init : ProbComp σ) (impl : QueryImpl oSpec (StateT σ ProbComp))
+    (f : QueryImpl (duplexSpongeOracle StmtIn U) Id) (salt : Vector U δ)
+    (relation : Set (StmtIn × WitIn))
+    (h : IP.completeness init impl relation 0) :
+    (IP.duplexSpongeFiatShamir δ (pure salt)).completeness init
+      (ScheduledExecution.interp impl f) relation 0 := by
+  intro stmt wit hrel
+  have hLaw := EvalDistEq.bind_right init fun s =>
+    acceptance_eq_recorded IP impl f stmt wit salt s
+  have hRecorded := ProofExecution.stateful_reference_perfectCompleteness
+    salt IP init impl f relation h stmt wit hrel
+  unfold CompletenessError.recordedAcceptance at hLaw
+  simpa only [ENNReal.coe_zero, tsub_zero, ← map_bind,
+    hLaw.prEvent_eq (· = true)] using hRecorded.ge
+
+/-! ## Uniform private salt and a random sponge realization -/
+
+open DuplexSpongeOracleFamily (realizationAnswer sampleWithState withStatefulOracle)
+open CompletenessError (simulateQ_withStatefulOracle_run' withLeadingPrivateCoins_completeness_iff)
+open scoped NNReal
+
+omit [∀ i, SampleableType (pSpec.Challenge i)] in
+/-- A private salt draw leaves the ambient state of the fixed-salt run intact. -/
+theorem run_split_private_salt (δ : ℕ) [SampleableType (Vector U δ)]
+    (IP : InteractiveProtocol oSpec StmtIn WitIn pSpec)
+    (impl : QueryImpl oSpec (StateT σ ProbComp))
+    (f : QueryImpl (duplexSpongeOracle StmtIn U) Id) (stmt : StmtIn) (wit : WitIn) (s : σ) :
+    let ambient : QueryImpl _ (StateT σ ProbComp) := impl.withUniformCoins
+    (simulateQ (ScheduledExecution.interp ambient f)
+      ((IP.duplexSpongeFiatShamir δ (samplePrivateUniform (publicSpec := oSpec) (Vector U δ))).run
+        stmt wit)).run' s =
+    ($ᵗ (Vector U δ)) >>= fun salt =>
+      (simulateQ (ScheduledExecution.interp ambient f)
+        ((IP.duplexSpongeFiatShamir δ (pure salt)).run stmt wit)).run' s := by
+  let ambient : QueryImpl _ (StateT σ ProbComp) := impl.withUniformCoins
+  change (simulateQ (ScheduledExecution.interp ambient f) _).run' s = _
+  have hStart := ScheduledExecution.interp_start ambient f stmt
+  have hSalt := (QueryImpl.simulateQ_add_liftM_left ambient
+    (⟨fun q => pure (f q)⟩ : QueryImpl _ (StateT σ ProbComp))
+    (samplePrivateUniform (publicSpec := oSpec) (Vector U δ))).trans
+    (simulateQ_samplePrivateUniform impl (Vector U δ))
+  change simulateQ (ScheduledExecution.interp ambient f) _ = _ at hSalt
+  simp only [ambient] at hStart hSalt ⊢
+  simp only [NonInteractiveArgument.run, InteractiveProtocol.Core.duplexSpongeFiatShamir,
+    InteractiveProver.duplexSpongeFiatShamir, Prover.generateDSFSPayload, simulateQ_bind,
+    bind_assoc, pure_bind, monadLift_pure, hStart, hSalt,
+    StateT.run'_eq, StateT.run_bind, StateT.run_monadLift, monadLift_self, bind_pure_comp,
+    bind_map_left, map_bind]
+
+variable [VCVCompatible U] [VCVCompatible StmtIn]
+
+/-- **Full-walk perfect completeness.** With a uniform private salt and a random sponge
+realization, the full-walk argument is perfectly complete whenever the interactive protocol is.
+No preservation condition is imposed on the verifier message handlers. -/
+theorem uniform_perfectCompleteness (δ : ℕ) [SampleableType (Vector U δ)]
+    (IP : InteractiveProtocol oSpec StmtIn WitIn pSpec)
+    (init : ProbComp σ) (impl : QueryImpl oSpec (StateT σ ProbComp))
+    (relation : Set (StmtIn × WitIn))
+    (h : IP.completeness init impl relation 0) :
+    (IP.duplexSpongeFiatShamirUniform (U := U) δ).completeness
+      (sampleWithState init) (withStatefulOracle impl) relation 0 := by
+  apply (withLeadingPrivateCoins_completeness_iff _ _ impl relation 0).mpr
+  intro stmt wit hrel
+  simp only [sampleWithState, bind_assoc, pure_bind, simulateQ_withStatefulOracle_run',
+    run_split_private_salt, ENNReal.coe_zero, tsub_zero, ← map_bind]
+  apply le_of_eq
+  symm
+  apply prEvent_eq_one_of_forall_mem_support
+  intro b hb
+  simp only [mem_support_bind_iff] at hb
+  obtain ⟨s, hs, realization, _, salt, _, hb⟩ := hb
+  have hFixed := perfectCompleteness_fixed IP init impl.withUniformCoins
+    (realizationAnswer realization) salt relation h stmt wit hrel
+  simp only [ENNReal.coe_zero, tsub_zero, ← map_bind] at hFixed
+  apply (prEvent_eq_one_iff _ (· = true)).mp (le_antisymm (prEvent_le_one _) hFixed) b
+  simp only [mem_support_bind_iff]
+  exact ⟨s, hs, hb⟩
+
+/-- With a uniform salt and a random sponge realization, the full-walk argument accepts with the
+law of the recorded reference acceptance. No hypothesis on the verifier message handlers. -/
+theorem uniform_acceptance_eq_recorded (δ : ℕ) [SampleableType (Vector U δ)]
+    (IP : InteractiveProtocol oSpec StmtIn WitIn pSpec)
+    (init : ProbComp σ) (impl : QueryImpl oSpec (StateT σ ProbComp))
+    (stmt : StmtIn) (wit : WitIn) :
+    (do
+      let initial ← sampleWithState init
+      (simulateQ (withStatefulOracle impl.withUniformCoins)
+        ((IP.duplexSpongeFiatShamir δ (samplePrivateUniform (Vector U δ))).run stmt wit)).run'
+          initial) =ᵈ
+    (do
+      let s ← init
+      let realization ← DuplexSpongeOracleFamily.sample StmtIn U
+      let salt ← ($ᵗ (Vector U δ) : ProbComp (Vector U δ))
+      CompletenessError.recordedAcceptance IP impl.withUniformCoins
+        (realizationAnswer realization) salt stmt wit s) := by
+  simp only [sampleWithState, bind_assoc, pure_bind, simulateQ_withStatefulOracle_run',
+    run_split_private_salt]
+  refine EvalDistEq.bind_right init fun s => ?_
+  refine EvalDistEq.bind_right (DuplexSpongeOracleFamily.sample StmtIn U) fun realization => ?_
+  refine EvalDistEq.bind_right ($ᵗ (Vector U δ) : ProbComp (Vector U δ)) fun salt => ?_
+  exact acceptance_eq_recorded IP _ _ stmt wit salt s
+
+/-- A sampleable type is finite and nonempty, so it carries a noncomputable `VCVCompatible`
+structure. The quantitative proof uses it for the challenge spaces, so the public theorem needs
+only their samplers. -/
+@[instance_reducible]
+private noncomputable def vcvCompatibleOfSampleable (α : Type) [SampleableType α] :
+    VCVCompatible α :=
+  letI := Fintype.ofFinite α
+  { default := Classical.arbitrary α, type_decidableEq' := Classical.decEq α }
+
+/-- **Full-walk completeness error.** For an interactive protocol with completeness error `ε`,
+the full-walk argument has completeness error at most `ε + min 1 (L² / |U|^C) + ∑ᵢ εᵢ`, the
+bound of `duplex_sponge_fiat_shamir_payload_completeness`, with no hypothesis on the verifier
+message handlers. -/
+theorem uniform_completeness (δ : ℕ) [SampleableType (Vector U δ)]
+    (bias : Codec.DecoderBias (inferInstance : Codec pSpec U))
+    (IP : InteractiveProtocol oSpec StmtIn WitIn pSpec)
+    (init : ProbComp σ) (impl : QueryImpl oSpec (StateT σ ProbComp))
+    (relation : Set (StmtIn × WitIn)) (ε : ℝ≥0) (hnd : NondegenerateRounds pSpec)
+    (h : IP.completeness init impl relation ε) :
+    (IP.duplexSpongeFiatShamirUniform (U := U) δ).completeness
+      (sampleWithState init) (withStatefulOracle impl) relation
+      (ε + (CompletenessError.spongeLoss (pSpec := pSpec) (U := U) δ +
+        ∑ i, bias.bound i)) :=
+  letI : ∀ i, VCVCompatible (pSpec.Challenge i) := fun _ => vcvCompatibleOfSampleable _
+  (withLeadingPrivateCoins_completeness_iff _ _ impl relation _).mpr
+    (CompletenessError.completeness_of_recordedAcceptance δ bias IP init impl relation ε hnd h _
+      fun stmt wit => uniform_acceptance_eq_recorded δ IP init impl stmt wit)
+
+end DuplexSpongeFS.FullWalk

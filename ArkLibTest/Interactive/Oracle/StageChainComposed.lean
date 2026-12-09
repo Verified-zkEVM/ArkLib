@@ -23,6 +23,9 @@ The last tests prove completeness at symbolic length. An even stage has no messa
 an even statement `n` with the output `n + 2`. `StageChain.Provers.iterate` gives provers for `n`
 even stages, `StageChain.Provers.iterate_induction` proves them complete with error `0`, and
 `StageChain.Provers.completeness` gives completeness of the whole chain.
+
+The count-down tests build chains with `StageChain.Composed.iterateDownFree` from segments that
+each append one digit to the statement, and check that the segment added last runs first.
 -/
 
 open PFunctor PFunctor.FreeM Interactive Interaction Interaction.TwoParty.Lens
@@ -327,33 +330,60 @@ boundary. -/
 def evensProvers (n : ℕ) : StageChain.Provers isEven (evens n).chain Unit isEven :=
   StageChain.Provers.iterate n (S := fun _ => ℕ) (B := fun _ => noOracles) (W := fun _ => Unit)
     (R := fun _ => isEven) (fun i => (even i).seg)
-    (fun _ _ Pt => .cons isEven evenProver 0 fun _ => Pt) (.nil noOracles) .nil
+    (fun _ _ Pt => .cons isEven evenProver fun _ => Pt) (.nil noOracles) .nil
 
-/-- The provers of `evens n` are complete, start from `isEven` and have error `0`, at symbolic
+/-- The provers of `evens n` are complete with error `0` and start from `isEven`, at symbolic
 `n`. -/
 theorem evensProvers_spec (n : ℕ) :
-    (evensProvers n).Complete ∧ (evensProvers n).relIn = isEven ∧
-      (evensProvers n).error = 0 :=
+    (evensProvers n).Complete 0 ∧ (evensProvers n).relIn = isEven :=
   StageChain.Provers.iterate_induction n (S := fun _ => ℕ) (B := fun _ => noOracles)
     (W := fun _ => Unit) (R := fun _ => isEven) (fun i => (even i).seg)
-    (fun _ _ Pt => .cons isEven evenProver 0 fun _ => Pt)
-    (fun _ _ Pt => Pt.Complete ∧ Pt.relIn = isEven ∧ Pt.error = 0)
-    (fun _ _ Pt ⟨hc, _, herr⟩ => by
-      refine ⟨StageChain.Provers.complete_cons _ _ _ _ (fun _ => even_completeness _)
-        fun _ => hc, rfl, ?_⟩
-      refine (StageChain.Provers.error_cons _ _ _ _).trans ?_
-      simp [herr])
-    (.nil noOracles) .nil ⟨trivial, rfl, rfl⟩
+    (fun _ _ Pt => .cons isEven evenProver fun _ => Pt)
+    (fun _ _ Pt => Pt.Complete 0 ∧ Pt.relIn = isEven)
+    (fun _ _ _ ⟨hc, _⟩ =>
+      ⟨(StageChain.Provers.complete_cons _ _ _ (fun _ => even_completeness _) fun _ => hc).mono
+        (add_zero 0).le, rfl⟩)
+    (.nil noOracles) .nil ⟨trivial, rfl⟩
 
 /-- Perfect completeness of `n` even stages, at symbolic `n`, for every challenge sampler. -/
 example (n : ℕ)
     (challenges : QueryImpl (challengeSpec oracleRoles (evens n).chain.protocol) ProbComp) :
     ((evensProvers n).reduction (evens n).compatibility).completeness
-      (.ofStateless challenges) isEven (evensProvers n).output 0 := by
-  obtain ⟨hc, -, herr⟩ := evensProvers_spec n
-  have h := StageChain.Provers.completeness (evensProvers n)
-    (evens n).compatibility hc challenges
-  rw [herr] at h
-  exact h
+      (.ofStateless challenges) isEven (evensProvers n).output 0 :=
+  StageChain.Provers.completeness (evensProvers n) (evens n).compatibility
+    (evensProvers_spec n).1 challenges
+
+/-! ## Count-down iteration -/
+
+/-- Accept every statement `n` with the output `10 * n + t`, and forward the inputs. -/
+def tagVerifier (t : ℕ) : OracleVerifier zero ℕ ℕ noOracles noOracles where
+  verify stmt _ := OptionT.mk (pure (some (10 * stmt + t)))
+  outputMap _ _ := OracleMap.fst _ _
+
+/-- The tag decision accepts the statement with the digit `t` appended. -/
+def tagAccepts (t : ℕ) : OracleVerifier.Accepts (tagVerifier t) where
+  out stmt _ _ := 10 * stmt + t
+  outQ stmt _ := pure (10 * stmt + t)
+  simulateQ_outQ _ _ _ := rfl
+  accepted stmt v data t' h := by
+    simp only [OracleVerifier.verifyWith, tagVerifier, OptionT.run_mk, simulateQ_pure] at h
+    exact (Option.some.inj h).symm
+
+/-- Segment `k` puts the stage that appends the digit `k + 1` in front of the chain. -/
+def tagSeg (k : ℕ) (t : StageChain.Composed ℕ noOracles ℕ noOracles) (ht : t.Free) :
+    (c : StageChain.Composed ℕ noOracles ℕ noOracles) × c.Free :=
+  StageChain.Composed.consFreeSeg zero (tagVerifier (k + 1)) zeroDraw (tagAccepts (k + 1))
+    (fun _ => OracleMap.fst _ _) (fun _ => rfl) t ht
+
+/-- The chain after `k` tag segments in front of the empty chain. -/
+def tags (k : ℕ) : StageChain.Composed ℕ noOracles ℕ noOracles :=
+  (StageChain.Composed.iterateDownFree (StmtIn := fun _ => ℕ) (B := fun _ => noOracles) tagSeg
+    (.nil noOracles) (StageChain.Composed.nil_free noOracles) k).1
+
+-- The segment added last runs first: from 0, the three-segment chain appends 3, then 2, then 1.
+example : ((tags 3).verifier.verifyOn 0 (fun i => i.elim) ⟨⟩ == some 321) = true := by decide
+
+-- With no segments, the chain is the empty chain and accepts its input statement.
+example : ((tags 0).verifier.verifyOn 7 (fun i => i.elim) ⟨⟩ == some 7) = true := by decide
 
 end Interactive.ComposedChainTests

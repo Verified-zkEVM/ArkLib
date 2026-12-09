@@ -12,14 +12,17 @@ import Mathlib.Data.ZMod.Basic
 # Acceptance tests for `Choreo`
 
 1. Plain-mode `PlainChoreo` test: `#guard_msgs` execution, `Choreo.verifier`, `Choreo.reduction`,
-   and unconditional plain endpoint projection (`Choreo.reduction_run_eq_jointRun`).
+   unconditional plain endpoint projection (`Choreo.reduction_run_eq_jointRun`), and a check that
+   the verifier does not depend on the honest prover (`Choreo.toPublic`).
 2. Oracle-mode Sumcheck (`sumcheckRoundScript`): `#guard_msgs` tests over `ZMod 17` and
    `OracleReduction.completeness` (`ε = 0`) via `Choreo.oracleReduction_runOutcome_eq_jointRun`.
 3. Virtual oracle `linComb` and `batchedFriBatchScript` with `#guard_msgs` check over `ZMod 17`.
 4. `Choreo.erase` commutation checks (both theorem-level and `#guard_msgs` over `ZMod 17`).
 5. Universe, smart-constructor, `mapBundle` transport, `oracleAccepts`, and deterministic `#eval`
-   execution checks.
+   execution checks. A public script written on its own (`Choreo.Public.oracleVerifier`) runs, and
+   equals the verifier of a script whose honest prover is noncomputable.
 6. Axiom-cleanliness guards (`Lean.collectAxioms`).
+7. `VerifierComp.sumFin` on an empty domain and with passing and failing checks.
 -/
 
 open Interactive Choreo Interaction PFunctor FreeM Interaction.TwoParty.Lens OracleComp
@@ -41,7 +44,7 @@ def plainMulChoreo {R : Type} [Add R] [Mul R] [One R] [DecidableEq R] (stmt : R)
     PlainChoreo R Unit R (plainMulProto R) :=
   .plainSendDet R (fun wit => ⟨wit, ()⟩) fun a =>
   .challenge R fun c =>
-  .guard "witness_plus_one" (decide (a + 1 = stmt)) <|
+  .check "witness_plus_one" (decide (a + 1 = stmt)) <|
   .plainDone (a * c)
 
 -- Accepting plain transcript over `ZMod 17`: `stmt = 5`, `wit = 4`, `c = 3` -> `4 * 3 = 12`.
@@ -65,6 +68,24 @@ theorem plainMul_run_eq {R : Type} [Add R] [Mul R] [One R] [DecidableEq R] (stmt
     (Interactive.Choreo.reduction (plainMulChoreo (R := R))).run stmt wit =
       Interactive.Choreo.plainJointRun (plainMulChoreo (R := R)) stmt wit :=
   Interactive.Choreo.reduction_run_eq_jointRun (plainMulChoreo (R := R)) stmt wit
+
+/-- The same protocol with a different honest prover: it sends `wit + wit` instead of `wit`, and
+keeps a private state of type `R` instead of `Unit`. -/
+def plainMulChoreo' {R : Type} [Add R] [Mul R] [One R] [DecidableEq R] (stmt : R) :
+    PlainChoreo R R R (plainMulProto R) :=
+  .plainSendDet R (fun wit => ⟨wit + wit, wit⟩) fun a =>
+  .challenge R fun c =>
+  .check "witness_plus_one" (decide (a + 1 = stmt)) <|
+  .plainDone (a * c)
+
+/-- The verifier reads only the public part of a script: two scripts that differ only in the
+honest prover have the same public part, and so the same verifier, by `rfl`. -/
+example {R : Type} [Add R] [Mul R] [One R] [DecidableEq R] (stmt : R) :
+    (plainMulChoreo stmt).toPublic = (plainMulChoreo' stmt).toPublic := rfl
+
+example {R : Type} [Add R] [Mul R] [One R] [DecidableEq R] :
+    Interactive.Choreo.verifier (plainMulChoreo (R := R)) =
+      Interactive.Choreo.verifier (plainMulChoreo' (R := R)) := rfl
 
 end PlainTest
 
@@ -131,13 +152,13 @@ def sumcheckRoundScript {R : Type} [CommRing R] [DecidableEq R]
       (R × List R)
       (OracleProtocol.oracle C.U C.toInterface
         (OracleProtocol.challenge R OracleProtocol.done)) :=
-  .sendOracleInterface C.U C.toInterface (fun () f => pure (roundFn f stmt.2, ())) fun h_g =>
+  .sendOracle C.U C.toInterface (fun () f => pure (roundFn f stmt.2, ())) fun h_g =>
   .challenge R fun r =>
   .finish h_f.weaken do
-    let v0 ← VerifierComp.ask h_g 0
-    let v1 ← VerifierComp.ask h_g 1
+    let v0 ← VerifierComp.query h_g 0
+    let v1 ← VerifierComp.query h_g 1
     VerifierComp.check "sum_eq_claim" (decide (v0 + v1 = stmt.1))
-    let vr ← VerifierComp.ask h_g r
+    let vr ← VerifierComp.query h_g r
     pure (vr, stmt.2 ++ [r])
 
 private def testF : EvalFn (ZMod 17) 1 := ⟨fun x => 3 + 5 * x 0⟩
@@ -218,7 +239,7 @@ theorem sumcheckRound_perfectCompleteness {R : Type} [CommRing R] [DecidableEq R
     simp only [Interactive.Choreo.jointRun, Interactive.Choreo.jointRunAux, sumcheckRoundScript,
       Interactive.Choreo.liftUnif, Interactive.Choreo.liftChalOracle,
       Interactive.Choreo.liftChalChallenge, Interactive.Choreo.drawRootChal,
-      VerifierComp.eval_monadBind, VerifierComp.eval_ask, VerifierComp.eval_check,
+      VerifierComp.eval_monadBind, VerifierComp.eval_query, VerifierComp.eval_check,
       VerifierComp.eval_monadPure, PrefixOf.map, OracleMap.id, OracleMap.snd, OracleMap.fst,
       OracleMap.comp, Function.comp_apply, polyVecCarrier, UnivCarrier.toInterface,
       OracleInterface.answer, simulateQ_pure, simulateQ_bind, LawfulMonad.pure_bind,
@@ -448,19 +469,19 @@ abbrev plainCoinTree : Protocol :=
     Protocol.challenge ℕ
       (Protocol.message ℕ fun _ => Protocol.done)
 
-/-- Plain-mode script exercising `plainProve`, `plainSend`, `sendDet`, `.verifierStep`, `.guard`,
-and `.challenge`. -/
+/-- Plain-mode script exercising `plainProverUpdate`, `plainSend`, `sendDet`, `.verifierRun`,
+`.check`, and `.challenge`. -/
 def plainCoinScript (expected : ℕ) :
     Interactive.PlainChoreo ℕ ℕ ℕ plainCoinTree :=
-  Interactive.Choreo.plainProve (fun p => do
+  Interactive.Choreo.plainProverUpdate (fun p => do
       let r : Fin 5 ← liftM (unifSpec.query 4)
       pure (p + r.val)) <|
     Interactive.Choreo.plainSend ℕ (fun p => do
       let c : Fin 3 ← liftM (unifSpec.query 2)
       pure ⟨p + c.val, p + c.val⟩) fun a =>
-      .verifierStep (.check "msg_nonneg" (a ≥ expected) >>= fun _ => .pure (a + 1)) fun b =>
+      .verifierRun (.check "msg_nonneg" (a ≥ expected) >>= fun _ => .pure (a + 1)) fun b =>
         .challenge ℕ fun ch =>
-          .guard "chal_ok" (ch == 7) <|
+          .check "chal_ok" (ch == 7) <|
             Interactive.Choreo.sendDet ℕ (fun p _ => ⟨p + ch, p + b⟩) fun z =>
               Interactive.Choreo.plainDone (z + b)
 
@@ -509,39 +530,37 @@ abbrev richOracleTree : OracleProtocol :=
     (OracleProtocol.message (ZMod 17) fun _ =>
       OracleProtocol.challenge (ZMod 17) OracleProtocol.done)
 
-/-- Deterministic `sendOracle` script exercising `Choreo.sendOracle` on an `OracleSlot`,
-`sendDet`, `.challenge`, and `.finish`. -/
+/-- Oracle script exercising `.sendOracle`, `sendDet`, `.challenge`, and `.finish`. -/
 def sendOracleSmoke (stmt : ZMod 17) :
     Interactive.Choreo .oracle (.base (mvSlot (ZMod 17) 1).bundle)
       richOutBundle Unit Unit (ZMod 17) richOracleTree :=
-  let slot : OracleSlot := ⟨PolyVec (ZMod 17) 1, (polyVecCarrier (ZMod 17) 1).toInterface⟩
-  Interactive.Choreo.sendOracle slot
+  .sendOracle (PolyVec (ZMod 17) 1) (polyVecCarrier (ZMod 17) 1).toInterface
     (fun () inFn => pure (testRoundFn inFn [], ())) fun hOut =>
     Interactive.Choreo.sendDet (ZMod 17) (fun () _ => ⟨stmt, ()⟩) fun claimed =>
       .challenge (ZMod 17) fun r =>
-        .finish (OracleHandle.weaken hOut)
+        .finish hOut.weaken
           (VerifierComp.pure (claimed + r))
 
-/-- Oracle-mode script exercising `sendOracleDet`, oracle-mode `.send`, `.proverStep`, mid-script
-`.verifierStep`, oracle-mode `.guard`, `.challenge`, and `.finish`. -/
+/-- Oracle-mode script exercising `sendOracleDet`, oracle-mode `.send`, `.proverUpdate`, mid-script
+`.verifierRun`, oracle-mode `.check`, `.challenge`, and `.finish`. -/
 def richOracleScript (threshold : ℕ) (stmt : ZMod 17) :
     Interactive.Choreo .oracle (.base (mvSlot (ZMod 17) 1).bundle)
       richOutBundle ℕ (ℕ × ZMod 17) (ZMod 17) richOracleTree :=
   letI := (polyVecCarrier (ZMod 17) 1).toInterface
   Interactive.Choreo.sendOracleDet (PolyVec (ZMod 17) 1)
     (fun p inFn => (testRoundFn inFn [], p + 1)) fun hOut =>
-    .proverStep (fun p _ => do
+    .proverUpdate (fun p _ => do
         let r : Fin 5 ← liftM (unifSpec.query 4)
         pure (p + r.val)) <|
-      .verifierStep (do
-          let v0 : ZMod 17 ← VerifierComp.ask hOut (0 : ZMod 17)
-          let v1 : ZMod 17 ← VerifierComp.ask hOut (1 : ZMod 17)
+      .verifierRun (do
+          let v0 : ZMod 17 ← VerifierComp.query hOut (0 : ZMod 17)
+          let v1 : ZMod 17 ← VerifierComp.query hOut (1 : ZMod 17)
           VerifierComp.check "sum_eq" (v0 + v1 == stmt)
           VerifierComp.pure (v0 + v1)) fun sumVal =>
         Interactive.Choreo.sendDet (ZMod 17) (fun p _ => ⟨sumVal, (p, sumVal)⟩) fun claimed =>
-          .guard "bound_ok" (claimed.val ≤ threshold) <|
+          .check "bound_ok" (claimed.val ≤ threshold) <|
             .challenge (ZMod 17) fun r =>
-              .finish (OracleHandle.weaken hOut)
+              .finish hOut.weaken
                 (VerifierComp.check "final_ok" (sumVal == claimed) >>= fun _ =>
                   VerifierComp.pure (claimed + r))
 
@@ -601,6 +620,87 @@ theorem richOracleMapBundle_eval (threshold : ℕ) (stmt : ZMod 17)
     (acceptOut == (0 : ZMod 17))
 
 end CoverageTests
+
+/-! ### 5b. A public script on its own -/
+
+section PublicTest
+
+/-- The protocol of `evalPublic`: one oracle message, a function `EvalFn (ZMod 17) 1`. -/
+abbrev evalTree : OracleProtocol :=
+  OracleProtocol.oracle (EvalFn (ZMod 17) 1) inferInstance OracleProtocol.done
+
+/-- The verifier's final step: query the oracle message at `![0]`, check that the answer is the
+statement, and output the answer. -/
+def evalBody (stmt : ZMod 17)
+    (h : OracleHandle (.extend (.base .empty) (OracleBundle.of (EvalFn (ZMod 17) 1) inferInstance))
+      ⟨EvalFn (ZMod 17) 1, inferInstance⟩) :
+    VerifierComp (.extend (.base .empty) (OracleBundle.of (EvalFn (ZMod 17) 1) inferInstance))
+      (ZMod 17) := do
+  let v : ZMod 17 ← VerifierComp.query h ![0]
+  VerifierComp.check "eval_eq_stmt" (v == stmt)
+  pure v
+
+/-- A public script written directly, with no prover: the prover sends a function `f`, and the
+verifier accepts when `f ![0]` is the statement. -/
+def evalPublic (stmt : ZMod 17) :
+    Choreo.Public .oracle (.base .empty) .empty (ZMod 17) evalTree :=
+  .sendOracle (EvalFn (ZMod 17) 1) inferInstance fun h =>
+    .finish (OracleMap.toEmpty _) (evalBody stmt h)
+
+-- The standalone public verifier runs: it accepts the function `x ↦ x 0 + 3` for the statement
+-- `3`, with output `3`, and rejects it for the statement `4`.
+/-- info: true -/
+#guard_msgs in
+#eval
+  let V := Choreo.Public.oracleVerifier evalPublic
+  let tr : OracleTranscript evalTree := ⟨(⟨fun x => x 0 + 3⟩ : EvalFn (ZMod 17) 1), ⟨⟩⟩
+  ((V.decisionOn ((3 : ZMod 17), ()) tr).map Prod.fst == some (3 : ZMod 17)) &&
+    (V.decisionOn ((4 : ZMod 17), ()) tr).isNone
+
+/-- A full script with the public part `evalPublic` whose honest prover is noncomputable: it
+sends a function chosen by `Classical.choice`. -/
+noncomputable def evalChoreo (stmt : ZMod 17) :
+    Interactive.Choreo .oracle (.base .empty) .empty Unit Unit (ZMod 17) evalTree :=
+  .sendOracle (EvalFn (ZMod 17) 1) inferInstance
+    (fun () _ => pure (Classical.choice ⟨(⟨fun _ => stmt⟩ : EvalFn (ZMod 17) 1)⟩, ()))
+    fun h => .finish (OracleMap.toEmpty _) (evalBody stmt h)
+
+/-- The public part of the noncomputable script is `evalPublic`. -/
+example (stmt : ZMod 17) : (evalChoreo stmt).toPublic = evalPublic stmt := rfl
+
+/-- The verifier of the noncomputable script is the standalone public verifier, which runs
+above. -/
+example :
+    Interactive.Choreo.oracleVerifier evalChoreo = Choreo.Public.oracleVerifier evalPublic := rfl
+
+end PublicTest
+
+/-! ### 7. `VerifierComp.sumFin` -/
+
+section SumFinTests
+
+variable {c : OracleScope} (d : c.bundle.Data)
+
+/-- The name of summand `i`'s check. -/
+def summandName : Fin 3 → String
+  | 0 => "summand_0"
+  | 1 => "summand_1"
+  | 2 => "summand_2"
+
+/-- Summand `i` makes a check named after `i` that holds unless `i = 1`, and returns `i`. -/
+def checkedSummand (i : Fin 3) : VerifierComp c ℕ := do
+  VerifierComp.check (summandName i) (i.val != 1)
+  pure i.val
+
+-- An empty sum makes no checks and evaluates to `0`.
+example : (VerifierComp.sumFin (c := c) (R := ℕ) 0 Fin.elim0).eval d = ([], 0) := rfl
+
+-- The summands' checks appear once each, in index order, failing ones included, and the value
+-- is the sum `0 + 1 + 2`. The check names differ, so a fold in the wrong order fails.
+example : (VerifierComp.sumFin 3 checkedSummand).eval d =
+    ([⟨"summand_0", true⟩, ⟨"summand_1", false⟩, ⟨"summand_2", true⟩], 3) := rfl
+
+end SumFinTests
 
 end Choreo.BasicTests
 
