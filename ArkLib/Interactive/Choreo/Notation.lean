@@ -26,9 +26,9 @@ protocol
   output (α, z), oracles g
 ```
 
-The notation adds no semantics. Each line expands into one constructor of `Choreo`, or, after the
-last message or challenge, into one step of the verifier's final computation (`Choreo.finish`).
-`Choreo.eval`, the projections and the security statements remain the only meaning of a script.
+The notation is a macro. It rewrites the lines into a `Choreo` term, and Lean elaborates that term
+like any other. `Choreo.eval`, the projections and the security statements give a script its
+meaning, and the notation adds none of its own.
 
 ## The lines
 
@@ -43,59 +43,85 @@ the data of the oracles in scope.
 * `verifier sends challenge r : C` expands to `Choreo.challenge C fun r => k`.
 * `verifier queries a := h q` expands to
   `Choreo.verifierRun (VerifierComp.query h q) fun a => k`.
-* `verifier queries a i := h q for i : Fin n` expands to
-  `Choreo.verifierRun (VerifierComp.ofFn n fun i => VerifierComp.query h q) fun a => k`.
+* `verifier queries a i := h q for i < n` expands to
+  `Choreo.verifierRun (VerifierComp.ofFn n fun (i : Fin n) => VerifierComp.query h q) fun a => k`.
 * `verifier checks "name" : φ` expands to `Choreo.check "name" (decide φ) k`.
 * `output e, oracles M, witness e'` expands to
   `Choreo.proverUpdate (fun w data => pure e') (Choreo.finish M.weaken (pure e))`.
 
 After the last `prover sends` or `verifier sends challenge` line, queries and checks become steps
-of the final computation instead: `VerifierComp.query h q >>= fun a => …`,
-`VerifierComp.ofFn n (fun i => VerifierComp.query h q) >>= fun a => …` and
+of the verifier's final computation, the second argument of `Choreo.finish`:
+`VerifierComp.query h q >>= fun a => …`,
+`VerifierComp.ofFn n (fun (i : Fin n) => VerifierComp.query h q) >>= fun a => …` and
 `VerifierComp.check "name" (decide φ) >>= fun _ => …`, ending in `pure e`.
 
 Optional parts:
 
 * `using I` may be left out when `X` has an `OracleInterface` instance.
-* A query line may give the answer type, `verifier queries a : T := h q`, and a query line over
-  `Fin n` the type of each answer, `verifier queries a i : T := h q for i : Fin n`.
+* A query line may give the answer type, `verifier queries a : T := h q`. A query line over
+  `i < n` may give the type of each answer, `verifier queries a i : T := h q for i < n`, where `T`
+  may depend on `i`; the answers then have type `(i : Fin n) → T`.
 * A check without a name is named by its source text.
 * Without `oracles`, the input oracles are not named, and the output oracles are the empty bundle
   (`OracleMap.toEmpty`). Without `witness`, the prover's state passes through unchanged and is not
   named.
 
-## Meaning of an oracle name
+## Names
 
-Each oracle has one name, and the name means what the party using it can do with it.
+The lines introduce names: the variables of the input pattern, the input oracles, the witness,
+and the names of messages, oracles, challenges and query answers. The names of oracles and of the
+witness mean different things to the two parties.
 
 * In a prover expression (the `:= e` of a `prover sends` line and the `witness e'` of the `output`
   line), an oracle name stands for the oracle's contents. The prover function reads them from the
-  scope data: `let F := (OracleMap.weaken F).f data`.
-* In a verifier line and in the `oracles M` of the `output` line, an oracle name stands for query
-  access, an `OracleMap` from the oracles in scope. The verifier can query it but cannot read it.
+  data of the oracles in scope, `let F := (OracleMap.weaken F).f data`, for each oracle whose name
+  occurs in the expression. Since the test for an occurrence does not look at binders, a local
+  variable of the same name inside the expression adds a `let` that the expression does not use.
+* In a verifier line and in the `oracles M` clause of the `output` line, an oracle name stands for
+  query access, an `OracleMap` from the oracles in scope. The verifier can query it but cannot
+  read it.
+* The witness is bound only in prover expressions.
 
-The witness is bound only in prover expressions. A verifier line that mentions it does not
-elaborate.
+A name that rebinds an oracle or the witness would therefore refer to the private value in prover
+expressions and to the public value in verifier lines. The macro rejects it: an oracle or the
+witness needs a name that no other line of the script introduces, and no later line may reuse
+it. Public names (input variables, messages, challenges and query answers) may be reused; the new
+value shadows the old one for both parties, as in ordinary Lean.
 
-## Trust
+The clauses of the `output` line see different names. The output statement `e` is the result of
+the verifier's final computation and sees the answers of the queries after the last move. The
+`oracles M` and `witness e'` clauses lie outside that computation, and the macro rejects them if
+they mention such an answer.
+
+## What Lean checks and what a reader trusts
 
 A theorem about a script is checked against the elaborated `Choreo` term, while a reader reads the
-notation. The notation is therefore trusted for the meaning of a script, though not for
-soundness: it emits ordinary terms that the kernel checks, and it adds no axioms. Three checks
-limit that trust.
+notation. The reader therefore trusts that the macro translates each line as the list above
+states. Since the macro emits ordinary terms that the kernel checks and adds no axioms, this trust
+concerns what a script means, not whether a proof about it is correct.
 
-* **A line-by-line translation.** The macro emits constructor applications, lambdas and `let`s,
-  one constructor per line, as the list above states. It runs no tactic and searches nothing.
-* **Information flow from types.** `Choreo.send` and `Choreo.sendOracle` give the scope data only
-  to the prover's message function, and the witness is only an argument of the prover's
-  functions. The rest of the script receives the public message or a query handle, never the
-  data. A verifier line that reads an oracle's contents or the witness does not elaborate,
-  whatever the macro does.
-* **A theorem in plain mathematics.** A protocol written in the notation comes with a theorem
-  that states `Choreo.eval` of the script (its checks, output statement and output oracles) in
-  ordinary Lean, proved by `rfl` or `simp`. A dropped or reordered check makes the theorem false.
-  The tests in `ArkLibTest/Interactive/Choreo/Notation.lean` prove such theorems, and prove that
-  scripts in the notation agree with hand-written scripts.
+* **The translation.** The macro works line by line on the syntax: each line becomes the
+  constructor or the verifier step that the list above gives. It also inserts the helper terms of
+  that list: `withInputOracles`, `OracleMap.weaken`, `VerifierComp.ofFn`, `decide`, and
+  `inferInstance` for an omitted `using` clause, which Lean resolves by instance search. It names
+  a check without a label by the source text of the condition. Lean elaborates the terms written
+  in a line, including any `by` blocks, as written.
+* **Information flow.** `Choreo.send` and `Choreo.sendOracle` give the oracle data only to the
+  prover's message function, and the witness is only an argument of the prover's functions. The
+  rest of the script receives the public message or a query handle. A verifier line therefore
+  cannot read an oracle's contents or the witness, whatever the macro emits. A verifier line that
+  names the witness fails to elaborate, unless a variable outside the script has the same name; it
+  then refers to that variable.
+* **The evaluation theorem.** A protocol written in the notation comes with a theorem that states
+  `Choreo.eval` of the script in ordinary Lean: on each transcript, the list of checks with their
+  names and outcomes, the output statement and the output oracles. A dropped check changes that
+  list, and so do two reordered checks unless they have the same name and the same outcome.
+  `Choreo.eval` does not run the prover's message functions and does not see the order or the
+  number of the verifier's queries. Tests that run the honest prover and the verifier cover them.
+
+The tests in `ArkLibTest/Interactive/Choreo/Notation.lean` prove evaluation theorems, prove that
+scripts in the notation agree with hand-written scripts, and run an oracle script to check its
+honest message, its output witness and the order of its queries.
 
 ## Main definitions
 
@@ -107,7 +133,7 @@ limit that trust.
 
 ## Implementation notes
 
-* The words of a line are non-reserved tokens, so `input`, `output` and `verifier` remain
+* Since the words of a line are non-reserved tokens, `input`, `output` and `verifier` remain
   ordinary identifiers outside the notation.
 * The notation does not yet cover prover randomness, prover-state updates before the `output`
   line, or named components of a product oracle. A query to a product oracle needs its answer
@@ -180,11 +206,11 @@ answer `a`. The answer type `T` is optional. -/
 syntax (name := queryLine) &"verifier " &"queries " ident (" : " term)? " := " ident term:max :
   protocolLine
 
-/-- `verifier queries a i : T := h q for i : Fin n`: the verifier queries the oracle `h` at `q`
-for `i = 0, …, n - 1`, in this order, and names the answers `a i`. The answer type `T` is
-optional. -/
+/-- `verifier queries a i : T := h q for i < n`: the verifier queries the oracle `h` at `q` for
+`i = 0, …, n - 1`, in this order, and names the answers `a i`. The answer type `T` is optional and
+may depend on `i`. -/
 syntax (name := queryEachLine) &"verifier " &"queries " ident ident (" : " term)? " := " ident
-  term:max " for " ident " : " term : protocolLine
+  term:max " for " ident " < " term : protocolLine
 
 /-- `verifier checks "name" : φ`: the verifier checks the decidable proposition `φ` under the
 name `"name"`, and rejects if it fails. Without a name, the check is named by the source text of
@@ -192,22 +218,32 @@ name `"name"`, and rejects if it fails. Without a name, the check is named by th
 syntax (name := checkLine) &"verifier " &"checks " (str " : ")? term : protocolLine
 
 /-- `output e, oracles M, witness e'`: the output statement is `e`, the output oracles are `M`
-and the prover's private state at the end is `e'`. Both clauses are optional. -/
+and the prover's private state at the end is `e'`. Both clauses are optional. The statement `e`
+may use the answers of queries after the last move; the clauses `M` and `e'` may not. -/
 syntax (name := outputLine) &"output " term (atomic(", " &"oracles ") term)?
   (atomic(", " &"witness ") term)? : protocolLine
 
 /-- **The protocol notation.** `protocol` followed by indented lines, from an `input` line to an
 `output` line, is a script of type `Choreo.OracleScript` or `Choreo.PlainScript`. See the module
-documentation of `ArkLib.Interactive.Choreo.Notation` for the lines and their expansion. -/
+documentation of `ArkLib.Interactive.Choreo.Notation` for the lines, their expansion and the rules
+for names. -/
 scoped syntax (name := protocolNotation) "protocol" many1Indent(protocolLine) : term
 
-/-- Whether the identifier `n` occurs in `s`, alone or as the head of a dotted identifier such as
-`n.foo`. -/
-private meta partial def occurs (n : Name) (s : Syntax) : Bool :=
+/-- An occurrence in `s` of the identifier `n`, alone or as the head of a dotted identifier such
+as `n.foo`. The search does not look at binders: an occurrence bound inside `s` counts. -/
+private meta partial def findIdent (n : Name) (s : Syntax) : Option Syntax :=
   match s with
-  | .ident _ _ v _ => n.isPrefixOf v
-  | .node _ _ args => args.any (occurs n)
-  | _ => false
+  | .ident _ _ v _ => if n.isPrefixOf v then some s else none
+  | .node _ _ args => args.findSome? (findIdent n)
+  | _ => none
+
+/-- The identifiers without a dot in an input pattern: its variables, and constructor names such
+as `none` if the pattern has them. -/
+private meta partial def patternVars (s : Syntax) : Array Name :=
+  match s with
+  | .ident _ _ v _ => if v.isAtomic then #[v] else #[]
+  | .node _ _ args => args.foldl (fun acc a => acc ++ patternVars a) #[]
+  | _ => #[]
 
 /-- The `i`-th argument of the optional clause `opt`, if the clause is present. -/
 private meta def optArg (opt : Syntax) (i : Nat) : Option Syntax :=
@@ -217,8 +253,33 @@ private meta def optArg (opt : Syntax) (i : Nat) : Option Syntax :=
 private meta def isMove (s : Syntax) : Bool :=
   s.getKind == ``sendOracleLine || s.getKind == ``sendLine || s.getKind == ``challengeLine
 
-/-- The name of a check line: the given string, or the source text of the condition. -/
-private meta def checkName (s : Syntax) : TSyntax `str :=
+/-- Check a name `x` that a line introduces, against the names of the script so far. These are a
+pair: the names of the oracles and of the witness, each with a description for error messages, and
+every name the lines have introduced. The name `x` must not be the name of an oracle or of the
+witness, and if `x` names a new oracle or the witness (`isPrivate`), no line may have introduced
+it before. -/
+private meta def checkFresh (names : Array (Name × String) × Array Name) (x : Ident)
+    (isPrivate : Bool) : MacroM Unit := do
+  let n := x.getId
+  if let some (_, what) := names.1.find? (·.1 == n) then
+    Macro.throwErrorAt x s!"`{n}` already names {what}. A script cannot reuse the name of an \
+      oracle or of the witness, because prover expressions and verifier lines read it differently."
+  if isPrivate && names.2.contains n then
+    Macro.throwErrorAt x s!"`{n}` already names a value of this script. An oracle or the witness \
+      needs a name of its own, because prover expressions and verifier lines read it differently."
+
+/-- Record a public name: an input variable, a message, a challenge or a query answer. -/
+private meta def addPublic (names : Array (Name × String) × Array Name) (n : Name) :
+    Array (Name × String) × Array Name :=
+  (names.1, names.2.push n)
+
+/-- Record the name of an oracle or of the witness, described by `what`. -/
+private meta def addPrivate (names : Array (Name × String) × Array Name) (n : Name)
+    (what : String) : Array (Name × String) × Array Name :=
+  (names.1.push (n, what), names.2.push n)
+
+/-- The label of a check line: the given string, or the source text of the condition. -/
+private meta def checkLabel (s : Syntax) : TSyntax `str :=
   match optArg s[2] 0 with
   | some n => ⟨n⟩
   | none => Syntax.mkStrLit ((s[3].reprint.getD "check").trimAscii.toString)
@@ -230,134 +291,170 @@ private meta def queryBinder (s : Syntax) : MacroM Term := do
   | some T => `(($a : $(⟨T⟩)))
   | none => pure a
 
-/-- The parts of a query line over `Fin n`: the binder of the answers, with their type if the
-line gives one, and the query computation `VerifierComp.ofFn n fun i => VerifierComp.query h q`.
--/
-private meta def queryEachParts (s : Syntax) : MacroM (Term × Term) := do
+/-- The parts of a query line over `i < n`: the binder of the answers, with their type
+`(i : Fin n) → T` if the line gives `T`, and the query computation
+`VerifierComp.ofFn n fun (i : Fin n) => VerifierComp.query h q`. -/
+private meta def queryEachParts (names : Array (Name × String) × Array Name) (s : Syntax) :
+    MacroM (Term × Term) := do
   let a : Ident := ⟨s[2]⟩
   let i : Ident := ⟨s[3]⟩
   let h : Ident := ⟨s[6]⟩
   let q : Term := ⟨s[7]⟩
   let j : Ident := ⟨s[9]⟩
-  let T : Term := ⟨s[11]⟩
+  let n : Term := ⟨s[11]⟩
   unless i.getId == j.getId do
     Macro.throwErrorAt j s!"expected the index `{i.getId}` of `{a.getId} {i.getId}`"
-  let n ← match T with
-    | `(Fin $n) => pure n
-    | _ => Macro.throwErrorAt T "expected `Fin n`"
+  checkFresh names i false
   let binder ← match optArg s[4] 1 with
-    | some A => `(($a : Fin $n → $(⟨A⟩)))
+    | some A => `(($a : ($i : Fin $n) → $(⟨A⟩)))
     | none => pure a
-  return (binder, ← `(VerifierComp.ofFn $n fun $i => VerifierComp.query $h $q))
+  return (binder, ← `(VerifierComp.ofFn $n fun ($i : Fin $n) => VerifierComp.query $h $q))
 
 /-- The prover's function for a line, `fun w data => result`, where `result` first reads from
-`data` the contents of each oracle in `names` that occurs in `uses`. -/
-private meta def proverFun (names : Array Ident) (wit : Ident) (uses : Syntax) (result : Term) :
+`data` the contents of each oracle in `oracles` whose name occurs in `uses`. -/
+private meta def proverFun (oracles : Array Ident) (wit : Ident) (uses : Syntax) (result : Term) :
     MacroM Term := do
   let mut body := result
-  for n in names.reverse do
-    if occurs n.getId uses then
+  for n in oracles.reverse do
+    if (findIdent n.getId uses).isSome then
       body ← `(let $n := (OracleMap.weaken $n).f data; $body)
   `(fun $wit data => $body)
 
 /-- The verifier's final computation, from the lines after the last move: their queries and
-checks, then the output statement of the `output` line. Returns the computation, the output
-oracles and the prover's final state, if the `output` line gives them. -/
-private meta partial def finalComp : List Syntax → MacroM (Term × Option Term × Option Term)
+checks, then the output statement of the `output` line. `finals` are the answers of the queries
+before the current line. Returns the computation, the output oracles and the prover's final state,
+if the `output` line gives them. -/
+private meta partial def finalComp (names : Array (Name × String) × Array Name)
+    (finals : Array Ident) :
+    List Syntax → MacroM (Term × Option Term × Option Term)
   | [] => Macro.throwError "a protocol ends with an `output` line"
-  | [s] =>
-    if s.getKind == ``outputLine then do
-      let e : Term := ⟨s[1]⟩
-      return (← `(pure $e), (optArg s[2] 2).map (⟨·⟩), (optArg s[3] 2).map (⟨·⟩))
-    else Macro.throwErrorAt s "a protocol ends with an `output` line"
   | s :: rest => do
     let kind := s.getKind
     if kind == ``outputLine then
-      Macro.throwErrorAt s "`output` must be the last line"
-    let (k, M, w) ← finalComp rest
-    if kind == ``queryLine then
+      let M : Option Term := (optArg s[2] 2).map (⟨·⟩)
+      let w : Option Term := (optArg s[3] 2).map (⟨·⟩)
+      for a in finals do
+        for clause in [M, w] do
+          if let some occ := clause.bind (findIdent a.getId ·.raw) then
+            Macro.throwErrorAt occ s!"`{a.getId}` is the answer of a query after the last move. \
+              The output statement can use it, but the `oracles` and `witness` clauses cannot."
+      return (← `(pure $(⟨s[1]⟩)), M, w)
+    else if kind == ``queryLine then
+      let a : Ident := ⟨s[2]⟩
+      checkFresh names a false
+      let (k, M, w) ← finalComp (addPublic names a.getId) (finals.push a) rest
       let h : Ident := ⟨s[5]⟩
       let q : Term := ⟨s[6]⟩
       return (← `(VerifierComp.query $h $q >>= fun $(← queryBinder s) => $k), M, w)
     else if kind == ``queryEachLine then
-      let (binder, comp) ← queryEachParts s
+      let a : Ident := ⟨s[2]⟩
+      checkFresh names a false
+      let (binder, comp) ← queryEachParts names s
+      let (k, M, w) ← finalComp (addPublic names a.getId) (finals.push a) rest
       return (← `($comp >>= fun $binder => $k), M, w)
     else if kind == ``checkLine then
+      let (k, M, w) ← finalComp names finals rest
       let φ : Term := ⟨s[3]⟩
-      return (← `(VerifierComp.check $(checkName s) (decide ($φ)) >>= fun _ => $k), M, w)
-    else if kind == ``inputLine then
-      Macro.throwErrorAt s "`input` must be the first line"
+      return (← `(VerifierComp.check $(checkLabel s) (decide ($φ)) >>= fun _ => $k), M, w)
     else Macro.throwErrorAt s "unexpected line"
 
-/-- Expand the lines after the `input` line. `names` are the oracles in scope and `wit` names the
-prover's private state. -/
-private meta partial def expand (names : Array Ident) (wit : Ident) :
+/-- Expand the lines after the `input` line. `oracles` are the oracles in scope, `wit` names the
+prover's private state, and `names` are the names of the script so far. -/
+private meta partial def expand (oracles : Array Ident) (wit : Ident)
+    (names : Array (Name × String) × Array Name) :
     List Syntax → MacroM Term
   | [] => Macro.throwError "a protocol ends with an `output` line"
   | stx :: rest => do
     unless isMove stx || rest.any isMove do
-      let (comp, M, w) ← finalComp (stx :: rest)
+      let (comp, M, w) ← finalComp names #[] (stx :: rest)
       let out ← match M with
         | some M => `(OracleMap.weaken $M)
         | none => `(OracleMap.toEmpty _)
       let fin ← `(Choreo.finish $out $comp)
       return ← match w with
-        | some w => do `(Choreo.proverUpdate $(← proverFun names wit w (← `(pure $w))) $fin)
+        | some w => do `(Choreo.proverUpdate $(← proverFun oracles wit w (← `(pure $w))) $fin)
         | none => pure fin
     let kind := stx.getKind
     if kind == ``sendOracleLine then
       let g : Ident := ⟨stx[3]⟩
+      checkFresh names g true
       let X : Term := ⟨stx[5]⟩
       let e : Term := ⟨stx[8]⟩
       let I : Term ← match optArg stx[6] 1 with
         | some I => pure ⟨I⟩
         | none => `(inferInstance)
-      let msg ← proverFun names wit e (← `(pure ($e, $wit)))
-      let k ← expand (names.push g) wit rest
+      let msg ← proverFun oracles wit e (← `(pure ($e, $wit)))
+      let k ← expand (oracles.push g) wit (addPrivate names g.getId "an oracle") rest
       `(Choreo.sendOracle $X $I $msg fun $g => $k)
     else if kind == ``sendLine then
       let a : Ident := ⟨stx[2]⟩
+      checkFresh names a false
       let X : Term := ⟨stx[4]⟩
       let e : Term := ⟨stx[6]⟩
-      let msg ← proverFun names wit e (← `(pure ⟨$e, $wit⟩))
-      let k ← expand names wit rest
+      let msg ← proverFun oracles wit e (← `(pure ⟨$e, $wit⟩))
+      let k ← expand oracles wit (addPublic names a.getId) rest
       `(Choreo.send $X (P' := fun _ => _) $msg fun $a => $k)
     else if kind == ``challengeLine then
       let r : Ident := ⟨stx[3]⟩
+      checkFresh names r false
       let C : Term := ⟨stx[5]⟩
-      let k ← expand names wit rest
+      let k ← expand oracles wit (addPublic names r.getId) rest
       `(Choreo.challenge $C fun $r => $k)
     else if kind == ``checkLine then
       let φ : Term := ⟨stx[3]⟩
-      let k ← expand names wit rest
-      `(Choreo.check $(checkName stx) (decide ($φ)) $k)
+      let k ← expand oracles wit names rest
+      `(Choreo.check $(checkLabel stx) (decide ($φ)) $k)
     else if kind == ``queryLine then
+      let a : Ident := ⟨stx[2]⟩
+      checkFresh names a false
       let h : Ident := ⟨stx[5]⟩
       let q : Term := ⟨stx[6]⟩
-      let k ← expand names wit rest
+      let k ← expand oracles wit (addPublic names a.getId) rest
       `(Choreo.verifierRun (VerifierComp.query $h $q) fun $(← queryBinder stx) => $k)
     else if kind == ``queryEachLine then
-      let (binder, comp) ← queryEachParts stx
-      let k ← expand names wit rest
+      let a : Ident := ⟨stx[2]⟩
+      checkFresh names a false
+      let (binder, comp) ← queryEachParts names stx
+      let k ← expand oracles wit (addPublic names a.getId) rest
       `(Choreo.verifierRun $comp fun $binder => $k)
-    else if kind == ``inputLine then
-      Macro.throwErrorAt stx "`input` must be the first line"
-    else if kind == ``outputLine then
-      Macro.throwErrorAt stx "`output` must be the last line"
     else Macro.throwErrorAt stx "unexpected line"
+
+/-- Check the order of the lines: an `input` line first, an `output` line last, and neither
+anywhere else. -/
+private meta def checkOrder (first : Syntax) (rest : List Syntax) : MacroM Unit := do
+  unless first.getKind == ``inputLine do
+    Macro.throwErrorAt first "a protocol starts with an `input` line"
+  for s in rest do
+    if s.getKind == ``inputLine then
+      Macro.throwErrorAt s "`input` must be the first line"
+  for s in rest.dropLast do
+    if s.getKind == ``outputLine then
+      Macro.throwErrorAt s "`output` must be the last line"
+  match rest.getLast? with
+  | some last =>
+    unless last.getKind == ``outputLine do
+      Macro.throwErrorAt last "a protocol ends with an `output` line"
+  | none => Macro.throwErrorAt first "a protocol ends with an `output` line"
 
 macro_rules
   | `(protocol $lines*) => do
     match lines.toList.map (·.raw) with
     | first :: rest =>
-      unless first.getKind == ``inputLine do
-        Macro.throwErrorAt first "a protocol starts with an `input` line"
+      checkOrder first rest
       let pat : Term := ⟨first[1]⟩
       let F : Option Ident := (optArg first[2] 2).map (⟨·⟩)
-      let wit : Ident ← match optArg first[3] 2 with
-        | some w => pure ⟨w⟩
+      let W : Option Ident := (optArg first[3] 2).map (⟨·⟩)
+      let mut names : Array (Name × String) × Array Name := (#[], patternVars pat)
+      if let some F := F then
+        checkFresh names F true
+        names := addPrivate names F.getId "an oracle"
+      if let some W := W then
+        checkFresh names W true
+        names := addPrivate names W.getId "the witness"
+      let wit : Ident ← match W with
+        | some w => pure w
         | none => pure (mkIdent (← Macro.addMacroScope `w))
-      let body ← expand (F.map (#[·]) |>.getD #[]) wit rest
+      let body ← expand (F.map (#[·]) |>.getD #[]) wit names rest
       let body ← match F with
         | some F => `(withInputOracles fun $F => $body)
         | none => pure body

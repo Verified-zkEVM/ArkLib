@@ -11,21 +11,28 @@ import ArkLibTest.Interactive.Security.RoundByRoundKnowledgeTree
 /-!
 # Tests for the protocol notation
 
-Each script below is written in the `protocol` notation and checked in two ways:
+Each script below is written in the `protocol` notation and checked in up to three ways:
 
 * against a hand-written script from the existing tests, by proving that both have the same
   `Choreo.eval` on every transcript, or the same honest run;
-* by a theorem that states `Choreo.eval` of the script in ordinary Lean.
+* by a theorem that states `Choreo.eval` of the script in ordinary Lean;
+* by running the honest prover and the verifier.
 
 1. One round of oracle Sum-check, against `Choreo.BasicTests.sumcheckRoundScript`.
 2. The same round with the sum over an evaluation domain `D : Fin d → R`, which exercises the
-   query line over `Fin d` and `VerifierComp.eval_ofFn`.
+   query line over `i < d` and `VerifierComp.eval_ofFn`.
 3. The FRI fold, against `Security.RoundByRoundKnowledgeTreeTests.friFoldChoreo`.
 4. The plain fold with a witness, against `Security.RoundByRoundKnowledgeTreeTests.plainFoldChoreo`,
-   including an `#eval` of the honest run.
+   including a run of the honest prover whose private witness differs from the public values.
 5. A check without a name, which the notation names by its source text.
-6. Scripts that must not elaborate: a verifier line that reads an oracle's contents, a verifier line
-   that reads the witness, and malformed scripts.
+6. Query lines over `i < n` with answer types, before and after the last move, including answer
+   types that depend on `i`.
+7. A run of an oracle script: the honest message reads the oracle and the witness, the output
+   witness uses the input statement, and the verifier makes its queries in order and stops at a
+   failed check.
+8. Scripts that must not elaborate: a verifier line that reads an oracle's contents or the witness,
+   reused names of oracles and of the witness, a query answer after the last move in the `witness`
+   clause, and malformed scripts.
 -/
 
 open Interactive Interactive.Choreo Interaction OracleComp
@@ -93,7 +100,7 @@ def sumcheckRoundDomainPP (C : UnivCarrier R) (n : ℕ) (roundFn : EvalFn R n �
     input (t, xs), oracles f
     prover sends oracle g : C.U using C.toInterface := roundFn f xs
     verifier sends challenge r : R
-    verifier queries a i := g (D i) for i : Fin d
+    verifier queries a i := g (D i) for i < d
     verifier checks "sum" : ∑ i, a i = t
     verifier queries b := g r
     output (b, xs ++ [r]), oracles f
@@ -206,26 +213,33 @@ def plainFoldChallenge (r : F) : QueryImpl (challengeSpec plainRoles (plainFoldP
     | ⟨.inr ⟨_, .inl ⟨⟩⟩, h⟩ => nomatch h
     | ⟨.inr ⟨_, .inr ⟨_, n⟩⟩, _⟩ => n.elim⟩
 
-/-- The honest run of a plain fold script on `p₀ = 2`, `p₁ = 5`, `dom = ![1]` and `v₁ = ![5]` over
-`ℚ`, with challenge `3`: the challenge, the message at coefficient `0`, the prover's output
-statement and the verifier's output statement. -/
-def plainFoldRun (s : PlainScript ((Fin 1 → ℚ) × (Fin 1 → ℚ)) ℚ (plainFoldProto ℚ 0)
-    (Fin 1 → ℚ)) :
-    Option (ℚ × ℚ × ℚ × ℚ) :=
+/-- The honest run of a plain fold script over `ℚ` with `d = 1`, on the statement `p₀ = 2`,
+`v₁ = ![9]`, the witness `p₁ = 5 + 2X`, the domain `dom = ![2]` and the challenge `3`. It returns
+the challenge, the two coefficients of the message, the prover's output statement and the
+verifier's output statement. The public `v₁` is `p₁(2)`. No public value equals a coefficient of
+`p₁`, and a message computed from a public value in place of `p₁` would therefore differ. -/
+def plainFoldRun (s : PlainScript ((Fin 2 → ℚ) × (Fin 1 → ℚ)) ℚ (plainFoldProto ℚ 1)
+    (Fin 2 → ℚ)) :
+    Option (ℚ × ℚ × ℚ × ℚ × ℚ) :=
   let handler : QueryImpl
       (unifSpec + (([]ₒ : OracleSpec PEmpty.{1}) +
-        challengeSpec plainRoles (plainFoldProto ℚ 0))) Id :=
+        challengeSpec plainRoles (plainFoldProto ℚ 1))) Id :=
     detUnifImpl + ((⟨fun q => q.elim⟩ : QueryImpl ([]ₒ : OracleSpec PEmpty.{1}) Id) +
       plainFoldChallenge ℚ 3)
-  (Id.run (simulateQ handler ((Interactive.Choreo.reduction s).run (![2], ![5]) ![5]).run)).map
-    fun x => (x.1.1, x.1.2.1 0, x.2.1.1, x.2.2)
+  (Id.run (simulateQ handler
+    ((Interactive.Choreo.reduction s).run (![2, 0], ![9]) ![5, 2]).run)).map
+    fun x => (x.1.1, x.1.2.1 0, x.1.2.1 1, x.2.1.1, x.2.2)
 
--- The honest prover sends `q = 2 + 3 • 5 = 17`, the check `q(1) = 2 + 3 * 5` holds, and both
--- parties output the challenge `3`. The hand-written script runs the same way.
-/-- info: (some (3, 17, 3, 3), true) -/
+-- The honest prover sends `q = p₀ + 3 • p₁ = 17 + 6X`, the check `q(2) = p₀(2) + 3 * 9` holds
+-- (`29 = 29`), and both parties output the challenge `3`.
+/-- info: true -/
 #guard_msgs in
-#eval (plainFoldRun (plainFoldPP ℚ ![1]),
-  plainFoldRun (plainFoldPP ℚ ![1]) == plainFoldRun (plainFoldChoreo ℚ ![1]))
+#eval plainFoldRun (plainFoldPP ℚ ![2]) == some (3, 17, 6, 3, 3)
+
+-- The hand-written script runs the same way.
+/-- info: true -/
+#guard_msgs in
+#eval plainFoldRun (plainFoldPP ℚ ![2]) == plainFoldRun (plainFoldChoreo ℚ ![2])
 
 end PlainFold
 
@@ -243,40 +257,161 @@ def unnamedCheckPP : PlainScript ℕ ℕ oneMessageProto ℕ ℕ :=
     output a
 
 -- The check is named by its source text.
-/-- info: [("a + 1 = t", true)] -/
+/-- info: true -/
 #guard_msgs in
 #eval
   let tr : Transcript oneMessageProto := ⟨(4 : ℕ), ⟨⟩⟩
-  ((unnamedCheckPP 5).eval () tr).1.map fun c => (c.name, c.holds)
+  ((unnamedCheckPP 5).eval () tr).1.map (fun c => (c.name, c.holds)) == [("a + 1 = t", true)]
 
-/-! ### 6. Scripts that must not elaborate -/
+/-! ### 6. Query lines over `i < n` with answer types -/
+
+section QueryVectors
+
+/-- An oracle `ℕ → ℕ`, queried at a point. -/
+abbrev natSlot : OracleSlot := ⟨ℕ → ℕ, inferInstance⟩
+
+/-- A script with a query line over `i < 2` before the challenge and one over `i < 3` after it,
+both with the answer type `ℕ`. -/
+def queryVectorPP :
+    OracleScript Unit natSlot.bundle (ℕ × ℕ) .empty
+      (OracleProtocol.challenge ℕ OracleProtocol.done) :=
+  protocol
+    input (), oracles f
+    verifier queries a i : ℕ := f i.val for i < 2
+    verifier sends challenge r : ℕ
+    verifier queries b i : ℕ := f (r + i.val) for i < 3
+    output (a 1, b 2)
+
+/-- On the challenge `r`, the script outputs `(f 1, f (r + 2))` and makes no checks. -/
+theorem eval_queryVectorPP (f : ℕ → ℕ) (r : ℕ) :
+    (queryVectorPP ()).eval f ⟨r, ⟨⟩⟩ = ([], (f 1, f (r + 2)), ()) :=
+  rfl
+
+/-- The answer type at the point `i : Fin 2`: `ℕ` at `0` and `Bool` at `1`. -/
+abbrev depAnswer (i : Fin 2) : Type := if i.val = 0 then ℕ else Bool
+
+/-- The oracle interface of a dependent function on `Fin 2`, queried at a point. -/
+abbrev depInterface : OracleInterface ((i : Fin 2) → depAnswer i) where
+  Query := Fin 2
+  spec := depAnswer
+  answer f i := f i
+
+/-- An oracle whose answer type depends on the query. -/
+abbrev depSlot : OracleSlot := ⟨(i : Fin 2) → depAnswer i, depInterface⟩
+
+/-- A query line over `i < 2` whose answer type `depAnswer i` depends on `i`. -/
+def dependentQueryPP : OracleScript Unit depSlot.bundle (ℕ × Bool) .empty OracleProtocol.done :=
+  protocol
+    input (), oracles f
+    verifier queries a i : depAnswer i := f i for i < 2
+    output ((a 0 : ℕ), (a 1 : Bool))
+
+/-- The script outputs the oracle's values at `0` and `1`. -/
+theorem eval_dependentQueryPP (f : (i : Fin 2) → depAnswer i) :
+    (dependentQueryPP ()).eval f ⟨⟩ = ([], ((f 0 : ℕ), (f 1 : Bool)), ()) :=
+  rfl
+
+end QueryVectors
+
+/-! ### 7. A run of an oracle script -/
+
+section Run
+
+/-- The protocol of `runPP`: one public message `a : ℕ`. -/
+abbrev runProto : OracleProtocol := OracleProtocol.message ℕ fun _ => OracleProtocol.done
+
+/-- A script whose honest message reads the input oracle and the witness, whose verifier queries
+the oracle before and after a check, and whose output witness uses the input statement. The
+input statement `t`, the query answers `x` and `y` and the witness `w` are all distinct in the
+runs below. -/
+def runPP : OracleScript ℕ natSlot.bundle ℕ natSlot.bundle runProto ℕ ℕ :=
+  protocol
+    input t, oracles f, witness w
+    prover sends a : ℕ := f w + w
+    verifier queries x : ℕ := f (1 : ℕ)
+    verifier checks "first" : x = t + 1
+    verifier queries y : ℕ := f a
+    output x + y, oracles f, witness t + w
+
+/-- On the message `a`, the script checks `f 1 = t + 1`, outputs `f 1 + f a` and forwards `f`. -/
+theorem eval_runPP (t : ℕ) (f : ℕ → ℕ) (a : ℕ) :
+    (runPP t).eval f ⟨a, ⟨⟩⟩ = ([⟨"first", decide (f 1 = t + 1)⟩], f 1 + f a, f) :=
+  rfl
+
+/-- The challenge handler of `runProto`, which has no challenges. -/
+def runChallenges : QueryImpl (challengeSpec oracleRoles runProto) Id where
+  toFun
+  | ⟨.inl _, h⟩ => nomatch h
+  | ⟨.inr ⟨_, n⟩, _⟩ => n.elim
+
+/-- The honest run of `runPP` on the statement `t`, the oracle `q ↦ 10 + q` and the witness `w`:
+the honest message, the prover's output statement and final witness, and the verifier's output
+statement, `none` if it rejects. -/
+def runHonest (t w : ℕ) : ℕ × ℕ × ℕ × Option ℕ :=
+  let o := Id.run (simulateQ (detUnifImpl + runChallenges)
+    ((Interactive.Choreo.oracleReduction runPP).runOutcome t (fun q => 10 + q) w))
+  (o.1.1, o.2.1.1.1, o.2.1.2, o.2.2.map Prod.fst)
+
+-- With `t = 10` and `w = 3`: the message is `f 3 + 3 = 16`, the check `f 1 = 11` holds, both
+-- parties output `f 1 + f 16 = 37`, and the prover's final witness is `t + w = 13`.
+/-- info: true -/
+#guard_msgs in
+#eval runHonest 10 3 == (16, 37, 13, some 37)
+
+-- The message depends on the witness: with `w = 5` it is `f 5 + 5 = 20`.
+/-- info: true -/
+#guard_msgs in
+#eval runHonest 10 5 == (20, 41, 15, some 41)
+
+-- With `t = 11` the check fails and the verifier rejects. The prover's output does not depend on
+-- the verifier's checks.
+/-- info: true -/
+#guard_msgs in
+#eval runHonest 11 3 == (16, 37, 14, none)
+
+/-- The oracle `q ↦ 10 + q`, which records each query in its state. -/
+def loggingOracle : QueryImpl natSlot.bundle.spec (StateM (List ℕ)) where
+  toFun q := do
+    modify (· ++ [q])
+    pure (10 + q)
+
+/-- The verifier of `runPP` on the statement `t` and the message `a`, run against
+`loggingOracle`: its output statement, `none` if it rejects, and the queries it made, in order. -/
+def runQueries (t a : ℕ) : Option ℕ × List ℕ :=
+  let v : VerifierComp (.base natSlot.bundle) ℕ :=
+    (runPP t).toPublic.compile ⟨a, ⟨⟩⟩ (OracleMap.id natSlot.bundle)
+      (OracleMap.toEmpty natSlot.bundle)
+  (simulateQ loggingOracle (v.run (OracleMap.id natSlot.bundle)).run).run []
+
+-- The verifier queries `1`, checks, then queries the message `16`.
+/-- info: true -/
+#guard_msgs in
+#eval runQueries 10 16 == (some 37, [1, 16])
+
+-- When the check fails, the verifier rejects before its second query.
+/-- info: true -/
+#guard_msgs in
+#eval runQueries 11 16 == (none, [1])
+
+end Run
+
+/-! ### 8. Scripts that must not elaborate -/
 
 section Rejected
 
 variable (F : Type) [Field F] [DecidableEq F]
 
--- In a verifier line `f` is query access to the input oracles, not the pair of functions, so the
--- verifier cannot read `f.1 z`. The error names `f.f`, the data map of the oracle map `f`.
+-- In a verifier line `f` is query access to the input oracles, not the pair of functions, and the
+-- verifier cannot read `f.1 z`. Lean reads `f.1` as `f.f`, the data map of the oracle map `f`,
+-- which needs the oracle data as its argument. The test requires only the start of the error.
 /--
 error: Application type mismatch: The argument
   z
 has type
   F
 but is expected to have type
-  (OracleScope.base (friInSlot F).bundle).bundle.Data
-in the application
-  f.f z
----
-error: Application type mismatch: The argument
-  z
-has type
-  F
-but is expected to have type
-  (friInSlot F).bundle.spec.Domain
-in the application
-  f.impl z
 -/
-#guard_msgs (error, drop warning) in
+#guard_msgs (error, drop warning, substring := true) in
 def leakOracle :
     OracleScript Unit (friInSlot F).bundle (F × F) (friOutSlot F).bundle (friFoldProto F) :=
   protocol
@@ -289,7 +424,7 @@ def leakOracle :
     verifier checks "leak" : gz = f.1 z + α * f.2 z
     output (α, z), oracles g
 
--- The witness `p₁` is bound only in prover expressions, so a verifier line cannot mention it.
+-- A verifier line cannot mention the witness `p₁`, which is bound only in prover expressions.
 /-- error: Unknown identifier `p₁` -/
 #guard_msgs (error, drop warning) in
 def leakWitness {n d : ℕ} :
@@ -327,8 +462,77 @@ def wrongIndex {R : Type} [CommRing R] (C : UnivCarrier R) (n : ℕ)
     input (_t, xs), oracles f
     prover sends oracle g : C.U using C.toInterface := roundFn f xs
     verifier sends challenge r : R
-    verifier queries a i := g (D i) for j : Fin d
+    verifier queries a i := g (D i) for j < d
     output (r, xs), oracles f
+
+-- A message cannot reuse the name of the witness. Otherwise the prover's expressions would read the
+-- private `w` and the verifier's lines the public one.
+/--
+error: `w` already names the witness. A script cannot reuse the name of an oracle or of the
+witness, because prover expressions and verifier lines read it differently.
+-/
+#guard_msgs (error, drop warning) in
+def reuseWitness :
+    PlainScript Unit (ℕ × ℕ)
+      (Protocol.message ℕ fun _ => Protocol.message ℕ fun _ => Protocol.done) ℕ ℕ :=
+  protocol
+    input (), witness w
+    prover sends w : ℕ := w + 1
+    prover sends a : ℕ := w + 2
+    output (w, a), witness w
+
+-- A query answer cannot reuse the name of an oracle.
+/--
+error: `f` already names an oracle. A script cannot reuse the name of an oracle or of the
+witness, because prover expressions and verifier lines read it differently.
+-/
+#guard_msgs (error, drop warning) in
+def reuseOracle : OracleScript Unit natSlot.bundle ℕ natSlot.bundle OracleProtocol.done :=
+  protocol
+    input (), oracles f
+    verifier queries f : ℕ := f (5 : ℕ)
+    output f, oracles f
+
+-- A new oracle needs a name that no earlier line introduced.
+/--
+error: `g` already names a value of this script. An oracle or the witness needs a name of its
+own, because prover expressions and verifier lines read it differently.
+-/
+#guard_msgs (error, drop warning) in
+def oracleReusesChallenge :
+    OracleScript Unit natSlot.bundle ℕ natSlot.bundle
+      (OracleProtocol.challenge ℕ
+        (OracleProtocol.oracle (ℕ → ℕ) inferInstance OracleProtocol.done)) :=
+  protocol
+    input (), oracles f
+    verifier sends challenge g : ℕ
+    prover sends oracle g : ℕ → ℕ := fun q => f q
+    output 0, oracles f
+
+-- The witness cannot have the name of an input variable.
+/--
+error: `w` already names a value of this script. An oracle or the witness needs a name of its
+own, because prover expressions and verifier lines read it differently.
+-/
+#guard_msgs (error, drop warning) in
+def witnessReusesInput : PlainScript ℕ ℕ Protocol.done ℕ ℕ :=
+  protocol
+    input w, witness w
+    output w
+
+-- The `witness` clause lies outside the verifier's final computation and cannot use the answer `a`
+-- of the query after the last move. Without the check, `a` there would refer to the input `a`.
+/--
+error: `a` is the answer of a query after the last move. The output statement can use it, but the
+`oracles` and `witness` clauses cannot.
+-/
+#guard_msgs (error, drop warning) in
+def finalAnswerInWitness :
+    OracleScript ℕ natSlot.bundle ℕ natSlot.bundle OracleProtocol.done ℕ ℕ :=
+  protocol
+    input a, oracles f, witness w
+    verifier queries a : ℕ := f (4 : ℕ)
+    output a, oracles f, witness a + w
 
 end Rejected
 
