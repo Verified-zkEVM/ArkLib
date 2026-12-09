@@ -276,7 +276,9 @@ None of the FRI declarations in this section exist yet. The generic bad-event AP
   paths in the error of `soundness_of_badEvents`.
 
 The soundness PR applies these to the composed verifier `(chain ω s hs d l).verifier` with the
-draws `(chain ω s hs d l).chain.draw`. The tree, the events and the bounds below are intended.
+challenge oracle `⟨(chain ω s hs d l).chain.draw⟩`, a `QueryImpl` of the challenges only.
+`(chain ω s hs d l).chain.challengeImpl` has a different type: it also covers the prover's
+private coins. The tree, the events and the bounds below are intended.
 
 **Languages.** The input language is the strict `δ`-neighborhood of the initial code: the inputs
 whose word, restricted to `ω`, has relative distance less than `δ` from some evaluation on `ω` of
@@ -309,7 +311,8 @@ folds is not part of the event. It is a premise of the bound, which `BadEventTre
 supplies, since it recurses only through challenges that are not bad.
 
 **Query bound.** For an input outside the input language and a prefix with no bad fold, the query
-event has probability at most `(1 - min θ δ) ^ l`. The argument takes an arbitrary adversarial
+event has probability at most `ENNReal.ofReal (1 - min θ δ) ^ l`, an error in `ℝ≥0∞` as
+D16's costs are, with `θ` and `δ` real. The argument takes an arbitrary adversarial
 history. If the revealed polynomial passes the degree check, the local check bridge
 (`roundConsistencyCheck_eq_foldValue`, with `fiberPoint_injective` and `fiberPoint_pow`) turns a
 passing check into a fold equation, and backward lifting (`exists_polynomial_agree_on_schedule`)
@@ -326,9 +329,11 @@ every check of the query round hold on the corresponding parts of the transcript
 `Choreo.eval`, but only for a single script, not for a composed chain.
 
 **Error.** Every path meets each fold and the query vector once. With errors that depend only on
-the round, `soundness_of_badEvents` gives `∑ i, foldingError i + (1 - min θ δ) ^ l`. The final
-polynomial is a public message. The query challenge therefore has one node per final polynomial,
-and `iSup_sum_challengeNodesOn_le_rank_sum` bounds the supremum over paths.
+the round, `soundness_of_badEvents` gives the supremum over paths of the sum of the costs on the path.
+The final polynomial is a public message. The query challenge therefore has one node per final
+polynomial, and `iSup_sum_challengeNodesOn_le_rank_sum`, with monotonicity of soundness in the
+error, bounds that supremum by `∑ i, foldingError i + ENNReal.ofReal (1 - min θ δ) ^ l`, with
+`foldingError i` taken in `ℝ≥0∞`.
 
 **Later work.** Knowledge soundness needs an extractor that decodes the input word. Batched FRI
 adds one batching round in front of the chain: the verifier sends a challenge, and the fold rounds

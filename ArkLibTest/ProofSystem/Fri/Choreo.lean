@@ -229,11 +229,14 @@ private def readCounts : (Bool × ℕ) × (Bool × ℕ) × (Bool × ℕ) :=
     (value == ((fri 1).verifier.outputMap Fin.elim0 v).f data j (domain 3), r.2)
   ((decision.1.isSome, decision.2), read 0, read 1)
 
--- The decision reads the words five times: two fiber points and the next value at level `0`,
--- and two fiber points at level `1`, where the next value is the revealed polynomial. One query
--- to the exported history makes one read: no stage reruns the query program for it.
-/-- info: ((true, 5), (true, 1), true, 1) -/
+-- One query to the exported history makes one read: no stage reruns the query program for it.
+-- The decision accepts with at most five reads: two fiber points and the next value at level
+-- `0`, and two fiber points at level `1`, where the next value is the revealed polynomial. The
+-- bound is an upper bound, so that a decision that caches the point shared by adjacent fibers
+-- still passes.
+/-- info: true -/
 #guard_msgs in
-#eval readCounts
+#eval readCounts.1.1 && readCounts.1.2 ≤ 5 && readCounts.2.1 == (true, 1) &&
+  readCounts.2.2 == (true, 1)
 
 end Fri.Choreo.Test
