@@ -154,7 +154,12 @@ instance PrefixOf.left {c₁ c₂ : OracleScope} {B : OracleBundle} [h : PrefixO
   map := h.map.comp (OracleMap.fst c₂.bundle B)
 
 /-- Move an oracle map `h` from the oracles of an earlier scope `c₀` to those of the current scope
-`c`. For a handle `h : OracleHandle c₀ o`, `h.weaken : OracleHandle c o`. -/
+`c`, by composing with the inclusion `PrefixOf.map`. For a handle `h : OracleHandle c₀ o`,
+`h.weaken : OracleHandle c o`.
+
+The scopes are not determined by their bundles. A map stated over bundles names them:
+`h.weaken (c₀ := .base A) (c := .extend (.base A) B)` for `h : OracleMap A A` gives an
+`OracleMap (A.sum B) A`. -/
 @[reducible]
 def _root_.Interactive.OracleMap.weaken {c₀ c : OracleScope} {B : OracleBundle} [PrefixOf c₀ c]
     (h : OracleMap c₀.bundle B) : OracleMap c.bundle B :=
@@ -185,9 +190,10 @@ inductive VerifierComp (c : OracleScope) : Type → Type 1 where
   | queryThen {c₀ : OracleScope} (inst : PrefixOf c₀ c) {o : OracleSlot}
       (h : OracleHandle c₀ o) (q : o.Query) {α : Type} (k : o.Resp q → VerifierComp c α) :
       VerifierComp c α
-  /-- Check `ok` under the name `name`, then continue with `k`. The check does not stop the
-  program; the interpreters record it (`eval`) or reject when it fails (`run`). Programs use the
-  helper `VerifierComp.check`. -/
+  /-- Check `ok` under the name `name`, then continue with `k`. The interpreters treat a failed
+  check differently: `eval` records it and evaluates `k`, `run` rejects without running `k` (so it
+  makes no later query), and `value` ignores it and evaluates `k`. Programs use the helper
+  `VerifierComp.check`. -/
   | checkThen (name : String) (ok : Bool) {α : Type} (k : VerifierComp c α) : VerifierComp c α
 
 namespace VerifierComp
@@ -210,7 +216,9 @@ def query {c₀ c : OracleScope} [inst : PrefixOf c₀ c] {o : OracleSlot}
     (h : OracleHandle c₀ o) (q : o.Query) : VerifierComp c (o.Resp q) :=
   .queryThen inst h q .pure
 
-/-- Check the Boolean `ok` under the name `name`. The verifier rejects if the check fails. -/
+/-- The named check `ok` as a program that returns `()`: `checkThen name ok (pure ())`. A
+verifier that makes this check rejects if `ok` is false; `checkThen` says how each interpreter
+treats it. -/
 def check {c : OracleScope} (name : String) (ok : Bool) : VerifierComp c Unit :=
   .checkThen name ok (.pure ())
 

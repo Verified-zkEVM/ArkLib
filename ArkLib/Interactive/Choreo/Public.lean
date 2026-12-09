@@ -120,7 +120,8 @@ it cannot depend on the prover. `Choreo.toPublic` forgets the prover of a full s
 inductive Public :
     (m : Mode) → (c : OracleScope) → (Out : OracleBundle) → (StmtOut : Type) → m.Tree → Type 1
   /-- The verifier's last step. It runs `decision`, whose result is the output statement, and
-  outputs the oracles `outputOracles`, a map from the current oracle scope. -/
+  outputs the oracles `outputOracles`, a map from the current oracle scope that takes no input
+  from `decision`. -/
   | finish {m : Mode} {c : OracleScope} {Out : OracleBundle} {StmtOut : Type}
       (outputOracles : OracleMap c.bundle Out) (decision : VerifierComp c StmtOut) :
       Public m c Out StmtOut (.pure ())
@@ -129,25 +130,27 @@ inductive Public :
   | send {m : Mode} {c : OracleScope} {Out : OracleBundle} {StmtOut : Type}
       (X : Type) {rest : X → m.Tree} (k : (x : X) → Public m c Out StmtOut (rest x)) :
       Public m c Out StmtOut (m.message X rest)
-  /-- The prover sends `x : X` as an oracle, which the verifier may query through the interface
-  `I` but cannot read (oracle mode only). The oracle scope gains a slot for `x`, and the rest of
-  the script receives a handle to that slot. The rest of the protocol does not depend on `x`. -/
+  /-- The prover sends `x : X` as an oracle (oracle mode only). The verifier accesses `x` only
+  through queries of the interface `I`. The oracle scope gains a slot for `x`, and the rest of the
+  script receives a handle to that slot. The shape of the rest of the protocol is fixed at this
+  move and does not depend on `x`. -/
   | sendOracle {c : OracleScope} {Out : OracleBundle} {StmtOut : Type}
       (X : Type) (I : OracleInterface X) {rest : OracleProtocol}
       (k : OracleHandle (.extend c (OracleBundle.of X I)) ⟨X, I⟩ →
         Public .oracle (.extend c (OracleBundle.of X I)) Out StmtOut rest) :
       Public .oracle c Out StmtOut (OracleProtocol.oracle X I rest)
-  /-- The verifier draws a public challenge `ch : C`, which enters its scope. The rest of the
-  protocol does not depend on `ch`. -/
+  /-- The verifier draws a public challenge `ch : C`, which enters its scope. The shape of the
+  rest of the protocol is fixed at this move and does not depend on `ch`. -/
   | challenge {m : Mode} {c : OracleScope} {Out : OracleBundle} {StmtOut : Type}
       (C : Type) {rest : m.Tree} (k : C → Public m c Out StmtOut rest) :
       Public m c Out StmtOut (m.challenge C rest)
-  /-- The verifier makes a named check `ok`; it rejects if `ok` is false. -/
+  /-- The verifier makes a named check `ok`; it rejects if `ok` is false. The script continues
+  with `k`, and `compile` places the check before every query of `k`. -/
   | check {m : Mode} {c : OracleScope} {Out : OracleBundle} {StmtOut : Type} {p : m.Tree}
       (name : String) (ok : Bool) (k : Public m c Out StmtOut p) :
       Public m c Out StmtOut p
-  /-- The verifier runs a query-and-check computation `prog` in the middle of the protocol. Its
-  result `a : α` enters the verifier's scope. -/
+  /-- The verifier runs a query-and-check computation `prog` in the middle of the protocol.
+  Nothing is sent: the result `a : α` is bound for the rest of the script. -/
   | verifierRun {m : Mode} {c : OracleScope} {Out : OracleBundle} {StmtOut α : Type}
       {p : m.Tree} (prog : VerifierComp c α) (k : α → Public m c Out StmtOut p) :
       Public m c Out StmtOut p

@@ -116,10 +116,12 @@ the protocol `p`. It ends with the output statement and output oracles.
 inductive Choreo :
     (m : Mode) → (c : OracleScope) → (Out : OracleBundle) → (P Q StmtOut : Type) →
     m.Tree → Type 1
-  /-- The verifier's last step. It runs `decision`, which may query the oracles in scope and make
-  named checks, and whose result is the output statement. The output oracles are `outputOracles`,
-  a map from the oracles in scope; they do not depend on the output statement or on the result of
-  `decision`. -/
+  /-- The verifier's last step. It runs `decision`, a verifier computation that may query the
+  oracles in scope and make named checks, and whose result is the output statement. Whether the
+  verifier accepts depends on the checks of the whole script, not on that result: under
+  `VerifierComp.eval`, `decision` returns an output statement even when a check fails. The output
+  oracles are `outputOracles`, a map from the oracles in scope. The map takes no input from
+  `decision`, and answering a query to an output oracle does not run `decision`. -/
   | finish {m : Mode} {c : OracleScope} {Out : OracleBundle} {Q StmtOut : Type}
       (outputOracles : OracleMap c.bundle Out) (decision : VerifierComp c StmtOut) :
       Choreo m c Out Q Q StmtOut (.pure ())
@@ -132,20 +134,22 @@ inductive Choreo :
       (msg : P → c.bundle.Data → ProbComp ((x : X) × P' x))
       (k : (x : X) → Choreo m c Out (P' x) Q StmtOut (rest x)) :
       Choreo m c Out P Q StmtOut (m.message X rest)
-  /-- The prover sends `x : X` as an oracle, which the verifier may query through the interface
-  `I` but cannot read (oracle mode only). The prover computes `x` and its next private state with
-  `msg`, as for `send`. The oracle scope gains a slot for `x`, and the rest of the script `k`
-  receives a handle to that slot, through which the verifier queries `x`. The rest of the protocol
-  cannot depend on `x`. Every interpreter passes `OracleMap.snd c.bundle (OracleBundle.of X I)`,
-  the handle to the newest slot. -/
+  /-- The prover sends `x : X` as an oracle (oracle mode only). The verifier accesses `x` only
+  through queries of the interface `I`. An interface whose answers determine `x`, such as
+  `OracleInterface.instDefault`, reveals all of `x`. The prover computes `x` and its next private
+  state with `msg`, as for `send`. The oracle scope gains a slot for `x`, and the rest of the script
+  `k` receives a handle to that slot, through which the verifier queries `x`. The shape `rest` of
+  the rest of the protocol is fixed at this move and does not depend on `x`; later steps may still
+  use query answers. Every interpreter passes `OracleMap.snd c.bundle (OracleBundle.of X I)`, the
+  handle to the newest slot. -/
   | sendOracle {c : OracleScope} {Out : OracleBundle} {P Q StmtOut : Type}
       (X : Type) (I : OracleInterface X) {P' : Type} {rest : OracleProtocol}
       (msg : P → c.bundle.Data → ProbComp (X × P'))
       (k : OracleHandle (.extend c (OracleBundle.of X I)) ⟨X, I⟩ →
         Choreo .oracle (.extend c (OracleBundle.of X I)) Out P' Q StmtOut rest) :
       Choreo .oracle c Out P Q StmtOut (OracleProtocol.oracle X I rest)
-  /-- The verifier draws a public challenge `ch : C`. Later steps may use `ch`, but the rest of
-  the protocol `rest` cannot depend on it. -/
+  /-- The verifier draws a public challenge `ch : C`. Later steps may use `ch`, but the shape
+  `rest` of the rest of the protocol is fixed at this move and does not depend on it. -/
   | challenge {m : Mode} {c : OracleScope} {Out : OracleBundle} {P Q StmtOut : Type}
       (C : Type) {rest : m.Tree}
       (k : C → Choreo m c Out P Q StmtOut rest) :
@@ -157,14 +161,18 @@ inductive Choreo :
       (step : P → c.bundle.Data → ProbComp P')
       (k : Choreo m c Out P' Q StmtOut p) :
       Choreo m c Out P Q StmtOut p
-  /-- The verifier checks the Boolean `ok`, computed from the public values in scope, under the
-  name `name`. The verifier rejects if any check fails. -/
+  /-- The verifier checks the Boolean `ok`, computed from the values in the verifier's scope,
+  under the name `name`. The verifier rejects if any check of the script fails. The script
+  continues with `k` either way. The joint execution `jointRunAux` runs `k` and folds `ok` into its
+  verdict, while the oracle verifier (`Choreo.Public.compile`, run by `VerifierComp.run`) makes no
+  query after the first failed check. -/
   | check {m : Mode} {c : OracleScope} {Out : OracleBundle} {P Q StmtOut : Type} {p : m.Tree}
       (name : String) (ok : Bool)
       (k : Choreo m c Out P Q StmtOut p) :
       Choreo m c Out P Q StmtOut p
   /-- The verifier runs `prog`, which may query the oracles in scope and make named checks, in the
-  middle of the script. Its result `a : α` is public, and later steps may use it. -/
+  middle of the script. Nothing is sent: the result `a : α` is bound for the rest of the script
+  `k`. The prover's projection computes the same `a` from the oracle data. -/
   | verifierRun {m : Mode} {c : OracleScope} {Out : OracleBundle} {P Q StmtOut α : Type}
       {p : m.Tree}
       (prog : VerifierComp c α)
@@ -178,14 +186,14 @@ abbrev PlainChoreo (P Q StmtOut : Type) (p : Protocol) : Type 1 :=
 
 namespace Choreo
 
-/-- The end of a script whose verifier makes no queries or checks: the output statement is `out`
+/-- The end of a script whose last step makes no queries or checks: the output statement is `out`
 and the output oracles are `outputOracles`. -/
 abbrev done {m : Mode} {c : OracleScope} {Out : OracleBundle} {Q StmtOut : Type}
     (out : StmtOut) (outputOracles : OracleMap c.bundle Out) :
     Choreo m c Out Q Q StmtOut (.pure ()) :=
   .finish outputOracles (.pure out)
 
-/-- The end of a plain script with no output oracles whose verifier makes no queries or checks:
+/-- The end of a plain script with no output oracles whose last step makes no queries or checks:
 the output statement is `out`. -/
 abbrev plainDone {Q StmtOut : Type} (out : StmtOut) :
     PlainChoreo Q Q StmtOut Protocol.done :=
