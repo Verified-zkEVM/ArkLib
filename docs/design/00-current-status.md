@@ -171,6 +171,16 @@ the query vector. The soundness error of a whole run is
 `∑ i, foldingError i + ENNReal.ofReal (1 - min θ δ) ^ l`. Neither theorem uses the legacy FRI
 specification.
 
+Batched FRI on the interaction layer is in `ArkLib/ProofSystem/Fri/Choreo/Batched/`
+([D17, section 8](interaction-rebuild/D17-fri.md#8-batched-fri), branch `feat/batched-fri`). The
+batching round sends a seed `x`, and FRI runs on the virtual combined word
+`∑ i, G x i • f i` for a generator `G`. `batchedChain_completeness` proves perfect completeness
+for input words that are evaluations of polynomials of degree less than `foldingDegree s d 0`.
+`batchedChain_rbrSoundness` and `batchedChain_soundness` prove round-by-round soundness and
+soundness for input tuples that are not jointly `δ`-close to the initial code `C`, with soundness
+error `caError G C δ δ + ∑ j, foldingError j + ENNReal.ofReal (1 - min θ δ) ^ l`. No theorem uses
+legacy batched FRI. Knowledge soundness of batched FRI is intended, not existing.
+
 Sumcheck on the interaction layer is the Sumcheck core. The frozen Sumcheck interaction layer under
 `ArkLib/ProofSystem/Sumcheck/Interaction/` has been deleted; its last version is at commit
 [`7cd7828303`](https://github.com/Verified-zkEVM/ArkLib/tree/7cd7828303ca4077dcad586709e604a062d9b57e/ArkLib/ProofSystem/Sumcheck/Interaction/).

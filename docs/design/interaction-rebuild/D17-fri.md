@@ -1,7 +1,8 @@
 # D17. FRI as `Choreo` scripts
 
 **Status:** Proposed: awaiting maintainer approval.
-**Implemented by:** #1737 (scripts and completeness) and the soundness PR that follows it.
+**Implemented by:** #1737 (scripts and completeness), the soundness PR that follows it, and
+batched FRI (section 8) on the branch `feat/batched-fri`, which has no PR yet.
 **Scope:** FRI written in the `protocol` notation (D15), its composition as a `StageChain` (D13),
 its completeness and its soundness, in the folder `ArkLib/ProofSystem/Fri/Choreo/`:
 
@@ -11,9 +12,12 @@ its completeness and its soundness, in the folder `ArkLib/ProofSystem/Fri/Choreo
 - `Completeness.lean`: completeness of each stage and of the chain.
 - `Soundness.lean`: the bad events, their bounds, and round-by-round soundness and soundness of the
   chain.
+- `Batched/Chain.lean`, `Batched/Completeness.lean` and `Batched/Soundness.lean`: batched FRI, the
+  batching round in front of the chain, with its completeness and soundness (section 8).
 
-The executable test is `ArkLibTest/ProofSystem/Fri/Choreo.lean`. Section 7 describes the
-soundness proof. It builds on the bad-event API of [D16](D16-security-alongside-scripts.md).
+The executable tests are `ArkLibTest/ProofSystem/Fri/Choreo.lean` and
+`ArkLibTest/ProofSystem/Fri/BatchedChoreo.lean`. Section 7 describes the soundness proof. It
+builds on the bad-event API of [D16](D16-security-alongside-scripts.md).
 
 ## 1. Goal
 
@@ -410,13 +414,146 @@ fold. The next codes have relative minimum distances `3 / 4` and `1`. The bound 
 computed this number outside Lean, and no Lean theorem certifies it.
 
 **Later work (intended, not existing).** Knowledge soundness needs an extractor that decodes the
-input word. Batched FRI adds one batching round in front of the chain: the verifier sends a
-challenge, and the fold rounds run on a virtual combined oracle whose answers combine the batched
-words. No combined word is committed.
+input word.
 
-## 8. Open items
+## 8. Batched FRI
+
+Batched FRI tests `m + 1` words at once. The verifier sends a uniform seed `x : S`, and FRI runs
+on the combined word `∑ i, G x i • f i`, where `G : CoreDefinitions.Generator S (Fin (m + 1)) F`
+is a parameter. No combined word is committed: the combined word is a virtual oracle over the
+input words. The modules are in `ArkLib/ProofSystem/Fri/Choreo/Batched/`. They are not under
+`ArkLib/ProofSystem/BatchedFri/`, because the import checker treats every module under that prefix
+as legacy batched FRI. No module imports legacy batched FRI, and no result is transferred from it.
+
+### 8.1 The batching round
+
+```lean
+def batchRound (G : CoreDefinitions.Generator S (Fin (m + 1)) F) :
+    OracleScript Unit (historySlot F m).bundle (Fin 0 → F) (historySlot F 0).bundle
+      (batchProtocol S) (Fin (m + 1) → CPolynomial F) (CPolynomial F) :=
+  protocol
+    input (), oracles f, witness ps
+    verifier sends challenge x : S
+    output Fin.elim0, oracles (combineWords (G x)).comp f, witness ∑ i, G x i • ps i
+```
+
+`batchProtocol S` is `OracleProtocol.challenge S OracleProtocol.done`. The input oracle is the
+history slot of `m + 1` words, and the output is FRI's input: the empty list of challenges and the
+history slot of one word. The round makes no checks, since FRI tests the combined word.
+`batchDraw S` draws the seed with `$ᵗ S`. The whole protocol is
+
+```lean
+def batchedChain :
+    StageChain.Composed Unit (historySlot F m).bundle (FinalStatement F k)
+      (historySlot F k).bundle :=
+  .cons (batchProtocol S) (Choreo.oracleVerifier (batchRound G)) (batchDraw S)
+    (Choreo.oracleAccepts (batchRound G)) fun _ => chain ω s hs d l
+```
+
+The verifier, the prover, the sampler and the composed reduction are computable, and the test
+runs them with `#eval`. The FRI scripts are unchanged.
+
+**The virtual combined oracle.** `combineWords a` is an `OracleMap` from the history slot of
+`m + 1` words to the history slot of one word. Its function is `fun w _ y => ∑ i, a i * w i y`.
+Its implementation answers the query `(0, y)` with the verifier program `combineQuery a y`, which
+queries every input word at `y` through `VerifierComp.sumFin` and sums the answers weighted by
+`a`. The implementation is `(combineQuery a y).value (OracleMap.id _)`, and its law follows from
+`VerifierComp.simulate_value` and `eval_combineQuery`. The output oracle of the round is
+`(combineWords (G x)).comp f`, the composition with the input handle, as in the Sumcheck round
+with a virtual output oracle. One query to the combined word reads each input word once. The test
+checks this count: a query to word `0` of the exported history makes `m + 1` reads, and a query
+to a later word makes one. The framework needed no new piece.
+
+### 8.2 Completeness
+
+The input relation states that every input word is the evaluation on `ω` of its polynomial, of
+degree less than `foldingDegree s d 0`, the hypothesis of FRI's relation at boundary `0`:
+
+```lean
+def batchRel :
+    Set ((Unit × (Fin (m + 1) → F → F)) × (Fin (m + 1) → CPolynomial F)) :=
+  {x | ∀ i, (∀ z, x.1.2 i (ω z) = (x.2 i).eval (ω z)) ∧
+    (x.2 i).natDegree < foldingDegree s d 0}
+
+theorem batchedChain_completeness
+    (challenges : QueryImpl (challengeSpec oracleRoles (batchedChain ω s hs d l G).chain.protocol)
+      ProbComp) :
+    ((batchedProvers ω s hs d l G).reduction (batchedChain ω s hs d l G).compatibility).completeness
+      (.ofStateless challenges) (batchRel ω s d) (finalRel ω s d) 0
+```
+
+`batchRound_completeness` proves that the batching round maps `batchRel` into `foldRel ω s d 0`
+for every seed, by linearity of evaluation (`eval_sum_smul`) and of the degree bound
+(`natDegree_sum_smul_lt`). `StageChain.Provers.complete_cons` composes it with
+`provers_complete`. The hypotheses match FRI's: FRI's input relation `foldRel ω s d 0` asks the
+same of one word.
+
+### 8.3 Soundness
+
+The initial code is `C = code ω (2 ^ (∑ j, s j) * d)`, the Reed–Solomon code on `ω` that FRI
+tests at boundary `0`. `batchStack ω w` is the word stack whose row `i` is `w i` on `ω`. The
+input language is the tuples jointly `δ`-close to `C`, the `jointProximity` convention:
+
+```lean
+def batchedProximityLanguage (δ : ℝ≥0) : Set (Unit × (historySlot F m).bundle.Data) :=
+  {x | jointProximity C (batchStack ω x.2) δ}
+```
+
+The seed `x` is bad for the words `w` when `δᵣ(∑ i, G x i • batchStack ω w i, C) ≤ δ`
+(`BatchBad`). This is the event in `caError G C δ δ`, and `prob_batchBad_le` bounds it by
+`prob_le_caError` for every tuple outside the language. The radius `δ` is in `ℝ≥0`, as in
+`caError` and `jointProximity`.
+
+**Strict and closed inequalities.** Joint proximity and `BatchBad` use the closed inequality
+`≤ δ`. FRI's language `proximityLanguage ω s d δ` uses the strict inequality `< δ`. The two
+compose without loss: when the seed is not bad, the combined word has distance greater than `δ`
+from `C`, and in particular it is not within distance `< δ`.
+`combineWords_not_mem_proximityLanguage` states this step. FRI's soundness then applies to the
+combined word at the same `δ`. The batched language is the closed one because `caError` is stated
+for it. A tuple at joint distance exactly `δ` is in the language and needs no bound.
+
+**The tree.** `batchedBadEvents` is `BadEventTree.oracleChallenge BatchBad` at the seed, appended
+with FRI's tree `badEvents ω s hs d l θ` on the output of the batching round.
+`batchedRbrError` assigns `caError G C δ δ` to the seed and FRI's `rbrError` to the challenges
+after it, through `combineDraw`. `batchedBadEvents_bounded` uses `BadEventTree.bounded_cons`, and
+`batchedBadEvents_occurs` uses `BadEventTree.occurs_cons_of_validAcceptance` with
+`badEvents_occurs`. `iSup_sum_batchedRbrError_le` bounds the error of a whole run by
+`caError G C δ δ + (∑ j, foldingError j + ENNReal.ofReal (1 - min θ δ) ^ l)`.
+
+The theorems, with `C` as above:
+
+```lean
+theorem batchedChain_rbrSoundness :
+    (batchedChain ω s hs d l G).verifier.rbrSoundness (batchedProximityLanguage ω s d δ) Set.univ
+      ⟨(batchedChain ω s hs d l G).chain.draw⟩ (batchedRbrError ω s hs d l G θ δ)
+
+theorem batchedChain_soundness :
+    (batchedChain ω s hs d l G).verifier.soundness
+      (.ofStateless ⟨(batchedChain ω s hs d l G).chain.draw⟩)
+      (batchedProximityLanguage ω s d δ) Set.univ
+      (caError G C δ δ + ∑ j, (foldingError (ω := ω) s d θ j : ℝ≥0∞) +
+        ENNReal.ofReal (1 - min θ (δ : ℝ)) ^ l)
+```
+
+In Lean, `C` is written
+
+```lean
+((code ω (2 ^ (∑ j, (s j : ℕ)) * (d : ℕ)) : Submodule F (Fin (2 ^ n) → F)) :
+  Set (Fin (2 ^ n) → F))
+```
+
+Both theorems hold for every generator `G`, every real `θ` and every `δ : ℝ≥0`. Their only
+hypothesis is the schedule fit `hs`, which the chain needs. The test instantiates
+`batchedChain_soundness` on the `ZMod 17` fixture with two words and the generator `x ↦ ![1, x]`.
+
+**Numerical use.** As in section 7, the theorems are symbolic. `caError G C δ δ` is a supremum
+over all word stacks, and no theorem in this folder evaluates it for a concrete generator.
+
+## 9. Open items
 
 - The fold rounds make no checks. All consistency checks are in the query round, as in the paper.
 - No theorem relates `chain` to legacy FRI. The roadmap requires a two-way correspondence before
   legacy FRI is deleted (section 5).
 - The query program rereads the point shared by adjacent levels (section 3.2).
+- Batched FRI has no knowledge soundness and no theorem that bounds `caError` for a concrete
+  generator and code (intended, not existing).

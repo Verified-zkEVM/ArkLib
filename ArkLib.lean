@@ -1115,6 +1115,9 @@ public import ArkLib.ProofSystem.ConstraintSystem.MemoryChecking
 public import ArkLib.ProofSystem.ConstraintSystem.Plonk
 public import ArkLib.ProofSystem.ConstraintSystem.R1CS
 public import ArkLib.ProofSystem.Fri.Agreement
+public import ArkLib.ProofSystem.Fri.Choreo.Batched.Chain
+public import ArkLib.ProofSystem.Fri.Choreo.Batched.Completeness
+public import ArkLib.ProofSystem.Fri.Choreo.Batched.Soundness
 public import ArkLib.ProofSystem.Fri.Choreo.Chain
 public import ArkLib.ProofSystem.Fri.Choreo.Completeness
 public import ArkLib.ProofSystem.Fri.Choreo.Rounds
