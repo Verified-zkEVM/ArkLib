@@ -48,8 +48,9 @@ oracle data presents (`Spartan.zeroCheckLanguage_residualSummand`), and for the 
 holds, with no condition on padding: the language reads the oracle data only at the points of the
 row cube, and the relation reads the matrices only at their entries.
 
-**The input obligation.** The stage proves that a fixed instance is satisfied. It receives the
-matrix oracles of the indexed instance: the tables `P = encodeMatrices M` of the index `M`, or, for
+**The input obligation.** The stage reduces the R1CS claim for a fixed indexed instance and witness
+table to a claim at one row point. It receives the matrix oracles of the indexed instance: the
+tables `P = encodeMatrices M` of the index `M`, or, for
 a commitment backend, authenticated answers to the multilinear extensions of the same `M`. It also
 receives a witness oracle that is fixed before `τ` is drawn, and the whole chain reads that
 witness. The soundness theorems bound the probability that the verifier accepts with a true final

@@ -663,8 +663,9 @@ intended work.
      `R1CS.relation x (decodeMatrices P) w`. `mem_zeroCheckLanguage_encodeMatrices` states the
      equivalence for the tables of given matrices. Neither needs a padding condition: the language
      reads the oracle data only on the row cube, and the relation reads only the matrix entries.
-   - **The input obligation.** The stage proves that a fixed, indexed instance is satisfied. It
-     receives the matrix oracles of the index `M`: the tables `P = encodeMatrices M`, or, for a
+   - **The input obligation.** The stage reduces the R1CS claim for a fixed indexed instance and
+     witness table to a claim at one row point. It receives the matrix oracles of the index `M`:
+     the tables `P = encodeMatrices M`, or, for a
      commitment backend, authenticated answers to the multilinear extensions of the same `M`. It
      also receives a witness oracle that is fixed before `τ` is drawn, and the whole chain reads
      that witness. A caller that lets the prover choose the matrix tables breaks soundness: the
