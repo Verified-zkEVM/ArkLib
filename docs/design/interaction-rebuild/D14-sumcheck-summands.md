@@ -155,6 +155,7 @@ The theorems hold for every summand `S`, with no hypothesis on it:
 | Theorem | Statement |
 |---|---|
 | `round_completeness` | perfect completeness for every challenge oracle, stateful or stateless |
+| `provers_complete` | the honest chain provers are complete with error `0`, the form `StageChain.Provers.append` takes |
 | `chain_completeness` | perfect completeness for every stateless challenge implementation |
 | `round_rbrSoundness` | round-by-round soundness with error `deg / \|R\|` |
 | `chain_rbrSoundness`, `rbrStages_error_le` | round-by-round soundness with error at most `deg / \|R\|` at every challenge |

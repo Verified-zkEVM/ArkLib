@@ -128,14 +128,6 @@ theorem headProvers_complete (m k : ℕ) : (headProvers S D m k).Complete 0 :=
         fun _ => hPs)
     (by exact trivial) k).mono (by simp)
 
-/-- The provers of `S.chain D m` are complete with error `0`. -/
-theorem provers_complete (m : ℕ) : (S.provers D m).Complete 0 :=
-  (StageChain.Provers.iterateDown_complete (e := 0) (ε := 0) _ _
-    (fun k _ _ hPs => by
-      exact StageChain.Provers.complete_cons _ _ _
-        (fun challenges => S.round_completeness D k (.ofStateless challenges)) fun _ => hPs)
-    (by exact trivial) m).mono (by simp)
-
 /-- **Perfect completeness of `twoPart`**, from that of its parts by
 `StageChain.Provers.completeness_append`. -/
 theorem twoPart_completeness (m k : ℕ)
@@ -146,7 +138,7 @@ theorem twoPart_completeness (m k : ℕ)
       {q | q.1 ∈ S.language D (m + k)} {q | q.1 ∈ S.language D 0} 0 :=
   OracleReduction.completeness_mono
     (StageChain.Provers.completeness_append (headProvers S D m k) (S.provers D m)
-      (headProvers_complete S D m k) (provers_complete S D m)
+      (headProvers_complete S D m k) (S.provers_complete D m)
       (twoPart S D m k).compatibility challenges)
     (add_zero 0).le
 
@@ -159,7 +151,7 @@ theorem twoPartQueried_completeness (m k : ℕ)
       {q | q.1 ∈ S.language D (m + k)} {q | q.1 ∈ S.language D 0} 0 :=
   OracleReduction.completeness_mono
     (StageChain.Provers.completeness_append (headProvers S D m k) (S.provers D m)
-      (headProvers_complete S D m k) (provers_complete S D m)
+      (headProvers_complete S D m k) (S.provers_complete D m)
       (twoPartQueried S D m k).compatibility challenges)
     (add_zero 0).le
 
@@ -180,7 +172,7 @@ theorem threePart_completeness (m k₂ k₁ : ℕ)
   have hcomplete : (threePartProvers S D m k₂ k₁).Complete (0 + (0 + 0)) :=
     StageChain.Provers.complete_append _ _ (headProvers_complete S D (m + k₂) k₁)
       (StageChain.Provers.complete_append _ _ (headProvers_complete S D m k₂)
-        (provers_complete S D m))
+        (S.provers_complete D m))
   exact (threePartProvers S D m k₂ k₁).completeness _ (hcomplete.mono (by simp)) challenges
 
 /-! ### Challenge counts -/
