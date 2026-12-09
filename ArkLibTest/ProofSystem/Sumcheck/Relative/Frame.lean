@@ -464,7 +464,7 @@ def finalDecision (τ t v : F) : Option (Unit × OracleBundle.empty.Data) :=
   (finalDecision 4 2 4).isSome && (finalDecision 4 2 5).isNone && (finalDecision 4 3 4).isNone
 
 -- With `τ = 2`, the final stage queries the committed oracle at `(2, 2)`. It accepts the opening
--- `g(2, 2) = 6` and rejects the opening `4`, which is correct only at `τ = 4`.
+-- `g(2, 2) = 6` and rejects the opening `4`, which is the correct opening at `τ = 4`.
 /-- info: true -/
 #guard_msgs in
 #eval (finalDecision 2 2 6).isSome && (finalDecision 2 2 4).isNone

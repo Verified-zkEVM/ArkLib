@@ -254,9 +254,11 @@ rules follow for a protocol that runs a framed chain.
   the soundness of the chain would say nothing about it.
 - **A check after the rounds adds soundness only when it is linked to the summand claim.** The
   stage after the chain must show that a false input claim makes its accepted output false across
-  the boundary. The check may read the statement, the oracles of `S`, or other data that a proof
-  relates to them. A sound check need not query an oracle. In the public-summand test of
-  `ArkLibTest/ProofSystem/Sumcheck/Relative.lean`, the summand is the polynomial in the statement
+  the boundary. For a zero-error step this holds for every accepted output. A step with its own
+  challenge may allow a bounded exception probability instead, as the batching step in section 6
+  does with probability `1 / |R|`. The check may read the statement, the oracles of `S`, or other
+  data that a proof relates to them. A sound check need not query an oracle. In the
+  public-summand test of `ArkLibTest/ProofSystem/Sumcheck/Relative.lean`, the summand is the polynomial in the statement
   and the oracle bundle is empty. A check that evaluates the final statement, a constant, and
   compares it with the target reads only the statement and rejects every false final claim.
 - **A check that reads only framed data, with no such link, adds no soundness.** The `"opening"`
