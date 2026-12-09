@@ -512,8 +512,8 @@ The seed `x` is bad for the words `w` when `δᵣ(∑ i, G x i • batchStack ω
 
 **Strict and closed inequalities.** Joint proximity and `BatchBad` use the closed inequality
 `≤ δ`. FRI's language `proximityLanguage ω s d δ` uses the strict inequality `< δ`. The two
-compose without loss: when the seed is not bad, the combined word has distance greater than `δ`
-from `C`, and in particular it is not within distance `< δ`.
+compose at the same radius: when the seed is not bad, the combined word has distance greater
+than `δ` from `C`, and in particular it is not within distance `< δ`.
 `combineWords_not_mem_proximityLanguage` states this step. FRI's soundness then applies to the
 combined word at the same `δ`. The batched language is the closed one because `caError` is stated
 for it. A tuple at joint distance exactly `δ` is in the language and needs no bound.

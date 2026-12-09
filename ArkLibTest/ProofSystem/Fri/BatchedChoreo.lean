@@ -334,10 +334,6 @@ private theorem relHammingDist_self_le {A : Type} [DecidableEq A] (u : Fin (2 ^ 
     (δ : ℝ≥0) : ((Code.relHammingDist u u : ℚ≥0) : ℝ≥0) ≤ δ := by
   simp [Code.relHammingDist]
 
-/-- The stack of the honest words. -/
-private theorem batchStack_words (i : Fin 2) (z : Fin (2 ^ 3)) :
-    batchStack domain (words polys) i z = words polys i (domain z) := rfl
-
 /-- The honest stack is jointly within any radius of the initial code: each word is a codeword. -/
 private theorem words_mem_language (δ : ℝ≥0) :
     ((), words polys) ∈ batchedProximityLanguage domain schedule 1 δ := by
