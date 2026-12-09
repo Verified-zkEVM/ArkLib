@@ -48,8 +48,6 @@ tail's tree occur.
 
 * `BadEventTree.occurs_append`, `BadEventTree.bounded_append`: occurrence and bounds of an
   appended tree.
-* `sum_challengeNodesOn_combineDraw`: the errors along a path of an appended protocol are the
-  errors along its two parts.
 * `OracleVerifier.validAcceptance_append_transcript`: an appended verifier accepts a joined
   transcript only if the first verifier accepts the first part and the second verifier accepts the
   second part from the first verifier's output.
@@ -137,38 +135,6 @@ theorem bounded_append : {p₁ : FreeM P Unit} → {p₂ : Path p₁ → FreeM P
           (h₁.2 ch hch) fun tr₁ hocc => h₂ ⟨ch, tr₁⟩ (Or.rec hch hocc)⟩
 
 end BadEventTree
-
-section Errors
-
-variable {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly0}
-
-/-- **Errors along an appended protocol.** The errors that `combineDraw` combines, summed along a
-path of `p₁.append p₂`, are the errors of `ε₁` along the first part of the path (`Path.split`) plus
-the errors of `ε₂` along the second part. -/
-theorem sum_challengeNodesOn_combineDraw :
-    (p₁ : FreeM P Unit) → (p₂ : Path p₁ → FreeM P Unit) →
-    (ε₁ : ChallengeNode roles p₁ → ℝ≥0∞) →
-    (ε₂ : (path : Path p₁) → ChallengeNode roles (p₂ path) → ℝ≥0∞) →
-    (path : Path (p₁.append p₂)) →
-    ∑ c ∈ challengeNodesOn roles (p₁.append p₂) path,
-        combineDraw (m := fun _ => ℝ≥0∞) roles p₁ p₂ ε₁ ε₂ c =
-      ∑ c ∈ challengeNodesOn roles p₁ (Path.split p₁ p₂ path).1, ε₁ c +
-        ∑ c ∈ challengeNodesOn roles (p₂ (Path.split p₁ p₂ path).1)
-          (Path.split p₁ p₂ path).2, ε₂ _ c
-  | .pure _, _, _, _, _ => (zero_add _).symm
-  | .liftBind a next, p₂, ε₁, ε₂, ⟨b, path⟩ => by
-    have ih := sum_challengeNodesOn_combineDraw (next b) (fun path' => p₂ ⟨b, path'⟩)
-      (fun c => ε₁ ⟨.inr ⟨b, c.val⟩, c.property⟩) (fun path' => ε₂ ⟨b, path'⟩) path
-    dsimp only [Path.split]
-    rcases h : owner roles a
-    · rw [sum_challengeNodesOn_sender (next := next) h, ← ih]
-      exact sum_challengeNodesOn_sender (next := fun b => (next b).append fun path' =>
-        p₂ ⟨b, path'⟩) h _ b path
-    · rw [sum_challengeNodesOn_receiver (next := next) h, add_assoc, ← ih]
-      exact sum_challengeNodesOn_receiver (next := fun b => (next b).append fun path' =>
-        p₂ ⟨b, path'⟩) h _ b path
-
-end Errors
 
 /-! ### Acceptance of an appended verifier on a joined transcript -/
 
