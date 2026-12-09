@@ -598,7 +598,7 @@ intended work.
      chain's `rbrStages`, which gives `zeroCheckChain_rbrSoundness`. Along each path the errors
      sum to `k / |R|` plus at most `k` errors of the chain, each at most `(degG + 1) / |R|`
      (`sum_challengeNodesOn_combineDraw` in
-     `ArkLib/Interactive/Security/Composition/RoundByRoundSoundness.lean`).
+     `ArkLib/Interactive/Security/Implications/RoundByRound.lean`).
      `zeroCheckChain_soundness` therefore has the error `k / |R| + k · (degG + 1) / |R|`.
 
    The tests (`ArkLibTest/ProofSystem/Sumcheck/Relative/ZeroCheck.lean`) run the reduction over
