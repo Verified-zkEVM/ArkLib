@@ -6,8 +6,8 @@ chain over a summand, and their security theorems).
 **Scope:** Replaces `ArkLib/ProofSystem/Sumcheck/Relative.lean` (#1719, [D13](D13-choreo.md)
 section 6) with the folder `ArkLib/ProofSystem/Sumcheck/Relative/`:
 
-- `Basic.lean`: claims, input oracles, the round protocol, the round check and the honest round
-  message, which do not depend on the summand (the contents of #1719 before its round);
+- `Basic.lean`: claims, input oracles, the round protocol and the honest round message, which do
+  not depend on the summand (the contents of #1719 before its round, without its round check);
 - `Summand.lean`: the structure `Summand`, its language, `oracleSummand` and `recordChallenges`;
 - `Round.lean`: `Summand.round` and its completeness and round-by-round soundness;
 - `Chain.lean`: `Summand.chain` and its completeness, round-by-round soundness and soundness.
@@ -89,17 +89,49 @@ without the list.
 ### 2. One round, one chain and one set of security theorems for every summand
 
 `Summand.round` (`Round.lean`) is a `Choreo` script on the claim `(t, x)` with `k + 1` variables
-left. The prover sends `roundMessage deg D (S.poly x o)`, the polynomial
-`g(X) = ∑_{y} F(X, D ∘ y)`, as an oracle. The verifier draws `r`, checks `∑ i, g(D i) = t` with
-`d` queries to `g`, and outputs the claim `(g(r), S.fixStmt r x)` about the oracles
-`S.fixOracle r`. Because the check sits in the body of `finish`, the output oracle map does not
-depend on the claim (`outputMap_round`, with the explicit map `roundOutputMap`).
+left, written in the `protocol` notation of [D15](D15-protocol-notation.md):
+
+```lean
+def round (k : ℕ) :
+    Choreo.OracleScript (R × S.Stmt (k + 1)) (S.Oracle (k + 1)) (R × S.Stmt k) (S.Oracle k)
+      (roundProtocol R deg) :=
+  protocol
+    input (t, x), oracles o
+    prover sends g : Message R deg := roundMessage deg D (S.poly x o)
+    verifier checks "sum" : ∑ i, evaluate R deg g (D i) = t
+    verifier sends challenge r : R
+    output (evaluate R deg g r, S.fixStmt r x), oracles (S.fixOracle r).comp o
+```
+
+With `F = S.poly x o`, the prover sends the polynomial `g(X) = ∑_{y} F(X, D ∘ y)` in the clear.
+The verifier checks `∑ i, g(D i) = t`, draws `r`, and outputs the claim `(g(r), S.fixStmt r x)`
+about the oracles `S.fixOracle r` over the input oracles. It evaluates `g` itself and queries no
+oracle. `eval_round` states the checks and the output of the script on each transcript and holds
+by `rfl`. The output oracles depend only on the challenge (`outputMap_round`). The explicit map
+`roundOutputMap` sends the view `⟨g, r, ⟨⟩⟩` to `(S.fixOracle r).comp (OracleMap.fst _ _)`, an
+oracle map from the path bundle `(S.Oracle (k + 1)).sum OracleBundle.empty`: a public message adds
+no oracles to the path.
+
+**Round messages in the clear.** The round sends `g` as a public message and not as an oracle
+message, for four reasons:
+
+- Deployed systems send the coefficients of the round polynomial.
+- The soundness argument uses only evaluations of `g`: the sum over `D` in the check and the value
+  `g(r)` in the next claim. The argument is the same whether the verifier reads `g` or queries it.
+- The message type `Message R deg` (`Sumcheck.Impl.Representation.Message`) is a subtype that
+  carries the degree bound, and a prover therefore cannot send a polynomial of higher degree. A
+  protocol that serializes the message, for example as a list of coefficients, must check the
+  length of the list when it reads the message back. That check belongs to the serialization,
+  not to this round.
+- A compiler that replaces oracles by commitments has no round-message oracles to commit to
+  (section 3).
 
 `Summand.chain` (`Chain.lean`) iterates the round with `StageChain.Composed.iterateDownFree`, one
 `consFree` segment per round (`roundSegment`), from `k` variables left down to `0`.
-`S.chain D (k + 1)` is `S.round D k` in front of `S.chain D k` by definition. A query to the oracles
-of the final claim runs as queries of `S.fixOracle r₁`, …, `S.fixOracle r_k` to the input oracles,
-and queries no round message. The chain does not check its final claim (see section 6, item 3).
+`S.chain D (k + 1)` is `S.round D k` in front of `S.chain D k` by definition. Since the rounds send
+their polynomials in the clear, the chain has no round-message oracles. A query to the oracles of
+the final claim runs as queries of `S.fixOracle r₁`, …, `S.fixOracle r_k` to the input oracles.
+The chain does not check its final claim (see section 6, item 3).
 
 The theorems hold for every summand `S`, with no hypothesis on it:
 
@@ -155,15 +187,11 @@ the compiler's job, and its obligations are the compiler's theorem:
   conclusion. The error follows from doc 04's backend-specific security transfer, with that
   transfer's query and fork obligations. In general it is not the sum of the binding errors and
   `k * deg / |R|`.
-- **What Sum-check asks of the compiler.** The input oracles and the round messages need separate
-  counts. Since `fixOracle` is virtual, the rounds create no new input oracles and query none.
-  Over `oracleSummand`, a final check that follows the chain makes one query to the input oracle,
-  at `(r₁, …, r_k)` (section 6, item 3). The compiled verifier therefore opens the input
-  commitment once. Each round message is a fresh oracle of degree at most `deg`, and an accepting
-  round reads it at the `d` domain points and at `r`. A compiler that lowers these messages
-  commits to each one before its challenge is drawn, and proves its degree bound and its answers,
-  or uses another certified representation. If the prover sends the coefficients in the clear,
-  the verifier checks the degree bound itself (section 6, item 6).
+- **What Sum-check asks of the compiler.** Only the input oracles need commitments. Since
+  `fixOracle` is virtual, the rounds create no new input oracles and query none. Over
+  `oracleSummand`, a final check that follows the chain makes one query to the input oracle, at
+  `(r₁, …, r_k)` (section 6, item 3). The compiled verifier therefore opens the input commitment
+  once. The round messages are public (section 2), and the compiler commits to none of them.
 
 Sum-check therefore has no `Wit` field, no binding hypothesis and no extractor. Its relations on
 oracle data have the trivial witness `Unit`, and its knowledge soundness reduces to its soundness
@@ -400,12 +428,6 @@ witnesses: `CodeSummand` (section 4) or a compiled argument (section 3).
 5. **Out of scope.** Hachi's Sum-check (`ArkLib/Commitments/Functional/Hachi/Sumcheck/`) proves
    vector claims with special soundness. LogUp and other lookup arguments sum fractions. Neither
    fits a scalar summand, and neither is planned here.
-6. **Round messages in the clear.** The round message is an oracle message (`sendOracle`),
-   which the verifier queries `d + 1` times. Deployed systems send its coefficients in the clear.
-   A plain-message round has the same soundness argument, since the argument uses only the
-   evaluations of `g`, provided that the verifier rejects messages of degree above `deg`. The
-   message type `Sumcheck.Impl.Message` carries that bound as a subtype. A serialized message
-   needs an explicit check of its length.
 
 ## Alternatives considered
 
@@ -437,6 +459,10 @@ witnesses: `CodeSummand` (section 4) or a compiled argument (section 3).
 4. **One summand type per protocol, with its own proofs.** This is the current state of
    `Structured.lean` and of the legacy Spartan Sum-checks. It repeats the security proofs, which
    `poly_fix` makes generic.
+5. **The round message as an oracle.** #1719 sent `g` as an oracle message (`sendOracle`), and
+   its verifier queried `g` at the `d` points of `D` and at `r`. The soundness argument is the
+   same, but a compiler would have to commit to every round message and prove its degree bound and
+   its answers. Section 2 gives the reasons for the public message.
 
 ## Consequences
 
@@ -452,8 +478,8 @@ witnesses: `CodeSummand` (section 4) or a compiled argument (section 3).
   and is the constant `2` in the third.
 - **Commitments stay outside Sum-check.** The functional commitment PRs #1609 and #1612 and a
   later BCS compiler need no change to `Summand`, its round or its chain. The compiled statement
-  needs what section 3 lists: the compiled relation with its handle-validity condition, a
-  commitment or another certified form for each round message, and doc 04's security transfer.
+  needs what section 3 lists: the compiled relation with its handle-validity condition and doc
+  04's security transfer.
 
 ## Open points
 
@@ -466,5 +492,5 @@ witnesses: `CodeSummand` (section 4) or a compiled argument (section 3).
    and 4).
 4. **The compiled statement.** Once a functional BCS compiler exists, state the compiled
    Sum-check argument over a summand: its relation (doc 04's `ComProblem` with
-   `RealizesHandles`, or a relation about coherent answers), the commitments to the round
-   messages, and the error that doc 04's security transfer gives.
+   `RealizesHandles`, or a relation about coherent answers) and the error that doc 04's security
+   transfer gives.

@@ -5,9 +5,8 @@ Authors: Quang Dao
 -/
 module
 
-public import ArkLib.Interactive.Choreo.Projection
+public import ArkLib.Interactive.Oracle.LiftContext
 public import ArkLib.ProofSystem.Sumcheck.Impl.IndexedProjection
-public import ArkLib.ProofSystem.Sumcheck.MessageTree
 public import CompPoly.Multivariate.PartialEval
 
 /-!
@@ -25,10 +24,15 @@ polynomial claim with `k` variables left is a pair `(t, f)` of a target `t : R` 
 a point that `D` lists twice is counted twice.
 
 In a round on the claim `(t, f)` with `k + 1` variables, the prover sends the univariate
-polynomial `g(X) = ∑ x : Fin k → Fin d, f(X, D ∘ x)` (`roundMessage`) as an oracle. The verifier
-draws `r : R`, checks `∑ i, g(D i) = t` with `d` queries to `g` (`roundCheck`), and continues with
-the claim `(g(r), f(r, ·))` with `k` variables. The polynomial `f(r, ·)` is the data of the virtual
-oracle `fixFirstVar r`, which answers a query `x` with one query `Fin.cons r x` to `f`.
+polynomial `g(X) = ∑ x : Fin k → Fin d, f(X, D ∘ x)` (`roundMessage`) in the clear. The verifier
+checks `∑ i, g(D i) = t`, draws `r : R`, and continues with the claim `(g(r), f(r, ·))` with `k`
+variables. The polynomial `f(r, ·)` is the data of the virtual oracle `fixFirstVar r`, which
+answers a query `x` with one query `Fin.cons r x` to `f`.
+
+The round message has type `Message R deg`, a polynomial together with a proof that its degree is
+at most `deg`. A prover therefore cannot send a polynomial of higher degree. A protocol that
+serializes the message as a list of coefficients must check the length of the list when it reads
+the message back.
 
 ## Main definitions
 
@@ -37,10 +41,9 @@ oracle `fixFirstVar r`, which answers a query `x` with one query `Fin.cons r x` 
 * `Sumcheck.Relative.sumcheckLang`: the polynomial claims that hold.
 * `Sumcheck.Relative.fixFirstVar`: the virtual oracle `f(r, ·)`.
 * `Sumcheck.Relative.roundPolynomial`, `Sumcheck.Relative.roundMessage`: the honest round
-  polynomial and the oracle message that carries it.
-* `Sumcheck.Relative.roundCheck`: the verifier's check in a round.
-* `Sumcheck.Relative.roundProtocol`, `Sumcheck.Relative.draw`: the shape of one round and its
-  uniform challenge sampler.
+  polynomial and the message that carries it with its degree bound.
+* `Sumcheck.Relative.roundProtocol`, `Sumcheck.Relative.draw`: the shape of one round, a public
+  message and then a challenge, and its uniform challenge sampler.
 
 ## Main results
 
@@ -53,7 +56,8 @@ oracle `fixFirstVar r`, which answers a query `x` with one query `Fin.cons r x` 
 
 The polynomials are CompPoly's `CPoly.CMvPolynomial` and the message is a `CompPoly.CPolynomial`
 (`Sumcheck.Impl.Representation.Message`), not Mathlib polynomials. The honest message, the virtual
-oracle and the verifier's check are therefore computable, and the protocol runs under `#eval`.
+oracle and the evaluations of the message are therefore computable, and the protocol runs under
+`#eval`.
 The proofs move to Mathlib through `Representation.toMessage` and `CPoly.fromCMvPolynomial`.
 
 ## References
@@ -69,7 +73,6 @@ namespace Sumcheck.Relative
 
 open scoped ENNReal NNReal
 open CPoly CompPoly Interactive Interaction OracleComp
-open Interactive.Choreo (VerifierComp)
 open Sumcheck.Impl.Representation (Message evaluate toMessage evaluate_eq toMessage_val)
 
 variable {R : Type} [CommSemiring R] (deg : ℕ)
@@ -92,24 +95,26 @@ def input (k : ℕ) : OracleBundle :=
       answer p x := p.val.eval x }
 
 variable (R) in
-/-- The shape of one round: the prover sends a `Message R deg` as an oracle answering evaluation
-queries, then the verifier sends a challenge in `R`. It is `Interpreted.protocol` with one
-round, the protocol whose challenge `draw` samples. -/
+/-- **The shape of one round**: the prover sends a public message in `Message R deg`, a univariate
+polynomial of degree at most `deg`, then the verifier sends a challenge in `R`. -/
 abbrev roundProtocol : OracleProtocol :=
-  Interpreted.protocol R (Message R deg) (evaluate R deg) 1
+  .liftBind (.message (Message R deg)) fun _ => .liftBind (.challenge R) fun _ => .pure ()
 
 variable (R) in
-/-- The uniform challenge sampler of `roundProtocol`: the one challenge is drawn with `$ᵗ R`. -/
-def draw [SampleableType R] (c : ChallengeNode oracleRoles (roundProtocol R deg)) :
-    ProbComp (challengeSpec oracleRoles (roundProtocol R deg) c) :=
-  letI := Interpreted.challengeSampleable R (Message R deg) (evaluate R deg) 1 c
-  $ᵗ _
+/-- The uniform challenge sampler of `roundProtocol`: the one challenge, after the round message,
+is drawn with `$ᵗ R`. -/
+def draw [SampleableType R] :
+    (c : ChallengeNode oracleRoles (roundProtocol R deg)) →
+      ProbComp (challengeSpec oracleRoles (roundProtocol R deg) c)
+  | ⟨.inl ⟨⟩, h⟩ => nomatch h
+  | ⟨.inr ⟨_, .inl ⟨⟩⟩, _⟩ => $ᵗ R
+  | ⟨.inr ⟨_, .inr ⟨⟨⟩, n⟩⟩, _⟩ => n.elim
 
 variable {d : ℕ} (D : Fin d → R)
 
 /-- **The Sum-check claims with `k` variables left**: pairs `(t, f)` with
-`∑ x : Fin k → Fin d, f(D ∘ x) = t`. The sum runs over indices into `D`, so a point that `D` lists
-twice is counted twice. -/
+`∑ x : Fin k → Fin d, f(D ∘ x) = t`. Since the sum runs over indices into `D`, a point that `D`
+lists twice is counted twice. -/
 def sumcheckLang (k : ℕ) : Set (R × Input R deg k) :=
   {q | ∑ x : Fin k → Fin d, q.2.val.eval (D ∘ x) = q.1}
 
@@ -119,32 +124,6 @@ theorem mem_sumcheckLang_zero (t : R) (f : Input R deg 0) :
     (t, f) ∈ sumcheckLang deg D 0 ↔ f.val.eval Fin.elim0 = t := by
   simp only [sumcheckLang, Set.mem_ofPred_eq, Fintype.sum_unique]
   rw [Subsingleton.elim (D ∘ default) Fin.elim0]
-
-/-- **The verifier's check in a round.** With the round message in scope as the oracle `g`, it
-checks `∑ i, g(D i) = t` with `d` queries to `g` and returns the new claim `g(r)` with one more
-query. `Summand.round` runs it once the challenge `r` is drawn. Run against the oracles
-(`VerifierComp.run`), it stops at a failing check, so it asks for `g(r)` only after the check
-passes. -/
-def roundCheck [DecidableEq R] {c : Choreo.OracleScope}
-    (g : Choreo.OracleHandle c ⟨Message R deg, Interpreted.messageInterface (evaluate R deg)⟩)
-    (t r : R) : VerifierComp c R := do
-  let sum ← VerifierComp.sumFin d fun i => VerifierComp.query g (D i)
-  VerifierComp.check "sum" (decide (sum = t))
-  VerifierComp.query g r
-
-/-- Under total evaluation, the verifier's check makes one named check, `∑ i, g(D i) = t`, and
-returns the candidate value `g(r)`. `eval` computes `g(r)` also when the check fails; the
-verifier outputs it only when the check passes. -/
-@[simp]
-theorem eval_roundCheck [DecidableEq R] {c : Choreo.OracleScope}
-    (g : Choreo.OracleHandle c ⟨Message R deg, Interpreted.messageInterface (evaluate R deg)⟩)
-    (t r : R) (data : c.bundle.Data) :
-    (roundCheck deg D g t r).eval data =
-      ([⟨"sum", decide (∑ i, evaluate R deg (g.f data) (D i) = t)⟩],
-        evaluate R deg (g.f data) r) := by
-  rw [roundCheck, VerifierComp.eval_monadBind,
-    VerifierComp.eval_sumFin_of_checks_eq_nil d _ _ fun _ => rfl]
-  rfl
 
 variable [DecidableEq R]
 
@@ -199,8 +178,8 @@ theorem roundPolynomial_degree_le {k : ℕ} (f : CMvPolynomial (k + 1) R)
     (roundPolynomial D f).degree ≤ deg :=
   Impl.Computable.restrictionSum_degree_le 0 _ f hf
 
-/-- **The honest round message**: `roundPolynomial D f` with its degree bound, the oracle message
-that the honest prover sends in `Summand.round`. -/
+/-- **The honest round message**: `roundPolynomial D f` with its degree bound, the message that
+the honest prover sends in `Summand.round`. -/
 def roundMessage {k : ℕ} (f : Input R deg (k + 1)) :
     Message R deg :=
   ⟨roundPolynomial D f.val, roundPolynomial_degree_le deg D f.val (f.property 0)⟩

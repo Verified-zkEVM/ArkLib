@@ -86,7 +86,8 @@ home_page/            site assets and assembled website root
   Separately, `Relative/` states Sumcheck as one relative `Choreo` round per variable at
   CompPoly carriers, over any summand. `Summand.lean` presents the summand by a public statement
   and oracles (`Summand`, with plain Sumcheck as `oracleSummand`), `Round.lean` defines the round
-  (`Summand.round`, whose output oracles `S.fixOracle r` fix the first variable), and
+  (`Summand.round`, which sends its polynomial in the clear and whose output oracles
+  `S.fixOracle r` fix the first variable), and
   `Chain.lean` builds the `k`-round chain from statement-free segments (`Summand.chain`). They
   prove perfect completeness and, over a finite integral domain with uniform challenges,
   round-by-round soundness and soundness `k * deg / |R|` for every summand; see

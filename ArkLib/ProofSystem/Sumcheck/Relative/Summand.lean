@@ -30,9 +30,9 @@ before the fix with its first variable set to `r`.
 
 A claim about `S` with `k` variables left is a target `t`, a statement `x` and oracle data `o`. It
 holds when `S.poly x o` sums to `t` over the grid (`Sumcheck.Relative.Summand.language`). In the
-round over `S`, the honest prover sends the round polynomial of `S.poly x o`, and the verifier
-checks it as in plain Sum-check and outputs the claim `(g(r), S.fixStmt r x)` about the oracles
-`S.fixOracle r`. The security proofs use only `S.poly_fix`. Every summand therefore has the
+round over `S`, the honest prover sends the round polynomial `g` of `S.poly x o` in the clear. The
+verifier checks `g` as in plain Sum-check and outputs the claim `(g(r), S.fixStmt r x)` about the
+oracles `S.fixOracle r`. The security proofs use only `S.poly_fix`. Every summand therefore has the
 security of plain Sum-check: perfect completeness and, over a finite integral domain `R` with
 uniform challenges, round-by-round soundness with error `deg / |R|` at each challenge and
 soundness with error `k * deg / |R|` over `k` rounds.
@@ -59,8 +59,8 @@ soundness with error `k * deg / |R|` over `k` rounds.
   oracles before the fix, and it does not read the statement. The rounds therefore create no new
   input oracles. A query to the oracles of the final claim runs as queries to the oracles of the
   first claim. A compiler that replaces the input oracles by commitments therefore opens them only
-  for the final check. The round messages are separate oracles, which it must also commit to or
-  send in the clear.
+  for the final check. The round messages are public, and the compiler has no round-message
+  oracles to commit to.
 * **Public and oracle data.** Data that the verifier reads in the clear belongs in `S.Stmt k`, and
   data that it only queries belongs in `S.Oracle k`. A compiler commits to exactly the oracles.
 -/

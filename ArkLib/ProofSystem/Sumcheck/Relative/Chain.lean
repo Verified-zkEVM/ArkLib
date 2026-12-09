@@ -49,14 +49,17 @@ every summand.
   `n - i` variables left and need casts between `n - i.succ + 1` and `n - i` at every round. The
   count-down iterators `StageChain.Composed.iterateDownFree`, `StageChain.Provers.iterateDown` and
   `StageChain.RbrSoundnessStages.iterateDown` need none.
-* **`consFree` and query cost.** The output oracles of a round do not depend on the claim
-  (`outputMap_round`). `StageChain.Composed.consFree` uses this to compose output oracles without
-  running the earlier verifiers again. A query to the final oracles of `S.chain D k` runs as the
-  queries of `S.fixOracle r₁`, …, `S.fixOracle r_k` to the input oracles, and queries no round
-  message. For `oracleSummand` it is one query to the input polynomial, at `(r₁, …, r_k)`. With
-  `StageChain.Composed.cons`, each query would first run every earlier round's
-  accepted-statement program (the `outQ` of `Choreo.oracleAccepts`), which queries the round
-  message to compute `g(r)`, even on a transcript that fails the check.
+* **`consFree` and query cost.** The output oracles of a round depend only on its challenge
+  (`outputMap_round`). `StageChain.Composed.consFree` uses this to compose the output maps of the
+  rounds directly (`OracleVerifier.appendOutputMap`), and the chain it builds is `Free`, which
+  `StageChain.Composed.iterateDownFree` needs of every tail. Since each round sends its polynomial
+  in the clear, the chain has no round-message oracles. A query to the final oracles of
+  `S.chain D k` runs as the queries of `S.fixOracle r₁`, …, `S.fixOracle r_k` to the input
+  oracles. For `oracleSummand` it is one query to the input polynomial, at `(r₁, …, r_k)`.
+  `StageChain.Composed.cons` would make the same queries: the accepted-statement program of a
+  round (the `outQ` of `Choreo.oracleAccepts`) reads `g(r)` from the public message and queries no
+  oracle. It would still recompute the output statement of every earlier round on each query, and
+  it gives no `Free` evidence for the chain.
 * **Uniform challenges.** The chain draws every challenge with `$ᵗ R` (`draw`), which is what the
   soundness bound needs. Completeness holds for every stateless challenge implementation, but
   `chain` still needs `SampleableType R` to store `draw` in each stage.

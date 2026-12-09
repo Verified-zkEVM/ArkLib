@@ -13,7 +13,8 @@ These checks run the honest provers of `Sumcheck.Relative.Summand.round` and
 `Sumcheck.Relative.Summand.chain` over the oracle summand `oracleSummand` against their verifiers
 over `ZMod 7`, on `f = 1 + 2x₀ + 3x₁ + x₀x₁` and the domain `{0, 1}`, where `∑ f = 1`. With the
 challenges `3` and `5`, the honest messages are `5 + 5X` and `6X`, and the final claim is
-`f(3, 5) = 2`. A query to the final oracle of the chain makes one query to `f`, at `(3, 5)`. Over
+`f(3, 5) = 2`. The rounds send these messages in the clear, and the verifier evaluates them itself.
+A query to the final oracle of the chain makes one query to `f`, at `(3, 5)`. Over
 `(oracleSummand F 1).recordChallenges`, the final statement lists the challenges `[3, 5]`. Over a
 summand whose statement is the public polynomial `f`, the final statement is the constant `2`.
 
@@ -122,26 +123,26 @@ def runChain (t : F) :=
 def honestTranscript : OracleTranscript (S.chain D 2).chain.protocol :=
   ⟨roundMessage 1 D f, (3 : F), roundMessage 1 D ((fixFirstVar (3 : F)).f f), (5 : F), ⟨⟩⟩
 
-/-- Answer one query to the final oracle of the chain from `f` and the honest messages, and log
-every query it makes: `some x` for the input query at `x`, `none` for a query to a round
-message. -/
-def finalQueryLog : F × List (Option (F × F)) :=
+/-- Answer one query to the final oracle of the chain from `f`, and log every query it makes to
+the input oracle. Since the round messages are public, the path bundle has no other oracles. -/
+def finalQueryLog : F × List (F × F) :=
   let tr := honestTranscript
   let data : (pathBundle (input F 1 2) (S.chain D 2).chain.protocol (toView _ tr).path).Data :=
     (f, viewMessages _ tr)
   let log : QueryImpl
       (pathBundle (input F 1 2) (S.chain D 2).chain.protocol (toView _ tr).path).spec
-      (StateM (List (Option (F × F)))) := ⟨fun q => do
-    modify (· ++ [match q with | .inl x => some (x 0, x 1) | .inr _ => none])
+      (StateM (List (F × F))) := ⟨fun q => do
+    match q with
+    | .inl x => modify (· ++ [(x 0, x 1)])
+    | .inr q => nomatch q
     pure (OracleBundle.answer _ data q)⟩
   (simulateQ log (((S.chain D 2).verifier.outputMap (1, ()) (toView _ tr)).impl Fin.elim0)).run
     []
 
--- The final oracle answers `f(3, 5) = 2` with one query, to the input oracle at `(3, 5)`, and
--- none to the round messages.
+-- The final oracle answers `f(3, 5) = 2` with one query, to the input oracle at `(3, 5)`.
 /-- info: true -/
 #guard_msgs in
-#eval finalQueryLog == (2, [some (3, 5)])
+#eval finalQueryLog == (2, [(3, 5)])
 
 /-! ### Recorded challenges -/
 
@@ -206,8 +207,8 @@ def one : Input F 1 1 := ⟨1, by decide +kernel⟩
 /-- The zero polynomial in one variable. Its sum over `[0, 0]` is `0`. -/
 def zero : Input F 1 1 := ⟨0, by decide +kernel⟩
 
-/-- The cheating message `X + 1`. It sums to `2` over `[0, 0]`, so it passes the check for the
-false claim `2` about `zero`. -/
+/-- The cheating message `X + 1`. It sums to `2` over `[0, 0]` and therefore passes the check for
+the false claim `2` about `zero`. -/
 def cheat : Sumcheck.Impl.Representation.Message F 1 :=
   ⟨CompPoly.CPolynomial.X + 1, by decide +kernel⟩
 
