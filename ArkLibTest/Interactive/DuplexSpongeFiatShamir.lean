@@ -295,14 +295,46 @@ run_cmd do
     | _ => []
   unless trace.contains "hash" && !trace.contains "inverse" && !trace.contains "salt" do
     throwError "unexpected simulator queries: {trace}"
-  unless edges.length == 1 do
-    throwError "the simulator should program exactly the challenge squeeze: {edges.length}"
+  let [(input, output)] := edges
+    | throwError "the simulator should program exactly the challenge squeeze: {edges.length}"
+  let realization : DuplexSpongeOracleFamily Unit UInt8 :=
+    (⟨fun _ => #v[0]⟩, Equiv.refl _)
+  let installed := programmedRealization realization edges
+  unless Id.run (installed.realizationAnswer (.inr (.inl input))) == output &&
+      Id.run (installed.realizationAnswer (.inr (.inr output))) == input do
+    throwError "the installed program returned inconsistent forward or inverse answers"
   let (accepted, verifierTrace) := runMaskedVerifier edges proof
   unless accepted.isSome && verifierTrace.contains "programmed" do
     throwError "the verifier rejected the simulated proof: {verifierTrace}"
   unless (runMaskedVerifier [] proof).1.isNone do
     throwError "the verifier accepted the simulated proof without the programmed edges"
 
+
+/-- A zero-round simulated view has an empty path and no programmed edges. -/
+private def emptyCodec : DuplexSponge.Codec StaticProtocol.done.toProtocol UInt8 where
+  messageSize node := nomatch node.1
+  challengeSize node := nomatch node.1
+  encode node := nomatch node.1
+  encode_injective node := nomatch node.1
+  decode node := nomatch node.1
+  decode_surjective node := nomatch node.1
+
+private def emptySampler : ChallengeSampler StaticProtocol.done.toProtocol emptyCodec where
+  sample node := nomatch node.1
+
+private def emptyViewSimulator : HonestVerifierSimulator Unit StaticProtocol.done.toProtocol :=
+  fun _ => pure ⟨⟨⟩, toPlainView StaticProtocol.done.toProtocol ⟨⟩⟩
+
+run_cmd do
+  let simulator := zkSimulator (StmtIn := Unit) (U := UInt8)
+    StaticProtocol.done.toProtocol emptyCodec emptySampler (uniformSalt 1)
+    (.ofStateless ambientImpl) emptyViewSimulator
+  let ((proof, program), trace) := (simulateQ (privateImpl + publicImpl) (simulator ())).run #[]
+  unless proof.1 == #v[0] && trace == #["uniform", "hash"] do
+    throwError "unexpected zero-round simulator proof or queries: {trace}"
+  match program with
+  | (none, some []) => pure ()
+  | _ => throwError "the zero-round simulator returned a nonempty program"
 
 /-! ## First hybrid
 
