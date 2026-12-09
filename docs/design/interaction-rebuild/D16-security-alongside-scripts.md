@@ -168,11 +168,12 @@ supremum need not be attained: a protocol can let the prover send a number `n : 
 one challenge with error `n / (n + 1)`, so the supremum is `1` and no path reaches it.
 
 A challenge node records the public messages before it. Two paths can therefore meet the same
-sequence of challenges at different nodes, and `ε` may give those nodes different errors. The sum
-simplifies only when every path meets the same sequence of challenges and `ε` gives the `i`-th
-challenge the same error `e i` on every path. The error is then `∑ i, e i`, and
-`sum_challengeNodesOn_receiver` and `sum_challengeNodesOn_sender` compute it path by path. The
-test shows this for `foldZeroTest`, whose error is `(1 + d) / |R|`.
+sequence of challenges at different nodes, and `ε` may give those nodes different errors. If there
+is at least one path and the sum is the same total on every path, the supremum equals that total. A
+sufficient condition is that every path meets the same sequence of challenges and `ε` gives the
+`i`-th challenge the same error `e i` on every path. The error is then `∑ i, e i`, and
+`sum_challengeNodesOn_receiver` and `sum_challengeNodesOn_sender` compute it path by path. The test
+shows this for `foldZeroTest`, whose error is `(1 + d) / |R|`.
 
 ## 4. FRI
 
@@ -181,19 +182,23 @@ native port does not exist yet. The legacy files are cited for the argument only
 modules do not import them.
 
 **Schedule.** For `s : Fin (k + 1) → ℕ+`, legacy FRI (`pSpec` in
-`ArkLib/ProofSystem/Fri/Spec/General.lean`) has `k + 1` fold challenges, indexed by
-`i : Fin (k + 1)`. The first `k` are ordinary folds (`pSpecFold`), each followed by a committed
-word. The last is the final fold (`FinalFoldPhase.pSpec`), followed by the final polynomial. One
-more challenge then draws the vector of `l` query points (`QueryRound.pSpec`). The bad-event tree
-has one `oracleChallenge` for each of the `k + 1` folds and one for the query vector. The folds are
-a recursive protocol, and the tree is defined by the same recursion, as `buildIndexedRBR` in
+`ArkLib/ProofSystem/Fri/Spec/General.lean`) has `k + 1` fold challenges, indexed by `i : Fin (k +
+1)`. The first `k` are ordinary folds (`pSpecFold`), each followed by a committed word. The last is
+the final fold (`FinalFoldPhase.pSpec`), followed by the final polynomial. One more challenge then
+draws the vector of `l` query points (`QueryRound.pSpec`). Each fold challenge is uniform over the
+field, and the query vector is uniform over `Fin l → (ω.subdomain 0).toFinset`, with independent
+coordinates. The bounds below use these laws, while `BadEventTree.Bounded` accepts any draws, so the
+port must fix them in its sampler. The bad-event tree has one `oracleChallenge` for each of the `k +
+1` folds and one for the query vector. The folds are a recursive protocol, and the tree is defined
+by the same recursion, as `buildIndexedRBR` in
 `ArkLibTest/Interactive/Security/RoundByRoundTree.lean` builds a tree for indexed Sum-check.
 
 **Fold events.** The event at fold `i` is `foldingBad`
-(`ArkLib/ProofSystem/Fri/Spec/RoundSoundness.lean`). It applies `FoldingAgreementFailure` (`ArkLib/ProofSystem/Fri/FoldingSoundness.lean`) to the word
-`f` read at fold `i`, the arity `s i` and the degree bound `foldingDegree s d i.succ`. The word is
-the input word at `i = 0` and the word committed before the challenge otherwise. A challenge `α`
-is bad when there is a set `T` of positions of the folded domain such that
+(`ArkLib/ProofSystem/Fri/Spec/RoundSoundness.lean`). It applies `FoldingAgreementFailure`
+(`ArkLib/ProofSystem/Fri/FoldingSoundness.lean`) to the word `f` read at fold `i`, the fold exponent
+`s i` (the fold groups `2 ^ (s i).val` positions) and the degree bound `foldingDegree s d i.succ`.
+The word is the input word at `i = 0` and the word committed before the challenge otherwise. A
+challenge `α` is bad when there is a set `T` of positions of the folded domain such that
 
 * `T` contains at least a `1 - θ` fraction of the folded domain,
 * the word folded with `α`, restricted to `T`, agrees with a codeword of the folded code, and
@@ -294,7 +299,8 @@ The intended parts, in more detail:
      transcript with no bad event maps to a good leaf witness (`hfull`).
    * **Root.** A root extraction `extractRoot` and its validity `extractRoot_valid`: every good root
      witness extracts to an input witness in the input relation. `RBRKnowledgeCert.ofTree` gives
-     this when the root witnesses are the input witnesses.
+     this when the root witness type is the input witness type and the root predicate is the
+     input relation.
 3. **Composition.** `BadEventTree.append` along `FreeM.append` would join the trees of two stages,
    with `Bounded` and `Occurs` splitting over the two parts.
 4. **Terminal events.** The legacy union bound `Verifier.prob_terminal_event_le_of_badEvents`

@@ -56,9 +56,9 @@ protocol
   output r₂
 ```
 
-* The first challenge is bad when `r₁ = true`, which has probability `1 / 2`. The second carries
-  the event `False`, with error `0`. On an accepted transcript the first event alone occurs, so the
-  terminal proof uses the earlier event.
+* The first challenge is bad when `r₁ = true`, which has probability `1 / 2`. The second carries the
+  event `False`, with error `0`. On a transcript that the verifier validly accepts into `{true}`,
+  the first event alone occurs, so the terminal proof uses the earlier event.
 * The transcript `(false, false)` passes every check and outputs `false`, outside `{true}`. No bad
   event occurs on it, and the terminal obligation needs none there.
 
@@ -352,7 +352,8 @@ example :
     · exact h
 
 /-- A bad event of `agreeTest` occurs exactly when the first challenge is `true`. The second
-challenge never contributes, so on an accepted transcript the earlier event alone occurs. -/
+challenge never contributes, so on a transcript validly accepted into `{true}` the earlier event
+alone occurs. -/
 example (r₁ r₂ : Bool) : (agreeBad ()).Occurs ⟨r₁, ⟨r₂, ⟨⟩⟩⟩ ↔ r₁ = true := by
   constructor
   · rintro (h | h | h)
