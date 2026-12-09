@@ -135,16 +135,6 @@ section Nontrivial
 
 variable [Nontrivial R]
 
-/-- Fixing the first variable does not raise the degree in any remaining variable:
-`(partialEvalFirst r f).degreeOf j ≤ f.degreeOf j.succ`. This packages CompPoly's bound on each
-monomial, `CMvPolynomial.partialEvalFirst_degreeOf_le`, as a bound on the polynomial. -/
-theorem degreeOf_partialEvalFirst_le {k : ℕ} (r : R) (j : Fin k)
-    (f : CMvPolynomial (k + 1) R) :
-    (CMvPolynomial.partialEvalFirst r f).degreeOf j ≤ f.degreeOf j.succ :=
-  Finset.sup_le fun m hm => CMvPolynomial.partialEvalFirst_degreeOf_le r j f
-    (fun m' hm' => Finset.le_sup (f := fun m : CMvMonomial (k + 1) => m.degreeOf j.succ)
-      (by simpa using hm')) m (by simpa using hm)
-
 variable {deg} in
 /-- **The virtual oracle `f(r, ·)`.** It turns the input oracle with `k + 1` variables into the
 input oracle with `k` variables by fixing the first variable to `r`. Its data is
@@ -154,7 +144,7 @@ oracle holds the summand itself. -/
 def fixFirstVar {k : ℕ} (r : R) : OracleMap (input R deg (k + 1)) (input R deg k)
     where
   f p := ⟨CMvPolynomial.partialEvalFirst r p.val, fun j =>
-    (degreeOf_partialEvalFirst_le r j p.val).trans (p.property j.succ)⟩
+    (CMvPolynomial.degreeOf_partialEvalFirst_le r j p.val).trans (p.property j.succ)⟩
   impl.toFun x := liftM ((input R deg (k + 1)).spec.query (Fin.cons r x))
   law p x := (CMvPolynomial.partialEvalFirst_eval r p.val x).symm
 
