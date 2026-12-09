@@ -1,7 +1,7 @@
 # D17. FRI as `Choreo` scripts
 
 **Status:** Proposed: awaiting maintainer approval.
-**Implemented by:** the FRI `Choreo` PR (scripts and completeness). Soundness is the next PR.
+**Implemented by:** #1737 (scripts and completeness). Soundness is the next PR.
 **Scope:** FRI written in the `protocol` notation (D15), its composition as a `StageChain` (D13),
 and its completeness, in the folder `ArkLib/ProofSystem/Fri/Choreo/`:
 
