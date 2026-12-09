@@ -14,7 +14,8 @@ These checks run the honest provers of `Sumcheck.Relative.Summand.round` and
 over `ZMod 7`, on `f = 1 + 2x₀ + 3x₁ + x₀x₁` and the domain `{0, 1}`, where `∑ f = 1`. With the
 challenges `3` and `5`, the honest messages are `5 + 5X` and `6X`, and the final claim is
 `f(3, 5) = 2`. A query to the final oracle of the chain makes one query to `f`, at `(3, 5)`. Over
-`(oracleSummand F 1).recordChallenges`, the final statement lists the challenges `[3, 5]`.
+`(oracleSummand F 1).recordChallenges`, the final statement lists the challenges `[3, 5]`. Over a
+summand whose statement is the public polynomial `f`, the final statement is the constant `2`.
 
 A second group of checks uses the domain `[0, 0]`, which lists the point `0` twice. The constant
 `1` then sums to `2`, and the honest round accepts `2` and rejects `1`. A cheating prover with the
@@ -161,6 +162,37 @@ def recChallenges : QueryImpl (challengeSpec oracleRoles (Srec.chain D 2).chain.
       (((Srec.provers D 2).reduction (Srec.chain D 2).compatibility).runOutcome
         (1, ((), [])) f ())).2.2 with
   | some ((claim, (), point), _) => claim == 2 && point == [3, 5]
+  | none => false
+
+/-! ### A public summand -/
+
+/-- Sum-check over a public polynomial: the statement holds the summand, which the verifier reads
+in the clear, and there are no oracles. Fixing the first variable changes the statement and leaves
+the oracles alone. The honest round polynomial therefore depends on the statement. -/
+def publicSummand : Summand F 1 where
+  Stmt k := Input F 1 k
+  Oracle _ := OracleBundle.empty
+  poly p _ := p
+  fixStmt r p := (fixFirstVar r).f p
+  fixOracle _ := OracleMap.id _
+  poly_fix _ _ _ := rfl
+
+/-- The challenge handler of the two-round chain over `publicSummand`, which answers `3` and then
+`5`. -/
+def pubChallenges :
+    QueryImpl (challengeSpec oracleRoles (publicSummand.chain D 2).chain.protocol) Id where
+  toFun := combineDraw oracleRoles (roundProtocol F 1) _ (roundChallenge 3) fun _ =>
+    combineDraw oracleRoles (roundProtocol F 1) _ (roundChallenge 5) fun _ c => nomatch c.val
+
+-- With `f` public, the final statement is the constant polynomial `f(3, 5) = 2`, and the final
+-- claim is `2`.
+/-- info: true -/
+#guard_msgs in
+#eval
+  match (simulateQ (coins + pubChallenges)
+      (((publicSummand.provers D 2).reduction (publicSummand.chain D 2).compatibility).runOutcome
+        (1, f) () ())).2.2 with
+  | some ((claim, last), ()) => claim == 2 && last.val.eval Fin.elim0 == 2
   | none => false
 
 /-! ### Repeated domain points -/

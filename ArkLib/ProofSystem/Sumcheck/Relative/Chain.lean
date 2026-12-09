@@ -18,7 +18,8 @@ It runs `k` copies of `S.round D`, from `k` variables down to `0`, and each draw
 uniformly with `$ᵗ R` (`draw`). It is built with `StageChain.Composed.iterateDownFree` from one
 `consFree` segment per round (`roundSegment`). The chain does not check its final claim. The
 final claim `((t, x), o)` holds when the constant summand `S.poly x o` is `t`
-(`mem_language_zero`), and a downstream verifier checks it.
+(`mem_language_zero`). A downstream verifier can check it when it can compute that constant from
+queries to the final oracles, as for `oracleSummand` with one query.
 
 Security follows from the one-round theorems by composition.
 `StageChain.Provers.completeness` composes `round_completeness`, and
