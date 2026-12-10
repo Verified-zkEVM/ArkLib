@@ -45,6 +45,9 @@ soundness with error `k * deg / |R|` over `k` rounds.
 * `Sumcheck.Relative.Summand`: a summand presented by public statements and oracles.
 * `Sumcheck.Relative.Summand.language`: the claims about a summand that hold.
 * `Sumcheck.Relative.oracleSummand`: plain Sum-check, where the oracle holds the summand itself.
+* `Sumcheck.Relative.Summand.fixStmts`, `Sumcheck.Relative.Summand.fixOracles`: the statement and
+  the oracles after every variable is fixed, to the challenges in draw order. They describe the
+  output of `chain`.
 * `Sumcheck.Relative.Summand.recordChallenges`: the same summand, with the challenges drawn so far
   added to the statement.
 * `Sumcheck.Relative.Summand.frame`: the same summand inside a larger protocol, with extra public
@@ -73,6 +76,9 @@ soundness with error `k * deg / |R|` over `k` rounds.
   product of the two summands sums to the target.
 * `Sumcheck.Relative.Summand.mem_eqWeighted_language`: a claim `((t, (g, c, τ)), o)` about
   `G.eqWeighted` holds exactly when `c · ∑ y, eq(τ, D ∘ y) · G(D ∘ y) = t`.
+* `Sumcheck.Relative.Summand.eqWeighted_fixStmts`,
+  `Sumcheck.Relative.Summand.eqWeighted_fixStmts_eq_eval`: after every variable of `(g, c, τ)` is
+  fixed to `r`, the scalar is `c · eq(τ, r)`.
 
 ## Implementation notes
 
@@ -176,6 +182,24 @@ theorem poly_fixStmt_fixOracle [Nontrivial R] {k : ℕ} (r : R) (x : S.Stmt (k +
     (o : (S.Oracle (k + 1)).Data) :
     S.poly (S.fixStmt r x) ((S.fixOracle r).f o) = (fixFirstVar r).f (S.poly x o) :=
   Subtype.ext (S.poly_fix r x o)
+
+/-! ### Fixing every variable -/
+
+/-- **The statement after every variable is fixed**, to `r 0`, …, `r (k - 1)` in this order:
+`S.fixStmt (r 0)` first, then `S.fixStmt (r 1)`, and so on. These are the maps that the `k` rounds
+of `chain` apply to the statement, with the challenges in draw order (`out_chain_snd`). -/
+def fixStmts : {k : ℕ} → (Fin k → R) → S.Stmt k → S.Stmt 0
+  | 0, _, x => x
+  | _ + 1, r, x => fixStmts (Fin.tail r) (S.fixStmt (r 0) x)
+
+/-- **The oracles after every variable is fixed**, to `r 0`, …, `r (k - 1)` in this order: the
+composition of the virtual oracles `S.fixOracle (r 0)`, …, `S.fixOracle (r (k - 1))`. A query to
+the result runs as the queries of these maps, the last one first, to the oracles before the fixes.
+These are the maps that the `k` rounds of `chain` apply to the oracles, with the challenges in
+draw order (`outputData_chain`). -/
+def fixOracles : {k : ℕ} → (Fin k → R) → OracleMap (S.Oracle k) (S.Oracle 0)
+  | 0, _ => OracleMap.id _
+  | _ + 1, r => (fixOracles (Fin.tail r)).comp (S.fixOracle (r 0))
 
 /-- **Record the challenges in the statement.** The statement of `S.recordChallenges` is a
 statement of `S` together with the list of challenges drawn so far, and fixing the first variable
@@ -369,9 +393,9 @@ triple `(g, c, τ)` of a statement `g` of `G`, a scalar `c` and the remaining co
 first variable to `r` fixes it in `G` with `G.fixStmt r` and `G.fixOracle r`, multiplies the
 scalar by `τ 0 * r + (1 - τ 0) * (1 - r)` and drops the first coordinate of `τ`. After `k` rounds
 with challenges `r₁, …, r_k`, starting from the scalar `c`, the scalar is
-`c · eq(τ, (r₁, …, r_k))`. The verifier reads `c` and `τ` in the clear. In each round it updates
-the one scalar factor `c` by the factor of `eq` at the challenge, and it never expands the weight
-polynomial.
+`c · eq(τ, (r₁, …, r_k))` (`eqWeighted_fixStmts_eq_eval`). The verifier reads `c` and `τ` in the
+clear. In each round it updates the one scalar factor `c` by the factor of `eq` at the challenge,
+and it never expands the weight polynomial.
 
 The weight is the Boolean `eq`, and the construction is meant for a grid `D` whose entries are
 exactly `0` and `1`, as in `![0, 1]` or `![1, 0]`. There, a claim `((t, (g, c, τ)), o)` states
@@ -417,6 +441,43 @@ theorem eqWeighted_fixStmt {k : ℕ} (r : R) (g : G.Stmt (k + 1)) (c : R)
     G.eqWeighted.fixStmt r (g, c, τ) =
       (G.fixStmt r g, c * (τ 0 * r + (1 - τ 0) * (1 - r)), Fin.tail τ) :=
   rfl
+
+/-- **The statement of `G.eqWeighted` after every variable is fixed.** Fixing the variables of
+`(g, c, τ)` to `r 0`, …, `r (k - 1)` in this order fixes them in `g`, multiplies `c` by the
+factor `τ i * r i + (1 - τ i) * (1 - r i)` of every variable and leaves no coordinate of `τ`. The
+proof is an induction on `k` with `eqWeighted_fixStmt` and `Fin.prod_univ_succ`.
+`eqWeighted_fixStmts_eq_eval` writes the product as `eq(τ, r)`. -/
+theorem eqWeighted_fixStmts {k : ℕ} (r : Fin k → R) (g : G.Stmt k) (c : R) (τ : Fin k → R) :
+    G.eqWeighted.fixStmts r (g, c, τ) =
+      (G.fixStmts r g, c * ∏ i, (τ i * r i + (1 - τ i) * (1 - r i)), Fin.elim0) := by
+  induction k generalizing c with
+  | zero =>
+    rw [Finset.univ_eq_empty, Finset.prod_empty, mul_one]
+    exact congrArg (fun τ' => (G.fixStmts r g, c, τ')) (Subsingleton.elim _ _)
+  | succ k ih =>
+    refine (ih (Fin.tail r) (G.fixStmt (r 0) g) _ (Fin.tail τ)).trans ?_
+    rw [Fin.prod_univ_succ, mul_assoc]
+    rfl
+
+/-- **The scalar after every variable is fixed is `c · eq(τ, r)`.** Fixing the variables of
+`(g, c, τ)` to `r 0`, …, `r (k - 1)` in this order leaves the scalar `c` times the value of
+`CPoly.CMvPolynomial.eqPolynomial τ` at `r`. This is `eqWeighted_fixStmts` with
+`CMvPolynomial.eval_eqPolynomial`. -/
+theorem eqWeighted_fixStmts_eq_eval {k : ℕ} (r : Fin k → R) (g : G.Stmt k) (c : R)
+    (τ : Fin k → R) :
+    G.eqWeighted.fixStmts r (g, c, τ) =
+      (G.fixStmts r g, c * (CMvPolynomial.eqPolynomial τ).eval r, Fin.elim0) := by
+  rw [eqWeighted_fixStmts, CMvPolynomial.eval_eqPolynomial]
+
+/-- Fixing every variable of the oracles of `G.eqWeighted` fixes them in the oracles of `G`: the
+weighted summand has the oracles and the `fixOracle` of `G`. -/
+@[simp]
+theorem fixOracles_eqWeighted {k : ℕ} (r : Fin k → R) :
+    G.eqWeighted.fixOracles r = G.fixOracles r := by
+  induction k with
+  | zero => rfl
+  | succ k ih =>
+    exact congrArg (fun m => OracleMap.comp m (G.fixOracle (r 0))) (ih (Fin.tail r))
 
 variable {d : ℕ} (D : Fin d → R)
 

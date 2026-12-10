@@ -551,7 +551,11 @@ intended work.
    scalar `c` and the remaining coordinates of `τ`) and the oracles and `fixOracle` of `G`. Its
    summand is `c · eq(τ, ·) · G.poly g o`, and
    `fixStmt r (g, c, τ) = (G.fixStmt r g, c · (τ₀ r + (1 − τ₀)(1 − r)), Fin.tail τ)`
-   (`eqWeighted_fixStmt`). After `k` rounds the scalar is `c · eq(τ, (r₁, …, r_k))`.
+   (`eqWeighted_fixStmt`). `Summand.fixStmts r` and `Summand.fixOracles r` apply `fixStmt` and
+   `fixOracle` for the challenges `r : Fin k → R` in draw order. After `k` rounds the scalar is
+   `c · eq(τ, (r₁, …, r_k))` (`eqWeighted_fixStmts_eq_eval`). `eqWeighted_fixStmts` states the
+   same scalar as the product `c · ∏ i, (τ i r i + (1 − τ i)(1 − r i))`, and
+   `fixOracles_eqWeighted` states that the weighted summand fixes its oracles as `G` does.
    The weight is the computable polynomial `CPoly.CMvPolynomial.eqPolynomial τ`
    (`ArkLib/ToCompPoly/Multivariate/Eq.lean`), the product over `i` of
    `(1 − τ i) + (2 τ i − 1) X i`. `fromCMvPolynomial_eqPolynomial` states that the move to Mathlib
@@ -568,9 +572,22 @@ intended work.
    `mem_eqWeighted_language` states that a
    claim `((t, (g, c, τ)), o)` holds exactly when `c · ∑ y, eq(τ, D ∘ y) · G(D ∘ y) = t`, and
    `IsFixInvariant.eqWeighted` carries an invariant of `G` through the rounds. ArkLib's
-   computable Spartan virtual polynomials (`ArkLib/ProofSystem/Spartan/Algebra/Computable.lean`,
-   degree bounds `3` and `2`) write the same weight inline. They can later use
-   `CMvPolynomial.eqPolynomial` and its correspondence instead. The tests
+   computable Spartan virtual polynomial `Spartan.Computable.firstVirtual`
+   (`ArkLib/ProofSystem/Spartan/Algebra/Computable.lean`, degree bound `3`) uses
+   `CMvPolynomial.eqPolynomial` as its weight. `firstVirtual_toPolynomial` and
+   `firstVirtual_degreeOf_le` go through `fromCMvPolynomial_eqPolynomial` and
+   `degreeOf_eqPolynomial_le`. `Spartan.Computable.matrixSlice` keeps the scalar product
+   `∏ i, (a i r_x i + (1 − a i)(1 − r_x i))` for each Boolean row `a`, which is a value and not a
+   polynomial weight.
+
+   **The output of the chain.** `Summand.chainChallenges D k v` lists the challenges of the view
+   `v` of `S.chain D k` in draw order. `outputData_chain` states that the verifier's output oracle
+   data is `(S.fixOracles r).f` of the input data, and `out_chain_snd` states that the output
+   statement is `S.fixStmts r` of the input statement, with `r` these challenges.
+   `output_chain_of_verifyWith_eq_some` combines the two: when `verifyWith` accepts and outputs
+   `out`, the pair that `OracleVerifier.executeWith` returns is
+   `((out.1, S.fixStmts r stmt.2), (S.fixOracles r).f data.1)`. Both facts hold through
+   `Summand.roundOutputMap_f`, which states the output oracle data of one round. The tests
    (`ArkLibTest/ProofSystem/Sumcheck/Relative/Combinators.lean`) run the chain over
    `(oracleSummand F 1).eqWeighted` with `D = ![0, 1]`.
    The weighted summand does not draw `τ`. The zero-check reduction (`ZeroCheck.lean`) draws it
@@ -585,7 +602,13 @@ intended work.
    the prover sends nothing. `Summand.zeroCheckChain` puts the round in front of
    `G.eqWeighted.chain ![0, 1] k` with `StageChain.Composed.cons`, as batched FRI puts its
    batching round in front of FRI. Its output language is the chain's final language
-   `G.eqWeighted.language ![0, 1] 0`.
+   `G.eqWeighted.language ![0, 1] 0`. `Summand.zeroCheckPoint` and `Summand.zeroCheckChallenges`
+   read `τ` and the challenges `r` of the Sum-check rounds from a view of the reduction.
+   `outputData_zeroCheckChain` states that the output oracle data is `(G.fixOracles r).f` of the
+   input data, and `out_zeroCheckChain_snd` states that the output statement is
+   `(G.fixStmts r g, eq(τ, r), _)`. `output_zeroCheckChain_of_verifyWith_eq_some` gives the whole
+   output claim of an accepted run: the target, `G`'s statement after `k` fixes, the scalar
+   `eq(τ, r)` and the fixed oracles.
 
    - **Completeness.** When `G` vanishes on the cube, every term of the sum is zero, and the
      target `0` is correct for every `τ` (`zeroCheckRound_completeness`).
@@ -681,8 +704,13 @@ intended work.
      `zeroCheckRbrStages`, and `firstSumcheck_soundness` gives soundness with error
      `ℓ_m / |R| + ℓ_m · 3 / |R|`. The error bounds the probability that the verifier accepts with
      a true final claim. A false final claim is for the later stages to reject.
-   - **The handoff.** `Spartan.restrictOracle R pp r` composes the maps `G.fixOracle (r 0)`, …,
-     `G.fixOracle (r (k − 1))` that the rounds apply, with the challenges in draw order. Fixing a
+   - **The handoff.** `Spartan.restrictOracle R pp r` is `G.fixOracles r`, which composes the
+     maps `G.fixOracle (r 0)`, …, `G.fixOracle (r (k − 1))` that the rounds apply, with the
+     challenges in draw order. `outputData_firstSumcheck` states that the output oracles of the
+     stage are `restrictOracle` of its input oracles at the row challenges of the view. Since
+     `fixStmt` keeps the public input (`fixStmts_residualSummand`),
+     `output_firstSumcheck_of_verifyWith_eq_some` states that an accepted run outputs the target,
+     the public input `x`, the scalar `eq(τ, r)` and these oracles. Fixing a
      row variable moves it to the front of the row point of a query
      (`matrixOracle_answer_fixMatrixOracle`), and by induction a query `(i, e, y)` to the final
      tables, where `e` is the empty row point, has the answer of the query `(i, r, y)` to the
@@ -698,7 +726,9 @@ intended work.
    `Az · Bz − Cz` computed from the matrices, on the row cube and at a point outside it. They also
    query the final oracles of the accepting run, after the row challenges `(2, 7)`, at the column
    point `(4, 7)`, and compare the answers for the three matrices and the witness with values
-   computed by hand. The check of the final claim (items 3 and 4) is intended, not existing.
+   computed by hand, and check that the view of the accepting run gives the scalar `eq(τ, r)` and
+   the oracles `restrictOracle` of the input at `r`. The check of the final claim (items 3 and 4)
+   is intended, not existing.
 3. **The final check.** `S.chain` outputs its final claim and does not check it. A summand need not
    allow a check by queries. For example, take a bundle whose data is a scalar `b` and which has no
    queries, let `poly x b` be the constant `b` at every arity, and let `fixOracle r` be the

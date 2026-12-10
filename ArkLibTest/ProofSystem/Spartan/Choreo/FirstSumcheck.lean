@@ -42,6 +42,10 @@ challenges `r = (2, 7)`.
   `(0, 5 + 10 + 14, 10, 6 + 10 + 14) = (0, 12, 10, 13)`. Hence `Ã(r, y) = 12 + 3 · 13 = 51 = 0`,
   `B̃(r, y) = 8 · 13 + 10 · 11 = 214 = 10` and `C̃(r, y) = 12 · 10 + 10 · 13 + 13 · 11 = 393 = 2`.
   The witness table still answers the query `4` with `(1 - 4) · 3 + 4 · 9 = 27 = 10`.
+* **The output claim.** The view of the accepting run gives back `τ = (3, 5)` and `r = (2, 7)`
+  (`Summand.zeroCheckPoint`, `Summand.zeroCheckChallenges`). The output statement is `x` with the
+  scalar `eq(τ, r) = 13`, and the output oracles are `restrictOracle` of the input tables at `r`,
+  with the answers above, as `output_firstSumcheck_of_verifyWith_eq_some` states.
 
 The values are computed by hand in `ZMod 17`. The last checks instantiate the bridge to R1CS,
 completeness and soundness. With `ℓ_m = 2`, the soundness error `ℓ_m / |F| + ℓ_m · 3 / |F|` is
@@ -218,6 +222,59 @@ def residualTable (w : R1CS.Witness F pp.toSizeR1CS) : Fin 4 → F :=
       answer restricted.1 .C == 2 &&
       witness final.2 == 10 && witness restricted.2 == 10
   | none => false
+
+-- The view of the accepting run gives the point `τ = (3, 5)` and the row challenges
+-- `r = (2, 7)`. The run's output statement is the public input `x` with the scalar
+-- `eq(τ, r) = 13`, and its output oracles are `restrictOracle` of the input tables at `r`: they
+-- answer the column point `(4, 7)` with `Ã(r, y) = 0`, `B̃(r, y) = 10` and `C̃(r, y) = 2`, and the
+-- witness query `4` with `10`.
+/-- info: true -/
+#guard_msgs in
+#eval
+  let run := run good ![3, 5]
+  let v := toView _ run.1
+  let τ := G.zeroCheckPoint 2 v
+  let r := G.zeroCheckChallenges 2 v
+  let y : Fin 2 → F := ![4, 7]
+  let restricted := (restrictOracle F pp r).f (encodeMatrices M, good)
+  let answer (P : MatrixTables F pp 0) (i : R1CS.MatrixIdx) : F :=
+    (matrixOracle F pp 0).answer P (i, Fin.elim0, y)
+  let witness (w : R1CS.Witness F pp.toSizeR1CS) : F := (witnessOracle F pp).answer w ![4]
+  List.ofFn τ == [3, 5] && List.ofFn r == [2, 7] &&
+    match run.2.2 with
+    | some ((_, (x', c, _)), final) =>
+      List.ofFn (x' : Fin 2 → F) == List.ofFn x && c == 13 &&
+        c == (CMvPolynomial.eqPolynomial τ).eval r &&
+        answer final.1 .A == answer restricted.1 .A &&
+        answer final.1 .B == answer restricted.1 .B &&
+        answer final.1 .C == answer restricted.1 .C &&
+        answer restricted.1 .A == 0 && answer restricted.1 .B == 10 &&
+        answer restricted.1 .C == 2 &&
+        witness final.2 == witness restricted.2 && witness restricted.2 == 10
+    | none => false
+
+/-! ### The output of the first stage -/
+
+/-- The output oracles of the first stage are `restrictOracle` of the input oracles at the row
+challenges of the view (`outputData_firstSumcheck`). -/
+example (v : ViewTranscript (firstSumcheck F pp).chain.protocol)
+    (data : (pathBundle (G.Oracle 2) (firstSumcheck F pp).chain.protocol v.path).Data) :
+    ((firstSumcheck F pp).verifier.outputMap x v).f data =
+      (restrictOracle F pp (G.zeroCheckChallenges 2 v)).f data.1 :=
+  outputData_firstSumcheck x v data
+
+/-- On every accepted run on the public input `x`, the output statement is `x` and the output
+scalar is `eq(τ, r)` for the point `τ` and the row challenges `r` of the view
+(`output_firstSumcheck_of_verifyWith_eq_some`). -/
+example {v : ViewTranscript (firstSumcheck F pp).chain.protocol}
+    {data : (pathBundle (G.Oracle 2) (firstSumcheck F pp).chain.protocol v.path).Data}
+    {out : F × G.eqWeighted.Stmt 0}
+    (h : (firstSumcheck F pp).verifier.verifyWith x v data = some out) :
+    out.2.1 = x ∧
+      out.2.2.1 = (CMvPolynomial.eqPolynomial (G.zeroCheckPoint 2 v)).eval
+        (G.zeroCheckChallenges 2 v) :=
+  have hout := output_firstSumcheck_of_verifyWith_eq_some h
+  ⟨congrArg (fun o => o.1.2.1) hout, congrArg (fun o => o.1.2.2.1) hout⟩
 
 /-! ### The bridge to R1CS and security -/
 

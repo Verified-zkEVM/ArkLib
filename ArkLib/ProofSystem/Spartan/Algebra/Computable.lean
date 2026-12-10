@@ -7,6 +7,7 @@ module
 
 public import ArkLib.ProofSystem.Spartan.Algebra.Identities
 public import ArkLib.ToCompPoly.Multivariate.Eq
+public import CompPoly.Multivariate.VarsDegrees
 
 /-!
 # Executable Spartan virtual polynomials
@@ -72,31 +73,39 @@ theorem matrixSlice_toPolynomial (M : Matrix (Fin (2 ^ m)) (Fin (2 ^ n)) R)
   simp_rw [h]
   exact CMvPolynomial.fromCMvPolynomial_MLE _
 
-/-- Construct the first virtual polynomial from equality weights and row products. -/
+/-- Construct the first virtual polynomial `eq(τ, ·) · (L_A L_B - L_C)` from the computable
+equality polynomial `CPoly.CMvPolynomial.eqPolynomial τ` and the row products. -/
 def firstVirtual (matrix : R1CS.MatrixIdx → Matrix (Fin (2 ^ m)) (Fin (2 ^ n)) R)
     (z : Fin (2 ^ n) → R) (τ : Fin m → R) : CMvPolynomial m R :=
-  (∏ i : Fin m,
-    ((1 - CMvPolynomial.C (τ i)) * (1 - CMvPolynomial.X i) +
-      CMvPolynomial.C (τ i) * CMvPolynomial.X i)) *
+  CMvPolynomial.eqPolynomial τ *
     (rowProduct (matrix .A) z * rowProduct (matrix .B) z - rowProduct (matrix .C) z)
 
-/-- The first computational virtual polynomial agrees with the semantic polynomial. -/
+/-- The first computational virtual polynomial agrees with the semantic polynomial: the weight
+moves to `MvPolynomial.eqPolynomial τ` by `CMvPolynomial.fromCMvPolynomial_eqPolynomial`. -/
 theorem firstVirtual_toPolynomial
     (matrix : R1CS.MatrixIdx → Matrix (Fin (2 ^ m)) (Fin (2 ^ n)) R)
     (z : Fin (2 ^ n) → R) (τ : Fin m → R) :
     CPoly.fromCMvPolynomial (firstVirtual matrix z τ) = Algebra.firstVirtual matrix z τ := by
-  simp only [firstVirtual, fromCMvPolynomial_prod, CPoly.map_mul, CPoly.map_add,
-    sub_eq_add_neg, CPoly.map_neg, CPoly.map_one, fromCMvPolynomial_C, fromCMvPolynomial_X,
-    rowProduct_toPolynomial, Algebra.firstVirtual, Algebra.residual, eqPolynomial_expanded]
+  simp only [firstVirtual, CPoly.map_mul, CMvPolynomial.fromCMvPolynomial_eqPolynomial,
+    sub_eq_add_neg, CPoly.map_add, CPoly.map_neg, rowProduct_toPolynomial, Algebra.firstVirtual,
+    Algebra.residual]
 
-/-- The first computational virtual polynomial has individual degree at most three. -/
+/-- The first computational virtual polynomial has individual degree at most three: the weight
+has degree at most `1` (`CMvPolynomial.degreeOf_eqPolynomial_le`) and the residual at most `2`. -/
 theorem firstVirtual_degreeOf_le
     (matrix : R1CS.MatrixIdx → Matrix (Fin (2 ^ m)) (Fin (2 ^ n)) R)
     (z : Fin (2 ^ n) → R) (τ : Fin m → R) (i : Fin m) :
     (firstVirtual matrix z τ).degreeOf i ≤ 3 := by
-  rw [congrFun (CPoly.degreeOf_equiv (S := R) (p := firstVirtual matrix z τ)) i,
-    firstVirtual_toPolynomial]
-  exact Algebra.firstVirtual_degree_le_three matrix z τ i
+  have hres : (rowProduct (matrix .A) z * rowProduct (matrix .B) z -
+      rowProduct (matrix .C) z).degreeOf i ≤ 2 := by
+    rw [congrFun (CPoly.degreeOf_equiv (S := R)
+      (p := rowProduct (matrix .A) z * rowProduct (matrix .B) z - rowProduct (matrix .C) z)) i]
+    simp only [sub_eq_add_neg, CPoly.map_add, CPoly.map_mul, CPoly.map_neg,
+      rowProduct_toPolynomial]
+    rw [← sub_eq_add_neg]
+    exact Algebra.residual_degree_le_two matrix z i
+  have heq := CMvPolynomial.degreeOf_eqPolynomial_le τ i
+  exact (CPoly.degreeOf_mul_le i _ _).trans (by omega)
 
 /-- Construct the second virtual polynomial from the three matrix slices and assignment. -/
 def secondVirtual (pp : PublicParams) (x : R1CS.Statement R pp.toSizeR1CS)

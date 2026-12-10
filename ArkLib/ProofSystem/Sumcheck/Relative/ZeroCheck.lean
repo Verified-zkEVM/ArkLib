@@ -70,6 +70,8 @@ therefore `k / |R| + k · (degG + 1) / |R|` (`zeroCheckChain_soundness`).
   `G.eqWeighted`.
 * `Sumcheck.Relative.Summand.zeroCheckProvers`, `Sumcheck.Relative.Summand.zeroCheckRbrStages`:
   its honest provers and its round-by-round soundness certificate.
+* `Sumcheck.Relative.Summand.zeroCheckPoint`, `Sumcheck.Relative.Summand.zeroCheckChallenges`:
+  the point `τ` and the Sum-check challenges of a view of the chain.
 
 ## Main results
 
@@ -83,6 +85,11 @@ therefore `k / |R| + k · (degG + 1) / |R|` (`zeroCheckChain_soundness`).
   with error `k / |R|`, and of the chain.
 * `Sumcheck.Relative.Summand.zeroCheckChain_soundness`: the chain is sound with error
   `k / |R| + k · (degG + 1) / |R|`.
+* `Sumcheck.Relative.Summand.outputData_zeroCheckChain`,
+  `Sumcheck.Relative.Summand.out_zeroCheckChain_snd`,
+  `Sumcheck.Relative.Summand.output_zeroCheckChain_of_verifyWith_eq_some`: the output claim of an
+  accepted run. With the point `τ` and the Sum-check challenges `r`, it has the statement
+  `G.fixStmts r g`, the scalar `eq(τ, r)` and the oracle data `G.fixOracles r` of the input data.
 
 ## Implementation notes
 
@@ -269,6 +276,86 @@ def zeroCheckChain (k : ℕ) :
       (G.eqWeighted.Oracle 0) :=
   .cons (zeroCheckProtocol R k) (Choreo.oracleVerifier (G.zeroCheckRound k)) (zeroCheckDraw R k)
     (Choreo.oracleAccepts (G.zeroCheckRound k)) fun _ => G.eqWeighted.chain ![0, 1] k
+
+/-! ### The output of the chain -/
+
+/-- **The point `τ` of a run of `zeroCheckChain`**: the challenge of the zero-check round, read
+from the first part of the view. -/
+def zeroCheckPoint (k : ℕ) (v : ViewTranscript (G.zeroCheckChain k).chain.protocol) :
+    Fin k → R :=
+  (Generic.Transcript.split (zeroCheckProtocol R k)
+    (fun _ => (G.eqWeighted.chain ![0, 1] k).chain.protocol) v).1.1
+
+/-- **The Sum-check challenges of a run of `zeroCheckChain`, in draw order**: `chainChallenges` of
+the part of the view after the zero-check round. -/
+def zeroCheckChallenges (k : ℕ) (v : ViewTranscript (G.zeroCheckChain k).chain.protocol) :
+    Fin k → R :=
+  G.eqWeighted.chainChallenges ![0, 1] k (Generic.Transcript.split (zeroCheckProtocol R k)
+    (fun _ => (G.eqWeighted.chain ![0, 1] k).chain.protocol) v).2
+
+/-- **The output oracles of the zero-check reduction.** On every view `v` and every input
+statement, the output map of the verifier of `G.zeroCheckChain k` sends the input oracle data
+`data.1` to `(G.fixOracles r).f data.1`, where `r = G.zeroCheckChallenges k v` lists the Sum-check
+challenges in draw order. The zero-check round passes the oracles through, and the chain fixes
+them (`outputData_chain`, `fixOracles_eqWeighted`). -/
+theorem outputData_zeroCheckChain (k : ℕ) (g : G.Stmt k)
+    (v : ViewTranscript (G.zeroCheckChain k).chain.protocol)
+    (data : (pathBundle (G.Oracle k) (G.zeroCheckChain k).chain.protocol v.path).Data) :
+    ((G.zeroCheckChain k).verifier.outputMap g v).f data =
+      (G.fixOracles (G.zeroCheckChallenges k v)).f data.1 := by
+  have h := G.eqWeighted.outputData_chain ![0, 1] k
+    ((Choreo.oracleAccepts (G.zeroCheckRound k)).out g
+      (Generic.Transcript.split (zeroCheckProtocol R k)
+        (fun _ => (G.eqWeighted.chain ![0, 1] k).chain.protocol) v).1
+      ((OracleVerifier.prefixRoute
+        (protocol₂ := fun _ => (G.eqWeighted.chain ![0, 1] k).chain.protocol) v).f data))
+    (Generic.Transcript.split (zeroCheckProtocol R k)
+        (fun _ => (G.eqWeighted.chain ![0, 1] k).chain.protocol) v).2
+    ((OracleVerifier.suffixRoute
+        (protocol₂ := fun _ => (G.eqWeighted.chain ![0, 1] k).chain.protocol)
+        (Choreo.oracleVerifier (G.zeroCheckRound k)) g v).f data)
+  rw [fixOracles_eqWeighted] at h
+  exact h
+
+/-- **The output statement of the zero-check reduction.** On every view `v`, the statement that
+the verifier of `G.zeroCheckChain k` accepts from `g` has the public part
+`(G.fixStmts r g, eq(τ, r), Fin.elim0)`, where `τ = G.zeroCheckPoint k v` and
+`r = G.zeroCheckChallenges k v`. The zero-check round outputs the scalar `1` and the point `τ`, and
+Sum-check over `G.eqWeighted` multiplies the scalar by `eq(τ, r)` (`out_chain_snd`,
+`eqWeighted_fixStmts_eq_eval`). -/
+theorem out_zeroCheckChain_snd (k : ℕ) (g : G.Stmt k)
+    (v : ViewTranscript (G.zeroCheckChain k).chain.protocol)
+    (data : (pathBundle (G.Oracle k) (G.zeroCheckChain k).chain.protocol v.path).Data) :
+    ((G.zeroCheckChain k).out g v data).2 =
+      (G.fixStmts (G.zeroCheckChallenges k v) g,
+        (CMvPolynomial.eqPolynomial (G.zeroCheckPoint k v)).eval (G.zeroCheckChallenges k v),
+        Fin.elim0) := by
+  refine (G.eqWeighted.out_chain_snd ![0, 1] k _ _ _).trans ?_
+  rw [← one_mul ((CMvPolynomial.eqPolynomial (G.zeroCheckPoint k v)).eval _),
+    ← eqWeighted_fixStmts_eq_eval]
+  rfl
+
+/-- **The output claim of an accepted run of the zero-check reduction.** If the verifier of
+`G.zeroCheckChain k` accepts the claim `g` with oracle data `data` on the view `v` and outputs
+`out`, the run returns the target `out.1`, the statement `G.fixStmts r g` of `G` after the `k`
+fixes, the scalar `eq(τ, r)` and the oracle data `(G.fixOracles r).f data.1`, where
+`τ = G.zeroCheckPoint k v` and `r = G.zeroCheckChallenges k v`. This pair is the `some` verdict of
+`OracleVerifier.executeWith`. -/
+theorem output_zeroCheckChain_of_verifyWith_eq_some {k : ℕ} {g : G.Stmt k}
+    {v : ViewTranscript (G.zeroCheckChain k).chain.protocol}
+    {data : (pathBundle (G.Oracle k) (G.zeroCheckChain k).chain.protocol v.path).Data}
+    {out : R × G.eqWeighted.Stmt 0}
+    (h : (G.zeroCheckChain k).verifier.verifyWith g v data = some out) :
+    ((out, ((G.zeroCheckChain k).verifier.outputMap g v).f data) :
+        OracleVerifier.Output (R × G.eqWeighted.Stmt 0) (G.eqWeighted.Oracle 0)) =
+      ((out.1, (G.fixStmts (G.zeroCheckChallenges k v) g,
+          (CMvPolynomial.eqPolynomial (G.zeroCheckPoint k v)).eval (G.zeroCheckChallenges k v),
+          Fin.elim0)),
+        (G.fixOracles (G.zeroCheckChallenges k v)).f data.1) := by
+  rw [G.outputData_zeroCheckChain k g v data]
+  refine congrArg (·, _) (Prod.ext rfl ?_)
+  rw [(G.zeroCheckChain k).accepts.accepted g v data out h]
+  exact G.out_zeroCheckChain_snd k g v data
 
 /-- **The honest provers of `zeroCheckChain`**, with a private state of type `W`: the prover of
 `G.zeroCheckRound k W`, then the honest Sum-check provers over `G.eqWeighted`

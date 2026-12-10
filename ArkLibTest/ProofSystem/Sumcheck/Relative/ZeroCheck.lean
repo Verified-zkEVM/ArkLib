@@ -25,6 +25,11 @@ challenges `r = (2, 7)`.
   scalar is then `eq((0, 5), (2, 7)) = (0 · 2 + 1 · (1 - 2)) · 8 = -8 = 9`, and the final claim is
   `9 · h(2, 7) = 9 · 14 = 126 = 7`.
 
+The view of the accepting run on `g` gives back the point `τ = (3, 5)` and the challenges
+`r = (2, 7)` (`zeroCheckPoint`, `zeroCheckChallenges`). At these values the output scalar is
+`eq(τ, r) = 13` and the output oracle is `G.fixOracles r` of `g`, which holds `g(2, 7) = 6`, as
+`output_zeroCheckChain_of_verifyWith_eq_some` states.
+
 The values are computed by hand in `ZMod 17`. The last checks instantiate completeness and
 soundness. With `k = 2` and `degG = 2`, the soundness error `k / |F| + k · (degG + 1) / |F|` is
 `2 / 17 + 2 · 3 / 17 = 8 / 17`.
@@ -109,6 +114,24 @@ def run (p : Input F 2 2) (τ : Fin 2 → F) :=
       final.val.eval Fin.elim0 == 6 && claim == 10 && claim == c * g.val.eval ![2, 7]
   | none => false
 
+-- The view of the accepting run gives the point `τ = (3, 5)` (`zeroCheckPoint`) and the
+-- challenges `r = (2, 7)` (`zeroCheckChallenges`). At these values the run's output statement is
+-- `(G.fixStmts r (), eq(τ, r), _)` with `eq(τ, r) = 13`, and its output oracle is
+-- `G.fixOracles r` of `g`, which holds `g(2, 7) = 6`.
+/-- info: true -/
+#guard_msgs in
+#eval
+  let run := run g ![3, 5]
+  let v := toView _ run.1
+  let τ := G.zeroCheckPoint 2 v
+  let r := G.zeroCheckChallenges 2 v
+  List.ofFn τ == [3, 5] && List.ofFn r == [2, 7] &&
+    match run.2.2 with
+    | some ((_, ((), c, _)), final) =>
+      c == 13 && c == (CMvPolynomial.eqPolynomial τ).eval r &&
+        final.val.eval Fin.elim0 == 6 && ((G.fixOracles r).f g).val.eval Fin.elim0 == 6
+    | none => false
+
 /-! ### A summand that is nonzero at one point of the cube -/
 
 -- The Sum-check claim `∑ y, eq(τ, y) h(y) = τ₀ τ₁` is `15` for `τ = (3, 5)` and `0` for the root
@@ -134,6 +157,22 @@ def run (p : Input F 2 2) (τ : Fin 2 → F) :=
   | some ((claim, ((), c, _)), final) =>
     c == 9 && final.val.eval Fin.elim0 == 14 && claim == 7
   | none => false
+
+/-! ### The output of the chain -/
+
+/-- **The output scalar of the zero-check chain over `G`.** On every accepted run, the output
+scalar is `eq(τ, r)` for the point `τ` and the challenges `r` of the view, and the output oracle
+is `G.fixOracles r` of the input oracle (`output_zeroCheckChain_of_verifyWith_eq_some`). -/
+example {v : ViewTranscript (G.zeroCheckChain 2).chain.protocol}
+    {data : (pathBundle (G.Oracle 2) (G.zeroCheckChain 2).chain.protocol v.path).Data}
+    {out : F × G.eqWeighted.Stmt 0}
+    (h : (G.zeroCheckChain 2).verifier.verifyWith () v data = some out) :
+    out.2.2.1 = (CMvPolynomial.eqPolynomial (G.zeroCheckPoint 2 v)).eval
+        (G.zeroCheckChallenges 2 v) ∧
+      ((G.zeroCheckChain 2).verifier.outputMap () v).f data =
+        (G.fixOracles (G.zeroCheckChallenges 2 v)).f data.1 :=
+  ⟨congrArg (fun o => o.1.2.2.1) (G.output_zeroCheckChain_of_verifyWith_eq_some h),
+    G.outputData_zeroCheckChain 2 () v data⟩
 
 /-! ### Security -/
 

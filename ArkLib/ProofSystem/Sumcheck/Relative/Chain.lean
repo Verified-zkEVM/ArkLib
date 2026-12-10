@@ -43,9 +43,15 @@ every summand.
 * `Sumcheck.Relative.Summand.chain`: the `k`-round protocol.
 * `Sumcheck.Relative.Summand.provers`, `Sumcheck.Relative.Summand.rbrStages`: its honest provers
   and its round-by-round soundness certificate, one stage per round.
+* `Sumcheck.Relative.Summand.chainChallenges`: the challenges of a view of the chain, in draw
+  order.
 
 ## Main results
 
+* `Sumcheck.Relative.Summand.outputData_chain`, `Sumcheck.Relative.Summand.out_chain_snd`,
+  `Sumcheck.Relative.Summand.output_chain_of_verifyWith_eq_some`: the output of the chain. On a
+  view with the challenges `r`, the output oracle data is `S.fixOracles r` of the input data, and
+  the public part of the accepted statement is `S.fixStmts r` of the input statement.
 * `Sumcheck.Relative.Summand.provers_complete`, `Sumcheck.Relative.Summand.chain_completeness`:
   the chain is perfectly complete, for every type of prover state and every invariant `inv` with
   `S.IsFixInvariant inv`.
@@ -113,6 +119,81 @@ def chain (k : ℕ) :
     StageChain.Composed (R × S.Stmt k) (S.Oracle k) (R × S.Stmt 0) (S.Oracle 0) :=
   (StageChain.Composed.iterateDownFree (StmtIn := fun k => R × S.Stmt k) (B := S.Oracle)
     (S.roundSegment D) (.nil _) (StageChain.Composed.nil_free _) k).1
+
+/-! ### The output of the chain -/
+
+/-- **The challenges of a run of `chain`, in draw order.** On a view of `S.chain D k`, entry `i` is
+the challenge of the round that runs with `k - i` variables left: entry `0` is the first challenge
+drawn. The view of each round is `⟨g, r, ⟨⟩⟩`, and the function reads `r` from it. -/
+def chainChallenges : (k : ℕ) → ViewTranscript (S.chain D k).chain.protocol → Fin k → R
+  | 0, _ => Fin.elim0
+  | k + 1, v =>
+    Fin.cons (Generic.Transcript.split (roundProtocol R deg)
+        (fun _ => (S.chain D k).chain.protocol) v).1.2.1
+      (chainChallenges k (Generic.Transcript.split (roundProtocol R deg)
+        (fun _ => (S.chain D k).chain.protocol) v).2)
+
+/-- The composed output map that `iterateDownFree` returns with `S.chain D k` sends the input
+oracle data to `S.fixOracles` of the challenges. `outputData_chain` states it for the output map
+of the chain's verifier. -/
+private theorem outputData_chainFree (k : ℕ) (v : ViewTranscript (S.chain D k).chain.protocol)
+    (data : (pathBundle (S.Oracle k) (S.chain D k).chain.protocol v.path).Data) :
+    ((StageChain.Composed.iterateDownFree (StmtIn := fun k => R × S.Stmt k) (B := S.Oracle)
+      (S.roundSegment D) (.nil _) (StageChain.Composed.nil_free _) k).2.map v).f data =
+      (S.fixOracles (S.chainChallenges D k v)).f data.1 := by
+  induction k with
+  | zero => rfl
+  | succ k ih =>
+    refine (ih _ _).trans (congrArg (S.fixOracles _).f ?_)
+    exact S.roundOutputMap_f k
+      (Generic.Transcript.split (roundProtocol R deg) (fun _ => (S.chain D k).chain.protocol) v).1
+      ((OracleVerifier.splitPathBundle (inputOracles := S.Oracle (k + 1)) v).f data).1
+
+/-- **The output oracles of the chain.** On every view `v` and every input statement, the output
+map of the verifier of `S.chain D k` sends the input oracle data `data.1` to
+`(S.fixOracles r).f data.1`, where `r = S.chainChallenges D k v` lists the challenges in draw
+order. A run returns this data with every accepted statement (`OracleVerifier.executeWith`). The
+proof is an induction on `k` through `StageChain.Composed.iterateDownFree`, with the output map of
+one round (`roundOutputMap_f`). -/
+theorem outputData_chain (k : ℕ) (stmt : R × S.Stmt k)
+    (v : ViewTranscript (S.chain D k).chain.protocol)
+    (data : (pathBundle (S.Oracle k) (S.chain D k).chain.protocol v.path).Data) :
+    ((S.chain D k).verifier.outputMap stmt v).f data =
+      (S.fixOracles (S.chainChallenges D k v)).f data.1 :=
+  (congrArg (fun m => (m v).f data)
+    ((StageChain.Composed.iterateDownFree (StmtIn := fun k => R × S.Stmt k) (B := S.Oracle)
+      (S.roundSegment D) (.nil _) (StageChain.Composed.nil_free _) k).2.eq stmt)).trans
+    (S.outputData_chainFree D k v data)
+
+/-- **The output statement of the chain.** On every view `v`, the statement that the verifier of
+`S.chain D k` accepts from `(t, x)` (`StageChain.Composed.out`) has the public part
+`S.fixStmts r x`, where `r = S.chainChallenges D k v` lists the challenges in draw order. Each round
+outputs `S.fixStmt r` of its input statement (`eval_round`). -/
+theorem out_chain_snd (k : ℕ) (stmt : R × S.Stmt k)
+    (v : ViewTranscript (S.chain D k).chain.protocol)
+    (data : (pathBundle (S.Oracle k) (S.chain D k).chain.protocol v.path).Data) :
+    ((S.chain D k).out stmt v data).2 = S.fixStmts (S.chainChallenges D k v) stmt.2 := by
+  induction k with
+  | zero => rfl
+  | succ k ih => exact (ih _ _ _).trans rfl
+
+/-- **The output of an accepted run of the chain.** If the verifier of `S.chain D k` accepts the
+claim `stmt` with oracle data `data` on the view `v` and outputs `out`, the run returns the output
+statement `out = (out.1, S.fixStmts r stmt.2)` and the output oracle data
+`(S.fixOracles r).f data.1`, where `r = S.chainChallenges D k v` lists the challenges in draw
+order. This pair is the `some` verdict of `OracleVerifier.executeWith`. -/
+theorem output_chain_of_verifyWith_eq_some {k : ℕ} {stmt : R × S.Stmt k}
+    {v : ViewTranscript (S.chain D k).chain.protocol}
+    {data : (pathBundle (S.Oracle k) (S.chain D k).chain.protocol v.path).Data}
+    {out : R × S.Stmt 0} (h : (S.chain D k).verifier.verifyWith stmt v data = some out) :
+    ((out, ((S.chain D k).verifier.outputMap stmt v).f data) :
+        OracleVerifier.Output (R × S.Stmt 0) (S.Oracle 0)) =
+      ((out.1, S.fixStmts (S.chainChallenges D k v) stmt.2),
+        (S.fixOracles (S.chainChallenges D k v)).f data.1) := by
+  rw [S.outputData_chain D k stmt v data]
+  refine congrArg (·, _) (Prod.ext rfl ?_)
+  rw [(S.chain D k).accepts.accepted stmt v data out h]
+  exact S.out_chain_snd D k stmt v data
 
 /-- **The honest provers of `chain`**, with a private state of type `W`: the stage of
 `S.chain D k` that runs `S.round D i` gets the prover of `S.round D i W`, for `i` from `k - 1` down

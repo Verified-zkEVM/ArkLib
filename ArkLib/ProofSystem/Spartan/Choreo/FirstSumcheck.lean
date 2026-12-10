@@ -89,6 +89,9 @@ R1CS relation for `M`.
   `Spartan.witnessOracle_answer_restrictOracle`: the handoff. After the row variables of the
   tables of `M` are fixed to `r_x`, a query at the column point `y` returns `M̃_i(r_x, y)`, and the
   witness table answers as before.
+* `Spartan.outputData_firstSumcheck`, `Spartan.output_firstSumcheck_of_verifyWith_eq_some`: the
+  first stage outputs the oracles `restrictOracle R pp r` of its input oracles, where `r` lists the
+  row challenges, and on acceptance the public input and the scalar `eq(τ, r)`.
 * `Spartan.zeroCheckLanguage_residualSummand`,
   `Spartan.mem_zeroCheckLanguage_encodeMatrices`: the bridge between the zero-check and R1CS.
 * `Spartan.firstSumcheck_completeness`: perfect completeness from the R1CS relation.
@@ -127,7 +130,8 @@ R1CS relation for `M`.
 * **The final claim.** `firstSumcheck` ends with a claim about `(residualSummand R pp).eqWeighted`
   with no row variables left: a target `t`, the public input, the scalar `eq(τ, r_x)` and the
   matrix tables restricted to the row point `r_x`, which are `(restrictOracle R pp r_x).f` of the
-  input tables. For the tables of `M`, a query at the column point `y` returns `M̃_i(r_x, y)`
+  input tables (`output_firstSumcheck_of_verifyWith_eq_some`). For the tables of `M`, a query at
+  the column point `y` returns `M̃_i(r_x, y)`
   (`matrixOracle_answer_restrictOracle_encodeMatrices`). Checking the claim is the evaluation
   step, batching, the second Sum-check and the terminal check of design record D14 (section 6,
   items 3 and 4), which this file does not build.
@@ -369,17 +373,16 @@ theorem matrixOracle_answer_fixMatrixOracle {k : ℕ} (r : R) (P : MatrixTables 
 variable (R pp)
 
 /-- **The oracles of `residualSummand` after the first `k` row variables are fixed**, to
-`r 0`, …, `r (k - 1)` in this order: the composition of the maps
-`(residualSummand R pp).fixOracle (r 0)`, …, `(residualSummand R pp).fixOracle (r (k - 1))`. These
-are the maps that the `k` rounds of Sum-check over the residual apply, with the challenges in draw
-order. On the data it fixes the row variables of the matrix tables and keeps the witness table
-(`restrictOracle_snd`). A query `(i, e, y)` to the matrix tables of the result, where `e` is the
-empty row point, is answered by the query `(i, r, y)` to the tables before the fixes
-(`matrixOracle_answer_restrictOracle`). -/
-def restrictOracle : {k : ℕ} → (Fin k → R) →
-    OracleMap ((residualSummand R pp).Oracle k) ((residualSummand R pp).Oracle 0)
-  | 0, _ => OracleMap.id _
-  | _ + 1, r => (restrictOracle (Fin.tail r)).comp ((residualSummand R pp).fixOracle (r 0))
+`r 0`, …, `r (k - 1)` in this order: `Summand.fixOracles` of the residual, the composition of the
+maps `(residualSummand R pp).fixOracle (r 0)`, …, `(residualSummand R pp).fixOracle (r (k - 1))`.
+These are the maps that the `k` rounds of Sum-check over the residual apply, with the challenges in
+draw order: the first stage outputs these oracles (`outputData_firstSumcheck`). On the data it
+fixes the row variables of the matrix tables and keeps the witness table (`restrictOracle_snd`). A
+query `(i, e, y)` to the matrix tables of the result, where `e` is the empty row point, is answered
+by the query `(i, r, y)` to the tables before the fixes (`matrixOracle_answer_restrictOracle`). -/
+def restrictOracle {k : ℕ} (r : Fin k → R) :
+    OracleMap ((residualSummand R pp).Oracle k) ((residualSummand R pp).Oracle 0) :=
+  (residualSummand R pp).fixOracles r
 
 variable {R pp}
 
@@ -430,6 +433,15 @@ theorem witnessOracle_answer_restrictOracle {k : ℕ} (r : Fin k → R)
       MvPolynomial.eval p (MvPolynomial.MLE' o.2) := by
   rw [restrictOracle_snd]
   exact witnessOracle_answer o.2 p
+
+/-- Fixing row variables keeps the public input: the statement of `residualSummand` after every
+row variable is fixed is the statement before. -/
+@[simp]
+theorem fixStmts_residualSummand {k : ℕ} (r : Fin k → R) (x : R1CS.Statement R pp.toSizeR1CS) :
+    (residualSummand R pp).fixStmts (k := k) r x = x := by
+  induction k with
+  | zero => rfl
+  | succ k ih => exact ih (Fin.tail r)
 
 variable (R pp)
 
@@ -522,6 +534,49 @@ provers of the residual with the invariant `⊤`. -/
 abbrev firstSumcheckProvers :=
   (residualSummand R pp).zeroCheckProvers (⊤ : (k : ℕ) → (residualSummand R pp).Stmt k →
     ((residualSummand R pp).Oracle k).Data → Unit → Prop) pp.ℓ_m
+
+variable {R pp}
+
+/-- **The output oracles of Spartan's first stage.** On every view `v` and every public input `x`,
+the output map of the verifier of `firstSumcheck` sends the input oracle data `data.1` to
+`(restrictOracle R pp r).f data.1`, where `r` lists the row challenges of `v` in draw order
+(`Summand.zeroCheckChallenges`). The answers of these oracles are those of
+`matrixOracle_answer_restrictOracle` and `witnessOracle_answer_restrictOracle`. -/
+theorem outputData_firstSumcheck (x : R1CS.Statement R pp.toSizeR1CS)
+    (v : ViewTranscript (firstSumcheck R pp).chain.protocol)
+    (data : (pathBundle ((residualSummand R pp).Oracle pp.ℓ_m) (firstSumcheck R pp).chain.protocol
+      v.path).Data) :
+    ((firstSumcheck R pp).verifier.outputMap x v).f data =
+      (restrictOracle R pp ((residualSummand R pp).zeroCheckChallenges pp.ℓ_m v)).f data.1 :=
+  (residualSummand R pp).outputData_zeroCheckChain pp.ℓ_m x v data
+
+/-- **The output claim of an accepted run of Spartan's first stage.** If the verifier of
+`firstSumcheck` accepts the public input `x` with oracle data `data` on the view `v` and outputs
+`out`, the run returns the target `out.1`, the public input `x`, the scalar `eq(τ, r)` and the
+oracle data `(restrictOracle R pp r).f data.1`, where `τ` is the point of the zero-check round
+(`Summand.zeroCheckPoint`) and `r` lists the row challenges in draw order
+(`Summand.zeroCheckChallenges`). This pair is the `some` verdict of
+`OracleVerifier.executeWith`, and the evaluation step of design record D14 (section 6, item 4)
+reads its scalar. -/
+theorem output_firstSumcheck_of_verifyWith_eq_some {x : R1CS.Statement R pp.toSizeR1CS}
+    {v : ViewTranscript (firstSumcheck R pp).chain.protocol}
+    {data : (pathBundle ((residualSummand R pp).Oracle pp.ℓ_m) (firstSumcheck R pp).chain.protocol
+      v.path).Data}
+    {out : R × (residualSummand R pp).eqWeighted.Stmt 0}
+    (h : (firstSumcheck R pp).verifier.verifyWith x v data = some out) :
+    ((out, ((firstSumcheck R pp).verifier.outputMap x v).f data) :
+        OracleVerifier.Output (R × (residualSummand R pp).eqWeighted.Stmt 0)
+          ((residualSummand R pp).eqWeighted.Oracle 0)) =
+      ((out.1, (x,
+          (CMvPolynomial.eqPolynomial ((residualSummand R pp).zeroCheckPoint pp.ℓ_m v)).eval
+            ((residualSummand R pp).zeroCheckChallenges pp.ℓ_m v),
+          Fin.elim0)),
+        (restrictOracle R pp ((residualSummand R pp).zeroCheckChallenges pp.ℓ_m v)).f data.1) := by
+  have h' := (residualSummand R pp).output_zeroCheckChain_of_verifyWith_eq_some h
+  rw [fixStmts_residualSummand] at h'
+  exact h'
+
+variable (R pp)
 
 /-- **Perfect completeness of Spartan's first stage**, for every stateless challenge
 implementation. From a public input `x` and oracle data `(P, w)` whose witness table satisfies the

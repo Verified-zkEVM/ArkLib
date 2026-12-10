@@ -19,7 +19,10 @@ These checks run the honest provers of `Sumcheck.Relative.Summand.chain` against
   The chain accepts this target and rejects `4`. With the challenges `2` and `7`, the honest round
   messages have degree `2 = 1 + 1`, the degree bound of `Seq`. The final scalar is
   `eq(τ, (2, 7)) = 8 · 8 = 13`, which pins the scalar update of `fixStmt`, and the final claim is
-  `13 · f(2, 7) = 13 · 6 = 10`.
+  `13 · f(2, 7) = 13 · 6 = 10`. The view of the accepting run lists the challenges `(2, 7)`
+  (`chainChallenges`), and at these challenges `fixStmts` and `fixOracles` give the run's output
+  statement, with scalar `13`, and its output oracle, which holds `6`, as
+  `output_chain_of_verifyWith_eq_some` states.
 * `Smul = (oracleSummand F 1).mul (oracleSummand F 1)`, the product `f · h` of two oracles with
   `h = 2 + x₀ + 4x₁`. The sum of `f · h` over `{0, 1}²` is `16`. The chain accepts `16` and rejects
   `15`, and with the challenges `2` and `7` the final claim is `f(2, 7) · h(2, 7) = 6 · 15 = 5`.
@@ -106,6 +109,23 @@ def eqTarget : F :=
       final.val.eval Fin.elim0 == 6 && claim == 10 && claim == c * f.val.eval ![2, 7]
   | none => false
 
+-- The view of the accepting run lists the challenges `(2, 7)` in draw order
+-- (`chainChallenges`). At these challenges, `fixStmts` gives the run's output statement, with the
+-- scalar `eq(τ, (2, 7)) = 13`, and `fixOracles` gives its output oracle, which holds `f(2, 7) = 6`.
+/-- info: true -/
+#guard_msgs in
+#eval
+  let run := runEq eqTarget
+  let r := Seq.chainChallenges D 2 (toView _ run.1)
+  List.ofFn r == [2, 7] &&
+    match run.2.2 with
+    | some ((_, ((), c, τ')), final) =>
+      let ((), c', _) := Seq.fixStmts r ((), 1, τ)
+      c == 13 && c' == 13 && List.ofFn τ' == [] &&
+        final.val.eval Fin.elim0 == 6 &&
+        ((Seq.fixOracles r).f f).val.eval Fin.elim0 == 6
+    | none => false
+
 -- The chain rejects the wrong target `4`.
 /-- info: true -/
 #guard_msgs in
@@ -120,6 +140,18 @@ def eqTarget : F :=
   let m₀ := roundMessage 2 D (Seq.poly x₀ f)
   let m₁ := roundMessage 2 D (Seq.poly (Seq.fixStmt 2 x₀) ((Seq.fixOracle 2).f f))
   m₀.val.natDegree == 2 && m₁.val.natDegree == 2
+
+/-- **The output scalar of the chain over `Seq`.** On every accepted run from the scalar `1` and
+the point `τ`, the output scalar is `eq(τ, r)` for the challenges `r` of the view
+(`output_chain_of_verifyWith_eq_some`, `eqWeighted_fixStmts_eq_eval`). -/
+example {t : F} {v : ViewTranscript (Seq.chain D 2).chain.protocol}
+    {data : (pathBundle (Seq.Oracle 2) (Seq.chain D 2).chain.protocol v.path).Data}
+    {out : F × Seq.Stmt 0}
+    (h : (Seq.chain D 2).verifier.verifyWith (t, ((), 1, τ)) v data = some out) :
+    out.2.2.1 = (CMvPolynomial.eqPolynomial τ).eval (Seq.chainChallenges D 2 v) := by
+  have hout := congrArg (fun o => o.1.2.2.1) (Seq.output_chain_of_verifyWith_eq_some D h)
+  exact hout.trans ((congrArg (fun y => y.2.1)
+    (eqWeighted_fixStmts_eq_eval (oracleSummand F 1) _ () 1 τ)).trans (one_mul _))
 
 /-! ### The product summand -/
 

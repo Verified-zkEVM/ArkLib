@@ -132,6 +132,15 @@ def roundOutputMap (k : ℕ) :
       OracleMap (pathBundle (S.Oracle (k + 1)) (roundProtocol R deg) v.path) (S.Oracle k)
   | ⟨_, r, ⟨⟩⟩ => (S.fixOracle r).comp (OracleMap.fst _ _)
 
+omit [Nontrivial R] in
+/-- **The output oracle data of a round.** On a view with the challenge `r = v.2.1`, the output
+map of the round sends the input oracle data `data.1` to `(S.fixOracle r).f data.1`. -/
+theorem roundOutputMap_f (k : ℕ) (v : ViewTranscript (roundProtocol R deg))
+    (data : (pathBundle (S.Oracle (k + 1)) (roundProtocol R deg) v.path).Data) :
+    (S.roundOutputMap k v).f data = (S.fixOracle v.2.1).f data.1 := by
+  rcases v with ⟨g, r, ⟨⟩⟩
+  rfl
+
 /-- **The output oracle map of a round does not depend on the claim.** For every claim, the
 round's verifier maps the view `⟨g, r, ⟨⟩⟩` to the oracles `S.fixOracle r` over the input
 oracles, which is `roundOutputMap`. In particular the map reads neither the claim nor `g`. -/
