@@ -156,10 +156,30 @@ core counterpart or records why it was retired.
 | Step-by-step inductive RBR soundness certificates | `Security/RoundByRound/Tree` (`RBRSoundnessTree`) | #1715 |
 | Mode-indexed choreographies, projections, erasure, and sequential composition | `Choreo/Context`, `Choreo/Basic`, `Choreo/Projection`, `Choreo/Erase`, `Choreo/Composition` | #1716, #1717 |
 | Stage-chain RBR soundness and knowledge composition | `Security/Composition/RoundByRoundSoundness` (`StageChain.RbrSoundnessStages`, `StageChain.RbrKnowledgeStages`) | #1718 |
+| Bad events at challenge lines, and their composition along appended protocols and stage chains ([D16](interaction-rebuild/D16-security-alongside-scripts.md)) | `Security/RoundByRound/BadEvents`, `Security/Implications/BadEvents`, `Security/Composition/BadEvents` (`BadEventTree.append`, `BadEventTree.ofFinThen`, `BadEventTree.occurs_ofFinThen_of_validAcceptance`) | #1735; composition: this branch |
 
 Oracle bundles, their constructors and the oracle maps between them are in
 [`ArkLib/Relation/OracleBundle.lean`](../../ArkLib/Relation/OracleBundle.lean), beside
 `OracleInterface`, because they depend on no protocol tree.
+
+FRI on the interaction layer is written as `Choreo` scripts in `ArkLib/ProofSystem/Fri/Choreo/`
+([D17](interaction-rebuild/D17-fri.md)). `chain_completeness` (#1737) proves completeness of the
+chain. `chain_rbrSoundness` and `chain_soundness` (this branch) prove round-by-round soundness and
+soundness for inputs outside the strict `δ`-neighborhood of the initial code. The round-by-round
+error is `foldingError i` at the challenge of fold `i` and `ENNReal.ofReal (1 - min θ δ) ^ l` at
+the query vector. The soundness error of a whole run is
+`∑ i, foldingError i + ENNReal.ofReal (1 - min θ δ) ^ l`. Neither theorem uses the legacy FRI
+specification.
+
+Batched FRI on the interaction layer is in `ArkLib/ProofSystem/Fri/Choreo/Batched/`
+([D17, section 8](interaction-rebuild/D17-fri.md#8-batched-fri), branch `feat/batched-fri`). The
+batching round sends a seed `x`, and FRI runs on the virtual combined word
+`∑ i, G x i • f i` for a generator `G`. `batchedChain_completeness` proves perfect completeness
+for input words that are evaluations of polynomials of degree less than `foldingDegree s d 0`.
+`batchedChain_rbrSoundness` and `batchedChain_soundness` prove round-by-round soundness and
+soundness for input tuples that are not jointly `δ`-close to the initial code `C`, with soundness
+error `caError G C δ δ + ∑ j, foldingError j + ENNReal.ofReal (1 - min θ δ) ^ l`. No theorem uses
+legacy batched FRI. Knowledge soundness of batched FRI is intended, not existing.
 
 Sumcheck on the interaction layer is the Sumcheck core. The frozen Sumcheck interaction layer under
 `ArkLib/ProofSystem/Sumcheck/Interaction/` has been deleted; its last version is at commit

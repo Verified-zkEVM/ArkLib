@@ -11,8 +11,10 @@ layer, Sumcheck written in the interaction layer, and a proof that the new Sumch
 equivalent to the embedded legacy Sumcheck at a stated observation (record D8).
 
 Each record below states one design decision precisely enough to approve before the code that
-implements it is written. Lean blocks in the records are marked "intended, not existing": they
-specify work and are not evidence that a declaration exists or that a theorem is proved.
+implements it is written. A Lean block marked "intended, not existing" specifies work and is not
+evidence that a declaration exists or that a theorem is proved. Some records also quote
+implemented declarations, for example the statements in [D17](D17-fri.md) sections 5, 7 and 8.
+The record names the modules that hold them, and the Lean source is the authority.
 
 ## Fixed premises
 
@@ -90,7 +92,7 @@ Rewinding (record D12, section 5) is a design note only; issue #1410 tracks its 
 | [D14](D14-sumcheck-summands.md) | Summands of relative Sum-check (`Sumcheck.Relative.Summand`: public statement, oracles, `poly_fix`), one round, chain and set of security theorems for every summand, and the boundary with functional commitments, the compiler, code-presented summands and knowledge soundness | #1731 | Proposed: awaiting maintainer approval |
 | [D15](D15-protocol-notation.md) | The names and docstrings of the `Choreo` and `VerifierComp` steps, and the `protocol` notation that writes a script one step per line | #1732 (renames), #1733 (notation) | Proposed: awaiting maintainer approval |
 | [D16](D16-security-alongside-scripts.md) | Security proofs that follow a script line by line: bad events at challenge lines (`BadEventTree`), compiled into `RBRSoundnessTree`, with round-by-round and ordinary soundness for plain, oracle and `Choreo` verifiers | #1735 | Proposed: awaiting maintainer approval |
-| [D17](D17-fri.md) | FRI as `Choreo` scripts in the `protocol` notation: the word history, the query program, the `StageChain` composition, completeness, and the security plan | #1737 (scripts and completeness); soundness next | Proposed: awaiting maintainer approval |
+| [D17](D17-fri.md) | FRI as `Choreo` scripts in the `protocol` notation: the word history, the query program, the `StageChain` composition, completeness, and round-by-round soundness and soundness from per-challenge bad events, and batched FRI with its completeness and soundness | #1737 (scripts and completeness); soundness in the following PR; batched FRI on `feat/batched-fri`, no PR yet | Proposed: awaiting maintainer approval |
 
 For the first milestone's PRs (P to E above), a record is committed and approved before the PR
 that implements it starts: D0, D2, D4 and D5 before P; D1–D7 before A; D8 before B's execution

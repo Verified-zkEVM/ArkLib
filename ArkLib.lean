@@ -889,6 +889,7 @@ public import ArkLib.Interactive.Security.CachedChallenges
 public import ArkLib.Interactive.Security.ChallengeReplay
 public import ArkLib.Interactive.Security.ChallengeRun
 public import ArkLib.Interactive.Security.Completeness
+public import ArkLib.Interactive.Security.Composition.BadEvents
 public import ArkLib.Interactive.Security.Composition.ChainCompleteness
 public import ArkLib.Interactive.Security.Composition.Completeness
 public import ArkLib.Interactive.Security.Composition.Experiment
@@ -1114,9 +1115,13 @@ public import ArkLib.ProofSystem.ConstraintSystem.MemoryChecking
 public import ArkLib.ProofSystem.ConstraintSystem.Plonk
 public import ArkLib.ProofSystem.ConstraintSystem.R1CS
 public import ArkLib.ProofSystem.Fri.Agreement
+public import ArkLib.ProofSystem.Fri.Choreo.Batched.Chain
+public import ArkLib.ProofSystem.Fri.Choreo.Batched.Completeness
+public import ArkLib.ProofSystem.Fri.Choreo.Batched.Soundness
 public import ArkLib.ProofSystem.Fri.Choreo.Chain
 public import ArkLib.ProofSystem.Fri.Choreo.Completeness
 public import ArkLib.ProofSystem.Fri.Choreo.Rounds
+public import ArkLib.ProofSystem.Fri.Choreo.Soundness
 public import ArkLib.ProofSystem.Fri.ErrorBounds
 public import ArkLib.ProofSystem.Fri.FoldingSoundness
 public import ArkLib.ProofSystem.Fri.Projection

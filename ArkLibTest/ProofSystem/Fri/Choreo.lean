@@ -5,6 +5,7 @@ Authors: Quang Dao
 -/
 
 import ArkLib.ProofSystem.Fri.Choreo.Completeness
+import ArkLib.ProofSystem.Fri.Choreo.Soundness
 import Mathlib.Algebra.Field.ZMod
 import VCVio.OracleComp.RunIO
 
@@ -26,6 +27,10 @@ polynomial `X ^ 3 + 2 * X + 5`.
    `X ^ 4`, of degree `4 ≥ 2 ^ 2 * 1`, even with no queries.
 5. A read-count canary for the composed verifier with one query: its decision makes five reads of
    the words, and one query to an exported word makes one read.
+6. Soundness: `chain_rbrSoundness` and `chain_soundness` depend only on the standard axioms, and
+   `chain_soundness` instantiates on the fixture with two queries, `θ = 1 / 4` and `δ = 1 / 2`.
+   The word `x ↦ x ^ 4`, at relative distance exactly `1 / 2` from the initial code, lies outside
+   the input language at `δ = 1 / 2`.
 -/
 
 /--
@@ -33,6 +38,18 @@ info: 'Fri.Choreo.chain_completeness' depends on axioms: [propext, Classical.cho
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Fri.Choreo.chain_completeness
+
+/--
+info: 'Fri.Choreo.chain_rbrSoundness' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Fri.Choreo.chain_rbrSoundness
+
+/--
+info: 'Fri.Choreo.chain_soundness' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Fri.Choreo.chain_soundness
 
 namespace Fri.Choreo.Test
 
@@ -238,5 +255,63 @@ private def readCounts : (Bool × ℕ) × (Bool × ℕ) × (Bool × ℕ) :=
 #guard_msgs in
 #eval readCounts.1.1 && readCounts.1.2 ≤ 5 && readCounts.2.1 == (true, 1) &&
   readCounts.2.2 == (true, 1)
+
+/-! ### Soundness -/
+
+/-- The input word `x ↦ x ^ 4` lies outside the input language at `δ = 1 / 2`: it has relative
+distance exactly `1 / 2` from the code of degree below `2 ^ 2 * 1` on the eight-point domain. A
+polynomial of degree below `4` agrees with `x ^ 4` on at most four points, since `X ^ 4 - p` has
+at most four roots, and interpolation attains four. `chain_soundness` therefore bounds the
+acceptance probability of this word. With a closed inequality `≤ δ` in `proximityLanguage` the
+word would lie inside, and with a reversed inequality the zero codeword, at distance `1`, would
+put it inside. -/
+private theorem powFour_not_mem_proximityLanguage :
+    ((Fin.elim0, fun _ x ↦ x ^ 4) : (Fin 0 → ZMod 17) × (historySlot (ZMod 17) 0).bundle.Data) ∉
+      proximityLanguage domain schedule 1 (1 / 2) := by
+  classical
+  rintro ⟨u, hu, hlt⟩
+  obtain ⟨p, hp, rfl⟩ := ReedSolomon.mem_code_iff_exists_polynomial_of_ne_zero.mp hu
+  have hp4 : p.natDegree < 4 := by simpa [schedule] using hp
+  set q : Polynomial (ZMod 17) := Polynomial.X ^ 4 - p with hq
+  have hqdeg : q.natDegree = 4 := by
+    rw [hq, Polynomial.natDegree_sub_eq_left_of_natDegree_lt (by simpa using hp4)]
+    simp
+  have hq0 : q ≠ 0 := fun h ↦ by simp [h] at hqdeg
+  let A := Finset.univ.filter fun z : Fin (2 ^ 3) ↦ domain z ^ 4 = p.eval (domain z)
+  have hA : A.card ≤ 4 := by
+    calc A.card ≤ q.roots.toFinset.card := by
+          refine Finset.card_le_card_of_injOn (fun z ↦ domain z) (fun z hz ↦ ?_) ?_
+          · simp only [Finset.coe_filter, Finset.mem_univ, true_and, Set.mem_ofPred_eq, A] at hz
+            refine Multiset.mem_toFinset.2 ((Polynomial.mem_roots hq0).2 ?_)
+            simp [hq, hz]
+          · intro a _ b _ h
+            exact CosetFftDomainClass.injective domain h
+      _ ≤ q.roots.card := Multiset.toFinset_card_le _
+      _ ≤ 4 := hqdeg ▸ Polynomial.card_roots' q
+  have hdist : 4 ≤ hammingDist (fun z ↦ domain z ^ 4) (ReedSolomon.evalOnPoints domain p) := by
+    change 4 ≤ (Finset.univ.filter fun z ↦ ¬ domain z ^ 4 = p.eval (domain z)).card
+    have := Finset.card_filter_add_card_filter_not
+      (s := Finset.univ) (fun z : Fin (2 ^ 3) ↦ domain z ^ 4 = p.eval (domain z))
+    rw [Finset.card_univ, Fintype.card_fin] at this
+    change A.card + _ = 2 ^ 3 at this
+    omega
+  have hrel : (1 / 2 : ℝ) ≤ (Code.relHammingDist (fun z ↦ domain z ^ 4)
+      (ReedSolomon.evalOnPoints domain p) : ℝ) := by
+    rw [Code.relHammingDist, NNRat.cast_div, NNRat.cast_natCast, NNRat.cast_natCast,
+      Fintype.card_fin, le_div_iff₀ (by norm_num)]
+    have h4 : (4 : ℝ) ≤ hammingDist (fun z ↦ domain z ^ 4) (ReedSolomon.evalOnPoints domain p) := by
+      exact_mod_cast hdist
+    norm_num
+    linarith
+  exact absurd hlt (not_lt.2 hrel)
+
+open scoped ENNReal in
+/-- Soundness of the composed verifier of the fixture with two queries, for inputs at relative
+distance at least `1 / 2` from the code of degree below `2 ^ 2 * 1`, with radius `θ = 1 / 4`. -/
+example : (fri 2).verifier.soundness (.ofStateless ⟨(fri 2).chain.draw⟩)
+    (proximityLanguage domain schedule 1 (1 / 2)) Set.univ
+    (∑ j, (foldingError (ω := domain) schedule 1 (1 / 4) j : ℝ≥0∞) +
+      ENNReal.ofReal (1 - min (1 / 4) (1 / 2)) ^ 2) :=
+  chain_soundness domain schedule scheduleFits 1 2 (1 / 4) (1 / 2)
 
 end Fri.Choreo.Test

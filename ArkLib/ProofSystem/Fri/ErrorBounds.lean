@@ -6,7 +6,7 @@ Authors: Alexander Hicks
 
 module
 
-public import ArkLib.ProofSystem.Fri.FoldingSoundness
+public import ArkLib.ProofSystem.Fri.Agreement
 public import ArkLib.Data.CodingTheory.ProximityGap.CapacityBounds.Powers
 
 /-!
@@ -65,5 +65,18 @@ theorem foldingAgreementFailure_prob_le_generalizedJohnson
       (code (domain.subdomain k : Fin (2 ^ (n - k)) ↪ F) d)
       (2 ^ k - 1) δmin η θ (by omega) (by omega)
       (by simpa using hmin) hη hηmin hθ
+
+/-- **The error of FRI fold `i`**: the mutual correlated agreement error `mcaError` of the powers
+generator of parameter `2 ^ s i - 1` for the code of the next word, at radius `θ`. The code is the
+Reed–Solomon code of degree bound `foldingDegree s d (i + 1)` on the domain of the next word,
+`(ω.subdomain (foldingPrefix s i)).subdomain (s i)`. The error is finite (`mcaError_ne_top`) and
+is taken in `ℝ≥0`. It bounds the probability of `FoldingAgreementFailure` at fold `i` for every
+fixed word (`foldingAgreementFailure_prob_le_powers`). -/
+noncomputable def foldingError {F : Type} [Field F] {n k : ℕ} {ω : SmoothCosetFftDomain n F}
+    (s : Fin (k + 1) → ℕ+) (d : ℕ+) [SampleableType F] (θ : ℝ) (i : Fin (k + 1)) : ℝ≥0 :=
+  (CoreDefinitions.mcaError (CoreDefinitions.univariatePowersGenerator F (2 ^ (s i).val - 1))
+    (code (((ω.subdomain (foldingPrefix s i.castSucc)).subdomain (s i).val) :
+      Fin (2 ^ (n - foldingPrefix s i.castSucc - (s i).val)) ↪ F)
+      (foldingDegree s d i.succ)) θ).toNNReal
 
 end Fri
