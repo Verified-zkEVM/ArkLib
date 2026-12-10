@@ -57,10 +57,10 @@ Three rules keep the surface small and honest:
   `Proofs/`. `Statements.lean` may import `Proofs/`. The few definitions that the read-back
   theorems name, such as the claims of Sum-check, are in `Spec.lean`.
 - **Statements are pinned.** A check file prints every theorem of `Statements.lean`, read-back
-  and security alike, with `#guard_msgs in #check @name` and fails to build when a statement
-  changes. The check compares the printed type of each theorem. Printing implicit arguments can
-  show an instance or a sampler at an application that the type contains, but not one that a
-  named definition holds in its body: a change to the body can leave the printed type the same.
+  and security alike, with `#guard_msgs in #check @name`, and fails to build when the recorded
+  printed type of a theorem changes. Printing implicit arguments can show an instance or a
+  sampler at an application that the type contains, but not one that a named definition holds in
+  its body: a change to the body can leave the printed type the same.
   The expansion tests, the sampling laws and the review of `Spec.lean` cover definition bodies.
   A second check restricts the axioms of every theorem of `Statements.lean` to `propext`,
   `Classical.choice` and `Quot.sound`. Both live in `ArkLibTest`.
@@ -144,12 +144,13 @@ subset of the field; a family with distinct entries describes such a subset.
 The block's execution differs from Thaler's. The verifier takes the claim `t` as input, while
 Thaler's prover sends it. The verifier draws and sends the last challenge `rₙ₋₁`, which Thaler's
 verifier can keep to itself. The verifier checks the round equations after the interaction, where
-Thaler's verifier checks each round when its message arrives, and on a transcript whose prefix
-fails a check the block runs the remaining moves before it rejects. Thaler bounds the degree of
-round `i` by the degree of `f` in variable `i`, while the block uses one declared bound `deg` for
-every round. The two verifiers reach the same verdict on corresponding completed transcripts only
-for the same claim, a domain without repeated entries, the same degree bound in each round, and
-the same challenge values, including the last one when Thaler keeps it private.
+Thaler's verifier checks each round when its message arrives. On a transcript whose prefix fails
+a check, the block therefore runs the remaining moves before it rejects. Thaler's protocol box
+bounds the degree of round `i` by the degree of `f` in variable `i`, and his Remark 4.2 allows an
+upper bound instead; the block uses one declared bound `deg` for every round. The two verifiers
+reach the same verdict on corresponding completed transcripts when they use the same claim,
+messages and challenges (including the last challenge, when Thaler keeps it private) and the same
+degree bound in each round, and when `D` lists Thaler's chosen subset once.
 
 Spartan's first stage (the prototype's `Spartan.firstStage`) runs the rounds of Sum-check on its
 polynomial, written out as in Setty §5.1:
@@ -313,42 +314,45 @@ where a rule says otherwise.
   bundle that fixes it, such as `input R deg n`. The `protocol` notation on `main` lets an omitted
   `using I` find an `OracleInterface` by instance search. A main specification does not use that
   form, since the interface decides which queries the verifier may make and what they return.
-- Elaboration may otherwise choose only proofs and instances of classes with at most one
-  instance up to equality, such as `Decidable` and `Fintype`. `uniform` finds `SampleableType`
-  instances by instance search, and VCVio's `SampleableType` carries the law that its sampler's
-  output is uniform (`SampleableType.evalDist_selectElem_eq_uniform`). An earlier version of the
-  prototype found a whole sampler by instance search on the shape of the protocol, with no law,
-  and a constant sampler let a false Sum-check claim pass.
-- Every security statement uses the specification's own draw in its experiment, as the
-  prototype's soundness theorems do with `(sumcheckRounds …).composed.chain.draw`, or cites a
-  proved theorem that links its challenge oracle to that draw. The statement also proves or cites
-  the law that its experiment needs: the law of each draw, and the joint or conditional law of
-  several draws where the result needs it. The rule applies to `uniform` and to an explicit
-  `draw d` alike. The type `Choreo.Draw p` of `d` is a function that returns a `ProbComp` at each
-  challenge node and carries no law, and a theorem can quantify over a challenge oracle apart
-  from the stored sampler.
+- Writing `uniform` lets Lean infer the sampler of each challenge type by instance search on VCVio's
+  `SampleableType`. That class stores a sampling program together with the law that its output is
+  uniform (`SampleableType.evalDist_selectElem_eq_uniform`). Two instances can make different
+  queries with the same output distribution, and the law, not uniqueness, is what the security
+  theorems use. Every other choice that elaboration makes is a proof or an instance of a class with
+  at most one instance up to equality, such as `Decidable` and `Fintype`. An earlier version of the
+  prototype found a whole sampler by instance search on the shape of the protocol, with no law, and
+  a constant sampler let a false Sum-check claim pass.
+- The public security guarantee names its experiment. Its statement uses the specification's own
+  draw, as the prototype's soundness theorems do with `(sumcheckRounds …).composed.chain.draw`, or
+  cites a proved theorem that links its challenge oracle to that draw. A theorem proved for every
+  stateless draw is allowed when it specializes to the stored draw, as the prototype's perfect
+  completeness of Sum-check does. The statement also proves or cites the law that its experiment
+  needs: the law of each draw, and the joint or conditional law of several draws where the result
+  needs it. The rule applies to `uniform` and to an explicit `draw d` alike. The type
+  `Choreo.Draw p` of `d` is a function that returns a `ProbComp` at each challenge node and carries
+  no law, and a theorem can quantify over a challenge oracle apart from the stored sampler.
 - A check that the notation adds only rejects a block. It never elaborates a term a second time
   or rewrites it. The prototype meets this rule since commit `541e93cee9`, which replaced a scope
   check that elaborated a term a second time by a syntactic one.
 - Each term sees a fixed set of the names that the block binds. The lines of a stage see the names
   bound above them in that stage, and the lines after a `run` line inside a stage also see the
-  callee's result. The other terms become arguments of combinators and see less. The callee `c`
-  of a `run` line and the sampler `d` of a `draw` line see no name of the stage. The claim `t` of
-  `with claim t` sees the public names, but not the oracles or the witness. The object `e` of
-  `on e` sees the public names and the input oracles, but not the witness. The term `e` of
-  `from e` has the scope of the line `output e` that the macro generates: it sees the names of
-  the stage above but not its witness. The index of the `repeat` line is not bound there, and a
-  stage name `i` in `from e` stays the stage's `i` even when the line reuses `i` as its index. The
-  count `n` of `repeat i < n` sees no name of the stage and has no index binder, and the other
-  terms of the `repeat` line see the index `i` only. The macro reports an error when such a term,
-  without parentheses, is a name of the stage that it cannot see, or an application whose
-  function or one of whose arguments is such a name. It looks no deeper into the term. This
-  shallow check can reject an outer top-level name that shares a name of the stage, even though
-  Lean could resolve it. Every identifier that passes the check goes to ordinary Lean lookup
-  outside the block, which finds a variable or constant of that name or reports an unknown
-  identifier. To use an outer variable with the name of a stage variable on purpose, rename it
-  before the block (`let x₀ := x`). The module documentation of `Stages/Notation.lean` has a
-  table of the scopes.
+  callee's result. The other terms become arguments of combinators and see less. The callee `c` of a
+  `run` line and the sampler `d` of a `draw` line see no name of the stage. The claim `t` of
+  `with claim t` sees the public names, but not the oracles or the witness. The object `e` of `on e`
+  sees the public names and the input oracles, but not the witness. The term `e` of `from e` has the
+  scope of the line `output e` that the macro generates: it sees the names of the stage above but
+  not its witness. The index of the `repeat` line is not bound there, and a stage name `i` in
+  `from e` stays the stage's `i` even when the line reuses `i` as its index. The count `n` of
+  `repeat i < n` sees no name of the stage and has no index binder, and the other terms of the
+  `repeat` line see the index `i` only. The macro reports an error when such a term, without
+  parentheses, is a stage or index name that the term may not use, or an application whose function
+  or one of whose arguments is such a name. It looks no deeper into the term. This shallow check can
+  reject an outer top-level name that shares a forbidden stage or index name, even though Lean could
+  resolve it. Lean then elaborates the generated term normally: the macro's binders and the term's
+  own binders resolve their names, and Lean looks outside the block only for the names that remain
+  free, finding a variable or constant of that name or reporting an unknown identifier. To use an
+  outer variable with the name of a stage variable on purpose, rename it before the block
+  (`let x₀ := x`). The module documentation of `Stages/Notation.lean` has a table of the scopes.
 - A test states, by `rfl`, that each protocol block is definitionally equal to its scripts
   composed by the combinators, with the right-hand side written without the `stages` notation.
   The prototype has such tests for both Sum-check blocks and for Spartan's first stage. They write
@@ -496,14 +500,16 @@ same way on every input statement, input oracle data and full transcript: both r
 accept with the same output statement and the same output oracle data. Agreeing verifiers satisfy
 the same security notions in the same experiment: `Agrees.completeness_iff`,
 `Agrees.oracleVerifier_soundness_iff` for `OracleVerifier.soundness`,
-`Agrees.knowledgeSoundness_iff`, `Agrees.rbrSoundness_iff` and `Agrees.rbrKnowledgeSoundness_iff`.
+`Agrees.knowledgeSoundness_iff` for the classical straight-line interface with a fixed output
+decoder, `Agrees.rbrSoundness_iff` and `Agrees.rbrKnowledgeSoundness_iff`.
 `Agrees.soundness_iff` concerns the classical model with a fixed verdict function. Each theorem
 fixes the experiment on both sides: the languages or relations, the challenge oracle or sampler,
 and the error, and `Agrees.completeness_iff` also fixes the honest prover. `OracleVerifier.cast`
 transports a verifier along an equality of protocol trees and keeps its security
-(`soundness_cast`, `rbrSoundness_cast`, `rbrKnowledgeSoundness_cast`). These theorems transport
-the challenge oracle or sampler along the tree equality too, and the round-by-round forms also
-transport the errors.
+(`soundness_cast`, `rbrSoundness_cast`, `rbrKnowledgeSoundness_cast`). `soundness_cast` is the
+classical-model theorem with the verifier's own verdict. These theorems transport the challenge
+oracle or sampler along the tree equality too, and the round-by-round forms also transport the
+errors.
 
 The rules:
 
