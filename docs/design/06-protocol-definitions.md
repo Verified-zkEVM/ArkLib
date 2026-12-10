@@ -12,8 +12,12 @@ Sum-check, Spartan, FRI, BaseFold and WHIR, and later to the interaction layer i
 Specifications and proofs follow different rules. A specification is written for its reader. It
 stays as close to the paper as Lean allows, and a reader should have to unfold as few definitions
 as possible to understand it, even where a combinator could share a few of its lines with another
-protocol. The proofs are modular: building blocks are proved once and composed, and a
-specification gets its security from them through theorems that connect the two.
+protocol. The proofs are modular: building blocks are proved once and composed. A
+specification's security theorems are proved from them, either directly by rounds, with lemmas
+proved once for each line form of the notation, or through a theorem that connects the
+specification to a modular view. A specification also comes with read-back theorems, which state
+in plain mathematics what its verifier checks and what its honest prover sends, so that a reader
+can trust the specification without trusting the notation it is written in.
 
 Three observations motivate the design. First, proofs have become cheap to produce with agents,
 while definitions and theorem statements still need human review. The files a reviewer reads
@@ -32,7 +36,7 @@ Each protocol has this layout (*intended, not existing*):
 | File | Contents | A reviewer reads it |
 |---|---|---|
 | `Spec.lean` | The main specification: the protocol description, its parameters, and its input and output relations | Yes |
-| `Statements.lean` | The headline theorems: completeness, soundness, round-by-round and knowledge soundness, each with its error written out or named in `Spec.lean` | Yes |
+| `Statements.lean` | The read-back theorems ([Trusting a specification](#trusting-a-specification)) and the headline theorems: completeness, soundness, round-by-round and knowledge soundness, each with its error written out or named in `Spec.lean` | Yes |
 | `Proofs/` | Everything else: building blocks used only in proofs, intermediate lemmas, certificates, the theorems that connect other views to the main specification, and the proofs themselves | No |
 
 Three rules keep the surface small and honest:
@@ -41,7 +45,9 @@ Three rules keep the surface small and honest:
   a headline statement is defined in `Spec.lean`, in the interaction layer, in Mathlib or in
   CompPoly.
 - **Each headline proof is one line** that applies a theorem from `Proofs/`. `Statements.lean`
-  may import `Proofs/`, but contains only these theorems and their docstrings.
+  may import `Proofs/`, but contains only these theorems and their docstrings. The few
+  definitions that the read-back theorems name, such as the claims of Sum-check, are in
+  `Spec.lean`.
 - **Statements are pinned.** A check file prints each headline theorem with
   `#guard_msgs in #check @name` and fails to build when a statement changes. A second check
   restricts the axioms of every headline theorem to `propext`, `Classical.choice` and
@@ -81,52 +87,67 @@ protocol
 
 This round runs over a generic summand `S`, and a reader has to look up `Summand` to learn what
 `S.poly`, `S.fixStmt` and `S.fixOracle` are. That is the right form for a building block and the
-wrong one for a main specification. The main Sum-check specification writes the protocol of
-Thaler §4.1 (*intended, not existing*; illustrative syntax):
+wrong one for a main specification.
+
+A main specification is one block of the `stages` notation (*intended, not existing*; prototyped
+on a branch that is not yet a pull request). Its lines are those of the `protocol` notation,
+grouped into stages from an `input` line to an `output` line, and two more line forms:
+
+- `repeat i < n` runs the indented stage below it for `i = 0` up to `n - 1`, and passes each
+  stage's output to the next, as "for each of the `n` rounds" does on paper.
+- `run` calls another protocol and binds its output to names that later lines use, as "run
+  Sum-check on the claim `Σ_x F(x) = 0`" does on paper.
+
+The main Sum-check specification writes the protocol of Thaler §4.1:
 
 ```
-protocol
+stages
   input t, oracles f
-  repeat for i < n, from (c, rs) := (t, [])
-    prover sends g : Message R deg := roundPolynomial f rs
-    verifier checks "sum" : ∑ j, evaluate g (D j) = c
-    verifier sends challenge r : R
-    continue with (evaluate g r, rs ++ [r])
-  verifier queries a := f rs
-  verifier checks "final" : a = c
+  repeat i < n from (t, ![]) : (R × (Fin i → R))
+    input (c, rs), oracles f
+    prover sends g : Message R deg := honestMessage D f rs
+    verifier checks "sum" : ∑ x, evaluate R deg g (D x) = c
+    verifier sends uniform challenge r : R
+    output (evaluate R deg g r, Fin.snoc rs r), oracles f
+  input (c, rs), oracles f
+  verifier queries v : R := f rs
+  verifier checks "final" : v = c
+  output ()
 ```
 
-Here `f` is the input oracle in `n` variables, `rs` lists the challenges drawn so far, and
-`roundPolynomial f rs` is the honest round polynomial `Σ_x f(rs, X, x)`. Two line forms let one
-block describe a whole protocol (*intended, not existing*):
-
-- `repeat` runs a block of lines a given number of times and passes the claim, the oracles and
-  the witness from one iteration to the next, as "for each of the `n` rounds" does on paper.
-- `run` calls another protocol description and binds its output to names that later lines use,
-  as "run Sum-check on the claim `Σ_x F(x) = 0`" does on paper.
-
-With them, Spartan's first stage would read roughly as follows (illustrative syntax):
+Here `f` is the input oracle in `n` variables, `rs` holds the challenges drawn so far, and
+`honestMessage D f rs` is the honest round polynomial `gᵢ(X) = Σ_{y ∈ D^(n-i-1)} f(rs, X, y)`. The
+`repeat` line starts the rounds from the claim `t` with no challenges. Spartan's first stage runs
+the rounds of Sum-check on its polynomial, written out as in Setty §5.1:
 
 ```
-protocol
-  input x, oracles (A, B, C, w)
-  verifier sends challenge τ : Fin ℓ_m → R
-  run (e, r) ← sumcheck rounds over ℓ_m variables on eq τ · (Ãz · B̃z − C̃z) with claim 0
-  prover sends (a, b, c) : R × R × R := (Ãz r, B̃z r, C̃z r)
-  verifier checks "row" : e = eq τ r * (a * b - c)
-  output (r, a, b, c), oracles (A, B, C, w)
+stages
+  input x, oracles o
+  verifier sends uniform challenge τ : Fin pp.ℓ_m → R
+  run (e, rs) ← sumcheckRounds 3 ![0, 1] pp.ℓ_m on eq τ * (Az x o * Bz x o - Cz x o) with claim 0
+  prover sends a : R := (Az x o).eval rs
+  prover sends b : R := (Bz x o).eval rs
+  prover sends c : R := (Cz x o).eval rs
+  verifier checks "row" : e = (eq τ).eval rs * (a * b - c)
+  output (x, rs, a, b, c), oracles o
 ```
 
-Here `Ãz` is the multilinear extension of the vector `A·z`, where `z` combines the public input
-`x` and the witness `w`. The polynomial is written out as in the paper, not passed as a
-`Summand` value. The Sum-check rounds stop before the final query: the verifier checks the
-prover's claimed values `a`, `b` and `c` instead, as the paper does.
+Here `o` holds the matrix tables and the witness table, `Az x o` is the multilinear extension of
+the vector `A·z` for `z = (x, w)`, and `eq τ` is the equality polynomial. `sumcheckRounds` is
+Sum-check without its final query, over `ℓ_m` variables with degree bound `3` on the domain
+`{0, 1}`. The verifier checks the prover's values `a`, `b` and `c` instead, as the paper does,
+and the stage passes the claims `Ãz(rs) = a`, `B̃z(rs) = b` and `C̃z(rs) = c` to the next stage.
 
-`repeat` and `run` elaborate to `Choreo` terms. A block that uses them is therefore an ordinary
-protocol description, with the usual semantics, and it is the definition: no separate unrolled
-definition exists. Its security is proved in `Proofs/`, usually by showing that it agrees with a
-composition of building blocks and then applying the composition theorems. Lemmas proved once
-for `repeat` and `run` should keep these connection proofs short (*intended, not existing*).
+`stages` is a macro. A block expands to a `Choreo.Stages` value built from a few combinators:
+`Stages.cons` puts one `Choreo` script in front of a chain of stages, `Stages.append` joins two
+chains, and `Stages.repeatUp` repeats a script. Neither `repeat` nor `run` adds a constructor to
+`Choreo`, and a called protocol such as `sumcheckRounds` is an ordinary definition, itself a
+`stages` block. A block is therefore an ordinary protocol with the usual semantics, and it is the
+definition: no separate unrolled definition exists. Its security is proved in `Proofs/` from a
+lemma about one round and lemmas proved once for `repeat` and `run`, which give completeness and
+round-by-round soundness of a whole block with a separate error for each round. The prototype
+proves completeness, round-by-round soundness and soundness of both Sum-check blocks and of
+Spartan's first stage this way.
 
 **Every definition is computable.** Provers, verifiers and scripts run on concrete inputs as
 they stand, and there is no separate executable version. Where a mathematical type is not
@@ -152,7 +173,8 @@ state that refers to the last round limits soundness to suffixes of the run; and
 partial run and a single round each need their own completeness and soundness statements. With
 relative claims, a partial run is an iteration of fewer rounds, and each block's security is
 proved once, at the block. The theorem that connects a main specification to the composed blocks
-handles the absolute bookkeeping once.
+handles the absolute bookkeeping once. A main specification proved directly by rounds, such as
+Sum-check's, handles it once too, in the claim at the boundary between two rounds.
 
 **Security follows from composition.** A protocol proves completeness and round-by-round
 soundness for each building block, and the chain theorems compose them:
@@ -160,8 +182,94 @@ soundness for each building block, and the chain theorems compose them:
 round-by-round soundness and `StageChain.RbrKnowledgeStages` for round-by-round knowledge
 soundness. `OracleVerifier.soundness_of_rbrSoundness_uniform` turns a uniform round-by-round
 bound into soundness. The relative Sum-check (`Sumcheck.Relative.Summand.chain_completeness`,
-`chain_rbrSoundness`, `chain_soundness`) is proved this way. A main specification gets these
-theorems through its connection to the composed blocks.
+`chain_rbrSoundness`, `chain_soundness`) is proved this way. A main specification is proved the
+same way: its stages are the blocks, and the lemmas for `repeat` and `run` compose them.
+
+## Trusting a specification
+
+The kernel checks every proof against the term that Lean elaborates from a block. A bug in the
+notation therefore cannot make a false theorem provable. It can make a true theorem be about a
+different protocol from the one the block shows. Trusting a specification means trusting that the
+block means what it looks like it means.
+
+| Layer | How it is trusted |
+|---|---|
+| Lean's kernel and the axioms `propext`, `Classical.choice` and `Quot.sound` | Standard |
+| The security notions and how a reduction runs, with VCVio's probability semantics | Written once and reviewed against the literature; every protocol depends on them |
+| A `Choreo` script and its prover and verifier | Proved once for every script (below) |
+| A `stages` block and its expansion into `Choreo.Stages` | A macro, not verified; kept thin by the rules below and tested |
+| A block and the paper | Read-back theorems and human review |
+
+**The projections are proved correct.** `Choreo` is a data type of scripts with its own
+semantics, `Choreo.jointRun`, which runs a whole script as one program. Endpoint projection, the
+standard correctness theorem of choreographic programming, is proved for every script:
+`Choreo.oracleReduction_runOutcome_eq_jointRun` says that the projected prover run against the
+projected verifier gives the distribution of `jointRun`. `Choreo.oracleVerifier_verifyWith_eq_some_iff`
+says that the verifier accepts exactly when every named check of the script holds.
+
+**The notation stays thin.** Its rules (*intended, not existing*):
+
+- Each line expands to one `protocol` line or one named combinator, and the notation computes no
+  data of its own.
+- Every choice of data is written in the block: the challenge sampler (`uniform` or `draw d`),
+  the number of rounds, the domain and the degree bound. Elaboration may choose only what cannot
+  change the meaning, namely proofs and instances of classes with at most one instance up to
+  equality, such as `Decidable` and `Fintype`: any two `Decidable` instances give the same
+  verdict. A choice of data by instance search can change the protocol: a review of the
+  prototype found that a challenge sampler chosen by instance search could replace the uniform
+  sampler and let a false Sum-check claim pass.
+- A check that the notation adds only rejects a block. It never elaborates a term a second time
+  or rewrites it.
+- A name in a clause that cannot see a stage's variables refers to an outer variable, as in any
+  Lean term. The notation's documentation lists the scope of each clause.
+- A test states, by `rfl`, that each protocol block is definitionally equal to the combinators a
+  reader expects.
+
+**Read-back theorems.** For each protocol, `Statements.lean` states in plain mathematics what the
+verifier checks and outputs, and what each message of the honest prover is (*intended, not
+existing*). The block shows who sends what and in which order. The read-back theorems show what
+the block leaves to definitions, and the security theorems show what the protocol guarantees.
+For Sum-check, with `c₀ = t` and `cᵢ₊₁ = gᵢ(rᵢ)`:
+
+> The verifier accepts the transcript `(g₀, r₀, …, gₙ₋₁, rₙ₋₁)` on the claim `t` about `f` if and
+> only if `Σ_{x ∈ D} gᵢ(x) = cᵢ` for every `i < n` and `f(r₀, …, rₙ₋₁) = cₙ`. The honest prover
+> sends `gᵢ(X) = Σ_{y ∈ D^(n-i-1)} f(r₀, …, rᵢ₋₁, X, y)`.
+
+A read-back statement follows six rules:
+
+1. It quantifies over the paper's transcript: one array per kind of message, indexed by round,
+   such as `g : Fin n → Message R deg` and `r : Fin n → R`, not the dependent transcript type.
+2. It is an equivalence, so that a missing check and an extra check both break it.
+3. It has one conjunct per check of the paper, in the paper's order and with the paper's letters.
+4. It names only what the paper names, such as the claims `cᵢ`, each defined in `Spec.lean` with
+   the paper's formula as its docstring.
+5. It contains no Lean encoding: no `Fin.snoc`, `decide`, check lists, projections such as
+   `.1.2`, or casts.
+6. It states outputs as equations, such as Spartan's output `(x, r, a, b, c)`.
+
+A protocol that runs another states its read-back theorem through the callee's, as the paper
+does: Spartan's first-stage verifier accepts exactly when the Sum-check rounds accept on the claim
+`0` for `eq(τ, ·)·(Ãz·B̃z − C̃z)` and `e = eq(τ, r)·(a·b − c)`. A long protocol such as FRI states
+its read-back theorem as a conjunction of named steps, each one formula of the paper.
+
+The read-back theorems rest on generic lemmas proved once (*intended, not existing*):
+
+- **Transcript views.** The transcript of `Stages.cons`, `Stages.append`, `Stages.repeatUp` and
+  `run` is the tuple or array of its stages' transcripts, in order. These views must be generic: a
+  hand-written encoding for one protocol could put a message in the wrong round, and the
+  read-back theorem would still look right.
+- **Acceptance.** A block accepts exactly when every check of every stage holds, with each
+  stage's output passed to the next. For `repeat`, this gives the recurrence of the claims.
+
+Each protocol's read-back proofs should then be short, mostly `simp` with these lemmas and the
+lemmas that evaluate one stage. A hard read-back proof is a warning: the block differs from the
+paper, or a generic lemma is missing.
+
+**Readers who do not read Lean.** The blueprint states each read-back theorem in LaTeX next to
+the protocol's description, linked to the Lean theorem with `\lean{…}`. The Lean statement
+mirrors the LaTeX line by line, so that a reviewer who knows the paper compares them once. A
+reviewer can also check a block blind: given only the Lean block, write the protocol out in
+mathematics, then compare it with the paper.
 
 ## Efficient implementations and data refinement
 
@@ -210,9 +318,14 @@ The rules:
 
 - **Connect every view to the main specification**, by an agreement theorem or a data
   refinement. A view without a connection theorem is a separate protocol.
-- **Prove each security theorem once**, on the view where the proof is modular, and transfer it
-  to the other views through their connections. The main Sum-check specification is to get its
-  security from the relative Sum-check in this way (*intended, not existing*).
+- **Prove each security theorem where its proof is short.** Usually that is the modular view,
+  and the theorem transfers to the other views through their connections. A main specification
+  may instead be proved directly by rounds, when the lemmas for `repeat` and `run` make that
+  proof short. The main Sum-check specification is proved this way, and the relative Sum-check
+  has its own proofs. The theorem that connects the two views is still wanted, for what it shows
+  about the protocol (*intended, not existing*): at the boundary before round `i`, the state
+  `((c, rs), f)` of the main specification corresponds to the state `((c, ()), f(rs, ·))` of the
+  relative Sum-check.
 - **State each view's purpose** in its module docstring. Two views with the same viewpoint are
   duplicates; keep one.
 - **Read a hard connection proof as a warning.** If two views are costly to connect, they model
@@ -230,24 +343,27 @@ all of them.
 
 | Protocol | Today | Target |
 |---|---|---|
-| Sum-check | `Sumcheck/Relative/` on `main`: the round as a `protocol` block, the chain built with `StageChain.Composed.iterateDownFree`, and its security. Open PRs add summand combinators, the zero-check and the checked final evaluation. | `Sumcheck/Spec.lean` with the `n`-round protocol of Thaler §4.1 as one block, its security transferred from the relative Sum-check, which stays as the compositional view |
-| Spartan | Open PRs: the first Sum-check stage with its final evaluation, and the second Sum-check stage | `Spartan/Spec.lean` with the whole protocol as one block that runs Sum-check on the paper's polynomials, written out; the stages not yet built are written in it and marked as such |
-| FRI, batched FRI | Open PRs: fold, final-fold and query rounds as `protocol` blocks, completeness and soundness | `Fri/Spec.lean` with the fold schedule as one `repeat` block |
+| Sum-check | `Sumcheck/Relative/` on `main`: the round as a `protocol` block, the chain built with `StageChain.Composed.iterateDownFree`, and its security. Open PRs add summand combinators, the zero-check and the checked final evaluation. A prototype branch writes the protocol of Thaler §4.1 and its rounds alone as `stages` blocks and proves both directly by rounds. | `Sumcheck/Spec.lean` with the `n`-round protocol of Thaler §4.1 as one block, proved directly by rounds, with read-back theorems; the relative Sum-check stays as the compositional view |
+| Spartan | Open PRs: the first Sum-check stage with its final evaluation, and the second Sum-check stage. The prototype branch writes the first stage as one `stages` block and proves it. | `Spartan/Spec.lean` with the whole protocol as one block that runs Sum-check on the paper's polynomials, written out, with read-back theorems; the stages not yet built are written in it and marked as such |
+| FRI, batched FRI | Open PRs: fold, final-fold and query rounds as `protocol` blocks, completeness and soundness | `Fri/Spec.lean` with the fold schedule as one `repeat` block, with read-back theorems |
 | Interaction layer | Definitions, statements and proofs share files | A model of protocol semantics and security notions, the composition theorems as statements, and proofs apart |
 
 The work, in order (*intended, not existing*):
 
-1. Add `repeat` and `run` to the `protocol` notation, with lemmas that keep connection proofs
-   short.
-2. Write the main Sum-check specification, connect it to the relative Sum-check, and restructure
-   Sum-check into `Spec.lean`, `Statements.lean` and `Proofs/`, with the statement-pinning and
-   axiom checks.
+1. Add the `stages` notation with `repeat` and `run`, the lemmas that prove a block's completeness
+   and round-by-round soundness from its stages, and the generic lemmas for read-back theorems.
+   A FRI fold schedule also needs a `repeat` whose round index is bounded, `i : Fin k`.
+2. Write the main Sum-check specification, prove it by rounds, state its read-back theorems, and
+   restructure Sum-check into `Spec.lean`, `Statements.lean` and `Proofs/`, with the
+   statement-pinning and axiom checks.
 3. Restructure Spartan the same way. Its `Spec.lean` describes the whole protocol, and the
    remaining stages are then built against that fixed target.
 4. Restructure FRI and batched FRI.
 5. Split the interaction layer into its model, its statements and its proofs.
+6. Prove the theorem that connects the main and the relative Sum-check.
 
-The interaction-layer Sum-check outside `Sumcheck/Relative/` is being removed. Twelve of its
+The interaction-layer Sum-check outside `Sumcheck/Relative/` was removed in
+[#1752](https://github.com/Verified-zkEVM/ArkLib/pull/1752). Twelve of its
 modules stay with the legacy specification until the legacy Binius, ring-switching and Spartan
 developments that use it are ported or retired: `Domain`, `Impl/IndexedProjection`,
 `Impl/OracleProver`, `Impl/Projection`, `Impl/Representation`, `Spec/General`,

@@ -70,24 +70,28 @@ automatically prove every legacy equivalence.
 main specification that reads like the paper, modular proofs, and a small review surface. These
 items are proposed, in order.
 
-1. **`repeat` and `run` in the protocol notation.** Two line forms that iterate a block with a
-   round-dependent statement type and call another protocol description, elaborating to
-   `Choreo` terms. Acceptance: the main Sum-check specification is one `repeat` block that
-   follows Thaler §4.1, Spartan's first stage is one block that runs Sum-check on its polynomial
-   written out, and lemmas proved once for `repeat` and `run` keep the proofs that connect these
-   blocks to the composed building blocks short.
+1. **The `stages` notation, with `repeat` and `run`.** Two line forms that repeat a stage with a
+   round-dependent statement type and call another protocol, expanding to `Choreo.Stages`
+   combinators over `Choreo` scripts. Acceptance: the main Sum-check specification is one block
+   that follows Thaler §4.1, Spartan's first stage is one block that runs the Sum-check rounds on
+   its polynomial written out, lemmas proved once for `repeat` and `run` prove each block's
+   completeness and round-by-round soundness from one-round lemmas, and generic transcript and
+   acceptance lemmas make each read-back proof short. A prototype branch has the blocks and their
+   security proofs.
 2. **Sum-check review surface.** `Sumcheck/Spec.lean`, `Statements.lean` and `Proofs/`, with
    statement pinning (`#guard_msgs`) and an axiom check in `ArkLibTest`, and a CI check that no
    `Spec.lean` imports `Proofs/`. The relative Sum-check stays as the compositional view, with
    the same layout. Acceptance: `Spec.lean` and `Statements.lean` together state the protocol
    and its completeness, round-by-round soundness, knowledge soundness and soundness, each
-   headline proof is one line, and the main specification gets its security from the relative
-   Sum-check through a connection theorem in `Proofs/`.
+   headline proof is one line, the main specification is proved directly by rounds, and read-back
+   theorems state in plain mathematics what its verifier checks and what its honest prover sends,
+   mirrored in the blueprint. A theorem that connects the main and the relative Sum-check follows
+   later.
 3. **Spartan review surface.** The whole protocol in `Spartan/Spec.lean`, with the stages not yet
    built marked, then the remaining stages built against it. Acceptance: as for Sum-check, plus
    end-to-end completeness and soundness stated in `Statements.lean`.
-4. **FRI and batched FRI review surface.** The fold schedule as one `repeat` block. Acceptance:
-   as for Sum-check.
+4. **FRI and batched FRI review surface.** The fold schedule as one `repeat` block, whose round
+   index is bounded. Acceptance: as for Sum-check.
 5. **Interaction-layer review surface.** Separate the model (protocol semantics and security
    notions) and the composition statements from their proofs. Acceptance: a reviewer of a
    protocol's statements needs to read only the model files of the interaction layer.
