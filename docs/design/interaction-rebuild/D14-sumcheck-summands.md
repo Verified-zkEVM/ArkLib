@@ -764,9 +764,10 @@ work.
      `k · deg / |R|` (`checkedChain_soundness`). Both bounds combine the uniform bound
      `rbrStages_errorsLE` of the rounds with error `0` for the final check.
    - For every chain `c` that ends with a final claim about `S` and has round-by-round soundness
-     stages `T`, the final check adds no error. The largest sum of the errors of
-     `T.append (E.rbrStages D)` along a path of the appended chain is at most the largest sum of
-     the errors of `T` along a path of `c` (`iSup_sum_error_append_le`). If that supremum over the
+     stages `T` whose output language is `S.language D 0`, the final check adds no error. The
+     supremum over the paths of the appended chain of the summed errors of
+     `T.append (E.rbrStages D)` is at most the supremum over the paths of `c` of the summed errors
+     of `T` (`iSup_sum_error_append_le`). If that supremum over the
      paths of `c` is at most `ε`, the appended chain is sound from the input language of `T` to
      acceptance with error `ε` (`soundness_append`). These two theorems assume neither an integral
      domain nor uniform draws: they bound the soundness for the chain's own draws by the errors of
