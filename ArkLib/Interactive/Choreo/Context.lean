@@ -50,7 +50,8 @@ for scripts of oracle protocols (`OracleProtocol`). One script type covers both 
   oracle map out of the oracles of `c₀`, to `c`.
 * `VerifierCheck`: a named Boolean check.
 * `VerifierComp`: verifier programs with queries and named checks, and their interpreters
-  `VerifierComp.eval`, `VerifierComp.run` and `VerifierComp.value`.
+  `VerifierComp.eval`, `VerifierComp.run` and `VerifierComp.value`. `VerifierComp c` is a lawful
+  monad, so programs use `do` notation, including `for` loops with `let mut` state.
 * `VerifierComp.ofFn`: verifier computations indexed by `Fin n`, with their results as a function.
 * `VerifierComp.sumFin`: a verifier sum over `Fin d`.
 * `Choreo.Mode`: the protocol mode, with its move polynomial `Mode.Poly`, roles `Mode.roles` and
@@ -69,6 +70,10 @@ for scripts of oracle protocols (`OracleProtocol`). One script type covers both 
 * `VerifierComp.eval_sumFin`: the checks and the value of a verifier sum.
 * `VerifierComp.eval_sumFin_of_checks_eq_nil`: a verifier sum whose summands make no checks makes
   no checks, and its value is the sum of the summands' values.
+* `VerifierComp.eval_forIn`, `VerifierComp.eval_forIn_unit`: a `for` loop without `break` makes
+  the checks of its iterations in list order, and returns the state after the last iteration.
+* `VerifierComp.eval_foldlM`, `VerifierComp.eval_foldlM_unit`: the same for `List.foldlM`, the form
+  to which `simp` rewrites a loop whose body is one program followed by `pure`.
 
 ## Implementation notes
 
@@ -210,6 +215,30 @@ instance (c : OracleScope) : Monad (VerifierComp c) where
   pure := VerifierComp.pure
   bind := VerifierComp.bind
 
+/-- Binding a program to `pure` gives the program back. -/
+private theorem bind_pure_right {c : OracleScope} {α : Type} :
+    (p : VerifierComp c α) → p.bind VerifierComp.pure = p
+  | .pure _ => rfl
+  | .queryThen _ _ _ k => congrArg _ (funext fun r => bind_pure_right (k r))
+  | .checkThen _ _ k => congrArg _ (bind_pure_right k)
+
+/-- `VerifierComp.bind` is associative. -/
+private theorem bind_bind {c : OracleScope} {α β γ : Type} :
+    (p : VerifierComp c α) → (f : α → VerifierComp c β) → (g : β → VerifierComp c γ) →
+    (p.bind f).bind g = p.bind fun a => (f a).bind g
+  | .pure _, _, _ => rfl
+  | .queryThen _ _ _ k, f, g => congrArg _ (funext fun r => bind_bind (k r) f g)
+  | .checkThen _ _ k, f, g => congrArg _ (bind_bind k f g)
+
+/-- `VerifierComp c` is a lawful monad. Core's lemmas about `do` blocks and `for` loops, which need
+`LawfulMonad`, therefore apply to verifier programs. For example, `simp` turns a `for` loop whose
+body is one program followed by `pure` into a `List.foldlM`, which `VerifierComp.eval_foldlM`
+evaluates. -/
+instance (c : OracleScope) : LawfulMonad (VerifierComp c) := LawfulMonad.mk'
+  (id_map := bind_pure_right)
+  (pure_bind := fun _ _ => rfl)
+  (bind_assoc := bind_bind)
+
 /-- Query the oracle that the handle `h` selects at `q`, and return the answer. The handle may
 come from an earlier scope `c₀`; the instance `PrefixOf c₀ c` moves it to the current scope. -/
 def query {c₀ c : OracleScope} [inst : PrefixOf c₀ c] {o : OracleSlot}
@@ -343,6 +372,14 @@ before those of `f`, which runs on the result of `p`. -/
       (cs₁ ++ cs₂, b) :=
   eval_bind d p f
 
+/-- `f <$> p` makes the checks of `p` and returns `f` of its result. -/
+@[simp] theorem eval_map {c : OracleScope} {α β : Type} (d : c.bundle.Data) (f : α → β)
+    (p : VerifierComp c α) :
+    (f <$> p).eval d = ((p.eval d).1, f (p.eval d).2) := by
+  rw [← LawfulMonad.bind_pure_comp, eval_monadBind]
+  rcases p.eval d with ⟨cs, a⟩
+  simp
+
 /-- `VerifierComp.query h q` makes no checks and evaluates to the answer to `q` of the oracle data
 that `h` selects. -/
 @[simp] theorem eval_query {c₀ c : OracleScope} [inst : PrefixOf c₀ c] {o : OracleSlot}
@@ -437,6 +474,91 @@ theorem eval_sumFin_of_checks_eq_nil {c : OracleScope} {R : Type} [AddCommMonoid
     (sumFin d f).eval data = ([], ∑ i : Fin d, ((f i).eval data).2) := by
   rw [eval_sumFin]
   simp [hcs]
+
+/-! ### `for` loops
+
+A verifier program may loop over a list with `for x in l do`, and may carry state across the
+iterations with `let mut`. Lean elaborates such a loop to `forIn l init body`, where the body
+returns `ForInStep.yield s` with the state `s` for the next iteration (or `ForInStep.done s` on
+`break`). The lemmas below evaluate loops without `break`, in the two forms in which they appear
+in proofs:
+
+* `eval_forIn` and `eval_forIn_unit` evaluate `forIn` itself. They apply to a loop whose body
+  makes binds before its final `pure`, which `simp` leaves as `forIn`.
+* `eval_foldlM` and `eval_foldlM_unit` evaluate `List.foldlM`. When the body is a single program
+  followed by `pure`, `simp` rewrites the loop to `List.foldlM` with core's
+  `List.forIn_yield_eq_foldlM`. -/
+
+/-- **Evaluating a monadic left fold.** `l.foldlM f init` makes the checks of `f s x` for the
+elements `x` of `l` in order, where `s` is the state that the earlier steps returned, starting at
+`init`. It returns the state after the last step. -/
+@[simp] theorem eval_foldlM {c : OracleScope} {α σ : Type} (d : c.bundle.Data)
+    (f : σ → α → VerifierComp c σ) (l : List α) (init : σ) :
+    (l.foldlM f init).eval d =
+      l.foldl (fun r x => (r.1 ++ ((f r.2 x).eval d).1, ((f r.2 x).eval d).2)) ([], init) := by
+  suffices h : ∀ (cs : List VerifierCheck) (init : σ),
+      (cs ++ ((l.foldlM f init).eval d).1, ((l.foldlM f init).eval d).2) =
+        l.foldl (fun r x => (r.1 ++ ((f r.2 x).eval d).1, ((f r.2 x).eval d).2)) (cs, init) by
+    simpa using h [] init
+  induction l with
+  | nil => intro cs init; simp
+  | cons x l ih =>
+    intro cs init
+    simp only [List.foldlM_cons, eval_monadBind, List.foldl_cons, ← ih, List.append_assoc]
+
+/-- **Evaluating a monadic fold without state.** When each step `f x` ignores the state and
+returns `()`, `l.foldlM` makes the checks of `f x` for the elements `x` of `l`, in order. `simp`
+produces this form from a loop `for x in l do f x`. -/
+@[simp high] theorem eval_foldlM_unit {c : OracleScope} {α : Type} (d : c.bundle.Data)
+    (f : α → VerifierComp c Unit) (l : List α) :
+    (l.foldlM (fun _ x => f x) ()).eval d = (l.flatMap fun x => ((f x).eval d).1, ()) := by
+  induction l with
+  | nil => rfl
+  | cons x l ih => simp only [List.foldlM_cons, eval_monadBind, ih, List.flatMap_cons]
+
+/-- **Evaluating a `for` loop.** If the body `f` of the loop `forIn l init f` never stops the loop
+(it returns `ForInStep.yield`, never `ForInStep.done`), the loop makes the checks of `f x s` for
+the elements `x` of `l` in order, where `s` is the state that the earlier iterations returned,
+starting at `init`. It returns the state after the last iteration.
+
+Lean elaborates `for x in l do` with `let mut` state to such a loop. `simp` discharges the
+hypothesis `hf` for a body that ends in `pure (ForInStep.yield _)` and has no `break`. -/
+@[simp] theorem eval_forIn {c : OracleScope} {α σ : Type} (d : c.bundle.Data) (l : List α)
+    (init : σ) (f : α → σ → VerifierComp c (ForInStep σ))
+    (hf : ∀ x ∈ l, ∀ s, ∃ s', ((f x s).eval d).2 = .yield s') :
+    (forIn l init f).eval d =
+      l.foldl (fun r x => (r.1 ++ ((f x r.2).eval d).1, ((f x r.2).eval d).2.value))
+        ([], init) := by
+  suffices h : ∀ (cs : List VerifierCheck) (init : σ),
+      (cs ++ ((forIn l init f).eval d).1, ((forIn l init f).eval d).2) =
+        l.foldl (fun r x => (r.1 ++ ((f x r.2).eval d).1, ((f x r.2).eval d).2.value))
+          (cs, init) by
+    simpa using h [] init
+  induction l with
+  | nil => intro cs init; simp
+  | cons x l ih =>
+    intro cs init
+    obtain ⟨s', hs'⟩ := hf x List.mem_cons_self init
+    rw [List.forIn_cons, eval_monadBind]
+    simp only [hs', List.foldl_cons, ForInStep.value_yield]
+    rw [← ih fun y hy => hf y (List.mem_cons_of_mem _ hy)]
+    simp
+
+/-- **Evaluating a `for` loop without state.** If the body `f` of the loop `forIn l () f` never
+stops the loop, the loop makes the checks of `f x ()` for the elements `x` of `l`, in order.
+
+Lean elaborates `for x in l do body` without `let mut` to such a loop, with
+`f x () = do body; pure (ForInStep.yield ())`. -/
+@[simp high] theorem eval_forIn_unit {c : OracleScope} {α : Type} (d : c.bundle.Data)
+    (l : List α) (f : α → Unit → VerifierComp c (ForInStep Unit))
+    (hf : ∀ x ∈ l, ((f x ()).eval d).2 = .yield ()) :
+    (forIn l () f).eval d = (l.flatMap fun x => ((f x ()).eval d).1, ()) := by
+  induction l with
+  | nil => rfl
+  | cons x l ih =>
+    rw [List.forIn_cons, eval_monadBind]
+    simp only [hf x List.mem_cons_self, List.flatMap_cons]
+    rw [ih fun y hy => hf y (List.mem_cons_of_mem _ hy)]
 
 end VerifierComp
 

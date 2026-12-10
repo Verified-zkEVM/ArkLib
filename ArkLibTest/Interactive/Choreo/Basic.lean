@@ -23,6 +23,8 @@ import Mathlib.Data.ZMod.Basic
    equals the verifier of a script whose honest prover is noncomputable.
 6. Axiom-cleanliness guards (`Lean.collectAxioms`).
 7. `VerifierComp.sumFin` on an empty domain and with passing and failing checks.
+8. `for` loops in `VerifierComp`: a loop with a `let mut` counter, evaluated directly and through
+   `VerifierComp.eval_forIn`, and nested loops without state evaluated by `simp`.
 -/
 
 open Interactive Choreo Interaction PFunctor FreeM Interaction.TwoParty.Lens OracleComp
@@ -702,6 +704,64 @@ example : (VerifierComp.sumFin 3 checkedSummand).eval d =
 
 end SumFinTests
 
+/-! ### 8. `for` loops -/
+
+section ForLoopTests
+
+variable {c : OracleScope} (d : c.bundle.Data)
+
+/-- A loop with a mutable counter: each iteration checks that the counter is below `3`, then adds
+`x` to it, and the program returns the counter. Each check reads the counter, so the checks show
+whether the state reaches each iteration in list order. -/
+def countBelowThree (l : List ℕ) : VerifierComp c ℕ := do
+  let mut acc := 0
+  for x in l do
+    VerifierComp.check "below_three" (decide (acc < 3))
+    acc := acc + x
+  return acc
+
+/-- The scope with no oracles, whose data is `()`, for running the loops on concrete data. -/
+abbrev noOracles : OracleScope := .base OracleBundle.empty
+
+-- On `[2, 1, 1]` the counter is `0`, `2` and `3` before the three iterations, so the third check
+-- fails, and the counter ends at `4`. A loop that dropped the state, or ran the list in another
+-- order, would give other checks.
+example : VerifierComp.eval (c := noOracles) () (countBelowThree [2, 1, 1]) =
+    ([⟨"below_three", true⟩, ⟨"below_three", true⟩, ⟨"below_three", false⟩], 4) := by
+  decide
+
+-- `eval_forIn` predicts the same result: after rewriting the loop with it, the fold over the
+-- iterations on its right-hand side computes to the checks and the counter above. `simp`
+-- discharges the hypothesis that the body never stops the loop.
+example : VerifierComp.eval (c := noOracles) () (countBelowThree [2, 1, 1]) =
+    ([⟨"below_three", true⟩, ⟨"below_three", true⟩, ⟨"below_three", false⟩], 4) := by
+  simp only [countBelowThree, VerifierComp.eval_monadBind]
+  rw [VerifierComp.eval_forIn _ _ _ _ (by simp)]
+  decide
+
+/-- Two nested loops without state, as in FRI's query phase: for each pair `(x, y)`, check that
+`x < y` and that `x + y` is even. -/
+def checkPairs (l m : List ℕ) : VerifierComp c Unit := do
+  for x in l do
+    for y in m do
+      VerifierComp.check "lt" (decide (x < y))
+      VerifierComp.check "even" (decide (2 ∣ x + y))
+
+-- On any lists, the checks are those of the pairs in the order of the loops. `simp` proves this
+-- with the loop lemmas.
+example (l m : List ℕ) : (checkPairs l m).eval d =
+    (l.flatMap fun x => m.flatMap fun y => [⟨"lt", decide (x < y)⟩, ⟨"even", decide (2 ∣ x + y)⟩],
+      ()) := by
+  simp [checkPairs]
+
+-- A concrete instance of the nested loops: the pairs `(0, 1)`, `(0, 2)`, `(1, 1)`, `(1, 2)`.
+example : VerifierComp.eval (c := noOracles) () (checkPairs [0, 1] [1, 2]) =
+    ([⟨"lt", true⟩, ⟨"even", false⟩, ⟨"lt", true⟩, ⟨"even", true⟩,
+      ⟨"lt", false⟩, ⟨"even", true⟩, ⟨"lt", true⟩, ⟨"even", false⟩], ()) := by
+  decide
+
+end ForLoopTests
+
 end Choreo.BasicTests
 
 /-! ### 6. Axiom checks -/
@@ -709,6 +769,10 @@ end Choreo.BasicTests
 run_cmd do
   for decl in [``Interactive.Choreo.VerifierComp.simulate_run,
       ``Interactive.Choreo.VerifierComp.simulate_value,
+      ``Interactive.Choreo.VerifierComp.eval_forIn,
+      ``Interactive.Choreo.VerifierComp.eval_forIn_unit,
+      ``Interactive.Choreo.VerifierComp.eval_foldlM,
+      ``Interactive.Choreo.VerifierComp.eval_foldlM_unit,
       ``Interactive.Choreo.eval_mapBundle,
       ``Interactive.Choreo.verifier_verify_eq_some_iff,
       ``Interactive.Choreo.verifier_validAcceptance_iff,
