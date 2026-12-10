@@ -87,9 +87,11 @@ therefore `k / |R| + k · (degG + 1) / |R|` (`zeroCheckChain_soundness`).
   `k / |R| + k · (degG + 1) / |R|`.
 * `Sumcheck.Relative.Summand.outputData_zeroCheckChain`,
   `Sumcheck.Relative.Summand.out_zeroCheckChain_snd`,
-  `Sumcheck.Relative.Summand.output_zeroCheckChain_of_verifyWith_eq_some`: the output claim of an
-  accepted run. With the point `τ` and the Sum-check challenges `r`, it has the statement
-  `G.fixStmts r g`, the scalar `eq(τ, r)` and the oracle data `G.fixOracles r` of the input data.
+  `Sumcheck.Relative.Summand.output_zeroCheckChain_of_verifyWith_eq_some`: the output of the
+  chain. On every view with the point `τ` and the Sum-check challenges `r`, also a rejected one,
+  the output oracle data is `G.fixOracles r` of the input data, and the candidate output statement
+  has the statement `G.fixStmts r g` and the scalar `eq(τ, r)`. Every statement the verifier
+  accepts is this candidate.
 
 ## Implementation notes
 
@@ -296,8 +298,9 @@ def zeroCheckChallenges (k : ℕ) (v : ViewTranscript (G.zeroCheckChain k).chain
 /-- **The output oracles of the zero-check reduction.** On every view `v` and every input
 statement, the output map of the verifier of `G.zeroCheckChain k` sends the input oracle data
 `data.1` to `(G.fixOracles r).f data.1`, where `r = G.zeroCheckChallenges k v` lists the Sum-check
-challenges in draw order. The zero-check round passes the oracles through, and the chain fixes
-them (`outputData_chain`, `fixOracles_eqWeighted`). -/
+challenges in draw order. The equation holds also on views that the verifier rejects. The
+zero-check round passes the oracles through, and the chain fixes them (`outputData_chain`,
+`fixOracles_eqWeighted`). -/
 theorem outputData_zeroCheckChain (k : ℕ) (g : G.Stmt k)
     (v : ViewTranscript (G.zeroCheckChain k).chain.protocol)
     (data : (pathBundle (G.Oracle k) (G.zeroCheckChain k).chain.protocol v.path).Data) :
@@ -317,12 +320,13 @@ theorem outputData_zeroCheckChain (k : ℕ) (g : G.Stmt k)
   rw [fixOracles_eqWeighted] at h
   exact h
 
-/-- **The output statement of the zero-check reduction.** On every view `v`, the statement that
-the verifier of `G.zeroCheckChain k` accepts from `g` has the public part
-`(G.fixStmts r g, eq(τ, r), Fin.elim0)`, where `τ = G.zeroCheckPoint k v` and
-`r = G.zeroCheckChallenges k v`. The zero-check round outputs the scalar `1` and the point `τ`, and
-Sum-check over `G.eqWeighted` multiplies the scalar by `eq(τ, r)` (`out_chain_snd`,
-`eqWeighted_fixStmts_eq_eval`). -/
+/-- **The candidate output statement of the zero-check reduction.** `StageChain.Composed.out` is
+the total candidate output of the verifier of `G.zeroCheckChain k`: it is defined on every view,
+also on views the verifier rejects, and every statement the verifier accepts equals it. On every
+view `v`, its public part from `g` is `(G.fixStmts r g, eq(τ, r), Fin.elim0)`, where
+`τ = G.zeroCheckPoint k v` and `r = G.zeroCheckChallenges k v`. The zero-check round outputs the
+scalar `1` and the point `τ`, and Sum-check over `G.eqWeighted` multiplies the scalar by
+`eq(τ, r)` (`out_chain_snd`, `eqWeighted_fixStmts_eq_eval`). -/
 theorem out_zeroCheckChain_snd (k : ℕ) (g : G.Stmt k)
     (v : ViewTranscript (G.zeroCheckChain k).chain.protocol)
     (data : (pathBundle (G.Oracle k) (G.zeroCheckChain k).chain.protocol v.path).Data) :
@@ -339,8 +343,10 @@ theorem out_zeroCheckChain_snd (k : ℕ) (g : G.Stmt k)
 `G.zeroCheckChain k` accepts the claim `g` with oracle data `data` on the view `v` and outputs
 `out`, the run returns the target `out.1`, the statement `G.fixStmts r g` of `G` after the `k`
 fixes, the scalar `eq(τ, r)` and the oracle data `(G.fixOracles r).f data.1`, where
-`τ = G.zeroCheckPoint k v` and `r = G.zeroCheckChallenges k v`. This pair is the `some` verdict of
-`OracleVerifier.executeWith`. -/
+`τ = G.zeroCheckPoint k v` and `r = G.zeroCheckChallenges k v`. This pair is the `some` verdict
+of `OracleVerifier.run` on a transcript with view `v` and path data `data`, since its decision is
+`verifyWith` on that view and data. A run through `OracleVerifier.executeWith` returns this pair
+only when its `decision` callback returns `verifyWith g v data` on the same view and data. -/
 theorem output_zeroCheckChain_of_verifyWith_eq_some {k : ℕ} {g : G.Stmt k}
     {v : ViewTranscript (G.zeroCheckChain k).chain.protocol}
     {data : (pathBundle (G.Oracle k) (G.zeroCheckChain k).chain.protocol v.path).Data}

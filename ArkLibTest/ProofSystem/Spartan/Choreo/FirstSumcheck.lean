@@ -3,6 +3,7 @@ Copyright (c) 2026 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Quang Dao
 -/
+import ArkLib.ProofSystem.Spartan.Algebra.Computable
 import ArkLib.ProofSystem.Spartan.Choreo.FirstSumcheck
 import Mathlib.Algebra.Field.ZMod
 
@@ -27,7 +28,10 @@ challenges `r = (2, 7)`.
   accepts. At `r = (2, 7)` the weights `eq(y, r)` of the four rows are `(6, 5, 10, 14)`, which
   gives `Az(r) = 118 = 16`, `Bz(r) = 165 = 12`, `Cz(r) = 304 = 15` and
   `G(r) = 16 · 12 - 15 = 177 = 7`. The final scalar is `eq(τ, r) = 8 · 8 = 13`, and the final claim
-  is `13 · 7 = 91 = 6`.
+  is `13 · 7 = 91 = 6`. The computable first virtual polynomial
+  `Spartan.Computable.firstVirtual M z τ = eq(τ, ·) · (Az · Bz - Cz)` of this assignment has the
+  same value at `r`: `eq(τ, r) · G(r) = 13 · 7 = 6`. Here
+  `eq(τ, r) = (3 · 2 + (1 - 3)(1 - 2)) · (5 · 7 + (1 - 5)(1 - 7)) = 8 · 59 = 8 · 8 = 64 = 13`.
 * **A witness that fails.** With `w = (3, 8)` the rows give `Az = (3, 2, 2, 5)`,
   `Bz = (3, 3, 8, 3)` and `Cz = (8, 6, 17, 14) = (8, 6, 0, 14)`. The residual on the cube is
   `G = (1, 0, 16, 1)`: rows `0`, `2` and `3` fail. The Sum-check claim of the zero-check round is
@@ -255,14 +259,14 @@ def residualTable (w : R1CS.Witness F pp.toSizeR1CS) : Fin 4 → F :=
 
 /-! ### The output of the first stage -/
 
-/-- The output oracles of the first stage are `restrictOracle` of the input oracles at the row
-challenges of the view (`outputData_firstSumcheck`). -/
-example (v : ViewTranscript (firstSumcheck F pp).chain.protocol)
-    (data : (pathBundle (G.Oracle 2) (firstSumcheck F pp).chain.protocol v.path).Data) :
-    ((firstSumcheck F pp).verifier.outputMap x v).f data =
-      (restrictOracle F pp (G.zeroCheckChallenges 2 v)).f data.1 :=
-  outputData_firstSumcheck x v data
+-- The computable first virtual polynomial `eq(τ, ·) · (Az · Bz - Cz)` of the satisfying
+-- assignment, with `τ = (3, 5)`, is `eq(τ, r) · G(r) = 13 · 7 = 6` at `r = (2, 7)`.
+/-- info: true -/
+#guard_msgs in
+#eval (Spartan.Computable.firstVirtual M (R1CS.𝕫 x good) ![3, 5]).eval ![2, 7] == 6
 
+-- This example pins an elaboration contract: the implicit arguments of the accepted-output
+-- theorem elaborate from `h` at the fixture's types, and `congrArg` projects its pair.
 /-- On every accepted run on the public input `x`, the output statement is `x` and the output
 scalar is `eq(τ, r)` for the point `τ` and the row challenges `r` of the view
 (`output_firstSumcheck_of_verifyWith_eq_some`). -/

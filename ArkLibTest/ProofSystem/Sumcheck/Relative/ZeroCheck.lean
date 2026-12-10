@@ -160,19 +160,18 @@ def run (p : Input F 2 2) (τ : Fin 2 → F) :=
 
 /-! ### The output of the chain -/
 
+-- This example pins an elaboration contract: the implicit arguments of the accepted-output
+-- theorem elaborate from `h` at the fixture's types, and `congrArg` projects its pair.
 /-- **The output scalar of the zero-check chain over `G`.** On every accepted run, the output
-scalar is `eq(τ, r)` for the point `τ` and the challenges `r` of the view, and the output oracle
-is `G.fixOracles r` of the input oracle (`output_zeroCheckChain_of_verifyWith_eq_some`). -/
+scalar is `eq(τ, r)` for the point `τ` and the challenges `r` of the view
+(`output_zeroCheckChain_of_verifyWith_eq_some`). -/
 example {v : ViewTranscript (G.zeroCheckChain 2).chain.protocol}
     {data : (pathBundle (G.Oracle 2) (G.zeroCheckChain 2).chain.protocol v.path).Data}
     {out : F × G.eqWeighted.Stmt 0}
     (h : (G.zeroCheckChain 2).verifier.verifyWith () v data = some out) :
     out.2.2.1 = (CMvPolynomial.eqPolynomial (G.zeroCheckPoint 2 v)).eval
-        (G.zeroCheckChallenges 2 v) ∧
-      ((G.zeroCheckChain 2).verifier.outputMap () v).f data =
-        (G.fixOracles (G.zeroCheckChallenges 2 v)).f data.1 :=
-  ⟨congrArg (fun o => o.1.2.2.1) (G.output_zeroCheckChain_of_verifyWith_eq_some h),
-    G.outputData_zeroCheckChain 2 () v data⟩
+        (G.zeroCheckChallenges 2 v) :=
+  congrArg (fun o => o.1.2.2.1) (G.output_zeroCheckChain_of_verifyWith_eq_some h)
 
 /-! ### Security -/
 

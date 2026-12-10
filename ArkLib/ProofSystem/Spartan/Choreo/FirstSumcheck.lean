@@ -540,7 +540,8 @@ variable {R pp}
 /-- **The output oracles of Spartan's first stage.** On every view `v` and every public input `x`,
 the output map of the verifier of `firstSumcheck` sends the input oracle data `data.1` to
 `(restrictOracle R pp r).f data.1`, where `r` lists the row challenges of `v` in draw order
-(`Summand.zeroCheckChallenges`). The answers of these oracles are those of
+(`Summand.zeroCheckChallenges`). The equation holds also on views that the verifier rejects. The
+answers of these oracles are those of
 `matrixOracle_answer_restrictOracle` and `witnessOracle_answer_restrictOracle`. -/
 theorem outputData_firstSumcheck (x : R1CS.Statement R pp.toSizeR1CS)
     (v : ViewTranscript (firstSumcheck R pp).chain.protocol)
@@ -555,9 +556,11 @@ theorem outputData_firstSumcheck (x : R1CS.Statement R pp.toSizeR1CS)
 `out`, the run returns the target `out.1`, the public input `x`, the scalar `eq(τ, r)` and the
 oracle data `(restrictOracle R pp r).f data.1`, where `τ` is the point of the zero-check round
 (`Summand.zeroCheckPoint`) and `r` lists the row challenges in draw order
-(`Summand.zeroCheckChallenges`). This pair is the `some` verdict of
-`OracleVerifier.executeWith`, and the evaluation step of design record D14 (section 6, item 4)
-reads its scalar. -/
+(`Summand.zeroCheckChallenges`). This pair is the `some` verdict of `OracleVerifier.run` on a
+transcript with view `v` and path data `data`, since its decision is `verifyWith` on that view and
+data. A run through `OracleVerifier.executeWith` returns this pair only when its `decision`
+callback returns `verifyWith x v data` on the same view and data. The evaluation step of design
+record D14 (section 6, item 4) reads its scalar. -/
 theorem output_firstSumcheck_of_verifyWith_eq_some {x : R1CS.Statement R pp.toSizeR1CS}
     {v : ViewTranscript (firstSumcheck R pp).chain.protocol}
     {data : (pathBundle ((residualSummand R pp).Oracle pp.ℓ_m) (firstSumcheck R pp).chain.protocol

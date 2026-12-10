@@ -49,9 +49,10 @@ every summand.
 ## Main results
 
 * `Sumcheck.Relative.Summand.outputData_chain`, `Sumcheck.Relative.Summand.out_chain_snd`,
-  `Sumcheck.Relative.Summand.output_chain_of_verifyWith_eq_some`: the output of the chain. On a
-  view with the challenges `r`, the output oracle data is `S.fixOracles r` of the input data, and
-  the public part of the accepted statement is `S.fixStmts r` of the input statement.
+  `Sumcheck.Relative.Summand.output_chain_of_verifyWith_eq_some`: the output of the chain. On every
+  view with the challenges `r`, also a rejected one, the output oracle data is `S.fixOracles r` of
+  the input data and the public part of the candidate output statement is `S.fixStmts r` of the
+  input statement. Every statement the verifier accepts is this candidate.
 * `Sumcheck.Relative.Summand.provers_complete`, `Sumcheck.Relative.Summand.chain_completeness`:
   the chain is perfectly complete, for every type of prover state and every invariant `inv` with
   `S.IsFixInvariant inv`.
@@ -152,9 +153,10 @@ private theorem outputData_chainFree (k : ℕ) (v : ViewTranscript (S.chain D k)
 /-- **The output oracles of the chain.** On every view `v` and every input statement, the output
 map of the verifier of `S.chain D k` sends the input oracle data `data.1` to
 `(S.fixOracles r).f data.1`, where `r = S.chainChallenges D k v` lists the challenges in draw
-order. A run returns this data with every accepted statement (`OracleVerifier.executeWith`). The
-proof is an induction on `k` through `StageChain.Composed.iterateDownFree`, with the output map of
-one round (`roundOutputMap_f`). -/
+order. The equation holds also on views that the verifier rejects. `OracleVerifier.run` pairs
+this data with the statement that `verifyWith` accepts (`output_chain_of_verifyWith_eq_some`). The
+proof is an induction on `k` through `StageChain.Composed.iterateDownFree`, with the output oracle
+data of one round (`roundOutputMap_f`). -/
 theorem outputData_chain (k : ℕ) (stmt : R × S.Stmt k)
     (v : ViewTranscript (S.chain D k).chain.protocol)
     (data : (pathBundle (S.Oracle k) (S.chain D k).chain.protocol v.path).Data) :
@@ -165,10 +167,12 @@ theorem outputData_chain (k : ℕ) (stmt : R × S.Stmt k)
       (S.roundSegment D) (.nil _) (StageChain.Composed.nil_free _) k).2.eq stmt)).trans
     (S.outputData_chainFree D k v data)
 
-/-- **The output statement of the chain.** On every view `v`, the statement that the verifier of
-`S.chain D k` accepts from `(t, x)` (`StageChain.Composed.out`) has the public part
-`S.fixStmts r x`, where `r = S.chainChallenges D k v` lists the challenges in draw order. Each round
-outputs `S.fixStmt r` of its input statement (`eval_round`). -/
+/-- **The candidate output statement of the chain.** `StageChain.Composed.out` is the total
+candidate output of the verifier of `S.chain D k`: it is defined on every view, also on views the
+verifier rejects, and every statement the verifier accepts equals it (`accepts.accepted`). On every
+view `v`, its public part from `(t, x)` is `S.fixStmts r x`, where `r = S.chainChallenges D k v`
+lists the challenges in draw order. Each round's candidate output holds `S.fixStmt r` of its input
+statement (`eval_round`), and the proof unfolds these by induction on `k`. -/
 theorem out_chain_snd (k : ℕ) (stmt : R × S.Stmt k)
     (v : ViewTranscript (S.chain D k).chain.protocol)
     (data : (pathBundle (S.Oracle k) (S.chain D k).chain.protocol v.path).Data) :
@@ -181,7 +185,10 @@ theorem out_chain_snd (k : ℕ) (stmt : R × S.Stmt k)
 claim `stmt` with oracle data `data` on the view `v` and outputs `out`, the run returns the output
 statement `out = (out.1, S.fixStmts r stmt.2)` and the output oracle data
 `(S.fixOracles r).f data.1`, where `r = S.chainChallenges D k v` lists the challenges in draw
-order. This pair is the `some` verdict of `OracleVerifier.executeWith`. -/
+order. This pair is the `some` verdict of `OracleVerifier.run` on a transcript with
+view `v` and path data `data`, since its decision is `verifyWith` on that view and data. A run
+through `OracleVerifier.executeWith` returns this pair only when its `decision` callback returns
+`verifyWith stmt v data` on the same view and data. -/
 theorem output_chain_of_verifyWith_eq_some {k : ℕ} {stmt : R × S.Stmt k}
     {v : ViewTranscript (S.chain D k).chain.protocol}
     {data : (pathBundle (S.Oracle k) (S.chain D k).chain.protocol v.path).Data}

@@ -574,20 +574,27 @@ intended work.
    `IsFixInvariant.eqWeighted` carries an invariant of `G` through the rounds. ArkLib's
    computable Spartan virtual polynomial `Spartan.Computable.firstVirtual`
    (`ArkLib/ProofSystem/Spartan/Algebra/Computable.lean`, degree bound `3`) uses
-   `CMvPolynomial.eqPolynomial` as its weight. `firstVirtual_toPolynomial` and
-   `firstVirtual_degreeOf_le` go through `fromCMvPolynomial_eqPolynomial` and
-   `degreeOf_eqPolynomial_le`. `Spartan.Computable.matrixSlice` keeps the scalar product
+   `CMvPolynomial.eqPolynomial` as its weight. `firstVirtual_toPolynomial` moves the weight to
+   `MvPolynomial.eqPolynomial τ` through `fromCMvPolynomial_eqPolynomial`, and
+   `firstVirtual_degreeOf_le` moves the degree bound through `CPoly.degreeOf_equiv` and
+   `firstVirtual_toPolynomial` to `Spartan.Algebra.firstVirtual_degree_le_three`. `Spartan.Computable.matrixSlice` keeps the scalar product
    `∏ i, (a i r_x i + (1 − a i)(1 − r_x i))` for each Boolean row `a`, which is a value and not a
    polynomial weight.
 
    **The output of the chain.** `Summand.chainChallenges D k v` lists the challenges of the view
-   `v` of `S.chain D k` in draw order. `outputData_chain` states that the verifier's output oracle
-   data is `(S.fixOracles r).f` of the input data, and `out_chain_snd` states that the output
-   statement is `S.fixStmts r` of the input statement, with `r` these challenges.
-   `output_chain_of_verifyWith_eq_some` combines the two: when `verifyWith` accepts and outputs
-   `out`, the pair that `OracleVerifier.executeWith` returns is
-   `((out.1, S.fixStmts r stmt.2), (S.fixOracles r).f data.1)`. Both facts hold through
-   `Summand.roundOutputMap_f`, which states the output oracle data of one round. The tests
+   `v` of `S.chain D k` in draw order, with `r` these challenges below. `outputData_chain`
+   states that the verifier's output oracle data is `(S.fixOracles r).f` of the input data. Its
+   proof goes through `Summand.roundOutputMap_f`, which states the output oracle data of one
+   round. `out_chain_snd` is about the candidate output statement `StageChain.Composed.out`, a
+   total function that is defined also on views the verifier rejects and that every accepted
+   statement equals. It states that the public part of the candidate is `S.fixStmts r` of the
+   input statement. Both equations hold on every view, accepted or not.
+   `output_chain_of_verifyWith_eq_some` combines the two for accepted runs: when `verifyWith`
+   accepts and outputs `out`, the pair `(out, output oracle data)` is
+   `((out.1, S.fixStmts r stmt.2), (S.fixOracles r).f data.1)`. This pair is the `some` verdict of
+   `OracleVerifier.run`, whose decision is `verifyWith` on the run's view and path data.
+   `OracleVerifier.executeWith` returns it only when its `decision` callback returns that
+   `verifyWith` result on the same view and data. The tests
    (`ArkLibTest/ProofSystem/Sumcheck/Relative/Combinators.lean`) run the chain over
    `(oracleSummand F 1).eqWeighted` with `D = ![0, 1]`.
    The weighted summand does not draw `τ`. The zero-check reduction (`ZeroCheck.lean`) draws it
@@ -605,10 +612,11 @@ intended work.
    `G.eqWeighted.language ![0, 1] 0`. `Summand.zeroCheckPoint` and `Summand.zeroCheckChallenges`
    read `τ` and the challenges `r` of the Sum-check rounds from a view of the reduction.
    `outputData_zeroCheckChain` states that the output oracle data is `(G.fixOracles r).f` of the
-   input data, and `out_zeroCheckChain_snd` states that the output statement is
-   `(G.fixStmts r g, eq(τ, r), _)`. `output_zeroCheckChain_of_verifyWith_eq_some` gives the whole
-   output claim of an accepted run: the target, `G`'s statement after `k` fixes, the scalar
-   `eq(τ, r)` and the fixed oracles.
+   input data, and `out_zeroCheckChain_snd` states that the candidate output statement is
+   `(G.fixStmts r g, eq(τ, r), _)`, on every view. `output_zeroCheckChain_of_verifyWith_eq_some`
+   gives the whole output claim of an accepted run, under the same reading of the verdict as for
+   the chain: the target, `G`'s statement after `k` fixes, the scalar `eq(τ, r)` and the fixed
+   oracles.
 
    - **Completeness.** When `G` vanishes on the cube, every term of the sum is zero, and the
      target `0` is correct for every `τ` (`zeroCheckRound_completeness`).
@@ -709,9 +717,9 @@ intended work.
      challenges in draw order. `outputData_firstSumcheck` states that the output oracles of the
      stage are `restrictOracle` of its input oracles at the row challenges of the view. Since
      `fixStmt` keeps the public input (`fixStmts_residualSummand`),
-     `output_firstSumcheck_of_verifyWith_eq_some` states that an accepted run outputs the target,
-     the public input `x`, the scalar `eq(τ, r)` and these oracles. Fixing a
-     row variable moves it to the front of the row point of a query
+     `output_firstSumcheck_of_verifyWith_eq_some` states that an accepted run of
+     `OracleVerifier.run` outputs the target, the public input `x`, the scalar `eq(τ, r)` and these
+     oracles. Fixing a row variable moves it to the front of the row point of a query
      (`matrixOracle_answer_fixMatrixOracle`), and by induction a query `(i, e, y)` to the final
      tables, where `e` is the empty row point, has the answer of the query `(i, r, y)` to the
      input tables (`matrixOracle_answer_restrictOracle`). For `encodeMatrices M` and the row

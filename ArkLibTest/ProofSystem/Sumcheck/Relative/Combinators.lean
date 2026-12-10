@@ -119,9 +119,9 @@ def eqTarget : F :=
   let r := Seq.chainChallenges D 2 (toView _ run.1)
   List.ofFn r == [2, 7] &&
     match run.2.2 with
-    | some ((_, ((), c, τ')), final) =>
+    | some ((_, ((), c, _)), final) =>
       let ((), c', _) := Seq.fixStmts r ((), 1, τ)
-      c == 13 && c' == 13 && List.ofFn τ' == [] &&
+      c == 13 && c' == 13 &&
         final.val.eval Fin.elim0 == 6 &&
         ((Seq.fixOracles r).f f).val.eval Fin.elim0 == 6
     | none => false
@@ -141,6 +141,8 @@ def eqTarget : F :=
   let m₁ := roundMessage 2 D (Seq.poly (Seq.fixStmt 2 x₀) ((Seq.fixOracle 2).f f))
   m₀.val.natDegree == 2 && m₁.val.natDegree == 2
 
+-- This example pins an elaboration contract: the chain theorem and the `eqWeighted` scalar
+-- theorem compose at the abbreviation `Seq`, where a direct `rw` does not find its pattern.
 /-- **The output scalar of the chain over `Seq`.** On every accepted run from the scalar `1` and
 the point `τ`, the output scalar is `eq(τ, r)` for the challenges `r` of the view
 (`output_chain_of_verifyWith_eq_some`, `eqWeighted_fixStmts_eq_eval`). -/
