@@ -190,16 +190,22 @@ theorem chain_rbrSoundness (k : ℕ) :
       ⟨(S.chain D k).chain.draw⟩ (S.rbrStages D k).error :=
   (S.rbrStages D k).composed (S.chain D k)
 
+/-- **Every stage error of the chain is at most `deg / |R|`**: the one-round bound of
+`round_rbrSoundness`, which assumes a finite integral domain and uniform challenges, at every
+stage of `rbrStages`. A chain that appends stages to `S.chain D k` combines this bound with those
+of the appended stages (`StageChain.RbrSoundnessStages.stageErrorsLE_append`). -/
+theorem rbrStages_errorsLE (k : ℕ) :
+    (S.rbrStages D k).StageErrorsLE (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞) :=
+  StageChain.RbrSoundnessStages.iterateDown_errorsLE _ _
+    (fun _ _ hT => by exact ⟨fun _ => le_rfl, fun _ => hT⟩) (by exact trivial) k
+
 /-- The round-by-round soundness error of the chain is at most `deg / |R|` at every challenge,
-because every stage's error is. The bound is the one-round bound of `round_rbrSoundness`, which
-assumes a finite integral domain and uniform challenges. -/
+because every stage's error is (`rbrStages_errorsLE`). The bound is the one-round bound of
+`round_rbrSoundness`, which assumes a finite integral domain and uniform challenges. -/
 theorem rbrStages_error_le (k : ℕ)
     (ch : ChallengeNode oracleRoles (S.chain D k).chain.protocol) :
-    (S.rbrStages D k).error ch ≤ (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞) := by
-  have h : (S.rbrStages D k).StageErrorsLE (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞) :=
-    StageChain.RbrSoundnessStages.iterateDown_errorsLE _ _
-      (fun _ _ hT => by exact ⟨fun _ => le_rfl, fun _ => hT⟩) (by exact trivial) k
-  exact (S.rbrStages D k).error_le h ch
+    (S.rbrStages D k).error ch ≤ (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞) :=
+  (S.rbrStages D k).error_le (S.rbrStages_errorsLE D k) ch
 
 /-- **Soundness of the chain**, with error `k * deg / |R|`, when `R` is a finite integral domain
 and the chain draws its challenges uniformly (`draw`). Let the input claim be false, with `k`

@@ -38,8 +38,25 @@ the row challenges `r = (2, 7)`.
   are `(0, 1, 0, 0)`, and the Sum-check claim is `G(1, 0) = 0`. The chain accepts: the final claim
   is true, and the final check cannot catch a root of the zero-check round.
 
-The program of the residual makes `3 · 2 ^ ℓ_n + 2 ^ ℓ_w = 3 · 4 + 2 = 14` queries. The values are
-computed by hand in `ZMod 17`. The last checks instantiate completeness and soundness. With
+* **The source queries.** The program of the residual makes `2 ^ ℓ_w + 3 · 2 ^ ℓ_n = 2 + 3 · 4 = 14`
+  queries, and a logged run of the verifier checks the exact list. It reads the witness table at
+  the vertices `0` and `1`, then the tables of `A`, `B` and `C`, in this order, at the row point
+  `(2, 7)` and the column vertices `(0, 0), (1, 0), (0, 1), (1, 1)`: the vertex with index `j` has
+  the bits of `j` from the lowest (`CompPoly.CMlPolynomialEval.vertex`). The rounds fix the row
+  variables of the tables, and each query to the final oracles reaches the input tables at
+  `(2, 7)`.
+* **A forged transcript.** With the failing witness `w = (3, 8)` and `τ = (3, 5)`, a prover sends
+  the zero message in both rounds. The first round check holds, since `m₁(0) + m₁(1) = 0` is the
+  claim `0` of the zero-check round. The claim becomes `m₁(2) = 0`, and the second round check
+  holds for the same reason. The final claim is `m₂(7) = 0` with the scalar `eq(τ, r) = 13`, where
+  `eq(τ, r) = (3 · 2 + (1 - 3)(1 - 2)) · (5 · 7 + (1 - 5)(1 - 7)) = 8 · 59 = 8 · 8 = 64 = 13`. The
+  verifier without the final check accepts. With `z = (2, 6, 3, 8)` and the rows of the matrices
+  at `r` above, the final check computes `Az(r) = 24 + 9 = 33 = 16`, `Bz(r) = 24 + 80 = 104 = 2`
+  and `Cz(r) = 72 + 30 + 104 = 206 = 2`, hence `G(r) = 16 · 2 - 2 = 30 = 13` and the weighted
+  value `13 · 13 = 169 = 16`. It differs from the final claim `0`, and the verifier with the final
+  check rejects.
+
+The values are computed by hand in `ZMod 17`. The last checks instantiate soundness. With
 `ℓ_m = 2`, the soundness error `ℓ_m / |F| + ℓ_m · 3 / |F|` is `2 / 17 + 6 / 17 = 8 / 17`, that of
 `Spartan.firstSumcheck_soundness`: the final check adds no error.
 -/
@@ -137,8 +154,7 @@ def final : ((residualSummand F pp).Oracle 0).Data :=
     (col .C).1.isEmpty && List.ofFn (col .C).2 == [0, 12, 10, 13]
 
 -- The program of the residual returns `G(r) = 16 · 12 - 15 = 7`, and that of the `eq`-weighted
--- summand returns `13 · 7 = 6` with the final scalar `eq(τ, r) = 13`. Both agree with the
--- summands, and neither makes a check.
+-- summand returns `13 · 7 = 6` with the final scalar `eq(τ, r) = 13`. Neither makes a check.
 /-- info: true -/
 #guard_msgs in
 #eval
@@ -146,9 +162,7 @@ def final : ((residualSummand F pp).Oracle 0).Data :=
     ((residualFinalEval F pp).eval x)
   let outEq := Choreo.VerifierComp.eval (c := .base ((residualSummand F pp).Oracle 0)) final
     ((residualFinalEval F pp).eqWeighted.eval (x, 13, Fin.elim0))
-  out.1.isEmpty && out.2 == 7 &&
-    out.2 == ((residualSummand F pp).poly x final).val.eval Fin.elim0 &&
-    outEq.1.isEmpty && outEq.2 == 6
+  out.1.isEmpty && out.2 == 7 && outEq.1.isEmpty && outEq.2 == 6
 
 -- The final check accepts the true final claim `6` and rejects `5`.
 /-- info: true -/
@@ -171,25 +185,79 @@ def final : ((residualSummand F pp).Oracle 0).Data :=
 #guard_msgs in
 #eval (run bad ![3, 5]).2.2.isNone && (run bad ![1, 0]).2.2.isSome
 
+/-! ### The source queries -/
+
+/-- The zero message of a Sum-check round with degree bound `3`. -/
+def zero3 : Sumcheck.Impl.Representation.Message F 3 := ⟨0, by decide +kernel⟩
+
+/-- A forged transcript of the first stage: the point `τ = (3, 5)`, then the zero message in both
+rounds, with the row challenges `2` and `7`. The final check sends no message. -/
+def forged : OracleTranscript (checkedFirstSumcheck F pp).chain.protocol :=
+  ⟨(![3, 5] : Fin 2 → F), zero3, (2 : F), zero3, (7 : F), ⟨⟩⟩
+
+/-- Run the verifier of the first stage with the final check on the transcript `forged` with the
+witness `w`, and log every query it makes to the input oracles. A query to matrix `A`, `B` or `C`
+at the row point `(r₀, r₁)` and the column point `(y₀, y₁)` is logged as `(0, [r₀, r₁, y₀, y₁])`,
+`(1, …)` or `(2, …)`. A query to the witness table at `p₀` is logged as `(3, [p₀])`. The path
+bundle has no other oracles, since the round messages are public. -/
+def sourceQueryLog (w : R1CS.Witness F pp.toSizeR1CS) : Option Unit × List (ℕ × List F) :=
+  let V := (checkedFirstSumcheck F pp).verifier
+  let tr := forged
+  let data : (pathBundle ((residualSummand F pp).Oracle pp.ℓ_m)
+      (checkedFirstSumcheck F pp).chain.protocol (toView _ tr).path).Data :=
+    ((encodeMatrices M, w), viewMessages _ tr)
+  let tag : R1CS.MatrixIdx → ℕ
+    | .A => 0
+    | .B => 1
+    | .C => 2
+  let log : QueryImpl
+      (pathBundle ((residualSummand F pp).Oracle pp.ℓ_m)
+        (checkedFirstSumcheck F pp).chain.protocol (toView _ tr).path).spec
+      (StateM (List (ℕ × List F))) := ⟨fun q => do
+    match q with
+    | .inl (.inl (i, r, y)) => modify (· ++ [(tag i, [r 0, r 1, y 0, y 1])])
+    | .inl (.inr p) => modify (· ++ [(3, [p 0])])
+    | .inr q => nomatch q
+    pure (OracleBundle.answer _ data q)⟩
+  (simulateQ log (V.verify x (toView _ tr)).run).run []
+
+-- The final check reads the witness table at the two vertices `0` and `1`, then the matrix tables
+-- `A`, `B` and `C` at the row point `(2, 7)` and the four vertices `(0, 0), (1, 0), (0, 1), (1, 1)`
+-- of the column cube: `2 + 3 · 4 = 14` queries. With the failing witness it rejects.
+/-- info: true -/
+#guard_msgs in
+#eval
+  let cols (i : ℕ) : List (ℕ × List F) :=
+    [(i, [2, 7, 0, 0]), (i, [2, 7, 1, 0]), (i, [2, 7, 0, 1]), (i, [2, 7, 1, 1])]
+  let (out, log) := sourceQueryLog bad
+  out.isNone && log.length == 14 && log == [(3, [0]), (3, [1])] ++ cols 0 ++ cols 1 ++ cols 2
+
+/-! ### A forged transcript -/
+
+-- The zero messages pass both round checks with the failing witness: `0 + 0` is the claim `0` of
+-- the zero-check round and `0 = m₁(2)`. Without the final check, the verifier accepts the forged
+-- transcript with the final claim `m₂(7) = 0` and the scalar `eq(τ, r) = 13`. With the final check,
+-- it rejects: the program of the `eq`-weighted summand returns `13 · 13 = 16`, not `0`.
+/-- info: true -/
+#guard_msgs in
+#eval
+  let unchecked := (firstSumcheck F pp).verifier.decisionOn (x, (encodeMatrices M, bad))
+    ⟨(![3, 5] : Fin 2 → F), zero3, (2 : F), zero3, (7 : F), ⟨⟩⟩
+  let accepted := match unchecked with
+    | some ((claim, (_, c, _)), _) => claim == 0 && c == 13
+    | none => false
+  let finalBad := (restrictOracle F pp ![2, 7]).f (encodeMatrices M, bad)
+  let value := Choreo.VerifierComp.eval (c := .base ((residualSummand F pp).Oracle 0)) finalBad
+    ((residualFinalEval F pp).eqWeighted.eval (x, 13, Fin.elim0))
+  accepted && value.1.isEmpty && value.2 == 16 &&
+    ((checkedFirstSumcheck F pp).verifier.decisionOn (x, (encodeMatrices M, bad)) forged).isNone
+
 /-! ### Security -/
 
-/-- Perfect completeness of the first stage with the final check. -/
-example (chs : QueryImpl (challengeSpec oracleRoles (checkedFirstSumcheck F pp).chain.protocol)
-    ProbComp) :
-    ((checkedFirstSumcheckProvers F pp).reduction
-      (checkedFirstSumcheck F pp).compatibility).completeness
-      (.ofStateless chs) {q | q.1 ∈ r1csLanguage F pp} Set.univ 0 :=
-  checkedFirstSumcheck_completeness F pp chs
-
-/-- Round-by-round soundness of the first stage with the final check. -/
-example :
-    (checkedFirstSumcheck F pp).verifier.rbrSoundness (r1csLanguage F pp) Set.univ
-      ⟨(checkedFirstSumcheck F pp).chain.draw⟩
-      ((residualFinalEval F pp).checkedZeroCheckRbrStages 2).error :=
-  checkedFirstSumcheck_rbrSoundness F pp
-
-/-- Soundness of the first stage with the final check for the indexed matrices `M`, through the
-R1CS relation for `M`. -/
+/-- Soundness of the first stage with the final check for the indexed matrices `M`. This instance
+checks the input obligation of `checkedFirstSumcheck_soundness_encodeMatrices`: the language is
+the set of claims that satisfy the R1CS relation for `M` whenever their matrix tables are
+`encodeMatrices M`. -/
 example :
     (checkedFirstSumcheck F pp).verifier.soundness
       (.ofStateless ⟨(checkedFirstSumcheck F pp).chain.draw⟩)

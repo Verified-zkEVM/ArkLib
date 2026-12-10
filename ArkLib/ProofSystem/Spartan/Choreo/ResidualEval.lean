@@ -7,6 +7,7 @@ module
 
 public import ArkLib.ProofSystem.Spartan.Choreo.FirstSumcheck
 public import ArkLib.ProofSystem.Sumcheck.Relative.FinalEval
+public import CompPoly.Multilinear.Unique
 
 /-!
 # Spartan's first stage with a direct final check
@@ -17,10 +18,11 @@ Spartan's first stage `Spartan.firstSumcheck` reduces the R1CS claim to a claim 
 With no row variables left, the residual is `(∑ j, z j · a j) · (∑ j, z j · b j) - ∑ j, z j · c j`,
 where `a j`, `b j` and `c j` are the column slices of the three matrix tables at `r_x` and
 `z = R1CS.𝕫 x w`. The verifier reads every entry of these slices and of the witness table: it
-queries each matrix table at the empty row point and at every point of the column cube
-`{0, 1}^ℓ_n`, and the witness table at every point of `{0, 1}^ℓ_w`
-(`CompPoly.CMlPolynomialEval.eval_ofFn_boolean`). The query program is `Spartan.residualFinalEval`,
-an instance of `Sumcheck.Relative.Summand.FinalEval`.
+queries each matrix table at the empty row point and at every vertex of the column cube
+`{0, 1}^ℓ_n`, and the witness table at every vertex of `{0, 1}^ℓ_w`. The vertex with index `j` is
+CompPoly's little-endian `CompPoly.CMlPolynomialEval.vertex j`, where a table evaluates to its
+entry `j` (`CompPoly.CMlPolynomialEval.eval_vertex`). The query program is
+`Spartan.residualFinalEval`, an instance of `Sumcheck.Relative.Summand.FinalEval`.
 
 The zero-check over the residual followed by this check, `Spartan.checkedFirstSumcheck`, is a
 complete interactive oracle proof for the indexed R1CS relation: Spartan without the second
@@ -68,7 +70,8 @@ variable (R : Type) [CommRing R] [DecidableEq R] (pp : PublicParams)
 
 /-- **The column slices of matrix `i` at the row point of a final claim**, read by `2 ^ ℓ_n`
 queries: for each column `j`, the query `(i, e, y_j)` to the matrix tables with no row variables
-left, where `e` is the empty row point and `y_j` is the point of the column cube with index `j`.
+left, where `e` is the empty row point and `y_j` is the vertex of the column cube with index `j`
+(`CompPoly.CMlPolynomialEval.vertex`).
 The answer is the value of column slice `j` (`eval_matrixColumns`). -/
 def matrixColumns (i : R1CS.MatrixIdx) :
     VerifierComp (.base ((residualSummand R pp).Oracle 0)) (Fin (2 ^ pp.ℓ_n) → R) :=
@@ -76,17 +79,18 @@ def matrixColumns (i : R1CS.MatrixIdx) :
     VerifierComp.query (c₀ := .base ((residualSummand R pp).Oracle 0))
       (o := ⟨MatrixTables R pp 0, (matrixOracle R pp 0).toInterface⟩)
       (OracleMap.fst (matrixOracle R pp 0) (witnessOracle R pp))
-      (i, Fin.elim0, fun l => ((finFunctionFinEquiv.symm j l : ℕ) : R))
+      (i, Fin.elim0, (CompPoly.CMlPolynomialEval.vertex j).get)
 
-/-- **The witness table**, read by `2 ^ ℓ_w` queries: for each index `j`, the query at the point of
-the cube `{0, 1}^ℓ_w` with index `j`. The answer is the entry `w j` (`eval_witnessEntries`). -/
+/-- **The witness table**, read by `2 ^ ℓ_w` queries: for each index `j`, the query at the vertex of
+the cube `{0, 1}^ℓ_w` with index `j` (`CompPoly.CMlPolynomialEval.vertex`). The answer is the entry
+`w j` (`eval_witnessEntries`). -/
 def witnessEntries :
     VerifierComp (.base ((residualSummand R pp).Oracle 0)) (R1CS.Witness R pp.toSizeR1CS) :=
   VerifierComp.ofFn (2 ^ pp.ℓ_w) fun j =>
     VerifierComp.query (c₀ := .base ((residualSummand R pp).Oracle 0))
       (o := ⟨R1CS.Witness R pp.toSizeR1CS, (witnessOracle R pp).toInterface⟩)
       (OracleMap.snd (matrixOracle R pp 0) (witnessOracle R pp))
-      fun l => ((finFunctionFinEquiv.symm j l : ℕ) : R)
+      (CompPoly.CMlPolynomialEval.vertex j).get
 
 variable {R pp}
 
@@ -96,15 +100,21 @@ theorem eval_matrixColumns (i : R1CS.MatrixIdx) (o : ((residualSummand R pp).Ora
     (matrixColumns R pp i).eval (c := .base ((residualSummand R pp).Oracle 0)) o =
       ([], fun j => (o.1 i j).val.eval Fin.elim0) :=
   (VerifierComp.eval_ofFn_of_checks_eq_nil _ _ _ fun _ => rfl).trans <|
-    Prod.ext rfl <| funext fun j =>
-      CompPoly.CMlPolynomialEval.eval_ofFn_boolean (fun j' => (o.1 i j').val.eval Fin.elim0) j
+    Prod.ext rfl <| funext fun j => by
+      change CompPoly.CMlPolynomialEval.eval (Vector.ofFn fun j' => (o.1 i j').val.eval Fin.elim0)
+        (Vector.ofFn (CompPoly.CMlPolynomialEval.vertex j).get) = _
+      simp only [Vector.ofFn_get, CompPoly.CMlPolynomialEval.eval_vertex, Fin.getElem_fin,
+        Vector.getElem_ofFn]
 
 /-- `witnessEntries R pp` makes no checks and returns the witness table. -/
 theorem eval_witnessEntries (o : ((residualSummand R pp).Oracle 0).Data) :
     (witnessEntries R pp).eval (c := .base ((residualSummand R pp).Oracle 0)) o = ([], o.2) :=
   (VerifierComp.eval_ofFn_of_checks_eq_nil _ _ _ fun _ => rfl).trans <|
-    Prod.ext rfl <| funext fun j =>
-      CompPoly.CMlPolynomialEval.eval_ofFn_boolean (o.2 : Fin (2 ^ pp.ℓ_w) → R) j
+    Prod.ext rfl <| funext fun j => by
+      change CompPoly.CMlPolynomialEval.eval (Vector.ofFn (o.2 : Fin (2 ^ pp.ℓ_w) → R))
+        (Vector.ofFn (CompPoly.CMlPolynomialEval.vertex j).get) = _
+      rw [Vector.ofFn_get, CompPoly.CMlPolynomialEval.eval_vertex, Fin.getElem_fin]
+      exact Vector.getElem_ofFn _
 
 variable (R pp)
 

@@ -81,14 +81,18 @@ claims are about `G.eqWeighted` (`E.checkedZeroCheckChain k`).
   its pure interpreter `VerifierComp.eval` states correctness without oracle simulation and runs
   under `#eval`. The projections send its queries to the oracles through `VerifierComp.run`, which
   agrees with `eval` (`VerifierComp.simulate_run`). `eval_eq` also asks that the program make no
-  checks, which every program here satisfies. A check inside the program would only make the
-  honest prover fail.
+  checks, which every program here satisfies. The contract gives the stage a single rejection
+  point, the check `"final"`: the stage rejects exactly when the program's value differs from the
+  target (`decisionOn_finalCheck`). A program with checks that always pass would also keep honest
+  acceptance, but its checks would add rejection points that the contract does not describe.
 * **Extensionality.** A program exists only if the constant `S.poly x o` depends on `o` only
   through the answers of the bundle. This is the extensionality criterion of design record D10,
   applied to the final claim.
 * **No moves.** The stage's protocol is `OracleProtocol.done`. Its verifier never hands the prover
-  a challenge, and its only check is `"final"`. Its errors are `0`, and appending it leaves the
-  number of challenges on every path of the chain unchanged.
+  a challenge, and its only check is `"final"`. Its certificate `rbrStages` is computable: it
+  eliminates the empty challenge node instead of naming an error value, which is `0`
+  (`rbrStages_error`). Appending the
+  stage leaves the number of challenges on every path of the chain unchanged.
 -/
 
 @[expose] public section
@@ -131,7 +135,7 @@ variable {R : Type} [CommSemiring R] [DecidableEq R]
 
 /-- **The final check of plain Sum-check.** The oracle of a final claim holds the constant
 summand, a polynomial in no variables, and the program queries it once, at the empty point. -/
-def oracleSummand [Nontrivial R] (deg : ℕ) : (Relative.oracleSummand R deg).FinalEval where
+def oracleSummand (deg : ℕ) : (Relative.oracleSummand R deg).FinalEval where
   eval _ := VerifierComp.query (c₀ := .base ((Relative.oracleSummand R deg).Oracle 0))
     (o := ⟨Input R deg 0, (input R deg 0).toInterface⟩) (OracleMap.id _) Fin.elim0
   eval_eq _ _ := rfl
@@ -319,15 +323,22 @@ theorem provers_complete {W : Type}
     (fun _ => .nil) (fun challenges => E.finalCheck_completeness D inv (.ofStateless challenges))
     fun _ => trivial).mono (by simp)
 
-/-- **The round-by-round soundness certificate of `stage`**: `finalCheck_rbrSoundness`, with
-error `0`. It is noncomputable only because the error is an extended nonnegative real. -/
-noncomputable def rbrStages :
+/-- **The round-by-round soundness certificate of `stage`**: `finalCheck_rbrSoundness`. Its error
+function has an empty domain, since the stage has no challenge, and the certificate eliminates the
+empty challenge node instead of naming a value. The error is `0` (`rbrStages_error`). -/
+def rbrStages :
     StageChain.RbrSoundnessStages Set.univ E.stage.chain (S.language D 0) :=
-  .cons _ (oracleAccepts E.finalCheck) (fun _ => 0) (E.finalCheck_rbrSoundness D) fun _ => .nil
+  .cons _ (oracleAccepts E.finalCheck) (fun ch => ch.val.elim)
+    ((funext fun ch => ch.val.elim : (fun ch => ch.val.elim : ChallengeNode oracleRoles
+      OracleProtocol.done → ℝ≥0∞) = fun _ => 0) ▸ E.finalCheck_rbrSoundness D) fun _ => .nil
+
+/-- The error of `rbrStages` is `0`. -/
+theorem rbrStages_error : (E.rbrStages D).error = fun _ => 0 :=
+  funext fun ch => ch.val.elim
 
 /-- Every error of `rbrStages` is at most every bound `e`, since it is `0`. -/
 theorem rbrStages_errorsLE (e : ℝ≥0∞) : (E.rbrStages D).StageErrorsLE e :=
-  ⟨fun _ => bot_le, fun _ => trivial⟩
+  ⟨fun ch => ch.val.elim, fun _ => trivial⟩
 
 /-- Every path of `stage` meets no challenge. -/
 theorem card_challengeNodesOn_stage (path : PFunctor.FreeM.Path E.stage.chain.protocol) :
@@ -441,9 +452,7 @@ theorem checkedRbrStages_error_le (k : ℕ)
     (ch : ChallengeNode oracleRoles (E.checkedChain D k).chain.protocol) :
     (E.checkedRbrStages D k).error ch ≤ (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞) :=
   (E.checkedRbrStages D k).error_le
-    (StageChain.RbrSoundnessStages.stageErrorsLE_append _ _
-      (StageChain.RbrSoundnessStages.iterateDown_errorsLE _ _
-        (fun _ _ hT => by exact ⟨fun _ => le_rfl, fun _ => hT⟩) (by exact trivial) k)
+    (StageChain.RbrSoundnessStages.stageErrorsLE_append _ _ (S.rbrStages_errorsLE D k)
       (E.rbrStages_errorsLE D _)) ch
 
 /-- **Soundness of Sum-check with the final check**, with error `k * deg / |R|`, when `R` is a
@@ -456,9 +465,8 @@ theorem checkedChain_soundness (k : ℕ) :
       (S.language D k) Set.univ
       ((k : ℝ≥0∞) * (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) := by
   have h := StageChain.RbrSoundnessStages.soundness_append (S.rbrStages D k) (E.rbrStages D)
-    (StageChain.RbrSoundnessStages.iterateDown_errorsLE _ _
-      (fun _ _ hT => by exact ⟨fun _ => le_rfl, fun _ => hT⟩) (by exact trivial) k)
-    (E.rbrStages_errorsLE D _) (S.card_challengeNodesOn_chain D k) (E.card_challengeNodesOn_stage)
+    (S.rbrStages_errorsLE D k) (E.rbrStages_errorsLE D _) (S.card_challengeNodesOn_chain D k)
+    E.card_challengeNodesOn_stage
     (E.checkedChain D k).compatibility
   rwa [add_zero, nsmul_eq_mul] at h
 

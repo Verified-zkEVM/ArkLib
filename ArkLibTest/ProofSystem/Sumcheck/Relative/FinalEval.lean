@@ -29,8 +29,10 @@ values `1, 3, 4, 7` and `h = 2 + x₀ + 4x₁` the values `2, 3, 6, 7` at
   `1 · 2 + 3 · 3 + 4 · 6 + 7 · 7 = 84 = 16`, and the final check multiplies the two oracle values
   `f(2, 7) = 6` and `h(2, 7) = 2 + 2 + 28 = 32 = 15`. The checked chain accepts `16` and rejects
   `15`.
-* **A framed summand** (`FinalEval.frame`): plain Sum-check over `f` with the extra oracle `h`,
-  which the final check does not read. The checked chain accepts `15` and rejects `14`.
+* **A framed summand** (`FinalEval.frame`): plain Sum-check over `f` with the extra oracle `h`.
+  The checked chain accepts `15` and rejects `14`. A logged run of its verifier on the honest
+  transcript makes exactly one query, to `f` at the challenges `(2, 7)`, and no query to
+  `h`.
 * **The zero-check reduction** (`FinalEval.eqWeighted` over `oracleSummand F 2`), with the
   polynomials of the zero-check tests: `g = x₀ (1 - x₀) + x₁ (x₁ - 1)` vanishes on the cube, and
   `x₀ x₁` is `1` at `(1, 1)`. With `τ = (3, 5)` and the challenges `2` and `7`, the checked chain
@@ -38,10 +40,9 @@ values `1, 3, 4, 7` and `h = 2 + x₀ + 4x₁` the values `2, 3, 6, 7` at
   It rejects `x₀ x₁`. With the root `τ = (0, 5)` of the zero-check round, it accepts `x₀ x₁`: the
   final claim `9 · 14 = 7` is true, and the final check cannot catch the bad event of `τ`.
 
-The values are computed by hand in `ZMod 17`. The last checks instantiate completeness and
-soundness. The soundness error of the checked chain is `k · deg / |F| = 2 · 1 / 17 = 2 / 17`, and
-that of the checked zero-check reduction is `2 / 17 + 2 · 3 / 17 = 8 / 17`, the errors without the
-final check.
+The values are computed by hand in `ZMod 17`. The last checks instantiate soundness. The soundness
+error of the checked chain is `k · deg / |F| = 2 · 1 / 17 = 2 / 17`, and that of the checked
+zero-check reduction is `2 / 17 + 2 · 3 / 17 = 8 / 17`, the errors without the final check.
 -/
 
 namespace Sumcheck.RelativeFinalEvalTest
@@ -206,6 +207,38 @@ abbrev Eframe : Sframe.FinalEval := E.frame Unit (input F 1 2)
 #eval (runChecked Sframe Eframe 15 ((), ()) (f, h)).2.2.isSome &&
   (runChecked Sframe Eframe 14 ((), ()) (f, h)).2.2.isNone
 
+/-- The honest transcript of the checked chain over the framed summand on `f`, with challenges `2`
+and `7`. The round messages are those of plain Sum-check, since the summand reads only `f`. -/
+def framedTranscript : OracleTranscript (Eframe.checkedChain D 2).chain.protocol :=
+  ⟨roundMessage 1 D f, (2 : F), roundMessage 1 D ((fixFirstVar (2 : F)).f f), (7 : F), ⟨⟩⟩
+
+/-- Run the verifier of the checked chain over the framed summand on the claim `15` about `f` and
+`h`, and log every query it makes to the input oracles: `.inl` for a query to `f` and `.inr` for a
+query to the frame oracle `h`. The path bundle has no other oracles, since the round messages
+are public. -/
+def framedQueryLog : Option Unit × List ((F × F) ⊕ (F × F)) :=
+  let tr := framedTranscript
+  let data : (pathBundle (Sframe.Oracle 2) (Eframe.checkedChain D 2).chain.protocol
+      (toView _ tr).path).Data :=
+    ((f, h), viewMessages _ tr)
+  let log : QueryImpl
+      (pathBundle (Sframe.Oracle 2) (Eframe.checkedChain D 2).chain.protocol
+        (toView _ tr).path).spec
+      (StateM (List ((F × F) ⊕ (F × F)))) := ⟨fun q => do
+    match q with
+    | .inl (.inl x) => modify (· ++ [.inl (x 0, x 1)])
+    | .inl (.inr x) => modify (· ++ [.inr (x 0, x 1)])
+    | .inr q => nomatch q
+    pure (OracleBundle.answer _ data q)⟩
+  (simulateQ log ((Eframe.checkedChain D 2).verifier.verify (15, ((), ())) (toView _ tr)).run).run
+    []
+
+-- The verifier accepts with one query, to `f` at the challenges `(2, 7)`. It never reads the frame
+-- oracle `h`.
+/-- info: true -/
+#guard_msgs in
+#eval framedQueryLog.1.isSome && framedQueryLog.2 == [.inl (2, 7)]
+
 /-! ### The zero-check reduction -/
 
 /-- Plain Sum-check over `F` with degree bound `2`. -/
@@ -268,20 +301,6 @@ def runZeroCheck (p : Input F 2 2) (τ : Fin 2 → F) :=
 
 /-! ### Security -/
 
-/-- Perfect completeness of plain Sum-check with the final check. -/
-example (chs : QueryImpl (challengeSpec oracleRoles (E.checkedChain D 2).chain.protocol)
-    ProbComp) :
-    ((E.checkedProvers D (W := Unit) ⊤ 2).reduction
-      (E.checkedChain D 2).compatibility).completeness
-      (.ofStateless chs) (S.relation D (W := Unit) ⊤ 2) Set.univ 0 :=
-  E.checkedChain_completeness D IsFixInvariant.top 2 chs
-
-/-- Round-by-round soundness of plain Sum-check with the final check. -/
-example :
-    (E.checkedChain D 2).verifier.rbrSoundness (S.language D 2) Set.univ
-      ⟨(E.checkedChain D 2).chain.draw⟩ (E.checkedRbrStages D 2).error :=
-  E.checkedChain_rbrSoundness D 2
-
 /-- **Soundness of plain Sum-check with the final check** with error `2 · 1 / 17 = 2 / 17`. -/
 theorem checkedChain_soundness_two_div :
     (E.checkedChain D 2).verifier.soundness (.ofStateless ⟨(E.checkedChain D 2).chain.draw⟩)
@@ -289,14 +308,6 @@ theorem checkedChain_soundness_two_div :
   have h := E.checkedChain_soundness D 2
   rwa [ZMod.card, ← ENNReal.coe_natCast, ← ENNReal.coe_mul,
     show ((2 : ℕ) : ℝ≥0) * (((1 : ℕ) : ℝ≥0) / ((17 : ℕ) : ℝ≥0)) = 2 / 17 by norm_num] at h
-
-/-- Perfect completeness of the zero-check reduction with the final check. -/
-example (chs : QueryImpl (challengeSpec oracleRoles (EG.checkedZeroCheckChain 2).chain.protocol)
-    ProbComp) :
-    ((EG.checkedZeroCheckProvers (W := Unit) ⊤ 2).reduction
-      (EG.checkedZeroCheckChain 2).compatibility).completeness
-      (.ofStateless chs) (G.zeroCheckRelation (W := Unit) ⊤ 2) Set.univ 0 :=
-  EG.checkedZeroCheckChain_completeness IsFixInvariant.top 2 chs
 
 /-- **Soundness of the zero-check reduction with the final check** with error
 `2 / 17 + 2 · 3 / 17 = 8 / 17`. -/

@@ -22,7 +22,18 @@ section 6) with the folder `ArkLib/ProofSystem/Sumcheck/Relative/`:
 - `Round.lean`: `Summand.round` and its completeness and round-by-round soundness;
 - `Chain.lean`: `Summand.chain` and its completeness, round-by-round soundness and soundness;
 - `ZeroCheck.lean`: the zero-check reduction `Summand.zeroCheckChain`, a challenge round in front
-  of Sum-check over `eqWeighted`, and its completeness, round-by-round soundness and soundness.
+  of Sum-check over `eqWeighted`, and its completeness, round-by-round soundness and soundness;
+- `FinalEval.lean`: the program `Summand.FinalEval` that computes the final claim's value by
+  queries, its instances, the final-check stage and the checked chains `FinalEval.checkedChain`
+  and `FinalEval.checkedZeroCheckChain`, with their completeness and soundness (section 6,
+  item 3).
+
+Spartan's first Sum-check of section 6, items 2 and 3, lives in `ArkLib/ProofSystem/Spartan/Choreo/`:
+
+- `FirstSumcheck.lean`: the residual summand `Spartan.residualSummand` and the zero-check over it,
+  `Spartan.firstSumcheck`;
+- `ResidualEval.lean`: the program `Spartan.residualFinalEval` of the residual and the first stage
+  with the final check, `Spartan.checkedFirstSumcheck`.
 
 The record also fixes what Sum-check leaves to functional commitments and to the compiler, and
 how code-presented summands (BaseFold, FRI-Binius, WHIR, Blaze) and knowledge soundness extend
@@ -746,16 +757,25 @@ work.
    certificate `E.rbrStages D`. `StageChain.Composed.append` appends it to a chain without
    changing the chain's definitions:
    - `E.checkedChain D k` is `(S.chain D k).append E.stage`. It is perfectly complete
-     (`checkedChain_completeness`), round-by-round sound with error at most `deg / |R|` at every
+     (`checkedChain_completeness`). When `R` is a finite integral domain (`IsDomain R`,
+     `Fintype R`) and the chain draws its challenges uniformly (`draw`, through
+     `SampleableType R`), it is round-by-round sound with error at most `deg / |R|` at every
      challenge (`checkedChain_rbrSoundness`, `checkedRbrStages_error_le`), and sound with error
-     `k · deg / |R|` (`checkedChain_soundness`).
-   - For every chain that ends with a final claim about `S` and has round-by-round soundness
-     stages `T`, the final check adds no error to the sum of the errors of `T` along a path
-     (`iSup_sum_error_append_le`), and the appended chain is sound from the input language of `T`
-     to acceptance with that sum as error (`soundness_append`).
+     `k · deg / |R|` (`checkedChain_soundness`). Both bounds combine the uniform bound
+     `rbrStages_errorsLE` of the rounds with error `0` for the final check.
+   - For every chain `c` that ends with a final claim about `S` and has round-by-round soundness
+     stages `T`, the final check adds no error. The largest sum of the errors of
+     `T.append (E.rbrStages D)` along a path of the appended chain is at most the largest sum of
+     the errors of `T` along a path of `c` (`iSup_sum_error_append_le`). If that supremum over the
+     paths of `c` is at most `ε`, the appended chain is sound from the input language of `T` to
+     acceptance with error `ε` (`soundness_append`). These two theorems assume neither an integral
+     domain nor uniform draws: they bound the soundness for the chain's own draws by the errors of
+     `T`.
    - `E.checkedZeroCheckChain k` is `(G.zeroCheckChain k).append E.eqWeighted.stage`. It is
-     perfectly complete from `G.zeroCheckRelation inv k` (`checkedZeroCheckChain_completeness`),
-     round-by-round sound (`checkedZeroCheckChain_rbrSoundness`), and sound with error
+     perfectly complete from `G.zeroCheckRelation inv k` (`checkedZeroCheckChain_completeness`).
+     When `R` is a finite integral domain (`IsDomain R`, `Fintype R`) and the chain draws `τ` and
+     the challenges uniformly (through `SampleableType R`), it is round-by-round sound
+     (`checkedZeroCheckChain_rbrSoundness`) and sound with error
      `k / |R| + k · (degG + 1) / |R|` (`checkedZeroCheckChain_soundness`).
 
    **Spartan's residual** (`ArkLib/ProofSystem/Spartan/Choreo/ResidualEval.lean`). With no row
@@ -763,22 +783,30 @@ work.
    where `a j`, `b j` and `c j` are the column slices of the matrix tables at the row point and
    `z = R1CS.𝕫 x w`. `Spartan.residualFinalEval R pp` reads every entry of them. `matrixColumns`
    queries each matrix table at the empty row point and at every point of the column cube, and
-   `witnessEntries` queries the witness table at every point of the cube `{0, 1}^ℓ_w`. At a point of
-   the cube, the multilinear extension of a table takes the entry of the table
-   (`CompPoly.CMlPolynomialEval.eval_ofFn_boolean`, `ArkLib/ToCompPoly/Multilinear/Basic.lean`).
-   The program makes `2^{ℓ_n}` queries to each matrix table and `2^{ℓ_w}` to the witness table.
-   The legacy `Spartan.VirtualOracle.first`
-   (`ArkLib/ProofSystem/Spartan/Sumcheck/VirtualOracle.lean`) is the reference computation of the
-   same value from the original `τ`, the full row point and the original matrix tables.
+   `witnessEntries` queries the witness table at every point of the cube `{0, 1}^ℓ_w`. The point
+   with index `j` is the vertex `CompPoly.CMlPolynomialEval.vertex j`, whose coordinates are the
+   bits of `j` from the lowest, and the multilinear extension of a table takes entry `j` of the
+   table there (`CompPoly.CMlPolynomialEval.eval_vertex`). The program makes `2^{ℓ_n}` queries to
+   each matrix table and `2^{ℓ_w}` to the witness table.
+   The legacy `Spartan.VirtualOracle.first x τ r`
+   (`ArkLib/ProofSystem/Spartan/Sumcheck/VirtualOracle.lean`) returns `eq(τ, r) · G(r)`, which
+   includes the weight `eq(τ, r)`. It corresponds to `(residualFinalEval R pp).eqWeighted`, not to
+   `residualFinalEval R pp`: the final claim of the zero-check carries the scalar `c = eq(τ, r)`, and
+   on it the program `eqWeighted.eval` returns `c · G(r)`, the same value. The legacy
+   program computes it from the original `τ`, the full row point `r` and the original matrix
+   tables, and it queries the witness once for each column term instead of reading the witness
+   table once.
 
    `Spartan.checkedFirstSumcheck R pp` is the zero-check over the residual followed by the final
    check of `(residualFinalEval R pp).eqWeighted`, with the honest provers
    `checkedFirstSumcheckProvers`. It is a complete interactive oracle proof for the indexed R1CS
    relation, Spartan without the second Sum-check. It is perfectly complete from
-   `r1csLanguage R pp` (`checkedFirstSumcheck_completeness`), round-by-round sound
-   (`checkedFirstSumcheck_rbrSoundness`), and sound with error `ℓ_m / |R| + ℓ_m · 3 / |R|`
-   (`checkedFirstSumcheck_soundness`). `checkedFirstSumcheck_soundness_encodeMatrices M` states
-   soundness for the index `M` through the R1CS relation for `M`, with the input obligation of
+   `r1csLanguage R pp` (`checkedFirstSumcheck_completeness`). When `R` is a finite integral domain
+   (`IsDomain R`, `Fintype R`) and the chain draws `τ` and the row challenges uniformly (`draw`,
+   through `SampleableType R`), it is round-by-round sound (`checkedFirstSumcheck_rbrSoundness`)
+   and sound with error `ℓ_m / |R| + ℓ_m · 3 / |R|` (`checkedFirstSumcheck_soundness`).
+   `checkedFirstSumcheck_soundness_encodeMatrices M` states soundness for the index `M` through
+   the R1CS relation for `M`, with the input obligation of
    `firstSumcheck_soundness_encodeMatrices`: the matrix tables are `encodeMatrices M`, fixed by the
    index, and the witness table is fixed before `τ` is drawn. Spartan instead has the prover send
    `Az(r)`, `Bz(r)` and `Cz(r)`, and checks them with its second Sum-check (item 4).
@@ -787,11 +815,16 @@ work.
    over `ZMod 17` for plain Sum-check, the product summand and a framed summand, and the checked
    zero-check reduction. They run the verifier on a transcript in which the prover lies in both
    rounds: the round checks pass, the chain without the final check outputs the false final claim
-   `2` about the value `6`, and the checked chain rejects. The Spartan tests
-   (`ArkLibTest/ProofSystem/Spartan/Choreo/ResidualEval.lean`) use the instance of item 2. The
-   checked stage accepts the satisfying witness, rejects the failing witness for a point `τ` that
-   is not a root, and accepts it for a root of the zero-check round. The tests also compare the
-   values that the programs read and return with values computed by hand.
+   `2` about the value `6`, and the checked chain rejects. A logged run of the verifier over the
+   framed summand shows one query, to the summand's oracle, and no query to the frame oracle. The
+   Spartan tests (`ArkLibTest/ProofSystem/Spartan/Choreo/ResidualEval.lean`) use the instance of
+   item 2. The checked stage accepts the satisfying witness, rejects the failing witness for a
+   point `τ` that is not a root, and accepts it for a root of the zero-check round. A logged run
+   of the verifier checks the exact list of its `14` queries to the input tables. On a forged
+   transcript for the failing witness, with zero messages in both rounds, the round checks pass
+   and leave the final claim `0`: the stage without the final check accepts, and the checked stage
+   rejects, since the weighted residual is `16`. The tests also compare the values that the
+   programs read and return with values computed by hand.
 4. **Spartan's handoff and second Sum-check.** This item sketches how the first chain hands its
    final claim to Spartan's second Sum-check. It is intended work, not existing code. The legacy files it cites (`ArkLib/ProofSystem/Spartan/`) fix the
    mathematics. Write `ℓ_m` and `ℓ_n` for the numbers of row and column variables, `M_A`, `M_B`
