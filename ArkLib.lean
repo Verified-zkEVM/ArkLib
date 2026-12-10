@@ -1235,6 +1235,7 @@ public import ArkLib.ProofSystem.Spartan.Basic
 public import ArkLib.ProofSystem.Spartan.Batching.Reduction
 public import ArkLib.ProofSystem.Spartan.Batching.Relation
 public import ArkLib.ProofSystem.Spartan.Choreo.FirstSumcheck
+public import ArkLib.ProofSystem.Spartan.Choreo.ResidualEval
 public import ArkLib.ProofSystem.Spartan.Context
 public import ArkLib.ProofSystem.Spartan.Error
 public import ArkLib.ProofSystem.Spartan.Evaluation.Reduction
@@ -1294,6 +1295,7 @@ public import ArkLib.ProofSystem.Sumcheck.Projection
 public import ArkLib.ProofSystem.Sumcheck.Protocol
 public import ArkLib.ProofSystem.Sumcheck.Relative.Basic
 public import ArkLib.ProofSystem.Sumcheck.Relative.Chain
+public import ArkLib.ProofSystem.Sumcheck.Relative.FinalEval
 public import ArkLib.ProofSystem.Sumcheck.Relative.Round
 public import ArkLib.ProofSystem.Sumcheck.Relative.Summand
 public import ArkLib.ProofSystem.Sumcheck.Relative.ZeroCheck

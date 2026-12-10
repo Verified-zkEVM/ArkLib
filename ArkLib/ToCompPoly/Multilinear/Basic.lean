@@ -19,6 +19,7 @@ evaluating ArkLib's multilinear extension of the same table there.
 Hachi's zero-check uses this identity to apply a nested-tree zero test to its computable tables.
 Spartan's matrix and witness oracles (`ArkLib.ProofSystem.Spartan.Choreo.FirstSumcheck`) use it,
 for tables indexed by `Fin (2 ^ n)`, to answer queries with the values of multilinear extensions.
+At a point of the cube, the value is the entry of the table (`eval_ofFn_boolean`).
 -/
 
 @[expose] public section
@@ -68,5 +69,15 @@ theorem eval_ofFn_eq_MvPolynomial_MLE' (v : Fin (2 ^ n) → R) (x : Fin n → R)
   have h := eval_eq_MvPolynomial_MLE (v ∘ finFunctionFinEquiv) x
   simp only [Function.comp_apply, Equiv.apply_symm_apply] at h
   exact h
+
+/-- **A table at a point of the cube.** Evaluating the vector of a table `v` indexed by
+`Fin (2 ^ n)` at the point of the cube `{0, 1}^n` with index `j`, little-endian
+(`finFunctionFinEquiv`), gives the entry `v j`. A verifier reads an entry of a table from a
+multilinear-extension oracle this way. -/
+theorem eval_ofFn_boolean (v : Fin (2 ^ n) → R) (j : Fin (2 ^ n)) :
+    eval (Vector.ofFn v) (Vector.ofFn fun i => ((finFunctionFinEquiv.symm j i : ℕ) : R)) = v j := by
+  rw [eval_ofFn_eq_MvPolynomial_MLE', MvPolynomial.MLE']
+  exact (MvPolynomial.MLE_eval_zeroOne (finFunctionFinEquiv.symm j) _).trans
+    (congrArg v (finFunctionFinEquiv.apply_symm_apply j))
 
 end CompPoly.CMlPolynomialEval

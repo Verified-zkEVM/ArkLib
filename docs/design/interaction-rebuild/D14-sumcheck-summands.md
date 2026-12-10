@@ -27,9 +27,9 @@ section 6) with the folder `ArkLib/ProofSystem/Sumcheck/Relative/`:
 The record also fixes what Sum-check leaves to functional commitments and to the compiler, and
 how code-presented summands (BaseFold, FRI-Binius, WHIR, Blaze) and knowledge soundness extend
 the design. Sections 1 and 2 document existing code and quote it. Sections 3 to 6 describe
-intended work: their Lean blocks are intended, not existing. The exceptions are items 1, 2 and 5 of
-section 6, which document the existing `eq`-weighted and product summands, the zero-check
-reduction and Spartan's first Sum-check. Section 6 of D13 described the layout of #1719; this
+intended work: their Lean blocks are intended, not existing. The exceptions are items 1, 2, 3 and 5
+of section 6, which document the existing `eq`-weighted and product summands, the zero-check
+reduction, Spartan's first Sum-check and the check of the final claim. Section 6 of D13 described the layout of #1719; this
 record supersedes that section and leaves the rest of D13 unchanged.
 
 ## Context
@@ -287,7 +287,7 @@ By the first rule, all of them belong to the summand: `τ` and the public input 
 the matrix tables and the witness table go in `S.Oracle`. The witness table passes through every
 `fixOracle` unchanged, and the matrix tables answer each query with the fixed coordinate in front
 (section 6, item 2, which describes the existing `Spartan.residualSummand`; `τ` goes in the
-statement of `eqWeighted`). The final check, which is intended, not existing, then reads the same
+statement of `eqWeighted`). The final check (section 6, item 3) then reads the same
 witness oracle that the language reads.
 A separate framed copy of the witness would need a proof that the copy equals the oracle of the
 summand, which the language cannot provide. The prover state `W` is for extra honest state that
@@ -541,8 +541,8 @@ witnesses: `CodeSummand` (section 4) or a compiled argument (section 3).
 
 ### 6. Instances and follow-ups
 
-Items 1, 2 and 5 describe existing code, except where they say otherwise. The other items are
-intended work.
+Items 1, 2, 3 and 5 describe existing code, except where they say otherwise. Item 4 is intended
+work.
 
 1. **The `eq`-weighted summand.** Zero-checks and Spartan weight a summand `G` of degree `degG` by
    `eq(τ, ·)`. `Summand.eqWeighted` (`Summand.lean`) builds the weighted summand over a
@@ -698,34 +698,100 @@ intended work.
    `Az · Bz − Cz` computed from the matrices, on the row cube and at a point outside it. They also
    query the final oracles of the accepting run, after the row challenges `(2, 7)`, at the column
    point `(4, 7)`, and compare the answers for the three matrices and the witness with values
-   computed by hand. The check of the final claim (items 3 and 4) is intended, not existing.
-3. **The final check.** `S.chain` outputs its final claim and does not check it. A summand need not
-   allow a check by queries. For example, take a bundle whose data is a scalar `b` and which has no
-   queries, let `poly x b` be the constant `b` at every arity, and let `fixOracle r` be the
-   identity. This summand satisfies `poly_fix`, and two values of `b` give different true targets
-   while every query program sees the same answers. Openings for this query interface cannot tell
-   them apart either. A final check is therefore a capability in addition to `Summand`:
+   computed by hand. Item 3 builds the check of the final claim for this summand. The second
+   Sum-check (item 4) is intended, not existing.
+3. **The final check.** This item describes existing code. `S.chain` outputs its final claim and
+   does not check it. A summand need not allow a check by queries. For example, take a bundle whose
+   data is a scalar `b` and which has no queries, let `poly x b` be the constant `b` at every
+   arity, and let `fixOracle r` be the identity. This summand satisfies `poly_fix`, and two values
+   of `b` give different true targets while every query program sees the same answers. Openings
+   for this query interface cannot tell them apart either. A final check is therefore a capability
+   in addition to `Summand`, `Summand.FinalEval`
+   (`ArkLib/ProofSystem/Sumcheck/Relative/FinalEval.lean`):
 
    ```lean
-   -- intended, not existing
-   structure Summand.FinalEval (S : Summand R deg) where
-     /-- Compute the constant summand of a final claim from queries to its oracles. -/
-     eval (x : S.Stmt 0) : OracleComp (S.Oracle 0).spec R
+   structure Summand.FinalEval (S : Summand R deg) : Type 1 where
+     eval (x : S.Stmt 0) : Choreo.VerifierComp (.base (S.Oracle 0)) R
      eval_eq (x : S.Stmt 0) (o : (S.Oracle 0).Data) :
-       simulateQ ((S.Oracle 0).answer o) (eval x) = (S.poly x o).val.eval Fin.elim0
+       (eval x).eval (c := .base (S.Oracle 0)) o = ([], (S.poly x o).val.eval Fin.elim0)
    ```
 
-   For `oracleSummand`, `eval ()` is the one query at the empty point. A final stage runs
-   `eval x`, compares the result with the target, and is appended to the chain without changing
-   the existing definitions. A program `eval` exists only if the constant `S.poly x o` depends on
-   `o` only through the answers of the bundle. This is D10's extensionality criterion, applied to
-   the final claim. Spartan's first Sum-check has such a program, with
-   `Spartan.VirtualOracle.first` as the reference computation. That function takes the original
-   `τ`, the full row point and the original matrix tables. Its counterpart at arity zero queries
-   each restricted matrix table at the empty row point and every Boolean column, queries the
-   witness table, and multiplies the result by the accumulated scalar. It makes `2^{ℓ_n}` queries
-   to each matrix table. Spartan instead has the prover send `Az(r)`, `Bz(r)` and `Cz(r)`, and
-   checks them with its second Sum-check.
+   The earlier sketch typed `eval x` as an `OracleComp (S.Oracle 0).spec R` and stated `eval_eq`
+   through `simulateQ`. The program is a `Choreo.VerifierComp` over the scope of the final claim
+   instead. That is the type of the verifier's last step in a `Choreo` script (`Choreo.finish`), so
+   the final stage runs the program as it is. Its pure interpreter `VerifierComp.eval` states
+   correctness without oracle simulation and runs under `#eval`, and `VerifierComp.simulate_run`
+   relates it to the queries that the projections make. `eval_eq` also asks that the program make
+   no checks: the final stage adds exactly one check.
+
+   A program `eval` exists only if the constant `S.poly x o` depends on `o` only through the
+   answers of the bundle. This is D10's extensionality criterion, applied to the final claim. The
+   programs of the summands that exist are these:
+   - `FinalEval.oracleSummand deg`: the one query to the oracle at the empty point.
+   - `FinalEval.recordChallenges` and `FinalEval.frame`: the program of `S`, on the statement of
+     `S` and, for `frame`, through `OracleMap.fst` to the oracles of `S`.
+   - `FinalEval.mul`: the programs of the two factors, through `OracleMap.fst` and
+     `OracleMap.snd`, and the product of the results.
+   - `FinalEval.eqWeighted`: the program of `G` times the scalar `c` of the final claim. With no
+     coordinates of `τ` left, the weight `eq(τ, ·)` is the constant `1`.
+
+   **The final stage.** `E.finalCheck` is a `Choreo` script with no moves. On the final claim
+   `(t, x)` it runs `E.eval x`, compares the result with `t` under the check `"final"`, and outputs
+   `()` with no oracles. It accepts exactly the claims of `S.language D 0`
+   (`decisionOn_finalCheck`). It is perfectly complete from `S.relation D inv 0` to `Set.univ`
+   (`finalCheck_completeness`), and round-by-round sound and sound from `S.language D 0` with
+   error `0` (`finalCheck_rbrSoundness`, `finalCheck_soundness`). The output language `Set.univ`
+   means that soundness bounds the probability that the verifier accepts at all. `E.stage` is the
+   script as a chain of one stage, with the prover `E.provers D inv` (`provers_complete`) and the
+   certificate `E.rbrStages D`. `StageChain.Composed.append` appends it to a chain without
+   changing the chain's definitions:
+   - `E.checkedChain D k` is `(S.chain D k).append E.stage`. It is perfectly complete
+     (`checkedChain_completeness`), round-by-round sound with error at most `deg / |R|` at every
+     challenge (`checkedChain_rbrSoundness`, `checkedRbrStages_error_le`), and sound with error
+     `k · deg / |R|` (`checkedChain_soundness`).
+   - For every chain that ends with a final claim about `S` and has round-by-round soundness
+     stages `T`, the final check adds no error to the sum of the errors of `T` along a path
+     (`iSup_sum_error_append_le`), and the appended chain is sound from the input language of `T`
+     to acceptance with that sum as error (`soundness_append`).
+   - `E.checkedZeroCheckChain k` is `(G.zeroCheckChain k).append E.eqWeighted.stage`. It is
+     perfectly complete from `G.zeroCheckRelation inv k` (`checkedZeroCheckChain_completeness`),
+     round-by-round sound (`checkedZeroCheckChain_rbrSoundness`), and sound with error
+     `k / |R| + k · (degG + 1) / |R|` (`checkedZeroCheckChain_soundness`).
+
+   **Spartan's residual** (`ArkLib/ProofSystem/Spartan/Choreo/ResidualEval.lean`). With no row
+   variables left, the residual of item 2 is `(∑ j, z j · a j) · (∑ j, z j · b j) − ∑ j, z j · c j`,
+   where `a j`, `b j` and `c j` are the column slices of the matrix tables at the row point and
+   `z = R1CS.𝕫 x w`. `Spartan.residualFinalEval R pp` reads every entry of them. `matrixColumns`
+   queries each matrix table at the empty row point and at every point of the column cube, and
+   `witnessEntries` queries the witness table at every point of the cube `{0, 1}^ℓ_w`. At a point of
+   the cube, the multilinear extension of a table takes the entry of the table
+   (`CompPoly.CMlPolynomialEval.eval_ofFn_boolean`, `ArkLib/ToCompPoly/Multilinear/Basic.lean`).
+   The program makes `2^{ℓ_n}` queries to each matrix table and `2^{ℓ_w}` to the witness table.
+   The legacy `Spartan.VirtualOracle.first`
+   (`ArkLib/ProofSystem/Spartan/Sumcheck/VirtualOracle.lean`) is the reference computation of the
+   same value from the original `τ`, the full row point and the original matrix tables.
+
+   `Spartan.checkedFirstSumcheck R pp` is the zero-check over the residual followed by the final
+   check of `(residualFinalEval R pp).eqWeighted`, with the honest provers
+   `checkedFirstSumcheckProvers`. It is a complete interactive oracle proof for the indexed R1CS
+   relation, Spartan without the second Sum-check. It is perfectly complete from
+   `r1csLanguage R pp` (`checkedFirstSumcheck_completeness`), round-by-round sound
+   (`checkedFirstSumcheck_rbrSoundness`), and sound with error `ℓ_m / |R| + ℓ_m · 3 / |R|`
+   (`checkedFirstSumcheck_soundness`). `checkedFirstSumcheck_soundness_encodeMatrices M` states
+   soundness for the index `M` through the R1CS relation for `M`, with the input obligation of
+   `firstSumcheck_soundness_encodeMatrices`: the matrix tables are `encodeMatrices M`, fixed by the
+   index, and the witness table is fixed before `τ` is drawn. Spartan instead has the prover send
+   `Az(r)`, `Bz(r)` and `Cz(r)`, and checks them with its second Sum-check (item 4).
+
+   The tests (`ArkLibTest/ProofSystem/Sumcheck/Relative/FinalEval.lean`) run the checked chain
+   over `ZMod 17` for plain Sum-check, the product summand and a framed summand, and the checked
+   zero-check reduction. They run the verifier on a transcript in which the prover lies in both
+   rounds: the round checks pass, the chain without the final check outputs the false final claim
+   `2` about the value `6`, and the checked chain rejects. The Spartan tests
+   (`ArkLibTest/ProofSystem/Spartan/Choreo/ResidualEval.lean`) use the instance of item 2. The
+   checked stage accepts the satisfying witness, rejects the failing witness for a point `τ` that
+   is not a root, and accepts it for a root of the zero-check round. The tests also compare the
+   values that the programs read and return with values computed by hand.
 4. **Spartan's handoff and second Sum-check.** This item sketches how the first chain hands its
    final claim to Spartan's second Sum-check. It is intended work, not existing code. The legacy files it cites (`ArkLib/ProofSystem/Spartan/`) fix the
    mathematics. Write `ℓ_m` and `ℓ_n` for the numbers of row and column variables, `M_A`, `M_B`
