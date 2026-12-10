@@ -62,25 +62,27 @@ automatically prove every legacy equivalence.
 
 ## Protocol definitions
 
-[Protocol definitions](06-protocol-definitions.md) gives each kind of protocol definition one
-role and proves security once, on the modular definition. These items are proposed.
+[Protocol definitions, statements and proofs](06-protocol-definitions.md) gives each protocol one
+readable definition and a small review surface. These items are proposed, in order.
 
-1. **Security of stage-chain iteration.** Prove soundness, round-by-round soundness and
-   round-by-round knowledge soundness for `StageChain.Composed.iterate` from the `append`
-   theorems, with the error the sum of the stage errors. Acceptance: a protocol of `n` identical
-   rounds obtains its round-by-round soundness from one round's bound.
-2. **Modular Sum-check.** Define a relative Sum-check round and Sum-check as its iteration, as
-   the [Sum-check target design](interaction-layer/sumcheck.md#target-design-definitions-and-their-roles)
-   describes, at computable message types. Acceptance: the current full-run and interval
-   soundness theorems follow as corollaries, including intervals that end before the last
-   round; the protocol runs on small inputs; and the duplicate verifiers, provers, claim types
-   and the separate `Computable` copy are deleted.
-3. **Unrolled Sum-check.** Obtain the `n` rounds as one flat protocol, by unfolding the modular
-   definition or by writing it out and proving that its verifier agrees with the modular one
-   (`OracleVerifier.Agrees`, after transport along the tree equality). Acceptance: its security
-   theorems come from the modular definition, with no independent proof.
-4. **Relative folding rounds.** State FRI and BaseFold folding rounds as relative building
-   blocks on the same iteration theorem. Conditional on the FRI slice under protocol clients.
+1. **`repeat` and `run` in the protocol notation.** Two line forms that iterate a block with a
+   round-dependent statement type and call another protocol description, elaborating to the
+   stage-chain composition. Acceptance: the relative Sum-check is one `repeat` block, Spartan's
+   first stage is one block that runs Sum-check, and the existing chain theorems apply to both
+   with no per-protocol agreement proof.
+2. **Sum-check review surface.** `Sumcheck/Spec.lean`, `Statements.lean` and `Proofs/`, with
+   statement pinning (`#guard_msgs`) and an axiom check in `ArkLibTest`, and a CI check that no
+   `Spec.lean` imports `Proofs/`. Acceptance: `Spec.lean` and `Statements.lean` together state
+   the protocol and its completeness, round-by-round soundness and soundness, and each headline
+   proof is one line.
+3. **Spartan review surface.** The whole protocol in `Spartan/Spec.lean`, with the stages not yet
+   built marked, then the remaining stages built against it. Acceptance: as for Sum-check, plus
+   end-to-end completeness and soundness stated in `Statements.lean`.
+4. **FRI and batched FRI review surface.** The fold schedule as one `repeat` block. Acceptance:
+   as for Sum-check.
+5. **Interaction-layer review surface.** Separate the model (protocol semantics and security
+   notions) and the composition statements from their proofs. Acceptance: a reviewer of a
+   protocol's statements needs to read only the model files of the interaction layer.
 
 ## Rewinding and compiled-protocol security
 

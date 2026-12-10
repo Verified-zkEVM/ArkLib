@@ -55,7 +55,7 @@ implementation schedule.
 | [Extractor execution backends](03b-extractor-execution.md) | Proposed complete execution bounds, backend requirements, and security-parameter families for extractors |
 | [Oracle-elimination compiler](04-oracle-elimination-compiler.md) | Backend obligations and how compilation preserves oracle guarantees |
 | [Roadmap](05-roadmap.md) | Remaining interaction-layer work, dependencies, acceptance checks, and issue links |
-| [Protocol definitions](06-protocol-definitions.md) | The roles of a protocol's computable modular definition, its unrolled form and its efficient implementations, and how security passes between them |
+| [Protocol definitions, statements and proofs](06-protocol-definitions.md) | One readable protocol description as each protocol's definition, the layout that keeps definitions and statements apart from proofs, and data refinement for efficient implementations |
 
 Historical records keep the state of a finished campaign; their pins and status columns describe
 the date they record.
