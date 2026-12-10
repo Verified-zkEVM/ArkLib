@@ -18,7 +18,9 @@ handlers are test fixtures, not randomness generators.
 The instance is the quadratic `q = x² + 3xy + 2y² + 5` on the domain `{0, 1, 2}`. Its sum over the
 grid is `117 = 15` in `ZMod 17`. The honest first message is `g = 3X² + 9X + 8`. With the challenges
 `4` and `4`, the first round outputs the claim `g(4) = 7`, and the chain outputs the final claim
-`q(4, 4) = 101 = 16`.
+`q(4, 4) = 101 = 16`. With the distinct challenges `4` and `5`, the chain outputs
+`q(4, 5) = 131 = 12`, while the swapped point gives `q(5, 4) = 122 = 3`, so a run that reused the
+first challenge or swapped the coordinates would fail the check.
 
 ## Main definitions
 
@@ -33,8 +35,9 @@ value) directly from `quadratic` with `CPoly.CMvPolynomial.eval`, independently 
 The degree bound of `quadratic` is a compile-time proof (`decide +kernel`). The cheating checks
 run the chain verifier's decision (`OracleVerifier.decisionOn`) on a transcript with a cheating
 message, because the honest provers read the same oracle data as the verifier and so never cheat.
-`ArkLibTest/ProofSystem/Sumcheck/Runtime.lean` proves that the initial claim is true, so the
-chain's completeness theorem covers the honest run.
+`ArkLibTest/ProofSystem/Sumcheck/Runtime.lean` proves that the initial claim is true; the compiled
+checks here verify the concrete runs. No theorem relates these logged runs to the completeness
+experiment of `chain_completeness`, which uses stateless `ProbComp` challenge handlers.
 -/
 
 namespace SumcheckRuntime
@@ -89,7 +92,8 @@ def chainChallenges (r₀ r₁ : F) :
   toFun := combineDraw oracleRoles (roundProtocol F 2) _ (roundChallenge r₀) fun _ =>
     combineDraw oracleRoles (roundProtocol F 2) _ (roundChallenge r₁) fun _ c => nomatch c.val
 
-/-- The public coins, which the honest provers never read. -/
+/-- The private coin handler of the provers. The honest provers draw no private coins, so it is
+never called. -/
 def coins : QueryImpl unifSpec (StateM (List F)) where
   toFun n := pure ⟨0, Nat.zero_lt_succ n⟩
 
@@ -142,8 +146,9 @@ def runChecks : IO Unit := do
       evaluate F 2 honestFirst 2 == 4 && evaluate F 2 honestFirst 4 == 7
   check "an honest run accepts with final claim q(4, 4) = 16 after drawing 4, then 4" fun _ =>
     readVerdict 15 4 4 == some (16, 16) && (runChain 15 4 4).2 == [4, 4]
-  check "an honest run with challenges 4, 7 ends at q(4, 7)" fun _ =>
-    readVerdict 15 4 7 == some (quadratic.val.eval ![4, 7], quadratic.val.eval ![4, 7])
+  check "an honest run with challenges 4, then 5 ends at q(4, 5) = 12, not q(5, 4) = 3" fun _ =>
+    quadratic.val.eval ![4, 5] == 12 && quadratic.val.eval ![5, 4] == 3 &&
+      readVerdict 15 4 5 == some (12, 12) && (runChain 15 4 5).2 == [4, 5]
   check "an honest run rejects the false claim 14 after drawing both challenges" fun _ =>
     readVerdict 14 4 4 == none && (runChain 14 4 4).2 == [4, 4]
   check "the decision accepts the honest transcript" fun _ =>

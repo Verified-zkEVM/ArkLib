@@ -10,13 +10,12 @@ import SumcheckRuntime
 
 `scripts/SumcheckRuntime.lean` (`lake exe sumcheck-runtime`) runs the two-round relative
 Sum-check over `ZMod 17` on the quadratic `q = x² + 3xy + 2y² + 5` and the domain `{0, 1, 2}`.
-This module proves facts about the same fixtures, so that the compiled checks rest on the security
-theorems of the chain.
+This module proves facts about the same fixtures. The theorems here verify the initial claims and
+state the chain's soundness at this instance; the compiled checks verify the concrete runs.
 
 ## Main results
 
-* `SumcheckRuntimeTest.initial_mem`: the claim `15` that the honest run starts from is true, so
-  `Sumcheck.Relative.Summand.chain_completeness` covers the honest run.
+* `SumcheckRuntimeTest.initial_mem`: the claim `15` that the honest run starts from is true.
 * `SumcheckRuntimeTest.false_not_mem`: the claim `14` that the rejecting run starts from is false.
 * `SumcheckRuntimeTest.soundness`: from a false claim, every prover makes the chain verifier
   output a true final claim with probability at most `2 · 2 / 17`.

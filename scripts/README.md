@@ -43,7 +43,8 @@ This directory contains various utility scripts for the ArkLib project.
   Sumcheck chain (`Sumcheck.Relative`) over `ZMod 17`, with CompPoly round messages and inputs. The
   honest provers run against the chain verifier with challenge handlers that answer fixed values
   and log them. It emits nine checks: Horner evaluation, the grid sum and final value of a
-  quadratic input, the honest first message, an accepting honest run, a run with other challenges,
+  quadratic input, the honest first message, an accepting honest run, a run with the distinct
+  challenges 4 and 5 that must end at q(4, 5) = 12,
   the rejection of a false initial claim, the verifier's decision on the honest transcript, and
   the rejection of a cheating first message and of a changed second message.
 - **`HachiRuntime.lean`** (`lake exe hachi-runtime`) - Compiled small-parameter checks that the

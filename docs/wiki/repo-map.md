@@ -85,14 +85,16 @@ home_page/            site assets and assembled website root
   round-by-round soundness and soundness `k * deg / |R|` for every summand; see
   [D13](../design/interaction-rebuild/D13-choreo.md) and
   [D14](../design/interaction-rebuild/D14-sumcheck-summands.md). The rest of the folder serves the
-  legacy layer and the computable carriers: `Spec/` is the legacy Sumcheck specification,
+  legacy layer and the computable carriers: `Spec/` is the legacy Sumcheck specification and its
+  round-polynomial lemmas (`Spec/RoundPolynomial`),
   `Structured*` the witness-mode Sumcheck that Binary Basefold and ring switching use, `Domain`
   the evaluation domains, and `Impl/` the CompPoly round messages (`Representation`) and honest
   round polynomials (`IndexedProjection`, `Projection`, `OracleProver`). A PR of 2026-12-10 removed the earlier
   interaction-layer Sumcheck core (`indexedVerifier` and its modules);
   [the Sumcheck design page](../design/interaction-layer/sumcheck.md) records what it contained.
   Tests live in `ArkLibTest/ProofSystem/Sumcheck/`: `Relative.lean`, `Runtime.lean` (the claims
-  that `scripts/SumcheckRuntime.lean` runs), `PolynomialOwners.lean` and
+  that `scripts/SumcheckRuntime.lean` runs), `LegacyVerifier.lean` (regressions of the legacy
+  single-round verifier), `Spec/RoundPolynomial.lean`, `PolynomialOwners.lean` and
   `CompositionCertificates.lean`.
 - `ArkLib/OracleReduction/` remains the conceptual center of the legacy reduction and security
   layer while protocol clients migrate. Core transcript operations live in `ProtocolSpec/Basic.lean`.

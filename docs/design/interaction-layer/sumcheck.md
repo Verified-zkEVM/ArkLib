@@ -3,9 +3,9 @@
 ## Current status
 
 A PR of 2026-12-10 removed the interaction-layer Sum-check that the rest of this page describes:
-39 modules under `ArkLib/ProofSystem/Sumcheck/` (among them `Indexed`, `Interval*`, `Computable*`,
-`Execution`, `Legacy*`, `Soundness` and `RoundByRound`) and the 20 test files under
-`ArkLibTest/ProofSystem/Sumcheck/` that imported them. The relative Sum-check in
+38 modules under `ArkLib/ProofSystem/Sumcheck/` (among them `Indexed`, `Interval*`, `Computable*`,
+`Execution`, `Legacy*`, `Soundness` and `RoundByRound`) and the 18 test files under
+`ArkLibTest/ProofSystem/Sumcheck/` that tested them. The relative Sum-check in
 [`ArkLib/ProofSystem/Sumcheck/Relative/`](../../../ArkLib/ProofSystem/Sumcheck/Relative) replaces
 them. Design record [D14](../interaction-rebuild/D14-sumcheck-summands.md) describes it:
 `Sumcheck.Relative.Summand.round` is one round over a summand presented by public statements and
@@ -13,11 +13,14 @@ oracles, `Sumcheck.Relative.Summand.chain` runs `k` rounds, and `chain_completen
 `chain_rbrSoundness` and `chain_soundness` give its security.
 
 These modules under `ArkLib/ProofSystem/Sumcheck/` stay, because the legacy Binius, ring-switching
-and Spartan developments or the relative Sum-check import them: `Domain`, `Impl/IndexedProjection`,
-`Impl/OracleProver`, `Impl/Projection`, `Impl/Representation`, `Spec/General`,
-`Spec/PolynomialInterface`, `Spec/SingleRound`, `Structured`, `Structured/RoundLemmas` and
-`Structured/SingleRound`. The tests `CompositionCertificates`, `PolynomialOwners` and `Relative`
-stay, and `Runtime` is new.
+and Spartan developments or the relative Sum-check import them, or because they prove facts about
+the legacy specification: `Domain`, `Impl/IndexedProjection`, `Impl/OracleProver`,
+`Impl/Projection`, `Impl/Representation`, `Spec/General`, `Spec/PolynomialInterface`,
+`Spec/RoundPolynomial`, `Spec/SingleRound`, `Structured`, `Structured/RoundLemmas` and
+`Structured/SingleRound`. The tests `CompositionCertificates`, `LegacyVerifier`,
+`PolynomialOwners`, `Relative` and `Spec/RoundPolynomial` stay, and `Runtime` is new.
+`LegacyVerifier` now builds the legacy two-message transcript locally, since its former source
+`LegacyEquivalence` is removed.
 
 Two clients of the removed modules moved to the relative Sum-check:
 
@@ -25,7 +28,8 @@ Two clients of the removed modules moved to the relative Sum-check:
   two-round relative chain over `ZMod 17` against its verifier, with challenge handlers that answer
   fixed values and log them. It checks Horner evaluation, the grid sum and final value of the
   quadratic `x² + 3xy + 2y² + 5` over `{0, 1, 2}`, the honest first message, an accepting honest
-  run, a rejected false claim, and the rejection of a cheating first message and of a changed
+  run, a run with the distinct challenges `4` and `5` that ends at `q(4, 5) = 12` and logs
+  `[4, 5]`, a rejected false claim, and the rejection of a cheating first message and of a changed
   second message. `ArkLibTest/ProofSystem/Sumcheck/Runtime.lean` proves that the runtime's initial
   claim is true and its false claim is false, and states the chain's soundness at that instance.
 - `ArkLibTest/Interactive/Security/RoundByRoundTree.lean` proves the round-by-round soundness of

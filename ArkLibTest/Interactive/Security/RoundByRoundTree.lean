@@ -24,13 +24,19 @@ verifier, and check the axioms of the results.
 2. A plain one-round polynomial-claim verifier (`PlainPoly`, `plainRoles`). The test proves its
    round-by-round soundness through `RBRSoundnessTree.verifier_rbrSoundness` and runs the verifier
    over `ZMod 5`.
-3. A check that the tree API and the test theorems use only the standard axioms.
+3. A one-round oracle protocol whose prover sends an oracle `g : C → Bool` that the verifier
+   queries at a challenge point. The test proves its round-by-round soundness with the oracle
+   message constructor `RBRSoundnessTree.oracleKeep`, and checks that the verifier accepts the
+   honest answer and rejects the other one.
+4. A check that the tree API and the test theorems use only the standard axioms.
 
 ## Main definitions
 
 * `Security.RoundByRoundTreeTests.chainTree`: the tree of the relative Sum-check chain from a
   claim, gated by a proposition that records the checks passed so far.
 * `Security.RoundByRoundTreeTests.plainSumcheckVerifier`: the plain one-round verifier.
+* `Security.RoundByRoundTreeTests.oracleMessageChoreo`: the one-round protocol with an oracle
+  message.
 
 ## Main results
 
@@ -41,6 +47,8 @@ verifier, and check the axioms of the results.
   soundness of the chain through `RBRSoundnessTree`.
 * `Security.RoundByRoundTreeTests.plainSumcheckVerifier_rbrSoundness`: round-by-round soundness of
   the plain verifier.
+* `Security.RoundByRoundTreeTests.oracleMessage_rbrSoundness`: round-by-round soundness of the
+  protocol with an oracle message, with error `(|C| - 1) / |C|`.
 
 ## Implementation notes
 
@@ -296,6 +304,97 @@ example : (((1 : ℝ≥0) / 5 : ℝ≥0) : ℝ≥0∞) < 1 := by norm_num
 
 end PlainRBR
 
+/-! ### An oracle message that the verifier queries -/
+
+section OracleMessage
+
+open Interactive.Choreo
+
+variable (C : Type)
+
+/-- The slot of the oracle message `g : C → Bool`, queried pointwise. -/
+abbrev boolSlot : OracleSlot := ⟨C → Bool, OracleInterface.instFunction⟩
+
+/-- The protocol of `oracleMessageChoreo`: the prover sends an oracle `g : C → Bool`, then the
+verifier draws a point `z : C`. -/
+abbrev oracleMessageProto : OracleProtocol :=
+  OracleProtocol.oracle (C → Bool) OracleInterface.instFunction
+    (OracleProtocol.challenge C OracleProtocol.done)
+
+/-- A one-round oracle protocol for the claim that the public function `f : C → Bool` is `true`
+everywhere. The honest prover sends `g = f` as an oracle. The verifier draws `z`, queries `g` at
+`z`, checks that the answer equals `f z` and that it is `true`, outputs `z` and forwards `g`. -/
+def oracleMessageChoreo (f : C → Bool) :
+    Choreo .oracle (.base OracleBundle.empty) (boolSlot C).bundle Unit Unit C
+      (oracleMessageProto C) :=
+  .sendOracle (C → Bool) OracleInterface.instFunction (fun () _ => pure (f, ())) fun hG =>
+  .challenge C fun z =>
+  .finish hG do
+    let gz : Bool ← VerifierComp.query hG z
+    VerifierComp.check "agrees" (decide (gz = f z))
+    VerifierComp.check "true" gz
+    pure z
+
+/-- The verifier's checks and output on the transcript `⟨g, z⟩`: it compares the answer `g z`
+with `f z` and with `true`. -/
+theorem eval_oracleMessageChoreo (f g : C → Bool) (z : C) (d : OracleBundle.empty.Data) :
+    (oracleMessageChoreo C f).eval d ⟨g, ⟨z, ⟨⟩⟩⟩ =
+      ([⟨"agrees", decide (g z = f z)⟩, ⟨"true", g z⟩], z, g) :=
+  rfl
+
+/-- The input language of `oracleMessageChoreo`: `f` is `true` everywhere. -/
+def oracleMessageLang : Set ((C → Bool) × OracleBundle.empty.Data) :=
+  {x | ∀ c, x.1 c = true}
+
+/-- The uniform draw at the challenge node of `oracleMessageProto`. The root node is the oracle
+message, which is not a challenge. -/
+def oracleMessageDraw [SampleableType C] :
+    QueryImpl (challengeSpec oracleRoles (oracleMessageProto C)) ProbComp :=
+  ⟨fun
+    | ⟨.inl ⟨⟩, h⟩ => nomatch h
+    | ⟨.inr ⟨⟨⟩, .inl ⟨⟩⟩, _⟩ => (SampleableType.selectElem : ProbComp C)
+    | ⟨.inr ⟨⟨⟩, .inr ⟨_, n⟩⟩, _⟩ => n.elim⟩
+
+/-- **Round-by-round soundness with an oracle message**, with error `(|C| - 1) / |C|`, through
+`RBRSoundnessTree.oracleVerifier_rbrSoundness`. If `f c₀ = false`, the tree keeps the false state
+across the oracle message `g` (`oracleKeep`), and the challenge makes the state `f z = true` true
+only when `z ≠ c₀`. A transcript is then accepted only if the answer `g z` to the verifier's query
+equals both `f z` and `true`, so a false final state rejects whichever answer `g z` gives. -/
+theorem oracleMessage_rbrSoundness [Fintype C] [SampleableType C] :
+    (Choreo.oracleVerifier (oracleMessageChoreo C)).rbrSoundness (oracleMessageLang C) Set.univ
+      (oracleMessageDraw C)
+      (fun _ => ((Fintype.card C - 1 : ℕ) : ℝ≥0∞) / Fintype.card C) := by
+  refine RBRSoundnessTree.oracleVerifier_rbrSoundness _ _ _ _ _ ?_
+  classical
+  rintro ⟨f, d⟩ hf
+  refine .oracleKeep fun g => .oracleChallenge (fun z => f z = true) (fun _ => ?_)
+    fun z => .done fun hz hacc => ?_
+  · obtain ⟨c₀, hc₀⟩ : ∃ c₀, f c₀ ≠ true := by
+      simpa [oracleMessageLang] using hf
+    refine le_of_le_of_eq (prEvent_mono_of_support _ _ (· ≠ c₀) fun z _ hz hzc => ?_) ?_
+    · exact hc₀ (hzc ▸ hz)
+    · change Pr{let x ← $ᵗ C}[x ≠ c₀] = _
+      rw [SampleableType.prEvent_uniformSample, Finset.filter_ne' Finset.univ c₀,
+        Finset.card_erase_of_mem (Finset.mem_univ c₀), Finset.card_univ]
+      rfl
+  · obtain ⟨hchecks, -⟩ := (Choreo.oracleVerifier_validAcceptance_iff _ _ _ _ _).mp hacc
+    rw [eval_oracleMessageChoreo] at hchecks
+    have hagree := of_decide_eq_true (hchecks _ (List.mem_cons_self ..))
+    have htrue : g z = true := hchecks _ (List.mem_cons_of_mem _ (List.mem_singleton_self _))
+    exact hz (hagree.symm.trans htrue)
+
+/-- The verifier distinguishes the two answers of the oracle query: with `f` true everywhere,
+the honest message `g = f` passes both checks at every point, while the message that is `false`
+everywhere fails the check against `f`. -/
+example (z : Bool) (d : OracleBundle.empty.Data) :
+    ((oracleMessageChoreo Bool fun _ => true).eval d ⟨fun _ => true, ⟨z, ⟨⟩⟩⟩).1.all
+        (·.holds) = true ∧
+      ((oracleMessageChoreo Bool fun _ => true).eval d ⟨fun _ => false, ⟨z, ⟨⟩⟩⟩).1.all
+        (·.holds) = false :=
+  ⟨rfl, rfl⟩
+
+end OracleMessage
+
 end Security.RoundByRoundTreeTests
 
 /-! ### Axiom checks -/
@@ -309,7 +408,8 @@ run_cmd do
       ``Interactive.RBRSoundnessTree.oracleVerifier_rbrSoundness,
       ``Security.RoundByRoundTreeTests.chain_rbrSoundness_via_RBRSoundnessTree,
       ``Security.RoundByRoundTreeTests.plainSumcheckVerifier_rbrSoundness,
-      ``Security.RoundByRoundTreeTests.plainSumcheckVerifier_rbrSoundness_zmod5] do
+      ``Security.RoundByRoundTreeTests.plainSumcheckVerifier_rbrSoundness_zmod5,
+      ``Security.RoundByRoundTreeTests.oracleMessage_rbrSoundness] do
     for ax in ← Lean.collectAxioms decl do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "unexpected axiom {ax} in {decl}"

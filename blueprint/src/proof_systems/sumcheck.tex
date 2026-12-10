@@ -276,9 +276,12 @@ outputs a claim with no variables left about virtual oracles over the input orac
     \lean{Sumcheck.Relative.Summand.chain_completeness,
       Sumcheck.Relative.Summand.chain_soundness}
     \leanok
-    Over any nontrivial commutative semiring with decidable equality, for every summand and every
-    challenge implementation that keeps no state, the honest provers take a true claim to a true
-    final claim with probability $1$. Over a finite integral domain $R$, from a false claim with $k$
+    Let $R$ be a nontrivial commutative semiring with decidable equality and a uniform sampler
+    (\texttt{SampleableType R}), which makes $R$ finite. For every summand and every challenge
+    implementation that keeps no state, the honest provers take a true claim to a true final
+    claim with probability $1$. The theorem needs the sampler because each stage of the chain
+    stores the uniform draw, even when the completeness experiment answers challenges with
+    another implementation. Over a finite integral domain $R$, from a false claim with $k$
     variables left about a summand of individual degree at most $d$, and with uniform challenges,
     every prover makes the verifier output a true final claim with probability at most
     $k \cdot d / |R|$.
