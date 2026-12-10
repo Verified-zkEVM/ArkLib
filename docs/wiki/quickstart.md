@@ -333,7 +333,7 @@ it gives the expected answer — are checked by compiled executables under `scri
 | --- | --- | --- |
 | `toyproblem-runtime` | `scripts/ToyProblemRuntime.lean` | the toy-problem launch cone |
 | `hachi-runtime` | `scripts/HachiRuntime.lean` | the nonrecursive Hachi honest-prover path |
-| `sumcheck-runtime` | `scripts/SumcheckRuntime.lean` | Eight checks of CompPoly messages and honest multivariate execution. They cover private effects in order, a failed check that rejects after both challenge draws, the retained original oracle, zero remaining rounds with a separate prover check, and one interval round after a challenge prefix. The degree bound of the quadratic input is a compile-time proof. |
+| `sumcheck-runtime` | `scripts/SumcheckRuntime.lean` | Nine checks of the relative Sumcheck chain over `ZMod 17` with CompPoly messages and inputs: Horner evaluation, the grid sum and final value of a quadratic input, the honest first message, an accepting honest run and its final claim, a run with the distinct challenges 4 and 5 that must end at q(4, 5) = 12, the rejection of a false initial claim, the verifier's decision on the honest transcript, and the rejection of a cheating first message and of a changed second message. |
 | `fri-extractor-runtime` | `scripts/FriExtractorRuntime.lean` | measured FRI extraction, input guards, raw interpolation corner cases, and exact small instruction counts |
 
 **Put them here, not under `ArkLib/`.** A file under `ArkLib/` is picked up by the generated

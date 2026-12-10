@@ -3,23 +3,50 @@ Copyright (c) 2026 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Quang Dao
 -/
-import ArkLib.ProofSystem.Sumcheck.Computable
+import ArkLib.ProofSystem.Sumcheck.Relative.Chain
 import Mathlib.Algebra.Field.ZMod
 
 /-!
-# Compiled computable Sumcheck checks
+# Compiled checks of the relative Sum-check
 
-The sent polynomials are CompPoly coefficient arrays and the input polynomial is a CompPoly
-multivariate polynomial. These checks run `Sumcheck.Computable.verifier` against ordinary
-provers and observe their effects, the challenge draws, rejection, and the output oracle data. The
-challenge handlers answer a fixed value; they are deterministic test fixtures, not randomness
-generators.
+This executable compiles and runs the two-round relative Sum-check
+`Sumcheck.Relative.Summand.chain` over plain Sum-check (`oracleSummand`) on a small instance over
+`ZMod 17`. The honest provers (`Sumcheck.Relative.Summand.provers`) run against the chain verifier,
+and deterministic challenge handlers answer every challenge with a fixed value and log it. The
+handlers are test fixtures, not randomness generators.
+
+The instance is the quadratic `q = x² + 3xy + 2y² + 5` on the domain `{0, 1, 2}`. Its sum over the
+grid is `117 = 15` in `ZMod 17`. The honest first message is `g = 3X² + 9X + 8`. With the challenges
+`4` and `4`, the first round outputs the claim `g(4) = 7`, and the chain outputs the final claim
+`q(4, 4) = 101 = 16`. With the distinct challenges `4` and `5`, the chain outputs
+`q(4, 5) = 131 = 12`, while the swapped point gives `q(5, 4) = 122 = 3`, so a run that reused the
+first challenge or swapped the coordinates would fail the check.
+
+## Main definitions
+
+* `SumcheckRuntime.runChain`: run the honest provers of the chain against its verifier from a
+  target, with both challenges answered by fixed values, and log the challenges.
+* `SumcheckRuntime.readRun`: run the chain once and read the verdict and the challenge log of that
+  run.
+* `SumcheckRuntime.runChecks`: the compiled checks.
+
+## Implementation notes
+
+The checks compute the expected values (the grid sum, the honest message at a point, the final
+value) directly from `quadratic` with `CPoly.CMvPolynomial.eval`, independently of the protocol.
+The degree bound of `quadratic` is a compile-time proof (`decide +kernel`). The cheating checks
+run the chain verifier's decision (`OracleVerifier.decisionOn`) on a transcript with a cheating
+message, because the honest provers read the same oracle data as the verifier and so never cheat.
+`ArkLibTest/ProofSystem/Sumcheck/Runtime.lean` proves that the initial claim is true; the compiled
+checks here verify the concrete runs. No theorem relates these logged runs to the completeness
+experiment of `chain_completeness`, which uses stateless `ProbComp` challenge handlers.
 -/
 
 namespace SumcheckRuntime
 
-open OracleComp OracleSpec PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens
-open Sumcheck.Computable
+open CPoly Interactive Interaction OracleComp OracleSpec Sumcheck.Relative
+  Sumcheck.Relative.Summand
+open Sumcheck.Impl.Representation (Message evaluate)
 
 /-- The test field `ZMod 17`. -/
 abbrev F := ZMod 17
@@ -27,8 +54,9 @@ abbrev F := ZMod 17
 /-- `17` is prime, so `F` is a field. -/
 instance : Fact (Nat.Prime 17) := ⟨by decide⟩
 
-/-- Construct a two-coefficient array, trimming a zero leading coefficient. -/
-def affine (a b : F) : Sumcheck.Impl.Representation.Message F 1 :=
+/-- Construct the message `a X + b` of degree at most `1` from a two-coefficient array, which
+`CompPoly.CPolynomial.ofArray` trims when `a = 0`. -/
+def affine (a b : F) : Message F 1 :=
   ⟨CompPoly.CPolynomial.ofArray #[b, a], by
     have hsize := CompPoly.CPolynomial.Raw.Trim.size_le_size (#[b, a] : Array F)
     change (CompPoly.CPolynomial.ofArray #[b, a]).val.size ≤ 2 at hsize
@@ -39,220 +67,104 @@ def affine (a b : F) : Sumcheck.Impl.Representation.Message F 1 :=
         simp only [CompPoly.CPolynomial.degree, h]
         exact_mod_cast (show size ≤ 1 by omega)⟩
 
-/-- The prover's private event oracle: four indexed samples. -/
-abbrev events : OracleSpec (Fin 4) := Fin 4 →ₒ F
+/-- The evaluation domain `{0, 1, 2}`. -/
+def D : Fin 3 → F := ![0, 1, 2]
 
-/-- Query the `i`-th prover event. -/
-def event (i : Fin 4) : OracleComp events F := liftM (events.query i)
+/-- Plain Sum-check over `F` with degree bound `2`: the oracle holds the summand. -/
+abbrev S : Summand F 2 := oracleSummand F 2
 
-/-- A logged effect: a prover event `.inl i`, or the `j`-th challenge draw `.inr j`. -/
-abbrev Entry := Fin 4 ⊕ ℕ
+/-- The quadratic `x² + 3xy + 2y² + 5`, with degree at most `2` in each variable. -/
+def quadratic : Input F 2 2 :=
+  ⟨CMvPolynomial.X 0 ^ 2 + CMvPolynomial.C 3 * CMvPolynomial.X 0 * CMvPolynomial.X 1 +
+    CMvPolynomial.C 2 * CMvPolynomial.X 1 ^ 2 + CMvPolynomial.C 5, by decide +kernel⟩
 
-/-- Answer every challenge with `x` through the library challenge implementation
-`Sumcheck.Interpreted.draw`, logging the draw with its position among the draws. -/
-def draw {deg : ℕ} (x : F) (k : ℕ) :
-    QueryImpl (challengeSpec oracleRoles (protocol F deg k)) (StateM (List Entry)) :=
-  Sumcheck.Interpreted.draw (do
-    modify fun log => log ++ [.inr (log.countP Sum.isRight)]
-    return x) k
+/-- The challenge handler of one round. It answers `r` and appends `r` to the log. -/
+def roundChallenge (r : F) (c : ChallengeNode oracleRoles (roundProtocol F 2)) :
+    StateM (List F) (challengeSpec oracleRoles (roundProtocol F 2) c) :=
+  match c with
+  | ⟨.inl ⟨⟩, h⟩ => nomatch h
+  | ⟨.inr ⟨_, .inl ⟨⟩⟩, _⟩ => do
+      modify (· ++ [r])
+      pure r
+  | ⟨.inr ⟨_, .inr ⟨⟨⟩, n⟩⟩, _⟩ => n.elim
 
-/-- Answer the prover's events from a fixed table, logging each event. -/
-def record : QueryImpl events (StateM (List Entry)) where
-  toFun i := do
-    modify fun log => log ++ [.inl i]
-    return ![7, 3, 5, 11] i
+/-- The challenge handler of the two-round chain. It answers `r₀` and then `r₁`, and logs both. -/
+def chainChallenges (r₀ r₁ : F) :
+    QueryImpl (challengeSpec oracleRoles (S.chain D 2).chain.protocol) (StateM (List F)) where
+  toFun := combineDraw oracleRoles (roundProtocol F 2) _ (roundChallenge r₀) fun _ =>
+    combineDraw oracleRoles (roundProtocol F 2) _ (roundChallenge r₁) fun _ c => nomatch c.val
 
-/-- The second round sends a message built from both private samples and the first challenge;
-its sample is drawn after that challenge, and a last event runs after the second challenge. -/
-def lastProver (a r : F) : OracleProverStrategy events (protocol F 1 1) (fun _ => Unit) :=
-  (do
-    let b ← event 2
-    return ⟨affine (b + a) (a * r + 1), pure fun _ => (do
-      let _ ← event 3
-      return () : OracleComp events Unit)⟩ :
-    OracleComp events ((_ : Sumcheck.Impl.Representation.Message F 1) ×
-      OracleComp events ((_ : F) → OracleComp events Unit)))
+/-- The private coin handler of the provers. The honest provers draw no private coins, so it is
+never called. -/
+def coins : QueryImpl unifSpec (StateM (List F)) where
+  toFun n := pure ⟨0, Nat.zero_lt_succ n⟩
 
-/-- Private memory is captured in the continuation, with effects on both sides of a challenge. -/
-def adaptive : OracleProverStrategy events (protocol F 1 2) (fun _ => Unit) :=
-  (do
-    let a ← event 0
-    return ⟨affine a 1, pure fun r => lastProver a r⟩ :
-    OracleComp events ((_ : Sumcheck.Impl.Representation.Message F 1) ×
-      OracleComp events ((_ : F) → OracleProverStrategy events (protocol F 1 1) (fun _ => Unit))))
+/-- Run the honest provers of the two-round chain against its verifier on the claim `t` about
+`quadratic`, with challenges `r₀` and `r₁`. The result is the transcript, the prover's output and
+the verifier's verdict, together with the log of the challenges in the order they were drawn. -/
+def runChain (t r₀ r₁ : F) :=
+  (simulateQ (coins + chainChallenges r₀ r₁)
+    (((S.provers D 2).reduction (S.chain D 2).compatibility).runOutcome (t, ()) quadratic
+      ())).run []
 
-/-- The zero polynomial has every individual degree at most `1`. -/
-theorem zero_degree : ∀ j, (0 : CPoly.CMvPolynomial 2 F).degreeOf j ≤ 1 := by
-  intro j
-  rw [congrFun (CPoly.degreeOf_equiv (S := F) (p := 0)) j]
-  change (CPoly.polyRingEquiv (n := 2) (R := F) 0).degreeOf j ≤ 1
-  simp
+/-- Run the chain once, as `runChain` does, and read the verdict and the challenge log of that one
+run. The verdict is the target of the verifier's final claim and the value of its final oracle, or
+`none` if the verifier rejects. -/
+def readRun (t r₀ r₁ : F) : Option (F × F) × List F :=
+  let run := runChain t r₀ r₁
+  (run.1.2.2.map fun ((claim, ()), final) => (claim, final.val.eval Fin.elim0), run.2)
 
-/-- The output oracle data of the adaptive runs: the zero polynomial. -/
-def original : ∀ _ : Unit, Input F 1 2 := fun _ => ⟨0, zero_degree⟩
+/-- The honest message of the first round: the honest round polynomial of `quadratic`. -/
+def honestFirst : Message F 2 := roundMessage 2 D quadratic
 
-/-- The initial statement of the adaptive runs: target `1`, no challenges. -/
-def initial : Sumcheck.Spec.StatementRound F 2 0 := ⟨1, Fin.elim0⟩
+/-- The honest message of the second round after the challenge `r`. -/
+def honestSecond (r : F) : Message F 2 := roundMessage 2 D ((fixFirstVar r).f quadratic)
 
-/-- The domain `{0}`. -/
-def zeroDomain : Fin 1 ↪ F := ⟨fun _ => 0, fun a b _ => Subsingleton.elim a b⟩
+/-- The cheating first message `3X² + 10X + 7`, which is `g + (X - 1)` for the honest first message
+`g = 3X² + 9X + 8`. Since `(0 - 1) + (1 - 1) + (2 - 1) = 0`, it has the same sum `15` over
+`{0, 1, 2}` as `g` and passes the first check. At the challenge `4` it takes the value `10`, while
+`g(4) = 7`. -/
+def cheatFirst : Message F 2 :=
+  ⟨CompPoly.CPolynomial.ofArray #[7, 10, 3], by decide +kernel⟩
 
-/-- The empty domain: every first-round sum is `0`, so the first check fails. -/
-def emptyDomain : Fin 0 ↪ F := ⟨Fin.elim0, fun a => a.elim0⟩
-
-/-- Read the target, both accepted challenges and the output oracle at the accepted point. -/
-def readVerdict (v : Option (Sumcheck.Spec.StatementRound F 2 (Fin.last 2) × F)) :
-    Option (F × F × F × F) :=
-  v.map fun v => (v.1.target, v.1.challenges ⟨0, by decide⟩, v.1.challenges ⟨1, by decide⟩, v.2)
-
-/-- Run the adaptive prover with challenges `3` and observe the verdict and the effect log. -/
-def adaptiveObserve {d : ℕ} (D : Fin d ↪ F) : Option (F × F × F × F) × List Entry :=
-  (simulateQ (QueryImpl.add record (draw 3 2))
-    ((fun obs => readVerdict (observe obs)) <$>
-      (verifier F 1 2 D events).run initial original adaptive)).run []
+/-- The chain verifier's decision on the claim `t` about `quadratic` and the transcript with the
+messages `g₀`, `g₁` and the challenges `4`, `4`. -/
+def decision (t : F) (g₀ g₁ : Message F 2) : Option (F × F) :=
+  ((S.chain D 2).verifier.decisionOn ((t, ()), quadratic) ⟨g₀, (4 : F), g₁, (4 : F), ⟨⟩⟩).map
+    fun ((claim, ()), final) => (claim, final.val.eval Fin.elim0)
 
 /-- Run a named check, failing with an error if it returns `false`. -/
 def check (label : String) (ok : Unit → Bool) : IO Unit := do
-  unless ok () do throw (IO.userError s!"Sumcheck runtime check failed: {label}")
+  unless ok () do throw (IO.userError s!"Sum-check runtime check failed: {label}")
   IO.println s!"ok: {label}"
 
-/-- The Horner evaluation check and the adaptive two-round runs. -/
+/-- The compiled checks of the relative Sum-check on `quadratic`. -/
 def runChecks : IO Unit := do
-  check "Horner evaluation, including trimmed zero leading coefficient" fun _ =>
-    Sumcheck.Impl.Representation.evaluate F 1 (affine 7 1) 3 == 5 &&
-    Sumcheck.Impl.Representation.evaluate F 1 (affine 0 4) 9 == 4
-  check "two rounds preserve private memory and effect order" fun _ =>
-    adaptiveObserve zeroDomain ==
-      (some (7, 3, 3, 0), [.inl 0, .inr 0, .inl 2, .inr 1, .inl 3])
-  check "a failed first check still runs every round" fun _ =>
-    adaptiveObserve emptyDomain == (none, [.inl 0, .inr 0, .inl 2, .inr 1, .inl 3])
-
-/-- A directly constructed polynomial `x² + 3xy + 2y² + 5`. -/
-def quadratic : CPoly.CMvPolynomial 2 F :=
-  let x := CPoly.CMvPolynomial.X (0 : Fin 2)
-  let y := CPoly.CMvPolynomial.X (1 : Fin 2)
-  x ^ 2 + CPoly.CMvPolynomial.C 3 * x * y + CPoly.CMvPolynomial.C 2 * y ^ 2 +
-    CPoly.CMvPolynomial.C 5
-
-/-- The quadratic has every individual degree at most `2`. -/
-theorem quadratic_degree : ∀ j, quadratic.degreeOf j ≤ 2 := by
-  intro j
-  rw [congrFun (CPoly.degreeOf_equiv (S := F) (p := quadratic)) j]
-  change (CPoly.polyRingEquiv (n := 2) (R := F) quadratic).degreeOf j ≤ 2
-  simp only [quadratic, map_add, map_mul, map_pow, CPoly.coe_polyRingEquiv,
-    CPoly.CMvPolynomial.fromCMvPolynomial_X, CPoly.CMvPolynomial.fromCMvPolynomial_C]
-  have hx : (MvPolynomial.X (0 : Fin 2) : MvPolynomial (Fin 2) F).degreeOf j ≤ 1 := by
-    simp only [MvPolynomial.degreeOf_X]
-    split <;> omega
-  have hy : (MvPolynomial.X (1 : Fin 2) : MvPolynomial (Fin 2) F).degreeOf j ≤ 1 := by
-    simp only [MvPolynomial.degreeOf_X]
-    split <;> omega
-  refine (MvPolynomial.degreeOf_add_le j _ _).trans (max_le ?_ ?_)
-  · refine (MvPolynomial.degreeOf_add_le j _ _).trans (max_le ?_ ?_)
-    · refine (MvPolynomial.degreeOf_add_le j _ _).trans (max_le ?_ ?_)
-      · exact (MvPolynomial.degreeOf_pow_le j _ 2).trans (by omega)
-      · refine (MvPolynomial.degreeOf_mul_le j _ _).trans ?_
-        have hcx := (MvPolynomial.degreeOf_C_mul_le _ j (3 : F)).trans hx
-        omega
-    · exact (MvPolynomial.degreeOf_C_mul_le _ j (2 : F)).trans
-        ((MvPolynomial.degreeOf_pow_le j _ 2).trans (by omega))
-  · simp
-
-/-- The domain `{0, 1, 2}`. -/
-def three : Fin 3 ↪ F := ⟨fun i => (i.val : F), by decide⟩
-
-/-- The input data of the honest runs: the quadratic. -/
-def quadraticInput : Input F 2 2 := ⟨quadratic, quadratic_degree⟩
-
-/-- The initial statement of the honest runs: the sum `15` of the quadratic over the domain. -/
-def quadraticInitial : Sumcheck.Spec.StatementRound F 2 0 := ⟨15, Fin.elim0⟩
-
-/-- Run the computable honest prover with challenges `4`; the log records the challenge draws. -/
-def quadraticObserve : Option (F × F × F × F) × List Entry :=
-  (simulateQ (QueryImpl.add record (draw 4 2))
-    ((fun obs => readVerdict (observe obs)) <$>
-      (verifier F 2 2 three events).run quadraticInitial (fun _ => quadraticInput)
-        (honestProver three quadraticInitial fun _ => quadraticInput))).run []
-
-/-- The final statement of the honest runs with challenges `4`. -/
-def quadraticFinal : Sumcheck.Spec.StatementRound F 2 (Fin.last 2) := ⟨16, ![4, 4]⟩
-
-/-- The honest prover state after both rounds. -/
-def finalState : RoundState F 2 0 := ⟨Fin.last 2, rfl, quadraticFinal⟩
-
-/-- Run the computable honest prover for zero rounds from the final round state, against a
-sampler that logs every draw, and read the output statement and the output oracle at its point. -/
-def quadraticZeroProverObserve : (F × F × F × F) × List Entry :=
-  ((fun x => let out := x.2.1.1
-      (out.1.target, out.1.challenges ⟨0, by decide⟩, out.1.challenges ⟨1, by decide⟩,
-        (out.2 ()).val.eval out.1.challenges)) <$>
-    Interaction.TwoParty.Lens.run (protocol F 2 0)
-      (honestFrom (m := StateM (List Entry)) three quadraticInput 0 finalState)
-      (sampler oracleRoles (protocol F 2 0) (draw 4 0))).run []
-
-/-- Run the zero-round interval verifier at the final statement and read its optional verdict. -/
-def quadraticZeroObserve : Option (F × F × F × F) × List Entry :=
-  (simulateQ (QueryImpl.add record (draw 4 0))
-    ((fun obs => obs.2.2.map fun v =>
-      (v.1.target, v.1.challenges ⟨0, by decide⟩, v.1.challenges ⟨1, by decide⟩,
-        (v.2 ()).val.eval v.1.challenges)) <$>
-      (intervalVerifier (⇑three) events 2 0 (by decide)).run ⟨16, ![4, 4]⟩
-        (fun _ => quadraticInput)
-        (intervalHonestProver (⇑three) quadratic quadratic_degree 0
-          (Sumcheck.intervalInitial 2 0 (by decide) ⟨16, ![4, 4]⟩)))).run []
-
-/-- The repeated domain `[0, 0]` as an indexed domain: each point counts once per index. -/
-def zeroZero : Fin 2 → F := fun _ => 0
-
-/-- The constant-one polynomial in three variables has degree zero in every variable. -/
-theorem one_degree : ∀ j, (1 : CPoly.CMvPolynomial 3 F).degreeOf j ≤ 0 := by
-  intro j
-  rw [congrFun (CPoly.degreeOf_equiv (S := F) (p := (1 : CPoly.CMvPolynomial 3 F))) j,
-    CPoly.map_one]
-  simp
-
-/-- The input of the interval runs: the constant-one polynomial in three variables. -/
-def oneInput : Input F 0 3 := ⟨1, one_degree⟩
-
-/-- The statement after the prefix `[7]` with incoming target `target`. -/
-def afterPrefix (target : F) : Sumcheck.RoundStatement F 3 ⟨1, by decide⟩ :=
-  ⟨target, ![7]⟩
-
-/-- Run `Computable.intervalVerifier` for one round from start `1` on the constant-one input over
-`[0, 0]`, against the computable honest interval prover, and answer the draw with `3`. Read the
-endpoint target, both prefix entries and the retained input at the prefix extended by `0`. -/
-def intervalObserve (target : F) : Option (F × F × F × F) × List Entry :=
-  (simulateQ (QueryImpl.add record (draw 3 1))
-    ((fun obs => obs.2.2.map fun v =>
-      (v.1.target, v.1.challenges ⟨0, by decide⟩, v.1.challenges ⟨1, by decide⟩,
-        (v.2 ()).val.eval (Fin.snoc v.1.challenges 0))) <$>
-      (intervalVerifier zeroZero events 1 1 (by decide)).run (afterPrefix target)
-        (fun _ => oneInput)
-        (intervalHonestProver zeroZero 1 one_degree 1
-          (Sumcheck.intervalInitial 1 1 (by decide) (afterPrefix target))))).run []
-
-/-- The total sum `117`, first-round value `109`, and final value `101`, reduced modulo `17`,
-are calculated independently of the projection implementation. -/
-def quadraticChecks : IO Unit := do
-  check "direct multivariate quadratic and cross term" fun _ =>
-    (([0, 1, 2] : List F).map fun x =>
-      (([0, 1, 2] : List F).map fun y => quadratic.eval ![x, y]).sum).sum == 15 &&
-    quadratic.eval ![4, 4] == 16 &&
-    (Sumcheck.Impl.Computable.projectedMessage three (0 : Fin 2) Fin.elim0 quadratic
-      quadratic_degree).val.evalHorner 4 == 7
-  check "honest computable two rounds and retained computational input" fun _ =>
-    quadraticObserve == (some (16, 4, 4, 16), [.inr 0, .inr 1])
-  check "zero rounds from the final state retain the computational input without sampling"
-    fun _ => quadraticZeroObserve == (some (16, 4, 4, 16), [])
-  check "zero-round prover output retains the computational input"
-    fun _ => quadraticZeroProverObserve == ((16, 4, 4, 16), [])
-  check "one interval round after prefix [7] accepts target 4 and rejects target 3 after one draw"
-    fun _ => intervalObserve 4 == (some (2, 7, 3, 1), [.inr 0]) &&
-      intervalObserve 3 == (none, [.inr 0])
+  check "Horner evaluation, including a trimmed zero leading coefficient" fun _ =>
+    evaluate F 1 (affine 7 1) 3 == 5 && evaluate F 1 (affine 0 4) 9 == 4
+  check "direct evaluation: grid sum 15 and final value q(4, 4) = 16" fun _ =>
+    (∑ x : Fin 2 → Fin 3, quadratic.val.eval (D ∘ x)) == 15 &&
+      quadratic.val.eval ![4, 4] == 16
+  check "the honest first message is 3X² + 9X + 8" fun _ =>
+    evaluate F 2 honestFirst 0 == 8 && evaluate F 2 honestFirst 1 == 3 &&
+      evaluate F 2 honestFirst 2 == 4 && evaluate F 2 honestFirst 4 == 7
+  check "an honest run accepts with final claim q(4, 4) = 16 after drawing 4, then 4" fun _ =>
+    readRun 15 4 4 == (some (16, 16), [4, 4])
+  check "an honest run with challenges 4, then 5 ends at q(4, 5) = 12, not q(5, 4) = 3" fun _ =>
+    quadratic.val.eval ![4, 5] == 12 && quadratic.val.eval ![5, 4] == 3 &&
+      readRun 15 4 5 == (some (12, 12), [4, 5])
+  check "an honest run rejects the false claim 14 after drawing both challenges" fun _ =>
+    readRun 14 4 4 == (none, [4, 4])
+  check "the decision accepts the honest transcript" fun _ =>
+    decision 15 honestFirst (honestSecond 4) == some (16, 16)
+  check "a cheating first message passes the first check and fails the second" fun _ =>
+    (∑ i, evaluate F 2 cheatFirst (D i)) == 15 &&
+      decision 15 cheatFirst (honestSecond 4) == none
+  check "a changed second message fails the second check" fun _ =>
+    decision 15 honestFirst (honestSecond 5) == none
 
 end SumcheckRuntime
 
-/-- Run every compiled Sumcheck check. -/
-def main : IO Unit := do
+/-- Run every compiled Sum-check check. -/
+def main : IO Unit :=
   SumcheckRuntime.runChecks
-  SumcheckRuntime.quadraticChecks

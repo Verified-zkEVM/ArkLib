@@ -44,9 +44,6 @@ def view (r : Bool) : ViewTranscript protocol := ⟨r, ⟨⟩, ⟨⟩⟩
 @[instance_reducible] def fnPair : OracleBundle :=
   OracleBundle.ofIndexed (fun _ : Bool => Bool → Bool) fun _ => OracleInterface.instFunction
 
-/-- No ambient oracles. -/
-abbrev noAmbient : OracleSpec.{0, 0} PEmpty := OracleSpec.emptySpec
-
 /-! ### The inner verifier -/
 
 /-- Export the path's oracle message. -/
@@ -59,13 +56,12 @@ def messageOut (path' : Path protocol) : OracleMap (pathBundle fn protocol path'
 
 /-- Query the input oracle at `true`, accept with the challenge on `true`, and export the
 oracle message. -/
-def innerVerifier : OracleVerifier noAmbient protocol Unit Bool fn fn where
+def innerVerifier : OracleVerifier protocol Unit Bool fn fn where
   verify _ v := by
     rcases v with ⟨r, ⟨⟩, ⟨⟩⟩
-    change OptionT (OracleComp (noAmbient + (pathBundle fn protocol path).spec)) Bool
+    change OptionT (OracleComp (pathBundle fn protocol path).spec) Bool
     exact OptionT.mk do
-      let a : Bool ← liftM ((noAmbient + (pathBundle fn protocol path).spec).query
-        (.inr (.inl ⟨⟨⟩, true⟩)))
+      let a : Bool ← liftM ((pathBundle fn protocol path).spec.query (.inl ⟨⟨⟩, true⟩))
       pure (if a then some r else none)
   outputMap _ v := messageOut v.path
 
@@ -99,7 +95,7 @@ def lens : OracleStatementLens protocol Bool Unit Bool Bool fnPair fn fn fn wher
   liftOracle b _ := liftOracle b
 
 /-- The lifted verifier. -/
-def outerVerifier : OracleVerifier noAmbient protocol Bool Bool fnPair fn :=
+def outerVerifier : OracleVerifier protocol Bool Bool fnPair fn :=
   innerVerifier.liftContext lens
 
 /-! ### A concrete run of the lifted verifier -/
@@ -115,13 +111,13 @@ def message : (oracleMessageBundle protocol path).Data := (id, ())
 /-- With tag `true`, the inner input oracle is `x ↦ not (!x) = x`, so `f true = true` and the
 lifted verifier accepts `xor true r`. -/
 example (r : Bool) :
-    outerVerifier.verifyWith true (view r) (outerData, message) = pure (some (!r)) := by
+    outerVerifier.verifyWith true (view r) (outerData, message) = some (!r) := by
   cases r <;> rfl
 
 /-- With tag `false`, the inner input oracle is `x ↦ id (!x)`, so `f true = false` and the lifted
 verifier rejects. -/
 example (r : Bool) :
-    outerVerifier.verifyWith false (view r) (outerData, message) = pure none := by
+    outerVerifier.verifyWith false (view r) (outerData, message) = none := by
   cases r <;> rfl
 
 /-- With tag `true`, the output oracle is `x ↦ F false x && g x = x`. -/
@@ -165,25 +161,24 @@ def outputRelation : Set (Output × Unit) := {x | x.1.2 ⟨⟩ true = true}
 
 /-- The inner verifier never accepts an input whose oracle answers `false` at `true`. -/
 theorem innerVerifier_soundness
-    (oracle : StatefulOracle unifSpec (noAmbient + challengeSpec oracleRoles protocol)) :
+    (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles protocol)) :
     innerVerifier.soundness oracle innerInput.language
       outputRelation.language 0 := by
-  rw [OracleVerifier.soundness_iff_soundnessUsing]
+  rw [OracleVerifier.soundness_iff]
   intro ProverOut stmt hlang prover
+  let : MeasurableSpace (Outcome oracleRoles protocol ProverOut Output) := ⊤
+  rw [← prEvent_eq_evalDist_of_discrete]
   refine le_of_eq (prEvent_eq_zero_of_forall_mem_support _ _ fun obs hobs => ?_)
   rintro ⟨t, ht, -⟩
-  let verifier := innerVerifier.liftWorld (ambient := unifSpec + noAmbient)
-  let run := verifier.run stmt.1 stmt.2 prover
-  have hstage := StatefulOracle.support_experiment_subset oracle
-    (simulateQ QueryImpl.reassocRight run) hobs
-  have hrun := support_simulateQ_subset QueryImpl.reassocRight run hstage
+  have hrun := StatefulOracle.support_experiment_subset oracle
+    (innerVerifier.run stmt.1 stmt.2 prover) hobs
   obtain ⟨v, -, msgs, hv, -⟩ :=
-    (verifier.compatible_of_mem_support_run _ _ prover hrun ht).of_liftWorld_coins
+    innerVerifier.compatible_of_mem_support_run _ _ prover hrun ht
   have hfalse : stmt.2 ⟨⟩ true = false := by
     simpa [innerInput, Set.mem_language_iff] using hlang
   rcases v with ⟨r, ⟨⟩, ⟨⟩⟩
   have hd : innerVerifier.verifyWith stmt.1 ⟨r, ⟨⟩, ⟨⟩⟩ (stmt.2, msgs) =
-      pure (if stmt.2 ⟨⟩ true then some r else none) := rfl
+      if stmt.2 ⟨⟩ true then some r else none := rfl
   rw [hd, hfalse] at hv
   simp at hv
 
@@ -202,7 +197,7 @@ theorem lens_isSound :
 
 /-- Soundness with error `0` of the lifted verifier, from the inner one. -/
 theorem outerVerifier_soundness
-    (oracle : StatefulOracle unifSpec (noAmbient + challengeSpec oracleRoles protocol)) :
+    (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles protocol)) :
     outerVerifier.soundness oracle outerInput.language
       outputRelation.language 0 :=
   OracleVerifier.liftContext_soundness lens innerVerifier oracle lens_isSound

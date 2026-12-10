@@ -949,13 +949,12 @@ theorem rbrSoundness_of_legacyWith (hacc : L.AcceptanceAgrees impl V acc) (langI
   obtain ⟨j, rfl, tr, h1, h2, hch⟩ := L.prefixFrom_step 0 n _ default pathPrefix hist
   obtain ⟨hd, hcr, hmap⟩ := hch hc
   have hbound := h stmt hlang ⟨j, hd⟩ tr
-  let : MeasurableSpace (Move L.l (L.pos j)) := ⊤
   change _ ≤ ((ε (L.challengeRound 0 n _ (spineChallenge L.l pathPrefix hc)) : ℝ≥0) : ℝ≥0∞)
   rw [hcr]
   refine le_of_eq_of_le ?_ hbound
   have hm := hmap (fun i => $ᵗ (pSpec.Challenge i))
   beta_reduce at hm
-  rw [← prEvent_eq_evalDist _ _ measurable_from_top, sampleAt_challengeImpl, ← hm]
+  rw [sampleAt_challengeImpl, ← hm]
   simp only [embedStateFunction, legacyPrefix]
   rw [h1]
   simp only [h2]
@@ -1009,10 +1008,9 @@ theorem legacy_rbrSoundness (hacc : L.AcceptanceAgrees impl V acc) (langIn : Set
     ((L.owner_iff j).mpr hi) hist
   simp only [hcr] at hb
   refine le_trans ?_ hb
-  let : MeasurableSpace (Move L.l (L.pos j)) := ⊤
   have hm := hmap (fun i => $ᵗ (pSpec.Challenge i))
   beta_reduce at hm
-  rw [← prEvent_eq_evalDist _ _ measurable_from_top, sampleAt_challengeImpl, ← hm]
+  rw [sampleAt_challengeImpl, ← hm]
   refine le_of_eq_of_le (prEvent_map _
     (fun x => L.move j (Eq.mp (congrArg (Move L.l) (spineNode_position pathPrefix)) x))
     (fun c => ¬ (L.legacyStateFunction (init := init) hacc F).toFun j.castSucc stmt tr' ∧
@@ -1158,13 +1156,12 @@ theorem rbrKnowledgeSoundness_of_legacyWith (hacc : L.AcceptanceAgrees impl V ac
   obtain ⟨j, rfl, tr, h1, h2, hch⟩ := L.prefixFrom_step 0 n _ default pathPrefix hist
   obtain ⟨hd, hcr, hmap⟩ := hch hc
   have hbound := h stmt ⟨j, hd⟩ tr
-  let : MeasurableSpace (Move L.l (L.pos j)) := ⊤
   change _ ≤ ((ε (L.challengeRound 0 n _ (spineChallenge L.l pathPrefix hc)) : ℝ≥0) : ℝ≥0∞)
   rw [hcr]
   refine le_trans ?_ hbound
   have hm := hmap (fun i => $ᵗ (pSpec.Challenge i))
   beta_reduce at hm
-  rw [← prEvent_eq_evalDist _ _ measurable_from_top, sampleAt_challengeImpl, ← hm]
+  rw [sampleAt_challengeImpl, ← hm]
   refine le_of_eq_of_le (prEvent_map _ _ _) (le_of_le_of_eq ?_ (prEvent_map _
     (fun x => L.move j (Eq.mp (congrArg (Move L.l) (spineNode_position pathPrefix)) x))
     (fun c => ∃ witMid, ¬ K.toFun j.castSucc stmt tr (E.extractMid j stmt (tr.concat c) witMid) ∧
@@ -1215,7 +1212,7 @@ theorem legacy_rbrKnowledgeSoundness [Nonempty WitIn] (hacc : L.AcceptanceAgrees
   refine Verifier.rbrSoundness_implies_rbrKnowledgeSoundness init impl
     (L.legacy_rbrSoundness hacc _ _ ε ⟨L.languageStateFunction hacc F,
       fun stmt _ a next pathPrefix hc hist =>
-        le_trans (measure_mono ?_) (hF stmt a next pathPrefix hc hist)⟩)
+        le_trans (prEvent_mono _ _ _ ?_) (hF stmt a next pathPrefix hc hist)⟩)
   rintro x ⟨hn, hw⟩
   obtain ⟨w, hw⟩ := hw
   exact ⟨w, fun h => hn ⟨_, h⟩, hw⟩

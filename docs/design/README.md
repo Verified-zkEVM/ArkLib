@@ -13,7 +13,7 @@ plan.
 The chapters below describe the current interaction layer, which is frozen and is being replaced
 by a rebuild on one protocol tree with a role assignment and passive verifiers. The
 [interaction-rebuild records](interaction-rebuild/README.md) state the rebuild's design decisions,
-D0–D12, each proposed and awaiting maintainer approval. Where a record and a chapter disagree, the
+D0–D13, each proposed and awaiting maintainer approval. Where a record and a chapter disagree, the
 chapter describes the frozen code and the record describes its replacement.
 
 A protocol is an interaction tree with prover and verifier strategies. The prover's continuation

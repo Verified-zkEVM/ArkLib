@@ -29,9 +29,6 @@ open PFunctor PFunctor.FreeM Interactive Interaction OracleComp
 
 namespace Interactive.DependentRoutingTests
 
-/-- No ambient oracle is ever queried. -/
-abbrev ambient : OracleSpec Empty := Empty →ₒ Nat
-
 /-- A natural number answers the unit query with itself. -/
 @[reducible]
 def natInterface : OracleInterface Nat where
@@ -95,7 +92,7 @@ def finalFamily : OracleBundle :=
   OracleBundle.ofIndexed (fun _ : Unit => (b : Bool) × branchData b) fun _ => taggedInterface
 
 /-- The prefix accepts with `()` and exports its input oracle unchanged. -/
-def exportInput : OracleVerifier ambient done Unit Unit inputFamily
+def exportInput : OracleVerifier done Unit Unit inputFamily
     inputFamily where
   verify _ _ := pure ()
   outputMap _ _ := OracleMap.fst _ _
@@ -105,8 +102,8 @@ abbrev suffixBundle (path : Path suffix) := pathBundle inputFamily suffix path
 
 /-- Query the exported input through its interface. -/
 def queryInput (path : Path suffix) :
-    OptionT (OracleComp (ambient + (suffixBundle path).spec)) Nat :=
-  liftM ((ambient + (suffixBundle path).spec).query (.inr (.inl ⟨(), ()⟩)))
+    OptionT (OracleComp (suffixBundle path).spec) Nat :=
+  liftM ((suffixBundle path).spec.query (.inl ⟨(), ()⟩))
 
 /-- Route the final unit query to the input, which answers the input value. After `true` the
 final oracle is the input tagged `true`; after `false` it is the pair of input copies tagged
@@ -125,7 +122,7 @@ def finalMap : (path : Path suffix) → OracleMap (suffixBundle path) finalFamil
 
 /-- The suffix checks the announced Boolean against one input query. It returns `⟨true, ()⟩`
 after a correct `true` and the queried value tagged `false` after a correct `false`. -/
-def announce : OracleVerifier ambient suffix Unit finalStmt inputFamily finalFamily where
+def announce : OracleVerifier suffix Unit finalStmt inputFamily finalFamily where
   verify _ v := by
     rcases v with ⟨_ | _, ⟨⟩⟩
     · exact do
@@ -145,13 +142,15 @@ def compatible :
 Boolean. -/
 def composite := exportInput.append (fun _ => announce) compatible
 
-/-- The prover announces whether its input is zero and keeps a branch-dependent private result.
--/
-def prover (input : Nat) : OracleProverStrategy ambient combined (fun _ => Nat) :=
+/-- The prover announces whether its input is zero and keeps a branch-dependent private result. It
+makes no query, so it is a prover for any oracle spec `spec`. -/
+def prover {ι : Type} {spec : OracleSpec ι} (input : Nat) :
+    OracleProverStrategy spec combined (fun _ => Nat) :=
   pure ⟨decide (input = 0), pure (if input = 0 then 13 else 29)⟩
 
-/-- A prover that announces a fixed Boolean, whatever the input. -/
-def announcer (b : Bool) : OracleProverStrategy ambient combined (fun _ => Nat) :=
+/-- A prover that announces a fixed Boolean, whatever the input. It makes no query. -/
+def announcer {ι : Type} {spec : OracleSpec ι} (b : Bool) :
+    OracleProverStrategy spec combined (fun _ => Nat) :=
   pure ⟨b, pure 0⟩
 
 /-- The value of a final statement: zero for the unit statement, the number otherwise. -/
@@ -167,9 +166,9 @@ def readClaim (path : Path suffix) (claim : finalStmt × finalFamily.Data) : Opt
     some (stmtValue claim.1, finalFamily.answer claim.2 ⟨(), ()⟩)
   else none
 
-/-- The composed run never queries an oracle: the ambient spec is empty and there are no
+/-- The composed run never queries an oracle: the provers run over the empty spec and there are no
 challenges. -/
-def noQueries : QueryImpl (ambient + challengeSpec oracleRoles combined) Id where
+def noQueries : QueryImpl ([]ₒ + challengeSpec oracleRoles combined) Id where
   toFun
   | .inl e => e.elim
   | .inr ⟨.inl _, h⟩ => nomatch h
@@ -178,7 +177,7 @@ def noQueries : QueryImpl (ambient + challengeSpec oracleRoles combined) Id wher
 /-- Run the composed verifier on one input value and report the public Boolean, the prover's
 private result, and the read-out of the accepted claim. -/
 def observed (input : Nat) : Bool × Nat × Option (Nat × Nat) :=
-  let obs := simulateQ noQueries (composite.run () (fun _ => input) (prover input))
+  let obs := simulateQ noQueries (composite.run () (fun _ => input) (prover (spec := []ₒ) input))
   ((Generic.Transcript.path obs.1).1, obs.2.1,
     obs.2.2.bind (readClaim (Generic.Transcript.path obs.1)))
 
@@ -191,11 +190,11 @@ example : observed 7 = (false, 29, some (7, 7)) := rfl
 
 /-- On the `false` branch the materialized final oracle is the pair of input copies, tagged
 `false`. -/
-example : (simulateQ noQueries (composite.run () (fun _ => 7) (prover 7))).2.2.map
+example : (simulateQ noQueries (composite.run () (fun _ => 7) (prover (spec := []ₒ) 7))).2.2.map
     (fun claim => claim.2 ()) = some ⟨false, ((7, 7) : Nat × Nat)⟩ := rfl
 
 /-- On the `true` branch the materialized final oracle is the input itself, tagged `true`. -/
-example : (simulateQ noQueries (composite.run () (fun _ => 0) (prover 0))).2.2.map
+example : (simulateQ noQueries (composite.run () (fun _ => 0) (prover (spec := []ₒ) 0))).2.2.map
     (fun claim => claim.2 ()) = some ⟨true, (0 : Nat)⟩ := rfl
 
 /-- A claim whose tags disagree with the path is not read. -/
@@ -203,12 +202,12 @@ example : readClaim ⟨true, ⟨⟩⟩ (⟨false, (7 : Nat)⟩, fun _ => ⟨fals
     none := rfl
 
 /-- A prover that announces `false` for the zero input is rejected. -/
-example : (simulateQ noQueries (composite.run () (fun _ => 0) (announcer false))).2.2.isNone =
-    true := rfl
+example : (simulateQ noQueries
+    (composite.run () (fun _ => 0) (announcer (spec := []ₒ) false))).2.2.isNone = true := rfl
 
 /-- A prover that announces `true` for a nonzero input is rejected. -/
-example : (simulateQ noQueries (composite.run () (fun _ => 7) (announcer true))).2.2.isNone =
-    true := rfl
+example : (simulateQ noQueries
+    (composite.run () (fun _ => 7) (announcer (spec := []ₒ) true))).2.2.isNone = true := rfl
 
 run_cmd do
   unless observed 0 == (true, 13, some (0, 0)) do throwError "the true branch routes wrongly"

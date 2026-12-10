@@ -24,12 +24,11 @@ from the same statement type and bundle.
 
 The structural restrictions on a stage are these: every bundle query happens in the final decision,
 and each challenge comes from a draw program indexed by the challenge node,
-`(c : ChallengeNode oracleRoles protocol) → OracleComp ambient _`. A draw program reads neither the
-input oracles nor the oracle messages. The types do not make the challenges public-coin. A draw
-runs in `OracleComp ambient`, the interface the prover also uses, so under a stateful
-interpretation of `ambient` a draw can return a value that the prover wrote. A client that needs
-public-coin challenges, for example uniformly random verifier messages, states that as a separate
-condition on the draws and on the interpretation of `ambient`.
+`(c : ChallengeNode oracleRoles protocol) → ProbComp _`. A draw program reads neither the input
+oracles, the oracle messages nor the prover's state: it is a probabilistic computation on its own.
+The types do not make the challenges uniform. A client that needs uniformly random verifier
+messages states that as a separate condition on the draws. The prover runs over its private coins
+`unifSpec`.
 
 The composed execution runs the interactions of all stages, then folds the decisions. Each
 stage's decision receives the statement that the previous decision accepted, and a rejection makes
@@ -56,11 +55,10 @@ constructors. The inductive type then does not refer to the verifier computed fr
 
 Every oracle bundle of a chain has its queries, responses and data in `Type`.
 
-The invariant lemmas `StageChain.verifyWith_accepts_of_deterministic`,
-`StageChain.verifyWith_accepts_of_onSupport` and `StageChain.verifyWith_accepts_of_almostSurely`
-derive a property of the composed decision from one hypothesis per stage boundary. They concern the
-fold of the decisions after all interactions. The almost-sure lemma reads probabilities from the
-`OracleSpec.AnswerMeasure` instance on `ambient`, which is a chosen measure on the ambient answers.
+The invariant lemma `StageChain.verifyWith_accepts_of_deterministic` derives a property of the
+composed decision from one hypothesis per stage boundary. It concerns the fold of the decisions
+after all interactions. A decision makes no query outside the input oracles and the oracle
+messages, so once those are answered it is a value.
 -/
 
 @[expose] public section
@@ -75,39 +73,41 @@ namespace OracleVerifier
 
 section Adapters
 
-variable {ι : Type} {ambient : OracleSpec ι} {protocol : OracleProtocol} {StmtIn : Type}
+variable {protocol : OracleProtocol} {StmtIn : Type}
   {StmtOut : Type} {inputOracles inputOracles' : OracleBundle}
   {outputOracles : OracleBundle}
   {outputOracles' : OracleBundle}
 
 /-- Read the inputs through an oracle map from other inputs. The decision routes its input queries
 through the map, and the output map reads the mapped input data. -/
-def comapInputs (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles)
+def comapInputs (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles)
     (r : OracleMap inputOracles' inputOracles) :
-    OracleVerifier ambient protocol StmtIn StmtOut inputOracles' outputOracles where
+    OracleVerifier protocol StmtIn StmtOut inputOracles' outputOracles where
   verify stmt v := OptionT.mk
-    (simulateQ ((r.par (OracleMap.id _)).withAmbient ambient) (V.verify stmt v).run)
+    (simulateQ (r.par (OracleMap.id _)).impl (V.verify stmt v).run)
   outputMap stmt v := (V.outputMap stmt v).comp (r.par (OracleMap.id _))
 
 /-- Export the outputs through an oracle map at every path. The decision is unchanged. -/
-def mapOutputs (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles)
+def mapOutputs (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles)
     (r : (path : Path protocol) → OracleMap outputOracles outputOracles') :
-    OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles' where
+    OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles' where
   verify := V.verify
   outputMap stmt v := (r v.path).comp (V.outputMap stmt v)
 
 /-- Reading the inputs through an oracle map decides as the original verifier on the mapped data.
 -/
-theorem comapInputs_verifyWith (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles
+theorem comapInputs_verifyWith (V : OracleVerifier protocol StmtIn StmtOut inputOracles
     outputOracles)
     (r : OracleMap inputOracles' inputOracles) (stmt : StmtIn)
     (v : ViewTranscript protocol) (data : (pathBundle inputOracles' protocol v.path).Data) :
-    (V.comapInputs r).verifyWith stmt v data = V.verifyWith stmt v (r.f data.1, data.2) :=
-  OracleMap.simulate_withAmbient (r.par (OracleMap.id _)) data _
+    (V.comapInputs r).verifyWith stmt v data = V.verifyWith stmt v (r.f data.1, data.2) := by
+  unfold verifyWith comapInputs
+  rw [OptionT.run_mk]
+  exact OracleMap.simulate_eq (r.par (OracleMap.id _)) data _
 
 /-- Reading the inputs through an oracle map exports the original output data of the mapped data.
 -/
-theorem comapInputs_outputData (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles
+theorem comapInputs_outputData (V : OracleVerifier protocol StmtIn StmtOut inputOracles
     outputOracles)
     (r : OracleMap inputOracles' inputOracles) (stmt : StmtIn)
     (v : ViewTranscript protocol) (data : (pathBundle inputOracles' protocol v.path).Data) :
@@ -115,13 +115,13 @@ theorem comapInputs_outputData (V : OracleVerifier ambient protocol StmtIn StmtO
       (V.outputMap stmt v).f (r.f data.1, data.2) := rfl
 
 /-- Exporting the outputs through oracle maps keeps the decision. -/
-theorem mapOutputs_verifyWith (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles
+theorem mapOutputs_verifyWith (V : OracleVerifier protocol StmtIn StmtOut inputOracles
     outputOracles)
     (r : (path : Path protocol) → OracleMap outputOracles outputOracles') :
     (V.mapOutputs r).verifyWith = V.verifyWith := rfl
 
 /-- Exporting the outputs through oracle maps applies them to the original output data. -/
-theorem mapOutputs_outputData (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles
+theorem mapOutputs_outputData (V : OracleVerifier protocol StmtIn StmtOut inputOracles
     outputOracles)
     (r : (path : Path protocol) → OracleMap outputOracles outputOracles')
       (stmt : StmtIn) (v : ViewTranscript protocol)
@@ -135,24 +135,21 @@ end Adapters
 data. The equality holds after the decision's bundle queries are answered from the supplied data.
 It does not count the source queries that the map issues for each routed query; a bound on those
 is a separate statement. -/
-theorem comapInputs_run {ι : Type} {ambient : OracleSpec ι} {protocol : OracleProtocol}
+theorem comapInputs_run {ι : Type} {spec : OracleSpec ι} {protocol : OracleProtocol}
     {StmtIn : Type} {StmtOut : Type} {inputOracles inputOracles' : OracleBundle}
     {outputOracles : OracleBundle}
     {ProverOut : OracleTranscript protocol → Type}
-    (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles)
+    (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles)
     (r : OracleMap inputOracles' inputOracles) (stmt : StmtIn)
-    (data : inputOracles'.Data) (prover : OracleProverStrategy ambient protocol ProverOut) :
+    (data : inputOracles'.Data) (prover : OracleProverStrategy spec protocol ProverOut) :
     (V.comapInputs r).run stmt data prover = V.run stmt (r.f data) prover := by
   rw [OracleVerifier.run_eq, OracleVerifier.run_eq]
   refine _root_.bind_congr fun z => ?_
   obtain ⟨tr, out, _⟩ := z
-  change (simulateQ _ (OptionT.mk (simulateQ ((r.par (OracleMap.id _)).withAmbient ambient)
-    (V.verify stmt _).run)).run >>= _) = _
-  rw [OptionT.run_mk, OracleMap.simulate_withAmbient_addLift]
+  simp only [comapInputs_verifyWith]
   rfl
 
-variable {ι : Type} {ambient : OracleSpec ι}
-  {inputOracles : OracleBundle}
+variable {inputOracles : OracleBundle}
   {protocol₁ : OracleProtocol} {protocol₂ : Path protocol₁ → OracleProtocol} {StmtIn : Type}
   {StmtOut : Type} {U : Type}
   {middle : OracleBundle}
@@ -177,9 +174,9 @@ def appendOutputMap
 
 /-- Compatibility when neither output map reads its input statement. The composite output map is
 `appendOutputMap`, so it reads neither the input statement nor the intermediate one. -/
-def OutputCompatibility.ofStatementFree (V₁ : OracleVerifier ambient protocol₁ StmtIn StmtOut
+def OutputCompatibility.ofStatementFree (V₁ : OracleVerifier protocol₁ StmtIn StmtOut
     inputOracles middle)
-    (V₂ : (path : Path protocol₁) → OracleVerifier ambient (protocol₂ path) StmtOut U
+    (V₂ : (path : Path protocol₁) → OracleVerifier (protocol₂ path) StmtOut U
       middle outputOracles)
     (map₁ : (v : ViewTranscript protocol₁) →
       OracleMap (pathBundle inputOracles protocol₁ v.path) middle)
@@ -195,8 +192,8 @@ def OutputCompatibility.ofStatementFree (V₁ : OracleVerifier ambient protocol�
 
 section DecisionLemmas
 
-variable (V₁ : OracleVerifier ambient protocol₁ StmtIn StmtOut inputOracles middle)
-  (V₂ : (path : Path protocol₁) → OracleVerifier ambient (protocol₂ path) StmtOut U
+variable (V₁ : OracleVerifier protocol₁ StmtIn StmtOut inputOracles middle)
+  (V₂ : (path : Path protocol₁) → OracleVerifier (protocol₂ path) StmtOut U
     middle outputOracles)
   (compatible : OutputCompatibility V₁ V₂) (stmt : StmtIn)
   (v : ViewTranscript (protocol₁.append protocol₂))
@@ -206,70 +203,23 @@ variable (V₁ : OracleVerifier ambient protocol₁ StmtIn StmtOut inputOracles 
 before either decision; only the suffix decision is skipped. -/
 theorem append_verifyWith_of_reject
     (h : V₁.verifyWith stmt (Generic.Transcript.split protocol₁ protocol₂ v).1
-      ((prefixRoute (inputOracles := inputOracles) v).f data) = pure none) :
-    (V₁.append V₂ compatible).verifyWith stmt v data = pure none := by
-  rw [append_verifyWith, h, LawfulMonad.pure_bind]
+      ((prefixRoute (inputOracles := inputOracles) v).f data) = none) :
+    (V₁.append V₂ compatible).verifyWith stmt v data = none := by
+  rw [append_verifyWith, h]
+  rfl
 
-/-- A deterministic acceptance propagates: if the prefix decision accepts `mid` and the suffix
+/-- An acceptance propagates: if the prefix decision accepts `mid` and the suffix
 decision accepts `out` from `mid`, the appended decision accepts `out`. -/
 theorem append_verifyWith_of_accept (mid : StmtOut)
     (out : U)
     (h : V₁.verifyWith stmt (Generic.Transcript.split protocol₁ protocol₂ v).1
-      ((prefixRoute (inputOracles := inputOracles) v).f data) = pure (some mid))
+      ((prefixRoute (inputOracles := inputOracles) v).f data) = some mid)
     (hrest : (V₂ (Generic.Transcript.split protocol₁ protocol₂ v).1.path).verifyWith mid
       (Generic.Transcript.split protocol₁ protocol₂ v).2 ((suffixRoute V₁ stmt v).f data) =
-        pure (some out)) :
-    (V₁.append V₂ compatible).verifyWith stmt v data = pure (some out) := by
-  rw [append_verifyWith, h, LawfulMonad.pure_bind]
+        some out) :
+    (V₁.append V₂ compatible).verifyWith stmt v data = some out := by
+  rw [append_verifyWith, h]
   exact hrest
-
-/-- An invariant propagates over the support. Suppose every possible prefix result is an accepted
-statement satisfying `Mid`, and every possible suffix result from such a statement is an accepted
-statement satisfying `Post`. Then so is every possible result of the appended decision. -/
-theorem append_verifyWith_accepts_of_onSupport (Mid : StmtOut → Prop)
-    (Post : U →
-      Prop)
-    (h : ∀ r ∈ support (V₁.verifyWith stmt (Generic.Transcript.split protocol₁ protocol₂ v).1
-      ((prefixRoute (inputOracles := inputOracles) v).f data)), ∃ mid, r = some mid ∧ Mid mid)
-    (hrest : ∀ mid, Mid mid →
-      ∀ r ∈ support ((V₂ (Generic.Transcript.split protocol₁ protocol₂ v).1.path).verifyWith mid
-        (Generic.Transcript.split protocol₁ protocol₂ v).2 ((suffixRoute V₁ stmt v).f data)),
-        ∃ out, r = some out ∧ Post out) :
-    ∀ r ∈ support ((V₁.append V₂ compatible).verifyWith stmt v data),
-      ∃ out, r = some out ∧ Post out := by
-  intro r hr
-  rw [append_verifyWith] at hr
-  simp only [mem_support_bind_iff] at hr
-  obtain ⟨first, hfirst, hr⟩ := hr
-  obtain ⟨mid, rfl, hmid⟩ := h first hfirst
-  exact hrest mid hmid r hr
-
-/-- An invariant propagates almost surely. The prefix decision accepts with `Mid` almost surely.
-From every statement satisfying `Mid`, the suffix decision accepts with `Post` almost surely.
-Then the appended decision accepts with `Post` almost surely. The ambient oracles carry an answer
-measure, and both statement spaces are measurable and discrete. -/
-theorem append_verifyWith_accepts_of_almostSurely [ambient.AnswerMeasure]
-    [MeasurableSpace (StmtOut)]
-    [DiscreteMeasurableSpace (StmtOut)]
-    [MeasurableSpace (U)]
-    [DiscreteMeasurableSpace (U)]
-    (Mid : StmtOut → Prop)
-    (Post : U →
-      Prop)
-    (h : 𝒟[V₁.verifyWith stmt (Generic.Transcript.split protocol₁ protocol₂ v).1
-      ((prefixRoute (inputOracles := inputOracles) v).f data)] {r | ∃ mid, r = some mid ∧ Mid
-        mid} = 1)
-    (hrest : ∀ mid, Mid mid →
-      𝒟[(V₂ (Generic.Transcript.split protocol₁ protocol₂ v).1.path).verifyWith mid
-        (Generic.Transcript.split protocol₁ protocol₂ v).2 ((suffixRoute V₁ stmt v).f data)]
-        {r | ∃ out, r = some out ∧ Post out} = 1) :
-    𝒟[(V₁.append V₂ compatible).verifyWith stmt v data]
-      {r | ∃ out, r = some out ∧ Post out} = 1 := by
-  rw [append_verifyWith]
-  refine OracleComp.evalDist_bind_apply_eq_one_of_ae _ _ MeasurableSet.of_discrete ?_
-  filter_upwards [(MeasureTheory.ae_iff_prob_eq_one Measurable.of_discrete).mpr h] with r hr
-  obtain ⟨mid, rfl, hmid⟩ := hr
-  exact hrest mid hmid
 
 end DecisionLemmas
 
@@ -285,40 +235,38 @@ oracle bundle `outputOracles`.
 `protocol`, whose challenges are answered by `draw`, and then, at each path `path` of `protocol`,
 the chain `rest path`. The verifier `V` accepts a statement of type `StmtMid` with the oracle
 bundle `middle`, which are the inputs of every `rest path`. Every `rest path` has the output types
-of the whole chain. The draw is any program over `ambient` indexed
-by the challenge node. Public-coin sampling is not part of this type; a client that needs it states
-it separately. Statement types lie in `Type`, and every oracle bundle of the chain has its queries
-in `Type`. `StageChain.Compatibility` gives the evidence that composes the verifiers. -/
-inductive StageChain {ι : Type} (ambient : OracleSpec ι) :
+of the whole chain. The draw is any probabilistic computation indexed by the challenge node.
+Uniform sampling is not part of this type; a client that needs it states it separately. Statement
+types lie in `Type`, and every oracle bundle of the chain has its queries in `Type`.
+`StageChain.Compatibility` gives the evidence that composes the verifiers. -/
+inductive StageChain :
     (StmtIn : Type) → OracleBundle → (StmtOut : Type) → OracleBundle → Type 1 where
   /-- No stages. -/
   | nil {StmtIn : Type} (inputOracles : OracleBundle) :
-      StageChain ambient StmtIn inputOracles StmtIn inputOracles
+      StageChain StmtIn inputOracles StmtIn inputOracles
   /-- A first stage, then the remaining stages selected by its path. -/
   | cons {StmtIn : Type} {inputOracles : OracleBundle}
       (protocol : OracleProtocol) {StmtMid : Type} {middle : OracleBundle}
       {StmtOut : Type} {outputOracles : OracleBundle}
-      (verifier : OracleVerifier ambient protocol StmtIn StmtMid inputOracles middle)
-      (draw : (c : ChallengeNode oracleRoles protocol) → OracleComp ambient (challengeSpec
+      (verifier : OracleVerifier protocol StmtIn StmtMid inputOracles middle)
+      (draw : (c : ChallengeNode oracleRoles protocol) → ProbComp (challengeSpec
         oracleRoles protocol c))
-      (rest : (path : Path protocol) → StageChain ambient StmtMid middle StmtOut outputOracles) :
-      StageChain ambient StmtIn inputOracles StmtOut outputOracles
+      (rest : (path : Path protocol) → StageChain StmtMid middle StmtOut outputOracles) :
+      StageChain StmtIn inputOracles StmtOut outputOracles
 
 namespace StageChain
-
-variable {ι : Type} {ambient : OracleSpec ι}
 
 /-- The composed protocol: the first stage's protocol, followed at each of its paths by the
 composed protocol of the remaining stages. -/
 def protocol {StmtIn : Type} {inputOracles : OracleBundle} {StmtOut : Type}
     {outputOracles : OracleBundle} :
-    StageChain ambient StmtIn inputOracles StmtOut outputOracles → OracleProtocol
+    StageChain StmtIn inputOracles StmtOut outputOracles → OracleProtocol
   | .nil _ => .pure ⟨⟩
   | .cons protocol' _ _ rest => protocol'.append fun path' => (rest path').protocol
 
 /-- The verifier of no stages: it accepts the input statement and exports the inputs. -/
 def nilVerifier {StmtIn : Type} (inputOracles : OracleBundle) :
-    OracleVerifier ambient (nil (ambient := ambient) (StmtIn := StmtIn) inputOracles).protocol
+    OracleVerifier (nil (StmtIn := StmtIn) inputOracles).protocol
       StmtIn StmtIn inputOracles inputOracles where
   verify stmt _ := pure stmt
   outputMap _ _ := OracleMap.fst _ _
@@ -329,8 +277,8 @@ stages at each path, and a compatibility certificate between the first stage's v
 composed verifiers of the rest. The composed verifier is their binary append. -/
 def compose {StmtIn : Type} {inputOracles : OracleBundle} {StmtOut : Type}
     {outputOracles : OracleBundle} :
-    (c : StageChain ambient StmtIn inputOracles StmtOut outputOracles) →
-      (E : Type 1) × (E → OracleVerifier ambient c.protocol StmtIn StmtOut inputOracles
+    (c : StageChain StmtIn inputOracles StmtOut outputOracles) →
+      (E : Type 1) × (E → OracleVerifier c.protocol StmtIn StmtOut inputOracles
         outputOracles)
   | .nil inputOracles => ⟨PUnit, fun _ => nilVerifier inputOracles⟩
   | .cons _ V _ rest =>
@@ -343,47 +291,48 @@ def compose {StmtIn : Type} {inputOracles : OracleBundle} {StmtOut : Type}
 boundary. -/
 abbrev Compatibility {StmtIn : Type} {inputOracles : OracleBundle} {StmtOut : Type}
     {outputOracles : OracleBundle}
-    (c : StageChain ambient StmtIn inputOracles StmtOut outputOracles) :
+    (c : StageChain StmtIn inputOracles StmtOut outputOracles) :
     Type 1 :=
   c.compose.1
 
 /-- The composed passive oracle verifier of a chain with its compatibility evidence. -/
 def verifier {StmtIn : Type} {inputOracles : OracleBundle} {StmtOut : Type}
     {outputOracles : OracleBundle}
-    (c : StageChain ambient StmtIn inputOracles StmtOut outputOracles) (e : c.Compatibility) :
-    OracleVerifier ambient c.protocol StmtIn StmtOut inputOracles outputOracles :=
+    (c : StageChain StmtIn inputOracles StmtOut outputOracles) (e : c.Compatibility) :
+    OracleVerifier c.protocol StmtIn StmtOut inputOracles outputOracles :=
   c.compose.2 e
 
 /-- The composed challenge implementation, which combines the stages' draws along the path of the
 earlier stages. -/
 def draw {StmtIn : Type} {inputOracles : OracleBundle} {StmtOut : Type}
     {outputOracles : OracleBundle} :
-    (c : StageChain ambient StmtIn inputOracles StmtOut outputOracles) →
+    (c : StageChain StmtIn inputOracles StmtOut outputOracles) →
       (ch : ChallengeNode oracleRoles c.protocol) →
-      OracleComp ambient (challengeSpec oracleRoles c.protocol ch)
+      ProbComp (challengeSpec oracleRoles c.protocol ch)
   | .nil _, ch => ch.val.elim
   | .cons protocol _ draw₁ rest, ch =>
     combineDraw oracleRoles protocol (fun path => (rest path).protocol) draw₁ (fun path =>
       (rest path).draw) ch
 
-/-- The composed challenge queries answered by the stages' draws; shared queries stay shared. -/
+/-- The prover's coin queries answered by fresh coins, and the composed challenge queries answered
+by the stages' draws. -/
 def challengeImpl {StmtIn : Type} {inputOracles : OracleBundle} {StmtOut : Type}
     {outputOracles : OracleBundle}
-    (c : StageChain ambient StmtIn inputOracles StmtOut outputOracles) :
-    QueryImpl (ambient + challengeSpec oracleRoles c.protocol) (OracleComp ambient) :=
-  QueryImpl.id' ambient + QueryImpl.mk c.draw
+    (c : StageChain StmtIn inputOracles StmtOut outputOracles) :
+    QueryImpl (unifSpec + challengeSpec oracleRoles c.protocol) ProbComp :=
+  QueryImpl.id' unifSpec + QueryImpl.mk c.draw
 
 /-- Run every stage's interaction against a prover of the composed protocol, then fold the
 decisions. The verdict is the composed accepted statement with the composed output data, or
 `none` if a decision rejects. -/
 def run {StmtIn : Type} {inputOracles : OracleBundle} {StmtOut : Type}
     {outputOracles : OracleBundle}
-    (c : StageChain ambient StmtIn inputOracles StmtOut outputOracles) (e : c.Compatibility)
+    (c : StageChain StmtIn inputOracles StmtOut outputOracles) (e : c.Compatibility)
       (stmt : StmtIn)
       (data : inputOracles.Data)
     {ProverOut : OracleTranscript c.protocol → Type}
-    (prover : OracleProverStrategy ambient c.protocol ProverOut) :
-    OracleComp ambient
+    (prover : OracleProverStrategy unifSpec c.protocol ProverOut) :
+    ProbComp
       (Outcome oracleRoles c.protocol ProverOut (OracleVerifier.Output StmtOut outputOracles)) :=
   simulateQ c.challengeImpl ((c.verifier e).run stmt data prover)
 
@@ -394,9 +343,9 @@ stage, this is a map with the equation that the stage's output map is that map a
 statement, together with such maps for the remaining stages at each path. -/
 def StatementFree {StmtIn : Type} {inputOracles : OracleBundle} {StmtOut : Type}
     {outputOracles : OracleBundle} :
-    StageChain ambient StmtIn inputOracles StmtOut outputOracles → Type
+    StageChain StmtIn inputOracles StmtOut outputOracles → Type
   | .nil _ => PUnit
-  | @StageChain.cons _ _ _ inputOracles protocol _ middle _ _ V _ rest =>
+  | @StageChain.cons _ inputOracles protocol _ middle _ _ V _ rest =>
     (map : (v : ViewTranscript protocol) →
         OracleMap (pathBundle inputOracles protocol v.path) middle) ×'
       (∀ stmt, V.outputMap stmt = map) ×' ∀ path, (rest path).StatementFree
@@ -405,7 +354,7 @@ def StatementFree {StmtIn : Type} {inputOracles : OracleBundle} {StmtOut : Type}
 otherwise it is `appendOutputMap` of the first stage's map and the composed map of the rest. -/
 def StatementFree.map {StmtIn : Type} {inputOracles : OracleBundle} {StmtOut : Type}
     {outputOracles : OracleBundle} :
-    (c : StageChain ambient StmtIn inputOracles StmtOut outputOracles) → c.StatementFree →
+    (c : StageChain StmtIn inputOracles StmtOut outputOracles) → c.StatementFree →
       (v : ViewTranscript c.protocol) →
         OracleMap (pathBundle inputOracles c.protocol v.path) outputOracles
   | .nil _, _, _ => OracleMap.fst _ _
@@ -417,7 +366,7 @@ def StatementFree.map {StmtIn : Type} {inputOracles : OracleBundle} {StmtOut : T
 verifier's output map is `StatementFree.map` at every statement. -/
 def StatementFree.certify {StmtIn : Type} {inputOracles : OracleBundle} {StmtOut : Type}
     {outputOracles : OracleBundle} :
-    (c : StageChain ambient StmtIn inputOracles StmtOut outputOracles) → (m : c.StatementFree) →
+    (c : StageChain StmtIn inputOracles StmtOut outputOracles) → (m : c.StatementFree) →
       {e : c.Compatibility // ∀ stmt, (c.verifier e).outputMap stmt = StatementFree.map c m}
   | .nil _, _ => ⟨⟨⟩, fun _ => rfl⟩
   | .cons _ V _ rest, m =>
@@ -429,7 +378,7 @@ def StatementFree.certify {StmtIn : Type} {inputOracles : OracleBundle} {StmtOut
 /-- The compatibility evidence of statement-free stage maps. -/
 abbrev StatementFree.compatibility {StmtIn : Type} {inputOracles : OracleBundle} {StmtOut : Type}
     {outputOracles : OracleBundle}
-    {c : StageChain ambient StmtIn inputOracles StmtOut outputOracles}
+    {c : StageChain StmtIn inputOracles StmtOut outputOracles}
     (m : c.StatementFree) :
     c.Compatibility :=
   (StatementFree.certify c m).1
@@ -437,7 +386,7 @@ abbrev StatementFree.compatibility {StmtIn : Type} {inputOracles : OracleBundle}
 /-- With statement-free stage maps, the composed output map does not read the input statement. -/
 theorem StatementFree.outputMap_eq {StmtIn : Type} {inputOracles : OracleBundle} {StmtOut : Type}
     {outputOracles : OracleBundle}
-    {c : StageChain ambient StmtIn inputOracles StmtOut outputOracles}
+    {c : StageChain StmtIn inputOracles StmtOut outputOracles}
     (m : c.StatementFree)
     (stmt : StmtIn) : (c.verifier m.compatibility).outputMap stmt = StatementFree.map c m :=
   (StatementFree.certify c m).2 stmt
@@ -447,10 +396,10 @@ section CompositionLemmas
 variable {StmtIn : Type} {inputOracles : OracleBundle} {StmtOut : Type}
   {outputOracles : OracleBundle}
   (protocol' : OracleProtocol) {StmtMid : Type} {middle : OracleBundle}
-  (V : OracleVerifier ambient protocol' StmtIn StmtMid inputOracles middle)
-  (draw₁ : (c : ChallengeNode oracleRoles protocol') → OracleComp ambient (challengeSpec
+  (V : OracleVerifier protocol' StmtIn StmtMid inputOracles middle)
+  (draw₁ : (c : ChallengeNode oracleRoles protocol') → ProbComp (challengeSpec
     oracleRoles protocol' c))
-  (rest : (path : Path protocol') → StageChain ambient StmtMid middle StmtOut outputOracles)
+  (rest : (path : Path protocol') → StageChain StmtMid middle StmtOut outputOracles)
   (e : (path : Path protocol') → (rest path).Compatibility)
   (compatible : OracleVerifier.OutputCompatibility V fun path => (rest path).verifier (e path))
 
@@ -479,10 +428,10 @@ the first decision and, after its acceptance only, the rest's decision. This is 
 the first stage, not a split at an arbitrary stage. -/
 theorem run_cons (stmt : StmtIn) (data : inputOracles.Data)
     {ProverOut : OracleTranscript (protocol'.append fun path => (rest path).protocol) → Type}
-    (prover : OracleProverStrategy ambient (protocol'.append fun path => (rest path).protocol)
+    (prover : OracleProverStrategy unifSpec (protocol'.append fun path => (rest path).protocol)
       ProverOut) :
     (cons protocol' V draw₁ rest).run ⟨e, compatible⟩ stmt data prover =
-      simulateQ (QueryImpl.id' ambient + QueryImpl.mk
+      simulateQ (QueryImpl.id' unifSpec + QueryImpl.mk
           (combineDraw oracleRoles protocol' (fun path => (rest path).protocol) draw₁ fun path =>
             (rest path).draw))
         ((V.append (fun path => (rest path).verifier (e path)) compatible).run stmt data prover) :=
@@ -495,31 +444,28 @@ theorem verifyWith_cons_of_reject (stmt : StmtIn)
     (data : (pathBundle inputOracles (protocol'.append fun path' =>
       (rest path').protocol) v.path).Data)
     (h : V.verifyWith stmt (Generic.Transcript.split protocol' _ v).1
-      ((OracleVerifier.prefixRoute (inputOracles := inputOracles) v).f data) = pure none) :
-    ((cons protocol' V draw₁ rest).verifier ⟨e, compatible⟩).verifyWith stmt v data = pure
-      none :=
+      ((OracleVerifier.prefixRoute (inputOracles := inputOracles) v).f data) = none) :
+    ((cons protocol' V draw₁ rest).verifier ⟨e, compatible⟩).verifyWith stmt v data = none :=
   OracleVerifier.append_verifyWith_of_reject V _ compatible stmt v data h
 
 end CompositionLemmas
 
 /-- With no stages, the composed decision accepts the input statement. -/
 @[simp] theorem verifyWith_nil {StmtIn : Type} (inputOracles : OracleBundle)
-    (e : (nil (ambient := ambient) (StmtIn := StmtIn) inputOracles).Compatibility) (stmt : StmtIn)
-    (v : ViewTranscript (nil (ambient := ambient) (StmtIn := StmtIn) inputOracles).protocol)
-    (data : (pathBundle inputOracles (nil (ambient := ambient) (StmtIn := StmtIn)
+    (e : (nil (StmtIn := StmtIn) inputOracles).Compatibility) (stmt : StmtIn)
+    (v : ViewTranscript (nil (StmtIn := StmtIn) inputOracles).protocol)
+    (data : (pathBundle inputOracles (nil (StmtIn := StmtIn)
       inputOracles).protocol v.path).Data) :
-    ((nil (ambient := ambient) (StmtIn := StmtIn) inputOracles).verifier e).verifyWith stmt v data =
-      pure (some stmt) := by
-  simp only [OracleVerifier.verifyWith, verifier, compose, nilVerifier]
-  exact simulateQ_pure _ _
+    ((nil (StmtIn := StmtIn) inputOracles).verifier e).verifyWith stmt v data = some stmt :=
+  rfl
 
 /-- With no stages, the composed output data is the input data. -/
 @[simp] theorem outputData_nil {StmtIn : Type} (inputOracles : OracleBundle)
-    (e : (nil (ambient := ambient) (StmtIn := StmtIn) inputOracles).Compatibility) (stmt : StmtIn)
-    (v : ViewTranscript (nil (ambient := ambient) (StmtIn := StmtIn) inputOracles).protocol)
-    (data : (pathBundle inputOracles (nil (ambient := ambient) (StmtIn := StmtIn)
+    (e : (nil (StmtIn := StmtIn) inputOracles).Compatibility) (stmt : StmtIn)
+    (v : ViewTranscript (nil (StmtIn := StmtIn) inputOracles).protocol)
+    (data : (pathBundle inputOracles (nil (StmtIn := StmtIn)
       inputOracles).protocol v.path).Data) :
-    (((nil (ambient := ambient) (StmtIn := StmtIn) inputOracles).verifier e).outputMap stmt
+    (((nil (StmtIn := StmtIn) inputOracles).verifier e).outputMap stmt
       v).f data =
       data.1 := rfl
 
@@ -527,28 +473,26 @@ end CompositionLemmas
 the split path, on the data that `prefixRoute` selects. -/
 theorem verifyWith_one {StmtIn : Type} {inputOracles : OracleBundle}
     (protocol : OracleProtocol) {StmtOut : Type} {middle : OracleBundle}
-    (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles middle)
-    (draw₁ : (c : ChallengeNode oracleRoles protocol) → OracleComp ambient (challengeSpec
+    (V : OracleVerifier protocol StmtIn StmtOut inputOracles middle)
+    (draw₁ : (c : ChallengeNode oracleRoles protocol) → ProbComp (challengeSpec
       oracleRoles protocol c))
-    (e : (path : Path protocol) → (nil (ambient := ambient) (StmtIn := StmtOut)
+    (e : (path : Path protocol) → (nil (StmtIn := StmtOut)
       middle).Compatibility)
     (compatible : OracleVerifier.OutputCompatibility V fun path =>
-      (nil (ambient := ambient) (StmtIn := StmtOut) middle).verifier (e path))
+      (nil (StmtIn := StmtOut) middle).verifier (e path))
     (stmt : StmtIn)
-    (v : ViewTranscript (protocol.append fun _ => (nil (ambient := ambient) (StmtIn := StmtOut)
+    (v : ViewTranscript (protocol.append fun _ => (nil (StmtIn := StmtOut)
       middle).protocol))
     (data : (pathBundle inputOracles
-      (protocol.append fun _ => (nil (ambient := ambient) (StmtIn := StmtOut)
+      (protocol.append fun _ => (nil (StmtIn := StmtOut)
         middle).protocol) v.path).Data) :
     ((cons protocol V draw₁ fun _ => nil middle).verifier ⟨e, compatible⟩).verifyWith
       stmt v data =
       V.verifyWith stmt (Generic.Transcript.split protocol _ v).1
         ((OracleVerifier.prefixRoute (inputOracles := inputOracles) v).f data) := by
   refine (OracleVerifier.append_verifyWith V _ compatible stmt v data).trans ?_
-  refine (_root_.bind_congr fun r => ?_).trans (_root_.bind_pure _)
-  cases r with
-  | none => rfl
-  | some mid => exact verifyWith_nil _ _ _ _ _
+  cases V.verifyWith stmt (Generic.Transcript.split protocol _ v).1
+      ((OracleVerifier.prefixRoute (inputOracles := inputOracles) v).f data) <;> rfl
 
 /-! ## Invariants over a chain -/
 
@@ -558,9 +502,9 @@ that stage's output at each of its paths, together with the properties of the re
 there. The boundary before the first stage is not included. -/
 def Boundaries (P : Type → Type) {StmtIn : Type} {inputOracles : OracleBundle} {StmtOut : Type}
     {outputOracles : OracleBundle} :
-    StageChain ambient StmtIn inputOracles StmtOut outputOracles → Type
+    StageChain StmtIn inputOracles StmtOut outputOracles → Type
   | .nil _ => PUnit
-  | @StageChain.cons _ _ _ _ protocol StmtMid _ _ _ _ _ rest =>
+  | @StageChain.cons _ _ protocol StmtMid _ _ _ _ _ rest =>
     ((path' : Path protocol) → P StmtMid) × ((path' : Path protocol) →
       (rest path').Boundaries P)
 
@@ -568,7 +512,7 @@ def Boundaries (P : Type → Type) {StmtIn : Type} {inputOracles : OracleBundle}
 for no stages, and otherwise the final property of the remaining stages at the split path. -/
 def Boundaries.final {P : Type → Type} {StmtIn : Type} {inputOracles : OracleBundle}
     {StmtOut : Type} {outputOracles : OracleBundle} :
-    (c : StageChain ambient StmtIn inputOracles StmtOut outputOracles) → P StmtIn →
+    (c : StageChain StmtIn inputOracles StmtOut outputOracles) → P StmtIn →
       c.Boundaries P → (path' : Path c.protocol) → P StmtOut
   | .nil _, pre, _, _ => pre
   | .cons protocol _ _ rest, _, b, path' =>
@@ -582,10 +526,10 @@ property of the remaining stages, read at the paths of the two parts of the spli
 theorem Boundaries.final_cons {P : Type → Type} {StmtIn : Type} {inputOracles : OracleBundle}
     {StmtMid : Type} {middle : OracleBundle} {StmtOut : Type} {outputOracles : OracleBundle}
     (protocol : OracleProtocol)
-    (V : OracleVerifier ambient protocol StmtIn StmtMid inputOracles middle)
-    (draw : (c : ChallengeNode oracleRoles protocol) → OracleComp ambient (challengeSpec
+    (V : OracleVerifier protocol StmtIn StmtMid inputOracles middle)
+    (draw : (c : ChallengeNode oracleRoles protocol) → ProbComp (challengeSpec
       oracleRoles protocol c))
-    (rest : (path : Path protocol) → StageChain ambient StmtMid middle StmtOut outputOracles)
+    (rest : (path : Path protocol) → StageChain StmtMid middle StmtOut outputOracles)
     (pre : P StmtIn) (b : (cons protocol V draw rest).Boundaries P)
     (v : ViewTranscript (cons protocol V draw rest).protocol) :
     Boundaries.final (cons protocol V draw rest) pre b v.path =
@@ -598,44 +542,31 @@ theorem Boundaries.final_cons {P : Type → Type} {StmtIn : Type} {inputOracles 
       Boundaries.final (rest z.1) (b.1 z.1) (b.2 z.1) z.2)
     (Generic.Transcript.split_paths_eq v).symm
 
-/-- Every stage decision deterministically accepts a statement satisfying the predicate after it.
+/-- Every stage decision accepts a statement satisfying the predicate after it.
 This holds from every input statement satisfying the predicate before it, at every view transcript
 and bundle data. -/
 def AcceptsDeterministically {StmtIn : Type} {inputOracles : OracleBundle} {StmtOut : Type}
     {outputOracles : OracleBundle} :
-    (c : StageChain ambient StmtIn inputOracles StmtOut outputOracles) → (StmtIn → Prop) →
+    (c : StageChain StmtIn inputOracles StmtOut outputOracles) → (StmtIn → Prop) →
       c.Boundaries (· → Prop) → Prop
   | .nil _, _, _ => True
   | .cons _ V _ rest, pre, b =>
     (∀ stmt, pre stmt → ∀ v data,
-      ∃ mid, V.verifyWith stmt v data = pure (some mid) ∧ b.1 v.path mid) ∧
+      ∃ mid, V.verifyWith stmt v data = some mid ∧ b.1 v.path mid) ∧
     ∀ path', (rest path').AcceptsDeterministically (b.1 path') (b.2 path')
 
-/-- Every possible result of every stage decision is an accepted statement satisfying the
-predicate after it. This holds from every input statement satisfying the predicate before it, at
-every view transcript and bundle data. -/
-def AcceptsOnSupport {StmtIn : Type} {inputOracles : OracleBundle} {StmtOut : Type}
-    {outputOracles : OracleBundle} :
-    (c : StageChain ambient StmtIn inputOracles StmtOut outputOracles) → (StmtIn → Prop) →
-      c.Boundaries (· → Prop) → Prop
-  | .nil _, _, _ => True
-  | .cons _ V _ rest, pre, b =>
-    (∀ stmt, pre stmt → ∀ v data, ∀ r ∈ support (V.verifyWith stmt v data),
-      ∃ mid, r = some mid ∧ b.1 v.path mid) ∧
-    ∀ path, (rest path).AcceptsOnSupport (b.1 path) (b.2 path)
-
-/-- The deterministic chain lemma. Suppose every stage decision deterministically accepts a
-statement satisfying its boundary predicate. The composed decision folds the stage decisions after
-all interactions. It then deterministically accepts a statement satisfying the final predicate. -/
+/-- The chain lemma. Suppose every stage decision accepts a statement satisfying its boundary
+predicate. The composed decision folds the stage decisions after all interactions. It then accepts
+a statement satisfying the final predicate. -/
 theorem verifyWith_accepts_of_deterministic {StmtIn : Type} {inputOracles : OracleBundle}
     {StmtOut : Type} {outputOracles : OracleBundle} :
-    (c : StageChain ambient StmtIn inputOracles StmtOut outputOracles) → (e : c.Compatibility) →
+    (c : StageChain StmtIn inputOracles StmtOut outputOracles) → (e : c.Compatibility) →
       (pre : StmtIn → Prop) →
       (b : c.Boundaries (· → Prop)) → c.AcceptsDeterministically pre b → (stmt : StmtIn)
         → pre stmt →
       (v : ViewTranscript c.protocol) →
       (data : (pathBundle inputOracles c.protocol v.path).Data) →
-      ∃ out, (c.verifier e).verifyWith stmt v data = pure (some out) ∧
+      ∃ out, (c.verifier e).verifyWith stmt v data = some out ∧
         Boundaries.final c pre b v.path out
   | .nil _, e, _, _, _, stmt, hstmt, v, data => ⟨stmt, verifyWith_nil _ e stmt v data, hstmt⟩
   | .cons protocol V _ rest, e, pre, b, h, stmt, hstmt, v, data => by
@@ -649,111 +580,6 @@ theorem verifyWith_accepts_of_deterministic {StmtIn : Type} {inputOracles : Orac
       hmid hout, ?_⟩
     rw [Boundaries.final_cons]
     exact hfinal
-
-/-- The support chain lemma. Suppose every possible result of every stage decision is an accepted
-statement satisfying its boundary predicate. The composed decision is the fold of the stage
-decisions after all interactions. Then every possible result of the composed decision is an
-accepted statement satisfying the final predicate. -/
-theorem verifyWith_accepts_of_onSupport {StmtIn : Type} {inputOracles : OracleBundle}
-    {StmtOut : Type} {outputOracles : OracleBundle} :
-    (c : StageChain ambient StmtIn inputOracles StmtOut outputOracles) → (e : c.Compatibility) →
-      (pre : StmtIn → Prop) →
-      (b : c.Boundaries (· → Prop)) → c.AcceptsOnSupport pre b → (stmt : StmtIn) → pre stmt →
-      (v : ViewTranscript c.protocol) →
-      (data : (pathBundle inputOracles c.protocol v.path).Data) →
-      ∀ r ∈ support ((c.verifier e).verifyWith stmt v data),
-        ∃ out, r = some out ∧ Boundaries.final c pre b v.path out
-  | .nil _, e, _, _, _, stmt, hstmt, v, data => by
-    intro r hr
-    rw [verifyWith_nil] at hr
-    exact ⟨stmt, OracleComp.eq_of_mem_support_pure _ hr, hstmt⟩
-  | .cons protocol V _ rest, e, pre, b, h, stmt, hstmt, v, data => by
-    let views := Generic.Transcript.split protocol (fun path => (rest path).protocol) v
-    rw [Boundaries.final_cons]
-    exact OracleVerifier.append_verifyWith_accepts_of_onSupport V _ e.2 stmt v data
-      (b.1 views.1.path) _
-      (h.1 stmt hstmt views.1
-        ((OracleVerifier.prefixRoute (inputOracles := inputOracles) v).f data))
-      fun mid hmid => verifyWith_accepts_of_onSupport (rest views.1.path)
-        (e.1 views.1.path) (b.1 views.1.path) (b.2 views.1.path)
-        (h.2 views.1.path) mid hmid views.2
-        ((OracleVerifier.suffixRoute V stmt v).f data)
-
-/-- An event on a type with a discrete measurable structure, which the almost-sure chain lemma
-carries at every stage boundary. -/
-structure DiscreteEvent (α : Type) where
-  /-- The measurable structure. -/
-  measurableSpace : MeasurableSpace α
-  /-- Every set is measurable. -/
-  discrete : @DiscreteMeasurableSpace α measurableSpace
-  /-- The event. -/
-  holds : α → Prop
-
-/-- Every stage decision accepts a statement in the event after it almost surely. This holds from
-every input statement satisfying the predicate before it, at every view transcript and bundle
-data. Each boundary event carries the measurable structure of its statement type. -/
-def AcceptsAlmostSurely [ambient.AnswerMeasure] {StmtIn : Type} {inputOracles : OracleBundle}
-    {StmtOut : Type} {outputOracles : OracleBundle} :
-    (c : StageChain ambient StmtIn inputOracles StmtOut outputOracles) → (StmtIn → Prop) →
-      c.Boundaries DiscreteEvent →
-      Prop
-  | .nil _, _, _ => True
-  | .cons _ V _ rest, pre, b =>
-    (∀ stmt, pre stmt → ∀ v data,
-      letI := (b.1 v.path).measurableSpace
-      𝒟[V.verifyWith stmt v data] {r | ∃ mid, r = some mid ∧ (b.1 v.path).holds mid} = 1) ∧
-    ∀ path, (rest path).AcceptsAlmostSurely (b.1 path).holds (b.2 path)
-
-/-- The almost-sure chain lemma. Suppose every stage decision accepts a statement in its boundary
-event almost surely. Then the composed decision, the fold of the stage decisions after all
-interactions, accepts a statement in the final event almost surely. The boundary events carry the
-discrete measurable structures, and the entry event `pre` gives the structure of the input
-statement type.
-
-Probabilities are taken under the `OracleSpec.AnswerMeasure` instance on `ambient`: each ambient
-query is answered independently from the measure that instance chooses for it. The lemma can hold
-when the support lemma fails, because a rejection can lie in the structural support of a decision
-and still have probability zero under the chosen measure. It describes a stateless ambient
-interpretation. A persistent runtime with private state needs its own compatibility statement or
-invariant relating it to the chosen measure. -/
-theorem verifyWith_accepts_of_almostSurely [ambient.AnswerMeasure] {StmtIn : Type}
-    {inputOracles : OracleBundle} {StmtOut : Type} {outputOracles : OracleBundle} :
-    (c : StageChain ambient StmtIn inputOracles StmtOut outputOracles) → (e : c.Compatibility) →
-      (pre : DiscreteEvent
-      StmtIn) →
-      (b : c.Boundaries DiscreteEvent) → c.AcceptsAlmostSurely pre.holds b → (stmt : StmtIn) →
-      pre.holds stmt → (v : ViewTranscript c.protocol) →
-      (data : (pathBundle inputOracles c.protocol v.path).Data) →
-      letI := (Boundaries.final c pre b v.path).measurableSpace
-      𝒟[(c.verifier e).verifyWith stmt v data]
-        {r | ∃ out, r = some out ∧ (Boundaries.final c pre b v.path).holds out} = 1
-  | .nil _, e, pre, _, _, stmt, hstmt, v, data => by
-    have key : ∀ {α : Type} (_ : MeasurableSpace α) (x : OracleComp ambient (Option α)) (a : α)
-        (P : α → Prop), x = pure (some a) → P a → 𝒟[x] {r | ∃ out, r = some out ∧ P out} = 1 := by
-      intro α _ x a P hx ha
-      subst hx
-      rw [evalDist_pure]
-      exact MeasureTheory.Measure.dirac_apply_of_mem ⟨a, rfl, ha⟩
-    exact key _ _ stmt _ (verifyWith_nil _ e stmt v data) hstmt
-  | .cons protocol' V _ rest, e, pre, b, h, stmt, hstmt, v, data => by
-    let views := Generic.Transcript.split protocol' (fun path => (rest path).protocol) v
-    rw [Boundaries.final_cons]
-    let _ := (b.1 views.1.path).measurableSpace
-    have := (b.1 views.1.path).discrete
-    let _ : MeasurableSpace StmtOut :=
-      (Boundaries.final (rest views.1.path) (b.1 views.1.path) (b.2 views.1.path)
-        views.2.path).measurableSpace
-    have : DiscreteMeasurableSpace StmtOut :=
-      (Boundaries.final (rest views.1.path) (b.1 views.1.path) (b.2 views.1.path)
-        views.2.path).discrete
-    exact OracleVerifier.append_verifyWith_accepts_of_almostSurely V _ e.2 stmt v data
-      (b.1 views.1.path).holds _
-      (h.1 stmt hstmt views.1
-        ((OracleVerifier.prefixRoute (inputOracles := inputOracles) v).f data))
-      fun mid hmid => verifyWith_accepts_of_almostSurely (rest views.1.path)
-        (e.1 views.1.path) (b.1 views.1.path) (b.2 views.1.path)
-        (h.2 views.1.path) mid hmid views.2
-        ((OracleVerifier.suffixRoute V stmt v).f data)
 
 /-! ## Splitting a chain at any stage
 
@@ -781,18 +607,18 @@ every leaf path. -/
 def Suffix {StmtIn : Type} {inputOracles : OracleBundle} {StmtMid : Type} {middle : OracleBundle}
     (StmtOut : Type)
     (outputOracles : OracleBundle) :
-    StageChain ambient StmtIn inputOracles StmtMid middle → Type 1
+    StageChain StmtIn inputOracles StmtMid middle → Type 1
   | .nil (StmtIn := StmtIn) inputOracles =>
-    StageChain ambient StmtIn inputOracles StmtOut outputOracles
+    StageChain StmtIn inputOracles StmtOut outputOracles
   | .cons protocol _ _ rest => (path' : Path protocol) → (rest path').Suffix StmtOut outputOracles
 
 /-- The chain of a suffix at a leaf path of `c`. It starts from the output statement type and the
 output bundle of `c`. -/
 def suffixAt {StmtIn : Type} {inputOracles : OracleBundle} {StmtOut : Type}
     {outputOracles : OracleBundle} {StmtMid : Type} {middle : OracleBundle} :
-    (c : StageChain ambient StmtIn inputOracles StmtMid middle) →
+    (c : StageChain StmtIn inputOracles StmtMid middle) →
       c.Suffix StmtOut outputOracles → (path : Path c.protocol) →
-      StageChain ambient StmtMid middle StmtOut outputOracles
+      StageChain StmtMid middle StmtOut outputOracles
   | .nil _, k, _ => k
   | .cons protocol _ _ rest, k, path =>
     (rest (Path.split protocol (fun path => (rest path).protocol) path).1).suffixAt
@@ -802,8 +628,8 @@ def suffixAt {StmtIn : Type} {inputOracles : OracleBundle} {StmtOut : Type}
 /-- Concatenation: the stages of `c`, followed at each leaf by the chain of the suffix there. -/
 def «then» {StmtIn : Type} {inputOracles : OracleBundle} {StmtOut : Type}
     {outputOracles : OracleBundle} {StmtMid : Type} {middle : OracleBundle} :
-    (c : StageChain ambient StmtIn inputOracles StmtMid middle) →
-      c.Suffix StmtOut outputOracles → StageChain ambient StmtIn inputOracles StmtOut outputOracles
+    (c : StageChain StmtIn inputOracles StmtMid middle) →
+      c.Suffix StmtOut outputOracles → StageChain StmtIn inputOracles StmtOut outputOracles
   | .nil _, k => k
   | .cons protocol' V draw rest, k => .cons protocol' V draw fun path => (rest path).then (k path)
 
@@ -811,7 +637,7 @@ def «then» {StmtIn : Type} {inputOracles : OracleBundle} {StmtOut : Type}
 followed at each leaf by the composed protocol of the suffix there. -/
 theorem protocol_then {StmtIn : Type} {inputOracles : OracleBundle} {StmtOut : Type}
     {outputOracles : OracleBundle} {StmtMid : Type} {middle : OracleBundle} :
-    (c : StageChain ambient StmtIn inputOracles StmtMid middle) →
+    (c : StageChain StmtIn inputOracles StmtMid middle) →
     (k : c.Suffix StmtOut outputOracles) →
       (c.then k).protocol = c.protocol.append fun path => (c.suffixAt k path).protocol
   | .nil _, _ => rfl
@@ -823,21 +649,21 @@ theorem protocol_then {StmtIn : Type} {inputOracles : OracleBundle} {StmtOut : T
 /-- Concatenating after no stages gives the suffix. -/
 @[simp] theorem nil_then {StmtIn : Type} {StmtOut : Type} {outputOracles : OracleBundle}
     (inputOracles : OracleBundle)
-    (k : (nil (ambient := ambient) (StmtIn := StmtIn) inputOracles).Suffix StmtOut
+    (k : (nil (StmtIn := StmtIn) inputOracles).Suffix StmtOut
       outputOracles) :
     (nil inputOracles).then k = k := rfl
 
 /-- The suffix with no stages at every leaf. -/
 def Suffix.nil {StmtIn : Type} {inputOracles : OracleBundle} {StmtMid : Type}
     {middle : OracleBundle} :
-    (c : StageChain ambient StmtIn inputOracles StmtMid middle) → c.Suffix StmtMid middle
+    (c : StageChain StmtIn inputOracles StmtMid middle) → c.Suffix StmtMid middle
   | .nil inputOracles => StageChain.nil inputOracles
   | .cons _ _ _ rest => fun path => Suffix.nil (rest path)
 
 /-- Concatenating no stages at every leaf gives the chain. -/
 @[simp] theorem then_suffixNil {StmtIn : Type} {inputOracles : OracleBundle} {StmtMid : Type}
     {middle : OracleBundle} :
-    (c : StageChain ambient StmtIn inputOracles StmtMid middle) → c.then (Suffix.nil c) = c
+    (c : StageChain StmtIn inputOracles StmtMid middle) → c.then (Suffix.nil c) = c
   | .nil _ => rfl
   | .cons protocol V draw rest => congrArg (cons protocol V draw)
     (funext fun path => then_suffixNil (rest path))
@@ -845,7 +671,7 @@ def Suffix.nil {StmtIn : Type} {inputOracles : OracleBundle} {StmtMid : Type}
 /-- The suffix with no stages has no stages at every leaf. -/
 @[simp] theorem suffixAt_suffixNil {StmtIn : Type} {inputOracles : OracleBundle} {StmtMid : Type}
     {middle : OracleBundle} :
-    (c : StageChain ambient StmtIn inputOracles StmtMid middle) → (path : Path c.protocol) →
+    (c : StageChain StmtIn inputOracles StmtMid middle) → (path : Path c.protocol) →
       c.suffixAt (Suffix.nil c) path = .nil middle
   | .nil _, _ => rfl
   | .cons _ _ _ rest, _ => suffixAt_suffixNil (rest _) _
@@ -854,7 +680,7 @@ def Suffix.nil {StmtIn : Type} {inputOracles : OracleBundle} {StmtMid : Type}
 /-- The decision of a composed verifier does not depend on the compatibility evidence. -/
 theorem verify_verifier {StmtIn : Type} {inputOracles : OracleBundle} {StmtOut : Type}
     {outputOracles : OracleBundle} :
-    (c : StageChain ambient StmtIn inputOracles StmtOut outputOracles) → (e e' : c.Compatibility) →
+    (c : StageChain StmtIn inputOracles StmtOut outputOracles) → (e e' : c.Compatibility) →
       (c.verifier e).verify = (c.verifier e').verify
   | .nil _, _, _ => rfl
   | .cons _ V _ rest, e, e' =>
@@ -865,7 +691,7 @@ theorem verify_verifier {StmtIn : Type} {inputOracles : OracleBundle} {StmtOut :
 induction behind `verifyOn_then`. -/
 theorem then_verifyOn_sigma {StmtIn : Type} {inputOracles : OracleBundle} {StmtOut : Type}
     {outputOracles : OracleBundle} {StmtMid : Type} {middle : OracleBundle} :
-    (c : StageChain ambient StmtIn inputOracles StmtMid middle) →
+    (c : StageChain StmtIn inputOracles StmtMid middle) →
     (k : c.Suffix StmtOut outputOracles) →
     (tr₁ : OracleTranscript c.protocol) →
     (tr₂ : OracleTranscript (c.suffixAt k tr₁.path).protocol) →
@@ -875,22 +701,15 @@ theorem then_verifyOn_sigma {StmtIn : Type} {inputOracles : OracleBundle} {StmtO
     ∀ (e : (c.then k).Compatibility) (e₁ : c.Compatibility)
       (ek : (c.suffixAt k tr₁.path).Compatibility) (stmt : StmtIn) (data : inputOracles.Data),
       (⟨_, ((c.then k).verifier e).verifyOn stmt data tr⟩ :
-        (β : Type) × OracleComp ambient (Option β)) =
-      ⟨_, (c.verifier e₁).verifyOn stmt data tr₁ >>= fun
-        | none => pure none
-        | some mid => ((c.suffixAt k tr₁.path).verifier ek).verifyOn mid
-            ((c.verifier e₁).outputOn stmt data tr₁) tr₂⟩
+        (β : Type) × Option β) =
+      ⟨_, ((c.verifier e₁).verifyOn stmt data tr₁).bind fun mid =>
+        ((c.suffixAt k tr₁.path).verifier ek).verifyOn mid
+          ((c.verifier e₁).outputOn stmt data tr₁) tr₂⟩
   | .nil _, k, tr₁, tr₂, tr, h => by
     obtain rfl : tr = tr₂ := eq_of_heq h
     intro e e₁ ek stmt data
-    refine congrArg (Sigma.mk _) ?_
-    refine (congrFun (congrFun (congrFun (OracleVerifier.verifyOn_eq_of_verify_eq
-      (verify_verifier k e ek)) stmt) data) tr).trans ?_
-    have h0 : ((nil (ambient := ambient) (StmtIn := StmtIn) _).verifier e₁).verifyOn stmt data tr₁ =
-        pure (some stmt) := verifyWith_nil _ _ _ _ _
-    rw [h0]
-    symm
-    exact LawfulMonad.pure_bind (m := OracleComp ambient) (some stmt) _
+    exact congrArg (Sigma.mk _) (congrFun (congrFun (congrFun
+      (OracleVerifier.verifyOn_eq_of_verify_eq (verify_verifier k e ek)) stmt) data) tr)
   | .cons protocol V draw rest, k, tr₁, tr₂, tr, h => by
     obtain ⟨trA, trB, rfl⟩ : ∃ a b, tr₁ = Generic.Transcript.append protocol (fun path =>
       (rest path).protocol) a b :=
@@ -930,26 +749,19 @@ theorem then_verifyOn_sigma {StmtIn : Type} {inputOracles : OracleBundle} {StmtO
           ((rest z.1).suffixAt (k z.1) z.2).Compatibility) hz htr₂ hek)
     have hl := OracleVerifier.append_verifyOn_sigma V
       (fun path => ((rest path).then (k path)).verifier (e.1 path)) e.2 stmt data trA trC
-    refine hl.trans (Eq.trans ?_ (Eq.trans hct.symm ?_))
-    · refine sigma_bind_congr rfl _ fun o => ?_
-      cases o with
-      | none => exact sigma_pure_none rfl
-      | some m =>
-        refine (ih (e.1 trA.path) (e₁.1 trA.path) ek' m (V.outputOn stmt data trA)).trans ?_
-        refine congrArg (Sigma.mk _) (congrArg (_ >>= ·) (funext fun o' => ?_))
-        cases o' <;> rfl
-    · refine congrArg (Sigma.mk _) (congrArg (_ >>= ·) (funext fun o => ?_))
-      cases o <;> rfl
+    refine hl.trans (Eq.trans ?_ hct.symm)
+    exact sigma_bind_congr rfl _ fun m =>
+      ih (e.1 trA.path) (e₁.1 trA.path) ek' m (V.outputOn stmt data trA)
 
 
 /-- On a run that the composed verifier accepts, the composed output data does not depend on the
 compatibility evidence. -/
 theorem outputOn_eq_of_accepts {StmtIn : Type} {inputOracles : OracleBundle} {StmtOut : Type}
     {outputOracles : OracleBundle} :
-    (c : StageChain ambient StmtIn inputOracles StmtOut outputOracles) → (e e' : c.Compatibility) →
+    (c : StageChain StmtIn inputOracles StmtOut outputOracles) → (e e' : c.Compatibility) →
       (stmt : StmtIn) →
     (data : inputOracles.Data) → (tr : OracleTranscript c.protocol) →
-    (∃ out, some out ∈ support ((c.verifier e).verifyOn stmt data tr)) →
+    (∃ out, (c.verifier e).verifyOn stmt data tr = some out) →
     (c.verifier e).outputOn stmt data tr = (c.verifier e').outputOn stmt data tr
   | .nil _, _, _, _, _, _, _ => rfl
   | .cons protocol V _ rest, e, e', stmt, data, tr, hacc => by
@@ -957,26 +769,21 @@ theorem outputOn_eq_of_accepts {StmtIn : Type} {inputOracles : OracleBundle} {St
       (rest path).protocol) a b :=
       ⟨_, _, (Generic.Transcript.append_split _ _ tr).symm⟩
     obtain ⟨out, hout⟩ := hacc
-    obtain ⟨out', -, hout'⟩ := exists_mem_support_of_sigma_eq
+    obtain ⟨out', -, hout'⟩ := exists_eq_some_of_sigma_eq
       (OracleVerifier.append_verifyOn_sigma V (fun path => (rest path).verifier (e.1 path))
-        e.2 stmt data
-        trA trB) hout
-    rw [mem_support_bind_iff] at hout'
-    obtain ⟨o, ho, hout'⟩ := hout'
-    cases o with
-    | none => simp at hout'
-    | some m =>
-      exact ((OracleVerifier.append_outputOn V _ e.2 stmt data trA trB m ho).trans
-        (outputOn_eq_of_accepts (rest trA.path) (e.1 _) (e'.1 _) m
-          (V.outputOn stmt data trA) trB ⟨out', hout'⟩)).trans
-        (OracleVerifier.append_outputOn V _ e'.2 stmt data trA trB m ho).symm
+        e.2 stmt data trA trB) hout
+    obtain ⟨m, ho, hout'⟩ := Option.bind_eq_some_iff.mp hout'
+    exact ((OracleVerifier.append_outputOn V _ e.2 stmt data trA trB m ho).trans
+      (outputOn_eq_of_accepts (rest trA.path) (e.1 _) (e'.1 _) m
+        (V.outputOn stmt data trA) trB ⟨out', hout'⟩)).trans
+      (OracleVerifier.append_outputOn V _ e'.2 stmt data trA trB m ho).symm
 
 /-- The output data of a concatenation on a run, once the prefix chain accepts `mid` and the
 suffix chain accepts from `mid`, is the output data of the suffix chain. This is the statement
 behind `outputOn_then`. -/
 theorem then_outputOn_of_accepts {StmtIn : Type} {inputOracles : OracleBundle} {StmtOut : Type}
     {outputOracles : OracleBundle} {StmtMid : Type} {middle : OracleBundle} :
-    (c : StageChain ambient StmtIn inputOracles StmtMid middle) →
+    (c : StageChain StmtIn inputOracles StmtMid middle) →
     (k : c.Suffix StmtOut outputOracles) →
     (tr₁ : OracleTranscript c.protocol) →
     (tr₂ : OracleTranscript (c.suffixAt k tr₁.path).protocol) →
@@ -985,19 +792,16 @@ theorem then_outputOn_of_accepts {StmtIn : Type} {inputOracles : OracleBundle} {
       (fun path' => (c.suffixAt k path').protocol) tr₁ tr₂) →
     ∀ (e : (c.then k).Compatibility) (e₁ : c.Compatibility)
       (ek : (c.suffixAt k tr₁.path).Compatibility) (stmt : StmtIn) (data : inputOracles.Data)
-      (mid : StmtMid), some mid ∈ support ((c.verifier e₁).verifyOn stmt data tr₁) →
-      (∃ out, some out ∈ support (((c.suffixAt k tr₁.path).verifier ek).verifyOn mid
-        ((c.verifier e₁).outputOn stmt data tr₁) tr₂)) →
+      (mid : StmtMid), (c.verifier e₁).verifyOn stmt data tr₁ = some mid →
+      (∃ out, ((c.suffixAt k tr₁.path).verifier ek).verifyOn mid
+        ((c.verifier e₁).outputOn stmt data tr₁) tr₂ = some out) →
       ((c.then k).verifier e).outputOn stmt data tr =
         ((c.suffixAt k tr₁.path).verifier ek).outputOn mid
           ((c.verifier e₁).outputOn stmt data tr₁) tr₂
   | .nil _, k, tr₁, tr₂, tr, h => by
     obtain rfl : tr = tr₂ := eq_of_heq h
     intro e e₁ ek stmt data mid hmid hacc
-    have h0 : ((nil (ambient := ambient) (StmtIn := StmtIn) _).verifier e₁).verifyOn stmt data tr₁ =
-        pure (some stmt) := verifyWith_nil _ _ _ _ _
-    rw [h0] at hmid
-    obtain rfl : mid = stmt := Option.some.inj (eq_of_mem_support_pure hmid)
+    obtain rfl : mid = stmt := (Option.some.inj hmid).symm
     exact (outputOn_eq_of_accepts k ek e _ _ _ hacc).symm
   | .cons protocol V _ rest, k, tr₁, tr₂, tr, h => by
     intro e e₁ ek stmt data mid hmid hacc
@@ -1023,57 +827,51 @@ theorem then_outputOn_of_accepts {StmtIn : Type} {inputOracles : OracleBundle} {
         HEq ek x :=
       ⟨_, (cast_heq (congrArg (fun z : (path' : Path protocol) × Path (rest path').protocol =>
         ((rest z.1).suffixAt (k z.1) z.2).Compatibility) hz) ek).symm⟩
-    obtain ⟨mid', hmid', hsupp⟩ := exists_mem_support_of_sigma_eq
+    obtain ⟨mid', hmid', hsupp⟩ := exists_eq_some_of_sigma_eq
       (OracleVerifier.append_verifyOn_sigma V (fun path' => (rest path').verifier (e₁.1 path'))
-        e₁.2 stmt
-        data trA trB) hmid
-    rw [mem_support_bind_iff] at hsupp
-    obtain ⟨o, ho, hsupp⟩ := hsupp
-    cases o with
-    | none => simp at hsupp
-    | some m =>
-      have hd := OracleVerifier.append_outputOn V (fun path' => (rest path').verifier (e₁.1 path'))
-        e₁.2
-        stmt data trA trB m ho
-      have hX : (⟨Path.split protocol (fun path' => (rest path').protocol)
-          (Generic.Transcript.append protocol (fun path' => (rest path').protocol) trA trB).path,
-          (tr₂, ek, mid, ((cons protocol V _ rest).verifier e₁).outputOn stmt data
-            (Generic.Transcript.append protocol (fun path' => (rest path').protocol) trA trB))⟩ :
-          (z : (path' : Path protocol) × Path (rest path').protocol) ×
-            OracleTranscript ((rest z.1).suffixAt (k z.1) z.2).protocol ×
-            ((rest z.1).suffixAt (k z.1) z.2).Compatibility × StmtMid × middle.Data) =
-          ⟨⟨trA.path, trB.path⟩, (tr₂', ek', mid',
-            ((rest trA.path).verifier (e₁.1 _)).outputOn m (V.outputOn stmt data trA) trB)⟩ :=
-        Sigma.ext hz (heq_tuple4
-          (Y₁ := fun z : (path' : Path protocol) × Path (rest path').protocol =>
-            OracleTranscript ((rest z.1).suffixAt (k z.1) z.2).protocol)
-          (Y₂ := fun z : (path' : Path protocol) × Path (rest path').protocol =>
-            ((rest z.1).suffixAt (k z.1) z.2).Compatibility)
-          (Y₃ := fun _ => StmtMid) (Y₄ := fun _ => middle.Data) hz htr₂ hek hmid'
-          (heq_of_eq hd))
-      have hacc' := (congrArg (fun X : (z : (path' : Path protocol) × Path (rest path').protocol) ×
-            OracleTranscript ((rest z.1).suffixAt (k z.1) z.2).protocol ×
-            ((rest z.1).suffixAt (k z.1) z.2).Compatibility × StmtMid × middle.Data =>
-          ∃ out, some out ∈ support ((((rest X.1.1).suffixAt (k X.1.1) X.1.2).verifier
-            X.2.2.1).verifyOn X.2.2.2.1 X.2.2.2.2 X.2.1)) hX).mp hacc
-      refine (OracleVerifier.append_outputOn V (fun path' => ((rest path').then (k path')).verifier
-        (e.1 path'))
-        e.2 stmt data trA trC m ho).trans ((then_outputOn_of_accepts (rest trA.path) (k trA.path)
-          trB tr₂' trC hC (e.1 _) (e₁.1 _) ek' m (V.outputOn stmt data trA) mid' hsupp
-          hacc').trans ?_)
-      exact eq_of_heq <| HEq.symm <| congr_arg_heq
-        (fun X : (z : (path' : Path protocol) × Path (rest path').protocol) ×
-            OracleTranscript ((rest z.1).suffixAt (k z.1) z.2).protocol ×
-            ((rest z.1).suffixAt (k z.1) z.2).Compatibility × StmtMid × middle.Data =>
-          (((rest X.1.1).suffixAt (k X.1.1) X.1.2).verifier X.2.2.1).outputOn X.2.2.2.1
-            X.2.2.2.2 X.2.1) hX
+        e₁.2 stmt data trA trB) hmid
+    obtain ⟨m, ho, hsupp⟩ := Option.bind_eq_some_iff.mp hsupp
+    have hd := OracleVerifier.append_outputOn V (fun path' => (rest path').verifier (e₁.1 path'))
+      e₁.2 stmt data trA trB m ho
+    have hX : (⟨Path.split protocol (fun path' => (rest path').protocol)
+        (Generic.Transcript.append protocol (fun path' => (rest path').protocol) trA trB).path,
+        (tr₂, ek, mid, ((cons protocol V _ rest).verifier e₁).outputOn stmt data
+          (Generic.Transcript.append protocol (fun path' => (rest path').protocol) trA trB))⟩ :
+        (z : (path' : Path protocol) × Path (rest path').protocol) ×
+          OracleTranscript ((rest z.1).suffixAt (k z.1) z.2).protocol ×
+          ((rest z.1).suffixAt (k z.1) z.2).Compatibility × StmtMid × middle.Data) =
+        ⟨⟨trA.path, trB.path⟩, (tr₂', ek', mid',
+          ((rest trA.path).verifier (e₁.1 _)).outputOn m (V.outputOn stmt data trA) trB)⟩ :=
+      Sigma.ext hz (heq_tuple4
+        (Y₁ := fun z : (path' : Path protocol) × Path (rest path').protocol =>
+          OracleTranscript ((rest z.1).suffixAt (k z.1) z.2).protocol)
+        (Y₂ := fun z : (path' : Path protocol) × Path (rest path').protocol =>
+          ((rest z.1).suffixAt (k z.1) z.2).Compatibility)
+        (Y₃ := fun _ => StmtMid) (Y₄ := fun _ => middle.Data) hz htr₂ hek hmid'
+        (heq_of_eq hd))
+    have hacc' := (congrArg (fun X : (z : (path' : Path protocol) × Path (rest path').protocol) ×
+          OracleTranscript ((rest z.1).suffixAt (k z.1) z.2).protocol ×
+          ((rest z.1).suffixAt (k z.1) z.2).Compatibility × StmtMid × middle.Data =>
+        ∃ out, (((rest X.1.1).suffixAt (k X.1.1) X.1.2).verifier
+          X.2.2.1).verifyOn X.2.2.2.1 X.2.2.2.2 X.2.1 = some out) hX).mp hacc
+    refine (OracleVerifier.append_outputOn V (fun path' => ((rest path').then (k path')).verifier
+      (e.1 path'))
+      e.2 stmt data trA trC m ho).trans ((then_outputOn_of_accepts (rest trA.path) (k trA.path)
+        trB tr₂' trC hC (e.1 _) (e₁.1 _) ek' m (V.outputOn stmt data trA) mid' hsupp
+        hacc').trans ?_)
+    exact eq_of_heq <| HEq.symm <| congr_arg_heq
+      (fun X : (z : (path' : Path protocol) × Path (rest path').protocol) ×
+          OracleTranscript ((rest z.1).suffixAt (k z.1) z.2).protocol ×
+          ((rest z.1).suffixAt (k z.1) z.2).Compatibility × StmtMid × middle.Data =>
+        (((rest X.1.1).suffixAt (k X.1.1) X.1.2).verifier X.2.2.1).outputOn X.2.2.2.1
+          X.2.2.2.2 X.2.1) hX
 
 
 /-- The suffix that runs the chain `k path` at each leaf path `path` of `c`. -/
 def Suffix.ofFun {StmtIn : Type} {inputOracles : OracleBundle} {StmtOut : Type}
     {outputOracles : OracleBundle} {StmtMid : Type} {middle : OracleBundle} :
-    (c : StageChain ambient StmtIn inputOracles StmtMid middle) →
-      ((path' : Path c.protocol) → StageChain ambient StmtMid middle StmtOut outputOracles) →
+    (c : StageChain StmtIn inputOracles StmtMid middle) →
+      ((path' : Path c.protocol) → StageChain StmtMid middle StmtOut outputOracles) →
       c.Suffix StmtOut outputOracles
   | .nil _, k => k ⟨⟩
   | .cons protocol _ _ rest, k => fun path₁ => Suffix.ofFun (rest path₁) fun path₂ =>
@@ -1082,8 +880,8 @@ def Suffix.ofFun {StmtIn : Type} {inputOracles : OracleBundle} {StmtOut : Type}
 /-- The suffix built from a chain at every leaf path gives back that chain at each leaf path. -/
 @[simp] theorem suffixAt_ofFun {StmtIn : Type} {inputOracles : OracleBundle} {StmtOut : Type}
     {outputOracles : OracleBundle} {StmtMid : Type} {middle : OracleBundle} :
-    (c : StageChain ambient StmtIn inputOracles StmtMid middle) →
-    (k : (path : Path c.protocol) → StageChain ambient StmtMid middle StmtOut outputOracles) →
+    (c : StageChain StmtIn inputOracles StmtMid middle) →
+    (k : (path : Path c.protocol) → StageChain StmtMid middle StmtOut outputOracles) →
     (path : Path c.protocol) → c.suffixAt (Suffix.ofFun c k) path = k path
   | .nil _, _, ⟨⟩ => rfl
   | .cons protocol _ _ rest, k, path =>
@@ -1097,7 +895,7 @@ protocol. The hypothesis `h` transports `tr` along `protocol_then`. The concaten
 parts carry their own compatibility evidence, and the decision does not depend on it. -/
 theorem verifyOn_then {StmtIn : Type} {inputOracles : OracleBundle} {StmtOut : Type}
     {outputOracles : OracleBundle} {StmtMid : Type} {middle : OracleBundle}
-    (c : StageChain ambient StmtIn inputOracles StmtMid middle)
+    (c : StageChain StmtIn inputOracles StmtMid middle)
     (k : c.Suffix StmtOut outputOracles) (e : (c.then k).Compatibility)
     (e₁ : c.Compatibility) (ek : (path : Path c.protocol) → (c.suffixAt k path).Compatibility)
     (compatible : OracleVerifier.OutputCompatibility (c.verifier e₁)
@@ -1115,9 +913,7 @@ theorem verifyOn_then {StmtIn : Type} {inputOracles : OracleBundle} {StmtOut : T
   have hl := then_verifyOn_sigma c k tr₁ tr₂ tr h e e₁ (ek tr₁.path) stmt data
   have hr := OracleVerifier.append_verifyOn_sigma (c.verifier e₁)
     (fun path => (c.suffixAt k path).verifier (ek path)) compatible stmt data tr₁ tr₂
-  refine eq_of_heq (Sigma.mk.inj_iff.mp (hl.trans (Eq.trans ?_ hr.symm))).2
-  refine congrArg (Sigma.mk _) (congrArg (_ >>= ·) (funext fun o => ?_))
-  cases o <;> rfl
+  exact eq_of_heq (Sigma.mk.inj_iff.mp (hl.trans hr.symm)).2
 
 /-- Split a stage chain at any stage, for the output data. On a run that the concatenation
 accepts, the composed verifier of `c.then k` exports the same output data as the append of the
@@ -1125,7 +921,7 @@ composed verifier of `c` and the composed verifiers of the suffix chains on the 
 of the appended protocol. -/
 theorem outputOn_then {StmtIn : Type} {inputOracles : OracleBundle} {StmtOut : Type}
     {outputOracles : OracleBundle} {StmtMid : Type} {middle : OracleBundle}
-    (c : StageChain ambient StmtIn inputOracles StmtMid middle)
+    (c : StageChain StmtIn inputOracles StmtMid middle)
     (k : c.Suffix StmtOut outputOracles) (e : (c.then k).Compatibility)
     (e₁ : c.Compatibility) (ek : (path : Path c.protocol) → (c.suffixAt k path).Compatibility)
     (compatible : OracleVerifier.OutputCompatibility (c.verifier e₁)
@@ -1135,24 +931,20 @@ theorem outputOn_then {StmtIn : Type} {inputOracles : OracleBundle} {StmtOut : T
     (tr : OracleTranscript (c.then k).protocol)
     (h : HEq tr (Generic.Transcript.append c.protocol
       (fun path => (c.suffixAt k path).protocol) tr₁ tr₂))
-    (hacc : ∃ out, some out ∈ support (((c.then k).verifier e).verifyOn stmt data tr)) :
+    (hacc : ∃ out, ((c.then k).verifier e).verifyOn stmt data tr = some out) :
     ((c.then k).verifier e).outputOn stmt data tr =
       ((c.verifier e₁).append (fun path => (c.suffixAt k path).verifier (ek path))
         compatible).outputOn
         stmt data (Generic.Transcript.append c.protocol (fun path => (c.suffixAt k path).protocol)
           tr₁ tr₂) := by
   obtain ⟨out, hout⟩ := hacc
-  obtain ⟨out', -, hout'⟩ := exists_mem_support_of_sigma_eq
+  obtain ⟨out', -, hout'⟩ := exists_eq_some_of_sigma_eq
     (then_verifyOn_sigma c k tr₁ tr₂ tr h e e₁ (ek tr₁.path) stmt data) hout
-  rw [mem_support_bind_iff] at hout'
-  obtain ⟨o, ho, hout'⟩ := hout'
-  cases o with
-  | none => simp at hout'
-  | some mid =>
-    exact (then_outputOn_of_accepts c k tr₁ tr₂ tr h e e₁ (ek tr₁.path) stmt data mid ho
-      ⟨out', hout'⟩).trans (OracleVerifier.append_outputOn (c.verifier e₁)
-        (fun path => (c.suffixAt k path).verifier (ek path)) compatible stmt data tr₁ tr₂ mid
-          ho).symm
+  obtain ⟨mid, ho, hout'⟩ := Option.bind_eq_some_iff.mp hout'
+  exact (then_outputOn_of_accepts c k tr₁ tr₂ tr h e e₁ (ek tr₁.path) stmt data mid ho
+    ⟨out', hout'⟩).trans (OracleVerifier.append_outputOn (c.verifier e₁)
+      (fun path => (c.suffixAt k path).verifier (ek path)) compatible stmt data tr₁ tr₂ mid
+        ho).symm
 
 
 end Then

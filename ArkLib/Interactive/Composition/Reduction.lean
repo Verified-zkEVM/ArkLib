@@ -25,9 +25,11 @@ that accepts with some intermediate statement, as `(R₂ path).verifier` from th
 suffix transcript.
 
 A run of the composed reduction performs both interactions before any decision. The prefix
-decision is therefore made after the suffix interaction, and sees the ambient oracle state that
-the suffix interaction left. `Reduction.append_runOutcome` makes this order explicit, and the
-completeness theorems need a hypothesis that undoes it.
+decision of a plain reduction is therefore made after the suffix interaction, and sees the
+ambient oracle state that the suffix interaction left. `Reduction.append_runOutcome` makes this
+order explicit, and the plain completeness theorems need a hypothesis that undoes it. An oracle
+decision queries only the input oracles and the oracle messages, so for oracle reductions the
+order does not matter.
 
 ## Main definitions
 
@@ -56,8 +58,9 @@ An oracle verifier's output oracles are given by an output map, which sees the i
 and the view transcript, but not the intermediate statement that the prefix accepted. The suffix's
 output map, in contrast, is indexed by that intermediate statement. The certificate `compatible`
 (`OracleVerifier.OutputCompatibility`) supplies one composite output map that agrees with the
-suffix's map on every intermediate statement the prefix can accept. The prefix decision may query
-ambient oracles, which an output map cannot, so the composite map cannot simply rerun it.
+suffix's map on every intermediate statement the prefix can accept. An output map is fixed by the
+input statement and the view, so it cannot read the intermediate statement that the prefix
+decision computes.
 
 Completeness of both compositions is in `ArkLib/Interactive/Security/Composition/Completeness.lean`.
 -/
@@ -203,63 +206,62 @@ end reduction
 
 section onAccept
 
-variable {ι : Type} {ambient : OracleSpec ι} {protocol : OracleProtocol} {StmtIn : Type}
+variable {protocol : OracleProtocol} {StmtIn : Type}
   {StmtOut : Type} {inputOracles : OracleBundle} {outputOracles : OracleBundle}
   {ProverOut : OracleTranscript protocol → Type}
 
 /-- The decision of an oracle verifier on an optional input claim, a statement with its input
-oracle data. On `none` it rejects without queries. On `some c` it decides on `tr` from `c` and
-pairs an accepted statement with the output data. This is the oracle form of the decision of
+oracle data. On `none` it rejects. On `some c` it decides on `tr` from `c` and pairs an accepted
+statement with the output data. This is the oracle form of the decision of
 `Verifier.onAccept`. -/
-def OracleVerifier.verifyOnAccept (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles
+def OracleVerifier.verifyOnAccept (V : OracleVerifier protocol StmtIn StmtOut inputOracles
     outputOracles)
     (claim : Option (StmtIn × inputOracles.Data)) (tr : OracleTranscript protocol) :
-    OracleComp ambient (Option (OracleVerifier.Output StmtOut outputOracles)) :=
+    Option (OracleVerifier.Output StmtOut outputOracles) :=
   match claim with
-  | none => pure none
-  | some c => Option.map (fun t => (t, V.outputOn c.1 c.2 tr)) <$> V.verifyOn c.1 c.2 tr
+  | none => none
+  | some c => (V.verifyOn c.1 c.2 tr).map fun t => (t, V.outputOn c.1 c.2 tr)
 
-/-- The private-coin run equals the prover and sampler interaction followed by `verifyOn` on
-the resulting transcript. An accepted verdict pairs the output statement with `outputOn`. -/
-theorem OracleVerifier.runWithCoins_eq_verifyOn (V : OracleVerifier ambient protocol StmtIn StmtOut
-    inputOracles outputOracles)
-    (stmt : StmtIn) (data : inputOracles.Data) (prover : OracleProverStrategy (unifSpec + ambient)
-      protocol ProverOut) :
-    V.runWithCoins stmt data prover = (do
+/-- The run equals the prover and sampler interaction followed by `verifyOn` on the resulting
+transcript. An accepted verdict pairs the output statement with `outputOn`. -/
+theorem OracleVerifier.run_eq_verifyOn {ι : Type} {spec : OracleSpec ι}
+    (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles)
+    (stmt : StmtIn) (data : inputOracles.Data)
+    (prover : OracleProverStrategy spec protocol ProverOut) :
+    V.run stmt data prover = (do
       let ⟨tr, out, _⟩ ← Interaction.TwoParty.Lens.run protocol
-        (prover.simulate QueryImpl.proverWithCoins)
-        (sampler oracleRoles protocol QueryImpl.challengeWithCoins)
-      let verdict ← simulateQ QueryImpl.verifierWithCoins (V.verifyOn stmt data tr)
-      pure ⟨tr, out, verdict.map fun t => (t, V.outputOn stmt data tr)⟩) := by
-  rw [OracleVerifier.runWithCoins_eq V stmt data prover (OracleSpec.SubSpec.identity ambient),
-    OracleVerifier.liftWorld_self]
-  simp only [OracleVerifier.verifyOn, OracleVerifier.simulateQ_verifyWith, OracleVerifier.outputOn]
+        (prover.simulate (QueryImpl.ofLift spec
+          (OracleComp (spec + challengeSpec oracleRoles protocol))))
+        (sampler oracleRoles protocol (QueryImpl.ofLift (challengeSpec oracleRoles protocol)
+          (OracleComp (spec + challengeSpec oracleRoles protocol))))
+      pure ⟨tr, out, (V.verifyOn stmt data tr).map fun t => (t, V.outputOn stmt data tr)⟩) := by
+  unfold OracleVerifier.run OracleVerifier.executeWith
+  simp only [_root_.map_bind, bind_map_left, LawfulApplicative.map_pure]
+  rfl
 
 /-- Run the prover with private coins on an optional input claim. If the claim supplies a
 statement and input oracle data, the verifier decides on that input and the transcript.
 With no claim, the prover still interacts and the verifier rejects. -/
 def OracleVerifier.runOnAccept
-    (V : OracleVerifier ambient protocol StmtIn StmtOut inputOracles outputOracles)
+    (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles)
     (claim : Option (StmtIn × inputOracles.Data))
-    (prover : OracleProverStrategy (unifSpec + ambient) protocol ProverOut) :
-    OracleComp (unifSpec + (ambient + challengeSpec oracleRoles protocol))
+    (prover : OracleProverStrategy unifSpec protocol ProverOut) :
+    OracleComp (unifSpec + challengeSpec oracleRoles protocol)
       (Outcome oracleRoles protocol ProverOut (OracleVerifier.Output StmtOut outputOracles)) := do
   let ⟨tr, out, _⟩ ← Interaction.TwoParty.Lens.run protocol
-    (prover.simulate QueryImpl.proverWithCoins)
-        (sampler oracleRoles protocol QueryImpl.challengeWithCoins)
-  let verdict ← simulateQ QueryImpl.verifierWithCoins (V.verifyOnAccept claim tr)
-  pure ⟨tr, out, verdict⟩
+    (prover.simulate (QueryImpl.ofLift unifSpec
+      (OracleComp (unifSpec + challengeSpec oracleRoles protocol))))
+    (sampler oracleRoles protocol (QueryImpl.ofLift (challengeSpec oracleRoles protocol)
+      (OracleComp (unifSpec + challengeSpec oracleRoles protocol))))
+  pure ⟨tr, out, V.verifyOnAccept claim tr⟩
 
-/-- With a supplied claim, `runOnAccept` equals `runWithCoins` on its statement and oracle data. -/
-theorem OracleVerifier.runOnAccept_some (V : OracleVerifier ambient protocol StmtIn StmtOut
+/-- With a supplied claim, `runOnAccept` equals `run` on its statement and oracle data. -/
+theorem OracleVerifier.runOnAccept_some (V : OracleVerifier protocol StmtIn StmtOut
     inputOracles outputOracles)
-    (c : StmtIn × inputOracles.Data) (prover : OracleProverStrategy (unifSpec + ambient)
-      protocol ProverOut) :
-    V.runOnAccept (some c) prover = V.runWithCoins c.1 c.2 prover := by
-  rw [OracleVerifier.runWithCoins_eq_verifyOn, OracleVerifier.runOnAccept]
-  refine bind_congr fun r => ?_
-  obtain ⟨tr, out, ⟨⟩⟩ := r
-  simp only [OracleVerifier.verifyOnAccept, simulateQ_map, bind_map_left]
+    (c : StmtIn × inputOracles.Data) (prover : OracleProverStrategy unifSpec protocol ProverOut) :
+    V.runOnAccept (some c) prover = V.run c.1 c.2 prover := by
+  rw [OracleVerifier.run_eq_verifyOn, OracleVerifier.runOnAccept]
+  rfl
 
 end onAccept
 
@@ -267,7 +269,7 @@ end onAccept
 
 section oracleReduction
 
-variable {ι : Type} {ambient : OracleSpec ι} {inputOracles : OracleBundle}
+variable {inputOracles : OracleBundle}
   {protocol₁ : OracleProtocol} {protocol₂ : Path protocol₁ → OracleProtocol}
   {StmtIn WitIn StmtMid : Type} {middle : OracleBundle} {WitMid : Type}
   {StmtOut : Type} {outputOracles : OracleBundle} {WitOut : Type}
@@ -280,11 +282,11 @@ The verifier is `OracleVerifier.append` with the output-map certificate `compati
 `Generic.ProverStrategy.append` of the prefix prover and the suffix prover
 `(R₂ path).prover c.1 c.2 w`. -/
 def OracleReduction.append
-    (R₁ : OracleReduction ambient protocol₁ StmtIn inputOracles WitIn StmtMid middle WitMid)
+    (R₁ : OracleReduction protocol₁ StmtIn inputOracles WitIn StmtMid middle WitMid)
     (R₂ : (path : Path protocol₁) →
-      OracleReduction ambient (protocol₂ path) StmtMid middle WitMid StmtOut outputOracles WitOut)
+      OracleReduction (protocol₂ path) StmtMid middle WitMid StmtOut outputOracles WitOut)
     (compatible : OracleVerifier.OutputCompatibility R₁.verifier fun path => (R₂ path).verifier) :
-    OracleReduction ambient (protocol₁.append protocol₂) StmtIn inputOracles WitIn StmtOut
+    OracleReduction (protocol₁.append protocol₂) StmtIn inputOracles WitIn StmtOut
       outputOracles WitOut where
   prover stmt data w := Generic.ProverStrategy.append (R₁.prover stmt data w) fun tr mid =>
     pure ((R₂ (Generic.Transcript.path tr)).prover mid.1.1 mid.1.2 mid.2)
@@ -293,30 +295,29 @@ def OracleReduction.append
 /-- Sequential composition of oracle proofs: the prefix oracle reduction outputs an intermediate
 claim and witness, and the suffix is an oracle proof. -/
 abbrev OracleProof.append
-    (R₁ : OracleReduction ambient protocol₁ StmtIn inputOracles WitIn StmtMid middle WitMid)
-    (R₂ : (path : Path protocol₁) → OracleProof ambient (protocol₂ path) StmtMid middle WitMid)
+    (R₁ : OracleReduction protocol₁ StmtIn inputOracles WitIn StmtMid middle WitMid)
+    (R₂ : (path : Path protocol₁) → OracleProof (protocol₂ path) StmtMid middle WitMid)
     (compatible : OracleVerifier.OutputCompatibility R₁.verifier fun path => (R₂ path).verifier) :
-    OracleProof ambient (protocol₁.append protocol₂) StmtIn inputOracles WitIn :=
+    OracleProof (protocol₁.append protocol₂) StmtIn inputOracles WitIn :=
   OracleReduction.append R₁ R₂ compatible
 
 /-- The prefix decision on `tr₁` followed, after acceptance, by the suffix decision on `tr₂`
 from the prefix output data. -/
 def OracleVerifier.appendVerifyOn
-    (V₁ : OracleVerifier ambient protocol₁ StmtIn StmtMid inputOracles middle)
-    (V₂ : (path : Path protocol₁) → OracleVerifier ambient (protocol₂ path) StmtMid
+    (V₁ : OracleVerifier protocol₁ StmtIn StmtMid inputOracles middle)
+    (V₂ : (path : Path protocol₁) → OracleVerifier (protocol₂ path) StmtMid
       StmtOut middle outputOracles)
     (stmt : StmtIn) (data : inputOracles.Data)
     (tr₁ : OracleTranscript protocol₁) (tr₂ : OracleTranscript (protocol₂ tr₁.path)) :
-    OracleComp ambient (Option StmtOut) :=
-  V₁.verifyOn stmt data tr₁ >>= fun
-    | none => pure none
-    | some mid => (V₂ tr₁.path).verifyOn mid (V₁.outputOn stmt data tr₁) tr₂
+    Option StmtOut :=
+  (V₁.verifyOn stmt data tr₁).bind fun mid =>
+    (V₂ tr₁.path).verifyOn mid (V₁.outputOn stmt data tr₁) tr₂
 
 /-- On an appended transcript, the composed oracle decision is the prefix decision followed,
 after acceptance, by the suffix decision from the prefix output data. -/
 theorem OracleVerifier.append_verifyOn_append
-    (V₁ : OracleVerifier ambient protocol₁ StmtIn StmtMid inputOracles middle)
-    (V₂ : (path : Path protocol₁) → OracleVerifier ambient (protocol₂ path) StmtMid StmtOut
+    (V₁ : OracleVerifier protocol₁ StmtIn StmtMid inputOracles middle)
+    (V₂ : (path : Path protocol₁) → OracleVerifier (protocol₂ path) StmtMid StmtOut
       middle outputOracles)
     (compatible : OracleVerifier.OutputCompatibility V₁ V₂) (stmt : StmtIn)
       (data : inputOracles.Data)
@@ -327,19 +328,19 @@ theorem OracleVerifier.append_verifyOn_append
   OracleVerifier.append_verifyOn V₁ V₂ compatible stmt data tr₁ tr₂
 
 /-- A run of an appended oracle reduction is the prefix interaction, the suffix interaction
-against the handed-over suffix prover, the prefix decision, and the suffix decision after
+against the handed-over suffix prover, then the prefix decision and the suffix decision after
 acceptance. The output data is the composed verifier's output data on the whole transcript. -/
 theorem OracleReduction.append_runOutcome
-    (R₁ : OracleReduction ambient protocol₁ StmtIn inputOracles WitIn StmtMid middle WitMid)
+    (R₁ : OracleReduction protocol₁ StmtIn inputOracles WitIn StmtMid middle WitMid)
     (R₂ : (path : Path protocol₁) →
-      OracleReduction ambient (protocol₂ path) StmtMid middle WitMid StmtOut outputOracles WitOut)
+      OracleReduction (protocol₂ path) StmtMid middle WitMid StmtOut outputOracles WitOut)
     (compatible : OracleVerifier.OutputCompatibility R₁.verifier fun path => (R₂ path).verifier)
     (stmt : StmtIn) (data : inputOracles.Data) (w : WitIn) :
-    let full := unifSpec + (ambient + challengeSpec oracleRoles (protocol₁.append protocol₂))
-    let toFull : QueryImpl (unifSpec + ambient) (OracleComp full) := QueryImpl.proverWithCoins
+    let full := unifSpec + challengeSpec oracleRoles (protocol₁.append protocol₂)
+    let toFull : QueryImpl unifSpec (OracleComp full) := QueryImpl.ofLift unifSpec (OracleComp full)
     let draw : (c : ChallengeNode oracleRoles (protocol₁.append protocol₂)) →
         OracleComp full (challengeSpec oracleRoles (protocol₁.append protocol₂) c) :=
-      QueryImpl.challengeWithCoins
+      QueryImpl.ofLift (challengeSpec oracleRoles (protocol₁.append protocol₂)) (OracleComp full)
     (R₁.append R₂ compatible).runOutcome stmt data w = (do
       let o ← Interaction.TwoParty.Lens.run protocol₁
         (Generic.ProverStrategy.simulate toFull (R₁.prover stmt data w))
@@ -349,14 +350,13 @@ theorem OracleReduction.append_runOutcome
           ((R₂ (Generic.Transcript.path o.1)).prover o.2.1.1.1 o.2.1.1.2 o.2.1.2))
         (sampler oracleRoles _ (suffixDraw oracleRoles protocol₁ protocol₂ draw
           (Generic.Transcript.path o.1)))
-      let v ← simulateQ QueryImpl.verifierWithCoins (OracleVerifier.appendVerifyOn R₁.verifier
-        (fun path => (R₂ path).verifier) stmt data o.1 r.1)
       pure ⟨Generic.Transcript.append protocol₁ protocol₂ o.1 r.1, r.2.1,
-        v.map fun u => (u,
+        (OracleVerifier.appendVerifyOn R₁.verifier (fun path => (R₂ path).verifier) stmt data
+          o.1 r.1).map fun u => (u,
           (R₁.verifier.append (fun path => (R₂ path).verifier) compatible).outputOn stmt data
             (Generic.Transcript.append protocol₁ protocol₂ o.1 r.1))⟩) := by
   intro full toFull draw
-  simp only [OracleReduction.runOutcome, OracleVerifier.runWithCoins_eq_verifyOn,
+  simp only [OracleReduction.runOutcome, OracleVerifier.run_eq_verifyOn,
     OracleReduction.append]
   rw [sampler_append_eq]
   rw [Generic.ProverStrategy.simulate_append]
@@ -368,9 +368,8 @@ theorem OracleReduction.append_runOutcome
   refine bind_congr fun r => ?_
   rcases r with ⟨tr₂, out, ⟨⟩⟩
   dsimp only
-  have hd := OracleVerifier.append_verifyOn_append R₁.verifier (fun path => (R₂ path).verifier)
-    compatible stmt data tr₁ tr₂
-  rw [hd]
+  rw [OracleVerifier.append_verifyOn_append R₁.verifier (fun path => (R₂ path).verifier)
+    compatible stmt data tr₁ tr₂]
 
 /-- A run of an appended oracle reduction with the two decisions separated: the prefix
 interaction, the suffix interaction, the prefix decision, and the suffix decision on the
@@ -379,16 +378,16 @@ statement with the prefix output data. The output data of an accepted run is the
 data. This form does not mention the certificate `compatible`:
 the certificate fixes the composed output data only off the accepted runs. -/
 theorem OracleReduction.append_runOutcome_eq_onAccept
-    (R₁ : OracleReduction ambient protocol₁ StmtIn inputOracles WitIn StmtMid middle WitMid)
+    (R₁ : OracleReduction protocol₁ StmtIn inputOracles WitIn StmtMid middle WitMid)
     (R₂ : (path : Path protocol₁) →
-      OracleReduction ambient (protocol₂ path) StmtMid middle WitMid StmtOut outputOracles WitOut)
+      OracleReduction (protocol₂ path) StmtMid middle WitMid StmtOut outputOracles WitOut)
     (compatible : OracleVerifier.OutputCompatibility R₁.verifier fun path => (R₂ path).verifier)
     (stmt : StmtIn) (data : inputOracles.Data) (w : WitIn) :
-    let full := unifSpec + (ambient + challengeSpec oracleRoles (protocol₁.append protocol₂))
-    let toFull : QueryImpl (unifSpec + ambient) (OracleComp full) := QueryImpl.proverWithCoins
+    let full := unifSpec + challengeSpec oracleRoles (protocol₁.append protocol₂)
+    let toFull : QueryImpl unifSpec (OracleComp full) := QueryImpl.ofLift unifSpec (OracleComp full)
     let draw : (c : ChallengeNode oracleRoles (protocol₁.append protocol₂)) →
         OracleComp full (challengeSpec oracleRoles (protocol₁.append protocol₂) c) :=
-      QueryImpl.challengeWithCoins
+      QueryImpl.ofLift (challengeSpec oracleRoles (protocol₁.append protocol₂)) (OracleComp full)
     (R₁.append R₂ compatible).runOutcome stmt data w = (do
       let o ← Interaction.TwoParty.Lens.run protocol₁
         (Generic.ProverStrategy.simulate toFull (R₁.prover stmt data w))
@@ -398,34 +397,20 @@ theorem OracleReduction.append_runOutcome_eq_onAccept
           ((R₂ (Generic.Transcript.path o.1)).prover o.2.1.1.1 o.2.1.1.2 o.2.1.2))
         (sampler oracleRoles _ (suffixDraw oracleRoles protocol₁ protocol₂ draw
           (Generic.Transcript.path o.1)))
-      let mid ← simulateQ QueryImpl.verifierWithCoins (R₁.verifier.verifyOn stmt data o.1)
-      let v ← simulateQ QueryImpl.verifierWithCoins
-        ((R₂ (Generic.Transcript.path o.1)).verifier.verifyOnAccept
-        (mid.map fun t => (t, R₁.verifier.outputOn stmt data o.1)) r.1)
-      pure ⟨Generic.Transcript.append protocol₁ protocol₂ o.1 r.1, r.2.1, v⟩) := by
+      pure ⟨Generic.Transcript.append protocol₁ protocol₂ o.1 r.1, r.2.1,
+        (R₂ (Generic.Transcript.path o.1)).verifier.verifyOnAccept
+          ((R₁.verifier.verifyOn stmt data o.1).map fun t =>
+            (t, R₁.verifier.outputOn stmt data o.1)) r.1⟩) := by
   intro full toFull draw
   rw [OracleReduction.append_runOutcome]
   refine bind_congr fun o => bind_congr fun r => ?_
-  simp only [OracleVerifier.appendVerifyOn, simulateQ_bind, bind_assoc]
-  refine bind_congr_of_forall_mem_support _ fun mid hmid => ?_
-  cases mid with
-  | none =>
-    simp only [Option.map_none, OracleVerifier.verifyOnAccept, simulateQ_pure,
-      LawfulMonad.pure_bind]
+  simp only [OracleVerifier.appendVerifyOn]
+  cases hmid : R₁.verifier.verifyOn stmt data o.1 with
+  | none => rfl
   | some m =>
-    have hm : some m ∈ support (R₁.verifier.verifyOn stmt data o.1) :=
-      support_simulateQ_subset _ _ hmid
     have hout := OracleVerifier.append_outputOn R₁.verifier (fun path => (R₂ path).verifier)
-      compatible stmt data o.1 r.1 m hm
-    simp only [Option.map_some, OracleVerifier.verifyOnAccept, simulateQ_map, bind_map_left]
-    have hf : (fun u : StmtOut => (u,
-        (R₁.verifier.append (fun path => (R₂ path).verifier) compatible).outputOn stmt data
-          (Generic.Transcript.append protocol₁ protocol₂ o.1 r.1))) =
-        fun t : StmtOut => (t, (R₂ (Generic.Transcript.path o.1)).verifier.outputOn m
-          (R₁.verifier.outputOn stmt data o.1) r.1) := by
-      funext u
-      exact congrArg _ hout
-    rw [hf]
+      compatible stmt data o.1 r.1 m hmid
+    simp only [Option.bind_some, Option.map_some, OracleVerifier.verifyOnAccept, hout]
 
 end oracleReduction
 

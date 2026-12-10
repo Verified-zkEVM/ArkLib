@@ -20,11 +20,12 @@ It splits the round variable, evaluates the coefficients at the challenge prefix
 contributes once for each index. The construction accepts arbitrary individual degree bounds and
 arbitrary finite domains. It is a direct enumeration and makes no running-time claim.
 
-This module owns the enumeration and the proofs that every client shares: interpretation as a sum
-of restrictions, the degree bound and the bounded message. `projectedRoundPolynomial` in
-`Sumcheck.Impl.Projection` specializes it to an injective domain and relates it to
-`Sumcheck.Spec`. `Sumcheck.Computable.indexedRoundPolynomial_toPoly` relates it to the
-indexed projection of the Sumcheck core. This module imports neither of those layers.
+This module owns the enumeration and the proofs that every client shares: interpretation as a sum of
+restrictions, the degree bound and the bounded message. `restrictionSum` states the first two for an
+arbitrary finite family of points, so that a client with its own points, such as
+`Sumcheck.Relative.roundPolynomial`, needs no casts through a challenge prefix.
+`projectedRoundPolynomial` in `Sumcheck.Impl.Projection` specializes it to an injective domain and
+relates it to `Sumcheck.Spec`. This module does not import that layer.
 -/
 
 @[expose] public section
@@ -60,6 +61,45 @@ theorem toPoly_sum {ι : Type*} (s : Finset ι) (f : ι → CPolynomial R) :
   classical
   exact CPolynomial.toPoly_sum
 
+/-- **A sum of restrictions to lines.** For points `pts x : Fin n → R`, the sum over `x` of the
+univariate polynomials obtained from `poly` by keeping variable `i` and evaluating the other `n`
+variables at `pts x`. Honest Sum-check round messages have this form: `indexedRoundPolynomial`
+takes the challenge prefix followed by `D ∘ x` as its points, and `Sumcheck.Relative` takes
+`D ∘ x` with `i = 0`. -/
+def restrictionSum {ι : Type*} [Fintype ι] (i : Fin (n + 1)) (pts : ι → Fin n → R)
+    (poly : CMvPolynomial (n + 1) R) : CPolynomial R :=
+  ∑ x, CPolynomial.mapRingHom (evalHom (pts x)) (finSuccEquivNth i poly)
+
+/-- A sum of restrictions interprets as the sum of the mathematical restrictions
+`MvPolynomial.evalExcept i (pts x)`. -/
+theorem restrictionSum_toPoly {ι : Type*} [Fintype ι] (i : Fin (n + 1)) (pts : ι → Fin n → R)
+    (poly : CMvPolynomial (n + 1) R) :
+    (restrictionSum i pts poly).toPoly =
+      ∑ x, (CPoly.fromCMvPolynomial poly).evalExcept i (pts x) := by
+  rw [restrictionSum, toPoly_sum]
+  simp_rw [projectedSummand_toPoly]
+  rfl
+
+/-- A bound on the degree of `poly` in variable `i` bounds the degree of every sum of
+restrictions that keeps variable `i`, whatever the points. -/
+theorem restrictionSum_natDegree_le {ι : Type*} [Fintype ι] (i : Fin (n + 1))
+    (pts : ι → Fin n → R) (poly : CMvPolynomial (n + 1) R) (hpoly : poly.degreeOf i ≤ deg) :
+    (restrictionSum i pts poly).natDegree ≤ deg := by
+  rw [CPolynomial.natDegree_toPoly, restrictionSum_toPoly]
+  exact Polynomial.natDegree_sum_le_of_forall_le _ _ fun x _ =>
+    (MvPolynomial.natDegree_evalExcept_le i _ _).trans
+      ((congrFun (CPoly.degreeOf_equiv (S := R) (p := poly)) i).symm.le.trans hpoly)
+
+/-- The extended-degree form of `restrictionSum_natDegree_le`, the bound that a bounded message
+records. -/
+theorem restrictionSum_degree_le {ι : Type*} [Fintype ι] (i : Fin (n + 1))
+    (pts : ι → Fin n → R) (poly : CMvPolynomial (n + 1) R) (hpoly : poly.degreeOf i ≤ deg) :
+    (restrictionSum i pts poly).degree ≤ (deg : WithBot ℕ) := by
+  rw [CPolynomial.degree_toPoly]
+  apply Polynomial.natDegree_le_iff_degree_le.mp
+  rw [← CPolynomial.natDegree_toPoly]
+  exact restrictionSum_natDegree_le i pts poly hpoly
+
 /-- Enumerate the honest round-`i` polynomial over the suffix domain indices. The point fixes the
 first `i` coordinates to the challenges and the remaining `n - i` coordinates to `D ∘ x`. -/
 def indexedRoundPolynomial (D : Fin m → R) (i : Fin (n + 1))
@@ -74,33 +114,22 @@ theorem indexedRoundPolynomial_toPoly (D : Fin m → R) (i : Fin (n + 1))
     (challenges : Fin i.castSucc → R) (poly : CMvPolynomial (n + 1) R) :
     (indexedRoundPolynomial D i challenges poly).toPoly =
       ∑ x : Fin (n - i) → Fin m, (CPoly.fromCMvPolynomial poly).evalExcept i
-        (Fin.append challenges (D ∘ x) ∘ Fin.cast (by have := i.isLt; simp; omega)) := by
-  unfold indexedRoundPolynomial
-  rw [toPoly_sum]
-  simp_rw [projectedSummand_toPoly]
-  rfl
+        (Fin.append challenges (D ∘ x) ∘ Fin.cast (by have := i.isLt; simp; omega)) :=
+  restrictionSum_toPoly i _ poly
 
 /-- Individual degree bounds on the input bound the degree of each enumerated message. -/
 theorem indexedRoundPolynomial_natDegree_le (D : Fin m → R) (i : Fin (n + 1))
     (challenges : Fin i.castSucc → R) (poly : CMvPolynomial (n + 1) R)
     (hpoly : ∀ j, poly.degreeOf j ≤ deg) :
-    (indexedRoundPolynomial D i challenges poly).natDegree ≤ deg := by
-  classical
-  rw [CPolynomial.natDegree_toPoly, indexedRoundPolynomial_toPoly]
-  apply Polynomial.natDegree_sum_le_of_forall_le
-  intro x _
-  exact (MvPolynomial.natDegree_evalExcept_le i _ _).trans
-    ((congrFun (CPoly.degreeOf_equiv (S := R) (p := poly)) i).symm.le.trans (hpoly i))
+    (indexedRoundPolynomial D i challenges poly).natDegree ≤ deg :=
+  restrictionSum_natDegree_le i _ poly (hpoly i)
 
 /-- Individual degree bounds also bound the extended natural degree used by messages. -/
 theorem indexedRoundPolynomial_degree_le (D : Fin m → R) (i : Fin (n + 1))
     (challenges : Fin i.castSucc → R) (poly : CMvPolynomial (n + 1) R)
     (hpoly : ∀ j, poly.degreeOf j ≤ deg) :
-    (indexedRoundPolynomial D i challenges poly).degree ≤ (deg : WithBot ℕ) := by
-  rw [CPolynomial.degree_toPoly]
-  apply Polynomial.natDegree_le_iff_degree_le.mp
-  rw [← CPolynomial.natDegree_toPoly]
-  exact indexedRoundPolynomial_natDegree_le D i challenges poly hpoly
+    (indexedRoundPolynomial D i challenges poly).degree ≤ (deg : WithBot ℕ) :=
+  restrictionSum_degree_le i _ poly (hpoly i)
 
 /-- Package the enumerated round polynomial as a degree-bounded coefficient array. -/
 def indexedRoundMessage (D : Fin m → R) (i : Fin (n + 1))

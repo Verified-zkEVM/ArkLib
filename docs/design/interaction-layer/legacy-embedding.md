@@ -12,7 +12,7 @@ forms between the layers. Nothing here changes the legacy layer. The embedding r
 | `Protocol` | `protocol pSpec`, the plain tree of a legacy specification, and `oracleProtocol pSpec`, its oracle tree. Also `transcriptEquiv`, which identifies runtime paths with legacy full transcripts. |
 | `Prover` | `embedProver`, which turns a legacy prover into a focal strategy slot for slot. Also `legacySampler`, the public-coin sampler indexed by legacy challenge rounds. |
 | `Verifier` | `embedVerifier` and `embedReduction`. The verifier decides on the decoded transcript. |
-| `OracleReduction` | `embedOracleProver` and `embedOracleVerifier` on the oracle tree, for both legacy oracle-output representations. `OracleMap.ofLegacySimulation` turns a legacy output-oracle simulation into an oracle map. `supportedAnswer` picks an ambient answer from the support of an ambient implementation, so clients with `init` and `impl` can derive the required instance locally, as the Sumcheck security transfers do. |
+| `OracleReduction` | `embedOracleProver` and `embedOracleVerifier` on the oracle tree, for both legacy oracle-output representations (specialized to legacy spec `[]ₒ`). `OracleMap.ofLegacySimulation` turns a legacy output-oracle simulation into an oracle map without needing an `Inhabited` instance on response types. |
 | `Execution` | The common outcome, the execution correspondence and its logged form. |
 | `OracleExecution` | The execution correspondence on the oracle tree: transport of oracle-tree strategies to the plain tree, the transcript read off a run, and `oracleFinalize`. |
 | `Security` | The completeness, soundness and knowledge-soundness transfers, the legacy transcript prefix of a full prefix, and the round-by-round transfers. |
@@ -219,10 +219,10 @@ On the runtime path `tr` of an actual run:
   `(oracleDecode pSpec tr).challenges`.
 - `pathMessages_oracleMessages`: the data of the message oracles are
   `(oracleDecode pSpec tr).messages`.
-- `simulateQ_embedOracleVerifier_verify`: the routed decision, answered from the input data and
-  the path's oracle messages, is legacy `verify` on the decoded challenges under
-  `simOracle2 oSpec oStmt (oracleDecode pSpec tr).messages`. The ambient queries go to any
-  implementation in a lawful monad: the identity, a stateful implementation, or a logging one.
+- `embedOracleVerifier_verifyWith`: the decision, answered from the input data and the path's
+  oracle messages, equals `emptyValue` of legacy `verify` on the decoded challenges under
+  `simOracle2 []ₒ oStmt (oracleDecode pSpec tr).messages`. Because `OracleVerifier` has no ambient
+  oracle, this is a value equation.
 - `embedOracleVerifier_outputMap_f`: the output data are
   `V.materializeOutput (oracleDecode pSpec tr).challenges oStmt (oracleDecode pSpec tr).messages`.
 
@@ -273,25 +273,23 @@ notions are defined through `V.toVerifier`.
 
 ### Straight-line knowledge soundness
 
-`OracleKnowledge` states the straight-line transfers for `embedOracleVerifier V`. Its proofs
-restate classical knowledge soundness of the oracle verifier with
-`OracleVerifier.classicalKnowledgeSoundnessWith_iff` in the classical straight-line oracle
+`OracleKnowledge` states the straight-line transfers for `embedOracleVerifier V` (with the legacy
+spec specialized to `[]ₒ`). Its proofs restate classical knowledge soundness of the oracle verifier
+with `OracleVerifier.classicalKnowledgeSoundnessWith_iff` in the classical straight-line oracle
 interface `OracleVerifier.classicalStraightLine`, with the judgement
-`(knowledgeOutputDecoderOn (oracleProtocol pSpec)).judgement`: the verifier's output statement and output oracle data, with the
-prover's output witness. The oracle extraction game logs the decision before its input-oracle and
-message queries are answered, and gives the extractor the ambient part of that log.
+`(knowledgeOutputDecoderOn (oracleProtocol pSpec)).judgement`: the verifier's output statement and
+output oracle data, with the prover's output witness. Because `OracleVerifier` has no ambient
+oracle, the oracle extractor takes no world-query logs (`liftOracleExtractor` passes empty logs and
+answers coins through `coinsOfPlain`).
 
 - `runEq_ambientLogged_oracleProver`: for every starting state, the decoded logged prover-sampler
   run on the oracle tree agrees in distribution with the decoded logged run of the transported
   prover on the plain tree, including the transcript, prover output, shared-oracle log and final
-  shared state. With
-  `runEq_ambientLogged_prover` it reaches the legacy logged prover run.
-- `oracleExtractionGame_embed`: the oracle extraction game with a lifted legacy extractor, read as
-  a legacy result, is that logged run followed by `knowledgeTail` for `V.toVerifier`. The ambient
-  part of the decision log is the log of the legacy decision, in which `simOracle2` answers the
-  input-oracle and message queries without ambient queries. The proof uses the core's
-  `OracleVerifier.runWithLog_fst` and `simulateQ_embedOracleVerifier_verify` with a logging
-  implementation.
+  shared state. With `runEq_ambientLogged_prover` it reaches the legacy logged prover run.
+- `oracleExtractionGame_embed`: the challenge-only experiment of the oracle extraction game against
+  `adv.simulate coinsOfPlain` agrees in distribution with the legacy experiment of the logged run
+  followed by `knowledgeTail` for `V.toVerifier` (both shared-oracle logs are empty at `[]ₒ`). The
+  proof uses `embedOracleVerifier_verifyWith` and `queryLog_emptySpec0_eq_nil`.
 - `liftOracleExtractor` decodes the oracle transcript with `oracleDecode`; `lowerOracleExtractor`
   reads a legacy transcript back with `(oracleTranscriptEquiv pSpec).symm`.
 - `oracleKnowledgeSoundnessWith_iff`: a legacy straight-line extractor `E` certifies knowledge

@@ -38,7 +38,7 @@ The classical experiment orders coins, world, then challenges. The verifier quer
 
 * `Verifier.append_soundness` and `OracleVerifier.append_soundness_ae` take a bound `ε₂` on the
   resumed run from almost every boundary instead of standalone soundness of `V₂`. The boundary
-  is the prefix transcript, the prover's suffix strategy and the ambient state.
+  is the prefix transcript, the prover's suffix strategy and the oracle state.
 * The `_weighted_ae` forms let the suffix error depend on the boundary and integrate it over the
   boundary distribution.
 * The `_runtime` forms state the bound for a persistent `StatefulOracle`, through VCVio's
@@ -268,38 +268,38 @@ end seam
 /-! ## End-decided runs split at the append boundary -/
 
 section runs
-variable {ι : Type} {ambient : OracleSpec.{0, 0} ι}
+variable {ι : Type} {spec : OracleSpec.{0, 0} ι}
 
 /-- The append boundary of a run: the prefix transcript and the continuation the whole prover
 returns, over the full run interface of the appended protocol. -/
 abbrev RunBoundary {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly0)
-    {ι : Type} (ambient : OracleSpec.{0, 0} ι)
+    {ι : Type} (spec : OracleSpec.{0, 0} ι)
     (protocol₁ : FreeM P Unit) (protocol₂ : Path protocol₁ → FreeM P Unit)
     (ProverOut : Generic.Transcript roles (protocol₁.append protocol₂) → Type) :=
-  AppendBoundary roles (OracleComp (ambient + challengeSpec roles (protocol₁.append protocol₂)))
+  AppendBoundary roles (OracleComp (spec + challengeSpec roles (protocol₁.append protocol₂)))
     protocol₁ protocol₂ ProverOut
     (fun _ => PUnit)
 
 /-- The prefix interaction of a run on an appended protocol. It returns the actual append
 boundary: the prefix transcript and the continuation the whole prover returns, which keeps the
-prover's private memory. Ambient and challenge queries go to the full run interface. -/
+prover's private memory. Prover-oracle and challenge queries go to the full run interface. -/
 def appendPrefixRun {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly0}
     {protocol₁ : FreeM P Unit} {protocol₂ : Path protocol₁ → FreeM P Unit}
     {ProverOut : Generic.Transcript roles (protocol₁.append protocol₂) → Type}
-    (prover : Generic.ProverStrategy roles ambient (protocol₁.append protocol₂) ProverOut) :
-    OracleComp (ambient + challengeSpec roles (protocol₁.append protocol₂)) (RunBoundary roles
-      ambient protocol₁ protocol₂ ProverOut) :=
+    (prover : Generic.ProverStrategy roles spec (protocol₁.append protocol₂) ProverOut) :
+    OracleComp (spec + challengeSpec roles (protocol₁.append protocol₂)) (RunBoundary roles
+      spec protocol₁ protocol₂ ProverOut) :=
   Interaction.TwoParty.Lens.run protocol₁ (Focal.splitPrefix (prover.simulate
-      (QueryImpl.ofLift ambient (OracleComp (ambient + challengeSpec roles (protocol₁.append
+      (QueryImpl.ofLift spec (OracleComp (spec + challengeSpec roles (protocol₁.append
         protocol₂))))))
     (sampler roles protocol₁ (prefixDraw roles protocol₁ protocol₂
       (QueryImpl.ofLift (challengeSpec roles (protocol₁.append protocol₂))
-        (OracleComp (ambient + challengeSpec roles (protocol₁.append protocol₂))))))
+        (OracleComp (spec + challengeSpec roles (protocol₁.append protocol₂))))))
 
 /-- The rest of a plain run after the append boundary: the suffix interaction against the
 returned continuation, then the end decision on the whole transcript. -/
-def Verifier.suffixRun {protocol₁ : Protocol} {protocol₂ : Path protocol₁ → Protocol} {StmtIn :
-    Type} {StmtOut : Type}
+def Verifier.suffixRun {ambient : OracleSpec.{0, 0} ι} {protocol₁ : Protocol}
+    {protocol₂ : Path protocol₁ → Protocol} {StmtIn : Type} {StmtOut : Type}
     {ProverOut : Transcript (protocol₁.append protocol₂) → Type}
     (V : Verifier ambient (protocol₁.append protocol₂) StmtIn StmtOut) (stmt : StmtIn)
     (b : RunBoundary plainRoles ambient protocol₁ protocol₂ ProverOut) :
@@ -317,8 +317,8 @@ def Verifier.suffixRun {protocol₁ : Protocol} {protocol₂ : Path protocol₁ 
 
 /-- A run on an appended plain protocol is its prefix interaction followed by the rest of the
 run at the actual boundary. The verifier is arbitrary, so this covers `Verifier.append`. -/
-theorem Verifier.run_eq_bind {protocol₁ : Protocol} {protocol₂ : Path protocol₁ → Protocol}
-    {StmtIn : Type} {StmtOut : Type}
+theorem Verifier.run_eq_bind {ambient : OracleSpec.{0, 0} ι} {protocol₁ : Protocol}
+    {protocol₂ : Path protocol₁ → Protocol} {StmtIn : Type} {StmtOut : Type}
     {ProverOut : Transcript (protocol₁.append protocol₂) → Type}
     (V : Verifier ambient (protocol₁.append protocol₂) StmtIn StmtOut) (stmt : StmtIn)
     (prover : ProverStrategy ambient (protocol₁.append protocol₂) ProverOut) :
@@ -336,28 +336,22 @@ def OracleVerifier.suffixRun {protocol₁ : OracleProtocol} {protocol₂ : Path 
     {outputOracles : OracleBundle} {StmtIn : Type}
     {StmtOut : Type}
     {ProverOut : OracleTranscript (protocol₁.append protocol₂) → Type}
-    (V : OracleVerifier ambient (protocol₁.append protocol₂) StmtIn StmtOut inputOracles
+    (V : OracleVerifier (protocol₁.append protocol₂) StmtIn StmtOut inputOracles
       outputOracles) (stmt : StmtIn) (data : inputOracles.Data)
-    (b : RunBoundary oracleRoles ambient protocol₁ protocol₂ ProverOut) :
-    OracleComp (ambient + challengeSpec oracleRoles (protocol₁.append protocol₂))
+    (b : RunBoundary oracleRoles spec protocol₁ protocol₂ ProverOut) :
+    OracleComp (spec + challengeSpec oracleRoles (protocol₁.append protocol₂))
       (Outcome oracleRoles (protocol₁.append protocol₂) ProverOut (OracleVerifier.Output StmtOut
         outputOracles)) := do
   let ⟨tail, out, _⟩ ← Interaction.TwoParty.Lens.run _ b.2.1
     (sampler oracleRoles _ (suffixDraw oracleRoles protocol₁ protocol₂
       (QueryImpl.ofLift (challengeSpec oracleRoles (protocol₁.append protocol₂))
-        (OracleComp (ambient + challengeSpec oracleRoles (protocol₁.append protocol₂))))
+        (OracleComp (spec + challengeSpec oracleRoles (protocol₁.append protocol₂))))
       (Generic.Transcript.path b.1)))
   let tr := Generic.Transcript.append protocol₁ protocol₂ b.1 tail
   let view := toView _ tr
   let resources := (data, viewMessages _ tr)
-  let verdict ← simulateQ (QueryImpl.addLift
-      ((QueryImpl.ofLift ambient (OracleComp (ambient + challengeSpec oracleRoles (protocol₁.append
-        protocol₂)))) :
-        QueryImpl ambient (OracleComp (ambient + challengeSpec oracleRoles (protocol₁.append
-          protocol₂))))
-      ((pathBundle inputOracles _ view.path).answer resources))
-    (V.verify stmt view).run
-  pure ⟨tr, out, verdict.map fun t => (t, (V.outputMap stmt view).f resources)⟩
+  pure ⟨tr, out, (V.verifyWith stmt view resources).map fun t =>
+    (t, (V.outputMap stmt view).f resources)⟩
 
 /-- An oracle run on an appended protocol is its prefix interaction followed by the rest of the
 run at the actual boundary. The verifier is arbitrary, so this covers `OracleVerifier.append`;
@@ -367,9 +361,9 @@ theorem OracleVerifier.run_eq_bind {protocol₁ : OracleProtocol}
     {outputOracles : OracleBundle} {StmtIn : Type}
     {StmtOut : Type}
     {ProverOut : OracleTranscript (protocol₁.append protocol₂) → Type}
-    (V : OracleVerifier ambient (protocol₁.append protocol₂) StmtIn StmtOut inputOracles
+    (V : OracleVerifier (protocol₁.append protocol₂) StmtIn StmtOut inputOracles
       outputOracles) (stmt : StmtIn)
-    (data : inputOracles.Data) (prover : OracleProverStrategy ambient (protocol₁.append protocol₂)
+    (data : inputOracles.Data) (prover : OracleProverStrategy spec (protocol₁.append protocol₂)
       ProverOut) :
     V.run stmt data prover = appendPrefixRun prover >>= V.suffixRun stmt data := by
   simp only [OracleVerifier.run_eq, appendPrefixRun]
@@ -469,29 +463,29 @@ theorem Verifier.append_soundness {protocol₁ : Protocol} {protocol₂ : Path p
 suffix error integrated over other boundaries. The boundary includes the prover's oracle
 messages and the oracle state. The suffix premise holds almost everywhere and includes the
 end decision. -/
-theorem OracleVerifier.append_soundness_weighted_ae {protocol₁ : OracleProtocol}
-    {protocol₂ : Path protocol₁ → OracleProtocol} {inputOracles : OracleBundle}
-    {outputOracles : OracleBundle} {StmtIn : Type}
+theorem OracleVerifier.append_soundness_weighted_ae {spec : OracleSpec ι}
+    {protocol₁ : OracleProtocol} {protocol₂ : Path protocol₁ → OracleProtocol}
+    {inputOracles : OracleBundle} {outputOracles : OracleBundle} {StmtIn : Type}
     {StmtOut : Type}
     {ProverOut : OracleTranscript (protocol₁.append protocol₂) → Type}
-    (V : OracleVerifier ambient (protocol₁.append protocol₂) StmtIn StmtOut inputOracles
+    (V : OracleVerifier (protocol₁.append protocol₂) StmtIn StmtOut inputOracles
       outputOracles)
-    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles (protocol₁.append
+    (oracle : StatefulOracle unifSpec (spec + challengeSpec oracleRoles (protocol₁.append
       protocol₂))) (stmt : StmtIn)
-    (data : inputOracles.Data) (prover : OracleProverStrategy ambient (protocol₁.append protocol₂)
+    (data : inputOracles.Data) (prover : OracleProverStrategy spec (protocol₁.append protocol₂)
       ProverOut)
-    (Exceptional : RunBoundary oracleRoles ambient protocol₁ protocol₂ ProverOut ×
+    (Exceptional : RunBoundary oracleRoles spec protocol₁ protocol₂ ProverOut ×
       oracle.State → Prop)
     (Success : Outcome oracleRoles (protocol₁.append protocol₂) ProverOut (OracleVerifier.Output
       StmtOut outputOracles) → Prop)
-    (error : RunBoundary oracleRoles ambient protocol₁ protocol₂ ProverOut × oracle.State → ℝ≥0∞)
-    (hsuffix : letI : MeasurableSpace (RunBoundary oracleRoles ambient protocol₁ protocol₂
+    (error : RunBoundary oracleRoles spec protocol₁ protocol₂ ProverOut × oracle.State → ℝ≥0∞)
+    (hsuffix : letI : MeasurableSpace (RunBoundary oracleRoles spec protocol₁ protocol₂
       ProverOut × oracle.State) := ⊤
       ∀ᵐ b ∂𝒟[oracle.init >>= (simulateQ oracle.impl (appendPrefixRun prover)).run],
         ¬ Exceptional b →
           Pr{let obs ← (simulateQ oracle.impl (V.suffixRun stmt data b.1)).run' b.2}[Success obs] ≤
             error b) :
-    letI : MeasurableSpace (RunBoundary oracleRoles ambient protocol₁ protocol₂ ProverOut ×
+    letI : MeasurableSpace (RunBoundary oracleRoles spec protocol₁ protocol₂ ProverOut ×
       oracle.State) := ⊤
     Pr{let obs ← oracle.experiment (liftComp (V.run stmt data prover) _)}[Success obs] ≤
       Pr{let b ← (oracle.init >>= (simulateQ oracle.impl (appendPrefixRun prover)).run)}[
@@ -503,23 +497,23 @@ theorem OracleVerifier.append_soundness_weighted_ae {protocol₁ : OracleProtoco
 /-- With a uniform suffix error, an oracle run on an appended protocol succeeds with probability
 at most `ε₁ + ε₂`. The suffix premise bounds the actual run resumed from almost every boundary
 outside the exceptional set, including the end decision. -/
-theorem OracleVerifier.append_soundness_ae {protocol₁ : OracleProtocol}
-    {protocol₂ : Path protocol₁ → OracleProtocol} {inputOracles : OracleBundle}
-    {outputOracles : OracleBundle} {StmtIn : Type}
+theorem OracleVerifier.append_soundness_ae {spec : OracleSpec ι}
+    {protocol₁ : OracleProtocol} {protocol₂ : Path protocol₁ → OracleProtocol}
+    {inputOracles : OracleBundle} {outputOracles : OracleBundle} {StmtIn : Type}
     {StmtOut : Type}
     {ProverOut : OracleTranscript (protocol₁.append protocol₂) → Type}
-    (V : OracleVerifier ambient (protocol₁.append protocol₂) StmtIn StmtOut inputOracles
+    (V : OracleVerifier (protocol₁.append protocol₂) StmtIn StmtOut inputOracles
       outputOracles)
-    (oracle : StatefulOracle unifSpec (ambient + challengeSpec oracleRoles (protocol₁.append
+    (oracle : StatefulOracle unifSpec (spec + challengeSpec oracleRoles (protocol₁.append
       protocol₂))) (stmt : StmtIn)
-    (data : inputOracles.Data) (prover : OracleProverStrategy ambient (protocol₁.append protocol₂)
+    (data : inputOracles.Data) (prover : OracleProverStrategy spec (protocol₁.append protocol₂)
       ProverOut)
-    (Exceptional : RunBoundary oracleRoles ambient protocol₁ protocol₂ ProverOut ×
+    (Exceptional : RunBoundary oracleRoles spec protocol₁ protocol₂ ProverOut ×
       oracle.State → Prop)
     (Success : Outcome oracleRoles (protocol₁.append protocol₂) ProverOut (OracleVerifier.Output
       StmtOut outputOracles) → Prop) (ε₁ ε₂ : ℝ≥0∞) (hprefix : Pr{let b ←
         (oracle.init >>= (simulateQ oracle.impl (appendPrefixRun prover)).run)}[Exceptional b] ≤ ε₁)
-    (hsuffix : letI : MeasurableSpace (RunBoundary oracleRoles ambient protocol₁ protocol₂
+    (hsuffix : letI : MeasurableSpace (RunBoundary oracleRoles spec protocol₁ protocol₂
       ProverOut × oracle.State) := ⊤
       ∀ᵐ b ∂𝒟[oracle.init >>= (simulateQ oracle.impl (appendPrefixRun prover)).run],
         ¬ Exceptional b →
@@ -533,28 +527,28 @@ theorem OracleVerifier.append_soundness_ae {protocol₁ : OracleProtocol}
 /-- The weighted bound for the oracle run program itself, under any lawful distribution
 semantics of the full run interface. The suffix premise bounds the run from almost every boundary
 outside the exceptional set. -/
-theorem OracleVerifier.run_append_soundness_weighted_ae {protocol₁ : OracleProtocol}
-    {protocol₂ : Path protocol₁ → OracleProtocol} {inputOracles : OracleBundle}
-    {outputOracles : OracleBundle} {StmtIn : Type}
+theorem OracleVerifier.run_append_soundness_weighted_ae {spec : OracleSpec ι}
+    {protocol₁ : OracleProtocol} {protocol₂ : Path protocol₁ → OracleProtocol}
+    {inputOracles : OracleBundle} {outputOracles : OracleBundle} {StmtIn : Type}
     {StmtOut : Type}
     {ProverOut : OracleTranscript (protocol₁.append protocol₂) → Type}
-    [EvalDistSemantics (OracleComp (ambient + challengeSpec oracleRoles (protocol₁.append
+    [EvalDistSemantics (OracleComp (spec + challengeSpec oracleRoles (protocol₁.append
       protocol₂)))]
-    [LawfulEvalDistSemantics (OracleComp (ambient + challengeSpec oracleRoles (protocol₁.append
+    [LawfulEvalDistSemantics (OracleComp (spec + challengeSpec oracleRoles (protocol₁.append
       protocol₂)))]
-    (V : OracleVerifier ambient (protocol₁.append protocol₂) StmtIn StmtOut inputOracles
+    (V : OracleVerifier (protocol₁.append protocol₂) StmtIn StmtOut inputOracles
       outputOracles) (stmt : StmtIn)
-    (data : inputOracles.Data) (prover : OracleProverStrategy ambient (protocol₁.append protocol₂)
+    (data : inputOracles.Data) (prover : OracleProverStrategy spec (protocol₁.append protocol₂)
       ProverOut)
-    (Exceptional : RunBoundary oracleRoles ambient protocol₁ protocol₂ ProverOut → Prop)
+    (Exceptional : RunBoundary oracleRoles spec protocol₁ protocol₂ ProverOut → Prop)
     (Success : Outcome oracleRoles (protocol₁.append protocol₂) ProverOut (OracleVerifier.Output
       StmtOut outputOracles) → Prop)
-    (error : RunBoundary oracleRoles ambient protocol₁ protocol₂ ProverOut → ℝ≥0∞)
-    (hsuffix : letI : MeasurableSpace (RunBoundary oracleRoles ambient protocol₁ protocol₂
+    (error : RunBoundary oracleRoles spec protocol₁ protocol₂ ProverOut → ℝ≥0∞)
+    (hsuffix : letI : MeasurableSpace (RunBoundary oracleRoles spec protocol₁ protocol₂
       ProverOut) := ⊤
       ∀ᵐ b ∂𝒟[appendPrefixRun prover], ¬ Exceptional b →
         Pr{let obs ← V.suffixRun stmt data b}[Success obs] ≤ error b) :
-    letI : MeasurableSpace (RunBoundary oracleRoles ambient protocol₁ protocol₂ ProverOut) := ⊤
+    letI : MeasurableSpace (RunBoundary oracleRoles spec protocol₁ protocol₂ ProverOut) := ⊤
     Pr{let obs ← V.run stmt data prover}[Success obs] ≤
       Pr{let b ← appendPrefixRun prover}[Exceptional b] + ∫⁻ b in {b | ¬ Exceptional b}, error b
         ∂𝒟[appendPrefixRun prover] := by
@@ -569,31 +563,31 @@ interaction against the returned continuation and the final decision. The theore
 that bound to the whole run and adds the probability of the exceptional set. The whole prover is
 fixed before setup. `OracleVerifier.append_soundness_runtime_ae` takes a pointwise premise
 instead. -/
-theorem OracleVerifier.append_soundness_runtime {protocol₁ : OracleProtocol}
-    {protocol₂ : Path protocol₁ → OracleProtocol} {inputOracles : OracleBundle}
-    {outputOracles : OracleBundle} {StmtIn : Type}
+theorem OracleVerifier.append_soundness_runtime {spec : OracleSpec ι}
+    {protocol₁ : OracleProtocol} {protocol₂ : Path protocol₁ → OracleProtocol}
+    {inputOracles : OracleBundle} {outputOracles : OracleBundle} {StmtIn : Type}
     {StmtOut : Type}
     {ProverOut : OracleTranscript (protocol₁.append protocol₂) → Type} {κ : Type} {imports :
       OracleSpec κ}
     [EvalDistSemantics (OracleComp imports)] [LawfulEvalDistSemantics (OracleComp imports)]
-    (runtime : StatefulOracle imports (ambient + challengeSpec oracleRoles (protocol₁.append
+    (runtime : StatefulOracle imports (spec + challengeSpec oracleRoles (protocol₁.append
       protocol₂)))
-    (V : OracleVerifier ambient (protocol₁.append protocol₂) StmtIn StmtOut inputOracles
+    (V : OracleVerifier (protocol₁.append protocol₂) StmtIn StmtOut inputOracles
       outputOracles) (stmt : StmtIn)
-    (data : inputOracles.Data) (prover : OracleProverStrategy ambient (protocol₁.append protocol₂)
+    (data : inputOracles.Data) (prover : OracleProverStrategy spec (protocol₁.append protocol₂)
       ProverOut) (Exceptional : StatefulOracle.RunResult runtime
-        (RunBoundary oracleRoles ambient protocol₁ protocol₂ ProverOut) → Prop)
+        (RunBoundary oracleRoles spec protocol₁ protocol₂ ProverOut) → Prop)
     (Success : Outcome oracleRoles (protocol₁.append protocol₂) ProverOut (OracleVerifier.Output
       StmtOut outputOracles) → Prop) (error : StatefulOracle.RunResult runtime
-        (RunBoundary oracleRoles ambient protocol₁ protocol₂ ProverOut) → ℝ≥0∞)
+        (RunBoundary oracleRoles spec protocol₁ protocol₂ ProverOut) → ℝ≥0∞)
     (hsuffix : letI : MeasurableSpace (StatefulOracle.RunResult runtime
-        (RunBoundary oracleRoles ambient protocol₁ protocol₂ ProverOut)) := ⊤
+        (RunBoundary oracleRoles spec protocol₁ protocol₂ ProverOut)) := ⊤
       (∫⁻ b in {b | ¬ Exceptional b},
         Pr{let result ← runtime.resume b (V.suffixRun stmt data)}[Success result.output]
           ∂𝒟[runtime.run (appendPrefixRun prover)]) ≤
         ∫⁻ b in {b | ¬ Exceptional b}, error b ∂𝒟[runtime.run (appendPrefixRun prover)]) :
     letI : MeasurableSpace (StatefulOracle.RunResult runtime
-      (RunBoundary oracleRoles ambient protocol₁ protocol₂ ProverOut)) := ⊤
+      (RunBoundary oracleRoles spec protocol₁ protocol₂ ProverOut)) := ⊤
     Pr{let result ← runtime.run (V.run stmt data prover)}[Success result.output] ≤
       Pr{let b ← runtime.run (appendPrefixRun prover)}[Exceptional b] +
         ∫⁻ b in {b | ¬ Exceptional b}, error b ∂𝒟[runtime.run (appendPrefixRun prover)] := by
@@ -636,30 +630,30 @@ theorem Verifier.append_soundness_runtime {protocol₁ : Protocol} {protocol₂ 
 /-- Runtime form of `OracleVerifier.append_soundness_runtime` with a pointwise premise: from
 almost every non-exceptional joint boundary, the resumed run succeeds with probability at most
 `error` at that boundary. -/
-theorem OracleVerifier.append_soundness_runtime_ae {protocol₁ : OracleProtocol}
-    {protocol₂ : Path protocol₁ → OracleProtocol} {inputOracles : OracleBundle}
-    {outputOracles : OracleBundle} {StmtIn : Type}
+theorem OracleVerifier.append_soundness_runtime_ae {spec : OracleSpec ι}
+    {protocol₁ : OracleProtocol} {protocol₂ : Path protocol₁ → OracleProtocol}
+    {inputOracles : OracleBundle} {outputOracles : OracleBundle} {StmtIn : Type}
     {StmtOut : Type}
     {ProverOut : OracleTranscript (protocol₁.append protocol₂) → Type} {κ : Type} {imports :
       OracleSpec κ}
     [EvalDistSemantics (OracleComp imports)] [LawfulEvalDistSemantics (OracleComp imports)]
-    (runtime : StatefulOracle imports (ambient + challengeSpec oracleRoles (protocol₁.append
+    (runtime : StatefulOracle imports (spec + challengeSpec oracleRoles (protocol₁.append
       protocol₂)))
-    (V : OracleVerifier ambient (protocol₁.append protocol₂) StmtIn StmtOut inputOracles
+    (V : OracleVerifier (protocol₁.append protocol₂) StmtIn StmtOut inputOracles
       outputOracles) (stmt : StmtIn)
-    (data : inputOracles.Data) (prover : OracleProverStrategy ambient (protocol₁.append protocol₂)
+    (data : inputOracles.Data) (prover : OracleProverStrategy spec (protocol₁.append protocol₂)
       ProverOut) (Exceptional : StatefulOracle.RunResult runtime
-        (RunBoundary oracleRoles ambient protocol₁ protocol₂ ProverOut) → Prop)
+        (RunBoundary oracleRoles spec protocol₁ protocol₂ ProverOut) → Prop)
     (Success : Outcome oracleRoles (protocol₁.append protocol₂) ProverOut (OracleVerifier.Output
       StmtOut outputOracles) → Prop) (error : StatefulOracle.RunResult runtime
-        (RunBoundary oracleRoles ambient protocol₁ protocol₂ ProverOut) → ℝ≥0∞)
+        (RunBoundary oracleRoles spec protocol₁ protocol₂ ProverOut) → ℝ≥0∞)
     (hsuffix : letI : MeasurableSpace (StatefulOracle.RunResult runtime
-        (RunBoundary oracleRoles ambient protocol₁ protocol₂ ProverOut)) := ⊤
+        (RunBoundary oracleRoles spec protocol₁ protocol₂ ProverOut)) := ⊤
       ∀ᵐ b ∂𝒟[runtime.run (appendPrefixRun prover)], ¬ Exceptional b →
         Pr{let result ← runtime.resume b (V.suffixRun stmt data)}[Success result.output] ≤
           error b) :
     letI : MeasurableSpace (StatefulOracle.RunResult runtime
-      (RunBoundary oracleRoles ambient protocol₁ protocol₂ ProverOut)) := ⊤
+      (RunBoundary oracleRoles spec protocol₁ protocol₂ ProverOut)) := ⊤
     Pr{let result ← runtime.run (V.run stmt data prover)}[Success result.output] ≤
       Pr{let b ← runtime.run (appendPrefixRun prover)}[Exceptional b] +
         ∫⁻ b in {b | ¬ Exceptional b}, error b ∂𝒟[runtime.run (appendPrefixRun prover)] := by

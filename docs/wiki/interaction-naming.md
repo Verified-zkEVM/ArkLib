@@ -168,8 +168,9 @@ messages for unvisited branches or assert that arbitrary structural paths are in
 
 ## Sumcheck oracle roles
 
-This section and the next two describe the deleted Sumcheck interaction layer. The
-Sumcheck core in `ArkLib/ProofSystem/Sumcheck/` replaces it.
+This section and the next two describe the deleted Sumcheck interaction layer. The Sumcheck core
+that replaced it was removed in turn; the relative Sumcheck in
+`ArkLib/ProofSystem/Sumcheck/Relative/` is now the interaction-layer Sumcheck.
 
 The single-round verifier checks the sent polynomial and evaluates it for the next target. Its
 `outputOracle` instead retains the input oracle. This distinction allows a dishonest message to
@@ -298,27 +299,27 @@ hypotheses remain necessary when a theorem asserts that a record came from execu
 
 `OracleProtocol.toPlain` sends each oracle message as a public message of the same type whose
 value does not select the rest of the protocol. `toPlainTranscript` and `ofPlainTranscript` are
-the two directions of `transcriptEquiv`, and `focalToPlain` and `focalOfPlain` translate prover
-strategies. `OracleVerifier.toPlain` is the plain verifier that makes the oracle verifier's
-decision on a statement paired with its input oracle data; `decisionOn` is that decision on one
-full transcript. `ChallengeNode.erase` and `eraseNode` name the node of the oracle protocol that a
-plain node comes from: they forget the values of earlier oracle messages. `plainDraw`,
-`plainDrawImpl`, `routeChallenges` and `plainHandler` draw, route or answer a plain challenge at
-its erased node. For partial transcripts, `prefixToPlain` and `prefixOfPlain` match oracle and
-plain prefixes, and `prefixDrawToPlain` moves a prefix draw or a prefix error.
+the two directions of `transcriptEquiv`. `focalToPlain` and `focalOfPlain` translate prover
+strategies, and `classicalProverToPlain` and `classicalProverOfPlain` translate classical provers
+over `unifSpec`. `OracleVerifier.toPlain` is the plain verifier over the empty ambient spec `[]ₒ`
+that makes the oracle verifier's decision on a statement paired with its input oracle data;
+`decisionOn` is that decision on one full transcript. `ChallengeNode.erase` and `eraseNode` give
+the node of the oracle protocol that a plain node comes from: they forget the values of earlier
+oracle messages. `plainDraw`, `plainDrawImpl`, and `routeChallenges` draw or route a plain
+challenge at its erased node. For partial transcripts, `prefixToPlain` and `prefixOfPlain` match
+oracle and plain prefixes, and `prefixDrawToPlain` moves a prefix draw or a prefix error.
 `OracleProtocol.ofPlainOutcome` reads a plain outcome as an oracle outcome, and
 `Extractor.OutputDecoder.toPlain` and `Extractor.OracleStraightLine.toPlain` read an oracle
-decoder or extractor on plain transcripts. Classical soundness, `validAcceptance`, classical
-knowledge soundness and the round-by-round notions of an oracle verifier are defined through
-`OracleVerifier.toPlain`. Lemmas that state them over the oracle protocol end in `_iff`
-(`soundness_iff_classicalModel`, `rbrSoundness_iff`, `classicalKnowledgeSoundness_iff`). The forms with an arbitrary interpretation
-or handler (`soundnessUsing`, `soundnessWith`, `validAcceptanceUsing`, `validAcceptanceWith`) are
-defined over the runs of the oracle verifier, and lemmas ending in `_iff_toPlain` relate them to
-`toPlain`. `soundnessUsing_iff_toPlain` holds for every interpretation; the other three need the
-conditions listed in
-[implementation notes, entry 28](../design/interaction-rebuild/IMPLEMENTATION-NOTES.md#28-oracle-security-through-toplain).
-Lemmas that compare the conditions on the two protocols
-end in `_toPlain_iff` (`OracleProtocol.rbrSoundness_toPlain_iff`).
+decoder or extractor on plain transcripts. Classical soundness, classical knowledge soundness, and
+the round-by-round notions of an oracle verifier are defined through `OracleVerifier.toPlain`.
+`OracleVerifier.validAcceptance` reads `V.decisionOn` directly as a value
+(`validAcceptance_iff_verifyWith`), and `toPlain_validAcceptance_iff` equates it to
+`Verifier.validAcceptance` for `V.toPlain`. Lemmas that state the oracle notions directly end in
+`_iff` (`soundness_iff_classicalModel`, `rbrSoundness_iff`, `classicalKnowledgeSoundness_iff`).
+Lemmas that compare the conditions on the two protocols end in `_toPlain_iff`
+(`OracleProtocol.rbrSoundness_toPlain_iff`).
+[Implementation notes, entries 28 and 29](../design/interaction-rebuild/IMPLEMENTATION-NOTES.md#28-oracle-security-through-toplain)
+list the definitions and `_iff` lemmas.
 
 ## Other interaction names
 

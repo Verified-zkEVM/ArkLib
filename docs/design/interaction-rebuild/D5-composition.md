@@ -102,14 +102,18 @@ composed run: the two interactions, then the two decisions.
 ([`Security/Composition/Completeness.lean`](../../../ArkLib/Interactive/Security/Composition/Completeness.lean))
 give error `ε₁ + ε₂` from the errors of the two stages. The intermediate relation relates the
 handed-over statement and witness directly, so the suffix prover in the composed run is the one
-that the suffix's completeness covers. The theorems take one further hypothesis.
+that the suffix's completeness covers. The plain theorem takes one further hypothesis.
 
-- `hreorder`: taking the prefix decision at the boundary leaves the law of the experiment
-  unchanged. The composed run decides the prefix after the suffix interaction. With a stateful
-  ambient oracle the suffix prover can therefore change what the prefix decision sees. The hypothesis holds
-  when the prefix decision makes no ambient query and when the ambient implementation is
-  stateless; the `_of_pure` and `_of_stateless` corollaries discharge it. This is the same
-  boundary comparison that composition soundness needs.
+- `hreorder` (plain reductions only): taking the prefix decision at the boundary leaves the distribution of
+  the experiment unchanged. The composed run decides the prefix after the suffix interaction. With a
+  stateful ambient oracle the suffix prover can therefore change what a plain prefix decision sees.
+  The hypothesis holds when the prefix decision makes no ambient query and when the ambient
+  implementation is stateless; `Reduction.append_completeness_of_pure` and
+  `Reduction.append_completeness_of_stateless` discharge it. Oracle reductions need no `hreorder`,
+  because an oracle verifier has no ambient oracle and
+  `OracleReduction.append_runOutcome_eq_appendBoundaryRun` holds unconditionally
+  ([implementation notes, entries 27 and 29](IMPLEMENTATION-NOTES.md#27-reduction-composition-and-its-completeness)).
+  This is the same boundary comparison that composition soundness needs.
 
 **Iteration.** Uniform rounds use `FreeM.replicate` (`PFunctor/Free/Replicate.lean:33`), the
 `PathAlong.replicate*` ledger (record D0), and `Focal.iterate`/`Counterpart.iterate` with run
@@ -154,9 +158,10 @@ schedule by the exchange lemma of record D4.
 - Seam effect order is preserved under `LawfulMonad` alone; legacy `OutputIsPure` and `hSeam`
   are not needed in the interaction layer.
 - Security proofs for composed verifiers work on the end-decided program, as legacy proofs do.
-  Completeness of composed reductions compares the end-decided run with a boundary-decided run
+  Completeness of composed plain reductions compares the end-decided run with a boundary-decided run
   (`hreorder` above). That comparison holds without commuting effects in the two common cases: a
-  prefix decision without ambient queries, and a stateless ambient implementation.
+  prefix decision without ambient queries, and a stateless ambient implementation. Composed oracle
+  reductions require no such premise because oracle verifiers have no ambient oracle.
 - Sumcheck is a replicated single round with challenge-independent shape (record D1).
 
 **Acceptance tests.** In P, with a stateful monad whose trace exposes effect order, at three seams

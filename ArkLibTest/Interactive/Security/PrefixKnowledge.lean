@@ -71,15 +71,17 @@ theorem zero_error : rbrKnowledgeSoundness plainRoles twoBits
   cases pathPrefix with
   | root =>
     cases history
-    change 𝒟[($ᵗ Bool : ProbComp Bool)] {x | ∃ _ : Unit, ¬ False ∧ False} ≤ 0
+    rw [prefixSampleAt]
+    change Pr{let x ← ($ᵗ Bool : ProbComp Bool)}[∃ _ : Unit, ¬ False ∧ False] ≤ 0
     simp
   | down _ tail =>
     cases tail with
     | root =>
       rcases history with ⟨⟨first, rfl⟩, history⟩
       cases history
-      change 𝒟[(pure (!first) : ProbComp Bool)] {x | ∃ _ : Unit, ¬ False ∧ x = first} ≤ 0
-      cases first <;> simp [evalDist_pure]
+      rw [prefixSampleAt]
+      change Pr{let x ← (pure (!first) : ProbComp Bool)}[∃ _ : Unit, ¬ False ∧ x = first] ≤ 0
+      cases first <;> simp
     | down _ tail => cases tail
 
 /-- A one-challenge protocol used on either side of the seam. -/

@@ -20,16 +20,15 @@ results:
 - state-restoration knowledge soundness for fixed-round public-coin protocols, including oracle
   outputs, pre-sampled private coins and per-round errors;
 - measured extraction stages: operation-count budgets for the named backward witness maps;
-- Sumcheck with soundness, completeness, round-by-round soundness, and a computable verifier
-  and honest prover.
+- the relative Sumcheck with soundness, completeness, round-by-round soundness, and a computable
+  verifier and honest provers.
 
 The knowledge, state-restoration and measured-extraction results are generic definitions and
-theorems. Sumcheck instantiates the knowledge notions: `verifier_knowledgeSoundness` concludes
-`classicalKnowledgeSoundness` and `verifier_rbrKnowledgeSoundness` concludes round-by-round
-knowledge soundness for the interaction-layer verifier, both by transfer from the legacy layer
-(`ArkLib/ProofSystem/Sumcheck/Knowledge.lean` and `RoundByRound.lean`). What remains open: no
-protocol under `ArkLib/ProofSystem/` instantiates the state-restoration or measured-extraction
-certificates or proves interaction-layer knowledge soundness natively, there is no
+theorems. No protocol under `ArkLib/ProofSystem/` instantiates them yet. The interaction-layer
+Sumcheck used to instantiate the knowledge notions by transfer from the legacy layer; a PR of
+2026-12-10 removed those transfers with the rest of the old interaction-layer Sumcheck. What
+remains open: no protocol under `ArkLib/ProofSystem/` instantiates the state-restoration or
+measured-extraction certificates or proves interaction-layer knowledge soundness, there is no
 interaction-layer rewinding extractor, and state restoration does not yet cover an adversary
 whose private randomness interleaves with its oracle queries (see
 [below](#interaction-layer-security)).
@@ -111,10 +110,10 @@ commutativity assumption). It must not restore the legacy unrestricted compositi
 | General conditioning/dynamic-programming facade | not needed so far | the interaction-layer state-restoration proofs use the cached `randomOracle`, `IsTotalQueryBound` and its cost-distribution lemmas directly; add a facade only for a client that needs it |
 | Error-bearing and cost-bearing reduction package | incomplete | `ReductionWithCost` handles cost; later clients still need explicit additive/substitution error transport |
 
-A core verdict is an `Option`: `none` is rejection. `OracleVerifier.verifyCatching` in
-`Interactive/Oracle/LoggedExecution.lean` keeps the label of a handler failure. The core keeps
-missing runtime mass separate from rejection. PolyFun supplies the failure-to-return mass observed by
-ArkLib.
+A core verdict is an `Option`: `none` is rejection. An oracle verifier queries only its input and
+message oracles, with no ambient oracle, so its decision is a pure `Option` value
+(`OracleVerifier.verifyWith`). The core keeps missing runtime mass separate from rejection.
+PolyFun supplies the failure-to-return mass observed by ArkLib.
 
 These gaps are integration boundaries, not permission to introduce ArkLib-private probability,
 trace, or cost semantics. The first client should either add the smallest upstream API or provide a
@@ -150,88 +149,73 @@ core counterpart or records why it was retired.
 | Round-by-round soundness implies soundness | `Security/Implications/RoundByRound` | #1486 |
 | Knowledge composition and measured extraction | `Security/Composition/RoundByRoundKnowledge`, `Security/Composition/KnowledgeStateFunction`, `Security/RoundByRound/MeasuredExtraction` | #1482 |
 | State restoration with per-round errors | `Security/StateRestoration/Game`, `Security/StateRestoration/KnowledgeSoundness`, `Security/StateRestoration/Budget` | #1483 |
-| Agreeing oracle verifiers | `Security/Agreement` | #1484 |
+| Agreeing oracle verifiers | `Security/Agreement` | #1484, #1717 |
 | Embedding of legacy reductions and security transfers | `Legacy/*`; see [legacy-embedding.md](interaction-layer/legacy-embedding.md) | #1480, #1481 |
 | Context lifting along lenses, run laws and security transfers | `LiftContext`, `Oracle/LiftContext`, `Legacy/LiftContext`; see [lift-context.md](interaction-layer/lift-context.md) | this branch |
+| Step-by-step inductive RBR soundness certificates | `Security/RoundByRound/Tree` (`RBRSoundnessTree`) | #1715 |
+| Mode-indexed choreographies, projections, erasure, and sequential composition | `Choreo/Context`, `Choreo/Basic`, `Choreo/Projection`, `Choreo/Erase`, `Choreo/Composition` | #1716, #1717 |
+| Stage-chain RBR soundness and knowledge composition | `Security/Composition/RoundByRoundSoundness` (`StageChain.RbrSoundnessStages`, `StageChain.RbrKnowledgeStages`) | #1718 |
 
 Oracle bundles, their constructors and the oracle maps between them are in
 [`ArkLib/Relation/OracleBundle.lean`](../../ArkLib/Relation/OracleBundle.lean), beside
 `OracleInterface`, because they depend on no protocol tree.
 
-Sumcheck on the interaction layer is the Sumcheck core. The frozen Sumcheck interaction layer under
-`ArkLib/ProofSystem/Sumcheck/Interaction/` has been deleted; its last version is at commit
+Sumcheck on the interaction layer is the relative Sumcheck in
+[`ArkLib/ProofSystem/Sumcheck/Relative/`](../../ArkLib/ProofSystem/Sumcheck/Relative/), which
+record [D14](interaction-rebuild/D14-sumcheck-summands.md) describes. The frozen Sumcheck
+interaction layer under `ArkLib/ProofSystem/Sumcheck/Interaction/` was deleted first; its last
+version is at commit
 [`7cd7828303`](https://github.com/Verified-zkEVM/ArkLib/tree/7cd7828303ca4077dcad586709e604a062d9b57e/ArkLib/ProofSystem/Sumcheck/Interaction/).
-[`interaction-layer/sumcheck.md`](interaction-layer/sumcheck.md) lists the core modules, gives the
-exact scope of each theorem and maps every deleted declaration to its core counterpart.
+A PR of 2026-12-10 then removed the Sumcheck core that had replaced it (`indexedVerifier`,
+`intervalVerifier`, the compatibility `verifier`, `Sumcheck.Computable` and the legacy
+transfers). [`interaction-layer/sumcheck.md`](interaction-layer/sumcheck.md) records what that
+core contained and lists the modules under `ArkLib/ProofSystem/Sumcheck/` that stay.
 
 | Result | Evidence | Landed in |
 |---|---|---|
-| Protocol, compatibility verifier and direct honest completeness | `protocol`, `verifier`, `perfectCompleteness` in `Protocol`, `Execution`, `Completeness` | #1474 |
-| Full-run soundness of the indexed verifier, error `n * deg` over the size of `R` | `indexedVerifier_soundness` in `Indexed`; `indexedVerifier_run_soundness` and its list and injective forms in `Soundness` | #1484 |
-| Round-by-round soundness, error `deg` over the size of `R` at every challenge | `indexedVerifier_rbrSoundness` in `Indexed` | #1484 |
-| One-round soundness for a committed or randomized message | `indexedVerifier_committed_soundness`, `indexedVerifier_randomized_soundness` and measure forms in `Soundness` | #1484 |
-| Equivalence with the embedded legacy verifier, and transfer of legacy security | `run_eq_legacy`, `verifier_agrees` in `LegacyEquivalence`; `LegacySoundness`, `Knowledge`, `RoundByRound` | #1484 |
-| Single-round legacy correspondence | `simpleLegacyVerifier_correspondence` in `LegacyEquivalence` | #1484 |
-| Interval verifiers: completeness for every bounded interval, soundness for suffixes | `intervalVerifier_perfectCompleteness` in `IntervalCompleteness`; `intervalVerifier_soundness` in `IntervalSoundness`; `intervalRoundExecute_soundness` in `IntervalRoundSoundness` | #1488 |
-| Computable instance at CompPoly messages and inputs | `Computable.verifier`, `Computable.honestProver`, `Computable.perfectCompleteness`, `Computable.interval_soundness` in `Computable` | #1487 |
 | Computable honest messages and original oracle | `Impl/Projection` | #1243 |
+| Relative Sumcheck at CompPoly carriers: one `Choreo` round per variable and the `k`-round chain, with perfect completeness and, over a finite integral domain `R` with uniform challenges, RBR soundness and soundness with error `k * deg` over the size of `R`; the chain outputs its final claim for a downstream check | since #1731, the theorems of the next row over `oracleSummand` | #1719 |
+| Relative Sumcheck over any summand (`Summand`: public statement, oracles and the law `poly_fix`), with the same completeness and soundness theorems for every summand; each round sends its polynomial in the clear; plain Sumcheck is `oracleSummand` ([D14](interaction-rebuild/D14-sumcheck-summands.md)) | `Summand.round`, `Summand.chain`, `Summand.chain_completeness`, `Summand.chain_rbrSoundness`, `Summand.chain_soundness` in `Sumcheck/Relative/` | #1731 |
 
-`indexedVerifier` is a passive verifier over an arbitrary finite indexed domain. Each round sends
-a degree-bounded polynomial as an oracle message and draws a challenge. The prover is an ordinary
-strategy whose continuations keep private memory and may perform effects after each challenge.
-The verifier queries each sent polynomial for its sum check and next target, and its output oracle
-is the original input polynomial. The output relation says that this polynomial, evaluated at the
-full challenge vector, equals the final target; it is a relation on the output, not a final
-verifier query. From a false input claim, soundness bounds by `n * (deg / |R|)` the probability
-that the run returns a claim satisfying that relation, for every prover and fresh uniform
-challenges, over a finite commutative semiring with `IsDomain`. Sumcheck has a `Unit` witness,
-since its polynomial is an input oracle. Its knowledge-soundness theorems in `Knowledge` and
-`RoundByRound` are transfers from the legacy layer.
+`Summand.chain D k` reduces a claim with `k` variables left to a claim with none. Each round sends
+the round polynomial and draws a challenge, and the verifier checks that the polynomial sums to
+the current target over the domain `D`. The chain's output is the final claim about virtual
+oracles over the input oracles; a downstream protocol checks it. The claims carry no witness. From
+a false input claim, `chain_soundness` bounds by `k * (deg / |R|)` the probability that the
+verifier outputs a true final claim, for every prover and uniform challenges, over a finite
+integral domain. `chain_completeness` holds for every stateless challenge implementation.
 
-The Sumcheck core now owns a protocol and verifier generic in the message carrier and its
-evaluation operation (`protocolOn`, `verifierOn`). The existing polynomial names remain their
-Mathlib instances. `Sumcheck.Computable` specializes the same definitions to bounded
-CompPoly coefficient arrays, Horner evaluation and CompPoly multivariate input data.
-`run_eq_interpret` relates complete runs through the proof-only message interpretation and
-challenge-query renaming, preserving private continuations and effects. Its `perfectCompleteness`
-holds for arbitrary challenge implementations, and `soundness` keeps the per-challenge error
-`deg / |F|` for uniform challenges and arbitrary provers. The relations read the input through its
-mathematical polynomial interpretation.
-
-`sumcheck-runtime` runs this computable core instance with fixed test challenges. It checks
-private memory and effect order, including both challenge draws after a failed first check,
-the honest quadratic run, zero rounds from a final round state with no draws, and one round of
-the CompPoly interval verifier after a challenge prefix. The executable emits eight checks, and
-the degree bound of the quadratic input is a compile-time proof. The eight runtime rows and their
-expected values are listed in
-[`interaction-layer/sumcheck.md`](interaction-layer/sumcheck.md#runtime-checks).
+`sumcheck-runtime` runs the honest provers of the two-round chain at `oracleSummand` over `ZMod 17`
+against its verifier, with challenge handlers that answer fixed values and log them. It checks
+Horner evaluation, the honest quadratic run and its final claim, the rejection of a false initial
+claim, and the rejection of a cheating first message and of a changed second message.
+[`interaction-layer/sumcheck.md`](interaction-layer/sumcheck.md#current-status) lists the checks.
 
 `Impl/Projection` constructs each honest round message directly from a CompPoly multivariate
 polynomial. It splits out the current variable, evaluates the other variables at prior challenges
 and every remaining domain point, and sums the resulting univariate polynomials. The proved
 correspondence covers arbitrary individual degree bounds and finite domains. `inputImpl` evaluates
 the original CompPoly polynomial directly; its equality to the mathematical oracle behavior is a
-separate theorem.
-
-`Sumcheck.Computable.honestProver` uses this construction in ordinary prover continuations.
-`interpretProver_honestProver` identifies it with the mathematical core honest prover; the run
-correspondence transfers support completeness and perfect completeness on true inputs. The
-compiled client evaluates the retained CompPoly input directly.
-
-This is a computable finite-enumeration prover; it makes no efficiency claim. Optimized multilinear
-algorithms remain separate work.
+separate theorem. This is a computable finite-enumeration prover; it makes no efficiency claim.
+Optimized multilinear algorithms remain separate work.
 
 **Composition.** `Composition.lean` appends provers, samplers and passive verifiers. The composed
 decision runs after the whole interaction: it is the prefix decision followed by the suffix
 decision on routed data. `OracleVerifier.run_append` in `Oracle/Routing.lean` splits a run of an
 appended oracle verifier against an arbitrary prover into the two interactions and the two
-decisions. The statement is an equality of open oracle programs, so the order of ambient and
-challenge queries is preserved exactly. `StageChain` composes a finite chain of passive oracle
+decisions. The statement is an equality of open oracle programs that preserves the order of
+prover and challenge queries exactly. `StageChain` composes a finite chain of passive oracle
 verifiers whose statement types and oracle bundles may change at every stage. `StageChain.Composed`
 bundles a chain with its compatibility evidence and the statement each stage accepts, and builds
-chains by `cons`, `lift`, `iterate` and `ofFinThen`. `Security/Composition/ChainCompleteness.lean`
-proves a chain complete from the completeness of each stage, by induction with
-`OracleReduction.append_completeness`.
+chains by `cons`, `lift`, `iterate`, `ofFinThen`, `iterateDownFree`, and `append` and
+`appendFree`, which run one composed chain after another.
+`Security/Composition/ChainCompleteness.lean` proves a chain complete from the completeness of
+each stage, by induction with `OracleReduction.append_completeness`. `StageChain.Provers` holds
+only the stage provers, so the provers of a chain, an appended chain or an iterated chain run
+whenever the stage provers do, and `StageChain.Provers.Complete ε` states completeness with the
+error `ε`. The `append` forms of `StageChain.Provers`, `StageChain.RbrSoundnessStages` and
+`StageChain.RbrKnowledgeStages` give completeness, soundness and round-by-round (knowledge)
+soundness of an appended chain from those of its parts.
 
 Every oracle verifier in the core is passive: its only moves before the final decision are
 challenge draws, and every bundle query happens in the final decision. The old layer allowed
@@ -248,24 +232,19 @@ The runtime results transport a bound on the resumed success to a persistent `St
 These bounds concern unconditioned successful-output mass; they need neither losslessness nor
 commuting effects.
 
-**Logged execution and cost.** `OracleVerifier.runWithLog` in `Security/Extractor.lean` records the
-prover's ambient queries and every query of the decision, and forgetting both logs gives
-`OracleVerifier.run` exactly. `Oracle/QueriesByMove.lean` records the queries of a run move by
-move, and `Oracle/QueriesByMoveLemmas.lean` proves that erasing the entries gives the aggregate logs.
-`OracleMap.withAmbient_worstCaseCost` in `Oracle/Cost.lean` transfers a weighted cost bound through
+**Logged execution and cost.** `OracleVerifier.runWithLog` in `Security/Extractor.lean` records
+every bundle query of the decision, and forgetting the decision log gives `OracleVerifier.run`.
+`Oracle/QueriesByMove.lean` records the queries of a run move by move, and
+`Oracle/QueriesByMoveLemmas.lean` proves that erasing the entries gives the aggregate log.
+`OracleMap.worstCaseCost_simulateQ` in `Oracle/Cost.lean` transfers a weighted cost bound through
 an oracle map with VCVio's `WorstCaseCostBound.simulateQ`. The full-log runner and the cost lemma
-keep some indices in `Type`; ArkLib accepts both restrictions as upstream limits, which the
+keep their indices in `Type`; ArkLib accepts both restrictions as upstream limits, which the
 [migration list](interaction-layer/migration-list.md#unresolved-rows-and-options) records.
 
 The deleted Sumcheck interaction layer applied the old composition theorem in
 [`Sumcheck/Interaction/Composition`](https://github.com/Verified-zkEVM/ArkLib/blob/7cd7828303ca4077dcad586709e604a062d9b57e/ArkLib/ProofSystem/Sumcheck/Interaction/Composition.lean).
-The Sumcheck core does not use it. `FoldComposition` and `BehaviorComposition` prove append
-equations for its folds and public intervals, and its soundness proofs go through round-by-round
-soundness.
-
-The single-round legacy verifier correspondence identifies scalar outputs for arbitrary sent
-polynomials and fixed challenges, including rejection. Both relation directions are proved for
-arbitrary claims. This does not relate the legacy-layer and interaction-layer security games.
+The relative Sumcheck does not use it. It composes its rounds as a stage chain, and its soundness
+proofs go through round-by-round soundness.
 
 ### Interaction-layer security
 
@@ -289,7 +268,8 @@ old-layer security modules to these modules.
 run's path turns the round-by-round state from false to true. `Implications` bounds soundness by
 the supremum, over shape paths, of the sum of the node errors along the path. The bounds apply to
 any lawful monad with distribution semantics, and the run may lose mass in a subprobability monad.
-`Sumcheck.indexedVerifier_soundness` applies `OracleVerifier.soundness_of_rbrSoundness_uniform`.
+`Sumcheck.Relative.Summand.chain_soundness` applies
+`OracleVerifier.soundness_of_rbrSoundness_uniform`.
 
 **Knowledge state functions.** A `KnowledgeStateFunction` carries intermediate witnesses and names,
 at every move, a backward map from a witness after the move to a witness before it.
@@ -325,8 +305,7 @@ own the remaining client and resource-closure work.
 state restoration. Record
 [D12](interaction-rebuild/D12-resources-and-rewinding.md#5-rewinding-design-note) proposes the
 rewinding design. The `privateCoins` forms are the only randomized-adversary state-restoration
-results; coin sampling interleaved with oracle queries is not covered. Sumcheck's
-interaction-layer knowledge certificates are transfers from the legacy layer. No protocol under
+results; coin sampling interleaved with oracle queries is not covered. No protocol under
 `ArkLib/ProofSystem/` instantiates the state-restoration or measured-extraction certificates yet;
 their clients are the acceptance examples. Probability bounds use small moves
 only, an upstream limit of VCVio's `ProbComp` that the module docstring of
@@ -365,9 +344,9 @@ ring switching, Spartan, Plonk, Hachi and others) use this layer; their status i
 - **Retired.** The legacy state-restoration definitions (#1409) and the duplex-sponge
   Fiat–Shamir skeleton (#1368) were removed; state restoration now exists only in the interaction layer.
 
-These legacy results do not relate the legacy-layer and interaction-layer security games. For
-Sumcheck, `Sumcheck.LegacyEquivalence` relates the compatibility verifier to the embedded legacy
-verifier and transfers security notions along that equivalence.
+These legacy results do not relate the legacy-layer and interaction-layer security games. No
+theorem relates the relative Sumcheck to the legacy Sumcheck verifier; the earlier
+`Sumcheck.LegacyEquivalence` did this for the removed compatibility verifier.
 
 The preserved `archive/oracle-reduction-v2-pre-split` branch contains the earlier interaction-layer
 prototype and protocol ports (FRI, Spartan, Fiat–Shamir, BCS, boundary transport, security

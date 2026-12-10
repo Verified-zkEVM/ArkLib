@@ -1,8 +1,7 @@
 /-
 Copyright (c) 2026 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: ArkLib Contributors, Elias Judin, Stefano Rocca, Aristotle (Harmonic),
-  Pablo Martín Vinuelas
+Authors: Elias Judin, Stefano Rocca, Pablo Martín Vinuelas
 
 Derived-source notice:
 Copyright (c) 2026 Leanth Contributors. All rights reserved.
@@ -21,6 +20,8 @@ This file defines substitution of every coordinate except a selected one, and pr
 evaluation, product-domain summation, and selected-coordinate degree bounds.
 The coefficient-substitution identity incorporates ArkLib PR #1128 (derived from Leanth
 PR #16, revision `23929f8c922cd4461ab22dbfaa6520f3ad23a3b2`) and Hachi's representation proof.
+
+Parts of this file were produced with Aristotle (Harmonic).
 -/
 
 @[expose] public section
