@@ -81,8 +81,19 @@ For a position `z : Fin (2 ^ n)` and a level `i ≤ k`, the verifier reads word 
 `foldPoint ω s z i = ω z ^ 2 ^ foldingPrefix s (i + 1)` (`fiberPoint`). The points are the domain
 points at the indices `fiberIndex`. The verifier interpolates these values and checks that the
 interpolant at `α i` equals the next value: word `i + 1` at `foldPoint ω s z i` if `i < k`, and
-the final polynomial there if `i = k` (`checkFold`). `RoundConsistency.roundConsistencyCheck`
-makes the check. `checkQueries` runs `checkFold` at every level for every query.
+the final polynomial there if `i = k` (`nextValue`). `RoundConsistency.roundConsistencyCheck`
+makes the check. `checkQueries` writes the query phase as two `for` loops, over the queries and
+over the levels:
+
+```
+for z in List.ofFn zs do
+  for i in List.finRange (k + 1) do
+    let ys ← VerifierComp.ofFn _ fun t => VerifierComp.query f (i, fiberPoint ω s hs z i t)
+    let next ← nextValue ω s f q z i
+    VerifierComp.check "fold"
+      (RoundConsistency.roundConsistencyCheck (α i) (fun t => (fiberPoint ω s hs z i t, ys t))
+        next)
+```
 
 ## Main definitions
 
@@ -90,7 +101,7 @@ makes the check. `checkQueries` runs `checkFold` at every level for every query.
 * `Fri.Choreo.fold`: the honest fold of round `j`.
 * `Fri.Choreo.fiberIndex`, `Fri.Choreo.fiberPoint`, `Fri.Choreo.foldPoint`: the points the query
   program reads.
-* `Fri.Choreo.checkFold`, `Fri.Choreo.checkQueries`: the query program.
+* `Fri.Choreo.nextValue`, `Fri.Choreo.checkQueries`: the query program.
 * `Fri.Choreo.foldRound`, `Fri.Choreo.finalFold`, `Fri.Choreo.queryRound`: the scripts.
 
 ## Main results
@@ -310,39 +321,24 @@ def foldConsistent (w : Fin (k + 1) → F → F) (α : Fin (k + 1) → F) (q : C
     (if h : (i : ℕ) < k then w ⟨i + 1, by omega⟩ (foldPoint ω s z i)
       else q.eval (foldPoint ω s z i))
 
-/-- **The fold check of the query `z` at level `i`.** The verifier reads word `i` at the
-`2 ^ s i` points `fiberPoint ω s hs z i`, reads the next value (`nextValue`), and checks that the
-interpolant of the values at `α i` equals it. -/
-def checkFold {c₀ c : OracleScope} [PrefixOf c₀ c] (f : OracleHandle c₀ (historySlot F k))
-    (α : Fin (k + 1) → F) (q : CPolynomial F) (z : Fin (2 ^ n)) (i : Fin (k + 1)) :
-    VerifierComp c Unit := do
-  let ys : Fin (2 ^ (s i : ℕ)) → F ←
-    VerifierComp.ofFn _ fun t => VerifierComp.query f (i, fiberPoint ω s hs z i t)
-  let next ← nextValue ω s f q z i
-  VerifierComp.check "fold"
-    (RoundConsistency.roundConsistencyCheck (α i) (fun t => (fiberPoint ω s hs z i t, ys t)) next)
-
-/-- **The query phase of FRI.** For each query `zs m`, in order, the verifier checks every fold
-on its path, from level `0` to level `k` (`checkFold`). -/
+/-- **The query phase of FRI.** For each query `z`, in order, the verifier walks the path of `z`
+from level `0` to level `k`. At level `i` it reads word `i` at the `2 ^ s i` points of the fiber
+of `z` (`fiberPoint`), reads the next value (`nextValue`), and checks that the interpolant of the
+values read, evaluated at the challenge `α i`, equals the next value
+(`RoundConsistency.roundConsistencyCheck`). `eval_checkQueries` states the checks. -/
 def checkQueries {c₀ c : OracleScope} [PrefixOf c₀ c] (f : OracleHandle c₀ (historySlot F k))
     (α : Fin (k + 1) → F) (q : CPolynomial F) {l : ℕ} (zs : Fin l → Fin (2 ^ n)) :
     VerifierComp c Unit := do
-  let _ ← VerifierComp.ofFn l fun m => VerifierComp.ofFn (k + 1) fun i =>
-    checkFold ω s hs f α q (zs m) i
-  pure ()
-
-/-- Under total evaluation, `checkFold` makes one check, `foldConsistent`, on the words that `f`
-selects. -/
-theorem eval_checkFold {c₀ c : OracleScope} [inst : PrefixOf c₀ c]
-    (f : OracleHandle c₀ (historySlot F k)) (α : Fin (k + 1) → F) (q : CPolynomial F)
-    (z : Fin (2 ^ n)) (i : Fin (k + 1)) (d : c.bundle.Data) :
-    (checkFold ω s hs f α q z i : VerifierComp c Unit).eval d =
-      ([⟨"fold", foldConsistent ω s hs (f.f (inst.map.f d)) α q z i⟩], ()) := by
-  rw [checkFold, VerifierComp.eval_monadBind,
-    VerifierComp.eval_ofFn_of_checks_eq_nil d _ _ fun _ => rfl]
-  dsimp only
-  rw [VerifierComp.eval_monadBind, eval_nextValue]
-  rfl
+  for z in List.ofFn zs do
+    for i in List.finRange (k + 1) do
+      -- the values of word `i` on the fiber of `z`
+      let ys ← VerifierComp.ofFn _ fun t => VerifierComp.query f (i, fiberPoint ω s hs z i t)
+      -- word `i + 1` at the folded point, or the final polynomial there when `i = k`
+      let next ← nextValue ω s f q z i
+      -- the interpolant of the values, evaluated at `α i`, equals the next value
+      VerifierComp.check "fold"
+        (RoundConsistency.roundConsistencyCheck (α i) (fun t => (fiberPoint ω s hs z i t, ys t))
+          next)
 
 /-- **The checks of the query phase**: for each query `zs m`, in order, the fold checks
 `foldConsistent` at the levels `0, …, k`, on the words that `f` selects. -/
@@ -352,9 +348,14 @@ theorem eval_checkQueries {c₀ c : OracleScope} [inst : PrefixOf c₀ c]
     (checkQueries ω s hs f α q zs : VerifierComp c Unit).eval d =
       ((List.finRange l).flatMap fun m => (List.finRange (k + 1)).map fun i =>
         ⟨"fold", foldConsistent ω s hs (f.f (inst.map.f d)) α q (zs m) i⟩, ()) := by
-  rw [checkQueries, VerifierComp.eval_monadBind, VerifierComp.eval_ofFn]
-  simp only [VerifierComp.eval_ofFn, eval_checkFold, VerifierComp.eval_monadPure,
-    List.append_nil, ← List.map_eq_flatMap]
+  -- reading a fiber makes no checks and returns word `i` at the points of the fiber
+  have hys : ∀ z i, (VerifierComp.ofFn (c := c) _ fun t =>
+      VerifierComp.query f (i, fiberPoint ω s hs z i t)).eval d =
+      ([], fun t => f.f (inst.map.f d) i (fiberPoint ω s hs z i t)) :=
+    fun _ _ => VerifierComp.eval_ofFn_of_checks_eq_nil d _ _ fun _ => rfl
+  simp only [checkQueries, VerifierComp.eval_monadBind]
+  simp [hys, eval_nextValue, foldConsistent, List.ofFn_eq_map, List.flatMap_map,
+    ← List.map_eq_flatMap]
 
 /-! ### The scripts -/
 
