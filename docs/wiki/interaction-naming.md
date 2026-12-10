@@ -168,8 +168,9 @@ messages for unvisited branches or assert that arbitrary structural paths are in
 
 ## Sumcheck oracle roles
 
-This section and the next two describe the deleted Sumcheck interaction layer. The
-Sumcheck core in `ArkLib/ProofSystem/Sumcheck/` replaces it.
+This section and the next two describe the deleted Sumcheck interaction layer. The Sumcheck core
+that replaced it was removed in turn; the relative Sumcheck in
+`ArkLib/ProofSystem/Sumcheck/Relative/` is now the interaction-layer Sumcheck.
 
 The single-round verifier checks the sent polynomial and evaluates it for the next target. Its
 `outputOracle` instead retains the input oracle. This distinction allows a dishonest message to

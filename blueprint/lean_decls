@@ -475,6 +475,8 @@ SpongeSize
 SpongeUnit
 Statement.Lens
 Statement.Lens.IsSound
+Sumcheck.Relative.Summand.chain_completeness
+Sumcheck.Relative.Summand.chain_soundness
 Sumcheck.Spec.SingleRound.Simple.oracleReduction
 Sumcheck.Spec.SingleRound.Simple.oracleReduction_perfectCompleteness
 Sumcheck.Spec.SingleRound.Simple.oracleVerifier_rbrKnowledgeSoundness
@@ -491,8 +493,6 @@ Sumcheck.Spec.oracleReduction_perfectCompleteness
 Sumcheck.Spec.oracleVerifier_knowledgeSoundness
 Sumcheck.Spec.oracleVerifier_rbrKnowledgeSoundness
 Sumcheck.Spec.reduction_perfectCompleteness
-Sumcheck.intervalVerifier_perfectCompleteness
-Sumcheck.intervalVerifier_soundness
 TSDH.experiment
 Verifier
 Verifier.Extractor.Straightline.IsMonotone
