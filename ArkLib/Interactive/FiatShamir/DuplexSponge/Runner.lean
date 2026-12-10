@@ -29,26 +29,26 @@ and cursors through every interaction node. -/
 def completeSponge : (protocol : Protocol) → (codec : Codec protocol U) →
     (path : Path protocol) → (sponge : CanonicalDuplexSponge U) →
     OracleComp (forwardPermutationOracle (CanonicalSpongeState U))
-      (PlainView protocol path × CanonicalDuplexSponge U)
+      (TranscriptAt plainRoles protocol path × CanonicalDuplexSponge U)
   | .pure _, _, ⟨⟩, sponge => pure (⟨⟨⟩, rfl⟩, sponge)
   | .liftBind (.message X) rest, codec, ⟨message, path⟩, sponge => do
     let root : MessageNode (.liftBind (.message X) rest) := ⟨.inl (), rfl⟩
     let next ← sponge.absorb (codec.encode root message).toList
     let (view, final) ← completeSponge (rest message) (codec.child message) path next
-    pure (PlainView.prepend (a := .message X) message view, final)
+    pure (⟨⟨message, view.1⟩, congrArg (Sigma.mk message) view.2⟩, final)
   | .liftBind (.challenge C) rest, codec, ⟨⟨⟩, path⟩, sponge => do
     let root : ChallengeNode plainRoles (.liftBind (.challenge C) rest) := ⟨.inl (), rfl⟩
     let (encoded, next) ← sponge.squeeze (codec.challengeSize root)
     let challenge := codec.decode root encoded
     let (view, final) ← completeSponge (rest ()) (codec.child ()) path next
-    pure (PlainView.prepend (a := .challenge C) challenge view, final)
+    pure (⟨⟨challenge, view.1⟩, congrArg (Sigma.mk ()) view.2⟩, final)
 
 /-- Initialize from the statement hash, absorb the proof salt, then complete the path. -/
 def completeFromStart {StmtIn : Type} {δ : Nat} (protocol : Protocol)
     (codec : Codec protocol U) (stmt : StmtIn) (salt : Vector U δ)
     (path : Path protocol) :
     OracleComp (duplexSpongeForwardOracle StmtIn U)
-      (PlainView protocol path × CanonicalDuplexSponge U) := do
+      (TranscriptAt plainRoles protocol path × CanonicalDuplexSponge U) := do
   let sponge0 ← liftM (DuplexSponge.start stmt)
   let sponge ← liftM (sponge0.absorb salt.toList)
   liftM (completeSponge protocol codec path sponge)

@@ -6,17 +6,16 @@ Authors: Quang Dao, Chung Thai Nguyen, Yuxi Zheng, Michele Orrù, Devon Tuma
 module
 
 public import ArkLib.OracleReduction.NARG.FiatShamir.Codec
-public import ArkLib.Security.DuplexSponge.Oracle
 public import ArkLib.OracleReduction.NARG.FiatShamir.Canonical.Construction
-public import ArkLib.OracleReduction.Security.OracleSampling
+public import ArkLib.Security.DuplexSponge.Oracle
 
 /-!
-# Duplex-sponge Fiat–Shamir proof payload
+# Duplex-sponge Fiat–Shamir proof payloads
 
-`DSFSTypedNARGString` pairs the salt with the prover messages, and `DSFSNARGString` is its byte
-representation. The prover and verifier algorithms are in `Construction.lean`. The ideal hash and
-permutation oracles, and their sampled realizations, are in
-`ArkLib/Security/DuplexSponge/Oracle.lean`.
+## Main definitions
+
+* `DSFSTypedNARGString` pairs the salt with the prover messages.
+* `DSFSNARGString` is the byte representation.
 -/
 
 @[expose] public section

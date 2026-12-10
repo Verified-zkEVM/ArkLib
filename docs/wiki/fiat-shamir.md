@@ -5,8 +5,9 @@
 ArkLib implements the basic random-oracle Fiat–Shamir transform and the CO25 overwrite-duplex
 transform. This page describes their protocol interfaces, byte serialization, and completeness
 results. The implementation correspondence for the overwrite duplex is separate from its
-ideal-model security analysis. Both are in the legacy layer, except the interaction-layer
-duplex-sponge compiler described [below](#interaction-layer-duplex-sponge-compiler).
+ideal-model security analysis. The
+[interaction-layer duplex-sponge compiler](#interaction-layer-duplex-sponge-compiler)
+supports general protocol trees.
 
 Use **verifier message** in prose. Existing Lean identifiers such as `pSpec.Challenge` and
 `receiveChallenge` retain their names.
@@ -166,9 +167,9 @@ rounds by default and retains the forward-only honest verifier interface. The op
 is available separately.
 
 `FiatShamir/Codec.lean` owns the message codec.
-`ArkLib/Security/DuplexSponge/Sponge.lean` owns the ideal-oracle sponge state and operations,
-`ArkLib/Security/DuplexSponge/Oracle.lean` owns the ideal hash and permutation oracles, and
-`DuplexSponge/Construction.lean` owns the DSFS prover and verifier compilers.
+`ArkLib/Security/DuplexSponge/Sponge.lean` owns the ideal-oracle sponge state and operations, and
+`ArkLib/Security/DuplexSponge/Oracle.lean` owns the ideal hash and permutation oracles.
+`DuplexSponge/Construction.lean` owns the legacy DSFS prover and verifier compilers.
 `DuplexSponge/Completeness.lean` exposes perfect and quantitative completeness for the proof
 payload and its byte serialization. The quantitative theorems take a
 `Codec.DecoderBias` for the chosen codec and `NondegenerateRounds` for the protocol schedule.
@@ -234,32 +235,22 @@ admission debt; native-compiler trust is never allowlisted.
 
 ## Interaction-layer duplex-sponge compiler
 
-`ArkLib/Interactive/FiatShamir/DuplexSponge/` compiles an interaction-layer reduction into a
-salted one-message `NARG.Reduction` over the ambient oracles plus the duplex-sponge oracle.
+`Interactive.DuplexSponge.Reduction.duplexSpongeFiatShamir`, in
+`ArkLib/Interactive/FiatShamir/DuplexSponge/Compiler.lean`, compiles a reduction over
+`Protocol` into a salted one-message `NARG.Reduction`. It accepts prover-message-dependent
+branches and preserves the source `StmtOut` and `WitOut`.
 
-- It uses the sponge and oracles of `ArkLib/Security/DuplexSponge/` (`Sponge.lean`,
-  `Oracle.lean`: `OracleSpec.duplexSpongeOracle`, `OracleSpec.duplexSpongeForwardOracle`, and
-  `OracleSpec.DuplexSpongeOracleFamily`), which the legacy construction also imports, so both
-  layers share one oracle interface.
-- `Codec.lean` defines `Interactive.DuplexSponge.Codec`: fixed-length injective encodings of
-  prover messages and surjective decodings of verifier challenges, indexed by node occurrence
-  in the interaction tree, so the codec may depend on earlier prover messages.
-- `StaticProtocol.lean` defines `Interactive.DuplexSponge.StaticProtocol`, a schedule whose
-  move types do not depend on prover messages. It may start or end with either party. The
-  honest prover stops after the last prover message, as in [CO25, Construction 4.3]. Over a
-  general `Protocol` a message's continuation may depend on its value, so when it sends a
-  message the prover cannot tell whether a challenge follows; stopping early there would mean
-  buffering absorbs until the next squeeze, which reorders oracle queries.
-  `Interactive.Reduction.fiatShamir` instead walks the whole protocol.
-- `Runner.lean` completes a path with the sponge: it absorbs each prover message and decodes
-  each challenge in protocol order (`Interactive.DuplexSponge.completeFromStart`).
-- `Compiler.lean` defines `Interactive.DuplexSponge.Reduction.duplexSpongeFiatShamir`. The
-  proof is a salt and the prover's interaction path. The verifier
-  `Interactive.DuplexSponge.Verifier.duplexSpongeFiatShamirForward` queries only the hash and
-  the forward permutation; `Interactive.DuplexSponge.Verifier.duplexSpongeFiatShamir` lifts
-  it to the full oracle interface that adversaries see. Unlike `Interactive.Reduction.fiatShamir`,
-  the compiled prover returns `()` and drops the source prover's output.
+The honest prover absorbs the salt, then runs the selected branch to completion. At a prover
+message it absorbs the encoded message and follows the subtree selected by its value. At a
+verifier message it obtains the source continuation, squeezes and decodes a message, and applies
+that continuation. `Codec.lean` assigns fixed-length encodings and decodings to individual
+nodes, so they may depend on the preceding prover messages. The proof is `(salt, path)`.
+The source prover's output statement and witness stay local to the prover.
 
-The definitions are computable. `ArkLibTest/Interactive/DuplexSpongeFiatShamir.lean` runs the
-compiled prover and verifier on a one-unit rate. No interaction-layer completeness statement
-exists for this compiler yet; perfect completeness is proved for the legacy construction only.
+`Runner.lean` reconstructs the transcript from the proof. The compiled verifier uses that
+transcript to call the source verifier's `verify`. The forward verifier uses the hash and
+the forward permutation. The full verifier embeds those calls into the oracle interface
+available to the adversary, which also includes the inverse permutation. Both protocol layers
+use the sponge and oracle specifications in `ArkLib/Security/DuplexSponge/`.
+
+The completeness theorems above apply to the legacy compiler.

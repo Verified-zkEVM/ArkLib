@@ -5,7 +5,7 @@ Authors: Chung Thai Nguyen, Yuxi Zheng, Michele Orrù
 -/
 module
 
-public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Sponge
+public import ArkLib.Security.DuplexSponge.Sponge
 public import VCVio.OracleComp.QueryTracking.QueryBound
 
 /-!

@@ -831,7 +831,6 @@ public import ArkLib.Interactive.FiatShamir.Completeness
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.Codec
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.Compiler
 public import ArkLib.Interactive.FiatShamir.DuplexSponge.Runner
-public import ArkLib.Interactive.FiatShamir.DuplexSponge.StaticProtocol
 public import ArkLib.Interactive.FiatShamir.Extractor
 public import ArkLib.Interactive.FiatShamir.KnowledgeSoundness
 public import ArkLib.Interactive.FiatShamir.RoundSpec
@@ -1015,7 +1014,6 @@ public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Optimized.Comp
 public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Optimized.Construction
 public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Permutation.CapacityBounds
 public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.QueryBounds
-public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Sponge
 public import ArkLib.OracleReduction.Prelude
 public import ArkLib.OracleReduction.ProtocolSpec.Basic
 public import ArkLib.OracleReduction.ProtocolSpec.Cast
