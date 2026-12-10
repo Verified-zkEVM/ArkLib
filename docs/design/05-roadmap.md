@@ -31,8 +31,12 @@ security events, and fault accounting belong to
 composition result uses a boundary that returns data and has no pending action. If a protocol needs
 an effect at that boundary, represent it as a protocol move or prove the local effect-order law.
 
-For Sumcheck, the final equality between the original polynomial oracle and the claimed value stays
-in the output oracle relation; it is not an extra final verifier query.
+In the relative Sumcheck chain (`Summand.chain`), the final equality between the original
+polynomial oracle and the claimed value stays in the output oracle relation, and a downstream
+protocol checks it; the chain makes no final verifier query. The open
+[#1751](https://github.com/Verified-zkEVM/ArkLib/pull/1751) adds a relative wrapper,
+`FinalEval.checkedChain`, that checks the final claim. The main Sum-check specification of
+[chapter 06](06-protocol-definitions.md) ends with a final query and decides the claim itself.
 
 ## Interaction-layer protocol clients
 
@@ -63,6 +67,64 @@ port a protocol.
 For each slice, record the exact statement, oracle interface, prover information, success event,
 and error bound. A protocol's use of the generic API is evidence for that client; it does not
 automatically prove every legacy equivalence.
+
+## Protocol definitions
+
+[Protocol definitions, statements and proofs](06-protocol-definitions.md) gives each protocol a
+main specification that reads like the paper and is proved directly by rounds, and a small review
+surface. These items are proposed and follow the chapter's six steps, in its
+[order of work](06-protocol-definitions.md#status-and-plan). They cover how protocols are
+written, stated and proved; the migration order of the previous section is separate.
+
+1. **The `stages` notation, with `repeat` and `run`.** Two line forms that repeat a stage with a
+   round-dependent statement type and call another protocol, expanding to `Choreo.Stages`
+   combinators over `Choreo` scripts. A prototype branch has the notation, the two blocks below
+   and their security proofs. Acceptance:
+   - The main Sum-check specification is one block, an indexed-domain, passive-verifier
+     presentation of Thaler §4.1.
+   - Spartan's first stage is one block that runs the Sum-check rounds on its polynomial written
+     out.
+   - Lemmas proved once for `repeat` and `run` prove each block's completeness and round-by-round
+     soundness from one-round lemmas.
+   - An `rfl` test compares each block with its scripts composed by the combinators, written
+     without the `stages` notation.
+   - Generic transcript and acceptance lemmas exist, and each read-back proof uses them.
+   - A `repeat` whose round index is bounded, `i : Fin k`, exists for FRI's fold schedule, whose
+     fold round `foldRound` in [#1737](https://github.com/Verified-zkEVM/ArkLib/pull/1737) takes
+     `i : Fin k`.
+2. **Sum-check review surface.** `Sumcheck/Spec.lean`, `Statements.lean` and `Proofs/`, with
+   statement pinning (`#guard_msgs`) and an axiom check in `ArkLibTest`, and a CI check that no
+   `Spec.lean` imports `Proofs/`. The relative Sum-check stays as the compositional view, with
+   the same layout. Acceptance:
+   - `Spec.lean` states the protocol, and `Statements.lean` states its read-back theorems and
+     its security theorems.
+   - The proofs of completeness, round-by-round soundness and soundness go directly by rounds,
+     not by transfer from the relative Sum-check.
+     Knowledge soundness is a corollary for the relation with witness `Unit`, from the lemma
+     that [D14, section 5](interaction-rebuild/D14-sumcheck-summands.md#5-knowledge-soundness-follows-from-soundness-for-these-relations-intended)
+     plans.
+   - Each proof in `Statements.lean` is one line that applies a theorem from `Proofs/`.
+   - `#guard_msgs` pins every theorem of `Statements.lean`, and the axiom check covers each.
+   - The read-back theorems state in plain mathematics what the verifier checks and outputs and
+     what the honest prover sends, and the blueprint mirrors them.
+3. **Spartan review surface.** The whole protocol in `Spartan/Spec.lean`, with the stages not yet
+   built marked, then the remaining stages built against it. Acceptance: as for Sum-check,
+   including proofs of the main specification directly by rounds, plus completeness and
+   soundness of the whole protocol stated in `Statements.lean`. The prototype's
+   first stage proves only a reduction from R1CS to evaluation claims.
+4. **FRI and batched FRI review surface.** The fold schedule as one `repeat` block, with the
+   bounded round index of item 1. The query phase needs the `verifier runs` line of
+   [#1737](https://github.com/Verified-zkEVM/ArkLib/pull/1737), with which its `queryRound` runs
+   the query checks as a verifier program. Acceptance: as for Sum-check, plus a theorem that
+   states the ordered query paths and checks.
+5. **Interaction-layer review surface.** Separate the model (protocol semantics and security
+   notions) and the composition statements from their proofs. Acceptance: a reviewer of a
+   protocol's statements needs to read only the model files of the interaction layer.
+6. **The connection of the two Sum-check views.** A theorem that connects the main and the
+   relative Sum-check. Acceptance: the theorem relates the state at each round boundary of the
+   main specification to the state of the relative Sum-check, as
+   [chapter 06](06-protocol-definitions.md#several-views-of-one-protocol) describes, and lives in
+   the main specification's `Proofs/`.
 
 ## Rewinding and compiled-protocol security
 
