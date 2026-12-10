@@ -43,14 +43,14 @@ ledger. Its rows are labelled in its core tests.
 In the Sumcheck rows, `C/` means `ArkLib/ProofSystem/Sumcheck/` and `T/` means
 `ArkLibTest/ProofSystem/Sumcheck/`, as in [sumcheck.md](sumcheck.md).
 
-A later PR (2026-12-10) removed every Sumcheck target module named in these rows, and every
-Sumcheck target test except `T/LegacyVerifier.lean`, together with the rest of the
-interaction-layer Sum-check. `T/LegacyVerifier.lean` keeps its legacy rows #1, #2, #12 and #13 and
-the regressions of the legacy verifier, and now builds its two-message transcript locally instead
-of importing `Sumcheck.simpleLegacyTranscript`. The relative
-Sum-check in [`ArkLib/ProofSystem/Sumcheck/Relative/`](../../../ArkLib/ProofSystem/Sumcheck/Relative)
-replaces them. The rows still record where the old layer's content went at the time of this
-migration.
+A later PR (2026-12-10) removed every Sumcheck target module and every Sumcheck target test named
+in these rows, among them `T/LegacyVerifierBridge`, together with the rest of the
+interaction-layer Sum-check. The relative Sum-check in
+[`ArkLib/ProofSystem/Sumcheck/Relative/`](../../../ArkLib/ProofSystem/Sumcheck/Relative) replaces
+them. The legacy source test `ArkLibTest/ProofSystem/Sumcheck/LegacyVerifier.lean` stays with all
+its assertions and axiom guards. It now builds its two-message transcript locally instead of
+importing `Sumcheck.simpleLegacyTranscript`. The rows still record where the old layer's content
+went at the time of this migration.
 
 ## Status values
 

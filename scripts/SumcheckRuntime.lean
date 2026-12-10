@@ -26,6 +26,8 @@ first challenge or swapped the coordinates would fail the check.
 
 * `SumcheckRuntime.runChain`: run the honest provers of the chain against its verifier from a
   target, with both challenges answered by fixed values, and log the challenges.
+* `SumcheckRuntime.readRun`: run the chain once and read the verdict and the challenge log of that
+  run.
 * `SumcheckRuntime.runChecks`: the compiled checks.
 
 ## Implementation notes
@@ -105,10 +107,12 @@ def runChain (t r₀ r₁ : F) :=
     (((S.provers D 2).reduction (S.chain D 2).compatibility).runOutcome (t, ()) quadratic
       ())).run []
 
-/-- Read the target of the verifier's final claim and the value of its final oracle, or `none` if
-the verifier rejects. -/
-def readVerdict (t r₀ r₁ : F) : Option (F × F) :=
-  (runChain t r₀ r₁).1.2.2.map fun ((claim, ()), final) => (claim, final.val.eval Fin.elim0)
+/-- Run the chain once, as `runChain` does, and read the verdict and the challenge log of that one
+run. The verdict is the target of the verifier's final claim and the value of its final oracle, or
+`none` if the verifier rejects. -/
+def readRun (t r₀ r₁ : F) : Option (F × F) × List F :=
+  let run := runChain t r₀ r₁
+  (run.1.2.2.map fun ((claim, ()), final) => (claim, final.val.eval Fin.elim0), run.2)
 
 /-- The honest message of the first round: the honest round polynomial of `quadratic`. -/
 def honestFirst : Message F 2 := roundMessage 2 D quadratic
@@ -145,12 +149,12 @@ def runChecks : IO Unit := do
     evaluate F 2 honestFirst 0 == 8 && evaluate F 2 honestFirst 1 == 3 &&
       evaluate F 2 honestFirst 2 == 4 && evaluate F 2 honestFirst 4 == 7
   check "an honest run accepts with final claim q(4, 4) = 16 after drawing 4, then 4" fun _ =>
-    readVerdict 15 4 4 == some (16, 16) && (runChain 15 4 4).2 == [4, 4]
+    readRun 15 4 4 == (some (16, 16), [4, 4])
   check "an honest run with challenges 4, then 5 ends at q(4, 5) = 12, not q(5, 4) = 3" fun _ =>
     quadratic.val.eval ![4, 5] == 12 && quadratic.val.eval ![5, 4] == 3 &&
-      readVerdict 15 4 5 == some (12, 12) && (runChain 15 4 5).2 == [4, 5]
+      readRun 15 4 5 == (some (12, 12), [4, 5])
   check "an honest run rejects the false claim 14 after drawing both challenges" fun _ =>
-    readVerdict 14 4 4 == none && (runChain 14 4 4).2 == [4, 4]
+    readRun 14 4 4 == (none, [4, 4])
   check "the decision accepts the honest transcript" fun _ =>
     decision 15 honestFirst (honestSecond 4) == some (16, 16)
   check "a cheating first message passes the first check and fails the second" fun _ =>
