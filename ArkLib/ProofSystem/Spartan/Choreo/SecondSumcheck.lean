@@ -28,17 +28,21 @@ The summand follows design record D14 (section 6, item 4), with one change:
   `(batchedSummand R pp).Oracle k` is `(residualSummand R pp).eqWeighted.Oracle 0` for every `k`
   (`batchedSummand_oracle`), and the second stage reads the output of the first with no oracle
   map in between.
-* **The statement** holds the public input `x`, the coefficients `ρ` and the list of the column
-  challenges drawn so far, in draw order. Fixing a column variable to `r` appends `r` to the list.
+* **The statement** with `k` column variables left holds the public input `x`, the coefficients
+  `ρ` and the list `pre` of the column challenges drawn so far, in draw order, with
+  `pre.length + k = ℓ_n`. Fixing a column variable to `r` appends `r` to the list. The chain
+  starts from the empty list, there is no statement with more than `ℓ_n` variables left, and the
+  final statement lists exactly `ℓ_n` challenges.
 * **The summand.** With the list `pre` and `k` column variables left, the summand is the product
   of two polynomials in the `k` variables: the batched column table of the matrices and the
   assignment, each extended multilinearly over the column cube with its first coordinates set to
   `pre` (`Spartan.restrictTable`, `Spartan.batchedPoly`). Both are computable.
 * **Fixing a column variable** keeps the oracles (`OracleMap.id`).
 
-D14 lets `fixOracle r` answer a matrix query at the remaining column point `y` with the query
-`Fin.cons r y`. Here the column challenges are public, and the summand reads them from the
-statement. The oracles therefore never change. This has three consequences:
+An earlier version of D14 let `fixOracle r` answer a matrix query at the remaining column point `y`
+with the query `Fin.cons r y`. Here, as in the current D14, the column challenges are public, and
+the summand reads them from the statement. The oracles therefore never change. This has three
+consequences:
 
 * the oracle bundle of the second stage is that of the first stage's final claim, and the handoff
   needs no oracle map;
@@ -63,6 +67,8 @@ it with the target is intended, not built here.
 ## Main definitions
 
 * `Spartan.columnPoint`: the column point with its first coordinates set to a list.
+* `Spartan.foldTable`: a table on the cube folded at its first coordinates, one
+  `CompPoly.CMlPolynomialEval.evalMleLayer` per coordinate.
 * `Spartan.restrictTable`: the multilinear extension of a table on the column cube, with its first
   coordinates set to a list, as a polynomial in the remaining variables.
 * `Spartan.batchedValue`, `Spartan.batchedColumns`: the combination `∑ᵢ ρᵢ vᵢ` of three values,
@@ -76,6 +82,8 @@ it with the target is intended, not built here.
 
 ## Main results
 
+* `Spartan.restrictTable_eq_MLE`: a restricted table is the multilinear extension over the
+  remaining cube of the values of the table's extension at the column points.
 * `Spartan.partialEvalFirst_restrictTable`: fixing the first remaining variable of a restricted
   table to `r` appends `r` to the list of fixed coordinates.
 * `Spartan.mem_language_batchedSummand_iff`,
@@ -92,18 +100,18 @@ it with the target is intended, not built here.
 
 ## Implementation notes
 
-* **Restricted tables.** For a table `t` on the column cube, `restrictTable t pre k` is the
+* **Restricted tables.** For a table `t` on the column cube and a list `pre` with
+  `pre.length + k = n`, `restrictTable t pre k` folds `t` once at the coordinates `pre`
+  (`foldTable`, `2 ^ n` steps in all) and interpolates the folded table of `2 ^ k` values with
+  `CMvPolynomial.MLE`. With the empty list, it interpolates `t` itself. The result is the
   multilinear extension over the `k`-cube of `b ↦ t̃(pre, b)`, where `t̃` is evaluated by
-  `CompPoly.CMlPolynomialEval.eval`, the evaluation that the oracles use. It is the multilinear
-  extension of `t` with its first coordinates set to `pre`, since a multilinear polynomial is the
-  extension of its values on the cube. `poly_fix` follows from two general lemmas: fixing the
-  first variable of `CMvPolynomial.MLE v` gives the extension of the folded table
-  (`CPoly.CMvPolynomial.partialEvalFirst_MLE`), and `t̃` is affine in each coordinate
-  (`CompPoly.CMlPolynomialEval.eval_ofFn_update`).
-* **Arbitrary lists.** The statement type admits a list of any length at any arity, and the
-  summand is defined for all of them: `columnPoint` reads coordinate `i` of `pre ++ y` and uses `0`
-  past its end. The chain starts from the empty list with `ℓ_n` variables left, and its final
-  statement lists the `ℓ_n` column challenges.
+  `CompPoly.CMlPolynomialEval.eval`, the evaluation that the oracles use (`restrictTable_eq_MLE`).
+  `poly_fix` follows from two general lemmas: fixing the first variable of `CMvPolynomial.MLE v`
+  gives the extension of the folded table (`CPoly.CMvPolynomial.partialEvalFirst_MLE`), and `t̃`
+  is affine in each coordinate (`CompPoly.CMlPolynomialEval.eval_ofFn_update`).
+* **Total helpers.** `columnPoint` is defined for lists of any length: it reads coordinate `i` of
+  `pre ++ y` and uses `0` past its end. The statement type of the summand admits only lists with
+  `pre.length + k = ℓ_n`, for which the point is `pre` followed by `y`.
 * **The prover state.** The witness is an oracle of the summand, and the honest prover reads it
   from the oracle data. The provers use the invariant `⊤`.
 
@@ -126,8 +134,8 @@ section Restrict
 variable {R : Type} [CommRing R]
 
 /-- **The column point with its first coordinates set to `pre`.** Coordinate `i` is entry `i` of
-the list `pre ++ y`, and `0` past its end. When `pre` has `n - k` entries, the point is `pre`
-followed by `y`. -/
+the list `pre ++ y`, and `0` past its end. When `pre.length + k = n`, the point is `pre` followed by
+`y`. -/
 def columnPoint {n k : ℕ} (pre : List R) (y : Fin k → R) : Fin n → R :=
   fun i => (pre ++ List.ofFn y).getD i 0
 
@@ -189,53 +197,130 @@ theorem eval_columnPoint_cons {n k : ℕ} (t : Fin (2 ^ n) → R) (pre : List R)
   · rw [columnPoint_cons_of_le pre a y (not_lt.mp h), columnPoint_cons_of_le pre 1 y (not_lt.mp h)]
     ring
 
+/-- The column point `columnPoint (r :: pre) y` starts with `r`. -/
+private theorem columnPoint_cons_zero {k : ℕ} (r : R) (pre : List R) (y : Fin k → R) :
+    (columnPoint (r :: pre) y : Fin (k + pre.length + 1) → R) 0 = r :=
+  rfl
+
+/-- After its first coordinate, the column point `columnPoint (r :: pre) y` is `columnPoint pre y`.
+-/
+private theorem columnPoint_cons_succ {k : ℕ} (r : R) (pre : List R) (y : Fin k → R)
+    (i : Fin (k + pre.length)) :
+    (columnPoint (r :: pre) y : Fin (k + pre.length + 1) → R) i.succ = columnPoint pre y i :=
+  rfl
+
+/-- **Fold a table at its first coordinates.** `foldTable pre v` sets the first coordinates of the
+table `v` on the `(k + pre.length)`-cube to the entries of `pre`, one
+`CompPoly.CMlPolynomialEval.evalMleLayer` per entry, and gives a table on the `k`-cube. Each layer
+halves the table, which makes `2 ^ (k + pre.length)` steps in all. -/
+def foldTable {k : ℕ} : (pre : List R) → CompPoly.CMlPolynomialEval R (k + pre.length) →
+    CompPoly.CMlPolynomialEval R k
+  | [], v => v
+  | r :: pre, v =>
+    foldTable pre (CompPoly.CMlPolynomialEval.evalMleLayer (n := k + pre.length) v r)
+
+/-- Evaluating a folded table at `y` evaluates the table at `pre` followed by `y`. -/
+theorem eval_foldTable {k : ℕ} (pre : List R) (v : CompPoly.CMlPolynomialEval R (k + pre.length))
+    (y : Fin k → R) :
+    CompPoly.CMlPolynomialEval.eval (foldTable pre v) (Vector.ofFn y) =
+      CompPoly.CMlPolynomialEval.eval v (Vector.ofFn (columnPoint pre y)) := by
+  induction pre with
+  | nil =>
+    change _ = CompPoly.CMlPolynomialEval.eval v (Vector.ofFn (columnPoint [] y : Fin k → R))
+    rw [columnPoint_nil]
+    rfl
+  | cons r pre ih =>
+    have hhead :
+        (Vector.ofFn (columnPoint (r :: pre) y : Fin (k + pre.length + 1) → R)).head = r := by
+      simp only [Vector.head, Vector.getElem_ofFn]
+      exact columnPoint_cons_zero r pre y
+    have htail :
+        (Vector.ofFn (columnPoint (r :: pre) y : Fin (k + pre.length + 1) → R)).tail =
+          Vector.ofFn (columnPoint pre y) := by
+      ext i hi
+      simp only [Vector.getElem_tail, Vector.getElem_ofFn]
+      exact columnPoint_cons_succ r pre y ⟨i, hi⟩
+    refine (ih _).trans ?_
+    rw [← CompPoly.CMlPolynomialEval.eval_mle_eq_eval,
+      ← CompPoly.CMlPolynomialEval.eval_mle_eq_eval,
+      CompPoly.CMlPolynomialEval.evalMle_succ (n := k + pre.length) v, hhead, htail]
+
+/-- One more fixed coordinate keeps `pre.length + k = n`. -/
+theorem length_append_singleton_add {α : Type*} {n k : ℕ} (pre : List α) (r : α)
+    (h : pre.length + (k + 1) = n) : (pre ++ [r]).length + k = n := by
+  rw [List.length_append, List.length_singleton]
+  omega
+
 variable [DecidableEq R]
 
 /-- **The multilinear extension of a table with its first coordinates set to `pre`**, as a
-polynomial in `k` variables: the computable multilinear extension `CMvPolynomial.MLE` over the
-`k`-cube of `b ↦ t̃(columnPoint pre b)`, where `t̃` is the multilinear extension of the table `t`
-on the `n`-cube, evaluated by `CompPoly.CMlPolynomialEval.eval`. When `pre` has `n - k` entries,
-it is the multilinear extension of `t` with its first `n - k` variables set to `pre`. -/
-def restrictTable {n : ℕ} (t : Fin (2 ^ n) → R) (pre : List R) (k : ℕ) : CMvPolynomial k R :=
-  CMvPolynomial.MLE fun b =>
-    CompPoly.CMlPolynomialEval.eval (Vector.ofFn t)
-      (Vector.ofFn (columnPoint pre fun i => ((b i : ℕ) : R)))
+polynomial in the `k` remaining variables, when `pre.length + k = n`. It folds the table `t` on the
+`n`-cube once at the coordinates `pre` (`foldTable`) and interpolates the folded table of `2 ^ k`
+values with the computable multilinear extension `CMvPolynomial.MLE`. With the empty list it
+interpolates `t` itself. The result is the multilinear extension over the `k`-cube of
+`b ↦ t̃(columnPoint pre b)`, where `t̃` is the multilinear extension of `t`, evaluated by
+`CompPoly.CMlPolynomialEval.eval` (`restrictTable_eq_MLE`). -/
+def restrictTable {n : ℕ} (t : Fin (2 ^ n) → R) (pre : List R) (k : ℕ)
+    (h : pre.length + k = n) : CMvPolynomial k R :=
+  let folded := foldTable pre (Vector.ofFn fun j : Fin (2 ^ (k + pre.length)) =>
+    t (Fin.cast (by rw [← h, Nat.add_comm]) j))
+  CMvPolynomial.MLE fun b => folded.get (finFunctionFinEquiv b)
+
+/-- **A restricted table, by its values.** `restrictTable t pre k h` is the multilinear extension
+over the `k`-cube of the values of the multilinear extension of `t` at the column points
+`columnPoint pre b`. -/
+theorem restrictTable_eq_MLE {n : ℕ} (t : Fin (2 ^ n) → R) (pre : List R) (k : ℕ)
+    (h : pre.length + k = n) :
+    restrictTable t pre k h = CMvPolynomial.MLE fun b =>
+      CompPoly.CMlPolynomialEval.eval (Vector.ofFn t)
+        (Vector.ofFn (columnPoint pre fun i => ((b i : ℕ) : R))) := by
+  refine congrArg CMvPolynomial.MLE (funext fun b => ?_)
+  have hb := CompPoly.CMlPolynomialEval.eval_ofFn_boolean
+    (foldTable pre (Vector.ofFn fun j : Fin (2 ^ (k + pre.length)) =>
+      t (Fin.cast (by rw [← h, Nat.add_comm]) j))).get b
+  rw [Vector.ofFn_get] at hb
+  rw [← hb, eval_foldTable]
+  exact CompPoly.CMlPolynomialEval.eval_ofFn_cast (m := k + pre.length) (by omega) t
+    (columnPoint pre fun i => ((b i : ℕ) : R))
 
 /-- A restricted table has degree at most `1` in each variable. -/
 theorem degreeOf_restrictTable_le {n : ℕ} (t : Fin (2 ^ n) → R) (pre : List R) (k : ℕ)
-    (i : Fin k) : (restrictTable t pre k).degreeOf i ≤ 1 :=
+    (h : pre.length + k = n) (i : Fin k) : (restrictTable t pre k h).degreeOf i ≤ 1 :=
   CMvPolynomial.degreeOf_MLE_le _ i
 
 /-- At a point `b` of the cube, a restricted table takes the value of the multilinear extension of
 the table at the column point `columnPoint pre b`. -/
 theorem eval_restrictTable_boolean {n k : ℕ} (t : Fin (2 ^ n) → R) (pre : List R)
-    (b : Fin k → Fin 2) :
-    (restrictTable t pre k).eval (fun i => ((b i : ℕ) : R)) =
+    (h : pre.length + k = n) (b : Fin k → Fin 2) :
+    (restrictTable t pre k h).eval (fun i => ((b i : ℕ) : R)) =
       CompPoly.CMlPolynomialEval.eval (Vector.ofFn t)
-        (Vector.ofFn (columnPoint pre fun i => ((b i : ℕ) : R))) :=
-  CMvPolynomial.eval_MLE_boolean _ b
+        (Vector.ofFn (columnPoint pre fun i => ((b i : ℕ) : R))) := by
+  rw [restrictTable_eq_MLE]
+  exact CMvPolynomial.eval_MLE_boolean _ b
 
 /-- With no variables left, a restricted table is the constant value of the multilinear extension
 of the table at the column point `columnPoint pre Fin.elim0`. -/
-theorem eval_restrictTable_zero {n : ℕ} (t : Fin (2 ^ n) → R) (pre : List R) (e : Fin 0 → R) :
-    (restrictTable t pre 0).eval e =
+theorem eval_restrictTable_zero {n : ℕ} (t : Fin (2 ^ n) → R) (pre : List R)
+    (h : pre.length + 0 = n) (e : Fin 0 → R) :
+    (restrictTable t pre 0 h).eval e =
       CompPoly.CMlPolynomialEval.eval (Vector.ofFn t)
         (Vector.ofFn (columnPoint pre (Fin.elim0 : Fin 0 → R))) := by
   have h₁ : e = fun i => (((Fin.elim0 i : Fin 2) : ℕ) : R) := Subsingleton.elim _ _
   have h₂ : (Fin.elim0 : Fin 0 → R) = fun i => (((Fin.elim0 i : Fin 2) : ℕ) : R) :=
     Subsingleton.elim _ _
   rw [h₁, h₂]
-  exact eval_restrictTable_boolean t pre Fin.elim0
+  exact eval_restrictTable_boolean t pre h Fin.elim0
 
 /-- **Fixing a variable of a restricted table.** Setting the first remaining variable of
 `restrictTable t pre (k + 1)` to `r` gives `restrictTable t (pre ++ [r]) k`. The fix folds the
 table of values on the cube (`CMvPolynomial.partialEvalFirst_MLE`), and the fold at `r` of the
 values at `0` and `1` is the value at `r`, because the multilinear extension of `t` is affine in
 each coordinate (`eval_columnPoint_cons`). -/
-theorem partialEvalFirst_restrictTable {n k : ℕ} (t : Fin (2 ^ n) → R) (pre : List R) (r : R) :
-    CMvPolynomial.partialEvalFirst r (restrictTable t pre (k + 1)) =
-      restrictTable t (pre ++ [r]) k := by
-  rw [restrictTable, CMvPolynomial.partialEvalFirst_MLE, restrictTable]
+theorem partialEvalFirst_restrictTable {n k : ℕ} (t : Fin (2 ^ n) → R) (pre : List R) (r : R)
+    (h : pre.length + (k + 1) = n) :
+    CMvPolynomial.partialEvalFirst r (restrictTable t pre (k + 1) h) =
+      restrictTable t (pre ++ [r]) k (length_append_singleton_add pre r h) := by
+  rw [restrictTable_eq_MLE, CMvPolynomial.partialEvalFirst_MLE, restrictTable_eq_MLE]
   congr 1
   funext b
   have hcons (a : Fin 2) :
@@ -279,25 +364,28 @@ theorem eval_batchedColumns (P : MatrixTables R pp 0) (ρ : R1CS.MatrixIdx → R
 
 /-- **The second summand with its first column variables fixed to `pre`**, a polynomial in the `k`
 remaining column variables: the product of the restricted batched column table of `P` and the
-restricted assignment table `z`. For the tables of `M` restricted to `r_x`, the assignment
-`z = R1CS.𝕫 x w` and the empty list, it is `(∑ᵢ ρᵢ M̃_i(r_x, ·)) · Z̃`. -/
+restricted assignment table `z`, for a list `pre` with `pre.length + k = ℓ_n`. For the tables of
+`M` restricted to `r_x`, the assignment `z = R1CS.𝕫 x w` and the empty list, it is
+`(∑ᵢ ρᵢ M̃_i(r_x, ·)) · Z̃`. -/
 def batchedPoly (ρ : R1CS.MatrixIdx → R) (pre : List R) (P : MatrixTables R pp 0)
-    (z : Fin (2 ^ pp.ℓ_n) → R) (k : ℕ) : CMvPolynomial k R :=
-  restrictTable (batchedColumns P ρ) pre k * restrictTable z pre k
+    (z : Fin (2 ^ pp.ℓ_n) → R) (k : ℕ) (h : pre.length + k = pp.ℓ_n) : CMvPolynomial k R :=
+  restrictTable (batchedColumns P ρ) pre k h * restrictTable z pre k h
 
 /-- The second summand has degree at most `2` in each variable, as a product of two polynomials
 with degree at most `1` in each variable. -/
 theorem degreeOf_batchedPoly_le (ρ : R1CS.MatrixIdx → R) (pre : List R) (P : MatrixTables R pp 0)
-    (z : Fin (2 ^ pp.ℓ_n) → R) (k : ℕ) (i : Fin k) : (batchedPoly ρ pre P z k).degreeOf i ≤ 2 :=
+    (z : Fin (2 ^ pp.ℓ_n) → R) (k : ℕ) (h : pre.length + k = pp.ℓ_n) (i : Fin k) :
+    (batchedPoly ρ pre P z k h).degreeOf i ≤ 2 :=
   (degreeOf_mul_le i _ _).trans
-    (Nat.add_le_add (degreeOf_restrictTable_le _ _ _ i) (degreeOf_restrictTable_le _ _ _ i))
+    (Nat.add_le_add (degreeOf_restrictTable_le _ _ _ h i) (degreeOf_restrictTable_le _ _ _ h i))
 
 /-- Fixing the first remaining column variable of the second summand to `r` appends `r` to the
 list of fixed column coordinates. -/
 theorem partialEvalFirst_batchedPoly (ρ : R1CS.MatrixIdx → R) (pre : List R)
-    (P : MatrixTables R pp 0) (z : Fin (2 ^ pp.ℓ_n) → R) (k : ℕ) (r : R) :
-    CMvPolynomial.partialEvalFirst r (batchedPoly ρ pre P z (k + 1)) =
-      batchedPoly ρ (pre ++ [r]) P z k := by
+    (P : MatrixTables R pp 0) (z : Fin (2 ^ pp.ℓ_n) → R) (k : ℕ) (r : R)
+    (h : pre.length + (k + 1) = pp.ℓ_n) :
+    CMvPolynomial.partialEvalFirst r (batchedPoly ρ pre P z (k + 1) h) =
+      batchedPoly ρ (pre ++ [r]) P z k (length_append_singleton_add pre r h) := by
   rw [batchedPoly, CMvPolynomial.partialEvalFirst_mul, partialEvalFirst_restrictTable,
     partialEvalFirst_restrictTable, batchedPoly]
 
@@ -305,8 +393,9 @@ theorem partialEvalFirst_batchedPoly (ρ : R1CS.MatrixIdx → R) (pre : List R)
 `p = columnPoint pre b`, where `P_i(p)` is the answer of the matrix tables for matrix `i` at `p`
 and `z̃` is the multilinear extension of `z`. -/
 theorem eval_batchedPoly_boolean {k : ℕ} (ρ : R1CS.MatrixIdx → R) (pre : List R)
-    (P : MatrixTables R pp 0) (z : Fin (2 ^ pp.ℓ_n) → R) (b : Fin k → Fin 2) :
-    (batchedPoly ρ pre P z k).eval (fun i => ((b i : ℕ) : R)) =
+    (P : MatrixTables R pp 0) (z : Fin (2 ^ pp.ℓ_n) → R) (h : pre.length + k = pp.ℓ_n)
+    (b : Fin k → Fin 2) :
+    (batchedPoly ρ pre P z k h).eval (fun i => ((b i : ℕ) : R)) =
       (batchedValue ρ fun i => (matrixOracle R pp 0).answer P
         (i, Fin.elim0, columnPoint pre fun i => ((b i : ℕ) : R))) *
         MvPolynomial.eval (columnPoint pre fun i => ((b i : ℕ) : R)) (MvPolynomial.MLE' z) := by
@@ -318,8 +407,8 @@ theorem eval_batchedPoly_boolean {k : ℕ} (ρ : R1CS.MatrixIdx → R) (pre : Li
 is the answer of the matrix tables for matrix `i` at `r_y` and `z̃` is the multilinear extension
 of `z`. -/
 theorem eval_batchedPoly_zero (ρ : R1CS.MatrixIdx → R) (pre : List R) (P : MatrixTables R pp 0)
-    (z : Fin (2 ^ pp.ℓ_n) → R) (e : Fin 0 → R) :
-    (batchedPoly ρ pre P z 0).eval e =
+    (z : Fin (2 ^ pp.ℓ_n) → R) (h : pre.length + 0 = pp.ℓ_n) (e : Fin 0 → R) :
+    (batchedPoly ρ pre P z 0 h).eval e =
       (batchedValue ρ fun i =>
         (matrixOracle R pp 0).answer P (i, Fin.elim0, columnPoint pre Fin.elim0)) *
         MvPolynomial.eval (columnPoint pre Fin.elim0) (MvPolynomial.MLE' z) := by
@@ -331,8 +420,10 @@ variable (R pp)
 /-- **Spartan's second summand `(∑ᵢ ρᵢ M̃_i(r_x, ·)) · Z̃` as a summand of relative Sum-check**,
 with degree bound `2` over the `ℓ_n` column variables (design record D14, section 6, item 4).
 
-* The statement is the public input `x`, the coefficients `ρ` and the list of the column
-  challenges drawn so far. Fixing a column variable to `r` appends `r` to the list.
+* The statement with `k` column variables left is the public input `x`, the coefficients `ρ` and
+  the list `pre` of the column challenges drawn so far, with `pre.length + k = ℓ_n`. Fixing a
+  column variable to `r` appends `r` to the list. No statement has more than `ℓ_n` variables
+  left.
 * The oracles at every arity are the final oracles of the first stage: the matrix tables with no
   row variables left and the witness table (`batchedSummand_oracle`).
 * The summand is `batchedPoly ρ pre P (R1CS.𝕫 x w)`.
@@ -340,12 +431,15 @@ with degree bound `2` over the `ℓ_n` column variables (design record D14, sect
 
 `poly_fix` is `partialEvalFirst_batchedPoly`, and the degree bound is `degreeOf_batchedPoly_le`. -/
 def batchedSummand : Summand R 2 where
-  Stmt _ := R1CS.Statement R pp.toSizeR1CS × (R1CS.MatrixIdx → R) × List R
+  Stmt k := R1CS.Statement R pp.toSizeR1CS × (R1CS.MatrixIdx → R) ×
+    {pre : List R // pre.length + k = pp.ℓ_n}
   Oracle _ := (matrixOracle R pp 0).sum (witnessOracle R pp)
-  poly s o := ⟨batchedPoly s.2.1 s.2.2 o.1 (R1CS.𝕫 s.1 o.2) _, degreeOf_batchedPoly_le _ _ _ _ _⟩
-  fixStmt r s := (s.1, s.2.1, s.2.2 ++ [r])
+  poly s o := ⟨batchedPoly s.2.1 s.2.2.1 o.1 (R1CS.𝕫 s.1 o.2) _ s.2.2.2,
+    degreeOf_batchedPoly_le _ _ _ _ _ _⟩
+  fixStmt r s := (s.1, s.2.1, ⟨s.2.2.1 ++ [r], length_append_singleton_add _ r s.2.2.2⟩)
   fixOracle _ := OracleMap.id _
-  poly_fix r s o := (partialEvalFirst_batchedPoly s.2.1 s.2.2 o.1 (R1CS.𝕫 s.1 o.2) _ r).symm
+  poly_fix r s o :=
+    (partialEvalFirst_batchedPoly s.2.1 s.2.2.1 o.1 (R1CS.𝕫 s.1 o.2) _ r s.2.2.2).symm
 
 /-- **The handoff of the oracles.** At every arity, the oracles of the second summand are the final
 oracles of Spartan's first stage: the matrix tables restricted to the row point and the witness
@@ -360,8 +454,9 @@ variable {R pp}
 public input and the coefficients. -/
 @[simp]
 theorem batchedSummand_fixStmt {k : ℕ} (r : R) (x : R1CS.Statement R pp.toSizeR1CS)
-    (ρ : R1CS.MatrixIdx → R) (pre : List R) :
-    (batchedSummand R pp).fixStmt (k := k) r (x, ρ, pre) = (x, ρ, pre ++ [r]) :=
+    (ρ : R1CS.MatrixIdx → R) (pre : {pre : List R // pre.length + (k + 1) = pp.ℓ_n}) :
+    (batchedSummand R pp).fixStmt r (x, ρ, pre) =
+      (x, ρ, ⟨pre.1 ++ [r], length_append_singleton_add _ r pre.2⟩) :=
   rfl
 
 omit [DecidableEq R] in
@@ -375,32 +470,35 @@ private theorem boolean_comp {n : ℕ} (y : Fin n → Fin 2) :
 
 /-! ### The bridge -/
 
-/-- **The claim at the start.** With all `ℓ_n` column variables left and no column challenges, the
-claim `((t, (x, ρ, [])), (P, w))` holds exactly when the sum over the column cube of the batched
-answers of the matrix tables times the multilinear extension of the assignment is `t`. -/
+/-- **The claim at the start.** With all `ℓ_n` column variables left and the empty list of column
+challenges, the claim `((t, (x, ρ, ⟨[], _⟩)), (P, w))` holds exactly when the sum over the column
+cube of the batched answers of the matrix tables times the multilinear extension of the assignment
+is `t`. -/
 theorem mem_language_batchedSummand_iff (t : R) (x : R1CS.Statement R pp.toSizeR1CS)
     (ρ : R1CS.MatrixIdx → R) (P : MatrixTables R pp 0) (w : R1CS.Witness R pp.toSizeR1CS) :
-    ((t, (x, ρ, [])), (P, w)) ∈ (batchedSummand R pp).language ![0, 1] pp.ℓ_n ↔
+    ((t, (x, ρ, ⟨[], Nat.zero_add _⟩)), (P, w)) ∈
+        (batchedSummand R pp).language ![0, 1] pp.ℓ_n ↔
       ∑ y : Fin pp.ℓ_n → Fin 2,
         (batchedValue ρ fun i => (matrixOracle R pp 0).answer P (i, Fin.elim0, y)) *
           MvPolynomial.eval (y : Fin pp.ℓ_n → R) (MvPolynomial.MLE' (R1CS.𝕫 x w)) = t := by
-  refine ((batchedSummand R pp).mem_language ![0, 1] t (x, ρ, []) (P, w)).trans
-    (Eq.congr_left (Finset.sum_congr rfl fun y _ => ?_))
-  change (batchedPoly ρ [] P (R1CS.𝕫 x w) pp.ℓ_n).eval ((![0, 1] : Fin 2 → R) ∘ y) = _
+  refine ((batchedSummand R pp).mem_language ![0, 1] t (x, ρ, ⟨[], Nat.zero_add _⟩)
+    (P, w)).trans (Eq.congr_left (Finset.sum_congr rfl fun y _ => ?_))
+  change (batchedPoly ρ [] P (R1CS.𝕫 x w) pp.ℓ_n (Nat.zero_add _)).eval
+    ((![0, 1] : Fin 2 → R) ∘ y) = _
   rw [boolean_comp]
-  refine (eval_batchedPoly_boolean ρ [] P (R1CS.𝕫 x w) y).trans ?_
+  refine (eval_batchedPoly_boolean ρ [] P (R1CS.𝕫 x w) (Nat.zero_add _) y).trans ?_
   rw [columnPoint_nil]
 
 /-- **The bridge for the tables of an index.** Let the matrix tables be those of `M` restricted to
 the row point `r_x`, the output of the first stage on `encodeMatrices M`. With all `ℓ_n` column
-variables left, the claim `((t, (x, ρ, [])), o)` holds exactly when
+variables left, the claim `((t, (x, ρ, ⟨[], _⟩)), o)` holds exactly when
 `∑_y (∑ᵢ ρᵢ M̃_i(r_x, y)) · Z̃(y) = t`, where `y` runs over the column cube and `Z̃` is the
 multilinear extension of the assignment `R1CS.𝕫 x w`. -/
 theorem mem_language_batchedSummand_encodeMatrices_iff (t : R)
     (x : R1CS.Statement R pp.toSizeR1CS) (ρ : R1CS.MatrixIdx → R)
     (M : ∀ i, R1CS.OracleStatement R pp.toSizeR1CS i) (w : R1CS.Witness R pp.toSizeR1CS)
     (r_x : Fin pp.ℓ_m → R) :
-    ((t, (x, ρ, [])), (restrictOracle R pp r_x).f (encodeMatrices M, w)) ∈
+    ((t, (x, ρ, ⟨[], Nat.zero_add _⟩)), (restrictOracle R pp r_x).f (encodeMatrices M, w)) ∈
         (batchedSummand R pp).language ![0, 1] pp.ℓ_n ↔
       ∑ y : Fin pp.ℓ_n → Fin 2,
         (batchedValue ρ fun i => MvPolynomial.eval (y : Fin pp.ℓ_n → R)
@@ -424,7 +522,7 @@ theorem mem_language_batchedSummand_rowValues (x : R1CS.Statement R pp.toSizeR1C
     (ρ : R1CS.MatrixIdx → R) (M : ∀ i, R1CS.OracleStatement R pp.toSizeR1CS i)
     (w : R1CS.Witness R pp.toSizeR1CS) (r_x : Fin pp.ℓ_m → R) :
     ((batchedValue ρ fun i => MvPolynomial.eval r_x (Algebra.rowProduct (M i) (R1CS.𝕫 x w)),
-        (x, ρ, [])), (restrictOracle R pp r_x).f (encodeMatrices M, w)) ∈
+        (x, ρ, ⟨[], Nat.zero_add _⟩)), (restrictOracle R pp r_x).f (encodeMatrices M, w)) ∈
       (batchedSummand R pp).language ![0, 1] pp.ℓ_n := by
   have h := Algebra.secondVirtual_cubeSum_eq (m := pp.ℓ_m) (n := pp.ℓ_n) M (R1CS.𝕫 x w) r_x ρ
   refine (mem_language_batchedSummand_encodeMatrices_iff _ x ρ M w r_x).mpr (Eq.trans ?_ h)
@@ -474,43 +572,44 @@ def terminalValue (x : R1CS.Statement R pp.toSizeR1CS) (ρ : R1CS.MatrixIdx → 
     (r_y : Fin pp.ℓ_n → R) (values : R1CS.MatrixIdx → R) (wValue : R) : R :=
   batchedValue ρ values * assignmentValue pp x r_y wValue
 
-/-- **The final claim, as the terminal check reads it.** With no column variables left, let
-`r_y = columnPoint pre Fin.elim0` be the column point that the list of challenges `pre` gives. The
-claim `((t, (x, ρ, pre)), (P, w))` holds exactly when `terminalValue` of the answers of the matrix
-tables for the three matrices at the empty row point and the column point `r_y`, and of the answer
-of the witness table at `witnessPoint pp r_y`, is `t`. These are four queries, one to each matrix
-table and one to the witness table. -/
+/-- **The final claim, as the terminal check reads it.** With no column variables left, the list
+`pre` holds the `ℓ_n` column challenges, and `r_y = columnPoint pre.1 Fin.elim0` is the column
+point they form. The claim `((t, (x, ρ, pre)), (P, w))` holds exactly when `terminalValue` of the
+answers of the matrix tables for the three matrices at the empty row point and the column point
+`r_y`, and of the answer of the witness table at `witnessPoint pp r_y`, is `t`. These are four
+queries, one to each matrix table and one to the witness table. -/
 theorem mem_language_zero_batchedSummand_iff (t : R) (x : R1CS.Statement R pp.toSizeR1CS)
-    (ρ : R1CS.MatrixIdx → R) (pre : List R) (P : MatrixTables R pp 0)
-    (w : R1CS.Witness R pp.toSizeR1CS) :
+    (ρ : R1CS.MatrixIdx → R) (pre : {pre : List R // pre.length + 0 = pp.ℓ_n})
+    (P : MatrixTables R pp 0) (w : R1CS.Witness R pp.toSizeR1CS) :
     ((t, (x, ρ, pre)), (P, w)) ∈ (batchedSummand R pp).language ![0, 1] 0 ↔
-      terminalValue pp x ρ (columnPoint pre Fin.elim0)
-        (fun i => (matrixOracle R pp 0).answer P (i, Fin.elim0, columnPoint pre Fin.elim0))
-        ((witnessOracle R pp).answer w (witnessPoint pp (columnPoint pre Fin.elim0))) = t := by
+      terminalValue pp x ρ (columnPoint pre.1 Fin.elim0)
+        (fun i => (matrixOracle R pp 0).answer P (i, Fin.elim0, columnPoint pre.1 Fin.elim0))
+        ((witnessOracle R pp).answer w (witnessPoint pp (columnPoint pre.1 Fin.elim0))) = t := by
   refine ((batchedSummand R pp).mem_language_zero ![0, 1] t (x, ρ, pre) (P, w)).trans ?_
   rw [terminalValue, assignmentValue_witnessOracle_answer]
-  exact Eq.congr_left (eval_batchedPoly_zero ρ pre P (R1CS.𝕫 x w) _)
+  exact Eq.congr_left (eval_batchedPoly_zero ρ pre.1 P (R1CS.𝕫 x w) pre.2 _)
 
 /-- **The final claim for the tables of an index.** Let the matrix tables be those of `M`
-restricted to the row point `r_x`, and let `r_y = columnPoint pre Fin.elim0`. With no column
+restricted to the row point `r_x`, and let `r_y = columnPoint pre.1 Fin.elim0`. With no column
 variables left, the claim `((t, (x, ρ, pre)), o)` holds exactly when
 `(∑ᵢ ρᵢ M̃_i(r_x, r_y)) · Z̃(r_y) = t`, the value at `r_y` of the second virtual polynomial
 `Spartan.Algebra.secondVirtual`. -/
 theorem mem_language_zero_batchedSummand_encodeMatrices_iff (t : R)
-    (x : R1CS.Statement R pp.toSizeR1CS) (ρ : R1CS.MatrixIdx → R) (pre : List R)
+    (x : R1CS.Statement R pp.toSizeR1CS) (ρ : R1CS.MatrixIdx → R)
+    (pre : {pre : List R // pre.length + 0 = pp.ℓ_n})
     (M : ∀ i, R1CS.OracleStatement R pp.toSizeR1CS i) (w : R1CS.Witness R pp.toSizeR1CS)
     (r_x : Fin pp.ℓ_m → R) :
     ((t, (x, ρ, pre)), (restrictOracle R pp r_x).f (encodeMatrices M, w)) ∈
         (batchedSummand R pp).language ![0, 1] 0 ↔
-      (batchedValue ρ fun i => MvPolynomial.eval (columnPoint pre Fin.elim0)
+      (batchedValue ρ fun i => MvPolynomial.eval (columnPoint pre.1 Fin.elim0)
         (MvPolynomial.eval (MvPolynomial.C ∘ r_x) (M i).toMLE)) *
-        MvPolynomial.eval (columnPoint pre Fin.elim0) (MvPolynomial.MLE' (R1CS.𝕫 x w)) = t := by
+        MvPolynomial.eval (columnPoint pre.1 Fin.elim0) (MvPolynomial.MLE' (R1CS.𝕫 x w)) = t := by
   have ho : (restrictOracle R pp r_x).f (encodeMatrices M, w) =
       (((restrictOracle R pp r_x).f (encodeMatrices M, w)).1, w) :=
     Prod.ext rfl (restrictOracle_snd _ _)
   rw [ho]
   refine ((batchedSummand R pp).mem_language_zero ![0, 1] t (x, ρ, pre) (_, w)).trans
-    (Eq.congr_left ((eval_batchedPoly_zero ρ pre _ (R1CS.𝕫 x w) _).trans ?_))
+    (Eq.congr_left ((eval_batchedPoly_zero ρ pre.1 _ (R1CS.𝕫 x w) pre.2 _).trans ?_))
   exact congrArg (· * _) (congrArg (batchedValue ρ) (funext fun i =>
     matrixOracle_answer_restrictOracle_encodeMatrices M w r_x i _ _))
 
@@ -523,7 +622,9 @@ variable [Nontrivial R] [SampleableType R]
 
 /-- **Spartan's second stage**: Sum-check over the second summand `batchedSummand R pp`, from the
 claim with all `ℓ_n` column variables left to the claim with none, over the grid `![0, 1]`. It runs
-`ℓ_n` rounds with degree bound `2` and does not check its final claim. -/
+`ℓ_n` rounds with degree bound `2` and does not check its final claim. Its input statement has the
+empty list of column challenges, and its output statement lists the `ℓ_n` challenges in draw
+order. -/
 abbrev secondSumcheck :
     StageChain.Composed (R × (batchedSummand R pp).Stmt pp.ℓ_n)
       ((batchedSummand R pp).Oracle pp.ℓ_n) (R × (batchedSummand R pp).Stmt 0)

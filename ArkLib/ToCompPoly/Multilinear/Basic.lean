@@ -20,8 +20,9 @@ Hachi's zero-check uses this identity to apply a nested-tree zero test to its co
 Spartan's matrix and witness oracles (`ArkLib.ProofSystem.Spartan.Choreo.FirstSumcheck`) use it,
 for tables indexed by `Fin (2 ^ n)`, to answer queries with the values of multilinear extensions.
 
-The value of the extension is affine in each coordinate of the point
-(`CompPoly.CMlPolynomialEval.eval_ofFn_update`). Spartan's second Sum-check
+At a point of the cube, the extension takes the table's entry
+(`CompPoly.CMlPolynomialEval.eval_ofFn_boolean`). The value of the extension is affine in each
+coordinate of the point (`CompPoly.CMlPolynomialEval.eval_ofFn_update`). Spartan's second Sum-check
 (`ArkLib.ProofSystem.Spartan.Choreo.SecondSumcheck`) uses this to fix the column variables of its
 summand one at a time.
 -/
@@ -73,6 +74,22 @@ theorem eval_ofFn_eq_MvPolynomial_MLE' (v : Fin (2 ^ n) → R) (x : Fin n → R)
   have h := eval_eq_MvPolynomial_MLE (v ∘ finFunctionFinEquiv) x
   simp only [Function.comp_apply, Equiv.apply_symm_apply] at h
   exact h
+
+/-- At a point `b` of the cube, the multilinear extension of a table takes the table's entry at
+the little-endian index `finFunctionFinEquiv b` of `b`. -/
+theorem eval_ofFn_boolean (v : Fin (2 ^ n) → R) (b : Fin n → Fin 2) :
+    eval (Vector.ofFn v) (Vector.ofFn fun i => ((b i : ℕ) : R)) = v (finFunctionFinEquiv b) := by
+  rw [eval_ofFn_eq_MvPolynomial_MLE', MvPolynomial.MLE']
+  exact MvPolynomial.MLE_eval_zeroOne b _
+
+/-- Evaluation does not depend on how the number of variables is written: reindexing the table
+and the point along `h : m = n` gives the same value. -/
+theorem eval_ofFn_cast {m : ℕ} (h : m = n) (v : Fin (2 ^ n) → R) (p : Fin n → R) :
+    eval (Vector.ofFn fun j : Fin (2 ^ m) => v (Fin.cast (by rw [h]) j))
+        (Vector.ofFn fun i : Fin m => p (Fin.cast h i)) =
+      eval (Vector.ofFn v) (Vector.ofFn p) := by
+  subst h
+  rfl
 
 /-- **Evaluating a table's multilinear extension is affine in each coordinate.** Setting the
 coordinate `i` of the point `p` to `a` gives `1 - a` times the value with the coordinate set to `0`

@@ -652,10 +652,11 @@ work.
      is part of their type. A table of values on the row cube, folded by each challenge, would also
      work. CompPoly already computes with such tables: `CompPoly.CMlPolynomialEval` stores a
      multilinear polynomial by its values on the cube, `evalMleLayer` folds the table at the first
-     variable, and `CMlPolynomialEval.eval` evaluates by this recursion. The summand, however, is a
-     `CMvPolynomial`, and with folded tables `poly_fix` would need the identity in that
+     variable, and `CMlPolynomialEval.evalMle` evaluates by this recursion. The summand, however,
+     is a `CMvPolynomial`, and with folded tables `poly_fix` needs the identity in that
      representation: `CMvPolynomial.partialEvalFirst r` of the multilinear extension of a table
-     (`CMvPolynomial.MLE`) is the extension of the folded table. That identity does not exist.
+     (`CMvPolynomial.MLE`) is the extension of the folded table. That identity is
+     `CPoly.CMvPolynomial.partialEvalFirst_MLE`, and the second Sum-check uses it (item 4).
    - **The bridge to R1CS.** `Spartan.decodeMatrices P` reads the matrices that the tables `P`
      present at the points of the row cube, and `decodeMatrices_encodeMatrices` recovers `M` from
      its tables. `zeroCheckLanguage_residualSummand` states that the zero-check's input language at
@@ -753,7 +754,9 @@ work.
      wrong, which makes the output claim false.
    - **Batching (intended, not existing).** After the prover has sent the three values, the
      verifier draws `ρ_A`, `ρ_B`, `ρ_C` independently and uniformly, and the new target is
-     `∑ᵢ ρᵢ vᵢ` (`Spartan.Batching.batch`). If some `v_i` is wrong, the vector of errors is
+     `∑ᵢ ρᵢ vᵢ` (`Spartan.Batching.batch`). The batching step starts the second Sum-check with
+     the empty list of column challenges and with the oracle data that the first stage actually
+     outputs. If some `v_i` is wrong, the vector of errors is
      nonzero, and over a finite field the new claim is true with probability exactly `1 / |R|`
      (`Spartan.Batching.independent_batch_collision_eq_inv_card`, for a fixed false vector and
      uniform coefficients; `Spartan.Batching.batch_rbrKnowledgeSoundness` gives the matching
@@ -762,13 +765,17 @@ work.
      claim `∑_{y} (∑ᵢ ρᵢ M_i(r_x, y)) · Z(y) = ∑ᵢ ρᵢ vᵢ` over the `ℓ_n` column variables. Its
      oracles at every arity are the first chain's final oracles, the row-restricted matrix tables
      at arity zero and the original witness table, and `fixOracle r` is `OracleMap.id`. Its
-     statement holds the public input, the coefficients `ρ` and the list of column challenges
-     drawn so far, and `fixStmt r` appends `r` to the list. `poly` reads the batched columns
+     statement with `k` column variables left holds the public input, the coefficients `ρ` and
+     the list `pre` of column challenges drawn so far, with `pre.length + k = ℓ_n` in its type.
+     `fixStmt r` appends `r` to the list. No statement has more than `ℓ_n` variables left, and the
+     final statement lists exactly `ℓ_n` challenges. `poly` reads the batched columns
      `∑ᵢ ρᵢ M_i(r_x, b)` and the assignment `z` from the oracle data, and multiplies two
-     multilinear extensions over the remaining `k` column variables
-     (`Spartan.batchedPoly`). Each is the multilinear extension of the values that
-     `CompPoly.CMlPolynomialEval.eval` computes at the column point made from the challenges and
-     a point of the cube (`Spartan.restrictTable`, `Spartan.columnPoint`). Its degree in each
+     multilinear extensions over the remaining `k` column variables (`Spartan.batchedPoly`).
+     Each folds its table once at the challenges with `evalMleLayer` (`Spartan.foldTable`) and
+     interpolates the folded table (`Spartan.restrictTable`). The result is the multilinear
+     extension of the values of the table's extension at the column points made from the
+     challenges and the points of the cube (`Spartan.restrictTable_eq_MLE`,
+     `Spartan.columnPoint`). Its degree in each
      variable is at most two (`Spartan.degreeOf_batchedPoly_le`). `poly_fix`
      (`Spartan.partialEvalFirst_batchedPoly`) follows from two general lemmas:
      `CMvPolynomial.partialEvalFirst_MLE`, which folds the first variable of a multilinear

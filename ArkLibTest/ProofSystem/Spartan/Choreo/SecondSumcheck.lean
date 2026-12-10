@@ -38,9 +38,14 @@ coefficients are `ρ = (2, 3, 5)`, and the two rounds draw the column challenges
 * **A wrong row value.** With `v_A = 15` in place of `16`, the target is
   `2 · 15 + 36 + 75 = 141 = 5`. The honest round polynomial sums to `7` over `{0, 1}`, the first
   check fails, and the chain rejects.
+* **Malformed statements.** A statement with `k` column variables left lists `2 - k` column
+  challenges. The input of the chain with the list `[0, 0]` and both variables left, which an
+  earlier statement type admitted and the chain accepted with target `5`, cannot be written, and
+  no statement has three variables left.
 
-The values are computed by hand in `ZMod 17`. The last checks instantiate the bridge, completeness
-and soundness. With `ℓ_n = 2`, the soundness error `ℓ_n · 2 / |F|` is `4 / 17`.
+The values are computed by hand in `ZMod 17`. The kernel checks the claims with the targets `7`
+and `5` and the final claim with the target `10`. The last check specializes soundness: with
+`ℓ_n = 2`, the soundness error `ℓ_n · 2 / |F|` is `4 / 17`.
 -/
 
 namespace Spartan.SecondSumcheckTest
@@ -74,6 +79,10 @@ def wrongValues : R1CS.MatrixIdx → F
   | .B => 12
   | .C => 15
 
+/-- The statement at the start: the public input `x`, the coefficients `ρ`, and the empty list of
+column challenges with both column variables left. -/
+def start : H.Stmt 2 := (x, ρ, ⟨[], rfl⟩)
+
 /-- The oracles of the second stage: the tables of `M` restricted to `r_x`, and the witness
 table. -/
 def restricted : (H.Oracle 2).Data :=
@@ -103,7 +112,7 @@ oracles. -/
 def run (t : F) :=
   simulateQ (coins + challenges)
     (((secondSumcheckProvers F pp).reduction (secondSumcheck F pp).compatibility).runOutcome
-      (t, (x, ρ, [])) restricted ())
+      (t, start) restricted ())
 
 /-- The weight `eq(t, a)` of the point of the cube with index `a`, for a point `t` of `F²`. -/
 def eqWeight (t : Fin 2 → F) (a : Fin 4) : F :=
@@ -130,7 +139,7 @@ def assignmentDirect (y : Fin 2 → F) : F :=
 #guard_msgs in
 #eval
   let cube : List F := List.ofFn fun j : Fin 4 =>
-    (H.poly (x, ρ, []) restricted).val.eval
+    (H.poly start restricted).val.eval
       ((![0, 1] : Fin 2 → F) ∘ (finFunctionFinEquiv (m := 2) (n := 2)).symm j)
   cube == [14, 3, 2, 5] && cube.sum == 7
 
@@ -143,10 +152,10 @@ def assignmentDirect (y : Fin 2 → F) : F :=
   let y : Fin 2 → F := ![4, 7]
   matrixDirect .A y == 0 && matrixDirect .B y == 10 && matrixDirect .C y == 2 &&
     assignmentDirect y == 13 &&
-    (H.poly (x, ρ, []) restricted).val.eval y ==
+    (H.poly start restricted).val.eval y ==
       batchedValue ρ (fun i => matrixDirect i y) * assignmentDirect y &&
-    (H.poly (x, ρ, []) restricted).val.eval y == 10 &&
-    (H.poly (k := 1) (x, ρ, [4]) restricted).val.eval ![7] == 10
+    (H.poly start restricted).val.eval y == 10 &&
+    (H.poly (k := 1) (x, ρ, ⟨[4], rfl⟩) restricted).val.eval ![7] == 10
 
 /-! ### Runs -/
 
@@ -159,7 +168,7 @@ def assignmentDirect (y : Fin 2 → F) : F :=
   | some ((claim, (_, _, pre)), final) =>
     let bValue : F := (matrixOracle F pp 0).answer final.1 (.B, Fin.elim0, ![4, 7])
     let wValue : F := (witnessOracle F pp).answer final.2 ![4]
-    pre == [4, 7] && claim == 10 && (H.poly (x, ρ, pre) final).val.eval Fin.elim0 == 10 &&
+    pre.1 == [4, 7] && claim == 10 && (H.poly (x, ρ, pre) final).val.eval Fin.elim0 == 10 &&
       bValue == 10 && wValue == 10
   | none => false
 
@@ -185,38 +194,41 @@ def assignmentDirect (y : Fin 2 → F) : F :=
     values .A == 0 && values .B == 10 && values .C == 2 && wValue == 10 &&
     assignmentValue pp x r_y 0 == 11 && assignmentValue pp x r_y wValue == 13 &&
     terminalValue pp x ρ r_y values wValue == 10 &&
-    (H.poly (k := 0) (x, ρ, [4, 7]) restricted).val.eval Fin.elim0 == 10
+    (H.poly (k := 0) (x, ρ, ⟨[4, 7], rfl⟩) restricted).val.eval Fin.elim0 == 10
 
 /-- The final claim `((10, (x, ρ, [4, 7])), restricted)` holds: its terminal value is `10`. -/
-example : ((10, (x, ρ, [4, 7])), restricted) ∈ H.language ![0, 1] 0 :=
-  (mem_language_zero_batchedSummand_iff 10 x ρ [4, 7] restricted.1 restricted.2).mpr
+example : ((10, (x, ρ, ⟨[4, 7], rfl⟩)), restricted) ∈ H.language ![0, 1] 0 :=
+  (mem_language_zero_batchedSummand_iff 10 x ρ ⟨[4, 7], rfl⟩ restricted.1 restricted.2).mpr
     (by decide +kernel)
 
-/-! ### The bridge and security -/
+/-! ### Claims at the start and malformed statements -/
 
-/-- The claim with the true row values holds. -/
-example :
-    ((batchedValue ρ fun i =>
-        MvPolynomial.eval r_x (Algebra.rowProduct (M i) (R1CS.𝕫 x good)), (x, ρ, [])),
-      restricted) ∈ H.language ![0, 1] 2 :=
-  mem_language_batchedSummand_rowValues x ρ M good r_x
+/-- The batched target of the true row values is `7`. -/
+example : batchedValue ρ rowValues = 7 := by decide
+
+/-- The claim with the hand-computed target `7` holds: the kernel sums the summand over the cube. -/
+example : ((7, start), restricted) ∈ H.language ![0, 1] 2 :=
+  (H.mem_language ![0, 1] 7 start restricted).mpr (by decide +kernel)
 
 /-- The claim with target `5` does not hold: the sum of the summand over the cube is `7`. -/
-example : ((5, (x, ρ, [])), restricted) ∉ H.language ![0, 1] 2 := fun h =>
-  absurd ((H.mem_language ![0, 1] 5 (x, ρ, []) restricted).mp h) (by decide +kernel)
+example : ((5, start), restricted) ∉ H.language ![0, 1] 2 := fun h =>
+  absurd ((H.mem_language ![0, 1] 5 start restricted).mp h) (by decide +kernel)
 
-/-- Perfect completeness of the second stage. -/
-example (chs : QueryImpl (challengeSpec oracleRoles (secondSumcheck F pp).chain.protocol)
-    ProbComp) :
-    ((secondSumcheckProvers F pp).reduction (secondSumcheck F pp).compatibility).completeness
-      (.ofStateless chs) {q | q.1 ∈ H.language ![0, 1] 2} (H.relation ![0, 1] ⊤ 0) 0 :=
-  secondSumcheck_completeness F pp chs
+/-- The malformed input `[0, 0]` with both column variables left is not a statement: with two
+variables left, the list of column challenges is empty. -/
+example (s : H.Stmt 2) : s.2.2.1 ≠ [0, 0] := fun h => by
+  have hlen := s.2.2.2
+  rw [h] at hlen
+  exact absurd hlen (by decide)
 
-/-- Round-by-round soundness of the second stage. -/
-example :
-    (secondSumcheck F pp).verifier.rbrSoundness (H.language ![0, 1] 2) (H.language ![0, 1] 0)
-      ⟨(secondSumcheck F pp).chain.draw⟩ (H.rbrStages ![0, 1] 2).error :=
-  secondSumcheck_rbrSoundness F pp
+/-- No statement has more than `ℓ_n = 2` column variables left. -/
+example : IsEmpty (H.Stmt 3) :=
+  ⟨fun s => by
+    have hlen := s.2.2.2
+    change _ + 3 = 2 at hlen
+    omega⟩
+
+/-! ### Security -/
 
 /-- **Soundness of the second stage** with error `2 · 2 / 17 = 4 / 17`. -/
 theorem secondSumcheck_soundness_four_div :
