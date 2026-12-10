@@ -7,6 +7,9 @@ transform. This page describes their protocol interfaces, byte serialization, an
 results. The implementation correspondence for the overwrite duplex is separate from its
 ideal-model security analysis.
 
+Use **verifier message** in prose. Existing Lean identifiers such as `pSpec.Challenge` and
+`receiveChallenge` retain their names.
+
 ## Application interface
 
 `ArkLib/OracleReduction/InteractiveProof/IP.lean` defines `InteractiveProver`, `InteractiveVerifier`, and
@@ -38,8 +41,8 @@ an aborting Boolean verifier's abort to rejection.
 `InteractiveProtocol.Core.run` delegates to the established round executor, preserving query order.
 `InteractiveProtocol.Core.toReduction_verdict` identifies the compatibility execution with `some`
 applied to this Boolean computation.
-The DSFS generator likewise delegates to the existing message algorithm, retaining its optimized
-termination and permutation query routing.
+The DSFS generator delegates to the full-walk runner, which executes all verifier message handlers
+and routes honest permutation queries to the forward slot.
 
 The exact computation laws `InteractiveProver.compileFiatShamir_eq_sendMessage` and
 `InteractiveVerifier.compileFiatShamir_eq_verify`, and their DSFS counterparts
@@ -47,16 +50,16 @@ The exact computation laws `InteractiveProver.compileFiatShamir_eq_sendMessage` 
 `InteractiveVerifier.duplexSpongeFiatShamir_verify`, identify the application algorithms with
 the compatibility compilers, including their oracle effects. The canonical Fiat–Shamir
 security theorems use these compatibility views. The duplex-sponge results here establish perfect
-completeness for the structured and serialized arguments.
+and quantitative completeness for the structured and serialized arguments.
 
 ### Canonical byte NARG strings
 
-`DSFSTypedNARGString pSpec U δ` is the typed NARG string: the salt paired with the
-prover messages, before byte serialization. `DSFSNARGString` is its public byte representation,
+`DSFSTypedNARGString pSpec U δ` is the proof payload, pairing the salt with the
+prover messages before byte serialization. `DSFSNARGString` is its public byte representation,
 `ByteArray`. Verifier messages are reconstructed and are not included in either representation.
 The public `InteractiveProtocol.duplexSpongeFiatShamirBytesUniform` compiler takes a
 `Serializer (DSFSTypedNARGString pSpec U δ)` and draws the salt from private coins.
-Its prover serializes the typed NARG string; its verifier parses the whole input and rejects failure
+Its prover serializes the payload. Its verifier parses the whole input and rejects failure
 before issuing any oracle query. `InteractiveProtocol.duplexSpongeFiatShamirUniform` provides
 the same argument over the structured proof type.
 `Serializer` supplies byte serialization and parsing with correctness laws. `Codec` supplies
@@ -109,7 +112,7 @@ The result is a `NonInteractiveArgument.Randomized`. Both completeness predicate
 shared oracle handler and supply uniform private coins internally. The compiler routes the
 salt and the protocol's private draws through the leading slot in
 `unifSpec + (oSpec + fsSpec)`, where `fsSpec` is the canonical
-challenge oracle or the duplex-sponge oracle. The salted completeness theorems use the
+verifier message oracle or the duplex-sponge oracle. The salted completeness theorems use the
 caller's `SampleableType` instance for the salt.
 
 `fiatShamirSalted_completeness` preserves arbitrary completeness error with shared lazy uniform
@@ -138,7 +141,7 @@ The canonical compatibility entry points (CO25 Construction 3.17) live in
 `Canonical/Security/Soundness.lean` exposes soundness and knowledge soundness. Their proofs and
 helpers live in `Canonical/Security/Proofs/`.
 Its generic abstract-salt
-`compileFiatShamir` accepts an abstract salt type as part of the challenge-oracle key.
+`compileFiatShamir` accepts an abstract salt type as part of the verifier message oracle key.
 The state-restoration API takes the original verifier, input language or relation, and a separate
 salt type. An SR prover returns `((x, τ), messages)`; its moves query the existing
 `srVerifierMessageOracle (StmtIn × Salt) pSpec` interface. The product here is query context, not the
@@ -157,27 +160,52 @@ every verifier-message query.
 
 The sampler has type `OracleComp oSpec (Vector U saltLength)` and cannot inspect the statement,
 witness-bearing prover state, or public FS oracle. Canonical perfect-completeness, soundness and
-knowledge-soundness entry points have explicit salt-length parameters. DSFS preserves terminal-work omission and the forward-only
-honest verifier interface.
+knowledge-soundness entry points have explicit salt-length parameters. DSFS runs all protocol
+rounds by default and retains the forward-only honest verifier interface. The optimized prover
+is available separately.
 
 `FiatShamir/Codec.lean` owns the message codec.
 `DuplexSponge/Sponge.lean` owns the ideal-oracle sponge state and operations, and
 `DuplexSponge/Construction.lean` owns the DSFS prover and verifier compilers.
-`DuplexSponge/Completeness.lean` exposes perfect completeness for the proof payload and its byte serialization. The canonical and duplex-sponge theorems use `IP` for the
+`DuplexSponge/Completeness.lean` exposes perfect and quantitative completeness for the proof
+payload and its byte serialization. The quantitative theorems take a
+`Codec.DecoderBias` for the chosen codec and `NondegenerateRounds` for the protocol schedule.
+The additional error is the finite-capacity loss plus the sum of per-round decoder biases.
+The compiled prover draws a uniform salt from private coins and derives verifier messages by
+squeezing the sponge and decoding its output. The proof compares those messages with independent
+uniform draws from the finite nonempty verifier-message spaces of the interactive protocol.
+The canonical and duplex-sponge theorems use `IP` for the
 interactive protocol, `init : ProbComp σ` for the initial ambient state distribution, and
 `impl : QueryImpl oSpec (StateT σ ProbComp)` for the ambient handler. Reserve `P` for a prover
 and `R` for a reduction. Both DSFS results use `DuplexSpongeOracleFamily.sampleWithState init` to
 pair the ambient state with one sampled sponge realization and
-`DuplexSpongeOracleFamily.withStatefulOracle impl` to interpret their shared oracles. The premise `IP.PreservesTerminalState impl` requires that challenge handlers
-in rounds omitted by the compiled prover preserve the ambient state.
+`DuplexSpongeOracleFamily.withStatefulOracle impl` to interpret their shared oracles.
+The default full-walk prover executes every verifier message handler, including trailing ones;
+neither headline completeness theorem requires `IP.PreservesTerminalState impl`.
+`DuplexSponge/Optimized.lean` exposes the optimized construction and its conditional completeness
+results in `DuplexSpongeFS.Optimized`. Its construction is in `Optimized/Construction.lean`;
+the conditional proofs are in `Optimized/Completeness.lean`. Optimized-only proof support uses
+`DuplexSpongeFS.Optimized.ProofExecution` and `DuplexSpongeFS.Optimized.Completeness`;
+`DuplexSpongeFS.ProofExecution` and `DuplexSpongeFS.CompletenessError` own the shared reference
+execution and error bounds.
+The `duplexSpongeFiatShamirOptimized` and `duplexSpongeFiatShamirUniformOptimized` entry points stop
+after the last prover message. Both provers run `Prover.processRoundDSFSWith`, which takes the rule
+for absorbing prover messages as an argument. Their completeness results require `IP.PreservesTerminalState impl`,
+discharged by `of_lastIsProverMessage` or `of_unit` when applicable.
 `DuplexSpongeFS.payload_perfectCompleteness_fixed` works with a supplied salt and oracle
 realization, including over an infinite statement type.
 
 `DuplexSponge/Completeness/ReferenceExecution.lean` runs the full reference protocol.
-`MessageLaw.lean` compares proof distributions, `Perfect.lean` establishes support
+`Optimized/Completeness.lean` equates the optimized and full-walk message laws under
+`IP.PreservesTerminalState impl` and derives the optimized results from the full-walk ones.
+`Perfect.lean` establishes support
 inclusion for the reference run, and `Execution.lean` tracks the ambient state
-and proves the compiled argument perfectly complete. Serialization preserves
-the acceptance probability.
+for both variants. `Completeness/FullWalk.lean` identifies the default prover with that reference
+execution and proves its perfect and quantitative completeness. `QueryBounds.lean` owns the
+duplex query-count and rate-block lemmas. `TaggedExecution.lean` and
+`IIDExecution.lean` compare real and independent squeezing, `Capacity.lean` bounds
+the rate-block collision loss, and `Bounds.lean` combines that loss with decoder bias.
+Serialization preserves the acceptance probability.
 
 The public-coin view is `Reduction.honestVerifierView impl prover stmt wit`; HVZK uses
 `Reduction.honestVerifierZeroKnowledge impl prover relation error`. Verifier messages are

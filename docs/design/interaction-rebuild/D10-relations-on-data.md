@@ -46,8 +46,9 @@ The following go away in the Interactive layer and its consumers (Sumcheck, FRI,
 Most relations on `main` already use one witness type for every statement. `Relation.ofRel` is
 `⟨fun _ => W, rel⟩`, the constraint-system relations use `Witness := fun _ => W i` and
 `fun _ => PUnit` (`ArkLib/ProofSystem/ConstraintSystem/Basic.lean:75` and `:84`), and the
-Sumcheck relations use `Witness _ := Unit` (for example
-`ArkLib/ProofSystem/Sumcheck/Indexed.lean:390`).
+Sumcheck relations used `Witness _ := Unit` (for example `ArkLib/ProofSystem/Sumcheck/Indexed.lean`,
+which a PR of 2026-12-10 removed). The relative Sum-check that replaced them states its claims as a
+plain set, `Sumcheck.Relative.Summand.language`.
 The legacy layer states its relations as `Set (StmtIn × WitIn)` already
 (`ArkLib/OracleReduction/Security/Basic.lean`). A relation whose witness type truly depends on
 the statement uses one sigma type `(s : S) × W s` as its plain witness type, or a send-then
@@ -133,17 +134,19 @@ the library) checks the following in Lean:
 - `OracleRel.onData_congr` and `OracleRel.exists_onData_iff`, as stated above.
 - For Sumcheck, with `polyBundle R n deg` whose data is `R⦃≤ deg⦄[X Fin n]` and whose queries are
   evaluations, the round claim on answers is `LowDegree b ∧ behaviorRoundSum … = target`. On data
-  it equals today's `indexedRelation` (`ArkLib/ProofSystem/Sumcheck/IndexedDomain.lean:132`),
-  because the data type carries the degree bound.
+  it equals the `indexedRelation` of the time (`ArkLib/ProofSystem/Sumcheck/IndexedDomain.lean`,
+  since removed), because the data type carries the degree bound.
 - The soundness language on answers, `{x | (∃ w, (x, w) ∈ roundRel) ∨ ¬LowDegree x.2}`,
-  restricted to answers of data, is today's language of `indexedRelation`.
+  restricted to answers of data, is the language of that `indexedRelation`.
 - The final round claim equals `ofCheck finalCheck ∩ {x | LowDegree x.1.2}`, where `finalCheck`
   queries the challenge point and compares with the target. The degree conjunct cannot be dropped:
   `finalCheck` alone does not express it.
 
-These build on the Sumcheck behavior relations on `main` (`behaviorRoundSum`,
-`behaviorRoundRelation`, `behaviorRoundRelation_last` in
-`ArkLib/ProofSystem/Sumcheck/Behavior.lean`).
+These build on the Sumcheck behavior relations that were on `main` when the prototype ran
+(`behaviorRoundSum`, `behaviorRoundRelation`, `behaviorRoundRelation_last` in
+`ArkLib/ProofSystem/Sumcheck/Behavior.lean`). A PR of 2026-12-10 removed that module with the rest
+of the interaction-layer Sum-check, and the relative Sum-check in
+`ArkLib/ProofSystem/Sumcheck/Relative/` replaces it.
 
 ## Rationale
 

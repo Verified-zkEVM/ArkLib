@@ -25,8 +25,7 @@ restrictions, the degree bound and the bounded message. `restrictionSum` states 
 arbitrary finite family of points, so that a client with its own points, such as
 `Sumcheck.Relative.roundPolynomial`, needs no casts through a challenge prefix.
 `projectedRoundPolynomial` in `Sumcheck.Impl.Projection` specializes it to an injective domain and
-relates it to `Sumcheck.Spec`. `Sumcheck.Computable.indexedRoundPolynomial_toPoly` relates it to the
-indexed projection of the Sumcheck core. This module imports neither of those layers.
+relates it to `Sumcheck.Spec`. This module does not import that layer.
 -/
 
 @[expose] public section

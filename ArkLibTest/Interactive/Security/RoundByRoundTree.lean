@@ -5,19 +5,58 @@ Authors: Quang Dao
 -/
 
 import ArkLib.Interactive.Security.RoundByRound.Tree
-import ArkLib.ProofSystem.Sumcheck.Indexed
+import ArkLib.ProofSystem.Sumcheck.Relative.Chain
 import Mathlib.Algebra.Field.ZMod
 import Mathlib.Algebra.Polynomial.Roots
 
 /-!
 # Acceptance tests for `RBRSoundnessTree`
 
-1. Re-proves `Sumcheck.indexedVerifier_rbrSoundness` (all `n` rounds over an indexed domain) via
-   `RBRSoundnessTree.oracleVerifier_rbrSoundness`, replacing cursor/prefix boilerplate with a
-   direct recursive `RBRSoundnessTree`.
-2. Proves round-by-round soundness of a plain 1-round polynomial-claim verifier via
-   `RBRSoundnessTree.verifier_rbrSoundness` (`PlainPoly`, `plainRoles`).
-3. Checks that the main soundness theorems and test theorems depend only on standard axioms.
+These tests exercise `RBRSoundnessTree` on a multi-round oracle verifier and on a plain one-round
+verifier, and check the axioms of the results.
+
+1. The relative Sum-check chain `Sumcheck.Relative.Summand.chain` with `k` rounds, over any summand
+   and any domain. The test proves its round-by-round soundness with error `deg / |R|` at every
+   challenge through `RBRSoundnessTree.oracleVerifier_rbrSoundness`, with one tree per false claim
+   that recurses on the number of rounds. The library proves the same result
+   (`Sumcheck.Relative.Summand.chain_rbrSoundness` with `rbrStages_error_le`) by composing the
+   certificates of the rounds instead.
+2. A plain one-round polynomial-claim verifier (`PlainPoly`, `plainRoles`). The test proves its
+   round-by-round soundness through `RBRSoundnessTree.verifier_rbrSoundness` and runs the verifier
+   over `ZMod 5`.
+3. A one-round oracle protocol whose prover sends an oracle `g : C → Bool` that the verifier
+   queries at a challenge point. The test proves its round-by-round soundness with the oracle
+   message constructor `RBRSoundnessTree.oracleKeep`, and checks that the verifier accepts the
+   honest answer and rejects the other one.
+4. A check that the tree API and the test theorems use only the standard axioms.
+
+## Main definitions
+
+* `Security.RoundByRoundTreeTests.chainTree`: the tree of the relative Sum-check chain from a
+  claim, gated by a proposition that records the checks passed so far.
+* `Security.RoundByRoundTreeTests.plainSumcheckVerifier`: the plain one-round verifier.
+* `Security.RoundByRoundTreeTests.oracleMessageChoreo`: the one-round protocol with an oracle
+  message.
+
+## Main results
+
+* `Security.RoundByRoundTreeTests.validAcceptance_chain_succ`: the chain with `k + 1` rounds
+  accepts only if its first check passes and the chain with `k` rounds accepts from the first
+  round's output claim.
+* `Security.RoundByRoundTreeTests.chain_rbrSoundness_via_RBRSoundnessTree`: round-by-round
+  soundness of the chain through `RBRSoundnessTree`.
+* `Security.RoundByRoundTreeTests.plainSumcheckVerifier_rbrSoundness`: round-by-round soundness of
+  the plain verifier.
+* `Security.RoundByRoundTreeTests.oracleMessage_rbrSoundness`: round-by-round soundness of the
+  protocol with an oracle message, with error `(|C| - 1) / |C|`.
+
+## Implementation notes
+
+The chain's tree carries a gate `P` in its state, `P ∧ q ∈ S.language D k`. After a round, the
+gate becomes `P` and the round's check. A transcript whose check fails therefore reaches a false
+state with an acceptance predicate that also fails, and the tree needs no separate branch for a
+rejected round. The protocol of the chain with `k + 1` rounds unfolds by definition to a round
+followed by the chain with `k` rounds, so the tree recurses on `k` with no casts.
 -/
 
 open scoped ENNReal NNReal
@@ -26,72 +65,122 @@ open Polynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens
 
 namespace Security.RoundByRoundTreeTests
 
-/-! ### Sumcheck indexed RBR soundness via `RBRSoundnessTree` -/
+/-! ### The relative Sum-check chain via `RBRSoundnessTree` -/
 
-section SumcheckIndexed
+section RelativeChain
 
-open MvPolynomial
+open Sumcheck.Relative Sumcheck.Relative.Summand
+open Sumcheck.Impl.Representation (Message evaluate toMessage evaluate_eq)
 
-variable {R : Type} [CommSemiring R] [IsDomain R] [Fintype R] [DecidableEq R] [SampleableType R]
-  {deg n d : ℕ} (D : Fin d → R)
+variable {R : Type} [CommSemiring R] [DecidableEq R] [SampleableType R]
+  {deg : ℕ} (S : Summand R deg) {d : ℕ} (D : Fin d → R)
 
-/-- Recursive `RBRSoundnessTree` witness for `n`-round indexed Sumcheck over `D`, without
-`foldPrefix` or `Cursor.Spine` boilerplate. -/
-noncomputable def buildIndexedRBR (p : R⦃≤ deg⦄[X Fin n]) :
-    (k : ℕ) → (st : Option (Sumcheck.IndexedClaim R n k)) →
-    RBRSoundnessTree oracleRoles (Sumcheck.protocol R deg k) (Sumcheck.indexedGood D p k st)
-      (fun tr => ∃ t,
-        Sumcheck.indexedVerdict D k st tr = some t ∧ p.val.eval t.challenges = t.target)
-      (Sumcheck.indexedDraw (R := R) (deg := deg) k)
-      (fun _ => (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞))
-  | 0, st => .done fun hfalse hacc => by
-      have h0 : ∃ t, st.map Sumcheck.IntervalClaim.finish = some t ∧
-          p.val.eval t.challenges = t.target := by
-        cases st with
-        | none => rcases hacc with ⟨_, h, _⟩; simp at h
-        | some st => exact hacc
-      exact hfalse ((Sumcheck.indexedGood_zero D p st).mpr h0)
-  | k + 1, st =>
-      .oracleKeep fun msg =>
-      .oracleChallenge (fun r => Sumcheck.indexedGood D p k (Sumcheck.indexedNext D st msg r))
+section Acceptance
+
+variable [Nontrivial R]
+
+/-- The chain with `k + 1` rounds accepts validly only if its first round's check passes and the
+chain with `k` rounds accepts validly from the first round's output claim. `chainTree` uses this
+step to pass the acceptance predicate of the longer chain to the tree of the shorter one. The proof
+splits the decision with `OracleVerifier.validAcceptance_append` and reads the round's check with
+`Choreo.oracleVerifier_verifyWith_eq_some_iff`. -/
+theorem validAcceptance_chain_succ (k : ℕ) (t : R) (x : S.Stmt (k + 1))
+    (o : (S.Oracle (k + 1)).Data) (g : Message R deg) (r : R)
+    (tr : OracleTranscript (S.chain D k).chain.protocol)
+    (h : (S.chain D (k + 1)).verifier.validAcceptance ((t, x), o) ⟨g, r, tr⟩
+      (S.language D 0)) :
+    ∑ i, evaluate R deg g (D i) = t ∧
+      (S.chain D k).verifier.validAcceptance
+        ((evaluate R deg g r, S.fixStmt r x), (S.fixOracle r).f o) tr (S.language D 0) := by
+  obtain ⟨mid, out, hp, hs, ho⟩ := OracleVerifier.validAcceptance_append
+    (Choreo.oracleVerifier (S.round D k)) (fun _ => (S.chain D k).verifier) _ _ _ _ h
+  let tr₁ : OracleTranscript (roundProtocol R deg) := ⟨g, r, ⟨⟩⟩
+  change (Choreo.oracleVerifier (S.round D k)).verifyWith (t, x)
+    (toView (roundProtocol R deg) tr₁) (o, viewMessages (roundProtocol R deg) tr₁) = some mid at hp
+  rw [Choreo.oracleVerifier_verifyWith_eq_some_iff, eval_round] at hp
+  obtain ⟨hchk, rfl⟩ := hp
+  simp only [List.mem_singleton, forall_eq] at hchk
+  refine ⟨of_decide_eq_true hchk, ?_⟩
+  rw [OracleVerifier.validAcceptance_iff_verifyWith]
+  exact ⟨out, hs, ho⟩
+
+end Acceptance
+
+section Soundness
+
+variable [IsDomain R] [Fintype R]
+
+/-- If the claim `((t, x), o)` with `k + 1` variables left is false, a uniform challenge `r` makes
+the first round's check on the message `g` pass and its output claim true with probability at most
+`deg / |R|`. This is the challenge bound at every round of `chainTree`. The argument is the one in
+`Sumcheck.Relative.Summand.round_rbrSoundness`: a message that passes the check differs from the
+honest message, and the two agree at `r` with probability at most `deg / |R|`. -/
+theorem prob_round_flip (k : ℕ) (t : R) (x : S.Stmt (k + 1)) (o : (S.Oracle (k + 1)).Data)
+    (hfalse : ((t, x), o) ∉ S.language D (k + 1)) (g : Message R deg) :
+    Pr{let r ← $ᵗ R}[∑ i, evaluate R deg g (D i) = t ∧
+        ((evaluate R deg g r, S.fixStmt r x), (S.fixOracle r).f o) ∈ S.language D k] ≤
+      (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞) := by
+  by_cases hsum : ∑ i, evaluate R deg g (D i) = t
+  · obtain ⟨a, ha⟩ : ∃ a, evaluate R deg (roundMessage deg D (S.poly x o)) (D a) ≠
+        evaluate R deg g (D a) := by
+      by_contra! h
+      exact hfalse ((sum_evaluate_roundMessage deg D (S.poly x o)).symm.trans
+        ((Finset.sum_congr rfl fun a _ => h a).trans hsum))
+    refine (prEvent_mono _ _ _ fun r hr => ?_).trans (Probability.prob_agreement_of_sum_ne {D a}
+      (toMessage R deg (roundMessage deg D (S.poly x o))) (toMessage R deg g)
+      (by simpa [← evaluate_eq] using ha))
+    rw [← evaluate_eq, ← evaluate_eq, evaluate_roundMessage_eq_sum_fixFirstVar,
+      ← S.poly_fixStmt_fixOracle]
+    exact hr.2
+  · exact (prEvent_eq_zero_of_forall_not _ _ fun r hr => hsum hr.1).trans_le bot_le
+
+/-- **The tree of the chain with `k` rounds from the claim `q`, gated by `P`.** The state at the
+root is `P ∧ q ∈ S.language D k`, and the tree certifies the acceptance predicate
+`P ∧ (S.chain D k).verifier.validAcceptance q tr (S.language D 0)`. A round keeps the state across
+its message `g` and, after its challenge `r`, moves to the state of the chain with `k` rounds from
+the output claim, gated by `P` and the round's check. The gate makes a failed check a false state,
+so the subtree after it needs no separate case. It is noncomputable only because its type mentions
+the real error `deg / |R|`. -/
+noncomputable def chainTree : (k : ℕ) → (P : Prop) →
+    (q : (R × S.Stmt k) × (S.Oracle k).Data) →
+    RBRSoundnessTree oracleRoles (S.chain D k).chain.protocol (P ∧ q ∈ S.language D k)
+      (fun tr => P ∧ (S.chain D k).verifier.validAcceptance q tr (S.language D 0))
+      ⟨(S.chain D k).chain.draw⟩ (fun _ => (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞))
+  | 0, P, q => .done fun hfalse ⟨hP, hacc⟩ => hfalse ⟨hP, by
+      obtain ⟨out, hout, hL⟩ := hacc
+      cases hout
+      exact hL⟩
+  | k + 1, P, ((t, x), o) =>
+    .messageKeep fun g =>
+      .oracleChallenge
+        (fun r => (P ∧ ∑ i, evaluate R deg g (D i) = t) ∧
+          ((evaluate R deg g r, S.fixStmt r x), (S.fixOracle r).f o) ∈ S.language D k)
         (fun hfalse => by
-          have hs : drawChild oracleRoles (Sumcheck.indexedDraw (R := R) (deg := deg) (k + 1))
-              msg ⟨.inl ⟨⟩, rfl⟩ = ($ᵗ R) :=
-            rfl
-          dsimp only [id_eq]
-          rw [hs]
-          have hsub :
-              (fun r : R => Sumcheck.indexedGood D p k (Sumcheck.indexedNext D st msg r)) =
-              (fun r : R => ¬ Sumcheck.indexedGood D p (k + 1) st ∧
-                Sumcheck.indexedGood D p k (Sumcheck.indexedNext D st msg r)) := by
-            funext r
-            simp only [hfalse, not_false_eq_true, true_and]
-          rw [hsub]
-          exact Sumcheck.indexedGood_flip_le D p st msg)
+          change Pr{let r ← $ᵗ R}[_] ≤ _
+          by_cases hP : P
+          · simp only [hP, true_and]
+            exact prob_round_flip S D k t x o (fun h => hfalse ⟨hP, h⟩) g
+          · exact (prEvent_eq_zero_of_forall_not _ _ fun r hr => hP hr.1.1).trans_le bot_le)
         fun r =>
-          (buildIndexedRBR p k (Sumcheck.indexedNext D st msg r)).weaken (fun h => h)
-            (fun tail hacc => by rw [Sumcheck.indexedVerdict_succ] at hacc; exact hacc)
+          (chainTree k (P ∧ ∑ i, evaluate R deg g (D i) = t)
+            ((evaluate R deg g r, S.fixStmt r x), (S.fixOracle r).f o)).weaken (fun h => h)
+            fun tr ⟨hP, hacc⟩ =>
+              have h := validAcceptance_chain_succ S D k t x o g r tr hacc
+              ⟨⟨hP, h.1⟩, h.2⟩
 
-/-- Re-proof of `Sumcheck.indexedVerifier_rbrSoundness` via
-`RBRSoundnessTree.oracleVerifier_rbrSoundness`. -/
-theorem indexedVerifier_rbrSoundness_via_RBRSoundnessTree :
-    (Sumcheck.indexedVerifier R deg n D).rbrSoundness
-      (Sumcheck.indexedInputRelation D).language
-      (Sumcheck.indexedOutputRelation (R := R) (deg := deg) (n := n)).language
-      (Sumcheck.indexedDraw (R := R) (deg := deg) n)
-      (fun _ => (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) := by
-  refine RBRSoundnessTree.oracleVerifier_rbrSoundness
-    (Sumcheck.indexedVerifier R deg n D) _ _ _ _ ?_
-  rintro ⟨stmt, data⟩ hnotIn
-  refine (buildIndexedRBR D (data ()) n (some (Sumcheck.IndexedClaim.initial stmt))).weaken
-    ?_ (fun tr hacc => Sumcheck.indexed_validAcceptance D ⟨stmt, data⟩ tr hacc)
-  intro _ ⟨cur, hcur, hrel⟩
-  apply hnotIn
-  refine (Set.mem_language_iff _ _).mpr ⟨(), ?_⟩
-  cases hcur
-  exact hrel
+/-- **Round-by-round soundness of the relative Sum-check chain through `RBRSoundnessTree`**, with
+error `deg / |R|` at every challenge. This re-proves `Sumcheck.Relative.Summand.chain_rbrSoundness`
+with the constant error of `rbrStages_error_le`, by `RBRSoundnessTree.oracleVerifier_rbrSoundness`
+on one tree per false claim (`chainTree`) instead of composing the rounds' certificates. -/
+theorem chain_rbrSoundness_via_RBRSoundnessTree (k : ℕ) :
+    (S.chain D k).verifier.rbrSoundness (S.language D k) (S.language D 0)
+      ⟨(S.chain D k).chain.draw⟩ (fun _ => (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) :=
+  RBRSoundnessTree.oracleVerifier_rbrSoundness _ _ _ _ _ fun q hq =>
+    (chainTree S D k True q).weaken (fun _ h => hq h.2) fun _ h => ⟨trivial, h⟩
 
-end SumcheckIndexed
+end Soundness
+
+end RelativeChain
 
 /-! ### Plain-mode RBR test -/
 
@@ -215,6 +304,97 @@ example : (((1 : ℝ≥0) / 5 : ℝ≥0) : ℝ≥0∞) < 1 := by norm_num
 
 end PlainRBR
 
+/-! ### An oracle message that the verifier queries -/
+
+section OracleMessage
+
+open Interactive.Choreo
+
+variable (C : Type)
+
+/-- The slot of the oracle message `g : C → Bool`, queried pointwise. -/
+abbrev boolSlot : OracleSlot := ⟨C → Bool, OracleInterface.instFunction⟩
+
+/-- The protocol of `oracleMessageChoreo`: the prover sends an oracle `g : C → Bool`, then the
+verifier draws a point `z : C`. -/
+abbrev oracleMessageProto : OracleProtocol :=
+  OracleProtocol.oracle (C → Bool) OracleInterface.instFunction
+    (OracleProtocol.challenge C OracleProtocol.done)
+
+/-- A one-round oracle protocol for the claim that the public function `f : C → Bool` is `true`
+everywhere. The honest prover sends `g = f` as an oracle. The verifier draws `z`, queries `g` at
+`z`, checks that the answer equals `f z` and that it is `true`, outputs `z` and forwards `g`. -/
+def oracleMessageChoreo (f : C → Bool) :
+    Choreo .oracle (.base OracleBundle.empty) (boolSlot C).bundle Unit Unit C
+      (oracleMessageProto C) :=
+  .sendOracle (C → Bool) OracleInterface.instFunction (fun () _ => pure (f, ())) fun hG =>
+  .challenge C fun z =>
+  .finish hG do
+    let gz : Bool ← VerifierComp.query hG z
+    VerifierComp.check "agrees" (decide (gz = f z))
+    VerifierComp.check "true" gz
+    pure z
+
+/-- The verifier's checks and output on the transcript `⟨g, z⟩`: it compares the answer `g z`
+with `f z` and with `true`. -/
+theorem eval_oracleMessageChoreo (f g : C → Bool) (z : C) (d : OracleBundle.empty.Data) :
+    (oracleMessageChoreo C f).eval d ⟨g, ⟨z, ⟨⟩⟩⟩ =
+      ([⟨"agrees", decide (g z = f z)⟩, ⟨"true", g z⟩], z, g) :=
+  rfl
+
+/-- The input language of `oracleMessageChoreo`: `f` is `true` everywhere. -/
+def oracleMessageLang : Set ((C → Bool) × OracleBundle.empty.Data) :=
+  {x | ∀ c, x.1 c = true}
+
+/-- The uniform draw at the challenge node of `oracleMessageProto`. The root node is the oracle
+message, which is not a challenge. -/
+def oracleMessageDraw [SampleableType C] :
+    QueryImpl (challengeSpec oracleRoles (oracleMessageProto C)) ProbComp :=
+  ⟨fun
+    | ⟨.inl ⟨⟩, h⟩ => nomatch h
+    | ⟨.inr ⟨⟨⟩, .inl ⟨⟩⟩, _⟩ => (SampleableType.selectElem : ProbComp C)
+    | ⟨.inr ⟨⟨⟩, .inr ⟨_, n⟩⟩, _⟩ => n.elim⟩
+
+/-- **Round-by-round soundness with an oracle message**, with error `(|C| - 1) / |C|`, through
+`RBRSoundnessTree.oracleVerifier_rbrSoundness`. If `f c₀ = false`, the tree keeps the false state
+across the oracle message `g` (`oracleKeep`), and the challenge makes the state `f z = true` true
+only when `z ≠ c₀`. A transcript is then accepted only if the answer `g z` to the verifier's query
+equals both `f z` and `true`, so a false final state rejects whichever answer `g z` gives. -/
+theorem oracleMessage_rbrSoundness [Fintype C] [SampleableType C] :
+    (Choreo.oracleVerifier (oracleMessageChoreo C)).rbrSoundness (oracleMessageLang C) Set.univ
+      (oracleMessageDraw C)
+      (fun _ => ((Fintype.card C - 1 : ℕ) : ℝ≥0∞) / Fintype.card C) := by
+  refine RBRSoundnessTree.oracleVerifier_rbrSoundness _ _ _ _ _ ?_
+  classical
+  rintro ⟨f, d⟩ hf
+  refine .oracleKeep fun g => .oracleChallenge (fun z => f z = true) (fun _ => ?_)
+    fun z => .done fun hz hacc => ?_
+  · obtain ⟨c₀, hc₀⟩ : ∃ c₀, f c₀ ≠ true := by
+      simpa [oracleMessageLang] using hf
+    refine le_of_le_of_eq (prEvent_mono_of_support _ _ (· ≠ c₀) fun z _ hz hzc => ?_) ?_
+    · exact hc₀ (hzc ▸ hz)
+    · change Pr{let x ← $ᵗ C}[x ≠ c₀] = _
+      rw [SampleableType.prEvent_uniformSample, Finset.filter_ne' Finset.univ c₀,
+        Finset.card_erase_of_mem (Finset.mem_univ c₀), Finset.card_univ]
+      rfl
+  · obtain ⟨hchecks, -⟩ := (Choreo.oracleVerifier_validAcceptance_iff _ _ _ _ _).mp hacc
+    rw [eval_oracleMessageChoreo] at hchecks
+    have hagree := of_decide_eq_true (hchecks _ (List.mem_cons_self ..))
+    have htrue : g z = true := hchecks _ (List.mem_cons_of_mem _ (List.mem_singleton_self _))
+    exact hz (hagree.symm.trans htrue)
+
+/-- The verifier distinguishes the two answers of the oracle query: with `f` true everywhere,
+the honest message `g = f` passes both checks at every point, while the message that is `false`
+everywhere fails the check against `f`. -/
+example (z : Bool) (d : OracleBundle.empty.Data) :
+    ((oracleMessageChoreo Bool fun _ => true).eval d ⟨fun _ => true, ⟨z, ⟨⟩⟩⟩).1.all
+        (·.holds) = true ∧
+      ((oracleMessageChoreo Bool fun _ => true).eval d ⟨fun _ => false, ⟨z, ⟨⟩⟩⟩).1.all
+        (·.holds) = false :=
+  ⟨rfl, rfl⟩
+
+end OracleMessage
+
 end Security.RoundByRoundTreeTests
 
 /-! ### Axiom checks -/
@@ -226,9 +406,10 @@ run_cmd do
       ``Interactive.RBRSoundnessTree.toRbrSoundness,
       ``Interactive.RBRSoundnessTree.verifier_rbrSoundness,
       ``Interactive.RBRSoundnessTree.oracleVerifier_rbrSoundness,
-      ``Security.RoundByRoundTreeTests.indexedVerifier_rbrSoundness_via_RBRSoundnessTree,
+      ``Security.RoundByRoundTreeTests.chain_rbrSoundness_via_RBRSoundnessTree,
       ``Security.RoundByRoundTreeTests.plainSumcheckVerifier_rbrSoundness,
-      ``Security.RoundByRoundTreeTests.plainSumcheckVerifier_rbrSoundness_zmod5] do
+      ``Security.RoundByRoundTreeTests.plainSumcheckVerifier_rbrSoundness_zmod5,
+      ``Security.RoundByRoundTreeTests.oracleMessage_rbrSoundness] do
     for ax in ← Lean.collectAxioms decl do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "unexpected axiom {ax} in {decl}"

@@ -30,24 +30,21 @@ Developing the interaction layer is now the project's priority. The migration ha
    [design roadmap](docs/design/05-roadmap.md) sequences the remaining work.
 2. **Port protocols one at a time, each with a proved equivalence.** For each ported protocol,
    prove a theorem that relates the legacy protocol, embedded into the interaction layer, to the
-   interaction-layer protocol, so that the port is checked to be faithful. Sum-check is the first
-   instance
-   ([`Sumcheck/LegacyEquivalence.lean`](ArkLib/ProofSystem/Sumcheck/LegacyEquivalence.lean)).
-   `Sumcheck.run_eq_legacy` shows that the run of the interaction-layer compatibility
-   verifier is the run of the embedded legacy verifier, as a program, and
-   `Sumcheck.verifier_agrees` carries completeness, soundness, knowledge soundness and
-   round-by-round soundness across that equality. No theorem relates the interaction-layer
-   `indexedVerifier` to the legacy verifier. `ArkLib/Interactive/Legacy/` embeds individual
+   interaction-layer protocol, so that the port is checked to be faithful. Sum-check was the
+   first instance. Its compatibility verifier, whose run equalled the run of the embedded legacy
+   verifier, was removed with the rest of the old interaction-layer Sum-check. The relative
+   Sum-check in [`Sumcheck/Relative/`](ArkLib/ProofSystem/Sumcheck/Relative/) replaced it, and no
+   theorem relates the relative Sum-check to the legacy verifier yet. `ArkLib/Interactive/Legacy/` embeds individual
    legacy protocols, provers, verifiers and oracle verifiers into the core, but no general
    embedding of the legacy `OracleReduction` layer into the core exists yet. Spartan and Plonk
    are complete in the legacy layer (below); their interaction-layer versions are not yet written.
 3. **Delete the legacy layer.** Once the protocols are ported, delete the legacy layer as a whole.
    The interaction layer's core does not import the legacy layer: `OracleInterface` and the
    generic preliminaries that both layers use live in [`ArkLib/Relation/`](ArkLib/Relation/).
-   The modules under `ArkLib/Interactive/` and `ProofSystem/Sumcheck/` that still import
-   `ArkLib/OracleReduction/` compare the two layers by design: the legacy embeddings in
-   `Interactive/Legacy/` and `Interactive/Legacy/SpecAppend.lean`, and Sum-check's compatibility
-   modules, which [the Sum-check design page](docs/design/interaction-layer/sumcheck.md) lists.
+   The modules under `ArkLib/Interactive/` that still import `ArkLib/OracleReduction/` compare
+   the two layers by design: the legacy embeddings in `Interactive/Legacy/` and
+   `Interactive/Security/LegacyZeroKnowledge.lean`. Under `ProofSystem/Sumcheck/`, only the legacy
+   specification `Spec/` imports it.
 
 Until the port is complete, ArkLib makes no backward-compatibility guarantees and does not
 promise deprecation periods; see the [compatibility policy](CONTRIBUTING.md#compatibility-policy).
@@ -71,12 +68,12 @@ entry says so, the specification is not claimed to be executable.
   `Sumcheck.Spec.oracleVerifier_rbrKnowledgeSoundness`, with error `deg / |R|` per challenge;
   `Sumcheck.Spec.oracleVerifier_knowledgeSoundness`, with the sum of those errors. The reduction
   `Sumcheck.Spec.oracleReduction` is noncomputable; `Sumcheck.Impl.Computable.generalOracleProver`
-  computes the same messages and outputs as its honest prover. In the interaction layer
-  ([`Sumcheck/`](ArkLib/ProofSystem/Sumcheck/)):
-  `Sumcheck.perfectCompleteness`, `Sumcheck.indexedVerifier_soundness` with error
-  `n * (deg / |R|)`, and `Sumcheck.indexedVerifier_rbrSoundness` with error `deg / |R|` per
-  challenge, with a CompPoly-backed computable verifier and honest prover,
-  `Sumcheck.Computable.verifier` and `Sumcheck.Computable.honestProver`.
+  computes the same messages and outputs as its honest prover. In the interaction layer, the
+  relative Sum-check ([`Sumcheck/Relative/`](ArkLib/ProofSystem/Sumcheck/Relative/)):
+  `Sumcheck.Relative.Summand.chain_completeness`, `Sumcheck.Relative.Summand.chain_soundness`
+  with error `k * (deg / |R|)`, and `Sumcheck.Relative.Summand.chain_rbrSoundness` with error at
+  most `deg / |R|` per challenge. Its verifier and honest provers are computable;
+  `lake exe sumcheck-runtime` runs them over `ZMod 17` with CompPoly messages and inputs.
 - **FRI** ([`ProofSystem/Fri/`](ArkLib/ProofSystem/Fri/)): perfect and noisy-input completeness,
   soundness, round-by-round soundness, and knowledge soundness for a named straightline
   extractor: `Fri.Spec.perfect_completeness`, `Fri.Spec.soundness` and
@@ -169,7 +166,8 @@ entry says so, the specification is not claimed to be executable.
   one witness-sending stage shared by Plonk and Spartan (`SendWitness.lean`) and batched quotient
   zero tests.
 - **Fiat-Shamir**: the canonical transform, its completeness and security theorems, and the
-  duplex-sponge construction and perfect completeness
+  duplex-sponge construction with perfect completeness and a completeness-error bound for
+  protocols with nonzero completeness error
   ([`OracleReduction/NARG/FiatShamir/`](ArkLib/OracleReduction/NARG/FiatShamir/)).
 - **Interaction layer** ([`ArkLib/Interactive/`](ArkLib/Interactive/)): execution,
   soundness, round-by-round soundness, knowledge state functions and their composition, and

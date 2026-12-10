@@ -160,6 +160,10 @@ theorem may need to relate:
 Executable correctness therefore connects back to ideal and adversarial observations; it cannot be
 proved wholly inside a detached materialization record.
 
+[Protocol definitions, statements and proofs](06-protocol-definitions.md) gives the definitions
+on each side of this boundary: the computable protocol description that carries security, and
+efficient implementations connected to it by data refinement.
+
 ## 7. What is fixed now, and what is evidence
 
 Fixed design principles:

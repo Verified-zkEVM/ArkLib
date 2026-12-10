@@ -31,7 +31,7 @@ of a possible honest interactive run, which suffices to preserve perfect complet
 @[expose] public section
 
 open OracleComp OracleSpec ProtocolSpec
-open DuplexSpongeFS.ProofExecution (referenceRoundDSFS referenceRunDSFSSalted)
+open DuplexSpongeFS.ProofExecution (referenceRunDSFSSalted)
 open scoped NNReal ProbabilityTheory DuplexSpongeFS
 
 namespace DuplexSpongeFS

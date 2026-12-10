@@ -1,5 +1,46 @@
 # Sumcheck in the interaction layer
 
+## Current status
+
+A PR of 2026-12-10 removed the interaction-layer Sum-check that the rest of this page describes:
+38 modules under `ArkLib/ProofSystem/Sumcheck/` (among them `Indexed`, `Interval*`, `Computable*`,
+`Execution`, `Legacy*`, `Soundness` and `RoundByRound`) and the 18 test files under
+`ArkLibTest/ProofSystem/Sumcheck/` that tested them. The relative Sum-check in
+[`ArkLib/ProofSystem/Sumcheck/Relative/`](../../../ArkLib/ProofSystem/Sumcheck/Relative) replaces
+them. Design record [D14](../interaction-rebuild/D14-sumcheck-summands.md) describes it:
+`Sumcheck.Relative.Summand.round` is one round over a summand presented by public statements and
+oracles, `Sumcheck.Relative.Summand.chain` runs `k` rounds, and `chain_completeness`,
+`chain_rbrSoundness` and `chain_soundness` give its security.
+
+These modules under `ArkLib/ProofSystem/Sumcheck/` stay, because the legacy Binius, ring-switching
+and Spartan developments or the relative Sum-check import them, or because they prove facts about
+the legacy specification: `Domain`, `Impl/IndexedProjection`, `Impl/OracleProver`,
+`Impl/Projection`, `Impl/Representation`, `Spec/General`, `Spec/PolynomialInterface`,
+`Spec/RoundPolynomial`, `Spec/SingleRound`, `Structured`, `Structured/RoundLemmas` and
+`Structured/SingleRound`. The tests `CompositionCertificates`, `LegacyVerifier`,
+`PolynomialOwners`, `Relative` and `Spec/RoundPolynomial` stay, and `Runtime` is new.
+`LegacyVerifier` now builds the legacy two-message transcript locally, since its former source
+`LegacyEquivalence` is removed.
+
+Two clients of the removed modules moved to the relative Sum-check:
+
+- `scripts/SumcheckRuntime.lean` (`lake exe sumcheck-runtime`) runs the honest provers of the
+  two-round relative chain over `ZMod 17` against its verifier, with challenge handlers that answer
+  fixed values and log them. It checks Horner evaluation, the grid sum and final value of the
+  quadratic `x² + 3xy + 2y² + 5` over `{0, 1, 2}`, the honest first message, an accepting honest
+  run, a run with the distinct challenges `4` and `5` that ends at `q(4, 5) = 12` and logs
+  `[4, 5]`, a rejected false claim, and the rejection of a cheating first message and of a changed
+  second message. `ArkLibTest/ProofSystem/Sumcheck/Runtime.lean` proves that the runtime's initial
+  claim is true and its false claim is false, and states the chain's soundness at that instance.
+- `ArkLibTest/Interactive/Security/RoundByRoundTree.lean` proves the round-by-round soundness of
+  the relative chain through `RBRSoundnessTree`, where it used the removed `indexedVerifier`
+  before.
+
+The rest of this page records the design of the removed modules and their migration from the old
+interaction layer. It no longer describes code on `main`.
+
+## The removed design
+
 The Sumcheck core has two verifiers. `indexedVerifier` in `Indexed` is the interaction-layer
 verifier over an arbitrary finite indexed domain `D : Fin d → R`. The compatibility `verifier` in
 `Execution` runs the legacy decision fold with routed message queries over an injective domain
@@ -290,7 +331,10 @@ the individual degree bound. `toOracleStatement` reads an input as the mathemati
 
 ### Runtime checks
 
-`scripts/SumcheckRuntime.lean` (`lake exe sumcheck-runtime`) compiles and runs the computable
+This subsection describes the runtime before the removal. [Current status](#current-status) lists
+the checks that the runtime makes now.
+
+`scripts/SumcheckRuntime.lean` (`lake exe sumcheck-runtime`) compiled and ran the computable
 instance over `ZMod 17`. The challenge handler answers a fixed value and logs each draw; the
 prover-event handler answers prover events from a fixed table and logs each event. The log holds prover
 events `.inl i` and challenge draws `.inr j` in execution order.
