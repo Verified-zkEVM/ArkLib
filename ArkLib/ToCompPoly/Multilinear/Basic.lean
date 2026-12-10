@@ -19,6 +19,11 @@ evaluating ArkLib's multilinear extension of the same table there.
 Hachi's zero-check uses this identity to apply a nested-tree zero test to its computable tables.
 Spartan's matrix and witness oracles (`ArkLib.ProofSystem.Spartan.Choreo.FirstSumcheck`) use it,
 for tables indexed by `Fin (2 ^ n)`, to answer queries with the values of multilinear extensions.
+
+The value of the extension is affine in each coordinate of the point
+(`CompPoly.CMlPolynomialEval.eval_ofFn_update`). Spartan's second Sum-check
+(`ArkLib.ProofSystem.Spartan.Choreo.SecondSumcheck`) uses this to fix the column variables of its
+summand one at a time.
 -/
 
 @[expose] public section
@@ -68,5 +73,26 @@ theorem eval_ofFn_eq_MvPolynomial_MLE' (v : Fin (2 ^ n) → R) (x : Fin n → R)
   have h := eval_eq_MvPolynomial_MLE (v ∘ finFunctionFinEquiv) x
   simp only [Function.comp_apply, Equiv.apply_symm_apply] at h
   exact h
+
+/-- **Evaluating a table's multilinear extension is affine in each coordinate.** Setting the
+coordinate `i` of the point `p` to `a` gives `1 - a` times the value with the coordinate set to `0`
+plus `a` times the value with the coordinate set to `1`. Each weight `eq(b, p)` of the table entry
+at `b` has the one factor `b_i a + (1 - b_i)(1 - a)` that reads the coordinate `i`, and this factor
+is affine in `a`. -/
+theorem eval_ofFn_update (v : Fin (2 ^ n) → R) (p : Fin n → R) (i : Fin n) (a : R) :
+    eval (Vector.ofFn v) (Vector.ofFn (Function.update p i a)) =
+      (1 - a) * eval (Vector.ofFn v) (Vector.ofFn (Function.update p i 0)) +
+        a * eval (Vector.ofFn v) (Vector.ofFn (Function.update p i 1)) := by
+  have key (b : Fin n → R) (c : R) :
+      ∏ l, (b l * Function.update p i c l + (1 - b l) * (1 - Function.update p i c l)) =
+        (b i * c + (1 - b i) * (1 - c)) *
+          ∏ l ∈ Finset.univ.erase i, (b l * p l + (1 - b l) * (1 - p l)) := by
+    rw [← Finset.mul_prod_erase _ _ (Finset.mem_univ i), Function.update_self]
+    congr 1
+    refine Finset.prod_congr rfl fun l hl => ?_
+    rw [Function.update_of_ne (Finset.ne_of_mem_erase hl)]
+  simp only [eval_ofFn_eq_MvPolynomial_MLE', MvPolynomial.MLE'_eval, MvPolynomial.eqTilde_eq_prod,
+    key, Finset.mul_sum, ← Finset.sum_add_distrib]
+  exact Finset.sum_congr rfl fun j _ => by ring
 
 end CompPoly.CMlPolynomialEval

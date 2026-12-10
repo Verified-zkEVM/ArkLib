@@ -43,6 +43,8 @@ computable for the same reason.
   `CPoly.CMvPolynomial.degreeOf_MLE_le`: the computable multilinear extension is ArkLib's
   `MvPolynomial.MLE`, takes the table's values on the cube and has degree at most `1` in each
   variable.
+* `CPoly.CMvPolynomial.partialEvalFirst_MLE`: fixing the first variable of the multilinear
+  extension of a table to `r` gives the multilinear extension of the table folded at `r`.
 -/
 
 @[expose] public section
@@ -130,5 +132,28 @@ theorem eval_MLE_boolean (v : (Fin k → Fin 2) → R) (y : Fin k → Fin 2) :
 theorem degreeOf_MLE_le (v : (Fin k → Fin 2) → R) (i : Fin k) : (MLE v).degreeOf i ≤ 1 := by
   rw [congrFun (degreeOf_equiv (S := R) (p := MLE v)) i, fromCMvPolynomial_MLE]
   exact MvPolynomial.MLE_degreeOf v i
+
+/-- **Fixing the first variable of a multilinear extension folds the table.** Setting the first
+variable of `MLE v` to `r` gives the multilinear extension of the folded table
+`b ↦ (1 - r) · v(0, b) + r · v(1, b)` on the remaining `k` variables. Each term
+`v y · eq(y, ·)` of `MLE v` becomes `v y` times the factor `(1 - r)` or `r` of `eq` at the first
+coordinate `y 0` and `eq(Fin.tail y, ·)` (`partialEvalFirst_eqPolynomial`), and the two terms
+with the same tail combine. -/
+theorem partialEvalFirst_MLE (r : R) (v : (Fin (k + 1) → Fin 2) → R) :
+    partialEvalFirst r (MLE v) =
+      MLE fun b => (1 - r) * v (Fin.cons 0 b) + r * v (Fin.cons 1 b) := by
+  have hmul (a c : R) : (C (a * c) : CMvPolynomial k R) = C a * C c :=
+    _root_.map_mul CHom a c
+  have hadd (a c : R) : (C (a + c) : CMvPolynomial k R) = C a + C c :=
+    _root_.map_add CHom a c
+  rw [MLE, ← partialEvalFirstHom_apply, map_sum,
+    ← (Fin.consEquiv fun _ => Fin 2).sum_comp, Fintype.sum_prod_type, Fin.sum_univ_two,
+    ← Finset.sum_add_distrib, MLE]
+  refine Finset.sum_congr rfl fun b _ => ?_
+  simp only [Fin.consEquiv_apply, _root_.map_mul, partialEvalFirstHom_apply, partialEvalFirst_C,
+    partialEvalFirst_eqPolynomial, Fin.cons_zero, Fin.tail_def, Fin.cons_succ, Fin.val_zero,
+    Fin.val_one, Nat.cast_zero, Nat.cast_one, zero_mul, one_mul, sub_zero, sub_self, add_zero,
+    zero_add, hadd, hmul]
+  ring
 
 end CPoly.CMvPolynomial
