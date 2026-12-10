@@ -612,7 +612,7 @@ intended work.
    `G.eqWeighted.language ![0, 1] 0`. `Summand.zeroCheckPoint` and `Summand.zeroCheckChallenges`
    read `τ` and the challenges `r` of the Sum-check rounds from a view of the reduction.
    `outputData_zeroCheckChain` states that the output oracle data is `(G.fixOracles r).f` of the
-   input data, and `out_zeroCheckChain_snd` states that the candidate output statement is
+   input data, and `out_zeroCheckChain_snd` states that the public part of the candidate output statement is
    `(G.fixStmts r g, eq(τ, r), _)`, on every view. `output_zeroCheckChain_of_verifyWith_eq_some`
    gives the whole output claim of an accepted run, under the same reading of the verdict as for
    the chain: the target, `G`'s statement after `k` fixes, the scalar `eq(τ, r)` and the fixed
