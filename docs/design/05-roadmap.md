@@ -62,19 +62,23 @@ automatically prove every legacy equivalence.
 
 ## Protocol definitions
 
-[Protocol definitions, statements and proofs](06-protocol-definitions.md) gives each protocol one
-readable definition and a small review surface. These items are proposed, in order.
+[Protocol definitions, statements and proofs](06-protocol-definitions.md) gives each protocol a
+main specification that reads like the paper, modular proofs, and a small review surface. These
+items are proposed, in order.
 
 1. **`repeat` and `run` in the protocol notation.** Two line forms that iterate a block with a
-   round-dependent statement type and call another protocol description, elaborating to the
-   stage-chain composition. Acceptance: the relative Sum-check is one `repeat` block, Spartan's
-   first stage is one block that runs Sum-check, and the existing chain theorems apply to both
-   with no per-protocol agreement proof.
+   round-dependent statement type and call another protocol description, elaborating to
+   `Choreo` terms. Acceptance: the main Sum-check specification is one `repeat` block that
+   follows Thaler §4.1, Spartan's first stage is one block that runs Sum-check on its polynomial
+   written out, and lemmas proved once for `repeat` and `run` keep the proofs that connect these
+   blocks to the composed building blocks short.
 2. **Sum-check review surface.** `Sumcheck/Spec.lean`, `Statements.lean` and `Proofs/`, with
    statement pinning (`#guard_msgs`) and an axiom check in `ArkLibTest`, and a CI check that no
-   `Spec.lean` imports `Proofs/`. Acceptance: `Spec.lean` and `Statements.lean` together state
-   the protocol and its completeness, round-by-round soundness and soundness, and each headline
-   proof is one line.
+   `Spec.lean` imports `Proofs/`. The relative Sum-check stays as the compositional view, with
+   the same layout. Acceptance: `Spec.lean` and `Statements.lean` together state the protocol
+   and its completeness, round-by-round soundness, knowledge soundness and soundness, each
+   headline proof is one line, and the main specification gets its security from the relative
+   Sum-check through a connection theorem in `Proofs/`.
 3. **Spartan review surface.** The whole protocol in `Spartan/Spec.lean`, with the stages not yet
    built marked, then the remaining stages built against it. Acceptance: as for Sum-check, plus
    end-to-end completeness and soundness stated in `Statements.lean`.
