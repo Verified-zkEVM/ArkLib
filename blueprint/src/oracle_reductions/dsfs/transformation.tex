@@ -266,3 +266,25 @@ acceptance probabilities; averaging over the ambient initialization and hash fun
 establishes the payload bound. Serialization preserves honest execution.
 \leanok
 \end{proof}
+
+\begin{definition}[Interaction-layer DSFS compiler {\cite[adapted from Construction~4.3]{CO25}}]
+\label{def:dsfs_interaction_compiler}
+\lean{Interactive.DuplexSponge.Codec,
+  Interactive.DuplexSponge.completeFromStart,
+  Interactive.DuplexSponge.Verifier.duplexSpongeFiatShamirForward,
+  Interactive.DuplexSponge.Verifier.duplexSpongeFiatShamir,
+  Interactive.DuplexSponge.Reduction.duplexSpongeFiatShamir}
+\leanok
+\uses{def:dsfs_codec, def:dsfs_oracle_distribution, constr:dsfs_transformation}
+The compiler takes an interaction-layer reduction over a protocol tree. A prover message can
+select which moves follow it. The codec assigns an encoding or a decoding to each occurrence
+of a message in the tree. Starting from the statement hash and one sampled salt, the compiled
+prover absorbs the salt and follows the selected branch. It absorbs each encoded prover message
+and squeezes and decodes each verifier message. The prover runs the terminal computation and
+returns its output statement and witness locally. It sends the proof
+\(\NARGString=(\SaltString,\mathsf{path})\), where \(\mathsf{path}\) records the prover messages.
+
+The compiled verifier reconstructs the transcript from the salt and the path using the hash
+and forward permutation oracles. It passes that transcript to the source verifier. The full
+public oracle also exposes the inverse permutation.
+\end{definition}

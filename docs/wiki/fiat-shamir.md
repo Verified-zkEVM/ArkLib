@@ -5,7 +5,9 @@
 ArkLib implements the basic random-oracle Fiat–Shamir transform and the CO25 overwrite-duplex
 transform. This page describes their protocol interfaces, byte serialization, and completeness
 results. The implementation correspondence for the overwrite duplex is separate from its
-ideal-model security analysis.
+ideal-model security analysis. The
+[interaction-layer duplex-sponge compiler](#interaction-layer-duplex-sponge-compiler)
+supports general protocol trees.
 
 Use **verifier message** in prose. Existing Lean identifiers such as `pSpec.Challenge` and
 `receiveChallenge` retain their names.
@@ -165,8 +167,9 @@ rounds by default and retains the forward-only honest verifier interface. The op
 is available separately.
 
 `FiatShamir/Codec.lean` owns the message codec.
-`DuplexSponge/Sponge.lean` owns the ideal-oracle sponge state and operations, and
-`DuplexSponge/Construction.lean` owns the DSFS prover and verifier compilers.
+`ArkLib/Security/DuplexSponge/Sponge.lean` owns the ideal-oracle sponge state and operations, and
+`ArkLib/Security/DuplexSponge/Oracle.lean` owns the ideal hash and permutation oracles.
+`DuplexSponge/Construction.lean` owns the legacy DSFS prover and verifier compilers.
 `DuplexSponge/Completeness.lean` exposes perfect and quantitative completeness for the proof
 payload and its byte serialization. The quantitative theorems take a
 `Codec.DecoderBias` for the chosen codec and `NondegenerateRounds` for the protocol schedule.
@@ -229,3 +232,25 @@ ensure uniform sampling or repeatable answers.
 
 After changing this surface, run `./scripts/validate.sh --axioms`. Do not introduce new axiom or
 admission debt; native-compiler trust is never allowlisted.
+
+## Interaction-layer duplex-sponge compiler
+
+`Interactive.DuplexSponge.Reduction.duplexSpongeFiatShamir`, in
+`ArkLib/Interactive/FiatShamir/DuplexSponge/Compiler.lean`, compiles a reduction over
+`Protocol` into a salted one-message `NARG.Reduction`. It accepts prover-message-dependent
+branches and preserves the source `StmtOut` and `WitOut`.
+
+The honest prover absorbs the salt, then runs the selected branch to completion. At a prover
+message it absorbs the encoded message and follows the subtree selected by its value. At a
+verifier message it obtains the source continuation, squeezes and decodes a message, and applies
+that continuation. `Codec.lean` assigns fixed-length encodings and decodings to individual
+nodes, so they may depend on the preceding prover messages. The proof is `(salt, path)`.
+The source prover's output statement and witness stay local to the prover.
+
+`Runner.lean` reconstructs the transcript from the proof. The compiled verifier uses that
+transcript to call the source verifier's `verify`. The forward verifier uses the hash and
+the forward permutation. The full verifier embeds those calls into the oracle interface
+available to the adversary, which also includes the inverse permutation. Both protocol layers
+use the sponge and oracle specifications in `ArkLib/Security/DuplexSponge/`.
+
+The completeness theorems above apply to the legacy compiler.

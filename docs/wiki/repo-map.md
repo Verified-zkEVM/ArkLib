@@ -75,6 +75,8 @@ home_page/            site assets and assembled website root
   ([legacy embedding](../design/interaction-layer/legacy-embedding.md)), including the oracle
   tree of appended specifications (`Legacy/OracleAppend.lean`) and pure challenge slots
   (`Legacy/PureSlots.lean`). Its acceptance tests live in `ArkLibTest/Interactive/`.
+  `FiatShamir/DuplexSponge/` compiles general protocol trees into salted non-interactive
+  reductions. See the [interaction-layer DSFS compiler](fiat-shamir.md#interaction-layer-duplex-sponge-compiler).
 - `ProofSystem/Sumcheck/` contains native Sumcheck statements and arithmetic (`Types`,
   `IndexedDomain`), its fixed protocol (`Tree`), and its indexed verifier and round-by-round proof
   (`Indexed`). `Soundness` derives full-run bounds over arbitrary maps and lists, including
@@ -121,6 +123,8 @@ home_page/            site assets and assembled website root
   meaning; otherwise the left monad is preferred, then the right. Use `addLift` with an explicit
   target when both handlers need lifting into a third monad. The lemmas `QueryImpl.add_lift_right`
   and `QueryImpl.add_lift_left` normalize the inferred lifts for existing sum lemmas.
+  `DuplexSponge/` holds the ideal overwrite-duplex sponge and the hash and permutation oracles
+  shared by both DSFS compilers.
   These modules import neither interaction layer. The `NARG.lean` and `ZeroKnowledge.lean` tests
   in `ArkLibTest/NonInteractiveArgument/` exercise this boundary, and
   `ArkLibTest/OracleReduction/NARG/Adapter.lean` tests the adapters.
@@ -282,7 +286,8 @@ home_page/            site assets and assembled website root
   that are not yet formalized.
 
 - `ArkLib.lean` is a generated umbrella import file, not a hand-maintained module index.
-- `DuplexSponge/Defs.lean` defines the duplex sponge interface.
+- `DuplexSponge/Defs.lean` defines the legacy proof payload and imports the shared sponge
+  oracles from `ArkLib/Security/DuplexSponge/Oracle.lean`.
   `DuplexSpongeOracleFamily.sample` samples the hash function and permutation once.
   `DuplexSpongeOracleFamily.withStatefulOracle` keeps that realization fixed while threading
   the ambient state.
@@ -297,9 +302,9 @@ home_page/            site assets and assembled website root
   existing security machinery. Exact computation equalities connect the application compilers
   to those compatibility views without changing oracle effects. See
   [fiat-shamir.md](fiat-shamir.md) for entry points and hypotheses.
-- `FiatShamir/Codec.lean` owns the protocol-message codec. `DuplexSponge/Sponge.lean` owns the
-  ideal-oracle sponge. `DuplexSponge/Construction.lean` owns the full-walk round runner and the
-  length-parameterized prover and verifier compilers.
+- `FiatShamir/Codec.lean` owns the protocol-message codec. The ideal-oracle sponge lives in
+  `ArkLib/Security/DuplexSponge/Sponge.lean`. `DuplexSponge/Construction.lean` owns the full-walk
+  round runner and the length-parameterized prover and verifier compilers.
   `duplexSpongeFiatShamir δ sampleSalt` samples one private ambient salt, absorbs it once, and
   uses the same salt for every round. The canonical FS transformation is `fiatShamirSalted δ sampleSalt`
   in `FiatShamir/Canonical/Construction.lean`. Salt is NARG metadata. Application statements,
@@ -344,9 +349,9 @@ home_page/            site assets and assembled website root
   `DuplexSponge/Permutation/CapacityBounds.lean`. The rate-block budget and capacity loss live in
   `DuplexSponge/Completeness/ErrorBound.lean`. Generic permutation oracle specifications,
   conditioning, subdistribution, uniform restriction, programming, and comparison lemmas live
-  in `ArkLib/Security/PermutationProgramming/`; `DuplexSponge/Sponge.lean` re-exports the
-  oracle specifications from `Oracle.lean` there. `Data/Equiv/VectorAppend.lean` splits a
-  vector into two fixed-length pieces.
+  in `ArkLib/Security/PermutationProgramming/`. The sponge imports the generic oracle
+  specifications from `PermutationProgramming/Oracle.lean`. `Data/Equiv/VectorAppend.lean`
+  splits a vector into two fixed-length pieces.
 - General DSFS probability and sampling infrastructure comes from VCV-io: `discreteTVDist` with
   mixture and triangle bounds in `VCVio/EvalDist/DiscreteTVDist` and
   `VCVio/OracleComp/EvalDist/DiscreteTVDistBind`, finitely supported comparisons in
