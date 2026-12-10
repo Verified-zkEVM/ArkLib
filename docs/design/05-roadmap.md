@@ -71,8 +71,8 @@ automatically prove every legacy equivalence.
 ## Protocol definitions
 
 [Protocol definitions, statements and proofs](06-protocol-definitions.md) gives each protocol a
-main specification that reads like the paper, modular proofs, and a small review surface. These
-items are proposed and follow the chapter's six steps, in its
+main specification that reads like the paper and is proved directly by rounds, and a small review
+surface. These items are proposed and follow the chapter's six steps, in its
 [order of work](06-protocol-definitions.md#status-and-plan). They cover how protocols are
 written, stated and proved; the migration order of the previous section is separate.
 
@@ -89,14 +89,17 @@ written, stated and proved; the migration order of the previous section is separ
    - An `rfl` test compares each block with its scripts composed by the combinators, written
      without the `stages` notation.
    - Generic transcript and acceptance lemmas exist, and each read-back proof uses them.
-   - A `repeat` whose round index is bounded, `i : Fin k`, exists for FRI's fold schedule.
+   - A `repeat` whose round index is bounded, `i : Fin k`, exists for FRI's fold schedule, whose
+     fold round `foldRound` in [#1737](https://github.com/Verified-zkEVM/ArkLib/pull/1737) takes
+     `i : Fin k`.
 2. **Sum-check review surface.** `Sumcheck/Spec.lean`, `Statements.lean` and `Proofs/`, with
    statement pinning (`#guard_msgs`) and an axiom check in `ArkLibTest`, and a CI check that no
    `Spec.lean` imports `Proofs/`. The relative Sum-check stays as the compositional view, with
    the same layout. Acceptance:
    - `Spec.lean` states the protocol, and `Statements.lean` states its read-back theorems and
      its security theorems.
-   - The proofs of completeness, round-by-round soundness and soundness go directly by rounds.
+   - The proofs of completeness, round-by-round soundness and soundness go directly by rounds,
+     not by transfer from the relative Sum-check.
      Knowledge soundness is a corollary for the relation with witness `Unit`, from the lemma
      that [D14, section 5](interaction-rebuild/D14-sumcheck-summands.md#5-knowledge-soundness-follows-from-soundness-for-these-relations-intended)
      plans.
@@ -105,13 +108,15 @@ written, stated and proved; the migration order of the previous section is separ
    - The read-back theorems state in plain mathematics what the verifier checks and outputs and
      what the honest prover sends, and the blueprint mirrors them.
 3. **Spartan review surface.** The whole protocol in `Spartan/Spec.lean`, with the stages not yet
-   built marked, then the remaining stages built against it. Acceptance: as for Sum-check, plus
-   completeness and soundness of the whole protocol stated in `Statements.lean`. The prototype's
+   built marked, then the remaining stages built against it. Acceptance: as for Sum-check,
+   including proofs of the main specification directly by rounds, plus completeness and
+   soundness of the whole protocol stated in `Statements.lean`. The prototype's
    first stage proves only a reduction from R1CS to evaluation claims.
 4. **FRI and batched FRI review surface.** The fold schedule as one `repeat` block, with the
    bounded round index of item 1. The query phase needs the `verifier runs` line of
-   [#1737](https://github.com/Verified-zkEVM/ArkLib/pull/1737). Acceptance: as for Sum-check, plus
-   a theorem that states the ordered query paths and checks.
+   [#1737](https://github.com/Verified-zkEVM/ArkLib/pull/1737), with which its `queryRound` runs
+   the query checks as a verifier program. Acceptance: as for Sum-check, plus a theorem that
+   states the ordered query paths and checks.
 5. **Interaction-layer review surface.** Separate the model (protocol semantics and security
    notions) and the composition statements from their proofs. Acceptance: a reviewer of a
    protocol's statements needs to read only the model files of the interaction layer.
