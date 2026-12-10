@@ -21,7 +21,7 @@ multilinear extension of the assignment `z = R1CS.𝕫 x w`. This file presents 
 `(∑ᵢ ρᵢ M̃_i(r_x, ·)) · Z̃` as a summand of relative Sum-check (`Spartan.batchedSummand`) and runs
 the `ℓ_n`-round chain over it (`Spartan.secondSumcheck`).
 
-The summand follows design record D14 (section 6, item 4), with one change:
+The summand follows design record D14 (section 6, item 4):
 
 * **The oracles** are the final oracles of the first stage, at every round: the matrix tables with
   no row variables left (`matrixOracle R pp 0`) and the witness table (`witnessOracle R pp`).
@@ -102,10 +102,11 @@ it with the target is intended, not built here.
 
 * **Restricted tables.** For a table `t` on the column cube and a list `pre` with
   `pre.length + k = n`, `restrictTable t pre k` folds `t` once at the coordinates `pre`
-  (`foldTable`, `2 ^ n` steps in all) and interpolates the folded table of `2 ^ k` values with
-  `CMvPolynomial.MLE`. With the empty list, it interpolates `t` itself. The result is the
-  multilinear extension over the `k`-cube of `b ↦ t̃(pre, b)`, where `t̃` is evaluated by
-  `CompPoly.CMlPolynomialEval.eval`, the evaluation that the oracles use (`restrictTable_eq_MLE`).
+  (`foldTable`, `2 ^ n - 2 ^ k` entry updates in all) and interpolates the folded table of
+  `2 ^ k` values with `CMvPolynomial.MLE`. With the empty list, it interpolates `t` itself. The
+  result is the multilinear extension over the `k`-cube of `b ↦ t̃(pre, b)`, where `t̃` is
+  evaluated by `CompPoly.CMlPolynomialEval.eval`, the evaluation that the oracles use
+  (`restrictTable_eq_MLE`).
   `poly_fix` follows from two general lemmas: fixing the first variable of `CMvPolynomial.MLE v`
   gives the extension of the folded table (`CPoly.CMvPolynomial.partialEvalFirst_MLE`), and `t̃`
   is affine in each coordinate (`CompPoly.CMlPolynomialEval.eval_ofFn_update`).
@@ -212,7 +213,8 @@ private theorem columnPoint_cons_succ {k : ℕ} (r : R) (pre : List R) (y : Fin 
 /-- **Fold a table at its first coordinates.** `foldTable pre v` sets the first coordinates of the
 table `v` on the `(k + pre.length)`-cube to the entries of `pre`, one
 `CompPoly.CMlPolynomialEval.evalMleLayer` per entry, and gives a table on the `k`-cube. Each layer
-halves the table, which makes `2 ^ (k + pre.length)` steps in all. -/
+halves the table, which makes `2 ^ (k + pre.length) - 2 ^ k` entry updates in all, and none
+for the empty list. -/
 def foldTable {k : ℕ} : (pre : List R) → CompPoly.CMlPolynomialEval R (k + pre.length) →
     CompPoly.CMlPolynomialEval R k
   | [], v => v
