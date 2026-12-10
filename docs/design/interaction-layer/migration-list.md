@@ -43,6 +43,12 @@ ledger. Its rows are labelled in its core tests.
 In the Sumcheck rows, `C/` means `ArkLib/ProofSystem/Sumcheck/` and `T/` means
 `ArkLibTest/ProofSystem/Sumcheck/`, as in [sumcheck.md](sumcheck.md).
 
+A later PR (2026-12-10) removed every Sumcheck target module named in these rows, and every
+Sumcheck target test, together with the rest of the interaction-layer Sum-check. The relative
+Sum-check in [`ArkLib/ProofSystem/Sumcheck/Relative/`](../../../ArkLib/ProofSystem/Sumcheck/Relative)
+replaces them. The rows still record where the old layer's content went at the time of this
+migration.
+
 ## Status values
 
 The ledgers use two vocabularies for the same four statuses. The older dispositions say
@@ -309,10 +315,11 @@ the appended protocol. A chain's run still unfolds one append at a time through
 Old `Sumcheck/Interaction/Closing.lean` lines 40 and 53 define `degreeModel` and
 `degreeGuarantee` through the generic `OracleModel.satisfies_guarantee` interface of old
 `Oracle/Resource.lean`. Their only client is `message_degree` (line 56), which states
-`p.val.degree ≤ deg` for a message `p`. `Sumcheck.message_degree` in
-[`Sumcheck/Indexed.lean`](../../../ArkLib/ProofSystem/Sumcheck/Indexed.lean) proves the same
-statement directly from the bound that the message type `R⦃≤ deg⦄[X]` carries, and the old
-sumcheck clients' degree facts use it. `port-oracle-bundles.md` (#1476) removes the
+`p.val.degree ≤ deg` for a message `p`. `Sumcheck.message_degree` in `Sumcheck/Indexed.lean`
+proved the same statement directly from the bound that the message type `R⦃≤ deg⦄[X]` carries,
+and the old sumcheck clients' degree facts used it. That module has since been removed with the
+rest of the interaction-layer Sum-check. In the relative Sum-check the message type
+`Sumcheck.Impl.Representation.Message R deg` carries the degree bound in the same way. `port-oracle-bundles.md` (#1476) removes the
 property-symbol languages of `Resource.lean` and keeps degree facts as carrier guarantees in its
 rows R23 and R24. The two declarations are therefore retired, and the core gets no counterpart of
 `OracleModel.satisfies_guarantee`. [sumcheck.md](sumcheck.md), [departures.md](departures.md) and

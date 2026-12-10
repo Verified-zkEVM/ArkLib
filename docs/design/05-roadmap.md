@@ -42,12 +42,13 @@ port a protocol.
 
 1. **Efficient Sumcheck and legacy correspondence.** Optimize the Boolean multilinear case using
    CompPoly evaluation tables, with proved message/update algorithms and separately stated costs.
-   The computable general prover alone makes no efficiency claim. Extend the single-round
-   legacy correspondence to relate the complete legacy-layer and interaction-layer security games;
-   do not treat the interaction-layer result as silently proving the legacy declarations. Relate
-   the relative formulation `(Sumcheck.Relative.oracleSummand R deg).chain`
+   The computable general prover alone makes no efficiency claim. Relate the relative Sumcheck
+   `(Sumcheck.Relative.oracleSummand R deg).chain`
    ([D13](interaction-rebuild/D13-choreo.md), [D14](interaction-rebuild/D14-sumcheck-summands.md))
-   to `indexedVerifier`.
+   to the legacy Sumcheck, so that the complete legacy-layer and interaction-layer security games
+   are related; do not treat the interaction-layer result as silently proving the legacy
+   declarations. The single-round legacy correspondence and `indexedVerifier`, which earlier
+   versions of this item named, were removed with the old interaction-layer Sumcheck.
 2. **An interaction-layer knowledge client.** Instantiate `KnowledgeStateFunction` for a protocol
    with a nontrivial witness, for example a committed or hidden polynomial. State the witness
    relation explicitly and prove `OracleVerifier.rbrKnowledgeSoundness` for the actual verifier,

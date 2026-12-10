@@ -565,8 +565,9 @@ witnesses: `CodeSummand` (section 4) or a compiled argument (section 3).
 
 ## Open points
 
-1. **Relation to `indexedVerifier`** (carried over from D13, tracked on the
-   [roadmap](../05-roadmap.md)). Relate `(oracleSummand R deg).chain` to `indexedVerifier`.
+1. **Relation to `indexedVerifier`** (carried over from D13; closed). A PR of 2026-12-10 removed
+   `indexedVerifier` with the rest of the old interaction-layer Sumcheck, so
+   `(oracleSummand R deg).chain` needs no relation to it.
 2. **The interface of `CodeSummand`** (section 4), to be fixed against Binary BaseFold or WHIR:
    the distance and radius of `Near` at each stage, the list bound, the form of the reflection
    theorem, and whether the language is existential or a promise.

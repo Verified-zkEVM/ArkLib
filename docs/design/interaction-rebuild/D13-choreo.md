@@ -223,11 +223,14 @@ count-down iterators and the error and challenge-count lemmas):
   `Choreo.bind` the oracle verifier satisfies `Agrees` with `OracleVerifier.append` for
   every `OutputCompatibility`. The raw output maps can differ on rejecting transcripts, and
   completeness transfers for the same honest prover paired with either verifier.
-- **Coexisting Sumcheck formulations:** `Sumcheck.Relative` lives alongside `indexedVerifier` as a
+- **Coexisting Sumcheck formulations:** `Sumcheck.Relative` lived alongside `indexedVerifier` as a
   parallel relative-round formulation without altering `indexedVerifier` or its existing proofs.
-- **Executable relative Sumcheck:** `Sumcheck.Relative` uses the CompPoly carriers of
-  `Sumcheck.Computable` (`CMvPolynomial` inputs and `Representation.Message`), so its tests run the
-  honest provers against the projected verifiers.
+  A PR of 2026-12-10 removed `indexedVerifier` and the rest of the old interaction-layer
+  Sumcheck, so the relative Sumcheck is now the only interaction-layer Sumcheck.
+- **Executable relative Sumcheck:** `Sumcheck.Relative` uses the CompPoly carriers that
+  `Sumcheck.Computable` used (`CMvPolynomial` inputs and `Representation.Message`), so its tests run
+  the honest provers against the projected verifiers. `Sumcheck.Computable` was removed in the same
+  PR; the carriers stay in `Sumcheck.Impl.Representation` and CompPoly.
 - **Placement of generic helpers:** the generic lemmas that the chain needs (`VerifierComp.sumFin`,
   `Choreo.oracleReduction_completeness_of_jointRun`, the count-down iterators, `combineDraw_le`, `StageChain.RbrSoundnessStages.error_le` and the
   challenge-count lemmas) live with their owners in `ArkLib/Interactive/`, added by PR #1727. The
@@ -235,7 +238,8 @@ count-down iterators and the error and challenge-count lemmas):
 
 ## Open points
 
-1. **Relation to `indexedVerifier` (tracked on the [roadmap](../05-roadmap.md)).** Relate
+1. **Relation to `indexedVerifier` (closed).** This point asked to relate
    `(oracleSummand R deg).chain`, which replaced `Sumcheck.Relative.chain`
-   ([D14](D14-sumcheck-summands.md)), to `indexedVerifier`, the passive verifier that carries the
-   prefix of challenges in its statement.
+   ([D14](D14-sumcheck-summands.md)), to `indexedVerifier`, the passive verifier that carried the
+   prefix of challenges in its statement. A PR of 2026-12-10 removed `indexedVerifier` instead, so
+   no such relation is needed.

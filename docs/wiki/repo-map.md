@@ -75,25 +75,25 @@ home_page/            site assets and assembled website root
   ([legacy embedding](../design/interaction-layer/legacy-embedding.md)), including the oracle
   tree of appended specifications (`Legacy/OracleAppend.lean`) and pure challenge slots
   (`Legacy/PureSlots.lean`). Its acceptance tests live in `ArkLibTest/Interactive/`.
-- `ProofSystem/Sumcheck/` contains native Sumcheck statements and arithmetic (`Types`,
-  `IndexedDomain`), its fixed protocol (`Tree`), and its indexed verifier and round-by-round proof
-  (`Indexed`). `Soundness` derives full-run bounds over arbitrary maps and lists, including
-  repeated points, through the core soundness implication. `DomainEquivalence` and
-  `LegacyEquivalence` check legacy agreement separately; `LegacySoundness` retains the old
-  transferred bound for comparison. The compatibility honest prover, completeness and knowledge
-  transfers remain available. [The Sumcheck design page](../design/interaction-layer/sumcheck.md)
-  gives ownership and migration dispositions for `indexedVerifier` and the Sumcheck modules above.
-  Separately, `Relative/` states Sumcheck as one relative `Choreo` round per variable at
-  CompPoly carriers, over any summand. `Summand.lean` presents the summand by a public statement
-  and oracles (`Summand`, with plain Sumcheck as `oracleSummand`), `Round.lean` defines the round
-  (`Summand.round`, which sends its polynomial in the clear and whose output oracles
-  `S.fixOracle r` fix the first variable), and
+- `ProofSystem/Sumcheck/` contains the interaction-layer Sumcheck in `Relative/`, which states
+  Sumcheck as one relative `Choreo` round per variable at CompPoly carriers, over any summand.
+  `Summand.lean` presents the summand by a public statement and oracles (`Summand`, with plain
+  Sumcheck as `oracleSummand`), `Round.lean` defines the round (`Summand.round`, which sends its
+  polynomial in the clear and whose output oracles `S.fixOracle r` fix the first variable), and
   `Chain.lean` builds the `k`-round chain from statement-free segments (`Summand.chain`). They
   prove perfect completeness and, over a finite integral domain with uniform challenges,
   round-by-round soundness and soundness `k * deg / |R|` for every summand; see
   [D13](../design/interaction-rebuild/D13-choreo.md) and
-  [D14](../design/interaction-rebuild/D14-sumcheck-summands.md). Tests live in
-  `ArkLibTest/ProofSystem/Sumcheck/`, including `Relative.lean`.
+  [D14](../design/interaction-rebuild/D14-sumcheck-summands.md). The rest of the folder serves the
+  legacy layer and the computable carriers: `Spec/` is the legacy Sumcheck specification,
+  `Structured*` the witness-mode Sumcheck that Binary Basefold and ring switching use, `Domain`
+  the evaluation domains, and `Impl/` the CompPoly round messages (`Representation`) and honest
+  round polynomials (`IndexedProjection`, `Projection`, `OracleProver`). A PR of 2026-12-10 removed the earlier
+  interaction-layer Sumcheck core (`indexedVerifier` and its modules);
+  [the Sumcheck design page](../design/interaction-layer/sumcheck.md) records what it contained.
+  Tests live in `ArkLibTest/ProofSystem/Sumcheck/`: `Relative.lean`, `Runtime.lean` (the claims
+  that `scripts/SumcheckRuntime.lean` runs), `PolynomialOwners.lean` and
+  `CompositionCertificates.lean`.
 - `ArkLib/OracleReduction/` remains the conceptual center of the legacy reduction and security
   layer while protocol clients migrate. Core transcript operations live in `ProtocolSpec/Basic.lean`.
   Message and challenge prefix lemmas live in `ProtocolSpec/PrefixLemmas.lean`. Round and

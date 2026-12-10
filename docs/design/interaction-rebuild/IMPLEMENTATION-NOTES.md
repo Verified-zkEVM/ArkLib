@@ -846,6 +846,14 @@ Inherited universe constraints remain in [entry 18](#18-run-outputs-are-tied-to-
 
 ## Sumcheck migration
 
+Entries 22–24 describe the interaction-layer Sumcheck core as it was when it was written. A PR of
+2026-12-10 removed that core (among others `Indexed`, `Interval*`, `Fold`, `Execution`,
+`Computable*`, `Legacy*` and `Soundness` under `ArkLib/ProofSystem/Sumcheck/`). The relative
+Sumcheck in `ArkLib/ProofSystem/Sumcheck/Relative/` replaces it, and
+`scripts/SumcheckRuntime.lean` now runs the relative chain. The module names in these entries
+refer to the removed code; [sumcheck.md](../interaction-layer/sumcheck.md#current-status) lists
+what stays.
+
 ### 22. Sumcheck domain multiplicity and routing laws
 
 

@@ -266,18 +266,20 @@ the check (so $s \neq p$), and $p(r) = s(r)$.
 \subsection{Sum-Check in the Interaction Layer}\label{sec:sumcheck_interaction}
 
 ArkLib also formalizes sum-check in its interaction layer (\texttt{ArkLib/Interactive}), which is
-meant to replace the legacy layer used above, as a protocol tree whose
-prover strategies may keep arbitrary memory and perform effects after each challenge. The
-execution outputs an evaluation claim about the original oracle.
+meant to replace the legacy layer used above, as the relative sum-check
+(\texttt{ArkLib/ProofSystem/Sumcheck/Relative}). Its $k$-round protocol runs one round per
+variable over a summand that the verifier sees through public statements and oracles, and it
+outputs a claim with no variables left about virtual oracles over the input oracles.
 
 \begin{theorem}[Interaction-layer sum-check security]
     \label{thm:sumcheck_interaction}
-    \lean{Sumcheck.intervalVerifier_perfectCompleteness,
-      Sumcheck.intervalVerifier_soundness}
+    \lean{Sumcheck.Relative.Summand.chain_completeness,
+      Sumcheck.Relative.Summand.chain_soundness}
     \leanok
-    Over any commutative semiring and for any challenge distribution, from a true claim about a
-    polynomial of individual degree at most $d$, the honest execution returns a true
-    evaluation claim with probability $1$. Over a finite field $\mathbb{F}$, from a false claim with
-    $k$ rounds remaining and uniform challenges, every prover strategy makes the output claim true
-    with probability at most $k \cdot d / |\mathbb{F}|$.
+    Over any nontrivial commutative semiring with decidable equality, for every summand and every
+    challenge implementation that keeps no state, the honest provers take a true claim to a true
+    final claim with probability $1$. Over a finite integral domain $R$, from a false claim with $k$
+    variables left about a summand of individual degree at most $d$, and with uniform challenges,
+    every prover makes the verifier output a true final claim with probability at most
+    $k \cdot d / |R|$.
 \end{theorem}
