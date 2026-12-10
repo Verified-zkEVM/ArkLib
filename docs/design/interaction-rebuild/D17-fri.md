@@ -98,8 +98,9 @@ roots, evaluated at `β`. The points of a query fiber are such roots when `hs` h
 
 ### 3.2 The query program
 
-`checkQueries ω s hs f α q zs` is a `VerifierComp` program. For each query position `z` in `zs`
-and each level `i ≤ k`, `checkFold` does the following:
+`checkQueries ω s hs f α q zs` is a `VerifierComp` program written as two `for` loops in `do`
+notation. For each query position `z` in `zs` and each level `i ≤ k`, the loop body does the
+following:
 
 1. It reads word `i` at the `2 ^ s i` distinct points `fiberPoint ω s hs z i t` of the domain of
    word `i`, `ω.subdomain (foldingPrefix s i)`. These are the points whose `2 ^ s i`-th power is
