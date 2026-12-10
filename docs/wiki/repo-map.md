@@ -41,7 +41,8 @@ home_page/            site assets and assembled website root
   `Protocol.lean`, `Transcript.lean`, `Prover.lean`, `Verifier.lean`, `Reduction.lean` and the
   challenge sampler `Sampler.lean`. The oracle versions are in `Oracle/`: `Protocol.lean`,
   `Message.lean` (the oracle messages of a run), `Prover.lean`, `Verifier.lean` (oracle
-  verifiers with routed input and message oracles) and `Reduction.lean`. Beside each core
+  verifiers with routed input and message oracles and no ambient oracle, deciding as pure values
+  via `OracleVerifier.verifyWith`) and `Reduction.lean`. Beside each core
   definition, a `Readable.*` definition states it from scratch, with a proof that the two agree.
   The readable transcripts (`Readable.Transcript`, `Readable.OracleTranscript` and
   `Readable.ViewTranscript`) store each move as a value of its own type, and the readable provers
@@ -53,14 +54,24 @@ home_page/            site assets and assembled website root
   `Soundness.lean` states soundness of a verifier. `Extractor.lean` defines the extraction
   interfaces, and `KnowledgeSoundness.lean` states knowledge soundness of a verifier with an
   extractor. `RoundByRound/` holds the prefix draws (`Prefix.lean`), round-by-round soundness and
-  knowledge soundness, backward extraction and local bounds (`Extraction.lean`), and measured
+  knowledge soundness, step-by-step inductive round-by-round soundness trees (`Tree.lean`,
+  `RBRSoundnessTree`), their knowledge counterparts (`KnowledgeTree.lean`, `RBRKnowledgeTree` and
+  `RBRKnowledgeCert`), backward extraction and local bounds (`Extraction.lean`), and measured
   extraction.
   `StateRestoration/` holds the state-restoration game, its knowledge soundness and its per-round
   budgets. `Implications/RoundByRound.lean` proves that round-by-round soundness implies
-  soundness, and `Composition/` holds the composition theorems for soundness and round-by-round
-  knowledge soundness. `Security/Agreement.lean` transfers runs, logged runs and every security
-  notion between two oracle verifiers whose decisions and output maps agree, and along an
-  equality of protocol trees. `Legacy/` embeds legacy protocol specifications
+  soundness, and `Composition/` holds the composition theorems for soundness, round-by-round
+  soundness (`RoundByRoundSoundness.lean`), and round-by-round knowledge soundness.
+  `Security/Agreement.lean` transfers runs and every security notion between two oracle verifiers
+  whose decisions agree (`Agrees`), and along an equality of protocol trees. Logged runs need more
+  than `Agrees`: `runWithLog_eq_of_verify_eq` assumes equal decision programs and equal output
+  data. `Choreo/` holds oracle scopes, slots, handles, verifier computations, and
+  `Choreo.Mode` (`Context.lean`), the prover-free public part of a choreography with its
+  `verifier`, `oracleVerifier`, and `oracleAccepts` (`Public.lean`), step-by-step choreographies
+  and their verifier projections through `toPublic` (`Basic.lean`), prover and reduction projections with joint execution
+  (`Projection.lean`), and oracle-bundle erasure (`Erase.lean`). `Choreo/Composition.lean` adds
+  sequential composition (`bindPath`, `bind`) and `toOracleMode`. `Legacy/` embeds legacy protocol
+  specifications
   ([legacy embedding](../design/interaction-layer/legacy-embedding.md)), including the oracle
   tree of appended specifications (`Legacy/OracleAppend.lean`) and pure challenge slots
   (`Legacy/PureSlots.lean`). Its acceptance tests live in `ArkLibTest/Interactive/`.
@@ -75,8 +86,18 @@ home_page/            site assets and assembled website root
   `LegacyEquivalence` check legacy agreement separately; `LegacySoundness` retains the old
   transferred bound for comparison. The compatibility honest prover, completeness and knowledge
   transfers remain available. [The Sumcheck design page](../design/interaction-layer/sumcheck.md)
-  gives exact ownership and migration dispositions. Tests live in
-  `ArkLibTest/ProofSystem/Sumcheck/`.
+  gives ownership and migration dispositions for `indexedVerifier` and the Sumcheck modules above.
+  Separately, `Relative/` states Sumcheck as one relative `Choreo` round per variable at
+  CompPoly carriers, over any summand. `Summand.lean` presents the summand by a public statement
+  and oracles (`Summand`, with plain Sumcheck as `oracleSummand`), `Round.lean` defines the round
+  (`Summand.round`, which sends its polynomial in the clear and whose output oracles
+  `S.fixOracle r` fix the first variable), and
+  `Chain.lean` builds the `k`-round chain from statement-free segments (`Summand.chain`). They
+  prove perfect completeness and, over a finite integral domain with uniform challenges,
+  round-by-round soundness and soundness `k * deg / |R|` for every summand; see
+  [D13](../design/interaction-rebuild/D13-choreo.md) and
+  [D14](../design/interaction-rebuild/D14-sumcheck-summands.md). Tests live in
+  `ArkLibTest/ProofSystem/Sumcheck/`, including `Relative.lean`.
 - `ArkLib/OracleReduction/` remains the conceptual center of the legacy reduction and security
   layer while protocol clients migrate. Core transcript operations live in `ProtocolSpec/Basic.lean`.
   Message and challenge prefix lemmas live in `ProtocolSpec/PrefixLemmas.lean`. Round and
@@ -97,8 +118,9 @@ home_page/            site assets and assembled website root
   completeness and shared lazy random-oracle completeness, with execution lemmas in
   `Completeness/Shared.lean`.
 - `ArkLib/Security/` contains only shared security machinery: `Game.lean` initializes
-  and executes a shared oracle, and `PrivateCoins.lean` separates private samples from
-  public-query budgets and logs. With `open scoped QueryImpl`, `left + right` also combines
+  and executes a shared oracle, `PrivateCoins.lean` separates private samples from
+  public-query budgets and logs, and `PermutationProgramming/` holds the generic permutation
+  oracle lemmas described with DSFS below. With `open scoped QueryImpl`, `left + right` also combines
   handlers in different monads when one lifts into the other. Same-monad sums keep their existing
   meaning; otherwise the left monad is preferred, then the right. Use `addLift` with an explicit
   target when both handlers need lifting into a third monad. The lemmas `QueryImpl.add_lift_right`
@@ -110,8 +132,8 @@ home_page/            site assets and assembled website root
   `ArkLibTest/OracleReduction/NARG/Adapter.lean` tests the adapters.
   Shared private-coin tests live in `ArkLibTest/Security/PrivateCoins.lean`, and interactive-proof
   clients, including SR sampling tests, live in `ArkLibTest/OracleReduction/InteractiveProof/`.
-- `ArkLib/Relation/Basic.lean` is the neutral owner of claims, witness relations with an
-  admissibility boundary, and oracle data families; it depends on no protocol tree.
+- `ArkLib/Relation/Basic.lean` is the neutral owner of claims, witness relations,
+  and oracle data families. It depends on no protocol tree.
   `Relation/OracleInterface.lean` defines the `OracleInterface` class and its instances for
   polynomials and vectors, and `Relation/Prelude.lean` holds generic preliminaries
   (`VCVCompatible`, `Sampleable`, `Set.language`). Both layers import these files. The legacy
@@ -283,10 +305,9 @@ home_page/            site assets and assembled website root
   existing security machinery. Exact computation equalities connect the application compilers
   to those compatibility views without changing oracle effects. See
   [fiat-shamir.md](fiat-shamir.md) for entry points and hypotheses.
-- `FiatShamir/Codec.lean` owns the protocol-message codec.
-  `ArkLib/Security/DuplexSponge/Sponge.lean` owns the ideal-oracle sponge.
-  `DuplexSponge/Construction.lean` owns the optimized round runner and the length-parameterized
-  prover and verifier compilers.
+- `FiatShamir/Codec.lean` owns the protocol-message codec. `DuplexSponge/Sponge.lean` owns the
+  ideal-oracle sponge. `DuplexSponge/Construction.lean` owns the full-walk round runner and the
+  length-parameterized prover and verifier compilers.
   `duplexSpongeFiatShamir δ sampleSalt` samples one private ambient salt, absorbs it once, and
   uses the same salt for every round. The canonical FS transformation is `fiatShamirSalted δ sampleSalt`
   in `FiatShamir/Canonical/Construction.lean`. Salt is NARG metadata. Application statements,
@@ -294,15 +315,15 @@ home_page/            site assets and assembled website root
   supplies the generic salt adapter; state restoration carries the salt separately from the IP statement.
   The sampler cannot inspect application inputs, witness-bearing prover states, or the FS oracle.
   The uniform-salt compilers take `InteractiveProtocol oSpec` and produce
-  `NonInteractiveArgument.Randomized (oSpec + fsSpec)`, where `fsSpec` is the canonical challenge
-  or duplex-sponge oracle. The completeness predicates supply uniform private coins internally.
-  DSFS perfect completeness requires that omitted trailing challenge handlers preserve the
-  ambient state. A zero-length
-  salt has no encoded symbols and no wire-format marker.
+  `NonInteractiveArgument.Randomized (oSpec + fsSpec)`, where `fsSpec` is the canonical verifier
+  message or duplex-sponge oracle. The completeness predicates supply uniform private coins internally.
+  Default DSFS completeness runs all verifier message handlers and needs no terminal-state
+  preservation hypothesis. A zero-length salt has no encoded symbols and no wire-format marker.
   Use `pure #v[]` for a query-free zero-length sampler; arbitrary zero-length sampler computations
   can still make ambient queries, even though their return value is unique.
-  The shared runner absorbs messages only when later verifier messages are needed for another
-  prover message. It stops at `ProtocolSpec.proverMessageEnd` and returns the prover messages.
+  The default runner absorbs messages whenever a later verifier message exists and runs through
+  `Fin.last n`. `DuplexSponge/Optimized.lean` exposes the variant that stops at
+  `ProtocolSpec.proverMessageEnd`, with conditional completeness results.
   The reduction prover's terminal output is `(true, ())`.
   `Canonical/Security/Soundness.lean` exposes soundness and knowledge-soundness statements;
   their proofs live in `Canonical/Security/Proofs/Soundness.lean`.
@@ -312,9 +333,11 @@ home_page/            site assets and assembled website root
   typed inverse slot. Keep explicit lifts when stating routing equations or crossing ambiguous
   oracle interfaces.
   `DuplexSponge/Completeness/ReferenceExecution.lean` contains the full reference runner and
-  `Prover.withTranscript`. `DuplexSponge/Completeness/MessageLaw.lean` compares the reference and
-  compiled proof distributions. `DuplexSponge/Completeness/Execution.lean` compares the optimized
-  and reference executions including the state passed to the verifier. `Perfect.lean`
+  `Prover.withTranscript`. `DuplexSponge/Completeness/Execution.lean` tracks the reference
+  execution's ambient state. `Completeness/FullWalk.lean` identifies the default prover with
+  that execution. `Optimized/Completeness.lean` shows that the optimized prover has the full
+  walk's law when the omitted handlers preserve the ambient state, and transfers the full-walk
+  results to it. `Perfect.lean`
   gives transcript reconstruction and fixed-oracle support inclusion. The public
   statements live in `DuplexSponge/Completeness.lean`.
   The quantitative proof uses `Security/PermutationProgramming/Comparison.lean` and
@@ -329,8 +352,8 @@ home_page/            site assets and assembled website root
   `DuplexSponge/Permutation/CapacityBounds.lean`. The rate-block budget and capacity loss live in
   `DuplexSponge/Completeness/ErrorBound.lean`. Generic permutation oracle specifications,
   conditioning, subdistribution, uniform restriction, programming, and comparison lemmas live
-  in `ArkLib/Security/PermutationProgramming/`; `ArkLib/Security/DuplexSponge/Sponge.lean`
-  re-exports the oracle specifications from `Oracle.lean` there. `Data/Equiv/VectorAppend.lean` splits a
+  in `ArkLib/Security/PermutationProgramming/`; `DuplexSponge/Sponge.lean` re-exports the
+  oracle specifications from `Oracle.lean` there. `Data/Equiv/VectorAppend.lean` splits a
   vector into two fixed-length pieces.
 - General DSFS probability and sampling infrastructure comes from VCV-io: `discreteTVDist` with
   mixture and triangle bounds in `VCVio/EvalDist/DiscreteTVDist` and
@@ -1038,7 +1061,8 @@ home_page/            site assets and assembled website root
   prefix reduction with Binary Basefold opening. `FRIBinius/Unrolled/` is DP24 Construction 5.1:
   the tensor batching head (`TensorPrefix.headVerifier`) followed by `ProductClaim.openingVerifier`
   at the ring-switching multiplier, so a single sum-check serves both ring switching and folding.
-  `Spec` bounds its challenge errors by DP24 equation (43). See the
+  `Unrolled.fullError_sum_le_concrete` bounds the challenge-error sum by `Unrolled.concreteError`,
+  retaining the folding coefficient `ϑ / (2^ϑ - 1)`. See the
   [consumer guide](ring-switching-consumers.md).
 
 - The ABF26 Section 6 toy IOP lives under `ProofSystem/ToyProblem/`. `Spec/` contains the
@@ -1219,5 +1243,15 @@ home_page/            site assets and assembled website root
 the generated `ArkLib.lean` umbrella and production modules must not import them.
 `ArkLibTest/Interactive/` holds the rebuilt core's tests: `Plain.lean` (shapes, recorded
 challenges and the public-coin sampler), `Oracle.lean` (query-only decisions and output
-oracles), `Composition.lean` (routed composed oracle queries) and `Security.lean`
-(classical-model and round-by-round security).
+oracles), `Composition.lean` (routed composed oracle queries), `Security.lean`
+(classical-model and round-by-round security), `Security/RoundByRoundComposition.lean`
+(sequential and iterated RBR soundness and knowledge composition), `Security/RoundByRoundTree.lean`
+(step-by-step inductive round-by-round soundness proofs via `RBRSoundnessTree`),
+`Security/RoundByRoundKnowledgeTree.lean` (round-by-round knowledge soundness of a plain fold and
+an oracle FRI-style fold via `RBRKnowledgeCert`, with extraction run over `ZMod 5`),
+`Choreo/Basic.lean` (choreographic projection, joint execution, erasure, transport, and
+completeness tests), and `Choreo/Composition.lean` (plain and oracle `Choreo.bind`,
+`Agrees`, and `toOracleMode` tests). `ArkLibTest/ProofSystem/Sumcheck/Relative.lean` runs
+the honest provers of one relative Sumcheck round and of a two-round chain over `ZMod 7`, checks
+that the verifiers reject a wrong claim, and checks that `recordChallenges` lists the challenges
+in the final statement.

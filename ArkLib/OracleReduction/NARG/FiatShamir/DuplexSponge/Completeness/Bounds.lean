@@ -22,22 +22,26 @@ ambient state and hash function, their joint laws satisfy
 The same verifier continues from each pair, so the difference between the two acceptance
 probabilities is bounded by the same right-hand side.
 
+The proof uses noncomputable local samplers obtained from finite-type instances for sponge units,
+permutations and encoded verifier message tuples. These describe comparison distributions; the
+executable DSFS compiler uses its supplied salt sampler and oracle handlers.
+
 ## Main results
 
 * `DuplexSpongeFS.CompletenessError.finalState_distance_le` bounds the honest final-state distance
   at a fixed hash function by the capacity loss and the sum of decoder biases for nondegenerate
   rounds.
-* `DuplexSpongeFS.CompletenessError.statefulCompleteness` adds the capacity loss and the sum of
-  decoder biases to the interactive completeness error for nondegenerate rounds when omitted
-  challenge handlers preserve the ambient state.
+* `DuplexSpongeFS.CompletenessError.completeness_of_recordedAcceptance` adds the capacity loss
+  and decoder biases to the interactive completeness error for any argument whose acceptance
+  law agrees with the recorded reference execution.
 -/
 
 @[expose] public section
 
 open OracleComp OracleSpec ProtocolSpec
 open scoped NNReal ENNReal
-open DuplexSpongeFS.ProofExecution (referenceRunDSFSSalted)
-open DuplexSpongeFS.ProofExecution (referenceRoundDSFS)
+open DuplexSpongeFS.ProofExecution (referenceRunDSFSSalted referenceRunDSFSSalted_zero
+  referenceRunDSFSSalted_succ)
 
 /-! ## Ambient state in the prover execution -/
 
@@ -122,12 +126,13 @@ private theorem threadAmbient_referenceRunDSFSSalted
       (referenceRunDSFSSalted (P.threadAmbient impl) salt i stmt (prv, s)) := by
   induction i using Fin.induction with
   | zero =>
-    simp only [referenceRunDSFSSalted, Fin.induction_zero, simulateQ_bind,
+    simp only [referenceRunDSFSSalted_zero, simulateQ_bind,
       ScheduledExecution.interp_start,
       ScheduledExecution.interp_forward, simulateQ_pure, pure_bind, StateT.run_pure, map_pure]
   | succ j ih =>
-    simp only [referenceRunDSFSSalted, Fin.induction_succ] at ih ⊢
-    simp only [referenceRoundDSFS, simulateQ_bind, StateT.run_bind, map_bind]
+    simp only [referenceRunDSFSSalted_succ] at ih ⊢
+    simp only [Prover.processRoundDSFS, Prover.processRoundDSFSWith, simulateQ_bind,
+      StateT.run_bind, map_bind]
     rw [← ih, bind_map_left]
     apply bind_congr
     rintro ⟨⟨messages, sponge, prv'⟩, s'⟩
@@ -151,12 +156,15 @@ open OracleComp.PermutationProgramming.Endpoints
 variable {n : ℕ} {pSpec : ProtocolSpec n} {StmtIn WitIn StmtOut WitOut U : Type}
   [SpongeUnit U] [SpongeSize U] [Codec pSpec U] [VCVCompatible U]
 
+/-- Sample the sponge alphabet uniformly through its `Fintype` instance. -/
 noncomputable local instance comparisonUnitSampler :
     SampleableType U := SampleableType.ofFintype _
+/-- Sample sponge permutations uniformly through their `Fintype` instance. -/
 noncomputable local instance comparisonPermutationSampler :
     SampleableType (Equiv.Perm (CanonicalSpongeState U)) :=
   SampleableType.ofFintype _
 
+omit [SpongeUnit U] in
 private theorem simulateQ_reindex_iid {A : Type}
     (hashTable : QueryImpl (StmtIn →ₒ Vector U (SpongeSize.C U)) Id)
     (p : Equiv.Perm (CanonicalSpongeState U))
@@ -178,11 +186,12 @@ private theorem simulateQ_reindex_iid {A : Type}
 
 variable [∀ i, VCVCompatible (pSpec.Challenge i)]
   [∀ i, SampleableType (pSpec.Challenge i)]
+/-- Sample a complete plan of encoded verifier messages uniformly. -/
 noncomputable local instance comparisonEncodedSampler :
     SampleableType (EncodedVerifierMessages (pSpec := pSpec) (U := U)) :=
   sampleableEncodedVerifierMessages
 
-omit [∀ i, SampleableType (pSpec.Challenge i)] in
+omit [∀ i, VCVCompatible (pSpec.Challenge i)] [∀ i, SampleableType (pSpec.Challenge i)] in
 private theorem realSource_finalState (δ : ℕ) [SampleableType (Vector U δ)]
     (P : Prover unifSpec StmtIn WitIn StmtOut WitOut pSpec) (stmt : StmtIn) (wit : WitIn)
     (hashTable : QueryImpl (StmtIn →ₒ Vector U (SpongeSize.C U)) Id) :
@@ -337,20 +346,31 @@ private theorem stateful_finalState_distance_le (δ : ℕ) [SampleableType (Vect
 
 variable [VCVCompatible StmtIn]
 
-/-- The uniform-salt compiler adds the capacity loss and decoder biases to the IP error. -/
-theorem statefulCompleteness (δ : ℕ) [SampleableType (Vector U δ)]
+/-- An argument whose acceptance law equals the recorded reference acceptance at every statement
+has the capacity loss and decoder biases added to the IP error. -/
+theorem completeness_of_recordedAcceptance (δ : ℕ) [SampleableType (Vector U δ)]
     (bias : Codec.DecoderBias (inferInstance : Codec pSpec U))
     (IP : InteractiveProtocol oSpec StmtIn WitIn pSpec)
     (init : ProbComp σ) (impl : QueryImpl oSpec (StateT σ ProbComp))
     (relation : Set (StmtIn × WitIn)) (ε : ℝ≥0) (hnd : NondegenerateRounds pSpec)
-    (hTerminal : IP.PreservesTerminalState impl)
-    (h : IP.completeness init impl relation ε) :
-    (IP.duplexSpongeFiatShamirUniform (U := U) δ).completeness
-      (DuplexSpongeOracleFamily.sampleWithState init)
-      (DuplexSpongeOracleFamily.withStatefulOracle impl) relation
+    (h : IP.completeness init impl relation ε) {Proof : Type}
+    (A : NonInteractiveArgument ((unifSpec + oSpec) + duplexSpongeOracle StmtIn U)
+      StmtIn WitIn Proof)
+    (hlaw : ∀ stmt wit,
+      (do
+        let initial ← DuplexSpongeOracleFamily.sampleWithState init
+        (simulateQ (DuplexSpongeOracleFamily.withStatefulOracle impl.withUniformCoins)
+          (A.run stmt wit)).run' initial) =ᵈ
+      (do
+        let s ← init
+        let realization ← DuplexSpongeOracleFamily.sample StmtIn U
+        let salt ← ($ᵗ (Vector U δ) : ProbComp (Vector U δ))
+        recordedAcceptance IP impl.withUniformCoins
+          (DuplexSpongeOracleFamily.realizationAnswer realization) salt stmt wit s)) :
+    A.completeness (DuplexSpongeOracleFamily.sampleWithState init)
+      (DuplexSpongeOracleFamily.withStatefulOracle impl.withUniformCoins) relation
       (ε + (spongeLoss (pSpec := pSpec) (U := U) δ +
         ∑ i, bias.bound i)) := by
-  apply (uniform_completeness_iff (U := U) δ IP _ impl relation _).mpr
   intro stmt wit hrel
   let ambient : QueryImpl _ (StateT σ ProbComp) := impl.withUniformCoins
   let loss : ℝ≥0 := spongeLoss (pSpec := pSpec) (U := U) δ +
@@ -371,7 +391,7 @@ theorem statefulCompleteness (δ : ℕ) [SampleableType (Vector U δ)]
     simp only [interactive_acceptance_eq_tracked_with_state] at hp
     simpa only [ip, interactiveTranscriptState, bind_map_left, accept, ambient, bind_assoc,
       ← map_bind] using hp
-  have hlaw := uniform_payload_acceptance_eq_recorded (U := U) δ IP init impl hTerminal stmt wit
+  have hlaw := hlaw stmt wit
   have hreal := hlaw.prEvent_eq (· = true)
   simp only [← map_bind] at hreal ⊢
   rw [hreal]

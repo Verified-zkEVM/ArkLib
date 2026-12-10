@@ -16,7 +16,7 @@ public import VCVio.OracleComp.EvalDist.Measure
 namespace Sumcheck
 open scoped ENNReal NNReal
 open Polynomial MvPolynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens
-  Interactive.Oracle OracleComp OracleSpec
+  OracleComp OracleSpec
 variable {R : Type} [CommSemiring R] [DecidableEq R] {deg n d : ℕ} (D : Fin d → R)
 
 /-- A one-round interval accepts exactly when its indexed message sum is consistent. -/
@@ -44,23 +44,23 @@ theorem interval_successor_iff (i : Fin n) (stmt : RoundStatement R n i.castSucc
   exact iff_of_eq (congrArg (· = q.val.eval r) (roundSum_succ D i stmt.challenges p r))
 
 /-- Close the actual one-round interval run with an explicit challenge implementation. -/
-noncomputable def intervalRoundExecute {ι : Type} (ambient : OracleSpec ι)
-    {m : Type → Type} [Monad m] (impl : QueryImpl ambient m) (challenge : m R)
+noncomputable def intervalRoundExecute {ι : Type} (spec : OracleSpec ι)
+    {m : Type → Type} [Monad m] (impl : QueryImpl spec m) (challenge : m R)
     (i : Fin n) (stmt : RoundStatement R n i.castSucc)
     (data : ∀ j, PolynomialData R n deg j) (q : R⦃≤ deg⦄[X]) :
     m (Option (RoundStatement R n ⟨1 + i.val, by omega⟩ ×
       (∀ j, PolynomialData R n deg j))) :=
   (fun obs => obs.2.2) <$> simulateQ (QueryImpl.addLift impl
     (indexedRoundDraw (deg := deg) challenge))
-    ((intervalVerifier R deg n D ambient i.val 1 (by omega)).run stmt data
-      (committedProver ambient q (fun _ => PUnit.unit)))
+    ((intervalVerifier R deg n D i.val 1 (by omega)).run stmt data
+      (committedProver spec q (fun _ => PUnit.unit)))
 
 /-- The closed run retains the original data in both acceptance and rejection cases. -/
-theorem intervalRoundExecute_eq {ι : Type} (ambient : OracleSpec ι)
-    {m : Type → Type} [Monad m] [LawfulMonad m] (impl : QueryImpl ambient m) (challenge : m R)
+theorem intervalRoundExecute_eq {ι : Type} (spec : OracleSpec ι)
+    {m : Type → Type} [Monad m] [LawfulMonad m] (impl : QueryImpl spec m) (challenge : m R)
     (i : Fin n) (stmt : RoundStatement R n i.castSucc)
     (data : ∀ j, PolynomialData R n deg j) (q : R⦃≤ deg⦄[X]) :
-    intervalRoundExecute D ambient impl challenge i stmt data q =
+    intervalRoundExecute D spec impl challenge i stmt data q =
       (fun r => (intervalVerdict D 1 (intervalInitial i.val 1 (by omega) stmt)
         (roundTranscript q r)).map (fun t => (t, data))) <$> challenge := by
   unfold intervalRoundExecute

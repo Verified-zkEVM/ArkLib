@@ -222,11 +222,11 @@ private theorem sampler_receiver [LawfulFunctor m] {a : P.A}
 /-- At a sender node the prover sends a move, then the rest of the protocol runs. -/
 theorem run_sampler_sender [LawfulMonad m] {β : Type} {a : P.A}
     {next : P.B a → FreeM P Unit}
-    (h : owner roles a = .sender) {ProverOut : Transcript roles (.liftBind a next) → Type}
+    (h : owner roles a = .sender) {ProverOut : Generic.Transcript roles (.liftBind a next) → Type}
     (p : Focal roles m (.liftBind a next) ProverOut)
     (d : (c : ChallengeNode roles (.liftBind a next)) → m (challengeSpec roles (.liftBind a next)
       c))
-    (g : ((tr : Transcript roles (.liftBind a next)) × ProverOut tr × Unit) → m β) :
+    (g : ((tr : Generic.Transcript roles (.liftBind a next)) × ProverOut tr × Unit) → m β) :
     (Interaction.TwoParty.Lens.run (.liftBind a next) p (sampler roles _ d) >>= g) =
       (cast (congrArg (fun r => m (Choice .focal r (Move roles a)
           (fun x => Focal roles m (next (roles.toFunB a x)) (fun tr => ProverOut ⟨x, tr⟩)))) h)
@@ -246,11 +246,11 @@ theorem run_sampler_sender [LawfulMonad m] {β : Type} {a : P.A}
 the protocol runs. -/
 theorem run_sampler_receiver [LawfulMonad m] {β : Type} {a : P.A}
     {next : P.B a → FreeM P Unit}
-    (h : owner roles a = .receiver) {ProverOut : Transcript roles (.liftBind a next) → Type}
+    (h : owner roles a = .receiver) {ProverOut : Generic.Transcript roles (.liftBind a next) → Type}
     (p : Focal roles m (.liftBind a next) ProverOut)
     (d : (c : ChallengeNode roles (.liftBind a next)) → m (challengeSpec roles (.liftBind a next)
       c))
-    (g : ((tr : Transcript roles (.liftBind a next)) × ProverOut tr × Unit) → m β) :
+    (g : ((tr : Generic.Transcript roles (.liftBind a next)) × ProverOut tr × Unit) → m β) :
     (Interaction.TwoParty.Lens.run (.liftBind a next) p (sampler roles _ d) >>= g) =
       (cast (congrArg (fun r => m (Choice .focal r (Move roles a)
           (fun x => Focal roles m (next (roles.toFunB a x)) (fun tr => ProverOut ⟨x, tr⟩)))) h)

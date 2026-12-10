@@ -19,7 +19,7 @@ domain indices. Its oracle-map law identifies those answers with the honest roun
 
 namespace Sumcheck
 open Polynomial MvPolynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens
-  Interactive.Oracle OracleComp OracleSpec
+  OracleComp OracleSpec
 
 variable {R : Type} [CommSemiring R] {deg n d : ℕ} (D : Fin d → R)
 
@@ -93,8 +93,8 @@ theorem projectedQuery_isChargeBound (i : Fin n) (c : Fin i.castSucc → R) (r :
 implementation. Its query implementation `impl` is `projectedQuery`, which reads the original
 polynomial once per suffix assignment, `d ^ (n - 1 - i)` times in all
 (`projectedQuery_isChargeBound`). This count covers oracle reads only. Pricing the map through
-`OracleMap.withAmbient_worstCaseCost` (#1476) is follow-up work, and enumeration and arithmetic
-costs are out of scope here. -/
+the worst-case cost lemmas of #1476 is follow-up work, and enumeration and arithmetic costs are
+out of scope here. -/
 noncomputable def projectedMap (i : Fin n) (c : Fin i.castSucc → R) :
     OracleMap (polynomialFamily R n deg) (roundFamily R deg) where
   f data _ := projectedRoundPolynomial D i c (data ())
@@ -144,40 +144,40 @@ variable [DecidableEq R]
 
 /-- Execute a standalone round against the projected input oracle, with any sent message and
 any explicit challenge computation. -/
-noncomputable def projectedExecute {ι : Type} (ambient : OracleSpec ι)
-    {m : Type → Type} [Monad m] (impl : QueryImpl ambient m) (challenge : m R)
+noncomputable def projectedExecute {ι : Type} (spec : OracleSpec ι)
+    {m : Type → Type} [Monad m] (impl : QueryImpl spec m) (challenge : m R)
     (i : Fin n) (stmt : RoundStatement R n i.castSucc)
     (data : ∀ j, PolynomialData R n deg j) (msg : R⦃≤ deg⦄[X]) :=
-  indexedExecute D ambient impl challenge
+  indexedExecute D spec impl challenge
     (fun _ => univariateData ((projectedMap (deg := deg) D i stmt.challenges).f data ()))
     msg stmt.target
 
 /-- The actual projected execution preserves its original projected oracle and the sent
 message's evaluations, including rejection of an incorrect indexed sum. -/
-theorem projectedExecute_eq {ι : Type} (ambient : OracleSpec ι)
+theorem projectedExecute_eq {ι : Type} (spec : OracleSpec ι)
     {m : Type → Type} [Monad m] [LawfulMonad m]
-    (impl : QueryImpl ambient m) (challenge : m R)
+    (impl : QueryImpl spec m) (challenge : m R)
     (i : Fin n) (stmt : RoundStatement R n i.castSucc)
     (data : ∀ j, PolynomialData R n deg j) (msg : R⦃≤ deg⦄[X]) :
-    projectedExecute D ambient impl challenge i stmt data msg =
+    projectedExecute D spec impl challenge i stmt data msg =
       indexedRoundResult D
         (fun _ => univariateData ((projectedMap (deg := deg) D i stmt.challenges).f data ()))
-        msg stmt.target <$> challenge := indexedExecute_eq D ambient impl challenge _ msg _
+        msg stmt.target <$> challenge := indexedExecute_eq D spec impl challenge _ msg _
 
 /-- On a true input claim, the actual standalone honest execution always accepts its projected
 polynomial and returns its evaluation at the supplied challenge. -/
-theorem projectedExecute_honest_eq {ι : Type} (ambient : OracleSpec ι)
+theorem projectedExecute_honest_eq {ι : Type} (spec : OracleSpec ι)
     {m : Type → Type} [Monad m] [LawfulMonad m]
-    (impl : QueryImpl ambient m) (challenge : m R)
+    (impl : QueryImpl spec m) (challenge : m R)
     (i : Fin n) (stmt : RoundStatement R n i.castSucc)
     (data : ∀ j, PolynomialData R n deg j)
     (h : indexedRelation D i.castSucc stmt (data ())) :
     let q := projectedRoundPolynomial D i stmt.challenges (data ())
-    projectedExecute D ambient impl challenge i stmt data q =
+    projectedExecute D spec impl challenge i stmt data q =
       (fun r => (⟨roundTranscript q r, (q.val.eval r, r),
         some (⟨q.val.eval r, Fin.snoc Fin.elim0 r⟩, fun _ => univariateData q)⟩ :
           Outcome oracleRoles (protocol R deg 1) (fun _ => R × R)
-            (fun _ => RoundStatement R 1 (Fin.last 1) ×
+            (RoundStatement R 1 (Fin.last 1) ×
               (∀ j, PolynomialData R 1 deg j)))) <$> challenge := by
   dsimp only
   rw [projectedExecute_eq]
@@ -189,20 +189,20 @@ theorem projectedExecute_honest_eq {ι : Type} (ambient : OracleSpec ι)
 
 /-- Closing projected execution retains the actual derived input handler as its output behavior,
 including every query to the original multivariate oracle used to answer that handler. -/
-theorem projectedExecute_closed {ι : Type} (ambient : OracleSpec ι)
+theorem projectedExecute_closed {ι : Type} (spec : OracleSpec ι)
     {m : Type → Type} [Monad m] [LawfulMonad m]
-    (impl : QueryImpl ambient m) (challenge : m R)
+    (impl : QueryImpl spec m) (challenge : m R)
     (i : Fin n) (stmt : RoundStatement R n i.castSucc)
     (data : ∀ j, PolynomialData R n deg j)
     (h : indexedRelation D i.castSucc stmt (data ())) :
     (fun result => result.2.2.map (fun t =>
       (t.1.target, t.1.challenges ⟨0, by decide⟩,
         fun x => (t.2 ()).val.eval (fun _ : Fin 1 => x)))) <$>
-      projectedExecute D ambient impl challenge i stmt data
+      projectedExecute D spec impl challenge i stmt data
         (projectedRoundPolynomial D i stmt.challenges (data ())) =
       (fun r => some ((projectedRoundPolynomial D i stmt.challenges (data ())).val.eval r,
         r, ⇑(projectedInput D i stmt.challenges data))) <$> challenge := by
-  rw [projectedExecute_honest_eq D ambient impl challenge i stmt data h, Functor.map_map]
+  rw [projectedExecute_honest_eq D spec impl challenge i stmt data h, Functor.map_map]
   congr 1
   funext r
   dsimp only [Function.comp_apply, Option.map_some]
@@ -223,18 +223,18 @@ theorem projectedExecute_closed {ι : Type} (ambient : OracleSpec ι)
       rw [hp, univariateData_eval]
 
 /-- The actual projected honest execution returns a true standalone evaluation claim. -/
-theorem projectedExecute_related {ι : Type} (ambient : OracleSpec ι)
+theorem projectedExecute_related {ι : Type} (spec : OracleSpec ι)
     {m : Type → Type} [Monad m] [LawfulMonad m]
-    (impl : QueryImpl ambient m) (challenge : m R)
+    (impl : QueryImpl spec m) (challenge : m R)
     (i : Fin n) (stmt : RoundStatement R n i.castSucc)
     (data : ∀ j, PolynomialData R n deg j)
     (h : indexedRelation D i.castSucc stmt (data ())) :
     (fun result => result.2.2.map (fun t =>
       (t.2 ()).val.eval t.1.challenges = t.1.target)) <$>
-      projectedExecute D ambient impl challenge i stmt data
+      projectedExecute D spec impl challenge i stmt data
         (projectedRoundPolynomial D i stmt.challenges (data ())) =
       (fun _ : R => some True) <$> challenge := by
-  rw [projectedExecute_honest_eq D ambient impl challenge i stmt data h, Functor.map_map]
+  rw [projectedExecute_honest_eq D spec impl challenge i stmt data h, Functor.map_map]
   congr 1
   funext r
   change some ((univariateData (projectedRoundPolynomial D i stmt.challenges (data ()))).val.eval

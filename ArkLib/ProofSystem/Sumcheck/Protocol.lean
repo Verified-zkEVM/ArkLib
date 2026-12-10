@@ -39,7 +39,7 @@ section Fold
 variable {m : Type → Type} [Monad m]
 
 /-- One round with every slot `pure`: send `msg`, then continue with the received challenge. -/
-def consProver {k : ℕ} {Out : Transcript oracleRoles (protocolOn R M eval (k + 1)) → Type}
+def consProver {k : ℕ} {Out : OracleTranscript (protocolOn R M eval (k + 1)) → Type}
     (msg : M)
     (next : (chal : R) → Focal oracleRoles m (protocolOn R M eval k)
       (fun tail => Out (consTranscript msg chal tail))) :
@@ -91,7 +91,7 @@ the state step after the message is known; for a fold `foldRounds msg next` it i
 `fun k st => next k st (msg k st)`. -/
 def foldTranscript (msg : (k : ℕ) → State (k + 1) → M)
     (next : (k : ℕ) → State (k + 1) → R → State k) :
-    (k : ℕ) → State k → (Fin k → R) → Transcript oracleRoles (protocolOn R M eval k)
+    (k : ℕ) → State k → (Fin k → R) → OracleTranscript (protocolOn R M eval k)
   | 0, _, _ => ⟨⟩
   | k + 1, st, chals => consTranscript (msg k st) (chals 0)
       (foldTranscript msg next k (next k st (chals 0)) (Fin.tail chals))
@@ -142,7 +142,7 @@ theorem samplerEnd_succ {m : Type → Type} [Monad m] (k : ℕ)
 /-- Running one round against the sampler: the prover's message move, its challenge-response
 move, the draw at the head challenge node, then the remaining rounds. -/
 theorem run_succ {m : Type → Type} [Monad m] [LawfulMonad m] (k : ℕ)
-    {Out : Transcript oracleRoles (protocolOn R M eval (k + 1)) → Type}
+    {Out : OracleTranscript (protocolOn R M eval (k + 1)) → Type}
     (P : Focal oracleRoles m (protocolOn R M eval (k + 1)) Out)
     (draw : (c : ChallengeNode oracleRoles (protocolOn R M eval (k + 1))) →
       m (challengeSpec oracleRoles _ c)) :
@@ -162,7 +162,7 @@ theorem run_succ {m : Type → Type} [Monad m] [LawfulMonad m] (k : ℕ)
 
 /-- Running one pure round draws its challenge and then runs the remaining rounds. -/
 theorem run_consProver {m : Type → Type} [Monad m] [LawfulMonad m] (k : ℕ)
-    {Out : Transcript oracleRoles (protocolOn R M eval (k + 1)) → Type}
+    {Out : OracleTranscript (protocolOn R M eval (k + 1)) → Type}
     (msg : M)
     (next : (chal : R) → Focal oracleRoles m (protocolOn R M eval k)
       (fun tail => Out (consTranscript msg chal tail)))
@@ -208,24 +208,24 @@ theorem run_foldRounds {m : Type → Type} [Monad m] [LawfulMonad m] {Out : Type
     simp only [LawfulMonad.bind_pure_comp, Functor.map_map]
     rfl
 
-/-- Simulating the ambient oracle leaves a fold of pure rounds unchanged. -/
-theorem simulate_foldRounds {ι : Type} {ambient : OracleSpec ι} {m : Type → Type} [Monad m]
-    [LawfulMonad m] (impl : QueryImpl ambient m) {Out : Type}
+/-- Simulating the prover's oracles `spec` leaves a fold of pure rounds unchanged. -/
+theorem simulate_foldRounds {ι : Type} {spec : OracleSpec ι} {m : Type → Type} [Monad m]
+    [LawfulMonad m] (impl : QueryImpl spec m) {Out : Type}
     (msg : (k : ℕ) → State (k + 1) → M)
     (next : (k : ℕ) → State (k + 1) → M → R → State k) (finish : State 0 → Out) (k : ℕ)
     (st : State k) :
-    Prover.simulate impl (foldRounds (m := OracleComp ambient) (eval := eval)
+    Generic.ProverStrategy.simulate impl (foldRounds (m := OracleComp spec) (eval := eval)
         msg next finish k st) =
       foldRounds (m := m) msg next finish k st := by
   induction k with
-  | zero => exact (Prover.simulate_done impl _).trans (simulateQ_pure impl _)
+  | zero => exact (Generic.ProverStrategy.simulate_done impl _).trans (simulateQ_pure impl _)
   | succ k ih =>
-    refine (Prover.simulate_node impl _ _ _).trans ?_
+    refine (Generic.ProverStrategy.simulate_node impl _ _ _).trans ?_
     simp only [foldRounds, consProver]
     erw [simulateQ_pure, LawfulApplicative.map_pure]
     refine congrArg (pure (f := m)) (Sigma.ext rfl (heq_of_eq ?_))
-    change Prover.simulate impl _ = _
-    refine (Prover.simulate_node impl _ _ _).trans ?_
+    change Generic.ProverStrategy.simulate impl _ = _
+    refine (Generic.ProverStrategy.simulate_node impl _ _ _).trans ?_
     erw [simulateQ_pure, LawfulApplicative.map_pure]
     exact congrArg (pure (f := m)) (funext fun _ => ih _)
 

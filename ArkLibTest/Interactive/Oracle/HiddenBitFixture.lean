@@ -10,20 +10,27 @@ import VCVio.OracleComp.StatefulOracle.Basic
 
 /-! # The hidden-bit runtime fixture
 
-The runtime samples a hidden bit once at setup and counts ambient queries. The ambient request
-`false` answers a dummy `false`; the request `true` reveals the hidden bit. The prefix receives a
-`Unit` challenge and its decision makes the dummy request; it exports the input, which holds
-`false`. The suffix receives a public guess; its decision reads the export as a pad, reveals the
-hidden bit and claims `hidden ^^ pad`, and its output data is `guess ^^ pad`. A request `true`
-costs 3 and a request `false` costs 1. -/
+The runtime samples a hidden bit once at setup. The prover may query the runtime through its own
+oracle `bitRequests`: the request `false` answers a dummy `false`, the request `true` reveals the
+hidden bit, and each request increments a count. The prefix receives a `Unit` challenge; its
+decision reads the input oracle once, which holds `false`, and exports the input. The suffix
+receives a public guess and then a reveal challenge, which the runtime answers with the hidden
+bit. The suffix decision reads the export as a pad and claims `revealed ^^ pad`; its output data
+is `guess ^^ pad`. In the charged runtime history a reveal, by request or by challenge, costs 3,
+a dummy request costs 1 and the `Unit` challenge costs nothing.
 
-open PFunctor PFunctor.FreeM Interactive Interaction Interactive.Oracle Interaction.TwoParty.Lens
+An oracle verifier queries only its input and message oracles, so the hidden bit reaches the
+suffix decision as the public reveal challenge, drawn after the guess. The runtime keeps the bit
+in its state, and only the prover can query it before the reveal. -/
+
+open PFunctor PFunctor.FreeM Interactive Interaction Interaction.TwoParty.Lens
   OracleComp OracleSpec
 
 namespace Interactive.HiddenBitFixture
 
-/-- `false` requests a dummy answer; `true` reveals the hidden bit. -/
-abbrev bitAmbient : OracleSpec Bool := Bool →ₒ Bool
+/-- The prover's requests to the runtime: `false` requests a dummy answer; `true` reveals the
+hidden bit. -/
+abbrev bitRequests : OracleSpec Bool := Bool →ₒ Bool
 
 /-- One bit-valued oracle slot, used for the input and the exports. -/
 @[instance_reducible] def bits : OracleBundle :=
@@ -36,85 +43,95 @@ def falseData : ∀ _ : Unit, Bool := fun _ => false
 @[instance_reducible] def bitFirst : OracleProtocol :=
   .liftBind (.challenge Unit) (fun _ => .pure ⟨⟩)
 
-/-- The prover sends a public guess. -/
+/-- The prover sends a public guess, then the verifier sends the reveal challenge. -/
 @[instance_reducible] def bitSecond : OracleProtocol :=
-  .liftBind (.message Bool) (fun _ => .pure ⟨⟩)
+  .liftBind (.message Bool) (fun _ => .liftBind (.challenge Bool) (fun _ => .pure ⟨⟩))
 
-/-- The challenge, then the guess. -/
+/-- The `Unit` challenge, then the guess and the reveal challenge. -/
 abbrev bitCombined : OracleProtocol := bitFirst.append (fun _ => bitSecond)
 
 /-- The bundle of the prefix decision. -/
-abbrev firstBundle := pathBundle bits bitFirst ⟨⟨⟩, ⟨⟩⟩
+abbrev firstBundle :=
+  pathBundle bits bitFirst (Generic.Transcript.path (⟨⟨⟩, ⟨⟩⟩ : ViewTranscript bitFirst))
 
-/-- The prefix decision makes the dummy request; the prefix exports its input. -/
-def bitPrefix : OracleVerifier bitAmbient bitFirst Unit (fun _ => Unit) bits (fun _ => bits) where
-  decide _ path _ := by
-    rcases path with ⟨⟨⟩, ⟨⟩⟩
+/-- The prefix decision reads its input once and ignores the answer; the prefix exports its
+input. -/
+def bitPrefix : OracleVerifier bitFirst Unit Unit bits bits where
+  verify _ v := by
+    rcases v with ⟨⟨⟩, ⟨⟩⟩
+    change OptionT (OracleComp firstBundle.spec) Unit
     exact do
-      let _ ← liftM ((bitAmbient + firstBundle.spec).query (.inl false))
+      let _ : Bool ← liftM (firstBundle.spec.query (.inl ⟨(), ()⟩))
       pure ()
-  outputMap _ path _ := OracleMap.fst _ _
+  outputMap _ _ := OracleMap.fst _ _
+
+/-- The path of the suffix after `guess`. -/
+abbrev secondPath (guess : Bool) : Path bitSecond := ⟨guess, ⟨⟩, ⟨⟩⟩
 
 /-- The bundle of the suffix decision after `guess`. -/
-abbrev secondBundle (guess : Bool) := pathBundle bits bitSecond ⟨guess, ⟨⟩⟩
+abbrev secondBundle (guess : Bool) := pathBundle bits bitSecond (secondPath guess)
 
 /-- Export `guess ^^ pad`, reading the pad from the exported input. -/
 def xorMap (guess : Bool) : OracleMap (secondBundle guess) bits where
   f x _ := guess ^^ (show Bool from x.1 ())
   impl.toFun _ := do
-    let pad : Bool ← (OracleMap.fst bits (oracleMessageBundle bitSecond ⟨guess, ⟨⟩⟩)).impl ⟨(), ()⟩
+    let pad : Bool ← (OracleMap.fst bits (oracleMessageBundle bitSecond (secondPath guess))).impl
+      ⟨(), ()⟩
     pure (guess ^^ pad)
   law _ _ := rfl
 
-/-- The suffix decision reads the pad, reveals the hidden bit and claims `hidden ^^ pad`. -/
-def bitSuffix : OracleVerifier bitAmbient bitSecond Unit (fun _ => Bool) bits (fun _ => bits) where
-  decide _ path _ := by
-    rcases path with ⟨guess, ⟨⟩⟩
+/-- The suffix decision reads the pad and claims `revealed ^^ pad` for the revealed bit of its
+view. -/
+def bitSuffix : OracleVerifier bitSecond Unit Bool bits bits where
+  verify _ v := by
+    rcases v with ⟨guess, revealed, ⟨⟩⟩
+    change OptionT (OracleComp (secondBundle guess).spec) Bool
     exact do
-      let pad : Bool ← liftM ((bitAmbient + (secondBundle guess).spec).query
-        (.inr (.inl ⟨(), ()⟩)))
-      let hidden : Bool ← liftM ((bitAmbient + (secondBundle guess).spec).query (.inl true))
-      pure (hidden ^^ pad)
-  outputMap _ path _ := by
-    rcases path with ⟨guess, ⟨⟩⟩
+      let pad : Bool ← liftM ((secondBundle guess).spec.query (.inl ⟨(), ()⟩))
+      pure ((show Bool from revealed) ^^ pad)
+  outputMap _ v := by
+    rcases v with ⟨guess, _, ⟨⟩⟩
     exact xorMap guess
 
 /-- The composite output map is the suffix output map after `suffixRoute`. -/
 def bitCompatible : OracleVerifier.OutputCompatibility bitPrefix (fun _ => bitSuffix) where
-  outputMap stmt path v :=
-    (bitSuffix.outputMap () (Path.split bitFirst (fun _ => bitSecond) path).2
-      (View.split bitFirst (fun _ => bitSecond) path v).2).comp
-        (OracleVerifier.suffixRoute bitPrefix stmt path v)
-  agrees _ _ _ _ _ _ := rfl
+  outputMap stmt v :=
+    (bitSuffix.outputMap () (Generic.Transcript.split bitFirst (fun _ => bitSecond) v).2).comp
+      (OracleVerifier.suffixRoute bitPrefix stmt v)
+  agrees _ _ _ _ _ := rfl
 
 /-- The composed hidden-bit verifier. -/
 def bitVerifier := bitPrefix.append (fun _ => bitSuffix) bitCompatible
 
 /-- A prover that commits to `guess` without querying, keeping `secret` as private output. -/
 def guessProver (guess : Bool) (secret : Nat) :
-    Prover oracleRoles bitAmbient bitCombined (fun _ => Nat) :=
-  Prover.append (s₂ := fun _ => bitSecond) (pure fun _ => pure secret)
-    (fun _ memory => pure (pure ⟨guess, pure memory⟩))
+    OracleProverStrategy bitRequests bitCombined (fun _ => Nat) :=
+  Generic.ProverStrategy.append (s₂ := fun _ => bitSecond) (pure fun _ => pure secret)
+    (fun _ memory => pure (pure ⟨guess, pure fun _ => pure memory⟩))
 
-/-- A prover that reveals the hidden bit in the seam slot, between the challenge and its guess,
-and sends it. -/
-def informedProver (secret : Nat) : Prover oracleRoles bitAmbient bitCombined (fun _ => Nat) :=
-  Prover.append (s₂ := fun _ => bitSecond) (pure fun _ => pure secret)
+/-- A prover that reveals the hidden bit in the seam slot, between the `Unit` challenge and its
+guess, and sends it. -/
+def informedProver (secret : Nat) :
+    OracleProverStrategy bitRequests bitCombined (fun _ => Nat) :=
+  Generic.ProverStrategy.append (s₂ := fun _ => bitSecond) (pure fun _ => pure secret)
     (fun _ memory => do
-      let hidden : Bool ← liftM (bitAmbient.query true)
-      pure (pure ⟨hidden, pure memory⟩))
+      let hidden : Bool ← liftM (bitRequests.query true)
+      pure (pure ⟨hidden, pure fun _ => pure memory⟩))
 
-/-- The challenge is `()`. -/
-def bitChallenges : QueryImpl (challengeSpec oracleRoles bitCombined) Id where
+/-- The `Unit` challenge is `()`, and the reveal challenge is `hidden`. -/
+def bitChallenges (hidden : Bool) : QueryImpl (challengeSpec oracleRoles bitCombined) Id where
   toFun
   | ⟨.inl _, _⟩ => pure ()
   | ⟨.inr ⟨_, .inl _⟩, h⟩ => nomatch h
-  | ⟨.inr ⟨_, .inr ⟨_, n⟩⟩, _⟩ => n.elim
+  | ⟨.inr ⟨_, .inr ⟨_, .inl _⟩⟩, _⟩ => pure hidden
+  | ⟨.inr ⟨_, .inr ⟨_, .inr ⟨_, n⟩⟩⟩, _⟩ => n.elim
 
-/-- Setup samples the hidden bit; each ambient request increments the count. Challenges leave
-the state alone. -/
-abbrev bitRuntime :
-    StatefulOracle coinSpec (bitAmbient + challengeSpec oracleRoles bitCombined) where
+/-- The full query and challenge surface of the hidden-bit runtime. -/
+abbrev bitFull := bitRequests + challengeSpec oracleRoles bitCombined
+
+/-- Setup samples the hidden bit; each prover request increments the count. The reveal challenge
+answers the hidden bit, and challenges leave the state alone. -/
+abbrev bitRuntime : StatefulOracle coinSpec bitFull where
   State := Bool × Nat
   init := do
     let hidden : Bool ← liftM (coinSpec.query ())
@@ -122,16 +139,23 @@ abbrev bitRuntime :
   impl := ⟨fun
     | .inl request => fun state =>
       pure (if request then state.1 else false, (state.1, state.2 + 1))
-    | .inr c => fun state => pure (bitChallenges c, state)⟩
+    | .inr c => fun state => pure (bitChallenges state.1 c, state)⟩
 
-/-- Charge an ambient history: 3 for a reveal, 1 for a dummy request. -/
-def bitCharge (history : QueryLog bitAmbient) : Nat :=
-  (history.map fun entry => if entry.1 then 3 else 1).sum
+/-- The charge of one query of the runtime history: 3 for a reveal request or the reveal
+challenge, 1 for a dummy request, nothing for the `Unit` challenge. -/
+def entryCharge : bitFull.Domain → Nat
+  | .inl request => if request then 3 else 1
+  | .inr ⟨.inl _, _⟩ => 0
+  | .inr ⟨.inr _, _⟩ => 3
 
-/-- The full query and challenge surface of the hidden-bit runtime. -/
-abbrev bitFull := bitAmbient + challengeSpec oracleRoles bitCombined
+/-- Charge a runtime history query by query with `entryCharge`. -/
+def bitCharge (history : QueryLog bitFull) : Nat :=
+  (history.map fun entry => entryCharge entry.1).sum
 
-/-- The challenge query in the surface trace. -/
+/-- The `Unit` challenge query in the surface trace. -/
 def challengeEntry : bitFull.Domain := .inr ⟨.inl ⟨⟩, rfl⟩
+
+/-- The reveal challenge query in the surface trace, after the guess `guess`. -/
+def revealEntry (guess : Bool) : bitFull.Domain := .inr ⟨.inr ⟨(), .inr ⟨guess, .inl ⟨⟩⟩⟩, rfl⟩
 
 end Interactive.HiddenBitFixture

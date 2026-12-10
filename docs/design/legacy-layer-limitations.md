@@ -30,12 +30,12 @@ also holds the migration plan.
   states between them with dependent casts (`dcast`, in `Composition/Sequential/Append/Basic.lean`);
   reductions over protocol specs that are equal but not definitionally equal are related by the
   cast lemmas in `OracleReduction/Cast.lean` and `ProtocolSpec/Cast.lean`. In the interaction layer
-  a prover is a PolyFun focal strategy on the tree (`Prover`, in `Interactive/Reduction.lean`)
-  whose continuation keeps its private memory, and composition avoids concatenating round-indexed
-  prover-state families. The legacy receiver's effectful computation returns a pure
-  challenge-to-state function, so challenge-dependent effects must be deferred to a later action.
-  An interaction-layer prover has an effect slot at every boundary, so it can perform effects
-  depending on a received challenge immediately.
+  a prover is a PolyFun focal strategy on the tree (`ProverStrategy`, in
+  `Interactive/Prover.lean`) whose continuation keeps its private memory, and composition avoids
+  concatenating round-indexed prover-state families. The legacy receiver's effectful computation
+  returns a pure challenge-to-state function, so challenge-dependent effects must be deferred to a
+  later action. An interaction-layer prover has an effect slot at every boundary, so it can perform
+  effects depending on a received challenge immediately.
 - **The verifier acts only after the interaction.** A legacy verifier is one function of the full
   transcript (`Verifier.verify`), and each challenge is sampled uniformly from its type by the
   execution (`ProtocolSpec.challengeQueryImpl`). The verifier cannot stop the protocol early. The
@@ -60,7 +60,7 @@ also holds the migration plan.
   probability mass in the underlying computation is a separate phenomenon. The interaction core
   also returns an `Option` verdict, but keeps rejection separate from a failure of the ambient
   oracle computation (`Interactive/Execution.lean`).
-  `OracleVerifier.decideCatching` (`Interactive/Oracle/LoggedExecution.lean`) runs a decision
+  `OracleVerifier.verifyCatching` (`Interactive/Oracle/LoggedExecution.lean`) runs a decision
   under a handler with labelled failures and keeps the label of a failure apart from rejection.
   The deleted generic layer had a `Terminal` result with named fault cases; the core does not.
 - **Composition needs a bound from every oracle state.** A legacy security game draws the shared

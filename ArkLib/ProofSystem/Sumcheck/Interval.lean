@@ -18,7 +18,6 @@ Every domain index contributes to each sum check, including repeated points.
 
 namespace Sumcheck
 open Polynomial MvPolynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens
-  Interactive.Oracle
   OracleComp OracleSpec
 
 variable {R : Type} [CommSemiring R] {deg n d : ℕ}
@@ -120,13 +119,13 @@ theorem roundVerdict_intervalCheck {stop : Fin (n + 1)} (k : ℕ)
 
 /-- The transcript verdict for an interval claim. -/
 noncomputable def intervalVerdict {stop : Fin (n + 1)} (k : ℕ)
-    (st : IntervalClaim R n stop k) (tr : Transcript oracleRoles (protocol R deg k)) :
+    (st : IntervalClaim R n stop k) (tr : OracleTranscript (protocol R deg k)) :
     Option (RoundStatement R n stop) := foldVerdict (intervalCheck D)
       IntervalClaim.finish k st tr
 
 /-- Endpoint transport commutes with every transcript verdict. -/
 theorem intervalVerdict_transport {stop stop' : Fin (n + 1)} (h : stop = stop') (k : ℕ)
-    (st : IntervalClaim R n stop k) (tr : Transcript oracleRoles (protocol R deg k)) :
+    (st : IntervalClaim R n stop k) (tr : OracleTranscript (protocol R deg k)) :
     (intervalVerdict D k st tr).map (RoundStatement.transport h) =
       intervalVerdict D k (st.transport h) tr := by
   subst stop'
@@ -138,7 +137,7 @@ theorem intervalVerdict_transport {stop stop' : Fin (n + 1)} (h : stop = stop') 
 with the endpoint identified by associativity. -/
 theorem intervalVerdict_succ_public (start count : ℕ) (bound : start + (count + 1) ≤ n)
     (stmt : RoundStatement R n ⟨start, by omega⟩) (msg : R⦃≤ deg⦄[X]) (r : R)
-    (tail : Transcript oracleRoles (protocol R deg count)) :
+    (tail : OracleTranscript (protocol R deg count)) :
     (intervalVerdict D (count + 1) (intervalInitial start (count + 1) bound stmt)
       (consTranscript msg r tail)).map
         (RoundStatement.transport (show (⟨count + 1 + start, by omega⟩ : Fin (n + 1)) =
@@ -166,35 +165,32 @@ theorem intervalVerdict_succ_public (start count : ℕ) (bound : start + (count 
 
 /-- The verifier for `count` rounds beginning at `start`, retaining the input polynomial. -/
 noncomputable def intervalVerifier (R : Type) [CommSemiring R] [DecidableEq R] (deg n : ℕ)
-    {d : ℕ} (D : Fin d → R) {ι : Type} (ambient : OracleSpec ι)
-    (start count : ℕ) (bound : start + count ≤ n) :
-    OracleVerifier ambient (protocol R deg count) (RoundStatement R n ⟨start, by omega⟩)
-      (fun _ => RoundStatement R n ⟨count + start, by omega⟩) (polynomialFamily R n deg)
-      (fun _ => polynomialFamily R n deg) where
-  decide stmt := (foldVerifier R deg ambient (polynomialFamily R n deg) (intervalCheck D)
-    IntervalClaim.finish count).decide (intervalInitial start count bound stmt)
-  outputMap _ _ _ := OracleMap.fst _ _
+    {d : ℕ} (D : Fin d → R) (start count : ℕ) (bound : start + count ≤ n) :
+    OracleVerifier (protocol R deg count) (RoundStatement R n ⟨start, by omega⟩)
+      (RoundStatement R n ⟨count + start, by omega⟩) (polynomialFamily R n deg)
+      (polynomialFamily R n deg) where
+  verify stmt := (foldVerifier R deg (polynomialFamily R n deg) (intervalCheck D)
+    IntervalClaim.finish count).verify (intervalInitial start count bound stmt)
+  outputMap _ _ := OracleMap.fst _ _
 
-/-- Answering the interval verifier's final queries computes its transcript verdict. -/
-theorem simulateQ_intervalVerifier_decide {ι : Type} {ambient : OracleSpec ι}
-    {m : Type → Type} [Monad m] [LawfulMonad m] (impl : QueryImpl ambient m)
-    (start count : ℕ) (bound : start + count ≤ n)
+/-- The interval verifier's final decision, with its queries answered from the run's data, is
+its transcript verdict. -/
+theorem verifyWith_intervalVerifier (start count : ℕ) (bound : start + count ≤ n)
     (stmt : RoundStatement R n ⟨start, by omega⟩) (data : ∀ i, PolynomialData R n deg i)
-    (tr : Transcript oracleRoles (protocol R deg count)) :
-    simulateQ (QueryImpl.addLift impl ((pathBundle (polynomialFamily R n deg)
-      (protocol R deg count) tr.path).answer (data, oracleMessages _ tr)))
-      ((intervalVerifier R deg n D ambient start count bound).decide stmt _ (toView _ tr)).run =
-      (pure (intervalVerdict D count (intervalInitial start count bound stmt) tr) : m _) :=
-  Interpreted.simulate_verifier impl _ _ _ _ _ _
+    (tr : OracleTranscript (protocol R deg count)) :
+    (intervalVerifier R deg n D start count bound).verifyWith stmt (toView _ tr)
+        (data, viewMessages _ tr) =
+      intervalVerdict D count (intervalInitial start count bound stmt) tr :=
+  Interpreted.verifyWith_verifier _ _ _ _ _ _
 
 /-- The interval run is an actual interaction followed by the transcript's final decision. -/
-theorem intervalVerifier_run {ι : Type} (ambient : OracleSpec ι)
+theorem intervalVerifier_run {ι : Type} {spec : OracleSpec ι}
     (start count : ℕ) (bound : start + count ≤ n)
     (stmt : RoundStatement R n ⟨start, by omega⟩) (data : ∀ i, PolynomialData R n deg i)
-    {Out : Transcript oracleRoles (protocol R deg count) → Type}
-    (prover : Prover oracleRoles ambient (protocol R deg count) Out) :
-    (intervalVerifier R deg n D ambient start count bound).run stmt data prover =
-      (foldVerifier R deg ambient (polynomialFamily R n deg) (intervalCheck D)
+    {Out : OracleTranscript (protocol R deg count) → Type}
+    (prover : OracleProverStrategy spec (protocol R deg count) Out) :
+    (intervalVerifier R deg n D start count bound).run stmt data prover =
+      (foldVerifier R deg (polynomialFamily R n deg) (intervalCheck D)
         IntervalClaim.finish count).run (intervalInitial start count bound stmt) data prover := rfl
 
 end Sumcheck

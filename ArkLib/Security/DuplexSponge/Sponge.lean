@@ -19,7 +19,8 @@ Initialization uses a hash oracle, and absorb and squeeze use only the forward p
 * `CanonicalDuplexSponge` uses a symbol vector as the permutation state.
 * `DuplexSponge.start` fills the capacity with the hash answer and zeros the rate.
 * `DuplexSponge.absorb` overwrites rate symbols and permutes at block boundaries.
-* `DuplexSponge.squeeze` reads rate symbols and permutes at block boundaries.
+* `DuplexSponge.squeezeOne` reads one rate symbol and permutes at a block boundary.
+* `DuplexSponge.squeeze` repeats `squeezeOne` for the requested number of symbols.
 
 ## Main results
 
@@ -248,30 +249,33 @@ def absorb (sponge : DuplexSponge U C) (ls : List U) :
         squeezePos := Fin.last (SpongeSize.R U) }
       absorb newSponge xs
 
-/-- **[CO25, Construction 3.3]** Squeeze the requested number of rate symbols.
-A nonempty squeeze resets the absorb cursor and permutes whenever the squeeze cursor reaches
-the end of the rate. An empty squeeze returns the original sponge. -/
+/-- **[CO25, Construction 3.3]** Squeeze one rate symbol. Reset the absorb cursor, permute if
+the squeeze cursor is at the end of the rate, then read the symbol at the squeeze cursor and
+advance it. -/
+def squeezeOne (sponge : DuplexSponge U C) :
+    OracleComp (forwardPermutationOracle C) (U × DuplexSponge U C) := do
+  -- Set absorbing index to zero
+  let sponge1 : DuplexSponge U C := { sponge with absorbPos := 0 }
+  let sponge2 ← if sponge1.squeezePos = SpongeSize.R U then
+    let permutedState ← query (spec := forwardPermutationOracle _) (sponge1.state)
+    let sponge2 : DuplexSponge U C := { sponge1 with state := permutedState, squeezePos := 0 }
+    pure sponge2
+  else
+    pure sponge1
+  return ((SpongeState.get sponge2.state)[sponge2.squeezePos],
+    { sponge2 with squeezePos := sponge2.squeezePos + 1 })
+
+/-- **[CO25, Construction 3.3]** Squeeze the requested number of rate symbols, one `squeezeOne`
+step at a time. An empty squeeze returns the original sponge. -/
 def squeeze (sponge : DuplexSponge U C) (len : Nat) :
     OracleComp (forwardPermutationOracle C) (Vector U len × DuplexSponge U C) :=
   match len with
   -- If the length is 0, return an empty vector and the same sponge
   | 0 => pure (#v[], sponge)
-  -- Otherwise, recursively squeeze out the first element and the rest
+  -- Otherwise, squeeze out the first element, then the rest
   | n + 1 => do
-    -- Set absorbing index to zero
-    let sponge1 : DuplexSponge U C := { sponge with absorbPos := 0 }
-    let sponge2 ← if sponge1.squeezePos = SpongeSize.R U then
-      let permutedState ← query (spec := forwardPermutationOracle _) (sponge1.state)
-      let sponge2 : DuplexSponge U C := { sponge1 with state := permutedState, squeezePos := 0 }
-      pure sponge2
-    else
-      pure sponge1
-    let squeezedVal := (SpongeState.get sponge2.state)[sponge2.squeezePos]
-    let sponge3 := { sponge2 with squeezePos := sponge2.squeezePos + 1 }
-    -- Recursively squeeze the rest
+    let (squeezedVal, sponge3) ← squeezeOne sponge
     let (restVec, sponge4) ← squeeze sponge3 n
-    -- Return the concatenation of the squeezed value, the recursive squeezed vector, and the
-    -- updated sponge
     return (restVec.insertIdx 0 squeezedVal, sponge4)
 
 /-- Consecutive absorbs are exactly one absorb of the concatenated input. Absorbing an empty

@@ -66,7 +66,9 @@ abbrev source (α : Type) := permutationOracle α + forwardPermutationOracle α
 
 /-- Lists retain repetitions; no cardinality is silently replaced by trace length. -/
 structure Tables (α : Type) where
+  /-- Edges answered by public permutation queries, in forward orientation. -/
   original : List (α × α)
+  /-- Edges installed by programming queries. -/
   programmed : List (α × α)
 
 /-- The constraints imposed on the real permutation. -/

@@ -73,11 +73,11 @@ variable {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly}
 
 namespace KnowledgeStateFunction
 
-variable {protocol : FreeM P Unit} {StmtIn : Type} {WitIn : StmtIn → Type} {W : StmtIn → Transcript
-    roles protocol → Type}
-  {admissible : StmtIn → Prop} {relIn : (stmt : StmtIn) → WitIn stmt → Prop}
-  {validOutput : (stmt : StmtIn) → (tr : Transcript roles protocol) → W stmt tr → Prop}
-  (F : KnowledgeStateFunction roles protocol StmtIn W WitIn admissible relIn validOutput)
+variable {protocol : FreeM P Unit} {StmtIn : Type} {WitIn : StmtIn → Type}
+  {W : StmtIn → Generic.Transcript roles protocol → Type}
+  {relIn : (stmt : StmtIn) → WitIn stmt → Prop}
+  {validOutput : (stmt : StmtIn) → (tr : Generic.Transcript roles protocol) → W stmt tr → Prop}
+  (F : KnowledgeStateFunction roles protocol StmtIn W WitIn relIn validOutput)
 
 /-- The input of the step at an interaction node: a move and a witness of the state after it. -/
 def StageInput (stmt : StmtIn) {a : P.A} {next : P.B a → FreeM P Unit}
@@ -98,7 +98,7 @@ from the rest of the transcript. -/
 theorem extractFrom_eq_stageMap (stmt : StmtIn) {a : P.A} {next : P.B a → FreeM P Unit}
     (pathPrefix : Cursor.Spine protocol (.liftBind a next)) (history : PartialTranscriptAt roles
       pathPrefix)
-    (x : Move roles a) (tr : Transcript roles (next (roles.toFunB a x)))
+    (x : Move roles a) (tr : Generic.Transcript roles (next (roles.toFunB a x)))
     (w : W stmt (PartialTranscriptAt.completeWith roles pathPrefix history (t := .liftBind a next)
       ⟨x, tr⟩)) :
     F.extractFrom stmt pathPrefix history ⟨x, tr⟩ w =
@@ -169,7 +169,7 @@ then the step program at every move, from the last move to the first. -/
 def programFrom (stages : MeasuredStages F ω) (stmt : StmtIn) :
     {t : FreeM P Unit} → (pathPrefix : Cursor.Spine protocol t) → (history : PartialTranscriptAt
       roles pathPrefix) →
-    (tr : Transcript roles t) → BudgetedProgram (F.extractFrom stmt pathPrefix history tr) ω
+    (tr : Generic.Transcript roles t) → BudgetedProgram (F.extractFrom stmt pathPrefix history tr) ω
   | .pure _, pathPrefix, history, _ => stages.leaf stmt pathPrefix history
   | .liftBind _ _, pathPrefix, history, ⟨x, tr⟩ =>
     ((stages.step stmt pathPrefix history).contramap
@@ -179,37 +179,37 @@ def programFrom (stages : MeasuredStages F ω) (stmt : StmtIn) :
 
 /-- The stage programs composed along a completed transcript, ending with the root program. Its
 input is an output witness at that transcript. -/
-def programAlong (stages : MeasuredStages F ω) (stmt : StmtIn) (tr : Transcript roles protocol) :
+def programAlong (stages : MeasuredStages F ω) (stmt : StmtIn)
+    (tr : Generic.Transcript roles protocol) :
     BudgetedProgram (F.extractAlong stmt tr) ω :=
   ((stages.root stmt).comp (stages.programFrom stmt (.root protocol) ⟨⟩ tr)).contramap
     (cast (congrArg (W stmt) (PartialTranscriptAt.completeWith_root roles tr).symm))
 
-/-- The composed program returns the extracted input witness. -/
-theorem run_programAlong (stages : MeasuredStages F ω) (stmt : StmtIn) (tr : Transcript roles
-    protocol)
-    (w : W stmt tr) :
+/-- The composed program returns the same optional input witness as backward extraction. -/
+theorem run_programAlong (stages : MeasuredStages F ω) (stmt : StmtIn)
+    (tr : Generic.Transcript roles protocol) (w : W stmt tr) :
     (stages.programAlong stmt tr).program.run w = F.extractAlong stmt tr w :=
   ((stages.programAlong stmt tr).realizes w).symm
 
 /-- At a completed prefix, the composed budget is the leaf budget. -/
 @[simp] theorem programFrom_budget_pure (stages : MeasuredStages F ω) (stmt : StmtIn)
     (pathPrefix : Cursor.Spine protocol (.pure ⟨⟩)) (history : PartialTranscriptAt roles pathPrefix)
-    (tr : Transcript roles (FreeM.pure (P := P) PUnit.unit)) :
+    (tr : Generic.Transcript roles (FreeM.pure (P := P) PUnit.unit)) :
     (stages.programFrom stmt pathPrefix history tr).budget = (stages.leaf stmt pathPrefix
       history).budget := rfl
 
 /-- At an interaction node, the composed budget is the budget of the rest plus the step budget. -/
 theorem programFrom_budget_liftBind (stages : MeasuredStages F ω) (stmt : StmtIn) {a : P.A}
     {next : P.B a → FreeM P Unit} (pathPrefix : Cursor.Spine protocol (.liftBind a next))
-    (history : PartialTranscriptAt roles pathPrefix) (x : Move roles a) (tr : Transcript roles
-      (next (roles.toFunB a x))) :
+    (history : PartialTranscriptAt roles pathPrefix) (x : Move roles a)
+    (tr : Generic.Transcript roles (next (roles.toFunB a x))) :
     (stages.programFrom stmt pathPrefix history ⟨x, tr⟩).budget =
       (stages.programFrom stmt _ (PartialTranscriptAt.snoc roles pathPrefix history x) tr).budget +
         (stages.step stmt pathPrefix history).budget := rfl
 
 /-- The budget along a transcript is the budget from the root plus the root budget. -/
-theorem programAlong_budget (stages : MeasuredStages F ω) (stmt : StmtIn) (tr : Transcript roles
-    protocol) :
+theorem programAlong_budget (stages : MeasuredStages F ω) (stmt : StmtIn)
+    (tr : Generic.Transcript roles protocol) :
     (stages.programAlong stmt tr).budget =
       (stages.programFrom stmt (.root protocol) ⟨⟩ tr).budget + (stages.root stmt).budget := rfl
 
@@ -219,7 +219,7 @@ theorem programFrom_budget_le (stages : MeasuredStages F ω) {rootBound stepBoun
     (h : stages.BudgetAtMost rootBound stepBound leafBound) (stmt : StmtIn) :
     {t : FreeM P Unit} → (pathPrefix : Cursor.Spine protocol t) → (history : PartialTranscriptAt
       roles pathPrefix) →
-    (tr : Transcript roles t) →
+    (tr : Generic.Transcript roles t) →
     (stages.programFrom stmt pathPrefix history tr).budget ≤
       leafBound + (completeSpine roles tr).length • stepBound
   | .pure _, pathPrefix, history, _ => by
@@ -231,8 +231,8 @@ theorem programFrom_budget_le (stages : MeasuredStages F ω) {rootBound stepBoun
 /-- Under stage bounds, the budget along a transcript is at most the leaf bound, plus the step
 bound for each move, plus the root bound. -/
 theorem programAlong_budget_le (stages : MeasuredStages F ω) {rootBound stepBound leafBound : ω}
-    (h : stages.BudgetAtMost rootBound stepBound leafBound) (stmt : StmtIn) (tr : Transcript roles
-      protocol) :
+    (h : stages.BudgetAtMost rootBound stepBound leafBound) (stmt : StmtIn)
+    (tr : Generic.Transcript roles protocol) :
     (stages.programAlong stmt tr).budget ≤
       leafBound + (completeSpine roles tr).length • stepBound + rootBound :=
   add_le_add (programFrom_budget_le stages h stmt (.root protocol) ⟨⟩ tr) (h.root stmt)
@@ -240,15 +240,16 @@ theorem programAlong_budget_le (stages : MeasuredStages F ω) {rootBound stepBou
 /-- With zero root and leaf bounds, the budget along a transcript is at most its number of moves
 times the step bound. -/
 theorem programAlong_budget_le_nsmul (stages : MeasuredStages F ω) {stepBound : ω}
-    (h : stages.BudgetAtMost 0 stepBound 0) (stmt : StmtIn) (tr : Transcript roles protocol) :
+    (h : stages.BudgetAtMost 0 stepBound 0) (stmt : StmtIn)
+    (tr : Generic.Transcript roles protocol) :
     (stages.programAlong stmt tr).budget ≤ (completeSpine roles tr).length • stepBound := by
   simpa using programAlong_budget_le stages h stmt tr
 
 /-- Under stage bounds, every execution path of the composed program costs at most the leaf
 bound, plus the step bound for each move, plus the root bound. -/
 theorem programAlong_costAtMost (stages : MeasuredStages F ω) {rootBound stepBound leafBound : ω}
-    (h : stages.BudgetAtMost rootBound stepBound leafBound) (stmt : StmtIn) (tr : Transcript roles
-      protocol) :
+    (h : stages.BudgetAtMost rootBound stepBound leafBound) (stmt : StmtIn)
+    (tr : Generic.Transcript roles protocol) :
     (stages.programAlong stmt tr).program.CostAtMost
       (leafBound + (completeSpine roles tr).length • stepBound + rootBound) :=
   (stages.programAlong stmt tr).costAtMost.mono (programAlong_budget_le stages h stmt tr)
@@ -256,7 +257,8 @@ theorem programAlong_costAtMost (stages : MeasuredStages F ω) {rootBound stepBo
 /-- With zero root and leaf bounds, every execution path of the composed program costs at most the
 number of moves times the step bound. -/
 theorem programAlong_costAtMost_nsmul (stages : MeasuredStages F ω) {stepBound : ω}
-    (h : stages.BudgetAtMost 0 stepBound 0) (stmt : StmtIn) (tr : Transcript roles protocol) :
+    (h : stages.BudgetAtMost 0 stepBound 0) (stmt : StmtIn)
+    (tr : Generic.Transcript roles protocol) :
     (stages.programAlong stmt tr).program.CostAtMost ((completeSpine roles tr).length •
       stepBound) :=
   (stages.programAlong stmt tr).costAtMost.mono (programAlong_budget_le_nsmul stages h stmt tr)
@@ -278,13 +280,14 @@ acceptance predicate. Its root map uses classical choice, and with the zero stag
 instruction cost is zero on every transcript. An operation-count result names the stage programs
 and the price of each instruction. Stage selection, uncharged host computations and conversions
 between witness types stay outside that cost. -/
-structure MeasuredKnowledgeStateFunction (Kind : Type) [Finite Kind] (roles : PFunctor.Lens P
-    rolePoly)
-    (protocol : FreeM P Unit) (StmtIn : Type) (W : StmtIn → Transcript roles protocol → Type)
+structure MeasuredKnowledgeStateFunction (Kind : Type) [Finite Kind]
+    (roles : PFunctor.Lens P rolePoly)
+    (protocol : FreeM P Unit) (StmtIn : Type)
+    (W : StmtIn → Generic.Transcript roles protocol → Type)
       (WitIn : StmtIn → Type)
-    (admissible : StmtIn → Prop) (relIn : (stmt : StmtIn) → WitIn stmt → Prop)
-    (validOutput : (stmt : StmtIn) → (tr : Transcript roles protocol) → W stmt tr → Prop)
-    extends KnowledgeStateFunction roles protocol StmtIn W WitIn admissible relIn validOutput where
+    (relIn : (stmt : StmtIn) → WitIn stmt → Prop)
+    (validOutput : (stmt : StmtIn) → (tr : Generic.Transcript roles protocol) → W stmt tr → Prop)
+    extends KnowledgeStateFunction roles protocol StmtIn W WitIn relIn validOutput where
   /-- A measured program and budget for each extraction stage. -/
   stages : toKnowledgeStateFunction.MeasuredStages (Kind → Nat)
 
@@ -296,10 +299,10 @@ namespace Interactive.KnowledgeStateFunction.MeasuredStages
 open PFunctor FreeM Interaction.TwoParty.Lens
 
 variable {protocol : OracleProtocol} {StmtIn : Type} {WitIn : StmtIn → Type}
-  {W : StmtIn → Transcript oracleRoles protocol → Type}
-  {admissible : StmtIn → Prop} {relIn : (stmt : StmtIn) → WitIn stmt → Prop}
-  {validOutput : (stmt : StmtIn) → (tr : Transcript oracleRoles protocol) → W stmt tr → Prop}
-  {F : KnowledgeStateFunction oracleRoles protocol StmtIn W WitIn admissible relIn validOutput}
+  {W : StmtIn → OracleTranscript protocol → Type}
+  {relIn : (stmt : StmtIn) → WitIn stmt → Prop}
+  {validOutput : (stmt : StmtIn) → (tr : OracleTranscript protocol) → W stmt tr → Prop}
+  {F : KnowledgeStateFunction oracleRoles protocol StmtIn W WitIn relIn validOutput}
     {ω : Type}
 
 /-- The step bound at a node: `challengeBound` at a challenge, `messageBound` at a message or an

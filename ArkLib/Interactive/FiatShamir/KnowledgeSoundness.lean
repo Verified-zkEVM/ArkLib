@@ -29,11 +29,10 @@ the extractor the verifier's challenges and black-box access to the prover.
 
 namespace Interactive
 
-open PFunctor FreeM OracleSpec OracleComp Oracle MeasureTheory
+open PFunctor FreeM OracleSpec OracleComp MeasureTheory
 open scoped ENNReal
 
-variable {ι StmtIn : Type} {ambient : OracleSpec ι} {protocol : Protocol} {StmtOut : Path protocol
-    → Type}
+variable {ι StmtIn : Type} {ambient : OracleSpec ι} {protocol : Protocol} {StmtOut : Type}
 
 local notation "World" => ambient + keyedChallengeSpec StmtIn protocol
 local notation "compiled" => Protocol.narg (Path protocol)
@@ -61,14 +60,14 @@ private theorem log_left {ι κ A : Type} {a : OracleSpec ι} {b : OracleSpec κ
   exact withQueryLog_query (spec := a + b) (.inl q)
 
 /-- The compiled decision logs the keyed answers from completion and then the source decision. -/
-theorem FiatShamir.liftComp_logged_decide (V : Verifier ambient protocol StmtIn StmtOut)
+theorem FiatShamir.liftComp_logged_verify (V : Verifier ambient protocol StmtIn StmtOut)
     (stmt : StmtIn)
-    (path' : Path compiled) (tr : PlainView compiled path') :
-    liftComp (V.fiatShamir.decide stmt path' tr).run.withQueryLog (unifSpec + World) =
+    (proof : Transcript compiled) :
+    liftComp (V.fiatShamir.verify stmt proof).run.withQueryLog (unifSpec + World) =
       (do
-        let path := Protocol.narg.pathEquiv path'
+        let path := Protocol.narg.pathEquiv proof.path
         let view ← simulateQ QueryImpl.challengeWithCoins (complete stmt path)
-        let z ← simulateQ QueryImpl.verifierWithCoins (V.decide stmt path view).run.withQueryLog
+        let z ← simulateQ QueryImpl.verifierWithCoins (V.verify stmt view.1).run.withQueryLog
         pure (z.1, verifierLog stmt view z.2)) := by
   let route := QueryImpl.ofLift World (OracleComp (unifSpec + World))
   have left {A : Type} (x : OracleComp ambient A) :
@@ -87,39 +86,38 @@ theorem FiatShamir.liftComp_logged_decide (V : Verifier ambient protocol StmtIn 
     LawfulMonad.pure_bind]
   rfl
 
-variable {ProverOut WitOut : Transcript plainRoles (Protocol.narg (Path protocol)) → Type} {WitIn :
-    StmtIn → Type}
-  {outputRelation : PromiseRelation.Family (Path protocol) StmtOut}
+variable {ProverOut WitOut : Transcript (Protocol.narg (Path protocol)) → Type} {WitIn :
+    Type} {DecodedWit : Type}
+  {outputRelation : Set (StmtOut × DecodedWit)}
 
-local notation "outputAt" => fun path => outputRelation (Protocol.narg.pathEquiv path)
 local notation "Decoder" => StmtIn → Extractor.OutputDecoder (protocol := compiled)
     (roles := plainRoles)
-  (ProverOut := ProverOut) (WitOut := WitOut) outputAt
+  (ProverOut := ProverOut) (WitOut := WitOut) StmtOut DecodedWit
 local notation "Payload" => fun (_ : StmtIn) (path : Path protocol) => ProverOut (Sigma.mk path ())
 local notation "RunOutcome" => SROutcome ambient StmtIn protocol Payload StmtOut
 
 /-- Decode an SR payload using the one-message decoder at its accepted verdict. -/
-def FiatShamir.srWitness (D : Decoder) (stmt : StmtIn) (path' : Path protocol) (_view : PlainView
-    protocol path')
-    (t : StmtOut path') (out : ProverOut ⟨path', ()⟩) :
-    Option ((outputRelation path').Witness t) :=
+def FiatShamir.srWitness (D : Decoder) (stmt : StmtIn) (path' : Path protocol)
+    (_view : TranscriptAt plainRoles protocol path')
+    (t : StmtOut) (out : ProverOut ⟨path', ()⟩) :
+    Option DecodedWit :=
   (D stmt).witness ⟨⟨path', ()⟩, out, some t⟩ t rfl
 
 /-- Convert a witness for the accepted SR output statement into the compiled extractor's
 output-witness type for the same path. -/
-def FiatShamir.srReadOut (D : Decoder) (stmt : StmtIn) (path : Path protocol) (t : StmtOut path)
-    (w : (outputRelation path).Witness t) :=
+def FiatShamir.srReadOut (D : Decoder) (stmt : StmtIn) (path : Path protocol) (t : StmtOut)
+    (w : DecodedWit) :=
   (D stmt).convert ⟨path, ()⟩ t w
 
 private theorem extraction_eq (V : Verifier ambient protocol StmtIn StmtOut) (D : Decoder)
-    (E : Extractor.StraightLine World compiled WitIn WitOut)
+    (E : Extractor.StraightLine World compiled StmtIn WitIn WitOut)
     (adv : AdaptiveProver World StmtIn compiled ProverOut) :
     NARG.extractionProgram V.fiatShamir (fun x => (D x).reader) E adv =
-      (fun z => ⟨z.1, SROutcome.nargOutcome z.2.1, z.2.2⟩) <$>
+      (fun z => (z.1, SROutcome.nargOutcome z.2.1, z.2.2)) <$>
         srExtractionGame V (FiatShamir.srWitness D) (FiatShamir.srReadOut D) E.toSR adv.toSR := by
   unfold NARG.extractionProgram srExtractionGame srGame AdaptiveProver.toSR
   simp only [withQueryLog_map, _root_.map_bind, bind_map_left, bind_assoc,
-    Verifier.liftWorld_self, FiatShamir.liftComp_logged_decide, Functor.map_map,
+    Verifier.liftWorld_self, FiatShamir.liftComp_logged_verify, Functor.map_map,
     LawfulMonad.pure_bind]
   apply bind_congr
   rintro ⟨⟨stmt, path, out⟩, log⟩
@@ -147,38 +145,22 @@ variable [DecidableEq StmtIn] [DecidableEq (ChallengeNode plainRoles protocol)]
 /-- The joint Fiat–Shamir experiment projects the SR outcome to the proof, payload and verdict.
 The projection preserves the chosen statement and the extracted witness. -/
 theorem Verifier.experiment_fiatShamir_extraction (D : Decoder)
-    (E : Extractor.StraightLine World compiled WitIn WitOut)
+    (E : Extractor.StraightLine World compiled StmtIn WitIn WitOut)
     (adv : AdaptiveProver World StmtIn compiled ProverOut) :
     ((world.prod (.cached _)).prod (.fresh _)).experiment
         (V.fiatShamir.adaptiveExtractionGame (fun x => (D x).reader) E adv) =
-      (fun z => ⟨z.1, SROutcome.nargOutcome z.2.1, z.2.2⟩) <$>
+      (fun z => (z.1, SROutcome.nargOutcome z.2.1, z.2.2)) <$>
         (world.prod (.cached _)).experiment
           (srExtractionGame V (FiatShamir.srWitness D) (FiatShamir.srReadOut D)
             E.toSR adv.toSR) := by
   rw [NARG.adaptiveExtractionGame_eq, Protocol.narg.experiment_prod _ (.fresh _) PUnit.unit rfl,
     extraction_eq, StatefulOracle.experiment_map]
 
-local notation "NObs" => Outcome plainRoles compiled ProverOut (fun path => StmtOut
-    (Protocol.narg.pathEquiv path))
+local notation "NObs" => Outcome plainRoles compiled ProverOut StmtOut
 
-private def bad {O : Type} (inputRelation : PromiseRelation StmtIn) (valid : StmtIn → O → Prop)
-    (z : (stmt : StmtIn) × O × Option (inputRelation.Witness stmt)) :=
-  inputRelation.admissible z.1 ∧ valid z.1 z.2.1 ∧ ∀ w ∈ z.2.2, ¬ inputRelation.rel z.1 w
-
-omit [DecidableEq StmtIn] in
-private theorem measurable_bad {O : Type} [MeasurableSpace O] [DiscreteMeasurableSpace O]
-    (inputRelation : PromiseRelation StmtIn) [∀ stmt, MeasurableSpace (inputRelation.Witness stmt)]
-    [∀ stmt, DiscreteMeasurableSpace (inputRelation.Witness stmt)] (valid : StmtIn → O → Prop) :
-    MeasurableSet {z | bad inputRelation valid z} := by
-  apply MeasurableSpace.measurableSet_iInf.mpr
-  intro stmt
-  change MeasurableSet {z : O × Option (inputRelation.Witness stmt) |
-      inputRelation.admissible stmt ∧ valid stmt z.1 ∧ ∀ w ∈ z.2, ¬ inputRelation.rel stmt w}
-  by_cases ha : inputRelation.admissible stmt
-  · simp only [ha, true_and]
-    exact (measurable_fst (MeasurableSet.of_discrete (s := {o | valid stmt o}))).inter
-      (measurable_snd (MeasurableSet.of_discrete (s := {o | ∀ w ∈ o, ¬ inputRelation.rel stmt w})))
-  · simp [ha]
+private def bad {O : Type} (inputRelation : Set (StmtIn × WitIn)) (valid : StmtIn → O → Prop)
+    (z : StmtIn × O × Option WitIn) :=
+  valid z.1 z.2.1 ∧ ∀ w ∈ z.2.2, (z.1, w) ∉ inputRelation
 
 /-- Read the compiled prover's output claim at the SR prover's chosen statement. -/
 def FiatShamir.srClaim (D : Decoder) (o : RunOutcome) :=
@@ -187,9 +169,9 @@ def FiatShamir.srClaim (D : Decoder) (o : RunOutcome) :=
 omit [DecidableEq StmtIn] [DecidableEq (ChallengeNode plainRoles protocol)]
     [∀ q, SampleableType (challengeSpec plainRoles protocol q)] in
 private theorem valid_eq (D : Decoder) (o : RunOutcome) :
-    (D o.stmt).judgement.valid o.nargOutcome ↔
-      (SROutcome.outputJudgement outputRelation (FiatShamir.srClaim D)
-        (FiatShamir.srWitness D)).valid o := by
+    (D o.stmt).judgement.valid outputRelation o.nargOutcome ↔
+      (SROutcome.outputJudgement (FiatShamir.srClaim D)
+        (FiatShamir.srWitness D)).valid outputRelation o := by
   rcases o with ⟨stmt, path, view, out, v, log, decision⟩
   cases v with
   | none => simp [OutputJudgement.valid, Extractor.OutputDecoder.judgement,
@@ -198,25 +180,23 @@ private theorem valid_eq (D : Decoder) (o : RunOutcome) :
     constructor <;> rintro ⟨v, h, w, hw, hr⟩ <;>
       obtain rfl := Option.some.inj h <;> exact ⟨t, rfl, w, hw, hr⟩
 
-private theorem bad_mass (inputRelation : PromiseRelation StmtIn) (D : Decoder)
-    (E : Extractor.StraightLine World compiled inputRelation.Witness WitOut)
+private theorem bad_mass (inputRelation : Set (StmtIn × WitIn)) (D : Decoder)
+    (E : Extractor.StraightLine World compiled StmtIn WitIn WitOut)
     (adv : AdaptiveProver World StmtIn compiled ProverOut) :
-    letI : MeasurableSpace RunOutcome := ⊤
-    letI : MeasurableSpace NObs := ⊤
-    letI : ∀ stmt, MeasurableSpace (inputRelation.Witness stmt) := fun _ => ⊤
+    letI : MeasurableSpace (StmtIn × RunOutcome × Option WitIn) := ⊤
+    letI : MeasurableSpace (StmtIn × NObs × Option WitIn) := ⊤
     𝒟[((world.prod (.cached _)).prod (.fresh _)).experiment
       (V.fiatShamir.adaptiveExtractionGame (fun x => (D x).reader) E adv)]
-        {z | bad inputRelation (fun x => (D x).judgement.valid) z} =
+        {z | bad inputRelation (fun x => (D x).judgement.valid outputRelation) z} =
     𝒟[(world.prod (.cached _)).experiment
       (srExtractionGame V (FiatShamir.srWitness D) (FiatShamir.srReadOut D) E.toSR adv.toSR)]
         {z | bad inputRelation (fun _ =>
-          (SROutcome.outputJudgement outputRelation (FiatShamir.srClaim D)
-            (FiatShamir.srWitness D)).valid) z} := by
-  let : MeasurableSpace RunOutcome := ⊤
-  let : MeasurableSpace NObs := ⊤
-  let : ∀ stmt, MeasurableSpace (inputRelation.Witness stmt) := fun _ => ⊤
-  rw [← prEvent_eq_evalDist _ _ (measurableSet_setOfPred.mp (measurable_bad inputRelation _)),
-    ← prEvent_eq_evalDist _ _ (measurableSet_setOfPred.mp (measurable_bad inputRelation _)),
+          (SROutcome.outputJudgement (FiatShamir.srClaim D)
+            (FiatShamir.srWitness D)).valid outputRelation) z} := by
+  let : MeasurableSpace (StmtIn × RunOutcome × Option WitIn) := ⊤
+  let : MeasurableSpace (StmtIn × NObs × Option WitIn) := ⊤
+  rw [← prEvent_eq_evalDist_of_discrete (α := StmtIn × NObs × Option WitIn),
+    ← prEvent_eq_evalDist_of_discrete (α := StmtIn × RunOutcome × Option WitIn),
     V.experiment_fiatShamir_extraction world D E adv, prEvent_map]
   apply prEvent_congr_of_support
   intro z hz
@@ -225,40 +205,36 @@ private theorem bad_mass (inputRelation : PromiseRelation StmtIn) (D : Decoder)
   obtain ⟨o, _, hz'⟩ := hz'
   rw [_root_.support_map] at hz'
   obtain ⟨w, _, rfl⟩ := hz'
-  exact and_congr_right fun _ => and_congr_left fun _ => valid_eq D o
+  exact and_congr_left fun _ => valid_eq D o
 
 variable (counts : ℕ ⊕ (ι ⊕ (StmtIn × ChallengeNode plainRoles protocol)) → Prop) [DecidablePred
     counts]
   (Q : ℕ)
 
-private theorem marginal (inputRelation : PromiseRelation StmtIn) (D : Decoder)
-    (E : Extractor.StraightLine World compiled inputRelation.Witness WitOut)
+private theorem marginal (D : Decoder)
+    (E : Extractor.StraightLine World compiled StmtIn WitIn WitOut)
     (adv : NARG.BoundedProver World StmtIn (Path protocol) ProverOut counts Q) :
-    letI : MeasurableSpace StmtIn := ⊤
-    letI : MeasurableSpace NObs := ⊤
-    letI : ∀ stmt, MeasurableSpace (inputRelation.Witness stmt) := fun _ => ⊤
-    𝒟[((world.prod (.cached _)).prod (.fresh _)).experiment
-      (V.fiatShamir.adaptiveExtractionGame (fun x => (D x).reader) E adv.val)].map
-      ExtractionInterface.observation =
+    @Measure.map _ _ ⊤ ⊤ ExtractionInterface.observation
+      (letI : MeasurableSpace (StmtIn × NObs × Option WitIn) := ⊤;
+        𝒟[((world.prod (.cached _)).prod (.fresh _)).experiment
+          (V.fiatShamir.adaptiveExtractionGame (fun x => (D x).reader) E adv.val)]) =
+      letI : MeasurableSpace (StmtIn × NObs) := ⊤
       𝒟[((world.prod (.cached _)).prod (.fresh _)).experiment
         (V.fiatShamir.adaptiveRun adv.val)] := by
-  let : MeasurableSpace StmtIn := ⊤
-  let : MeasurableSpace RunOutcome := ⊤
-  let : MeasurableSpace NObs := ⊤
-  let : ∀ stmt, MeasurableSpace (inputRelation.Witness stmt) := fun _ => ⊤
+  let : MeasurableSpace (StmtIn × NObs × Option WitIn) := ⊤
+  let : MeasurableSpace (StmtIn × NObs) := ⊤
+  let : MeasurableSpace (StmtIn × RunOutcome × Option WitIn) := ⊤
+  let : MeasurableSpace (StmtIn × RunOutcome) := ⊤
   let a := adv.val.toSR
   have h := V.srExtractionInterface_marginal world counts Q (FiatShamir.srWitness D)
     (FiatShamir.srReadOut D) E.toSR ⟨a, (adv.val.isQueryBoundP_toSR_iff ..).mpr adv.property⟩
   dsimp only [Verifier.srExtractionInterface, Verifier.srModel] at h
-  rw [← evalDist_map _ ExtractionInterface.measurable_observation,
-    StatefulOracle.experiment_map] at h
+  rw [← evalDist_map _ measurable_from_top, StatefulOracle.experiment_map] at h
   let project (z : StmtIn × RunOutcome) := (z.1, z.2.nargOutcome)
-  have hp : Measurable project :=
-    measurable_fst.prodMk
-      ((Measurable.of_discrete (f := fun o : RunOutcome => o.nargOutcome)).comp measurable_snd)
+  have hp : Measurable project := measurable_from_top
   have hm := congrArg (fun m : Measure (StmtIn × RunOutcome) => m.map project) h
   rw [← evalDist_map _ hp, ← evalDist_map _ hp, Functor.map_map, Functor.map_map] at hm
-  rw [← evalDist_map _ ExtractionInterface.measurable_observation,
+  rw [← evalDist_map _ measurable_from_top,
     V.experiment_fiatShamir_extraction world D E adv.val, Functor.map_map,
     V.experiment_fiatShamir_outcome world adv.val]
   exact hm
@@ -266,17 +242,13 @@ private theorem marginal (inputRelation : PromiseRelation StmtIn) (D : Decoder)
 /-- At budget `Q` and error `ε`, adaptive Fiat–Shamir knowledge soundness for extractor `E` is
 equivalent to adaptive SR knowledge soundness for its translation. The two judgements use the same
 decoded witness on acceptance. -/
-theorem Verifier.fiatShamir_knowledgeSoundness_iff_sr (inputRelation : PromiseRelation StmtIn)
+theorem Verifier.fiatShamir_knowledgeSoundness_iff_sr (inputRelation : Set (StmtIn × WitIn))
     (D : Decoder)
-    (E : Extractor.StraightLine World compiled inputRelation.Witness WitOut) (ε : ℝ≥0∞) :
+    (E : Extractor.StraightLine World compiled StmtIn WitIn WitOut) (ε : ℝ≥0∞) :
     NARG.Verifier.knowledgeSoundnessWith V.fiatShamir (world.prod (.cached _))
         counts inputRelation outputRelation Q D E ε ↔
       V.srKnowledgeSoundnessWith world counts inputRelation outputRelation (FiatShamir.srClaim D)
         (FiatShamir.srWitness D) (FiatShamir.srReadOut D) E.toSR Q ε := by
-  let : MeasurableSpace StmtIn := ⊤
-  let : MeasurableSpace RunOutcome := ⊤
-  let : MeasurableSpace NObs := ⊤
-  let : ∀ stmt, MeasurableSpace (inputRelation.Witness stmt) := fun _ => ⊤
   constructor
   · intro h adv
     let n := adv.val.toNARG (ProverOut := ProverOut) (fun _ _ => id)
@@ -284,7 +256,7 @@ theorem Verifier.fiatShamir_knowledgeSoundness_iff_sr (inputRelation : PromiseRe
       (SRProver.isQueryBoundP_toNARG_iff ..).mpr adv.property
     obtain ⟨_, _, bound⟩ := h ⟨n, hn⟩
     refine ⟨V.srExtractionInterface_marginal world counts Q _ _ E.toSR adv, le_rfl, ?_⟩
-    have heq := bad_mass world V inputRelation D E n
+    have heq := bad_mass (outputRelation := outputRelation) world V inputRelation D E n
     have roundTrip : n.toSR = adv.val := by
       rw [AdaptiveProver.toSR, show n.nargProgram = _ from SRProver.nargProgram_toNARG ..,
         Functor.map_map]
@@ -294,13 +266,13 @@ theorem Verifier.fiatShamir_knowledgeSoundness_iff_sr (inputRelation : PromiseRe
   · intro h adv
     obtain ⟨_, _, bound⟩ := h
       ⟨adv.val.toSR, (adv.val.isQueryBoundP_toSR_iff counts Q).mpr adv.property⟩
-    exact ⟨marginal world V counts Q inputRelation D E adv, le_rfl,
-      (bad_mass world V inputRelation D E adv.val).le.trans bound⟩
+    exact ⟨marginal world V counts Q D E adv, le_rfl,
+      (bad_mass (outputRelation := outputRelation) world V inputRelation D E
+        adv.val).le.trans bound⟩
 
 /-- The compiled verifier has one extractor that meets the error bound at every budget exactly
 when the SR verifier has one extractor that meets the same bounds using the translated decoder. -/
-theorem Verifier.fiatShamir_knowledgeSoundness_iff_sr_uniform (inputRelation : PromiseRelation
-    StmtIn)
+theorem Verifier.fiatShamir_knowledgeSoundness_iff_sr_uniform (inputRelation : Set (StmtIn × WitIn))
     (D : Decoder) (error : ℕ → ℝ≥0∞) :
     NARG.Verifier.knowledgeSoundness V.fiatShamir (world.prod (.cached _))
         counts inputRelation outputRelation D error ↔
@@ -320,21 +292,22 @@ theorem Verifier.fiatShamir_knowledgeSoundness_iff_sr_uniform (inputRelation : P
 
 /-- Round-by-round knowledge soundness gives one Fiat–Shamir extractor with error
 `(Q + k) * e` at every budget `Q` when all keyed challenge queries count, each round has error
-at most `e`, and every path has at most `k` challenges. On admissible inputs with valid acceptance,
+at most `e`, and every path has at most `k` challenges. On valid acceptance,
 every valid compiled output witness must decode to a valid source output witness
 ([ChiesaYogev2024, v1.2, Theorem 31.3.1]). -/
-theorem Verifier.fiatShamir_knowledgeSoundness_of_rbrKnowledgeSoundness
-    {inputRelation : PromiseRelation StmtIn} (D : Decoder) {W : StmtIn → Transcript plainRoles
+theorem Verifier.fiatShamir_knowledgeSoundness_of_rbrKnowledgeSoundness [Nonempty world.State]
+    {inputRelation : Set (StmtIn × WitIn)} (D : Decoder) {W : StmtIn → Transcript
       protocol → Type}
-    {relOut : (stmt : StmtIn) → (tr : Transcript plainRoles protocol) → StmtOut tr.path → W stmt tr
+    {relOut : (stmt : StmtIn) → (tr : Transcript protocol) → StmtOut → W stmt tr
       → Prop}
     {ε : ChallengeNode plainRoles protocol → ℝ≥0∞} {k : ℕ} {e : ℝ≥0∞}
-    (h : V.rbrKnowledgeSoundnessOfNodes world.impl inputRelation.admissible inputRelation.rel relOut
+    (h : V.rbrKnowledgeSoundnessOfNodes world.impl (fun stmt wit => (stmt, wit) ∈ inputRelation)
+      relOut
       (challengeQueryImpl plainRoles protocol) ε)
-    (decode : ∀ stmt (tr : Transcript plainRoles protocol), WitOut ⟨tr.path, ()⟩ → Option
+    (decode : ∀ stmt (tr : Transcript protocol), WitOut ⟨tr.path, ()⟩ → Option
       (W stmt tr))
-    (hrel : ∀ stmt tr t w, inputRelation.admissible stmt →
-      V.validAcceptance world.impl stmt tr (· = t) → (outputRelation tr.path).rel t w →
+    (hrel : ∀ stmt tr t w, V.validAcceptance world.impl stmt tr {out | out = t} →
+      (t, w) ∈ outputRelation →
       ∃ d, decode stmt tr (FiatShamir.srReadOut D stmt tr.path t w) = some d ∧
         relOut stmt tr t d)
     (hcounts : ∀ key, counts (.inr (.inr key))) (hε : ∀ c, ε c ≤ e)
@@ -343,8 +316,8 @@ theorem Verifier.fiatShamir_knowledgeSoundness_of_rbrKnowledgeSoundness
       outputRelation D
       (fun q => (q + k : ℕ) * e) := by
   obtain ⟨F, bounded⟩ := h
-  let E : SRExtractor ambient StmtIn protocol inputRelation.Witness (fun _ path => WitOut ⟨path,
-    ()⟩) := F.srExtractor decode
+  let E : SRExtractor ambient StmtIn protocol WitIn (fun _ path => WitOut ⟨path, ()⟩) :=
+    F.srExtractor decode
   refine ⟨E.toNARG, fun q => ?_⟩
   apply (V.fiatShamir_knowledgeSoundness_iff_sr world counts q inputRelation D E.toNARG _).mpr
   rw [SRExtractor.toSR_toNARG]

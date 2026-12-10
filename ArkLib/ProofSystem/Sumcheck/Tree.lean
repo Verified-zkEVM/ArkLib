@@ -36,45 +36,46 @@ variable {R deg}
 
 /-- Splitting one round from a replicated protocol recovers the remaining shape path. -/
 theorem split_protocol_succ_suffix {k : ℕ} (msg : R⦃≤ deg⦄[X]) (r : R)
-    (tail : Transcript oracleRoles (protocol R deg k)) :
+    (tail : OracleTranscript (protocol R deg k)) :
     (Path.split (protocol R deg 1) (fun _ => protocol R deg k)
-      (Transcript.path (roles := oracleRoles) (s := (protocol R deg (k + 1))) ⟨msg, r, tail⟩)).2 =
+      (Generic.Transcript.path (roles := oracleRoles) (s := (protocol R deg (k + 1)))
+        ⟨msg, r, tail⟩)).2 =
         tail.path := split_round_suffix msg r tail
 
 /-- Every full transcript projects to the unique shape path, whatever its messages and
 challenges. -/
-theorem project_eq_shape {n : ℕ} (tr : Transcript oracleRoles (protocol R deg n)) :
+theorem project_eq_shape {n : ℕ} (tr : OracleTranscript (protocol R deg n)) :
     tr.path = Interpreted.shape n :=
   Interpreted.shape_unique n _
 
 omit [CommSemiring R] in
 /-- Prepend one round to a transcript of the remaining rounds, at any message carrier. -/
 def consTranscript {M : Type} {eval : M → R → R} {n : ℕ} (msg : M) (chal : R)
-    (tail : Transcript oracleRoles (Interpreted.protocol R M eval n)) :
-    Transcript oracleRoles (Interpreted.protocol R M eval (n + 1)) := ⟨msg, ⟨chal, tail⟩⟩
+    (tail : OracleTranscript (Interpreted.protocol R M eval n)) :
+    OracleTranscript (Interpreted.protocol R M eval (n + 1)) := ⟨msg, ⟨chal, tail⟩⟩
 
 omit [CommSemiring R] in
 /-- The head message of a prepended round is its message. -/
 @[simp] theorem message_consTranscript {M : Type} {eval : M → R → R} {n : ℕ} (msg : M)
-    (chal : R) (tail : Transcript oracleRoles (Interpreted.protocol R M eval n)) :
+    (chal : R) (tail : OracleTranscript (Interpreted.protocol R M eval n)) :
     Interpreted.message (consTranscript msg chal tail) = msg := rfl
 
 omit [CommSemiring R] in
 /-- The head challenge of a prepended round is its challenge. -/
 @[simp] theorem challenge_consTranscript {M : Type} {eval : M → R → R} {n : ℕ} (msg : M)
-    (chal : R) (tail : Transcript oracleRoles (Interpreted.protocol R M eval n)) :
+    (chal : R) (tail : OracleTranscript (Interpreted.protocol R M eval n)) :
     Interpreted.challenge (consTranscript msg chal tail) = chal := rfl
 
 omit [CommSemiring R] in
 /-- The tail of a prepended round is the given transcript. -/
 @[simp] theorem tail_consTranscript {M : Type} {eval : M → R → R} {n : ℕ} (msg : M)
-    (chal : R) (tail : Transcript oracleRoles (Interpreted.protocol R M eval n)) :
+    (chal : R) (tail : OracleTranscript (Interpreted.protocol R M eval n)) :
     Interpreted.tail (consTranscript msg chal tail) = tail := rfl
 
 omit [CommSemiring R] in
 /-- A transcript is determined by its first round and its tail. -/
 theorem consTranscript_eta {M : Type} {eval : M → R → R} {n : ℕ}
-    (tr : Transcript oracleRoles (Interpreted.protocol R M eval (n + 1))) :
+    (tr : OracleTranscript (Interpreted.protocol R M eval (n + 1))) :
     consTranscript (Interpreted.message tr) (Interpreted.challenge tr) (Interpreted.tail tr) = tr :=
   rfl
 
@@ -96,28 +97,26 @@ instance (R : Type) [CommSemiring R] [SampleableType R] (deg k : ℕ) :
 end Uniform
 
 variable (R deg)
-open OracleComp OracleSpec Interactive.Oracle
+open OracleComp OracleSpec
 
-/-- Lift the round-message queries into the queries of the final decision: the ambient oracle
-and the path's oracle bundle. This is the path lift `pathLift` with the input polynomial family.
-The interaction-layer `indexedVerifier` and the compatibility `verifier` both use this lift. -/
-def decisionLift (n : ℕ) {ι : Type} (ambient : OracleSpec ι) (p : Path (protocol R deg n)) :
+/-- Lift the round-message queries into the queries of the final decision: the path's oracle
+bundle. This is the path lift `pathLift` with the input polynomial family. The interaction-layer
+`indexedVerifier` and the compatibility `verifier` both use this lift. -/
+def decisionLift (n : ℕ) (p : Path (protocol R deg n)) :
     QueryImpl (oracleMessageSpec (protocol R deg n) p)
-      (OracleComp (ambient + (pathBundle (polynomialFamily R n deg) (protocol R deg n) p).spec)) :=
-  pathLift ambient (polynomialFamily R n deg) p
+      (OracleComp (pathBundle (polynomialFamily R n deg) (protocol R deg n) p).spec) :=
+  pathLift (polynomialFamily R n deg) p
 
 variable {R deg}
 
-/-- Answering the lifted message queries from the run's data, with ambient queries answered in
-any lawful monad, is a pure computation of the transcript's oracle messages. -/
-theorem simulateQ_decisionLift_monad {n : ℕ} {ι : Type} {ambient : OracleSpec ι}
-    {m : Type → Type} [Monad m] [LawfulMonad m]
-    (impl : QueryImpl ambient m) (p : Path (protocol R deg n))
+/-- Answering the lifted message queries from the run's data is answering them from the
+transcript's oracle messages alone. -/
+theorem simulateQ_answer_decisionLift {n : ℕ} (p : Path (protocol R deg n))
     (data : ∀ i, PolynomialData R n deg i) (pl : (oracleMessageBundle (protocol R deg n) p).Data)
     {α : Type} (oa : OracleComp (oracleMessageSpec (protocol R deg n) p) α) :
-    simulateQ (QueryImpl.addLift impl ((pathBundle (polynomialFamily R n deg) (protocol R deg n)
-      p).answer (data, pl))) (simulateQ (decisionLift R deg n ambient p) oa) =
-      (pure (simulateQ ((oracleMessageBundle (protocol R deg n) p).answer pl) oa) : m α) :=
-  simulateQ_pathLift (inputOracles := polynomialFamily R n deg) impl p data pl oa
+    simulateQ ((pathBundle (polynomialFamily R n deg) (protocol R deg n) p).answer (data, pl))
+        (simulateQ (decisionLift R deg n p) oa) =
+      simulateQ ((oracleMessageBundle (protocol R deg n) p).answer pl) oa :=
+  simulateQ_pathLift (inputOracles := polynomialFamily R n deg) p data pl oa
 
 end Sumcheck

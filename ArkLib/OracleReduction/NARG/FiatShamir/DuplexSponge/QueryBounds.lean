@@ -5,7 +5,7 @@ Authors: Chung Thai Nguyen, Yuxi Zheng, Michele Orrù
 -/
 module
 
-public import ArkLib.Security.DuplexSponge.Sponge
+public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Sponge
 public import VCVio.OracleComp.QueryTracking.QueryBound
 
 /-!
@@ -112,9 +112,9 @@ lemma isTotalQueryBound_squeeze (sponge : DuplexSponge U C) (len : ℕ) :
   induction len generalizing sponge with
   | zero => exact trivial
   | succ n ih =>
-      rw [DuplexSponge.squeeze, duplexOpQueryCount]
+      rw [DuplexSponge.squeeze, DuplexSponge.squeezeOne, duplexOpQueryCount]
       by_cases h : (sponge.squeezePos : ℕ) = (SpongeSize.R U)
-      · simp only [h, ite_true, pure_bind]
+      · simp only [h, ite_true, pure_bind, bind_assoc]
         refine isTotalQueryBound_query_bind_iff.mpr ⟨by omega, fun u => ?_⟩
         refine (isTotalQueryBound_bind
           (n₁ := duplexOpQueryCount (SpongeSize.R U) 1 n) (n₂ := 0) ?_

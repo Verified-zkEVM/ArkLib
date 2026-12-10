@@ -64,7 +64,7 @@ def record : QueryImpl events (StateM (List Entry)) where
 
 /-- The second round sends a message built from both private samples and the first challenge;
 its sample is drawn after that challenge, and a last event runs after the second challenge. -/
-def lastProver (a r : F) : Prover oracleRoles events (protocol F 1 1) (fun _ => Unit) :=
+def lastProver (a r : F) : OracleProverStrategy events (protocol F 1 1) (fun _ => Unit) :=
   (do
     let b ← event 2
     return ⟨affine (b + a) (a * r + 1), pure fun _ => (do
@@ -74,12 +74,12 @@ def lastProver (a r : F) : Prover oracleRoles events (protocol F 1 1) (fun _ => 
       OracleComp events ((_ : F) → OracleComp events Unit)))
 
 /-- Private memory is captured in the continuation, with effects on both sides of a challenge. -/
-def adaptive : Prover oracleRoles events (protocol F 1 2) (fun _ => Unit) :=
+def adaptive : OracleProverStrategy events (protocol F 1 2) (fun _ => Unit) :=
   (do
     let a ← event 0
     return ⟨affine a 1, pure fun r => lastProver a r⟩ :
     OracleComp events ((_ : Sumcheck.Impl.Representation.Message F 1) ×
-      OracleComp events ((_ : F) → Prover oracleRoles events (protocol F 1 1) (fun _ => Unit))))
+      OracleComp events ((_ : F) → OracleProverStrategy events (protocol F 1 1) (fun _ => Unit))))
 
 /-- The zero polynomial has every individual degree at most `1`. -/
 theorem zero_degree : ∀ j, (0 : CPoly.CMvPolynomial 2 F).degreeOf j ≤ 1 := by
@@ -109,7 +109,7 @@ def readVerdict (v : Option (Sumcheck.Spec.StatementRound F 2 (Fin.last 2) × F)
 def adaptiveObserve {d : ℕ} (D : Fin d ↪ F) : Option (F × F × F × F) × List Entry :=
   (simulateQ (QueryImpl.add record (draw 3 2))
     ((fun obs => readVerdict (observe obs)) <$>
-      (verifier F 1 2 D events).run initial original adaptive)).run []
+      (verifier F 1 2 D).run initial original adaptive)).run []
 
 /-- Run a named check, failing with an error if it returns `false`. -/
 def check (label : String) (ok : Unit → Bool) : IO Unit := do
@@ -171,7 +171,7 @@ def quadraticInitial : Sumcheck.Spec.StatementRound F 2 0 := ⟨15, Fin.elim0⟩
 def quadraticObserve : Option (F × F × F × F) × List Entry :=
   (simulateQ (QueryImpl.add record (draw 4 2))
     ((fun obs => readVerdict (observe obs)) <$>
-      (verifier F 2 2 three events).run quadraticInitial (fun _ => quadraticInput)
+      (verifier F 2 2 three).run quadraticInitial (fun _ => quadraticInput)
         (honestProver three quadraticInitial fun _ => quadraticInput))).run []
 
 /-- The final statement of the honest runs with challenges `4`. -/
@@ -196,7 +196,7 @@ def quadraticZeroObserve : Option (F × F × F × F) × List Entry :=
     ((fun obs => obs.2.2.map fun v =>
       (v.1.target, v.1.challenges ⟨0, by decide⟩, v.1.challenges ⟨1, by decide⟩,
         (v.2 ()).val.eval v.1.challenges)) <$>
-      (intervalVerifier (⇑three) events 2 0 (by decide)).run ⟨16, ![4, 4]⟩
+      (intervalVerifier (⇑three) 2 0 (by decide)).run ⟨16, ![4, 4]⟩
         (fun _ => quadraticInput)
         (intervalHonestProver (⇑three) quadratic quadratic_degree 0
           (Sumcheck.intervalInitial 2 0 (by decide) ⟨16, ![4, 4]⟩)))).run []
@@ -226,7 +226,7 @@ def intervalObserve (target : F) : Option (F × F × F × F) × List Entry :=
     ((fun obs => obs.2.2.map fun v =>
       (v.1.target, v.1.challenges ⟨0, by decide⟩, v.1.challenges ⟨1, by decide⟩,
         (v.2 ()).val.eval (Fin.snoc v.1.challenges 0))) <$>
-      (intervalVerifier zeroZero events 1 1 (by decide)).run (afterPrefix target)
+      (intervalVerifier zeroZero 1 1 (by decide)).run (afterPrefix target)
         (fun _ => oneInput)
         (intervalHonestProver zeroZero 1 one_degree 1
           (Sumcheck.intervalInitial 1 1 (by decide) (afterPrefix target))))).run []

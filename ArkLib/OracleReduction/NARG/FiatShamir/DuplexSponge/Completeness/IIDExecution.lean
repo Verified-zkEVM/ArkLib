@@ -9,7 +9,7 @@ public import ArkLib.OracleReduction.NARG.FiatShamir.Codec
 public import ArkLib.OracleReduction.NARG.FiatShamir.DecoderBias
 public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Completeness.TaggedExecution
 public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Nondegeneracy
-public import ArkLib.Security.DuplexSponge.Sponge
+public import ArkLib.OracleReduction.NARG.FiatShamir.DuplexSponge.Sponge
 public import ArkLib.OracleReduction.Prelude
 public import ArkLib.OracleReduction.Security.ChallengePresampling
 public import VCVio.EvalDist.EvalDistEq
@@ -32,10 +32,10 @@ as decoding on demand.
   for each squeeze query.
 * `DuplexSpongeFS.CompletenessError.iidImpl` applies this independent handler only to tagged
   squeezing calls.
-* `DuplexSpongeFS.CompletenessError.decodeVerifierMessages` decodes an encoded challenge tuple
-  coordinatewise.
-* `DuplexSpongeFS.CompletenessError.plannedFinalState` runs the prover on a supplied challenge tuple
-  and retains its final state.
+* `DuplexSpongeFS.CompletenessError.decodeVerifierMessages` decodes an encoded verifier message
+  tuple coordinatewise.
+* `DuplexSpongeFS.CompletenessError.plannedFinalState` runs the prover on a supplied verifier
+  message tuple and retains its final state.
 
 ## Main results
 
@@ -45,7 +45,8 @@ as decoding on demand.
   at a fixed salt under the independent squeeze interpretation with the law from a presampled
   uniform encoded tuple.
 * `DuplexSpongeFS.CompletenessError.decoded_finalState_distance_le` bounds the final-state distance
-  for decoded uniform challenges versus uniform interactive challenges by the sum of decoder biases.
+  for decoded uniform verifier messages versus uniform interactive verifier messages by the sum of
+  decoder biases.
 The IID proof uses ideal uniform samplers for finite alphabets and encoded verifier messages.
 The compiled prover derives verifier messages from the sponge.
 
@@ -131,16 +132,6 @@ end Vectors
 
 variable {U : Type} [SpongeUnit U] [SpongeSize U]
 
-/-- One operational squeeze step, with the absorbing cursor reset before reading. -/
-private def readStep (sponge : CanonicalDuplexSponge U) :
-    OracleComp (forwardPermutationOracle (CanonicalSpongeState U))
-      (U × CanonicalDuplexSponge U) := do
-  let next ← if sponge.squeezePos.val = (SpongeSize.R U) then do
-      let state ← query (spec := forwardPermutationOracle (CanonicalSpongeState U)) sponge.state
-      pure ({ state := state, absorbPos := 0, squeezePos := 0 } : CanonicalDuplexSponge U)
-    else pure { sponge with absorbPos := 0 }
-  pure (next.state[next.squeezePos.val], { next with squeezePos := next.squeezePos + 1 })
-
 /-- List-valued view of the actual squeeze, avoiding irrelevant output-vector casts. -/
 private def squeezeList (sponge : CanonicalDuplexSponge U) (len : ℕ) :
     OracleComp (forwardPermutationOracle (CanonicalSpongeState U))
@@ -155,10 +146,10 @@ private def squeezeList (sponge : CanonicalDuplexSponge U) (len : ℕ) :
 /-- A positive squeeze is its first operational step followed by the remaining output. -/
 private theorem squeezeList_succ (sponge : CanonicalDuplexSponge U) (len : ℕ) :
     squeezeList sponge (len + 1) = (do
-      let head ← readStep sponge
+      let head ← sponge.squeezeOne
       let rest ← squeezeList head.2 len
       pure (head.1 :: rest.1, rest.2)) := by
-  simp only [squeezeList, DuplexSponge.squeeze, readStep, pure_bind]
+  simp only [squeezeList, DuplexSponge.squeeze, DuplexSponge.squeezeOne, pure_bind]
   split <;> simp [SpongeState.get, Vector.toList_cast, Vector.toList_append]
 
 /-- Splitting a squeeze into consecutive lengths preserves all oracle operations. -/
@@ -189,12 +180,13 @@ private theorem squeezeList_within_rate (state : CanonicalSpongeState U) (pos le
       apply Fin.ext
       exact Fin.val_add_one_of_lt hpos
     rw [squeezeList_succ]
-    simp only [readStep, ite_eq_right (Nat.ne_of_lt hpos), pure_bind, hnext]
+    simp only [DuplexSponge.squeezeOne, ite_eq_right (Nat.ne_of_lt hpos), pure_bind, hnext]
     rw [ih (pos + 1) (by omega)]
     have hstate : pos < state.toList.length := by
       simpa using hpos.trans (SpongeSize.R_lt_N (U := U))
     rw [List.drop_eq_getElem_cons hstate, List.take_succ_cons]
-    simp only [pure_bind, Vector.getElem_toList, Nat.add_assoc, Nat.add_comm 1 len]
+    simp only [pure_bind, Vector.getElem_toList, Nat.add_assoc, Nat.add_comm 1 len,
+      SpongeState.get, Fin.getElem_fin, id_eq]
 
 /-- A positive squeeze at the exhausted cursor first requests the next full state. -/
 private theorem squeezeList_full (sponge : CanonicalDuplexSponge U) (len : ℕ) (hlen : 0 < len)
@@ -206,7 +198,7 @@ private theorem squeezeList_full (sponge : CanonicalDuplexSponge U) (len : ℕ) 
   cases len with
   | zero => omega
   | succ len =>
-    simp only [squeezeList_succ, readStep, hpos, Fin.val_last, ↓reduceIte,
+    simp only [squeezeList_succ, DuplexSponge.squeezeOne, hpos, Fin.val_last, ↓reduceIte,
       Fin.val_zero, ite_eq_right (Nat.ne_of_lt (SpongeSize.R_pos U)), pure_bind, bind_assoc]
 
 /-- A short positive squeeze from an exhausted cursor reads a prefix of one fresh state. -/
@@ -341,7 +333,7 @@ end DuplexSpongeFS.CompletenessError.IIDSqueeze
 
 end
 
-/-! ## Decoder bias for presampled challenges -/
+/-! ## Decoder bias for presampled verifier messages -/
 
 section
 
@@ -376,7 +368,7 @@ def decodeVerifierMessages
     (encoded : EncodedVerifierMessages (pSpec := pSpec) (U := U)) : pSpec.Challenges :=
   fun i => codec.decode i (encoded i)
 
-/-- The decoded and uniform challenge tuples satisfy `TV((Vᵢ)ᵢ, (Yᵢ)ᵢ) ≤ ∑ᵢ εᵢ`.
+/-- The decoded and uniform verifier message tuples satisfy `TV((Vᵢ)ᵢ, (Yᵢ)ᵢ) ≤ ∑ᵢ εᵢ`.
 The `Yᵢ ∼ Unif(Challenge(i))` are independent uniform verifier messages, and
 `εᵢ = bias.bound i`. -/
 theorem discreteTVDist_decodeVerifierMessages_uniform_le_sum
@@ -415,9 +407,11 @@ def plannedFinalState (P : Prover unifSpec StmtIn WitIn StmtOut WitOut pSpec)
 variable [∀ i, VCVCompatible (pSpec.Challenge i)]
   [∀ i, SampleableType (pSpec.Challenge i)]
 
+/-- Sample a complete plan of decoded verifier messages uniformly. -/
 noncomputable local instance decodedPlanSampler :
     SampleableType pSpec.Challenges := sampleableVerifierMessages
-/-- Presampling a uniform plan gives the same honest state as drawing each challenge on demand. -/
+/-- Presampling a uniform plan gives the same honest state as drawing each verifier message on
+demand. -/
 theorem plannedFinalState_uniform
     (P : Prover unifSpec StmtIn WitIn StmtOut WitOut pSpec) (stmt : StmtIn) (wit : WitIn) :
     (($ᵗ pSpec.Challenges) >>= plannedFinalState P stmt wit) =ᵈ
@@ -483,7 +477,7 @@ private def decodedChallengeImpl (decode : ∀ i, Code i → pSpec.Challenge i) 
   toFun q := decode q.1 <$> ($ᵗ (Code q.1))
 
 /-- Presampling `c ∼ Unif(∏ᵢ Code(i))` and returning `decodeᵢ(cᵢ)` gives the same joint law
-`(result, σ_final)` as drawing `cᵢ ∼ Unif(Code(i))` at each ordered challenge call.
+`(result, σ_final)` as drawing `cᵢ ∼ Unif(Code(i))` at each ordered verifier message call.
 Here `σ_final` is the final ambient state. -/
 private theorem OrderedChallenges.presample_decoded {α σ : Type} {lo hi : ℕ}
     {oa : OracleComp (oSpec + [pSpec.Challenge]ₒ) α}
@@ -551,6 +545,7 @@ variable {n : ℕ} {pSpec : ProtocolSpec n}
   {StmtIn WitIn StmtOut WitOut U : Type}
   [SpongeUnit U] [SpongeSize U] [Codec pSpec U] [VCVCompatible U]
 
+/-- Sample the sponge alphabet uniformly through its `Fintype` instance. -/
 noncomputable local instance iidExecutionUnitSampler :
     SampleableType U := SampleableType.ofFintype _
 
@@ -559,6 +554,7 @@ noncomputable def iidImpl (publicImpl : QueryImpl (duplexSpongeOracle StmtIn U) 
     QueryImpl (TaggedExecution.spec StmtIn U) ProbComp :=
   QueryImpl.id' unifSpec + (publicImpl + iidForward)
 
+omit [SpongeUnit U] in
 /-- Private coins retain their original law in the IID interpretation. -/
 theorem simulateQ_iid_coins {A : Type}
     (publicImpl : QueryImpl (duplexSpongeOracle StmtIn U) ProbComp)
@@ -572,6 +568,7 @@ theorem simulateQ_iid_coins {A : Type}
   rw [h]
   simp
 
+omit [SpongeUnit U] in
 private theorem simulateQ_iid_hash {A : Type}
     (publicImpl : QueryImpl (duplexSpongeOracle StmtIn U) ProbComp)
     (oa : OracleComp (StmtIn →ₒ Vector U (SpongeSize.C U)) A) :
@@ -582,6 +579,7 @@ private theorem simulateQ_iid_hash {A : Type}
   apply QueryImpl.ext; intro q
   simp [QueryImpl.compose, iidImpl]
 
+omit [SpongeUnit U] in
 private theorem simulateQ_iid_normal {A : Type}
     (publicImpl : QueryImpl (duplexSpongeOracle StmtIn U) ProbComp)
     (oa : OracleComp (forwardPermutationOracle (CanonicalSpongeState U)) A) :
@@ -592,6 +590,7 @@ private theorem simulateQ_iid_normal {A : Type}
   apply QueryImpl.ext; intro q
   simp [QueryImpl.compose, iidImpl]
 
+omit [SpongeUnit U] in
 private theorem simulateQ_iid_special {A : Type}
     (publicImpl : QueryImpl (duplexSpongeOracle StmtIn U) ProbComp)
     (oa : OracleComp (forwardPermutationOracle (CanonicalSpongeState U)) A) :

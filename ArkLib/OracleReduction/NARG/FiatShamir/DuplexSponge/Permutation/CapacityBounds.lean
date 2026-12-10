@@ -503,7 +503,7 @@ theorem hybridImpl_support_invariants (t : Tables State)
     rw [answerLaw_eq_uniformExtensions, support_map] at ha
     obtain ⟨p, _, rfl⟩ := ha
     refine ⟨⟨DualTable.recordExtension t.original p _
-      ((reply_eq_iff p.1 q _).mp rfl)⟩, ?_⟩
+      ((permutationOracleImpl_eq_iff p.1 q _).mp rfl)⟩, ?_⟩
     simp only [Tables.recordNormal, Tables.combined, List.length_append,
       List.length_singleton]
     omega
