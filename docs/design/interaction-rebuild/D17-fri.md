@@ -102,15 +102,17 @@ roots, evaluated at `β`. The points of a query fiber are such roots when `hs` h
 notation. For each query position `z` in `zs` and each level `i ≤ k`, the loop body does the
 following:
 
-1. It reads word `i` at the `2 ^ s i` distinct points `fiberPoint ω s hs z i t` of the domain of
-   word `i`, `ω.subdomain (foldingPrefix s i)`. These are the points whose `2 ^ s i`-th power is
+1. It reads word `i` at the `2 ^ s i` distinct points `S = fiberPoint ω s hs z i` of the domain
+   of word `i`, `ω.subdomain (foldingPrefix s i)`, with one query per point (`readWord`). These
+   are the points whose `2 ^ s i`-th power is
    `foldPoint ω s z i = ω z ^ 2 ^ foldingPrefix s (i + 1)` (`fiberPoint_pow`). Their indices are
    `fiberIndex hr u t`, where `u` is the index of `z` in that domain and `hr` is
    `le_sub_foldingPrefix s hs i`.
 2. It reads the next value at `foldPoint ω s z i`: word `i + 1` if `i < k`, and the final
    polynomial `q` if `i = k` (`nextValue`).
-3. It checks `RoundConsistency.roundConsistencyCheck (α i) points next`: the interpolant of the
-   values read in step 1, evaluated at `α i`, equals the next value.
+3. It checks `(interpolant S ys).eval (α i) == next`: the interpolant of the values `ys` read in
+   step 1, evaluated at `α i`, equals the next value. This is
+   `RoundConsistency.roundConsistencyCheck` written out.
 
 `eval_queryRound` states the result: one check named `"fold"` per query and level, in order,
 each equal to `foldConsistent ω s hs w α q (zs m) i`. On acceptance the decision makes
