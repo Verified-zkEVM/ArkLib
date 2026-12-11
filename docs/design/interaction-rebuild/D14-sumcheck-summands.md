@@ -178,6 +178,7 @@ The theorems hold for every summand `S`, with no hypothesis on it:
 | `sumcheck_rbrKnowledgeSoundness` | round-by-round knowledge soundness with `Unit` witnesses and the same errors |
 | `oracleVerifier_sumcheck` | the verifier is the same for every type of prover state, and the soundness theorems above therefore hold for each |
 | `eval_sumcheck_target`, `eval_sumcheck_succ_target`, `output_sumcheck_eq_of_verifyWith_eq_some` | the output claim: the target is `sumcheckTarget`, the last message at the last challenge after at least one round, and the accepted statement is `(sumcheckTarget R deg k t tr, S.fixStmts r x)` |
+| `eval_sumcheck_checks`, `eval_sumcheck_checks_boolean` | the checks of the loop on every transcript: one `"sum"` check per round, in order. Round `i` checks its message `gᵢ` summed over `D` (for `D = ![0, 1]`, `gᵢ(0) + gᵢ(1)`) against the target of round `i`, which is `sumcheckRoundTargets`: the input target for the first round and `gᵢ₋₁(rᵢ₋₁)` after it (`sumcheckRoundTargets_zero`, `sumcheckRoundTargets_succ`) |
 
 The soundness theorems assume that `R` is a finite integral domain (`IsDomain R`, `Fintype R`)
 and that the loop draws its challenges uniformly (`Choreo.uniformDraw`, through
@@ -487,54 +488,71 @@ Items 1, 3 and 5 describe existing code where they name declarations in
    its final claim to Spartan's second Sum-check. The blocks `Spartan.rowValues` and
    `Spartan.batch`, the summand `Spartan.batchedSummand` and the final check
    `Spartan.batchedFinalEval` in `ArkLib/ProofSystem/Spartan/Choreo/` implement it, and
-   [D19](D19-spartan.md) records them. The legacy files that the item cites
-   (`ArkLib/ProofSystem/Spartan/`) fix the mathematics. Write `ℓ_m` and `ℓ_n` for the
+   [D19](D19-spartan.md) records them. The legacy files under `ArkLib/ProofSystem/Spartan/` that
+   the item cites as background fix the mathematics. The new blocks import none of them. Write
+   `ℓ_m` and `ℓ_n` for the
    numbers of row and column variables, `M_A`, `M_B` and `M_C` for the multilinear extensions of the
    matrices, `Z` for the multilinear extension of the assignment built from the public input `x` and
    the witness, and `ρ_A`, `ρ_B`, `ρ_C` for the batching coefficients. The domain is `D = ![0, 1]`.
 
    - **The first chain's final claim.** The first chain runs the `eq`-weighted summand of item 1
-     with `G` of item 2 and degree `3` over the `ℓ_m` row variables, from the claim with target
-     `0`, scalar `c = 1` and point `τ`. Its final claim has a target `t`, the public input, and
-     the scalar `c = eq(τ, r_x)`, where `r_x` lists the row challenges in draw order. Its oracles
-     are the row-restricted matrix tables, which answer a column query `y` with the query
-     `(r_x, y)` to the original tables, and the original witness table. The point `r_x` itself is
-     needed only by a stage that queries the original matrix tables. `recordChallenges` adds it
-     to the statement.
-   - **The evaluation step.** The prover sends the three row values `v_A`, `v_B`, `v_C` in the
-     clear, and the verifier checks `eq(τ, r_x) · (v_A v_B − v_C) = t`
-     (`Spartan.Evaluation.check`). The check keeps the factor `eq(τ, r_x)` also when it is zero.
-     The output claim states that each `v_i` is the value of the `i`-th row product at `r_x`
-     (`Spartan.Evaluation.outputRelation`). The check alone does not establish this claim, and
-     the step draws no challenge. If the input claim is false and the check passes, some `v_i` is
-     wrong, which makes the output claim false.
-   - **Batching.** After the prover has sent the three values, the verifier draws `ρ_A`, `ρ_B`,
-     `ρ_C` independently and uniformly, and the new target is `∑ᵢ ρᵢ vᵢ`
-     (`Spartan.Batching.batch`). If some `v_i` is wrong, the vector of errors is nonzero, and over
-     a finite field the new claim is true with probability exactly `1 / |R|`
-     (`Spartan.Batching.independent_batch_collision_eq_inv_card`, for a fixed false vector and
-     uniform coefficients; `Spartan.Batching.batch_rbrKnowledgeSoundness` gives the matching
-     security bound). This loss is separate from the Sum-check errors.
-   - **The second summand.** Over the `ℓ_n` column variables, the second chain proves
-     `∑_{y} (∑ᵢ ρᵢ M_i(r_x, y)) · Z(y) = ∑ᵢ ρᵢ vᵢ` (`Spartan.Algebra.secondVirtual`,
-     `Spartan.Batching.outputRelation`). For the true row values the left side equals the right
-     side (`Spartan.Batching.cubeSum_eq_batchedClaim`). The summand is a product of two multilinear
-     polynomials and has individual degree at most two (`Spartan.Algebra` proves
-     `degreeOf i ≤ 2`). One workable choice keeps the row-restricted
-     matrix tables and the original witness table as oracles throughout the chain. The statement
-     holds the public input, the coefficients `ρ` and the prefix of column challenges drawn so
-     far, from which `poly` computes `Z` with its first variables fixed. `fixStmt r` appends `r`
-     to the prefix. `fixOracle r` answers a matrix query at the remaining column point `y` with
-     the query `Fin.cons r y` and forwards witness queries unchanged. The present `Summand`
-     structure expresses this choice without a new field.
-   - **The terminal check.** The final claim of the second chain has a target `e` and the column
-     point `r_y`. The verifier queries each restricted matrix table once, which queries the
-     original table at `(r_x, r_y)`, and queries the witness table once at the first coordinates
-     of `r_y` (`Spartan.Realization.witnessPoint`). It computes
-     `(∑ᵢ ρᵢ M_i(r_x, r_y)) · Z(r_y)` from these four answers, `ρ`, `r_y` and the public input,
-     and compares the result with `e` (`Spartan.Terminal.queryValue`,
-     `Spartan.Realization.terminalValue`).
-     This is a `Summand.FinalEval` program for the second summand (item 3).
+     with `G` of item 2 (`Spartan.residualSummand`) and degree `3` over the `ℓ_m` row variables,
+     from the claim with target `0`, scalar `c = 1` and point `τ`. Its final claim has a target
+     `t`, the public input, and the scalar `c = eq(τ, r_x)`, where `r_x` lists the row challenges
+     in draw order (`Spartan.fixStmts_eqWeighted_residualSummand`). Its oracles are the
+     row-restricted matrix tables, which answer a column query `y` with the query `(r_x, y)` to
+     the original tables (`Spartan.matrixOracle_answer_restrictOracle`), and the original
+     witness table (`Spartan.restrictOracle_snd`). No later stage needs `r_x` itself: the
+     restricted tables route each query to it. Spartan therefore does not use
+     `recordChallenges`.
+   - **The evaluation step** (`Spartan.rowValues`). The prover sends the three row values `v_A`,
+     `v_B`, `v_C` in the clear, and the verifier checks `eq(τ, r_x) · (v_A v_B − v_C) = t`
+     (`Spartan.eval_rowValues`; background: the legacy `Spartan.Evaluation.check`). The check
+     keeps the factor `eq(τ, r_x)` also when it is zero. The output claim states that each `v_i`
+     is the value of the `i`-th row product at `r_x` (`Spartan.rowValuesLanguage`). The check
+     alone does not establish this claim, and the step draws no challenge. If the input claim is
+     false and the check passes, some `v_i` is wrong, which makes the output claim false
+     (`Spartan.rowValues_rbrSoundness`, with error `0`).
+   - **Batching** (`Spartan.batch`). After the prover has sent the three values, the verifier
+     draws `ρ_A`, `ρ_B`, `ρ_C` independently and uniformly, and the new target is
+     `Spartan.batchedValue ρ v`, the left-associated sum `ρ_A v_A + ρ_B v_B + ρ_C v_C`
+     (`Spartan.batchedValue_eq_sum` writes it as `∑ᵢ ρᵢ vᵢ`). If some `v_i` is wrong, the two
+     vectors differ, and over a finite field their batched values agree with probability at most
+     `1 / |R|` (`Spartan.prob_batchedValue_eq_le`). `Spartan.batch_rbrSoundness` charges this
+     error to the challenge `ρ`. This loss is separate from the Sum-check errors. Background: the
+     legacy development proves the matching bound as
+     `Spartan.Batching.independent_batch_collision_eq_inv_card`.
+   - **The second summand** (`Spartan.batchedSummand`). Over the `ℓ_n` column variables, the
+     second chain proves `∑_{y} (∑ᵢ ρᵢ M_i(r_x, y)) · Z(y) = ∑ᵢ ρᵢ vᵢ`
+     (`Spartan.mem_language_batchedSummand_iff`). For the true row values the left side equals
+     the right side (`Spartan.mem_language_batchedSummand_rowValues`). The summand is a product
+     of two multilinear polynomials and has individual degree at most two
+     (`Spartan.degreeOf_batchedPoly_le`). The fields are as follows.
+     - The oracles at every arity are the row-restricted matrix tables and the original witness
+       table, the final oracles of the first chain (`Spartan.batchedSummand_oracle`).
+     - The statement holds the public input, the coefficients `ρ` and the list of column
+       challenges drawn so far, with the invariant that its length plus the number of variables
+       left is `ℓ_n`.
+     - `poly` restricts the batched column table and the assignment table to that list
+       (`Spartan.batchedPoly`, `Spartan.restrictTable`).
+     - `fixStmt r` appends `r` to the list (`Spartan.batchedSummand_fixStmt`). After the whole
+       chain the list is the column challenges in draw order
+       (`Spartan.fixStmts_batchedSummand`).
+     - `fixOracle r` is `OracleMap.id`: fixing a column variable leaves the oracles as they are
+       (`Spartan.fixOracles_batchedSummand_f`).
+
+     The present `Summand` structure expresses this choice without a new field.
+   - **The terminal check** (`Spartan.batchedFinalEval`). The final claim of the second chain has
+     a target `e` and the list of the `ℓ_n` column challenges. The verifier forms the full column
+     point `r_y = columnPoint pre Fin.elim0` from the list (`Spartan.columnPoint`). It queries
+     each restricted matrix table once at `(Fin.elim0, r_y)`, which queries the original table at
+     `(r_x, r_y)`, and queries the witness table once at
+     `Spartan.Realization.witnessPoint pp r_y`, the witness coordinates of `r_y`. It computes
+     `(∑ᵢ ρᵢ M_i(r_x, r_y)) · Z(r_y)` from these four answers, `ρ`, `r_y` and the public input
+     (`Spartan.terminalValue`, with `Spartan.Realization.assignmentEval`), and compares the result
+     with `e` (`Spartan.mem_language_zero_batchedSummand_iff`). This is a `Summand.FinalEval`
+     program for the second summand (item 3). Background: the legacy `Spartan.Terminal.queryValue`
+     and `Spartan.Realization.terminalValue` compute the same value.
 
    The two chains add `3 ℓ_m / |R|` and `2 ℓ_n / |R|`. With the zero-check's `ℓ_m / |R|` and
    batching's `1 / |R|`, the total is the legacy ledger `(4 ℓ_m + 2 ℓ_n + 1) / |R|`

@@ -17,8 +17,9 @@ round-by-round soundness and knowledge soundness, and its soundness. The whole p
 - `RowValues.lean`: the two blocks between the Sum-checks, `Spartan.rowValues` and
   `Spartan.batch`, with their completeness and round-by-round soundness.
 - `Protocol.lean`: the whole protocol `Spartan.spartan`, the part after the witness step
-  `Spartan.spartanAfterWitness`, their expansions into `Choreo.bind`, and the read-back theorem
-  `Spartan.eval_spartan`.
+  `Spartan.spartanAfterWitness`, their expansions into `Choreo.bind`, the read-back theorems
+  `Spartan.eval_spartan` and `Spartan.eval_spartan_rounds`, and the extractor
+  `Spartan.spartanExtract`.
 - `Security.lean`: the input relation `Spartan.r1csRelation`, the round-by-round errors, and the
   security theorems of the whole protocol.
 
@@ -86,10 +87,18 @@ for the assignment built from the public input and the witness.
 `Spartan.spartanAfterWitness` is the same block without line 1. Its input is the R1CS statement
 with the index and witness oracles, and it has no private witness.
 
-No stage copies or folds a table. After round `k` of the first Sum-check, the matrix oracle
-answers a query `(i, r', y)` with one query `(i, Fin.cons r r', y)` to the oracle before it
-(`Spartan.fixMatrixOracle`). At the end, the final check's query `(i, Fin.elim0, r_y)` is one
-query to the index oracle at `(r_x, r_y)`.
+The verifier's oracle routing copies and folds no table. After round `k` of the first
+Sum-check, the matrix oracle answers a query `(i, r', y)` with one query `(i, Fin.cons r r', y)` to
+the oracle before it (the query map `impl` of `Spartan.fixMatrixOracle`). At the end, the final
+check's query `(i, Fin.elim0, r_y)` is one query to the index oracle at `(r_x, r_y)`.
+
+The honest prover does compute on tables. In the first Sum-check, the data map of
+`Spartan.fixMatrixOracle` fixes the first row variable of each column slice with
+`CMvPolynomial.partialEvalFirst`. In the second Sum-check, the oracle data stay as they are
+(`OracleMap.id`), and the summand `Spartan.batchedPoly` restricts the batched column table and the
+assignment table to the column challenges drawn so far (`Spartan.restrictTable`). The restriction
+folds each table once at those challenges (`Spartan.foldTable`) and interpolates the folded
+table. The prover computes it again in each round from the list of challenges.
 
 ## 4. Reading the protocol back
 
@@ -106,6 +115,25 @@ checks of the first Sum-check from `(0, (x, 1, τ))`, the `"row values"` check, 
 second Sum-check from `(batchedValue ρ v, (x, ρ, []))`, and the `"final"` check, whose four
 oracle answers the theorem writes out. The checks of each Sum-check are those of the loop's own
 evaluation, `(S.sumcheck D n W c).eval`.
+
+`Spartan.eval_spartan_rounds` reads these handoffs back. Write `g₁, r_x` for the messages and
+challenges of the first Sum-check and `g₂, r_y` for those of the second. The theorem lists:
+
+- one `"sum"` check per round of the first Sum-check: round `i` checks `g₁ᵢ(0) + g₁ᵢ(1)` against
+  `0` for the first round and against `g₁ᵢ₋₁(r_xᵢ₋₁)` after it;
+- the `"row values"` check `eq(τ, r_x) · (v_A v_B − v_C) = t`, where `t` is the target that the
+  first Sum-check ends in;
+- one `"sum"` check per round of the second Sum-check, with first target `batchedValue ρ v`;
+- the `"final"` check, which applies `terminalValue` to the answers of the original index
+  tables `M` at `(r_x, r_y)` and of the original witness table `w` at `witnessPoint pp r_y`.
+
+The per-round checks come from the general lemma `Sumcheck.Relative.Summand.eval_sumcheck_checks`
+of #1756's loop and its form `eval_sumcheck_checks_boolean` over the points `0` and `1`, which
+this PR adds to `Loop.lean`. The round targets are `Sumcheck.Relative.sumcheckRoundTargets`. The
+handoffs are rewritten with `eval_sumcheck_stmt`, `eval_sumcheck_target`, `eval_sumcheck_data`,
+`Spartan.fixStmts_eqWeighted_residualSummand`, `Spartan.fixStmts_batchedSummand` and the
+oracle answers of the restricted tables (`Spartan.matrixOracle_answer_restrictOracle`,
+`Spartan.restrictOracle_snd`).
 
 ## 5. Security statements
 
@@ -138,7 +166,20 @@ theorem spartan_rbrKnowledgeSoundness :
     (Choreo.oracleVerifier (spartan R pp)).rbrKnowledgeSoundnessOfNodes (r1csRelation R pp)
       (fun _ _ out (_ : Unit) => out ∈ Set.univ) ⟨Choreo.uniformDraw (spartanProtocol R pp)⟩
       (spartanError R pp)
+
+theorem spartan_extractAlong :
+    ∃ F : KnowledgeStateFunction oracleRoles (spartanProtocol R pp)
+        (R1CS.Statement R pp.toSizeR1CS × (matrixOracle R pp pp.ℓ_m).Data) (fun _ _ => Unit)
+        (fun _ => R1CS.Witness R pp.toSizeR1CS) (r1csRelation R pp)
+        (fun stmt tr _ => (Choreo.oracleVerifier (spartan R pp)).validAcceptance stmt tr
+          {out | out ∈ Set.univ}),
+      F.LocallyBoundedOfNodes ⟨Choreo.uniformDraw (spartanProtocol R pp)⟩ (spartanError R pp) ∧
+      ∀ stmt tr, F.extractAlong stmt tr () = some (spartanExtract tr)
 ```
+
+`Spartan.spartanExtract tr` is `tr.1`, the witness table that the prover sends in line 1. It is
+an executable function on transcripts. `spartan_extractAlong` states that the knowledge state
+function behind `spartan_rbrKnowledgeSoundness` extracts with it on every transcript.
 
 `Spartan.spartanError` charges each challenge node the error of its stage:
 
@@ -186,16 +227,24 @@ drops the `True` conjunct between the stages.
    the batched values agree with probability at most `1 / |R|`.
 2. Line 1 is round-by-round sound with error `0` from the instances that have a witness
    (`Choreo.attachWitness_rbrSoundness`): if the sent table puts the claim in `r1csLanguage`,
-   that table is a witness for `r1csRelation`.
+   the claim has a witness for `r1csRelation`. In Spartan that witness is the sent table.
 3. `Spartan.spartan_rbrSoundness` composes 1 and 2. `Spartan.spartan_soundness` follows from it
    and `sum_spartanError_le` by `Choreo.soundness_of_rbrSoundness_le`.
 
-**Knowledge soundness.** Line 1 is round-by-round knowledge sound with error `0`, with the
-extractor that reads the witness from the oracle message
-(`Choreo.attachWitness_rbrKnowledgeSoundness`). Lines 2 to 7 have witness `Unit`, and their
-round-by-round soundness gives round-by-round knowledge soundness with the same errors
-(`Choreo.rbrKnowledgeSoundness_of_rbrSoundness`). `Choreo.rbrKnowledgeSoundness_bind` composes
-the two into `Spartan.spartan_rbrKnowledgeSoundness`.
+**Knowledge soundness.** `Spartan.spartan_extractAlong` comes from the general lemma
+`Choreo.attachWitness_bind_extractAlong` in `ArkLib/Interactive/Choreo/AttachWitness.lean`,
+which this PR adds. For a script `s` that is round-by-round sound, the lemma builds the knowledge
+state function of `attachWitness` followed by `s` by name. Its first part is the certificate of
+`attachWitness`, with error `0`, whose extractor reads the witness from the oracle message. Its
+second part is the state function of `s` with witness `Unit`
+(`StateFunction.toKnowledgeStateFunction`). The lemma shows that the composed function is locally
+bounded by the combined errors and extracts `tr.1` on every transcript. The bound on the second
+part is the general lemma `StateFunction.locallyBoundedOfNodes_toKnowledgeStateFunction` in
+`ArkLib/Interactive/Security/RoundByRound/KnowledgeOfSoundness.lean`, also new here.
+`Spartan.spartan_rbrKnowledgeSoundness` is a corollary: it forgets the extractor
+(`OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_nodes`). The composition
+`Choreo.rbrKnowledgeSoundness_bind` would give the same theorem. Its knowledge state function is
+existential, and for that reason it cannot state which extractor it uses.
 
 ## 7. Decisions
 
@@ -210,21 +259,21 @@ the two into `Spartan.spartan_rbrKnowledgeSoundness`.
 3. **The input line is `input x`.** The oracles and the witness pass to the stages unnamed, and
    the block has no unused names. The last `run` line names the prover state type `Unit`
    explicitly, because elaboration cannot infer it there.
-4. **The batched target is `batchedValue ρ v`.** It is `ρ_A v_A + (ρ_B v_B + ρ_C v_C)` by
-   definition and `∑ᵢ ρᵢ vᵢ` by `Spartan.batchedValue_eq_sum`. The batched summand reads `ρ`
-   with the same function, so the bridge between `batch` and the second Sum-check rewrites no
-   sum.
+4. **The batched target is `batchedValue ρ v`.** Its definition is the left-associated sum
+   `ρ .A * v .A + ρ .B * v .B + ρ .C * v .C`, and `Spartan.batchedValue_eq_sum` writes it as
+   `∑ᵢ ρᵢ vᵢ`. The batched summand reads `ρ` with the same function. For this reason the bridge
+   between `batch` and the second Sum-check rewrites no sum.
 5. **The blocks between the Sum-checks have prover state `Unit`.** The honest row values
    `rowValuesAt pp x o` are read from the oracle data, which holds the witness table after
    line 1.
 6. **The degree of the first Sum-check is written `2 + 1`**, the degree of `eqWeighted` over a
-   summand of degree `2`, so that the shape matches the loop's type without a cast.
+   summand of degree `2`. In this form the shape matches the loop's type without a cast.
 7. **The uniform-challenge instance is stated over free sizes.** Instance search for
    `Choreo.HasUniformChallenges` on the whole Spartan shape exceeds the default
    `synthInstance.maxSize`. `Protocol.lean` gives the instance for the shape after line 1 by
-   splitting the appends by hand, over free `m n : ℕ`. Stated at `pp.ℓ_m` and `pp.ℓ_n` it would
-   not match a concrete `pp` whose fields reduce to numerals. Search finds the instance for the
-   whole shape through the append with line 1.
+   splitting the appends by hand, over free `m n : ℕ`. An instance stated at `pp.ℓ_m` and
+   `pp.ℓ_n` would not match a concrete `pp` whose fields reduce to numerals. Search finds the
+   instance for the whole shape through the append with line 1.
 8. **Soundness over a finite field.** The batching bound needs a field: over a ring with zero
    divisors, a nonzero linear form can vanish on more than a `1 / |R|` fraction of the points.
    The Sum-check bounds hold over a finite integral domain, but the composed theorems assume
@@ -247,20 +296,23 @@ is the polynomial IOP alone:
   `2 ^ ℓ_n` and `2 ^ ℓ_w` (section 9).
 - **The assignment layout** is that of `ArkLib/ProofSystem/Spartan/Algebra/Layout.lean`. The
   final check computes the assignment's value at `r_y` from the public input and one witness
-  query at `witnessPoint pp r_y` (`Spartan.assignmentValue`).
+  query at `Spartan.Realization.witnessPoint pp r_y`, with the arithmetic
+  `Spartan.Realization.assignmentEval` of `Algebra/Realization.lean`
+  (`Spartan.assignmentEval_witnessOracle_answer`).
 
 The plan is the scope document that preceded this PR; it is not in the repository. The
 implementation departs from it as follows.
 
 - **Completeness has no sampler.** The plan stated
   `(spartan R pp).PerfectlyComplete r1csRelation ⊤ (spartanDraw R pp)`. `Choreo.PerfectlyComplete`
-  quantifies over every transcript and takes no sampler, so the theorem has none. Its output
-  relation is `Set.univ`.
+  takes no sampler. It quantifies over the support of the honest joint run (`Choreo.jointRun`)
+  from a related input and witness, and every challenge value is in that support. The theorem
+  therefore has no sampler. It says nothing about transcripts off the honest run: a dishonest
+  first message can fail the checks. Its output relation is `Set.univ`.
 - **The sampler is `Choreo.uniformDraw`.** The plan's `spartanDraw` is
   `⟨Choreo.uniformDraw (spartanProtocol R pp)⟩`, and no separate name exists.
 - **The output relation of knowledge soundness is `out ∈ Set.univ`.** The plan wrote
-  `fun _ _ _ _ => True`. The form `out ∈ Set.univ` is what
-  `Choreo.rbrKnowledgeSoundness_of_rbrSoundness` produces from the output set `Set.univ` of
+  `fun _ _ _ _ => True`. The form `out ∈ Set.univ` comes from the output set `Set.univ` of
   `spartanAfterWitness_rbrSoundness`, and it holds for every output.
 - **Two soundness theorems for the whole protocol.** The plan's soundness of "the part after
   step 1" is `spartanAfterWitness_rbrSoundness`. The implementation also proves
@@ -270,9 +322,12 @@ implementation departs from it as follows.
   protocol.
 - **The witness step is `Choreo.attachWitness`.** The plan called the general lemma
   `Choreo.sendWitness`. #1756 added it as `Choreo.attachWitness`.
-- **`eval_spartan` lists the checks of each loop as the loop's evaluation**, not as one `"sum"`
-  check per round written out. #1756 has no lemma that writes the loop's check list round by
-  round.
+- **Two read-back theorems.** `eval_spartan` lists the checks of each loop as the loop's
+  evaluation. `eval_spartan_rounds` writes them out as one `"sum"` check per round, with the
+  general lemma `Sumcheck.Relative.Summand.eval_sumcheck_checks` that this PR adds to #1756's
+  loop.
+- **A certified extractor.** The plan named no extractor. `spartanExtract` and
+  `spartan_extractAlong` name it and prove that the knowledge state function uses it.
 
 ## 9. Open items
 
@@ -280,7 +335,7 @@ The following are intended, not existing.
 
 - **Ordinary knowledge soundness.** The plan lists `spartan_knowledgeSoundness` as a corollary.
   The interaction layer has no theorem that turns round-by-round knowledge soundness of an
-  oracle verifier into ordinary knowledge soundness, so the corollary waits for that theorem or
+  oracle verifier into ordinary knowledge soundness. The corollary waits for that theorem or
   goes through the plain verifier (`rbrKnowledgeSoundness_toPlain_iff`).
 - **Fiat–Shamir and state restoration.** No theorem instantiates them for Spartan.
 - **Arbitrary R1CS sizes.** The block takes power-of-two sizes. A padding front end from
