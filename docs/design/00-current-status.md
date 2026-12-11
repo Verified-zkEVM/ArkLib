@@ -211,6 +211,21 @@ The soundness error is
 `caError G C δ δ + ∑ j, foldingError j + ENNReal.ofReal (1 - min θ δ) ^ l`. No theorem uses legacy
 batched FRI. Knowledge soundness of batched FRI is intended, not existing.
 
+Spartan for R1CS on the interaction layer is written as `Choreo` scripts in
+`ArkLib/ProofSystem/Spartan/Choreo/` ([D19](interaction-rebuild/D19-spartan.md), this branch). The
+whole protocol is one `protocol` block, `Spartan.spartan`, with seven lines: the prover sends its
+witness as an oracle (`Choreo.attachWitness`), then the zero-check round, the first Sum-check, the
+row values, the batching challenge, the second Sum-check and the final check run in order.
+`eval_spartan` lists the verifier's checks for a full transcript in the paper's order.
+`spartan_perfectlyComplete` proves perfect completeness from `r1csRelation`.
+`spartan_rbrKnowledgeSoundness` proves round-by-round knowledge soundness from `r1csRelation`,
+with an extractor that reads the witness from the oracle message. `spartan_rbrSoundness` and
+`spartan_soundness` prove round-by-round soundness and soundness for instances with no satisfying
+witness, with error `(4 ℓ_m + 2 ℓ_n + 1) / |R|` over a finite field with uniform challenges
+(`sum_spartanError_le`). The proofs compose the theorems of the stages. No module in the folder
+imports the legacy Spartan specification, and no result transfers from it. Ordinary knowledge
+soundness of the new Spartan is intended, not existing.
+
 Sumcheck on the interaction layer is the relative Sumcheck in
 [`ArkLib/ProofSystem/Sumcheck/Relative/`](../../ArkLib/ProofSystem/Sumcheck/Relative/), which
 record [D14](interaction-rebuild/D14-sumcheck-summands.md) describes. The frozen Sumcheck
@@ -415,7 +430,8 @@ The preserved `archive/oracle-reduction-v2-pre-split` branch contains the earlie
 prototype and protocol ports (FRI, Spartan, Fiat–Shamir, BCS, boundary transport, security
 notions). It is a source bank, not a merge base. Its code uses pre-`TypeTree` PolyFun names and
 older VCVio semantics, so each port is rewritten and re-audited on a fresh ArkLib base.
-Spartan and Plonk are now end-to-end on the legacy layer; their interaction-layer ports have not started.
+Spartan and Plonk are end-to-end on the legacy layer. Spartan also has an interaction-layer
+version (see above); the interaction-layer port of Plonk has not started.
 
 ## Where the remaining work is specified
 
