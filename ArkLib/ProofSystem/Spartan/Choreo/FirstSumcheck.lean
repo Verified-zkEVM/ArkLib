@@ -20,7 +20,7 @@ the cube is `(A *ᵥ z) a`, with degree at most `1` in each variable, and `G` ha
 in each variable. This file presents `G` as a summand of relative Sum-check
 (`Spartan.residualSummand`), together with the oracles it reads and the bridge between its
 zero-check and R1CS. Spartan's script (`Spartan.spartan`) runs the zero-check round
-(`Sumcheck.Relative.Summand.zeroCheckRound`) on `G` and then the Sum-check loop over
+(`Sumcheck.Relative.Summand.drawEqPoint`) on `G` and then the Sum-check loop over
 `eq(τ, ·) · G`, which reduces the claim `∑ y, eq(τ, y) G(y) = 0` to a claim about one point `r_x`
 of the row space.
 

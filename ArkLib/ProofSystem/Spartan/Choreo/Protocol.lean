@@ -18,7 +18,7 @@ three matrices as tables of multilinear extensions (`Spartan.matrixOracle`). The
 is `w`. The block has seven lines, one per stage:
 
 1. `Choreo.attachWitness`: the prover sends its witness table as an oracle.
-2. `zeroCheckRound`: the verifier draws `τ` and turns the claim that the residual
+2. `drawEqPoint`: the verifier draws `τ` and turns the claim that the residual
    `Az ∘ Bz - Cz` vanishes on the row cube into the Sum-check claim `∑ y, eq(τ, y) G(y) = 0`.
 3. The first Sum-check, `ℓ_m` rounds over the weighted residual (degree `3`).
 4. `Spartan.rowValues`: the prover sends the three row values, and the verifier checks them against
@@ -89,7 +89,7 @@ first Sum-check over a summand of degree `3`, the row values, the batching chall
 the `ℓ_n` rounds of the second Sum-check over a summand of degree `2` and the final check, which
 has no moves. -/
 abbrev spartanAfterWitnessProtocol : OracleProtocol :=
-  FreeM.append (zeroCheckProtocol R pp.ℓ_m) fun _ =>
+  FreeM.append (eqPointProtocol R pp.ℓ_m) fun _ =>
     FreeM.append (sumcheckProtocol R (2 + 1) pp.ℓ_m) fun _ =>
       FreeM.append (rowValuesProtocol R) fun _ =>
         FreeM.append (batchProtocol R) fun _ => checkedSumcheckProtocol R 2 pp.ℓ_n
@@ -109,7 +109,7 @@ two appends. It is stated for any numbers `m` and `n` of row and column variable
 `pp.ℓ_m` and `pp.ℓ_n`. The general form also applies when the public parameters reduce to
 numerals. -/
 instance [SampleableType R] (m n : ℕ) : Choreo.HasUniformChallenges
-    (FreeM.append (zeroCheckProtocol R m) fun _ =>
+    (FreeM.append (eqPointProtocol R m) fun _ =>
       FreeM.append (sumcheckProtocol R (2 + 1) m) fun _ =>
         FreeM.append (rowValuesProtocol R) fun _ =>
           FreeM.append (batchProtocol R) fun _ => checkedSumcheckProtocol R 2 n) :=
@@ -129,7 +129,7 @@ def spartanAfterWitness :
       Unit OracleBundle.empty (spartanAfterWitnessProtocol R pp) Unit Unit :=
   protocol
     input x
-    run (residualSummand R pp).zeroCheckRound pp.ℓ_m
+    run (residualSummand R pp).drawEqPoint pp.ℓ_m
     run (residualSummand R pp).eqWeighted.sumcheck ![0, 1] pp.ℓ_m
     run rowValues R pp
     run batch R pp
@@ -140,7 +140,7 @@ def spartanAfterWitness :
 matrices as tables of multilinear extensions. The prover's witness is `w`.
 
 1. The prover sends its witness table as an oracle (`Choreo.attachWitness`).
-2. The verifier draws `τ` (`zeroCheckRound`).
+2. The verifier draws `τ` (`drawEqPoint`).
 3. The first Sum-check runs for `ℓ_m` rounds over the weighted residual.
 4. The prover sends the row values `v_A, v_B, v_C`, and the verifier checks them (`rowValues`).
 5. The verifier draws `ρ` and batches the row values into one claim (`batch`).
@@ -152,7 +152,7 @@ def spartan :
   protocol
     input x
     run Choreo.attachWitness (witnessInterface R pp)
-    run (residualSummand R pp).zeroCheckRound pp.ℓ_m
+    run (residualSummand R pp).drawEqPoint pp.ℓ_m
     run (residualSummand R pp).eqWeighted.sumcheck ![0, 1] pp.ℓ_m
     run rowValues R pp
     run batch R pp
@@ -171,7 +171,7 @@ theorem spartan_eq_bind :
 `checkedSumcheck` over the batched summand. -/
 theorem spartanAfterWitness_eq_bind :
     spartanAfterWitness R pp = fun x =>
-      ((residualSummand R pp).zeroCheckRound pp.ℓ_m Unit x).bind fun c =>
+      ((residualSummand R pp).drawEqPoint pp.ℓ_m Unit x).bind fun c =>
         ((residualSummand R pp).eqWeighted.sumcheck ![0, 1] pp.ℓ_m Unit c).bind fun c =>
           (rowValues R pp c).bind fun c =>
             (batch R pp c).bind
@@ -279,12 +279,12 @@ theorem eval_spartan (x : R1CS.Statement R pp.toSizeR1CS) (M : (matrixOracle R p
   rw [eval_bind_oracle (Choreo.attachWitness (witnessInterface R pp) x) (spartanAfterWitness R pp)
     M ⟨w, ⟨⟩⟩, Choreo.eval_attachWitness, spartanAfterWitness_eq_bind]
   dsimp only
-  erw [eval_bind_oracle ((residualSummand R pp).zeroCheckRound pp.ℓ_m Unit x)
+  erw [eval_bind_oracle ((residualSummand R pp).drawEqPoint pp.ℓ_m Unit x)
     (fun c => ((residualSummand R pp).eqWeighted.sumcheck ![0, 1] pp.ℓ_m Unit c).bind fun c =>
       (rowValues R pp c).bind fun c => (batch R pp c).bind
         ((batchedSummand R pp).checkedSumcheck ![0, 1] (batchedFinalEval R pp) pp.ℓ_n))
     (M, w) ⟨τ, ⟨⟩⟩]
-  erw [eval_zeroCheckRound]
+  erw [eval_drawEqPoint]
   dsimp only
   erw [eval_bind_oracle ((residualSummand R pp).eqWeighted.sumcheck ![0, 1] pp.ℓ_m Unit
     (0, (x, 1, τ))) (fun c => (rowValues R pp c).bind fun c => (batch R pp c).bind

@@ -90,7 +90,7 @@ def challenges : QueryImpl (challengeSpec oracleRoles (spartanProtocol F pp)) Id
     combineDraw oracleRoles
       (OracleProtocol.oracle (R1CS.Witness F pp.toSizeR1CS) (witnessInterface F pp)
         OracleProtocol.done) _ oracleNoChallenge fun _ =>
-    combineDraw oracleRoles (zeroCheckProtocol F 2) _ (challengeAnswer ![3, 5]) fun _ =>
+    combineDraw oracleRoles (eqPointProtocol F 2) _ (challengeAnswer ![3, 5]) fun _ =>
     combineDraw oracleRoles (sumcheckProtocol F (2 + 1) 2) _ (sumcheckChallenges (2 + 1) 2 7)
       fun _ =>
     combineDraw oracleRoles (rowValuesProtocol F) _ messageNoChallenge fun _ =>
@@ -164,7 +164,7 @@ example : spartan F pp = fun x =>
   rfl
 
 example : spartanAfterWitness F pp = fun x =>
-    ((residualSummand F pp).zeroCheckRound 2 Unit x).bind fun c =>
+    ((residualSummand F pp).drawEqPoint 2 Unit x).bind fun c =>
       ((residualSummand F pp).eqWeighted.sumcheck ![0, 1] 2 Unit c).bind fun c =>
         (rowValues F pp c).bind fun c =>
           (batch F pp c).bind

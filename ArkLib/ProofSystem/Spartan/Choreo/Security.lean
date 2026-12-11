@@ -114,7 +114,7 @@ for the row values, `1 / |R|` at the batching challenge `ρ`, and the error
 noncomputable only because the error is a real number. -/
 noncomputable def spartanAfterWitnessError :
     ChallengeNode oracleRoles (spartanAfterWitnessProtocol R pp) → ℝ≥0∞ :=
-  combineDraw (m := fun _ => ℝ≥0∞) oracleRoles (zeroCheckProtocol R pp.ℓ_m)
+  combineDraw (m := fun _ => ℝ≥0∞) oracleRoles (eqPointProtocol R pp.ℓ_m)
     (fun _ => FreeM.append (sumcheckProtocol R (2 + 1) pp.ℓ_m) fun _ =>
       FreeM.append (rowValuesProtocol R) fun _ =>
         FreeM.append (batchProtocol R) fun _ => checkedSumcheckProtocol R 2 pp.ℓ_n)
@@ -206,7 +206,7 @@ the checked second Sum-check, all with the invariant `⊤`. -/
 theorem spartanAfterWitness_perfectlyComplete :
     Choreo.PerfectlyComplete (spartanAfterWitness R pp)
       {q | q.1 ∈ (residualSummand R pp).zeroCheckLanguage pp.ℓ_m} Set.univ := by
-  have h₁ := (residualSummand R pp).zeroCheckRound_perfectlyComplete pp.ℓ_m
+  have h₁ := (residualSummand R pp).drawEqPoint_perfectlyComplete pp.ℓ_m
     (W := Unit) ⊤
   rw [zeroCheckRelation_top] at h₁
   have h₂ := (residualSummand R pp).eqWeighted.sumcheck_perfectlyComplete ![0, 1] pp.ℓ_m
@@ -265,13 +265,13 @@ theorem spartanAfterWitness_rbrSoundness :
     (fun c => (rowValues R pp c).bind fun c => (batch R pp c).bind
       ((batchedSummand R pp).checkedSumcheck ![0, 1] (batchedFinalEval R pp) pp.ℓ_n))
     ((residualSummand R pp).eqWeighted.sumcheck_rbrSoundness ![0, 1] pp.ℓ_m) h₃
-  have h₁ := Choreo.rbrSoundness_bind ((residualSummand R pp).zeroCheckRound pp.ℓ_m)
+  have h₁ := Choreo.rbrSoundness_bind ((residualSummand R pp).drawEqPoint pp.ℓ_m)
     (fun c => ((residualSummand R pp).eqWeighted.sumcheck ![0, 1] pp.ℓ_m Unit c).bind fun c =>
       (rowValues R pp c).bind fun c => (batch R pp c).bind
         ((batchedSummand R pp).checkedSumcheck ![0, 1] (batchedFinalEval R pp) pp.ℓ_n))
-    ((residualSummand R pp).zeroCheckRound_rbrSoundness pp.ℓ_m) h₂
+    ((residualSummand R pp).drawEqPoint_rbrSoundness pp.ℓ_m) h₂
   rw [spartanAfterWitness_eq_bind, ← zeroCheckLanguage_residualSummand]
-  simp only [Choreo.uniformDraw_append, uniformDraw_zeroCheckProtocol,
+  simp only [Choreo.uniformDraw_append, uniformDraw_eqPointProtocol,
     uniformDraw_batchProtocol] at h₁ ⊢
   unfold spartanAfterWitnessError
   exact h₁

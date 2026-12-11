@@ -63,7 +63,7 @@ def spartan : Choreo.OracleScript (R1CS.Statement R pp.toSizeR1CS) (matrixOracle
   protocol
     input x
     run Choreo.attachWitness (witnessInterface R pp)
-    run (residualSummand R pp).zeroCheckRound pp.ℓ_m
+    run (residualSummand R pp).drawEqPoint pp.ℓ_m
     run (residualSummand R pp).eqWeighted.sumcheck ![0, 1] pp.ℓ_m
     run rowValues R pp
     run batch R pp
@@ -77,7 +77,7 @@ for the assignment built from the public input and the witness.
 | Line | Stage | Moves | What the verifier learns or checks |
 |---|---|---|---|
 | 1 | `Choreo.attachWitness` | the prover sends the witness table as an oracle | nothing yet |
-| 2 | `zeroCheckRound` | the verifier draws `τ : Fin ℓ_m → R` | the claim becomes `∑_y eq(τ, y) G(y) = 0` |
+| 2 | `drawEqPoint` | the verifier draws `τ : Fin ℓ_m → R` | the claim becomes `∑_y eq(τ, y) G(y) = 0` |
 | 3 | first Sum-check | `ℓ_m` rounds of degree `3` | one `"sum"` check per round; the final claim `c · G(r_x) = t` with `c = eq(τ, r_x)` |
 | 4 | `rowValues` | the prover sends `v = (v_A, v_B, v_C)` | `"row values"`: `c · (v_A v_B − v_C) = t` |
 | 5 | `batch` | the verifier draws `ρ = (ρ_A, ρ_B, ρ_C)` | the target becomes `batchedValue ρ v = ∑ᵢ ρᵢ vᵢ` |
@@ -189,7 +189,7 @@ function behind `spartan_rbrKnowledgeSoundness` extracts with it on every transc
 
 | Challenge | Error | Bad event | Stage theorem |
 |---|---|---|---|
-| `τ`, once | `ℓ_m / \|R\|` | `G` is nonzero on the row cube, but `∑_y eq(τ, y) G(y) = 0` | `zeroCheckRound_rbrSoundness` |
+| `τ`, once | `ℓ_m / \|R\|` | `G` is nonzero on the row cube, but `∑_y eq(τ, y) G(y) = 0` | `drawEqPoint_rbrSoundness` |
 | first Sum-check, `ℓ_m` times | `3 / \|R\|` | a Sum-check round of degree `3` | `sumcheck_rbrSoundness` |
 | `ρ`, once | `1 / \|R\|` | some `vᵢ` is wrong, but the batched values agree | `batch_rbrSoundness` |
 | second Sum-check, `ℓ_n` times | `2 / \|R\|` | a Sum-check round of degree `2` | `checkedSumcheck_rbrSoundness` |
@@ -210,7 +210,7 @@ script.
 |---|---|---|---|
 | input | `(x, M)`, witness `w` | `r1csRelation` | |
 | 1 | `(x, (M, w))` | `r1csLanguage`, the zero-check language of the residual | `Choreo.attachWitness_perfectlyComplete` |
-| 2 | `(0, (x, 1, τ))` | `∑_y eq(τ, y) G(y) = 0` | `zeroCheckRound_perfectlyComplete` |
+| 2 | `(0, (x, 1, τ))` | `∑_y eq(τ, y) G(y) = 0` | `drawEqPoint_perfectlyComplete` |
 | 3 | `(t, (x, c, ·))` | `c · G(r_x) = t` | `eqWeighted.sumcheck_perfectlyComplete` |
 | 4 | `(x, v)` | `v` are the true row values (`rowValuesLanguage`) | `rowValues_perfectlyComplete` |
 | 5 | `(batchedValue ρ v, (x, ρ, []))` | the batched column sum | `batch_perfectlyComplete` |
