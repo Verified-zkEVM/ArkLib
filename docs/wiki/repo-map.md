@@ -60,7 +60,8 @@ home_page/            site assets and assembled website root
   extraction.
   `StateRestoration/` holds the state-restoration game, its knowledge soundness and its per-round
   budgets. `Implications/RoundByRound.lean` proves that round-by-round soundness implies
-  soundness, and `Composition/` holds the composition theorems for soundness, round-by-round
+  soundness, `Implications/KnowledgeSoundness.lean` proves that round-by-round knowledge soundness
+  implies straight-line knowledge soundness, and `Composition/` holds the composition theorems for soundness, round-by-round
   soundness (`RoundByRoundSoundness.lean`), and round-by-round knowledge soundness.
   `Security/Agreement.lean` transfers runs and every security notion between two oracle verifiers
   whose decisions agree (`Agrees`), and along an equality of protocol trees. Logged runs need more
