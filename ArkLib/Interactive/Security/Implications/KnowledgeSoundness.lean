@@ -35,7 +35,10 @@ error.
 
 * `KnowledgeStateFunction.straightLineExtractor` and
   `KnowledgeStateFunction.oracleStraightLineExtractor`: the straight-line extractors of a
-  knowledge state function, for plain and for oracle verifiers. Both are computable.
+  knowledge state function, for plain and for oracle verifiers. Each is computable when the
+  backward maps of the state function and the map `decode` are. The `With` theorems name the
+  extractor built from a given state function. The other forms start from the existential
+  round-by-round statement, which supplies no executable state function.
 * `KnowledgeStateFunction.extractOutcome`: the input witness that both extractors find at an
   outcome of a run.
 * `SeenAlong` and `KnowledgeStateFunction.BadSeen`: the prefix event that some receiver move so
@@ -90,9 +93,18 @@ error.
 
 ## References
 
-* [Chiesa, A., and Yogev, E., *Building Cryptographic Proofs from Hash Functions*][ChiesaYogev2024]
+* [Chiesa, A., and Yogev, E., *Building Cryptographic Proofs from Hash Functions*][ChiesaYogev2024].
+  Definition 23.1.6 defines straight-line knowledge soundness of an IOP, which
+  `Security/KnowledgeSoundness.lean` generalizes. Definition 31.1.2 defines round-by-round
+  soundness of a public-coin IOP, and Claim 31.1.3 bounds its soundness error by the sum of the
+  round errors. The proof here uses the same union bound.
 * [Bünz, B., Chiesa, A., Fenzi, G., and Wang, W., *Linear time accumulation
-    schemes*][BCFW25]
+    schemes*][BCFW25]. Definitions 4.1 and 4.2 define the knowledge state function and
+  round-by-round knowledge soundness that `KnowledgeStateFunction` generalizes. Theorem B.4, with
+  Construction B.5, builds a straight-line extractor that runs the backward steps from the output
+  witness, as `extractAlong` does here. That theorem concerns state-restoration security and
+  bounds the extraction time (June 2026 revision). The theorems here draw fresh challenges and
+  bound no extraction time.
 -/
 
 @[expose] public section

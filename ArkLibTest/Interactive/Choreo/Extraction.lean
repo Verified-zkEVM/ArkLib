@@ -103,8 +103,8 @@ def runOutcome (x w : F) : Outcome oracleRoles (commitProtocol F) (fun _ => Unit
   (runOutcome 9 3)
 
 -- On the claim `9` the prover sends `5`. Extraction returns `5`, which is not a square root of
--- `9` (`5 * 5 = 8` in `ZMod 17`). The output claim `(9, ((), 5))` is not in `committedLang`, so
--- the outcome is not valid.
+-- `9` (`5 * 5 = 8` in `ZMod 17`). The output claim fails `committedLang`. This outcome therefore
+-- does not satisfy the output relation.
 /-- info: some 5 -/
 #guard_msgs in
 #eval (commitKnowledge (F := ZMod 17)).extractOutcome unitDecoder (fun _ _ _ => some ()) (9, ())

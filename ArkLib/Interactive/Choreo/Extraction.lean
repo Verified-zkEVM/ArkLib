@@ -44,7 +44,9 @@ neither the plain verifier `V.toPlain` nor the sampler lemmas of
 
 ## References
 
-* [Chiesa, A., and Yogev, E., *Building Cryptographic Proofs from Hash Functions*][ChiesaYogev2024]
+* [Chiesa, A., and Yogev, E., *Building Cryptographic Proofs from Hash Functions*][ChiesaYogev2024].
+  Definition 23.1.6 defines straight-line knowledge soundness of an IOP, the notion that the
+  statement here gives for the oracle verifier.
 -/
 
 @[expose] public section
