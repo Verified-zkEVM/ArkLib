@@ -25,9 +25,11 @@ along it sum to at most
 
   `ℓ · 2 / |L| + ∑_{b ≤ k} ϑ · 2 ^ (ℓ + R - ϑ(b + 1)) / |L| + (1/2 + 1/(2 · 2^R))^γ`.
 
-The first term is the Sum-check error. The second is the folding error, `ϑ` times the size of the
-domain at the end of block `b` over `|L|`, which is the factor `ϑ` of [DP24], Proposition 4.21.
-The third is the query error of [DP24], Proposition 4.24.
+The first term is the Sum-check error, the bound at the end of the proof of [DP24], Theorem 4.17.
+The second is the folding error. Its term for block `b` is `ϑ` times the size of the domain at the
+end of block `b` over `|L|`, the bound of [DP24], Proposition 4.21, and the sum over the blocks is
+the first step of the proof of Proposition 4.23. The third is the query error of [DP24],
+Proposition 4.24, whose proof bounds each repetition by `1/2 + 1/(2 · 2^R)`.
 
 The proof fixes the evaluation point `r` first. The last block followed by the closing steps is
 round-by-round knowledge sound from the relation before block `k`

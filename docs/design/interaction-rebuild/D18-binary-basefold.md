@@ -327,10 +327,13 @@ bounds their sum along every path, with `ℓ = ϑ(k + 1)`, by
 
     ℓ · 2 / #L + ∑_{b ≤ k} ϑ · 2 ^ (ℓ + R - ϑ(b + 1)) / #L + (1/2 + 1/(2 · 2^R)) ^ γ.
 
-This is the form of [DP24], Proposition 4.24, with the folding term left as a sum over the
-blocks. The legacy `concreteBinaryBasefoldKnowledgeError` bounds that sum by the closed form
-`ϑ / (2^ϑ - 1) · 2 ^ (ℓ + R) / #L` of the proof of Proposition 4.23. The new theorem does not
-state the closed form.
+The three terms come from different results of [DP24]. The Sum-check term `ℓ · 2 / #L` is the
+Sum-check bound at the end of the proof of Theorem 4.17. The folding sum is Proposition 4.21 for
+each block, summed over the blocks as in the first step of the proof of Proposition 4.23. The
+query term comes from Proposition 4.24, whose proof bounds each repetition by
+`1/2 + 1/(2 · 2^R)`. The legacy `concreteBinaryBasefoldKnowledgeError` bounds the folding sum by
+the closed form `ϑ / (2^ϑ - 1) · 2 ^ (ℓ + R) / #L`, the geometric series in the proof of
+Proposition 4.23. The new theorem keeps the sum and does not state the closed form.
 
 ### 7.2 The relations between the pieces
 
