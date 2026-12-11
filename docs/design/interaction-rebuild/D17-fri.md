@@ -2,8 +2,9 @@
 
 **Status:** Proposed: awaiting maintainer approval.
 **Implemented by:** #1737 (scripts, the whole protocol as one block, completeness, soundness and
-batched FRI).
-**Scope:** FRI written in the `protocol` notation (D15), with its completeness and its soundness.
+batched FRI), and the round-by-round knowledge soundness PR (section 8).
+**Scope:** FRI written in the `protocol` notation (D15), with its completeness, its soundness and
+its round-by-round knowledge soundness.
 The whole protocol is one `protocol` block that calls its rounds. The files are in the folder
 `ArkLib/ProofSystem/Fri/Choreo/`:
 
@@ -13,13 +14,19 @@ The whole protocol is one `protocol` block that calls its rounds. The files are 
 - `Completeness.lean`: perfect completeness of each round and of `fri`.
 - `Soundness.lean`: the languages between the rounds, the bad event of each round, round-by-round
   soundness of each round, and round-by-round soundness and soundness of `fri`.
+- `Extraction.lean`: the extractor, which interpolates the input word on the positions where the
+  fold checks pass, and its recovery lemma.
+- `Knowledge.lean`: the relations between the rounds, round-by-round knowledge soundness of each
+  round, and round-by-round knowledge soundness of `fri` (section 8).
 - `Batched/Protocol.lean`, `Batched/Completeness.lean` and `Batched/Soundness.lean`: batched FRI,
   one block that runs the batching round and then `fri`, with its completeness and soundness
-  (section 8).
+  (section 9).
 
-The executable tests are `ArkLibTest/ProofSystem/Fri/Choreo.lean` and
+The executable tests are `ArkLibTest/ProofSystem/Fri/Choreo.lean`,
+`ArkLibTest/ProofSystem/Fri/Choreo/Knowledge.lean` and
 `ArkLibTest/ProofSystem/Fri/BatchedChoreo.lean`. Section 7 describes the soundness proof. It
-builds on the bad-event API of [D16](D16-security-alongside-scripts.md).
+builds on the bad-event API of [D16](D16-security-alongside-scripts.md). Section 8 describes the
+knowledge soundness proof.
 
 ## 1. Goal
 
@@ -456,10 +463,181 @@ fold. The next codes have relative minimum distances `3 / 4` and `1`. The bound 
 `linear_mcaError_powers_le` then gives a total below `0.347`. The reviewer of the soundness PR
 computed this number outside Lean, and no Lean theorem certifies it.
 
-**Later work (intended, not existing).** Knowledge soundness needs an extractor that decodes the
-input word.
+**Knowledge soundness.** Section 8 proves round-by-round knowledge soundness with the same
+errors.
 
-## 8. Batched FRI
+## 8. Round-by-round knowledge soundness
+
+`ArkLib/ProofSystem/Fri/Choreo/Knowledge.lean` proves round-by-round knowledge soundness of the
+verifier of `fri`, with the same sampler and the same errors as `fri_rbrSoundness`. The extractor
+is computable and is in `ArkLib/ProofSystem/Fri/Choreo/Extraction.lean`. The main statement is
+
+```lean
+theorem Fri.Choreo.fri_rbrKnowledgeSoundness {WitOut : Type}
+    (relOut : OracleVerifier.Output (FinalStatement F k) (historySlot F k).bundle → WitOut → Prop) :
+    (oracleVerifier (fri ω s hs d l)).rbrKnowledgeSoundnessOfNodes (proximityRelation ω s d δ)
+      (fun _ _ => relOut) ⟨uniformDraw (friProtocol F n k l)⟩ (friRbrError ω s d l θ δ)
+```
+
+It holds for every `θ`, every `δ` and every output relation, with no hypothesis beyond the
+schedule fit `hs`. The extractor ignores the output witness, and the output relation `True` is
+the case to compare with the paper, where FRI has no output relation.
+
+The owner chose round-by-round knowledge soundness over straight-line knowledge soundness. The
+legacy development proves the straight-line form (`Fri/Spec/KnowledgeSoundness.lean`). The proof
+here imports none of it and transfers no theorem from it. The extraction algorithm and the
+recovery argument follow the legacy extractor and GMW25, Corollary 5.6.
+
+### 8.1 Relations and witnesses
+
+**The input relation.** `ProximityWitness ω s d δ f p` says that the polynomial `p` has degree
+less than `2 ^ (∑ j, s j) * d` and that its evaluation on `ω` has relative distance less than
+`δ` from the word `f` on `ω`. The input relation `proximityRelation ω s d δ x p` is
+`ProximityWitness` of the input word `x.2 0`. Its language is `proximityLanguage ω s d δ`
+(`proximityLanguage_eq`). The witness is a `CPolynomial F`, the type of the honest prover's
+witness, and not a `Polynomial F`, since the extractor computes it.
+
+**The relations between the rounds.** Each relation is the soundness language of the same
+boundary with "the input word is `δ`-close to the code" replaced by "`p` is a close witness":
+
+| Boundary | Relation at `(x, p)` | Soundness language at `x` |
+|---|---|---|
+| before fold round `i`, `i ≤ k` | `boundaryRelation i`: `ProximityWitness (x.2 0) p`, or some fold `j < i` was bad | `boundaryLanguage i` |
+| after the final fold | `finalRelation`: `ProximityWitness (x.2 0) p`, or some fold was bad, or the final polynomial has degree at least `d` | `finalLanguage` |
+| after the query round | `relOut`, any relation | `Set.univ` |
+
+At boundary `0` no fold has happened, and `boundaryRelation_zero` states that the relation is
+`proximityRelation`. The witness type is `CPolynomial F` at every boundary before the query round.
+After it the witness type is `WitOut`, the type of the output relation.
+
+### 8.2 The knowledge state function and the extractor
+
+Each round proves its knowledge soundness from one bad event at its challenge through
+`Choreo.oracleVerifier_rbrKnowledgeSoundness_of_badEvents`
+(`ArkLib/Interactive/Choreo/KnowledgeBadEvents.lean`). That lemma builds the knowledge state
+function with `RBRKnowledgeTree.ofBadEvents`
+(`ArkLib/Interactive/Security/RoundByRound/KnowledgeBadEvents.lean`):
+
+- the witness type is `CPolynomial F` at every partial transcript of the round;
+- the state of a witness `p` is "the round's input relation holds at `p`, or the round's bad event
+  has happened";
+- every step map, at a prover move and at a challenge, returns its witness unchanged;
+- the leaf map turns an output witness into a witness of the round's input relation.
+
+The fold rounds and the final fold use the leaf map `fun _ _ p => p`: they carry the prover's
+polynomial back unchanged. The query round is the one step that does real work. Its leaf map
+ignores the output witness and runs the extractor on the round's input, the challenges `α`, the
+final polynomial `q` and the words `w`:
+
+```lean
+def Fri.Choreo.extractPolynomial (w : Fin (k + 1) → F → F) (α : Fin (k + 1) → F)
+    (q : CPolynomial F) : CPolynomial F
+```
+
+(with `ω s hs d` explicit before `w`). The extractor scans the positions `0, …, 2 ^ n - 1` of the
+initial domain in order and keeps the first `D = 2 ^ (∑ j, s j) * d` positions at which every
+fold check `foldConsistent ω s hs w α q z i` holds. It stops as soon as it has `D` of them
+(`takeFilter`). It then interpolates the input word `w 0` on the points `ω z` of the kept
+positions, with the quadratic nodal interpolation `CompPoly.Arithmetic.interpolateNodal`. If fewer
+than `D` positions pass, it interpolates on all of them.
+
+The composition theorems glue the round state functions: inside round `i`, the state function
+of `fri` is that of round `i`, read at the round's own input. The extractor of `fri` therefore
+does real work only at the end of the transcript, where it runs `extractPolynomial`. Every other
+step returns its witness unchanged, and `extractRoot` returns the witness at the root.
+
+### 8.3 Errors
+
+Each round uses the bad event that the soundness proof bounds, and the errors are those of
+`fri_rbrSoundness`:
+
+| Round | Bad event at the challenge | Bound | Error |
+|---|---|---|---|
+| fold round `i` | `foldBadEvents`: `FoldBad` at `β` for the last word | `prob_foldBad_le` | `foldingError i` |
+| final fold | `finalBadEvents`: `FoldBad` at `β` for the last word | `prob_foldBad_le` | `foldingError k` |
+| query round | `queryKnowledgeBadEvents`: every fold check holds at every query, and `finalRelation` fails at the extracted polynomial | `prob_queryKnowledgeBad_le` | `ENNReal.ofReal (1 - min θ δ) ^ l` |
+
+The fold bound holds for every word, and the fold rounds need nothing more. The query event
+differs from the soundness event `QueryChecksPass`, because knowledge soundness bounds every input,
+including inputs whose word is close to the code. The soundness bound `prob_queryChecksPass_le`
+assumes a far input word, and the knowledge bound cannot. The query event instead contains the
+failure of `finalRelation` at the extracted polynomial. That failure does not depend on the query
+vector. If `finalRelation` holds there, the event is empty. If it fails, no fold was bad, the
+final polynomial has degree less than `d`, and the extracted polynomial is not a close witness.
+Let `S` be the set of positions at which every fold check holds. Suppose
+`|S| / 2 ^ n > 1 - min θ δ`. Then `|S| ≥ 2 ^ n (1 - θ)`, and the recovery lemma below shows that
+the extracted polynomial has degree less than `D` and agrees with the input word on `S`. Its
+relative distance from the input word is then at most `1 - |S| / 2 ^ n < min θ δ ≤ δ`, and it is
+a close witness, a contradiction. Hence `|S| / 2 ^ n ≤ 1 - min θ δ`, and `l` uniform positions
+all land in `S` with probability at most `ENNReal.ofReal (1 - min θ δ) ^ l`. The argument has no
+case split on the input word, and the error matches the soundness error.
+
+**The recovery lemma** (`extractPolynomial_spec`, GMW25 Corollary 5.6). Suppose no fold is bad,
+the final polynomial has degree less than `d`, and `|S| ≥ 2 ^ n (1 - θ)`. Then
+`extractPolynomial` has degree less than `D` and agrees with `w 0` on `ω z` for every `z ∈ S`.
+`exists_codeword_agree_of_foldConsistent` (the soundness proof's lemma) gives a polynomial `u` of
+degree less than `D` that agrees with the input word on `S`. If at least `D` positions pass, the
+extractor interpolates on `D` distinct points of `S`, and the interpolant is `u`
+(`Lagrange.eq_interpolate_of_eval_eq`). Otherwise it interpolates on all of `S`, and the
+interpolant has degree less than `|S| < D` and agrees with the word on `S` by construction.
+
+The legacy extractor fails when fewer than `D` positions pass. Its theorem therefore assumes
+`min θ δ ≤ 1 - D / 2 ^ n`. Interpolating on all passing positions removes that hypothesis.
+
+### 8.4 The conditions of BCFW25 Definitions 4.1 and 4.2
+
+`KnowledgeSoundness.lean` maps the paper's conditions to the fields of `KnowledgeStateFunction`.
+For FRI each field reduces to an existing lemma:
+
+- **Empty transcript** (condition 1). At the root the state of `p` is `proximityRelation x p`, or
+  a bad event among none. `RBRKnowledgeCert.ofTree` returns `p` itself.
+- **Prover moves** (condition 2). The committed word and the final polynomial keep the state and
+  the witness (`RBRKnowledgeTree.ofBadEvents`, prover-move case).
+- **Full transcript** (condition 3). Each round's `hterminal` reads its output off the script's
+  `eval` (`eval_foldRound`, `eval_finalFold`, `eval_queryRound`). A fold round with output
+  relation `boundaryRelation (i + 1)` gives `boundaryRelation i` or `FoldBad` at its challenge,
+  by the case split of `safeBoundary_foldRound`. The final fold gives `boundaryRelation k` or
+  `FoldBad` once its degree check passes. The query round gives `finalRelation` at the extracted
+  polynomial, or its bad event, by a case split on that relation and the checks of
+  `eval_queryRound`.
+- **The challenge bound** (Definition 4.2). A bad step at a challenge implies the round's bad
+  event (`RBRKnowledgeTree.ofBadEvents`, challenge case), and the table above bounds it.
+
+The trick of `KnowledgeOfSoundness.lean` ("the input is in the language, or the soundness state
+holds") gives knowledge soundness only for `Unit` witnesses, and the proof does not use it.
+
+### 8.5 Composition
+
+`fri_rbrKnowledgeSoundness` composes the rounds as `fri_rbrSoundness` does, with the knowledge
+theorems of `ArkLib/Interactive/Choreo/Knowledge.lean`:
+
+1. `Choreo.rbrKnowledgeSoundness_bind` composes `finalFold_rbrKnowledgeSoundness` and
+   `queryRound_rbrKnowledgeSoundness`, from `boundaryRelation k` to `relOut`.
+2. `Choreo.rbrKnowledgeSoundness_repeatUp_uniform` puts the fold rounds
+   (`foldRound_rbrKnowledgeSoundness`) in front, with the relations `boundaryRelationNat`,
+   indexed by `ℕ` as `boundaryLanguageNat` is.
+3. `boundaryRelation_zero` turns the relation at boundary `0` into `proximityRelation`.
+
+The state function decomposes by round, and no knowledge certificate on the whole script is
+needed.
+
+### 8.6 What is not proved
+
+- **Knowledge soundness and its transforms.** The interaction layer derives state-restoration and
+  Fiat–Shamir knowledge soundness from round-by-round knowledge soundness of a plain verifier
+  (`Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness`,
+  `Verifier.fiatShamir_knowledgeSoundness_of_rbrKnowledgeSoundness`). Both need the uniform draw
+  `challengeQueryImpl` of the plain protocol and `DecidableEq` on the input statement. FRI's input
+  holds a word `F → F`. Applying them to `(oracleVerifier (fri …)).toPlain` needs a bridge from
+  `uniformDraw` of the oracle protocol to `challengeQueryImpl` of its plain protocol, and finite
+  `F`. No corollary is stated (intended, not existing).
+- **Extraction cost.** The extractor runs at most `2 ^ n` position checks, each of `k + 1` fold
+  checks, and one interpolation on at most `D` nodes. No theorem bounds its operations through
+  `MeasuredExtraction` yet (intended, not existing). The legacy cost bounds
+  (`Fri/Spec/Extraction/*Cost.lean`) are for its own program.
+- **Batched FRI.** Knowledge soundness of `batchedFri` is intended, not existing.
+
+## 9. Batched FRI
 
 Batched FRI tests `m + 1` words at once. The verifier sends a uniform seed `x : S`, and FRI runs
 on the combined word `∑ i, G x i • f i`, where `G : CoreDefinitions.Generator S (Fin (m + 1)) F`
@@ -468,7 +646,7 @@ input words. The modules are in `ArkLib/ProofSystem/Fri/Choreo/Batched/`. They a
 `ArkLib/ProofSystem/BatchedFri/`, because the import checker treats every module under that prefix
 as legacy batched FRI. No module imports legacy batched FRI, and no result is transferred from it.
 
-### 8.1 The batching round
+### 9.1 The batching round
 
 ```lean
 def batchRound (G : CoreDefinitions.Generator S (Fin (m + 1)) F) :
@@ -516,7 +694,7 @@ source. A query to word `0` of the exported history reads input word `0` and inp
 the requested point. A query to word `1` reads the word that the prover sent, once, and no input
 word. The framework needed no new piece.
 
-### 8.2 Completeness
+### 9.2 Completeness
 
 The input relation states that every input word is the evaluation on `ω` of its polynomial, of
 degree less than `foldingDegree s d 0`. This is the hypothesis of FRI's relation at boundary `0`:
@@ -543,7 +721,7 @@ theorem batchedFri_completeness
 every challenge oracle. The hypotheses match FRI's: FRI's input relation `foldRel ω s d 0` asks
 the same of one word.
 
-### 8.3 Soundness
+### 9.3 Soundness
 
 The initial code is `C = code ω (2 ^ (∑ j, s j) * d)`, the Reed–Solomon code on `ω` that FRI
 tests at boundary `0`. `batchStack ω w` is the word stack whose row `i` is `w i` on `ω`. The
@@ -625,7 +803,7 @@ for the affine-space generator `AffineSpaceGenerator F m`. No theorem in the bat
 specializes `batchedFri_soundness` to these generators, and no theorem certifies a numerical
 instance.
 
-## 9. Open items
+## 10. Open items
 
 - The fold rounds make no checks. All consistency checks are in the query round, as in the paper.
 - No theorem relates `fri` to legacy FRI. The roadmap requires a two-way correspondence before
