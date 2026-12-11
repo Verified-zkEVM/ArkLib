@@ -111,7 +111,8 @@ theorem toy_completeOutside : CompleteOutside toy {_z | True} outRel toyBad :=
   CompleteOutside.bind commitStep_perfectlyComplete.completeOutside challengeStep_completeOutside
 
 /-- The toy protocol after a prover update that adds one to the witness. -/
-def shiftedToy : OracleScript Unit OracleBundle.empty (ZMod 3) Committed toyProtocol (ZMod 3) Unit :=
+def shiftedToy :
+    OracleScript Unit OracleBundle.empty (ZMod 3) Committed toyProtocol (ZMod 3) Unit :=
   fun x => .proverUpdate (fun w _ => pure (w + 1)) (toy x)
 
 /-- The prover update keeps completeness outside the same bad events
