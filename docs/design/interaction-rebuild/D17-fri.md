@@ -742,8 +742,8 @@ needed.
     stage of `MeasuredStages` is indexed by the statement and the transcript prefix, which fix
     `q`, and it can choose `e := q.val.size`. A uniform cap `e = d` needs the degree-check
     hypothesis `q.natDegree < d` (`profileArithmetic_extractProgram_le_of_natDegree_lt`).
-  - *Accounting.* The program charges field operations and the reads of the interpolation and
-    Horner programs. It does not charge computing fiber, fold and domain points, reading `w` and
+  - *Accounting.* The program charges field operations, the reads of the interpolation and
+    Horner programs, and their metadata ticks. It does not charge computing fiber, fold and domain points, reading `w` and
     `α`, or index and list bookkeeping. Direct access to the supplied `q` and to the length of
     its coefficient array has no separate instruction charge. The legacy extractor charges more:
     reads of the retained words, domain points, challenges and final polynomial, a request for the
