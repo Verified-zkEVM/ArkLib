@@ -37,6 +37,7 @@ treat step 1 apart (`Spartan.Choreo.Security`): it is the only stage that needs 
 * `Spartan.spartanAfterWitness`: steps 2 to 7, from the claim that the residual vanishes on the
   row cube.
 * `Spartan.spartan`: the whole block, from the R1CS statement, the index oracle and the witness.
+* `Spartan.spartanExtract`: the extractor, which reads the witness table from the first message.
 
 ## Main statements
 
@@ -54,9 +55,10 @@ treat step 1 apart (`Spartan.Choreo.Security`): it is the only stage that needs 
 * **Rewriting the evaluation.** The proof of `eval_spartan` rewrites with `Choreo.eval_bind` one
   stage at a time and names each stage explicitly. The stage types agree with the types in the
   goal only up to unfolding (`Choreo.Mode.oracle.Poly` against `OraclePoly`, and the oracle bundle
-  of `attachWitness` against that of the residual summand), so the later steps use `erw`.
+  of `attachWitness` against that of the residual summand). For this reason the later steps use
+  `erw`.
 * **The degree of the first Sum-check** is written `2 + 1`, the degree of `eqWeighted` over a
-  summand of degree `2`, so that the protocol matches the type of the loop without a cast.
+  summand of degree `2`. In this form the protocol matches the type of the loop without a cast.
 * **No casts between the stages.** The output oracles of `attachWitness` are the oracles of the
   residual summand with all row variables left, by definition. Each later stage takes the output
   statement and oracles of the stage before it as they are.
@@ -100,7 +102,8 @@ abbrev spartanProtocol : OracleProtocol :=
 `Choreo.uniformDraw (spartanAfterWitnessProtocol R pp)`. The instance search for the whole shape
 exceeds the default size bound `synthInstance.maxSize`, and this instance splits it at the first
 two appends. It is stated for any numbers `m` and `n` of row and column variables in place of
-`pp.ℓ_m` and `pp.ℓ_n`, so that it also applies when the public parameters reduce to numerals. -/
+`pp.ℓ_m` and `pp.ℓ_n`. The general form also applies when the public parameters reduce to
+numerals. -/
 instance [SampleableType R] (m n : ℕ) : Choreo.HasUniformChallenges
     (FreeM.append (zeroCheckProtocol R m) fun _ =>
       FreeM.append (sumcheckProtocol R (2 + 1) m) fun _ =>
@@ -179,16 +182,16 @@ omit [Nontrivial R] in
 /-- **The final check of Spartan reads four oracle answers.** On the final claim
 `(e, (x, ρ, cols))` of the second Sum-check, with oracle data `(P, w)`, the verifier of step 7
 answers the three matrix queries `(i, Fin.elim0, r_y)` and the witness query
-`witnessPoint pp r_y`, where `r_y = columnPoint cols Fin.elim0` is the point of the column
-challenges. It makes the one check that `terminalValue` of these answers is `e`. -/
+`Realization.witnessPoint pp r_y`, where `r_y = columnPoint cols Fin.elim0` is the point of the
+column challenges. It makes the one check that `terminalValue` of these answers is `e`. -/
 theorem eval_batchedFinalEval_finalCheck (W : Type) (e : R) (x : R1CS.Statement R pp.toSizeR1CS)
     (ρ : R1CS.MatrixIdx → R) (cols : {pre : List R // pre.length + 0 = pp.ℓ_n})
     (P : MatrixTables R pp 0) (w : R1CS.Witness R pp.toSizeR1CS) :
     ((batchedFinalEval R pp).finalCheck W (e, (x, ρ, cols))).eval (P, w) ⟨⟩ =
       ([⟨"final", decide (terminalValue pp x ρ (columnPoint cols.1 Fin.elim0)
           (fun i => (matrixOracle R pp 0).answer P (i, Fin.elim0, columnPoint cols.1 Fin.elim0))
-          ((witnessOracle R pp).answer w (witnessPoint pp (columnPoint cols.1 Fin.elim0))) =
-        e)⟩], (), ()) :=
+          ((witnessOracle R pp).answer w
+            (Realization.witnessPoint pp (columnPoint cols.1 Fin.elim0))) = e)⟩], (), ()) :=
   rfl
 
 /-- `Choreo.eval_bind` for oracle protocols, with projections in place of the pattern matches.
@@ -221,6 +224,23 @@ def spartanTranscript (w : R1CS.Witness R pp.toSizeR1CS) (τ : Fin pp.ℓ_m → 
           Generic.Transcript.append _ _ ⟨ρ, ⟨⟩⟩ <|
             Generic.Transcript.append _ _ tr₂ ⟨⟩
 
+omit [DecidableEq R] [Nontrivial R] in
+/-- **The extractor of Spartan**: the witness table that the prover sends as an oracle in step 1,
+read from the first message of a full transcript. It is the straight-line extractor of
+`Spartan.spartan_extractAlong`. -/
+def spartanExtract (tr : OracleTranscript (spartanProtocol R pp)) : R1CS.Witness R pp.toSizeR1CS :=
+  tr.1
+
+omit [DecidableEq R] [Nontrivial R] in
+/-- **The extractor reads the witness of step 1**: on `spartanTranscript w τ tr₁ v ρ tr₂` it
+returns `w`. -/
+@[simp]
+theorem spartanExtract_spartanTranscript (w : R1CS.Witness R pp.toSizeR1CS) (τ : Fin pp.ℓ_m → R)
+    (tr₁ : OracleTranscript (sumcheckProtocol R (2 + 1) pp.ℓ_m)) (v ρ : R1CS.MatrixIdx → R)
+    (tr₂ : OracleTranscript (sumcheckProtocol R 2 pp.ℓ_n)) :
+    spartanExtract (spartanTranscript w τ tr₁ v ρ tr₂) = w :=
+  rfl
+
 /-- **The verifier of Spartan on a full transcript**, in the order of the paper. On the public
 input `x`, the index oracle data `M` and the transcript with parts `w, τ, tr₁, v, ρ, tr₂`
 (`spartanTranscript`), the verifier
@@ -249,7 +269,7 @@ theorem eval_spartan (x : R1CS.Statement R pp.toSizeR1CS) (M : (matrixOracle R p
           decide (first.2.1.2.2.1 * (v .A * v .B - v .C) = first.2.1.1)⟩] ++ second.1 ++
         [⟨"final", decide (terminalValue pp second.2.1.2.1 second.2.1.2.2.1 r_y
           (fun i => (matrixOracle R pp 0).answer second.2.2.1 (i, Fin.elim0, r_y))
-          ((witnessOracle R pp).answer second.2.2.2 (witnessPoint pp r_y)) =
+          ((witnessOracle R pp).answer second.2.2.2 (Realization.witnessPoint pp r_y)) =
             second.2.1.1)⟩], (), ()) := by
   simp only [spartan_eq_bind, spartanTranscript]
   rw [eval_bind_oracle (Choreo.attachWitness (witnessInterface R pp) x) (spartanAfterWitness R pp)

@@ -14,7 +14,7 @@ public import ArkLib.ProofSystem.Spartan.Error
 This file proves that `Spartan.spartan` is perfectly complete and round-by-round knowledge sound
 for R1CS, and that it is sound with error `(4 ℓ_m + 2 ℓ_n + 1) / |R|`. Every proof composes the
 theorems of the stages with `Choreo.PerfectlyComplete.bind`, `Choreo.rbrSoundness_bind` and
-`Choreo.rbrKnowledgeSoundness_bind`. No proof unfolds the whole script.
+`Choreo.attachWitness_bind_extractAlong`. No proof unfolds the whole script.
 
 The input relation `Spartan.r1csRelation` holds at `((x, M), w)` when the witness `w` satisfies
 the R1CS instance with public input `x` and the matrices that the tables `M` present. The proof
@@ -27,7 +27,11 @@ splits Spartan after step 1, in which the prover sends its witness as an oracle:
   `ℓ_m / |R|` at the zero-check challenge `τ`, `3 / |R|` at each challenge of the first Sum-check,
   `1 / |R|` at the batching challenge `ρ` and `2 / |R|` at each challenge of the second
   Sum-check. With witness `Unit`, this soundness gives knowledge soundness with the same errors
-  (`Choreo.rbrKnowledgeSoundness_of_rbrSoundness`).
+  (`StateFunction.toKnowledgeStateFunction`).
+
+`Choreo.attachWitness_bind_extractAlong` composes the two parts into one named knowledge state
+function. Its extractor is `Spartan.spartanExtract`, which reads the witness table from the first
+message (`Spartan.spartan_extractAlong`).
 
 Along every path the errors sum to `(4 ℓ_m + 2 ℓ_n + 1) / |R|`, the bound of `Spartan.totalError`
 (`Spartan.error_ledger`).
@@ -45,8 +49,10 @@ Along every path the errors sum to `(4 ℓ_m + 2 ℓ_n + 1) / |R|`, the bound of
   `r1csLanguage`.
 * `Spartan.spartan_rbrSoundness`: round-by-round soundness of the whole protocol, from the
   claims that have a witness in `r1csRelation`.
+* `Spartan.spartan_extractAlong`: a locally bounded knowledge state function from
+  `r1csRelation` whose extractor is `Spartan.spartanExtract`, the witness table sent in step 1.
 * `Spartan.spartan_rbrKnowledgeSoundness`: round-by-round knowledge soundness from
-  `r1csRelation`.
+  `r1csRelation`, as a corollary.
 * `Spartan.sum_spartanError_le`: the errors along a path sum to `(4 ℓ_m + 2 ℓ_n + 1) / |R|`.
 * `Spartan.spartan_soundness`: soundness with that error.
 
@@ -291,7 +297,8 @@ theorem spartan_rbrSoundness :
   rw [← zeroCheckLanguage_residualSummand] at h₂
   have h := Choreo.rbrSoundness_bind (Choreo.attachWitness (witnessInterface R pp))
     (spartanAfterWitness R pp)
-    (Choreo.attachWitness_rbrSoundness (r1csRelation_of_mem R pp) ⟨Choreo.uniformDraw _⟩) h₂
+    (Choreo.attachWitness_rbrSoundness (fun x d w h => ⟨w, r1csRelation_of_mem R pp x d w h⟩)
+      ⟨Choreo.uniformDraw _⟩) h₂
   rw [spartan_eq_bind, Choreo.uniformDraw_append]
   exact h
 
@@ -306,26 +313,41 @@ theorem spartan_soundness :
       (((4 * pp.ℓ_m + 2 * pp.ℓ_n + 1 : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞) :=
   Choreo.soundness_of_rbrSoundness_le (spartan_rbrSoundness R pp) (sum_spartanError_le R pp)
 
+/-- **The certified extractor of Spartan.** When `R` is a finite field and the challenges are
+uniform, the verifier of Spartan has a knowledge state function `F` from `r1csRelation` that is
+locally bounded with the error `spartanError`, and whose extractor is `spartanExtract`: along every
+full transcript `tr`, `F.extractAlong stmt tr ()` is `some (spartanExtract tr)`, the witness
+table sent in step 1.
+
+The state function is that of `Choreo.attachWitness_bind_extractAlong`: the certificate of step 1
+(`Choreo.attachWitnessCert`) followed by the knowledge state function of the round-by-round
+soundness of the later steps (`spartanAfterWitness_rbrSoundness`). -/
+theorem spartan_extractAlong :
+    ∃ F : KnowledgeStateFunction oracleRoles (spartanProtocol R pp)
+        (R1CS.Statement R pp.toSizeR1CS × (matrixOracle R pp pp.ℓ_m).Data) (fun _ _ => Unit)
+        (fun _ => R1CS.Witness R pp.toSizeR1CS) (r1csRelation R pp)
+        (fun stmt tr _ => (Choreo.oracleVerifier (spartan R pp)).validAcceptance stmt tr
+          {out | out ∈ Set.univ}),
+      F.LocallyBoundedOfNodes ⟨Choreo.uniformDraw (spartanProtocol R pp)⟩ (spartanError R pp) ∧
+      ∀ stmt tr, F.extractAlong stmt tr () = some (spartanExtract tr) := by
+  have h₂ := spartanAfterWitness_rbrSoundness R pp
+  rw [← zeroCheckLanguage_residualSummand] at h₂
+  rw [spartan_eq_bind, Choreo.uniformDraw_append]
+  exact Choreo.attachWitness_bind_extractAlong (spartanAfterWitness R pp)
+    (r1csRelation_of_mem R pp) _ h₂
+
 /-- **Round-by-round knowledge soundness of Spartan**, from `r1csRelation`, with the error
 `spartanError`, when `R` is a finite field and the challenges are uniform. Step 1 is knowledge
 sound with error `0`, with the extractor that reads the witness from the oracle message
 (`Choreo.attachWitness_rbrKnowledgeSoundness`). The later steps are round-by-round sound
-(`spartanAfterWitness_rbrSoundness`), which gives knowledge soundness with witness `Unit`
-(`Choreo.rbrKnowledgeSoundness_of_rbrSoundness`). `Choreo.rbrKnowledgeSoundness_bind` composes
-the two. -/
+(`spartanAfterWitness_rbrSoundness`), which gives knowledge soundness with witness `Unit`. The
+theorem forgets the extractor of `spartan_extractAlong`. -/
 theorem spartan_rbrKnowledgeSoundness :
     (Choreo.oracleVerifier (spartan R pp)).rbrKnowledgeSoundnessOfNodes (r1csRelation R pp)
       (fun _ _ out (_ : Unit) => out ∈ Set.univ) ⟨Choreo.uniformDraw (spartanProtocol R pp)⟩
       (spartanError R pp) := by
-  have h₂ := spartanAfterWitness_rbrSoundness R pp
-  rw [← zeroCheckLanguage_residualSummand] at h₂
-  have h := Choreo.rbrKnowledgeSoundness_bind (Choreo.attachWitness (witnessInterface R pp))
-    (spartanAfterWitness R pp)
-    (Choreo.attachWitness_rbrKnowledgeSoundness (r1csRelation_of_mem R pp)
-      ⟨Choreo.uniformDraw _⟩)
-    (Choreo.rbrKnowledgeSoundness_of_rbrSoundness h₂)
-  rw [spartan_eq_bind, Choreo.uniformDraw_append]
-  exact h
+  obtain ⟨F, hF, -⟩ := spartan_extractAlong R pp
+  exact (OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_nodes _ _ _ _ _).mpr ⟨F, hF⟩
 
 end Soundness
 

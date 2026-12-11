@@ -22,9 +22,12 @@ challenges `2` and `7`, the coefficients `ρ = (2, 3, 5)` and the column challen
   sums to `∑_y eq(τ, y) G(y) = 16` over the cube, not to the claimed `0`. The first `"sum"` check
   fails and the verifier rejects. A separate check shows that the witness violates R1CS for the
   matrices of the instance.
+* **The extractor.** `Spartan.spartanExtract` returns `(3, 9)` on the honest run and `(3, 8)` on
+  the run with the failing witness: two different oracle payloads give two different
+  extractions.
 * **The expansion.** `rfl` checks the expansion of `spartan` into `Choreo.bind` of the stages.
 * **The security theorems** are instantiated at this instance, and `#print axioms` shows that the
-  knowledge soundness theorem rests on the standard axioms only.
+  knowledge soundness theorem and the extractor theorem rest on the standard axioms only.
 -/
 
 namespace Spartan.SpartanTest
@@ -139,6 +142,21 @@ example : r1csRelation F pp (x, encodeMatrices M) good := by
   rw [r1csRelation_encodeMatrices]
   decide
 
+/-! ### The extractor -/
+
+-- The extractor reads the witness table from the first message of each run. The two runs send
+-- different tables, `(3, 9)` and `(3, 8)`, and the extractor returns them.
+/-- info: ([3, 9], [3, 8]) -/
+#guard_msgs in
+#eval (List.ofFn (spartanExtract (run good).1 : Fin 2 → F),
+  List.ofFn (spartanExtract (run bad).1 : Fin 2 → F))
+
+-- The two extractions are the two sent witnesses, and they differ.
+/-- info: true -/
+#guard_msgs in
+#eval decide (spartanExtract (run good).1 = good ∧ spartanExtract (run bad).1 = bad ∧
+  spartanExtract (run good).1 ≠ spartanExtract (run bad).1)
+
 /-! ### The expansion -/
 
 example : spartan F pp = fun x =>
@@ -157,6 +175,15 @@ example : spartanAfterWitness F pp = fun x =>
 
 example : Choreo.PerfectlyComplete (spartan F pp) {q | r1csRelation F pp q.1 q.2} Set.univ :=
   spartan_perfectlyComplete F pp
+
+example : ∃ E : KnowledgeStateFunction oracleRoles (spartanProtocol F pp)
+      (R1CS.Statement F pp.toSizeR1CS × (matrixOracle F pp pp.ℓ_m).Data) (fun _ _ => Unit)
+      (fun _ => R1CS.Witness F pp.toSizeR1CS) (r1csRelation F pp)
+      (fun stmt tr _ => (Choreo.oracleVerifier (spartan F pp)).validAcceptance stmt tr
+        {out | out ∈ Set.univ}),
+    E.LocallyBoundedOfNodes ⟨Choreo.uniformDraw (spartanProtocol F pp)⟩ (spartanError F pp) ∧
+    ∀ stmt tr, E.extractAlong stmt tr () = some (spartanExtract tr) :=
+  spartan_extractAlong F pp
 
 example : (Choreo.oracleVerifier (spartan F pp)).rbrKnowledgeSoundnessOfNodes (r1csRelation F pp)
     (fun _ _ out (_ : Unit) => out ∈ Set.univ) ⟨Choreo.uniformDraw (spartanProtocol F pp)⟩
@@ -178,5 +205,10 @@ example : (4 * pp.ℓ_m + 2 * pp.ℓ_n + 1 : ℝ≥0) / Fintype.card F = 13 / 17
 [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms spartan_rbrKnowledgeSoundness
+
+/-- info: 'Spartan.spartan_extractAlong' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms spartan_extractAlong
 
 end Spartan.SpartanTest

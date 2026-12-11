@@ -7,6 +7,7 @@ module
 
 public import ArkLib.ProofSystem.Spartan.Choreo.FirstSumcheck
 public import ArkLib.ProofSystem.Spartan.Algebra.Identities
+public import ArkLib.ProofSystem.Spartan.Algebra.Realization
 public import ArkLib.ProofSystem.Sumcheck.Relative.FinalEval
 public import ArkLib.ProofSystem.Spartan.Batching.Relation
 
@@ -59,8 +60,8 @@ After the `ℓ_n` rounds, the statement lists the column point `r_y`
 (`columnPoint pre Fin.elim0` for the list `pre` of challenges). The final summand is the constant
 `(∑ᵢ ρᵢ M̃_i(r_x, r_y)) · Z̃(r_y)`. The verifier computes it from one query to the matrix tables
 for each matrix, at the empty row point and the column point `r_y`, one query to the witness table
-at the first `ℓ_w` coordinates of `r_y` (`Spartan.witnessPoint`), the coefficients `ρ` and the
-public input (`Spartan.terminalValue`, `Spartan.mem_language_zero_batchedSummand_iff`). The
+at the first `ℓ_w` coordinates of `r_y` (`Spartan.Realization.witnessPoint`), the coefficients `ρ`
+and the public input (`Spartan.terminalValue`, `Spartan.mem_language_zero_batchedSummand_iff`). The
 program `Spartan.batchedFinalEval` makes these four queries, and its `finalCheck` compares the
 result with the target.
 
@@ -76,8 +77,8 @@ result with the target.
 * `Spartan.batchedPoly`, `Spartan.batchedSummand`: the summand `(∑ᵢ ρᵢ M̃_i(r_x, ·)) · Z̃` with its
   first column variables fixed, and the summand of relative Sum-check with degree bound `2`.
 * `Spartan.rowValuesAt`: the true row values `(M_i z)~(r_x)`, computed from the oracle data.
-* `Spartan.witnessPoint`, `Spartan.assignmentValue`, `Spartan.terminalValue`: the arithmetic of the
-  final check on the four oracle answers.
+* `Spartan.terminalValue`: the arithmetic of the final check on the four oracle answers. It reads
+  the witness answer through `Spartan.Realization.assignmentEval`.
 * `Spartan.matrixValues`, `Spartan.batchedFinalEval`: the function on the three matrix labels with
   given values, and the verifier's program for the final claim of the second Sum-check.
 
@@ -536,62 +537,48 @@ theorem mem_language_batchedSummand_rowValues (x : R1CS.Statement R pp.toSizeR1C
 
 /-! ### The final claim -/
 
-variable (pp) in
-/-- **The witness coordinates of a column point**: its first `ℓ_w` coordinates. The witness
-occupies the last `2 ^ ℓ_w` entries of the assignment, whose high column coordinates are all `1`,
-and the multilinear extension of the assignment reads the witness table at these coordinates. -/
-def witnessPoint (r_y : Fin pp.ℓ_n → R) : Fin pp.ℓ_w → R :=
-  fun i => r_y (Fin.castLE pp.ℓ_w_le_ℓ_n i)
-
-variable (pp) in
-/-- **The value of the assignment's multilinear extension at `r_y`**, from the public input `x` and
-the value `wValue` of the witness's multilinear extension at `witnessPoint pp r_y`. The public
-entries contribute their weights `eq(b_j, r_y)`, and the witness contributes `wValue` times the
-product of the high coordinates of `r_y` (`Spartan.assignment_mle_split`). -/
-def assignmentValue (x : R1CS.Statement R pp.toSizeR1CS) (r_y : Fin pp.ℓ_n → R) (wValue : R) :
-    R :=
-  (∑ j : Fin (2 ^ pp.ℓ_n - 2 ^ pp.ℓ_w),
-    (∏ i, ((finFunctionFinEquiv.symm (Fin.castLE (Nat.sub_le _ _) j) : Fin pp.ℓ_n → R) i * r_y i +
-      (1 - (finFunctionFinEquiv.symm (Fin.castLE (Nat.sub_le _ _) j) : Fin pp.ℓ_n → R) i) *
-        (1 - r_y i))) * x j) +
-    (∏ i : Fin (pp.ℓ_n - pp.ℓ_w), r_y ⟨pp.ℓ_w + i.val, by omega⟩) * wValue
-
 omit [DecidableEq R] in
-/-- With the answer of the witness table at `witnessPoint pp r_y`, `assignmentValue` is the value
-at `r_y` of the multilinear extension of the assignment. -/
-theorem assignmentValue_witnessOracle_answer (x : R1CS.Statement R pp.toSizeR1CS)
+/-- **The witness answer gives the assignment's multilinear extension.** The witness occupies the
+last `2 ^ ℓ_w` entries of the assignment, whose high column coordinates are all `1`. The
+multilinear extension of the assignment therefore reads the witness table at the first `ℓ_w`
+coordinates of `r_y` (`Spartan.Realization.witnessPoint`). From the answer of the witness table
+there, `Spartan.Realization.assignmentEval` adds the weights `eq(b_j, r_y)` of the public entries
+and gives the value at `r_y` of the multilinear extension of the assignment. -/
+theorem assignmentEval_witnessOracle_answer (x : R1CS.Statement R pp.toSizeR1CS)
     (w : R1CS.Witness R pp.toSizeR1CS) (r_y : Fin pp.ℓ_n → R) :
-    assignmentValue pp x r_y ((witnessOracle R pp).answer w (witnessPoint pp r_y)) =
+    Realization.assignmentEval pp x r_y
+        ((witnessOracle R pp).answer w (Realization.witnessPoint pp r_y)) =
       MvPolynomial.eval r_y (MvPolynomial.MLE' (R1CS.𝕫 x w)) := by
   rw [witnessOracle_answer]
-  change _ = MvPolynomial.eval r_y (assignmentMLE pp x w)
-  rw [assignment_mle_split pp x w r_y]
-  simp only [assignmentValue, MvPolynomial.eqTilde_eq_prod]
-  rfl
+  exact (congrArg (Realization.assignmentEval pp x r_y)
+    (Realization.tableEval_eq (n := pp.ℓ_w) w (Realization.witnessPoint pp r_y))).symm.trans
+    (Realization.assignmentEval_realizes pp x w r_y)
 
 variable (pp) in
 /-- **The terminal value** `(∑ᵢ ρᵢ values_i) · Z̃(r_y)` of the second summand at the column point
 `r_y`, from the three matrix answers `values`, the witness answer `wValue`, the coefficients `ρ`
-and the public input `x`. -/
+and the public input `x`. The factor `Z̃(r_y)` is `Spartan.Realization.assignmentEval` of `x` and
+`wValue` (`assignmentEval_witnessOracle_answer`). -/
 def terminalValue (x : R1CS.Statement R pp.toSizeR1CS) (ρ : R1CS.MatrixIdx → R)
     (r_y : Fin pp.ℓ_n → R) (values : R1CS.MatrixIdx → R) (wValue : R) : R :=
-  batchedValue ρ values * assignmentValue pp x r_y wValue
+  batchedValue ρ values * Realization.assignmentEval pp x r_y wValue
 
 /-- **The final claim, as the terminal check reads it.** With no column variables left, the list
 `pre` holds the `ℓ_n` column challenges, and `r_y = columnPoint pre.1 Fin.elim0` is the column
 point they form. The claim `((t, (x, ρ, pre)), (P, w))` holds exactly when `terminalValue` of the
 answers of the matrix tables for the three matrices at the empty row point and the column point
-`r_y`, and of the answer of the witness table at `witnessPoint pp r_y`, is `t`. These are four
-queries, one to each matrix table and one to the witness table. -/
+`r_y`, and of the answer of the witness table at `Realization.witnessPoint pp r_y`, is `t`. These
+are four queries, one to each matrix table and one to the witness table. -/
 theorem mem_language_zero_batchedSummand_iff (t : R) (x : R1CS.Statement R pp.toSizeR1CS)
     (ρ : R1CS.MatrixIdx → R) (pre : {pre : List R // pre.length + 0 = pp.ℓ_n})
     (P : MatrixTables R pp 0) (w : R1CS.Witness R pp.toSizeR1CS) :
     ((t, (x, ρ, pre)), (P, w)) ∈ (batchedSummand R pp).language ![0, 1] 0 ↔
       terminalValue pp x ρ (columnPoint pre.1 Fin.elim0)
         (fun i => (matrixOracle R pp 0).answer P (i, Fin.elim0, columnPoint pre.1 Fin.elim0))
-        ((witnessOracle R pp).answer w (witnessPoint pp (columnPoint pre.1 Fin.elim0))) = t := by
+        ((witnessOracle R pp).answer w
+          (Realization.witnessPoint pp (columnPoint pre.1 Fin.elim0))) = t := by
   refine ((batchedSummand R pp).mem_language_zero ![0, 1] t (x, ρ, pre) (P, w)).trans ?_
-  rw [terminalValue, assignmentValue_witnessOracle_answer]
+  rw [terminalValue, assignmentEval_witnessOracle_answer]
   exact Eq.congr_left (eval_batchedPoly_zero ρ pre.1 P (R1CS.𝕫 x w) pre.2 _)
 
 /-- **The final claim for the tables of an index.** Let the matrix tables be those of `M`
@@ -702,8 +689,8 @@ variable (R pp)
 /-- **The verifier's program for the final claim of the second Sum-check.** On the statement
 `(x, ρ, pre)` with no column variables left, let `r_y = columnPoint pre Fin.elim0` be the column
 point that the challenges form. The program queries the matrix tables for `A`, `B` and `C` at the
-empty row point and `r_y`, and the witness table at `witnessPoint pp r_y`: four queries. It
-returns `terminalValue` of the answers, which is the constant summand
+empty row point and `r_y`, and the witness table at `Realization.witnessPoint pp r_y`: four
+queries. It returns `terminalValue` of the answers, which is the constant summand
 (`mem_language_zero_batchedSummand_iff`). It makes no check. Its `finalCheck` checks the result
 against the target. -/
 def batchedFinalEval : (batchedSummand R pp).FinalEval where
@@ -722,7 +709,7 @@ def batchedFinalEval : (batchedSummand R pp).FinalEval where
     let u ← Choreo.VerifierComp.query
       (c₀ := .base ((matrixOracle R pp 0).sum (witnessOracle R pp)))
       (o := ⟨R1CS.Witness R pp.toSizeR1CS, witnessInterface R pp⟩)
-      (OracleMap.snd _ _) (witnessPoint pp r_y)
+      (OracleMap.snd _ _) (Realization.witnessPoint pp r_y)
     pure (terminalValue pp s.1 s.2.1 r_y (matrixValues a b c) u)
   eval_eq s o := by
     obtain ⟨x, ρ, pre⟩ := s
@@ -730,9 +717,10 @@ def batchedFinalEval : (batchedSummand R pp).FinalEval where
     refine Prod.ext rfl ?_
     change terminalValue pp x ρ (columnPoint pre.1 Fin.elim0)
         (fun i => (matrixOracle R pp 0).answer P (i, Fin.elim0, columnPoint pre.1 Fin.elim0))
-        ((witnessOracle R pp).answer w (witnessPoint pp (columnPoint pre.1 Fin.elim0))) =
+        ((witnessOracle R pp).answer w
+          (Realization.witnessPoint pp (columnPoint pre.1 Fin.elim0))) =
       (batchedPoly ρ pre.1 P (R1CS.𝕫 x w) 0 pre.2).eval Fin.elim0
-    rw [terminalValue, assignmentValue_witnessOracle_answer]
+    rw [terminalValue, assignmentEval_witnessOracle_answer]
     exact (eval_batchedPoly_zero ρ pre.1 P (R1CS.𝕫 x w) pre.2 _).symm
 
 end Spartan

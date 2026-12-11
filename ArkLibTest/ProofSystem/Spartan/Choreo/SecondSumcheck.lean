@@ -134,10 +134,11 @@ def assignmentDirect (y : Fin 2 → F) : F :=
   let r_y : Fin 2 → F := columnPoint [4, 7] Fin.elim0
   let values (i : R1CS.MatrixIdx) : F :=
     (matrixOracle F pp 0).answer restricted.1 (i, Fin.elim0, r_y)
-  let wValue : F := (witnessOracle F pp).answer restricted.2 (witnessPoint pp r_y)
+  let wValue : F := (witnessOracle F pp).answer restricted.2 (Realization.witnessPoint pp r_y)
   r_y 0 == 4 && r_y 1 == 7 &&
     values .A == 0 && values .B == 10 && values .C == 2 && wValue == 10 &&
-    assignmentValue pp x r_y 0 == 11 && assignmentValue pp x r_y wValue == 13 &&
+    Realization.assignmentEval pp x r_y 0 == 11 &&
+    Realization.assignmentEval pp x r_y wValue == 13 &&
     terminalValue pp x ρ r_y values wValue == 10 &&
     (H.poly (k := 0) (x, ρ, ⟨[4, 7], rfl⟩) restricted).val.eval Fin.elim0 == 10
 

@@ -62,10 +62,11 @@ a nonzero linear form (`Probability.prob_dotProduct_eq_zero_le`).
   constant row polynomials of the matrix tables with no row variables left, contracted with the
   assignment of `x` and the witness table. Both tables are oracles of the summand, and the prover
   reads them from the oracle data. The blocks have no private prover state (`Unit`).
-* **The batched target.** `batch` outputs the target `batchedValue ρ v`, which is
-  `ρ_A v_A + (ρ_B v_B + ρ_C v_C)` by definition and `∑ᵢ ρᵢ vᵢ` by `batchedValue_eq_sum`. The
-  batched summand reads `ρ` with the same function, and the bridge
-  `mem_language_batchedSummand_iff_rowValuesAt` needs no rewriting of sums.
+* **The batched target.** `batch` outputs the target `batchedValue ρ v`, the left-associated
+  sum `ρ_A v_A + ρ_B v_B + ρ_C v_C`. The lemma `batchedValue_eq_sum` writes it as `∑ᵢ ρᵢ vᵢ`
+  over the three matrix labels. The batched summand reads `ρ` through the same function
+  `batchedValue`. For this reason the bridge `mem_language_batchedSummand_iff_rowValuesAt` needs
+  no rewriting of sums.
 * **The empty list of column challenges.** The output statement of `batch` holds the empty list
   `⟨[], Nat.zero_add _⟩` with all `ℓ_n` column variables left.
 * **The field.** The bound of `batch` needs a finite field: a nonzero linear form over a ring with
@@ -229,7 +230,7 @@ theorem rowValues_perfectlyComplete :
 false final claim of the first Sum-check, a message `v` that passes the check
 `c · (v_A · v_B - v_C) = t` is not the vector of true row values
 (`mem_language_zero_eqWeighted_residualSummand_iff`), and the output claim is false. -/
-theorem rowValues_rbrSoundness [SampleableType R] :
+theorem rowValues_rbrSoundness :
     (Choreo.oracleVerifier (rowValues R pp)).rbrSoundness
       ((residualSummand R pp).eqWeighted.language ![0, 1] 0) (rowValuesLanguage R pp)
       ⟨Choreo.uniformDraw (rowValuesProtocol R)⟩ (fun _ => 0) := by
