@@ -38,6 +38,12 @@ Each script below is written in the `protocol` notation and checked in up to thr
    or the witness, and reused names of oracles and of the witness. They also include a query answer
    or a run result after the last move in the `witness` clause, and malformed scripts. The name
    checks also apply to scripts that a macro writes.
+10. Types on the `oracles` and `witness` clauses of `input` and `run` lines. A script with types
+    is the script without them, by `rfl`. Without a type for the whole script, the types let Lean
+    elaborate a prover expression that reads an input oracle, and the same script without them
+    fails. A type that does not match is a type error. The name checks reject a type that mentions
+    a name of its own line or a name from before a `run` line, and a typed name that reuses
+    another name.
 -/
 
 open Interactive Interactive.Choreo Interaction OracleComp
@@ -696,5 +702,169 @@ def finalRunInWitness :
     output a, oracles f, witness a + w
 
 end Rejected
+
+/-! ### 10. Typed `oracles` and `witness` clauses -/
+
+section Typed
+
+/-- The protocol of `typedPP`: one oracle message `ℕ → ℕ`. -/
+abbrev oneOracleProto : OracleProtocol :=
+  OracleProtocol.oracle (ℕ → ℕ) inferInstance OracleProtocol.done
+
+/-- A hand-written script: on the statement `t`, the input oracle `f` and the witness `w`, the
+prover sends the oracle `z ↦ f z + w.1 * t`, and the verifier outputs its value at `t`. -/
+def typedHand : OracleScript ℕ natSlot.bundle ℕ (OracleBundle.of (ℕ → ℕ) inferInstance)
+    oneOracleProto (ℕ × ℕ) (ℕ × ℕ) :=
+  fun t => withInputOracles fun f =>
+    Choreo.sendOracle (ℕ → ℕ) inferInstance
+      (fun w data => let f := (OracleMap.weaken f).f data; pure (fun z => f z + w.1 * t, w))
+      fun g => Choreo.finish (OracleMap.weaken g) (VerifierComp.query g t >>= fun v => pure v)
+
+/-- `typedHand` in the notation, with types on the `oracles` and `witness` clauses. -/
+def typedPP : OracleScript ℕ natSlot.bundle ℕ (OracleBundle.of (ℕ → ℕ) inferInstance)
+    oneOracleProto (ℕ × ℕ) (ℕ × ℕ) :=
+  protocol
+    input t, oracles f : natSlot.bundle, witness w : ℕ × ℕ
+    prover sends oracle g : ℕ → ℕ := fun z => f z + w.1 * t
+    verifier queries v : ℕ := g t
+    output v, oracles g
+
+/-- The types change nothing: the script with types is the script without them. -/
+example : typedPP = (protocol
+    input t, oracles f, witness w
+    prover sends oracle g : ℕ → ℕ := fun z => f z + w.1 * t
+    verifier queries v : ℕ := g t
+    output v, oracles g :
+      OracleScript ℕ natSlot.bundle ℕ (OracleBundle.of (ℕ → ℕ) inferInstance)
+        oneOracleProto (ℕ × ℕ) (ℕ × ℕ)) :=
+  rfl
+
+/-- The script in the notation is `typedHand`. -/
+example : typedPP = typedHand :=
+  rfl
+
+/-- Without a type for the whole script, the clauses fix the input oracles and the witness: the
+prover reads `f z` and `w.1`. The output oracles and the protocol come from the oracle message. -/
+example : (protocol
+    input (t : ℕ), oracles f : natSlot.bundle, witness w : ℕ × ℕ
+    prover sends oracle g : ℕ → ℕ := fun z => f z + w.1 * t
+    verifier queries v : ℕ := g t
+    output v, oracles g) = typedHand :=
+  rfl
+
+-- The same comparison without the types: Lean elaborates the script before it compares it with
+-- `typedHand`, and cannot read `f z` without the bundle of `f`. The test requires only the start
+-- of the error.
+/--
+error: Function expected at
+  f
+but this term has type
+-/
+#guard_msgs (error, substring := true) in
+example : (protocol
+    input (t : ℕ), oracles f, witness w
+    prover sends oracle g : ℕ → ℕ := fun z => f z + w.1 * t
+    verifier queries v : ℕ := g t
+    output v, oracles g) = typedHand :=
+  rfl
+
+/-- A typed `witness` clause in a plain script, which names no oracles. The line adds
+`withInputOracles fun _ => …`, and the script is still the one without the type. -/
+example : (protocol
+    input t, witness w : ℕ × ℕ
+    prover sends a : ℕ := w.1 + w.2
+    output a + t : PlainScript ℕ ℕ oneMessageProto (ℕ × ℕ) (ℕ × ℕ)) =
+    fun t => Choreo.send ℕ (fun w _ => pure ⟨w.1 + w.2, w⟩) fun a =>
+      Choreo.finish (OracleMap.toEmpty _) (pure (a + t)) :=
+  rfl
+
+/-- A typed `run` line. The clauses fix the output oracles of `runPP` and the prover's state at
+its end, and the query line below reads the output oracle `G`. -/
+example : (protocol
+    input t
+    run y, oracles G : natSlot.bundle, witness v : ℕ ← runPP
+    verifier queries z : ℕ := G y
+    output y + z, oracles G, witness v + 1 :
+      OracleScript ℕ natSlot.bundle ℕ natSlot.bundle
+        (PFunctor.FreeM.append runProto fun _ => OracleProtocol.done) ℕ ℕ) =
+    fun t => (runPP t).bind fun y => withInputOracles fun G =>
+      Choreo.proverUpdate (fun v _ => pure (v + 1)) (Choreo.finish (OracleMap.weaken G)
+        (VerifierComp.query G y >>= fun z => pure (y + z))) :=
+  rfl
+
+-- A type that does not match the script's type is a type error. The test requires only the start
+-- of the error.
+/--
+error: Type mismatch
+  withInputOracles fun f ↦ finish f.weaken (pure x)
+has type
+-/
+#guard_msgs (error, drop warning, substring := true) in
+def wrongBundle : OracleScript ℕ natSlot.bundle ℕ natSlot.bundle OracleProtocol.done :=
+  protocol
+    input x, oracles f : depSlot.bundle
+    output x, oracles f
+
+/--
+error: Type mismatch
+  withInputOracles fun f ↦ finish f.weaken (pure x)
+has type
+-/
+#guard_msgs (error, drop warning, substring := true) in
+def wrongWitness : OracleScript ℕ natSlot.bundle ℕ natSlot.bundle OracleProtocol.done ℕ ℕ :=
+  protocol
+    input x, oracles f, witness w : ℤ
+    output x, oracles f
+
+-- A type cannot mention a name that its own line binds.
+/--
+error: `f` is the name that this line gives the oracles. A type in the line cannot mention it,
+because Lean elaborates the types before the line binds its names.
+-/
+#guard_msgs (error, drop warning) in
+def typeNamesOracle : OracleScript ℕ natSlot.bundle ℕ natSlot.bundle OracleProtocol.done ℕ ℕ :=
+  protocol
+    input x, oracles f, witness w : (OracleMap.weaken f).Data
+    output x, oracles f
+
+-- A type on a `run` line cannot mention the oracles of the block before the line.
+/--
+error: `f` names an oracle before a `run` or `repeat` line. After such a line, the oracles in scope
+are the output oracles of the script it runs, and the prover's state is the state at its end. Name
+them with the `oracles` and `witness` clauses of the line, or of an `input` line after a loop.
+-/
+#guard_msgs (error, drop warning) in
+def typeNamesStale :
+    OracleScript ℕ natSlot.bundle ℕ natSlot.bundle
+      (PFunctor.FreeM.append runProto fun _ => OracleProtocol.done) ℕ ℕ :=
+  protocol
+    input x, oracles f
+    run y, oracles G : f.Out, witness w ← runPP
+    output y, oracles G, witness w
+
+-- The name checks apply to typed clauses: the witness cannot have the name of an input variable.
+/--
+error: `w` already names a value of this script. An oracle or the witness needs a name of its
+own, because prover expressions and verifier lines read it differently.
+-/
+#guard_msgs (error, drop warning) in
+def typedWitnessReusesInput : PlainScript ℕ ℕ Protocol.done ℕ ℕ :=
+  protocol
+    input w, witness w : ℕ
+    output w
+
+-- A query answer cannot reuse the name of a typed oracle.
+/--
+error: `f` already names an oracle. A script cannot reuse the name of an oracle or of the
+witness, because prover expressions and verifier lines read it differently.
+-/
+#guard_msgs (error, drop warning) in
+def typedReuseOracle : OracleScript Unit natSlot.bundle ℕ natSlot.bundle OracleProtocol.done :=
+  protocol
+    input (), oracles f : natSlot.bundle
+    verifier queries f : ℕ := f (5 : ℕ)
+    output f, oracles f
+
+end Typed
 
 end Choreo.NotationTests
