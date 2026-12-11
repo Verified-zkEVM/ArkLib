@@ -27,10 +27,10 @@ Notation:
 -- S.sumcheck D n W
 protocol
   input c
-  repeat downward k < n : R × S.Stmt k, oracles S.Oracle k, witness W,
-      protocol roundTree R deg
+  repeat downward k < n, statement R × S.Stmt k, oracles S.Oracle k, witness W,
+      protocol roundProtocol R deg
     run S.round D k W
-  input c, oracles o
+  input c, oracles o : S.Oracle 0
   output c, oracles o
 ```
 
@@ -57,6 +57,7 @@ verifier of `S.sumcheck D n`, with `W := Unit`. The verifier is the same for eve
 * `Sumcheck.Relative.sumcheckChallenges`, `Sumcheck.Relative.sumcheckMessages`: the challenges
   and the messages of a transcript of the loop, in the order of the rounds.
 * `Sumcheck.Relative.sumcheckTarget`: the target of the final claim of the loop on a transcript.
+* `Sumcheck.Relative.sumcheckRoundTargets`: the target that each round checks against.
 * `Sumcheck.Relative.Summand.sumcheck`: the loop as a `Choreo` script.
 
 ## Main statements
@@ -71,6 +72,11 @@ verifier of `S.sumcheck D n`, with `W := Unit`. The verifier is the same for eve
   `Sumcheck.Relative.Summand.eval_sumcheck_succ_target`: the target of the output claim is
   `sumcheckTarget`. It is the input target with no rounds, and the last message evaluated at the
   last challenge after `n + 1` rounds.
+* `Sumcheck.Relative.Summand.eval_sumcheck_checks`,
+  `Sumcheck.Relative.Summand.eval_sumcheck_checks_boolean`: the checks of the loop, one `"sum"`
+  check per round. Round `i` checks its message summed over `D` (over `0` and `1` in the Boolean
+  form) against the target of round `i`, which `sumcheckRoundTargets_zero` and
+  `sumcheckRoundTargets_succ` describe.
 * `Sumcheck.Relative.Summand.output_sumcheck_eq_of_verifyWith_eq_some`: the full statement that
   the verifier accepts, for every type of prover state.
 * `Sumcheck.Relative.Summand.oracleVerifier_sumcheck`: the verifier of the loop does not depend on
@@ -116,13 +122,6 @@ order of `Choreo.repeatDownProtocol`, with no moves after them. -/
 abbrev sumcheckProtocol (n : ℕ) : OracleProtocol :=
   Choreo.repeatDownProtocol (fun _ => roundProtocol R deg) n OracleProtocol.done
 
-/-- **One round as a tree of oracle mode**: `roundProtocol R deg` with the type
-`Choreo.Mode.oracle.Tree`. The `protocol` clause of the loop's `repeat downward` line takes it.
-The macro passes the family of that clause to `Choreo.repeatDown` before Lean knows the mode of
-the script, and Lean infers the mode from the type `Choreo.Mode.oracle.Tree` but not from
-`OracleProtocol`. -/
-abbrev roundTree : Choreo.Mode.oracle.Tree := roundProtocol R deg
-
 /-- The uniform sampler of one round is `draw`: the challenge after the round message is drawn
 with `$ᵗ R`. -/
 theorem uniformDraw_roundProtocol [SampleableType R] :
@@ -155,6 +154,36 @@ challenge (`sumcheckTarget_succ`). -/
 def sumcheckTarget : (n : ℕ) → R → OracleTranscript (sumcheckProtocol R deg n) → R
   | 0, t, _ => t
   | n + 1, _, ⟨g, r, tr⟩ => sumcheckTarget n (evaluate R deg g r) tr
+
+/-- **The target that each round checks against**, from the input target `t`. Entry `0` is `t`,
+the target of the first round. Entry `i + 1` is the message of round `i` evaluated at the
+challenge of round `i` (`sumcheckRoundTargets_succ`): the target that round `i` passes on. -/
+def sumcheckRoundTargets : (n : ℕ) → R → OracleTranscript (sumcheckProtocol R deg n) → Fin n → R
+  | 0, _, _ => Fin.elim0
+  | n + 1, t, ⟨g, r, tr⟩ => Fin.cons t (sumcheckRoundTargets n (evaluate R deg g r) tr)
+
+/-- The first round checks against the input target. -/
+@[simp]
+theorem sumcheckRoundTargets_zero (n : ℕ) (t : R)
+    (tr : OracleTranscript (sumcheckProtocol R deg (n + 1))) :
+    sumcheckRoundTargets R deg (n + 1) t tr 0 = t := by
+  obtain ⟨g, r, tr⟩ := tr
+  rfl
+
+/-- **The target of round `i + 1`** is the message of round `i` evaluated at the challenge of
+round `i`. -/
+theorem sumcheckRoundTargets_succ (n : ℕ) (t : R)
+    (tr : OracleTranscript (sumcheckProtocol R deg (n + 1))) (i : Fin n) :
+    sumcheckRoundTargets R deg (n + 1) t tr i.succ =
+      evaluate R deg (sumcheckMessages R deg (n + 1) tr i.castSucc)
+        (sumcheckChallenges R deg (n + 1) tr i.castSucc) := by
+  induction n generalizing t with
+  | zero => exact i.elim0
+  | succ n ih =>
+    obtain ⟨g, r, tr⟩ := tr
+    refine Fin.cases ?_ (fun j => ?_) i
+    · exact sumcheckRoundTargets_zero R deg n (evaluate R deg g r) tr
+    · exact ih (evaluate R deg g r) tr j
 
 /-- With no rounds, the target of the final claim is the input target. -/
 @[simp]
@@ -230,16 +259,17 @@ variable [Nontrivial R]
 to claims with none. It runs `S.round D k W` for `k = n - 1, …, 0`, and each round draws its
 challenge from `R`. The prover's private state has type `W`, which defaults to `Unit`, and every
 round passes it on. The lines after the loop pass the final claim and its oracles on unchanged:
-the loop does not check the final claim. -/
+the loop does not check the final claim. The `input` line after the loop names the oracles at the
+end of the loop, those of the claim with no variables left, `S.Oracle 0`. -/
 def sumcheck (n : ℕ) (W : Type := Unit) :
     Choreo.OracleScript (R × S.Stmt n) (S.Oracle n) (R × S.Stmt 0) (S.Oracle 0)
       (sumcheckProtocol R deg n) W W :=
   protocol
     input c
-    repeat downward k < n : R × S.Stmt k, oracles S.Oracle k, witness W,
-        protocol roundTree R deg
+    repeat downward k < n, statement R × S.Stmt k, oracles S.Oracle k, witness W,
+        protocol roundProtocol R deg
       run S.round D k W
-    input c, oracles o
+    input c, oracles o : S.Oracle 0
     output c, oracles o
 
 /-- **The loop is `Choreo.repeatDown` over the rounds.** Its tail is the loop of no rounds,
@@ -247,7 +277,7 @@ which passes the final claim and its oracles on. -/
 theorem sumcheck_eq_repeatDown (n : ℕ) (W : Type) :
     S.sumcheck D n W =
       Choreo.repeatDown (T := fun k => R × S.Stmt k) (B := S.Oracle) (W := fun _ => W)
-        (p := fun _ => roundTree R deg) n (fun k => S.round D k W) (S.sumcheck D 0 W) :=
+        (p := fun _ => roundProtocol R deg) n (fun k => S.round D k W) (S.sumcheck D 0 W) :=
   rfl
 
 /-- **The loop peels its first round off the front**, by definition: the loop of `n + 1` rounds
@@ -361,6 +391,43 @@ theorem eval_sumcheck_out (n : ℕ) (W : Type) (c : R × S.Stmt n) (o : (S.Oracl
       (sumcheckTarget R deg n c.1 tr, S.fixStmts (sumcheckChallenges R deg n tr) c.2) :=
   Prod.ext (S.eval_sumcheck_target D n W c o tr) (S.eval_sumcheck_stmt D n W c o tr)
 
+/-- **The checks of the loop.** On every transcript `tr`, also a rejected one, the loop from the
+claim `(t, x)` makes one `"sum"` check per round, in the order of the rounds. Round `i` checks that
+its message `gᵢ` summed over the points `D` is the target of round `i`: `t` for the first round
+(`sumcheckRoundTargets_zero`), and `gᵢ₋₁(rᵢ₋₁)` after it (`sumcheckRoundTargets_succ`). Each
+round makes the check of `eval_round`. -/
+theorem eval_sumcheck_checks (n : ℕ) (W : Type) (c : R × S.Stmt n) (o : (S.Oracle n).Data)
+    (tr : OracleTranscript (sumcheckProtocol R deg n)) :
+    ((S.sumcheck D n W c).eval o tr).1 =
+      List.ofFn fun i => ⟨"sum", decide
+        (∑ j, evaluate R deg (sumcheckMessages R deg n tr i) (D j) =
+          sumcheckRoundTargets R deg n c.1 tr i)⟩ := by
+  induction n with
+  | zero => rfl
+  | succ n ih =>
+    obtain ⟨g, r, tr⟩ := tr
+    obtain ⟨t, x⟩ := c
+    have h := Choreo.eval_bind (S.round D n W (t, x)) (S.sumcheck D n W) o
+      (⟨g, r, ⟨⟩⟩ : OracleTranscript (roundProtocol R deg)) tr
+    rw [eval_round] at h
+    refine (congrArg (fun e => e.1) h).trans ?_
+    rw [List.ofFn_succ]
+    exact congrArg (List.cons _)
+      (ih (evaluate R deg g r, S.fixStmt r x) ((S.fixOracle r).f o) tr)
+
+/-- **The checks of the loop over the Boolean points `0` and `1`.** Round `i` checks
+`gᵢ(0) + gᵢ(1)` against the target of round `i`: the input target `t` for the first round, and
+`gᵢ₋₁(rᵢ₋₁)` after it. It is `eval_sumcheck_checks` with `D = ![0, 1]`. -/
+theorem eval_sumcheck_checks_boolean (n : ℕ) (W : Type) (c : R × S.Stmt n)
+    (o : (S.Oracle n).Data) (tr : OracleTranscript (sumcheckProtocol R deg n)) :
+    ((S.sumcheck ![0, 1] n W c).eval o tr).1 =
+      List.ofFn fun i => ⟨"sum", decide
+        (evaluate R deg (sumcheckMessages R deg n tr i) 0 +
+            evaluate R deg (sumcheckMessages R deg n tr i) 1 =
+          sumcheckRoundTargets R deg n c.1 tr i)⟩ := by
+  rw [eval_sumcheck_checks]
+  simp only [Fin.sum_univ_two, Matrix.cons_val_zero, Matrix.cons_val_one]
+
 /-- **The accepted statement of the loop**, for every type `W` of prover state. If the verifier of
 `S.sumcheck D n W` accepts the claim `c` with oracle data `o` on the transcript `tr` and outputs
 the statement `out`, then `out = (sumcheckTarget R deg n c.1 tr, S.fixStmts r c.2)`, where
@@ -399,7 +466,7 @@ theorem sumcheck_perfectlyComplete (n : ℕ) {W : Type}
     (inv : (k : ℕ) → S.Stmt k → (S.Oracle k).Data → W → Prop) (hinv : S.IsFixInvariant inv) :
     Choreo.PerfectlyComplete (S.sumcheck D n W) (S.relation D inv n) (S.relation D inv 0) :=
   Choreo.PerfectlyComplete.repeatDown (T := fun k => R × S.Stmt k) (B := S.Oracle)
-    (W := fun _ => W) (p := fun _ => roundTree R deg) n (S.relation D inv)
+    (W := fun _ => W) (p := fun _ => roundProtocol R deg) n (S.relation D inv)
     (fun k => S.round_perfectlyComplete D k inv hinv)
     (S.sumcheck_zero_perfectlyComplete D (S.relation D inv 0))
 
@@ -449,7 +516,7 @@ theorem sumcheck_rbrSoundness (n : ℕ) :
     (Choreo.oracleVerifier (S.sumcheck D n)).rbrSoundness (S.language D n) (S.language D 0)
       ⟨Choreo.uniformDraw (sumcheckProtocol R deg n)⟩ (sumcheckRbrError R deg n) :=
   Choreo.rbrSoundness_repeatDown_uniform (T := fun k => R × S.Stmt k) (B := S.Oracle)
-    (W := fun _ => Unit) (p := fun _ => roundTree R deg) n (fun k => S.round D k)
+    (W := fun _ => Unit) (p := fun _ => roundProtocol R deg) n (fun k => S.round D k)
     (S.sumcheck D 0) (S.language D) _
     (fun k => uniformDraw_roundProtocol R deg ▸ S.round_rbrSoundness D k)
     (S.sumcheck_zero_rbrSoundness D)
@@ -476,7 +543,7 @@ theorem sumcheck_rbrKnowledgeSoundness (n : ℕ) :
       (fun c (_ : Unit) => c ∈ S.language D n) (fun _ _ out (_ : Unit) => out ∈ S.language D 0)
       ⟨Choreo.uniformDraw (sumcheckProtocol R deg n)⟩ (sumcheckRbrError R deg n) :=
   Choreo.rbrKnowledgeSoundness_repeatDown_uniform (T := fun k => R × S.Stmt k) (B := S.Oracle)
-    (W := fun _ => Unit) (p := fun _ => roundTree R deg) (Wit := fun _ => Unit) n
+    (W := fun _ => Unit) (p := fun _ => roundProtocol R deg) (Wit := fun _ => Unit) n
     (fun k => S.round D k) (S.sumcheck D 0) (fun k c _ => c ∈ S.language D k) _
     (fun k => Choreo.rbrKnowledgeSoundness_of_rbrSoundness
       (uniformDraw_roundProtocol R deg ▸ S.round_rbrSoundness D k))
