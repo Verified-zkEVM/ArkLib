@@ -816,6 +816,7 @@ public import ArkLib.Data.Probability.Instances
 public import ArkLib.Data.Probability.KoalaBear
 public import ArkLib.Data.Probability.MaxEventProbability
 public import ArkLib.Data.Probability.Uniform
+public import ArkLib.Interactive.Choreo.AttachWitness
 public import ArkLib.Interactive.Choreo.Basic
 public import ArkLib.Interactive.Choreo.BindLaws
 public import ArkLib.Interactive.Choreo.Completeness
@@ -823,6 +824,7 @@ public import ArkLib.Interactive.Choreo.Composition
 public import ArkLib.Interactive.Choreo.Context
 public import ArkLib.Interactive.Choreo.Draw
 public import ArkLib.Interactive.Choreo.Erase
+public import ArkLib.Interactive.Choreo.Knowledge
 public import ArkLib.Interactive.Choreo.Lift
 public import ArkLib.Interactive.Choreo.Notation
 public import ArkLib.Interactive.Choreo.Projection
@@ -915,6 +917,7 @@ public import ArkLib.Interactive.Security.OutcomeCache
 public import ArkLib.Interactive.Security.ProgrammableOracle
 public import ArkLib.Interactive.Security.RoundByRound.BadEvents
 public import ArkLib.Interactive.Security.RoundByRound.Extraction
+public import ArkLib.Interactive.Security.RoundByRound.KnowledgeOfSoundness
 public import ArkLib.Interactive.Security.RoundByRound.KnowledgeSoundness
 public import ArkLib.Interactive.Security.RoundByRound.KnowledgeTree
 public import ArkLib.Interactive.Security.RoundByRound.MeasuredExtraction
@@ -1285,9 +1288,12 @@ public import ArkLib.ProofSystem.Sumcheck.Impl.OracleProver
 public import ArkLib.ProofSystem.Sumcheck.Impl.Projection
 public import ArkLib.ProofSystem.Sumcheck.Impl.Representation
 public import ArkLib.ProofSystem.Sumcheck.Relative.Basic
-public import ArkLib.ProofSystem.Sumcheck.Relative.Chain
+public import ArkLib.ProofSystem.Sumcheck.Relative.Checked
+public import ArkLib.ProofSystem.Sumcheck.Relative.FinalEval
+public import ArkLib.ProofSystem.Sumcheck.Relative.Loop
 public import ArkLib.ProofSystem.Sumcheck.Relative.Round
 public import ArkLib.ProofSystem.Sumcheck.Relative.Summand
+public import ArkLib.ProofSystem.Sumcheck.Relative.ZeroCheck
 public import ArkLib.ProofSystem.Sumcheck.Spec.General
 public import ArkLib.ProofSystem.Sumcheck.Spec.PolynomialInterface
 public import ArkLib.ProofSystem.Sumcheck.Spec.RoundPolynomial
@@ -1321,6 +1327,7 @@ public import ArkLib.Security.PermutationProgramming.UniformRestriction
 public import ArkLib.Security.PrivateCoins
 public import ArkLib.ToCompPoly.Multilinear.Basic
 public import ArkLib.ToCompPoly.Multilinear.NestedEvaluationTree
+public import ArkLib.ToCompPoly.Multivariate.Eq
 public import ArkLib.ToCompPoly.Univariate.Arithmetic
 public import ArkLib.ToCompPoly.Univariate.ArithmeticConvolutionCost
 public import ArkLib.ToCompPoly.Univariate.ArithmeticCost

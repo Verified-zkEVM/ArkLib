@@ -3,25 +3,31 @@ Copyright (c) 2026 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Quang Dao
 -/
-import ArkLib.ProofSystem.Sumcheck.Relative.Chain
+import ArkLib.ProofSystem.Sumcheck.Relative.Round
+import ArkLib.Interactive.Security.Composition.RoundByRoundSoundness
+import ArkLib.Interactive.Security.Composition.ChainCompleteness
+import ArkLib.Interactive.Security.Implications.RoundByRound
 import ArkLibTest.Interactive.Security.RoundByRoundComposition
 import Mathlib.Algebra.Field.ZMod
 
 /-!
 # Appending composed stage chains
 
-These tests split the relative Sum-check over a summand `S` (`Sumcheck.Relative.Summand.chain`)
-into chains and append them with `StageChain.Composed.appendFree` and
-`StageChain.Composed.append`. `head S D m k` runs the first `k` rounds from a claim with `m + k`
-variables left and stops at a claim with `m`, and `S.chain D m` runs the remaining `m` rounds.
+These tests build the relative Sum-check over a summand `S` as stage chains of
+`Sumcheck.Relative.Summand.round` and append them with `StageChain.Composed.appendFree` and
+`StageChain.Composed.append`. `chain S D m` runs `m` rounds from a claim with `m` variables left
+down to none, as a `StageChain.Composed` built with `StageChain.Composed.iterateDownFree`. It is a
+test fixture: the library builds Sum-check as the `Choreo` loop `Summand.sumcheck`. `head S D m k`
+runs the first `k` rounds from a claim with `m + k` variables left and stops at a claim with `m`,
+and `chain S D m` runs the remaining `m` rounds.
 
 The symbolic tests derive the security of the appended chains from that of the parts, with no
 transcript or index arithmetic:
 
-* `twoPart S D m k`, `head S D m k` then `S.chain D m`, is perfectly complete by
+* `twoPart S D m k`, `head S D m k` then `chain S D m`, is perfectly complete by
   `StageChain.Provers.completeness_append`, and sound with error `(k + m) • (deg / |R|)` by
   `StageChain.RbrSoundnessStages.soundness_append`.
-* `threePart S D m k₂ k₁`, `head S D (m + k₂) k₁` then `head S D m k₂` then `S.chain D m`, gets
+* `threePart S D m k₂ k₁`, `head S D (m + k₂) k₁` then `head S D m k₂` then `chain S D m`, gets
   its provers, stages, error bounds and challenge counts by applying the `append` lemmas part by
   part, then `StageChain.Provers.completeness` and `StageChain.RbrSoundnessStages.soundness` once.
 
@@ -55,6 +61,62 @@ section Chains
 variable {R : Type} [CommSemiring R] [DecidableEq R] [Nontrivial R] [SampleableType R]
   {deg : ℕ} (S : Summand R deg) {d : ℕ} (D : Fin d → R)
 
+/-- One Sum-check round as a chain segment: `S.round D k` in front of a `Free` chain `t` from `k`
+variables left, with the challenge drawn by `draw`. Since the output oracles of the round do not
+depend on the claim (`outputMap_round`), the round is a `consFree` stage and the result is again
+`Free`. -/
+def roundSegment (k : ℕ)
+    (t : StageChain.Composed (R × S.Stmt k) (S.Oracle k) (R × S.Stmt 0) (S.Oracle 0))
+    (ht : t.Free) :
+    (c : StageChain.Composed (R × S.Stmt (k + 1)) (S.Oracle (k + 1)) (R × S.Stmt 0)
+      (S.Oracle 0)) × c.Free :=
+  StageChain.Composed.consFreeSeg (roundProtocol R deg) (Choreo.oracleVerifier (S.round D k))
+    (draw R deg) (Choreo.oracleAccepts (S.round D k)) (S.roundOutputMap k)
+    (S.outputMap_round D k) t ht
+
+/-- The count-down iteration of `roundSegment`, with the chain and its `Free` evidence. -/
+def chainFree' (m : ℕ) :
+    (c : StageChain.Composed (R × S.Stmt m) (S.Oracle m) (R × S.Stmt 0) (S.Oracle 0)) × c.Free :=
+  StageChain.Composed.iterateDownFree (StmtIn := fun k => R × S.Stmt k) (B := S.Oracle)
+    (roundSegment S D) (.nil _) (StageChain.Composed.nil_free _) m
+
+/-- **Sum-check as a stage chain**: `m` copies of `S.round D`, from claims with `m` variables left
+to claims with none, each drawing its challenge with `$ᵗ R`. -/
+def chain (m : ℕ) :
+    StageChain.Composed (R × S.Stmt m) (S.Oracle m) (R × S.Stmt 0) (S.Oracle 0) :=
+  (chainFree' S D m).1
+
+/-- The honest provers of `chain`, one round prover per stage. -/
+def chainProvers (m : ℕ) :
+    StageChain.Provers {q : ((R × S.Stmt 0) × (S.Oracle 0).Data) × Unit | q.1 ∈ S.language D 0}
+      (chain S D m).chain Unit {q | q.1 ∈ S.language D m} :=
+  StageChain.Provers.iterateDown (c := fun k => (chain S D k).chain) (W := fun _ => Unit)
+    (R := fun k => {q | q.1 ∈ S.language D k})
+    (fun k Ps => .cons _ (Choreo.oracleProver (S.round D k)) fun _ => Ps) .nil m
+
+/-- The provers of `chain` are complete with error `0`, from `round_completeness` at every
+stage. -/
+theorem chainProvers_complete (m : ℕ) : (chainProvers S D m).Complete 0 :=
+  (StageChain.Provers.iterateDown_complete (e := 0) (ε := 0) _ _
+    (fun k _ _ hPs => by
+      exact StageChain.Provers.complete_cons _ _ _
+        (fun challenges => S.relation_top D (W := Unit) (k + 1) ▸ S.relation_top D k ▸
+          S.round_completeness D k ⊤ Summand.IsFixInvariant.top (.ofStateless challenges))
+        fun _ => hPs)
+    (by exact trivial) m).mono (by simp)
+
+/-- Every path of `chain S D m` meets at most `m` challenges, one per round. -/
+theorem card_challengeNodesOn_chain (m : ℕ)
+    (path : PFunctor.FreeM.Path (chain S D m).chain.protocol) :
+    (challengeNodesOn oracleRoles (chain S D m).chain.protocol path).card ≤ m := by
+  simpa using card_challengeNodesOn_countdown_le (fun k => (chain S D k).chain.protocol)
+    (fun _ => roundProtocol R deg) (fun _ => rfl) (fun _ => 1) 0
+    (fun _ path => by
+      rcases path with ⟨g, r, ⟨⟩⟩
+      rw [card_challengeNodesOn_sender rfl, card_challengeNodesOn_receiver rfl,
+        challengeNodesOn_pure, Finset.card_empty])
+    (fun _ => Nat.le_of_eq rfl) m path
+
 /-- One Sum-check round as a segment of a chain that stops at `m` variables: `S.round D` from
 `m + (k + 1)` variables, in front of a `Free` chain from `m + k` variables. -/
 def headSegment (m k : ℕ)
@@ -81,31 +143,30 @@ def head (m k : ℕ) :
     StageChain.Composed (R × S.Stmt (m + k)) (S.Oracle (m + k)) (R × S.Stmt m) (S.Oracle m) :=
   (headFree S D m k).1
 
-/-- The `Free` evidence of `S.chain D m`, which `iterateDownFree` returns with it. -/
-def chainFree (m : ℕ) : (S.chain D m).Free :=
-  (StageChain.Composed.iterateDownFree (StmtIn := fun k => R × S.Stmt k) (B := S.Oracle)
-    (S.roundSegment D) (.nil _) (StageChain.Composed.nil_free _) m).2
+/-- The `Free` evidence of `chain S D m`, which `iterateDownFree` returns with it. -/
+def chainFree (m : ℕ) : (chain S D m).Free :=
+  (chainFree' S D m).2
 
-/-- **Sum-check in two chains**: the first `k` rounds, then `S.chain D m` on the remaining `m`
+/-- **Sum-check in two chains**: the first `k` rounds, then `chain S D m` on the remaining `m`
 variables, appended with `appendFree`. -/
 def twoPart (m k : ℕ) :
     StageChain.Composed (R × S.Stmt (m + k)) (S.Oracle (m + k)) (R × S.Stmt 0) (S.Oracle 0) :=
-  (head S D m k).appendFree (headFree S D m k).2 (S.chain D m) (chainFree S D m)
+  (head S D m k).appendFree (headFree S D m k).2 (chain S D m) (chainFree S D m)
 
 /-- `twoPart` appended with `append`, whose output map reruns the head's accepted-statement
 program. -/
 def twoPartQueried (m k : ℕ) :
     StageChain.Composed (R × S.Stmt (m + k)) (S.Oracle (m + k)) (R × S.Stmt 0) (S.Oracle 0) :=
-  (head S D m k).append (S.chain D m)
+  (head S D m k).append (chain S D m)
 
-/-- **Sum-check in three chains**: `k₁` rounds, then `k₂` rounds, then `S.chain D m` on the
+/-- **Sum-check in three chains**: `k₁` rounds, then `k₂` rounds, then `chain S D m` on the
 remaining `m` variables. The inner `appendFree` is `Free` by `appendFree_free`, which lets
 `appendFree` append it again. -/
 def threePart (m k₂ k₁ : ℕ) :
     StageChain.Composed (R × S.Stmt (m + k₂ + k₁)) (S.Oracle (m + k₂ + k₁)) (R × S.Stmt 0)
       (S.Oracle 0) :=
   (head S D (m + k₂) k₁).appendFree (headFree S D (m + k₂) k₁).2
-    ((head S D m k₂).appendFree (headFree S D m k₂).2 (S.chain D m) (chainFree S D m))
+    ((head S D m k₂).appendFree (headFree S D m k₂).2 (chain S D m) (chainFree S D m))
     (StageChain.Composed.appendFree_free _ _ _ _)
 
 /-! ### Completeness -/
@@ -124,7 +185,8 @@ theorem headProvers_complete (m k : ℕ) : (headProvers S D m k).Complete 0 :=
   (StageChain.Provers.iterateDown_complete (e := 0) (ε := 0) _ _
     (fun k _ _ hPs => by
       exact StageChain.Provers.complete_cons _ _ _
-        (fun challenges => S.round_completeness D (m + k) (.ofStateless challenges))
+        (fun challenges => S.relation_top D (W := Unit) (m + k + 1) ▸ S.relation_top D (m + k) ▸
+          S.round_completeness D (m + k) ⊤ Summand.IsFixInvariant.top (.ofStateless challenges))
         fun _ => hPs)
     (by exact trivial) k).mono (by simp)
 
@@ -133,12 +195,12 @@ theorem headProvers_complete (m k : ℕ) : (headProvers S D m k).Complete 0 :=
 theorem twoPart_completeness (m k : ℕ)
     (challenges : QueryImpl (challengeSpec oracleRoles (twoPart S D m k).chain.protocol)
       ProbComp) :
-    (((headProvers S D m k).append (S.provers D m)).reduction
+    (((headProvers S D m k).append (chainProvers S D m)).reduction
         (twoPart S D m k).compatibility).completeness (.ofStateless challenges)
       {q | q.1 ∈ S.language D (m + k)} {q | q.1 ∈ S.language D 0} 0 :=
   OracleReduction.completeness_mono
-    (StageChain.Provers.completeness_append (headProvers S D m k) (S.provers D m)
-      (headProvers_complete S D m k) (S.provers_complete D m)
+    (StageChain.Provers.completeness_append (headProvers S D m k) (chainProvers S D m)
+      (headProvers_complete S D m k) (chainProvers_complete S D m)
       (twoPart S D m k).compatibility challenges)
     (add_zero 0).le
 
@@ -146,12 +208,12 @@ theorem twoPart_completeness (m k : ℕ)
 theorem twoPartQueried_completeness (m k : ℕ)
     (challenges : QueryImpl (challengeSpec oracleRoles (twoPartQueried S D m k).chain.protocol)
       ProbComp) :
-    (((headProvers S D m k).append (S.provers D m)).reduction
+    (((headProvers S D m k).append (chainProvers S D m)).reduction
         (twoPartQueried S D m k).compatibility).completeness (.ofStateless challenges)
       {q | q.1 ∈ S.language D (m + k)} {q | q.1 ∈ S.language D 0} 0 :=
   OracleReduction.completeness_mono
-    (StageChain.Provers.completeness_append (headProvers S D m k) (S.provers D m)
-      (headProvers_complete S D m k) (S.provers_complete D m)
+    (StageChain.Provers.completeness_append (headProvers S D m k) (chainProvers S D m)
+      (headProvers_complete S D m k) (chainProvers_complete S D m)
       (twoPartQueried S D m k).compatibility challenges)
     (add_zero 0).le
 
@@ -159,7 +221,7 @@ theorem twoPartQueried_completeness (m k : ℕ)
 def threePartProvers (m k₂ k₁ : ℕ) :
     StageChain.Provers {q : ((R × S.Stmt 0) × (S.Oracle 0).Data) × Unit | q.1 ∈ S.language D 0}
       (threePart S D m k₂ k₁).chain Unit {q | q.1 ∈ S.language D (m + k₂ + k₁)} :=
-  (headProvers S D (m + k₂) k₁).append ((headProvers S D m k₂).append (S.provers D m))
+  (headProvers S D (m + k₂) k₁).append ((headProvers S D m k₂).append (chainProvers S D m))
 
 /-- **Perfect completeness of `threePart`.** `complete_append` gives completeness with the sum of
 the errors part by part, and `StageChain.Provers.completeness` applies once. -/
@@ -172,7 +234,7 @@ theorem threePart_completeness (m k₂ k₁ : ℕ)
   have hcomplete : (threePartProvers S D m k₂ k₁).Complete (0 + (0 + 0)) :=
     StageChain.Provers.complete_append _ _ (headProvers_complete S D (m + k₂) k₁)
       (StageChain.Provers.complete_append _ _ (headProvers_complete S D m k₂)
-        (S.provers_complete D m))
+        (chainProvers_complete S D m))
   exact (threePartProvers S D m k₂ k₁).completeness _ (hcomplete.mono (by simp)) challenges
 
 /-! ### Challenge counts -/
@@ -213,8 +275,16 @@ theorem headStages_errorsLE (m k : ℕ) :
   StageChain.RbrSoundnessStages.iterateDown_errorsLE _ _
     (fun _ _ hT => by exact ⟨fun _ => le_rfl, fun _ => hT⟩) (by exact trivial) k
 
-theorem rbrStages_errorsLE (m : ℕ) :
-    (S.rbrStages D m).StageErrorsLE (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞) :=
+/-- The round-by-round soundness certificate of `chain`: `round_rbrSoundness` at every stage. -/
+noncomputable def chainStages (m : ℕ) :
+    StageChain.RbrSoundnessStages (S.language D 0) (chain S D m).chain (S.language D m) :=
+  StageChain.RbrSoundnessStages.iterateDown (c := fun k => (chain S D k).chain)
+    (L := S.language D)
+    (fun k T => .cons _ (Choreo.oracleAccepts (S.round D k)) _ (S.round_rbrSoundness D k)
+      fun _ => T) .nil m
+
+theorem chainStages_errorsLE (m : ℕ) :
+    (chainStages S D m).StageErrorsLE (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞) :=
   StageChain.RbrSoundnessStages.iterateDown_errorsLE _ _
     (fun _ _ hT => by exact ⟨fun _ => le_rfl, fun _ => hT⟩) (by exact trivial) m
 
@@ -223,8 +293,8 @@ theorem rbrStages_errorsLE (m : ℕ) :
 theorem twoPart_rbrSoundness (m k : ℕ) :
     (twoPart S D m k).verifier.rbrSoundness (S.language D (m + k)) (S.language D 0)
       ⟨(twoPart S D m k).chain.draw⟩
-      ((headStages S D m k).append (S.rbrStages D m)).error :=
-  StageChain.RbrSoundnessStages.rbrSoundness_append (headStages S D m k) (S.rbrStages D m)
+      ((headStages S D m k).append (chainStages S D m)).error :=
+  StageChain.RbrSoundnessStages.rbrSoundness_append (headStages S D m k) (chainStages S D m)
     (twoPart S D m k).compatibility
 
 /-- **Soundness of `twoPart`** with error `(k + m) • (deg / |R|)`, from the stages, error bounds
@@ -233,9 +303,9 @@ theorem twoPart_soundness (m k : ℕ) :
     (twoPart S D m k).verifier.soundness (.ofStateless ⟨(twoPart S D m k).chain.draw⟩)
       (S.language D (m + k)) (S.language D 0)
       ((k + m) • (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) :=
-  StageChain.RbrSoundnessStages.soundness_append (headStages S D m k) (S.rbrStages D m)
-    (headStages_errorsLE S D m k) (rbrStages_errorsLE S D m)
-    (card_challengeNodesOn_head S D m k) (S.card_challengeNodesOn_chain D m)
+  StageChain.RbrSoundnessStages.soundness_append (headStages S D m k) (chainStages S D m)
+    (headStages_errorsLE S D m k) (chainStages_errorsLE S D m)
+    (card_challengeNodesOn_head S D m k) (card_challengeNodesOn_chain S D m)
     (twoPart S D m k).compatibility
 
 /-- **Soundness of `threePart`** with error `(k₁ + (k₂ + m)) • (deg / |R|)`. The stages, the
@@ -248,14 +318,14 @@ theorem threePart_soundness (m k₂ k₁ : ℕ) :
       ((k₁ + (k₂ + m)) • (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) :=
   StageChain.RbrSoundnessStages.soundness (threePart S D m k₂ k₁)
     ((headStages S D (m + k₂) k₁).append
-      ((headStages S D m k₂).append (S.rbrStages D m)))
+      ((headStages S D m k₂).append (chainStages S D m)))
     (StageChain.RbrSoundnessStages.stageErrorsLE_append _ _ (headStages_errorsLE S D _ _)
       (StageChain.RbrSoundnessStages.stageErrorsLE_append _ _ (headStages_errorsLE S D _ _)
-        (rbrStages_errorsLE S D m)))
+        (chainStages_errorsLE S D m)))
     (StageChain.Composed.card_challengeNodesOn_append_le _ _
       (card_challengeNodesOn_head S D _ _)
       (StageChain.Composed.card_challengeNodesOn_append_le _ _
-        (card_challengeNodesOn_head S D _ _) (S.card_challengeNodesOn_chain D m)))
+        (card_challengeNodesOn_head S D _ _) (card_challengeNodesOn_chain S D m)))
 
 end Soundness
 
@@ -306,11 +376,11 @@ def twoPartChallenges (r₀ r₁ : F) :
 def coins : QueryImpl unifSpec Id where
   toFun n := pure ⟨0, Nat.zero_lt_succ n⟩
 
-/-- Run the appended honest prover `(headProvers S D 1 1).append (S.provers D 1)` against the
+/-- Run the appended honest prover `(headProvers S D 1 1).append (chainProvers S D 1)` against the
 appended verifier on the claim `t` about `f`, with challenges `3` and `5`. -/
 def runTwoPart (t : F) :=
   simulateQ (coins + twoPartChallenges 3 5)
-    ((((headProvers S D 1 1).append (S.provers D 1)).reduction
+    ((((headProvers S D 1 1).append (chainProvers S D 1)).reduction
       (twoPart S D 1 1).compatibility).runOutcome (t, ()) f ())
 
 -- The appended chain accepts, and the final claim is `f(3, 5) = 2`, the value of the final

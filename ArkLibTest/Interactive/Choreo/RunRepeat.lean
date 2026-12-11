@@ -21,6 +21,7 @@ import ArkLib.Interactive.Choreo.Soundness
    rounds through `Choreo.PerfectlyComplete.repeatUp` and `Choreo.rbrSoundness_repeatUp_uniform`.
    The rounds' soundness bound is the trivial one from the language of all inputs. The test checks
    how the loop theorem assembles the rounds' samplers and errors, not a protocol's security.
+   Section 4c does the same for loops that count down (`repeat downward`, `Choreo.repeatDown`).
 5. Blocks that must not elaborate.
 6. The new theorems use only the standard axioms.
 
@@ -28,7 +29,10 @@ Section 1a checks that a public line may reuse the name of the statement that a 
 `repeat` line reads. Section 4a runs a loop of two rounds and a tail, with an update that depends
 on the order of the challenges. It checks the error that the loop theorem puts at each challenge.
 Section 4b builds the uniform sampler of a loop from evidence for its rounds only. It also builds
-the uniform sampler of a loop of zero rounds over any family from the tail's evidence.
+the uniform sampler of a loop of zero rounds over any family from the tail's evidence. Section 4c
+checks that `repeat downward` lines expand to `Choreo.repeatDown`, and runs a loop that counts
+down. It unfolds the loop by `rfl` and applies `Choreo.PerfectlyComplete.repeatDown`,
+`Choreo.rbrSoundness_repeatDown_uniform` and `Choreo.soundness_repeatDown` to it.
 -/
 
 open Interactive Interactive.Choreo Interaction OracleComp PFunctor
@@ -498,6 +502,202 @@ example : uniformDraw (repeatProtocol (fun _ => digitProto) 0 digitProto) =
 
 end partialRounds
 
+/-! ### 4c. Loops that count down
+
+`repeat downward k < n` expands to `Choreo.repeatDown`. Round `k` goes from a statement indexed by
+`k + 1` to one indexed by `k`, and the loop starts from the index `n`. The first test writes a
+Sum-check-like body inline, with every clause of the line. It compares the block with the loop
+over the round written as its own script. The worked example `evalLoop` evaluates a function of
+`n` digits at the challenges, one variable per round. Round `k` fixes the first of the `k + 1`
+variables left. The test unfolds the loop by `rfl` and runs it. It proves the loop's perfect
+completeness and round-by-round soundness from those of its rounds. -/
+
+section repeatDown
+
+/-- The claim of the counting-down loop with `k` variables left: a value and a function of `k`
+field elements. -/
+abbrev DownClaim (F : Type) (k : ℕ) : Type := F × ((Fin k → F) → F)
+
+/-- One round of the counting-down loop, written as its own script. It takes a claim about a
+function of `k + 1` variables to a claim about the function with its first variable fixed to the
+challenge. -/
+def downRound (k : ℕ) :
+    OracleScript (DownClaim F (k + 1)) (wordSlot F).bundle (DownClaim F k) (wordSlot F).bundle
+      (roundProto F) :=
+  protocol
+    input (c, f), oracles h
+    prover sends g : F := c
+    verifier checks "claim" : g = c
+    verifier sends challenge r : F
+    output (g + r, fun xs => f (Fin.cons r xs)), oracles h
+
+/-- The final check of the counting-down loop, written as its own script. -/
+def downTail : OracleScript (DownClaim F 0) (wordSlot F).bundle Unit OracleBundle.empty
+    OracleProtocol.done :=
+  protocol
+    input (c, f), oracles h
+    verifier queries v := h c
+    verifier checks "final" : v = f Fin.elim0
+    output ()
+
+/-- The protocol of a round, as a tree of oracle mode. The macro passes the family of a `protocol`
+clause to `Choreo.repeatDown` before Lean knows the mode of the script. Lean infers the mode from
+the type `Mode.oracle.Tree`, but not from `OracleProtocol`, which unfolds to a tree over
+`Mode.oracle.Poly`. -/
+abbrev roundTree (F : Type) : Mode.oracle.Tree := roundProto F
+
+/-- The counting-down loop with its body inline, and every clause of the `repeat downward` line.
+The header of the line continues on a second line. -/
+def downLoop (n : ℕ) : OracleScript ((Fin n → F) → F) (wordSlot F).bundle Unit OracleBundle.empty
+    (repeatDownProtocol (fun _ => roundProto F) n OracleProtocol.done) :=
+  protocol
+    input f
+    repeat downward k < n from (0, f) : DownClaim F k, oracles (wordSlot F).bundle,
+        witness Unit, protocol roundTree F
+      input (c, f), oracles h
+      prover sends g : F := c
+      verifier checks "claim" : g = c
+      verifier sends challenge r : F
+      output (g + r, fun xs => f (Fin.cons r xs)), oracles h
+    input (c, f), oracles h
+    verifier queries v := h c
+    verifier checks "final" : v = f Fin.elim0
+    output ()
+
+/-- The inline loop is `Choreo.repeatDown` over the round written as its own script, started from
+the claim `(0, f)` with `n` variables left. -/
+example (n : ℕ) :
+    downLoop (F := F) n = fun f =>
+      Choreo.repeatDown (m := .oracle) (T := fun k => DownClaim F k)
+        (B := fun _ => (wordSlot F).bundle)
+        (W := fun _ => Unit) (p := fun _ => roundTree F) n (fun k => downRound k) downTail
+        (0, f) :=
+  rfl
+
+/-- Round `k` of the evaluation loop: the verifier draws a digit `r` and fixes the first of the
+`k + 1` variables left to it. -/
+def evalRound (k : ℕ) :
+    OracleScript ((Fin (k + 1) → ℕ) → ℕ) .empty ((Fin k → ℕ) → ℕ) .empty digitProto :=
+  protocol
+    input f
+    verifier sends challenge r : Fin 8
+    output fun xs => f (Fin.cons r.val xs)
+
+/-- The tail of the evaluation loop: the value of the function of no variables. -/
+def evalTail : OracleScript ((Fin 0 → ℕ) → ℕ) .empty ℕ .empty OracleProtocol.done :=
+  protocol
+    input f
+    output f Fin.elim0
+
+/-- The evaluation loop. The rounds `n - 1, …, 0` fix the variables of `f` to the challenges, in
+the order the verifier draws them. The tail outputs the value. -/
+def evalLoop (n : ℕ) : OracleScript ((Fin n → ℕ) → ℕ) .empty ℕ .empty
+    (repeatDownProtocol (fun _ => digitProto) n OracleProtocol.done) :=
+  protocol
+    input f
+    repeat downward k < n : ((Fin k → ℕ) → ℕ)
+      run evalRound k
+    run evalTail
+
+/-- The evaluation loop is `Choreo.repeatDown` over `evalRound`, with `evalTail` as its tail. -/
+theorem evalLoop_eq (n : ℕ) :
+    evalLoop n = fun f =>
+      Choreo.repeatDown (T := fun k => (Fin k → ℕ) → ℕ) (B := Function.const ℕ _)
+        (W := Function.const ℕ _) (p := Function.const ℕ _) n (fun k x => evalRound k x)
+        (fun x => evalTail x) f :=
+  rfl
+
+/-- **The evaluation loop peels its first round off the front**, by definition. The loop of
+`n + 1` rounds is round `n` followed by the loop of `n` rounds, with no cast. -/
+theorem evalLoop_succ (n : ℕ) :
+    evalLoop (n + 1) = fun f => (evalRound n f).bind (evalLoop n) :=
+  rfl
+
+/-- The function `100 * x₀ + 10 * x₁ + x₂` of three digits. -/
+def threeDigitValue (xs : Fin 3 → ℕ) : ℕ := 100 * xs 0 + 10 * xs 1 + xs 2
+
+-- The rounds fix `x₀ := 2`, `x₁ := 3` and `x₂ := 4`, in the order of the challenges.
+/-- info: 234 -/
+#guard_msgs in
+#eval (evalLoop 3 threeDigitValue).eval () digits234 |>.2.1
+
+example : ((evalLoop 3 threeDigitValue).eval () digits234).2.1 = 234 := by decide
+
+/-- Every honest run of a round of the evaluation loop accepts. -/
+theorem evalRound_perfectlyComplete (k : ℕ) :
+    PerfectlyComplete (evalRound k) Set.univ Set.univ := by
+  intro stmt w _ obs hobs
+  simp only [jointRun, evalRound, jointRunAux_challenge, jointRunAux_finish, simulateQ_pure,
+    mem_support_bind_iff, support_pure, Set.mem_singleton_iff] at hobs
+  obtain ⟨_, -, _, rfl, rfl⟩ := hobs
+  simp
+
+/-- Every honest run of the tail of the evaluation loop accepts. -/
+theorem evalTail_perfectlyComplete : PerfectlyComplete evalTail Set.univ Set.univ := by
+  intro stmt w _ obs hobs
+  simp only [jointRun, evalTail, jointRunAux_finish, support_pure, Set.mem_singleton_iff] at hobs
+  subst hobs
+  simp
+
+/-- **Completeness of the evaluation loop**, from that of its rounds, by
+`Choreo.PerfectlyComplete.repeatDown`. -/
+theorem evalLoop_perfectlyComplete (n : ℕ) :
+    PerfectlyComplete (evalLoop n) Set.univ Set.univ := by
+  rw [evalLoop_eq]
+  exact PerfectlyComplete.repeatDown (m := .oracle) (T := fun k => (Fin k → ℕ) → ℕ)
+    (B := fun _ => .empty) (W := fun _ => Unit) (p := fun _ => digitProto) n
+    (fun _ => Set.univ) (fun k => evalRound_perfectlyComplete k) evalTail_perfectlyComplete
+
+/-- **Round-by-round soundness of the evaluation loop**, with the uniform sampler of its protocol,
+from that of its rounds, by `Choreo.rbrSoundness_repeatDown_uniform`. The languages are all
+inputs: the test checks how the theorem assembles the rounds, not a protocol's security. -/
+example (n : ℕ) :
+    (oracleVerifier (evalLoop n)).rbrSoundness Set.univ Set.univ
+      ⟨uniformDraw (repeatDownProtocol (fun _ => digitProto) n OracleProtocol.done)⟩
+      (repeatDownNodes (M := fun _ => ℝ≥0∞) n OracleProtocol.done (fun _ _ => 0)
+        fun _ => 0) := by
+  rw [evalLoop_eq]
+  exact rbrSoundness_repeatDown_uniform (T := fun k => (Fin k → ℕ) → ℕ) (B := fun _ => .empty)
+    (W := fun _ => Unit) (p := fun _ => digitProto) n (fun k x => evalRound k x)
+    (fun x => evalTail x) (fun _ => Set.univ) _ (fun _ => rbrSoundness_univ _ _ _ _)
+    (rbrSoundness_univ _ _ _ _)
+
+/-- **Soundness of the evaluation loop with summed errors**, by `Choreo.soundness_repeatDown`.
+The errors are `0`, and so is their sum. -/
+example (n : ℕ) :
+    (oracleVerifier (evalLoop n)).soundness
+      (.ofStateless ⟨repeatDownNodes n OracleProtocol.done
+        (fun _ => uniformDraw digitProto) (uniformDraw OracleProtocol.done)⟩)
+      Set.univ Set.univ ((∑ _ : Fin n, 0) + 0) := by
+  rw [evalLoop_eq]
+  exact soundness_repeatDown (T := fun k => (Fin k → ℕ) → ℕ) (B := fun _ => .empty)
+    (W := fun _ => Unit) (p := fun _ => digitProto) n (fun k x => evalRound k x)
+    (fun x => evalTail x) (fun _ => Set.univ) (fun _ => ⟨uniformDraw digitProto⟩)
+    (drawTail := ⟨uniformDraw OracleProtocol.done⟩) (fun _ _ => 0) (fun _ => 0) 0
+    (fun _ => rbrSoundness_univ _ _ _ _) (rbrSoundness_univ _ _ _ (fun _ => 0))
+    (fun _ _ => by simp) fun _ => by simp
+
+/-- A loop of zero rounds that counts down, over any family, has the tail's uniform sampler. -/
+example (p : ℕ → OracleProtocol) (q : OracleProtocol) [HasUniformChallenges q] :
+    uniformDraw (repeatDownProtocol p 0 q) = uniformDraw q :=
+  rfl
+
+/-- A loop index may be named `downward`. `repeat downward < 2` is then a loop that counts up. -/
+def upNamedDownward : OracleScript ℕ .empty ℕ .empty
+    (repeatProtocol (fun _ => OracleProtocol.done) 2 OracleProtocol.done) :=
+  protocol
+    input x
+    repeat downward < 2 : ℕ
+      run fun y => addOne (y + downward)
+    run pass
+
+example : upNamedDownward = fun x =>
+    Choreo.repeatUp (T := fun _ => ℕ) (B := Function.const ℕ _) (W := Function.const ℕ _)
+      (p := Function.const ℕ _) 2 (fun i y => addOne (y + i)) (fun y => pass y) x :=
+  rfl
+
+end repeatDown
+
 /-! ### 5. Blocks that must not elaborate -/
 
 section errors
@@ -567,6 +767,19 @@ run_cmd do
       ``Interactive.Choreo.card_challengeNodesOn_repeatProtocol_le,
       ``Interactive.Choreo.soundness_of_rbrSoundness_le,
       ``Interactive.Choreo.soundness_repeatUp,
+      ``Interactive.Choreo.repeatDown_succ,
+      ``Interactive.Choreo.repeatDownNodes_le,
+      ``Interactive.Choreo.UniformChallenges.draw_repeatDown,
+      ``Interactive.Choreo.uniformDraw_repeatDownProtocol,
+      ``Interactive.Choreo.PerfectlyComplete.repeatDown,
+      ``Interactive.Choreo.rbrSoundness_repeatDown,
+      ``Interactive.Choreo.rbrSoundness_repeatDown_uniform,
+      ``Interactive.Choreo.sum_challengeNodesOn_repeatDownNodes_le,
+      ``Interactive.Choreo.card_challengeNodesOn_repeatDownProtocol_le,
+      ``Interactive.Choreo.soundness_repeatDown,
+      ``Choreo.RunRepeatTests.evalLoop_eq,
+      ``Choreo.RunRepeatTests.evalLoop_succ,
+      ``Choreo.RunRepeatTests.evalLoop_perfectlyComplete,
       ``Choreo.RunRepeatTests.echoLoop_eq,
       ``Choreo.RunRepeatTests.echoLoop_perfectlyComplete,
       ``Choreo.RunRepeatTests.repeatNodes_digitError] do

@@ -11,13 +11,13 @@ import SumcheckRuntime
 `scripts/SumcheckRuntime.lean` (`lake exe sumcheck-runtime`) runs the two-round relative
 Sum-check over `ZMod 17` on the quadratic `q = x² + 3xy + 2y² + 5` and the domain `{0, 1, 2}`.
 This module proves facts about the same fixtures. The theorems here verify the initial claims and
-state the chain's soundness at this instance; the compiled checks verify the concrete runs.
+state the loop's soundness at this instance; the compiled checks verify the concrete runs.
 
 ## Main results
 
 * `SumcheckRuntimeTest.initial_mem`: the claim `15` that the honest run starts from is true.
 * `SumcheckRuntimeTest.false_not_mem`: the claim `14` that the rejecting run starts from is false.
-* `SumcheckRuntimeTest.soundness`: from a false claim, every prover makes the chain verifier
+* `SumcheckRuntimeTest.soundness`: from a false claim, every prover makes the loop verifier
   output a true final claim with probability at most `2 · 2 / 17`.
 * `SumcheckRuntimeTest.quadratic_final_value`: `q(4, 4) = 16`, computed from Mathlib's evaluation
   of the polynomial rather than CompPoly's.
@@ -44,13 +44,14 @@ theorem false_not_mem : ((14, ()), quadratic) ∉ S.language D 2 := by
   change ¬ ∑ x : Fin 2 → Fin 3, quadratic.val.eval (D ∘ x) = 14
   decide +kernel
 
-/-- **Soundness of the runtime's chain**: `Sumcheck.Relative.Summand.chain_soundness` at the
+/-- **Soundness of the runtime's loop**: `Sumcheck.Relative.Summand.sumcheck_soundness` at the
 runtime's instance, with error `2 · 2 / 17` for two rounds of degree `2` over `ZMod 17`. -/
 theorem soundness :
-    (S.chain D 2).verifier.soundness (.ofStateless ⟨(S.chain D 2).chain.draw⟩)
+    (Choreo.oracleVerifier (S.sumcheck D 2)).soundness
+      (.ofStateless ⟨Choreo.uniformDraw (sumcheckProtocol F 2 2)⟩)
       (S.language D 2) (S.language D 0)
       ((2 : ℝ≥0∞) * (((2 : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞)) := by
-  exact_mod_cast S.chain_soundness D 2
+  exact_mod_cast S.sumcheck_soundness D 2
 
 /-- Mathlib's evaluation of the quadratic at the challenges `(4, 4)` is `16`, the final claim that
 the runtime expects. -/

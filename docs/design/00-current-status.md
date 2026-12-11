@@ -24,11 +24,16 @@ results:
   verifier and honest provers.
 
 The knowledge, state-restoration and measured-extraction results are generic definitions and
-theorems. No protocol under `ArkLib/ProofSystem/` instantiates them yet. The interaction-layer
-Sumcheck used to instantiate the knowledge notions by transfer from the legacy layer; a PR of
-2026-12-10 removed those transfers with the rest of the old interaction-layer Sumcheck. What
-remains open: no protocol under `ArkLib/ProofSystem/` instantiates the state-restoration or
-measured-extraction certificates or proves interaction-layer knowledge soundness, there is no
+theorems. Sum-check, checked Sum-check, the zero-check reduction and the zero-check are
+round-by-round knowledge sound with witness `Unit`, which follows from their round-by-round
+soundness (`Sumcheck.Relative.Summand.sumcheck_rbrKnowledgeSoundness`,
+`Sumcheck.Relative.Summand.zeroCheckReduction_rbrKnowledgeSoundness` in
+`Sumcheck/Relative/ZeroCheck.lean`, and the checked and zero-check forms in
+`Sumcheck/Relative/Checked.lean`). The interaction-layer Sumcheck used to instantiate the
+knowledge notions by transfer from the legacy layer; a PR of 2026-12-10 removed those transfers
+with the rest of the old interaction-layer Sumcheck. What remains open: no protocol under
+`ArkLib/ProofSystem/` instantiates the state-restoration or measured-extraction certificates or
+proves plain (not round-by-round) interaction-layer knowledge soundness, there is no
 interaction-layer rewinding extractor, and state restoration does not yet cover an adversary
 whose private randomness interleaves with its oracle queries (see
 [below](#interaction-layer-security)).
@@ -199,17 +204,23 @@ core contained and lists the modules under `ArkLib/ProofSystem/Sumcheck/` that s
 |---|---|---|
 | Computable honest messages and original oracle | `Impl/Projection` | #1243 |
 | Relative Sumcheck at CompPoly carriers: one `Choreo` round per variable and the `k`-round chain, with perfect completeness and, over a finite integral domain `R` with uniform challenges, RBR soundness and soundness with error `k * deg` over the size of `R`; the chain outputs its final claim for a downstream check | since #1731, the theorems of the next row over `oracleSummand` | #1719 |
-| Relative Sumcheck over any summand (`Summand`: public statement, oracles and the law `poly_fix`), with the same completeness and soundness theorems for every summand; each round sends its polynomial in the clear; plain Sumcheck is `oracleSummand` ([D14](interaction-rebuild/D14-sumcheck-summands.md)) | `Summand.round`, `Summand.chain`, `Summand.chain_completeness`, `Summand.chain_rbrSoundness`, `Summand.chain_soundness` in `Sumcheck/Relative/` | #1731 |
+| Relative Sumcheck over any summand (`Summand`: public statement, oracles and the law `poly_fix`), with the same completeness and soundness theorems for every summand; each round sends its polynomial in the clear; plain Sumcheck is `oracleSummand` ([D14](interaction-rebuild/D14-sumcheck-summands.md)) | `Summand.round` in `Sumcheck/Relative/` (#1731); the loop `Summand.sumcheck` with `Summand.sumcheck_completeness`, `Summand.sumcheck_rbrSoundness`, `Summand.sumcheck_soundness` and `Summand.sumcheck_rbrKnowledgeSoundness` in `Sumcheck/Relative/Loop.lean` (this branch, which replaces the stage chain `Summand.chain` of #1731) | #1731, this branch |
+| Sum-check with its final check and the zero-check as `Choreo` protocol blocks: `Summand.checkedSumcheck` runs the loop and then `FinalEval.finalCheck`; `Summand.zeroCheck` runs `zeroCheckReduction` (`drawEqPoint`, which draws `τ`, then the loop over `G.eqWeighted`) and then the final check. The two blocks and `zeroCheckReduction` are perfectly complete and round-by-round sound, sound and round-by-round knowledge sound, with the errors composed by `Choreo.rbrSoundness_bind` and `Choreo.rbrKnowledgeSoundness_bind` | `Summand.checkedSumcheck_completeness`, `checkedSumcheck_rbrSoundness`, `checkedSumcheck_soundness`, `checkedSumcheck_rbrKnowledgeSoundness`, and the same four for `zeroCheck`, in `Sumcheck/Relative/Checked.lean`; the same four for `zeroCheckReduction` in `Sumcheck/Relative/ZeroCheck.lean` | this branch |
+| Summand combinators: the product `Summand.mul` of two summands with independent oracles, and the summand `c · eq(τ, ·) · G` of zero-checks and Spartan's first Sumcheck (`Summand.eqWeighted`) for the Boolean domain, with the computable `eq` polynomial, its correspondence with `MvPolynomial.eqPolynomial`, its value, its degree bound `1` and its first variable fixed; both get the security theorems of `Summand` ([D14](interaction-rebuild/D14-sumcheck-summands.md) section 6, items 1 and 5) | `Summand.mul`, `Summand.mem_mul_language`, `Summand.eqWeighted`, `Summand.mem_eqWeighted_language`, `Summand.IsFixInvariant.eqWeighted` in `Sumcheck/Relative/Summand.lean`; `CMvPolynomial.eqPolynomial`, `CMvPolynomial.fromCMvPolynomial_eqPolynomial`, `CMvPolynomial.eval_eqPolynomial`, `CMvPolynomial.degreeOf_eqPolynomial_le`, `CMvPolynomial.partialEvalFirst_eqPolynomial` in `ToCompPoly/Multivariate/Eq.lean`; `ArkLibTest/ProofSystem/Sumcheck/Relative/Combinators.lean` | this branch |
 
-`Summand.chain D k` reduces a claim with `k` variables left to a claim with none. Each round sends
+`Summand.sumcheck D k` reduces a claim with `k` variables left to a claim with none. It is a
+`protocol` block whose body is one `repeat downward` line over `Summand.round`. Each round sends
 the round polynomial and draws a challenge, and the verifier checks that the polynomial sums to
-the current target over the domain `D`. The chain's output is the final claim about virtual
-oracles over the input oracles; a downstream protocol checks it. The claims carry no witness. From
-a false input claim, `chain_soundness` bounds by `k * (deg / |R|)` the probability that the
-verifier outputs a true final claim, for every prover and uniform challenges, over a finite
-integral domain. `chain_completeness` holds for every stateless challenge implementation.
+the current target over the domain `D`. The loop's output is the final claim about virtual
+oracles over the input oracles; `checkedSumcheck` checks it with `FinalEval.finalCheck`. The
+claims carry no witness. From a false input claim, `sumcheck_soundness` bounds by
+`k * (deg / |R|)` the probability that the verifier outputs a true final claim, for every prover
+and uniform challenges, over a finite integral domain. `sumcheck_completeness` holds for every
+challenge oracle, stateful or stateless (`StatefulOracle`), and every type of prover state.
+`oracleVerifier_sumcheck` states that the verifier does not depend on the prover state, and
+`output_sumcheck_eq_of_verifyWith_eq_some` gives the accepted final claim.
 
-`sumcheck-runtime` runs the honest provers of the two-round chain at `oracleSummand` over `ZMod 17`
+`sumcheck-runtime` runs the honest prover of the two-round loop at `oracleSummand` over `ZMod 17`
 against its verifier, with challenge handlers that answer fixed values and log them. It checks
 Horner evaluation, the honest quadratic run and its final claim, the rejection of a false initial
 claim, and the rejection of a cheating first message and of a changed second message.
@@ -292,8 +303,7 @@ old-layer security modules to these modules.
 run's path turns the round-by-round state from false to true. `Implications` bounds soundness by
 the supremum, over shape paths, of the sum of the node errors along the path. The bounds apply to
 any lawful monad with distribution semantics, and the run may lose mass in a subprobability monad.
-`Sumcheck.Relative.Summand.chain_soundness` applies
-`OracleVerifier.soundness_of_rbrSoundness_uniform`.
+`Sumcheck.Relative.Summand.sumcheck_soundness` applies `Choreo.soundness_of_rbrSoundness_le`.
 
 **Knowledge state functions.** A `KnowledgeStateFunction` carries intermediate witnesses and names,
 at every move, a backward map from a witness after the move to a witness before it.

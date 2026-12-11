@@ -107,6 +107,14 @@ the `run` or `repeat` line may reuse the name of the input, for example
   `i` is a natural number, and in the body it has type `Fin n`. Without `from x₀` the loop starts
   from `x`. Without `oracles`, `witness` or `protocol`, the family is `Function.const ℕ _`, the same
   for every round.
+* `repeat downward k < n from x₀ : T, oracles B, witness W, protocol p`, followed by an indented
+  body and more lines, is the loop that counts down. It expands to
+  `Choreo.repeatDown (T := fun (k : ℕ) => T) (B := fun (k : ℕ) => B) (W := fun (k : ℕ) => W)`
+  `(p := fun (k : ℕ) => p) n (fun (k : Fin n) => body) tail x₀`. It runs round `k` for
+  `k = n - 1, …, 0`. Round `k` takes a statement of type `T` with `k + 1` in place of `k`, with the
+  oracles and the prover's state at `k + 1` too. It runs the protocol `p` and outputs a statement
+  of type `T`. The loop starts from `x₀`, of type `T` with `n` in place of `k`. The tail starts
+  from `T` with `0` in place of `k`. The optional parts are those of `repeat`.
 
 The script `e` of a `run` line is any term that gives a script when it is applied to the
 statement. Examples are a script function `e'` and `fun x => e' (f x)`. To run `e'` on other
@@ -252,15 +260,23 @@ as stated above.
   therefore be the last `run` line of its block when it can. The FRI test `readCounts` in
   `ArkLibTest/ProofSystem/Fri/Choreo.lean` checks that one query to FRI's output oracles makes one
   read.
-* The macro passes the families `T`, `B`, `W` and `p` of `Choreo.repeatUp` explicitly. Lean cannot
-  infer them from the type of the body, since that needs higher-order unification.
+* The macro passes the families `T`, `B`, `W` and `p` of `Choreo.repeatUp` and `Choreo.repeatDown`
+  explicitly. Lean cannot infer them from the type of the body, since that needs higher-order
+  unification. Lean elaborates the family of a `protocol` clause before it knows the mode of the
+  script. The family must therefore have a type that names the mode, such as `Mode.oracle.Tree`:
+  Lean cannot infer the mode from `OracleProtocol`.
+* The word `downward` comes right after `repeat`, not after the bound `n` as in
+  `repeat k < n downward`. The bound is a term, and Lean would parse `n downward` as the
+  application of `n` to a variable `downward`. A loop index named `downward` still works:
+  `repeat downward < n` is a loop that counts up.
 * A `repeat` line cannot follow an oracle message of its block, because the rounds of
-  `Choreo.repeatUp` start from the oracles `B i` alone. End the block with an `output` line, and
-  run that block and then the loop from a block around both.
-* The lemmas about `run` and `repeat` lines are those of `Choreo.bind` and `Choreo.repeatUp`:
-  `Choreo.eval_bind`, `Choreo.repeatUp_succ`, `Choreo.PerfectlyComplete.bind`,
-  `Choreo.PerfectlyComplete.repeatUp`, `Choreo.rbrSoundness_bind` and
-  `Choreo.rbrSoundness_repeatUp`.
+  `Choreo.repeatUp` and `Choreo.repeatDown` start from the oracles of the round alone. End the
+  block with an `output` line, and run that block and then the loop from a block around both.
+* The lemmas about `run` and `repeat` lines are those of `Choreo.bind`, `Choreo.repeatUp` and
+  `Choreo.repeatDown`: `Choreo.eval_bind`, `Choreo.repeatUp_succ`, `Choreo.repeatDown_succ`,
+  `Choreo.PerfectlyComplete.bind`, `Choreo.PerfectlyComplete.repeatUp`,
+  `Choreo.PerfectlyComplete.repeatDown`, `Choreo.rbrSoundness_bind`,
+  `Choreo.rbrSoundness_repeatUp` and `Choreo.rbrSoundness_repeatDown`.
 * `oracles M` expands to `OracleMap.weaken M`, which infers the scope that `M` starts from. A map
   built from oracle names, such as `g` or `M.comp g`, has that scope in its type. A map built
   without them, such as `OracleMap.id B`, has only a bundle in its type: give it a type of the
@@ -372,8 +388,14 @@ lines: run the indented body for `i = 0, …, n - 1`, from the statement `x₀ :
 a statement of type `T i` with the oracles `B i` and the prover's state of type `W i`, and has the
 protocol `p i`. The body is a block that starts with an `input` line, or a single `run` line. The
 clauses `from x₀`, `oracles`, `witness` and `protocol` are optional. An `input` line right after
-the body names the loop's output. -/
-syntax (name := repeatLine) &"repeat " ident " < " term (" from " term)? " : " withPosition(term)
+the body names the loop's output.
+
+`repeat downward k < n from x₀ : T k, …` counts down: it runs the body for `k = n - 1, …, 0`, from
+the statement `x₀ : T n`. Round `k` takes a statement of type `T (k + 1)` with the oracles
+`B (k + 1)` and the prover's state of type `W (k + 1)`, has the protocol `p k`, and outputs a
+statement of type `T k`. -/
+syntax (name := repeatLine) &"repeat " (atomic(&"downward " lookahead(ident)))? ident " < " term
+  (" from " term)? " : " withPosition(term)
   (atomic(", " &"oracles ") withPosition(term))? (atomic(", " &"witness ") withPosition(term))?
   (atomic(", " &"protocol ") withPosition(term))? colGt many1Indent(protocolLine) : protocolLine
 
@@ -632,7 +654,7 @@ private meta partial def bindStatement (names : Names) (stale : Array (Name × S
     | none => pure (mkIdent (← Macro.addMacroScope `w))
   -- Only the first `run` or `repeat` line reads this statement: each such line ends the scope.
   let usesCur := match rest.find? readsCurrent with
-    | some s => s.getKind == ``runScriptLine || (optArg s[4] 1).isNone
+    | some s => s.getKind == ``runScriptLine || (optArg s[5] 1).isNone
     | none => false
   let rebind := usesCur && !fresh
   let x : Ident := mkIdent (← Macro.addMacroScope `x)
@@ -780,15 +802,16 @@ private meta partial def expandBody (names : Names) (stale : Array (Name × Stri
 /-- Expand a `repeat` line `stx`, followed by the lines `rest`. -/
 private meta partial def expandRepeat (ctx : Ctx) (stx : Syntax) (rest : List Syntax) :
     MacroM Term := do
-  let i : Ident := ⟨stx[1]⟩
-  let n : Term := ⟨stx[3]⟩
-  let x₀ : Term := (optArg stx[4] 1).map (⟨·⟩) |>.getD ctx.cur
-  let T : Term := ⟨stx[6]⟩
-  let B : Option Term := (optArg stx[7] 2).map (⟨·⟩)
-  let W : Option Term := (optArg stx[8] 2).map (⟨·⟩)
-  let p : Option Term := (optArg stx[9] 2).map (⟨·⟩)
+  let downward := stx[1].getNumArgs != 0
+  let i : Ident := ⟨stx[2]⟩
+  let n : Term := ⟨stx[4]⟩
+  let x₀ : Term := (optArg stx[5] 1).map (⟨·⟩) |>.getD ctx.cur
+  let T : Term := ⟨stx[7]⟩
+  let B : Option Term := (optArg stx[8] 2).map (⟨·⟩)
+  let W : Option Term := (optArg stx[9] 2).map (⟨·⟩)
+  let p : Option Term := (optArg stx[10] 2).map (⟨·⟩)
   let body := stx[stx.getNumArgs - 1].getArgs.toList
-  for part in [some n.raw, optArg stx[4] 1, some T.raw] ++ [B, W, p].map (·.map (·.raw)) do
+  for part in [some n.raw, optArg stx[5] 1, some T.raw] ++ [B, W, p].map (·.map (·.raw)) do
     if let some part := part then checkStale ctx.stale part
   if ctx.extended then
     Macro.throwErrorAt stx "a `repeat` line cannot follow an oracle message of the block: end \
@@ -803,8 +826,12 @@ private meta partial def expandRepeat (ctx : Ctx) (stx : Syntax) (rest : List Sy
       `repeat` line"
   let (pat, F, W', rest, fresh) ← outputNames none rest
   let tail ← bindStatement names stale pat F W' rest fresh
-  `(Choreo.repeatUp (T := fun ($i : ℕ) => $T) (B := $(← family B)) (W := $(← family W))
-      (p := $(← family p)) $n (fun ($i : Fin $n) => $bodyTerm) $tail $x₀)
+  if downward then
+    `(Choreo.repeatDown (T := fun ($i : ℕ) => $T) (B := $(← family B)) (W := $(← family W))
+        (p := $(← family p)) $n (fun ($i : Fin $n) => $bodyTerm) $tail $x₀)
+  else
+    `(Choreo.repeatUp (T := fun ($i : ℕ) => $T) (B := $(← family B)) (W := $(← family W))
+        (p := $(← family p)) $n (fun ($i : Fin $n) => $bodyTerm) $tail $x₀)
 
 /-- Check the order of the lines of a block. An `input` line comes first, and an `output` line or
 a `run` line comes last. An `output` line appears nowhere else. An `input` line appears elsewhere

@@ -70,9 +70,12 @@ entry says so, the specification is not claimed to be executable.
   `Sumcheck.Spec.oracleReduction` is noncomputable; `Sumcheck.Impl.Computable.generalOracleProver`
   computes the same messages and outputs as its honest prover. In the interaction layer, the
   relative Sum-check ([`Sumcheck/Relative/`](ArkLib/ProofSystem/Sumcheck/Relative/)):
-  `Sumcheck.Relative.Summand.chain_completeness`, `Sumcheck.Relative.Summand.chain_soundness`
-  with error `k * (deg / |R|)`, and `Sumcheck.Relative.Summand.chain_rbrSoundness` with error at
-  most `deg / |R|` per challenge. Its verifier and honest provers are computable;
+  `Sumcheck.Relative.Summand.sumcheck_completeness`,
+  `Sumcheck.Relative.Summand.sumcheck_soundness` with error `k * (deg / |R|)`,
+  `Sumcheck.Relative.Summand.sumcheck_rbrSoundness` with error at most `deg / |R|` per challenge,
+  and `Sumcheck.Relative.Summand.sumcheck_rbrKnowledgeSoundness` with the same errors. Checked
+  Sum-check and the zero-check (`Summand.checkedSumcheck`, `Summand.zeroCheck`) have the same four
+  theorems. Its verifier and honest prover are computable;
   `lake exe sumcheck-runtime` runs them over `ZMod 17` with CompPoly messages and inputs.
 - **FRI** ([`ProofSystem/Fri/`](ArkLib/ProofSystem/Fri/)): perfect and noisy-input completeness,
   soundness, round-by-round soundness, and knowledge soundness for a named straightline

@@ -12,9 +12,10 @@ public import ArkLib.Interactive.Choreo.Repeat
 /-!
 # Perfect completeness of composed scripts
 
-This module proves that `Choreo.bindPath`, `Choreo.bind` and `Choreo.repeatUp` preserve perfect
-completeness. Perfect completeness is stated on the joint run (`Choreo.jointRun`). The joint run
-is the meaning of a script in which the honest prover and the verifier run together.
+This module proves that `Choreo.bindPath`, `Choreo.bind`, `Choreo.repeatUp` and
+`Choreo.repeatDown` preserve perfect completeness. Perfect completeness is stated on the joint
+run (`Choreo.jointRun`). The joint run is the meaning of a script in which the honest prover and
+the verifier run together.
 `Choreo.PerfectlyComplete s relIn relOut` says that every possible outcome of the joint run on an
 input in `relIn` accepts, and that the prover's output lies in `relOut`. The theorem
 `Choreo.oracleReduction_completeness_of_jointRun` turns it into completeness with error `0` of the
@@ -41,6 +42,7 @@ running verdict is the verdict of `s₁`.
   composition from that of its parts, through an intermediate relation.
 * `Choreo.PerfectlyComplete.repeatUp`: perfect completeness of a loop from that of each round,
   through a relation `rels i` at each boundary.
+* `Choreo.PerfectlyComplete.repeatDown`: the same for a loop that counts down.
 * `Choreo.PerfectlyComplete.completeness`: the corollary for the projected oracle reduction.
 
 ## Implementation notes
@@ -315,6 +317,24 @@ theorem repeatUp {T : ℕ → Type} {B : ℕ → OracleBundle} {W : ℕ → Type
   | zero => exact htail
   | succ n ih =>
     exact ih (fun i => hbody i.castSucc) (bind (hbody (Fin.last n)) htail)
+
+/-- **Perfect completeness of `repeatDown`.** Let round `k` be perfectly complete from the relation
+`rels (k + 1)` to `rels k`, for every `k < n`, and the tail from `rels 0` to `relOut`. Then the
+loop that counts down is perfectly complete from `rels n` to `relOut`. -/
+theorem repeatDown {T : ℕ → Type} {B : ℕ → OracleBundle} {W : ℕ → Type} {p : ℕ → m.Tree}
+    {Out : OracleBundle} {R StmtOut : Type} (n : ℕ) {q : m.Tree}
+    {body : (k : Fin n) → T (k + 1) →
+      Choreo m (.base (B (k + 1))) (B k) (W (k + 1)) (W k) (T k) (p k)}
+    {tail : T 0 → Choreo m (.base (B 0)) Out (W 0) R StmtOut q}
+    (rels : (k : ℕ) → Set ((T k × (B k).Data) × W k)) {relOut : Set ((StmtOut × Out.Data) × R)}
+    (hbody : ∀ k : Fin n, PerfectlyComplete (body k) (rels (k + 1)) (rels k))
+    (htail : PerfectlyComplete tail (rels 0) relOut) :
+    PerfectlyComplete (Choreo.repeatDown n body tail) (rels n) relOut := by
+  induction n with
+  | zero => exact htail
+  | succ n ih =>
+    exact bind (s₁ := body (Fin.last n)) (s₂ := Choreo.repeatDown n (fun k => body k.castSucc) tail)
+      (hbody (Fin.last n)) (ih fun k => hbody k.castSucc)
 
 end PerfectlyComplete
 
