@@ -267,11 +267,24 @@ phase, which this file does not cover.
 
 ```lean
 -- intended, not existing
-theorem basefold_rbrKnowledgeSoundness [CharP L 2] [Fintype L] (hβ : …) (R γ : ℕ) :
+theorem basefold_rbrKnowledgeSoundness [CharP L 2] [Fintype L] [SampleableType L] (hβ : …)
+    (R γ : ℕ) :
     (oracleVerifier (basefold β (ϑ := ϑ) (k := k) R γ)).rbrKnowledgeSoundnessOfNodes
-      (knowledgeRel β R) (fun _ _ => Set.univ)
+      (W := fun _ _ => Unit) (knowledgeRel β R) (fun _ _ _ _ => True)
       ⟨uniformDraw (basefoldProtocol L ϑ k R γ)⟩ (basefoldError L ϑ k R γ)
 ```
+
+The output witness is `Unit`, and the output predicate is `fun _ _ _ _ => True`.
+`OracleVerifier.rbrKnowledgeSoundnessOfNodes`
+(`ArkLib/Interactive/Security/RoundByRound/KnowledgeSoundness.lean`) takes an output predicate of
+four arguments: the input, the transcript, the output and the output witness. The composition
+lemmas of 7.5 take it in the form `fun _ _ => relOut`, here with `relOut := fun _ _ => True`.
+`basefold` outputs `()` with no oracles, and the output predicate has nothing to constrain.
+
+The sampler `uniformDraw` needs `HasUniformChallenges` of the protocol, an executable uniform draw
+of each challenge type. For the Sum-check challenges this comes from `[SampleableType L]`, as in
+7.0. `[Fintype L]` alone does not give an executable draw. The theorem may instead take an
+explicit executable draw with the uniform distribution.
 
 The input relation `knowledgeRel β R` holds for `((s, r), f⁽⁰⁾)` and `t` when `s = t(r)` and
 `f⁽⁰⁾`, restricted to `S⁽⁰⁾`, is within the unique-decoding radius of `encode β t`. This is the
@@ -357,8 +370,11 @@ Each stage theorem proves `rbrKnowledgeSoundnessOfNodes` of one piece between tw
 7.2. It goes through an `RBRKnowledgeTree` and
 `RBRKnowledgeCert.oracleVerifier_rbrKnowledgeSoundnessOfNodes`
 (`ArkLib/Interactive/Security/RoundByRound/KnowledgeTree.lean`), or through round-by-round
-soundness and `rbrKnowledgeSoundness_of_rbrSoundness`. The new theorems, all intended, replace
-the legacy ones as follows.
+soundness and `Choreo.rbrKnowledgeSoundness_of_rbrSoundness`
+(`ArkLib/Interactive/Choreo/Knowledge.lean`). The latter applies
+`OracleVerifier.rbrKnowledgeSoundnessOfNodes_of_rbrSoundness`
+(`ArkLib/Interactive/Security/RoundByRound/KnowledgeOfSoundness.lean`) for witness `Unit`. The
+new theorems, all intended, replace the legacy ones as follows.
 
 - `sumcheckRound_rbrKnowledgeSoundness` replaces `foldOracleVerifier_rbrKnowledgeSoundness`
   (`Steps/Fold`). Its tree is `messageKeep`, `oracleChallenge`, `done`.
@@ -374,7 +390,7 @@ the legacy ones as follows.
   with the `c` message as the tail.
 - `closing_rbrSoundness` and `closing_rbrKnowledgeSoundness` replace
   `queryOracleVerifier_rbrKnowledgeSoundness` (`QueryPhase/Soundness`), by D16 bad events and
-  `rbrKnowledgeSoundness_of_rbrSoundness`.
+  `Choreo.rbrKnowledgeSoundness_of_rbrSoundness`.
 - `basefold_rbrKnowledgeSoundness` replaces `nonLastBlocksOracleVerifier_rbrKnowledgeSoundness`,
   `sumcheckFoldOracleVerifier_rbrKnowledgeSoundness`,
   `coreInteractionOracleVerifier_rbrKnowledgeSoundness` and
@@ -391,23 +407,37 @@ The trees:
    `"sum"` check enters the state after the challenge, as in the legacy `FoldKnowledgeState`,
    because a check is not a node of the tree. A challenge is bad only if `h ≠ hᵢ` and
    `h(r'ᵢ) = hᵢ(r'ᵢ)`, or the fresh folding bad event holds. The bound `hbound` asks for the
-   probability that *some* `t` is good after the challenge and not before. `Close` holds for at
-   most one `t`, by unique decoding (the legacy `firstOracleWitnessConsistency_unique`), and this
-   reduces the event to the one decoded `t`.
+   probability that *some* `t` is good after the challenge and not before. The proof bounds it in
+   two steps. First it charges the fresh folding bad event, at most
+   `2 ^ (ℓ + R - ϑ(b + 1)) / #L`. Outside that event, `Bad'` is `Bad`. If `Bad` holds, every `t`
+   is good before and the event is empty. Otherwise a `t` that is good after satisfies
+   `Close f⁽⁰⁾ t`. By unique decoding (the legacy `firstOracleWitnessConsistency_unique`), at most
+   one `t` does, and `f⁽⁰⁾` fixes it before `r'ᵢ` is drawn. Every challenge in the remaining
+   event is therefore bad for this one fixed `t`, and Schwartz–Zippel bounds that event by
+   `2 / #L`. Uniqueness of the good witnesses at each challenge separately would not suffice,
+   since each challenge could have a different good witness (7.5, item 2).
 2. **A commitment.** The prover move appends the word `g`. The state after it adds the
    consistency of `g` with the previous word and implies the state before it. No challenge
    follows, and the error is `0`.
-3. **The `c` message.** The witness after it is `Unit`. The extraction decodes `f⁽⁰⁾`: it returns
-   the `t` whose encoding is within the unique-decoding radius of `f⁽⁰⁾` on `S⁽⁰⁾`, if there is
-   one. Extractors are protocol objects and must stay computable. The legacy decoder `extractMlp`
-   calls the noncomputable `BerlekampWelch.decoder`, and the new extractor does not use it. It
-   searches the tables `Fin (2 ^ ℓ) → L` of values on the cube, under `[Fintype L]`, and counts
-   disagreements over the `2 ^ (ℓ + R)` coordinate vectors. The search takes exponential time
-   and is computable. By uniqueness it returns the same `t` as `extractMlp` whenever `extractMlp`
-   succeeds. Then
-   `exists_extractMlp_eq_some_of_finalSumcheckOracleConsistent` gives a decoded `t`, and
+3. **The `c` message.** The witness after it is `Unit`. `RBRKnowledgeTree.proverMove` needs a
+   total map `extract : WitNext x → Wit`, here from `Unit` to the multilinears. The extractor
+   decodes `f⁽⁰⁾`, the input word: it returns the `t` whose encoding is within the
+   unique-decoding radius of `f⁽⁰⁾` on `S⁽⁰⁾`, and the zero multilinear if there is none. The
+   default is harmless. When `Bad` holds, every witness satisfies the relation before the move.
+   When `Bad` fails, the state after the move gives `ConsistentThrough c`, and then
+   `exists_extractMlp_eq_some_of_finalSumcheckOracleConsistent` gives a decoded `t`. Extractors
+   are protocol objects and must stay computable. The legacy decoder `extractMlp` calls the
+   noncomputable `BerlekampWelch.decoder`, and the new extractor does not use it. Instead, under
+   `[Fintype L]` and `[DecidableEq L]`, it searches the tables `Fin (2 ^ ℓ) → L` of values on the
+   cube and counts disagreements over the `2 ^ (ℓ + R)` coordinate vectors. This is a finite
+   search over `#L ^ (2 ^ ℓ)` candidates: computable, and far from efficient. By uniqueness it
+   returns the same `t` as `extractMlp` whenever `extractMlp` succeeds. Then
    `eval_eq_final_constant_of_extractMlp_eq_some` gives `honestClaim r t r' = eq̃(r, r') · c` from
-   the final claim. This is `hmove`.
+   the final claim. This is `hmove`. Both lemmas are used after step 1 of 7.6 moves them out of
+   `Steps/`. Round-by-round knowledge soundness of the IOP puts no bound on the extractor's
+   running time. A polynomial commitment scheme built on Basefold does need an efficient
+   extractor at commitment time, and its security needs a separate bridge from this search to an
+   efficient decoder. This plan does not provide it.
 4. **The closing steps.** The witness is `Unit`. The closing steps therefore need only
    round-by-round soundness, with one bad event at `v`
    (D16, `Choreo.oracleVerifier_rbrSoundness_of_badEvents`).
@@ -424,7 +454,9 @@ These exist in `ArkLib/Interactive/Choreo/Knowledge.lean` and
   `rbrKnowledgeSoundness_repeatUp` and `rbrKnowledgeSoundness_repeatUp_uniform`, for the
   composition along `basefold_eq_repeatUp`, `commitBlock_eq_repeatUp` and
   `finalBlock_eq_repeatUp`;
-- `rbrKnowledgeSoundness_of_rbrSoundness`, for the closing steps with witness `Unit`;
+- `Choreo.rbrKnowledgeSoundness_of_rbrSoundness`, the Choreo form of
+  `OracleVerifier.rbrKnowledgeSoundnessOfNodes_of_rbrSoundness`, for the closing steps with
+  witness `Unit`;
 - `RBRKnowledgeTree` with `messageKeep`, `oracle`, `oracleChallenge` and `done`, and
   `RBRKnowledgeCert.oracleVerifier_rbrKnowledgeSoundnessOfNodes`, for the stage trees;
 - `Choreo.oracleVerifier_rbrSoundness_of_badEvents` (D16), for the query bad event.
@@ -436,9 +468,15 @@ These are intended, not existing:
    (`sum_challengeNodesOn_friRbrError_le`). `basefoldError` can follow it. A lemma that reads the
    error at a node as a closed form of its round index would make the statement easier to read,
    and is not needed.
-2. **Collapsing the witness union.** A lemma for `hbound`: if `good` and `goodNext` hold for at
-   most one witness, the event "some witness is good after and not before" is the event for that
-   witness. About 30 lines, in `KnowledgeTree.lean`.
+2. **Collapsing the witness union.** A lemma for `hbound`. Suppose that, outside an event `E`
+   over the challenge, every witness that is good after the challenge and not before satisfies a
+   predicate that holds for at most one witness and does not depend on the challenge. Then the
+   probability that some witness is good after and not before is at most the probability of `E`
+   plus that probability for the one witness. Item 1 of 7.4 uses it with `E` the fresh folding
+   bad event and the predicate `Close f⁽⁰⁾`. Uniqueness of `good` and of `goodNext y` at each
+   challenge `y` separately would not suffice. For example, `good` can be false for every
+   witness while `goodNext y t` means `t = y`: each challenge then has its own good witness, and
+   the union covers every challenge. About 40 lines, in `KnowledgeTree.lean`.
 3. **Bad events for knowledge trees.** `RBRKnowledgeTree.ofBadEvents` (D16, section 7, item 2)
    would build the trees of 7.4 from one bad event per challenge. The plan does not need it.
    Without it each tree is written by hand, as the legacy knowledge state functions are.
