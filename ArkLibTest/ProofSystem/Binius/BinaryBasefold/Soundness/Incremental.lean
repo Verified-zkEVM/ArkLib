@@ -22,7 +22,7 @@ uses only the headline and the two endpoint lemmas of `IncrementalFoldingBadEven
 * [Diamond, B.E. and Posen, J., *Polylogarithmic proofs for multilinears over binary towers*][DP24]
 -/
 
-open OracleSpec OracleComp ProtocolSpec AdditiveNTT Binius.BinaryBasefold
+open AdditiveNTT Binius.BinaryBasefold
 open scoped NNReal ENNReal
 
 namespace ArkLibTest.Binius.BinaryBasefold
