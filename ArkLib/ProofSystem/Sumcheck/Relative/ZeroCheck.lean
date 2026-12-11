@@ -5,28 +5,34 @@ Authors: Quang Dao
 -/
 module
 
-public import ArkLib.ProofSystem.Sumcheck.Relative.Round
+public import ArkLib.ProofSystem.Sumcheck.Relative.Loop
 public import ArkLib.Data.MvPolynomial.Multilinear
 
 /-!
-# The zero-check round over relative Sum-check
+# The zero-check reduction
 
-A zero-check proves that a summand `G` vanishes on the Boolean cube `{0, 1}^k`. It is one
-challenge round in front of Sum-check over the weighted summand `G.eqWeighted`. This file defines
-that round and proves its security. Running the round in front of the `k` rounds of Sum-check is
-left to a caller (intended, not existing here).
+A zero-check proves that a summand `G` vanishes on the Boolean cube `{0, 1}^n`. The zero-check
+reduction turns this claim into a final claim about the weighted summand `G.eqWeighted` with no
+variables left, in two steps: the verifier draws a point `τ`, and Sum-check over `G.eqWeighted`
+runs on the claim `∑ y, eq(τ, y) G(y) = 0`. This file defines both steps and the reduction, and
+proves their security. `Summand.zeroCheck` (`Sumcheck/Relative/Checked.lean`) runs the final check
+after the reduction.
 
-**The zero-check round** (`G.zeroCheckRound k`). On the claim `(g, o)` about `G`, the verifier
-sends a point `τ : Fin k → R`, drawn uniformly (`zeroCheckDraw`). The round outputs the claim
-`((0, (g, 1, τ)), o)` about `G.eqWeighted`, which states `∑ y ∈ {0, 1}^k, eq(τ, y) G(y) = 0`
-(`mem_eqWeighted_language`). The oracles pass through unchanged: the round adds no oracle and makes
-no query, and the prover sends nothing. Sum-check over `G.eqWeighted` on the grid `![0, 1]` then
-reduces this claim to a claim with no variables left.
+Notation:
 
-Written in the `protocol` notation, the zero-check round reads
+* `G : Summand R degG` is the summand of the zero-check: the claim is that `G` vanishes on the
+  cube.
+* `n` (or `k` for the first step alone) is the number of variables of `G`.
+
+**Drawing the point of the `eq` weight** (`G.drawEqPoint k`). This step is one verifier move with
+a single challenge, whose value is a point `τ : Fin k → R` of `R^k`. It is not `k` challenges in
+`R`: the stage has one challenge node, and `eqPointDraw` draws all of `τ` at once. On the claim
+`(g, o)` about `G`, the step outputs the claim `((0, (g, 1, τ)), o)` about `G.eqWeighted`, which
+states `∑ y ∈ {0, 1}^k, eq(τ, y) G(y) = 0` (`mem_eqWeighted_language`). The oracles pass through
+unchanged: the step adds no oracle and makes no query, and the prover sends nothing.
 
 ```
--- G.zeroCheckRound k
+-- G.drawEqPoint k
 protocol
   input g, oracles o
   verifier sends challenge τ : Fin k → R
@@ -36,13 +42,29 @@ protocol
 Its input language `G.zeroCheckLanguage k` holds the claims `(g, o)` such that `G.poly g o` is zero
 at every point `![0, 1] ∘ y` of the cube. Its output language is `G.eqWeighted.language ![0, 1] k`.
 
+**The zero-check reduction** (`G.zeroCheckReduction n`). It runs `drawEqPoint`, then the
+Sum-check loop over `G.eqWeighted` on the grid `![0, 1]` (`zeroCheckReduction_eq_bind`):
+
+```
+-- G.zeroCheckReduction n W
+protocol
+  input g
+  run G.drawEqPoint n W
+  run G.eqWeighted.sumcheck ![0, 1] n W
+```
+
+It reduces a claim in `G.zeroCheckLanguage n` to the final claim `(t, (g, c, τ))` about
+`G.eqWeighted` with no variables left, over the oracles `G.eqWeighted.Oracle 0`. The final claim is
+not checked here.
+
 ## Security
 
 **Completeness.** If `G` vanishes on the cube, every term of `∑ y, eq(τ, y) G(y)` is zero, and the
-target `0` is correct for every `τ`. The round is therefore perfectly complete
-(`zeroCheckRound_perfectlyComplete`), and its reduction is complete for every challenge oracle
-(`zeroCheckRound_completeness`). The output relation carries an invariant of `G` in the form
-that `IsFixInvariant.eqWeighted` keeps through the rounds of Sum-check over `G.eqWeighted`.
+target `0` is correct for every `τ`. Drawing `τ` is therefore perfectly complete
+(`drawEqPoint_perfectlyComplete`), and so is the reduction, through the loop's completeness
+(`zeroCheckReduction_perfectlyComplete`). The output relation of `drawEqPoint` carries an
+invariant of `G` in the form that `IsFixInvariant.eqWeighted` keeps through the rounds of
+Sum-check over `G.eqWeighted`.
 
 **Soundness.** Let `G` be nonzero at some point of the cube, and let `v y = G(![0, 1] ∘ y)` be its
 values there. The sum `∑ y, eq(τ, y) G(y)` is the multilinear extension `MLE v` evaluated at `τ`
@@ -50,41 +72,59 @@ values there. The sum `∑ y, eq(τ, y) G(y)` is the multilinear extension `MLE 
 degree at most `1` in each of its `k` variables (`MvPolynomial.MLE_degreeOf`). By the
 Schwartz–Zippel lemma (`Probability.prob_polynomial_identity_le`) a uniform `τ` makes it zero with
 probability at most `k / |R|` (`prob_mem_eqWeighted_language_le`), when `R` is a finite integral
-domain. This is the round's error (`zeroCheckRound_rbrSoundness`). Otherwise the Sum-check claim
-with target `0` is false, and the round-by-round soundness of Sum-check over `G.eqWeighted`, with
-error `(degG + 1) / |R|` at each of its `k` challenges, applies to it.
+domain. This is the error at the one challenge node of `drawEqPoint`
+(`drawEqPoint_rbrSoundness`). Otherwise the Sum-check claim with target `0` is false, and the
+round-by-round soundness of Sum-check over `G.eqWeighted`, with error `(degG + 1) / |R|` at each
+of its `n` challenges, applies to it. The reduction is round-by-round sound with these errors
+(`zeroCheckReductionRbrError`), and sound with error `n / |R| + n * (degG + 1) / |R|`.
 
 ## Main definitions
 
-* `Sumcheck.Relative.zeroCheckProtocol`, `Sumcheck.Relative.zeroCheckDraw`: the shape of the
-  zero-check round, one challenge `τ : Fin k → R`, and its uniform sampler.
-* `Sumcheck.Relative.Summand.zeroCheckRound`: the zero-check round as a `Choreo` script.
+* `Sumcheck.Relative.eqPointProtocol`, `Sumcheck.Relative.eqPointDraw`: the protocol of
+  `drawEqPoint`, one challenge `τ : Fin k → R`, and its uniform sampler.
+* `Sumcheck.Relative.zeroCheckReductionProtocol`, `Sumcheck.Relative.zeroCheckReductionRbrError`:
+  the protocol of the reduction and its round-by-round error.
+* `Sumcheck.Relative.Summand.drawEqPoint`: the step that draws `τ`, as a `Choreo` script.
+* `Sumcheck.Relative.Summand.zeroCheckReduction`: `drawEqPoint` followed by the Sum-check loop over
+  `G.eqWeighted`.
 * `Sumcheck.Relative.Summand.zeroCheckLanguage`, `Sumcheck.Relative.Summand.zeroCheckRelation`:
   the claims that `G` vanishes on the cube, and those claims together with a prover state that
   satisfies an invariant.
 
 ## Main statements
 
-* `Sumcheck.Relative.Summand.oracleVerifier_zeroCheckRound`: the verifier of the round is the same
-  for every type of prover state.
-* `Sumcheck.Relative.Summand.zeroCheckRound_perfectlyComplete`,
-  `Sumcheck.Relative.Summand.zeroCheckRound_completeness`: the round is perfectly complete.
-* `Sumcheck.Relative.Summand.zeroCheckRelation_top`: with the trivial invariant, the relation of
-  the round is its language.
+* `Sumcheck.Relative.Summand.oracleVerifier_drawEqPoint`: the verifier of `drawEqPoint` is the
+  same for every type of prover state.
+* `Sumcheck.Relative.Summand.drawEqPoint_perfectlyComplete`,
+  `Sumcheck.Relative.Summand.drawEqPoint_completeness`: drawing `τ` is perfectly complete.
+* `Sumcheck.Relative.Summand.zeroCheckRelation_top`: with the trivial invariant, the zero-check
+  relation is the zero-check language.
 * `Sumcheck.Relative.Summand.prob_mem_eqWeighted_language_le`: the Schwartz–Zippel bound
-  `k / |R|` of the round.
-* `Sumcheck.Relative.Summand.zeroCheckRound_rbrSoundness`: round-by-round soundness of the round,
-  with error `k / |R|`.
+  `k / |R|` for a uniform `τ`.
+* `Sumcheck.Relative.Summand.drawEqPoint_rbrSoundness`: round-by-round soundness of
+  `drawEqPoint`, with error `k / |R|` at its one challenge.
+* `Sumcheck.Relative.Summand.zeroCheckReduction_perfectlyComplete`,
+  `Sumcheck.Relative.Summand.zeroCheckReduction_completeness`: the reduction is perfectly
+  complete.
+* `Sumcheck.Relative.Summand.zeroCheckReduction_rbrSoundness`,
+  `Sumcheck.Relative.Summand.zeroCheckReduction_soundness`,
+  `Sumcheck.Relative.Summand.zeroCheckReduction_rbrKnowledgeSoundness`: the reduction is
+  round-by-round sound with error `n / |R|` at `τ` and `(degG + 1) / |R|` at the challenge of
+  every round, sound with error `n / |R| + n * (degG + 1) / |R|`, and round-by-round knowledge
+  sound with witness `Unit`.
 
 ## Implementation notes
 
-* **The grid.** Sum-check after the round runs over the grid `![0, 1]`, on which the Boolean
+* **The grid.** Sum-check after `drawEqPoint` runs over the grid `![0, 1]`, on which the Boolean
   weight of `eqWeighted` interpolates (`Summand.eqWeighted`). The input language reads `G` at the
   points `![0, 1] ∘ y` of the same grid, and the multilinear extension of `MvPolynomial.MLE` reads
   them at `fun i => (y i : R)`. The two agree because `![0, 1] b = (b : R)` for `b : Fin 2`.
-* **Query cost.** The output oracles of the zero-check round are its input oracles, and its
-  verifier makes no query. A query to the final oracles of the round followed by Sum-check
-  therefore makes the queries of Sum-check and no more.
+* **Query cost.** The output oracles of `drawEqPoint` are its input oracles, and its verifier
+  makes no query. A query to the final oracles of the reduction therefore makes the queries of
+  Sum-check and no more.
+* **Uniform challenges.** The samplers of the reduction's theorems are `Choreo.uniformDraw` of its
+  protocol. On `eqPointProtocol` it is `eqPointDraw` (`uniformDraw_eqPointProtocol`), the sampler of
+  `drawEqPoint_rbrSoundness`.
 -/
 
 @[expose] public section
@@ -94,59 +134,120 @@ namespace Sumcheck.Relative
 open scoped ENNReal NNReal Interactive.Choreo.ProtocolNotation
 open CPoly Interactive Interaction OracleComp
 
+/-! ### Protocols and errors -/
+
 section Protocol
 
 variable (R : Type) (k : ℕ)
 
-/-- **The shape of the zero-check round**: the verifier sends one challenge, a point
-`τ : Fin k → R`. The prover sends nothing. -/
-abbrev zeroCheckProtocol : OracleProtocol :=
+/-- **The protocol of `drawEqPoint`**: one verifier move, a single challenge whose value is a
+point `τ : Fin k → R` of `R^k`, not `k` challenges in `R`. The prover sends nothing. -/
+abbrev eqPointProtocol : OracleProtocol :=
   OracleProtocol.challenge (Fin k → R) OracleProtocol.done
 
-/-- The uniform sampler of `zeroCheckProtocol`: the point `τ` is drawn with `$ᵗ (Fin k → R)`. -/
-def zeroCheckDraw [SampleableType R] :
-    (c : ChallengeNode oracleRoles (zeroCheckProtocol R k)) →
-      ProbComp (challengeSpec oracleRoles (zeroCheckProtocol R k) c)
+/-- The uniform sampler of `eqPointProtocol`: the point `τ` is drawn at once with
+`$ᵗ (Fin k → R)`. -/
+def eqPointDraw [SampleableType R] :
+    (c : ChallengeNode oracleRoles (eqPointProtocol R k)) →
+      ProbComp (challengeSpec oracleRoles (eqPointProtocol R k) c)
   | ⟨.inl _, _⟩ => $ᵗ (Fin k → R)
   | ⟨.inr ⟨_, c⟩, _⟩ => nomatch c
 
+/-- The uniform sampler of `eqPointProtocol` is `eqPointDraw`: the point `τ` is drawn with
+`$ᵗ (Fin k → R)`. -/
+theorem uniformDraw_eqPointProtocol [SampleableType R] :
+    Choreo.uniformDraw (eqPointProtocol R k) = eqPointDraw R k := by
+  funext c
+  match c with
+  | ⟨.inl _, _⟩ => rfl
+  | ⟨.inr ⟨_, c⟩, _⟩ => exact nomatch c
+
 end Protocol
+
+section ReductionProtocol
+
+variable (R : Type) [CommSemiring R] (deg : ℕ)
+
+/-- **The protocol of `zeroCheckReduction`**: `eqPointProtocol`, which draws `τ : Fin n → R`,
+then the `n` rounds of the Sum-check loop over the weighted summand, of degree `deg + 1`. -/
+abbrev zeroCheckReductionProtocol (n : ℕ) : OracleProtocol :=
+  PFunctor.FreeM.append (eqPointProtocol R n) fun _ => sumcheckProtocol R (deg + 1) n
+
+variable [Fintype R]
+
+/-- **The round-by-round error of `zeroCheckReduction`**: `n / |R|` at the challenge `τ` of
+`drawEqPoint`, and the error `sumcheckRbrError` of the loop over the weighted summand,
+`(deg + 1) / |R|` at the challenge of every round. It is noncomputable only because the error is a
+real number. -/
+noncomputable def zeroCheckReductionRbrError (n : ℕ) :
+    ChallengeNode oracleRoles (zeroCheckReductionProtocol R deg n) → ℝ≥0∞ :=
+  combineDraw (m := fun _ => ℝ≥0∞) oracleRoles (eqPointProtocol R n)
+    (fun _ => sumcheckProtocol R (deg + 1) n)
+    (fun _ => (((n : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞))
+    fun _ => sumcheckRbrError R (deg + 1) n
+
+/-- The round-by-round error of `zeroCheckReduction` is at most the larger of `n / |R|`, the error
+at `τ`, and `(deg + 1) / |R|`, the error at the challenge of every round. -/
+theorem zeroCheckReductionRbrError_le (n : ℕ)
+    (c : ChallengeNode oracleRoles (zeroCheckReductionProtocol R deg n)) :
+    zeroCheckReductionRbrError R deg n c ≤
+      max (((n : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)
+        ((((deg + 1 : ℕ) : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞) :=
+  combineDraw_le oracleRoles _ _ _ _ (fun _ => le_max_left _ _)
+    (fun _ c => (sumcheckRbrError_le R (deg + 1) n c).trans (le_max_right _ _)) c
+
+open PFunctor FreeM in
+/-- **The error along a path of `zeroCheckReduction`.** Every path meets `τ` once and the
+challenges of the `n` rounds once each, and the errors along it sum to at most
+`n / |R| + n * (deg + 1) / |R|`. -/
+theorem sum_challengeNodesOn_zeroCheckReductionRbrError_le (n : ℕ)
+    (path : Path (zeroCheckReductionProtocol R deg n)) :
+    ∑ c ∈ challengeNodesOn oracleRoles (zeroCheckReductionProtocol R deg n) path,
+        zeroCheckReductionRbrError R deg n c ≤
+      (((n : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞) +
+        (n : ℝ≥0∞) * ((((deg + 1 : ℕ) : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞) := by
+  rw [zeroCheckReductionRbrError, sum_challengeNodesOn_combineDraw]
+  refine add_le_add ?_ (sum_challengeNodesOn_sumcheckRbrError_le R (deg + 1) n _)
+  obtain ⟨_, ⟨⟩⟩ := (Path.split _ _ path).1
+  rw [sum_challengeNodesOn_receiver (h := rfl), challengeNodesOn_pure, Finset.sum_empty, add_zero]
+
+end ReductionProtocol
 
 namespace Summand
 
 variable {R : Type} [CommRing R] [DecidableEq R] {degG : ℕ} (G : Summand R degG)
 
-/-! ### The round and its languages -/
+/-! ### Drawing the point of the `eq` weight -/
 
-/-- **The zero-check round** over the summand `G`, as a `Choreo` script on the claim `g` with
-`k` variables left and input oracles `o`. The verifier sends a point `τ : Fin k → R`, and the
-round outputs the claim `((0, (g, 1, τ)), o)` about `G.eqWeighted`: the target `0`, the statement
-`g` of `G`, the scalar `1` and the point `τ`. The oracles pass through unchanged, and the prover
-sends nothing. The prover's private state has type `W`, which defaults to `Unit`, and the prover
-hands it on unchanged. The verifier does not depend on `W`
-(`oracleVerifier_zeroCheckRound`). -/
-def zeroCheckRound (k : ℕ) (W : Type := Unit) :
+/-- **The step that draws the point of the `eq` weight**, as a `Choreo` script on the claim `g`
+about `G` with `k` variables left and input oracles `o`. It is one verifier move: the verifier
+sends a single challenge, a point `τ : Fin k → R` of `R^k` (not `k` challenges in `R`). The step
+outputs the claim `((0, (g, 1, τ)), o)` about `G.eqWeighted`: the target `0`, the statement `g` of
+`G`, the scalar `1` and the point `τ`. The oracles pass through unchanged, and the prover sends
+nothing. The prover's private state has type `W`, which defaults to `Unit`, and the prover hands it
+on unchanged. The verifier does not depend on `W` (`oracleVerifier_drawEqPoint`). -/
+def drawEqPoint (k : ℕ) (W : Type := Unit) :
     Choreo.OracleScript (G.Stmt k) (G.Oracle k) (R × G.eqWeighted.Stmt k)
-      (G.eqWeighted.Oracle k) (zeroCheckProtocol R k) W W :=
+      (G.eqWeighted.Oracle k) (eqPointProtocol R k) W W :=
   protocol
     input g, oracles o
     verifier sends challenge τ : Fin k → R
     output ((0 : R), (g, (1 : R), τ)), oracles o
 
-/-- On the challenge `τ`, the zero-check round makes no checks and outputs the claim
+/-- On the challenge `τ`, `drawEqPoint` makes no checks and outputs the claim
 `((0, (g, 1, τ)), o)`. -/
 @[simp]
-theorem eval_zeroCheckRound (k : ℕ) (W : Type) (g : G.Stmt k) (o : (G.Oracle k).Data)
+theorem eval_drawEqPoint (k : ℕ) (W : Type) (g : G.Stmt k) (o : (G.Oracle k).Data)
     (τ : Fin k → R) :
-    (G.zeroCheckRound k W g).eval o ⟨τ, ⟨⟩⟩ = ([], ((0 : R), (g, (1 : R), τ)), o) :=
+    (G.drawEqPoint k W g).eval o ⟨τ, ⟨⟩⟩ = ([], ((0 : R), (g, (1 : R), τ)), o) :=
   rfl
 
-/-- **The verifier of the zero-check round does not depend on the prover state.** The script of
-`G.zeroCheckRound k W` differs from that of `G.zeroCheckRound k`, where `W := Unit`, only in the
+/-- **The verifier of `drawEqPoint` does not depend on the prover state.** The script of
+`G.drawEqPoint k W` differs from that of `G.drawEqPoint k`, where `W := Unit`, only in the
 prover's private state, which the verifier never reads. A composition can therefore store the
-verifier of `G.zeroCheckRound k` and run the prover of `G.zeroCheckRound k W` against it. -/
-theorem oracleVerifier_zeroCheckRound (k : ℕ) (W : Type) :
-    Choreo.oracleVerifier (G.zeroCheckRound k W) = Choreo.oracleVerifier (G.zeroCheckRound k) :=
+verifier of `G.drawEqPoint k` and run the prover of `G.drawEqPoint k W` against it. -/
+theorem oracleVerifier_drawEqPoint (k : ℕ) (W : Type) :
+    Choreo.oracleVerifier (G.drawEqPoint k W) = Choreo.oracleVerifier (G.drawEqPoint k) :=
   rfl
 
 /-- **The claims that `G` vanishes on the cube**: the statements `g` and oracle data `o` such
@@ -175,17 +276,17 @@ theorem zeroCheckRelation_top {W : Type} (k : ℕ) :
       {q | q.1 ∈ G.zeroCheckLanguage k} :=
   Set.ext fun _ => ⟨And.left, fun h => ⟨h, trivial⟩⟩
 
-/-- **Perfect completeness of the zero-check round**, for every invariant `inv` of `G`: from a
+/-- **Perfect completeness of `drawEqPoint`**, for every invariant `inv` of `G`: from a
 claim that `G` vanishes on the cube and a prover state `w` that satisfies `inv`, every honest run
 makes the verifier accept, the output claim `((0, (g, 1, τ)), o)` about `G.eqWeighted` is true,
 and the prover hands on `w`. Every term of `∑ y, eq(τ, y) G(y)` is zero, and the target `0` is
 therefore correct for every `τ` (`mem_eqWeighted_language`). -/
-theorem zeroCheckRound_perfectlyComplete (k : ℕ) {W : Type}
+theorem drawEqPoint_perfectlyComplete (k : ℕ) {W : Type}
     (inv : (k : ℕ) → G.Stmt k → (G.Oracle k).Data → W → Prop) :
-    Choreo.PerfectlyComplete (G.zeroCheckRound k W) (G.zeroCheckRelation inv k)
+    Choreo.PerfectlyComplete (G.drawEqPoint k W) (G.zeroCheckRelation inv k)
       (G.eqWeighted.relation ![0, 1] (fun k x o w => inv k x.1 o w) k) := by
   rintro ⟨g, o⟩ w ⟨hzero, hw⟩ obs hobs
-  simp only [Choreo.jointRun, zeroCheckRound, Choreo.withInputOracles,
+  simp only [Choreo.jointRun, drawEqPoint, Choreo.withInputOracles,
     Choreo.jointRunAux_challenge, Choreo.jointRunAux_finish, pure_bind, simulateQ_pure,
     support_bind, support_pure, Set.mem_iUnion, Set.mem_singleton_iff, exists_prop,
     Choreo.VerifierComp.eval_monadPure] at hobs
@@ -196,24 +297,24 @@ theorem zeroCheckRound_perfectlyComplete (k : ℕ) {W : Type}
   exact Finset.sum_eq_zero fun y _ => by
     rw [show (G.poly g o).val.eval ((![0, 1] : Fin 2 → R) ∘ y) = 0 from hzero y, mul_zero]
 
-/-- **Perfect completeness of the zero-check round as an oracle reduction**, for every challenge
-oracle `oracle`: the reduction of the round is complete with error `0`
-(`zeroCheckRound_perfectlyComplete`). -/
-theorem zeroCheckRound_completeness (k : ℕ) {W : Type}
+/-- **Perfect completeness of `drawEqPoint` as an oracle reduction**, for every challenge oracle
+`oracle`: the reduction of the step is complete with error `0`
+(`drawEqPoint_perfectlyComplete`). -/
+theorem drawEqPoint_completeness (k : ℕ) {W : Type}
     (inv : (k : ℕ) → G.Stmt k → (G.Oracle k).Data → W → Prop)
-    (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles (zeroCheckProtocol R k))) :
-    (Choreo.oracleReduction (G.zeroCheckRound k W)).completeness oracle
+    (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles (eqPointProtocol R k))) :
+    (Choreo.oracleReduction (G.drawEqPoint k W)).completeness oracle
       (G.zeroCheckRelation inv k)
       (G.eqWeighted.relation ![0, 1] (fun k x o w => inv k x.1 o w) k) 0 :=
-  (G.zeroCheckRound_perfectlyComplete k inv).completeness oracle
+  (G.drawEqPoint_perfectlyComplete k inv).completeness oracle
 
-/-! ### The bad event of the round -/
+/-! ### The bad event of `drawEqPoint` -/
 
 section Soundness
 
 variable [IsDomain R] [Fintype R] [SampleableType R]
 
-/-- **The Schwartz–Zippel bound of the zero-check round.** If `G.poly g o` is nonzero at some point
+/-- **The Schwartz–Zippel bound of `drawEqPoint`.** If `G.poly g o` is nonzero at some point
 of the cube, a uniform `τ : Fin k → R` makes the claim `((0, (g, 1, τ)), o)` about `G.eqWeighted`
 true with probability at most `k / |R|`. The claim states that the multilinear extension of the
 values of `G` on the cube vanishes at `τ` (`MvPolynomial.MLE_eval`). This extension is a nonzero
@@ -244,21 +345,136 @@ theorem prob_mem_eqWeighted_language_le {k : ℕ} (g : G.Stmt k) (o : (G.Oracle 
   rw [ENNReal.coe_div (by simp), ENNReal.coe_natCast, ENNReal.coe_natCast, Nat.add_one_sub_one,
     mul_one]
 
-/-- **Round-by-round soundness of the zero-check round**, with error `k / |R|` at its challenge,
-when `R` is a finite integral domain and `τ` is drawn uniformly (`zeroCheckDraw`). From a claim
-that `G` does not vanish on the cube, the output claim about `G.eqWeighted` is true with
-probability at most `k / |R|` (`prob_mem_eqWeighted_language_le`). -/
-theorem zeroCheckRound_rbrSoundness (k : ℕ) :
-    (Choreo.oracleVerifier (G.zeroCheckRound k)).rbrSoundness (G.zeroCheckLanguage k)
-      (G.eqWeighted.language ![0, 1] k) ⟨zeroCheckDraw R k⟩
+/-- **Round-by-round soundness of `drawEqPoint`**, with error `k / |R|` at its one challenge node,
+when `R` is a finite integral domain and the point `τ` is drawn uniformly from `R^k`
+(`eqPointDraw`). From a claim that `G` does not vanish on the cube, the output claim about
+`G.eqWeighted` states that the multilinear extension of `G` on the cube vanishes at `τ`. By the
+Schwartz–Zippel lemma it is true with probability at most `k / |R|`
+(`prob_mem_eqWeighted_language_le`). -/
+theorem drawEqPoint_rbrSoundness (k : ℕ) :
+    (Choreo.oracleVerifier (G.drawEqPoint k)).rbrSoundness (G.zeroCheckLanguage k)
+      (G.eqWeighted.language ![0, 1] k) ⟨eqPointDraw R k⟩
       (fun _ => (((k : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) := by
   refine RBRSoundnessTree.oracleVerifier_rbrSoundness _ _ _ _ _ fun ⟨g, o⟩ hfalse => ?_
   refine .oracleChallenge (fun τ => ((0, (g, 1, τ)), o) ∈ G.eqWeighted.language ![0, 1] k)
     (fun _ => G.prob_mem_eqWeighted_language_le g o hfalse) fun τ => .done fun hbad hacc => hbad ?_
-  rw [Choreo.oracleVerifier_validAcceptance_iff, eval_zeroCheckRound] at hacc
+  rw [Choreo.oracleVerifier_validAcceptance_iff, eval_drawEqPoint] at hacc
   exact hacc.2
 
 end Soundness
+
+/-! ### The zero-check reduction -/
+
+section Reduction
+
+variable [Nontrivial R]
+
+/-- **The zero-check reduction.** On a claim about `G` with `n` variables left, `drawEqPoint`
+draws the point `τ` and reduces the claim that `G` vanishes on the cube to the Sum-check claim
+`∑ y, eq(τ, y) G(y) = 0` about `G.eqWeighted`. The Sum-check loop over the grid `![0, 1]` then
+reduces that claim to the final claim `(t, (g, c, τ))` about `G.eqWeighted` with no variables left,
+over the oracles `G.eqWeighted.Oracle 0`. The reduction does not check the final claim:
+`Summand.zeroCheck` runs the final check after it. The prover's private state has type `W`, which
+defaults to `Unit`. -/
+def zeroCheckReduction (n : ℕ) (W : Type := Unit) :
+    Choreo.OracleScript (G.Stmt n) (G.Oracle n) (R × G.eqWeighted.Stmt 0)
+      (G.eqWeighted.Oracle 0) (zeroCheckReductionProtocol R degG n) W W :=
+  protocol
+    input g
+    run G.drawEqPoint n W
+    run G.eqWeighted.sumcheck ![0, 1] n W
+
+/-- `zeroCheckReduction` is `drawEqPoint` bound to the Sum-check loop over `G.eqWeighted`, by
+definition. -/
+theorem zeroCheckReduction_eq_bind (n : ℕ) (W : Type) :
+    G.zeroCheckReduction n W =
+      fun g => (G.drawEqPoint n W g).bind (G.eqWeighted.sumcheck ![0, 1] n W) :=
+  rfl
+
+/-- **Perfect completeness of `zeroCheckReduction`**, for every type `W` of prover state and every
+invariant `inv` of `G` that fixing a variable keeps: from a claim that `G` vanishes on the cube and
+a prover state that satisfies `inv`, every honest run makes the verifier accept, the final claim
+about `G.eqWeighted` is true, and the final prover state satisfies `inv`. It composes
+`drawEqPoint_perfectlyComplete` and `sumcheck_perfectlyComplete` over `G.eqWeighted`, whose
+invariant `IsFixInvariant.eqWeighted` gives. -/
+theorem zeroCheckReduction_perfectlyComplete (n : ℕ) {W : Type}
+    (inv : (k : ℕ) → G.Stmt k → (G.Oracle k).Data → W → Prop) (hinv : G.IsFixInvariant inv) :
+    Choreo.PerfectlyComplete (G.zeroCheckReduction n W) (G.zeroCheckRelation inv n)
+      (G.eqWeighted.relation ![0, 1] (fun k x o w => inv k x.1 o w) 0) :=
+  Choreo.PerfectlyComplete.bind (G.drawEqPoint_perfectlyComplete n inv)
+    (G.eqWeighted.sumcheck_perfectlyComplete ![0, 1] n _ hinv.eqWeighted)
+
+/-- **Completeness of `zeroCheckReduction` on the true claims**, with error `0` for every
+challenge oracle `oracle`: from a claim that `G` vanishes on the cube, the verifier accepts and the
+final claim about `G.eqWeighted` is true. It is `zeroCheckReduction_perfectlyComplete` with the
+invariant `⊤` (`zeroCheckRelation_top`, `relation_top`). -/
+theorem zeroCheckReduction_completeness (n : ℕ)
+    (oracle : StatefulOracle unifSpec
+      (challengeSpec oracleRoles (zeroCheckReductionProtocol R degG n))) :
+    (Choreo.oracleReduction (G.zeroCheckReduction n)).completeness oracle
+      {q | q.1 ∈ G.zeroCheckLanguage n} {q | q.1 ∈ G.eqWeighted.language ![0, 1] 0} 0 := by
+  have h := (G.zeroCheckReduction_perfectlyComplete n (W := Unit) ⊤
+    IsFixInvariant.top).completeness oracle
+  rwa [zeroCheckRelation_top, show G.eqWeighted.relation ![0, 1]
+    (fun k x o w => (⊤ : (k : ℕ) → G.Stmt k → (G.Oracle k).Data → Unit → Prop) k x.1 o w) 0 =
+      {q | q.1 ∈ G.eqWeighted.language ![0, 1] 0} from G.eqWeighted.relation_top ![0, 1] 0] at h
+
+end Reduction
+
+section ReductionSoundness
+
+variable [IsDomain R] [Fintype R] [SampleableType R]
+
+/-- **Round-by-round soundness of `zeroCheckReduction`**, with the error
+`zeroCheckReductionRbrError`: `n / |R|` at `τ` and `(degG + 1) / |R|` at the challenge of every
+round (`zeroCheckReductionRbrError_le`), when `R` is a finite integral domain and the challenges
+are uniform. From a claim that `G` does not vanish on the cube, the verifier outputs a true final
+claim about `G.eqWeighted` only after a bad challenge. It composes `drawEqPoint_rbrSoundness` and
+`sumcheck_rbrSoundness` over `G.eqWeighted` with `Choreo.rbrSoundness_bind`. -/
+theorem zeroCheckReduction_rbrSoundness (n : ℕ) :
+    (Choreo.oracleVerifier (G.zeroCheckReduction n)).rbrSoundness (G.zeroCheckLanguage n)
+      (G.eqWeighted.language ![0, 1] 0) ⟨Choreo.uniformDraw (zeroCheckReductionProtocol R degG n)⟩
+      (zeroCheckReductionRbrError R degG n) := by
+  have h := Choreo.rbrSoundness_bind (G.drawEqPoint n) (G.eqWeighted.sumcheck ![0, 1] n)
+    (G.drawEqPoint_rbrSoundness n) (G.eqWeighted.sumcheck_rbrSoundness ![0, 1] n)
+  rw [zeroCheckReduction_eq_bind, Choreo.uniformDraw_append, uniformDraw_eqPointProtocol]
+  unfold zeroCheckReductionRbrError
+  exact h
+
+/-- **Soundness of `zeroCheckReduction`**, with error `n / |R| + n * (degG + 1) / |R|`, when `R`
+is a finite integral domain and the challenges are uniform: on a claim about a summand `G` that
+does not vanish on the cube, every prover makes the verifier output a true final claim about
+`G.eqWeighted` with at most this probability. The errors of `zeroCheckReduction_rbrSoundness` sum
+to this bound along every path (`sum_challengeNodesOn_zeroCheckReductionRbrError_le`). -/
+theorem zeroCheckReduction_soundness (n : ℕ) :
+    (Choreo.oracleVerifier (G.zeroCheckReduction n)).soundness
+      (.ofStateless ⟨Choreo.uniformDraw (zeroCheckReductionProtocol R degG n)⟩)
+      (G.zeroCheckLanguage n) (G.eqWeighted.language ![0, 1] 0)
+      ((((n : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞) +
+        (n : ℝ≥0∞) * ((((degG + 1 : ℕ) : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) :=
+  Choreo.soundness_of_rbrSoundness_le (G.zeroCheckReduction_rbrSoundness n)
+    (sum_challengeNodesOn_zeroCheckReductionRbrError_le R degG n)
+
+/-- **Round-by-round knowledge soundness of `zeroCheckReduction`**, with witness `Unit` and the
+errors of `zeroCheckReduction_rbrSoundness`. The input relation holds at `(g, ())` when `G`
+vanishes on the cube for the claim `g`, and a valid output is a true final claim about
+`G.eqWeighted`. It composes the round-by-round soundness of `drawEqPoint`
+(`Choreo.rbrKnowledgeSoundness_of_rbrSoundness`) and `sumcheck_rbrKnowledgeSoundness` over
+`G.eqWeighted` with `Choreo.rbrKnowledgeSoundness_bind`. -/
+theorem zeroCheckReduction_rbrKnowledgeSoundness (n : ℕ) :
+    (Choreo.oracleVerifier (G.zeroCheckReduction n)).rbrKnowledgeSoundnessOfNodes
+      (fun g (_ : Unit) => g ∈ G.zeroCheckLanguage n)
+      (fun _ _ out (_ : Unit) => out ∈ G.eqWeighted.language ![0, 1] 0)
+      ⟨Choreo.uniformDraw (zeroCheckReductionProtocol R degG n)⟩
+      (zeroCheckReductionRbrError R degG n) := by
+  have h := Choreo.rbrKnowledgeSoundness_bind (G.drawEqPoint n) (G.eqWeighted.sumcheck ![0, 1] n)
+    (Choreo.rbrKnowledgeSoundness_of_rbrSoundness (G.drawEqPoint_rbrSoundness n))
+    (G.eqWeighted.sumcheck_rbrKnowledgeSoundness ![0, 1] n)
+  rw [zeroCheckReduction_eq_bind, Choreo.uniformDraw_append, uniformDraw_eqPointProtocol]
+  unfold zeroCheckReductionRbrError
+  exact h
+
+end ReductionSoundness
 
 end Summand
 

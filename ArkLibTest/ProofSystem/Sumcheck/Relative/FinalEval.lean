@@ -34,10 +34,10 @@ takes the values `1, 3, 4, 7` and `h = 2 + x₀ + 4x₁` the values `2, 3, 6, 7`
   each oracle, at the empty point.
 * **The zero-check reduction** (`FinalEval.eqWeighted` over `oracleSummand F 2`), with the
   polynomials of the zero-check tests: `g = x₀ (1 - x₀) + x₁ (x₁ - 1)` vanishes on the cube, and
-  `x₀ x₁` is `1` at `(1, 1)`. With `τ = (3, 5)` and the challenges `2` and `7`, the zero-check
-  round, the two rounds and the final check accept `g`: the final check computes
+  `x₀ x₁` is `1` at `(1, 1)`. With `τ = (3, 5)` and the challenges `2` and `7`, `drawEqPoint`,
+  the two rounds and the final check accept `g`: the final check computes
   `eq(τ, (2, 7)) · g(2, 7) = 13 · 6 = 10`, the final claim. They reject `x₀ x₁`. With the root
-  `τ = (0, 5)` of the zero-check round, they accept `x₀ x₁`: the final claim `9 · 14 = 7` is true,
+  `τ = (0, 5)` of `drawEqPoint`, they accept `x₀ x₁`: the final claim `9 · 14 = 7` is true,
   and the final check cannot catch the bad event of `τ`.
 
 The values are computed by hand in `ZMod 17`. The last checks instantiate completeness and
@@ -240,20 +240,20 @@ def g : Input F 2 2 :=
 def corner : Input F 2 2 :=
   ⟨CMvPolynomial.X 0 * CMvPolynomial.X 1, by decide +kernel⟩
 
-/-- The challenge handler of the zero-check round, which answers `τ`. -/
-def tauChallenge (τ : Fin 2 → F) (c : ChallengeNode oracleRoles (zeroCheckProtocol F 2)) :
-    Id (challengeSpec oracleRoles (zeroCheckProtocol F 2) c) :=
+/-- The challenge handler of `drawEqPoint`, which answers `τ`. -/
+def tauChallenge (τ : Fin 2 → F) (c : ChallengeNode oracleRoles (eqPointProtocol F 2)) :
+    Id (challengeSpec oracleRoles (eqPointProtocol F 2) c) :=
   match c with
   | ⟨.inl _, _⟩ => pure τ
   | ⟨.inr ⟨_, c⟩, _⟩ => nomatch c
 
-/-- Run the zero-check round on the claim about the oracle polynomial `p` with the point `τ`, then
+/-- Run `drawEqPoint` on the claim about the oracle polynomial `p` with the point `τ`, then
 two Sum-check rounds over `G.eqWeighted` with the challenges `2` and `7`, and then the final check
 of `EG.eqWeighted`. -/
 def runZeroCheck (p : Input F 2 2) (τ : Fin 2 → F) : Bool :=
   match (simulateQ (coins + (⟨tauChallenge τ⟩ :
-      QueryImpl (challengeSpec oracleRoles (zeroCheckProtocol F 2)) Id))
-    ((Choreo.oracleReduction (G.zeroCheckRound 2)).runOutcome () p ())).2.2 with
+      QueryImpl (challengeSpec oracleRoles (eqPointProtocol F 2)) Id))
+    ((Choreo.oracleReduction (G.drawEqPoint 2)).runOutcome () p ())).2.2 with
   | some ((t, x), o) => runChecked EG.eqWeighted t x o
   | none => false
 
