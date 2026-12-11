@@ -5,7 +5,7 @@ Authors: Quang Dao
 -/
 module
 
-public import ArkLib.Interactive.Security.RoundByRound.KnowledgeSoundness
+public import ArkLib.Interactive.Security.RoundByRound.Extraction
 public import ArkLib.Interactive.Security.RoundByRound.Soundness
 
 /-!
@@ -31,6 +31,9 @@ the soundness state, and the soundness bound applies.
 
 ## Main statements
 
+* `StateFunction.locallyBoundedOfNodes_toKnowledgeStateFunction`: if a state function `F` has the
+  bound of round-by-round soundness, then `F.toKnowledgeStateFunction` is locally bounded with the
+  same draw and errors. A composition that names its knowledge state function uses this form.
 * `rbrKnowledgeSoundnessOfNodes_of_rbrSoundness`: for any role assignment, round-by-round
   soundness gives round-by-round knowledge soundness for the relations with witness `Unit` given
   by the languages.
@@ -76,6 +79,31 @@ def toKnowledgeStateFunction (F : StateFunction roles protocol StmtIn language a
     Or.inr (Classical.byContradiction fun hfalse =>
       F.fullTranscript pathPrefix history stmt hfalse hacc)
 
+/-- **The local bound of `toKnowledgeStateFunction`.** Suppose that the state function `F` has
+the bound of round-by-round soundness: for every input outside `language`, every challenge turns a
+false state into a true one with probability at most its error. Then `F.toKnowledgeStateFunction`
+is locally bounded with the same draw and errors, for every input. For an input in `language` the
+knowledge state is always true, and no challenge is bad. -/
+theorem locallyBoundedOfNodes_toKnowledgeStateFunction
+    {draw : QueryImpl (challengeSpec roles protocol) ProbComp}
+    {ε : ChallengeNode roles protocol → ℝ≥0∞}
+    (F : StateFunction roles protocol StmtIn language accepts)
+    (hF : ∀ stmt ∉ language, ∀ (a : P.A) (next : P.B a → FreeM P Unit)
+      (pathPrefix : Cursor.Spine protocol (.liftBind a next)) (h : owner roles a = .receiver)
+      (history : PartialTranscriptAt roles pathPrefix),
+      Pr{let challenge ← sampleAt roles draw pathPrefix h}[¬F.toFun pathPrefix history stmt ∧
+        F.toFun (pathPrefix.comp (.down (roles.toFunB a challenge) (.root _)))
+          (PartialTranscriptAt.snoc roles pathPrefix history challenge) stmt] ≤
+        ε (spineChallenge roles pathPrefix h)) :
+    F.toKnowledgeStateFunction.LocallyBoundedOfNodes draw ε := by
+  intro stmt a next pathPrefix hr history
+  by_cases hL : stmt ∈ language
+  · exact le_of_eq_of_le
+      (prEvent_eq_zero_of_forall_not _ _ fun _ ⟨_, hbad, _⟩ => hbad (Or.inl hL)) zero_le
+  · refine le_trans (prEvent_mono _ _ _ ?_) (hF stmt hL a next pathPrefix hr history)
+    rintro challenge ⟨_, hbad, hgood⟩
+    exact ⟨fun hbefore => hbad (Or.inr hbefore), hgood.resolve_left hL⟩
+
 end StateFunction
 
 section generic
@@ -96,13 +124,7 @@ theorem rbrKnowledgeSoundnessOfNodes_of_rbrSoundness
     rbrKnowledgeSoundnessOfNodes roles protocol (WitIn := fun _ => Unit) (W := fun _ _ => Unit)
       (fun stmt _ => stmt ∈ language) (fun stmt tr _ => accepts stmt tr) draw ε := by
   obtain ⟨F, hF⟩ := h
-  refine ⟨F.toKnowledgeStateFunction, fun stmt a next pathPrefix hr history => ?_⟩
-  by_cases hL : stmt ∈ language
-  · exact le_of_eq_of_le
-      (prEvent_eq_zero_of_forall_not _ _ fun _ ⟨_, hbad, _⟩ => hbad (Or.inl hL)) zero_le
-  · refine le_trans (prEvent_mono _ _ _ ?_) (hF stmt hL a next pathPrefix hr history)
-    rintro challenge ⟨_, hbad, hgood⟩
-    exact ⟨fun hbefore => hbad (Or.inr hbefore), hgood.resolve_left hL⟩
+  exact ⟨F.toKnowledgeStateFunction, F.locallyBoundedOfNodes_toKnowledgeStateFunction hF⟩
 
 end generic
 
