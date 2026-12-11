@@ -141,6 +141,7 @@ lines after the loop.
 | `run pat, oracles G, witness w ← e` | `Choreo.bind (e x) (fun pat => withInputOracles fun G => k)` |
 | `run … ← e using M` | the same, with `Choreo.mapBundle (e x) (OracleMap.weaken M)` for `e x` |
 | `repeat i < n from x₀ : T, oracles B, witness W, protocol p` with a body | `Choreo.repeatUp (T := fun (i : ℕ) => T) (B := fun (i : ℕ) => B) (W := fun (i : ℕ) => W) (p := fun (i : ℕ) => p) n (fun (i : Fin n) => body) tail x₀` |
+| `repeat downward k < n from x₀ : T, oracles B, witness W, protocol p` with a body | `Choreo.repeatDown (T := fun (k : ℕ) => T) (B := fun (k : ℕ) => B) (W := fun (k : ℕ) => W) (p := fun (k : ℕ) => p) n (fun (k : Fin n) => body) tail x₀` |
 
 - `e` is any term that gives a script when it is applied to the statement, such as a script
   function `e'`, `fun x => e' (f x)`, or `(e').liftContext L`. The last one runs `e'` in the
@@ -158,6 +159,15 @@ lines after the loop.
   An `input` line right below the body names the loop's output. Without `from x₀`, the loop starts
   from `x`. Without `oracles`, `witness` or `protocol`, the family is `Function.const ℕ _`. In the
   families, `i` is a natural number, and in the body it has type `Fin n`.
+- `repeat downward` is the loop that counts down. Protocols whose claims are indexed by what is
+  left use it, such as Sum-check with the number of variables left. It runs round `k` for
+  `k = n - 1, …, 0`. Round `k` takes a statement of type `T` with `k + 1` in place of `k`, and
+  outputs one of type `T`. The loop starts from `x₀`, of type `T` with `n` in place of `k`. The
+  tail starts from `T` with `0` in place of `k`. The oracles and the prover's state follow the
+  same indices. `Choreo.repeatDown (n + 1)` is its first round, `body (Fin.last n)`, followed by
+  `Choreo.repeatDown n` (`Choreo.repeatDown_succ`, by `rfl`), and every boundary type agrees by
+  definition. The optional parts are those of `repeat`. The word `downward` comes right after
+  `repeat`, since Lean would parse `n downward` after the bound as an application.
 - After a `run` or `repeat` line, the oracles in scope are the output oracles of the script that
   the line runs. The prover's state is the state at the end of that script. The macro rejects a
   later use of the names the block gave its oracles and witness before the line. Public names stay
@@ -202,17 +212,18 @@ read.
 
 The security of a block with `run` and `repeat` lines follows from that of the scripts it runs:
 
-- `Choreo.PerfectlyComplete.bind`, `.bindPath` and `.repeatUp`
+- `Choreo.PerfectlyComplete.bind`, `.bindPath`, `.repeatUp` and `.repeatDown`
   (`ArkLib/Interactive/Choreo/Completeness.lean`) compose perfect completeness, and
   `Choreo.PerfectlyComplete.completeness` turns it into `completeness … 0` of the oracle
   reduction.
-- `Choreo.rbrSoundness_bind`, `Choreo.rbrSoundness_bindPath` and `Choreo.rbrSoundness_repeatUp`
-  (`ArkLib/Interactive/Choreo/Soundness.lean`) compose round-by-round soundness with per-round
-  errors, and `Choreo.soundness_repeatUp` gives soundness with the summed errors.
+- `Choreo.rbrSoundness_bind`, `Choreo.rbrSoundness_bindPath`, `Choreo.rbrSoundness_repeatUp` and
+  `Choreo.rbrSoundness_repeatDown` (`ArkLib/Interactive/Choreo/Soundness.lean`) compose
+  round-by-round soundness with per-round errors. `Choreo.soundness_repeatUp` and
+  `Choreo.soundness_repeatDown` give soundness with the summed errors.
 - The challenge sampler is a parameter of each statement, never of the script.
   `Choreo.uniformDraw p` (`ArkLib/Interactive/Choreo/Draw.lean`) samples every challenge of `p`
-  uniformly, and `uniformDraw_append` and `uniformDraw_repeatProtocol` state that it splits like
-  the protocol.
+  uniformly. `uniformDraw_append`, `uniformDraw_repeatProtocol` and
+  `uniformDraw_repeatDownProtocol` state that it splits like the protocol.
 
 FRI is the worked example. Each round is proved secure on its own, and the proofs of `fri` compose
 them as the block composes the rounds (D17 §5 and §7):
@@ -396,8 +407,11 @@ clause, and malformed scripts, also when another macro writes the script.
    block that sends an oracle and then loops ends with an `output` line, and a block around it
    runs it and then the loop.
 8. **Families of a loop.** The macro passes the families `T`, `B`, `W` and `p` of
-   `Choreo.repeatUp` explicitly. Lean cannot infer them from the type of the body by higher-order
-   unification. A hand-written call of `repeatUp` needs them too.
+   `Choreo.repeatUp` and `Choreo.repeatDown` explicitly. Lean cannot infer them from the type of
+   the body by higher-order unification. A hand-written call of `repeatUp` or `repeatDown` needs
+   them too. The family of a `protocol` clause must have a type that names the mode, such as
+   `Mode.oracle.Tree`. Lean elaborates it before it knows the mode of the script, and cannot infer
+   the mode from `OracleProtocol`.
 
 ## 9. Intended work (not existing)
 
@@ -419,7 +433,8 @@ clause, and malformed scripts, also when another macro writes the script.
    `OracleHandle c B := OracleMap c.bundle B` would then work for any bundle. This also gives named
    components of a product oracle (section 8, item 1).
 4. **More laws for `run` and `repeat` lines.** `Choreo.repeatUp` adds rounds at the end
-   (`repeatUp_succ`). An equation that peels the first round off the front needs associativity of
+   (`repeatUp_succ`), and `Choreo.repeatDown` adds them at the front (`repeatDown_succ`). An
+   equation that peels the first round of `repeatUp` off the front needs associativity of
    `FreeM.append` on the protocol indices, and a cast along it. Completeness with additive errors,
    beyond perfect completeness, also remains to be stated and proved for `Choreo.bind` and
    `Choreo.repeatUp`.
