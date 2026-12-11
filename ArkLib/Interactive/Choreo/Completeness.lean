@@ -47,8 +47,8 @@ the running verdict.
 
 The decomposition is a statement about supports, proved by induction on `s₁` together with
 `support_simulateQ_of_support_eq_univ`: the joint run lifts each sub-run into the challenge oracle
-of a larger protocol by a lift that answers every query, which keeps the support. The `check` case
-of every recursion here has the same form as the `verifierRun` case.
+of a larger protocol by a lift that answers every query, which keeps the support. A check is a
+`verifierRun` step (`Choreo.check`) and needs no case of its own.
 
 Completeness with an error, where the errors of the parts add, is intended, not existing. It
 needs the distribution of the joint run of `s₁.bindPath s₂` as the joint run of `s₁` followed by
@@ -146,9 +146,6 @@ theorem jointRunAux_mapBundle : {mode : Mode} → {c c' : OracleScope} → {Out 
   | _, _, _, _, _, _, _, _, .proverUpdate _ k, m, pState, d', ok => by
       simp only [mapBundle, jointRunAux]
       exact bind_congr fun _ => jointRunAux_mapBundle k m _ d' ok
-  | _, _, _, _, _, _, _, _, .check _ _ k, m, pState, d', ok => by
-      simp only [mapBundle, jointRunAux]
-      exact jointRunAux_mapBundle k m pState d' _
   | _, _, _, _, _, _, _, _, .verifierRun prog k, m, pState, d', ok => by
       simp only [mapBundle, jointRunAux, VerifierComp.eval_mapBundle]
       exact jointRunAux_mapBundle _ m pState d' _
@@ -239,9 +236,6 @@ theorem support_jointRunAux_bindPath : {m : Mode} → {c : OracleScope} → {Mid
       refine ⟨o₁, ?_, o₂, h₂, he⟩
       simp only [jointRunAux, mem_support_bind_iff, support_liftUnif]
       exact ⟨p', hp', h₁⟩
-  | _, _, _, _, _, _, _, _, _, _, _, .check name b k, s₂, pState, d, ok, obs, hobs => by
-      simp only [bindPath, jointRunAux] at hobs ⊢
-      exact support_jointRunAux_bindPath k s₂ pState d _ obs hobs
   | _, _, _, _, _, _, _, _, _, _, _, .verifierRun prog k, s₂, pState, d, ok, obs, hobs => by
       simp only [bindPath, jointRunAux] at hobs ⊢
       exact support_jointRunAux_bindPath _ s₂ pState d _ obs hobs
