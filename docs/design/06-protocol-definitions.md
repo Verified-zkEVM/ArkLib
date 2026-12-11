@@ -583,8 +583,15 @@ The interaction-layer Sum-check outside `Sumcheck/Relative/` was removed in
 [#1752](https://github.com/Verified-zkEVM/ArkLib/pull/1752). Twelve of its
 modules stayed with the legacy specification. The deletion of the legacy Spartan removed three of
 them, `Impl/OracleProver`, `Impl/Projection` and `Spec/PolynomialInterface`, which only the legacy
-Spartan used. The other nine stay until the legacy Binius and ring-switching developments that use
-them are ported or retired: `Domain`, `Impl/IndexedProjection`, `Impl/Representation`,
-`Spec/General`, `Spec/RoundPolynomial`, `Spec/SingleRound`, `Structured`,
-`Structured/RoundLemmas` and `Structured/SingleRound`. `Impl/Representation` and
-`Impl/IndexedProjection` move under the restructured Sum-check, which uses them.
+Spartan used. The other nine stay for different reasons:
+
+- The blueprint's Sum-check chapter cites `Spec/General` and `Spec/SingleRound`. No Lean module
+  imports `Spec/General` any more. `Spec/SingleRound` is also imported by `Spec/General`,
+  `Spec/RoundPolynomial` and two tests.
+- The relative Sum-check uses `Impl/IndexedProjection`, which imports `Impl/Representation`. Both
+  move under the restructured Sum-check.
+- The legacy Binary Basefold and ring-switching developments use `Structured`,
+  `Structured/RoundLemmas` and `Structured/SingleRound`. `Structured` imports `Domain`. These four
+  stay until those developments are ported or retired.
+- `Spec/RoundPolynomial` proves round-polynomial lemmas about the legacy specification. Only its
+  test imports it.

@@ -480,19 +480,21 @@ Items 1, 3 and 5 describe existing code where they name declarations in
    (`finalCheck_completeness`, `finalCheck_rbrSoundness`, `finalCheck_soundness`).
    `Summand.checkedSumcheck` (`Checked.lean`) runs it after the loop. A program `eval` exists
    only if the constant `S.poly x o` depends on `o` only through the answers of the bundle. This is D10's extensionality criterion,
-   applied to the final claim. Spartan's first Sum-check has such a program. The deleted legacy
-   function `Spartan.VirtualOracle.first` was its reference computation, and took the original
-   `τ`, the full row point and the original matrix tables. Its counterpart at arity zero queries
-   each restricted matrix table at the empty row point and every Boolean column, queries the
-   witness table, and multiplies the result by the accumulated scalar. It makes `2^{ℓ_n}` queries
-   to each matrix table. Spartan instead has the prover send `Az(r)`, `Bz(r)` and `Cz(r)`, and
+   applied to the final claim. Spartan's first Sum-check meets the criterion. A program for it is
+   therefore possible, but ArkLib defines none. The deleted legacy function
+   `Spartan.VirtualOracle.first` computed the final value from the original `τ`, the full row point
+   and the original matrix tables. A program at arity zero would query each restricted matrix table
+   at the empty row point and every Boolean column, query the witness table, and multiply the result
+   by the accumulated scalar. It would make `2^{ℓ_n}` queries to each matrix table. Spartan instead has the prover send `Az(r)`, `Bz(r)` and `Cz(r)`, and
    checks them with its second Sum-check.
 4. **Spartan's handoff and second Sum-check.** This item describes how the first Sum-check hands
    its final claim to Spartan's second Sum-check. The blocks `Spartan.rowValues` and
    `Spartan.batch`, the summand `Spartan.batchedSummand` and the final check
    `Spartan.batchedFinalEval` in `ArkLib/ProofSystem/Spartan/Choreo/` implement it, and
-   [D19](D19-spartan.md) records them. The legacy files under `ArkLib/ProofSystem/Spartan/` that
-   the item cites as background fix the mathematics. The new blocks import none of them. Write
+   [D19](D19-spartan.md) records them. The background files under `ArkLib/ProofSystem/Spartan/`
+   that the item cites fix the mathematics. The new blocks import the retained ones:
+   `Algebra/Realization`, `Batching/Relation`, and `Evaluation/Relation` through
+   `Batching/Relation`. They import nothing from the deleted legacy reductions. Write
    `ℓ_m` and `ℓ_n` for the
    numbers of row and column variables, `M_A`, `M_B` and `M_C` for the multilinear extensions of the
    matrices, `Z` for the multilinear extension of the assignment built from the public input `x` and

@@ -211,13 +211,16 @@ witness as an oracle (`Choreo.attachWitness`), then the zero-check round, the fi
 row values, the batching challenge, the second Sum-check and the final check run in order.
 `eval_spartan` lists the verifier's checks for a full transcript in the paper's order.
 `spartan_perfectlyComplete` proves perfect completeness from `r1csRelation`.
-`spartan_rbrKnowledgeSoundness` proves round-by-round knowledge soundness from `r1csRelation`,
-with an extractor that reads the witness from the oracle message. `spartan_rbrSoundness` and
+`spartan_rbrKnowledgeSoundness` proves round-by-round knowledge soundness from `r1csRelation`.
+`spartan_extractAlong` certifies the extractor: its knowledge state function returns
+`spartanExtract tr`, the witness table of the oracle message, along every full transcript `tr`.
+`spartan_rbrKnowledgeSoundness` forgets this extractor. `spartan_rbrSoundness` and
 `spartan_soundness` prove round-by-round soundness and soundness for instances with no satisfying
 witness, with error `(4 ℓ_m + 2 ℓ_n + 1) / |R|` over a finite field with uniform challenges
 (`sum_spartanError_le`). The proofs compose the theorems of the stages, and no result transfers
-from the legacy layer. The legacy Spartan reductions on the `ArkLib.OracleReduction` layer, with
-the legacy Sum-check modules that only they used, are deleted; their last version is at commit
+from the legacy layer. ArkLib deleted the legacy Spartan reductions on the
+`ArkLib.OracleReduction` layer, with the legacy Sum-check modules that only they used. Their last
+version is at commit
 [`2799d53bc6`](https://github.com/Verified-zkEVM/ArkLib/tree/2799d53bc6c119c3f3749283495fe8c396c39be3/ArkLib/ProofSystem/Spartan/).
 Ordinary knowledge soundness of the new Spartan is intended, not existing.
 

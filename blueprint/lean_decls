@@ -159,6 +159,7 @@ IP.srKnowledgeSoundnessFailureProb
 IP.srKnowledgeSoundnessWithExtractor
 IP.srKnowledgeSoundness_iff_srSoundness
 IP.srSoundness
+Interactive.Choreo.soundness_of_rbrSoundness_le
 Interactive.KnowledgeStateFunction
 Interactive.KnowledgeStateFunction.LocallyBounded
 Interactive.MeasuredKnowledgeStateFunction

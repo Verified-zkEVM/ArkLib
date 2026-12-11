@@ -13,8 +13,9 @@ oracles, the loop `Sumcheck.Relative.Summand.sumcheck` runs `k` rounds, and
 `sumcheck_completeness`, `sumcheck_rbrSoundness` and `sumcheck_soundness` give its security.
 
 These modules under `ArkLib/ProofSystem/Sumcheck/` stay, because the legacy Binius and
-ring-switching developments or the relative Sum-check import them, or because they prove facts
-about the legacy specification: `Domain`, `Impl/IndexedProjection`, `Impl/Representation`,
+ring-switching developments or the relative Sum-check import them, because the blueprint cites
+them (`Spec/General`, which no Lean module imports, and `Spec/SingleRound`), or because they prove
+facts about the legacy specification: `Domain`, `Impl/IndexedProjection`, `Impl/Representation`,
 `Spec/General`, `Spec/RoundPolynomial`, `Spec/SingleRound`, `Structured`, `Structured/RoundLemmas`
 and `Structured/SingleRound`. `Impl/OracleProver`, `Impl/Projection` and
 `Spec/PolynomialInterface` stayed at first. The deletion of the legacy Spartan, their only client,

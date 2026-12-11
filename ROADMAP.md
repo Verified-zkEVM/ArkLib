@@ -38,8 +38,10 @@ Developing the interaction layer is now the project's priority. The migration ha
    legacy protocols, provers, verifiers and oracle verifiers into the core, but no general
    embedding of the legacy `OracleReduction` layer into the core exists yet. Plonk is complete
    in the legacy layer (below), and its interaction-layer version is not yet written. Spartan is
-   ported: it lives in [`Spartan/Choreo/`](ArkLib/ProofSystem/Spartan/Choreo/), and the legacy
-   Spartan is deleted.
+   an exception to this stage. [D19](docs/design/interaction-rebuild/D19-spartan.md) implements
+   it independently in [`Spartan/Choreo/`](ArkLib/ProofSystem/Spartan/Choreo/) and proves its
+   security there, and no theorem relates it to the legacy Spartan. ArkLib then deleted the
+   legacy Spartan.
 3. **Delete the legacy layer.** Once the protocols are ported, delete the legacy layer as a whole.
    The interaction layer's core does not import the legacy layer: `OracleInterface` and the
    generic preliminaries that both layers use live in [`ArkLib/Relation/`](ArkLib/Relation/).

@@ -92,7 +92,7 @@ home_page/            site assets and assembled website root
   round-polynomial lemmas (`Spec/RoundPolynomial`),
   `Structured*` the witness-mode Sumcheck that Binary Basefold and ring switching use, `Domain`
   the evaluation domains, and `Impl/` the CompPoly round messages (`Representation`) and honest
-  round polynomials (`IndexedProjection`, `Projection`, `OracleProver`). A PR of 2026-12-10 removed the earlier
+  round polynomials (`IndexedProjection`). A PR of 2026-12-10 removed the earlier
   interaction-layer Sumcheck core (`indexedVerifier` and its modules);
   [the Sumcheck design page](../design/interaction-layer/sumcheck.md) records what it contained.
   Tests live in `ArkLibTest/ProofSystem/Sumcheck/`: `Relative.lean`, `Runtime.lean` (the claims
