@@ -25,9 +25,11 @@ its parts, and bounds their budgets.
 * **Append and bind.** The stages are `MeasuredStages.append` of the prefix stages and the suffix
   stages, the latter pulled back to the accepted claim. The seam step costs the prefix step plus
   the prefix leaf plus the suffix root. `OracleVerifier.AppendSeamAtMost` bounds the prefix leaf
-  plus the suffix root by `seamBound`. Along `tr₁ ++ tr₂` the budget is at most the prefix budget
-  along `tr₁`, plus the suffix budget along `tr₂` at the accepted claim, plus `seamBound` once per
-  move of `tr₁` (`Choreo.programAlong_budget_bindPathMeasuredStages_le`).
+  plus the suffix root by `seamBound`, and every prefix step reserves `seamBound` in its budget
+  (see `Composition/MeasuredStages.lean`). On a fixed transcript `tr₁ ++ tr₂`,
+  `Choreo.bindPathProgramAlong` runs the suffix stage programs along `tr₂` and then the prefix
+  stage programs along `tr₁`. Its budget is the prefix budget along `tr₁` plus the suffix budget
+  along `tr₂` at the accepted claim (`Choreo.bindPathProgramAlong_budget`), with no reservation.
 * **Loops.** `Choreo.repeatUpMeasuredStages` composes round stages with zero root and leaf
   budgets and tail stages with zero root budget. Every seam is then free, and the loop has the
   step bound of its parts and the leaf bound of its tail
@@ -38,18 +40,18 @@ its parts, and bounds their budgets.
 ## Main definitions
 
 * `OracleVerifier.appendSuffixMeasuredStages`, `OracleVerifier.appendMeasuredStages`,
-  `OracleVerifier.AppendSeamAtMost`
+  `OracleVerifier.AppendSeamAtMost`, `OracleVerifier.appendProgramAlong`
 * `Choreo.bindPathMeasuredStages`, `Choreo.bindMeasuredStages`
+* `Choreo.bindPathProgramAlong`, `Choreo.bindProgramAlong`: the composed programs along a fixed
+  transcript
 * `Choreo.repeatUpMeasuredStages`
 * `Choreo.badEventsMeasuredStages`
 
 ## Main statements
 
-* `OracleVerifier.budgetAtMost_appendMeasuredStages`,
-  `OracleVerifier.programAlong_budget_appendMeasuredStages_le`
-* `Choreo.budgetAtMost_bindPathMeasuredStages`,
-  `Choreo.programAlong_budget_bindPathMeasuredStages_le`
-* `Choreo.budgetAtMost_bindMeasuredStages`
+* `OracleVerifier.budgetAtMost_appendMeasuredStages`, `OracleVerifier.appendProgramAlong_budget`
+* `Choreo.budgetAtMost_bindPathMeasuredStages`, `Choreo.bindPathProgramAlong_budget`
+* `Choreo.budgetAtMost_bindMeasuredStages`, `Choreo.bindProgramAlong_budget`
 * `Choreo.budgetAtMost_repeatUpMeasuredStages`
 * `Choreo.budgetAtMost_badEventsMeasuredStages`
 
@@ -169,7 +171,7 @@ theorem AppendSeamAtMost.of_budgetAtMost {S₁ : MeasuredStages F₁ ω}
 
 /-- **The stage programs of `appendKnowledgeStateFunction`**: `MeasuredStages.append` of the
 stages `S₁` of `V₁` and the suffix stages `appendSuffixMeasuredStages` of `S₂`. The step at a
-move of the first transcript is charged `seamBound` plus the step of `S₁`. -/
+move of the first transcript has the budget `seamBound` plus the step budget of `S₁`. -/
 def appendMeasuredStages (S₁ : MeasuredStages F₁ ω) (S₂ : ∀ path, MeasuredStages (F₂ path) ω)
     (seamBound : ω) (hseam : AppendSeamAtMost acc₁ S₁ S₂ seamBound) :
     MeasuredStages (appendKnowledgeStateFunction V₁ V₂ compatible acc₁ midWitness outWitness F₁ F₂
@@ -196,24 +198,33 @@ theorem budgetAtMost_appendMeasuredStages {S₁ : MeasuredStages F₁ ω}
     (budgetAtMost_appendSuffixMeasuredStages V₁ V₂ compatible acc₁ midWitness outWitness hout h₂)
     hstep₁ hstep₂
 
-/-- **The budget along `tr₁ ++ tr₂`** is at most the budget of `S₁` along `tr₁`, plus the budget
-of `S₂ tr₁.path` along `tr₂` at the accepted claim, plus `seamBound` once per move of `tr₁`. -/
-theorem programAlong_budget_appendMeasuredStages_le (S₁ : MeasuredStages F₁ ω)
-    (S₂ : ∀ path, MeasuredStages (F₂ path) ω) (seamBound : ω)
-    (hseam : AppendSeamAtMost acc₁ S₁ S₂ seamBound) (stmt : StmtIn × inputOracles.Data)
-    (tr₁ : OracleTranscript protocol₁) (tr₂ : OracleTranscript (protocol₂ tr₁.path)) :
-    ((appendMeasuredStages V₁ V₂ compatible acc₁ midWitness outWitness glue hout S₁ S₂ seamBound
-      hseam).programAlong stmt (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂)).budget ≤
-      (S₁.programAlong stmt tr₁).budget +
-        ((S₂ tr₁.path).programAlong (acc₁.claim stmt tr₁) tr₂).budget +
-        (completeSpine oracleRoles tr₁).length • seamBound := by
-  have h := MeasuredStages.programAlong_budget_append_le (W := W)
+/-- **The composed program along a fixed transcript `tr₁ ++ tr₂`** of
+`appendKnowledgeStateFunction`: `MeasuredStages.appendProgramAlong` of `S₁` and the suffix stages
+`appendSuffixMeasuredStages`. It runs the stage programs of `S₂ tr₁.path` along `tr₂` at the
+accepted claim and then, on success, the stage programs of `S₁` along `tr₁`. -/
+def appendProgramAlong (S₁ : MeasuredStages F₁ ω) (S₂ : ∀ path, MeasuredStages (F₂ path) ω)
+    (stmt : StmtIn × inputOracles.Data) (tr₁ : OracleTranscript protocol₁)
+    (tr₂ : OracleTranscript (protocol₂ tr₁.path)) :
+    BudgetedProgram ((appendKnowledgeStateFunction V₁ V₂ compatible acc₁ midWitness outWitness F₁
+      F₂ glue hout).extractAlong stmt (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂)) ω :=
+  MeasuredStages.appendProgramAlong (W := W)
     (validOutput := fun stmt tr w => (V₁.append V₂ compatible).validAcceptance stmt tr
       {out | relOut stmt tr out w}) S₁
     (appendSuffixMeasuredStages V₁ V₂ compatible acc₁ midWitness outWitness hout S₂)
     (appendSuffixKnowledgeStateFunction_seam V₁ V₂ compatible acc₁ midWitness outWitness F₂ glue
-      hout) seamBound hseam stmt tr₁ tr₂
-  rwa [programAlong_budget_appendSuffixMeasuredStages] at h
+      hout) stmt tr₁ tr₂
+
+/-- **The budget of `appendProgramAlong`** is the budget of `S₁` along `tr₁` plus the budget of
+`S₂ tr₁.path` along `tr₂` at the accepted claim. -/
+theorem appendProgramAlong_budget (S₁ : MeasuredStages F₁ ω)
+    (S₂ : ∀ path, MeasuredStages (F₂ path) ω) (stmt : StmtIn × inputOracles.Data)
+    (tr₁ : OracleTranscript protocol₁) (tr₂ : OracleTranscript (protocol₂ tr₁.path)) :
+    (appendProgramAlong V₁ V₂ compatible acc₁ midWitness outWitness glue hout S₁ S₂ stmt tr₁
+      tr₂).budget =
+      (S₁.programAlong stmt tr₁).budget +
+        ((S₂ tr₁.path).programAlong (acc₁.claim stmt tr₁) tr₂).budget := by
+  rw [appendProgramAlong, MeasuredStages.appendProgramAlong_budget,
+    programAlong_budget_appendSuffixMeasuredStages]
 
 end appendStages
 
@@ -306,10 +317,10 @@ theorem budgetAtMost_bindPathMeasuredStages {p₁ : OracleProtocol} {p₂ : Path
     (OracleVerifier.budgetAtMost_appendMeasuredStages _ _ _ _ midWitness outWitness glue hout h₁
       h₂ hstep₁ hstep₂)
 
-/-- **The budget along `tr₁ ++ tr₂` of the stages of `bindPath`** is at most the budget of `S₁`
-along `tr₁`, plus the budget of `S₂ tr₁.path` along `tr₂` at the accepted claim, plus
-`seamBound` once per move of `tr₁`. -/
-theorem programAlong_budget_bindPathMeasuredStages_le {p₁ : OracleProtocol}
+/-- **The composed program along a fixed transcript `tr₁ ++ tr₂`** of
+`bindPathKnowledgeStateFunction`: `OracleVerifier.appendProgramAlong` for the oracle verifiers of
+the two scripts. -/
+def bindPathProgramAlong {p₁ : OracleProtocol}
     {p₂ : Path p₁ → OracleProtocol}
     (s₁ : StmtIn → Choreo .oracle (.base In) Mid P Q StmtMid p₁)
     (s₂ : (path : Path p₁) → StmtMid → Choreo .oracle (.base Mid) Out Q R StmtOut (p₂ path))
@@ -338,17 +349,50 @@ theorem programAlong_budget_bindPathMeasuredStages_le {p₁ : OracleProtocol}
       relOut stmt (Generic.Transcript.append p₁ p₂ tr₁ tr₂) out w →
       relOut₂ tr₁.path ((oracleAccepts s₁).claim stmt tr₁) tr₂ out
         (outWitness stmt tr₁ tr₂ w))
-    (S₁ : MeasuredStages F₁ ω) (S₂ : ∀ path, MeasuredStages (F₂ path) ω) (seamBound : ω)
-    (hseam : OracleVerifier.AppendSeamAtMost (oracleAccepts s₁) S₁ S₂ seamBound)
+    (S₁ : MeasuredStages F₁ ω) (S₂ : ∀ path, MeasuredStages (F₂ path) ω)
     (stmt : StmtIn × In.Data) (tr₁ : OracleTranscript p₁) (tr₂ : OracleTranscript (p₂ tr₁.path)) :
-    ((bindPathMeasuredStages s₁ s₂ midWitness outWitness glue hout S₁ S₂ seamBound
-      hseam).programAlong stmt (Generic.Transcript.append p₁ p₂ tr₁ tr₂)).budget ≤
+    BudgetedProgram ((bindPathKnowledgeStateFunction s₁ s₂ midWitness outWitness F₁ F₂ glue
+      hout).extractAlong stmt (Generic.Transcript.append p₁ p₂ tr₁ tr₂)) ω :=
+  OracleVerifier.appendProgramAlong _ _ _ _ midWitness outWitness glue hout S₁ S₂ stmt tr₁ tr₂
+
+/-- **The budget of `bindPathProgramAlong`** is the budget of `S₁` along `tr₁` plus the budget of
+`S₂ tr₁.path` along `tr₂` at the accepted claim. -/
+theorem bindPathProgramAlong_budget {p₁ : OracleProtocol}
+    {p₂ : Path p₁ → OracleProtocol}
+    (s₁ : StmtIn → Choreo .oracle (.base In) Mid P Q StmtMid p₁)
+    (s₂ : (path : Path p₁) → StmtMid → Choreo .oracle (.base Mid) Out Q R StmtOut (p₂ path))
+    {WitIn : (StmtIn × In.Data) → Type}
+    {Wmid : (StmtIn × In.Data) → OracleTranscript p₁ → Type}
+    {WitIn₂ : OracleVerifier.Output StmtMid Mid → Type}
+    {W : (StmtIn × In.Data) → OracleTranscript (FreeM.append p₁ p₂) → Type}
+    {W₂ : (path : Path p₁) → OracleVerifier.Output StmtMid Mid →
+      OracleTranscript (p₂ path) → Type}
+    {relIn : (stmt : StmtIn × In.Data) → WitIn stmt → Prop}
+    {relOut₁ : (stmt : StmtIn × In.Data) → (tr : OracleTranscript p₁) →
+      OracleVerifier.Output StmtMid Mid → Wmid stmt tr → Prop}
+    {relMid : (t : OracleVerifier.Output StmtMid Mid) → WitIn₂ t → Prop}
+    {relOut₂ : (path : Path p₁) → (t : OracleVerifier.Output StmtMid Mid) →
+      (tr₂ : OracleTranscript (p₂ path)) → OracleVerifier.Output StmtOut Out → W₂ path t tr₂ → Prop}
+    {relOut : (stmt : StmtIn × In.Data) → (tr : OracleTranscript (FreeM.append p₁ p₂)) →
+      OracleVerifier.Output StmtOut Out → W stmt tr → Prop}
+    (midWitness : ∀ stmt tr₁, WitIn₂ ((oracleAccepts s₁).claim stmt tr₁) → Wmid stmt tr₁)
+    (outWitness : ∀ stmt tr₁ tr₂, W stmt (Generic.Transcript.append p₁ p₂ tr₁ tr₂) →
+      W₂ tr₁.path ((oracleAccepts s₁).claim stmt tr₁) tr₂)
+    {F₁ : (oracleVerifier s₁).KnowledgeStateFunction relIn relOut₁}
+    {F₂ : ∀ path, (oracleVerifier (s₂ path)).KnowledgeStateFunction relMid (relOut₂ path)}
+    (glue : ∀ stmt tr₁ w, relMid ((oracleAccepts s₁).claim stmt tr₁) w →
+      relOut₁ stmt tr₁ ((oracleAccepts s₁).claim stmt tr₁) (midWitness stmt tr₁ w))
+    (hout : ∀ stmt tr₁ tr₂ out w,
+      relOut stmt (Generic.Transcript.append p₁ p₂ tr₁ tr₂) out w →
+      relOut₂ tr₁.path ((oracleAccepts s₁).claim stmt tr₁) tr₂ out
+        (outWitness stmt tr₁ tr₂ w))
+    (S₁ : MeasuredStages F₁ ω) (S₂ : ∀ path, MeasuredStages (F₂ path) ω)
+    (stmt : StmtIn × In.Data) (tr₁ : OracleTranscript p₁) (tr₂ : OracleTranscript (p₂ tr₁.path)) :
+    (bindPathProgramAlong s₁ s₂ midWitness outWitness glue hout S₁ S₂ stmt tr₁ tr₂).budget =
       (S₁.programAlong stmt tr₁).budget +
-        ((S₂ tr₁.path).programAlong ((oracleAccepts s₁).claim stmt tr₁) tr₂).budget +
-        (completeSpine oracleRoles tr₁).length • seamBound := by
-  refine le_of_eq_of_le (MeasuredStages.programAlong_budget_restrictOutput _ _ stmt _) ?_
-  exact OracleVerifier.programAlong_budget_appendMeasuredStages_le _ _ _ _ midWitness outWitness
-    glue hout S₁ S₂ seamBound hseam stmt tr₁ tr₂
+        ((S₂ tr₁.path).programAlong ((oracleAccepts s₁).claim stmt tr₁) tr₂).budget :=
+  OracleVerifier.appendProgramAlong_budget _ _ _ _ midWitness outWitness glue hout S₁ S₂ stmt tr₁
+    tr₂
 
 variable {WitIn WitMid WitOut : Type} {relIn : StmtIn × In.Data → WitIn → Prop}
   {relMid : OracleVerifier.Output StmtMid Mid → WitMid → Prop}
@@ -395,29 +439,45 @@ theorem budgetAtMost_bindMeasuredStages {p₁ p₂ : OracleProtocol}
     (fun _ _ w => w) (fun _ _ _ w => w) (fun _ _ _ h => h) (fun _ _ _ _ _ h => h) h₁ (fun _ => h₂)
     hstep₁ hstep₂
 
-/-- **The budget along `tr₁ ++ tr₂` of the stages of `bind`**, as in
-`programAlong_budget_bindPathMeasuredStages_le`. -/
-theorem programAlong_budget_bindMeasuredStages_le {p₁ p₂ : OracleProtocol}
+/-- **The composed program along a fixed transcript `tr₁ ++ tr₂`** of
+`bindKnowledgeStateFunction`: `bindPathProgramAlong` with identity witness maps and the same
+suffix stages on every path. -/
+def bindProgramAlong {p₁ p₂ : OracleProtocol}
     (s₁ : StmtIn → Choreo .oracle (.base In) Mid P Q StmtMid p₁)
     (s₂ : StmtMid → Choreo .oracle (.base Mid) Out Q R StmtOut p₂)
     {F₁ : (oracleVerifier s₁).KnowledgeStateFunction (W := fun _ _ => WitMid) relIn
       (fun _ _ => relMid)}
     {F₂ : (oracleVerifier s₂).KnowledgeStateFunction (W := fun _ _ => WitOut) relMid
       (fun _ _ => relOut)}
-    (S₁ : MeasuredStages F₁ ω) (S₂ : MeasuredStages F₂ ω) (seamBound : ω)
-    (hseam : OracleVerifier.AppendSeamAtMost (oracleAccepts s₁) S₁ (fun _ => S₂) seamBound)
+    (S₁ : MeasuredStages F₁ ω) (S₂ : MeasuredStages F₂ ω)
     (stmt : StmtIn × In.Data) (tr₁ : OracleTranscript p₁) (tr₂ : OracleTranscript p₂) :
-    ((bindMeasuredStages s₁ s₂ S₁ S₂ seamBound hseam).programAlong stmt
-      (Generic.Transcript.append p₁ (fun _ => p₂) tr₁ tr₂)).budget ≤
-      (S₁.programAlong stmt tr₁).budget +
-        (S₂.programAlong ((oracleAccepts s₁).claim stmt tr₁) tr₂).budget +
-        (completeSpine oracleRoles tr₁).length • seamBound :=
-  programAlong_budget_bindPathMeasuredStages_le (p₂ := fun _ => p₂) (Wmid := fun _ _ => WitMid)
-    (W := fun _ _ => WitOut)
+    BudgetedProgram ((bindKnowledgeStateFunction s₁ s₂ F₁ F₂).extractAlong stmt
+      (Generic.Transcript.append p₁ (fun _ => p₂) tr₁ tr₂)) ω :=
+  bindPathProgramAlong (p₂ := fun _ => p₂) (Wmid := fun _ _ => WitMid) (W := fun _ _ => WitOut)
     (WitIn₂ := fun _ => WitMid) (W₂ := fun _ _ _ => WitOut) (relOut₁ := fun _ _ => relMid)
-    (relOut₂ := fun _ _ _ => relOut) (relOut := fun _ _ => relOut) s₁
-    (fun _ => s₂) (fun _ _ w => w) (fun _ _ _ w => w) (fun _ _ _ h => h) (fun _ _ _ _ _ h => h) S₁
-    (fun _ => S₂) seamBound hseam stmt tr₁ tr₂
+    (relOut₂ := fun _ _ _ => relOut) (relOut := fun _ _ => relOut) s₁ (fun _ => s₂)
+    (fun _ _ w => w) (fun _ _ _ w => w) (fun _ _ _ h => h) (fun _ _ _ _ _ h => h) S₁ (fun _ => S₂)
+    stmt tr₁ tr₂
+
+/-- **The budget of `bindProgramAlong`** is the budget of `S₁` along `tr₁` plus the budget of
+`S₂` along `tr₂` at the accepted claim. -/
+theorem bindProgramAlong_budget {p₁ p₂ : OracleProtocol}
+    (s₁ : StmtIn → Choreo .oracle (.base In) Mid P Q StmtMid p₁)
+    (s₂ : StmtMid → Choreo .oracle (.base Mid) Out Q R StmtOut p₂)
+    {F₁ : (oracleVerifier s₁).KnowledgeStateFunction (W := fun _ _ => WitMid) relIn
+      (fun _ _ => relMid)}
+    {F₂ : (oracleVerifier s₂).KnowledgeStateFunction (W := fun _ _ => WitOut) relMid
+      (fun _ _ => relOut)}
+    (S₁ : MeasuredStages F₁ ω) (S₂ : MeasuredStages F₂ ω)
+    (stmt : StmtIn × In.Data) (tr₁ : OracleTranscript p₁) (tr₂ : OracleTranscript p₂) :
+    (bindProgramAlong s₁ s₂ S₁ S₂ stmt tr₁ tr₂).budget =
+      (S₁.programAlong stmt tr₁).budget +
+        (S₂.programAlong ((oracleAccepts s₁).claim stmt tr₁) tr₂).budget :=
+  bindPathProgramAlong_budget (p₂ := fun _ => p₂) (Wmid := fun _ _ => WitMid)
+    (W := fun _ _ => WitOut) (WitIn₂ := fun _ => WitMid) (W₂ := fun _ _ _ => WitOut)
+    (relOut₁ := fun _ _ => relMid) (relOut₂ := fun _ _ _ => relOut) (relOut := fun _ _ => relOut)
+    s₁ (fun _ => s₂) (fun _ _ w => w) (fun _ _ _ w => w) (fun _ _ _ h => h)
+    (fun _ _ _ _ _ h => h) S₁ (fun _ => S₂) stmt tr₁ tr₂
 
 /-- With zero root and leaf budgets in the first stages and a zero root budget in the second, the
 seam of `bind` is free: the composed stages have a zero root budget, the common step bound, and
