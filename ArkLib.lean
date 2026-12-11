@@ -1147,6 +1147,7 @@ public import ArkLib.ProofSystem.Fri.Choreo.Completeness
 public import ArkLib.ProofSystem.Fri.Choreo.Extraction
 public import ArkLib.ProofSystem.Fri.Choreo.ExtractionCost
 public import ArkLib.ProofSystem.Fri.Choreo.Knowledge
+public import ArkLib.ProofSystem.Fri.Choreo.MeasuredKnowledge
 public import ArkLib.ProofSystem.Fri.Choreo.Protocol
 public import ArkLib.ProofSystem.Fri.Choreo.Rounds
 public import ArkLib.ProofSystem.Fri.Choreo.Soundness

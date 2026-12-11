@@ -109,15 +109,13 @@ projected query points. The count of this module is narrower in those respects.
   `nodalInterpolationProfileBound_le_eight_mul_sq` for all five field coordinates. Its term
   `8 * D ^ 2` budgets the final interpolation through the cap `D` on the number of kept
   positions.
-* **The knowledge state function.** `extractBudgetedProgram` is meant to be the program of the
-  query round's leaf stage in a measured knowledge state function for `fri`
-  (`KnowledgeStateFunction.MeasuredStages`). The query round's leaf map receives every final
-  statement, including one whose final polynomial fails the degree check. A leaf stage is indexed
-  by the statement and the transcript prefix, which fix `q`, and it can choose
-  `e := q.val.size`. A uniform cap `e = d` needs the degree-check hypothesis `q.natDegree < d`.
-  That state function also needs a measured composition, `MeasuredStages` for
-  `KnowledgeStateFunction.append` and for the Choreo `bind` and `repeatUp` rules, which is
-  intended, not existing.
+* **The knowledge state function.** `extractBudgetedProgram ω s hs d d` is the program of the
+  query round's leaf stage in the measured knowledge state function of `fri`
+  (`MeasuredKnowledge.lean`). The query round's leaf map receives every final statement, including
+  one whose final polynomial fails the degree check, and a uniform cap `e = d` needs
+  `q.val.size ≤ d`. That leaf therefore runs the program only when `q` has at most `d`
+  coefficients and returns `0` otherwise, which does not change the knowledge relation
+  (`finalRelation_guardedExtract_iff`).
 
 ## References
 
