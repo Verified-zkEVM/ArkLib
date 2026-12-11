@@ -295,8 +295,10 @@ as stated above.
 * The macro passes the families `T`, `B`, `W` and `p` of `Choreo.repeatUp` and `Choreo.repeatDown`
   explicitly. Lean cannot infer them from the type of the body, since that needs higher-order
   unification. Lean elaborates the family of a `protocol` clause before it knows the mode of the
-  script. The family must therefore have a type that names the mode, such as `Mode.oracle.Tree`:
-  Lean cannot infer the mode from `OracleProtocol`.
+  script, and infers the mode from the type of the family. A family of `OracleProtocol`s or of
+  `Mode.oracle.Tree`s gives `.oracle`, and a family of `Protocol`s or of `Mode.plain.Tree`s gives
+  `.plain`. For `OracleProtocol` and `Protocol`, the unification hints `Mode.treeOracle` and
+  `Mode.treePlain` solve the mode.
 * The word `downward` comes right after `repeat`, not after the bound `n` as in
   `repeat k < n downward`. The bound is a term, and Lean would parse `n downward` as the
   application of `n` to a variable `downward`. A loop index named `downward` still works:

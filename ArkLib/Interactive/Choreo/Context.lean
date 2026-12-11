@@ -57,7 +57,8 @@ for scripts of oracle protocols (`OracleProtocol`). One script type covers both 
 * `VerifierComp.ofFn`: verifier computations indexed by `Fin n`, with their results as a function.
 * `VerifierComp.sumFin`: a verifier sum over `Fin d`.
 * `Choreo.Mode`: the protocol mode, with its move polynomial `Mode.Poly`, roles `Mode.roles` and
-  protocol type `Mode.Tree`.
+  protocol type `Mode.Tree`. The unification hints `Mode.treeOracle` and `Mode.treePlain` let Lean
+  infer the mode from an `OracleProtocol` or a `Protocol` where it expects a `Mode.Tree`.
 
 ## Main statements
 
@@ -601,6 +602,21 @@ def roles : (m : Mode) → PFunctor.Lens m.Poly rolePoly0
 
 /-- Protocol tree type of a mode (`Protocol` for `.plain`, `OracleProtocol` for `.oracle`). -/
 abbrev Tree (m : Mode) : Type 1 := FreeM m.Poly Unit
+
+/-- Lean infers the mode `.oracle` from an `OracleProtocol` where it expects a `Tree m`. Unifying
+`Tree ?m` with `OracleProtocol` would otherwise fail: it reduces to `Mode.Poly ?m =?= OraclePoly`,
+and Lean cannot see that only `.oracle` solves it. With this hint, a family
+`fun i => p i : ℕ → OracleProtocol` fills an argument of type `ℕ → m.Tree` before anything else
+fixes `m`, as in the `protocol` clause of a `repeat` line. -/
+unif_hint treeOracle (m : Mode) where
+  m =?= Mode.oracle
+  ⊢ Tree m =?= OracleProtocol
+
+/-- Lean infers the mode `.plain` from a `Protocol` where it expects a `Tree m`, as
+`treeOracle` does for `.oracle`. -/
+unif_hint treePlain (m : Mode) where
+  m =?= Mode.plain
+  ⊢ Tree m =?= Protocol
 
 /-- A public prover message of type `X`, followed by `rest`, as a protocol of mode `m`. -/
 @[reducible]

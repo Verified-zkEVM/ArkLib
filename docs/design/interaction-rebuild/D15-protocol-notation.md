@@ -446,9 +446,11 @@ clause, and malformed scripts, also when another macro writes the script.
 8. **Families of a loop.** The macro passes the families `T`, `B`, `W` and `p` of
    `Choreo.repeatUp` and `Choreo.repeatDown` explicitly. Lean cannot infer them from the type of
    the body by higher-order unification. A hand-written call of `repeatUp` or `repeatDown` needs
-   them too. The family of a `protocol` clause must have a type that names the mode, such as
-   `Mode.oracle.Tree`. Lean elaborates it before it knows the mode of the script, and cannot infer
-   the mode from `OracleProtocol`.
+   them too. Lean elaborates the family of a `protocol` clause before it knows the mode of the
+   script, and infers the mode from the type of the family. The family can have the type
+   `ℕ → OracleProtocol` or `ℕ → Protocol` as it is: the unification hints `Mode.treeOracle` and
+   `Mode.treePlain` (`Choreo/Context.lean`) let Lean solve `Mode.Tree ?m` against
+   `OracleProtocol` and `Protocol`. The Sum-check loop writes `protocol roundProtocol R deg`.
 
 ## 9. Intended work (not existing)
 

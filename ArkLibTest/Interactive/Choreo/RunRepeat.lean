@@ -22,6 +22,7 @@ import ArkLib.Interactive.Choreo.Soundness
    The rounds' soundness bound is the trivial one from the language of all inputs. The test checks
    how the loop theorem assembles the rounds' samplers and errors, not a protocol's security.
    Section 4c does the same for loops that count down (`repeat downward`, `Choreo.repeatDown`).
+   Section 4d checks the types that the `protocol` clause of a `repeat` line accepts.
 5. Blocks that must not elaborate.
 6. The new theorems use only the standard axioms.
 
@@ -32,7 +33,9 @@ Section 4b builds the uniform sampler of a loop from evidence for its rounds onl
 the uniform sampler of a loop of zero rounds over any family from the tail's evidence. Section 4c
 checks that `repeat downward` lines expand to `Choreo.repeatDown`, and runs a loop that counts
 down. It unfolds the loop by `rfl` and applies `Choreo.PerfectlyComplete.repeatDown`,
-`Choreo.rbrSoundness_repeatDown_uniform` and `Choreo.soundness_repeatDown` to it.
+`Choreo.rbrSoundness_repeatDown_uniform` and `Choreo.soundness_repeatDown` to it. Section 4d
+checks that the `protocol` clause of a `repeat` line accepts a family of `OracleProtocol`s or of
+`Protocol`s as it is, and still accepts a family of `Mode.oracle.Tree`s or of `Mode.plain.Tree`s.
 -/
 
 open Interactive Interactive.Choreo Interaction OracleComp PFunctor
@@ -540,20 +543,15 @@ def downTail : OracleScript (DownClaim F 0) (wordSlot F).bundle Unit OracleBundl
     verifier checks "final" : v = f Fin.elim0
     output ()
 
-/-- The protocol of a round, as a tree of oracle mode. The macro passes the family of a `protocol`
-clause to `Choreo.repeatDown` before Lean knows the mode of the script. Lean infers the mode from
-the type `Mode.oracle.Tree`, but not from `OracleProtocol`, which unfolds to a tree over
-`Mode.oracle.Poly`. -/
-abbrev roundTree (F : Type) : Mode.oracle.Tree := roundProto F
-
 /-- The counting-down loop with its body inline, and every clause of the `repeat downward` line.
-The header of the line continues on a second line. -/
+The header of the line continues on a second line. The `protocol` clause takes the
+`OracleProtocol` family `roundProto F` as it is. -/
 def downLoop (n : ℕ) : OracleScript ((Fin n → F) → F) (wordSlot F).bundle Unit OracleBundle.empty
     (repeatDownProtocol (fun _ => roundProto F) n OracleProtocol.done) :=
   protocol
     input f
     repeat downward k < n from (0, f) : DownClaim F k, oracles (wordSlot F).bundle,
-        witness Unit, protocol roundTree F
+        witness Unit, protocol roundProto F
       input (c, f), oracles h
       prover sends g : F := c
       verifier checks "claim" : g = c
@@ -570,7 +568,7 @@ example (n : ℕ) :
     downLoop (F := F) n = fun f =>
       Choreo.repeatDown (m := .oracle) (T := fun k => DownClaim F k)
         (B := fun _ => (wordSlot F).bundle)
-        (W := fun _ => Unit) (p := fun _ => roundTree F) n (fun k => downRound k) downTail
+        (W := fun _ => Unit) (p := fun _ => roundProto F) n (fun k => downRound k) downTail
         (0, f) :=
   rfl
 
@@ -697,6 +695,69 @@ example : upNamedDownward = fun x =>
   rfl
 
 end repeatDown
+
+/-! ### 4d. The type of the `protocol` clause
+
+The macro passes the family of a `protocol` clause to `Choreo.repeatUp` or `Choreo.repeatDown`
+before Lean knows the mode of the script. Lean infers the mode from the type of the family, through
+the unification hints `Mode.treeOracle` and `Mode.treePlain`. The tests below give the clause a
+family that varies with the round, so that only the clause fixes the protocols of the rounds:
+a family of `OracleProtocol`s, of `Mode.oracle.Tree`s, of `Protocol`s and of `Mode.plain.Tree`s.
+Each loop equals `Choreo.repeatUp` over its rounds. -/
+
+section protocolClause
+
+/-- A family of `OracleProtocol`s. -/
+example (p : ℕ → OracleProtocol) (q : OracleProtocol) (n : ℕ)
+    (round : (i : ℕ) → OracleScript ℕ .empty ℕ .empty (p i))
+    (tail : OracleScript ℕ .empty ℕ .empty q) :
+    (protocol
+      input x
+      repeat i < n : ℕ, protocol p i
+        run round i
+      run tail : OracleScript ℕ .empty ℕ .empty (repeatProtocol p n q)) = fun x =>
+      Choreo.repeatUp (T := fun _ => ℕ) (B := Function.const ℕ _) (W := Function.const ℕ _)
+        (p := p) n (fun i y => round i y) (fun y => tail y) x :=
+  rfl
+
+/-- A family of `Mode.oracle.Tree`s, the type of the family in `Choreo.repeatUp`. -/
+example (p : ℕ → Mode.oracle.Tree) (q : OracleProtocol) (n : ℕ)
+    (round : (i : ℕ) → OracleScript ℕ .empty ℕ .empty (p i))
+    (tail : OracleScript ℕ .empty ℕ .empty q) :
+    (protocol
+      input x
+      repeat i < n : ℕ, protocol p i
+        run round i
+      run tail : OracleScript ℕ .empty ℕ .empty (repeatProtocol p n q)) = fun x =>
+      Choreo.repeatUp (T := fun _ => ℕ) (B := Function.const ℕ _) (W := Function.const ℕ _)
+        (p := p) n (fun i y => round i y) (fun y => tail y) x :=
+  rfl
+
+/-- A family of `Protocol`s, in a plain script. -/
+example (p : ℕ → Protocol) (q : Protocol) (n : ℕ)
+    (round : (i : ℕ) → PlainScript ℕ ℕ (p i)) (tail : PlainScript ℕ ℕ q) :
+    (protocol
+      input x
+      repeat i < n : ℕ, protocol p i
+        run round i
+      run tail : PlainScript ℕ ℕ (repeatProtocol p n q)) = fun x =>
+      Choreo.repeatUp (T := fun _ => ℕ) (B := Function.const ℕ _) (W := Function.const ℕ _)
+        (p := p) n (fun i y => round i y) (fun y => tail y) x :=
+  rfl
+
+/-- A family of `Mode.plain.Tree`s, in a plain script that counts down. -/
+example (p : ℕ → Mode.plain.Tree) (q : Protocol) (n : ℕ)
+    (round : (k : ℕ) → PlainScript ℕ ℕ (p k)) (tail : PlainScript ℕ ℕ q) :
+    (protocol
+      input x
+      repeat downward k < n : ℕ, protocol p k
+        run round k
+      run tail : PlainScript ℕ ℕ (repeatDownProtocol p n q)) = fun x =>
+      Choreo.repeatDown (T := fun _ => ℕ) (B := Function.const ℕ _) (W := Function.const ℕ _)
+        (p := p) n (fun k y => round k y) (fun y => tail y) x :=
+  rfl
+
+end protocolClause
 
 /-! ### 5. Blocks that must not elaborate -/
 
