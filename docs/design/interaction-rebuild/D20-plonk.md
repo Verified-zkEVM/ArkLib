@@ -991,7 +991,8 @@ at claims in `relMid`. A client therefore proves the suffix bound for every clai
 transcript through the claim that prefix evaluation recovers, `Choreo.evalClaim (s₁ q.1) q.2 tr₁`.
 This is sound because the suffix events in `CompleteOutside` depend only on the input claim. The
 prefix transcript cannot select a family of suffix events that depends on the prover's private
-state, since the transcript does not carry that state. For example, let a prefix privately sample a bit and pass it to the suffix without a move, let the
+state, since the transcript does not carry that state. For example, let a prefix privately
+sample a bit and pass it to the suffix without a move, let the
 suffix declare its next challenge bad when it equals that bit, and let the honest prover send an
 equality flag that the verifier checks. Each suffix has error `1/2`, but a transcript-only family
 that covers both private bits flags both challenges and has error `1`. The API excludes such
