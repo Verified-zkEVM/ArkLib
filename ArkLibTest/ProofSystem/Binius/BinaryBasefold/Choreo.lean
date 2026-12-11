@@ -9,6 +9,7 @@ import ArkLib.ProofSystem.Binius.BinaryBasefold.Choreo.Completeness
 import ArkLib.ProofSystem.Binius.BinaryBasefold.Choreo.Knowledge.Blocks
 import ArkLib.ProofSystem.Binius.BinaryBasefold.Choreo.Knowledge.Commit
 import ArkLib.ProofSystem.Binius.BinaryBasefold.Choreo.Knowledge.FinalValue
+import ArkLib.ProofSystem.Binius.BinaryBasefold.Choreo.Knowledge.Query
 import ArkLib.ProofSystem.Binius.BinaryBasefold.Choreo.Knowledge.SumcheckRound
 import ArkLib.ProofSystem.Binius.BinaryBasefold.Choreo.Soundness
 import ArkLib.Interactive.Choreo.Draw
@@ -28,8 +29,8 @@ revision of [DP24] (ePrint 2024/504).
    round `0` of block `0` is the input relation of knowledge soundness,
    `sumcheckRound_rbrKnowledgeSoundness`, `commitTail_rbrKnowledgeSoundness`,
    `finalTail_rbrKnowledgeSoundness`, `commitBlock_rbrKnowledgeSoundness`,
-   `finalBlock_rbrKnowledgeSoundness` and `repeatUp_commitBlock_rbrKnowledgeSoundness` depend only
-   on the standard axioms.
+   `finalBlock_rbrKnowledgeSoundness`, `repeatUp_commitBlock_rbrKnowledgeSoundness` and
+   `closingSteps_rbrKnowledgeSoundness` depend only on the standard axioms.
 2. **The algebra.** The hypothesis `Wⱼ(βⱼ) ≠ 0` of completeness holds for `j < 7`. The map `q⁽ⁱ⁾`
    drops the coordinate `i` (Lemma 4.2). Folding `f⁽¹⁾` gives `f⁽²⁾` on every point of `S⁽²⁾`
    (Lemma 4.14). After all `ℓ` challenges the honest word is the constant `t(r')`.
@@ -154,6 +155,13 @@ info: 'Binius.BinaryBasefold.Choreo.repeatUp_commitBlock_rbrKnowledgeSoundness' 
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Binius.BinaryBasefold.Choreo.repeatUp_commitBlock_rbrKnowledgeSoundness
+
+/--
+info: 'Binius.BinaryBasefold.Choreo.closingSteps_rbrKnowledgeSoundness' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Binius.BinaryBasefold.Choreo.closingSteps_rbrKnowledgeSoundness
 
 namespace Binius.BinaryBasefold.ChoreoTest
 

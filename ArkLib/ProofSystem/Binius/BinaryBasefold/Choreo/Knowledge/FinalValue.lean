@@ -8,6 +8,7 @@ module
 public import ArkLib.Interactive.Choreo.Knowledge
 public import ArkLib.Interactive.Security.RoundByRound.KnowledgeTree
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Choreo.Knowledge.Relations
+public import ArkLib.ProofSystem.Binius.BinaryBasefold.Choreo.BridgeQuery
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Extraction
 
 /-!
@@ -22,12 +23,12 @@ with the witness `Unit`. Numbered references are to the May 2026 revision of [DP
 item 3.
 
 This is the extraction step. The prover node maps the witness `()` after the move back to a
-multilinear: the decoded witness `decodeCommitment β (w 0)`, the unique `t` whose commitment is
-close to the input word `w 0`. If some block has a folding bad event, the relation before the
-move holds for every witness. Otherwise the relation after the move says that the completed blocks
-are compliant, that word `k` folds to the constant word `c`, and that the final claim is
-`s = eq̃(r, r') · c`. The legacy decoding lemmas then give a `t` close to `w 0` with `t(r') = c`
-(`exists_closeToCommitment_of_finalConsistent`), and `honestClaim_last` gives
+multilinear: the decoded witness `decodeCommitment β (w 0)`, a `t` whose commitment is close to
+the input word `w 0`, chosen when one exists. If some block has a folding bad event, the relation
+before the move holds for every witness. Otherwise the relation after the move says that the
+completed blocks are compliant, that word `k` is compliant with the constant word `c`, and that the
+final claim is `s = eq̃(r, r') · c`. The legacy decoding lemmas then give a `t` close to `w 0`
+with `t(r') = c` (`exists_closeToCommitment_of_finalConsistent`), and `honestClaim_last` gives
 `honestClaim r t r' = eq̃(r, r') · t(r') = s`.
 
 The legacy lemmas are stated on the legacy oracle statements after the last round.
@@ -40,7 +41,8 @@ link.
 * `finalTail β`: the final value `c` as an `OracleScript`, the tail of `finalBlock`.
 * `ofMultilinearPoly`: a legacy multilinear polynomial as a witness, the inverse of
   `toMultilinearPoly`.
-* `decodeCommitment β f`: the witness whose commitment is close to `f`, or zero if there is none.
+* `decodeCommitment β f`: a witness whose commitment is close to `f`, chosen when one exists, or
+  zero if there is none.
 
 ## Main statements
 
@@ -62,8 +64,9 @@ link.
   Basefold needs an efficient extractor, which this file does not provide.
 * **Packaging the words.** `finalSumcheckOracleConsistent_iff` takes any legacy oracle statements
   `oStmt` with `oStmt j y = w j y`, so that both the words packaged inside the proof here and the
-  bridge's `legacyOracles` apply with `fun _ _ => rfl`. The legacy statements require `[NeZero ϑ]`,
-  and local instances supply `NeZero (ϑ * (k + 1))` and `Fact (ϑ ∣ ϑ * (k + 1))`.
+  bridge's `legacyOracles` apply with `fun _ _ => rfl`. The legacy statements require `[NeZero ϑ]`.
+  Instance search then finds `NeZero (ϑ * (k + 1))`, and the bridge's `instFactDvdMulSucc` supplies
+  `Fact (ϑ ∣ ϑ * (k + 1))`.
 * **`finalTail` repeats the tail of `finalBlock`.** `finalBlock_eq_repeatUp` states the tail
   inline. `finalTail` names it, and `finalBlock_eq_repeatUp_finalTail` holds by `rfl`.
 
@@ -92,18 +95,6 @@ local instance instFactPrimeRingCharFinalValue [Finite 𝔽q] : Fact (Nat.Prime 
   ⟨CharP.prime_ringChar 𝔽q⟩
 
 /-! ### Legacy indices -/
-
-/-- `ϑ · (k + 1)` is not zero, as the legacy statements require of `ℓ`. -/
-local instance instNeZeroMulSuccFinalValue [NeZero ϑ] : NeZero (ϑ * (k + 1)) :=
-  ⟨Nat.mul_ne_zero (NeZero.ne ϑ) k.succ_ne_zero⟩
-
-/-- `ϑ` divides `ϑ · (k + 1)`, as the legacy statements require of `ℓ`. -/
-local instance instFactDvdMulSuccFinalValue : Fact (ϑ ∣ ϑ * (k + 1)) := ⟨Dvd.intro _ rfl⟩
-
-/-- After the last of `ϑ · (k + 1)` rounds, the legacy protocol holds `k + 1` oracles. -/
-theorem toOutCodewordsCount_last_eq [NeZero ϑ] :
-    toOutCodewordsCount (ϑ * (k + 1)) ϑ (Fin.last (ϑ * (k + 1))) = k + 1 := by
-  rw [toOutCodewordsCount_last, Nat.mul_div_cancel_left _ (Nat.pos_of_neZero ϑ)]
 
 omit [Fact (Fintype.card 𝔽q = 2)] [Fact (β' 0 = 1)] [NeZero R] in
 /-- A point of `S⁽ⁱ⁾` cast to `S⁽ⁱ'⁾` along `i = i'` is the same element of `L`. -/
@@ -141,12 +132,16 @@ variable [NeZero ϑ]
 /-- **The final consistency of the legacy oracles of `w`.** Let `oStmt` be legacy oracle
 statements after the last round whose oracle `j` is the restriction of the word `w j`, and let the
 legacy final statement have the challenges `r'` and the final constant `c`. The legacy
-`FinalSumcheckOracleConsistent` holds iff the completed blocks are compliant (`FoldingConsistent`)
-and word `k` folds to the constant word `c` by the challenges of block `k`. These are the two
-conjuncts of the right disjunct of `finalKnowledgeRel`. -/
+`FinalSumcheckOracleConsistent` holds iff two conjuncts hold: `FoldingConsistent k ϑ r' w`, that
+the completed blocks are compliant, and `BlockCompliant k (w k) (fun _ => c)`, that word `k` is
+compliant with the constant word `c` for the challenges of block `k`. Compliance means that the
+source word is fiberwise close to the code, the destination word is within unique-decoding distance
+of the code, and folding the decoded source codeword by the challenges gives the decoded
+destination codeword. The two conjuncts are the right disjunct of
+`finalKnowledgeRel` without its claim `s' = eq̃(r, r') · c`. -/
 theorem finalSumcheckOracleConsistent_iff (w : Fin (k + 1) → L → L)
     (oStmt : ∀ j, OracleStatement 𝔽q β' (h_ℓ_add_R_rate := hrate) ϑ (Fin.last (ϑ * (k + 1))) j)
-    (hw : ∀ j y, oStmt j y = w ⟨j, j.isLt.trans_eq toOutCodewordsCount_last_eq⟩ y)
+    (hw : ∀ j y, oStmt j y = w ⟨j, j.isLt.trans_eq toOutCodewordsCount_last_mul_succ⟩ y)
     (stmt : FinalSumcheckStatementOut (L := L) (ℓ := ϑ * (k + 1))) (r' : Fin (ϑ * (k + 1)) → L)
     (hr : stmt.challenges = r') :
     FinalSumcheckOracleConsistent 𝔽q β' (h_ℓ_add_R_rate := hrate) (stmtOut := stmt)
@@ -154,7 +149,7 @@ theorem finalSumcheckOracleConsistent_iff (w : Fin (k + 1) → L → L)
       FoldingConsistent 𝔽q β' hrate k ϑ r' w ∧
         BlockCompliant 𝔽q β' hrate k (w (Fin.last k)) (fun _ => stmt.finalConstant)
           (challengeSlice r' (ϑ * k) ϑ le_rfl) := by
-  have hcount := toOutCodewordsCount_last_eq (ϑ := ϑ) (k := k)
+  have hcount := toOutCodewordsCount_last_mul_succ (ϑ := ϑ) (k := k)
   unfold FinalSumcheckOracleConsistent OracleFoldingConsistent
   simp only
   subst hr
@@ -232,9 +227,12 @@ theorem toMultilinearPoly_ofMultilinearPoly (t : MultilinearPoly L ℓ) :
 
 variable [NeZero ϑ] (β : ℕ → L)
 
-/-- **The decoded witness of a word**: the `t` whose commitment is close to `f` on `S⁽⁰⁾`
-(`CloseToCommitment`), which is unique when it exists (`closeToCommitment_unique`), and the zero
-polynomial if there is none. It is the extractor at the final value `c` (D18, section 7.4,
+/-- **The decoded witness of a word**: a `t` whose commitment is close to `f` on `S⁽⁰⁾`
+(`CloseToCommitment`), chosen when one exists, and the zero polynomial if there is none. The
+definition takes an arbitrary `β`, and for some `β` several witnesses are close: with `β`
+identically zero, `0` and `X₁` both encode to the zero word. Under the hypotheses of
+`closeToCommitment_unique` (`β` agrees with the basis `β'` and `0 < ϑ`), the close witness is
+unique. It is the extractor at the final value `c` (D18, section 7.4,
 item 3). It is analysis, not a protocol object: round-by-round knowledge soundness asserts that a
 knowledge state function exists, and the extractor is part of it. -/
 noncomputable def decodeCommitment (f : L → L) : Input L 1 (ϑ * (k + 1)) := by
@@ -250,11 +248,11 @@ theorem decodeCommitment_eq (hbasis : ∀ j : Fin d, β j = β' j) {f : L → L}
   exact closeToCommitment_unique 𝔽q β' hrate hbasis (Nat.pos_of_neZero ϑ) hex.choose_spec ht
 
 /-- **Extraction from the final consistency** ([DP24], Construction 4.12, step 2, line 5). If the
-completed blocks are compliant and word `k` folds to the constant word `c` by the challenges of
-block `k`, then the input word `w 0` is close to the commitment of some `t`, and `t(r') = c`. The
-proof packages the words as legacy oracles (`finalSumcheckOracleConsistent_iff`) and applies the
-legacy decoding lemmas `exists_extractMlp_eq_some_of_finalSumcheckOracleConsistent` and
-`eval_eq_final_constant_of_extractMlp_eq_some`. -/
+completed blocks are compliant and word `k` is compliant with the constant word `c` for the
+challenges of block `k`, then the input word `w 0` is close to the commitment of some `t`, and
+`t(r') = c`. The proof packages the words as legacy oracles (`finalSumcheckOracleConsistent_iff`)
+and applies the legacy decoding lemmas `exists_extractMlp_eq_some_of_finalSumcheckOracleConsistent`
+and `eval_eq_final_constant_of_extractMlp_eq_some`. -/
 theorem exists_closeToCommitment_of_finalConsistent (hbasis : ∀ j : Fin d, β j = β' j)
     (r' : Fin (ϑ * (k + 1)) → L) (w : Fin (k + 1) → L → L) (c : L)
     (hcons : FoldingConsistent 𝔽q β' hrate k ϑ r' w)
@@ -264,7 +262,7 @@ theorem exists_closeToCommitment_of_finalConsistent (hbasis : ∀ j : Fin d, β 
   classical
   let oStmt : ∀ j, OracleStatement 𝔽q β' (h_ℓ_add_R_rate := hrate) ϑ
       (Fin.last (ϑ * (k + 1))) j :=
-    fun j y => w ⟨j, j.isLt.trans_eq toOutCodewordsCount_last_eq⟩ y
+    fun j y => w ⟨j, j.isLt.trans_eq toOutCodewordsCount_last_mul_succ⟩ y
   let stmt : FinalSumcheckStatementOut (L := L) (ℓ := ϑ * (k + 1)) :=
     { sumcheck_target := 0, challenges := r', finalConstant := c }
   have hfin := (finalSumcheckOracleConsistent_iff 𝔽q β' hrate w oStmt (fun _ _ => rfl) stmt r'
@@ -324,10 +322,10 @@ variable [NeZero ϑ] (β : ℕ → L)
 
 /-- **The relation after the final value gives the relation before it**, with the decoded witness
 (D18, section 7.4, item 3). If some block has a folding bad event, the relation before holds for
-every witness. Otherwise the completed blocks are compliant, word `k` folds to `c`, and the final
-claim is `s = eq̃(r, r') · c`. Extraction (`exists_closeToCommitment_of_finalConsistent`) gives a
-`t` close to `w 0` with `t(r') = c`, which is the decoded witness, and `honestClaim_last` gives
-`honestClaim r t r' = eq̃(r, r') · t(r') = s`. -/
+every witness. Otherwise the completed blocks are compliant, word `k` is compliant with `c`, and
+the final claim is `s = eq̃(r, r') · c`. Extraction (`exists_closeToCommitment_of_finalConsistent`)
+gives a `t` close to `w 0` with `t(r') = c`, which is the decoded witness, and `honestClaim_last`
+gives `honestClaim r t r' = eq̃(r, r') · t(r') = s`. -/
 theorem roundKnowledgeRel_decodeCommitment_of_finalKnowledgeRel
     (hbasis : ∀ j : Fin d, β j = β' j) (r : Fin (ϑ * (k + 1)) → L) (s : L)
     (r' : Fin (ϑ * k + ϑ) → L) (c : L) (w : Fin (k + 1) → L → L)

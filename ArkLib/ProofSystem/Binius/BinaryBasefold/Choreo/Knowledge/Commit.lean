@@ -82,7 +82,9 @@ theorem hasFoldingBadEvent_succ_zero_snoc_iff {b : ℕ} (r' : Fin (ϑ * b + ϑ) 
 
 /-- **`Consistent` across a commitment.** Before block `b + 1`, on the history `w` with `g`
 appended, the completed blocks are compliant iff they were after the `ϑ` rounds of block `b`, and
-word `b` folds to `g` by the challenges of block `b`. -/
+word `b` is compliant with `g` for the challenges of block `b` (`BlockCompliant`: word `b` is
+fiberwise close to the code, `g` is within unique-decoding distance of the code, and folding the
+decoded codeword of word `b` by the challenges gives the decoded codeword of `g`). -/
 theorem foldingConsistent_succ_zero_snoc_iff {b : ℕ} (r' : Fin (ϑ * b + ϑ) → L)
     (w : Fin (b + 1) → L → L) (g : L → L) :
     FoldingConsistent 𝔽q β' hrate (b + 1) 0 r' (Fin.snoc (α := fun _ => L → L) w g) ↔
@@ -95,7 +97,7 @@ theorem foldingConsistent_succ_zero_snoc_iff {b : ℕ} (r' : Fin (ϑ * b + ϑ) �
 
 /-- **The relation across a commitment.** Before block `b + 1`, on the history `w` with the new
 word `g` appended, the relation is the relation after the `ϑ` rounds of block `b` with one more
-conjunct in `Consistent`: word `b` folds to `g` by the challenges of block `b`. -/
+conjunct in `Consistent`: word `b` is compliant with `g` for the challenges of block `b`. -/
 theorem roundKnowledgeRel_succ_zero_snoc_iff (β : ℕ → L) (r : Fin (ϑ * (k + 1)) → L) {b : ℕ}
     (s : L) (r' : Fin (ϑ * b + ϑ) → L) (w : Fin (b + 1) → L → L) (g : L → L)
     (t : Input L 1 (ϑ * (k + 1))) :

@@ -30,7 +30,9 @@ claim `s`, the challenges `r'` and the words `w = (f⁽⁰⁾, f⁽ϑ⁾, …, f
   unique-decoding radius of the commitment `encode β t`. It is the legacy
   `FirstOracleWitnessConsistent` (`closeToCommitment_iff_firstOracleWitnessConsistent`).
 * `Consistent` (`FoldingConsistent`) is the legacy `IsCompliant` of each completed block: word `c`
-  folds to word `c + 1` by the challenges of block `c`, after decoding both.
+  is compliant with word `c + 1` for the challenges of block `c`. Word `c` is fiberwise close to
+  the code, word `c + 1` is within unique-decoding distance of the code, and folding the decoded
+  codeword of word `c` by the challenges gives the decoded codeword of word `c + 1`.
 
 The legacy predicates live on CompPoly's domains `sDomain 𝔽q β' hrate i`. The relations read the
 new words `L → L` there by restriction, through the bridge
@@ -183,7 +185,7 @@ def HasFoldingBadEvent (b j : ℕ) (r' : Fin (ϑ * b + j) → L) (w : Fin (b + 1
     BlockBadEvent 𝔽q β' hrate b (w (Fin.last b)) (challengeSlice r' (ϑ * b) j le_rfl)
 
 /-- **The completed blocks are compliant** before round `j` of block `b`: for each block `c < b`,
-word `c` folds to word `c + 1` by the challenges of block `c`. It is the legacy
+word `c` is compliant with word `c + 1` for the challenges of block `c`. It is the legacy
 `OracleFoldingConsistent`. -/
 def FoldingConsistent (b j : ℕ) (r' : Fin (ϑ * b + j) → L) (w : Fin (b + 1) → L → L) : Prop :=
   ∀ c : Fin b, BlockCompliant 𝔽q β' hrate c (w c.castSucc) (w c.succ)
@@ -250,6 +252,7 @@ def CloseToCommitment (f : L → L) (t : Input L 1 (ϑ * (k + 1))) : Prop :=
 
 variable {β}
 
+omit [NeZero R] in
 /-- **`Close` is the legacy `FirstOracleWitnessConsistent`**, through the bridge
 `encode_eq_polyToOracleFunc`. -/
 theorem closeToCommitment_iff_firstOracleWitnessConsistent (hbasis : ∀ j : Fin d, β j = β' j)
@@ -309,7 +312,7 @@ def roundKnowledgeRel (r : Fin (ϑ * (k + 1)) → L) (b j : ℕ) :
 `ℓ = ϑ(k + 1)` challenges `r'`, the value `c` and the words `w = (f⁽⁰⁾, …, f⁽ϑᵏ⁾)`, with witness
 `Unit`:
 
-  `Bad ∨ (s' = eq̃(r, r') · c ∧ Consistent ∧ word k folds to the constant c)`.
+  `Bad ∨ (s' = eq̃(r, r') · c ∧ Consistent ∧ word k is compliant with the constant c)`.
 
 `Bad` and `Consistent` are those of block `k` after its `ϑ` challenges, and the last conjunct is
 the compliance of block `k` with the constant word `c`. Together the last two are the legacy

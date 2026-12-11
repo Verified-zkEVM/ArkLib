@@ -480,7 +480,7 @@ new theorems replace the legacy ones as follows. Section 7.6 records which of th
 - `finalBlock_rbrKnowledgeSoundness` replaces `lastBlockOracleVerifier_rbrKnowledgeSoundness` and
   `finalSumcheckOracleVerifier_rbrKnowledgeSoundness`, by `rbrKnowledgeSoundness_repeatUp_uniform`
   with the `c` message as the tail.
-- `closing_rbrSoundness` and `closing_rbrKnowledgeSoundness` replace
+- `closingSteps_rbrSoundness` and `closingSteps_rbrKnowledgeSoundness` replace
   `queryOracleVerifier_rbrKnowledgeSoundness` (`QueryPhase/Soundness`), by D16 bad events and
   `Choreo.rbrKnowledgeSoundness_of_rbrSoundness`.
 - `basefold_rbrKnowledgeSoundness` replaces `nonLastBlocksOracleVerifier_rbrKnowledgeSoundness`,
@@ -533,18 +533,23 @@ The trees:
    the history with the new word `g` appended, with the sampler `uniformDraw _` and the error `0`.
    The tree is one prover node and the end, and the extraction is the identity on `t`.
    `roundKnowledgeRel_succ_zero_snoc_iff` shows that the relation after the move is the relation
-   before it with one more conjunct in `Consistent`: word `b` folds to `g` by the challenges of
-   block `b` (`foldingConsistent_succ_zero_snoc_iff`). `Bad` does not change, since block `b + 1`
-   has no challenge yet (`hasFoldingBadEvent_succ_zero_snoc_iff`). A cheating `g` needs no
-   separate case. If `g` is not compliant, the relation after the move holds only through `Bad`,
-   which holds before it too. The theorem needs neither `hbasis` nor `b ≤ k`.
+   before it with one more conjunct in `Consistent`: word `b` is compliant with `g` for the
+   challenges of block `b` (`foldingConsistent_succ_zero_snoc_iff`). Compliance means that word
+   `b` is fiberwise close to the code, `g` is within unique-decoding distance of the code, and
+   folding the decoded codeword of word `b` by the challenges gives the decoded codeword of `g`.
+   `Bad` does not change, since block `b + 1` has no challenge yet
+   (`hasFoldingBadEvent_succ_zero_snoc_iff`). A cheating `g` needs no separate case. If `g` is not
+   compliant, the relation after the move holds only through `Bad`, which holds before it too.
+   The theorem needs neither `hbasis` nor `b ≤ k`.
 3. **The `c` message. Done:** `finalTail_rbrKnowledgeSoundness` in
    `Choreo/Knowledge/FinalValue.lean`. The final value (`finalTail`, the tail of `finalBlock`, with
    `finalBlock_eq_repeatUp_finalTail`) is round-by-round knowledge sound from
    `roundKnowledgeRel 𝔽q β' hrate β r k ϑ` to `finalKnowledgeRel 𝔽q β' hrate r`, with the error
    `0`. It takes `hbasis` and `[NeZero ϑ]`. The witness after the move is `Unit`, and the prover
-   node maps it to the decoded witness `decodeCommitment β (w 0)`: the unique `t` whose encoding is
-   within the unique-decoding radius of `f⁽⁰⁾` on `S⁽⁰⁾`, and zero if there is none. When `Bad`
+   node maps it to the decoded witness `decodeCommitment β (w 0)`: a `t` whose encoding is within
+   the unique-decoding radius of `f⁽⁰⁾` on `S⁽⁰⁾`, chosen when one exists, and zero if there is
+   none. The definition takes an arbitrary `β`. Under `hbasis` and `0 < ϑ` the close `t` is unique
+   (`closeToCommitment_unique`). When `Bad`
    holds, every witness satisfies the relation before the move. Otherwise the relation after the
    move gives `ConsistentThrough c` and `s = eq̃(r, r') · c`.
    `finalSumcheckOracleConsistent_iff` turns `ConsistentThrough c` into the legacy
@@ -572,12 +577,43 @@ The trees:
      bridge's `legacyOracles` satisfies the hypothesis by `fun _ _ => rfl`. `isCompliant_congr`
      transports `IsCompliant` between the legacy indices `j · ϑ` and the indices `ϑ · j` of the
      relations.
-4. **The closing steps.** The witness is `Unit`. The closing steps therefore need only
-   round-by-round soundness, with one bad event at `v`
-   (D16, `Choreo.oracleVerifier_rbrSoundness_of_badEvents`).
-   On an input outside the language, either the claim check fails and the verifier rejects, or no
-   bad event happened and some word is not consistent. `prob_logicalCheckSingleRepetition_le`
-   bounds the second case for one point, and independence over the `γ` points gives the power.
+4. **The closing steps. Done:** `closingSteps_rbrKnowledgeSoundness` in
+   `Choreo/Knowledge/Query.lean`. `closingSteps β r R γ` names the tail of `basefold` after
+   `finalBlock`: the claim check `s' = eq̃(r, r') · c`, the query challenge `v` and the query
+   phase. `basefold_eq_repeatUp_closingSteps` restates `basefold_eq_repeatUp` with the name, by
+   `rfl`. The closing steps are round-by-round knowledge sound from `finalKnowledgeRel 𝔽q β' hrate
+   r` to the output relation that holds everywhere, with the sampler `uniformDraw _` and the error
+   `closingError R γ = (1/2 + 1/(2 · 2^R))^γ` at `v`. The theorem takes `hbasis` and
+   `[NeZero ϑ]`. The witness is `Unit` on both sides. The proof therefore shows round-by-round
+   soundness (`closingSteps_rbrSoundness`) with one bad event at `v`
+   (D16, `Choreo.oracleVerifier_rbrSoundness_of_badEvents`) and lifts it with
+   `Choreo.rbrKnowledgeSoundness_of_rbrSoundness`. The bad event `ClosingBadEvent` is that the
+   claim check passes and every check of the query phase passes at every point. An accepted run
+   makes it occur (`eval_closingSteps`). Outside `finalKnowledgeRel r`, either the claim check
+   fails, and the event is empty, or no block has a folding bad event and `FoldingConsistent` or
+   the compliance of word `k` with `c` fails. In the second case the bridge's
+   `prob_all_queryChecks_le` bounds one point by `1/2 + 1/(2 · 2^R)`, and
+   `Probability.prob_uniform_pi_mem_finset_eq` gives the `γ`th power
+   (`prob_closingBadEvent_le`).
+
+   Deviations from the plan:
+   - **The output relation.** The output relation is `fun _ _ _ () => True`, and the output
+     language of `closingSteps_rbrSoundness` is `Set.univ`. FRI's `queryRound_rbrSoundness` makes
+     the same choice. FRI has no round-by-round knowledge soundness on the new layer. The lift to
+     knowledge therefore uses `Choreo.rbrKnowledgeSoundness_of_rbrSoundness` directly.
+   - **The bad event includes the claim.** The claim conjunct makes the event empty when the
+     claim check fails. The bound therefore handles that case by a probability of `0`.
+   - **The bound goes through the bridge.** The plan named
+     `prob_logicalCheckSingleRepetition_le`. The proof uses the bridge's
+     `prob_all_queryChecks_le`, which states that bound on `queryChecks`. Its two hypotheses are
+     stated on `legacyOracles w` and `legacyFinalStatement r' s c`.
+     `finalSumcheckOracleConsistent_iff` translates the consistency hypothesis.
+     `hasIncrementalBadEvent_legacyOracles_iff`, with the legacy
+     `blockBadEventExists_iff_incrementalBadEventExists_last`, translates the bad events.
+     A private adapter of the legacy `incrementalFoldingBadEvent_congr` transports the legacy
+     incremental bad event between the legacy indices `j · ϑ` and the indices `ϑ · j` of the
+     relations.
+   - **A named tail.** `closingSteps` could move to `Protocol.lean` with `finalTail`.
 
 ### 7.5 Choreo knowledge lemmas
 
@@ -654,8 +690,16 @@ The sizes are estimates of new Lean lines.
    and `Choreo/Knowledge/FinalValue.lean`: `commitTail_rbrKnowledgeSoundness` and
    `finalTail_rbrKnowledgeSoundness` (7.4, items 2 and 3). `finalSumcheckOracleConsistent_iff`
    connects the final relation to the legacy `FinalSumcheckOracleConsistent`, which the query
-   phase also needs.
-6. **The closing steps** (about 250 lines). Bad event, bound, lift to knowledge.
+   phase also needs. It consumes the two consistency conjuncts of `finalKnowledgeRel`:
+   `FoldingConsistent k ϑ r' w`, that the completed blocks are compliant, and
+   `BlockCompliant k (w k) (fun _ => c)`, that word `k` is compliant with the constant word `c`
+   for the challenges of block `k`.
+6. **The closing steps** (done, about 340 lines), `Choreo/Knowledge/Query.lean`:
+   `closingSteps`, `basefold_eq_repeatUp_closingSteps` and `closingSteps_rbrKnowledgeSoundness`
+   (7.4, item 4). The bound reuses the bridge's `prob_all_queryChecks_le`. Its two hypotheses hold
+   when `finalKnowledgeRel` fails and the claim check `s' = eq̃(r, r') · c` passes, through
+   `finalSumcheckOracleConsistent_iff` and `hasIncrementalBadEvent_legacyOracles_iff`. They do not
+   follow from `finalKnowledgeRel` itself, which admits histories with a folding bad event.
 7. **Composition** (old estimate: about 150 lines). `commitBlock`, `finalBlock` and `basefold`. The
    blocks are done (about 260 lines), in `Choreo/Knowledge/Blocks.lean`.
    `commitBlock_rbrKnowledgeSoundness` takes block `b ≤ k` from
@@ -669,10 +713,9 @@ The sizes are estimates of new Lean lines.
    `sum_challengeNodesOn_…_le` lemmas bound their sum along a path by `ϑ` times the round error.
    `repeatUp_commitBlock_rbrKnowledgeSoundness` composes the `k` commitment blocks of
    `basefold_eq_repeatUp`, for a fixed `r`, in front of any tail that is knowledge sound from
-   `roundKnowledgeRel 𝔽q β' hrate β r k 0`. What remains is `basefold_rbrKnowledgeSoundness`, after
-   step 6. Its tail is `finalBlock` followed by the closing steps (`rbrKnowledgeSoundness_bind`).
-   The closing steps must be knowledge sound from `finalKnowledgeRel 𝔽q β' hrate r` to
-   `fun _ _ => True`, with witness `Unit` and the uniform sampler of `queryProtocol`. `basefold`
+   `roundKnowledgeRel 𝔽q β' hrate β r k 0`. What remains is `basefold_rbrKnowledgeSoundness`. Its
+   tail is `finalBlock` followed by `closingSteps` (`rbrKnowledgeSoundness_bind`), which step 6
+   proves knowledge sound from `finalKnowledgeRel 𝔽q β' hrate r` to `fun _ _ => True`. `basefold`
    also reads `r` from its input, and its blocks depend on it. `Choreo.rbrKnowledgeSoundness_param`
    and `Choreo.rbrKnowledgeSoundness_comap` (`ArkLib/Interactive/Choreo/Knowledge.lean`) pass
    round-by-round knowledge soundness from each fixed `r` to the script `fun (s, r) => … (s, ![])`
