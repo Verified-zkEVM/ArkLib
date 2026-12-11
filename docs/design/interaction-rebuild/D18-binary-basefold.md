@@ -39,8 +39,12 @@ and soundness theorems do not depend on it.
 The first commit of the branch removes the legacy imports from that mathematics. After it, `Basic`,
 `Code`, `Compliance`, `Prelude`, `Relations`, `Soundness.FoldDistance`, `Soundness.Incremental`,
 `Soundness.Lift` and `Steps.FinalSumcheck.Extraction` depend on neither `ArkLib.OracleReduction`
-nor `ArkLib.Interactive.Legacy`. `Steps.FinalSumcheck.Extraction` still lies under the `Steps/`
-prefix, which `Choreo/` may not import. Step 1 of 7.6 moves its lemmas before they are used.
+nor `ArkLib.Interactive.Legacy`. Step 1 of 7.6 then moved the rest of the mathematics that section
+7 needs out of the legacy modules. `Steps.FinalSumcheck.Extraction` is now `Extraction`, outside
+the `Steps/` prefix that `Choreo/` may not import. `Extraction`, `Soundness.FoldBadEvent`,
+`Soundness.QueryPhasePrelims`, `Soundness.BadBlocks`, `Soundness.QueryRejection` and
+`Soundness.QueryPhaseSoundness` import neither the legacy layer nor a legacy protocol
+specification.
 
 ## 2. Parameters
 
@@ -193,7 +197,7 @@ Lemmas 4.2 and 4.14 numerically and evaluate the query phase on a corrupted seco
 ## 6. Mathematics planned for reuse
 
 The legacy modules fall into three groups. None of them is imported by `Choreo/` today. The
-first group is what section 7 plans to reuse.
+first two groups are what section 7 plans to reuse.
 
 **Free of the legacy layer, planned for reuse.**
 
@@ -207,22 +211,24 @@ first group is what section 7 plans to reuse.
   `Incremental`.
 - `Soundness/Incremental`: `prob_incrementalFoldingBadEvent_fresh_le`, the folding term of the
   error of a round.
-- `Steps/FinalSumcheck/Extraction`: `exists_extractMlp_eq_some_of_finalSumcheckOracleConsistent`
-  and `eval_eq_final_constant_of_extractMlp_eq_some`, for the extraction at `c`. The module is free
-  of the legacy layer but sits under the `Steps/` prefix that `Choreo/` may not import. Step 1 of
-  7.6 moves these lemmas to a mathematics module outside `Steps/` first. The decoder `extractMlp`
-  itself (`Basic`) calls the noncomputable `BerlekampWelch.decoder`, and the new extractor does
-  not use it (7.4, item 3).
+- `Extraction`: `exists_extractMlp_eq_some_of_finalSumcheckOracleConsistent` and
+  `eval_eq_final_constant_of_extractMlp_eq_some`, for the extraction at `c`. Step 1 of 7.6 moved
+  the module from `Steps/FinalSumcheck/Extraction`, under the `Steps/` prefix that `Choreo/` may
+  not import. The decoder `extractMlp` itself (`Basic`) calls the noncomputable
+  `BerlekampWelch.decoder`, and the new extractor does not use it (7.4, item 3).
 
-**Mathematics that imports the legacy layer, to be split.**
+**Split from the legacy layer by step 1 of 7.6, planned for reuse.**
 
-- `Soundness/QueryPhasePrelims` imports `Spec`. It states the query check twice: as a logical
-  predicate and as a legacy oracle computation. Step 1 of 7.6 separates the two.
-- `Soundness/BadBlocks`, `Soundness/QueryRejection` and `Soundness/QueryPhaseSoundness` import the
-  legacy layer only through `QueryPhasePrelims`. They give `prob_logicalCheckSingleRepetition_le`,
-  the query bound.
-- `Steps/Fold` imports the legacy layer. Its fresh bad event of a fold step and the uniqueness of
-  the decoded witness are mathematics, and step 1 of 7.6 moves them out.
+- `Soundness/QueryPhasePrelims` states the query check as a logical predicate. It used to import
+  `Spec` for the legacy oracle computation of the same check, which step 1 moved to
+  `QueryPhase/Protocol`.
+- `Soundness/BadBlocks`, `Soundness/QueryRejection` and `Soundness/QueryPhaseSoundness` imported
+  the legacy layer only through `QueryPhasePrelims`, and now import neither it nor `Spec`. They
+  give `prob_logicalCheckSingleRepetition_le`, the query bound.
+- `Soundness/FoldBadEvent`: `FoldStepFreshBadEvent`, the fresh folding bad event of a fold step,
+  and `hasIncrementalBadEvent_of_not_foldStepFreshBadEvent`. Step 1 moved them from `Steps/Fold`,
+  which imports the legacy layer. It moved the uniqueness of the decoded witness,
+  `firstOracleWitnessConsistency_unique`, from `Steps/Fold` to `Extraction`.
 
 **Rewritten.** `Steps/Commit`, `Steps/Relay`, `Steps/FinalSumcheck`, `CoreInteractionPhase/*`,
 `QueryPhase/*` and `General`: the legacy steps, their knowledge state functions and their
@@ -435,8 +441,8 @@ The trees:
    search over `#L ^ (2 ^ ℓ)` candidates: computable, and far from efficient. By uniqueness it
    returns the same `t` as `extractMlp` whenever `extractMlp` succeeds. Then
    `eval_eq_final_constant_of_extractMlp_eq_some` gives `honestClaim r t r' = eq̃(r, r') · c` from
-   the final claim. This is `hmove`. Both lemmas are used after step 1 of 7.6 moves them out of
-   `Steps/`. Round-by-round knowledge soundness of the IOP puts no bound on the extractor's
+   the final claim. This is `hmove`. Step 1 of 7.6 moved both lemmas out of `Steps/`, to
+   `Extraction`. Round-by-round knowledge soundness of the IOP puts no bound on the extractor's
    running time. A polynomial commitment scheme built on Basefold does need an efficient
    extractor at commitment time, and its security needs a separate bridge from this search to an
    efficient decoder. This plan does not provide it.
@@ -490,14 +496,20 @@ These are intended, not existing:
 
 The sizes are estimates of new Lean lines.
 
-1. **Split the legacy-dependent mathematics** (about 600 lines moved, few new). Move the logical
-   query check of `QueryPhasePrelims` into a module without `Spec`. `BadBlocks`, `QueryRejection`
-   and `QueryPhaseSoundness` then drop the legacy layer. Move `FoldStepFreshBadEvent`,
-   `hasIncrementalBadEvent_of_not_foldStepFreshBadEvent` and
-   `firstOracleWitnessConsistency_unique` out of `Steps/Fold`. Move
+1. **Split the legacy-dependent mathematics** (done, no new lemmas). `QueryPhasePrelims` keeps
+   the logical query check and no longer imports `Spec`. The oracle computations of the check
+   (`queryCodeword`, `queryFiberPoints`, `checkSingleFoldingStep`, `checkSingleRepetition`) and
+   the error `queryRbrKnowledgeError`, which are stated over `pSpecQuery`, moved to
+   `QueryPhase/Protocol`. `BadBlocks`, `QueryRejection` and `QueryPhaseSoundness` therefore
+   import neither the legacy layer nor `Spec`. `FoldStepFreshBadEvent`, the helpers it uses and
+   `hasIncrementalBadEvent_of_not_foldStepFreshBadEvent` moved from `Steps/Fold` to the new
+   module `Soundness/FoldBadEvent`. `Steps/FinalSumcheck/Extraction`, with
    `exists_extractMlp_eq_some_of_finalSumcheckOracleConsistent` and
-   `eval_eq_final_constant_of_extractMlp_eq_some` out of `Steps/FinalSumcheck/Extraction`. The
-   new homes are mathematics modules outside the prefixes that `Choreo/` may not import.
+   `eval_eq_final_constant_of_extractMlp_eq_some`, became the module `Extraction` at the top of
+   `BinaryBasefold/`, and `firstOracleWitnessConsistency_unique` moved there from `Steps/Fold`.
+   No declaration changed its name or statement. The legacy modules import the new homes, and the
+   import closures of the new homes contain no module under the prefixes that `Choreo/` may not
+   import.
 2. **The bridge**, `Choreo/Bridge.lean` (500 to 800 lines). Section 7.3.
 3. **The relations**, `Choreo/Knowledge/Relations.lean` (about 250 lines). Section 7.2, with the
    lemma that the relation before round `0` is `knowledgeRel`.
