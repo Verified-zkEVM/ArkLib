@@ -324,8 +324,9 @@ The trees:
    one. Extractors are protocol objects and must stay computable. The legacy decoder `extractMlp`
    calls the noncomputable `BerlekampWelch.decoder`, and the new extractor does not use it. It
    searches the tables `Fin (2 ^ ℓ) → L` of values on the cube, under `[Fintype L]`, and counts
-   disagreements over the `2 ^ (ℓ + R)` coordinate vectors. The search takes exponential time and is computable. By uniqueness it returns the
-   same `t` as `extractMlp` whenever `extractMlp` succeeds. Then
+   disagreements over the `2 ^ (ℓ + R)` coordinate vectors. The search takes exponential time
+   and is computable. By uniqueness it returns the same `t` as `extractMlp` whenever `extractMlp`
+   succeeds. Then
    `exists_extractMlp_eq_some_of_finalSumcheckOracleConsistent` gives a decoded `t`, and
    `eval_eq_final_constant_of_extractMlp_eq_some` gives `honestClaim r t r' = eq̃(r, r') · c` from
    the final claim. This is `hmove`.
