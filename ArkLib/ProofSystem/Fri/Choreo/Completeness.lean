@@ -5,6 +5,7 @@ Authors: Quang Dao
 -/
 module
 
+public import ArkLib.Interactive.Choreo.Completeness
 public import ArkLib.Interactive.Security.Composition.ChainCompleteness
 public import ArkLib.ProofSystem.Fri.Choreo.Chain
 
@@ -137,14 +138,10 @@ theorem foldRel_succ (i : Fin k) {α : Fin i → F} {w : Fin (i + 1) → F → F
       rfl
     | cast j => simp only [Fin.succ_castSucc, Fin.snoc_castSucc]; exact hw j
 
-/-- **Perfect completeness of fold round `i`**, for every stateless challenge implementation: the
-round accepts, and it takes the relation at boundary `i` to the relation at boundary `i + 1`
-(`foldRel_succ`). -/
-theorem foldRound_completeness (i : Fin k)
-    (challenges : QueryImpl (challengeSpec oracleRoles (foldProtocol F)) ProbComp) :
-    (Choreo.oracleReduction (foldRound s i)).completeness (.ofStateless challenges)
-      (foldRel ω s d i.castSucc) (foldRel ω s d i.succ) 0 := by
-  refine Choreo.oracleReduction_completeness_of_jointRun _ _ _ ?_ _
+/-- **Perfect completeness of fold round `i`**: every honest run of the round accepts, and it takes
+the relation at boundary `i` to the relation at boundary `i + 1` (`foldRel_succ`). -/
+theorem foldRound_perfectlyComplete (i : Fin k) :
+    PerfectlyComplete (foldRound s i) (foldRel ω s d i.castSucc) (foldRel ω s d i.succ) := by
   rintro ⟨α, w⟩ p hrel obs hobs
   simp only [Choreo.jointRun, foldRound, withInputOracles, Choreo.jointRunAux_challenge,
     Choreo.jointRunAux_sendOracle, Choreo.jointRunAux_proverUpdate, Choreo.jointRunAux_finish,
@@ -152,6 +149,14 @@ theorem foldRound_completeness (i : Fin k)
     Set.mem_iUnion, Set.mem_singleton_iff, exists_prop] at hobs
   obtain ⟨β, -, rfl⟩ := hobs
   exact ⟨rfl, foldRel_succ ω s d i hrel β⟩
+
+/-- **Completeness of fold round `i`**, with error `0` for every stateless challenge
+implementation (`foldRound_perfectlyComplete`). -/
+theorem foldRound_completeness (i : Fin k)
+    (challenges : QueryImpl (challengeSpec oracleRoles (foldProtocol F)) ProbComp) :
+    (Choreo.oracleReduction (foldRound s i)).completeness (.ofStateless challenges)
+      (foldRel ω s d i.castSucc) (foldRel ω s d i.succ) 0 :=
+  (foldRound_perfectlyComplete ω s d i).completeness _
 
 /-- **The relation after the final fold**, between the statement `(α, q)`, the words `w` and the
 prover's polynomial. There are polynomials `Q 0, …, Q (k + 1)` such that each is the fold of the one
@@ -164,14 +169,11 @@ def finalRel : Set ((FinalStatement F k × (Fin (k + 1) → F → F)) × CPolyno
     (∀ j : Fin k, x.1.2 j.succ = fun y => (Q j.succ.castSucc).eval y) ∧
     x.1.1.2 = Q (Fin.last (k + 1)) ∧ x.2 = x.1.1.2 ∧ x.1.1.2.natDegree < d}
 
-/-- **Perfect completeness of the final fold**, for every stateless challenge implementation: the
-honest final polynomial `fold s k p β` has degree less than `foldingDegree s d (k + 1) = d`
-(`natDegree_fold_lt`). The degree check therefore passes, and the relation `finalRel` holds. -/
-theorem finalFold_completeness
-    (challenges : QueryImpl (challengeSpec oracleRoles (finalProtocol F)) ProbComp) :
-    (Choreo.oracleReduction (finalFold s d)).completeness (.ofStateless challenges)
-      (foldRel ω s d (Fin.last k)) (finalRel ω s d) 0 := by
-  refine Choreo.oracleReduction_completeness_of_jointRun _ _ _ ?_ _
+/-- **Perfect completeness of the final fold**: the honest final polynomial `fold s k p β` has
+degree less than `foldingDegree s d (k + 1) = d` (`natDegree_fold_lt`). The degree check therefore
+passes, and the relation `finalRel` holds. -/
+theorem finalFold_perfectlyComplete :
+    PerfectlyComplete (finalFold s d) (foldRel ω s d (Fin.last k)) (finalRel ω s d) := by
   rintro ⟨α, w⟩ p hrel obs hobs
   simp only [Choreo.jointRun, finalFold, withInputOracles, Choreo.jointRunAux_challenge,
     Choreo.jointRunAux_send, Choreo.jointRunAux_proverUpdate, Choreo.jointRunAux_finish,
@@ -196,6 +198,14 @@ theorem finalFold_completeness
   · change _ = Fin.snoc (α := fun _ => CPolynomial F) (n := k + 1) Q _ (Fin.last (k + 1))
     rw [Fin.snoc_last]
     rfl
+
+/-- **Completeness of the final fold**, with error `0` for every stateless challenge implementation
+(`finalFold_perfectlyComplete`). -/
+theorem finalFold_completeness
+    (challenges : QueryImpl (challengeSpec oracleRoles (finalProtocol F)) ProbComp) :
+    (Choreo.oracleReduction (finalFold s d)).completeness (.ofStateless challenges)
+      (foldRel ω s d (Fin.last k)) (finalRel ω s d) 0 :=
+  (finalFold_perfectlyComplete ω s d).completeness _
 
 /-- **Honest words pass every fold check.** If the words are the evaluations of polynomials
 `Q 0, …, Q (k + 1)` that fold into each other with the challenges `α`, and the folds fit in the
@@ -237,11 +247,8 @@ theorem foldConsistent_eq_true {α : Fin (k + 1) → F}
 
 /-- **Perfect completeness of the query round**: if the folds fit in the domain, the honest
 words pass every fold check, and the relation `finalRel` holds after the round as before. -/
-theorem queryRound_completeness (l : ℕ)
-    (challenges : QueryImpl (challengeSpec oracleRoles (queryProtocol n l)) ProbComp) :
-    (Choreo.oracleReduction (queryRound ω s hs l)).completeness (.ofStateless challenges)
-      (finalRel ω s d) (finalRel ω s d) 0 := by
-  refine Choreo.oracleReduction_completeness_of_jointRun _ _ _ ?_ _
+theorem queryRound_perfectlyComplete (l : ℕ) :
+    PerfectlyComplete (queryRound ω s hs l) (finalRel ω s d) (finalRel ω s d) := by
   rintro ⟨⟨α, q⟩, w⟩ p hrel obs hobs
   simp only [Choreo.jointRun, queryRound, withInputOracles, Choreo.jointRunAux_challenge,
     Choreo.jointRunAux_finish, pure_bind, simulateQ_pure, support_bind, support_pure,
@@ -257,6 +264,57 @@ theorem queryRound_completeness (l : ℕ)
   simp only [Bool.true_and, List.append_nil, List.all_eq_true, List.mem_flatMap, List.mem_map]
   rintro _ ⟨m, -, i, -, rfl⟩
   exact foldConsistent_eq_true ω s hs hQ hw0 hw (zs m) i
+
+/-- **Completeness of the query round**, with error `0` for every stateless challenge
+implementation (`queryRound_perfectlyComplete`). -/
+theorem queryRound_completeness (l : ℕ)
+    (challenges : QueryImpl (challengeSpec oracleRoles (queryProtocol n l)) ProbComp) :
+    (Choreo.oracleReduction (queryRound ω s hs l)).completeness (.ofStateless challenges)
+      (finalRel ω s d) (finalRel ω s d) 0 :=
+  (queryRound_perfectlyComplete ω s hs d l).completeness _
+
+/-! ### The whole protocol -/
+
+/-- **The relation at boundary `i`, indexed by `ℕ`**: `foldRel ω s d i` for `i ≤ k`, and the empty
+relation after it. The composition theorem `Choreo.PerfectlyComplete.repeatUp` indexes the
+boundary relations of a loop by `ℕ`, and this wrapper gives it FRI's relations. Only the
+boundaries `0, …, k` occur in FRI (`foldRelNat_of_lt`). -/
+def foldRelNat (i : ℕ) : Set (((Fin i → F) × (Fin (i + 1) → F → F)) × CPolynomial F) :=
+  if h : i < k + 1 then foldRel ω s d ⟨i, h⟩ else ∅
+
+/-- At a boundary `i ≤ k`, the `ℕ`-indexed relation is `foldRel ω s d i`. -/
+theorem foldRelNat_of_lt (i : ℕ) (h : i < k + 1) : foldRelNat ω s d i = foldRel ω s d ⟨i, h⟩ :=
+  dite_eq_left h
+
+/-- **Perfect completeness of FRI**: from a codeword (`foldRel ω s d 0`, see `mem_foldRel_zero`),
+every honest run of `fri` accepts, and the final relation `finalRel` holds. The fold rounds
+(`foldRound_perfectlyComplete`) compose by `Choreo.PerfectlyComplete.repeatUp` through the
+relations `foldRel ω s d i`, in front of the final fold (`finalFold_perfectlyComplete`) and the
+query round (`queryRound_perfectlyComplete`), which compose by `Choreo.PerfectlyComplete.bind`. -/
+theorem fri_perfectlyComplete (l : ℕ) :
+    PerfectlyComplete (fri ω s hs d l) (foldRel ω s d 0) (finalRel ω s d) := by
+  have h := PerfectlyComplete.repeatUp (m := .oracle) (T := fun i => Fin i → F)
+    (B := fun i => (historySlot F i).bundle) (W := fun _ => CPolynomial F)
+    (p := fun _ => foldProtocol F) k (body := fun i x => foldRound s i x)
+    (tail := fun x => (finalFold s d x).bind fun y => queryRound ω s hs l y)
+    (foldRelNat ω s d)
+    (fun i => by
+      rw [foldRelNat_of_lt ω s d i (by omega), foldRelNat_of_lt ω s d (i + 1) (by omega)]
+      exact foldRound_perfectlyComplete ω s d i)
+    (by
+      rw [foldRelNat_of_lt ω s d k (by omega)]
+      exact (finalFold_perfectlyComplete ω s d).bind (queryRound_perfectlyComplete ω s hs d l))
+  rw [foldRelNat_of_lt ω s d 0 (by omega)] at h
+  exact h
+
+/-- **Completeness of FRI**: the oracle reduction of `fri` is complete with error `0` from a
+codeword (`foldRel ω s d 0`) to the final relation `finalRel`, for every challenge oracle
+(`fri_perfectlyComplete`). -/
+theorem fri_completeness (l : ℕ)
+    (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles (friProtocol F n k l))) :
+    (Choreo.oracleReduction (fri ω s hs d l)).completeness oracle (foldRel ω s d 0)
+      (finalRel ω s d) 0 :=
+  (fri_perfectlyComplete ω s hs d l).completeness oracle
 
 /-! ### The chain -/
 
