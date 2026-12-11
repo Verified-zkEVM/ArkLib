@@ -347,7 +347,9 @@ open scoped Interactive.Choreo.ProtocolNotation
 variable {F : Type} [Field F] [DecidableEq F] (β : ℕ → F) (ϑ k R γ : ℕ)
 
 /-- Binary Basefold without the notation: `Choreo.repeatUp` of the blocks, each `Choreo.repeatUp`
-of its rounds, in front of the last block and the closing steps. -/
+of its rounds in front of `commitTail`, and then the last block and the closing steps. The test
+composes the named expansion lemmas `basefold_eq_repeatUp` and `commitBlock_eq_repeatUp` and checks
+that together they give this two-level loop, the shape along which the security proofs compose. -/
 example (r : Fin (ϑ * (k + 1)) → F) (s : F) :
     basefold β (ϑ := ϑ) (k := k) R γ (s, r) =
       Choreo.repeatUp (m := .oracle) (T := fun b => F × (Fin (ϑ * b) → F))
@@ -356,10 +358,7 @@ example (r : Fin (ϑ * (k + 1)) → F) (s : F) :
         (fun b y => Choreo.repeatUp (m := .oracle) (T := fun j => F × (Fin (ϑ * b + j) → F))
           (B := fun _ => (historySlot F b).bundle) (W := fun _ => Input F 1 (ϑ * (k + 1)))
           (p := fun _ => roundProtocol F) ϑ (fun j y => sumcheckRound r (ϑ * b + j) y)
-          (protocol
-            input (s, r'), oracles w, witness t
-            prover sends oracle g : F → F := honestWord β t r'
-            output ((s, r') : F × (Fin (ϑ * (b + 1)) → F)), oracles Fri.Choreo.appendWord w g) y)
+          (commitTail β (k := k) b) y)
         (fun y => (finalBlock β r y).bind
           (protocol
             input (s', r', c), oracles w
@@ -367,7 +366,8 @@ example (r : Fin (ϑ * (k + 1)) → F) (s : F) :
             verifier sends challenge v : Fin γ → Fin (ϑ * (k + 1) + R) → Fin 2
             verifier runs _ := queryPhase β w r' c v
             output ()))
-        (s, ![]) := rfl
+        (s, ![]) := by
+  simp only [basefold_eq_repeatUp, commitBlock_eq_repeatUp]
 
 end Expansion
 
