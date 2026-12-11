@@ -466,8 +466,12 @@ available, and Spartan, the zero-check and Basefold keep `Ch = R`.
 **Refinement.** PR 2 adds the declarations below and changes no existing statement.
 
 The bound lives in a new file `ArkLib/Data/Probability/SubsetAgreement.lean`, beside
-`Instances.lean`, whose two lemmas it reuses in its proofs and does not change. The sampler is
-`$ᵗ Ch`, and the probabilities count agreements at `ι c`.
+`Instances.lean`. Its proofs adapt the arguments of `prob_degreeLE_eval_eq_le` and
+`prob_agreement_of_sum_ne` to the image of `ι`. The new file does not import `Instances.lean`.
+Instead `Instances.lean` imports it and proves `prob_agreement_of_sum_ne`, with its statement
+unchanged, as `prob_agreement_embedding_of_sum_ne` at `Function.Embedding.refl R`. The split of
+a finite semiring and the ring structure built from an additive inverse of `1` then have one proof.
+The sampler is `$ᵗ Ch`, and the probabilities count agreements at `ι c`.
 
 ```lean
 -- Ring case: `[CommRing R] [NoZeroDivisors R]`, any `R`.
@@ -480,8 +484,7 @@ lemma prob_degreeLE_eval_embedding_eq_le (ι : Ch ↪ R) {p q : Polynomial.degre
 lemma prob_eval_embedding_eq_le_of_eq_zero_or_eq_one (hR : ∀ a : R, a = 0 ∨ a = 1)
     (ι : Ch ↪ R) {p q : Polynomial.degreeLE R d} (hne : ∃ r, p.val.eval r ≠ q.val.eval r) : …
 
--- Semiring case, with the hypotheses of `prob_agreement_of_sum_ne` on `R`:
--- `[CommSemiring R] [IsDomain R] [Finite R]`.
+-- Semiring case: `[CommSemiring R] [IsDomain R] [Finite R]`.
 lemma prob_eval_embedding_eq_le_of_eval_ne (ι : Ch ↪ R) {p q : Polynomial.degreeLE R d}
     (hne : ∃ r, p.val.eval r ≠ q.val.eval r) : …
 lemma prob_agreement_embedding_of_sum_ne (ι : Ch ↪ R) (S : Finset R)
@@ -489,14 +492,13 @@ lemma prob_agreement_embedding_of_sum_ne (ι : Ch ↪ R) (S : Finset R)
     (hne : ∑ x ∈ S, p.val.eval x ≠ ∑ x ∈ S, q.val.eval x) : …
 ```
 
-Each lemma has `[Fintype Ch] [SampleableType Ch]` and the same right side, `d / |Ch|`. Finiteness
-of `R` enters only the proofs, so the lemmas ask for `[Finite R]`, as the linter for unused
-`Fintype` hypotheses requires. The
-semiring case rests on the split of a finite commutative semiring satisfying `IsDomain R`
-(`IsDomain.exists_add_one_eq_zero_or_forall_eq_zero_or_eq_one`): either some `a` has
-`a + 1 = 0`, and `R` is a ring, or every element is `0` or `1`. The proof of
-`prob_agreement_of_sum_ne` makes this split inline. PR 2 states it as a lemma and leaves that
-proof as it is. In the ring case the difference `p - q` has at most `d` roots, and `ι` maps the
+Each lemma has `[Fintype Ch] [SampleableType Ch]` and the same right side, `d / |Ch|`. The
+sampling assumptions differ from those of the bound over all of `R`: `prob_agreement_of_sum_ne`
+samples from `R` and asks `[Fintype R] [SampleableType R]`, and the new lemmas sample from `Ch`.
+Only the proofs need finiteness of `R`. They use `[Finite R]`, as the linter for unused `Fintype`
+hypotheses requires. The semiring case rests on the split of a finite commutative semiring
+satisfying `IsDomain R` (`IsDomain.exists_add_one_eq_zero_or_forall_eq_zero_or_eq_one`): either
+some `a` has `a + 1 = 0`, and `R` is a ring, or every element is `0` or `1`. In the ring case the difference `p - q` has at most `d` roots, and `ι` maps the
 agreements in `Ch` into them. In the two-element case, degree `0` gives no agreement, and positive
 degree gives at most one agreement on `R`, hence at most one in `Ch`.
 
@@ -539,7 +541,10 @@ Statements, for every codec `C`:
   the plain loop; `check_roundWithSubset_of_determines`;
 - completeness: `roundWithSubset_perfectlyComplete`, `roundWithSubset_completeness`,
   `sumcheckWithSubset_perfectlyComplete` and `sumcheckWithSubset_completeness`, under
-  `C.Lawful (Rule.grid D)`;
+  `C.Lawful (Rule.grid D)` and `S.IsFixInvariantOn ι inv`. This predicate asks that fixing a
+  variable keeps the invariant `inv` at the points `ι c` only. `IsFixInvariant` asks it at every
+  point of `R`, which an invariant such as "every recorded challenge lies in the image of `ι`"
+  fails. `IsFixInvariant.isFixInvariantOn` turns the old hypothesis into the new one;
 - soundness, over a finite commutative semiring `R` satisfying `IsDomain R` (`[Finite R]`), with
   `[Fintype Ch] [SampleableType Ch]` and no hypothesis on `C`: `roundWithSubset_rbrSoundness`
   (error `deg / |Ch|`, sampler `Choreo.uniformDraw (C.subsetRoundProtocol Ch)`),
@@ -548,11 +553,15 @@ Statements, for every codec `C`:
   `sumcheckWithSubset_rbrKnowledgeSoundness` (witness `Unit`).
 
 The soundness theorems need no `SampleableType R`, because the verifier never samples from `R`.
-`CodecRound.lean` and `CodecLoop.lean` stay unchanged: restating PR 1's theorems as corollaries
-would need `SampleableType R` to agree with the instance of `Ch = R` and would not shorten them.
+At `Ch = R` and `Function.Embedding.refl R` they prove the statements of PR 1's soundness
+theorems. `CodecRound.lean` and `CodecLoop.lean` stay unchanged, because `CodecSubsetRound.lean`
+imports `CodecRound.lean` for `eval_roundWith` and `roundWith_plain`. Restating PR 1's theorems as
+corollaries would need the shared proofs in a module below both. `roundWith` and `sumcheckWith`
+stay the entry points for challenges from all of `R`.
 The tests (`ArkLibTest/ProofSystem/Sumcheck/Relative/Challenge.lean`) run the subset round and loop
-over `ZMod 7` with `Ch = Fin 3` and `ι = ![1, 2, 4]`, the nonzero squares, and state that the
-error at `Ch = R` is PR 1's.
+over `ZMod 7` with `Ch = Fin 3` and `ι = ![1, 2, 4]`, the nonzero squares. They read back a
+two-round transcript with `omitCoeff 1` as a plain transcript, check an invariant that holds only
+on the image of `ι`, and state that the error at `Ch = R` is PR 1's.
 
 ### 6.2 Weighted rules and the Gruen summand (PR 3)
 
@@ -771,7 +780,7 @@ inside ArkLib or outside it.
 |---|---|---|---|
 | 1 | Codecs, nodes and rules | `Node`, `evalNode`, `Rule`, `Message.ofFn`, `Message.monomial`, `Codec`, `Lawful`, `Determines`; codecs `plain` and `omitCoeff`; `roundWith`, `sumcheckWith`, their security theorems for every codec, and the read-back theorems of section 5.3; tests | Exact round messages for Jolt, WHIR, leanVM plain rounds and Binius64 plain rounds. Inside ArkLib, Spartan and the zero-check are unchanged, which checks compatibility |
 | 1b | Evaluation codecs | `evals ν`, `evalsOmit ν j`, with the interpolation of section 4.4 | An example with a finite rule and `∞` on the wire; Flock (with PR 3); ePrint 2025/1117, 2026/587, 2026/762 (with PR 5) |
-| 2 | Challenge type | the agreement bound on the image of `ι : Ch ↪ R`, with the ring and two-element cases; then `Ch` and `ι` in `roundWith` and its sampler, default `R`. **Status:** implemented on `feat/sumcheck-challenge-type` as `roundWithSubset` and `sumcheckWithSubset` (section 6.1), not yet opened as a PR | Montgomery-subset challenges (ePrint 2026/762 §5) |
+| 2 | Challenge type | the agreement bound on the image of `ι : Ch ↪ R`, with the ring and two-element cases; then the subset round and loop `roundWithSubset` and `sumcheckWithSubset` with a uniform sampler on `Ch`, beside `roundWith` and `sumcheckWith` for challenges from all of `R` (section 6.1). **Status:** implemented | Montgomery-subset challenges (ePrint 2026/762 §5) |
 | 3 | Weighted rules and the Gruen summand | the weighted language, tail-weight law and honest message of section 6.2; `eqFactored` with its language theorem and `FinalEval`; a weighted loop; the zero-check on `eqFactored` | The zero-check inside ArkLib; Binius64 MLE-check, leanVM eq rounds, Flock zero-check rounds, Jolt's `EqFactored` format |
 | 3b | Spartan on the Gruen form | the draw for `eqFactored`, the row-values check without `c`, Spartan's new read-back and security statements, and its error `(3ℓ_m + 2ℓ_n + 1) / |R|` as a new expression | Spartan (its transcript and error statements change) |
 | 4 | Binding order | `Summand.rename` or `oracleSummandRev`, prepend and append records of challenges, final-point read-back theorems | The point conventions of Jolt (window reversal), Binius64, leanVM and WHIR |
