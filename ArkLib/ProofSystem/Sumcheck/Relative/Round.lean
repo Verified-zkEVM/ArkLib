@@ -7,6 +7,7 @@ module
 
 public import ArkLib.ProofSystem.Sumcheck.Relative.Summand
 public import ArkLib.Interactive.Choreo.Notation
+public import ArkLib.Interactive.Choreo.Completeness
 public import ArkLib.Interactive.Choreo.Projection
 public import ArkLib.Interactive.Security.RoundByRound.Tree
 public import ArkLib.Data.Probability.Instances
@@ -33,9 +34,9 @@ The output oracle map depends only on `r`: it reads neither the claim nor `g`. T
 data `(S.fixOracle r).f o` also depends on the input oracle data `o` (`outputMap_round`).
 
 The prover's private state has any type `W`, and the round passes it on unchanged. The verifier
-does not depend on `W` (`oracleVerifier_round`), and a chain stores the verifier of `S.round D k`,
-with `W := Unit`. `round_completeness` takes an invariant `inv` of the statement, the oracle data
-and the prover state, and a proof `hinv : S.IsFixInvariant inv` that fixing a variable keeps it.
+does not depend on `W` (`oracleVerifier_round`). `round_perfectlyComplete` takes an invariant
+`inv` of the statement, the oracle data and the prover state, and a proof
+`hinv : S.IsFixInvariant inv` that fixing a variable keeps it.
 It goes from `S.relation D inv (k + 1)` to `S.relation D inv k`. A caller with no prover state
 uses `inv := ⊤` and `IsFixInvariant.top`.
 
@@ -59,8 +60,10 @@ roots `0` and `2`.
 
 * `Sumcheck.Relative.Summand.oracleVerifier_round`: the verifier of a round is the same for every
   type of prover state.
-* `Sumcheck.Relative.Summand.round_completeness`: one round is perfectly complete for every
-  challenge oracle, every type of prover state and every invariant that fixing a variable keeps.
+* `Sumcheck.Relative.Summand.round_perfectlyComplete`: one round is perfectly complete for every
+  type of prover state and every invariant that fixing a variable keeps.
+* `Sumcheck.Relative.Summand.round_completeness`: the same for the oracle reduction of the round,
+  with error `0` for every challenge oracle.
 * `Sumcheck.Relative.Summand.round_rbrSoundness`: one round is round-by-round sound with error
   `deg / |R|`.
 -/
@@ -86,8 +89,7 @@ polynomial `g = roundMessage deg D (S.poly x o)` in the clear. The verifier draw
 `∑ i, g(D i) = t`, and outputs the claim `(g(r), S.fixStmt r x)` about the virtual oracles
 `S.fixOracle r` over `o`. The verifier reads `g` and queries no oracle. The prover's private state
 has type `W`, which defaults to `Unit`, and the prover hands it on unchanged. The verifier does
-not depend on `W` (`oracleVerifier_round`): a chain stores the verifier of `S.round D k`, the
-script with `W := Unit`.
+not depend on `W` (`oracleVerifier_round`).
 
 The check line comes before the challenge line, which means the check reads only the claim and
 `g`, both fixed before `r` is drawn. The verifier evaluates the check on the completed transcript,
@@ -116,8 +118,8 @@ theorem eval_round (k : ℕ) (W : Type) (t : R) (x : S.Stmt (k + 1))
 
 /-- **The verifier of a round does not depend on the prover state.** The script of
 `S.round D k W` differs from that of `S.round D k`, where `W := Unit`, only in the prover's
-private state, which the verifier never reads. A stage chain stores the verifier of
-`S.round D k`, and the prover of `S.round D k W` runs against it. -/
+private state, which the verifier never reads. A theorem about the verifier of `S.round D k`
+therefore holds for the verifier of `S.round D k W`. -/
 theorem oracleVerifier_round (k : ℕ) (W : Type) :
     Choreo.oracleVerifier (S.round D k W) = Choreo.oracleVerifier (S.round D k) :=
   rfl
@@ -159,21 +161,17 @@ theorem outputMap_round (k : ℕ) (claim : R × S.Stmt (k + 1)) :
     (OracleMap.fst _ _) = (S.fixOracle r).comp (OracleMap.fst _ _)
   rw [hid, hid]
 
-/-- **Perfect completeness of one round**, for every challenge oracle `oracle`, stateful or
-stateless, every type `W` of prover state and every invariant `inv` that fixing a variable keeps:
-from a true claim with `k + 1` variables left and a prover state `w` that satisfies `inv`, the
-honest prover makes the verifier accept, the output claim with `k` variables left is true, and the
-prover hands on the same `w`, which satisfies `inv` for the output claim. The proof holds for every
-challenge `r` and therefore does not depend on how `oracle` chooses it. The check passes by
+/-- **Perfect completeness of one round**, for every type `W` of prover state and every invariant
+`inv` that fixing a variable keeps: from a true claim with `k + 1` variables left and a prover
+state `w` that satisfies `inv`, every honest run makes the verifier accept, the output claim with
+`k` variables left is true, and the prover hands on the same `w`, which satisfies `inv` for the
+output claim. The proof holds for every challenge `r`. The check passes by
 `sum_evaluate_roundMessage`, and the output claim holds by `S.poly_fix` and
 `evaluate_roundMessage_eq_sum_fixFirstVar`. With `W := Unit` and the invariant `⊤`, the
 relations are the true claims. -/
-theorem round_completeness (k : ℕ) {W : Type}
-    (inv : (k : ℕ) → S.Stmt k → (S.Oracle k).Data → W → Prop) (hinv : S.IsFixInvariant inv)
-    (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles (roundProtocol R deg))) :
-    (Choreo.oracleReduction (S.round D k W)).completeness oracle
-      (S.relation D inv (k + 1)) (S.relation D inv k) 0 := by
-  refine Choreo.oracleReduction_completeness_of_jointRun _ _ _ ?_ oracle
+theorem round_perfectlyComplete (k : ℕ) {W : Type}
+    (inv : (k : ℕ) → S.Stmt k → (S.Oracle k).Data → W → Prop) (hinv : S.IsFixInvariant inv) :
+    Choreo.PerfectlyComplete (S.round D k W) (S.relation D inv (k + 1)) (S.relation D inv k) := by
   rintro ⟨⟨t, x⟩, o⟩ w ⟨hrel, hw⟩ obs hobs
   have hsum : ∑ i, evaluate R deg (roundMessage deg D (S.poly x o)) (D i) = t :=
     (sum_evaluate_roundMessage deg D (S.poly x o)).trans hrel
@@ -190,6 +188,16 @@ theorem round_completeness (k : ℕ) {W : Type}
   simp only [hsum, decide_true, List.all_nil, Bool.and_true, ite_true]
   refine ⟨trivial, ?_, hinv r x o w hw⟩
   simp [language, sumcheckLang, S.poly_fixStmt_fixOracle, evaluate_roundMessage_eq_sum_fixFirstVar]
+
+/-- **Perfect completeness of one round as an oracle reduction**, for every challenge oracle
+`oracle`, stateful or stateless: the reduction of the round is complete with error `0` from
+`S.relation D inv (k + 1)` to `S.relation D inv k` (`round_perfectlyComplete`). -/
+theorem round_completeness (k : ℕ) {W : Type}
+    (inv : (k : ℕ) → S.Stmt k → (S.Oracle k).Data → W → Prop) (hinv : S.IsFixInvariant inv)
+    (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles (roundProtocol R deg))) :
+    (Choreo.oracleReduction (S.round D k W)).completeness oracle
+      (S.relation D inv (k + 1)) (S.relation D inv k) 0 :=
+  (S.round_perfectlyComplete D k inv hinv).completeness oracle
 
 end Nontrivial
 

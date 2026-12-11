@@ -39,8 +39,9 @@ at every point `![0, 1] ∘ y` of the cube. Its output language is `G.eqWeighted
 ## Security
 
 **Completeness.** If `G` vanishes on the cube, every term of `∑ y, eq(τ, y) G(y)` is zero, and the
-target `0` is correct for every `τ`. The round is therefore perfectly complete for every challenge
-oracle (`zeroCheckRound_completeness`). The output relation carries an invariant of `G` in the form
+target `0` is correct for every `τ`. The round is therefore perfectly complete
+(`zeroCheckRound_perfectlyComplete`), and its reduction is complete for every challenge oracle
+(`zeroCheckRound_completeness`). The output relation carries an invariant of `G` in the form
 that `IsFixInvariant.eqWeighted` keeps through the rounds of Sum-check over `G.eqWeighted`.
 
 **Soundness.** Let `G` be nonzero at some point of the cube, and let `v y = G(![0, 1] ∘ y)` be its
@@ -66,7 +67,10 @@ error `(degG + 1) / |R|` at each of its `k` challenges, applies to it.
 
 * `Sumcheck.Relative.Summand.oracleVerifier_zeroCheckRound`: the verifier of the round is the same
   for every type of prover state.
-* `Sumcheck.Relative.Summand.zeroCheckRound_completeness`: the round is perfectly complete.
+* `Sumcheck.Relative.Summand.zeroCheckRound_perfectlyComplete`,
+  `Sumcheck.Relative.Summand.zeroCheckRound_completeness`: the round is perfectly complete.
+* `Sumcheck.Relative.Summand.zeroCheckRelation_top`: with the trivial invariant, the relation of
+  the round is its language.
 * `Sumcheck.Relative.Summand.prob_mem_eqWeighted_language_le`: the Schwartz–Zippel bound
   `k / |R|` of the round.
 * `Sumcheck.Relative.Summand.zeroCheckRound_rbrSoundness`: round-by-round soundness of the round,
@@ -163,18 +167,23 @@ def zeroCheckRelation {W : Type} (inv : (k : ℕ) → G.Stmt k → (G.Oracle k).
     (k : ℕ) : Set ((G.Stmt k × (G.Oracle k).Data) × W) :=
   {q | q.1 ∈ G.zeroCheckLanguage k ∧ inv k q.1.1 q.1.2 q.2}
 
-/-- **Perfect completeness of the zero-check round**, for every challenge oracle `oracle` and every
-invariant `inv` of `G`: from a claim that `G` vanishes on the cube and a prover state `w` that
-satisfies `inv`, the verifier accepts, the output claim `((0, (g, 1, τ)), o)` about `G.eqWeighted`
-is true, and the prover hands on `w`. Every term of `∑ y, eq(τ, y) G(y)` is zero, and the target
-`0` is therefore correct for every `τ` (`mem_eqWeighted_language`). -/
-theorem zeroCheckRound_completeness (k : ℕ) {W : Type}
-    (inv : (k : ℕ) → G.Stmt k → (G.Oracle k).Data → W → Prop)
-    (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles (zeroCheckProtocol R k))) :
-    (Choreo.oracleReduction (G.zeroCheckRound k W)).completeness oracle
-      (G.zeroCheckRelation inv k)
-      (G.eqWeighted.relation ![0, 1] (fun k x o w => inv k x.1 o w) k) 0 := by
-  refine Choreo.oracleReduction_completeness_of_jointRun _ _ _ ?_ oracle
+/-- **With the trivial invariant, the zero-check relation is the true claims.**
+`G.zeroCheckRelation ⊤ k` holds for a pair exactly when its claim lies in
+`G.zeroCheckLanguage k`. -/
+theorem zeroCheckRelation_top {W : Type} (k : ℕ) :
+    G.zeroCheckRelation (⊤ : (k : ℕ) → G.Stmt k → (G.Oracle k).Data → W → Prop) k =
+      {q | q.1 ∈ G.zeroCheckLanguage k} :=
+  Set.ext fun _ => ⟨And.left, fun h => ⟨h, trivial⟩⟩
+
+/-- **Perfect completeness of the zero-check round**, for every invariant `inv` of `G`: from a
+claim that `G` vanishes on the cube and a prover state `w` that satisfies `inv`, every honest run
+makes the verifier accept, the output claim `((0, (g, 1, τ)), o)` about `G.eqWeighted` is true,
+and the prover hands on `w`. Every term of `∑ y, eq(τ, y) G(y)` is zero, and the target `0` is
+therefore correct for every `τ` (`mem_eqWeighted_language`). -/
+theorem zeroCheckRound_perfectlyComplete (k : ℕ) {W : Type}
+    (inv : (k : ℕ) → G.Stmt k → (G.Oracle k).Data → W → Prop) :
+    Choreo.PerfectlyComplete (G.zeroCheckRound k W) (G.zeroCheckRelation inv k)
+      (G.eqWeighted.relation ![0, 1] (fun k x o w => inv k x.1 o w) k) := by
   rintro ⟨g, o⟩ w ⟨hzero, hw⟩ obs hobs
   simp only [Choreo.jointRun, zeroCheckRound, Choreo.withInputOracles,
     Choreo.jointRunAux_challenge, Choreo.jointRunAux_finish, pure_bind, simulateQ_pure,
@@ -186,6 +195,17 @@ theorem zeroCheckRound_completeness (k : ℕ) {W : Type}
   rw [one_mul]
   exact Finset.sum_eq_zero fun y _ => by
     rw [show (G.poly g o).val.eval ((![0, 1] : Fin 2 → R) ∘ y) = 0 from hzero y, mul_zero]
+
+/-- **Perfect completeness of the zero-check round as an oracle reduction**, for every challenge
+oracle `oracle`: the reduction of the round is complete with error `0`
+(`zeroCheckRound_perfectlyComplete`). -/
+theorem zeroCheckRound_completeness (k : ℕ) {W : Type}
+    (inv : (k : ℕ) → G.Stmt k → (G.Oracle k).Data → W → Prop)
+    (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles (zeroCheckProtocol R k))) :
+    (Choreo.oracleReduction (G.zeroCheckRound k W)).completeness oracle
+      (G.zeroCheckRelation inv k)
+      (G.eqWeighted.relation ![0, 1] (fun k x o w => inv k x.1 o w) k) 0 :=
+  (G.zeroCheckRound_perfectlyComplete k inv).completeness oracle
 
 /-! ### The bad event of the round -/
 
