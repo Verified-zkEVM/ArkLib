@@ -310,6 +310,87 @@ on the omitted value and on the later challenge, and a bound over several rounds
 composition. PR 1b states completeness under `w_j ≠ 0` and leaves the probabilistic version to
 PR 3.
 
+**Declarations of PR 1b.** PR 1b puts these in `Sumcheck/Relative/CodecEvals.lean`, over a field
+`R` with `[DecidableEq R]`, for `ν : Fin (deg + 1) → Node R`. The node hypothesis is
+`Function.Injective ν`. It states both conditions at once: the finite nodes are distinct, and
+at most one node is `∞`. The codecs take no hypothesis, and the theorems take this one.
+
+```lean
+/-- The point of a finite node, and `0` at `∞`. -/
+def Node.point : Node R → R
+
+/-- The indices of the finite nodes, and of the nodes at `∞`. -/
+def finiteNodes (ν : Fin n → Node R) : Finset (Fin n)
+def inftyNodes (ν : Fin n → Node R) : Finset (Fin n)
+
+/-- `N = ∏ (X − xᵢ)` over the finite nodes. -/
+def finiteNodal (ν : Fin n → Node R) : CPolynomial R
+
+/-- The computable interpolant `a • N + L`, linear in the values `v`: `a` is the sum of the
+values at `∞`, and `L` is `CLagrange.interpolate` of the values at the finite nodes. -/
+def nodeInterpolant (ν : Fin (deg + 1) → Node R) : (Fin (deg + 1) → R) →ₗ[R] CPolynomial R
+
+/-- The interpolant as a message: its coefficients of `X ^ 0, …, X ^ deg`. -/
+def nodeInterpolate (ν : Fin (deg + 1) → Node R) (v : Fin (deg + 1) → R) : Message R deg
+
+/-- The basis polynomial `Lᵢ`, and the weight `wᵢ = ρ.apply Lᵢ`. -/
+def nodeBasis (ν) (i : Fin (deg + 1)) : Message R deg := nodeInterpolate ν (Pi.single i 1)
+def Rule.nodeWeight (ρ : Rule R m) (ν) (i : Fin (deg + 1)) : R := ρ.apply (nodeBasis ν i)
+
+abbrev Codec.evals (ν : Fin (deg + 1) → Node R) : Codec R deg where
+  Msg := Fin (deg + 1) → R
+  encode g i := evalNode g (ν i)
+  decode _ _ v := nodeInterpolate ν v
+
+abbrev Codec.evalsOmit (ν : Fin (deg + 1) → Node R) (j : Fin (deg + 1)) : Codec R deg where
+  Msg := Fin deg → R
+  encode g := Fin.removeNth j fun i => evalNode g (ν i)
+  decode ρ t msg := nodeInterpolate ν (Fin.insertNth j
+    ((t - ∑ i, ρ.nodeWeight ν (j.succAbove i) * msg i) / ρ.nodeWeight ν j) msg)
+```
+
+Two choices that section 4.4 left open. First, `a` is the sum of the values at the `∞` nodes,
+not the value at a found index. With no `∞` node the sum is `0`. Then `a • N` vanishes and the
+interpolant is `L`, and the decoder needs no case split. With one `∞` node the sum is its value.
+Second, `nodeInterpolate` keeps the coefficients of `X ^ 0, …, X ^ deg` of the interpolant
+(`Message.ofFn`). This keeps the decoder total and computable without a degree proof. Under the
+node hypothesis the interpolant has degree at most `deg`, and nothing is dropped
+(`Message.val_ofFn_coeff`, added to `Impl/Representation.lean`).
+
+The theorems, with `hν : Function.Injective ν` where marked:
+
+- `toPoly_nodeInterpolant`: the Mathlib polynomial of the interpolant is
+  `C a * Lagrange.nodal (finiteNodes ν) x + Lagrange.interpolate (finiteNodes ν) x v`, through
+  `CLagrange.cinterpolate_eq_interpolate`;
+- `toPoly_nodeInterpolate (hν)`, and the two cases `toPoly_nodeInterpolate_of_forall_ne_infty`
+  (Mathlib's `Lagrange.interpolate` over all nodes) and `toPoly_nodeInterpolate_of_eq_infty`
+  (`C (v j) * nodal + interpolate` over the other nodes, when `ν j = ∞`);
+- `evalNode_nodeInterpolate (hν)`: the decoded polynomial takes the value `v i` at `ν i`;
+- `eq_of_forall_evalNode_eq (hν)`: two messages with the same values at the nodes are equal;
+- `nodeInterpolate_eq_iff (hν)`: `nodeInterpolate ν v = g` exactly when `g` takes the values `v`
+  at the nodes, the uniqueness of the decoded polynomial;
+- `Codec.evals_lawful (hν) ρ`: `(evals ν).Lawful ρ` for every rule;
+- `coeff_nodeInterpolate`, `Rule.apply_nodeInterpolate`: the decoder is linear, and
+  `ρ.apply (nodeInterpolate ν v) = ∑ i, wᵢ * v i`, with no hypothesis;
+- `evalNode_nodeBasis (hν)` and `Rule.apply_eq_sum_nodeWeight (hν)`:
+  `ρ.apply g = ∑ i, wᵢ * g(ν i)`;
+- `Codec.evalNode_evalsOmit_decode_succAbove (hν)` and `Codec.evalNode_evalsOmit_decode_self
+  (hν)`: the decoded polynomial keeps the sent values and takes the solved value at `ν j`;
+- `Codec.apply_evalsOmit_decode`, `Codec.evalsOmit_determines_iff`: `evalsOmit ν j` determines
+  `ρ` exactly when `wⱼ ≠ 0`, with no hypothesis on `ν`;
+- `Codec.evalsOmit_lawful_iff (hν)`: it is lawful exactly when `wⱼ ≠ 0`;
+- the corollaries `Summand.roundWith_evals_perfectlyComplete`, `roundWith_evals_completeness`,
+  `sumcheckWith_evals_perfectlyComplete` and `sumcheckWith_evals_completeness` (under `hν`), the
+  four `evalsOmit` versions (under `hν` and `(Rule.grid D).nodeWeight ν j ≠ 0`), and
+  `check_roundWith_evalsOmit` (the check always passes, under the weight condition only);
+- `sum_evaluate_nodeInterpolate_grid` and `Summand.eval_roundWith_evals_grid`: when the nodes are
+  the distinct points of the grid, the check of the round reads `∑ i, v i = t`.
+
+The soundness theorems of PR 1 apply to both codecs unchanged, since they assume nothing of the
+codec. PR 1b adds no soundness statement.
+
+The tests are in `ArkLibTest/ProofSystem/Sumcheck/Relative/CodecEvals.lean`.
+
 ### 4.5 The round and the loop
 
 PR 1 adds a round and a loop that take a codec. Today's `round` and `sumcheck` stay as they are.
@@ -681,7 +762,7 @@ inside ArkLib or outside it.
 | # | PR | Content | Consumer |
 |---|---|---|---|
 | 1 | Codecs, nodes and rules | `Node`, `evalNode`, `Rule`, `Message.ofFn`, `Message.monomial`, `Codec`, `Lawful`, `Determines`; codecs `plain` and `omitCoeff`; `roundWith`, `sumcheckWith`, their security theorems for every codec, and the read-back theorems of section 5.3; tests | Exact round messages for Jolt, WHIR, leanVM plain rounds and Binius64 plain rounds. Inside ArkLib, Spartan and the zero-check are unchanged, which checks compatibility |
-| 1b | Evaluation codecs | `evals ν`, `evalsOmit ν j`, with the interpolation of section 4.4 | An example with a finite rule and `∞` on the wire; Flock (with PR 3); ePrint 2025/1117, 2026/587, 2026/762 (with PR 5) |
+| 1b | Evaluation codecs | `evals ν`, `evalsOmit ν j`, with the interpolation of section 4.4. Status: implemented on branch `feat/sumcheck-eval-codecs`, on top of PR 1 | An example with a finite rule and `∞` on the wire; Flock (with PR 3); ePrint 2025/1117, 2026/587, 2026/762 (with PR 5) |
 | 2 | Challenge type | the agreement bound on the image of `ι : Ch ↪ R`, with the ring and two-element cases; then `Ch` and `ι` in `roundWith` and its sampler, default `R` | Montgomery-subset challenges (ePrint 2026/762 §5) |
 | 3 | Weighted rules and the Gruen summand | the weighted language, tail-weight law and honest message of section 6.2; `eqFactored` with its language theorem and `FinalEval`; a weighted loop; the zero-check on `eqFactored` | The zero-check inside ArkLib; Binius64 MLE-check, leanVM eq rounds, Flock zero-check rounds, Jolt's `EqFactored` format |
 | 3b | Spartan on the Gruen form | the draw for `eqFactored`, the row-values check without `c`, Spartan's new read-back and security statements, and its error `(3ℓ_m + 2ℓ_n + 1) / |R|` as a new expression | Spartan (its transcript and error statements change) |
