@@ -98,7 +98,7 @@ In the oracle setting, we consider two variants:
     \uses{def:sendsinglewitness_oracle_reduction}
 \end{theorem}
 
-SendSingleWitness is the identity instance of a more general one-message stage. Spartan's witness attachment instantiates the same stage.
+SendSingleWitness is the identity instance of a more general one-message stage.
 
 \begin{definition}[Single-message adapter]
     \label{def:sendsinglewitness_adapter}
@@ -231,7 +231,7 @@ Several vanishing claims can be batched into one before running the zero test. A
 
 \begin{definition}[Generator Batching]
     \label{def:generator_batch}
-    Fix $d > 0$ and a generator $G : S \to \mathbb{F}^k$. The input is a family of $k$ polynomial oracles $f_1, \ldots, f_k$ of natural degree strictly less than $d$, with no witness.
+    Fix a degree bound $d$ and a generator $G : S \to \mathbb{F}^k$. The input is a family of $k$ polynomial oracles $f_1, \ldots, f_k$ of degree strictly less than $d$, with no witness.
     \begin{itemize}
         \item \textbf{Input relation}: every $f_i$ vanishes on $H$
         \item \textbf{Protocol specification}: The verifier sends a uniformly random seed $s \in S$; there are no prover messages

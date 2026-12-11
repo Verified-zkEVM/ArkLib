@@ -48,7 +48,7 @@ private theorem satisfied : relation circuit 1 (by decide) publicInput witness :
   change (1 : F) * 1 + 1 * 1 + (-1) * 2 + 0 * (1 * 1) + 0 = 0
   decide
 
-private def wires := Assembly.honestWires domain (by decide) circuit
+private def wires := Assembly.honestWires domain circuit
   (show 1 ≤ 2 by decide) publicInput witness
 
 private def reduction := Assembly.Circuit.oracleReduction 16 primitive (by decide)

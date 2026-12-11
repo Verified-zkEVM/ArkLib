@@ -60,7 +60,8 @@ home_page/            site assets and assembled website root
   extraction.
   `StateRestoration/` holds the state-restoration game, its knowledge soundness and its per-round
   budgets. `Implications/RoundByRound.lean` proves that round-by-round soundness implies
-  soundness, and `Composition/` holds the composition theorems for soundness, round-by-round
+  soundness, `Implications/KnowledgeSoundness.lean` proves that round-by-round knowledge soundness
+  implies straight-line knowledge soundness, and `Composition/` holds the composition theorems for soundness, round-by-round
   soundness (`RoundByRoundSoundness.lean`), and round-by-round knowledge soundness.
   `Security/Agreement.lean` transfers runs and every security notion between two oracle verifiers
   whose decisions agree (`Agrees`), and along an equality of protocol trees. Logged runs need more
@@ -91,7 +92,7 @@ home_page/            site assets and assembled website root
   round-polynomial lemmas (`Spec/RoundPolynomial`),
   `Structured*` the witness-mode Sumcheck that Binary Basefold and ring switching use, `Domain`
   the evaluation domains, and `Impl/` the CompPoly round messages (`Representation`) and honest
-  round polynomials (`IndexedProjection`, `Projection`, `OracleProver`). A PR of 2026-12-10 removed the earlier
+  round polynomials (`IndexedProjection`). A PR of 2026-12-10 removed the earlier
   interaction-layer Sumcheck core (`indexedVerifier` and its modules);
   [the Sumcheck design page](../design/interaction-layer/sumcheck.md) records what it contained.
   Tests live in `ArkLibTest/ProofSystem/Sumcheck/`: `Relative.lean`, `Runtime.lean` (the claims
@@ -137,8 +138,11 @@ home_page/            site assets and assembled website root
   (`VCVCompatible`, `Sampleable`, `Set.language`). Both layers import these files. The legacy
   layer keeps its own preliminaries, `Direction` and `acceptRejectOracleRel`, in
   `OracleReduction/Prelude.lean`.
-  `ProofSystem/Sumcheck/Spec/PolynomialInterface.lean` owns the sum-check polynomial's
-  evaluation-query interface, shared by the specification and the computational handler.
+  `Relation/OracleInterface/CPolynomial.lean` lets a computable polynomial of degree less than `d`
+  (`CompPoly.CPolynomial.DegreeLT F d`) answer evaluation queries by Horner's rule. Two legacy
+  components import it: generator batching takes oracles of `DegreeLT F d`
+  (`GeneratorBatch.Poly F d`), and the quotient zero test takes oracles of `DegreeLT F (d + 1)`
+  (`FiniteDomainQuotient.Poly F d`). No interaction-layer module imports it yet.
 - `ArkLib/Data/`, `ArkLib/ToMathlib/`, and `ArkLib/ToCompPoly/` support the
   core with reusable definitions and lemmas.
 - ArkLib defines no concrete elliptic curves. For BN254 (Ethereum's alt_bn128), use
@@ -170,35 +174,23 @@ home_page/            site assets and assembled website root
 
 - `ProofSystem/Spartan/` keeps its polynomial mathematics independent of both interaction layers.
   `Algebra/Layout.lean` embeds arbitrary R1CS sizes and recovers witnesses by restriction;
-  `Context.lean` owns the retained public records. `Algebra/Identities.lean` defines the virtual
-  polynomials, `Algebra/Computable.lean` constructs them with CompPoly, and
-  `Algebra/Realization.lean` connects finite-table evaluation to their semantics. The
-  `ZeroCheck/`, `Evaluation/` and `Batching/` folders pair each stage's `Relation.lean` with its
-  `Reduction.lean`. `Sumcheck/First.lean` and `Sumcheck/Second.lean` lift the general Sumcheck
-  protocol through executable virtual-polynomial lenses, preserving the original oracle tables and
-  proving stage completeness and fixed-prefix errors `3 / |R|` and `2 / |R|`.
-  The first verifier's query-bound theorem excludes evaluation of its virtual input polynomial.
-  `WitnessAttachment.lean` sends the padded original witness, forwards scalar matrix queries,
-  and extracts by restricting the actual sent table; its input relation is the original R1CS
-  relation. It instantiates the shared `SendSingleWitness.Adapter` of
-  `ProofSystem/Component/SendWitness.lean`. `Sumcheck/VirtualOracle.lean` evaluates the virtual
-  polynomials by queries to the retained matrix and witness oracles, and `Terminal.lean` is the
-  final oracle verifier. `Protocol.lean` composes the seven stages into `Spartan.oracleReduction`
-  and proves `Spartan.perfectCompleteness` for the original R1CS relation. `Security.lean` proves
-  `Spartan.knowledgeSoundness` with error `Spartan.totalError ℓ_m ℓ_n |R|`, which is
-  `(4 * ℓ_m + 2 * ℓ_n + 1) / |R|` (`Error.lean`), through the executable
-  `Spartan.straightlineExtractor`. `Basic.lean` imports `Security.lean`.
+  `Context.lean` holds the public records that the relations state claims over.
+  `Algebra/Identities.lean` defines the virtual polynomials, `Algebra/Computable.lean` constructs
+  them with CompPoly, and `Algebra/Realization.lean` connects finite-table evaluation to their
+  semantics. `Evaluation/Relation.lean` and `Batching/Relation.lean` state the row-value and
+  batching claims, and `Error.lean` the error ledger `Spartan.totalError ℓ_m ℓ_n |R|`, which is
+  `(4 * ℓ_m + 2 * ℓ_n + 1) / |R|`. The legacy Spartan reductions on the `ArkLib.OracleReduction`
+  layer are deleted.
 - `ProofSystem/Spartan/Choreo/` is Spartan on the interaction layer
   ([D19](../design/interaction-rebuild/D19-spartan.md)). `FirstSumcheck.lean` and
   `SecondSumcheck.lean` define the two Sum-check summands, `RowValues.lean` the row-values and
   batching blocks, `Protocol.lean` the whole protocol `Spartan.spartan` as one `protocol` block
   with its read-back `Spartan.eval_spartan`, and `Security.lean` its completeness, round-by-round
   knowledge soundness and soundness with error `(4 * ℓ_m + 2 * ℓ_n + 1) / |R|`. None of these
-  files imports the legacy reductions.
-- `ProofSystem/Sumcheck/Impl/OracleProver.lean` provides the executable legacy honest prover,
-  with exact refinement to `Spec.oracleReduction.prover` and preservation of the input polynomial
-  oracle. `Impl/Representation.lean` and `Impl/Projection.lean` connect finite coefficient
-  computations to the mathematical polynomial representations.
+  files imports the legacy layer.
+- `ProofSystem/Sumcheck/Impl/Representation.lean` connects finite coefficient computations to the
+  mathematical polynomial representations, and `Impl/IndexedProjection.lean` enumerates the
+  honest round polynomials of a CompPoly polynomial for the relative Sumcheck.
 - Plonk's finite mathematics is independent of both execution layers.
   `ProofSystem/ConstraintSystem/Plonk.lean` owns gates, the prefix/private relation, and the
   wiring permutation whose cycles are exactly the variable fibers. Its generic cycle construction
