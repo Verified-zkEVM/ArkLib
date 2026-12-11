@@ -72,7 +72,7 @@ error.
   whenever the verifier accepts the output statement, `D` reads the witness from the prover's
   output, and the witness is in `outputRelation`. It concerns only witnesses that `D` can return.
   With `W := fun _ _ => Unit` and `decode := fun _ _ _ => some ()`, `hrel` says that
-  `outputRelation` implies `relOut` on accepted outputs.
+  `outputRelation` implies `relOut` on accepted outputs, for the witnesses that `D` reads.
 * **The world.** For a plain verifier the classical experiment `world.prod (.ofStateless draw)`
   answers the ambient queries with the world `world` and draws every challenge fresh from `draw`.
   Round-by-round knowledge soundness is stated over `world.impl`, and both notions therefore
