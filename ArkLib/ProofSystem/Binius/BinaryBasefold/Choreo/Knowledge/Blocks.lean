@@ -75,11 +75,11 @@ which `SumcheckRound.lean` charges to the rounds one fresh bad event at a time.
   a loop by `ℕ`. The relations `roundKnowledgeRel β r b j` are total in `b` and `j`, and serve as
   this family directly. FRI needs the wrapper `boundaryLanguageNat` for the same purpose.
 * **The whole protocol.** `basefold` reads the evaluation point `r` from its input, and its blocks
-  depend on `r`. `repeatUp_commitBlock_rbrKnowledgeSoundness` fixes `r`. The theorem for `basefold`
-  also needs the closing steps after the last block (D18, section 7.4, item 4), which this file
-  does not cover. `Choreo.rbrKnowledgeSoundness_param` and `Choreo.rbrKnowledgeSoundness_comap`
-  then pass round-by-round knowledge soundness from each fixed `r` to `basefold`, which reads `r`
-  from its input.
+  depend on `r`. `repeatUp_commitBlock_rbrKnowledgeSoundness` fixes `r`. The theorem for
+  `basefold`, `basefold_rbrKnowledgeSoundness` in `Choreo/Knowledge.lean`, puts the closing steps
+  after the last block (`Knowledge/Query.lean`). `Choreo.rbrKnowledgeSoundness_comap` and
+  `Choreo.rbrKnowledgeSoundness_param` then pass round-by-round knowledge soundness from each
+  fixed `r` to `basefold`.
 
 ## References
 

@@ -1079,6 +1079,7 @@ public import ArkLib.ProofSystem.Binius.BinaryBasefold.Choreo.Bridge
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Choreo.BridgeQuery
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Choreo.Completeness
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Choreo.Domain
+public import ArkLib.ProofSystem.Binius.BinaryBasefold.Choreo.Knowledge
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Choreo.Knowledge.Blocks
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Choreo.Knowledge.Commit
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Choreo.Knowledge.FinalValue
