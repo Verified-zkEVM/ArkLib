@@ -4,7 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Quang Dao
 -/
 import ArkLib.Interactive.Choreo.FiatShamir
+import ArkLib.ProofSystem.Sumcheck.Relative.Loop
 import ArkLibTest.Interactive.Choreo.Knowledge
+import Mathlib.Algebra.Field.ZMod
 
 /-!
 # Tests for state restoration and Fiat–Shamir of scripts
@@ -21,7 +23,11 @@ Fiat–Shamir knowledge statement.
    (`Choreo.srKnowledgeSoundness_of_rbrKnowledgeSoundness`).
 4. Fiat–Shamir knowledge soundness of the plain verifier
    (`Choreo.fiatShamir_knowledgeSoundness_of_rbrKnowledgeSoundness`).
-5. The new theorems use only the standard axioms.
+5. A sampler that is uniform but differs from the transported one as a program gives every event
+   the same probability (`Choreo.prEvent_challengeQueryImpl_toPlain`).
+6. Fiat–Shamir knowledge soundness of two rounds of Sum-check over `ZMod 17`, with the positive
+   error `1 / 17` at each challenge.
+7. The new theorems use only the standard axioms.
 -/
 
 open Interactive Interactive.Choreo Interaction OracleComp OracleSpec PFunctor
@@ -123,7 +129,117 @@ theorem toy_fiatShamir_knowledgeSoundness
     (fun _ _ _ => some ()) (fun _ _ _ _ _ hw => ⟨(), rfl, hw⟩) hcounts toy_error_le
     toy_card_challengeNodesOn
 
-/-! ### 5. Axioms -/
+/-! ### 5. Another uniform sampler
+
+`Choreo.prEvent_challengeQueryImpl_toPlain` holds for any `SampleableType` instances of the plain
+challenge types, not only for the ones that `HasUniformChallenges p` gives. This section supplies
+a uniform sampler of `Fin 2` that swaps the two outcomes. The two samplers are then different
+programs, and `rfl` does not prove them equal, but every event has the same probability under
+both. The example protects the corollaries for callers whose instances are not the derived ones. -/
+
+/-- One challenge in `Fin 2`. -/
+abbrev coinProtocol : OracleProtocol :=
+  OracleProtocol.challenge (Fin 2) OracleProtocol.done
+
+/-- A uniform sampler of each plain challenge type of `coinProtocol` that swaps the two outcomes of
+the derived one. -/
+@[instance_reducible]
+def swappedSampleable :
+    ∀ c : ChallengeNode plainRoles coinProtocol.toPlain,
+      SampleableType (challengeSpec plainRoles coinProtocol.toPlain c)
+  | ⟨.inl _, _⟩ => show SampleableType (Fin 2) from SampleableType.ofEquiv (Equiv.swap 0 1)
+  | ⟨.inr ⟨_, n⟩, _⟩ => n.elim
+
+/-- The challenge node of `coinProtocol.toPlain`. -/
+def coinNode : ChallengeNode plainRoles coinProtocol.toPlain := ⟨.inl ⟨⟩, rfl⟩
+
+/-- With the swapped sampler, the plain sampler of `coinProtocol` is not the transported uniform
+sampler by definition. -/
+example : True := by
+  let := swappedSampleable
+  fail_if_success
+    have : challengeQueryImpl plainRoles coinProtocol.toPlain coinNode =
+        coinProtocol.plainDrawImpl ⟨uniformDraw coinProtocol⟩ coinNode := rfl
+  trivial
+
+/-- With the swapped sampler, every event has the same probability under the plain sampler and
+the transported uniform sampler. -/
+example (event : challengeSpec plainRoles coinProtocol.toPlain coinNode → Prop) :
+    letI := swappedSampleable
+    Pr{let x ← challengeQueryImpl plainRoles coinProtocol.toPlain coinNode}[event x] =
+      Pr{let x ← coinProtocol.plainDrawImpl ⟨uniformDraw coinProtocol⟩ coinNode}[event x] :=
+  letI := swappedSampleable
+  prEvent_challengeQueryImpl_toPlain coinProtocol coinNode event
+
+/-! ### 6. Sum-check
+
+Two rounds of plain Sum-check over `ZMod 17`, with degree bound `1` and domain `{0, 1}`. The
+loop is round-by-round knowledge sound with error `1 / 17` at each challenge
+(`Sumcheck.Relative.Summand.sumcheck_rbrKnowledgeSoundness`), and every path meets two
+challenges. The challenges of `ZMod 17` are drawn through `ZMod.finEquiv 17`. The statement type
+`(ZMod 17 × Unit) × Sumcheck.Relative.Input (ZMod 17) 1 2` has computable equality, and the
+challenge nodes get the proof-only instance `Classical.decEq`. -/
+
+section Sumcheck
+
+open Sumcheck.Relative
+
+instance : Fact (Nat.Prime 17) := ⟨by decide⟩
+
+/-- The challenges of `ZMod 17` are drawn uniformly from `Fin 17` and mapped by `ZMod.finEquiv`. -/
+instance : SampleableType (ZMod 17) := SampleableType.ofEquiv (ZMod.finEquiv 17).toEquiv
+
+/-- The protocol of two rounds of Sum-check over `ZMod 17` with degree bound `1`. -/
+abbrev sumcheckTwo : OracleProtocol := sumcheckProtocol (ZMod 17) 1 2
+
+/-- Computable equality of the input statements of the loop. Lean finds it once the statement type
+is written as `(ZMod 17 × Unit) × Input (ZMod 17) 1 2`. -/
+instance : DecidableEq ((ZMod 17 × (oracleSummand (ZMod 17) 1).Stmt 2) ×
+    ((oracleSummand (ZMod 17) 1).Oracle 2).Data) :=
+  inferInstanceAs (DecidableEq ((ZMod 17 × Unit) × Input (ZMod 17) 1 2))
+
+/-- Equality of the plain challenge nodes, for proofs only. The cache of the Fiat–Shamir game keys
+its entries by challenge node. -/
+noncomputable local instance : DecidableEq (ChallengeNode plainRoles sumcheckTwo.toPlain) :=
+  Classical.decEq _
+
+/-- **Fiat–Shamir knowledge soundness of two rounds of Sum-check.** The Fiat–Shamir transform of
+the plain verifier of two rounds of plain Sum-check over `ZMod 17` has one extractor with error
+`(Q + 2) * (1 / 17)` at every budget `Q`. The world is the empty stateless one, every keyed
+challenge query counts, and the decoder `D` is arbitrary, with decoded witness `Unit`. The input
+relation is the Sum-check language with `2` variables left, and the output relation is the final
+language. -/
+theorem sumcheck_fiatShamir_knowledgeSoundness
+    {ProverOut : Transcript (Protocol.narg (FreeM.Path sumcheckTwo.toPlain)) → Type}
+    (D : (ZMod 17 × Unit) × Input (ZMod 17) 1 2 → Extractor.OutputDecoder
+      (protocol := Protocol.narg (FreeM.Path sumcheckTwo.toPlain)) (roles := plainRoles)
+      (ProverOut := ProverOut) (WitOut := fun _ => Unit)
+      (OracleVerifier.Output (ZMod 17 × Unit) ((oracleSummand (ZMod 17) 1).Oracle 0)) Unit) :
+    NARG.Verifier.knowledgeSoundness
+      (oracleVerifier ((oracleSummand (ZMod 17) 1).sumcheck ![0, 1] 2)).toPlain.fiatShamir
+      ((StatefulOracle.empty (I := unifSpec)).prod (.cached _)) (fun _ => True)
+      {z : _ × Unit | z.1 ∈ (oracleSummand (ZMod 17) 1).language ![0, 1] 2}
+      {z : _ × Unit | z.1 ∈ (oracleSummand (ZMod 17) 1).language ![0, 1] 0} D
+      (fun q => (q + 2 : ℕ) * (1 / 17)) := by
+  refine fiatShamir_knowledgeSoundness_of_rbrKnowledgeSoundness (p := sumcheckTwo)
+    (inputRelation := {z : _ × Unit | z.1 ∈ (oracleSummand (ZMod 17) 1).language ![0, 1] 2})
+    (outputRelation := {z : _ × Unit | z.1 ∈ (oracleSummand (ZMod 17) 1).language ![0, 1] 0})
+    (W := fun _ _ => Unit)
+    (relOut := fun _ _ out _ => out ∈ (oracleSummand (ZMod 17) 1).language ![0, 1] 0)
+    (counts := fun _ => True) (k := 2) (e := 1 / 17)
+    _ _ D ((oracleSummand (ZMod 17) 1).sumcheck_rbrKnowledgeSoundness ![0, 1] 2)
+    (fun _ _ _ => some ()) (fun _ _ _ _ _ hw => ⟨(), rfl, hw⟩) (fun _ => trivial)
+    (fun c => (sumcheckRbrError_le (ZMod 17) 1 2 c).trans_eq ?_) ?_
+  · simp [ZMod.card]
+  · refine fun path => (card_challengeNodesOn_repeatDownProtocol_le 2 OracleProtocol.done
+      (fun _ => 1) 0 (fun _ path => ?_) (fun _ => le_rfl) path).trans_eq rfl
+    rcases path with ⟨_, _, ⟨⟩⟩
+    rw [card_challengeNodesOn_sender (h := rfl), card_challengeNodesOn_receiver (h := rfl),
+      challengeNodesOn_pure, Finset.card_empty]
+
+end Sumcheck
+
+/-! ### 7. Axioms -/
 
 /--
 info: 'Choreo.FiatShamirTests.toy_srKnowledgeSoundness' depends on axioms:
@@ -138,6 +254,13 @@ info: 'Choreo.FiatShamirTests.toy_fiatShamir_knowledgeSoundness' depends on axio
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms toy_fiatShamir_knowledgeSoundness
+
+/--
+info: 'Choreo.FiatShamirTests.sumcheck_fiatShamir_knowledgeSoundness' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms sumcheck_fiatShamir_knowledgeSoundness
 
 run_cmd do
   for decl in [``Interactive.rbrKnowledgeSoundnessOfNodes_of_prEvent_eq,
