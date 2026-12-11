@@ -278,7 +278,6 @@ run_cmd do
       ``Interactive.KnowledgeStateFunction.escapeAlong_of_extractOutcome,
       ``Interactive.AdversaryModel.knowledgeSoundnessWith_mono,
       ``Interactive.AdversaryModel.knowledgeSoundness_mono,
-      ``Interactive.Verifier.prEvent_run_le_of_escape,
       ``Interactive.Verifier.prEvent_experiment_le_of_escape,
       ``Interactive.Verifier.classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundness,
       ``Interactive.Verifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness,

@@ -23,11 +23,13 @@ The extractor does not rewind, draws no coins and makes no queries. After the ve
 decodes the prover's output witness into an output witness of `F` and runs the backward maps of `F`
 along the transcript (`KnowledgeStateFunction.extractAlong`).
 
-The proof follows the soundness proof in `Implications/RoundByRound.lean`. Suppose that the verifier
-accepts with a valid output and that extraction fails. Then some challenge on the transcript is
-bad at the extracted witnesses (`extraction_failure_implies_badChallengeAlong`), and the prefix
-event "a bad challenge has been drawn" goes from false to true along the transcript. The union
-bound of the soundness proof charges each such first bad challenge its node error.
+The proof follows the soundness proof in `Implications/RoundByRound.lean` and applies the same run
+bounds (`Verifier.prEvent_run_le_of_escape`, `OracleVerifier.prEvent_run_le_of_escape`). Suppose
+that the verifier accepts with a valid output and that extraction fails. Then some challenge on
+the transcript is bad at the extracted witnesses (`extraction_failure_implies_badChallengeAlong`),
+and the prefix event "a bad challenge has been drawn" goes from false to true along the
+transcript. The union bound of the soundness proof charges each such first bad challenge its node
+error.
 
 ## Main definitions
 
@@ -356,64 +358,6 @@ def KnowledgeStateFunction.straightLineExtractor
     Extractor.StraightLine ambient protocol StmtIn WitIn WitOut :=
   fun stmt tr out _ _ => OptionT.mk (pure ((decode stmt tr out).bind (F.extractAlong stmt tr)))
 
-/-- A run of `V` gives an event probability at most the supremum, over shape paths, of the summed
-node errors, under three conditions. First, the queries are answered by a stateful
-implementation `H` that draws fresh challenges from `draw` (`FreshChallengesAt`). Second, the
-first challenge that makes the prefix family `G` hold has probability at most its node error.
-Third, the event has positive probability after the verifier's decision at a transcript only if
-`G` escapes along that transcript. -/
-theorem Verifier.prEvent_run_le_of_escape
-    {m : Type → Type v} [Monad m] [LawfulMonad m]
-    [EvalDistSemantics m] [LawfulEvalDistSemantics m] {σ : Type}
-    (V : Verifier ambient protocol StmtIn StmtOut)
-    (H : QueryImpl (ambient + challengeSpec plainRoles protocol) (StateT σ m))
-    {draw : QueryImpl (challengeSpec plainRoles protocol) ProbComp}
-    (fresh : FreshChallengesAt H draw)
-    (G : ∀ {t : Protocol}, (pathPrefix : Cursor.Spine protocol t) →
-      PartialTranscriptAt plainRoles pathPrefix → Prop)
-    (ε : ChallengeNode plainRoles protocol → ℝ≥0∞)
-    (localBound : ∀ a next (pathPrefix : Cursor.Spine protocol (.liftBind a next))
-      (h : owner plainRoles a = .receiver) (history : PartialTranscriptAt plainRoles pathPrefix),
-      Pr{let x ← sampleAt plainRoles draw pathPrefix h}[¬ G pathPrefix history ∧
-        G (pathPrefix.comp (.down (plainRoles.toFunB a x) (.root _)))
-          (PartialTranscriptAt.snoc plainRoles pathPrefix history x)] ≤
-        ε (spineChallenge plainRoles pathPrefix h))
-    (stmt : StmtIn) (event : Outcome plainRoles protocol ProverOut StmtOut → Prop)
-    (escape : ∀ tr out st, 0 < Pr{let verdict ← (simulateQ
-        (⟨fun q => H (.inl q)⟩ : QueryImpl ambient (StateT σ m))
-        (V.verify stmt tr).run).run' st}[event ⟨tr, out, verdict⟩] →
-      EscapeAlong plainRoles protocol G tr)
-    (prover : ProverStrategy ambient protocol ProverOut) (st : σ) :
-    Pr{let obs ← (simulateQ H (V.run stmt prover)).run' st}[event obs] ≤
-      ⨆ path : Path protocol, ∑ c ∈ challengeNodesOn plainRoles protocol path, ε c := by
-  let k : (tr : Transcript protocol) → ProverOut tr →
-      OracleComp (ambient + challengeSpec plainRoles protocol)
-        (Outcome plainRoles protocol ProverOut StmtOut) :=
-    fun tr out => (fun v => (⟨tr, out, v⟩ : Outcome plainRoles protocol ProverOut StmtOut)) <$>
-      OracleComp.liftComp (V.verify stmt tr).run (ambient + challengeSpec plainRoles protocol)
-  have hrun : V.run stmt prover = Interaction.TwoParty.Lens.run protocol
-      (Generic.ProverStrategy.simulate
-        ⟨fun q => liftM ((ambient + challengeSpec plainRoles protocol).query (.inl q))⟩ prover)
-      (sampler plainRoles protocol fun c => liftM ((ambient + challengeSpec plainRoles
-        protocol).query (.inr c)))
-        >>= fun r => k r.1 r.2.1 := by
-    unfold Verifier.run
-    refine bind_congr fun r => ?_
-    exact LawfulMonad.bind_pure_comp _ _
-  rw [hrun]
-  refine prEvent_run_state_le H event protocol G draw ε _ k
-    (fun c st event => by
-      rw [simulateQ_spec_query]
-      exact fresh st c event) localBound ?_ _ st
-  intro tr out st hne
-  by_contra hpos
-  apply hne
-  apply escape tr out st
-  refine pos_iff_ne_zero.2 ?_
-  have hdec := QueryImpl.simulateQ_liftComp_left_eq_of_apply H
-    ⟨fun q => H (.inl q)⟩ (fun _ => rfl) (V.verify stmt tr).run
-  simpa only [k, simulateQ_map, hdec, StateT.run'_eq, StateT.run_map, prEvent_map] using hpos
-
 /-- A verdict that the decision of `V` returns from some state accepts its own output statement. -/
 private theorem Verifier.validAcceptance_of_mem_support
     {V : Verifier ambient protocol StmtIn StmtOut} {σ : Type}
@@ -651,34 +595,14 @@ theorem OracleVerifier.classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundness
     · cases hw : D.reader ⟨tr, out, some t⟩ t rfl <;>
         simp [KnowledgeStateFunction.extractOutcome, hw,
           KnowledgeStateFunction.oracleStraightLineExtractor]
-  let spec := unifSpec + challengeSpec oracleRoles protocol
-  let k : (tr : OracleTranscript protocol) → ProverOut tr →
-      OracleComp spec
-        (Outcome oracleRoles protocol ProverOut (OracleVerifier.Output StmtOut outputOracles)) :=
-    fun tr out => pure ⟨tr, out, V.decisionOn stmt tr⟩
-  have hrun : V.run stmt.1 stmt.2 prover =
-      TwoParty.Lens.run protocol (prover.simulate ⟨fun q => liftM (spec.query (.inl q))⟩)
-        (sampler oracleRoles protocol fun c => liftM (spec.query (.inr c))) >>=
-        fun r => k r.1 r.2.1 := by
-    rw [OracleVerifier.run_eq]
-    rfl
-  rw [← prEvent_eq_evalDist_of_discrete, runEq, StatefulOracle.experiment_map, prEvent_map,
-    experiment_ofStateless, hrun]
-  refine prEvent_run_le (QueryImpl.id' unifSpec + draw) _ protocol
-    (fun pathPrefix history => F.BadSeen stmt pathPrefix history) draw ε
-    (fun c => liftM (spec.query (.inr c))) k ?_
+  rw [← prEvent_eq_evalDist_of_discrete, runEq, StatefulOracle.experiment_map, prEvent_map]
+  refine V.prEvent_run_le_of_escape (fun pathPrefix history => F.BadSeen stmt pathPrefix history)
     (fun a next pathPrefix h history =>
-      F.prEvent_badSeen_flip_le (bounded stmt) a next pathPrefix h history) ?_ _
-  · intro c event
-    rw [simulateQ_spec_query]
-    rfl
-  · intro tr out hne
-    classical
-    simp only [k, simulateQ_pure, LawfulApplicative.map_pure, prEvent_pure_prop]
-    refine ite_eq_right fun event => hne ?_
-    exact F.escapeAlong_of_extractOutcome D decode stmt tr out (V.decisionOn stmt tr)
-      (fun t w ht related => (hrel stmt tr t w ⟨t, ht, rfl⟩ related).imp fun d hd =>
-        ⟨hd.1, t, ht, hd.2⟩) event.1 event.2
+      F.prEvent_badSeen_flip_le (bounded stmt) a next pathPrefix h history) stmt _
+    (fun tr out event => ?_) prover
+  exact F.escapeAlong_of_extractOutcome D decode stmt tr out (V.decisionOn stmt tr)
+    (fun t w ht related => (hrel stmt tr t w ⟨t, ht, rfl⟩ related).imp fun d hd =>
+      ⟨hd.1, t, ht, hd.2⟩) event.1 event.2
 
 /-- **Round-by-round knowledge soundness of an oracle verifier implies its knowledge soundness.**
 If the oracle verifier `V` is round-by-round knowledge sound with challenges drawn by `draw` and
