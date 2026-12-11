@@ -104,6 +104,15 @@ assumptions are hypotheses of the theorems that need them
   Sum-check. The Lagrange coefficients `lagrangeCoeffs t` are also the coefficients of the
   committed word in the novel basis. One fold of the table therefore serves both the round
   polynomials and the words.
+* **Subspace polynomials.** `subspaceVanishing` and `normalizedVanishing` are CompPoly's
+  `AdditiveNTT.Coset.vanishing` and `AdditiveNTT.Coset.normalized`, written with a cheaper
+  enumeration of `Uᵢ`. Both run over the `2 ^ i` points `m < 2 ^ i` of `Uᵢ` in the same order.
+  `spanPoint β i m` sums over the `i` bits `j < i` of `m`, and `AdditiveNTT.Coset.point β m` sums
+  over the `m` bits `j < m`. One evaluation of `Wᵢ` therefore spends about `i · 2 ^ i` steps on
+  the points here, against about `4 ^ i / 2` with CompPoly's points (at `i = 8`, about 2,000
+  against 33,000). The definitions here are kept for that reason. `ArkLib.ProofSystem.Binius.BinaryBasefold.Choreo.Domain` proves
+  that the two agree (`subspaceVanishing_eq_vanishing`) and takes the recursion and additivity of
+  `Wᵢ` from CompPoly through that equation.
 * **Costs.** The definitions recompute `Wᵢ(βᵢ)`, the coefficients and the tables at each use. They
   are meant for specifications and small tests. An implementation would tabulate them, update the
   tables in place, and use the additive NTT of CompPoly.

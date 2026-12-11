@@ -6,6 +6,7 @@ Authors: Quang Dao
 module
 
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Choreo.Algebra
+public import CompPoly.Fields.Binary.AdditiveNTT.Coset
 public import Mathlib.Algebra.CharP.Two
 
 /-!
@@ -21,7 +22,8 @@ hypothesis at every level below the dimension. Numbered references are to the Ma
 
 The chain of facts is the paper's.
 
-* `Wᵢ` is `F₂`-linear (§2.3), and `W_{i+1}(X) = Wᵢ(X) · (Wᵢ(X) + Wᵢ(βᵢ))`.
+* `Wᵢ` is `F₂`-linear (§2.3), and `W_{i+1}(X) = Wᵢ(X) · (Wᵢ(X) + Wᵢ(βᵢ))`. These facts come from
+  CompPoly's `AdditiveNTT.Coset`, through `subspaceVanishing_eq_vanishing`.
 * Lemma 4.2: `q⁽ⁱ⁾ ∘ Ŵᵢ = Ŵ_{i+1}`. Since `Ŵ_{i+1}(βᵢ) = 0`, the map `q⁽ⁱ⁾` sends the point of
   `S⁽ⁱ⁾` with the coordinates `(vᵢ, v_{i+1}, …)` to the point of `S⁽ⁱ⁺¹⁾` with the coordinates
   `(v_{i+1}, …)`.
@@ -33,6 +35,9 @@ The chain of facts is the paper's.
 
 ## Main statements
 
+* `subspaceVanishing_eq_vanishing`, `normalizedVanishing_eq_normalized`: `Wᵢ` and `Ŵᵢ` of
+  `ArkLib.ProofSystem.Binius.BinaryBasefold.Choreo.Algebra` are CompPoly's
+  `AdditiveNTT.Coset.vanishing` and `AdditiveNTT.Coset.normalized`.
 * `subspaceVanishing_add`: `Wᵢ` is additive in characteristic `2`.
 * `quotientMap_normalizedVanishing`: Lemma 4.2, `q⁽ⁱ⁾(Ŵᵢ(x)) = Ŵ_{i+1}(x)`.
 * `quotientMap_domainPoint`: `q⁽ⁱ⁾` drops the coordinate `i` of a domain point.
@@ -46,10 +51,18 @@ The chain of facts is the paper's.
 
 ## Implementation notes
 
-The challenges of the iterated fold are given as a sequence `ρ : ℕ → L`. The challenge of level
-`j` is `ρ j`, the prefix of the first `i` challenges is `fun j : Fin i => ρ j`, and the challenges
-of the `m` levels from `i` are `fun j : Fin m => ρ (i + j)`. This keeps casts between `Fin` types
-out of the statements.
+* **Subspace polynomials come from CompPoly.** CompPoly's `AdditiveNTT.Coset` proves the recursion
+  and the additivity of `Wᵢ` and `Ŵᵢ` for its computable `vanishing` and `normalized`, and
+  `CompPoly.Fields.Binary.AdditiveNTT.CosetBridge` connects those to the polynomials `W` and
+  `normalizedW` of the additive NTT (`vanishing_eq_eval_W`, `normalized_eq_eval_normalizedW`).
+  This file proves one equation, `subspaceVanishing_eq_vanishing`, and derives the facts about
+  `subspaceVanishing` and `normalizedVanishing` from the `AdditiveNTT.Coset` lemmas through it.
+  The coordinate fibers, the fold and the level-relative novel basis evaluation are specific to
+  Basefold and are proved here.
+* **Challenges.** The challenges of the iterated fold are given as a sequence `ρ : ℕ → L`. The
+  challenge of level `j` is `ρ j`, the prefix of the first `i` challenges is
+  `fun j : Fin i => ρ j`, and the challenges of the `m` levels from `i` are
+  `fun j : Fin m => ρ (i + j)`. This keeps casts between `Fin` types out of the statements.
 
 ## References
 
@@ -62,85 +75,69 @@ namespace Binius.BinaryBasefold.Choreo
 
 variable {L : Type} [Field L] (β : ℕ → L)
 
-/-! ### Subspace polynomials -/
+/-! ### Subspace polynomials, through CompPoly's coset transform -/
 
-/-- The element of `Uᵢ` with no bits set is `0`. -/
-@[simp]
-theorem spanPoint_zero (i : ℕ) : spanPoint β i 0 = 0 := by
-  simp [spanPoint]
+/-- **The bounded span point is CompPoly's span point**: below `2 ^ i`, `spanPoint β i m`, the sum
+over the bits `j < i` of `m`, is `AdditiveNTT.Coset.point β m`, the sum over the bits `j < m`. -/
+theorem spanPoint_eq_point {i m : ℕ} (hm : m < 2 ^ i) :
+    spanPoint β i m = AdditiveNTT.Coset.point β m :=
+  (AdditiveNTT.Coset.point_eq_sum β hm).symm
 
-/-- Below `2 ^ i`, the elements of `U_{i+1}` are those of `Uᵢ`. -/
-theorem spanPoint_succ_of_lt {i m : ℕ} (hm : m < 2 ^ i) :
-    spanPoint β (i + 1) m = spanPoint β i m := by
-  rw [spanPoint, Finset.sum_range_succ, Nat.testBit_lt_two_pow hm]
-  simp [spanPoint]
+/-- **The subspace vanishing polynomial is CompPoly's** `AdditiveNTT.Coset.vanishing`. The two
+products run over the same `2 ^ i` points of `Uᵢ`, enumerated in the same order. The lemmas below
+derive the facts about `Wᵢ` from those of `AdditiveNTT.Coset`. -/
+theorem subspaceVanishing_eq_vanishing (i : ℕ) (x : L) :
+    subspaceVanishing β i x = AdditiveNTT.Coset.vanishing β i x :=
+  Finset.prod_congr rfl fun _ hm => by rw [spanPoint_eq_point β (Finset.mem_range.mp hm)]
 
-/-- From `2 ^ i` on, the elements of `U_{i+1}` are those of `Uᵢ` shifted by `βᵢ`. -/
-theorem spanPoint_succ_two_pow_add {i m : ℕ} (hm : m < 2 ^ i) :
-    spanPoint β (i + 1) (2 ^ i + m) = spanPoint β i m + β i := by
-  rw [spanPoint, Finset.sum_range_succ, Nat.testBit_two_pow_add_eq, Nat.testBit_lt_two_pow hm]
-  simp only [Bool.not_false, ↓reduceIte, spanPoint]
-  congr 1
-  refine Finset.sum_congr rfl fun j hj => ?_
-  rw [Nat.testBit_two_pow_add_gt (Finset.mem_range.mp hj)]
+/-- **The normalized subspace vanishing polynomial is CompPoly's**
+`AdditiveNTT.Coset.normalized`. -/
+theorem normalizedVanishing_eq_normalized (i : ℕ) (x : L) :
+    normalizedVanishing β i x = AdditiveNTT.Coset.normalized β i x := by
+  rw [normalizedVanishing, AdditiveNTT.Coset.normalized, subspaceVanishing_eq_vanishing,
+    subspaceVanishing_eq_vanishing]
 
 /-- `W₀(x) = x`. -/
 @[simp]
 theorem subspaceVanishing_zero (x : L) : subspaceVanishing β 0 x = x := by
-  simp [subspaceVanishing, spanPoint]
+  rw [subspaceVanishing_eq_vanishing, AdditiveNTT.Coset.vanishing_zero]
 
 /-- `Wᵢ(0) = 0`, since `0 ∈ Uᵢ`. -/
 @[simp]
-theorem subspaceVanishing_apply_zero (i : ℕ) : subspaceVanishing β i 0 = 0 :=
-  Finset.prod_eq_zero (Finset.mem_range.mpr (Nat.two_pow_pos i)) (by simp)
+theorem subspaceVanishing_apply_zero (i : ℕ) : subspaceVanishing β i 0 = 0 := by
+  simpa [subspaceVanishing_eq_vanishing] using
+    AdditiveNTT.Coset.vanishing_point β (m := 0) (Nat.two_pow_pos i)
 
 /-- **The recursion of the subspace polynomials**: `W_{i+1}(x) = Wᵢ(x) · Wᵢ(x - βᵢ)`, since
-`U_{i+1} = Uᵢ ∪ (Uᵢ + βᵢ)`. -/
+`U_{i+1} = Uᵢ ∪ (Uᵢ + βᵢ)` (`AdditiveNTT.Coset.vanishing_succ`). -/
 theorem subspaceVanishing_succ (i : ℕ) (x : L) :
     subspaceVanishing β (i + 1) x = subspaceVanishing β i x * subspaceVanishing β i (x - β i) := by
-  rw [subspaceVanishing, pow_succ, mul_two, Finset.prod_range_add]
-  congr 1
-  · exact Finset.prod_congr rfl fun m hm => by
-      rw [spanPoint_succ_of_lt β (Finset.mem_range.mp hm)]
-  · exact Finset.prod_congr rfl fun m hm => by
-      rw [spanPoint_succ_two_pow_add β (Finset.mem_range.mp hm)]
-      ring
+  simp only [subspaceVanishing_eq_vanishing, AdditiveNTT.Coset.vanishing_succ]
 
 variable [CharP L 2]
 
-/-- **`Wᵢ` is additive** in characteristic `2` ([DP24], §2.3: `Wᵢ` is `F₂`-linear). -/
+/-- **`Wᵢ` is additive** in characteristic `2` ([DP24], §2.3: `Wᵢ` is `F₂`-linear), by
+`AdditiveNTT.Coset.vanishing_add`. -/
 theorem subspaceVanishing_add (i : ℕ) (x y : L) :
     subspaceVanishing β i (x + y) = subspaceVanishing β i x + subspaceVanishing β i y := by
-  induction i generalizing x y with
-  | zero => simp
-  | succ i ih =>
-    have hsub (z : L) :
-        subspaceVanishing β i (z - β i) = subspaceVanishing β i z - subspaceVanishing β i (β i) :=
-      eq_sub_of_add_eq (by rw [← ih, sub_add_cancel])
-    rw [subspaceVanishing_succ, subspaceVanishing_succ, subspaceVanishing_succ, hsub, hsub, hsub,
-      ih]
-    have h2 : (2 : L) = 0 := CharTwo.two_eq_zero
-    linear_combination (subspaceVanishing β i x * subspaceVanishing β i y) * h2
+  simp only [subspaceVanishing_eq_vanishing, AdditiveNTT.Coset.vanishing_add]
 
-/-- In characteristic `2`, `W_{i+1}(x) = Wᵢ(x) · (Wᵢ(x) + Wᵢ(βᵢ))`. -/
+/-- In characteristic `2`, `W_{i+1}(x) = Wᵢ(x) · (Wᵢ(x) + Wᵢ(βᵢ))`
+(`AdditiveNTT.Coset.vanishing_succ'`). -/
 theorem subspaceVanishing_succ_eq (i : ℕ) (x : L) :
     subspaceVanishing β (i + 1) x =
       subspaceVanishing β i x * (subspaceVanishing β i x + subspaceVanishing β i (β i)) := by
-  have hsub : subspaceVanishing β i (x - β i) =
-      subspaceVanishing β i x - subspaceVanishing β i (β i) :=
-    eq_sub_of_add_eq (by rw [← subspaceVanishing_add, sub_add_cancel])
-  rw [subspaceVanishing_succ, hsub, CharTwo.sub_eq_add]
+  simp only [subspaceVanishing_eq_vanishing, AdditiveNTT.Coset.vanishing_succ']
 
 omit [CharP L 2] in
 /-- `W_{i+1}(βᵢ) = 0`, since `βᵢ ∈ U_{i+1}`. -/
 theorem subspaceVanishing_succ_self (i : ℕ) : subspaceVanishing β (i + 1) (β i) = 0 := by
   rw [subspaceVanishing_succ, sub_self, subspaceVanishing_apply_zero, mul_zero]
 
-/-- `Ŵᵢ` is additive in characteristic `2`. -/
+/-- `Ŵᵢ` is additive in characteristic `2` (`AdditiveNTT.Coset.normalized_add`). -/
 theorem normalizedVanishing_add (i : ℕ) (x y : L) :
     normalizedVanishing β i (x + y) = normalizedVanishing β i x + normalizedVanishing β i y := by
-  rw [normalizedVanishing, subspaceVanishing_add, add_div]
-  rfl
+  simp only [normalizedVanishing_eq_normalized, AdditiveNTT.Coset.normalized_add]
 
 omit [CharP L 2] in
 /-- `Ŵ_{i+1}(βᵢ) = 0`. -/
