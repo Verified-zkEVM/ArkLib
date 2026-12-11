@@ -538,7 +538,8 @@ The trees:
    folding the decoded codeword of word `b` by the challenges gives the decoded codeword of `g`.
    `Bad` does not change, since block `b + 1` has no challenge yet
    (`hasFoldingBadEvent_succ_zero_snoc_iff`). A cheating `g` needs no separate case. If `g` is not
-   compliant, the relation after the move holds only through `Bad`, which holds before it too. The theorem needs neither `hbasis` nor `b ≤ k`.
+   compliant, the relation after the move holds only through `Bad`, which holds before it too.
+   The theorem needs neither `hbasis` nor `b ≤ k`.
 3. **The `c` message. Done:** `finalTail_rbrKnowledgeSoundness` in
    `Choreo/Knowledge/FinalValue.lean`. The final value (`finalTail`, the tail of `finalBlock`, with
    `finalBlock_eq_repeatUp_finalTail`) is round-by-round knowledge sound from
@@ -608,8 +609,9 @@ The trees:
      `finalSumcheckOracleConsistent_iff` translates the consistency hypothesis.
      `hasIncrementalBadEvent_legacyOracles_iff`, with the legacy
      `blockBadEventExists_iff_incrementalBadEventExists_last`, translates the bad events.
-     `incrementalFoldingBadEvent_congr_of_val` transports the legacy incremental bad event between
-     the legacy indices `j · ϑ` and the indices `ϑ · j` of the relations.
+     A private adapter of the legacy `incrementalFoldingBadEvent_congr` transports the legacy
+     incremental bad event between the legacy indices `j · ϑ` and the indices `ϑ · j` of the
+     relations.
    - **A named tail.** `closingSteps` could move to `Protocol.lean` with `finalTail`.
 
 ### 7.5 Choreo knowledge lemmas
@@ -693,9 +695,10 @@ The sizes are estimates of new Lean lines.
    for the challenges of block `k`.
 6. **The closing steps** (done, about 340 lines), `Choreo/Knowledge/Query.lean`:
    `closingSteps`, `basefold_eq_repeatUp_closingSteps` and `closingSteps_rbrKnowledgeSoundness`
-   (7.4, item 4). The bound reuses the bridge's `prob_all_queryChecks_le`, whose two hypotheses
-   come from `finalKnowledgeRel` through `finalSumcheckOracleConsistent_iff` and
-   `hasIncrementalBadEvent_legacyOracles_iff`.
+   (7.4, item 4). The bound reuses the bridge's `prob_all_queryChecks_le`. Its two hypotheses hold
+   when `finalKnowledgeRel` fails and the claim check `s' = eq̃(r, r') · c` passes, through
+   `finalSumcheckOracleConsistent_iff` and `hasIncrementalBadEvent_legacyOracles_iff`. They do not
+   follow from `finalKnowledgeRel` itself, which admits histories with a folding bad event.
 7. **Composition** (about 150 lines). `commitBlock`, `finalBlock` and `basefold`.
 
 The total is about 1,800 to 2,300 new lines. The legacy steps, phases and their composition that
