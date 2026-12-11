@@ -24,6 +24,12 @@ the challenges `3` and then `5`.
   `f(5, 3) = 1 + 10 + 9 + 15 = 35 = 0`, and the final oracle holds `0`. The loop rejects the
   false claim `2`, and with the final check (`checkedSumcheck` with
   `FinalEval.oracleSummandRev`) it accepts `1` and rejects `2`.
+* **The final check.** On the honest transcript of `f`, the constant polynomial `1` passes both
+  round checks for the claim `1`: the messages do not depend on the oracle. The loop outputs the
+  final claim `0`, while the final oracle holds `1`. The loop's verifier accepts this transcript,
+  and the verifier with the final check rejects it. A query to the final oracle of the reversed
+  loop makes one query to `f`, at `(5, 3)`. The final check of `recordChallengesRev` over the
+  reversed summand, from the list `[6]`, accepts `1` and rejects `2`.
 * **Recorded points.** From the empty list, `recordChallenges` records `[3, 5]` and
   `recordChallengesRev` records `[5, 3]`, over either summand. Over `oracleSummandRev`, the list
   `[5, 3]` is the point `(5, 3)` of `f` in the order of its variables.
@@ -37,9 +43,11 @@ the challenges `3` and then `5`.
 
 ## Main results
 
-* `#guard`s of the final claims, the final oracle values and the recorded lists.
+* `#guard_msgs` checks of `#eval` runs: the final claims, the final oracle values, the query of
+  the final oracle, the final check, and both records over both summands.
 * `example`s that instantiate the read-back theorems of the four combinations of binding order and
-  record, the language theorem, and soundness of the reversed loop with error `2 · 1 / 7`.
+  record, the read-back theorem for every summand (`eval_sumcheck_poly`), the language theorem, and
+  soundness of the reversed loop with error `2 · 1 / 7`.
 -/
 
 namespace Sumcheck.RelativeBindingOrderTest
@@ -207,6 +215,71 @@ def revTranscript : OracleTranscript (sumcheckProtocol F 1 2) :=
 #eval List.ofFn (sumcheckChallenges F 1 2 revTranscript) == [3, 5] &&
   List.ofFn (sumcheckChallenges F 1 2 revTranscript ∘ Fin.rev) == [5, 3]
 
+/-! ### The final check catches a false final claim -/
+
+/-- The constant polynomial `1` in two variables. Its sum over `{0, 1}²` is `4`. -/
+def one : Input F 1 2 := ⟨1, by decide +kernel⟩
+
+-- On the honest transcript of `f`, the claim `1` about the constant `1` passes both round checks,
+-- and the loop outputs the final claim `0` about the final oracle, which holds `1`. The loop's
+-- verifier accepts, and the verifier with the final check rejects.
+/-- info: true -/
+#guard_msgs in
+#eval
+  match (Choreo.oracleVerifier (Srev.sumcheck D 2)).decisionOn ((1, ()), one) revTranscript with
+  | some ((claim, ()), final) =>
+    claim == 0 && final.val.eval Fin.elim0 == 1 &&
+      ((Choreo.oracleVerifier (Srev.checkedSumcheck D Erev 2)).decisionOn ((1, ()), one)
+        revTranscript).isNone
+  | none => false
+
+-- On the same transcript, the verifier with the final check accepts the claim `1` about `f`.
+/-- info: true -/
+#guard_msgs in
+#eval ((Choreo.oracleVerifier (Srev.checkedSumcheck D Erev 2)).decisionOn ((1, ()), f)
+  revTranscript).isSome
+
+/-- Answer one query to the final oracle of the reversed loop from `f`, and log every query it
+makes to the input oracle. Since the round messages are public, the path bundle has no other
+oracles. -/
+def finalQueryLog : F × List (F × F) :=
+  let tr := revTranscript
+  let data : (pathBundle (input F 1 2) (sumcheckProtocol F 1 2) (toView _ tr).path).Data :=
+    (f, viewMessages _ tr)
+  let log : QueryImpl
+      (pathBundle (input F 1 2) (sumcheckProtocol F 1 2) (toView _ tr).path).spec
+      (StateM (List (F × F))) := ⟨fun q => do
+    match q with
+    | .inl x => modify (· ++ [(x 0, x 1)])
+    | .inr q => nomatch q
+    pure (OracleBundle.answer _ data q)⟩
+  (simulateQ log
+    (((Choreo.oracleVerifier (Srev.sumcheck D 2)).outputMap (1, ()) (toView _ tr)).impl
+      Fin.elim0)).run []
+
+-- The final oracle answers `f(5, 3) = 0` with one query, to the input oracle at `(5, 3)`.
+/-- info: true -/
+#guard_msgs in
+#eval finalQueryLog == (0, [(5, 3)])
+
+/-- Run the honest prover of the reversed loop that prepends the challenges, with its final check
+`Erev.recordChallengesRev`, on the claim `t` about `f` and the starting list `[6]`. The result is
+`true` when the verifier accepts. -/
+def runCheckedRev (t : F) : Bool :=
+  (simulateQ (coins + checkedChallenges)
+    ((Choreo.oracleReduction (Srev.recordChallengesRev.checkedSumcheck D Erev.recordChallengesRev
+      2)).runOutcome (t, ((), [6])) f ())).2.2.isSome
+
+-- The final check of the record accepts `1` and rejects `2`.
+/-- info: true -/
+#guard_msgs in
+#eval runCheckedRev 1 && !runCheckedRev 2
+
+-- `FinalEval.recordChallengesRev` takes the summand implicitly, as `FinalEval.recordChallenges`
+-- does.
+example : Srev.recordChallengesRev.FinalEval := FinalEval.recordChallengesRev Erev
+example : Srev.recordChallenges.FinalEval := FinalEval.recordChallenges Erev
+
 /-- Reverse binding with the point recorded latest first: the final oracle holds `f(p)` and the
 recorded list is `p`, for `p` the challenges latest first. -/
 example (t : F) (tr : OracleTranscript (sumcheckProtocol F 1 2)) :
@@ -224,6 +297,32 @@ example (t : F) (tr : OracleTranscript (sumcheckProtocol F 1 2)) :
       (((oracleSummand F 1).recordChallenges.sumcheck D 2 Unit (t, ((), []))).eval f
         tr).2.1.2.2 = List.ofFn (sumcheckChallenges F 1 2 tr) :=
   eval_sumcheck_oracleSummand_recordChallenges D 2 Unit t f tr
+
+/-- Forward binding with the point recorded latest first: the final oracle holds `f(r)` and the
+recorded list is `r` reversed. -/
+example (t : F) (tr : OracleTranscript (sumcheckProtocol F 1 2)) :
+    (((oracleSummand F 1).recordChallengesRev.sumcheck D 2 Unit (t, ((), []))).eval f
+        tr).2.2.val.eval Fin.elim0 = f.val.eval (sumcheckChallenges F 1 2 tr) ∧
+      (((oracleSummand F 1).recordChallengesRev.sumcheck D 2 Unit (t, ((), []))).eval f
+        tr).2.1.2.2 = (List.ofFn (sumcheckChallenges F 1 2 tr)).reverse :=
+  eval_sumcheck_oracleSummand_recordChallengesRev D 2 Unit t f tr
+
+/-- Reverse binding with the point recorded in draw order: the final oracle holds `f(p)` and the
+recorded list is `p` reversed, for `p` the challenges latest first. -/
+example (t : F) (tr : OracleTranscript (sumcheckProtocol F 1 2)) :
+    (((oracleSummandRev F 1).recordChallenges.sumcheck D 2 Unit (t, ((), []))).eval f
+        tr).2.2.val.eval Fin.elim0 = f.val.eval (sumcheckChallenges F 1 2 tr ∘ Fin.rev) ∧
+      (((oracleSummandRev F 1).recordChallenges.sumcheck D 2 Unit (t, ((), []))).eval f
+        tr).2.1.2.2 = (List.ofFn (sumcheckChallenges F 1 2 tr ∘ Fin.rev)).reverse :=
+  eval_sumcheck_oracleSummandRev_recordChallenges D 2 Unit t f tr
+
+/-- For every summand, the final summand of the loop is the input summand at the challenges in
+draw order: here the reversed summand of `f`, whose value at `r` is `f(r ∘ Fin.rev)`. -/
+example (t : F) (tr : OracleTranscript (sumcheckProtocol F 1 2)) :
+    (Srev.poly ((Srev.sumcheck D 2 Unit (t, ())).eval f tr).2.1.2
+        ((Srev.sumcheck D 2 Unit (t, ())).eval f tr).2.2).val.eval Fin.elim0 =
+      (reverseVars f).val.eval (sumcheckChallenges F 1 2 tr) :=
+  Srev.eval_sumcheck_poly D 2 Unit (t, ()) f tr
 
 /-- The claims about the reversed summand are those of plain Sum-check. -/
 example (k : ℕ) : (oracleSummandRev F 1).language D k = (oracleSummand F 1).language D k :=
