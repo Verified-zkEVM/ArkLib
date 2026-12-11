@@ -8,7 +8,7 @@ module
 public import ArkLib.Interactive.Choreo.Composition
 
 /-!
-# Repetition of a script family (`Choreo.repeatUp`)
+# Repetition of a script family (`Choreo.repeatUp`, `Choreo.repeatDown`)
 
 A protocol with rounds runs one script per round. Round `i` takes a statement of type `T i` with
 the oracles `B i`, and produces a statement of type `T (i + 1)` with the oracles `B (i + 1)`.
@@ -21,6 +21,12 @@ rounds that run, such as an entry of a folding schedule of length `n`. The state
 oracle bundles, the prover's state types and the round protocols are families indexed by `ℕ`. A
 round reads them at the value of its index.
 
+Some protocols count their rounds down. Sum-check indexes its claims by the number of variables
+left: round `k` takes a claim with `k + 1` variables left to a claim with `k` variables left.
+`Choreo.repeatDown n body tail` runs the rounds `body (n - 1), …, body 0` and then `tail`. Round `k`
+is a script from a statement of type `T (k + 1)` with the oracles `B (k + 1)`, to a statement of
+type `T k` with the oracles `B k`. The loop starts from `T n` and the tail from `T 0`.
+
 ## Main definitions
 
 * `Choreo.repeatProtocol p n q`: the protocol of the loop, `p 0`, …, `p (n - 1)` and then `q`.
@@ -28,12 +34,19 @@ round reads them at the value of its index.
 * `Choreo.repeatNodes n f g`: a function on the challenge nodes of `repeatProtocol p n q`. It is
   built from one function on the challenge nodes of each round and one on those of the tail. It
   combines the samplers and the round-by-round errors of the rounds.
+* `Choreo.repeatDownProtocol p n q`: the protocol of a loop that counts down,
+  `p (n - 1)`, …, `p 0` and then `q`.
+* `Choreo.repeatDown n body tail`: the loop that counts down, a script from `T n`.
+* `Choreo.repeatDownNodes n f g`: the analog of `repeatNodes` for `repeatDownProtocol p n q`.
 
 ## Main statements
 
 * `Choreo.repeatUp_zero`, `Choreo.repeatUp_succ`: the defining equations, both `rfl`.
 * `Choreo.repeatNodes_le`: a bound on every round's function and on the tail's function bounds
   the combined function.
+* `Choreo.repeatDown_zero`, `Choreo.repeatDown_succ`: the defining equations of `repeatDown`,
+  both `rfl`.
+* `Choreo.repeatDownNodes_le`: the analog of `repeatNodes_le` for `repeatDownNodes`.
 
 ## Implementation notes
 
@@ -52,6 +65,19 @@ unfolding, up to the order in which the definitions unfold. Peeling the first ro
 associativity of `FreeM.append` on protocol indices, which holds only up to a cast. The library
 states the composition laws for the loop round by round, from the back, and has no front-peel
 equation (intended, not existing).
+
+`repeatDown` needs no accumulator. `repeatDown (n + 1) body tail` runs round `body (Fin.last n)`
+and then the loop `repeatDown n` of the other rounds, which ends with the tail. The round
+`body (Fin.last n)` starts at `↑(Fin.last n) + 1`, which is `n + 1` by definition, and ends at
+`↑(Fin.last n)`, which is `n`, where the loop of the other rounds starts. So every boundary type
+agrees by definition here too. The first round to run is peeled off the front, and the defining
+equation `repeatDown_succ` is the front-peel equation for this loop. `repeatDownProtocol` and
+`repeatDownNodes` follow the same recursion, and every theorem about the loop is an induction on
+`n` that composes the first round with the loop of the other rounds.
+
+A protocol whose claims are indexed by what is left, such as Sum-check, uses `repeatDown`. With
+`repeatUp`, round `i` of such a protocol would go from the index `n - i` to `n - (i + 1)`, and
+every round would need a cast from `n - i - 1 + 1` to `n - i`.
 -/
 
 @[expose] public section
@@ -172,6 +198,124 @@ theorem repeatNodes_le {p : ℕ → FreeM P Unit} {α : Type} [LE α] {e : α} :
           (hf (Fin.last n)) fun _ => hg)
 
 end repeatNodes
+
+/-! ### Loops that count down -/
+
+/-- **The protocol of a loop that counts down.** The protocols `p (n - 1), …, p 0` of the rounds,
+then the protocol `q` of the tail, each appended to the next with `FreeM.append`. The recursion
+puts the first round, `p (n - 1)`, in front of the protocol of the other rounds, as `repeatDown`
+does. -/
+def repeatDownProtocol {P : PFunctor.{1, 0}} (p : ℕ → FreeM P Unit) :
+    ℕ → FreeM P Unit → FreeM P Unit
+  | 0, q => q
+  | n + 1, q => FreeM.append (p n) fun _ => repeatDownProtocol p n q
+
+/-- The protocol of a loop of no rounds that counts down is the tail's protocol. -/
+@[simp]
+theorem repeatDownProtocol_zero {P : PFunctor.{1, 0}} (p : ℕ → FreeM P Unit) (q : FreeM P Unit) :
+    repeatDownProtocol p 0 q = q :=
+  rfl
+
+/-- The protocol of a loop of `n + 1` rounds that counts down is `p n`, then the protocol of the
+loop of the other `n` rounds. -/
+theorem repeatDownProtocol_succ {P : PFunctor.{1, 0}} (p : ℕ → FreeM P Unit) (n : ℕ)
+    (q : FreeM P Unit) :
+    repeatDownProtocol p (n + 1) q = FreeM.append (p n) fun _ => repeatDownProtocol p n q :=
+  rfl
+
+section repeatDown
+
+variable {m : Mode}
+
+variable {T : ℕ → Type} {B : ℕ → OracleBundle} {W : ℕ → Type} {p : ℕ → m.Tree}
+  {Out : OracleBundle} {R StmtOut : Type}
+
+/-- **A loop of rounds that counts down.** `repeatDown n body tail` runs round `body (n - 1)` on
+its input statement, then `body (n - 2)` on the statement that round `n - 1` outputs, and so on
+down to `body 0`. It then runs `tail` on the statement that round `0` outputs. Round `k` is a
+script from a statement of type `T (k + 1)` with the oracles `B (k + 1)`, to a statement of type
+`T k` with the oracles `B k`. The honest prover's state has type `W (k + 1)` at the start of round
+`k`. The protocol of the loop is `repeatDownProtocol p n q`. The `repeat downward` line of the
+`protocol` notation expands to it.
+
+The recursion runs the first round, `body (Fin.last n)`, in front of the loop of the other rounds.
+The statement type, the oracles and the prover's state type at every boundary agree by definition
+(see the module documentation). -/
+def repeatDown : (n : ℕ) → {q : m.Tree} →
+    (body : (k : Fin n) → T (k + 1) →
+      Choreo m (.base (B (k + 1))) (B k) (W (k + 1)) (W k) (T k) (p k)) →
+    (tail : T 0 → Choreo m (.base (B 0)) Out (W 0) R StmtOut q) →
+    T n → Choreo m (.base (B n)) Out (W n) R StmtOut (repeatDownProtocol p n q)
+  | 0, _, _, tail => tail
+  | n + 1, _, body, tail => fun x =>
+      (body (Fin.last n) x).bind (repeatDown n (fun k => body k.castSucc) tail)
+
+/-- A loop of no rounds that counts down is its tail. -/
+@[simp]
+theorem repeatDown_zero {q : m.Tree}
+    (body : (k : Fin 0) → T (k + 1) →
+      Choreo m (.base (B (k + 1))) (B k) (W (k + 1)) (W k) (T k) (p k))
+    (tail : T 0 → Choreo m (.base (B 0)) Out (W 0) R StmtOut q) :
+    repeatDown 0 body tail = tail :=
+  rfl
+
+/-- A loop of `n + 1` rounds that counts down is its first round, `body (Fin.last n)`, followed
+by the loop of the other `n` rounds and the tail. -/
+theorem repeatDown_succ (n : ℕ) {q : m.Tree}
+    (body : (k : Fin (n + 1)) → T (k + 1) →
+      Choreo m (.base (B (k + 1))) (B k) (W (k + 1)) (W k) (T k) (p k))
+    (tail : T 0 → Choreo m (.base (B 0)) Out (W 0) R StmtOut q) :
+    repeatDown (n + 1) body tail = fun x =>
+      (body (Fin.last n) x).bind (repeatDown n (fun k => body k.castSucc) tail) :=
+  rfl
+
+end repeatDown
+
+section repeatDownNodes
+
+variable {P : PFunctor.{1, 0}} {roles : PFunctor.Lens P rolePoly0} {M : Type → Type}
+
+/-- **A function on the challenge nodes of a loop that counts down.** It combines a function
+`f k` on the challenge nodes of each round's protocol `p k` with a function `g` on those of the
+tail's protocol `q`. A challenge node of `repeatDownProtocol p n q` is a challenge node of one
+round or of the tail, and the combined function takes the value there. It follows the recursion
+of `repeatDownProtocol`, with `combineDraw` at each step. The samplers and the round-by-round
+errors of a loop that counts down are such combinations. -/
+def repeatDownNodes {p : ℕ → FreeM P Unit} :
+    (n : ℕ) → (q : FreeM P Unit) →
+    (f : (k : Fin n) → (c : ChallengeNode roles (p k)) → M (challengeSpec roles (p k) c)) →
+    (g : (c : ChallengeNode roles q) → M (challengeSpec roles q c)) →
+    (c : ChallengeNode roles (repeatDownProtocol p n q)) →
+      M (challengeSpec roles (repeatDownProtocol p n q) c)
+  | 0, _, _, g => g
+  | n + 1, q, f, g =>
+      combineDraw roles (p n) (fun _ => repeatDownProtocol p n q) (f (Fin.last n))
+        fun _ => repeatDownNodes n q (fun k => f k.castSucc) g
+
+/-- On a loop of no rounds that counts down, the combined function is the tail's function. -/
+@[simp]
+theorem repeatDownNodes_zero {p : ℕ → FreeM P Unit} (q : FreeM P Unit)
+    (f : (k : Fin 0) → (c : ChallengeNode roles (p k)) → M (challengeSpec roles (p k) c))
+    (g : (c : ChallengeNode roles q) → M (challengeSpec roles q c)) :
+    repeatDownNodes 0 q f g = g :=
+  rfl
+
+/-- **A uniform bound on the node function of a loop that counts down.** If every round's
+function and the tail's function are at most `e` at every challenge node, then the combined
+function is at most `e` at every challenge node. -/
+theorem repeatDownNodes_le {p : ℕ → FreeM P Unit} {α : Type} [LE α] {e : α} :
+    (n : ℕ) → (q : FreeM P Unit) →
+    (f : (k : Fin n) → ChallengeNode roles (p k) → α) → (g : ChallengeNode roles q → α) →
+    (∀ k c, f k c ≤ e) → (∀ c, g c ≤ e) →
+    ∀ c, repeatDownNodes (M := fun _ => α) n q f g c ≤ e
+  | 0, _, _, _, _, hg => hg
+  | n + 1, q, f, g, hf, hg =>
+      combineDraw_le roles (p n) (fun _ => repeatDownProtocol p n q) (f (Fin.last n))
+        (fun _ => repeatDownNodes (M := fun _ => α) n q (fun k => f k.castSucc) g)
+        (hf (Fin.last n)) fun _ =>
+          repeatDownNodes_le n q (fun k => f k.castSucc) g (fun k => hf k.castSucc) hg
+
+end repeatDownNodes
 
 end Choreo
 
