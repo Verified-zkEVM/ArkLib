@@ -946,10 +946,11 @@ whenever one exists. The full-transcript condition splits on the input `x`:
 
 - Inside the language, `batchedProximityLanguage_eq` gives a witness, and the epsilon term
   satisfies the input relation.
-- Outside the language, the seed is bad. FRI's relation at the combined word gives a polynomial
-  `p` of degree less than `2 ^ (∑ j, s j) * d` at relative distance less than `δ` from the
-  combined word. The evaluation of `p` is a codeword, the combined word has relative distance at
-  most `δ` from `C`, and `BatchBad` holds (`batchBad_of_proximityRelation`).
+- Outside the language, a strict FRI witness implies that the seed is bad. FRI's relation at the
+  combined word gives a polynomial `p` of degree less than `2 ^ (∑ j, s j) * d` at relative
+  distance less than `δ` from the combined word. The evaluation of `p` is a codeword, the combined
+  word has relative distance at most `δ` from `C`, and `BatchBad` holds
+  (`batchBad_of_proximityRelation`).
 
 **Strict and closed radii.** FRI's relation is strict, and `BatchBad` is closed. A strict bound
 implies the closed one at the same `δ`, and the round composes at one radius with no loss. This is
