@@ -19,8 +19,11 @@ its verifier, and the expected verdicts are the same:
   with the challenges `2` and `7`. Its verifier rejects the cheating transcript for the false
   claim `16`, whose round checks pass and whose final claim is false.
 * `Smul.checkedSumcheck D Emul 2` over the product `f · h` accepts `16` and rejects `15`.
+* `G.zeroCheckReduction 2` outputs, on `g` with `τ = (3, 5)`, the final claim with target `10`
+  and scalar `eq(τ, (2, 7)) = 13`, the claim that the rounds reach by hand.
 * `G.zeroCheck EG 2` accepts `g`, which vanishes on the cube, with `τ = (3, 5)`, and rejects
-  `x₀ x₁`. With the root `τ = (0, 5)` of the zero-check round it accepts `x₀ x₁`.
+  `x₀ x₁`. With `τ = (0, 5)`, a root of the multilinear extension `τ₀ τ₁` of the cube values of
+  `x₀ x₁`, it accepts `x₀ x₁`.
 
 The first checks confirm by `rfl` that the loop is the `repeatDown` iteration of the round and
 that it unfolds one round at a time. The next checks read the output claim of the loop on the
@@ -139,12 +142,30 @@ def runCheckedBlock {deg : ℕ} {S' : Summand F deg} (E' : S'.FinalEval) (t : F)
 
 /-! ### The zero-check -/
 
-/-- The challenge handler of the zero-check with two variables, which answers `τ`, then `2` and
-`7` in the loop over `G.eqWeighted`. -/
+/-- The challenge handler of the zero-check reduction with two variables, which answers `τ`, then
+`2` and `7` in the loop over `G.eqWeighted`. -/
+def zeroCheckReductionChallenges (τ : Fin 2 → F) :
+    QueryImpl (challengeSpec oracleRoles (zeroCheckReductionProtocol F 2 2)) Id where
+  toFun := combineDraw oracleRoles (eqPointProtocol F 2) _ (tauChallenge τ) fun _ =>
+    loopChallenges 3 2 7
+
+/-- The challenge handler of the zero-check with two variables: that of the zero-check reduction.
+The final check draws no challenge. -/
 def zeroCheckChallenges (τ : Fin 2 → F) :
-    QueryImpl (challengeSpec oracleRoles (zeroCheckSumcheckProtocol F 2 2)) Id where
-  toFun := combineDraw oracleRoles (zeroCheckProtocol F 2) _ (tauChallenge τ) fun _ =>
-    checkedChallenges 3
+    QueryImpl (challengeSpec oracleRoles (zeroCheckProtocol F 2 2)) Id where
+  toFun := combineDraw oracleRoles (zeroCheckReductionProtocol F 2 2) _
+    (zeroCheckReductionChallenges τ) fun _ c => c.val.elim
+
+-- The zero-check reduction on `g` with `τ = (3, 5)` outputs the final claim that the parts reach
+-- one after the other: target `10`, scalar `eq(τ, (2, 7)) = 13`, and the final oracle holds
+-- `g(2, 7) = 6`.
+/-- info: true -/
+#guard_msgs in
+#eval
+  match (simulateQ (coins + zeroCheckReductionChallenges ![3, 5])
+      ((Choreo.oracleReduction (G.zeroCheckReduction 2)).runOutcome () g ())).2.2 with
+  | some ((t, ((), c, _)), o) => t == 10 && c == 13 && o.val.eval Fin.elim0 == 6
+  | none => false
 
 /-- Run the honest prover of `G.zeroCheck EG 2` against its verifier on the claim that the oracle
 polynomial `p` vanishes on the cube, with the point `τ`. The result is `true` when the verifier
@@ -153,8 +174,8 @@ def runZeroCheckBlock (p : Input F 2 2) (τ : Fin 2 → F) : Bool :=
   (simulateQ (coins + zeroCheckChallenges τ)
     ((Choreo.oracleReduction (G.zeroCheck EG 2)).runOutcome () p ())).2.2.isSome
 
--- The zero-check accepts `g` with `τ = (3, 5)` and rejects `x₀ x₁`. With the root `τ = (0, 5)`
--- it accepts `x₀ x₁`.
+-- The zero-check accepts `g` with `τ = (3, 5)` and rejects `x₀ x₁`. With `τ = (0, 5)`, a root
+-- of the multilinear extension `τ₀ τ₁` of the cube values of `x₀ x₁`, it accepts `x₀ x₁`.
 /-- info: true -/
 #guard_msgs in
 #eval runZeroCheckBlock g ![3, 5] && !runZeroCheckBlock corner ![3, 5] &&
@@ -206,7 +227,7 @@ example :
 
 /-- Perfect completeness of the zero-check with two variables. -/
 example (oracle :
-    StatefulOracle unifSpec (challengeSpec oracleRoles (zeroCheckSumcheckProtocol F 2 2))) :
+    StatefulOracle unifSpec (challengeSpec oracleRoles (zeroCheckProtocol F 2 2))) :
     (Choreo.oracleReduction (G.zeroCheck EG 2)).completeness oracle
       {q | q.1 ∈ G.zeroCheckLanguage 2} Set.univ 0 :=
   G.zeroCheck_completeness EG 2 oracle
@@ -214,7 +235,7 @@ example (oracle :
 /-- Soundness of the zero-check with two variables, with error `2 / 17 + 2 * (3 / 17)`. -/
 example :
     (Choreo.oracleVerifier (G.zeroCheck EG 2)).soundness
-      (.ofStateless ⟨Choreo.uniformDraw (zeroCheckSumcheckProtocol F 2 2)⟩)
+      (.ofStateless ⟨Choreo.uniformDraw (zeroCheckProtocol F 2 2)⟩)
       (G.zeroCheckLanguage 2) Set.univ
       ((((2 : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞) +
         (2 : ℝ≥0∞) * (((3 : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞)) := by
@@ -253,7 +274,7 @@ example (g₀ g₁ : Sumcheck.Impl.Representation.Message F 3) :
 example :
     (Choreo.oracleVerifier (G.zeroCheck EG 2)).rbrKnowledgeSoundnessOfNodes
       (fun c (_ : Unit) => c ∈ G.zeroCheckLanguage 2) (fun _ _ out (_ : Unit) => out ∈ Set.univ)
-      ⟨Choreo.uniformDraw (zeroCheckSumcheckProtocol F 2 2)⟩ (zeroCheckRbrError F 2 2) :=
+      ⟨Choreo.uniformDraw (zeroCheckProtocol F 2 2)⟩ (zeroCheckRbrError F 2 2) :=
   G.zeroCheck_rbrKnowledgeSoundness EG 2
 
 end Sumcheck.RelativeCheckedTest
@@ -272,6 +293,10 @@ run_cmd do
       ``Sumcheck.Relative.Summand.checkedSumcheck_rbrSoundness,
       ``Sumcheck.Relative.Summand.checkedSumcheck_soundness,
       ``Sumcheck.Relative.Summand.checkedSumcheck_rbrKnowledgeSoundness,
+      ``Sumcheck.Relative.Summand.zeroCheckReduction_perfectlyComplete,
+      ``Sumcheck.Relative.Summand.zeroCheckReduction_rbrSoundness,
+      ``Sumcheck.Relative.Summand.zeroCheckReduction_soundness,
+      ``Sumcheck.Relative.Summand.zeroCheckReduction_rbrKnowledgeSoundness,
       ``Sumcheck.Relative.Summand.zeroCheck_perfectlyComplete,
       ``Sumcheck.Relative.Summand.zeroCheck_rbrSoundness,
       ``Sumcheck.Relative.Summand.zeroCheck_soundness,
