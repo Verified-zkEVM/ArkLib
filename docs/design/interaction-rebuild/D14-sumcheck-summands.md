@@ -443,9 +443,9 @@ Items 1, 3 and 5 describe existing code where they name declarations in
    and `G.Stmt k` holds the public input. `G.fixOracle r` answers a query `(r_x, r_y)` to a matrix
    table with the query `(Fin.cons r r_x, r_y)` and passes witness queries through. This summand
    changes when its public statement changes, like the public summand in the tests.
-3. **The final check.** The loop `S.sumcheck` outputs its final claim and does not check it. A summand need not
-   allow a check by queries. For example, take a bundle whose data is a scalar `b` and which has no
-   queries, let `poly x b` be the constant `b` at every arity, and let `fixOracle r` be the
+3. **The final check.** The loop `S.sumcheck` outputs its final claim and does not check it. A
+   summand need not allow a check by queries. For example, take a bundle whose data is a scalar
+   `b` and which has no queries, let `poly x b` be the constant `b` at every arity, and let `fixOracle r` be the
    identity. This summand satisfies `poly_fix`, and two values of `b` give different true targets
    while every query program sees the same answers. Openings for this query interface cannot tell
    them apart either. A final check is therefore a capability in addition to `Summand`,
@@ -466,8 +466,8 @@ Items 1, 3 and 5 describe existing code where they name declarations in
    the result against the target. It accepts exactly the claims of `S.language D 0`
    (`decisionOn_finalCheck`), and it is perfectly complete and sound with error `0`
    (`finalCheck_completeness`, `finalCheck_rbrSoundness`, `finalCheck_soundness`).
-   `Summand.checkedSumcheck` (`Checked.lean`) runs it after the loop. A program `eval` exists only if the constant `S.poly x o`
-   depends on `o` only through the answers of the bundle. This is D10's extensionality criterion,
+   `Summand.checkedSumcheck` (`Checked.lean`) runs it after the loop. A program `eval` exists
+   only if the constant `S.poly x o` depends on `o` only through the answers of the bundle. This is D10's extensionality criterion,
    applied to the final claim. Spartan's first Sum-check has such a program, with
    `Spartan.VirtualOracle.first` as the reference computation. That function takes the original
    `τ`, the full row point and the original matrix tables. Its counterpart at arity zero queries

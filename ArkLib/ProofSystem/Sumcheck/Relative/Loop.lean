@@ -21,7 +21,8 @@ prover's private state, which every round passes on, and it defaults to `Unit`.
 -- S.sumcheck D n W
 protocol
   input c
-  repeat downward k < n : R × S.Stmt k, oracles S.Oracle k, witness W
+  repeat downward k < n : R × S.Stmt k, oracles S.Oracle k, witness W,
+      protocol roundTree R deg
     run S.round D k W
   input c, oracles o
   output c, oracles o
