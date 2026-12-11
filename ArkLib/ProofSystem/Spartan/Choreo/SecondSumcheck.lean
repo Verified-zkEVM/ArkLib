@@ -98,6 +98,9 @@ result with the target.
 * `Spartan.mem_language_zero_batchedSummand_iff`,
   `Spartan.mem_language_zero_batchedSummand_encodeMatrices_iff`: the final claim, as the final
   check reads it.
+* `Spartan.fixStmts_batchedSummand`, `Spartan.fixOracles_batchedSummand_f`,
+  `Spartan.columnPoint_ofFn`: after the second Sum-check, the list of column challenges is the
+  challenges in draw order, the oracles are unchanged, and the column point is the challenges.
 
 ## Implementation notes
 
@@ -116,9 +119,10 @@ result with the target.
   `pre.length + k = ℓ_n`, for which the point is `pre` followed by `y`.
 * **The prover state.** The witness is an oracle of the summand, and the honest prover reads it
   from the oracle data. The completeness theorems use the invariant `⊤`.
-* **The batched value.** `batchedValue ρ v` is written out as `ρ_A v_A + ρ_B v_B + ρ_C v_C`, which
-  the verifier computes with no `Finset` sum. It is `∑ i, ρ i * v i` (`batchedValue_eq_sum`), the
-  form that the probability bound of the batching step reads.
+* **The batched value.** `batchedValue ρ v` is written out as the left-associated sum
+  `ρ_A v_A + ρ_B v_B + ρ_C v_C`, which the verifier computes with no `Finset` sum. It is
+  `∑ i, ρ i * v i` (`batchedValue_eq_sum`), the form that the probability bound of the batching
+  step reads.
 
 ## References
 
@@ -464,6 +468,45 @@ theorem batchedSummand_fixStmt {k : ℕ} (r : R) (x : R1CS.Statement R pp.toSize
     (batchedSummand R pp).fixStmt r (x, ρ, pre) =
       (x, ρ, ⟨pre.1 ++ [r], length_append_singleton_add _ r pre.2⟩) :=
   rfl
+
+/-- **The statement after every column variable is fixed**, to `r 0`, …, `r (k - 1)` in this
+order: the list of column challenges is `pre` followed by `r`, and the public input and the
+coefficients stay. -/
+theorem fixStmts_batchedSummand {k : ℕ} (r : Fin k → R) (x : R1CS.Statement R pp.toSizeR1CS)
+    (ρ : R1CS.MatrixIdx → R) (pre : {pre : List R // pre.length + k = pp.ℓ_n}) :
+    (batchedSummand R pp).fixStmts r (x, ρ, pre) =
+      (x, ρ, ⟨pre.1 ++ List.ofFn r, by rw [List.length_append, List.length_ofFn]; omega⟩) := by
+  induction k with
+  | zero =>
+    obtain ⟨pre, h⟩ := pre
+    simp only [List.ofFn_zero, List.append_nil]
+    rfl
+  | succ k ih =>
+    refine (ih (Fin.tail r) (pre := ⟨pre.1 ++ [r 0], length_append_singleton_add _ _ pre.2⟩)).trans
+      ?_
+    simp only [List.ofFn_succ, List.append_assoc, List.singleton_append]
+    rfl
+
+/-- **The oracles after every column variable is fixed** are the oracles before: each fix keeps the
+oracles (`OracleMap.id`). -/
+@[simp]
+theorem fixOracles_batchedSummand_f {k : ℕ} (r : Fin k → R)
+    (o : ((batchedSummand R pp).Oracle k).Data) :
+    ((batchedSummand R pp).fixOracles r).f o = o := by
+  induction k with
+  | zero => rfl
+  | succ k ih => exact ih (Fin.tail r) o
+
+omit [DecidableEq R] in
+/-- **The column point of the challenges.** With the `n` challenges `r` as the list of fixed
+coordinates, the column point with `n` coordinates is `r`, whatever the coordinates `y` left after
+them. -/
+@[simp]
+theorem columnPoint_ofFn {n k : ℕ} (r : Fin n → R) (y : Fin k → R) :
+    (columnPoint (List.ofFn r) y : Fin n → R) = r := by
+  funext i
+  simp only [columnPoint]
+  rw [List.getD_append _ _ _ _ (by simp), List.getD_eq_getElem _ _ (by simp), List.getElem_ofFn]
 
 omit [DecidableEq R] in
 /-- The grid `![0, 1]` sends a point of the cube to the point with the cast coordinates. -/
