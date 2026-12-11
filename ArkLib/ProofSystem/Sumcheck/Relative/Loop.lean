@@ -24,7 +24,7 @@ protocol
   repeat downward k < n : R × S.Stmt k, oracles S.Oracle k, witness W,
       protocol roundTree R deg
     run S.round D k W
-  input c, oracles o
+  input c, oracles o : S.Oracle 0
   output c, oracles o
 ```
 
@@ -223,7 +223,8 @@ variable [Nontrivial R]
 to claims with none. It runs `S.round D k W` for `k = n - 1, …, 0`, and each round draws its
 challenge from `R`. The prover's private state has type `W`, which defaults to `Unit`, and every
 round passes it on. The lines after the loop pass the final claim and its oracles on unchanged:
-the loop does not check the final claim. -/
+the loop does not check the final claim. The `input` line after the loop names the oracles at the
+end of the loop, those of the claim with no variables left, `S.Oracle 0`. -/
 def sumcheck (n : ℕ) (W : Type := Unit) :
     Choreo.OracleScript (R × S.Stmt n) (S.Oracle n) (R × S.Stmt 0) (S.Oracle 0)
       (sumcheckProtocol R deg n) W W :=
@@ -232,7 +233,7 @@ def sumcheck (n : ℕ) (W : Type := Unit) :
     repeat downward k < n : R × S.Stmt k, oracles S.Oracle k, witness W,
         protocol roundTree R deg
       run S.round D k W
-    input c, oracles o
+    input c, oracles o : S.Oracle 0
     output c, oracles o
 
 /-- **The loop is `Choreo.repeatDown` over the rounds.** Its tail is the loop of no rounds,
