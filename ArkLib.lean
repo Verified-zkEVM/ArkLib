@@ -1298,6 +1298,8 @@ public import ArkLib.ProofSystem.Sumcheck.Relative.Checked
 public import ArkLib.ProofSystem.Sumcheck.Relative.Codec
 public import ArkLib.ProofSystem.Sumcheck.Relative.CodecLoop
 public import ArkLib.ProofSystem.Sumcheck.Relative.CodecRound
+public import ArkLib.ProofSystem.Sumcheck.Relative.CodecSubsetLoop
+public import ArkLib.ProofSystem.Sumcheck.Relative.CodecSubsetRound
 public import ArkLib.ProofSystem.Sumcheck.Relative.FinalEval
 public import ArkLib.ProofSystem.Sumcheck.Relative.Loop
 public import ArkLib.ProofSystem.Sumcheck.Relative.Round
