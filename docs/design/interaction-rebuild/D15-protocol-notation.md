@@ -252,8 +252,9 @@ The security of a block with `run` and `repeat` lines follows from that of the s
   `OracleVerifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness_uniform`
   (`ArkLib/Interactive/Security/Implications/KnowledgeSoundness.lean`), whose extractor
   `KnowledgeStateFunction.oracleStraightLineExtractor` runs the backward maps of the knowledge
-  state function along the transcript. It needs the same decoder condition `hrel` as the
-  corollaries above, and no plain verifier or sampler transport.
+  state function along the transcript. It needs a decoder condition `hrel` like that of the
+  corollaries above, restricted to the witnesses that the output decoder reads from the prover's
+  output. It needs no plain verifier or sampler transport.
   `ArkLibTest/Interactive/Choreo/Extraction.lean` applies it to the toy block and to two rounds of
   Sum-check, with error `2 / 17`. It also runs the extractor of the first step of the toy block on
   concrete transcripts over `ZMod 17`.

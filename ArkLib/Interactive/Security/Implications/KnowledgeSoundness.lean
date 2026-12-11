@@ -66,9 +66,10 @@ error.
   The classical definition reads the prover's output witness through an output decoder `D` and
   judges it with the output relation `outputRelation`. The map `decode` turns the witness that `D`
   gives into an output witness of `F`. The hypothesis `hrel` asks that the result is valid
-  whenever the verifier accepts the output statement and the decoded witness is in
-  `outputRelation`. With `W := fun _ _ => Unit` and `decode := fun _ _ _ => some ()`, `hrel` says
-  that `outputRelation` implies `relOut` on accepted outputs.
+  whenever the verifier accepts the output statement, `D` reads the witness from the prover's
+  output, and the witness is in `outputRelation`. It concerns only witnesses that `D` can return.
+  With `W := fun _ _ => Unit` and `decode := fun _ _ _ => some ()`, `hrel` says that
+  `outputRelation` implies `relOut` on accepted outputs.
 * **The world.** For a plain verifier the classical experiment `world.prod (.ofStateless draw)`
   answers the ambient queries with the world `world` and draws every challenge fresh from `draw`.
   Round-by-round knowledge soundness is stated over `world.impl`, and both notions therefore
@@ -279,10 +280,10 @@ def extractOutcome
   | some t => (D.reader obs t h).bind fun out =>
       (decode stmt obs.1 out).bind (F.extractAlong stmt obs.1)
 
-/-- Suppose that the verdict `verdict` accepts, the decoder `D` gives an output witness in the
-output relation, and `decode` maps it to a valid output witness of `F`. If extraction at the
-outcome then finds no valid input witness, the bad challenges of `F` escape along the
-transcript. -/
+/-- Suppose that the verdict `verdict` accepts, the decoder `D` reads an output witness in the
+output relation from the prover's output `out`, and `decode` maps it to a valid output witness of
+`F`. If extraction at the outcome then finds no valid input witness, the bad challenges of `F`
+escape along the transcript. -/
 theorem escapeAlong_of_extractOutcome
     (F : KnowledgeStateFunction roles protocol StmtIn W (fun _ => WitIn) relIn validOutput)
     (D : Extractor.OutputDecoder (roles := roles) (ProverOut := ProverOut) (WitOut := WitOut)
@@ -290,8 +291,9 @@ theorem escapeAlong_of_extractOutcome
     (decode : ∀ stmt tr, WitOut tr → Option (W stmt tr))
     {outputRelation : Set (StmtOut × DecodedWit)} (stmt : StmtIn)
     (tr : Generic.Transcript roles protocol) (out : ProverOut tr) (verdict : Option StmtOut)
-    (hrel : ∀ t w, verdict = some t → (t, w) ∈ outputRelation →
-      ∃ d, decode stmt tr (D.convert tr t w) = some d ∧ validOutput stmt tr d)
+    (hrel : ∀ t w, verdict = some t → D.witness ⟨tr, out, some t⟩ t rfl = some w →
+      (t, w) ∈ outputRelation → ∃ d, decode stmt tr (D.convert tr t w) = some d ∧
+        validOutput stmt tr d)
     (valid : D.judgement.valid outputRelation ⟨tr, out, verdict⟩)
     (fail : ∀ wit ∈ F.extractOutcome D decode stmt ⟨tr, out, verdict⟩, ¬ relIn stmt wit) :
     EscapeAlong roles protocol (fun pathPrefix history => F.BadSeen stmt pathPrefix history)
@@ -302,7 +304,7 @@ theorem escapeAlong_of_extractOutcome
   | some verdict =>
     obtain rfl := Option.some.inj ht
     change D.witness ⟨tr, out, some verdict⟩ verdict rfl = some w at hw
-    obtain ⟨d, hd, hout⟩ := hrel verdict w rfl related
+    obtain ⟨d, hd, hout⟩ := hrel verdict w rfl hw related
     refine F.escapeAlong_of_badChallengeAlong stmt tr d
       (F.extraction_failure_implies_badChallengeAlong stmt tr d hout fun wit hwit hin => ?_)
     refine fail wit ?_ hin
@@ -389,7 +391,7 @@ theorem Verifier.prEvent_experiment_le_of_escape
         ε (spineChallenge plainRoles pathPrefix h))
     (stmt : StmtIn) (event : Outcome plainRoles protocol ProverOut StmtOut → Prop)
     (escape : ∀ tr out verdict,
-      (∀ t, verdict = some t → V.validAcceptance world.impl stmt tr {out | out = t}) →
+      (∀ t, verdict = some t → V.validAcceptance world.impl stmt tr {t}) →
       event ⟨tr, out, verdict⟩ → EscapeAlong plainRoles protocol G tr)
     (prover : ProverStrategy (unifSpec + ambient) protocol ProverOut) :
     Pr{let obs ← (world.prod (.ofStateless draw)).experiment (V.runWithCoins stmt prover)}[
@@ -418,7 +420,7 @@ theorem Verifier.prEvent_experiment_le_of_escape
   obtain ⟨verdict, hverdict, hevent⟩ := (prEvent_pos_iff _ _).mp hpos
   refine escape tr out verdict (fun t ht => ?_) hevent
   subst ht
-  exact Verifier.validAcceptance_of_mem_support hverdict rfl
+  exact Verifier.validAcceptance_of_mem_support hverdict (Set.mem_singleton t)
 
 variable {world : StatefulOracle unifSpec ambient} {V : Verifier ambient protocol StmtIn StmtOut}
   {inputRelation : Set (StmtIn × WitIn)} {outputRelation : Set (StmtOut × DecodedWit)}
@@ -432,18 +434,19 @@ local notation "KState" => KnowledgeStateFunction plainRoles protocol StmtIn W (
 
 /-- **Round-by-round knowledge soundness implies knowledge soundness, for one extractor.** Let `F`
 be a knowledge state function of `V` over the world `world` whose bad challenges at each node `c`
-have probability at most `ε c` under `draw`. Let `decode` turn the output witness that `D`
-converts into an output witness of `F`, preserving the output relation on valid acceptances.
-Then the straight-line extractor of `F` and `decode` makes `V` classically knowledge sound against
-`world` with challenges drawn by `draw`, with error the supremum over shape paths of the summed
-node errors. -/
+have probability at most `ε c` under `draw`. Suppose that `V` accepts an output statement `t`, that
+`D` reads a witness `w` from the prover's output, and that `(t, w)` is in the output relation.
+Let `decode` then turn the conversion of `w` into a valid output witness of `F` (`hrel`). Then the
+straight-line extractor of `F` and `decode` makes `V` classically knowledge sound against `world`
+with challenges drawn by `draw`, with error the supremum over shape paths of the summed node
+errors. -/
 theorem Verifier.classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundness (F : KState)
     (bounded : F.LocallyBoundedOfNodes draw ε)
     (D : Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut) (WitOut := WitOut)
       StmtOut DecodedWit)
     (decode : ∀ stmt tr, WitOut tr → Option (W stmt tr))
-    (hrel : ∀ stmt tr t w, V.validAcceptance world.impl stmt tr {out | out = t} →
-      (t, w) ∈ outputRelation →
+    (hrel : ∀ stmt tr (out : ProverOut tr) t w, V.validAcceptance world.impl stmt tr {t} →
+      D.witness ⟨tr, out, some t⟩ t rfl = some w → (t, w) ∈ outputRelation →
       ∃ d, decode stmt tr (D.convert tr t w) = some d ∧ relOut stmt tr t d) :
     V.classicalKnowledgeSoundnessWith (world.prod (.ofStateless draw)) inputRelation
       outputRelation D (F.straightLineExtractor decode)
@@ -473,8 +476,8 @@ theorem Verifier.classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundness (F : K
       F.prEvent_badSeen_flip_le (bounded stmt) a next pathPrefix h history) stmt _ ?_ prover
   rintro tr out verdict accepts ⟨valid, fail⟩
   refine F.escapeAlong_of_extractOutcome D decode stmt tr out verdict
-    (fun t w ht related => ?_) valid fail
-  obtain ⟨d, hd, hout⟩ := hrel stmt tr t w (accepts t ht) related
+    (fun t w ht hw related => ?_) valid fail
+  obtain ⟨d, hd, hout⟩ := hrel stmt tr out t w (accepts t ht) hw related
   obtain ⟨state, accepted, final, hv, heq⟩ :=
     (V.validAcceptance_iff_support ..).mp (accepts t ht)
   exact ⟨d, hd, (V.validAcceptance_iff_support ..).mpr ⟨state, accepted, final, hv,
@@ -482,17 +485,18 @@ theorem Verifier.classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundness (F : K
 
 /-- **Round-by-round knowledge soundness implies knowledge soundness.** If `V` is round-by-round
 knowledge sound over the world `world`, with challenges drawn by `draw` and error `ε c` at each
-node `c`, and the decoder `decode` preserves the output relation on valid acceptances, then `V`
-is classically knowledge sound against `world` with challenges drawn by `draw`. The error is the
-supremum over shape paths of the summed node errors. -/
+node `c`, and `decode` turns every related witness that `D` reads from an accepted output into a
+valid output witness (`hrel`), then `V` is classically knowledge sound against `world` with
+challenges drawn by `draw`. The error is the supremum over shape paths of the summed node
+errors. -/
 theorem Verifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness [Nonempty world.State]
     (h : V.rbrKnowledgeSoundnessOfNodes world.impl (fun stmt wit => (stmt, wit) ∈ inputRelation)
       relOut draw ε)
     (D : Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut) (WitOut := WitOut)
       StmtOut DecodedWit)
     (decode : ∀ stmt tr, WitOut tr → Option (W stmt tr))
-    (hrel : ∀ stmt tr t w, V.validAcceptance world.impl stmt tr {out | out = t} →
-      (t, w) ∈ outputRelation →
+    (hrel : ∀ stmt tr (out : ProverOut tr) t w, V.validAcceptance world.impl stmt tr {t} →
+      D.witness ⟨tr, out, some t⟩ t rfl = some w → (t, w) ∈ outputRelation →
       ∃ d, decode stmt tr (D.convert tr t w) = some d ∧ relOut stmt tr t d) :
     V.classicalKnowledgeSoundness (world.prod (.ofStateless draw)) inputRelation outputRelation D
       (⨆ path : Path protocol, ∑ c ∈ challengeNodesOn plainRoles protocol path, ε c) := by
@@ -509,8 +513,8 @@ theorem Verifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness_uniform
     (D : Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut) (WitOut := WitOut)
       StmtOut DecodedWit)
     (decode : ∀ stmt tr, WitOut tr → Option (W stmt tr))
-    (hrel : ∀ stmt tr t w, V.validAcceptance world.impl stmt tr {out | out = t} →
-      (t, w) ∈ outputRelation →
+    (hrel : ∀ stmt tr (out : ProverOut tr) t w, V.validAcceptance world.impl stmt tr {t} →
+      D.witness ⟨tr, out, some t⟩ t rfl = some w → (t, w) ∈ outputRelation →
       ∃ d, decode stmt tr (D.convert tr t w) = some d ∧ relOut stmt tr t d)
     (hε : ∀ c, ε c ≤ e) (hcount : ∀ path, (challengeNodesOn plainRoles protocol path).card ≤ k) :
     V.classicalKnowledgeSoundness (world.prod (.ofStateless draw)) inputRelation outputRelation D
@@ -559,18 +563,19 @@ local notation "OracleKState" => KnowledgeStateFunction oracleRoles protocol
 
 /-- **Round-by-round knowledge soundness implies knowledge soundness, for one oracle extractor.**
 Let `F` be a knowledge state function of the oracle verifier `V` whose bad challenges at each node
-`c` have probability at most `ε c` under `draw`. Let `decode` turn the output witness that `D`
-converts into an output witness of `F`, preserving the output relation whenever `V` accepts with
-that output. Then the straight-line oracle extractor of `F` and `decode` makes `V` classically
-knowledge sound with challenges drawn by `draw`, with error the supremum over shape paths of the
-summed node errors. -/
+`c` have probability at most `ε c` under `draw`. Suppose that `V` accepts an output `t`, that `D`
+reads a witness `w` from the prover's output, and that `(t, w)` is in the output relation. Let
+`decode` then turn the conversion of `w` into a valid output witness of `F` (`hrel`). Then the
+straight-line oracle extractor of `F` and `decode` makes `V` classically knowledge sound with
+challenges drawn by `draw`, with error the supremum over shape paths of the summed node
+errors. -/
 theorem OracleVerifier.classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundness
     (F : OracleKState) (bounded : F.LocallyBoundedOfNodes draw ε)
     (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
       (WitOut := WitOut) (OracleVerifier.Output StmtOut outputOracles) DecodedWit)
     (decode : ∀ stmt tr, WitOut tr → Option (W stmt tr))
-    (hrel : ∀ stmt tr t w, V.validAcceptance stmt tr {out | out = t} →
-      (t, w) ∈ outputRelation →
+    (hrel : ∀ stmt tr (out : ProverOut tr) t w, V.validAcceptance stmt tr {t} →
+      D.witness ⟨tr, out, some t⟩ t rfl = some w → (t, w) ∈ outputRelation →
       ∃ d, decode stmt tr (D.convert tr t w) = some d ∧ relOut stmt tr t d) :
     V.classicalKnowledgeSoundnessWith (.ofStateless draw) inputRelation outputRelation D
       (F.oracleStraightLineExtractor decode)
@@ -601,22 +606,23 @@ theorem OracleVerifier.classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundness
       F.prEvent_badSeen_flip_le (bounded stmt) a next pathPrefix h history) stmt _
     (fun tr out event => ?_) prover
   exact F.escapeAlong_of_extractOutcome D decode stmt tr out (V.decisionOn stmt tr)
-    (fun t w ht related => (hrel stmt tr t w ⟨t, ht, rfl⟩ related).imp fun d hd =>
+    (fun t w ht hw related => (hrel stmt tr out t w ⟨t, ht, rfl⟩ hw related).imp fun d hd =>
       ⟨hd.1, t, ht, hd.2⟩) event.1 event.2
 
 /-- **Round-by-round knowledge soundness of an oracle verifier implies its knowledge soundness.**
 If the oracle verifier `V` is round-by-round knowledge sound with challenges drawn by `draw` and
-error `ε c` at each node `c`, and the decoder `decode` preserves the output relation whenever `V`
-accepts with that output, then `V` is classically knowledge sound with challenges drawn by `draw`.
-The error is the supremum over shape paths of the summed node errors. -/
+error `ε c` at each node `c`, and `decode` turns every related witness that `D` reads from an
+accepted output into a valid output witness (`hrel`), then `V` is classically knowledge sound with
+challenges drawn by `draw`. The error is the supremum over shape paths of the summed node
+errors. -/
 theorem OracleVerifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness
     (h : V.rbrKnowledgeSoundnessOfNodes (fun stmt wit => (stmt, wit) ∈ inputRelation) relOut
       draw ε)
     (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
       (WitOut := WitOut) (OracleVerifier.Output StmtOut outputOracles) DecodedWit)
     (decode : ∀ stmt tr, WitOut tr → Option (W stmt tr))
-    (hrel : ∀ stmt tr t w, V.validAcceptance stmt tr {out | out = t} →
-      (t, w) ∈ outputRelation →
+    (hrel : ∀ stmt tr (out : ProverOut tr) t w, V.validAcceptance stmt tr {t} →
+      D.witness ⟨tr, out, some t⟩ t rfl = some w → (t, w) ∈ outputRelation →
       ∃ d, decode stmt tr (D.convert tr t w) = some d ∧ relOut stmt tr t d) :
     V.classicalKnowledgeSoundness (.ofStateless draw) inputRelation outputRelation D
       (⨆ path : Path protocol, ∑ c ∈ challengeNodesOn oracleRoles protocol path, ε c) := by
@@ -636,8 +642,8 @@ theorem OracleVerifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness_unif
     (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
       (WitOut := WitOut) (OracleVerifier.Output StmtOut outputOracles) DecodedWit)
     (decode : ∀ stmt tr, WitOut tr → Option (W stmt tr))
-    (hrel : ∀ stmt tr t w, V.validAcceptance stmt tr {out | out = t} →
-      (t, w) ∈ outputRelation →
+    (hrel : ∀ stmt tr (out : ProverOut tr) t w, V.validAcceptance stmt tr {t} →
+      D.witness ⟨tr, out, some t⟩ t rfl = some w → (t, w) ∈ outputRelation →
       ∃ d, decode stmt tr (D.convert tr t w) = some d ∧ relOut stmt tr t d)
     (hε : ∀ c, ε c ≤ e) (hcount : ∀ path, (challengeNodesOn oracleRoles protocol path).card ≤ k) :
     V.classicalKnowledgeSoundness (.ofStateless draw) inputRelation outputRelation D (k • e) :=

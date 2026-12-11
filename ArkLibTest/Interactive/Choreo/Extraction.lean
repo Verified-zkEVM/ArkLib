@@ -145,7 +145,7 @@ theorem commitStep_classicalKnowledgeSoundnessWith
     (V := oracleVerifier (commitStep (F := F))) (inputRelation := {z | squareRel z.1 z.2})
     (outputRelation := {z | z.1 ∈ committedLang})
     (relOut := fun _ _ out _ => out ∈ committedLang) commitKnowledge commitKnowledge_bounded D
-    (fun _ _ _ => some ()) fun _ _ _ _ _ hw => ⟨(), rfl, hw⟩
+    (fun _ _ _ => some ()) fun _ _ _ _ _ _ _ hw => ⟨(), rfl, hw⟩
   rw [OracleVerifier.classicalKnowledgeSoundnessWith_iff] at h ⊢
   exact AdversaryModel.knowledgeSoundnessWith_mono h
     (iSup_le fun _ => (Finset.sum_eq_zero fun _ _ => rfl).le)
@@ -167,7 +167,7 @@ theorem toy_classicalKnowledgeSoundness
   AdversaryModel.knowledgeSoundness_mono
     (classicalKnowledgeSoundness_of_rbrKnowledgeSoundness (W := fun _ _ => Unit)
       (relOut := fun _ _ out _ => out ∈ outLang) _ D toy_rbrKnowledgeSoundness_uniform
-      (fun _ _ _ => some ()) (fun _ _ _ _ _ hw => ⟨(), rfl, hw⟩) toy_error_le
+      (fun _ _ _ => some ()) (fun _ _ _ _ _ _ _ hw => ⟨(), rfl, hw⟩) toy_error_le
       toy_card_challengeNodesOn)
     (by simp)
 
@@ -187,7 +187,7 @@ theorem toy_toPlain_classicalKnowledgeSoundness
     (Verifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness_uniform (k := 1) (e := 0)
       (toPlain_rbrKnowledgeSoundnessOfNodes (W := fun _ _ => Unit)
         (relOut := fun _ _ out _ => out ∈ outLang) _ world toy_rbrKnowledgeSoundness_uniform)
-      D (fun _ _ _ => some ()) (fun _ _ _ _ _ hw => ⟨(), rfl, hw⟩)
+      D (fun _ _ _ => some ()) (fun _ _ _ _ _ _ _ hw => ⟨(), rfl, hw⟩)
       (fun c => toy_error_le c.erase)
       (fun path => (OracleProtocol.card_challengeNodesOn_pathOfPlain _ path).trans_le
         (toy_card_challengeNodesOn _)))
@@ -229,7 +229,7 @@ theorem sumcheck_classicalKnowledgeSoundness
       (relOut := fun _ _ out _ => out ∈ (oracleSummand (ZMod 17) 1).language ![0, 1] 0)
       (k := 2) (e := 1 / 17) _ D
       ((oracleSummand (ZMod 17) 1).sumcheck_rbrKnowledgeSoundness ![0, 1] 2)
-      (fun _ _ _ => some ()) (fun _ _ _ _ _ hw => ⟨(), rfl, hw⟩)
+      (fun _ _ _ => some ()) (fun _ _ _ _ _ _ _ hw => ⟨(), rfl, hw⟩)
       (fun c => (sumcheckRbrError_le (ZMod 17) 1 2 c).trans_eq ?_) ?_) ?_
   · simp [ZMod.card]
   · refine fun path => (card_challengeNodesOn_repeatDownProtocol_le 2 OracleProtocol.done

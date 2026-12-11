@@ -71,8 +71,9 @@ variable {p : OracleProtocol} [HasUniformChallenges p]
 sampler.** Let the oracle verifier `V` of `p` be round-by-round knowledge sound with the uniform
 sampler of `p` and node errors at most `e`, and let every path of `p` meet at most `k` challenges.
 Then `V` is classically knowledge sound with every challenge drawn by the uniform sampler, with
-error `k • e`. The decoder `decode` must turn every valid output witness that `D` decodes from an
-accepted output into an output witness of `relOut` at the oracle transcript (`hrel`). -/
+error `k • e`. The map `decode` must turn every witness that `D` reads from an accepted output,
+and that is related to the output, into an output witness of `relOut` at the oracle transcript
+(`hrel`). -/
 theorem classicalKnowledgeSoundness_of_rbrKnowledgeSoundness
     (V : OracleVerifier p StmtIn StmtOut In Out)
     (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
@@ -80,8 +81,8 @@ theorem classicalKnowledgeSoundness_of_rbrKnowledgeSoundness
     (h : V.rbrKnowledgeSoundnessOfNodes (fun stmt wit => (stmt, wit) ∈ inputRelation) relOut
       ⟨uniformDraw p⟩ errorAt)
     (decode : ∀ stmt tr, WitOut tr → Option (W stmt tr))
-    (hrel : ∀ stmt tr t w, V.validAcceptance stmt tr {out | out = t} →
-      (t, w) ∈ outputRelation →
+    (hrel : ∀ stmt tr (out : ProverOut tr) t w, V.validAcceptance stmt tr {t} →
+      D.witness ⟨tr, out, some t⟩ t rfl = some w → (t, w) ∈ outputRelation →
       ∃ d, decode stmt tr (D.convert tr t w) = some d ∧ relOut stmt tr t d)
     (hε : ∀ c, errorAt c ≤ e) (hcount : ∀ path, (challengeNodesOn oracleRoles p path).card ≤ k) :
     V.classicalKnowledgeSoundness (.ofStateless ⟨uniformDraw p⟩) inputRelation outputRelation D

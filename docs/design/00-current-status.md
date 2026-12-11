@@ -325,9 +325,10 @@ supremum, over shape paths, of the sum of the node errors along the path. The ex
 (`KnowledgeStateFunction.straightLineExtractor`, `oracleStraightLineExtractor`) is computable. It
 decodes the prover's output witness and runs the backward maps of the state function along the
 transcript, with no rewinding, coins or queries. Like every classical straight-line extractor it
-has cost `0`; its running time is not bounded. A map `decode` turns the decoded output witness into
-an output witness of the state function, and the hypothesis `hrel` asks that it is valid whenever
-the verifier accepts the output statement and the decoded witness is in the output relation.
+has cost `0`; its running time is not bounded. The map `decode` turns the decoded output witness
+into an output witness of the state function. The hypothesis `hrel` asks that the result is valid
+whenever the verifier accepts the output statement, the output decoder reads the witness from the
+prover's output, and the witness is in the output relation.
 
 **State restoration.** Each round sends an oracle message and then draws a uniform public challenge.
 Each restoration key holds the input, the prover messages and a salt for every round up to its
