@@ -18,7 +18,8 @@ Sum-check proves a claim `∑ x : Fin k → Fin d, F(D ∘ x) = t` about a polyn
 use Sum-check, `F` is usually built from other data. Spartan and zero-checks, for example, sum
 `eq(τ, ·)` times a combination of committed polynomials, for a public point `τ`. A `Summand`
 records how the summand is presented to the verifier, and the protocol of
-`Sumcheck.Relative.Summand.round` and `Sumcheck.Relative.Summand.chain` runs over any summand.
+`Sumcheck.Relative.Summand.round` and the loop `Sumcheck.Relative.Summand.sumcheck` runs over any
+summand.
 
 For each number `k` of variables left, a summand `S : Summand R deg` gives
 
@@ -159,8 +160,8 @@ theorem mem_language {k : ℕ} (t : R) (x : S.Stmt k) (o : (S.Oracle k).Data) :
 
 /-- With no variables left, a claim `((t, x), o)` holds exactly when the constant summand
 `S.poly x o` is `t`. A summand need not let a verifier compute this constant from queries to the
-oracles. Checking the final claim of `chain` needs that capability in addition to `S`, and for
-`oracleSummand` it is one query. -/
+oracles. Checking the final claim of the loop `sumcheck` needs that capability in addition to
+`S` (`FinalEval`), and for `oracleSummand` it is one query. -/
 @[simp]
 theorem mem_language_zero (t : R) (x : S.Stmt 0) (o : (S.Oracle 0).Data) :
     ((t, x), o) ∈ S.language D 0 ↔ (S.poly x o).val.eval Fin.elim0 = t :=
@@ -194,9 +195,9 @@ def fixOracles : {k : ℕ} → (Fin k → R) → OracleMap (S.Oracle k) (S.Oracl
 /-- **Record the challenges in the statement.** The statement of `S.recordChallenges` is a
 statement of `S` together with the list of challenges drawn so far, and fixing the first variable
 to `r` appends `r` to the list. The summand and the oracles are those of `S`. Starting from the
-empty list, the final claim of the `k`-round chain lists the challenges `r₁, …, r_k` in the order
-they were drawn. A later stage can read this point from the statement, for example to evaluate a
-public polynomial such as `eq(τ, ·)` there. -/
+empty list, the final claim of the `k`-round loop `sumcheck` lists the challenges `r₁, …, r_k` in
+the order they were drawn. A later stage can read this point from the statement, for example to
+evaluate a public polynomial such as `eq(τ, ·)` there. -/
 def recordChallenges : Summand R deg where
   Stmt k := S.Stmt k × List R
   Oracle := S.Oracle
