@@ -74,6 +74,20 @@ The statements take an arbitrary oracle verifier `V` of `p`. They apply to
 instances of `p.toPlain` as instance arguments, as the plain theorems do. The conclusion then
 means what the plain theorems mean for the instances given. Instance search fills them with
 `Choreo.HasUniformChallenges.sampleablePlain` unless the caller gives others.
+
+The corollaries also take `DecidableEq` instances for the plain challenge nodes
+`ChallengeNode plainRoles p.toPlain` and for the bundled input statement `StmtIn × In.Data`. The
+cached keyed challenge oracle of the state-restoration and Fiat–Shamir games needs them to compare
+keys. Instance search often finds neither. A statement type written in its unfolded form, such as
+`(ZMod 17 × Unit) × Sumcheck.Relative.Input (ZMod 17) 1 2` for two rounds of Sum-check, often has
+a computable instance that `inferInstanceAs` supplies. A use in a proof only can supply the node
+equality with a local instance:
+```text
+noncomputable local instance : DecidableEq (ChallengeNode plainRoles p.toPlain) :=
+  Classical.decEq _
+```
+An executable client, which runs the cached oracle, needs a computable equality on its keys
+instead. `ArkLibTest/Interactive/Choreo/FiatShamir.lean` shows both instances for Sum-check.
 -/
 
 @[expose] public section
