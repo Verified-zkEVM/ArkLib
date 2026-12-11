@@ -46,24 +46,18 @@ lemma prob_schwartz_zippel_single_variable
       (prEvent_eval_eq_zero_univ_le_div p hne hdeg)
 
 /-- Two distinct univariate polynomials of degree at most `d` agree at a uniform point with
-probability at most `d / |R|`: their difference has at most `d` roots. -/
+probability at most `d / |R|`: their difference has at most `d` roots. It is
+`prob_degreeLE_eval_embedding_eq_le` at the identity injection of `R`. -/
 lemma prob_polynomial_eval_eq_le
     {R : Type} [CommRing R] [NoZeroDivisors R] [Fintype R] [SampleableType R]
     {d : ℕ} {p q : Polynomial R} (hne : p ≠ q) (hp : p.natDegree ≤ d) (hq : q.natDegree ≤ d) :
     Pr{let γ ← $ᵗ R}[p.eval γ = q.eval γ] ≤ (d : ℝ≥0∞) / Fintype.card R := by
-  classical
-  have : Nontrivial R := by
-    by_contra h
-    have : Subsingleton R := not_nontrivial_iff_subsingleton.mp h
-    exact hne (Subsingleton.elim _ _)
-  have : IsDomain R := NoZeroDivisors.to_isDomain R
-  rw [SampleableType.prEvent_uniformSample]
-  gcongr
-  have hr : p - q ≠ 0 := sub_ne_zero.mpr hne
-  refine (Polynomial.card_le_degree_of_subset_roots (p := p - q) fun γ hγ => ?_).trans
-    ((Polynomial.natDegree_sub_le _ _).trans (max_le hp hq))
-  exact (Polynomial.mem_roots hr).mpr (by
-    simpa [sub_eq_zero] using (Finset.mem_filter.mp hγ).2)
+  have h := prob_degreeLE_eval_embedding_eq_le (Function.Embedding.refl R)
+    (p := ⟨p, Polynomial.mem_degreeLE.mpr (Polynomial.degree_le_of_natDegree_le hp)⟩)
+    (q := ⟨q, Polynomial.mem_degreeLE.mpr (Polynomial.degree_le_of_natDegree_le hq)⟩)
+    (fun h => hne (congrArg Subtype.val h))
+  rw [ENNReal.coe_div (by simp), ENNReal.coe_natCast, ENNReal.coe_natCast] at h
+  exact h
 
 /-- Distinct degree-bounded polynomials agree with probability at most `d / |R|`.
 The NNReal presentation is convenient for protocol error bounds. -/
