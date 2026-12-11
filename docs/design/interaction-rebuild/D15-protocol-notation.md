@@ -130,6 +130,8 @@ the lines after the `run` line, and `tail` that of the lines after the loop.
 
 - `e` is any term of a script type, such as `(e').liftContext L` or `e'.mapBundle M`. The notation
   has no syntax for lenses or frames.
+- A lifted script (`Choreo.liftContext`, `ArkLib/Interactive/Choreo/Lift.lean`) is an ordinary
+  `run` target: `run y ← (e).liftContext L` runs `e` in the larger context that `L` describes.
 - `pat` names the statement that `e` outputs, `G` its output oracles and `w` the prover's state at
   its end. Without the part up to `←`, an `input` line right below the `run` line names them, and
   without that line a fresh name binds the statement.

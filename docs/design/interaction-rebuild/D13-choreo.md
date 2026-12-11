@@ -192,6 +192,58 @@ count-down iterators and the error and challenge-count lemmas):
   `OracleVerifier.soundness_of_rbrSoundness_uniform`. The challenge count comes from
   `card_challengeNodesOn_countdown_le`.
 
+### 7. Context lifting and the bind laws (`Lift.lean`, `BindLaws.lean`)
+
+`ArkLib/Interactive/Choreo/Lift.lean` runs a script written for a small context inside a larger
+one, on the same protocol. A port of Sum-check into Spartan needs this: the Sum-check script sees
+a claim and a part of the witness, and Spartan's statement and witness are larger.
+
+- **Lift data.** `Choreo.ContextLift` holds `proj` (outer input statement to inner),
+  `lift` (outer input and inner output statement to outer output statement), `oracles` (an
+  `OracleMap` from the outer input oracles to the inner ones, by default the identity), `get`
+  (outer state to inner state) and `put` (outer state and inner final state to outer final state).
+  `ContextLift.ofState` changes the prover's state only.
+- **Combinators.** `Choreo.liftContext s L` is built from three steps, each with `toPublic`,
+  `eval`, joint-run and verifier laws:
+  - the state lens `Choreo.liftState s get put`, built from the state frame `Choreo.frame F s`
+    and `Choreo.mapFinalState`, which leaves the verifier unchanged
+    (`oracleVerifier_liftState`, `verifier_liftState`);
+  - the output-statement map `Choreo.mapStmt f s`, whose oracle verifier maps the decision of the
+    original verifier by `f` (`oracleVerifier_mapStmt_decisionOn`, `oracleVerifier_mapStmt_run`);
+  - `Choreo.mapBundle` with `L.oracles x` on the input oracles.
+- **Bridges to the existing lenses.** `ContextLift.toOracleStatementLens` reads `proj`, `lift`
+  and `oracles` as an `OracleStatementLens` whose output oracles pass through.
+  `ContextLift.toWitnessLens` reads `get` and `put` as a `WitnessLens`.
+  `oracleVerifier_liftContext_agrees` states that the oracle verifier of the lifted script agrees
+  with `OracleVerifier.liftContext` along the statement lens, and
+  `oracleReduction_liftContext_runOutcome` states that the lifted oracle reduction runs the lifted
+  verifier against `Generic.ProverStrategy.liftContext` of the inner prover.
+- **Security.** `liftContext_soundness`, `liftContext_rbrSoundness`,
+  `liftContext_rbrKnowledgeSoundness` and `liftContext_completeness` transfer through the
+  theorems of `ArkLib/Interactive/Oracle/LiftContext.lean`. `PerfectlyComplete.liftState` and
+  `PerfectlyComplete.liftContext` transfer perfect completeness in both modes, with conditions on
+  the relations only.
+- **Notation.** A lifted script is an ordinary script, and a `protocol` block runs it with
+  `run y ← (e).liftContext L`. The aliases `OracleScript.liftContext` and
+  `PlainScript.liftContext` make the dot notation work. No new syntax was added.
+
+`ArkLib/Interactive/Choreo/BindLaws.lean` proves the monad laws of `Choreo.bind` with the unit
+`Choreo.done x (OracleMap.id _)`, each for `eval`, for the oracle verifier and for the possible
+outcomes of the joint run. Left unit holds as equality of `eval` and of `jointRunAux`, and as
+`OracleVerifier.Agrees`. Right unit and associativity hold on transcripts built with
+`Generic.Transcript.append`, with `decisionOn` for the oracle verifier, because the composed
+protocols differ as trees. No statement contains a cast. The joint-run laws rest on
+`mem_support_jointRunAux_bindPath_iff`, an exact characterization of the possible outcomes of a
+`bindPath` joint run.
+
+The following are intended, not existing:
+
+- a plain-mode bridge from `Choreo.verifier (liftContext s L)` to `Verifier.liftContext`;
+- a map of the output oracles in `ContextLift`;
+- a statement lift that depends on the transcript path;
+- the bind laws as equalities of joint-run distributions, which need the distribution law for the
+  joint run of `bindPath` that `Completeness.lean` names as missing.
+
 ## Alternatives considered
 
 1. **Separate `Choreo` protocol trees.** Defining a dedicated `Choreo` interaction tree with a
