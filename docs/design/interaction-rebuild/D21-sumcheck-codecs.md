@@ -793,10 +793,11 @@ inside ArkLib or outside it.
 | 9 | Shared-oracle products and GKR layers | the D14 section 6 item 5 product; a radix-2 product layer with its gate handoff and line bound first; then fraction gates and radix `2^s`, whose handoff is multilinear interpolation on a subcube at a point of `R^s`, with bound `s / |R|` for that handoff; layered `repeat` | GKR (PR #818) proved directly on the interaction layer; Binius64's prodcheck and fracaddcheck, leanVM's bus GKR, LogUp-GKR |
 | 10 | Code-presented summands | the unique-witness language of Binary Basefold on the library round script, with its own soundness proof and separate folding and query obligations (section 6.9); ring switching on the interaction layer; D14's `CodeSummand` and list argument when a consumer needs them | Binary Basefold (PR #1758 to #1762) first; then FRI-Binius, WHIR, Flock's opening |
 
-**Order.** PRs 1 and 4 are independent. PR 2's bound is independent, and its use in `roundWith`
-needs PR 1. PR 1b needs PR 1. PR 3 needs PR 1, because the Gruen format omits `c₀` through
-`omitCoeff 0`, and PR 3b needs PR 3. PR 5 needs PR 1. PR 6 needs PRs 1 and 3, and either PR 1b or
-CompPoly's interpolation directly. PR 7 needs PR 1, and PR 5 for projective padding. PR 8's
+**Order.** PRs 1 and 4 are independent. PR 2's bound is independent, and its subset variants
+`roundWithSubset` and `sumcheckWithSubset` need PR 1, whose `roundWith` stays the entry point for
+challenges from all of `R`. PR 1b needs PR 1. PR 3 needs PR 1, because the Gruen format omits `c₀`
+through `omitCoeff 0`, and PR 3b needs PR 3. PR 5 needs PR 1. PR 6 needs PRs 1 and 3, and either PR
+1b or CompPoly's interpolation directly. PR 7 needs PR 1, and PR 5 for projective padding. PR 8's
 `claimReduction` needs PR 7. PR 9 needs PR 3. PR 10 needs PR 6 and the decision on D14 section 4,
 and the Basefold stack need not wait for it.
 
