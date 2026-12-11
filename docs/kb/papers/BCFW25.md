@@ -14,6 +14,7 @@ related_modules:
   - ArkLib/OracleReduction/Security/RoundByRound.lean
   - ArkLib/Interactive/Security/RoundByRound/KnowledgeSoundness.lean
   - ArkLib/ProofSystem/Fri/Choreo/Knowledge.lean
+  - ArkLib/ProofSystem/Fri/Choreo/Batched/Knowledge.lean
   - ArkLib/ProofSystem/Fri/Choreo/ExtractionCost.lean
   - ArkLib/ProofSystem/Fri/Choreo/MeasuredKnowledge.lean
 ---
@@ -65,6 +66,11 @@ scheme or its compiler theorem has been formalized.
   with the computable extractor `Fri.Choreo.extractPolynomial`. The
   [FRI design record, section 8.4](../../design/interaction-rebuild/D17-fri.md#84-relation-to-bcfw25-definitions-41-and-42)
   maps the theorem to Definitions 4.1–4.2.
+- [Batched FRI round-by-round knowledge soundness](../../../ArkLib/ProofSystem/Fri/Choreo/Batched/Knowledge.lean):
+  `Fri.Choreo.batchedFri_rbrKnowledgeSoundness` instantiates the same definition for batched FRI,
+  with a noncomputable extractor for the batching round. The
+  [FRI design record, section 9.4](../../design/interaction-rebuild/D17-fri.md#94-knowledge-soundness)
+  describes the proof.
 - [FRI measured knowledge state function](../../../ArkLib/ProofSystem/Fri/Choreo/MeasuredKnowledge.lean):
   `Fri.Choreo.friMeasuredKnowledgeStateFunction` names a state function for FRI with a guarded
   query leaf and gives it stage programs over the arithmetic instruction set. Along every
@@ -155,6 +161,17 @@ scheme or its compiler theorem has been formalized.
     intended, not existing. The straight-line form would apply
     `Choreo.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness`, and the Choreo
     state-restoration theorem has no measured form yet.
+- **Batched FRI round-by-round knowledge soundness is an instance of the same per-radius variant,
+  with a noncomputable batching extractor.** `Fri.Choreo.batchedFri_rbrKnowledgeSoundness`
+  inherits the endpoint, per-radius and timing differences listed above for FRI, with one change
+  to the radius: the batched input relation `batchedProximityRelation` uses closed joint distance
+  `≤ δ`, and only the intermediate FRI relation at the combined word uses strict distance `< δ`.
+  At the batching round, its leaf map picks a
+  witness for the original words with `Classical.epsilon`, independently of the seed and of the
+  output witness. BCFW25's construction instead recovers the witness by erasure correction on the
+  agreement set of the output witness and relies on mutual correlated agreement. ArkLib's seed
+  bound needs only ordinary correlated agreement (`caError`), and its extractor carries no
+  running-time bound.
 
 ## Open Formalization Gaps
 
