@@ -143,7 +143,10 @@ scheme or its compiler theorem has been formalized.
     running time at each round.
 - **Batched FRI round-by-round knowledge soundness is an instance of the same per-radius variant,
   with a noncomputable batching extractor.** `Fri.Choreo.batchedFri_rbrKnowledgeSoundness`
-  inherits the differences listed above for FRI. At the batching round, its leaf map picks a
+  inherits the endpoint, per-radius and timing differences listed above for FRI, with one change
+  to the radius: the batched input relation `batchedProximityRelation` uses closed joint distance
+  `≤ δ`, and only the intermediate FRI relation at the combined word uses strict distance `< δ`.
+  At the batching round, its leaf map picks a
   witness for the original words with `Classical.epsilon`, independently of the seed and of the
   output witness. BCFW25's construction instead recovers the witness by erasure correction on the
   agreement set of the output witness and relies on mutual correlated agreement. ArkLib's seed
