@@ -34,13 +34,12 @@ theorem vanishes_iff_zeroOn (ω : F) (hω : IsPrimitiveRoot ω n) (p : Polynomia
 /-- Repackage the component's actual batch with the exact inclusive residual budget. -/
 def batch (f : Fin 3 → GeneratorBatch.Poly F (d + 1)) (α : F) :
     FiniteDomainQuotient.Poly F d :=
-  ⟨(GeneratorBatch.batch (Nat.succ_pos d) f (powerBatchGenerator F 3 α)).val,
-    Nat.le_of_lt_succ (GeneratorBatch.batch_natDegree_lt
-      (Nat.succ_pos d) f (powerBatchGenerator F 3 α))⟩
+  ⟨(GeneratorBatch.batch f (powerBatchGenerator F 3 α)).val, by
+    rw [GeneratorBatch.batch, CPolynomial.DegreeLT.val_castLE]
+    exact GeneratorBatch.sum_smul_mem_degreeLT f (powerBatchGenerator F 3 α)⟩
 
 /-- Tightening the degree proof preserves the component's polynomial value. -/
 theorem batch_val (f : Fin 3 → GeneratorBatch.Poly F (d + 1)) (α : F) :
-    (batch f α).val =
-      (GeneratorBatch.batch (Nat.succ_pos d) f (powerBatchGenerator F 3 α)).val := rfl
+    (batch f α).val = (GeneratorBatch.batch f (powerBatchGenerator F 3 α)).val := rfl
 
 end Plonk.Batch

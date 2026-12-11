@@ -1320,6 +1320,7 @@ public import ArkLib.ProofSystem.ToyProblem.Spec.SimplifiedIOR
 public import ArkLib.Relation.Basic
 public import ArkLib.Relation.OracleBundle
 public import ArkLib.Relation.OracleInterface
+public import ArkLib.Relation.OracleInterface.CPolynomial
 public import ArkLib.Relation.Prelude
 public import ArkLib.Security.Game
 public import ArkLib.Security.PermutationProgramming.Comparison

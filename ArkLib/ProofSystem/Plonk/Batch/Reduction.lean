@@ -87,7 +87,7 @@ theorem relOut_output_iff_component (stmt : (F × F) × ∀ i, OStmtIn F n i)
     (α : F) (wit : Unit) :
     (output stmt α, wit) ∈ relOut ω hω ↔
       (GeneratorBatch.output F F (GrandProduct.residualDegree n + 1) 3
-        (powerBatchGenerator F 3) (Nat.succ_pos _) ((), residualFamily stmt.2) α, wit) ∈
+        (powerBatchGenerator F 3) ((), residualFamily stmt.2) α, wit) ∈
         GeneratorBatch.relOut F
         (QuotientZeroTest.finiteDomain F (points ω hω))
         (GrandProduct.residualDegree n + 1) :=
@@ -154,7 +154,7 @@ theorem simulateQ_queryBatch (f : ∀ i, OStmtIn F n i)
   unfold queryBatch
   rw [simulateQ_componentQueryImpl]
   exact (GeneratorBatch.outputSimulation F F (GrandProduct.residualDegree n + 1) 3
-    (powerBatchGenerator F 3) (Nat.succ_pos _) oSpec).simulateOutputQuery_eq
+    (powerBatchGenerator F 3) oSpec).simulateOutputQuery_eq
       (fun | ⟨⟨0, _⟩, _⟩ => α) (residualFamily f) messages ⟨(), z⟩
 
 /-- Evaluation-only implementation of the retained and batched output oracles. -/
@@ -173,7 +173,7 @@ def oracleVerifier : OracleVerifier oSpec (F × F) (OStmtIn F n)
   verify stmt chals := do
     let _ ← OptionT.mk <| simulateQ (componentQueryImpl (n := n) oSpec)
       ((GeneratorBatch.oracleVerifier F F (GrandProduct.residualDegree n + 1) 3
-        (powerBatchGenerator F 3) (Nat.succ_pos _) oSpec).verify () chals).run
+        (powerBatchGenerator F 3) oSpec).verify () chals).run
     pure stmt
   outputOracle := .inr (outputSimulation (n := n) oSpec)
 
@@ -199,17 +199,17 @@ def oracleProver : OracleProver oSpec (F × F) (OStmtIn F n) Unit
     (F × F) (OStmtOut F n) Unit (pSpec F) where
   PrvState i := (((F × F) × ∀ j, OStmtIn F n j) × F) ×
     (GeneratorBatch.oracleProver F F (GrandProduct.residualDegree n + 1) 3
-      (powerBatchGenerator F 3) (Nat.succ_pos _) oSpec).PrvState i
+      (powerBatchGenerator F 3) oSpec).PrvState i
   input x := ((x.1, 0), (GeneratorBatch.oracleProver F F (GrandProduct.residualDegree n + 1) 3
-    (powerBatchGenerator F 3) (Nat.succ_pos _) oSpec).input (((), residualFamily x.1.2), x.2))
+    (powerBatchGenerator F 3) oSpec).input (((), residualFamily x.1.2), x.2))
   sendMessage i s := do
     let (msg, next) ← (GeneratorBatch.oracleProver F F (GrandProduct.residualDegree n + 1) 3
-      (powerBatchGenerator F 3) (Nat.succ_pos _) oSpec).sendMessage i s.2
+      (powerBatchGenerator F 3) oSpec).sendMessage i s.2
     pure (msg, s.1, next)
   receiveChallenge
     | ⟨0, hi⟩ => fun s => do
       let next ← (GeneratorBatch.oracleProver F F (GrandProduct.residualDegree n + 1) 3
-        (powerBatchGenerator F 3) (Nat.succ_pos _) oSpec).receiveChallenge ⟨0, hi⟩ s.2
+        (powerBatchGenerator F 3) oSpec).receiveChallenge ⟨0, hi⟩ s.2
       pure (fun α => ((s.1.1, α), next α))
   output s := pure (output s.1.1 s.1.2, ())
 
@@ -238,8 +238,7 @@ def knowledgeStateFunction : (oracleVerifier (n := n) oSpec).toVerifier.Knowledg
     init impl (relIn ω hω) (relOut ω hω) (rbrExtractor oSpec) where
   toFun i stmt tr w :=
     (GeneratorBatch.knowledgeStateFunction F F (QuotientZeroTest.finiteDomain F (points ω hω))
-      (GrandProduct.residualDegree n + 1) 3 (powerBatchGenerator F 3)
-    (Nat.succ_pos _) oSpec init impl)
+      (GrandProduct.residualDegree n + 1) 3 (powerBatchGenerator F 3) oSpec init impl)
       i ((), residualFamily stmt.2) tr w
   toFun_empty stmt w h := (relIn_iff_component ω hω stmt w).mpr h
   toFun_next | ⟨0, _⟩ => fun h => nomatch h
@@ -252,7 +251,7 @@ omit [SampleableType F] in
 theorem oracleProver_run (stmt : (F × F) × ∀ i, OStmtIn F n i) (wit : Unit) :
     (oracleProver (n := n) oSpec).run stmt wit = (do
       let r ← (GeneratorBatch.oracleProver F F (GrandProduct.residualDegree n + 1) 3
-        (powerBatchGenerator F 3) (Nat.succ_pos _) oSpec).run ((), residualFamily stmt.2) wit
+        (powerBatchGenerator F 3) oSpec).run ((), residualFamily stmt.2) wit
       pure (r.1, (output stmt (r.1 0), r.2.2))) := by
   simp [Prover.run, Prover.runToRound, Fin.induction, Fin.induction.go,
     Prover.processRound, oracleProver, GeneratorBatch.oracleProver,
@@ -267,12 +266,11 @@ theorem oracleReduction_perfectCompleteness :
   intro stmt wit hstmt
   have hc := GeneratorBatch.oracleReduction_perfectCompleteness F F
     (QuotientZeroTest.finiteDomain F (points ω hω))
-    (GrandProduct.residualDegree n + 1) 3 (powerBatchGenerator F 3)
-    (Nat.succ_pos _) oSpec init impl
+    (GrandProduct.residualDegree n + 1) 3 (powerBatchGenerator F 3) oSpec init impl
   unfold OracleReduction.perfectCompleteness Reduction.perfectCompleteness at hc
   rw [Reduction.completeness_iff_of_guarded_verifier _
     (GeneratorBatch.guardedForm F F (GrandProduct.residualDegree n + 1) 3
-      (powerBatchGenerator F 3) (Nat.succ_pos _) oSpec)] at hc
+      (powerBatchGenerator F 3) oSpec)] at hc
   have h := hc ((), residualFamily stmt.2) wit
     ((relIn_iff_component ω hω stmt wit).mp hstmt)
   simp only [OracleReduction.toReduction, oracleReduction, oracleProver_run]
@@ -294,8 +292,8 @@ theorem oracleVerifier_rbrKnowledgeSoundnessWith :
   intro stmt i tr
   apply GeneratorBatch.oracleVerifier_rbrKnowledgeSoundnessWith_of_prob_le F F
     (QuotientZeroTest.finiteDomain F (points ω hω))
-    (GrandProduct.residualDegree n + 1) 3 (powerBatchGenerator F 3)
-    (Nat.succ_pos _) oSpec init impl ((2 : ℝ≥0) / Fintype.card F) ?_
+    (GrandProduct.residualDegree n + 1) 3 (powerBatchGenerator F 3) oSpec init impl
+    ((2 : ℝ≥0) / Fintype.card F) ?_
     ((), residualFamily stmt.2) i tr
   intro v hv
   have hG := isZeroEvadingGenerator_powerBatchGenerator (F := F) 3

@@ -512,7 +512,10 @@ The preserved `archive/oracle-reduction-v2-pre-split` branch contains the earlie
 prototype and protocol ports (FRI, Spartan, Fiat–Shamir, BCS, boundary transport, security
 notions). It is a source bank, not a merge base. Its code uses pre-`TypeTree` PolyFun names and
 older VCVio semantics, so each port is rewritten and re-audited on a fresh ArkLib base.
-Plonk is end-to-end on the legacy layer, and its interaction-layer port has not started. Spartan
+Plonk is end-to-end on the legacy layer. Its interaction-layer port has a first shared piece: the
+polynomial oracles of the batching and quotient components are CompPoly's
+`CPolynomial.DegreeLT`, which answers evaluation queries through
+`Relation/OracleInterface/CPolynomial.lean`. The protocol stages are not ported yet. Spartan
 exists only on the interaction layer (see above); the legacy Spartan is deleted.
 
 ## Where the remaining work is specified
