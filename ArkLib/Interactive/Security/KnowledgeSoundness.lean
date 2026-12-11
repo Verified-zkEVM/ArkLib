@@ -69,6 +69,9 @@ The book's definitions also bound the extractor's running time `et`.
 transcript and return a valid input witness whenever one exists. For that extractor the bad
 event consists of valid outputs on false statements. Efficient extraction needs a
 separate resource bound on the same extractor.
+`Security/MeasuredKnowledgeSoundness.lean` states that bound next to the knowledge game:
+`Verifier.classicalKnowledgeSoundnessWithResources` asks that the extractor return the run of a
+named measured program whose operation counts fit a budget.
 `RoundByRound/MeasuredExtraction.lean` attaches stage programs and budgets to round-by-round
 extraction, with the limits its module doc lists.
 
