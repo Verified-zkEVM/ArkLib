@@ -6,7 +6,6 @@ Authors: Chung Thai Nguyen, Quang Dao
 module
 
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Prelude.Fibers
-public import ArkLib.OracleReduction.ProtocolSpec.Basic
 
 /-!
 # Binary Basefold folding operators and matrix identities
@@ -36,7 +35,7 @@ public import ArkLib.OracleReduction.ProtocolSpec.Basic
 
 namespace Binius.BinaryBasefold
 
-open OracleSpec ProtocolSpec Polynomial MvPolynomial Binius.BinaryBasefold
+open Polynomial MvPolynomial Binius.BinaryBasefold
 open scoped NNReal Polynomial
 open Finset AdditiveNTT Nat Matrix
 
