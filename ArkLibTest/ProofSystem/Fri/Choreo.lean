@@ -233,9 +233,9 @@ private def countingAnswer {B : OracleBundle} (data : B.Data) : QueryImpl B.spec
     pure (B.answer data q)
 
 /-- The canary for the verifier of `fri` with one query, on the honest run with every challenge
-`0`. The four components are whether the decision accepts and its number of reads, then whether
-one query `(j, domain 3)` to the exported history, for `j = 0` and for `j = 1`, returns the word
-value, with the number of reads of each. -/
+`0`. The first pair is whether the decision accepts and its number of reads. The second and third
+pairs are, for `j = 0` and for `j = 1`, whether one query `(j, domain 3)` to the exported history
+returns the word value, with the number of reads. -/
 private def readCounts : (Bool × ℕ) × (Bool × ℕ) × (Bool × ℕ) :=
   let outcome := Id.run (simulateQ noCoins (friOutcome 1 p₀))
   let V := Choreo.oracleVerifier (friScript 1)
