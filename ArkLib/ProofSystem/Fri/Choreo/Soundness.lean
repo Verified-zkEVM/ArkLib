@@ -5,6 +5,7 @@ Authors: Quang Dao
 -/
 module
 
+public import ArkLib.Interactive.Choreo.Soundness
 public import ArkLib.Interactive.Security.Composition.BadEvents
 public import ArkLib.Interactive.Security.Implications.BadEvents
 public import ArkLib.ProofSystem.Fri.Choreo.Chain
@@ -463,5 +464,249 @@ theorem chain_soundness :
   rw [OracleVerifier.soundness_iff] at hs' ⊢
   intro ProverOut stmt hlang p
   exact (hs' ProverOut stmt hlang p).trans (iSup_sum_rbrError_le ω s hs d l θ δ)
+
+/-! ### The rounds -/
+
+section rounds
+
+omit [SampleableType F]
+
+omit [Field F] [DecidableEq F] in
+variable (F) in
+/-- The sum of a constant error `e` along a path of a fold round is at most `e`: the path meets
+one challenge. -/
+theorem sum_challengeNodesOn_foldProtocol_le (e : ℝ≥0∞) (path : Path (foldProtocol F)) :
+    ∑ c ∈ challengeNodesOn oracleRoles (foldProtocol F) path, (fun _ => e) c ≤ e := by
+  rcases path with ⟨_, _, ⟨⟩⟩
+  rw [sum_challengeNodesOn_receiver (h := rfl), sum_challengeNodesOn_sender (h := rfl),
+    challengeNodesOn_pure, Finset.sum_empty, add_zero]
+
+omit [DecidableEq F] in
+variable (F) in
+/-- The sum of a constant error `e` along a path of the final fold is at most `e`: the path meets
+one challenge. -/
+theorem sum_challengeNodesOn_finalProtocol_le (e : ℝ≥0∞) (path : Path (finalProtocol F)) :
+    ∑ c ∈ challengeNodesOn oracleRoles (finalProtocol F) path, (fun _ => e) c ≤ e := by
+  rcases path with ⟨_, _, ⟨⟩⟩
+  rw [sum_challengeNodesOn_receiver (h := rfl), sum_challengeNodesOn_sender (h := rfl),
+    challengeNodesOn_pure, Finset.sum_empty, add_zero]
+
+variable (n) in
+/-- The sum of a constant error `e` along a path of the query round is at most `e`: the path meets
+one challenge. -/
+theorem sum_challengeNodesOn_queryProtocol_le (e : ℝ≥0∞) (path : Path (queryProtocol n l)) :
+    ∑ c ∈ challengeNodesOn oracleRoles (queryProtocol n l) path, (fun _ => e) c ≤ e := by
+  rcases path with ⟨_, ⟨⟩⟩
+  rw [sum_challengeNodesOn_receiver (h := rfl), challengeNodesOn_pure, Finset.sum_empty, add_zero]
+
+/-- **The language at boundary `i`**: the challenges and histories at boundary `i` that are not
+safe (`SafeBoundary`). The input word is `δ`-close to the initial code, or some fold before
+boundary `i` was bad. Fold round `i` is round-by-round sound from boundary `i` to boundary `i + 1`
+(`foldRound_rbrSoundness`), and at boundary `0` the language is `proximityLanguage`
+(`boundaryLanguage_zero`). -/
+def boundaryLanguage (i : Fin (k + 1)) : Set ((Fin i → F) × (Fin (i + 1) → F → F)) :=
+  {x | ¬ SafeBoundary ω s d θ δ i x}
+
+/-- At boundary `0` no fold has happened, and the language is `proximityLanguage`: the inputs that
+are `δ`-close to the initial code. -/
+theorem boundaryLanguage_zero : boundaryLanguage ω s d θ δ 0 = proximityLanguage ω s d δ := by
+  ext x
+  simp only [boundaryLanguage, SafeBoundary, proximityLanguage, Set.mem_ofPred_eq]
+  constructor
+  · intro h
+    by_contra h'
+    refine h ⟨fun u hu => ?_, fun j => absurd j.isLt (by simp)⟩
+    exact not_lt.mp fun hlt => h' ⟨u, hu, hlt⟩
+  · rintro ⟨u, hu, hlt⟩ ⟨hfar, -⟩
+    exact absurd hlt (not_lt.mpr (hfar u hu))
+
+/-- **The boundary language, indexed by `ℕ`**: `boundaryLanguage ω s d θ δ i` for `i ≤ k`, and every
+input after it. The composition theorem `Choreo.rbrSoundness_repeatUp_uniform` indexes the
+boundary languages of a loop by `ℕ`. Only the boundaries `0, …, k` occur in FRI
+(`boundaryLanguageNat_of_lt`). -/
+def boundaryLanguageNat (i : ℕ) : Set ((Fin i → F) × (Fin (i + 1) → F → F)) :=
+  if h : i < k + 1 then boundaryLanguage ω s d θ δ ⟨i, h⟩ else Set.univ
+
+/-- At a boundary `i ≤ k`, the `ℕ`-indexed language is `boundaryLanguage ω s d θ δ i`. -/
+theorem boundaryLanguageNat_of_lt (i : ℕ) (h : i < k + 1) :
+    boundaryLanguageNat ω s d θ δ i = boundaryLanguage ω s d θ δ ⟨i, h⟩ :=
+  dite_eq_left h
+
+/-- **The statement after the final fold with no bad event.** For the challenges `x.1.1`, the final
+polynomial `x.1.2` and the history `x.2` of `k + 1` words: the input word has relative distance at
+least `δ` from every codeword of the initial code, no fold `j ≤ k` was bad for its word and its
+challenge, and the final polynomial has degree less than `d`. The query round accepts such a
+statement with probability at most `ENNReal.ofReal (1 - min θ δ) ^ l`
+(`prob_queryChecksPass_le`). -/
+def SafeFinal (x : FinalStatement F k × (Fin (k + 1) → F → F)) : Prop :=
+  (∀ u ∈ code ω (2 ^ (∑ j, (s j : ℕ)) * (d : ℕ)),
+    δ ≤ (Code.relHammingDist (fun z => x.2 0 (ω z)) u : ℝ)) ∧
+  (∀ j, ¬ FoldBad ω s d θ j (x.2 j) (x.1.1 j)) ∧ x.1.2.natDegree < (d : ℕ)
+
+/-- **The language after the final fold**: the statements and histories that are not safe
+(`SafeFinal`). The final fold is round-by-round sound from boundary `k` to this language
+(`finalFold_rbrSoundness`), and the query round from this language to every output
+(`queryRound_rbrSoundness`). -/
+def finalLanguage : Set (FinalStatement F k × (Fin (k + 1) → F → F)) :=
+  {x | ¬ SafeFinal ω s d θ δ x}
+
+/-- **The bad events of the final fold**, from the challenges `x.1` and the history `x.2` at
+boundary `k`: the final challenge `β` is bad when `FoldBad` holds for the last word `x.2 k` at
+fold `k`. -/
+def finalBadEvents (x : (Fin k → F) × (Fin (k + 1) → F → F)) :
+    BadEventTree oracleRoles (finalProtocol F) :=
+  .oracleChallenge (fun β => FoldBad ω s d θ (Fin.last k) (x.2 (Fin.last k)) β) fun _ =>
+    .message fun _ => .done
+
+/-- **The bad event of the query round**, from the statement `((α, q), w)`: the query vector `zs`
+is bad when `QueryChecksPass` holds, that is, when `q` has degree less than `d` and every fold
+check passes at every query. -/
+def queryBadEvents (x : FinalStatement F k × (Fin (k + 1) → F → F)) :
+    BadEventTree oracleRoles (queryProtocol n l) :=
+  .oracleChallenge (fun zs => QueryChecksPass ω s hs d l x.2 x.1.1 x.1.2 zs) fun _ => .done
+
+variable [SampleableType F]
+
+/-- **Round-by-round soundness of fold round `i`**, from boundary `i` to boundary `i + 1`, with the
+uniform sampler and error `foldingError i`. From a safe boundary, the round's output is safe unless
+its challenge is bad for the last word (`safeBoundary_foldRound`), which happens with probability
+at most `foldingError i` (`prob_foldBad_le`). -/
+theorem foldRound_rbrSoundness (i : Fin k) :
+    (oracleVerifier (foldRound s i)).rbrSoundness (boundaryLanguage ω s d θ δ i.castSucc)
+      (boundaryLanguage ω s d θ δ i.succ) ⟨uniformDraw (foldProtocol F)⟩
+      (fun _ => foldingError (ω := ω) s d θ i.castSucc) :=
+  oracleVerifier_rbrSoundness_of_badEvents _ _ _ _ _ (foldBadEvents ω s d θ i)
+    (fun _ _ => ⟨prob_foldBad_le ω s d θ i.castSucc _, fun _ _ _ => trivial⟩)
+    fun x hx tr _ hout => by_contra fun hocc =>
+      hout (safeBoundary_foldRound ω s d θ δ i x tr (not_not.mp hx) hocc)
+
+/-- **Round-by-round soundness of the final fold**, from boundary `k` to `finalLanguage`, with the
+uniform sampler and error `foldingError k`. From a safe boundary, if the final challenge is not bad
+for the last word and the degree check passes, the output is safe (`SafeFinal`). -/
+theorem finalFold_rbrSoundness :
+    (oracleVerifier (finalFold s d)).rbrSoundness (boundaryLanguage ω s d θ δ (Fin.last k))
+      (finalLanguage ω s d θ δ) ⟨uniformDraw (finalProtocol F)⟩
+      (fun _ => foldingError (ω := ω) s d θ (Fin.last k)) := by
+  refine oracleVerifier_rbrSoundness_of_badEvents _ _ _ _ _ (finalBadEvents ω s d θ)
+    (fun _ _ => ⟨prob_foldBad_le ω s d θ (Fin.last k) _, fun _ _ _ => trivial⟩)
+    fun x hx tr hchecks hout => ?_
+  obtain ⟨α, w⟩ := x
+  obtain ⟨β, q, ⟨⟩⟩ := tr
+  have hsafe := not_not.mp hx
+  rw [eval_finalFold] at hchecks hout
+  by_contra hocc
+  have hβ : ¬ FoldBad ω s d θ (Fin.last k) (w (Fin.last k)) β := fun h => hocc (.inl h)
+  refine hout ⟨hsafe.1, fun j => ?_, by simpa using hchecks _ List.mem_cons_self⟩
+  dsimp only
+  induction j using Fin.lastCases with
+  | last =>
+    rw [Fin.snoc_last]
+    exact hβ
+  | cast j =>
+    rw [Fin.snoc_castSucc]
+    exact hsafe.2 j
+
+omit [SampleableType F] in
+/-- **Round-by-round soundness of the query round**, from `finalLanguage` to every output, with the
+uniform sampler and error `ENNReal.ofReal (1 - min θ δ) ^ l`. From a safe statement, the round
+accepts only if every fold check passes at every query, which happens with probability at most
+`ENNReal.ofReal (1 - min θ δ) ^ l` (`prob_queryChecksPass_le`). -/
+theorem queryRound_rbrSoundness :
+    (oracleVerifier (queryRound ω s hs l)).rbrSoundness (finalLanguage ω s d θ δ) Set.univ
+      ⟨uniformDraw (queryProtocol n l)⟩ (fun _ => ENNReal.ofReal (1 - min θ δ) ^ l) := by
+  refine oracleVerifier_rbrSoundness_of_badEvents _ _ _ _ _ (queryBadEvents ω s hs d l)
+    (fun x hx => ⟨prob_queryChecksPass_le ω s hs d l θ δ x.2 x.1.1 x.1.2 (not_not.mp hx).2.1
+      (not_not.mp hx).1, fun _ _ => trivial⟩)
+    fun x hx tr hchecks _ => ?_
+  obtain ⟨⟨α, q⟩, w⟩ := x
+  obtain ⟨zs, ⟨⟩⟩ := tr
+  rw [eval_queryRound] at hchecks
+  refine Or.inl ⟨(not_not.mp hx).2.2, fun m i => ?_⟩
+  simpa using hchecks _ (List.mem_flatMap.mpr ⟨m, List.mem_finRange m,
+    List.mem_map.mpr ⟨i, List.mem_finRange i, rfl⟩⟩)
+
+end rounds
+
+/-! ### The whole protocol -/
+
+section fri
+
+/-- **The errors of the final fold and the query round**: `foldingError k` at the final challenge
+and `ENNReal.ofReal (1 - min θ δ) ^ l` at the query vector. -/
+noncomputable def finalQueryError :
+    ChallengeNode oracleRoles (FreeM.append (finalProtocol F) fun _ => queryProtocol n l) →
+      ℝ≥0∞ :=
+  combineDraw (m := fun _ => ℝ≥0∞) oracleRoles (finalProtocol F) (fun _ => queryProtocol n l)
+    (fun _ => foldingError (ω := ω) s d θ (Fin.last k))
+    fun _ _ => ENNReal.ofReal (1 - min θ δ) ^ l
+
+/-- **The round-by-round errors of FRI**, at the challenge nodes of `friProtocol`: `foldingError i`
+at the challenge of fold round `i`, `foldingError k` at the final challenge and
+`ENNReal.ofReal (1 - min θ δ) ^ l` at the query vector. The base `1 - min θ δ` is clipped at `0`
+by `ENNReal.ofReal` before the power. `Choreo.repeatNodes` places the errors of the rounds as
+`fri` places the rounds. Every path meets each challenge once, and the error of a whole run is
+their sum (`sum_challengeNodesOn_friRbrError_le`). -/
+noncomputable def friRbrError : ChallengeNode oracleRoles (friProtocol F n k l) → ℝ≥0∞ :=
+  repeatNodes (M := fun _ => ℝ≥0∞) k _ (fun i _ => foldingError (ω := ω) s d θ i.castSucc)
+    (finalQueryError ω s d l θ δ)
+
+omit [DecidableEq F] in
+/-- Every path of FRI meets each fold once and the query vector once: the errors `friRbrError`
+along a path sum to at most `∑ j, foldingError j + ENNReal.ofReal (1 - min θ δ) ^ l`. -/
+theorem sum_challengeNodesOn_friRbrError_le (path : Path (friProtocol F n k l)) :
+    ∑ c ∈ challengeNodesOn oracleRoles (friProtocol F n k l) path, friRbrError ω s d l θ δ c ≤
+      ∑ j, (foldingError (ω := ω) s d θ j : ℝ≥0∞) + ENNReal.ofReal (1 - min θ δ) ^ l := by
+  refine (sum_challengeNodesOn_repeatNodes_le k _ _ _
+    (fun i => foldingError (ω := ω) s d θ i.castSucc)
+    (foldingError (ω := ω) s d θ (Fin.last k) + ENNReal.ofReal (1 - min θ δ) ^ l)
+    (fun i => sum_challengeNodesOn_foldProtocol_le F _) (fun path' => ?_) path).trans_eq ?_
+  · exact (sum_challengeNodesOn_combineDraw (finalProtocol F) (fun _ => queryProtocol n l) _ _
+      path').le.trans (add_le_add (sum_challengeNodesOn_finalProtocol_le F _ _)
+        (sum_challengeNodesOn_queryProtocol_le n l _ _))
+  · rw [Fin.sum_univ_castSucc, add_assoc]
+
+/-- **Round-by-round soundness of FRI.** For inputs outside the strict `δ`-neighborhood of the
+initial code (`proximityLanguage`), the verifier of `fri`, with the uniform sampler of its
+protocol, is round-by-round sound with errors `friRbrError`: `foldingError j` at the challenge of
+fold `j` and `ENNReal.ofReal (1 - min θ δ) ^ l` at the query vector. The output language is
+`Set.univ`.
+
+The rounds are sound one by one, through the boundary languages `boundaryLanguage i`, then
+`finalLanguage`, then `Set.univ`: `foldRound_rbrSoundness`, `finalFold_rbrSoundness` and
+`queryRound_rbrSoundness`. `Choreo.rbrSoundness_bind` composes the final fold and the query round,
+and `Choreo.rbrSoundness_repeatUp_uniform` puts the fold rounds in front. -/
+theorem fri_rbrSoundness :
+    (oracleVerifier (fri ω s hs d l)).rbrSoundness (proximityLanguage ω s d δ) Set.univ
+      ⟨uniformDraw (friProtocol F n k l)⟩ (friRbrError ω s d l θ δ) := by
+  have h := rbrSoundness_repeatUp_uniform (T := fun i => Fin i → F)
+    (B := fun i => (historySlot F i).bundle) (W := fun _ => CPolynomial F)
+    (p := fun _ => foldProtocol F) k (fun i x => foldRound s i x)
+    (fun x => (finalFold s d x).bind fun y => queryRound ω s hs l y)
+    (boundaryLanguageNat ω s d θ δ) (fun i _ => foldingError (ω := ω) s d θ i.castSucc)
+    (εTail := finalQueryError ω s d l θ δ)
+    (fun i => by
+      rw [boundaryLanguageNat_of_lt ω s d θ δ i (by omega),
+        boundaryLanguageNat_of_lt ω s d θ δ (i + 1) (by omega)]
+      exact foldRound_rbrSoundness ω s d θ δ i)
+    (by
+      rw [boundaryLanguageNat_of_lt ω s d θ δ k (by omega), uniformDraw_append]
+      exact rbrSoundness_bind _ _ (finalFold_rbrSoundness ω s d θ δ)
+        (queryRound_rbrSoundness ω s hs d l θ δ))
+  rw [boundaryLanguageNat_of_lt ω s d θ δ 0 (by omega)] at h
+  rw [← boundaryLanguage_zero ω s d θ δ]
+  exact h
+
+/-- **Soundness of FRI.** For inputs outside the strict `δ`-neighborhood of the initial code, the
+verifier of `fri`, with every challenge drawn uniformly, accepts with probability at most
+`∑ j, foldingError j + ENNReal.ofReal (1 - min θ δ) ^ l`. The output language is `Set.univ`. The
+bound is `fri_rbrSoundness` summed along a path (`sum_challengeNodesOn_friRbrError_le`). -/
+theorem fri_soundness :
+    (oracleVerifier (fri ω s hs d l)).soundness (.ofStateless ⟨uniformDraw (friProtocol F n k l)⟩)
+      (proximityLanguage ω s d δ) Set.univ
+      (∑ j, (foldingError (ω := ω) s d θ j : ℝ≥0∞) + ENNReal.ofReal (1 - min θ δ) ^ l) :=
+  soundness_of_rbrSoundness_le (fri_rbrSoundness ω s hs d l θ δ)
+    (sum_challengeNodesOn_friRbrError_le ω s d l θ δ)
+
+end fri
 
 end Fri.Choreo
