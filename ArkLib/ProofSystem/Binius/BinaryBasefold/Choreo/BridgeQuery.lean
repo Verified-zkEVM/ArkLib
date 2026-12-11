@@ -87,19 +87,18 @@ sends the point of `v` to the point of `v` in `S⁽ᵈᵉˢᵗ⁾`. Both have th
 `repr_sDomainPoint`). -/
 theorem iteratedQuotientMap_sDomainPoint (hb : ∀ j : Fin d, β j = β' j) (h : ℓ + R < d)
     {dest : Fin d} (hle : (dest : ℕ) ≤ ℓ) (v : Fin (ℓ + R) → Fin 2) :
-    iteratedQuotientMap 𝔽q β' h (i := ⟨0, by omega⟩) (k := dest) (by simp) hle
-        (sDomainPoint 𝔽q hb h ⟨0, by omega⟩ v) =
+    iteratedQuotientMap 𝔽q β' h (i := 0) (k := dest) (by simp) hle
+        (sDomainPoint 𝔽q hb h 0 v) =
       sDomainPoint 𝔽q hb h dest v := by
   have hR := NeZero.pos R
   apply (sDomain_basis 𝔽q β' h dest (by omega)).repr.injective
   ext j
-  have e := getSDomainBasisCoeff_of_iteratedQuotientMap 𝔽q β' h ⟨0, by omega⟩ dest
-    (by simp) hle (sDomainPoint 𝔽q hb h ⟨0, by omega⟩ v) j
-  simp only at e
+  have e := getSDomainBasisCoeff_of_iteratedQuotientMap 𝔽q β' h 0 dest
+    (by simp) hle (sDomainPoint 𝔽q hb h 0 v) j
   rw [e, repr_sDomainPoint, repr_sDomainPoint]
   congr 2
   ext
-  simp only
+  simp only [Fin.val_zero]
   omega
 
 omit [Fact (β' 0 = 1)] in
@@ -149,18 +148,18 @@ fiber, at the point of `v` in `S⁽⁰⁾`, is the value `blockFold` folds from 
 theorem logicalComputeFoldedValue_sDomainPoint (hb : ∀ j : Fin d, β j = β' j)
     (h : ϑ * (k + 1) + R < d) (w : Fin (k + 1) → L → L) (r' : Fin (ϑ * (k + 1)) → L) (s c : L)
     (v : Fin (ϑ * (k + 1) + R) → Fin 2) (b : Fin (ϑ * (k + 1) / ϑ)) :
-    logicalComputeFoldedValue 𝔽q β' (h_ℓ_add_R_rate := h) b (sDomainPoint 𝔽q hb h ⟨0, by omega⟩ v)
+    logicalComputeFoldedValue 𝔽q β' (h_ℓ_add_R_rate := h) b (sDomainPoint 𝔽q hb h 0 v)
         (legacyFinalStatement r' s c)
         (logicalQueryFiberPoints 𝔽q β' (legacyOracles 𝔽q h w) b
-          (sDomainPoint 𝔽q hb h ⟨0, by omega⟩ v)) =
+          (sDomainPoint 𝔽q hb h 0 v)) =
       blockFold β w r' v
         ⟨b, b.isLt.trans_eq (Nat.mul_div_cancel_left _ (Nat.pos_of_neZero ϑ))⟩ := by
   have hb' : (b : ℕ) < k + 1 := b.isLt.trans_eq (Nat.mul_div_cancel_left _ (Nat.pos_of_neZero ϑ))
   have hle : (b : ℕ) * ϑ + ϑ ≤ ϑ * (k + 1) := by
     have := Nat.mul_le_mul_left ϑ hb'; rw [Nat.mul_comm] at this; nlinarith
-  rw [logicalComputeFoldedValue_eq_iteratedFold]
+  erw [logicalComputeFoldedValue_eq_iteratedFold]
   have hy : getChallengeSuffix 𝔽q β' (h_ℓ_add_R_rate := h) b
-      (sDomainPoint 𝔽q hb h ⟨0, by omega⟩ v) = sDomainPoint 𝔽q hb h ⟨b * ϑ + ϑ, by omega⟩ v :=
+      (sDomainPoint 𝔽q hb h 0 v) = sDomainPoint 𝔽q hb h ⟨b * ϑ + ϑ, by omega⟩ v :=
     iteratedQuotientMap_sDomainPoint 𝔽q hb h (dest := ⟨b * ϑ + ϑ, by omega⟩) hle v
   rw [hy, blockFold_eq_iteratedFold 𝔽q hb h w r' v ⟨b, hb'⟩ ⟨b * ϑ, by omega⟩
     ⟨b * ϑ + ϑ, by omega⟩ (by simp [Nat.mul_comm]) rfl hle]
@@ -177,8 +176,8 @@ point of its fiber that the guard reads is `w b` at `domainPoint β (ϑ · b) v`
 theorem logicalQueryFiberPoints_extractMiddleFinMask (hb : ∀ j : Fin d, β j = β' j)
     (h : ϑ * (k + 1) + R < d) (w : Fin (k + 1) → L → L)
     (v : Fin (ϑ * (k + 1) + R) → Fin 2) (b : Fin (ϑ * (k + 1) / ϑ)) (hi : (b : ℕ) * ϑ < d) :
-    logicalQueryFiberPoints 𝔽q β' (legacyOracles 𝔽q h w) b (sDomainPoint 𝔽q hb h ⟨0, by omega⟩ v)
-        (extractMiddleFinMask 𝔽q β' (h_ℓ_add_R_rate := h) (sDomainPoint 𝔽q hb h ⟨0, by omega⟩ v)
+    logicalQueryFiberPoints 𝔽q β' (legacyOracles 𝔽q h w) b (sDomainPoint 𝔽q hb h 0 v)
+        (extractMiddleFinMask 𝔽q β' (h_ℓ_add_R_rate := h) (sDomainPoint 𝔽q hb h 0 v)
           ⟨b * ϑ, hi⟩ ϑ) =
       w ⟨b, b.isLt.trans_eq (Nat.mul_div_cancel_left _ (Nat.pos_of_neZero ϑ))⟩
         (domainPoint β (ϑ * b) v) := by
@@ -186,10 +185,10 @@ theorem logicalQueryFiberPoints_extractMiddleFinMask (hb : ∀ j : Fin d, β j =
   have hle : (b : ℕ) * ϑ + ϑ ≤ ϑ * (k + 1) := by
     have := Nat.mul_le_mul_left ϑ hb'; rw [Nat.mul_comm] at this; nlinarith
   simp only [logicalQueryFiberPoints]
-  rw [getFiberPoint_eq_quotientFiber]
+  erw [getFiberPoint_eq_quotientFiber]
   unfold getChallengeSuffix extractSuffixFromChallenge
-  rw [← iteratedQuotientMap_eq_quotientFiber_extractMiddleFinMask]
-  rw [iteratedQuotientMap_sDomainPoint 𝔽q hb h (dest := ⟨b * ϑ, hi⟩) (by simp only; omega) v]
+  erw [← iteratedQuotientMap_eq_quotientFiber_extractMiddleFinMask]
+  erw [iteratedQuotientMap_sDomainPoint 𝔽q hb h (dest := ⟨b * ϑ, hi⟩) (by simp only; omega) v]
   simp only [legacyOracles, coe_sDomainPoint, Nat.mul_comm]
 
 /-- **A middle step of the legacy check**: for `0 < j < k + 1`, the legacy step condition `j` holds
@@ -200,7 +199,7 @@ theorem logicalStepCondition_iff_of_pos (hb : ∀ j : Fin d, β j = β' j)
     (v : Fin (ϑ * (k + 1) + R) → Fin 2) (j : Fin (ϑ * (k + 1) / ϑ + 1)) (b b' : Fin (k + 1))
     (hj : (j : ℕ) = b + 1) (hb' : (b' : ℕ) = j) :
     LogicalStepCondition 𝔽q β' (h_ℓ_add_R_rate := h) (legacyOracles 𝔽q h w) j
-        (sDomainPoint 𝔽q hb h ⟨0, by omega⟩ v) (legacyFinalStatement r' s c) c ↔
+        (sDomainPoint 𝔽q hb h 0 v) (legacyFinalStatement r' s c) c ↔
       blockFold β w r' v b = w b' (domainPoint β (ϑ * j) v) := by
   have hn : ϑ * (k + 1) / ϑ = k + 1 := Nat.mul_div_cancel_left _ (Nat.pos_of_neZero ϑ)
   have hlt : (j : ℕ) < ϑ * (k + 1) / ϑ := by omega
@@ -218,7 +217,7 @@ theorem logicalStepCondition_zero (hb : ∀ j : Fin d, β j = β' j)
     (h : ϑ * (k + 1) + R < d) (w : Fin (k + 1) → L → L) (r' : Fin (ϑ * (k + 1)) → L) (s c : L)
     (v : Fin (ϑ * (k + 1) + R) → Fin 2) (j : Fin (ϑ * (k + 1) / ϑ + 1)) (hj : (j : ℕ) = 0) :
     LogicalStepCondition 𝔽q β' (h_ℓ_add_R_rate := h) (legacyOracles 𝔽q h w) j
-        (sDomainPoint 𝔽q hb h ⟨0, by omega⟩ v) (legacyFinalStatement r' s c) c := by
+        (sDomainPoint 𝔽q hb h 0 v) (legacyFinalStatement r' s c) c := by
   have hn : ϑ * (k + 1) / ϑ = k + 1 := Nat.mul_div_cancel_left _ (Nat.pos_of_neZero ϑ)
   have hlt : (j : ℕ) < ϑ * (k + 1) / ϑ := by omega
   have hpos : ¬ (j : ℕ) * ϑ > 0 := by simp [hj]
@@ -231,7 +230,7 @@ theorem logicalStepCondition_iff_last (hb : ∀ j : Fin d, β j = β' j)
     (h : ϑ * (k + 1) + R < d) (w : Fin (k + 1) → L → L) (r' : Fin (ϑ * (k + 1)) → L) (s c : L)
     (v : Fin (ϑ * (k + 1) + R) → Fin 2) :
     LogicalStepCondition 𝔽q β' (h_ℓ_add_R_rate := h) (legacyOracles 𝔽q h w) (Fin.last _)
-        (sDomainPoint 𝔽q hb h ⟨0, by omega⟩ v) (legacyFinalStatement r' s c) c ↔
+        (sDomainPoint 𝔽q hb h 0 v) (legacyFinalStatement r' s c) c ↔
       blockFold β w r' v (Fin.last k) = c := by
   have hn : ϑ * (k + 1) / ϑ = k + 1 := Nat.mul_div_cancel_left _ (Nat.pos_of_neZero ϑ)
   unfold LogicalStepCondition
@@ -248,7 +247,7 @@ theorem logicalCheckSingleRepetition_iff_all_queryChecks (hb : ∀ j : Fin d, β
     (h : ϑ * (k + 1) + R < d) (w : Fin (k + 1) → L → L) (r' : Fin (ϑ * (k + 1)) → L) (s c : L)
     (v : Fin (ϑ * (k + 1) + R) → Fin 2) :
     LogicalCheckSingleRepetition 𝔽q β' (h_ℓ_add_R_rate := h) (legacyOracles 𝔽q h w)
-        (sDomainPoint 𝔽q hb h ⟨0, by omega⟩ v) (legacyFinalStatement r' s c) c ↔
+        (sDomainPoint 𝔽q hb h 0 v) (legacyFinalStatement r' s c) c ↔
       (queryChecks β w r' c v).all VerifierCheck.holds = true := by
   have hn : ϑ * (k + 1) / ϑ = k + 1 := Nat.mul_div_cancel_left _ (Nat.pos_of_neZero ϑ)
   rw [all_queryChecks_iff]
