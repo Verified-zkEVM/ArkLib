@@ -1,10 +1,10 @@
 # D20. PLONK as a `protocol` block
 
-**Status:** Proposed. The maintainer confirmed decisions 1 to 8 of section 11 on 2026-12-11. The
-second design review led to a change of decision 8, the folder of the generic blocks, which awaits
-his confirmation. The record awaits design re-review.
+**Status:** Accepted. The maintainer confirmed decisions 1 to 8 of section 11 on 2026-12-11, and
+four rounds of design review found no remaining blocker. The second design review led to a change
+of decision 8, the folder of the generic blocks, which awaits the maintainer's confirmation.
 **Implemented by:** the stack planned in section 13: a CompPoly PR, then eight ArkLib PRs (1, 2,
-3a, 3b, 3c, 4, 5 and 6). No PR exists yet.
+3a, 3b, 3c, 4, 5 and 6). None has merged yet.
 
 ## 1. Scope
 
@@ -1335,7 +1335,7 @@ PLONK itself keeps the evaluator path, which retains the input bundle.
 ## 11. Decisions
 
 The maintainer confirmed decisions 1 to 8 on 2026-12-11. The second design review led to a change
-of decision 8, which awaits his confirmation. Decisions 9 to 12 follow from the others.
+of decision 8, which awaits the maintainer's confirmation. Decisions 9 to 12 follow from the others.
 
 1. **Completeness error `3N / |F|` with the paper's checks.** Perfect completeness fails for a
    general circuit. If `Q_βγ(1) = 0` and `N_βγ(1) ≠ 0` for some `(β, γ)`, every `Z` violates the
