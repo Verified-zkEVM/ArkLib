@@ -7,6 +7,7 @@ module
 
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Soundness.Lift
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Soundness.Incremental
+public import ArkLib.ProofSystem.Binius.BinaryBasefold.Soundness.FoldBadEvent
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Soundness.FoldDistance
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Soundness.QueryPhasePrelims
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Soundness.BadBlocks
@@ -20,6 +21,8 @@ The probability bounds behind the round-by-round knowledge soundness of Binary B
 
 * `Soundness.Lift` and `Soundness.Incremental`: the per-challenge bound on the incremental
   folding bad event, which the fold step consumes;
+* `Soundness.FoldBadEvent`: the fresh folding bad event of one fold step, the only way its
+  challenge creates an incremental bad event;
 * `Soundness.FoldDistance`: the distance of the fold of a noncompliant oracle from the next
   decoded codeword;
 * `Soundness.QueryPhasePrelims`, `Soundness.BadBlocks`, `Soundness.QueryRejection` and
