@@ -239,7 +239,7 @@ The rewritten parts are those tied to legacy protocol specifications: knowledge 
 over `pSpecFold`, `pSpecCommit` and `pSpecQuery`, guarded verifier forms, and `seqCompose`
 bookkeeping. Their mathematical content is in the modules planned for reuse.
 
-## 7. Round-by-round knowledge soundness (intended, not existing)
+## 7. Round-by-round knowledge soundness
 
 Section 7.0 describes the soundness that existed before this plan. The rest of this section is
 the plan, and its Lean blocks after 7.0 are the planned statements. Section 7.6 records which
