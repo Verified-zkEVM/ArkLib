@@ -51,8 +51,11 @@ witness) and `data` is the data of the oracles in scope.
 * `output e, oracles M, witness e'` expands to
   `Choreo.proverUpdate (fun w data => pure e') (Choreo.finish M.weaken (pure e))`.
 
-After the last `prover sends` or `verifier sends challenge` line, queries and checks become steps
-of the verifier's final computation, the second argument of `Choreo.finish`:
+In this module, a *move* is a `prover sends`, `verifier sends challenge`, `run` or `repeat` line.
+The final computation is the suffix of the block after its last move, which ends in the `output`
+line. A `run` or `repeat` line counts as a move even when the script it runs sends nothing. After
+the last move, queries and checks become steps of the verifier's final computation, the second
+argument of `Choreo.finish`:
 `VerifierComp.query h q >>= fun a => …`,
 `VerifierComp.ofFn n (fun (i : Fin n) => VerifierComp.query h q) >>= fun a => …`,
 `prog >>= fun v => …` and `VerifierComp.check "name" (decide φ) >>= fun _ => …`, ending in
@@ -91,7 +94,9 @@ name, and `fun x => match x with | pat => …` otherwise. A public line between 
 * `run … ← e using M` runs `e` on the oracles that `M` selects:
   `Choreo.mapBundle (e x) (OracleMap.weaken M)` in place of `e x`. Here `M` is an oracle map from
   the oracles in scope to the input oracles of `e`. A `run` line after an oracle message of the
-  block needs it, since `e` starts from the input oracles alone.
+  block needs it, since `e` starts from the input oracles alone. A `run` line can need it even
+  without an oracle message before it, when the input oracles of `e` differ from the oracles in
+  scope.
 * `repeat i < n from x₀ : T, oracles B, witness W, protocol p`, followed by an indented body and
   more lines, expands to
   `Choreo.repeatUp (T := fun (i : ℕ) => T) (B := fun (i : ℕ) => B) (W := fun (i : ℕ) => W)`
@@ -103,9 +108,12 @@ name, and `fun x => match x with | pat => …` otherwise. A public line between 
   from `x`. Without `oracles`, `witness` or `protocol`, the family is `Function.const ℕ _`, the same
   for every round.
 
-The script `e` of a `run` line is any term of a script type applied to the statement, such as
-`(e').liftContext L` or `e'.mapBundle M`. The `witness w` clause only names the prover's state
-after the call.
+The script `e` of a `run` line is any term that gives a script when it is applied to the
+statement, such as a script function `e'` or `fun x => e' (f x)`. To run `e'` on other
+oracles, write `run e' using M` rather than applying `Choreo.mapBundle` by hand: `mapBundle`
+takes a script whose statement is already supplied. Lifting a script along a lens of the
+statement is intended, not existing. The `witness w` clause only names the prover's state after
+the call.
 
 After a `run` or a `repeat` line, the oracles in scope are the output oracles of the script it
 runs, and the prover's state is the state at its end. The macro rejects a later use of the names
@@ -239,8 +247,9 @@ as stated above.
   block. A `run` line before other lines becomes `Choreo.bind`, which turns the decision of its
   script into a `Choreo.verifierRun` step. Its queries are then queries before the last move, and
   the output oracle map replays them each time a query reaches an output oracle (see
-  `Choreo.Public.outputMap`). A script whose decision makes queries should therefore be the last
-  `run` line of its block when it can. The FRI test `readCounts` in
+  `Choreo.Public.outputMap`). The same holds for queries of the block itself before a `run` or
+  `repeat` line, even one whose script sends nothing. A script whose decision makes queries should
+  therefore be the last `run` line of its block when it can. The FRI test `readCounts` in
   `ArkLibTest/ProofSystem/Fri/Choreo.lean` checks that one query to FRI's output oracles makes one
   read.
 * The macro passes the families `T`, `B`, `W` and `p` of `Choreo.repeatUp` explicitly. Lean cannot
@@ -405,7 +414,8 @@ private meta partial def patternVars (s : Syntax) : Array Name :=
 private meta def optArg (opt : Syntax) (i : Nat) : Option Syntax :=
   if opt.getNumArgs == 0 then none else some opt[i]
 
-/-- Whether a line is a move of the protocol: a message or a challenge. -/
+/-- Whether a line is a move of the protocol: a message, a challenge, or a `run` or `repeat` line.
+The verifier's final computation is the part of the block after the last move. -/
 private meta def isMove (s : Syntax) : Bool :=
   s.getKind == ``sendOracleLine || s.getKind == ``sendLine || s.getKind == ``challengeLine ||
     s.getKind == ``runScriptLine || s.getKind == ``repeatLine

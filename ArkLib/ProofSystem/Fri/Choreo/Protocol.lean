@@ -57,11 +57,11 @@ larger protocol runs it with a `run` line, as batched FRI does (`Fri.Choreo.batc
 ## Implementation notes
 
 The `repeat` line expands to `Choreo.repeatUp`, which puts the last fold round in front of the
-tail first (see `ArkLib.Interactive.Choreo.Repeat`), so that the statement type `Fin i → F` and the
-oracles `historySlot F i` at every boundary agree by definition. The query round is the last `run`
-line, and the block's decision is therefore the query round's own decision, not a
-`Choreo.verifierRun` step. A query to the output history thus makes one read of the words, as the
-FRI test `readCounts` checks.
+tail first (see `ArkLib.Interactive.Choreo.Repeat`). With this order, the statement type
+`Fin i → F` and the oracles `historySlot F i` at every boundary agree by definition. The query
+round is the last `run` line, and the block's decision is therefore the query round's own
+decision, not a `Choreo.verifierRun` step. A query to the output history thus makes one read of
+the words, as the FRI test `readCounts` checks.
 -/
 
 @[expose] public section

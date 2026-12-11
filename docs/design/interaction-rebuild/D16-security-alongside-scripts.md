@@ -187,13 +187,18 @@ argument only. The native modules do not import them, and no result transfers fr
 `ArkLib/ProofSystem/Fri/Spec/General.lean`) has `k + 1` fold challenges, indexed by `i : Fin (k +
 1)`. The first `k` are ordinary folds (`pSpecFold`), each followed by a committed word. The last is
 the final fold (`FinalFoldPhase.pSpec`), followed by the final polynomial. One more challenge then
-draws the vector of `l` query points (`QueryRound.pSpec`). Each fold challenge is uniform over the
-field, and the query vector is uniform over `Fin l → (ω.subdomain 0).toFinset`, with independent
-coordinates. The bounds below use these laws, while `BadEventTree.Bounded` accepts any draws, so the
-port must fix them in its sampler. The bad-event tree has one `oracleChallenge` for each of the `k +
-1` folds and one for the query vector. The folds are a recursive protocol, and the tree is defined
-by the same recursion, as `buildIndexedRBR` in
-`ArkLibTest/Interactive/Security/RoundByRoundTree.lean` builds a tree for indexed Sum-check.
+draws the vector of `l` query points (`QueryRound.pSpec`).
+
+**Sampler laws.** Legacy FRI draws each fold challenge uniformly from the field, and the query
+vector uniformly from `Fin l → (ω.subdomain 0).toFinset`, with independent coordinates. The bounds
+below hold only for these laws. `BadEventTree.Bounded` takes the sampler as a parameter and
+accepts any law. A port therefore states its theorems with a uniform sampler. The native proof
+uses `Choreo.uniformDraw`, which draws every challenge of a protocol uniformly.
+
+**Tree.** The bad-event tree has one `oracleChallenge` for each of the `k + 1` folds and one for the
+query vector. The folds are a recursive protocol, and the tree is defined by the same recursion,
+as `buildIndexedRBR` in `ArkLibTest/Interactive/Security/RoundByRoundTree.lean` builds a tree for
+indexed Sum-check.
 
 **Fold events.** The event at fold `i` is `foldingBad`
 (`ArkLib/ProofSystem/Fri/Spec/RoundSoundness.lean`). It applies `FoldingAgreementFailure`
@@ -246,24 +251,26 @@ Completeness of a script is a statement about honest runs. `Choreo.oracleReducti
 every outcome of the honest joint run `jointRun`. A proof of that statement follows the script:
 each `verifier checks` line gives one obligation, that the check holds on the honest messages, and
 the `output` line gives one obligation, that the output lies in the output relation. Existing
-proofs discharge these obligations by hand, as `round_completeness` in
-`ArkLib/ProofSystem/Sumcheck/Relative.lean` does. A theorem that states them as one hypothesis per
-check is intended (section 7).
+proofs discharge these obligations by hand, as `Sumcheck.Relative.Summand.round_completeness` in
+`ArkLib/ProofSystem/Sumcheck/Relative/Round.lean` does. A theorem that states them as one
+hypothesis per check is intended (section 7).
 
 ## 6. Sequential composition
 
-A script composed of stages is a `StageChain` (D13, section 5). Round-by-round soundness composes
-per stage: `rbrSoundness_append` and `StageChain.RbrSoundnessStages` take one round-by-round
-soundness proof per stage, and each stage's proof may come from its own bad-event tree through the
-theorems of section 3.
+A script can be composed from stages in two ways. The first is a `StageChain` (D13, section 5),
+which joins separately written stages. Round-by-round soundness composes per stage:
+`rbrSoundness_append` and `StageChain.RbrSoundnessStages` take one round-by-round soundness proof
+per stage, and each stage's proof may come from its own bad-event tree through the theorems of
+section 3.
 
-A script written as one block with `run` and `repeat` lines (D15 section 4) composes the same
-way. `Choreo.rbrSoundness_bind` and `Choreo.rbrSoundness_repeatUp_uniform`
-(`ArkLib/Interactive/Choreo/Soundness.lean`) take one round-by-round soundness proof per script
-that the block runs, between boundary languages, and each of these proofs comes from a bad-event
-tree of one round through `Choreo.oracleVerifier_rbrSoundness_of_badEvents`. No tree covers the
-whole protocol. FRI (D17, section 7) follows this route: one tree per round, and the composition
-theorems put the rounds together.
+The second is a script written as one block with `run` and `repeat` lines (D15 section 4), which
+composes the choreographies directly and is no `StageChain`. Its proofs compose the same way.
+`Choreo.rbrSoundness_bind` and `Choreo.rbrSoundness_repeatUp_uniform`
+(`ArkLib/Interactive/Choreo/Soundness.lean`) take one round-by-round soundness proof per script that
+the block runs, between boundary languages, and each of these proofs comes from a bad-event tree of
+one round through `Choreo.oracleVerifier_rbrSoundness_of_badEvents`. No tree covers the whole
+protocol. FRI (D17, section 7) follows this route: one tree per round, and the composition theorems
+put the rounds together.
 
 ## 7. What exists, what D16 adds, what is intended
 

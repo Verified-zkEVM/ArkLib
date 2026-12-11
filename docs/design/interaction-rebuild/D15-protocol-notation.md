@@ -98,8 +98,10 @@ witness) and `data` is the data of the oracles in scope.
 | `verifier checks "name" : φ` | `Choreo.check "name" (decide φ) k` |
 | `output e, oracles M, witness e'` | `Choreo.proverUpdate (fun w data => pure e') (Choreo.finish M.weaken (pure e))` |
 
-After the last `prover sends` or `verifier sends challenge` line, a query or check line becomes a
-step of `decision`, the verifier's final computation: `VerifierComp.query h q >>= fun a => …`, the
+A *move* is a `prover sends`, `verifier sends challenge`, `run` or `repeat` line. A `run` or
+`repeat` line counts as a move even when the script it runs sends nothing. The final computation
+`decision` is the suffix of the block that ends in the `output` line and contains no move. In that
+suffix, a query or check line becomes a step of `decision`: `VerifierComp.query h q >>= fun a => …`, the
 same with `VerifierComp.ofFn` for a query line over `i < n`, `prog >>= fun v => …` for a
 `verifier runs` line, and `VerifierComp.check "name" (decide φ) >>= fun _ => …`, ending in
 `pure e`.
@@ -113,6 +115,11 @@ Queries before the last move, including those of a `verifier runs` program, are 
 time a query reaches an output oracle. The output oracle map (`Choreo.Public.outputMap`) needs
 their answers to follow the script to `finish`, and it reruns the queries of each `verifierRun` to
 get them. It skips `decision` and with it the queries after the last move. Scripts should therefore put queries after the last move when they can.
+A block whose last line is a `run` line has no `decision` of its own: queries of the block before
+that line are replayed, even if the script it runs sends nothing. For example, take a block that
+queries its input oracle at `1` and passes the oracle on. If it ends in `output`, a later query at
+`3` to its output oracle reads `[3]`. If it ends in a `run` line of a script with no messages, the
+same query reads `[1, 3]`.
 
 ### Running other scripts
 
@@ -131,13 +138,17 @@ lines after the loop.
 | `run … ← e using M` | the same, with `Choreo.mapBundle (e x) (OracleMap.weaken M)` for `e x` |
 | `repeat i < n from x₀ : T, oracles B, witness W, protocol p` with a body | `Choreo.repeatUp (T := fun (i : ℕ) => T) (B := fun (i : ℕ) => B) (W := fun (i : ℕ) => W) (p := fun (i : ℕ) => p) n (fun (i : Fin n) => body) tail x₀` |
 
-- `e` is any term of a script type, such as `(e').liftContext L` or `e'.mapBundle M`. The notation
-  has no syntax for lenses or frames.
+- `e` is any term that gives a script when it is applied to the statement, such as a script
+  function `e'` or `fun x => e' (f x)`. To run `e'` on other oracles, write `run e' using M`.
+  `Choreo.mapBundle` takes a script whose statement is already supplied. `e'.mapBundle M`
+  therefore does not apply to a script function. Lifting a script along a lens of the statement or a frame is
+  intended, not existing, and the notation has no syntax for it.
 - `pat` names the statement that `e` outputs, `G` its output oracles and `w` the prover's state at
   its end. Without the part up to `←`, an `input` line right below the `run` line names them, and
   without that line a fresh name binds the statement.
 - A `run` line after an oracle message of the block needs `using M`, an oracle map from the
-  oracles in scope to the input oracles of `e`.
+  oracles in scope to the input oracles of `e`. A `run` line can need it even without an oracle
+  message before it, when the input oracles of `e` differ from the oracles in scope.
 - The body of a `repeat` line is a block that starts with an `input` line, or a single `run` line.
   An `input` line right below the body names the loop's output. Without `from x₀`, the loop starts
   from `x`. Without `oracles`, `witness` or `protocol`, the family is `Function.const ℕ _`. In the
