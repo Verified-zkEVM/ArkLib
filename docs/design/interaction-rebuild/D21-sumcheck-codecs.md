@@ -503,8 +503,8 @@ def WeightedSummand.language (S : WeightedSummand R deg d) (k : ℕ) :
       (S.poly q.1.2 q.2).val.eval (S.grid ∘ y) = q.1.1}
 ```
 
-The structure extends `Summand`, so that `S.Stmt`, `S.poly`, `S.fixStmt`, `S.poly_fix`,
-`S.fixStmts`, `S.IsFixInvariant` and the `FinalEval` of `S.toSummand` are those of the summand.
+The structure extends `Summand`: `S.Stmt`, `S.poly`, `S.fixStmt`, `S.poly_fix`, `S.fixStmts`,
+`S.IsFixInvariant` and the `FinalEval` of `S.toSummand` are those of the summand.
 `WeightedSummand.relation inv k` pairs the language with an invariant, as `Summand.relation`
 does. The declarations about the language are these.
 
@@ -566,8 +566,8 @@ those of PR 1: `R` is a finite commutative semiring satisfying `IsDomain R`.
 `Choreo.rbrKnowledgeSoundness_repeatDown_uniform`). The read-back theorems are these.
 
 - `eval_sumcheckWith`: the loop with `C` on a transcript `tr` has the `eval` triple of the loop
-  with `Codec.plain` on `S.decodeTranscript C n c tr`. The rule of a round depends on its
-  statement, so the transcript map reads the whole claim `c = (t, x)`: it decodes the first message
+  with `Codec.plain` on `S.decodeTranscript C n c tr`. Because the rule of a round depends on its
+  statement, the transcript map reads the whole claim `c = (t, x)`: it decodes the first message
   against `S.rule x` and `t`, and the rest against the next claim `(g(r), S.fixStmt r x)`.
 - For the plain codec, on transcripts of `sumcheckProtocol R deg n`: `eval_sumcheckWith_stmt`
   (`S.fixStmts r x`), `eval_sumcheckWith_data` (`(S.fixOracles r).f o`),
@@ -597,16 +597,21 @@ The declarations are `mem_eqFactored_language`, `eqFactored_language` (the langu
 is the preimage of `G.eqWeighted.language ![0, 1] k` under `(t, (g, τ)) ↦ (t, (g, 1, τ))`, with
 the membership form `mem_eqFactored_language_iff_eqWeighted`), `mem_eqFactored_language_zero`
 (the final claim states `G(r) = t`, with `G(r)` the constant `G.poly g o` after the rounds),
-`IsFixInvariant.eqFactored`, `FinalEval.eqFactored` (the program of `G` on the statement of `G`),
-and `rule_eqFactored`: the rule of a round at `(g, τ)` is `Rule.gruen (τ 0)`.
+`eqFactored_fixStmts` and `fixOracles_eqFactored` (after every variable is fixed, the statement
+and the oracles are those of `G`), `IsFixInvariant.eqFactored`, `FinalEval.eqFactored` (the
+program of `G` on the statement of `G`), and `rule_eqFactored`: the rule of a round at `(g, τ)` is
+`Rule.gruen (τ 0)`.
 
 `Codec.lean` gains the rule `Rule.gruen α := ⟨![.pt 0, .pt 1], ![1 − α, α]⟩` over a commutative
 ring, `Rule.apply_gruen` and its weights on the coefficients, `Rule.coeffWeight_gruen_zero` (`1`)
 and `Rule.coeffWeight_gruen_of_ne_zero` (`α`). With them, `Codec.omitCoeff_zero_lawful_gruen` and
 `Codec.omitCoeff_zero_determines_gruen` (in `EqFactored.lean`) state that `Codec.omitCoeff 0` is
 lawful for every Gruen rule and determines it, through `omitCoeff_lawful_iff` and
-`omitCoeff_determines_iff`. The Gruen rounds of Binius64 and leanVM are therefore the weighted
-round on `eqFactored` with `omitCoeff 0`, and their verifier needs no check.
+`omitCoeff_determines_iff`. `Codec.omitCoeff_zero_decode_gruen_coeff_zero` states the recovered
+coefficient, `c₀ = t − α (c₁ + ⋯ + c_deg)`, and `eqFactored_omitCoeff_zero_lawful` and
+`eqFactored_omitCoeff_zero_determines` state the two facts for the rule of every round of
+`eqFactored`. The Gruen rounds of Binius64 and leanVM are therefore the weighted round on
+`eqFactored` with `omitCoeff 0`, and their verifier needs no check.
 
 `ZeroCheckGruen.lean` holds the zero-check on `eqFactored`, next to `zeroCheck` and with names
 that do not clash.
@@ -621,12 +626,14 @@ that do not clash.
   `n / |R| + n * degG / |R|`, and round-by-round knowledge sound with witness `Unit`, for every
   codec.
 - `G.gruenZeroCheck C E n` adds the final check `E.eqFactored.finalCheck`, with the same errors
-  (`C.gruenZeroCheckRbrError n`).
+  (`C.gruenZeroCheckRbrError n`). `gruenZeroCheck_omitCoeff_zero_completeness` instantiates
+  completeness with `omitCoeff 0`.
 
 Tests (`ArkLibTest/ProofSystem/Sumcheck/Relative/Weighted.lean`) run, over `ZMod 7` and
-`ZMod 2`, the honest weighted round and the Gruen zero-check with `omitCoeff 0`, check the
-recovered `c₀` against the honest message, and check that a false claim is rejected at fixed
-challenges.
+`ZMod 2`, the honest weighted round, the weighted loop and the Gruen zero-check with the plain
+codec and with `omitCoeff 0`. They check the recovered `c₀` against the honest message, and check
+that a false claim is rejected at fixed challenges: by the plain round, and by the zero-check on a
+summand that does not vanish on the cube.
 
 **Left open by PR 3.** The probabilistic completeness of PR 1b's `evalsOmit` under Gruen's rule,
 where the omitted node's weight `1 − α` vanishes at `α = 1` (section 4.4), needs PR 1b. Weights on
