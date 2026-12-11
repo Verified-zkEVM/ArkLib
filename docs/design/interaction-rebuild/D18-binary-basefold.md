@@ -655,7 +655,25 @@ The sizes are estimates of new Lean lines.
    connects the final relation to the legacy `FinalSumcheckOracleConsistent`, which the query
    phase also needs.
 6. **The closing steps** (about 250 lines). Bad event, bound, lift to knowledge.
-7. **Composition** (about 150 lines). `commitBlock`, `finalBlock` and `basefold`.
+7. **Composition** (about 150 lines). `commitBlock`, `finalBlock` and `basefold`. The blocks are
+   done (about 260 lines), in `Choreo/Knowledge/Blocks.lean`. `commitBlock_rbrKnowledgeSoundness`
+   takes block `b ≤ k` from `roundKnowledgeRel 𝔽q β' hrate β r b 0` to
+   `roundKnowledgeRel 𝔽q β' hrate β r (b + 1) 0`, and `finalBlock_rbrKnowledgeSoundness` takes the
+   last block from `roundKnowledgeRel 𝔽q β' hrate β r k 0` to `finalKnowledgeRel 𝔽q β' hrate r`.
+   Both compose the stage theorems of 7.4 with `rbrKnowledgeSoundness_repeatUp_uniform`, and both
+   use the uniform sampler of the block's protocol. Their errors, `blockKnowledgeError` and
+   `finalBlockKnowledgeError`, are the round error of the block at each of its `ϑ` challenges.
+   `blockKnowledgeError_le` and `finalBlockKnowledgeError_le` bound them at every node, and the
+   `sum_challengeNodesOn_…_le` lemmas bound their sum along a path by `ϑ` times the round error.
+   `repeatUp_commitBlock_rbrKnowledgeSoundness` composes the `k` commitment blocks of
+   `basefold_eq_repeatUp`, for a fixed `r`, in front of any tail that is knowledge sound from
+   `roundKnowledgeRel 𝔽q β' hrate β r k 0`. What remains is `basefold_rbrKnowledgeSoundness`,
+   after step 6. Its tail is `finalBlock` followed by the closing steps
+   (`rbrKnowledgeSoundness_bind`). The closing steps must be knowledge sound from
+   `finalKnowledgeRel 𝔽q β' hrate r` to `fun _ _ => True`, with witness `Unit` and the uniform
+   sampler of `queryProtocol`. `basefold` also reads `r` from its input, and its blocks depend on
+   it. The theorem therefore needs a lemma that passes round-by-round knowledge soundness from
+   each fixed `r` to the script that reads `r`. I did not find one in `ArkLib/Interactive`.
 
 The total is about 1,800 to 2,300 new lines. The legacy steps, phases and their composition that
 these replace come to about 3,700 lines (`Steps/Fold`, `Commit`, `Relay`, `FinalSumcheck`,
