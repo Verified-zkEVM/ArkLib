@@ -169,6 +169,12 @@ def id (R : OracleBundle) : OracleMap R R where
   impl.toFun q := liftM (R.spec.query q)
   law _ _ := rfl
 
+/-- Composing an oracle map with the identity map of its input bundle gives the same map. -/
+theorem comp_id (m : OracleMap In Out) : m.comp (OracleMap.id In) = m := by
+  obtain ⟨f, impl, law⟩ := m
+  simp only [OracleMap.comp, OracleMap.mk.injEq]
+  exact ⟨rfl, QueryImpl.ext fun q => simulateQ_ofLift_eq_self (impl q)⟩
+
 /-- Keep the left side of a sum bundle. Inlining erases the unused bundle interpreters when a
 computable verifier specializes this projection to a mathematical oracle family. -/
 @[macro_inline]
