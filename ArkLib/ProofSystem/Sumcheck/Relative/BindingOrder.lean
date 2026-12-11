@@ -69,6 +69,8 @@ and `rev` the reversal of `Fin n`:
 * `Sumcheck.Relative.Summand.fixStmts_recordChallenges`,
   `Sumcheck.Relative.Summand.fixStmts_recordChallengesRev`: after `k` fixes, the list of the
   statement has the challenges appended in draw order, or prepended in reverse order.
+* `Sumcheck.Relative.Summand.eval_sumcheck_poly`: for every summand, the constant summand of the
+  loop's output is the input summand at the challenges in draw order.
 * `Sumcheck.Relative.eval_sumcheck_oracleSummand_data`,
   `Sumcheck.Relative.eval_sumcheck_oracleSummandRev_data`: the final oracle holds `f(r)`, or
   `f(r ∘ rev)`.
@@ -81,9 +83,12 @@ and `rev` the reversal of `Fin n`:
 
 * **No general renaming of a summand.** A `Summand` fixes only its first variable
   (`Summand.fixStmt`, `Summand.fixOracle`). Presenting the variables of an arbitrary summand in
-  another order would need a fix of another variable, which the structure does not provide. The
-  reversal is therefore a summand of its own, over the input oracle, whose fix of the last variable
-  is a virtual oracle with one query (`fixLastVar`).
+  another order, with its own statement and oracle families, would need a fix of another variable,
+  which the structure does not provide. For example, a summand whose polynomial is `X₀` with two
+  variables left and a constant with one can fix its first variable, but fixing its last variable
+  leaves `X₀`, which its family with one variable left cannot present. A renaming with richer
+  statement or oracle families is not excluded. The reversal here is a summand of its own, over the
+  input oracle, whose fix of the last variable is a virtual oracle with one query (`fixLastVar`).
 * **Computable reversal.** `reverseVars` is CompPoly's `CMvPolynomial.rename` along `Fin.rev`, and
   `partialEvalLast` reverses, fixes the first variable and reverses back. The proofs move to
   Mathlib's `MvPolynomial.rename` through `CPoly.fromCMvPolynomial_rename`.
@@ -335,6 +340,7 @@ theorem fixOracles_recordChallengesRev {k : ℕ} (r : Fin k → R) :
   | succ k ih =>
     exact congrArg (fun m => OracleMap.comp m (S.fixOracle (r 0))) (ih (Fin.tail r))
 
+variable {S} in
 /-- **The program of `S.recordChallengesRev`.** The summand and the oracles are those of `S`, and
 the program is that of `S` on the part of the statement about `S`. -/
 def FinalEval.recordChallengesRev (E : S.FinalEval) : S.recordChallengesRev.FinalEval where
@@ -346,6 +352,18 @@ def FinalEval.recordChallengesRev (E : S.FinalEval) : S.recordChallengesRev.Fina
 section Loop
 
 variable [Nontrivial R]
+
+/-- **The final summand of the loop is the input summand at the challenges.** On every transcript
+`tr`, also a rejected one, the loop from the claim `c` with oracle data `o` outputs a statement and
+oracle data whose constant summand is `S.poly c.2 o` at `r = sumcheckChallenges R deg n tr`, the
+challenges in draw order. It combines `eval_sumcheck_stmt`, `eval_sumcheck_data` and
+`eval_poly_fixStmts_fixOracles`. -/
+theorem eval_sumcheck_poly (n : ℕ) (W : Type) (c : R × S.Stmt n) (o : (S.Oracle n).Data)
+    (tr : OracleTranscript (sumcheckProtocol R deg n)) :
+    (S.poly ((S.sumcheck D n W c).eval o tr).2.1.2 ((S.sumcheck D n W c).eval o tr).2.2).val.eval
+        Fin.elim0 = (S.poly c.2 o).val.eval (sumcheckChallenges R deg n tr) := by
+  rw [eval_sumcheck_stmt, eval_sumcheck_data]
+  exact S.eval_poly_fixStmts_fixOracles _ c.2 o
 
 /-- **The recorded point of the loop over `S.recordChallenges`.** On every transcript `tr`, also a
 rejected one, the list in the output statement from `(t, (x, l))` is `l` followed by the challenges
@@ -419,14 +437,8 @@ omit [Nontrivial R] in
 oracle is fixed to `r 0`, …, `r (k - 1)` in this order, the final oracle holds the constant
 `f(r)`. -/
 theorem eval_fixOracles_oracleSummand {k : ℕ} (r : Fin k → R) (f : Input R deg k) :
-    (((oracleSummand R deg).fixOracles r).f f).val.eval Fin.elim0 = f.val.eval r := by
-  induction k with
-  | zero =>
-    exact congrArg (fun x => CMvPolynomial.eval x f.val) (Subsingleton.elim (α := Fin 0 → R) _ _)
-  | succ k ih =>
-    refine (ih (Fin.tail r) ((fixFirstVar (r 0)).f f)).trans ?_
-    change (CMvPolynomial.partialEvalFirst (r 0) f.val).eval (Fin.tail r) = _
-    rw [CMvPolynomial.partialEvalFirst_eval, Fin.cons_self_tail]
+    (((oracleSummand R deg).fixOracles r).f f).val.eval Fin.elim0 = f.val.eval r :=
+  (oracleSummand R deg).eval_poly_fixStmts_fixOracles r () f
 
 omit [Nontrivial R] in
 /-- **The reversed summand binds the variables in reverse order.** After every variable of the
@@ -434,18 +446,10 @@ reversed summand is fixed to `r 0`, …, `r (k - 1)` in this order, the final or
 constant `f(r ∘ Fin.rev)`: the first challenge `r 0` is the last coordinate of the point of `f`. -/
 theorem eval_fixOracles_oracleSummandRev {k : ℕ} (r : Fin k → R) (f : Input R deg k) :
     (((oracleSummandRev R deg).fixOracles r).f f).val.eval Fin.elim0 =
-      f.val.eval (r ∘ Fin.rev) := by
-  induction k with
-  | zero =>
-    exact congrArg (fun x => CMvPolynomial.eval x f.val) (Subsingleton.elim (α := Fin 0 → R) _ _)
-  | succ k ih =>
-    refine (ih (Fin.tail r) (partialEvalLast (r 0) f)).trans ?_
-    rw [eval_partialEvalLast]
-    congr 1
-    funext i
-    refine Fin.lastCases ?_ (fun j => ?_) i
-    · simp
-    · simp [Fin.rev_castSucc, Fin.tail]
+      f.val.eval (r ∘ Fin.rev) :=
+  ((eval_reverseVars (((oracleSummandRev R deg).fixOracles r).f f) Fin.elim0).trans
+      (congrArg (CMvPolynomial.eval · _) (Subsingleton.elim (α := Fin 0 → R) _ _))).symm.trans <|
+    ((oracleSummandRev R deg).eval_poly_fixStmts_fixOracles r () f).trans (eval_reverseVars f r)
 
 variable {d : ℕ} (D : Fin d → R)
 
