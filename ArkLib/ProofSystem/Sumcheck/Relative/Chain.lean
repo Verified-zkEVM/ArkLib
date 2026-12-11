@@ -121,7 +121,8 @@ theorem provers_complete (k : ℕ) : (S.provers D k).Complete 0 :=
   (StageChain.Provers.iterateDown_complete (e := 0) (ε := 0) _ _
     (fun k _ _ hPs => by
       exact StageChain.Provers.complete_cons _ _ _
-        (fun challenges => S.round_completeness D k (.ofStateless challenges)) fun _ => hPs)
+        (fun challenges => S.relation_top D (W := Unit) (k + 1) ▸ S.relation_top D k ▸
+          S.round_completeness D k ⊤ IsFixInvariant.top (.ofStateless challenges)) fun _ => hPs)
     (by exact trivial) k).mono (by simp)
 
 /-- **Perfect completeness of the chain**, for every stateless challenge implementation
