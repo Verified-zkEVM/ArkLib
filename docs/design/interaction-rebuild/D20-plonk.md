@@ -1157,8 +1157,10 @@ The legacy carriers become abbreviations of the CompPoly carrier in the same PR:
 
 - `GeneratorBatch.Poly d := CPolynomial.DegreeLT F d` (was `natDegree p.toPoly < d`,
   `Data/Polynomial/GeneratorBatch.lean:155`). **Cutoff change:** the old `Poly 0` is empty, and the
-  new one contains `0`. The only operation that takes `Poly d` with a hypothesis on `d`, `batch`,
-  requires `0 < d` (`:160`), and no caller uses `d = 0`.
+  new one contains `0`. With the new carrier, `batch` and `batch_toPoly` no longer need the old
+  hypothesis `0 < d` (`:160`): at `d = 0` every input and the batch are zero. PR 1 removes the
+  hypothesis from them and from the generator-batching component. `batch_natDegree_lt` keeps it,
+  since it bounds `natDegree` by `d`.
 - `FiniteDomainQuotient.Poly d := CPolynomial.DegreeLT F (d + 1)` (was `natDegree p.toPoly ≤ d`,
   `Data/Polynomial/FiniteDomainQuotient.lean:128`). The inclusive cutoff converts exactly through
   `d + 1`.
@@ -1166,10 +1168,12 @@ The legacy carriers become abbreviations of the CompPoly carrier in the same PR:
 The two legacy instances `instance (d) : OracleInterface (Poly F d)` at
 `ProofSystem/Component/GeneratorBatch.lean:30` and `ProofSystem/Component/QuotientZeroTest.lean:55`
 are deleted in the same PR. The new instance answers the same values, and keeping them would give
-two instances for the same type. PR 1 migrates every caller of the two carriers: the two clean
-clients `Fri/Choreo/Batched/Completeness.lean` and `Data/CodingTheory/ReedSolomon/PowerAgreement.lean`,
-the legacy components and the legacy PLONK modules. Their membership proofs change from
-`natDegree` bounds to `degreeLT` membership through `degreeLT_toPoly`.
+two instances for the same type. PR 1 migrates every caller of the two carriers: the legacy
+components and the legacy PLONK modules. Their membership proofs change from `natDegree` bounds to
+`degreeLT` membership through `degreeLT_toPoly`, and unused positivity hypotheses on the row count
+go away with the old carrier. The clean clients `Fri/Choreo/Batched/Completeness.lean` and
+`Data/CodingTheory/ReedSolomon/PowerAgreement.lean` use the mathematical batching API
+(`Polynomial.generatorBatch`, `Polynomial.powerBatch`), which does not change.
 
 The wire oracle `Fin 3 → F<N` uses the product interface `instProdForall`
 (`Relation/OracleInterface.lean:157`), which answers a query `⟨c, z⟩` with `a_c(z)`. The function
@@ -1423,9 +1427,9 @@ PRs. PRs 2 and 3a do not depend on PR 0 and can start at once.
 1. **`feat(polynomial): CompPoly bounded-degree polynomials as oracles`.** Bumps the CompPoly pin
    to the merge of PR 0. Adds `ArkLib/Relation/OracleInterface/CPolynomial.lean` (section 9.2).
    Redefines `GeneratorBatch.Poly` and `FiniteDomainQuotient.Poly` on the CompPoly carrier, states
-   the cutoff change at `d = 0`, deletes the two legacy instances, and migrates the FRI and
-   Reed–Solomon clients, the legacy components and the legacy PLONK modules. Adds a test with
-   `#eval` of oracle answers. Unblocks PRs 3b and 4.
+   the cutoff change at `d = 0`, deletes the two legacy instances, and migrates the legacy
+   components and the legacy PLONK modules. Adds a test with `#eval` of oracle answers. Unblocks
+   PRs 3b and 4.
 2. **`feat(choreo): completeness with an error from bad events at challenge lines`.** Adds
    `ArkLib/Interactive/Choreo/CompletenessError.lean` with `CompleteOutside`, `evalClaim`,
    `completeness`, `completeOutside`, `bind` and `precompose`, and adds `BadEventTree.none` and
