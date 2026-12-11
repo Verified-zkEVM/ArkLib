@@ -348,8 +348,10 @@ during elaboration and instance search, and both equalities still hold by `rfl`.
 `sumcheckProtocol R deg n` by `rfl`. The notation emits `Choreo.send`,
 `Choreo.challenge` and `Choreo.check "sum" (decide φ)` (`Choreo/Notation.lean:800-817`), and both
 checks decide the same proposition with the same `DecidableEq R` once the identity decoder
-reduces. The loop's equality is expected to hold the same way; if the elaborator does not accept
-its two sides as having one type, PR 1 states it with the plain script type written out.
+reduces. The loop's equality holds the same way: PR 1 proves both equalities by `rfl`, and both
+also elaborate by `rfl` in a module that imports PR 1. Because the codecs are reducible, instance
+search finds `DecidableEq` on both concrete message types, `Message R deg` and `Fin deg → R`,
+without a registered instance.
 
 ## 5. Security of the generic round
 
@@ -416,7 +418,8 @@ The loop's error function and its bound (`sumcheckRbrError`, `sumcheckRbrError_l
 `sum_challengeNodesOn_sumcheckRbrError_le`) get codec versions over `C.roundProtocol`
 (`Codec.sumcheckRbrError` and its lemmas), which keeps today's statements unchanged. At the plain
 codec the error is today's by `rfl` (`Codec.sumcheckRbrError_plain`). The codec theorems draw
-their challenges with `Choreo.uniformDraw C.roundProtocol`, where today's round uses `draw`.
+their challenges uniformly: the round theorems with `Choreo.uniformDraw C.roundProtocol`, where
+today's round uses `draw`, and the loop theorems with `Choreo.uniformDraw (C.sumcheckProtocol n)`.
 
 The plain theorems keep their statements. Each may become a corollary of its codec version
 through `roundWith_plain` or `sumcheckWith_plain`, if the proof is shorter that way.
@@ -427,9 +430,10 @@ through `roundWith_plain` or `sumcheckWith_plain`, if the proof is shorter that 
   triple (check log, output claim and output oracle data) as the plain round run on
   `⟨C.decode (Rule.grid D) t msg, r, ⟨⟩⟩`. This states that a codec changes only the wire.
 - `eval_sumcheckWith`: the same for the loop. The transcript map `C.decodeTranscript D n t` takes
-  the initial target `t`. On `⟨msg, r, tail⟩` it emits
-  `⟨g, r, C.decodeTranscript D n (g(r)) tail⟩` with `g := C.decode (Rule.grid D) t msg`, and it
-  maps the empty transcript to itself. The proof
+  the number of rounds `n` and the initial target `t`. It maps the empty transcript of
+  `n = 0` rounds to itself, and for `n + 1` rounds it sets
+  `C.decodeTranscript D (n + 1) t ⟨msg, r, tail⟩ := ⟨g, r, C.decodeTranscript D n (g(r)) tail⟩`
+  with `g := C.decode (Rule.grid D) t msg`, where `tail` is a transcript of `n` rounds. The proof
   follows the recursion of the loop's read-back theorems (`Loop.lean:154-163,285-287`) with
   `Choreo.eval_bind`, and it holds on transcripts whose checks fail.
 - `check_roundWith_of_determines (hC : C.Determines (Rule.grid D))`: the check of the codec round
@@ -626,9 +630,10 @@ Ring switching then moves to the interaction layer.
    need decidable equality on challenge nodes, whose paths contain the earlier messages, and on
    the input. Equality of messages is one ingredient of an executable node equality, and today's
    plain Sum-check test supplies node equality by hand
-   (`ArkLibTest/Interactive/Choreo/FiatShamir.lean:195-204`). Each concrete codec registers an
-   instance for its message type (for `omitCoeff j`, `inferInstanceAs (DecidableEq (Fin deg → R))`),
-   and a generic statement that needs one takes `[DecidableEq C.Msg]`.
+   (`ArkLibTest/Interactive/Choreo/FiatShamir.lean:195-204`). The codecs of PR 1 are reducible,
+   so instance search finds equality on their message types (`Message R deg` and `Fin deg → R`)
+   with no registered instance. A later codec that is not reducible registers one, and a generic
+   statement that needs one takes `[DecidableEq C.Msg]`.
 5. **`round` and `sumcheck` keep their definitions and statements.** The codec versions are new
    declarations, equal to them at `Codec.plain` (section 4.5). Spartan and the zero-check change
    nothing in PR 1.

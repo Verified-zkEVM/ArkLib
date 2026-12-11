@@ -23,9 +23,11 @@ A codec changes only the wire. On the transcript `⟨msg, r, ⟨⟩⟩` the roun
 the plain round does on `⟨g, r, ⟨⟩⟩` (`eval_roundWith`). The security theorems follow the proofs
 for the plain round with `g` in place of the plain message.
 
-* **Completeness** needs the codec to be lawful for the grid rule:
+* **Completeness** holds when the codec is lawful for the grid rule:
   `C.decode (Rule.grid D) t (C.encode h) = h` when `t` is the sum of `h` over `D`
-  (`roundWith_perfectlyComplete`).
+  (`roundWith_perfectlyComplete`). The proof applies the law only to honest round polynomials, and
+  the law is not necessary: a decoder that keeps the values of `h` at `D` and at every challenge
+  also gives a perfectly complete round.
 * **Soundness** needs nothing of the codec. The polynomial `g` depends only on the claim and the
   message, both fixed before `r` is drawn, and the argument of `round_rbrSoundness` applies to it
   (`roundWith_rbrSoundness`).
@@ -213,7 +215,8 @@ section Soundness
 variable [IsDomain R] [Fintype R] [SampleableType R]
 
 /-- **Round-by-round soundness of one round with a codec**, with error `deg / |R|` at its
-challenge, for every codec `C`, when `R` is a finite integral domain and the challenge is uniform.
+challenge, for every codec `C`, when `R` is finite without zero divisors (`IsDomain R`) and the
+challenge is uniform.
 The decoded polynomial `g = C.decode (Rule.grid D) t msg` depends only on the claim and the
 message, both fixed before `r` is drawn. The argument of `round_rbrSoundness` applies to `g`. On a
 false claim, either the check fails or `g` and the honest round polynomial have different sums

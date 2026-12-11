@@ -13,8 +13,8 @@ public import CompPoly.Data.MvPolynomial.Notation
 # Computable Sumcheck round messages
 
 The actual message is a canonical coefficient array with a degree proof. Runtime queries use
-Horner evaluation. The mathematical polynomial is reconstructed from its explicit coefficient
-support, so both representations can be produced at runtime.
+Horner evaluation. The runtime can produce both representations: it reconstructs the Mathlib
+polynomial from the explicit coefficient support.
 
 A message of degree at most `deg` is determined by its `deg + 1` coefficients
 (`Message.ext_coeff`). `Message.ofFn` builds the message with given coefficients, and
@@ -123,8 +123,8 @@ theorem Message.ext_coeff {g h : Message R deg}
 theorem Message.ofFn_coeff (g : Message R deg) : Message.ofFn (fun j => g.val.coeff j) = g :=
   Message.ext_coeff fun j => Message.coeff_ofFn_fin _ j
 
-/-- **The monomial `X ^ j`**, for `j ≤ deg`, as a message: the message whose only nonzero
-coefficient is `1` at `X ^ j`. -/
+/-- **The monomial `X ^ j`**, for `j ≤ deg`, as a message: the message with coefficient `1` at
+`X ^ j` and coefficient `0` elsewhere. -/
 def Message.monomial (j : Fin (deg + 1)) : Message R deg :=
   Message.ofFn (Pi.single j 1)
 

@@ -94,8 +94,8 @@ def decodeTranscript {d : ℕ} (D : Fin d → R) :
       OracleTranscript (Relative.sumcheckProtocol R deg n)
   | 0, _, tr => tr
   | n + 1, t, ⟨msg, r, tr⟩ =>
-    ⟨C.decode (Rule.grid D) t msg, r,
-      decodeTranscript D n (evaluate R deg (C.decode (Rule.grid D) t msg) r) tr⟩
+    let g := C.decode (Rule.grid D) t msg
+    ⟨g, r, decodeTranscript D n (evaluate R deg g r) tr⟩
 
 /-- Every path of one round with a codec meets its one challenge: the sum of a constant `e` over
 the challenges on a path is at most `e`. -/
@@ -277,9 +277,9 @@ variable [IsDomain R] [Fintype R] [SampleableType R]
 
 /-- **Round-by-round soundness of the loop with a codec**, with the error `C.sumcheckRbrError n`,
 which is at most `deg / |R|` at every challenge (`Codec.sumcheckRbrError_le`), for every codec,
-when `R` is a finite integral domain and the challenges are uniform. Each round is round-by-round
-sound (`roundWith_rbrSoundness`), and `Choreo.rbrSoundness_repeatDown_uniform` composes the
-rounds. -/
+when `R` is finite without zero divisors (`IsDomain R`) and the challenges are uniform. Each round
+is round-by-round sound (`roundWith_rbrSoundness`), and `Choreo.rbrSoundness_repeatDown_uniform`
+composes the rounds. -/
 theorem sumcheckWith_rbrSoundness (n : ℕ) :
     (Choreo.oracleVerifier (S.sumcheckWith D C n)).rbrSoundness (S.language D n)
       (S.language D 0) ⟨Choreo.uniformDraw (C.sumcheckProtocol n)⟩ (C.sumcheckRbrError n) :=
@@ -289,7 +289,7 @@ theorem sumcheckWith_rbrSoundness (n : ℕ) :
     (S.sumcheck_zero_rbrSoundness D)
 
 /-- **Soundness of the loop with a codec**, with error `n * deg / |R|`, for every codec, when `R`
-is a finite integral domain and the challenges are uniform. The errors of
+is finite without zero divisors (`IsDomain R`) and the challenges are uniform. The errors of
 `sumcheckWith_rbrSoundness` sum to this bound along every path
 (`Codec.sum_challengeNodesOn_sumcheckRbrError_le`). -/
 theorem sumcheckWith_soundness (n : ℕ) :
