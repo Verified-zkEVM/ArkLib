@@ -16,14 +16,16 @@ import ArkLib.Interactive.Choreo.Soundness
    uses stand-in rounds of FRI's types. The block elaborates and equals `Choreo.repeatUp` of the
    rounds.
 3. A Sum-check-like loop whose body is written inline: it equals the loop over the same round
-   written as its own script.
+   written as its own script. A loop with `from` and every clause expands to `Choreo.repeatUp`
+   with each clause as a family over the index.
 4. A small loop whose perfect completeness and round-by-round soundness follow from those of its
    rounds through `Choreo.PerfectlyComplete.repeatUp` and `Choreo.rbrSoundness_repeatUp_uniform`.
    The rounds' soundness bound is the trivial one from the language of all inputs. The test checks
    how the loop theorem assembles the rounds' samplers and errors, not a protocol's security.
    Section 4c does the same for loops that count down (`repeat downward`, `Choreo.repeatDown`).
    Section 4d checks the types that the `protocol` clause of a `repeat` line accepts.
-5. Blocks that must not elaborate.
+5. Blocks that must not elaborate. A `repeat` line that gives its statement family as a type
+   ascription after the bound, `repeat i < n : T`, does not parse.
 6. The new theorems use only the standard axioms.
 
 Section 1a checks that a public line may reuse the name of the statement that a later `run` or
@@ -155,7 +157,7 @@ def shadowRepeatSeed : OracleScript ℕ .empty ℕ .empty oneChallenge :=
     input x
     verifier sends challenge x : ℕ
     verifier checks "challenge" : x = x
-    repeat _i < 2 : ℕ
+    repeat _i < 2, statement ℕ
       run addOne
     run pass
 
@@ -208,7 +210,7 @@ def fri : OracleScript (Fin 0 → F) (slot F 0).bundle ((Fin (k + 1) → F) × L
     (List F) (List F) :=
   protocol
     input α, witness p
-    repeat i < k from α : (Fin i → F), oracles (slot F i).bundle
+    repeat i < k from α, statement (Fin i → F), oracles (slot F i).bundle
       run foldRound i
     run finalFold d
     run queryRound l
@@ -261,7 +263,7 @@ def sumLoop (n : ℕ) (honest : (Fin n → F) → F) :
       (repeatProtocol (fun _ => roundProto F) n OracleProtocol.done) :=
   protocol
     input t
-    repeat i < n from (t, Fin.elim0) : (F × (Fin i → F))
+    repeat i < n from (t, Fin.elim0), statement (F × (Fin i → F))
       input (c, rs), oracles f
       prover sends g : F := c + honest (fun _ => 0)
       verifier checks "sum" : g - honest (fun _ => 0) = c
@@ -278,6 +280,25 @@ example (n : ℕ) (honest : (Fin n → F) → F) :
       Choreo.repeatUp (T := fun i => F × (Fin i → F)) (B := Function.const ℕ _)
         (W := Function.const ℕ _) (p := Function.const ℕ _) n
         (fun i => sumRound n honest i) (sumFinal n) (t, Fin.elim0) :=
+  rfl
+
+/-- A loop that counts up, with `from` and every clause. The macro passes each clause to
+`Choreo.repeatUp` as a family over the index. -/
+example (n : ℕ) (p : ℕ → OracleProtocol) (q : OracleProtocol)
+    (round : (i : ℕ) → OracleScript (F × (Fin i → F)) (polySlot F n).bundle
+      (F × (Fin (i + 1) → F)) (polySlot F n).bundle (p i) (Fin i → ℕ) (Fin (i + 1) → ℕ))
+    (tail : OracleScript (F × (Fin n → F)) (polySlot F n).bundle Unit OracleBundle.empty q
+      (Fin n → ℕ) ℕ) :
+    (protocol
+      input t
+      repeat i < n from (t, Fin.elim0), statement (F × (Fin i → F)),
+          oracles (polySlot F n).bundle, witness (Fin i → ℕ), protocol p i
+        run round i
+      run tail : OracleScript F (polySlot F n).bundle Unit OracleBundle.empty
+        (repeatProtocol p n q) (Fin 0 → ℕ) ℕ) = fun t =>
+      Choreo.repeatUp (T := fun i => F × (Fin i → F)) (B := fun _ => (polySlot F n).bundle)
+        (W := fun i => Fin i → ℕ) (p := p) n (fun i y => round i y) (fun y => tail y)
+        (t, Fin.elim0) :=
   rfl
 
 end sumLoop
@@ -308,7 +329,7 @@ def echoLoop (n : ℕ) : OracleScript F (wordSlot F).bundle F (wordSlot F).bundl
     (repeatProtocol (fun _ => roundProto F) n OracleProtocol.done) :=
   protocol
     input t
-    repeat i < n : F
+    repeat i < n, statement F
       run echoRound i
     run echoTail
 
@@ -411,7 +432,7 @@ def digitLoop : OracleScript ℕ .empty ℕ .empty
     (repeatProtocol (fun _ => digitProto) 2 digitProto) :=
   protocol
     input c
-    repeat i < 2 : ℕ
+    repeat i < 2, statement ℕ
       run digitRound i
     run digitRound 2
 
@@ -550,7 +571,7 @@ def downLoop (n : ℕ) : OracleScript ((Fin n → F) → F) (wordSlot F).bundle 
     (repeatDownProtocol (fun _ => roundProto F) n OracleProtocol.done) :=
   protocol
     input f
-    repeat downward k < n from (0, f) : DownClaim F k, oracles (wordSlot F).bundle,
+    repeat downward k < n from (0, f), statement DownClaim F k, oracles (wordSlot F).bundle,
         witness Unit, protocol roundProto F
       input (c, f), oracles h
       prover sends g : F := c
@@ -593,7 +614,7 @@ def evalLoop (n : ℕ) : OracleScript ((Fin n → ℕ) → ℕ) .empty ℕ .empt
     (repeatDownProtocol (fun _ => digitProto) n OracleProtocol.done) :=
   protocol
     input f
-    repeat downward k < n : ((Fin k → ℕ) → ℕ)
+    repeat downward k < n, statement ((Fin k → ℕ) → ℕ)
       run evalRound k
     run evalTail
 
@@ -685,7 +706,7 @@ def upNamedDownward : OracleScript ℕ .empty ℕ .empty
     (repeatProtocol (fun _ => OracleProtocol.done) 2 OracleProtocol.done) :=
   protocol
     input x
-    repeat downward < 2 : ℕ
+    repeat downward < 2, statement ℕ
       run fun y => addOne (y + downward)
     run pass
 
@@ -713,7 +734,7 @@ example (p : ℕ → OracleProtocol) (q : OracleProtocol) (n : ℕ)
     (tail : OracleScript ℕ .empty ℕ .empty q) :
     (protocol
       input x
-      repeat i < n : ℕ, protocol p i
+      repeat i < n, statement ℕ, protocol p i
         run round i
       run tail : OracleScript ℕ .empty ℕ .empty (repeatProtocol p n q)) = fun x =>
       Choreo.repeatUp (T := fun _ => ℕ) (B := Function.const ℕ _) (W := Function.const ℕ _)
@@ -726,7 +747,7 @@ example (p : ℕ → Mode.oracle.Tree) (q : OracleProtocol) (n : ℕ)
     (tail : OracleScript ℕ .empty ℕ .empty q) :
     (protocol
       input x
-      repeat i < n : ℕ, protocol p i
+      repeat i < n, statement ℕ, protocol p i
         run round i
       run tail : OracleScript ℕ .empty ℕ .empty (repeatProtocol p n q)) = fun x =>
       Choreo.repeatUp (T := fun _ => ℕ) (B := Function.const ℕ _) (W := Function.const ℕ _)
@@ -738,7 +759,7 @@ example (p : ℕ → Protocol) (q : Protocol) (n : ℕ)
     (round : (i : ℕ) → PlainScript ℕ ℕ (p i)) (tail : PlainScript ℕ ℕ q) :
     (protocol
       input x
-      repeat i < n : ℕ, protocol p i
+      repeat i < n, statement ℕ, protocol p i
         run round i
       run tail : PlainScript ℕ ℕ (repeatProtocol p n q)) = fun x =>
       Choreo.repeatUp (T := fun _ => ℕ) (B := Function.const ℕ _) (W := Function.const ℕ _)
@@ -750,7 +771,7 @@ example (p : ℕ → Mode.plain.Tree) (q : Protocol) (n : ℕ)
     (round : (k : ℕ) → PlainScript ℕ ℕ (p k)) (tail : PlainScript ℕ ℕ q) :
     (protocol
       input x
-      repeat downward k < n : ℕ, protocol p k
+      repeat downward k < n, statement ℕ, protocol p k
         run round k
       run tail : PlainScript ℕ ℕ (repeatDownProtocol p n q)) = fun x =>
       Choreo.repeatDown (T := fun _ => ℕ) (B := Function.const ℕ _) (W := Function.const ℕ _)
@@ -800,6 +821,24 @@ example : OracleScript F (wordSlot F).bundle (F × F) (wordSlot F).bundle
   protocol
     input x, oracles f
     run y ← s₁
+
+open Lean Elab Command in
+/-- Parse `s` as a line of the `protocol` notation. Log `parsed` if it parses, and the parse error
+otherwise. -/
+def reportLineParse (s : String) : CommandElabM Unit := do
+  match Parser.runParserCategory (← getEnv) `protocolLine s with
+  | .ok _ => logInfo "parsed"
+  | .error e => logError e
+
+/-- info: parsed -/
+#guard_msgs in
+run_cmd reportLineParse "repeat i < 2, statement ℕ\n  run pass"
+
+-- The removed form `repeat i < n : T` gives the statement family as a type ascription. It no
+-- longer parses.
+/-- error: <input>:1:13: expected ',' -/
+#guard_msgs in
+run_cmd reportLineParse "repeat i < 2 : ℕ\n  run pass"
 
 end errors
 

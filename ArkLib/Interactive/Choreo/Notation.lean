@@ -113,18 +113,19 @@ the `run` or `repeat` line may reuse the name of the input, for example
   block needs it, since `e` starts from the input oracles alone. A `run` line can need it even
   without an oracle message before it, when the input oracles of `e` differ from the oracles in
   scope.
-* `repeat i < n from x₀ : T, oracles B, witness W, protocol p`, followed by an indented body and
-  more lines, expands to
+* `repeat i < n from x₀, statement T, oracles B, witness W, protocol p`, followed by an indented
+  body and more lines, expands to
   `Choreo.repeatUp (T := fun (i : ℕ) => T) (B := fun (i : ℕ) => B) (W := fun (i : ℕ) => W)`
   `(p := fun (i : ℕ) => p) n (fun (i : Fin n) => body) tail x₀`. Round `i` takes a statement of
   type `T`, the oracles `B` and the prover's state of type `W`, and runs the protocol `p`. The
   body is a block that starts with an `input` line, or a single `run` line. `tail` binds the
   loop's output like the lines after a `run` line without `←`. In `T`, `B`, `W` and `p` the index
-  `i` is a natural number, and in the body it has type `Fin n`. Without `from x₀` the loop starts
-  from `x`. Without `oracles`, `witness` or `protocol`, the family is `Function.const ℕ _`, the same
-  for every round.
-* `repeat downward k < n from x₀ : T, oracles B, witness W, protocol p`, followed by an indented
-  body and more lines, is the loop that counts down. It expands to
+  `i` is a natural number, and in the body it has type `Fin n`. The `statement` clause is
+  required, and the clauses come in the order shown. Without `from x₀` the loop starts from `x`.
+  Without `oracles`, `witness` or `protocol`, the family is `Function.const ℕ _`, the same for
+  every round.
+* `repeat downward k < n from x₀, statement T, oracles B, witness W, protocol p`, followed by an
+  indented body and more lines, is the loop that counts down. It expands to
   `Choreo.repeatDown (T := fun (k : ℕ) => T) (B := fun (k : ℕ) => B) (W := fun (k : ℕ) => W)`
   `(p := fun (k : ℕ) => p) n (fun (k : Fin n) => body) tail x₀`. It runs round `k` for
   `k = n - 1, …, 0`. Round `k` takes a statement of type `T` with `k + 1` in place of `k`, with the
@@ -150,7 +151,7 @@ The FRI protocol `Fri.Choreo.fri` (`ArkLib/ProofSystem/Fri/Choreo/Protocol.lean`
 ```
 protocol
   input α, witness p
-  repeat i < k from α : (Fin i → F), oracles (historySlot F i).bundle
+  repeat i < k from α, statement (Fin i → F), oracles (historySlot F i).bundle
     run foldRound s i
   run finalFold s d
   run queryRound ω s hs l
@@ -433,19 +434,20 @@ syntax (name := runScriptLine) &"run "
     (atomic(", " &"witness ") ident (" : " term)?)? " ← "))?
   term (" using " term)? : protocolLine
 
-/-- `repeat i < n from x₀ : T i, oracles B i, witness W i, protocol p i` followed by indented
-lines: run the indented body for `i = 0, …, n - 1`, from the statement `x₀ : T 0`. Round `i` takes
-a statement of type `T i` with the oracles `B i` and the prover's state of type `W i`, and has the
-protocol `p i`. The body is a block that starts with an `input` line, or a single `run` line. The
-clauses `from x₀`, `oracles`, `witness` and `protocol` are optional. An `input` line right after
-the body names the loop's output.
+/-- `repeat i < n from x₀, statement T i, oracles B i, witness W i, protocol p i` followed by
+indented lines: run the indented body for `i = 0, …, n - 1`, from the statement `x₀ : T 0`. Round
+`i` takes a statement of type `T i` with the oracles `B i` and the prover's state of type `W i`,
+and has the protocol `p i`. The body is a block that starts with an `input` line, or a single
+`run` line. The `statement` clause is required. The clauses `from x₀`, `oracles`, `witness` and
+`protocol` are optional, and the clauses that are present come in this order. An `input` line
+right after the body names the loop's output.
 
-`repeat downward k < n from x₀ : T k, …` counts down: it runs the body for `k = n - 1, …, 0`, from
-the statement `x₀ : T n`. Round `k` takes a statement of type `T (k + 1)` with the oracles
-`B (k + 1)` and the prover's state of type `W (k + 1)`, has the protocol `p k`, and outputs a
-statement of type `T k`. -/
+`repeat downward k < n from x₀, statement T k, …` counts down: it runs the body for
+`k = n - 1, …, 0`, from the statement `x₀ : T n`. Round `k` takes a statement of type `T (k + 1)`
+with the oracles `B (k + 1)` and the prover's state of type `W (k + 1)`, has the protocol `p k`,
+and outputs a statement of type `T k`. -/
 syntax (name := repeatLine) &"repeat " (atomic(&"downward " lookahead(ident)))? ident " < " term
-  (" from " term)? " : " withPosition(term)
+  (" from " term)? ", " &"statement " withPosition(term)
   (atomic(", " &"oracles ") withPosition(term))? (atomic(", " &"witness ") withPosition(term))?
   (atomic(", " &"protocol ") withPosition(term))? colGt many1Indent(protocolLine) : protocolLine
 
@@ -900,10 +902,10 @@ private meta partial def expandRepeat (ctx : Ctx) (stx : Syntax) (rest : List Sy
   let i : Ident := ⟨stx[2]⟩
   let n : Term := ⟨stx[4]⟩
   let x₀ : Term := (optArg stx[5] 1).map (⟨·⟩) |>.getD ctx.cur
-  let T : Term := ⟨stx[7]⟩
-  let B : Option Term := (optArg stx[8] 2).map (⟨·⟩)
-  let W : Option Term := (optArg stx[9] 2).map (⟨·⟩)
-  let p : Option Term := (optArg stx[10] 2).map (⟨·⟩)
+  let T : Term := ⟨stx[8]⟩
+  let B : Option Term := (optArg stx[9] 2).map (⟨·⟩)
+  let W : Option Term := (optArg stx[10] 2).map (⟨·⟩)
+  let p : Option Term := (optArg stx[11] 2).map (⟨·⟩)
   let body := stx[stx.getNumArgs - 1].getArgs.toList
   for part in [some n.raw, optArg stx[5] 1, some T.raw] ++ [B, W, p].map (·.map (·.raw)) do
     if let some part := part then checkStale ctx.stale part
