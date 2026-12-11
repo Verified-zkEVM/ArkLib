@@ -5,20 +5,21 @@ Authors: Quang Dao
 -/
 module
 
-public import ArkLib.Data.Probability.Instances
+public import ArkLib.Data.Probability.Uniform
+public import Mathlib.RingTheory.Polynomial.Basic
 
 /-!
 # Agreement of polynomials at a uniform point of a subset
 
-A verifier may draw its challenge from a subset of the ring instead of the whole ring, as with the
-Montgomery subsets of ePrint 2026/762 §5. This file bounds the probability that two polynomials of
-degree at most `d` agree at such a challenge. The subset is the image of an injection
-`ι : Ch ↪ R` from a finite type `Ch`, the challenge `c : Ch` is uniform, and the polynomials are
-compared at `ι c`. The bound is `d / |Ch|` in each case below. At `Ch = R` and
-`ι = Function.Embedding.refl R` the lemmas give the bounds `Probability.prob_degreeLE_eval_eq_le`
-and `Probability.prob_agreement_of_sum_ne` over `R`.
+A verifier may draw its challenge from a subset of the ring instead of the whole ring. This file
+bounds the probability that two polynomials of degree at most `d` agree at such a challenge. The
+subset is the image of an injection `ι : Ch ↪ R` from a finite type `Ch`, the challenge `c : Ch`
+is uniform, and the polynomials are compared at `ι c`. The bound is `d / |Ch|` in each case below.
+At `Ch = R` and `ι = Function.Embedding.refl R` the semiring bound for different sums is
+`Probability.prob_agreement_of_sum_ne` in `ArkLib.Data.Probability.Instances`, which that file
+proves as this specialization.
 
-The proof splits as that of `Probability.prob_agreement_of_sum_ne` does.
+The proof splits into two cases.
 
 * **Over a commutative ring without zero divisors**, two distinct polynomials of degree at most `d`
   differ by a nonzero polynomial with at most `d` roots, and `ι` maps the agreements in `Ch`
@@ -28,12 +29,19 @@ The proof splits as that of `Probability.prob_agreement_of_sum_ne` does.
   at some point `r` agree at no point when `d = 0`, since they are constants, and agree at most at
   the one point other than `r` when `d ≥ 1`
   (`Probability.prob_eval_embedding_eq_le_of_eq_zero_or_eq_one`).
-* **A finite commutative semiring satisfying `IsDomain R`** is one of the two: either some `a`
-  has `a + 1 = 0`, and `R` is a ring, or every element is `0` or `1`
-  (`IsDomain.exists_add_one_eq_zero_or_forall_eq_zero_or_eq_one`). The semiring bounds follow
-  (`Probability.prob_eval_embedding_eq_le_of_eval_ne`,
-  `Probability.prob_agreement_embedding_of_sum_ne`). These are the bounds that the soundness of a
-  Sum-check round with challenges in `Ch` uses, with the hypotheses of the bound over `R`.
+
+A finite commutative semiring satisfying `IsDomain R` falls under one of the two cases: either some
+`a` has `a + 1 = 0`, and `R` is a ring, or every element is `0` or `1`
+(`IsDomain.exists_add_one_eq_zero_or_forall_eq_zero_or_eq_one`). The semiring bounds follow
+(`Probability.prob_eval_embedding_eq_le_of_eval_ne`,
+`Probability.prob_agreement_embedding_of_sum_ne`). They sample from `Ch` and ask only `[Finite R]`
+of the ring, where the bound over all of `R` samples from `R` with `[Fintype R]`
+`[SampleableType R]`.
+
+## Main definitions
+
+This file adds no definitions. The statements use VCVio's uniform sampler `$ᵗ Ch` on a type with a
+`SampleableType` instance, and Mathlib's injections `Ch ↪ R`.
 
 ## Main results
 
@@ -60,12 +68,13 @@ open scoped ENNReal NNReal
 
 /-- **A finite commutative semiring satisfying `IsDomain R` is a ring or has two elements.**
 Either some `a` has `a + 1 = 0`, which makes `R` a commutative ring with `-x = a * x`, or every
-element of `R` is `0` or `1`. The second case is the Boolean semiring, where `1 + 1 = 1`. -/
+element of `R` is `0` or `1`. The two cases can hold together, as in `ZMod 2`. If `1` has no
+additive inverse, the second case forces `1 + 1 = 1`. -/
 theorem IsDomain.exists_add_one_eq_zero_or_forall_eq_zero_or_eq_one (R : Type) [CommSemiring R]
     [IsDomain R] [Finite R] : (∃ a : R, a + 1 = 0) ∨ ∀ a : R, a = 0 ∨ a = 1 := by
   classical
   have := Fintype.ofFinite R
-  -- Multiplication by a nonzero `a` permutes `R`, so it fixes the sum `s` of all elements.
+  -- Multiplication by a nonzero `a` permutes `R` and preserves the sum `s` of all elements.
   -- If `s = 0`, the sum of the elements other than `1` is an additive inverse of `1`. Otherwise
   -- `a * s = s` cancels to `a = 1` for every nonzero `a`.
   let s : R := ∑ x : R, x
@@ -93,7 +102,7 @@ variable {R Ch : Type} [Fintype Ch] [SampleableType Ch]
 /-- **Agreement on a subset, ring case.** Over a commutative ring `R` without zero divisors, two
 distinct polynomials `p` and `q` of degree at most `d` agree at `ι c`, for a uniform `c` in a
 finite type `Ch` with an injection `ι : Ch ↪ R`, with probability at most `d / |Ch|`. At
-`Ch = R` this is the bound of `prob_degreeLE_eval_eq_le`. -/
+`Ch = R` and the identity this is the bound of `prob_degreeLE_eval_eq_le`. -/
 lemma prob_degreeLE_eval_embedding_eq_le [CommRing R] [NoZeroDivisors R] (ι : Ch ↪ R) {d : ℕ}
     {p q : Polynomial.degreeLE R d} (hne : p ≠ q) :
     Pr{let c ← $ᵗ Ch}[p.val.eval (ι c) = q.val.eval (ι c)] ≤
@@ -163,7 +172,7 @@ lemma prob_eval_embedding_eq_le_of_eval_ne [CommSemiring R] [IsDomain R] [Finite
     Pr{let c ← $ᵗ Ch}[p.val.eval (ι c) = q.val.eval (ι c)] ≤
       (((d : ℝ≥0) / Fintype.card Ch : ℝ≥0) : ℝ≥0∞) := by
   rcases IsDomain.exists_add_one_eq_zero_or_forall_eq_zero_or_eq_one R with ⟨a, ha⟩ | hb
-  · -- `R` is a ring with `-x = a * x`, as in the proof of `prob_agreement_of_sum_ne`.
+  · -- `R` is a ring with `-x = a * x`.
     let : CommRing R :=
       { (inferInstance : CommSemiring R) with
         neg x := a * x
@@ -186,8 +195,8 @@ lemma prob_eval_embedding_eq_le_of_eval_ne [CommSemiring R] [IsDomain R] [Finite
 /-- **Agreement on a subset of polynomials with different sums.** Over a finite commutative
 semiring `R` satisfying `IsDomain R`, two polynomials `p` and `q` of degree at most `d` whose sums
 over a finite set `S` differ agree at `ι c`, for a uniform `c` in a finite type `Ch` with an
-injection `ι : Ch ↪ R`, with probability at most `d / |Ch|`. It has the hypotheses of
-`prob_agreement_of_sum_ne`, and at `Ch = R` it gives that bound. -/
+injection `ι : Ch ↪ R`, with probability at most `d / |Ch|`. At `Ch = R` and the identity it is
+`prob_agreement_of_sum_ne`, which asks `[Fintype R] [SampleableType R]` for the sampler on `R`. -/
 lemma prob_agreement_embedding_of_sum_ne [CommSemiring R] [IsDomain R] [Finite R]
     (ι : Ch ↪ R) {d : ℕ} (S : Finset R) (p q : Polynomial.degreeLE R d)
     (hne : (∑ x ∈ S, p.val.eval x) ≠ ∑ x ∈ S, q.val.eval x) :
