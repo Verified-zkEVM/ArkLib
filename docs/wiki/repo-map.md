@@ -71,7 +71,10 @@ home_page/            site assets and assembled website root
   `verifier`, `oracleVerifier`, and `oracleAccepts` (`Public.lean`), step-by-step choreographies
   and their verifier projections through `toPublic` (`Basic.lean`), prover and reduction projections with joint execution
   (`Projection.lean`), and oracle-bundle erasure (`Erase.lean`). `Choreo/Composition.lean` adds
-  sequential composition (`bindPath`, `bind`) and `toOracleMode`. `Legacy/` embeds legacy protocol
+  sequential composition (`bindPath`, `bind`) and `toOracleMode`. `Choreo/Completeness.lean`
+  composes perfect completeness. `Choreo/CompletenessError.lean` states completeness outside bad
+  events at the challenges (`CompleteOutside`), composes it, and bounds the completeness error by
+  the bad events' probabilities. `Legacy/` embeds legacy protocol
   specifications
   ([legacy embedding](../design/interaction-layer/legacy-embedding.md)), including the oracle
   tree of appended specifications (`Legacy/OracleAppend.lean`) and pure challenge slots
@@ -1254,8 +1257,10 @@ oracles), `Composition.lean` (routed composed oracle queries), `Security.lean`
 `Security/RoundByRoundKnowledgeTree.lean` (round-by-round knowledge soundness of a plain fold and
 an oracle FRI-style fold via `RBRKnowledgeCert`, with extraction run over `ZMod 5`),
 `Choreo/Basic.lean` (choreographic projection, joint execution, erasure, transport, and
-completeness tests), and `Choreo/Composition.lean` (plain and oracle `Choreo.bind`,
-`Agrees`, and `toOracleMode` tests). `ArkLibTest/ProofSystem/Sumcheck/Relative.lean` runs
+completeness tests), `Choreo/Composition.lean` (plain and oracle `Choreo.bind`,
+`Agrees`, and `toOracleMode` tests), and `Choreo/CompletenessError.lean` (completeness of a
+two-stage oracle script outside a bad event that reads the first stage's oracle payload, with
+error `1/3` over `ZMod 3`). `ArkLibTest/ProofSystem/Sumcheck/Relative.lean` runs
 the honest provers of one relative Sumcheck round and of a two-round chain over `ZMod 7`, checks
 that the verifiers reject a wrong claim, and checks that `recordChallenges` lists the challenges
 in the final statement.
