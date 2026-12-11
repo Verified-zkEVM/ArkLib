@@ -20,7 +20,8 @@ of [DP24] (ePrint 2024/504). The plan is in
 
 A block `b < k` runs the `ϑ` Sum-check rounds `ϑb, …, ϑb + ϑ - 1` and then commits the folded
 word (`commitBlock`). The last block runs the rounds of block `k` and then sends the final value
-`c` in the clear (`finalBlock`). The stage theorems connect the relations of
+`c` in the clear (`finalBlock`). Together the blocks are step 2 of [DP24], Construction 4.12. The
+stage theorems connect the relations of
 `Choreo/Knowledge/Relations.lean`:
 
 * round `j` of block `b` goes from `roundKnowledgeRel β r b j` to `roundKnowledgeRel β r b (j + 1)`
@@ -75,9 +76,10 @@ which `SumcheckRound.lean` charges to the rounds one fresh bad event at a time.
   this family directly. FRI needs the wrapper `boundaryLanguageNat` for the same purpose.
 * **The whole protocol.** `basefold` reads the evaluation point `r` from its input, and its blocks
   depend on `r`. `repeatUp_commitBlock_rbrKnowledgeSoundness` fixes `r`. The theorem for `basefold`
-  needs two more pieces, which this file does not provide: the closing steps after the last block
-  (D18, section 7.4, item 4), and a lemma that passes round-by-round knowledge soundness from each
-  fixed `r` to the script that reads `r`.
+  also needs the closing steps after the last block (D18, section 7.4, item 4), which this file
+  does not cover. `Choreo.rbrKnowledgeSoundness_param` and `Choreo.rbrKnowledgeSoundness_comap`
+  then pass round-by-round knowledge soundness from each fixed `r` to `basefold`, which reads `r`
+  from its input.
 
 ## References
 
@@ -169,12 +171,11 @@ variable {d : ℕ} [NeZero d] (β' : Fin d → L) [Fact (LinearIndependent 𝔽q
 variable [Fact (β' 0 = 1)] {ϑ k R : ℕ} [NeZero R] (hrate : ϑ * (k + 1) + R < d)
 variable (β : ℕ → L)
 
-/-- **Round-by-round knowledge soundness of block `b`** ([DP24], Construction 4.12, step 2; D18,
-section 7.4). For `b ≤ k`, the block `commitBlock β r b` takes the relation before its first
-round, `roundKnowledgeRel β r b 0`, to the relation before the first round of block `b + 1`,
-`roundKnowledgeRel β r (b + 1) 0`. Its sampler is the uniform sampler of its protocol, and its
-error is `2 / |L| + 2 ^ (ℓ + R - ϑ(b + 1)) / |L|` at each of its `ϑ` challenges
-(`blockKnowledgeError`, `blockKnowledgeError_le`).
+/-- **Round-by-round knowledge soundness of block `b`** (D18, section 7.4). For `b ≤ k`, the block
+`commitBlock β r b` takes the relation before its first round, `roundKnowledgeRel β r b 0`, to the
+relation before the first round of block `b + 1`, `roundKnowledgeRel β r (b + 1) 0`. Its sampler
+is the uniform sampler of its protocol, and its error is `2 / |L| + 2 ^ (ℓ + R - ϑ(b + 1)) / |L|`
+at each of its `ϑ` challenges (`blockKnowledgeError`, `blockKnowledgeError_le`).
 
 Round `j` goes from `roundKnowledgeRel β r b j` to `roundKnowledgeRel β r b (j + 1)`
 (`sumcheckRound_rbrKnowledgeSoundness`), the commitment from `roundKnowledgeRel β r b ϑ` to
@@ -196,12 +197,11 @@ theorem commitBlock_rbrKnowledgeSoundness (hbasis : ∀ j : Fin d, β j = β' j)
     (fun j => sumcheckRound_rbrKnowledgeSoundness 𝔽q β' hrate β hbasis r hb j.isLt)
     (commitTail_rbrKnowledgeSoundness 𝔽q β' hrate β r b)
 
-/-- **Round-by-round knowledge soundness of the last block** ([DP24], Construction 4.12, step 2;
-D18, section 7.4). The block `finalBlock β r` takes the relation before its first round,
-`roundKnowledgeRel β r k 0`, to the relation after the final value, `finalKnowledgeRel r`, whose
-witness is `Unit`. Its sampler is the uniform sampler of its protocol, and its error is
-`2 / |L| + 2 ^ (ℓ + R - ϑ(k + 1)) / |L|` at each of its `ϑ` challenges
-(`finalBlockKnowledgeError`, `finalBlockKnowledgeError_le`).
+/-- **Round-by-round knowledge soundness of the last block** (D18, section 7.4). The block
+`finalBlock β r` takes the relation before its first round, `roundKnowledgeRel β r k 0`, to the
+relation after the final value, `finalKnowledgeRel r`, whose witness is `Unit`. Its sampler is
+the uniform sampler of its protocol, and its error is `2 / |L| + 2 ^ (ℓ + R - ϑ(k + 1)) / |L|` at
+each of its `ϑ` challenges (`finalBlockKnowledgeError`, `finalBlockKnowledgeError_le`).
 
 Round `j` goes from `roundKnowledgeRel β r k j` to `roundKnowledgeRel β r k (j + 1)`
 (`sumcheckRound_rbrKnowledgeSoundness`), the final value from `roundKnowledgeRel β r k ϑ` to
