@@ -673,8 +673,8 @@ omit [DecidableEq R] in
 /-- At a point `y` of the cube, the multilinear extension of the table `z` takes the entry of `z`
 at the index `finFunctionFinEquiv y` of `y`. -/
 private theorem eval_MLE'_boolean {n : ℕ} (z : Fin (2 ^ n) → R) (y : Fin n → Fin 2) :
-    MvPolynomial.eval (fun i => ((y i : ℕ) : R)) (MvPolynomial.MLE' z) = z (finFunctionFinEquiv y)
-    := by
+    MvPolynomial.eval (fun i => ((y i : ℕ) : R)) (MvPolynomial.MLE' z) =
+      z (finFunctionFinEquiv y) := by
   rw [MvPolynomial.MLE']
   exact MvPolynomial.MLE_eval_zeroOne y _
 
