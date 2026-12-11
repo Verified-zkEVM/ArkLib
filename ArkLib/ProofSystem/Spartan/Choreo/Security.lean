@@ -5,6 +5,7 @@ Authors: Quang Dao
 -/
 module
 
+public import ArkLib.Interactive.Security.Implications.KnowledgeSoundness
 public import ArkLib.ProofSystem.Spartan.Choreo.Protocol
 public import ArkLib.ProofSystem.Spartan.Error
 
@@ -12,7 +13,8 @@ public import ArkLib.ProofSystem.Spartan.Error
 # Security of Spartan
 
 This file proves that `Spartan.spartan` is perfectly complete and round-by-round knowledge sound
-for R1CS, and that it is sound with error `(4 ℓ_m + 2 ℓ_n + 1) / |R|`. Every proof composes the
+for R1CS, and that it is sound and knowledge sound with error
+`(4 ℓ_m + 2 ℓ_n + 1) / |R|`. Every proof composes the
 theorems of the stages with `Choreo.PerfectlyComplete.bind`, `Choreo.rbrSoundness_bind` and
 `Choreo.attachWitness_bind_extractAlong`. No proof unfolds the whole script.
 
@@ -34,13 +36,18 @@ function. Its extractor is `Spartan.spartanExtract`, which reads the witness tab
 message (`Spartan.spartan_extractAlong`).
 
 Along every path the errors sum to `(4 ℓ_m + 2 ℓ_n + 1) / |R|`, the bound of `Spartan.totalError`
-(`Spartan.error_ledger`).
+(`Spartan.error_ledger`). Soundness follows by `Choreo.soundness_of_rbrSoundness_le`. Knowledge
+soundness follows by `OracleVerifier.classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundness`,
+with the straight-line extractor `Spartan.spartanStraightLineExtractor`, which returns
+`Spartan.spartanExtract`.
 
 ## Main definitions
 
 * `Spartan.r1csRelation`: the input relation of Spartan.
 * `Spartan.spartanAfterWitnessError`, `Spartan.spartanError`: the round-by-round errors of the
   part after step 1 and of the whole protocol.
+* `Spartan.spartanStraightLineExtractor`: the straight-line extractor, which draws no coins and
+  returns the witness table sent in step 1.
 
 ## Main statements
 
@@ -55,6 +62,8 @@ Along every path the errors sum to `(4 ℓ_m + 2 ℓ_n + 1) / |R|`, the bound of
   `r1csRelation`, as a corollary.
 * `Spartan.sum_spartanError_le`: the errors along a path sum to `(4 ℓ_m + 2 ℓ_n + 1) / |R|`.
 * `Spartan.spartan_soundness`: soundness with that error.
+* `Spartan.spartan_knowledgeSoundness`: classical knowledge soundness with that error and the
+  extractor `Spartan.spartanStraightLineExtractor`.
 
 ## Implementation notes
 
@@ -238,6 +247,25 @@ theorem spartan_perfectlyComplete :
 
 end Completeness
 
+/-! ### The straight-line extractor -/
+
+section Extractor
+
+variable (R : Type) [CommRing R] (pp : PublicParams)
+
+/-- **The straight-line extractor of Spartan.** On the input `(x, M)`, a full transcript `tr` and
+any output witness of the prover, it draws no coins and returns `spartanExtract tr`, the witness
+table that the prover sends as an oracle in step 1. It ignores the input and the output witness.
+`Spartan.spartan_knowledgeSoundness` proves that it extracts a witness of `r1csRelation` from
+every accepting run, except with probability `(4 ℓ_m + 2 ℓ_n + 1) / |R|`. -/
+def spartanStraightLineExtractor {WitOut : OracleTranscript (spartanProtocol R pp) → Type} :
+    Extractor.OracleStraightLine (spartanProtocol R pp)
+      (R1CS.Statement R pp.toSizeR1CS × (matrixOracle R pp pp.ℓ_m).Data)
+      (R1CS.Witness R pp.toSizeR1CS) WitOut :=
+  fun _ tr _ => OptionT.mk (pure (some (spartanExtract tr)))
+
+end Extractor
+
 /-! ### Soundness and knowledge soundness -/
 
 section Soundness
@@ -348,6 +376,40 @@ theorem spartan_rbrKnowledgeSoundness :
       (spartanError R pp) := by
   obtain ⟨F, hF, -⟩ := spartan_extractAlong R pp
   exact (OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_nodes _ _ _ _ _).mpr ⟨F, hF⟩
+
+/-- **Knowledge soundness of Spartan**, with the straight-line extractor
+`spartanStraightLineExtractor` and error `(4 ℓ_m + 2 ℓ_n + 1) / |R|`, when `R` is a finite field
+and every challenge is drawn fresh and uniformly. For every prover and every input `(x, M)`, the
+probability that the verifier accepts while the extracted witness table fails `r1csRelation` for
+`(x, M)` is at most this error. The output relation is `Set.univ`. The statement therefore
+holds for every output decoder `D`, which reads the prover's output and which the extractor does
+not use.
+
+The proof applies `OracleVerifier.classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundness` to
+the knowledge state function of `spartan_extractAlong`, with the output-witness decoder that
+returns `()`. That state function extracts `spartanExtract tr` along every transcript `tr`, so
+the extractor of the implication is `spartanStraightLineExtractor`. The path sums of
+`spartanError` are at most the error by `sum_spartanError_le`. -/
+theorem spartan_knowledgeSoundness
+    {ProverOut WitOut : OracleTranscript (spartanProtocol R pp) → Type} {DecodedWit : Type}
+    (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
+      (WitOut := WitOut) (OracleVerifier.Output Unit OracleBundle.empty) DecodedWit) :
+    (Choreo.oracleVerifier (spartan R pp)).classicalKnowledgeSoundnessWith
+      (.ofStateless ⟨Choreo.uniformDraw (spartanProtocol R pp)⟩)
+      {q | r1csRelation R pp q.1 q.2} Set.univ D (spartanStraightLineExtractor R pp)
+      (((4 * pp.ℓ_m + 2 * pp.ℓ_n + 1 : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞) := by
+  obtain ⟨F, hF, hext⟩ := spartan_extractAlong R pp
+  have h := OracleVerifier.classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundness
+    (V := Choreo.oracleVerifier (spartan R pp)) (inputRelation := {q | r1csRelation R pp q.1 q.2})
+    (outputRelation := Set.univ) (relOut := fun _ _ out (_ : Unit) => out ∈ Set.univ) F hF D
+    (fun _ _ _ => some ()) fun _ _ _ _ _ _ _ _ => ⟨(), rfl, trivial⟩
+  have hE : F.oracleStraightLineExtractor (fun _ _ _ => some ()) =
+      spartanStraightLineExtractor R pp (WitOut := WitOut) := by
+    funext stmt tr out
+    simp [KnowledgeStateFunction.oracleStraightLineExtractor, spartanStraightLineExtractor, hext]
+  rw [hE, OracleVerifier.classicalKnowledgeSoundnessWith_iff] at h
+  rw [OracleVerifier.classicalKnowledgeSoundnessWith_iff]
+  exact AdversaryModel.knowledgeSoundnessWith_mono h (iSup_le (sum_spartanError_le R pp))
 
 end Soundness
 

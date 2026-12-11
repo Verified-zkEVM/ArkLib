@@ -40,7 +40,7 @@ After stripping away the polynomial commitment scheme, the protocol has the foll
         \item Let $T_2 = r_A \cdot v_A + r_B \cdot v_B + r_C \cdot v_C$, $\mu_2 = \log n$, $\ell_2 = 2$. These are parameters for the second sum-check protocol. Note: The image states $\mu_2 = \log m$, which is likely a typo and should be $\log n$.
         \item $\IORVerifier$: Samples a random challenge $r_y \in \mathbb{F}^{\mu_2}$.
         \item \textbf{Sum-check\#2.} Another sum-check protocol is executed. The verifier receives the claimed evaluation $e_y$.
-        \item $\IORProver$: Computes $v \leftarrow \tilde{w}(r_y[1..])$ and sends $v$ to $\IORVerifier$. This step belongs to the paper's protocol. In ArkLib the prover sends no such value, and the verifier obtains $\tilde{w}(r_y[1..])$ by querying the witness oracle.
+        \item $\IORProver$: Computes $v \leftarrow \tilde{w}(r_y[1..])$ and sends $v$ to $\IORVerifier$. This step belongs to the paper's protocol. In ArkLib the prover sends no such value, and the verifier queries the witness oracle at the witness coordinates of $r_y$.
         \item This step involves a polynomial commitment evaluation proof. In our PIOP formalization, this check is not needed as the verifier has direct oracle access to $\tilde{w}$.
         \item $\IORVerifier$: This step is part of the evaluation proof check, so it is omitted.
         \item $\IORVerifier$: Computes $v_Z \leftarrow (1 - r_y[0]) \cdot \tilde{w}(r_y[1..]) + r_y[0] \cdot \widetilde{(\text{io}, 1)}(r_y[1..])$. This reconstructs the evaluation of the combined input-witness vector polynomial $\tilde{z}$.
@@ -139,4 +139,21 @@ round-by-round error charged to each challenge of that line, where $q = |\mathbb
     (\texttt{.ofStateless}). The proof applies the interaction-layer theorem
     \texttt{Interactive.Choreo.soundness\_of\_rbrSoundness\_le}: if a verifier is round-by-round
     sound and the errors along every path sum to at most $E$, it is sound with error $E$.
+\end{theorem}
+
+\begin{theorem}[Knowledge soundness]
+    \label{thm:spartan_knowledge_soundness}
+    \lean{Spartan.spartanStraightLineExtractor, Spartan.spartan_knowledgeSoundness,
+      Interactive.OracleVerifier.classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundness}
+    \leanok
+    \uses{thm:spartan_rbr}
+    Under the assumptions of Theorem~\ref{thm:spartan_rbr}, the Spartan verifier is knowledge
+    sound for the R1CS relation with error $(4\ell_m + 2\ell_n + 1)/q$. The knowledge-soundness
+    game draws a fresh uniform challenge at every challenge node. The straight-line extractor
+    draws no coins and returns the witness table that the prover sends in the first message. For every prover,
+    the probability that the verifier accepts and the extracted witness does not satisfy the R1CS
+    instance is at most this error. The proof applies the interaction-layer theorem
+    \texttt{Interactive.OracleVerifier.classicalKnowledgeSoundnessWith\_of\_rbrKnowledgeSoundness}
+    to the knowledge state function of Theorem~\ref{thm:spartan_rbr}, whose extractor is this
+    witness table, and bounds the path sums as in Theorem~\ref{thm:spartan_soundness}.
 \end{theorem}

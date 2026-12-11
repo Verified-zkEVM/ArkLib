@@ -164,6 +164,7 @@ Interactive.KnowledgeStateFunction
 Interactive.KnowledgeStateFunction.LocallyBounded
 Interactive.MeasuredKnowledgeStateFunction
 Interactive.MeasuredKnowledgeStateFunction.stateRestoration_oracle_knowledge_soundness_nonuniform
+Interactive.OracleVerifier.classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundness
 Interactive.StateRestoration.Key
 Interactive.StateRestoration.closedVerificationGame
 Interactive.StateRestoration.oracleSpec
@@ -472,8 +473,10 @@ Spartan.spartanAfterWitness
 Spartan.spartanAfterWitness_eq_bind
 Spartan.spartanError
 Spartan.spartanExtract
+Spartan.spartanStraightLineExtractor
 Spartan.spartan_eq_bind
 Spartan.spartan_extractAlong
+Spartan.spartan_knowledgeSoundness
 Spartan.spartan_perfectlyComplete
 Spartan.spartan_rbrKnowledgeSoundness
 Spartan.spartan_rbrSoundness

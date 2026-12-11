@@ -14,7 +14,8 @@ oracles, the loop `Sumcheck.Relative.Summand.sumcheck` runs `k` rounds, and
 
 These modules under `ArkLib/ProofSystem/Sumcheck/` stay, because the legacy Binius and
 ring-switching developments or the relative Sum-check import them, because the blueprint cites
-them (`Spec/General`, which no Lean module imports, and `Spec/SingleRound`), or because they prove
+them (`Spec/General`, which no module except the generated umbrella `ArkLib.lean` imports, and
+`Spec/SingleRound`), or because they prove
 facts about the legacy specification: `Domain`, `Impl/IndexedProjection`, `Impl/Representation`,
 `Spec/General`, `Spec/RoundPolynomial`, `Spec/SingleRound`, `Structured`, `Structured/RoundLemmas`
 and `Structured/SingleRound`. `Impl/OracleProver`, `Impl/Projection` and

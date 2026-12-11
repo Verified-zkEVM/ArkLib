@@ -38,9 +38,10 @@ Developing the interaction layer is now the project's priority. The migration ha
    legacy protocols, provers, verifiers and oracle verifiers into the core, but no general
    embedding of the legacy `OracleReduction` layer into the core exists yet. Plonk is complete
    in the legacy layer (below), and its interaction-layer version is not yet written. Spartan is
-   an exception to this stage. [D19](docs/design/interaction-rebuild/D19-spartan.md) implements
-   it independently in [`Spartan/Choreo/`](ArkLib/ProofSystem/Spartan/Choreo/) and proves its
-   security there, and no theorem relates it to the legacy Spartan. ArkLib then deleted the
+   an exception to this stage. ArkLib implements Spartan independently in
+   [`Spartan/Choreo/`](ArkLib/ProofSystem/Spartan/Choreo/), as
+   [D19](docs/design/interaction-rebuild/D19-spartan.md) describes, and proves its security
+   there. No theorem relates it to the legacy Spartan. ArkLib then deleted the
    legacy Spartan.
 3. **Delete the legacy layer.** Once the protocols are ported, delete the legacy layer as a whole.
    The interaction layer's core does not import the legacy layer: `OracleInterface` and the
@@ -115,11 +116,11 @@ entry says so, the specification is not claimed to be executable.
   [consumer guide](docs/wiki/ring-switching-consumers.md) records the interfaces.
 - **Spartan** ([`ProofSystem/Spartan/Choreo/`](ArkLib/ProofSystem/Spartan/Choreo/)): Spartan
   for R1CS on the interaction layer, written as one `protocol` block, `Spartan.spartan`, with
-  `Spartan.spartan_perfectlyComplete`, `Spartan.spartan_rbrKnowledgeSoundness` and
-  `Spartan.spartan_soundness`, with error `(4 ℓ_m + 2 ℓ_n + 1) / |R|` over a finite field. The
-  block takes power-of-two R1CS sizes. The legacy seven-stage oracle reduction
-  (`Spartan.oracleReduction`, with ordinary knowledge soundness) is deleted; ordinary knowledge
-  soundness of the interaction-layer Spartan is not yet proved.
+  `Spartan.spartan_perfectlyComplete`, `Spartan.spartan_rbrKnowledgeSoundness`,
+  `Spartan.spartan_soundness` and `Spartan.spartan_knowledgeSoundness`, the last two with error
+  `(4 ℓ_m + 2 ℓ_n + 1) / |R|` over a finite field. The knowledge-soundness extractor is
+  `Spartan.spartanStraightLineExtractor`. The block takes power-of-two R1CS sizes. The legacy
+  seven-stage oracle reduction (`Spartan.oracleReduction`) is deleted.
 - **Plonk** ([`ProofSystem/Plonk/`](ArkLib/ProofSystem/Plonk/)): an end-to-end oracle reduction
   assembled from grand-product, residual-batching and quotient stages.
   `Plonk.Assembly.oracleReduction_completeness`, with failure probability at most `3n / |F|`;

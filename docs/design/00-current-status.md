@@ -222,7 +222,11 @@ from the legacy layer. ArkLib deleted the legacy Spartan reductions on the
 `ArkLib.OracleReduction` layer, with the legacy Sum-check modules that only they used. Their last
 version is at commit
 [`2799d53bc6`](https://github.com/Verified-zkEVM/ArkLib/tree/2799d53bc6c119c3f3749283495fe8c396c39be3/ArkLib/ProofSystem/Spartan/).
-Ordinary knowledge soundness of the new Spartan is intended, not existing.
+`spartan_knowledgeSoundness` proves classical knowledge soundness of the new Spartan with the
+same error and fresh uniform challenges. Its extractor `spartanStraightLineExtractor` returns
+`spartanExtract tr`. The proof applies
+`OracleVerifier.classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundness` to the state function
+of `spartan_extractAlong`.
 
 Sumcheck on the interaction layer is the relative Sumcheck in
 [`ArkLib/ProofSystem/Sumcheck/Relative/`](../../ArkLib/ProofSystem/Sumcheck/Relative/), which
@@ -429,8 +433,9 @@ rewinding design. The `privateCoins` forms are the only randomized-adversary sta
 results; coin sampling interleaved with oracle queries is not covered. No protocol under
 `ArkLib/ProofSystem/` instantiates the state-restoration or measured-extraction certificates yet;
 their clients are the acceptance examples. An end-to-end measured straight-line theorem for FRI is
-intended, not existing: it waits for FRI's round-by-round knowledge soundness in the interaction
-layer. The Choreo state-restoration theorem has no measured form yet. Probability bounds use small moves
+intended, not existing. FRI's interaction-layer round-by-round knowledge soundness exists
+(`Fri.Choreo.fri_rbrKnowledgeSoundness` in `ArkLib/ProofSystem/Fri/Choreo/Knowledge.lean`). The
+measured instantiation and its stage programs are open. The Choreo state-restoration theorem has no measured form yet. Probability bounds use small moves
 only, an upstream limit of VCVio's `ProbComp` that the module docstring of
 `Security/RoundByRound/Prefix.lean` records. The [design roadmap](05-roadmap.md) lists this work.
 
