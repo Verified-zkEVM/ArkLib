@@ -439,7 +439,19 @@ depend on 2 and 3 and are independent of each other.
 4. **Fast provers.** The honest prover recomputes `Wᵢ(βᵢ)`, coefficients and tables at each use.
    An implementation would tabulate them and use CompPoly's additive NTT. A refinement theorem
    would connect it to `basefold`.
-5. **Ring switching.** The legacy `ProductClaim`, `Opening` and `Commitment` modules build on the
+5. **Efficient verifier coordinates.** The verifier's query count matches [DP24], but its field
+   work does not. Before it reads a fiber, the verifier computes the fiber's points with
+   `fiberPoint`, and `domainPoint` evaluates `Ŵᵢ` through `subspaceVanishing`, a product of
+   `2 ^ i` factors. A single query therefore costs field work exponential in `i`. For `ϑ = 1`, the
+   last block starts at `i = ℓ - 1`. [DP24] counts `O(ℓ)` field operations per query repetition
+   for its verifier (§4.4). An optimized
+   verifier would evaluate `Wᵢ` by the recurrence `W_{k+1}(x) = W_k(x) · (W_k(x) + W_k(β_k))`
+   with the constants `W_k(β_k)` cached, as CompPoly's `AdditiveNTT/Executable.lean` does
+   (`subspacePolynomialConstantsArray`, `evalWAtCachedConstants`), or would tabulate
+   `Ŵᵢ(β_k)` for all `i ≤ k < ℓ + R`. A refinement theorem would connect it to `basefold`. Until
+   then the executable verifier is a specification for small instances, and the development
+   makes no claim of a succinct executable verifier.
+6. **Ring switching.** The legacy `ProductClaim`, `Opening` and `Commitment` modules build on the
    legacy Basefold. They are out of scope here.
 
 ## References
