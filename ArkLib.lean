@@ -1146,6 +1146,7 @@ public import ArkLib.ProofSystem.ConstraintSystem.Plonk
 public import ArkLib.ProofSystem.ConstraintSystem.R1CS
 public import ArkLib.ProofSystem.Fri.Agreement
 public import ArkLib.ProofSystem.Fri.Choreo.Batched.Completeness
+public import ArkLib.ProofSystem.Fri.Choreo.Batched.Knowledge
 public import ArkLib.ProofSystem.Fri.Choreo.Batched.Protocol
 public import ArkLib.ProofSystem.Fri.Choreo.Batched.Soundness
 public import ArkLib.ProofSystem.Fri.Choreo.Completeness
@@ -1322,6 +1323,7 @@ public import ArkLib.ProofSystem.ToyProblem.Spec.SimplifiedIOR
 public import ArkLib.Relation.Basic
 public import ArkLib.Relation.OracleBundle
 public import ArkLib.Relation.OracleInterface
+public import ArkLib.Relation.OracleInterface.CPolynomial
 public import ArkLib.Relation.Prelude
 public import ArkLib.Security.Game
 public import ArkLib.Security.PermutationProgramming.Comparison
@@ -1496,3 +1498,6 @@ public import ArkLib.ToMathlib.RingTheory.PowerSeries.SimpleRoot
 public import ArkLib.ToMathlib.RingTheory.Radical.Representative
 public import ArkLib.ToMathlib.Set.Finite
 public import ArkLib.ToVCVio.PairingDLog
+
+-- Like `Mathlib.lean`, this umbrella imports every module and has no length limit.
+set_option linter.style.longFile 0

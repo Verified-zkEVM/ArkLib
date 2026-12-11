@@ -34,7 +34,9 @@ soundness (`Sumcheck.Relative.Summand.sumcheck_rbrKnowledgeSoundness`,
 `Sumcheck.Relative.Summand.zeroCheckReduction_rbrKnowledgeSoundness` in
 `Sumcheck/Relative/ZeroCheck.lean`, and the checked and zero-check forms in
 `Sumcheck/Relative/Checked.lean`). FRI is round-by-round knowledge sound with a computable
-extractor (`Fri.Choreo.fri_rbrKnowledgeSoundness`). The interaction-layer Sumcheck used to
+extractor (`Fri.Choreo.fri_rbrKnowledgeSoundness`), and batched FRI is round-by-round knowledge
+sound with an extractor that decodes the input words noncomputably
+(`Fri.Choreo.batchedFri_rbrKnowledgeSoundness`). The interaction-layer Sumcheck used to
 instantiate the knowledge notions by transfer from the legacy layer; a PR of 2026-12-10 removed
 those transfers with the rest of the old interaction-layer Sumcheck. FRI also has a measured
 knowledge state function (`Fri.Choreo.friMeasuredKnowledgeStateFunction`), whose composed
@@ -219,8 +221,14 @@ perfect completeness for input words that are evaluations of polynomials of degr
 `foldingDegree s d 0`. `batchedFri_rbrSoundness` and `batchedFri_soundness` prove round-by-round
 soundness and soundness for input tuples that are not jointly `δ`-close to the initial code `C`.
 The soundness error is
-`caError G C δ δ + ∑ j, foldingError j + ENNReal.ofReal (1 - min θ δ) ^ l`. No theorem uses legacy
-batched FRI. Knowledge soundness of batched FRI is intended, not existing.
+`caError G C δ δ + ∑ j, foldingError j + ENNReal.ofReal (1 - min θ δ) ^ l`.
+`batchedFri_rbrKnowledgeSoundness` proves round-by-round knowledge soundness with the same errors
+([D17, section 9.4](interaction-rebuild/D17-fri.md#94-knowledge-soundness)). Its input relation
+`batchedProximityRelation` holds at polynomials of degree less than `2 ^ (∑ j, s j) * d` whose
+evaluations are jointly `δ`-close to the input words, and its language is the soundness language.
+At the batching round the extractor ignores the polynomial that FRI's extractor returns for the
+combined word and decodes the input words with `Classical.epsilon`. A computable decoder for the input words is intended, not existing. No
+theorem uses legacy batched FRI.
 
 Spartan for R1CS on the interaction layer is written as `Choreo` scripts in
 `ArkLib/ProofSystem/Spartan/Choreo/` ([D19](interaction-rebuild/D19-spartan.md), #1760). The
@@ -504,7 +512,10 @@ The preserved `archive/oracle-reduction-v2-pre-split` branch contains the earlie
 prototype and protocol ports (FRI, Spartan, Fiat–Shamir, BCS, boundary transport, security
 notions). It is a source bank, not a merge base. Its code uses pre-`TypeTree` PolyFun names and
 older VCVio semantics, so each port is rewritten and re-audited on a fresh ArkLib base.
-Plonk is end-to-end on the legacy layer, and its interaction-layer port has not started. Spartan
+Plonk is end-to-end on the legacy layer. Its interaction-layer port has a first shared piece: the
+polynomial oracles of the batching and quotient components are CompPoly's
+`CPolynomial.DegreeLT`, which answers evaluation queries through
+`Relation/OracleInterface/CPolynomial.lean`. The protocol stages are not ported yet. Spartan
 exists only on the interaction layer (see above); the legacy Spartan is deleted.
 
 ## Where the remaining work is specified
