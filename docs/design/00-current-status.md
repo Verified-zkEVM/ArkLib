@@ -31,7 +31,8 @@ round-by-round knowledge sound with witness `Unit`, which follows from their rou
 soundness (`Sumcheck.Relative.Summand.sumcheck_rbrKnowledgeSoundness`,
 `Sumcheck.Relative.Summand.zeroCheckReduction_rbrKnowledgeSoundness` in
 `Sumcheck/Relative/ZeroCheck.lean`, and the checked and zero-check forms in
-`Sumcheck/Relative/Checked.lean`). The interaction-layer Sumcheck used to instantiate the
+`Sumcheck/Relative/Checked.lean`). FRI is round-by-round knowledge sound with a computable
+extractor (`Fri.Choreo.fri_rbrKnowledgeSoundness`). The interaction-layer Sumcheck used to instantiate the
 knowledge notions by transfer from the legacy layer; a PR of 2026-12-10 removed those transfers
 with the rest of the old interaction-layer Sumcheck. What remains open: no protocol under
 `ArkLib/ProofSystem/` instantiates the state-restoration or measured-extraction certificates or
@@ -181,10 +182,17 @@ secure on its own, and the proofs compose them as the block composes the rounds.
 error is `foldingError i` at the challenge of fold `i` and `ENNReal.ofReal (1 - min θ δ) ^ l` at
 the query vector. The soundness error of a whole run is
 `∑ i, foldingError i + ENNReal.ofReal (1 - min θ δ) ^ l`. Neither theorem uses the legacy FRI
-specification.
+specification. `fri_rbrKnowledgeSoundness` proves round-by-round knowledge soundness with the same
+errors
+([D17, section 8](interaction-rebuild/D17-fri.md#8-round-by-round-knowledge-soundness)). Its
+input relation holds at a polynomial of degree less than `2 ^ (∑ j, s j) * d` whose evaluation is
+`δ`-close to the input word. Its computable extractor, `extractPolynomial`, interpolates the input
+word on the first positions at which every fold check passes, following the recovery argument of
+GMW25, Corollary 5.6. Its recovery lemma states agreement on the passing positions, without the
+corollary's binding. The proof does not use the legacy FRI specification either.
 
 Batched FRI on the interaction layer is in `ArkLib/ProofSystem/Fri/Choreo/Batched/`
-([D17, section 8](interaction-rebuild/D17-fri.md#8-batched-fri), #1737). The block `batchedFri`
+([D17, section 9](interaction-rebuild/D17-fri.md#9-batched-fri), #1737). The block `batchedFri`
 runs the batching round and then `fri`. The batching round sends a seed `x`, and FRI runs on the
 virtual combined word `∑ i, G x i • f i` for a generator `G`. `batchedFri_completeness` proves
 perfect completeness for input words that are evaluations of polynomials of degree less than
@@ -193,6 +201,21 @@ soundness and soundness for input tuples that are not jointly `δ`-close to the 
 The soundness error is
 `caError G C δ δ + ∑ j, foldingError j + ENNReal.ofReal (1 - min θ δ) ^ l`. No theorem uses legacy
 batched FRI. Knowledge soundness of batched FRI is intended, not existing.
+
+Spartan for R1CS on the interaction layer is written as `Choreo` scripts in
+`ArkLib/ProofSystem/Spartan/Choreo/` ([D19](interaction-rebuild/D19-spartan.md), this branch). The
+whole protocol is one `protocol` block, `Spartan.spartan`, with seven lines: the prover sends its
+witness as an oracle (`Choreo.attachWitness`), then the zero-check round, the first Sum-check, the
+row values, the batching challenge, the second Sum-check and the final check run in order.
+`eval_spartan` lists the verifier's checks for a full transcript in the paper's order.
+`spartan_perfectlyComplete` proves perfect completeness from `r1csRelation`.
+`spartan_rbrKnowledgeSoundness` proves round-by-round knowledge soundness from `r1csRelation`,
+with an extractor that reads the witness from the oracle message. `spartan_rbrSoundness` and
+`spartan_soundness` prove round-by-round soundness and soundness for instances with no satisfying
+witness, with error `(4 ℓ_m + 2 ℓ_n + 1) / |R|` over a finite field with uniform challenges
+(`sum_spartanError_le`). The proofs compose the theorems of the stages. No module in the folder
+imports the legacy Spartan specification, and no result transfers from it. Ordinary knowledge
+soundness of the new Spartan is intended, not existing.
 
 Sumcheck on the interaction layer is the relative Sumcheck in
 [`ArkLib/ProofSystem/Sumcheck/Relative/`](../../ArkLib/ProofSystem/Sumcheck/Relative/), which
@@ -433,7 +456,8 @@ The preserved `archive/oracle-reduction-v2-pre-split` branch contains the earlie
 prototype and protocol ports (FRI, Spartan, Fiat–Shamir, BCS, boundary transport, security
 notions). It is a source bank, not a merge base. Its code uses pre-`TypeTree` PolyFun names and
 older VCVio semantics, so each port is rewritten and re-audited on a fresh ArkLib base.
-Spartan and Plonk are now end-to-end on the legacy layer; their interaction-layer ports have not started.
+Spartan and Plonk are end-to-end on the legacy layer. Spartan also has an interaction-layer
+version (see above); the interaction-layer port of Plonk has not started.
 
 ## Where the remaining work is specified
 

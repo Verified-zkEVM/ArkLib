@@ -189,6 +189,13 @@ home_page/            site assets and assembled website root
   `Spartan.knowledgeSoundness` with error `Spartan.totalError ℓ_m ℓ_n |R|`, which is
   `(4 * ℓ_m + 2 * ℓ_n + 1) / |R|` (`Error.lean`), through the executable
   `Spartan.straightlineExtractor`. `Basic.lean` imports `Security.lean`.
+- `ProofSystem/Spartan/Choreo/` is Spartan on the interaction layer
+  ([D19](../design/interaction-rebuild/D19-spartan.md)). `FirstSumcheck.lean` and
+  `SecondSumcheck.lean` define the two Sum-check summands, `RowValues.lean` the row-values and
+  batching blocks, `Protocol.lean` the whole protocol `Spartan.spartan` as one `protocol` block
+  with its read-back `Spartan.eval_spartan`, and `Security.lean` its completeness, round-by-round
+  knowledge soundness and soundness with error `(4 * ℓ_m + 2 * ℓ_n + 1) / |R|`. None of these
+  files imports the legacy reductions.
 - `ProofSystem/Sumcheck/Impl/OracleProver.lean` provides the executable legacy honest prover,
   with exact refinement to `Spec.oracleReduction.prover` and preservation of the input polynomial
   oracle. `Impl/Representation.lean` and `Impl/Projection.lean` connect finite coefficient

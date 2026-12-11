@@ -120,9 +120,10 @@ def routeLift : ContextLift ℕ ℕ ((ℕ × ℕ) × ℕ) (ℕ × ℕ) (fnSlot.b
   put _ _ _ := ()
 
 /-- The outer script of the routing test. It runs the lifted `routeInner`, then a verifier step
-that queries the output oracle `G` of the lifted script at `0`. The `verifier queries` shorthand
-may fail to infer the slot of `G` after a `run` line (D15, section 8). The step therefore names
-the scope `c₀` and the slot `o`. -/
+that queries the output oracle `G` of the lifted script at `0`. The step is a `verifier runs` line
+that names the scope `c₀` and the slot `o` of the query. The shorthand
+`verifier queries z : ℕ := G (0 : ℕ)` works here too, because the lifted script outputs the fixed
+bundle `fnSlot.bundle` (D15, section 8). -/
 def routeOuter : OracleScript ℕ (fnSlot.bundle.sum fnSlot.bundle) (((ℕ × ℕ) × ℕ) × ℕ) .empty
     (FreeM.append routeProto fun _ => OracleProtocol.done) :=
   protocol
