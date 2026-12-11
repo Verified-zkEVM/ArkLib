@@ -247,7 +247,7 @@ and `Z(ωζ)` once, and reuses the five answers in all three terms:
 
 ```lean
 /-- Evaluate the batched PLONK residual at `ζ` with five oracle queries: the three wires at `ζ`,
-then the accumulator at `ζ` and at `ω ζ`. The fixed polynomials are evaluated locally. -/
+then the accumulator at `ζ` and at `ω ζ`. The verifier evaluates the fixed polynomials locally. -/
 def plonkEval (ix : Index F) (s : PlonkBatchStmt ix) (ζ : F) :
     VerifierComp (.base (AccBundle ix)) F := do
   let a₀ ← VerifierComp.query (wiresHandle ix) ⟨0, ζ⟩
@@ -267,8 +267,8 @@ pair, hence `⟨c, ζ⟩`. The evaluator's correctness law is the `Residual` law
 pointwise evaluation lemmas `eval_gate`, `eval_recurrence` and `eval_boundary`
 (`GrandProduct/Data.lean:135`, `:171`, `:181`), with the sign flipped for `perm`.
 
-`plonkEval` is a program over the scope after line 4. The zero test runs it after `t` is sent, in
-a larger scope. The zero-test block moves it there with `VerifierComp.mapBundle`
+`plonkEval` is a program over the scope after line 4. The zero test runs it after the prover sends
+`t`, in a larger scope. The zero-test block moves it there with `VerifierComp.mapBundle`
 (`Choreo/Context.lean:263`) along the weakening `weakenT` of the input handles. `mapBundle` changes
 handles only and keeps the read sequence, and `VerifierComp.eval_mapBundle` (`:307`) carries the law
 across. The notation passes the program of a `verifier runs` line through as written
@@ -398,9 +398,9 @@ structure GrandProduct (F : Type) [Field F] [DecidableEq F] (Stmt : Type) (In : 
   `dN = dQ = 3 (N − 1)`, which gives `4 (N − 1)`.
 - **Completeness.** `grandProduct_perfectlyComplete`, from `honestAccumulator_relation`, which needs
   nonzero denominators and `0 < N`.
-- **Soundness.** `grandProduct_rbrSoundness`, error `0`. No challenge is drawn. When the products
-  differ, no `Z` with `Z(1) = 1` satisfies the recurrence: both endpoints of the telescoping product
-  use `Z(1) = 1` (`accumulator_products_eq`).
+- - **Soundness.** `grandProduct_rbrSoundness`, error `0`. The verifier draws no challenge. When the
+  products differ, no `Z` with `Z(1) = 1` satisfies the recurrence: both endpoints of the
+  telescoping product use `Z(1) = 1` (`accumulator_products_eq`).
 
 ### 4.4 `VanishingCheck.generatorBatch` and `powerBatch`
 
@@ -428,13 +428,20 @@ abbrev powerBatch (polys : Fin k → Stmt → In.Data → F<(d + 1)) (B : Residu
   `H : Finset F`. Out: `B.language H`.
 - **Honest relations.** The languages with `()`.
 - **Completeness.** `generatorBatch_perfectlyComplete`, from `zeroOn_generatorBatch`.
-- **Soundness.** `generatorBatch_rbrSoundness`, for `[Fintype S] [Nonempty S] [SampleableType S]`
-  and a pointwise bound `hG : ∀ v ≠ 0, Pr{let σ ← $ᵗ S}[G σ ⬝ᵥ v = 0] ≤ ε`, with error `ε` at `σ`.
+- **Soundness.** `generatorBatch_rbrSoundness`, for `[SampleableType S]` and a pointwise bound
+  `hG : ∀ v ≠ 0, Pr{let σ ← $ᵗ S}[G σ ⬝ᵥ v = 0] ≤ ε`, with error `ε` at `σ`. The seed type needs no
+  other instance, as in the legacy theorems, which omit `[Fintype S] [Nonempty S]`
+  (`Component/GeneratorBatch.lean:200–245`). The dot product needs `Fintype` only on the coordinate
+  type `Fin k`, and Choreo builds the uniform sampler of the one-challenge protocol from
+  `SampleableType S` alone (`HasUniformChallenges.challenge`, `Choreo/Draw.lean:199–202`, and
+  `uniformDraw_challenge_root`, `:247`). The knowledge corollaries take the same instance.
   The proof uses `prob_zeroOn_generatorBatch_le_of_pointwise` (`Data/Polynomial/GeneratorBatch.lean:78`).
   `generatorBatch_rbrSoundness_of_isZeroEvading` takes `IsZeroEvadingGenerator G ε` instead, through
   `prob_zeroOn_generatorBatch_le` (`:96`). For the power instance,
   `powerBatch_rbrSoundness` has error `(k − 1) / |F|`, from
   `prob_dotProduct_powerBatchGenerator_eq_zero_le` (`Data/CodingTheory/ProximityGenerator/ZeroEvading.lean:43`).
+  Only this specialization takes `[Fintype F] [SampleableType F]`, which it uses to state and prove
+  the bound.
   For `k = 0` there is no false input.
 - **Knowledge.** `generatorBatch_rbrKnowledgeSoundness` follows from the soundness theorem by
   `Choreo.rbrKnowledgeSoundness_of_rbrSoundness` (`Choreo/Knowledge.lean:312`), with witness `Unit`.
@@ -508,10 +515,37 @@ points `rootsOfUnityPoints ω hω` and `evalNodal z = z ^ N − 1`. Its certific
   `S.card ≤ d`, `natDegree f ≤ d` and `natDegree q ≤ d − S.card`; the degree of the difference is
   bounded by `natDegree_sub_mul_nodal_le`, `:84`).
 - **Knowledge.** `zeroTest_rbrKnowledgeSoundness` follows by `Choreo.rbrKnowledgeSoundness_of_rbrSoundness`.
-  `zeroTest_knowledgeSoundness` follows by the #1766 bridge
-  `Choreo.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness` (`Choreo/Extraction.lean:79`), with a
-  `Unit` decoder like `unitDecoder` (`ArkLibTest/Interactive/Choreo/Extraction.lean:67–75`). The
-  path has one challenge, and the error is `d / |F|`.
+  The straight-line theorem names its extractor, as the legacy
+  `oracleVerifier_knowledgeSoundnessWith` (`Component/QuotientZeroTest.lean:264`) names
+  `rbrExtractor` (`:164`). The witness is `Unit`, and the extractor is the constant one:
+
+  ```lean
+  theorem zeroTest_knowledgeSoundnessWith (hcard : D.points.card ≤ d) :
+      (Choreo.oracleVerifier (zeroTest P D)).classicalKnowledgeSoundnessWith
+        (.ofStateless ⟨Choreo.uniformDraw _⟩) {q | q.1 ∈ P.language D.points} Set.univ
+        (zeroTestDecoder P D) (fun _ _ _ => OptionT.mk (pure (some ())))
+        ((d : ℝ≥0∞) / Fintype.card F)
+  ```
+
+  The proof goes through the explicit-state #1766 bridge
+  `OracleVerifier.classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundness`
+  (`Security/Implications/KnowledgeSoundness.lean:584`), not the existential Choreo wrapper:
+
+  1. `OracleVerifier.rbrSoundness_iff` (`Security/RoundByRound/Soundness.lean:276`) turns
+     `zeroTest_rbrSoundness` into a soundness state function `S` with its local bound.
+  2. `S.toKnowledgeStateFunction` (`Security/RoundByRound/KnowledgeOfSoundness.lean:66`) installs
+     the root extractor `some ()` and the constant step maps, and
+     `locallyBoundedOfNodes_toKnowledgeStateFunction` (`:87`) transfers the bound.
+  3. The bridge certifies `S.toKnowledgeStateFunction.oracleStraightLineExtractor` with the decoder
+     map `fun _ _ _ => some ()` and the decoder premise at `d := ()`. A new lemma
+     `extractAlong_toKnowledgeStateFunction` gives `extractAlong = some ()` on every transcript by
+     the backward-fold induction of section 6.5. The extractor is then equal to the constant one
+     by `funext`.
+  4. The protocol has one challenge on every path, and the path sum is `d / |F|`.
+
+  The new `zeroTestDecoder P D` is a `Unit` output decoder with the fields of `unitDecoder`
+  (`ArkLibTest/Interactive/Choreo/Extraction.lean:67–75`): no claim, and the witness `some ()`.
+  `zeroTest_knowledgeSoundness` forgets the extractor.
 
 ### 4.6 The seams of PLONK
 
@@ -747,6 +781,19 @@ theorem plonk_completeness_circuit :
       {q | circuitRelation ix q.1 q.2} Set.univ
       ((((3 * ix.N : ℕ) : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞)
 
+theorem exists_wireRelation_iff (q : (Fin ix.ℓ → F) × OracleBundle.empty.Data) :
+    (∃ a, wireRelation ix q a) ↔ ∃ z, circuitRelation ix q z
+
+theorem plonk_circuit_rbrSoundness :
+    (Choreo.oracleVerifier (plonkCircuit ix)).rbrSoundness {q | ∃ z, circuitRelation ix q z}
+      Set.univ ⟨Choreo.uniformDraw (plonkProtocol ix)⟩ (plonkError ix)
+
+theorem plonk_circuit_soundness :
+    (Choreo.oracleVerifier (plonkCircuit ix)).soundness
+      (.ofStateless ⟨Choreo.uniformDraw (plonkProtocol ix)⟩)
+      {q | ∃ z, circuitRelation ix q z} Set.univ
+      ((((7 * ix.N - 3 : ℕ) : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞)
+
 theorem plonk_circuit_extractAlong :
     ∃ K : KnowledgeStateFunction oracleRoles (plonkProtocol ix)
         ((Fin ix.ℓ → F) × OracleBundle.empty.Data) (fun _ _ => Unit)
@@ -779,6 +826,15 @@ theorem plonk_circuit_knowledgeSoundness :
 circuit relation into `wireRelation` with `honestWireTable` (`inputRelation_honestWires`,
 `Assembly/Data.lean:144`, with `inputRelation_iff_polynomialRelation`). The completeness argument of
 `plonk_completeness` then applies with the same bad events.
+
+**Proof of the circuit soundness theorems.** `exists_wireRelation_iff` equates the two input
+languages. A satisfying circuit witness gives a satisfying wire table by `inputRelation_honestWires`
+(`Assembly/Data.lean:144`), and a satisfying wire table decodes to a circuit witness by
+`relation_circuitExtractor` (`:105`), both with `inputRelation_iff_polynomialRelation` (`:87–102`).
+`plonk_circuit_rbrSoundness` and `plonk_circuit_soundness` then specialize `plonk_rbrSoundness` and
+`plonk_soundness`: the proofs rewrite by `oracleVerifier_plonkCircuit` and by the language equality
+`{q | ∃ a, wireRelation ix q a} = {q | ∃ z, circuitRelation ix q z}`, which
+`Set.ext exists_wireRelation_iff` gives.
 
 **Proof of `plonk_circuit_extractAlong`.** It maps the certificate of `plonk_extractAlong`:
 
@@ -838,14 +894,14 @@ honest joint run. It cannot state completeness with an error, and its module doc
 records the gap. PLONK needs it. The record keeps the paper's verifier and proves completeness
 outside a bad event at the `(β, γ)` challenge.
 
-**The honest prover is totalized.** The paper's prover aborts when a denominator factor is zero
-(GWZC19 section 5, footnote 9; section 5.1 carries the abort convention forward). The port's prover
-never aborts. It computes `Z` with totalized field division, `x / 0 = 0`
-(`Accumulator/Computable.lean:51–55`). A zero denominator makes the paper's ratio construction
-undefined, but a normalized `Z` in multiplication form can still exist: if `N_βγ = Q_βγ`, then
-`Z = 1` works even at zeros. The completeness theorem claims acceptance only outside the bad event,
-and its bound `3N / |F|` is an upper bound on failure. Some challenges in the bad event can still
-lead to acceptance.
+**The prover continues through zero denominators using totalized division.** The paper's prover
+aborts when a denominator factor is zero (GWZC19 section 5, footnote 9; section 5.1 carries the
+abort convention forward). The port's prover never aborts. It computes `Z` with totalized field
+division, `x / 0 = 0` (`Accumulator/Computable.lean:51–55`). A zero denominator makes the paper's
+ratio construction undefined, but a normalized `Z` in multiplication form can still exist: if `N_βγ
+= Q_βγ`, then `Z = 1` works even at zeros. The completeness theorem claims acceptance only outside
+the bad event, and its bound `3N / |F|` is an upper bound on failure. Some challenges in the bad
+event can still lead to acceptance.
 
 **The new definitions.** `ArkLib/Interactive/Choreo/CompletenessError.lean`, in oracle mode:
 
@@ -930,8 +986,10 @@ at claims in `relMid`. A client therefore proves the suffix bound for every clai
 
 **Why the events read the claim.** `CompleteOutside.bind` indexes the suffix events by the prefix
 transcript through the claim that prefix evaluation recovers, `Choreo.evalClaim (s₁ q.1) q.2 tr₁`.
-This is sound because the suffix events in `CompleteOutside` depend only on the input claim. A
-family of suffix events that depends on the prover's private state cannot be indexed this way. For
+The prefix transcript selects the suffix events through that claim. This is sound because the
+suffix events in `CompleteOutside` depend only on the input claim. The prefix transcript cannot
+select a family of suffix events that depends on the prover's private state, since the transcript
+does not carry that state. For
 example, let a prefix privately sample a bit and pass it to the suffix without a move, let the
 suffix declare its next challenge bad when it equals that bit, and let the honest prover send an
 equality flag that the verifier checks. Each suffix has error `1/2`, but a transcript-only family
@@ -972,13 +1030,22 @@ event occurs on the run:
 4. `OracleVerifier.prEvent_run_le_of_escape` (`:1243`), with the event "a bad event occurs on the
    outcome's transcript", bounds that event's probability on the honest prover's run by the path
    sum of `ε`. The reduction's `runOutcome` is definitionally this verifier run with the honest
-   strategy. The oracle interpretation returns `ProbComp` (`Interactive/Oracle/Reduction.lean:85–96`).
-5. On the interpreted support, `h` shows that every failure, a rejection with a `none` verdict or an
-   output outside `relOut`, has a transcript on which a bad event occurs. Monotonicity of `Pr` on
-   the support bounds failure by occurrence.
+   strategy. `runOutcome` returns `OracleComp` (`Interactive/Oracle/Reduction.lean:85–96`), and
+   `oracle.experiment` interprets it as the `ProbComp` that the completeness definition measures.
+5. The failure event is `¬ OutputJudgement.ofPair.honest relOut obs`. By
+   `OutputJudgement.ofPair_honest_iff` (`Security/Completeness.lean:133`), the lemma that the
+   perfect-completeness proof uses (`Choreo/Projection.lean:687–705`), an outcome fails when the
+   verifier rejects, when the verifier's output claim differs from the prover's, or when the
+   prover's claim with its final state lies outside `relOut`. `CompleteOutside` excludes all three
+   off the bad events: it gives both `obs.2.2 = some obs.2.1.1` and `obs.2.1 ∈ relOut`. On the
+   support of `oracle.experiment`, which lies in the support of the joint run by
+   `StatefulOracle.support_experiment_subset` (VCVio), failure therefore implies
+   `(bad stmt).Occurs obs.1`. Monotonicity of `Pr` on the support bounds failure by occurrence.
 6. The run has total mass one. The completeness definition (`Security/Completeness.lean:79`) is a
-   lower bound `1 − ε` on success, which follows from the failure bound by the complement.
-   `completeness_mono` (`:90`) adjusts the error.
+   lower bound `1 − ε` on success, which follows from the failure bound by the complement. When the
+   path sum `ε` is at least `1`, `1 − ε` is `0` in `ℝ≥0∞` and the bound holds trivially. The proof
+   handles that case first if the complement lemma needs `ε ≤ 1`. `completeness_mono` (`:90`)
+   adjusts the error.
 
 **PLONK's bad events.** Lines 1, 3, 4 and 5 are perfectly complete and enter through
 `PerfectlyComplete.completeOutside` with `BadEventTree.none`. Line 2 has the bad event
@@ -991,8 +1058,8 @@ that changes with a concrete prefix oracle payload while the shape path stays th
 sends a value in `ZMod 3` as an oracle, and the suffix challenge is bad when it equals that value.
 Two transcripts with the same shape path and different payloads flag different challenges. The
 private-bit example is an `#eval` fixture over an enumerated challenge table. For each private bit,
-it lists the bad challenges of the claim-indexed family (one of two) and of the transcript-only
-family that covers both bits (two of two), with a decidable predicate for "bad".
+it lists the bad challenges of the private-state-indexed family (one of two) and of the
+transcript-only family that covers both bits (two of two), with a decidable predicate for "bad".
 
 ### 8.2 Proof map
 
@@ -1216,11 +1283,11 @@ prove more general results than PLONK needs, and the blueprint states them
 |---|---|---|
 | zero test over any certified finite domain | generalized: `zeroTest` takes `FiniteDomainQuotient.Domain`, and the subgroup domain is an instance (section 4.5) | cheap: the honest quotient, the degree lemma and the probability bound already work over any finite set |
 | zero test on one polynomial oracle | generalized: `Residual.ofOracle` is that input (section 4.1) | cheap: a residual whose evaluator makes one query |
-| zero test, fixed-prefix round-by-round knowledge and ordinary knowledge | generalized: `zeroTest_rbrKnowledgeSoundness` and `zeroTest_knowledgeSoundness` (section 4.5) | cheap: `Choreo.rbrKnowledgeSoundness_of_rbrSoundness` and the #1766 bridge with a `Unit` decoder; the round-by-round statement becomes nodewise |
-| batching with a zero-evading generator over any seed type | generalized: `generatorBatch G`, with `powerBatch` as the instance (section 4.4) | cheap: `prob_zeroOn_generatorBatch_le_of_pointwise` and `prob_zeroOn_generatorBatch_le` already take `G` |
+| zero test, fixed-prefix round-by-round knowledge and ordinary knowledge with the named extractor `rbrExtractor.foldExtractor` (`Component/QuotientZeroTest.lean:164`, `:264`) | generalized: `zeroTest_rbrKnowledgeSoundness`, and `zeroTest_knowledgeSoundnessWith` for the named constant extractor `fun _ _ _ => OptionT.mk (pure (some ()))` (section 4.5) | cheap: `Choreo.rbrKnowledgeSoundness_of_rbrSoundness`, then the explicit-state #1766 bridge on `toKnowledgeStateFunction`; the round-by-round statement becomes nodewise, and both extractors return the only witness `()` |
+| batching with a zero-evading generator over any seed type with `[SampleableType S]` | generalized: `generatorBatch G`, with `powerBatch` as the instance, and the same single instance on `S` (section 4.4) | cheap: `prob_zeroOn_generatorBatch_le_of_pointwise` and `prob_zeroOn_generatorBatch_le` already take `G` and only `[SampleableType S]` |
 | batching on an arbitrary finite domain | generalized: `H` is any `Finset F` | cheap: no lemma uses the subgroup |
 | batching, fixed-prefix round-by-round knowledge | generalized: `generatorBatch_rbrKnowledgeSoundness` | cheap: the same `Unit` lemma |
-| batching exports the batch as a virtual output oracle, whose queries the verifier simulates by querying each input | **kept on the legacy component** | not cheap: the new batch keeps the input bundle and hands the next stage an evaluator, not an oracle. A virtual output oracle needs Choreo output bundles whose data the verifier simulates from input queries, with security statements about the simulated oracle. This record does not design that. |
+| batching exports the batch as a virtual output oracle, whose queries the verifier simulates by querying each input | **kept on the legacy component** for this stack | not needed by PLONK: the new batch keeps the input bundle and hands the next stage an evaluator, not an oracle. Choreo already supports the virtual oracle (`OracleMap`), and the follow-up below ports it |
 
 PR 6 therefore repoints `def:quotient_zero_test` and its theorem to the new zero test and keeps
 `def:generator_batch` and its theorem on `Component/GeneratorBatch.lean`. The legacy batch builds on
@@ -1229,8 +1296,36 @@ test (`ArkLibTest/ProofSystem/GeneratorBatch.lean:34–77`). Both component file
 The blueprint text of `def:generator_batch` describes the output relation as a vanishing claim of
 degree at most `d`, which the repointed zero test states too.
 
-**Follow-up.** A later PR adds a virtual output oracle to Choreo, ports the batch's output oracle
-onto it, repoints `def:generator_batch`, and deletes both component files and their tests.
+**What the legacy batch proves.** `Component/GeneratorBatch.lean` proves four things about the
+stage: query simulation of the batch oracle from the input oracles (`simulateQ_queryBatch`,
+`outputSimulation`, `:84–130`), a materialized verifier output (`output`, `:65`), perfect
+completeness (`oracleReduction_perfectCompleteness`, `:177`) and fixed-prefix knowledge
+(`oracleVerifier_rbrKnowledgeSoundnessWith`, `:204–245`). Its output relation is definitionally the
+quotient test's input relation (`relOut_eq_quotient_relIn`, `:60`). Exporting a materialized
+polynomial alone would lose the query law and this direct handoff.
+
+**Follow-up.** A later PR ports the legacy batch as a component on the new layer. It needs no new
+Choreo framework. `OracleMap` (`Relation/OracleBundle.lean:133–164`) pairs materialized output data
+with a query implementation and a pointwise law that equates the two. `finish` accepts such a map
+(`Choreo/Basic.lean:138–146`), and the public projection composes it with the route to the
+verifier's input and transcript oracles (`Choreo/Public.lean:338–358`). Batched FRI uses exactly
+this pattern: `combineWords` implements each query to the combined word as weighted queries to the
+input words, and `batchRound` exports it at the sampled seed
+(`Fri/Choreo/Batched/Protocol.lean:104–168`). FRI proves round-by-round soundness of that stage and
+composes it with the next verifier (`Fri/Choreo/Batched/Soundness.lean:153–161`, `:200–218`). The
+port follows that example:
+
+1. An `OracleMap` sends the input family to one bounded batch polynomial built with `batchLT`. It
+   widens the result into the legacy quotient input cutoff when the port keeps that interface.
+2. Its query implementation simulates each evaluation of the batch with one evaluation of each
+   input. `batchLT_toPoly` and `Polynomial.generatorBatch_eval`
+   (`Data/Polynomial/GeneratorBatch.lean:32`) prove the law.
+3. The port proves the stage's perfect completeness and nodewise knowledge, then composes the stage
+   with `zeroTest (Residual.ofOracle ...)`.
+4. When the blueprint switches `def:generator_batch` to the new stage, the PR replaces the legacy
+   composition and query tests and deletes both component files and their tests.
+
+PLONK itself keeps the evaluator path, which retains the input bundle.
 
 ## 11. Decisions
 
@@ -1280,10 +1375,11 @@ of decision 8, which awaits his confirmation. Decisions 9 to 12 follow from the 
    needs a subgroup. The name `SubgroupCheck` would then mislead. The record proposes
    `ArkLib/ProofSystem/VanishingCheck/` with namespace `VanishingCheck`: every block reduces or
    checks a claim that a polynomial vanishes on a finite domain. `ZeroCheck` is taken by Hachi's
-   multilinear zero check (`Commitments/Functional/Hachi/ZeroCheck/`). If the maintainer keeps
-   `SubgroupCheck`, only the folder and the namespace change. Lemmas over an arbitrary finite domain
-   stay in `Data/Polynomial/`, and the generic domain and accumulator operations move there
-   (section 10.3).
+   multilinear zero check (`Commitments/Functional/Hachi/ZeroCheck/`) and by Spartan's
+   (`ProofSystem/Spartan/ZeroCheck/`). The third review also recommends `VanishingCheck/`. If the
+   maintainer keeps `SubgroupCheck`, only the folder and the namespace change. Lemmas over an
+   arbitrary finite domain stay in `Data/Polynomial/`, and the generic domain and accumulator
+   operations move there (section 10.3).
 9. **One evaluator for the batch.** `plonkEval` makes five queries and the zero test one more
    (section 3.4). The generic batch accepts this evaluator with its correctness law.
 10. **The quotient has degree less than `3N − 3`** (section 7).
@@ -1306,7 +1402,8 @@ of decision 8, which awaits his confirmation. Decisions 9 to 12 follow from the 
 - **Domain size.** The paper assumes a positive number of gates. The port requires `2 ≤ N`
   (section 3.2).
 - **The verifier computes the fixed polynomials** (decision 2).
-- **The honest prover is totalized** (section 8.1) instead of aborting.
+- **The prover continues through zero denominators using totalized division** (section 8.1) instead
+  of aborting.
 
 ## 13. PR plan
 
@@ -1343,8 +1440,11 @@ PRs. PRs 2 and 3a do not depend on PR 0 and can start at once.
      Independent of PRs 0 to 2.
    - **3b. `feat(vanishing-check): residuals, generator batching and the zero test over finite
      domains`.** `ArkLib/ProofSystem/VanishingCheck/{Residual,GeneratorBatch,ZeroTest}.lean` with
-     the contracts of sections 4.1, 4.4 and 4.5, including the knowledge theorems, and
-     `GeneratorBatch.batchLT` with `batchLT_toPoly` in `Data/Polynomial/GeneratorBatch.lean`.
+     the contracts of sections 4.1, 4.4 and 4.5, including the knowledge theorems,
+     `zeroTestDecoder` and `zeroTest_knowledgeSoundnessWith`, and
+     `GeneratorBatch.batchLT` with `batchLT_toPoly` in `Data/Polynomial/GeneratorBatch.lean`. Adds
+     `extractAlong_toKnowledgeStateFunction` to
+     `Interactive/Security/RoundByRound/KnowledgeOfSoundness.lean`.
      Restates the interpolation lemmas as corollaries of PR 0 (section 10.3). Tests under
      `ArkLibTest/ProofSystem/VanishingCheck/` run the zero test on a `finiteDomain` of arbitrary
      points and on `rootsOfUnityDomain`, and the batch with a generator that is not a power
@@ -1369,6 +1469,7 @@ PRs. PRs 2 and 3a do not depend on PR 0 and can start at once.
    circuits`.** `Plonk/Choreo/Security.lean` and `Plonk/Choreo/Circuit.lean`. Theorems:
    `copyFingerprint_completeOutside`, `plonk_completeness`, `plonk_knowledgeSoundnessWith`,
    `plonk_knowledgeSoundness`, `oracleVerifier_plonkCircuit`, `plonk_completeness_circuit`,
+   `exists_wireRelation_iff`, `plonk_circuit_rbrSoundness`, `plonk_circuit_soundness`,
    `plonk_circuit_extractAlong`, `plonk_circuit_rbrKnowledgeSoundness`,
    `plonk_circuit_knowledgeSoundnessWith`, `plonk_circuit_knowledgeSoundness`, with the
    definitions `plonkExtractor`, `plonkDecoder`, `plonkOutputRelation`, `circuitRelation`,
@@ -1409,7 +1510,7 @@ PRs. PRs 2 and 3a do not depend on PR 0 and can start at once.
    - **Blueprint, components.** In `blueprint/src/proof_systems/simple_protocols.tex`, repoints
      `def:quotient_zero_test` (lines 207–227) and its theorem to `VanishingCheck.zeroTest`,
      `Residual.ofOracle`, `FiniteDomainQuotient.Domain`, `zeroTest_perfectlyComplete`,
-     `zeroTest_rbrKnowledgeSoundness` and `zeroTest_knowledgeSoundness`, and states the
+     `zeroTest_rbrKnowledgeSoundness` and `zeroTest_knowledgeSoundnessWith`, and states the
      round-by-round claim as nodewise. `def:generator_batch` and its theorem (lines 233–253) stay.
      The `SendSingleWitness` and `SendWitness` entries (lines 43–119) cite the generic
      `Component/SendWitness.lean`, which stays.
