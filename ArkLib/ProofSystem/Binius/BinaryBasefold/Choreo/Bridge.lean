@@ -78,11 +78,10 @@ section 7.3. Each one has the new definition on the left and the legacy form on 
   `ℓ = 7`, `R = 1` and `L = GF(2⁸)`. This file does not cover the endpoint. It remains an open
   obligation: either generalize `sDomain` and the legacy results to `ℓ + R ≤ d`, or prove the
   needed results on `domainPoint` directly.
-* **The logical query check.** The legacy `LogicalCheckSingleRepetition` lives in a module that
-  imports the legacy specification, which this file may not import.
-  `all_queryChecks_iff_iteratedFold` states the checks through the legacy `iteratedFold`, the
-  form that `LogicalCheckSingleRepetition` unfolds to, and leaves the last step to the module
-  that hosts the logical check.
+* **The logical query check.** The agreement with the legacy `LogicalCheckSingleRepetition`, and
+  the bound on one query repetition that follows from it, are in
+  `ArkLib.ProofSystem.Binius.BinaryBasefold.Choreo.BridgeQuery`. That module imports the legacy
+  query-phase soundness, which this file does not need.
 
 ## References
 
