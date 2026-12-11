@@ -38,14 +38,16 @@ Each script below is written in the `protocol` notation and checked in up to thr
    or the witness, and reused names of oracles and of the witness. They also include a query answer
    or a run result after the last move in the `witness` clause, and malformed scripts. The name
    checks also apply to scripts that a macro writes.
-10. Types on the `oracles` and `witness` clauses of `input` and `run` lines. A script with types
-    is the script without them, by `rfl`. Without a type for the whole script, the types let Lean
+10. Types on the `oracles` and `witness` clauses of `input` and `run` lines. In the tested cases a
+    script with types equals the script without them by `rfl`. Without a type for the whole script,
+    the types let Lean
     elaborate a prover expression that reads an input oracle, and a query after a `run` line whose
     script is polymorphic in its bundle. The same scripts without them fail. A type can change
     how Lean resolves a name below it, and the script then differs from the one without the type.
-    A type that does not match is a type error. The name checks reject a type that mentions a
-    name of its own line or a name from before a `run` line, and a typed name that reuses another
-    name.
+    A type that does not match is a type error. The name checks reject a type that mentions the
+    oracle or witness name of its own line, or an oracle or witness name from before a `run` line,
+    and a typed name that reuses another name. The statement pattern of the line is in scope in
+    its types.
 -/
 
 open Interactive Interactive.Choreo Interaction OracleComp
@@ -889,7 +891,7 @@ example : OracleScript ℕ natSlot.bundle ℕ natSlot.bundle OracleProtocol.done
     input x, oracles f, witness w : ℕ
     output x, oracles f
 
--- A type cannot mention a name that its own line binds.
+-- A type cannot mention the oracle or witness name that its own line binds.
 /--
 error: `f` is the name that this line gives the oracles. A type in the line cannot mention it,
 because Lean elaborates the types before the line binds its oracles and its witness.
