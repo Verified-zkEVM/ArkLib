@@ -8,8 +8,8 @@ and which linear identity the verifier checks on it (the *rule*). One soundness 
 every codec, and every rule whose nodes are points of `R`. A rule with a node at `∞` also needs
 `R` to be a commutative ring without zero divisors (section 5.1). The other variations of
 production sum-checks become summand constructions with language theorems, or `protocol` blocks
-that compose existing scripts. The record ends with a plan of ten numbered PRs, plus PR 1b if the
-maintainer chooses to split PR 1 and PR 3b for Spartan's move to the Gruen form, each with the
+that compose existing scripts. The record ends with a plan of ten numbered PRs, plus PR 3b for
+Spartan's move to the Gruen form and PR 1b if the maintainer chooses to split PR 1, each with the
 consumer it unblocks.
 
 Every Lean block in this record is intended, not existing, unless it is marked as a quotation.
@@ -192,7 +192,8 @@ both computable:
 
 `Rule.apply` is linear in the underlying polynomial: it is additive and commutes with scalar
 multiplication (`Rule.apply_add`, `Rule.apply_smul`, stated on `g.val`). Each round identity of
-the survey is a rule.
+the survey that checks one weighted sum is a rule. The zero form of univariate skip checks
+several identities at once and is not one (section 6.5).
 
 | Identity | Nodes | Weights | Weight on `cⱼ` (`coeffWeight`) |
 |---|---|---|---|
@@ -231,18 +232,19 @@ def Codec.Determines (C : Codec R deg) (ρ : Rule R m) : Prop :=
   ∀ t msg, ρ.apply (C.decode ρ t msg) = t
 ```
 
-`Lawful` is a sufficient condition for perfect completeness (section 5), and the proof uses it
-only at honest messages. It is not necessary: over `𝔽₂` with `deg = 2`, a decoder that adds
-`X ^ 2 + X` to every message keeps every value on `𝔽₂`, and the grid round stays complete.
-Soundness needs no law at all. `Determines ρ` states that the check against `ρ` never fails.
-It holds for `omitCoeff j` exactly when `ρ.coeffWeight j = 1`, and for `evalsOmit ν j` when the
-weight of the omitted node is not zero. A production verifier with a compressed codec makes no
-check, and `Determines` for the rule in use connects it to the round, which checks. Where
+`Lawful` is a sufficient condition for perfect completeness (section 5), and the proof uses it only
+at honest messages. It is not necessary: over `𝔽₂` with `deg = 2`, a decoder that adds `X ^ 2 + X`
+to every message keeps every value on `𝔽₂`, and the grid round stays complete. Soundness needs no
+law at all. `Determines ρ` states that the check against `ρ` never fails. It holds for `omitCoeff j`
+exactly when `ρ.coeffWeight j = 1`, and for `evalsOmit ν j` when `ρ.apply Lⱼ`, the rule applied to
+the basis polynomial of the omitted node (section 4.4), is not zero. The rule's nodes need not be
+the codec's nodes. A production verifier with a compressed codec makes no check. `Determines` for
+the rule in use permits this and connects that verifier to the round, which checks. Where
 `Determines` fails, the check stays. For example, take `evalsOmit` at the nodes `(0, 1, ∞)` over
-`𝔽₅` with `deg = 2` and Gruen's rule at `α = 1`, so that the omitted value at `0` has weight
-`0`. With target `1` and both sent values zero, the decoder returns `0` and the check `g(1) = 1`
-fails. For a zero honest summand, a verifier without the check would accept this false claim and
-pass on a true one at every challenge.
+`𝔽₅` with `deg = 2` and Gruen's rule at `α = 1`, so that the omitted value at `0` has weight `0`.
+With target `1` and both sent values zero, the decoder returns `0` and the check `g(1) = 1` fails.
+For a zero honest summand, a verifier without the check would accept this false claim and pass on a
+true one at every challenge.
 
 **Codecs in PR 1.** Both are computable.
 
@@ -508,9 +510,12 @@ theorem, PR 6 defines the round over a *view*: the input and output statement an
 honest message, the rule, `fixStmt`, `fixOracle`, and the two language laws of section 5.1.
 `Summand.round` becomes the view of a summand at level `k`. The skip regrouping `Summand.skip κ D φ`
 has a language theorem, and the skip view has degree `d (|D| − 1)` on the grid `D`. The zero form
-checks that the round polynomial vanishes on `D`, which no scalar identity `ρ.apply g = t`
-expresses: over a field of odd characteristic, `g = 2X − 1` has Boolean sum `0` and does not vanish
-at `0` or `1`. The view therefore supplies its checked predicate, or a rule typed by its claim
+checks that the round polynomial vanishes on `D`. Over a field, when `D` has two distinct points and
+the messages include the linear polynomials, no scalar identity `ρ.apply g = t` expresses this:
+evaluation at two distinct points has rank two on that space, and a scalar linear map has rank at
+most one. For the Boolean sum, for example, `g = 2X − 1` over a field of odd characteristic sums to
+`0` and does not vanish at `0` or `1`. A singleton `D` needs only one evaluation, which a scalar
+rule expresses. The view therefore supplies its checked predicate, or a rule typed by its claim
 space, together with the separation step of section 5.1: a false input and a passed check give a
 point of `D` where `g` and `h` differ. Soundness must not rest on the codec `vanishOn D`. The final
 evaluation off the grid must use the same regrouped polynomial as the rounds: interpolating the
@@ -570,7 +575,9 @@ layers form a `repeat` over the layer index. A layer of radix `2^s` sends the `2
 of a subcube, and the next claim is their multilinear interpolation at a point `μ ∈ R^s` with
 independent uniform coordinates. If a sent value differs from the honest one, the difference of
 the two interpolations is a nonzero multilinear polynomial in `s` variables, of total degree at
-most `s`, and the handoff fails with probability at most `s / |R|`. This term covers the handoff
+most `s`. The bad event is that, after the prover fixes the child values, a false input with a
+passing gate check and a wrong corner still yields an interpolated claim equal to the true
+next-layer value at `μ`. It has probability at most `s / |R|`. This term covers the handoff
 only. The Gruen loop of the layer keeps its own error.
 
 ### 6.9 Code-presented summands (PR 10)
@@ -646,8 +653,8 @@ Ring switching then moves to the interaction layer.
 
 ## 9. Plan
 
-The plan has ten numbered steps, plus PR 1b if the maintainer chooses to split PR 1 and PR 3b
-for Spartan's move to the Gruen form. Each step is one PR. Each keeps the existing theorems with
+The plan has ten numbered steps, plus PR 3b for Spartan's move to the Gruen form and PR 1b if
+the maintainer chooses to split PR 1. Each step is one PR. Each keeps the existing theorems with
 unchanged statements, unless it says otherwise. The consumer is the development each PR unblocks,
 inside ArkLib or outside it.
 
