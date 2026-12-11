@@ -33,7 +33,7 @@ treat step 1 apart (`Spartan.Choreo.Security`): it is the only stage that needs 
 ## Main definitions
 
 * `Spartan.spartanAfterWitnessProtocol`, `Spartan.spartanProtocol`: the shapes of the block after
-  step 1 and of the whole block.
+  step 1 and of the whole block, with the instances that make their challenges uniform.
 * `Spartan.spartanAfterWitness`: steps 2 to 7, from the claim that the residual vanishes on the
   row cube.
 * `Spartan.spartan`: the whole block, from the R1CS statement, the index oracle and the witness.
@@ -95,6 +95,19 @@ abbrev spartanProtocol : OracleProtocol :=
     (OracleProtocol.oracle (R1CS.Witness R pp.toSizeR1CS) (witnessInterface R pp)
       OracleProtocol.done)
     fun _ => spartanAfterWitnessProtocol R pp
+
+/-- **Every challenge of Spartan after step 1 is uniform**, which defines
+`Choreo.uniformDraw (spartanAfterWitnessProtocol R pp)`. The instance search for the whole shape
+exceeds the default size bound `synthInstance.maxSize`, and this instance splits it at the first
+two appends. -/
+instance [SampleableType R] : Choreo.HasUniformChallenges (spartanAfterWitnessProtocol R pp) :=
+  @Choreo.HasUniformChallenges.append _ _ inferInstance fun _ =>
+    @Choreo.HasUniformChallenges.append _ _ inferInstance fun _ => inferInstance
+
+/-- **Every challenge of Spartan is uniform**, which defines
+`Choreo.uniformDraw (spartanProtocol R pp)`. -/
+instance [SampleableType R] : Choreo.HasUniformChallenges (spartanProtocol R pp) :=
+  inferInstance
 
 /-! ### The blocks -/
 

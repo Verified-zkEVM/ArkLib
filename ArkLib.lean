@@ -1267,6 +1267,7 @@ public import ArkLib.ProofSystem.Spartan.Choreo.FirstSumcheck
 public import ArkLib.ProofSystem.Spartan.Choreo.Protocol
 public import ArkLib.ProofSystem.Spartan.Choreo.RowValues
 public import ArkLib.ProofSystem.Spartan.Choreo.SecondSumcheck
+public import ArkLib.ProofSystem.Spartan.Choreo.Security
 public import ArkLib.ProofSystem.Spartan.Context
 public import ArkLib.ProofSystem.Spartan.Error
 public import ArkLib.ProofSystem.Spartan.Evaluation.Reduction
