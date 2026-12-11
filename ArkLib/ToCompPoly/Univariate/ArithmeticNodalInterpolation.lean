@@ -25,7 +25,14 @@ number of nodes, against the cubic count of the Lagrange-basis `interpolate`.
 Below four nodes the nodal method costs more than `interpolate` in some coordinate, so
 `interpolateNodal` calls `interpolate` there. Its budget `nodalInterpolationProfileBound` has the
 same case split, and `nodalInterpolationProfileBound_le` shows that it is at most
-`interpolationProfileBound` in every coordinate at every size.
+`interpolationProfileBound` in every coordinate at every size. Because of the case split it is
+not monotone in the number of nodes. `nodalInterpolationProfileBoundUpTo m` is the largest budget
+on at most `m` nodes, and `nodalInterpolationProfileBoundUpTo_le_eight_mul_sq` bounds each of its
+field-operation coordinates by `8 * m ^ 2`.
+
+`evalRawHorner` evaluates a coefficient array by Horner's method. On `n` coefficients it makes `n`
+coefficient reads, multiplications and additions and `n + 1` metadata ticks
+(`profileArithmetic_evalRawHorner`, `linearPassProfile`).
 -/
 
 @[expose] public section
@@ -55,8 +62,9 @@ private theorem coeffList_eq (p : Raw F) :
   · intro j hj hj'
     simp [List.getElem_finRange]
 
-/-- Evaluate a raw coefficient array by Horner's method with explicit reads and field operations. -/
-private def evalRawHorner (p : Raw F) (x : F) :
+/-- **Horner evaluation** of a raw coefficient array at `x`. Its profile is
+`linearPassProfile` of the number of coefficients (`profileArithmetic_evalRawHorner`). -/
+@[no_expose] def evalRawHorner (p : Raw F) (x : F) :
     OracleComp (ArithmeticSpec F) {r : F // r = Raw.eval x p} := do
   let r ← certifiedFoldr (hornerStep p x) (hornerCell p x) (List.finRange p.size) 0
   pure ⟨r.val, by
@@ -232,13 +240,19 @@ private def interpolateNodalCore (nodes values : Array F) (m : ℕ) :
     rw [p.property, CPolynomial.ofArray_toPoly, nodal.property]
     exact nodalRaw_finRange_toPoly nodes m⟩
 
-private def linearPassProfile (n : ℕ) : ArithmeticCostKind → ℕ
+/-- **The profile of one pass over `n` coefficients**: `n` additions, multiplications and
+coefficient reads, and `n + 1` metadata ticks. -/
+def linearPassProfile (n : ℕ) : ArithmeticCostKind → ℕ
   | .add | .mul | .coefficientRead => n
   | .metadata => n + 1
   | _ => 0
 
+/-- `linearPassProfile` is monotone in the number of coefficients. -/
+theorem linearPassProfile_mono {m n : ℕ} (h : m ≤ n) : linearPassProfile m ≤ linearPassProfile n :=
+  fun kind => by cases kind <;> simp [linearPassProfile, h]
+
 /-- Horner evaluation charges one coefficient read, multiplication, and addition per slot. -/
-private theorem profileArithmetic_evalRawHorner (p : Raw F) (x : F) (kind : ArithmeticCostKind) :
+theorem profileArithmetic_evalRawHorner (p : Raw F) (x : F) (kind : ArithmeticCostKind) :
     (profileArithmetic (evalRawHorner p x)).2 kind = linearPassProfile p.size kind := by
   have h (i : Fin p.size) (a : F) : (profileArithmetic (hornerCell p x i a)).2 kind =
       (if kind = .add ∨ kind = .mul ∨ kind = .coefficientRead then 1 else 0) := by
@@ -425,5 +439,41 @@ theorem profileArithmetic_interpolateNodal_le (nodes values : Array F) (m : ℕ)
       using profileArithmetic_interpolate_le nodes values m kind
   · simpa only [interpolateNodal, ite_eq_right hm]
       using profileArithmetic_interpolateNodalCore_le nodes values m hm kind
+
+/-- **Per-kind budget of `interpolateNodal` on at most `m` nodes**: the largest
+`nodalInterpolationProfileBound j` over `j ≤ m`. The budget `nodalInterpolationProfileBound` is
+not monotone in the number of nodes: its value on three nodes, the budget of the Lagrange-basis
+fallback, has more subtractions, inversions and equality tests than its value on four nodes. -/
+def nodalInterpolationProfileBoundUpTo (m : ℕ) (kind : ArithmeticCostKind) : ℕ :=
+  (Finset.range (m + 1)).sup fun j ↦ nodalInterpolationProfileBound j kind
+
+/-- On `j ≤ m` nodes, `nodalInterpolationProfileBound j` is at most
+`nodalInterpolationProfileBoundUpTo m`. -/
+theorem nodalInterpolationProfileBound_le_upTo {j m : ℕ} (h : j ≤ m) :
+    nodalInterpolationProfileBound j ≤ nodalInterpolationProfileBoundUpTo m :=
+  fun kind ↦ Finset.le_sup (f := fun j ↦ nodalInterpolationProfileBound j kind)
+    (Finset.mem_range.2 (Nat.lt_succ_of_le h))
+
+/-- **A uniform field-operation budget for nodal interpolation.** On `m` nodes, `interpolateNodal`
+makes at most `8 * m ^ 2` additions, subtractions, multiplications, inversions and equality tests
+each. The factor `8` covers the `5 * m ^ 2 + m` additions that the budget allows the nodal method
+and the budget of the Lagrange-basis fallback below four nodes, `66` additions on three nodes. -/
+theorem nodalInterpolationProfileBound_le_eight_mul_sq (m : ℕ) {kind : ArithmeticCostKind}
+    (hkind : kind ∈ [.add, .sub, .mul, .inv, .eq]) :
+    nodalInterpolationProfileBound m kind ≤ 8 * m ^ 2 := by
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at hkind
+  unfold nodalInterpolationProfileBound
+  split
+  · interval_cases m <;>
+      rcases hkind with rfl | rfl | rfl | rfl | rfl <;> simp [interpolationProfileBound]
+  · rcases hkind with rfl | rfl | rfl | rfl | rfl <;> simp only <;> nlinarith
+
+/-- The uniform field-operation budget `8 * m ^ 2` also bounds
+`nodalInterpolationProfileBoundUpTo m`. -/
+theorem nodalInterpolationProfileBoundUpTo_le_eight_mul_sq (m : ℕ) {kind : ArithmeticCostKind}
+    (hkind : kind ∈ [.add, .sub, .mul, .inv, .eq]) :
+    nodalInterpolationProfileBoundUpTo m kind ≤ 8 * m ^ 2 :=
+  Finset.sup_le fun j hj ↦ (nodalInterpolationProfileBound_le_eight_mul_sq j hkind).trans
+    (Nat.mul_le_mul_left 8 (Nat.pow_le_pow_left (Nat.lt_succ_iff.1 (Finset.mem_range.1 hj)) 2))
 
 end CompPoly.Arithmetic
