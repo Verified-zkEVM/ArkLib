@@ -3,7 +3,8 @@
 **Status:** Proposed: awaiting maintainer approval.
 **Implemented by:** #1731 (`Sumcheck.Relative.Summand`, the round and the
 chain over a summand, and their security theorems). A later branch replaced the stage chain by the
-Choreo loop `Summand.sumcheck` and added `checkedSumcheck` and `zeroCheck`.
+Choreo loop `Summand.sumcheck` and added `checkedSumcheck`, `zeroCheckReduction` and
+`zeroCheck`.
 **Scope:** Replaces `ArkLib/ProofSystem/Sumcheck/Relative.lean` (#1719, [D13](D13-choreo.md)
 section 6) with the folder `ArkLib/ProofSystem/Sumcheck/Relative/`:
 
@@ -16,10 +17,11 @@ section 6) with the folder `ArkLib/ProofSystem/Sumcheck/Relative/`:
   over the round, its output claim, and its completeness, round-by-round soundness, soundness and
   round-by-round knowledge soundness;
 - `Checked.lean`: `Summand.checkedSumcheck` (the loop, then the final check) and
-  `Summand.zeroCheck` (the zero-check round, the loop over `eqWeighted`, then the final check),
-  with the same four security theorems;
-- `ZeroCheck.lean`: the zero-check round `Summand.zeroCheckRound` and its completeness and
-  round-by-round soundness (section 6, item 1);
+  `Summand.zeroCheck` (the zero-check reduction, then the final check), with the same four
+  security theorems;
+- `ZeroCheck.lean`: `Summand.drawEqPoint`, the verifier move that draws the point `τ` of the `eq`
+  weight, and `Summand.zeroCheckReduction` (`drawEqPoint`, then the loop over `eqWeighted`), with
+  their completeness and round-by-round soundness (section 6, item 1);
 - `FinalEval.lean`: the program `Summand.FinalEval` and the final check `FinalEval.finalCheck`
   (section 6, item 3).
 
@@ -49,9 +51,9 @@ witness-mode Sum-check (`ArkLib/ProofSystem/Sumcheck/Structured.lean`) for the f
 variant has its own definitions and proofs. This record gives Sum-check one presentation of the
 summand, which covers the first three rows with one round, one loop and one set of security
 theorems. The code instantiates the first row. It also has the `eq`-weighted and product
-summands of section 6 and the zero-check round that draws `τ` before Sum-check starts.
-`Summand.zeroCheck` (`Checked.lean`) composes that round with the Sum-check loop and the final
-check. The record also names the extension that the fourth row needs (section 4).
+summands of section 6 and the step `drawEqPoint` that draws `τ` before Sum-check starts.
+`Summand.zeroCheckReduction` (`ZeroCheck.lean`) composes that step with the Sum-check loop, and
+`Summand.zeroCheck` (`Checked.lean`) runs the final check after the reduction. The record also names the extension that the fourth row needs (section 4).
 
 ## Decision
 
@@ -425,16 +427,18 @@ Items 1, 3 and 5 describe existing code where they name declarations in
    `CPoly.CMvPolynomial.eqPolynomial τ` (`ArkLib/ToCompPoly/Multivariate/Eq.lean`). Its
    `poly_fix` uses CompPoly's `CMvPolynomial.partialEvalFirst_mul`, and its degree bound uses
    `CPoly.degreeOf_mul_le`.
-   The random choice of `τ` stays in the preceding zero-check round, `Summand.zeroCheckRound`
-   (`ZeroCheck.lean`). That round needs the Boolean domain `D = ![0, 1]`: it turns the claim that
-   `G` vanishes on `{0, 1}^k` (`zeroCheckLanguage`) into the Sum-check claim
-   `∑_{y} eq(τ, y) · G(y) = 0` with `c = 1` (`zeroCheckRound_completeness`). The sum is the
-   multilinear extension of `G` on the cube, evaluated at `τ`. If `G` is nonzero somewhere on the
-   cube, a uniform `τ` makes the sum zero with probability at most `k / |R|`, for a finite integral
-   domain `R` (`prob_mem_eqWeighted_language_le`, `zeroCheckRound_rbrSoundness`). Composing the
-   round with the loop `G.eqWeighted.sumcheck ![0, 1] k` and the final check is `Summand.zeroCheck`
-   (`Checked.lean`), with soundness error `k / |R| + k * (deg + 1) / |R|`
-   (`zeroCheck_soundness`). The rest of this item is intended, not existing. On
+   The random choice of `τ` stays in the step before Sum-check, `Summand.drawEqPoint`
+   (`ZeroCheck.lean`). It is one verifier move with a single challenge, a point `τ` of `R^k`. That
+   step needs the Boolean domain `D = ![0, 1]`: it turns the claim that `G` vanishes on
+   `{0, 1}^k` (`zeroCheckLanguage`) into the Sum-check claim `∑_{y} eq(τ, y) · G(y) = 0` with
+   `c = 1` (`drawEqPoint_completeness`). The sum is the multilinear extension of `G` on the cube,
+   evaluated at `τ`. If `G` is nonzero somewhere on the cube, a uniform `τ` makes the sum zero
+   with probability at most `k / |R|`, for a finite integral domain `R`
+   (`prob_mem_eqWeighted_language_le`, `drawEqPoint_rbrSoundness`). Composing the step with the
+   loop `G.eqWeighted.sumcheck ![0, 1] k` is `Summand.zeroCheckReduction` (`ZeroCheck.lean`),
+   which outputs the final claim about `G.eqWeighted`. Running the final check after it is
+   `G.zeroCheck E k` (`Checked.lean`), with soundness error `k / |R| + k * (deg + 1) / |R|`
+   (`zeroCheckReduction_soundness`, `zeroCheck_soundness`). The rest of this item is intended, not existing. On
    another domain the Boolean weight fails: with one variable, `R = 𝔽₃` and `D = [0, 1, 2]`, the
    sum of `τ y + (1 − τ)(1 − y)` over `D` is `0` for every `τ`. There the weight is a product of
    the Lagrange basis polynomials of `D`, with degree `d − 1` in each variable. This construction
