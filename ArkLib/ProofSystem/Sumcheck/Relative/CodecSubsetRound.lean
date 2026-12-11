@@ -20,22 +20,23 @@ msg` from the message `msg`, draws `c : Ch`, accepts when `∑ i, g(D i) = t`, a
 `ι = Function.Embedding.refl R` this is `S.roundWith D C k W`, by definition
 (`roundWithSubset_refl`).
 
-Montgomery-subset challenges (ePrint 2026/762 §5) are of this form: the verifier draws a short
-challenge and the protocol uses its image in the field.
-
 The subset changes only the challenge. On the transcript `⟨msg, c, ⟨⟩⟩` the round checks and
 outputs what `S.roundWith D C k W` does on `⟨msg, ι c, ⟨⟩⟩` (`eval_roundWithSubset`). The security
 theorems follow the proofs for `roundWith`.
 
 * **Completeness** holds when the codec is lawful for the grid rule
-  (`roundWithSubset_perfectlyComplete`), for every challenge type.
+  (`roundWithSubset_perfectlyComplete`), for every challenge type. The prover state may carry an
+  invariant that fixing a variable keeps at the points of the image of `ι`
+  (`IsFixInvariantOn`). Such an invariant need not be kept at the other points of `R`, for example
+  the invariant that every recorded challenge lies in the image.
 * **Soundness** needs nothing of the codec, and its error is `deg / |Ch|`
   (`roundWithSubset_rbrSoundness`). On a false claim that passes the check, `g` and the honest
   round polynomial differ at a point of `D`, and they agree at `ι c` for a uniform `c : Ch` with
   probability at most `deg / |Ch|` (`Probability.prob_agreement_embedding_of_sum_ne`). The theorem
   has the hypotheses of `roundWith_rbrSoundness` on `R`, and it needs no sampler on `R`.
 
-The design is in `docs/design/interaction-rebuild/D21-sumcheck-codecs.md`, section 6.1.
+The design is in `docs/design/interaction-rebuild/D21-sumcheck-codecs.md`, section 6.1, which
+also names the protocols that draw challenges from a subset.
 
 ## Main definitions
 
@@ -43,6 +44,8 @@ The design is in `docs/design/interaction-rebuild/D21-sumcheck-codecs.md`, secti
   challenges in `Ch`, one message in `C.Msg` and then one challenge in `Ch`.
 * `Sumcheck.Relative.Summand.roundWithSubset`: the round with the codec `C` and challenges
   `ι c` for `c : Ch`, as a `Choreo` script.
+* `Sumcheck.Relative.Summand.IsFixInvariantOn`: fixing a variable at a point of the image of `ι`
+  keeps an invariant of the prover state.
 
 ## Main results
 
@@ -57,10 +60,8 @@ The design is in `docs/design/interaction-rebuild/D21-sumcheck-codecs.md`, secti
   the codec is lawful for the grid rule.
 * `Sumcheck.Relative.Summand.roundWithSubset_rbrSoundness`: the round is round-by-round sound
   with error `deg / |Ch|` for every codec.
-
-## References
-
-* ePrint 2026/762, §5, for challenges from a subset of the field.
+* `Sumcheck.Relative.Summand.IsFixInvariant.isFixInvariantOn`: an invariant that fixing a variable
+  keeps at every point is kept at the points of the image of `ι`.
 -/
 
 @[expose] public section
@@ -88,6 +89,23 @@ namespace Summand
 
 variable [DecidableEq R] (S : Summand R deg) {d : ℕ} (D : Fin d → R) (C : Codec R deg)
   {Ch : Type} (ι : Ch ↪ R)
+
+/-- **Fixing a variable at a point of the image of `ι` keeps the invariant `inv`.** For every
+`c : Ch`, if a statement `x`, oracle data `o` and prover state `w` with `k + 1` variables left
+satisfy `inv`, then so do `S.fixStmt (ι c) x`, `(S.fixOracle (ι c)).f o` and the same `w` with `k`
+variables left. It is `IsFixInvariant` with the challenges restricted to the image of `ι`, and the
+completeness of the rounds with challenges from that image needs exactly this. -/
+def IsFixInvariantOn {W : Type} (inv : (k : ℕ) → S.Stmt k → (S.Oracle k).Data → W → Prop) :
+    Prop :=
+  ∀ {k : ℕ} (c : Ch) (x : S.Stmt (k + 1)) (o : (S.Oracle (k + 1)).Data) (w : W),
+    inv (k + 1) x o w → inv k (S.fixStmt (ι c) x) ((S.fixOracle (ι c)).f o) w
+
+/-- **An invariant kept at every point is kept on the image of `ι`.** If fixing a variable at
+every point of `R` keeps `inv`, then so does fixing it at the points `ι c`. -/
+theorem IsFixInvariant.isFixInvariantOn {S : Summand R deg} {W : Type}
+    {inv : (k : ℕ) → S.Stmt k → (S.Oracle k).Data → W → Prop} (h : S.IsFixInvariant inv) :
+    S.IsFixInvariantOn ι inv :=
+  fun c => h (ι c)
 
 section Nontrivial
 
@@ -123,8 +141,8 @@ theorem roundWithSubset_refl (k : ℕ) (W : Type) :
 challenges from the image of `ι` makes the check and outputs the claim and oracle data that
 `S.roundWith D C k W` makes on `⟨msg, ι c, ⟨⟩⟩`. With `eval_roundWith`, this is the plain round
 on `⟨C.decode (Rule.grid D) t msg, ι c, ⟨⟩⟩`. This holds also on transcripts where the check
-fails. -/
-@[simp]
+fails. Rewrite with it by `rw`: as with `eval_roundWith`, `simp` does not match its left side on
+a generic transcript. -/
 theorem eval_roundWithSubset (k : ℕ) (W : Type) (t : R) (x : S.Stmt (k + 1))
     (o : (S.Oracle (k + 1)).Data) (msg : C.Msg) (c : Ch) :
     (S.roundWithSubset D C ι k W (t, x)).eval o ⟨msg, c, ⟨⟩⟩ =
@@ -150,11 +168,12 @@ theorem oracleVerifier_roundWithSubset (k : ℕ) (W : Type) :
 
 /-- **Perfect completeness of one round with challenges from a subset**, when the codec is lawful
 for the grid rule, for every challenge type, every type `W` of prover state and every invariant
-`inv` that fixing a variable keeps. The law decodes the honest message to the honest round
-polynomial `h`, the check passes, and the output claim `(h(ι c), S.fixStmt (ι c) x)` is true at
-every challenge, as in `roundWith_perfectlyComplete`. -/
+`inv` that fixing a variable at the points of the image of `ι` keeps (`IsFixInvariantOn`). The
+law decodes the honest message to the honest round polynomial `h`, the check passes, and the output
+claim `(h(ι c), S.fixStmt (ι c) x)` is true at every challenge, as in
+`roundWith_perfectlyComplete`. -/
 theorem roundWithSubset_perfectlyComplete (hC : C.Lawful (Rule.grid D)) (k : ℕ) {W : Type}
-    (inv : (k : ℕ) → S.Stmt k → (S.Oracle k).Data → W → Prop) (hinv : S.IsFixInvariant inv) :
+    (inv : (k : ℕ) → S.Stmt k → (S.Oracle k).Data → W → Prop) (hinv : S.IsFixInvariantOn ι inv) :
     Choreo.PerfectlyComplete (S.roundWithSubset D C ι k W) (S.relation D inv (k + 1))
       (S.relation D inv k) := by
   rintro ⟨⟨t, x⟩, o⟩ w ⟨hrel, hw⟩ obs hobs
@@ -175,14 +194,14 @@ theorem roundWithSubset_perfectlyComplete (hC : C.Lawful (Rule.grid D)) (k : ℕ
   dsimp only [OracleMap.weaken, Choreo.PrefixOf.map, OracleMap.comp, OracleMap.id,
     Function.comp_apply]
   simp only [hdec, hsum, decide_true, List.all_nil, Bool.and_true, ite_true]
-  refine ⟨trivial, ?_, hinv (ι c) x o w hw⟩
+  refine ⟨trivial, ?_, hinv c x o w hw⟩
   simp [language, sumcheckLang, S.poly_fixStmt_fixOracle, evaluate_roundMessage_eq_sum_fixFirstVar]
 
 /-- **Perfect completeness of one round with challenges from a subset as an oracle reduction**,
 when the codec is lawful for the grid rule, for every challenge oracle `oracle`, stateful or
 stateless: the reduction is complete with error `0` (`roundWithSubset_perfectlyComplete`). -/
 theorem roundWithSubset_completeness (hC : C.Lawful (Rule.grid D)) (k : ℕ) {W : Type}
-    (inv : (k : ℕ) → S.Stmt k → (S.Oracle k).Data → W → Prop) (hinv : S.IsFixInvariant inv)
+    (inv : (k : ℕ) → S.Stmt k → (S.Oracle k).Data → W → Prop) (hinv : S.IsFixInvariantOn ι inv)
     (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles (C.subsetRoundProtocol Ch))) :
     (Choreo.oracleReduction (S.roundWithSubset D C ι k W)).completeness oracle
       (S.relation D inv (k + 1)) (S.relation D inv k) 0 :=

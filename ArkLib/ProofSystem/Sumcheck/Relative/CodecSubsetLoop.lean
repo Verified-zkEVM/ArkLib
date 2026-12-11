@@ -285,11 +285,11 @@ theorem sumcheckWithSubset_zero_perfectlyComplete {W : Type}
 
 /-- **Perfect completeness of the loop with challenges from a subset**, when the codec is lawful
 for the grid rule, for every challenge type, every type `W` of prover state and every invariant
-`inv` that fixing a variable keeps. Each round is perfectly complete
-(`roundWithSubset_perfectlyComplete`), and `Choreo.PerfectlyComplete.repeatDown` composes the
-rounds. -/
+`inv` that fixing a variable at the points of the image of `ι` keeps (`IsFixInvariantOn`). Each
+round is perfectly complete (`roundWithSubset_perfectlyComplete`), and
+`Choreo.PerfectlyComplete.repeatDown` composes the rounds. -/
 theorem sumcheckWithSubset_perfectlyComplete (hC : C.Lawful (Rule.grid D)) (n : ℕ) {W : Type}
-    (inv : (k : ℕ) → S.Stmt k → (S.Oracle k).Data → W → Prop) (hinv : S.IsFixInvariant inv) :
+    (inv : (k : ℕ) → S.Stmt k → (S.Oracle k).Data → W → Prop) (hinv : S.IsFixInvariantOn ι inv) :
     Choreo.PerfectlyComplete (S.sumcheckWithSubset D C ι n W) (S.relation D inv n)
       (S.relation D inv 0) :=
   Choreo.PerfectlyComplete.repeatDown (T := fun k => R × S.Stmt k) (B := S.Oracle)
@@ -301,7 +301,7 @@ theorem sumcheckWithSubset_perfectlyComplete (hC : C.Lawful (Rule.grid D)) (n : 
 codec is lawful for the grid rule, with error `0` for every challenge oracle `oracle`
 (`sumcheckWithSubset_perfectlyComplete`). -/
 theorem sumcheckWithSubset_completeness (hC : C.Lawful (Rule.grid D)) (n : ℕ) {W : Type}
-    (inv : (k : ℕ) → S.Stmt k → (S.Oracle k).Data → W → Prop) (hinv : S.IsFixInvariant inv)
+    (inv : (k : ℕ) → S.Stmt k → (S.Oracle k).Data → W → Prop) (hinv : S.IsFixInvariantOn ι inv)
     (oracle : StatefulOracle unifSpec
       (challengeSpec oracleRoles (C.subsetSumcheckProtocol Ch n))) :
     (Choreo.oracleReduction (S.sumcheckWithSubset D C ι n W)).completeness oracle
