@@ -215,9 +215,14 @@ Current native clients are acceptance fixtures. The measured straight-line theor
 Choreo forms) bound the stage programs by one common step bound per move. Two pieces are intended,
 not existing. An end-to-end measured theorem for FRI waits for FRI's interaction-layer
 round-by-round knowledge soundness and its stage programs. A measured form of
-`Choreo.srKnowledgeSoundness_of_rbrKnowledgeSoundness` needs a named transfer of a measured state
-function from the oracle verifier to `V.toPlain`, with a lemma that the transferred extractor agrees
-with the oracle one. Legacy tree/escape resource scoping is another
+`Choreo.srKnowledgeSoundness_of_rbrKnowledgeSoundness` needs a named plain image of the supplied
+oracle state function, with its local bound, and a lemma that transports `extractAlong` from the
+plain image to the oracle function at `p.ofPlainTranscript tr`. Today
+`OracleProtocol.rbrKnowledgeSoundness_toPlain_iff` builds that image inside an existential proof,
+from the private helpers `stepOfPlain` and `leafOfPlain`. The cost proof can then run the original
+oracle stage programs at `p.ofPlainTranscript tr`, with no transport of measured stages. The world
+and sampler facts are already public (`OracleVerifier.toPlain_validAcceptance_iff_ofPlainTranscript`,
+`Choreo.prEvent_challengeQueryImpl_toPlain`). Legacy tree/escape resource scoping is another
 priority; obtaining a tree and producing an escape remain separate from processing it.
 
 ### Operation and execution follow-ups

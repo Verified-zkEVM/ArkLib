@@ -263,11 +263,18 @@ The security of a block with `run` and `repeat` lines follows from that of the s
   stage programs, and a budgeted program for `decode`. It gives the same error for the extractor
   `M.oracleStraightLineExtractor decode`. It also proves that the extractor returns the run of
   `M.straightLineProgram decodeProgram stmt tr`, and it bounds the operation counts of that
-  program by the decoding budget plus the stage bounds along the transcript. The test above gives the first
-  step stage programs that count `read` and `decode` instructions, runs the measured extractor
-  on accepted and rejected outcomes, and instantiates the measured theorem with error `0`. A
-  measured form of the Choreo state-restoration theorem is intended, not existing: it needs a named
-  transfer of measured state functions from the oracle verifier to `V.toPlain`.
+  program by the decoding budget plus the stage bounds along the transcript. The test above gives
+  the first step stage programs that count `read` and `decode` instructions. It runs
+  `straightLineProgram` when decoding succeeds and when a charged decoder fails, and it
+  instantiates the measured theorem with error `0`.
+- A measured form of the Choreo state-restoration theorem is intended, not existing. It needs a
+  named plain image of the supplied oracle state function, with its local bound, and a lemma that
+  transports `extractAlong` from that image to the oracle function at `p.ofPlainTranscript tr`.
+  `OracleProtocol.rbrKnowledgeSoundness_toPlain_iff` builds the image only inside an existential
+  proof, from the private helpers `stepOfPlain` and `leafOfPlain`. The cost proof can run the
+  original oracle stage programs at `p.ofPlainTranscript tr`. The world and sampler facts are
+  public already (`OracleVerifier.toPlain_validAcceptance_iff_ofPlainTranscript`,
+  `Choreo.prEvent_challengeQueryImpl_toPlain`).
 - The challenge sampler is a parameter of each statement, never of the script.
   `Choreo.uniformDraw p` (`ArkLib/Interactive/Choreo/Draw.lean`) samples every challenge of `p`
   uniformly. `uniformDraw_append`, `uniformDraw_repeatProtocol` and
