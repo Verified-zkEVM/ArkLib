@@ -5,6 +5,7 @@ Authors: Quang Dao
 -/
 
 import ArkLib.ProofSystem.Fri.Choreo.Batched.Completeness
+import ArkLib.ProofSystem.Fri.Choreo.Batched.Knowledge
 import ArkLib.ProofSystem.Fri.Choreo.Batched.Soundness
 import Mathlib.Algebra.Field.ZMod
 import VCVio.OracleComp.RunIO
@@ -37,6 +38,10 @@ evaluations of `X ^ 3 + 2 * X + 5` and of `X ^ 2 + 1`, with the generator `x ↦
 6. Axiom guards on the completeness and soundness theorems, and `batchedFri_soundness`
    instantiated on the fixture at `θ = δ = 1 / 16` with eight queries. Item 5 shows that the
    changed words are outside the input language at that radius.
+7. Knowledge soundness. Axiom guards on the knowledge theorems. At every radius the honest words
+   satisfy the input relation `batchedProximityRelation` with the honest polynomials, and
+   `batchedFri_rbrKnowledgeSoundness` instantiates on the fixture at `θ = δ = 1 / 16` with eight
+   queries and the output relation `True`.
 -/
 
 /--
@@ -59,6 +64,27 @@ info: 'Fri.Choreo.batchedFri_soundness' depends on axioms: [propext, Classical.c
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Fri.Choreo.batchedFri_soundness
+
+/--
+info: 'Fri.Choreo.batchedProximityLanguage_eq' depends on axioms: [propext, Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Fri.Choreo.batchedProximityLanguage_eq
+
+/--
+info: 'Fri.Choreo.batchRound_rbrKnowledgeSoundness' depends on axioms: [propext, Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Fri.Choreo.batchRound_rbrKnowledgeSoundness
+
+/--
+info: 'Fri.Choreo.batchedFri_rbrKnowledgeSoundness' depends on axioms: [propext, Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Fri.Choreo.batchedFri_rbrKnowledgeSoundness
 
 namespace Fri.Choreo.BatchedTest
 
@@ -466,5 +492,26 @@ example : (Choreo.oracleVerifier (bfri 8)).soundness (.ofStateless ⟨uniformDra
       ∑ j, (foldingError (ω := domain) schedule 1 (1 / 16) j : ℝ≥0∞) +
       ENNReal.ofReal (1 - min (1 / 16) (((1 / 16 : ℝ≥0)) : ℝ)) ^ 8) :=
   batchedFri_soundness domain schedule scheduleFits 1 8 gen (1 / 16) (1 / 16)
+
+/-! ### Knowledge soundness -/
+
+/-- **The honest input satisfies the input relation of knowledge soundness.** At every radius
+`δ`, the honest polynomials witness `batchedProximityRelation` for the honest words. Each has
+degree less than `4`, and the stack of their evaluations is the stack of the honest words. -/
+private theorem honest_batchedProximityRelation (δ : ℝ≥0) :
+    batchedProximityRelation domain schedule 1 δ ((), words polys) polys :=
+  ⟨fun i ↦ by
+    rw [initialDegree]
+    exact polys_natDegree_lt i,
+    relHammingDist_self_le (⋈|batchStack domain (words polys)) δ⟩
+
+open scoped ENNReal NNReal in
+/-- Round-by-round knowledge soundness of the verifier of `batchedFri` on the fixture with eight
+queries, radii `θ = δ = 1 / 16` and the output relation `True`. The errors are those of
+`batchedFri_rbrSoundness`. -/
+example : (Choreo.oracleVerifier (bfri 8)).rbrKnowledgeSoundnessOfNodes
+    (batchedProximityRelation domain schedule 1 (1 / 16)) (fun _ _ _ (_ : Unit) ↦ True)
+    ⟨uniformDraw (bfriProto 8)⟩ (batchedFriRbrError domain schedule 1 8 gen (1 / 16) (1 / 16)) :=
+  batchedFri_rbrKnowledgeSoundness domain schedule scheduleFits 1 8 gen (1 / 16) (1 / 16) _
 
 end Fri.Choreo.BatchedTest
