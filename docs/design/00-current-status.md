@@ -341,12 +341,13 @@ soundness of the plain verifier `V.toPlain` over every world for the empty spec,
 `challengeQueryImpl plainRoles p.toPlain`. `Choreo.srKnowledgeSoundness_of_rbrKnowledgeSoundness`
 and `Choreo.fiatShamir_knowledgeSoundness_of_rbrKnowledgeSoundness` then give state-restoration
 and Fiat–Shamir knowledge soundness of `V.toPlain` with error `(Q + k) * e`, where `e` bounds the
-node errors and `k` bounds the challenges on a path. They apply when three conditions hold. The
+node errors and `k` bounds the challenges on a path. They apply when two conditions hold. The
 decoder must turn every valid decoded output witness of an accepted output into an output witness
 of the oracle statement (`hrel`). Every keyed challenge query must count toward the budget
-(`hcounts`). The challenges come from the cached keyed oracle, and the Fiat–Shamir game runs over
-`world.prod (.cached _)`. `ArkLibTest/Interactive/Choreo/FiatShamir.lean`
-applies them to a toy `protocol` block and to two rounds of Sum-check over `ZMod 17`, with error
+(`hcounts`). The Fiat–Shamir game runs over `world.prod (.cached _)`, the product of the ambient
+world and the cache of the keyed challenge oracle, and the theorem builds that cache itself.
+`ArkLibTest/Interactive/Choreo/FiatShamir.lean` applies both corollaries to a toy `protocol`
+block, and the Fiat–Shamir corollary to two rounds of Sum-check over `ZMod 17`, with error
 `1 / 17` at each challenge. No protocol under `ArkLib/ProofSystem/` applies them yet.
 
 **Open.** There is no interaction-layer rewinding extractor and no BCS bridge from state

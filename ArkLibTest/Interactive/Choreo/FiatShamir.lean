@@ -184,17 +184,17 @@ section Sumcheck
 
 open Sumcheck.Relative
 
-instance : Fact (Nat.Prime 17) := ⟨by decide⟩
+local instance : Fact (Nat.Prime 17) := ⟨by decide⟩
 
 /-- The challenges of `ZMod 17` are drawn uniformly from `Fin 17` and mapped by `ZMod.finEquiv`. -/
-instance : SampleableType (ZMod 17) := SampleableType.ofEquiv (ZMod.finEquiv 17).toEquiv
+local instance : SampleableType (ZMod 17) := SampleableType.ofEquiv (ZMod.finEquiv 17).toEquiv
 
 /-- The protocol of two rounds of Sum-check over `ZMod 17` with degree bound `1`. -/
 abbrev sumcheckTwo : OracleProtocol := sumcheckProtocol (ZMod 17) 1 2
 
 /-- Computable equality of the input statements of the loop. Lean finds it once the statement type
 is written as `(ZMod 17 × Unit) × Input (ZMod 17) 1 2`. -/
-instance : DecidableEq ((ZMod 17 × (oracleSummand (ZMod 17) 1).Stmt 2) ×
+local instance : DecidableEq ((ZMod 17 × (oracleSummand (ZMod 17) 1).Stmt 2) ×
     ((oracleSummand (ZMod 17) 1).Oracle 2).Data) :=
   inferInstanceAs (DecidableEq ((ZMod 17 × Unit) × Input (ZMod 17) 1 2))
 
