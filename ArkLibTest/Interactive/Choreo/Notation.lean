@@ -40,10 +40,12 @@ Each script below is written in the `protocol` notation and checked in up to thr
    checks also apply to scripts that a macro writes.
 10. Types on the `oracles` and `witness` clauses of `input` and `run` lines. A script with types
     is the script without them, by `rfl`. Without a type for the whole script, the types let Lean
-    elaborate a prover expression that reads an input oracle, and the same script without them
-    fails. A type that does not match is a type error. The name checks reject a type that mentions
-    a name of its own line or a name from before a `run` line, and a typed name that reuses
-    another name.
+    elaborate a prover expression that reads an input oracle, and a query after a `run` line whose
+    script is polymorphic in its bundle. The same scripts without them fail. A type can change
+    how Lean resolves a name below it, and the script then differs from the one without the type.
+    A type that does not match is a type error. The name checks reject a type that mentions a
+    name of its own line or a name from before a `run` line, and a typed name that reuses another
+    name.
 -/
 
 open Interactive Interactive.Choreo Interaction OracleComp
@@ -792,28 +794,99 @@ example : (protocol
         (VerifierComp.query G y >>= fun z => pure (y + z))) :=
   rfl
 
--- A type that does not match the script's type is a type error. The test requires only the start
--- of the error.
-/--
-error: Type mismatch
-  withInputOracles fun f ↦ finish f.weaken (pure x)
-has type
--/
-#guard_msgs (error, drop warning, substring := true) in
-def wrongBundle : OracleScript ℕ natSlot.bundle ℕ natSlot.bundle OracleProtocol.done :=
+/-- A script that forwards its input oracles, for any bundle `B`. -/
+def passThrough {B : OracleBundle} : OracleScript Unit B Unit B OracleProtocol.done :=
   protocol
+    input (), oracles f
+    output (), oracles f
+
+/-- A typed `run` line after a script that is polymorphic in its bundle, in a block without a type
+of its own. The type fixes the bundle of `G`, and the query line can find the answer type
+`depAnswer 0` of `G 0`. -/
+def typedPassThrough (x : Unit) :=
+  (protocol
+    input x
+    run _, oracles G : depSlot.bundle ← passThrough
+    verifier queries a : depAnswer 0 := G (0 : Fin 2)
+    output (a : ℕ)) x
+
+example : typedPassThrough = fun x => (passThrough (B := depSlot.bundle) x).bind fun _ =>
+    withInputOracles fun G => Choreo.finish (OracleMap.toEmpty _)
+      (VerifierComp.query G (0 : Fin 2) >>= fun a => pure (a : ℕ)) :=
+  rfl
+
+-- The same block without the type on the `run` line fails: nothing fixes the bundle of `G`.
+#guard_msgs (drop info) in
+#check_failure fun (x : Unit) => (protocol
+    input x
+    run _, oracles G ← passThrough
+    verifier queries a : depAnswer 0 := G (0 : Fin 2)
+    output (a : ℕ)) x
+
+-- With a type for the whole script, the block without the type on the `run` line is
+-- `typedPassThrough`.
+example : (protocol
+    input x
+    run _, oracles G ← passThrough
+    verifier queries a : depAnswer 0 := G (0 : Fin 2)
+    output (a : ℕ) : OracleScript Unit depSlot.bundle ℕ .empty
+      (PFunctor.FreeM.append OracleProtocol.done fun _ => OracleProtocol.done)) =
+    typedPassThrough :=
+  rfl
+
+/-- One of two abbreviations of `ℕ` with a method `score`. -/
+abbrev FirstWitness := ℕ
+
+/-- The other abbreviation of `ℕ`, with a different method `score`. -/
+abbrev SecondWitness := ℕ
+
+/-- The method `score` of `FirstWitness`: `1`. -/
+def FirstWitness.score (_ : FirstWitness) : ℕ := 1
+
+/-- The method `score` of `SecondWitness`: `2`. -/
+def SecondWitness.score (_ : SecondWitness) : ℕ := 2
+
+/-- A type can change how Lean resolves a name below it. Both scripts below have the type
+`PlainScript Unit ℕ oneMessageProto FirstWitness FirstWitness`. Without a type on the `witness`
+clause, `w.score` is `FirstWitness.score w`. -/
+example : (protocol
+    input (), witness w
+    prover sends a : ℕ := w.score
+    output a : PlainScript Unit ℕ oneMessageProto FirstWitness FirstWitness) =
+    fun _ => Choreo.send ℕ (fun w _ => pure ⟨FirstWitness.score w, w⟩) fun a =>
+      Choreo.finish (OracleMap.toEmpty _) (pure a) :=
+  rfl
+
+/-- Under `witness w : SecondWitness`, `w.score` is `SecondWitness.score w`. -/
+example : (protocol
+    input (), witness w : SecondWitness
+    prover sends a : ℕ := w.score
+    output a : PlainScript Unit ℕ oneMessageProto FirstWitness FirstWitness) =
+    fun _ => withInputOracles fun _ =>
+      Choreo.send ℕ (fun w _ => pure ⟨SecondWitness.score w, w⟩) fun a =>
+        Choreo.finish (OracleMap.toEmpty _) (pure a) :=
+  rfl
+
+-- A type that does not match the script's type is a type error. Each script below fails, and the
+-- same script with the matching type, right after it, elaborates.
+#guard_msgs (drop info) in
+#check_failure (protocol
     input x, oracles f : depSlot.bundle
+    output x, oracles f : OracleScript ℕ natSlot.bundle ℕ natSlot.bundle OracleProtocol.done)
+
+example : OracleScript ℕ natSlot.bundle ℕ natSlot.bundle OracleProtocol.done :=
+  protocol
+    input x, oracles f : natSlot.bundle
     output x, oracles f
 
-/--
-error: Type mismatch
-  withInputOracles fun f ↦ finish f.weaken (pure x)
-has type
--/
-#guard_msgs (error, drop warning, substring := true) in
-def wrongWitness : OracleScript ℕ natSlot.bundle ℕ natSlot.bundle OracleProtocol.done ℕ ℕ :=
-  protocol
+#guard_msgs (drop info) in
+#check_failure (protocol
     input x, oracles f, witness w : ℤ
+    output x, oracles f : OracleScript ℕ natSlot.bundle ℕ natSlot.bundle OracleProtocol.done ℕ ℕ)
+
+example : OracleScript ℕ natSlot.bundle ℕ natSlot.bundle OracleProtocol.done ℕ ℕ :=
+  protocol
+    input x, oracles f, witness w : ℕ
     output x, oracles f
 
 -- A type cannot mention a name that its own line binds.
