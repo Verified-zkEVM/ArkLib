@@ -50,8 +50,10 @@ for scripts of oracle protocols (`OracleProtocol`). One script type covers both 
   oracle map out of the oracles of `c₀`, to `c`.
 * `VerifierCheck`: a named Boolean check.
 * `VerifierComp`: verifier programs with queries and named checks, and their interpreters
-  `VerifierComp.eval`, `VerifierComp.run` and `VerifierComp.value`. `VerifierComp c` is a lawful
-  monad, so programs use `do` notation, including `for` loops with `let mut` state.
+  `VerifierComp.eval`, `VerifierComp.run` and `VerifierComp.value`. The `Monad` instance of
+  `VerifierComp c` and core's `ForIn` instance for lists let programs use `do` notation, including
+  `for` loops with `let mut` state. The `LawfulMonad` instance enables core's rewrites of such
+  programs (`pure_bind`, `bind_assoc`, `bind_pure_comp` and the loop lemmas) in proofs.
 * `VerifierComp.ofFn`: verifier computations indexed by `Fin n`, with their results as a function.
 * `VerifierComp.sumFin`: a verifier sum over `Fin d`.
 * `Choreo.Mode`: the protocol mode, with its move polynomial `Mode.Poly`, roles `Mode.roles` and
@@ -61,8 +63,9 @@ for scripts of oracle protocols (`OracleProtocol`). One script type covers both 
 
 * `VerifierComp.simulate_run`, `VerifierComp.simulate_value`: the oracle interpreters agree with
   `eval`.
-* `VerifierComp.eval_bind`, `VerifierComp.eval_mapBundle`: `eval` commutes with `bind` and with a
-  change of scope.
+* `VerifierComp.eval_bind`, `VerifierComp.eval_map`, `VerifierComp.eval_mapBundle`: `eval`
+  commutes with `bind`, with `map` and with a change of scope. `eval_map` handles the mapped form
+  `f <$> p` that core's rewrite `bind_pure_comp` produces.
 * `VerifierComp.eval_ofFn`: the checks and the results of verifier computations indexed by
   `Fin n`.
 * `VerifierComp.eval_ofFn_of_checks_eq_nil`: verifier computations indexed by `Fin n` that make no
@@ -522,7 +525,14 @@ the elements `x` of `l` in order, where `s` is the state that the earlier iterat
 starting at `init`. It returns the state after the last iteration.
 
 Lean elaborates `for x in l do` with `let mut` state to such a loop. `simp` discharges the
-hypothesis `hf` for a body that ends in `pure (ForInStep.yield _)` and has no `break`. -/
+hypothesis `hf` for a body that ends in `pure (ForInStep.yield _)` and has no `break`.
+
+A body that branches with `if b then … else …` yields separately in each branch, and `simp` then
+cannot discharge `hf` and leaves the loop unevaluated. The read-back goes by hand: expose the loop
+with `simp only [program, VerifierComp.eval_monadBind]`, rewrite with
+`eval_forIn _ _ _ _ fun x _ _ => by by_cases h : b <;> simp [h]`, and compare the fold with the
+intended one pointwise, with `List.foldl_ext` and the same case split. The example
+`conditionalClaim` in `ArkLibTest/Interactive/Choreo/Basic.lean` follows these steps. -/
 @[simp] theorem eval_forIn {c : OracleScope} {α σ : Type} (d : c.bundle.Data) (l : List α)
     (init : σ) (f : α → σ → VerifierComp c (ForInStep σ))
     (hf : ∀ x ∈ l, ∀ s, ∃ s', ((f x s).eval d).2 = .yield s') :
