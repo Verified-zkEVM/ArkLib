@@ -57,6 +57,7 @@ verifier of `S.sumcheck D n`, with `W := Unit`. The verifier is the same for eve
 * `Sumcheck.Relative.sumcheckChallenges`, `Sumcheck.Relative.sumcheckMessages`: the challenges
   and the messages of a transcript of the loop, in the order of the rounds.
 * `Sumcheck.Relative.sumcheckTarget`: the target of the final claim of the loop on a transcript.
+* `Sumcheck.Relative.sumcheckRoundTargets`: the target that each round checks against.
 * `Sumcheck.Relative.Summand.sumcheck`: the loop as a `Choreo` script.
 
 ## Main statements
@@ -71,6 +72,11 @@ verifier of `S.sumcheck D n`, with `W := Unit`. The verifier is the same for eve
   `Sumcheck.Relative.Summand.eval_sumcheck_succ_target`: the target of the output claim is
   `sumcheckTarget`. It is the input target with no rounds, and the last message evaluated at the
   last challenge after `n + 1` rounds.
+* `Sumcheck.Relative.Summand.eval_sumcheck_checks`,
+  `Sumcheck.Relative.Summand.eval_sumcheck_checks_boolean`: the checks of the loop, one `"sum"`
+  check per round. Round `i` checks its message summed over `D` (over `0` and `1` in the Boolean
+  form) against the target of round `i`, which `sumcheckRoundTargets_zero` and
+  `sumcheckRoundTargets_succ` describe.
 * `Sumcheck.Relative.Summand.output_sumcheck_eq_of_verifyWith_eq_some`: the full statement that
   the verifier accepts, for every type of prover state.
 * `Sumcheck.Relative.Summand.oracleVerifier_sumcheck`: the verifier of the loop does not depend on
@@ -148,6 +154,36 @@ challenge (`sumcheckTarget_succ`). -/
 def sumcheckTarget : (n : ℕ) → R → OracleTranscript (sumcheckProtocol R deg n) → R
   | 0, t, _ => t
   | n + 1, _, ⟨g, r, tr⟩ => sumcheckTarget n (evaluate R deg g r) tr
+
+/-- **The target that each round checks against**, from the input target `t`. Entry `0` is `t`,
+the target of the first round. Entry `i + 1` is the message of round `i` evaluated at the
+challenge of round `i` (`sumcheckRoundTargets_succ`): the target that round `i` passes on. -/
+def sumcheckRoundTargets : (n : ℕ) → R → OracleTranscript (sumcheckProtocol R deg n) → Fin n → R
+  | 0, _, _ => Fin.elim0
+  | n + 1, t, ⟨g, r, tr⟩ => Fin.cons t (sumcheckRoundTargets n (evaluate R deg g r) tr)
+
+/-- The first round checks against the input target. -/
+@[simp]
+theorem sumcheckRoundTargets_zero (n : ℕ) (t : R)
+    (tr : OracleTranscript (sumcheckProtocol R deg (n + 1))) :
+    sumcheckRoundTargets R deg (n + 1) t tr 0 = t := by
+  obtain ⟨g, r, tr⟩ := tr
+  rfl
+
+/-- **The target of round `i + 1`** is the message of round `i` evaluated at the challenge of
+round `i`. -/
+theorem sumcheckRoundTargets_succ (n : ℕ) (t : R)
+    (tr : OracleTranscript (sumcheckProtocol R deg (n + 1))) (i : Fin n) :
+    sumcheckRoundTargets R deg (n + 1) t tr i.succ =
+      evaluate R deg (sumcheckMessages R deg (n + 1) tr i.castSucc)
+        (sumcheckChallenges R deg (n + 1) tr i.castSucc) := by
+  induction n generalizing t with
+  | zero => exact i.elim0
+  | succ n ih =>
+    obtain ⟨g, r, tr⟩ := tr
+    refine Fin.cases ?_ (fun j => ?_) i
+    · exact sumcheckRoundTargets_zero R deg n (evaluate R deg g r) tr
+    · exact ih (evaluate R deg g r) tr j
 
 /-- With no rounds, the target of the final claim is the input target. -/
 @[simp]
@@ -354,6 +390,43 @@ theorem eval_sumcheck_out (n : ℕ) (W : Type) (c : R × S.Stmt n) (o : (S.Oracl
     ((S.sumcheck D n W c).eval o tr).2.1 =
       (sumcheckTarget R deg n c.1 tr, S.fixStmts (sumcheckChallenges R deg n tr) c.2) :=
   Prod.ext (S.eval_sumcheck_target D n W c o tr) (S.eval_sumcheck_stmt D n W c o tr)
+
+/-- **The checks of the loop.** On every transcript `tr`, also a rejected one, the loop from the
+claim `(t, x)` makes one `"sum"` check per round, in the order of the rounds. Round `i` checks that
+its message `gᵢ` summed over the points `D` is the target of round `i`: `t` for the first round
+(`sumcheckRoundTargets_zero`), and `gᵢ₋₁(rᵢ₋₁)` after it (`sumcheckRoundTargets_succ`). Each
+round makes the check of `eval_round`. -/
+theorem eval_sumcheck_checks (n : ℕ) (W : Type) (c : R × S.Stmt n) (o : (S.Oracle n).Data)
+    (tr : OracleTranscript (sumcheckProtocol R deg n)) :
+    ((S.sumcheck D n W c).eval o tr).1 =
+      List.ofFn fun i => ⟨"sum", decide
+        (∑ j, evaluate R deg (sumcheckMessages R deg n tr i) (D j) =
+          sumcheckRoundTargets R deg n c.1 tr i)⟩ := by
+  induction n with
+  | zero => rfl
+  | succ n ih =>
+    obtain ⟨g, r, tr⟩ := tr
+    obtain ⟨t, x⟩ := c
+    have h := Choreo.eval_bind (S.round D n W (t, x)) (S.sumcheck D n W) o
+      (⟨g, r, ⟨⟩⟩ : OracleTranscript (roundProtocol R deg)) tr
+    rw [eval_round] at h
+    refine (congrArg (fun e => e.1) h).trans ?_
+    rw [List.ofFn_succ]
+    exact congrArg (List.cons _)
+      (ih (evaluate R deg g r, S.fixStmt r x) ((S.fixOracle r).f o) tr)
+
+/-- **The checks of the loop over the Boolean points `0` and `1`.** Round `i` checks
+`gᵢ(0) + gᵢ(1)` against the target of round `i`: the input target `t` for the first round, and
+`gᵢ₋₁(rᵢ₋₁)` after it. It is `eval_sumcheck_checks` with `D = ![0, 1]`. -/
+theorem eval_sumcheck_checks_boolean (n : ℕ) (W : Type) (c : R × S.Stmt n)
+    (o : (S.Oracle n).Data) (tr : OracleTranscript (sumcheckProtocol R deg n)) :
+    ((S.sumcheck ![0, 1] n W c).eval o tr).1 =
+      List.ofFn fun i => ⟨"sum", decide
+        (evaluate R deg (sumcheckMessages R deg n tr i) 0 +
+            evaluate R deg (sumcheckMessages R deg n tr i) 1 =
+          sumcheckRoundTargets R deg n c.1 tr i)⟩ := by
+  rw [eval_sumcheck_checks]
+  simp only [Fin.sum_univ_two, Matrix.cons_val_zero, Matrix.cons_val_one]
 
 /-- **The accepted statement of the loop**, for every type `W` of prover state. If the verifier of
 `S.sumcheck D n W` accepts the claim `c` with oracle data `o` on the transcript `tr` and outputs

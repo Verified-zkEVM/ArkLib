@@ -37,7 +37,9 @@ Developing the interaction layer is now the project's priority. The migration ha
    theorem relates the relative Sum-check to the legacy verifier yet. `ArkLib/Interactive/Legacy/` embeds individual
    legacy protocols, provers, verifiers and oracle verifiers into the core, but no general
    embedding of the legacy `OracleReduction` layer into the core exists yet. Spartan and Plonk
-   are complete in the legacy layer (below); their interaction-layer versions are not yet written.
+   are complete in the legacy layer (below). Spartan also has an interaction-layer version in
+   [`Spartan/Choreo/`](ArkLib/ProofSystem/Spartan/Choreo/); the interaction-layer version of
+   Plonk is not yet written.
 3. **Delete the legacy layer.** Once the protocols are ported, delete the legacy layer as a whole.
    The interaction layer's core does not import the legacy layer: `OracleInterface` and the
    generic preliminaries that both layers use live in [`ArkLib/Relation/`](ArkLib/Relation/).
@@ -112,7 +114,12 @@ entry says so, the specification is not claimed to be executable.
   reduction for R1CS. `Spartan.perfectCompleteness`; `Spartan.knowledgeSoundness`, with error
   `(4s + 2t + 1) / |R|` where `s = Nat.clog 2 m` and `t = Nat.clog 2 (max n_x n_w) + 1`. The
   reduction `Spartan.oracleReduction` and the straightline extractor
-  `Spartan.straightlineExtractor` are executable.
+  `Spartan.straightlineExtractor` are executable. On the interaction layer,
+  [`Spartan/Choreo/`](ArkLib/ProofSystem/Spartan/Choreo/) writes the protocol as one `protocol`
+  block, `Spartan.spartan`, with `Spartan.spartan_perfectlyComplete`,
+  `Spartan.spartan_rbrKnowledgeSoundness` and `Spartan.spartan_soundness`, with error
+  `(4 ℓ_m + 2 ℓ_n + 1) / |R|` over a finite field. No result there uses the legacy Spartan
+  layer.
 - **Plonk** ([`ProofSystem/Plonk/`](ArkLib/ProofSystem/Plonk/)): an end-to-end oracle reduction
   assembled from grand-product, residual-batching and quotient stages.
   `Plonk.Assembly.oracleReduction_completeness`, with failure probability at most `3n / |F|`;
