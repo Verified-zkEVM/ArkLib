@@ -16,7 +16,13 @@ composition is round-by-round knowledge sound from `R_in` to `R_out`, and each c
 its stage's error. The proofs glue the two knowledge state functions with
 `KnowledgeStateFunction.append` (`Composition/KnowledgeStateFunction.lean`).
 
-## The results
+## Main definitions
+
+* `KnowledgeStateFunction.condition`, `KnowledgeStateFunction.comap`,
+  `KnowledgeStateFunction.restrictOutput`, `KnowledgeStateFunction.weakenInput`: restrictions of
+  a state function, each with a `BoundedAt` lemma.
+
+## Main statements
 
 * **Any role assignment.** `rbrKnowledgeSoundness_append_prefix` composes the security
   statements. Its seam relates the suffix input relation to the prefix output relation, for
@@ -33,6 +39,16 @@ its stage's error. The proofs glue the two knowledge state functions with
 * **Oracle verifiers.** There is no standalone oracle-verifier theorem.
   `OracleVerifier.validAcceptance_append` splits a composed acceptance into accepted prefix and
   suffix decisions on the routed oracle data. A client combines it with the relation-level theorems.
+* **Restrictions.** `KnowledgeStateFunction.condition` conjoins a statement predicate,
+  `KnowledgeStateFunction.comap` pulls back statements and witnesses, and
+  `KnowledgeStateFunction.restrictOutput` requires stronger valid outputs, and
+  `KnowledgeStateFunction.weakenInput` accepts a weaker input relation. Each keeps the local bound
+  of the state function it restricts.
+
+## References
+
+* [Bünz, B., Chiesa, A., Fenzi, G., Wang, W., *Linear-Time Accumulation Schemes*, ePrint
+  2025/753][BCFW25]
 -/
 
 @[expose] public section
@@ -106,6 +122,37 @@ def comap {StmtIn' : Type} {WitIn' : StmtIn' → Type}
   fullTranscript pathPrefix history stmt w h := F.fullTranscript pathPrefix history (f stmt) _
     (hout stmt _ w h)
 
+/-- Require valid output witnesses that give valid output witnesses of `F`. The witnesses, the
+states and the maps stay those of `F`. -/
+def restrictOutput (F : KnowledgeStateFunction roles protocol StmtIn W WitIn relIn validOutput)
+    {validOutput' : (stmt : StmtIn) → (tr : Generic.Transcript roles protocol) → W stmt tr → Prop}
+    (hout : ∀ stmt tr w, validOutput' stmt tr w → validOutput stmt tr w) :
+    KnowledgeStateFunction roles protocol StmtIn W WitIn relIn validOutput' where
+  Witness := F.Witness
+  toFun := F.toFun
+  extractRoot := F.extractRoot
+  extractStep := F.extractStep
+  extractLeaf := F.extractLeaf
+  emptyTranscript := F.emptyTranscript
+  proverMove := F.proverMove
+  fullTranscript pathPrefix history stmt w h :=
+    F.fullTranscript pathPrefix history stmt w (hout stmt _ w h)
+
+/-- Accept a weaker input relation. The witnesses, the states and the maps stay those of `F`. -/
+def weakenInput (F : KnowledgeStateFunction roles protocol StmtIn W WitIn relIn validOutput)
+    {relIn' : (stmt : StmtIn) → WitIn stmt → Prop}
+    (hin : ∀ stmt w, relIn stmt w → relIn' stmt w) :
+    KnowledgeStateFunction roles protocol StmtIn W WitIn relIn' validOutput where
+  Witness := F.Witness
+  toFun := F.toFun
+  extractRoot := F.extractRoot
+  extractStep := F.extractStep
+  extractLeaf := F.extractLeaf
+  emptyTranscript stmt w h :=
+    (F.emptyTranscript stmt w h).imp fun _ h => ⟨h.1, hin stmt _ h.2⟩
+  proverMove := F.proverMove
+  fullTranscript := F.fullTranscript
+
 end restrict
 
 variable {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly}
@@ -143,6 +190,22 @@ theorem BoundedAt.comap {StmtIn' : Type} {WitIn' : StmtIn' → Type}
     {draw : PrefixDraw roles ProbComp protocol} {ε : PrefixError roles protocol} {stmt : StmtIn'}
     (h : F.BoundedAt draw ε (f stmt)) :
     (F.comap f inputMap outputMap hout).BoundedAt draw ε stmt := h
+
+/-- Restricting the valid outputs keeps the local bound. -/
+theorem BoundedAt.restrictOutput
+    {F : KnowledgeStateFunction roles protocol StmtIn W WitIn relIn validOutput}
+    {validOutput' : (stmt : StmtIn) → (tr : Generic.Transcript roles protocol) → W stmt tr → Prop}
+    {hout : ∀ stmt tr w, validOutput' stmt tr w → validOutput stmt tr w}
+    {draw : PrefixDraw roles ProbComp protocol} {ε : PrefixError roles protocol} {stmt : StmtIn}
+    (h : F.BoundedAt draw ε stmt) : (F.restrictOutput hout).BoundedAt draw ε stmt := h
+
+/-- Weakening the input relation keeps the local bound. -/
+theorem BoundedAt.weakenInput
+    {F : KnowledgeStateFunction roles protocol StmtIn W WitIn relIn validOutput}
+    {relIn' : (stmt : StmtIn) → WitIn stmt → Prop}
+    {hin : ∀ stmt w, relIn stmt w → relIn' stmt w}
+    {draw : PrefixDraw roles ProbComp protocol} {ε : PrefixError roles protocol} {stmt : StmtIn}
+    (h : F.BoundedAt draw ε stmt) : (F.weakenInput hin).BoundedAt draw ε stmt := h
 
 end restrictBounds
 

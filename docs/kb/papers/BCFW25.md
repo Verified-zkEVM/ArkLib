@@ -14,6 +14,8 @@ related_modules:
   - ArkLib/OracleReduction/Security/RoundByRound.lean
   - ArkLib/Interactive/Security/RoundByRound/KnowledgeSoundness.lean
   - ArkLib/ProofSystem/Fri/Choreo/Knowledge.lean
+  - ArkLib/ProofSystem/Fri/Choreo/ExtractionCost.lean
+  - ArkLib/ProofSystem/Fri/Choreo/MeasuredKnowledge.lean
 ---
 
 # BCFW25
@@ -63,6 +65,12 @@ scheme or its compiler theorem has been formalized.
   with the computable extractor `Fri.Choreo.extractPolynomial`. The
   [FRI design record, section 8.4](../../design/interaction-rebuild/D17-fri.md#84-relation-to-bcfw25-definitions-41-and-42)
   maps the theorem to Definitions 4.1–4.2.
+- [FRI measured knowledge state function](../../../ArkLib/ProofSystem/Fri/Choreo/MeasuredKnowledge.lean):
+  `Fri.Choreo.friMeasuredKnowledgeStateFunction` names a state function for FRI with a guarded
+  query leaf and gives it stage programs over the arithmetic instruction set. Along every
+  transcript the composed extraction program costs at most `extractCostBound n s d d` for each
+  kind of instruction
+  ([FRI design record, section 8.7](../../design/interaction-rebuild/D17-fri.md#87-the-measured-state-function)).
 - [`ArkLib/Data/CodingTheory/ExtensionCodes.lean`](../../../ArkLib/Data/CodingTheory/ExtensionCodes.lean)
   — `ExtensionFieldPresentation`, `IsSystematic`, `extensionEncode`, its `F`-linear-map packaging,
   systematic identity and range bridge, `extensionCode` / `extensionCodeSubmodule`, presentation
@@ -132,9 +140,21 @@ scheme or its compiler theorem has been formalized.
     range `0 < δ < δ⋆`. The input
     relation uses strict distance `< δ`, where the paper's bound is closed.
   - *Timing.* The theorem is an existential over a state function whose maps carry no time bound.
-    Only the interpolation step of the extractor has an operation bound
-    (`Fri.Choreo.extractPolynomial_interpolationCost_le`). Definition 4.2 bounds the extractor's
-    running time at each round.
+    The query round's leaf algorithm has an operation bound as a measured program over the
+    arithmetic instruction set: `Fri.Choreo.extractProgram` returns `extractPolynomial`, and
+    `Fri.Choreo.profileArithmetic_extractProgram_le` bounds its instructions, scan and
+    interpolation together, for each kind. The state function of the theorem does not carry this
+    budget. The measured state function `Fri.Choreo.friMeasuredKnowledgeStateFunction` carries
+    it. It pairs the named state function `Fri.Choreo.friKnowledgeStateFunction`, whose leaf has a
+    guard on the size of the final polynomial that does not change the knowledge relation, with
+    the stage programs `Fri.Choreo.friMeasuredStages`. The other stages are free, and along every
+    transcript the composed extraction program costs at most `extractCostBound n s d d`.
+    Definition 4.2 bounds the extractor's running time at each round. The count covers declared
+    arithmetic instructions only, and no theorem yet states knowledge soundness with this time
+    bound. A straight-line or state-restoration knowledge theorem for FRI with this extractor is
+    intended, not existing. The straight-line form would apply
+    `Choreo.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness`, and the Choreo
+    state-restoration theorem has no measured form yet.
 
 ## Open Formalization Gaps
 
