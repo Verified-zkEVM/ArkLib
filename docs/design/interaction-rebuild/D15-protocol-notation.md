@@ -273,9 +273,13 @@ Optional parts:
   `k`, and the lines below see `F` and `w` with these types. A script can then leave out a type
   that Lean would otherwise need, such as the type of the whole script when a prover expression
   reads an input oracle. A type that does not match is a type error, as for any argument, and
-  the macro inserts no cast. A line without types expands as before, and the same script with
-  and without types elaborates to terms that are equal by `rfl`. The `output` line takes no
-  types: its clauses are terms, and an ordinary ascription `(e : T)` gives a term a type.
+  the macro inserts no cast. A line without types expands as before. The types set indices that
+  Lean otherwise infers, and the extra `withInputOracles fun _ => …` reduces away. The same
+  script with and without types is therefore equal by `rfl` when its lines elaborate to
+  definitionally equal terms. They need not: a type can change how Lean resolves a term below it,
+  such as which of two methods `w.score` names when `W` is one of two abbreviations of the same
+  type. The `output` line takes no types: its clauses are terms, and an ordinary ascription
+  `(e : T)` gives a term a type.
 
 Since the words of a line are non-reserved tokens, `input`, `output` and `verifier` remain
 ordinary identifiers. `protocol` is a scoped keyword: it parses only where
@@ -313,11 +317,16 @@ conservative:
 
 - Every identifier without a dot in the input pattern counts as a variable, including constructor
   names and type names in ascriptions.
-- The types of the `oracles` and `witness` clauses of an `input` or `run` line introduce no names:
-  they are terms, which the line passes to `withInputOracles` outside the scope of its names. A
-  type cannot mention the names of the oracles and the witness of its own line, nor the name of an
-  oracle or of the witness before a `run` or `repeat` line. The macro rejects both, also as a
-  local binder.
+- The types of the `oracles` and `witness` clauses of an `input` or `run` line introduce no names.
+  They are terms, which the line passes to `withInputOracles` inside the binder of its statement
+  pattern and outside the binders of its oracles and its witness. A type may mention the
+  variables of the pattern and earlier public names. It cannot mention the names of the oracles
+  and the witness of its own line, nor the name of an oracle or of the witness before a `run` or
+  `repeat` line. The macro rejects both, also as a local binder. A type that mentions the
+  statement must still reduce to the index that the script's type gives. `OracleScript` and the
+  continuation of `Choreo.bind` have one bundle and one witness type for all statements. A
+  bundle that varies with the statement needs a dependent function type `(x : T) → Choreo …` at
+  top level, and cannot vary with the statement that the script of a `run` line outputs.
 - The test for an occurrence of a name ignores binders. A local variable inside a prover
   expression with the name of an oracle also adds the `let` that reads the oracle's contents,
   which the local variable then shadows. In the
@@ -406,11 +415,13 @@ clause, and malformed scripts, also when another macro writes the script.
    `verifier queries f₀z : F := f (Sum.inl z)` needs `: F`, because
    `(friInSlot F).Resp (Sum.inl z)` does not reduce during elaboration. Named
    components of input oracles (`oracles (f₀, f₁)`) would remove this, and need projection maps
-   for `OracleInterface.instProd`. After a `run` line, `verifier queries z : T := G q` may fail
-   to infer the oracle slot of the bundle `G` that the script returns. A `verifier runs` line with
-   `VerifierComp.query (c₀ := …) (o := …) G q` works (`ArkLibTest/Interactive/Choreo/Lift.lean`).
-   So does a type on the `run` line, `run y, oracles G : B ← e`, which fixes the bundle of `G`
-   before Lean elaborates the query line.
+   for `OracleInterface.instProd`. After a `run` line, `verifier queries z : T := G q` fails when
+   nothing fixes the bundle of `G` before Lean elaborates the query line. This happens when the
+   script of the `run` line is polymorphic in its bundle and the block has no type of its own:
+   Lean then cannot find the answer type of `G q`. A type on the `run` line,
+   `run y, oracles G : B ← e`, fixes the bundle, as does a type for the whole script. The test
+   `passThrough` in section 10 of `ArkLibTest/Interactive/Choreo/Notation.lean` covers the case.
+   A `verifier runs` line with `VerifierComp.query (c₀ := …) (o := …) G q` also works.
 2. **Round messages have no interface instance.** A Sum-check round that sends its message
    `Message R deg` as an oracle needs `using Interpreted.messageInterface (evaluate R deg)` because
    the interface depends on `evaluate`. The relative Sum-check round sends it in the clear and

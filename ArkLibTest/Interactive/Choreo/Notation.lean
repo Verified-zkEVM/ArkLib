@@ -892,7 +892,7 @@ example : OracleScript ℕ natSlot.bundle ℕ natSlot.bundle OracleProtocol.done
 -- A type cannot mention a name that its own line binds.
 /--
 error: `f` is the name that this line gives the oracles. A type in the line cannot mention it,
-because Lean elaborates the types before the line binds its names.
+because Lean elaborates the types before the line binds its oracles and its witness.
 -/
 #guard_msgs (error, drop warning) in
 def typeNamesOracle : OracleScript ℕ natSlot.bundle ℕ natSlot.bundle OracleProtocol.done ℕ ℕ :=

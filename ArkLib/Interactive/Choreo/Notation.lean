@@ -81,11 +81,12 @@ Optional parts:
   `withInputOracles`: the line expands to
   `fun pat => withInputOracles (In := B) (P := W) fun F => k`, with only the arguments whose types
   the line gives, and with `fun _ => k` if the line names no oracles. Lean elaborates the types
-  before the lines below, which therefore see `F` and `w` with these types. A type that does not
-  match the script's type is a type error, as for any argument: the macro inserts no cast. A line
-  without types expands as before. The `run` line and the `input` line after a loop take types
-  in the same way (see below). The `output` line takes none: its clauses are terms, and an
-  ordinary ascription `(e : T)` gives a term a type.
+  before the lines below, which therefore see `F` and `w` with these types. A type may mention the
+  variables of `pat` (see Names). A type that does not match the script's type is a type error, as
+  for any argument: the macro inserts no cast. A line without types expands as before. The `run`
+  line and the `input` line after a loop take types in the same way (see below). The `output`
+  line takes none: its clauses are terms, and an ordinary ascription `(e : T)` gives a term a
+  type.
 
 ## Running other scripts: `run` and `repeat`
 
@@ -191,10 +192,19 @@ the verifier's final computation. It sees the answers of the queries and the res
 that computation, and the macro rejects them if they mention such an answer or result.
 
 The types in the `oracles` and `witness` clauses of an `input` or `run` line are terms that the
-line passes to `withInputOracles`, outside the scope of the names that the line binds. Unlike the
-ascriptions in an input pattern, they introduce no names. A type cannot mention the names of the
-oracles and the witness of its own line. Nor can it mention the name of an oracle or of the
-witness before a `run` or `repeat` line. The macro rejects both.
+line passes to `withInputOracles`. The expansion puts them inside `fun pat =>` (or inside the
+`match` on the statement) and outside `fun F =>`. A type may therefore mention the variables of
+the line's pattern and the public names of earlier lines. It cannot mention the oracles and the
+witness of its own line, which the expansion binds only below the type. Nor can it mention the
+name of an oracle or of the witness before a `run` or `repeat` line. The macro rejects both.
+Unlike the ascriptions in an input pattern, the types introduce no names.
+
+A type that mentions the statement must still reduce to the index that the script's type gives.
+`OracleScript` gives one bundle and one witness type for all statements. The continuation of
+`Choreo.bind`, which a `run` line builds, also has one bundle and one witness type. A bundle that
+varies with the statement needs a script whose type is a dependent function
+`(x : T) → Choreo …`, written at top level. After a `run` line, the bundle and the witness type
+cannot vary with the statement that the script outputs.
 
 These checks look at the identifiers written in the lines, with their macro scopes, so that they
 also apply to scripts that a macro writes. They are conservative. Every identifier without a dot
@@ -299,15 +309,18 @@ as stated above.
   `Choreo.PerfectlyComplete.bind`, `Choreo.PerfectlyComplete.repeatUp`,
   `Choreo.PerfectlyComplete.repeatDown`, `Choreo.rbrSoundness_bind`,
   `Choreo.rbrSoundness_repeatUp` and `Choreo.rbrSoundness_repeatDown`.
-* The types of the `oracles` and `witness` clauses of an `input` or `run` line become named
-  arguments of `withInputOracles`, not an ascription `(k : Choreo …)` of the block. Lean
-  elaborates the named arguments before the function `fun F => k`, and `F` therefore has its
-  type while Lean elaborates `k`. An ascription of the block would fix the type only after Lean
-  has elaborated `k`, and would name every index of `Choreo`. The named arguments set implicit
-  arguments, which Lean also sets when the clauses give no types. A script with types and the
-  same script without them therefore elaborate to terms that are equal by `rfl`. They differ only
-  on a line without an `oracles` clause, where the types add `withInputOracles fun _ => …`, which
-  unfolds by `rfl`.
+* The types of the `oracles` and `witness` clauses of an `input` or `run` line become the named
+  arguments `In` and `P` of `withInputOracles`. They set these indices at the application that
+  binds the oracle map, and that application gives the continuation `fun F => k` its type. Lean
+  elaborates the named arguments before `fun F => k`, and `F` and the witness therefore have their
+  types while Lean elaborates `k`. The types set indices that Lean otherwise infers, and add no
+  term of their own: on a line without an `oracles` clause they add `withInputOracles fun _ => …`,
+  which reduces away. A script with types and the same script without them are therefore equal by
+  `rfl` when their lines elaborate to definitionally equal terms. The lines can elaborate
+  differently: a type can change how Lean resolves a term below it. With two abbreviations
+  `FirstWitness` and `SecondWitness` of `ℕ`, `w.score` reads `FirstWitness.score` without a type
+  and `SecondWitness.score` under `witness w : SecondWitness`, even when the script's type gives
+  `FirstWitness` (`ArkLibTest/Interactive/Choreo/Notation.lean`).
 * `oracles M` expands to `OracleMap.weaken M`, which infers the scope that `M` starts from. A map
   built from oracle names, such as `g` or `M.comp g`, has that scope in its type. A map built
   without them, such as `OracleMap.id B`, has only a bundle in its type: give it a type of the
@@ -668,9 +681,11 @@ private meta def inputParts (s : Syntax) : Term × Option ClauseName × Option C
   (⟨s[1]⟩, clauseName s[2], clauseName s[3])
 
 /-- Check the types of the `oracles` and `witness` clauses `clauses` of one line. A type is a term
-that the macro passes to `withInputOracles`, outside the scope of the names that the line binds. It
-must therefore not mention those names, nor a name of `stale`: the name of an oracle or of the
-witness of a scope that a `run` or `repeat` line has ended. A type introduces no names. -/
+that the macro passes to `withInputOracles`, inside the binder of the line's statement pattern and
+outside the binders of its oracles and its witness. It may mention the variables of the pattern
+and earlier public names. It must not mention the names of the line's oracles and witness, nor a
+name of `stale`: the name of an oracle or of the witness of a scope that a `run` or `repeat` line
+has ended. A type introduces no names. -/
 private meta def checkClauseTypes (stale : Array (Name × String))
     (clauses : List (Option ClauseName × String)) : MacroM Unit := do
   for (c, _) in clauses do
@@ -680,7 +695,7 @@ private meta def checkClauseTypes (stale : Array (Name × String))
       if let some occ := findIdent x.getId T then
         Macro.throwErrorAt occ s!"`{x.getId.eraseMacroScopes}` is the name that this line gives \
           {what}. A type in the line cannot mention it, because Lean elaborates the types before \
-          the line binds its names."
+          the line binds its oracles and its witness."
     checkStale stale T
 
 /-- `withInputOracles fun F => body`, with the types of the clauses `F` and `W` as the named
