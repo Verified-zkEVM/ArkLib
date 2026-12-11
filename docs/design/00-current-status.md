@@ -24,11 +24,14 @@ results:
   verifier and honest provers.
 
 The knowledge, state-restoration and measured-extraction results are generic definitions and
-theorems. No protocol under `ArkLib/ProofSystem/` instantiates them yet. The interaction-layer
-Sumcheck used to instantiate the knowledge notions by transfer from the legacy layer; a PR of
-2026-12-10 removed those transfers with the rest of the old interaction-layer Sumcheck. What
-remains open: no protocol under `ArkLib/ProofSystem/` instantiates the state-restoration or
-measured-extraction certificates or proves interaction-layer knowledge soundness, there is no
+theorems. Sum-check, checked Sum-check and the zero-check are round-by-round knowledge sound with
+witness `Unit`, which follows from their round-by-round soundness
+(`Sumcheck.Relative.Summand.sumcheck_rbrKnowledgeSoundness`, and the checked and zero-check forms
+in `Sumcheck/Relative/Checked.lean`). The interaction-layer Sumcheck used to instantiate the
+knowledge notions by transfer from the legacy layer; a PR of 2026-12-10 removed those transfers
+with the rest of the old interaction-layer Sumcheck. What remains open: no protocol under
+`ArkLib/ProofSystem/` instantiates the state-restoration or measured-extraction certificates or
+proves plain (not round-by-round) interaction-layer knowledge soundness, there is no
 interaction-layer rewinding extractor, and state restoration does not yet cover an adversary
 whose private randomness interleaves with its oracle queries (see
 [below](#interaction-layer-security)).
