@@ -68,11 +68,15 @@ check is a verifier program that makes no query and returns no result.
 | `verifierRun prog k` | The verifier runs `prog`, which may query oracles and make checks, and binds its result for the rest `k` of the script. The prover's projection computes the same result from the oracle data. The notation uses this step for queries before the last move (section 4). |
 | `finish outputOracles decision` | The verifier's last step: `decision` computes the output statement and may query oracles and make checks, and `outputOracles` maps the oracles in scope to the output oracles. |
 
-A verifier computation (`VerifierComp c α`) is built from `pure`, `query h q` (the constructor
-`queryThen`) and `check name ok` (the constructor `checkThen`), with `do` notation and
+A verifier computation (`VerifierComp c α`) has three constructors: `pure`, `queryThen` and
+`checkThen`. Programs are written with the helpers `query h q` and `check name ok`, which build a
+`queryThen` or `checkThen` node followed by `pure`, with `do` notation and
 `VerifierComp.ofFn n f`, which runs `f 0, …, f (n - 1)` in this order and collects the results.
 Its interpreters treat a failed check differently: `eval` records it and continues, `run` rejects
-without making any later query, and `value` ignores it.
+without making any later query, and `value` ignores it. The constructor `queryThen h q k` takes a
+handle `h : OracleHandle c o` at the program's own scope `c`. The helper `query h q` accepts a
+handle at the current scope or an earlier scope `c₀` and moves it to `c` with `OracleMap.weaken`, through the
+instance `PrefixOf c₀ c`.
 
 ## 4. The notation
 
