@@ -1,0 +1,282 @@
+/-
+Copyright (c) 2026 ArkLib Contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Quang Dao
+-/
+module
+
+public import ArkLib.Interactive.Choreo.Draw
+public import ArkLib.Interactive.Security.Composition.RoundByRoundSoundness
+
+/-!
+# Round-by-round soundness of composed scripts
+
+This module proves that `Choreo.bindPath`, `Choreo.bind` and `Choreo.repeatUp` preserve
+round-by-round soundness of the oracle verifier, and derives soundness with the errors of the
+parts summed.
+
+The verifier of `fun stmt => (s₁ stmt).bindPath s₂` agrees with `OracleVerifier.append` of the
+verifiers of the parts (`Choreo.bindPath_oracleVerifier_agrees_append`), for the compatibility
+built from the acceptance certificate `Choreo.oracleAccepts s₁`. The theorem
+`OracleVerifier.rbrSoundness_append` composes round-by-round soundness along the append, and the
+agreement transfers it to the composed script. The theorem for a loop is an induction on the
+number of rounds, from the back, as `Choreo.repeatUp` is defined.
+
+The sampler and the error at each challenge node come from the part that owns the node: the
+composition combines the samplers and the errors with `combineDraw`, and a loop combines them
+with `Choreo.repeatNodes`. For uniform samplers the combination is again the uniform sampler
+(`Choreo.uniformDraw_append`, `Choreo.uniformDraw_repeatProtocol`).
+
+## Main statements
+
+* `Choreo.rbrSoundness_bindPath`, `Choreo.rbrSoundness_bind`: round-by-round soundness of a
+  composition from that of its parts, which meet at an intermediate language.
+* `Choreo.rbrSoundness_repeatUp`: round-by-round soundness of a loop from that of each round, with
+  a language `lang i` at each boundary.
+* `Choreo.rbrSoundness_repeatUp_uniform`: the same with uniform samplers, with the uniform sampler
+  of the loop's protocol.
+* `Choreo.sum_challengeNodesOn_repeatNodes_le`, `Choreo.card_challengeNodesOn_repeatProtocol_le`:
+  the error along a path of a loop is at most the sum of the round bounds, and the number of
+  challenges along a path is at most the sum of the round counts.
+* `Choreo.soundness_repeatUp`: soundness of a loop with the summed error bound.
+* `Choreo.soundness_of_rbrSoundness_le`: soundness from round-by-round soundness and a bound on the
+  error along each path.
+
+## Implementation notes
+
+The statements use only the acceptance certificate `Choreo.oracleAccepts s₁` of the first script,
+which `Choreo.oracleVerifier` provides for every script. A script whose last line is a `run` line
+of the `protocol` notation ends with that script itself, not with a composition, so its verifier
+answers a query to its output oracles as that script does.
+-/
+
+@[expose] public section
+
+namespace Interactive
+
+open Choreo Interaction
+open PFunctor FreeM OracleComp
+open scoped ENNReal
+
+namespace Choreo
+
+/-! ### Composition -/
+
+section bind
+
+variable {In Mid Out : OracleBundle} {StmtIn StmtMid StmtOut P Q R : Type}
+
+/-- **Round-by-round soundness of `bindPath`.** If the verifier of `s₁` is round-by-round sound
+from `inputLanguage` to `midLanguage`, and the verifier of `s₂ path` from `midLanguage` to
+`outputLanguage` for every path of `s₁`'s protocol, the verifier of the composition is
+round-by-round sound from `inputLanguage` to `outputLanguage`. Its sampler and its errors take, at
+each challenge node, the sampler and the error of the part that owns the node. -/
+theorem rbrSoundness_bindPath {p₁ : OracleProtocol} {p₂ : Path p₁ → OracleProtocol}
+    (s₁ : StmtIn → Choreo .oracle (.base In) Mid P Q StmtMid p₁)
+    (s₂ : (path : Path p₁) → StmtMid → Choreo .oracle (.base Mid) Out Q R StmtOut (p₂ path))
+    {inputLanguage : Set (StmtIn × In.Data)}
+    {midLanguage : Set (OracleVerifier.Output StmtMid Mid)}
+    {outputLanguage : Set (OracleVerifier.Output StmtOut Out)}
+    {draw₁ : QueryImpl (challengeSpec oracleRoles p₁) ProbComp}
+    {draw₂ : (path : Path p₁) → QueryImpl (challengeSpec oracleRoles (p₂ path)) ProbComp}
+    {ε₁ : ChallengeNode oracleRoles p₁ → ℝ≥0∞}
+    {ε₂ : (path : Path p₁) → ChallengeNode oracleRoles (p₂ path) → ℝ≥0∞}
+    (h₁ : (oracleVerifier s₁).rbrSoundness inputLanguage midLanguage draw₁ ε₁)
+    (h₂ : ∀ path, (oracleVerifier (s₂ path)).rbrSoundness midLanguage outputLanguage
+      (draw₂ path) (ε₂ path)) :
+    (oracleVerifier fun stmt => (s₁ stmt).bindPath s₂).rbrSoundness inputLanguage outputLanguage
+      ⟨combineDraw oracleRoles p₁ p₂ draw₁ fun path => draw₂ path⟩
+      (combineDraw (m := fun _ => ℝ≥0∞) oracleRoles p₁ p₂ ε₁ ε₂) :=
+  let compat := OracleVerifier.OutputCompatibility.ofAccepts (oracleVerifier s₁)
+    (fun path => oracleVerifier (s₂ path)) (oracleAccepts s₁)
+  ((bindPath_oracleVerifier_agrees_append s₁ s₂ compat).rbrSoundness_iff _ _ _ _).mpr
+    (OracleVerifier.rbrSoundness_append _ _ compat (oracleAccepts s₁) h₁ h₂)
+
+/-- **Round-by-round soundness of `bind`.** If the verifier of `s₁` is round-by-round sound from
+`inputLanguage` to `midLanguage`, and that of `s₂` from `midLanguage` to `outputLanguage`, the
+verifier of `s₁` followed by `s₂` is round-by-round sound from `inputLanguage` to
+`outputLanguage`, with the samplers and the errors combined by `combineDraw`. -/
+theorem rbrSoundness_bind {p₁ p₂ : OracleProtocol}
+    (s₁ : StmtIn → Choreo .oracle (.base In) Mid P Q StmtMid p₁)
+    (s₂ : StmtMid → Choreo .oracle (.base Mid) Out Q R StmtOut p₂)
+    {inputLanguage : Set (StmtIn × In.Data)}
+    {midLanguage : Set (OracleVerifier.Output StmtMid Mid)}
+    {outputLanguage : Set (OracleVerifier.Output StmtOut Out)}
+    {draw₁ : QueryImpl (challengeSpec oracleRoles p₁) ProbComp}
+    {draw₂ : QueryImpl (challengeSpec oracleRoles p₂) ProbComp}
+    {ε₁ : ChallengeNode oracleRoles p₁ → ℝ≥0∞} {ε₂ : ChallengeNode oracleRoles p₂ → ℝ≥0∞}
+    (h₁ : (oracleVerifier s₁).rbrSoundness inputLanguage midLanguage draw₁ ε₁)
+    (h₂ : (oracleVerifier s₂).rbrSoundness midLanguage outputLanguage draw₂ ε₂) :
+    (oracleVerifier fun stmt => (s₁ stmt).bind s₂).rbrSoundness inputLanguage outputLanguage
+      ⟨combineDraw oracleRoles p₁ (fun _ => p₂) draw₁ fun _ => draw₂⟩
+      (combineDraw (m := fun _ => ℝ≥0∞) oracleRoles p₁ (fun _ => p₂) ε₁ fun _ => ε₂) :=
+  rbrSoundness_bindPath (p₂ := fun _ => p₂) s₁ (fun _ => s₂) h₁ fun _ => h₂
+
+end bind
+
+/-! ### Loops -/
+
+section repeatUp
+
+variable {T : ℕ → Type} {B : ℕ → OracleBundle} {W : ℕ → Type} {p : ℕ → OracleProtocol}
+  {Out : OracleBundle} {R StmtOut : Type}
+
+/-- **Round-by-round soundness of a loop.** Let the verifier of round `i` be round-by-round sound
+from the language `lang i` to `lang (i + 1)`, with the sampler `draw i` and the errors `ε i`, for
+every `i < n`, and the verifier of the tail from `lang n` to `outputLanguage`. Then the verifier
+of the loop is round-by-round sound from `lang 0` to `outputLanguage`. Its sampler and its errors
+take, at each challenge node, those of the round or the tail that owns the node
+(`Choreo.repeatNodes`). -/
+theorem rbrSoundness_repeatUp (n : ℕ) {q : OracleProtocol}
+    (body : (i : Fin n) → T i →
+      Choreo .oracle (.base (B i)) (B (i + 1)) (W i) (W (i + 1)) (T (i + 1)) (p i))
+    (tail : T n → Choreo .oracle (.base (B n)) Out (W n) R StmtOut q)
+    (lang : (i : ℕ) → Set (T i × (B i).Data))
+    {outputLanguage : Set (OracleVerifier.Output StmtOut Out)}
+    (draw : (i : Fin n) → QueryImpl (challengeSpec oracleRoles (p i)) ProbComp)
+    (ε : (i : Fin n) → ChallengeNode oracleRoles (p i) → ℝ≥0∞)
+    {drawTail : QueryImpl (challengeSpec oracleRoles q) ProbComp}
+    {εTail : ChallengeNode oracleRoles q → ℝ≥0∞}
+    (hbody : ∀ i : Fin n,
+      (oracleVerifier (body i)).rbrSoundness (lang i) (lang (i + 1)) (draw i) (ε i))
+    (htail : (oracleVerifier tail).rbrSoundness (lang n) outputLanguage drawTail εTail) :
+    (oracleVerifier (repeatUp n body tail)).rbrSoundness (lang 0) outputLanguage
+      ⟨repeatNodes n q (fun i => draw i) drawTail⟩
+      (repeatNodes (M := fun _ => ℝ≥0∞) n q ε εTail) := by
+  induction n generalizing q with
+  | zero => exact htail
+  | succ n ih =>
+    exact ih (fun i => body i.castSucc) _ (fun i => draw i.castSucc) (fun i => ε i.castSucc)
+      (fun i => hbody i.castSucc) (rbrSoundness_bind _ _ (hbody (Fin.last n)) htail)
+
+/-- **Round-by-round soundness of a loop with uniform samplers.** If every round and the tail are
+round-by-round sound with their uniform samplers, the loop is round-by-round sound with the
+uniform sampler of its protocol. -/
+theorem rbrSoundness_repeatUp_uniform (n : ℕ) {q : OracleProtocol}
+    [∀ i, HasUniformChallenges (p i)] [HasUniformChallenges q]
+    (body : (i : Fin n) → T i →
+      Choreo .oracle (.base (B i)) (B (i + 1)) (W i) (W (i + 1)) (T (i + 1)) (p i))
+    (tail : T n → Choreo .oracle (.base (B n)) Out (W n) R StmtOut q)
+    (lang : (i : ℕ) → Set (T i × (B i).Data))
+    {outputLanguage : Set (OracleVerifier.Output StmtOut Out)}
+    (ε : (i : Fin n) → ChallengeNode oracleRoles (p i) → ℝ≥0∞)
+    {εTail : ChallengeNode oracleRoles q → ℝ≥0∞}
+    (hbody : ∀ i : Fin n,
+      (oracleVerifier (body i)).rbrSoundness (lang i) (lang (i + 1)) ⟨uniformDraw (p i)⟩ (ε i))
+    (htail : (oracleVerifier tail).rbrSoundness (lang n) outputLanguage ⟨uniformDraw q⟩ εTail) :
+    (oracleVerifier (repeatUp n body tail)).rbrSoundness (lang 0) outputLanguage
+      ⟨uniformDraw (repeatProtocol p n q)⟩ (repeatNodes (M := fun _ => ℝ≥0∞) n q ε εTail) := by
+  rw [uniformDraw_repeatProtocol]
+  exact rbrSoundness_repeatUp n body tail lang (fun i => ⟨uniformDraw (p i)⟩) ε hbody htail
+
+end repeatUp
+
+/-! ### Errors along a path -/
+
+section paths
+
+variable {P : PFunctor.{1, 0}} {roles : PFunctor.Lens P rolePoly0}
+
+/-- **The error along a path of a loop.** If the errors of round `i` sum to at most `e i` along
+every path of its protocol, and those of the tail to at most `eTail`, the combined errors sum to
+at most `∑ i, e i + eTail` along every path of the loop's protocol. -/
+theorem sum_challengeNodesOn_repeatNodes_le {p : ℕ → FreeM P Unit} :
+    (n : ℕ) → (q : FreeM P Unit) →
+    (ε : (i : Fin n) → ChallengeNode roles (p i) → ℝ≥0∞) →
+    (εTail : ChallengeNode roles q → ℝ≥0∞) → (e : Fin n → ℝ≥0∞) → (eTail : ℝ≥0∞) →
+    (∀ (i : Fin n) path, ∑ c ∈ challengeNodesOn roles (p i) path, ε i c ≤ e i) →
+    (∀ path, ∑ c ∈ challengeNodesOn roles q path, εTail c ≤ eTail) →
+    ∀ path, ∑ c ∈ challengeNodesOn roles (repeatProtocol p n q) path,
+      repeatNodes (M := fun _ => ℝ≥0∞) n q ε εTail c ≤ ∑ i, e i + eTail
+  | 0, _, _, _, _, _, _, htail, path => by simpa using htail path
+  | n + 1, q, ε, εTail, e, eTail, hbody, htail, path => by
+      have h := sum_challengeNodesOn_repeatNodes_le n (FreeM.append (p n) fun _ => q)
+        (fun i => ε i.castSucc)
+        (combineDraw (m := fun _ => ℝ≥0∞) roles (p n) (fun _ => q) (ε (Fin.last n))
+          fun _ => εTail)
+        (fun i => e i.castSucc) (e (Fin.last n) + eTail) (fun i => hbody i.castSucc)
+        (fun path' => by
+          rw [sum_challengeNodesOn_combineDraw]
+          exact add_le_add (hbody (Fin.last n) _) (htail _))
+        path
+      rw [Fin.sum_univ_castSucc, add_assoc]
+      exact h
+
+/-- **The number of challenges along a path of a loop.** If every path of round `i`'s protocol
+meets at most `k i` challenges, and every path of the tail's at most `kTail`, every path of the
+loop's protocol meets at most `∑ i, k i + kTail`. -/
+theorem card_challengeNodesOn_repeatProtocol_le {p : ℕ → FreeM P Unit} :
+    (n : ℕ) → (q : FreeM P Unit) → (k : Fin n → ℕ) → (kTail : ℕ) →
+    (∀ (i : Fin n) path, (challengeNodesOn roles (p i) path).card ≤ k i) →
+    (∀ path, (challengeNodesOn roles q path).card ≤ kTail) →
+    ∀ path, (challengeNodesOn roles (repeatProtocol p n q) path).card ≤ ∑ i, k i + kTail
+  | 0, _, _, _, _, htail, path => by simpa using htail path
+  | n + 1, q, k, kTail, hbody, htail, path => by
+      have h := card_challengeNodesOn_repeatProtocol_le n (FreeM.append (p n) fun _ => q)
+        (fun i => k i.castSucc) (k (Fin.last n) + kTail) (fun i => hbody i.castSucc)
+        (fun path' => by
+          rw [card_challengeNodesOn_append]
+          exact Nat.add_le_add (hbody (Fin.last n) _) (htail _))
+        path
+      rw [Fin.sum_univ_castSucc, add_assoc]
+      exact h
+
+end paths
+
+/-! ### Soundness -/
+
+section soundness
+
+variable {StmtIn : Type} {protocol : OracleProtocol} {StmtOut : Type}
+  {inputOracles outputOracles : OracleBundle}
+
+/-- **Soundness from round-by-round soundness and a path bound.** If the errors sum to at most
+`E` along every path of the protocol, round-by-round soundness gives soundness with error `E`, for
+the stateless challenge oracle of the same sampler. -/
+theorem soundness_of_rbrSoundness_le
+    {V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles}
+    {inputLanguage : Set (StmtIn × inputOracles.Data)}
+    {outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles)}
+    {draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp}
+    {ε : ChallengeNode oracleRoles protocol → ℝ≥0∞} {E : ℝ≥0∞}
+    (h : V.rbrSoundness inputLanguage outputLanguage draw ε)
+    (hE : ∀ path, ∑ c ∈ challengeNodesOn oracleRoles protocol path, ε c ≤ E) :
+    V.soundness (.ofStateless draw) inputLanguage outputLanguage E := by
+  have hs := OracleVerifier.soundness_of_rbrSoundness h
+  rw [OracleVerifier.soundness_iff] at hs ⊢
+  intro ProverOut stmt hlang prover
+  exact (hs ProverOut stmt hlang prover).trans (iSup_le hE)
+
+variable {T : ℕ → Type} {B : ℕ → OracleBundle} {W : ℕ → Type} {p : ℕ → OracleProtocol}
+  {Out : OracleBundle} {R : Type}
+
+/-- **Soundness of a loop with summed errors.** Under the hypotheses of `rbrSoundness_repeatUp`,
+if the errors of round `i` sum to at most `e i` along every path of its protocol, and those of the
+tail to at most `eTail`, the loop is sound from `lang 0` to `outputLanguage` with error
+`∑ i, e i + eTail`, for the stateless challenge oracle of the combined sampler. -/
+theorem soundness_repeatUp (n : ℕ) {q : OracleProtocol}
+    (body : (i : Fin n) → T i →
+      Choreo .oracle (.base (B i)) (B (i + 1)) (W i) (W (i + 1)) (T (i + 1)) (p i))
+    (tail : T n → Choreo .oracle (.base (B n)) Out (W n) R StmtOut q)
+    (lang : (i : ℕ) → Set (T i × (B i).Data))
+    {outputLanguage : Set (OracleVerifier.Output StmtOut Out)}
+    (draw : (i : Fin n) → QueryImpl (challengeSpec oracleRoles (p i)) ProbComp)
+    (ε : (i : Fin n) → ChallengeNode oracleRoles (p i) → ℝ≥0∞)
+    {drawTail : QueryImpl (challengeSpec oracleRoles q) ProbComp}
+    {εTail : ChallengeNode oracleRoles q → ℝ≥0∞} (e : Fin n → ℝ≥0∞) (eTail : ℝ≥0∞)
+    (hbody : ∀ i : Fin n,
+      (oracleVerifier (body i)).rbrSoundness (lang i) (lang (i + 1)) (draw i) (ε i))
+    (htail : (oracleVerifier tail).rbrSoundness (lang n) outputLanguage drawTail εTail)
+    (he : ∀ (i : Fin n) path, ∑ c ∈ challengeNodesOn oracleRoles (p i) path, ε i c ≤ e i)
+    (heTail : ∀ path, ∑ c ∈ challengeNodesOn oracleRoles q path, εTail c ≤ eTail) :
+    (oracleVerifier (repeatUp n body tail)).soundness
+      (.ofStateless ⟨repeatNodes n q (fun i => draw i) drawTail⟩) (lang 0) outputLanguage
+      (∑ i, e i + eTail) :=
+  soundness_of_rbrSoundness_le (rbrSoundness_repeatUp n body tail lang draw ε hbody htail)
+    (sum_challengeNodesOn_repeatNodes_le n q ε εTail e eTail he heTail)
+
+end soundness
+
+end Choreo
+
+end Interactive
