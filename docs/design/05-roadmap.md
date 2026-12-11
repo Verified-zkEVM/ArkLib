@@ -56,6 +56,19 @@ port a protocol.
    with a nontrivial witness, for example a committed or hidden polynomial. State the witness
    relation explicitly and prove `OracleVerifier.rbrKnowledgeSoundness` for the actual verifier,
    with challenge draws that read only the verifier view.
+   `OracleVerifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness`
+   (`Security/Implications/KnowledgeSoundness.lean`) gives straight-line knowledge soundness, with
+   the state function's backward maps as the extractor, under two further conditions. First, it
+   takes the node form `OracleVerifier.rbrKnowledgeSoundnessOfNodes`, in which the draw and the
+   error depend only on the challenge node. It does not cover draws that read the verifier view.
+   Second, it needs a decoder compatible with the output relation: a map `decode` from the
+   prover's output witness to an output witness of the state function, and the hypothesis `hrel`.
+   `hrel` asks that `decode` gives a valid output witness whenever the verifier accepts and the
+   output decoder reads a related witness from the prover's output. With stage programs
+   (`MeasuredKnowledgeStateFunction`) and a budgeted program for `decode`,
+   `OracleVerifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness`
+   (`Security/Implications/MeasuredKnowledgeSoundness.lean`) also bounds the operation counts of
+   that extractor. The client should name such stage programs.
 3. **FRI slice.** Use a derived virtual oracle view and prove a two-way bridge to the established
    legacy presentation. The `Choreo` scripts of FRI ([D17](interaction-rebuild/D17-fri.md)) prove
    codeword completeness in the interaction layer, and their soundness is to be proved there
@@ -155,9 +168,16 @@ extraction models, and zero-knowledge interfaces. The
 renames in #1698, has merged.
 
 **From state restoration to compiled protocols.** The interaction-layer state-restoration theorem
-bounds the restoration game for the interaction-layer verifier. Fiat–Shamir and BCS still need bridges that state their
-entropy, salt, replay, budget and loss assumptions, and a concrete interaction-layer verifier realization
-with its terminal witness relations for each protocol. The
+bounds the restoration game for the interaction-layer verifier. Fiat–Shamir has a bridge through
+it: `Verifier.fiatShamir_knowledgeSoundness_of_rbrKnowledgeSoundness`
+(`ArkLib/Interactive/FiatShamir/KnowledgeSoundness.lean`) gives knowledge soundness of the
+Fiat–Shamir transform of a plain verifier, with a cached keyed challenge oracle, from round-by-round
+knowledge soundness. `Choreo.fiatShamir_knowledgeSoundness_of_rbrKnowledgeSoundness`
+(`ArkLib/Interactive/Choreo/FiatShamir.lean`) applies it to the oracle verifier of a script with
+uniform challenges, and a test applies it to two rounds of Sum-check. Two pieces remain, both
+intended, not existing. Concrete protocol clients (FRI, Basefold, Spartan) need a Choreo
+round-by-round knowledge theorem and a terminal witness relation and decoder for each protocol.
+BCS needs a bridge that states its entropy, salt, replay, budget and loss assumptions. The
 [security chapter](03-adversarial-oracle-execution.md#5-state-restoration) specifies the targets.
 A causal query-trace interface and a reusable conditioning facade were not needed for the
 state-restoration proof; add them upstream only when one of these bridges requires them.
@@ -190,7 +210,19 @@ under protocol append and under a change of input statement (the deleted generic
 budget under the [knowledge-composition interface](03-adversarial-oracle-execution.md#6-extractors-and-knowledge-composition).
 The existing per-path fold and role/depth theorems do not establish that closure. Complete
 execution additionally needs intermediate-size and conversion-cost bounds.
-Current native clients are acceptance fixtures. Legacy tree/escape resource scoping is another
+Current native clients are acceptance fixtures. The measured straight-line theorems
+(`Verifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness`, its oracle and
+Choreo forms) bound the stage programs by one common step bound per move. Two pieces are intended,
+not existing. An end-to-end measured theorem for FRI waits for FRI's interaction-layer
+round-by-round knowledge soundness and its stage programs. A measured form of
+`Choreo.srKnowledgeSoundness_of_rbrKnowledgeSoundness` needs a named plain image of the supplied
+oracle state function, with its local bound, and a lemma that transports `extractAlong` from the
+plain image to the oracle function at `p.ofPlainTranscript tr`. Today
+`OracleProtocol.rbrKnowledgeSoundness_toPlain_iff` builds that image inside an existential proof,
+from the private helpers `stepOfPlain` and `leafOfPlain`. The cost proof can then run the original
+oracle stage programs at `p.ofPlainTranscript tr`, with no transport of measured stages. The world
+and sampler facts are already public (`OracleVerifier.toPlain_validAcceptance_iff_ofPlainTranscript`,
+`Choreo.prEvent_challengeQueryImpl_toPlain`). Legacy tree/escape resource scoping is another
 priority; obtaining a tree and producing an escape remain separate from processing it.
 
 ### Operation and execution follow-ups
