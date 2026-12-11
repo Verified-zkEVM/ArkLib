@@ -51,7 +51,7 @@ local instance : Fact (Nat.Prime (ringChar (ZMod 2))) := ⟨CharP.prime_ringChar
 def rawBasis : Module.Basis (Fin 4) (ZMod 2) L :=
   Module.finBasisOfFinrankEq (ZMod 2) L (GaloisField.finrank 2 (by decide))
 
-/-- `rawBasis` divided by its first element, so that the first element is `1`. -/
+/-- The normalized basis obtained by dividing each element of `rawBasis` by its first element. -/
 def basis : Module.Basis (Fin 4) (ZMod 2) L :=
   rawBasis.map ((Units.mk0 (rawBasis 0) (rawBasis.ne_zero 0)).mulLeftLinearEquiv
     (ZMod 2) L).symm
@@ -120,7 +120,7 @@ example (v : Fin (1 * (1 + 1) + 1) → Fin 2) (s : L) :
 example : (queryChecks β (ϑ := 1) w r' 1 ![0, 1, 1]).all VerifierCheck.holds = false :=
   queryChecks_rejects _
 
--- The level-`0` statements share the index `0 : Fin 4`, so `rw` passes from one to the other.
+-- The level-`0` statements share the index `0 : Fin 4` and compose by rewriting.
 example (s c : L) :
     Pr{let v ← $ᵗ (Fin (1 * (1 + 1) + 1) → Fin 2)}[
         (queryChecks β (ϑ := 1) w r' c v).all VerifierCheck.holds = true] =

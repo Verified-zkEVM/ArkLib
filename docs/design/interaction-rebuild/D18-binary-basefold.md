@@ -383,11 +383,12 @@ legacy specification, steps and phases. All six items are done.
    a domain point with `setBlock`, `foldFiber` and the new `iteratedFold`.
    `blockFold_eq_iteratedFold` states `blockFold` as the legacy `iteratedFold`.
    `all_queryChecks_iff`, in `Choreo/Protocol.lean` since it uses only the new protocol, unfolds
-   the checks into `blockFold` equations, and `all_queryChecks_iff_iteratedFold` states that every check of `queryChecks` passes iff the
-   legacy iterated folds match the next words and `c`. These statements take `[NeZero R]`, which
-   the legacy fold needs. In `BridgeQuery.lean`, `logicalCheckSingleRepetition_iff_all_queryChecks`
-   states that `LogicalCheckSingleRepetition` accepts at `sDomainPoint 𝔽q hb h 0 v` iff every check
-   of `queryChecks β w r' c v` passes, for `ℓ = ϑ · (k + 1)`. The legacy side takes the words as
+   the checks into `blockFold` equations, and `all_queryChecks_iff_iteratedFold` states that every
+   check of `queryChecks` passes iff the legacy iterated folds match the next words and `c`. The
+   statements about the legacy fold take `[NeZero R]`, which that fold needs. In
+   `BridgeQuery.lean`, `logicalCheckSingleRepetition_iff_all_queryChecks` states that
+   `LogicalCheckSingleRepetition` accepts at `sDomainPoint 𝔽q hb h 0 v` iff every check of
+   `queryChecks β w r' c v` passes, for `ℓ = ϑ · (k + 1)`. The legacy side takes the words as
    the oracles `legacyOracles 𝔽q h w` (oracle `j` is `w j` on `S⁽ʲᶿ⁾`) and the challenges and `c`
    as the statement `legacyFinalStatement r' s c`. The Sum-check target `s` is free, since the check
    does not read it. `iteratedQuotientMap_sDomainPoint` identifies the legacy suffix of a query

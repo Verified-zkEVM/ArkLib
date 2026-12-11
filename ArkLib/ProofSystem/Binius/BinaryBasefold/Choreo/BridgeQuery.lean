@@ -37,7 +37,7 @@ of `ϑ` rounds, in the strict range `ϑ · (k + 1) + R < d` of the legacy domain
 * `iteratedQuotientMap_sDomainPoint`: the iterated quotient map from `S⁽⁰⁾` to `S⁽ʲ⁾` sends the
   point of `v` to the point of `v` in `S⁽ʲ⁾`. This is the legacy suffix of a query point.
 * `prob_sDomainPoint_zero`: for a uniform vector `v`, the point of `v` in `S⁽⁰⁾` is uniform
-  ([DP24], Construction 4.12, query step 1).
+  ([DP24], Construction 4.12, query step 2).
 * `logicalCheckSingleRepetition_iff_all_queryChecks`: the legacy logical check accepts at the
   point of `v` iff every check of `queryChecks` passes.
 * `prob_all_queryChecks_le`: suppose the words `w` are noncompliant, that is, their legacy oracles
