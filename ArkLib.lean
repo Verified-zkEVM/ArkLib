@@ -1289,7 +1289,9 @@ public import ArkLib.ProofSystem.Sumcheck.Impl.Projection
 public import ArkLib.ProofSystem.Sumcheck.Impl.Representation
 public import ArkLib.ProofSystem.Sumcheck.Relative.Basic
 public import ArkLib.ProofSystem.Sumcheck.Relative.Chain
+public import ArkLib.ProofSystem.Sumcheck.Relative.Checked
 public import ArkLib.ProofSystem.Sumcheck.Relative.FinalEval
+public import ArkLib.ProofSystem.Sumcheck.Relative.Loop
 public import ArkLib.ProofSystem.Sumcheck.Relative.Round
 public import ArkLib.ProofSystem.Sumcheck.Relative.Summand
 public import ArkLib.ProofSystem.Sumcheck.Relative.ZeroCheck
