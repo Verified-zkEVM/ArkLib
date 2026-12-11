@@ -51,10 +51,17 @@ node and value reads of `interpolateNodal`, the coefficient reads of Horner eval
   domain points `ω z` from `ω` and `s`;
 * reading the words `w` and the challenges `α`, and building the node and value arrays of the
   interpolations from the words;
+* direct access to the supplied final polynomial `q` and to the length of its coefficient array.
+  Horner evaluation charges one coefficient read per coefficient of `q`, and nothing else
+  charges for `q`;
 * index arithmetic, list traversal, the scan's bookkeeping and the code between instructions;
 * the bit complexity of field elements.
 
-The bounds are therefore operation counts for the stated instruction set, not running time.
+The bounds are therefore operation counts for the stated instruction set, not running time. The
+legacy extractor (`ArkLib/ProofSystem/Fri/Spec/Extraction/`) charges more: reads of the retained
+words, domain points, challenges and final polynomial, a request for the degree of the final
+polynomial, setup and cache operations, and point arithmetic such as the squarings that compute
+projected query points. The count of this module is narrower in those respects.
 
 ## Main definitions
 
@@ -90,18 +97,27 @@ The bounds are therefore operation counts for the stated instruction set, not ru
   (`CompPoly.costAtMost_arithmeticMeasuredProgram_iff`). A profile bound bounds every execution
   path.
 * **The interpolation budget.** The extractor interpolates at the `m ≤ D` kept positions. The
-  budget `nodalInterpolationProfileBound m` is not monotone in `m`, and the extractor's budget uses
-  its largest value over `m ≤ D`, `nodalInterpolationProfileBoundUpTo D`.
+  budget `nodalInterpolationProfileBound m` is not monotone in `m`. The extractor's budget uses
+  `nodalInterpolationProfileBoundUpTo D`, the componentwise maximum of
+  `nodalInterpolationProfileBound m` over at most `D` nodes. No single node count need maximize
+  every coordinate: at `D = 4` the maximum of `add` comes from four nodes and the maximum of `eq`
+  from three.
 * **What the closed form overcounts.** `extractCostBound_le` charges every one of the `2 ^ n`
   positions all `k + 1` fold checks and the evaluation of `q`, while the scan stops at a
-  position's first failing check and after `D` kept positions. It charges every level the largest
-  fiber size `M`, and it uses the factor `8` of `nodalInterpolationProfileBound_le_eight_mul_sq`
-  for all five field coordinates.
+  position's first failing check and after `D` kept positions. It charges every level `M`, a
+  common upper bound on the fiber sizes, and it uses the factor `8` of
+  `nodalInterpolationProfileBound_le_eight_mul_sq` for all five field coordinates. Its term
+  `8 * D ^ 2` budgets the final interpolation through the cap `D` on the number of kept
+  positions.
 * **The knowledge state function.** `extractBudgetedProgram` is meant to be the program of the
   query round's leaf stage in a measured knowledge state function for `fri`
-  (`KnowledgeStateFunction.MeasuredStages`). That state function needs a measured composition,
-  `MeasuredStages` for `KnowledgeStateFunction.append` and for the Choreo `bind` and `repeatUp`
-  rules, which is intended, not existing.
+  (`KnowledgeStateFunction.MeasuredStages`). The query round's leaf map receives every final
+  statement, including one whose final polynomial fails the degree check. A leaf stage is indexed
+  by the statement and the transcript prefix, which fix `q`, and it can choose
+  `e := q.val.size`. A uniform cap `e = d` needs the degree-check hypothesis `q.natDegree < d`.
+  That state function also needs a measured composition, `MeasuredStages` for
+  `KnowledgeStateFunction.append` and for the Choreo `bind` and `repeatUp` rules, which is
+  intended, not existing.
 
 ## References
 
@@ -424,19 +440,20 @@ private theorem sum_last_level (k a : ℕ) :
   rw [Fin.sum_univ_castSucc]
   simp
 
-/-- **The closed form of the extractor's field operations.** Let every fiber size `2 ^ s j` be at
-most `M`, for example `M = 2 ^ (max_j s j)`, and let the final polynomial have at most `e`
-coefficients. Then the extractor makes at most
+/-- **The closed form of the extractor's field operations.** Let `M` be a common upper bound on
+the fiber sizes `2 ^ s j`, for example `M = 2 ^ (max_j s j)`, and let the final polynomial have at
+most `e` coefficients. Then the budget `extractCostBound n s d e` allows at most
 `2 ^ n * ((k + 1) * (8 * M ^ 2 + M + 1) + e) + 8 * D ^ 2` additions, and as many subtractions,
 multiplications, inversions and equality tests, where `D = 2 ^ (∑ j, s j) * d`.
 
 The bound charges every one of the `2 ^ n` positions all `k + 1` fold checks and the evaluation of
 the final polynomial, while the scan stops at a position's first failing check and after `D` kept
-positions. It charges every level the largest fiber size `M`. Each fold check is charged
-`8 * M ^ 2` for the interpolation, `M` for the evaluation of the interpolant and one equality
-test. The factor `8` is the one of `nodalInterpolationProfileBound_le_eight_mul_sq`, which covers
-the additions of the nodal method and the Lagrange-basis fallback below four nodes, and it is
-used for all five coordinates. -/
+positions. It charges every level the common bound `M`. Each fold check is charged `8 * M ^ 2` for
+the interpolation, `M` for the evaluation of the interpolant and one equality test. The term
+`8 * D ^ 2` budgets the final interpolation through the cap `D` on the number of kept positions.
+The factor `8` is the one of `nodalInterpolationProfileBound_le_eight_mul_sq`, which covers the
+additions of the nodal method and the Lagrange-basis fallback below four nodes, and it is used for
+all five coordinates. -/
 theorem extractCostBound_le (e M : ℕ) (hM : ∀ j, 2 ^ (s j : ℕ) ≤ M) {kind : ArithmeticCostKind}
     (hkind : kind ∈ [.add, .sub, .mul, .inv, .eq]) :
     extractCostBound n s d e kind ≤

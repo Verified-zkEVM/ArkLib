@@ -26,9 +26,10 @@ Below four nodes the nodal method costs more than `interpolate` in some coordina
 `interpolateNodal` calls `interpolate` there. Its budget `nodalInterpolationProfileBound` has the
 same case split, and `nodalInterpolationProfileBound_le` shows that it is at most
 `interpolationProfileBound` in every coordinate at every size. Because of the case split it is
-not monotone in the number of nodes. `nodalInterpolationProfileBoundUpTo m` is the largest budget
-on at most `m` nodes, and `nodalInterpolationProfileBoundUpTo_le_eight_mul_sq` bounds each of its
-field-operation coordinates by `8 * m ^ 2`.
+not monotone in the number of nodes. `nodalInterpolationProfileBoundUpTo m` is the componentwise
+maximum of the budgets on at most `m` nodes, and
+`nodalInterpolationProfileBoundUpTo_le_eight_mul_sq` bounds each of its field-operation coordinates
+by `8 * m ^ 2`.
 
 `evalRawHorner` evaluates a coefficient array by Horner's method. On `n` coefficients it makes `n`
 coefficient reads, multiplications and additions and `n + 1` metadata ticks
@@ -440,10 +441,12 @@ theorem profileArithmetic_interpolateNodal_le (nodes values : Array F) (m : ℕ)
   · simpa only [interpolateNodal, ite_eq_right hm]
       using profileArithmetic_interpolateNodalCore_le nodes values m hm kind
 
-/-- **Per-kind budget of `interpolateNodal` on at most `m` nodes**: the largest
+/-- **Per-kind budget of `interpolateNodal` on at most `m` nodes**: the componentwise maximum of
 `nodalInterpolationProfileBound j` over `j ≤ m`. The budget `nodalInterpolationProfileBound` is
 not monotone in the number of nodes: its value on three nodes, the budget of the Lagrange-basis
-fallback, has more subtractions, inversions and equality tests than its value on four nodes. -/
+fallback, has more subtractions, inversions and equality tests than its value on four nodes. No
+single node count need maximize every coordinate: at `m = 4` the maximum of `add` comes from four
+nodes and the maximum of `eq` from three. -/
 def nodalInterpolationProfileBoundUpTo (m : ℕ) (kind : ArithmeticCostKind) : ℕ :=
   (Finset.range (m + 1)).sup fun j ↦ nodalInterpolationProfileBound j kind
 

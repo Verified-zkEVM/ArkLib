@@ -721,27 +721,43 @@ needed.
   together, as a program over `CompPoly.ArithmeticSpec F` (`extractProgram`). Each fold check
   interpolates the word at the `2 ^ s i` fiber points with `interpolateNodal`, evaluates the
   interpolant at `α i` by Horner's method and makes one equality test. The program returns
-  `extractPolynomial` (`profileArithmetic_extractProgram_fst`). For a final polynomial of at most
-  `e` coefficients, its instructions on every execution path are at most `extractCostBound n s d e`
-  for each kind (`profileArithmetic_extractProgram_le`). This budget charges every position all
-  `k + 1` fold checks and the interpolation the largest value of `nodalInterpolationProfileBound`
-  up to `D` nodes, because that bound is not monotone in the number of nodes. Its additions,
-  subtractions, multiplications, inversions and equality tests are each at most
-  `2 ^ n * ((k + 1) * (8 * M ^ 2 + M + 1) + e) + 8 * D ^ 2`, where `M` bounds every fiber size
-  `2 ^ s j` (`extractCostBound_le`). The fold check at the last level evaluates `q`, and no other
-  part of the input bounds the number of coefficients of `q`. The budget therefore takes the bound
-  `e`, and `e = d` serves every `q` of degree less than `d`
-  (`profileArithmetic_extractProgram_le_of_natDegree_lt`). `extractBudgetedProgram` packages the
-  program as a `BudgetedProgram` on the inputs `(w, α, q)` with at most `e` coefficients in `q`.
-  The program charges field operations and the reads of the interpolation and Horner programs. It
-  does not charge computing fiber, fold and domain points, reading `w` and `α`, or index and list
-  bookkeeping. No measured state function for `fri` (`MeasuredExtraction`) is given.
-  `extractBudgetedProgram` is the intended program of the query round's leaf stage, but a
-  measured state function for `fri` needs measured composition: `MeasuredStages` for
-  `KnowledgeStateFunction.append` and for the Choreo `bind` and `repeatUp` rules. That
-  composition is intended, not existing. The composition theorems also give the state function
-  of `fri` only inside an existential. The legacy cost bounds (`Fri/Spec/Extraction/*Cost.lean`)
-  are for the legacy program.
+  `extractPolynomial` (`profileArithmetic_extractProgram_fst`).
+  - *Budget.* For a final polynomial of at most `e` coefficients, the program's instructions on
+    every execution path are at most `extractCostBound n s d e` for each kind
+    (`profileArithmetic_extractProgram_le`). This budget charges every position all `k + 1` fold
+    checks. It charges the final interpolation `nodalInterpolationProfileBoundUpTo D`, the
+    componentwise maximum of `nodalInterpolationProfileBound` over at most `D` nodes, because that
+    bound is not monotone in the number of nodes. No single node count need maximize every
+    coordinate: at `D = 4` the maximum of `add` comes from four nodes and the maximum of `eq` from
+    three. The additions, subtractions, multiplications, inversions and equality tests of the
+    budget are each at most `2 ^ n * ((k + 1) * (8 * M ^ 2 + M + 1) + e) + 8 * D ^ 2`, where `M`
+    is a common upper bound on the fiber sizes `2 ^ s j` (`extractCostBound_le`). The term
+    `8 * D ^ 2` budgets the final interpolation through the cap `D` on the number of kept
+    positions.
+  - *The cap on `q` and the leaf stage.* The fold check at the last level evaluates `q`, and no
+    other part of the input bounds the number of coefficients of `q`. The budget therefore takes
+    the cap `e`. `extractBudgetedProgram` packages the program as a `BudgetedProgram` on the
+    inputs `(w, α, q)` with at most `e` coefficients in `q`. The query round's leaf map receives
+    every final statement, including one whose final polynomial fails the degree check. A leaf
+    stage of `MeasuredStages` is indexed by the statement and the transcript prefix, which fix
+    `q`, and it can choose `e := q.val.size`. A uniform cap `e = d` needs the degree-check
+    hypothesis `q.natDegree < d` (`profileArithmetic_extractProgram_le_of_natDegree_lt`).
+  - *Accounting.* The program charges field operations and the reads of the interpolation and
+    Horner programs. It does not charge computing fiber, fold and domain points, reading `w` and
+    `α`, or index and list bookkeeping. Direct access to the supplied `q` and to the length of
+    its coefficient array has no separate instruction charge. The legacy extractor charges more:
+    reads of the retained words, domain points, challenges and final polynomial, a request for the
+    degree of the final polynomial, setup and cache operations, and point arithmetic such as the
+    squarings that compute projected query points. The count of `ExtractionCost.lean` is narrower
+    in those respects. The legacy extractor also rejects a final polynomial of degree at least `d`
+    before its scan, and its budget needs no cap on `q`. The legacy cost bounds
+    (`Fri/Spec/Extraction/*Cost.lean`) are for the legacy program.
+  - *No measured state function.* No measured state function for `fri` (`MeasuredExtraction`) is
+    given. `extractBudgetedProgram` is the intended program of the query round's leaf stage, but
+    a measured state function for `fri` needs measured composition: `MeasuredStages` for
+    `KnowledgeStateFunction.append` and for the Choreo `bind` and `repeatUp` rules. That
+    composition is intended, not existing. The composition theorems also give the state function
+    of `fri` only inside an existential.
 - **Batched FRI.** Knowledge soundness of `batchedFri` is intended, not existing.
 
 ## 9. Batched FRI
