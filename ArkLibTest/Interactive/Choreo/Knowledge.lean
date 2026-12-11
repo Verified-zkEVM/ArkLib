@@ -22,10 +22,11 @@ and the prover knows a square root `w` of `x`. The prover first sends `w` as an 
    challenge step's soundness (`Choreo.rbrKnowledgeSoundness_of_rbrSoundness`) and
    `Choreo.rbrKnowledgeSoundness_bind`.
 5. A script that reads a parameter from its input. For a fixed scale `a`, `scaleStep a` sends a
-   challenge and multiplies the claim by `a`. The script `readScale` reads `a` from its input
-   `(a, c)` and runs `scaleStep a` on `c`. Its round-by-round knowledge soundness follows from that
-   of `scaleStep a` for every `a`, by `Choreo.rbrKnowledgeSoundness_comap` and
-   `Choreo.rbrKnowledgeSoundness_param`. The input relation depends on `a`.
+   challenge and maps the claim `c` to `a * c + a`, which is not symmetric in `a` and `c`. The
+   script `readScale` reads `a` from its input `(a, c)` and runs `scaleStep a` on `c`. Its
+   round-by-round knowledge soundness follows from that of `scaleStep a` for every `a`, by
+   `Choreo.rbrKnowledgeSoundness_comap` and `Choreo.rbrKnowledgeSoundness_param`. The input
+   relation depends on `a`.
 6. The new theorems use only the standard axioms.
 -/
 
@@ -128,19 +129,19 @@ theorem toy_rbrKnowledgeSoundness
 
 /-! ### 5. A script that reads a parameter from its input -/
 
-/-- The claims about the witness oracle for the scale `a`: the oracle holds a square root of `a`
-times the claim. -/
+/-- The claims about the witness oracle for the scale `a`: the oracle holds a square root of
+`a * c + a`, for the claim `c`. -/
 def scaledLang (a : F) : Set (OracleVerifier.Output F (Committed F)) :=
-  {o | o.2.2 * o.2.2 = a * o.1}
+  {o | o.2.2 * o.2.2 = a * o.1 + a}
 
 /-- The step for a fixed scale `a`: the verifier sends a challenge `r`, and the output statement
-is the claim times `a`, with `r`. -/
+is `a * c + a` for the claim `c`, with `r`. -/
 def scaleStep (a : F) : OracleScript F (Committed F) (F × F) (Committed F)
     (OracleProtocol.challenge F OracleProtocol.done) :=
   protocol
     input c, oracles M
     verifier sends challenge r : F
-    output (a * c, r), oracles M
+    output (a * c + a, r), oracles M
 
 /-- The script that reads the scale `a` from its input `(a, c)`. -/
 def readScale : OracleScript (F × F) (Committed F) (F × F) (Committed F)
@@ -148,7 +149,7 @@ def readScale : OracleScript (F × F) (Committed F) (F × F) (Committed F)
   protocol
     input (a, c), oracles M
     verifier sends challenge r : F
-    output (a * c, r), oracles M
+    output (a * c + a, r), oracles M
 
 /-- `readScale` runs `scaleStep a` on `c`, for the scale `a` of its input `(a, c)`. -/
 example : readScale (F := F) = fun x => scaleStep x.1 x.2 :=
