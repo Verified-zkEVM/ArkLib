@@ -38,15 +38,18 @@ It is round-by-round sound by `Choreo.rbrSoundness_repeatDown_uniform` and `roun
 with error `sumcheckRbrError`, which is `deg / |R|` at every challenge. Every path meets `n`
 challenges, and `Choreo.soundness_of_rbrSoundness_le` gives soundness with error `n * deg / |R|`.
 Round-by-round knowledge soundness with witness `Unit` follows by
-`Choreo.rbrKnowledgeSoundness_repeatDown_uniform`.
+`Choreo.rbrKnowledgeSoundness_repeatDown_uniform`. The soundness theorems are stated for the
+verifier of `S.sumcheck D n`, with `W := Unit`. The verifier is the same for every `W`
+(`oracleVerifier_sumcheck`).
 
 ## Main definitions
 
 * `Sumcheck.Relative.sumcheckProtocol`: the protocol of the loop, `n` copies of `roundProtocol`.
 * `Sumcheck.Relative.sumcheckRbrError`: the round-by-round error of the loop, `deg / |R|` at the
   challenge of every round.
-* `Sumcheck.Relative.sumcheckChallenges`: the challenges of a transcript of the loop, in draw
-  order.
+* `Sumcheck.Relative.sumcheckChallenges`, `Sumcheck.Relative.sumcheckMessages`: the challenges
+  and the messages of a transcript of the loop, in the order of the rounds.
+* `Sumcheck.Relative.sumcheckTarget`: the target of the final claim of the loop on a transcript.
 * `Sumcheck.Relative.Summand.sumcheck`: the loop as a `Choreo` script.
 
 ## Main statements
@@ -58,6 +61,14 @@ Round-by-round knowledge soundness with witness `Unit` follows by
   `Sumcheck.Relative.Summand.output_sumcheck_of_verifyWith_eq_some`: the output statement of the
   loop holds `S.fixStmts r` of the input statement and the output oracle data is
   `S.fixOracles r` of the input data, where `r` lists the challenges in draw order.
+* `Sumcheck.Relative.Summand.eval_sumcheck_target`,
+  `Sumcheck.Relative.Summand.eval_sumcheck_succ_target`: the target of the output claim is
+  `sumcheckTarget`. It is the input target with no rounds, and the last message evaluated at the
+  last challenge after `n + 1` rounds.
+* `Sumcheck.Relative.Summand.output_sumcheck_eq_of_verifyWith_eq_some`: the full statement that
+  the verifier accepts, for every type of prover state.
+* `Sumcheck.Relative.Summand.oracleVerifier_sumcheck`: the verifier of the loop does not depend on
+  the type `W` of prover state, so the security theorems below hold for every `W`.
 * `Sumcheck.Relative.Summand.sumcheck_perfectlyComplete`,
   `Sumcheck.Relative.Summand.sumcheck_completeness`,
   `Sumcheck.Relative.Summand.sumcheck_completeness_top`: the loop is perfectly complete.
@@ -88,7 +99,7 @@ namespace Sumcheck.Relative
 
 open scoped ENNReal NNReal Interactive.Choreo.ProtocolNotation
 open CPoly CompPoly Interactive Interaction OracleComp PFunctor FreeM
-open Sumcheck.Impl.Representation (evaluate)
+open Sumcheck.Impl.Representation (Message evaluate)
 
 section Protocol
 
@@ -122,6 +133,45 @@ and the function reads `r` from it. -/
 def sumcheckChallenges : (n : ℕ) → OracleTranscript (sumcheckProtocol R deg n) → Fin n → R
   | 0, _ => Fin.elim0
   | n + 1, ⟨_, r, tr⟩ => Fin.cons r (sumcheckChallenges n tr)
+
+/-- **The messages of a transcript of the loop, in send order.** Entry `0` is the message of the
+first round, which runs with `n` variables left. The transcript of each round is `⟨g, r, ⟨⟩⟩`,
+and the function reads `g` from it. -/
+def sumcheckMessages :
+    (n : ℕ) → OracleTranscript (sumcheckProtocol R deg n) → Fin n → Message R deg
+  | 0, _ => Fin.elim0
+  | n + 1, ⟨g, _, tr⟩ => Fin.cons g (sumcheckMessages n tr)
+
+/-- **The target of the final claim of the loop**, from the input target `t`. Each round replaces
+the target by its message `g` evaluated at its challenge `r`. With no rounds the target stays `t`
+(`sumcheckTarget_zero`); after `n + 1` rounds it is the last message evaluated at the last
+challenge (`sumcheckTarget_succ`). -/
+def sumcheckTarget : (n : ℕ) → R → OracleTranscript (sumcheckProtocol R deg n) → R
+  | 0, t, _ => t
+  | n + 1, _, ⟨g, r, tr⟩ => sumcheckTarget n (evaluate R deg g r) tr
+
+/-- With no rounds, the target of the final claim is the input target. -/
+@[simp]
+theorem sumcheckTarget_zero (t : R) (tr : OracleTranscript (sumcheckProtocol R deg 0)) :
+    sumcheckTarget R deg 0 t tr = t :=
+  rfl
+
+/-- **The target after `n + 1` rounds** is the last message evaluated at the last challenge: the
+message and the challenge of the round with one variable left, entry `Fin.last n` of
+`sumcheckMessages` and of `sumcheckChallenges`. It does not depend on the input target. -/
+theorem sumcheckTarget_succ (n : ℕ) (t : R)
+    (tr : OracleTranscript (sumcheckProtocol R deg (n + 1))) :
+    sumcheckTarget R deg (n + 1) t tr =
+      evaluate R deg (sumcheckMessages R deg (n + 1) tr (Fin.last n))
+        (sumcheckChallenges R deg (n + 1) tr (Fin.last n)) := by
+  induction n generalizing t with
+  | zero =>
+    obtain ⟨g, r, ⟨⟩⟩ := tr
+    rfl
+  | succ n ih =>
+    obtain ⟨g, r, tr⟩ := tr
+    rw [← Fin.succ_last]
+    exact ih (evaluate R deg g r) tr
 
 /-- Every path of one round meets its one challenge: the sum of a constant `e` over the challenges
 on a path is at most `e`. -/
@@ -200,6 +250,32 @@ theorem sumcheck_succ (n : ℕ) (W : Type) :
     S.sumcheck D (n + 1) W = fun c => (S.round D n W c).bind (S.sumcheck D n W) :=
   rfl
 
+/-- **The public part of the loop does not depend on the prover state.** On every claim `c`, the
+script `S.sumcheck D n W c` has the public part of `S.sumcheck D n Unit c`: each round has the
+same public part for every `W`, and `Choreo.toPublic_bind` composes the rounds. -/
+theorem toPublic_sumcheck (n : ℕ) (W : Type) (c : R × S.Stmt n) :
+    (S.sumcheck D n W c).toPublic = (S.sumcheck D n Unit c).toPublic := by
+  induction n with
+  | zero => rfl
+  | succ n ih =>
+    change ((S.round D n W c).bind (S.sumcheck D n W)).toPublic =
+      ((S.round D n Unit c).bind (S.sumcheck D n Unit)).toPublic
+    rw [Choreo.toPublic_bind, Choreo.toPublic_bind]
+    have h : (fun (_ : Path (roundProtocol R deg)) mid => (S.sumcheck D n W mid).toPublic) =
+        fun _ mid => (S.sumcheck D n Unit mid).toPublic :=
+      funext fun _ => funext ih
+    rw [h]
+    rfl
+
+/-- **The verifier of the loop does not depend on the prover state.** The script of
+`S.sumcheck D n W` differs from that of `S.sumcheck D n`, where `W := Unit`, only in the prover's
+private state, which the verifier never reads. The security theorems about the verifier of
+`S.sumcheck D n` (`sumcheck_rbrSoundness`, `sumcheck_soundness`,
+`sumcheck_rbrKnowledgeSoundness`) therefore hold for the verifier of `S.sumcheck D n W`. -/
+theorem oracleVerifier_sumcheck (n : ℕ) (W : Type) :
+    Choreo.oracleVerifier (S.sumcheck D n W) = Choreo.oracleVerifier (S.sumcheck D n) :=
+  Choreo.oracleVerifier_eq_of_toPublic_eq _ _ (S.toPublic_sumcheck D n W)
+
 /-! ### The output of the loop -/
 
 /-- **The output statement of the loop.** On every transcript `tr`, also a rejected one, the
@@ -239,10 +315,68 @@ theorem eval_sumcheck_data (n : ℕ) (W : Type) (c : R × S.Stmt n) (o : (S.Orac
     exact (congrArg (fun e => e.2.2) h).trans
       (ih (evaluate R deg g r, S.fixStmt r x) ((S.fixOracle r).f o) tr)
 
+/-- **The target of the output claim of the loop.** On every transcript `tr`, also a rejected
+one, the target of the output claim from `(t, x)` is `sumcheckTarget R deg n t tr`: `t` itself
+with no rounds (`sumcheckTarget_zero`), and the last message evaluated at the last challenge after
+`n + 1` rounds (`sumcheckTarget_succ`, `eval_sumcheck_succ_target`). Each round outputs the target
+`g(r)` (`eval_round`). -/
+theorem eval_sumcheck_target (n : ℕ) (W : Type) (c : R × S.Stmt n) (o : (S.Oracle n).Data)
+    (tr : OracleTranscript (sumcheckProtocol R deg n)) :
+    ((S.sumcheck D n W c).eval o tr).2.1.1 = sumcheckTarget R deg n c.1 tr := by
+  induction n with
+  | zero => rfl
+  | succ n ih =>
+    obtain ⟨g, r, tr⟩ := tr
+    obtain ⟨t, x⟩ := c
+    have h := Choreo.eval_bind (S.round D n W (t, x)) (S.sumcheck D n W) o
+      (⟨g, r, ⟨⟩⟩ : OracleTranscript (roundProtocol R deg)) tr
+    rw [eval_round] at h
+    exact (congrArg (fun e => e.2.1.1) h).trans
+      (ih (evaluate R deg g r, S.fixStmt r x) ((S.fixOracle r).f o) tr)
+
+/-- **The target of the output claim after `n + 1` rounds** is the last message evaluated at the
+last challenge: entry `Fin.last n` of `sumcheckMessages R deg (n + 1) tr`, evaluated at entry
+`Fin.last n` of `sumcheckChallenges R deg (n + 1) tr`. These are the message and the challenge of
+the round with one variable left. -/
+theorem eval_sumcheck_succ_target (n : ℕ) (W : Type) (c : R × S.Stmt (n + 1))
+    (o : (S.Oracle (n + 1)).Data) (tr : OracleTranscript (sumcheckProtocol R deg (n + 1))) :
+    ((S.sumcheck D (n + 1) W c).eval o tr).2.1.1 =
+      evaluate R deg (sumcheckMessages R deg (n + 1) tr (Fin.last n))
+        (sumcheckChallenges R deg (n + 1) tr (Fin.last n)) := by
+  rw [eval_sumcheck_target, sumcheckTarget_succ]
+
+/-- **The output statement of the loop**, both parts: on every transcript `tr`, also a rejected
+one, the loop outputs the claim `(sumcheckTarget R deg n c.1 tr, S.fixStmts r c.2)` from the claim
+`c`, where `r = sumcheckChallenges R deg n tr`. It combines `eval_sumcheck_target` and
+`eval_sumcheck_stmt`. -/
+theorem eval_sumcheck_out (n : ℕ) (W : Type) (c : R × S.Stmt n) (o : (S.Oracle n).Data)
+    (tr : OracleTranscript (sumcheckProtocol R deg n)) :
+    ((S.sumcheck D n W c).eval o tr).2.1 =
+      (sumcheckTarget R deg n c.1 tr, S.fixStmts (sumcheckChallenges R deg n tr) c.2) :=
+  Prod.ext (S.eval_sumcheck_target D n W c o tr) (S.eval_sumcheck_stmt D n W c o tr)
+
+/-- **The accepted statement of the loop**, for every type `W` of prover state. If the verifier of
+`S.sumcheck D n W` accepts the claim `c` with oracle data `o` on the transcript `tr` and outputs
+the statement `out`, then `out = (sumcheckTarget R deg n c.1 tr, S.fixStmts r c.2)`, where
+`r = sumcheckChallenges R deg n tr` lists the challenges in draw order. The output oracle data is
+`(S.fixOracles r).f o` (`eval_sumcheck_data`). -/
+theorem output_sumcheck_eq_of_verifyWith_eq_some {n : ℕ} {W : Type} {c : R × S.Stmt n}
+    {o : (S.Oracle n).Data} {tr : OracleTranscript (sumcheckProtocol R deg n)}
+    {out : R × S.Stmt 0}
+    (h : (Choreo.oracleVerifier (S.sumcheck D n W)).verifyWith c
+      (toView (sumcheckProtocol R deg n) tr) (o, viewMessages (sumcheckProtocol R deg n) tr) =
+        some out) :
+    out = (sumcheckTarget R deg n c.1 tr, S.fixStmts (sumcheckChallenges R deg n tr) c.2) := by
+  rw [Choreo.oracleVerifier_verifyWith_eq_some_iff] at h
+  rw [← h.2]
+  exact S.eval_sumcheck_out D n W c o tr
+
 /-- **The output of an accepted run of the loop.** If the verifier of the loop accepts the claim
 `c` with oracle data `o` on the transcript `tr` and outputs the statement `out`, then
 `out.2 = S.fixStmts r c.2`, where `r = sumcheckChallenges R deg n tr` lists the challenges in draw
-order. The output oracle data is `(S.fixOracles r).f o` (`eval_sumcheck_data`). -/
+order. The output oracle data is `(S.fixOracles r).f o` (`eval_sumcheck_data`). It is the second
+component of `output_sumcheck_eq_of_verifyWith_eq_some`, which also gives the target and holds
+for every type of prover state. -/
 theorem output_sumcheck_of_verifyWith_eq_some {n : ℕ} {c : R × S.Stmt n}
     {o : (S.Oracle n).Data} {tr : OracleTranscript (sumcheckProtocol R deg n)}
     {out : R × S.Stmt 0}
@@ -250,9 +384,7 @@ theorem output_sumcheck_of_verifyWith_eq_some {n : ℕ} {c : R × S.Stmt n}
       (toView (sumcheckProtocol R deg n) tr) (o, viewMessages (sumcheckProtocol R deg n) tr) =
         some out) :
     out.2 = S.fixStmts (sumcheckChallenges R deg n tr) c.2 := by
-  rw [Choreo.oracleVerifier_verifyWith_eq_some_iff] at h
-  rw [← h.2]
-  exact S.eval_sumcheck_stmt D n Unit c o tr
+  rw [S.output_sumcheck_eq_of_verifyWith_eq_some D h]
 
 /-! ### Completeness -/
 
