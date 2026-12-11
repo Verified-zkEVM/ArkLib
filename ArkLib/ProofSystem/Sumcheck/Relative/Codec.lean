@@ -315,7 +315,7 @@ theorem apply_omitCoeff_decode (j : Fin (deg + 1)) (ρ : Rule R m) (t : R) (msg 
 
 /-- **`omitCoeff j` determines the rule exactly when the rule's weight on the coefficient of
 `X ^ j` is `1`.** Then every decoded polynomial satisfies the rule at the claim. Conversely, the
-message `0` at the claim `1` decodes to `w * X ^ j`, at which the rule is `w`. -/
+message `0` at the claim `1` decodes to `X ^ j`, at which the rule is `w`. -/
 theorem omitCoeff_determines_iff (j : Fin (deg + 1)) (ρ : Rule R m) :
     (omitCoeff j).Determines ρ ↔ ρ.coeffWeight j = 1 := by
   constructor

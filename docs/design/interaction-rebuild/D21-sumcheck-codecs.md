@@ -350,8 +350,9 @@ during elaboration and instance search, and both equalities still hold by `rfl`.
 checks decide the same proposition with the same `DecidableEq R` once the identity decoder
 reduces. The loop's equality holds the same way: PR 1 proves both equalities by `rfl`, and both
 also elaborate by `rfl` in a module that imports PR 1. Because the codecs are reducible, instance
-search finds `DecidableEq` on both concrete message types, `Message R deg` and `Fin deg → R`,
-without a registered instance.
+search unfolds their message types, `Message R deg` and `Fin deg → R`, and reuses the existing
+`DecidableEq` instances of those types, given `[DecidableEq R]`. Neither codec needs an instance of
+its own.
 
 ## 5. Security of the generic round
 
@@ -418,8 +419,10 @@ The loop's error function and its bound (`sumcheckRbrError`, `sumcheckRbrError_l
 `sum_challengeNodesOn_sumcheckRbrError_le`) get codec versions over `C.roundProtocol`
 (`Codec.sumcheckRbrError` and its lemmas), which keeps today's statements unchanged. At the plain
 codec the error is today's by `rfl` (`Codec.sumcheckRbrError_plain`). The codec theorems draw
-their challenges uniformly: the round theorems with `Choreo.uniformDraw C.roundProtocol`, where
-today's round uses `draw`, and the loop theorems with `Choreo.uniformDraw (C.sumcheckProtocol n)`.
+their challenges uniformly in the soundness theorems: the round theorems with
+`Choreo.uniformDraw C.roundProtocol`, where today's round uses `draw`, and the loop theorems with
+`Choreo.uniformDraw (C.sumcheckProtocol n)`. The completeness theorems of reductions accept every
+challenge oracle, as today's do.
 
 The plain theorems keep their statements. Each may become a corollary of its codec version
 through `roundWith_plain` or `sumcheckWith_plain`, if the proof is shorter that way.
@@ -631,9 +634,10 @@ Ring switching then moves to the interaction layer.
    the input. Equality of messages is one ingredient of an executable node equality, and today's
    plain Sum-check test supplies node equality by hand
    (`ArkLibTest/Interactive/Choreo/FiatShamir.lean:195-204`). The codecs of PR 1 are reducible,
-   so instance search finds equality on their message types (`Message R deg` and `Fin deg → R`)
-   with no registered instance. A later codec that is not reducible registers one, and a generic
-   statement that needs one takes `[DecidableEq C.Msg]`.
+   so instance search unfolds their message types (`Message R deg` and `Fin deg → R`) and reuses
+   the existing instances of those types, given `[DecidableEq R]`. A later codec that is not
+   reducible registers an instance of its own, and a generic statement that needs one takes
+   `[DecidableEq C.Msg]`.
 5. **`round` and `sumcheck` keep their definitions and statements.** The codec versions are new
    declarations, equal to them at `Codec.plain` (section 4.5). Spartan and the zero-check change
    nothing in PR 1.

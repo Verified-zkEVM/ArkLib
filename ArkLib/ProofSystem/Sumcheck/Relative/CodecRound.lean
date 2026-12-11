@@ -215,8 +215,8 @@ section Soundness
 variable [IsDomain R] [Fintype R] [SampleableType R]
 
 /-- **Round-by-round soundness of one round with a codec**, with error `deg / |R|` at its
-challenge, for every codec `C`, when `R` is finite without zero divisors (`IsDomain R`) and the
-challenge is uniform.
+challenge, for every codec `C`, when `R` is a finite commutative semiring satisfying `IsDomain R`
+and the challenge is uniform.
 The decoded polynomial `g = C.decode (Rule.grid D) t msg` depends only on the claim and the
 message, both fixed before `r` is drawn. The argument of `round_rbrSoundness` applies to `g`. On a
 false claim, either the check fails or `g` and the honest round polynomial have different sums

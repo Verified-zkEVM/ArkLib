@@ -40,8 +40,9 @@ These checks exercise `Sumcheck.Relative.Codec.omitCoeff` on the Boolean rule, t
 
 * Two `example`s state Jolt's recovery over every commutative ring and Binius64's recovery in
   characteristic 2, for every degree bound `deg ≥ 1`.
-* `coeffWeight_one` and the last three `example`s instantiate completeness, soundness and the
-  check that always passes for the loop with `omitCoeff 1`.
+* `coeffWeight_one`: the Boolean rule puts weight `1` on `c₁`.
+* The last three `example`s instantiate completeness and soundness of the loop with
+  `omitCoeff 1`, and the check of one round with `omitCoeff 1` that always passes.
 -/
 
 namespace Sumcheck.RelativeCodecTest
