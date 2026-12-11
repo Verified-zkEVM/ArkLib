@@ -80,7 +80,7 @@ makes no query (its decision has none).
 
 namespace Fri.Choreo
 
-open Interactive Interactive.Choreo Interaction Domain CompPoly OracleComp
+open Interactive Interactive.Choreo Interaction Domain CompPoly OracleComp PFunctor
 open scoped Interactive.Choreo.ProtocolNotation
 
 variable {F : Type} [Field F] {m : ℕ}
@@ -158,6 +158,44 @@ theorem eval_batchRound (G : CoreDefinitions.Generator S (Fin (m + 1)) F)
     (w : Fin (m + 1) → F → F) (x : S) :
     (batchRound G ()).eval w ⟨x, ⟨⟩⟩ = ([], Fin.elim0, (combineWords (G x)).f w) :=
   rfl
+
+/-! ### Batched FRI -/
+
+section batchedFri
+
+variable (F S) in
+/-- The protocol of batched FRI: the seed of the batching round, then FRI's protocol. -/
+abbrev batchedFriProtocol (n k l : ℕ) : OracleProtocol :=
+  FreeM.append (batchProtocol S) fun _ => friProtocol F n k l
+
+variable {n k : ℕ} (ω : SmoothCosetFftDomain n F) (s : Fin (k + 1) → ℕ+)
+  (hs : ∑ j, (s j : ℕ) ≤ n) (d : ℕ+) (l : ℕ) (G : CoreDefinitions.Generator S (Fin (m + 1)) F)
+
+/-- **Batched FRI** with the generator `G`, as one protocol block. From the `m + 1` input words
+and their polynomials `ps`:
+
+1. The batching round (`batchRound G`) draws the seed `x` and outputs the history of the combined
+   word `∑ i, G x i • f i`, a virtual oracle over the input words. The witness becomes the
+   combined polynomial `∑ i, G x i • ps i`.
+2. FRI (`fri ω s hs d l`) runs on the combined word.
+
+The output is FRI's: the `k + 1` challenges of the folds, the final polynomial and the history of
+`k + 1` words, whose word `0` is the combined word. The block is `Choreo.bind` of the two scripts
+(`batchedFri_eq_bind`). -/
+def batchedFri :
+    OracleScript Unit (batchInput F m).bundle (FinalStatement F k) (historySlot F k).bundle
+      (batchedFriProtocol F S n k l) (Fin (m + 1) → CPolynomial F) (CPolynomial F) :=
+  protocol
+    input x, witness ps
+    run batchRound G
+    run fri ω s hs d l
+
+/-- The block `batchedFri` is the batching round bound to FRI. -/
+theorem batchedFri_eq_bind :
+    batchedFri ω s hs d l G = fun x => (batchRound G x).bind fun y => fri ω s hs d l y :=
+  rfl
+
+end batchedFri
 
 /-! ### The chain -/
 

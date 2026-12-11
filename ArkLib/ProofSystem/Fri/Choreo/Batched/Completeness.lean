@@ -61,15 +61,12 @@ def batchRel :
 
 variable {S : Type} (G : CoreDefinitions.Generator S (Fin (m + 1)) F)
 
-/-- **Perfect completeness of the batching round**, for every stateless challenge implementation:
-the round makes no checks, and for every seed `x` the combined word is the evaluation on `ω` of
-the combined polynomial `∑ i, G x i • ps i`, of degree less than `foldingDegree s d 0`. This is
-FRI's relation at boundary `0` (`mem_foldRel_zero`). -/
-theorem batchRound_completeness
-    (challenges : QueryImpl (challengeSpec oracleRoles (batchProtocol S)) ProbComp) :
-    (Choreo.oracleReduction (batchRound G)).completeness (.ofStateless challenges)
-      (batchRel ω s d) (foldRel ω s d 0) 0 := by
-  refine Choreo.oracleReduction_completeness_of_jointRun _ _ _ ?_ _
+/-- **Perfect completeness of the batching round**: the round makes no checks, and for every seed
+`x` the combined word is the evaluation on `ω` of the combined polynomial `∑ i, G x i • ps i`, of
+degree less than `foldingDegree s d 0`. This is FRI's relation at boundary `0`
+(`mem_foldRel_zero`). -/
+theorem batchRound_perfectlyComplete :
+    PerfectlyComplete (batchRound G) (batchRel ω s d) (foldRel ω s d 0) := by
   rintro ⟨⟨⟩, w⟩ ps hrel obs hobs
   simp only [Choreo.jointRun, batchRound, withInputOracles, Choreo.jointRunAux_challenge,
     Choreo.jointRunAux_proverUpdate, Choreo.jointRunAux_finish, Choreo.liftUnif_pure, pure_bind,
@@ -89,6 +86,33 @@ theorem batchRound_completeness
     exact Polynomial.natDegree_generatorBatch_lt (foldingDegree_pos s d 0) _ fun i => by
       rw [← CPolynomial.natDegree_toPoly]
       exact (hrel i).2
+
+/-- **Completeness of the batching round**, with error `0` for every stateless challenge
+implementation (`batchRound_perfectlyComplete`). -/
+theorem batchRound_completeness
+    (challenges : QueryImpl (challengeSpec oracleRoles (batchProtocol S)) ProbComp) :
+    (Choreo.oracleReduction (batchRound G)).completeness (.ofStateless challenges)
+      (batchRel ω s d) (foldRel ω s d 0) 0 :=
+  (batchRound_perfectlyComplete ω s d G).completeness _
+
+/-- **Perfect completeness of batched FRI**: if each input word is the evaluation on `ω` of a
+polynomial of degree less than `2 ^ (∑ j, s j) * d` (`batchRel`), every honest run of
+`batchedFri` accepts, and FRI's final relation `finalRel` holds. The batching round
+(`batchRound_perfectlyComplete`) and FRI (`fri_perfectlyComplete`) compose by
+`Choreo.PerfectlyComplete.bind`. -/
+theorem batchedFri_perfectlyComplete :
+    PerfectlyComplete (batchedFri ω s hs d l G) (batchRel ω s d) (finalRel ω s d) :=
+  (batchRound_perfectlyComplete ω s d G).bind (fri_perfectlyComplete ω s hs d l)
+
+/-- **Completeness of batched FRI**: the oracle reduction of `batchedFri` is complete with error
+`0` from `batchRel` to FRI's final relation `finalRel`, for every challenge oracle. The theorem
+assumes what FRI's `fri_completeness` assumes, the schedule fit `hs`, and nothing about the
+generator `G`. -/
+theorem batchedFri_completeness
+    (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles (batchedFriProtocol F S n k l))) :
+    (Choreo.oracleReduction (batchedFri ω s hs d l G)).completeness oracle (batchRel ω s d)
+      (finalRel ω s d) 0 :=
+  (batchedFri_perfectlyComplete ω s hs d l G).completeness oracle
 
 variable [SampleableType S] [SampleableType F]
 
