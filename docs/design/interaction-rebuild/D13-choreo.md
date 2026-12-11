@@ -44,9 +44,10 @@ target `rolePoly0 : PFunctor.{1, 0}`. Consequently, `Mode.Tree .plain` is defini
 - **Binders vs. private state (`Context.lean`, `Basic.lean`).** Every public message, verifier
   challenge, oracle handle (`OracleHandle c o`), and query result (`VerifierComp.query`) enters
   scope as an ordinary Lean binder. Only the honest prover's private state is tracked as a type index
-  `P → Q` (`Choreo m c Out P Q StmtOut p`). Lean's typing enforces that the protocol shape fixed at
-  a challenge or an oracle message does not depend on that challenge or payload, and that verifier
-  checks (`VerifierComp`, `check`, `verifierRun`) never read prover state. A later public message
+  `P → Q` (`Choreo m c Out P Q StmtOut p`). Lean's typing enforces two facts. The protocol shape
+  fixed at a challenge or an oracle message does not depend on that challenge or payload. Verifier
+  checks (`VerifierComp`, `verifierRun`, and `check`, which is defined as a `verifierRun` of one
+  `VerifierComp.check`) never read prover state. A later public message
   can still select the shape, whatever the prover computed it from.
 - **Linear oracle scopes (`OracleScope`, `PrefixOf`).** Extending an oracle scope at `.sendOracle`
   produces `.extend c B`. `PrefixOf` resolves linearly along `.extend` chains without unfolding

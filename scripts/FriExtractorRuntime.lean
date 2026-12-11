@@ -88,7 +88,7 @@ def scanSnapshot (d : ℕ+) (f : F → F) : Option (ℕ × List ℕ × Array F �
     | some input =>
       let state ← scan schedule (history domain8 f 0) challenges (by decide) input.generator
         (checkPosition schedule (history domain8 f 0) challenges (by decide) input)
-        (foldingDegree schedule d 0)
+        (Fri.foldingDegree schedule d 0)
       pure (some (state.val.count, state.val.selected.map Fin.val,
         state.val.nodes, state.val.values)))).1
 

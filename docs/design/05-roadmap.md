@@ -58,7 +58,12 @@ port a protocol.
    relation explicitly and prove `OracleVerifier.rbrKnowledgeSoundness` for the actual verifier,
    with challenge draws that read only the verifier view.
 3. **FRI slice.** Use a derived virtual oracle view and prove a two-way bridge to the established
-   legacy presentation.
+   legacy presentation. The `Choreo` scripts of FRI ([D17](interaction-rebuild/D17-fri.md)) prove
+   codeword completeness in the interaction layer, and their soundness is to be proved there
+   directly. Neither result is a correspondence with legacy FRI. A two-way correspondence must
+   relate the two before legacy FRI is deleted. It covers each word restricted to its scheduled
+   domain, and the final polynomial in the public statement instead of the legacy oracle slot. This
+   requirement holds independently of the new soundness proof.
 4. **Spartan-like slice.** Use a fresh prover message and prove the corresponding two-way bridge.
 5. **Broader migration.** Port further FRI, Spartan, Plonk, BCS and Nova protocols one at a time.
    Keep the legacy security namespace until each migrated protocol has its own proved

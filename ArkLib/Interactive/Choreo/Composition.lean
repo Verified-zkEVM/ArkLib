@@ -103,7 +103,6 @@ def bindPath {m : Mode} {c : OracleScope} {Mid Out : OracleBundle}
       .challenge C fun ch =>
         (k ch).bindPath (p₂ := fun path => p₂ ⟨⟨⟩, path⟩) fun path => s₂ ⟨⟨⟩, path⟩
   | _, _, _, _, .proverUpdate step k, _, s₂ => .proverUpdate step (k.bindPath s₂)
-  | _, _, _, _, .check name ok k, _, s₂ => .check name ok (k.bindPath s₂)
   | _, _, _, _, .verifierRun prog k, _, s₂ =>
       .verifierRun prog fun a => (k a).bindPath s₂
 
@@ -151,9 +150,6 @@ theorem eval_bindPath : {m : Mode} → {c : OracleScope} → {Mid Out : OracleBu
       eval_bindPath (k ch) (fun path => s₂ ⟨⟨⟩, path⟩) d tr₁ tr₂
   | _, _, _, _, _, _, _, _, _, _, _, .proverUpdate _ k, s₂, d, tr₁, tr₂ =>
       eval_bindPath k s₂ d tr₁ tr₂
-  | _, _, _, _, _, _, _, _, _, _, _, .check name ok k, s₂, d, tr₁, tr₂ => by
-      have ih := eval_bindPath k s₂ d tr₁ tr₂
-      simp only [bindPath, eval, ih, List.cons_append]
   | _, _, _, _, _, _, _, _, _, _, _, .verifierRun prog k, s₂, d, tr₁, tr₂ => by
       have ih := eval_bindPath (k (prog.eval d).2) s₂ d tr₁ tr₂
       simp only [bindPath, eval, ih, List.append_assoc]
@@ -414,8 +410,14 @@ def toOracleMode {c : OracleScope} {Out : OracleBundle} {P Q StmtOut : Type} :
   | .plain, _, .send X msg k => .send X msg fun x => toOracleMode (k x)
   | .plain, _, .challenge C k => .challenge C fun ch => toOracleMode (k ch)
   | .plain, _, .proverUpdate step k => .proverUpdate step (toOracleMode k)
-  | .plain, _, .check name ok k => .check name ok (toOracleMode k)
   | .plain, _, .verifierRun prog k => .verifierRun prog fun a => toOracleMode (k a)
+
+/-- The lift of a check to oracle mode is the same check on the lift of the rest. -/
+@[simp]
+theorem toOracleMode_check {c : OracleScope} {Out : OracleBundle} {P Q StmtOut : Type}
+    {p : Protocol} (name : String) (ok : Bool) (k : Choreo .plain c Out P Q StmtOut p) :
+    (check name ok k).toOracleMode = check name ok k.toOracleMode :=
+  rfl
 
 private def EvalToOracleModeProp (c : OracleScope) (Out : OracleBundle) (P Q StmtOut : Type) :
     {m : Mode} → {p : m.Tree} → Choreo m c Out P Q StmtOut p → Prop
@@ -432,10 +434,6 @@ private theorem eval_toOracleMode_aux {c : OracleScope} {Out : OracleBundle} {P 
   | .plain, _, .send _ _ k => fun d ⟨x, tr⟩ => eval_toOracleMode_aux (k x) d tr
   | .plain, _, .challenge _ k => fun d ⟨ch, tr⟩ => eval_toOracleMode_aux (k ch) d tr
   | .plain, _, .proverUpdate _ k => fun d tr => eval_toOracleMode_aux k d tr
-  | .plain, _, .check _ _ k => fun d tr => by
-      simp only [toOracleMode, eval,
-        show (toOracleMode (m := .plain) k).eval d (Protocol.toOracleTranscript _ tr) =
-          k.eval d tr from eval_toOracleMode_aux k d tr]
   | .plain, _, .verifierRun _ k => fun d tr => by
       simp only [toOracleMode, eval,
         show (toOracleMode (m := .plain) (k _)).eval d (Protocol.toOracleTranscript _ tr) =

@@ -1,0 +1,575 @@
+/-
+Copyright (c) 2026 ArkLib Contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Quang Dao
+-/
+import ArkLib.Interactive.Choreo.Notation
+import ArkLib.Interactive.Choreo.Completeness
+import ArkLib.Interactive.Choreo.Soundness
+
+/-!
+# Tests for the `run` and `repeat` lines
+
+1. `run` as the last line is the script itself. `run pat ← e` is `Choreo.bind`, also with the
+   `oracles` and `witness` clauses and with `using M` after an oracle message.
+2. The FRI block: `repeat` over fold rounds, then the final fold and the query round. The test
+   uses stand-in rounds of FRI's types. The block elaborates and equals `Choreo.repeatUp` of the
+   rounds.
+3. A Sum-check-like loop whose body is written inline: it equals the loop over the same round
+   written as its own script.
+4. A small loop whose perfect completeness and round-by-round soundness follow from those of its
+   rounds through `Choreo.PerfectlyComplete.repeatUp` and `Choreo.rbrSoundness_repeatUp_uniform`.
+   The rounds' soundness bound is the trivial one from the language of all inputs. The test checks
+   how the loop theorem assembles the rounds' samplers and errors, not a protocol's security.
+5. Blocks that must not elaborate.
+6. The new theorems use only the standard axioms.
+
+Section 1a checks that a public line may reuse the name of the statement that a later `run` or
+`repeat` line reads. Section 4a runs a loop of two rounds and a tail, with an update that depends
+on the order of the challenges. It checks the error that the loop theorem puts at each challenge.
+Section 4b builds the uniform sampler of a loop from evidence for its rounds only. It also builds
+the uniform sampler of a loop of zero rounds over any family from the tail's evidence.
+-/
+
+open Interactive Interactive.Choreo Interaction OracleComp PFunctor
+open scoped Interactive.Choreo.ProtocolNotation ENNReal
+
+namespace Choreo.RunRepeatTests
+
+variable {F : Type} [Field F] [DecidableEq F]
+
+/-- A stand-in for FRI's history slot: the words `w 0, …, w i`. -/
+abbrev slot (F : Type) (i : ℕ) : OracleSlot :=
+  ⟨Fin (i + 1) → F → F, OracleInterface.instFunction⟩
+
+/-- One oracle word, queried pointwise. -/
+abbrev wordSlot (F : Type) : OracleSlot :=
+  ⟨F → F, OracleInterface.instFunction⟩
+
+/-! ### 1. `run` lines -/
+
+section run
+
+variable (s₁ : OracleScript F (wordSlot F).bundle (F × F) (wordSlot F).bundle
+    (OracleProtocol.challenge F OracleProtocol.done))
+  (s₂ : OracleScript (F × F) (wordSlot F).bundle F (wordSlot F).bundle
+    (OracleProtocol.challenge F OracleProtocol.done))
+
+/-- A block whose only line after the input is `run e` is the script `e`. -/
+example : (protocol
+    input x
+    run s₁ : OracleScript F (wordSlot F).bundle (F × F) (wordSlot F).bundle _) = s₁ :=
+  rfl
+
+/-- `run y ← s₁` followed by `run s₂` is `Choreo.bind`, and the tail `run` is `s₂` itself. -/
+example : (protocol
+    input x
+    run y ← s₁
+    run s₂ : OracleScript F (wordSlot F).bundle F (wordSlot F).bundle _) =
+      fun x => (s₁ x).bind fun y => s₂ y :=
+  rfl
+
+/-- The clauses of `run` name the output oracles and the prover's state, and the lines below read
+them. -/
+example : (protocol
+    input x
+    run (a, b), oracles g, witness w ← s₁
+    verifier queries v := g a
+    verifier checks "v" : v = b
+    output a + b, oracles g, witness w :
+      OracleScript F (wordSlot F).bundle F (wordSlot F).bundle _) =
+      fun x => (s₁ x).bind fun (a, b) => withInputOracles fun g =>
+        Choreo.proverUpdate (fun w _ => pure w) (Choreo.finish (OracleMap.weaken g) (do
+          let v ← VerifierComp.query g a
+          VerifierComp.check "v" (decide (v = b))
+          pure (a + b))) :=
+  rfl
+
+/-- After an oracle message, `run … using M` runs the script on the oracles that `M` selects. -/
+example : (protocol
+    input x, oracles f
+    prover sends oracle _g : F → F := fun z => z + x
+    run y, oracles h ← s₁ using f
+    output y.1, oracles h : OracleScript F (wordSlot F).bundle F (wordSlot F).bundle _) =
+      fun x => withInputOracles fun f =>
+        Choreo.sendOracle (F → F) inferInstance (fun w _ => pure (fun z => z + x, w)) fun _ =>
+          (Choreo.mapBundle (s₁ x) (OracleMap.weaken f)).bind fun y => withInputOracles fun h =>
+            Choreo.finish (OracleMap.weaken h) (pure y.1) :=
+  rfl
+
+end run
+
+/-! ### 1a. A public name that reuses the name of the current statement
+
+A `run` or `repeat` line reads the current statement through a fresh name. A public line before
+it may therefore reuse the name of the statement. Each script below shadows that name with a
+challenge of the same type and checks the challenge. On the statement `12` and the challenge `3`,
+each still passes `12` to the script it runs. -/
+
+section shadow
+
+/-- A script with no moves that outputs its input. -/
+def pass : OracleScript ℕ .empty ℕ .empty OracleProtocol.done :=
+  protocol
+    input y
+    output y
+
+/-- A script with no moves that adds one to its input. -/
+def addOne : OracleScript ℕ .empty ℕ .empty OracleProtocol.done :=
+  protocol
+    input y
+    output y + 1
+
+/-- The protocol of the scripts below: one challenge of type `ℕ`. -/
+abbrev oneChallenge : OracleProtocol := OracleProtocol.challenge ℕ OracleProtocol.done
+
+/-- The input `x`, shadowed by the challenge `x` before `run pass`. -/
+def shadowInput : OracleScript ℕ .empty ℕ .empty oneChallenge :=
+  protocol
+    input x
+    verifier checks "input" : x = x
+    verifier sends challenge x : ℕ
+    verifier checks "challenge" : x = x
+    run pass
+
+/-- The result `y` of a `run` line, shadowed by the challenge `y` before `run pass`. -/
+def shadowRunResult : OracleScript ℕ .empty ℕ .empty oneChallenge :=
+  protocol
+    input x
+    run y ← pass
+    verifier sends challenge y : ℕ
+    verifier checks "challenge" : y = y
+    run pass
+
+/-- A script in which the challenge `x` shadows the input `x` before a loop without `from`. The
+loop starts from the current statement and adds one in each of its two rounds. -/
+def shadowRepeatSeed : OracleScript ℕ .empty ℕ .empty oneChallenge :=
+  protocol
+    input x
+    verifier sends challenge x : ℕ
+    verifier checks "challenge" : x = x
+    repeat _i < 2 : ℕ
+      run addOne
+    run pass
+
+/-- The transcript with the challenge `3`. -/
+abbrev challengeThree : OracleTranscript oneChallenge := ⟨(3 : ℕ), ⟨⟩⟩
+
+/-- info: (12, 12, 14) -/
+#guard_msgs in
+#eval (((shadowInput 12).eval () challengeThree).2.1,
+  ((shadowRunResult 12).eval () challengeThree).2.1,
+  ((shadowRepeatSeed 12).eval () challengeThree).2.1)
+
+example : ((shadowInput 12).eval () challengeThree).2.1 = 12 := by decide
+example : ((shadowRunResult 12).eval () challengeThree).2.1 = 12 := by decide
+example : ((shadowRepeatSeed 12).eval () challengeThree).2.1 = 14 := by decide
+
+end shadow
+
+/-! ### 2. The FRI block -/
+
+section fri
+
+/-- The protocol of a stand-in fold round: a challenge, then an oracle word. -/
+abbrev foldProto (F : Type) : OracleProtocol :=
+  OracleProtocol.challenge F (OracleProtocol.oracle (F → F) OracleInterface.instFunction
+    OracleProtocol.done)
+
+/-- The protocol of the stand-in final fold: a challenge, then a message. -/
+abbrev finalProto (F : Type) : OracleProtocol :=
+  OracleProtocol.challenge F (OracleProtocol.message (List F) fun _ => OracleProtocol.done)
+
+/-- The protocol of the stand-in query round: one challenge. -/
+abbrev queryProto (n l : ℕ) : OracleProtocol :=
+  OracleProtocol.challenge (Fin l → Fin (2 ^ n)) OracleProtocol.done
+
+variable {k n : ℕ} (d : ℕ) (l : ℕ)
+  (foldRound : (i : Fin k) → OracleScript (Fin i → F) (slot F i).bundle (Fin (i + 1) → F)
+    (slot F (i + 1)).bundle (foldProto F) (List F) (List F))
+  (finalFold : ℕ → OracleScript (Fin k → F) (slot F k).bundle ((Fin (k + 1) → F) × List F)
+    (slot F k).bundle (finalProto F) (List F) (List F))
+  (queryRound : ℕ → OracleScript ((Fin (k + 1) → F) × List F) (slot F k).bundle
+    ((Fin (k + 1) → F) × List F) (slot F k).bundle (queryProto n l) (List F) (List F))
+
+/-- The FRI block. The loop runs the fold rounds from the empty list of challenges. The last two
+lines run the final fold and the query round on the loop's output. -/
+def fri : OracleScript (Fin 0 → F) (slot F 0).bundle ((Fin (k + 1) → F) × List F)
+    (slot F k).bundle
+    (repeatProtocol (fun _ => foldProto F) k
+      (FreeM.append (finalProto F) fun _ => queryProto n l))
+    (List F) (List F) :=
+  protocol
+    input α, witness p
+    repeat i < k from α : (Fin i → F), oracles (slot F i).bundle
+      run foldRound i
+    run finalFold d
+    run queryRound l
+
+/-- The FRI block is the loop over the fold rounds, in front of the final fold and the query
+round. The last line is the query round itself. -/
+example : fri d l foldRound finalFold queryRound =
+    fun α => Choreo.repeatUp (T := fun i => Fin i → F) (B := fun i => (slot F i).bundle)
+      (W := Function.const ℕ _) (p := Function.const ℕ _) k (fun i x => foldRound i x)
+      (fun x => (finalFold d x).bind fun y => queryRound l y) α :=
+  rfl
+
+end fri
+
+/-! ### 3. A Sum-check-like loop -/
+
+section sumLoop
+
+/-- The oracle of the Sum-check-like loop: a function of `n` field elements. -/
+abbrev polySlot (F : Type) (n : ℕ) : OracleSlot :=
+  ⟨(Fin n → F) → F, OracleInterface.instFunction⟩
+
+/-- The protocol of a round: a message, then a challenge. -/
+abbrev roundProto (F : Type) : OracleProtocol :=
+  OracleProtocol.message F fun _ => OracleProtocol.challenge F OracleProtocol.done
+
+/-- One round, written as its own script. -/
+def sumRound (n : ℕ) (honest : (Fin n → F) → F) (i : ℕ) :
+    OracleScript (F × (Fin i → F)) (polySlot F n).bundle (F × (Fin (i + 1) → F))
+      (polySlot F n).bundle (roundProto F) :=
+  protocol
+    input (c, rs), oracles f
+    prover sends g : F := c + honest (fun _ => 0)
+    verifier checks "sum" : g - honest (fun _ => 0) = c
+    verifier sends challenge r : F
+    output (g * r, Fin.snoc rs r), oracles f
+
+/-- The final check, written as its own script. -/
+def sumFinal (n : ℕ) : OracleScript (F × (Fin n → F)) (polySlot F n).bundle Unit
+    OracleBundle.empty OracleProtocol.done :=
+  protocol
+    input (c, rs), oracles f
+    verifier queries v := f rs
+    verifier checks "final" : v = c
+    output ()
+
+/-- The loop with its body inline. -/
+def sumLoop (n : ℕ) (honest : (Fin n → F) → F) :
+    OracleScript F (polySlot F n).bundle Unit OracleBundle.empty
+      (repeatProtocol (fun _ => roundProto F) n OracleProtocol.done) :=
+  protocol
+    input t
+    repeat i < n from (t, Fin.elim0) : (F × (Fin i → F))
+      input (c, rs), oracles f
+      prover sends g : F := c + honest (fun _ => 0)
+      verifier checks "sum" : g - honest (fun _ => 0) = c
+      verifier sends challenge r : F
+      output (g * r, Fin.snoc rs r), oracles f
+    input (c, rs), oracles f
+    verifier queries v := f rs
+    verifier checks "final" : v = c
+    output ()
+
+/-- The inline loop is the loop over the round written as its own script. -/
+example (n : ℕ) (honest : (Fin n → F) → F) :
+    sumLoop n honest = fun t =>
+      Choreo.repeatUp (T := fun i => F × (Fin i → F)) (B := Function.const ℕ _)
+        (W := Function.const ℕ _) (p := Function.const ℕ _) n
+        (fun i => sumRound n honest i) (sumFinal n) (t, Fin.elim0) :=
+  rfl
+
+end sumLoop
+
+/-! ### 4. Completeness and soundness of a loop from its rounds -/
+
+section security
+
+/-- A round of the echo loop: the prover repeats the claim, the verifier checks it and adds a
+challenge. -/
+def echoRound (_i : ℕ) : OracleScript F (wordSlot F).bundle F (wordSlot F).bundle
+    (roundProto F) :=
+  protocol
+    input c, oracles f
+    prover sends g : F := c
+    verifier checks "echo" : g = c
+    verifier sends challenge r : F
+    output g + r, oracles f
+
+/-- The tail of the echo loop outputs the claim. -/
+def echoTail : OracleScript F (wordSlot F).bundle F (wordSlot F).bundle OracleProtocol.done :=
+  protocol
+    input c, oracles f
+    output c, oracles f
+
+/-- The echo loop: `n` rounds, then the tail by a `run` line. -/
+def echoLoop (n : ℕ) : OracleScript F (wordSlot F).bundle F (wordSlot F).bundle
+    (repeatProtocol (fun _ => roundProto F) n OracleProtocol.done) :=
+  protocol
+    input t
+    repeat i < n : F
+      run echoRound i
+    run echoTail
+
+/-- The echo loop is the loop over `echoRound`, with `echoTail` as its tail. -/
+theorem echoLoop_eq (n : ℕ) :
+    echoLoop (F := F) n = fun t =>
+      Choreo.repeatUp (T := fun _ => F) (B := Function.const ℕ _)
+        (W := Function.const ℕ _) (p := Function.const ℕ _) n (fun i x => echoRound i x)
+        (fun x => echoTail x) t :=
+  rfl
+
+/-- Every honest run of a round accepts. -/
+theorem echoRound_perfectlyComplete (i : ℕ) :
+    PerfectlyComplete (echoRound (F := F) i) Set.univ Set.univ := by
+  intro stmt w _ obs hobs
+  simp only [jointRun, echoRound, withInputOracles, jointRunAux_send, jointRunAux_check,
+    jointRunAux_challenge, jointRunAux_finish, liftUnif_pure, pure_bind, simulateQ_pure,
+    mem_support_bind_iff, support_pure, Set.mem_singleton_iff, simulateQ_bind] at hobs
+  obtain ⟨_, ⟨_, -, rfl⟩, rfl⟩ := hobs
+  simp
+
+omit [Field F] [DecidableEq F] in
+/-- Every honest run of the tail accepts. -/
+theorem echoTail_perfectlyComplete :
+    PerfectlyComplete (echoTail (F := F)) Set.univ Set.univ := by
+  intro stmt w _ obs hobs
+  simp only [jointRun, echoTail, withInputOracles, jointRunAux_finish, support_pure,
+    Set.mem_singleton_iff] at hobs
+  subst hobs
+  simp
+
+/-- **Completeness of the echo loop**, from that of its rounds. -/
+theorem echoLoop_perfectlyComplete (n : ℕ) :
+    PerfectlyComplete (echoLoop (F := F) n) Set.univ Set.univ := by
+  rw [echoLoop_eq]
+  exact PerfectlyComplete.repeatUp (m := .oracle) (T := fun _ => F)
+    (B := fun _ => (wordSlot F).bundle) (W := fun _ => Unit) (p := fun _ => roundProto F) n
+    (fun _ => Set.univ) (fun i => echoRound_perfectlyComplete i) echoTail_perfectlyComplete
+
+/-- The oracle reduction of the echo loop is complete with error `0`. -/
+example (n : ℕ)
+    (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles
+      (repeatProtocol (fun _ => roundProto F) n OracleProtocol.done))) :
+    (oracleReduction (echoLoop (F := F) n)).completeness oracle Set.univ Set.univ 0 :=
+  (echoLoop_perfectlyComplete n).completeness oracle
+
+variable [SampleableType F]
+
+/-- Every verifier is round-by-round sound from the language of all inputs, with any errors. The
+test below uses it for the rounds, to check how the loop theorem assembles their bounds. -/
+theorem rbrSoundness_univ {p : OracleProtocol} {StmtIn StmtOut : Type} {In Out : OracleBundle}
+    (V : OracleVerifier p StmtIn StmtOut In Out)
+    (outputLanguage : Set (OracleVerifier.Output StmtOut Out))
+    (draw : QueryImpl (challengeSpec oracleRoles p) ProbComp)
+    (ε : ChallengeNode oracleRoles p → ℝ≥0∞) :
+    V.rbrSoundness Set.univ outputLanguage draw ε := by
+  rw [OracleVerifier.rbrSoundness_iff]
+  exact ⟨⟨fun _ _ _ => True, fun _ _ => Set.mem_univ _, fun _ _ _ _ hn _ => absurd trivial hn,
+    fun _ _ _ hn => absurd trivial hn⟩, fun stmt h => absurd (Set.mem_univ stmt) h⟩
+
+/-- **Round-by-round soundness of the echo loop**, with the uniform sampler of its protocol, from
+that of its rounds. -/
+example (n : ℕ) :
+    (oracleVerifier (echoLoop (F := F) n)).rbrSoundness Set.univ Set.univ
+      ⟨uniformDraw (repeatProtocol (fun _ => roundProto F) n OracleProtocol.done)⟩
+      (repeatNodes (M := fun _ => ℝ≥0∞) n OracleProtocol.done (fun _ _ => 0) fun _ => 0) := by
+  rw [echoLoop_eq]
+  exact rbrSoundness_repeatUp_uniform (T := fun _ => F) (B := fun _ => (wordSlot F).bundle)
+    (W := fun _ => Unit) (p := fun _ => roundProto F) n (fun i x => echoRound (F := F) i x)
+    (fun x => echoTail x)
+    (fun _ => Set.univ) _ (fun _ => rbrSoundness_univ _ _ _ _) (rbrSoundness_univ _ _ _ _)
+
+/-- The uniform sampler draws the root challenge of a round by `$ᵗ F`. -/
+example (h) : uniformDraw (OracleProtocol.challenge F OracleProtocol.done) ⟨.inl ⟨⟩, h⟩ = ($ᵗ F) :=
+  rfl
+
+end security
+
+/-! ### 4a. A loop whose rounds and tail have different errors
+
+Two rounds and a tail, each with one challenge, a digit `r : Fin 8`. Each appends its digit to the
+claim, `c ↦ 10 * c + r`, an update whose result depends on the order of the digits. The test
+checks the value of a run. It also checks the error that `Choreo.rbrSoundness_repeatUp_uniform`
+puts at each of the three challenges: `10` and `11` at the rounds and `20` at the tail. -/
+
+section digits
+
+/-- The protocol of a round and of the tail: one digit. -/
+abbrev digitProto : OracleProtocol := OracleProtocol.challenge (Fin 8) OracleProtocol.done
+
+/-- A round, and the tail: the verifier draws a digit `r` and appends it to the claim `c`. -/
+def digitRound (_i : ℕ) : OracleScript ℕ .empty ℕ .empty digitProto :=
+  protocol
+    input c
+    verifier sends challenge r : Fin 8
+    output 10 * c + r.val
+
+/-- The loop: two rounds, then the tail. -/
+def digitLoop : OracleScript ℕ .empty ℕ .empty
+    (repeatProtocol (fun _ => digitProto) 2 digitProto) :=
+  protocol
+    input c
+    repeat i < 2 : ℕ
+      run digitRound i
+    run digitRound 2
+
+/-- The protocol of the loop, unfolded: three digits. -/
+abbrev threeDigits : OracleProtocol :=
+  OracleProtocol.challenge (Fin 8) (OracleProtocol.challenge (Fin 8) digitProto)
+
+/-- The transcript with the digits `2`, `3` and `4`, in this order. -/
+abbrev digits234 : OracleTranscript threeDigits :=
+  ⟨(2 : Fin 8), ⟨(3 : Fin 8), ⟨(4 : Fin 8), ⟨⟩⟩⟩⟩
+
+-- From `1`, the rounds append `2` and `3` and the tail appends `4`.
+/-- info: 1234 -/
+#guard_msgs in
+#eval (digitLoop 1).eval () digits234 |>.2.1
+
+example : ((digitLoop 1).eval () digits234).2.1 = 1234 := by decide
+
+/-- The errors at the three challenges, in the order of the run: `10` at round `0`, `11` at
+round `1` and `20` at the tail. -/
+def digitError : ChallengeNode oracleRoles threeDigits → ℝ≥0∞
+  | ⟨.inl _, _⟩ => 10
+  | ⟨.inr ⟨_, .inl _⟩, _⟩ => 11
+  | ⟨.inr ⟨_, .inr ⟨_, .inl _⟩⟩, _⟩ => 20
+  | ⟨.inr ⟨_, .inr ⟨_, .inr ⟨_, n⟩⟩⟩, _⟩ => n.elim
+
+/-- `digitError` is what the loop theorem assembles from the errors `10` and `11` at the rounds
+and `20` at the tail. Each challenge gets the error of the round or tail that draws it. -/
+theorem repeatNodes_digitError :
+    repeatNodes (M := fun _ => ℝ≥0∞) (p := fun _ => digitProto) 2 digitProto
+        (fun i _ => ![10, 11] i) (fun _ => 20) =
+      digitError := by
+  funext c
+  rcases c with ⟨(_ | ⟨_, (_ | ⟨_, (_ | ⟨_, n⟩)⟩)⟩), h⟩
+  · rfl
+  · rfl
+  · rfl
+  · exact n.elim
+
+/-- **Round-by-round soundness of the digit loop** with the uniform sampler and the errors
+`digitError`, from round-by-round soundness of each round with its own error. The languages are
+all inputs: the test checks where the errors go, not a protocol's security. -/
+example :
+    (oracleVerifier digitLoop).rbrSoundness Set.univ Set.univ
+      ⟨uniformDraw (repeatProtocol (fun _ => digitProto) 2 digitProto)⟩ digitError := by
+  rw [← repeatNodes_digitError]
+  exact rbrSoundness_repeatUp_uniform (T := fun _ => ℕ) (B := fun _ => .empty)
+    (W := fun _ => Unit) (p := fun _ => digitProto) 2 (fun i x => digitRound i x) (digitRound 2)
+    (fun _ => Set.univ) _ (fun _ => rbrSoundness_univ _ _ _ _) (rbrSoundness_univ _ _ _ _)
+
+/-- The uniform sampler draws each digit uniformly from `Fin 8`. -/
+example (h) : uniformDraw threeDigits ⟨.inr ⟨⟨⟩, .inl ⟨⟩⟩, h⟩ = ($ᵗ Fin 8) :=
+  rfl
+
+end digits
+
+/-! ### 4b. Uniform samplers for the rounds of the loop only
+
+The family `partialRounds` draws from `Fin 2` in round `0` and from the empty type `Fin 0` in every
+later round. A loop of one round uses round `0` only. Its uniform sampler exists, and it splits
+like the loop, with evidence for round `0` alone. -/
+
+section partialRounds
+
+/-- Round `0` draws from `Fin 2`, every later round from `Fin 0`. -/
+def partialRounds (i : ℕ) : OracleProtocol :=
+  if i = 0 then OracleProtocol.challenge (Fin 2) OracleProtocol.done
+  else OracleProtocol.challenge (Fin 0) OracleProtocol.done
+
+/-- Uniform challenges in the one round of the loop. -/
+instance partialRounds_uniform : ∀ i : Fin 1, HasUniformChallenges (partialRounds i) := fun i => by
+  obtain rfl := Fin.fin_one_eq_zero i
+  exact inferInstanceAs (HasUniformChallenges (OracleProtocol.challenge (Fin 2) .done))
+
+example : uniformDraw (repeatProtocol partialRounds 1 OracleProtocol.done) =
+    repeatNodes 1 OracleProtocol.done (fun i => uniformDraw (partialRounds i))
+      (uniformDraw OracleProtocol.done) :=
+  uniformDraw_repeatProtocol _ _ _
+
+/-- A loop of zero rounds over any family has uniform challenges, and its uniform sampler is that
+of the tail. -/
+example (p : ℕ → OracleProtocol) (q : OracleProtocol) [HasUniformChallenges q] :
+    uniformDraw (repeatProtocol p 0 q) = uniformDraw q :=
+  rfl
+
+/-- At `n = 0` instance search picks the zero-round instance, and `uniformDraw_repeatProtocol`
+states its equation with the general one. The two agree, and the equation applies. -/
+example : uniformDraw (repeatProtocol (fun _ => digitProto) 0 digitProto) =
+    repeatNodes 0 digitProto (fun _ => uniformDraw digitProto) (uniformDraw digitProto) :=
+  uniformDraw_repeatProtocol _ _ _
+
+end partialRounds
+
+/-! ### 5. Blocks that must not elaborate -/
+
+section errors
+
+variable (s₁ : OracleScript F (wordSlot F).bundle (F × F) (wordSlot F).bundle
+    (OracleProtocol.challenge F OracleProtocol.done))
+
+/--
+error: a `run` line after an oracle message of the block needs `using M`, an oracle map from the
+oracles in scope to the input oracles of the script
+-/
+#guard_msgs (whitespace := lax) in
+example : OracleScript F (wordSlot F).bundle (F × F) (wordSlot F).bundle
+    (OracleProtocol.oracle (F → F) inferInstance
+      (OracleProtocol.challenge F OracleProtocol.done)) :=
+  protocol
+    input x, oracles f
+    prover sends oracle g : F → F := fun z => z + x
+    run s₁
+
+/--
+error: `f` names an oracle before a `run` or `repeat` line. After such a line, the oracles in scope
+are the output oracles of the script it runs, and the prover's state is the state at its end. Name
+them with the `oracles` and `witness` clauses of the line, or of an `input` line after a loop.
+-/
+#guard_msgs (whitespace := lax) in
+example : OracleScript F (wordSlot F).bundle F (wordSlot F).bundle
+    (FreeM.append (OracleProtocol.challenge F OracleProtocol.done) fun _ => OracleProtocol.done) :=
+  protocol
+    input x, oracles f
+    run y ← s₁
+    verifier queries v := f 0
+    output v, oracles f
+
+/-- error: the last line of a block is its output and names nothing: write `run e` -/
+#guard_msgs in
+example : OracleScript F (wordSlot F).bundle (F × F) (wordSlot F).bundle
+    (OracleProtocol.challenge F OracleProtocol.done) :=
+  protocol
+    input x, oracles f
+    run y ← s₁
+
+end errors
+
+end Choreo.RunRepeatTests
+
+/-! ### 6. Axioms -/
+
+run_cmd do
+  for decl in [``Interactive.Choreo.repeatUp_succ,
+      ``Interactive.Choreo.repeatNodes_le,
+      ``Interactive.Choreo.UniformChallenges.draw_append,
+      ``Interactive.Choreo.UniformChallenges.draw_repeat,
+      ``Interactive.Choreo.uniformDraw_append,
+      ``Interactive.Choreo.uniformDraw_repeatProtocol,
+      ``Interactive.Choreo.jointRunAux_mapBundle,
+      ``Interactive.Choreo.support_jointRunAux_bindPath,
+      ``Interactive.Choreo.PerfectlyComplete.completeness,
+      ``Interactive.Choreo.PerfectlyComplete.bindPath,
+      ``Interactive.Choreo.PerfectlyComplete.bind,
+      ``Interactive.Choreo.PerfectlyComplete.repeatUp,
+      ``Interactive.Choreo.rbrSoundness_bindPath,
+      ``Interactive.Choreo.rbrSoundness_bind,
+      ``Interactive.Choreo.rbrSoundness_repeatUp,
+      ``Interactive.Choreo.rbrSoundness_repeatUp_uniform,
+      ``Interactive.Choreo.sum_challengeNodesOn_repeatNodes_le,
+      ``Interactive.Choreo.card_challengeNodesOn_repeatProtocol_le,
+      ``Interactive.Choreo.soundness_of_rbrSoundness_le,
+      ``Interactive.Choreo.soundness_repeatUp,
+      ``Choreo.RunRepeatTests.echoLoop_eq,
+      ``Choreo.RunRepeatTests.echoLoop_perfectlyComplete,
+      ``Choreo.RunRepeatTests.repeatNodes_digitError] do
+    for ax in ← Lean.collectAxioms decl do
+      unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
+        throwError "unexpected axiom {ax} in {decl}"

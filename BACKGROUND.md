@@ -114,11 +114,12 @@ appear again in Sections 3 and 4.
 ### 2.4 Proximity, holography and preprocessing
 
 An IOP of proximity (IOPP) is an IOP in which the verifier has only oracle access to part of the
-input, and soundness is required only against inputs that are far from the language. The FRI paper
-[BBHR18] credits the formal introduction of IOPPs to Ben-Sasson, Chiesa, Gabizon, Riabzev and
-Spooner [BCGRS17] and, independently and under the name "probabilistically checkable interactive
-proofs of proximity", to [RRR16]. FRI [BBHR18], STIR [ACFY24stir] and WHIR [ACFY25] are IOPPs for
-Reed–Solomon codes, and their soundness rests on proximity gaps such as [BCIKS20].
+input. Soundness is required only against inputs that are far from the language. The FRI paper
+[BBHR18FRI] credits the formal introduction of IOPPs to Ben-Sasson, Chiesa, Gabizon, Riabzev and
+Spooner [BCGRS17]. It also credits [RRR16], which introduced them independently under the name
+"probabilistically checkable interactive proofs of proximity". FRI [BBHR18FRI], STIR
+[ACFY24stir] and WHIR [ACFY25] are IOPPs for Reed–Solomon codes, and their soundness rests on
+proximity gaps such as [BCIKS20].
 
 An IOP is holographic if an indexer encodes the circuit or constraint system once, and the verifier
 gets oracle access to that encoding instead of reading the circuit. Fractal [COS20] defines
@@ -1541,7 +1542,7 @@ paper's page in the repository's [knowledge base](docs/kb/README.md).
   [doi:10.1145/22145.22192](https://doi.org/10.1145/22145.22192)
 - [Bab93] Babai. *Transparent (Holographic) Proofs*. STACS 1993.
   [doi:10.1007/3-540-56503-5_52](https://doi.org/10.1007/3-540-56503-5_52)
-- [BBHR18] Ben-Sasson, Bentov, Horesh, Riabzev. *Fast Reed–Solomon Interactive Oracle Proofs of
+- [BBHR18FRI] Ben-Sasson, Bentov, Horesh, Riabzev. *Fast Reed–Solomon Interactive Oracle Proofs of
   Proximity*. ICALP 2018. [ECCC TR17-134](https://eccc.weizmann.ac.il/report/2017/134/)
 - [BCFW25] Bünz, Chiesa, Fenzi, Wang. *Linear-Time Accumulation Schemes* (WARP). TCC 2025.
   [ePrint 2025/753](https://eprint.iacr.org/2025/753). [KB](docs/kb/papers/BCFW25.md)

@@ -31,9 +31,13 @@ Each script below is written in the `protocol` notation and checked in up to thr
 7. A run of an oracle script: the honest message reads the oracle and the witness, the output
    witness uses the input statement, and the verifier makes its queries in order and stops at a
    failed check.
-8. Scripts that must not elaborate: a verifier line that reads an oracle's contents or the witness,
-   reused names of oracles and of the witness, a query answer after the last move in the `witness`
-   clause, and malformed scripts. The name checks also apply to scripts that a macro writes.
+8. `verifier runs` lines. The FRI fold with its check as a verifier program has the same
+   evaluation as `friFoldPP`. A program before and after the last move comes with an evaluation
+   theorem.
+9. Scripts that must not elaborate. They include a verifier line that reads an oracle's contents
+   or the witness, and reused names of oracles and of the witness. They also include a query answer
+   or a run result after the last move in the `witness` clause, and malformed scripts. The name
+   checks also apply to scripts that a macro writes.
 -/
 
 open Interactive Interactive.Choreo Interaction OracleComp
@@ -417,7 +421,72 @@ def runQueries (t a : ℕ) : Option ℕ × List ℕ :=
 
 end Run
 
-/-! ### 8. Scripts that must not elaborate -/
+/-! ### 8. Verifier programs -/
+
+section Programs
+
+variable (F : Type) [Field F] [DecidableEq F]
+
+/-- The check of the FRI fold as a verifier program: query `f₀`, `f₁` and `g` at `z`, check
+`g(z) = f₀(z) + α f₁(z)` and return `g(z)`. The handles may come from earlier scopes. -/
+def foldCheck {c₀ c₁ c : OracleScope} [PrefixOf c₀ c] [PrefixOf c₁ c]
+    (f : OracleHandle c₀ (friInSlot F)) (g : OracleHandle c₁ ⟨F → F, inferInstance⟩) (α z : F) :
+    VerifierComp c F := do
+  let f₀z : F ← VerifierComp.query f (Sum.inl z)
+  let f₁z : F ← VerifierComp.query f (Sum.inr z)
+  let gz : F ← VerifierComp.query g z
+  VerifierComp.check "fold_consistent" (decide (gz = f₀z + α * f₁z))
+  pure gz
+
+/-- `friFoldPP` with its queries and its check in the program `foldCheck`. -/
+def friFoldRunPP :
+    OracleScript Unit (friInSlot F).bundle (F × F) (friOutSlot F).bundle (friFoldProto F) :=
+  protocol
+    input (), oracles f
+    verifier sends challenge α : F
+    prover sends oracle g : F → F := fun y => f.1 y + α * f.2 y
+    verifier sends challenge z : F
+    verifier runs _ := foldCheck F f g α z
+    output (α, z), oracles g
+
+/-- The two scripts have the same evaluation, since the program's check is the check of
+`friFoldPP`. -/
+example (f : (F → F) × (F → F)) (α z : F) (g : F → F) :
+    (friFoldRunPP F ()).eval f ⟨α, ⟨g, ⟨z, ⟨⟩⟩⟩⟩ = (friFoldPP F ()).eval f ⟨α, ⟨g, ⟨z, ⟨⟩⟩⟩⟩ :=
+  rfl
+
+/-- A verifier program on an oracle `ℕ → ℕ`: query it at `x` and `x + 1`, check that the values
+increase and return their sum. -/
+def sumNext {c₀ c : OracleScope} [PrefixOf c₀ c] (f : OracleHandle c₀ natSlot) (x : ℕ) :
+    VerifierComp c ℕ := do
+  let a : ℕ ← VerifierComp.query f x
+  let b : ℕ ← VerifierComp.query f (x + 1)
+  VerifierComp.check "increasing" (decide (a ≤ b))
+  pure (a + b)
+
+/-- A script that runs `sumNext` before the challenge, at the input `x`, and after it, at the
+challenge `r`. The first result is public and goes into the output statement. -/
+def runAroundMovePP :
+    OracleScript ℕ natSlot.bundle (ℕ × ℕ) .empty
+      (OracleProtocol.challenge ℕ OracleProtocol.done) :=
+  protocol
+    input x, oracles f
+    verifier runs s : ℕ := sumNext f x
+    verifier sends challenge r : ℕ
+    verifier runs t := sumNext f r
+    output (s, t)
+
+/-- On the challenge `r`, the script makes the check of each run in order and outputs the two
+sums. -/
+theorem eval_runAroundMovePP (f : ℕ → ℕ) (x r : ℕ) :
+    (runAroundMovePP x).eval f ⟨r, ⟨⟩⟩ =
+      ([⟨"increasing", decide (f x ≤ f (x + 1))⟩, ⟨"increasing", decide (f r ≤ f (r + 1))⟩],
+        (f x + f (x + 1), f r + f (r + 1)), ()) :=
+  rfl
+
+end Programs
+
+/-! ### 9. Scripts that must not elaborate -/
 
 section Rejected
 
@@ -458,7 +527,7 @@ def leakWitness {n d : ℕ} :
     verifier checks "leak" : q = p₀ + r • p₁
     output r, witness ()
 
-/-- error: a protocol ends with an `output` line -/
+/-- error: a protocol ends with an `output` line or a `run` line -/
 #guard_msgs (error, drop warning) in
 def noOutput : PlainScript ℕ ℕ oneMessageProto ℕ ℕ :=
   protocol
@@ -591,6 +660,40 @@ error: `a` is the answer of a query after the last move. The output statement ca
 def quotedFinalAnswerInWitness :
     OracleScript ℕ natSlot.bundle ℕ natSlot.bundle OracleProtocol.done ℕ ℕ :=
   quotedFinalAnswer
+
+-- The result of a `verifier runs` line cannot reuse the name of an oracle.
+/--
+error: `f` already names an oracle. A script cannot reuse the name of an oracle or of the
+witness, because prover expressions and verifier lines read it differently.
+-/
+#guard_msgs (error, drop warning) in
+def runReusesOracle : OracleScript ℕ natSlot.bundle ℕ natSlot.bundle OracleProtocol.done :=
+  protocol
+    input x, oracles f
+    verifier runs f := sumNext f x
+    output f, oracles f
+
+-- A program is a verifier line and cannot mention the witness `w`.
+/-- error: Unknown identifier `w` -/
+#guard_msgs (error, drop warning) in
+def runLeaksWitness : OracleScript ℕ natSlot.bundle ℕ natSlot.bundle OracleProtocol.done ℕ ℕ :=
+  protocol
+    input x, oracles f, witness w
+    verifier runs a := sumNext f (x + w)
+    output a, oracles f
+
+-- The `witness` clause cannot use the result `a` of a `verifier runs` line after the last move.
+/--
+error: `a` is the result of a `verifier runs` line after the last move. The output statement can
+use it, but the `oracles` and `witness` clauses cannot.
+-/
+#guard_msgs (error, drop warning) in
+def finalRunInWitness :
+    OracleScript ℕ natSlot.bundle ℕ natSlot.bundle OracleProtocol.done ℕ ℕ :=
+  protocol
+    input a, oracles f, witness w
+    verifier runs a := sumNext f 4
+    output a, oracles f, witness a + w
 
 end Rejected
 
