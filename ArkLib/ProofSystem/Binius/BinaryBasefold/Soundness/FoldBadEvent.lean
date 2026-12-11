@@ -131,7 +131,7 @@ def FoldStepFreshBadEvent (i : Fin ℓ)
   let curOracleDomainIdx := foldStepBlockStart (h_ℓ_add_R_rate := h_ℓ_add_R_rate)
     (ϑ := ϑ) i
   let kBefore : ℕ := foldStepPrefixLen (ϑ := ϑ) i
-  -- `kBefore < ϑ`, so `kBefore + 1 ≤ ϑ`
+  -- Since `kBefore < ϑ`, we have `kBefore + 1 ≤ ϑ`.
   have h_kBefore_lt : kBefore < ϑ := foldStepPrefixLen_lt i
   let destIdx := foldStepBlockEnd (h_ℓ_add_R_rate := h_ℓ_add_R_rate) (ϑ := ϑ) i
   let r_prefix : Fin kBefore → L := foldStepPrefix i challengesBefore
