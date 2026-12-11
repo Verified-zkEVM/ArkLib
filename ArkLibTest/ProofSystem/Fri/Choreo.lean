@@ -16,40 +16,42 @@ The fixture is FRI over `ZMod 17` on the eight-point coset `3 * ⟨2⟩`, with t
 (`s = ![1, 1]`: one fold round and the final fold), final degree bound `1` and the input
 polynomial `X ^ 3 + 2 * X + 5`.
 
-1. Each stage, run with fixed challenges and with each stage's output threaded into the next,
+1. Each round, run with fixed challenges and with each round's output threaded into the next,
    accepts the honest run, with all eight positions queried.
 2. Each of the two fold checks of a query catches a change on its own. A change of the input word
    fails only the check at level `0`, and a change of the revealed polynomial by a constant, which
    keeps its degree below `1`, fails only the check at level `1`.
 3. The degree check of the final fold rejects a revealed polynomial of degree `1`.
-4. The whole composed reduction, `(provers …).reduction` run with `chain.challengeImpl` and
-   uniform challenges, accepts the honest witness with eight queries and with none, and rejects
-   `X ^ 4`, of degree `4 ≥ 2 ^ 2 * 1`, even with no queries.
-5. A read-count canary for the composed verifier with one query: its decision makes five reads of
-   the words, and one query to an exported word makes one read.
-6. Soundness: `chain_rbrSoundness` and `chain_soundness` depend only on the standard axioms, and
-   `chain_soundness` instantiates on the fixture with two queries, `θ = 1 / 4` and `δ = 1 / 2`.
+4. The oracle reduction of the whole block `fri`, run with uniform challenges
+   (`Choreo.uniformDraw`), accepts the honest witness with eight queries and with none, and rejects
+   `X ^ 4`, of degree `4 ≥ 2 ^ 2 * 1`, even with no queries. The prover and the verifier of `fri`
+   both run under `#eval`.
+5. A read-count canary for the verifier of `fri` with one query: its decision makes at most five
+   reads of the words, and one query to an exported word makes one read.
+6. Completeness and soundness: `fri_completeness`, `fri_rbrSoundness` and `fri_soundness` depend
+   only on the standard axioms, and `fri_soundness` instantiates on the fixture with two queries,
+   `θ = 1 / 4` and `δ = 1 / 2`.
    The word `x ↦ x ^ 4`, at relative distance exactly `1 / 2` from the initial code, lies outside
    the input language at `δ = 1 / 2`.
 -/
 
 /--
-info: 'Fri.Choreo.chain_completeness' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Fri.Choreo.fri_completeness' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Fri.Choreo.chain_completeness
+#print axioms Fri.Choreo.fri_completeness
 
 /--
-info: 'Fri.Choreo.chain_rbrSoundness' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Fri.Choreo.fri_rbrSoundness' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Fri.Choreo.chain_rbrSoundness
+#print axioms Fri.Choreo.fri_rbrSoundness
 
 /--
-info: 'Fri.Choreo.chain_soundness' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Fri.Choreo.fri_soundness' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Fri.Choreo.chain_soundness
+#print axioms Fri.Choreo.fri_soundness
 
 namespace Fri.Choreo.Test
 
@@ -155,7 +157,7 @@ private def changedReveal : FinalStatement (ZMod 17) 1 :=
 
 /-! ### The honest run is accepted -/
 
--- Every stage accepts, and the two folds leave a constant final polynomial.
+-- Every round accepts, and the two folds leave a constant final polynomial.
 /-- info: (true, true, true, 0) -/
 #guard_msgs in
 #eval (foldRun.2.2.isSome, finalRun.2.2.isSome,
@@ -191,20 +193,22 @@ private def changedReveal : FinalStatement (ZMod 17) 1 :=
     ((finalFold schedule 1 ![5]).eval finalWords ⟨(7 : ZMod 17), ⟨CPolynomial.X, ⟨⟩⟩⟩).1.map
       (·.holds))
 
-/-! ### The composed reduction -/
+/-! ### The whole block -/
 
 /-- Uniform challenges in `ZMod 17 = Fin 17`. -/
 private instance : SampleableType (ZMod 17) := inferInstanceAs (SampleableType (Fin 17))
 
-/-- The chain with `l` queries. -/
-private def fri (l : ℕ) := chain domain schedule scheduleFits 1 l
+/-- The protocol of the fixture with `l` queries. -/
+private abbrev friProto (l : ℕ) : OracleProtocol := friProtocol (ZMod 17) 3 1 l
+
+/-- The FRI block of the fixture with `l` queries. -/
+private def friScript (l : ℕ) := fri domain schedule scheduleFits 1 l
 
 /-- The whole reduction with `l` queries, from the empty statement, the evaluations of `p` and the
-witness `p`, with every challenge drawn by `(fri l).chain.challengeImpl`. -/
+witness `p`, with every challenge drawn uniformly by `uniformDraw (friProto l)`. -/
 private def friOutcome (l : ℕ) (p : CPolynomial (ZMod 17)) :=
-  simulateQ (fri l).chain.challengeImpl
-    (((provers domain schedule scheduleFits 1 l).reduction (fri l).compatibility).runOutcome
-      Fin.elim0 (fun _ x ↦ p.eval x) p)
+  simulateQ (QueryImpl.id' unifSpec + QueryImpl.mk (uniformDraw (friProto l)))
+    ((Choreo.oracleReduction (friScript l)).runOutcome Fin.elim0 (fun _ x ↦ p.eval x) p)
 
 /-- Whether the whole reduction accepts, with uniform challenges drawn in `IO`. -/
 private def friAccepts (l : ℕ) (p : CPolynomial (ZMod 17)) : IO Bool := do
@@ -220,7 +224,7 @@ private def friAccepts (l : ℕ) (p : CPolynomial (ZMod 17)) : IO Bool := do
   return (← friAccepts 8 p₀, ← friAccepts 0 p₀, ← friAccepts 0 (CPolynomial.X ^ 4),
     ← friAccepts 8 (CPolynomial.X ^ 4))
 
-/-! ### Read counts of the composed verifier -/
+/-! ### Read counts of the verifier -/
 
 /-- Answer the queries of a bundle from `data` and count them. -/
 private def countingAnswer {B : OracleBundle} (data : B.Data) : QueryImpl B.spec (StateM ℕ) where
@@ -228,25 +232,25 @@ private def countingAnswer {B : OracleBundle} (data : B.Data) : QueryImpl B.spec
     modify (· + 1)
     pure (B.answer data q)
 
-/-- The canary for the composed verifier with one query, on the honest run with every challenge
+/-- The canary for the verifier of `fri` with one query, on the honest run with every challenge
 `0`. The four components are whether the decision accepts and its number of reads, then whether
 one query `(j, domain 3)` to the exported history, for `j = 0` and for `j = 1`, returns the word
 value, with the number of reads of each. -/
 private def readCounts : (Bool × ℕ) × (Bool × ℕ) × (Bool × ℕ) :=
   let outcome := Id.run (simulateQ noCoins (friOutcome 1 p₀))
-  let v := toView (fri 1).chain.protocol outcome.1
-  let data : (pathBundle (historySlot (ZMod 17) 0).bundle (fri 1).chain.protocol v.path).Data :=
-    (word₀, viewMessages (fri 1).chain.protocol outcome.1)
-  let decision := ((simulateQ (countingAnswer data)
-    ((fri 1).verifier.verify Fin.elim0 v).run).run 0 : Id _)
+  let V := Choreo.oracleVerifier (friScript 1)
+  let v := toView (friProto 1) outcome.1
+  let data : (pathBundle (historySlot (ZMod 17) 0).bundle (friProto 1) v.path).Data :=
+    (word₀, viewMessages (friProto 1) outcome.1)
+  let decision := ((simulateQ (countingAnswer data) ((V.verify Fin.elim0 v).run)).run 0 : Id _)
   let read (j : Fin 2) :=
     let r := ((simulateQ (countingAnswer data)
-      (((fri 1).verifier.outputMap Fin.elim0 v).impl (j, domain 3))).run 0 : Id _)
+      ((V.outputMap Fin.elim0 v).impl (j, domain 3))).run 0 : Id _)
     let value : ZMod 17 := r.1
-    (value == ((fri 1).verifier.outputMap Fin.elim0 v).f data j (domain 3), r.2)
+    (value == (V.outputMap Fin.elim0 v).f data j (domain 3), r.2)
   ((decision.1.isSome, decision.2), read 0, read 1)
 
--- One query to the exported history makes one read: no stage reruns the query program for it.
+-- One query to the exported history makes one read: no round reruns the query program for it.
 -- The decision accepts with at most five reads: two fiber points and the next value at level
 -- `0`, and two fiber points at level `1`, where the next value is the revealed polynomial. The
 -- bound is an upper bound, so that a decision that caches the point shared by adjacent fibers
@@ -261,7 +265,7 @@ private def readCounts : (Bool × ℕ) × (Bool × ℕ) × (Bool × ℕ) :=
 /-- The input word `x ↦ x ^ 4` lies outside the input language at `δ = 1 / 2`: it has relative
 distance exactly `1 / 2` from the code of degree below `2 ^ 2 * 1` on the eight-point domain. A
 polynomial of degree below `4` agrees with `x ^ 4` on at most four points, since `X ^ 4 - p` has
-at most four roots, and interpolation attains four. `chain_soundness` therefore bounds the
+at most four roots, and interpolation attains four. `fri_soundness` therefore bounds the
 acceptance probability of this word. With a closed inequality `≤ δ` in `proximityLanguage` the
 word would lie inside, and with a reversed inequality the zero codeword, at distance `1`, would
 put it inside. -/
@@ -306,12 +310,12 @@ private theorem powFour_not_mem_proximityLanguage :
   exact absurd hlt (not_lt.2 hrel)
 
 open scoped ENNReal in
-/-- Soundness of the composed verifier of the fixture with two queries, for inputs at relative
+/-- Soundness of the verifier of `fri` on the fixture with two queries, for inputs at relative
 distance at least `1 / 2` from the code of degree below `2 ^ 2 * 1`, with radius `θ = 1 / 4`. -/
-example : (fri 2).verifier.soundness (.ofStateless ⟨(fri 2).chain.draw⟩)
+example : (Choreo.oracleVerifier (friScript 2)).soundness (.ofStateless ⟨uniformDraw (friProto 2)⟩)
     (proximityLanguage domain schedule 1 (1 / 2)) Set.univ
     (∑ j, (foldingError (ω := domain) schedule 1 (1 / 4) j : ℝ≥0∞) +
       ENNReal.ofReal (1 - min (1 / 4) (1 / 2)) ^ 2) :=
-  chain_soundness domain schedule scheduleFits 1 2 (1 / 4) (1 / 2)
+  fri_soundness domain schedule scheduleFits 1 2 (1 / 4) (1 / 2)
 
 end Fri.Choreo.Test

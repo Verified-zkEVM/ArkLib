@@ -111,11 +111,11 @@ that the block gave its oracles and its witness before the line. The public name
 The body of a `repeat` line has its own scope and cannot name the oracles or the witness of the
 block around it.
 
-The FRI protocol reads
+The FRI protocol `Fri.Choreo.fri` (`ArkLib/ProofSystem/Fri/Choreo/Protocol.lean`) reads
 
 ```
 protocol
-  input α, oracles f, witness p
+  input α, witness p
   repeat i < k from α : (Fin i → F), oracles (historySlot F i).bundle
     run foldRound s i
   run finalFold s d
@@ -123,8 +123,9 @@ protocol
 ```
 
 and expands to
-`fun α => withInputOracles fun f => Choreo.repeatUp … k (fun i x => foldRound s i x)`
-`(fun x => (finalFold s d x).bind fun y => queryRound ω s hs l y) α`.
+`fun α => Choreo.repeatUp … k (fun i x => foldRound s i x)`
+`(fun x => (finalFold s d x).bind fun y => queryRound ω s hs l y) α`
+(`Fri.Choreo.fri_eq_repeatUp`).
 
 ## Names
 

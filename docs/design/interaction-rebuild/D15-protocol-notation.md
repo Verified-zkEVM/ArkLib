@@ -143,15 +143,33 @@ the lines after the `run` line, and `tail` that of the lines after the loop.
   runs, and the prover's state is its state at the end. The macro rejects a later use of the
   names the block gave its oracles and witness before the line. Public names stay in scope.
 
-The FRI protocol is one block:
+The FRI protocol `Fri.Choreo.fri` (`ArkLib/ProofSystem/Fri/Choreo/Protocol.lean`, D17) is one
+block:
 
+```lean
+def fri : OracleScript (Fin 0 → F) (historySlot F 0).bundle (FinalStatement F k)
+    (historySlot F k).bundle (friProtocol F n k l) (CPolynomial F) (CPolynomial F) :=
+  protocol
+    input α, witness p
+    repeat i < k from α : (Fin i → F), oracles (historySlot F i).bundle
+      run foldRound s i
+    run finalFold s d
+    run queryRound ω s hs l
 ```
-protocol
-  input α, oracles f, witness p
-  repeat i < k from α : (Fin i → F), oracles (historySlot F i).bundle
-    run foldRound s i
-  run finalFold s d
-  run queryRound ω s hs l
+
+The `repeat` line runs the `k` fold rounds. Before round `i` the statement is the list of
+challenges `Fin i → F` and the oracles are the history of `i + 1` words, both functions of the
+counter. The last two lines are the loop's tail: the final fold, bound to the query round. The
+input line names no oracles, since the first fold round reads them. `Fri.Choreo.fri_eq_repeatUp`
+states the expansion by `rfl`:
+
+```lean
+fri ω s hs d l = fun α =>
+  Choreo.repeatUp (m := .oracle) (T := fun i => Fin i → F)
+    (B := fun i => (historySlot F i).bundle) (W := fun _ => CPolynomial F)
+    (p := fun _ => foldProtocol F) k
+    (fun i x => foldRound s i x)
+    (fun x => (finalFold s d x).bind fun y => queryRound ω s hs l y) α
 ```
 
 A `run` line as the last line of a block is the script itself, and the script's decision stays
@@ -174,6 +192,24 @@ The security of a block with `run` and `repeat` lines follows from that of the s
   `Choreo.uniformDraw p` (`ArkLib/Interactive/Choreo/Draw.lean`) samples every challenge of `p`
   uniformly, and `uniformDraw_append` and `uniformDraw_repeatProtocol` state that it splits like
   the protocol.
+
+FRI is the worked example. Each round is proved secure on its own, and the proofs of `fri` compose
+them as the block composes the rounds (D17 §5 and §7):
+
+- `Fri.Choreo.fri_completeness` applies `PerfectlyComplete.repeatUp` to the fold rounds and
+  `PerfectlyComplete.bind` to the final fold and the query round, through the boundary relations
+  `foldRel ω s d i`.
+- `Fri.Choreo.fri_rbrSoundness` applies `rbrSoundness_bind` to the final fold and the query round
+  and `rbrSoundness_repeatUp_uniform` to the fold rounds, through the boundary languages
+  `boundaryLanguage ω s d θ δ i` and `finalLanguage ω s d θ δ`, with the sampler
+  `uniformDraw (friProtocol F n k l)`. `Fri.Choreo.fri_soundness` sums the errors along a path.
+- The composition theorems index the relations and languages of a loop by `ℕ`, and FRI's are
+  indexed by the boundary `i ≤ k`. A small wrapper (`foldRelNat`, `boundaryLanguageNat`) extends
+  them past `k`, and a lemma rewrites it back at every boundary that FRI meets. The statements of
+  the main theorems have no cast.
+
+Batched FRI (`Fri.Choreo.batchedFri`) is two `run` lines, `run batchRound G` and then
+`run fri ω s hs d l`, and its theorems compose the batching round with FRI's by `bind`.
 
 Optional parts:
 
