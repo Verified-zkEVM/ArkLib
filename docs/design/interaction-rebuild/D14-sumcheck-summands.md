@@ -13,8 +13,8 @@ section 6) with the folder `ArkLib/ProofSystem/Sumcheck/Relative/`:
   the product `mul` and the `eq`-weighted summand `eqWeighted`;
 - `Round.lean`: `Summand.round` and its completeness and round-by-round soundness;
 - `Loop.lean`: the loop `Summand.sumcheck`, a `protocol` block with one `repeat downward` line
-  over the round, and its completeness, round-by-round soundness, soundness and round-by-round
-  knowledge soundness;
+  over the round, its output claim, and its completeness, round-by-round soundness, soundness and
+  round-by-round knowledge soundness;
 - `Checked.lean`: `Summand.checkedSumcheck` (the loop, then the final check) and
   `Summand.zeroCheck` (the zero-check round, the loop over `eqWeighted`, then the final check),
   with the same four security theorems;
@@ -25,7 +25,7 @@ section 6) with the folder `ArkLib/ProofSystem/Sumcheck/Relative/`:
 
 The record also fixes what Sum-check leaves to functional commitments and to the compiler, and
 how code-presented summands (BaseFold, FRI-Binius, WHIR, Blaze) and knowledge soundness extend
-the design. Sections 1 and 2 document existing code and quote it. Sections 3 to 6 describe
+the design. Sections 1, 2 and 5 document existing code and quote it. Sections 3, 4 and 6 describe
 intended work: their Lean blocks are intended, not existing. The exceptions are the parts of
 section 6, items 1, 3 and 5, that name existing declarations. Section 6 of D13 described the
 layout of #1719; this record supersedes that section and leaves the rest of D13 unchanged.
@@ -47,11 +47,11 @@ Legacy ArkLib handles the second row by lifting plain Sum-check into the larger 
 `liftContext` (`Spartan.FirstSumcheck.oracleVerifier_eq_liftContext`), and Binius keeps a separate
 witness-mode Sum-check (`ArkLib/ProofSystem/Sumcheck/Structured.lean`) for the fourth row. Each
 variant has its own definitions and proofs. This record gives Sum-check one presentation of the
-summand, which covers the first three rows with one round, one chain and one set of security
+summand, which covers the first three rows with one round, one loop and one set of security
 theorems. The code instantiates the first row. It also has the `eq`-weighted and product
-summands of section 6 and the zero-check round that draws `τ` before Sum-check starts. Composing
-that round with the Sum-check rounds is intended, not existing. The record also names the
-extension that the fourth row needs (section 4).
+summands of section 6 and the zero-check round that draws `τ` before Sum-check starts.
+`Summand.zeroCheck` (`Checked.lean`) composes that round with the Sum-check loop and the final
+check. The record also names the extension that the fourth row needs (section 4).
 
 ## Decision
 
@@ -98,7 +98,7 @@ point from the statement, for example to evaluate a public polynomial such as `e
 query to the final oracles of `oracleSummand` already goes to that point through `fixOracle`,
 without the list.
 
-### 2. One round, one chain and one set of security theorems for every summand
+### 2. One round, one loop and one set of security theorems for every summand
 
 `Summand.round` (`Round.lean`) is a `Choreo` script on the claim `(t, x)` with `k + 1` variables
 left, written in the `protocol` notation of [D15](D15-protocol-notation.md):
@@ -127,7 +127,7 @@ mean that the verifier stops before the challenge. The projected verifier
 `Choreo.oracleVerifier (S.round D k)` runs the whole interaction, including the draw of `r`, and
 then evaluates its checks on the completed transcript (`OracleVerifier.run_eq`). The honest joint
 run `Choreo.jointRun` also continues after a failed check and only records the failure in its
-verdict. In a chain, a prover whose first check fails therefore still receives every later
+verdict. In the loop, a prover whose first check fails therefore still receives every later
 challenge and can send every later message. The verifier rejects the run. Soundness uses only
 that `g` is fixed before `r` is drawn: the bound `deg / |R|` is over the uniform `r` for a fixed,
 degree-bounded `g`. A protocol that must withhold the challenge after a failed check needs a
@@ -170,16 +170,18 @@ The theorems hold for every summand `S`, with no hypothesis on it:
 | Theorem | Statement |
 |---|---|
 | `round_completeness` | perfect completeness for every challenge oracle, stateful or stateless |
-| `sumcheck_perfectlyComplete`, `sumcheck_completeness` | perfect completeness for every stateless challenge implementation |
+| `sumcheck_perfectlyComplete`, `sumcheck_completeness`, `sumcheck_completeness_top` | perfect completeness for every challenge oracle, stateful or stateless (`StatefulOracle`), and every type of prover state |
 | `round_rbrSoundness` | round-by-round soundness with error `deg / \|R\|` |
 | `sumcheck_rbrSoundness`, `sumcheckRbrError_le` | round-by-round soundness with error at most `deg / \|R\|` at every challenge |
 | `sumcheck_soundness` | soundness with error `k * deg / \|R\|` |
 | `sumcheck_rbrKnowledgeSoundness` | round-by-round knowledge soundness with `Unit` witnesses and the same errors |
+| `oracleVerifier_sumcheck` | the verifier is the same for every type of prover state, and the soundness theorems above therefore hold for each |
+| `eval_sumcheck_target`, `eval_sumcheck_succ_target`, `output_sumcheck_eq_of_verifyWith_eq_some` | the output claim: the target is `sumcheckTarget`, the last message at the last challenge after at least one round, and the accepted statement is `(sumcheckTarget R deg k t tr, S.fixStmts r x)` |
 
 The soundness theorems assume that `R` is a finite integral domain (`IsDomain R`, `Fintype R`)
 and that the loop draws its challenges uniformly (`Choreo.uniformDraw`, through
-`SampleableType R`). The proofs
-are those of #1719 with one rewrite by `poly_fix`.
+`SampleableType R`). The completeness theorems assume neither. The proofs are those of #1719 with
+one rewrite by `poly_fix`.
 
 ### 3. Oracles are ideal in Sum-check; commitments and their binding belong to the compiler
 
@@ -371,22 +373,25 @@ This record does not add `CodeSummand` yet, for three reasons:
   04's seal-and-link mode, which requires a malicious link proof at a materialized boundary,
   describes its compiled form.
 
-### 5. Knowledge soundness follows from soundness for these relations (intended)
+### 5. Knowledge soundness follows from soundness for these relations
 
 A Sum-check relation on oracle data has the witness `Unit`: the claim `((t, x), o)` determines
 whether it holds. For such statement-determined relations, round-by-round knowledge soundness
 follows from round-by-round soundness with the same error, with the extractor that returns `()`.
-The interaction layer does not yet have this lemma. The intended additions are:
+`ArkLib/Interactive/Security/RoundByRound/KnowledgeOfSoundness.lean` proves this lemma, and
+`Choreo.rbrKnowledgeSoundness_of_rbrSoundness` (`ArkLib/Interactive/Choreo/Knowledge.lean`) states
+it for the verifier of a script:
 
 ```lean
--- intended, not existing
 theorem OracleVerifier.rbrKnowledgeSoundnessOfNodes_of_rbrSoundness
-    (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles)
-    {L : Set (StmtIn × inputOracles.Data)} {L' : Set (OracleVerifier.Output StmtOut outputOracles)}
+    {V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles}
+    {inputLanguage : Set (StmtIn × inputOracles.Data)}
+    {outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles)}
     {draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp}
-    {ε : ChallengeNode oracleRoles protocol → ℝ≥0∞} (h : V.rbrSoundness L L' draw ε) :
+    {ε : ChallengeNode oracleRoles protocol → ℝ≥0∞}
+    (h : V.rbrSoundness inputLanguage outputLanguage draw ε) :
     V.rbrKnowledgeSoundnessOfNodes (WitIn := fun _ => Unit) (W := fun _ _ => Unit)
-      (fun stmt _ => stmt ∈ L) (fun _ _ out _ => out ∈ L') draw ε
+      (fun stmt _ => stmt ∈ inputLanguage) (fun _ _ out _ => out ∈ outputLanguage) draw ε
 ```
 
 The constant extractor alone does not prove it. Round-by-round soundness bounds the challenges

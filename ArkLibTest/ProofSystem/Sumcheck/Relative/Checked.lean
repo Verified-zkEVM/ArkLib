@@ -23,8 +23,10 @@ its verifier, and the expected verdicts are the same:
   `x₀ x₁`. With the root `τ = (0, 5)` of the zero-check round it accepts `x₀ x₁`.
 
 The first checks confirm by `rfl` that the loop is the `repeatDown` iteration of the round and
-that it unfolds one round at a time. The last checks instantiate the security theorems of the
-three blocks at these instances.
+that it unfolds one round at a time. The next checks read the output claim of the loop on the
+honest transcript, also with prover state `Bool`. The last checks instantiate the security
+theorems of the three blocks at these instances and pin the round-by-round error of the zero-check
+at each of its challenges.
 -/
 
 namespace Sumcheck.RelativeCheckedTest
@@ -44,6 +46,48 @@ example : S.sumcheck D 2 Unit =
 -- The loop with two rounds is the round with two variables left, then the loop with one round.
 example : S.sumcheck D 2 Unit = fun c => (S.round D 1 Unit c).bind (S.sumcheck D 1 Unit) :=
   rfl
+
+/-! ### The output of the loop -/
+
+/-- The honest transcript of the loop with two rounds over plain Sum-check from the sum `15` of
+`f`, with the challenges `2` and `7`. -/
+def honestLoopTranscript : OracleTranscript (sumcheckProtocol F 1 2) :=
+  ⟨roundMessage 1 D f, (2 : F), roundMessage 1 D ((fixFirstVar (2 : F)).f f), (7 : F), ⟨⟩⟩
+
+-- The target of the final claim is `f(2, 7) = 6`: `sumcheckTarget` on the transcript, the target
+-- that the loop outputs, and the target that its verifier accepts with prover state `Bool` agree.
+/-- info: (6, 6, some 6) -/
+#guard_msgs in
+#eval (sumcheckTarget F 1 2 15 honestLoopTranscript,
+  ((S.sumcheck D 2 Unit (15, ())).eval f honestLoopTranscript).2.1.1,
+  ((Choreo.oracleVerifier (S.sumcheck D 2 Bool)).verifyWith (15, ())
+    (toView _ honestLoopTranscript) (f, viewMessages _ honestLoopTranscript)).map (·.1))
+
+/-- On the honest transcript, the target of the output claim is the second message evaluated at
+the second challenge `7` (`eval_sumcheck_succ_target`), for every type of prover state. -/
+example (W : Type) :
+    ((S.sumcheck D 2 W (15, ())).eval f honestLoopTranscript).2.1.1 =
+      Sumcheck.Impl.Representation.evaluate F 1
+        (roundMessage 1 D ((fixFirstVar (2 : F)).f f)) 7 :=
+  S.eval_sumcheck_succ_target D 1 W _ _ _
+
+/-- The verifier of the loop with prover state `Bool` outputs the claim `(6, ())` whenever it
+accepts the honest transcript (`output_sumcheck_eq_of_verifyWith_eq_some`). -/
+example {out : F × S.Stmt 0}
+    (h : (Choreo.oracleVerifier (S.sumcheck D 2 Bool)).verifyWith (15, ())
+      (toView _ honestLoopTranscript) (f, viewMessages _ honestLoopTranscript) = some out) :
+    out = (6, ()) := by
+  rw [S.output_sumcheck_eq_of_verifyWith_eq_some D h]
+  exact Prod.ext (by decide +kernel) rfl
+
+/-- Soundness of the loop with prover state `Bool`, from the theorem for `Unit` through
+`oracleVerifier_sumcheck`. -/
+example :
+    (Choreo.oracleVerifier (S.sumcheck D 2 Bool)).soundness
+      (.ofStateless ⟨Choreo.uniformDraw (sumcheckProtocol F 1 2)⟩) (S.language D 2)
+      (S.language D 0) ((2 : ℝ≥0∞) * (((1 : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞)) := by
+  rw [S.oracleVerifier_sumcheck D 2 Bool]
+  exact_mod_cast S.sumcheck_soundness D 2
 
 /-! ### Checked Sum-check -/
 
@@ -176,6 +220,35 @@ example :
         (2 : ℝ≥0∞) * (((3 : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞)) := by
   exact_mod_cast G.zeroCheck_soundness EG 2
 
+/-! The errors of the zero-check with two variables and degree two, at its challenge nodes: `2 / 17`
+at `τ`, and `3 / 17` at the challenge of each of the two rounds over the weighted summand. -/
+
+/-- The round-by-round error of the zero-check at `τ`, the root challenge, is `2 / 17`. -/
+example :
+    zeroCheckRbrError F 2 2 ⟨.inl ⟨⟩, rfl⟩ = (((2 : ℝ≥0) / 17 : ℝ≥0) : ℝ≥0∞) := by
+  rw [show zeroCheckRbrError F 2 2 ⟨.inl ⟨⟩, rfl⟩ =
+      ((((2 : ℕ) : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞) from rfl, ZMod.card]
+  norm_num
+
+/-- The round-by-round error of the zero-check at the challenge of the first round, after `τ` and
+the first message `g`, is `3 / 17`. A node records the messages on its path but not the
+challenges, which do not select a branch. -/
+example (g : Sumcheck.Impl.Representation.Message F 3) :
+    zeroCheckRbrError F 2 2 ⟨.inr ⟨⟨⟩, .inr ⟨g, .inl ⟨⟩⟩⟩, rfl⟩ =
+      (((3 : ℝ≥0) / 17 : ℝ≥0) : ℝ≥0∞) := by
+  rw [show zeroCheckRbrError F 2 2 ⟨.inr ⟨⟨⟩, .inr ⟨g, .inl ⟨⟩⟩⟩, rfl⟩ =
+      ((((3 : ℕ) : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞) from rfl, ZMod.card]
+  norm_num
+
+/-- The round-by-round error of the zero-check at the challenge of the second round, after `τ`,
+the first round with message `g₀` and the second message `g₁`, is `3 / 17`. -/
+example (g₀ g₁ : Sumcheck.Impl.Representation.Message F 3) :
+    zeroCheckRbrError F 2 2 ⟨.inr ⟨⟨⟩, .inr ⟨g₀, .inr ⟨⟨⟩, .inr ⟨g₁, .inl ⟨⟩⟩⟩⟩⟩, rfl⟩ =
+      (((3 : ℝ≥0) / 17 : ℝ≥0) : ℝ≥0∞) := by
+  rw [show zeroCheckRbrError F 2 2 ⟨.inr ⟨⟨⟩, .inr ⟨g₀, .inr ⟨⟨⟩, .inr ⟨g₁, .inl ⟨⟩⟩⟩⟩⟩, rfl⟩ =
+      ((((3 : ℕ) : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞) from rfl, ZMod.card]
+  norm_num
+
 /-- Round-by-round knowledge soundness of the zero-check with two variables. -/
 example :
     (Choreo.oracleVerifier (G.zeroCheck EG 2)).rbrKnowledgeSoundnessOfNodes
@@ -193,6 +266,9 @@ run_cmd do
       ``Sumcheck.Relative.Summand.sumcheck_soundness,
       ``Sumcheck.Relative.Summand.sumcheck_rbrKnowledgeSoundness,
       ``Sumcheck.Relative.Summand.output_sumcheck_of_verifyWith_eq_some,
+      ``Sumcheck.Relative.Summand.output_sumcheck_eq_of_verifyWith_eq_some,
+      ``Sumcheck.Relative.Summand.eval_sumcheck_succ_target,
+      ``Sumcheck.Relative.Summand.oracleVerifier_sumcheck,
       ``Sumcheck.Relative.Summand.checkedSumcheck_perfectlyComplete,
       ``Sumcheck.Relative.Summand.checkedSumcheck_rbrSoundness,
       ``Sumcheck.Relative.Summand.checkedSumcheck_soundness,

@@ -218,7 +218,9 @@ oracles over the input oracles; `checkedSumcheck` checks it with `FinalEval.fina
 claims carry no witness. From a false input claim, `sumcheck_soundness` bounds by
 `k * (deg / |R|)` the probability that the verifier outputs a true final claim, for every prover
 and uniform challenges, over a finite integral domain. `sumcheck_completeness` holds for every
-stateless challenge implementation.
+challenge oracle, stateful or stateless (`StatefulOracle`), and every type of prover state.
+`oracleVerifier_sumcheck` states that the verifier does not depend on the prover state, and
+`output_sumcheck_eq_of_verifyWith_eq_some` gives the accepted final claim.
 
 `sumcheck-runtime` runs the honest prover of the two-round loop at `oracleSummand` over `ZMod 17`
 against its verifier, with challenge handlers that answer fixed values and log them. It checks
