@@ -176,8 +176,9 @@ errors
 ([D17, section 8](interaction-rebuild/D17-fri.md#8-round-by-round-knowledge-soundness)). Its
 input relation holds at a polynomial of degree less than `2 ^ (∑ j, s j) * d` whose evaluation is
 `δ`-close to the input word. Its computable extractor, `extractPolynomial`, interpolates the input
-word on the first positions at which every fold check passes (GMW25, Corollary 5.6). The proof
-does not use the legacy FRI specification either.
+word on the first positions at which every fold check passes, following the recovery argument of
+GMW25, Corollary 5.6. Its recovery lemma states agreement on the passing positions, without the
+corollary's binding. The proof does not use the legacy FRI specification either.
 
 Batched FRI on the interaction layer is in `ArkLib/ProofSystem/Fri/Choreo/Batched/`
 ([D17, section 9](interaction-rebuild/D17-fri.md#9-batched-fri), #1737). The block `batchedFri`

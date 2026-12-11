@@ -59,13 +59,20 @@ the code" replaced by "`p` is a close witness":
   `extractPolynomial` cannot.
 * **Output relation.** The extractor ignores the output witness, and the theorem holds for every
   output relation `relOut`.
+* **The paper definition.** The theorem is an instance of ArkLib's unmeasured variant of BCFW25,
+  Definitions 4.1 and 4.2 (`ArkLib/Interactive/Security/RoundByRound/KnowledgeSoundness.lean`,
+  "Differences from the papers"). For FRI the differences are: the endpoint conditions are one-way
+  through the typed root and leaf maps, and the query round's leaf state can be true on a rejected
+  transcript; each `δ` gets its own state function, and the input relation uses strict distance;
+  the maps carry no time bound, and only the interpolation step has an operation bound
+  (`extractPolynomial_interpolationCost_le`). D17, section 8.4 gives the mapping.
 
 ## References
 
 * [Garreta, A., Mohnblatt, N., Wagner, B., *A Simplified Round-by-round Soundness Proof
   of FRI*][GMW25]
-* [Block, A. R., Chiesa, A., Fenzi, G., Wagner, B., *Fiat–Shamir security of FRI and
-  related SNARKs*][BCFW25]
+* [Bünz, B., Chiesa, A., Fenzi, G., Wang, W., *Linear-Time Accumulation Schemes*, ePrint
+  2025/753][BCFW25]
 -/
 
 @[expose] public section

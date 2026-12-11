@@ -13,6 +13,7 @@ related_modules:
   - ArkLib/Data/CodingTheory/ExtensionCodes.lean
   - ArkLib/OracleReduction/Security/RoundByRound.lean
   - ArkLib/Interactive/Security/RoundByRound/KnowledgeSoundness.lean
+  - ArkLib/ProofSystem/Fri/Choreo/Knowledge.lean
 ---
 
 # BCFW25
@@ -57,6 +58,11 @@ scheme or its compiler theorem has been formalized.
   prefix. The [state-restoration module](../../../ArkLib/Interactive/Security/StateRestoration/KnowledgeSoundness.lean)
   cites Theorem B.4 and Construction B.5; see the
   [correspondence note](../audits/interaction-state-restoration-correspondence.md).
+- [FRI round-by-round knowledge soundness](../../../ArkLib/ProofSystem/Fri/Choreo/Knowledge.lean):
+  `Fri.Choreo.fri_rbrKnowledgeSoundness` instantiates the interaction-layer definition for FRI,
+  with the computable extractor `Fri.Choreo.extractPolynomial`. The
+  [FRI design record, section 8.4](../../design/interaction-rebuild/D17-fri.md#84-relation-to-bcfw25-definitions-41-and-42)
+  maps the theorem to Definitions 4.1–4.2.
 - [`ArkLib/Data/CodingTheory/ExtensionCodes.lean`](../../../ArkLib/Data/CodingTheory/ExtensionCodes.lean)
   — `ExtensionFieldPresentation`, `IsSystematic`, `extensionEncode`, its `F`-linear-map packaging,
   systematic identity and range bridge, `extensionCode` / `extensionCodeSubmodule`, presentation
@@ -110,6 +116,24 @@ scheme or its compiler theorem has been formalized.
   ArkLib restatements exist or are needed.
 - The statement uses `Code.interleavedCodeSet` raw rather than the equivalent `C ^⋈ κ` notation;
   the underlying object is the right one, so this is cosmetic.
+- **FRI round-by-round knowledge soundness is an unmeasured, per-radius instance of Definitions
+  4.1–4.2.** `Fri.Choreo.fri_rbrKnowledgeSoundness` inherits the general differences listed in
+  the "Differences from the papers" section of
+  [`KnowledgeSoundness.lean`](../../../ArkLib/Interactive/Security/RoundByRound/KnowledgeSoundness.lean).
+  For FRI they have these consequences:
+  - *Endpoints.* Conditions 1 and 3 hold in one direction each, through the typed maps
+    `extractRoot` and `extractLeaf`. The root state of the state function that the proof builds is
+    exactly the input relation, but the theorem is an existential and does not export this. At the
+    leaf only the forward direction holds. The query round's leaf state can be true on a rejected
+    transcript, for example when the extracted polynomial is close to the input word but a sampled
+    fold check fails.
+  - *Radius.* The theorem fixes one `δ` (and one `θ`), and each instance has its own state
+    function. Definition 4.2 asks for one state function and extractor for all radii. The input
+    relation uses strict distance `< δ`, where the paper's bound is closed.
+  - *Timing.* The theorem is an existential over a state function whose maps carry no time bound.
+    Only the interpolation step of the extractor has an operation bound
+    (`Fri.Choreo.extractPolynomial_interpolationCost_le`). Definition 4.2 bounds the extractor's
+    running time at each round.
 
 ## Open Formalization Gaps
 
