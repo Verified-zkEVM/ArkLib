@@ -30,8 +30,10 @@ witness `Unit`, which follows from their round-by-round soundness
 in `Sumcheck/Relative/Checked.lean`). FRI is round-by-round knowledge sound with a computable
 extractor (`Fri.Choreo.fri_rbrKnowledgeSoundness`). The interaction-layer Sumcheck used to
 instantiate the knowledge notions by transfer from the legacy layer; a PR of 2026-12-10 removed
-those transfers with the rest of the old interaction-layer Sumcheck. What remains open: no protocol under
-`ArkLib/ProofSystem/` instantiates the state-restoration or measured-extraction certificates or
+those transfers with the rest of the old interaction-layer Sumcheck. FRI also has a measured
+knowledge state function (`Fri.Choreo.friMeasuredKnowledgeStateFunction`), whose composed
+extraction program fits the budget `extractCostBound n s d d`. What remains open: no protocol under
+`ArkLib/ProofSystem/` instantiates the state-restoration certificates or
 proves plain (not round-by-round) interaction-layer knowledge soundness, there is no
 interaction-layer rewinding extractor, and state restoration does not yet cover an adversary
 whose private randomness interleaves with its oracle queries (see
@@ -152,6 +154,7 @@ core counterpart or records why it was retired.
 | Composed stage chains and chain completeness | `Oracle/Accepts`, `StageChain/Composed`, `Security/Composition/ChainCompleteness` | this branch |
 | Round-by-round soundness implies soundness | `Security/Implications/RoundByRound` | #1486 |
 | Knowledge composition and measured extraction | `Security/Composition/RoundByRoundKnowledge`, `Security/Composition/KnowledgeStateFunction`, `Security/RoundByRound/MeasuredExtraction` | #1482 |
+| Measured composition of state functions | `Security/Composition/MeasuredStages`, `Choreo/MeasuredKnowledge` | this branch |
 | State restoration with per-round errors | `Security/StateRestoration/Game`, `Security/StateRestoration/KnowledgeSoundness`, `Security/StateRestoration/Budget` | #1483 |
 | Agreeing oracle verifiers | `Security/Agreement` | #1484, #1717 |
 | Embedding of legacy reductions and security transfers | `Legacy/*`; see [legacy-embedding.md](interaction-layer/legacy-embedding.md) | #1480, #1481 |
@@ -185,8 +188,14 @@ GMW25, Corollary 5.6. Its recovery lemma states agreement on the passing positio
 corollary's binding. The proof does not use the legacy FRI specification either. The extractor,
 scan and interpolation together, is also a measured program over the arithmetic instruction set
 with a per-kind instruction budget (`Fri.Choreo.extractBudgetedProgram`,
-[D17, section 8.6](interaction-rebuild/D17-fri.md#86-what-is-not-proved)). A measured state
-function for `fri` needs measured composition, which is intended, not existing.
+[D17, section 8.6](interaction-rebuild/D17-fri.md#86-what-is-not-proved)). A named state
+function for `fri` with a guarded leaf carries that program as its only charged stage
+(`Fri.Choreo.friMeasuredKnowledgeStateFunction`,
+[D17, section 8.7](interaction-rebuild/D17-fri.md#87-the-measured-state-function)). Its stage
+programs compute its extraction, and along every transcript they cost at most
+`extractCostBound n s d d` for each kind of instruction. A straight-line or state-restoration
+knowledge theorem for `fri` with this extractor and budget is intended, not existing. It needs the
+measured straight-line extractor (#1765) and the state-restoration bridge (#1766).
 
 Batched FRI on the interaction layer is in `ArkLib/ProofSystem/Fri/Choreo/Batched/`
 ([D17, section 9](interaction-rebuild/D17-fri.md#9-batched-fri), #1737). The block `batchedFri`
@@ -338,6 +347,10 @@ not cover arbitrary interleaving of coin and oracle effects.
 **Measured extraction.** `KnowledgeStateFunction.MeasuredStages` names a budgeted program for every
 extraction stage. `MeasuredStages.programAlong` composes those programs along a completed
 transcript and returns the extractor's witness; its budget is the sum of the stage budgets.
+`Security/Composition/MeasuredStages` composes stage programs along
+`KnowledgeStateFunction.append`, and `Choreo/MeasuredKnowledge` does so for the named state
+functions of `bindPath`, `bind`, `repeatUp` and bad events. At an append seam the composed step
+charges the prefix step, the prefix leaf and the suffix root.
 The state-restoration wrapper combines the probability theorem with the instruction bound
 specified in the
 [resource contract](03a-extractor-efficiency.md#state-restoration-resource-contract).
@@ -350,8 +363,9 @@ state restoration. Record
 [D12](interaction-rebuild/D12-resources-and-rewinding.md#5-rewinding-design-note) proposes the
 rewinding design. The `privateCoins` forms are the only randomized-adversary state-restoration
 results; coin sampling interleaved with oracle queries is not covered. No protocol under
-`ArkLib/ProofSystem/` instantiates the state-restoration or measured-extraction certificates yet;
-their clients are the acceptance examples. Probability bounds use small moves
+`ArkLib/ProofSystem/` instantiates the state-restoration certificates yet, and FRI
+(`Fri.Choreo.friMeasuredKnowledgeStateFunction`) is the only protocol with measured extraction
+stages; the other clients are the acceptance examples. Probability bounds use small moves
 only, an upstream limit of VCVio's `ProbComp` that the module docstring of
 `Security/RoundByRound/Prefix.lean` records. The [design roadmap](05-roadmap.md) lists this work.
 

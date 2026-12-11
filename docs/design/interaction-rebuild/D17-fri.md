@@ -20,6 +20,9 @@ The whole protocol is one `protocol` block that calls its rounds. The files are 
   with a bound on its instructions for each kind (section 8.6).
 - `Knowledge.lean`: the relations between the rounds, round-by-round knowledge soundness of each
   round, and round-by-round knowledge soundness of `fri` (section 8).
+- `MeasuredKnowledge.lean`: a named knowledge state function for `fri` with a guarded leaf, and
+  its stage programs over the arithmetic instruction set within the budget
+  `extractCostBound n s d d` (section 8.7).
 - `Batched/Protocol.lean`, `Batched/Completeness.lean` and `Batched/Soundness.lean`: batched FRI,
   one block that runs the batching round and then `fri`, with its completeness and soundness
   (section 9).
@@ -534,7 +537,8 @@ that the query round's leaf map extracts.
 Each round proves its knowledge soundness from one bad event at its challenge through
 `Choreo.oracleVerifier_rbrKnowledgeSoundness_of_badEvents`
 (`ArkLib/Interactive/Choreo/KnowledgeBadEvents.lean`). That lemma builds the knowledge state
-function with `RBRKnowledgeTree.ofBadEvents`
+function `Choreo.badEventsKnowledgeStateFunction`, an instance of
+`KnowledgeStateFunction.ofBadEvents`
 (`ArkLib/Interactive/Security/RoundByRound/KnowledgeBadEvents.lean`):
 
 - the witness type is `CPolynomial F` at every partial transcript of the round;
@@ -650,10 +654,10 @@ each field and states the three differences that matter for FRI.
 The fields, as the FRI proof meets them:
 
 - **Empty transcript** (the "only if" half of condition 1). At the root no challenge has been
-  drawn, and the state of `p` is `proximityRelation x p`. `RBRKnowledgeCert.ofTree` returns `p`
-  itself.
+  drawn, and the state of `p` is `proximityRelation x p`. The root map of
+  `KnowledgeStateFunction.ofBadEvents` returns `p` itself.
 - **Prover moves** (condition 2, read forwards). The committed word and the final polynomial keep
-  the state and the witness (`RBRKnowledgeTree.ofBadEvents`, prover-move case).
+  the state and the witness (`KnowledgeStateFunction.ofBadEvents`, prover-move case).
 - **Full transcript** (the "if" half of condition 3, through the leaf map). Each round's
   `hterminal` reads its output off the script's `eval` (`eval_foldRound`, `eval_finalFold`,
   `eval_queryRound`). A fold round with output relation `boundaryRelation (i + 1)` gives
@@ -662,7 +666,8 @@ The fields, as the FRI proof meets them:
   check passes. The query round gives `finalRelation` at the extracted polynomial, or its bad
   event, by a case split on that relation and the checks of `eval_queryRound`.
 - **The challenge bound** (Definition 4.2). A bad step at a challenge implies the round's bad
-  event (`RBRKnowledgeTree.ofBadEvents`, challenge case), and the table of section 8.3 bounds it.
+  event (`KnowledgeStateFunction.locallyBoundedOfNodes_ofBadEvents`), and the table of section
+  8.3 bounds it.
 
 The differences:
 
@@ -685,8 +690,11 @@ The differences:
   algorithm has an operation bound as a measured program: `extractProgram` returns
   `extractPolynomial`, and `profileArithmetic_extractProgram_le` bounds its arithmetic
   instructions, scan and interpolation together, for each kind of instruction (section 8.6). The
-  state function does not carry this budget, and no theorem bounds the other maps or the whole
-  extraction.
+  state function of `fri_rbrKnowledgeSoundness` does not carry this budget. The named state
+  function `friKnowledgeStateFunction` of section 8.7 carries it, with a guarded leaf: its stage
+  programs compute its extraction, and along every transcript they cost at most
+  `extractCostBound n s d d` for each kind of instruction. No theorem yet states knowledge
+  soundness with a time bound in the sense of Definition 4.2.
 
 The trick of `KnowledgeOfSoundness.lean` ("the input is in the language, or the soundness state
 holds") gives knowledge soundness only for `Unit` witnesses, and the proof does not use it.
@@ -704,7 +712,10 @@ theorems of `ArkLib/Interactive/Choreo/Knowledge.lean`:
 3. `boundaryRelation_zero` turns the relation at boundary `0` into `proximityRelation`.
 
 The state function decomposes by round, and no knowledge certificate on the whole script is
-needed.
+needed. Each composition theorem is proved from a named state function, which has the same
+samplers and errors: `Choreo.bindKnowledgeStateFunction`, `Choreo.repeatUpKnowledgeStateFunction`
+and `OracleVerifier.appendKnowledgeStateFunction`, each with a local boundedness lemma. Section
+8.7 composes them for `fri`.
 
 ### 8.6 What is not proved
 
@@ -752,13 +763,60 @@ needed.
     in those respects. The legacy extractor also rejects a final polynomial of degree at least `d`
     before its scan, and its budget needs no cap on `q`. The legacy cost bounds
     (`Fri/Spec/Extraction/*Cost.lean`) are for the legacy program.
-  - *No measured state function.* No measured state function for `fri` (`MeasuredExtraction`) is
-    given. `extractBudgetedProgram` is the intended program of the query round's leaf stage, but
-    a measured state function for `fri` needs measured composition: `MeasuredStages` for
-    `KnowledgeStateFunction.append` and for the Choreo `bind` and `repeatUp` rules. That
-    composition is intended, not existing. The composition theorems also give the state function
-    of `fri` only inside an existential.
+  - *The measured state function.* Section 8.7 gives `extractBudgetedProgram` as the program of
+    the query round's leaf stage, behind a guard on the size of `q`.
+- **End-to-end knowledge with a measured extractor.** A straight-line or state-restoration
+  knowledge theorem for `fri` whose extractor is the composed program of section 8.7, with its
+  budget, is intended, not existing. It needs the measured straight-line extractor (#1765) and the
+  state-restoration bridge (#1766).
 - **Batched FRI.** Knowledge soundness of `batchedFri` is intended, not existing.
+
+### 8.7 The measured state function
+
+`ArkLib/ProofSystem/Fri/Choreo/MeasuredKnowledge.lean` names a state function for the verifier of
+`fri` and gives it stage programs (`KnowledgeStateFunction.MeasuredStages`) over the arithmetic
+instruction set, with costs in `CompPoly.ArithmeticCost`.
+
+- **The state function.** `friKnowledgeStateFunction relOut` composes the bad-event state
+  functions of the fold rounds, of the final fold and of the query round with
+  `Choreo.bindKnowledgeStateFunction` and `Choreo.repeatUpKnowledgeStateFunction`, and weakens
+  the input relation `boundaryRelationNat 0` to `proximityRelation`
+  (`KnowledgeStateFunction.weakenInput`). It is locally bounded with the uniform sampler and the
+  errors `friRbrError` (`locallyBoundedOfNodes_friKnowledgeStateFunction`), as in
+  `fri_rbrKnowledgeSoundness`.
+- **The guarded leaf.** The leaf of the query round is `guardedExtract`: `extractPolynomial` if
+  the final polynomial `q` has at most `d` coefficients, and `0` otherwise. The guard does not
+  change the knowledge relation. A polynomial with more than `d` coefficients has degree at least
+  `d`, and `finalRelation` then holds at every polynomial through its disjunct
+  `¬ q.natDegree < d` (`finalRelation_guardedExtract_iff`). Without the guard, the leaf stage
+  would have no uniform budget (section 8.6).
+- **What is charged.** Only the leaf of the query round: `extractBudgetedProgram ω s hs d d` on
+  `(w, α, q)` when the guard passes, and nothing otherwise (`guardedExtractProgram`). The root
+  and step maps of every round carry the witness back unchanged, the leaves of the fold rounds
+  and of the final fold return the polynomial witness, and these stages are free programs
+  (`BudgetedProgram.ofFun`). The seams of `bind` and `repeatUp` charge the prefix step, the prefix
+  leaf and the suffix root, which are all free here (`Choreo.appendSeamAtMost_zero`). The guard
+  reads the length of the coefficient array of `q` when the leaf stage is chosen from the
+  statement. As in section 8.6, that read is not charged.
+- **The budget.** The stages have zero root and step budgets and the leaf budget
+  `extractCostBound n s d d` (`budgetAtMost_friMeasuredStages`). The composed program computes
+  the extraction along the transcript (`run_friMeasuredStages`) and its budget is at most
+  `extractCostBound n s d d` (`programAlong_budget_friMeasuredStages_le`). Its additions,
+  subtractions, multiplications, inversions and equality tests are each at most
+  `2 ^ n * ((k + 1) * (8 * M ^ 2 + M + 1) + d) + 8 * (2 ^ (∑ j, s j) * d) ^ 2`
+  (`programAlong_budget_friMeasuredStages_le_closedForm`).
+- **Measured composition.** `ArkLib/Interactive/Security/Composition/MeasuredStages.lean` composes
+  stage programs along `KnowledgeStateFunction.append`, and
+  `ArkLib/Interactive/Choreo/MeasuredKnowledge.lean` does so for `bindPath`, `bind`, `repeatUp`
+  and bad events. Along `tr₁ ++ tr₂`, the composed budget is at most the budgets along `tr₁` and
+  along `tr₂` plus `|tr₁|` times a bound on the seam (`programAlong_budget_append_le`). The
+  measured form of `repeatUp` asks for zero root and leaf budgets in the rounds and a zero root
+  budget in the tail, which makes every seam free.
+- **The tests.** `ArkLibTest/ProofSystem/Fri/Choreo/Knowledge.lean` runs the composed program on
+  the `ZMod 17` fixture. On the honest words, and with the input word changed at one point, it
+  returns the extraction `p₀`, charges exactly the instructions of `extractProgram`, and fits the
+  budget. With a final polynomial of two coefficients the guard fails, and it returns `0` with no
+  instruction.
 
 ## 9. Batched FRI
 
