@@ -51,6 +51,13 @@ done < <(git ls-files -- 'ArkLib/*.lean' | LC_ALL=C sort)
 
 import_count="$(grep -c '^public import' "$tmp_file")"
 
+# Like `Mathlib.lean`, which Mathlib's `longFile` linter skips by module name, the umbrella has
+# no length limit. `lake exe lint-style` and the build plugin accept this exact final command in
+# `ArkLib.lean` only; `scripts/check-imports.sh` pins the whole file to this output.
+printf '\n%s\n%s\n' \
+  '-- Like `Mathlib.lean`, this umbrella imports every module and has no length limit.' \
+  'set_option linter.style.longFile 0' >> "$tmp_file"
+
 mv "$tmp_file" ArkLib.lean
 trap - EXIT
 
