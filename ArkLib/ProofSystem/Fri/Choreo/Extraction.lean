@@ -51,7 +51,8 @@ no passing position it returns `0`.
   selected positions.
 * `Fri.Choreo.extractPolynomial_spec`: the recovery lemma.
 * `Fri.Choreo.extractPolynomial_interpolationCost_le`: the operation count of the interpolation
-  step.
+  step. `ArkLib/ProofSystem/Fri/Choreo/ExtractionCost.lean` bounds the whole extractor, scan
+  included (`Fri.Choreo.profileArithmetic_extractProgram_le`).
 
 ## Implementation notes
 
@@ -64,8 +65,11 @@ no passing position it returns `0`.
   one nodal interpolation at at most `D` nodes, of quadratic cost in `D`
   (`extractPolynomial_interpolationCost_le`). The scan holds only the kept positions, at most `D`
   of them: `takeFilterFin` produces each index when it tests it, where `List.finRange (2 ^ n)`
-  would build all `2 ^ n` indices first. No theorem bounds the cost of the scan, and the
-  extractor is not given as a measured program (`MeasuredExtraction`).
+  would build all `2 ^ n` indices first. `ExtractionCost.lean` gives the extractor, scan and
+  interpolation together, as a measured program over `CompPoly.ArithmeticSpec F`
+  (`extractProgram`). It proves that the program returns `extractPolynomial` and bounds its
+  instructions for each kind (`profileArithmetic_extractProgram_le`, with the closed form
+  `extractCostBound_le`).
 
 ## References
 

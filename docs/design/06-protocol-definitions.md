@@ -558,7 +558,7 @@ relative Sum-check replaces all of them.
 | Protocol | Today | Target |
 |---|---|---|
 | Sum-check | `Sumcheck/Relative/`: the round as a `protocol` block; the loop `Summand.sumcheck`, a `protocol` block with one `repeat downward` line (`Loop.lean`); the summand combinators `Summand.mul` and `Summand.eqWeighted`; the final check `FinalEval.finalCheck`; and checked Sum-check and the zero-check as protocol blocks (`Checked.lean`). The round and the final check are complete, round-by-round sound and sound. The loop, checked Sum-check and the zero-check are also round-by-round knowledge sound, by `KnowledgeOfSoundness.lean` and `Choreo/Knowledge.lean`. A prototype branch writes the protocol of Thaler §4.1 and its rounds alone as `stages` blocks and proves completeness, round-by-round soundness and soundness of both directly by rounds. | `Sumcheck/Spec.lean` with the `n`-round protocol of Thaler §4.1 as one block, proved directly by rounds, with read-back theorems and knowledge soundness as a corollary; the relative Sum-check stays as the compositional view |
-| Spartan | `Spartan/Choreo/`: the whole protocol as one `protocol` block, `Spartan.spartan`, whose seven lines run the witness step, the zero-check round, the first Sum-check, the row values, the batching challenge, the second Sum-check and the final check (`Protocol.lean`); `eval_spartan` reads back the verifier's checks in the paper's order; perfect completeness, round-by-round soundness, soundness and round-by-round knowledge soundness, composed from the stages (`Security.lean`, [D19](interaction-rebuild/D19-spartan.md)). | `Spartan/Spec.lean` with the whole protocol as one block that runs Sum-check on the paper's polynomials, written out, with read-back theorems and statements for the whole protocol; the stages not yet built are written in it and marked as such |
+| Spartan | `Spartan/Choreo/`: the whole protocol as one `protocol` block, `Spartan.spartan`, whose seven lines run the witness step, the zero-check round, the first Sum-check, the row values, the batching challenge, the second Sum-check and the final check (`Protocol.lean`); `eval_spartan` reads back the verifier's checks in the paper's order; perfect completeness, round-by-round soundness, soundness, round-by-round knowledge soundness and knowledge soundness, composed from the stages (`Security.lean`, [D19](interaction-rebuild/D19-spartan.md)). | `Spartan/Spec.lean` with the whole protocol as one block that runs Sum-check on the paper's polynomials, written out, with read-back theorems and statements for the whole protocol; the stages not yet built are written in it and marked as such |
 | FRI, batched FRI | Open PRs: fold, final-fold and query rounds as `protocol` blocks, completeness and soundness | `Fri/Spec.lean` with the fold schedule as one `repeat` block, with read-back theorems and a theorem that states the query schedule |
 | Interaction layer | Definitions, statements and proofs share files | A model of protocol semantics and security notions, the composition theorems as statements, and proofs apart |
 
@@ -585,9 +585,17 @@ stated and proved. The order in which protocols move off the legacy layer is sep
 
 The interaction-layer Sum-check outside `Sumcheck/Relative/` was removed in
 [#1752](https://github.com/Verified-zkEVM/ArkLib/pull/1752). Twelve of its
-modules stay with the legacy specification until the legacy Binius, ring-switching and Spartan
-developments that use it are ported or retired: `Domain`, `Impl/IndexedProjection`,
-`Impl/OracleProver`, `Impl/Projection`, `Impl/Representation`, `Spec/General`,
-`Spec/PolynomialInterface`, `Spec/RoundPolynomial`, `Spec/SingleRound`, `Structured`,
-`Structured/RoundLemmas` and `Structured/SingleRound`. `Impl/Representation` and
-`Impl/IndexedProjection` move under the restructured Sum-check, which uses them.
+modules stayed with the legacy specification. The deletion of the legacy Spartan removed three of
+them, `Impl/OracleProver`, `Impl/Projection` and `Spec/PolynomialInterface`, which only the legacy
+Spartan used. The other nine stay for different reasons:
+
+- The blueprint's Sum-check chapter cites `Spec/General` and `Spec/SingleRound`. No module
+  imports `Spec/General` except the generated umbrella `ArkLib.lean`. `Spec/SingleRound` is also
+  imported by `Spec/General`, `Spec/RoundPolynomial` and two tests.
+- The relative Sum-check uses `Impl/IndexedProjection`, which imports `Impl/Representation`. Both
+  move under the restructured Sum-check.
+- The legacy Binary Basefold and ring-switching developments use `Structured`,
+  `Structured/RoundLemmas` and `Structured/SingleRound`. `Structured` imports `Domain`. These four
+  stay until those developments are ported or retired.
+- `Spec/RoundPolynomial` proves round-polynomial lemmas about the legacy specification. Apart
+  from the generated umbrella `ArkLib.lean`, only its test imports it.

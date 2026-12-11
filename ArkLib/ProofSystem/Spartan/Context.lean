@@ -8,10 +8,13 @@ module
 public import ArkLib.ProofSystem.Spartan.Algebra.Layout
 
 /-!
-# Retained Spartan public contexts
+# Spartan public contexts
 
-Each context extends the preceding public data. The matrix and witness tables remain separate
-oracle statements throughout the protocol.
+These structures record the public data of Spartan's claims after the first Sum-check, after
+batching and after the second Sum-check. Each one extends the one before it. The relations in
+`Spartan.Evaluation`, `Spartan.Batching` and `Spartan.Realization` state claims over them. The
+matrix tables and the witness table form a separate oracle family,
+`Spartan.Realization.OracleStatement`.
 -/
 
 @[expose] public section
