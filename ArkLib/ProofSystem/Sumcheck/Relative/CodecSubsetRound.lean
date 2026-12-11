@@ -33,7 +33,8 @@ theorems follow the proofs for `roundWith`.
   (`roundWithSubset_rbrSoundness`). On a false claim that passes the check, `g` and the honest
   round polynomial differ at a point of `D`, and they agree at `ι c` for a uniform `c : Ch` with
   probability at most `deg / |Ch|` (`Probability.prob_agreement_embedding_of_sum_ne`). The theorem
-  has the hypotheses of `roundWith_rbrSoundness` on `R`, and it needs no sampler on `R`.
+  keeps the algebraic assumptions of `roundWith_rbrSoundness` on `R`. It needs only `[Finite R]`
+  for finiteness and samples from `Ch`.
 
 The design is in `docs/design/interaction-rebuild/D21-sumcheck-codecs.md`, section 6.1, which
 also names the protocols that draw challenges from a subset.

@@ -498,9 +498,11 @@ samples from `R` and asks `[Fintype R] [SampleableType R]`, and the new lemmas s
 Only the proofs need finiteness of `R`. They use `[Finite R]`, as the linter for unused `Fintype`
 hypotheses requires. The semiring case rests on the split of a finite commutative semiring
 satisfying `IsDomain R` (`IsDomain.exists_add_one_eq_zero_or_forall_eq_zero_or_eq_one`): either
-some `a` has `a + 1 = 0`, and `R` is a ring, or every element is `0` or `1`. In the ring case the difference `p - q` has at most `d` roots, and `ι` maps the
-agreements in `Ch` into them. In the two-element case, degree `0` gives no agreement, and positive
-degree gives at most one agreement on `R`, hence at most one in `Ch`.
+some `a` has `a + 1 = 0`, and `R` is a ring, or every element is `0` or `1`. In the ring case the
+difference `p - q` has at most `d` roots, and `ι` maps the agreements in `Ch` into them. In the
+two-element case, degree `0` gives no agreement, and positive degree gives at most one agreement
+on `R`, hence at most one in `Ch`. `Instances.lean` also proves `prob_polynomial_eval_eq_le` as the
+ring case at the identity. The root count then has one proof.
 
 The round and the loop live in new files `Sumcheck/Relative/CodecSubsetRound.lean` and
 `CodecSubsetLoop.lean`. The names say "subset", because the challenges range over the image of
@@ -555,9 +557,9 @@ Statements, for every codec `C`:
 The soundness theorems need no `SampleableType R`, because the verifier never samples from `R`.
 At `Ch = R` and `Function.Embedding.refl R` they prove the statements of PR 1's soundness
 theorems. `CodecRound.lean` and `CodecLoop.lean` stay unchanged, because `CodecSubsetRound.lean`
-imports `CodecRound.lean` for `eval_roundWith` and `roundWith_plain`. Restating PR 1's theorems as
-corollaries would need the shared proofs in a module below both. `roundWith` and `sumcheckWith`
-stay the entry points for challenges from all of `R`.
+imports `CodecRound.lean` for `eval_roundWith` and `check_roundWith_of_determines`. Restating
+PR 1's theorems as corollaries would need the shared proofs in a module below both. `roundWith` and
+`sumcheckWith` stay the entry points for challenges from all of `R`.
 The tests (`ArkLibTest/ProofSystem/Sumcheck/Relative/Challenge.lean`) run the subset round and loop
 over `ZMod 7` with `Ch = Fin 3` and `ι = ![1, 2, 4]`, the nonzero squares. They read back a
 two-round transcript with `omitCoeff 1` as a plain transcript, check an invariant that holds only
