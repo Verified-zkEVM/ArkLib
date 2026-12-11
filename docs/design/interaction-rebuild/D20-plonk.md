@@ -1,8 +1,8 @@
 # D20. PLONK as a `protocol` block
 
 **Status:** Proposed: awaiting maintainer approval. The maintainer confirmed decisions 1 to 8 of
-section 11 on 2026-12-11. The second design review led to a change of decision 8, the folder of
-the generic blocks, which awaits the maintainer's confirmation.
+section 11 on 2026-12-11, including the change of decision 8, the folder of the generic blocks,
+that followed the second design review.
 **Implemented by:** the stack planned in section 13: a CompPoly PR, then eight ArkLib PRs (1, 2,
 3a, 3b, 3c, 4, 5 and 6). None has merged yet.
 
@@ -1335,7 +1335,8 @@ PLONK itself keeps the evaluator path, which retains the input bundle.
 ## 11. Decisions
 
 The maintainer confirmed decisions 1 to 8 on 2026-12-11. The second design review led to a change
-of decision 8, which awaits the maintainer's confirmation. Decisions 9 to 12 follow from the others.
+of decision 8, which the maintainer confirmed the same day. Decisions 9 to 12 follow from the
+others.
 
 1. **Completeness error `3N / |F|` with the paper's checks.** Perfect completeness fails for a
    general circuit. If `Q_βγ(1) = 0` and `N_βγ(1) ≠ 0` for some `(β, γ)`, every `Z` violates the
@@ -1373,16 +1374,16 @@ of decision 8, which awaits the maintainer's confirmation. Decisions 9 to 12 fol
    has executable maps in both directions that preserve the circuit relation. At `N = 1` the
    identity-label terms `k_c X` exceed the degree bound `N − 1`, and the degree estimates would
    change.
-8. **`VanishingCheck/` holds the generic blocks (changed; awaits confirmation).** The maintainer
-   confirmed `SubgroupCheck/` for blocks over a multiplicative subgroup. The second review asked
+8. **`VanishingCheck/` holds the generic blocks.** The maintainer first confirmed
+   `SubgroupCheck/` for blocks over a multiplicative subgroup, and confirmed the change to
+   `VanishingCheck/` after the second review. The second review asked
    that the zero test and the batch be as general as the legacy components (section 10.4). After
    that change, three of the four blocks work over any finite domain, and only the grand product
-   needs a subgroup. The name `SubgroupCheck` would then mislead. The record proposes
+   needs a subgroup. The name `SubgroupCheck` would then mislead. The blocks therefore live in
    `ArkLib/ProofSystem/VanishingCheck/` with namespace `VanishingCheck`: every block reduces or
    checks a claim that a polynomial vanishes on a finite domain. `ZeroCheck` is taken by Hachi's
    multilinear zero check (`Commitments/Functional/Hachi/ZeroCheck/`) and by Spartan's
-   (`ProofSystem/Spartan/ZeroCheck/`). The third review also recommends `VanishingCheck/`. If the
-   maintainer keeps `SubgroupCheck`, only the folder and the namespace change. Lemmas over an
+   (`ProofSystem/Spartan/ZeroCheck/`). The third review also recommended `VanishingCheck/`. Lemmas over an
    arbitrary finite domain stay in `Data/Polynomial/`, and the generic domain and accumulator
    operations move there (section 10.3).
 9. **One evaluator for the batch.** `plonkEval` makes five queries and the zero test one more
