@@ -1078,6 +1078,7 @@ public import ArkLib.ProofSystem.Binius.BinaryBasefold.Choreo.Algebra
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Choreo.Bridge
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Choreo.Completeness
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Choreo.Domain
+public import ArkLib.ProofSystem.Binius.BinaryBasefold.Choreo.Knowledge.Commit
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Choreo.Knowledge.Relations
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Choreo.Knowledge.SumcheckRound
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Choreo.Protocol
