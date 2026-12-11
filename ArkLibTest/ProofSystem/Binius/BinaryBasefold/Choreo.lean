@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Quang Dao
 -/
 import ArkLib.ProofSystem.Binius.BinaryBasefold.Choreo.Bridge
+import ArkLib.ProofSystem.Binius.BinaryBasefold.Choreo.BridgeQuery
 import ArkLib.ProofSystem.Binius.BinaryBasefold.Choreo.Completeness
 import ArkLib.ProofSystem.Binius.BinaryBasefold.Choreo.Knowledge.Commit
 import ArkLib.ProofSystem.Binius.BinaryBasefold.Choreo.Knowledge.FinalValue
@@ -22,10 +23,10 @@ The basis is `β_k = 2^k`, the bit `k`, with `β₀ = 1`. Numbered references ar
 revision of [DP24] (ePrint 2024/504).
 
 1. `basefold_completeness`, `commitBlock_rbrSoundness`, the main statements of the bridge to
-   the legacy domains (`Choreo.Bridge`), the lemma that the relation before round `0` of block `0`
-   is the input relation of knowledge soundness, `sumcheckRound_rbrKnowledgeSoundness`,
-   `commitTail_rbrKnowledgeSoundness` and `finalTail_rbrKnowledgeSoundness` depend only on the
-   standard axioms.
+   the legacy domains (`Choreo.Bridge`, `Choreo.BridgeQuery`), the lemma that the relation before
+   round `0` of block `0` is the input relation of knowledge soundness,
+   `sumcheckRound_rbrKnowledgeSoundness`, `commitTail_rbrKnowledgeSoundness` and
+   `finalTail_rbrKnowledgeSoundness` depend only on the standard axioms.
 2. **The algebra.** The hypothesis `Wⱼ(βⱼ) ≠ 0` of completeness holds for `j < 7`. The map `q⁽ⁱ⁾`
    drops the coordinate `i` (Lemma 4.2). Folding `f⁽¹⁾` gives `f⁽²⁾` on every point of `S⁽²⁾`
    (Lemma 4.14). After all `ℓ` challenges the honest word is the constant `t(r')`.
@@ -87,6 +88,20 @@ Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Binius.BinaryBasefold.Choreo.all_queryChecks_iff_iteratedFold
+
+/--
+info: 'Binius.BinaryBasefold.Choreo.logicalCheckSingleRepetition_iff_all_queryChecks' depends on
+axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Binius.BinaryBasefold.Choreo.logicalCheckSingleRepetition_iff_all_queryChecks
+
+/--
+info: 'Binius.BinaryBasefold.Choreo.prob_all_queryChecks_le' depends on axioms: [propext,
+Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Binius.BinaryBasefold.Choreo.prob_all_queryChecks_le
 
 /--
 info: 'Binius.BinaryBasefold.Choreo.roundKnowledgeRel_zero_iff' depends on axioms: [propext,

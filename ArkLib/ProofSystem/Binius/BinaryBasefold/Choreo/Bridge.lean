@@ -25,20 +25,22 @@ Numbered references are to the May 2026 revision of [DP24] (ePrint 2024/504).
 The statements follow the plan in `docs/design/interaction-rebuild/D18-binary-basefold.md`,
 section 7.3. Each one has the new definition on the left and the legacy form on the right.
 
-1. **Subspace polynomials.** `Wⱼ(βⱼ) ≠ 0` for every `j < d`, from linear independence over `F₂`.
-   `Wᵢ`, `Ŵᵢ` and `q⁽ⁱ⁾` are the evaluations of CompPoly's polynomials `W`, `normalizedW` and
-   `qMap`.
+1. **Subspace polynomials.** `Wⱼ(βⱼ) ≠ 0` for every `j < d`, from linear independence over `F₂`
+   ([DP24], §2.3). `Wᵢ`, `Ŵᵢ` and `q⁽ⁱ⁾` ([DP24], Definition 4.1) are the evaluations of
+   CompPoly's polynomials `W`, `normalizedW` and `qMap`.
 2. **The domains.** `domainPoint β i v` lies in `S⁽ⁱ⁾ = sDomain 𝔽q β' h i`. Its coordinates in
    CompPoly's basis `sDomain_basis` are `v i, v (i + 1), …`. On suffix vectors, padded below `i`
-   by `prependZeros`, it is a bijection onto `S⁽ⁱ⁾` that agrees with CompPoly's
-   `sDomainFinEquiv` and the little-endian `finFunctionFinEquiv`.
-3. **The encoding.** With `β₀ = 1`, the commitment `encode β t` is the evaluation of
-   `polynomialFromNovelCoeffsF₂` on the values of `t`, and its restriction to `S⁽⁰⁾` is the legacy
-   oracle `polyToOracleFunc` of that polynomial.
+   by `prependZeros`, it is a bijection onto `S⁽ⁱ⁾` ([DP24], Corollary 4.5) that agrees with
+   CompPoly's `sDomainFinEquiv` and the little-endian `finFunctionFinEquiv`.
+3. **The encoding.** With `β₀ = 1`, the commitment `encode β t` ([DP24], Construction 4.12,
+   step 2) is the evaluation of `polynomialFromNovelCoeffsF₂` on the values of `t`, and its
+   restriction to `S⁽⁰⁾` is the legacy oracle `polyToOracleFunc` of that polynomial. The proof
+   evaluates the novel basis level by level ([DP24], Lemma 4.2 and §4.3).
 4. **The fold.** The legacy fiber `quotientFiber` of a domain point is the fiber of coordinates
-   `setBlock`, and the legacy `fold` and `iteratedFold` at a domain point are `foldFiber` and
-   `iteratedFold` here. Hence `blockFold` is the legacy iterated fold, and the checks of the query
-   phase, `queryChecks`, pass iff the legacy iterated folds match the next words and `c`.
+   `setBlock`, and the legacy `fold` and `iteratedFold` ([DP24], Definitions 4.6 and 4.8) at a
+   domain point are `foldFiber` and `iteratedFold` here. Hence `blockFold` is the legacy iterated
+   fold, and the checks of the query phase, `queryChecks` ([DP24], Construction 4.12, query
+   step 4), pass iff the legacy iterated folds match the next words and `c`.
 
 ## Main definitions
 
@@ -59,16 +61,22 @@ section 7.3. Each one has the new definition on the left and the legacy form on 
 * `novelEval_zero_eq_coset`, `encode_eq_eval_polynomialFromNovelCoeffs`,
   `encode_eq_polyToOracleFunc`: the encoding.
 * `quotientFiber_sDomainPoint`, `fold_sDomainPoint`, `iteratedFold_sDomainPoint`: the fold.
-* `blockFold_eq_iteratedFold`, `all_queryChecks_iff`, `all_queryChecks_iff_iteratedFold`: the
-  query phase.
+* `blockFold_eq_iteratedFold`, `all_queryChecks_iff_iteratedFold`: the query phase. The form
+  of `queryChecks` that uses only the new protocol, `all_queryChecks_iff`, is in
+  `ArkLib.ProofSystem.Binius.BinaryBasefold.Choreo.Protocol`.
 
 ## Implementation notes
 
 * **Hypotheses.** The section variables are those of the legacy domains: a field `𝔽q` with two
   elements, an `𝔽q`-algebra `L`, and `Fact (LinearIndependent 𝔽q β')`. The encoding needs
   `β₀ = 1` as well. The new `novelEval` multiplies by `x` at level `0`, where CompPoly's novel basis
-  multiplies by `Ŵ₀(x) = x / β₀`. The legacy `fold`, `iteratedFold`, `quotientFiber` and
-  `polyToOracleFunc` take `[NeZero R]`, and the statements about them take it too.
+  multiplies by `Ŵ₀(x) = x / β₀`. The legacy `fold`, `iteratedFold` and `quotientFiber` take
+  `[NeZero R]`, and the statements about them take it too.
+* **Two iterated folds.** This file states results about both the new `Choreo.iteratedFold` and
+  the legacy `Binius.BinaryBasefold.iteratedFold`. Inside `Binius.BinaryBasefold.Choreo` the bare
+  name is the new fold, and the statements write the legacy one with its full name. Code in
+  another namespace under `Binius.BinaryBasefold` that imports this file should write
+  `Choreo.iteratedFold`, since a bare `iteratedFold` there resolves to the legacy fold.
 * **Indices.** The new definitions index levels by natural numbers and the legacy ones by
   `Fin d`. The statements about the fold take the legacy indices `i dest : Fin d` with the
   hypotheses `(dest : ℕ) = i + m` that the legacy definitions need, instead of building them
@@ -78,11 +86,10 @@ section 7.3. Each one has the new definition on the left and the legacy form on 
   `ℓ = 7`, `R = 1` and `L = GF(2⁸)`. This file does not cover the endpoint. It remains an open
   obligation: either generalize `sDomain` and the legacy results to `ℓ + R ≤ d`, or prove the
   needed results on `domainPoint` directly.
-* **The logical query check.** The legacy `LogicalCheckSingleRepetition` lives in a module that
-  imports the legacy specification, which this file may not import.
-  `all_queryChecks_iff_iteratedFold` states the checks through the legacy `iteratedFold`, the
-  form that `LogicalCheckSingleRepetition` unfolds to, and leaves the last step to the module
-  that hosts the logical check.
+* **The logical query check.** The agreement with the legacy `LogicalCheckSingleRepetition`, and
+  the bound on one query repetition that follows from it, are in
+  `ArkLib.ProofSystem.Binius.BinaryBasefold.Choreo.BridgeQuery`. That module imports the legacy
+  query-phase soundness, which this file does not need.
 
 ## References
 
@@ -105,20 +112,13 @@ omit [Fintype 𝔽q] hF₂ in
 local instance instFactPrimeRingCharBridge [Finite 𝔽q] : Fact (Nat.Prime (ringChar 𝔽q)) :=
   ⟨CharP.prime_ringChar 𝔽q⟩
 
-omit [Fintype L] [DecidableEq L] in
-include hF₂ in
-/-- An algebra over a field with two elements has characteristic `2`. -/
-theorem charP_two_of_algebra : CharP L 2 := by
-  have : CharP 𝔽q 2 := charP_of_card_eq_prime hF₂.out
-  exact (Algebra.charP_iff 𝔽q L 2).mp this
-
 variable {d : ℕ} [NeZero d] {β' : Fin d → L} [Fact (LinearIndependent 𝔽q β')] {β : ℕ → L}
 
 /-! ### Subspace polynomials -/
 
 omit [Fintype L] [DecidableEq L] in
 include 𝔽q in
-/-- **`Wⱼ(βⱼ) ≠ 0` below the dimension** ([DP24], §2.3): `βⱼ` does not lie in
+/-- **`Wⱼ(βⱼ) ≠ 0` below the dimension**: `βⱼ` does not lie in
 `Uⱼ = ⟨β₀, …, β_{j-1}⟩`, since `β'` is linearly independent over `𝔽q`. This is the hypothesis
 of `quotientMap_normalizedVanishing` and of the completeness of the new protocol. -/
 theorem subspaceVanishing_self_ne_zero [Finite L] (hb : ∀ j : Fin d, β j = β' j) {j : ℕ}
@@ -147,13 +147,13 @@ theorem normalizedVanishing_eq_eval_normalizedW (hb : ∀ j : Fin d, β j = β' 
   exact Coset.normalized_eq_eval_normalizedW (𝔽q := 𝔽q) hb i x
 
 omit [DecidableEq L] in
-/-- **`q⁽ⁱ⁾` is CompPoly's `qMap`** ([DP24], Definition 4.1). Over `𝔽q = F₂` the product
+/-- **`q⁽ⁱ⁾` is CompPoly's `qMap`**. Over `𝔽q = F₂` the product
 `∏_{c ∈ 𝔽q} (X - c)` is `X² - X = X · (X + 1)` in characteristic `2`, and the constants agree by
 `subspaceVanishing_eq_eval_W`. -/
 theorem quotientMap_eq_eval_qMap (hb : ∀ j : Fin d, β j = β' j) (i : Fin d)
     (hi : (i : ℕ) + 1 < d) (x : L) :
     quotientMap β i x = (qMap 𝔽q β' i hi).eval x := by
-  have := charP_two_of_algebra 𝔽q (L := L)
+  have : CharP L 2 := (Algebra.charP_iff 𝔽q L 2).mp (charP_of_card_eq_prime hF₂.out)
   rw [qMap, eval_mul, eval_C, Polynomial.prod_poly_sub_C_eq_poly_pow_card_sub_poly_in_L,
     eval_sub, eval_pow, eval_X, hF₂.out, quotientMap,
     subspaceVanishing_eq_eval_W 𝔽q hb i, subspaceVanishing_eq_eval_W 𝔽q hb ⟨i + 1, hi⟩,
@@ -256,7 +256,7 @@ theorem sDomainPoint_eq_iff (hb : ∀ j : Fin d, β j = β' j) (h : ℓ + R < d)
   rw [hk'] at hj
   exact finTwoCast_injective 𝔽q hj
 
-/-- **The suffix bijection** ([DP24], Corollary 4.5, `S⁽ⁱ⁾ ≅ B_{ℓ+R-i}`): for `i < ℓ + R`, the
+/-- **The suffix bijection** `S⁽ⁱ⁾ ≅ B_{ℓ+R-i}`: for `i < ℓ + R`, the
 map `u ↦ domainPoint β i (prependZeros i u)` is a bijection from the suffix vectors
 `Fin (ℓ + R - i) → Fin 2` onto `S⁽ⁱ⁾`. It is injective by `sDomainPoint_eq_iff`, and both sides
 have `2 ^ (ℓ + R - i)` elements. -/
@@ -305,7 +305,7 @@ theorem sDomainPoint_zero_bijective (hb : ∀ j : Fin d, β j = β' j) (h : ℓ 
 /-! ### The encoding -/
 
 omit [Fintype L] [DecidableEq L] in
-/-- **The level-`i` novel basis at `Ŵᵢ(x)`** ([DP24], Lemma 4.2 and §4.3): `novelEval β i m a`
+/-- **The level-`i` novel basis at `Ŵᵢ(x)`**: `novelEval β i m a`
 at `Ŵᵢ(x)` is `∑_k a_k · ∏_{j < m, k_j = 1} Ŵ_{i+j}(x)`. Each step of the recursion of
 `novelEval` applies `q⁽ⁱ⁾`, and `q⁽ⁱ⁾(Ŵᵢ(x)) = Ŵ_{i+1}(x)` when `Wᵢ(βᵢ) ≠ 0`. -/
 theorem novelEval_normalizedVanishing [CharP L 2] (β : ℕ → L) :
@@ -346,12 +346,12 @@ theorem novelEval_zero_eq_coset [CharP L 2] (β : ℕ → L) (hβ₀ : β 0 = 1)
 
 /-- **The commitment is the legacy polynomial**: with `β₀ = 1`, `encode β t` is the evaluation of
 `polynomialFromNovelCoeffsF₂`, the polynomial whose coefficients in the novel basis are the values
-of `t` on the cube ([DP24], Construction 4.12, step 2). -/
+of `t` on the cube. -/
 theorem encode_eq_eval_polynomialFromNovelCoeffs (hb : ∀ j : Fin d, β j = β' j) (hβ₀ : β 0 = 1)
     {ℓ : ℕ} (hℓ : ℓ ≤ d) (t : Input L 1 ℓ) (x : L) :
     encode β t x =
       (polynomialFromNovelCoeffsF₂ 𝔽q β' ℓ hℓ fun ω => lagrangeCoeffs t ω : L[X]).eval x := by
-  have := charP_two_of_algebra 𝔽q (L := L)
+  have : CharP L 2 := (Algebra.charP_iff 𝔽q L 2).mp (charP_of_card_eq_prime hF₂.out)
   rw [encode, novelEval_zero_eq_coset β hβ₀
     (fun j hj => subspaceVanishing_self_ne_zero 𝔽q hb (by omega))]
   exact Coset.novelEval_eq_eval_polynomialFromNovelCoeffs (𝔽q := 𝔽q) hb hℓ _ _ (fun _ => rfl) x
@@ -368,7 +368,7 @@ theorem lagrangeCoeffs_eq_eval_bitsOfIndex {ℓ : ℕ} (t : Input L 1 ℓ)
 /-- **The commitment on `S⁽⁰⁾` is the legacy first oracle**: restricted to `S⁽⁰⁾`, `encode β t`
 is `polyToOracleFunc` of `polynomialFromNovelCoeffsF₂` on the values `t(bitsOfIndex ω)`, the form
 in which the legacy relations state the first oracle. -/
-theorem encode_eq_polyToOracleFunc [Fact (β' 0 = 1)] [NeZero R]
+theorem encode_eq_polyToOracleFunc [Fact (β' 0 = 1)]
     (hb : ∀ j : Fin d, β j = β' j) {ℓ : ℕ} (h : ℓ + R < d) (t : Input L 1 ℓ) :
     (fun y : sDomain 𝔽q β' h 0 => encode β t y) =
       polyToOracleFunc 𝔽q β' (h_ℓ_add_R_rate := h) (domainIdx := 0)
@@ -428,7 +428,7 @@ theorem quotientFiber_sDomainPoint (hb : ∀ j : Fin d, β j = β' j) (h : ℓ +
     congr 2
     exact Fin.ext (by simp only; omega)
 
-/-- **The legacy fold at a domain point** ([DP24], Definition 4.6): the legacy `fold` of `g` by
+/-- **The legacy fold at a domain point**: the legacy `fold` of `g` by
 `r`, at the point of `w` in `S⁽ⁱ⁺¹⁾`, is `foldFiber` on the two points of the fiber of `w` over
 one level from `i`. -/
 theorem fold_sDomainPoint (hb : ∀ j : Fin d, β j = β' j) (h : ℓ + R < d) (i : Fin d)
@@ -443,7 +443,7 @@ theorem fold_sDomainPoint (hb : ∀ j : Fin d, β j = β' j) (h : ℓ + R < d) (
   simp only [Binius.BinaryBasefold.fold, h₀, h₁, coe_sDomainPoint, fiberPoint, foldFiber]
   ring
 
-/-- **The iterated fold is the legacy `iteratedFold`** ([DP24], Definition 4.8). Let `g` be a
+/-- **The iterated fold is the legacy `iteratedFold`**. Let `g` be a
 function on `S⁽ⁱ⁾`. The new `iteratedFold` of the values of `g` on the fiber of `v` over `m` levels
 from `i` is the legacy `iteratedFold` of `g` by the same challenges, at the point of `v` in
 `S⁽ⁱ⁺ᵐ⁾`. The proof is by induction on `m`, through `iteratedFold_first` and
@@ -506,25 +506,6 @@ theorem blockFold_eq_iteratedFold (hb : ∀ j : Fin d, β j = β' j) (h : ϑ * (
   simp only at hi
   subst hi
   exact iteratedFold_sDomainPoint 𝔽q hb h v ϑ _ dest hd hle (fun x => w b x) _
-
-omit [Fintype L] [NeZero R] in
-/-- **The checks of the query phase** ([DP24], Construction 4.12, query step 4): they all pass
-iff the value folded from each word `b < k` is word `b + 1` at the point of `v` in `S⁽ᶿ⁽ᵇ⁺¹⁾⁾`,
-and the value folded from the last word is `c`. -/
-theorem all_queryChecks_iff (w : Fin (k + 1) → L → L) (r' : Fin (ϑ * (k + 1)) → L) (c : L)
-    (v : Fin (ϑ * (k + 1) + R) → Fin 2) :
-    (queryChecks β w r' c v).all VerifierCheck.holds = true ↔
-      (∀ b : Fin k, blockFold β w r' v b.castSucc = w b.succ (domainPoint β (ϑ * (b + 1)) v)) ∧
-        blockFold β w r' v (Fin.last k) = c := by
-  have hpos : ∀ b : Fin k, fiberPoint β v (ϑ * ((b : ℕ) + 1)) ϑ (blockPos v (ϑ * ((b : ℕ) + 1))) =
-      domainPoint β (ϑ * ((b : ℕ) + 1)) v := fun b => by
-    refine fiberPoint_blockPos β ?_ v
-    have := mul_add_le_mul_succ (ϑ := ϑ) b.succ
-    simp only [Fin.val_succ] at this
-    omega
-  simp only [queryChecks, List.all_append, List.all_map, List.all_cons, List.all_nil,
-    Bool.and_true, Bool.and_eq_true, List.all_eq_true, List.mem_finRange, true_implies,
-    Function.comp_apply, beq_iff_eq, hpos]
 
 /-- A property of the value folded from word `b` holds iff it holds for the legacy iterated fold
 from level `ϑ · b`. -/
