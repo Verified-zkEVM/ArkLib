@@ -113,9 +113,16 @@ assumptions are hypotheses of the theorems that need them
   against 33,000). The definitions here are kept for that reason. `ArkLib.ProofSystem.Binius.BinaryBasefold.Choreo.Domain` proves
   that the two agree (`subspaceVanishing_eq_vanishing`) and takes the recursion and additivity of
   `Wᵢ` from CompPoly through that equation.
-* **Costs.** The definitions recompute `Wᵢ(βᵢ)`, the coefficients and the tables at each use. They
-  are meant for specifications and small tests. An implementation would tabulate them, update the
-  tables in place, and use the additive NTT of CompPoly.
+* **Costs.** The code is a specification for small instances, not an efficient implementation.
+  The definitions recompute `Wᵢ(βᵢ)`, the coefficients and the tables at each use. The verifier is
+  affected too. `domainPoint` evaluates `Ŵᵢ` as a product of `2 ^ i` factors, and a single query
+  point at level `i` therefore costs field work exponential in `i`. The verifier of [DP24] spends
+  `O(ℓ)` field operations per query repetition (§4.4). An implementation would tabulate these
+  values, update the tables in place, use the additive NTT of CompPoly for the prover, and evaluate
+  the subspace polynomials by the cached recurrence `W_{k+1}(x) = W_k(x) · (W_k(x) + W_k(β_k))` of
+  `CompPoly.Fields.Binary.AdditiveNTT.Executable` (`subspacePolynomialConstantsArray`,
+  `evalWAtCachedConstants`), which takes `i` multiplications per point once the constants
+  `W_k(β_k)` are cached.
 
 ## References
 
