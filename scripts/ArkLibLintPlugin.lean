@@ -31,8 +31,11 @@ private def forbiddenOptionRoot? (name : Name) : Option Name :=
   let root := name.getRoot
   if [`linter, `pp, `profiler, `trace].contains root then some root else none
 
-/-- Whether `stx` is the one option command this plugin accepts: the top-level command
-`set_option linter.style.longFile 0` in the main module `ArkLib`.
+/-- The umbrella's long-file exemption, exactly as `scripts/update-lib.sh` writes it. -/
+private def umbrellaLongFileCommand : String := "set_option linter.style.longFile 0"
+
+/-- Whether `stx` is the one option command this plugin accepts: the umbrella's long-file
+exemption `set_option linter.style.longFile 0`.
 
 `ArkLib.lean` imports every ArkLib module, so it outgrows the 1500-line limit that
 `lakefile.toml` sets for Mathlib's `linter.style.longFile`. Mathlib's linter skips its own
@@ -40,15 +43,29 @@ umbrella with `if (← getMainModule) == `Mathlib then return`, and this case gi
 umbrella the same exemption. `scripts/update-lib.sh` writes the command as the umbrella's last
 line, and `scripts/check-imports.sh` pins the whole umbrella to the generator's output.
 
-The case is hardcoded on purpose: the caller applies it only to top-level commands, so the
-`set_option ... in` forms never match. The option name must be exactly `linter.style.longFile`
-and the value must be the literal `0`. Every other option stays forbidden in the umbrella, and
-this command stays forbidden in every other module. -/
-private def isUmbrellaLongFileExemption (mainModule : Name) : Syntax → Bool
-  | `(command| set_option $name:ident $value:num) =>
-    mainModule == `ArkLib && name.getId == `linter.style.longFile &&
-      value.raw.isLit? numLitKind == some "0"
-  | _ => false
+The case is hardcoded on purpose. The caller passes only the module's last command, and this check
+adds four conditions. The main module must be `ArkLib`. The command must be a `set_option` command.
+The source must end with a newline, then exactly `umbrellaLongFileCommand`, then a final newline.
+The command must span exactly that text. The source comparison rejects other spellings of the
+same option, such as `«linter».style.longFile`, extra spaces or a trailing comment. Since nothing
+follows the command, it cannot be a `set_option ... in` form. An earlier or repeated copy of the
+command is not the last command, so the plugin rejects it like any other linter option.
+
+The plugin does not check the source path. Lake compiles the module `ArkLib` only from
+`ArkLib.lean` at the package root, so a library build reaches this case from no other file. A
+manual `lean -R <dir> <dir>/ArkLib.lean` can give another file the module name `ArkLib`, and
+`scripts/test-lint-plugin.sh` relies on this to test the exemption. Such a run produces no library
+module. The text gate in `lake exe lint-style` separately requires the path `ArkLib.lean`. -/
+private def isUmbrellaLongFileExemption (mainModule : Name) (source : String) (stx : Syntax) :
+    Bool :=
+  match stx.getPos?, stx.getTailPos? with
+  | some start, some stop =>
+    let finalLine := umbrellaLongFileCommand ++ "\n"
+    mainModule == `ArkLib && stx.isOfKind ``Lean.Parser.Command.set_option &&
+      source.endsWith ("\n" ++ finalLine) &&
+      start.byteIdx + finalLine.toUTF8.size == source.toUTF8.size &&
+      stop.byteIdx + 1 == source.toUTF8.size
+  | _, _ => false
 
 private def isNoLintAttribute (stx : Syntax) : Bool :=
   stx.getKind == `Batteries.Tactic.Lint.nolint
@@ -78,8 +95,11 @@ private partial def collectSuppressions (stx : Syntax) (acc : Array (Syntax × M
 private def suppressionLinter : ModuleLinter where
   run commands := do
     let mainModule ← getMainModule
-    for command in commands do
-      if isUmbrellaLongFileExemption mainModule command then continue
+    let source := (← getFileMap).source
+    for h : i in [:commands.size] do
+      let command := commands[i]
+      if i + 1 == commands.size && isUmbrellaLongFileExemption mainModule source command then
+        continue
       for (location, message) in collectSuppressions command #[] do logErrorAt location message
 
 initialize addModuleLinter suppressionLinter

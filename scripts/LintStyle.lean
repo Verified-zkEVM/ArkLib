@@ -96,24 +96,38 @@ private def runCommentDeclarationFixtureTests : IO Unit := do
     throw <| IO.userError
       s!"lint-style self-test failed: rejected comment fixtures: {reprStr rejectedViolations}"
 
-/-- Lint the umbrella fixtures with the paths of the real umbrella and of an ordinary module. -/
+private def optionErrorLines (violations : Array Violation) : Array Nat :=
+  violations.filter (·.code == "ERR_OPT") |>.map (·.line)
+
+/-- Lint the umbrella fixtures as the umbrella, and the accepted fixture under other paths.
+
+Each rejected fixture must fail with `ERR_OPT` on line 9. `DuplicateZero` also fails on line 10.
+The text gate exempts a final line only when every earlier line is module header, and it rejects
+both copies. Only the exact path
+`ArkLib.lean` accepts the exemption: an ordinary module path and spellings that name the same
+file, such as `./ArkLib.lean`, are rejected. -/
 private def runUmbrellaFixtureTests : IO Unit := do
-  let accepted ← IO.FS.readFile "scripts/LintStyleFixtures/Umbrella/ArkLib.lean"
-  let ordinary ← IO.FS.readFile "scripts/LintStyleFixtures/Umbrella/ArkLib/Ordinary.lean"
-  let rejected ← IO.FS.readFile "scripts/LintStyleFixtures/UmbrellaRejected/ArkLib.lean"
-  let acceptedViolations := lintLines (sourceLines accepted) umbrellaPath
+  let dir := "scripts/LintStyleFixtures/Umbrella"
+  let accepted := sourceLines (← IO.FS.readFile s!"{dir}/Accepted.lean")
+  let acceptedViolations := lintLines accepted umbrellaPath
   unless acceptedViolations.isEmpty do
     throw <| IO.userError
       s!"lint-style self-test failed: umbrella fixture: {reprStr acceptedViolations}"
-  let ordinaryViolations := lintLines (sourceLines ordinary) "ArkLib/Ordinary.lean"
-  unless ordinaryViolations.any (·.code == "ERR_OPT") do
-    throw <| IO.userError
-      "lint-style self-test failed: the long-file exemption must fail outside the umbrella"
-  let rejectedOptions := lintLines (sourceLines rejected) umbrellaPath |>.filter
-    (·.code == "ERR_OPT") |>.map (·.line)
-  unless rejectedOptions == #[11, 12] do
-    throw <| IO.userError
-      s!"lint-style self-test failed: rejected umbrella options: {reprStr rejectedOptions}"
+  let absolute := (← IO.currentDir) / umbrellaPath
+  for path in ["ArkLib/Ordinary.lean", "./ArkLib.lean", "ArkLib/../ArkLib.lean", "arklib.lean",
+      absolute.toString] do
+    let lines := optionErrorLines (lintLines accepted path)
+    unless lines == #[9] do
+      throw <| IO.userError
+        s!"lint-style self-test failed: the exemption under path {path}: {reprStr lines}"
+  for (fixture, expected) in [("NonFinalZero", #[9]), ("DuplicateZero", #[9, 10]),
+      ("ScopedZero", #[9]), ("QuotedZero", #[9]), ("SpacedZero", #[9]), ("CommentedZero", #[9]),
+      ("OtherValue", #[9]), ("OtherLinter", #[9])] do
+    let lines := sourceLines (← IO.FS.readFile s!"{dir}/{fixture}.lean")
+    let optionLines := optionErrorLines (lintLines lines umbrellaPath)
+    unless optionLines == expected do
+      throw <| IO.userError
+        s!"lint-style self-test failed: umbrella fixture {fixture}: {reprStr optionLines}"
 
 private def formatViolation (github : Bool) (path : FilePath) (v : Violation) : String :=
   if github then

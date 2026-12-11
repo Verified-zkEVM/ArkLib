@@ -922,26 +922,34 @@ def runSelfTests : IO Unit := do
     assertSelfTest (hasCode code lines) s!"expected fixture to trigger {code}"
   assertSelfTest (hasCode "ERR_NUM_LIN"
     (#["def x := 1"] ++ Array.replicate 1500 "")) "1500-line cap must be enforced"
-  let umbrella (lastLine : String) : Array String :=
+  let umbrella (tail : Array String) : Array String :=
     #["module", ""] ++ Array.replicate 1500 "public import ArkLib.Data.Fin.Basic" ++
-      #["", "-- The umbrella has no length limit.", lastLine]
-  assertSelfTest (lintLines (umbrella umbrellaLongFileCommand) umbrellaPath).isEmpty
+      #["", "-- The umbrella has no length limit."] ++ tail
+  -- The umbrella's last import is on line 1502 and the comment on line 1504.
+  let optionLines (lines : Array String) (path : String := umbrellaPath) : Array Nat :=
+    (lintLines lines path).filter (·.code == "ERR_OPT") |>.map (·.line)
+  assertSelfTest (lintLines (umbrella #[umbrellaLongFileCommand]) umbrellaPath).isEmpty
     "the generated umbrella's long-file exemption must be accepted"
+  for path in ["ArkLib/Data/Fin/Basic.lean", "./ArkLib.lean", "ArkLib/../ArkLib.lean",
+      "/repo/ArkLib.lean", "arklib.lean"] do
+    assertSelfTest (optionLines (umbrella #[umbrellaLongFileCommand]) path == #[1505])
+      s!"the long-file exemption must be rejected under path {path}"
+  for lastLine in ["set_option linter.style.longFile 2000",
+      "set_option linter.style.longLine false", "set_option «linter».style.longFile 0",
+      "set_option  linter.style.longFile 0", "set_option linter.style.longFile 0 -- note"] do
+    assertSelfTest (optionLines (umbrella #[lastLine]) == #[1505])
+      s!"the umbrella must reject `{lastLine}`"
   assertSelfTest
-    (hasCode "ERR_OPT" (umbrella umbrellaLongFileCommand) "ArkLib/Data/Fin/Basic.lean")
-    "the long-file exemption must be rejected outside the umbrella"
+    (optionLines (umbrella #[umbrellaLongFileCommand, "def exampleValue : Nat := 1"]) == #[1505])
+    "an exemption followed by a declaration must be rejected on its own line"
   assertSelfTest
-    (hasCode "ERR_OPT" (umbrella "set_option linter.style.longFile 2000") umbrellaPath)
-    "the umbrella may not set another long-file limit"
-  assertSelfTest
-    (hasCode "ERR_OPT" (umbrella "set_option linter.style.longLine false") umbrellaPath)
-    "the umbrella may not set another linter option"
-  assertSelfTest (hasCode "ERR_OPT"
-    (umbrella umbrellaLongFileCommand ++ #["set_option linter.style.longLine false"]) umbrellaPath)
-    "the long-file exemption must be the umbrella's last line"
-  assertSelfTest (hasCode "ERR_OPT"
-    (umbrella s!"{umbrellaLongFileCommand} in") umbrellaPath)
-    "the umbrella's long-file exemption must not take the `in` form"
+    (optionLines (umbrella #[umbrellaLongFileCommand, umbrellaLongFileCommand]) == #[1505, 1506])
+    "both copies of a repeated exemption must be rejected"
+  assertSelfTest (optionLines
+      (umbrella #[s!"{umbrellaLongFileCommand} in", "def exampleValue : Nat := 1"]) == #[1505])
+    "the scoped `in` form of the exemption must be rejected"
+  assertSelfTest (optionLines (umbrella #[umbrellaLongFileCommand, ""]) == #[1505])
+    "the exemption must be the umbrella's last line"
   let allowed ← Lean.parseImports' "import ArkLib.Data.Math.Basic\n" "allowed.lean"
   assertSelfTest (allowed.imports.all (importViolation? ·.module |>.isNone))
     "specific owner-module imports must be accepted"
