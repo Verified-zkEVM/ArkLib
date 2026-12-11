@@ -8,6 +8,7 @@ import ArkLib.ProofSystem.Binius.BinaryBasefold.Choreo.BridgeQuery
 import ArkLib.ProofSystem.Binius.BinaryBasefold.Choreo.Completeness
 import ArkLib.ProofSystem.Binius.BinaryBasefold.Choreo.Knowledge.Commit
 import ArkLib.ProofSystem.Binius.BinaryBasefold.Choreo.Knowledge.FinalValue
+import ArkLib.ProofSystem.Binius.BinaryBasefold.Choreo.Knowledge.Query
 import ArkLib.ProofSystem.Binius.BinaryBasefold.Choreo.Knowledge.SumcheckRound
 import ArkLib.ProofSystem.Binius.BinaryBasefold.Choreo.Soundness
 import ArkLib.Interactive.Choreo.Draw
@@ -25,8 +26,9 @@ revision of [DP24] (ePrint 2024/504).
 1. `basefold_completeness`, `commitBlock_rbrSoundness`, the main statements of the bridge to
    the legacy domains (`Choreo.Bridge`, `Choreo.BridgeQuery`), the lemma that the relation before
    round `0` of block `0` is the input relation of knowledge soundness,
-   `sumcheckRound_rbrKnowledgeSoundness`, `commitTail_rbrKnowledgeSoundness` and
-   `finalTail_rbrKnowledgeSoundness` depend only on the standard axioms.
+   `sumcheckRound_rbrKnowledgeSoundness`, `commitTail_rbrKnowledgeSoundness`,
+   `finalTail_rbrKnowledgeSoundness` and `closingSteps_rbrKnowledgeSoundness` depend only on the
+   standard axioms.
 2. **The algebra.** The hypothesis `Wⱼ(βⱼ) ≠ 0` of completeness holds for `j < 7`. The map `q⁽ⁱ⁾`
    drops the coordinate `i` (Lemma 4.2). Folding `f⁽¹⁾` gives `f⁽²⁾` on every point of `S⁽²⁾`
    (Lemma 4.14). After all `ℓ` challenges the honest word is the constant `t(r')`.
@@ -130,6 +132,13 @@ info: 'Binius.BinaryBasefold.Choreo.finalTail_rbrKnowledgeSoundness' depends on 
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Binius.BinaryBasefold.Choreo.finalTail_rbrKnowledgeSoundness
+
+/--
+info: 'Binius.BinaryBasefold.Choreo.closingSteps_rbrKnowledgeSoundness' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Binius.BinaryBasefold.Choreo.closingSteps_rbrKnowledgeSoundness
 
 namespace Binius.BinaryBasefold.ChoreoTest
 
