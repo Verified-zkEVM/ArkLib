@@ -286,9 +286,10 @@ FRI (D17, section 7) uses these lemmas.
 `cons` lemmas therefore apply to it directly: `BadEventTree.append` builds its tree,
 `bounded_cons` composes the bounds of the two chains' trees, `occurs_cons_of_validAcceptance`
 splits its terminal hypothesis, and `sum_challengeNodesOn_combineDraw` splits the errors along a
-path. A script-level line that calls a sub-protocol, such as Sum-check inside Spartan, is intended,
-not existing (D15 section 9, item 1). So is a convenience API that states these lemmas in terms of
-`append` itself.
+path. The `run` line of the notation calls a sub-protocol, such as Sum-check inside Spartan, through
+`Choreo.bind` rather than a stage chain (D15 section 4). Theorems that connect such a script to the
+stage chain of its parts are intended, not existing (D15 section 9, item 1). So is a convenience
+API that states these lemmas in terms of `append` itself.
 
 ## 7. What exists, what D16 adds, what is intended
 

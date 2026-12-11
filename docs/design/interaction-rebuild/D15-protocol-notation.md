@@ -74,7 +74,8 @@ without making any later query, and `value` ignores it.
 
 ## 4. The notation
 
-`protocol`, followed by indented lines from an `input` line to an `output` line, is a script.
+`protocol`, followed by indented lines from an `input` line to an `output` line or a `run` line,
+is a script.
 `OracleScript StmtIn In StmtOut Out p` and `PlainScript StmtIn StmtOut p` give its type, with the
 indices in the order a paper states a reduction: input statement, input oracles, output statement,
 output oracles, protocol. The types of the prover's private state at the start and at the end are
@@ -110,6 +111,67 @@ Queries before the last move, including those of a `verifier runs` program, are 
 time a query reaches an output oracle. The output oracle map (`Choreo.Public.outputMap`) needs
 their answers to follow the script to `finish`, and it reruns the queries of each `verifierRun` to
 get them. It skips `decision` and with it the queries after the last move. Scripts should therefore put queries after the last move when they can.
+
+### Running other scripts
+
+Two lines run other scripts inside a block (`ArkLib/Interactive/Choreo/Repeat.lean`). In the
+table, `x` is the current statement: the input pattern if it is a name, and otherwise a fresh name
+that the macro binds to the input with `fun x => match x with | pat => …`. `k` is the expansion of
+the lines after the `run` line, and `tail` that of the lines after the loop.
+
+| Line | Expands to |
+|---|---|
+| `run e` (last line) | `e x` |
+| `run pat, oracles G, witness w ← e` | `Choreo.bind (e x) (fun pat => withInputOracles fun G => k)` |
+| `run … ← e using M` | the same, with `Choreo.mapBundle (e x) (OracleMap.weaken M)` for `e x` |
+| `repeat i < n from x₀ : T, oracles B, witness W, protocol p` with a body | `Choreo.repeatUp (T := fun (i : ℕ) => T) (B := fun (i : ℕ) => B) (W := fun (i : ℕ) => W) (p := fun (i : ℕ) => p) n (fun (i : Fin n) => body) tail x₀` |
+
+- `e` is any term of a script type, such as `(e').liftContext L` or `e'.mapBundle M`. The notation
+  has no syntax for lenses or frames.
+- `pat` names the statement that `e` outputs, `G` its output oracles and `w` the prover's state at
+  its end. Without the part up to `←`, an `input` line right below the `run` line names them, and
+  without that line a fresh name binds the statement.
+- A `run` line after an oracle message of the block needs `using M`, an oracle map from the
+  oracles in scope to the input oracles of `e`.
+- The body of a `repeat` line is a block that starts with an `input` line, or a single `run` line.
+  An `input` line right below the body names the loop's output. Without `from x₀`, the loop starts
+  from `x`. Without `oracles`, `witness` or `protocol`, the family is `Function.const ℕ _`. In the
+  families, `i` is a natural number, and in the body it has type `Fin n`.
+- After a `run` or `repeat` line, the oracles in scope are the output oracles of the script it
+  runs, and the prover's state is its state at the end. The macro rejects a later use of the
+  names the block gave its oracles and witness before the line. Public names stay in scope.
+
+The FRI protocol is one block:
+
+```
+protocol
+  input α, oracles f, witness p
+  repeat i < k from α : (Fin i → F), oracles (historySlot F i).bundle
+    run foldRound s i
+  run finalFold s d
+  run queryRound ω s hs l
+```
+
+A `run` line as the last line of a block is the script itself, and the script's decision stays
+the block's decision. A `run` line before other lines becomes `Choreo.bind`, which turns the
+decision of its script into a `verifierRun` step, whose queries the output oracle map replays (see
+the paragraph above). A script whose decision makes queries, such as FRI's query round, should
+therefore be the last `run` line of its block. `ArkLibTest/ProofSystem/Fri/Choreo.lean` checks that
+one query to FRI's output oracles makes one read.
+
+The security of a block with `run` and `repeat` lines follows from that of the scripts it runs:
+
+- `Choreo.PerfectlyComplete.bind`, `.bindPath` and `.repeatUp`
+  (`ArkLib/Interactive/Choreo/Completeness.lean`) compose perfect completeness, and
+  `Choreo.PerfectlyComplete.completeness` turns it into `completeness … 0` of the oracle
+  reduction.
+- `Choreo.rbrSoundness_bind`, `Choreo.rbrSoundness_bindPath` and `Choreo.rbrSoundness_repeatUp`
+  (`ArkLib/Interactive/Choreo/Soundness.lean`) compose round-by-round soundness with per-round
+  errors, and `Choreo.soundness_repeatUp` gives soundness with the summed errors.
+- The challenge sampler is a parameter of each statement, never of the script.
+  `Choreo.uniformDraw p` (`ArkLib/Interactive/Choreo/Draw.lean`) samples every challenge of `p`
+  uniformly, and `uniformDraw_append` and `uniformDraw_repeatProtocol` state that it splits like
+  the protocol.
 
 Optional parts:
 
@@ -269,19 +331,25 @@ clause, and malformed scripts, also when another macro writes the script.
    that scope in its type. A map built without them, such as `OracleMap.id B`, has only a bundle in
    its type, and Lean cannot infer the scope: give it a type of the form `OracleMap c.bundle B` for
    a scope `c`.
+7. **`repeat` after an oracle message.** The rounds of `Choreo.repeatUp` start from the oracles
+   `B i` alone, and the macro rejects a `repeat` line after an oracle message of its block. A
+   block that sends an oracle and then loops ends with an `output` line, and a block around it
+   runs it and then the loop.
+8. **Families of a loop.** The macro passes the families `T`, `B`, `W` and `p` of
+   `Choreo.repeatUp` explicitly, because Lean cannot infer them from the type of the body by
+   higher-order unification. A hand-written call of `repeatUp` needs them too.
 
 ## 9. Intended work (not existing)
 
-1. **Sub-protocols in a script.** Spartan runs Sum-check twice between its own messages. A line
-   such as `sumcheck S at x on o, claim t, giving e, r` would split a script into stages and compose
-   them with `StageChain`. `StageChain.Composed.append` and `StageChain.Composed.appendFree` now
-   run one composed chain after another, and the security of the result follows from that of its
-   parts: `StageChain.Provers.append` with `StageChain.Provers.completeness_append`,
+1. **Sub-protocols in a script.** Spartan runs Sum-check twice between its own messages. The
+   `run` line (section 4) now runs a script between other lines of a block, through
+   `Choreo.bind`, and the composition theorems listed there give the security of the block.
+   `StageChain.Composed.append` and `StageChain.Composed.appendFree` compose stage chains in the
+   same way, and the security of the result follows from that of its parts:
+   `StageChain.Provers.append` with `StageChain.Provers.completeness_append`,
    `StageChain.RbrSoundnessStages.append` with `rbrSoundness_append` and `soundness_append`, and
-   `StageChain.RbrKnowledgeStages.append` with `rbrKnowledgeSoundness_append`. The line still
-   needs a way to cut a script into the stage before the call, the Sum-check chain and the stage
-   after it, and to carry the names of the surrounding script through the stages. It needs its
-   own design.
+   `StageChain.RbrKnowledgeStages.append` with `rbrKnowledgeSoundness_append`. Theorems that
+   connect a block with `run` lines to the stage chain of its parts are intended, not existing.
 2. **An independent printer.** A command `#show_protocol s` would walk the elaborated `Choreo` term
    and print it as lines, and tests would check that printing the elaboration of a script gives back
    the script. Since the printer and the macro are separate code, a bug in the macro would pass
@@ -290,6 +358,11 @@ clause, and malformed scripts, also when another macro writes the script.
 3. **`OracleSlot` into `OracleBundle`.** A single oracle is `OracleBundle.of X I`, and
    `OracleHandle c B := OracleMap c.bundle B` would then work for any bundle. This also gives named
    components of a product oracle (section 8, item 1).
+4. **More laws for `run` and `repeat` lines.** `Choreo.repeatUp` adds rounds at the end
+   (`repeatUp_succ`). An equation that peels the first round off the front needs associativity of
+   `FreeM.append` on the protocol indices, and a cast along it. Completeness with additive errors,
+   beyond perfect completeness, also remains to be stated and proved for `Choreo.bind` and
+   `Choreo.repeatUp`.
 
 ## 10. Decisions taken
 

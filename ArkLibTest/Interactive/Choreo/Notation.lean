@@ -526,7 +526,7 @@ def leakWitness {n d : ℕ} :
     verifier checks "leak" : q = p₀ + r • p₁
     output r, witness ()
 
-/-- error: a protocol ends with an `output` line -/
+/-- error: a protocol ends with an `output` line or a `run` line -/
 #guard_msgs (error, drop warning) in
 def noOutput : PlainScript ℕ ℕ oneMessageProto ℕ ℕ :=
   protocol
