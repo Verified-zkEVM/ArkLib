@@ -129,8 +129,8 @@ these expansions.
    cheaper to run (the implementation notes of `Algebra.lean`). `Domain.lean` proves the fiber
    structure of `q⁽ⁱ⁾` and the fold of honest words from `[CharP L 2]` and `Wᵢ(βᵢ) ≠ 0`. It does
    not go through the additive NTT's `sDomain` and `qMap`, whose definitions are noncomputable and
-   indexed by `Fin r`. `AdditiveNTT.CosetBridge` connects `AdditiveNTT.Coset` to the polynomials
-   behind `sDomain`, and the bridge of 7.3 starts from it.
+   indexed by `Fin r`. CompPoly's `CosetBridge.lean` connects `AdditiveNTT.Coset` to the
+   polynomials behind `sDomain`, and the bridge of 7.3 starts from it.
 10. **The verifier decides on the completed transcript.** [DP24] has the verifier abort at the
     first failed check: a failed `"sum"` check in round `i` ends the protocol before `r'ᵢ` is
     drawn. Here the checks are steps of the script, but they do not stop the run. The runner
