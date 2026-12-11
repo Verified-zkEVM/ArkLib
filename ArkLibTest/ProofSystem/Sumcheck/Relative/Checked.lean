@@ -40,7 +40,7 @@ open CPoly Interactive Interaction OracleComp OracleSpec Sumcheck.Relative
 -- The loop is `Choreo.repeatDown` over the round, with the pass-through block as its tail.
 example : S.sumcheck D 2 Unit =
     Choreo.repeatDown (T := fun k => F × S.Stmt k) (B := S.Oracle) (W := fun _ => Unit)
-      (p := fun _ => roundTree F 1) 2 (fun k => S.round D k Unit) (S.sumcheck D 0 Unit) :=
+      (p := fun _ => roundProtocol F 1) 2 (fun k => S.round D k Unit) (S.sumcheck D 0 Unit) :=
   rfl
 
 -- The loop with two rounds is the round with two variables left, then the loop with one round.
