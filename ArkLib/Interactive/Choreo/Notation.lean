@@ -75,6 +75,17 @@ Optional parts:
 * Without `witness` on the `input` line, the prover's private state is not named, and prover
   expressions cannot refer to it by name. Without `witness` on the `output` line, the prover's
   private state at the end is its state at the start.
+* The `oracles` and `witness` clauses of an `input` line may give types, as binders do in Lean:
+  `input pat, oracles F : B, witness w : W`. Here `B` is the bundle of the input oracles and `W`
+  the type of the prover's private state. The types become named arguments of
+  `withInputOracles`: the line expands to
+  `fun pat => withInputOracles (In := B) (P := W) fun F => k`, with only the arguments whose types
+  the line gives, and with `fun _ => k` if the line names no oracles. Lean elaborates the types
+  before the lines below, which therefore see `F` and `w` with these types. A type that does not
+  match the script's type is a type error, as for any argument: the macro inserts no cast. A line
+  without types expands as before. The `run` line and the `input` line after a loop take types
+  in the same way (see below). The `output` line takes none: its clauses are terms, and an
+  ordinary ascription `(e : T)` gives a term a type.
 
 ## Running other scripts: `run` and `repeat`
 
@@ -90,7 +101,11 @@ the `run` or `repeat` line may reuse the name of the input, for example
   `Choreo.bind (e x) (fun pat => withInputOracles fun G => k)`. Here `pat` names the statement that
   `e` outputs, `G` its output oracles and `w` the prover's state at its end. Without the part up
   to `←`, an `input pat, oracles G, witness w` line right below the `run` line names them.
-  Without that line either, the macro binds the statement to a fresh name.
+  Without that line either, the macro binds the statement to a fresh name. The clauses may give
+  types, as on an `input` line. Here `B` in `oracles G : B` is the bundle of the output oracles of
+  `e`, and `W` in `witness w : W` the type of the prover's state at its end. The line
+  `run pat, oracles G : B, witness w : W ← e` expands to
+  `Choreo.bind (e x) (fun pat => withInputOracles (In := B) (P := W) fun G => k)`.
 * `run … ← e using M` runs `e` on the oracles that `M` selects:
   `Choreo.mapBundle (e x) (OracleMap.weaken M)` in place of `e x`. Here `M` is an oracle map from
   the oracles in scope to the input oracles of `e`. A `run` line after an oracle message of the
@@ -175,12 +190,19 @@ the verifier's final computation. It sees the answers of the queries and the res
 `verifier runs` lines after the last move. The `oracles M` and `witness e'` clauses lie outside
 that computation, and the macro rejects them if they mention such an answer or result.
 
+The types in the `oracles` and `witness` clauses of an `input` or `run` line are terms that the
+line passes to `withInputOracles`, outside the scope of the names that the line binds. Unlike the
+ascriptions in an input pattern, they introduce no names. A type cannot mention the names of the
+oracles and the witness of its own line. Nor can it mention the name of an oracle or of the
+witness before a `run` or `repeat` line. The macro rejects both.
+
 These checks look at the identifiers written in the lines, with their macro scopes, so that they
 also apply to scripts that a macro writes. They are conservative. Every identifier without a dot
 in the input pattern counts as a variable, including constructor names and type names in
-ascriptions. In the `oracles` and `witness` clauses, the macro rejects any identifier with the
-name of a final query answer or run result. This includes a local binder and a named argument
-`(a := e)`.
+ascriptions. In the `oracles` and `witness` clauses of the `output` line, the macro rejects any
+identifier with the name of a final query answer or run result. This includes a local binder and a
+named argument `(a := e)`. The check of the types of an `input` or `run` line also rejects a local
+binder with one of the names it looks for.
 
 A term that reaches a variable without writing its name, such as `‹ℕ›`, a tactic block or a macro
 that expands to a name or a binder, sees every variable in scope where Lean elaborates it,
@@ -277,6 +299,14 @@ as stated above.
   `Choreo.PerfectlyComplete.bind`, `Choreo.PerfectlyComplete.repeatUp`,
   `Choreo.PerfectlyComplete.repeatDown`, `Choreo.rbrSoundness_bind`,
   `Choreo.rbrSoundness_repeatUp` and `Choreo.rbrSoundness_repeatDown`.
+* The types of the `oracles` and `witness` clauses of an `input` or `run` line become named
+  arguments of `withInputOracles`, not an ascription `(k : Choreo …)` of the block. Lean
+  elaborates the named arguments before the function `fun F => k`, so `F` has its type while Lean
+  elaborates `k`. An ascription of the block would fix the type only after Lean has elaborated
+  `k`, and would name every index of `Choreo`. The named arguments set implicit arguments, which
+  Lean also sets when the clauses give no types. A script with types and the same script without
+  them therefore elaborate to terms that are equal by `rfl`. They differ only on a line without an
+  `oracles` clause, where the types add `withInputOracles fun _ => …`, which unfolds by `rfl`.
 * `oracles M` expands to `OracleMap.weaken M`, which infers the scope that `M` starts from. A map
   built from oracle names, such as `g` or `M.comp g`, has that scope in its type. A map built
   without them, such as `OracleMap.id B`, has only a bundle in its type: give it a type of the
@@ -325,10 +355,12 @@ declare_syntax_cat protocolLine (behavior := both)
 
 namespace ProtocolNotation
 
-/-- `input pat, oracles F, witness w`: the script takes the input statement `pat` (a pattern), and
-names the input oracles `F` and the prover's private state `w`. Both clauses are optional. -/
-syntax (name := inputLine) &"input " term:max (atomic(", " &"oracles ") ident)?
-  (atomic(", " &"witness ") ident)? : protocolLine
+/-- `input pat, oracles F : B, witness w : W`: the script takes the input statement `pat` (a
+pattern), and names the input oracles `F` and the prover's private state `w`. Both clauses are
+optional. So are their types: `B` is the bundle of the input oracles and `W` the type of the
+prover's private state. -/
+syntax (name := inputLine) &"input " term:max (atomic(", " &"oracles ") ident (" : " term)?)?
+  (atomic(", " &"witness ") ident (" : " term)?)? : protocolLine
 
 /-- `prover sends oracle g : X using I := e`: the prover sends `e : X` as an oracle, which the
 verifier may query through the interface `I` but cannot read. Later lines refer to it as `g`.
@@ -372,15 +404,17 @@ may use the answers of queries after the last move; the clauses `M` and `e'` may
 syntax (name := outputLine) &"output " term (atomic(", " &"oracles ") term)?
   (atomic(", " &"witness ") term)? : protocolLine
 
-/-- `run pat, oracles G, witness w ← e using M`: run the script `e` on the current statement.
-`pat` names the statement that `e` outputs, `G` its output oracles and `w` the prover's state at
-its end, for the lines below. The part up to `←` is optional, and so are its two clauses. The
-oracle map `M` goes from the oracles in scope to the input oracles of `e`. A `run` line needs it
-after an oracle message of the block. It also needs it when the input oracles of `e` differ from
-the oracles in scope, even with no oracle message before it. As the last line of a block, `run e` is
-the block's output and names nothing. -/
+/-- `run pat, oracles G : B, witness w : W ← e using M`: run the script `e` on the current
+statement. `pat` names the statement that `e` outputs, `G` its output oracles and `w` the prover's
+state at its end, for the lines below. The part up to `←` is optional, and so are its two clauses
+and their types. `B` is the bundle of the output oracles of `e`, and `W` is the type of the
+prover's state at its end. The oracle map `M` goes from the oracles in scope to the input oracles
+of `e`. A `run` line needs it after an oracle message of the block. It also needs it when the input
+oracles of `e` differ from the oracles in scope, even with no oracle message before it. As the
+last line of a block, `run e` is the block's output and names nothing. -/
 syntax (name := runScriptLine) &"run "
-  (atomic(term (atomic(", " &"oracles ") ident)? (atomic(", " &"witness ") ident)? " ← "))?
+  (atomic(term (atomic(", " &"oracles ") ident (" : " term)?)?
+    (atomic(", " &"witness ") ident (" : " term)?)? " ← "))?
   term (" using " term)? : protocolLine
 
 /-- `repeat i < n from x₀ : T i, oracles B i, witness W i, protocol p i` followed by indented
@@ -619,15 +653,55 @@ private meta def endScope (names : Names) (stale : Array (Name × String)) :
     Names × Array (Name × String) :=
   ((#[], names.2.filter fun n => !names.1.any (·.1 == n)), stale ++ names.1)
 
-/-- The parts of an `input` line: its pattern and its `oracles` and `witness` names. -/
-private meta def inputParts (s : Syntax) : Term × Option Ident × Option Ident :=
-  (⟨s[1]⟩, (optArg s[2] 2).map (⟨·⟩), (optArg s[3] 2).map (⟨·⟩))
+/-- The name that the `oracles` or the `witness` clause of an `input` or `run` line gives, with
+the type that the clause gives it, if any. -/
+private abbrev ClauseName := Ident × Option Term
+
+/-- The name and the type of an optional `oracles` or `witness` clause `opt`, if the clause is
+present. -/
+private meta def clauseName (opt : Syntax) : Option ClauseName :=
+  (optArg opt 2).map fun x => (⟨x⟩, (optArg opt[3] 1).map (⟨·⟩))
+
+/-- The parts of an `input` line: its pattern and its `oracles` and `witness` clauses. -/
+private meta def inputParts (s : Syntax) : Term × Option ClauseName × Option ClauseName :=
+  (⟨s[1]⟩, clauseName s[2], clauseName s[3])
+
+/-- Check the types of the `oracles` and `witness` clauses `clauses` of one line. A type is a term
+that the macro passes to `withInputOracles`, outside the scope of the names that the line binds. It
+must therefore not mention those names, nor a name of `stale`: the name of an oracle or of the
+witness of a scope that a `run` or `repeat` line has ended. A type introduces no names. -/
+private meta def checkClauseTypes (stale : Array (Name × String))
+    (clauses : List (Option ClauseName × String)) : MacroM Unit := do
+  for (c, _) in clauses do
+    let some (_, some T) := c | continue
+    for (c', what) in clauses do
+      let some (x, _) := c' | continue
+      if let some occ := findIdent x.getId T then
+        Macro.throwErrorAt occ s!"`{x.getId.eraseMacroScopes}` is the name that this line gives \
+          {what}. A type in the line cannot mention it, because Lean elaborates the types before \
+          the line binds its names."
+    checkStale stale T
+
+/-- `withInputOracles fun F => body`, with the types of the clauses `F` and `W` as the named
+arguments `In` and `P` if the clauses give them. With a type and no `oracles` clause, the binder
+is `_`. Without types and without an `oracles` clause, the result is `body` itself. -/
+private meta def withClauses (F W : Option ClauseName) (body : Term) : MacroM Term := do
+  let binder : Term ← match F with
+    | some (F, _) => pure F
+    | none => `(_)
+  match F.bind (·.2), W.bind (·.2) with
+  | some B, some T => `(withInputOracles (In := $B) (P := $T) fun $binder => $body)
+  | some B, none => `(withInputOracles (In := $B) fun $binder => $body)
+  | none, some T => `(withInputOracles (P := $T) fun $binder => $body)
+  | none, none => if F.isSome then `(withInputOracles fun $binder => $body) else pure body
 
 mutual
 
 /-- Bind a statement and continue with `rest`: `fun pat => withInputOracles fun F => k`. Here `k`
 is the expansion of `rest` with the oracles `F` in scope and the prover's state named `W`. The
 `input` line, the part up to `←` of a `run` line and an `input` line after a loop expand to it.
+If the clauses give types, they become the named arguments `In` and `P` of `withInputOracles`
+(see `withClauses`).
 
 If a later line reads the current statement (a `run` line, or a `repeat` line without `from`), the
 statement is bound to a fresh name `x`, and `x` is the current statement. For a name `pat` the
@@ -637,8 +711,12 @@ pattern, for example a challenge named like the input. This does not change the 
 the `run` or `repeat` line reads. `fresh` says that `pat` is a name the macro made, which no line
 can reuse, and then no extra name is bound. -/
 private meta partial def bindStatement (names : Names) (stale : Array (Name × String))
-    (pat : Term) (F W : Option Ident) (rest : List Syntax) (fresh : Bool := false) :
+    (pat : Term) (F W : Option ClauseName) (rest : List Syntax) (fresh : Bool := false) :
     MacroM Term := do
+  checkClauseTypes stale [(F, "the oracles"), (W, "the witness")]
+  let clauses := (F, W)
+  let F := F.map (·.1)
+  let W := W.map (·.1)
   let mut names : Names := (names.1, names.2 ++ patternVars pat)
   let mut stale := stale
   if let some F := F then
@@ -660,9 +738,7 @@ private meta partial def bindStatement (names : Names) (stale : Array (Name × S
   let x : Ident := mkIdent (← Macro.addMacroScope `x)
   let cur : Term := if rebind then x else pat
   let body ← expand (Ctx.mk (F.map (#[·]) |>.getD #[]) wit names stale cur false) rest
-  let body ← match F with
-    | some F => `(withInputOracles fun $F => $body)
-    | none => pure body
+  let body ← withClauses clauses.1 clauses.2 body
   if !rebind then `(fun $pat => $body)
   else if pat.raw.isIdent then `(fun $pat => let $x := $pat; $body)
   else `(fun $x => match $x:ident with | $pat => $body)
@@ -745,9 +821,9 @@ private meta partial def expand (ctx : Ctx) : List Syntax → MacroM Term
 These are the names of the `run` line itself, or those of an `input` line right below, or a fresh
 name for the statement. Returns them with the lines after the `input` line, and whether the macro
 made the name of the statement. -/
-private meta partial def outputNames (named : Option (Term × Option Ident × Option Ident))
-    (rest : List Syntax) :
-    MacroM (Term × Option Ident × Option Ident × List Syntax × Bool) := do
+private meta partial def outputNames
+    (named : Option (Term × Option ClauseName × Option ClauseName)) (rest : List Syntax) :
+    MacroM (Term × Option ClauseName × Option ClauseName × List Syntax × Bool) := do
   if let some (pat, F, W) := named then return (pat, F, W, rest, false)
   if let s :: rest' := rest then
     if s.getKind == ``inputLine then
@@ -762,9 +838,9 @@ private meta partial def expandRun (ctx : Ctx) (stx : Syntax) (rest : List Synta
   let M : Option Term := (optArg stx[3] 1).map (⟨·⟩)
   checkStale ctx.stale e
   if let some M := M then checkStale ctx.stale M
-  let named : Option (Term × Option Ident × Option Ident) :=
+  let named : Option (Term × Option ClauseName × Option ClauseName) :=
     if stx[1].getNumArgs == 0 then none
-    else some (⟨stx[1][0]⟩, (optArg stx[1][1] 2).map (⟨·⟩), (optArg stx[1][2] 2).map (⟨·⟩))
+    else some (⟨stx[1][0]⟩, clauseName stx[1][1], clauseName stx[1][2])
   if let some (pat, _, _) := named then checkStale ctx.stale pat
   let s₁ ← match M with
     | some M => `(Choreo.mapBundle ($e $(ctx.cur)) (OracleMap.weaken $M))
