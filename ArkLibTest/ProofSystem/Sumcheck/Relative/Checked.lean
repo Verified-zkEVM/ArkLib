@@ -22,7 +22,8 @@ its verifier, and the expected verdicts are the same:
 * `G.zeroCheckReduction 2` outputs, on `g` with `τ = (3, 5)`, the final claim with target `10`
   and scalar `eq(τ, (2, 7)) = 13`, the claim that the rounds reach by hand.
 * `G.zeroCheck EG 2` accepts `g`, which vanishes on the cube, with `τ = (3, 5)`, and rejects
-  `x₀ x₁`. With the root `τ = (0, 5)` of `drawEqPoint` it accepts `x₀ x₁`.
+  `x₀ x₁`. With `τ = (0, 5)`, a root of the multilinear extension `τ₀ τ₁` of the cube values of
+  `x₀ x₁`, it accepts `x₀ x₁`.
 
 The first checks confirm by `rfl` that the loop is the `repeatDown` iteration of the round and
 that it unfolds one round at a time. The next checks read the output claim of the loop on the
@@ -173,8 +174,8 @@ def runZeroCheckBlock (p : Input F 2 2) (τ : Fin 2 → F) : Bool :=
   (simulateQ (coins + zeroCheckChallenges τ)
     ((Choreo.oracleReduction (G.zeroCheck EG 2)).runOutcome () p ())).2.2.isSome
 
--- The zero-check accepts `g` with `τ = (3, 5)` and rejects `x₀ x₁`. With the root `τ = (0, 5)`
--- it accepts `x₀ x₁`.
+-- The zero-check accepts `g` with `τ = (3, 5)` and rejects `x₀ x₁`. With `τ = (0, 5)`, a root
+-- of the multilinear extension `τ₀ τ₁` of the cube values of `x₀ x₁`, it accepts `x₀ x₁`.
 /-- info: true -/
 #guard_msgs in
 #eval runZeroCheckBlock g ![3, 5] && !runZeroCheckBlock corner ![3, 5] &&

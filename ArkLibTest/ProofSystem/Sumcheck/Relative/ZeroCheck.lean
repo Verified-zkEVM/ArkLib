@@ -23,10 +23,10 @@ over `G.eqWeighted` then run on its output claim, one after the other, with the 
   At `r`, `fixStmts` and `fixOracles` give the same scalar and oracle.
 * `h = x₀ x₁` is nonzero at the one cube point `(1, 1)`, where it is `1`. The Sum-check claim of
   `drawEqPoint` is `∑ y, eq(τ, y) h(y) = eq(τ, (1, 1)) = τ₀ τ₁`. With `τ = (3, 5)` this is
-  `15`, not the target `0`, and the first Sum-check round rejects. With the root `τ = (0, 5)` it is
-  `0`: this is the bad event of `drawEqPoint`, and the rounds accept a false input claim.
-  The final scalar is then `eq((0, 5), (2, 7)) = (0 · 2 + 1 · (1 - 2)) · 8 = -8 = 9`, and the final
-  claim is `9 · h(2, 7) = 9 · 14 = 126 = 7`.
+  `15`, not the target `0`, and the first Sum-check round rejects. With `τ = (0, 5)`, a root of
+  `τ₀ τ₁`, it is `0`: this is the bad event of `drawEqPoint`, and the rounds accept a false input
+  claim. The final scalar is then `eq((0, 5), (2, 7)) = (0 · 2 + 1 · (1 - 2)) · 8 = -8 = 9`, and
+  the final claim is `9 · h(2, 7) = 9 · 14 = 126 = 7`.
 
 The values are computed by hand in `ZMod 17`. The last checks instantiate completeness and
 round-by-round soundness of `drawEqPoint`. With `k = 2`, its error `k / |F|` is `2 / 17`.
@@ -157,8 +157,8 @@ def run (p : Input F 2 2) (τ : Fin 2 → F) :
 #guard_msgs in
 #eval (runDrawEqPoint h ![3, 5]).isSome && (run h ![3, 5]).isNone
 
--- With the root `τ = (0, 5)` the rounds accept the false input claim. The final scalar is
--- `eq((0, 5), (2, 7)) = 9`, and the final claim `9 · h(2, 7) = 7` is true.
+-- With `τ = (0, 5)`, a root of `τ₀ τ₁`, the rounds accept the false input claim. The final scalar
+-- is `eq((0, 5), (2, 7)) = 9`, and the final claim `9 · h(2, 7) = 7` is true.
 /-- info: true -/
 #guard_msgs in
 #eval

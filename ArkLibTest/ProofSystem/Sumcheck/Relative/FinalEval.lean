@@ -32,12 +32,13 @@ takes the values `1, 3, 4, 7` and `h = 2 + x₀ + 4x₁` the values `2, 3, 6, 7`
   `f(2, 7) = 6` and `h(2, 7) = 2 + 2 + 28 = 32 = 15`. The rounds with the final check accept `16`
   and reject `15`. A logged run of the final check's verifier makes exactly two queries, one to
   each oracle, at the empty point.
-* **The zero-check reduction** (`FinalEval.eqWeighted` over `oracleSummand F 2`), with the
-  polynomials of the zero-check tests: `g = x₀ (1 - x₀) + x₁ (x₁ - 1)` vanishes on the cube, and
+* **The zero-check with its final check** (`FinalEval.eqWeighted` over `oracleSummand F 2`), with
+  the polynomials of the zero-check tests: `g = x₀ (1 - x₀) + x₁ (x₁ - 1)` vanishes on the cube, and
   `x₀ x₁` is `1` at `(1, 1)`. With `τ = (3, 5)` and the challenges `2` and `7`, `drawEqPoint`,
   the two rounds and the final check accept `g`: the final check computes
-  `eq(τ, (2, 7)) · g(2, 7) = 13 · 6 = 10`, the final claim. They reject `x₀ x₁`. With the root
-  `τ = (0, 5)` of `drawEqPoint`, they accept `x₀ x₁`: the final claim `9 · 14 = 7` is true,
+  `eq(τ, (2, 7)) · g(2, 7) = 13 · 6 = 10`, the final claim. They reject `x₀ x₁`. With
+  `τ = (0, 5)`, a root of the multilinear extension `τ₀ τ₁` of the cube values of `x₀ x₁`, they
+  accept `x₀ x₁`: the final claim `9 · 14 = 7` is true,
   and the final check cannot catch the bad event of `τ`.
 
 The values are computed by hand in `ZMod 17`. The last checks instantiate completeness and
@@ -223,7 +224,7 @@ def mulQueryLog : Option Unit × List (Unit ⊕ Unit) :=
 #guard_msgs in
 #eval mulQueryLog.1.isSome && mulQueryLog.2 == [.inl (), .inr ()]
 
-/-! ### The zero-check reduction -/
+/-! ### The zero-check with its final check -/
 
 /-- Plain Sum-check over `F` with degree bound `2`. -/
 abbrev G : Summand F 2 := oracleSummand F 2
