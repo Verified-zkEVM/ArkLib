@@ -40,6 +40,8 @@ word at every passing position (`extractPolynomial_spec`).
 * `Fri.Choreo.extractPolynomial_eq_interpolate`: the extractor is the Lagrange interpolant at the
   selected positions.
 * `Fri.Choreo.extractPolynomial_spec`: the recovery lemma.
+* `Fri.Choreo.extractPolynomial_interpolationCost_le`: the operation count of the interpolation
+  step.
 
 ## Implementation notes
 
@@ -49,9 +51,9 @@ word at every passing position (`extractPolynomial_spec`).
   at all passing positions in that case. The result has degree less than `D` and agrees with the
   input word at every passing position, the two facts that the knowledge proof needs.
 * **Cost.** The extractor makes at most `2 ^ n` position checks of `k + 1` fold checks each, and
-  one nodal interpolation at most `D` nodes, of quadratic cost in `D`
-  (`CompPoly.Arithmetic.profileArithmetic_interpolateNodal_le`). No theorem bounds the cost of the
-  whole extractor.
+  one nodal interpolation at at most `D` nodes, of quadratic cost in `D`
+  (`extractPolynomial_interpolationCost_le`). No theorem bounds the cost of the scan, and the
+  extractor is not given as a measured program (`MeasuredExtraction`).
 
 ## References
 
@@ -125,6 +127,26 @@ theorem extractPolynomial_eq_interpolate (w : Fin (k + 1) → F → F) (α : Fin
   rw [extractPolynomial, profileArithmetic_certified_fst]
   dsimp only
   congr 2 <;> funext i <;> simp
+
+/-- The extractor keeps at most `2 ^ (∑ j, s j) * d` positions. -/
+theorem length_selectedPositions_le (w : Fin (k + 1) → F → F) (α : Fin (k + 1) → F)
+    (q : CPolynomial F) :
+    (selectedPositions ω s hs d w α q).length ≤ 2 ^ (∑ j, (s j : ℕ)) * (d : ℕ) := by
+  rw [selectedPositions, takeFilter_eq, List.length_take]
+  exact min_le_left _ _
+
+/-- **The cost of the interpolation step.** The interpolation that `extractPolynomial` runs makes,
+for each kind of arithmetic operation, at most `nodalInterpolationProfileBound m` operations, where
+`m ≤ 2 ^ (∑ j, s j) * d` is the number of selected positions (`length_selectedPositions_le`).
+From four nodes onward this budget is quadratic in `m`. The scan that selects the positions is not
+counted. -/
+theorem extractPolynomial_interpolationCost_le (w : Fin (k + 1) → F → F) (α : Fin (k + 1) → F)
+    (q : CPolynomial F) (kind : ArithmeticCostKind) :
+    let zs := selectedPositions ω s hs d w α q
+    (profileArithmetic (Arithmetic.interpolateNodal (zs.map fun z => ω z).toArray
+      (zs.map fun z => w 0 (ω z)).toArray zs.length)).2 kind ≤
+      Arithmetic.nodalInterpolationProfileBound zs.length kind :=
+  Arithmetic.profileArithmetic_interpolateNodal_le _ _ _ kind
 
 /-- The positions of `acceptingSet` are those at which the check list of `selectedPositions`
 passes. -/
