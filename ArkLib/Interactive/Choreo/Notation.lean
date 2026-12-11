@@ -301,8 +301,8 @@ as stated above.
   `Choreo.rbrSoundness_repeatUp` and `Choreo.rbrSoundness_repeatDown`.
 * The types of the `oracles` and `witness` clauses of an `input` or `run` line become named
   arguments of `withInputOracles`, not an ascription `(k : Choreo …)` of the block. Lean
-  elaborates the named arguments before the function `fun F => k`, so `F` has its type while Lean
-  elaborates `k`. An ascription of the block would fix the type only after Lean has elaborated
+  elaborates the named arguments before the function `fun F => k`, and `F` therefore has its type
+  while Lean elaborates `k`. An ascription of the block would fix the type only after Lean has elaborated
   `k`, and would name every index of `Choreo`. The named arguments set implicit arguments, which
   Lean also sets when the clauses give no types. A script with types and the same script without
   them therefore elaborate to terms that are equal by `rfl`. They differ only on a line without an
