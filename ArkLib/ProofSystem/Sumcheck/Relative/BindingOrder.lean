@@ -7,6 +7,7 @@ module
 
 public import ArkLib.ProofSystem.Sumcheck.Relative.FinalEval
 public import ArkLib.ProofSystem.Sumcheck.Relative.Loop
+public import ArkLib.ToMathlib.List.Basic
 public import CompPoly.Multivariate.Rename
 
 /-!
@@ -46,6 +47,9 @@ and `rev` the reversal of `Fin n`:
 | `oracleSummandRev` | `recordChallenges` | `f(r ∘ rev)` | `r ∘ rev` reversed |
 | `oracleSummandRev` | `recordChallengesRev` | `f(r ∘ rev)` | `r ∘ rev`, the point of `f` |
 
+The lemma `List.ofFn_comp_rev`, in `ArkLib.ToMathlib.List.Basic`, converts between the two ways of
+writing a reversed point: `List.ofFn (r ∘ Fin.rev)` is `List.ofFn r` reversed.
+
 ## Main definitions
 
 * `Sumcheck.Relative.reverseVars`: a polynomial in `Input R deg k` with its variables in reverse
@@ -76,8 +80,6 @@ and `rev` the reversal of `Fin n`:
   `f(r ∘ rev)`.
 * `Sumcheck.Relative.eval_sumcheck_oracleSummand_recordChallenges` and its three companions: the
   four rows of the table above.
-* `List.ofFn_comp_rev`: `List.ofFn (r ∘ Fin.rev)` is `List.ofFn r` reversed. It converts between
-  the two ways of writing a reversed point.
 
 ## Implementation notes
 
@@ -100,15 +102,6 @@ namespace Sumcheck.Relative
 
 open scoped ENNReal NNReal
 open CPoly Interactive Interaction OracleComp
-
-/-- **Reversing the list of a tuple.** `List.ofFn (r ∘ Fin.rev)` is `List.ofFn r` reversed. -/
-theorem _root_.List.ofFn_comp_rev {α : Type*} {n : ℕ} (r : Fin n → α) :
-    List.ofFn (r ∘ Fin.rev) = (List.ofFn r).reverse :=
-  List.ext_getElem (by simp) fun i h₁ h₂ => by
-    simp only [List.getElem_ofFn, Function.comp_apply, List.getElem_reverse, Fin.rev]
-    congr 2
-    simp only [List.length_ofFn] at h₁ h₂ ⊢
-    omega
 
 /-! ### Reversing the variables of a polynomial -/
 
@@ -433,6 +426,13 @@ def Summand.FinalEval.oracleSummandRev (deg : ℕ) : (oracleSummandRev R deg).Fi
         (Subsingleton.elim (α := Fin 0 → R) _ _)).trans (eval_reverseVars f Fin.elim0).symm
 
 omit [Nontrivial R] in
+/-- With no variables left, reversing the variables does not change the value at the empty point. -/
+private theorem eval_zero_rev (g : Input R deg 0) :
+    g.val.eval Fin.elim0 = (reverseVars g).val.eval Fin.elim0 :=
+  (congrArg (CMvPolynomial.eval · g.val) (Subsingleton.elim (α := Fin 0 → R) _ _)).trans
+    (eval_reverseVars g Fin.elim0).symm
+
+omit [Nontrivial R] in
 /-- **Plain Sum-check binds the variables in draw order.** After every variable of the input
 oracle is fixed to `r 0`, …, `r (k - 1)` in this order, the final oracle holds the constant
 `f(r)`. -/
@@ -447,8 +447,7 @@ constant `f(r ∘ Fin.rev)`: the first challenge `r 0` is the last coordinate of
 theorem eval_fixOracles_oracleSummandRev {k : ℕ} (r : Fin k → R) (f : Input R deg k) :
     (((oracleSummandRev R deg).fixOracles r).f f).val.eval Fin.elim0 =
       f.val.eval (r ∘ Fin.rev) :=
-  ((eval_reverseVars (((oracleSummandRev R deg).fixOracles r).f f) Fin.elim0).trans
-      (congrArg (CMvPolynomial.eval · _) (Subsingleton.elim (α := Fin 0 → R) _ _))).symm.trans <|
+  (eval_zero_rev _).trans <|
     ((oracleSummandRev R deg).eval_poly_fixStmts_fixOracles r () f).trans (eval_reverseVars f r)
 
 variable {d : ℕ} (D : Fin d → R)
@@ -486,12 +485,7 @@ theorem eval_sumcheck_oracleSummand_recordChallenges (n : ℕ) (W : Type) (t : R
         Fin.elim0 = f.val.eval (sumcheckChallenges R deg n tr) ∧
       (((oracleSummand R deg).recordChallenges.sumcheck D n W (t, ((), []))).eval f tr).2.1.2.2 =
         List.ofFn (sumcheckChallenges R deg n tr) :=
-  ⟨(congrArg (fun o : Input R deg 0 => o.val.eval Fin.elim0)
-      ((oracleSummand R deg).recordChallenges.eval_sumcheck_data D n W (t, ((), [])) f
-        tr)).trans <|
-    (congrArg (fun m => (OracleMap.f m f : Input R deg 0).val.eval Fin.elim0)
-      ((oracleSummand R deg).fixOracles_recordChallenges _)).trans
-      (eval_fixOracles_oracleSummand _ f),
+  ⟨((oracleSummand R deg).recordChallenges.eval_sumcheck_poly D n W (t, ((), [])) f tr),
     ((oracleSummand R deg).eval_sumcheck_recordChallenges_point D n W t () [] f tr).trans
       (List.nil_append _)⟩
 
@@ -505,12 +499,7 @@ theorem eval_sumcheck_oracleSummand_recordChallengesRev (n : ℕ) (W : Type) (t 
         tr).2.2.val.eval Fin.elim0 = f.val.eval (sumcheckChallenges R deg n tr) ∧
       (((oracleSummand R deg).recordChallengesRev.sumcheck D n W (t, ((), []))).eval f
         tr).2.1.2.2 = (List.ofFn (sumcheckChallenges R deg n tr)).reverse :=
-  ⟨(congrArg (fun o : Input R deg 0 => o.val.eval Fin.elim0)
-      ((oracleSummand R deg).recordChallengesRev.eval_sumcheck_data D n W (t, ((), [])) f
-        tr)).trans <|
-    (congrArg (fun m => (OracleMap.f m f : Input R deg 0).val.eval Fin.elim0)
-      ((oracleSummand R deg).fixOracles_recordChallengesRev _)).trans
-      (eval_fixOracles_oracleSummand _ f),
+  ⟨((oracleSummand R deg).recordChallengesRev.eval_sumcheck_poly D n W (t, ((), [])) f tr),
     ((oracleSummand R deg).eval_sumcheck_recordChallengesRev_point D n W t () [] f tr).trans
       (List.append_nil _)⟩
 
@@ -524,12 +513,9 @@ theorem eval_sumcheck_oracleSummandRev_recordChallenges (n : ℕ) (W : Type) (t 
         tr).2.2.val.eval Fin.elim0 = f.val.eval (sumcheckChallenges R deg n tr ∘ Fin.rev) ∧
       (((oracleSummandRev R deg).recordChallenges.sumcheck D n W (t, ((), []))).eval f
         tr).2.1.2.2 = (List.ofFn (sumcheckChallenges R deg n tr ∘ Fin.rev)).reverse :=
-  ⟨(congrArg (fun o : Input R deg 0 => o.val.eval Fin.elim0)
-      ((oracleSummandRev R deg).recordChallenges.eval_sumcheck_data D n W (t, ((), [])) f
-        tr)).trans <|
-    (congrArg (fun m => (OracleMap.f m f : Input R deg 0).val.eval Fin.elim0)
-      ((oracleSummandRev R deg).fixOracles_recordChallenges _)).trans
-      (eval_fixOracles_oracleSummandRev _ f),
+  ⟨(eval_zero_rev _).trans <|
+      ((oracleSummandRev R deg).recordChallenges.eval_sumcheck_poly D n W (t, ((), [])) f tr).trans
+        (eval_reverseVars f _),
     ((oracleSummandRev R deg).eval_sumcheck_recordChallenges_point D n W t () [] f tr).trans
       (by rw [List.nil_append, List.ofFn_comp_rev, List.reverse_reverse])⟩
 
@@ -543,12 +529,9 @@ theorem eval_sumcheck_oracleSummandRev_recordChallengesRev (n : ℕ) (W : Type) 
         tr).2.2.val.eval Fin.elim0 = f.val.eval (sumcheckChallenges R deg n tr ∘ Fin.rev) ∧
       (((oracleSummandRev R deg).recordChallengesRev.sumcheck D n W (t, ((), []))).eval f
         tr).2.1.2.2 = List.ofFn (sumcheckChallenges R deg n tr ∘ Fin.rev) :=
-  ⟨(congrArg (fun o : Input R deg 0 => o.val.eval Fin.elim0)
-      ((oracleSummandRev R deg).recordChallengesRev.eval_sumcheck_data D n W (t, ((), [])) f
-        tr)).trans <|
-    (congrArg (fun m => (OracleMap.f m f : Input R deg 0).val.eval Fin.elim0)
-      ((oracleSummandRev R deg).fixOracles_recordChallengesRev _)).trans
-      (eval_fixOracles_oracleSummandRev _ f),
+  ⟨(eval_zero_rev _).trans <|
+      ((oracleSummandRev R deg).recordChallengesRev.eval_sumcheck_poly D n W (t, ((), [])) f
+        tr).trans (eval_reverseVars f _),
     ((oracleSummandRev R deg).eval_sumcheck_recordChallengesRev_point D n W t () [] f tr).trans
       (by rw [List.append_nil, List.ofFn_comp_rev])⟩
 
