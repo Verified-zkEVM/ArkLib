@@ -825,6 +825,7 @@ public import ArkLib.Interactive.Choreo.Context
 public import ArkLib.Interactive.Choreo.Draw
 public import ArkLib.Interactive.Choreo.Erase
 public import ArkLib.Interactive.Choreo.Knowledge
+public import ArkLib.Interactive.Choreo.KnowledgeBadEvents
 public import ArkLib.Interactive.Choreo.Lift
 public import ArkLib.Interactive.Choreo.Notation
 public import ArkLib.Interactive.Choreo.Projection
@@ -917,6 +918,7 @@ public import ArkLib.Interactive.Security.OutcomeCache
 public import ArkLib.Interactive.Security.ProgrammableOracle
 public import ArkLib.Interactive.Security.RoundByRound.BadEvents
 public import ArkLib.Interactive.Security.RoundByRound.Extraction
+public import ArkLib.Interactive.Security.RoundByRound.KnowledgeBadEvents
 public import ArkLib.Interactive.Security.RoundByRound.KnowledgeOfSoundness
 public import ArkLib.Interactive.Security.RoundByRound.KnowledgeSoundness
 public import ArkLib.Interactive.Security.RoundByRound.KnowledgeTree
@@ -1140,6 +1142,7 @@ public import ArkLib.ProofSystem.Fri.Choreo.Batched.Completeness
 public import ArkLib.ProofSystem.Fri.Choreo.Batched.Protocol
 public import ArkLib.ProofSystem.Fri.Choreo.Batched.Soundness
 public import ArkLib.ProofSystem.Fri.Choreo.Completeness
+public import ArkLib.ProofSystem.Fri.Choreo.Extraction
 public import ArkLib.ProofSystem.Fri.Choreo.Protocol
 public import ArkLib.ProofSystem.Fri.Choreo.Rounds
 public import ArkLib.ProofSystem.Fri.Choreo.Soundness
