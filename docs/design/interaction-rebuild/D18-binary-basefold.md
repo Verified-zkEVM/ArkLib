@@ -310,22 +310,65 @@ These are the errors of the legacy theorems `foldOracleVerifier_rbrKnowledgeSoun
 
 ### 7.2 The relations between the pieces
 
+**Done** for the relations before the rounds, the input relation and the relation after the `c`
+message, in `Choreo/Knowledge/Relations.lean` (step 3 of 7.6).
+
 The knowledge witness is `t` from the input to the end of the last block. It is `Unit` afterwards.
 The relations follow the legacy `KnowledgeInvariant`: a bad event has happened, or the claim and
 the words are those of `t`.
 
-- Before round `i` of block `b`, with witness `t`:
-  `Bad ∨ (s = honestClaim r t r' ∧ Close f⁽⁰⁾ t ∧ Consistent)`.
-- After the `c` message, with witness `Unit`: `Bad ∨ (s' = eq̃(r, r') · c ∧ ConsistentThrough c)`.
-- After the query phase, with witness `Unit`: `Set.univ`.
+- Before round `j` of block `b`, with witness `t`: `roundKnowledgeRel 𝔽q β' hrate β r b j`, which
+  is `Bad ∨ (s = honestClaim r t r' ∧ Close f⁽⁰⁾ t ∧ Consistent)`.
+- After the `c` message, with witness `Unit`: `finalKnowledgeRel 𝔽q β' hrate r`, which is
+  `Bad ∨ (s' = eq̃(r, r') · c ∧ ConsistentThrough c)`.
+- After the query phase, with witness `Unit`: `Set.univ`. The file does not define it.
 
-Here `Bad` is the legacy `HasIncrementalBadEvent` for the challenges so far, `Close` is
-`FirstOracleWitnessConsistent`, `Consistent` is `OracleFoldingConsistent` for the completed
-blocks, and `ConsistentThrough c` is `FinalSumcheckOracleConsistent`. The new relations are stated
-on the new statement and oracle types and read the legacy predicates through the bridge (7.3).
+The input relation of 7.1 is `knowledgeRel 𝔽q β' hrate β`. The predicates are
 
-The relation before round `0` is `knowledgeRel β R`: no challenge has been drawn, `Bad` is false,
-and `honestClaim r t ![]` is `t(r)` (`honestClaim_zero`).
+- `Bad` is `HasFoldingBadEvent b j r' w`: some completed block `c < b` has the legacy
+  `IncrementalFoldingBadEvent` with its `ϑ` challenges, or block `b` has it with its first `j`
+  challenges (`BlockBadEvent`).
+- `Close f⁽⁰⁾ t` is `CloseToCommitment β f⁽⁰⁾ t`: restricted to `S⁽⁰⁾`, `f⁽⁰⁾` is within the
+  unique-decoding radius of `encode β t` (the legacy `PairUniqueDecodingClose`).
+  `closeToCommitment_iff_firstOracleWitnessConsistent` shows that it is the legacy
+  `FirstOracleWitnessConsistent`, and `closeToCommitment_unique` that it holds for at most one
+  `t`.
+- `Consistent` is `FoldingConsistent b j r' w`: every completed block `c < b` satisfies the legacy
+  `IsCompliant` from word `c` to word `c + 1` (`BlockCompliant`).
+- `ConsistentThrough c` is `Consistent` after all `ϑ(k + 1)` challenges, with `BlockCompliant` of
+  block `k` from word `k` to the constant word `c`. Together they are the legacy
+  `FinalSumcheckOracleConsistent`.
+
+The relations are stated on the new statement and oracle types. They apply the legacy predicates
+to the restrictions `fun y => w c y` of the new words to `sDomain 𝔽q β' hrate i`. The section
+variables are the legacy domain data of 7.3: `𝔽q` with two elements, `β' : Fin d → L` linearly
+independent with `β' 0 = 1`, `[NeZero R]`, and `hrate : ϑ * (k + 1) + R < d`. The statements that
+compare with the protocol also take `hbasis : ∀ j : Fin d, β j = β' j`.
+
+`roundKnowledgeRel_zero_iff` proves that the relation before round `0` is `knowledgeRel`: no
+challenge has been drawn, `Bad` is false (`not_blockBadEvent_zero`), no block is completed, and
+`honestClaim r t ![]` is `t(r)` (`honestClaim_zero`).
+
+Deviations from the plan:
+
+1. **Per-block predicates.** The plan named the legacy aggregate predicates
+   `HasIncrementalBadEvent` and `OracleFoldingConsistent`. They quantify over the oracle positions
+   of the legacy `OracleStatement` and need `[NeZero ℓ]` and `Fact (ϑ ∣ ℓ)`. The relations apply
+   the block-local predicates they are built from, `IncrementalFoldingBadEvent` and `IsCompliant`,
+   to each block of the history `Fin (b + 1) → L → L` instead. The content is the same, and no
+   packaging of the words as legacy `OracleStatement`s is needed before the query phase. In
+   particular, the relations need no restriction of the words to a nonfinal legacy frontier.
+   The query phase needs one link at the final frontier: `prob_all_queryChecks_le` takes
+   `¬ FinalSumcheckOracleConsistent` and `¬ HasBlockBadEvent` on `legacyOracles`. Step 6 proves
+   that `HasFoldingBadEvent k ϑ` and the `Consistent` part of `finalKnowledgeRel` agree with
+   these aggregates on `legacyOracles`, block by block, and uses
+   `blockBadEventExists_iff_incrementalBadEventExists_last` for the bad events.
+2. **`Close` through the commitment.** `CloseToCommitment` compares `f⁽⁰⁾` with `encode β t`
+   directly, which reads like 7.1. The legacy `FirstOracleWitnessConsistent` is equal to it by a
+   lemma rather than by definition.
+3. **Out-of-range blocks.** `BlockBadEvent c` and `BlockCompliant c` assert `c ≤ k`, from which they
+   build the legacy indices in `Fin d`. For `c > k` they are false. The relations are therefore
+   total in `b`, as the composition along `repeatUp` needs, and every use has `b ≤ k`.
 
 ### 7.3 The bridge
 
@@ -427,24 +470,41 @@ new theorems, all intended, replace the legacy ones as follows.
 
 The trees:
 
-1. **A Sum-check round.** The extraction is the identity at both nodes. After the message `h`, the
-   state is `Bad ∨ (h(0) + h(1) = s ∧ h = honestMessage r t r' ∧ Close ∧ Consistent)`, and
-   `evaluate_honestMessage_zero_add_one` gives `hmove`. After the challenge `r'ᵢ`, the state is
-   `Bad' ∨ (h(0) + h(1) = s ∧ h(r'ᵢ) = honestClaim r t (snoc r' r'ᵢ) ∧ Close ∧ Consistent)`. The
-   `"sum"` check enters the state after the challenge, as in the legacy `FoldKnowledgeState`,
-   because a check is not a node of the tree. A challenge is bad only if `h ≠ hᵢ` and
-   `h(r'ᵢ) = hᵢ(r'ᵢ)`, or the fresh folding bad event holds. The bound `hbound` asks for the
-   probability that *some* `t` is good after the challenge and not before. The proof bounds it in
-   two steps. First it charges the fresh folding bad event, at most
-   `2 ^ (ℓ + R - ϑ(b + 1)) / #L`. Outside that event, `Bad'` implies `Bad`
-   (`hasIncrementalBadEvent_of_not_foldStepFreshBadEvent` in `Soundness/FoldBadEvent`). If `Bad`
-   holds, every `t` is good before and the event is empty. Otherwise `Bad'` fails too, and a `t`
-   that is good after satisfies `Close f⁽⁰⁾ t`. By unique decoding
-   (`firstOracleWitnessConsistency_unique` in `Extraction`), at most one `t` does, and `f⁽⁰⁾` fixes
-   it before `r'ᵢ` is drawn. Every challenge in the remaining
-   event is therefore bad for this one fixed `t`, and Schwartz–Zippel bounds that event by
-   `2 / #L`. Uniqueness of the good witnesses at each challenge separately would not suffice,
-   since each challenge could have a different good witness (7.5, item 2).
+1. **A Sum-check round. Done:** `sumcheckRound_rbrKnowledgeSoundness` in
+   `Choreo/Knowledge/SumcheckRound.lean`. For `b ≤ k` and `j < ϑ`, round `j` of block `b` is
+   round-by-round knowledge sound from `roundKnowledgeRel 𝔽q β' hrate β r b j` to
+   `roundKnowledgeRel 𝔽q β' hrate β r b (j + 1)`, with the sampler `uniformDraw (roundProtocol L)`
+   and the error `roundKnowledgeError L ℓ R ϑ b`, which is
+   `2 / #L + 2 ^ (ℓ + R - ϑ(b + 1)) / #L`. It takes `hbasis` besides the section variables of 7.2.
+   The tree is `message`, `oracleChallenge`, `done`, and the extraction is the identity at both
+   nodes. After the message `h`, the state is
+   `Bad ∨ (h(0) + h(1) = s ∧ h = honestMessage r t r' ∧ Close ∧ Consistent)`
+   (`roundStateAfterMessage`), and `evaluate_honestMessage_zero_add_one` gives `hmove`. After the
+   challenge `r'ᵢ`, the state is the `"sum"` check together with the relation after the round on
+   the output (`roundStateAfterChallenge`). The check enters the state after the challenge, as in
+   the legacy `FoldKnowledgeState`, because a check is not a node of the tree. The bound `hbound`
+   asks for the probability that *some* `t` is good after the challenge and not before.
+   `closeToCommitment_of_badChallenge` shows that outside the fresh folding bad event of block `b`
+   (`FreshBlockBadEvent`), such a `t` satisfies `Close f⁽⁰⁾ t`, `h ≠ hᵢ` and `h(r'ᵢ) = hᵢ(r'ᵢ)`.
+   Its proof reads `Bad'` through `hasFoldingBadEvent_snoc_iff` and `Consistent` through
+   `foldingConsistent_snoc_iff`. By `closeToCommitment_unique`, at most one `t` is close to
+   `f⁽⁰⁾`, and `f⁽⁰⁾` fixes it before `r'ᵢ` is drawn. The witness-union lemma of 7.5 then bounds
+   the event by the fresh folding bad event, at most `2 ^ (ℓ + R - ϑ(b + 1)) / #L`
+   (`prob_freshBlockBadEvent_le`, from `prob_incrementalFoldingBadEvent_fresh_le` and
+   `sDomain_card`), plus Schwartz–Zippel for the one `t`, at most `2 / #L`
+   (`prob_evaluate_eq_le`). Uniqueness of the good witnesses at each challenge separately would
+   not suffice, since each challenge could have a different good witness (7.5, item 2).
+
+   Deviations from the plan:
+   - The state after the challenge is `h(0) + h(1) = s ∧ roundKnowledgeRel … (j + 1)`, not
+     `Bad' ∨ (h(0) + h(1) = s ∧ …)`. The check is required in both cases. This is the validity of
+     an accepted output, and `done` needs no further argument.
+   - The proof does not use `hasIncrementalBadEvent_of_not_foldStepFreshBadEvent`
+     (`Soundness/FoldBadEvent`) or `firstOracleWitnessConsistency_unique` (`Extraction`). Both
+     are stated on the legacy `OracleStatement`. The per-block relations of 7.2 need only
+     `hasFoldingBadEvent_snoc_iff`, and uniqueness comes from
+     `extractMlp_eq_some_iff_pairUniqueDecodingClose` (`Basic`) through
+     `closeToCommitment_iff_firstOracleWitnessConsistent`.
 2. **A commitment.** The prover move appends the word `g`. The state after it adds the
    consistency of `g` with the previous word and implies the state before it. No challenge
    follows, and the error is `0`.
@@ -497,7 +557,8 @@ These are intended, not existing:
    (`sum_challengeNodesOn_friRbrError_le`). `basefoldError` can follow it. A lemma that reads the
    error at a node as a closed form of its round index would make the statement easier to read,
    and is not needed.
-2. **Collapsing the witness union.** A lemma for `hbound`. Suppose that, outside an event `E`
+2. **Collapsing the witness union. Done:** `RBRKnowledgeTree.prEvent_exists_le_add_of_unique`
+   in `KnowledgeTree.lean`, about 25 lines. A lemma for `hbound`. Suppose that, outside an event `E`
    over the challenge, every witness that is good after the challenge and not before satisfies a
    predicate that holds for at most one witness and does not depend on the challenge. Then the
    probability that some witness is good after and not before is at most the probability of `E`
@@ -505,7 +566,8 @@ These are intended, not existing:
    bad event and the predicate `Close f⁽⁰⁾`. Uniqueness of `good` and of `goodNext y` at each
    challenge `y` separately would not suffice. For example, `good` can be false for every
    witness while `goodNext y t` means `t = y`: each challenge then has its own good witness, and
-   the union covers every challenge. About 40 lines, in `KnowledgeTree.lean`.
+   the union covers every challenge. The lemma takes the bound for the one witness outside `E`,
+   `Pr[¬ E ∧ P · w] ≤ ε`, and gives `Pr[E] + ε`.
 3. **Bad events for knowledge trees.** `RBRKnowledgeTree.ofBadEvents` (D16, section 7, item 2)
    would build the trees of 7.4 from one bad event per challenge. The plan does not need it.
    Without it each tree is written by hand, as the legacy knowledge state functions are.
@@ -535,11 +597,13 @@ The sizes are estimates of new Lean lines.
    stays outside what `Choreo/` imports.
 2. **The bridge**, `Choreo/Bridge.lean` (done, about 570 lines). Section 7.3. Left: the
    agreement with `LogicalCheckSingleRepetition`, after step 1, and the endpoint `ℓ + R = d`.
-3. **The relations**, `Choreo/Knowledge/Relations.lean` (about 250 lines). Section 7.2, with the
-   lemma that the relation before round `0` is `knowledgeRel`.
-4. **A Sum-check round** (about 300 lines). The first stage theorem, and the template for the
-   others. The witness-union lemma of 7.5 lands with it. The Sum-check half exists as plain
-   soundness (7.0). The knowledge tree adds the extraction and the folding bad event.
+3. **The relations** (done, about 340 lines), `Choreo/Knowledge/Relations.lean`. Section 7.2,
+   with the lemma that the relation before round `0` is `knowledgeRel`
+   (`roundKnowledgeRel_zero_iff`) and the relation after the `c` message
+   (`finalKnowledgeRel`).
+4. **A Sum-check round** (done, about 250 lines), `Choreo/Knowledge/SumcheckRound.lean`:
+   `sumcheckRound_rbrKnowledgeSoundness`, the first stage theorem and the template for the others
+   (7.4, item 1). The witness-union lemma of 7.5 landed with it, in `KnowledgeTree.lean`.
 5. **The commitment and the `c` message** (about 300 lines).
 6. **The closing steps** (about 250 lines). Bad event, bound, lift to knowledge.
 7. **Composition** (about 150 lines). `commitBlock`, `finalBlock` and `basefold`.
