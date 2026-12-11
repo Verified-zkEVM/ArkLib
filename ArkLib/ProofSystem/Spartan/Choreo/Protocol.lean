@@ -313,14 +313,18 @@ theorem eval_spartan (x : R1CS.Statement R pp.toSizeR1CS) (M : (matrixOracle R p
   simp only [List.nil_append, List.append_assoc, List.cons_append]
 
 /-- **The verifier of Spartan, round by round.** This is `eval_spartan` with each handoff between
-the stages read back. Let `g₁` and `r_x` be the messages and the challenges of the first
-Sum-check, and `g₂` and `r_y` those of the second. The verifier
+the stages read back. It lists the checks that `Choreo.eval` logs on every full transcript,
+including the checks after a failed one. The compiled verifier may skip the later oracle queries
+after a failed check, and it accepts exactly when every listed check holds. Let `g₁` and `r_x` be
+the messages and the challenges of the first Sum-check, and `g₂` and `r_y` those of the second.
+The verifier
 
 * checks in round `i` of the first Sum-check that `g₁ᵢ(0) + g₁ᵢ(1)` is the target of round `i`:
   `0` for the first round, and `g₁ᵢ₋₁(r_xᵢ₋₁)` after it (`sumcheckRoundTargets_zero`,
   `sumcheckRoundTargets_succ`);
 * checks `"row values"`: `eq(τ, r_x) · (v_A · v_B - v_C)` is the target that the first Sum-check
-  ends in, `g₁(r_x)` of its last round;
+  ends in. That target is the last message at its own challenge (`sumcheckTarget_succ`), or `0`
+  when `ℓ_m = 0` (`sumcheckTarget_zero`);
 * checks in round `i` of the second Sum-check that `g₂ᵢ(0) + g₂ᵢ(1)` is the target of round `i`:
   `batchedValue ρ v` for the first round, and `g₂ᵢ₋₁(r_yᵢ₋₁)` after it;
 * checks `"final"`: `terminalValue` of the original matrix tables `M` at `(r_x, r_y)` and of the

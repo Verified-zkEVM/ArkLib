@@ -50,7 +50,7 @@ composition keeps this extractor (`Choreo.attachWitness_bind_extractAlong`).
   that have a witness in `rel` to `L`.
 * `Choreo.attachWitness_bind_extractAlong`: `attachWitness` followed by a round-by-round sound
   script has a locally bounded knowledge state function whose extractor returns the sent witness.
-  It names the state function that `Choreo.rbrKnowledgeSoundness_bind` leaves existential.
+  Unlike `Choreo.rbrKnowledgeSoundness_bind`, it certifies the extractor of that state function.
 
 ## Implementation notes
 
@@ -170,10 +170,11 @@ first step and the errors `ε` of `s` after it. Its extractor returns the witnes
 message: `F.extractAlong stmt tr ()` is `some tr.1` for every transcript `tr`.
 
 `Choreo.rbrKnowledgeSoundness_bind` proves round-by-round knowledge soundness of the same
-composition. Its knowledge state function is existential, and the theorem says nothing about the
-extractor. This theorem names the state function: `KnowledgeStateFunction.append` of the
-certificate `attachWitnessCert` and the knowledge state function of the soundness of `s`
-(`StateFunction.toKnowledgeStateFunction`), read at the claim `(x, (d, w))`. -/
+composition and says nothing about the extractor. This theorem also states the state function
+existentially, and adds an equation for the extractor of that same locally bounded state function.
+The proof builds it as `KnowledgeStateFunction.append` of the certificate `attachWitnessCert` and
+the knowledge state function of the soundness of `s` (`StateFunction.toKnowledgeStateFunction`),
+read at the claim `(x, (d, w))`. -/
 theorem attachWitness_bind_extractAlong
     (s : StmtIn → Choreo .oracle (.base (In.sum (OracleBundle.of Wit I))) Out Unit Q StmtOut p)
     {outputLanguage : Set (OracleVerifier.Output StmtOut Out)}

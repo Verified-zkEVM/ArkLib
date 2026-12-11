@@ -116,13 +116,17 @@ second Sum-check from `(batchedValue ρ v, (x, ρ, []))`, and the `"final"` chec
 oracle answers the theorem writes out. The checks of each Sum-check are those of the loop's own
 evaluation, `(S.sumcheck D n W c).eval`.
 
-`Spartan.eval_spartan_rounds` reads these handoffs back. Write `g₁, r_x` for the messages and
-challenges of the first Sum-check and `g₂, r_y` for those of the second. The theorem lists:
+`Spartan.eval_spartan_rounds` reads these handoffs back. It lists the checks that `Choreo.eval`
+logs on every full transcript, including the checks after a failed one. The compiled verifier may
+skip the later oracle queries after a failed check, and it accepts exactly when every listed check
+holds. Write `g₁, r_x` for the messages and challenges of the first Sum-check and `g₂, r_y` for
+those of the second. The theorem lists:
 
 - one `"sum"` check per round of the first Sum-check: round `i` checks `g₁ᵢ(0) + g₁ᵢ(1)` against
   `0` for the first round and against `g₁ᵢ₋₁(r_xᵢ₋₁)` after it;
 - the `"row values"` check `eq(τ, r_x) · (v_A v_B − v_C) = t`, where `t` is the target that the
-  first Sum-check ends in;
+  first Sum-check ends in: the last message at its own challenge (`sumcheckTarget_succ`), or `0`
+  when `ℓ_m = 0` (`sumcheckTarget_zero`);
 - one `"sum"` check per round of the second Sum-check, with first target `batchedValue ρ v`;
 - the `"final"` check, which applies `terminalValue` to the answers of the original index
   tables `M` at `(r_x, r_y)` and of the original witness table `w` at `witnessPoint pp r_y`.
