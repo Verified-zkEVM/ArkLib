@@ -1,0 +1,261 @@
+/-
+Copyright (c) 2026 ArkLib Contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Quang Dao
+-/
+module
+
+public import ArkLib.Interactive.Choreo.Soundness
+public import ArkLib.Interactive.Security.Agreement
+public import ArkLib.Interactive.Security.RoundByRound.KnowledgeOfSoundness
+
+/-!
+# Round-by-round knowledge soundness of composed scripts
+
+This module proves that `Choreo.bindPath`, `Choreo.bind` and `Choreo.repeatUp` preserve
+round-by-round knowledge soundness of the oracle verifier. It is the knowledge counterpart of
+`ArkLib.Interactive.Choreo.Soundness`, and its proofs follow the same pattern. The verifier of
+`fun stmt => (s₁ stmt).bindPath s₂` agrees with `OracleVerifier.append` of the verifiers of the
+parts (`Choreo.bindPath_oracleVerifier_agrees_append`). The theorem
+`OracleVerifier.rbrKnowledgeSoundnessOfNodes_append` composes round-by-round knowledge soundness
+along the append, and the agreement transfers it to the composed script
+(`OracleVerifier.Agrees.rbrKnowledgeSoundness_iff`).
+
+The module also states, for scripts, that round-by-round soundness gives round-by-round knowledge
+soundness when the relations have witness `Unit`
+(`OracleVerifier.rbrKnowledgeSoundnessOfNodes_of_rbrSoundness`). A protocol that sends its
+witness as an oracle (`Choreo.attachWitness`) and then runs scripts with witness `Unit` combines
+the two: the first step is knowledge sound, and the rest are sound.
+
+## Main statements
+
+* `Choreo.rbrKnowledgeSoundness_bindPath`, `Choreo.rbrKnowledgeSoundness_bind`: round-by-round
+  knowledge soundness of a composition from that of its parts, which meet at an intermediate
+  relation. The relations read the claim and the witness, not the transcript, and the witness
+  types are fixed types.
+* `Choreo.rbrKnowledgeSoundness_bindPath_general`: the same for the general relations of
+  `OracleVerifier.rbrKnowledgeSoundnessOfNodes`. These may read the input claim and the
+  transcript, and their witness types may depend on both. The statement takes maps between the
+  witnesses of the parts and the witnesses of the composition.
+* `Choreo.rbrKnowledgeSoundness_repeatUp`: round-by-round knowledge soundness of a loop from that
+  of each round, with a relation `rel i` and a witness type `Wit i` at each boundary.
+* `Choreo.rbrKnowledgeSoundness_repeatUp_uniform`: the same with uniform samplers.
+* `Choreo.rbrKnowledgeSoundness_of_rbrSoundness`: round-by-round soundness of a script gives
+  round-by-round knowledge soundness with witness `Unit`, with the same sampler and errors.
+
+## Implementation notes
+
+The simple forms fix the witness types (`WitIn`, `WitMid`, `WitOut`, or `Wit : ℕ → Type` for a
+loop) and write each output relation as `fun _ _ => relOut`, a relation on the output claim and
+the output witness. Then the output relation of one part is the input relation of the next, the
+witness maps of `OracleVerifier.rbrKnowledgeSoundnessOfNodes_append` are identities, and its two
+side conditions hold by `id`. The proof of `rbrKnowledgeSoundness_repeatUp` is the induction of
+`Choreo.rbrSoundness_repeatUp`, with `rbrKnowledgeSoundness_bind` in place of `rbrSoundness_bind`.
+It follows the recursion of `Choreo.repeatUp`, which binds the last round to the tail. A proof
+for `Choreo.repeatDown` would be the same induction with the first round bound to the rest.
+-/
+
+@[expose] public section
+
+namespace Interactive
+
+open Choreo Interaction
+open PFunctor FreeM OracleComp
+open scoped ENNReal
+
+namespace Choreo
+
+/-! ### Composition -/
+
+section bind
+
+variable {In Mid Out : OracleBundle} {StmtIn StmtMid StmtOut P Q R : Type}
+
+/-- **Round-by-round knowledge soundness of `bindPath`, general form.** This is
+`OracleVerifier.rbrKnowledgeSoundnessOfNodes_append` for the verifiers of scripts. The verifier of
+`s₁` must be round-by-round knowledge sound from `relIn` to `relOut₁`, and for every path of `s₁`'s
+protocol, the verifier of `s₂ path` from `relMid` to `relOut₂ path`. The relations may read the
+input claim and the transcript. The intermediate claim on a first transcript `tr₁` is the claim
+`(oracleAccepts s₁).claim stmt tr₁` that the verifier of `s₁` accepts. `midWitness` maps an input
+witness of `s₂` at that claim to an output witness of `s₁`, and `glue` says that it preserves the
+relations. `outWitness` maps an output witness of the composition to one of `s₂`, and `hout` says
+that it preserves the output relations. The sampler and the error at each challenge node are those
+of the part that contains the node. -/
+theorem rbrKnowledgeSoundness_bindPath_general {p₁ : OracleProtocol}
+    {p₂ : Path p₁ → OracleProtocol}
+    (s₁ : StmtIn → Choreo .oracle (.base In) Mid P Q StmtMid p₁)
+    (s₂ : (path : Path p₁) → StmtMid → Choreo .oracle (.base Mid) Out Q R StmtOut (p₂ path))
+    {WitIn : (StmtIn × In.Data) → Type}
+    {Wmid : (StmtIn × In.Data) → OracleTranscript p₁ → Type}
+    {WitIn₂ : OracleVerifier.Output StmtMid Mid → Type}
+    {W : (StmtIn × In.Data) → OracleTranscript (FreeM.append p₁ p₂) → Type}
+    {W₂ : (path : Path p₁) → OracleVerifier.Output StmtMid Mid →
+      OracleTranscript (p₂ path) → Type}
+    {relIn : (stmt : StmtIn × In.Data) → WitIn stmt → Prop}
+    {relOut₁ : (stmt : StmtIn × In.Data) → (tr : OracleTranscript p₁) →
+      OracleVerifier.Output StmtMid Mid → Wmid stmt tr → Prop}
+    {relMid : (t : OracleVerifier.Output StmtMid Mid) → WitIn₂ t → Prop}
+    {relOut₂ : (path : Path p₁) → (t : OracleVerifier.Output StmtMid Mid) →
+      (tr₂ : OracleTranscript (p₂ path)) → OracleVerifier.Output StmtOut Out → W₂ path t tr₂ → Prop}
+    {relOut : (stmt : StmtIn × In.Data) → (tr : OracleTranscript (FreeM.append p₁ p₂)) →
+      OracleVerifier.Output StmtOut Out → W stmt tr → Prop}
+    {draw₁ : QueryImpl (challengeSpec oracleRoles p₁) ProbComp}
+    {draw₂ : (path : Path p₁) → QueryImpl (challengeSpec oracleRoles (p₂ path)) ProbComp}
+    {ε₁ : ChallengeNode oracleRoles p₁ → ℝ≥0∞}
+    {ε₂ : (path : Path p₁) → ChallengeNode oracleRoles (p₂ path) → ℝ≥0∞}
+    (midWitness : ∀ stmt tr₁, WitIn₂ ((oracleAccepts s₁).claim stmt tr₁) → Wmid stmt tr₁)
+    (outWitness : ∀ stmt tr₁ tr₂, W stmt (Generic.Transcript.append p₁ p₂ tr₁ tr₂) →
+      W₂ tr₁.path ((oracleAccepts s₁).claim stmt tr₁) tr₂)
+    (h₁ : (oracleVerifier s₁).rbrKnowledgeSoundnessOfNodes relIn relOut₁ draw₁ ε₁)
+    (h₂ : ∀ path, (oracleVerifier (s₂ path)).rbrKnowledgeSoundnessOfNodes relMid (relOut₂ path)
+      (draw₂ path) (ε₂ path))
+    (glue : ∀ stmt tr₁ w, relMid ((oracleAccepts s₁).claim stmt tr₁) w →
+      relOut₁ stmt tr₁ ((oracleAccepts s₁).claim stmt tr₁) (midWitness stmt tr₁ w))
+    (hout : ∀ stmt tr₁ tr₂ out w,
+      relOut stmt (Generic.Transcript.append p₁ p₂ tr₁ tr₂) out w →
+      relOut₂ tr₁.path ((oracleAccepts s₁).claim stmt tr₁) tr₂ out
+        (outWitness stmt tr₁ tr₂ w)) :
+    (oracleVerifier fun stmt => (s₁ stmt).bindPath s₂).rbrKnowledgeSoundnessOfNodes relIn relOut
+      ⟨combineDraw oracleRoles p₁ p₂ draw₁ fun path => draw₂ path⟩
+      (combineDraw (m := fun _ => ℝ≥0∞) oracleRoles p₁ p₂ ε₁ ε₂) := by
+  let compat := OracleVerifier.OutputCompatibility.ofAccepts (oracleVerifier s₁)
+    (fun path => oracleVerifier (s₂ path)) (oracleAccepts s₁)
+  rw [OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff,
+    (bindPath_oracleVerifier_agrees_append s₁ s₂ compat).rbrKnowledgeSoundness_iff,
+    ← OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff]
+  exact OracleVerifier.rbrKnowledgeSoundnessOfNodes_append _ _ compat (oracleAccepts s₁)
+    midWitness outWitness h₁ h₂ glue hout
+
+variable {WitIn WitMid WitOut : Type} {relIn : StmtIn × In.Data → WitIn → Prop}
+  {relMid : OracleVerifier.Output StmtMid Mid → WitMid → Prop}
+  {relOut : OracleVerifier.Output StmtOut Out → WitOut → Prop}
+
+/-- **Round-by-round knowledge soundness of `bindPath`.** The verifier of the composition is
+round-by-round knowledge sound from `relIn` to `relOut` if the verifiers of the parts are. The
+verifier of `s₁` must be round-by-round knowledge sound from `relIn` to `relMid`. For every path
+of `s₁`'s protocol, the verifier of `s₂ path` must be round-by-round knowledge sound from `relMid`
+to `relOut`. The relations read the claim and the witness only, and the witness types `WitIn`,
+`WitMid` and `WitOut` are fixed. At each challenge node, the sampler and the error of the
+composition are those of the part that contains the node. -/
+theorem rbrKnowledgeSoundness_bindPath {p₁ : OracleProtocol} {p₂ : Path p₁ → OracleProtocol}
+    (s₁ : StmtIn → Choreo .oracle (.base In) Mid P Q StmtMid p₁)
+    (s₂ : (path : Path p₁) → StmtMid → Choreo .oracle (.base Mid) Out Q R StmtOut (p₂ path))
+    {draw₁ : QueryImpl (challengeSpec oracleRoles p₁) ProbComp}
+    {draw₂ : (path : Path p₁) → QueryImpl (challengeSpec oracleRoles (p₂ path)) ProbComp}
+    {ε₁ : ChallengeNode oracleRoles p₁ → ℝ≥0∞}
+    {ε₂ : (path : Path p₁) → ChallengeNode oracleRoles (p₂ path) → ℝ≥0∞}
+    (h₁ : (oracleVerifier s₁).rbrKnowledgeSoundnessOfNodes relIn (fun _ _ => relMid) draw₁ ε₁)
+    (h₂ : ∀ path, (oracleVerifier (s₂ path)).rbrKnowledgeSoundnessOfNodes relMid
+      (fun _ _ => relOut) (draw₂ path) (ε₂ path)) :
+    (oracleVerifier fun stmt => (s₁ stmt).bindPath s₂).rbrKnowledgeSoundnessOfNodes relIn
+      (fun _ _ => relOut)
+      ⟨combineDraw oracleRoles p₁ p₂ draw₁ fun path => draw₂ path⟩
+      (combineDraw (m := fun _ => ℝ≥0∞) oracleRoles p₁ p₂ ε₁ ε₂) :=
+  rbrKnowledgeSoundness_bindPath_general s₁ s₂ (WitIn₂ := fun _ => WitMid)
+    (W₂ := fun _ _ _ => WitOut) (relOut₂ := fun _ _ _ => relOut)
+    (fun _ _ w => w) (fun _ _ _ w => w) h₁ h₂ (fun _ _ _ h => h) (fun _ _ _ _ _ h => h)
+
+/-- **Round-by-round knowledge soundness of `bind`.** The verifier of `s₁` followed by `s₂` is
+round-by-round knowledge sound from `relIn` to `relOut` if the verifiers of the parts are. The
+verifier of `s₁` must be round-by-round knowledge sound from `relIn` to `relMid`, and that of `s₂`
+from `relMid` to `relOut`. `combineDraw` combines the samplers and the errors. -/
+theorem rbrKnowledgeSoundness_bind {p₁ p₂ : OracleProtocol}
+    (s₁ : StmtIn → Choreo .oracle (.base In) Mid P Q StmtMid p₁)
+    (s₂ : StmtMid → Choreo .oracle (.base Mid) Out Q R StmtOut p₂)
+    {draw₁ : QueryImpl (challengeSpec oracleRoles p₁) ProbComp}
+    {draw₂ : QueryImpl (challengeSpec oracleRoles p₂) ProbComp}
+    {ε₁ : ChallengeNode oracleRoles p₁ → ℝ≥0∞} {ε₂ : ChallengeNode oracleRoles p₂ → ℝ≥0∞}
+    (h₁ : (oracleVerifier s₁).rbrKnowledgeSoundnessOfNodes relIn (fun _ _ => relMid) draw₁ ε₁)
+    (h₂ : (oracleVerifier s₂).rbrKnowledgeSoundnessOfNodes relMid (fun _ _ => relOut) draw₂ ε₂) :
+    (oracleVerifier fun stmt => (s₁ stmt).bind s₂).rbrKnowledgeSoundnessOfNodes relIn
+      (fun _ _ => relOut)
+      ⟨combineDraw oracleRoles p₁ (fun _ => p₂) draw₁ fun _ => draw₂⟩
+      (combineDraw (m := fun _ => ℝ≥0∞) oracleRoles p₁ (fun _ => p₂) ε₁ fun _ => ε₂) :=
+  rbrKnowledgeSoundness_bindPath (p₂ := fun _ => p₂) s₁ (fun _ => s₂) h₁ fun _ => h₂
+
+end bind
+
+/-! ### Loops -/
+
+section repeatUp
+
+variable {T : ℕ → Type} {B : ℕ → OracleBundle} {W : ℕ → Type} {p : ℕ → OracleProtocol}
+  {Out : OracleBundle} {R StmtOut : Type} {Wit : ℕ → Type} {WitOut : Type}
+  {relOut : OracleVerifier.Output StmtOut Out → WitOut → Prop}
+
+/-- **Round-by-round knowledge soundness of a loop.** For every `i < n`, let the verifier of round
+`i` be round-by-round knowledge sound from the relation `rel i` to `rel (i + 1)`, with the sampler
+`draw i` and the errors `ε i`. The relation `rel i` relates the claims at boundary `i` to the
+witnesses of type `Wit i`. Let the verifier of the tail be round-by-round knowledge sound from
+`rel n` to `relOut`. Then the verifier of the loop is round-by-round knowledge sound from `rel 0`
+to `relOut`. At each challenge node, its sampler and its error are those of the round or the tail
+that contains the node (`Choreo.repeatNodes`). -/
+theorem rbrKnowledgeSoundness_repeatUp (n : ℕ) {q : OracleProtocol}
+    (body : (i : Fin n) → T i →
+      Choreo .oracle (.base (B i)) (B (i + 1)) (W i) (W (i + 1)) (T (i + 1)) (p i))
+    (tail : T n → Choreo .oracle (.base (B n)) Out (W n) R StmtOut q)
+    (rel : (i : ℕ) → T i × (B i).Data → Wit i → Prop)
+    (draw : (i : Fin n) → QueryImpl (challengeSpec oracleRoles (p i)) ProbComp)
+    (ε : (i : Fin n) → ChallengeNode oracleRoles (p i) → ℝ≥0∞)
+    {drawTail : QueryImpl (challengeSpec oracleRoles q) ProbComp}
+    {εTail : ChallengeNode oracleRoles q → ℝ≥0∞}
+    (hbody : ∀ i : Fin n, (oracleVerifier (body i)).rbrKnowledgeSoundnessOfNodes (rel i)
+      (fun _ _ => rel (i + 1)) (draw i) (ε i))
+    (htail : (oracleVerifier tail).rbrKnowledgeSoundnessOfNodes (rel n) (fun _ _ => relOut)
+      drawTail εTail) :
+    (oracleVerifier (repeatUp n body tail)).rbrKnowledgeSoundnessOfNodes (rel 0)
+      (fun _ _ => relOut) ⟨repeatNodes n q (fun i => draw i) drawTail⟩
+      (repeatNodes (M := fun _ => ℝ≥0∞) n q ε εTail) := by
+  induction n generalizing q with
+  | zero => exact htail
+  | succ n ih =>
+    exact ih (fun i => body i.castSucc) _ (fun i => draw i.castSucc) (fun i => ε i.castSucc)
+      (fun i => hbody i.castSucc) (rbrKnowledgeSoundness_bind _ _ (hbody (Fin.last n)) htail)
+
+/-- **Round-by-round knowledge soundness of a loop with uniform samplers.** If each of the `n`
+rounds and the tail are round-by-round knowledge sound with their uniform samplers, the loop is
+round-by-round knowledge sound with the uniform sampler of its protocol. The relations are those of
+`rbrKnowledgeSoundness_repeatUp`. -/
+theorem rbrKnowledgeSoundness_repeatUp_uniform (n : ℕ) {q : OracleProtocol}
+    [∀ i : Fin n, HasUniformChallenges (p i)] [HasUniformChallenges q]
+    (body : (i : Fin n) → T i →
+      Choreo .oracle (.base (B i)) (B (i + 1)) (W i) (W (i + 1)) (T (i + 1)) (p i))
+    (tail : T n → Choreo .oracle (.base (B n)) Out (W n) R StmtOut q)
+    (rel : (i : ℕ) → T i × (B i).Data → Wit i → Prop)
+    (ε : (i : Fin n) → ChallengeNode oracleRoles (p i) → ℝ≥0∞)
+    {εTail : ChallengeNode oracleRoles q → ℝ≥0∞}
+    (hbody : ∀ i : Fin n, (oracleVerifier (body i)).rbrKnowledgeSoundnessOfNodes (rel i)
+      (fun _ _ => rel (i + 1)) ⟨uniformDraw (p i)⟩ (ε i))
+    (htail : (oracleVerifier tail).rbrKnowledgeSoundnessOfNodes (rel n) (fun _ _ => relOut)
+      ⟨uniformDraw q⟩ εTail) :
+    (oracleVerifier (repeatUp n body tail)).rbrKnowledgeSoundnessOfNodes (rel 0)
+      (fun _ _ => relOut) ⟨uniformDraw (repeatProtocol p n q)⟩
+      (repeatNodes (M := fun _ => ℝ≥0∞) n q ε εTail) := by
+  rw [uniformDraw_repeatProtocol]
+  exact rbrKnowledgeSoundness_repeatUp n body tail rel (fun i => ⟨uniformDraw (p i)⟩) ε hbody
+    htail
+
+end repeatUp
+
+/-! ### Knowledge from soundness, for witness `Unit` -/
+
+/-- **Round-by-round knowledge soundness of a script from its round-by-round soundness, for
+witness `Unit`.** If the verifier of `s` is round-by-round sound from `inputLanguage` to
+`outputLanguage`, it is round-by-round knowledge sound with the same sampler and errors. The input
+relation holds at `(stmt, ())` when `stmt ∈ inputLanguage`, and the output relation at `(out, ())`
+when `out ∈ outputLanguage`. The extractor returns `()`. -/
+theorem rbrKnowledgeSoundness_of_rbrSoundness {In Out : OracleBundle}
+    {StmtIn P Q StmtOut : Type} {p : OracleProtocol}
+    {s : StmtIn → Choreo .oracle (.base In) Out P Q StmtOut p}
+    {inputLanguage : Set (StmtIn × In.Data)}
+    {outputLanguage : Set (OracleVerifier.Output StmtOut Out)}
+    {draw : QueryImpl (challengeSpec oracleRoles p) ProbComp}
+    {ε : ChallengeNode oracleRoles p → ℝ≥0∞}
+    (h : (oracleVerifier s).rbrSoundness inputLanguage outputLanguage draw ε) :
+    (oracleVerifier s).rbrKnowledgeSoundnessOfNodes (fun stmt (_ : Unit) => stmt ∈ inputLanguage)
+      (fun _ _ out (_ : Unit) => out ∈ outputLanguage) draw ε :=
+  OracleVerifier.rbrKnowledgeSoundnessOfNodes_of_rbrSoundness h
+
+end Choreo
+
+end Interactive
