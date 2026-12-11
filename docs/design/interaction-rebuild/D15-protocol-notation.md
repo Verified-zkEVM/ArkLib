@@ -72,7 +72,10 @@ A verifier computation (`VerifierComp c α`) is built from `pure`, `query h q` (
 `queryThen`) and `check name ok` (the constructor `checkThen`), with `do` notation and
 `VerifierComp.ofFn n f`, which runs `f 0, …, f (n - 1)` in this order and collects the results.
 Its interpreters treat a failed check differently: `eval` records it and continues, `run` rejects
-without making any later query, and `value` ignores it.
+without making any later query, and `value` ignores it. The constructor `queryThen h q k` takes a
+handle `h : OracleHandle c o` at the program's own scope `c`. The helper `query h q` accepts a
+handle from an earlier scope `c₀` and moves it to `c` with `OracleMap.weaken`, through the
+instance `PrefixOf c₀ c`.
 
 ## 4. The notation
 
