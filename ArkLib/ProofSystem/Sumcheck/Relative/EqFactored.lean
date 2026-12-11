@@ -13,8 +13,8 @@ public import ArkLib.ProofSystem.Sumcheck.Relative.FinalEval
 
 A zero-check reduces the claim that `G` vanishes on the cube `{0, 1}^k` to the Sum-check claim
 `∑ y ∈ {0, 1}^k, eq(τ, y) G(y) = 0` for a random point `τ`. Today's zero-check runs Sum-check over
-`G.eqWeighted`, whose summand is the product `eq(τ, ·) · G`: its round polynomials have degree
-`degG + 1`, and each round costs `(degG + 1) / |R|`.
+`G.eqWeighted`, whose summand is the product `eq(τ, ·) · G`: its round polynomials have degree at
+most `degG + 1`, and each round costs `(degG + 1) / |R|`.
 
 Gruen's form keeps the factor `eq(τ, ·)` out of the round polynomial. Since
 `eq(τ, y) = ∏ j, (τⱼ yⱼ + (1 − τⱼ)(1 − yⱼ))`, the eq factor is a product of one weight per
@@ -24,14 +24,16 @@ claim `(t, (g, τ))`, the prover sends
 
 `h(X) = ∑ y ∈ {0, 1}^{k}, eq(τ_{≥1}, y) G(X, y)`,
 
-of degree `degG`. The verifier checks Gruen's rule `(1 − τ₀) h(0) + τ₀ h(1) = t`
+of degree at most `degG`. The verifier checks Gruen's rule `(1 − τ₀) h(0) + τ₀ h(1) = t`
 (`Rule.gruen`, `rule_eqFactored`), and the next target is `h(r)`. Each round costs `degG / |R|`.
 
 The statement of `G.eqFactored` with `k` variables left is a pair `(g, τ)` of a statement of `G`
 and the remaining coordinates `τ : Fin k → R`. Unlike `G.eqWeighted`, it holds no scalar: the eq
 factor `τ₀ r + (1 − τ₀)(1 − r)` of a fixed variable leaves the claim, because the next target is
-`h(r)` and not that factor times `h(r)`. With no variables left the claim states `G(r) = t`
-(`mem_eqFactored_language_zero`), and the final check is that of `G`
+`h(r)` and not that factor times `h(r)`. With no variables left the claim states that the
+constant summand is `t` (`mem_eqFactored_language_zero`). After the rounds with challenges `r`, the
+constant summand is `G` at `r` (`Summand.eval_poly_fixStmts_fixOracles`), and the final claim
+states `G(r) = t` (`mem_eqFactored_language_fixStmts`). The final check is that of `G`
 (`Summand.FinalEval.eqFactored`).
 
 The two summands state the same claims: `((t, (g, τ)), o)` is a true claim about `G.eqFactored`
@@ -42,7 +44,10 @@ Gruen's rule puts weight `1` on the constant coefficient (`Rule.coeffWeight_grue
 codec `Codec.omitCoeff 0`, which sends every coefficient but `c₀`, is therefore lawful for it and
 determines it (`Codec.omitCoeff_zero_lawful_gruen`, `Codec.omitCoeff_zero_determines_gruen`): the
 verifier recovers `c₀ = t − α (c₁ + ⋯ + c_deg)` (`Codec.omitCoeff_zero_decode_gruen_coeff_zero`).
-This is the round of Binius64's MLE-check and of leanVM's eq rounds.
+The round's sum check then always passes, and the verifier may skip it. The final check stays
+necessary. Design record D21 (section 11, item 6) reports this wire format for Binius64's
+MLE-check and leanVM's eq rounds. That report comes from a survey, and this file does not compare
+the implementations.
 
 ## Main definitions
 
@@ -57,20 +62,29 @@ This is the round of Binius64's MLE-check and of leanVM's eq rounds.
 * `Sumcheck.Relative.Summand.mem_eqFactored_language_iff_eqWeighted`,
   `Sumcheck.Relative.Summand.eqFactored_language`: the language of `G.eqFactored` is that of
   `G.eqWeighted` with scalar `1`.
-* `Sumcheck.Relative.Summand.mem_eqFactored_language_zero`: the final claim states `G(r) = t`.
+* `Sumcheck.Relative.Summand.mem_eqFactored_language_zero`,
+  `Sumcheck.Relative.Summand.mem_eqFactored_language_fixStmts`: a claim with no variables left
+  states that the constant summand is `t`, and after the rounds with challenges `r` it states
+  `G(r) = t`.
 * `Sumcheck.Relative.Summand.eqFactored_fixStmts`,
   `Sumcheck.Relative.Summand.fixOracles_eqFactored`: after every variable is fixed, the statement
   and the oracles are those of `G`.
 * `Sumcheck.Relative.Summand.rule_eqFactored`: the rule of a round is Gruen's rule at `τ₀`.
-* `Sumcheck.Relative.Codec.omitCoeff_zero_lawful_gruen`,
-  `Sumcheck.Relative.Codec.omitCoeff_zero_determines_gruen`,
-  `Sumcheck.Relative.Summand.eqFactored_omitCoeff_zero_lawful`: `omitCoeff 0` is lawful for every
-  round of the Gruen summand and determines its rule.
+* `Sumcheck.Relative.Summand.eqFactored_lawful_of_gruen`: a codec lawful for Gruen's rule at every
+  `α` is lawful for the rule of every round.
+* `Sumcheck.Relative.Summand.eqFactored_omitCoeff_zero_lawful`,
+  `Sumcheck.Relative.Summand.eqFactored_omitCoeff_zero_determines`: `omitCoeff 0` is lawful for
+  every round of the Gruen summand and determines its rule (from `Codec.omitCoeff_zero_lawful_gruen`
+  and `Codec.omitCoeff_zero_determines_gruen` in `Sumcheck/Relative/Codec.lean`).
 
 ## Notes
 
-The weighted form is Gruen's (*Some Improvements for the PIOP for ZeroCheck*, 2024), applied to
-the round polynomial of each round.
+The weights are Gruen's factoring of the eq polynomial out of the zero-check's round polynomial
+[Gruen24], applied in every round.
+
+## References
+
+* [Gruen, A., *Some Improvements for the PIOP for ZeroCheck*][Gruen24]
 -/
 
 @[expose] public section
@@ -79,38 +93,6 @@ namespace Sumcheck.Relative
 
 open CPoly Interactive
 open Sumcheck.Impl.Representation (Message evaluate)
-
-/-! ### The codec `omitCoeff 0` on Gruen's rule -/
-
-namespace Codec
-
-variable {R : Type} [CommRing R] [DecidableEq R] {deg : ℕ}
-
-/-- **`omitCoeff 0` is lawful for Gruen's rule**: the rule puts weight `1` on the constant
-coefficient (`Rule.coeffWeight_gruen_zero`, `omitCoeff_lawful_iff`). -/
-theorem omitCoeff_zero_lawful_gruen (α : R) : (omitCoeff 0 : Codec R deg).Lawful (Rule.gruen α) :=
-  (omitCoeff_lawful_iff 0 _).mpr (Rule.coeffWeight_gruen_zero α)
-
-/-- **`omitCoeff 0` determines Gruen's rule**: every decoded polynomial satisfies the rule at the
-claim, and a verifier that skips the check accepts the same transcripts
-(`omitCoeff_determines_iff`). -/
-theorem omitCoeff_zero_determines_gruen (α : R) :
-    (omitCoeff 0 : Codec R deg).Determines (Rule.gruen α) :=
-  (omitCoeff_determines_iff 0 _).mpr (Rule.coeffWeight_gruen_zero α)
-
-/-- **The constant coefficient that `omitCoeff 0` recovers under Gruen's rule**: from the claim
-`t` and the sent coefficients `c₁, …, c_deg`, it is `c₀ = t − α (c₁ + ⋯ + c_deg)`. -/
-theorem omitCoeff_zero_decode_gruen_coeff_zero (α t : R) (msg : Fin deg → R) :
-    ((omitCoeff 0 : Codec R deg).decode (Rule.gruen α) t msg).val.coeff 0 =
-      t - α * ∑ i, msg i := by
-  have h := omitCoeff_decode_coeff_self (0 : Fin (deg + 1)) (Rule.gruen α) t msg
-  rw [Fin.val_zero] at h
-  rw [h, Finset.mul_sum]
-  congr 1
-  refine Finset.sum_congr rfl fun i _ => ?_
-  rw [Fin.succAbove_zero, Rule.coeffWeight_gruen_of_ne_zero α (Fin.succ_ne_zero i), mul_comm]
-
-end Codec
 
 namespace Summand
 
@@ -212,16 +194,27 @@ theorem eqFactored_language (k : ℕ) :
   ext ⟨⟨t, g, τ⟩, o⟩
   exact G.mem_eqFactored_language_iff_eqWeighted t g τ o
 
-/-- **The final claim of the Gruen summand states `G(r) = t`.** With no variables left, a claim
-`((t, (g, τ)), o)` holds exactly when the constant summand `G.poly g o` is `t`. After the rounds
-of Sum-check with challenges `r`, the statement is `G.fixStmts r g` and the oracle data is
-`(G.fixOracles r).f o` (`eqFactored_fixStmts`, `fixOracles_eqFactored`), whose constant summand
-is `G` at `r`. -/
+/-- **The claims with no variables left.** A claim `((t, (g, τ)), o)` about the Gruen summand with
+no variables left holds exactly when the constant summand `G.poly g o` is `t`. For the final claim
+of the rounds, `mem_eqFactored_language_fixStmts` states it as `G(r) = t`. -/
 theorem mem_eqFactored_language_zero (t : R) (g : G.Stmt 0) (τ : Fin 0 → R)
     (o : (G.Oracle 0).Data) :
     ((t, (g, τ)), o) ∈ G.eqFactored.language 0 ↔ (G.poly g o).val.eval Fin.elim0 = t := by
   rw [WeightedSummand.language_zero]
   exact G.eqFactored.toSummand.mem_language_zero ![0, 1] t (g, τ) o
+
+/-- **The final claim of the Gruen summand states `G(r) = t`.** After the rounds with challenges
+`r`, the statement is `G.eqFactored.fixStmts r (g, τ)` and the oracle data is
+`(G.eqFactored.fixOracles r).f o`, as the read-back theorems of the weighted loop state. The claim
+with target `t` about them holds exactly when the input summand `G.poly g o` is `t` at `r`
+(`eqFactored_fixStmts`, `fixOracles_eqFactored`, `Summand.eval_poly_fixStmts_fixOracles`). -/
+theorem mem_eqFactored_language_fixStmts {k : ℕ} (t : R) (r : Fin k → R) (g : G.Stmt k)
+    (τ : Fin k → R) (o : (G.Oracle k).Data) :
+    ((t, G.eqFactored.fixStmts r (g, τ)), (G.eqFactored.fixOracles r).f o) ∈
+        G.eqFactored.language 0 ↔ (G.poly g o).val.eval r = t := by
+  rw [eqFactored_fixStmts, fixOracles_eqFactored]
+  exact (G.mem_eqFactored_language_zero t (G.fixStmts r g) Fin.elim0 ((G.fixOracles r).f o)).trans
+    (by rw [eval_poly_fixStmts_fixOracles])
 
 /-- **Invariants of the Gruen summand.** If fixing a variable keeps the invariant `inv` of `G`,
 it keeps the invariant of `G.eqFactored` that asks `inv` of the statement of `G` and the oracle
@@ -243,17 +236,26 @@ theorem rule_eqFactored {k : ℕ} (x : G.eqFactored.Stmt (k + 1)) :
   funext i
   fin_cases i <;> rfl
 
+/-- **A codec lawful for Gruen's rule is lawful for every round of the Gruen summand.** If the
+codec `C` is lawful for Gruen's rule at every `α`, it is lawful for the rule of every round of
+`G.eqFactored` (`rule_eqFactored`). This is the hypothesis of the completeness theorems of the
+weighted round and loop on `G.eqFactored`. -/
+theorem eqFactored_lawful_of_gruen (C : Codec R degG) (hC : ∀ α : R, C.Lawful (Rule.gruen α))
+    {k : ℕ} (x : G.eqFactored.Stmt (k + 1)) : C.Lawful (G.eqFactored.rule x) := by
+  rw [rule_eqFactored]
+  exact hC _
+
 /-- **`omitCoeff 0` is lawful for every round of the Gruen summand**: the rule of each round is
 Gruen's rule (`rule_eqFactored`), which puts weight `1` on the constant coefficient. The weighted
 round and loop on `G.eqFactored` with `omitCoeff 0` are therefore perfectly complete. -/
 theorem eqFactored_omitCoeff_zero_lawful {k : ℕ} (x : G.eqFactored.Stmt (k + 1)) :
-    (Codec.omitCoeff 0 : Codec R degG).Lawful (G.eqFactored.rule x) := by
-  rw [rule_eqFactored]
-  exact Codec.omitCoeff_zero_lawful_gruen _
+    (Codec.omitCoeff 0 : Codec R degG).Lawful (G.eqFactored.rule x) :=
+  G.eqFactored_lawful_of_gruen _ Codec.omitCoeff_zero_lawful_gruen x
 
 /-- **`omitCoeff 0` determines the rule of every round of the Gruen summand.** The check of a
 weighted round on `G.eqFactored` with `omitCoeff 0` therefore always passes
-(`WeightedSummand.check_roundWith_of_determines`). -/
+(`WeightedSummand.check_roundWith_of_determines`). The final check of the zero-check still
+decides the claim. -/
 theorem eqFactored_omitCoeff_zero_determines {k : ℕ} (x : G.eqFactored.Stmt (k + 1)) :
     (Codec.omitCoeff 0 : Codec R degG).Determines (G.eqFactored.rule x) := by
   rw [rule_eqFactored]

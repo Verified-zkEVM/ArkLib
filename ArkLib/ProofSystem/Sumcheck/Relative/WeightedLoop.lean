@@ -60,7 +60,8 @@ loop of `Sumcheck/Relative/CodecLoop.lean`.
 
 * `Sumcheck.Relative.WeightedSummand.eval_sumcheckWith`: the loop with a codec checks and outputs
   what the loop with the plain codec does on the decoded transcript.
-* `Sumcheck.Relative.WeightedSummand.eval_sumcheckWith_stmt`,
+* `Sumcheck.Relative.WeightedSummand.eval_sumcheckWith_output`,
+  `Sumcheck.Relative.WeightedSummand.eval_sumcheckWith_stmt`,
   `Sumcheck.Relative.WeightedSummand.eval_sumcheckWith_data`,
   `Sumcheck.Relative.WeightedSummand.eval_sumcheckWith_target`,
   `Sumcheck.Relative.WeightedSummand.eval_sumcheckWith_checks`: the output and the checks of the
@@ -183,13 +184,17 @@ theorem eval_sumcheckWith (n : ℕ) (W : Type) (c : R × S.Stmt n) (o : (S.Oracl
       (ih (evaluate R deg (C.decode (S.rule x) t msg) r, S.fixStmt r x) ((S.fixOracle r).f o)
         tr)
 
-/-- **The output statement of the weighted loop with the plain codec.** On every transcript `tr`,
-also a rejected one, the public part of the output statement from `(t, x)` is `S.fixStmts r x`,
-where `r = sumcheckChallenges R deg n tr` lists the challenges in draw order. -/
-theorem eval_sumcheckWith_stmt (n : ℕ) (W : Type) (c : R × S.Stmt n) (o : (S.Oracle n).Data)
+/-- **The output of the weighted loop with the plain codec.** On every transcript `tr`, also a
+rejected one, the loop from the claim `(t, x)` with oracle data `o` outputs the target
+`sumcheckTarget R deg n t tr`, the statement `S.fixStmts r x` and the oracle data
+`(S.fixOracles r).f o`, where `r = sumcheckChallenges R deg n tr` lists the challenges in draw
+order. `eval_sumcheckWith_stmt`, `eval_sumcheckWith_data` and `eval_sumcheckWith_target` are its
+three components. -/
+theorem eval_sumcheckWith_output (n : ℕ) (W : Type) (c : R × S.Stmt n) (o : (S.Oracle n).Data)
     (tr : OracleTranscript (sumcheckProtocol R deg n)) :
-    ((S.sumcheckWith .plain n W c).eval o tr).2.1.2 =
-      S.fixStmts (sumcheckChallenges R deg n tr) c.2 := by
+    ((S.sumcheckWith .plain n W c).eval o tr).2 =
+      ((sumcheckTarget R deg n c.1 tr, S.fixStmts (sumcheckChallenges R deg n tr) c.2),
+        (S.fixOracles (sumcheckChallenges R deg n tr)).f o) := by
   induction n with
   | zero => rfl
   | succ n ih =>
@@ -198,8 +203,17 @@ theorem eval_sumcheckWith_stmt (n : ℕ) (W : Type) (c : R × S.Stmt n) (o : (S.
     have h := Choreo.eval_bind (S.roundWith .plain n W (t, x)) (S.sumcheckWith .plain n W) o
       (⟨g, r, ⟨⟩⟩ : OracleTranscript (roundProtocol R deg)) tr
     rw [eval_roundWith] at h
-    exact (congrArg (fun e => e.2.1.2) h).trans
+    exact (congrArg (fun e => e.2) h).trans
       (ih (evaluate R deg g r, S.fixStmt r x) ((S.fixOracle r).f o) tr)
+
+/-- **The output statement of the weighted loop with the plain codec.** On every transcript `tr`,
+also a rejected one, the public part of the output statement from `(t, x)` is `S.fixStmts r x`,
+where `r = sumcheckChallenges R deg n tr` lists the challenges in draw order. -/
+theorem eval_sumcheckWith_stmt (n : ℕ) (W : Type) (c : R × S.Stmt n) (o : (S.Oracle n).Data)
+    (tr : OracleTranscript (sumcheckProtocol R deg n)) :
+    ((S.sumcheckWith .plain n W c).eval o tr).2.1.2 =
+      S.fixStmts (sumcheckChallenges R deg n tr) c.2 :=
+  congrArg (fun e => e.1.2) (S.eval_sumcheckWith_output n W c o tr)
 
 /-- **The output oracle data of the weighted loop with the plain codec.** On every transcript
 `tr`, also a rejected one, the loop sends the input oracle data `o` to `(S.fixOracles r).f o`,
@@ -207,17 +221,8 @@ where `r = sumcheckChallenges R deg n tr` lists the challenges in draw order. -/
 theorem eval_sumcheckWith_data (n : ℕ) (W : Type) (c : R × S.Stmt n) (o : (S.Oracle n).Data)
     (tr : OracleTranscript (sumcheckProtocol R deg n)) :
     ((S.sumcheckWith .plain n W c).eval o tr).2.2 =
-      (S.fixOracles (sumcheckChallenges R deg n tr)).f o := by
-  induction n with
-  | zero => rfl
-  | succ n ih =>
-    obtain ⟨g, r, tr⟩ := tr
-    obtain ⟨t, x⟩ := c
-    have h := Choreo.eval_bind (S.roundWith .plain n W (t, x)) (S.sumcheckWith .plain n W) o
-      (⟨g, r, ⟨⟩⟩ : OracleTranscript (roundProtocol R deg)) tr
-    rw [eval_roundWith] at h
-    exact (congrArg (fun e => e.2.2) h).trans
-      (ih (evaluate R deg g r, S.fixStmt r x) ((S.fixOracle r).f o) tr)
+      (S.fixOracles (sumcheckChallenges R deg n tr)).f o :=
+  congrArg (fun e => e.2) (S.eval_sumcheckWith_output n W c o tr)
 
 /-- **The target of the output claim of the weighted loop with the plain codec.** On every
 transcript `tr`, also a rejected one, the target of the output claim from `(t, x)` is
@@ -225,17 +230,8 @@ transcript `tr`, also a rejected one, the target of the output claim from `(t, x
 after `n + 1` rounds (`sumcheckTarget_succ`). -/
 theorem eval_sumcheckWith_target (n : ℕ) (W : Type) (c : R × S.Stmt n)
     (o : (S.Oracle n).Data) (tr : OracleTranscript (sumcheckProtocol R deg n)) :
-    ((S.sumcheckWith .plain n W c).eval o tr).2.1.1 = sumcheckTarget R deg n c.1 tr := by
-  induction n with
-  | zero => rfl
-  | succ n ih =>
-    obtain ⟨g, r, tr⟩ := tr
-    obtain ⟨t, x⟩ := c
-    have h := Choreo.eval_bind (S.roundWith .plain n W (t, x)) (S.sumcheckWith .plain n W) o
-      (⟨g, r, ⟨⟩⟩ : OracleTranscript (roundProtocol R deg)) tr
-    rw [eval_roundWith] at h
-    exact (congrArg (fun e => e.2.1.1) h).trans
-      (ih (evaluate R deg g r, S.fixStmt r x) ((S.fixOracle r).f o) tr)
+    ((S.sumcheckWith .plain n W c).eval o tr).2.1.1 = sumcheckTarget R deg n c.1 tr :=
+  congrArg (fun e => e.1.1) (S.eval_sumcheckWith_output n W c o tr)
 
 /-- **The checks of the weighted loop with the plain codec.** On every transcript `tr`, also a
 rejected one, the loop from the claim `(t, x)` makes one `"sum"` check per round, in the order of
@@ -304,17 +300,17 @@ end Loop
 
 section Soundness
 
-variable [IsDomain R] [Fintype R] [SampleableType R]
-
-omit [Fintype R] [SampleableType R] in
 /-- The weighted loop of no rounds is round-by-round sound from the final weighted language to
-itself, with error `0`: it has no challenges and outputs its input claim. -/
-theorem sumcheckWith_zero_rbrSoundness :
+itself, with error `0`: it has no challenges and outputs its input claim. It needs no assumption on
+`R` beyond `Nontrivial R`, which the script needs. -/
+theorem sumcheckWith_zero_rbrSoundness [Nontrivial R] :
     (Choreo.oracleVerifier (S.sumcheckWith C 0)).rbrSoundness (S.language 0) (S.language 0)
       ⟨Choreo.uniformDraw OracleProtocol.done⟩ (fun _ => 0) := by
   refine RBRSoundnessTree.oracleVerifier_rbrSoundness _ _ _ _ _ fun x hx => ?_
   refine .done fun _ hacc => hx ?_
   exact ((Choreo.oracleVerifier_validAcceptance_iff _ x.1 x.2 _ _).mp hacc).2
+
+variable [IsDomain R] [Fintype R] [SampleableType R]
 
 /-- **Round-by-round soundness of the weighted loop with a codec**, with the error
 `C.sumcheckRbrError n`, which is at most `deg / |R|` at every challenge

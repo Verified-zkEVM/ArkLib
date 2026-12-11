@@ -37,8 +37,10 @@ Security follows design record D21 (section 5.1). It uses the two language laws 
   output claim is true exactly when they agree at `r` (`roundWith_rbrSoundness`).
 
 When the codec determines the rule, the check always passes (`check_roundWith_of_determines`). A
-verifier that skips the check, as production verifiers with `Codec.omitCoeff 0` on Gruen's rule
-do, then accepts the transcripts that the round accepts and outputs the same claim.
+verifier that skips the check then accepts the transcripts that the round accepts and outputs the
+same claim. Design record D21 (section 11, item 6) reports such verifiers, with `Codec.omitCoeff 0`
+on Gruen's rule, in production code. Only the round's sum check is redundant: the final check
+after the loop still decides the claim.
 
 ## Main definitions
 
@@ -55,6 +57,8 @@ do, then accepts the transcripts that the round accepts and outputs the same cla
 * `Sumcheck.Relative.WeightedSummand.roundWith_perfectlyComplete`,
   `Sumcheck.Relative.WeightedSummand.roundWith_completeness`: the round is perfectly complete when
   the codec is lawful for the round's rules.
+* `Sumcheck.Relative.prob_evaluate_eq_le_of_weighted_sum_ne`: the separation step for rules
+  whose nodes are points.
 * `Sumcheck.Relative.WeightedSummand.roundWith_rbrSoundness`: the round is round-by-round sound
   with error `deg / |R|` for every codec.
 -/
@@ -186,6 +190,27 @@ section Soundness
 
 variable [IsDomain R] [Fintype R] [SampleableType R]
 
+omit [DecidableEq R] in
+/-- **The separation step for rules whose nodes are points.** If two round polynomials `h` and `g`
+of degree at most `deg` have different weighted sums `∑ i, w i · h(D i)` and `∑ i, w i · g(D i)`
+over the points `D`, they differ at some point `D a`. They are therefore different polynomials,
+and a uniform `r` makes them agree with probability at most `deg / |R|`
+(`Probability.prob_agreement_of_sum_ne` on `{D a}`). The weights may be anything, including `0`
+and repeated points. With every weight `1` it is the step of the plain round. -/
+theorem _root_.Sumcheck.Relative.prob_evaluate_eq_le_of_weighted_sum_ne {d : ℕ} (D w : Fin d → R)
+    (h g : Message R deg)
+    (hne : ∑ i, w i * evaluate R deg h (D i) ≠ ∑ i, w i * evaluate R deg g (D i)) :
+    Pr{let r ← $ᵗ R}[evaluate R deg h r = evaluate R deg g r] ≤
+      (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞) := by
+  classical
+  obtain ⟨a, ha⟩ : ∃ a, evaluate R deg h (D a) ≠ evaluate R deg g (D a) := by
+    by_contra! H
+    exact hne (Finset.sum_congr rfl fun a _ => by rw [H a])
+  refine (prEvent_mono _ _ _ fun r hr => ?_).trans (Probability.prob_agreement_of_sum_ne {D a}
+    (toMessage R deg h) (toMessage R deg g) (by simpa [← evaluate_eq] using ha))
+  rw [← evaluate_eq, ← evaluate_eq]
+  exact hr
+
 /-- **Round-by-round soundness of one weighted round with a codec**, with error `deg / |R|` at its
 challenge, for every codec `C`, when `R` is a finite commutative semiring satisfying `IsDomain R`
 and the challenge is uniform. The decoded polynomial `g = C.decode (S.rule x) t msg` depends only
@@ -193,7 +218,7 @@ on the claim and the message, both fixed before `r` is drawn. On a false claim, 
 message `h` does not satisfy the round's rule at `t` (`mem_language_succ_iff`). Either the check
 fails, or `g` satisfies the rule and differs from `h` at some grid point. In the second case the
 output claim is true only if `g` and `h` agree at `r` (`mem_language_fix_iff`), which has
-probability at most `deg / |R|` (`Probability.prob_agreement_of_sum_ne`). The theorem assumes
+probability at most `deg / |R|` (`prob_evaluate_eq_le_of_weighted_sum_ne`). The theorem assumes
 nothing of the codec. -/
 theorem roundWith_rbrSoundness (k : ℕ) :
     (Choreo.oracleVerifier (S.roundWith C k)).rbrSoundness (S.language (k + 1))
@@ -207,18 +232,10 @@ theorem roundWith_rbrSoundness (k : ℕ) :
   refine .oracleChallenge good (fun _ => ?_) fun r => .done fun hbad hacc => hbad ?_
   · change Pr{let r ← $ᵗ R}[good r] ≤ (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)
     by_cases hsum : ∑ i, S.weight x 0 i * evaluate R deg g (S.grid i) = t
-    · obtain ⟨a, ha⟩ : ∃ a, evaluate R deg (S.honestMessage x o) (S.grid a) ≠
-          evaluate R deg g (S.grid a) := by
-        by_contra! h
-        refine hfalse ((S.mem_language_succ_iff t x o).mpr ?_)
-        rw [rule_apply, ← hsum]
-        exact Finset.sum_congr rfl fun a _ => by rw [h a]
-      refine (prEvent_mono _ _ _ fun r hr => ?_).trans
-        (Probability.prob_agreement_of_sum_ne {S.grid a}
-          (toMessage R deg (S.honestMessage x o)) (toMessage R deg g)
-          (by simpa [← evaluate_eq] using ha))
-      rw [← evaluate_eq, ← evaluate_eq]
-      exact (S.mem_language_fix_iff _ r x o).mp hr.2
+    · refine (prEvent_mono _ _ _ fun r hr => (S.mem_language_fix_iff _ r x o).mp hr.2).trans
+        (prob_evaluate_eq_le_of_weighted_sum_ne S.grid (S.weight x 0) _ g fun heq => ?_)
+      refine hfalse ((S.mem_language_succ_iff t x o).mpr ?_)
+      rw [rule_apply, heq, hsum]
     · exact (prEvent_eq_zero_of_forall_not _ _ fun r hr => hsum hr.1).trans_le bot_le
   · rw [Choreo.oracleVerifier_validAcceptance_iff, eval_roundWith] at hacc
     simp only [List.mem_singleton, forall_eq] at hacc

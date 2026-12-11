@@ -75,6 +75,8 @@ soundness with error `k * deg / |R|` over `k` rounds.
   prover state, and with `⊤` the relation holds exactly for the true claims.
 * `Sumcheck.Relative.Summand.IsFixInvariant.eqWeighted`: an invariant of `G` is an invariant of
   `G.eqWeighted`.
+* `Sumcheck.Relative.Summand.eval_poly_fixStmts_fixOracles`: after every variable is fixed to
+  `r`, the constant summand is the input summand at `r`.
 * `Sumcheck.Relative.Summand.mem_mul_language`: a claim about `S₁.mul S₂` holds exactly when the
   product of the two summands sums to the target.
 * `Sumcheck.Relative.Summand.mem_eqWeighted_language`: a claim `((t, (g, c, τ)), o)` about
@@ -198,6 +200,22 @@ order. -/
 def fixOracles : {k : ℕ} → (Fin k → R) → OracleMap (S.Oracle k) (S.Oracle 0)
   | 0, _ => OracleMap.id _
   | _ + 1, r => (fixOracles (Fin.tail r)).comp (S.fixOracle (r 0))
+
+/-- **The final summand is the input summand at the challenges.** After every variable of the
+statement `x` and the oracle data `o` is fixed, to `r 0`, …, `r (k - 1)` in this order, the
+constant summand is the summand `S.poly x o` at the point `r`. It follows from `poly_fix` by
+induction on `k`. With it, the read-back theorems of the loops, which name the final statement
+`S.fixStmts r x` and the final oracle data `(S.fixOracles r).f o`, give the final claim as
+`F(r) = t` for the input summand `F`. -/
+theorem eval_poly_fixStmts_fixOracles {k : ℕ} (r : Fin k → R) (x : S.Stmt k)
+    (o : (S.Oracle k).Data) :
+    (S.poly (S.fixStmts r x) ((S.fixOracles r).f o)).val.eval Fin.elim0 =
+      (S.poly x o).val.eval r := by
+  induction k with
+  | zero => exact congrArg (fun v => (S.poly x o).val.eval v) (Subsingleton.elim _ _)
+  | succ k ih =>
+    refine (ih (Fin.tail r) (S.fixStmt (r 0) x) ((S.fixOracle (r 0)).f o)).trans ?_
+    rw [S.poly_fix, CMvPolynomial.partialEvalFirst_eval, Fin.cons_self_tail]
 
 /-- **Record the challenges in the statement.** The statement of `S.recordChallenges` is a
 statement of `S` together with the list of challenges drawn so far, and fixing the first variable

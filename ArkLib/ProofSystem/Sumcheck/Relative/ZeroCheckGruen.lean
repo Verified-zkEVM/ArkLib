@@ -16,10 +16,10 @@ A zero-check proves that a summand `G` vanishes on the Boolean cube `{0, 1}^n`. 
 `Summand.zeroCheckReduction`, this zero-check draws a point `τ` and runs Sum-check on the claim
 `∑ y ∈ {0, 1}^n, eq(τ, y) G(y) = 0`. It runs that Sum-check over the Gruen summand `G.eqFactored`
 instead of `G.eqWeighted`: the eq factor stays in the weights of the rounds, each round sends a
-polynomial of degree `degG` instead of `degG + 1`, and each round's check is Gruen's rule
-`(1 − τ₀) h(0) + τ₀ h(1) = t` (`Summand.rule_eqFactored`). The rounds send their polynomials
-through a codec `C`. With `C = Codec.omitCoeff 0` the prover leaves out the constant coefficient
-and the verifier recovers it from the claim.
+polynomial of degree at most `degG` instead of at most `degG + 1`, and each round's check is
+Gruen's rule `(1 − τ₀) h(0) + τ₀ h(1) = t` (`Summand.rule_eqFactored`). The rounds send their
+polynomials through a codec `C`. With `C = Codec.omitCoeff 0` the prover leaves out the constant
+coefficient and the verifier recovers it from the claim.
 
 **Drawing the point of the `eq` weight** (`G.drawEqFactoredPoint k`). The step is
 `Summand.drawEqPoint` with the output claim about `G.eqFactored`: on the claim `(g, o)` about `G`
@@ -292,7 +292,7 @@ variable [Nontrivial R]
 left, `drawEqFactoredPoint` draws `τ` and reduces the claim that `G` vanishes on the cube to the
 claim `∑ y, eq(τ, y) G(y) = 0` about `G.eqFactored`. The weighted loop with the codec `C` then
 reduces it to the final claim `G(r) = t` (`mem_eqFactored_language_zero`). Each round checks
-Gruen's rule on a message of degree `degG`. The reduction does not check the final claim:
+Gruen's rule on a polynomial of degree at most `degG`. The reduction does not check the final claim:
 `gruenZeroCheck` runs the final check after it. The prover's private state has type `W`, which
 defaults to `Unit`. -/
 def gruenZeroCheckReduction (n : ℕ) (W : Type := Unit) :
@@ -309,14 +309,6 @@ theorem gruenZeroCheckReduction_eq_bind (n : ℕ) (W : Type) :
     G.gruenZeroCheckReduction C n W =
       fun g => (G.drawEqFactoredPoint n W g).bind (G.eqFactored.sumcheckWith C n W) :=
   rfl
-
-omit [Nontrivial R] in
-/-- If the codec is lawful for Gruen's rule at every `α`, it is lawful for the rule of every round
-of the Gruen summand (`rule_eqFactored`). -/
-theorem eqFactored_lawful_of_gruen (hC : ∀ α : R, C.Lawful (Rule.gruen α)) {k : ℕ}
-    (x : G.eqFactored.Stmt (k + 1)) : C.Lawful (G.eqFactored.rule x) := by
-  rw [rule_eqFactored]
-  exact hC _
 
 /-- **Perfect completeness of `gruenZeroCheckReduction`**, when the codec is lawful for Gruen's
 rule at every `α`, for every type `W` of prover state and every invariant `inv` of `G` that fixing

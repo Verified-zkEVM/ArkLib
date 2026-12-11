@@ -129,10 +129,11 @@ theorem mem_language {k : ℕ} (t : R) (x : S.Stmt k) (o : (S.Oracle k).Data) :
         (S.poly x o).val.eval (S.grid ∘ y) = t :=
   Iff.rfl
 
-/-- **With every weight `1`, the weighted language is the language of the summand** over the
-grid: the claim `(t, x)` states `∑ y, F(S.grid ∘ y) = t`. -/
-theorem language_eq_of_weight_eq_one
-    (h : ∀ {k : ℕ} (x : S.Stmt k) (j : Fin k) (i : Fin d), S.weight x j i = 1) (k : ℕ) :
+/-- **With every weight `1` at level `k`, the weighted language at level `k` is the language of
+the summand** over the grid: the claim `(t, x)` states `∑ y, F(S.grid ∘ y) = t`. Only the weights
+of the statements with `k` variables left need to be `1`. -/
+theorem language_eq_of_weight_eq_one (k : ℕ)
+    (h : ∀ (x : S.Stmt k) (j : Fin k) (i : Fin d), S.weight x j i = 1) :
     S.language k = S.toSummand.language S.grid k := by
   ext ⟨⟨t, x⟩, o⟩
   simp only [mem_language, Summand.mem_language, h, Finset.prod_const_one, one_mul]
@@ -185,7 +186,7 @@ def toWeighted (S : Summand R deg) (D : Fin d → R) : WeightedSummand R deg d :
 `S.toWeighted D` are the claims about `S` over the grid `D`. -/
 theorem toWeighted_language (S : Summand R deg) (D : Fin d → R) (k : ℕ) :
     (S.toWeighted D).language k = S.language D k :=
-  (S.toWeighted D).language_eq_of_weight_eq_one (fun _ _ _ => rfl) k
+  (S.toWeighted D).language_eq_of_weight_eq_one k fun _ _ _ => rfl
 
 end Summand
 
