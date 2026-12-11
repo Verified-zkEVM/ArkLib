@@ -13,8 +13,12 @@ public import CompPoly.Univariate.DegreeLT
 
 A computable polynomial of degree less than `d`, an element of `CompPoly.CPolynomial.DegreeLT F d`,
 is an oracle that answers an evaluation query at a point `z` with its value at `z`. The instance
-computes the value by Horner's rule. A verifier that queries such an oracle therefore runs by
-`#eval`.
+computes the value by Horner's rule, and its answers run under `#eval`. Whether a verifier that
+queries the oracle runs depends on the verifier's other operations.
+
+The current consumers are the legacy components in `ArkLib/ProofSystem/Component/`. Generator
+batching (`GeneratorBatch.lean`) takes oracles of `DegreeLT F d`, and the quotient zero test
+(`QuotientZeroTest.lean`) takes oracles of `DegreeLT F (d + 1)`.
 
 The Mathlib counterpart is `OracleInterface.instPolynomialDegreeLT` on `F⦃< d⦄[X]`, which answers
 with `Polynomial.eval`. The theorem `CompPoly.CPolynomial.DegreeLT.answer_eq_eval` states that the

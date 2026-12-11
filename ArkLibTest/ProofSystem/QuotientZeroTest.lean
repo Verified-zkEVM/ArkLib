@@ -14,6 +14,8 @@ import Mathlib.Algebra.Group.Subgroup.Finite
 
 The honest nodal polynomial is accepted, whereas the constant one polynomial fails at a
 point of the domain. These checks also instantiate the uniform error and subgroup evaluator.
+Dividing the constant one at input budget `0` by the vanishing polynomial of `{0}` exhausts the
+budget: the quotient has cutoff `1` and evaluates to zero.
 -/
 
 open CompPoly FiniteDomainQuotient OracleComp OracleSpec
@@ -73,6 +75,34 @@ run_cmd do
     throwError "The honest quotient identity was rejected."
   if decide (_root_.QuotientZeroTest.check F domain 2 falseStatement falseTranscript) then
     throwError "A nonzero domain value was accepted."
+
+/-- The nonzero constant `1`, a dividend within the input budget `d = 0`. -/
+private def constantDividend : Poly F 0 :=
+  ⟨CPolynomial.C 1, by
+    rw [CPolynomial.degreeLT_toPoly, CPolynomial.C_toPoly, Polynomial.mem_degreeLT]
+    exact Polynomial.degree_C_le.trans_lt (by decide)⟩
+
+/-- Division by the vanishing polynomial of `{0}` at input budget `0`, which `#{0} = 1` exhausts.
+The ascription checks that `quotient` returns a polynomial of cutoff `1`. -/
+private def exhaustedQuotient : CPolynomial.DegreeLT F 1 :=
+  quotient ({0} : Finset F) constantDividend
+
+-- Monic division leaves the cutoff `1 - natDegree X = 0`, and `quotient` widens it to cutoff `1`.
+example : exhaustedQuotient =
+    CPolynomial.DegreeLT.castLE (Nat.sub_le 1 _)
+      (CPolynomial.DegreeLT.divByMonic constantDividend (nodal {0}) (nodal_monic {0})) :=
+  rfl
+
+example : ∀ z : F, eval constantDividend z = 1 := by decide +kernel
+
+example : ∀ z : F, eval exhaustedQuotient z = 0 := by decide +kernel
+
+run_cmd do
+  for z in List.finRange 5 do
+    unless eval constantDividend (z.val : F) == 1 do
+      throwError "The dividend must be the constant one."
+    unless eval exhaustedQuotient (z.val : F) == 0 do
+      throwError "Division with an exhausted degree budget must return zero."
 
 example {ι : Type} (oSpec : OracleSpec ι) :
     (_root_.QuotientZeroTest.oracleVerifier F domain 2 oSpec).toVerifier.verify

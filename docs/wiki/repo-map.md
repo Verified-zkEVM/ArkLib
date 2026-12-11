@@ -134,14 +134,15 @@ home_page/            site assets and assembled website root
 - `ArkLib/Relation/Basic.lean` is the neutral owner of claims, witness relations,
   and oracle data families. It depends on no protocol tree.
   `Relation/OracleInterface.lean` defines the `OracleInterface` class and its instances for
-  polynomials and vectors. `Relation/OracleInterface/CPolynomial.lean` lets a computable
-  polynomial of degree less than `d` (`CompPoly.CPolynomial.DegreeLT F d`) answer evaluation
-  queries by Horner's rule. The carriers `GeneratorBatch.Poly` and `FiniteDomainQuotient.Poly` of
-  the generator-batch and quotient zero-test components are abbreviations of that type and use
-  this instance. `Relation/Prelude.lean` holds generic preliminaries
+  polynomials and vectors, and `Relation/Prelude.lean` holds generic preliminaries
   (`VCVCompatible`, `Sampleable`, `Set.language`). Both layers import these files. The legacy
   layer keeps its own preliminaries, `Direction` and `acceptRejectOracleRel`, in
   `OracleReduction/Prelude.lean`.
+  `Relation/OracleInterface/CPolynomial.lean` lets a computable polynomial of degree less than `d`
+  (`CompPoly.CPolynomial.DegreeLT F d`) answer evaluation queries by Horner's rule. Two legacy
+  components import it: generator batching takes oracles of `DegreeLT F d`
+  (`GeneratorBatch.Poly F d`), and the quotient zero test takes oracles of `DegreeLT F (d + 1)`
+  (`FiniteDomainQuotient.Poly F d`). No interaction-layer module imports it yet.
 - `ArkLib/Data/`, `ArkLib/ToMathlib/`, and `ArkLib/ToCompPoly/` support the
   core with reusable definitions and lemmas.
 - ArkLib defines no concrete elliptic curves. For BN254 (Ethereum's alt_bn128), use

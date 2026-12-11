@@ -162,7 +162,8 @@ theorem natDegree_nodal (S : Finset F) : (nodal S).natDegree = S.card := by
   rw [CPolynomial.natDegree_toPoly, nodal_toPoly, Lagrange.natDegree_nodal]
 
 /-- The quotient of `f` by the nodal polynomial of `S`, computed by monic division. Its degree is
-at most `d - #S`. -/
+at most `d - #S`. When the degree budget is exhausted (`d < #S`), the dividend `f` has smaller
+degree than the nodal polynomial and honest division returns zero. -/
 def quotient (S : Finset F) (f : Poly F d) : Poly F (d - S.card) :=
   CPolynomial.DegreeLT.castLE (by rw [natDegree_nodal]; omega)
     (CPolynomial.DegreeLT.divByMonic f (nodal S) (nodal_monic S))

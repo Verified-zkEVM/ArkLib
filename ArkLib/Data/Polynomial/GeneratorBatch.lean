@@ -188,7 +188,9 @@ theorem batch_toPoly (f : Fin k → Poly F d) (w : Fin k → F) :
     (batch f w).val.toPoly = Polynomial.generatorBatch (fun i => (f i).val.toPoly) w := by
   simp [Polynomial.generatorBatch]
 
-/-- The executable batch satisfies the same strict degree budget as its inputs. -/
+/-- For a positive cutoff `d`, the executable batch has `natDegree` less than `d`, the same strict
+bound as its inputs. The hypothesis `0 < d` is needed: at `d = 0` the batch is the zero polynomial,
+whose `natDegree` is `0`. -/
 theorem batch_natDegree_lt (hd : 0 < d) (f : Fin k → Poly F d) (w : Fin k → F) :
     (batch f w).val.toPoly.natDegree < d := by
   rw [batch_toPoly]

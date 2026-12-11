@@ -16,8 +16,8 @@ import Mathlib.Algebra.Field.ZMod
 The honest family passes the quotient verifier for all power and affine seeds and all
 verification points. The constant family `[-1, 0, 1]` is rejected at the zero affine seed.
 Power weights hide this false family at exactly two seeds, realizing the `2/5` error. The power
-instance also exercises empty batches, verifier materialization and guarded composition
-with the quotient zero test.
+instance also exercises empty batches, a batch at cutoff `0`, verifier materialization and
+guarded composition with the quotient zero test.
 -/
 
 open CompPoly FiniteDomainQuotient CoreDefinitions OracleComp OracleSpec
@@ -192,6 +192,23 @@ example (α : F) :
       (fun i : Fin 0 => Fin.elim0 i) (powerBatchGenerator F 0 α)) 0 = 0 := by
   simp [eval, CPolynomial.eval_horner_eq_eval,
     CPolynomial.eval_toPoly]
+
+/-- The one-element family at cutoff `0`. The carrier `GeneratorBatch.Poly F 0` contains only the
+zero polynomial. -/
+private def zeroCutoffFamily (_ : Fin 1) : _root_.GeneratorBatch.Poly F 0 := 0
+
+/-- The oracle answer of a batch at cutoff `0`, through the `DegreeLT` instance. -/
+private def zeroCutoffAnswer (α z : F) : F :=
+  OracleInterface.answer
+    (_root_.GeneratorBatch.batch zeroCutoffFamily (powerBatchGenerator F 1 α)) z
+
+example : ∀ α z : F, zeroCutoffAnswer α z = 0 := by decide +kernel
+
+run_cmd do
+  for a in List.finRange 5 do
+    for z in List.finRange 5 do
+      unless zeroCutoffAnswer (a.val : F) (z.val : F) == 0 do
+        throwError "A batch at cutoff zero must answer zero."
 
 namespace Composition
 
