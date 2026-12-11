@@ -1499,3 +1499,6 @@ public import ArkLib.ToMathlib.RingTheory.PowerSeries.SimpleRoot
 public import ArkLib.ToMathlib.RingTheory.Radical.Representative
 public import ArkLib.ToMathlib.Set.Finite
 public import ArkLib.ToVCVio.PairingDLog
+
+-- Like `Mathlib.lean`, this umbrella imports every module and has no length limit.
+set_option linter.style.longFile 0

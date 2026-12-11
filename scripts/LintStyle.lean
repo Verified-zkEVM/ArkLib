@@ -96,6 +96,39 @@ private def runCommentDeclarationFixtureTests : IO Unit := do
     throw <| IO.userError
       s!"lint-style self-test failed: rejected comment fixtures: {reprStr rejectedViolations}"
 
+private def optionErrorLines (violations : Array Violation) : Array Nat :=
+  violations.filter (·.code == "ERR_OPT") |>.map (·.line)
+
+/-- Lint the umbrella fixtures as the umbrella, and the accepted fixture under other paths.
+
+The text gate must report `ERR_OPT` on line 9 of each rejected fixture. It also reports line 10
+of `DuplicateZero`. The text gate exempts a final line only when every earlier line is module
+header, and it therefore rejects both copies. The text gate accepts the exemption only under
+the exact path `ArkLib.lean`. It rejects the exemption under an ordinary module path and under
+other spellings of the same file, such as `./ArkLib.lean`. -/
+private def runUmbrellaFixtureTests : IO Unit := do
+  let dir := "scripts/LintStyleFixtures/Umbrella"
+  let accepted := sourceLines (← IO.FS.readFile s!"{dir}/Accepted.lean")
+  let acceptedViolations := lintLines accepted umbrellaPath
+  unless acceptedViolations.isEmpty do
+    throw <| IO.userError
+      s!"lint-style self-test failed: umbrella fixture: {reprStr acceptedViolations}"
+  let absolute := (← IO.currentDir) / umbrellaPath
+  for path in ["ArkLib/Ordinary.lean", "./ArkLib.lean", "ArkLib/../ArkLib.lean", "arklib.lean",
+      absolute.toString] do
+    let lines := optionErrorLines (lintLines accepted path)
+    unless lines == #[9] do
+      throw <| IO.userError
+        s!"lint-style self-test failed: the exemption under path {path}: {reprStr lines}"
+  for (fixture, expected) in [("NonFinalZero", #[9]), ("DuplicateZero", #[9, 10]),
+      ("ScopedZero", #[9]), ("QuotedZero", #[9]), ("SpacedZero", #[9]), ("CommentedZero", #[9]),
+      ("OtherValue", #[9]), ("OtherLinter", #[9])] do
+    let lines := sourceLines (← IO.FS.readFile s!"{dir}/{fixture}.lean")
+    let optionLines := optionErrorLines (lintLines lines umbrellaPath)
+    unless optionLines == expected do
+      throw <| IO.userError
+        s!"lint-style self-test failed: umbrella fixture {fixture}: {reprStr optionLines}"
+
 private def formatViolation (github : Bool) (path : FilePath) (v : Violation) : String :=
   if github then
     s!"::error file={path},line={v.line},title={v.code}::{path}:{v.line} {v.code}: {v.message}"
@@ -160,6 +193,7 @@ private def lintRepository (config : Config) : IO UInt32 := do
   runSelfTests
   runImportPositionSelfTest
   runCommentDeclarationFixtureTests
+  runUmbrellaFixtureTests
   if config.selfTestOnly then
     IO.println "lint-style self-tests passed"
     return 0
@@ -167,7 +201,7 @@ private def lintRepository (config : Config) : IO UInt32 := do
   for path in ← arkLibPaths do
     let content ← IO.FS.readFile path
     let lines := sourceLines content
-    let mut violations := lintLines lines
+    let mut violations := lintLines lines path.toString
     if content.contains "\r\n" then
       violations := violations.push
         { code := "ERR_WIN", line := 1, message := "Windows line endings; use LF" }
