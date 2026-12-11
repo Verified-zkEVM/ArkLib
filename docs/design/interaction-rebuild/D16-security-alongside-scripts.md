@@ -267,10 +267,11 @@ The second is a script written as one block with `run` and `repeat` lines (D15 s
 composes the choreographies directly and is no `StageChain`. Its proofs compose the same way.
 `Choreo.rbrSoundness_bind` and `Choreo.rbrSoundness_repeatUp_uniform`
 (`ArkLib/Interactive/Choreo/Soundness.lean`) take one round-by-round soundness proof per script that
-the block runs, between boundary languages, and each of these proofs comes from a bad-event tree of
-one round through `Choreo.oracleVerifier_rbrSoundness_of_badEvents`. No tree covers the whole
-protocol. FRI (D17, section 7) follows this route: one tree per round, and the composition theorems
-put the rounds together.
+the block runs, between boundary languages. They accept any such proof, and the digit-loop test in
+`ArkLibTest/Interactive/Choreo/RunRepeat.lean` gives them proofs without bad events. The FRI proof
+(D17, section 7) gets each of its proofs from a bad-event tree of one round through
+`Choreo.oracleVerifier_rbrSoundness_of_badEvents`, and the composition theorems put the rounds
+together. No tree covers the whole protocol.
 
 ## 7. What exists, what D16 adds, what is intended
 

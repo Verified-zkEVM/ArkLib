@@ -359,9 +359,10 @@ syntax (name := outputLine) &"output " term (atomic(", " &"oracles ") term)?
 /-- `run pat, oracles G, witness w ← e using M`: run the script `e` on the current statement.
 `pat` names the statement that `e` outputs, `G` its output oracles and `w` the prover's state at
 its end, for the lines below. The part up to `←` is optional, and so are its two clauses. The
-oracle map `M` from the oracles in scope to the input oracles of `e` is needed only after an
-oracle message of the block. As the last line of a block, `run e` is the block's output and names
-nothing. -/
+oracle map `M` goes from the oracles in scope to the input oracles of `e`. A `run` line needs it
+after an oracle message of the block, and also when the input oracles of `e` differ from the
+oracles in scope, even with no oracle message before it. As the last line of a block, `run e` is
+the block's output and names nothing. -/
 syntax (name := runScriptLine) &"run "
   (atomic(term (atomic(", " &"oracles ") ident)? (atomic(", " &"witness ") ident)? " ← "))?
   term (" using " term)? : protocolLine

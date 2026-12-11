@@ -39,9 +39,11 @@ from the samplers of the parts.
 ## Implementation notes
 
 `HasUniformChallenges` has an instance for each constructor of `OracleProtocol`, and one for
-`FreeM.append` and `repeatProtocol`, which instance search does not unfold. The instance for an
-appended protocol builds its evidence with `UniformChallenges.append`, so that `uniformDraw_append`
-is a statement about `UniformChallenges.draw` and holds by induction on the evidence.
+`FreeM.append` and `repeatProtocol`, which instance search does not unfold. A second instance for
+`repeatProtocol p 0 q` gives a loop of zero rounds the tail's evidence for every family `p`. The
+instance for an appended protocol builds its evidence with `UniformChallenges.append`, so that
+`uniformDraw_append` is a statement about `UniformChallenges.draw` and holds by induction on the
+evidence.
 -/
 
 @[expose] public section
@@ -186,6 +188,14 @@ instance HasUniformChallenges.repeatProtocol (p : ℕ → OracleProtocol) (n : �
     [h : ∀ i : Fin n, HasUniformChallenges (p i)] [hq : HasUniformChallenges q] :
     HasUniformChallenges (repeatProtocol p n q) :=
   ⟨UniformChallenges.repeat n (fun i => (h i).uniform) hq.uniform⟩
+
+/-- A loop of zero rounds is its tail, and it has the tail's uniform challenges, for every family
+`p` of rounds. Instance search cannot use `HasUniformChallenges.repeatProtocol` here when `p` is
+arbitrary, since it would need evidence for each round `i : Fin 0`. The two instances agree at
+`n = 0` by definition, since `UniformChallenges.repeat 0 _ uq` is `uq`. -/
+instance HasUniformChallenges.repeatProtocolZero (p : ℕ → OracleProtocol) (q : OracleProtocol)
+    [hq : HasUniformChallenges q] : HasUniformChallenges (Choreo.repeatProtocol p 0 q) :=
+  hq
 
 /-- **The uniform sampler of `p`**: every challenge of type `C` is drawn by `$ᵗ C`. -/
 abbrev uniformDraw (p : OracleProtocol) [h : HasUniformChallenges p] : Draw p :=

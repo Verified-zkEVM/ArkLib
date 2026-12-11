@@ -26,7 +26,8 @@ import ArkLib.Interactive.Choreo.Soundness
 Section 1a checks that a public line may reuse the name of the statement that a later `run` or
 `repeat` line reads. Section 4a runs a loop of two rounds and a tail with an update that depends
 on the order of the challenges, and checks the error that the loop theorem puts at each challenge.
-Section 4b builds the uniform sampler of a loop from evidence for its rounds only.
+Section 4b builds the uniform sampler of a loop from evidence for its rounds only, and that of a
+loop of zero rounds over any family from the tail's.
 -/
 
 open Interactive Interactive.Choreo Interaction OracleComp PFunctor
@@ -480,6 +481,18 @@ instance partialRounds_uniform : ∀ i : Fin 1, HasUniformChallenges (partialRou
 example : uniformDraw (repeatProtocol partialRounds 1 OracleProtocol.done) =
     repeatNodes 1 OracleProtocol.done (fun i => uniformDraw (partialRounds i))
       (uniformDraw OracleProtocol.done) :=
+  uniformDraw_repeatProtocol _ _ _
+
+/-- A loop of zero rounds over any family has uniform challenges, and its uniform sampler is that
+of the tail. -/
+example (p : ℕ → OracleProtocol) (q : OracleProtocol) [HasUniformChallenges q] :
+    uniformDraw (repeatProtocol p 0 q) = uniformDraw q :=
+  rfl
+
+/-- At `n = 0` instance search picks the zero-round instance, and `uniformDraw_repeatProtocol`
+states its equation with the general one. The two agree, and the equation applies. -/
+example : uniformDraw (repeatProtocol (fun _ => digitProto) 0 digitProto) =
+    repeatNodes 0 digitProto (fun _ => uniformDraw digitProto) (uniformDraw digitProto) :=
   uniformDraw_repeatProtocol _ _ _
 
 end partialRounds
