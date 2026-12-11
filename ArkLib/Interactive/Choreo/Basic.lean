@@ -259,7 +259,7 @@ of the script fails, and the protocol shape does not change.
 
 A check is a verifier program that makes no query and returns no result. The script therefore
 writes it as the step `verifierRun` with the program `VerifierComp.check name ok`, and `Choreo`
-needs no constructor for it. Every interpreter treats the check as it treats that program: `eval`
+needs no constructor for it. Every interpreter treats the check as it treats that program. `eval`
 records it, the joint run `jointRunAux` folds `ok` into its verdict, and the oracle verifier
 (`Choreo.Public.compile`, run by `VerifierComp.run`) makes no query after the first failed check.
 The lemmas `eval_check`, `mapBundle_check`, `toPublic_check` and their siblings state the rule of

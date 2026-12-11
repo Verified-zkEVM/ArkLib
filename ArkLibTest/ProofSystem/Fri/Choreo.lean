@@ -19,14 +19,14 @@ polynomial `X ^ 3 + 2 * X + 5`.
 1. Each round, run with fixed challenges and with each round's output threaded into the next,
    accepts the honest run, with all eight positions queried.
 2. Each of the two fold checks of a query catches a change on its own. A change of the input word
-   fails only the check at level `0`, and a change of the revealed polynomial by a constant, which
-   keeps its degree below `1`, fails only the check at level `1`.
+   fails only the check at level `0`. A change of the revealed polynomial by a constant keeps its
+   degree below `1` and fails only the check at level `1`.
 3. The degree check of the final fold rejects a revealed polynomial of degree `1`.
-4. The oracle reduction of the whole block `fri`, run with uniform challenges
-   (`Choreo.uniformDraw`), accepts the honest witness with eight queries and with none, and rejects
-   `X ^ 4`, of degree `4 ≥ 2 ^ 2 * 1`, even with no queries. The prover and the verifier of `fri`
-   both run under `#eval`.
-5. A read-count canary for the verifier of `fri` with one query: its decision makes at most five
+4. The oracle reduction of the whole block `fri` runs with uniform challenges
+   (`Choreo.uniformDraw`). It accepts the honest witness with eight queries and with none. It
+   rejects `X ^ 4`, of degree `4 ≥ 2 ^ 2 * 1`, even with no queries. The prover and the verifier
+   of `fri` both run under `#eval`.
+5. A read-count canary for the verifier of `fri` with one query. Its decision makes at most five
    reads of the words, and one query to an exported word makes one read.
 6. Completeness and soundness: `fri_completeness`, `fri_rbrSoundness` and `fri_soundness` depend
    only on the standard axioms, and `fri_soundness` instantiates on the fixture with two queries,
@@ -173,8 +173,8 @@ private def changedReveal : FinalStatement (ZMod 17) 1 :=
 #eval (levelChecks 1 finalStmt finalWords, levelChecks 1 finalStmt changedInput,
   levelChecks 1 changedReveal finalWords, changedReveal.2.natDegree)
 
--- The query round rejects both changes when it queries every position, and the query at
--- position `0`, which does not read `domain 1`, accepts the changed input word.
+-- The query round rejects both changes when it queries every position. The query at position `0`
+-- does not read `domain 1` and accepts the changed input word.
 /-- info: (false, false, true) -/
 #guard_msgs in
 #eval ((queryRun allPositions finalStmt changedInput).2.2.isSome,
@@ -251,10 +251,10 @@ private def readCounts : (Bool × ℕ) × (Bool × ℕ) × (Bool × ℕ) :=
   ((decision.1.isSome, decision.2), read 0, read 1)
 
 -- One query to the exported history makes one read: no round reruns the query program for it.
--- The decision accepts with at most five reads: two fiber points and the next value at level
--- `0`, and two fiber points at level `1`, where the next value is the revealed polynomial. The
--- bound is an upper bound, so that a decision that caches the point shared by adjacent fibers
--- still passes.
+-- The decision accepts with at most five reads. It reads two fiber points and the next value at
+-- level `0`, and two fiber points at level `1`. At level `1` the next value is the revealed
+-- polynomial. The bound is an upper bound, so that a decision that caches the point shared by
+-- adjacent fibers still passes.
 /-- info: true -/
 #guard_msgs in
 #eval readCounts.1.1 && readCounts.1.2 ≤ 5 && readCounts.2.1 == (true, 1) &&
@@ -262,13 +262,13 @@ private def readCounts : (Bool × ℕ) × (Bool × ℕ) × (Bool × ℕ) :=
 
 /-! ### Soundness -/
 
-/-- The input word `x ↦ x ^ 4` lies outside the input language at `δ = 1 / 2`: it has relative
+/-- The input word `x ↦ x ^ 4` lies outside the input language at `δ = 1 / 2`. It has relative
 distance exactly `1 / 2` from the code of degree below `2 ^ 2 * 1` on the eight-point domain. A
 polynomial of degree below `4` agrees with `x ^ 4` on at most four points, since `X ^ 4 - p` has
 at most four roots, and interpolation attains four. `fri_soundness` therefore bounds the
-acceptance probability of this word. With a closed inequality `≤ δ` in `proximityLanguage` the
-word would lie inside, and with a reversed inequality the zero codeword, at distance `1`, would
-put it inside. -/
+acceptance probability of this word. With a closed inequality `≤ δ` in `proximityLanguage`, the
+word would lie inside. With a reversed inequality, the zero codeword, at distance `1`, would put it
+inside. -/
 private theorem powFour_not_mem_proximityLanguage :
     ((Fin.elim0, fun _ x ↦ x ^ 4) : (Fin 0 → ZMod 17) × (historySlot (ZMod 17) 0).bundle.Data) ∉
       proximityLanguage domain schedule 1 (1 / 2) := by
@@ -310,8 +310,9 @@ private theorem powFour_not_mem_proximityLanguage :
   exact absurd hlt (not_lt.2 hrel)
 
 open scoped ENNReal in
-/-- Soundness of the verifier of `fri` on the fixture with two queries, for inputs at relative
-distance at least `1 / 2` from the code of degree below `2 ^ 2 * 1`, with radius `θ = 1 / 4`. -/
+/-- Soundness of the verifier of `fri` on the fixture with two queries and radius `θ = 1 / 4`. It
+covers inputs at relative distance at least `1 / 2` from the code of degree below
+`2 ^ 2 * 1`. -/
 example : (Choreo.oracleVerifier (friScript 2)).soundness (.ofStateless ⟨uniformDraw (friProto 2)⟩)
     (proximityLanguage domain schedule 1 (1 / 2)) Set.univ
     (∑ j, (foldingError (ω := domain) schedule 1 (1 / 4) j : ℝ≥0∞) +

@@ -10,24 +10,25 @@ import ArkLib.Interactive.Choreo.Soundness
 /-!
 # Tests for the `run` and `repeat` lines
 
-1. `run` as the last line is the script itself, and `run pat ← e` is `Choreo.bind`, also with the
+1. `run` as the last line is the script itself. `run pat ← e` is `Choreo.bind`, also with the
    `oracles` and `witness` clauses and with `using M` after an oracle message.
-2. The FRI block, `repeat` over fold rounds, then the final fold and the query round, with
-   stand-in rounds of FRI's types: it elaborates and equals `Choreo.repeatUp` of the rounds.
+2. The FRI block: `repeat` over fold rounds, then the final fold and the query round. The test
+   uses stand-in rounds of FRI's types. The block elaborates and equals `Choreo.repeatUp` of the
+   rounds.
 3. A Sum-check-like loop whose body is written inline: it equals the loop over the same round
    written as its own script.
 4. A small loop whose perfect completeness and round-by-round soundness follow from those of its
    rounds through `Choreo.PerfectlyComplete.repeatUp` and `Choreo.rbrSoundness_repeatUp_uniform`.
-   The rounds' soundness bound is the trivial one from the language of all inputs: the test checks
+   The rounds' soundness bound is the trivial one from the language of all inputs. The test checks
    how the loop theorem assembles the rounds' samplers and errors, not a protocol's security.
 5. Blocks that must not elaborate.
 6. The new theorems use only the standard axioms.
 
 Section 1a checks that a public line may reuse the name of the statement that a later `run` or
-`repeat` line reads. Section 4a runs a loop of two rounds and a tail with an update that depends
-on the order of the challenges, and checks the error that the loop theorem puts at each challenge.
-Section 4b builds the uniform sampler of a loop from evidence for its rounds only, and that of a
-loop of zero rounds over any family from the tail's.
+`repeat` line reads. Section 4a runs a loop of two rounds and a tail, with an update that depends
+on the order of the challenges. It checks the error that the loop theorem puts at each challenge.
+Section 4b builds the uniform sampler of a loop from evidence for its rounds only. It also builds
+the uniform sampler of a loop of zero rounds over any family from the tail's evidence.
 -/
 
 open Interactive Interactive.Choreo Interaction OracleComp PFunctor
@@ -140,8 +141,8 @@ def shadowRunResult : OracleScript ℕ .empty ℕ .empty oneChallenge :=
     verifier checks "challenge" : y = y
     run pass
 
-/-- The input `x`, shadowed by the challenge `x` before a loop without `from`, which starts from
-the current statement and adds one in each of its two rounds. -/
+/-- A script in which the challenge `x` shadows the input `x` before a loop without `from`. The
+loop starts from the current statement and adds one in each of its two rounds. -/
 def shadowRepeatSeed : OracleScript ℕ .empty ℕ .empty oneChallenge :=
   protocol
     input x
@@ -191,8 +192,8 @@ variable {k n : ℕ} (d : ℕ) (l : ℕ)
   (queryRound : ℕ → OracleScript ((Fin (k + 1) → F) × List F) (slot F k).bundle
     ((Fin (k + 1) → F) × List F) (slot F k).bundle (queryProto n l) (List F) (List F))
 
-/-- The FRI block. The loop runs the fold rounds from the empty list of challenges, and the last
-two lines run the final fold and the query round on the loop's output. -/
+/-- The FRI block. The loop runs the fold rounds from the empty list of challenges. The last two
+lines run the final fold and the query round on the loop's output. -/
 def fri : OracleScript (Fin 0 → F) (slot F 0).bundle ((Fin (k + 1) → F) × List F)
     (slot F k).bundle
     (repeatProtocol (fun _ => foldProto F) k
@@ -383,8 +384,8 @@ end security
 
 Two rounds and a tail, each with one challenge, a digit `r : Fin 8`. Each appends its digit to the
 claim, `c ↦ 10 * c + r`, an update whose result depends on the order of the digits. The test
-checks the value of a run and the error that `Choreo.rbrSoundness_repeatUp_uniform` puts at each
-of the three challenges: `10` and `11` at the rounds and `20` at the tail. -/
+checks the value of a run. It also checks the error that `Choreo.rbrSoundness_repeatUp_uniform`
+puts at each of the three challenges: `10` and `11` at the rounds and `20` at the tail. -/
 
 section digits
 
@@ -430,8 +431,8 @@ def digitError : ChallengeNode oracleRoles threeDigits → ℝ≥0∞
   | ⟨.inr ⟨_, .inr ⟨_, .inl _⟩⟩, _⟩ => 20
   | ⟨.inr ⟨_, .inr ⟨_, .inr ⟨_, n⟩⟩⟩, _⟩ => n.elim
 
-/-- The errors that the loop theorem assembles from `10` and `11` at the rounds and `20` at the
-tail are `digitError`: each challenge gets the error of the round or tail that draws it. -/
+/-- `digitError` is what the loop theorem assembles from the errors `10` and `11` at the rounds
+and `20` at the tail. Each challenge gets the error of the round or tail that draws it. -/
 theorem repeatNodes_digitError :
     repeatNodes (M := fun _ => ℝ≥0∞) (p := fun _ => digitProto) 2 digitProto
         (fun i _ => ![10, 11] i) (fun _ => 20) =

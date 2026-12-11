@@ -12,15 +12,16 @@ public import ArkLib.ProofSystem.Fri.Choreo.Completeness
 /-!
 # Completeness of batched FRI
 
-Batched FRI (`Fri.Choreo.batchedFri`) is perfectly complete on codewords. If each of the
+Batched FRI (`Fri.Choreo.batchedFri`) is perfectly complete on codewords. Suppose each of the
 `m + 1` input words is the evaluation on `ω` of a polynomial of degree less than
-`2 ^ (∑ j, s j) * d` (`batchRel`), then every honest run of the block accepts, and the output
+`2 ^ (∑ j, s j) * d` (`batchRel`). Then every honest run of the block accepts, and the output
 satisfies FRI's final relation `finalRel`.
 
-The batching round takes `batchRel` to FRI's relation at boundary `0`, `foldRel ω s d 0`, for every
-seed: the combined word is the evaluation of the combined polynomial `∑ i, G x i • p i`
-(`Polynomial.generatorBatch_eval`), and a linear combination of polynomials of degree less than
-a bound has degree less than that bound (`Polynomial.natDegree_generatorBatch_lt`). Both facts are
+For every seed, the batching round takes `batchRel` to FRI's relation at boundary `0`,
+`foldRel ω s d 0`. Two facts give this. The combined word is the evaluation of the combined
+polynomial `∑ i, G x i • p i` (`Polynomial.generatorBatch_eval`). A linear combination of
+polynomials of degree less than a bound has degree less than that bound
+(`Polynomial.natDegree_generatorBatch_lt`). Both facts are
 stated for Mathlib polynomials and reach `CPolynomial` through `CPolynomial.toPoly`. The code is
 linear, and the combination of codewords is a codeword. FRI's completeness
 (`fri_perfectlyComplete`) does the rest, and `Choreo.PerfectlyComplete.bind` composes the two.
@@ -52,7 +53,7 @@ variable {m n k : ℕ} (ω : SmoothCosetFftDomain n F) (s : Fin (k + 1) → ℕ+
   (hs : ∑ j, (s j : ℕ) ≤ n) (d : ℕ+) (l : ℕ)
 
 /-- **The input relation of batched FRI**, between the `m + 1` input words `w` and the prover's
-polynomials `ps`: each word `w i` agrees with `ps i` on the domain `ω`, and `ps i` has degree less
+polynomials `ps`. Each word `w i` agrees with `ps i` on the domain `ω`, and `ps i` has degree less
 than `foldingDegree s d 0 = 2 ^ (∑ j, s j) * d`. Each input word is then a codeword of the initial
 code, and `ps i` is its polynomial. -/
 def batchRel :
@@ -62,8 +63,8 @@ def batchRel :
 
 variable {S : Type} (G : CoreDefinitions.Generator S (Fin (m + 1)) F)
 
-/-- **Perfect completeness of the batching round**: the round makes no checks, and for every seed
-`x` the combined word is the evaluation on `ω` of the combined polynomial `∑ i, G x i • ps i`, of
+/-- **Perfect completeness of the batching round**: the round makes no checks. For every seed `x`,
+the combined word is the evaluation on `ω` of the combined polynomial `∑ i, G x i • ps i`, of
 degree less than `foldingDegree s d 0`. This is FRI's relation at boundary `0`
 (`mem_foldRel_zero`). -/
 theorem batchRound_perfectlyComplete :
@@ -96,11 +97,11 @@ theorem batchRound_completeness
       (batchRel ω s d) (foldRel ω s d 0) 0 :=
   (batchRound_perfectlyComplete ω s d G).completeness _
 
-/-- **Perfect completeness of batched FRI**: if each input word is the evaluation on `ω` of a
-polynomial of degree less than `2 ^ (∑ j, s j) * d` (`batchRel`), every honest run of
-`batchedFri` accepts, and FRI's final relation `finalRel` holds. The batching round
-(`batchRound_perfectlyComplete`) and FRI (`fri_perfectlyComplete`) compose by
-`Choreo.PerfectlyComplete.bind`. -/
+/-- **Perfect completeness of batched FRI** on codewords (`batchRel`). Suppose each input word is
+the evaluation on `ω` of a polynomial of degree less than `2 ^ (∑ j, s j) * d`. Then every honest
+run of `batchedFri` accepts, and FRI's final relation `finalRel` holds.
+`Choreo.PerfectlyComplete.bind` composes the batching round (`batchRound_perfectlyComplete`) and
+FRI (`fri_perfectlyComplete`). -/
 theorem batchedFri_perfectlyComplete :
     PerfectlyComplete (batchedFri ω s hs d l G) (batchRel ω s d) (finalRel ω s d) :=
   (batchRound_perfectlyComplete ω s d G).bind (fri_perfectlyComplete ω s hs d l)

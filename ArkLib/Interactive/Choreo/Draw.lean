@@ -13,8 +13,8 @@ public import ArkLib.Interactive.Choreo.Repeat
 A round-by-round soundness statement about a script names a challenge sampler: a program that
 draws the challenge at each challenge node of the script's protocol. The sampler is a parameter of
 the security statement and never of the script. This module defines the uniform sampler, which
-draws every challenge of type `C` by `$ᵗ C`, and shows that it composes: the uniform sampler of
-`p₁.append p₂` is `combineDraw` of the uniform samplers of the parts, and the uniform sampler of a
+draws every challenge of type `C` by `$ᵗ C`, and shows that it composes. The uniform sampler of
+`p₁.append p₂` is `combineDraw` of the uniform samplers of the parts. The uniform sampler of a
 loop's protocol `repeatProtocol p n q` is `repeatNodes` of those of the rounds and the tail. These
 are the samplers that `Choreo.rbrSoundness_bindPath` and `Choreo.rbrSoundness_repeatUp` produce
 from the samplers of the parts.
@@ -41,9 +41,9 @@ from the samplers of the parts.
 `HasUniformChallenges` has an instance for each constructor of `OracleProtocol`, and one for
 `FreeM.append` and `repeatProtocol`, which instance search does not unfold. A second instance for
 `repeatProtocol p 0 q` gives a loop of zero rounds the tail's evidence for every family `p`. The
-instance for an appended protocol builds its evidence with `UniformChallenges.append`, so that
-`uniformDraw_append` is a statement about `UniformChallenges.draw` and holds by induction on the
-evidence.
+instance for an appended protocol builds its evidence with `UniformChallenges.append`. As a
+result, `uniformDraw_append` is a statement about `UniformChallenges.draw` and holds by induction
+on the evidence.
 -/
 
 @[expose] public section
@@ -61,7 +61,8 @@ abbrev Draw (p : OracleProtocol) : Type :=
   (c : ChallengeNode oracleRoles p) → ProbComp (challengeSpec oracleRoles p c)
 
 /-- **Every challenge of `p` is uniform**: evidence, by the shape of `p`, that each challenge type
-of `p` has a `SampleableType` instance, whose sampler `$ᵗ C` is uniform on `C`.
+`C` of `p` has a `SampleableType` instance. The sampler `$ᵗ C` of that instance is uniform on
+`C`.
 `UniformChallenges.draw` draws every challenge with it. -/
 inductive UniformChallenges : OracleProtocol → Type 1 where
   /-- The protocol with no moves. -/

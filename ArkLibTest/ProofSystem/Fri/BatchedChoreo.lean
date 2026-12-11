@@ -16,26 +16,27 @@ The fixture is the FRI fixture of `ArkLibTest.ProofSystem.Fri.Choreo`: `ZMod 17`
 coset `3 * ⟨2⟩`, two binary folds and final degree bound `1`. Batched FRI runs on two words, the
 evaluations of `X ^ 3 + 2 * X + 5` and of `X ^ 2 + 1`, with the generator `x ↦ ![1, x]`.
 
-1. The batching round, run on its own with the seed `3`, outputs the combined word and the
+1. The batching round runs on its own with the seed `3`. It outputs the combined word and the
    combined polynomial, and the combined word agrees with the combined polynomial.
 2. The oracle reduction of the whole block `batchedFri`, run with uniform challenges
    (`Choreo.uniformDraw`), accepts the honest words with eight queries and with none.
-3. Runs that the verifier rejects. Every uniform sample is replaced by the constant `3`, so the
-   runs are deterministic: the seed and the fold challenges are `3`, and every query position is
+3. Runs that the verifier rejects. The tests replace every uniform sample by the constant `3`,
+   which makes the runs deterministic. The seed, the fold challenges and every query position are
    `3`. A second word changed at the point `domain 3`, with the honest polynomials, fails the fold
    check at level `0` of the query at position `3`. A second word `x ↦ x ^ 4`, with the witness
    `X ^ 4`, fails the degree check of the final fold even with no queries.
-4. A log of the reads of the verifier of `batchedFri`, with the seed `3` and with the seed `0`. One
-   query to the exported word `0`, the combined word, reads input word `0` and input word `1` at
-   the requested point, even when the coefficient of word `1` is `0`. One query to the exported
-   word `1` reads the word that the prover sent, once, and no input word.
+4. A log of the reads of the verifier of `batchedFri`, with the seed `3` and with the seed `0`.
+   The exported word `0` is the combined word. One query to it reads input word `0` and input word
+   `1` at the requested point, even when the coefficient of word `1` is `0`. One query to the
+   exported word `1` reads the word that the prover sent, once, and no input word.
 5. The input language. At the radius `1 / 16` the honest words are in
-   `batchedProximityLanguage` and the changed words are not. At `1 / 8`, the equality case, the
-   changed words are in the closed language, the seed `3` is bad for them (`BatchBad`), and the
-   combined word that the batching round outputs is outside FRI's strict language.
+   `batchedProximityLanguage` and the changed words are not. The radius `1 / 8` is the equality
+   case. At that radius the changed words are in the closed language, and the seed `3` is bad for
+   them (`BatchBad`). The combined word that the batching round outputs is outside FRI's strict
+   language.
 6. Axiom guards on the completeness and soundness theorems, and `batchedFri_soundness`
-   instantiated on the fixture at `θ = δ = 1 / 16` with eight queries, where item 5 shows that
-   the changed words are outside the input language.
+   instantiated on the fixture at `θ = δ = 1 / 16` with eight queries. Item 5 shows that the
+   changed words are outside the input language at that radius.
 -/
 
 /--
@@ -173,9 +174,9 @@ private def acceptsAtThree (l : ℕ) (ws : Fin 2 → ZMod 17 → ZMod 17)
 /-! ### Rejected runs -/
 
 -- With every sample `3`, the honest words are accepted. The changed second word is rejected by
--- the fold check of the query at position `3`, and accepted with no queries. The second word
--- `x ↦ x ^ 4` with the witness `X ^ 4` folds, with the seed `3`, to a final polynomial of degree
--- `1`, which the degree check rejects with eight queries and with none.
+-- the fold check of the query at position `3`, and accepted with no queries. With the seed `3`,
+-- the second word `x ↦ x ^ 4` with the witness `X ^ 4` folds to a final polynomial of degree `1`.
+-- The degree check rejects it with eight queries and with none.
 /-- info: (true, false, true, false, false) -/
 #guard_msgs in
 #eval
@@ -191,8 +192,8 @@ words, and `none` for a query to a word that the prover sent. -/
 private abbrev Read := Option (Fin 2 × ZMod 17)
 
 /-- Answer the queries of the input words and of the prover's words from `data`, and append each
-query to the log: a query `(i, y)` to the input words as `some (i, y)`, a query to a word that the
-prover sent as `none`. -/
+query to the log. The log records a query `(i, y)` to the input words as `some (i, y)` and a query
+to a word that the prover sent as `none`. -/
 private def loggingAnswer {M : OracleBundle}
     (data : ((batchInput (ZMod 17) 1).bundle.sum M).Data) :
     QueryImpl ((batchInput (ZMod 17) 1).bundle.sum M).spec (StateM (List Read)) where
@@ -204,8 +205,9 @@ private def loggingAnswer {M : OracleBundle}
     modify (· ++ [none])
     pure (((batchInput (ZMod 17) 1).bundle.sum M).answer data (.inr q))
 
-/-- The reads of one query `(j, domain 5)` to the exported history of `bfri 1`, on the honest run
-whose uniform samples all come from `coins`, with whether its answer is the value of word `j`. -/
+/-- The reads of one query `(j, domain 5)` to the exported history of `bfri 1`, together with
+whether its answer is the value of word `j`. The query is made on the honest run whose uniform
+samples all come from `coins`. -/
 private def queryLog (coins : QueryImpl unifSpec Id) (j : Fin 2) : Bool × List Read :=
   let outcome := Id.run (simulateQ coins (batchedOutcome 1 (words polys) polys))
   let V := Choreo.oracleVerifier (bfri 1)
@@ -217,10 +219,11 @@ private def queryLog (coins : QueryImpl unifSpec Id) (j : Fin 2) : Bool × List 
   let value : ZMod 17 := r.1
   (value == (V.outputMap () v).f data j (domain 5), r.2)
 
--- The query point `domain 5` is `3 * 2 ^ 5 = 11`. With the seed `3` (`threeCoins`) and with the
--- seed `0` (`noCoins`), a query to the combined word `0` reads input word `0` and then input word
--- `1`, both at `11`, even when the coefficient of word `1` is `0`. A query to word `1` makes one
--- read, of the word that the prover sent, and no read of the input words.
+-- The query point `domain 5` is `3 * 2 ^ 5 = 11`. The tests use the seed `3` (`threeCoins`) and
+-- the seed `0` (`noCoins`). With either seed, a query to the combined word `0` reads input word `0`
+-- and then input word `1`, both at `11`. This holds even when the coefficient of word `1` is `0`.
+-- A query to word `1` makes one read, of the word that the prover sent, and no read of the input
+-- words.
 /-- info: (true, true, true, true) -/
 #guard_msgs in
 #eval
@@ -239,7 +242,7 @@ private noncomputable abbrev initialCode : Submodule (ZMod 17) (Fin (2 ^ 3) → 
 /-- The degree bound of the initial code is `4`. -/
 private theorem initialDegree : 2 ^ (∑ j, (schedule j : ℕ)) * ((1 : ℕ+) : ℕ) = 4 := by decide
 
-/-- The word `Pi.single j e` with `e ≠ 0` is not in the initial code: a polynomial of degree less
+/-- The word `Pi.single j e` with `e ≠ 0` is not in the initial code. A polynomial of degree less
 than `4` that vanishes at the seven other points is zero. -/
 private theorem single_not_mem_initialCode (j : Fin (2 ^ 3)) {e : ZMod 17} (he : e ≠ 0) :
     Pi.single j e ∉ initialCode := by
@@ -412,8 +415,8 @@ private theorem batchBad_three : BatchBad domain schedule 1 gen (1 / 8) changedW
       simpa [Finset.sum_apply, batchStack, Matrix.of_apply] using h
 
 /-- **The equality case: the combined word is outside FRI's strict language at `1 / 8`.** The
-batching round with the seed `3` outputs the combined changed word, which is a codeword plus
-`Pi.single 3 3`, so it is at distance at least `1 / 8` from every codeword. -/
+batching round with the seed `3` outputs the combined changed word. That word is a codeword plus
+`Pi.single 3 3`. Therefore it is at distance at least `1 / 8` from every codeword. -/
 private theorem combined_not_mem_proximityLanguage :
     ((Fin.elim0, (combineWords (gen 3)).f changedWords) :
         (Fin 0 → ZMod 17) × (historySlot (ZMod 17) 0).bundle.Data) ∉

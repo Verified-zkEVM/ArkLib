@@ -384,9 +384,9 @@ theorem card_challengeNodesOn_append :
       exact card_challengeNodesOn_receiver (next := fun b => (next b).append fun path' =>
         protocol₂ ⟨b, path'⟩) h b path
 
-/-- **Errors along an appended protocol.** The errors that `combineDraw` combines, summed along a
-path of `p₁.append p₂`, are the errors of `ε₁` along the first part of the path (`Path.split`) plus
-the errors of `ε₂` along the second part. With `OracleVerifier.soundness_of_rbrSoundness`, this
+/-- **Errors along an appended protocol.** Sum the errors that `combineDraw` combines along a path
+of `p₁.append p₂`. The result is the sum of `ε₁` along the first part of the path (`Path.split`)
+plus the sum of `ε₂` along the second part. With `OracleVerifier.soundness_of_rbrSoundness`, this
 bounds the soundness error of a chain whose stages have different errors by the sum of a bound
 for each stage. -/
 theorem sum_challengeNodesOn_combineDraw :

@@ -14,24 +14,24 @@ public import ArkLib.ProofSystem.Fri.Choreo.Soundness
 
 The verifier of `batchedFri ω s hs d l G`, with every challenge drawn uniformly, is
 round-by-round sound and sound for joint proximity to the initial Reed–Solomon code
-`C = code ω (2 ^ (∑ j, s j) * d)`. An input, the `m + 1` words, is in the language
+`C = code ω (2 ^ (∑ j, s j) * d)`. An input is the `m + 1` words. It is in the language
 `batchedProximityLanguage ω s d δ` when the words, read on the domain `ω`, are jointly `δ`-close to
-`C`: `jointProximity C (batchStack ω w) δ`, which says that the interleaved word has relative
+`C`. That condition is `jointProximity C (batchStack ω w) δ`: the interleaved word has relative
 distance at most `δ` from the interleaved code. The output language is `Set.univ`, as for FRI.
 
 The batching round is round-by-round sound from `batchedProximityLanguage` to FRI's input language
 `proximityLanguage ω s d δ` (`batchRound_rbrSoundness`), with one bad event at the seed.
 
-* At the seed `x`, the event `BatchBad` is that the combined word `∑ i, G x i • u i` of the input
-  words `u i` on `ω` has relative distance at most `δ` from `C`. If the input words are not jointly
-  `δ`-close to `C`, a uniform seed makes it occur with probability at most `caError G C δ δ`
-  (`ProximityGap.prob_le_caError`).
+* At the seed `x`, the event `BatchBad` is that the combined word has relative distance at most
+  `δ` from `C`. The combined word is `∑ i, G x i • u i`, where `u i` are the input words on `ω`.
+  If the input words are not jointly `δ`-close to `C`, a uniform seed makes the event occur with
+  probability at most `caError G C δ δ` (`ProximityGap.prob_le_caError`).
 * If the event does not occur, the combined word has relative distance more than `δ` from `C`.
   FRI's input, the history of the combined word, then lies outside FRI's language
   `proximityLanguage ω s d δ`, the strict `δ`-neighborhood of `C`
-  (`combineWords_not_mem_proximityLanguage`). The two radii fit: the event uses the closed
-  inequality `≤ δ` and FRI's language the strict one, and the complement of the closed event lies
-  inside the complement of the strict language.
+  (`combineWords_not_mem_proximityLanguage`). The two radii fit. The event uses the closed
+  inequality `≤ δ`, and FRI's language uses the strict one. The complement of the closed event
+  therefore lies inside the complement of the strict language.
 
 `Choreo.rbrSoundness_bind` composes the batching round with `fri_rbrSoundness`. The error is
 `caError G C δ δ` at the seed followed by FRI's errors (`batchedFriRbrError`). Every path meets the
@@ -78,9 +78,9 @@ def batchStack (w : Fin (m + 1) → F → F) : WordStack F (Fin (m + 1)) (Fin (2
 variable (s : Fin (k + 1) → ℕ+) (hs : ∑ j, (s j : ℕ) ≤ n) (d : ℕ+) (l : ℕ)
 
 /-- **The input words jointly close to the initial code.** The `m + 1` words, read on the domain
-`ω`, are jointly `δ`-close to the code of degree less than `2 ^ (∑ j, s j) * d`: the interleaved
-word has relative distance at most `δ` from the interleaved code (`jointProximity`). The
-statement, `()`, plays no role. -/
+`ω`, are jointly `δ`-close to the code of degree less than `2 ^ (∑ j, s j) * d`. That is, the
+interleaved word has relative distance at most `δ` from the interleaved code (`jointProximity`).
+The statement, `()`, plays no role. -/
 def batchedProximityLanguage (δ : ℝ≥0) : Set (Unit × (batchInput F m).bundle.Data) :=
   {x | jointProximity
     ((code ω (2 ^ (∑ j, (s j : ℕ)) * (d : ℕ)) : Submodule F (Fin (2 ^ n) → F)) :
@@ -89,8 +89,9 @@ def batchedProximityLanguage (δ : ℝ≥0) : Set (Unit × (batchInput F m).bund
 variable {S : Type} (G : CoreDefinitions.Generator S (Fin (m + 1)) F) (θ : ℝ) (δ : ℝ≥0)
 
 /-- **The bad event at the seed.** The seed `x` is bad for the input words `w` when their
-combination `∑ i, G x i • batchStack ω w i` has relative distance at most `δ` from the code of
-degree less than `2 ^ (∑ j, s j) * d`. This is the event that `caError` bounds. -/
+combination has relative distance at most `δ` from the code of degree less than
+`2 ^ (∑ j, s j) * d`. The combination is `∑ i, G x i • batchStack ω w i`. This is the event that
+`caError` bounds. -/
 def BatchBad (w : Fin (m + 1) → F → F) (x : S) : Prop :=
   δᵣ(∑ i, G x i • batchStack ω w i,
     ((code ω (2 ^ (∑ j, (s j : ℕ)) * (d : ℕ)) : Submodule F (Fin (2 ^ n) → F)) :
@@ -145,8 +146,8 @@ def batchBadEvents (x : Unit × (batchInput F m).bundle.Data) :
 
 omit [SampleableType F] in
 /-- **Round-by-round soundness of the batching round**, from `batchedProximityLanguage` to FRI's
-input language `proximityLanguage ω s d δ`, with the uniform sampler and error `caError G C δ δ`,
-where `C` is the code of degree less than `2 ^ (∑ j, s j) * d`. The seed is bad with probability
+input language `proximityLanguage ω s d δ`, with the uniform sampler and error `caError G C δ δ`.
+Here `C` is the code of degree less than `2 ^ (∑ j, s j) * d`. The seed is bad with probability
 at most `caError G C δ δ` (`prob_batchBad_le`), and a seed that is not bad leaves FRI a far word
 (`combineWords_not_mem_proximityLanguage`). -/
 theorem batchRound_rbrSoundness :
@@ -163,8 +164,8 @@ theorem batchRound_rbrSoundness :
   exact combineWords_not_mem_proximityLanguage ω s d G δ w r (fun h => hocc (.inl h)) hout
 
 /-- **The round-by-round errors of batched FRI**, at the challenge nodes of
-`batchedFriProtocol`: `caError G C δ δ` at the seed, where `C` is the code of degree less than
-`2 ^ (∑ j, s j) * d`, and FRI's errors `friRbrError` at the challenges after it. -/
+`batchedFriProtocol`: `caError G C δ δ` at the seed and FRI's errors `friRbrError` at the
+challenges after it. Here `C` is the code of degree less than `2 ^ (∑ j, s j) * d`. -/
 noncomputable def batchedFriRbrError :
     ChallengeNode oracleRoles (batchedFriProtocol F S n k l) → ℝ≥0∞ :=
   combineDraw (m := fun _ => ℝ≥0∞) oracleRoles (batchProtocol S) _
@@ -173,9 +174,9 @@ noncomputable def batchedFriRbrError :
         Set (Fin (2 ^ n) → F)) δ δ)
     fun _ => friRbrError ω s d l θ δ
 
-/-- Every path of batched FRI meets the seed once and then follows a path of FRI: the errors
-`batchedFriRbrError` along a path sum to at most
-`caError G C δ δ + (∑ j, foldingError j + ENNReal.ofReal (1 - min θ δ) ^ l)`. -/
+/-- The errors `batchedFriRbrError` along a path of batched FRI sum to at most
+`caError G C δ δ + (∑ j, foldingError j + ENNReal.ofReal (1 - min θ δ) ^ l)`. Every path meets the
+seed once and then follows a path of FRI. -/
 theorem sum_challengeNodesOn_batchedFriRbrError_le
     (path : Path (batchedFriProtocol F S n k l)) :
     ∑ c ∈ challengeNodesOn oracleRoles (batchedFriProtocol F S n k l) path,
@@ -192,9 +193,9 @@ theorem sum_challengeNodesOn_batchedFriRbrError_le
   exact (sum_challengeNodesOn_combineDraw (batchProtocol S) (fun _ => friProtocol F n k l) _ _
     path).le.trans (add_le_add (hbatch _ _) (sum_challengeNodesOn_friRbrError_le ω s d l θ δ _))
 
-/-- **Round-by-round soundness of batched FRI.** For input words that are not jointly `δ`-close to
-the initial code, the verifier of `batchedFri`, with the uniform sampler of its protocol, is
-round-by-round sound with error `caError G C δ δ` at the seed and FRI's errors `friRbrError` at the
+/-- **Round-by-round soundness of batched FRI.** The verifier of `batchedFri`, with the uniform
+sampler of its protocol, is round-by-round sound for input words that are not jointly `δ`-close to
+the initial code. The error is `caError G C δ δ` at the seed and FRI's errors `friRbrError` at the
 later challenges (`batchedFriRbrError`). The output language is `Set.univ`. The batching round
 (`batchRound_rbrSoundness`) ends in FRI's input language `proximityLanguage`, and
 `Choreo.rbrSoundness_bind` composes it with `fri_rbrSoundness`. -/
@@ -206,8 +207,8 @@ theorem batchedFri_rbrSoundness :
   exact rbrSoundness_bind _ _ (batchRound_rbrSoundness ω s d G δ)
     (fri_rbrSoundness ω s hs d l θ δ)
 
-/-- **Soundness of batched FRI.** For input words that are not jointly `δ`-close to the initial
-code `C`, the verifier of `batchedFri`, with every challenge drawn uniformly, accepts with
+/-- **Soundness of batched FRI.** Suppose the input words are not jointly `δ`-close to the initial
+code `C`. Then the verifier of `batchedFri`, with every challenge drawn uniformly, accepts with
 probability at most `caError G C δ δ + ∑ j, foldingError j + ENNReal.ofReal (1 - min θ δ) ^ l`.
 The output language is `Set.univ`. The theorem holds for every generator `G`, radius `θ` and radius
 `δ`, with no hypothesis beyond the schedule fit `hs`. The bound is `batchedFri_rbrSoundness` summed

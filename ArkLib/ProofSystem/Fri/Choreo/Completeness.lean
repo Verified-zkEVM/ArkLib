@@ -11,9 +11,9 @@ public import ArkLib.ProofSystem.Fri.Choreo.Protocol
 /-!
 # Completeness of FRI
 
-This file proves that FRI (`Fri.Choreo.fri`) is perfectly complete on codewords: if the input
-word is the evaluation on `ω` of a polynomial of degree less than `2 ^ (∑ j, s j) * d`, and the
-folds fit in the domain (`∑ j, s j ≤ n`), then every honest run of the block accepts, and the
+This file proves that FRI (`Fri.Choreo.fri`) is perfectly complete on codewords. Suppose the
+input word is the evaluation on `ω` of a polynomial of degree less than `2 ^ (∑ j, s j) * d`, and
+the folds fit in the domain (`∑ j, s j ≤ n`). Then every honest run of the block accepts, and the
 output satisfies `finalRel`. The proof uses no legacy code.
 
 `fri_completeness` is the codeword completeness counterpart of the legacy
@@ -22,7 +22,7 @@ word to its scheduled domain and moving the final polynomial from the legacy ora
 public statement. They differ as follows:
 
 * **Output relation.** The legacy theorem relates the terminal evaluations at radius zero. Here
-  `finalRel` relates the whole word history to a list of folded polynomials, and it states that
+  `finalRel` relates the whole word history to a list of folded polynomials. It also states that
   the prover's final witness is the public final polynomial.
 * **Words off their domains.** The output oracle answers every point of `F`, and `finalRel` states
   that each later word equals its polynomial on all of `F`. Two histories that agree on every
@@ -84,11 +84,12 @@ def FoldsWith {i : ℕ} (h : i ≤ k + 1) (α : Fin i → F) (Q : Fin (i + 1) �
   ∀ j : Fin i, Q j.succ = fold s (Fin.castLE h j) (Q j.castSucc) (α j)
 
 /-- **The relation at boundary `i`**, after `i` fold rounds, between the challenges `α`, the words
-`w` and the prover's polynomial `p`. There are polynomials `Q 0, …, Q i` such that each is the fold
-of the one before it, the input word `w 0` agrees with `Q 0` on the domain `ω`, every later word
-`w j` is the evaluation map of `Q j`, `p` is `Q i`, and `p` has degree less than
-`foldingDegree s d i`. At boundary `0` this says that the input word is the evaluation of `p` on `ω`
-and that `p` has degree less than `2 ^ (∑ j, s j) * d` (`mem_foldRel_zero`). -/
+`w` and the prover's polynomial `p`. There are polynomials `Q 0, …, Q i` that meet four
+conditions. Each is the fold of the one before it, and the input word `w 0` agrees with `Q 0` on
+the domain `ω`. Every later word `w j` is the evaluation map of `Q j`. Finally, `p` is `Q i` and
+has degree less than `foldingDegree s d i`. At boundary `0` this says that the input word is the
+evaluation of `p` on `ω` and that `p` has degree less than `2 ^ (∑ j, s j) * d`
+(`mem_foldRel_zero`). -/
 def foldRel (i : Fin (k + 1)) :
     Set (((Fin i → F) × (Fin (i + 1) → F → F)) × CPolynomial F) :=
   {x | ∃ Q : Fin (i + 1) → CPolynomial F, FoldsWith s i.isLt.le x.1.1 Q ∧
@@ -124,8 +125,8 @@ theorem FoldsWith.snoc {i : ℕ} (h : i + 1 ≤ k + 1) {α : Fin i → F}
   | last => simp only [Fin.succ_last, Fin.snoc_last, Fin.snoc_castSucc]; rfl
   | cast j => simp only [Fin.succ_castSucc, Fin.snoc_castSucc]; exact hQ j
 
-/-- **The honest fold round keeps the relation**: from boundary `i` to boundary `i + 1`, with the
-challenge `β`, the new word `fold s i p β` and the new polynomial `fold s i p β`. -/
+/-- **The honest fold round keeps the relation** from boundary `i` to boundary `i + 1`. With the
+challenge `β`, the new word and the new polynomial are both `fold s i p β`. -/
 theorem foldRel_succ (i : Fin k) {α : Fin i → F} {w : Fin (i + 1) → F → F} {p : CPolynomial F}
     (h : ((α, w), p) ∈ foldRel ω s d i.castSucc) (β : F) :
     ((Fin.snoc α β, Fin.snoc (α := fun _ => F → F) w fun y => (fold s i.castSucc p β).eval y),
@@ -147,8 +148,8 @@ theorem foldRel_succ (i : Fin k) {α : Fin i → F} {w : Fin (i + 1) → F → F
       rfl
     | cast j => simp only [Fin.succ_castSucc, Fin.snoc_castSucc]; exact hw j
 
-/-- **Perfect completeness of fold round `i`**: every honest run of the round accepts, and it takes
-the relation at boundary `i` to the relation at boundary `i + 1` (`foldRel_succ`). -/
+/-- **Perfect completeness of fold round `i`**: every honest run of the round accepts. The round
+takes the relation at boundary `i` to the relation at boundary `i + 1` (`foldRel_succ`). -/
 theorem foldRound_perfectlyComplete (i : Fin k) :
     PerfectlyComplete (foldRound s i) (foldRel ω s d i.castSucc) (foldRel ω s d i.succ) := by
   rintro ⟨α, w⟩ p hrel obs hobs
@@ -168,10 +169,10 @@ theorem foldRound_completeness (i : Fin k)
   (foldRound_perfectlyComplete ω s d i).completeness _
 
 /-- **The relation after the final fold**, between the statement `(α, q)`, the words `w` and the
-prover's polynomial. There are polynomials `Q 0, …, Q (k + 1)` such that each is the fold of the one
-before it, the input word `w 0` agrees with `Q 0` on the domain `ω`, every later word `w j` is the
-evaluation map of `Q j`, `q` is `Q (k + 1)` with degree less than `d`, and the prover holds `q`. The
-query round keeps this relation (`queryRound_completeness`). -/
+prover's polynomial. There are polynomials `Q 0, …, Q (k + 1)` that meet four conditions. Each is
+the fold of the one before it, and the input word `w 0` agrees with `Q 0` on the domain `ω`. Every
+later word `w j` is the evaluation map of `Q j`. Finally, `q` is `Q (k + 1)` with degree less than
+`d`, and the prover holds `q`. The query round keeps this relation (`queryRound_completeness`). -/
 def finalRel : Set ((FinalStatement F k × (Fin (k + 1) → F → F)) × CPolynomial F) :=
   {x | ∃ Q : Fin (k + 2) → CPolynomial F, FoldsWith s le_rfl x.1.1.1 Q ∧
     (∀ z, x.1.2 0 (ω z) = (Q 0).eval (ω z)) ∧
@@ -216,11 +217,11 @@ theorem finalFold_completeness
       (foldRel ω s d (Fin.last k)) (finalRel ω s d) 0 :=
   (finalFold_perfectlyComplete ω s d).completeness _
 
-/-- **Honest words pass every fold check.** If the words are the evaluations of polynomials
-`Q 0, …, Q (k + 1)` that fold into each other with the challenges `α`, and the folds fit in the
-domain, then the check of every query `z` at every level `i` passes. The values that the check
-reads are the values of `Q i` on the fiber of `z`, and the folded value is the value of `Q (i + 1)`
-at the next point. `roundConsistencyCheck_eq_true_of_pow_eq` therefore applies. -/
+/-- **Honest words pass every fold check.** Let the words be the evaluations of polynomials
+`Q 0, …, Q (k + 1)` that fold into each other with the challenges `α`. If the folds fit in the
+domain, the check of every query `z` at every level `i` passes. The check reads the values of `Q i`
+on the fiber of `z`. The folded value is the value of `Q (i + 1)` at the next point.
+`roundConsistencyCheck_eq_true_of_pow_eq` therefore applies. -/
 theorem foldConsistent_eq_true {α : Fin (k + 1) → F}
     {w : Fin (k + 1) → F → F} {Q : Fin (k + 2) → CPolynomial F} (hQ : FoldsWith s le_rfl α Q)
     (hw0 : ∀ z, w 0 (ω z) = (Q 0).eval (ω z))
@@ -254,7 +255,7 @@ theorem foldConsistent_eq_true {α : Fin (k + 1) → F}
   simp only [hval]
   exact hcheck
 
-/-- **Perfect completeness of the query round**: if the folds fit in the domain, the honest
+/-- **Perfect completeness of the query round**, when the folds fit in the domain. The honest
 words pass every fold check, and the relation `finalRel` holds after the round as before. -/
 theorem queryRound_perfectlyComplete (l : ℕ) :
     PerfectlyComplete (queryRound ω s hs l) (finalRel ω s d) (finalRel ω s d) := by
@@ -296,10 +297,11 @@ theorem foldRelNat_of_lt (i : ℕ) (h : i < k + 1) : foldRelNat ω s d i = foldR
   dite_eq_left h
 
 /-- **Perfect completeness of FRI**: from a codeword (`foldRel ω s d 0`, see `mem_foldRel_zero`),
-every honest run of `fri` accepts, and the final relation `finalRel` holds. The fold rounds
-(`foldRound_perfectlyComplete`) compose by `Choreo.PerfectlyComplete.repeatUp` through the
-relations `foldRel ω s d i`, in front of the final fold (`finalFold_perfectlyComplete`) and the
-query round (`queryRound_perfectlyComplete`), which compose by `Choreo.PerfectlyComplete.bind`. -/
+every honest run of `fri` accepts, and the final relation `finalRel` holds.
+`Choreo.PerfectlyComplete.repeatUp` composes the fold rounds (`foldRound_perfectlyComplete`)
+through the relations `foldRel ω s d i`. They come before the final fold
+(`finalFold_perfectlyComplete`) and the query round (`queryRound_perfectlyComplete`), which
+`Choreo.PerfectlyComplete.bind` composes. -/
 theorem fri_perfectlyComplete (l : ℕ) :
     PerfectlyComplete (fri ω s hs d l) (foldRel ω s d 0) (finalRel ω s d) := by
   have h := PerfectlyComplete.repeatUp (m := .oracle) (T := fun i => Fin i → F)
@@ -316,9 +318,9 @@ theorem fri_perfectlyComplete (l : ℕ) :
   rw [foldRelNat_of_lt ω s d 0 (by omega)] at h
   exact h
 
-/-- **Completeness of FRI**: the oracle reduction of `fri` is complete with error `0` from a
-codeword (`foldRel ω s d 0`) to the final relation `finalRel`, for every challenge oracle
-(`fri_perfectlyComplete`). -/
+/-- **Completeness of FRI**: for every challenge oracle, the oracle reduction of `fri` is complete
+with error `0` from a codeword (`foldRel ω s d 0`) to the final relation `finalRel`. The proof is
+`fri_perfectlyComplete`. -/
 theorem fri_completeness (l : ℕ)
     (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles (friProtocol F n k l))) :
     (Choreo.oracleReduction (fri ω s hs d l)).completeness oracle (foldRel ω s d 0)

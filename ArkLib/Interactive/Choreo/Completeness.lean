@@ -13,18 +13,18 @@ public import ArkLib.Interactive.Choreo.Repeat
 # Perfect completeness of composed scripts
 
 This module proves that `Choreo.bindPath`, `Choreo.bind` and `Choreo.repeatUp` preserve perfect
-completeness. Perfect completeness is stated on the joint run (`Choreo.jointRun`), the meaning of
-a script in which the honest prover and the verifier run together: `Choreo.PerfectlyComplete s
-relIn relOut` says that every possible outcome of the joint run on an input in `relIn` accepts,
-and that the prover's output lies in `relOut`. The theorem
+completeness. Perfect completeness is stated on the joint run (`Choreo.jointRun`). The joint run
+is the meaning of a script in which the honest prover and the verifier run together.
+`Choreo.PerfectlyComplete s relIn relOut` says that every possible outcome of the joint run on an
+input in `relIn` accepts, and that the prover's output lies in `relOut`. The theorem
 `Choreo.oracleReduction_completeness_of_jointRun` turns it into completeness with error `0` of the
 projected oracle reduction, for every challenge oracle (`Choreo.PerfectlyComplete.completeness`).
 
 The composition theorems rest on one decomposition of the joint run of `s₁.bindPath s₂`
-(`Choreo.support_jointRunAux_bindPath`): every possible outcome of the composed run is the outcome
-of a run of `s₂` started from a possible outcome of `s₁`, with the intermediate statement, the
-intermediate oracle data and the prover's state that `s₁` outputs, and with the verdict of `s₁` as
-the running verdict.
+(`Choreo.support_jointRunAux_bindPath`). Every possible outcome of the composed run is the outcome
+of a run of `s₂` started from a possible outcome of `s₁`. That run of `s₂` starts with the
+intermediate statement, the intermediate oracle data and the prover's state that `s₁` outputs. Its
+running verdict is the verdict of `s₁`.
 
 ## Main definitions
 
@@ -45,16 +45,16 @@ the running verdict.
 
 ## Implementation notes
 
-The decomposition is a statement about supports, proved by induction on `s₁` together with
-`support_simulateQ_of_support_eq_univ`: the joint run lifts each sub-run into the challenge oracle
-of a larger protocol by a lift that answers every query, which keeps the support. A check is a
+The decomposition is a statement about supports. Its proof is an induction on `s₁` that uses
+`support_simulateQ_of_support_eq_univ`. The joint run lifts each sub-run into the challenge oracle
+of a larger protocol. Each lift answers every query and therefore keeps the support. A check is a
 `verifierRun` step (`Choreo.check`) and needs no case of its own.
 
-Completeness with an error, where the errors of the parts add, is intended, not existing. It
-needs the distribution of the joint run of `s₁.bindPath s₂` as the joint run of `s₁` followed by
-that of `s₂`, with the challenge queries of each lifted into the appended protocol, and a
-factorization of the challenge oracle of `combineDraw` into the two samplers. Neither law is
-proved here.
+Completeness with an error, where the errors of the parts add, is intended but does not exist yet.
+It needs two laws. The first writes the distribution of the joint run of `s₁.bindPath s₂` as the
+joint run of `s₁` followed by that of `s₂`. In that law, the challenge queries of each part are
+lifted into the appended protocol. The second factors the challenge oracle of `combineDraw` into the
+two samplers. Neither law is proved here.
 -/
 
 @[expose] public section
@@ -68,8 +68,8 @@ open PFunctor FreeM OracleComp
 
 section lifts
 
-/-- The lift of a sub-run below a move keeps its support: it answers each coin query by a coin
-query and each challenge query by a challenge query, which may return any value. -/
+/-- The lift of a sub-run below a move keeps its support. The lift answers each coin query by a
+coin query and each challenge query by a challenge query, which may return any value. -/
 theorem support_simulateQ_liftChalChild {P : PFunctor.{1, 0}} (roles : PFunctor.Lens P rolePoly0)
     {a : P.A} {next : P.B a → FreeM P Unit} (b : P.B a) {α : Type}
     (oa : OracleComp (unifSpec + challengeSpec roles (next b)) α) :
@@ -158,10 +158,10 @@ private theorem isSome_ite_some_none {α : Type} (b : Bool) (x : α) :
   cases b <;> rfl
 
 /-- **The possible outcomes of a composition.** Every possible outcome `obs` of the joint run of
-`s₁.bindPath s₂` agrees, in the prover's output and the verdict, with a possible outcome `o₂` of
-the joint run of `s₂`, started from a possible outcome `o₁` of `s₁`: on the path of `o₁`'s
-transcript and its output statement, with its output oracle data and the prover's final state,
-and with the running verdict that `o₁` accepted. -/
+`s₁.bindPath s₂` agrees with a possible outcome `o₂` of the joint run of `s₂` in the prover's
+output and the verdict. That run of `s₂` starts from a possible outcome `o₁` of `s₁`. It runs on
+the path of `o₁`'s transcript and its output statement, with its output oracle data and the
+prover's final state. Its running verdict is whether `o₁` accepted. -/
 theorem support_jointRunAux_bindPath : {m : Mode} → {c : OracleScope} → {Mid Out : OracleBundle} →
     {P Q R StmtMid StmtOut : Type} → {p₁ : m.Tree} → {p₂ : Path p₁ → m.Tree} →
     (s₁ : Choreo m c Mid P Q StmtMid p₁) →
@@ -242,11 +242,11 @@ theorem support_jointRunAux_bindPath : {m : Mode} → {c : OracleScope} → {Mid
 
 /-! ### Perfect completeness -/
 
-/-- **Perfect completeness on the joint run.** For every input `(stmt, w) ∈ relIn`, every possible
-outcome of the joint run of `s` from the statement `stmt.1`, the oracle data `stmt.2` and the
-prover's state `w` accepts the prover's output claim, and that claim with the prover's final
-state lies in `relOut`. It holds in both modes. In oracle mode it gives completeness with error
-`0` of the projected oracle reduction (`PerfectlyComplete.completeness`). -/
+/-- **Perfect completeness on the joint run.** For every input `(stmt, w) ∈ relIn`, consider the
+joint run of `s` from the statement `stmt.1`, the oracle data `stmt.2` and the prover's state `w`.
+Every possible outcome of that run accepts the prover's output claim, and that claim with the
+prover's final state lies in `relOut`. It holds in both modes. In oracle mode it gives completeness
+with error `0` of the projected oracle reduction (`PerfectlyComplete.completeness`). -/
 def PerfectlyComplete {m : Mode} {In Out : OracleBundle} {StmtIn P Q StmtOut : Type}
     {p : m.Tree} (s : StmtIn → Choreo m (.base In) Out P Q StmtOut p)
     (relIn : Set ((StmtIn × In.Data) × P)) (relOut : Set ((StmtOut × Out.Data) × Q)) : Prop :=
@@ -268,9 +268,9 @@ theorem completeness {p : OracleProtocol}
     (oracleReduction s).completeness oracle relIn relOut 0 :=
   oracleReduction_completeness_of_jointRun s relIn relOut h oracle
 
-/-- **Perfect completeness of `bindPath`.** If `s₁` is perfectly complete from `relIn` to
-`relMid`, and `s₂ path` is perfectly complete from `relMid` to `relOut` on every path of `s₁`'s
-protocol, the composition is perfectly complete from `relIn` to `relOut`. -/
+/-- **Perfect completeness of `bindPath`.** Suppose `s₁` is perfectly complete from `relIn` to
+`relMid`. Suppose also that `s₂ path` is perfectly complete from `relMid` to `relOut` on every
+path of `s₁`'s protocol. Then the composition is perfectly complete from `relIn` to `relOut`. -/
 theorem bindPath {p₁ : m.Tree} {p₂ : Path p₁ → m.Tree}
     {s₁ : StmtIn → Choreo m (.base In) Mid P Q StmtMid p₁}
     {s₂ : (path : Path p₁) → StmtMid → Choreo m (.base Mid) Out Q R StmtOut (p₂ path)}

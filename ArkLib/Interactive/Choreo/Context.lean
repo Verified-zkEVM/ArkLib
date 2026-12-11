@@ -493,8 +493,8 @@ in proofs:
   `List.forIn_yield_eq_foldlM`. -/
 
 /-- **Evaluating a monadic left fold.** `l.foldlM f init` makes the checks of `f s x` for the
-elements `x` of `l` in order, where `s` is the state that the earlier steps returned, starting at
-`init`. It returns the state after the last step. -/
+elements `x` of `l`, in order. Here `s` is the state that the earlier steps returned, starting at
+`init`. The fold returns the state after the last step. -/
 @[simp] theorem eval_foldlM {c : OracleScope} {α σ : Type} (d : c.bundle.Data)
     (f : σ → α → VerifierComp c σ) (l : List α) (init : σ) :
     (l.foldlM f init).eval d =
@@ -519,18 +519,18 @@ produces this form from a loop `for x in l do f x`. -/
   | nil => rfl
   | cons x l ih => simp only [List.foldlM_cons, eval_monadBind, ih, List.flatMap_cons]
 
-/-- **Evaluating a `for` loop.** If the body `f` of the loop `forIn l init f` never stops the loop
-(it returns `ForInStep.yield`, never `ForInStep.done`), the loop makes the checks of `f x s` for
-the elements `x` of `l` in order, where `s` is the state that the earlier iterations returned,
-starting at `init`. It returns the state after the last iteration.
+/-- **Evaluating a `for` loop.** Suppose the body `f` of the loop `forIn l init f` never stops the
+loop: it returns `ForInStep.yield`, never `ForInStep.done`. Then the loop makes the checks of
+`f x s` for the elements `x` of `l`, in order. Here `s` is the state that the earlier iterations
+returned, starting at `init`. The loop returns the state after the last iteration.
 
 Lean elaborates `for x in l do` with `let mut` state to such a loop. `simp` discharges the
 hypothesis `hf` for a body that ends in `pure (ForInStep.yield _)` and has no `break`.
 
 A body that branches with `if b then … else …` yields separately in each branch, and `simp` then
-cannot discharge `hf` and leaves the loop unevaluated. The read-back goes by hand: expose the loop
-with `simp only [program, VerifierComp.eval_monadBind]`, rewrite with
-`eval_forIn _ _ _ _ fun x _ _ => by by_cases h : b <;> simp [h]`, and compare the fold with the
+cannot discharge `hf` and leaves the loop unevaluated. The read-back is then done by hand. Expose
+the loop with `simp only [program, VerifierComp.eval_monadBind]`, and rewrite with
+`eval_forIn _ _ _ _ fun x _ _ => by by_cases h : b <;> simp [h]`. Then compare the fold with the
 intended one pointwise, with `List.foldl_ext` and the same case split. The example
 `conditionalClaim` in `ArkLibTest/Interactive/Choreo/Basic.lean` follows these steps. -/
 @[simp] theorem eval_forIn {c : OracleScope} {α σ : Type} (d : c.bundle.Data) (l : List α)

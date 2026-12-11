@@ -33,8 +33,8 @@ meaning, and the notation adds none of its own.
 ## The lines
 
 A script starts with an `input` line and ends with an `output` line or a `run` line. In the
-list, `k` is the expansion of the remaining lines, `w` is the prover's private state (the
-witness) and `data` is the data of the oracles in scope.
+list, `k` is the expansion of the remaining lines. `w` is the prover's private state (the
+witness), and `data` is the data of the oracles in scope.
 
 * `input pat, oracles F, witness w` expands to `fun pat => withInputOracles fun F => k`.
 * `prover sends oracle g : X using I := e` expands to
@@ -53,9 +53,9 @@ witness) and `data` is the data of the oracles in scope.
 
 In this module, a *move* is a `prover sends`, `verifier sends challenge`, `run` or `repeat` line.
 The final computation is the suffix of the block after its last move, which ends in the `output`
-line. A `run` or `repeat` line counts as a move even when the script it runs sends nothing. After
-the last move, queries and checks become steps of the verifier's final computation, the second
-argument of `Choreo.finish`:
+line. A `run` or `repeat` line counts as a move even when the script it runs sends nothing. The
+verifier's final computation is the second argument of `Choreo.finish`. After the last move,
+queries and checks become its steps:
 `VerifierComp.query h q >>= fun a => …`,
 `VerifierComp.ofFn n (fun (i : Fin n) => VerifierComp.query h q) >>= fun a => …`,
 `prog >>= fun v => …` and `VerifierComp.check "name" (decide φ) >>= fun _ => …`, ending in
@@ -78,19 +78,19 @@ Optional parts:
 
 ## Running other scripts: `run` and `repeat`
 
-Two lines run other scripts inside a block. In the list, `x` is the current statement, a fresh
-name that the macro binds to the input: `fun pat => let x := pat; …` if the input pattern is a
-name, and `fun x => match x with | pat => …` otherwise. A public line between the input and the
-`run` or `repeat` line may reuse the name of the input, for example
-`verifier sends challenge x : ℕ` after `input x`, and the script still runs on the input.
+Two lines run other scripts inside a block. In the list, `x` is the current statement. It is a
+fresh name that the macro binds to the input: `fun pat => let x := pat; …` if the input pattern
+is a name, and `fun x => match x with | pat => …` otherwise. A public line between the input and
+the `run` or `repeat` line may reuse the name of the input, for example
+`verifier sends challenge x : ℕ` after `input x`. The script still runs on the input.
 
 * `run e` as the last line of a block expands to `e x`. The block's output is the output of `e`,
   and the line names nothing.
 * `run pat, oracles G, witness w ← e` followed by more lines expands to
   `Choreo.bind (e x) (fun pat => withInputOracles fun G => k)`. Here `pat` names the statement that
   `e` outputs, `G` its output oracles and `w` the prover's state at its end. Without the part up
-  to `←`, an `input pat, oracles G, witness w` line right below the `run` line names them, and
-  without that line a fresh name binds the statement.
+  to `←`, an `input pat, oracles G, witness w` line right below the `run` line names them.
+  Without that line either, the macro binds the statement to a fresh name.
 * `run … ← e using M` runs `e` on the oracles that `M` selects:
   `Choreo.mapBundle (e x) (OracleMap.weaken M)` in place of `e x`. Here `M` is an oracle map from
   the oracles in scope to the input oracles of `e`. A `run` line after an oracle message of the
@@ -109,17 +109,17 @@ name, and `fun x => match x with | pat => …` otherwise. A public line between 
   for every round.
 
 The script `e` of a `run` line is any term that gives a script when it is applied to the
-statement, such as a script function `e'` or `fun x => e' (f x)`. To run `e'` on other
+statement. Examples are a script function `e'` and `fun x => e' (f x)`. To run `e'` on other
 oracles, write `run e' using M` rather than applying `Choreo.mapBundle` by hand: `mapBundle`
 takes a script whose statement is already supplied. Lifting a script along a lens of the
 statement is intended, not existing. The `witness w` clause only names the prover's state after
 the call.
 
 After a `run` or a `repeat` line, the oracles in scope are the output oracles of the script it
-runs, and the prover's state is the state at its end. The macro rejects a later use of the names
-that the block gave its oracles and its witness before the line. The public names stay in scope.
-The body of a `repeat` line has its own scope and cannot name the oracles or the witness of the
-block around it.
+runs. The prover's state is the state at the end of that script. The macro rejects a later use
+of the names that the block gave its oracles and its witness before the line. The public names
+stay in scope. The body of a `repeat` line has its own scope and cannot name the oracles or the
+witness of the block around it.
 
 The FRI protocol `Fri.Choreo.fri` (`ArkLib/ProofSystem/Fri/Choreo/Protocol.lean`) reads
 
@@ -139,11 +139,10 @@ and expands to
 
 ## Names
 
-The lines introduce names: the variables of the input pattern, the input oracles, the witness,
-the names of messages, oracles, challenges, query answers and the results of `verifier runs`
-lines, and the index of each query line
-over `i < n`, which is bound in that line only. The names of oracles and of the witness mean
-different things to the two parties.
+The lines introduce names. They name the variables of the input pattern, the input oracles and
+the witness. They also name messages, oracles, challenges, query answers and the results of
+`verifier runs` lines. A query line over `i < n` names its index, which is bound in that line
+only. The names of oracles and of the witness mean different things to the two parties.
 
 * In a prover expression (the `:= e` of a `prover sends` line and the `witness e'` of the `output`
   line), an oracle name stands for the oracle's contents. The prover function reads them from the
@@ -156,23 +155,24 @@ different things to the two parties.
   read it.
 * The witness is bound only in prover expressions.
 
-A name that rebinds an oracle or the witness would therefore refer to the private value in prover
-expressions and to the public value in verifier lines. The macro rejects it: an oracle or the
-witness needs a name that no earlier line has introduced, other than as the index of a query
-line, and no later line may reuse it, not even as the index of a query line. Public names (input
-variables, messages, challenges, query answers and run results) may be reused; the new value
-shadows the old one for both parties, as in ordinary Lean.
+A name that rebinds an oracle or the witness would therefore have two meanings. It would refer to
+the private value in prover expressions and to the public value in verifier lines. The macro
+rejects such a name. An oracle or the witness needs a name that no earlier line has introduced,
+other than as the index of a query line. No later line may reuse that name, not even as the index
+of a query line. Public names (input variables, messages, challenges, query answers and run
+results) may be reused. The new value shadows the old one for both parties, as in ordinary Lean.
 
 The clauses of the `output` line see different names. The output statement `e` is the result of
-the verifier's final computation and sees the answers of the queries and the results of the
+the verifier's final computation. It sees the answers of the queries and the results of the
 `verifier runs` lines after the last move. The `oracles M` and `witness e'` clauses lie outside
 that computation, and the macro rejects them if they mention such an answer or result.
 
 These checks look at the identifiers written in the lines, with their macro scopes, so that they
 also apply to scripts that a macro writes. They are conservative. Every identifier without a dot
 in the input pattern counts as a variable, including constructor names and type names in
-ascriptions. In the `oracles` and `witness` clauses, any identifier with the name of a final query
-answer or run result is rejected, including a local binder and a named argument `(a := e)`.
+ascriptions. In the `oracles` and `witness` clauses, the macro rejects any identifier with the
+name of a final query answer or run result. This includes a local binder and a named argument
+`(a := e)`.
 
 A term that reaches a variable without writing its name, such as `‹ℕ›`, a tactic block or a macro
 that expands to a name or a binder, sees every variable in scope where Lean elaborates it,
@@ -200,17 +200,17 @@ about it is correct.
   a check without a label by the source text of the condition. Lean elaborates the terms written
   in a line, including any `by` blocks, as written.
 * **Information flow.** In the elaborated term, `Choreo.send` and `Choreo.sendOracle` pass the
-  oracle data only to the prover's message function, and the witness is only an argument of the
-  prover's functions. The verifier's part of the script receives the public messages, the
+  oracle data only to the prover's message function. The witness is an argument of the prover's
+  functions only. The verifier's part of the script receives the public messages, the
   challenges, query handles, query answers and the results of `verifier runs` lines. A verifier
-  line therefore has no oracle data and no witness to read: it can query an oracle through its
+  line therefore has no oracle data and no witness to read. It can query an oracle through its
   handle, but the handle's data map needs the data as an argument. The program of a
   `verifier runs` line is a verifier line too: a `VerifierComp` term that receives handles, which
   the macro passes on unchanged. A reader trusts its checks as far as its definition. The verifier
-  learns what the protocol makes public, which includes messages computed from the witness and the
-  answers of an interface that may reveal a whole oracle. A verifier line that names the witness
-  fails to elaborate, unless a variable outside the script has the same name; it then refers to
-  that variable.
+  learns what the protocol makes public. This includes messages computed from the witness, and
+  the answers of an interface that may reveal a whole oracle. A verifier line that names the
+  witness fails to elaborate. The exception is a variable outside the script with the same name:
+  the verifier line then refers to that variable.
 * **The evaluation theorem.** A protocol written in the notation should come with a theorem that
   states `Choreo.eval` of the script in ordinary Lean: on each transcript, the list of checks with
   their names and outcomes, the output statement and the output oracles. The notation does not
@@ -220,9 +220,9 @@ about it is correct.
   order or the number of the verifier's queries. Tests that run the honest prover and the verifier
   cover them.
 
-The tests in `ArkLibTest/Interactive/Choreo/Notation.lean` prove evaluation theorems, prove that
-scripts in the notation agree with hand-written scripts, and run an oracle script to check its
-honest message, its output witness and the order of its queries. The tests in
+The tests in `ArkLibTest/Interactive/Choreo/Notation.lean` prove evaluation theorems and prove
+that scripts in the notation agree with hand-written scripts. They also run an oracle script to
+check its honest message, its output witness and the order of its queries. The tests in
 `ArkLibTest/Interactive/Choreo/RunRepeat.lean` prove by `rfl` that `run` and `repeat` lines expand
 as stated above.
 
@@ -360,8 +360,8 @@ syntax (name := outputLine) &"output " term (atomic(", " &"oracles ") term)?
 `pat` names the statement that `e` outputs, `G` its output oracles and `w` the prover's state at
 its end, for the lines below. The part up to `←` is optional, and so are its two clauses. The
 oracle map `M` goes from the oracles in scope to the input oracles of `e`. A `run` line needs it
-after an oracle message of the block, and also when the input oracles of `e` differ from the
-oracles in scope, even with no oracle message before it. As the last line of a block, `run e` is
+after an oracle message of the block. It also needs it when the input oracles of `e` differ from
+the oracles in scope, even with no oracle message before it. As the last line of a block, `run e` is
 the block's output and names nothing. -/
 syntax (name := runScriptLine) &"run "
   (atomic(term (atomic(", " &"oracles ") ident)? (atomic(", " &"witness ") ident)? " ← "))?
@@ -469,8 +469,8 @@ private meta def queryBinder (s : Syntax) : MacroM Term := do
   | some T => `(($a : $(⟨T⟩)))
   | none => pure a
 
-/-- The binder of the result of a `verifier runs` line, with its type if the line gives one, and
-the name it introduces, if it is not `_`. -/
+/-- The binder of the result of a `verifier runs` line, with its type if the line gives one.
+Also returns the name that the binder introduces, unless the binder is `_`. -/
 private meta def runBinder (s : Syntax) : MacroM (Term × Option Ident) := do
   let b := s[2][0]
   let (v, x) : Term × Option Ident ←
@@ -509,12 +509,13 @@ private meta def proverFun (oracles : Array Ident) (wit : Ident) (uses : Syntax)
       body ← `(let $n := (OracleMap.weaken $n).f data; $body)
   `(fun $wit data => $body)
 
-/-- The names of a script so far: the names of the oracles and of the witness in scope, each with
-a description for error messages, and every name the lines have introduced. -/
+/-- The names of a script so far. The first component lists the names of the oracles and of the
+witness in scope, each with a description for error messages. The second lists every name the
+lines have introduced. -/
 private abbrev Names := Array (Name × String) × Array Name
 
-/-- Reject an identifier in `stx` that refers to a name of `stale`: an oracle or a witness of a
-scope that a `run` or `repeat` line has ended. -/
+/-- Reject an identifier in `stx` that refers to a name of `stale`. These are the names of the
+oracles and the witness of a scope that a `run` or `repeat` line has ended. -/
 private meta def checkStale (stale : Array (Name × String)) (stx : Syntax) : MacroM Unit := do
   for (n, what) in stale do
     if let some occ := findIdent n stx then
@@ -590,7 +591,7 @@ private structure Ctx where
   /-- Whether the block has sent an oracle message since its scope began. -/
   extended : Bool
 
-/-- The names after a `run` or `repeat` line ends the scope: the oracles and the witness of the
+/-- The names after a `run` or `repeat` line ends the scope. The oracles and the witness of the
 scope become stale, and the public names stay. -/
 private meta def endScope (names : Names) (stale : Array (Name × String)) :
     Names × Array (Name × String) :=
@@ -602,17 +603,17 @@ private meta def inputParts (s : Syntax) : Term × Option Ident × Option Ident 
 
 mutual
 
-/-- Bind a statement and continue with `rest`: `fun pat => withInputOracles fun F => k`, where `k`
+/-- Bind a statement and continue with `rest`: `fun pat => withInputOracles fun F => k`. Here `k`
 is the expansion of `rest` with the oracles `F` in scope and the prover's state named `W`. The
 `input` line, the part up to `←` of a `run` line and an `input` line after a loop expand to it.
 
 If a later line reads the current statement (a `run` line, or a `repeat` line without `from`), the
 statement is bound to a fresh name `x`, and `x` is the current statement. For a name `pat` the
 expansion is `fun pat => let x := pat; …`, and for any other pattern it is
-`fun x => match x with | pat => …`. A public line between the two, such as a challenge named like
-the input, can then reuse the name of the pattern without changing the statement that the `run`
-or `repeat` line reads. `fresh` says that `pat` is a name the macro made, which no line can
-reuse, and then no extra name is bound. -/
+`fun x => match x with | pat => …`. A public line between the two can then reuse the name of the
+pattern, for example a challenge named like the input. This does not change the statement that
+the `run` or `repeat` line reads. `fresh` says that `pat` is a name the macro made, which no line
+can reuse, and then no extra name is bound. -/
 private meta partial def bindStatement (names : Names) (stale : Array (Name × String))
     (pat : Term) (F W : Option Ident) (rest : List Syntax) (fresh : Bool := false) :
     MacroM Term := do
@@ -718,10 +719,10 @@ private meta partial def expand (ctx : Ctx) : List Syntax → MacroM Term
       `(Choreo.verifierRun $(⟨stx[5]⟩) fun $binder => $k)
     else Macro.throwErrorAt stx "unexpected line"
 
-/-- The names that bind the output of a `run` or `repeat` line for the lines `rest` below it: the
-names of the `run` line itself, or those of an `input` line right below, or a fresh name for the
-statement. Returns them with the lines after the `input` line, and whether the macro made the
-name of the statement. -/
+/-- The names that bind the output of a `run` or `repeat` line for the lines `rest` below it.
+These are the names of the `run` line itself, or those of an `input` line right below, or a fresh
+name for the statement. Returns them with the lines after the `input` line, and whether the macro
+made the name of the statement. -/
 private meta partial def outputNames (named : Option (Term × Option Ident × Option Ident))
     (rest : List Syntax) :
     MacroM (Term × Option Ident × Option Ident × List Syntax × Bool) := do
@@ -759,9 +760,10 @@ private meta partial def expandRun (ctx : Ctx) (stx : Syntax) (rest : List Synta
   let (names, stale) := endScope ctx.names ctx.stale
   `(Choreo.bind $s₁ $(← bindStatement names stale pat F W rest fresh))
 
-/-- Expand the body of a `repeat` line: a block that starts with an `input` line, or a single
-`run` line, which runs its script on the round's statement. `names` and `stale` are the names of
-the block around the loop, with its oracles and witness stale, since the body has its own scope. -/
+/-- Expand the body of a `repeat` line. The body is a block that starts with an `input` line, or a
+single `run` line, which runs its script on the round's statement. `names` and `stale` are the
+names of the block around the loop. Its oracles and witness are stale, since the body has its own
+scope. -/
 private meta partial def expandBody (names : Names) (stale : Array (Name × String)) :
     List Syntax → MacroM Term
   | first :: rest => do
@@ -804,9 +806,10 @@ private meta partial def expandRepeat (ctx : Ctx) (stx : Syntax) (rest : List Sy
   `(Choreo.repeatUp (T := fun ($i : ℕ) => $T) (B := $(← family B)) (W := $(← family W))
       (p := $(← family p)) $n (fun ($i : Fin $n) => $bodyTerm) $tail $x₀)
 
-/-- Check the order of the lines of a block: an `input` line first, an `output` line or a `run`
-line last, an `output` line nowhere else, and an `input` line elsewhere only right after a
-`repeat` line or a `run` line that names nothing. The error points at the first misplaced line. -/
+/-- Check the order of the lines of a block. An `input` line comes first, and an `output` line or
+a `run` line comes last. An `output` line appears nowhere else. An `input` line appears elsewhere
+only right after a `repeat` line or a `run` line that names nothing. The error points at the
+first misplaced line. -/
 private meta partial def checkBlock (first : Syntax) (rest : List Syntax) : MacroM Unit := do
   unless first.getKind == ``inputLine do
     Macro.throwErrorAt first "a protocol starts with an `input` line"
