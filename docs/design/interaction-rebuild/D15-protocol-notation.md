@@ -225,6 +225,15 @@ The security of a block with `run` and `repeat` lines follows from that of the s
   (`ArkLib/Interactive/Choreo/Knowledge.lean`) compose round-by-round knowledge soundness with
   per-round errors. `Choreo.rbrKnowledgeSoundness_of_rbrSoundness` gives it from round-by-round
   soundness for witness `Unit`.
+- `Choreo.srKnowledgeSoundness_of_rbrKnowledgeSoundness` and
+  `Choreo.fiatShamir_knowledgeSoundness_of_rbrKnowledgeSoundness`
+  (`ArkLib/Interactive/Choreo/FiatShamir.lean`) turn round-by-round knowledge soundness with the
+  sampler `Choreo.uniformDraw p` into state-restoration and Fiat–Shamir knowledge soundness of the
+  plain verifier `V.toPlain`, with error `(Q + k) * e`. The step between them,
+  `Choreo.toPlain_rbrKnowledgeSoundnessOfNodes`, states round-by-round knowledge soundness of
+  `V.toPlain` with the sampler `challengeQueryImpl plainRoles p.toPlain` and the error of the
+  erased node at each plain challenge node. `ArkLibTest/Interactive/Choreo/FiatShamir.lean`
+  follows a toy block from its `protocol` definition to a Fiat–Shamir knowledge statement.
 - The challenge sampler is a parameter of each statement, never of the script.
   `Choreo.uniformDraw p` (`ArkLib/Interactive/Choreo/Draw.lean`) samples every challenge of `p`
   uniformly. `uniformDraw_append`, `uniformDraw_repeatProtocol` and
