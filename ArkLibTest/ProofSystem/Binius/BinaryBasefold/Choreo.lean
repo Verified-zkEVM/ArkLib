@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Quang Dao
 -/
 import ArkLib.ProofSystem.Binius.BinaryBasefold.Choreo.Bridge
+import ArkLib.ProofSystem.Binius.BinaryBasefold.Choreo.BridgeQuery
 import ArkLib.ProofSystem.Binius.BinaryBasefold.Choreo.Completeness
 import ArkLib.ProofSystem.Binius.BinaryBasefold.Choreo.Soundness
 import ArkLib.Interactive.Choreo.Draw
@@ -19,7 +20,7 @@ The basis is `β_k = 2^k`, the bit `k`, with `β₀ = 1`. Numbered references ar
 revision of [DP24] (ePrint 2024/504).
 
 1. `basefold_completeness`, `commitBlock_rbrSoundness` and the main statements of the bridge to
-   the legacy domains (`Choreo.Bridge`) depend only on the standard axioms.
+   the legacy domains (`Choreo.Bridge`, `Choreo.BridgeQuery`) depend only on the standard axioms.
 2. **The algebra.** The hypothesis `Wⱼ(βⱼ) ≠ 0` of completeness holds for `j < 7`. The map `q⁽ⁱ⁾`
    drops the coordinate `i` (Lemma 4.2). Folding `f⁽¹⁾` gives `f⁽²⁾` on every point of `S⁽²⁾`
    (Lemma 4.14). After all `ℓ` challenges the honest word is the constant `t(r')`.
@@ -81,6 +82,20 @@ Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Binius.BinaryBasefold.Choreo.all_queryChecks_iff_iteratedFold
+
+/--
+info: 'Binius.BinaryBasefold.Choreo.logicalCheckSingleRepetition_iff_all_queryChecks' depends on
+axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Binius.BinaryBasefold.Choreo.logicalCheckSingleRepetition_iff_all_queryChecks
+
+/--
+info: 'Binius.BinaryBasefold.Choreo.prob_all_queryChecks_le' depends on axioms: [propext,
+Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Binius.BinaryBasefold.Choreo.prob_all_queryChecks_le
 
 namespace Binius.BinaryBasefold.ChoreoTest
 
