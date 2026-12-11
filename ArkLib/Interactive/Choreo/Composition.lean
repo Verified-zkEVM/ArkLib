@@ -40,12 +40,17 @@ plain and oracle scripts composable with `bind`; `Choreo.erase` goes the other w
 ## Main definitions
 
 * `Choreo.bindPath`, `Choreo.bind`: sequential composition of scripts along `FreeM.append`.
+* `Choreo.Public.bindPath`, `Choreo.Public.mapBundle`: the same composition and scope change for
+  public scripts.
 * `Choreo.toOracleMode`: a plain script as an oracle-mode script over `Protocol.toOracle p`.
 
 ## Main statements
 
 * `Choreo.eval_bindPath`, `Choreo.eval_bind`: a composed script makes the checks of `s₁`, then
   those of `s₂` on `s₁`'s output, and has the output of `s₂`.
+* `Choreo.toPublic_bindPath`, `Choreo.toPublic_bind`: the public part of a composed script is
+  the composition of the public parts. With `Choreo.oracleVerifier_eq_of_toPublic_eq`, two
+  composed scripts whose parts have the same public parts have the same oracle verifier.
 * `Choreo.bindPath_verifier_eq_append`, `Choreo.bind_verifier_eq_append`: in plain mode, the
   verifier of a composed script is `Verifier.append` of the parts' verifiers.
 * `Choreo.bindPath_oracleVerifier_agrees_append`, `Choreo.bind_oracleVerifier_agrees_append`: in
@@ -167,6 +172,126 @@ theorem eval_bind {m : Mode} {c : OracleScope} {Mid Out : OracleBundle}
       let (cs₂, outStmt, outData) := (s₂ midStmt).eval midData tr₂
       (cs₁ ++ cs₂, outStmt, outData) :=
   eval_bindPath s₁ (fun _ => s₂) d tr₁ tr₂
+
+/-! ### The public part of a composed script -/
+
+namespace Public
+
+/-- Translate a public script from oracle scope `c` to `c'` along
+`m : OracleMap c'.bundle c.bundle`. It is `Choreo.mapBundle` without the prover's steps
+(`toPublic_mapBundle`). -/
+def mapBundle : {mode : Mode} → {c c' : OracleScope} → {Out : OracleBundle} →
+    {StmtOut : Type} → {p : mode.Tree} →
+    Public mode c Out StmtOut p → OracleMap c'.bundle c.bundle →
+    Public mode c' Out StmtOut p
+  | _, _, _, _, _, _, .finish outputOracles decision, m =>
+      .finish (outputOracles.comp m) (decision.mapBundle m)
+  | _, _, _, _, _, _, .send X k, m => .send X fun x => (k x).mapBundle m
+  | .oracle, c, c', _, _, _, .sendOracle X I k, m =>
+      .sendOracle X I fun _ =>
+        (k (OracleMap.snd c.bundle (OracleBundle.of X I))).mapBundle
+          (c' := .extend c' (OracleBundle.of X I))
+          (m.par (OracleMap.id (OracleBundle.of X I)))
+  | _, _, _, _, _, _, .challenge C k, m => .challenge C fun ch => (k ch).mapBundle m
+  | _, _, _, _, _, _, .verifierRun prog k, m =>
+      .verifierRun (prog.mapBundle m) fun a => (k a).mapBundle m
+
+/-- **Sequential composition of public scripts.** `s₁.bindPath s₂` runs `s₁`, and then
+`s₂ path mid` on `s₁`'s output oracles, where `path` is the path of `s₁`'s protocol and `mid` is
+`s₁`'s output statement. It is `Choreo.bindPath` without the prover's steps
+(`toPublic_bindPath`). -/
+def bindPath {m : Mode} {c : OracleScope} {Mid Out : OracleBundle}
+    {StmtMid StmtOut : Type} {p₁ : m.Tree} {p₂ : Path p₁ → m.Tree}
+    (s₁ : Public m c Mid StmtMid p₁)
+    (s₂ : (path : Path p₁) → StmtMid → Public m (.base Mid) Out StmtOut (p₂ path)) :
+    Public m c Out StmtOut (FreeM.append p₁ p₂) :=
+  match m, c, p₁, s₁, p₂, s₂ with
+  | _, _, _, .finish outputOracles decision, _, s₂ =>
+      .verifierRun decision fun mid => (s₂ ⟨⟩ mid).mapBundle (c' := _) outputOracles
+  | .plain, _, _, .send X k, p₂, s₂ =>
+      .send X fun x =>
+        (k x).bindPath (p₂ := fun path => p₂ ⟨x, path⟩) fun path => s₂ ⟨x, path⟩
+  | .oracle, _, _, .send X k, p₂, s₂ =>
+      .send X fun x =>
+        (k x).bindPath (p₂ := fun path => p₂ ⟨x, path⟩) fun path => s₂ ⟨x, path⟩
+  | .oracle, _, _, .sendOracle X I k, p₂, s₂ =>
+      .sendOracle X I fun h =>
+        (k h).bindPath (p₂ := fun path => p₂ ⟨⟨⟩, path⟩) fun path => s₂ ⟨⟨⟩, path⟩
+  | .plain, _, _, .challenge C k, p₂, s₂ =>
+      .challenge C fun ch =>
+        (k ch).bindPath (p₂ := fun path => p₂ ⟨⟨⟩, path⟩) fun path => s₂ ⟨⟨⟩, path⟩
+  | .oracle, _, _, .challenge C k, p₂, s₂ =>
+      .challenge C fun ch =>
+        (k ch).bindPath (p₂ := fun path => p₂ ⟨⟨⟩, path⟩) fun path => s₂ ⟨⟨⟩, path⟩
+  | _, _, _, .verifierRun prog k, _, s₂ =>
+      .verifierRun prog fun a => (k a).bindPath s₂
+
+end Public
+
+/-- The public part of a script moved to another oracle scope is the public part of the script,
+moved along the same map. -/
+theorem toPublic_mapBundle : {mode : Mode} → {c c' : OracleScope} → {Out : OracleBundle} →
+    {P Q StmtOut : Type} → {p : mode.Tree} →
+    (s : Choreo mode c Out P Q StmtOut p) → (m : OracleMap c'.bundle c.bundle) →
+    (s.mapBundle m).toPublic = s.toPublic.mapBundle m
+  | _, _, _, _, _, _, _, _, .finish _ _, _ => rfl
+  | .plain, _, _, _, _, _, _, _, .send X _ k, m =>
+      congrArg (Public.send X) (funext fun x => toPublic_mapBundle (k x) m)
+  | .oracle, _, _, _, _, _, _, _, .send X _ k, m =>
+      congrArg (Public.send X) (funext fun x => toPublic_mapBundle (k x) m)
+  | .oracle, c, _, _, _, _, _, _, .sendOracle X I _ k, _ =>
+      congrArg (Public.sendOracle X I) (funext fun _ =>
+        toPublic_mapBundle (k (OracleMap.snd c.bundle (OracleBundle.of X I))) _)
+  | _, _, _, _, _, _, _, _, .challenge C k, m =>
+      congrArg (Public.challenge C) (funext fun ch => toPublic_mapBundle (k ch) m)
+  | _, _, _, _, _, _, _, _, .proverUpdate _ k, m => toPublic_mapBundle k m
+  | _, _, _, _, _, _, _, _, .verifierRun _ k, m =>
+      congrArg (Public.verifierRun _) (funext fun a => toPublic_mapBundle (k a) m)
+
+/-- **The public part of a composed script** is the composition of the public parts:
+`(s₁.bindPath s₂).toPublic` depends on `s₁` and `s₂` only through their public parts. -/
+theorem toPublic_bindPath : {m : Mode} → {c : OracleScope} → {Mid Out : OracleBundle} →
+    {P Q R StmtMid StmtOut : Type} → {p₁ : m.Tree} → {p₂ : Path p₁ → m.Tree} →
+    (s₁ : Choreo m c Mid P Q StmtMid p₁) →
+    (s₂ : (path : Path p₁) → StmtMid → Choreo m (.base Mid) Out Q R StmtOut (p₂ path)) →
+    (s₁.bindPath s₂).toPublic = s₁.toPublic.bindPath fun path mid => (s₂ path mid).toPublic
+  | _, _, _, _, _, _, _, _, _, _, _, .finish _ _, s₂ =>
+      congrArg (Public.verifierRun _) (funext fun mid => toPublic_mapBundle (s₂ ⟨⟩ mid) _)
+  | .plain, _, _, _, _, _, _, _, _, _, _, .send X _ k, s₂ =>
+      congrArg (Public.send X) (funext fun x => toPublic_bindPath (k x) fun path => s₂ ⟨x, path⟩)
+  | .oracle, _, _, _, _, _, _, _, _, _, _, .send X _ k, s₂ =>
+      congrArg (Public.send X) (funext fun x => toPublic_bindPath (k x) fun path => s₂ ⟨x, path⟩)
+  | .oracle, _, _, _, _, _, _, _, _, _, _, .sendOracle X I _ k, s₂ =>
+      congrArg (Public.sendOracle X I) (funext fun h =>
+        toPublic_bindPath (k h) fun path => s₂ ⟨⟨⟩, path⟩)
+  | .plain, _, _, _, _, _, _, _, _, _, _, .challenge C k, s₂ =>
+      congrArg (Public.challenge C) (funext fun ch =>
+        toPublic_bindPath (k ch) fun path => s₂ ⟨⟨⟩, path⟩)
+  | .oracle, _, _, _, _, _, _, _, _, _, _, .challenge C k, s₂ =>
+      congrArg (Public.challenge C) (funext fun ch =>
+        toPublic_bindPath (k ch) fun path => s₂ ⟨⟨⟩, path⟩)
+  | _, _, _, _, _, _, _, _, _, _, _, .proverUpdate _ k, s₂ => toPublic_bindPath k s₂
+  | _, _, _, _, _, _, _, _, _, _, _, .verifierRun _ k, s₂ =>
+      congrArg (Public.verifierRun _) (funext fun a => toPublic_bindPath (k a) s₂)
+
+/-- The public part of `s₁.bind s₂` is the composition of the public parts of `s₁` and `s₂`. -/
+theorem toPublic_bind {m : Mode} {c : OracleScope} {Mid Out : OracleBundle}
+    {P Q R StmtMid StmtOut : Type} {p₁ p₂ : m.Tree}
+    (s₁ : Choreo m c Mid P Q StmtMid p₁)
+    (s₂ : StmtMid → Choreo m (.base Mid) Out Q R StmtOut p₂) :
+    (s₁.bind s₂).toPublic = s₁.toPublic.bindPath fun _ mid => (s₂ mid).toPublic :=
+  toPublic_bindPath s₁ fun _ => s₂
+
+/-- **Scripts with the same public part have the same oracle verifier**, whatever their provers'
+state types. Since `oracleVerifier` reads only `toPublic`, a theorem about the verifier of one
+script holds for the verifier of the other. -/
+theorem oracleVerifier_eq_of_toPublic_eq {In Out : OracleBundle}
+    {StmtIn P Q P' Q' StmtOut : Type} {p : OracleProtocol}
+    (s : StmtIn → Choreo .oracle (.base In) Out P Q StmtOut p)
+    (s' : StmtIn → Choreo .oracle (.base In) Out P' Q' StmtOut p)
+    (h : ∀ x, (s x).toPublic = (s' x).toPublic) :
+    oracleVerifier s = oracleVerifier s' := by
+  simp only [oracleVerifier, h]
 
 /-! ### Plain-mode `bindPath` and `bind` equality with `Verifier.append` -/
 

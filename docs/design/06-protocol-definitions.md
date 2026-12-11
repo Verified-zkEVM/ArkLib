@@ -526,8 +526,10 @@ The rules:
   between verifiers on the same protocol tree in the same experiment, and a data refinement
   transfers them as the previous section describes. The prototype proves the completeness,
   round-by-round soundness and soundness of the main Sum-check specification by rounds. Its
-  knowledge soundness is a planned corollary for the relation with witness `Unit`
-  ([D14, section 5](interaction-rebuild/D14-sumcheck-summands.md#5-knowledge-soundness-follows-from-soundness-for-these-relations-intended)).
+  knowledge soundness is a planned corollary for the relation with witness `Unit`, by the existing
+  lemma `OracleVerifier.rbrKnowledgeSoundnessOfNodes_of_rbrSoundness`
+  ([D14, section 5](interaction-rebuild/D14-sumcheck-summands.md#5-knowledge-soundness-follows-from-soundness-for-these-relations)).
+  The relative Sum-check already uses that lemma.
   The relative Sum-check has its own proofs. The theorem that connects the two views is still
   wanted, for what it shows about the protocol (*intended, not existing*): at the boundary before
   round `i`, the state `((c, rs), f)` of the main specification corresponds to the state
@@ -551,7 +553,7 @@ relative Sum-check replaces all of them.
 
 | Protocol | Today | Target |
 |---|---|---|
-| Sum-check | `Sumcheck/Relative/` on `main`: the round as a `protocol` block, the chain built with `StageChain.Composed.iterateDownFree`, and its security. Open PRs add summand combinators, the zero-check and the checked final evaluation. A prototype branch writes the protocol of Thaler §4.1 and its rounds alone as `stages` blocks and proves completeness, round-by-round soundness and soundness of both directly by rounds. | `Sumcheck/Spec.lean` with the `n`-round protocol of Thaler §4.1 as one block, proved directly by rounds, with read-back theorems and knowledge soundness as a corollary; the relative Sum-check stays as the compositional view |
+| Sum-check | `Sumcheck/Relative/`: the round as a `protocol` block; the loop `Summand.sumcheck`, a `protocol` block with one `repeat downward` line (`Loop.lean`); the summand combinators `Summand.mul` and `Summand.eqWeighted`; the final check `FinalEval.finalCheck`; and checked Sum-check and the zero-check as protocol blocks (`Checked.lean`). The round and the final check are complete, round-by-round sound and sound. The loop, checked Sum-check and the zero-check are also round-by-round knowledge sound, by `KnowledgeOfSoundness.lean` and `Choreo/Knowledge.lean`. A prototype branch writes the protocol of Thaler §4.1 and its rounds alone as `stages` blocks and proves completeness, round-by-round soundness and soundness of both directly by rounds. | `Sumcheck/Spec.lean` with the `n`-round protocol of Thaler §4.1 as one block, proved directly by rounds, with read-back theorems and knowledge soundness as a corollary; the relative Sum-check stays as the compositional view |
 | Spartan | Open PRs: the first Sum-check stage with its final evaluation, and the second Sum-check stage. The prototype branch writes the first stage as one `stages` block and proves it complete and sound as a reduction from R1CS to evaluation claims. | `Spartan/Spec.lean` with the whole protocol as one block that runs Sum-check on the paper's polynomials, written out, with read-back theorems and statements for the whole protocol; the stages not yet built are written in it and marked as such |
 | FRI, batched FRI | Open PRs: fold, final-fold and query rounds as `protocol` blocks, completeness and soundness | `Fri/Spec.lean` with the fold schedule as one `repeat` block, with read-back theorems and a theorem that states the query schedule |
 | Interaction layer | Definitions, statements and proofs share files | A model of protocol semantics and security notions, the composition theorems as statements, and proofs apart |

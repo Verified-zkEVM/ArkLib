@@ -220,6 +220,11 @@ The security of a block with `run` and `repeat` lines follows from that of the s
   `Choreo.rbrSoundness_repeatDown` (`ArkLib/Interactive/Choreo/Soundness.lean`) compose
   round-by-round soundness with per-round errors. `Choreo.soundness_repeatUp` and
   `Choreo.soundness_repeatDown` give soundness with the summed errors.
+- `Choreo.rbrKnowledgeSoundness_bind`, `Choreo.rbrKnowledgeSoundness_bindPath`,
+  `Choreo.rbrKnowledgeSoundness_repeatUp` and `Choreo.rbrKnowledgeSoundness_repeatDown`
+  (`ArkLib/Interactive/Choreo/Knowledge.lean`) compose round-by-round knowledge soundness with
+  per-round errors. `Choreo.rbrKnowledgeSoundness_of_rbrSoundness` gives it from round-by-round
+  soundness for witness `Unit`.
 - The challenge sampler is a parameter of each statement, never of the script.
   `Choreo.uniformDraw p` (`ArkLib/Interactive/Choreo/Draw.lean`) samples every challenge of `p`
   uniformly. `uniformDraw_append`, `uniformDraw_repeatProtocol` and

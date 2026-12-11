@@ -24,11 +24,14 @@ results:
   verifier and honest provers.
 
 The knowledge, state-restoration and measured-extraction results are generic definitions and
-theorems. No protocol under `ArkLib/ProofSystem/` instantiates them yet. The interaction-layer
-Sumcheck used to instantiate the knowledge notions by transfer from the legacy layer; a PR of
-2026-12-10 removed those transfers with the rest of the old interaction-layer Sumcheck. What
-remains open: no protocol under `ArkLib/ProofSystem/` instantiates the state-restoration or
-measured-extraction certificates or proves interaction-layer knowledge soundness, there is no
+theorems. Sum-check, checked Sum-check and the zero-check are round-by-round knowledge sound with
+witness `Unit`, which follows from their round-by-round soundness
+(`Sumcheck.Relative.Summand.sumcheck_rbrKnowledgeSoundness`, and the checked and zero-check forms
+in `Sumcheck/Relative/Checked.lean`). The interaction-layer Sumcheck used to instantiate the
+knowledge notions by transfer from the legacy layer; a PR of 2026-12-10 removed those transfers
+with the rest of the old interaction-layer Sumcheck. What remains open: no protocol under
+`ArkLib/ProofSystem/` instantiates the state-restoration or measured-extraction certificates or
+proves plain (not round-by-round) interaction-layer knowledge soundness, there is no
 interaction-layer rewinding extractor, and state restoration does not yet cover an adversary
 whose private randomness interleaves with its oracle queries (see
 [below](#interaction-layer-security)).
@@ -211,7 +214,9 @@ oracles over the input oracles; `checkedSumcheck` checks it with `FinalEval.fina
 claims carry no witness. From a false input claim, `sumcheck_soundness` bounds by
 `k * (deg / |R|)` the probability that the verifier outputs a true final claim, for every prover
 and uniform challenges, over a finite integral domain. `sumcheck_completeness` holds for every
-stateless challenge implementation.
+challenge oracle, stateful or stateless (`StatefulOracle`), and every type of prover state.
+`oracleVerifier_sumcheck` states that the verifier does not depend on the prover state, and
+`output_sumcheck_eq_of_verifyWith_eq_some` gives the accepted final claim.
 
 `sumcheck-runtime` runs the honest prover of the two-round loop at `oracleSummand` over `ZMod 17`
 against its verifier, with challenge handlers that answer fixed values and log them. It checks
