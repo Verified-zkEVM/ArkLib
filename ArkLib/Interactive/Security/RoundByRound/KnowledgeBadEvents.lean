@@ -59,7 +59,8 @@ round computes a polynomial from the committed words at the end of the transcrip
 * **Two forms.** `KnowledgeStateFunction.ofBadEvents` names the state function with explicit
   maps, and the theorems of this file use it. Its witness type is `Wit` at every prefix by
   definition, which lets `Composition/MeasuredStages.lean` give it measured stage programs.
-  `RBRKnowledgeTree.ofBadEvents` builds the same state function as a tree. Its witness types are `Wit` only after unfolding the tree along a history.
+  `RBRKnowledgeTree.ofBadEvents` builds the same state function as a tree. Its witness types are
+  `Wit` only after unfolding the tree along a history.
 * **Comparison with `KnowledgeOfSoundness.lean`.** There the witness is `Unit` and the state is
   "the input is in the language, or the soundness state holds". Here the witness is data, and the
   leaf map has to produce a witness for the input relation from a valid output.
