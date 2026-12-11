@@ -211,7 +211,8 @@ variable (β : ℕ → L) {ϑ k : ℕ}
 
 /-- **Block `b` with its commitment**: the `ϑ` Sum-check rounds `ϑ · b, …, ϑ · b + ϑ - 1`, then
 the prover commits the folded word `f⁽ϑ⁽ᵇ⁺¹⁾⁾ = honestWord β t r'` ([DP24], Construction 4.12,
-step 2, lines 2–4). The history of `b + 1` words becomes the history of `b + 2`. -/
+step 2 of the evaluation IOP, line 6, with the word folded at line 4). The history of `b + 1`
+words becomes the history of `b + 2`. -/
 def commitBlock (r : Fin (ϑ * (k + 1)) → L) (b : ℕ) :
     OracleScript (L × (Fin (ϑ * b) → L)) (historySlot L b).bundle
       (L × (Fin (ϑ * (b + 1)) → L)) (historySlot L (b + 1)).bundle (blockProtocol L ϑ)
