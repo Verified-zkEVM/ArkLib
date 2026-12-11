@@ -185,7 +185,7 @@ def fri : OracleScript (Fin 0 → F) (historySlot F 0).bundle (FinalStatement F 
     (historySlot F k).bundle (friProtocol F n k l) (CPolynomial F) (CPolynomial F) :=
   protocol
     input α, witness p
-    repeat i < k from α : (Fin i → F), oracles (historySlot F i).bundle
+    repeat i < k from α, statement (Fin i → F), oracles (historySlot F i).bundle
       run foldRound s i
     run finalFold s d
     run queryRound ω s hs l
