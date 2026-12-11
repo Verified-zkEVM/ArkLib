@@ -17,7 +17,8 @@ Many proof systems start by committing to the witness. The prover sends its witn
 oracle, and from then on the claim is about the oracle data, with no private witness left. In the
 Spartan protocol, the prover sends the R1CS witness this way, and the later steps have witness
 `Unit`. This module defines that first step once, as a script that any such protocol can run, and
-proves its completeness and its round-by-round knowledge soundness.
+proves its completeness, its round-by-round soundness and its round-by-round knowledge
+soundness.
 
 `Choreo.attachWitness I` has one move: the prover sends its witness `w : Wit` as an oracle with
 the query interface `I`. The output statement is the input statement. The output oracles are the
@@ -42,6 +43,8 @@ oracle message of the transcript.
 * `Choreo.attachWitness_perfectlyComplete`: perfect completeness from `rel` to `L`.
 * `Choreo.attachWitness_rbrKnowledgeSoundness`: round-by-round knowledge soundness with error `0`
   from `rel` to `L`, with witness `Unit` at the output.
+* `Choreo.attachWitness_rbrSoundness`: round-by-round soundness with error `0`, from the claims
+  that have a witness in `rel` to `L`.
 
 ## Implementation notes
 
@@ -131,6 +134,20 @@ theorem attachWitness_rbrKnowledgeSoundness
       rel (fun _ _ out (_ : Unit) => out ∈ L) draw 0 :=
   RBRKnowledgeCert.oracleVerifier_rbrKnowledgeSoundnessOfNodes _ _ _ _ _
     (attachWitnessCert I hL draw 0)
+
+/-- **Round-by-round soundness of `attachWitness`.** Suppose that an output claim `(x, (d, w))`
+in `L` gives `rel (x, d) w`. Then the verifier of `attachWitness` is round-by-round sound with
+error `0`, from the input claims that have some witness in `rel` to `L`: when no witness exists,
+no message `w` gives an output claim in `L`. -/
+theorem attachWitness_rbrSoundness
+    (hL : ∀ x d w, (x, (d, w)) ∈ L → rel (x, d) w)
+    (draw : QueryImpl (challengeSpec oracleRoles (OracleProtocol.oracle Wit I OracleProtocol.done))
+      ProbComp) :
+    (oracleVerifier (attachWitness (StmtIn := StmtIn) (In := In) I)).rbrSoundness
+      {stmt | ∃ w, rel stmt w} L draw 0 :=
+  RBRSoundnessTree.oracleVerifier_rbrSoundness _ _ _ _ _ fun stmt hfalse =>
+    .oracleKeep fun w => .done fun _ hacc => hfalse
+      ⟨w, hL stmt.1 stmt.2 w ((oracleVerifier_validAcceptance_iff _ stmt.1 stmt.2 _ _).mp hacc).2⟩
 
 end Choreo
 
