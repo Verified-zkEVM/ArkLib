@@ -121,7 +121,7 @@ table, `x` is the current statement: the input pattern if it is a name, and othe
 that the macro binds to the input with `fun x => match x with | pat => …`. `k` is the expansion of
 the lines after the `run` line, and `tail` that of the lines after the loop.
 
-| Line | Expands to |
+| `run` or `repeat` line | Expands to |
 |---|---|
 | `run e` (last line) | `e x` |
 | `run pat, oracles G, witness w ← e` | `Choreo.bind (e x) (fun pat => withInputOracles fun G => k)` |
