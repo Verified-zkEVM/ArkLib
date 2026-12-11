@@ -59,8 +59,9 @@ section 7.3. Each one has the new definition on the left and the legacy form on 
 * `novelEval_zero_eq_coset`, `encode_eq_eval_polynomialFromNovelCoeffs`,
   `encode_eq_polyToOracleFunc`: the encoding.
 * `quotientFiber_sDomainPoint`, `fold_sDomainPoint`, `iteratedFold_sDomainPoint`: the fold.
-* `blockFold_eq_iteratedFold`, `all_queryChecks_iff`, `all_queryChecks_iff_iteratedFold`: the
-  query phase.
+* `blockFold_eq_iteratedFold`, `all_queryChecks_iff_iteratedFold`: the query phase. The form
+  of `queryChecks` that uses only the new protocol, `all_queryChecks_iff`, is in
+  `ArkLib.ProofSystem.Binius.BinaryBasefold.Choreo.Protocol`.
 
 ## Implementation notes
 
@@ -498,25 +499,6 @@ theorem blockFold_eq_iteratedFold (hb : ∀ j : Fin d, β j = β' j) (h : ϑ * (
   simp only at hi
   subst hi
   exact iteratedFold_sDomainPoint 𝔽q hb h v ϑ _ dest hd hle (fun x => w b x) _
-
-omit [Fintype L] [NeZero R] in
-/-- **The checks of the query phase** ([DP24], Construction 4.12, query step 4): they all pass
-iff the value folded from each word `b < k` is word `b + 1` at the point of `v` in `S⁽ᶿ⁽ᵇ⁺¹⁾⁾`,
-and the value folded from the last word is `c`. -/
-theorem all_queryChecks_iff (w : Fin (k + 1) → L → L) (r' : Fin (ϑ * (k + 1)) → L) (c : L)
-    (v : Fin (ϑ * (k + 1) + R) → Fin 2) :
-    (queryChecks β w r' c v).all VerifierCheck.holds = true ↔
-      (∀ b : Fin k, blockFold β w r' v b.castSucc = w b.succ (domainPoint β (ϑ * (b + 1)) v)) ∧
-        blockFold β w r' v (Fin.last k) = c := by
-  have hpos : ∀ b : Fin k, fiberPoint β v (ϑ * ((b : ℕ) + 1)) ϑ (blockPos v (ϑ * ((b : ℕ) + 1))) =
-      domainPoint β (ϑ * ((b : ℕ) + 1)) v := fun b => by
-    refine fiberPoint_blockPos β ?_ v
-    have := mul_add_le_mul_succ (ϑ := ϑ) b.succ
-    simp only [Fin.val_succ] at this
-    omega
-  simp only [queryChecks, List.all_append, List.all_map, List.all_cons, List.all_nil,
-    Bool.and_true, Bool.and_eq_true, List.all_eq_true, List.mem_finRange, true_implies,
-    Function.comp_apply, beq_iff_eq, hpos]
 
 /-- A property of the value folded from word `b` holds iff it holds for the legacy iterated fold
 from level `ϑ · b`. -/
