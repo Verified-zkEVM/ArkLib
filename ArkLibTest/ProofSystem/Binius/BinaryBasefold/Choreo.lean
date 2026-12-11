@@ -249,7 +249,7 @@ def wrongFinalBlock (r : Fin (ϑ * (k + 1)) → L) :
       (Input L 1 (ϑ * (k + 1))) (Input L 1 (ϑ * (k + 1))) :=
   protocol
     input x
-    repeat j < ϑ from x : (L × (Fin (ϑ * k + j) → L)), oracles (historySlot L k).bundle
+    repeat j < ϑ from x, statement (L × (Fin (ϑ * k + j) → L)), oracles (historySlot L k).bundle
       run sumcheckRound r (ϑ * k + j)
     input (s, r'), oracles w, witness t
     prover sends c : L := honestWord β t r' 0 + 1
@@ -261,7 +261,7 @@ def wrongBasefold :
       (basefoldProtocol L ϑ k R γ) (Input L 1 (ϑ * (k + 1))) (Input L 1 (ϑ * (k + 1))) :=
   protocol
     input (s, r)
-    repeat b < k from (s, ![]) : (L × (Fin (ϑ * b) → L)), oracles (historySlot L b).bundle
+    repeat b < k from (s, ![]), statement (L × (Fin (ϑ * b) → L)), oracles (historySlot L b).bundle
       run commitBlock β r b
     run (s', r', c), oracles w ← wrongFinalBlock ϑ k r
     verifier checks "claim" : s' = eqTilde r r' * c

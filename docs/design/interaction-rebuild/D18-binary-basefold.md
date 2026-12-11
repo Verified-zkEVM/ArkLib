@@ -73,7 +73,7 @@ def basefold (R γ : ℕ) :
       (basefoldProtocol L ϑ k R γ) (Input L 1 (ϑ * (k + 1))) (Input L 1 (ϑ * (k + 1))) :=
   protocol
     input (s, r)
-    repeat b < k from (s, ![]) : (L × (Fin (ϑ * b) → L)), oracles (historySlot L b).bundle
+    repeat b < k from (s, ![]), statement (L × (Fin (ϑ * b) → L)), oracles (historySlot L b).bundle
       run commitBlock β r b
     run (s', r', c), oracles w ← finalBlock β r
     verifier checks "claim" : s' = eqTilde r r' * c
