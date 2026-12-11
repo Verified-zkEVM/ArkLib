@@ -80,7 +80,9 @@ home_page/            site assets and assembled website root
   `Summand.lean` presents the summand by a public statement and oracles (`Summand`, with plain
   Sumcheck as `oracleSummand`), `Round.lean` defines the round (`Summand.round`, which sends its
   polynomial in the clear and whose output oracles `S.fixOracle r` fix the first variable), and
-  `Chain.lean` builds the `k`-round chain from statement-free segments (`Summand.chain`). They
+  `Loop.lean` runs the `k` rounds as a Choreo loop (`Summand.sumcheck`, one `repeat downward`
+  line), and `Checked.lean` adds the final check and the zero-check (`Summand.checkedSumcheck`,
+  `Summand.zeroCheck`). They
   prove perfect completeness and, over a finite integral domain with uniform challenges,
   round-by-round soundness and soundness `k * deg / |R|` for every summand; see
   [D13](../design/interaction-rebuild/D13-choreo.md) and

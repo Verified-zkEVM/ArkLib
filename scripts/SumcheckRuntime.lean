@@ -3,30 +3,30 @@ Copyright (c) 2026 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Quang Dao
 -/
-import ArkLib.ProofSystem.Sumcheck.Relative.Chain
+import ArkLib.ProofSystem.Sumcheck.Relative.Loop
 import Mathlib.Algebra.Field.ZMod
 
 /-!
 # Compiled checks of the relative Sum-check
 
 This executable compiles and runs the two-round relative Sum-check
-`Sumcheck.Relative.Summand.chain` over plain Sum-check (`oracleSummand`) on a small instance over
-`ZMod 17`. The honest provers (`Sumcheck.Relative.Summand.provers`) run against the chain verifier,
-and deterministic challenge handlers answer every challenge with a fixed value and log it. The
-handlers are test fixtures, not randomness generators.
+`Sumcheck.Relative.Summand.sumcheck` over plain Sum-check (`oracleSummand`) on a small instance
+over `ZMod 17`. The honest prover of the loop runs against its verifier, and deterministic
+challenge handlers answer every challenge with a fixed value and log it. The handlers are test
+fixtures, not randomness generators.
 
 The instance is the quadratic `q = x² + 3xy + 2y² + 5` on the domain `{0, 1, 2}`. Its sum over the
 grid is `117 = 15` in `ZMod 17`. The honest first message is `g = 3X² + 9X + 8`. With the challenges
-`4` and `4`, the first round outputs the claim `g(4) = 7`, and the chain outputs the final claim
-`q(4, 4) = 101 = 16`. With the distinct challenges `4` and `5`, the chain outputs
+`4` and `4`, the first round outputs the claim `g(4) = 7`, and the loop outputs the final claim
+`q(4, 4) = 101 = 16`. With the distinct challenges `4` and `5`, the loop outputs
 `q(4, 5) = 131 = 12`, while the swapped point gives `q(5, 4) = 122 = 3`, so a run that reused the
 first challenge or swapped the coordinates would fail the check.
 
 ## Main definitions
 
-* `SumcheckRuntime.runChain`: run the honest provers of the chain against its verifier from a
+* `SumcheckRuntime.runLoop`: run the honest prover of the loop against its verifier from a
   target, with both challenges answered by fixed values, and log the challenges.
-* `SumcheckRuntime.readRun`: run the chain once and read the verdict and the challenge log of that
+* `SumcheckRuntime.readRun`: run the loop once and read the verdict and the challenge log of that
   run.
 * `SumcheckRuntime.runChecks`: the compiled checks.
 
@@ -35,11 +35,13 @@ first challenge or swapped the coordinates would fail the check.
 The checks compute the expected values (the grid sum, the honest message at a point, the final
 value) directly from `quadratic` with `CPoly.CMvPolynomial.eval`, independently of the protocol.
 The degree bound of `quadratic` is a compile-time proof (`decide +kernel`). The cheating checks
-run the chain verifier's decision (`OracleVerifier.decisionOn`) on a transcript with a cheating
-message, because the honest provers read the same oracle data as the verifier and so never cheat.
+run the loop verifier's decision (`OracleVerifier.decisionOn`) on a transcript with a cheating
+message, because the honest prover reads the same oracle data as the verifier and never cheats.
 `ArkLibTest/ProofSystem/Sumcheck/Runtime.lean` proves that the initial claim is true; the compiled
-checks here verify the concrete runs. No theorem relates these logged runs to the completeness
-experiment of `chain_completeness`, which uses stateless `ProbComp` challenge handlers.
+checks here verify the concrete runs. `sumcheck_completeness` holds for every challenge oracle,
+stateful or stateless (`StatefulOracle`), and a deterministic handler that keeps a log can be
+written as such an oracle. No theorem instantiates it at these handlers or relates these logged
+runs to its completeness experiment.
 -/
 
 namespace SumcheckRuntime
@@ -88,30 +90,29 @@ def roundChallenge (r : F) (c : ChallengeNode oracleRoles (roundProtocol F 2)) :
       pure r
   | ⟨.inr ⟨_, .inr ⟨⟨⟩, n⟩⟩, _⟩ => n.elim
 
-/-- The challenge handler of the two-round chain. It answers `r₀` and then `r₁`, and logs both. -/
-def chainChallenges (r₀ r₁ : F) :
-    QueryImpl (challengeSpec oracleRoles (S.chain D 2).chain.protocol) (StateM (List F)) where
+/-- The challenge handler of the two-round loop. It answers `r₀` and then `r₁`, and logs both. -/
+def loopChallenges (r₀ r₁ : F) :
+    QueryImpl (challengeSpec oracleRoles (sumcheckProtocol F 2 2)) (StateM (List F)) where
   toFun := combineDraw oracleRoles (roundProtocol F 2) _ (roundChallenge r₀) fun _ =>
     combineDraw oracleRoles (roundProtocol F 2) _ (roundChallenge r₁) fun _ c => nomatch c.val
 
-/-- The private coin handler of the provers. The honest provers draw no private coins, so it is
-never called. -/
+/-- The private coin handler of the prover. The honest prover draws no private coins and never
+calls it. -/
 def coins : QueryImpl unifSpec (StateM (List F)) where
   toFun n := pure ⟨0, Nat.zero_lt_succ n⟩
 
-/-- Run the honest provers of the two-round chain against its verifier on the claim `t` about
+/-- Run the honest prover of the two-round loop against its verifier on the claim `t` about
 `quadratic`, with challenges `r₀` and `r₁`. The result is the transcript, the prover's output and
 the verifier's verdict, together with the log of the challenges in the order they were drawn. -/
-def runChain (t r₀ r₁ : F) :=
-  (simulateQ (coins + chainChallenges r₀ r₁)
-    (((S.provers D 2).reduction (S.chain D 2).compatibility).runOutcome (t, ()) quadratic
-      ())).run []
+def runLoop (t r₀ r₁ : F) :=
+  (simulateQ (coins + loopChallenges r₀ r₁)
+    ((Choreo.oracleReduction (S.sumcheck D 2)).runOutcome (t, ()) quadratic ())).run []
 
-/-- Run the chain once, as `runChain` does, and read the verdict and the challenge log of that one
+/-- Run the loop once, as `runLoop` does, and read the verdict and the challenge log of that one
 run. The verdict is the target of the verifier's final claim and the value of its final oracle, or
 `none` if the verifier rejects. -/
 def readRun (t r₀ r₁ : F) : Option (F × F) × List F :=
-  let run := runChain t r₀ r₁
+  let run := runLoop t r₀ r₁
   (run.1.2.2.map fun ((claim, ()), final) => (claim, final.val.eval Fin.elim0), run.2)
 
 /-- The honest message of the first round: the honest round polynomial of `quadratic`. -/
@@ -127,10 +128,11 @@ def honestSecond (r : F) : Message F 2 := roundMessage 2 D ((fixFirstVar r).f qu
 def cheatFirst : Message F 2 :=
   ⟨CompPoly.CPolynomial.ofArray #[7, 10, 3], by decide +kernel⟩
 
-/-- The chain verifier's decision on the claim `t` about `quadratic` and the transcript with the
+/-- The loop verifier's decision on the claim `t` about `quadratic` and the transcript with the
 messages `g₀`, `g₁` and the challenges `4`, `4`. -/
 def decision (t : F) (g₀ g₁ : Message F 2) : Option (F × F) :=
-  ((S.chain D 2).verifier.decisionOn ((t, ()), quadratic) ⟨g₀, (4 : F), g₁, (4 : F), ⟨⟩⟩).map
+  ((Choreo.oracleVerifier (S.sumcheck D 2)).decisionOn ((t, ()), quadratic)
+      ⟨g₀, (4 : F), g₁, (4 : F), ⟨⟩⟩).map
     fun ((claim, ()), final) => (claim, final.val.eval Fin.elim0)
 
 /-- Run a named check, failing with an error if it returns `false`. -/

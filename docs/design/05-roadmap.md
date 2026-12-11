@@ -31,11 +31,10 @@ security events, and fault accounting belong to
 composition result uses a boundary that returns data and has no pending action. If a protocol needs
 an effect at that boundary, represent it as a protocol move or prove the local effect-order law.
 
-In the relative Sumcheck chain (`Summand.chain`), the final equality between the original
-polynomial oracle and the claimed value stays in the output oracle relation, and a downstream
-protocol checks it; the chain makes no final verifier query. The open
-[#1751](https://github.com/Verified-zkEVM/ArkLib/pull/1751) adds a relative wrapper,
-`FinalEval.checkedChain`, that checks the final claim. The main Sum-check specification of
+In the relative Sumcheck loop (`Summand.sumcheck`), the final equality between the original
+polynomial oracle and the claimed value stays in the output oracle relation, and the loop makes no
+final verifier query. `Summand.checkedSumcheck` (`Sumcheck/Relative/Checked.lean`) runs the loop
+and then `FinalEval.finalCheck`, which checks the final claim with queries. The main Sum-check specification of
 [chapter 06](06-protocol-definitions.md) ends with a final query and decides the claim itself.
 
 ## Interaction-layer protocol clients
@@ -105,9 +104,10 @@ written, stated and proved; the migration order of the previous section is separ
      its security theorems.
    - The proofs of completeness, round-by-round soundness and soundness go directly by rounds,
      not by transfer from the relative Sum-check.
-     Knowledge soundness is a corollary for the relation with witness `Unit`, from the lemma
-     that [D14, section 5](interaction-rebuild/D14-sumcheck-summands.md#5-knowledge-soundness-follows-from-soundness-for-these-relations-intended)
-     plans.
+     Knowledge soundness is a corollary for the relation with witness `Unit`, from
+     `OracleVerifier.rbrKnowledgeSoundnessOfNodes_of_rbrSoundness`
+     (`Security/RoundByRound/KnowledgeOfSoundness.lean`, described in
+     [D14, section 5](interaction-rebuild/D14-sumcheck-summands.md#5-knowledge-soundness-follows-from-soundness-for-these-relations)).
    - Each proof in `Statements.lean` is one line that applies a theorem from `Proofs/`.
    - `#guard_msgs` pins every theorem of `Statements.lean`, and the axiom check covers each.
    - The read-back theorems state in plain mathematics what the verifier checks and outputs and

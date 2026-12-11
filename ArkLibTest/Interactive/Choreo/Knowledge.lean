@@ -132,6 +132,8 @@ run_cmd do
       ``Interactive.Choreo.rbrKnowledgeSoundness_bind,
       ``Interactive.Choreo.rbrKnowledgeSoundness_repeatUp,
       ``Interactive.Choreo.rbrKnowledgeSoundness_repeatUp_uniform,
+      ``Interactive.Choreo.rbrKnowledgeSoundness_repeatDown,
+      ``Interactive.Choreo.rbrKnowledgeSoundness_repeatDown_uniform,
       ``Interactive.Choreo.rbrKnowledgeSoundness_of_rbrSoundness,
       ``Interactive.Choreo.attachWitness_perfectlyComplete,
       ``Interactive.Choreo.attachWitness_rbrKnowledgeSoundness,

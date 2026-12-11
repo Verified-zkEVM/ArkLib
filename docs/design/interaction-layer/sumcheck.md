@@ -9,8 +9,8 @@ A PR of 2026-12-10 removed the interaction-layer Sum-check that the rest of this
 [`ArkLib/ProofSystem/Sumcheck/Relative/`](../../../ArkLib/ProofSystem/Sumcheck/Relative) replaces
 them. Design record [D14](../interaction-rebuild/D14-sumcheck-summands.md) describes it:
 `Sumcheck.Relative.Summand.round` is one round over a summand presented by public statements and
-oracles, `Sumcheck.Relative.Summand.chain` runs `k` rounds, and `chain_completeness`,
-`chain_rbrSoundness` and `chain_soundness` give its security.
+oracles, the loop `Sumcheck.Relative.Summand.sumcheck` runs `k` rounds, and
+`sumcheck_completeness`, `sumcheck_rbrSoundness` and `sumcheck_soundness` give its security.
 
 These modules under `ArkLib/ProofSystem/Sumcheck/` stay, because the legacy Binius, ring-switching
 and Spartan developments or the relative Sum-check import them, or because they prove facts about
@@ -24,16 +24,16 @@ the legacy specification: `Domain`, `Impl/IndexedProjection`, `Impl/OracleProver
 
 Two clients of the removed modules moved to the relative Sum-check:
 
-- `scripts/SumcheckRuntime.lean` (`lake exe sumcheck-runtime`) runs the honest provers of the
-  two-round relative chain over `ZMod 17` against its verifier, with challenge handlers that answer
+- `scripts/SumcheckRuntime.lean` (`lake exe sumcheck-runtime`) runs the honest prover of the
+  two-round relative loop over `ZMod 17` against its verifier, with challenge handlers that answer
   fixed values and log them. It checks Horner evaluation, the grid sum and final value of the
   quadratic `x² + 3xy + 2y² + 5` over `{0, 1, 2}`, the honest first message, an accepting honest
   run, a run with the distinct challenges `4` and `5` that ends at `q(4, 5) = 12` and logs
   `[4, 5]`, a rejected false claim, and the rejection of a cheating first message and of a changed
   second message. `ArkLibTest/ProofSystem/Sumcheck/Runtime.lean` proves that the runtime's initial
-  claim is true and its false claim is false, and states the chain's soundness at that instance.
+  claim is true and its false claim is false, and states the loop's soundness at that instance.
 - `ArkLibTest/Interactive/Security/RoundByRoundTree.lean` proves the round-by-round soundness of
-  the relative chain through `RBRSoundnessTree`, where it used the removed `indexedVerifier`
+  the relative loop through `RBRSoundnessTree`, where it used the removed `indexedVerifier`
   before.
 
 The rest of this page records the design of the removed modules and their migration from the old
