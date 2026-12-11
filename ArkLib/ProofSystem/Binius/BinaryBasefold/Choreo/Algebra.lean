@@ -110,9 +110,10 @@ assumptions are hypotheses of the theorems that need them
   `spanPoint β i m` sums over the `i` bits `j < i` of `m`, and `AdditiveNTT.Coset.point β m` sums
   over the `m` bits `j < m`. One evaluation of `Wᵢ` therefore spends about `i · 2 ^ i` steps on
   the points here, against about `4 ^ i / 2` with CompPoly's points (at `i = 8`, about 2,000
-  against 33,000). The definitions here are kept for that reason. `ArkLib.ProofSystem.Binius.BinaryBasefold.Choreo.Domain` proves
-  that the two agree (`subspaceVanishing_eq_vanishing`) and takes the recursion and additivity of
-  `Wᵢ` from CompPoly through that equation.
+  against 33,000). The definitions here are kept for that reason.
+  `ArkLib.ProofSystem.Binius.BinaryBasefold.Choreo.Domain` proves that the two agree
+  (`subspaceVanishing_eq_vanishing`) and takes the recursion and additivity of `Wᵢ` from CompPoly
+  through that equation.
 * **Costs.** The code is a specification for small instances, not an efficient implementation.
   The definitions recompute `Wᵢ(βᵢ)`, the coefficients and the tables at each use. The verifier is
   affected too. `domainPoint` evaluates `Ŵᵢ` as a product of `2 ^ i` factors, and a single query
