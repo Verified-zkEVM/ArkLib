@@ -232,8 +232,15 @@ The security of a block with `run` and `repeat` lines follows from that of the s
   plain verifier `V.toPlain`, with error `(Q + k) * e`. The step between them,
   `Choreo.toPlain_rbrKnowledgeSoundnessOfNodes`, states round-by-round knowledge soundness of
   `V.toPlain` with the sampler `challengeQueryImpl plainRoles p.toPlain` and the error of the
-  erased node at each plain challenge node. `ArkLibTest/Interactive/Choreo/FiatShamir.lean`
-  follows a toy block from its `protocol` definition to a Fiat–Shamir knowledge statement.
+  erased node at each plain challenge node. The corollaries need a decoder compatible with the
+  oracle statement (`hrel`), every keyed challenge query counted toward the budget (`hcounts`),
+  and the cached keyed challenge oracle `world.prod (.cached _)` of the Fiat–Shamir game. The
+  ambient oracle spec of `V.toPlain` is empty, and `world` implements that empty spec. A verifier
+  that itself queries an ambient hash oracle, or a commitment compiler that must account for such
+  queries, needs its own theorem (intended, not existing).
+  `ArkLibTest/Interactive/Choreo/FiatShamir.lean` follows a toy block from its `protocol`
+  definition to a Fiat–Shamir knowledge statement, and applies the Fiat–Shamir corollary to two
+  rounds of Sum-check with a positive error.
 - The challenge sampler is a parameter of each statement, never of the script.
   `Choreo.uniformDraw p` (`ArkLib/Interactive/Choreo/Draw.lean`) samples every challenge of `p`
   uniformly. `uniformDraw_append`, `uniformDraw_repeatProtocol` and

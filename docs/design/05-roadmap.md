@@ -155,9 +155,16 @@ extraction models, and zero-knowledge interfaces. The
 renames in #1698, has merged.
 
 **From state restoration to compiled protocols.** The interaction-layer state-restoration theorem
-bounds the restoration game for the interaction-layer verifier. Fiat–Shamir and BCS still need bridges that state their
-entropy, salt, replay, budget and loss assumptions, and a concrete interaction-layer verifier realization
-with its terminal witness relations for each protocol. The
+bounds the restoration game for the interaction-layer verifier. Fiat–Shamir has a bridge through
+it: `Verifier.fiatShamir_knowledgeSoundness_of_rbrKnowledgeSoundness`
+(`ArkLib/Interactive/FiatShamir/KnowledgeSoundness.lean`) gives knowledge soundness of the
+Fiat–Shamir transform of a plain verifier, with a cached keyed challenge oracle, from round-by-round
+knowledge soundness. `Choreo.fiatShamir_knowledgeSoundness_of_rbrKnowledgeSoundness`
+(`ArkLib/Interactive/Choreo/FiatShamir.lean`) applies it to the oracle verifier of a script with
+uniform challenges, and a test applies it to two rounds of Sum-check. Two pieces remain, both
+intended, not existing. Concrete protocol clients (FRI, Basefold, Spartan) need a Choreo
+round-by-round knowledge theorem and a terminal witness relation and decoder for each protocol.
+BCS needs a bridge that states its entropy, salt, replay, budget and loss assumptions. The
 [security chapter](03-adversarial-oracle-execution.md#5-state-restoration) specifies the targets.
 A causal query-trace interface and a reusable conditioning facade were not needed for the
 state-restoration proof; add them upstream only when one of these bridges requires them.
