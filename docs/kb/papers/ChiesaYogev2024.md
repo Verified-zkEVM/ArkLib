@@ -13,7 +13,7 @@ related_modules:
   - ArkLib/Interactive/Protocol.lean
   - ArkLib/Interactive/Security/Composition/Soundness.lean
   - ArkLib/OracleReduction/Security/RoundByRound.lean
-  - ArkLib/ProofSystem/Sumcheck/Relative/Chain.lean
+  - ArkLib/ProofSystem/Sumcheck/Relative/Loop.lean
 ---
 
 # ChiesaYogev2024
@@ -44,7 +44,7 @@ source definitions, implemented results, proposed bridges and unanswered design 
 - [Native interaction protocols](../../../ArkLib/Interactive/Protocol.lean) and the runtime
   results of [composition soundness](../../../ArkLib/Interactive/Security/Composition/Soundness.lean)
   supply execution and reduction semantics, including persistent oracle state.
-- [Relative Sum-check soundness](../../../ArkLib/ProofSystem/Sumcheck/Relative/Chain.lean) is an
+- [Relative Sum-check soundness](../../../ArkLib/ProofSystem/Sumcheck/Relative/Loop.lean) is an
   ordinary-security client, not yet a formalization of the book's whole security pipeline.
 - [Legacy round-by-round security](../../../ArkLib/OracleReduction/Security/RoundByRound.lean)
   has one fixed-prefix notion; #1413 and #1421 removed the execution-averaged and one-shot

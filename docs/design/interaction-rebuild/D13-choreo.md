@@ -174,23 +174,25 @@ count-down iterators and the error and challenge-count lemmas):
   `RBRSoundnessTree`. From a false claim `t`, a message that passes the check sums to `t` over `D`
   and the honest message does not. The two messages therefore differ. When `R` is a finite integral
   domain and `r` is uniform, they agree at `r` with probability at most `deg / |R|`.
-- **The chain.** `chain D k` runs `k` rounds, from `k` variables down to `0`. It is built by
-  `StageChain.Composed.iterateDownFree` from one `consFree` segment per round (`roundSegment`).
-  The chain recurses on the number of remaining variables, so `chain D (k + 1)` is
-  `round deg D k` in front of `chain D k` by definition, and no cast between variable counts
-  appears. The output oracle of a round does not depend on the claim, so every boundary is
-  statement-free, and no query to the final oracle reruns an earlier verifier. Each round's output
-  map `fixFirstVar r` answers a query with one query to its input, so a query to the final oracle
-  makes one query to the input polynomial, at the challenge point, and none to the round messages.
-  The chain does not check its final claim; a downstream verifier checks it with one query.
-- **Chain security.** `StageChain.Provers.iterateDown` and
-  `StageChain.RbrSoundnessStages.iterateDown` build the certificates `provers` and `rbrStages`
-  from the one-round theorems. `chain_completeness` is perfect completeness for every stateless
-  challenge implementation. Under uniform challenges (`$ᵗ R`), `chain_rbrSoundness` and
-  `rbrStages_error_le` give round-by-round soundness with error at most `deg / |R|` at every
-  challenge, and `chain_soundness` gives soundness with error `k * deg / |R|` through
-  `OracleVerifier.soundness_of_rbrSoundness_uniform`. The challenge count comes from
-  `card_challengeNodesOn_countdown_le`.
+- **The loop.** `sumcheck D k` runs `k` rounds, from `k` variables down to `0`. It is a
+  `protocol` block whose body is one `repeat downward` line over `round`, with the witness type
+  passed through. The loop recurses on the number of remaining variables, so `sumcheck D (k + 1)`
+  is `round D k` bound to `sumcheck D k` by definition (`sumcheck_succ`, `rfl`), and no cast
+  between variable counts appears. Each round's output map `fixFirstVar r` answers a query with
+  one query to its input, so a query to the final oracle makes one query to the input polynomial,
+  at the challenge point, and none to the round messages. The loop does not check its final claim;
+  `checkedSumcheck` runs `FinalEval.finalCheck` after it, which checks the claim with one query
+  for `oracleSummand`. (Before this change, `chain D k` built the same rounds as a
+  `StageChain.Composed`; the stage-chain form now lives only in
+  `ArkLibTest/Interactive/Oracle/StageChainAppend.lean`.)
+- **Loop security.** `Choreo.PerfectlyComplete.repeatDown` composes `round_perfectlyComplete`
+  into `sumcheck_perfectlyComplete`, and `sumcheck_completeness` is perfect completeness for every
+  stateless challenge implementation. Under the uniform sampler `Choreo.uniformDraw`,
+  `Choreo.rbrSoundness_repeatDown_uniform` composes `round_rbrSoundness` into
+  `sumcheck_rbrSoundness` with error `sumcheckRbrError`, at most `deg / |R|` at every challenge,
+  and `sumcheck_soundness` gives soundness with error `k * deg / |R|` through
+  `Choreo.soundness_of_rbrSoundness_le`. `Choreo.rbrKnowledgeSoundness_repeatDown_uniform` gives
+  `sumcheck_rbrKnowledgeSoundness` with the witness type `Unit`.
 
 ### 7. Context lifting and the bind laws (`Lift.lean`, `BindLaws.lean`)
 
@@ -207,9 +209,8 @@ witness tables while they project the input to a virtual polynomial. A lift of a
 the output oracles have no route back to them. The planned port in
 [D14](D14-sumcheck-summands.md), section on Spartan's handoff, uses Spartan-specific summands that
 already export the row-restricted matrix tables and the witness table. For that port,
-pass-through of the output oracles is enough. Also, `S.chain` is a `StageChain.Composed`, not a
-Choreo script. A `run` line needs a script, for example a `repeat` over `S.round`, and the
-stage-chain security lemmas do not apply to such a wrapper directly.
+pass-through of the output oracles is enough. The loop `S.sumcheck` is a Choreo script, so a
+`run` line can call it, as `checkedSumcheck` and `zeroCheck` do.
 
 - **Lift data.** `Choreo.ContextLift` holds five functions of the outer input statement `x`:
   `proj x` (the inner input statement), `lift x` (inner output statement to outer output
@@ -268,8 +269,6 @@ The following are intended, not existing:
 - a plain-mode bridge from `Choreo.verifier (liftContext s L)` to `Verifier.liftContext`;
 - an output route over the outer input oracles and the inner output oracles, which the legacy
   Spartan handoff that keeps the original tables would need;
-- a bridge from the existing `StageChain.Composed` Sum-check chain to a Choreo script that a
-  `run` line can call, with its security lemmas;
 - a statement lift that depends on the transcript path;
 - the bind laws as equalities of joint-run distributions, which need the distribution law for the
   joint run of `bindPath` that `Completeness.lean` names as missing.
@@ -296,6 +295,7 @@ The following are intended, not existing:
    by `i : Fin (n + 1)` with `n - i` variables left needs a cast between `n - i.succ + 1` and
    `n - i` at every round, and transports of provers and certificates along chain equalities.
    Counting down on the number `k : ℕ` of remaining variables makes each step hold by definition.
+   The Choreo loop `sumcheck` keeps this choice with `repeat downward`.
 
 ## Consequences
 

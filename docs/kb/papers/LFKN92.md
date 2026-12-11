@@ -56,8 +56,9 @@ sum-check protocol formalization under `ProofSystem/Sumcheck`.
   target about the summand with every variable fixed to the challenges, and does not check it. In
   the modern presentation (Thaler §4.1) the verifier ends by evaluating the polynomial at the
   random point and comparing the
-  value with the last claim. A client of the chain must check the final claim or reduce it
-  further. The soundness error `k * deg / |R|` of `Summand.chain_soundness` bounds the probability
+  value with the last claim. A client of the loop must check the final claim or reduce it
+  further; `Summand.checkedSumcheck` checks it. The soundness error `k * deg / |R|` of
+  `Summand.sumcheck_soundness` bounds the probability
   that the verifier accepts a false input claim and outputs a true final claim.
 
 ## Open Formalization Gaps
