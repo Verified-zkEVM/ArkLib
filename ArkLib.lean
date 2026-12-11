@@ -1301,6 +1301,9 @@ public import ArkLib.ProofSystem.Sumcheck.Relative.FinalEval
 public import ArkLib.ProofSystem.Sumcheck.Relative.Loop
 public import ArkLib.ProofSystem.Sumcheck.Relative.Round
 public import ArkLib.ProofSystem.Sumcheck.Relative.Summand
+public import ArkLib.ProofSystem.Sumcheck.Relative.Weighted
+public import ArkLib.ProofSystem.Sumcheck.Relative.WeightedLoop
+public import ArkLib.ProofSystem.Sumcheck.Relative.WeightedRound
 public import ArkLib.ProofSystem.Sumcheck.Relative.ZeroCheck
 public import ArkLib.ProofSystem.Sumcheck.Spec.General
 public import ArkLib.ProofSystem.Sumcheck.Spec.RoundPolynomial

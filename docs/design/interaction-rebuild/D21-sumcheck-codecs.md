@@ -479,15 +479,158 @@ A weighted summand adds, for each level `k`, statement `x` and variable `j : Fin
 - **The honest message.** `h(X) = ∑ y, (∏ j, weight x j.succ (y j)) · F(X, D ∘ y)`, and the rule
   of the round is `(fun i => .pt (D i), weight x 0)`.
 
-With weight `1` the language is today's `sumcheckLang`. Section 11 asks whether the weights are a
-field of `Summand` with default `1`, or a separate structure that pairs a summand with its grid
-and weights.
-
 The Gruen summand `eqFactored G` sums `eq(τ, x) · G(x)` with the eq factor as the weight: weights
 `1 − τ₀` and `τ₀` on the grid `![0, 1]`. Its round polynomial has degree `degG`, one less than
-`eqWeighted`'s, and its error is `degG / |R|` per round instead of `(degG + 1) / |R|`. A theorem
-states that its language equals the language of `eqWeighted` with scalar `1`. Its final claim is
-`G(r) = t`, and its `FinalEval` is `G`'s.
+`eqWeighted`'s, and its error is `degG / |R|` per round instead of `(degG + 1) / |R|`.
+
+**Refinement for PR 3.** Following answer 4 of section 11, PR 3 adds a structure next to
+`Summand` and leaves `Summand` unchanged. The names below are those of the PR.
+
+`Weighted.lean` holds the structure, its language and the honest message.
+
+```lean
+/-- A summand with a grid and weights on the grid, one weight function per variable. -/
+structure WeightedSummand (R : Type) [CommSemiring R] [DecidableEq R] (deg d : ℕ) : Type 1
+    extends Summand R deg where
+  grid : Fin d → R
+  weight {k : ℕ} : Stmt k → Fin k → Fin d → R
+  weight_fixStmt {k : ℕ} (r : R) (x : Stmt (k + 1)) (j : Fin k) :
+    weight (fixStmt r x) j = weight x j.succ
+
+def WeightedSummand.language (S : WeightedSummand R deg d) (k : ℕ) :
+    Set ((R × S.Stmt k) × (S.Oracle k).Data) :=
+  {q | ∑ y : Fin k → Fin d, (∏ j, S.weight q.1.2 j (y j)) *
+      (S.poly q.1.2 q.2).val.eval (S.grid ∘ y) = q.1.1}
+```
+
+The structure extends `Summand`, so that `S.Stmt`, `S.poly`, `S.fixStmt`, `S.poly_fix`,
+`S.fixStmts`, `S.IsFixInvariant` and the `FinalEval` of `S.toSummand` are those of the summand.
+`WeightedSummand.relation inv k` pairs the language with an invariant, as `Summand.relation`
+does. The declarations about the language are these.
+
+- `language_eq_of_weight_eq_one`: if every weight is `1`, then
+  `S.language k = S.toSummand.language S.grid k`. `Summand.toWeighted S D` is `S` with the grid
+  `D` and every weight `1`, and `toWeighted_language` states
+  `(S.toWeighted D).language k = S.language D k`.
+- `language_zero`: with no variables left the weights are the empty product, and
+  `S.language 0 = S.toSummand.language S.grid 0`. The final check of `FinalEval` therefore
+  decides the final claims of a weighted loop.
+- `lineMessage z f`, the computable message `f(X, z)` (CompPoly's `restrictionSum` at one point),
+  and `weightedRoundMessage D w f := Message.ofFn` of the coefficients
+  `∑ y, (∏ j, w j (y j)) · coeff_i(f(X, D ∘ y))`, with `evaluate_weightedRoundMessage`.
+- `S.rule x := ⟨fun i => .pt (S.grid i), S.weight x 0⟩` and
+  `S.honestMessage x o := weightedRoundMessage S.grid (fun j => S.weight x j.succ) (S.poly x o)`,
+  for `x : S.Stmt (k + 1)`.
+- The two language laws of section 5.1. `mem_language_succ_iff`: the claim `(t, x)` with oracle
+  data `o` is true exactly when `(S.rule x).apply (S.honestMessage x o) = t`.
+  `mem_language_fix_iff`: the claim `(a, S.fixStmt r x)` with oracle data `(S.fixOracle r).f o`
+  is true exactly when `a` is the honest message at `r`. The second law is where the tail-weight
+  law enters.
+
+`WeightedRound.lean` holds the round, for any codec `C : Codec R deg`.
+
+```lean
+def WeightedSummand.roundWith (C : Codec R deg) (k : ℕ) (W : Type := Unit) :
+    Choreo.OracleScript (R × S.Stmt (k + 1)) (S.Oracle (k + 1)) (R × S.Stmt k) (S.Oracle k)
+      C.roundProtocol W W :=
+  protocol
+    input (t, x), oracles o
+    prover sends msg : C.Msg := C.encode (S.honestMessage x o)
+    verifier checks "sum" :
+      ∑ i, S.weight x 0 i * evaluate R deg (C.decode (S.rule x) t msg) (S.grid i) = t
+    verifier sends challenge r : R
+    output (evaluate R deg (C.decode (S.rule x) t msg) r, S.fixStmt r x),
+      oracles (S.fixOracle r).comp o
+```
+
+The check line writes `(S.rule x).apply g = t` as the sum it equals (`rule_apply`), as PR 1's
+round does for the grid. The theorems are `eval_roundWith` (the check log, output claim and output
+data on `⟨msg, r, ⟨⟩⟩`), `eval_roundWith_eq_plain` (a codec changes only the wire: the round with
+`C` on `⟨msg, r, ⟨⟩⟩` is the round with `Codec.plain` on the decoded message),
+`check_roundWith_of_determines`, `oracleVerifier_roundWith`,
+`roundWith_perfectlyComplete (hC : ∀ x, C.Lawful (S.rule x))`, `roundWith_completeness` and
+`roundWith_rbrSoundness` (error `deg / |R|`, no hypothesis on `C`). Soundness uses the separation
+step of section 5.1 for rules whose nodes are points: if the decoded `g` satisfies the rule and the
+honest `h` does not, then `g` and `h` differ at some grid point `D a`, and
+`Probability.prob_agreement_of_sum_ne` on `{D a}` bounds the agreement at `r`. The hypotheses are
+those of PR 1: `R` is a finite commutative semiring satisfying `IsDomain R`.
+
+`WeightedLoop.lean` holds the loop `S.sumcheckWith C n W`, a `repeat downward` line over
+`S.roundWith C k W` on the protocol `C.sumcheckProtocol n` of PR 1, with the error
+`C.sumcheckRbrError n` of PR 1. Its theorems are `sumcheckWith_eq_repeatDown`,
+`sumcheckWith_succ`, `oracleVerifier_sumcheckWith`, the read-back theorems, and
+`sumcheckWith_perfectlyComplete (hC : ∀ {k} (x : S.Stmt (k + 1)), C.Lawful (S.rule x))`,
+`sumcheckWith_completeness`, `sumcheckWith_rbrSoundness` (through
+`Choreo.rbrSoundness_repeatDown_uniform`), `sumcheckWith_soundness` (error `n * deg / |R|`) and
+`sumcheckWith_rbrKnowledgeSoundness` (witness `Unit`, through
+`Choreo.rbrKnowledgeSoundness_repeatDown_uniform`). The read-back theorems are these.
+
+- `eval_sumcheckWith`: the loop with `C` on a transcript `tr` has the `eval` triple of the loop
+  with `Codec.plain` on `S.decodeTranscript C n c tr`. The rule of a round depends on its
+  statement, so the transcript map reads the whole claim `c = (t, x)`: it decodes the first message
+  against `S.rule x` and `t`, and the rest against the next claim `(g(r), S.fixStmt r x)`.
+- For the plain codec, on transcripts of `sumcheckProtocol R deg n`: `eval_sumcheckWith_stmt`
+  (`S.fixStmts r x`), `eval_sumcheckWith_data` (`(S.fixOracles r).f o`),
+  `eval_sumcheckWith_target` (`sumcheckTarget`) and `eval_sumcheckWith_checks`: round `i` checks
+  `∑ j, weight x i j · gᵢ(D j)` against the target of round `i`, where `x` is the input
+  statement. The tail-weight law turns the weight of round `i`'s own statement at its first
+  variable into `weight x i`.
+
+`EqFactored.lean` holds the Gruen summand.
+
+```lean
+def Summand.eqFactored (G : Summand R degG) : WeightedSummand R degG 2 where
+  Stmt k := G.Stmt k × (Fin k → R)
+  Oracle := G.Oracle
+  poly x o := G.poly x.1 o
+  fixStmt r x := (G.fixStmt r x.1, Fin.tail x.2)
+  fixOracle := G.fixOracle
+  poly_fix r x o := G.poly_fix r x.1 o
+  grid := ![0, 1]
+  weight x j := ![1 - x.2 j, x.2 j]
+  weight_fixStmt _ _ _ := rfl
+```
+
+It needs a commutative ring. Unlike `eqWeighted`, the statement carries no scalar: the eq factor
+of a fixed variable leaves the claim, because the next target is `h(r)` and not `eq(τ₀, r) h(r)`.
+The declarations are `mem_eqFactored_language`, `eqFactored_language` (the language at level `k`
+is the preimage of `G.eqWeighted.language ![0, 1] k` under `(t, (g, τ)) ↦ (t, (g, 1, τ))`, with
+the membership form `mem_eqFactored_language_iff_eqWeighted`), `mem_eqFactored_language_zero`
+(the final claim states `G(r) = t`, with `G(r)` the constant `G.poly g o` after the rounds),
+`IsFixInvariant.eqFactored`, `FinalEval.eqFactored` (the program of `G` on the statement of `G`),
+and `rule_eqFactored`: the rule of a round at `(g, τ)` is `Rule.gruen (τ 0)`.
+
+`Codec.lean` gains the rule `Rule.gruen α := ⟨![.pt 0, .pt 1], ![1 − α, α]⟩` over a commutative
+ring, `Rule.apply_gruen` and its weights on the coefficients, `Rule.coeffWeight_gruen_zero` (`1`)
+and `Rule.coeffWeight_gruen_of_ne_zero` (`α`). With them, `Codec.omitCoeff_zero_lawful_gruen` and
+`Codec.omitCoeff_zero_determines_gruen` (in `EqFactored.lean`) state that `Codec.omitCoeff 0` is
+lawful for every Gruen rule and determines it, through `omitCoeff_lawful_iff` and
+`omitCoeff_determines_iff`. The Gruen rounds of Binius64 and leanVM are therefore the weighted
+round on `eqFactored` with `omitCoeff 0`, and their verifier needs no check.
+
+`ZeroCheckGruen.lean` holds the zero-check on `eqFactored`, next to `zeroCheck` and with names
+that do not clash.
+
+- `G.drawEqFactoredPoint k` draws `τ` as `drawEqPoint` does and outputs `((0, (g, τ)), o)`. Its
+  security comes from that of `drawEqPoint` through `mem_eqFactored_language_iff_eqWeighted`:
+  perfect completeness, and round-by-round soundness with error `k / |R|`.
+- `G.gruenZeroCheckReduction C n` runs the draw, then `G.eqFactored.sumcheckWith C n`, on the
+  protocol `C.gruenZeroCheckReductionProtocol n` with the error
+  `C.gruenZeroCheckReductionRbrError n`. Completeness assumes
+  `hC : ∀ α, C.Lawful (Rule.gruen α)`. The reduction is round-by-round sound, sound with error
+  `n / |R| + n * degG / |R|`, and round-by-round knowledge sound with witness `Unit`, for every
+  codec.
+- `G.gruenZeroCheck C E n` adds the final check `E.eqFactored.finalCheck`, with the same errors
+  (`C.gruenZeroCheckRbrError n`).
+
+Tests (`ArkLibTest/ProofSystem/Sumcheck/Relative/Weighted.lean`) run, over `ZMod 7` and
+`ZMod 2`, the honest weighted round and the Gruen zero-check with `omitCoeff 0`, check the
+recovered `c₀` against the honest message, and check that a false claim is rejected at fixed
+challenges.
+
+**Left open by PR 3.** The probabilistic completeness of PR 1b's `evalsOmit` under Gruen's rule,
+where the omitted node's weight `1 − α` vanishes at `α = 1` (section 4.4), needs PR 1b. Weights on
+`∞` nodes are PR 5.
 
 The first consumer is a weighted loop and the zero-check on `eqFactored`. Spartan's first
 Sum-check can then move to it, as its own reviewable step (PR 3b), because it changes Spartan's
@@ -497,7 +640,8 @@ transcript and statements:
   row-values block reads `(t, (x, c, _))` and checks `c · (v_A · v_B − v_C) = t`
   (`Spartan/Choreo/RowValues.lean:133-142`). The Gruen block drops `c`. The step needs a draw for
   `eqFactored`, a row-values check without `c` with its zero-error theorem, the zero-check's final
-  evaluation, and new read-back and security statements.
+  evaluation, and new read-back and security statements. PR 3's `drawEqFactoredPoint` is a draw
+  for `eqFactored`.
 - The error ledger becomes `ℓ_m + 2ℓ_m + 1 + 2ℓ_n`, that is `(3ℓ_m + 2ℓ_n + 1) / |R|` (derived,
   section 11). PR 3b either gives it its own expression or changes `Spartan.totalError`, whose
   only user is now the error proof of the Spartan script (`Spartan/Choreo/Security.lean:176-177`).
@@ -683,7 +827,7 @@ inside ArkLib or outside it.
 | 1 | Codecs, nodes and rules | `Node`, `evalNode`, `Rule`, `Message.ofFn`, `Message.monomial`, `Codec`, `Lawful`, `Determines`; codecs `plain` and `omitCoeff`; `roundWith`, `sumcheckWith`, their security theorems for every codec, and the read-back theorems of section 5.3; tests | Exact round messages for Jolt, WHIR, leanVM plain rounds and Binius64 plain rounds. Inside ArkLib, Spartan and the zero-check are unchanged, which checks compatibility |
 | 1b | Evaluation codecs | `evals ν`, `evalsOmit ν j`, with the interpolation of section 4.4 | An example with a finite rule and `∞` on the wire; Flock (with PR 3); ePrint 2025/1117, 2026/587, 2026/762 (with PR 5) |
 | 2 | Challenge type | the agreement bound on the image of `ι : Ch ↪ R`, with the ring and two-element cases; then `Ch` and `ι` in `roundWith` and its sampler, default `R` | Montgomery-subset challenges (ePrint 2026/762 §5) |
-| 3 | Weighted rules and the Gruen summand | the weighted language, tail-weight law and honest message of section 6.2; `eqFactored` with its language theorem and `FinalEval`; a weighted loop; the zero-check on `eqFactored` | The zero-check inside ArkLib; Binius64 MLE-check, leanVM eq rounds, Flock zero-check rounds, Jolt's `EqFactored` format |
+| 3 | Weighted rules and the Gruen summand (implemented on `feat/sumcheck-weighted-gruen`) | the weighted language, tail-weight law and honest message of section 6.2; `eqFactored` with its language theorem and `FinalEval`; a weighted loop; the zero-check on `eqFactored` | The zero-check inside ArkLib; Binius64 MLE-check, leanVM eq rounds, Flock zero-check rounds, Jolt's `EqFactored` format |
 | 3b | Spartan on the Gruen form | the draw for `eqFactored`, the row-values check without `c`, Spartan's new read-back and security statements, and its error `(3ℓ_m + 2ℓ_n + 1) / |R|` as a new expression | Spartan (its transcript and error statements change) |
 | 4 | Binding order | `Summand.rename` or `oracleSummandRev`, prepend and append records of challenges, final-point read-back theorems | The point conventions of Jolt (window reversal), Binius64, leanVM and WHIR |
 | 5 | Projective grid | `∞` nodes in summand grids with the ring hypothesis of section 5.1, a wrapper for the top coefficient in one variable and its lemmas, the projective `oracleSummand`, the Prop. 3.1 read-back | ePrint 2026/762, Binius64's `{0, ∞}` Sum-check, a WHIR pairing in the monomial basis |
