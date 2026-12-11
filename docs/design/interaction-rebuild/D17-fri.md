@@ -2,7 +2,8 @@
 
 **Status:** Proposed: awaiting maintainer approval.
 **Implemented by:** #1737 (scripts, the whole protocol as one block, completeness, soundness and
-batched FRI), and the round-by-round knowledge soundness PR (section 8).
+batched FRI), the round-by-round knowledge soundness PR (section 8), and the batched FRI
+knowledge soundness PR (section 9.4).
 **Scope:** FRI written in the `protocol` notation (D15), with its completeness, its soundness and
 its round-by-round knowledge soundness.
 The whole protocol is one `protocol` block that calls its rounds. The files are in the folder
@@ -18,9 +19,9 @@ The whole protocol is one `protocol` block that calls its rounds. The files are 
   fold checks pass, and its recovery lemma.
 - `Knowledge.lean`: the relations between the rounds, round-by-round knowledge soundness of each
   round, and round-by-round knowledge soundness of `fri` (section 8).
-- `Batched/Protocol.lean`, `Batched/Completeness.lean` and `Batched/Soundness.lean`: batched FRI,
-  one block that runs the batching round and then `fri`, with its completeness and soundness
-  (section 9).
+- `Batched/Protocol.lean`, `Batched/Completeness.lean`, `Batched/Soundness.lean` and
+  `Batched/Knowledge.lean`: batched FRI, one block that runs the batching round and then `fri`,
+  with its completeness, soundness and round-by-round knowledge soundness (section 9).
 
 The executable tests are `ArkLibTest/ProofSystem/Fri/Choreo.lean`,
 `ArkLibTest/ProofSystem/Fri/Choreo/Knowledge.lean` and
@@ -719,7 +720,9 @@ needed.
   state function of `fri` as an explicit object, and the composition theorems give it only inside
   an existential. The legacy cost bounds (`Fri/Spec/Extraction/*Cost.lean`) are for the legacy
   program.
-- **Batched FRI.** Knowledge soundness of `batchedFri` is intended, not existing.
+- **Batched FRI.** Knowledge soundness of `batchedFri` is proved (section 9.4). Its extractor
+  decodes the input words with `Classical.epsilon` and is not computable. A computable decoder for
+  joint proximity is intended, not existing.
 
 ## 9. Batched FRI
 
@@ -887,13 +890,94 @@ for the affine-space generator `AffineSpaceGenerator F m`. No theorem in the bat
 specializes `batchedFri_soundness` to these generators, and no theorem certifies a numerical
 instance.
 
+### 9.4 Knowledge soundness
+
+`ArkLib/ProofSystem/Fri/Choreo/Batched/Knowledge.lean` proves round-by-round knowledge soundness of
+the verifier of `batchedFri`, with the same sampler and the same errors as
+`batchedFri_rbrSoundness`:
+
+```lean
+theorem batchedFri_rbrKnowledgeSoundness {WitOut : Type}
+    (relOut : OracleVerifier.Output (FinalStatement F k) (historySlot F k).bundle → WitOut → Prop) :
+    (oracleVerifier (batchedFri ω s hs d l G)).rbrKnowledgeSoundnessOfNodes
+      (batchedProximityRelation ω s d δ) (fun _ _ => relOut)
+      ⟨uniformDraw (batchedFriProtocol F S n k l)⟩ (batchedFriRbrError ω s d l G θ δ)
+```
+
+It holds for every generator `G`, every real `θ`, every `δ : ℝ≥0` and every output relation, with
+no hypothesis beyond the schedule fit `hs`. `Choreo.rbrKnowledgeSoundness_bind` composes the
+batching round (`batchRound_rbrKnowledgeSoundness`) with `fri_rbrKnowledgeSoundness`, after
+`uniformDraw_append` splits the sampler. The errors are those of soundness, `batchedFriRbrError`:
+`caError G C δ δ` at the seed and `friRbrError` after it.
+
+**The input relation.** The witness is the honest prover's witness, a family
+`ps : Fin (m + 1) → CPolynomial F`:
+
+```lean
+def batchedProximityRelation (δ : ℝ≥0) (x : Unit × (batchInput F m).bundle.Data)
+    (ps : Fin (m + 1) → CPolynomial F) : Prop :=
+  (∀ i, (ps i).natDegree < 2 ^ (∑ j, (s j : ℕ)) * (d : ℕ)) ∧
+    δᵣ(⋈|batchStack ω x.2, ⋈|batchStack ω fun i y => (ps i).eval y) ≤ δ
+```
+
+Every `ps i` has degree less than `2 ^ (∑ j, s j) * d`, and the interleaved stack of the input
+words on `ω` has relative distance at most `δ` from the interleaved stack of the evaluations of
+`ps`. This is the convention of `jointProximity`: the distance is that of the interleaved words,
+and the inequality is closed. Its language is `batchedProximityLanguage ω s d δ`
+(`batchedProximityLanguage_eq`). FRI's input relation `proximityRelation ω s d δ` uses the strict
+inequality (section 8.1). The two relations have different radii conventions because their
+languages do.
+
+**The batching round.** `batchRound_rbrKnowledgeSoundness` proves that the batching round is
+round-by-round knowledge sound from `batchedProximityRelation ω s d δ` to
+`proximityRelation ω s d δ`, with the uniform sampler and error `caError G C δ δ`. The proof uses
+`Choreo.oracleVerifier_rbrKnowledgeSoundness_of_badEvents` with one bad event at the seed:
+
+| Round | Bad event at the seed | Bound | Error |
+|---|---|---|---|
+| batching round | `batchKnowledgeBadEvents`: the input is outside `batchedProximityLanguage` and `BatchBad` holds | `prob_batchKnowledgeBad_le` | `caError G C δ δ` |
+
+Knowledge soundness bounds the event for every input. Inside the language the event is empty.
+Outside it, `prob_batchBad_le` bounds `BatchBad` by `caError G C δ δ`.
+
+**The extractor.** The leaf map ignores the seed and FRI's witness for the combined word. It
+returns `Classical.epsilon (batchedProximityRelation ω s d δ x)`, a witness of the input relation
+whenever one exists. The full-transcript condition splits on the input `x`:
+
+- Inside the language, `batchedProximityLanguage_eq` gives a witness, and the epsilon term
+  satisfies the input relation.
+- Outside the language, the seed is bad. FRI's relation at the combined word gives a polynomial
+  `p` of degree less than `2 ^ (∑ j, s j) * d` at relative distance less than `δ` from the
+  combined word. The evaluation of `p` is a codeword, the combined word has relative distance at
+  most `δ` from `C`, and `BatchBad` holds (`batchBad_of_proximityRelation`).
+
+**Strict and closed radii.** FRI's relation is strict, and `BatchBad` is closed. A strict bound
+implies the closed one at the same `δ`, and the round composes at one radius with no loss. This is
+the same step as in soundness (section 9.3), read the other way: soundness needs a good seed to
+leave FRI outside its strict language, and knowledge needs FRI's strict witness to make the seed
+bad.
+
+**Computability.** The extractor decodes with `Classical.epsilon` and is not computable. It is an
+object of the proof, inside the existential of `rbrKnowledgeSoundnessOfNodes`, and no definition
+in the module is `noncomputable`. The scripts, the verifier, the prover and the sampler are
+unchanged and stay computable. ArkLib has no computable decoder for joint proximity to a
+Reed–Solomon code over an arbitrary field. FRI's extractor recovers one polynomial from the fold
+checks, and the polynomials of the individual input words cannot be recovered from the combined
+word alone. A computable decoder, for example a list decoder for the interleaved code, is
+intended, not existing.
+
+The test (`ArkLibTest/ProofSystem/Fri/BatchedChoreo.lean`) checks the axioms of the new theorems.
+It proves that the honest words of the `ZMod 17` fixture satisfy `batchedProximityRelation` with
+the honest polynomials, and it instantiates `batchedFri_rbrKnowledgeSoundness` on the fixture.
+
 ## 10. Open items
 
 - The fold rounds make no checks. All consistency checks are in the query round, as in the paper.
 - No theorem relates `fri` to legacy FRI. The roadmap requires a two-way correspondence before
   legacy FRI is deleted (section 5).
 - The query program rereads the point shared by adjacent levels (section 3.2).
-- Batched FRI has no knowledge soundness (intended, not existing).
+- Batched FRI's knowledge extractor decodes the input words with `Classical.epsilon`. A
+  computable decoder is intended, not existing (section 9.4).
 - Batched FRI has no specialization of `batchedFri_soundness` to the generators of
   `caError_powers_le` and `caError_affineSpace_le`, and no certified numerical instance (intended,
   not existing).

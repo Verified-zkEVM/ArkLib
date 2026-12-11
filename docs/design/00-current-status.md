@@ -28,7 +28,9 @@ theorems. Sum-check, checked Sum-check and the zero-check are round-by-round kno
 witness `Unit`, which follows from their round-by-round soundness
 (`Sumcheck.Relative.Summand.sumcheck_rbrKnowledgeSoundness`, and the checked and zero-check forms
 in `Sumcheck/Relative/Checked.lean`). FRI is round-by-round knowledge sound with a computable
-extractor (`Fri.Choreo.fri_rbrKnowledgeSoundness`). The interaction-layer Sumcheck used to
+extractor (`Fri.Choreo.fri_rbrKnowledgeSoundness`), and batched FRI is round-by-round knowledge
+sound with an extractor that decodes the input words noncomputably
+(`Fri.Choreo.batchedFri_rbrKnowledgeSoundness`). The interaction-layer Sumcheck used to
 instantiate the knowledge notions by transfer from the legacy layer; a PR of 2026-12-10 removed
 those transfers with the rest of the old interaction-layer Sumcheck. What remains open: no protocol under
 `ArkLib/ProofSystem/` instantiates the state-restoration or measured-extraction certificates or
@@ -192,8 +194,14 @@ perfect completeness for input words that are evaluations of polynomials of degr
 `foldingDegree s d 0`. `batchedFri_rbrSoundness` and `batchedFri_soundness` prove round-by-round
 soundness and soundness for input tuples that are not jointly `δ`-close to the initial code `C`.
 The soundness error is
-`caError G C δ δ + ∑ j, foldingError j + ENNReal.ofReal (1 - min θ δ) ^ l`. No theorem uses legacy
-batched FRI. Knowledge soundness of batched FRI is intended, not existing.
+`caError G C δ δ + ∑ j, foldingError j + ENNReal.ofReal (1 - min θ δ) ^ l`.
+`batchedFri_rbrKnowledgeSoundness` proves round-by-round knowledge soundness with the same errors
+([D17, section 9.4](interaction-rebuild/D17-fri.md#94-knowledge-soundness)). Its input relation
+`batchedProximityRelation` holds at polynomials of degree less than `2 ^ (∑ j, s j) * d` whose
+evaluations are jointly `δ`-close to the input words, and its language is the soundness language.
+At the batching round the extractor ignores the polynomial that FRI's extractor returns for the
+combined word and decodes the input words with `Classical.epsilon`. A computable decoder for the input words is intended, not existing. No
+theorem uses legacy batched FRI.
 
 Sumcheck on the interaction layer is the relative Sumcheck in
 [`ArkLib/ProofSystem/Sumcheck/Relative/`](../../ArkLib/ProofSystem/Sumcheck/Relative/), which
