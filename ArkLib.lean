@@ -824,6 +824,7 @@ public import ArkLib.Interactive.Choreo.Composition
 public import ArkLib.Interactive.Choreo.Context
 public import ArkLib.Interactive.Choreo.Draw
 public import ArkLib.Interactive.Choreo.Erase
+public import ArkLib.Interactive.Choreo.Extraction
 public import ArkLib.Interactive.Choreo.FiatShamir
 public import ArkLib.Interactive.Choreo.Knowledge
 public import ArkLib.Interactive.Choreo.Lift
@@ -910,6 +911,7 @@ public import ArkLib.Interactive.Security.Extractor
 public import ArkLib.Interactive.Security.ExtractorToPlain
 public import ArkLib.Interactive.Security.FreshChallenges
 public import ArkLib.Interactive.Security.Implications.BadEvents
+public import ArkLib.Interactive.Security.Implications.KnowledgeSoundness
 public import ArkLib.Interactive.Security.Implications.RoundByRound
 public import ArkLib.Interactive.Security.KnowledgeSoundness
 public import ArkLib.Interactive.Security.LegacyZeroKnowledge
