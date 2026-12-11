@@ -223,7 +223,8 @@ first two groups are what section 7 plans to reuse.
   `Spec` for the legacy oracle computation of the same check, which step 1 moved to
   `QueryPhase/Protocol`.
 - `Soundness/BadBlocks`, `Soundness/QueryRejection` and `Soundness/QueryPhaseSoundness` imported
-  the legacy layer only through `QueryPhasePrelims`, and now import neither it nor `Spec`. They
+  the legacy layer only through `QueryPhasePrelims`, and now import neither the legacy layer nor
+  `Spec`. They
   give `prob_logicalCheckSingleRepetition_le`, the query bound.
 - `Soundness/FoldBadEvent`: `FoldStepFreshBadEvent`, the fresh folding bad event of a fold step,
   and `hasIncrementalBadEvent_of_not_foldStepFreshBadEvent`. Step 1 moved them from `Steps/Fold`,
@@ -240,8 +241,8 @@ bookkeeping. Their mathematical content is in the modules planned for reuse.
 
 ## 7. Round-by-round knowledge soundness (intended, not existing)
 
-Section 7.0 describes what exists. Everything after it is intended, not existing, and so is every
-Lean block after 7.0.
+Section 7.0 describes what exists, and step 1 of 7.6 is done. The rest of this section is
+intended, not existing, and so is every Lean block after 7.0.
 
 ### 7.0 What exists: soundness of a block
 
@@ -416,11 +417,12 @@ The trees:
    `h(r'ᵢ) = hᵢ(r'ᵢ)`, or the fresh folding bad event holds. The bound `hbound` asks for the
    probability that *some* `t` is good after the challenge and not before. The proof bounds it in
    two steps. First it charges the fresh folding bad event, at most
-   `2 ^ (ℓ + R - ϑ(b + 1)) / #L`. Outside that event, `Bad'` implies `Bad` (the legacy
-   `hasIncrementalBadEvent_of_not_foldStepFreshBadEvent`). If `Bad` holds, every `t` is good
-   before and the event is empty. Otherwise `Bad'` fails too, and a `t` that is good after satisfies
-   `Close f⁽⁰⁾ t`. By unique decoding (the legacy `firstOracleWitnessConsistency_unique`), at most
-   one `t` does, and `f⁽⁰⁾` fixes it before `r'ᵢ` is drawn. Every challenge in the remaining
+   `2 ^ (ℓ + R - ϑ(b + 1)) / #L`. Outside that event, `Bad'` implies `Bad`
+   (`hasIncrementalBadEvent_of_not_foldStepFreshBadEvent` in `Soundness/FoldBadEvent`). If `Bad`
+   holds, every `t` is good before and the event is empty. Otherwise `Bad'` fails too, and a `t`
+   that is good after satisfies `Close f⁽⁰⁾ t`. By unique decoding
+   (`firstOracleWitnessConsistency_unique` in `Extraction`), at most one `t` does, and `f⁽⁰⁾` fixes
+   it before `r'ᵢ` is drawn. Every challenge in the remaining
    event is therefore bad for this one fixed `t`, and Schwartz–Zippel bounds that event by
    `2 / #L`. Uniqueness of the good witnesses at each challenge separately would not suffice,
    since each challenge could have a different good witness (7.5, item 2).
@@ -507,9 +509,11 @@ The sizes are estimates of new Lean lines.
    `exists_extractMlp_eq_some_of_finalSumcheckOracleConsistent` and
    `eval_eq_final_constant_of_extractMlp_eq_some`, became the module `Extraction` at the top of
    `BinaryBasefold/`, and `firstOracleWitnessConsistency_unique` moved there from `Steps/Fold`.
-   No declaration changed its name or statement. The legacy modules import the new homes, and the
-   import closures of the new homes contain no module under the prefixes that `Choreo/` may not
-   import.
+   No declaration changed its name or statement. The legacy modules import the new homes. The
+   import closures of `QueryPhasePrelims`, `BadBlocks`, `QueryRejection`, `QueryPhaseSoundness`,
+   `FoldBadEvent` and `Extraction` contain no module under the prefixes that `Choreo/` may not
+   import. `QueryPhase/Protocol`, which received the oracle computations, is a legacy module and
+   stays outside what `Choreo/` imports.
 2. **The bridge**, `Choreo/Bridge.lean` (500 to 800 lines). Section 7.3.
 3. **The relations**, `Choreo/Knowledge/Relations.lean` (about 250 lines). Section 7.2, with the
    lemma that the relation before round `0` is `knowledgeRel`.
