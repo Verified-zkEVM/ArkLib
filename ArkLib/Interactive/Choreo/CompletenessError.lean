@@ -5,7 +5,7 @@ Authors: Quang Dao
 -/
 module
 
-public import ArkLib.Interactive.Choreo.Completeness
+public import ArkLib.Interactive.Choreo.BindLaws
 public import ArkLib.Interactive.Security.Implications.RoundByRound
 public import ArkLib.Interactive.Security.RoundByRound.BadEvents
 
@@ -13,16 +13,19 @@ public import ArkLib.Interactive.Security.RoundByRound.BadEvents
 # Completeness with an error from bad events at challenge lines
 
 `Choreo.PerfectlyComplete` says that every possible outcome of the honest joint run accepts. Some
-protocols are complete only with an error: the honest prover fails on a few challenges. PLONK's
-permutation argument is the standard example. Its honest prover fails only when the challenge pair
-`(β, γ)` makes a denominator of the grand product vanish.
+protocols are complete only with an error: on a few challenges the honest run may be rejected or
+may leave the output relation. PLONK's permutation argument is the standard example. Its honest
+prover computes through a zero denominator of the grand product with totalized division, and
+completeness guarantees acceptance and the output relation only outside the bad event that the
+challenge pair `(β, γ)` makes such a denominator vanish.
 
 This module states such completeness on the joint run, outside named bad events. A family of
 bad-event trees `bad`, indexed by the input claim, names one bad event at each challenge node of
 the protocol. `Choreo.CompleteOutside s relIn relOut bad` says that every possible outcome of the
 joint run whose transcript avoids the events of `bad stmt` accepts, and that the prover's output
 lies in `relOut`. When the events are bounded by node errors `ε`, the projected oracle reduction is
-complete with the error "the largest sum of `ε` along a path" (`CompleteOutside.completeness`).
+complete with the error "the supremum over paths of the sum of `ε` along the path"
+(`CompleteOutside.completeness`).
 
 The bad events read only the input claim and the transcript, never the prover's private state.
 This restriction makes composition sound. In `CompleteOutside.bind` the events of the second
@@ -45,7 +48,7 @@ and a transcript-only family that covers every state can have a much larger erro
 * `Choreo.jointRunAux_claim_eq_evalClaim`: on every possible outcome of a joint run, the prover's
   output claim is the claim that `Choreo.eval` recovers from the transcript.
 * `Choreo.CompleteOutside.completeness`: bounded bad events give completeness of the projected
-  oracle reduction, with the largest path sum of the node errors as the error.
+  oracle reduction, with the supremum over paths of the summed node errors as the error.
 * `Choreo.PerfectlyComplete.completeOutside`: perfect completeness is completeness outside the
   empty bad events (`BadEventTree.none`).
 * `Choreo.CompleteOutside.bind`: completeness of a composition outside the appended bad events
@@ -84,7 +87,8 @@ open scoped ENNReal
 /-! ### The claim that evaluation recovers -/
 
 /-- **The claim of a transcript.** The output statement and the output oracle data that
-`Choreo.eval` computes from the oracle data `d` and the full transcript `tr`, without the checks.
+`Choreo.eval` computes from the oracle data `d` and the full transcript `tr`. It evaluates the
+whole script and returns the claim without the list of checks, also when a check fails.
 On a possible outcome of the joint run this is the prover's output claim
 (`jointRunAux_claim_eq_evalClaim`). -/
 def evalClaim {m : Mode} {c : OracleScope} {Out : OracleBundle} {P Q StmtOut : Type}
@@ -143,92 +147,24 @@ theorem jointRunAux_claim_eq_evalClaim : {m : Mode} → {c : OracleScope} → {O
 /-- **The possible outcomes of a composition, with transcripts.** Every possible outcome `obs` of
 the joint run of `s₁.bindPath s₂` comes from a possible outcome `o₁` of `s₁` and a possible
 outcome `o₂` of the run of `s₂` that starts from `o₁`, as in `support_jointRunAux_bindPath`. In
-addition, the transcript of `obs` is the joined transcript of `o₁` and `o₂`. -/
-theorem support_jointRunAux_bindPath_append : {m : Mode} → {c : OracleScope} →
-    {Mid Out : OracleBundle} → {P Q R StmtMid StmtOut : Type} → {p₁ : m.Tree} →
-    {p₂ : Path p₁ → m.Tree} →
-    (s₁ : Choreo m c Mid P Q StmtMid p₁) →
-    (s₂ : (path : Path p₁) → StmtMid → Choreo m (.base Mid) Out Q R StmtOut (p₂ path)) →
-    (pState : P) → (d : c.bundle.Data) → (ok : Bool) →
+addition, the transcript of `obs` is the joined transcript of `o₁` and `o₂`. It is the forward
+direction of `mem_support_jointRunAux_bindPath_iff`, split into the transcript and the rest of the
+outcome. -/
+theorem support_jointRunAux_bindPath_append {m : Mode} {c : OracleScope}
+    {Mid Out : OracleBundle} {P Q R StmtMid StmtOut : Type} {p₁ : m.Tree}
+    {p₂ : Path p₁ → m.Tree}
+    (s₁ : Choreo m c Mid P Q StmtMid p₁)
+    (s₂ : (path : Path p₁) → StmtMid → Choreo m (.base Mid) Out Q R StmtOut (p₂ path))
+    (pState : P) (d : c.bundle.Data) (ok : Bool) :
     ∀ obs ∈ support ((s₁.bindPath s₂).jointRunAux pState d ok),
       ∃ o₁ ∈ support (s₁.jointRunAux pState d ok),
         ∃ o₂ ∈ support ((s₂ o₁.1.path o₁.2.1.1.1).jointRunAux o₁.2.1.2 o₁.2.1.1.2
             o₁.2.2.isSome),
-          obs.1 = Generic.Transcript.append p₁ p₂ o₁.1 o₂.1 ∧ obs.2 = o₂.2
-  | _, _, _, _, _, _, _, _, _, _, _, .finish oo dec, s₂, q, d, ok, obs, hobs => by
-      simp only [bindPath, jointRunAux, jointRunAux_mapBundle] at hobs
-      refine ⟨_, (mem_support_pure_iff _ _).2 rfl, obs, ?_, rfl, rfl⟩
-      cases h : ok && (dec.eval d).1.all VerifierCheck.holds <;> simpa [h] using hobs
-  | .plain, _, _, _, _, _, _, _, _, _, _, .send X msg k, s₂, pState, d, ok, obs, hobs => by
-      simp only [bindPath, jointRunAux, mem_support_bind_iff, support_liftUnif,
-        support_simulateQ_liftChalMessage, mem_support_pure_iff] at hobs
-      obtain ⟨⟨x, p'⟩, hx, res, hres, rfl⟩ := hobs
-      obtain ⟨o₁, h₁, o₂, h₂, ht, he⟩ :=
-        support_jointRunAux_bindPath_append (k x) (fun path => s₂ ⟨x, path⟩) p' d ok res hres
-      refine ⟨⟨⟨x, o₁.1⟩, o₁.2.1, o₁.2.2⟩, ?_, o₂, h₂, ?_, he⟩
-      · simp only [jointRunAux, mem_support_bind_iff, support_liftUnif,
-          support_simulateQ_liftChalMessage, mem_support_pure_iff]
-        exact ⟨⟨x, p'⟩, hx, o₁, h₁, rfl⟩
-      · exact congrArg (Sigma.mk x) ht
-  | .oracle, _, _, _, _, _, _, _, _, _, _, .send X msg k, s₂, pState, d, ok, obs, hobs => by
-      simp only [bindPath, jointRunAux, mem_support_bind_iff, support_liftUnif,
-        support_simulateQ_liftChalMessage, mem_support_pure_iff] at hobs
-      obtain ⟨⟨x, p'⟩, hx, res, hres, rfl⟩ := hobs
-      obtain ⟨o₁, h₁, o₂, h₂, ht, he⟩ :=
-        support_jointRunAux_bindPath_append (k x) (fun path => s₂ ⟨x, path⟩) p' d ok res hres
-      refine ⟨⟨⟨x, o₁.1⟩, o₁.2.1, o₁.2.2⟩, ?_, o₂, h₂, ?_, he⟩
-      · simp only [jointRunAux, mem_support_bind_iff, support_liftUnif,
-          support_simulateQ_liftChalMessage, mem_support_pure_iff]
-        exact ⟨⟨x, p'⟩, hx, o₁, h₁, rfl⟩
-      · exact congrArg (Sigma.mk x) ht
-  | .oracle, c, _, _, _, _, _, _, _, _, _, .sendOracle X I msg k, s₂, pState, d, ok, obs,
-      hobs => by
-      simp only [bindPath, jointRunAux, mem_support_bind_iff, support_liftUnif,
-        support_simulateQ_liftChalOracle, mem_support_pure_iff] at hobs
-      obtain ⟨⟨x, p'⟩, hx, res, hres, rfl⟩ := hobs
-      obtain ⟨o₁, h₁, o₂, h₂, ht, he⟩ :=
-        support_jointRunAux_bindPath_append (k (OracleMap.snd c.bundle (OracleBundle.of X I)))
-          (fun path => s₂ ⟨⟨⟩, path⟩) p' (d, x) ok res hres
-      refine ⟨⟨⟨x, o₁.1⟩, o₁.2.1, o₁.2.2⟩, ?_, o₂, h₂, ?_, he⟩
-      · simp only [jointRunAux, mem_support_bind_iff, support_liftUnif,
-          support_simulateQ_liftChalOracle, mem_support_pure_iff]
-        exact ⟨⟨x, p'⟩, hx, o₁, h₁, rfl⟩
-      · exact congrArg (Sigma.mk x) ht
-  | .plain, _, _, _, _, _, _, _, _, _, _, .challenge C k, s₂, pState, d, ok, obs, hobs => by
-      simp only [bindPath, jointRunAux, mem_support_bind_iff, support_drawRootChal,
-        support_simulateQ_liftChalChallenge, mem_support_pure_iff] at hobs
-      obtain ⟨ch, -, res, hres, rfl⟩ := hobs
-      obtain ⟨o₁, h₁, o₂, h₂, ht, he⟩ :=
-        support_jointRunAux_bindPath_append (k ch) (fun path => s₂ ⟨⟨⟩, path⟩) pState d ok res
-          hres
-      refine ⟨⟨⟨ch, o₁.1⟩, o₁.2.1, o₁.2.2⟩, ?_, o₂, h₂, ?_, he⟩
-      · simp only [jointRunAux, mem_support_bind_iff, support_drawRootChal,
-          support_simulateQ_liftChalChallenge, mem_support_pure_iff]
-        exact ⟨ch, Set.mem_univ _, o₁, h₁, rfl⟩
-      · exact congrArg (Sigma.mk ch) ht
-  | .oracle, _, _, _, _, _, _, _, _, _, _, .challenge C k, s₂, pState, d, ok, obs, hobs => by
-      simp only [bindPath, jointRunAux, mem_support_bind_iff, support_drawRootChal,
-        support_simulateQ_liftChalChallenge, mem_support_pure_iff] at hobs
-      obtain ⟨ch, -, res, hres, rfl⟩ := hobs
-      obtain ⟨o₁, h₁, o₂, h₂, ht, he⟩ :=
-        support_jointRunAux_bindPath_append (k ch) (fun path => s₂ ⟨⟨⟩, path⟩) pState d ok res
-          hres
-      refine ⟨⟨⟨ch, o₁.1⟩, o₁.2.1, o₁.2.2⟩, ?_, o₂, h₂, ?_, he⟩
-      · simp only [jointRunAux, mem_support_bind_iff, support_drawRootChal,
-          support_simulateQ_liftChalChallenge, mem_support_pure_iff]
-        exact ⟨ch, Set.mem_univ _, o₁, h₁, rfl⟩
-      · exact congrArg (Sigma.mk ch) ht
-  | _, _, _, _, _, _, _, _, _, _, _, .proverUpdate step k, s₂, pState, d, ok, obs, hobs => by
-      simp only [bindPath, jointRunAux, mem_support_bind_iff, support_liftUnif] at hobs
-      obtain ⟨p', hp', hobs⟩ := hobs
-      obtain ⟨o₁, h₁, o₂, h₂, ht, he⟩ :=
-        support_jointRunAux_bindPath_append k s₂ p' d ok obs hobs
-      refine ⟨o₁, ?_, o₂, h₂, ht, he⟩
-      simp only [jointRunAux, mem_support_bind_iff, support_liftUnif]
-      exact ⟨p', hp', h₁⟩
-  | _, _, _, _, _, _, _, _, _, _, _, .verifierRun prog k, s₂, pState, d, ok, obs, hobs => by
-      simp only [bindPath, jointRunAux] at hobs ⊢
-      exact support_jointRunAux_bindPath_append _ s₂ pState d _ obs hobs
+          obs.1 = Generic.Transcript.append p₁ p₂ o₁.1 o₂.1 ∧ obs.2 = o₂.2 := by
+  intro obs hobs
+  obtain ⟨o₁, h₁, o₂, h₂, rfl⟩ :=
+    (mem_support_jointRunAux_bindPath_iff s₁ s₂ pState d ok obs).1 hobs
+  exact ⟨o₁, h₁, o₂, h₂, rfl, rfl⟩
 
 /-! ### Completeness outside bad events -/
 
@@ -258,7 +194,9 @@ variable {In Mid Out : OracleBundle} {StmtIn P Q R StmtMid StmtOut : Type}
 /-- **Completeness from bounded bad events.** Suppose `s` is complete outside the bad events `bad`,
 and on every input in `relIn` the events of `bad stmt` are bounded by the node errors `ε` under the
 challenge sampler `draw`. Then the projected oracle reduction, with challenges drawn by `draw`, is
-complete with error the largest sum of `ε` over the challenge nodes along a path. -/
+complete with error the supremum, over the shape paths, of the sum of `ε` over the challenge
+nodes along the path. The protocol may have infinitely many paths, and the supremum need not be
+attained by any one path. -/
 theorem completeness {p : OracleProtocol}
     {s : StmtIn → Choreo .oracle (.base In) Out P Q StmtOut p}
     {relIn : Set ((StmtIn × In.Data) × P)} {relOut : Set ((StmtOut × Out.Data) × Q)}

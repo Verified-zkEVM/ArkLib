@@ -20,7 +20,8 @@ challenge hits the committed value, which happens with probability `1/3`.
 2. Completeness outside bad events: the first stage is perfectly complete, the second stage is
    complete outside the event `r = v`, read from the oracle data of its input claim, and
    `Choreo.CompleteOutside.bind` composes them. `Choreo.CompleteOutside.precompose` adds a prover
-   update in front.
+   update in front, and a separate theorem checks that the updated prover sends the updated
+   witness.
 3. A suffix event that changes with the prefix oracle payload: two prefix transcripts with the same
    shape path and different payloads flag different challenges.
 4. Completeness of the projected oracle reduction with error `1/3`, from
@@ -109,12 +110,30 @@ theorem challengeStep_completeOutside :
 theorem toy_completeOutside : CompleteOutside toy {_z | True} outRel toyBad :=
   CompleteOutside.bind commitStep_perfectlyComplete.completeOutside challengeStep_completeOutside
 
-/-- A deterministic prover update before the toy protocol, here adding one to the witness, keeps
-completeness outside the same bad events (`CompleteOutside.precompose`). -/
-example : CompleteOutside
-    (fun x => .proverUpdate (fun w d => pure ((fun _ (w : ZMod 3) => w + 1) (x, d) w)) (toy x))
-    {_z | True} outRel toyBad :=
+/-- The toy protocol after a prover update that adds one to the witness. -/
+def shiftedToy : OracleScript Unit OracleBundle.empty (ZMod 3) Committed toyProtocol (ZMod 3) Unit :=
+  fun x => .proverUpdate (fun w _ => pure (w + 1)) (toy x)
+
+/-- The prover update keeps completeness outside the same bad events
+(`CompleteOutside.precompose`). -/
+theorem shiftedToy_completeOutside : CompleteOutside shiftedToy {_z | True} outRel toyBad :=
   toy_completeOutside.precompose (fun _ w => w + 1) fun _ _ _ => trivial
+
+/-- On every possible outcome of the joint run of `shiftedToy` from the witness `w`, the prover
+sends the updated witness `w + 1` as its oracle message, not `w`. -/
+theorem shiftedToy_sends (w : ZMod 3) :
+    ∀ obs ∈ support (jointRun shiftedToy () () w), obs.1.1 = w + 1 := by
+  intro obs hobs
+  simp only [shiftedToy, jointRun, jointRunAux_proverUpdate, liftUnif_pure, pure_bind] at hobs
+  obtain ⟨o₁, h₁, o₂, -, ht, -⟩ := support_jointRunAux_bindPath_append
+    (p₂ := fun _ => challengeProtocol) (commitStep ()) (fun _ => challengeStep) (w + 1) () true
+    obs hobs
+  simp only [commitStep, attachWitness, withInputOracles, jointRunAux_sendOracle,
+    jointRunAux_proverUpdate, jointRunAux_finish, liftUnif_pure, simulateQ_pure,
+    mem_support_bind_iff, support_pure, Set.mem_singleton_iff, simulateQ_bind] at h₁
+  obtain ⟨_, rfl, _, ⟨_, -, rfl⟩, rfl⟩ := h₁
+  rw [ht]
+  rfl
 
 /-! ### 3. A suffix event that reads the prefix payload -/
 
@@ -140,17 +159,6 @@ example : (toyBad ((), ())).Occurs (toyTranscript 0 0) ∧
     ¬ (toyBad ((), ())).Occurs (toyTranscript 1 0) := by
   rw [toyBad_occurs_iff, toyBad_occurs_iff]
   decide
-
-/-- The challenges that a bad event flags on the transcripts with payload `v`, as a decidable
-predicate through `toyBad_occurs_iff`. -/
-def flagged (v : ZMod 3) : List (ZMod 3) :=
-  [0, 1, 2].filter fun r =>
-    @decide ((toyBad ((), ())).Occurs (toyTranscript v r))
-      (decidable_of_iff _ (toyBad_occurs_iff v r).symm)
-
-/-- info: [[0], [1], [2]] -/
-#guard_msgs in
-#eval [0, 1, 2].map flagged
 
 /-! ### 4. Completeness with error `1/3` -/
 
@@ -220,9 +228,14 @@ def privateBitTable : List (Bool × List Bool × List Bool) :=
     (b, bitChallenges.filter fun ch => decide (PrivateBad b ch),
       bitChallenges.filter fun ch => decide (TranscriptOnlyBad ch))
 
-/-- info: [(false, [false], [false, true]), (true, [true], [false, true])] -/
-#guard_msgs in
+-- The table evaluates. Its printed form is not part of the test.
+#guard_msgs (drop info) in
 #eval privateBitTable
+
+/-- For each private bit `b`, the family indexed by `b` flags the challenge `b` only, and the
+transcript-only family flags both challenges. -/
+example : privateBitTable = [(false, [false], [false, true]), (true, [true], [false, true])] := by
+  decide
 
 /-- For each private bit, the family indexed by the bit flags one challenge of two, and the
 transcript-only family flags two of two. -/
@@ -248,6 +261,8 @@ run_cmd do
       ``Interactive.Choreo.CompleteOutside.precompose,
       ``Choreo.CompletenessErrorTests.challengeStep_completeOutside,
       ``Choreo.CompletenessErrorTests.toy_completeOutside,
+      ``Choreo.CompletenessErrorTests.shiftedToy_completeOutside,
+      ``Choreo.CompletenessErrorTests.shiftedToy_sends,
       ``Choreo.CompletenessErrorTests.toyBad_occurs_iff,
       ``Choreo.CompletenessErrorTests.challengeBad_bounded,
       ``Choreo.CompletenessErrorTests.toy_completeness] do

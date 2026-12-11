@@ -74,7 +74,9 @@ home_page/            site assets and assembled website root
   sequential composition (`bindPath`, `bind`) and `toOracleMode`. `Choreo/Completeness.lean`
   composes perfect completeness. `Choreo/CompletenessError.lean` states completeness outside bad
   events at the challenges (`CompleteOutside`), composes it, and bounds the completeness error by
-  the bad events' probabilities. `Legacy/` embeds legacy protocol
+  the bad events' probabilities. Those bounds (`BadEventTree.Bounded`) are taken under the chosen
+  sampler, and a client proves them on every prefix with no earlier bad event, including prefixes
+  of probability zero. `Legacy/` embeds legacy protocol
   specifications
   ([legacy embedding](../design/interaction-layer/legacy-embedding.md)), including the oracle
   tree of appended specifications (`Legacy/OracleAppend.lean`) and pure challenge slots
