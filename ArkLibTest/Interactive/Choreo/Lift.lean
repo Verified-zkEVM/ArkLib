@@ -12,8 +12,8 @@ import ArkLibTest.Interactive.Choreo.Basic
 # Tests for context lifting
 
 The example lifts a one-message script `inner` into a larger context. The outer statement is a
-pair `(t, u)` and the outer witness is a pair `(a, b)`. The inner script sees the claim `t` and
-the witness `a` only: it sends `t + a`, checks that the message is at least `t`, and outputs the
+pair `(t, u)` and the outer witness is a pair `(a, b)`. The inner script sees only the claim `t`
+and the witness `a`. It sends `t + a`, checks that the message is at least `t`, and outputs the
 message with the witness `a + 1`. The lift `pairLift` carries `u` and `b` around the inner script
 unchanged.
 
@@ -48,7 +48,7 @@ abbrev msgProto : OracleProtocol := OracleProtocol.message ℕ fun _ => OraclePr
 /-- The protocol of the outer script: the inner protocol, then the empty tail. -/
 abbrev outerProto : OracleProtocol := FreeM.append msgProto fun _ => OracleProtocol.done
 
-/-- The inner script: on the claim `t` and the witness `a`, the prover sends `t + a`, the verifier
+/-- The inner script, on the claim `t` and the witness `a`. The prover sends `t + a`, the verifier
 checks that the message is at least `t`, and both output the message. The final witness is
 `a + 1`. -/
 def inner : OracleScript ℕ .empty ℕ .empty msgProto ℕ ℕ :=
@@ -95,9 +95,9 @@ abbrev fnSlot : OracleSlot := ⟨ℕ → ℕ, OracleInterface.instFunction⟩
 abbrev routeProto : OracleProtocol :=
   OracleProtocol.oracle (ℕ → ℕ) OracleInterface.instFunction OracleProtocol.done
 
-/-- The inner script of the routing test: on the claim `t` and the input oracle `f`, the prover
-sends the oracle `g = (· + 20)`, and the verifier outputs the ordered pair `(f t, g t)` and
-forwards `g`. The ordered pair tells the two answers apart: exchanging the handles of the two
+/-- The inner script of the routing test, on the claim `t` and the input oracle `f`. The prover
+sends the oracle `g = (· + 20)`. The verifier outputs the ordered pair `(f t, g t)` and forwards
+`g`. The ordered pair tells the two answers apart: exchanging the handles of the two
 queries changes the output. -/
 def routeInner : OracleScript ℕ fnSlot.bundle (ℕ × ℕ) fnSlot.bundle routeProto :=
   protocol
@@ -119,10 +119,10 @@ def routeLift : ContextLift ℕ ℕ ((ℕ × ℕ) × ℕ) (ℕ × ℕ) (fnSlot.b
   get _ _ := ()
   put _ _ _ := ()
 
-/-- The outer script of the routing test: the lifted `routeInner`, then a verifier step that
-queries the output oracle `G` of the lifted script at `0`. The line names the scope `c₀` and the
-slot `o`, because the `verifier queries` shorthand may fail to infer the slot of `G` after a `run`
-line (D15, section 8). -/
+/-- The outer script of the routing test. It runs the lifted `routeInner`, then a verifier step
+that queries the output oracle `G` of the lifted script at `0`. The `verifier queries` shorthand
+may fail to infer the slot of `G` after a `run` line (D15, section 8). The step therefore names
+the scope `c₀` and the slot `o`. -/
 def routeOuter : OracleScript ℕ (fnSlot.bundle.sum fnSlot.bundle) (((ℕ × ℕ) × ℕ) × ℕ) .empty
     (FreeM.append routeProto fun _ => OracleProtocol.done) :=
   protocol
@@ -132,7 +132,7 @@ def routeOuter : OracleScript ℕ (fnSlot.bundle.sum fnSlot.bundle) (((ℕ × �
     output (y, z)
 
 /-- **The routing, for all data.** On the outer oracles `(f₀, f₁)` and the oracle message `g`, the
-inner verifier reads `f₁` (not `f₀`) and `g`, and the suffix reads the emitted oracle `g`. -/
+inner verifier reads `f₁` (not `f₀`) and `g`. The suffix reads the emitted oracle `g`. -/
 theorem eval_routeOuter (x : ℕ) (f₀ f₁ g : ℕ → ℕ) :
     (routeOuter x).eval (f₀, f₁)
         (Generic.Transcript.append routeProto (fun _ => OracleProtocol.done) ⟨g, ⟨⟩⟩ ⟨⟩) =
@@ -218,8 +218,8 @@ example (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles outerProto)
 
 /-! ### 5. Round-by-round soundness -/
 
-/-- **Round-by-round soundness of the outer script.** If `inner` is round-by-round sound from
-`innerLang` to `innerOut`, and `tail` from the lifted output language to `outLang`, the outer
+/-- **Round-by-round soundness of the outer script.** Let `inner` be round-by-round sound from
+`innerLang` to `innerOut`, and `tail` from the lifted output language to `outLang`. Then the outer
 script is round-by-round sound from the outer statements whose claim is in `innerLang` to
 `outLang`. -/
 example {innerLang : Set (ℕ × OracleBundle.empty.Data)}
@@ -247,9 +247,9 @@ def outerChallenges : QueryImpl (challengeSpec oracleRoles outerProto) Id where
   | ⟨.inl _, h⟩ => nomatch h
   | ⟨.inr ⟨_, n⟩, _⟩ => n.elim
 
-/-- The honest run of the outer script on the statement `(t, u)` and the witness `(a, b)`: the
-message, the prover's output statement and final witness, and the verifier's output statement,
-`none` if it rejects. -/
+/-- The honest run of the outer script on the statement `(t, u)` and the witness `(a, b)`. It
+returns the message, the prover's output statement and final witness, and the verifier's output
+statement (`none` if the verifier rejects). -/
 def runOuter (t u a b : ℕ) : ℕ × (ℕ × ℕ) × (ℕ × ℕ) × Option (ℕ × ℕ) :=
   let o := Id.run (simulateQ (detUnifImpl + outerChallenges)
     ((oracleReduction outer).runOutcome (t, u) () (a, b)))

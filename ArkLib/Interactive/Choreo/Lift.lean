@@ -16,9 +16,9 @@ public import ArkLib.Interactive.Security.Agreement
 This module lifts a script written for a small context into a larger one, without changing its
 protocol. A context has three parts that the script sees: the input statement and input oracles,
 the output statement, and the prover's private state. `Choreo.liftContext s L` runs `s` in an
-outer context, using the lift `L : Choreo.ContextLift …` to project the outer input to the inner
-input, to lift the inner output statement back out, and to read and update the outer prover
-state. The lifted script is an ordinary script: a `protocol` block runs it with
+outer context through the lift `L : Choreo.ContextLift …`. The lift projects the outer input to
+the inner input, lifts the inner output statement back out, and reads and updates the outer
+prover state. The lifted script is an ordinary script: a `protocol` block runs it with
 `run x ← (s).liftContext L`.
 
 The lift is built from three smaller combinators, each with its own laws.
@@ -66,8 +66,8 @@ The lift is built from three smaller combinators, each with its own laws.
 
 `liftContext s L` is `((s (L.proj x)).mapStmt (L.lift x)).liftState (L.get x) (L.put x)`, with the
 input oracles mapped by `(L.oracles x)`. Each step preserves the verifier's part up to the output
-map, which is why the oracle verifier of the lift agrees with `OracleVerifier.liftContext` and the
-transfer theorems apply unchanged.
+map. For this reason the oracle verifier of the lift agrees with `OracleVerifier.liftContext`, and
+the transfer theorems apply unchanged.
 
 The lift data maps to the lenses of `ArkLib.Interactive.Oracle.LiftContext` as follows.
 
@@ -129,8 +129,8 @@ def mapFinalState {Q Q' : Type} (g : Q → Q') : {m : Mode} → {c : OracleScope
   | _, _, _, _, _, _, .verifierRun prog k => .verifierRun prog fun a => (k a).mapFinalState g
 
 /-- **The state lens.** `s.liftState get put` runs `s` on a prover whose private state has type
-`W`: it starts `s` from `get w` and keeps `w` in a frame, and at the end it combines `w` and the
-final state `q` of `s` into `put w q`. It is the frame `s.frame W` between two prover steps. -/
+`W`. It starts `s` from `get w` and keeps `w` in a frame. At the end it combines `w` and the final
+state `q` of `s` into `put w q`. It is the frame `s.frame W` between two prover steps. -/
 def liftState {m : Mode} {c : OracleScope} {Out : OracleBundle} {P Q StmtOut W W' : Type}
     {p : m.Tree} (s : Choreo m c Out P Q StmtOut p) (get : W → P) (put : W → Q → W') :
     Choreo m c Out W W' StmtOut p :=
@@ -454,10 +454,10 @@ theorem oracleVerifier_mapStmt_run {ι : Type} {spec : OracleSpec.{0, 0} ι} {In
 
 /-! ### Context lifts -/
 
-/-- **The data of a context lift.** A script with input statement `InnerIn`, input oracles `In'`,
-output statement `InnerOut` and prover states `P` (at the start) and `Q` (at the end) runs in an
-outer context with input statement `OuterIn`, input oracles `In`, output statement `OuterOut` and
-prover states `W` and `W'`. The output oracles are the same in both contexts.
+/-- **The data of a context lift.** The inner script has input statement `InnerIn`, input oracles
+`In'`, output statement `InnerOut`, and prover states `P` (at the start) and `Q` (at the end). It
+runs in an outer context with input statement `OuterIn`, input oracles `In`, output statement
+`OuterOut`, and prover states `W` and `W'`. The output oracles are the same in both contexts.
 
 * `proj` computes the inner input statement from the outer one.
 * `lift` computes the outer output statement from the outer input statement and the inner output
@@ -489,7 +489,7 @@ namespace ContextLift
 
 variable {OuterIn InnerIn OuterOut InnerOut : Type} {In In' : OracleBundle} {W P W' Q : Type}
 
-/-- The lift that changes only the prover's state: the statements and the oracles stay the same,
+/-- The lift that changes only the prover's state. The statements and the oracles stay the same,
 the inner state is `get w`, and the outer final state is `put w q`. -/
 def ofState {S T : Type} {In : OracleBundle} (get : W → P) (put : W → Q → W') :
     ContextLift S S T T In In W P W' Q where
@@ -509,8 +509,8 @@ def toOracleStatementLens (L : ContextLift OuterIn InnerIn OuterOut InnerOut In 
   liftOracle _ _ := OracleMap.snd In Out
 
 /-- The witness lens of a lift, for the protocol `p` and the output oracles `Out`. It projects the
-prover's state with `get`, and lifts the prover's output: the output statement with `lift`, the
-output oracle data unchanged, and the final state with `put`. -/
+prover's state with `get`. In the prover's output, it lifts the output statement with `lift` and
+the final state with `put`, and keeps the output oracle data unchanged. -/
 def toWitnessLens (L : ContextLift OuterIn InnerIn OuterOut InnerOut In In' W P W' Q)
     (p : OracleProtocol) (Out : OracleBundle) :
     WitnessLens oracleRoles p (OuterIn × In.Data) W P
@@ -540,10 +540,10 @@ theorem toOracleStatementLens_lift
 end ContextLift
 
 /-- **Lift a script family into a larger context.** On the outer input statement `x`, the lifted
-script runs `s (L.proj x)` with its output statement mapped by `L.lift x` (`Choreo.mapStmt`), its
-prover state carried through `L.get x` and `L.put x` (`Choreo.liftState`), and its input oracles
-answered by `L.oracles x` (`Choreo.mapBundle`). The protocol and the output oracles are those of
-`s`. -/
+script runs `s (L.proj x)`. `L.lift x` maps its output statement (`Choreo.mapStmt`), and
+`L.oracles x` answers its input oracles (`Choreo.mapBundle`). `L.get x` and `L.put x` carry its
+prover state through the run (`Choreo.liftState`). The protocol and the output oracles are those
+of `s`. -/
 def liftContext {m : Mode} {In In' Out : OracleBundle}
     {OuterIn InnerIn OuterOut InnerOut W P W' Q : Type} {p : m.Tree}
     (s : InnerIn → Choreo m (.base In') Out P Q InnerOut p)
@@ -586,9 +586,9 @@ theorem eval_liftContext {p : m.Tree} (s : InnerIn → Choreo m (.base In') Out 
   simp only [liftContext, eval_mapBundle, eval_liftState, eval_mapStmt]
 
 /-- **Joint run of a lifted script.** The joint run of `liftContext s L` on the outer input is the
-joint run of `s` on the projected statement, oracle data and prover state, with the output
-statement lifted by `L.lift` in the prover's output and in the verdict, and the prover's final
-state lifted by `L.put`. -/
+joint run of `s` on the projected statement, oracle data and prover state. In the result, `L.lift`
+lifts the output statement in the prover's output and in the verdict, and `L.put` lifts the
+prover's final state. -/
 theorem jointRun_liftContext {p : m.Tree}
     (s : InnerIn → Choreo m (.base In') Out P Q InnerOut p)
     (L : ContextLift OuterIn InnerIn OuterOut InnerOut In In' W P W' Q) (x : OuterIn)
@@ -618,9 +618,10 @@ theorem oracleVerifier_liftContext_agrees {p : OracleProtocol}
     exact ((oracleVerifier_verifyWith_eq s _ _ tr).2).symm
 
 /-- **The reduction bridge.** The run of the oracle reduction of a lifted script family is the run
-of the oracle verifier of `s`, lifted along the oracle statement lens of `L`, against the honest
-prover of `s` lifted along the oracle statement lens and the witness lens of `L`. This is the form
-of `OracleVerifier.liftContext_completeness`. -/
+of the lifted verifier against the lifted prover. The verifier is the oracle verifier of `s`,
+lifted along the oracle statement lens of `L`. The prover is the honest prover of `s`, lifted along
+the oracle statement lens and the witness lens of `L`. This is the form of
+`OracleVerifier.liftContext_completeness`. -/
 theorem oracleReduction_liftContext_runOutcome {p : OracleProtocol}
     (s : InnerIn → Choreo .oracle (.base In') Out P Q InnerOut p)
     (L : ContextLift OuterIn InnerIn OuterOut InnerOut In In' W P W' Q) (x : OuterIn)
@@ -645,9 +646,9 @@ section security
 variable {In In' Out : OracleBundle} {OuterIn InnerIn OuterOut InnerOut W P W' Q : Type}
   {p : OracleProtocol}
 
-/-- **Soundness of a lifted script.** If the oracle verifier of `s` is sound with error `ε` and the
-statement lens of `L` is sound for the outputs that the verifier of `s` can return, the oracle
-verifier of the lifted script is sound with the same error. -/
+/-- **Soundness of a lifted script.** Let the oracle verifier of `s` be sound with error `ε`. Let
+the statement lens of `L` be sound for the outputs that the verifier of `s` can return. Then the
+oracle verifier of the lifted script is sound with the same error. -/
 theorem liftContext_soundness (s : InnerIn → Choreo .oracle (.base In') Out P Q InnerOut p)
     (L : ContextLift OuterIn InnerIn OuterOut InnerOut In In' W P W' Q)
     (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles p))
@@ -661,10 +662,10 @@ theorem liftContext_soundness (s : InnerIn → Choreo .oracle (.base In') Out P 
   ((oracleVerifier_liftContext_agrees s L).oracleVerifier_soundness_iff oracle _ _ ε).mpr
     (OracleVerifier.liftContext_soundness _ _ oracle hlens h)
 
-/-- **Round-by-round soundness of a lifted script.** If the oracle verifier of `s` is round-by-round
-sound with the draw `draw` and error `ε`, and the statement lens of `L` is sound for the outputs
-that the verifier of `s` can return, the oracle verifier of the lifted script is round-by-round
-sound with the same draw and error. -/
+/-- **Round-by-round soundness of a lifted script.** Let the oracle verifier of `s` be
+round-by-round sound with the draw `draw` and error `ε`. Let the statement lens of `L` be sound for
+the outputs that the verifier of `s` can return. Then the oracle verifier of the lifted script is
+round-by-round sound with the same draw and error. -/
 theorem liftContext_rbrSoundness (s : InnerIn → Choreo .oracle (.base In') Out P Q InnerOut p)
     (L : ContextLift OuterIn InnerIn OuterOut InnerOut In In' W P W' Q)
     {outerLanguage : Set (OuterIn × In.Data)} {innerLanguage : Set (InnerIn × In'.Data)}
@@ -679,18 +680,18 @@ theorem liftContext_rbrSoundness (s : InnerIn → Choreo .oracle (.base In') Out
   ((oracleVerifier_liftContext_agrees s L).rbrSoundness_iff _ _ draw ε).mpr
     (OracleVerifier.liftContext_rbrSoundness _ _ hlens h)
 
-/-- **Round-by-round knowledge soundness of a lifted script.** If the oracle verifier of `s` is
-round-by-round knowledge sound with the draw `draw` and error `ε`, and the extractor lens built
-from the statement lens of `L` and the witness maps `witOutProj` and `witInLift` is knowledge
-sound for the outputs that the verifier of `s` can return, the oracle verifier of the lifted
-script is round-by-round knowledge sound with the same draw and error.
+/-- **Round-by-round knowledge soundness of a lifted script.** Let the oracle verifier of `s` be
+round-by-round knowledge sound with the draw `draw` and error `ε`. The extractor lens is built from
+the statement lens of `L` and the witness maps `witOutProj` and `witInLift`. Let this lens be
+knowledge sound for the outputs that the verifier of `s` can return. Then the oracle verifier of
+the lifted script is round-by-round knowledge sound with the same draw and error.
 
 The lens condition `lift_knowledgeSound` ranges over every terminal witness, including one that
-fails the output relation. A `witInLift` that copies a carried witness component from the
-terminal witness into the extracted input witness must establish outer input validity for every
-terminal witness, given a valid inner input witness. This holds when input validity ignores the
-component, or when inner validity implies the condition on it. Otherwise the carried component
-needs a type that certifies its condition, or a reconstruction from the public input. -/
+fails the output relation. Consider a `witInLift` that copies a carried witness component from
+the terminal witness into the extracted input witness. Given a valid inner input witness, it must
+establish outer input validity for every terminal witness. This holds when input validity ignores
+the component, or when inner validity implies the condition on it. Otherwise the carried
+component needs a type that certifies its condition, or a reconstruction from the public input. -/
 theorem liftContext_rbrKnowledgeSoundness
     {OuterWitIn : OuterIn × In.Data → Type} {InnerWitIn : InnerIn × In'.Data → Type}
     {OuterWitOut : OuterIn × In.Data → OracleTranscript p → Type}
@@ -716,13 +717,13 @@ theorem liftContext_rbrKnowledgeSoundness
   ((oracleVerifier_liftContext_agrees s L).rbrKnowledgeSoundness_iff _ _ draw ε).mpr
     (OracleVerifier.liftContext_rbrKnowledgeSoundness _ witOutProj witInLift _ hlens h)
 
-/-- **Completeness of a lifted script.** If the oracle reduction of `s` is complete with error `ε`
-and the context lens of `L` (its statement lens with its witness lens) is complete for the outputs
-that the verifier of `s` can return, the oracle reduction of the lifted script is complete with
-the same error. For perfect completeness, `PerfectlyComplete.liftContext` is an alternative with
-direct conditions on the relations, which also holds in plain mode. Its output condition
-quantifies over every related inner output, while `hlens` asks only about compatible honest
-outcomes. -/
+/-- **Completeness of a lifted script.** Let the oracle reduction of `s` be complete with error
+`ε`. Let the context lens of `L` (its statement lens with its witness lens) be complete for the
+outputs that the verifier of `s` can return. Then the oracle reduction of the lifted script is
+complete with the same error. For perfect completeness, `PerfectlyComplete.liftContext` is an
+alternative with direct conditions on the relations, which also holds in plain mode. Its output
+condition quantifies over every related inner output, while `hlens` asks only about compatible
+honest outcomes. -/
 theorem liftContext_completeness (s : InnerIn → Choreo .oracle (.base In') Out P Q InnerOut p)
     (L : ContextLift OuterIn InnerIn OuterOut InnerOut In In' W P W' Q)
     (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles p))
@@ -752,9 +753,9 @@ variable {m : Mode} {In In' Out : OracleBundle} {StmtIn StmtOut : Type}
   {OuterIn InnerIn OuterOut InnerOut W P W' Q : Type}
 
 /-- **Perfect completeness of a state lens.** Let `s` be perfectly complete from `relIn` to
-`relOut`. If every input `(stmt, w)` in `relIn'` gives an input `(stmt, get w)` in `relIn`, and
-every output `(o, q)` in `relOut` gives an output `(o, put w q)` in `relOut'`, then the state lens
-of `s` is perfectly complete from `relIn'` to `relOut'`. -/
+`relOut`. Suppose every input `(stmt, w)` in `relIn'` gives an input `(stmt, get w)` in `relIn`.
+Suppose also that every output `(o, q)` in `relOut` gives an output `(o, put w q)` in `relOut'`.
+Then the state lens of `s` is perfectly complete from `relIn'` to `relOut'`. -/
 theorem liftState {p : m.Tree} {s : StmtIn → Choreo m (.base In) Out P Q StmtOut p}
     {get : W → P} {put : W → Q → W'}
     {relIn : Set ((StmtIn × In.Data) × P)} {relOut : Set ((StmtOut × Out.Data) × Q)}
@@ -769,9 +770,10 @@ theorem liftState {p : m.Tree} {s : StmtIn → Choreo m (.base In) Out P Q StmtO
   obtain ⟨hv, hout'⟩ := h stmt (get w) (hin stmt w hrel) o ho
   exact ⟨hv, hout stmt w _ _ hrel hout'⟩
 
-/-- Perfect completeness of a state lens, for the relations that the lens induces: the inputs
-whose projected state is an input of `s`, and the outputs whose state is `put w q` for some state
-`w` and some output `(o, q)` of `s`. The output relation quantifies existentially over the
+/-- Perfect completeness of a state lens, for the relations that the lens induces. The induced
+input relation contains the inputs whose projected state is an input of `s`. The induced output
+relation contains the outputs whose state is `put w q` for some state `w` and some output `(o, q)`
+of `s`. The output relation quantifies existentially over the
 starting state `w`. It can therefore lose an invariant that depends on which starting input
 produced the run. Constraints encoded in the output itself remain. A consumer that needs such an
 invariant should use `PerfectlyComplete.liftState` with its own `relOut'`. -/
@@ -783,9 +785,10 @@ theorem liftState_induced {p : m.Tree} {s : StmtIn → Choreo m (.base In) Out P
   h.liftState (fun _ _ hrel => hrel) fun _ w _ q _ hout => ⟨w, q, hout, rfl⟩
 
 /-- **Perfect completeness of a lifted script.** Let `s` be perfectly complete from `relIn` to
-`relOut`. If every outer input in `relIn'` projects through `L` to an input in `relIn`, and every
-output of `s` in `relOut` lifts through `L` to an output in `relOut'`, then the lifted script is
-perfectly complete from `relIn'` to `relOut'`. This holds in both modes.
+`relOut`. Suppose every outer input in `relIn'` projects through `L` to an input in `relIn`.
+Suppose also that every output of `s` in `relOut` lifts through `L` to an output in `relOut'`.
+Then the lifted script is perfectly complete from `relIn'` to `relOut'`. This holds in both
+modes.
 
 The conditions are direct conditions on the relations. The output condition `hout` quantifies over
 every related inner output, not only over the honest outcomes that `liftContext_completeness`
@@ -807,13 +810,14 @@ theorem liftContext {p : m.Tree} {s : InnerIn → Choreo m (.base In') Out P Q I
   refine ⟨?_, hout stmt.1 stmt.2 w _ _ hrel hout'⟩
   simp only [hv, Option.map_some]
 
-/-- Perfect completeness of a lifted script, for the relations that the lift induces: the outer
-inputs that project to inputs of `s`, and the outer outputs that lift an output of `s`. The output
-relation quantifies existentially over the outer statement `x` and the starting state `w`. It can
-therefore lose an invariant that depends on which starting input produced the run, such as a
-carried witness component equal to a public input value that the output does not record.
-Constraints encoded in the output itself remain. A consumer that needs such an invariant should
-use `PerfectlyComplete.liftContext` with its own `relOut'`. -/
+/-- Perfect completeness of a lifted script, for the relations that the lift induces. The induced
+input relation contains the outer inputs that project to inputs of `s`. The induced output
+relation contains the outer outputs that lift an output of `s`. The output relation quantifies
+existentially over the outer statement `x` and the starting state `w`. It can therefore lose an
+invariant that depends on which starting input produced the run. An example is a carried witness
+component equal to a public input value that the output does not record. Constraints encoded in
+the output itself remain. A consumer that needs such an invariant should use
+`PerfectlyComplete.liftContext` with its own `relOut'`. -/
 theorem liftContext_induced {p : m.Tree} {s : InnerIn → Choreo m (.base In') Out P Q InnerOut p}
     {relIn : Set ((InnerIn × In'.Data) × P)} {relOut : Set ((InnerOut × Out.Data) × Q)}
     (h : PerfectlyComplete s relIn relOut)

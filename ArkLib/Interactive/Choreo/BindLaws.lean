@@ -10,20 +10,19 @@ public import ArkLib.Interactive.Choreo.Completeness
 /-!
 # Monad laws of `Choreo.bind` on the denotations
 
-This module proves the monad laws of `Choreo.bind` on the three meanings of a script: its
-evaluation (`Choreo.eval`), its oracle verifier, and the possible outcomes of its joint run
-(`Choreo.jointRunAux`). The unit is `Choreo.done x (OracleMap.id _)`, which outputs `x` and keeps
-the oracles.
+This module proves the monad laws of `Choreo.bind` on three meanings of a script. The three
+meanings are its evaluation (`Choreo.eval`), its oracle verifier, and the possible outcomes of its
+joint run (`Choreo.jointRunAux`). The unit is `Choreo.done x (OracleMap.id _)`, which outputs `x`
+and keeps the oracles.
 
-The protocol indices of the two sides are generally not definitionally equal:
-`s.bind fun y => done y _` runs on `FreeM.append p fun _ => .pure ()`, and the two bracketings of a
+The protocol indices of the two sides are generally not definitionally equal.
+`s.bind fun y => done y _` runs on `FreeM.append p fun _ => .pure ()`. The two bracketings of a
 triple composition run on the two bracketings of `FreeM.append`. The trees are propositionally
 equal (`FreeM.append_assoc` and the right unit of free-monad bind), but a statement across that
 equality would need a cast. Each law is therefore stated through a transcript correspondence, on
-transcripts built with
-`Generic.Transcript.append`, which every transcript of an appended protocol is
-(`Generic.Transcript.append_split`). No statement contains a cast. The left unit needs no
-transcript conversion: `FreeM.append (.pure ()) fun _ => p` is `p` by definition.
+transcripts built with `Generic.Transcript.append`. Every transcript of an appended protocol has
+this form (`Generic.Transcript.append_split`). No statement contains a cast. The left unit needs
+no transcript conversion: `FreeM.append (.pure ()) fun _ => p` is `p` by definition.
 
 ## Main statements
 
@@ -132,11 +131,12 @@ theorem verdict_eq_of_mem_support_jointRunAux {Out : OracleBundle} {Q StmtOut : 
 /-! ### The possible outcomes of a composition -/
 
 /-- **The possible outcomes of `bindPath`, exactly.** An outcome is possible for the joint run of
-`s₁.bindPath s₂` exactly when its transcript is the append of the transcripts of a possible
-outcome `o₁` of `s₁` and a possible outcome `o₂` of `s₂`, and its prover output and verdict are
-those of `o₂`. The run of `s₂` starts on the path of `o₁`'s transcript, from the output statement,
-output oracle data and final state of `o₁`, with the running verdict that `o₁` accepted.
-`Choreo.support_jointRunAux_bindPath` is the forward direction without the transcript. -/
+`s₁.bindPath s₂` exactly when it combines possible outcomes `o₁` of `s₁` and `o₂` of `s₂` as
+follows. Its transcript is the append of the transcripts of `o₁` and `o₂`, and its prover output
+and verdict are those of `o₂`. The run of `s₂` starts on the path of `o₁`'s transcript, from the
+output statement, output oracle data and final state of `o₁`. Its running verdict is whether `o₁`
+accepted. `Choreo.support_jointRunAux_bindPath` is the forward direction without the
+transcript. -/
 theorem mem_support_jointRunAux_bindPath_iff : {m : Mode} → {c : OracleScope} →
     {Mid Out : OracleBundle} → {P Q R StmtMid StmtOut : Type} → {p₁ : m.Tree} →
     {p₂ : Path p₁ → m.Tree} →
@@ -275,12 +275,12 @@ theorem mem_support_jointRunAux_bindPath_iff : {m : Mode} → {c : OracleScope} 
       simp only [bindPath, jointRunAux]
       exact mem_support_jointRunAux_bindPath_iff _ s₂ pState d _ obs
 
-/-- **The possible outcomes of `bindPath`, on an appended transcript.** An outcome whose
-transcript is `Generic.Transcript.append p₁ p₂ tr₁ tr₂` is possible for the joint run of
-`s₁.bindPath s₂` exactly when some outcome `o₁` with transcript `tr₁` is possible for `s₁`, and the
-outcome with transcript `tr₂` and the same prover output and verdict is possible for the run of
-`s₂` that starts from `o₁`. Every transcript of the composed protocol is such an append
-(`Generic.Transcript.append_split`). -/
+/-- **The possible outcomes of `bindPath`, on an appended transcript.** Consider an outcome whose
+transcript is `Generic.Transcript.append p₁ p₂ tr₁ tr₂`. It is possible for the joint run of
+`s₁.bindPath s₂` exactly when two conditions hold for some outcome `o₁` with transcript `tr₁`.
+The outcome `o₁` is possible for `s₁`. The outcome with transcript `tr₂` and the same prover output
+and verdict is possible for the run of `s₂` that starts from `o₁`. Every transcript of the
+composed protocol is such an append (`Generic.Transcript.append_split`). -/
 theorem append_mem_support_jointRunAux_bindPath_iff {m : Mode} {c : OracleScope}
     {Mid Out : OracleBundle} {P Q R StmtMid StmtOut : Type} {p₁ : m.Tree}
     {p₂ : Path p₁ → m.Tree} (s₁ : Choreo m c Mid P Q StmtMid p₁)
@@ -383,9 +383,9 @@ theorem eval_bind_done (s : Choreo m c Mid P Q StmtMid p) (d : c.bundle.Data)
   simp only [eval, VerifierComp.eval_pure, List.append_nil]
   rfl
 
-/-- **Right unit, joint run.** An outcome with the transcript of `s` followed by the empty
-transcript is possible for the joint run of `s` followed by `done y` exactly when the same
-outcome with the transcript of `s` is possible for the joint run of `s`. -/
+/-- **Right unit, joint run.** Consider an outcome whose transcript is a transcript of `s`
+followed by the empty transcript. It is possible for the joint run of `s` followed by `done y`
+exactly when the same outcome without the empty suffix is possible for `s`. -/
 theorem append_mem_support_jointRunAux_bind_done_iff (s : Choreo m c Mid P Q StmtMid p)
     (pState : P) (d : c.bundle.Data) (ok : Bool) (tr : Generic.Transcript m.roles p)
     (o : ((StmtMid × Mid.Data) × Q) × Option (StmtMid × Mid.Data)) :
