@@ -829,6 +829,7 @@ public import ArkLib.Interactive.Choreo.FiatShamir
 public import ArkLib.Interactive.Choreo.Knowledge
 public import ArkLib.Interactive.Choreo.KnowledgeBadEvents
 public import ArkLib.Interactive.Choreo.Lift
+public import ArkLib.Interactive.Choreo.MeasuredKnowledge
 public import ArkLib.Interactive.Choreo.Notation
 public import ArkLib.Interactive.Choreo.Projection
 public import ArkLib.Interactive.Choreo.Public
@@ -905,6 +906,7 @@ public import ArkLib.Interactive.Security.Composition.ChainCompleteness
 public import ArkLib.Interactive.Security.Composition.Completeness
 public import ArkLib.Interactive.Security.Composition.Experiment
 public import ArkLib.Interactive.Security.Composition.KnowledgeStateFunction
+public import ArkLib.Interactive.Security.Composition.MeasuredStages
 public import ArkLib.Interactive.Security.Composition.RoundByRoundKnowledge
 public import ArkLib.Interactive.Security.Composition.RoundByRoundSoundness
 public import ArkLib.Interactive.Security.Composition.Soundness
@@ -1150,6 +1152,7 @@ public import ArkLib.ProofSystem.Fri.Choreo.Completeness
 public import ArkLib.ProofSystem.Fri.Choreo.Extraction
 public import ArkLib.ProofSystem.Fri.Choreo.ExtractionCost
 public import ArkLib.ProofSystem.Fri.Choreo.Knowledge
+public import ArkLib.ProofSystem.Fri.Choreo.MeasuredKnowledge
 public import ArkLib.ProofSystem.Fri.Choreo.Protocol
 public import ArkLib.ProofSystem.Fri.Choreo.Rounds
 public import ArkLib.ProofSystem.Fri.Choreo.Soundness

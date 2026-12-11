@@ -28,9 +28,6 @@ theorem is that file's theorem for `M.toKnowledgeStateFunction`.
 
 ## Main definitions
 
-* `PFunctor.FreeM.MeasuredProgram.optionBind` and `PFunctor.FreeM.BudgetedProgram.optionBind`:
-  from a program for `f`, the program for `fun o => o.bind f`. It returns `none` on `none` with
-  no operation.
 * `MeasuredKnowledgeStateFunction.straightLineProgram`: the program of the straight-line
   extractor at a statement and transcript. It runs `decodeProgram`, then the stage programs
   `M.stages.programAlong` on the decoded witness, and returns `none` if decoding fails.
@@ -67,10 +64,8 @@ theorem is that file's theorem for `M.toKnowledgeStateFunction`.
   to be uniform over statements. With such bounds,
   `classicalKnowledgeSoundnessWithResources.mono` certifies the same extractor with a budget
   independent of the transcript.
-* **Programs on optional inputs.** `MeasuredProgram.optionBind` and `BudgetedProgram.optionBind`
-  are generic measured-program combinators. They belong next to `MeasuredProgram.comp` in
-  PolyFun's `PolyFun.PFunctor.Free.Cost.Measured`, and they stay here until the PolyFun version
-  that ArkLib pins can carry them.
+* **Programs on optional inputs.** The straight-line program lifts the stage programs to optional
+  inputs with `BudgetedProgram.optionBind` from `RoundByRound/MeasuredExtraction.lean`.
 * **Node kinds.** `MeasuredStages.BudgetAtMost` uses one step bound for every move. A bound with
   separate message and challenge step bounds along an arbitrary oracle protocol needs a count of
   the moves of each kind along a transcript, which does not exist yet.
@@ -79,68 +74,7 @@ theorem is that file's theorem for `M.toKnowledgeStateFunction`.
 
 @[expose] public section
 
-universe uA uI u w
-
-/-! ### Programs on optional inputs -/
-
-namespace PFunctor.FreeM
-
-namespace MeasuredProgram
-
-variable {Input : Type uI} {Result : Type u} {ω : Type w}
-
-/-- The program for `fun o => o.bind f`, from a program `M` for `f`. On `some i` it runs `M` on
-`i`, with the same operations and prices. On `none` it returns `none` with no operation. This
-generic combinator belongs next to `MeasuredProgram.comp` in PolyFun, and it is local until the
-PolyFun version that ArkLib pins can carry it. -/
-def optionBind (M : MeasuredProgram Input (Option Result) ω) :
-    MeasuredProgram (Option Input) (Option Result) ω where
-  View := Option M.View
-  view := Option.map M.view
-  Op := M.Op
-  spec
-    | none, _ => PUnit
-    | some v, o => M.spec v o
-  program
-    | none => .pure none
-    | some v => M.program v
-  answer
-    | none, _ => PUnit.unit
-    | some v, o => M.answer v o
-  cost := M.cost
-
-/-- The program for `fun o => o.bind f` runs `M` on a present input. -/
-@[simp] theorem run_optionBind (M : MeasuredProgram Input (Option Result) ω) (o : Option Input) :
-    M.optionBind.run o = o.bind M.run := by
-  cases o <;> rfl
-
-/-- If `M` computes `f`, then `M.optionBind` computes `fun o => o.bind f`. -/
-theorem Realizes.optionBind {M : MeasuredProgram Input (Option Result) ω}
-    {f : Input → Option Result} (h : M.Realizes f) :
-    M.optionBind.Realizes fun o => o.bind f := by
-  rintro (_ | i)
-  · rfl
-  · exact h i
-
-/-- A budget of `M` that is at least `0`, the cost of the `none` branch, is a budget of
-`M.optionBind`. -/
-theorem CostAtMost.optionBind [Add ω] [Zero ω] [LE ω]
-    {M : MeasuredProgram Input (Option Result) ω} {B : ω} (h : M.CostAtMost B) (h0 : 0 ≤ B) :
-    M.optionBind.CostAtMost B := by
-  rintro (_ | v) p
-  · exact h0
-  · exact h v p
-
-end MeasuredProgram
-
-/-- The budgeted program for `fun o => o.bind f`, with the budget of `M`. The budget must be at
-least `0`, the cost of the `none` branch. -/
-def BudgetedProgram.optionBind {Input : Type uI} {Result : Type u} {ω : Type w}
-    [Add ω] [Zero ω] [LE ω] {f : Input → Option Result} (M : BudgetedProgram f ω)
-    (h0 : 0 ≤ M.budget) : BudgetedProgram (fun o : Option Input => o.bind f) ω :=
-  ⟨M.program.optionBind, M.budget, M.realizes.optionBind, M.costAtMost.optionBind h0⟩
-
-end PFunctor.FreeM
+universe uA
 
 namespace Interactive
 

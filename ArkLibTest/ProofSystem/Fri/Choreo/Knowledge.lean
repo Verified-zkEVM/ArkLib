@@ -8,6 +8,7 @@ import ArkLib.Data.CodingTheory.ProximityGap.BCIKS20.EpsCa
 import ArkLib.Interactive.Choreo.Projection
 import ArkLib.ProofSystem.Fri.Choreo.ExtractionCost
 import ArkLib.ProofSystem.Fri.Choreo.Knowledge
+import ArkLib.ProofSystem.Fri.Choreo.MeasuredKnowledge
 import Mathlib.Algebra.Field.ZMod
 
 /-!
@@ -40,6 +41,13 @@ eight-point coset `3 * ⟨2⟩`, with two binary folds, final degree bound `1`, 
    the errors along every path sum to less than `0.7` (`sum_challengeNodesOn_friRbrError_le`).
    A direct count of the bad seeds gives `1 / 17` at each fold and a total below `0.462`. That
    count is done by hand, outside Lean.
+8. The measured state function of `fri` (`MeasuredKnowledge.lean`), on transcripts with two
+   queries. On the honest words, and with the input word changed at `domain 1`, the guard passes:
+   the composed extraction program returns the extraction of `friKnowledgeStateFunction`, which is
+   `p₀`, it charges exactly the instructions of `extractProgram` on the words of the transcript,
+   and the charge fits the budget `extractCostBound 3 schedule 1 1`. With the final polynomial `X`
+   the guard fails, and the program returns `0` with no instruction. The main statements of
+   `MeasuredKnowledge.lean` depend only on the standard axioms.
 -/
 
 /--
@@ -82,6 +90,48 @@ info: 'Fri.Choreo.extractBudgetedProgram' depends on axioms:
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Fri.Choreo.extractBudgetedProgram
+
+/--
+info: 'Fri.Choreo.finalRelation_guardedExtract_iff' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Fri.Choreo.finalRelation_guardedExtract_iff
+
+/--
+info: 'Fri.Choreo.locallyBoundedOfNodes_friKnowledgeStateFunction' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Fri.Choreo.locallyBoundedOfNodes_friKnowledgeStateFunction
+
+/--
+info: 'Fri.Choreo.friMeasuredStages' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Fri.Choreo.friMeasuredStages
+
+/--
+info: 'Fri.Choreo.run_friMeasuredStages' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Fri.Choreo.run_friMeasuredStages
+
+/--
+info: 'Fri.Choreo.programAlong_budget_friMeasuredStages_le' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Fri.Choreo.programAlong_budget_friMeasuredStages_le
+
+/--
+info: 'Fri.Choreo.programAlong_budget_friMeasuredStages_le_closedForm' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Fri.Choreo.programAlong_budget_friMeasuredStages_le_closedForm
 
 namespace Fri.Choreo.KnowledgeTest
 
@@ -247,6 +297,75 @@ private def positionCharge (w : Fin 2 → ZMod 17 → ZMod 17) (z : Fin (2 ^ 3))
 #guard_msgs in
 #eval (extractBudgetedProgram domain schedule scheduleFits 1 finalStmt.2.val.size).program.run
   ⟨(changedAt [1], finalStmt.1, finalStmt.2), le_rfl⟩ == extract (changedAt [1])
+
+/-! ### The measured state function of `fri` -/
+
+/-- The charge of a measured program on the input `i`: the charge of the path its answers pick. -/
+private def runCharge {I R : Type} (M : PFunctor.FreeM.MeasuredProgram I R ArithmeticCost)
+    (i : I) : ArithmeticCost :=
+  PFunctor.FreeM.Path.charge M.cost (M.program (M.view i))
+    (PFunctor.FreeM.Path.ofHandler (M.answer (M.view i)) _)
+
+/-- A transcript of `fri` on the fixture with two queries: the challenges `5, 7`, the folded word
+`g`, the final polynomial `q` and the query positions `zs`. -/
+private def friTranscript (g : ZMod 17 → ZMod 17) (q : CPolynomial (ZMod 17))
+    (zs : Fin 2 → Fin (2 ^ 3)) : OracleTranscript (friProtocol (ZMod 17) 3 1 2) :=
+  ⟨(5 : ZMod 17), ⟨g, ⟨(7 : ZMod 17), ⟨q, ⟨zs, ⟨⟩⟩⟩⟩⟩⟩
+
+/-- The input of `fri` with the input word `v`. -/
+private def friInput (v : ZMod 17 → ZMod 17) :
+    (Fin 0 → ZMod 17) × (historySlot (ZMod 17) 0).bundle.Data :=
+  (Fin.elim0, fun _ => v)
+
+/-- On the input word `v` and the transcript `tr`: whether the composed extraction program
+returns the extraction of `friKnowledgeStateFunction`, its result, and whether its charge fits its
+budget and the budget fits `extractCostBound 3 schedule 1 1`, at every kind of instruction. -/
+private def measuredRun (θ δ : ℝ) (v : ZMod 17 → ZMod 17)
+    (tr : OracleTranscript (friProtocol (ZMod 17) 3 1 2)) :
+    Bool × Option (CPolynomial (ZMod 17)) × Bool :=
+  let M := (friMeasuredStages domain schedule scheduleFits 1 2 θ δ
+    (fun _ (_ : Unit) => True)).programAlong (friInput v) tr
+  let r := M.program.run ()
+  (r == (friKnowledgeStateFunction domain schedule scheduleFits 1 2 θ δ
+      (fun _ (_ : Unit) => True)).extractAlong (friInput v) tr (),
+    r,
+    costKinds.all fun kind =>
+      runCharge M.program () kind ≤ M.budget kind ∧ M.budget kind ≤ budget kind)
+
+/-- The input word changed by `1` at `domain 1`. -/
+private def inputChangedAtOne : ZMod 17 → ZMod 17 := changedAt [1] 0
+
+-- On the honest words, and with the input word changed at `domain 1`, the guard passes. The
+-- composed program returns the extraction of the state function, which is `p₀`, and its charge
+-- fits the budget `extractCostBound 3 schedule 1 1`. The radii `θ` and `δ` enter only the
+-- relations, and the runs take them as arguments.
+/-- info: [(true, true, true), (true, true, true)] -/
+#guard_msgs in
+#eval [word₀ 0, inputChangedAtOne].map fun v =>
+  let r := measuredRun 0 0 v (friTranscript (finalWords 1) finalStmt.2 ![0, 5])
+  (r.1, r.2.1 == some p₀, r.2.2)
+
+-- When the guard passes, the composed program charges exactly the instructions of the extractor
+-- program `extractProgram` on the words of the transcript: every other stage is free.
+/-- info: [true, true] -/
+#guard_msgs in
+#eval [(word₀ 0, finalWords), (inputChangedAtOne, changedAt [1])].map fun (v, w) =>
+  let M := (friMeasuredStages domain schedule scheduleFits 1 2 0 0
+    (fun _ (_ : Unit) => True)).programAlong (friInput v)
+      (friTranscript (finalWords 1) finalStmt.2 ![0, 5])
+  costKinds.map (runCharge M.program ()) == costKinds.map (extractRun w).2
+
+-- With the final polynomial `X`, which has two coefficients, the guard fails. The composed
+-- program returns `0` without any instruction, and that is the extraction of the state function.
+/-- info: (true, true, true, true) -/
+#guard_msgs in
+#eval
+  let tr := friTranscript (finalWords 1) CPolynomial.X ![0, 5]
+  let r := measuredRun 0 0 (word₀ 0) tr
+  let M := (friMeasuredStages domain schedule scheduleFits 1 2 0 0
+    (fun _ (_ : Unit) => True)).programAlong (friInput (word₀ 0)) tr
+  ((CPolynomial.X : CPolynomial (ZMod 17)).val.size == 2, r.1, r.2.1 == some 0,
+    costKinds.all fun kind => runCharge M.program () kind = 0)
 
 /-! ### Knowledge soundness on the fixture -/
 
