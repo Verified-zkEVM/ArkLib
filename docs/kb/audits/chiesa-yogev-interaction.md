@@ -51,9 +51,10 @@ summand that the verifier sees through public statements and oracles, and it bou
 probability that the verifier outputs a true final claim (`sumcheck_soundness`). The final claim
 is an output claim about virtual oracles, not an extra verifier query performed at the end;
 `checkedSumcheck` adds that query. `sumcheck_rbrSoundness` gives round-by-round error `deg / |R|`
-at every challenge, and `sumcheck_completeness` gives perfect completeness for every stateless
-challenge implementation. `scripts/SumcheckRuntime.lean` runs the loop over `ZMod 17`; running it is not an efficiency
-claim. The claims carry no witness, so these theorems do not extract a hidden polynomial.
+at every challenge, and `sumcheck_completeness` gives perfect completeness for every challenge
+oracle, stateful or stateless (`StatefulOracle`). `scripts/SumcheckRuntime.lean` runs the loop
+over `ZMod 17`; running it is not an efficiency claim. The claims carry no witness. These theorems
+therefore do not extract a hidden polynomial.
 
 A PR of 2026-12-10 removed the earlier interaction-layer Sum-check core (`indexedVerifier`, its
 computable instance and its knowledge transfers from the legacy layer), which this paragraph

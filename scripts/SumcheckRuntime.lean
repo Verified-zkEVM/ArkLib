@@ -38,8 +38,10 @@ The degree bound of `quadratic` is a compile-time proof (`decide +kernel`). The 
 run the loop verifier's decision (`OracleVerifier.decisionOn`) on a transcript with a cheating
 message, because the honest prover reads the same oracle data as the verifier and never cheats.
 `ArkLibTest/ProofSystem/Sumcheck/Runtime.lean` proves that the initial claim is true; the compiled
-checks here verify the concrete runs. No theorem relates these logged runs to the completeness
-experiment of `sumcheck_completeness`, which uses stateless `ProbComp` challenge handlers.
+checks here verify the concrete runs. `sumcheck_completeness` holds for every challenge oracle,
+stateful or stateless (`StatefulOracle`), and a deterministic handler that keeps a log can be
+written as such an oracle. No theorem instantiates it at these handlers or relates these logged
+runs to its completeness experiment.
 -/
 
 namespace SumcheckRuntime

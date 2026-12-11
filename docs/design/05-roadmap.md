@@ -104,9 +104,10 @@ written, stated and proved; the migration order of the previous section is separ
      its security theorems.
    - The proofs of completeness, round-by-round soundness and soundness go directly by rounds,
      not by transfer from the relative Sum-check.
-     Knowledge soundness is a corollary for the relation with witness `Unit`, from the lemma
-     that [D14, section 5](interaction-rebuild/D14-sumcheck-summands.md#5-knowledge-soundness-follows-from-soundness-for-these-relations-intended)
-     plans.
+     Knowledge soundness is a corollary for the relation with witness `Unit`, from
+     `OracleVerifier.rbrKnowledgeSoundnessOfNodes_of_rbrSoundness`
+     (`Security/RoundByRound/KnowledgeOfSoundness.lean`, described in
+     [D14, section 5](interaction-rebuild/D14-sumcheck-summands.md#5-knowledge-soundness-follows-from-soundness-for-these-relations)).
    - Each proof in `Statements.lean` is one line that applies a theorem from `Proofs/`.
    - `#guard_msgs` pins every theorem of `Statements.lean`, and the axiom check covers each.
    - The read-back theorems state in plain mathematics what the verifier checks and outputs and
