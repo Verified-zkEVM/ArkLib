@@ -96,19 +96,22 @@ abbrev routeProto : OracleProtocol :=
   OracleProtocol.oracle (ℕ → ℕ) OracleInterface.instFunction OracleProtocol.done
 
 /-- The inner script of the routing test: on the claim `t` and the input oracle `f`, the prover
-sends the oracle `g = (· + 20)`, and the verifier outputs `f t + g t` and forwards `g`. -/
-def routeInner : OracleScript ℕ fnSlot.bundle ℕ fnSlot.bundle routeProto :=
+sends the oracle `g = (· + 20)`, and the verifier outputs the ordered pair `(f t, g t)` and
+forwards `g`. The ordered pair tells the two answers apart: exchanging the handles of the two
+queries changes the output. -/
+def routeInner : OracleScript ℕ fnSlot.bundle (ℕ × ℕ) fnSlot.bundle routeProto :=
   protocol
     input t, oracles f
     prover sends oracle g : ℕ → ℕ := fun z => z + 20
     verifier queries a : ℕ := f t
     verifier queries b : ℕ := g t
-    output a + b, oracles g
+    output (a, b), oracles g
 
 /-- The outer context has two input oracles `(f₀, f₁)`. The lift answers the inner input oracle
 by `f₁`, the second one (`OracleMap.snd`, not the identity), and pairs the inner output with the
 outer statement. -/
-def routeLift : ContextLift ℕ ℕ (ℕ × ℕ) ℕ (fnSlot.bundle.sum fnSlot.bundle) fnSlot.bundle
+def routeLift : ContextLift ℕ ℕ ((ℕ × ℕ) × ℕ) (ℕ × ℕ) (fnSlot.bundle.sum fnSlot.bundle)
+    fnSlot.bundle
     Unit Unit Unit Unit where
   proj x := x
   lift x a := (a, x)
@@ -120,7 +123,7 @@ def routeLift : ContextLift ℕ ℕ (ℕ × ℕ) ℕ (fnSlot.bundle.sum fnSlot.b
 queries the output oracle `G` of the lifted script at `0`. The line names the scope `c₀` and the
 slot `o`, because the `verifier queries` shorthand may fail to infer the slot of `G` after a `run`
 line (D15, section 8). -/
-def routeOuter : OracleScript ℕ (fnSlot.bundle.sum fnSlot.bundle) ((ℕ × ℕ) × ℕ) .empty
+def routeOuter : OracleScript ℕ (fnSlot.bundle.sum fnSlot.bundle) (((ℕ × ℕ) × ℕ) × ℕ) .empty
     (FreeM.append routeProto fun _ => OracleProtocol.done) :=
   protocol
     input x
@@ -133,12 +136,12 @@ inner verifier reads `f₁` (not `f₀`) and `g`, and the suffix reads the emitt
 theorem eval_routeOuter (x : ℕ) (f₀ f₁ g : ℕ → ℕ) :
     (routeOuter x).eval (f₀, f₁)
         (Generic.Transcript.append routeProto (fun _ => OracleProtocol.done) ⟨g, ⟨⟩⟩ ⟨⟩) =
-      ([], ((f₁ x + g x, x), g 0), ()) :=
+      ([], (((f₁ x, g x), x), g 0), ()) :=
   rfl
 
 /-- The verifier of `routeOuter` on the statement `x`, the outer oracles `(1000 + ·, 100 + ·)` and
 the oracle message `g`: its output statement, `none` if it rejects. -/
-def routeVerify (x : ℕ) (g : ℕ → ℕ) : Option ((ℕ × ℕ) × ℕ) :=
+def routeVerify (x : ℕ) (g : ℕ → ℕ) : Option (((ℕ × ℕ) × ℕ) × ℕ) :=
   ((oracleVerifier routeOuter).decisionOn (x, (fun q => 1000 + q, fun q => 100 + q))
     (Generic.Transcript.append routeProto (fun _ => OracleProtocol.done) ⟨g, ⟨⟩⟩ ⟨⟩)).map
     Prod.fst
@@ -147,7 +150,7 @@ def routeVerify (x : ℕ) (g : ℕ → ℕ) : Option ((ℕ × ℕ) × ℕ) :=
 -- would be `1007`), `g 7 = 27`, and the suffix reads `g 0 = 20`.
 /-- info: true -/
 #guard_msgs in
-#eval routeVerify 7 (· + 20) == some ((134, 7), 20)
+#eval routeVerify 7 (· + 20) == some (((107, 27), 7), 20)
 
 /-- The challenge handler of the routing protocol, which has no challenges. -/
 def routeChallenges : QueryImpl
@@ -158,14 +161,14 @@ def routeChallenges : QueryImpl
 
 /-- The honest run of `routeOuter` on `x` and the outer oracles `(1000 + ·, 100 + ·)`: the
 prover's output statement and the verifier's output statement, `none` if it rejects. -/
-def routeRun (x : ℕ) : ((ℕ × ℕ) × ℕ) × Option ((ℕ × ℕ) × ℕ) :=
+def routeRun (x : ℕ) : (((ℕ × ℕ) × ℕ) × ℕ) × Option (((ℕ × ℕ) × ℕ) × ℕ) :=
   let o := Id.run (simulateQ (detUnifImpl + routeChallenges)
     ((oracleReduction routeOuter).runOutcome x (fun q => 1000 + q, fun q => 100 + q) ()))
   (o.2.1.1.1, o.2.2.map Prod.fst)
 
 /-- info: true -/
 #guard_msgs in
-#eval routeRun 7 == (((134, 7), 20), some ((134, 7), 20))
+#eval routeRun 7 == ((((107, 27), 7), 20), some (((107, 27), 7), 20))
 
 end routing
 

@@ -203,8 +203,8 @@ output oracles of the inner script and nothing else, and the next `run` sees tha
 The legacy first and second Spartan Sum-check lenses
 (`ArkLib/ProofSystem/Spartan/Sumcheck/First.lean`, `Second.lean`) keep the original matrix and
 witness tables while they project the input to a virtual polynomial.
-`(oracleSummand …).liftContext L` cannot reproduce that: `L.oracles` may discard outer input
-oracles, and the output oracles have no route back to them. The planned port in [D14](D14-sumcheck-summands.md), section on Spartan's
+A lift of a script built from `oracleSummand` cannot reproduce that handoff: `L.oracles` may
+discard outer input oracles, and the output oracles have no route back to them. The planned port in [D14](D14-sumcheck-summands.md), section on Spartan's
 handoff, uses Spartan-specific summands that already export the row-restricted matrix tables and
 the witness table. For that port, pass-through of the output oracles is enough. Also, `S.chain`
 is a `StageChain.Composed`, not a Choreo script. A `run` line needs a script, for example a
@@ -242,10 +242,12 @@ directly.
   `PerfectlyComplete.liftContext` transfer perfect completeness in both modes, with direct
   conditions on the relations. Their output condition quantifies over every related inner output,
   while `ContextLens.IsComplete` asks only about compatible honest outcomes. The `_induced` output
-  relations quantify existentially over the starting state and forget invariants that tie the
-  output to the input. The knowledge-soundness lens condition ranges over every terminal witness.
-  A carried witness component with a validity condition therefore needs a certified type or a
-  reconstruction from the public input.
+  relations quantify existentially over the starting input. They can lose invariants that depend
+  on which starting input produced the run, while constraints encoded in the output itself
+  remain. The knowledge-soundness lens condition ranges over every terminal witness. A
+  `witInLift` that copies a carried witness component must establish outer input validity for
+  every terminal witness, given a valid inner input witness. When it cannot, the component needs
+  a certified type or a reconstruction from the public input.
 - **Notation.** A lifted script is an ordinary script, and a `protocol` block runs it with
   `run y ← (e).liftContext L`. The aliases `OracleScript.liftContext` and
   `PlainScript.liftContext` make the dot notation work. No new syntax was added.
