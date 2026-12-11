@@ -194,9 +194,12 @@ Sum-check rounds, each ending in a commitment, then the last block, the final ch
 `basefold_completeness` prove perfect completeness from a true claim `s = t(r)` on the commitment
 `encode β t`, for `L` of characteristic `2` with `Wⱼ(βⱼ) ≠ 0`. `commitBlock_rbrSoundness` proves
 round-by-round soundness of one block, with error `2 / |L|` at each challenge, for languages that
-tie the first committed word to at most one multilinear. Round-by-round knowledge soundness of
-`basefold` is intended, not existing; D18, section 7, plans it. No module of the block imports
-the legacy Basefold specification or the legacy layer.
+tie the first committed word to at most one multilinear. `basefold_rbrKnowledgeSoundness` proves
+round-by-round knowledge soundness of `basefold`, with the uniform sampler, from the claim
+`s = t(r)` and a committed word close to the encoding of `t`. With `ℓ = ϑ(k + 1)`, its errors sum
+along a run to at most `ℓ · 2 / |L| + ∑_{b ≤ k} ϑ · 2 ^ (ℓ + R - ϑ(b + 1)) / |L|` plus the query
+error `(1/2 + 1/(2 · 2^R))^γ` (D18, section 7). No module of the block imports the legacy
+Basefold specification or the legacy layer.
 
 Sumcheck on the interaction layer is the relative Sumcheck in
 [`ArkLib/ProofSystem/Sumcheck/Relative/`](../../ArkLib/ProofSystem/Sumcheck/Relative/), which
