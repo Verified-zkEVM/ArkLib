@@ -146,8 +146,8 @@ lines after the loop.
 | `run pat, oracles G, witness w ← e` | `Choreo.bind (e x) (fun pat => withInputOracles fun G => k)` |
 | `run pat, oracles G : B, witness w : W ← e` | `Choreo.bind (e x) (fun pat => withInputOracles (In := B) (P := W) fun G => k)` |
 | `run … ← e using M` | the same, with `Choreo.mapBundle (e x) (OracleMap.weaken M)` for `e x` |
-| `repeat i < n from x₀ : T, oracles B, witness W, protocol p` with a body | `Choreo.repeatUp (T := fun (i : ℕ) => T) (B := fun (i : ℕ) => B) (W := fun (i : ℕ) => W) (p := fun (i : ℕ) => p) n (fun (i : Fin n) => body) tail x₀` |
-| `repeat downward k < n from x₀ : T, oracles B, witness W, protocol p` with a body | `Choreo.repeatDown (T := fun (k : ℕ) => T) (B := fun (k : ℕ) => B) (W := fun (k : ℕ) => W) (p := fun (k : ℕ) => p) n (fun (k : Fin n) => body) tail x₀` |
+| `repeat i < n from x₀, statement T, oracles B, witness W, protocol p` with a body | `Choreo.repeatUp (T := fun (i : ℕ) => T) (B := fun (i : ℕ) => B) (W := fun (i : ℕ) => W) (p := fun (i : ℕ) => p) n (fun (i : Fin n) => body) tail x₀` |
+| `repeat downward k < n from x₀, statement T, oracles B, witness W, protocol p` with a body | `Choreo.repeatDown (T := fun (k : ℕ) => T) (B := fun (k : ℕ) => B) (W := fun (k : ℕ) => W) (p := fun (k : ℕ) => p) n (fun (k : Fin n) => body) tail x₀` |
 
 - `e` is any term that gives a script when it is applied to the statement, such as a script
   function `e'`, `fun x => e' (f x)`, or `(e').liftContext L`. The last one runs `e'` in the
@@ -162,7 +162,8 @@ lines after the loop.
   from the oracles in scope to the input oracles of `e`. A `run` line can need it even without an
   oracle message before it, when the input oracles of `e` differ from the oracles in scope.
 - The body of a `repeat` line is a block that starts with an `input` line, or a single `run` line.
-  An `input` line right below the body names the loop's output. Without `from x₀`, the loop starts
+  An `input` line right below the body names the loop's output. The `statement` clause is
+  required, and the clauses come in the order of the table. Without `from x₀`, the loop starts
   from `x`. Without `oracles`, `witness` or `protocol`, the family is `Function.const ℕ _`. In the
   families, `i` is a natural number, and in the body it has type `Fin n`.
 - `repeat downward` is the loop that counts down. Protocols whose claims are indexed by what is
@@ -187,7 +188,7 @@ def fri : OracleScript (Fin 0 → F) (historySlot F 0).bundle (FinalStatement F 
     (historySlot F k).bundle (friProtocol F n k l) (CPolynomial F) (CPolynomial F) :=
   protocol
     input α, witness p
-    repeat i < k from α : (Fin i → F), oracles (historySlot F i).bundle
+    repeat i < k from α, statement (Fin i → F), oracles (historySlot F i).bundle
       run foldRound s i
     run finalFold s d
     run queryRound ω s hs l

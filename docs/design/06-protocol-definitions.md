@@ -120,7 +120,7 @@ indexed-domain, passive-verifier presentation of the protocol of Thaler §4.1:
 ```
 stages
   input t, oracles f
-  repeat i < n from (t, ![]) : (R × (Fin i → R))
+  repeat i < n from (t, ![]), statement (R × (Fin i → R))
     input (c, rs), oracles f
     prover sends g : Message R deg := honestMessage D f rs
     verifier checks "sum" : ∑ x, evaluate R deg g (D x) = c

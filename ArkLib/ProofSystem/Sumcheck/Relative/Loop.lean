@@ -27,7 +27,7 @@ Notation:
 -- S.sumcheck D n W
 protocol
   input c
-  repeat downward k < n : R × S.Stmt k, oracles S.Oracle k, witness W,
+  repeat downward k < n, statement R × S.Stmt k, oracles S.Oracle k, witness W,
       protocol roundProtocol R deg
     run S.round D k W
   input c, oracles o : S.Oracle 0
@@ -266,7 +266,7 @@ def sumcheck (n : ℕ) (W : Type := Unit) :
       (sumcheckProtocol R deg n) W W :=
   protocol
     input c
-    repeat downward k < n : R × S.Stmt k, oracles S.Oracle k, witness W,
+    repeat downward k < n, statement R × S.Stmt k, oracles S.Oracle k, witness W,
         protocol roundProtocol R deg
       run S.round D k W
     input c, oracles o : S.Oracle 0
