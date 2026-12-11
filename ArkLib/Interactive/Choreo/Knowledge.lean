@@ -12,11 +12,11 @@ public import ArkLib.Interactive.Security.RoundByRound.KnowledgeOfSoundness
 /-!
 # Round-by-round knowledge soundness of composed scripts
 
-This module proves that `Choreo.bindPath`, `Choreo.bind` and `Choreo.repeatUp` preserve
-round-by-round knowledge soundness of the oracle verifier. It is the knowledge counterpart of
-`ArkLib.Interactive.Choreo.Soundness`, and its proofs follow the same pattern. The verifier of
-`fun stmt => (s₁ stmt).bindPath s₂` agrees with `OracleVerifier.append` of the verifiers of the
-parts (`Choreo.bindPath_oracleVerifier_agrees_append`). The theorem
+This module proves that `Choreo.bindPath`, `Choreo.bind`, `Choreo.repeatUp` and
+`Choreo.repeatDown` preserve round-by-round knowledge soundness of the oracle verifier. It is the
+knowledge counterpart of `ArkLib.Interactive.Choreo.Soundness`, and its proofs follow the same
+pattern. The verifier of `fun stmt => (s₁ stmt).bindPath s₂` agrees with `OracleVerifier.append`
+of the verifiers of the parts (`Choreo.bindPath_oracleVerifier_agrees_append`). The theorem
 `OracleVerifier.rbrKnowledgeSoundnessOfNodes_append` composes round-by-round knowledge soundness
 along the append, and the agreement transfers it to the composed script
 (`OracleVerifier.Agrees.rbrKnowledgeSoundness_iff`).
@@ -40,6 +40,8 @@ the two: the first step is knowledge sound, and the rest are sound.
 * `Choreo.rbrKnowledgeSoundness_repeatUp`: round-by-round knowledge soundness of a loop from that
   of each round, with a relation `rel i` and a witness type `Wit i` at each boundary.
 * `Choreo.rbrKnowledgeSoundness_repeatUp_uniform`: the same with uniform samplers.
+* `Choreo.rbrKnowledgeSoundness_repeatDown`, `Choreo.rbrKnowledgeSoundness_repeatDown_uniform`:
+  the same for a loop that counts down, where round `k` goes from `rel (k + 1)` to `rel k`.
 * `Choreo.rbrKnowledgeSoundness_of_rbrSoundness`: round-by-round soundness of a script gives
   round-by-round knowledge soundness with witness `Unit`, with the same sampler and errors.
 
@@ -51,8 +53,9 @@ the output witness. Then the output relation of one part is the input relation o
 witness maps of `OracleVerifier.rbrKnowledgeSoundnessOfNodes_append` are identities, and its two
 side conditions hold by `id`. The proof of `rbrKnowledgeSoundness_repeatUp` is the induction of
 `Choreo.rbrSoundness_repeatUp`, with `rbrKnowledgeSoundness_bind` in place of `rbrSoundness_bind`.
-It follows the recursion of `Choreo.repeatUp`, which binds the last round to the tail. A proof
-for `Choreo.repeatDown` would be the same induction with the first round bound to the rest.
+It follows the recursion of `Choreo.repeatUp`, which binds the last round to the tail. The proof
+of `rbrKnowledgeSoundness_repeatDown` is the same induction with the first round bound to the
+rest, as `Choreo.repeatDown` is defined.
 -/
 
 @[expose] public section
@@ -236,6 +239,68 @@ theorem rbrKnowledgeSoundness_repeatUp_uniform (n : ℕ) {q : OracleProtocol}
     htail
 
 end repeatUp
+
+section repeatDown
+
+variable {T : ℕ → Type} {B : ℕ → OracleBundle} {W : ℕ → Type} {p : ℕ → OracleProtocol}
+  {Out : OracleBundle} {R StmtOut : Type} {Wit : ℕ → Type} {WitOut : Type}
+  {relOut : OracleVerifier.Output StmtOut Out → WitOut → Prop}
+
+/-- **Round-by-round knowledge soundness of a loop that counts down.** For every `k < n`, let the
+verifier of round `k` be round-by-round knowledge sound from the relation `rel (k + 1)` to
+`rel k`, with the sampler `draw k` and the errors `ε k`. The relation `rel k` relates the claims
+at boundary `k` to the witnesses of type `Wit k`. Let the verifier of the tail be round-by-round
+knowledge sound from `rel 0` to `relOut`. Then the verifier of the loop is round-by-round
+knowledge sound from `rel n` to `relOut`. At each challenge node, its sampler and its error are
+those of the round or the tail that contains the node (`Choreo.repeatDownNodes`). -/
+theorem rbrKnowledgeSoundness_repeatDown (n : ℕ) {q : OracleProtocol}
+    (body : (k : Fin n) → T (k + 1) →
+      Choreo .oracle (.base (B (k + 1))) (B k) (W (k + 1)) (W k) (T k) (p k))
+    (tail : T 0 → Choreo .oracle (.base (B 0)) Out (W 0) R StmtOut q)
+    (rel : (k : ℕ) → T k × (B k).Data → Wit k → Prop)
+    (draw : (k : Fin n) → QueryImpl (challengeSpec oracleRoles (p k)) ProbComp)
+    (ε : (k : Fin n) → ChallengeNode oracleRoles (p k) → ℝ≥0∞)
+    {drawTail : QueryImpl (challengeSpec oracleRoles q) ProbComp}
+    {εTail : ChallengeNode oracleRoles q → ℝ≥0∞}
+    (hbody : ∀ k : Fin n, (oracleVerifier (body k)).rbrKnowledgeSoundnessOfNodes (rel (k + 1))
+      (fun _ _ => rel k) (draw k) (ε k))
+    (htail : (oracleVerifier tail).rbrKnowledgeSoundnessOfNodes (rel 0) (fun _ _ => relOut)
+      drawTail εTail) :
+    (oracleVerifier (repeatDown n body tail)).rbrKnowledgeSoundnessOfNodes (rel n)
+      (fun _ _ => relOut) ⟨repeatDownNodes n q (fun k => draw k) drawTail⟩
+      (repeatDownNodes (M := fun _ => ℝ≥0∞) n q ε εTail) := by
+  induction n with
+  | zero => exact htail
+  | succ n ih =>
+    exact rbrKnowledgeSoundness_bind (body (Fin.last n))
+      (repeatDown n (fun k => body k.castSucc) tail) (hbody (Fin.last n))
+      (ih (fun k => body k.castSucc) (fun k => draw k.castSucc) (fun k => ε k.castSucc)
+        fun k => hbody k.castSucc)
+
+/-- **Round-by-round knowledge soundness of a loop that counts down, with uniform samplers.** If
+each of the `n` rounds and the tail are round-by-round knowledge sound with their uniform
+samplers, the loop is round-by-round knowledge sound with the uniform sampler of its protocol. The
+relations are those of `rbrKnowledgeSoundness_repeatDown`. -/
+theorem rbrKnowledgeSoundness_repeatDown_uniform (n : ℕ) {q : OracleProtocol}
+    [∀ k : Fin n, HasUniformChallenges (p k)] [HasUniformChallenges q]
+    (body : (k : Fin n) → T (k + 1) →
+      Choreo .oracle (.base (B (k + 1))) (B k) (W (k + 1)) (W k) (T k) (p k))
+    (tail : T 0 → Choreo .oracle (.base (B 0)) Out (W 0) R StmtOut q)
+    (rel : (k : ℕ) → T k × (B k).Data → Wit k → Prop)
+    (ε : (k : Fin n) → ChallengeNode oracleRoles (p k) → ℝ≥0∞)
+    {εTail : ChallengeNode oracleRoles q → ℝ≥0∞}
+    (hbody : ∀ k : Fin n, (oracleVerifier (body k)).rbrKnowledgeSoundnessOfNodes (rel (k + 1))
+      (fun _ _ => rel k) ⟨uniformDraw (p k)⟩ (ε k))
+    (htail : (oracleVerifier tail).rbrKnowledgeSoundnessOfNodes (rel 0) (fun _ _ => relOut)
+      ⟨uniformDraw q⟩ εTail) :
+    (oracleVerifier (repeatDown n body tail)).rbrKnowledgeSoundnessOfNodes (rel n)
+      (fun _ _ => relOut) ⟨uniformDraw (repeatDownProtocol p n q)⟩
+      (repeatDownNodes (M := fun _ => ℝ≥0∞) n q ε εTail) := by
+  rw [uniformDraw_repeatDownProtocol]
+  exact rbrKnowledgeSoundness_repeatDown n body tail rel (fun k => ⟨uniformDraw (p k)⟩) ε hbody
+    htail
+
+end repeatDown
 
 /-! ### Knowledge from soundness, for witness `Unit` -/
 
