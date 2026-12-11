@@ -11,7 +11,8 @@ This directory contains various utility scripts for the ArkLib project.
 - **`module_times.py`** - Per-module compile-time table that travels with the CI build cache
 - **`build_timing_metadata.py`** - Versioned attribution metadata writer/validator for timing artifacts
 - **`test-build-timing-report.sh`** - Deterministic report, metadata, and workflow-policy fixtures
-- **`update-lib.sh`** - Update ArkLib.lean with all imports from source files
+- **`update-lib.sh`** - Update ArkLib.lean with all imports from source files, followed by the
+  umbrella's long-file exemption `set_option linter.style.longFile 0`
 - **`check-imports.sh`** - Check whether `ArkLib.lean` is up to date with all tracked source modules
 - **`check-warning-log.py`** - Fail on scoped warning classes found in a captured build log
 - **`AxiomSweep.lean`** (`lake exe axiomsweep`) - Kernel-level axiom/`sorry` accounting and
@@ -74,24 +75,35 @@ This directory contains various utility scripts for the ArkLib project.
   paths. Its `restore-generated` command restores the generated KB files that CI expects.
   During a merge, that comparison accounts for the selected base and both pending parents.
 - **`test-pr-scope.py`** - Tests for `pr-scope.py` on temporary Git repositories
-- **`LintStyle.lean`** and **`LintStyle/Checks.lean`** (`lake exe lint-style`) - Lean-native,
-  exception-free source policy, including import discipline, whitespace, headers, line/file size,
+- **`LintStyle.lean`** and **`LintStyle/Checks.lean`** (`lake exe lint-style`) - Lean-native source
+  policy with no exception file, including import discipline, whitespace, headers, line/file size,
   hazardous-Unicode checks, and commented-out declarations (`ERR_COMMENT_DECL`). Delete commented
-  declaration code or restore it; keyword-led prose, strings, and block comments remain allowed.
-  The comment fixtures in `LintStyleFixtures/` run with `lake exe lint-style --self-test` and
-  `test-lint-plugin.sh`. It verifies that every tracked Lean file under `ArkLib/` and `ArkLibTest/`
-  is in the `ArkLib.lean` closure, and independently rejects forbidden option and `nolint`-attribute syntax
+  declaration code or restore it; keyword-led prose, strings, and block comments remain allowed. The
+  comment fixtures in `LintStyleFixtures/` run with `lake exe lint-style --self-test` and
+  `test-lint-plugin.sh`. The scanner verifies that every tracked Lean file under `ArkLib/` is in the
+  `ArkLib.lean` import closure. It also scans every tracked Lean file under `ArkLibTest/`.
+  Independently of the plugin, the scanner rejects forbidden option and `nolint`-attribute syntax
   even if module code captures diagnostics or mutates Lean's in-process linter registry. The same
   lexical pass rejects raised elaboration budgets (`set_option maxHeartbeats`, `maxRecDepth`, and
-  `synthInstance.*`, code `ERR_BUDGET`): make the proof cheaper instead. This
-  lexical backstop is deliberately conservative across literal bodies (and across comments for
-  forbidden options), and reserves policy-like quoted identifiers and syntax quotations;
-  suppression examples belong in the out-of-scope fixtures
+  `synthInstance.*`, code `ERR_BUDGET`): make the proof cheaper instead. This lexical backstop is
+  deliberately conservative across literal bodies (and across comments for forbidden options), and
+  reserves policy-like quoted identifiers and syntax quotations; suppression examples belong in the
+  out-of-scope fixtures. The forbidden-option rules have one exemption: the generated `ArkLib.lean`,
+  which imports every module like `Mathlib.lean`, ends with `set_option linter.style.longFile 0`.
+  The scanner accepts that command only in the path `ArkLib.lean`, and only as the file's exact last
+  line. Every earlier line must belong to the module header: `module`, imports, comments and
+  blank lines. The fixtures in
+  `LintStyleFixtures/Umbrella/` check the accepted umbrella and each rejected variant
 - **`ArkLibLintPlugin.lean`** - end-of-module Lean syntax-tree gate rejecting `set_option` linter,
   pretty-printer, profiler, and trace changes and `@[nolint]` attributes, including suppressions
   nested in tactics, terms, extensible interpolated strings, and diagnostic-capturing commands.
-  The plugin supplies precise syntax diagnostics; it is not presented as a sandbox against
-  arbitrary hostile Lean metaprogramming, so the independent source pass remains mandatory
+  The plugin supplies precise syntax diagnostics, but it is not a sandbox against arbitrary
+  hostile Lean metaprogramming. The independent source pass therefore remains mandatory. The
+  plugin accepts `set_option linter.style.longFile 0` only in the main module `ArkLib`, and only
+  as the module's last command. The source must end with exactly that line and a newline. The
+  plugin checks the module name, not the path: Lake ties the module `ArkLib` to `ArkLib.lean`.
+  `test-lint-plugin.sh` elaborates the `LintStyleFixtures/Umbrella/` fixtures as the module
+  `ArkLib` and runs an over-limit control with the 1500-line bound
 
 ### Dependency Analysis
 - **`dependency_analysis/`** - Complete dependency analysis toolkit
