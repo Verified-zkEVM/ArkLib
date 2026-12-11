@@ -125,7 +125,7 @@ def queryResidual (r : F × F) (j : Fin 3) (z : F) :
       q.qM.evalHorner z * (a * b) + q.qC.evalHorner z + pi.val.evalHorner z,
     vnext * (∏ i, (values i + r.1 * (s i).evalHorner z + r.2)) -
       v * (∏ i, (values i + r.1 * L.multiplier i * z + r.2)),
-    (Computable.interpolate (EvaluationDomain.primitiveRoot ω hω)
+    (EvaluationDomain.Computable.interpolate (EvaluationDomain.primitiveRoot ω hω)
       (fun i => if i = ⟨0, by omega⟩ then 1 else 0)).evalHorner z * (v - 1)] j
 
 /-- Every virtual residual query agrees with its materialized polynomial. -/

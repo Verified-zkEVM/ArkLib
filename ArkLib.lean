@@ -733,6 +733,7 @@ public import ArkLib.Data.Polynomial.Bivariate
 public import ArkLib.Data.Polynomial.BivariateFactorDegrees
 public import ArkLib.Data.Polynomial.ClassicalWronskian
 public import ArkLib.Data.Polynomial.CosetChunks
+public import ArkLib.Data.Polynomial.CyclicAccumulator
 public import ArkLib.Data.Polynomial.Differential.BaseChange
 public import ArkLib.Data.Polynomial.Differential.Basic
 public import ArkLib.Data.Polynomial.Differential.ChainWitness
@@ -771,6 +772,7 @@ public import ArkLib.Data.Polynomial.Differential.TotalJetDegreeCount
 public import ArkLib.Data.Polynomial.Differential.Types
 public import ArkLib.Data.Polynomial.Differential.WitnessCount
 public import ArkLib.Data.Polynomial.DivisorReconstruction
+public import ArkLib.Data.Polynomial.EvaluationDomain
 public import ArkLib.Data.Polynomial.FiniteDomainQuotient
 public import ArkLib.Data.Polynomial.FoldedWronskian
 public import ArkLib.Data.Polynomial.FoldingPolynomial
@@ -1217,7 +1219,6 @@ public import ArkLib.ProofSystem.Plonk.GrandProduct.Completeness
 public import ArkLib.ProofSystem.Plonk.GrandProduct.Data
 public import ArkLib.ProofSystem.Plonk.GrandProduct.Reduction
 public import ArkLib.ProofSystem.Plonk.GrandProduct.Security
-public import ArkLib.ProofSystem.Plonk.Quotient.Data
 public import ArkLib.ProofSystem.Plonk.Quotient.Reduction
 public import ArkLib.ProofSystem.Plonk.Relation.Basic
 public import ArkLib.ProofSystem.Plonk.Relation.PermutationFingerprint

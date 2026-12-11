@@ -19,9 +19,39 @@ For a false vanishing claim, a fixed quotient of degree at most `d - S.card` pas
 evaluation check with probability at most `d / |F|`, provided `S.card ≤ d`.
 
 Bounded computable polynomials and monic division provide an executable quotient. Their
-mathematical specifications use Mathlib's polynomial representation. Evaluation of the nodal
-polynomial is the finite product in `Lagrange.eval_nodal`; for multiplicative subgroups it is
-the power expression `x ^ n - 1`.
+mathematical specifications use Mathlib's polynomial representation.
+
+A verifier of the quotient test evaluates the nodal polynomial at its challenge.
+`FiniteDomainQuotient.Domain` pairs a finite set with an evaluation function for its nodal
+polynomial and a proof that the two agree. The product of linear factors evaluates the nodal
+polynomial of any finite set (`FiniteDomainQuotient.finiteDomain`). On a finite multiplicative
+subgroup `H` the nodal polynomial is `X ^ |H| - 1`, and `FiniteDomainQuotient.subgroupDomain`
+evaluates it with one power. `ArkLib.Data.Polynomial.EvaluationDomain` adds the domain of the
+`n`-th roots of unity of a primitive root.
+
+## Main definitions
+
+* `Polynomial.ZeroOn S f`: the polynomial `f` vanishes on the finite set `S`.
+* `FiniteDomainQuotient.Poly F d`: computable polynomials of natural degree at most `d`.
+* `FiniteDomainQuotient.quotient`: the executable quotient by the nodal polynomial.
+* `FiniteDomainQuotient.Domain F`: a finite set with a certified nodal evaluation.
+* `FiniteDomainQuotient.finiteDomain`, `FiniteDomainQuotient.subgroupDomain`: the domain of a
+  finite set and of a finite multiplicative subgroup.
+
+## Main statements
+
+* `Polynomial.zeroOn_iff_nodal_dvd`: vanishing on `S` is divisibility by the nodal polynomial.
+* `Polynomial.prob_eval_eq_mul_nodal_le`: a false vanishing claim passes the quotient check at a
+  uniform point with probability at most `d / |F|`.
+* `FiniteDomainQuotient.quotient_identity`: a vanishing polynomial is the computed quotient times
+  the nodal polynomial.
+* `Lagrange.eval_nodal_image_subgroup`: the nodal polynomial of a finite multiplicative subgroup
+  takes the value `z ^ |H| - 1` at `z`.
+
+## References
+
+* [Gabizon, A., Williamson, Z. J., and Ciobotaru, O., *PLONK: Permutations over Lagrange-bases
+  for Oecumenical Noninteractive arguments of Knowledge*][GWZC19], Lemma 4.5.
 -/
 
 @[expose] public section
@@ -189,3 +219,34 @@ theorem eval_nodal_image_subgroup {F : Type*} [Field F] (H : Subgroup Fˣ)
   rw [hprod, eval_nodal_subgroup]
 
 end Lagrange
+
+namespace FiniteDomainQuotient
+
+/-- A finite domain whose nodal polynomial has a certified evaluation function. A verifier uses
+`evalNodal` in place of the product of linear factors, for example `z ^ n - 1` on the `n`-th
+roots of unity. -/
+structure Domain (F : Type*) [Field F] where
+  /-- The points of the domain. -/
+  points : Finset F
+  /-- The evaluation function for the nodal polynomial of `points`. -/
+  evalNodal : F → F
+  /-- `evalNodal` agrees with the nodal polynomial of `points` at every point of `F`. -/
+  evalNodal_eq : ∀ z, evalNodal z = (Lagrange.nodal points id).eval z
+
+variable {F : Type*} [Field F]
+
+/-- A finite set as a domain, which evaluates its nodal polynomial as the product
+`∏ x ∈ S, (z - x)`. -/
+def finiteDomain (S : Finset F) : Domain F where
+  points := S
+  evalNodal z := ∏ x ∈ S, (z - x)
+  evalNodal_eq _ := Lagrange.eval_nodal.symm
+
+/-- A finite multiplicative subgroup `H` of `Fˣ` as a domain, which evaluates its nodal
+polynomial as `z ^ |H| - 1`. -/
+def subgroupDomain (H : Subgroup Fˣ) [Fintype H] : Domain F where
+  points := Finset.univ.map (Lagrange.subgroupEmbedding H)
+  evalNodal z := z ^ Fintype.card H - 1
+  evalNodal_eq z := (Lagrange.eval_nodal_image_subgroup H z).symm
+
+end FiniteDomainQuotient

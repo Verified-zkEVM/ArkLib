@@ -17,8 +17,9 @@ each and guards their multiplication identity. The output relation is acceptance
 output oracles and a `Unit` witness. The inclusive input bound `natDegree ≤ d` gives error
 `d / |F|`, including the zero polynomial convention `natDegree 0 = 0`.
 
-Coefficient arrays make the honest quotient and evaluation oracle executable. A domain carries
-an executable nodal evaluation, allowing subgroup instances to use powering directly.
+Coefficient arrays make the honest quotient and evaluation oracle executable. The domain is a
+`FiniteDomainQuotient.Domain`, which carries an executable nodal evaluation. Subgroup and
+roots-of-unity domains evaluate the nodal polynomial by powering.
 -/
 
 @[expose] public section
@@ -29,27 +30,7 @@ open FiniteDomainQuotient
 
 namespace QuotientZeroTest
 
-variable (F : Type) [Field F]
-
-/-- A finite domain with a certified executable nodal evaluation. -/
-structure Domain where
-  points : Finset F
-  evalNodal : F → F
-  evalNodal_eq : ∀ z, evalNodal z = (Lagrange.nodal points id).eval z
-
-/-- Evaluate the nodal polynomial by its finite product. -/
-def finiteDomain (S : Finset F) : Domain F where
-  points := S
-  evalNodal z := ∏ x ∈ S, (z - x)
-  evalNodal_eq _ := Lagrange.eval_nodal.symm
-
-/-- A subgroup domain evaluates its nodal polynomial directly as `z ^ |H| - 1`. -/
-def subgroupDomain (H : Subgroup Fˣ) [Fintype H] : Domain F where
-  points := Finset.univ.map (Lagrange.subgroupEmbedding H)
-  evalNodal z := z ^ Fintype.card H - 1
-  evalNodal_eq z := (Lagrange.eval_nodal_image_subgroup H z).symm
-
-variable [DecidableEq F]
+variable (F : Type) [Field F] [DecidableEq F]
 
 /-- Degree-bounded polynomial oracles expose only evaluation queries. -/
 instance (d : ℕ) : OracleInterface (Poly F d) where
@@ -57,7 +38,7 @@ instance (d : ℕ) : OracleInterface (Poly F d) where
   spec := fun _ => F
   answer poly z := eval poly z
 
-variable (D : Domain F) (d : ℕ)
+variable (D : FiniteDomainQuotient.Domain F) (d : ℕ)
 
 /-- The quotient is fixed in the first round, before the uniform evaluation challenge. -/
 @[reducible] def pSpec : ProtocolSpec 2 :=
