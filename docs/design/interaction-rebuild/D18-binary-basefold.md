@@ -128,7 +128,20 @@ these expansions.
    not go through the additive NTT's `sDomain` and `qMap`, whose definitions are noncomputable and
    indexed by `Fin r`. `AdditiveNTT.CosetBridge` connects `AdditiveNTT.Coset` to the polynomials
    behind `sDomain`, and the bridge of 7.3 starts from it.
-10. **No whole-transcript evaluation lemma.** `Choreo.eval` of a whole `repeat` loop needs a
+10. **The verifier decides on the completed transcript.** [DP24] has the verifier abort at the
+    first failed check: a failed `"sum"` check in round `i` ends the protocol before `r'ᵢ` is
+    drawn. Here the checks are steps of the script, but they do not stop the run. The runner
+    draws every challenge and runs every prover move first, and only then runs the decision of
+    `Choreo.oracleVerifier` on the transcript (`OracleVerifier.runWithLog_eq`). The decision
+    rejects at the first failed check and makes no oracle query after it (`VerifierComp.run`).
+    Acceptance is unaffected: a run accepts exactly when every check passes, in both versions,
+    and the moves before a failed check have the same distribution. Completeness and soundness
+    concern acceptance and are unaffected too. What differs is a run after a failed check. Its
+    transcript contains the later challenges, messages and words, the run pays for them, and a
+    stateful prover or challenge oracle composed with the protocol is still called. A claim about
+    transcripts, cost or stateful composition must account for these moves. Changing the
+    interaction runner to stop early is not needed for the theorems of this design.
+11. **No whole-transcript evaluation lemma.** `Choreo.eval` of a whole `repeat` loop needs a
     decomposition of the transcripts of `repeatProtocol`, which `ArkLib.Interactive.Choreo.Repeat`
     does not provide. The evaluation lemmas cover the pieces: `eval_sumcheckRound`,
     `eval_queryPhase` and `eval_basefold_closing`. The expansion lemmas connect them.

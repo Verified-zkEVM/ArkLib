@@ -124,10 +124,17 @@ on the fiber to `c_{i+ϑ}`. At the end it checks `c_ℓ = c`.
   lemmas therefore cover the pieces: a round (`eval_sumcheckRound`), the query phase
   (`eval_queryPhase`) and the closing steps (`eval_basefold_closing`). The expansion lemmas connect
   them to the blocks.
-* **When the verifier decides.** The verifier's checks are steps of the script: each round check
-  comes before the round's challenge, and the final check before the query points. The oracle
-  interpreter of a script rejects at the first failed check and makes no query after it
-  (`ArkLib.Interactive.Choreo.Basic`). The pure interpreter `Choreo.eval` records every check.
+* **When the verifier decides.** The verifier decides on the completed transcript, not during
+  the interaction. Each round check is written before the round's challenge, and the claim check
+  before the query points, but a failed check does not stop the run: the later challenges are
+  drawn and the prover still sends its later messages and words. Only then does the decision of
+  `Choreo.oracleVerifier` run. It rejects at the first failed check and makes no oracle query
+  after it (`VerifierComp.run`). [DP24] instead aborts at the first failed check. Acceptance is
+  unaffected: a run accepts exactly when every check passes, in both, and the moves before a
+  failed check have the same distribution. What differs is the run after a failed check. Its
+  transcript contains the later moves, the run pays for them, and a stateful prover or challenge
+  oracle composed with the protocol is still called. The pure interpreter `Choreo.eval` records
+  every check.
 
 ## References
 
