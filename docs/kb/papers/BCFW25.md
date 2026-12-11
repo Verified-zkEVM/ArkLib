@@ -14,6 +14,7 @@ related_modules:
   - ArkLib/OracleReduction/Security/RoundByRound.lean
   - ArkLib/Interactive/Security/RoundByRound/KnowledgeSoundness.lean
   - ArkLib/ProofSystem/Fri/Choreo/Knowledge.lean
+  - ArkLib/ProofSystem/Fri/Choreo/ExtractionCost.lean
 ---
 
 # BCFW25
@@ -132,9 +133,12 @@ scheme or its compiler theorem has been formalized.
     range `0 < δ < δ⋆`. The input
     relation uses strict distance `< δ`, where the paper's bound is closed.
   - *Timing.* The theorem is an existential over a state function whose maps carry no time bound.
-    Only the interpolation step of the extractor has an operation bound
-    (`Fri.Choreo.extractPolynomial_interpolationCost_le`). Definition 4.2 bounds the extractor's
-    running time at each round.
+    The query round's leaf algorithm has an operation bound as a measured program over the
+    arithmetic instruction set: `Fri.Choreo.extractProgram` returns `extractPolynomial`, and
+    `Fri.Choreo.profileArithmetic_extractProgram_le` bounds its instructions, scan and
+    interpolation together, for each kind. The state function does not carry this budget. A
+    measured state function for `fri` needs measured composition, which is intended, not
+    existing. Definition 4.2 bounds the extractor's running time at each round.
 
 ## Open Formalization Gaps
 
