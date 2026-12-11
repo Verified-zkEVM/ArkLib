@@ -28,10 +28,11 @@ challenges `2` and `7`, the coefficients `ρ = (2, 3, 5)` and the column challen
   same tables. `unitDecoder` is an output decoder that returns an output witness on every
   accepted run.
 * **The expansion.** `rfl` checks the expansion of `spartan` into `Choreo.bind` of the stages.
-* **The security theorems** are instantiated at this instance. Knowledge soundness is
-  instantiated with `unitDecoder` at the error `13 / 17`, which is below `1`. `#print axioms`
-  shows that the round-by-round knowledge soundness theorem, the extractor theorem and the
-  knowledge soundness theorem rest on the standard axioms only.
+* **The security theorems.** The examples instantiate the security theorems at this instance.
+  The knowledge-soundness example uses `unitDecoder` at the error `13 / 17`, which is below `1`.
+  A check with `Lean.collectAxioms` confirms that the round-by-round knowledge soundness theorem,
+  the extractor theorem and the knowledge soundness theorem use no axiom beyond `propext`,
+  `Classical.choice` and `Quot.sound`.
 -/
 
 namespace Spartan.SpartanTest
@@ -247,19 +248,12 @@ example : (Choreo.oracleVerifier (spartan F pp)).classicalKnowledgeSoundnessWith
   rw [← error_eq]
   exact spartan_knowledgeSoundness F pp unitDecoder
 
-/-- info: 'Spartan.spartan_rbrKnowledgeSoundness' depends on axioms:
-[propext, Classical.choice, Quot.sound] -/
-#guard_msgs (whitespace := lax) in
-#print axioms spartan_rbrKnowledgeSoundness
-
-/-- info: 'Spartan.spartan_extractAlong' depends on axioms:
-[propext, Classical.choice, Quot.sound] -/
-#guard_msgs (whitespace := lax) in
-#print axioms spartan_extractAlong
-
-/-- info: 'Spartan.spartan_knowledgeSoundness' depends on axioms:
-[propext, Classical.choice, Quot.sound] -/
-#guard_msgs (whitespace := lax) in
-#print axioms spartan_knowledgeSoundness
+-- The three theorems rest on the standard axioms only. The check accepts any subset of them.
+run_cmd do
+  for decl in [``Spartan.spartan_rbrKnowledgeSoundness, ``Spartan.spartan_extractAlong,
+      ``Spartan.spartan_knowledgeSoundness] do
+    for ax in ← Lean.collectAxioms decl do
+      unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
+        throwError "unexpected axiom {ax} in {decl}"
 
 end Spartan.SpartanTest

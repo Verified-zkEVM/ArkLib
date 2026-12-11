@@ -37,10 +37,11 @@ soundness (`Sumcheck.Relative.Summand.sumcheck_rbrKnowledgeSoundness`,
 extractor (`Fri.Choreo.fri_rbrKnowledgeSoundness`). The interaction-layer Sumcheck used to instantiate the
 knowledge notions by transfer from the legacy layer; a PR of 2026-12-10 removed those transfers
 with the rest of the old interaction-layer Sumcheck.
-`OracleVerifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness` derives plain (not
-round-by-round) knowledge soundness from the round-by-round theorems. A test applies it to two
-rounds of Sum-check, and Spartan applies it to the whole protocol
-(`Spartan.spartan_knowledgeSoundness`). What remains open: no protocol under `ArkLib/ProofSystem/`
+Two forms of one implication derive plain (not round-by-round) knowledge soundness from the
+round-by-round theorems. A test applies `Choreo.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness`
+to two rounds of Sum-check. `Spartan.spartan_knowledgeSoundness` applies
+`OracleVerifier.classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundness`, the form with a named
+extractor, to the whole protocol. What remains open: no protocol under `ArkLib/ProofSystem/`
 instantiates the state-restoration or measured-extraction certificates.
 There is no interaction-layer rewinding extractor, and state restoration does not yet cover an adversary
 whose private randomness interleaves with its oracle queries (see
