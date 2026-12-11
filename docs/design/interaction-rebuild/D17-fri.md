@@ -816,8 +816,8 @@ instruction set, with costs in `CompPoly.ArithmeticCost`.
   move of `tr₁` reserves a bound on the seam. Along `tr₁ ++ tr₂` the composed stage programs
   therefore have a budget of at most the budgets along `tr₁` and along `tr₂` plus `|tr₁|` times
   that bound (`programAlong_budget_append_le`). The named program
-  `MeasuredStages.appendProgramAlong` runs the suffix program along `tr₂` and then the prefix
-  program along `tr₁`. It computes the same extraction, and its budget is the sum of the two
+  `MeasuredStages.appendProgramAlong` runs the suffix program along `tr₂` and, when it returns a
+  witness, the prefix program along `tr₁`. It computes the same extraction, and its budget is the sum of the two
   budgets (`appendProgramAlong_budget`; `Choreo.bindPathProgramAlong_budget` and
   `Choreo.bindProgramAlong_budget` for scripts). The measured form of `repeatUp` asks for zero
   root and leaf budgets in the rounds and a zero root budget in the tail, which makes every seam

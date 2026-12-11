@@ -352,8 +352,8 @@ transcript and returns the extractor's witness; its budget is the sum of the sta
 `KnowledgeStateFunction.append`, and `Choreo/MeasuredKnowledge` does so for the named state
 functions of `bindPath`, `bind`, `repeatUp` and bad events. At an append seam the composed step
 charges the prefix step, the prefix leaf and the suffix root. On a fixed transcript `tr₁ ++ tr₂`,
-`MeasuredStages.appendProgramAlong` runs the suffix program along `tr₂` and then the prefix
-program along `tr₁`, and its budget is the sum of the two budgets.
+`MeasuredStages.appendProgramAlong` runs the suffix program along `tr₂` and, when it returns a
+witness, the prefix program along `tr₁`, and its budget is the sum of the two budgets.
 The state-restoration wrapper combines the probability theorem with the instruction bound
 specified in the
 [resource contract](03a-extractor-efficiency.md#state-restoration-resource-contract).

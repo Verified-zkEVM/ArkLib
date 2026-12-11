@@ -89,7 +89,8 @@ and its restrictions, and `Choreo/MeasuredKnowledge.lean` does so for the named 
 `Choreo` scripts (`bindPath`, `bind`, `repeatUp`, bad events). At the seam of an append, the
 composed step charges the step of the prefix, the leaf of the prefix and the root of the suffix.
 On a fixed transcript `tr₁ ++ tr₂`, `MeasuredStages.appendProgramAlong` runs the suffix program
-along `tr₂` and then the prefix program along `tr₁`, and its budget is the sum of their budgets.
+along `tr₂` and, when it returns a witness, the prefix program along `tr₁`. Its budget is the sum
+of their budgets.
 `Fri/Choreo/MeasuredKnowledge.lean` instantiates them for FRI.
 
 Not here yet: a uniform extractor contract for a security game, which also needs a bound on depth

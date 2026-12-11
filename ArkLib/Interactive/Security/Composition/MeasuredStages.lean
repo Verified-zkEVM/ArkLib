@@ -65,14 +65,16 @@ hseam` composes the stage programs `S₁` of `F₁` and `S₂ tr₁` of `F₂ tr
   protocol it is the seam followed by the prefix root program.
 
 Two quantities differ here: the charge, which counts the instructions a run executes, and the
-budget, which bounds the charge of every run. A run executes the seam once, at the move that ends
-the prefix. The seam step therefore charges at most `step₁ + leaf₁ + root₂`, and the other prefix
+budget, which bounds the charge of every run. A run executes the seam at most once, at the move
+that ends the prefix (at the root, if the prefix protocol is empty). The suffix root program
+always runs there; the prefix leaf program runs only when the suffix root program returns a
+witness. The seam step therefore charges at most `step₁ + leaf₁ + root₂`, and the other prefix
 steps charge at most `step₁`. A step program has one budget for all the moves at its node,
 however, and `BudgetedProgram.contramap` keeps that budget when `programAlong` fixes the move. The
 step budget at every prefix node is therefore `seamBound + step₁`, where `seamBound` bounds the
 suffix root budget plus the prefix leaf budget at every completed prefix
 (`MeasuredStages.SeamAtMost`). Every prefix move reserves the seam in its budget, although a run
-pays for the seam only once.
+pays for the seam at most once.
 
 `MeasuredStages.appendProgramAlong` avoids the repeated reservation on a fixed transcript
 `tr₁ ++ tr₂`. It runs the suffix stage programs along `tr₂` and then, on success, the prefix stage
@@ -708,9 +710,9 @@ def append : MeasuredStages (KnowledgeStateFunction.append F₁ F₂ seam) ω wh
   leaf := appendLeaf S₁ S₂
 
 /-- **The composed program along a fixed transcript `tr₁ ++ tr₂`**: the stage programs of `S₂ tr₁`
-along `tr₂`, then, on success, the stage programs of `S₁` along `tr₁`. It runs the seam (the
-suffix root program, then the prefix leaf program) once, and its budget is the sum of the two
-budgets (`appendProgramAlong_budget`). -/
+along `tr₂`, then, when they return a witness, the stage programs of `S₁` along `tr₁`. The prefix
+programs, the prefix leaf program among them, run only in that case. Its budget is the sum of the
+two budgets (`appendProgramAlong_budget`). -/
 def appendProgramAlong (stmt : StmtIn) (tr₁ : Generic.Transcript roles protocol₁)
     (tr₂ : Generic.Transcript roles (protocol₂ tr₁.path)) :
     BudgetedProgram ((KnowledgeStateFunction.append F₁ F₂ seam).extractAlong stmt

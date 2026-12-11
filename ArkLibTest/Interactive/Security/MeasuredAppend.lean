@@ -189,10 +189,14 @@ abbrev appendedTranscript := Generic.Transcript.append twoMoves noMoves prefixTr
     counts (runCharge (stages.programAlong () appendedTranscript).program w) ==
       counts (runCharge composed.program w)
 
--- Every prefix step of the stage programs reserves the seam in its budget, which therefore counts
--- the seam once per prefix move. `composed` counts it once.
-/-- info: (2, 2, 2) -/
+-- The budget of the stage programs is at least that of `composed` in every coordinate. Today it
+-- is larger, since every prefix step reserves the seam; the test does not pin by how much, so that
+-- a sound tightening of the stage budgets still passes.
+/-- info: true -/
 #guard_msgs in
-#eval counts (stages.programAlong () appendedTranscript).budget
+#eval
+  let (a₁, a₂, a₃) := counts (stages.programAlong () appendedTranscript).budget
+  let (b₁, b₂, b₃) := counts composed.budget
+  decide (b₁ ≤ a₁ ∧ b₂ ≤ a₂ ∧ b₃ ≤ a₃)
 
 end Interactive.MeasuredAppendTests
