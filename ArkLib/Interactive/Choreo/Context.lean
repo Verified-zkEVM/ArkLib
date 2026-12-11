@@ -185,8 +185,8 @@ structure VerifierCheck where
 deriving DecidableEq, Repr
 
 /-- **A verifier program over the oracle scope `c`.** It queries oracles in scope, makes named
-Boolean checks, and returns a value of type `α`; it is a monad, so programs are written in `do`
-notation with `VerifierComp.query` and `VerifierComp.check`. Every query in the program goes
+Boolean checks, and returns a value of type `α`. The monad instance supports `do` notation with
+`VerifierComp.query` and `VerifierComp.check`. Every query in the program goes
 through a handle at the scope `c` itself: `VerifierComp.query` moves a handle made at an earlier
 scope to `c` with `OracleMap.weaken` before it builds the query. Its pure interpreter
 `VerifierComp.eval` computes the checks and the result from concrete oracle data; the oracle
@@ -247,7 +247,7 @@ instance (c : OracleScope) : LawfulMonad (VerifierComp c) := LawfulMonad.mk'
 /-- Query the oracle that the handle `h` selects at `q`, and return the answer. The handle may
 come from an earlier scope `c₀`. The instance `PrefixOf c₀ c` moves it to the current scope with
 `OracleMap.weaken`, and the program stores the moved handle in `queryThen`. -/
-def query {c₀ c : OracleScope} [PrefixOf c₀ c] {o : OracleSlot}
+def query {c₀ c : OracleScope} [inst : PrefixOf c₀ c] {o : OracleSlot}
     (h : OracleHandle c₀ o) (q : o.Query) : VerifierComp c (o.Resp q) :=
   .queryThen h.weaken q .pure
 
