@@ -504,17 +504,17 @@ counted twice.
 ### 6.5 Round views and univariate skip (PR 6)
 
 A univariate-skip round has another degree and grid than the rounds after it. To reuse the round
-theorem, PR 6 defines the round over a *view*: the input and output statement and oracle types,
-the honest message, the rule, `fixStmt`, `fixOracle`, and the two language laws of section 5.1.
-`Summand.round` becomes the view of a summand at level `k`. The skip regrouping `Summand.skip κ D φ` has a language theorem, and
-the skip view has degree `d (|D| − 1)` on the grid `D`. The zero form checks that the round
-polynomial vanishes on `D`, which no scalar identity `ρ.apply g = t` expresses: over a field of
-odd characteristic, `g = 2X − 1` has Boolean sum `0` and does not vanish at `0` or `1`. The view
-therefore supplies its checked predicate, or a rule typed by its claim space, together with the
-separation step of section 5.1: a false input and a passed check give a point of `D` where `g`
-and `h` differ. Soundness must not rest on the codec `vanishOn D`. The final evaluation off the
-grid must use the same regrouped polynomial as the rounds: interpolating the whole table and
-multiplying interpolated factors agree on the grid and can differ elsewhere.
+theorem, PR 6 defines the round over a *view*: the input and output statement and oracle types, the
+honest message, the rule, `fixStmt`, `fixOracle`, and the two language laws of section 5.1.
+`Summand.round` becomes the view of a summand at level `k`. The skip regrouping `Summand.skip κ D φ`
+has a language theorem, and the skip view has degree `d (|D| − 1)` on the grid `D`. The zero form
+checks that the round polynomial vanishes on `D`, which no scalar identity `ρ.apply g = t`
+expresses: over a field of odd characteristic, `g = 2X − 1` has Boolean sum `0` and does not vanish
+at `0` or `1`. The view therefore supplies its checked predicate, or a rule typed by its claim
+space, together with the separation step of section 5.1: a false input and a passed check give a
+point of `D` where `g` and `h` differ. Soundness must not rest on the codec `vanishOn D`. The final
+evaluation off the grid must use the same regrouped polynomial as the rounds: interpolating the
+whole table and multiplying interpolated factors agree on the grid and can differ elsewhere.
 
 The skip zero-check composes three reductions. The input claim is that the regrouped polynomial
 vanishes on `D × {0, 1}^{n − κ}`. A draw of `α ∈ R^{n − κ}` reduces it to the claim that the
@@ -709,8 +709,8 @@ state the answers here.
    `Summand` unchanged (recommended), or a weight field with default `1` in `Summand`, as the
    survey proposed. The grid is an argument of the round today, not a field of `Summand`. A
    weight field would therefore also need the grid in `Summand`. A separate structure reuses
-   `poly_fix` and `FinalEval`, has a weight-one specialization, and changes only the consumers that choose
-   the weighted protocol.
+   `poly_fix` and `FinalEval`, has a weight-one specialization, and changes only the consumers
+   that choose the weighted protocol.
 
 **Claims of the survey that are not verified.** The survey could not verify these. They stay open
 until a PR that relies on one of them checks it.
