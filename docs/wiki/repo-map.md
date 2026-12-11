@@ -142,7 +142,8 @@ home_page/            site assets and assembled website root
   (`CompPoly.CPolynomial.DegreeLT F d`) answer evaluation queries by Horner's rule. Two legacy
   components import it: generator batching takes oracles of `DegreeLT F d`
   (`GeneratorBatch.Poly F d`), and the quotient zero test takes oracles of `DegreeLT F (d + 1)`
-  (`FiniteDomainQuotient.Poly F d`). No interaction-layer module imports it yet.
+  (`FiniteDomainQuotient.Poly F d`). On the interaction layer, the zero test of
+  `ProofSystem/VanishingCheck/` sends its quotient as an oracle of this type.
 - `ArkLib/Data/`, `ArkLib/ToMathlib/`, and `ArkLib/ToCompPoly/` support the
   core with reusable definitions and lemmas.
 - ArkLib defines no concrete elliptic curves. For BN254 (Ethereum's alt_bn128), use
@@ -237,6 +238,16 @@ home_page/            site assets and assembled website root
   `ProofSystem/Plonk/Quotient/` checks the resulting residual through the quotient zero test.
   The multilinear (GKR-style) grand-product argument is a different protocol and is not
   formalized here.
+
+- `ProofSystem/VanishingCheck/` holds the vanishing checks on the interaction layer, written as
+  `Choreo` scripts. `Residual.lean` defines a residual: a polynomial of degree at most `d`, read
+  from the statement and the input oracles, with a verifier program that evaluates it.
+  `GeneratorBatch.lean` reduces `k` vanishing claims to one with a uniform seed and a generator,
+  with error the generator's bound (`(k - 1) / |F|` for powers). `ZeroTest.lean` reduces the
+  claim that a residual vanishes on a finite domain to one quotient oracle and one evaluation,
+  with completeness, round-by-round soundness and knowledge soundness at error `d / |F|`. None of
+  them imports the legacy layer. `ArkLibTest/ProofSystem/VanishingCheck/` runs them over
+  `ZMod 13` on arbitrary points, on roots of unity and with affine weights.
 
 - `ProofSystem/Component/GeneratorBatch.lean` batches polynomial zero tests with a single
   seed from a zero-evading generator. It provides the virtual evaluation oracle, extractor,
