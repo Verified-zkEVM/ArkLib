@@ -505,28 +505,51 @@ The trees:
      `hasFoldingBadEvent_snoc_iff`, and uniqueness comes from
      `extractMlp_eq_some_iff_pairUniqueDecodingClose` (`Basic`) through
      `closeToCommitment_iff_firstOracleWitnessConsistent`.
-2. **A commitment.** The prover move appends the word `g`. The state after it adds the
-   consistency of `g` with the previous word and implies the state before it. No challenge
-   follows, and the error is `0`.
-3. **The `c` message.** The witness after it is `Unit`. `RBRKnowledgeTree.proverMove` needs a
-   total map `extract : WitNext x → Wit`, here from `Unit` to the multilinears. The extractor
-   decodes `f⁽⁰⁾`, the input word: it returns the `t` whose encoding is within the
-   unique-decoding radius of `f⁽⁰⁾` on `S⁽⁰⁾`, and the zero multilinear if there is none. The
-   default is harmless. When `Bad` holds, every witness satisfies the relation before the move.
-   When `Bad` fails, the state after the move gives `ConsistentThrough c`, and then
-   `exists_extractMlp_eq_some_of_finalSumcheckOracleConsistent` gives a decoded `t`. Extractors
-   are protocol objects and must stay computable. The legacy decoder `extractMlp` calls the
-   noncomputable `BerlekampWelch.decoder`, and the new extractor does not use it. Instead, under
-   `[Fintype L]` and `[DecidableEq L]`, it searches the tables `Fin (2 ^ ℓ) → L` of values on the
-   cube and counts disagreements over the `2 ^ (ℓ + R)` coordinate vectors. This is a finite
-   search over `#L ^ (2 ^ ℓ)` candidates: computable, and far from efficient. By uniqueness it
-   returns the same `t` as `extractMlp` whenever `extractMlp` succeeds. Then
-   `eval_eq_final_constant_of_extractMlp_eq_some` gives `honestClaim r t r' = eq̃(r, r') · c` from
-   the final claim. This is `hmove`. Step 1 of 7.6 moved both lemmas out of `Steps/`, to
-   `Extraction`. Round-by-round knowledge soundness of the IOP puts no bound on the extractor's
-   running time. A polynomial commitment scheme built on Basefold does need an efficient
-   extractor at commitment time, and its security needs a separate bridge from this search to an
-   efficient decoder. This plan does not provide it.
+2. **A commitment. Done:** `commitTail_rbrKnowledgeSoundness` in `Choreo/Knowledge/Commit.lean`.
+   The commitment at the end of block `b` (`commitTail`) is round-by-round knowledge sound from
+   `roundKnowledgeRel 𝔽q β' hrate β r b ϑ` to `roundKnowledgeRel 𝔽q β' hrate β r (b + 1) 0`, on
+   the history with the new word `g` appended, with the sampler `uniformDraw _` and the error `0`.
+   The tree is one prover node and the end, and the extraction is the identity on `t`.
+   `roundKnowledgeRel_succ_zero_snoc_iff` shows that the relation after the move is the relation
+   before it with one more conjunct in `Consistent`: word `b` folds to `g` by the challenges of
+   block `b` (`foldingConsistent_succ_zero_snoc_iff`). `Bad` does not change, since block `b + 1`
+   has no challenge yet (`hasFoldingBadEvent_succ_zero_snoc_iff`). A cheating `g` needs no
+   separate case. If `g` is not compliant, the relation after the move holds only through `Bad`,
+   which holds before it too. The theorem needs neither `hbasis` nor `b ≤ k`.
+3. **The `c` message. Done:** `finalTail_rbrKnowledgeSoundness` in
+   `Choreo/Knowledge/FinalValue.lean`. The final value (`finalTail`, the tail of `finalBlock`, with
+   `finalBlock_eq_repeatUp_finalTail`) is round-by-round knowledge sound from
+   `roundKnowledgeRel 𝔽q β' hrate β r k ϑ` to `finalKnowledgeRel 𝔽q β' hrate r`, with the error
+   `0`. It takes `hbasis` and `[NeZero ϑ]`. The witness after the move is `Unit`, and the prover
+   node maps it to the decoded witness `decodeCommitment β (w 0)`: the unique `t` whose encoding is
+   within the unique-decoding radius of `f⁽⁰⁾` on `S⁽⁰⁾`, and zero if there is none. When `Bad`
+   holds, every witness satisfies the relation before the move. Otherwise the relation after the
+   move gives `ConsistentThrough c` and `s = eq̃(r, r') · c`.
+   `finalSumcheckOracleConsistent_iff` turns `ConsistentThrough c` into the legacy
+   `FinalSumcheckOracleConsistent` of oracles whose oracle `j` is the word `w j`. Then
+   `exists_extractMlp_eq_some_of_finalSumcheckOracleConsistent` and
+   `eval_eq_final_constant_of_extractMlp_eq_some` give a `t` close to `f⁽⁰⁾` with `t(r') = c`
+   (`exists_closeToCommitment_of_finalConsistent`), which is the decoded witness by uniqueness.
+   `honestClaim_last` and `foldCoeffs_lagrangeCoeffs` give `honestClaim r t r' = eq̃(r, r') · c`.
+   This is `hmove` (`roundKnowledgeRel_decodeCommitment_of_finalKnowledgeRel`).
+
+   Deviations from the plan:
+   - **The extractor is noncomputable.** The plan asked for a computable search over the tables
+     `Fin (2 ^ ℓ) → L`, because it took extractors to be protocol objects. They are not here:
+     `rbrKnowledgeSoundnessOfNodes` asserts that a knowledge state function exists, and the
+     extractor lives inside that proof. `decodeCommitment` therefore chooses the close witness
+     classically. No executable object depends on it. Round-by-round knowledge soundness of the
+     IOP puts no bound on the extractor's running time. A polynomial commitment scheme built on
+     Basefold does need an efficient extractor at commitment time, and its security needs a
+     separate decoder. This plan does not provide it.
+   - **A named tail.** `finalBlock_eq_repeatUp` writes the tail of `finalBlock` inline.
+     `Choreo/Knowledge/FinalValue.lean` names it `finalTail`, and
+     `finalBlock_eq_repeatUp_finalTail` holds by `rfl`. `finalTail` could move to `Protocol.lean`.
+   - **The legacy packaging.** `finalSumcheckOracleConsistent_iff` takes any legacy oracle
+     statements `oStmt` with `oStmt j y = w j y`. The proof packages the words inline, and the
+     bridge's `legacyOracles` satisfies the hypothesis by `fun _ _ => rfl`. `isCompliant_congr`
+     transports `IsCompliant` between the legacy indices `j · ϑ` and the indices `ϑ · j` of the
+     relations.
 4. **The closing steps.** The witness is `Unit`. The closing steps therefore need only
    round-by-round soundness, with one bad event at `v`
    (D16, `Choreo.oracleVerifier_rbrSoundness_of_badEvents`).
@@ -604,7 +627,11 @@ The sizes are estimates of new Lean lines.
 4. **A Sum-check round** (done, about 250 lines), `Choreo/Knowledge/SumcheckRound.lean`:
    `sumcheckRound_rbrKnowledgeSoundness`, the first stage theorem and the template for the others
    (7.4, item 1). The witness-union lemma of 7.5 landed with it, in `KnowledgeTree.lean`.
-5. **The commitment and the `c` message** (about 300 lines).
+5. **The commitment and the `c` message** (done, about 450 lines), `Choreo/Knowledge/Commit.lean`
+   and `Choreo/Knowledge/FinalValue.lean`: `commitTail_rbrKnowledgeSoundness` and
+   `finalTail_rbrKnowledgeSoundness` (7.4, items 2 and 3). `finalSumcheckOracleConsistent_iff`
+   connects the final relation to the legacy `FinalSumcheckOracleConsistent`, which the query
+   phase also needs.
 6. **The closing steps** (about 250 lines). Bad event, bound, lift to knowledge.
 7. **Composition** (about 150 lines). `commitBlock`, `finalBlock` and `basefold`.
 
