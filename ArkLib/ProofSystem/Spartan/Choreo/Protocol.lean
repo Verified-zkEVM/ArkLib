@@ -1,0 +1,278 @@
+/-
+Copyright (c) 2026 ArkLib Contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Quang Dao
+-/
+module
+
+public import ArkLib.Interactive.Choreo.AttachWitness
+public import ArkLib.ProofSystem.Spartan.Choreo.RowValues
+public import ArkLib.ProofSystem.Sumcheck.Relative.Checked
+
+/-!
+# Spartan as a protocol block
+
+This file writes Spartan for R1CS as one `protocol` block, `Spartan.spartan`, built from the
+stages of the previous files. The input is the public input `x` and the index oracle `M`, the
+three matrices as tables of multilinear extensions (`Spartan.matrixOracle`). The prover's witness
+is `w`. The block has seven lines, one per stage:
+
+1. `Choreo.attachWitness`: the prover sends its witness table as an oracle.
+2. `zeroCheckRound`: the verifier draws `τ` and turns the claim that the residual
+   `Az ∘ Bz - Cz` vanishes on the row cube into the Sum-check claim `∑ y, eq(τ, y) G(y) = 0`.
+3. The first Sum-check, `ℓ_m` rounds over the weighted residual (degree `3`).
+4. `Spartan.rowValues`: the prover sends the three row values, and the verifier checks them against
+   the final claim of the first Sum-check.
+5. `Spartan.batch`: the verifier draws `ρ` and batches the three row values into one claim.
+6. The second Sum-check, `ℓ_n` rounds over the batched summand (degree `2`).
+7. The final check of `Spartan.batchedFinalEval`: four oracle queries and one check.
+
+The file also names the part after step 1, `Spartan.spartanAfterWitness`. The security proofs
+treat step 1 apart (`Spartan.Choreo.Security`): it is the only stage that needs an extractor.
+
+## Main definitions
+
+* `Spartan.spartanAfterWitnessProtocol`, `Spartan.spartanProtocol`: the shapes of the block after
+  step 1 and of the whole block.
+* `Spartan.spartanAfterWitness`: steps 2 to 7, from the claim that the residual vanishes on the
+  row cube.
+* `Spartan.spartan`: the whole block, from the R1CS statement, the index oracle and the witness.
+
+## Main statements
+
+* `Spartan.spartan_eq_bind`, `Spartan.spartanAfterWitness_eq_bind`: the expansion of the blocks into
+  `Choreo.bind` of the stages, by `rfl`. Steps 6 and 7 are `checkedSumcheck` over the batched
+  summand.
+* `Spartan.eval_spartan`: the checks of the verifier and its output on a full transcript, in the
+  order of the paper. The checks are those of the first Sum-check, `"row values"`, those of the
+  second Sum-check, and `"final"`.
+
+## Implementation notes
+
+* **The loops are `run` lines.** Each Sum-check is one `run S.sumcheck ![0, 1] n` line. The loop
+  inside it is a `repeat downward` block (`Sumcheck.Relative.Summand.sumcheck`).
+* **Rewriting the evaluation.** The proof of `eval_spartan` rewrites with `Choreo.eval_bind` one
+  stage at a time and names each stage explicitly. The stage types agree with the types in the
+  goal only up to unfolding (`Choreo.Mode.oracle.Poly` against `OraclePoly`, and the oracle bundle
+  of `attachWitness` against that of the residual summand), so the later steps use `erw`.
+* **The degree of the first Sum-check** is written `2 + 1`, the degree of `eqWeighted` over a
+  summand of degree `2`, so that the protocol matches the type of the loop without a cast.
+* **No casts between the stages.** The output oracles of `attachWitness` are the oracles of the
+  residual summand with all row variables left, by definition. Each later stage takes the output
+  statement and oracles of the stage before it as they are.
+
+## References
+
+* [Setty, S., *Spartan: Efficient and general-purpose zkSNARKs without trusted setup*][spartan]
+-/
+
+@[expose] public section
+
+namespace Spartan
+
+open scoped ENNReal NNReal Interactive.Choreo.ProtocolNotation
+open CPoly Interactive Interaction OracleComp PFunctor FreeM Sumcheck.Relative
+  Sumcheck.Relative.Summand
+
+variable (R : Type) [CommRing R] [DecidableEq R] (pp : PublicParams)
+
+/-! ### The shapes -/
+
+/-- **The shape of Spartan after step 1**: the zero-check challenge `τ`, the `ℓ_m` rounds of the
+first Sum-check over a summand of degree `3`, the row values, the batching challenge `ρ`, then
+the `ℓ_n` rounds of the second Sum-check over a summand of degree `2` and the final check, which
+has no moves. -/
+abbrev spartanAfterWitnessProtocol : OracleProtocol :=
+  FreeM.append (zeroCheckProtocol R pp.ℓ_m) fun _ =>
+    FreeM.append (sumcheckProtocol R (2 + 1) pp.ℓ_m) fun _ =>
+      FreeM.append (rowValuesProtocol R) fun _ =>
+        FreeM.append (batchProtocol R) fun _ => checkedSumcheckProtocol R 2 pp.ℓ_n
+
+/-- **The shape of Spartan**: the witness table as an oracle message, then
+`spartanAfterWitnessProtocol`. -/
+abbrev spartanProtocol : OracleProtocol :=
+  FreeM.append
+    (OracleProtocol.oracle (R1CS.Witness R pp.toSizeR1CS) (witnessInterface R pp)
+      OracleProtocol.done)
+    fun _ => spartanAfterWitnessProtocol R pp
+
+/-! ### The blocks -/
+
+variable [Nontrivial R]
+
+/-- **Spartan after step 1.** From the claim that the residual of the R1CS instance vanishes on the
+row cube, with the matrix tables and the witness table as oracles: the zero-check round (step 2),
+the first Sum-check (step 3), the row values (step 4), batching (step 5), the second Sum-check
+(step 6) and the final check (step 7). The prover has no private state. -/
+def spartanAfterWitness :
+    Choreo.OracleScript (R1CS.Statement R pp.toSizeR1CS) ((residualSummand R pp).Oracle pp.ℓ_m)
+      Unit OracleBundle.empty (spartanAfterWitnessProtocol R pp) Unit Unit :=
+  protocol
+    input x
+    run (residualSummand R pp).zeroCheckRound pp.ℓ_m
+    run (residualSummand R pp).eqWeighted.sumcheck ![0, 1] pp.ℓ_m
+    run rowValues R pp
+    run batch R pp
+    run (batchedSummand R pp).sumcheck ![0, 1] pp.ℓ_n
+    run (batchedFinalEval R pp).finalCheck Unit
+
+/-- **Spartan** for R1CS. The input is the public input `x` and the index oracle `M`, the three
+matrices as tables of multilinear extensions. The prover's witness is `w`.
+
+1. The prover sends its witness table as an oracle (`Choreo.attachWitness`).
+2. The verifier draws `τ` (`zeroCheckRound`).
+3. The first Sum-check runs for `ℓ_m` rounds over the weighted residual.
+4. The prover sends the row values `v_A, v_B, v_C`, and the verifier checks them (`rowValues`).
+5. The verifier draws `ρ` and batches the row values into one claim (`batch`).
+6. The second Sum-check runs for `ℓ_n` rounds over the batched summand.
+7. The verifier makes four queries and one check (`batchedFinalEval`). -/
+def spartan :
+    Choreo.OracleScript (R1CS.Statement R pp.toSizeR1CS) (matrixOracle R pp pp.ℓ_m) Unit
+      OracleBundle.empty (spartanProtocol R pp) (R1CS.Witness R pp.toSizeR1CS) Unit :=
+  protocol
+    input x
+    run Choreo.attachWitness (witnessInterface R pp)
+    run (residualSummand R pp).zeroCheckRound pp.ℓ_m
+    run (residualSummand R pp).eqWeighted.sumcheck ![0, 1] pp.ℓ_m
+    run rowValues R pp
+    run batch R pp
+    run (batchedSummand R pp).sumcheck ![0, 1] pp.ℓ_n
+    run (batchedFinalEval R pp).finalCheck Unit
+
+/-! ### The expansion -/
+
+/-- **Spartan is step 1 bound to the rest**, by definition. -/
+theorem spartan_eq_bind :
+    spartan R pp = fun x =>
+      (Choreo.attachWitness (witnessInterface R pp) x).bind (spartanAfterWitness R pp) :=
+  rfl
+
+/-- **The stages of Spartan after step 1**, bound in order, by definition. Steps 6 and 7 are
+`checkedSumcheck` over the batched summand. -/
+theorem spartanAfterWitness_eq_bind :
+    spartanAfterWitness R pp = fun x =>
+      ((residualSummand R pp).zeroCheckRound pp.ℓ_m Unit x).bind fun c =>
+        ((residualSummand R pp).eqWeighted.sumcheck ![0, 1] pp.ℓ_m Unit c).bind fun c =>
+          (rowValues R pp c).bind fun c =>
+            (batch R pp c).bind
+              ((batchedSummand R pp).checkedSumcheck ![0, 1] (batchedFinalEval R pp) pp.ℓ_n) :=
+  rfl
+
+/-! ### The read-back -/
+
+variable {R pp}
+
+omit [Nontrivial R] in
+/-- **The final check of Spartan reads four oracle answers.** On the final claim
+`(e, (x, ρ, cols))` of the second Sum-check, with oracle data `(P, w)`, the verifier of step 7
+answers the three matrix queries `(i, Fin.elim0, r_y)` and the witness query
+`witnessPoint pp r_y`, where `r_y = columnPoint cols Fin.elim0` is the point of the column
+challenges. It makes the one check that `terminalValue` of these answers is `e`. -/
+theorem eval_batchedFinalEval_finalCheck (W : Type) (e : R) (x : R1CS.Statement R pp.toSizeR1CS)
+    (ρ : R1CS.MatrixIdx → R) (cols : {pre : List R // pre.length + 0 = pp.ℓ_n})
+    (P : MatrixTables R pp 0) (w : R1CS.Witness R pp.toSizeR1CS) :
+    ((batchedFinalEval R pp).finalCheck W (e, (x, ρ, cols))).eval (P, w) ⟨⟩ =
+      ([⟨"final", decide (terminalValue pp x ρ (columnPoint cols.1 Fin.elim0)
+          (fun i => (matrixOracle R pp 0).answer P (i, Fin.elim0, columnPoint cols.1 Fin.elim0))
+          ((witnessOracle R pp).answer w (witnessPoint pp (columnPoint cols.1 Fin.elim0))) =
+        e)⟩], (), ()) :=
+  rfl
+
+/-- `Choreo.eval_bind` for oracle protocols, with projections in place of the pattern matches.
+After a rewrite with it, the evaluation of the second stage is a subterm that the next rewrite in
+`eval_spartan` can reach. -/
+private theorem eval_bind_oracle {c : Choreo.OracleScope} {Mid Out : OracleBundle}
+    {P Q W StmtMid StmtOut : Type} {p₁ p₂ : OracleProtocol}
+    (s₁ : Choreo .oracle c Mid P Q StmtMid p₁)
+    (s₂ : StmtMid → Choreo .oracle (.base Mid) Out Q W StmtOut p₂) (d : c.bundle.Data)
+    (tr₁ : Generic.Transcript Choreo.Mode.oracle.roles p₁)
+    (tr₂ : Generic.Transcript Choreo.Mode.oracle.roles p₂) :
+    Choreo.eval (m := .oracle) (p := FreeM.append (P := OraclePoly) p₁ fun _ => p₂)
+        (s₁.bind s₂) d
+        (Generic.Transcript.append (P := Choreo.Mode.oracle.Poly) p₁ (fun _ => p₂) tr₁ tr₂) =
+      ((s₁.eval d tr₁).1 ++ ((s₂ (s₁.eval d tr₁).2.1).eval (s₁.eval d tr₁).2.2 tr₂).1,
+        ((s₂ (s₁.eval d tr₁).2.1).eval (s₁.eval d tr₁).2.2 tr₂).2) :=
+  Choreo.eval_bind s₁ s₂ d tr₁ tr₂
+
+/-- **A full transcript of Spartan from its parts**: the witness table `w`, the zero-check point
+`τ`, the transcript `tr₁` of the first Sum-check, the row values `v`, the batching coefficients
+`ρ` and the transcript `tr₂` of the second Sum-check. The final check has no moves. -/
+def spartanTranscript (w : R1CS.Witness R pp.toSizeR1CS) (τ : Fin pp.ℓ_m → R)
+    (tr₁ : OracleTranscript (sumcheckProtocol R (2 + 1) pp.ℓ_m)) (v ρ : R1CS.MatrixIdx → R)
+    (tr₂ : OracleTranscript (sumcheckProtocol R 2 pp.ℓ_n)) :
+    Generic.Transcript Choreo.Mode.oracle.roles (spartanProtocol R pp) :=
+  Generic.Transcript.append _ _ ⟨w, ⟨⟩⟩ <|
+    Generic.Transcript.append _ _ ⟨τ, ⟨⟩⟩ <|
+      Generic.Transcript.append _ _ tr₁ <|
+        Generic.Transcript.append _ _ ⟨v, ⟨⟩⟩ <|
+          Generic.Transcript.append _ _ ⟨ρ, ⟨⟩⟩ <|
+            Generic.Transcript.append _ _ tr₂ ⟨⟩
+
+/-- **The verifier of Spartan on a full transcript**, in the order of the paper. On the public
+input `x`, the index oracle data `M` and the transcript with parts `w, τ, tr₁, v, ρ, tr₂`
+(`spartanTranscript`), the verifier
+
+* runs the first Sum-check from the claim `(0, (x, 1, τ))` with oracle data `(M, w)`, which makes
+  one `"sum"` check per round and ends in the claim `(t, (x', c, ·))`;
+* checks `"row values"`: `c · (v_A · v_B - v_C) = t`;
+* runs the second Sum-check from the batched claim `(batchedValue ρ v, (x', ρ, []))`, which makes
+  one `"sum"` check per round and ends in the claim `(e, (x'', ρ', cols))` with oracle data
+  `(P, w')`;
+* checks `"final"`: `terminalValue` of the four answers at `r_y = columnPoint cols` is `e`
+  (`eval_batchedFinalEval_finalCheck`).
+
+It outputs `()` with no oracles. -/
+theorem eval_spartan (x : R1CS.Statement R pp.toSizeR1CS) (M : (matrixOracle R pp pp.ℓ_m).Data)
+    (w : R1CS.Witness R pp.toSizeR1CS) (τ : Fin pp.ℓ_m → R)
+    (tr₁ : OracleTranscript (sumcheckProtocol R (2 + 1) pp.ℓ_m)) (v ρ : R1CS.MatrixIdx → R)
+    (tr₂ : OracleTranscript (sumcheckProtocol R 2 pp.ℓ_n)) :
+    (spartan R pp x).eval M (spartanTranscript w τ tr₁ v ρ tr₂) =
+      let first := ((residualSummand R pp).eqWeighted.sumcheck ![0, 1] pp.ℓ_m Unit
+        (0, (x, 1, τ))).eval (M, w) tr₁
+      let second := ((batchedSummand R pp).sumcheck ![0, 1] pp.ℓ_n Unit
+        (batchedValue ρ v, (first.2.1.2.1, ρ, ⟨[], Nat.zero_add _⟩))).eval first.2.2 tr₂
+      let r_y := columnPoint second.2.1.2.2.2.1 Fin.elim0
+      (first.1 ++ [⟨"row values",
+          decide (first.2.1.2.2.1 * (v .A * v .B - v .C) = first.2.1.1)⟩] ++ second.1 ++
+        [⟨"final", decide (terminalValue pp second.2.1.2.1 second.2.1.2.2.1 r_y
+          (fun i => (matrixOracle R pp 0).answer second.2.2.1 (i, Fin.elim0, r_y))
+          ((witnessOracle R pp).answer second.2.2.2 (witnessPoint pp r_y)) =
+            second.2.1.1)⟩], (), ()) := by
+  simp only [spartan_eq_bind, spartanTranscript]
+  rw [eval_bind_oracle (Choreo.attachWitness (witnessInterface R pp) x) (spartanAfterWitness R pp)
+    M ⟨w, ⟨⟩⟩, Choreo.eval_attachWitness, spartanAfterWitness_eq_bind]
+  dsimp only
+  erw [eval_bind_oracle ((residualSummand R pp).zeroCheckRound pp.ℓ_m Unit x)
+    (fun c => ((residualSummand R pp).eqWeighted.sumcheck ![0, 1] pp.ℓ_m Unit c).bind fun c =>
+      (rowValues R pp c).bind fun c => (batch R pp c).bind
+        ((batchedSummand R pp).checkedSumcheck ![0, 1] (batchedFinalEval R pp) pp.ℓ_n))
+    (M, w) ⟨τ, ⟨⟩⟩]
+  erw [eval_zeroCheckRound]
+  dsimp only
+  erw [eval_bind_oracle ((residualSummand R pp).eqWeighted.sumcheck ![0, 1] pp.ℓ_m Unit
+    (0, (x, 1, τ))) (fun c => (rowValues R pp c).bind fun c => (batch R pp c).bind
+        ((batchedSummand R pp).checkedSumcheck ![0, 1] (batchedFinalEval R pp) pp.ℓ_n))
+    (M, w) tr₁]
+  generalize ((residualSummand R pp).eqWeighted.sumcheck ![0, 1] pp.ℓ_m Unit
+    (0, (x, 1, τ))).eval (M, w) tr₁ = first
+  obtain ⟨cs₁, ⟨t, x', c, τ'⟩, o₁⟩ := first
+  dsimp only
+  erw [eval_bind_oracle (rowValues R pp (t, (x', c, τ'))) (fun c => (batch R pp c).bind
+      ((batchedSummand R pp).checkedSumcheck ![0, 1] (batchedFinalEval R pp) pp.ℓ_n))
+    o₁ ⟨v, ⟨⟩⟩, eval_rowValues]
+  dsimp only
+  erw [eval_bind_oracle (batch R pp (x', v))
+      ((batchedSummand R pp).checkedSumcheck ![0, 1] (batchedFinalEval R pp) pp.ℓ_n)
+    o₁ ⟨ρ, ⟨⟩⟩, eval_batch, checkedSumcheck_eq_bind]
+  dsimp only
+  erw [eval_bind_oracle ((batchedSummand R pp).sumcheck ![0, 1] pp.ℓ_n Unit
+    (batchedValue ρ v, (x', ρ, ⟨[], Nat.zero_add _⟩))) ((batchedFinalEval R pp).finalCheck Unit)
+    o₁ tr₂]
+  generalize ((batchedSummand R pp).sumcheck ![0, 1] pp.ℓ_n Unit
+    (batchedValue ρ v, (x', ρ, ⟨[], Nat.zero_add _⟩))).eval o₁ tr₂ = second
+  obtain ⟨cs₂, ⟨e, x'', ρ', cols⟩, ⟨P, w'⟩⟩ := second
+  dsimp only
+  erw [eval_batchedFinalEval_finalCheck]
+  simp only [List.nil_append, List.append_assoc, List.cons_append]
+
+end Spartan
