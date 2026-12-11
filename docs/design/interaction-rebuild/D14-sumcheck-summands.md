@@ -442,7 +442,9 @@ Items 1, 3 and 5 describe existing code where they name declarations in
    twice. Two equal points have no Lagrange basis polynomials that are `1` at one index and `0` at
    the other. A weighted summand over such a `D` therefore needs another weight or a deduplicated
    domain.
-2. **Spartan's first Sum-check.** Here `G = Az · Bz − Cz`. The oracles of `G` are the tables that
+2. **Spartan's first Sum-check.** Here `G = Az · Bz − Cz`, which the port defines as
+   `Spartan.residualSummand` in `ArkLib/ProofSystem/Spartan/Choreo/FirstSumcheck.lean`
+   ([D19](D19-spartan.md)). The oracles of `G` are the tables that
    `Spartan.FirstSumcheck` keeps: the three matrix tables and the witness table
    (`Spartan.OracleStatement`). `Az`, `Bz` and `Cz` are not oracles. `G.poly` computes them by
    contracting the matrix tables with the assignment built from the public input and the witness,
@@ -481,9 +483,12 @@ Items 1, 3 and 5 describe existing code where they name declarations in
    witness table, and multiplies the result by the accumulated scalar. It makes `2^{ℓ_n}` queries
    to each matrix table. Spartan instead has the prover send `Az(r)`, `Bz(r)` and `Cz(r)`, and
    checks them with its second Sum-check.
-4. **Spartan's handoff and second Sum-check.** This item sketches how the first chain hands its
-   final claim to Spartan's second Sum-check. It is intended work, not existing code. The legacy
-   files it cites (`ArkLib/ProofSystem/Spartan/`) fix the mathematics. Write `ℓ_m` and `ℓ_n` for the
+4. **Spartan's handoff and second Sum-check.** This item describes how the first Sum-check hands
+   its final claim to Spartan's second Sum-check. The blocks `Spartan.rowValues` and
+   `Spartan.batch`, the summand `Spartan.batchedSummand` and the final check
+   `Spartan.batchedFinalEval` in `ArkLib/ProofSystem/Spartan/Choreo/` implement it, and
+   [D19](D19-spartan.md) records them. The legacy files that the item cites
+   (`ArkLib/ProofSystem/Spartan/`) fix the mathematics. Write `ℓ_m` and `ℓ_n` for the
    numbers of row and column variables, `M_A`, `M_B` and `M_C` for the multilinear extensions of the
    matrices, `Z` for the multilinear extension of the assignment built from the public input `x` and
    the witness, and `ρ_A`, `ρ_B`, `ρ_C` for the batching coefficients. The domain is `D = ![0, 1]`.
@@ -533,9 +538,10 @@ Items 1, 3 and 5 describe existing code where they name declarations in
 
    The two chains add `3 ℓ_m / |R|` and `2 ℓ_n / |R|`. With the zero-check's `ℓ_m / |R|` and
    batching's `1 / |R|`, the total is the legacy ledger `(4 ℓ_m + 2 ℓ_n + 1) / |R|`
-   (`Spartan.totalError`, `Spartan.error_ledger`). Open: the degree bounds and `poly_fix` of the two
-   Spartan summands need proofs in a Spartan port. The composition of the five stages into one
-   reduction is also open.
+   (`Spartan.totalError`, `Spartan.error_ledger`). The summands `Spartan.residualSummand` and
+   `Spartan.batchedSummand` prove their degree bounds and `poly_fix`. The block `Spartan.spartan`
+   composes the stages into one protocol, and its errors sum to this ledger along every path
+   (`Spartan.sum_spartanError_le`, [D19](D19-spartan.md)).
 5. **The product summand.** GKR and HyperPlonk multiply summands, and so does the `m · t` summand
    of `Structured.lean`, whose committed factor `t` also needs section 4. The product of summands
    `S₁` and `S₂` with degrees `deg₁` and `deg₂` has degree `deg₁ + deg₂` and the statement
