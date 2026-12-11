@@ -8,6 +8,7 @@ module
 public import ArkLib.OracleReduction.Execution
 public import ArkLib.Security.Game
 public import VCVio.OracleComp.QueryTracking.QueryBound.Basic
+import VCVio.ProgramLogic.Tactics.Unary.Pvcgen
 
 /-!
 # Security Definitions for (Oracle) Reductions
@@ -726,43 +727,13 @@ theorem Reduction.id_perfectCompleteness {rel : Set (StmtIn × WitIn)} :
   subst x
   exact ⟨((default, stmtIn, witIn), stmtIn), rfl, hIn, rfl⟩
 
-private lemma Reduction.run_mk_verifier_id {WitIn WitOut : Type}
-    (prover : Prover oSpec StmtIn WitIn StmtIn WitOut !p[])
-    (stmtIn : StmtIn) (witIn : WitIn) :
-    (Reduction.mk prover Verifier.id).run stmtIn witIn =
-      (fun pr => (pr, stmtIn)) <$> prover.run stmtIn witIn := by
-  simp only [Reduction.run, Verifier.run, Verifier.id, OptionT.run_pure,
-    monadLift_bind, Function.comp_apply, monadLift_pure,
-    pure_bind, Option.getM, map_eq_bind_pure_comp]
-
 /-- The identity / trivial verifier is perfectly sound. -/
 @[simp]
 theorem Verifier.id_soundness {lang : Set StmtIn} :
     (Verifier.id : Verifier oSpec _ _ _).soundness init impl lang lang 0 := by
-  unfold soundness
   intro WitIn WitOut witIn prover stmtIn hstmtIn
-  simp only [ENNReal.coe_zero, nonpos_iff_eq_zero, Reduction.run_mk_verifier_id,
-    OptionT.prEvent_mk_eq_zero_iff]
-  intro x hx hev
-  apply hstmtIn
-  simp only [support_bind, Set.mem_iUnion] at hx
-  obtain ⟨s, _, hx⟩ := hx
-  simp only [StateT.run'_eq, support_map, Set.mem_image] at hx
-  obtain ⟨⟨a, s'⟩, ha, rfl⟩ := hx
-  have hliftM : (liftM ((fun pr => (pr, stmtIn)) <$> Prover.run stmtIn witIn prover) :
-      OptionT (OracleComp _) _).run =
-      (fun pr => some (pr, stmtIn)) <$> Prover.run stmtIn witIn prover := by
-    simp [Functor.map_map]
-  rw [hliftM, simulateQ_map, StateT.run_map] at ha
-  simp only [support_map, Set.mem_image, Prod.exists] at ha
-  obtain ⟨pr, s'', ⟨b, _, _, heq⟩⟩ := ha
-  -- `heq` identifies the sampled output with `(some (pr, stmtIn), _)`; peel it apart to read off
-  -- that the output statement is literally `stmtIn`, contradicting `stmtIn ∉ lang` via `hev`.
-  have hOption := (Prod.mk.inj heq).1
-  have hPair := Option.some.inj hOption
-  have hStmtOut := (Prod.mk.inj hPair).2
-  rw [← hStmtOut] at hev
-  exact hev
+  simp only [↓OptionT.prEvent_mk, Reduction.run_run_eq_bind, Verifier.id, Verifier.run]
+  pvcgen
 
 /-- The straightline extractor for the identity / trivial reduction, which just returns the input
   witness. -/

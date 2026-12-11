@@ -8,6 +8,7 @@ module
 public import ArkLib.Security.Game
 public import ArkLib.Security.PrivateCoins
 public import ArkLib.Relation.Prelude
+import VCVio.ProgramLogic.Tactics.Unary.Pvcgen
 
 /-!
 # Non-interactive arguments
@@ -539,14 +540,10 @@ theorem adaptiveNARGKnowledgeSoundnessExp_liftNARGExtractor
           return (x, π, tr, stmtOut, trV))).run' (← init)
       let witIn ← (extractor x π tr.publicQueries trV).run
       return (x, witIn, stmtOut)) := by
-  have hE (x : StmtIn) (π : Proof) (logP logV : QueryLog oSpec) :
-      simulateQ ((QueryImpl.id' unifSpec).addLift impl : QueryImpl _ (StateT σ ProbComp))
-        (liftNARGExtractor extractor x π logP logV).run =
-        liftM (extractor x π logP logV).run := by
-    simp only [liftNARGExtractor, OptionT.run_mk, QueryImpl.addLift_def,
-      QueryImpl.simulateQ_add_liftComp_left, simulateQ_liftTarget, simulateQ_id']
-  simp only [adaptiveNARGKnowledgeSoundnessExp_eq, hE, StateT.run'_bind', StateT.run'_pure']
-  simp [StateT.run'_eq, bind_map_left, map_bind]
+  simp only [liftNARGExtractor, OptionT.run_mk, QueryImpl.addLift_def,
+    QueryImpl.simulateQ_add_liftComp_left, simulateQ_liftTarget, simulateQ_id',
+    adaptiveNARGKnowledgeSoundnessExp_eq, StateT.run'_eq, bind_map_left]
+  pvcgen
 
 /-- Embedding a prover without private queries preserves the soundness experiment. -/
 theorem adaptiveNARGSoundnessExp_liftComp
@@ -593,13 +590,10 @@ theorem adaptiveNARGKnowledgeSoundnessExp_liftComp
           return (x, π, tr, stmtOut, trV))).run' (← init)
       let witIn ← (extractor x π tr trV).run
       return (x, witIn, stmtOut)) := by
-  rw [adaptiveNARGKnowledgeSoundnessExp_liftNARGExtractor]
-  unfold liftCompRight
-  rw [withQueryLog_liftComp_right]
-  simp only [
-    bind_map_left, bind_assoc, pure_bind, simulateQ_bind, simulateQ_pure,
-    QueryImpl.addLift_def, QueryImpl.simulateQ_add_liftComp_right,
-    StateT.run'_bind', StateT.run'_pure']
-  simp [QueryLog.publicQueries, QueryLog.snd, QueryLog.inr]
+  simp only [adaptiveNARGKnowledgeSoundnessExp_liftNARGExtractor, withQueryLog_liftComp_right,
+    bind_map_left, bind_assoc, pure_bind, simulateQ_bind, simulateQ_pure, QueryImpl.addLift_def,
+    QueryImpl.simulateQ_add_liftComp_right, StateT.run'_bind', StateT.run'_pure',
+    QueryLog.publicQueries, QueryLog.snd, QueryLog.inr, liftCompRight]
+  pvcgen
 
 end PrivateCoins

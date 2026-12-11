@@ -6,6 +6,7 @@ Authors: Richard Goodman, ArkLib Contributors
 module
 
 public import ArkLib.OracleReduction.Composition.Sequential.Append.Simulation
+import VCVio.ProgramLogic.Tactics.Unary.Pvcgen
 
 /-!
 # Completeness of sequential composition under explicit state assumptions
@@ -38,15 +39,8 @@ theorem run_eq_of_pure_verifier
     (V : R.verifier.PureForm) (stmt : Stmt₁) (wit : Wit₁) :
     (R.run stmt wit).run = (R.prover.run stmt wit >>= fun r =>
       pure (some (r, V.verify stmt r.1))) := by
-  unfold Reduction.run
-  simp only [OptionT.run_bind, Option.elimM]
-  rw [show ((liftM (R.prover.run stmt wit) : OptionT (OracleComp _) _)).run =
-    R.prover.run stmt wit >>= fun r => pure (some r) from rfl]
-  rw [bind_assoc]
-  refine bind_congr fun r => ?_
-  rw [pure_bind]
-  simp only [Option.elim_some, Verifier.run, V.verify_eq]
-  rfl
+  simp only [OptionT.run_bind, Option.elimM, Verifier.run, V.verify_eq, Reduction.run]
+  pvcgen
 
 variable {σ : Type} {init : ProbComp σ} {impl : QueryImpl oSpec (StateT σ ProbComp)}
   [∀ i, SampleableType (pSpec₁.Challenge i)]
