@@ -39,6 +39,14 @@ Public messages, challenges, oracle handles and the results of verifier computat
 as bound variables of the continuation. The rest of the protocol may depend on a public message,
 but not on a challenge or an oracle message; the constructors' types enforce this.
 
+`Choreo` has six constructors. Three are the moves of the protocol: `send` (a public message),
+`sendOracle` (an oracle message, in oracle mode only) and `challenge`. Two are local steps that
+send nothing: `proverUpdate`, which changes the prover's private state, and `verifierRun`, which
+runs a verifier program and binds its result. The last is `finish`, the verifier's final
+computation. A named check is a derived step: `Choreo.check name ok k` is
+`verifierRun (VerifierComp.check name ok) fun _ => k`, since a check is a verifier program that
+makes no query and returns no result.
+
 `Choreo.toPublic` forgets the prover's message functions and private-state updates, and gives the
 public part `Choreo.Public` (in `ArkLib.Interactive.Choreo.Public`). The verifier projections are
 defined on the public part, so they do not depend on the honest prover.
@@ -48,6 +56,7 @@ defined on the public part, so they do not depend on the honest prover.
 * `Choreo`: a choreography of a two-party interactive proof (plain mode) or interactive oracle
   reduction (oracle mode).
 * `PlainChoreo`: a plain-mode choreography with no input or output oracles.
+* `Choreo.check`: a named check of the verifier, derived from `verifierRun`.
 * `Choreo.done`, `Choreo.plainDone`, `Choreo.sendDet`, `Choreo.plainSend`, `Choreo.plainSendDet`,
   `Choreo.sendOracleDet`, `Choreo.plainProverUpdate`: smart constructors for common steps.
 * `Choreo.mapBundle`: move a script to a larger oracle scope along an `OracleMap`.
@@ -60,6 +69,8 @@ defined on the public part, so they do not depend on the honest prover.
 
 ## Main statements
 
+* `Choreo.eval_check`, `Choreo.mapBundle_check`, `Choreo.toPublic_check`: the rules of `eval`,
+  `mapBundle` and `toPublic` for a check.
 * `Choreo.eval_mapBundle`: `mapBundle` changes `eval` only by the oracle map.
 * `Choreo.eval_toPublic`: the public part evaluates as the script does.
 * `Choreo.verifier_verify_eq`, `Choreo.verifier_verify_eq_some_iff`,
@@ -74,6 +85,11 @@ defined on the public part, so they do not depend on the honest prover.
 * `eval` is defined by its own recursion rather than as `toPublic` followed by `Public.eval`, so
   that `dsimp only [Choreo.eval]` unfolds it on a concrete script. `eval_toPublic` relates the
   two.
+* `Choreo.check` is a `def`, not a constructor. The interpreters have no case for it: they
+  interpret it through its `verifierRun` step. Each interpreter has a lemma for checks
+  (`eval_check`, `toPublic_check` and the others), proved by `rfl` and tagged `@[simp]` except
+  `jointRunAux_check`. `check` itself is neither `@[simp]` nor reducible, so that `simp` and
+  `dsimp` rewrite with these lemmas and goals still read as checks. Proofs by `rfl` unfold it.
 * `sendOracle` gives its continuation an abstract handle. Every interpreter passes
   `OracleMap.snd c.bundle (OracleBundle.of X I)`, the handle to the newest slot.
 * The verifier projections are `abbrev`s for the projections of the public part. Their
@@ -104,6 +120,9 @@ open PFunctor FreeM Interaction.TwoParty.Lens OracleComp
 `s : Choreo m c Out P Q StmtOut p` describes, in protocol order, the honest prover's messages and
 private computation, the verifier's challenges, and the verifier's checks and oracle queries for
 the protocol `p`. It ends with the output statement and output oracles.
+
+The six constructors are the core of the language. A named check is not among them: it is the
+derived step `Choreo.check`, a `verifierRun` of one `VerifierComp.check`.
 
 * `m`: the protocol mode, `.plain` (`Protocol`) or `.oracle` (`OracleProtocol`).
 * `c`: the oracles the verifier can query so far: the input oracles, then one slot per oracle
@@ -160,15 +179,6 @@ inductive Choreo :
       {p : m.Tree}
       (step : P → c.bundle.Data → ProbComp P')
       (k : Choreo m c Out P' Q StmtOut p) :
-      Choreo m c Out P Q StmtOut p
-  /-- The verifier checks the Boolean `ok`, computed from the values in the verifier's scope,
-  under the name `name`. The verifier rejects if any check of the script fails. The script
-  continues with `k` either way. The joint execution `jointRunAux` runs `k` and folds `ok` into its
-  verdict, while the oracle verifier (`Choreo.Public.compile`, run by `VerifierComp.run`) makes no
-  query after the first failed check. -/
-  | check {m : Mode} {c : OracleScope} {Out : OracleBundle} {P Q StmtOut : Type} {p : m.Tree}
-      (name : String) (ok : Bool)
-      (k : Choreo m c Out P Q StmtOut p) :
       Choreo m c Out P Q StmtOut p
   /-- The verifier runs `prog`, which may query the oracles in scope and make named checks, in the
   middle of the script. Nothing is sent: the result `a : α` is bound for the rest of the script
@@ -243,6 +253,22 @@ abbrev plainProverUpdate {c : OracleScope} {Out : OracleBundle} {P P' Q StmtOut 
     Choreo .plain c Out P Q StmtOut p :=
   .proverUpdate (fun p _ => step p) k
 
+/-- **A named check.** The verifier checks the Boolean `ok`, computed from the values in its
+scope, under the name `name`, and the script continues with `k`. The verifier rejects if any check
+of the script fails, and the protocol shape does not change.
+
+A check is a verifier program that makes no query and returns no result. The script therefore
+writes it as the step `verifierRun` with the program `VerifierComp.check name ok`, and `Choreo`
+needs no constructor for it. Every interpreter treats the check as it treats that program: `eval`
+records it, the joint run `jointRunAux` folds `ok` into its verdict, and the oracle verifier
+(`Choreo.Public.compile`, run by `VerifierComp.run`) makes no query after the first failed check.
+The lemmas `eval_check`, `mapBundle_check`, `toPublic_check` and their siblings state the rule of
+each interpreter. -/
+def check {m : Mode} {c : OracleScope} {Out : OracleBundle} {P Q StmtOut : Type} {p : m.Tree}
+    (name : String) (ok : Bool) (k : Choreo m c Out P Q StmtOut p) :
+    Choreo m c Out P Q StmtOut p :=
+  .verifierRun (VerifierComp.check name ok) fun _ => k
+
 /-! ### Context transport -/
 
 /-- Translate a `Choreo` from oracle scope `c` to `c'` along `m : OracleMap c'.bundle c.bundle`.
@@ -264,10 +290,16 @@ def mapBundle : {mode : Mode} → {c c' : OracleScope} → {Out : OracleBundle} 
       .challenge C fun ch => (k ch).mapBundle m
   | _, _, _, _, _, _, _, _, .proverUpdate step k, m =>
       .proverUpdate (fun p d' => step p (m.f d')) (k.mapBundle m)
-  | _, _, _, _, _, _, _, _, .check name ok k, m =>
-      .check name ok (k.mapBundle m)
   | _, _, _, _, _, _, _, _, .verifierRun prog k, m =>
       .verifierRun (prog.mapBundle m) fun a => (k a).mapBundle m
+
+/-- Moving a check to a larger oracle scope moves its continuation. -/
+@[simp]
+theorem mapBundle_check {mode : Mode} {c c' : OracleScope} {Out : OracleBundle}
+    {P Q StmtOut : Type} {p : mode.Tree} (name : String) (ok : Bool)
+    (k : Choreo mode c Out P Q StmtOut p) (m : OracleMap c'.bundle c.bundle) :
+    (check name ok k).mapBundle m = check name ok (k.mapBundle m) :=
+  rfl
 
 /-! ### Pure computable evaluation (`eval`) -/
 
@@ -287,13 +319,21 @@ def eval : {m : Mode} → {c : OracleScope} → {Out : OracleBundle} →
   | .plain, _, _, _, _, _, _, .challenge _ k, d, ⟨ch, tr⟩ => (k ch).eval d tr
   | .oracle, _, _, _, _, _, _, .challenge _ k, d, ⟨ch, tr⟩ => (k ch).eval d tr
   | _, _, _, _, _, _, _, .proverUpdate _ k, d, tr => k.eval d tr
-  | _, _, _, _, _, _, _, .check name ok k, d, tr =>
-      let (cs, out, outD) := k.eval d tr
-      (⟨name, ok⟩ :: cs, out, outD)
   | _, _, _, _, _, _, _, .verifierRun prog k, d, tr =>
       let (cs₁, a) := prog.eval d
       let (cs₂, out, outD) := (k a).eval d tr
       (cs₁ ++ cs₂, out, outD)
+
+/-- `eval` of a check: the check `⟨name, ok⟩` comes first, followed by the checks of the rest `k`,
+and the output is that of `k`. -/
+@[simp]
+theorem eval_check {m : Mode} {c : OracleScope} {Out : OracleBundle} {P Q StmtOut : Type}
+    {p : m.Tree} (name : String) (ok : Bool) (k : Choreo m c Out P Q StmtOut p)
+    (d : c.bundle.Data) (tr : Generic.Transcript m.roles p) :
+    (check name ok k).eval d tr =
+      let (cs, out, outD) := k.eval d tr
+      (⟨name, ok⟩ :: cs, out, outD) :=
+  rfl
 
 /-- `eval` of `s.mapBundle m` on `d'` equals `eval` of `s` on `m.f d'`. -/
 theorem eval_mapBundle : {mode : Mode} → {c c' : OracleScope} → {Out : OracleBundle} →
@@ -318,8 +358,6 @@ theorem eval_mapBundle : {mode : Mode} → {c c' : OracleScope} → {Out : Oracl
   | .oracle, _, _, _, _, _, _, _, .challenge _ k, m, d', ⟨ch, tr⟩ =>
       eval_mapBundle (k ch) m d' tr
   | _, _, _, _, _, _, _, _, .proverUpdate _ k, m, d', tr => eval_mapBundle k m d' tr
-  | _, _, _, _, _, _, _, _, .check _ _ k, m, d', tr => by
-      simp only [mapBundle, eval, eval_mapBundle k m d' tr]
   | _, _, _, _, _, _, _, _, .verifierRun _ k, m, d', tr => by
       simp only [mapBundle, eval, VerifierComp.eval_mapBundle, eval_mapBundle (k _) m d' tr]
 
@@ -338,8 +376,14 @@ def toPublic : {m : Mode} → {c : OracleScope} → {Out : OracleBundle} → {P 
       .sendOracle X I fun h => (k h).toPublic
   | _, _, _, _, _, _, _, .challenge C k => .challenge C fun ch => (k ch).toPublic
   | _, _, _, _, _, _, _, .proverUpdate _ k => k.toPublic
-  | _, _, _, _, _, _, _, .check name ok k => .check name ok k.toPublic
   | _, _, _, _, _, _, _, .verifierRun prog k => .verifierRun prog fun a => (k a).toPublic
+
+/-- The public part of a check is the same check on the public part of the rest. -/
+@[simp]
+theorem toPublic_check {m : Mode} {c : OracleScope} {Out : OracleBundle} {P Q StmtOut : Type}
+    {p : m.Tree} (name : String) (ok : Bool) (k : Choreo m c Out P Q StmtOut p) :
+    (check name ok k).toPublic = Public.check name ok k.toPublic :=
+  rfl
 
 /-- The public part of a script evaluates as the script does. -/
 @[simp]
@@ -355,8 +399,6 @@ theorem eval_toPublic : {m : Mode} → {c : OracleScope} → {Out : OracleBundle
   | .plain, _, _, _, _, _, _, .challenge _ k, d, ⟨ch, tr⟩ => eval_toPublic (k ch) d tr
   | .oracle, _, _, _, _, _, _, .challenge _ k, d, ⟨ch, tr⟩ => eval_toPublic (k ch) d tr
   | _, _, _, _, _, _, _, .proverUpdate _ k, d, tr => eval_toPublic k d tr
-  | _, _, _, _, _, _, _, .check _ _ k, d, tr => by
-      simp only [toPublic, Public.eval, eval, eval_toPublic k d tr]
   | _, _, _, _, _, _, _, .verifierRun _ k, d, tr => by
       simp only [toPublic, Public.eval, eval, eval_toPublic (k _) d tr]
 

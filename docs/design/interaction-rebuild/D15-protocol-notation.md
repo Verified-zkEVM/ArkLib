@@ -54,7 +54,9 @@ of type `Choreo`, and every theorem about the round is a theorem about that term
 ## 3. The steps of a script
 
 A `Choreo` script is a tree of steps. Each step says which party computes what and what the rest
-of the script may depend on.
+of the script may depend on. Six of the steps are the constructors of `Choreo`. The step
+`check name ok k` is derived: it is `verifierRun (VerifierComp.check name ok) fun _ => k`, since a
+check is a verifier program that makes no query and returns no result.
 
 | Step | What happens |
 |---|---|
@@ -62,7 +64,7 @@ of the script may depend on.
 | `sendOracle X I msg k` | The prover sends `x : X` as an oracle (oracle mode only). The verifier accesses `x` only through queries of the interface `I`. The rest `k h` receives a handle `h` to the new oracle. |
 | `challenge C k` | The verifier sends a public challenge `ch : C`. The rest `k ch` may depend on it. The distribution of `ch` comes from the challenge implementation of the security statement, not from the script. |
 | `proverUpdate step k` | The prover updates its private state. Nothing is sent. |
-| `check name ok k` | The verifier checks the Boolean `ok` under the label `name`. The verifier rejects if any check of the script fails. |
+| `check name ok k` | The verifier checks the Boolean `ok` under the label `name`. The verifier rejects if any check of the script fails. This step is derived, not a constructor: `Choreo.check` is defined as `verifierRun (VerifierComp.check name ok) fun _ => k`. |
 | `verifierRun prog k` | The verifier runs `prog`, which may query oracles and make checks, and binds its result for the rest `k` of the script. The prover's projection computes the same result from the oracle data. The notation uses this step for queries before the last move (section 4). |
 | `finish outputOracles decision` | The verifier's last step: `decision` computes the output statement and may query oracles and make checks, and `outputOracles` maps the oracles in scope to the output oracles. |
 
