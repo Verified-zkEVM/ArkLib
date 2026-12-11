@@ -17,7 +17,9 @@ query phase. It proves that the checks of one query repetition of the new protoc
 `QueryPhase.LogicalCheckSingleRepetition` accepts at the point of `v` in `S⁽⁰⁾`. It then transports
 the legacy bound on one repetition, `prob_logicalCheckSingleRepetition_le`, to the uniform query
 vector `v : Fin (ℓ + R) → Fin 2` that the new verifier draws. Numbered references are to the
-May 2026 revision of [DP24] (ePrint 2024/504).
+May 2026 revision of [DP24] (ePrint 2024/504). The checks are those of [DP24], Construction 4.12,
+query step 4, and the bound is the bound on one iteration in the proof of [DP24],
+Proposition 4.24.
 
 The statements are for `ℓ = ϑ · (k + 1)`, the number of rounds of `basefold` with `k + 1` blocks
 of `ϑ` rounds, in the strict range `ϑ · (k + 1) + R < d` of the legacy domains.
@@ -38,10 +40,9 @@ of `ϑ` rounds, in the strict range `ϑ · (k + 1) + R < d` of the legacy domain
   ([DP24], Construction 4.12, query step 1).
 * `logicalCheckSingleRepetition_iff_all_queryChecks`: the legacy logical check accepts at the
   point of `v` iff every check of `queryChecks` passes.
-* `prob_all_queryChecks_le`: if the legacy oracles of `w` are not consistent with the final
-  statement and there is no bad block, all checks of one repetition pass at a uniform `v` with
-  probability at most `1/2 + 1/(2 · 2^R)`, the bound on one iteration in the proof of [DP24],
-  Proposition 4.24.
+* `prob_all_queryChecks_le`: suppose the words `w` are noncompliant, that is, their legacy oracles
+  are not consistent with the final statement, and no folding bad event occurs. Then all checks of
+  one repetition pass at a uniform `v` with probability at most `1/2 + 1/(2 · 2^R)`.
 
 ## Implementation notes
 
@@ -239,10 +240,9 @@ theorem logicalStepCondition_iff_last (hb : ∀ j : Fin d, β j = β' j)
   rw [show (⟨ϑ * (k + 1) / ϑ - 1, by omega⟩ : Fin (k + 1)) = Fin.last k from
     Fin.ext (by simp only [Fin.val_last]; omega)]
 
-/-- **The checks of the query phase are the legacy logical check** ([DP24], Construction 4.12,
-query step 4): the legacy `LogicalCheckSingleRepetition` of the words `w`, the challenges `r'` and
-the final constant `c` accepts at the point of `v` in `S⁽⁰⁾` iff every check of
-`queryChecks β w r' c v` passes. -/
+/-- **The checks of the query phase are the legacy logical check**: the legacy
+`LogicalCheckSingleRepetition` of the words `w`, the challenges `r'` and the final constant `c`
+accepts at the point of `v` in `S⁽⁰⁾` iff every check of `queryChecks β w r' c v` passes. -/
 theorem logicalCheckSingleRepetition_iff_all_queryChecks (hb : ∀ j : Fin d, β j = β' j)
     (h : ϑ * (k + 1) + R < d) (w : Fin (k + 1) → L → L) (r' : Fin (ϑ * (k + 1)) → L) (s c : L)
     (v : Fin (ϑ * (k + 1) + R) → Fin 2) :
@@ -273,11 +273,12 @@ theorem logicalCheckSingleRepetition_iff_all_queryChecks (hb : ∀ j : Fin d, β
 
 omit [DecidableEq 𝔽q] in
 open Classical in
-/-- **The bound on one query repetition** (proof of [DP24], Proposition 4.24): suppose the legacy
-oracles of the words `w` are not consistent with the final statement and there is no bad block.
-Then all checks of one repetition pass at a uniform query vector `v` with probability at most
-`1/2 + 1/(2 · 2^R)`. This is `prob_logicalCheckSingleRepetition_le`, through
-`logicalCheckSingleRepetition_iff_all_queryChecks` and `prob_sDomainPoint_zero`. -/
+/-- **The bound on one query repetition**: suppose the words `w` are noncompliant, that is, their
+legacy oracles are not consistent with the final statement (`¬ FinalSumcheckOracleConsistent`),
+and no folding bad event occurs (`¬ HasBlockBadEvent`). Then all checks of one repetition pass at
+a uniform query vector `v` with probability at most `1/2 + 1/(2 · 2^R)`. This is
+`prob_logicalCheckSingleRepetition_le`, through `logicalCheckSingleRepetition_iff_all_queryChecks`
+and `prob_sDomainPoint_zero`. -/
 theorem prob_all_queryChecks_le (hb : ∀ j : Fin d, β j = β' j)
     (h : ϑ * (k + 1) + R < d) (w : Fin (k + 1) → L → L) (r' : Fin (ϑ * (k + 1)) → L) (s c : L)
     (h_not_consistent : ¬ FinalSumcheckOracleConsistent 𝔽q β' (h_ℓ_add_R_rate := h)
