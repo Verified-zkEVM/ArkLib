@@ -17,6 +17,13 @@ constant summand `S.poly x o` is `t` (`Summand.mem_language_zero`). This file ad
 checks it by queries, so that a summand with a query program gives a Sum-check reduction from a
 sum claim to acceptance.
 
+Notation:
+
+* `S : Summand R deg` is the summand.
+* `E : S.FinalEval` is a query program that computes the constant summand of a final claim about
+  `S` from queries to its oracles.
+* `D : Fin d → R` is the grid of the Sum-check rounds before the final check.
+
 A summand need not let a verifier compute its constant from queries: the constant may depend on
 oracle data that no query reads (design record D14, section 6, item 3). The program is therefore a
 capability in addition to `Summand`. `S.FinalEval` holds a verifier program `eval x` over the
@@ -39,8 +46,8 @@ It has no moves and draws no challenge. It accepts exactly the claims in `S.lang
 (`decisionOn_finalCheck`). It is therefore perfectly complete from the true final claims
 (`finalCheck_perfectlyComplete`, `finalCheck_completeness`) and rejects every final claim outside
 the final language with probability one (`finalCheck_rbrSoundness`, `finalCheck_soundness`, both
-with error `0`). `Summand.checkedSumcheck` (`Sumcheck/Relative/Checked.lean`) runs the check after
-the rounds of Sum-check.
+with error `0`). `S.checkedSumcheck D E n` (`Sumcheck/Relative/Checked.lean`) runs `E.finalCheck`
+after the rounds of Sum-check.
 
 ## Main definitions
 
