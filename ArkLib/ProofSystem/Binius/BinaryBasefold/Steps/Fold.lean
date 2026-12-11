@@ -7,6 +7,7 @@ module
 
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Steps.Fold.Protocol
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Soundness.Incremental
+public import ArkLib.ProofSystem.Binius.BinaryBasefold.Extraction
 public import ArkLib.OracleReduction.Security.GuardedRoundByRound
 
 /-!
@@ -18,6 +19,9 @@ checks of the sent round polynomial; after the challenge it is the fold-step out
 extraction failure at the challenge is a fresh incremental folding bad event of the last oracle
 block, or a bad sum-check event: the sent round polynomial differs from the honest one of the
 unique witness consistent with the first oracle, but agrees with it at the challenge.
+
+The uniqueness of that witness, `firstOracleWitnessConsistency_unique`, is in `Extraction.lean`,
+which is free of the legacy layer.
 
 ## Main statements
 
@@ -254,32 +258,6 @@ def foldKnowledgeStateFunction (i : Fin ℓ) :
     rcases hrel with hbad | ⟨hsc, hrest⟩
     · exact Or.inl hbad
     · exact Or.inr ⟨⟨of_decide_eq_true hcheck, hsc⟩, hrest⟩
-
-omit [SampleableType L] [DecidableEq 𝔽q] in
-/-- The multilinear polynomial whose codeword is unique-decoding close to the first oracle is
-unique. -/
-lemma firstOracleWitnessConsistency_unique (i : Fin ℓ)
-    (oStmt : ∀ j, OracleStatement 𝔽q β (ϑ := ϑ)
-      (h_ℓ_add_R_rate := h_ℓ_add_R_rate) i.castSucc j)
-    {t₁ t₂ : MultilinearPoly L ℓ}
-    (h₁ : FirstOracleWitnessConsistent 𝔽q β (h_ℓ_add_R_rate := h_ℓ_add_R_rate)
-      t₁ (getFirstOracle 𝔽q β (h_ℓ_add_R_rate := h_ℓ_add_R_rate) oStmt))
-    (h₂ : FirstOracleWitnessConsistent 𝔽q β (h_ℓ_add_R_rate := h_ℓ_add_R_rate)
-      t₂ (getFirstOracle 𝔽q β (h_ℓ_add_R_rate := h_ℓ_add_R_rate) oStmt)) :
-    t₁ = t₂ := by
-  classical
-  have h₁_some :
-      extractMlp 𝔽q β (h_ℓ_add_R_rate := h_ℓ_add_R_rate) 0
-        (getFirstOracle 𝔽q β (h_ℓ_add_R_rate := h_ℓ_add_R_rate) oStmt) = some t₁ :=
-    (extractMlp_eq_some_iff_pairUniqueDecodingClose 𝔽q β (h_ℓ_add_R_rate := h_ℓ_add_R_rate)
-      (f := getFirstOracle 𝔽q β (h_ℓ_add_R_rate := h_ℓ_add_R_rate) oStmt) (tpoly := t₁)).2 h₁
-  have h₂_some :
-      extractMlp 𝔽q β (h_ℓ_add_R_rate := h_ℓ_add_R_rate) 0
-        (getFirstOracle 𝔽q β (h_ℓ_add_R_rate := h_ℓ_add_R_rate) oStmt) = some t₂ :=
-    (extractMlp_eq_some_iff_pairUniqueDecodingClose 𝔽q β (h_ℓ_add_R_rate := h_ℓ_add_R_rate)
-      (f := getFirstOracle 𝔽q β (h_ℓ_add_R_rate := h_ℓ_add_R_rate) oStmt) (tpoly := t₂)).2 h₂
-  rw [h₁_some] at h₂_some
-  injection h₂_some with h_t
 
 /-- The honest round polynomial of the witness extracted from a round-`(i + 1)` witness. -/
 @[reducible]
