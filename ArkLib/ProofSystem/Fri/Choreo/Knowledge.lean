@@ -305,4 +305,42 @@ theorem queryRound_rbrKnowledgeSoundness {WitOut : Type}
   simpa using hchecks _ (List.mem_flatMap.mpr ⟨m, List.mem_finRange m,
     List.mem_map.mpr ⟨i, List.mem_finRange i, rfl⟩⟩)
 
+/-! ### The whole protocol -/
+
+/-- **Round-by-round knowledge soundness of FRI.** The verifier of `fri`, with the uniform sampler
+of its protocol, is round-by-round knowledge sound from `proximityRelation` to any output relation
+`relOut`. Its errors are `friRbrError`, those of `fri_rbrSoundness`: `foldingError j` at the
+challenge of fold `j` and `ENNReal.ofReal (1 - min θ δ) ^ l` at the query vector. No hypothesis
+on `θ` or `δ` is needed.
+
+The extractor returns `extractPolynomial` of the final statement at the end of the transcript,
+and carries that polynomial back unchanged to the root. The rounds are knowledge sound one by
+one, through the relations `boundaryRelation i`, then `finalRelation`, then `relOut`:
+`foldRound_rbrKnowledgeSoundness`, `finalFold_rbrKnowledgeSoundness` and
+`queryRound_rbrKnowledgeSoundness`. `Choreo.rbrKnowledgeSoundness_bind` composes the final fold
+and the query round, and `Choreo.rbrKnowledgeSoundness_repeatUp_uniform` puts the fold rounds in
+front. -/
+theorem fri_rbrKnowledgeSoundness {WitOut : Type}
+    (relOut : OracleVerifier.Output (FinalStatement F k) (historySlot F k).bundle → WitOut →
+      Prop) :
+    (oracleVerifier (fri ω s hs d l)).rbrKnowledgeSoundnessOfNodes (proximityRelation ω s d δ)
+      (fun _ _ => relOut) ⟨uniformDraw (friProtocol F n k l)⟩ (friRbrError ω s d l θ δ) := by
+  have h := rbrKnowledgeSoundness_repeatUp_uniform (T := fun i => Fin i → F)
+    (B := fun i => (historySlot F i).bundle) (W := fun _ => CPolynomial F)
+    (p := fun _ => foldProtocol F) (Wit := fun _ => CPolynomial F) (relOut := relOut) k
+    (fun i x => foldRound s i x) (fun x => (finalFold s d x).bind fun y => queryRound ω s hs l y)
+    (boundaryRelationNat ω s d θ δ) (fun i _ => foldingError (ω := ω) s d θ i.castSucc)
+    (εTail := finalQueryError ω s d l θ δ)
+    (fun i => by
+      rw [boundaryRelationNat_of_lt ω s d θ δ i (by omega),
+        boundaryRelationNat_of_lt ω s d θ δ (i + 1) (by omega)]
+      exact foldRound_rbrKnowledgeSoundness ω s d θ δ i)
+    (by
+      rw [boundaryRelationNat_of_lt ω s d θ δ k (by omega), uniformDraw_append]
+      exact rbrKnowledgeSoundness_bind _ _ (finalFold_rbrKnowledgeSoundness ω s d θ δ)
+        (queryRound_rbrKnowledgeSoundness ω s hs d l θ δ relOut))
+  rw [boundaryRelationNat_of_lt ω s d θ δ 0 (by omega)] at h
+  rw [← boundaryRelation_zero ω s d θ δ]
+  exact h
+
 end Fri.Choreo
