@@ -504,19 +504,25 @@ section errors
 variable (s₁ : OracleScript F (wordSlot F).bundle (F × F) (wordSlot F).bundle
     (OracleProtocol.challenge F OracleProtocol.done))
 
-/-- error: a `run` line after an oracle message of the block needs `using M`, an oracle map from the oracles in scope to the input oracles of the script -/
-#guard_msgs in
+/--
+error: a `run` line after an oracle message of the block needs `using M`, an oracle map from the
+oracles in scope to the input oracles of the script
+-/
+#guard_msgs (whitespace := lax) in
 example : OracleScript F (wordSlot F).bundle (F × F) (wordSlot F).bundle
-    (OracleProtocol.oracle (F → F) inferInstance (OracleProtocol.challenge F OracleProtocol.done)) :=
+    (OracleProtocol.oracle (F → F) inferInstance
+      (OracleProtocol.challenge F OracleProtocol.done)) :=
   protocol
     input x, oracles f
     prover sends oracle g : F → F := fun z => z + x
     run s₁
 
 /--
-error: `f` names an oracle before a `run` or `repeat` line. After such a line, the oracles in scope are the output oracles of the script it runs, and the prover's state is the state at its end. Name them with the `oracles` and `witness` clauses of the line, or of an `input` line after a loop.
+error: `f` names an oracle before a `run` or `repeat` line. After such a line, the oracles in scope
+are the output oracles of the script it runs, and the prover's state is the state at its end. Name
+them with the `oracles` and `witness` clauses of the line, or of an `input` line after a loop.
 -/
-#guard_msgs in
+#guard_msgs (whitespace := lax) in
 example : OracleScript F (wordSlot F).bundle F (wordSlot F).bundle
     (FreeM.append (OracleProtocol.challenge F OracleProtocol.done) fun _ => OracleProtocol.done) :=
   protocol
