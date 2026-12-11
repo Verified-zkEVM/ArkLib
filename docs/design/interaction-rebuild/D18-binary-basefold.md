@@ -345,8 +345,10 @@ range first.
 The new words are functions `L → L` read at `domainPoint β i v`. The module
 `ArkLib/ProofSystem/Binius/BinaryBasefold/Choreo/Bridge.lean` (about 570 lines) connects them to
 the legacy predicates in the strict range, for `β j = β' j` when `j < d`. It imports neither the
-legacy specification nor the legacy steps and phases. Items 1 to 4 are done, item 5 is done up to
-the logical query check, and item 6 is done for the domain only.
+legacy specification nor the legacy steps and phases. The module `Choreo/BridgeQuery.lean` (about
+300 lines) adds the query phase against the legacy logical check. It imports the legacy
+query-phase soundness (`Soundness/QueryPhaseSoundness`) and, like `Bridge.lean`, none of the
+legacy specification, steps and phases. All six items are done.
 
 1. **Done.** `subspaceVanishing_self_ne_zero`: `Wⱼ(βⱼ) ≠ 0` for `j < d`, from linear independence
    over `F₂` through `AdditiveNTT.Coset.independent_of_linearIndependent`,
@@ -376,18 +378,28 @@ the logical query check, and item 6 is done for the domain only.
    level `0`, where the novel basis multiplies by `Ŵ₀(x) = x / β₀`. The statement about
    `polyToOracleFunc` also takes `[NeZero R]` and `[DecidableEq 𝔽q]`, which `polyToOracleFunc`
    needs.
-5. **Done, except the logical check.** `quotientFiber_sDomainPoint`, `fold_sDomainPoint` and
+5. **Done.** `quotientFiber_sDomainPoint`, `fold_sDomainPoint` and
    `iteratedFold_sDomainPoint` identify the legacy `quotientFiber`, `fold` and `iteratedFold` at
    a domain point with `setBlock`, `foldFiber` and the new `iteratedFold`.
    `blockFold_eq_iteratedFold` states `blockFold` as the legacy `iteratedFold`, and
    `all_queryChecks_iff_iteratedFold` states that every check of `queryChecks` passes iff the
    legacy iterated folds match the next words and `c`. These statements take `[NeZero R]`, which
-   the legacy fold needs. Not done: the agreement with `LogicalCheckSingleRepetition`. It lives in
-   `Soundness/QueryPhasePrelims`, which imports the legacy specification. The last step belongs
-   with the move of the logical check in step 1 of 7.6.
-6. **Done for the domain.** `sDomainPoint_zero_bijective`: when `ℓ + R > 0`, `v ↦ domainPoint β 0 v`
-   is a bijection onto `S⁽⁰⁾`. A uniform `v` therefore gives a uniform point. The statement about
-   distributions is not written. It follows from the bijection when a stage theorem needs it.
+   the legacy fold needs. In `BridgeQuery.lean`, `logicalCheckSingleRepetition_iff_all_queryChecks`
+   states that `LogicalCheckSingleRepetition` accepts at `sDomainPoint 𝔽q hb h 0 v` iff every check
+   of `queryChecks β w r' c v` passes, for `ℓ = ϑ · (k + 1)`. The legacy side takes the words as
+   the oracles `legacyOracles 𝔽q h w` (oracle `j` is `w j` on `S⁽ʲᶿ⁾`) and the challenges and `c`
+   as the statement `legacyFinalStatement r' s c`. The Sum-check target `s` is free, since the check
+   does not read it. `iteratedQuotientMap_sDomainPoint` identifies the legacy suffix of a query
+   point with `sDomainPoint`. Added hypotheses: `[Fact (β' 0 = 1)]`, `[DecidableEq 𝔽q]` and
+   `[NeZero ϑ]`, which the legacy check takes. `instFactDvdMulSucc` supplies its `Fact (ϑ ∣ ℓ)`.
+6. **Done.** `sDomainPoint_zero_bijective`: when `ℓ + R > 0`, `v ↦ domainPoint β 0 v` is a
+   bijection onto `S⁽⁰⁾`. `prob_sDomainPoint_zero` is the statement about distributions: for a
+   uniform `v : Fin (ℓ + R) → Fin 2`, the probability of an event of `sDomainPoint 𝔽q hb h 0 v` is
+   its probability for a uniform point of `S⁽⁰⁾`. Step 6 of 7.6 needs it, since the new verifier
+   draws `v` and `prob_logicalCheckSingleRepetition_le` draws a point of `S⁽⁰⁾`.
+   `prob_all_queryChecks_le` combines the two: if the legacy oracles of `w` are not consistent
+   with `legacyFinalStatement r' s c` and there is no block bad event, all checks of one
+   repetition pass at a uniform `v` with probability at most `1/2 + 1/(2 · 2^R)`.
 
 The endpoint `ℓ + R = d` is not covered, and the module doc records it as an open obligation.
 
@@ -534,7 +546,7 @@ The sizes are estimates of new Lean lines.
    import. `QueryPhase/Protocol`, which received the oracle computations, is a legacy module and
    stays outside what `Choreo/` imports.
 2. **The bridge**, `Choreo/Bridge.lean` (done, about 570 lines). Section 7.3. Left: the
-   agreement with `LogicalCheckSingleRepetition`, after step 1, and the endpoint `ℓ + R = d`.
+   endpoint `ℓ + R = d`.
 3. **The relations**, `Choreo/Knowledge/Relations.lean` (about 250 lines). Section 7.2, with the
    lemma that the relation before round `0` is `knowledgeRel`.
 4. **A Sum-check round** (about 300 lines). The first stage theorem, and the template for the
