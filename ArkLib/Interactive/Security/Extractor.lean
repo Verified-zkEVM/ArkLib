@@ -8,6 +8,7 @@ module
 public import ArkLib.Interactive.Security.Model
 public import VCVio.OracleComp.QueryTracking.LoggingOracle.Core
 import Mathlib.MeasureTheory.MeasurableSpace.Prod
+import VCVio.ProgramLogic.Tactics.Unary.Pvcgen
 
 /-!
 # Extractors
@@ -469,11 +470,7 @@ theorem run'_bind_map_const {ι σ α γ : Type} {β : α → Type} {spec : Orac
     (K : (a : α) → OracleComp spec (β a)) (f : α → γ) (st : σ) :
     (simulateQ H (A >>= fun a => (fun _ => f a) <$> K a)).run' st =ᵈ
       (simulateQ H (f <$> A)).run' st := by
-  simp only [simulateQ_bind, simulateQ_map, StateT.run'_eq, StateT.run_bind, StateT.run_map,
-    _root_.map_bind, Functor.map_map]
-  rw [map_eq_bind_pure_comp]
-  refine EvalDistEq.bind_right (m := ProbComp) _ fun z => ?_
-  exact EvalDistEq.map_const ((simulateQ H (K z.1)).run z.2) (f z.1)
+  pvcgen
 
 /-- At a fixed statement, the classical straight-line experiment gives the verifier's run as
 its outcome marginal. The extractor queries the ambient oracle only after the outcome is fixed. -/

@@ -8,6 +8,7 @@ module
 public import ArkLib.OracleReduction.Security.Basic
 public import ArkLib.ProofSystem.ToyProblem.Spec.General
 public import ArkLib.ProofSystem.ToyProblem.SoundnessBounds
+import VCVio.ProgramLogic.Tactics.Unary.Pvcgen
 
 /-!
 # Simplified toy-problem IOR (ABF26 Construction 6.9)
@@ -400,12 +401,7 @@ theorem mem_outputRelationFor_of_probEvent_pos_oracleVerifier_run
     rfl
   rw [gt_iff_lt, OracleComp.OptionT.prEvent_mk_pos_iff] at h
   obtain ⟨stmtOut, hmem, hrel⟩ := h
-  obtain ⟨s₀, -, hmem⟩ := OptionT.mem_support_bind_mk init _ hmem
-  rw [OptionT.mem_support_iff] at hmem
-  rw [hrun] at hmem
-  simp only [OptionT.run_mk, support_pure, Set.mem_singleton_iff,
-    Option.some.injEq] at hmem
-  rwa [hmem] at hrel
+  pvcgen
 
 /-! ### Knowledge-soundness assembly
 

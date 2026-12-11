@@ -6,6 +6,7 @@ Authors: Pablo Martín Vinuelas, Tobias Rothmann
 module
 
 public import ArkLib.Commitments.Functional.Hachi.Sumcheck.Rounds
+import VCVio.ProgramLogic.Tactics.Unary.Pvcgen
 
 /-!
   # Final evaluation
@@ -301,19 +302,14 @@ theorem mem_relWEvalClaim_of_nestedRoundRel
         WEvalStatement K.TCom F m₀), w) ∈ relWEvalClaim Φ m₀ bound bDig b K φF :=
   ⟨h.1, h.2.1, rfl⟩
 
--- v4.33 respects transparency when matching implicit arguments: `rw` no longer unifies
--- `Prover.processRound 0` against a target whose transcript is already reduced to `Fin 0`.
 omit [NeZero q] [IsCyclotomic Φ] [Field F] [BEq F] [LawfulBEq F]
     [SampleableType F] in
-set_option backward.isDefEq.respectTransparency false in
 /-- **The honest prover's run, characterized.** One message round and no challenge, so the run is a
 single `pure`: the transcript's only slot holds `y′ = computeY stmt wit`, and the output is the
 claim `⟨t, a, y′⟩` with the witness passed through.
 
 Stated as a support characterization rather than an equation so that the one-round `FullTranscript`
-never has to be *named* (that would need a dependent-motive annotation). Proved by the framework
-round-unfolding at the index that literally occurs (`Fin.last 1`), as in the `QuadEval` completeness
-proof — `rw` on a round index does not typecheck. -/
+never has to be *named* (that would need a dependent-motive annotation). -/
 lemma finalEvalProver_run_support {TCom Wit : Type}
     (computeY : NestedRoundStatement Φ TCom F n μ m₀ m₁ m₀ → Wit → F)
     (stmt : NestedRoundStatement Φ TCom F n μ m₀ m₁ m₀) (wit : Wit) :
@@ -321,22 +317,8 @@ lemma finalEvalProver_run_support {TCom Wit : Type}
       x.1 0 = computeY stmt wit ∧
         x.2 = ((⟨stmt.zc.t, stmt.challenges, computeY stmt wit⟩ : WEvalStatement TCom F m₀),
           wit) := by
-  have step1 : (finalEvalProver (oSpec := oSpec) Φ m₀ m₁ computeY).runToRound
-        (Fin.last 1) stmt wit
-      = (finalEvalProver (oSpec := oSpec) Φ m₀ m₁ computeY).processRound (0 : Fin 1)
-          ((finalEvalProver (oSpec := oSpec) Φ m₀ m₁ computeY).runToRound
-            ((0 : Fin 1).castSucc) stmt wit) :=
-    Prover.runToRound_succ (0 : Fin 1) stmt wit _
-  have step0 : (finalEvalProver (oSpec := oSpec) Φ m₀ m₁ computeY).runToRound
-        ((0 : Fin 1).castSucc) stmt wit
-      = pure ((fun i => Fin.elim0 i), (stmt, wit)) := rfl
-  intro x hx
-  unfold Prover.run at hx
-  rw [step1, step0, Prover.processRound_of_dir_eq_P_to_V (0 : Fin 1) rfl] at hx
-  simp only [finalEvalProver, Fin.isValue, Fin.vcons_of_one, pure_bind, liftM_pure,
-    support_pure, Set.mem_singleton_iff] at hx
-  subst hx
-  exact ⟨rfl, rfl⟩
+  simp only [finalEvalProver, Fin.isValue, Fin.vcons_of_one, Prover.run]
+  pvcgen compute
 
 omit [NeZero q] [IsCyclotomic Φ] [SampleableType F] in
 /-- **Honest-run characterization.** Every outcome of an honest run is the single success carrying

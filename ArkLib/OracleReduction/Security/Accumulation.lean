@@ -7,6 +7,7 @@ Authors: Alexander Hicks
 module
 
 public import ArkLib.OracleReduction.Security.BadEvents
+import VCVio.ProgramLogic.Tactics.Unary.Pvcgen
 
 /-!
 # Accumulating errors in the actual prover execution
@@ -79,10 +80,7 @@ theorem prob_state_processRound_prover_le {σ : Type}
     (hS : ∀ msg, ¬ S (tr.concat msg)) :
     Pr{let x ← (simulateQ impl (prover.processRound j (pure (tr, st)))).run os}[S x.1.1] ≤ 0 := by
   rw [processRound_of_dir_eq_P_to_V j hj]
-  simp only [pure_bind, simulateQ_bind, StateT.run_bind]
-  apply prEvent_bind_le_of_forall_le_of_support _ _ _
-  intro x _
-  simp [simulateQ_pure, StateT.run_pure, hS]
+  pvcgen
 
 /-- In a challenge round, subsequent prover computation cannot increase the probability
 of an event that depends only on the appended challenge and the fixed prefix. -/
@@ -104,13 +102,7 @@ theorem prob_state_processRound_challenge_le {σ : Type}
   rw [hget]
   simp only [StateT.run_bind, StateT.run_monadLift, monadLift_self, bind_assoc, pure_bind]
   apply prEvent_bind_le_prEvent_of_support _ _ _ (p := fun c ↦ S (tr.concat c))
-  intro c _ hc
-  apply (prEvent_eq_zero_iff _ _).mpr
-  intro x hx
-  simp only [simulateQ_pure, StateT.run_pure, support_bind, support_pure,
-    Set.mem_iUnion, Set.mem_singleton_iff] at hx
-  obtain ⟨y, _, rfl⟩ := hx
-  exact hc
+  pvcgen
 
 end Prover
 

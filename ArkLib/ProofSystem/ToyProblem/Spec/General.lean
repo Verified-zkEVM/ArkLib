@@ -14,6 +14,7 @@ public import VCVio.OracleComp.QueryTracking.RandomOracle.Simulation
 public import VCVio.OracleComp.SimSemantics.OptionT.Basic
 public import VCVio.OracleComp.SimSemantics.StateT.Basic
 public import ArkLib.OracleReduction.Security.RbrGame
+import VCVio.ProgramLogic.Tactics.Unary.Pvcgen
 
 /-!
 # Toy problem oracle reduction (ABF26 Construction 6.2)
@@ -709,18 +710,7 @@ lemma oracleVerifier_verify_simulateQ_eq_pure
                 pure ∘ fun _ ↦ ForInStep.yield PUnit.unit) :
             OptionT (OracleComp (emptySpec0 + ([OracleStatement ι A]ₒ +
                 [(pSpec (ι := ι) (F := F) k t).Message]ₒ))) PUnit))
-  rw [hForIn]
-  -- After collapsing the loop the goal is `(pure (some ()) : OracleComp []ₒ _) >>= …`; the bind
-  -- runs the constant `(pure ∘ id)` continuation, leaving
-  -- `simulateQ impl (pure ()) = pure (some ())`.
-  change ((pure (some PUnit.unit) : OracleComp []ₒ (Option PUnit)) >>= fun _ ↦
-      simulateQ (OracleInterface.simOracle2 []ₒ oStmt msgs)
-        ((pure PUnit.unit : OptionT (OracleComp ([]ₒ + ([OracleStatement ι A]ₒ +
-          [(pSpec (ι := ι) (F := F) k t).Message]ₒ))) PUnit) :
-          OracleComp ([]ₒ + ([OracleStatement ι A]ₒ +
-            [(pSpec (ι := ι) (F := F) k t).Message]ₒ)) (Option PUnit))) = _
-  rw [pure_bind]
-  exact simulateQ_pure _ (some PUnit.unit)
+  pvcgen
 
 omit [Fintype ι] [DecidableEq ι] [Fintype F] [Fintype A] in
 /-- Two-sided (`ite`) companion of `oracleVerifier_verify_simulateQ_eq_pure`: the simulated verifier

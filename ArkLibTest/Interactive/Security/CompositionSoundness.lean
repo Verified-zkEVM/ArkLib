@@ -10,6 +10,7 @@ import VCVio.OracleComp.EvalDist.Measure
 import VCVio.OracleComp.Constructions.SampleableType.Measure
 import VCVio.EvalDist.ProbabilityBounds
 import Mathlib.Data.ZMod.Basic
+import VCVio.ProgramLogic.Tactics.Unary.Pvcgen
 
 /-!
 # Composition soundness over arbitrary counterparts
@@ -121,13 +122,7 @@ theorem guess_soundness {m : Type → Type} [Monad m] [LawfulMonad m]
 /-- A fresh uniform field challenge matches every fixed guess with mass `1/17`. -/
 theorem uniform_guess (guess : F) :
     Pr{let sample ← ($ᵗ F)}[guess = sample] ≤ (1 : ℝ≥0∞) / 17 := by
-  rw [SampleableType.prEvent_uniformSample]
-  have hset : Finset.univ.filter (Eq guess) = ({guess} : Finset F) := by
-    ext x
-    simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_singleton]
-    exact eq_comm
-  rw [hset]
-  simp
+  pvcgen
 
 -- Row 3 (`two_guesses`), restated: `run_appendFlat_soundness` over `FreeM.append`, same `2/17`.
 /-- Every whole prover, including arbitrary private memory and post-challenge effects, has

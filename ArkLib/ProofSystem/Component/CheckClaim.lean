@@ -8,6 +8,7 @@ module
 public import ArkLib.OracleReduction.Security.RoundByRound
 public import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.Composition
 public import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.NoChallenge
+import VCVio.ProgramLogic.Tactics.Unary.Pvcgen
 
 /-!
   # Simple (Oracle) Reduction: Check if a predicate / claim on a statement is satisfied
@@ -92,18 +93,10 @@ variable {σ : Type} {init : ProbComp σ} {impl : QueryImpl oSpec (StateT σ Pro
 theorem reduction_completeness :
     (reduction oSpec Statement pred).perfectCompleteness init impl
     (relIn Statement pred) (relOut Statement) := by
-  classical
-  apply Reduction.perfectCompleteness_of_run_support
-  intro stmt _ valid x hx
-  simp only [relIn, Set.mem_ofPred_eq] at valid
-  have hrun : ((reduction oSpec Statement pred).run stmt ()).run =
-      (pure (some ((default, stmt, ()), stmt)) : OracleComp _ _) := by
-    simp [reduction, Reduction.run, prover, verifier, Prover.run, Verifier.run,
-      Prover.runToRound, guard, ite_eq_left valid]
-    rfl
-  rw [hrun, support_pure, Set.mem_singleton_iff] at hx
-  subst x
-  exact ⟨_, rfl, by simp [relOut], rfl⟩
+  intro stmt wit hrel
+  simp only [↓OptionT.prEvent_mk, Reduction.run_run_eq_bind, Prover.run, Prover.runToRound,
+    Verifier.run, prover, verifier, reduction]
+  pvcgen
 
 /-- The knowledge state function for the `CheckClaim` reduction, mirroring the trivial-verifier
   template `Verifier.KnowledgeStateFunction.id`: at round `0` the state simply records that the
