@@ -590,17 +590,17 @@ The legacy extractor fails when fewer than `D` positions pass. Its theorem there
 `KnowledgeSoundness.lean` maps the paper's conditions to the fields of `KnowledgeStateFunction`.
 For FRI each field reduces to an existing lemma:
 
-- **Empty transcript** (condition 1). At the root the state of `p` is `proximityRelation x p`, or
-  a bad event among none. `RBRKnowledgeCert.ofTree` returns `p` itself.
+- **Empty transcript** (condition 1). At the root no challenge has been drawn, and the state of
+  `p` is `proximityRelation x p`. `RBRKnowledgeCert.ofTree` returns `p` itself.
 - **Prover moves** (condition 2). The committed word and the final polynomial keep the state and
   the witness (`RBRKnowledgeTree.ofBadEvents`, prover-move case).
 - **Full transcript** (condition 3). Each round's `hterminal` reads its output off the script's
   `eval` (`eval_foldRound`, `eval_finalFold`, `eval_queryRound`). A fold round with output
   relation `boundaryRelation (i + 1)` gives `boundaryRelation i` or `FoldBad` at its challenge,
   by the `Fin.lastCases` split of `safeBoundary_foldRound`. The final fold gives
-  `boundaryRelation k` or `FoldBad` once its degree check passes. The query round gives `finalRelation` at the extracted
-  polynomial, or its bad event, by a case split on that relation and the checks of
-  `eval_queryRound`.
+  `boundaryRelation k` or `FoldBad` once its degree check passes. The query round gives
+  `finalRelation` at the extracted polynomial, or its bad event, by a case split on that relation
+  and the checks of `eval_queryRound`.
 - **The challenge bound** (Definition 4.2). A bad step at a challenge implies the round's bad
   event (`RBRKnowledgeTree.ofBadEvents`, challenge case), and the table above bounds it.
 
@@ -632,9 +632,13 @@ needed.
   verifier with the sampler `uniformDraw` of the oracle protocol. No lemma relates the two
   samplers for `toPlain`, and no corollary is stated (intended, not existing).
 - **Extraction cost.** The extractor runs at most `2 ^ n` position checks, each of `k + 1` fold
-  checks, and one interpolation on at most `D` nodes. No theorem bounds its operations through
-  `MeasuredExtraction` yet (intended, not existing). The legacy cost bounds
-  (`Fri/Spec/Extraction/*Cost.lean`) are for its own program.
+  checks, and one interpolation on at most `D` nodes. `extractPolynomial_interpolationCost_le`
+  bounds the operations of the interpolation by `nodalInterpolationProfileBound`, quadratic in the
+  number of nodes from four nodes onward. No theorem bounds the scan, and no measured state
+  function (`MeasuredExtraction`) is given (intended, not existing). A measured version needs the
+  state function of `fri` as an explicit object, and the composition theorems give it only inside
+  an existential. The legacy cost bounds (`Fri/Spec/Extraction/*Cost.lean`) are for the legacy
+  program.
 - **Batched FRI.** Knowledge soundness of `batchedFri` is intended, not existing.
 
 ## 9. Batched FRI
