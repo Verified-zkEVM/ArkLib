@@ -263,9 +263,12 @@ completeness, `StageChain.RbrSoundnessStages.composed` for round-by-round soundn
 `OracleVerifier.soundness_of_rbrSoundness_uniform` turns round-by-round soundness with a
 stateless sampler `draw` into soundness with error `k • e` in the experiment with the same `draw`
 (`.ofStateless draw`), when every challenge has error at most `e` and every path through the
-protocol meets at most `k` challenges. The relative Sum-check
-(`Sumcheck.Relative.Summand.chain_completeness`, `chain_rbrSoundness`, `chain_soundness`) is
-proved this way. Prove a main specification the same way: its stages are the blocks, and the
+protocol meets at most `k` challenges. For a `Choreo` block, `Choreo.PerfectlyComplete.bind` and
+`.repeatDown`, `Choreo.rbrSoundness_bind`, `Choreo.rbrSoundness_repeatDown_uniform` and their
+knowledge versions compose the blocks, and `Choreo.soundness_of_rbrSoundness_le` sums the errors
+along a path. The relative Sum-check loop (`Sumcheck.Relative.Summand.sumcheck_completeness`,
+`sumcheck_rbrSoundness`, `sumcheck_soundness`) and its checked and zero-check forms in
+`Sumcheck/Relative/Checked.lean` are proved this way. Prove a main specification the same way: its stages are the blocks, and the
 lemmas for `repeat` and `run` compose them.
 
 ## Trusting a specification

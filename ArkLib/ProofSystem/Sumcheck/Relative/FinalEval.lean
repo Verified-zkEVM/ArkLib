@@ -37,9 +37,10 @@ protocol
 
 It has no moves and draws no challenge. It accepts exactly the claims in `S.language D 0`
 (`decisionOn_finalCheck`). It is therefore perfectly complete from the true final claims
-(`finalCheck_completeness`) and rejects every final claim outside the final language with
-probability one (`finalCheck_rbrSoundness`, `finalCheck_soundness`, both with error `0`). Running
-the check after the rounds of Sum-check is left to a caller (intended, not existing here).
+(`finalCheck_perfectlyComplete`, `finalCheck_completeness`) and rejects every final claim outside
+the final language with probability one (`finalCheck_rbrSoundness`, `finalCheck_soundness`, both
+with error `0`). `Summand.checkedSumcheck` (`Sumcheck/Relative/Checked.lean`) runs the check after
+the rounds of Sum-check.
 
 ## Main definitions
 
@@ -55,9 +56,10 @@ the check after the rounds of Sum-check is left to a caller (intended, not exist
 
 * `Sumcheck.Relative.Summand.FinalEval.decisionOn_finalCheck`: the final check accepts a final
   claim exactly when the constant summand is the target.
-* `Sumcheck.Relative.Summand.FinalEval.finalCheck_completeness`,
-  `FinalEval.finalCheck_rbrSoundness`, `FinalEval.finalCheck_soundness`: the final check is
-  perfectly complete and sound with error `0`.
+* `Sumcheck.Relative.Summand.FinalEval.finalCheck_perfectlyComplete`,
+  `FinalEval.finalCheck_completeness`, `FinalEval.finalCheck_rbrSoundness`,
+  `FinalEval.finalCheck_soundness`: the final check is perfectly complete and sound with error
+  `0`.
 
 ## Implementation notes
 
@@ -95,9 +97,9 @@ constant `S.poly x o` from queries to the oracle data `o`. Correctness (`eval_eq
 the program makes no checks and returns the value of `S.poly x o` at the empty point.
 
 A summand need not have such a program: the constant may depend on oracle data that no query
-reads. The final check of `chain` (`FinalEval.finalCheck`) needs this capability in addition to
-`S`. For plain Sum-check (`FinalEval.oracleSummand`) the program is one query, at the empty
-point. -/
+reads. The final check after the rounds of Sum-check (`FinalEval.finalCheck`, which
+`checkedSumcheck` runs) needs this capability in addition to `S`. For plain Sum-check
+(`FinalEval.oracleSummand`) the program is one query, at the empty point. -/
 structure FinalEval {R : Type} [CommSemiring R] [DecidableEq R] {deg : ℕ} (S : Summand R deg) :
     Type 1 where
   /-- Compute the constant summand of a final claim with statement `x` from queries to its
@@ -232,14 +234,12 @@ theorem decisionOn_finalCheck (t : R) (x : S.Stmt 0) (o : (S.Oracle 0).Data) :
   rw [oracleVerifier_decisionOn_eq, eval_finalCheck]
   by_cases h : (S.poly x o).val.eval Fin.elim0 = t <;> simp [h]
 
-/-- **Perfect completeness of the final check**, for every challenge oracle, every type `W` of
-prover state and every invariant `inv`: from a true final claim, the verifier accepts. The final
-relation is `Set.univ`: the stage outputs `()` with no oracles, and the prover keeps its state. -/
-theorem finalCheck_completeness {W : Type}
-    (inv : (k : ℕ) → S.Stmt k → (S.Oracle k).Data → W → Prop)
-    (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles OracleProtocol.done)) :
-    (oracleReduction (E.finalCheck W)).completeness oracle (S.relation D inv 0) Set.univ 0 := by
-  refine oracleReduction_completeness_of_jointRun _ _ _ ?_ oracle
+/-- **Perfect completeness of the final check**, for every type `W` of prover state and every
+invariant `inv`: from a true final claim, the verifier accepts. The final relation is `Set.univ`:
+the stage outputs `()` with no oracles, and the prover keeps its state. -/
+theorem finalCheck_perfectlyComplete {W : Type}
+    (inv : (k : ℕ) → S.Stmt k → (S.Oracle k).Data → W → Prop) :
+    PerfectlyComplete (E.finalCheck W) (S.relation D inv 0) Set.univ := by
   rintro ⟨⟨t, x⟩, o⟩ w ⟨hrel, -⟩ obs hobs
   have ht : (S.poly x o).val.eval Fin.elim0 = t := (S.mem_language_zero D t x o).mp hrel
   simp only [jointRun, finalCheck, jointRunAux_finish, support_pure, Set.mem_singleton_iff] at hobs
@@ -250,6 +250,15 @@ theorem finalCheck_completeness {W : Type}
   obtain ⟨h₁, -, -⟩ := hd
   simp only [h₁, ht, decide_true, Bool.true_and]
   rfl
+
+/-- **Perfect completeness of the final check as an oracle reduction**, for every challenge
+oracle: the reduction of the final check is complete with error `0`
+(`finalCheck_perfectlyComplete`). -/
+theorem finalCheck_completeness {W : Type}
+    (inv : (k : ℕ) → S.Stmt k → (S.Oracle k).Data → W → Prop)
+    (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles OracleProtocol.done)) :
+    (oracleReduction (E.finalCheck W)).completeness oracle (S.relation D inv 0) Set.univ 0 :=
+  (E.finalCheck_perfectlyComplete D inv).completeness oracle
 
 /-- The challenge sampler of a stage with no moves, `OracleProtocol.done`, which has no
 challenges. -/

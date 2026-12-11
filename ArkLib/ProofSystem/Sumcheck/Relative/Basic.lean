@@ -14,8 +14,8 @@ public import CompPoly.Multivariate.PartialEval
 
 This file defines the parts of relative Sum-check that do not depend on how the summand is
 presented to the verifier. `Sumcheck.Relative.Summand` describes that presentation, and
-`Sumcheck.Relative.Summand.round` and `Sumcheck.Relative.Summand.chain` are the protocol over a
-summand.
+`Sumcheck.Relative.Summand.round` and the loop `Sumcheck.Relative.Summand.sumcheck` are the
+protocol over a summand.
 
 Fix a commutative semiring `R`, an evaluation domain `D : Fin d → R` and a degree bound `deg`. A
 polynomial claim with `k` variables left is a pair `(t, f)` of a target `t : R` and a polynomial

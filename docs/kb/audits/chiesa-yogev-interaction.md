@@ -45,21 +45,21 @@ their composition, state-restoration knowledge soundness, and measured extractio
 [current status](../../design/00-current-status.md#interaction-layer-security) and the
 [execution design](../../design/03-adversarial-oracle-execution.md).
 
-The relative Sum-check (`Sumcheck.Relative.Summand.chain`) has a soundness theorem for every
+The relative Sum-check (`Sumcheck.Relative.Summand.sumcheck`) has a soundness theorem for every
 prover, with error `k * deg / |R|`. It starts from a false claim with `k` variables left about a
 summand that the verifier sees through public statements and oracles, and it bounds the
-probability that the verifier outputs a true final claim (`chain_soundness`). The final claim is
-an output claim about virtual oracles, not an extra verifier query performed at the end.
-`chain_rbrSoundness` gives round-by-round error `deg / |R|` at every challenge, and
-`chain_completeness` gives perfect completeness for every stateless challenge implementation.
-`scripts/SumcheckRuntime.lean` runs the chain over `ZMod 17`; running it is not an efficiency
+probability that the verifier outputs a true final claim (`sumcheck_soundness`). The final claim
+is an output claim about virtual oracles, not an extra verifier query performed at the end;
+`checkedSumcheck` adds that query. `sumcheck_rbrSoundness` gives round-by-round error `deg / |R|`
+at every challenge, and `sumcheck_completeness` gives perfect completeness for every stateless
+challenge implementation. `scripts/SumcheckRuntime.lean` runs the loop over `ZMod 17`; running it is not an efficiency
 claim. The claims carry no witness, so these theorems do not extract a hidden polynomial.
 
 A PR of 2026-12-10 removed the earlier interaction-layer Sum-check core (`indexedVerifier`, its
 computable instance and its knowledge transfers from the legacy layer), which this paragraph
 described before.
 
-Sources: [chain][sumcheck-chain], [round][sumcheck-round],
+Sources: [loop][sumcheck-loop], [round][sumcheck-round],
 [summands][sumcheck-summand].
 
 What remains open is the use of the generic results. No protocol under `ArkLib/ProofSystem/`
@@ -77,7 +77,7 @@ missing layer.
 | Commitments and online Merkle extraction | VCVio deterministic binding and strong raw-digest extraction results | Encoded payload, salt/configuration, event and resource transport |
 | PCPs, Kilian and Micali | General proof-system and commitment ingredients | Source-specific constructions and theorem inventory not audited here |
 | IOPs, interactive BCS and BCS | Native oracle reductions, output interfaces, compiler design, and native state-restoration knowledge soundness for fixed-round protocols | Source-exact SR games, interactive lowering, hash-chain compiler and composed security |
-| Special soundness and RBR | Legacy transcript-tree algebra and fixed-prefix conditions; native round-by-round soundness and knowledge state functions, with the relative Sum-check's `chain_rbrSoundness` | Source specialization, tree finding and probability/time bounds |
+| Special soundness and RBR | Legacy transcript-tree algebra and fixed-prefix conditions; native round-by-round soundness and knowledge state functions, with the relative Sum-check's `sumcheck_rbrSoundness` | Source specialization, tree finding and probability/time bounds |
 | Knowledge and zero knowledge | Several legacy extraction notions, modern runtime/log semantics, and native knowledge composition with measured extraction stages | Observation/timing correspondence, efficient extractors, verifier views and simulation |
 | Preprocessing, commit-and-open, witness indistinguishability | Potentially reusable general interfaces | Coverage deliberately unassessed; retain as targets |
 
@@ -134,7 +134,7 @@ interaction. The Sumcheck core that replaced it had a fixed shape instead: each 
 polynomial and drew a challenge, and the passive verifier decided after the last round. A failed
 sum check left a `none` state that the verifier carried to rejection, so every challenge was still
 drawn. The relative Sum-check on `main` keeps the fixed shape: each round of
-`Sumcheck.Relative.Summand.chain` sends a message and draws a challenge, whatever the earlier
+`Sumcheck.Relative.Summand.sumcheck` sends a message and draws a challenge, whatever the earlier
 checks decided.
 
 One possible route is a certified fixed-schedule specialization for compiler theorems. Another
@@ -398,7 +398,7 @@ than the formal empty/prover/full-transcript clauses.
 [native-protocol]: ../../../ArkLib/Interactive/Protocol.lean
 [native-rbr]: ../../../ArkLib/Interactive/Security/RoundByRound/Soundness.lean
 [runtime-soundness]: ../../../ArkLib/Interactive/Security/Composition/Soundness.lean
-[sumcheck-chain]: ../../../ArkLib/ProofSystem/Sumcheck/Relative/Chain.lean
+[sumcheck-loop]: ../../../ArkLib/ProofSystem/Sumcheck/Relative/Loop.lean
 [sumcheck-round]: ../../../ArkLib/ProofSystem/Sumcheck/Relative/Round.lean
 [sumcheck-summand]: ../../../ArkLib/ProofSystem/Sumcheck/Relative/Summand.lean
 [sumcheck-frozen-protocol]: https://github.com/Verified-zkEVM/ArkLib/blob/7cd7828303ca4077dcad586709e604a062d9b57e/ArkLib/ProofSystem/Sumcheck/Interaction/Protocol.lean

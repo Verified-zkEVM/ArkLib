@@ -2,7 +2,8 @@
 
 **Status:** Proposed: awaiting maintainer approval.
 **Implemented by:** #1731 (`Sumcheck.Relative.Summand`, the round and the
-chain over a summand, and their security theorems).
+chain over a summand, and their security theorems). A later branch replaced the stage chain by the
+Choreo loop `Summand.sumcheck` and added `checkedSumcheck` and `zeroCheck`.
 **Scope:** Replaces `ArkLib/ProofSystem/Sumcheck/Relative.lean` (#1719, [D13](D13-choreo.md)
 section 6) with the folder `ArkLib/ProofSystem/Sumcheck/Relative/`:
 
@@ -11,7 +12,12 @@ section 6) with the folder `ArkLib/ProofSystem/Sumcheck/Relative/`:
 - `Summand.lean`: the structure `Summand`, its language, `oracleSummand`, `recordChallenges`,
   the product `mul` and the `eq`-weighted summand `eqWeighted`;
 - `Round.lean`: `Summand.round` and its completeness and round-by-round soundness;
-- `Chain.lean`: `Summand.chain` and its completeness, round-by-round soundness and soundness;
+- `Loop.lean`: the loop `Summand.sumcheck`, a `protocol` block with one `repeat downward` line
+  over the round, and its completeness, round-by-round soundness, soundness and round-by-round
+  knowledge soundness;
+- `Checked.lean`: `Summand.checkedSumcheck` (the loop, then the final check) and
+  `Summand.zeroCheck` (the zero-check round, the loop over `eqWeighted`, then the final check),
+  with the same four security theorems;
 - `ZeroCheck.lean`: the zero-check round `Summand.zeroCheckRound` and its completeness and
   round-by-round soundness (section 6, item 1);
 - `FinalEval.lean`: the program `Summand.FinalEval` and the final check `FinalEval.finalCheck`
@@ -149,26 +155,30 @@ message, for four reasons:
 - A compiler that replaces oracles by commitments has no round-message oracles to commit to
   (section 3).
 
-`Summand.chain` (`Chain.lean`) iterates the round with `StageChain.Composed.iterateDownFree`, one
-`consFree` segment per round (`roundSegment`), from `k` variables left down to `0`.
-`S.chain D (k + 1)` is `S.round D k` in front of `S.chain D k` by definition. Since the rounds send
-their polynomials in the clear, the chain has no round-message oracles. A query to the oracles of
-the final claim runs as queries of `S.fixOracle r₁`, …, `S.fixOracle r_k` to the input oracles.
-The chain does not check its final claim (see section 6, item 3).
+`Summand.sumcheck` (`Loop.lean`) iterates the round with a `repeat downward` line, from `k`
+variables left down to `0`. `S.sumcheck D (k + 1)` is `S.round D k` bound to `S.sumcheck D k` by
+definition (`sumcheck_succ`). Since the rounds send their polynomials in the clear, the loop has no
+round-message oracles. A query to the oracles of the final claim runs as queries of
+`S.fixOracle r₁`, …, `S.fixOracle r_k` to the input oracles. The loop does not check its final
+claim; `checkedSumcheck` does (see section 6, item 3). #1731 built the same rounds as a
+`StageChain.Composed`, `Summand.chain`, with the theorems `provers_complete`, `chain_completeness`,
+`chain_rbrSoundness`, `rbrStages_error_le` and `chain_soundness`. The loop replaced it; the test
+`ArkLibTest/Interactive/Oracle/StageChainAppend.lean` keeps a stage-chain copy as a fixture.
 
 The theorems hold for every summand `S`, with no hypothesis on it:
 
 | Theorem | Statement |
 |---|---|
 | `round_completeness` | perfect completeness for every challenge oracle, stateful or stateless |
-| `provers_complete` | the honest chain provers are complete with error `0`, the form `StageChain.Provers.append` takes |
-| `chain_completeness` | perfect completeness for every stateless challenge implementation |
+| `sumcheck_perfectlyComplete`, `sumcheck_completeness` | perfect completeness for every stateless challenge implementation |
 | `round_rbrSoundness` | round-by-round soundness with error `deg / \|R\|` |
-| `chain_rbrSoundness`, `rbrStages_error_le` | round-by-round soundness with error at most `deg / \|R\|` at every challenge |
-| `chain_soundness` | soundness with error `k * deg / \|R\|` |
+| `sumcheck_rbrSoundness`, `sumcheckRbrError_le` | round-by-round soundness with error at most `deg / \|R\|` at every challenge |
+| `sumcheck_soundness` | soundness with error `k * deg / \|R\|` |
+| `sumcheck_rbrKnowledgeSoundness` | round-by-round knowledge soundness with `Unit` witnesses and the same errors |
 
 The soundness theorems assume that `R` is a finite integral domain (`IsDomain R`, `Fintype R`)
-and that the chain draws its challenges uniformly (`draw`, through `SampleableType R`). The proofs
+and that the loop draws its challenges uniformly (`Choreo.uniformDraw`, through
+`SampleableType R`). The proofs
 are those of #1719 with one rewrite by `poly_fix`.
 
 ### 3. Oracles are ideal in Sum-check; commitments and their binding belong to the compiler
@@ -214,7 +224,7 @@ the compiler's job, and its obligations are the compiler's theorem:
   `k * deg / |R|`.
 - **What Sum-check asks of the compiler.** Only the input oracles need commitments. Since
   `fixOracle` is virtual, the rounds create no new input oracles and query none. Over
-  `oracleSummand`, a final check that follows the chain makes one query to the input oracle, at
+  `oracleSummand`, a final check that follows the loop makes one query to the input oracle, at
   `(r₁, …, r_k)` (section 6, item 3). The compiled verifier therefore opens the input commitment
   once. The round messages are public (section 2), and the compiler commits to none of them.
 
@@ -386,8 +396,10 @@ at this prefix", with `Unit` witnesses and the root extractor that returns `()`.
 the state is always true and no challenge makes it false. For a false input the state is `F`, and
 the soundness bound applies.
 
-Applied to `chain_rbrSoundness`, the lemma gives round-by-round knowledge soundness of the chain
-with the per-challenge errors that `rbrStages_error_le` bounds. A knowledge-stage iterator such
+Applied to `round_rbrSoundness` and composed with
+`Choreo.rbrKnowledgeSoundness_repeatDown_uniform`, the lemma gives round-by-round knowledge
+soundness of the loop (`sumcheck_rbrKnowledgeSoundness`) with the per-challenge errors that
+`sumcheckRbrError_le` bounds. A knowledge-stage iterator such
 as `StageChain.RbrKnowledgeStages.iterateDown` becomes useful only for a client with nontrivial
 witnesses: `CodeSummand` (section 4) or a compiled argument (section 3).
 
@@ -413,8 +425,9 @@ Items 1, 3 and 5 describe existing code where they name declarations in
    multilinear extension of `G` on the cube, evaluated at `τ`. If `G` is nonzero somewhere on the
    cube, a uniform `τ` makes the sum zero with probability at most `k / |R|`, for a finite integral
    domain `R` (`prob_mem_eqWeighted_language_le`, `zeroCheckRound_rbrSoundness`). Composing the
-   round with `G.eqWeighted.chain ![0, 1] k` is intended, not existing, and so is the rest of this
-   item. On
+   round with the loop `G.eqWeighted.sumcheck ![0, 1] k` and the final check is `Summand.zeroCheck`
+   (`Checked.lean`), with soundness error `k / |R| + k * (deg + 1) / |R|`
+   (`zeroCheck_soundness`). The rest of this item is intended, not existing. On
    another domain the Boolean weight fails: with one variable, `R = 𝔽₃` and `D = [0, 1, 2]`, the
    sum of `τ y + (1 − τ)(1 − y)` over `D` is `0` for every `τ`. There the weight is a product of
    the Lagrange basis polynomials of `D`, with degree `d − 1` in each variable. This construction
@@ -430,7 +443,7 @@ Items 1, 3 and 5 describe existing code where they name declarations in
    and `G.Stmt k` holds the public input. `G.fixOracle r` answers a query `(r_x, r_y)` to a matrix
    table with the query `(Fin.cons r r_x, r_y)` and passes witness queries through. This summand
    changes when its public statement changes, like the public summand in the tests.
-3. **The final check.** `S.chain` outputs its final claim and does not check it. A summand need not
+3. **The final check.** The loop `S.sumcheck` outputs its final claim and does not check it. A summand need not
    allow a check by queries. For example, take a bundle whose data is a scalar `b` and which has no
    queries, let `poly x b` be the constant `b` at every arity, and let `fixOracle r` be the
    identity. This summand satisfies `poly_fix`, and two values of `b` give different true targets
@@ -452,8 +465,8 @@ Items 1, 3 and 5 describe existing code where they name declarations in
    and `FinalEval.eqWeighted` exist. The protocol block `E.finalCheck` runs `E.eval x` and checks
    the result against the target. It accepts exactly the claims of `S.language D 0`
    (`decisionOn_finalCheck`), and it is perfectly complete and sound with error `0`
-   (`finalCheck_completeness`, `finalCheck_rbrSoundness`, `finalCheck_soundness`). Appending it to
-   the chain is intended, not existing. A program `eval` exists only if the constant `S.poly x o`
+   (`finalCheck_completeness`, `finalCheck_rbrSoundness`, `finalCheck_soundness`).
+   `Summand.checkedSumcheck` (`Checked.lean`) runs it after the loop. A program `eval` exists only if the constant `S.poly x o`
    depends on `o` only through the answers of the bundle. This is D10's extensionality criterion,
    applied to the final claim. Spartan's first Sum-check has such a program, with
    `Spartan.VirtualOracle.first` as the reference computation. That function takes the original
@@ -572,7 +585,7 @@ Items 1, 3 and 5 describe existing code where they name declarations in
   summand-independent definitions keep their names in `Basic.lean`.
 - **Security for every summand.** A new summand proves `poly_fix` and gets completeness,
   round-by-round soundness and soundness from section 2.
-- **Tests.** `ArkLibTest/ProofSystem/Sumcheck/Relative.lean` runs the two-round chain over
+- **Tests.** `ArkLibTest/ProofSystem/Sumcheck/Relative.lean` runs the two-round loop over
   `oracleSummand`, over its `recordChallenges`, over a public summand whose statement is the
   polynomial, and over a mixed summand `s · f` with a public scale `s` and the oracle `f`. It
   checks that the final statement lists the challenges `[3, 5]` in the second case and is the
@@ -587,7 +600,7 @@ Items 1, 3 and 5 describe existing code where they name declarations in
 
 1. **Relation to `indexedVerifier`** (carried over from D13; closed). A PR of 2026-12-10 removed
    `indexedVerifier` with the rest of the old interaction-layer Sumcheck, so
-   `(oracleSummand R deg).chain` needs no relation to it.
+   the relative Sum-check needs no relation to it.
 2. **The interface of `CodeSummand`** (section 4), to be fixed against Binary BaseFold or WHIR:
    the distance and radius of `Near` at each stage, the list bound, the form of the reflection
    theorem, and whether the language is existential or a promise.
