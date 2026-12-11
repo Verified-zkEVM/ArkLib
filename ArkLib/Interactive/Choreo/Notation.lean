@@ -111,9 +111,9 @@ the `run` or `repeat` line may reuse the name of the input, for example
 The script `e` of a `run` line is any term that gives a script when it is applied to the
 statement. Examples are a script function `e'` and `fun x => e' (f x)`. To run `e'` on other
 oracles, write `run e' using M` rather than applying `Choreo.mapBundle` by hand: `mapBundle`
-takes a script whose statement is already supplied. Lifting a script along a lens of the
-statement is intended, not existing. The `witness w` clause only names the prover's state after
-the call.
+takes a script whose statement is already supplied. To run a script in a larger context, write
+`run y ← (e').liftContext L` (`ArkLib/Interactive/Choreo/Lift.lean`). The `witness w` clause only
+names the prover's state after the call.
 
 After a `run` or a `repeat` line, the oracles in scope are the output oracles of the script it
 runs. The prover's state is the state at the end of that script. The macro rejects a later use
