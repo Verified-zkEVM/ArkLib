@@ -17,9 +17,13 @@ results:
 - round-by-round soundness on execution prefixes, and the theorem that it implies soundness;
 - round-by-round knowledge soundness through knowledge state functions, backward extraction along
   transcripts, and its composition across a deterministic middle claim;
+- the theorem that round-by-round knowledge soundness implies straight-line knowledge soundness,
+  with the backward extraction maps as the extractor;
 - state-restoration knowledge soundness for fixed-round public-coin protocols, including oracle
   outputs, pre-sampled private coins and per-round errors;
-- measured extraction stages: operation-count budgets for the named backward witness maps;
+- measured extraction stages: operation-count budgets for the named backward witness maps, and
+  the measured form of the straight-line theorem, which bounds the operation counts of its
+  extractor;
 - the relative Sumcheck with soundness, completeness, round-by-round soundness, and a computable
   verifier and honest provers.
 
@@ -34,8 +38,10 @@ extractor (`Fri.Choreo.fri_rbrKnowledgeSoundness`). The interaction-layer Sumche
 knowledge notions by transfer from the legacy layer; a PR of 2026-12-10 removed those transfers
 with the rest of the old interaction-layer Sumcheck. What remains open: no protocol under
 `ArkLib/ProofSystem/` instantiates the state-restoration or measured-extraction certificates or
-proves plain (not round-by-round) interaction-layer knowledge soundness, there is no
-interaction-layer rewinding extractor, and state restoration does not yet cover an adversary
+states plain (not round-by-round) interaction-layer knowledge soundness.
+`OracleVerifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness` derives plain knowledge
+soundness from the round-by-round theorems, and a test applies it to two rounds of Sum-check.
+There is no interaction-layer rewinding extractor, and state restoration does not yet cover an adversary
 whose private randomness interleaves with its oracle queries (see
 [below](#interaction-layer-security)).
 
@@ -153,6 +159,7 @@ core counterpart or records why it was retired.
 | Reduction composition and its completeness | `Composition/Reduction`, `Security/Composition/Completeness` | this branch |
 | Composed stage chains and chain completeness | `Oracle/Accepts`, `StageChain/Composed`, `Security/Composition/ChainCompleteness` | this branch |
 | Round-by-round soundness implies soundness | `Security/Implications/RoundByRound` | #1486 |
+| Round-by-round knowledge soundness implies straight-line knowledge soundness | `Security/Implications/KnowledgeSoundness`, `Choreo/Extraction` | this branch |
 | Knowledge composition and measured extraction | `Security/Composition/RoundByRoundKnowledge`, `Security/Composition/KnowledgeStateFunction`, `Security/RoundByRound/MeasuredExtraction` | #1482 |
 | State restoration with per-round errors | `Security/StateRestoration/Game`, `Security/StateRestoration/KnowledgeSoundness`, `Security/StateRestoration/Budget` | #1483 |
 | Agreeing oracle verifiers | `Security/Agreement` | #1484, #1717 |
@@ -313,9 +320,11 @@ old-layer security modules to these modules.
 |---|---|---|
 | Completeness, soundness and round-by-round definitions | `Completeness`, `Soundness`, `RoundByRound` (`rbrSoundness`, `KnowledgeStateFunction`, `rbrKnowledgeSoundness`) | #1473 |
 | Round-by-round soundness implies soundness | `Implications` (`prEvent_runPrefixChallenges_soundness`, `Verifier.soundness_of_rbrSoundness_uniform`, `OracleVerifier.soundness_of_rbrSoundness_uniform`) | #1486 |
+| Round-by-round knowledge soundness implies straight-line knowledge soundness | `Implications/KnowledgeSoundness` (`Verifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness`, `OracleVerifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness`, their `With` and `_uniform` forms, `KnowledgeStateFunction.straightLineExtractor`, `KnowledgeStateFunction.oracleStraightLineExtractor`); the acceptance client is `ArkLibTest/Interactive/Choreo/Extraction.lean` | this branch |
 | Composition soundness | `CompositionSoundness` (`Verifier.append_soundness`, `OracleVerifier.append_soundness_ae`, weighted and runtime forms) | #1485 |
 | Knowledge composition | `KnowledgeComposition` (`rbrKnowledgeSoundness_append_prefix`, `Verifier.rbrKnowledgeSoundness_append_prefix`, `OracleVerifier.validAcceptance_append`); `KnowledgeComposition/Extraction` (`KnowledgeStateFunction.LocallyBounded`) | #1482 |
 | Measured extraction stages | `MeasuredExtraction` (`KnowledgeStateFunction.MeasuredStages`, `MeasuredStages.programAlong`, `MeasuredKnowledgeStateFunction`) | #1482 |
+| Measured straight-line extraction | `MeasuredKnowledgeSoundness` (`Verifier.classicalKnowledgeSoundnessWithResources`, `OracleVerifier.classicalKnowledgeSoundnessWithResources`); `Implications/MeasuredKnowledgeSoundness` (`MeasuredKnowledgeStateFunction.straightLineProgram`, `Verifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness`, `OracleVerifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness`, their `_uniform` forms); `Choreo.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness` | this branch |
 | State-restoration knowledge soundness, with pre-sampled private coins | `StateRestoration` (`stateRestoration_knowledge_soundness`, `stateRestoration_oracle_knowledge_soundness` and their `privateCoins` forms) | #1483 |
 | Per-round errors | `StateRestorationBudget` (`stateRestoration_oracle_knowledge_soundness_nonuniform`, `MeasuredKnowledgeStateFunction.stateRestoration_oracle_knowledge_soundness_nonuniform`) | #1483 |
 | Agreeing oracle verifiers | `Agreement` | #1484 |
@@ -332,6 +341,22 @@ at every move, a backward map from a witness after the move to a witness before 
 bounded before the challenge is drawn. The leaf and step maps are total functions, and the root
 map returns an `Option`, which may be `none`. None of them has a computational restriction. `KnowledgeComposition` composes these bounds across a deterministic
 middle claim.
+
+**Straight-line extraction.** `Security/Implications/KnowledgeSoundness.lean` proves that
+round-by-round knowledge soundness implies classical straight-line knowledge soundness
+(`Verifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness`,
+`OracleVerifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness`, and their `With` forms for
+a given state function). The error is the one of `Verifier.soundness_of_rbrSoundness`: the
+supremum, over shape paths, of the sum of the node errors along the path. The extractor
+(`KnowledgeStateFunction.straightLineExtractor`, `oracleStraightLineExtractor`) decodes the
+prover's output witness and runs the backward maps of the state function along the transcript,
+with no rewinding, coins or queries. It is computable when the backward maps and the map `decode`
+are. The forms that start from the existential round-by-round statement supply no executable state
+function. Like every classical straight-line extractor it has cost `0` in the classical game. The
+measured form below bounds its operation counts for a state function with stage programs. The map `decode` turns the decoded output witness into an output witness of the state
+function. The hypothesis `hrel` asks that the result is valid whenever the verifier accepts the
+output statement, the output decoder reads the witness from the prover's output, and the witness
+is in the output relation.
 
 **State restoration.** Each round sends an oracle message and then draws a uniform public challenge.
 Each restoration key holds the input, the prover messages and a salt for every round up to its
@@ -352,6 +377,16 @@ transcript and returns the extractor's witness; its budget is the sum of the sta
 The state-restoration wrapper combines the probability theorem with the instruction bound
 specified in the
 [resource contract](03a-extractor-efficiency.md#state-restoration-resource-contract).
+`Security/MeasuredKnowledgeSoundness.lean` states classical knowledge soundness together with a
+cost bound (`Verifier.classicalKnowledgeSoundnessWithResources`). The extractor returns the run of
+a named measured program for each input statement and transcript. Every execution path of that
+program costs at most a budget. `Implications/MeasuredKnowledgeSoundness.lean` proves it
+for the straight-line extractor of a locally bounded `MeasuredKnowledgeStateFunction` and a
+budgeted program for `decode`. The program decodes the output witness and runs
+`MeasuredStages.programAlong`, and its budget is the decoding budget plus the leaf bound, the step
+bound once per move and the root bound. The error is the one of the classical theorem. The budget
+does not charge the choice of the program from the statement and transcript, the verifier's run
+or the output decoder `D`.
 The [accounting boundary](03a-extractor-efficiency.md#proof-and-accounting-boundary) applies to all
 these certificates. The [native composition priorities](05-roadmap.md#native-resource-composition)
 own the remaining client and resource-closure work.
@@ -372,6 +407,15 @@ world and the cache of the keyed challenge oracle, and the theorem builds that c
 `ArkLibTest/Interactive/Choreo/FiatShamir.lean` applies both corollaries to a toy `protocol`
 block, and the Fiat–Shamir corollary to two rounds of Sum-check over `ZMod 17`, with error
 `1 / 17` at each challenge. No protocol under `ArkLib/ProofSystem/` applies them yet.
+`Choreo.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness`
+(`ArkLib/Interactive/Choreo/Extraction.lean`) turns the same round-by-round statement into
+classical straight-line knowledge soundness of the oracle verifier itself, with every challenge
+drawn by `Choreo.uniformDraw p` and error `k • e`. `ArkLibTest/Interactive/Choreo/Extraction.lean`
+applies it to the toy block and to two rounds of Sum-check over `ZMod 17`, with error `2 / 17`,
+and runs the extractor of the toy block's first step on concrete transcripts.
+`Choreo.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness` adds the cost bound for
+a measured state function, and the test instantiates it for the first step with named stage
+programs.
 
 **Open.** There is no interaction-layer rewinding extractor and no BCS bridge from state
 restoration. Fiat–Shamir knowledge soundness follows from round-by-round knowledge soundness
@@ -381,7 +425,9 @@ through state restoration (`Verifier.fiatShamir_knowledgeSoundness_of_rbrKnowled
 rewinding design. The `privateCoins` forms are the only randomized-adversary state-restoration
 results; coin sampling interleaved with oracle queries is not covered. No protocol under
 `ArkLib/ProofSystem/` instantiates the state-restoration or measured-extraction certificates yet;
-their clients are the acceptance examples. Probability bounds use small moves
+their clients are the acceptance examples. An end-to-end measured straight-line theorem for FRI is
+intended, not existing: it waits for FRI's round-by-round knowledge soundness in the interaction
+layer. The Choreo state-restoration theorem has no measured form yet. Probability bounds use small moves
 only, an upstream limit of VCVio's `ProbComp` that the module docstring of
 `Security/RoundByRound/Prefix.lean` records. The [design roadmap](05-roadmap.md) lists this work.
 
