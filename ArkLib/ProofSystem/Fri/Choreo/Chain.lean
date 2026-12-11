@@ -7,7 +7,7 @@ module
 
 public import ArkLib.Interactive.Choreo.Projection
 public import ArkLib.Interactive.StageChain.Composed
-public import ArkLib.ProofSystem.Fri.Choreo.Rounds
+public import ArkLib.ProofSystem.Fri.Choreo.Protocol
 
 /-!
 # The FRI protocol as a stage chain
@@ -120,10 +120,6 @@ def queryDraw (l : ℕ) : (c : ChallengeNode oracleRoles (queryProtocol n l)) �
 
 variable {n k : ℕ} (ω : SmoothCosetFftDomain n F) (s : Fin (k + 1) → ℕ+)
   (hs : ∑ j, (s j : ℕ) ≤ n) (d : ℕ+) (l : ℕ)
-
-variable (F k) in
-/-- The output statement of FRI: the `k + 1` challenges and the final polynomial. -/
-abbrev FinalStatement : Type := (Fin (k + 1) → F) × CPolynomial F
 
 /-- **Fold round `i` as a chain segment**: `foldRound s i` in front of a chain `t` from boundary
 `i + 1`, with its challenge drawn by `foldDraw`. -/
