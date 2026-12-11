@@ -32,22 +32,16 @@ open CompPoly
 variable {F : Type} [Field F] [DecidableEq F] {m n ℓ : ℕ}
 
 /-- The public-input contribution encoded in executable coefficients. -/
-def publicInputPolynomial (D : EvaluationDomain F (ℓ + n)) (hn : 0 < ℓ + n)
-    (x : Fin ℓ → F) :
+def publicInputPolynomial (D : EvaluationDomain F (ℓ + n)) (x : Fin ℓ → F) :
     GeneratorBatch.Poly F (ℓ + n) :=
   ⟨Computable.publicInputPolynomial D x, by
-    rw [Computable.publicInputPolynomial_toPoly]
-    have h := (Plonk.publicInputPolynomial D x).property
-    by_cases hz : (Plonk.publicInputPolynomial D x).val = 0
-    · simpa [hz] using hn
-    · exact (Polynomial.natDegree_lt_iff_degree_lt hz).mpr
-        (Polynomial.mem_degreeLT.mp h)⟩
+    rw [CPolynomial.degreeLT_toPoly, Computable.publicInputPolynomial_toPoly]
+    exact (Plonk.publicInputPolynomial D x).property⟩
 
 /-- Executable public-input coefficients represent the mathematical public polynomial. -/
 @[simp]
-theorem publicInputPolynomial_toPoly (D : EvaluationDomain F (ℓ + n))
-    (hn : 0 < ℓ + n) (x : Fin ℓ → F) :
-    (publicInputPolynomial D hn x).val.toPoly =
+theorem publicInputPolynomial_toPoly (D : EvaluationDomain F (ℓ + n)) (x : Fin ℓ → F) :
+    (publicInputPolynomial D x).val.toPoly =
       (Plonk.publicInputPolynomial D x).val := by
   simp [publicInputPolynomial]
 
@@ -85,56 +79,46 @@ theorem prepared_wireAt_eq (cs : ConstraintSystem F m n) (hℓ : ℓ ≤ m)
 
 /-- Grand-product input validity is the prepared polynomial relation. -/
 theorem inputRelation_iff_polynomialRelation (ω : F)
-    (hω : IsPrimitiveRoot ω (ℓ + n)) (hn : 0 < ℓ + n)
-    (cs : ConstraintSystem F m n) (hℓ : ℓ ≤ m) (x : Fin ℓ → F)
+    (hω : IsPrimitiveRoot ω (ℓ + n)) (cs : ConstraintSystem F m n) (hℓ : ℓ ≤ m) (x : Fin ℓ → F)
     (a : Fin 3 → GeneratorBatch.Poly F (ℓ + n)) :
     GrandProduct.InputRelation ω hω (cs.prepare hℓ (fun _ => 0))
-      (publicInputPolynomial (EvaluationDomain.primitiveRoot ω hω) hn x) a ↔
+      (publicInputPolynomial (EvaluationDomain.primitiveRoot ω hω) x) a ↔
     PolynomialRelation (EvaluationDomain.primitiveRoot ω hω) cs hℓ x (GrandProduct.wires a) := by
   have hpi : GrandProduct.mathPoly
-      (publicInputPolynomial (EvaluationDomain.primitiveRoot ω hω) hn x) =
-      Plonk.publicInputPolynomial (EvaluationDomain.primitiveRoot ω hω)
-        x := by
+      (publicInputPolynomial (EvaluationDomain.primitiveRoot ω hω) x) =
+      Plonk.publicInputPolynomial (EvaluationDomain.primitiveRoot ω hω) x := by
     apply Subtype.ext
-    exact publicInputPolynomial_toPoly _ _ _
+    exact publicInputPolynomial_toPoly _ _
   simp only [GrandProduct.InputRelation, GrandProduct.gate_toPoly, hpi,
     PolynomialRelation, preparedGatePolynomial, sigmaConsistent_iff,
     ConstraintSystem.CopyConstraintsSatisfied, prepared_wireAt_eq cs hℓ (fun _ => 0) x]
 
 /-- A valid initial polynomial table decodes to a witness of the original circuit. -/
 theorem relation_circuitExtractor (ω : F) (hω : IsPrimitiveRoot ω (ℓ + n))
-    (hn : 0 < ℓ + n) (cs : ConstraintSystem F m n) (hℓ : ℓ ≤ m) (x : Fin ℓ → F)
+    (cs : ConstraintSystem F m n) (hℓ : ℓ ≤ m) (x : Fin ℓ → F)
     (a : Fin 3 → GeneratorBatch.Poly F (ℓ + n))
     (ha : GrandProduct.InputRelation ω hω (cs.prepare hℓ (fun _ => 0))
-      (publicInputPolynomial (EvaluationDomain.primitiveRoot ω hω) hn x) a) :
+      (publicInputPolynomial (EvaluationDomain.primitiveRoot ω hω) x) a) :
     relation cs ℓ hℓ x
       (circuitExtractor (EvaluationDomain.primitiveRoot ω hω) cs hℓ x a) := by
   unfold circuitExtractor
   rw [occurrences_eq]
   exact relation_decodePolynomials _ cs hℓ x (GrandProduct.wires a)
-    ((inputRelation_iff_polynomialRelation ω hω hn cs hℓ x a).mp ha)
+    ((inputRelation_iff_polynomialRelation ω hω cs hℓ x a).mp ha)
 
 /-- Interpolate the three wire columns of the original circuit witness. -/
-def honestWires (D : EvaluationDomain F (ℓ + n)) (hn : 0 < ℓ + n)
-    (cs : ConstraintSystem F m n) (hℓ : ℓ ≤ m) (x : Fin ℓ → F)
-    (w : Fin (m - ℓ) → F) : Fin 3 → GeneratorBatch.Poly F (ℓ + n) :=
+def honestWires (D : EvaluationDomain F (ℓ + n)) (cs : ConstraintSystem F m n) (hℓ : ℓ ≤ m)
+    (x : Fin ℓ → F) (w : Fin (m - ℓ) → F) : Fin 3 → GeneratorBatch.Poly F (ℓ + n) :=
   fun c => ⟨Computable.wirePolynomials D
       ((cs.prepare hℓ x).occurrences (fullAssignment hℓ x w)) c, by
-    rw [Computable.wirePolynomials_toPoly]
-    have h := (wirePolynomials D
-      ((cs.prepare hℓ x).occurrences (fullAssignment hℓ x w)) c).property
-    by_cases hz : (wirePolynomials D
-        ((cs.prepare hℓ x).occurrences (fullAssignment hℓ x w)) c).val = 0
-    · simpa [hz] using hn
-    · exact (Polynomial.natDegree_lt_iff_degree_lt hz).mpr
-        (Polynomial.mem_degreeLT.mp h)⟩
+    rw [CPolynomial.degreeLT_toPoly, Computable.wirePolynomials_toPoly]
+    exact (wirePolynomials D ((cs.prepare hℓ x).occurrences (fullAssignment hℓ x w)) c).property⟩
 
 /-- Honest executable wire columns represent the interpolated satisfying assignment. -/
 @[simp]
-theorem wires_honestWires (D : EvaluationDomain F (ℓ + n)) (hn : 0 < ℓ + n)
-    (cs : ConstraintSystem F m n) (hℓ : ℓ ≤ m) (x : Fin ℓ → F)
-    (w : Fin (m - ℓ) → F) :
-    GrandProduct.wires (honestWires D hn cs hℓ x w) =
+theorem wires_honestWires (D : EvaluationDomain F (ℓ + n)) (cs : ConstraintSystem F m n)
+    (hℓ : ℓ ≤ m) (x : Fin ℓ → F) (w : Fin (m - ℓ) → F) :
+    GrandProduct.wires (honestWires D cs hℓ x w) =
       wirePolynomials D ((cs.prepare hℓ x).occurrences (fullAssignment hℓ x w)) := by
   funext c
   apply Subtype.ext
@@ -142,11 +126,11 @@ theorem wires_honestWires (D : EvaluationDomain F (ℓ + n)) (hn : 0 < ℓ + n)
 
 /-- Every satisfying circuit witness supplies a valid initial polynomial table. -/
 theorem inputRelation_honestWires (ω : F) (hω : IsPrimitiveRoot ω (ℓ + n))
-    (hn : 0 < ℓ + n) (cs : ConstraintSystem F m n) (hℓ : ℓ ≤ m) (x : Fin ℓ → F)
+    (cs : ConstraintSystem F m n) (hℓ : ℓ ≤ m) (x : Fin ℓ → F)
     (w : Fin (m - ℓ) → F) (hw : relation cs ℓ hℓ x w) :
     GrandProduct.InputRelation ω hω (cs.prepare hℓ (fun _ => 0))
-      (publicInputPolynomial (EvaluationDomain.primitiveRoot ω hω) hn x)
-      (honestWires (EvaluationDomain.primitiveRoot ω hω) hn cs hℓ x w) := by
+      (publicInputPolynomial (EvaluationDomain.primitiveRoot ω hω) x)
+      (honestWires (EvaluationDomain.primitiveRoot ω hω) cs hℓ x w) := by
   rw [inputRelation_iff_polynomialRelation, wires_honestWires]
   exact (relation_iff_polynomialRelation _ cs hℓ x w).mp hw
 

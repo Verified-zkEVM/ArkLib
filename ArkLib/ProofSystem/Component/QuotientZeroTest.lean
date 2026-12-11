@@ -7,6 +7,7 @@ module
 
 public import ArkLib.Data.Polynomial.FiniteDomainQuotient
 public import ArkLib.OracleReduction.Security.GuardedBridges
+public import ArkLib.Relation.OracleInterface.CPolynomial
 
 /-!
 # Finite-domain quotient zero test
@@ -17,7 +18,9 @@ each and guards their multiplication identity. The output relation is acceptance
 output oracles and a `Unit` witness. The inclusive input bound `natDegree ≤ d` gives error
 `d / |F|`, including the zero polynomial convention `natDegree 0 = 0`.
 
-Coefficient arrays make the honest quotient and evaluation oracle executable. The domain is a
+Coefficient arrays make the honest quotient and evaluation oracle executable. The dividend and
+the quotient are oracles of `CompPoly.CPolynomial.DegreeLT`, through
+`CompPoly.CPolynomial.DegreeLT.instOracleInterface`. The domain is a
 `FiniteDomainQuotient.Domain`, which carries an executable nodal evaluation. Subgroup and
 roots-of-unity domains evaluate the nodal polynomial by powering.
 -/
@@ -31,12 +34,6 @@ open FiniteDomainQuotient
 namespace QuotientZeroTest
 
 variable (F : Type) [Field F] [DecidableEq F]
-
-/-- Degree-bounded polynomial oracles expose only evaluation queries. -/
-instance (d : ℕ) : OracleInterface (Poly F d) where
-  Query := F
-  spec := fun _ => F
-  answer poly z := eval poly z
 
 variable (D : FiniteDomainQuotient.Domain F) (d : ℕ)
 
@@ -228,7 +225,7 @@ theorem oracleVerifier_rbrKnowledgeSoundnessWith (hcard : D.points.card ≤ d) :
       rw [eval_eq, eval_eq, D.evalNodal_eq]
     rw [prEvent_congr ($ᵗ F) _ _ hcheck]
     have hbound := Polynomial.prob_eval_eq_mul_nodal_le hcard hf
-      (stmt.2 ()).property q.property
+      (natDegree_toPoly_le (stmt.2 ())) (natDegree_toPoly_le q)
     have hdenom : (Fintype.card F : ℝ≥0) ≠ 0 := by
       exact_mod_cast Fintype.card_ne_zero
     simpa only [ENNReal.coe_div hdenom, ENNReal.coe_natCast] using hbound

@@ -34,16 +34,21 @@ soundness (`Sumcheck.Relative.Summand.sumcheck_rbrKnowledgeSoundness`,
 `Sumcheck.Relative.Summand.zeroCheckReduction_rbrKnowledgeSoundness` in
 `Sumcheck/Relative/ZeroCheck.lean`, and the checked and zero-check forms in
 `Sumcheck/Relative/Checked.lean`). FRI is round-by-round knowledge sound with a computable
-extractor (`Fri.Choreo.fri_rbrKnowledgeSoundness`). The interaction-layer Sumcheck used to instantiate the
-knowledge notions by transfer from the legacy layer; a PR of 2026-12-10 removed those transfers
-with the rest of the old interaction-layer Sumcheck.
+extractor (`Fri.Choreo.fri_rbrKnowledgeSoundness`), and batched FRI is round-by-round knowledge
+sound with an extractor that decodes the input words noncomputably
+(`Fri.Choreo.batchedFri_rbrKnowledgeSoundness`). The interaction-layer Sumcheck used to
+instantiate the knowledge notions by transfer from the legacy layer; a PR of 2026-12-10 removed
+those transfers with the rest of the old interaction-layer Sumcheck. FRI also has a measured
+knowledge state function (`Fri.Choreo.friMeasuredKnowledgeStateFunction`), whose composed
+extraction program fits the budget `extractCostBound n s d d`.
 Two forms of one implication derive plain (not round-by-round) knowledge soundness from the
 round-by-round theorems. A test applies `Choreo.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness`
 to two rounds of Sum-check. `Spartan.spartan_knowledgeSoundness` applies
 `OracleVerifier.classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundness`, the form with a named
 extractor, to the whole protocol. What remains open: no protocol under `ArkLib/ProofSystem/`
-instantiates the state-restoration or measured-extraction certificates.
-There is no interaction-layer rewinding extractor, and state restoration does not yet cover an adversary
+instantiates the state-restoration certificates or proves measured straight-line knowledge
+soundness. There is no interaction-layer rewinding extractor, and state restoration does not yet
+cover an adversary
 whose private randomness interleaves with its oracle queries (see
 [below](#interaction-layer-security)).
 
@@ -163,6 +168,7 @@ core counterpart or records why it was retired.
 | Round-by-round soundness implies soundness | `Security/Implications/RoundByRound` | #1486 |
 | Round-by-round knowledge soundness implies straight-line knowledge soundness | `Security/Implications/KnowledgeSoundness`, `Choreo/Extraction` | this branch |
 | Knowledge composition and measured extraction | `Security/Composition/RoundByRoundKnowledge`, `Security/Composition/KnowledgeStateFunction`, `Security/RoundByRound/MeasuredExtraction` | #1482 |
+| Measured composition of state functions | `Security/Composition/MeasuredStages`, `Choreo/MeasuredKnowledge` | this branch |
 | State restoration with per-round errors | `Security/StateRestoration/Game`, `Security/StateRestoration/KnowledgeSoundness`, `Security/StateRestoration/Budget` | #1483 |
 | Agreeing oracle verifiers | `Security/Agreement` | #1484, #1717 |
 | Embedding of legacy reductions and security transfers | `Legacy/*`; see [legacy-embedding.md](interaction-layer/legacy-embedding.md) | #1480, #1481 |
@@ -193,7 +199,19 @@ input relation holds at a polynomial of degree less than `2 ^ (∑ j, s j) * d` 
 `δ`-close to the input word. Its computable extractor, `extractPolynomial`, interpolates the input
 word on the first positions at which every fold check passes, following the recovery argument of
 GMW25, Corollary 5.6. Its recovery lemma states agreement on the passing positions, without the
-corollary's binding. The proof does not use the legacy FRI specification either.
+corollary's binding. The proof does not use the legacy FRI specification either. The extractor,
+scan and interpolation together, is also a measured program over the arithmetic instruction set
+with a per-kind instruction budget (`Fri.Choreo.extractBudgetedProgram`,
+[D17, section 8.6](interaction-rebuild/D17-fri.md#86-what-is-not-proved)). The measured state
+function `Fri.Choreo.friMeasuredKnowledgeStateFunction` pairs a named state function for `fri`
+with a guarded leaf with its stage programs, and carries that program as its only charged stage
+(
+[D17, section 8.7](interaction-rebuild/D17-fri.md#87-the-measured-state-function)). Its stage
+programs compute its extraction, and along every transcript they cost at most
+`extractCostBound n s d d` for each kind of instruction. A straight-line or state-restoration
+knowledge theorem for `fri` with this extractor and budget is intended, not existing. The
+straight-line form would apply `Choreo.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness`
+(#1768). The Choreo state-restoration theorem (#1765) has no measured form yet.
 
 Batched FRI on the interaction layer is in `ArkLib/ProofSystem/Fri/Choreo/Batched/`
 ([D17, section 9](interaction-rebuild/D17-fri.md#9-batched-fri), #1737). The block `batchedFri`
@@ -203,8 +221,14 @@ perfect completeness for input words that are evaluations of polynomials of degr
 `foldingDegree s d 0`. `batchedFri_rbrSoundness` and `batchedFri_soundness` prove round-by-round
 soundness and soundness for input tuples that are not jointly `δ`-close to the initial code `C`.
 The soundness error is
-`caError G C δ δ + ∑ j, foldingError j + ENNReal.ofReal (1 - min θ δ) ^ l`. No theorem uses legacy
-batched FRI. Knowledge soundness of batched FRI is intended, not existing.
+`caError G C δ δ + ∑ j, foldingError j + ENNReal.ofReal (1 - min θ δ) ^ l`.
+`batchedFri_rbrKnowledgeSoundness` proves round-by-round knowledge soundness with the same errors
+([D17, section 9.4](interaction-rebuild/D17-fri.md#94-knowledge-soundness)). Its input relation
+`batchedProximityRelation` holds at polynomials of degree less than `2 ^ (∑ j, s j) * d` whose
+evaluations are jointly `δ`-close to the input words, and its language is the soundness language.
+At the batching round the extractor ignores the polynomial that FRI's extractor returns for the
+combined word and decodes the input words with `Classical.epsilon`. A computable decoder for the input words is intended, not existing. No
+theorem uses legacy batched FRI.
 
 Spartan for R1CS on the interaction layer is written as `Choreo` scripts in
 `ArkLib/ProofSystem/Spartan/Choreo/` ([D19](interaction-rebuild/D19-spartan.md), #1760). The
@@ -383,6 +407,12 @@ not cover arbitrary interleaving of coin and oracle effects.
 **Measured extraction.** `KnowledgeStateFunction.MeasuredStages` names a budgeted program for every
 extraction stage. `MeasuredStages.programAlong` composes those programs along a completed
 transcript and returns the extractor's witness; its budget is the sum of the stage budgets.
+`Security/Composition/MeasuredStages` composes stage programs along
+`KnowledgeStateFunction.append`, and `Choreo/MeasuredKnowledge` does so for the named state
+functions of `bindPath`, `bind`, `repeatUp` and bad events. At an append seam the composed step
+charges the prefix step, the prefix leaf and the suffix root. On a fixed transcript `tr₁ ++ tr₂`,
+`MeasuredStages.appendProgramAlong` runs the suffix program along `tr₂` and, when it returns a
+witness, the prefix program along `tr₁`, and its budget is the sum of the two budgets.
 The state-restoration wrapper combines the probability theorem with the instruction bound
 specified in the
 [resource contract](03a-extractor-efficiency.md#state-restoration-resource-contract).
@@ -433,11 +463,11 @@ through state restoration (`Verifier.fiatShamir_knowledgeSoundness_of_rbrKnowled
 [D12](interaction-rebuild/D12-resources-and-rewinding.md#5-rewinding-design-note) proposes the
 rewinding design. The `privateCoins` forms are the only randomized-adversary state-restoration
 results; coin sampling interleaved with oracle queries is not covered. No protocol under
-`ArkLib/ProofSystem/` instantiates the state-restoration or measured-extraction certificates yet;
-their clients are the acceptance examples. An end-to-end measured straight-line theorem for FRI is
-intended, not existing. FRI's interaction-layer round-by-round knowledge soundness exists
-(`Fri.Choreo.fri_rbrKnowledgeSoundness` in `ArkLib/ProofSystem/Fri/Choreo/Knowledge.lean`). The
-measured instantiation and its stage programs are open. The Choreo state-restoration theorem has no measured form yet. Probability bounds use small moves
+`ArkLib/ProofSystem/` instantiates the state-restoration certificates yet, and FRI
+(`Fri.Choreo.friMeasuredKnowledgeStateFunction`) is the only protocol with measured extraction
+stages; the other clients are the acceptance examples. An end-to-end measured straight-line
+theorem for FRI is intended, not existing. The Choreo state-restoration theorem has no measured
+form yet. Probability bounds use small moves
 only, an upstream limit of VCVio's `ProbComp` that the module docstring of
 `Security/RoundByRound/Prefix.lean` records. The [design roadmap](05-roadmap.md) lists this work.
 
@@ -482,7 +512,10 @@ The preserved `archive/oracle-reduction-v2-pre-split` branch contains the earlie
 prototype and protocol ports (FRI, Spartan, Fiat–Shamir, BCS, boundary transport, security
 notions). It is a source bank, not a merge base. Its code uses pre-`TypeTree` PolyFun names and
 older VCVio semantics, so each port is rewritten and re-audited on a fresh ArkLib base.
-Plonk is end-to-end on the legacy layer, and its interaction-layer port has not started. Spartan
+Plonk is end-to-end on the legacy layer. Its interaction-layer port has a first shared piece: the
+polynomial oracles of the batching and quotient components are CompPoly's
+`CPolynomial.DegreeLT`, which answers evaluation queries through
+`Relation/OracleInterface/CPolynomial.lean`. The protocol stages are not ported yet. Spartan
 exists only on the interaction layer (see above); the legacy Spartan is deleted.
 
 ## Where the remaining work is specified

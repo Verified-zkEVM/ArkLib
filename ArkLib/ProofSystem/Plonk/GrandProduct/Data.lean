@@ -28,7 +28,7 @@ variable {F : Type} [Field F] [DecidableEq F] {m n : ℕ}
 /-- The mathematical view of an executable polynomial. Mathlib's polynomial representation is
 noncomputable; the underlying coefficient array remains executable. -/
 noncomputable def mathPoly (p : GeneratorBatch.Poly F n) : degreeLT F n :=
-  ⟨p.val.toPoly, mem_degreeLT.mpr (degree_le_natDegree.trans_lt (by exact_mod_cast p.property))⟩
+  ⟨p.val.toPoly, CPolynomial.degreeLT_toPoly.mp p.property⟩
 
 /-- The mathematical view of the three wire columns. -/
 noncomputable def wires (a : Fin 3 → GeneratorBatch.Poly F n) : Fin 3 → degreeLT F n :=
@@ -77,11 +77,10 @@ def gate (pi : GeneratorBatch.Poly F n) (a : Fin 3 → GeneratorBatch.Poly F n) 
           (wires a) (mathPoly pi) := by
       simp [Computable.gatePolynomial, gatePolynomial, Computable.selectorPolynomials,
         selectorPolynomials, wires, mathPoly]
-    rw [heq]
-    have h := natDegree_le_of_degree_le (degree_gatePolynomial_le
-      (selectorPolynomials (EvaluationDomain.primitiveRoot ω hω) cs) (wires a) (mathPoly pi))
-    dsimp [residualDegree]
-    omega⟩
+    rw [CPolynomial.degreeLT_toPoly, mem_degreeLT, heq]
+    refine (degree_gatePolynomial_le (selectorPolynomials (EvaluationDomain.primitiveRoot ω hω) cs)
+      (wires a) (mathPoly pi)).trans_lt ?_
+    exact_mod_cast (show 3 * (n - 1) < residualDegree n + 1 by dsimp [residualDegree]; omega)⟩
 
 /-- The executable gate residual represents the usual gate equation. -/
 @[simp]
@@ -97,12 +96,12 @@ def recurrence (a : Fin 3 → GeneratorBatch.Poly F n) (β γ : F) (Z : Generato
     GeneratorBatch.Poly F (residualDegree n + 1) :=
   ⟨CyclicAccumulator.Computable.recurrenceResidual ω (numerator ω hω L a β γ)
     (denominator ω hω cs L a β γ) Z.val, by
-    rw [CyclicAccumulator.Computable.recurrenceResidual_toPoly, numerator_toPoly,
-      denominator_toPoly]
-    exact Nat.lt_succ_of_le (natDegree_le_of_degree_le
-      (degree_accumulatorRecurrenceResidual_le hn (wires a)
-        (permutationPolynomials (EvaluationDomain.primitiveRoot ω hω) cs L.label)
-        L.multiplier β γ ω (mathPoly Z)))⟩
+    rw [CPolynomial.degreeLT_toPoly, mem_degreeLT,
+      CyclicAccumulator.Computable.recurrenceResidual_toPoly, numerator_toPoly, denominator_toPoly]
+    refine (degree_accumulatorRecurrenceResidual_le hn (wires a)
+      (permutationPolynomials (EvaluationDomain.primitiveRoot ω hω) cs L.label)
+      L.multiplier β γ ω (mathPoly Z)).trans_lt ?_
+    exact_mod_cast (show 4 * (n - 1) < residualDegree n + 1 by dsimp [residualDegree]; omega)⟩
 
 /-- The executable recurrence residual represents the multiplication-form recurrence. -/
 @[simp]
@@ -119,13 +118,11 @@ theorem recurrence_toPoly (a : Fin 3 → GeneratorBatch.Poly F n) (β γ : F)
 def boundary (Z : GeneratorBatch.Poly F n) : GeneratorBatch.Poly F (residualDegree n + 1) :=
   ⟨CyclicAccumulator.Computable.boundaryResidual (EvaluationDomain.primitiveRoot ω hω) (by omega)
     Z.val, by
-    rw [CyclicAccumulator.Computable.boundaryResidual_toPoly]
-    have h := natDegree_le_of_degree_le
-      (CyclicAccumulator.degree_boundaryResidual_le (EvaluationDomain.primitiveRoot ω hω)
-        (by omega) (mathPoly Z))
-    dsimp [mathPoly] at h
-    dsimp [residualDegree]
-    omega⟩
+    rw [CPolynomial.degreeLT_toPoly, mem_degreeLT,
+      CyclicAccumulator.Computable.boundaryResidual_toPoly]
+    refine (CyclicAccumulator.degree_boundaryResidual_le (EvaluationDomain.primitiveRoot ω hω)
+      (by omega) (mathPoly Z)).trans_lt ?_
+    exact_mod_cast (show 2 * (n - 1) < residualDegree n + 1 by dsimp [residualDegree]; omega)⟩
 
 /-- The executable boundary residual represents first-row normalization. -/
 @[simp]
@@ -201,24 +198,13 @@ def residuals (pi : GeneratorBatch.Poly F n) (a : Fin 3 → GeneratorBatch.Poly 
 def honestAccumulator (a : Fin 3 → GeneratorBatch.Poly F n) (β γ : F) :
     GeneratorBatch.Poly F n :=
   ⟨CyclicAccumulator.Computable.honestAccumulator ω hω (numerator ω hω L a β γ)
-      (denominator ω hω cs L a β γ), by
-    rw [CyclicAccumulator.Computable.honestAccumulator_toPoly, numerator_toPoly,
-      denominator_toPoly]
-    have h := mem_degreeLT.mp (CyclicAccumulator.honestAccumulator ω hω
-      (accumulatorNumerator (wires a) L.multiplier β γ)
-      (accumulatorDenominator (wires a)
-        (permutationPolynomials (EvaluationDomain.primitiveRoot ω hω) cs L.label) β γ)).property
-    by_cases hz : (CyclicAccumulator.honestAccumulator ω hω
-      (accumulatorNumerator (wires a) L.multiplier β γ)
-      (accumulatorDenominator (wires a)
-        (permutationPolynomials (EvaluationDomain.primitiveRoot ω hω) cs L.label) β γ)).val = 0
-    · simp [hz]; omega
-    · exact (natDegree_lt_iff_degree_lt hz).mpr h⟩
+      (denominator ω hω cs L a β γ),
+    CyclicAccumulator.Computable.honestAccumulator_mem_degreeLT ω hω _ _⟩
 
 /-- Honest coefficient-array interpolation agrees with the mathematical accumulator. -/
 @[simp]
 theorem honestAccumulator_toPoly (a : Fin 3 → GeneratorBatch.Poly F n) (β γ : F) :
-    (honestAccumulator ω hω hn cs L a β γ).val.toPoly =
+    (honestAccumulator ω hω cs L a β γ).val.toPoly =
       (CyclicAccumulator.honestAccumulator ω hω
         (accumulatorNumerator (wires a) L.multiplier β γ)
         (accumulatorDenominator (wires a)
@@ -263,7 +249,7 @@ theorem outputRelation_iff (pi : GeneratorBatch.Poly F n) (a : Fin 3 → Generat
 theorem honest_outputRelation (pi : GeneratorBatch.Poly F n) (a : Fin 3 → GeneratorBatch.Poly F n)
     (ha : InputRelation ω hω cs pi a) (β γ : F)
     (hgood : ¬ BadChallenge ω hω cs L a β γ) :
-    OutputRelation ω hω hn cs L pi a β γ (honestAccumulator ω hω hn cs L a β γ) := by
+    OutputRelation ω hω hn cs L pi a β γ (honestAccumulator ω hω cs L a β γ) := by
   apply (outputRelation_iff ω hω hn cs L pi a β γ _).mpr
   refine ⟨ha.1, ?_⟩
   rw [honestAccumulator_toPoly]

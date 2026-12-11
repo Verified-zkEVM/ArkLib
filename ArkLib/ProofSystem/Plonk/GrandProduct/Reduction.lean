@@ -183,12 +183,12 @@ def oracleProver : OracleProver oSpec Unit (OStmtIn F n) Unit
   input x := (x.1.2, (0, 0))
   sendMessage
     | ⟨0, h⟩ => nomatch h
-    | ⟨1, _⟩ => fun s => pure (honestAccumulator ω hω hn cs L s.1 s.2.1 s.2.2, s)
+    | ⟨1, _⟩ => fun s => pure (honestAccumulator ω hω cs L s.1 s.2.1 s.2.2, s)
   receiveChallenge
     | ⟨0, _⟩ => fun s => pure (fun r => (s.1, r))
     | ⟨1, h⟩ => nomatch h
   output s := pure (output ω hω hn cs L pi s.1 s.2
-    (honestAccumulator ω hω hn cs L s.1 s.2.1 s.2.2), ())
+    (honestAccumulator ω hω cs L s.1 s.2.1 s.2.2), ())
 
 instance : (oracleProver ω hω hn cs L pi oSpec).OutputIsPure := ⟨_, fun _ => rfl⟩
 

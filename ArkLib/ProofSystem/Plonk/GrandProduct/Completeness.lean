@@ -33,27 +33,27 @@ variable {F : Type} [Field F] [DecidableEq F] {m n : ℕ}
 def honestTranscript (a : Fin 3 → GeneratorBatch.Poly F n) (r : F × F) :
     (pSpec F n).FullTranscript :=
   ((default : (pSpec F n).Transcript 0).concat (m := (0 : Fin 2)) r).concat
-    (m := (1 : Fin 2)) (honestAccumulator ω hω hn cs L a r.1 r.2)
+    (m := (1 : Fin 2)) (honestAccumulator ω hω cs L a r.1 r.2)
 
 /-- The honest transcript starts with its joint challenge. -/
 @[simp]
 theorem honestTranscript_zero (a : Fin 3 → GeneratorBatch.Poly F n) (r : F × F) :
-    honestTranscript ω hω hn cs L a r 0 = r := rfl
+    honestTranscript ω hω cs L a r 0 = r := rfl
 
 /-- The honest transcript ends with its computed accumulator. -/
 @[simp]
 theorem honestTranscript_one (a : Fin 3 → GeneratorBatch.Poly F n) (r : F × F) :
-    honestTranscript ω hω hn cs L a r 1 =
-      honestAccumulator ω hω hn cs L a r.1 r.2 := rfl
+    honestTranscript ω hω cs L a r 1 =
+      honestAccumulator ω hω cs L a r.1 r.2 := rfl
 
 /-- The actual honest prover run samples one joint challenge and sends its accumulator. -/
 theorem oracleProver_run (stmt : Unit × ∀ i, OStmtIn F n i) (wit : Unit) :
     (oracleProver ω hω hn cs L pi oSpec).run stmt wit = (do
       let r ← liftComp ((pSpec F n).getChallenge ⟨0, rfl⟩)
         (oSpec + [(pSpec F n).Challenge]ₒ'challengeOracleInterface)
-      pure (honestTranscript ω hω hn cs L stmt.2 r,
+      pure (honestTranscript ω hω cs L stmt.2 r,
         (output ω hω hn cs L pi stmt.2 r
-          (honestAccumulator ω hω hn cs L stmt.2 r.1 r.2), ()))) := by
+          (honestAccumulator ω hω cs L stmt.2 r.1 r.2), ()))) := by
   simp [Prover.run, Prover.runToRound, Fin.induction, Fin.induction.go,
     Prover.processRound, oracleProver, ProtocolSpec.getChallenge, Fin.vcons, Fin.dcons,
     honestTranscript, output]
@@ -68,9 +68,9 @@ theorem simulateQ_oracleProver_run (stmt : Unit × ∀ i, OStmtIn F n i) (wit : 
     (simulateQ (impl.addLift challengeQueryImpl : QueryImpl _ (StateT σ ProbComp))
       ((oracleProver ω hω hn cs L pi oSpec).run stmt wit)).run s = (do
         let r ← $ᵗ (F × F)
-        pure ((honestTranscript ω hω hn cs L stmt.2 r,
+        pure ((honestTranscript ω hω cs L stmt.2 r,
           (output ω hω hn cs L pi stmt.2 r
-            (honestAccumulator ω hω hn cs L stmt.2 r.1 r.2), ())), s)) := by
+            (honestAccumulator ω hω cs L stmt.2 r.1 r.2), ())), s)) := by
   rw [oracleProver_run, simulateQ_bind,
     simulateQ_addLift_challengeQueryImpl_getChallenge]
   simp [simulateQ_pure]
