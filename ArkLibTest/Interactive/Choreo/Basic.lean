@@ -724,10 +724,18 @@ def countBelowThree (l : List ℕ) : VerifierComp c ℕ := do
 abbrev noOracles : OracleScope := .base OracleBundle.empty
 
 -- On `[2, 1, 1]` the counter is `0`, `2` and `3` before the three iterations, so the third check
--- fails, and the counter ends at `4`. A loop that dropped the state, or ran the list in another
--- order, would give other checks.
+-- fails, and the counter ends at `4`. A loop that dropped the state would give other checks, and
+-- so would the order `[1, 1, 2]`, whose checks all hold (next example). The order `[1, 2, 1]`
+-- gives the same checks and counter as `[2, 1, 1]`, so these examples do not pin the order of
+-- the iterations: the symbolic examples below do.
 example : VerifierComp.eval (c := noOracles) () (countBelowThree [2, 1, 1]) =
     ([⟨"below_three", true⟩, ⟨"below_three", true⟩, ⟨"below_three", false⟩], 4) := by
+  decide
+
+-- On `[1, 1, 2]` the counter is `0`, `1` and `2` before the three iterations, so every check
+-- holds.
+example : VerifierComp.eval (c := noOracles) () (countBelowThree [1, 1, 2]) =
+    ([⟨"below_three", true⟩, ⟨"below_three", true⟩, ⟨"below_three", true⟩], 4) := by
   decide
 
 -- `eval_forIn` predicts the same result: after rewriting the loop with it, the fold over the
@@ -758,6 +766,55 @@ example (l m : List ℕ) : (checkPairs l m).eval d =
 example : VerifierComp.eval (c := noOracles) () (checkPairs [0, 1] [1, 2]) =
     ([⟨"lt", true⟩, ⟨"even", false⟩, ⟨"lt", true⟩, ⟨"even", true⟩,
       ⟨"lt", false⟩, ⟨"even", true⟩, ⟨"lt", true⟩, ⟨"even", false⟩], ()) := by
+  decide
+
+/-- A loop whose body branches on its element, with a mutable claim, as a Basefold-style claim
+loop does. Each iteration reads a value with the arbitrary program `read`. For a block `0` it
+checks that the value equals the claim and adds the value to the claim. For any other block it
+checks that the value differs from the claim and multiplies the claim by the value. -/
+def conditionalClaim (read : ℕ → VerifierComp c ℕ) (l : List ℕ) : VerifierComp c ℕ := do
+  let mut claim := 0
+  for block in l do
+    let v ← read block
+    if block = 0 then
+      VerifierComp.check "zero" (decide (v = claim))
+      claim := claim + v
+    else
+      VerifierComp.check "nonzero" (decide (v ≠ claim))
+      claim := claim * v
+  return claim
+
+/-- One iteration of `conditionalClaim`, written in ordinary Lean on the checks so far and the
+claim: the checks of the read, then the check of the branch, and the updated claim. -/
+def conditionalClaimStep (read : ℕ → VerifierComp c ℕ) (r : List VerifierCheck × ℕ)
+    (block : ℕ) : List VerifierCheck × ℕ :=
+  if block = 0 then
+    (r.1 ++ ((read block).eval d).1 ++ [⟨"zero", decide (((read block).eval d).2 = r.2)⟩],
+      r.2 + ((read block).eval d).2)
+  else
+    (r.1 ++ ((read block).eval d).1 ++ [⟨"nonzero", decide (((read block).eval d).2 ≠ r.2)⟩],
+      r.2 * ((read block).eval d).2)
+
+-- On any list and any reads, the loop makes the checks of `conditionalClaimStep` in list order
+-- and returns the last claim. `simp [conditionalClaim]` alone leaves the loop unevaluated: Lean
+-- elaborates the `if` to a separate `ForInStep.yield` under each branch, and `simp` cannot
+-- discharge the hypothesis of `eval_forIn` that the body never stops the loop. The proof
+-- therefore rewrites with `eval_forIn` by hand, proves its hypothesis by cases on the condition,
+-- and compares the two folds pointwise with `List.foldl_ext` and the same case split.
+example (read : ℕ → VerifierComp c ℕ) (l : List ℕ) :
+    (conditionalClaim read l).eval d = l.foldl (conditionalClaimStep d read) ([], 0) := by
+  simp only [conditionalClaim, VerifierComp.eval_monadBind]
+  rw [VerifierComp.eval_forIn _ _ _ _ fun block _ _ => by by_cases h : block = 0 <;> simp [h]]
+  simp only [VerifierComp.eval_monadPure, List.append_nil, Prod.mk.eta]
+  exact List.foldl_ext _ _ _ fun r block _ => by
+    by_cases h : block = 0 <;> simp [h, conditionalClaimStep]
+
+-- A concrete instance: the reads return the block plus one, and the claim goes `0`, `1`, `2`,
+-- `3`. The two checks of block `0` fail, since the reads `1` differ from the claims `0` and `2`.
+-- The check of block `1` holds, since the read `2` differs from the claim `1`.
+example : VerifierComp.eval (c := noOracles) ()
+    (conditionalClaim (fun b => pure (b + 1)) [0, 1, 0]) =
+      ([⟨"zero", false⟩, ⟨"nonzero", true⟩, ⟨"zero", false⟩], 3) := by
   decide
 
 end ForLoopTests

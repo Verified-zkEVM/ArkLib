@@ -98,8 +98,10 @@ witness) and `data` is the data of the oracles in scope.
 | `verifier checks "name" : φ` | `Choreo.check "name" (decide φ) k` |
 | `output e, oracles M, witness e'` | `Choreo.proverUpdate (fun w data => pure e') (Choreo.finish M.weaken (pure e))` |
 
-After the last `prover sends` or `verifier sends challenge` line, a query or check line becomes a
-step of `decision`, the verifier's final computation: `VerifierComp.query h q >>= fun a => …`, the
+A *move* is a `prover sends`, `verifier sends challenge`, `run` or `repeat` line. A `run` or
+`repeat` line counts as a move even when the script it runs sends nothing. The final computation
+`decision` is the suffix of the block that ends in the `output` line and contains no move. In that
+suffix, a query or check line becomes a step of `decision`: `VerifierComp.query h q >>= fun a => …`, the
 same with `VerifierComp.ofFn` for a query line over `i < n`, `prog >>= fun v => …` for a
 `verifier runs` line, and `VerifierComp.check "name" (decide φ) >>= fun _ => …`, ending in
 `pure e`.
@@ -113,13 +115,21 @@ Queries before the last move, including those of a `verifier runs` program, are 
 time a query reaches an output oracle. The output oracle map (`Choreo.Public.outputMap`) needs
 their answers to follow the script to `finish`, and it reruns the queries of each `verifierRun` to
 get them. It skips `decision` and with it the queries after the last move. Scripts should therefore put queries after the last move when they can.
+A block whose last line is a `run` line has no `decision` of its own: queries of the block before
+that line are replayed, even if the script it runs sends nothing. For example, take a block that
+queries its input oracle at `1` and passes the oracle on. If it ends in `output`, a later query at
+`3` to its output oracle reads `[3]`. If it ends in a `run` line of a script with no messages, the
+same query reads `[1, 3]`.
 
 ### Running other scripts
 
 Two lines run other scripts inside a block (`ArkLib/Interactive/Choreo/Repeat.lean`). In the
-table, `x` is the current statement: the input pattern if it is a name, and otherwise a fresh name
-that the macro binds to the input with `fun x => match x with | pat => …`. `k` is the expansion of
-the lines after the `run` line, and `tail` that of the lines after the loop.
+table, `x` is the current statement, a fresh name that the macro binds to the input:
+`fun pat => let x := pat; …` if the input pattern is a name, and `fun x => match x with | pat => …`
+otherwise. A public line between the input and the `run` or `repeat` line may therefore reuse the
+name of the input, as in `verifier sends challenge x : ℕ` after `input x`, and the script still
+runs on the input. `k` is the expansion of the lines after the `run` line, and `tail` that of the
+lines after the loop.
 
 | `run` or `repeat` line | Expands to |
 |---|---|
@@ -128,14 +138,18 @@ the lines after the `run` line, and `tail` that of the lines after the loop.
 | `run … ← e using M` | the same, with `Choreo.mapBundle (e x) (OracleMap.weaken M)` for `e x` |
 | `repeat i < n from x₀ : T, oracles B, witness W, protocol p` with a body | `Choreo.repeatUp (T := fun (i : ℕ) => T) (B := fun (i : ℕ) => B) (W := fun (i : ℕ) => W) (p := fun (i : ℕ) => p) n (fun (i : Fin n) => body) tail x₀` |
 
-- `e` is any term of a script type, such as `(e').liftContext L` (an ordinary script that runs
-  `e'` in the larger context of `L`, `ArkLib/Interactive/Choreo/Lift.lean`) or `e'.mapBundle M`.
-  The notation has no syntax for lenses or frames.
+- `e` is any term that gives a script when it is applied to the statement, such as a script
+  function `e'`, `fun x => e' (f x)`, or `(e').liftContext L`, which runs `e'` in the larger
+  context of `L` (`ArkLib/Interactive/Choreo/Lift.lean`). To run `e'` on other oracles, write
+  `run e' using M`. `Choreo.mapBundle` takes a script whose statement is already supplied, and
+  `e'.mapBundle M` therefore does not apply to a script function. The notation has no syntax for
+  lenses or frames.
 - `pat` names the statement that `e` outputs, `G` its output oracles and `w` the prover's state at
   its end. Without the part up to `←`, an `input` line right below the `run` line names them, and
   without that line a fresh name binds the statement.
 - A `run` line after an oracle message of the block needs `using M`, an oracle map from the
-  oracles in scope to the input oracles of `e`.
+  oracles in scope to the input oracles of `e`. A `run` line can need it even without an oracle
+  message before it, when the input oracles of `e` differ from the oracles in scope.
 - The body of a `repeat` line is a block that starts with an `input` line, or a single `run` line.
   An `input` line right below the body names the loop's output. Without `from x₀`, the loop starts
   from `x`. Without `oracles`, `witness` or `protocol`, the family is `Function.const ℕ _`. In the
@@ -144,15 +158,33 @@ the lines after the `run` line, and `tail` that of the lines after the loop.
   runs, and the prover's state is its state at the end. The macro rejects a later use of the
   names the block gave its oracles and witness before the line. Public names stay in scope.
 
-The FRI protocol is one block:
+The FRI protocol `Fri.Choreo.fri` (`ArkLib/ProofSystem/Fri/Choreo/Protocol.lean`, D17) is one
+block:
 
+```lean
+def fri : OracleScript (Fin 0 → F) (historySlot F 0).bundle (FinalStatement F k)
+    (historySlot F k).bundle (friProtocol F n k l) (CPolynomial F) (CPolynomial F) :=
+  protocol
+    input α, witness p
+    repeat i < k from α : (Fin i → F), oracles (historySlot F i).bundle
+      run foldRound s i
+    run finalFold s d
+    run queryRound ω s hs l
 ```
-protocol
-  input α, oracles f, witness p
-  repeat i < k from α : (Fin i → F), oracles (historySlot F i).bundle
-    run foldRound s i
-  run finalFold s d
-  run queryRound ω s hs l
+
+The `repeat` line runs the `k` fold rounds. Before round `i` the statement is the list of
+challenges `Fin i → F` and the oracles are the history of `i + 1` words, both functions of the
+counter. The last two lines are the loop's tail: the final fold, bound to the query round. The
+input line names no oracles, since the first fold round reads them. `Fri.Choreo.fri_eq_repeatUp`
+states the expansion by `rfl`:
+
+```lean
+fri ω s hs d l = fun α =>
+  Choreo.repeatUp (m := .oracle) (T := fun i => Fin i → F)
+    (B := fun i => (historySlot F i).bundle) (W := fun _ => CPolynomial F)
+    (p := fun _ => foldProtocol F) k
+    (fun i x => foldRound s i x)
+    (fun x => (finalFold s d x).bind fun y => queryRound ω s hs l y) α
 ```
 
 A `run` line as the last line of a block is the script itself, and the script's decision stays
@@ -175,6 +207,24 @@ The security of a block with `run` and `repeat` lines follows from that of the s
   `Choreo.uniformDraw p` (`ArkLib/Interactive/Choreo/Draw.lean`) samples every challenge of `p`
   uniformly, and `uniformDraw_append` and `uniformDraw_repeatProtocol` state that it splits like
   the protocol.
+
+FRI is the worked example. Each round is proved secure on its own, and the proofs of `fri` compose
+them as the block composes the rounds (D17 §5 and §7):
+
+- `Fri.Choreo.fri_completeness` applies `PerfectlyComplete.repeatUp` to the fold rounds and
+  `PerfectlyComplete.bind` to the final fold and the query round, through the boundary relations
+  `foldRel ω s d i`.
+- `Fri.Choreo.fri_rbrSoundness` applies `rbrSoundness_bind` to the final fold and the query round
+  and `rbrSoundness_repeatUp_uniform` to the fold rounds, through the boundary languages
+  `boundaryLanguage ω s d θ δ i` and `finalLanguage ω s d θ δ`, with the sampler
+  `uniformDraw (friProtocol F n k l)`. `Fri.Choreo.fri_soundness` sums the errors along a path.
+- The composition theorems index the relations and languages of a loop by `ℕ`, and FRI's are
+  indexed by the boundary `i ≤ k`. A small wrapper (`foldRelNat`, `boundaryLanguageNat`) extends
+  them past `k`, and a lemma rewrites it back at every boundary that FRI meets. The statements of
+  the main theorems have no cast.
+
+Batched FRI (`Fri.Choreo.batchedFri`) is two `run` lines, `run batchRound G` and then
+`run fri ω s hs d l`, and its theorems compose the batching round with FRI's by `bind`.
 
 Optional parts:
 

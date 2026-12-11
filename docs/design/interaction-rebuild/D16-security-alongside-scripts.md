@@ -3,9 +3,7 @@
 **Status:** Proposed: awaiting maintainer approval.
 **Implemented by:** `ArkLib.Interactive.Security.RoundByRound.BadEvents` (bad-event
 round-by-round soundness) and `ArkLib.Interactive.Security.Implications.BadEvents` (ordinary
-soundness and the `Choreo` corollaries), with the composition lemmas of
-`ArkLib.Interactive.Security.Composition.BadEvents` added by the FRI soundness proof (D17,
-section 7). Section 7 lists intended work (not existing).
+soundness and the `Choreo` corollaries). Section 7 lists intended work (not existing).
 **Scope:** How a security proof of a `Choreo` script (D13), written in the `protocol` notation
 (D15), follows the script line by line. The new modules are
 `ArkLib/Interactive/Security/RoundByRound/BadEvents.lean` and
@@ -180,8 +178,8 @@ shows this for `foldZeroTest`, whose error is `(1 + d) / |R|`.
 ## 4. FRI
 
 This section maps the legacy FRI proof (`ArkLib/ProofSystem/Fri/Spec/`) onto `BadEventTree`. The
-native proof exists: `Fri.Choreo.chain_rbrSoundness` and `Fri.Choreo.chain_soundness` in
-`ArkLib/ProofSystem/Fri/Choreo/Soundness.lean` follow this mapping, and
+native proof exists: `Fri.Choreo.fri_rbrSoundness` and `Fri.Choreo.fri_soundness` in
+`ArkLib/ProofSystem/Fri/Choreo/Soundness.lean` follow this mapping, one round at a time, and
 [D17, section 7](D17-fri.md#7-soundness) describes them. The legacy files are cited for the
 argument only. The native modules do not import them, and no result transfers from them.
 
@@ -189,13 +187,18 @@ argument only. The native modules do not import them, and no result transfers fr
 `ArkLib/ProofSystem/Fri/Spec/General.lean`) has `k + 1` fold challenges, indexed by `i : Fin (k +
 1)`. The first `k` are ordinary folds (`pSpecFold`), each followed by a committed word. The last is
 the final fold (`FinalFoldPhase.pSpec`), followed by the final polynomial. One more challenge then
-draws the vector of `l` query points (`QueryRound.pSpec`). Each fold challenge is uniform over the
-field, and the query vector is uniform over `Fin l → (ω.subdomain 0).toFinset`, with independent
-coordinates. The bounds below use these laws, while `BadEventTree.Bounded` accepts any draws, so the
-port must fix them in its sampler. The bad-event tree has one `oracleChallenge` for each of the `k +
-1` folds and one for the query vector. The folds are a recursive protocol, and the tree is defined
-by the same recursion, as `buildIndexedRBR` in
-`ArkLibTest/Interactive/Security/RoundByRoundTree.lean` builds a tree for indexed Sum-check.
+draws the vector of `l` query points (`QueryRound.pSpec`).
+
+**Sampler laws.** Legacy FRI draws each fold challenge uniformly from the field, and the query
+vector uniformly from `Fin l → (ω.subdomain 0).toFinset`, with independent coordinates. The bounds
+below hold only for these laws. `BadEventTree.Bounded` takes the sampler as a parameter and
+accepts any law. A port therefore states its theorems with a uniform sampler. The native proof
+uses `Choreo.uniformDraw`, which draws every challenge of a protocol uniformly.
+
+**Tree.** The bad-event tree has one `oracleChallenge` for each of the `k + 1` folds and one for the
+query vector. The folds are a recursive protocol, and the tree is defined by the same recursion,
+as `buildIndexedRBR` in `ArkLibTest/Interactive/Security/RoundByRoundTree.lean` builds a tree for
+indexed Sum-check.
 
 **Fold events.** The event at fold `i` is `foldingBad`
 (`ArkLib/ProofSystem/Fri/Spec/RoundSoundness.lean`). It applies `FoldingAgreementFailure`
@@ -236,8 +239,10 @@ round (which fold, or the query vector), every path sums to
 `∑ i, foldingError i + ENNReal.ofReal (1 - min θ δ) ^ l`, the legacy `soundnessError`. This holds
 also if the port sends the final polynomial as a public message, which gives the query challenge
 one node for each final polynomial. `iSup_sum_challengeNodesOn_le_rank_sum` gives the upper bound
-on the supremum. The native proof bounds it stage by stage instead, with
-`StageChain.Composed.iSup_sum_ofFinThenError_le` (section 6).
+on the supremum. The native proof bounds it round by round instead: the errors of the rounds sit
+at the nodes that `Choreo.repeatNodes` and `combineDraw` give them, and
+`Choreo.sum_challengeNodesOn_repeatNodes_le` with `sum_challengeNodesOn_combineDraw` bounds the
+sum along every path.
 
 ## 5. Completeness along the same lines
 
@@ -246,50 +251,26 @@ Completeness of a script is a statement about honest runs. `Choreo.oracleReducti
 every outcome of the honest joint run `jointRun`. A proof of that statement follows the script:
 each `verifier checks` line gives one obligation, that the check holds on the honest messages, and
 the `output` line gives one obligation, that the output lies in the output relation. Existing
-proofs discharge these obligations by hand, as `round_completeness` in
-`ArkLib/ProofSystem/Sumcheck/Relative.lean` does. A theorem that states them as one hypothesis per
-check is intended (section 7).
+proofs discharge these obligations by hand, as `Sumcheck.Relative.Summand.round_completeness` in
+`ArkLib/ProofSystem/Sumcheck/Relative/Round.lean` does. A theorem that states them as one
+hypothesis per check is intended (section 7).
 
 ## 6. Sequential composition
 
-A script composed of stages is a `StageChain` (D13, section 5). Round-by-round soundness composes
-per stage: `rbrSoundness_append` and `StageChain.RbrSoundnessStages` take one round-by-round
-soundness proof per stage, and each stage's proof may come from its own bad-event tree through the
-theorems of section 3.
+A script can be composed from stages in two ways. The first is a `StageChain` (D13, section 5),
+which joins separately written stages. Round-by-round soundness composes per stage:
+`rbrSoundness_append` and `StageChain.RbrSoundnessStages` take one round-by-round soundness proof
+per stage, and each stage's proof may come from its own bad-event tree through the theorems of
+section 3.
 
-A single bad-event tree can also cover the whole chain.
-`ArkLib/Interactive/Security/Composition/BadEvents.lean` builds it from the trees of the stages:
-
-- `BadEventTree.append` joins a tree of the first protocol with a family of trees of the second,
-  along `FreeM.append`. `occurs_append` splits `Occurs` over the two parts of the transcript, and
-  `bounded_append` composes `Bounded` with the per-challenge errors combined by `combineDraw`.
-- `BadEventTree.ofFinThen` follows `StageChain.Composed.ofFinThen`, a chain of uniform stages
-  followed by a tail, with a step function that computes each stage boundary. `bounded_cons` and
-  `bounded_ofFinThen` compose `Bounded` along it.
-- `OracleVerifier.validAcceptance_append_transcript` splits an accepting transcript of an appended
-  verifier into an accepting first part, with output `mid`, and an accepting second part started
-  from `mid`. `occurs_cons_of_validAcceptance` uses it for a `cons`: if every such pair of
-  accepting parts makes the first tree occur on the first part or the second tree occur on the
-  second part, the appended tree occurs on every accepting transcript.
-- `occurs_ofFinThen_of_validAcceptance` proves the terminal hypothesis of an `ofFinThen` chain from
-  two facts: each accepting stage outputs the boundary state that the tree's step function
-  computes (per-stage output agreement), and every accepting transcript of the tail makes an event
-  of the tail's tree occur. Only the tail has to force an event.
-- `StageChain.Composed.ofFinThenError` combines per-stage errors, and
-  `sum_ofFinThenError_le` and `iSup_sum_ofFinThenError_le` bound the sum along every path by the
-  sum of the per-stage bounds.
-
-FRI (D17, section 7) uses these lemmas.
-
-`StageChain.Composed.append` (D15 section 9, item 1) runs one composed chain after another. It is
-`cons` with the composed verifier of the first chain as its only first stage, by definition. The
-`cons` lemmas therefore apply to it directly: `BadEventTree.append` builds its tree,
-`bounded_cons` composes the bounds of the two chains' trees, `occurs_cons_of_validAcceptance`
-splits its terminal hypothesis, and `sum_challengeNodesOn_combineDraw` splits the errors along a
-path. The `run` line of the notation calls a sub-protocol, such as Sum-check inside Spartan, through
-`Choreo.bind` rather than a stage chain (D15 section 4). Theorems that connect such a script to the
-stage chain of its parts are intended, not existing (D15 section 9, item 1). So is a convenience
-API that states these lemmas in terms of `append` itself.
+The second is a script written as one block with `run` and `repeat` lines (D15 section 4), which
+composes the choreographies directly and is no `StageChain`. Its proofs compose the same way.
+`Choreo.rbrSoundness_bind` and `Choreo.rbrSoundness_repeatUp_uniform`
+(`ArkLib/Interactive/Choreo/Soundness.lean`) take one round-by-round soundness proof per script that
+the block runs, between boundary languages, and each of these proofs comes from a bad-event tree of
+one round through `Choreo.oracleVerifier_rbrSoundness_of_badEvents`. No tree covers the whole
+protocol. FRI (D17, section 7) follows this route: one tree per round, and the composition theorems
+put the rounds together.
 
 ## 7. What exists, what D16 adds, what is intended
 
@@ -307,9 +288,8 @@ API that states these lemmas in terms of `append` itself.
 | Tactics that walk a script and leave one obligation per challenge line and one terminal lemma | Intended, not existing |
 | A completeness theorem with one hypothesis per `verifier checks` line | Intended, not existing |
 | Bad-event trees for `RBRKnowledgeTree` (round-by-round knowledge soundness) | Intended, not existing |
-| `BadEventTree.append`, `BadEventTree.ofFinThen` and their `Occurs`, `Bounded` and error lemmas for appended protocols and `StageChain.Composed.ofFinThen` | Added in `ArkLib.Interactive.Security.Composition.BadEvents` (with D17) |
-| Bad-event trees, bounds and terminal splitting for `StageChain.Composed.append`, through the `cons` lemmas above (section 6) | Exist |
-| Script-level sub-protocol calls, and a convenience API that states the bad-event lemmas for `StageChain.Composed.append` itself | Intended, not existing |
+| `Choreo.rbrSoundness_bind`, `Choreo.rbrSoundness_repeatUp_uniform`, which compose per-round proofs along `run` and `repeat` lines (section 6) | Exist (D15) |
+| One bad-event tree for a whole stage chain or a whole block, with its bounds and terminal splitting | Intended, not existing |
 | A bound on the probability of any terminal event that implies a bad event, as the legacy `prob_terminal_event_le_of_badEvents` gives | Intended, not existing |
 
 The intended parts, in more detail:
@@ -339,9 +319,9 @@ The intended parts, in more detail:
      witness extracts to an input witness in the input relation. `RBRKnowledgeCert.ofTree` gives
      this when the root witness type is the input witness type and the root predicate is the
      input relation.
-3. **Composition.** `BadEventTree.append` along `FreeM.append` exists, and the `cons` lemmas apply
-   to `StageChain.Composed.append` (section 6). A script-level line for a sub-protocol call, and
-   lemmas stated for `append` itself, are intended, not existing.
+3. **Composition.** Per-round proofs compose along `run` and `repeat` lines (section 6). One
+   bad-event tree for a whole stage chain or a whole block, with lemmas that split its bounds and
+   its terminal obligation, is intended, not existing.
 4. **Terminal events.** The legacy union bound `Verifier.prob_terminal_event_le_of_badEvents`
    bounds every terminal event `E : pSpec.FullTranscript → Prop` that implies a bad event. Its
    experiment runs the prover, including the prover's output computation, but `E` reads only the

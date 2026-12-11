@@ -54,7 +54,7 @@ protocol
 
 ## The folding schedule
 
-The query program, `queryRound` and the chain of `Fri.Choreo.Chain` take a proof
+The query program, `queryRound` and the block `Fri.Choreo.fri` take a proof
 `hs : ∑ j, s j ≤ n` that the folds fit in the domain. The proof is erased at runtime, and the
 definitions stay computable. Without it, a fold could be larger than the domain of its word: the
 `2 ^ s i` indices that the query program reads at level `i` would then repeat, the interpolation
@@ -68,7 +68,7 @@ After `i` folds the verifier has oracle access to the words `w 0, …, w i`, eac
 `F → F`, through the oracle `historySlot F i`: a query `(j, x)` returns `w j x`. Word `j` is meant
 to be evaluated on the domain `ω.subdomain (foldingPrefix s j)` of size
 `2 ^ (n - foldingPrefix s j)`, and the verifier's decision only asks for it there. The history
-that a stage exports still answers a query at every point of `F`. A fold round extends the
+that a round exports still answers a query at every point of `F`. A fold round extends the
 history by one word with `appendWord`, which answers a query to an old word from the old history
 and a query to the new word from the new oracle. Since every word has the same type, the history
 needs no casts between domain sizes. `Fri.exists_polynomial_agree_on_schedule` states its

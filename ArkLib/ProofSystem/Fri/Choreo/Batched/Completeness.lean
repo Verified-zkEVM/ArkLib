@@ -6,37 +6,38 @@ Authors: Quang Dao
 module
 
 public import ArkLib.Data.Polynomial.GeneratorBatch
-public import ArkLib.ProofSystem.Fri.Choreo.Batched.Chain
+public import ArkLib.ProofSystem.Fri.Choreo.Batched.Protocol
 public import ArkLib.ProofSystem.Fri.Choreo.Completeness
 
 /-!
 # Completeness of batched FRI
 
-Batched FRI (`Fri.Choreo.batchedChain`) is perfectly complete on codewords. If each of the
+Batched FRI (`Fri.Choreo.batchedFri`) is perfectly complete on codewords. If each of the
 `m + 1` input words is the evaluation on `ω` of a polynomial of degree less than
-`2 ^ (∑ j, s j) * d` (`batchRel`), then the honest provers make the verifier accept with
-probability one, and the output satisfies FRI's final relation `finalRel`.
+`2 ^ (∑ j, s j) * d` (`batchRel`), then every honest run of the block accepts, and the output
+satisfies FRI's final relation `finalRel`.
 
 The batching round takes `batchRel` to FRI's relation at boundary `0`, `foldRel ω s d 0`, for every
 seed: the combined word is the evaluation of the combined polynomial `∑ i, G x i • p i`
 (`Polynomial.generatorBatch_eval`), and a linear combination of polynomials of degree less than
 a bound has degree less than that bound (`Polynomial.natDegree_generatorBatch_lt`). Both facts are
 stated for Mathlib polynomials and reach `CPolynomial` through `CPolynomial.toPoly`. The code is
-linear, and the combination of codewords is a codeword. FRI's completeness (`provers_complete`)
-does the rest, and `StageChain.Provers.complete_cons` composes the two. The hypotheses are those of
-FRI's completeness: the schedule fits, `hs : ∑ j, s j ≤ n`, and nothing about the generator.
+linear, and the combination of codewords is a codeword. FRI's completeness
+(`fri_perfectlyComplete`) does the rest, and `Choreo.PerfectlyComplete.bind` composes the two.
+The hypotheses are those of FRI's completeness: the schedule fits, `hs : ∑ j, s j ≤ n`, and
+nothing about the generator.
 
 ## Main definitions
 
 * `Fri.Choreo.batchRel`: the input relation, each input word a codeword with its polynomial.
-* `Fri.Choreo.batchedProvers`: the honest provers of `batchedChain`.
 
 ## Main results
 
-* `Fri.Choreo.batchRound_completeness`: the batching round takes `batchRel` to `foldRel 0`.
-* `Fri.Choreo.batchedProvers_complete`: the honest provers are complete with error `0`.
-* `Fri.Choreo.batchedChain_completeness`: batched FRI is perfectly complete from `batchRel` to
-  `finalRel`.
+* `Fri.Choreo.batchRound_perfectlyComplete`: the batching round takes `batchRel` to `foldRel 0`.
+* `Fri.Choreo.batchedFri_perfectlyComplete`: every honest run of `batchedFri` from `batchRel`
+  accepts and ends in `finalRel`.
+* `Fri.Choreo.batchedFri_completeness`: the oracle reduction of `batchedFri` is complete with
+  error `0` from `batchRel` to `finalRel`, for every challenge oracle.
 -/
 
 @[expose] public section
@@ -61,15 +62,12 @@ def batchRel :
 
 variable {S : Type} (G : CoreDefinitions.Generator S (Fin (m + 1)) F)
 
-/-- **Perfect completeness of the batching round**, for every stateless challenge implementation:
-the round makes no checks, and for every seed `x` the combined word is the evaluation on `ω` of
-the combined polynomial `∑ i, G x i • ps i`, of degree less than `foldingDegree s d 0`. This is
-FRI's relation at boundary `0` (`mem_foldRel_zero`). -/
-theorem batchRound_completeness
-    (challenges : QueryImpl (challengeSpec oracleRoles (batchProtocol S)) ProbComp) :
-    (Choreo.oracleReduction (batchRound G)).completeness (.ofStateless challenges)
-      (batchRel ω s d) (foldRel ω s d 0) 0 := by
-  refine Choreo.oracleReduction_completeness_of_jointRun _ _ _ ?_ _
+/-- **Perfect completeness of the batching round**: the round makes no checks, and for every seed
+`x` the combined word is the evaluation on `ω` of the combined polynomial `∑ i, G x i • ps i`, of
+degree less than `foldingDegree s d 0`. This is FRI's relation at boundary `0`
+(`mem_foldRel_zero`). -/
+theorem batchRound_perfectlyComplete :
+    PerfectlyComplete (batchRound G) (batchRel ω s d) (foldRel ω s d 0) := by
   rintro ⟨⟨⟩, w⟩ ps hrel obs hobs
   simp only [Choreo.jointRun, batchRound, withInputOracles, Choreo.jointRunAux_challenge,
     Choreo.jointRunAux_proverUpdate, Choreo.jointRunAux_finish, Choreo.liftUnif_pure, pure_bind,
@@ -90,32 +88,31 @@ theorem batchRound_completeness
       rw [← CPolynomial.natDegree_toPoly]
       exact (hrel i).2
 
-variable [SampleableType S] [SampleableType F]
+/-- **Completeness of the batching round**, with error `0` for every stateless challenge
+implementation (`batchRound_perfectlyComplete`). -/
+theorem batchRound_completeness
+    (challenges : QueryImpl (challengeSpec oracleRoles (batchProtocol S)) ProbComp) :
+    (Choreo.oracleReduction (batchRound G)).completeness (.ofStateless challenges)
+      (batchRel ω s d) (foldRel ω s d 0) 0 :=
+  (batchRound_perfectlyComplete ω s d G).completeness _
 
-/-- **The honest provers of `batchedChain`**: the prover of the batching round, then FRI's honest
-provers (`provers`). The chain prover is `(batchedProvers ω s hs d l G).prover`. -/
-def batchedProvers :
-    StageChain.Provers (finalRel ω s d) (batchedChain ω s hs d l G).chain
-      (Fin (m + 1) → CPolynomial F) (batchRel ω s d) :=
-  .cons (V := Choreo.oracleVerifier (batchRound G)) (draw := batchDraw S)
-    (batchRel ω s d) (Choreo.oracleProver (batchRound G)) fun _ => provers ω s hs d l
+/-- **Perfect completeness of batched FRI**: if each input word is the evaluation on `ω` of a
+polynomial of degree less than `2 ^ (∑ j, s j) * d` (`batchRel`), every honest run of
+`batchedFri` accepts, and FRI's final relation `finalRel` holds. The batching round
+(`batchRound_perfectlyComplete`) and FRI (`fri_perfectlyComplete`) compose by
+`Choreo.PerfectlyComplete.bind`. -/
+theorem batchedFri_perfectlyComplete :
+    PerfectlyComplete (batchedFri ω s hs d l G) (batchRel ω s d) (finalRel ω s d) :=
+  (batchRound_perfectlyComplete ω s d G).bind (fri_perfectlyComplete ω s hs d l)
 
-/-- **The honest provers of `batchedChain` are complete with error `0`**: the batching round by
-`batchRound_completeness`, and FRI by `provers_complete`. -/
-theorem batchedProvers_complete : (batchedProvers ω s hs d l G).Complete 0 :=
-  (StageChain.Provers.complete_cons _ _ _ (batchRound_completeness ω s d G) fun _ =>
-    provers_complete ω s hs d l).mono (add_zero 0).le
-
-/-- **Perfect completeness of batched FRI**, for every stateless challenge implementation: if each
-input word is the evaluation on `ω` of a polynomial of degree less than `2 ^ (∑ j, s j) * d`
-(`batchRel`), the honest provers make the verifier of `batchedChain` accept, and FRI's final
-relation `finalRel` holds. The theorem assumes what FRI's `chain_completeness` assumes, the schedule
-fit `hs`, and nothing about the generator `G`. -/
-theorem batchedChain_completeness
-    (challenges : QueryImpl (challengeSpec oracleRoles (batchedChain ω s hs d l G).chain.protocol)
-      ProbComp) :
-    ((batchedProvers ω s hs d l G).reduction (batchedChain ω s hs d l G).compatibility).completeness
-      (.ofStateless challenges) (batchRel ω s d) (finalRel ω s d) 0 :=
-  (batchedProvers ω s hs d l G).completeness _ (batchedProvers_complete ω s hs d l G) challenges
+/-- **Completeness of batched FRI**: the oracle reduction of `batchedFri` is complete with error
+`0` from `batchRel` to FRI's final relation `finalRel`, for every challenge oracle. The theorem
+assumes what FRI's `fri_completeness` assumes, the schedule fit `hs`, and nothing about the
+generator `G`. -/
+theorem batchedFri_completeness
+    (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles (batchedFriProtocol F S n k l))) :
+    (Choreo.oracleReduction (batchedFri ω s hs d l G)).completeness oracle (batchRel ω s d)
+      (finalRel ω s d) 0 :=
+  (batchedFri_perfectlyComplete ω s hs d l G).completeness oracle
 
 end Fri.Choreo

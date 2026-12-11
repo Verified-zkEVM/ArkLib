@@ -18,15 +18,14 @@ evaluations of `X ^ 3 + 2 * X + 5` and of `X ^ 2 + 1`, with the generator `x ↦
 
 1. The batching round, run on its own with the seed `3`, outputs the combined word and the
    combined polynomial, and the combined word agrees with the combined polynomial.
-2. The whole composed reduction, `(batchedProvers …).reduction` run with
-   `batchedChain.challengeImpl` and uniform challenges, accepts the honest words with eight queries
-   and with none.
+2. The oracle reduction of the whole block `batchedFri`, run with uniform challenges
+   (`Choreo.uniformDraw`), accepts the honest words with eight queries and with none.
 3. Runs that the verifier rejects. Every uniform sample is replaced by the constant `3`, so the
    runs are deterministic: the seed and the fold challenges are `3`, and every query position is
    `3`. A second word changed at the point `domain 3`, with the honest polynomials, fails the fold
    check at level `0` of the query at position `3`. A second word `x ↦ x ^ 4`, with the witness
    `X ^ 4`, fails the degree check of the final fold even with no queries.
-4. A log of the reads of the composed verifier, with the seed `3` and with the seed `0`. One
+4. A log of the reads of the verifier of `batchedFri`, with the seed `3` and with the seed `0`. One
    query to the exported word `0`, the combined word, reads input word `0` and input word `1` at
    the requested point, even when the coefficient of word `1` is `0`. One query to the exported
    word `1` reads the word that the prover sent, once, and no input word.
@@ -34,31 +33,31 @@ evaluations of `X ^ 3 + 2 * X + 5` and of `X ^ 2 + 1`, with the generator `x ↦
    `batchedProximityLanguage` and the changed words are not. At `1 / 8`, the equality case, the
    changed words are in the closed language, the seed `3` is bad for them (`BatchBad`), and the
    combined word that the batching round outputs is outside FRI's strict language.
-6. Axiom guards on the completeness and soundness theorems, and `batchedChain_soundness`
+6. Axiom guards on the completeness and soundness theorems, and `batchedFri_soundness`
    instantiated on the fixture at `θ = δ = 1 / 16` with eight queries, where item 5 shows that
    the changed words are outside the input language.
 -/
 
 /--
-info: 'Fri.Choreo.batchedChain_completeness' depends on axioms: [propext, Classical.choice,
+info: 'Fri.Choreo.batchedFri_completeness' depends on axioms: [propext, Classical.choice,
  Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Fri.Choreo.batchedChain_completeness
+#print axioms Fri.Choreo.batchedFri_completeness
 
 /--
-info: 'Fri.Choreo.batchedChain_rbrSoundness' depends on axioms: [propext, Classical.choice,
+info: 'Fri.Choreo.batchedFri_rbrSoundness' depends on axioms: [propext, Classical.choice,
  Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Fri.Choreo.batchedChain_rbrSoundness
+#print axioms Fri.Choreo.batchedFri_rbrSoundness
 
 /--
-info: 'Fri.Choreo.batchedChain_soundness' depends on axioms: [propext, Classical.choice,
+info: 'Fri.Choreo.batchedFri_soundness' depends on axioms: [propext, Classical.choice,
  Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
-#print axioms Fri.Choreo.batchedChain_soundness
+#print axioms Fri.Choreo.batchedFri_soundness
 
 namespace Fri.Choreo.BatchedTest
 
@@ -136,21 +135,23 @@ private def batchRun :=
     points.all fun y ↦ batchRun.2.1.1.2 0 y == batchRun.2.1.2.eval y,
     batchRun.2.1.2.natDegree)
 
-/-! ### The composed reduction -/
+/-! ### The whole block -/
 
 /-- Uniform challenges in `ZMod 17 = Fin 17`. -/
 private instance : SampleableType (ZMod 17) := inferInstanceAs (SampleableType (Fin 17))
 
+/-- The protocol of batched FRI on the fixture with `l` queries. -/
+private abbrev bfriProto (l : ℕ) : OracleProtocol := batchedFriProtocol (ZMod 17) (ZMod 17) 3 1 l
+
 /-- Batched FRI with `l` queries. -/
-private def bfri (l : ℕ) := batchedChain domain schedule scheduleFits 1 l gen
+private def bfri (l : ℕ) := batchedFri domain schedule scheduleFits 1 l gen
 
 /-- The whole reduction with `l` queries, from the words `ws` and the witness `ps`, with every
-challenge drawn by `(bfri l).chain.challengeImpl`. -/
+challenge drawn uniformly by `uniformDraw (bfriProto l)`. -/
 private def batchedOutcome (l : ℕ) (ws : Fin 2 → ZMod 17 → ZMod 17)
     (ps : Fin 2 → CPolynomial (ZMod 17)) :=
-  simulateQ (bfri l).chain.challengeImpl
-    (((batchedProvers domain schedule scheduleFits 1 l gen).reduction
-      (bfri l).compatibility).runOutcome () ws ps)
+  simulateQ (QueryImpl.id' unifSpec + QueryImpl.mk (uniformDraw (bfriProto l)))
+    ((Choreo.oracleReduction (bfri l)).runOutcome () ws ps)
 
 /-- Whether the whole reduction accepts, with uniform challenges drawn in `IO`. -/
 private def batchedAccepts (l : ℕ) (ws : Fin 2 → ZMod 17 → ZMod 17)
@@ -183,10 +184,10 @@ private def acceptsAtThree (l : ℕ) (ws : Fin 2 → ZMod 17 → ZMod 17)
     acceptsAtThree 8 (words ![polys 0, CPolynomial.X ^ 4]) ![polys 0, CPolynomial.X ^ 4],
     acceptsAtThree 0 (words ![polys 0, CPolynomial.X ^ 4]) ![polys 0, CPolynomial.X ^ 4])
 
-/-! ### Reads of the composed verifier -/
+/-! ### Reads of the verifier -/
 
-/-- One read of the composed verifier: `some (i, y)` for a query `(i, y)` to the input words, and
-`none` for a query to a word that the prover sent. -/
+/-- One read of the verifier of `batchedFri`: `some (i, y)` for a query `(i, y)` to the input
+words, and `none` for a query to a word that the prover sent. -/
 private abbrev Read := Option (Fin 2 × ZMod 17)
 
 /-- Answer the queries of the input words and of the prover's words from `data`, and append each
@@ -207,13 +208,14 @@ private def loggingAnswer {M : OracleBundle}
 whose uniform samples all come from `coins`, with whether its answer is the value of word `j`. -/
 private def queryLog (coins : QueryImpl unifSpec Id) (j : Fin 2) : Bool × List Read :=
   let outcome := Id.run (simulateQ coins (batchedOutcome 1 (words polys) polys))
-  let v := toView (bfri 1).chain.protocol outcome.1
-  let data : (pathBundle (batchInput (ZMod 17) 1).bundle (bfri 1).chain.protocol v.path).Data :=
-    (words polys, viewMessages (bfri 1).chain.protocol outcome.1)
+  let V := Choreo.oracleVerifier (bfri 1)
+  let v := toView (bfriProto 1) outcome.1
+  let data : (pathBundle (batchInput (ZMod 17) 1).bundle (bfriProto 1) v.path).Data :=
+    (words polys, viewMessages (bfriProto 1) outcome.1)
   let r := ((simulateQ (loggingAnswer data)
-    (((bfri 1).verifier.outputMap () v).impl (j, domain 5))).run [] : Id _)
+    ((V.outputMap () v).impl (j, domain 5))).run [] : Id _)
   let value : ZMod 17 := r.1
-  (value == ((bfri 1).verifier.outputMap () v).f data j (domain 5), r.2)
+  (value == (V.outputMap () v).f data j (domain 5), r.2)
 
 -- The query point `domain 5` is `3 * 2 ^ 5 = 11`. With the seed `3` (`threeCoins`) and with the
 -- seed `0` (`noCoins`), a query to the combined word `0` reads input word `0` and then input word
@@ -446,13 +448,13 @@ example : ((), changedWords) ∈ batchedProximityLanguage domain schedule 1 (1 /
 /-! ### Soundness -/
 
 open scoped ENNReal NNReal in
-/-- Soundness of the composed verifier of the fixture with eight queries and radii
+/-- Soundness of the verifier of `batchedFri` on the fixture with eight queries and radii
 `θ = δ = 1 / 16`. The input language at `1 / 16` contains the honest words
 (`words_mem_language`) and not the changed words (`changedWords_not_mem_language`), so the bound
 applies to the changed words. At these radii every agreement test needs full agreement on its
 domain, and the reviewer's calculation outside Lean bounds the error by
 `3 / 17 + (15 / 16) ^ 8 < 1`. No Lean theorem here certifies that number. -/
-example : (bfri 8).verifier.soundness (.ofStateless ⟨(bfri 8).chain.draw⟩)
+example : (Choreo.oracleVerifier (bfri 8)).soundness (.ofStateless ⟨uniformDraw (bfriProto 8)⟩)
     (batchedProximityLanguage domain schedule 1 (1 / 16)) Set.univ
     (ProximityGap.caError gen
         ((ReedSolomon.code domain (2 ^ (∑ j, (schedule j : ℕ)) * 1) :
@@ -460,6 +462,6 @@ example : (bfri 8).verifier.soundness (.ofStateless ⟨(bfri 8).chain.draw⟩)
         (1 / 16) (1 / 16) +
       ∑ j, (foldingError (ω := domain) schedule 1 (1 / 16) j : ℝ≥0∞) +
       ENNReal.ofReal (1 - min (1 / 16) (((1 / 16 : ℝ≥0)) : ℝ)) ^ 8) :=
-  batchedChain_soundness domain schedule scheduleFits 1 8 gen (1 / 16) (1 / 16)
+  batchedFri_soundness domain schedule scheduleFits 1 8 gen (1 / 16) (1 / 16)
 
 end Fri.Choreo.BatchedTest

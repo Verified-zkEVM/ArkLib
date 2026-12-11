@@ -180,9 +180,10 @@ instance HasUniformChallenges.append (p₁ : OracleProtocol) (p₂ : Path p₁ �
     HasUniformChallenges (p₁.append p₂) :=
   ⟨h₁.uniform.append fun path => (h₂ path).uniform⟩
 
-/-- A loop's protocol has uniform challenges if every round and the tail have. -/
+/-- A loop's protocol has uniform challenges if each of its `n` rounds and the tail have. The
+rounds `i ≥ n` of the family `p` do not occur in the loop and need no evidence. -/
 instance HasUniformChallenges.repeatProtocol (p : ℕ → OracleProtocol) (n : ℕ) (q : OracleProtocol)
-    [h : ∀ i, HasUniformChallenges (p i)] [hq : HasUniformChallenges q] :
+    [h : ∀ i : Fin n, HasUniformChallenges (p i)] [hq : HasUniformChallenges q] :
     HasUniformChallenges (repeatProtocol p n q) :=
   ⟨UniformChallenges.repeat n (fun i => (h i).uniform) hq.uniform⟩
 
@@ -206,9 +207,9 @@ theorem uniformDraw_append (p₁ : OracleProtocol) (p₂ : Path p₁ → OracleP
   UniformChallenges.draw_append _ _
 
 /-- **The uniform sampler of a loop's protocol** is `repeatNodes` of the uniform samplers of the
-rounds and the tail. -/
+rounds and the tail. It needs evidence for the rounds `i < n` only. -/
 theorem uniformDraw_repeatProtocol (p : ℕ → OracleProtocol) (n : ℕ) (q : OracleProtocol)
-    [∀ i, HasUniformChallenges (p i)] [HasUniformChallenges q] :
+    [∀ i : Fin n, HasUniformChallenges (p i)] [HasUniformChallenges q] :
     uniformDraw (repeatProtocol p n q) =
       repeatNodes n q (fun i => uniformDraw (p i)) (uniformDraw q) :=
   UniformChallenges.draw_repeat _ _ _
