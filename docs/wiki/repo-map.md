@@ -222,8 +222,9 @@ home_page/            site assets and assembled website root
   evaluation domains (injective node families), interpolation, the node set as a `Finset`, the
   roots-of-unity points with nodal polynomial `X ^ n - 1`, and the certified
   `FiniteDomainQuotient.rootsOfUnityDomain`. `Data/Polynomial/CyclicAccumulator.lean` defines the
-  normalized cyclic accumulator, its honest interpolant, and the boundary and recurrence residuals
-  `Z(ωX) · Q - Z · N` with their degree budgets. `Data/Polynomial/FiniteDomainQuotient.lean`
+  normalized cyclic accumulator, its honest interpolant, the boundary residual `L₀ · (Z - 1)`
+  at the domain's first node, and the recurrence residual `Z(ωX) · Q - Z · N`, with their degree
+  budgets. `Data/Polynomial/FiniteDomainQuotient.lean`
   defines `FiniteDomainQuotient.Domain`, a finite set with a certified nodal evaluation.
   `Plonk/Assembly/Reduction.lean` composes the wire reveal, grand product, batch and quotient zero
   test into one oracle reduction: `Plonk.Assembly.oracleReduction_completeness` has completeness

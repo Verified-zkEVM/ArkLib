@@ -16,14 +16,17 @@ public import Mathlib.Algebra.Polynomial.Degree.Lemmas
 A grand-product argument shows that two polynomials `N` and `Q` have the same product over the
 `n`-th roots of unity `1, ω, …, ω ^ (n - 1)`. The prover sends an accumulator polynomial `Z`, and
 the verifier checks the normalization `Z(1) = 1` and the recurrence
-`Z(ω x) · Q(x) = Z(x) · N(x)` at every root of unity `x`. This file proves that these checks
-characterize equal products, and it states them as the vanishing of two residual polynomials.
+`Z(ω x) · Q(x) = Z(x) · N(x)` at every root of unity `x`. This file proves that the checks imply
+equal products, and it states them as the vanishing of two residual polynomials.
 
-The recurrence holds in multiplication form, without division. It therefore forces equal
-products even when some factor `Q(ω ^ i)` is zero (`CyclicAccumulator.accumulator_products_eq`).
-Conversely, if every `Q(ω ^ i)` is nonzero and the products agree, then the honest accumulator
-satisfies both checks. Its value at `ω ^ i` is the prefix product of the ratios `N / Q`
-(`CyclicAccumulator.honestAccumulator_relation`).
+The recurrence holds in multiplication form, without division. A normalized accumulator therefore
+forces equal products even when some factor `Q(ω ^ i)` is zero
+(`CyclicAccumulator.accumulator_products_eq`). The checks do not characterize equal products:
+over `ZMod 5` with `ω = -1`, the polynomials `N = X + 1` and `Q = X - 1` have equal products over
+`{1, -1}`, yet no accumulator satisfies both checks. The converse holds for the honest
+construction under two extra conditions. If `0 < n`, every `Q(ω ^ i)` is nonzero and the
+products agree, then the honest accumulator satisfies both checks. Its value at `ω ^ i` is the
+prefix product of the ratios `N / Q` (`CyclicAccumulator.honestAccumulator_relation`).
 
 The recurrence residual is `Z(ωX) · Q - Z · N`. GWZC19 writes the permutation residual with the
 opposite sign. A client that needs the paper's sign negates this residual.
