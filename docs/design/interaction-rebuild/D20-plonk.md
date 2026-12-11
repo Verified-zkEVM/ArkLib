@@ -313,8 +313,7 @@ certified finite domain `D` (section 4.5). They are as general as the legacy com
 `hω : IsPrimitiveRoot ω N` and `hN : 0 < N`. PLONK instantiates `H` with `rootsOfUnityPoints ix.ω
 ix.hω` and `D` with `ix.subgroupDomain`.
 
-The generic blocks live in `ArkLib/ProofSystem/VanishingCheck/`, a name that awaits the
-maintainer's confirmation (decision 8).
+The generic blocks live in `ArkLib/ProofSystem/VanishingCheck/` (decision 8).
 
 ### 4.1 `VanishingCheck.Residual`
 
