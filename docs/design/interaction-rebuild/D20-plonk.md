@@ -398,7 +398,7 @@ structure GrandProduct (F : Type) [Field F] [DecidableEq F] (Stmt : Type) (In : 
   `dN = dQ = 3 (N − 1)`, which gives `4 (N − 1)`.
 - **Completeness.** `grandProduct_perfectlyComplete`, from `honestAccumulator_relation`, which needs
   nonzero denominators and `0 < N`.
-- - **Soundness.** `grandProduct_rbrSoundness`, error `0`. The verifier draws no challenge. When the
+- **Soundness.** `grandProduct_rbrSoundness`, error `0`. The verifier draws no challenge. When the
   products differ, no `Z` with `Z(1) = 1` satisfies the recurrence: both endpoints of the
   telescoping product use `Z(1) = 1` (`accumulator_products_eq`).
 
@@ -537,10 +537,13 @@ points `rootsOfUnityPoints ω hω` and `evalNodal z = z ^ N − 1`. Its certific
      the root extractor `some ()` and the constant step maps, and
      `locallyBoundedOfNodes_toKnowledgeStateFunction` (`:87`) transfers the bound.
   3. The bridge certifies `S.toKnowledgeStateFunction.oracleStraightLineExtractor` with the decoder
-     map `fun _ _ _ => some ()` and the decoder premise at `d := ()`. A new lemma
-     `extractAlong_toKnowledgeStateFunction` gives `extractAlong = some ()` on every transcript by
-     the backward-fold induction of section 6.5. The extractor is then equal to the constant one
-     by `funext`.
+     map `fun _ _ _ => some ()` and the decoder premise at `d := ()`. A new public lemma
+     `extractAlong_toKnowledgeStateFunction` states `extractAlong = some ()` on every transcript.
+     Its proof is `rfl`: `extractAlong` applies the root extractor to the result of the backward
+     fold (`Security/RoundByRound/Extraction.lean:195–200`), and the root extractor that
+     `toKnowledgeStateFunction` installs ignores that result. PR 3b rewrites with the equation, so
+     that call sites need not unfold the definitions. The extractor is then equal to the constant
+     one by `funext`.
   4. The protocol has one challenge on every path, and the path sum is `d / |F|`.
 
   The new `zeroTestDecoder P D` is a `Unit` output decoder with the fields of `unitDecoder`
@@ -986,11 +989,9 @@ at claims in `relMid`. A client therefore proves the suffix bound for every clai
 
 **Why the events read the claim.** `CompleteOutside.bind` indexes the suffix events by the prefix
 transcript through the claim that prefix evaluation recovers, `Choreo.evalClaim (s₁ q.1) q.2 tr₁`.
-The prefix transcript selects the suffix events through that claim. This is sound because the
-suffix events in `CompleteOutside` depend only on the input claim. The prefix transcript cannot
-select a family of suffix events that depends on the prover's private state, since the transcript
-does not carry that state. For
-example, let a prefix privately sample a bit and pass it to the suffix without a move, let the
+This is sound because the suffix events in `CompleteOutside` depend only on the input claim. The
+prefix transcript cannot select a family of suffix events that depends on the prover's private
+state, since the transcript does not carry that state. For example, let a prefix privately sample a bit and pass it to the suffix without a move, let the
 suffix declare its next challenge bad when it equals that bit, and let the honest prover send an
 equality flag that the verifier checks. Each suffix has error `1/2`, but a transcript-only family
 that covers both private bits flags both challenges and has error `1`. The API excludes such
@@ -1298,11 +1299,14 @@ degree at most `d`, which the repointed zero test states too.
 
 **What the legacy batch proves.** `Component/GeneratorBatch.lean` proves four things about the
 stage: query simulation of the batch oracle from the input oracles (`simulateQ_queryBatch`,
-`outputSimulation`, `:84–130`), a materialized verifier output (`output`, `:65`), perfect
-completeness (`oracleReduction_perfectCompleteness`, `:177`) and fixed-prefix knowledge
+`outputSimulation`, `:84–130`), a materialized verifier output (`output`, `:65`, which
+`oracleVerifier_toVerifier`, `:124`, shows the verifier returns), perfect completeness
+(`oracleReduction_perfectCompleteness`, `:177`) and fixed-prefix knowledge
 (`oracleVerifier_rbrKnowledgeSoundnessWith`, `:204–245`). Its output relation is definitionally the
-quotient test's input relation (`relOut_eq_quotient_relIn`, `:60`). Exporting a materialized
-polynomial alone would lose the query law and this direct handoff.
+quotient test's input relation (`relOut_eq_quotient_relIn`, `:60`). These are two separate
+guarantees. The query law comes from the query implementation. The direct quotient seam comes from
+the matching output carrier and vanishing relation, not from the query implementation. Exporting a
+materialized polynomial alone would lose the query law. The follow-up keeps both guarantees.
 
 **Follow-up.** A later PR ports the legacy batch as a component on the new layer. It needs no new
 Choreo framework. `OracleMap` (`Relation/OracleBundle.lean:133–164`) pairs materialized output data
