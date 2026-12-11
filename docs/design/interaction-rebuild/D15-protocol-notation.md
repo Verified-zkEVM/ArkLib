@@ -232,6 +232,26 @@ The security of a block with `run` and `repeat` lines follows from that of the s
   (`ArkLib/Interactive/Choreo/Knowledge.lean`) compose round-by-round knowledge soundness with
   per-round errors. `Choreo.rbrKnowledgeSoundness_of_rbrSoundness` gives it from round-by-round
   soundness for witness `Unit`.
+- `Choreo.srKnowledgeSoundness_of_rbrKnowledgeSoundness` and
+  `Choreo.fiatShamir_knowledgeSoundness_of_rbrKnowledgeSoundness`
+  (`ArkLib/Interactive/Choreo/FiatShamir.lean`) turn round-by-round knowledge soundness with the
+  sampler `Choreo.uniformDraw p` into state-restoration and Fiat–Shamir knowledge soundness of the
+  plain verifier `V.toPlain`, with error `(Q + k) * e`. The step between them,
+  `Choreo.toPlain_rbrKnowledgeSoundnessOfNodes`, states round-by-round knowledge soundness of
+  `V.toPlain` with the sampler `challengeQueryImpl plainRoles p.toPlain` and the error of the
+  erased node at each plain challenge node. The corollaries need a decoder compatible with the
+  oracle statement (`hrel`) and every keyed challenge query counted toward the budget
+  (`hcounts`). The Fiat–Shamir game runs over `world.prod (.cached _)`, the product of the
+  ambient world and the cache of the keyed challenge oracle. The ambient oracle spec of
+  `V.toPlain` is empty, and `world` implements that empty spec. The plain theorem
+  `Verifier.fiatShamir_knowledgeSoundness_of_rbrKnowledgeSoundness` already takes any ambient
+  spec and world, and it applies to a verifier that queries an ambient hash oracle once that
+  verifier has round-by-round knowledge soundness over its world. The transport from a Choreo
+  statement to such a verifier, and a commitment compiler such as BCS, are intended, not
+  existing.
+  `ArkLibTest/Interactive/Choreo/FiatShamir.lean` follows a toy block from its `protocol`
+  definition to a Fiat–Shamir knowledge statement, and applies the Fiat–Shamir corollary to two
+  rounds of Sum-check with a positive error.
 - The challenge sampler is a parameter of each statement, never of the script.
   `Choreo.uniformDraw p` (`ArkLib/Interactive/Choreo/Draw.lean`) samples every challenge of `p`
   uniformly. `uniformDraw_append`, `uniformDraw_repeatProtocol` and

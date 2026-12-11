@@ -358,8 +358,27 @@ The [accounting boundary](03a-extractor-efficiency.md#proof-and-accounting-bound
 these certificates. The [native composition priorities](05-roadmap.md#native-resource-composition)
 own the remaining client and resource-closure work.
 
-**Open.** There is no interaction-layer rewinding extractor and no Fiat–Shamir or BCS bridge from
-state restoration. Record
+**Scripts.** `ArkLib/Interactive/Choreo/FiatShamir.lean` connects the Choreo knowledge API to
+state restoration and Fiat–Shamir. A script states round-by-round knowledge soundness of its
+oracle verifier with the uniform sampler `Choreo.uniformDraw p`.
+`Choreo.toPlain_rbrKnowledgeSoundnessOfNodes` turns that statement into round-by-round knowledge
+soundness of the plain verifier `V.toPlain` over every world for the empty spec, with the sampler
+`challengeQueryImpl plainRoles p.toPlain`. `Choreo.srKnowledgeSoundness_of_rbrKnowledgeSoundness`
+and `Choreo.fiatShamir_knowledgeSoundness_of_rbrKnowledgeSoundness` then give state-restoration
+and Fiat–Shamir knowledge soundness of `V.toPlain` with error `(Q + k) * e`, where `e` bounds the
+node errors and `k` bounds the challenges on a path. They apply when two conditions hold. The
+decoder must turn every valid decoded output witness of an accepted output into an output witness
+of the oracle statement (`hrel`). Every keyed challenge query must count toward the budget
+(`hcounts`). The Fiat–Shamir game runs over `world.prod (.cached _)`, the product of the ambient
+world and the cache of the keyed challenge oracle, and the theorem builds that cache itself.
+`ArkLibTest/Interactive/Choreo/FiatShamir.lean` applies both corollaries to a toy `protocol`
+block, and the Fiat–Shamir corollary to two rounds of Sum-check over `ZMod 17`, with error
+`1 / 17` at each challenge. No protocol under `ArkLib/ProofSystem/` applies them yet.
+
+**Open.** There is no interaction-layer rewinding extractor and no BCS bridge from state
+restoration. Fiat–Shamir knowledge soundness follows from round-by-round knowledge soundness
+through state restoration (`Verifier.fiatShamir_knowledgeSoundness_of_rbrKnowledgeSoundness` in
+`ArkLib/Interactive/FiatShamir/KnowledgeSoundness.lean`). Record
 [D12](interaction-rebuild/D12-resources-and-rewinding.md#5-rewinding-design-note) proposes the
 rewinding design. The `privateCoins` forms are the only randomized-adversary state-restoration
 results; coin sampling interleaved with oracle queries is not covered. No protocol under
