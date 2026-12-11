@@ -483,9 +483,9 @@ It holds for every `θ`, every `δ` and every output relation, with no hypothesi
 schedule fit `hs`. The extractor ignores the output witness, and the output relation `True` is
 the case to compare with the paper, where FRI has no output relation.
 
-The owner chose round-by-round knowledge soundness over straight-line knowledge soundness. The
-legacy development proves the straight-line form (`Fri/Spec/KnowledgeSoundness.lean`). The proof
-here imports none of it and transfers no theorem from it. The extraction algorithm and the
+This section proves the round-by-round form. The legacy development proves the straight-line form
+(`Fri/Spec/KnowledgeSoundness.lean`). The proof here imports none of it and transfers no theorem
+from it. The extraction algorithm and the
 recovery argument follow the legacy extractor and GMW25, Corollary 5.6.
 
 ### 8.1 Relations and witnesses
@@ -564,13 +564,14 @@ assumes a far input word, and the knowledge bound cannot. The query event instea
 failure of `finalRelation` at the extracted polynomial. That failure does not depend on the query
 vector. If `finalRelation` holds there, the event is empty. If it fails, no fold was bad, the
 final polynomial has degree less than `d`, and the extracted polynomial is not a close witness.
-Let `S` be the set of positions at which every fold check holds. Suppose
+Let `S` be the set of positions at which every fold check holds (`acceptingSet`). Suppose
 `|S| / 2 ^ n > 1 - min θ δ`. Then `|S| ≥ 2 ^ n (1 - θ)`, and the recovery lemma below shows that
 the extracted polynomial has degree less than `D` and agrees with the input word on `S`. Its
 relative distance from the input word is then at most `1 - |S| / 2 ^ n < min θ δ ≤ δ`, and it is
-a close witness, a contradiction. Hence `|S| / 2 ^ n ≤ 1 - min θ δ`, and `l` uniform positions
-all land in `S` with probability at most `ENNReal.ofReal (1 - min θ δ) ^ l`. The argument has no
-case split on the input word, and the error matches the soundness error.
+a close witness, a contradiction. Hence `|S| / 2 ^ n ≤ 1 - min θ δ` (`card_acceptingSet_div_le`),
+and `l` uniform positions all land in `S` with probability at most
+`ENNReal.ofReal (1 - min θ δ) ^ l`. The argument has no case split on the input word, and the
+error matches the soundness error.
 
 **The recovery lemma** (`extractPolynomial_spec`, GMW25 Corollary 5.6). Suppose no fold is bad,
 the final polynomial has degree less than `d`, and `|S| ≥ 2 ^ n (1 - θ)`. Then
@@ -596,8 +597,8 @@ For FRI each field reduces to an existing lemma:
 - **Full transcript** (condition 3). Each round's `hterminal` reads its output off the script's
   `eval` (`eval_foldRound`, `eval_finalFold`, `eval_queryRound`). A fold round with output
   relation `boundaryRelation (i + 1)` gives `boundaryRelation i` or `FoldBad` at its challenge,
-  by the case split of `safeBoundary_foldRound`. The final fold gives `boundaryRelation k` or
-  `FoldBad` once its degree check passes. The query round gives `finalRelation` at the extracted
+  by the `Fin.lastCases` split of `safeBoundary_foldRound`. The final fold gives
+  `boundaryRelation k` or `FoldBad` once its degree check passes. The query round gives `finalRelation` at the extracted
   polynomial, or its bad event, by a case split on that relation and the checks of
   `eval_queryRound`.
 - **The challenge bound** (Definition 4.2). A bad step at a challenge implies the round's bad
@@ -626,11 +627,10 @@ needed.
 - **Knowledge soundness and its transforms.** The interaction layer derives state-restoration and
   Fiat–Shamir knowledge soundness from round-by-round knowledge soundness of a plain verifier
   (`Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness`,
-  `Verifier.fiatShamir_knowledgeSoundness_of_rbrKnowledgeSoundness`). Both need the uniform draw
-  `challengeQueryImpl` of the plain protocol and `DecidableEq` on the input statement. FRI's input
-  holds a word `F → F`. Applying them to `(oracleVerifier (fri …)).toPlain` needs a bridge from
-  `uniformDraw` of the oracle protocol to `challengeQueryImpl` of its plain protocol, and finite
-  `F`. No corollary is stated (intended, not existing).
+  `Verifier.fiatShamir_knowledgeSoundness_of_rbrKnowledgeSoundness`). Both take the sampler
+  `challengeQueryImpl` of the plain protocol. `fri_rbrKnowledgeSoundness` is stated for the oracle
+  verifier with the sampler `uniformDraw` of the oracle protocol. No lemma relates the two
+  samplers for `toPlain`, and no corollary is stated (intended, not existing).
 - **Extraction cost.** The extractor runs at most `2 ^ n` position checks, each of `k + 1` fold
   checks, and one interpolation on at most `D` nodes. No theorem bounds its operations through
   `MeasuredExtraction` yet (intended, not existing). The legacy cost bounds
