@@ -84,8 +84,9 @@ to the final polynomial and to its length is not charged in `ExtractionCost.lean
   function of `fri` weakens the input relation `boundaryRelationNat 0` to `proximityRelation`
   (`KnowledgeStateFunction.weakenInput`), which is the same relation.
 * **End to end.** A straight-line or state-restoration knowledge theorem for `fri` with this
-  extractor and this budget is intended. It needs the measured straight-line extractor of #1765
-  and the state-restoration bridge of #1766, and it is not proved here.
+  extractor and this budget is intended, and it is not proved here. The straight-line form would
+  apply `Choreo.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness`. The Choreo
+  state-restoration theorem has no measured form yet.
 
 ## References
 

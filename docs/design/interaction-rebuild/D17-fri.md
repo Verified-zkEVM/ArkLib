@@ -770,8 +770,9 @@ and `OracleVerifier.appendKnowledgeStateFunction`, each with a local boundedness
     the query round's leaf stage, behind a guard on the size of `q`.
 - **End-to-end knowledge with a measured extractor.** A straight-line or state-restoration
   knowledge theorem for `fri` whose extractor is the composed program of section 8.7, with its
-  budget, is intended, not existing. It needs the measured straight-line extractor (#1765) and the
-  state-restoration bridge (#1766).
+  budget, is intended, not existing. The straight-line form would apply
+  `Choreo.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness` (#1768). The Choreo
+  state-restoration theorem (#1765) has no measured form yet.
 - **Batched FRI.** Knowledge soundness of `batchedFri` is intended, not existing.
 
 ### 8.7 The measured state function

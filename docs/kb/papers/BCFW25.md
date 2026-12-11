@@ -152,7 +152,9 @@ scheme or its compiler theorem has been formalized.
     Definition 4.2 bounds the extractor's running time at each round. The count covers declared
     arithmetic instructions only, and no theorem yet states knowledge soundness with this time
     bound. A straight-line or state-restoration knowledge theorem for FRI with this extractor is
-    intended, not existing, and needs #1765 and #1766.
+    intended, not existing. The straight-line form would apply
+    `Choreo.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness`, and the Choreo
+    state-restoration theorem has no measured form yet.
 
 ## Open Formalization Gaps
 
