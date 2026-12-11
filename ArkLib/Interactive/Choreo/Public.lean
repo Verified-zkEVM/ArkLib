@@ -31,6 +31,10 @@ what the verifier sees and does:
 * the verifier's named checks and query computations (`VerifierComp`), and its output statement
   and output oracles.
 
+`Choreo.Public` has five constructors: the six of `Choreo` except `proverUpdate`, the prover's
+private step. A named check is the derived step `Choreo.Public.check name ok k`, defined as
+`verifierRun (VerifierComp.check name ok) fun _ => k`, as for `Choreo.check`.
+
 The verifier projections `Public.verifier`, `Public.oracleVerifier` and their acceptance
 certificate `Public.oracleAccepts` are defined here, on the public part. `Choreo.toPublic` (in
 `Basic.lean`) forgets the prover, and `Choreo.verifier s` is by definition
@@ -44,6 +48,7 @@ noncomputable still has a computable verifier, by writing its public script dire
   output oracle bundle `Out` and output statement type `StmtOut`, whose protocol shape is
   `p : m.Tree`.
 * `Choreo.PlainPublic`: a plain-mode public script with no input or output oracles.
+* `Choreo.Public.check`: a named check of the verifier, derived from `verifierRun`.
 * `Choreo.Public.eval`: the checks, output statement and output oracle data of a public script on
   a full transcript, computed from the concrete oracle data.
 * `Choreo.Public.compile`: an oracle-mode public script, a view of the transcript and routes to
@@ -56,6 +61,8 @@ noncomputable still has a computable verifier, by writing its public script dire
 
 ## Main statements
 
+* `Choreo.Public.eval_check`, `Choreo.Public.compile_check`, `Choreo.Public.outputMap_check`: the
+  rules of `eval`, `compile` and `outputMap` for a check.
 * `Choreo.Public.eval_compile`, `Choreo.Public.outputMap_f`: on a full transcript, `compile` makes
   the checks of `eval` and returns its output statement, and `outputMap` materializes the output
   oracle data of `eval`.
@@ -144,11 +151,6 @@ inductive Public :
   | challenge {m : Mode} {c : OracleScope} {Out : OracleBundle} {StmtOut : Type}
       (C : Type) {rest : m.Tree} (k : C → Public m c Out StmtOut rest) :
       Public m c Out StmtOut (m.challenge C rest)
-  /-- The verifier makes a named check `ok`; it rejects if `ok` is false. The script continues
-  with `k`, and `compile` places the check before every query of `k`. -/
-  | check {m : Mode} {c : OracleScope} {Out : OracleBundle} {StmtOut : Type} {p : m.Tree}
-      (name : String) (ok : Bool) (k : Public m c Out StmtOut p) :
-      Public m c Out StmtOut p
   /-- The verifier runs a query-and-check computation `prog` in the middle of the protocol.
   Nothing is sent: the result `a : α` is bound for the rest of the script. -/
   | verifierRun {m : Mode} {c : OracleScope} {Out : OracleBundle} {StmtOut α : Type}
@@ -161,6 +163,15 @@ abbrev PlainPublic (StmtOut : Type) (p : Protocol) : Type 1 :=
   Public .plain (.base .empty) .empty StmtOut p
 
 namespace Public
+
+/-- **A named check in a public script.** The verifier checks the Boolean `ok` under the name
+`name`, rejects if it is false, and continues with `k`. As for `Choreo.check`, a check is a
+verifier program with no query and no result. It is therefore the step `verifierRun` with the
+program `VerifierComp.check name ok` rather than a constructor. `compile` places the check before
+every query of `k` (`compile_check`). -/
+def check {m : Mode} {c : OracleScope} {Out : OracleBundle} {StmtOut : Type} {p : m.Tree}
+    (name : String) (ok : Bool) (k : Public m c Out StmtOut p) : Public m c Out StmtOut p :=
+  .verifierRun (VerifierComp.check name ok) fun _ => k
 
 /-! ### Evaluation on a full transcript -/
 
@@ -181,13 +192,21 @@ def eval : {m : Mode} → {c : OracleScope} → {Out : OracleBundle} → {StmtOu
       (k (OracleMap.snd c.bundle (OracleBundle.of X I))).eval (d, x) tr
   | .plain, _, _, _, _, .challenge _ k, d, ⟨ch, tr⟩ => (k ch).eval d tr
   | .oracle, _, _, _, _, .challenge _ k, d, ⟨ch, tr⟩ => (k ch).eval d tr
-  | _, _, _, _, _, .check name ok k, d, tr =>
-      let (cs, out, outD) := k.eval d tr
-      (⟨name, ok⟩ :: cs, out, outD)
   | _, _, _, _, _, .verifierRun prog k, d, tr =>
       let (cs₁, a) := prog.eval d
       let (cs₂, out, outD) := (k a).eval d tr
       (cs₁ ++ cs₂, out, outD)
+
+/-- `eval` of a check: the check `⟨name, ok⟩` comes first, followed by the checks of the rest `k`,
+and the output is that of `k`. -/
+@[simp]
+theorem eval_check {m : Mode} {c : OracleScope} {Out : OracleBundle} {StmtOut : Type}
+    {p : m.Tree} (name : String) (ok : Bool) (k : Public m c Out StmtOut p) (d : c.bundle.Data)
+    (tr : Generic.Transcript m.roles p) :
+    (check name ok k).eval d tr =
+      let (cs, out, outD) := k.eval d tr
+      (⟨name, ok⟩ :: cs, out, outD) :=
+  rfl
 
 private theorem eval_checks_ite_eq_some_iff {α β : Type} (ev : List VerifierCheck × α × β)
     (out : α) :
@@ -273,15 +292,15 @@ view `v` of the transcript, the route `route` from the verifier's full oracle da
 current scope, and the route `msgs` to the oracle messages still to come on `v`'s path, `compile`
 returns the `VerifierComp` program over `FullB` that makes every check and query of the script
 along `v` and returns its output statement. Each oracle message moves from `msgs` into the scope;
-each `check` becomes a named check; each `verifierRun` and the final `decision` run their
-programs along `route`. Plain scripts are sent to `PUnit.unit`.
+each `verifierRun`, including a check, and the final `decision` run their programs along `route`.
+Plain scripts are sent to `PUnit.unit`.
 
 `compile` builds the program after a check whether or not the check holds: a `check` becomes
-`.checkThen name ok rest` with `rest` already in place, and `VerifierComp.bind` applies the
-continuation of a `verifierRun` as soon as its program returns. `VerifierComp.run` rejects at the
-first failed check and makes no later query, so the verdict and the oracle queries are those of a
-verifier that stops there. A rejecting transcript can still cost pure work after the failed check,
-up to the next query. -/
+`.checkThen name ok rest` with `rest` already in place (`compile_check`), and `VerifierComp.bind`
+applies the continuation of a `verifierRun` as soon as its program returns. `VerifierComp.run`
+rejects at the first failed check and makes no later query, so the verdict and the oracle queries
+are those of a verifier that stops there. A rejecting transcript can still cost pure work after
+the failed check, up to the next query. -/
 def compile {FullB Out : OracleBundle} {StmtOut : Type} :
     {m : Mode} → {c : OracleScope} → {p : m.Tree} →
     Public m c Out StmtOut p → CompileType FullB c StmtOut m p
@@ -294,10 +313,18 @@ def compile {FullB Out : OracleBundle} {StmtOut : Type} :
         (route.pair ((OracleMap.fst _ _).comp msgs))
         ((OracleMap.snd (OracleBundle.of X I) _).comp msgs)
   | .oracle, _, _, .challenge _ k => fun ⟨ch, v⟩ route msgs => compile (k ch) v route msgs
-  | .oracle, _, _, .check name ok k => fun v route msgs =>
-      .checkThen name ok (compile k v route msgs)
   | .oracle, _, _, .verifierRun prog k => fun v route msgs =>
       (prog.mapBundle (c' := .base FullB) route).bind fun a => compile (k a) v route msgs
+
+/-- `compile` of a check is the check followed by the compiled rest: the compiled verifier makes
+the check before every query of `k`. -/
+@[simp]
+theorem compile_check {FullB Out : OracleBundle} {c : OracleScope} {StmtOut : Type}
+    {p : OracleProtocol} (name : String) (ok : Bool) (k : Public .oracle c Out StmtOut p)
+    (v : ViewTranscript p) (route : OracleMap FullB c.bundle)
+    (msgs : OracleMap FullB (oracleMessageBundle p v.path)) :
+    (check name ok k).compile v route msgs = .checkThen name ok (k.compile v route msgs) :=
+  rfl
 
 /-- The type of `outputMap` at mode `m`: `PUnit` for plain scripts, which `outputMap` does not
 interpret, and an oracle map into the output oracles for oracle scripts. -/
@@ -325,11 +352,19 @@ def outputMap {FullB Out : OracleBundle} {StmtOut : Type} :
         (route.pair ((OracleMap.fst _ _).comp msgs))
         ((OracleMap.snd (OracleBundle.of X I) _).comp msgs)
   | .oracle, _, _, .challenge _ k => fun ⟨ch, v⟩ route msgs => outputMap (k ch) v route msgs
-  | .oracle, _, _, .check _ _ k => fun v route msgs => outputMap k v route msgs
   | .oracle, _, _, .verifierRun prog k => fun v route msgs =>
       OracleMap.bind (prog.value route) (fun d => (prog.eval (route.f d)).2)
         (fun d => VerifierComp.simulate_value route d prog)
         fun a => outputMap (k a) v route msgs
+
+/-- A check does not change the output oracles: `outputMap` of a check is that of the rest. -/
+@[simp]
+theorem outputMap_check {FullB Out : OracleBundle} {c : OracleScope} {StmtOut : Type}
+    {p : OracleProtocol} (name : String) (ok : Bool) (k : Public .oracle c Out StmtOut p)
+    (v : ViewTranscript p) (route : OracleMap FullB c.bundle)
+    (msgs : OracleMap FullB (oracleMessageBundle p v.path)) :
+    (check name ok k).outputMap v route msgs = k.outputMap v route msgs :=
+  rfl
 
 private def EvalCompileProp (FullB Out : OracleBundle) (StmtOut : Type) :
     {m : Mode} → {c : OracleScope} → {p : m.Tree} → Public m c Out StmtOut p → Prop
@@ -368,12 +403,6 @@ private theorem eval_compile_aux {FullB Out : OracleBundle} {StmtOut : Type} :
       exact ih
   | .oracle, _, _, .challenge _ k => fun ⟨ch, tr⟩ route msgs fullData hmsgs =>
       eval_compile_aux (k ch) tr route msgs fullData hmsgs
-  | .oracle, _, _, .check name ok k => fun tr route msgs fullData hmsgs => by
-      have ⟨ih1, ih2⟩ := eval_compile_aux k tr route msgs fullData hmsgs
-      refine ⟨?_, ih2⟩
-      change VerifierComp.eval (c := .base FullB) fullData
-        (VerifierComp.checkThen name ok (k.compile (toView _ tr) route msgs)) = _
-      simp only [VerifierComp.eval, ih1, eval]
   | .oracle, _, _, .verifierRun prog k => fun tr route msgs fullData hmsgs => by
       have ⟨ih1, ih2⟩ := eval_compile_aux (k (prog.eval (route.f fullData)).2) tr route msgs
         fullData hmsgs

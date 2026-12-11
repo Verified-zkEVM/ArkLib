@@ -41,6 +41,7 @@ checks become `check` steps (`Choreo.emitChecks`).
 
 ## Main statements
 
+* `Choreo.eraseAux_check`: the erasure of a check is the same check.
 * `Choreo.eval_eraseAux`: the erasure makes the same checks and has the same output as the
   script.
 * `Choreo.toPlain_oracleVerifier_eq_verifier_erase`:
@@ -81,7 +82,7 @@ def emitChecks {P Q α : Type} {p : Protocol} :
   induction cs with
   | nil => rfl
   | cons _ _ ih =>
-      simp only [emitChecks, eval, ih, List.cons_append]
+      simp only [emitChecks, eval_check, ih, List.cons_append]
 
 private theorem toProverStrategy_emitChecks {P Q α : Type} {p : Protocol} :
     (cs : List VerifierCheck) → (k : PlainChoreo P Q α p) → (q : P) →
@@ -117,11 +118,17 @@ def eraseAux {Out : OracleBundle} {P Q StmtOut : Type} :
       .challenge C fun ch => eraseAux (k ch) d
   | .oracle, _, _, .proverUpdate step k => fun d =>
       .proverUpdate (fun pState _ => step pState d) (eraseAux k d)
-  | .oracle, _, _, .check name ok k => fun d =>
-      .check name ok (eraseAux k d)
   | .oracle, _, _, .verifierRun prog k => fun d =>
       let (cs, a) := prog.eval d
       emitChecks cs (eraseAux (k a) d)
+
+/-- The erasure of a check is the same check, followed by the erasure of the rest. -/
+@[simp]
+theorem eraseAux_check {c : OracleScope} {Out : OracleBundle} {P Q StmtOut : Type}
+    {p : OracleProtocol} (name : String) (ok : Bool) (k : Choreo .oracle c Out P Q StmtOut p)
+    (d : c.bundle.Data) :
+    (check name ok k).eraseAux d = check name ok (k.eraseAux d) :=
+  rfl
 
 /-- **Oracle erasure.** The plain choreography of the plain reduction of `s`: its input statement
 is the input statement of `s` paired with the input oracle data, and its output statement is the
@@ -156,10 +163,6 @@ private theorem eval_eraseAux_aux {Out : OracleBundle} {P Q StmtOut : Type} :
       eval_eraseAux_aux (k (OracleMap.snd c.bundle (OracleBundle.of X I))) (d, x) tr
   | .oracle, _, _, .challenge _ k => fun d ⟨ch, tr⟩ => eval_eraseAux_aux (k ch) d tr
   | .oracle, _, _, .proverUpdate _ k => fun d tr => eval_eraseAux_aux k d tr
-  | .oracle, _, _, .check _ _ k => fun d tr => by
-      have ih := eval_eraseAux_aux k d tr
-      dsimp only [eraseAux] at ih ⊢
-      simp only [eval, ih]
   | .oracle, _, _, .verifierRun prog k => fun d tr => by
       have ih := eval_eraseAux_aux (k (prog.eval d).2) d tr
       dsimp only [eraseAux] at ih ⊢
@@ -290,8 +293,6 @@ private theorem toProverStrategy_eraseAux_aux {Out : OracleBundle} {Q StmtOut : 
       congr 1
       refine bind_congr fun p' => ?_
       exact congrArg pure (ih p')
-  | .oracle, _, _, _, .check _ _ k => fun d pState =>
-      toProverStrategy_eraseAux_aux k d pState
   | .oracle, _, _, _, .verifierRun prog k => fun d pState => by
       have ih := toProverStrategy_eraseAux_aux (k (prog.eval d).2) d pState
       dsimp only [eraseAux] at ih ⊢
