@@ -33,13 +33,16 @@ private def domain : _root_.QuotientZeroTest.Domain F :=
   _root_.QuotientZeroTest.finiteDomain F points
 
 private def honestPolynomial : Poly F 2 :=
-  ⟨nodal points, by rw [nodal_toPoly, Lagrange.natDegree_nodal]; decide⟩
+  ⟨nodal points, by
+    rw [CPolynomial.degreeLT_toPoly, Polynomial.mem_degreeLT, nodal_toPoly, Lagrange.degree_nodal]
+    exact_mod_cast (show points.card < 2 + 1 by decide)⟩
 
 private def falsePolynomial : Poly F 2 :=
-  ⟨CPolynomial.C 1, by simp⟩
+  ⟨CPolynomial.C 1, by
+    rw [CPolynomial.degreeLT_toPoly, CPolynomial.C_toPoly, Polynomial.mem_degreeLT]
+    exact Polynomial.degree_C_le.trans_lt (by decide)⟩
 
-private def zeroQuotient : Poly F (2 - points.card) :=
-  ⟨0, by simp⟩
+private def zeroQuotient : Poly F (2 - points.card) := 0
 
 private def honestStatement : Unit × ∀ i, _root_.QuotientZeroTest.OStmtIn F 2 i :=
   ((), fun _ => honestPolynomial)
@@ -89,7 +92,7 @@ example :
     have hzero := h 0 (by decide)
     simp [falsePolynomial] at hzero
   have hbound := Polynomial.prob_eval_eq_mul_nodal_le (S := points) (d := 2)
-    (by decide) hfalse falsePolynomial.property zeroQuotient.property
+    (by decide) hfalse (natDegree_toPoly_le falsePolynomial) (natDegree_toPoly_le zeroQuotient)
   have hpoints : domain.points = points := rfl
   simpa only [eval_eq, domain.evalNodal_eq, hpoints, ZMod.card, Nat.cast_ofNat] using hbound
 

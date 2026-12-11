@@ -7,8 +7,9 @@ module
 
 public import Mathlib.LinearAlgebra.Lagrange
 public import CompPoly.ToMathlib.Polynomial.Roots
-public import CompPoly.Univariate.DivisionCorrectness
+public import CompPoly.Univariate.DegreeLT
 public import ArkLib.Data.Probability.Instances
+public import ArkLib.ToCompPoly.Univariate.DegreeLT
 
 /-!
 # Quotient zero tests on finite domains
@@ -18,8 +19,9 @@ Monic division gives the unique quotient, including for the zero polynomial and 
 For a false vanishing claim, a fixed quotient of degree at most `d - S.card` passes a uniform
 evaluation check with probability at most `d / |F|`, provided `S.card ≤ d`.
 
-Bounded computable polynomials and monic division provide an executable quotient. Their
-mathematical specifications use Mathlib's polynomial representation. Evaluation of the nodal
+The computable polynomials of degree at most `d`, the carrier
+`CompPoly.CPolynomial.DegreeLT F (d + 1)`, and monic division provide an executable quotient.
+Their mathematical specifications use Mathlib's polynomial representation. Evaluation of the nodal
 polynomial is the finite product in `Lagrange.eval_nodal`; for multiplicative subgroups it is
 the power expression `x ^ n - 1`.
 -/
@@ -124,10 +126,15 @@ open CompPoly
 
 variable (F : Type*) [Field F] [BEq F] [LawfulBEq F]
 
-/-- A computable polynomial within an inclusive natural-degree budget. -/
-abbrev Poly (d : ℕ) := {p : CPolynomial F // p.toPoly.natDegree ≤ d}
+/-- A computable polynomial of degree at most `d`, the carrier of the quotient zero test. It is
+`CPolynomial.DegreeLT F (d + 1)`: the inclusive bound `d` is the strict bound `d + 1`. -/
+abbrev Poly (d : ℕ) := CPolynomial.DegreeLT F (d + 1)
 
 variable {F} {d : ℕ}
+
+/-- A polynomial in `Poly F d` has natural degree at most `d`. -/
+theorem natDegree_toPoly_le (p : Poly F d) : p.val.toPoly.natDegree ≤ d :=
+  Polynomial.natDegree_le_of_degree_le (CPolynomial.degree_toPoly_le p)
 
 /-- Horner evaluation of a bounded polynomial. -/
 def eval (p : Poly F d) (z : F) : F := CPolynomial.evalHorner z p.val
@@ -145,24 +152,28 @@ theorem nodal_toPoly (S : Finset F) : (nodal S).toPoly = Lagrange.nodal S id := 
   classical
   simp [nodal, Lagrange.nodal]
 
-/-- Monic division computes a quotient within the remaining degree budget. -/
+/-- The computable nodal polynomial is monic. -/
+theorem nodal_monic (S : Finset F) : (nodal S).monic := by
+  rw [CPolynomial.monic_toPoly_iff, nodal_toPoly]
+  exact Lagrange.nodal_monic
+
+/-- The computable nodal polynomial of `S` has natural degree `#S`. -/
+theorem natDegree_nodal (S : Finset F) : (nodal S).natDegree = S.card := by
+  rw [CPolynomial.natDegree_toPoly, nodal_toPoly, Lagrange.natDegree_nodal]
+
+/-- The quotient of `f` by the nodal polynomial of `S`, computed by monic division. Its degree is
+at most `d - #S`. -/
 def quotient (S : Finset F) (f : Poly F d) : Poly F (d - S.card) :=
-  ⟨f.val.divByMonic (nodal S), by
-    rw [CPolynomial.divByMonic_toPoly_eq_divByMonic _ _ (by
-      rw [CPolynomial.monic_toPoly_iff, nodal_toPoly]
-      exact Lagrange.nodal_monic), nodal_toPoly,
-      Polynomial.natDegree_divByMonic _ Lagrange.nodal_monic, Lagrange.natDegree_nodal]
-    exact Nat.sub_le_sub_right f.property _⟩
+  CPolynomial.DegreeLT.castLE (by rw [natDegree_nodal]; omega)
+    (CPolynomial.DegreeLT.divByMonic f (nodal S) (nodal_monic S))
 
 /-- A vanishing polynomial equals the computed quotient times its nodal polynomial. -/
 theorem quotient_identity (S : Finset F) (f : Poly F d)
     (hf : Polynomial.ZeroOn S f.val.toPoly) :
     f.val.toPoly = (quotient S f).val.toPoly * Lagrange.nodal S id := by
   obtain ⟨q, hq⟩ := Polynomial.zeroOn_iff_nodal_dvd.mp hf
-  change f.val.toPoly = (f.val.divByMonic (nodal S)).toPoly * Lagrange.nodal S id
-  rw [CPolynomial.divByMonic_toPoly_eq_divByMonic _ _ (by
-    rw [CPolynomial.monic_toPoly_iff, nodal_toPoly]
-    exact Lagrange.nodal_monic), nodal_toPoly, hq,
+  rw [quotient, CPolynomial.DegreeLT.val_castLE, CPolynomial.DegreeLT.val_divByMonic,
+    CPolynomial.divByMonic_toPoly_eq_divByMonic _ _ (nodal_monic S), nodal_toPoly, hq,
     Polynomial.mul_divByMonic_cancel_left _ Lagrange.nodal_monic, mul_comm]
 
 end FiniteDomainQuotient

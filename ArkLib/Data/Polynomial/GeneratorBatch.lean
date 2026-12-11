@@ -151,28 +151,47 @@ open CompPoly
 
 variable (F : Type*) [Field F] [BEq F] [LawfulBEq F]
 
-/-- A computable polynomial within a strict natural-degree budget. -/
-abbrev Poly (d : ℕ) := {p : CPolynomial F // p.toPoly.natDegree < d}
+/-- A computable polynomial of degree less than `d`, the carrier of the polynomials that a
+generator batch combines. It is `CPolynomial.DegreeLT F d`.
+
+The cutoff bounds the degree, not the natural degree. At `d = 0` the carrier contains the zero
+polynomial, whereas no polynomial satisfies `p.toPoly.natDegree < 0`. For `d ≥ 1` the two bounds
+agree. -/
+abbrev Poly (d : ℕ) := CPolynomial.DegreeLT F d
 
 variable {F} {d k : ℕ}
 
-/-- Compute a weighted batch within the quotient zero test's polynomial budget. -/
-abbrev batch (hd : 0 < d) (f : Fin k → Poly F d) (w : Fin k → F) :
-    FiniteDomainQuotient.Poly F d :=
-  ⟨∑ i, w i • (f i).val, by
-    rw [CPolynomial.toPoly_sum]
-    simp only [CPolynomial.toPoly_smul]
-    exact (Polynomial.natDegree_generatorBatch_lt hd w (fun i => (f i).property)).le⟩
+/-- A polynomial in `Poly F d` has natural degree less than `d`, for a positive cutoff `d`. -/
+theorem natDegree_toPoly_lt (hd : 0 < d) (p : Poly F d) : p.val.toPoly.natDegree < d := by
+  by_cases h0 : p.val.toPoly = 0
+  · rw [h0, Polynomial.natDegree_zero]
+    exact hd
+  · exact (Polynomial.natDegree_lt_iff_degree_lt h0).mpr
+      (Polynomial.mem_degreeLT.mp (CPolynomial.degreeLT_toPoly.mp p.property))
+
+/-- A weighted sum of polynomials of degree less than `d` has degree less than `d`. -/
+theorem sum_smul_mem_degreeLT (f : Fin k → Poly F d) (w : Fin k → F) :
+    ∑ i, w i • (f i).val ∈ CPolynomial.degreeLT (R := F) d := by
+  rw [CPolynomial.degreeLT_toPoly, Polynomial.mem_degreeLT, CPolynomial.toPoly_sum]
+  simp only [CPolynomial.toPoly_smul]
+  exact Polynomial.degree_generatorBatch_lt _ w d fun i =>
+    Polynomial.mem_degreeLT.mp (CPolynomial.degreeLT_toPoly.mp (f i).property)
+
+/-- The weighted sum `∑ i, w i • f i` of polynomials of degree less than `d`, computed with
+computable polynomials. It lies in the carrier of the quotient zero test, whose polynomials have
+degree at most `d`. `Polynomial.generatorBatch` is the same operation on Mathlib polynomials. -/
+abbrev batch (f : Fin k → Poly F d) (w : Fin k → F) : FiniteDomainQuotient.Poly F d :=
+  CPolynomial.DegreeLT.castLE d.le_succ ⟨∑ i, w i • (f i).val, sum_smul_mem_degreeLT f w⟩
 
 /-- The executable batch represents the mathematical weighted batch. -/
-theorem batch_toPoly (hd : 0 < d) (f : Fin k → Poly F d) (w : Fin k → F) :
-    (batch hd f w).val.toPoly = Polynomial.generatorBatch (fun i => (f i).val.toPoly) w := by
+theorem batch_toPoly (f : Fin k → Poly F d) (w : Fin k → F) :
+    (batch f w).val.toPoly = Polynomial.generatorBatch (fun i => (f i).val.toPoly) w := by
   simp [Polynomial.generatorBatch]
 
 /-- The executable batch satisfies the same strict degree budget as its inputs. -/
 theorem batch_natDegree_lt (hd : 0 < d) (f : Fin k → Poly F d) (w : Fin k → F) :
-    (batch hd f w).val.toPoly.natDegree < d := by
+    (batch f w).val.toPoly.natDegree < d := by
   rw [batch_toPoly]
-  exact Polynomial.natDegree_generatorBatch_lt hd w (fun i => (f i).property)
+  exact Polynomial.natDegree_generatorBatch_lt hd w fun i => natDegree_toPoly_lt hd (f i)
 
 end GeneratorBatch

@@ -40,10 +40,16 @@ private def cosets : CosetLabels domain where
 
 private def circuit : ConstraintSystem F 2 2 := ![Gate.add 0 0 1, Gate.add 0 0 1]
 
-private def wires (c : Fin 3) : GeneratorBatch.Poly F 2 :=
-  ⟨CompPoly.CPolynomial.C (![1, 1, 2] c), by simp⟩
+/-- A constant polynomial has degree less than every positive cutoff. -/
+private theorem C_mem_degreeLT {n : ℕ} (hn : 0 < n) (c : F) :
+    CompPoly.CPolynomial.C c ∈ CompPoly.CPolynomial.degreeLT (R := F) n := by
+  rw [CompPoly.CPolynomial.degreeLT_toPoly, CompPoly.CPolynomial.C_toPoly, Polynomial.mem_degreeLT]
+  exact Polynomial.degree_C_le.trans_lt (by exact_mod_cast hn)
 
-private def publicInput : GeneratorBatch.Poly F 2 := ⟨0, by simp⟩
+private def wires (c : Fin 3) : GeneratorBatch.Poly F 2 :=
+  ⟨CompPoly.CPolynomial.C (![1, 1, 2] c), C_mem_degreeLT (by decide) _⟩
+
+private def publicInput : GeneratorBatch.Poly F 2 := 0
 
 private def noQueries : QueryImpl []ₒ Id where
   toFun q := nomatch q
@@ -111,10 +117,10 @@ private def quotientVerified :=
 
 private def forgedOracles : ∀ i, Batch.OStmtOut F 2 i
   | .inl i => batchRun.2.1.2 (.inl i)
-  | .inr _ => ⟨CompPoly.CPolynomial.C 1, by simp⟩
+  | .inr _ => ⟨CompPoly.CPolynomial.C 1, C_mem_degreeLT (Nat.succ_pos _) _⟩
 
 private def forgedTranscript : (Quotient.pSpec 16 primitive (by decide)).FullTranscript
-  | ⟨0, _⟩ => ⟨0, by simp⟩
+  | ⟨0, _⟩ => ⟨0, CompPoly.CPolynomial.zero_mem_degreeLT _⟩
   | ⟨1, _⟩ => (5 : F)
 
 private def forgedVerified :=
