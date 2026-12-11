@@ -21,12 +21,18 @@ straight-line extractor of that function on concrete outcomes.
    in `committedLang`.
 3. Classical knowledge soundness of the first step with this extractor and error `0`
    (`OracleVerifier.classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundness`).
-4. Classical knowledge soundness of the toy protocol from its round-by-round statement, for the
+4. Measured extraction for the first step. Stage programs over the instruction kinds `Instr`
+   count one `read` at the step, and a decoder program counts one `decode`. Run on accepted and
+   rejected outcomes, the measured extractor returns what `extractOutcome` returns and fits its
+   budget. The measured Choreo theorem
+   (`Choreo.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness`) gives knowledge
+   soundness with error `0`, the program that the extractor runs, and that budget.
+5. Classical knowledge soundness of the toy protocol from its round-by-round statement, for the
    oracle verifier (`Choreo.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness`) and for the
    plain verifier (`Verifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness_uniform`).
-5. Classical knowledge soundness of two rounds of Sum-check over `ZMod 17`, with the positive
+6. Classical knowledge soundness of two rounds of Sum-check over `ZMod 17`, with the positive
    error `2 / 17`.
-6. The new theorems use only the standard axioms.
+7. The new theorems use only the standard axioms.
 -/
 
 open Interactive Interactive.Choreo Interaction OracleComp OracleSpec PFunctor
@@ -150,7 +156,169 @@ theorem commitStep_classicalKnowledgeSoundnessWith
   exact AdversaryModel.knowledgeSoundnessWith_mono h
     (iSup_le fun _ => (Finset.sum_eq_zero fun _ _ => rfl).le)
 
-/-! ### 4. Knowledge soundness of the toy protocol -/
+/-! ### 4. Measured extraction for the first step
+
+The extractor of the first step counts two kinds of instruction: reading the message at the step,
+and decoding the output witness. Named programs for the stage maps and the decoder make the
+extractor `commitExtractor` the run of a measured program, and the measured Choreo theorem bounds
+its cost. -/
+
+/-- The instructions that the measured extractor of the first step counts. -/
+inductive Instr
+  /-- Read the message at a step. -/
+  | read
+  /-- Decode the output witness. -/
+  | decode
+  deriving DecidableEq, Repr
+
+instance : Fintype Instr :=
+  ⟨{.read, .decode}, fun k => by cases k <;> decide⟩
+
+open PFunctor.FreeM (MeasuredProgram BudgetedProgram) in
+/-- The budgeted program that computes `f` with one instruction of kind `k`, whose answer is `f`
+at the input. -/
+def instruction {A B : Type} (k : Instr) (f : A → B) : BudgetedProgram f (Instr → ℕ) where
+  program :=
+    { View := A
+      view := id
+      Op := Unit
+      spec a _ := {b // b = f a}
+      program _ := .liftBind () fun b => .pure b.1
+      answer a _ := ⟨f a, rfl⟩
+      cost _ := Pi.single k 1 }
+  budget := Pi.single k 1
+  realizes _ := rfl
+  costAtMost _ := fun ⟨_, _⟩ => (add_zero _).le
+
+/-- Stage programs for `commitKnowledge`: the step map reads the message with one `read`
+instruction, and the root and leaf maps run without instructions. -/
+def commitStages : (commitKnowledge (F := F)).MeasuredStages (Instr → ℕ) where
+  root _ := .ofFun _
+  step stmt _ _ pathPrefix history :=
+    instruction .read ((commitKnowledge (F := F)).stageMap stmt pathPrefix history)
+  leaf _ _ _ := .ofFun _
+
+/-- The stage programs of `commitKnowledge` cost nothing at the root and the leaf and at most one
+`read` at each step. -/
+theorem commitStages_budgetAtMost :
+    (commitStages (F := F)).BudgetAtMost 0 (Pi.single .read 1) 0 where
+  root _ := le_rfl
+  step := fun _ _ _ _ _ => le_rfl
+  leaf _ _ _ := le_rfl
+
+/-- `commitKnowledge` with the stage programs `commitStages`. -/
+def commitMeasured : MeasuredKnowledgeStateFunction Instr oracleRoles (commitProtocol F)
+    (F × OracleBundle.empty.Data) (fun _ _ => Unit) (fun _ => F) squareRel
+    (fun stmt tr _ => (oracleVerifier (commitStep (F := F))).validAcceptance stmt tr
+      {out | out ∈ committedLang}) where
+  toKnowledgeStateFunction := commitKnowledge
+  stages := commitStages
+
+/-- The program of the decoder `fun _ _ _ => some ()`, with one `decode` instruction. -/
+def commitDecodeProgram (_ : F × OracleBundle.empty.Data)
+    (_ : OracleTranscript (commitProtocol F)) :
+    PFunctor.FreeM.BudgetedProgram (fun _ : Unit => some ()) (Instr → ℕ) :=
+  instruction .decode _
+
+/-- The program that `commitExtractor` runs at a statement and transcript. -/
+abbrev commitProgram :
+    Extractor.StraightLineProgram oracleRoles (commitProtocol F) (F × OracleBundle.empty.Data) F
+      (fun _ => Unit) (Instr → ℕ) :=
+  fun stmt tr => ((commitMeasured (F := F)).straightLineProgram commitDecodeProgram stmt tr).program
+
+/-- The budget of the measured Choreo theorem for the first step: the decoding budget, plus the
+leaf bound `0`, one `read` per move, and the root bound `0`. -/
+def commitBudget (stmt : F × OracleBundle.empty.Data) (tr : OracleTranscript (commitProtocol F)) :
+    Instr → ℕ :=
+  (commitDecodeProgram stmt tr).budget +
+    (0 + (completeSpine oracleRoles tr).length • Pi.single .read 1 + 0)
+
+/-- `commitExtractor` is the extractor of `commitMeasured`, and it returns the run of
+`commitProgram`. -/
+example : (commitExtractor (F := F)).RealizedBy commitProgram :=
+  (commitMeasured (F := F)).oracleStraightLineExtractor_realizedBy commitDecodeProgram
+
+/-- The charge of the execution path that the answers of a measured program pick on an input. -/
+def runCost {A B : Type} (M : PFunctor.FreeM.MeasuredProgram A B (Instr → ℕ)) (a : A) :
+    Instr → ℕ :=
+  FreeM.Path.charge M.cost (M.program (M.view a))
+    (FreeM.Path.ofHandler (M.answer (M.view a)) (M.program (M.view a)))
+
+/-- Measured extraction at an outcome of a run on `stmt`: the extracted witness and the cost of
+the run of `commitProgram`. If the verifier rejects or the output decoder reads no witness, the
+extractor does not run, and the result is `none` at cost `0`. -/
+def measuredOutcome (stmt : F × OracleBundle.empty.Data)
+    (obs : Outcome oracleRoles (commitProtocol F) (fun _ => Unit)
+      (OracleVerifier.Output F (Committed F))) : Option F × (Instr → ℕ) :=
+  match h : obs.2.2 with
+  | none => (none, 0)
+  | some t =>
+    match unitDecoder.reader obs t h with
+    | none => (none, 0)
+    | some out => ((commitProgram stmt obs.1).run out, runCost (commitProgram stmt obs.1) out)
+
+/-- At an outcome, measured extraction returns what the extractor of `commitKnowledge` finds, and
+its cost fits `commitBudget`. -/
+def agreesAndFits [DecidableEq F] (stmt : F × OracleBundle.empty.Data)
+    (obs : Outcome oracleRoles (commitProtocol F) (fun _ => Unit)
+      (OracleVerifier.Output F (Committed F))) : Bool :=
+  decide ((measuredOutcome stmt obs).1 =
+      (commitKnowledge (F := F)).extractOutcome unitDecoder (fun _ _ _ => some ()) stmt obs) &&
+    decide (∀ k, (measuredOutcome stmt obs).2 k ≤ commitBudget stmt obs.1 k)
+
+-- Accepted outcomes on the claim `9` over `ZMod 17`, where the prover sends `3` or `5`, and a
+-- rejected outcome. Measured extraction agrees with `extractOutcome` and fits its budget.
+/-- info: true -/
+#guard_msgs in
+#eval agreesAndFits (F := ZMod 17) (9, ()) (runOutcome 9 3)
+/-- info: true -/
+#guard_msgs in
+#eval agreesAndFits (F := ZMod 17) (9, ()) (runOutcome 9 5)
+/-- info: true -/
+#guard_msgs in
+#eval agreesAndFits (F := ZMod 17) (9, ()) ⟨sent 3, (), none⟩
+
+-- On an accepted outcome, measured extraction returns the sent message.
+/-- info: true -/
+#guard_msgs in
+#eval (measuredOutcome (F := ZMod 17) (9, ()) (runOutcome 9 3)).1 = some 3
+
+-- On a rejected outcome the extractor does not run and costs nothing.
+/-- info: true -/
+#guard_msgs in
+#eval (measuredOutcome (F := ZMod 17) (9, ()) ⟨sent 3, (), none⟩).2 = 0
+
+-- On every transcript of the first step over `ZMod 17`, the program returns what
+-- `commitKnowledge.extractAlong` returns.
+/-- info: true -/
+#guard_msgs in
+#eval (List.finRange 17).all fun i =>
+  decide ((commitProgram (F := ZMod 17) (9, ()) (sent ((i : ℕ) : ZMod 17))).run () =
+    (commitKnowledge (F := ZMod 17)).extractAlong (9, ()) (sent ((i : ℕ) : ZMod 17)) ())
+
+/-- **Knowledge soundness of the first step with a measured extractor.** For every output decoder
+`D` with decoded witness `Unit`, the verifier of the first step is classically knowledge sound
+with the extractor `commitExtractor` and error `0`, from `squareRel` to the claims in
+`committedLang`. The extractor returns the run of `commitProgram`, and every execution path of
+that program costs at most `commitBudget`. -/
+theorem commitStep_classicalKnowledgeSoundnessWithResources
+    {ProverOut : OracleTranscript (commitProtocol F) → Type}
+    (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
+      (WitOut := fun _ => Unit) (OracleVerifier.Output F (Committed F)) Unit) :
+    (oracleVerifier (commitStep (F := F))).classicalKnowledgeSoundnessWithResources
+      (.ofStateless ⟨uniformDraw (commitProtocol F)⟩) {z | squareRel z.1 z.2}
+      {z | z.1 ∈ committedLang} D commitExtractor 0 commitProgram commitBudget := by
+  have h := classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness (k := 0) (e := 0)
+    (inputRelation := {z | squareRel z.1 z.2}) (outputRelation := {z | z.1 ∈ committedLang})
+    (relOut := fun _ _ out _ => out ∈ committedLang) _ D commitMeasured commitKnowledge_bounded
+    commitStages_budgetAtMost (fun _ _ _ => some ()) commitDecodeProgram
+    (fun _ _ _ _ _ _ _ hw => ⟨(), rfl, hw⟩) (fun _ => le_rfl) fun ⟨b, path⟩ =>
+      (card_challengeNodesOn_sender (roles := oracleRoles) (a := OraclePos.oracle F _)
+        (next := fun _ => OracleProtocol.done) rfl b path).le
+  rw [zero_nsmul] at h
+  exact h
+
+/-! ### 5. Knowledge soundness of the toy protocol -/
 
 variable [SampleableType F]
 
@@ -193,7 +361,7 @@ theorem toy_toPlain_classicalKnowledgeSoundness
         (toy_card_challengeNodesOn _)))
     (by simp)
 
-/-! ### 5. Sum-check
+/-! ### 6. Sum-check
 
 Two rounds of plain Sum-check over `ZMod 17`, with degree bound `1` and domain `{0, 1}`. The
 loop is round-by-round knowledge sound with error `1 / 17` at each challenge
@@ -242,7 +410,7 @@ theorem sumcheck_classicalKnowledgeSoundness
 
 end Sumcheck
 
-/-! ### 6. Axioms -/
+/-! ### 7. Axioms -/
 
 /--
 info: 'Choreo.ExtractionTests.commitStep_classicalKnowledgeSoundnessWith' depends on axioms:
@@ -250,6 +418,14 @@ info: 'Choreo.ExtractionTests.commitStep_classicalKnowledgeSoundnessWith' depend
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms commitStep_classicalKnowledgeSoundnessWith
+
+/--
+info: 'Choreo.ExtractionTests.commitStep_classicalKnowledgeSoundnessWithResources' depends on
+axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms commitStep_classicalKnowledgeSoundnessWithResources
 
 /--
 info: 'Choreo.ExtractionTests.toy_classicalKnowledgeSoundness' depends on axioms:
@@ -286,6 +462,25 @@ run_cmd do
       ``Interactive.OracleVerifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness,
       ``Interactive.OracleVerifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness_uniform,
       ``Interactive.Choreo.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness,
+      ``Interactive.Verifier.classicalKnowledgeSoundnessWithResources.knowledgeSoundnessWith,
+      ``Interactive.Verifier.classicalKnowledgeSoundnessWithResources.knowledgeSoundness,
+      ``Interactive.Verifier.classicalKnowledgeSoundnessWithResources.mono,
+      ``OracleVerifier.classicalKnowledgeSoundnessWithResources.knowledgeSoundnessWith,
+      ``Interactive.OracleVerifier.classicalKnowledgeSoundnessWithResources.knowledgeSoundness,
+      ``Interactive.OracleVerifier.classicalKnowledgeSoundnessWithResources.mono,
+      ``PFunctor.FreeM.MeasuredProgram.run_optionBind,
+      ``PFunctor.FreeM.MeasuredProgram.Realizes.optionBind,
+      ``PFunctor.FreeM.MeasuredProgram.CostAtMost.optionBind,
+      ``Interactive.MeasuredKnowledgeStateFunction.run_straightLineProgram,
+      ``Interactive.MeasuredKnowledgeStateFunction.straightLineProgram_costAtMost,
+      ``Interactive.MeasuredKnowledgeStateFunction.straightLineExtractor_realizedBy,
+      ``Interactive.MeasuredKnowledgeStateFunction.oracleStraightLineExtractor_realizedBy,
+      ``Interactive.Verifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness,
+      ``Verifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness_uniform,
+      ``OracleVerifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness,
+      ``OracleVerifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness_uniform,
+      ``Interactive.Choreo.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness,
+      ``Choreo.ExtractionTests.commitStages_budgetAtMost,
       ``Choreo.ExtractionTests.commitKnowledge_bounded] do
     for ax in ← Lean.collectAxioms decl do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
