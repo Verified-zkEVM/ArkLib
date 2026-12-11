@@ -250,6 +250,7 @@ def CloseToCommitment (f : L → L) (t : Input L 1 (ϑ * (k + 1))) : Prop :=
 
 variable {β}
 
+omit [NeZero R] in
 /-- **`Close` is the legacy `FirstOracleWitnessConsistent`**, through the bridge
 `encode_eq_polyToOracleFunc`. -/
 theorem closeToCommitment_iff_firstOracleWitnessConsistent (hbasis : ∀ j : Fin d, β j = β' j)

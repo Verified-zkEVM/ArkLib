@@ -8,6 +8,7 @@ module
 public import ArkLib.Interactive.Choreo.Knowledge
 public import ArkLib.Interactive.Security.RoundByRound.KnowledgeTree
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Choreo.Knowledge.Relations
+public import ArkLib.ProofSystem.Binius.BinaryBasefold.Choreo.BridgeQuery
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Extraction
 
 /-!
@@ -62,8 +63,9 @@ link.
   Basefold needs an efficient extractor, which this file does not provide.
 * **Packaging the words.** `finalSumcheckOracleConsistent_iff` takes any legacy oracle statements
   `oStmt` with `oStmt j y = w j y`, so that both the words packaged inside the proof here and the
-  bridge's `legacyOracles` apply with `fun _ _ => rfl`. The legacy statements require `[NeZero ϑ]`,
-  and local instances supply `NeZero (ϑ * (k + 1))` and `Fact (ϑ ∣ ϑ * (k + 1))`.
+  bridge's `legacyOracles` apply with `fun _ _ => rfl`. The legacy statements require `[NeZero ϑ]`.
+  Instance search then finds `NeZero (ϑ * (k + 1))`, and the bridge's `instFactDvdMulSucc` supplies
+  `Fact (ϑ ∣ ϑ * (k + 1))`.
 * **`finalTail` repeats the tail of `finalBlock`.** `finalBlock_eq_repeatUp` states the tail
   inline. `finalTail` names it, and `finalBlock_eq_repeatUp_finalTail` holds by `rfl`.
 
@@ -92,18 +94,6 @@ local instance instFactPrimeRingCharFinalValue [Finite 𝔽q] : Fact (Nat.Prime 
   ⟨CharP.prime_ringChar 𝔽q⟩
 
 /-! ### Legacy indices -/
-
-/-- `ϑ · (k + 1)` is not zero, as the legacy statements require of `ℓ`. -/
-local instance instNeZeroMulSuccFinalValue [NeZero ϑ] : NeZero (ϑ * (k + 1)) :=
-  ⟨Nat.mul_ne_zero (NeZero.ne ϑ) k.succ_ne_zero⟩
-
-/-- `ϑ` divides `ϑ · (k + 1)`, as the legacy statements require of `ℓ`. -/
-local instance instFactDvdMulSuccFinalValue : Fact (ϑ ∣ ϑ * (k + 1)) := ⟨Dvd.intro _ rfl⟩
-
-/-- After the last of `ϑ · (k + 1)` rounds, the legacy protocol holds `k + 1` oracles. -/
-theorem toOutCodewordsCount_last_eq [NeZero ϑ] :
-    toOutCodewordsCount (ϑ * (k + 1)) ϑ (Fin.last (ϑ * (k + 1))) = k + 1 := by
-  rw [toOutCodewordsCount_last, Nat.mul_div_cancel_left _ (Nat.pos_of_neZero ϑ)]
 
 omit [Fact (Fintype.card 𝔽q = 2)] [Fact (β' 0 = 1)] [NeZero R] in
 /-- A point of `S⁽ⁱ⁾` cast to `S⁽ⁱ'⁾` along `i = i'` is the same element of `L`. -/
@@ -146,7 +136,7 @@ and word `k` folds to the constant word `c` by the challenges of block `k`. Thes
 conjuncts of the right disjunct of `finalKnowledgeRel`. -/
 theorem finalSumcheckOracleConsistent_iff (w : Fin (k + 1) → L → L)
     (oStmt : ∀ j, OracleStatement 𝔽q β' (h_ℓ_add_R_rate := hrate) ϑ (Fin.last (ϑ * (k + 1))) j)
-    (hw : ∀ j y, oStmt j y = w ⟨j, j.isLt.trans_eq toOutCodewordsCount_last_eq⟩ y)
+    (hw : ∀ j y, oStmt j y = w ⟨j, j.isLt.trans_eq toOutCodewordsCount_last_mul_succ⟩ y)
     (stmt : FinalSumcheckStatementOut (L := L) (ℓ := ϑ * (k + 1))) (r' : Fin (ϑ * (k + 1)) → L)
     (hr : stmt.challenges = r') :
     FinalSumcheckOracleConsistent 𝔽q β' (h_ℓ_add_R_rate := hrate) (stmtOut := stmt)
@@ -154,7 +144,7 @@ theorem finalSumcheckOracleConsistent_iff (w : Fin (k + 1) → L → L)
       FoldingConsistent 𝔽q β' hrate k ϑ r' w ∧
         BlockCompliant 𝔽q β' hrate k (w (Fin.last k)) (fun _ => stmt.finalConstant)
           (challengeSlice r' (ϑ * k) ϑ le_rfl) := by
-  have hcount := toOutCodewordsCount_last_eq (ϑ := ϑ) (k := k)
+  have hcount := toOutCodewordsCount_last_mul_succ (ϑ := ϑ) (k := k)
   unfold FinalSumcheckOracleConsistent OracleFoldingConsistent
   simp only
   subst hr
@@ -264,7 +254,7 @@ theorem exists_closeToCommitment_of_finalConsistent (hbasis : ∀ j : Fin d, β 
   classical
   let oStmt : ∀ j, OracleStatement 𝔽q β' (h_ℓ_add_R_rate := hrate) ϑ
       (Fin.last (ϑ * (k + 1))) j :=
-    fun j y => w ⟨j, j.isLt.trans_eq toOutCodewordsCount_last_eq⟩ y
+    fun j y => w ⟨j, j.isLt.trans_eq toOutCodewordsCount_last_mul_succ⟩ y
   let stmt : FinalSumcheckStatementOut (L := L) (ℓ := ϑ * (k + 1)) :=
     { sumcheck_target := 0, challenges := r', finalConstant := c }
   have hfin := (finalSumcheckOracleConsistent_iff 𝔽q β' hrate w oStmt (fun _ _ => rfl) stmt r'
