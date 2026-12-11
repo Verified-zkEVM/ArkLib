@@ -62,8 +62,8 @@ consistency hypothesis. `hasIncrementalBadEvent_legacyOracles_iff`, with the leg
 * **`closingSteps` repeats the tail of `basefold`.** `basefold_eq_repeatUp` states the tail inline.
   `closingSteps` names it, and `basefold_eq_repeatUp_closingSteps` holds by `rfl`.
 * **The legacy index.** The legacy statements place block `j` at `j · ϑ`, and the relations at
-  `ϑ · j`. `incrementalFoldingBadEvent_congr_of_val` transports the legacy incremental bad event
-  along equal index values.
+  `ϑ · j`. A private adapter of the legacy `incrementalFoldingBadEvent_congr` transports the legacy
+  incremental bad event along equal index values.
 
 ## References
 
@@ -92,14 +92,14 @@ local instance instFactPrimeRingCharQuery [Finite 𝔽q] : Fact (Nat.Prime (ring
 
 /-! ### The bad events on legacy oracles -/
 
-/-- **`IncrementalFoldingBadEvent` reads only the values of its indices.** For two blocks whose
-start, middle and end have the same values, with the same number of challenges, with words that
-agree pointwise and challenges that agree entrywise, the legacy incremental bad events are the same
-proposition. -/
-theorem incrementalFoldingBadEvent_congr_of_val {i i' mid mid' dest dest' : Fin d} {m m' : ℕ}
-    (hi : (i : ℕ) = i') (hmid : (mid : ℕ) = mid') (hdest : (dest : ℕ) = dest') (hm : m = m')
-    (hk : m ≤ ϑ) (hk' : m' ≤ ϑ) (hmi : (mid : ℕ) = i + m) (hmi' : (mid' : ℕ) = i' + m')
-    (hdi : (dest : ℕ) = i + ϑ) (hdi' : (dest' : ℕ) = i' + ϑ) (hle : (dest : ℕ) ≤ ϑ * (k + 1))
+/-- Transports the legacy `IncrementalFoldingBadEvent` between two blocks whose starts have the
+same value and whose prefixes have the same length, with words that agree pointwise and challenges
+that agree entrywise. It aligns the data and applies the legacy `incrementalFoldingBadEvent_congr`.
+-/
+private theorem incrementalFoldingBadEvent_transport {i i' mid mid' dest dest' : Fin d}
+    {m m' : ℕ} (hi : (i : ℕ) = i') (hm : m = m') (hk : m ≤ ϑ) (hk' : m' ≤ ϑ)
+    (hmi : (mid : ℕ) = i + m) (hmi' : (mid' : ℕ) = i' + m') (hdi : (dest : ℕ) = i + ϑ)
+    (hdi' : (dest' : ℕ) = i' + ϑ) (hle : (dest : ℕ) ≤ ϑ * (k + 1))
     (hle' : (dest' : ℕ) ≤ ϑ * (k + 1)) (f : L → L)
     (fi : sDomain 𝔽q β' hrate i → L) (fi' : sDomain 𝔽q β' hrate i' → L)
     (hf : ∀ y, fi y = f y) (hf' : ∀ y, fi' y = f y) (ch : Fin m → L) (ch' : Fin m' → L)
@@ -109,25 +109,25 @@ theorem incrementalFoldingBadEvent_congr_of_val {i i' mid mid' dest dest' : Fin 
       IncrementalFoldingBadEvent 𝔽q β' (h_ℓ_add_R_rate := hrate) (block_start_idx := i')
         (midIdx := mid') (destIdx := dest') m' hk' hmi' hdi' hle' fi' ch' := by
   obtain rfl : i = i' := Fin.ext hi
-  obtain rfl : mid = mid' := Fin.ext hmid
-  obtain rfl : dest = dest' := Fin.ext hdest
-  subst hm
+  obtain rfl : dest = dest' := Fin.ext (by omega)
   obtain rfl : fi = fi' := funext fun y => (hf y).trans (hf' y).symm
-  obtain rfl : ch = ch' := funext fun a => hch a a.isLt a.isLt
-  rfl
+  subst hm
+  exact incrementalFoldingBadEvent_congr 𝔽q β' i (Fin.ext (by omega)) rfl hk hk' hmi hmi' hdi hle
+    fi ch ch' (heq_of_eq (funext fun a => hch a a.isLt a.isLt))
 
 variable [NeZero ϑ]
 
 /-- **The legacy bad event of oracle `j` is the bad event of block `j`.** At the final frontier,
 the legacy `IncrementalBadEventAtBlock` of the oracle `j` of `legacyOracles w`, on the challenges
-of `legacyFinalStatement r' s c`, is `BlockBadEvent` of block `b = j` with its `ϑ` challenges. -/
+`r'`, is `BlockBadEvent` of block `b = j` with its `ϑ` challenges. The legacy final statement
+`legacyFinalStatement r' s c` has the challenges `r'`. -/
 theorem incrementalBadEventAtBlock_legacyOracles_iff (w : Fin (k + 1) → L → L)
-    (r' : Fin (ϑ * (k + 1)) → L) (s c : L)
+    (r' : Fin (ϑ * (k + 1)) → L)
     (j : Fin (toOutCodewordsCount (ϑ * (k + 1)) ϑ (Fin.last (ϑ * (k + 1))))) (b : Fin (k + 1))
     (hjb : (j : ℕ) = b) :
     IncrementalBadEventAtBlock 𝔽q β' (h_ℓ_add_R_rate := hrate) (Fin.last (ϑ * (k + 1)))
         (OracleFrontierIndex.mkFromStmtIdx (Fin.last (ϑ * (k + 1)))) (legacyOracles 𝔽q hrate w)
-        (legacyFinalStatement r' s c).challenges j ↔
+        r' j ↔
       BlockBadEvent 𝔽q β' hrate b (w b) (challengeSlice r' (ϑ * b) ϑ (blockEnd_le b.is_le)) := by
   have hb : (b : ℕ) * ϑ + ϑ ≤ ϑ * (k + 1) := by
     rw [Nat.mul_comm]
@@ -137,39 +137,23 @@ theorem incrementalBadEventAtBlock_legacyOracles_iff (w : Fin (k + 1) → L → 
     omega
   unfold IncrementalBadEventAtBlock BlockBadEvent
   simp only
-  constructor
-  · intro h
-    refine ⟨b.is_le, le_rfl, (incrementalFoldingBadEvent_congr_of_val 𝔽q β' hrate ?_ ?_ ?_ hmin
-      _ _ _ _ _ _ _ _ (w b) _ _ (fun y => ?_) (fun _ => rfl) _ _ fun a _ _ => ?_).mp h⟩
-    · change (j : ℕ) * ϑ = ϑ * b
-      rw [hjb, Nat.mul_comm]
-    · change (j : ℕ) * ϑ + min ϑ (ϑ * (k + 1) - (j : ℕ) * ϑ) = ϑ * b + ϑ
-      rw [hmin, hjb, Nat.mul_comm]
-    · change (j : ℕ) * ϑ + ϑ = ϑ * b + ϑ
-      rw [hjb, Nat.mul_comm]
-    · exact congrArg (fun i => w i (y : L)) (Fin.ext hjb)
-    · exact congrArg r' (Fin.ext (show (j : ℕ) * ϑ + a = ϑ * b + a by rw [hjb, Nat.mul_comm]))
-  · rintro ⟨_, _, h⟩
-    refine (incrementalFoldingBadEvent_congr_of_val 𝔽q β' hrate ?_ ?_ ?_ hmin
-      _ _ _ _ _ _ _ _ (w b) _ _ (fun y => ?_) (fun _ => rfl) _ _ fun a _ _ => ?_).mpr h
-    · change (j : ℕ) * ϑ = ϑ * b
-      rw [hjb, Nat.mul_comm]
-    · change (j : ℕ) * ϑ + min ϑ (ϑ * (k + 1) - (j : ℕ) * ϑ) = ϑ * b + ϑ
-      rw [hmin, hjb, Nat.mul_comm]
-    · change (j : ℕ) * ϑ + ϑ = ϑ * b + ϑ
-      rw [hjb, Nat.mul_comm]
-    · exact congrArg (fun i => w i (y : L)) (Fin.ext hjb)
-    · exact congrArg r' (Fin.ext (show (j : ℕ) * ϑ + a = ϑ * b + a by rw [hjb, Nat.mul_comm]))
+  rw [exists_prop_of_true b.is_le, exists_prop_of_true le_rfl]
+  refine incrementalFoldingBadEvent_transport 𝔽q β' hrate ?_ hmin _ _ _ _ _ _ _ _ (w b) _ _
+    (fun y => ?_) (fun _ => rfl) _ _ fun a _ _ => ?_
+  · change (j : ℕ) * ϑ = ϑ * b
+    rw [hjb, Nat.mul_comm]
+  · exact congrArg (fun i => w i (y : L)) (Fin.ext hjb)
+  · exact congrArg r' (Fin.ext (show (j : ℕ) * ϑ + a = ϑ * b + a by rw [hjb, Nat.mul_comm]))
 
 /-- **The legacy bad event at the final frontier is `HasFoldingBadEvent`.** Some oracle of
-`legacyOracles w` has a legacy incremental bad event on the challenges of
-`legacyFinalStatement r' s c` iff some block of `w` has a folding bad event after all `ϑ · (k + 1)`
-challenges `r'`. -/
+`legacyOracles w` has a legacy incremental bad event on the challenges `r'` iff some block of `w`
+has a folding bad event after all `ϑ · (k + 1)` challenges `r'`. The legacy final statement
+`legacyFinalStatement r' s c` has the challenges `r'`. -/
 theorem hasIncrementalBadEvent_legacyOracles_iff (w : Fin (k + 1) → L → L)
-    (r' : Fin (ϑ * (k + 1)) → L) (s c : L) :
+    (r' : Fin (ϑ * (k + 1)) → L) :
     HasIncrementalBadEvent 𝔽q β' (h_ℓ_add_R_rate := hrate) (Fin.last (ϑ * (k + 1)))
         (OracleFrontierIndex.mkFromStmtIdx (Fin.last (ϑ * (k + 1)))) (legacyOracles 𝔽q hrate w)
-        (legacyFinalStatement r' s c).challenges ↔
+        r' ↔
       HasFoldingBadEvent 𝔽q β' hrate k ϑ r' w := by
   have hcount : toOutCodewordsCount (ϑ * (k + 1)) ϑ
       (OracleFrontierIndex.mkFromStmtIdx (Fin.last (ϑ * (k + 1)))).val = k + 1 :=
@@ -183,10 +167,10 @@ theorem hasIncrementalBadEvent_legacyOracles_iff (w : Fin (k + 1) → L → L)
   constructor
   · rintro ⟨j, hj⟩
     exact ⟨⟨j, by omega⟩,
-      (incrementalBadEventAtBlock_legacyOracles_iff 𝔽q β' hrate w r' s c j _ rfl).mp hj⟩
+      (incrementalBadEventAtBlock_legacyOracles_iff 𝔽q β' hrate w r' j _ rfl).mp hj⟩
   · rintro ⟨b, hb⟩
     exact ⟨⟨b, by omega⟩,
-      (incrementalBadEventAtBlock_legacyOracles_iff 𝔽q β' hrate w r' s c _ b rfl).mpr hb⟩
+      (incrementalBadEventAtBlock_legacyOracles_iff 𝔽q β' hrate w r' _ b rfl).mpr hb⟩
 
 /-! ### The closing steps -/
 
@@ -283,7 +267,7 @@ theorem prob_closingBadEvent_le (hbasis : ∀ j : Fin d, β j = β' j) (r : Fin 
     have hone := prob_all_queryChecks_le 𝔽q hbasis hrate w r' s c
       (fun h => hx (.inr ⟨hs, (finalSumcheckOracleConsistent_iff 𝔽q β' hrate w _ (fun _ _ => rfl)
         (legacyFinalStatement r' s c) r' rfl).mp h⟩))
-      (fun h => hnbad ((hasIncrementalBadEvent_legacyOracles_iff 𝔽q β' hrate w r' s c).mp
+      (fun h => hnbad ((hasIncrementalBadEvent_legacyOracles_iff 𝔽q β' hrate w r').mp
         ((blockBadEventExists_iff_incrementalBadEventExists_last 𝔽q β' _ _).mp h)))
     let A := Finset.univ.filter fun v : Fin (ϑ * (k + 1) + R) → Fin 2 =>
       (queryChecks β w r' c v).all VerifierCheck.holds = true
