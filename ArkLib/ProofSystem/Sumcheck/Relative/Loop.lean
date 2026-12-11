@@ -57,10 +57,9 @@ verifier of `S.sumcheck D n`, with `W := Unit`. The verifier is the same for eve
 * `Sumcheck.Relative.Summand.sumcheck_eq_repeatDown`, `Sumcheck.Relative.Summand.sumcheck_succ`:
   the loop is `Choreo.repeatDown` over the rounds, and the loop of `n + 1` rounds is round `n`
   bound to the loop of `n` rounds. Both hold by definition.
-* `Sumcheck.Relative.Summand.eval_sumcheck_stmt`, `Sumcheck.Relative.Summand.eval_sumcheck_data`,
-  `Sumcheck.Relative.Summand.output_sumcheck_of_verifyWith_eq_some`: the output statement of the
-  loop holds `S.fixStmts r` of the input statement and the output oracle data is
-  `S.fixOracles r` of the input data, where `r` lists the challenges in draw order.
+* `Sumcheck.Relative.Summand.eval_sumcheck_stmt`, `Sumcheck.Relative.Summand.eval_sumcheck_data`:
+  the output statement of the loop holds `S.fixStmts r` of the input statement, and the output
+  oracle data is `S.fixOracles r` of the input data, where `r` lists the challenges in draw order.
 * `Sumcheck.Relative.Summand.eval_sumcheck_target`,
   `Sumcheck.Relative.Summand.eval_sumcheck_succ_target`: the target of the output claim is
   `sumcheckTarget`. It is the input target with no rounds, and the last message evaluated at the
@@ -370,21 +369,6 @@ theorem output_sumcheck_eq_of_verifyWith_eq_some {n : ℕ} {W : Type} {c : R × 
   rw [Choreo.oracleVerifier_verifyWith_eq_some_iff] at h
   rw [← h.2]
   exact S.eval_sumcheck_out D n W c o tr
-
-/-- **The output of an accepted run of the loop.** If the verifier of the loop accepts the claim
-`c` with oracle data `o` on the transcript `tr` and outputs the statement `out`, then
-`out.2 = S.fixStmts r c.2`, where `r = sumcheckChallenges R deg n tr` lists the challenges in draw
-order. The output oracle data is `(S.fixOracles r).f o` (`eval_sumcheck_data`). It is the second
-component of `output_sumcheck_eq_of_verifyWith_eq_some`, which also gives the target and holds
-for every type of prover state. -/
-theorem output_sumcheck_of_verifyWith_eq_some {n : ℕ} {c : R × S.Stmt n}
-    {o : (S.Oracle n).Data} {tr : OracleTranscript (sumcheckProtocol R deg n)}
-    {out : R × S.Stmt 0}
-    (h : (Choreo.oracleVerifier (S.sumcheck D n)).verifyWith c
-      (toView (sumcheckProtocol R deg n) tr) (o, viewMessages (sumcheckProtocol R deg n) tr) =
-        some out) :
-    out.2 = S.fixStmts (sumcheckChallenges R deg n tr) c.2 := by
-  rw [S.output_sumcheck_eq_of_verifyWith_eq_some D h]
 
 /-! ### Completeness -/
 

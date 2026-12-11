@@ -265,7 +265,6 @@ run_cmd do
       ``Sumcheck.Relative.Summand.sumcheck_rbrSoundness,
       ``Sumcheck.Relative.Summand.sumcheck_soundness,
       ``Sumcheck.Relative.Summand.sumcheck_rbrKnowledgeSoundness,
-      ``Sumcheck.Relative.Summand.output_sumcheck_of_verifyWith_eq_some,
       ``Sumcheck.Relative.Summand.output_sumcheck_eq_of_verifyWith_eq_some,
       ``Sumcheck.Relative.Summand.eval_sumcheck_succ_target,
       ``Sumcheck.Relative.Summand.oracleVerifier_sumcheck,

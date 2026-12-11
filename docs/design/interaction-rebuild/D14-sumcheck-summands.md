@@ -170,7 +170,8 @@ The theorems hold for every summand `S`, with no hypothesis on it:
 | Theorem | Statement |
 |---|---|
 | `round_completeness` | perfect completeness for every challenge oracle, stateful or stateless |
-| `sumcheck_perfectlyComplete`, `sumcheck_completeness`, `sumcheck_completeness_top` | perfect completeness for every challenge oracle, stateful or stateless (`StatefulOracle`), and every type of prover state |
+| `sumcheck_perfectlyComplete`, `sumcheck_completeness` | perfect completeness for every challenge oracle, stateful or stateless (`StatefulOracle`), every type `W` of prover state, and every invariant `inv` of the statement, oracle data and prover state that fixing a variable keeps (`IsFixInvariant`) |
+| `sumcheck_completeness_top` | the case `W = Unit` and `inv = ⊤`: from a true claim the verifier accepts and the final claim is true |
 | `round_rbrSoundness` | round-by-round soundness with error `deg / \|R\|` |
 | `sumcheck_rbrSoundness`, `sumcheckRbrError_le` | round-by-round soundness with error at most `deg / \|R\|` at every challenge |
 | `sumcheck_soundness` | soundness with error `k * deg / \|R\|` |
