@@ -22,8 +22,8 @@ The basis is `β_k = 2^k`, the bit `k`, with `β₀ = 1`. Numbered references ar
 revision of [DP24] (ePrint 2024/504).
 
 1. `basefold_completeness`, `commitBlock_rbrSoundness`, the main statements of the bridge to
-   the legacy domains (`Choreo.Bridge`), the lemma that the relation before round `0` is the input
-   relation of knowledge soundness, `sumcheckRound_rbrKnowledgeSoundness`,
+   the legacy domains (`Choreo.Bridge`), the lemma that the relation before round `0` of block `0`
+   is the input relation of knowledge soundness, `sumcheckRound_rbrKnowledgeSoundness`,
    `commitTail_rbrKnowledgeSoundness` and `finalTail_rbrKnowledgeSoundness` depend only on the
    standard axioms.
 2. **The algebra.** The hypothesis `Wⱼ(βⱼ) ≠ 0` of completeness holds for `j < 7`. The map `q⁽ⁱ⁾`

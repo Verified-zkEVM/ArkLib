@@ -53,7 +53,7 @@ new words `L → L` there by restriction, through the bridge
 * `closeToCommitment_iff_firstOracleWitnessConsistent`: `Close` is the legacy
   `FirstOracleWitnessConsistent`.
 * `closeToCommitment_unique`: a word is close to the commitment of at most one `t`.
-* `roundKnowledgeRel_zero_iff`: the relation before round `0` is `knowledgeRel`.
+* `roundKnowledgeRel_zero_iff`: the relation before round `0` of block `0` is `knowledgeRel`.
 * `hasFoldingBadEvent_snoc_iff`, `foldingConsistent_snoc_iff`: how `Bad` and `Consistent` change
   at a challenge inside block `b`.
 
@@ -321,9 +321,10 @@ def finalKnowledgeRel (r : Fin (ϑ * (k + 1)) → L) :
       BlockCompliant 𝔽q β' hrate k (x.2 (Fin.last k)) (fun _ => x.1.2.2)
         (challengeSlice x.1.2.1 (ϑ * k) ϑ le_rfl))
 
-/-- **The relation before round `0` is `knowledgeRel`** (D18, section 7.2). No challenge has been
-drawn: no block has a bad event (`not_blockBadEvent_zero`), no block is completed, and the honest
-claim with no challenges is `t(r)` (`honestClaim_zero`). -/
+/-- **The relation before round `0` of block `0` is `knowledgeRel`** (D18, section 7.2). No
+challenge has been drawn: no block has a bad event (`not_blockBadEvent_zero`), no block is
+completed, and the honest claim with no challenges is `t(r)` (`honestClaim_zero`). Round `0` of a
+later block is different: it can have completed blocks and folding bad events. -/
 theorem roundKnowledgeRel_zero_iff (r : Fin (ϑ * (k + 1)) → L) (s : L) (r' : Fin 0 → L)
     (w : Fin 1 → L → L) (t : Input L 1 (ϑ * (k + 1))) :
     roundKnowledgeRel 𝔽q β' hrate β r 0 0 ((s, r'), w) t ↔
