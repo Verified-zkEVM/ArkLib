@@ -33,7 +33,7 @@ treat step 1 apart (`Spartan.Choreo.Security`): it is the only stage that needs 
 ## Main definitions
 
 * `Spartan.spartanAfterWitnessProtocol`, `Spartan.spartanProtocol`: the shapes of the block after
-  step 1 and of the whole block, with the instances that make their challenges uniform.
+  step 1 and of the whole block, with an instance that makes their challenges uniform.
 * `Spartan.spartanAfterWitness`: steps 2 to 7, from the claim that the residual vanishes on the
   row cube.
 * `Spartan.spartan`: the whole block, from the R1CS statement, the index oracle and the witness.
@@ -99,15 +99,15 @@ abbrev spartanProtocol : OracleProtocol :=
 /-- **Every challenge of Spartan after step 1 is uniform**, which defines
 `Choreo.uniformDraw (spartanAfterWitnessProtocol R pp)`. The instance search for the whole shape
 exceeds the default size bound `synthInstance.maxSize`, and this instance splits it at the first
-two appends. -/
-instance [SampleableType R] : Choreo.HasUniformChallenges (spartanAfterWitnessProtocol R pp) :=
+two appends. It is stated for any numbers `m` and `n` of row and column variables in place of
+`pp.ℓ_m` and `pp.ℓ_n`, so that it also applies when the public parameters reduce to numerals. -/
+instance [SampleableType R] (m n : ℕ) : Choreo.HasUniformChallenges
+    (FreeM.append (zeroCheckProtocol R m) fun _ =>
+      FreeM.append (sumcheckProtocol R (2 + 1) m) fun _ =>
+        FreeM.append (rowValuesProtocol R) fun _ =>
+          FreeM.append (batchProtocol R) fun _ => checkedSumcheckProtocol R 2 n) :=
   @Choreo.HasUniformChallenges.append _ _ inferInstance fun _ =>
     @Choreo.HasUniformChallenges.append _ _ inferInstance fun _ => inferInstance
-
-/-- **Every challenge of Spartan is uniform**, which defines
-`Choreo.uniformDraw (spartanProtocol R pp)`. -/
-instance [SampleableType R] : Choreo.HasUniformChallenges (spartanProtocol R pp) :=
-  inferInstance
 
 /-! ### The blocks -/
 
