@@ -45,11 +45,12 @@ Start with [`README.md`](README.md) for the project overview.
 
 ## Guardrails
 
-- Lean defaults: `autoImplicit = false`. Source files must remain at or below 1500 lines. The
-  generated umbrella `ArkLib.lean` is exempt, like `Mathlib.lean`. Its generator ends it with
-  `set_option linter.style.longFile 0`, and the source-policy gates accept that line there only.
+- Lean defaults: `autoImplicit = false`. Source files must remain at or below 1500 lines.
 - Source-policy exceptions and linter suppressions are not supported. Fix the source or improve the
-  linter with a repository-wide, tested policy change.
+  linter with a repository-wide, tested policy change. The gates hardcode one case:
+  `./scripts/update-lib.sh` ends the generated umbrella `ArkLib.lean` with
+  `set_option linter.style.longFile 0`. Like `Mathlib.lean`, the umbrella imports every module.
+  Both source-policy gates accept that line in the umbrella only.
 - `ArkLib.lean` is generated. Do not edit it by hand.
 - Every file under `ArkLib/` uses Lean's module system (issue #795): `module`, `public import`,
   `@[expose] public section`. A new file must follow the same shape. `lake build` rejects a
