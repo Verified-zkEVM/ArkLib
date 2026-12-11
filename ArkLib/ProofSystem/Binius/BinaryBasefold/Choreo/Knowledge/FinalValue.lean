@@ -16,11 +16,11 @@ public import ArkLib.ProofSystem.Binius.BinaryBasefold.Extraction
 
 This file proves round-by-round knowledge soundness of the final value of Binary Basefold
 ([DP24], Construction 4.12, step 2, line 5). After the `ϑ` rounds of the last block, the prover
-sends `c = f⁽ℓ⁾(0, …, 0)` in the clear (`finalTail`). The relation before it is
-`roundKnowledgeRel β r k ϑ`, with the witness `t`. The relation after it is `finalKnowledgeRel r`,
-with the witness `Unit`. Numbered references are to the May 2026 revision of [DP24] (ePrint
-2024/504). The plan is in `docs/design/interaction-rebuild/D18-binary-basefold.md`, section 7.4,
-item 3.
+sends `c = f⁽ℓ⁾(0, …, 0)` in the clear (`finalTail`, in `Choreo/Protocol.lean`). The relation
+before it is `roundKnowledgeRel β r k ϑ`, with the witness `t`. The relation after it is
+`finalKnowledgeRel r`, with the witness `Unit`. Numbered references are to the May 2026 revision
+of [DP24] (ePrint 2024/504). The plan is in
+`docs/design/interaction-rebuild/D18-binary-basefold.md`, section 7.4, item 3.
 
 This is the extraction step. The prover node maps the witness `()` after the move back to a
 multilinear: the decoded witness `decodeCommitment β (w 0)`, a `t` whose commitment is close to
@@ -38,7 +38,6 @@ link.
 
 ## Main definitions
 
-* `finalTail β`: the final value `c` as an `OracleScript`, the tail of `finalBlock`.
 * `ofMultilinearPoly`: a legacy multilinear polynomial as a witness, the inverse of
   `toMultilinearPoly`.
 * `decodeCommitment β f`: a witness whose commitment is close to `f`, chosen when one exists, or
@@ -67,8 +66,6 @@ link.
   bridge's `legacyOracles` apply with `fun _ _ => rfl`. The legacy statements require `[NeZero ϑ]`.
   Instance search then finds `NeZero (ϑ * (k + 1))`, and the bridge's `instFactDvdMulSucc` supplies
   `Fact (ϑ ∣ ϑ * (k + 1))`.
-* **`finalTail` repeats the tail of `finalBlock`.** `finalBlock_eq_repeatUp` states the tail
-  inline. `finalTail` names it, and `finalBlock_eq_repeatUp_finalTail` holds by `rfl`.
 
 ## References
 
@@ -292,31 +289,6 @@ end Decoding
 /-! ### The final value -/
 
 section FinalValue
-
-/-- **The final value `c`**: after the `ϑ` rounds of the last block, the prover sends
-`c = f⁽ℓ⁾(0, …, 0) = honestWord β t r' 0` in the clear ([DP24], Construction 4.12, step 2,
-line 5). The output statement is the final claim, all `ℓ` challenges and `c`. It is the tail of
-`finalBlock` (`finalBlock_eq_repeatUp_finalTail`). -/
-def finalTail (β : ℕ → L) :
-    OracleScript (L × (Fin (ϑ * k + ϑ) → L)) (historySlot L k).bundle
-      (L × (Fin (ϑ * (k + 1)) → L) × L) (historySlot L k).bundle
-      (OracleProtocol.message L fun _ => OracleProtocol.done)
-      (Input L 1 (ϑ * (k + 1))) (Input L 1 (ϑ * (k + 1))) :=
-  protocol
-    input (s, r'), oracles w, witness t
-    prover sends c : L := honestWord β t r' 0
-    output ((s, r', c) : L × (Fin (ϑ * (k + 1)) → L) × L), oracles w
-
-omit [Fintype L] in
-/-- **The expansion of the last block with `finalTail`**: `Choreo.repeatUp` of the rounds, in
-front of the final value. -/
-theorem finalBlock_eq_repeatUp_finalTail (β : ℕ → L) (r : Fin (ϑ * (k + 1)) → L) :
-    finalBlock β r = fun x =>
-      Choreo.repeatUp (m := .oracle) (T := fun j => L × (Fin (ϑ * k + j) → L))
-        (B := fun _ => (historySlot L k).bundle)
-        (W := fun _ => Input L 1 (ϑ * (k + 1))) (p := fun _ => roundProtocol L) ϑ
-        (fun j y => sumcheckRound r (ϑ * k + j) y) (finalTail β) x :=
-  rfl
 
 variable [NeZero ϑ] (β : ℕ → L)
 

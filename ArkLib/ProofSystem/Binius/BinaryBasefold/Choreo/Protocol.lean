@@ -74,11 +74,14 @@ on the fiber to `c_{i+ϑ}`. At the end it checks `c_ℓ = c`.
 * `sumcheckRound r i`: round `i` of Sum-check on `eq̃(r, X) · t(X)`.
 * `commitBlock β r b`, `finalBlock β r`: block `b` of `ϑ` rounds with its commitment, and the last
   block with the final value `c`.
-* `commitTail β b`: the commitment at the end of block `b`, the tail of `commitBlock`.
+* `commitTail β b`, `finalTail β`: the commitment at the end of block `b`, the tail of
+  `commitBlock`, and the final value `c`, the tail of `finalBlock`.
 * `blockChallenges r' b`: the challenges `r'_{ϑb}, …, r'_{ϑb+ϑ-1}` of block `b`.
 * `queryPhase β f r' c vs`: the verifier's query phase.
 * `blockFold β w r' v b`, `queryChecks β w r' c v`: the value folded from word `b` on the fiber of
   `v`, and the checks of the query phase for the point `v`, on the words themselves.
+* `closingSteps β r R γ`: the claim check, the query points and the query phase, the tail of
+  `basefold` after `finalBlock`.
 * `basefold β R γ`: the evaluation IOP of Construction 4.12.
 
 ## Main statements
@@ -90,8 +93,10 @@ on the fiber to `c_{i+ϑ}`. At the end it checks `c_ℓ = c`.
 * `commitBlock_eq_repeatUp`, `finalBlock_eq_repeatUp`, `basefold_eq_repeatUp`: the expansions of
   the blocks, by `rfl`. The expansion of `basefold` ends in the closing steps after the last block,
   written as a `protocol` block.
-* `eval_basefold_closing`: the checks of the closing steps, `s_ℓ = eq̃(r, r') · c` and then the
-  checks of the query phase.
+* `finalBlock_eq_repeatUp_finalTail`, `basefold_eq_repeatUp_closingSteps`: the same expansions with
+  the tails named, by `rfl`.
+* `eval_basefold_closing`, `eval_closingSteps`: the checks of the closing steps,
+  `s_ℓ = eq̃(r, r') · c` and then the checks of the query phase.
 
 ## Implementation notes
 
@@ -127,6 +132,11 @@ on the fiber to `c_{i+ϑ}`. At the end it checks `c_ℓ = c`.
   lemmas therefore cover the pieces: a round (`eval_sumcheckRound`), the query phase
   (`eval_queryPhase`) and the closing steps (`eval_basefold_closing`). The expansion lemmas connect
   them to the blocks.
+* **Named tails.** `commitTail`, `finalTail` and `closingSteps` name the pieces after the inner
+  loops, which the security proofs treat one at a time. `commitBlock_eq_repeatUp` uses
+  `commitTail`. `finalBlock_eq_repeatUp` and `basefold_eq_repeatUp` write their tails inline, as the
+  scripts read. `finalBlock_eq_repeatUp_finalTail` and `basefold_eq_repeatUp_closingSteps` state
+  them with the names.
 * **When the verifier decides.** The verifier decides on the completed transcript, not during
   the interaction. Each round check is written before the round's challenge, and the claim check
   before the query points, but a failed check does not stop the run: the later challenges are
@@ -264,6 +274,20 @@ def commitTail (b : ℕ) :
     prover sends oracle g : L → L := honestWord β t r'
     output ((s, r') : L × (Fin (ϑ * (b + 1)) → L)), oracles appendWord w g
 
+/-- **The final value `c`**: after the `ϑ` rounds of the last block, the prover sends
+`c = f⁽ℓ⁾(0, …, 0) = honestWord β t r' 0` in the clear ([DP24], Construction 4.12, step 2,
+line 5). The output statement is the final claim, all `ℓ` challenges and `c`. It is the tail of
+`finalBlock` (`finalBlock_eq_repeatUp_finalTail`). -/
+def finalTail :
+    OracleScript (L × (Fin (ϑ * k + ϑ) → L)) (historySlot L k).bundle
+      (L × (Fin (ϑ * (k + 1)) → L) × L) (historySlot L k).bundle
+      (OracleProtocol.message L fun _ => OracleProtocol.done)
+      (Input L 1 (ϑ * (k + 1))) (Input L 1 (ϑ * (k + 1))) :=
+  protocol
+    input (s, r'), oracles w, witness t
+    prover sends c : L := honestWord β t r' 0
+    output ((s, r', c) : L × (Fin (ϑ * (k + 1)) → L) × L), oracles w
+
 /-- **The expansion of a block**: `Choreo.repeatUp` of the rounds, in front of the commitment. -/
 theorem commitBlock_eq_repeatUp (r : Fin (ϑ * (k + 1)) → L) (b : ℕ) :
     commitBlock β r b = fun x =>
@@ -285,6 +309,16 @@ theorem finalBlock_eq_repeatUp (r : Fin (ϑ * (k + 1)) → L) :
           input (s, r'), oracles w, witness t
           prover sends c : L := honestWord β t r' 0
           output ((s, r', c) : L × (Fin (ϑ * (k + 1)) → L) × L), oracles w) x :=
+  rfl
+
+/-- **The expansion of the last block with `finalTail`**: `Choreo.repeatUp` of the rounds, in
+front of the final value. -/
+theorem finalBlock_eq_repeatUp_finalTail (r : Fin (ϑ * (k + 1)) → L) :
+    finalBlock β r = fun x =>
+      Choreo.repeatUp (m := .oracle) (T := fun j => L × (Fin (ϑ * k + j) → L))
+        (B := fun _ => (historySlot L k).bundle)
+        (W := fun _ => Input L 1 (ϑ * (k + 1))) (p := fun _ => roundProtocol L) ϑ
+        (fun j y => sumcheckRound r (ϑ * k + j) y) (finalTail β) x :=
   rfl
 
 /-! ### The query phase -/
@@ -398,6 +432,23 @@ theorem eval_queryPhase {σ₀ σ : OracleScope} [inst : PrefixOf σ₀ σ] {n :
 
 /-! ### Binary Basefold -/
 
+/-- **The closing steps of Binary Basefold** ([DP24], Construction 4.12, the final claim check and
+the query phase of step 4). After the last block, the input is the final claim `s'`, all
+`ϑ · (k + 1)` challenges `r'` and the final value `c`, with the `k + 1` committed words `w`. The
+verifier checks `s' = eq̃(r, r') · c`, sends `γ` points of `B_{ϑ(k+1)+R}` and runs the query phase
+on the words. It is the tail of `basefold` after `finalBlock`
+(`basefold_eq_repeatUp_closingSteps`). -/
+def closingSteps (r : Fin (ϑ * (k + 1)) → L) (R γ : ℕ) :
+    OracleScript (L × (Fin (ϑ * (k + 1)) → L) × L) (historySlot L k).bundle Unit
+      OracleBundle.empty (queryProtocol (ϑ * (k + 1) + R) γ) (Input L 1 (ϑ * (k + 1)))
+      (Input L 1 (ϑ * (k + 1))) :=
+  protocol
+    input (s', r', c), oracles w
+    verifier checks "claim" : s' = eqTilde r r' * c
+    verifier sends challenge v : Fin γ → Fin (ϑ * (k + 1) + R) → Fin 2
+    verifier runs _ := queryPhase β w r' c v
+    output ()
+
 /-- **The evaluation IOP of Binary Basefold** ([DP24], Construction 4.12). The input is the
 claim `s` and the point `r`, with the oracle `f⁽⁰⁾`, and the witness is `t`. The `k` blocks with
 their commitments and the last block run Sum-check on `eq̃(r, X) · t(X)` from the claim `s`. The
@@ -435,6 +486,16 @@ theorem basefold_eq_repeatUp (R γ : ℕ) :
         (s, ![]) :=
   rfl
 
+/-- **The expansion of Binary Basefold with `closingSteps`**: `Choreo.repeatUp` of the blocks with
+their commitments, in front of the last block followed by the closing steps. -/
+theorem basefold_eq_repeatUp_closingSteps (R γ : ℕ) :
+    basefold β (ϑ := ϑ) (k := k) R γ = fun (s, r) =>
+      Choreo.repeatUp (m := .oracle) (T := fun b => L × (Fin (ϑ * b) → L))
+        (B := fun b => (historySlot L b).bundle) (W := fun _ => Input L 1 (ϑ * (k + 1)))
+        (p := fun _ => blockProtocol L ϑ) k (fun b y => commitBlock β r b y)
+        (fun y => (finalBlock β r y).bind (closingSteps β (k := k) r R γ)) (s, ![]) :=
+  rfl
+
 /-- **The checks after the rounds**: on the query points `v`, the closing steps of `basefold`
 check `s_ℓ = eq̃(r, r') · c` and then make the checks of the query phase, `queryChecks` for each
 point, on the committed words `w`. -/
@@ -459,5 +520,15 @@ theorem eval_basefold_closing (R γ : ℕ) (r : Fin (ϑ * (k + 1)) → L) (s' : 
   simp only [VerifierComp.eval_monadBind, eval_queryPhase, VerifierComp.eval_monadPure,
     List.append_nil]
   rfl
+
+/-- **The checks of the closing steps**: on the query points `v`, the check `s' = eq̃(r, r') · c`,
+then `queryChecks` for each point on the words `w`. -/
+theorem eval_closingSteps (r : Fin (ϑ * (k + 1)) → L) (R γ : ℕ) (s' : L)
+    (r' : Fin (ϑ * (k + 1)) → L) (c : L) (w : (historySlot L k).bundle.Data)
+    (v : Fin γ → Fin (ϑ * (k + 1) + R) → Fin 2) :
+    ((closingSteps β (k := k) r R γ (s', r', c)).eval w ⟨v, ⟨⟩⟩).1 =
+      ⟨"claim", decide (s' = eqTilde r r' * c)⟩ ::
+        (List.finRange γ).flatMap fun m => queryChecks β (fun j => w j) r' c (v m) :=
+  eval_basefold_closing β R γ r s' r' c w v
 
 end Binius.BinaryBasefold.Choreo

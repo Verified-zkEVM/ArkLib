@@ -17,10 +17,10 @@ public import ArkLib.ProofSystem.Binius.BinaryBasefold.Choreo.Knowledge.FinalVal
 This file proves round-by-round knowledge soundness of the closing steps of Binary Basefold
 ([DP24], Construction 4.12, and Proposition 4.24 for the bound). After the last block, the verifier
 checks the final claim `s' = eq̃(r, r') · c`, sends `γ` points of `B_{ℓ+R}` and runs the query
-phase on the committed words (`closingSteps`). The relation before the closing steps is
-`finalKnowledgeRel r`, whose witness is `Unit`. Numbered references are to the May 2026 revision of
-[DP24] (ePrint 2024/504). The plan is in `docs/design/interaction-rebuild/D18-binary-basefold.md`,
-section 7.4, item 4.
+phase on the committed words (`closingSteps`, in `Choreo/Protocol.lean`). The relation before the
+closing steps is `finalKnowledgeRel r`, whose witness is `Unit`. Numbered references are to the
+May 2026 revision of [DP24] (ePrint 2024/504). The plan is in
+`docs/design/interaction-rebuild/D18-binary-basefold.md`, section 7.4, item 4.
 
 Round-by-round soundness suffices because the witness is `Unit` on both sides
 (`Choreo.rbrKnowledgeSoundness_of_rbrSoundness`). It comes from one bad event at the query
@@ -37,8 +37,6 @@ consistency hypothesis. `hasIncrementalBadEvent_legacyOracles_iff`, with the leg
 
 ## Main definitions
 
-* `closingSteps β r R γ`: the claim check, the query challenge and the query phase, the tail of
-  `basefold` after `finalBlock`.
 * `closingError R γ`: the error `(1/2 + 1/(2 · 2^R))^γ` at the query challenge.
 * `ClosingBadEvent`, `closingBadEvents`: the bad event at the query challenge and its tree.
 
@@ -46,7 +44,6 @@ consistency hypothesis. `hasIncrementalBadEvent_legacyOracles_iff`, with the leg
 
 * `hasIncrementalBadEvent_legacyOracles_iff`: the legacy incremental bad event of `legacyOracles w`
   at the final frontier is `HasFoldingBadEvent k ϑ`.
-* `basefold_eq_repeatUp_closingSteps`: `basefold_eq_repeatUp` with the closing steps named.
 * `prob_closingBadEvent_le`: outside `finalKnowledgeRel r`, the bad event has probability at most
   `(1/2 + 1/(2 · 2^R))^γ`.
 * `closingSteps_rbrSoundness`, `closingSteps_rbrKnowledgeSoundness`: the closing steps are
@@ -59,8 +56,6 @@ consistency hypothesis. `hasIncrementalBadEvent_legacyOracles_iff`, with the leg
   everywhere, and the output language is `Set.univ`, as in FRI's `queryRound_rbrSoundness`. The
   relation has the form `fun _ _ => relOut` with `relOut := fun _ _ => True` that the composition
   lemmas take.
-* **`closingSteps` repeats the tail of `basefold`.** `basefold_eq_repeatUp` states the tail inline.
-  `closingSteps` names it, and `basefold_eq_repeatUp_closingSteps` holds by `rfl`.
 * **The legacy index.** The legacy statements place block `j` at `j · ϑ`, and the relations at
   `ϑ · j`. A private adapter of the legacy `incrementalFoldingBadEvent_congr` transports the legacy
   incremental bad event along equal index values.
@@ -177,46 +172,6 @@ theorem hasIncrementalBadEvent_legacyOracles_iff (w : Fin (k + 1) → L → L)
 section Closing
 
 variable (β : ℕ → L)
-
-omit [Fintype L] [NeZero ϑ] in
-/-- **The closing steps of Binary Basefold** ([DP24], Construction 4.12, the final claim check and
-the query phase of step 4). After the last block, the input is the final claim `s'`, all
-`ϑ · (k + 1)` challenges `r'` and the final value `c`, with the `k + 1` committed words `w`. The
-verifier checks `s' = eq̃(r, r') · c`, sends `γ` points of `B_{ϑ(k+1)+R}` and runs the query phase
-on the words. It is the tail of `basefold` after `finalBlock`
-(`basefold_eq_repeatUp_closingSteps`). -/
-def closingSteps (r : Fin (ϑ * (k + 1)) → L) (R γ : ℕ) :
-    OracleScript (L × (Fin (ϑ * (k + 1)) → L) × L) (historySlot L k).bundle Unit
-      OracleBundle.empty (queryProtocol (ϑ * (k + 1) + R) γ) (Input L 1 (ϑ * (k + 1)))
-      (Input L 1 (ϑ * (k + 1))) :=
-  protocol
-    input (s', r', c), oracles w
-    verifier checks "claim" : s' = eqTilde r r' * c
-    verifier sends challenge v : Fin γ → Fin (ϑ * (k + 1) + R) → Fin 2
-    verifier runs _ := queryPhase β w r' c v
-    output ()
-
-omit [Fintype L] [NeZero ϑ] in
-/-- **The expansion of Binary Basefold with `closingSteps`**: `Choreo.repeatUp` of the blocks with
-their commitments, in front of the last block followed by the closing steps. -/
-theorem basefold_eq_repeatUp_closingSteps (R γ : ℕ) :
-    basefold β (ϑ := ϑ) (k := k) R γ = fun (s, r) =>
-      Choreo.repeatUp (m := .oracle) (T := fun b => L × (Fin (ϑ * b) → L))
-        (B := fun b => (historySlot L b).bundle) (W := fun _ => Input L 1 (ϑ * (k + 1)))
-        (p := fun _ => blockProtocol L ϑ) k (fun b y => commitBlock β r b y)
-        (fun y => (finalBlock β r y).bind (closingSteps β (k := k) r R γ)) (s, ![]) :=
-  rfl
-
-omit [Fintype L] [NeZero ϑ] in
-/-- **The checks of the closing steps**: on the query points `v`, the check `s' = eq̃(r, r') · c`,
-then `queryChecks` for each point on the words `w`. -/
-theorem eval_closingSteps (r : Fin (ϑ * (k + 1)) → L) (R γ : ℕ) (s' : L)
-    (r' : Fin (ϑ * (k + 1)) → L) (c : L) (w : (historySlot L k).bundle.Data)
-    (v : Fin γ → Fin (ϑ * (k + 1) + R) → Fin 2) :
-    ((closingSteps β (k := k) r R γ (s', r', c)).eval w ⟨v, ⟨⟩⟩).1 =
-      ⟨"claim", decide (s' = eqTilde r r' * c)⟩ ::
-        (List.finRange γ).flatMap fun m => queryChecks β (fun j => w j) r' c (v m) :=
-  eval_basefold_closing β R γ r s' r' c w v
 
 variable (R) in
 /-- **The error of the query challenge**: `(1/2 + 1/(2 · 2^R))^γ`, the `γ`th power of the legacy
