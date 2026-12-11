@@ -36,10 +36,13 @@ Developing the interaction layer is now the project's priority. The migration ha
    Sum-check in [`Sumcheck/Relative/`](ArkLib/ProofSystem/Sumcheck/Relative/) replaced it, and no
    theorem relates the relative Sum-check to the legacy verifier yet. `ArkLib/Interactive/Legacy/` embeds individual
    legacy protocols, provers, verifiers and oracle verifiers into the core, but no general
-   embedding of the legacy `OracleReduction` layer into the core exists yet. Spartan and Plonk
-   are complete in the legacy layer (below). Spartan also has an interaction-layer version in
-   [`Spartan/Choreo/`](ArkLib/ProofSystem/Spartan/Choreo/); the interaction-layer version of
-   Plonk is not yet written.
+   embedding of the legacy `OracleReduction` layer into the core exists yet. Plonk is complete
+   in the legacy layer (below), and its interaction-layer version is not yet written. Spartan is
+   an exception to this stage. ArkLib implements Spartan independently in
+   [`Spartan/Choreo/`](ArkLib/ProofSystem/Spartan/Choreo/), as
+   [D19](docs/design/interaction-rebuild/D19-spartan.md) describes, and proves its security
+   there. No theorem relates it to the legacy Spartan. ArkLib then deleted the
+   legacy Spartan.
 3. **Delete the legacy layer.** Once the protocols are ported, delete the legacy layer as a whole.
    The interaction layer's core does not import the legacy layer: `OracleInterface` and the
    generic preliminaries that both layers use live in [`ArkLib/Relation/`](ArkLib/Relation/).
@@ -69,8 +72,9 @@ entry says so, the specification is not claimed to be executable.
   layer: `Sumcheck.Spec.oracleReduction_perfectCompleteness`;
   `Sumcheck.Spec.oracleVerifier_rbrKnowledgeSoundness`, with error `deg / |R|` per challenge;
   `Sumcheck.Spec.oracleVerifier_knowledgeSoundness`, with the sum of those errors. The reduction
-  `Sumcheck.Spec.oracleReduction` is noncomputable; `Sumcheck.Impl.Computable.generalOracleProver`
-  computes the same messages and outputs as its honest prover. In the interaction layer, the
+  `Sumcheck.Spec.oracleReduction` is noncomputable. Its executable honest prover
+  (`Sumcheck.Impl.Computable.generalOracleProver`) was deleted with the legacy Spartan, its only
+  client. In the interaction layer, the
   relative Sum-check ([`Sumcheck/Relative/`](ArkLib/ProofSystem/Sumcheck/Relative/)):
   `Sumcheck.Relative.Summand.sumcheck_completeness`,
   `Sumcheck.Relative.Summand.sumcheck_soundness` with error `k * (deg / |R|)`,
@@ -110,16 +114,13 @@ entry says so, the specification is not claimed to be executable.
   is `Binius.FRIBinius.Unrolled.fullReduction_perfectCompleteness_and_knowledgeSoundness`, with
   error bound DP24 equation (43). The
   [consumer guide](docs/wiki/ring-switching-consumers.md) records the interfaces.
-- **Spartan** ([`ProofSystem/Spartan/`](ArkLib/ProofSystem/Spartan/)): a seven-stage oracle
-  reduction for R1CS. `Spartan.perfectCompleteness`; `Spartan.knowledgeSoundness`, with error
-  `(4s + 2t + 1) / |R|` where `s = Nat.clog 2 m` and `t = Nat.clog 2 (max n_x n_w) + 1`. The
-  reduction `Spartan.oracleReduction` and the straightline extractor
-  `Spartan.straightlineExtractor` are executable. On the interaction layer,
-  [`Spartan/Choreo/`](ArkLib/ProofSystem/Spartan/Choreo/) writes the protocol as one `protocol`
-  block, `Spartan.spartan`, with `Spartan.spartan_perfectlyComplete`,
-  `Spartan.spartan_rbrKnowledgeSoundness` and `Spartan.spartan_soundness`, with error
-  `(4 ℓ_m + 2 ℓ_n + 1) / |R|` over a finite field. No result there uses the legacy Spartan
-  layer.
+- **Spartan** ([`ProofSystem/Spartan/Choreo/`](ArkLib/ProofSystem/Spartan/Choreo/)): Spartan
+  for R1CS on the interaction layer, written as one `protocol` block, `Spartan.spartan`, with
+  `Spartan.spartan_perfectlyComplete`, `Spartan.spartan_rbrKnowledgeSoundness`,
+  `Spartan.spartan_soundness` and `Spartan.spartan_knowledgeSoundness`, the last two with error
+  `(4 ℓ_m + 2 ℓ_n + 1) / |R|` over a finite field. The knowledge-soundness extractor is
+  `Spartan.spartanStraightLineExtractor`. The block takes power-of-two R1CS sizes. ArkLib
+  deleted the legacy seven-stage oracle reduction (`Spartan.oracleReduction`).
 - **Plonk** ([`ProofSystem/Plonk/`](ArkLib/ProofSystem/Plonk/)): an end-to-end oracle reduction
   assembled from grand-product, residual-batching and quotient stages.
   `Plonk.Assembly.oracleReduction_completeness`, with failure probability at most `3n / |F|`;
@@ -173,7 +174,7 @@ entry says so, the specification is not claimed to be executable.
   extractors ([`CoordinateWiseSpecialSoundness/`](ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/),
   [`TranscriptTree/`](ArkLib/OracleReduction/Security/TranscriptTree/)).
 - **Reusable components** ([`ProofSystem/Component/`](ArkLib/ProofSystem/Component/)), including
-  one witness-sending stage shared by Plonk and Spartan (`SendWitness.lean`) and batched quotient
+  the witness-sending stage of Plonk (`SendWitness.lean`) and batched quotient
   zero tests.
 - **Fiat-Shamir**: the canonical transform, its completeness and security theorems, and the
   duplex-sponge construction with perfect completeness and a completeness-error bound for
