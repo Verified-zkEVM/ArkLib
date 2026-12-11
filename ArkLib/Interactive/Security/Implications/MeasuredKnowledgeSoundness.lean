@@ -65,7 +65,8 @@ theorem is that file's theorem for `M.toKnowledgeStateFunction`.
   upper bound on the number of moves, and an upper bound on the decoding budget that does not
   depend on the transcript. A budget independent of the statement as well needs the decoding bound
   to be uniform over statements. With such bounds,
-  `classicalKnowledgeSoundnessWithResources.mono` gives the smaller budget family.
+  `classicalKnowledgeSoundnessWithResources.mono` certifies the same extractor with a budget
+  independent of the transcript.
 * **Programs on optional inputs.** `MeasuredProgram.optionBind` and `BudgetedProgram.optionBind`
   are generic measured-program combinators. They belong next to `MeasuredProgram.comp` in
   PolyFun's `PolyFun.PFunctor.Free.Cost.Measured`, and they stay here until the PolyFun version
