@@ -93,6 +93,7 @@ Rewinding (record D12, section 5) is a design note only; issue #1410 tracks its 
 | [D15](D15-protocol-notation.md) | The names and docstrings of the `Choreo` and `VerifierComp` steps, and the `protocol` notation that writes a script one step per line | #1732 (renames), #1733 (notation) | Proposed: awaiting maintainer approval |
 | [D16](D16-security-alongside-scripts.md) | Security proofs that follow a script line by line: bad events at challenge lines (`BadEventTree`), compiled into `RBRSoundnessTree`, with round-by-round and ordinary soundness for plain, oracle and `Choreo` verifiers | #1735 | Proposed: awaiting maintainer approval |
 | [D17](D17-fri.md) | FRI and batched FRI as `protocol` blocks that call their rounds: the word history, the query program, completeness, and round-by-round soundness and soundness from per-challenge bad events | #1737 | Proposed: awaiting maintainer approval |
+| [D18](D18-binary-basefold.md) | Binary Basefold as one `protocol` block of nested loops: departures from [DP24], perfect completeness, and the plan for round-by-round knowledge soundness from the legacy mathematics | branch `feat/binary-basefold-protocol` | Proposed: awaiting maintainer approval |
 
 For the first milestone's PRs (P to E above), a record is committed and approved before the PR
 that implements it starts: D0, D2, D4 and D5 before P; D1–D7 before A; D8 before B's execution

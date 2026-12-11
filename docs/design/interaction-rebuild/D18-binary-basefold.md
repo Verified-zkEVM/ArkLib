@@ -1,0 +1,409 @@
+# D18. Binary Basefold as a `protocol` block
+
+**Status:** Proposed: awaiting maintainer approval.
+**Implemented by:** the branch `feat/binary-basefold-protocol` (the protocol, its completeness and
+the tests). Round-by-round knowledge soundness (section 7) is intended, not existing.
+**Scope:** the evaluation IOP of Binary Basefold ([DP24], Construction 4.12) written in the
+`protocol` notation (D15), its perfect completeness, and the plan for its round-by-round knowledge
+soundness. The files are in the folder `ArkLib/ProofSystem/Binius/BinaryBasefold/Choreo/`:
+
+- `Algebra.lean`: the computable algebra: the subspace polynomials `Wᵢ` and `Ŵᵢ`, the maps
+  `q⁽ⁱ⁾`, the domains `S⁽ⁱ⁾` by coordinates, the fold, the novel basis, the encoding, the honest
+  words and the honest Sum-check messages.
+- `Domain.lean`: the facts about that algebra that need `L` of characteristic `2` and
+  `Wᵢ(βᵢ) ≠ 0`: the fibers of `q⁽ⁱ⁾`, and the fold of an honest word (Lemma 4.14 on the domain).
+- `Protocol.lean`: the rounds, the blocks, the query phase and the whole protocol `basefold`.
+- `Completeness.lean`: perfect completeness of each round, each block and `basefold`.
+
+The executable test is `ArkLibTest/ProofSystem/Binius/BinaryBasefold/Choreo.lean`. It runs the
+protocol over `GF(2^8)`. Numbered references are to the May 2026 revision of [DP24] (ePrint
+2024/504).
+
+## 1. Goal
+
+Binary Basefold should read in ArkLib as it reads in [DP24], and its security should be proved in
+the interaction layer from framework-free mathematics, as FRI is in [D17](D17-fri.md). No module
+in `Choreo/` imports `ArkLib.OracleReduction`, `ArkLib.Interactive.Legacy` or a legacy protocol
+specification (`Spec.lean`, `Steps/*`, `CoreInteractionPhase/*`, `QueryPhase/*`), and no result
+transfers from them.
+
+The legacy development (about 20,000 lines in `ArkLib/ProofSystem/Binius/BinaryBasefold/`) proves
+completeness and round-by-round knowledge soundness of a sequential composition of fold, commit,
+relay and final Sum-check steps. Much of its mathematics does not depend on the legacy layer.
+Section 6 lists what the new proofs reuse.
+
+The first commit of the branch removes the legacy imports from that mathematics. After it, `Basic`,
+`Code`, `Compliance`, `Prelude`, `Relations`, `Soundness.FoldDistance`, `Soundness.Incremental`,
+`Soundness.Lift` and `Steps.FinalSumcheck.Extraction` depend on neither `ArkLib.OracleReduction`
+nor `ArkLib.Interactive.Legacy`.
+
+## 2. Parameters
+
+| Parameter | Meaning |
+|---|---|
+| `L` | the field, with `[Field L] [DecidableEq L]`, and `[CharP L 2]` in the query-side lemmas |
+| `β : ℕ → L` | the basis `β₀, β₁, …` of the domains |
+| `ϑ` | the folding factor: rounds per block |
+| `k` | the number of blocks that end in a commitment; there are `k + 1` blocks |
+| `R` | the rate parameter: `S⁽⁰⁾` has `2 ^ (ℓ + R)` points |
+| `γ` | the number of query repetitions |
+
+The number of variables is `ℓ = ϑ * (k + 1)`. The definitions are total. The completeness theorems
+assume `L` of characteristic `2` and `Wⱼ(βⱼ) ≠ 0` for `j < ℓ`. Over a binary field these hold when
+`β₀, …, β_{ℓ-1}` are linearly independent over `F₂`. [DP24] also asks `β₀ = 1` and `ℓ + R` at most
+the degree of `L`. The theorems here do not need them.
+
+## 3. The scripts
+
+`Protocol.lean` gives the scripts. The module documentation quotes them, and the whole protocol
+reads
+
+```lean
+def basefold (R γ : ℕ) :
+    OracleScript (L × (Fin (ϑ * (k + 1)) → L)) (historySlot L 0).bundle Unit OracleBundle.empty
+      (basefoldProtocol L ϑ k R γ) (Input L 1 (ϑ * (k + 1))) (Input L 1 (ϑ * (k + 1))) :=
+  protocol
+    input (s, r)
+    repeat b < k from (s, ![]) : (L × (Fin (ϑ * b) → L)), oracles (historySlot L b).bundle
+      run commitBlock β r b
+    run (s', r', c), oracles w ← finalBlock β r
+    verifier checks "claim" : s' = eqTilde r r' * c
+    verifier sends challenge v : Fin γ → Fin (ϑ * (k + 1) + R) → Fin 2
+    verifier runs _ := queryPhase β w r' c v
+    output ()
+```
+
+The input is the claim `s` and the point `r`, with the word `f⁽⁰⁾` as the oracle, and the witness
+is the multilinear `t`. The pieces are:
+
+- `sumcheckRound r i`: round `i` of Sum-check on `h(X) = eq̃(r, X) · t(X)`. The prover sends the
+  round polynomial `hᵢ`, the verifier checks `"sum"`: `hᵢ(0) + hᵢ(1) = sᵢ`, and sends `r'ᵢ`.
+- `commitBlock β r b`: `ϑ` rounds, then the prover sends the folded word `f⁽ϑ⁽ᵇ⁺¹⁾⁾` as an oracle.
+- `finalBlock β r`: `ϑ` rounds, then the prover sends `c = f⁽ℓ⁾(0, …, 0)` in the clear.
+- `queryPhase β w r' c v`: for each of the `γ` points, the verifier reads each committed word on a
+  fiber of `2 ^ ϑ` points, checks `"consistency"` between consecutive words and checks `"final"`:
+  the last fold equals `c`.
+
+`commitBlock_eq_repeatUp`, `finalBlock_eq_repeatUp` and `basefold_eq_repeatUp` expand the blocks
+into `Choreo.repeatUp` and `Choreo.bind`, by `rfl`. Section 7 composes the security proofs along
+these expansions.
+
+## 4. Departures from [DP24]
+
+1. **Blocks instead of a divisibility hypothesis.** [DP24] fixes `ℓ` and assumes `ϑ ∣ ℓ`. The
+   scripts take `ϑ` and `k` and set `ℓ = ϑ * (k + 1)`. Block `b` starts at round `ϑ * b`. The
+   types at block boundaries agree by definition, and no cast appears.
+2. **Nested loops instead of commit and relay rounds.** The legacy specification marks each round
+   as a commitment round or a relay round. Here the outer `repeat` runs the blocks and the inner
+   `repeat` runs the rounds of a block. A commitment is the last step of a block. The relay steps
+   disappear.
+3. **The round polynomial comes from tables.** The prover keeps the values of `eq̃(r, ·)` and of
+   `t` on the cube and folds both with each challenge. The round polynomial `hᵢ` is the sum of the
+   products of two lines, and its message is CompPoly's coefficient form of degree at most `2`.
+   The legacy multiplier polynomial `eqPoly` is not used.
+4. **One witness.** The prover's witness is `t` throughout. It recomputes the messages and the
+   words from `t` and the challenges (`honestMessage`, `honestWord`).
+5. **The honest word folds coefficients.** The prover's word `f⁽ⁱ⁾` is `fold(f⁽ⁱ⁻¹⁾, r'ᵢ₋₁)` in
+   the paper. Here it is the novel-basis evaluation of the coefficients folded by Lemma 4.14
+   (`honestWord`). On `S⁽ⁱ⁾` the two agree (`iteratedFold_novelEval`, `blockFold_honestHistory`).
+   Off the domain the folded word of the paper is not defined.
+6. **Words are functions `L → L`.** The committed words are those of FRI (`Fri.Choreo.historySlot`,
+   `appendWord`, `readWord`), imported and not duplicated. The paper commits vectors indexed by
+   `B_{ℓ+R-i}`. The verifier computes the point of `S⁽ⁱ⁾` from its coordinates (`fiberPoint`) and
+   queries the word there.
+7. **Query points are coordinates.** The challenge is `v : Fin γ → Fin (ℓ + R) → Fin 2`, the
+   coordinates of `γ` points of `S⁽⁰⁾`. A uniform `v` gives uniform points of `S⁽⁰⁾` because the
+   coordinate map is a bijection when `β₀, …, β_{ℓ+R-1}` are linearly independent.
+8. **The query phase has no branches.** The paper skips the consistency check at `i = 0`. The
+   program reads word `0` before its loop, and every step of the loop makes the same check.
+9. **The domain math is proved directly.** `Domain.lean` proves the fiber structure of `q⁽ⁱ⁾` and
+   the fold of honest words from `[CharP L 2]` and `Wᵢ(βᵢ) ≠ 0`. It does not go through CompPoly's
+   additive NTT (`sDomain`, `qMap`), whose definitions are noncomputable and indexed by `Fin r`.
+10. **No whole-transcript evaluation lemma.** `Choreo.eval` of a whole `repeat` loop needs a
+    decomposition of the transcripts of `repeatProtocol`, which `ArkLib.Interactive.Choreo.Repeat`
+    does not provide. The evaluation lemmas cover the pieces: `eval_sumcheckRound`,
+    `eval_queryPhase` and `eval_basefold_closing`. The expansion lemmas connect them.
+
+## 5. Completeness
+
+`Completeness.lean` proves perfect completeness with the composers of
+`ArkLib/Interactive/Choreo/Completeness.lean`: `PerfectlyComplete.bind`, `.repeatUp` and
+`.completeness`. The main statements are
+
+```lean
+theorem basefold_perfectlyComplete (hβ : ∀ j < ϑ * (k + 1), subspaceVanishing β j (β j) ≠ 0)
+    (R γ : ℕ) :
+    PerfectlyComplete (basefold β (ϑ := ϑ) (k := k) R γ) (inputRel β) Set.univ
+
+theorem basefold_completeness (hβ : ∀ j < ϑ * (k + 1), subspaceVanishing β j (β j) ≠ 0)
+    (R γ : ℕ)
+    (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles (basefoldProtocol L ϑ k R γ))) :
+    (Choreo.oracleReduction (basefold β (ϑ := ϑ) (k := k) R γ)).completeness oracle
+      (inputRel β) Set.univ 0
+```
+
+under `[CharP L 2]`. The input relation `inputRel β` holds when `s = t(r)` and `f⁽⁰⁾ = encode β t`.
+The output is `Unit` with no oracles, and the output relation is `Set.univ`.
+
+The relations between the pieces are:
+
+- Before round `i` of block `b`, `claimRel β ϑ r i b`: the claim is `honestClaim r t r'`, and
+  the history is the honest words `honestHistory β ϑ t r' b`.
+- After the last block, `finalRel β ϑ r k`: the claim is `eq̃(r, r') · c`, `c` is the last folded
+  coefficient, and the history is honest.
+- After the query phase, `Set.univ`.
+
+The proof has one lemma per piece: `sumcheckRound_perfectlyComplete`,
+`commitBlock_perfectlyComplete`, `finalBlock_perfectlyComplete` and `closing_perfectlyComplete`.
+The query side rests on `blockFold_honestHistory`: folding the honest word of block `b` on the
+fiber of `v` gives the honest word of block `b + 1` at the point of `v`. `padChallenges` extends a
+prefix of challenges by zeros. With it, `honestHistory` indexes every word by the same challenge
+vector, without index proofs.
+
+The tests run the protocol over `GF(2^8)` (`CompPoly.Fields.Binary.Tower.Fast`) with
+`(ϑ, k, R, γ) = (1, 2, 1, 2)` and `(2, 1, 1, 2)`. The honest prover passes, a false claim fails,
+a corrupted committed word fails, and a prover that sends a wrong `c` fails. The tests also check
+Lemmas 4.2 and 4.14 numerically and evaluate the query phase on a corrupted second word.
+
+## 6. Reused mathematics
+
+The legacy modules fall into three groups.
+
+**Free of the legacy layer, reused.**
+
+- `Prelude/Fibers`, `Prelude/Folding`: fibers, fold matrices and `iteratedFold` on `sDomain`. The
+  new proofs reach them through the bridge (7.3).
+- `Code`: the codes `C⁽ⁱ⁾`, disagreement sets and unique decoding. They enter the relations.
+- `Compliance`: `IsCompliant`, `FoldingBadEvent` and `IncrementalFoldingBadEvent`, the bad events.
+- `Relations`: `KnowledgeInvariant`, `HasIncrementalBadEvent` and `FinalSumcheckOracleConsistent`.
+  They give the shape of the new relations.
+- `Soundness/Lift`, `Soundness/FoldDistance`: lifting and distance of folds, used by
+  `Incremental`.
+- `Soundness/Incremental`: `prob_incrementalFoldingBadEvent_fresh_le`, the folding term of the
+  error of a round.
+- `Steps/FinalSumcheck/Extraction`: `exists_extractMlp_eq_some_of_finalSumcheckOracleConsistent`
+  and `eval_eq_final_constant_of_extractMlp_eq_some`, for the extraction at `c`. The decoder
+  `extractMlp` itself (`Basic`) calls the noncomputable `BerlekampWelch.decoder`, and the new
+  extractor does not use it (7.4, item 3).
+
+**Mathematics that imports the legacy layer, to be split.**
+
+- `Soundness/QueryPhasePrelims` imports `Spec`. It states the query check twice: as a logical
+  predicate and as a legacy oracle computation. Step 1 of 7.6 separates the two.
+- `Soundness/BadBlocks`, `Soundness/QueryRejection` and `Soundness/QueryPhaseSoundness` import the
+  legacy layer only through `QueryPhasePrelims`. They give `prob_logicalCheckSingleRepetition_le`,
+  the query bound.
+- `Steps/Fold` imports the legacy layer. Its fresh bad event of a fold step and the uniqueness of
+  the decoded witness are mathematics, and step 1 of 7.6 moves them out.
+
+**Rewritten.** `Steps/Commit`, `Steps/Relay`, `Steps/FinalSumcheck`, `CoreInteractionPhase/*`,
+`QueryPhase/*` and `General`: the legacy steps, their knowledge state functions and their
+composition.
+
+The rewritten parts are those tied to legacy protocol specifications: knowledge state functions
+over `pSpecFold`, `pSpecCommit` and `pSpecQuery`, guarded verifier forms, and `seqCompose`
+bookkeeping. Their mathematical content is in the reused modules.
+
+## 7. Round-by-round knowledge soundness (intended, not existing)
+
+Nothing in this section exists yet. Every Lean block in it is intended, not existing.
+
+### 7.1 The statement
+
+```lean
+-- intended, not existing
+theorem basefold_rbrKnowledgeSoundness [CharP L 2] [Fintype L] (hβ : …) (R γ : ℕ) :
+    (oracleVerifier (basefold β (ϑ := ϑ) (k := k) R γ)).rbrKnowledgeSoundnessOfNodes
+      (knowledgeRel β R) (fun _ _ => Set.univ)
+      ⟨uniformDraw (basefoldProtocol L ϑ k R γ)⟩ (basefoldError L ϑ k R γ)
+```
+
+The input relation `knowledgeRel β R` holds for `((s, r), f⁽⁰⁾)` and `t` when `s = t(r)` and
+`f⁽⁰⁾`, restricted to `S⁽⁰⁾`, is within the unique-decoding radius of `encode β t`. This is the
+legacy `FirstOracleWitnessConsistent` with the claim. It is weaker than `inputRel β`, which asks
+`f⁽⁰⁾ = encode β t`. The error at each challenge node is
+
+- At round `ϑb + j`: `2 / #L + 2 ^ (ℓ + R - ϑ(b + 1)) / #L`. The first term is Schwartz–Zippel
+  for `hᵢ`, the second the fresh folding bad event of block `b`.
+- At the query points `v`: `(1/2 + 1/(2 · 2^R)) ^ γ`, from `prob_logicalCheckSingleRepetition_le`
+  once per repetition.
+
+These are the errors of the legacy theorems `foldOracleVerifier_rbrKnowledgeSoundness` and
+`queryOracleVerifier_rbrKnowledgeSoundness`. Here `#L` is the size of `L`, and the term
+`2 ^ (ℓ + R - ϑ(b + 1))` is the size of `S⁽ϑ⁽ᵇ⁺¹⁾⁾`.
+
+### 7.2 The relations between the pieces
+
+The knowledge witness is `t` from the input to the end of the last block. It is `Unit` afterwards.
+The relations follow the legacy `KnowledgeInvariant`: a bad event has happened, or the claim and
+the words are those of `t`.
+
+- Before round `i` of block `b`, with witness `t`:
+  `Bad ∨ (s = honestClaim r t r' ∧ Close f⁽⁰⁾ t ∧ Consistent)`.
+- After the `c` message, with witness `Unit`: `Bad ∨ (s' = eq̃(r, r') · c ∧ ConsistentThrough c)`.
+- After the query phase, with witness `Unit`: `Set.univ`.
+
+Here `Bad` is the legacy `HasIncrementalBadEvent` for the challenges so far, `Close` is
+`FirstOracleWitnessConsistent`, `Consistent` is `OracleFoldingConsistent` for the completed
+blocks, and `ConsistentThrough c` is `FinalSumcheckOracleConsistent`. The new relations are stated
+on the new statement and oracle types and read the legacy predicates through the bridge (7.3).
+
+The relation before round `0` is `knowledgeRel β R`: no challenge has been drawn, `Bad` is false,
+and `honestClaim r t ![]` is `t(r)` (`honestClaim_zero`).
+
+### 7.3 The bridge
+
+The legacy predicates live on CompPoly's `sDomain 𝔽q β' h i` with `β' : Fin r → L`, an `F₂`-algebra
+`𝔽q` with two elements, `Fact (LinearIndependent 𝔽q β')` and `β' 0 = 1`. The new words are
+functions `L → L` read at `domainPoint β i v`. A new module `Choreo/Bridge.lean` would connect
+them, for `β j = β' j` when `j < r`:
+
+1. `Wⱼ(βⱼ) ≠ 0` for `j < r` follows from linear independence over `F₂`.
+2. `subspaceVanishing β i` and `quotientMap β i` agree with the polynomials behind `sDomain` and
+   `qMap` on `L`.
+3. `v ↦ domainPoint β i v` is a bijection from `Fin (ℓ + R) → Fin 2`, read from position `i` on,
+   onto `sDomain 𝔽q β' h i`. It agrees with `sDomainFinEquiv` up to the order of coordinates.
+4. `encode β t` restricted to `S⁽⁰⁾` is `polyToOracleFunc` of `polynomialFromNovelCoeffsF₂`
+   applied to the values of `t`.
+5. `blockFold` and `queryChecks` agree with the legacy `iteratedFold` and
+   `LogicalCheckSingleRepetition` at the corresponding points.
+6. A uniform `v` maps to a uniform point of `sDomain 𝔽q β' h 0`.
+
+The bridge is the main risk of the plan. If item 3 turns out costly, the alternative is to state
+the new relations directly on `domainPoint` and port the needed lemmas of `Code` and `Compliance`.
+That would duplicate about 1,500 lines of the legacy mathematics.
+
+### 7.4 The stage theorems
+
+Each stage theorem proves `rbrKnowledgeSoundnessOfNodes` of one piece between two relations of
+7.2. It goes through an `RBRKnowledgeTree` and
+`RBRKnowledgeCert.oracleVerifier_rbrKnowledgeSoundnessOfNodes`
+(`ArkLib/Interactive/Security/RoundByRound/KnowledgeTree.lean`), or through round-by-round
+soundness and `rbrKnowledgeSoundness_of_rbrSoundness`. The new theorems, all intended, replace
+the legacy ones as follows.
+
+- `sumcheckRound_rbrKnowledgeSoundness` replaces `foldOracleVerifier_rbrKnowledgeSoundness`
+  (`Steps/Fold`). Its tree is `messageKeep`, `oracleChallenge`, `done`.
+- `commitTail_rbrKnowledgeSoundness` replaces `commitOracleVerifier_rbrKnowledgeSoundness`
+  (`Steps/Commit`). Its tree is `oracle`, `done`, with no challenge.
+- `relayOracleVerifier_rbrKnowledgeSoundness` (`Steps/Relay`) has no counterpart: relay steps do
+  not exist (section 4, item 2).
+- `commitBlock_rbrKnowledgeSoundness` replaces
+  `nonLastSingleBlockOracleVerifier_rbrKnowledgeSoundness` (`CoreInteractionPhase/Security`), by
+  `rbrKnowledgeSoundness_repeatUp_uniform`.
+- `finalBlock_rbrKnowledgeSoundness` replaces `lastBlockOracleVerifier_rbrKnowledgeSoundness` and
+  `finalSumcheckOracleVerifier_rbrKnowledgeSoundness`, by `rbrKnowledgeSoundness_repeatUp_uniform`
+  with the `c` message as the tail.
+- `closing_rbrSoundness` and `closing_rbrKnowledgeSoundness` replace
+  `queryOracleVerifier_rbrKnowledgeSoundness` (`QueryPhase/Soundness`), by D16 bad events and
+  `rbrKnowledgeSoundness_of_rbrSoundness`.
+- `basefold_rbrKnowledgeSoundness` replaces `nonLastBlocksOracleVerifier_rbrKnowledgeSoundness`,
+  `sumcheckFoldOracleVerifier_rbrKnowledgeSoundness`,
+  `coreInteractionOracleVerifier_rbrKnowledgeSoundness` and
+  `fullOracleVerifier_rbrKnowledgeSoundness` (`General`), by
+  `rbrKnowledgeSoundness_repeatUp_uniform` and `rbrKnowledgeSoundness_bind` along
+  `basefold_eq_repeatUp`.
+
+The trees:
+
+1. **A Sum-check round.** The extraction is the identity at both nodes. After the message `h`, the
+   state is `Bad ∨ (h(0) + h(1) = s ∧ h = honestMessage r t r' ∧ Close ∧ Consistent)`, and
+   `evaluate_honestMessage_zero_add_one` gives `hmove`. After the challenge `r'ᵢ`, the state is
+   `Bad' ∨ (h(0) + h(1) = s ∧ h(r'ᵢ) = honestClaim r t (snoc r' r'ᵢ) ∧ Close ∧ Consistent)`. The
+   `"sum"` check enters the state after the challenge, as in the legacy `FoldKnowledgeState`,
+   because a check is not a node of the tree. A challenge is bad only if `h ≠ hᵢ` and
+   `h(r'ᵢ) = hᵢ(r'ᵢ)`, or the fresh folding bad event holds. The bound `hbound` asks for the
+   probability that *some* `t` is good after the challenge and not before. `Close` holds for at
+   most one `t`, by unique decoding (the legacy `firstOracleWitnessConsistency_unique`), and this
+   reduces the event to the one decoded `t`.
+2. **A commitment.** The prover move appends the word `g`. The state after it adds the
+   consistency of `g` with the previous word and implies the state before it. No challenge
+   follows, and the error is `0`.
+3. **The `c` message.** The witness after it is `Unit`. The extraction decodes `f⁽⁰⁾`: it returns
+   the `t` whose encoding is within the unique-decoding radius of `f⁽⁰⁾` on `S⁽⁰⁾`, if there is
+   one. Extractors are protocol objects and must stay computable. The legacy decoder `extractMlp`
+   calls the noncomputable `BerlekampWelch.decoder`, and the new extractor does not use it. It
+   searches the tables `Fin (2 ^ ℓ) → L` of values on the cube, under `[Fintype L]`, and counts
+   disagreements over the `2 ^ (ℓ + R)` coordinate vectors. The search takes exponential time and is computable. By uniqueness it returns the
+   same `t` as `extractMlp` whenever `extractMlp` succeeds. Then
+   `exists_extractMlp_eq_some_of_finalSumcheckOracleConsistent` gives a decoded `t`, and
+   `eval_eq_final_constant_of_extractMlp_eq_some` gives `honestClaim r t r' = eq̃(r, r') · c` from
+   the final claim. This is `hmove`.
+4. **The closing steps.** The witness is `Unit`. The closing steps therefore need only
+   round-by-round soundness, with one bad event at `v`
+   (D16, `Choreo.oracleVerifier_rbrSoundness_of_badEvents`).
+   On an input outside the language, either the claim check fails and the verifier rejects, or no
+   bad event happened and some word is not consistent. `prob_logicalCheckSingleRepetition_le`
+   bounds the second case for one point, and independence over the `γ` points gives the power.
+
+### 7.5 Choreo knowledge lemmas
+
+These exist in `ArkLib/Interactive/Choreo/Knowledge.lean` and
+`ArkLib/Interactive/Security/RoundByRound/`:
+
+- `rbrKnowledgeSoundness_bind`, `rbrKnowledgeSoundness_bindPath`,
+  `rbrKnowledgeSoundness_repeatUp` and `rbrKnowledgeSoundness_repeatUp_uniform`, for the
+  composition along `basefold_eq_repeatUp`, `commitBlock_eq_repeatUp` and
+  `finalBlock_eq_repeatUp`;
+- `rbrKnowledgeSoundness_of_rbrSoundness`, for the closing steps with witness `Unit`;
+- `RBRKnowledgeTree` with `messageKeep`, `oracle`, `oracleChallenge` and `done`, and
+  `RBRKnowledgeCert.oracleVerifier_rbrKnowledgeSoundnessOfNodes`, for the stage trees;
+- `Choreo.oracleVerifier_rbrSoundness_of_badEvents` (D16), for the query bad event.
+
+These are intended, not existing:
+
+1. **A closed form of the error.** The repeat lemmas give the error `repeatNodes n q ε εTail`.
+   FRI defines `friRbrError` with `repeatNodes` and proves the sum along a path separately
+   (`sum_challengeNodesOn_friRbrError_le`). `basefoldError` can follow it. A lemma that reads the
+   error at a node as a closed form of its round index would make the statement easier to read,
+   and is not needed.
+2. **Collapsing the witness union.** A lemma for `hbound`: if `good` and `goodNext` hold for at
+   most one witness, the event "some witness is good after and not before" is the event for that
+   witness. About 30 lines, in `KnowledgeTree.lean`.
+3. **Bad events for knowledge trees.** `RBRKnowledgeTree.ofBadEvents` (D16, section 7, item 2)
+   would build the trees of 7.4 from one bad event per challenge. The plan does not need it.
+   Without it each tree is written by hand, as the legacy knowledge state functions are.
+4. **Knowledge soundness from round-by-round knowledge soundness.** I did not find in
+   `ArkLib/Interactive` a theorem that derives plain knowledge soundness of an oracle verifier
+   from `rbrKnowledgeSoundnessOfNodes`. A corollary `basefold_knowledgeSoundness` needs one.
+
+### 7.6 Order and sizes
+
+The sizes are estimates of new Lean lines.
+
+1. **Split the legacy-dependent mathematics** (about 600 lines moved, few new). Move the logical
+   query check of `QueryPhasePrelims` into a module without `Spec`. `BadBlocks`, `QueryRejection`
+   and `QueryPhaseSoundness` then drop the legacy layer. Move `FoldStepFreshBadEvent`,
+   `hasIncrementalBadEvent_of_not_foldStepFreshBadEvent` and
+   `firstOracleWitnessConsistency_unique` out of `Steps/Fold`.
+2. **The bridge**, `Choreo/Bridge.lean` (500 to 800 lines). Section 7.3.
+3. **The relations**, `Choreo/Knowledge/Relations.lean` (about 250 lines). Section 7.2, with the
+   lemma that the relation before round `0` is `knowledgeRel`.
+4. **A Sum-check round** (about 300 lines). The first stage theorem, and the template for the
+   others. The witness-union lemma of 7.5 lands with it.
+5. **The commitment and the `c` message** (about 300 lines).
+6. **The closing steps** (about 250 lines). Bad event, bound, lift to knowledge.
+7. **Composition** (about 150 lines). `commitBlock`, `finalBlock` and `basefold`.
+
+The total is about 1,800 to 2,300 new lines. The legacy steps, phases and their composition that
+these replace come to about 3,700 lines (`Steps/Fold`, `Commit`, `Relay`, `FinalSumcheck`,
+`CoreInteractionPhase`, `QueryPhase/Soundness`). Steps 1 and 2 can run in parallel. Steps 4 to 6
+depend on 2 and 3 and are independent of each other.
+
+## 8. Open items
+
+1. **The bridge or a port.** Section 7.3 prefers the bridge. A maintainer may prefer porting the
+   coding-theory lemmas to the computable domain.
+2. **The knowledge relation.** Section 7.1 uses unique-decoding closeness of `f⁽⁰⁾`, as the legacy
+   development does. A list-decoding regime would change the relation and the extraction.
+3. **A whole-transcript evaluation lemma.** It needs transcript decomposition for
+   `repeatProtocol` in `ArkLib.Interactive.Choreo.Repeat`.
+4. **Fast provers.** The honest prover recomputes `Wᵢ(βᵢ)`, coefficients and tables at each use.
+   An implementation would tabulate them and use CompPoly's additive NTT. A refinement theorem
+   would connect it to `basefold`.
+5. **Ring switching.** The legacy `ProductClaim`, `Opening` and `Commitment` modules build on the
+   legacy Basefold. They are out of scope here.
+
+## References
+
+* [Diamond, B. E. and Posen, J., *Polylogarithmic Proofs for Multilinears over Binary Towers*][DP24]
