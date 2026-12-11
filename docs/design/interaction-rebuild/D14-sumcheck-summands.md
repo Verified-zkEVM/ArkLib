@@ -45,8 +45,8 @@ In the protocols that use Sum-check, `F` is built from other data:
 | GKR layer, HyperPlonk gate check | products of `eq`, wiring and layer polynomials | points from earlier layers | layer polynomials |
 | BaseFold, FRI-Binius, WHIR, Blaze | `eq(z, y) · f(y)` | evaluation point `z` | a word close to an encoding of `f` |
 
-Legacy ArkLib handles the second row by lifting plain Sum-check into the larger statement with
-`liftContext` (`Spartan.FirstSumcheck.oracleVerifier_eq_liftContext`), and Binius keeps a separate
+The legacy Spartan, now deleted, handled the second row by lifting plain Sum-check into the larger
+statement with `liftContext`, and Binius keeps a separate
 witness-mode Sum-check (`ArkLib/ProofSystem/Sumcheck/Structured.lean`) for the fourth row. Each
 variant has its own definitions and proofs. This record gives Sum-check one presentation of the
 summand, which covers the first three rows with one round, one loop and one set of security
@@ -449,9 +449,8 @@ Items 1, 3 and 5 describe existing code where they name declarations in
    domain.
 2. **Spartan's first Sum-check.** Here `G = Az · Bz − Cz`, which the port defines as
    `Spartan.residualSummand` in `ArkLib/ProofSystem/Spartan/Choreo/FirstSumcheck.lean`
-   ([D19](D19-spartan.md)). The oracles of `G` are the tables that
-   `Spartan.FirstSumcheck` keeps: the three matrix tables and the witness table
-   (`Spartan.OracleStatement`). `Az`, `Bz` and `Cz` are not oracles. `G.poly` computes them by
+   ([D19](D19-spartan.md)). The oracles of `G` are the three matrix tables and the witness table
+   (`Spartan.matrixOracle` and `Spartan.witnessOracle`). `Az`, `Bz` and `Cz` are not oracles. `G.poly` computes them by
    contracting the matrix tables with the assignment built from the public input and the witness,
    and `G.Stmt k` holds the public input. `G.fixOracle r` answers a query `(r_x, r_y)` to a matrix
    table with the query `(Fin.cons r r_x, r_y)` and passes witness queries through. This summand
@@ -481,19 +480,21 @@ Items 1, 3 and 5 describe existing code where they name declarations in
    (`finalCheck_completeness`, `finalCheck_rbrSoundness`, `finalCheck_soundness`).
    `Summand.checkedSumcheck` (`Checked.lean`) runs it after the loop. A program `eval` exists
    only if the constant `S.poly x o` depends on `o` only through the answers of the bundle. This is D10's extensionality criterion,
-   applied to the final claim. Spartan's first Sum-check has such a program, with
-   `Spartan.VirtualOracle.first` as the reference computation. That function takes the original
-   `τ`, the full row point and the original matrix tables. Its counterpart at arity zero queries
-   each restricted matrix table at the empty row point and every Boolean column, queries the
-   witness table, and multiplies the result by the accumulated scalar. It makes `2^{ℓ_n}` queries
-   to each matrix table. Spartan instead has the prover send `Az(r)`, `Bz(r)` and `Cz(r)`, and
+   applied to the final claim. Spartan's first Sum-check meets the criterion. A program for it is
+   therefore possible, but ArkLib defines none. The deleted legacy function
+   `Spartan.VirtualOracle.first` computed the final value from the original `τ`, the full row point
+   and the original matrix tables. A program at arity zero would query each restricted matrix table
+   at the empty row point and every Boolean column, query the witness table, and multiply the result
+   by the accumulated scalar. It would make `2^{ℓ_n}` queries to each matrix table. Spartan instead has the prover send `Az(r)`, `Bz(r)` and `Cz(r)`, and
    checks them with its second Sum-check.
 4. **Spartan's handoff and second Sum-check.** This item describes how the first Sum-check hands
    its final claim to Spartan's second Sum-check. The blocks `Spartan.rowValues` and
    `Spartan.batch`, the summand `Spartan.batchedSummand` and the final check
    `Spartan.batchedFinalEval` in `ArkLib/ProofSystem/Spartan/Choreo/` implement it, and
-   [D19](D19-spartan.md) records them. The legacy files under `ArkLib/ProofSystem/Spartan/` that
-   the item cites as background fix the mathematics. The new blocks import none of them. Write
+   [D19](D19-spartan.md) records them. The background files under `ArkLib/ProofSystem/Spartan/`
+   that the item cites fix the mathematics. The new blocks import the retained ones:
+   `Algebra/Realization`, `Batching/Relation`, and `Evaluation/Relation` through
+   `Batching/Relation`. They import nothing from the deleted legacy reductions. Write
    `ℓ_m` and `ℓ_n` for the
    numbers of row and column variables, `M_A`, `M_B` and `M_C` for the multilinear extensions of the
    matrices, `Z` for the multilinear extension of the assignment built from the public input `x` and
@@ -511,7 +512,7 @@ Items 1, 3 and 5 describe existing code where they name declarations in
      `recordChallenges`.
    - **The evaluation step** (`Spartan.rowValues`). The prover sends the three row values `v_A`,
      `v_B`, `v_C` in the clear, and the verifier checks `eq(τ, r_x) · (v_A v_B − v_C) = t`
-     (`Spartan.eval_rowValues`; background: the legacy `Spartan.Evaluation.check`). The check
+     (`Spartan.eval_rowValues`; background: `Spartan.Evaluation.check`). The check
      keeps the factor `eq(τ, r_x)` also when it is zero. The output claim states that each `v_i`
      is the value of the `i`-th row product at `r_x` (`Spartan.rowValuesLanguage`). The check
      alone does not establish this claim, and the step draws no challenge. If the input claim is
@@ -523,9 +524,9 @@ Items 1, 3 and 5 describe existing code where they name declarations in
      (`Spartan.batchedValue_eq_sum` writes it as `∑ᵢ ρᵢ vᵢ`). If some `v_i` is wrong, the two
      vectors differ, and over a finite field their batched values agree with probability at most
      `1 / |R|` (`Spartan.prob_batchedValue_eq_le`). `Spartan.batch_rbrSoundness` charges this
-     error to the challenge `ρ`. This loss is separate from the Sum-check errors. Background: the
-     legacy development proves the matching bound as
-     `Spartan.Batching.independent_batch_collision_eq_inv_card`.
+     error to the challenge `ρ`. This loss is separate from the Sum-check errors. Background:
+     `Spartan.Batching.independent_batch_collision_eq_inv_card` proves the matching bound for
+     the relations in `ArkLib/ProofSystem/Spartan/Batching/Relation.lean`.
    - **The second summand** (`Spartan.batchedSummand`). Over the `ℓ_n` column variables, the
      second chain proves `∑_{y} (∑ᵢ ρᵢ M_i(r_x, y)) · Z(y) = ∑ᵢ ρᵢ vᵢ`
      (`Spartan.mem_language_batchedSummand_iff`). For the true row values the left side equals
@@ -555,11 +556,11 @@ Items 1, 3 and 5 describe existing code where they name declarations in
      `(∑ᵢ ρᵢ M_i(r_x, r_y)) · Z(r_y)` from these four answers, `ρ`, `r_y` and the public input
      (`Spartan.terminalValue`, with `Spartan.Realization.assignmentEval`), and compares the result
      with `e` (`Spartan.mem_language_zero_batchedSummand_iff`). This is a `Summand.FinalEval`
-     program for the second summand (item 3). Background: the legacy `Spartan.Terminal.queryValue`
-     and `Spartan.Realization.terminalValue` compute the same value.
+     program for the second summand (item 3). Background: `Spartan.Realization.terminalValue`
+     computes the same value.
 
    The two chains add `3 ℓ_m / |R|` and `2 ℓ_n / |R|`. With the zero-check's `ℓ_m / |R|` and
-   batching's `1 / |R|`, the total is the legacy ledger `(4 ℓ_m + 2 ℓ_n + 1) / |R|`
+   batching's `1 / |R|`, the total is the ledger `(4 ℓ_m + 2 ℓ_n + 1) / |R|`
    (`Spartan.totalError`, `Spartan.error_ledger`). The summands `Spartan.residualSummand` and
    `Spartan.batchedSummand` prove their degree bounds and `poly_fix`. The block `Spartan.spartan`
    composes the stages into one protocol, and its errors sum to this ledger along every path
@@ -579,8 +580,8 @@ Items 1, 3 and 5 describe existing code where they name declarations in
 ## Alternatives considered
 
 1. **Plain Sum-check lifted by `liftContext`.** Each consumer would map its statement to a plain
-   claim about one oracle and lift plain Sum-check through a context lens, as
-   `Spartan.FirstSumcheck` does in the legacy layer. Since the summand of Spartan is not an input
+   claim about one oracle and lift plain Sum-check through a context lens, as the
+   deleted legacy Spartan did. Since the summand of Spartan is not an input
    oracle, the lens has to present it as a virtual oracle that depends on the statement, and each
    consumer proves the lens laws again. A `Summand` keeps the statement-dependent data in `Stmt`,
    which the verifier reads in the clear, and states how the summand depends on it in `poly` and
@@ -604,7 +605,7 @@ Items 1, 3 and 5 describe existing code where they name declarations in
    record keeps the simpler field. A consumer that needs a statement-dependent restriction can add
    the threaded version.
 4. **One summand type per protocol, with its own proofs.** This is the current state of
-   `Structured.lean` and of the legacy Spartan Sum-checks. It repeats the security proofs, which
+   `Structured.lean`, and was the state of the deleted legacy Spartan Sum-checks. It repeats the security proofs, which
    `poly_fix` makes generic.
 5. **The round message as an oracle.** #1719 sent `g` as an oracle message (`sendOracle`), and
    its verifier queried `g` at the `d` points of `D` and at `r`. The soundness argument is the
