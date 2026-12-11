@@ -6,6 +6,7 @@ Authors: Quang Dao
 import ArkLib.ProofSystem.Binius.BinaryBasefold.Choreo.Bridge
 import ArkLib.ProofSystem.Binius.BinaryBasefold.Choreo.BridgeQuery
 import ArkLib.ProofSystem.Binius.BinaryBasefold.Choreo.Completeness
+import ArkLib.ProofSystem.Binius.BinaryBasefold.Choreo.Knowledge
 import ArkLib.ProofSystem.Binius.BinaryBasefold.Choreo.Knowledge.Blocks
 import ArkLib.ProofSystem.Binius.BinaryBasefold.Choreo.Knowledge.Commit
 import ArkLib.ProofSystem.Binius.BinaryBasefold.Choreo.Knowledge.FinalValue
@@ -29,8 +30,9 @@ revision of [DP24] (ePrint 2024/504).
    round `0` of block `0` is the input relation of knowledge soundness,
    `sumcheckRound_rbrKnowledgeSoundness`, `commitTail_rbrKnowledgeSoundness`,
    `finalTail_rbrKnowledgeSoundness`, `commitBlock_rbrKnowledgeSoundness`,
-   `finalBlock_rbrKnowledgeSoundness`, `repeatUp_commitBlock_rbrKnowledgeSoundness` and
-   `closingSteps_rbrKnowledgeSoundness` depend only on the standard axioms.
+   `finalBlock_rbrKnowledgeSoundness`, `repeatUp_commitBlock_rbrKnowledgeSoundness`,
+   `closingSteps_rbrKnowledgeSoundness`, `sum_challengeNodesOn_basefoldKnowledgeError_le` and
+   `basefold_rbrKnowledgeSoundness` depend only on the standard axioms.
 2. **The algebra.** The hypothesis `Wⱼ(βⱼ) ≠ 0` of completeness holds for `j < 7`. The map `q⁽ⁱ⁾`
    drops the coordinate `i` (Lemma 4.2). Folding `f⁽¹⁾` gives `f⁽²⁾` on every point of `S⁽²⁾`
    (Lemma 4.14). After all `ℓ` challenges the honest word is the constant `t(r')`.
@@ -162,6 +164,20 @@ info: 'Binius.BinaryBasefold.Choreo.closingSteps_rbrKnowledgeSoundness' depends 
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Binius.BinaryBasefold.Choreo.closingSteps_rbrKnowledgeSoundness
+
+/--
+info: 'Binius.BinaryBasefold.Choreo.sum_challengeNodesOn_basefoldKnowledgeError_le' depends on
+axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Binius.BinaryBasefold.Choreo.sum_challengeNodesOn_basefoldKnowledgeError_le
+
+/--
+info: 'Binius.BinaryBasefold.Choreo.basefold_rbrKnowledgeSoundness' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Binius.BinaryBasefold.Choreo.basefold_rbrKnowledgeSoundness
 
 namespace Binius.BinaryBasefold.ChoreoTest
 
