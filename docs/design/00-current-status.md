@@ -196,7 +196,9 @@ Sum-check rounds, each ending in a commitment, then the last block, the final ch
 round-by-round soundness of one block, with error `2 / |L|` at each challenge, for languages that
 tie the first committed word to at most one multilinear. `basefold_rbrKnowledgeSoundness` proves
 round-by-round knowledge soundness of `basefold`, with the uniform sampler, from the claim
-`s = t(r)` and a committed word close to the encoding of `t`. With `ℓ = ϑ(k + 1)`, its errors sum
+`s = t(r)` and a committed word close to the encoding of `t`. It assumes `β₀ = 1`, as [DP24]
+does, and `ℓ + R < d` for a basis of length `d`, which omits the paper's endpoint `ℓ + R = d`.
+With `ℓ = ϑ(k + 1)`, its errors sum
 along a run to at most `ℓ · 2 / |L| + ∑_{b ≤ k} ϑ · 2 ^ (ℓ + R - ϑ(b + 1)) / |L|` plus the query
 error `(1/2 + 1/(2 · 2^R))^γ` (D18, section 7). No module of the block imports the legacy
 Basefold specification or the legacy layer.
