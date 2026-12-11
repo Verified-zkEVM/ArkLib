@@ -701,9 +701,9 @@ end repeatDown
 The macro passes the family of a `protocol` clause to `Choreo.repeatUp` or `Choreo.repeatDown`
 before Lean knows the mode of the script. Lean infers the mode from the type of the family, through
 the unification hints `Mode.treeOracle` and `Mode.treePlain`. The tests below give the clause a
-family that varies with the round, so that only the clause fixes the protocols of the rounds:
-a family of `OracleProtocol`s, of `Mode.oracle.Tree`s, of `Protocol`s and of `Mode.plain.Tree`s.
-Each loop equals `Choreo.repeatUp` over its rounds. -/
+family of `OracleProtocol`s, of `Mode.oracle.Tree`s, of `Protocol`s and of `Mode.plain.Tree`s.
+Each loop equals the corresponding combinator, `Choreo.repeatUp` or `Choreo.repeatDown`, over the
+round family that the clause supplies. -/
 
 section protocolClause
 
