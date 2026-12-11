@@ -186,7 +186,7 @@ theorem commitBlock_perfectlyComplete (r : Fin (ϑ * (k + 1)) → L) {b : ℕ} (
     rw [Nat.mul_add_one] at hle
     omega
   rintro ⟨⟨s, r'⟩, w⟩ t ⟨hs, hw⟩ obs hobs
-  simp only [Choreo.jointRun, withInputOracles] at hobs
+  simp only [Choreo.jointRun, commitTail, withInputOracles] at hobs
   rw [Choreo.jointRunAux_sendOracle, Choreo.liftUnif_pure, pure_bind] at hobs
   dsimp only at hobs
   simp only [Choreo.jointRunAux_finish, simulateQ_pure, support_pure, pure_bind,

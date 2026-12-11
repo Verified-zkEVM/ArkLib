@@ -73,6 +73,7 @@ on the fiber to `c_{i+ϑ}`. At the end it checks `c_ℓ = c`.
 * `sumcheckRound r i`: round `i` of Sum-check on `eq̃(r, X) · t(X)`.
 * `commitBlock β r b`, `finalBlock β r`: block `b` of `ϑ` rounds with its commitment, and the last
   block with the final value `c`.
+* `commitTail β b`: the commitment at the end of block `b`, the tail of `commitBlock`.
 * `blockChallenges r' b`: the challenges `r'_{ϑb}, …, r'_{ϑb+ϑ-1}` of block `b`.
 * `queryPhase β f r' c vs`: the verifier's query phase.
 * `blockFold β w r' v b`, `queryChecks β w r' c v`: the value folded from word `b` on the fiber of
@@ -238,17 +239,27 @@ def finalBlock (r : Fin (ϑ * (k + 1)) → L) :
     prover sends c : L := honestWord β t r' 0
     output (s, r', c), oracles w
 
+/-- **The commitment at the end of block `b`**: after the `ϑ` rounds of the block, the prover
+sends the folded word `f⁽ϑ⁽ᵇ⁺¹⁾⁾ = honestWord β t r'` as an oracle. The statement passes on, and
+the history of `b + 1` words becomes the history of `b + 2`. It is the tail of `commitBlock`
+(`commitBlock_eq_repeatUp`). -/
+def commitTail (b : ℕ) :
+    OracleScript (L × (Fin (ϑ * b + ϑ) → L)) (historySlot L b).bundle
+      (L × (Fin (ϑ * (b + 1)) → L)) (historySlot L (b + 1)).bundle
+      (OracleProtocol.oracle (L → L) OracleInterface.instFunction OracleProtocol.done)
+      (Input L 1 (ϑ * (k + 1))) (Input L 1 (ϑ * (k + 1))) :=
+  protocol
+    input (s, r'), oracles w, witness t
+    prover sends oracle g : L → L := honestWord β t r'
+    output ((s, r') : L × (Fin (ϑ * (b + 1)) → L)), oracles appendWord w g
+
 /-- **The expansion of a block**: `Choreo.repeatUp` of the rounds, in front of the commitment. -/
 theorem commitBlock_eq_repeatUp (r : Fin (ϑ * (k + 1)) → L) (b : ℕ) :
     commitBlock β r b = fun x =>
       Choreo.repeatUp (m := .oracle) (T := fun j => L × (Fin (ϑ * b + j) → L))
         (B := fun _ => (historySlot L b).bundle)
         (W := fun _ => Input L 1 (ϑ * (k + 1))) (p := fun _ => roundProtocol L) ϑ
-        (fun j y => sumcheckRound r (ϑ * b + j) y)
-        (protocol
-          input (s, r'), oracles w, witness t
-          prover sends oracle g : L → L := honestWord β t r'
-          output ((s, r') : L × (Fin (ϑ * (b + 1)) → L)), oracles appendWord w g) x :=
+        (fun j y => sumcheckRound r (ϑ * b + j) y) (commitTail β (k := k) b) x :=
   rfl
 
 /-- **The expansion of the last block**: `Choreo.repeatUp` of the rounds, in front of the message
