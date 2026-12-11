@@ -210,11 +210,10 @@ a claim and a part of the witness, and Spartan's statement and witness are large
 
 The lift covers a narrower Spartan handoff than the legacy lenses. A lifted script exports the
 output oracles of the inner script and nothing else, and the next `run` sees that bundle alone.
-The legacy first and second Spartan Sum-check lenses
-(`ArkLib/ProofSystem/Spartan/Sumcheck/First.lean`, `Second.lean`) keep the original matrix and
-witness tables while they project the input to a virtual polynomial. A lift of a script built from
-`oracleSummand` cannot reproduce that handoff. `L.oracles` may discard outer input oracles, and
-the output oracles have no route back to them. The planned port in
+The legacy first and second Spartan Sum-check lenses, now deleted, kept the original matrix and
+witness tables while they projected the input to a virtual polynomial. A lift of a script built
+from `oracleSummand` cannot reproduce that handoff. `L.oracles` may discard outer input oracles,
+and the output oracles have no route back to them. The Spartan port in
 [D14](D14-sumcheck-summands.md), section on Spartan's handoff, uses Spartan-specific summands that
 already export the row-restricted matrix tables and the witness table. For that port,
 pass-through of the output oracles is enough. The loop `S.sumcheck` is a Choreo script. A `run`
@@ -275,8 +274,8 @@ correspondence. No statement contains a cast. The joint-run laws rest on
 The following are intended, not existing:
 
 - a plain-mode bridge from `Choreo.verifier (liftContext s L)` to `Verifier.liftContext`;
-- an output route over the outer input oracles and the inner output oracles, which the legacy
-  Spartan handoff that keeps the original tables would need;
+- an output route over the outer input oracles and the inner output oracles, which a handoff
+  that keeps the original tables, like that of the deleted legacy Spartan, would need;
 - a statement lift that depends on the transcript path;
 - the bind laws as equalities of joint-run distributions, which need the distribution law for the
   joint run of `bindPath` that `Completeness.lean` names as missing.

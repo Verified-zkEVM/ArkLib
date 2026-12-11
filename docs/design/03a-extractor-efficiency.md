@@ -235,6 +235,7 @@ merely because the security game mentions it.
 | Legacy `knowledgeSoundnessWithResources`, instantiated by FRI | The named game extractor equals the deterministic measured run, with its finite natural-vector budget | Retained-history/challenge reconstruction from the statement/transcript, and other input preparation performed in the view |
 | Native measured stages and `programAlong` | Each selected stage map is realized; backward path composition returns `extractWitness` and sums the stage budgets | Choosing or constructing programs from prefixes or paths, intermediate witness sizes, carrier conversions, acquiring the path and replay |
 | Native state-restoration resource theorem | The original probability theorem, all-witness game-return identity and role-specific count stated below | The native stage exclusions, statement-family code generation and restoration-oracle replay/simulation |
+| Native `classicalKnowledgeSoundnessWithResources` from round-by-round knowledge | The classical probability theorem for the named straight-line extractor, the identity between the extractor and the run of the decoder program followed by `programAlong`, and the decoding budget plus the stage bounds along the transcript | The native stage exclusions, the output decoder `D` of the game and the verifier's run |
 
 These are selected-operation certificates, not polynomial-time bounds. In particular,
 `pure (f input)` has zero query cost independently of the computation of `f`; positive query

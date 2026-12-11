@@ -4,8 +4,9 @@
 **Implemented by:** the Spartan PR that stacks on
 [#1756](https://github.com/Verified-zkEVM/ArkLib/pull/1756) (branch
 `feat/spartan-protocol-blocks`).
-**Scope:** Spartan for R1CS written in the `protocol` notation (D15), with its completeness, its
-round-by-round soundness and knowledge soundness, and its soundness. The whole protocol is one
+**Scope:** Spartan for R1CS written in the `protocol` notation (D15). ArkLib proves its perfect
+completeness, its round-by-round soundness, its round-by-round knowledge soundness, its soundness
+and its knowledge soundness with a straight-line extractor. The whole protocol is one
 `protocol` block with one line per stage. The files are in the folder
 `ArkLib/ProofSystem/Spartan/Choreo/`:
 
@@ -20,8 +21,9 @@ round-by-round soundness and knowledge soundness, and its soundness. The whole p
   `Spartan.spartanAfterWitness`, their expansions into `Choreo.bind`, the read-back theorems
   `Spartan.eval_spartan` and `Spartan.eval_spartan_rounds`, and the extractor
   `Spartan.spartanExtract`.
-- `Security.lean`: the input relation `Spartan.r1csRelation`, the round-by-round errors, and the
-  security theorems of the whole protocol.
+- `Security.lean`: the input relation `Spartan.r1csRelation`, the round-by-round errors, the
+  straight-line extractor `Spartan.spartanStraightLineExtractor`, and the security theorems of
+  the whole protocol.
 
 The executable tests are in `ArkLibTest/ProofSystem/Spartan/Choreo/`: `FirstSumcheck.lean`,
 `SecondSumcheck.lean` and `Spartan.lean`. The Sum-check loop, the zero-check round, the final
@@ -33,14 +35,12 @@ and [D14](D14-sumcheck-summands.md).
 Spartan should read in ArkLib as it reads in the paper, and its security should be proved in the
 interaction layer from the theorems of its stages. The paper is Setty's Spartan (`spartan` in
 `blueprint/src/references.bib`, CRYPTO 2020). No module in `ArkLib/ProofSystem/Spartan/Choreo/`
-imports the legacy layer (`ArkLib.OracleReduction`, `ArkLib.Interactive.Legacy`) or the legacy
-Spartan reductions (`Basic`, `Protocol`, `Security`, `Terminal`, `WitnessAttachment`,
-`Sumcheck.*` and the `Reduction` files of `ZeroCheck`, `Evaluation` and `Batching`). The import
+imports the legacy layer (`ArkLib.OracleReduction`, `ArkLib.Interactive.Legacy`). The import
 closure of `Security.lean` reaches only these other Spartan modules, which hold mathematics and
 no protocol: `Algebra.Identities`, `Algebra.Layout`, `Algebra.Realization`, `Batching.Relation`,
 `Context`, `Error` and `Evaluation.Relation`. A script of the development workflow checked this
-rule; it is not in this repository and does not run in CI. No result transfers from the legacy
-Spartan.
+rule; it is not in this repository and does not run in CI. No result transferred from the legacy
+Spartan reductions, and a later PR deleted them (section 9).
 
 ## 2. Parameters
 
@@ -179,11 +179,23 @@ theorem spartan_extractAlong :
           {out | out ∈ Set.univ}),
       F.LocallyBoundedOfNodes ⟨Choreo.uniformDraw (spartanProtocol R pp)⟩ (spartanError R pp) ∧
       ∀ stmt tr, F.extractAlong stmt tr () = some (spartanExtract tr)
+
+theorem spartan_knowledgeSoundness
+    {ProverOut WitOut : OracleTranscript (spartanProtocol R pp) → Type} {DecodedWit : Type}
+    (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
+      (WitOut := WitOut) (OracleVerifier.Output Unit OracleBundle.empty) DecodedWit) :
+    (Choreo.oracleVerifier (spartan R pp)).classicalKnowledgeSoundnessWith
+      (.ofStateless ⟨Choreo.uniformDraw (spartanProtocol R pp)⟩)
+      {q | r1csRelation R pp q.1 q.2} Set.univ D (spartanStraightLineExtractor R pp)
+      (((4 * pp.ℓ_m + 2 * pp.ℓ_n + 1 : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)
 ```
 
 `Spartan.spartanExtract tr` is `tr.1`, the witness table that the prover sends in line 1. It is
 an executable function on transcripts. `spartan_extractAlong` states that the knowledge state
 function behind `spartan_rbrKnowledgeSoundness` extracts with it on every transcript.
+`Spartan.spartanStraightLineExtractor` is the straight-line extractor that draws no coins and
+returns `spartanExtract tr`. `spartan_knowledgeSoundness` holds for every output decoder `D`,
+because the output relation is `Set.univ`.
 
 `Spartan.spartanError` charges each challenge node the error of its stage:
 
@@ -196,7 +208,7 @@ function behind `spartan_rbrKnowledgeSoundness` extracts with it on every transc
 
 The witness step and the row values draw no challenge and add no error. Along every path the
 errors sum to at most `(4 ℓ_m + 2 ℓ_n + 1) / |R|` (`Spartan.sum_spartanError_le`), which is the
-bound `Spartan.totalError ℓ_m ℓ_n |R|` of the legacy development (`Spartan.error_ledger`).
+bound `Spartan.totalError ℓ_m ℓ_n |R|` (`Spartan.error_ledger`).
 
 ## 6. Proof map
 
@@ -249,6 +261,11 @@ part is the general lemma `StateFunction.locallyBoundedOfNodes_toKnowledgeStateF
 (`OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_nodes`). The composition
 `Choreo.rbrKnowledgeSoundness_bind` would give the same theorem. Its knowledge state function is
 existential, and for that reason it cannot state which extractor it uses.
+`Spartan.spartan_knowledgeSoundness` applies the interaction-layer implication
+`OracleVerifier.classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundness` (#1766) to the state
+function of `spartan_extractAlong`, with the output-witness decoder that returns `()`. The
+implication's extractor is then `spartanStraightLineExtractor`, and `sum_spartanError_le` bounds
+the path sums.
 
 ## 7. Decisions
 
@@ -337,16 +354,14 @@ implementation departs from it as follows.
 
 The following are intended, not existing.
 
-- **Ordinary knowledge soundness.** The plan lists `spartan_knowledgeSoundness` as a corollary.
-  The interaction layer has no theorem that turns round-by-round knowledge soundness of an
-  oracle verifier into ordinary knowledge soundness. The corollary waits for that theorem or
-  goes through the plain verifier (`rbrKnowledgeSoundness_toPlain_iff`).
 - **Fiat–Shamir and state restoration.** No theorem instantiates them for Spartan.
 - **Arbitrary R1CS sizes.** The block takes power-of-two sizes. A padding front end from
-  arbitrary sizes, which the legacy development does inside its witness step, is a later PR.
-- **Retiring the legacy Spartan.** The legacy reductions in `ArkLib/ProofSystem/Spartan/` stay.
-  A later PR removes them and renames `Spartan/Choreo/` to `Spartan/`. No theorem relates the
-  two developments.
+  arbitrary sizes, which the deleted legacy development did inside its witness step, is a later
+  PR.
+- **Renaming the folder.** The legacy Spartan reductions in `ArkLib/ProofSystem/Spartan/` and
+  their tests are deleted. Their last version is at commit
+  [`2799d53bc6`](https://github.com/Verified-zkEVM/ArkLib/tree/2799d53bc6c119c3f3749283495fe8c396c39be3/ArkLib/ProofSystem/Spartan/).
+  A later PR renames `Spartan/Choreo/` to `Spartan/`.
 - **The review surface of [06](../06-protocol-definitions.md#status-and-plan).** A
   `Spartan/Spec.lean` with statements and proofs in separate files, and proofs of the main
   specification directly by rounds, are planned there.
