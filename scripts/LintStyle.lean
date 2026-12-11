@@ -96,6 +96,25 @@ private def runCommentDeclarationFixtureTests : IO Unit := do
     throw <| IO.userError
       s!"lint-style self-test failed: rejected comment fixtures: {reprStr rejectedViolations}"
 
+/-- Lint the umbrella fixtures with the paths of the real umbrella and of an ordinary module. -/
+private def runUmbrellaFixtureTests : IO Unit := do
+  let accepted ← IO.FS.readFile "scripts/LintStyleFixtures/Umbrella/ArkLib.lean"
+  let ordinary ← IO.FS.readFile "scripts/LintStyleFixtures/Umbrella/ArkLib/Ordinary.lean"
+  let rejected ← IO.FS.readFile "scripts/LintStyleFixtures/UmbrellaRejected/ArkLib.lean"
+  let acceptedViolations := lintLines (sourceLines accepted) umbrellaPath
+  unless acceptedViolations.isEmpty do
+    throw <| IO.userError
+      s!"lint-style self-test failed: umbrella fixture: {reprStr acceptedViolations}"
+  let ordinaryViolations := lintLines (sourceLines ordinary) "ArkLib/Ordinary.lean"
+  unless ordinaryViolations.any (·.code == "ERR_OPT") do
+    throw <| IO.userError
+      "lint-style self-test failed: the long-file exemption must fail outside the umbrella"
+  let rejectedOptions := lintLines (sourceLines rejected) umbrellaPath |>.filter
+    (·.code == "ERR_OPT") |>.map (·.line)
+  unless rejectedOptions == #[11, 12] do
+    throw <| IO.userError
+      s!"lint-style self-test failed: rejected umbrella options: {reprStr rejectedOptions}"
+
 private def formatViolation (github : Bool) (path : FilePath) (v : Violation) : String :=
   if github then
     s!"::error file={path},line={v.line},title={v.code}::{path}:{v.line} {v.code}: {v.message}"
@@ -160,6 +179,7 @@ private def lintRepository (config : Config) : IO UInt32 := do
   runSelfTests
   runImportPositionSelfTest
   runCommentDeclarationFixtureTests
+  runUmbrellaFixtureTests
   if config.selfTestOnly then
     IO.println "lint-style self-tests passed"
     return 0
@@ -167,7 +187,7 @@ private def lintRepository (config : Config) : IO UInt32 := do
   for path in ← arkLibPaths do
     let content ← IO.FS.readFile path
     let lines := sourceLines content
-    let mut violations := lintLines lines
+    let mut violations := lintLines lines path.toString
     if content.contains "\r\n" then
       violations := violations.push
         { code := "ERR_WIN", line := 1, message := "Windows line endings; use LF" }

@@ -11,7 +11,8 @@ This directory contains various utility scripts for the ArkLib project.
 - **`module_times.py`** - Per-module compile-time table that travels with the CI build cache
 - **`build_timing_metadata.py`** - Versioned attribution metadata writer/validator for timing artifacts
 - **`test-build-timing-report.sh`** - Deterministic report, metadata, and workflow-policy fixtures
-- **`update-lib.sh`** - Update ArkLib.lean with all imports from source files
+- **`update-lib.sh`** - Update ArkLib.lean with all imports from source files, followed by the
+  umbrella's long-file exemption `set_option linter.style.longFile 0`
 - **`check-imports.sh`** - Check whether `ArkLib.lean` is up to date with all tracked source modules
 - **`check-warning-log.py`** - Fail on scoped warning classes found in a captured build log
 - **`AxiomSweep.lean`** (`lake exe axiomsweep`) - Kernel-level axiom/`sorry` accounting and
@@ -86,12 +87,18 @@ This directory contains various utility scripts for the ArkLib project.
   `synthInstance.*`, code `ERR_BUDGET`): make the proof cheaper instead. This
   lexical backstop is deliberately conservative across literal bodies (and across comments for
   forbidden options), and reserves policy-like quoted identifiers and syntax quotations;
-  suppression examples belong in the out-of-scope fixtures
+  suppression examples belong in the out-of-scope fixtures. The one accepted option is
+  `set_option linter.style.longFile 0` as the last line of the generated `ArkLib.lean`, which,
+  like `Mathlib.lean`, imports every module and has no length limit. The fixtures in
+  `LintStyleFixtures/Umbrella/` and `LintStyleFixtures/UmbrellaRejected/` check that the gate
+  accepts it there and rejects it elsewhere, along with any other option in the umbrella
 - **`ArkLibLintPlugin.lean`** - end-of-module Lean syntax-tree gate rejecting `set_option` linter,
   pretty-printer, profiler, and trace changes and `@[nolint]` attributes, including suppressions
   nested in tactics, terms, extensible interpolated strings, and diagnostic-capturing commands.
   The plugin supplies precise syntax diagnostics; it is not presented as a sandbox against
-  arbitrary hostile Lean metaprogramming, so the independent source pass remains mandatory
+  arbitrary hostile Lean metaprogramming, so the independent source pass remains mandatory.
+  It accepts one option command: the top-level `set_option linter.style.longFile 0` in the main
+  module `ArkLib`, the generated umbrella
 
 ### Dependency Analysis
 - **`dependency_analysis/`** - Complete dependency analysis toolkit

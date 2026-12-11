@@ -12,6 +12,9 @@ import Lean.Elab.Command
 This plugin rejects linter suppressions and retired probability notation in each ArkLib module. Inspecting the
 actual syntax tree is important: terms inside extensible interpolated strings are active syntax,
 while identical text in comments and ordinary strings is inert.
+
+The only accepted option command is the generated umbrella's long-file exemption; see
+`isUmbrellaLongFileExemption`.
 -/
 
 open Lean Elab Command
@@ -27,6 +30,25 @@ private def setOptionName? : Syntax → Option Name
 private def forbiddenOptionRoot? (name : Name) : Option Name :=
   let root := name.getRoot
   if [`linter, `pp, `profiler, `trace].contains root then some root else none
+
+/-- Whether `stx` is the one option command this plugin accepts: the top-level command
+`set_option linter.style.longFile 0` in the main module `ArkLib`.
+
+`ArkLib.lean` imports every ArkLib module, so it outgrows the 1500-line limit that
+`lakefile.toml` sets for Mathlib's `linter.style.longFile`. Mathlib's linter skips its own
+umbrella with `if (← getMainModule) == `Mathlib then return`, and this case gives ArkLib's
+umbrella the same exemption. `scripts/update-lib.sh` writes the command as the umbrella's last
+line, and `scripts/check-imports.sh` pins the whole umbrella to the generator's output.
+
+The case is hardcoded on purpose: the caller applies it only to top-level commands, so the
+`set_option ... in` forms never match. The option name must be exactly `linter.style.longFile`
+and the value must be the literal `0`. Every other option stays forbidden in the umbrella, and
+this command stays forbidden in every other module. -/
+private def isUmbrellaLongFileExemption (mainModule : Name) : Syntax → Bool
+  | `(command| set_option $name:ident $value:num) =>
+    mainModule == `ArkLib && name.getId == `linter.style.longFile &&
+      value.raw.isLit? numLitKind == some "0"
+  | _ => false
 
 private def isNoLintAttribute (stx : Syntax) : Bool :=
   stx.getKind == `Batteries.Tactic.Lint.nolint
@@ -54,8 +76,11 @@ private partial def collectSuppressions (stx : Syntax) (acc : Array (Syntax × M
   return result
 
 private def suppressionLinter : ModuleLinter where
-  run commands := for command in commands do
-    for (location, message) in collectSuppressions command #[] do logErrorAt location message
+  run commands := do
+    let mainModule ← getMainModule
+    for command in commands do
+      if isUmbrellaLongFileExemption mainModule command then continue
+      for (location, message) in collectSuppressions command #[] do logErrorAt location message
 
 initialize addModuleLinter suppressionLinter
 

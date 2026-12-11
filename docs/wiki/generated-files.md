@@ -4,7 +4,7 @@ Edit the source of truth, not the output.
 
 | Path | What it is | Edit directly? | Source of truth / refresh path |
 | --- | --- | --- | --- |
-| `ArkLib.lean` | generated umbrella imports | No | `./scripts/update-lib.sh` or `./scripts/check-imports.sh` |
+| `ArkLib.lean` | generated umbrella: every module's import, then the long-file exemption | No | `./scripts/update-lib.sh` or `./scripts/check-imports.sh` |
 | `.lake/` | build artifacts and cache | No | `lake build`, `lake exe cache get` |
 | `blueprint/lean_decls` | referenced Lean declarations | No | official Lean blueprint post-parse callback over `blueprint/src/`; `leanblueprint web` refreshes it in CI |
 | `blueprint/web/`, `blueprint/print/` | generated blueprint output | No | `leanblueprint web`, `leanblueprint pdf`, or `./scripts/build-web.sh` |
@@ -26,6 +26,10 @@ ordinary feature PRs do not (see below).
   untracked Lean files would be skipped. `git add` new paths before running validation.
 - The generator wraps any `public import` that would exceed 100 characters, placing its module
   name on an indented continuation line.
+- After the imports, the generator writes a comment and `set_option linter.style.longFile 0`.
+  Like `Mathlib.lean`, the umbrella imports every module and has no length limit. `lake exe
+  lint-style` and the build plugin accept this command in `ArkLib.lean` only. Every other file
+  keeps the 1500-line limit from `lakefile.toml`.
 - After merging `main` into a branch that adds Lean files, rerun `./scripts/update-lib.sh` and
   stage `ArkLib.lean`. Resolving the umbrella conflict with only one side can omit the branch's
   modules. Branches predating the module-system migration also need the

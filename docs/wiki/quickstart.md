@@ -154,6 +154,14 @@ It also rejects `nolint` attribute heads in active code and in literal bodies. A
 or a syntax quotation that looks like a forbidden spelling also fails the gate. Put policy examples in `scripts/LintStyleFixtures`,
 which is outside those source trees.
 
+Both gates accept one option command, and only in the umbrella. `./scripts/update-lib.sh` ends
+`ArkLib.lean` with `set_option linter.style.longFile 0`. The umbrella imports every module and
+outgrows the 1500-line limit, and Mathlib's `longFile` linter skips `Mathlib.lean` by module name
+for the same reason. The text gate accepts this exact command only as the last line of
+`ArkLib.lean`. The build plugin accepts it only as a top-level command in the module `ArkLib`.
+Any other option in the umbrella still fails, and the same command fails in every other file.
+`./scripts/check-imports.sh` pins the whole umbrella to the generator's output.
+
 The header policy understands the Lean module system, so `module`, `public import`, `meta import`
 and `import all` all parse, and it pins the canonical header order every file under `ArkLib/`
 follows. See [`module-system.md`](module-system.md).

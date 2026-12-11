@@ -10,7 +10,8 @@ import Lean.Elab.ParseImportsFast
 # ArkLib source-style checks
 
 This module contains the pure part of ArkLib's text-based source linter. The policy is deliberately
-fail-closed and has no exception mechanism: a violation must be fixed in source.
+fail-closed and has no exception mechanism: a violation must be fixed in source. The one hardcoded
+case is the generated umbrella's long-file exemption (`umbrellaLongFileCommand`).
 
 Unicode mathematical notation is unrestricted. Common mathematical variation selectors U+FE00–
 U+FE0F and U+E0100–U+E01EF remain valid; we reject ASCII/C1 controls, Unicode format controls,
@@ -315,8 +316,9 @@ private def unicodeViolations (lines : Array String) : Array Violation := Id.run
           s!"Hazardous invisible, control, bidi, or nonstandard-space character {hex c.toNat}"
   return result
 
-private def headerViolations (lines codeLines : Array String) : Array Violation := Id.run do
-  if isImportsOnly codeLines then return #[]
+private def headerViolations (lines codeLines : Array String) (importsOnly : Bool) :
+    Array Violation := Id.run do
+  if importsOnly then return #[]
   let moduleDocLines := sanitizeLinesWith lines true
   let mut result := #[]
   if lines.isEmpty || lines[0]! != "/-" then
@@ -663,20 +665,51 @@ private def suppressionViolations (lines codeLines : Array String) : Array Viola
       "`@[nolint]` suppressions are forbidden; fix the declaration"
   return result
 
-/-- Apply pure text checks.
+/-- The path of the generated umbrella module, relative to the repository root. -/
+def umbrellaPath : String := "ArkLib.lean"
+
+/-- The one option command the text gate accepts, and only as the last line of the umbrella.
+
+`ArkLib.lean` imports every ArkLib module, so it outgrows the 1500-line limit that
+`lakefile.toml` sets for Mathlib's `linter.style.longFile`. Mathlib's linter skips its own
+umbrella `Mathlib.lean` by module name, and this command gives ArkLib's umbrella the same
+exemption. `scripts/update-lib.sh` writes it as the umbrella's last line, and
+`scripts/check-imports.sh` pins the whole umbrella to the generator's output. -/
+def umbrellaLongFileCommand : String := "set_option linter.style.longFile 0"
+
+/-- The line number of the umbrella's long-file exemption, if the file has one.
+
+The case is hardcoded on purpose, with three conditions. The path must be `umbrellaPath`. The last
+line must be exactly `umbrellaLongFileCommand`, both in the source and after masking comments and
+literals. Every earlier line must be module header (imports, comments, blank lines). Since nothing
+follows the command, it cannot be a `set_option ... in` form. Every other option stays forbidden in
+the umbrella, and this command stays forbidden in every other file. -/
+private def umbrellaLongFileExemptionLine? (path : String) (lines codeLines : Array String) :
+    Option Nat :=
+  if path == umbrellaPath && lines.back? == some umbrellaLongFileCommand &&
+      codeLines.back? == some umbrellaLongFileCommand && isImportsOnly codeLines.pop then
+    some lines.size
+  else none
+
+/-- Apply pure text checks to the lines of the file at `path`, relative to the repository root.
+
+The path matters only for the umbrella's long-file exemption (`umbrellaLongFileExemptionLine?`).
 
 Suppression checks intentionally remain independent from the build plugin. The plugin provides
 syntax-precise diagnostics (including extensible interpolations); this source pass ensures that
 ordinary suppression syntax still fails if code in the module tampers with Lean's mutable linter
 registry or captures elaborator diagnostics.
 -/
-def lintLines (lines : Array String) : Array Violation :=
+def lintLines (lines : Array String) (path : String := "") : Array Violation :=
   let codeLines := sanitizeLines lines
+  let exemptLine? := umbrellaLongFileExemptionLine? path lines codeLines
+  let importsOnly := isImportsOnly (if exemptLine?.isSome then codeLines.pop else codeLines)
+  let suppressions := suppressionViolations lines codeLines |>.filter fun v =>
+    !(v.code == "ERR_OPT" && some v.line == exemptLine?)
   unicodeViolations lines ++ lineViolations lines codeLines ++
-    commentedDeclarationViolations lines ++
-    suppressionViolations lines codeLines ++
-    fileLengthViolations lines (isImportsOnly codeLines) ++
-    headerViolations lines codeLines
+    commentedDeclarationViolations lines ++ suppressions ++
+    fileLengthViolations lines importsOnly ++
+    headerViolations lines codeLines importsOnly
 
 /-- Convert a violation count to a portable nonzero process exit code. -/
 def violationExitCode (errorCount : Nat) : UInt32 :=
@@ -695,8 +728,8 @@ def importViolation? (name : Name) : Option (String × String) :=
 private def assertSelfTest (condition : Bool) (message : String) : IO Unit :=
   unless condition do throw <| IO.userError s!"lint-style self-test failed: {message}"
 
-private def hasCode (code : String) (lines : Array String) : Bool :=
-  (lintLines lines).any (·.code == code)
+private def hasCode (code : String) (lines : Array String) (path : String := "") : Bool :=
+  (lintLines lines path).any (·.code == code)
 
 /-- Fast, deterministic checks for the source scanner and security policy. -/
 def runSelfTests : IO Unit := do
@@ -889,6 +922,26 @@ def runSelfTests : IO Unit := do
     assertSelfTest (hasCode code lines) s!"expected fixture to trigger {code}"
   assertSelfTest (hasCode "ERR_NUM_LIN"
     (#["def x := 1"] ++ Array.replicate 1500 "")) "1500-line cap must be enforced"
+  let umbrella (lastLine : String) : Array String :=
+    #["module", ""] ++ Array.replicate 1500 "public import ArkLib.Data.Fin.Basic" ++
+      #["", "-- The umbrella has no length limit.", lastLine]
+  assertSelfTest (lintLines (umbrella umbrellaLongFileCommand) umbrellaPath).isEmpty
+    "the generated umbrella's long-file exemption must be accepted"
+  assertSelfTest
+    (hasCode "ERR_OPT" (umbrella umbrellaLongFileCommand) "ArkLib/Data/Fin/Basic.lean")
+    "the long-file exemption must be rejected outside the umbrella"
+  assertSelfTest
+    (hasCode "ERR_OPT" (umbrella "set_option linter.style.longFile 2000") umbrellaPath)
+    "the umbrella may not set another long-file limit"
+  assertSelfTest
+    (hasCode "ERR_OPT" (umbrella "set_option linter.style.longLine false") umbrellaPath)
+    "the umbrella may not set another linter option"
+  assertSelfTest (hasCode "ERR_OPT"
+    (umbrella umbrellaLongFileCommand ++ #["set_option linter.style.longLine false"]) umbrellaPath)
+    "the long-file exemption must be the umbrella's last line"
+  assertSelfTest (hasCode "ERR_OPT"
+    (umbrella s!"{umbrellaLongFileCommand} in") umbrellaPath)
+    "the umbrella's long-file exemption must not take the `in` form"
   let allowed ← Lean.parseImports' "import ArkLib.Data.Math.Basic\n" "allowed.lean"
   assertSelfTest (allowed.imports.all (importViolation? ·.module |>.isNone))
     "specific owner-module imports must be accepted"

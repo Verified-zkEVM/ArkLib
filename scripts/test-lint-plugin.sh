@@ -47,4 +47,27 @@ for token in '$ᵖ' 'Pr_{' 'Pr[' '𝒮['; do
   grep -Fq "Retired probability notation \`$token\`" "$fixture_tmp/probability-rejected.log"
 done
 
+# `-R` sets the main module from the path: `ArkLib` for the umbrella fixtures, `ArkLib.Ordinary` for
+# the ordinary module.
+umbrella_root="scripts/LintStyleFixtures/Umbrella"
+lake env lean --plugin="$plugin_path" -R "$umbrella_root" "$umbrella_root/ArkLib.lean"
+
+if lake env lean --plugin="$plugin_path" -R "$umbrella_root" "$umbrella_root/ArkLib/Ordinary.lean" \
+    >"$fixture_tmp/umbrella-ordinary.log" 2>&1; then
+  echo "ERROR: source-policy plugin accepted the long-file exemption outside the umbrella" >&2
+  exit 1
+fi
+grep -Fq ':9:0: error: Forbidden `set_option linter.*`' "$fixture_tmp/umbrella-ordinary.log"
+
+umbrella_rejected_root="scripts/LintStyleFixtures/UmbrellaRejected"
+if lake env lean --plugin="$plugin_path" -R "$umbrella_rejected_root" \
+    "$umbrella_rejected_root/ArkLib.lean" >"$fixture_tmp/umbrella-rejected.log" 2>&1; then
+  echo "ERROR: source-policy plugin accepted another option in the umbrella" >&2
+  exit 1
+fi
+for line in 11 12; do
+  grep -Fq ":${line}:0: error: Forbidden \`set_option linter.*\`" \
+    "$fixture_tmp/umbrella-rejected.log"
+done
+
 echo "ArkLib source-policy plugin fixtures passed"
