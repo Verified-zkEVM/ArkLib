@@ -128,10 +128,9 @@ the lines after the `run` line, and `tail` that of the lines after the loop.
 | `run … ← e using M` | the same, with `Choreo.mapBundle (e x) (OracleMap.weaken M)` for `e x` |
 | `repeat i < n from x₀ : T, oracles B, witness W, protocol p` with a body | `Choreo.repeatUp (T := fun (i : ℕ) => T) (B := fun (i : ℕ) => B) (W := fun (i : ℕ) => W) (p := fun (i : ℕ) => p) n (fun (i : Fin n) => body) tail x₀` |
 
-- `e` is any term of a script type, such as `(e').liftContext L` or `e'.mapBundle M`. The notation
-  has no syntax for lenses or frames.
-- A lifted script (`Choreo.liftContext`, `ArkLib/Interactive/Choreo/Lift.lean`) is an ordinary
-  `run` target: `run y ← (e).liftContext L` runs `e` in the larger context that `L` describes.
+- `e` is any term of a script type, such as `(e').liftContext L` (an ordinary script that runs
+  `e'` in the larger context of `L`, `ArkLib/Interactive/Choreo/Lift.lean`) or `e'.mapBundle M`.
+  The notation has no syntax for lenses or frames.
 - `pat` names the statement that `e` outputs, `G` its output oracles and `w` the prover's state at
   its end. Without the part up to `←`, an `input` line right below the `run` line names them, and
   without that line a fresh name binds the statement.
@@ -317,7 +316,9 @@ clause, and malformed scripts, also when another macro writes the script.
    `verifier queries f₀z : F := f (Sum.inl z)` needs `: F`, because
    `(friInSlot F).Resp (Sum.inl z)` does not reduce during elaboration. Named
    components of input oracles (`oracles (f₀, f₁)`) would remove this, and need projection maps
-   for `OracleInterface.instProd`.
+   for `OracleInterface.instProd`. After a `run` line, `verifier queries z : T := G q` may fail
+   to infer the oracle slot of the bundle `G` that the script returns. A `verifier runs` line with
+   `VerifierComp.query (c₀ := …) (o := …) G q` works (`ArkLibTest/Interactive/Choreo/Lift.lean`).
 2. **Round messages have no interface instance.** A Sum-check round that sends its message
    `Message R deg` as an oracle needs `using Interpreted.messageInterface (evaluate R deg)` because
    the interface depends on `evaluate`. The relative Sum-check round sends it in the clear and

@@ -15,9 +15,12 @@ evaluation (`Choreo.eval`), its oracle verifier, and the possible outcomes of it
 (`Choreo.jointRunAux`). The unit is `Choreo.done x (OracleMap.id _)`, which outputs `x` and keeps
 the oracles.
 
-The composed protocols are not equal as trees: `s.bind fun y => done y _` runs on
-`FreeM.append p fun _ => .pure ()`, and the two bracketings of a triple composition run on
-different appended trees. Each law is therefore stated on transcripts built with
+The protocol indices of the two sides are generally not definitionally equal:
+`s.bind fun y => done y _` runs on `FreeM.append p fun _ => .pure ()`, and the two bracketings of a
+triple composition run on the two bracketings of `FreeM.append`. The trees are propositionally
+equal (`FreeM.append_assoc` and the right unit of free-monad bind), but a statement across that
+equality would need a cast. Each law is therefore stated through a transcript correspondence, on
+transcripts built with
 `Generic.Transcript.append`, which every transcript of an appended protocol is
 (`Generic.Transcript.append_split`). No statement contains a cast. The left unit needs no
 transcript conversion: `FreeM.append (.pure ()) fun _ => p` is `p` by definition.
@@ -45,10 +48,10 @@ recomputes the verdict as `if ok then some claim else none`, which equals the ve
 run only on its possible outcomes.
 
 The right-unit and associativity laws for the oracle verifier are stated with `decisionOn` on
-appended transcripts. An `OracleVerifier.Agrees` form needs the two verifiers on one protocol,
-which the two trees are not. Equality of the distributions of the joint runs, beyond their
-supports, is intended, not existing. It needs the distribution law for the joint run of
-`bindPath` that `Completeness.lean` names as missing.
+appended transcripts. An `OracleVerifier.Agrees` form needs the two verifiers on one protocol
+index, and the two indices are not definitionally equal. Equality of the distributions of the
+joint runs, beyond their supports, is intended, not existing. It needs the distribution law for
+the joint run of `bindPath` that `Completeness.lean` names as missing.
 -/
 
 @[expose] public section

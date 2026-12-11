@@ -198,19 +198,37 @@ count-down iterators and the error and challenge-count lemmas):
 one, on the same protocol. A port of Sum-check into Spartan needs this: the Sum-check script sees
 a claim and a part of the witness, and Spartan's statement and witness are larger.
 
-- **Lift data.** `Choreo.ContextLift` holds `proj` (outer input statement to inner),
-  `lift` (outer input and inner output statement to outer output statement), `oracles` (an
-  `OracleMap` from the outer input oracles to the inner ones, by default the identity), `get`
-  (outer state to inner state) and `put` (outer state and inner final state to outer final state).
-  `ContextLift.ofState` changes the prover's state only.
-- **Combinators.** `Choreo.liftContext s L` is built from three steps, each with `toPublic`,
-  `eval`, joint-run and verifier laws:
+The lift covers a narrower Spartan handoff than the legacy lenses. A lifted script exports the
+output oracles of the inner script and nothing else, and the next `run` sees that bundle alone.
+The legacy first and second Spartan Sum-check lenses
+(`ArkLib/ProofSystem/Spartan/Sumcheck/First.lean`, `Second.lean`) keep the original matrix and
+witness tables while they project the input to a virtual polynomial.
+`(oracleSummand …).liftContext L` cannot reproduce that: `L.oracles` may discard outer input
+oracles, and the output oracles have no route back to them. The planned port in [D14](D14-sumcheck-summands.md), section on Spartan's
+handoff, uses Spartan-specific summands that already export the row-restricted matrix tables and
+the witness table. For that port, pass-through of the output oracles is enough. Also, `S.chain`
+is a `StageChain.Composed`, not a Choreo script. A `run` line needs a script, for example a
+`repeat` over `S.round`, and the stage-chain security lemmas do not apply to such a wrapper
+directly.
+
+- **Lift data.** `Choreo.ContextLift` holds five functions of the outer input statement `x`:
+  `proj x` (the inner input statement), `lift x` (inner output statement to outer output
+  statement), `oracles x` (an `OracleMap` from the outer input oracles to the inner ones, by
+  default the identity), `get x` (outer state to inner state) and `put x` (outer state at the
+  start and inner final state to outer final state). `ContextLift.ofState` changes the prover's
+  state only.
+- **Combinators.** `Choreo.liftContext s L` is built from three steps:
   - the state lens `Choreo.liftState s get put`, built from the state frame `Choreo.frame F s`
-    and `Choreo.mapFinalState`, which leaves the verifier unchanged
-    (`oracleVerifier_liftState`, `verifier_liftState`);
-  - the output-statement map `Choreo.mapStmt f s`, whose oracle verifier maps the decision of the
-    original verifier by `f` (`oracleVerifier_mapStmt_decisionOn`, `oracleVerifier_mapStmt_run`);
-  - `Choreo.mapBundle` with `L.oracles x` on the input oracles.
+    and `Choreo.mapFinalState`. Each of the three has a `toPublic` law (the verifier's part is
+    unchanged), an `eval` law and a joint-run law (`jointRunAux_frame`,
+    `jointRunAux_mapFinalState`, `jointRunAux_liftState`), and the state lens
+    leaves the verifiers unchanged (`oracleVerifier_liftState`, `verifier_liftState`);
+  - the output-statement map `Choreo.mapStmt f s`, with an `eval` law (`eval_mapStmt`), a
+    joint-run law (`jointRunAux_mapStmt`) and verifier laws: its oracle verifier maps the
+    decision of the original verifier by `f` (`oracleVerifier_mapStmt_decisionOn`,
+    `oracleVerifier_mapStmt_run`);
+  - `Choreo.mapBundle` with `L.oracles x` on the input oracles, with the existing `eval` and
+    joint-run laws (`eval_mapBundle`, `jointRunAux_mapBundle`).
 - **Bridges to the existing lenses.** `ContextLift.toOracleStatementLens` reads `proj`, `lift`
   and `oracles` as an `OracleStatementLens` whose output oracles pass through.
   `ContextLift.toWitnessLens` reads `get` and `put` as a `WitnessLens`.
@@ -221,8 +239,13 @@ a claim and a part of the witness, and Spartan's statement and witness are large
 - **Security.** `liftContext_soundness`, `liftContext_rbrSoundness`,
   `liftContext_rbrKnowledgeSoundness` and `liftContext_completeness` transfer through the
   theorems of `ArkLib/Interactive/Oracle/LiftContext.lean`. `PerfectlyComplete.liftState` and
-  `PerfectlyComplete.liftContext` transfer perfect completeness in both modes, with conditions on
-  the relations only.
+  `PerfectlyComplete.liftContext` transfer perfect completeness in both modes, with direct
+  conditions on the relations. Their output condition quantifies over every related inner output,
+  while `ContextLens.IsComplete` asks only about compatible honest outcomes. The `_induced` output
+  relations quantify existentially over the starting state and forget invariants that tie the
+  output to the input. The knowledge-soundness lens condition ranges over every terminal witness.
+  A carried witness component with a validity condition therefore needs a certified type or a
+  reconstruction from the public input.
 - **Notation.** A lifted script is an ordinary script, and a `protocol` block runs it with
   `run y ← (e).liftContext L`. The aliases `OracleScript.liftContext` and
   `PlainScript.liftContext` make the dot notation work. No new syntax was added.
@@ -231,15 +254,20 @@ a claim and a part of the witness, and Spartan's statement and witness are large
 `Choreo.done x (OracleMap.id _)`, each for `eval`, for the oracle verifier and for the possible
 outcomes of the joint run. Left unit holds as equality of `eval` and of `jointRunAux`, and as
 `OracleVerifier.Agrees`. Right unit and associativity hold on transcripts built with
-`Generic.Transcript.append`, with `decisionOn` for the oracle verifier, because the composed
-protocols differ as trees. No statement contains a cast. The joint-run laws rest on
+`Generic.Transcript.append`, with `decisionOn` for the oracle verifier. The composed protocols
+are propositionally equal (`FreeM.append_assoc` and the right unit of free-monad bind), but their
+indices are generally not definitionally equal. The laws therefore need a transcript
+correspondence. No statement contains a cast. The joint-run laws rest on
 `mem_support_jointRunAux_bindPath_iff`, an exact characterization of the possible outcomes of a
 `bindPath` joint run.
 
 The following are intended, not existing:
 
 - a plain-mode bridge from `Choreo.verifier (liftContext s L)` to `Verifier.liftContext`;
-- a map of the output oracles in `ContextLift`;
+- an output route over the outer input oracles and the inner output oracles, which the legacy
+  Spartan handoff that keeps the original tables would need;
+- a bridge from the existing `StageChain.Composed` Sum-check chain to a Choreo script that a
+  `run` line can call, with its security lemmas;
 - a statement lift that depends on the transcript path;
 - the bind laws as equalities of joint-run distributions, which need the distribution law for the
   joint run of `bindPath` that `Completeness.lean` names as missing.

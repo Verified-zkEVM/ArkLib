@@ -19,13 +19,18 @@ unchanged.
 
 1. `run y ← (inner).liftContext pairLift` elaborates in a `protocol` block, and the block is
    `Choreo.bind` of `Choreo.liftContext` by `rfl`.
-2. Evaluation of the outer script, by `rfl`.
-3. Perfect completeness of the outer script, from that of `inner` through
-   `Choreo.PerfectlyComplete.liftContext`, and completeness of its oracle reduction.
-4. Round-by-round soundness of the outer script, from that of `inner` through
+2. Oracle routing: `routeOuter` lifts a script through the projection `OracleMap.snd` of a pair
+   of input oracles. Its inner verifier queries the projected input oracle and a new oracle
+   message, and the line after the lifted `run` queries the emitted output oracle. An evaluation
+   theorem and runs with distinct values for the three oracles pin each route.
+3. Evaluation of the outer script, by `rfl`.
+4. Perfect completeness of the outer script, from that of `inner` through
+   `Choreo.PerfectlyComplete.liftContext`, and completeness of its oracle reduction. The relation
+   `carried` requires `b = u`, which pins the hand-through of the carried witness component.
+5. Round-by-round soundness of the outer script, from that of `inner` through
    `Choreo.liftContext_rbrSoundness` and `Choreo.rbrSoundness_bind`.
-5. Runs of the honest prover and of the verifier.
-6. The new theorems use only the standard axioms.
+6. Runs of the honest prover and of the verifier.
+7. The new theorems use only the standard axioms.
 -/
 
 open Interactive Interactive.Choreo Interaction OracleComp PFunctor
@@ -79,14 +84,92 @@ def outer : OracleScript (ℕ × ℕ) .empty (ℕ × ℕ) .empty outerProto (ℕ
 theorem outer_eq : outer = fun x => (Choreo.liftContext inner pairLift x).bind fun y => tail y :=
   rfl
 
-/-- A block whose only line after the input is the lifted script is the lifted script. -/
-example : (protocol
+/-! ### 2. Oracle routing through a lift -/
+
+section routing
+
+/-- One oracle `ℕ → ℕ`, queried pointwise. -/
+abbrev fnSlot : OracleSlot := ⟨ℕ → ℕ, OracleInterface.instFunction⟩
+
+/-- The protocol of `routeInner`: one oracle message `ℕ → ℕ`. -/
+abbrev routeProto : OracleProtocol :=
+  OracleProtocol.oracle (ℕ → ℕ) OracleInterface.instFunction OracleProtocol.done
+
+/-- The inner script of the routing test: on the claim `t` and the input oracle `f`, the prover
+sends the oracle `g = (· + 20)`, and the verifier outputs `f t + g t` and forwards `g`. -/
+def routeInner : OracleScript ℕ fnSlot.bundle ℕ fnSlot.bundle routeProto :=
+  protocol
+    input t, oracles f
+    prover sends oracle g : ℕ → ℕ := fun z => z + 20
+    verifier queries a : ℕ := f t
+    verifier queries b : ℕ := g t
+    output a + b, oracles g
+
+/-- The outer context has two input oracles `(f₀, f₁)`. The lift answers the inner input oracle
+by `f₁`, the second one (`OracleMap.snd`, not the identity), and pairs the inner output with the
+outer statement. -/
+def routeLift : ContextLift ℕ ℕ (ℕ × ℕ) ℕ (fnSlot.bundle.sum fnSlot.bundle) fnSlot.bundle
+    Unit Unit Unit Unit where
+  proj x := x
+  lift x a := (a, x)
+  oracles _ := OracleMap.snd fnSlot.bundle fnSlot.bundle
+  get _ _ := ()
+  put _ _ _ := ()
+
+/-- The outer script of the routing test: the lifted `routeInner`, then a verifier step that
+queries the output oracle `G` of the lifted script at `0`. The line names the scope `c₀` and the
+slot `o`, because the `verifier queries` shorthand may fail to infer the slot of `G` after a `run`
+line (D15, section 8). -/
+def routeOuter : OracleScript ℕ (fnSlot.bundle.sum fnSlot.bundle) ((ℕ × ℕ) × ℕ) .empty
+    (FreeM.append routeProto fun _ => OracleProtocol.done) :=
+  protocol
     input x
-    run (inner).liftContext pairLift : OracleScript (ℕ × ℕ) .empty (ℕ × ℕ) .empty msgProto
-      (ℕ × ℕ) (ℕ × ℕ)) = Choreo.liftContext inner pairLift :=
+    run y, oracles G ← (routeInner).liftContext routeLift
+    verifier runs z : ℕ := VerifierComp.query (c₀ := .base fnSlot.bundle) (o := fnSlot) G (0 : ℕ)
+    output (y, z)
+
+/-- **The routing, for all data.** On the outer oracles `(f₀, f₁)` and the oracle message `g`, the
+inner verifier reads `f₁` (not `f₀`) and `g`, and the suffix reads the emitted oracle `g`. -/
+theorem eval_routeOuter (x : ℕ) (f₀ f₁ g : ℕ → ℕ) :
+    (routeOuter x).eval (f₀, f₁)
+        (Generic.Transcript.append routeProto (fun _ => OracleProtocol.done) ⟨g, ⟨⟩⟩ ⟨⟩) =
+      ([], ((f₁ x + g x, x), g 0), ()) :=
   rfl
 
-/-! ### 2. Evaluation -/
+/-- The verifier of `routeOuter` on the statement `x`, the outer oracles `(1000 + ·, 100 + ·)` and
+the oracle message `g`: its output statement, `none` if it rejects. -/
+def routeVerify (x : ℕ) (g : ℕ → ℕ) : Option ((ℕ × ℕ) × ℕ) :=
+  ((oracleVerifier routeOuter).decisionOn (x, (fun q => 1000 + q, fun q => 100 + q))
+    (Generic.Transcript.append routeProto (fun _ => OracleProtocol.done) ⟨g, ⟨⟩⟩ ⟨⟩)).map
+    Prod.fst
+
+-- The three sources have distinct values. On `x = 7` and `g = (· + 20)`: `f₁ 7 = 107` (`f₀ 7`
+-- would be `1007`), `g 7 = 27`, and the suffix reads `g 0 = 20`.
+/-- info: true -/
+#guard_msgs in
+#eval routeVerify 7 (· + 20) == some ((134, 7), 20)
+
+/-- The challenge handler of the routing protocol, which has no challenges. -/
+def routeChallenges : QueryImpl
+    (challengeSpec oracleRoles (FreeM.append routeProto fun _ => OracleProtocol.done)) Id where
+  toFun
+  | ⟨.inl _, h⟩ => nomatch h
+  | ⟨.inr ⟨_, n⟩, _⟩ => n.elim
+
+/-- The honest run of `routeOuter` on `x` and the outer oracles `(1000 + ·, 100 + ·)`: the
+prover's output statement and the verifier's output statement, `none` if it rejects. -/
+def routeRun (x : ℕ) : ((ℕ × ℕ) × ℕ) × Option ((ℕ × ℕ) × ℕ) :=
+  let o := Id.run (simulateQ (detUnifImpl + routeChallenges)
+    ((oracleReduction routeOuter).runOutcome x (fun q => 1000 + q, fun q => 100 + q) ()))
+  (o.2.1.1.1, o.2.2.map Prod.fst)
+
+/-- info: true -/
+#guard_msgs in
+#eval routeRun 7 == (((134, 7), 20), some ((134, 7), 20))
+
+end routing
+
+/-! ### 3. Evaluation -/
 
 /-- On the message `g`, the outer script checks `t ≤ g` and outputs `(g + u, u)`. -/
 theorem eval_outer (t u g : ℕ) :
@@ -95,7 +178,11 @@ theorem eval_outer (t u g : ℕ) :
       ([⟨"ge", decide (t ≤ g)⟩], (g + u, u), ()) :=
   rfl
 
-/-! ### 3. Completeness -/
+/-! ### 4. Completeness -/
+
+/-- The relation that pins the carried witness component: the outer witness `(a, b)` has `b = u`
+for the outer statement `(t, u)`. The lift must hand `b` through unchanged. -/
+def carried : Set (((ℕ × ℕ) × OracleBundle.empty.Data) × (ℕ × ℕ)) := {z | z.2.2 = z.1.1.2}
 
 /-- Every honest run of `inner` accepts. -/
 theorem inner_perfectlyComplete : PerfectlyComplete inner Set.univ Set.univ := by
@@ -105,28 +192,28 @@ theorem inner_perfectlyComplete : PerfectlyComplete inner Set.univ Set.univ := b
   obtain ⟨_, ⟨_, -, rfl⟩, rfl⟩ := hobs
   simp
 
-/-- Every honest run of `tail` accepts. -/
-theorem tail_perfectlyComplete : PerfectlyComplete tail Set.univ Set.univ := by
-  intro stmt w _ obs hobs
+/-- Every honest run of `tail` accepts and keeps the carried component pinned. -/
+theorem tail_perfectlyComplete : PerfectlyComplete tail carried carried := by
+  rintro ⟨⟨g, u⟩, d⟩ w hrel obs hobs
   simp only [jointRun, tail, jointRunAux_proverUpdate, jointRunAux_finish,
     liftUnif_pure, pure_bind, support_pure, Set.mem_singleton_iff] at hobs
   subst hobs
-  simp
+  simpa [carried] using hrel
 
 /-- **Completeness of the outer script**, from that of `inner` through the lift. -/
-theorem outer_perfectlyComplete : PerfectlyComplete outer Set.univ Set.univ := by
+theorem outer_perfectlyComplete : PerfectlyComplete outer carried carried := by
   rw [outer_eq]
   exact PerfectlyComplete.bind
     (inner_perfectlyComplete.liftContext (L := pairLift) (fun _ _ _ _ => trivial)
-      fun _ _ _ _ _ _ _ => trivial)
+      fun _ _ _ _ _ hw _ => hw)
     tail_perfectlyComplete
 
 /-- The oracle reduction of the outer script is complete with error `0`. -/
 example (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles outerProto)) :
-    (oracleReduction outer).completeness oracle Set.univ Set.univ 0 :=
+    (oracleReduction outer).completeness oracle carried carried 0 :=
   outer_perfectlyComplete.completeness oracle
 
-/-! ### 4. Round-by-round soundness -/
+/-! ### 5. Round-by-round soundness -/
 
 /-- **Round-by-round soundness of the outer script.** If `inner` is round-by-round sound from
 `innerLang` to `innerOut`, and `tail` from the lifted output language to `outLang`, the outer
@@ -149,7 +236,7 @@ example {innerLang : Set (ℕ × OracleBundle.empty.Data)}
   exact rbrSoundness_bind _ _
     (liftContext_rbrSoundness inner pairLift ⟨fun _ h => h, fun _ _ _ _ _ h => h⟩ h₁) h₂
 
-/-! ### 5. Runs -/
+/-! ### 6. Runs -/
 
 /-- The challenge handler of `outerProto`, which has no challenges. -/
 def outerChallenges : QueryImpl (challengeSpec oracleRoles outerProto) Id where
@@ -184,7 +271,7 @@ def verifyOuter (t u g : ℕ) : Option (ℕ × ℕ) :=
 
 end Choreo.LiftTests
 
-/-! ### 6. Axioms -/
+/-! ### 7. Axioms -/
 
 run_cmd do
   for decl in [``Interactive.Choreo.jointRunAux_liftState,
@@ -206,7 +293,8 @@ run_cmd do
       ``Interactive.Choreo.oracleVerifier_bind_done_decisionOn,
       ``Interactive.Choreo.append_mem_support_jointRunAux_bind_assoc_iff,
       ``Interactive.Choreo.oracleVerifier_bind_assoc_decisionOn,
-      ``Choreo.LiftTests.outer_perfectlyComplete] do
+      ``Choreo.LiftTests.outer_perfectlyComplete,
+      ``Choreo.LiftTests.eval_routeOuter] do
     for ax in ← Lean.collectAxioms decl do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "unexpected axiom {ax} in {decl}"
