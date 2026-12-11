@@ -60,8 +60,16 @@ theorem is that file's theorem for `M.toKnowledgeStateFunction`.
   operations, the output decoder `D`, and the conversions between witness types inside a stage.
   The check whether decoding returned a witness is pure code and costs nothing.
 * **Bounds along a transcript.** The budget grows with the number of moves of the transcript
-  (`completeSpine`). For a protocol with a bounded number of moves, a bound on that number gives a
-  uniform budget through `classicalKnowledgeSoundnessWithResources.mono`.
+  (`completeSpine`), and the decoding budget `(decodeProgram stmt tr).budget` may depend on the
+  statement and the whole transcript. A budget independent of the transcript needs two bounds: an
+  upper bound on the number of moves, and an upper bound on the decoding budget that does not
+  depend on the transcript. A budget independent of the statement as well needs the decoding bound
+  to be uniform over statements. With such bounds,
+  `classicalKnowledgeSoundnessWithResources.mono` gives the smaller budget family.
+* **Programs on optional inputs.** `MeasuredProgram.optionBind` and `BudgetedProgram.optionBind`
+  are generic measured-program combinators. They belong next to `MeasuredProgram.comp` in
+  PolyFun's `PolyFun.PFunctor.Free.Cost.Measured`, and they stay here until the PolyFun version
+  that ArkLib pins can carry them.
 * **Node kinds.** `MeasuredStages.BudgetAtMost` uses one step bound for every move. A bound with
   separate message and challenge step bounds along an arbitrary oracle protocol needs a count of
   the moves of each kind along a transcript, which does not exist yet.
@@ -81,7 +89,9 @@ namespace MeasuredProgram
 variable {Input : Type uI} {Result : Type u} {ω : Type w}
 
 /-- The program for `fun o => o.bind f`, from a program `M` for `f`. On `some i` it runs `M` on
-`i`, with the same operations and prices. On `none` it returns `none` with no operation. -/
+`i`, with the same operations and prices. On `none` it returns `none` with no operation. This
+generic combinator belongs next to `MeasuredProgram.comp` in PolyFun, and it is local until the
+PolyFun version that ArkLib pins can carry it. -/
 def optionBind (M : MeasuredProgram Input (Option Result) ω) :
     MeasuredProgram (Option Input) (Option Result) ω where
   View := Option M.View
@@ -113,7 +123,7 @@ theorem Realizes.optionBind {M : MeasuredProgram Input (Option Result) ω}
 
 /-- A budget of `M` that is at least `0`, the cost of the `none` branch, is a budget of
 `M.optionBind`. -/
-theorem CostAtMost.optionBind [Add ω] [Zero ω] [Preorder ω]
+theorem CostAtMost.optionBind [Add ω] [Zero ω] [LE ω]
     {M : MeasuredProgram Input (Option Result) ω} {B : ω} (h : M.CostAtMost B) (h0 : 0 ≤ B) :
     M.optionBind.CostAtMost B := by
   rintro (_ | v) p
@@ -125,7 +135,7 @@ end MeasuredProgram
 /-- The budgeted program for `fun o => o.bind f`, with the budget of `M`. The budget must be at
 least `0`, the cost of the `none` branch. -/
 def BudgetedProgram.optionBind {Input : Type uI} {Result : Type u} {ω : Type w}
-    [Add ω] [Zero ω] [Preorder ω] {f : Input → Option Result} (M : BudgetedProgram f ω)
+    [Add ω] [Zero ω] [LE ω] {f : Input → Option Result} (M : BudgetedProgram f ω)
     (h0 : 0 ≤ M.budget) : BudgetedProgram (fun o : Option Input => o.bind f) ω :=
   ⟨M.program.optionBind, M.budget, M.realizes.optionBind, M.costAtMost.optionBind h0⟩
 
