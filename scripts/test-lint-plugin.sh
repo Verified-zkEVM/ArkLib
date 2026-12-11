@@ -48,9 +48,10 @@ for token in '$ᵖ' 'Pr_{' 'Pr[' '𝒮['; do
 done
 
 # The umbrella fixtures are elaborated as the module `ArkLib`: each is copied to `<dir>/ArkLib.lean`
-# and `-R <dir>` derives the module name from that path. Every rejected fixture must fail exactly
-# once, on line 9. In `DuplicateZero` the second copy is the module's exact last line, so the
-# plugin accepts it and rejects only the first copy.
+# and `-R <dir>` derives the module name from that path. Every rejected fixture must report exactly
+# one error, the forbidden-option error on line 9; the rest of each fixture must elaborate. In
+# `DuplicateZero` the plugin accepts the second copy, which is the module's exact last line, and
+# rejects only the first copy.
 umbrella_fixtures="scripts/LintStyleFixtures/Umbrella"
 long_file_limit="-Dweak.linter.style.longFile=1500"
 
@@ -63,9 +64,9 @@ elaborate_as() {
 
 expect_one_option_error() {
   local log="$1" label="$2"
-  if [[ "$(grep -Fc 'error: Forbidden `set_option linter.*`' "$log")" -ne 1 ]] ||
+  if [[ "$(grep -Fc ': error: ' "$log")" -ne 1 ]] ||
       ! grep -Fq ':9:0: error: Forbidden `set_option linter.*`' "$log"; then
-    echo "ERROR: $label: expected exactly one forbidden-option error, on line 9" >&2
+    echo "ERROR: $label: expected exactly one error, the forbidden-option error on line 9" >&2
     cat "$log" >&2
     exit 1
   fi
@@ -101,10 +102,10 @@ done
   >"$fixture_tmp/long-without-zero.lean"
 { cat "$fixture_tmp/long-without-zero.lean"; tail -n 1 "$umbrella_fixtures/Accepted.lean"; } \
   >"$fixture_tmp/long-with-zero.lean"
-elaborate_as ArkLib.lean "$fixture_tmp/long-without-zero.lean" \
-  >"$fixture_tmp/long-without-zero.log" 2>&1 || true
-if ! grep -Fq 'lines long, but the limit is 1500' "$fixture_tmp/long-without-zero.log"; then
-  echo "ERROR: the over-limit control without the exemption did not warn" >&2
+if ! elaborate_as ArkLib.lean "$fixture_tmp/long-without-zero.lean" \
+    >"$fixture_tmp/long-without-zero.log" 2>&1 ||
+    ! grep -Fq 'lines long, but the limit is 1500' "$fixture_tmp/long-without-zero.log"; then
+  echo "ERROR: the over-limit control without the exemption did not elaborate with a warning" >&2
   cat "$fixture_tmp/long-without-zero.log" >&2
   exit 1
 fi

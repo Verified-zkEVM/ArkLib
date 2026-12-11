@@ -81,7 +81,7 @@ This directory contains various utility scripts for the ArkLib project.
   declaration code or restore it; keyword-led prose, strings, and block comments remain allowed. The
   comment fixtures in `LintStyleFixtures/` run with `lake exe lint-style --self-test` and
   `test-lint-plugin.sh`. The scanner verifies that every tracked Lean file under `ArkLib/` is in the
-  `ArkLib.lean` import closure, and it also scans every tracked file under `ArkLibTest/`.
+  `ArkLib.lean` import closure. It also scans every tracked Lean file under `ArkLibTest/`.
   Independently of the plugin, the scanner rejects forbidden option and `nolint`-attribute syntax
   even if module code captures diagnostics or mutates Lean's in-process linter registry. The same
   lexical pass rejects raised elaboration budgets (`set_option maxHeartbeats`, `maxRecDepth`, and
@@ -91,7 +91,8 @@ This directory contains various utility scripts for the ArkLib project.
   out-of-scope fixtures. The forbidden-option rules have one exemption: the generated `ArkLib.lean`,
   which imports every module like `Mathlib.lean`, ends with `set_option linter.style.longFile 0`.
   The scanner accepts that command only in the path `ArkLib.lean`, and only as the file's exact last
-  line. Every earlier line must be an import, a comment or a blank line. The fixtures in
+  line. Every earlier line must belong to the module header: `module`, imports, comments and
+  blank lines. The fixtures in
   `LintStyleFixtures/Umbrella/` check the accepted umbrella and each rejected variant
 - **`ArkLibLintPlugin.lean`** - end-of-module Lean syntax-tree gate rejecting `set_option` linter,
   pretty-printer, profiler, and trace changes and `@[nolint]` attributes, including suppressions
@@ -99,7 +100,8 @@ This directory contains various utility scripts for the ArkLib project.
   The plugin supplies precise syntax diagnostics, but it is not a sandbox against arbitrary
   hostile Lean metaprogramming. The independent source pass therefore remains mandatory. The
   plugin accepts `set_option linter.style.longFile 0` only in the main module `ArkLib`, and only
-  as the module's last command. The source must end with exactly that line and a newline.
+  as the module's last command. The source must end with exactly that line and a newline. The
+  plugin checks the module name, not the path: Lake ties the module `ArkLib` to `ArkLib.lean`.
   `test-lint-plugin.sh` elaborates the `LintStyleFixtures/Umbrella/` fixtures as the module
   `ArkLib` and runs an over-limit control with the 1500-line bound
 

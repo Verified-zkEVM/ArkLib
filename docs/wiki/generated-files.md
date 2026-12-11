@@ -27,8 +27,9 @@ ordinary feature PRs do not (see below).
 - The generator wraps any `public import` that would exceed 100 characters, placing its module
   name on an indented continuation line.
 - After the imports, the generator writes a comment and `set_option linter.style.longFile 0`.
-  Like `Mathlib.lean`, the umbrella imports every module and has no length limit. `lake exe
-  lint-style` and the build plugin accept this command in `ArkLib.lean` only. For every other
+  Like `Mathlib.lean`, the umbrella imports every module and has no length limit. The text gate
+  (`lake exe lint-style`) accepts this command only under the path `ArkLib.lean`. The build plugin
+  accepts it only in the module `ArkLib`, which Lake builds from `ArkLib.lean`. For every other
   module, the package's Lean options in `lakefile.toml` keep Mathlib's `longFile` limit at 1500
   lines.
 - After merging `main` into a branch that adds Lean files, rerun `./scripts/update-lib.sh` and

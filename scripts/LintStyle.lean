@@ -101,11 +101,11 @@ private def optionErrorLines (violations : Array Violation) : Array Nat :=
 
 /-- Lint the umbrella fixtures as the umbrella, and the accepted fixture under other paths.
 
-Each rejected fixture must fail with `ERR_OPT` on line 9. `DuplicateZero` also fails on line 10.
-The text gate exempts a final line only when every earlier line is module header, and it rejects
-both copies. Only the exact path
-`ArkLib.lean` accepts the exemption: an ordinary module path and spellings that name the same
-file, such as `./ArkLib.lean`, are rejected. -/
+The text gate must report `ERR_OPT` on line 9 of each rejected fixture. It also reports line 10
+of `DuplicateZero`. The text gate exempts a final line only when every earlier line is module
+header, and it therefore rejects both copies. The text gate accepts the exemption only under
+the exact path `ArkLib.lean`. It rejects the exemption under an ordinary module path and under
+other spellings of the same file, such as `./ArkLib.lean`. -/
 private def runUmbrellaFixtureTests : IO Unit := do
   let dir := "scripts/LintStyleFixtures/Umbrella"
   let accepted := sourceLines (← IO.FS.readFile s!"{dir}/Accepted.lean")

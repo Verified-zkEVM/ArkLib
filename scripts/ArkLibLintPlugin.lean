@@ -48,14 +48,20 @@ adds four conditions. The main module must be `ArkLib`. The command must be a `s
 The source must end with a newline, then exactly `umbrellaLongFileCommand`, then a final newline.
 The command must span exactly that text. The source comparison rejects other spellings of the
 same option, such as `«linter».style.longFile`, extra spaces or a trailing comment. Since nothing
-follows the command, it cannot be a `set_option ... in` form. An earlier or repeated copy of the
-command is not the last command, so the plugin rejects it like any other linter option.
+follows the command, it cannot be a `set_option ... in` form. The plugin rejects an earlier or
+repeated copy of the command like any other linter option, because that copy is not the last
+command.
 
-The plugin does not check the source path. Lake compiles the module `ArkLib` only from
-`ArkLib.lean` at the package root, so a library build reaches this case from no other file. A
+The comparison reads the source from Lean's file map. Lean converts CRLF line endings to LF before
+it builds that map, and the plugin therefore compares the final span of the normalized input. The
+text gate in `lake exe lint-style` rejects CRLF bytes on disk (`ERR_WIN`), and
+`scripts/check-imports.sh` compares the umbrella's bytes with the generator's LF output.
+
+The plugin checks the module name, not the source path. Lake ties the module `ArkLib` to
+`ArkLib.lean` at the package root: a library build compiles this module from no other file. A
 manual `lean -R <dir> <dir>/ArkLib.lean` can give another file the module name `ArkLib`, and
 `scripts/test-lint-plugin.sh` relies on this to test the exemption. Such a run produces no library
-module. The text gate in `lake exe lint-style` separately requires the path `ArkLib.lean`. -/
+module. The text gate separately requires the path `ArkLib.lean`. -/
 private def isUmbrellaLongFileExemption (mainModule : Name) (source : String) (stx : Syntax) :
     Bool :=
   match stx.getPos?, stx.getTailPos? with
