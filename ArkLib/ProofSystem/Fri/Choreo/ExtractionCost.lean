@@ -85,10 +85,10 @@ The bounds are therefore operation counts for the stated instruction set, not ru
 
 ## Implementation notes
 
-* **Every path.** An answer of `ArithmeticSpec F` is fixed by its instruction, so each program has
-  one completed path, and its profile is the charge of that path
-  (`CompPoly.costAtMost_arithmeticMeasuredProgram_iff`). A profile bound therefore bounds every
-  execution path.
+* **Every path.** An answer of `ArithmeticSpec F` is fixed by its instruction. Each program
+  therefore has one completed path, and its profile is the charge of that path
+  (`CompPoly.costAtMost_arithmeticMeasuredProgram_iff`). A profile bound bounds every execution
+  path.
 * **The interpolation budget.** The extractor interpolates at the `m ≤ D` kept positions. The
   budget `nodalInterpolationProfileBound m` is not monotone in `m`, and the extractor's budget uses
   its largest value over `m ≤ D`, `nodalInterpolationProfileBoundUpTo D`.

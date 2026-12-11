@@ -38,8 +38,8 @@ program is then a bound on every completed path.
 
 ## Implementation notes
 
-The view is the identity, so the measured program charges nothing outside the instructions of the
-program. What the program itself leaves uncharged, such as index arithmetic and the code between
+The view is the identity. The measured program therefore charges nothing outside the instructions
+of the program. What the program itself leaves uncharged, such as index arithmetic and the code between
 instructions, stays uncharged. Each use must say what that is.
 -/
 
