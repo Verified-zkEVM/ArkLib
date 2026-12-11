@@ -3,8 +3,8 @@
 **Status:** Proposed: awaiting maintainer approval.
 **Implemented by:** #1737 (scripts, the whole protocol as one block, completeness, soundness and
 batched FRI).
-**Scope:** FRI written in the `protocol` notation (D15), the whole protocol as one `protocol` block
-that calls its rounds, its completeness and its soundness, in the folder
+**Scope:** FRI written in the `protocol` notation (D15), with its completeness and its soundness.
+The whole protocol is one `protocol` block that calls its rounds. The files are in the folder
 `ArkLib/ProofSystem/Fri/Choreo/`:
 
 - `Rounds.lean`: the committed words, the query program and the three round scripts.
@@ -32,10 +32,10 @@ specification), and no result transfers from it. The import rule is checked by
 in this repository and does not run in CI.
 
 The paper is BBHR18 (`BBHR18FRI` in `blueprint/src/references.bib`, ICALP 2018). Its formal
-presentation uses additive subspaces of binary fields and describes the multiplicative variant,
-which ArkLib follows: a smooth multiplicative coset, where a fold squares points. Its introductory
-protocol ends with a constant. As the legacy specification does, the scripts end with a polynomial
-of degree less than `d` sent in the clear, and `d = 1` recovers the constant.
+presentation uses additive subspaces of binary fields. It also describes the multiplicative
+variant, which ArkLib follows: a smooth multiplicative coset, where a fold squares points. Its
+introductory protocol ends with a constant. As the legacy specification does, the scripts end with
+a polynomial of degree less than `d` sent in the clear, and `d = 1` recovers the constant.
 
 ## 2. Parameters
 
@@ -98,9 +98,9 @@ protocol
 The statement is the list of challenges so far, `α : Fin i → F`. The final fold adds the final
 polynomial `q`. The witness is the prover's current polynomial. `fold s j p β` is
 `cpolyFold p (2 ^ s j) β`. Its degree is at most the degree of `p` divided by `2 ^ s j`, rounded
-down (`cpolyFold_natDegree_le`); leading terms can cancel at `β`. If `y` has `2 ^ s j` distinct
-`2 ^ s j`-th roots in `F`, the value of `fold s j p β` at `y` is the interpolant of `p` on these
-roots, evaluated at `β`. The points of a query fiber are such roots when `hs` holds
+down (`cpolyFold_natDegree_le`); leading terms can cancel at `β`. Suppose `y` has `2 ^ s j`
+distinct `2 ^ s j`-th roots in `F`. Then the value of `fold s j p β` at `y` is the interpolant of
+`p` on these roots, evaluated at `β`. The points of a query fiber are such roots when `hs` holds
 (`fiberPoint_injective`, `fiberPoint_pow`).
 
 ### 3.2 The query program
@@ -145,7 +145,7 @@ word on its own domain is `fun z => w j (ω.subdomain (foldingPrefix s j) z)`.
 
 The choice exposes more than the legacy interface. The verifier's decision and the distance
 events of section 7 read word `j` only on its domain. The exported history, however, answers a
-query at every point of `F`, and the relations `foldRel` and `finalRel` state that each later
+query at every point of `F`. The relations `foldRel` and `finalRel` also state that each later
 word equals the evaluation map of its polynomial on all of `F`. Two histories that agree at every
 legacy location can therefore differ in their exported answers and in membership in these
 relations. Section 5 lists what this changes in the comparison with legacy FRI.
@@ -164,7 +164,7 @@ round is then one event of one challenge (section 7).
 
 The query round needs a loop over queries and levels with checks inside. The `protocol` notation
 had no line for that. This PR adds `verifier runs v := prog` to D15. It expands to
-`Choreo.verifierRun prog fun v => k` and follows the rules of query lines (D15 §5): the bound name
+`Choreo.verifierRun prog fun v => k`. It follows the rules of query lines (D15 §5): the bound name
 is public, the program receives oracle handles only, and a program after the last move becomes
 part of the decision. The program is a `VerifierComp` term, which a reader trusts as far as its
 definition (`checkQueries`).
@@ -185,8 +185,8 @@ def fri : OracleScript (Fin 0 → F) (historySlot F 0).bundle (FinalStatement F 
 ```
 
 The `repeat` line runs the fold rounds `0, …, k - 1`, starting from the input statement `α`.
-Before round `i` the statement has type `Fin i → F` and the oracles are the history slot of `i + 1`
-words, and the line names both types as functions of the counter. The two `run` lines after the
+Before round `i`, the statement has type `Fin i → F` and the oracles are the history slot of
+`i + 1` words. The line names both types as functions of the counter. The two `run` lines after the
 loop are its tail: the final fold, bound to the query round. The input line names no oracles,
 since the first fold round reads them and the block never does. The output is
 `FinalStatement F k`, the `k + 1` challenges and the final polynomial, with the history of `k + 1`
@@ -202,17 +202,17 @@ abbrev friProtocol (l : ℕ) : OracleProtocol :=
 ```
 
 `Choreo.repeatUp` recurses from the back: `repeatUp (n + 1)` is `repeatUp n` with round `n` placed
-in front of the tail. Its boundary types are indexed by `ℕ`, which is why the statement and oracle
-types of the loop are functions of `i : ℕ`, and the composition theorems of sections 5 and 7 take
-their relations and languages indexed by `ℕ`.
+in front of the tail. Its boundary types are indexed by `ℕ`. Therefore the statement and oracle
+types of the loop are functions of `i : ℕ`. For the same reason, the composition theorems of
+sections 5 and 7 take their relations and languages indexed by `ℕ`.
 
-**Output oracles.** A query to an exported word makes exactly one read: `appendWord` sends it to
+**Output oracles.** A query to an exported word makes exactly one read. `appendWord` sends it to
 the old history or to the new word, and the final fold and the query round forward their oracles.
-The test pins this down with a read-count canary. On the fixture with two binary folds and one
-query, the decision of `fri` makes at most five reads, and one query to either exported word makes
-one read. The stage chain of the earlier version of this record recomputed the accepted statement
-of each stage on every query to an exported word, and it needed a special certificate for the
-query round to keep the count at one. The block needs no certificate.
+The test pins this down with a read-count canary. Its fixture has two binary folds and one query.
+On it, the decision of `fri` makes at most five reads, and one query to either exported word makes
+one read. The earlier version of this record used a stage chain instead. That chain recomputed
+the accepted statement of each stage on every query to an exported word. It needed a special
+certificate for the query round to keep the count at one. The block needs no certificate.
 
 ### 4.5 Computability
 
@@ -245,17 +245,21 @@ theorem fri_completeness (l : ℕ)
       (finalRel ω s d) 0
 ```
 
-`foldRel ω s d i` says that there are polynomials `Q 0, …, Q i` that fold into each other with the
-challenges, the input word agrees with `Q 0` on `ω`, every later word is the evaluation map of its
-polynomial, the prover holds `Q i`, and `Q i` has degree less than `foldingDegree s d i`. At
-`i = 0` this is the codeword condition (`mem_foldRel_zero`): the input word is the evaluation of
+`foldRel ω s d i` says that there are polynomials `Q 0, …, Q i` with these properties:
+
+- they fold into each other with the challenges;
+- the input word agrees with `Q 0` on `ω`;
+- every later word is the evaluation map of its polynomial;
+- the prover holds `Q i`, and `Q i` has degree less than `foldingDegree s d i`.
+
+At `i = 0` this is the codeword condition (`mem_foldRel_zero`): the input word is the evaluation of
 `p` on `ω` and `p` has degree less than `2 ^ (∑ j, s j) * d`. `finalRel` also fixes the final
 polynomial, bounds its degree by `d`, and states that the prover's final witness is that
 polynomial.
 
 The query round is the only round with real work. `foldConsistent_eq_true` shows that honest
-words pass every check: the values read at level `i` are values of `Q i` on a fiber, the next
-value is `Q (i + 1)` at the fiber's image, and `roundConsistencyCheck_eq_true_of_pow_eq` applies
+words pass every check. The values read at level `i` are values of `Q i` on a fiber, and the next
+value is `Q (i + 1)` at the fiber's image. Then `roundConsistencyCheck_eq_true_of_pow_eq` applies
 with `fiberPoint_injective` and `fiberPoint_pow`.
 
 `fri_perfectlyComplete` applies `PerfectlyComplete.repeatUp` to the fold rounds and
@@ -311,7 +315,7 @@ The scripts and proofs also use these existing modules:
 
 `ArkLib/ProofSystem/Fri/Choreo/Soundness.lean` proves round-by-round soundness and soundness of
 the verifier of `fri` with every challenge drawn uniformly, by the sampler
-`Choreo.uniformDraw (friProtocol F n k l)`. The proof follows the block: each round is
+`Choreo.uniformDraw (friProtocol F n k l)`. The proof follows the block. Each round is
 round-by-round sound between two languages, and the composition theorems of
 `ArkLib/Interactive/Choreo/Soundness.lean` put the rounds together as the block does. The main
 statements are:
@@ -331,10 +335,10 @@ They hold for every `θ` and `δ`, with no hypothesis beyond the schedule fit `h
 "Numerical use" below explains what a useful numerical instance needs.
 
 **Languages.** The input language `proximityLanguage ω s d δ` is the strict `δ`-neighborhood of
-the initial code: the inputs whose word, restricted to `ω`, has relative distance less than `δ`
-from some evaluation on `ω` of a polynomial of degree less than `2 ^ (∑ j, s j) * d`. Every input
-outside it has relative distance at least `δ` from every codeword, which is what the query bound
-needs. FRI tests proximity, and the output language is `Set.univ`.
+the initial code. It contains the inputs whose word, restricted to `ω`, has relative distance less
+than `δ` from some evaluation on `ω` of a polynomial of degree less than `2 ^ (∑ j, s j) * d`.
+Every input outside it has relative distance at least `δ` from every codeword, which is what the
+query bound needs. FRI tests proximity, and the output language is `Set.univ`.
 
 Between the rounds the proof uses two more languages. Each is the complement of a safety
 predicate, which says that the input word is far and nothing bad has happened so far:
@@ -350,10 +354,10 @@ At boundary `0` no fold has happened, and `boundaryLanguage_zero` states that th
 
 **One bad event per round.** Each round has one challenge, and its soundness comes from one bad
 event at that challenge through `Choreo.oracleVerifier_rbrSoundness_of_badEvents`
-(`ArkLib/Interactive/Security/Implications/BadEvents.lean`, D16). The lemma asks for two facts from
-every input outside the round's input language: the event has probability at most the round's
-error, and every transcript that the round accepts with an output in the output language makes
-the event occur.
+(`ArkLib/Interactive/Security/Implications/BadEvents.lean`, D16). The lemma asks for two facts
+about every input outside the round's input language. First, the event has probability at most
+the round's error. Second, the event occurs on every transcript that the round accepts with an
+output in the output language.
 
 | Theorem | From | To | Bad event | Error |
 |---|---|---|---|---|
@@ -368,37 +372,38 @@ a safe boundary, ends in `SafeFinal` once its degree check passes. The query rou
 statement accepts only if every fold check passes, which is the event `QueryChecksPass`.
 
 **Fold events.** The event `FoldBad ω s d θ i f β` at fold `i` is `FoldingAgreementFailure`
-(`ArkLib/ProofSystem/Fri/FoldingSoundness.lean`) of the word `f` that is already fixed when the
-challenge is drawn: the input word at `i = 0`, and the word committed in round `i - 1` otherwise,
-read on its domain `ω.subdomain (foldingPrefix s i)`. The exponent is `s i` and the degree bound
-is `foldingDegree s d (i + 1)`. A challenge `β` is bad when some set `T` of at least a `1 - θ`
-fraction of the next domain has the following two properties. The fold of the fixed word with
-`β`, restricted to `T`, agrees with a codeword of the next code. That agreement does not lift: no
-codeword of the current code agrees with the fixed word on the whole preimage of `T`. The event
-depends on the fixed word and `β` only, not on the word the prover commits next. `prob_foldBad_le`
-bounds it by `foldingError i` through `foldingAgreementFailure_prob_le_powers`.
+(`ArkLib/ProofSystem/Fri/FoldingSoundness.lean`) of the word `f`, read on its domain
+`ω.subdomain (foldingPrefix s i)`. The word `f` is already fixed when the challenge is drawn. It
+is the input word at `i = 0` and the word committed in round `i - 1` otherwise. The exponent is
+`s i` and the degree bound is `foldingDegree s d (i + 1)`. A challenge `β` is bad when some set
+`T` of at least a `1 - θ` fraction of the next domain has the following two properties. The fold
+of the fixed word with `β`, restricted to `T`, agrees with a codeword of the next code. That
+agreement does not lift: no codeword of the current code agrees with the fixed word on the whole
+preimage of `T`. The event depends on the fixed word and `β` only, not on the word the prover
+commits next. `prob_foldBad_le` bounds it by `foldingError i` through
+`foldingAgreementFailure_prob_le_powers`.
 
-`foldingError` now lives in the framework-free module `ArkLib/ProofSystem/Fri/ErrorBounds.lean`,
+`foldingError` is now in the framework-free module `ArkLib/ProofSystem/Fri/ErrorBounds.lean`,
 in namespace `Fri`. The legacy `Fri/Spec/RoundSoundness.lean` imports it from there, and inside
 `namespace Fri.Spec` the short name still resolves. The legacy `soundnessError` stays where it is,
 since the new proof does not use it.
 
-**Query event.** The event `QueryChecksPass` at the query vector is the conjunction of the degree
-check of the final fold, `q.natDegree < d`, and every sampled consistency check,
+**Query event.** The event `QueryChecksPass` at the query vector is a conjunction. Its conjuncts
+are the degree check of the final fold, `q.natDegree < d`, and every sampled consistency check,
 `foldConsistent ω s hs w α q (zs m) i` for every query `m` and level `i`. The event contains the
 degree check because locally consistent values can come from a polynomial above the degree bound.
 The absence of bad folds is not part of the event. It is a premise of the bound, which the
 language `finalLanguage` supplies: outside it, no fold was bad.
 
 **Query bound.** `prob_queryChecksPass_le` bounds the query event by
-`ENNReal.ofReal (1 - min θ δ) ^ l` for every adversarial history with no bad fold and an input word
-at relative distance at least `δ` from the initial code. The error is in `ℝ≥0∞`, as D16's costs
-are, with `θ` and `δ` real. If the revealed polynomial passes the degree check,
-`exists_codeword_agree_of_foldConsistent` uses the local check bridge
+`ENNReal.ofReal (1 - min θ δ) ^ l`. The bound holds for every adversarial history that has no bad
+fold and has an input word at relative distance at least `δ` from the initial code. The error is
+in `ℝ≥0∞`, as D16's costs are, with `θ` and `δ` real. If the revealed polynomial passes the
+degree check, `exists_codeword_agree_of_foldConsistent` uses the local check bridge
 (`roundConsistencyCheck_eq_foldValue`, with `fiberIndex_injective` and `fiberPoint_pow`) to turn
-each passing check into a fold equation. Backward lifting (`exists_polynomial_agree_on_schedule`)
-on the accepting positions then gives a codeword of the initial code that agrees with the input
-word on them, provided they are at least a `1 - θ` fraction. `card_filter_foldConsistent_div_le`
+each passing check into a fold equation. Suppose the accepting positions are at least a `1 - θ`
+fraction. Then backward lifting (`exists_polynomial_agree_on_schedule`) on them gives a codeword
+of the initial code that agrees with the input word on them. `card_filter_foldConsistent_div_le`
 combines this with `accepting_density_le_of_agreement`: the accepting positions have density at
 most `1 - min θ δ`. The `l` independent uniform positions all accept with probability at most
 `(1 - min θ δ) ^ l` (`Probability.prob_uniform_pi_mem_finset_eq`).
@@ -409,24 +414,25 @@ most `1 - min θ δ`. The `l` independent uniform positions all accept with prob
    from `boundaryLanguage k` to `Set.univ`. `uniformDraw_append` splits the uniform sampler of the
    tail into the samplers of the two rounds.
 2. `Choreo.rbrSoundness_repeatUp_uniform` puts the fold rounds in front of the tail. It takes the
-   languages of the loop indexed by `ℕ`: `boundaryLanguageNat ω s d θ δ i` is
-   `boundaryLanguage ω s d θ δ i` for `i ≤ k` and every input after it, and
+   languages of the loop indexed by `ℕ`. `boundaryLanguageNat ω s d θ δ i` is
+   `boundaryLanguage ω s d θ δ i` for `i ≤ k` and the set of all inputs for `i > k`.
    `boundaryLanguageNat_of_lt` rewrites it back at every boundary that FRI meets.
 3. `boundaryLanguage_zero` turns the language at boundary `0` into `proximityLanguage`.
 
-**Error.** `friRbrError` places the errors of the rounds as `fri` places the rounds:
+**Error.** `friRbrError` places the errors of the rounds as `fri` places the rounds. It is
 `Choreo.repeatNodes` with `foldingError i` at the challenge of fold round `i`, in front of
-`finalQueryError`, the `combineDraw` of `foldingError k` at the final challenge and
-`ENNReal.ofReal (1 - min θ δ) ^ l` at the query vector. Every path meets each fold and the query
-vector once. `sum_challengeNodesOn_friRbrError_le` bounds the sum along a path by
+`finalQueryError`. `finalQueryError` is the `combineDraw` of `foldingError k` at the final
+challenge and `ENNReal.ofReal (1 - min θ δ) ^ l` at the query vector. Every path meets each fold
+and the query vector once. `sum_challengeNodesOn_friRbrError_le` bounds the sum along a path by
 `∑ i, foldingError i + ENNReal.ofReal (1 - min θ δ) ^ l`, with
-`Choreo.sum_challengeNodesOn_repeatNodes_le` and `sum_challengeNodesOn_combineDraw`, and
+`Choreo.sum_challengeNodesOn_repeatNodes_le` and `sum_challengeNodesOn_combineDraw`. Then
 `Choreo.soundness_of_rbrSoundness_le` turns `fri_rbrSoundness` into `fri_soundness`.
 
 **Numerical use.** The theorems are symbolic, and a numerical instance needs more work.
-`foldingError i` is the worst-case MCA probability of fold `i`: the supremum, over all tuples of
-`2 ^ s i` coefficient words on the next domain, of the probability that a uniform challenge breaks mutual correlated agreement of the powers
-generator with the next code at radius `θ`. The proof does not compute it, and the total
+`foldingError i` is the worst-case MCA probability of fold `i`. It is a supremum over all tuples
+of `2 ^ s i` coefficient words on the next domain. The quantity under the supremum is the
+probability that a uniform challenge breaks mutual correlated agreement of the powers generator
+with the next code at radius `θ`. The proof does not compute it, and the total
 `∑ i, foldingError i + ENNReal.ofReal (1 - min θ δ) ^ l` can reach one. It is at least one when
 `l = 0` or `min θ δ ≤ 0`, for example. `foldingAgreementFailure_prob_le_generalizedJohnson` in
 `ArkLib/ProofSystem/Fri/ErrorBounds.lean` bounds the failure probability for one fixed word, which
@@ -497,23 +503,23 @@ uniform sampler and the oracle reduction are computable, and the test runs them 
 FRI scripts are unchanged.
 
 **The virtual combined oracle.** `combineWords a` is an `OracleMap` from `batchInput F m` to the
-history slot of one word. Its function is `fun w _ y => ∑ i, a i * w i y`.
-Its implementation answers the query `(0, y)` with the verifier program `combineQuery a y`, which
-queries every input word at `y` through `VerifierComp.sumFin` and sums the answers weighted by
-`a`. The implementation is `(combineQuery a y).value (OracleMap.id _)`, and its law follows from
+history slot of one word. Its function is `fun w _ y => ∑ i, a i * w i y`. Its implementation
+answers the query `(0, y)` with the verifier program `combineQuery a y`. That program queries
+every input word at `y` through `VerifierComp.sumFin` and sums the answers weighted by `a`. The
+implementation is `(combineQuery a y).value (OracleMap.id _)`, and its law follows from
 `VerifierComp.simulate_value` and `eval_combineQuery`. The output oracle of the round is
 `(combineWords (G x)).comp f`, the composition with the input handle, as in the Sumcheck round
 with a virtual output oracle. One query to the combined word at `y` queries `(i, y)` once for each
-input word `i`, also when the coefficient `a i` is `0`. The test logs every query of the verifier
-of `batchedFri`, tagged by its source, on the fixture with two input words and with the seeds `3` and
-`0`. A query to word `0` of the exported history reads input word `0` and input word `1`, both at
+input word `i`, also when the coefficient `a i` is `0`. The test uses the fixture with two input
+words and the seeds `3` and `0`. It logs every query of the verifier of `batchedFri`, tagged by its
+source. A query to word `0` of the exported history reads input word `0` and input word `1`, both at
 the requested point. A query to word `1` reads the word that the prover sent, once, and no input
 word. The framework needed no new piece.
 
 ### 8.2 Completeness
 
 The input relation states that every input word is the evaluation on `ω` of its polynomial, of
-degree less than `foldingDegree s d 0`, the hypothesis of FRI's relation at boundary `0`:
+degree less than `foldingDegree s d 0`. This is the hypothesis of FRI's relation at boundary `0`:
 
 ```lean
 def batchRel :
@@ -527,10 +533,12 @@ theorem batchedFri_completeness
       (finalRel ω s d) 0
 ```
 
-`batchRound_perfectlyComplete` proves that the batching round maps `batchRel` into `foldRel ω s d 0`
-for every seed, by linearity of evaluation (`Polynomial.generatorBatch_eval`) and of the degree
-bound (`Polynomial.natDegree_generatorBatch_lt`), both from
-`ArkLib/Data/Polynomial/GeneratorBatch.lean` and applied through `CPolynomial.toPoly`.
+`batchRound_perfectlyComplete` proves that the batching round maps `batchRel` into
+`foldRel ω s d 0` for every seed. The proof uses linearity of evaluation
+(`Polynomial.generatorBatch_eval`) and of the degree bound
+(`Polynomial.natDegree_generatorBatch_lt`). Both lemmas are in
+`ArkLib/Data/Polynomial/GeneratorBatch.lean`, and the proof applies them through
+`CPolynomial.toPoly`.
 `Choreo.PerfectlyComplete.bind` composes it with `fri_perfectlyComplete`, and the theorem holds for
 every challenge oracle. The hypotheses match FRI's: FRI's input relation `foldRel ω s d 0` asks
 the same of one word.
@@ -553,20 +561,19 @@ The seed `x` is bad for the words `w` when `δᵣ(∑ i, G x i • batchStack ω
 
 **Strict and closed inequalities.** Joint proximity and `BatchBad` use the closed inequality
 `≤ δ`. FRI's language `proximityLanguage ω s d δ` uses the strict inequality `< δ`. The two
-compose at the same radius: when the seed is not bad, the combined word has distance greater
-than `δ` from `C`, and in particular it is not within distance `< δ`.
+compose at the same radius. When the seed is not bad, the combined word has distance greater
+than `δ` from `C`. In particular, it is not within distance `< δ`.
 `combineWords_not_mem_proximityLanguage` states this step. FRI's soundness then applies to the
 combined word at the same `δ`. The batched language is the closed one because `caError` is stated
 for it. A tuple at joint distance exactly `δ` is in the language and needs no bound.
 
 The composition at the same radius is conservative at equality. `BatchBad` charges the seed when
-the combination is at distance exactly `δ` from `C`, although such a combination is already
-outside FRI's strict language and FRI's bound would apply to it. Such seeds exist for inputs
-outside the language. On the test fixture, the corruption of each of two honest words at a
-different point gives joint distance `2 / 8`, and the seed `0` gives a combination at distance
-`1 / 8`. The test proves the boundary case at one corruption: at `δ = 1 / 8` the changed words
-are in the closed language, the seed `3` is bad for them, and the combined word is outside FRI's
-strict language.
+the combination is at distance exactly `δ` from `C`. Such a combination is already outside FRI's
+strict language, and FRI's bound would apply to it. Such seeds exist for inputs outside the
+language. On the test fixture, changing each of two honest words at a different point gives
+joint distance `2 / 8`. The seed `0` then gives a combination at distance `1 / 8`. The test
+proves the boundary case with one corruption. At `δ = 1 / 8`, the changed words are in the closed
+language, the seed `3` is bad for them, and the combined word is outside FRI's strict language.
 
 **The batching round.** `batchRound_rbrSoundness` proves that the batching round is
 round-by-round sound from `batchedProximityLanguage ω s d δ` to FRI's input language
@@ -575,7 +582,7 @@ round-by-round sound from `batchedProximityLanguage ω s d δ` to FRI's input la
 leaves FRI a word outside its language (`combineWords_not_mem_proximityLanguage`).
 `Choreo.rbrSoundness_bind` composes it with `fri_rbrSoundness`. `batchedFriRbrError` assigns
 `caError G C δ δ` to the seed and FRI's `friRbrError` to the challenges after it, through
-`combineDraw`, and `sum_challengeNodesOn_batchedFriRbrError_le` bounds the error of a whole run by
+`combineDraw`. `sum_challengeNodesOn_batchedFriRbrError_le` bounds the error of a whole run by
 `caError G C δ δ + (∑ j, foldingError j + ENNReal.ofReal (1 - min θ δ) ^ l)`.
 
 The theorems, with `C` as above:
@@ -609,8 +616,8 @@ radii `θ = δ = 1 / 16` and eight queries. It proves that the honest words are 
 instance therefore applies to an input outside the language.
 
 **Numerical use.** As in section 7, the theorems are symbolic. `caError G C δ δ` is a supremum
-over all word stacks. ArkLib bounds it for two generator families on Reed–Solomon codes, below
-the Johnson radius `1 - ReedSolomon.sqrtRate deg domain`:
+over all word stacks. ArkLib bounds it for two generator families on Reed–Solomon codes. Both
+bounds hold below the Johnson radius `1 - ReedSolomon.sqrtRate deg domain`:
 [`caError_powers_le`](../../../ArkLib/Data/CodingTheory/ProximityGap/BCIKS20/GeneratorBounds.lean)
 for the powers generator `univariatePowersGenerator F m`, and
 [`caError_affineSpace_le`](../../../ArkLib/Data/CodingTheory/ProximityGap/BCIKS20/GeneratorBounds.lean)

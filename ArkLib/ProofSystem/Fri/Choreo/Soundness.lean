@@ -19,8 +19,8 @@ sound for proximity to the initial Reed–Solomon code. An input is in the langu
 `proximityLanguage ω s d δ` when its word, on the domain `ω`, has relative distance less than `δ`
 from a codeword of degree less than `2 ^ (∑ j, s j) * d`. FRI outputs the `k + 1` challenges, the
 final polynomial and the history of the `k + 1` committed words. The output language is
-`Set.univ`: the soundness game counts every run that the verifier accepts, whatever these outputs
-are, and no relation on them is checked.
+`Set.univ`. The soundness game counts every run that the verifier accepts, whatever these outputs
+are, and checks no relation on them.
 
 The proof follows the block round by round. Each round is round-by-round sound between two
 languages, with one bad event at its challenge (`Choreo.oracleVerifier_rbrSoundness_of_badEvents`).
@@ -31,13 +31,13 @@ languages, with one bad event at its challenge (`Choreo.oracleVerifier_rbrSoundn
   last word of the history with `β` (`FoldBad`). The event depends on that word and `β` only. Its
   probability is at most `foldingError i`, the MCA error of the fold (`prob_foldBad_le`).
 * **The final fold** goes from `boundaryLanguage k` to `finalLanguage`, the complement of
-  `SafeFinal`: the input word is far from the code, no fold was bad and the final polynomial
-  passes the degree check. Its challenge is bad as at a fold round, with probability at most
-  `foldingError k`.
+  `SafeFinal`. `SafeFinal` says that the input word is far from the code, no fold was bad and the
+  final polynomial passes the degree check. Its challenge is bad as at a fold round, with
+  probability at most `foldingError k`.
 * **The query round** goes from `finalLanguage` to `Set.univ`. The query vector `zs` is bad when
   every fold check `foldConsistent` holds at every query (`QueryChecksPass`). If no fold was bad
   and the input word is `δ`-far from the code, the checks pass at a fraction at most `1 - min θ δ`
-  of the positions (`card_filter_foldConsistent_div_le`), and the `l` uniform positions all pass
+  of the positions (`card_filter_foldConsistent_div_le`). The `l` uniform positions then all pass
   with probability at most `ENNReal.ofReal (1 - min θ δ) ^ l` (`prob_queryChecksPass_le`).
 
 `Choreo.rbrSoundness_bind` composes the final fold and the query round, and
@@ -100,25 +100,27 @@ def proximityLanguage : Set ((Fin 0 → F) × (historySlot F 0).bundle.Data) :=
     (Code.relHammingDist (fun z => x.2 0 (ω z)) u : ℝ) < δ}
 
 /-- **The bad event of fold `j`.** The challenge `β` of fold `j` is bad for the word `f` when
-`FoldingAgreementFailure` holds for `f`, read on the domain `ω.subdomain (foldingPrefix s j)` of
-word `j`, with exponent `s j`, degree bound `foldingDegree s d (j + 1)` and radius `θ`: some set
-of at least a `1 - θ` fraction of the next domain on which the fold of `f` with `β` agrees with the
-next code does not lift to an agreement of `f` with the current code. -/
+`FoldingAgreementFailure` holds. Its arguments are `f`, read on the domain
+`ω.subdomain (foldingPrefix s j)` of word `j`, the exponent `s j`, the degree bound
+`foldingDegree s d (j + 1)` and the radius `θ`. The failure asks for a set of at least a
+`1 - θ` fraction of the next domain with two properties. The fold of `f` with `β` agrees with
+the next code on this set. This agreement does not lift to an agreement of `f` with the current
+code. -/
 def FoldBad (j : Fin (k + 1)) (f : F → F) (β : F) : Prop :=
   FoldingAgreementFailure (ω.subdomain (foldingPrefix s j.castSucc))
     (fun z => f (ω.subdomain (foldingPrefix s j.castSucc) z)) (s j) (foldingDegree s d j.succ) θ β
 
-/-- **The event of the query vector.** The final polynomial `q` has degree less than `d`, and the
+/-- **The event of the query vector.** The final polynomial `q` has degree less than `d`. The
 fold check `foldConsistent` of the words `w`, the challenges `α` and `q` holds at every level of
 every query `zs m`. These are the checks that the final fold and the query round make. -/
 def QueryChecksPass (w : Fin (k + 1) → F → F) (α : Fin (k + 1) → F) (q : CPolynomial F)
     (zs : Fin l → Fin (2 ^ n)) : Prop :=
   q.natDegree < (d : ℕ) ∧ ∀ m i, foldConsistent ω s hs w α q (zs m) i = true
 
-/-- **A round boundary with no bad event so far.** At boundary `i`, with challenges `x.1` and the
-history `x.2` of `i + 1` words: the input word `x.2 0` has relative distance at least `δ` from every
-codeword of the initial code, and no fold `j < i` was bad for its word `x.2 j` and its challenge
-`x.1 j`. -/
+/-- **A round boundary with no bad event so far.** At boundary `i`, `x.1` is the list of
+challenges and `x.2` is the history of `i + 1` words. The input word `x.2 0` has relative distance
+at least `δ` from every codeword of the initial code. No fold `j < i` was bad for its word `x.2 j`
+and its challenge `x.1 j`. -/
 def SafeBoundary (i : Fin (k + 1)) (x : (Fin i → F) × (Fin (i + 1) → F → F)) : Prop :=
   (∀ u ∈ code ω (2 ^ (∑ j, (s j : ℕ)) * (d : ℕ)),
     δ ≤ (Code.relHammingDist (fun z => x.2 0 (ω z)) u : ℝ)) ∧
@@ -149,10 +151,10 @@ private theorem snoc_succ_apply (w : Fin (k + 1) → F → F) (g : F → F) (i :
 
 omit [SampleableType F] in
 /-- **Accepting positions agree with a codeword.** Suppose no fold is bad for the words `w` and the
-challenges `α`, and the final polynomial `q` has degree less than `d`. If the fold checks hold at
-every level for every position of a set `S` of at least a `1 - θ` fraction of the domain, then a
-codeword of the initial code agrees with the input word `w 0` on `S`. The local check bridge
-`roundConsistencyCheck_eq_foldValue` turns each check into a fold equation, and
+challenges `α`, and the final polynomial `q` has degree less than `d`. Let `S` be a set of at
+least a `1 - θ` fraction of the domain. If the fold checks hold at every level for every position
+of `S`, then a codeword of the initial code agrees with the input word `w 0` on `S`. The local
+check bridge `roundConsistencyCheck_eq_foldValue` turns each check into a fold equation, and
 `exists_polynomial_agree_on_schedule` lifts the final polynomial back to the input word. -/
 theorem exists_codeword_agree_of_foldConsistent (w : Fin (k + 1) → F → F) (α : Fin (k + 1) → F)
     (q : CPolynomial F) (hsafe : ∀ j, ¬ FoldBad ω s d θ j (w j) (α j))
@@ -190,9 +192,9 @@ theorem exists_codeword_agree_of_foldConsistent (w : Fin (k + 1) → F → F) (�
     exact h
 
 omit [SampleableType F] in
-/-- **The density of the accepting positions.** If no fold is bad, the final polynomial has degree
-less than `d` and the input word has relative distance at least `δ` from the initial code, then
-the fold checks hold at every level at a fraction at most `1 - min θ δ` of the positions. -/
+/-- **The density of the accepting positions.** Suppose no fold is bad, the final polynomial has
+degree less than `d`, and the input word has relative distance at least `δ` from the initial code.
+Then the fold checks hold at every level at a fraction at most `1 - min θ δ` of the positions. -/
 theorem card_filter_foldConsistent_div_le (w : Fin (k + 1) → F → F) (α : Fin (k + 1) → F)
     (q : CPolynomial F) (hsafe : ∀ j, ¬ FoldBad ω s d θ j (w j) (α j))
     (hq : q.natDegree < (d : ℕ))
@@ -205,8 +207,8 @@ theorem card_filter_foldConsistent_div_le (w : Fin (k + 1) → F → F) (α : Fi
       fun _ hz => (Finset.mem_filter.mp hz).2) hdist
 
 omit [SampleableType F] in
-/-- **The query bound.** If no fold is bad and the input word has relative distance at least `δ`
-from the initial code, then `l` independent uniform positions pass the degree check and every
+/-- **The query bound.** Suppose no fold is bad and the input word has relative distance at least
+`δ` from the initial code. Then `l` independent uniform positions pass the degree check and every
 fold check with probability at most `ENNReal.ofReal (1 - min θ δ) ^ l`. -/
 theorem prob_queryChecksPass_le (w : Fin (k + 1) → F → F) (α : Fin (k + 1) → F)
     (q : CPolynomial F) (hsafe : ∀ j, ¬ FoldBad ω s d θ j (w j) (α j))
@@ -235,8 +237,8 @@ section rounds
 omit [SampleableType F]
 
 /-- **The bad events of fold round `i`**, from the challenges `x.1` and the history `x.2` at
-boundary `i`: the challenge `β` is bad when `FoldBad` holds for the last word `x.2 i` at fold `i`.
-The committed word carries no event. -/
+boundary `i`. The challenge `β` is bad when `FoldBad` holds for the last word `x.2 i` at fold `i`.
+The committed word has no event. -/
 def foldBadEvents (i : Fin k) (x : (Fin i → F) × (Fin (i + 1) → F → F)) :
     BadEventTree oracleRoles (foldProtocol F) :=
   .oracleChallenge (fun β => FoldBad ω s d θ i.castSucc (x.2 (Fin.last i)) β) fun _ =>
@@ -324,12 +326,12 @@ theorem boundaryLanguageNat_of_lt (i : ℕ) (h : i < k + 1) :
     boundaryLanguageNat ω s d θ δ i = boundaryLanguage ω s d θ δ ⟨i, h⟩ :=
   dite_eq_left h
 
-/-- **The statement after the final fold with no bad event.** For the challenges `x.1.1`, the final
-polynomial `x.1.2` and the history `x.2` of `k + 1` words: the input word has relative distance at
-least `δ` from every codeword of the initial code, no fold `j ≤ k` was bad for its word and its
-challenge, and the final polynomial has degree less than `d`. The query round accepts such a
-statement with probability at most `ENNReal.ofReal (1 - min θ δ) ^ l`
-(`prob_queryChecksPass_le`). -/
+/-- **The statement after the final fold with no bad event.** Here `x.1.1` is the list of
+challenges, `x.1.2` is the final polynomial and `x.2` is the history of `k + 1` words. The input
+word has relative distance at least `δ` from every codeword of the initial code. No fold `j ≤ k`
+was bad for its word and its challenge, and the final polynomial has degree less than `d`. The
+query round accepts such a statement with probability at most
+`ENNReal.ofReal (1 - min θ δ) ^ l` (`prob_queryChecksPass_le`). -/
 def SafeFinal (x : FinalStatement F k × (Fin (k + 1) → F → F)) : Prop :=
   (∀ u ∈ code ω (2 ^ (∑ j, (s j : ℕ)) * (d : ℕ)),
     δ ≤ (Code.relHammingDist (fun z => x.2 0 (ω z)) u : ℝ)) ∧
@@ -343,16 +345,16 @@ def finalLanguage : Set (FinalStatement F k × (Fin (k + 1) → F → F)) :=
   {x | ¬ SafeFinal ω s d θ δ x}
 
 /-- **The bad events of the final fold**, from the challenges `x.1` and the history `x.2` at
-boundary `k`: the final challenge `β` is bad when `FoldBad` holds for the last word `x.2 k` at
+boundary `k`. The final challenge `β` is bad when `FoldBad` holds for the last word `x.2 k` at
 fold `k`. -/
 def finalBadEvents (x : (Fin k → F) × (Fin (k + 1) → F → F)) :
     BadEventTree oracleRoles (finalProtocol F) :=
   .oracleChallenge (fun β => FoldBad ω s d θ (Fin.last k) (x.2 (Fin.last k)) β) fun _ =>
     .message fun _ => .done
 
-/-- **The bad event of the query round**, from the statement `((α, q), w)`: the query vector `zs`
-is bad when `QueryChecksPass` holds, that is, when `q` has degree less than `d` and every fold
-check passes at every query. -/
+/-- **The bad event of the query round**, from the statement `((α, q), w)`. The query vector `zs`
+is bad when `QueryChecksPass` holds: `q` has degree less than `d` and every fold check passes at
+every query. -/
 def queryBadEvents (x : FinalStatement F k × (Fin (k + 1) → F → F)) :
     BadEventTree oracleRoles (queryProtocol n l) :=
   .oracleChallenge (fun zs => QueryChecksPass ω s hs d l x.2 x.1.1 x.1.2 zs) fun _ => .done
@@ -361,8 +363,8 @@ variable [SampleableType F]
 
 /-- **Round-by-round soundness of fold round `i`**, from boundary `i` to boundary `i + 1`, with the
 uniform sampler and error `foldingError i`. From a safe boundary, the round's output is safe unless
-its challenge is bad for the last word (`safeBoundary_foldRound`), which happens with probability
-at most `foldingError i` (`prob_foldBad_le`). -/
+its challenge is bad for the last word (`safeBoundary_foldRound`). The challenge is bad with
+probability at most `foldingError i` (`prob_foldBad_le`). -/
 theorem foldRound_rbrSoundness (i : Fin k) :
     (oracleVerifier (foldRound s i)).rbrSoundness (boundaryLanguage ω s d θ δ i.castSucc)
       (boundaryLanguage ω s d θ δ i.succ) ⟨uniformDraw (foldProtocol F)⟩
@@ -457,9 +459,9 @@ theorem sum_challengeNodesOn_friRbrError_le (path : Path (friProtocol F n k l)) 
         (sum_challengeNodesOn_queryProtocol_le n l _ _))
   · rw [Fin.sum_univ_castSucc, add_assoc]
 
-/-- **Round-by-round soundness of FRI.** For inputs outside the strict `δ`-neighborhood of the
-initial code (`proximityLanguage`), the verifier of `fri`, with the uniform sampler of its
-protocol, is round-by-round sound with errors `friRbrError`: `foldingError j` at the challenge of
+/-- **Round-by-round soundness of FRI.** The verifier of `fri`, with the uniform sampler of its
+protocol, is round-by-round sound for inputs outside the strict `δ`-neighborhood of the initial
+code (`proximityLanguage`). Its errors are `friRbrError`: `foldingError j` at the challenge of
 fold `j` and `ENNReal.ofReal (1 - min θ δ) ^ l` at the query vector. The output language is
 `Set.univ`.
 

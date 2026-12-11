@@ -17,7 +17,7 @@ Reed–Solomon code. It is one batching round in front of FRI (`Fri.Choreo.fri`)
 * **The batching round** (`batchRound G`). The verifier sends a seed `x : S`, drawn uniformly.
   The generator `G : CoreDefinitions.Generator S (Fin (m + 1)) F` turns it into the coefficients
   `G x`, and the round outputs the combined word `∑ i, G x i • f i` of the input words `f i`. The
-  combined word is a virtual oracle: nobody commits it, and a query to it at a point queries every
+  combined word is a virtual oracle: nobody commits it. A query to it at a point queries every
   input word at that point (`combineWords`). The prover sends nothing. Its witness, the `m + 1`
   polynomials of the input words, becomes the combined polynomial `∑ i, G x i • p i`.
 * **FRI** (`Fri.Choreo.fri ω s hs d l`) then runs on the combined word.
@@ -60,8 +60,8 @@ map (`eval_combineQuery`). The output oracles of the batching round are `combine
 composed with the input oracles, as a Sum-check round outputs `S.fixOracle r` composed with its
 input oracles.
 
-A query to the exported word `0` of `batchedFri` makes `m + 1` reads of the input words, and a
-query to a later word makes one read of the prover's message.
+A query to the exported word `0` of `batchedFri` makes `m + 1` reads of the input words. A query
+to a later word makes one read of the prover's message.
 
 ## Main definitions
 
@@ -96,8 +96,8 @@ variable {F : Type} [Field F] {m : ℕ}
 variable (F m) in
 /-- **The input oracle of batched FRI**: the `m + 1` input words `f 0, …, f m`, held as one
 function `Fin (m + 1) → F → F` and queried pointwise. The query `(i, y)` asks for `f i y`. It is
-the oracle slot of FRI's word history `historySlot F m`, which holds the words of `m` folds; here
-the same slot holds the batch of input words. -/
+the oracle slot of FRI's word history `historySlot F m`. In FRI this slot holds the words of `m`
+folds. Here the same slot holds the batch of input words. -/
 abbrev batchInput : OracleSlot :=
   historySlot F m
 
@@ -148,9 +148,9 @@ variable {S}
 
 /-- **The batching round** with the generator `G`. The input is the `m + 1` words, and the
 prover's witness is their polynomials. The verifier sends the seed `x`. The round outputs the
-empty list of challenges and the history of the combined word, the virtual oracle
-`combineWords (G x)` over the input words, and the prover's witness becomes the combined
-polynomial `∑ i, G x i • ps i`. The round makes no checks: FRI tests the combined word. -/
+empty list of challenges and the history of the combined word. That word is the virtual oracle
+`combineWords (G x)` over the input words. The prover's witness becomes the combined polynomial
+`∑ i, G x i • ps i`. The round makes no checks: FRI tests the combined word. -/
 def batchRound (G : CoreDefinitions.Generator S (Fin (m + 1)) F) :
     OracleScript Unit (batchInput F m).bundle (Fin 0 → F) (historySlot F 0).bundle
       (batchProtocol S) (Fin (m + 1) → CPolynomial F) (CPolynomial F) :=
@@ -188,8 +188,8 @@ and their polynomials `ps`:
 2. FRI (`fri ω s hs d l`) runs on the combined word.
 
 The output is FRI's: the `k + 1` challenges of the folds, the final polynomial and the history of
-`k + 1` words, whose word `0` is the combined word. The block is `Choreo.bind` of the two scripts
-(`batchedFri_eq_bind`). -/
+`k + 1` words. Word `0` of the history is the combined word. The block is `Choreo.bind` of the two
+scripts (`batchedFri_eq_bind`). -/
 def batchedFri :
     OracleScript Unit (batchInput F m).bundle (FinalStatement F k) (historySlot F k).bundle
       (batchedFriProtocol F S n k l) (Fin (m + 1) → CPolynomial F) (CPolynomial F) :=

@@ -26,8 +26,8 @@ authors, the STARK paper.
 
 ## What ArkLib Uses From This Paper
 
-The protocol shape: the challenge of each fold is drawn after the word it folds is fixed and
-before the next word is committed, and every consistency read happens after the final reveal.
+The protocol shape. The challenge of each fold is drawn after the word it folds is fixed and
+before the next word is committed. Every consistency read happens after the final reveal.
 
 ## Main ArkLib Touchpoints
 

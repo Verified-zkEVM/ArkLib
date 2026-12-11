@@ -10,24 +10,24 @@ public import ArkLib.Interactive.Choreo.Composition
 /-!
 # Repetition of a script family (`Choreo.repeatUp`)
 
-A protocol with rounds runs one script per round: round `i` takes a statement of type `T i` with
-the oracles `B i` and produces a statement of type `T (i + 1)` with the oracles `B (i + 1)`.
+A protocol with rounds runs one script per round. Round `i` takes a statement of type `T i` with
+the oracles `B i`, and produces a statement of type `T (i + 1)` with the oracles `B (i + 1)`.
 `Choreo.repeatUp n body tail` runs the rounds `body 0, …, body (n - 1)` and then the script `tail`.
 Each step is `Choreo.bind`, so the loop is an ordinary script, with the honest prover and the
 verifier of a script.
 
-The index of a round has type `Fin n`, so that a round may use a value that exists only for the
+The index of a round has type `Fin n`. A round can then use a value that exists only for the
 rounds that run, such as an entry of a folding schedule of length `n`. The statement types, the
-oracle bundles, the prover's state types and the round protocols are families indexed by `ℕ`, read
-at the value of the index.
+oracle bundles, the prover's state types and the round protocols are families indexed by `ℕ`. A
+round reads them at the value of its index.
 
 ## Main definitions
 
 * `Choreo.repeatProtocol p n q`: the protocol of the loop, `p 0`, …, `p (n - 1)` and then `q`.
 * `Choreo.repeatUp n body tail`: the loop, a script from `T 0`.
-* `Choreo.repeatNodes n f g`: a function on the challenge nodes of `repeatProtocol p n q`,
-  from one function on the challenge nodes of each round and one on those of the tail. It combines
-  the samplers and the round-by-round errors of the rounds.
+* `Choreo.repeatNodes n f g`: a function on the challenge nodes of `repeatProtocol p n q`. It is
+  built from one function on the challenge nodes of each round and one on those of the tail. It
+  combines the samplers and the round-by-round errors of the rounds.
 
 ## Main statements
 
@@ -89,13 +89,13 @@ variable {T : ℕ → Type} {B : ℕ → OracleBundle} {W : ℕ → Type} {p : �
   {Out : OracleBundle} {R StmtOut : Type}
 
 /-- **A loop of rounds.** `repeatUp n body tail` runs round `body 0` on its input statement, then
-`body 1` on the statement round `0` outputs, and so on up to `body (n - 1)`, and then `tail` on the
-statement round `n - 1` outputs. Round `i` is a script from a statement of type `T i` with the
-oracles `B i`, to a statement of type `T (i + 1)` with the oracles `B (i + 1)`. The honest prover's
-state has type `W i` at the start of round `i`. The protocol of the loop is
+`body 1` on the statement that round `0` outputs, and so on up to `body (n - 1)`. It then runs
+`tail` on the statement that round `n - 1` outputs. Round `i` is a script from a statement of type
+`T i` with the oracles `B i`, to a statement of type `T (i + 1)` with the oracles `B (i + 1)`. The
+honest prover's state has type `W i` at the start of round `i`. The protocol of the loop is
 `repeatProtocol p n q`. The `repeat` line of the `protocol` notation expands to it.
 
-The recursion puts the last round in front of the tail first, so that the statement type, the
+The recursion first puts the last round in front of the tail. This way, the statement type, the
 oracles and the prover's state type at every boundary agree by definition (see the module
 documentation). -/
 def repeatUp : (n : ℕ) → {q : m.Tree} →
@@ -134,8 +134,8 @@ section repeatNodes
 
 variable {P : PFunctor.{1, 0}} {roles : PFunctor.Lens P rolePoly0} {M : Type → Type}
 
-/-- **A function on the challenge nodes of a loop**, from one function `f i` on the challenge
-nodes of each round's protocol `p i` and one function `g` on those of the tail's protocol `q`. A
+/-- **A function on the challenge nodes of a loop.** It combines a function `f i` on the challenge
+nodes of each round's protocol `p i` with a function `g` on those of the tail's protocol `q`. A
 challenge node of `repeatProtocol p n q` is a challenge node of one round or of the tail, and the
 combined function takes the value there. It follows the recursion of `repeatProtocol`, with
 `combineDraw` at each step. The samplers and the round-by-round errors of a loop are such

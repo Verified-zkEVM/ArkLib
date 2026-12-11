@@ -31,12 +31,13 @@ Each script below is written in the `protocol` notation and checked in up to thr
 7. A run of an oracle script: the honest message reads the oracle and the witness, the output
    witness uses the input statement, and the verifier makes its queries in order and stops at a
    failed check.
-8. `verifier runs` lines: the FRI fold with its check as a verifier program, against
-   `friFoldPP`, and a program before and after the last move, with an evaluation theorem.
-9. Scripts that must not elaborate: a verifier line that reads an oracle's contents or the witness,
-   reused names of oracles and of the witness, a query answer or a run result after the last move
-   in the `witness` clause, and malformed scripts. The name checks also apply to scripts that a
-   macro writes.
+8. `verifier runs` lines. The FRI fold with its check as a verifier program has the same
+   evaluation as `friFoldPP`. A program before and after the last move comes with an evaluation
+   theorem.
+9. Scripts that must not elaborate. They include a verifier line that reads an oracle's contents
+   or the witness, and reused names of oracles and of the witness. They also include a query answer
+   or a run result after the last move in the `witness` clause, and malformed scripts. The name
+   checks also apply to scripts that a macro writes.
 -/
 
 open Interactive Interactive.Choreo Interaction OracleComp
@@ -448,8 +449,8 @@ def friFoldRunPP :
     verifier runs _ := foldCheck F f g α z
     output (α, z), oracles g
 
-/-- The program's check is the check of `friFoldPP`, so the two scripts have the same
-evaluation. -/
+/-- The two scripts have the same evaluation, since the program's check is the check of
+`friFoldPP`. -/
 example (f : (F → F) × (F → F)) (α z : F) (g : F → F) :
     (friFoldRunPP F ()).eval f ⟨α, ⟨g, ⟨z, ⟨⟩⟩⟩⟩ = (friFoldPP F ()).eval f ⟨α, ⟨g, ⟨z, ⟨⟩⟩⟩⟩ :=
   rfl

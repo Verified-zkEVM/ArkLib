@@ -22,10 +22,10 @@ built from the acceptance certificate `Choreo.oracleAccepts s₁`. The theorem
 agreement transfers it to the composed script. The theorem for a loop is an induction on the
 number of rounds, from the back, as `Choreo.repeatUp` is defined.
 
-The sampler and the error at each challenge node come from the part that owns the node: the
-composition combines the samplers and the errors with `combineDraw`, and a loop combines them
-with `Choreo.repeatNodes`. For uniform samplers the combination is again the uniform sampler
-(`Choreo.uniformDraw_append`, `Choreo.uniformDraw_repeatProtocol`).
+At each challenge node, the sampler and the error are those of the part that contains the
+node. A composition combines the samplers and the errors of its parts with `combineDraw`, and a
+loop combines them with `Choreo.repeatNodes`. For uniform samplers the combination is again the
+uniform sampler (`Choreo.uniformDraw_append`, `Choreo.uniformDraw_repeatProtocol`).
 
 ## Main statements
 
@@ -36,7 +36,7 @@ with `Choreo.repeatNodes`. For uniform samplers the combination is again the uni
 * `Choreo.rbrSoundness_repeatUp_uniform`: the same with uniform samplers, with the uniform sampler
   of the loop's protocol.
 * `Choreo.sum_challengeNodesOn_repeatNodes_le`, `Choreo.card_challengeNodesOn_repeatProtocol_le`:
-  the error along a path of a loop is at most the sum of the round bounds, and the number of
+  the error along a path of a loop is at most the sum of the round bounds. The number of
   challenges along a path is at most the sum of the round counts.
 * `Choreo.soundness_repeatUp`: soundness of a loop with the summed error bound.
 * `Choreo.soundness_of_rbrSoundness_le`: soundness from round-by-round soundness and a bound on the
@@ -45,9 +45,9 @@ with `Choreo.repeatNodes`. For uniform samplers the combination is again the uni
 ## Implementation notes
 
 The statements use only the acceptance certificate `Choreo.oracleAccepts s₁` of the first script,
-which `Choreo.oracleVerifier` provides for every script. A script whose last line is a `run` line
-of the `protocol` notation ends with that script itself, not with a composition, so its verifier
-answers a query to its output oracles as that script does.
+which `Choreo.oracleVerifier` provides for every script. If the last line of a script is a `run`
+line of the `protocol` notation, the script ends with the script that the line runs, not with a
+composition. Its verifier therefore answers a query to its output oracles as that script does.
 -/
 
 @[expose] public section
@@ -66,11 +66,12 @@ section bind
 
 variable {In Mid Out : OracleBundle} {StmtIn StmtMid StmtOut P Q R : Type}
 
-/-- **Round-by-round soundness of `bindPath`.** If the verifier of `s₁` is round-by-round sound
-from `inputLanguage` to `midLanguage`, and the verifier of `s₂ path` from `midLanguage` to
-`outputLanguage` for every path of `s₁`'s protocol, the verifier of the composition is
-round-by-round sound from `inputLanguage` to `outputLanguage`. Its sampler and its errors take, at
-each challenge node, the sampler and the error of the part that owns the node. -/
+/-- **Round-by-round soundness of `bindPath`.** The verifier of the composition is round-by-round
+sound from `inputLanguage` to `outputLanguage` if the verifiers of the parts are. The verifier of
+`s₁` must be round-by-round sound from `inputLanguage` to `midLanguage`. For every path of `s₁`'s
+protocol, the verifier of `s₂ path` must be round-by-round sound from `midLanguage` to
+`outputLanguage`. At each challenge node, the sampler and the error of the composition are those
+of the part that contains the node. -/
 theorem rbrSoundness_bindPath {p₁ : OracleProtocol} {p₂ : Path p₁ → OracleProtocol}
     (s₁ : StmtIn → Choreo .oracle (.base In) Mid P Q StmtMid p₁)
     (s₂ : (path : Path p₁) → StmtMid → Choreo .oracle (.base Mid) Out Q R StmtOut (p₂ path))
@@ -92,10 +93,11 @@ theorem rbrSoundness_bindPath {p₁ : OracleProtocol} {p₂ : Path p₁ → Orac
   ((bindPath_oracleVerifier_agrees_append s₁ s₂ compat).rbrSoundness_iff _ _ _ _).mpr
     (OracleVerifier.rbrSoundness_append _ _ compat (oracleAccepts s₁) h₁ h₂)
 
-/-- **Round-by-round soundness of `bind`.** If the verifier of `s₁` is round-by-round sound from
-`inputLanguage` to `midLanguage`, and that of `s₂` from `midLanguage` to `outputLanguage`, the
-verifier of `s₁` followed by `s₂` is round-by-round sound from `inputLanguage` to
-`outputLanguage`, with the samplers and the errors combined by `combineDraw`. -/
+/-- **Round-by-round soundness of `bind`.** The verifier of `s₁` followed by `s₂` is
+round-by-round sound from `inputLanguage` to `outputLanguage` if the verifiers of the parts are.
+The verifier of `s₁` must be round-by-round sound from `inputLanguage` to `midLanguage`, and that
+of `s₂` from `midLanguage` to `outputLanguage`. `combineDraw` combines the samplers and the
+errors. -/
 theorem rbrSoundness_bind {p₁ p₂ : OracleProtocol}
     (s₁ : StmtIn → Choreo .oracle (.base In) Mid P Q StmtMid p₁)
     (s₂ : StmtMid → Choreo .oracle (.base Mid) Out Q R StmtOut p₂)
@@ -121,12 +123,12 @@ section repeatUp
 variable {T : ℕ → Type} {B : ℕ → OracleBundle} {W : ℕ → Type} {p : ℕ → OracleProtocol}
   {Out : OracleBundle} {R StmtOut : Type}
 
-/-- **Round-by-round soundness of a loop.** Let the verifier of round `i` be round-by-round sound
-from the language `lang i` to `lang (i + 1)`, with the sampler `draw i` and the errors `ε i`, for
-every `i < n`, and the verifier of the tail from `lang n` to `outputLanguage`. Then the verifier
-of the loop is round-by-round sound from `lang 0` to `outputLanguage`. Its sampler and its errors
-take, at each challenge node, those of the round or the tail that owns the node
-(`Choreo.repeatNodes`). -/
+/-- **Round-by-round soundness of a loop.** For every `i < n`, let the verifier of round `i` be
+round-by-round sound from the language `lang i` to `lang (i + 1)`, with the sampler `draw i` and
+the errors `ε i`. Let the verifier of the tail be round-by-round sound from `lang n` to
+`outputLanguage`. Then the verifier of the loop is round-by-round sound from `lang 0` to
+`outputLanguage`. At each challenge node, its sampler and its error are those of the round or the
+tail that contains the node (`Choreo.repeatNodes`). -/
 theorem rbrSoundness_repeatUp (n : ℕ) {q : OracleProtocol}
     (body : (i : Fin n) → T i →
       Choreo .oracle (.base (B i)) (B (i + 1)) (W i) (W (i + 1)) (T (i + 1)) (p i))
@@ -178,9 +180,10 @@ section paths
 
 variable {P : PFunctor.{1, 0}} {roles : PFunctor.Lens P rolePoly0}
 
-/-- **The error along a path of a loop.** If the errors of round `i` sum to at most `e i` along
-every path of its protocol, and those of the tail to at most `eTail`, the combined errors sum to
-at most `∑ i, e i + eTail` along every path of the loop's protocol. -/
+/-- **The error along a path of a loop.** Suppose the errors of round `i` sum to at most `e i`
+along every path of its protocol. Suppose the errors of the tail sum to at most `eTail` along
+every path of the tail's protocol. Then the combined errors sum to at most `∑ i, e i + eTail`
+along every path of the loop's protocol. -/
 theorem sum_challengeNodesOn_repeatNodes_le {p : ℕ → FreeM P Unit} :
     (n : ℕ) → (q : FreeM P Unit) →
     (ε : (i : Fin n) → ChallengeNode roles (p i) → ℝ≥0∞) →
@@ -203,9 +206,9 @@ theorem sum_challengeNodesOn_repeatNodes_le {p : ℕ → FreeM P Unit} :
       rw [Fin.sum_univ_castSucc, add_assoc]
       exact h
 
-/-- **The number of challenges along a path of a loop.** If every path of round `i`'s protocol
-meets at most `k i` challenges, and every path of the tail's at most `kTail`, every path of the
-loop's protocol meets at most `∑ i, k i + kTail`. -/
+/-- **The number of challenges along a path of a loop.** Suppose every path of round `i`'s
+protocol meets at most `k i` challenges, and every path of the tail's at most `kTail`. Then every
+path of the loop's protocol meets at most `∑ i, k i + kTail`. -/
 theorem card_challengeNodesOn_repeatProtocol_le {p : ℕ → FreeM P Unit} :
     (n : ℕ) → (q : FreeM P Unit) → (k : Fin n → ℕ) → (kTail : ℕ) →
     (∀ (i : Fin n) path, (challengeNodesOn roles (p i) path).card ≤ k i) →
@@ -231,9 +234,9 @@ section soundness
 variable {StmtIn : Type} {protocol : OracleProtocol} {StmtOut : Type}
   {inputOracles outputOracles : OracleBundle}
 
-/-- **Soundness from round-by-round soundness and a path bound.** If the errors sum to at most
-`E` along every path of the protocol, round-by-round soundness gives soundness with error `E`, for
-the stateless challenge oracle of the same sampler. -/
+/-- **Soundness from round-by-round soundness and a path bound.** Suppose the errors sum to at
+most `E` along every path of the protocol. Then round-by-round soundness gives soundness with
+error `E`, for the stateless challenge oracle of the same sampler. -/
 theorem soundness_of_rbrSoundness_le
     {V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles}
     {inputLanguage : Set (StmtIn × inputOracles.Data)}
@@ -251,10 +254,11 @@ theorem soundness_of_rbrSoundness_le
 variable {T : ℕ → Type} {B : ℕ → OracleBundle} {W : ℕ → Type} {p : ℕ → OracleProtocol}
   {Out : OracleBundle} {R : Type}
 
-/-- **Soundness of a loop with summed errors.** Under the hypotheses of `rbrSoundness_repeatUp`,
-if the errors of round `i` sum to at most `e i` along every path of its protocol, and those of the
-tail to at most `eTail`, the loop is sound from `lang 0` to `outputLanguage` with error
-`∑ i, e i + eTail`, for the stateless challenge oracle of the combined sampler. -/
+/-- **Soundness of a loop with summed errors.** Assume the hypotheses of `rbrSoundness_repeatUp`.
+Suppose the errors of round `i` sum to at most `e i` along every path of its protocol. Suppose the
+errors of the tail sum to at most `eTail` along every path of the tail's protocol. Then the loop is
+sound from `lang 0` to `outputLanguage` with error `∑ i, e i + eTail`. The soundness is for the
+stateless challenge oracle of the combined sampler. -/
 theorem soundness_repeatUp (n : ℕ) {q : OracleProtocol}
     (body : (i : Fin n) → T i →
       Choreo .oracle (.base (B i)) (B (i + 1)) (W i) (W (i + 1)) (T (i + 1)) (p i))

@@ -74,8 +74,8 @@ becomes a statement about `jointRun`, which a concrete script's proof unfolds on
   unfold `jointRunAux` one step at a time: one equation per constructor, and `jointRunAux_check`
   for the derived step `Choreo.check`. Those for `finish`, `proverUpdate`, `check` and
   `verifierRun` hold in both modes. Those for `send`, `sendOracle` and `challenge` are
-  stated in oracle mode, with the challenge specification written for the oracle protocol
-  (`oracleRoles`, `OracleProtocol.challenge`) rather than through `Mode.roles`, so that they
+  stated in oracle mode. They write the challenge specification for the oracle protocol
+  (`oracleRoles`, `OracleProtocol.challenge`) rather than through `Mode.roles`. This way they
   apply to a concrete script's joint run. They are not `@[simp]`: a proof names the ones it
   needs (`simp only [jointRunAux_finish, …]` or `rw`). The possible outcomes then follow from
   `support_bind` and `support_simulateQ_subset`.

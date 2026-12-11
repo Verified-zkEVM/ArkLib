@@ -287,20 +287,20 @@ def CompileType (FullB : OracleBundle) (c : OracleScope) (StmtOut : Type) :
       (v : ViewTranscript p) → OracleMap FullB c.bundle →
         OracleMap FullB (oracleMessageBundle p v.path) → VerifierComp (.base FullB) StmtOut
 
-/-- **The verifier side of an oracle script as one verifier computation.** Given the verifier's
-view `v` of the transcript, the route `route` from the verifier's full oracle data `FullB` to the
-current scope, and the route `msgs` to the oracle messages still to come on `v`'s path, `compile`
-returns the `VerifierComp` program over `FullB` that makes every check and query of the script
-along `v` and returns its output statement. Each oracle message moves from `msgs` into the scope;
+/-- **The verifier side of an oracle script as one verifier computation.** `compile` returns the
+`VerifierComp` program over `FullB` that makes every check and query of the script along the
+verifier's view `v` of the transcript, and returns its output statement. The route `route` goes
+from the verifier's full oracle data `FullB` to the current scope. The route `msgs` goes to the
+oracle messages still to come on `v`'s path. Each oracle message moves from `msgs` into the scope;
 each `verifierRun`, including a check, and the final `decision` run their programs along `route`.
 Plain scripts are sent to `PUnit.unit`.
 
-`compile` builds the program after a check whether or not the check holds: a `check` becomes
-`.checkThen name ok rest` with `rest` already in place (`compile_check`), and `VerifierComp.bind`
+`compile` builds the program after a check whether or not the check holds. A `check` becomes
+`.checkThen name ok rest` with `rest` already in place (`compile_check`). `VerifierComp.bind`
 applies the continuation of a `verifierRun` as soon as its program returns. `VerifierComp.run`
-rejects at the first failed check and makes no later query, so the verdict and the oracle queries
-are those of a verifier that stops there. A rejecting transcript can still cost pure work after
-the failed check, up to the next query. -/
+rejects at the first failed check and makes no later query. The verdict and the oracle queries
+are therefore those of a verifier that stops there. A rejecting transcript can still cost pure
+work after the failed check, up to the next query. -/
 def compile {FullB Out : OracleBundle} {StmtOut : Type} :
     {m : Mode} → {c : OracleScope} → {p : m.Tree} →
     Public m c Out StmtOut p → CompileType FullB c StmtOut m p

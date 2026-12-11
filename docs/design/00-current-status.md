@@ -177,12 +177,12 @@ Batched FRI on the interaction layer is in `ArkLib/ProofSystem/Fri/Choreo/Batche
 ([D17, section 8](interaction-rebuild/D17-fri.md#8-batched-fri), #1737). The block `batchedFri`
 runs the batching round and then `fri`. The batching round sends a seed `x`, and FRI runs on the
 virtual combined word `∑ i, G x i • f i` for a generator `G`. `batchedFri_completeness` proves
-perfect completeness
-for input words that are evaluations of polynomials of degree less than `foldingDegree s d 0`.
-`batchedFri_rbrSoundness` and `batchedFri_soundness` prove round-by-round soundness and
-soundness for input tuples that are not jointly `δ`-close to the initial code `C`, with soundness
-error `caError G C δ δ + ∑ j, foldingError j + ENNReal.ofReal (1 - min θ δ) ^ l`. No theorem uses
-legacy batched FRI. Knowledge soundness of batched FRI is intended, not existing.
+perfect completeness for input words that are evaluations of polynomials of degree less than
+`foldingDegree s d 0`. `batchedFri_rbrSoundness` and `batchedFri_soundness` prove round-by-round
+soundness and soundness for input tuples that are not jointly `δ`-close to the initial code `C`.
+The soundness error is
+`caError G C δ δ + ∑ j, foldingError j + ENNReal.ofReal (1 - min θ δ) ^ l`. No theorem uses legacy
+batched FRI. Knowledge soundness of batched FRI is intended, not existing.
 
 Sumcheck on the interaction layer is the relative Sumcheck in
 [`ArkLib/ProofSystem/Sumcheck/Relative/`](../../ArkLib/ProofSystem/Sumcheck/Relative/), which

@@ -710,8 +710,8 @@ section ForLoopTests
 
 variable {c : OracleScope} (d : c.bundle.Data)
 
-/-- A loop with a mutable counter: each iteration checks that the counter is below `3`, then adds
-`x` to it, and the program returns the counter. Each check reads the counter, so the checks show
+/-- A loop with a mutable counter. Each iteration checks that the counter is below `3`, then adds
+`x` to it. The program returns the counter. Since each check reads the counter, the checks show
 whether the state reaches each iteration in list order. -/
 def countBelowThree (l : List ℕ) : VerifierComp c ℕ := do
   let mut acc := 0
@@ -723,23 +723,23 @@ def countBelowThree (l : List ℕ) : VerifierComp c ℕ := do
 /-- The scope with no oracles, whose data is `()`, for running the loops on concrete data. -/
 abbrev noOracles : OracleScope := .base OracleBundle.empty
 
--- On `[2, 1, 1]` the counter is `0`, `2` and `3` before the three iterations, so the third check
--- fails, and the counter ends at `4`. A loop that dropped the state would give other checks, and
--- so would the order `[1, 1, 2]`, whose checks all hold (next example). The order `[1, 2, 1]`
--- gives the same checks and counter as `[2, 1, 1]`, so these examples do not pin the order of
--- the iterations: the symbolic examples below do.
+-- On `[2, 1, 1]` the counter is `0`, `2` and `3` before the three iterations. The third check
+-- therefore fails, and the counter ends at `4`. A loop that dropped the state would give other
+-- checks, and so would the order `[1, 1, 2]`, whose checks all hold (next example). The order
+-- `[1, 2, 1]` gives the same checks and counter as `[2, 1, 1]`. These examples therefore do not
+-- pin the order of the iterations. The symbolic examples below do.
 example : VerifierComp.eval (c := noOracles) () (countBelowThree [2, 1, 1]) =
     ([⟨"below_three", true⟩, ⟨"below_three", true⟩, ⟨"below_three", false⟩], 4) := by
   decide
 
--- On `[1, 1, 2]` the counter is `0`, `1` and `2` before the three iterations, so every check
--- holds.
+-- On `[1, 1, 2]` the counter is `0`, `1` and `2` before the three iterations. Every check
+-- therefore holds.
 example : VerifierComp.eval (c := noOracles) () (countBelowThree [1, 1, 2]) =
     ([⟨"below_three", true⟩, ⟨"below_three", true⟩, ⟨"below_three", true⟩], 4) := by
   decide
 
--- `eval_forIn` predicts the same result: after rewriting the loop with it, the fold over the
--- iterations on its right-hand side computes to the checks and the counter above. `simp`
+-- `eval_forIn` predicts the same result. After rewriting the loop with it, the right-hand side is
+-- a fold over the iterations, which computes to the checks and the counter above. `simp`
 -- discharges the hypothesis that the body never stops the loop.
 example : VerifierComp.eval (c := noOracles) () (countBelowThree [2, 1, 1]) =
     ([⟨"below_three", true⟩, ⟨"below_three", true⟩, ⟨"below_three", false⟩], 4) := by
@@ -785,7 +785,7 @@ def conditionalClaim (read : ℕ → VerifierComp c ℕ) (l : List ℕ) : Verifi
   return claim
 
 /-- One iteration of `conditionalClaim`, written in ordinary Lean on the checks so far and the
-claim: the checks of the read, then the check of the branch, and the updated claim. -/
+claim. It adds the checks of the read, then the check of the branch, and updates the claim. -/
 def conditionalClaimStep (read : ℕ → VerifierComp c ℕ) (r : List VerifierCheck × ℕ)
     (block : ℕ) : List VerifierCheck × ℕ :=
   if block = 0 then
@@ -796,11 +796,11 @@ def conditionalClaimStep (read : ℕ → VerifierComp c ℕ) (r : List VerifierC
       r.2 * ((read block).eval d).2)
 
 -- On any list and any reads, the loop makes the checks of `conditionalClaimStep` in list order
--- and returns the last claim. `simp [conditionalClaim]` alone leaves the loop unevaluated: Lean
--- elaborates the `if` to a separate `ForInStep.yield` under each branch, and `simp` cannot
--- discharge the hypothesis of `eval_forIn` that the body never stops the loop. The proof
--- therefore rewrites with `eval_forIn` by hand, proves its hypothesis by cases on the condition,
--- and compares the two folds pointwise with `List.foldl_ext` and the same case split.
+-- and returns the last claim. `simp [conditionalClaim]` alone leaves the loop unevaluated. Lean
+-- elaborates the `if` to a separate `ForInStep.yield` under each branch. `simp` cannot discharge
+-- the hypothesis of `eval_forIn` that the body never stops the loop. The proof therefore rewrites
+-- with `eval_forIn` by hand and proves its hypothesis by cases on the condition. It then compares
+-- the two folds pointwise with `List.foldl_ext` and the same case split.
 example (read : ℕ → VerifierComp c ℕ) (l : List ℕ) :
     (conditionalClaim read l).eval d = l.foldl (conditionalClaimStep d read) ([], 0) := by
   simp only [conditionalClaim, VerifierComp.eval_monadBind]

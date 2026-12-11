@@ -15,10 +15,10 @@ of degree less than `2 ^ (∑ j, s j) * d`. With folding exponents `s : Fin (k +
 degree bound `d` and `l` queries, the protocol has three phases:
 
 1. `k` fold rounds (`foldRound s i`, for `i = 0, …, k - 1`). In round `i` the verifier sends a
-   challenge, and the prover folds its polynomial with it and commits the evaluations of the fold
-   as a new word.
-2. The final fold (`finalFold s d`). The verifier sends a last challenge, the prover sends the
-   last fold in the clear, and the verifier checks that its degree is less than `d`.
+   challenge. The prover folds its polynomial with it and commits the evaluations of the fold as
+   a new word.
+2. The final fold (`finalFold s d`). The verifier sends a last challenge, and the prover sends the
+   last fold in the clear. The verifier checks that its degree is less than `d`.
 3. The query round (`queryRound ω s hs l`). The verifier sends `l` positions of the initial domain
    and checks every fold along the path of each position.
 
@@ -78,9 +78,8 @@ variable (F k) in
 abbrev FinalStatement : Type := (Fin (k + 1) → F) × CPolynomial F
 
 variable (F n k) in
-/-- **The protocol of FRI**: the protocols `foldProtocol F` of the `k` fold rounds, then the
-protocol `finalProtocol F` of the final fold and the protocol `queryProtocol n l` of the query
-round. -/
+/-- **The protocol of FRI**: `foldProtocol F` for each of the `k` fold rounds, then
+`finalProtocol F` for the final fold and `queryProtocol n l` for the query round. -/
 abbrev friProtocol (l : ℕ) : OracleProtocol :=
   repeatProtocol (fun _ => foldProtocol F) k
     (FreeM.append (finalProtocol F) fun _ => queryProtocol n l)
@@ -90,7 +89,7 @@ variable (ω : SmoothCosetFftDomain n F) (s : Fin (k + 1) → ℕ+) (hs : ∑ j,
 
 /-- **The FRI protocol**: the `k` fold rounds `foldRound s 0, …, foldRound s (k - 1)`, then the
 final fold `finalFold s d` and the query round `queryRound ω s hs l`. It starts from the empty list
-of challenges, the history of the input word and the prover's polynomial, and ends with all
+of challenges, the history of the input word and the prover's polynomial. It ends with all
 `k + 1` challenges, the final polynomial and the history of the `k + 1` committed words. The
 schedule must fit in the domain, `hs : ∑ j, s j ≤ n` (see `Fri.Choreo.Rounds`). -/
 def fri : OracleScript (Fin 0 → F) (historySlot F 0).bundle (FinalStatement F k)
