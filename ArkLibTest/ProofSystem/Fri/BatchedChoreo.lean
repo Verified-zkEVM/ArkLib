@@ -5,6 +5,7 @@ Authors: Quang Dao
 -/
 
 import ArkLib.ProofSystem.Fri.Choreo.Batched.Completeness
+import ArkLib.ProofSystem.Fri.Choreo.Batched.Knowledge
 import ArkLib.ProofSystem.Fri.Choreo.Batched.Soundness
 import Mathlib.Algebra.Field.ZMod
 import VCVio.OracleComp.RunIO
@@ -37,6 +38,15 @@ evaluations of `X ^ 3 + 2 * X + 5` and of `X ^ 2 + 1`, with the generator `x ↦
 6. Axiom guards on the completeness and soundness theorems, and `batchedFri_soundness`
    instantiated on the fixture at `θ = δ = 1 / 16` with eight queries. Item 5 shows that the
    changed words are outside the input language at that radius.
+7. Knowledge soundness. Axiom guards on the knowledge theorems. At every radius the honest words
+   satisfy the input relation `batchedProximityRelation` with the honest polynomials, and
+   `batchedFri_rbrKnowledgeSoundness` instantiates on the fixture at `θ = δ = 1 / 16` with eight
+   queries and the output relation `True`.
+8. The radius of the input relation at `1 / 8`. Change both words by `1` at the same domain point:
+   the joint distance is `1 / 8`, and the honest polynomials witness `batchedProximityRelation`.
+   Change them at two different points: each word is at distance `1 / 8` from its honest word,
+   the joint distance is `2 / 8`, and no family of polynomials witnesses the relation. The first
+   case fails for a strict radius, and the second for a radius measured word by word.
 -/
 
 /--
@@ -59,6 +69,27 @@ info: 'Fri.Choreo.batchedFri_soundness' depends on axioms: [propext, Classical.c
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Fri.Choreo.batchedFri_soundness
+
+/--
+info: 'Fri.Choreo.batchedProximityLanguage_eq' depends on axioms: [propext, Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Fri.Choreo.batchedProximityLanguage_eq
+
+/--
+info: 'Fri.Choreo.batchRound_rbrKnowledgeSoundness' depends on axioms: [propext, Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Fri.Choreo.batchRound_rbrKnowledgeSoundness
+
+/--
+info: 'Fri.Choreo.batchedFri_rbrKnowledgeSoundness' depends on axioms: [propext, Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Fri.Choreo.batchedFri_rbrKnowledgeSoundness
 
 namespace Fri.Choreo.BatchedTest
 
@@ -466,5 +497,134 @@ example : (Choreo.oracleVerifier (bfri 8)).soundness (.ofStateless ⟨uniformDra
       ∑ j, (foldingError (ω := domain) schedule 1 (1 / 16) j : ℝ≥0∞) +
       ENNReal.ofReal (1 - min (1 / 16) (((1 / 16 : ℝ≥0)) : ℝ)) ^ 8) :=
   batchedFri_soundness domain schedule scheduleFits 1 8 gen (1 / 16) (1 / 16)
+
+/-! ### Knowledge soundness -/
+
+/-- **The honest input satisfies the input relation of knowledge soundness.** At every radius
+`δ`, the honest polynomials witness `batchedProximityRelation` for the honest words. Each has
+degree less than `4`, and the stack of their evaluations is the stack of the honest words. -/
+private theorem honest_batchedProximityRelation (δ : ℝ≥0) :
+    batchedProximityRelation domain schedule 1 δ ((), words polys) polys :=
+  ⟨fun i ↦ by
+    rw [initialDegree]
+    exact polys_natDegree_lt i,
+    relHammingDist_self_le (⋈|batchStack domain (words polys)) δ⟩
+
+open scoped ENNReal NNReal in
+/-- Round-by-round knowledge soundness of the verifier of `batchedFri` on the fixture with eight
+queries, radii `θ = δ = 1 / 16` and the output relation `True`. The errors are those of
+`batchedFri_rbrSoundness`. -/
+example : (Choreo.oracleVerifier (bfri 8)).rbrKnowledgeSoundnessOfNodes
+    (batchedProximityRelation domain schedule 1 (1 / 16)) (fun _ _ _ (_ : Unit) ↦ True)
+    ⟨uniformDraw (bfriProto 8)⟩ (batchedFriRbrError domain schedule 1 8 gen (1 / 16) (1 / 16)) :=
+  batchedFri_rbrKnowledgeSoundness domain schedule scheduleFits 1 8 gen (1 / 16) (1 / 16) _
+
+/-! ### The radius of the input relation -/
+
+/-- The honest words with word `0` changed at the domain point `domain a` and word `1` changed at
+the domain point `domain b`, each by `1`. -/
+private def corruptedWords (a b : Fin (2 ^ 3)) : Fin 2 → ZMod 17 → ZMod 17 := fun i x ↦
+  if (i = 0 ∧ x = domain a) ∨ (i = 1 ∧ x = domain b) then words polys i x + 1
+  else words polys i x
+
+/-- On the domain, the corrupted words are the honest words plus `1` at the changed points. -/
+private theorem corruptedWords_apply (a b : Fin (2 ^ 3)) (i : Fin 2) (z : Fin (2 ^ 3)) :
+    corruptedWords a b i (domain z) =
+      words polys i (domain z) + if (i = 0 ∧ z = a) ∨ (i = 1 ∧ z = b) then 1 else 0 := by
+  have hinj : ∀ w : Fin (2 ^ 3), domain z = domain w ↔ z = w :=
+    fun w ↦ ⟨fun h ↦ CosetFftDomain.injective h, fun h ↦ h ▸ rfl⟩
+  simp only [corruptedWords, hinj]
+  split_ifs <;> simp
+
+/-- Two functions on the eight points at relative distance at most `1 / 8` agree off one point. -/
+private theorem exists_eqOn_of_relHammingDist_le {A : Type} [DecidableEq A]
+    {u v : Fin (2 ^ 3) → A} (h : ((Code.relHammingDist u v : ℚ≥0) : ℝ≥0) ≤ 1 / 8) :
+    ∃ j, ∀ z, z ≠ j → u z = v z := by
+  rw [relHammingDist_le_nnreal_iff] at h
+  simp only [Code.relHammingDist, Fintype.card_fin] at h
+  push_cast at h
+  have hle : (hammingDist u v : ℝ) ≤ 1 := by linarith
+  have hcard : (Finset.univ.filter fun z ↦ u z ≠ v z).card ≤ 1 := by exact_mod_cast hle
+  by_cases hne : ∃ j, u j ≠ v j
+  · obtain ⟨j, hj⟩ := hne
+    refine ⟨j, fun z hz ↦ ?_⟩
+    by_contra hzv
+    exact hz (Finset.card_le_one.1 hcard z (by simpa using hzv) j (by simpa using hj))
+  · exact ⟨0, fun z _ ↦ not_not.1 fun h ↦ hne ⟨z, h⟩⟩
+
+/-- A codeword of the initial code that vanishes off the two positions `j` and `c` is zero. A
+polynomial of degree less than `4` that vanishes at six points is zero. -/
+private theorem eq_zero_of_vanish_off_two {u : Fin (2 ^ 3) → ZMod 17} (hu : u ∈ initialCode)
+    (j c : Fin (2 ^ 3)) (h : ∀ z, z ≠ j → z ≠ c → u z = 0) : u = 0 := by
+  obtain ⟨p, hp, hev⟩ := ReedSolomon.mem_code_iff_eval.1 hu
+  have hp0 : p = 0 := by
+    by_contra hne
+    rw [initialDegree, ← Polynomial.natDegree_lt_iff_degree_lt hne] at hp
+    refine hne (Polynomial.eq_zero_of_natDegree_lt_card_of_eval_eq_zero p
+      (ι := {z : Fin (2 ^ 3) // z ≠ j ∧ z ≠ c}) (f := fun z ↦ domain z.1)
+      (fun a b hab ↦ Subtype.ext (CosetFftDomain.injective hab))
+      (fun z ↦ (hev z.1).trans (h z.1 z.2.1 z.2.2)) ?_)
+    have hfilter : (Finset.univ.filter fun z : Fin (2 ^ 3) ↦ z ≠ j ∧ z ≠ c) = ({j, c})ᶜ := by
+      ext z
+      simp
+    have htwo : ({j, c} : Finset (Fin (2 ^ 3))).card ≤ 2 := Finset.card_le_two
+    rw [Fintype.card_subtype, hfilter, Finset.card_compl, Fintype.card_fin]
+    omega
+  funext z
+  rw [← hev z, hp0, Polynomial.eval_zero]
+  rfl
+
+/-- **One changed row rules out a close codeword stack.** Let row `r` of the words `w` be the
+honest word plus `1` at the position `c`. A stack `v` of codewords that agrees with the words off
+a position `j ≠ c` does not exist: row `r` of `v` minus the honest word would be a codeword that
+vanishes off `j` and `c` and is `1` at `c`. -/
+private theorem false_of_changed_row {w : Fin 2 → ZMod 17 → ZMod 17}
+    {v : Matrix (Fin (2 ^ 3)) (Fin 2) (ZMod 17)} (hv : ∀ k, (fun z ↦ v z k) ∈ initialCode)
+    (r : Fin 2) (c j : Fin (2 ^ 3)) (hcj : c ≠ j)
+    (hrow : ∀ z, w r (domain z) = words polys r (domain z) + if z = c then 1 else 0)
+    (hj : ∀ z, z ≠ j → (⋈|batchStack domain w) z = v z) : False := by
+  let u : Fin (2 ^ 3) → ZMod 17 := fun z ↦ v z r - words polys r (domain z)
+  have hu : u ∈ initialCode := initialCode.sub_mem (hv r) (honest_mem_initialCode r)
+  have hval : ∀ z, z ≠ j → u z = if z = c then 1 else 0 := fun z hz ↦ by
+    have h1 := congrFun (hj z hz) r
+    change w r (domain z) = v z r at h1
+    simp only [u, ← h1, hrow, add_sub_cancel_left]
+  have hzero := congrFun (eq_zero_of_vanish_off_two hu j c fun z hzj hzc ↦ by
+    simp [hval z hzj, hzc]) c
+  simp [hval c hcj] at hzero
+
+/-- **Changes at two different points put the words outside the language at `1 / 8`.** Every
+stack of codewords differs from the changed stack in at least two columns. -/
+private theorem corruptedWords_not_mem_language_eighth :
+    ((), corruptedWords 2 3) ∉ batchedProximityLanguage domain schedule 1 (1 / 8) := by
+  intro h
+  change δᵣ(⋈|batchStack domain (corruptedWords 2 3), Code.interleavedCodeSet _) ≤ _ at h
+  obtain ⟨v, hv, hdist⟩ := (Code.relCloseToCode_iff_relCloseToCodeword_of_minDist _ _).1 h
+  obtain ⟨j, hj⟩ := exists_eqOn_of_relHammingDist_le hdist
+  by_cases hj2 : (2 : Fin (2 ^ 3)) = j
+  · subst hj2
+    exact false_of_changed_row hv 1 3 2 (by decide)
+      (fun z ↦ by rw [corruptedWords_apply]; simp) hj
+  · exact false_of_changed_row hv 0 2 j hj2 (fun z ↦ by rw [corruptedWords_apply]; simp) hj
+
+-- Both words changed at the point `3`: the joint distance is `1 / 8`, and the honest polynomials
+-- witness the input relation at the closed radius `1 / 8`.
+example : batchedProximityRelation domain schedule 1 (1 / 8) ((), corruptedWords 3 3) polys :=
+  ⟨fun i ↦ by
+    rw [initialDegree]
+    exact polys_natDegree_lt i,
+    relHammingDist_le_of_eqOn (u := ⋈|batchStack domain (corruptedWords 3 3))
+      (v := ⋈|batchStack domain (words polys)) 3 fun z hz ↦ by
+        funext k
+        change corruptedWords 3 3 k (domain z) = words polys k (domain z)
+        rw [corruptedWords_apply]
+        simp [hz]⟩
+
+-- Word `0` changed at the point `2` and word `1` at the point `3`: each word is at distance
+-- `1 / 8` from its honest word, but the joint distance is `2 / 8`. No family of polynomials
+-- witnesses the input relation at `1 / 8`. The proof goes through `batchedProximityLanguage_eq`.
+example : ¬ ∃ ps, batchedProximityRelation domain schedule 1 (1 / 8) ((), corruptedWords 2 3) ps :=
+  fun hex ↦ corruptedWords_not_mem_language_eighth
+    ((batchedProximityLanguage_eq domain schedule 1 (1 / 8)).symm ▸ hex)
 
 end Fri.Choreo.BatchedTest
