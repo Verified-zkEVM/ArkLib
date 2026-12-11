@@ -32,12 +32,15 @@ transfers from them.
 The legacy development (about 20,000 lines in `ArkLib/ProofSystem/Binius/BinaryBasefold/`) proves
 completeness and round-by-round knowledge soundness of a sequential composition of fold, commit,
 relay and final Sum-check steps. Much of its mathematics does not depend on the legacy layer.
-Section 6 lists what the new proofs reuse.
+Section 6 lists the mathematics that the knowledge soundness plan of section 7 intends to reuse.
+The reuse is planned: no module in `Choreo/` imports any of it yet, and the existing completeness
+and soundness theorems do not depend on it.
 
 The first commit of the branch removes the legacy imports from that mathematics. After it, `Basic`,
 `Code`, `Compliance`, `Prelude`, `Relations`, `Soundness.FoldDistance`, `Soundness.Incremental`,
 `Soundness.Lift` and `Steps.FinalSumcheck.Extraction` depend on neither `ArkLib.OracleReduction`
-nor `ArkLib.Interactive.Legacy`.
+nor `ArkLib.Interactive.Legacy`. `Steps.FinalSumcheck.Extraction` still lies under the `Steps/`
+prefix, which `Choreo/` may not import. Step 1 of 7.6 moves its lemmas before they are used.
 
 ## 2. Parameters
 
@@ -187,11 +190,12 @@ The tests run the protocol over `GF(2^8)` (`CompPoly.Fields.Binary.Tower.Fast`) 
 a corrupted committed word fails, and a prover that sends a wrong `c` fails. The tests also check
 Lemmas 4.2 and 4.14 numerically and evaluate the query phase on a corrupted second word.
 
-## 6. Reused mathematics
+## 6. Mathematics planned for reuse
 
-The legacy modules fall into three groups.
+The legacy modules fall into three groups. None of them is imported by `Choreo/` today. The
+first group is what section 7 plans to reuse.
 
-**Free of the legacy layer, reused.**
+**Free of the legacy layer, planned for reuse.**
 
 - `Prelude/Fibers`, `Prelude/Folding`: fibers, fold matrices and `iteratedFold` on `sDomain`. The
   new proofs reach them through the bridge (7.3).
@@ -204,9 +208,11 @@ The legacy modules fall into three groups.
 - `Soundness/Incremental`: `prob_incrementalFoldingBadEvent_fresh_le`, the folding term of the
   error of a round.
 - `Steps/FinalSumcheck/Extraction`: `exists_extractMlp_eq_some_of_finalSumcheckOracleConsistent`
-  and `eval_eq_final_constant_of_extractMlp_eq_some`, for the extraction at `c`. The decoder
-  `extractMlp` itself (`Basic`) calls the noncomputable `BerlekampWelch.decoder`, and the new
-  extractor does not use it (7.4, item 3).
+  and `eval_eq_final_constant_of_extractMlp_eq_some`, for the extraction at `c`. The module is free
+  of the legacy layer but sits under the `Steps/` prefix that `Choreo/` may not import. Step 1 of
+  7.6 moves these lemmas to a mathematics module outside `Steps/` first. The decoder `extractMlp`
+  itself (`Basic`) calls the noncomputable `BerlekampWelch.decoder`, and the new extractor does
+  not use it (7.4, item 3).
 
 **Mathematics that imports the legacy layer, to be split.**
 
@@ -224,7 +230,7 @@ composition.
 
 The rewritten parts are those tied to legacy protocol specifications: knowledge state functions
 over `pSpecFold`, `pSpecCommit` and `pSpecQuery`, guarded verifier forms, and `seqCompose`
-bookkeeping. Their mathematical content is in the reused modules.
+bookkeeping. Their mathematical content is in the modules planned for reuse.
 
 ## 7. Round-by-round knowledge soundness (intended, not existing)
 
@@ -302,25 +308,48 @@ and `honestClaim r t ![]` is `t(r)` (`honestClaim_zero`).
 
 ### 7.3 The bridge
 
-The legacy predicates live on CompPoly's `sDomain 𝔽q β' h i` with `β' : Fin r → L`, an `F₂`-algebra
-`𝔽q` with two elements, `Fact (LinearIndependent 𝔽q β')` and `β' 0 = 1`. The new words are
-functions `L → L` read at `domainPoint β i v`. A new module `Choreo/Bridge.lean` would connect
-them, for `β j = β' j` when `j < r`:
+The existing completeness and soundness theorems (sections 5 and 7.0) do not depend on this
+bridge. It is needed only to read the legacy predicates of 7.2.
 
-1. `Wⱼ(βⱼ) ≠ 0` for `j < r` follows from linear independence over `F₂`.
-2. `subspaceVanishing β i` and `quotientMap β i` agree with the polynomials behind `sDomain` and
-   `qMap` on `L`.
-3. `v ↦ domainPoint β i v` is a bijection from `Fin (ℓ + R) → Fin 2`, read from position `i` on,
-   onto `sDomain 𝔽q β' h i`. It agrees with `sDomainFinEquiv` up to the order of coordinates.
+The legacy predicates live on CompPoly's `sDomain 𝔽q β' h i` with `β' : Fin d → L`, an
+`F₂`-algebra `𝔽q` with two elements, `Fact (LinearIndependent 𝔽q β')` and `β' 0 = 1`. The domain
+takes the hypothesis `h : ℓ + R < d`
+(`CompPoly/Fields/Binary/AdditiveNTT/Domain.lean`), strictly. When `β'` is a basis of `L`, `d` is
+the degree of `L` over `F₂`, and [DP24] allows `ℓ + R ≤ d`. A direct bridge to `sDomain`
+therefore covers the strict range `ℓ + R < d` only. The endpoint `ℓ + R = d` (for example `ℓ = 7`,
+`R = 1` and `L = GF(2^8)`) is a separate obligation: either generalize `sDomain` and the legacy
+results to `ℓ + R ≤ d`, or prove the needed results on the new domain. The plan claims the strict
+range first.
+
+The new words are functions `L → L` read at `domainPoint β i v`. A new module
+`Choreo/Bridge.lean` would connect them to the legacy predicates, for `β j = β' j` when `j < d`:
+
+1. `Wⱼ(βⱼ) ≠ 0` for `j < d` follows from linear independence over `F₂`:
+   `AdditiveNTT.Coset.independent_of_linearIndependent` and `vanishing_basis_ne_zero`, through
+   `subspaceVanishing_eq_vanishing`.
+2. `subspaceVanishing β i` and `normalizedVanishing β i` agree with the polynomials `W` and
+   `normalizedW` behind `sDomain`. CompPoly's `CosetBridge.lean` proves this for
+   `AdditiveNTT.Coset.vanishing` and `normalized` (`vanishing_eq_eval_W`,
+   `normalized_eq_eval_normalizedW`), and `subspaceVanishing_eq_vanishing` carries it over. What
+   remains is `quotientMap β i` against `qMap`.
+3. `domainPoint β i` reads only the coordinates `i, …, ℓ + R - 1` of a vector
+   `v : Fin (ℓ + R) → Fin 2`. For `i > 0` it is therefore not injective on full vectors: the zero
+   vector and the vector with only coordinate `0` set have the same point. The bijection is on
+   suffix vectors. Embed `u : Fin (ℓ + R - i) → Fin 2` as the coordinates `i, …, ℓ + R - 1`. Then
+   `u ↦ domainPoint β i u` is a bijection from `Fin (ℓ + R - i) → Fin 2` onto
+   `sDomain 𝔽q β' h i`, and it agrees with `sDomainFinEquiv` up to the order of coordinates.
 4. `encode β t` restricted to `S⁽⁰⁾` is `polyToOracleFunc` of `polynomialFromNovelCoeffsF₂`
-   applied to the values of `t`.
+   applied to the values of `t`. `novelEval_eq_eval_polynomialFromNovelCoeffs` of `CosetBridge.lean`
+   covers the evaluation in the novel basis, once the level-`0` `novelEval` here is identified
+   with `AdditiveNTT.Coset.novelEval`.
 5. `blockFold` and `queryChecks` agree with the legacy `iteratedFold` and
    `LogicalCheckSingleRepetition` at the corresponding points.
 6. A uniform `v` maps to a uniform point of `sDomain 𝔽q β' h 0`.
 
 The bridge is the main risk of the plan. If item 3 turns out costly, the alternative is to state
 the new relations directly on `domainPoint` and port the needed lemmas of `Code` and `Compliance`.
-That would duplicate about 1,500 lines of the legacy mathematics.
+That would duplicate about 1,500 lines of the legacy mathematics. The same port would also cover
+the endpoint `ℓ + R = d`.
 
 ### 7.4 The stage theorems
 
@@ -425,7 +454,10 @@ The sizes are estimates of new Lean lines.
    query check of `QueryPhasePrelims` into a module without `Spec`. `BadBlocks`, `QueryRejection`
    and `QueryPhaseSoundness` then drop the legacy layer. Move `FoldStepFreshBadEvent`,
    `hasIncrementalBadEvent_of_not_foldStepFreshBadEvent` and
-   `firstOracleWitnessConsistency_unique` out of `Steps/Fold`.
+   `firstOracleWitnessConsistency_unique` out of `Steps/Fold`. Move
+   `exists_extractMlp_eq_some_of_finalSumcheckOracleConsistent` and
+   `eval_eq_final_constant_of_extractMlp_eq_some` out of `Steps/FinalSumcheck/Extraction`. The
+   new homes are mathematics modules outside the prefixes that `Choreo/` may not import.
 2. **The bridge**, `Choreo/Bridge.lean` (500 to 800 lines). Section 7.3.
 3. **The relations**, `Choreo/Knowledge/Relations.lean` (about 250 lines). Section 7.2, with the
    lemma that the relation before round `0` is `knowledgeRel`.
