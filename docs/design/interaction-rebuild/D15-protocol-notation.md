@@ -232,6 +232,56 @@ The security of a block with `run` and `repeat` lines follows from that of the s
   (`ArkLib/Interactive/Choreo/Knowledge.lean`) compose round-by-round knowledge soundness with
   per-round errors. `Choreo.rbrKnowledgeSoundness_of_rbrSoundness` gives it from round-by-round
   soundness for witness `Unit`.
+- `Choreo.srKnowledgeSoundness_of_rbrKnowledgeSoundness` and
+  `Choreo.fiatShamir_knowledgeSoundness_of_rbrKnowledgeSoundness`
+  (`ArkLib/Interactive/Choreo/FiatShamir.lean`) turn round-by-round knowledge soundness with the
+  sampler `Choreo.uniformDraw p` into state-restoration and Fiat–Shamir knowledge soundness of the
+  plain verifier `V.toPlain`, with error `(Q + k) * e`. The step between them,
+  `Choreo.toPlain_rbrKnowledgeSoundnessOfNodes`, states round-by-round knowledge soundness of
+  `V.toPlain` with the sampler `challengeQueryImpl plainRoles p.toPlain` and the error of the
+  erased node at each plain challenge node. The corollaries need a decoder compatible with the
+  oracle statement (`hrel`) and every keyed challenge query counted toward the budget
+  (`hcounts`). The Fiat–Shamir game runs over `world.prod (.cached _)`, the product of the
+  ambient world and the cache of the keyed challenge oracle. The ambient oracle spec of
+  `V.toPlain` is empty, and `world` implements that empty spec. The plain theorem
+  `Verifier.fiatShamir_knowledgeSoundness_of_rbrKnowledgeSoundness` already takes any ambient
+  spec and world, and it applies to a verifier that queries an ambient hash oracle once that
+  verifier has round-by-round knowledge soundness over its world. The transport from a Choreo
+  statement to such a verifier, and a commitment compiler such as BCS, are intended, not
+  existing.
+  `ArkLibTest/Interactive/Choreo/FiatShamir.lean` follows a toy block from its `protocol`
+  definition to a Fiat–Shamir knowledge statement, and applies the Fiat–Shamir corollary to two
+  rounds of Sum-check with a positive error.
+- `Choreo.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness`
+  (`ArkLib/Interactive/Choreo/Extraction.lean`) turns round-by-round knowledge soundness with the
+  sampler `Choreo.uniformDraw p` into classical straight-line knowledge soundness of the oracle
+  verifier, with every challenge drawn by `uniformDraw p` and error `k • e`. It applies
+  `OracleVerifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness_uniform`
+  (`ArkLib/Interactive/Security/Implications/KnowledgeSoundness.lean`), whose extractor
+  `KnowledgeStateFunction.oracleStraightLineExtractor` runs the backward maps of the knowledge
+  state function along the transcript. It needs a decoder condition `hrel` like that of the
+  corollaries above, restricted to the witnesses that the output decoder reads from the prover's
+  output. It needs no plain verifier or sampler transport.
+  `ArkLibTest/Interactive/Choreo/Extraction.lean` applies it to the toy block and to two rounds of
+  Sum-check, with error `2 / 17`. It also runs the extractor of the first step of the toy block on
+  concrete transcripts over `ZMod 17`.
+- `Choreo.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness` is the measured form.
+  It starts from a named `MeasuredKnowledgeStateFunction`, whose backward maps carry budgeted
+  stage programs, and a budgeted program for `decode`. It gives the same error for the extractor
+  `M.oracleStraightLineExtractor decode`. It also proves that the extractor returns the run of
+  `M.straightLineProgram decodeProgram stmt tr`, and it bounds the operation counts of that
+  program by the decoding budget plus the stage bounds along the transcript. The test above gives
+  the first step stage programs that count `read` and `decode` instructions. It runs
+  `straightLineProgram` when decoding succeeds and when a charged decoder fails, and it
+  instantiates the measured theorem with error `0`.
+- A measured form of the Choreo state-restoration theorem is intended, not existing. It needs a
+  named plain image of the supplied oracle state function, with its local bound, and a lemma that
+  transports `extractAlong` from that image to the oracle function at `p.ofPlainTranscript tr`.
+  `OracleProtocol.rbrKnowledgeSoundness_toPlain_iff` builds the image only inside an existential
+  proof, from the private helpers `stepOfPlain` and `leafOfPlain`. The cost proof can run the
+  original oracle stage programs at `p.ofPlainTranscript tr`. The world and sampler facts are
+  public already (`OracleVerifier.toPlain_validAcceptance_iff_ofPlainTranscript`,
+  `Choreo.prEvent_challengeQueryImpl_toPlain`).
 - The challenge sampler is a parameter of each statement, never of the script.
   `Choreo.uniformDraw p` (`ArkLib/Interactive/Choreo/Draw.lean`) samples every challenge of `p`
   uniformly. `uniformDraw_append`, `uniformDraw_repeatProtocol` and

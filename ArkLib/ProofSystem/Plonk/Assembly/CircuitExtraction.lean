@@ -28,7 +28,7 @@ variable {F : Type} [Field F] [DecidableEq F] {m n ℓ : ℕ}
 
 /-- The polynomial protocol with public equality rows and cleared public constants. -/
 def oracleReduction := Assembly.oracleReduction ω hω hn (cs.prepare hℓ (fun _ => 0)) L
-  (publicInputPolynomial (EvaluationDomain.primitiveRoot ω hω) (by omega) x) oSpec
+  (publicInputPolynomial (EvaluationDomain.primitiveRoot ω hω) x) oSpec
 
 /-- The original circuit relation, retaining its public input and private suffix. -/
 def relIn : Set ((Unit × ∀ i, SendWitness.OStmtIn i) × (Fin (m - ℓ) → F)) :=
@@ -48,7 +48,7 @@ def rbrExtractor : Extractor.RoundByRound oSpec
     (Extractor.RoundByRound.seqComposeWitMid (Wit F (ℓ + n))
       (StageWitMid (F := F) (n := ℓ + n))) :=
   let E := Assembly.rbrExtractor ω hω hn (cs.prepare hℓ (fun _ => 0)) L
-    (publicInputPolynomial (EvaluationDomain.primitiveRoot ω hω) (by omega) x) oSpec
+    (publicInputPolynomial (EvaluationDomain.primitiveRoot ω hω) x) oSpec
   { E with
     extractIn := fun stmt w =>
       Assembly.circuitExtractor (EvaluationDomain.primitiveRoot ω hω) cs hℓ x
@@ -63,10 +63,10 @@ def knowledgeStateFunction :
       init impl (relIn cs hℓ x)
       (Quotient.relOut (F := F) (n := ℓ + n)) (rbrExtractor ω hω hn cs hℓ x L oSpec) :=
   let K := Assembly.knowledgeStateFunction ω hω hn (cs.prepare hℓ (fun _ => 0)) L
-    (publicInputPolynomial (EvaluationDomain.primitiveRoot ω hω) (by omega) x) oSpec init impl
+    (publicInputPolynomial (EvaluationDomain.primitiveRoot ω hω) x) oSpec init impl
   { K with
     toFun_empty := fun stmt w hw =>
-      relation_circuitExtractor ω hω (by omega) cs hℓ x _ (K.toFun_empty stmt w hw) }
+      relation_circuitExtractor ω hω cs hℓ x _ (K.toFun_empty stmt w hw) }
 
 variable [Fintype F]
 
@@ -78,7 +78,7 @@ theorem oracleVerifier_rbrKnowledgeSoundnessWith :
         (knowledgeStateFunction ω hω hn cs hℓ x L oSpec init impl) (error ω hω hn) := by
   have h := Assembly.oracleVerifier_rbrKnowledgeSoundnessWith ω hω hn
     (cs.prepare hℓ (fun _ => 0)) L
-    (publicInputPolynomial (EvaluationDomain.primitiveRoot ω hω) (by omega) x) oSpec init impl
+    (publicInputPolynomial (EvaluationDomain.primitiveRoot ω hω) x) oSpec init impl
   simpa only [Verifier.rbrKnowledgeSoundnessWith, knowledgeStateFunction,
     rbrExtractor, Stmt, OStmt, OracleIdx] using h
 
@@ -97,7 +97,7 @@ theorem oracleVerifier_knowledgeSoundnessWith :
       (((7 * (ℓ + n) - 3 : ℕ) : ℝ≥0) / Fintype.card F) := by
   have h := OracleVerifier.knowledgeSoundnessWith_of_rbrKnowledgeSoundnessWith_of_guarded
     (Assembly.guardedForm ω hω hn (cs.prepare hℓ (fun _ => 0)) L
-      (publicInputPolynomial (EvaluationDomain.primitiveRoot ω hω) (by omega) x) oSpec)
+      (publicInputPolynomial (EvaluationDomain.primitiveRoot ω hω) x) oSpec)
     (knowledgeStateFunction ω hω hn cs hℓ x L oSpec init impl)
     (oracleVerifier_rbrKnowledgeSoundnessWith ω hω hn cs hℓ x L oSpec init impl)
   change (oracleReduction ω hω hn cs hℓ x L oSpec).verifier.knowledgeSoundnessWith init impl

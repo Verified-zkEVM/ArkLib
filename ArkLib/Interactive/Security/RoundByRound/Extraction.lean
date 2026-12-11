@@ -51,6 +51,14 @@ Measured extraction, state restoration and composition build on these operations
 * `rbrKnowledgeSoundness_iff_exists_locallyBounded` shows that `rbrKnowledgeSoundness` is
   exactly the existence of a locally bounded state function.
 * `BoundedAt.child` keeps the bound below a first move.
+* `OracleVerifier.KnowledgeStateFunction` names the state functions of an oracle verifier, and
+  `OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_exists_locallyBounded` states round-by-round
+  knowledge soundness of an oracle verifier through them.
+
+## References
+
+* [Bünz, B., Chiesa, A., Fenzi, G., Wang, W., *Linear-Time Accumulation Schemes*, ePrint
+  2025/753][BCFW25]
 -/
 
 @[expose] public section
@@ -535,5 +543,42 @@ theorem BoundedAt.child {a : P.A} {next : P.B a → FreeM P Unit} {WitIn : StmtI
   fun a' next' pathPrefix ho history => h a' next' (.down _ pathPrefix) ho ⟨⟨x, rfl⟩, history⟩
 
 end KnowledgeStateFunction
+
+/-! ### Knowledge state functions of oracle verifiers -/
+
+namespace OracleVerifier
+
+variable {StmtIn StmtOut : Type} {protocol : OracleProtocol}
+  {inputOracles outputOracles : OracleBundle}
+
+/-- A knowledge state function for the oracle verifier `V` on the oracle protocol: its valid
+output witnesses at a transcript `tr` are those `w` for which `V` may accept `tr` with an output
+`out` satisfying `relOut stmt tr out w`. This is the state function that
+`rbrKnowledgeSoundnessOfNodes_iff_nodes` asks for. -/
+abbrev KnowledgeStateFunction {WitIn : (StmtIn × inputOracles.Data) → Type}
+    {W : (StmtIn × inputOracles.Data) → OracleTranscript protocol → Type}
+    (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles)
+    (relIn : (stmt : StmtIn × inputOracles.Data) → WitIn stmt → Prop)
+    (relOut : (stmt : StmtIn × inputOracles.Data) → (tr : OracleTranscript protocol) →
+      OracleVerifier.Output StmtOut outputOracles → W stmt tr → Prop) : Type 1 :=
+  Interactive.KnowledgeStateFunction oracleRoles protocol (StmtIn × inputOracles.Data) W WitIn
+    relIn (fun stmt tr w => V.validAcceptance stmt tr {out | relOut stmt tr out w})
+
+/-- Round-by-round knowledge soundness of an oracle verifier, with a node draw and a node error,
+is the existence of a locally bounded knowledge state function for it. -/
+theorem rbrKnowledgeSoundnessOfNodes_iff_exists_locallyBounded
+    {WitIn : (StmtIn × inputOracles.Data) → Type}
+    {W : (StmtIn × inputOracles.Data) → OracleTranscript protocol → Type}
+    (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles)
+    (relIn : (stmt : StmtIn × inputOracles.Data) → WitIn stmt → Prop)
+    (relOut : (stmt : StmtIn × inputOracles.Data) → (tr : OracleTranscript protocol) →
+      OracleVerifier.Output StmtOut outputOracles → W stmt tr → Prop)
+    (draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp)
+    (ε : ChallengeNode oracleRoles protocol → ℝ≥0∞) :
+    V.rbrKnowledgeSoundnessOfNodes relIn relOut draw ε ↔
+      ∃ F : V.KnowledgeStateFunction relIn relOut, F.LocallyBoundedOfNodes draw ε :=
+  V.rbrKnowledgeSoundnessOfNodes_iff_nodes relIn relOut draw ε
+
+end OracleVerifier
 
 end Interactive
