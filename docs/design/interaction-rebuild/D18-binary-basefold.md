@@ -118,9 +118,16 @@ these expansions.
    coordinate map is a bijection when `β₀, …, β_{ℓ+R-1}` are linearly independent.
 8. **The query phase has no branches.** The paper skips the consistency check at `i = 0`. The
    program reads word `0` before its loop, and every step of the loop makes the same check.
-9. **The domain math is proved directly.** `Domain.lean` proves the fiber structure of `q⁽ⁱ⁾` and
-   the fold of honest words from `[CharP L 2]` and `Wᵢ(βᵢ) ≠ 0`. It does not go through CompPoly's
-   additive NTT (`sDomain`, `qMap`), whose definitions are noncomputable and indexed by `Fin r`.
+9. **The subspace polynomials come from CompPoly's coset transform.** CompPoly's
+   `AdditiveNTT.Coset` defines computable `vanishing` and `normalized` and proves their recursion
+   and additivity. `Domain.lean` proves that `subspaceVanishing` and `normalizedVanishing` agree
+   with them (`subspaceVanishing_eq_vanishing`, `normalizedVanishing_eq_normalized`) and takes
+   those facts from CompPoly. `subspaceVanishing` keeps its own enumeration of `Uᵢ`, which is
+   cheaper to run (the implementation notes of `Algebra.lean`). `Domain.lean` proves the fiber
+   structure of `q⁽ⁱ⁾` and the fold of honest words from `[CharP L 2]` and `Wᵢ(βᵢ) ≠ 0`. It does
+   not go through the additive NTT's `sDomain` and `qMap`, whose definitions are noncomputable and
+   indexed by `Fin r`. `AdditiveNTT.CosetBridge` connects `AdditiveNTT.Coset` to the polynomials
+   behind `sDomain`, and the bridge of 7.3 starts from it.
 10. **No whole-transcript evaluation lemma.** `Choreo.eval` of a whole `repeat` loop needs a
     decomposition of the transcripts of `repeatProtocol`, which `ArkLib.Interactive.Choreo.Repeat`
     does not provide. The evaluation lemmas cover the pieces: `eval_sumcheckRound`,
