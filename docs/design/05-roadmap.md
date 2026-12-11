@@ -56,6 +56,9 @@ port a protocol.
    with a nontrivial witness, for example a committed or hidden polynomial. State the witness
    relation explicitly and prove `OracleVerifier.rbrKnowledgeSoundness` for the actual verifier,
    with challenge draws that read only the verifier view.
+   `OracleVerifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness`
+   (`Security/Implications/KnowledgeSoundness.lean`) then gives straight-line knowledge soundness,
+   with the state function's backward maps as the extractor.
 3. **FRI slice.** Use a derived virtual oracle view and prove a two-way bridge to the established
    legacy presentation. The `Choreo` scripts of FRI ([D17](interaction-rebuild/D17-fri.md)) prove
    codeword completeness in the interaction layer, and their soundness is to be proved there

@@ -245,6 +245,18 @@ The security of a block with `run` and `repeat` lines follows from that of the s
   `ArkLibTest/Interactive/Choreo/FiatShamir.lean` follows a toy block from its `protocol`
   definition to a Fiat–Shamir knowledge statement, and applies the Fiat–Shamir corollary to two
   rounds of Sum-check with a positive error.
+- `Choreo.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness`
+  (`ArkLib/Interactive/Choreo/Extraction.lean`) turns round-by-round knowledge soundness with the
+  sampler `Choreo.uniformDraw p` into classical straight-line knowledge soundness of the oracle
+  verifier, with every challenge drawn by `uniformDraw p` and error `k • e`. It applies
+  `OracleVerifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness_uniform`
+  (`ArkLib/Interactive/Security/Implications/KnowledgeSoundness.lean`), whose extractor
+  `KnowledgeStateFunction.oracleStraightLineExtractor` runs the backward maps of the knowledge
+  state function along the transcript. It needs the same decoder condition `hrel` as the
+  corollaries above, and no plain verifier or sampler transport.
+  `ArkLibTest/Interactive/Choreo/Extraction.lean` applies it to the toy block and to two rounds of
+  Sum-check, with error `2 / 17`. It also runs the extractor of the first step of the toy block on
+  concrete transcripts over `ZMod 17`.
 - The challenge sampler is a parameter of each statement, never of the script.
   `Choreo.uniformDraw p` (`ArkLib/Interactive/Choreo/Draw.lean`) samples every challenge of `p`
   uniformly. `uniformDraw_append`, `uniformDraw_repeatProtocol` and
