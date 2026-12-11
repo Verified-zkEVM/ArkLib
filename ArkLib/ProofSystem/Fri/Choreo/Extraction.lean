@@ -12,31 +12,41 @@ public import ArkLib.ToCompPoly.Univariate.ArithmeticNodalInterpolation
 # The FRI extractor
 
 This module defines the extractor of FRI's round-by-round knowledge soundness
-(`ArkLib/ProofSystem/Fri/Choreo/Knowledge.lean`) and proves that it recovers the input polynomial
-(GMW25, Corollary 5.6).
+(`ArkLib/ProofSystem/Fri/Choreo/Knowledge.lean`) and proves its recovery lemma. The extractor and
+the recovery argument follow GMW25, Corollary 5.6. The lemma proved here is weaker than the
+corollary, as described below.
 
 The extractor reads the history `w : Fin (k + 1) → F → F` of committed words, the fold challenges
 `α` and the final polynomial `q`. A position `z` of the initial domain passes when every fold check
 `foldConsistent ω s hs w α q z i` holds. The extractor scans the positions in index order and keeps
-the first `D = 2 ^ (∑ j, s j) * d` positions that pass, stopping as soon as it has `D` of them. It
-then interpolates the input word `w 0` at the points `ω z` of the kept positions, with the
-quadratic nodal interpolation `CompPoly.Arithmetic.interpolateNodal`. If fewer than `D` positions
-pass, it interpolates at all of them.
+the first `D = 2 ^ (∑ j, s j) * d` positions that pass, stopping as soon as it has `D` of them
+(`takeFilterFin`). It produces the positions one at a time and never builds the list of all
+`2 ^ n` positions. It then interpolates the input word `w 0` at the points `ω z` of the kept
+positions, with the quadratic nodal interpolation `CompPoly.Arithmetic.interpolateNodal`. If fewer
+than `D` positions pass, it interpolates at all of them.
 
 Suppose no fold is bad, `q` has degree less than `d`, and at least a `1 - θ` fraction of the
 positions pass. Then the extracted polynomial has degree less than `D` and agrees with the input
-word at every passing position (`extractPolynomial_spec`).
+word at every passing position (`extractPolynomial_spec`). This is all the lemma states.
+GMW25, Corollary 5.6 also gives binding: enough passing positions determine a unique codeword.
+The lemma states no uniqueness. Fewer than `D` positions may pass while the hypothesis on `θ`
+holds (for `θ ≥ 1`, even no position at all). Then several polynomials of degree less than `D`
+agree with the input word on the passing positions, and the extractor returns one of them. With
+no passing position it returns `0`.
 
 ## Main definitions
 
 * `Fri.Choreo.takeFilter`: the first `m` elements of a list that satisfy a predicate, computed
   with an early stop.
+* `Fri.Choreo.takeFilterFrom`, `Fri.Choreo.takeFilterFin`: the first `m` indices below `N` that
+  satisfy a predicate, produced one at a time with an early stop.
 * `Fri.Choreo.acceptingSet`: the positions at which every fold check holds.
 * `Fri.Choreo.selectedPositions`: the first `D` positions of `acceptingSet`, in index order.
 * `Fri.Choreo.extractPolynomial`: the interpolant of the input word at the selected positions.
 
 ## Main statements
 
+* `Fri.Choreo.takeFilterFin_eq`: the scan is `((List.finRange N).filter p).take m`.
 * `Fri.Choreo.extractPolynomial_eq_interpolate`: the extractor is the Lagrange interpolant at the
   selected positions.
 * `Fri.Choreo.extractPolynomial_spec`: the recovery lemma.
@@ -52,7 +62,9 @@ word at every passing position (`extractPolynomial_spec`).
   input word at every passing position, the two facts that the knowledge proof needs.
 * **Cost.** The extractor makes at most `2 ^ n` position checks of `k + 1` fold checks each, and
   one nodal interpolation at at most `D` nodes, of quadratic cost in `D`
-  (`extractPolynomial_interpolationCost_le`). No theorem bounds the cost of the scan, and the
+  (`extractPolynomial_interpolationCost_le`). The scan holds only the kept positions, at most `D`
+  of them: `takeFilterFin` produces each index when it tests it, where `List.finRange (2 ^ n)`
+  would build all `2 ^ n` indices first. No theorem bounds the cost of the scan, and the
   extractor is not given as a measured program (`MeasuredExtraction`).
 
 ## References
@@ -88,6 +100,48 @@ theorem takeFilter_eq {α : Type} (p : α → Bool) (m : ℕ) (l : List α) :
       · simp only [takeFilter, h, Bool.false_eq_true, ite_false,
           List.filter_cons_of_neg h, ih]
 
+/-- **The first `m` indices `j ≥ i` below `N` with `p j`**, in increasing order, among at most
+`r` indices. The scan produces the indices `i, i + 1, …` one at a time and stops as soon as it
+has `m` of them, without building the list of all indices. `takeFilterFin` starts it at `0` with
+`r = N`. -/
+def takeFilterFrom {N : ℕ} (p : Fin N → Bool) : ℕ → ℕ → ℕ → List (Fin N)
+  | 0, _, _ => []
+  | _ + 1, _, 0 => []
+  | m + 1, i, r + 1 =>
+    if h : i < N then
+      if p ⟨i, h⟩ then ⟨i, h⟩ :: takeFilterFrom p m (i + 1) r
+      else takeFilterFrom p (m + 1) (i + 1) r
+    else []
+
+/-- From index `i` with `r = N - i` indices left, `takeFilterFrom` is `takeFilter` on the indices
+from `i` on. -/
+theorem takeFilterFrom_eq {N : ℕ} (p : Fin N → Bool) (m i r : ℕ) (h : i + r = N) :
+    takeFilterFrom p m i r = takeFilter p m ((List.finRange N).drop i) := by
+  induction r generalizing m i with
+  | zero =>
+    rw [List.drop_of_length_le (by simp; omega)]
+    cases m <;> simp [takeFilterFrom, takeFilter]
+  | succ r ih =>
+    have hi : i < N := by omega
+    have hdrop : (List.finRange N).drop i = ⟨i, hi⟩ :: (List.finRange N).drop (i + 1) := by
+      rw [List.drop_eq_getElem_cons (by simpa using hi), List.getElem_finRange]
+      rfl
+    rw [hdrop]
+    cases m with
+    | zero => simp [takeFilterFrom, takeFilter]
+    | succ m => simp only [takeFilterFrom, hi, dite_true, takeFilter, ih _ (i + 1) (by omega)]
+
+/-- **The first `m` indices below `N` with `p`**, in increasing order. The scan produces the
+indices one at a time and stops as soon as it has `m` of them (`takeFilterFrom`).
+`takeFilterFin_eq` states that it is `((List.finRange N).filter p).take m`. -/
+def takeFilterFin {N : ℕ} (p : Fin N → Bool) (m : ℕ) : List (Fin N) :=
+  takeFilterFrom p m 0 N
+
+/-- `takeFilterFin p m` is the first `m` elements of `(List.finRange N).filter p`. -/
+theorem takeFilterFin_eq {N : ℕ} (p : Fin N → Bool) (m : ℕ) :
+    takeFilterFin p m = ((List.finRange N).filter p).take m := by
+  rw [takeFilterFin, takeFilterFrom_eq p m 0 N (Nat.zero_add N), List.drop_zero, takeFilter_eq]
+
 variable {F : Type} [Field F] [DecidableEq F]
 variable {n k : ℕ} (ω : SmoothCosetFftDomain n F) (s : Fin (k + 1) → ℕ+)
   (hs : ∑ j, (s j : ℕ) ≤ n) (d : ℕ+)
@@ -99,11 +153,12 @@ def acceptingSet (w : Fin (k + 1) → F → F) (α : Fin (k + 1) → F) (q : CPo
   Finset.univ.filter fun z => ∀ i, foldConsistent ω s hs w α q z i = true
 
 /-- **The selected positions**: the first `2 ^ (∑ j, s j) * d` positions that pass, in index
-order, or all of them if fewer pass. The scan stops as soon as it has found enough. -/
+order, or all of them if fewer pass. The scan (`takeFilterFin`) produces the positions one at a
+time and stops as soon as it has found enough. -/
 def selectedPositions (w : Fin (k + 1) → F → F) (α : Fin (k + 1) → F) (q : CPolynomial F) :
     List (Fin (2 ^ n)) :=
-  takeFilter (fun z => (List.finRange (k + 1)).all fun i => foldConsistent ω s hs w α q z i)
-    (2 ^ (∑ j, (s j : ℕ)) * d) (List.finRange (2 ^ n))
+  takeFilterFin (fun z => (List.finRange (k + 1)).all fun i => foldConsistent ω s hs w α q z i)
+    (2 ^ (∑ j, (s j : ℕ)) * d)
 
 /-- **The FRI extractor.** From the history `w` of committed words, the fold challenges `α` and
 the final polynomial `q`, it interpolates the input word `w 0` at the points `ω z` of the selected
@@ -132,7 +187,7 @@ theorem extractPolynomial_eq_interpolate (w : Fin (k + 1) → F → F) (α : Fin
 theorem length_selectedPositions_le (w : Fin (k + 1) → F → F) (α : Fin (k + 1) → F)
     (q : CPolynomial F) :
     (selectedPositions ω s hs d w α q).length ≤ 2 ^ (∑ j, (s j : ℕ)) * (d : ℕ) := by
-  rw [selectedPositions, takeFilter_eq, List.length_take]
+  rw [selectedPositions, takeFilterFin_eq, List.length_take]
   exact min_le_left _ _
 
 /-- **The cost of the interpolation step.** The interpolation that `extractPolynomial` runs makes,
@@ -166,10 +221,16 @@ private theorem toPoly_extractPolynomial (w : Fin (k + 1) → F → F) (α : Fin
         (fun i => w 0 (ω (selectedPositions ω s hs d w α q)[i])) := by
   rw [extractPolynomial_eq_interpolate, CPolynomial.CLagrange.cinterpolate_eq_interpolate]
 
-/-- **The recovery lemma** (GMW25, Corollary 5.6). Suppose no fold is bad for the words `w` and the
-challenges `α`, the final polynomial `q` has degree less than `d`, and at least a `1 - θ` fraction
-of the positions pass (`acceptingSet`). Then the extracted polynomial has degree less than
-`2 ^ (∑ j, s j) * d` and agrees with the input word `w 0` at `ω z` for every passing position `z`.
+/-- **The recovery lemma**, after the recovery argument of GMW25, Corollary 5.6. Suppose no fold is
+bad for the words `w` and the challenges `α`, the final polynomial `q` has degree less than `d`,
+and at least a `1 - θ` fraction of the positions pass (`acceptingSet`). Then the extracted
+polynomial has degree less than `2 ^ (∑ j, s j) * d` and agrees with the input word `w 0` at `ω z`
+for every passing position `z`.
+
+The lemma states interpolation and agreement on the passing positions only. Unlike the corollary,
+it states no binding or uniqueness. For large `θ` the hypothesis allows fewer than
+`2 ^ (∑ j, s j) * d` passing positions, even none. Other polynomials of the same degree bound then
+agree with `w 0` on the passing positions too, and the extracted polynomial is one of them.
 
 If at least `2 ^ (∑ j, s j) * d` positions pass, the polynomial of the codeword of
 `exists_codeword_agree_of_foldConsistent` agrees with the input word at the selected points, and
@@ -187,7 +248,7 @@ theorem extractPolynomial_spec (θ : ℝ) (w : Fin (k + 1) → F → F) (α : Fi
   set p := fun z => ((List.finRange (k + 1)).all fun i => foldConsistent ω s hs w α q z i)
   set L := (List.finRange (2 ^ n)).filter p with hL
   set zs := selectedPositions ω s hs d w α q with hzs
-  have hzsL : zs = L.take D := takeFilter_eq _ _ _
+  have hzsL : zs = L.take D := takeFilterFin_eq _ _
   have hnodup : zs.Nodup :=
     hzsL ▸ ((List.nodup_finRange _).filter _).sublist (List.take_sublist _ _)
   have hinj : Set.InjOn (fun i : Fin zs.length => ω zs[i])
