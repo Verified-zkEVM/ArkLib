@@ -182,7 +182,11 @@ input relation holds at a polynomial of degree less than `2 ^ (∑ j, s j) * d` 
 `δ`-close to the input word. Its computable extractor, `extractPolynomial`, interpolates the input
 word on the first positions at which every fold check passes, following the recovery argument of
 GMW25, Corollary 5.6. Its recovery lemma states agreement on the passing positions, without the
-corollary's binding. The proof does not use the legacy FRI specification either.
+corollary's binding. The proof does not use the legacy FRI specification either. The extractor,
+scan and interpolation together, is also a measured program over the arithmetic instruction set
+with a per-kind instruction budget (`Fri.Choreo.extractBudgetedProgram`,
+[D17, section 8.6](interaction-rebuild/D17-fri.md#86-what-is-not-proved)). A measured state
+function for `fri` needs measured composition, which is intended, not existing.
 
 Batched FRI on the interaction layer is in `ArkLib/ProofSystem/Fri/Choreo/Batched/`
 ([D17, section 9](interaction-rebuild/D17-fri.md#9-batched-fri), #1737). The block `batchedFri`

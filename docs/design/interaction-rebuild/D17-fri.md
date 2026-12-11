@@ -16,6 +16,8 @@ The whole protocol is one `protocol` block that calls its rounds. The files are 
   soundness of each round, and round-by-round soundness and soundness of `fri`.
 - `Extraction.lean`: the extractor, which interpolates the input word on the positions where the
   fold checks pass, and its recovery lemma.
+- `ExtractionCost.lean`: the extractor as a measured program over the arithmetic instruction set,
+  with a bound on its instructions for each kind (section 8.6).
 - `Knowledge.lean`: the relations between the rounds, round-by-round knowledge soundness of each
   round, and round-by-round knowledge soundness of `fri` (section 8).
 - `Batched/Protocol.lean`, `Batched/Completeness.lean` and `Batched/Soundness.lean`: batched FRI,
@@ -679,9 +681,12 @@ The differences:
   neither `θ` nor `δ`, but no theorem states that one state function serves every radius. The
   input relation uses strict distance, `< δ`, where the paper's bound is closed.
 - **Timing.** Definition 4.2 bounds the extractor's running time at each round. The theorem is an
-  existential over a state function whose maps carry no time bound. The only operation bound is
-  `extractPolynomial_interpolationCost_le`, for the interpolation step of the query round's leaf
-  map. No theorem bounds the scan, the other maps or the whole extraction (section 8.6).
+  existential over a state function whose maps carry no time bound. The query round's leaf
+  algorithm has an operation bound as a measured program: `extractProgram` returns
+  `extractPolynomial`, and `profileArithmetic_extractProgram_le` bounds its arithmetic
+  instructions, scan and interpolation together, for each kind of instruction (section 8.6). The
+  state function does not carry this budget, and no theorem bounds the other maps or the whole
+  extraction.
 
 The trick of `KnowledgeOfSoundness.lean` ("the input is in the language, or the soundness state
 holds") gives knowledge soundness only for `Unit` witnesses, and the proof does not use it.
@@ -712,13 +717,31 @@ needed.
   samplers for `toPlain`, and no corollary is stated (intended, not existing).
 - **Extraction cost.** The extractor runs at most `2 ^ n` position checks, each of `k + 1` fold
   checks, and one interpolation on at most `D` nodes. The scan holds at most `D` positions at a
-  time (`takeFilterFin`). `extractPolynomial_interpolationCost_le`
-  bounds the operations of the interpolation by `nodalInterpolationProfileBound`, quadratic in the
-  number of nodes from four nodes onward. No theorem bounds the scan, and no measured state
-  function (`MeasuredExtraction`) is given (intended, not existing). A measured version needs the
-  state function of `fri` as an explicit object, and the composition theorems give it only inside
-  an existential. The legacy cost bounds (`Fri/Spec/Extraction/*Cost.lean`) are for the legacy
-  program.
+  time (`takeFilterFin`). `ExtractionCost.lean` gives the extractor, scan and interpolation
+  together, as a program over `CompPoly.ArithmeticSpec F` (`extractProgram`). Each fold check
+  interpolates the word at the `2 ^ s i` fiber points with `interpolateNodal`, evaluates the
+  interpolant at `α i` by Horner's method and makes one equality test. The program returns
+  `extractPolynomial` (`profileArithmetic_extractProgram_fst`). For a final polynomial of at most
+  `e` coefficients, its instructions on every execution path are at most `extractCostBound n s d e`
+  for each kind (`profileArithmetic_extractProgram_le`). This budget charges every position all
+  `k + 1` fold checks and the interpolation the largest value of `nodalInterpolationProfileBound`
+  up to `D` nodes, because that bound is not monotone in the number of nodes. Its additions,
+  subtractions, multiplications, inversions and equality tests are each at most
+  `2 ^ n * ((k + 1) * (8 * M ^ 2 + M + 1) + e) + 8 * D ^ 2`, where `M` bounds every fiber size
+  `2 ^ s j` (`extractCostBound_le`). The fold check at the last level evaluates `q`, and no other
+  part of the input bounds the number of coefficients of `q`. The budget therefore takes the bound
+  `e`, and `e = d` serves every `q` of degree less than `d`
+  (`profileArithmetic_extractProgram_le_of_natDegree_lt`). `extractBudgetedProgram` packages the
+  program as a `BudgetedProgram` on the inputs `(w, α, q)` with at most `e` coefficients in `q`.
+  The program charges field operations and the reads of the interpolation and Horner programs. It
+  does not charge computing fiber, fold and domain points, reading `w` and `α`, or index and list
+  bookkeeping. No measured state function for `fri` (`MeasuredExtraction`) is given.
+  `extractBudgetedProgram` is the intended program of the query round's leaf stage, but a
+  measured state function for `fri` needs measured composition: `MeasuredStages` for
+  `KnowledgeStateFunction.append` and for the Choreo `bind` and `repeatUp` rules. That
+  composition is intended, not existing. The composition theorems also give the state function
+  of `fri` only inside an existential. The legacy cost bounds (`Fri/Spec/Extraction/*Cost.lean`)
+  are for the legacy program.
 - **Batched FRI.** Knowledge soundness of `batchedFri` is intended, not existing.
 
 ## 9. Batched FRI

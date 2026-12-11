@@ -64,8 +64,10 @@ the code" replaced by "`p` is a close witness":
   "Differences from the papers"). For FRI the differences are: the endpoint conditions are one-way
   through the typed root and leaf maps, and the query round's leaf state can be true on a rejected
   transcript; each `δ` gets its own state function, and the input relation uses strict distance;
-  the maps carry no time bound, and only the interpolation step has an operation bound
-  (`extractPolynomial_interpolationCost_le`). D17, section 8.4 gives the mapping.
+  the maps carry no time bound. The query round's leaf algorithm `extractPolynomial` has an
+  operation bound as a measured program (`profileArithmetic_extractProgram_le` in
+  `ExtractionCost.lean`), but the state function does not carry it. D17, section 8.4 gives the
+  mapping.
 
 ## References
 
