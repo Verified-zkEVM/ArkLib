@@ -348,9 +348,10 @@ The new words are functions `L → L` read at `domainPoint β i v`. A new module
 3. `domainPoint β i` reads only the coordinates `i, …, ℓ + R - 1` of a vector
    `v : Fin (ℓ + R) → Fin 2`. For `i > 0` it is therefore not injective on full vectors: the zero
    vector and the vector with only coordinate `0` set have the same point. The bijection is on
-   suffix vectors. Embed `u : Fin (ℓ + R - i) → Fin 2` as the coordinates `i, …, ℓ + R - 1`. Then
-   `u ↦ domainPoint β i u` is a bijection from `Fin (ℓ + R - i) → Fin 2` onto
-   `sDomain 𝔽q β' h i`, and it agrees with `sDomainFinEquiv` up to the order of coordinates.
+   suffix vectors. For `u : Fin (ℓ + R - i) → Fin 2`, let `padᵢ u : Fin (ℓ + R) → Fin 2` have `u`
+   as its coordinates `i, …, ℓ + R - 1` and zeros below `i`. Then `u ↦ domainPoint β i (padᵢ u)`
+   is a bijection from `Fin (ℓ + R - i) → Fin 2` onto `sDomain 𝔽q β' h i` for `i < ℓ + R`, and it
+   agrees with `sDomainFinEquiv` up to the order of coordinates.
 4. `encode β t` restricted to `S⁽⁰⁾` is `polyToOracleFunc` of `polynomialFromNovelCoeffsF₂`
    applied to the values of `t`. `novelEval_eq_eval_polynomialFromNovelCoeffs` of `CosetBridge.lean`
    covers the evaluation in the novel basis, once the level-`0` `novelEval` here is identified
@@ -409,8 +410,9 @@ The trees:
    `h(r'ᵢ) = hᵢ(r'ᵢ)`, or the fresh folding bad event holds. The bound `hbound` asks for the
    probability that *some* `t` is good after the challenge and not before. The proof bounds it in
    two steps. First it charges the fresh folding bad event, at most
-   `2 ^ (ℓ + R - ϑ(b + 1)) / #L`. Outside that event, `Bad'` is `Bad`. If `Bad` holds, every `t`
-   is good before and the event is empty. Otherwise a `t` that is good after satisfies
+   `2 ^ (ℓ + R - ϑ(b + 1)) / #L`. Outside that event, `Bad'` implies `Bad` (the legacy
+   `hasIncrementalBadEvent_of_not_foldStepFreshBadEvent`). If `Bad` holds, every `t` is good
+   before and the event is empty. Otherwise `Bad'` fails too, and a `t` that is good after satisfies
    `Close f⁽⁰⁾ t`. By unique decoding (the legacy `firstOracleWitnessConsistency_unique`), at most
    one `t` does, and `f⁽⁰⁾` fixes it before `r'ᵢ` is drawn. Every challenge in the remaining
    event is therefore bad for this one fixed `t`, and Schwartz–Zippel bounds that event by
@@ -526,8 +528,8 @@ depend on 2 and 3 and are independent of each other.
    work does not. Before it reads a fiber, the verifier computes the fiber's points with
    `fiberPoint`, and `domainPoint` evaluates `Ŵᵢ` through `subspaceVanishing`, a product of
    `2 ^ i` factors. A single query therefore costs field work exponential in `i`. For `ϑ = 1`, the
-   last block starts at `i = ℓ - 1`. [DP24] counts `O(ℓ)` field operations per query repetition
-   for its verifier (§4.4). An optimized
+   last block starts at `i = ℓ - 1`. [DP24] counts `O(2 ^ ϑ · ℓ / ϑ)` field operations per query
+   repetition for its verifier, which is `O(ℓ)` for fixed `ϑ` (§4.4). An optimized
    verifier would evaluate `Wᵢ` by the recurrence `W_{k+1}(x) = W_k(x) · (W_k(x) + W_k(β_k))`
    with the constants `W_k(β_k)` cached, as CompPoly's `AdditiveNTT/Executable.lean` does
    (`subspacePolynomialConstantsArray`, `evalWAtCachedConstants`), or would tabulate

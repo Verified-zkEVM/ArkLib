@@ -118,7 +118,8 @@ assumptions are hypotheses of the theorems that need them
   The definitions recompute `Wᵢ(βᵢ)`, the coefficients and the tables at each use. The verifier is
   affected too. `domainPoint` evaluates `Ŵᵢ` as a product of `2 ^ i` factors, and a single query
   point at level `i` therefore costs field work exponential in `i`. The verifier of [DP24] spends
-  `O(ℓ)` field operations per query repetition (§4.4). An implementation would tabulate these
+  `O(2 ^ ϑ · ℓ / ϑ)` field operations per query repetition, `O(ℓ)` for fixed `ϑ` (§4.4). An
+  implementation would tabulate these
   values, update the tables in place, use the additive NTT of CompPoly for the prover, and evaluate
   the subspace polynomials by the cached recurrence `W_{k+1}(x) = W_k(x) · (W_k(x) + W_k(β_k))` of
   `CompPoly.Fields.Binary.AdditiveNTT.Executable` (`subspacePolynomialConstantsArray`,
