@@ -1,8 +1,8 @@
 # D20. PLONK as a `protocol` block
 
-**Status:** Accepted. The maintainer confirmed decisions 1 to 8 of section 11 on 2026-12-11, and
-four rounds of design review found no remaining blocker. The second design review led to a change
-of decision 8, the folder of the generic blocks, which awaits the maintainer's confirmation.
+**Status:** Proposed: awaiting maintainer approval. The maintainer confirmed decisions 1 to 8 of
+section 11 on 2026-12-11. The second design review led to a change of decision 8, the folder of
+the generic blocks, which awaits the maintainer's confirmation.
 **Implemented by:** the stack planned in section 13: a CompPoly PR, then eight ArkLib PRs (1, 2,
 3a, 3b, 3c, 4, 5 and 6). None has merged yet.
 
