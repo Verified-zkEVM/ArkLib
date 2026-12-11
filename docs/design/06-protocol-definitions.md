@@ -581,9 +581,10 @@ stated and proved. The order in which protocols move off the legacy layer is sep
 
 The interaction-layer Sum-check outside `Sumcheck/Relative/` was removed in
 [#1752](https://github.com/Verified-zkEVM/ArkLib/pull/1752). Twelve of its
-modules stay with the legacy specification until the legacy Binius, ring-switching and Spartan
-developments that use it are ported or retired: `Domain`, `Impl/IndexedProjection`,
-`Impl/OracleProver`, `Impl/Projection`, `Impl/Representation`, `Spec/General`,
-`Spec/PolynomialInterface`, `Spec/RoundPolynomial`, `Spec/SingleRound`, `Structured`,
+modules stayed with the legacy specification. The deletion of the legacy Spartan removed three of
+them, `Impl/OracleProver`, `Impl/Projection` and `Spec/PolynomialInterface`, which only the legacy
+Spartan used. The other nine stay until the legacy Binius and ring-switching developments that use
+them are ported or retired: `Domain`, `Impl/IndexedProjection`, `Impl/Representation`,
+`Spec/General`, `Spec/RoundPolynomial`, `Spec/SingleRound`, `Structured`,
 `Structured/RoundLemmas` and `Structured/SingleRound`. `Impl/Representation` and
 `Impl/IndexedProjection` move under the restructured Sum-check, which uses them.

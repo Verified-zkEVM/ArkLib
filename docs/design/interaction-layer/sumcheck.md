@@ -12,12 +12,13 @@ them. Design record [D14](../interaction-rebuild/D14-sumcheck-summands.md) descr
 oracles, the loop `Sumcheck.Relative.Summand.sumcheck` runs `k` rounds, and
 `sumcheck_completeness`, `sumcheck_rbrSoundness` and `sumcheck_soundness` give its security.
 
-These modules under `ArkLib/ProofSystem/Sumcheck/` stay, because the legacy Binius, ring-switching
-and Spartan developments or the relative Sum-check import them, or because they prove facts about
-the legacy specification: `Domain`, `Impl/IndexedProjection`, `Impl/OracleProver`,
-`Impl/Projection`, `Impl/Representation`, `Spec/General`, `Spec/PolynomialInterface`,
-`Spec/RoundPolynomial`, `Spec/SingleRound`, `Structured`, `Structured/RoundLemmas` and
-`Structured/SingleRound`. The tests `CompositionCertificates`, `LegacyVerifier`,
+These modules under `ArkLib/ProofSystem/Sumcheck/` stay, because the legacy Binius and
+ring-switching developments or the relative Sum-check import them, or because they prove facts
+about the legacy specification: `Domain`, `Impl/IndexedProjection`, `Impl/Representation`,
+`Spec/General`, `Spec/RoundPolynomial`, `Spec/SingleRound`, `Structured`, `Structured/RoundLemmas`
+and `Structured/SingleRound`. `Impl/OracleProver`, `Impl/Projection` and
+`Spec/PolynomialInterface` stayed at first. The deletion of the legacy Spartan, their only client,
+removed them. The tests `CompositionCertificates`, `LegacyVerifier`,
 `PolynomialOwners`, `Relative` and `Spec/RoundPolynomial` stay, and `Runtime` is new.
 `LegacyVerifier` now builds the legacy two-message transcript locally, since its former source
 `LegacyEquivalence` is removed.

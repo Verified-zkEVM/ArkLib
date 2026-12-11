@@ -198,7 +198,7 @@ The soundness error is
 batched FRI. Knowledge soundness of batched FRI is intended, not existing.
 
 Spartan for R1CS on the interaction layer is written as `Choreo` scripts in
-`ArkLib/ProofSystem/Spartan/Choreo/` ([D19](interaction-rebuild/D19-spartan.md), this branch). The
+`ArkLib/ProofSystem/Spartan/Choreo/` ([D19](interaction-rebuild/D19-spartan.md), #1760). The
 whole protocol is one `protocol` block, `Spartan.spartan`, with seven lines: the prover sends its
 witness as an oracle (`Choreo.attachWitness`), then the zero-check round, the first Sum-check, the
 row values, the batching challenge, the second Sum-check and the final check run in order.
@@ -208,9 +208,11 @@ row values, the batching challenge, the second Sum-check and the final check run
 with an extractor that reads the witness from the oracle message. `spartan_rbrSoundness` and
 `spartan_soundness` prove round-by-round soundness and soundness for instances with no satisfying
 witness, with error `(4 ℓ_m + 2 ℓ_n + 1) / |R|` over a finite field with uniform challenges
-(`sum_spartanError_le`). The proofs compose the theorems of the stages. No module in the folder
-imports the legacy Spartan specification, and no result transfers from it. Ordinary knowledge
-soundness of the new Spartan is intended, not existing.
+(`sum_spartanError_le`). The proofs compose the theorems of the stages, and no result transfers
+from the legacy layer. The legacy Spartan reductions on the `ArkLib.OracleReduction` layer, with
+the legacy Sum-check modules that only they used, are deleted; their last version is at commit
+[`2799d53bc6`](https://github.com/Verified-zkEVM/ArkLib/tree/2799d53bc6c119c3f3749283495fe8c396c39be3/ArkLib/ProofSystem/Spartan/).
+Ordinary knowledge soundness of the new Spartan is intended, not existing.
 
 Sumcheck on the interaction layer is the relative Sumcheck in
 [`ArkLib/ProofSystem/Sumcheck/Relative/`](../../ArkLib/ProofSystem/Sumcheck/Relative/), which
@@ -225,7 +227,6 @@ core contained and lists the modules under `ArkLib/ProofSystem/Sumcheck/` that s
 
 | Result | Evidence | Landed in |
 |---|---|---|
-| Computable honest messages and original oracle | `Impl/Projection` | #1243 |
 | Relative Sumcheck at CompPoly carriers: one `Choreo` round per variable and the `k`-round chain, with perfect completeness and, over a finite integral domain `R` with uniform challenges, RBR soundness and soundness with error `k * deg` over the size of `R`; the chain outputs its final claim for a downstream check | since #1731, the theorems of the next row over `oracleSummand` | #1719 |
 | Relative Sumcheck over any summand (`Summand`: public statement, oracles and the law `poly_fix`), with the same completeness and soundness theorems for every summand; each round sends its polynomial in the clear; plain Sumcheck is `oracleSummand` ([D14](interaction-rebuild/D14-sumcheck-summands.md)) | `Summand.round` in `Sumcheck/Relative/` (#1731); the loop `Summand.sumcheck` with `Summand.sumcheck_completeness`, `Summand.sumcheck_rbrSoundness`, `Summand.sumcheck_soundness` and `Summand.sumcheck_rbrKnowledgeSoundness` in `Sumcheck/Relative/Loop.lean` (this branch, which replaces the stage chain `Summand.chain` of #1731) | #1731, this branch |
 | Sum-check with its final check and the zero-check as `Choreo` protocol blocks: `Summand.checkedSumcheck` runs the loop and then `FinalEval.finalCheck`; `Summand.zeroCheck` runs `zeroCheckReduction` (`drawEqPoint`, which draws `τ`, then the loop over `G.eqWeighted`) and then the final check. The two blocks and `zeroCheckReduction` are perfectly complete and round-by-round sound, sound and round-by-round knowledge sound, with the errors composed by `Choreo.rbrSoundness_bind` and `Choreo.rbrKnowledgeSoundness_bind` | `Summand.checkedSumcheck_completeness`, `checkedSumcheck_rbrSoundness`, `checkedSumcheck_soundness`, `checkedSumcheck_rbrKnowledgeSoundness`, and the same four for `zeroCheck`, in `Sumcheck/Relative/Checked.lean`; the same four for `zeroCheckReduction` in `Sumcheck/Relative/ZeroCheck.lean` | this branch |
@@ -249,13 +250,10 @@ Horner evaluation, the honest quadratic run and its final claim, the rejection o
 claim, and the rejection of a cheating first message and of a changed second message.
 [`interaction-layer/sumcheck.md`](interaction-layer/sumcheck.md#current-status) lists the checks.
 
-`Impl/Projection` constructs each honest round message directly from a CompPoly multivariate
-polynomial. It splits out the current variable, evaluates the other variables at prior challenges
-and every remaining domain point, and sums the resulting univariate polynomials. The proved
-correspondence covers arbitrary individual degree bounds and finite domains. `inputImpl` evaluates
-the original CompPoly polynomial directly; its equality to the mathematical oracle behavior is a
-separate theorem. This is a computable finite-enumeration prover; it makes no efficiency claim.
-Optimized multilinear algorithms remain separate work.
+The legacy Sum-check had a computable honest prover (`Impl/Projection` from #1243 and
+`Impl/OracleProver`). The legacy Spartan was its only client, and both modules are deleted with
+it. `Impl/IndexedProjection` keeps the CompPoly enumeration of round polynomials that the relative
+Sumcheck uses. Optimized multilinear algorithms remain separate work.
 
 **Composition.** `Composition.lean` appends provers, samplers and passive verifiers. The composed
 decision runs after the whole interaction: it is the prefix decision followed by the suffix
@@ -390,7 +388,7 @@ only, an upstream limit of VCVio's `ProbComp` that the module docstring of
 ## Legacy oracle-reduction layer
 
 `ArkLib/OracleReduction/` uses `ProtocolSpec n`. The protocol developments on `main` (FRI, Binius,
-ring switching, Spartan, Plonk, Hachi and others) use this layer; their status is on the public
+ring switching, Plonk, Hachi and others) use this layer; their status is on the public
 [roadmap](../../ROADMAP.md). The following legacy results matter for interaction-layer design.
 
 - **One round-by-round notion.** `Verifier.rbrSoundness` and `Verifier.rbrKnowledgeSoundness`
@@ -413,7 +411,7 @@ ring switching, Spartan, Plonk, Hachi and others) use this layer; their status i
   round-by-round knowledge soundness for binary and finite chains. `Security/GuardedBridges.lean`
   and `Security/GuardedSoundness.lean` derive ordinary knowledge soundness and soundness from
   round-by-round guarantees of a guarded verifier, with the sum of the per-challenge errors.
-- **End-to-end protocols.** Spartan, Plonk, Binary Basefold, FRI-Binius and the full Sumcheck
+- **End-to-end protocols.** Plonk, Binary Basefold, FRI-Binius and the full Sumcheck
   reduction obtain ordinary knowledge soundness through these guarded interfaces; their theorems
   and error bounds are on the public [roadmap](../../ROADMAP.md). For interaction-layer design, they
   fix the statements and errors that a port must reproduce or relate to.
@@ -428,8 +426,8 @@ The preserved `archive/oracle-reduction-v2-pre-split` branch contains the earlie
 prototype and protocol ports (FRI, Spartan, Fiat–Shamir, BCS, boundary transport, security
 notions). It is a source bank, not a merge base. Its code uses pre-`TypeTree` PolyFun names and
 older VCVio semantics, so each port is rewritten and re-audited on a fresh ArkLib base.
-Spartan and Plonk are end-to-end on the legacy layer. Spartan also has an interaction-layer
-version (see above); the interaction-layer port of Plonk has not started.
+Plonk is end-to-end on the legacy layer, and its interaction-layer port has not started. Spartan
+exists only on the interaction layer (see above); the legacy Spartan is deleted.
 
 ## Where the remaining work is specified
 

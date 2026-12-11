@@ -1265,8 +1265,6 @@ public import ArkLib.ProofSystem.Spartan.Algebra.Computable
 public import ArkLib.ProofSystem.Spartan.Algebra.Identities
 public import ArkLib.ProofSystem.Spartan.Algebra.Layout
 public import ArkLib.ProofSystem.Spartan.Algebra.Realization
-public import ArkLib.ProofSystem.Spartan.Basic
-public import ArkLib.ProofSystem.Spartan.Batching.Reduction
 public import ArkLib.ProofSystem.Spartan.Batching.Relation
 public import ArkLib.ProofSystem.Spartan.Choreo.FirstSumcheck
 public import ArkLib.ProofSystem.Spartan.Choreo.Protocol
@@ -1275,17 +1273,7 @@ public import ArkLib.ProofSystem.Spartan.Choreo.SecondSumcheck
 public import ArkLib.ProofSystem.Spartan.Choreo.Security
 public import ArkLib.ProofSystem.Spartan.Context
 public import ArkLib.ProofSystem.Spartan.Error
-public import ArkLib.ProofSystem.Spartan.Evaluation.Reduction
 public import ArkLib.ProofSystem.Spartan.Evaluation.Relation
-public import ArkLib.ProofSystem.Spartan.Protocol
-public import ArkLib.ProofSystem.Spartan.Security
-public import ArkLib.ProofSystem.Spartan.Sumcheck.First
-public import ArkLib.ProofSystem.Spartan.Sumcheck.Second
-public import ArkLib.ProofSystem.Spartan.Sumcheck.VirtualOracle
-public import ArkLib.ProofSystem.Spartan.Terminal
-public import ArkLib.ProofSystem.Spartan.WitnessAttachment
-public import ArkLib.ProofSystem.Spartan.ZeroCheck.Reduction
-public import ArkLib.ProofSystem.Spartan.ZeroCheck.Relation
 public import ArkLib.ProofSystem.Stir.Combine
 public import ArkLib.ProofSystem.Stir.MainThm
 public import ArkLib.ProofSystem.Stir.OutOfDomSmpl
@@ -1294,8 +1282,6 @@ public import ArkLib.ProofSystem.Stir.ProximityGap
 public import ArkLib.ProofSystem.Stir.Quotienting
 public import ArkLib.ProofSystem.Sumcheck.Domain
 public import ArkLib.ProofSystem.Sumcheck.Impl.IndexedProjection
-public import ArkLib.ProofSystem.Sumcheck.Impl.OracleProver
-public import ArkLib.ProofSystem.Sumcheck.Impl.Projection
 public import ArkLib.ProofSystem.Sumcheck.Impl.Representation
 public import ArkLib.ProofSystem.Sumcheck.Relative.Basic
 public import ArkLib.ProofSystem.Sumcheck.Relative.Checked
@@ -1305,7 +1291,6 @@ public import ArkLib.ProofSystem.Sumcheck.Relative.Round
 public import ArkLib.ProofSystem.Sumcheck.Relative.Summand
 public import ArkLib.ProofSystem.Sumcheck.Relative.ZeroCheck
 public import ArkLib.ProofSystem.Sumcheck.Spec.General
-public import ArkLib.ProofSystem.Sumcheck.Spec.PolynomialInterface
 public import ArkLib.ProofSystem.Sumcheck.Spec.RoundPolynomial
 public import ArkLib.ProofSystem.Sumcheck.Spec.SingleRound
 public import ArkLib.ProofSystem.Sumcheck.Structured

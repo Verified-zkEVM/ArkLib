@@ -33,14 +33,12 @@ and [D14](D14-sumcheck-summands.md).
 Spartan should read in ArkLib as it reads in the paper, and its security should be proved in the
 interaction layer from the theorems of its stages. The paper is Setty's Spartan (`spartan` in
 `blueprint/src/references.bib`, CRYPTO 2020). No module in `ArkLib/ProofSystem/Spartan/Choreo/`
-imports the legacy layer (`ArkLib.OracleReduction`, `ArkLib.Interactive.Legacy`) or the legacy
-Spartan reductions (`Basic`, `Protocol`, `Security`, `Terminal`, `WitnessAttachment`,
-`Sumcheck.*` and the `Reduction` files of `ZeroCheck`, `Evaluation` and `Batching`). The import
+imports the legacy layer (`ArkLib.OracleReduction`, `ArkLib.Interactive.Legacy`). The import
 closure of `Security.lean` reaches only these other Spartan modules, which hold mathematics and
 no protocol: `Algebra.Identities`, `Algebra.Layout`, `Algebra.Realization`, `Batching.Relation`,
 `Context`, `Error` and `Evaluation.Relation`. A script of the development workflow checked this
-rule; it is not in this repository and does not run in CI. No result transfers from the legacy
-Spartan.
+rule; it is not in this repository and does not run in CI. No result transferred from the legacy
+Spartan reductions, and a later PR deleted them (section 9).
 
 ## 2. Parameters
 
@@ -196,7 +194,7 @@ function behind `spartan_rbrKnowledgeSoundness` extracts with it on every transc
 
 The witness step and the row values draw no challenge and add no error. Along every path the
 errors sum to at most `(4 ℓ_m + 2 ℓ_n + 1) / |R|` (`Spartan.sum_spartanError_le`), which is the
-bound `Spartan.totalError ℓ_m ℓ_n |R|` of the legacy development (`Spartan.error_ledger`).
+bound `Spartan.totalError ℓ_m ℓ_n |R|` (`Spartan.error_ledger`).
 
 ## 6. Proof map
 
@@ -343,10 +341,12 @@ The following are intended, not existing.
   goes through the plain verifier (`rbrKnowledgeSoundness_toPlain_iff`).
 - **Fiat–Shamir and state restoration.** No theorem instantiates them for Spartan.
 - **Arbitrary R1CS sizes.** The block takes power-of-two sizes. A padding front end from
-  arbitrary sizes, which the legacy development does inside its witness step, is a later PR.
-- **Retiring the legacy Spartan.** The legacy reductions in `ArkLib/ProofSystem/Spartan/` stay.
-  A later PR removes them and renames `Spartan/Choreo/` to `Spartan/`. No theorem relates the
-  two developments.
+  arbitrary sizes, which the deleted legacy development did inside its witness step, is a later
+  PR.
+- **Renaming the folder.** The legacy Spartan reductions in `ArkLib/ProofSystem/Spartan/` and
+  their tests are deleted. Their last version is at commit
+  [`2799d53bc6`](https://github.com/Verified-zkEVM/ArkLib/tree/2799d53bc6c119c3f3749283495fe8c396c39be3/ArkLib/ProofSystem/Spartan/).
+  A later PR renames `Spartan/Choreo/` to `Spartan/`.
 - **The review surface of [06](../06-protocol-definitions.md#status-and-plan).** A
   `Spartan/Spec.lean` with statements and proofs in separate files, and proofs of the main
   specification directly by rounds, are planned there.
