@@ -255,9 +255,11 @@ variable (R : Type) [CommRing R] (pp : PublicParams)
 
 /-- **The straight-line extractor of Spartan.** On the input `(x, M)`, a full transcript `tr` and
 any output witness of the prover, it draws no coins and returns `spartanExtract tr`, the witness
-table that the prover sends as an oracle in step 1. It ignores the input and the output witness.
-`Spartan.spartan_knowledgeSoundness` proves that it extracts a witness of `r1csRelation` from
-every accepting run, except with probability `(4 ℓ_m + 2 ℓ_n + 1) / |R|`. -/
+table that the prover sends as an oracle in step 1. It ignores the input and the output witness,
+and it returns this table whenever the extraction game calls it. The game calls it only after the
+verifier accepts and the output decoder returns an output witness.
+`Spartan.spartan_knowledgeSoundness` bounds the probability of the runs in which this happens and
+the returned table fails `r1csRelation`. -/
 def spartanStraightLineExtractor {WitOut : OracleTranscript (spartanProtocol R pp) → Type} :
     Extractor.OracleStraightLine (spartanProtocol R pp)
       (R1CS.Statement R pp.toSizeR1CS × (matrixOracle R pp pp.ℓ_m).Data)
@@ -379,16 +381,17 @@ theorem spartan_rbrKnowledgeSoundness :
 
 /-- **Knowledge soundness of Spartan**, with the straight-line extractor
 `spartanStraightLineExtractor` and error `(4 ℓ_m + 2 ℓ_n + 1) / |R|`, when `R` is a finite field
-and every challenge is drawn fresh and uniformly. For every prover and every input `(x, M)`, the
-probability that the verifier accepts while the extracted witness table fails `r1csRelation` for
-`(x, M)` is at most this error. The output relation is `Set.univ`. The statement therefore
-holds for every output decoder `D`, which reads the prover's output and which the extractor does
-not use.
+and the game draws every challenge fresh and uniformly. Fix any output decoder `D`. The output
+relation is `Set.univ`. For every prover and every input `(x, M)`, consider the runs in which the
+verifier accepts, `D` returns an output witness, and the witness table of the first message,
+`spartanExtract tr`, fails `r1csRelation` for `(x, M)`. These runs have probability at most the
+error. With a decoder that returns an output witness on every accepted run, the bound covers every
+accepting run whose first-message table fails `r1csRelation`.
 
 The proof applies `OracleVerifier.classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundness` to
 the knowledge state function of `spartan_extractAlong`, with the output-witness decoder that
-returns `()`. That state function extracts `spartanExtract tr` along every transcript `tr`, so
-the extractor of the implication is `spartanStraightLineExtractor`. The path sums of
+returns `()`. That state function returns `spartanExtract tr` along every transcript `tr`. The
+extractor of the implication is therefore `spartanStraightLineExtractor`. The path sums of
 `spartanError` are at most the error by `sum_spartanError_le`. -/
 theorem spartan_knowledgeSoundness
     {ProverOut WitOut : OracleTranscript (spartanProtocol R pp) → Type} {DecodedWit : Type}

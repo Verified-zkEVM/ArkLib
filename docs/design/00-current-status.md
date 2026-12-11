@@ -36,11 +36,12 @@ soundness (`Sumcheck.Relative.Summand.sumcheck_rbrKnowledgeSoundness`,
 `Sumcheck/Relative/Checked.lean`). FRI is round-by-round knowledge sound with a computable
 extractor (`Fri.Choreo.fri_rbrKnowledgeSoundness`). The interaction-layer Sumcheck used to instantiate the
 knowledge notions by transfer from the legacy layer; a PR of 2026-12-10 removed those transfers
-with the rest of the old interaction-layer Sumcheck. What remains open: no protocol under
-`ArkLib/ProofSystem/` instantiates the state-restoration or measured-extraction certificates or
-states plain (not round-by-round) interaction-layer knowledge soundness.
-`OracleVerifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness` derives plain knowledge
-soundness from the round-by-round theorems, and a test applies it to two rounds of Sum-check.
+with the rest of the old interaction-layer Sumcheck.
+`OracleVerifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness` derives plain (not
+round-by-round) knowledge soundness from the round-by-round theorems. A test applies it to two
+rounds of Sum-check, and Spartan applies it to the whole protocol
+(`Spartan.spartan_knowledgeSoundness`). What remains open: no protocol under `ArkLib/ProofSystem/`
+instantiates the state-restoration or measured-extraction certificates.
 There is no interaction-layer rewinding extractor, and state restoration does not yet cover an adversary
 whose private randomness interleaves with its oracle queries (see
 [below](#interaction-layer-security)).

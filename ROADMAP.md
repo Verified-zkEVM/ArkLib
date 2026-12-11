@@ -119,8 +119,8 @@ entry says so, the specification is not claimed to be executable.
   `Spartan.spartan_perfectlyComplete`, `Spartan.spartan_rbrKnowledgeSoundness`,
   `Spartan.spartan_soundness` and `Spartan.spartan_knowledgeSoundness`, the last two with error
   `(4 ℓ_m + 2 ℓ_n + 1) / |R|` over a finite field. The knowledge-soundness extractor is
-  `Spartan.spartanStraightLineExtractor`. The block takes power-of-two R1CS sizes. The legacy
-  seven-stage oracle reduction (`Spartan.oracleReduction`) is deleted.
+  `Spartan.spartanStraightLineExtractor`. The block takes power-of-two R1CS sizes. ArkLib
+  deleted the legacy seven-stage oracle reduction (`Spartan.oracleReduction`).
 - **Plonk** ([`ProofSystem/Plonk/`](ArkLib/ProofSystem/Plonk/)): an end-to-end oracle reduction
   assembled from grand-product, residual-batching and quotient stages.
   `Plonk.Assembly.oracleReduction_completeness`, with failure probability at most `3n / |F|`;

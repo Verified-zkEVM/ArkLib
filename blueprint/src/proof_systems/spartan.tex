@@ -149,11 +149,17 @@ round-by-round error charged to each challenge of that line, where $q = |\mathbb
     \uses{thm:spartan_rbr}
     Under the assumptions of Theorem~\ref{thm:spartan_rbr}, the Spartan verifier is knowledge
     sound for the R1CS relation with error $(4\ell_m + 2\ell_n + 1)/q$. The knowledge-soundness
-    game draws a fresh uniform challenge at every challenge node. The straight-line extractor
-    draws no coins and returns the witness table that the prover sends in the first message. For every prover,
-    the probability that the verifier accepts and the extracted witness does not satisfy the R1CS
-    instance is at most this error. The proof applies the interaction-layer theorem
+    game draws a fresh uniform challenge at every challenge node. After the verifier accepts, an
+    output decoder reads an output witness from the prover's output. The game calls the
+    extractor only when the decoder returns one. The straight-line extractor draws no coins and,
+    whenever the game calls it, returns the witness table that the prover sends in the first
+    message. The output relation relates every output to every output witness, and the statement
+    holds for every output decoder: for every prover, the runs in which the verifier accepts, the decoder returns an
+    output witness and the first-message table does not satisfy the R1CS instance have
+    probability at most the error. A decoder that returns an output witness on every accepted run
+    gives the bound on every accepting run whose first-message table does not satisfy the
+    instance. The proof applies the interaction-layer theorem
     \texttt{Interactive.OracleVerifier.classicalKnowledgeSoundnessWith\_of\_rbrKnowledgeSoundness}
-    to the knowledge state function of Theorem~\ref{thm:spartan_rbr}, whose extractor is this
-    witness table, and bounds the path sums as in Theorem~\ref{thm:spartan_soundness}.
+    to the knowledge state function of Theorem~\ref{thm:spartan_rbr}, whose extractor returns
+    this witness table, and bounds the path sums as in Theorem~\ref{thm:spartan_soundness}.
 \end{theorem}

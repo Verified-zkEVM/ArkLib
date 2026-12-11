@@ -24,10 +24,14 @@ challenges `2` and `7`, the coefficients `ρ = (2, 3, 5)` and the column challen
   matrices of the instance.
 * **The extractor.** `Spartan.spartanExtract` returns `(3, 9)` on the honest run and `(3, 8)` on
   the run with the failing witness: two different oracle payloads give two different
-  extractions.
+  extractions. The straight-line extractor `Spartan.spartanStraightLineExtractor` returns the
+  same tables. `unitDecoder` is an output decoder that returns an output witness on every
+  accepted run.
 * **The expansion.** `rfl` checks the expansion of `spartan` into `Choreo.bind` of the stages.
-* **The security theorems** are instantiated at this instance, and `#print axioms` shows that the
-  knowledge soundness theorem and the extractor theorem rest on the standard axioms only.
+* **The security theorems** are instantiated at this instance. Knowledge soundness is
+  instantiated with `unitDecoder` at the error `13 / 17`, which is below `1`. `#print axioms`
+  shows that the round-by-round knowledge soundness theorem, the extractor theorem and the
+  knowledge soundness theorem rest on the standard axioms only.
 -/
 
 namespace Spartan.SpartanTest
@@ -157,6 +161,32 @@ example : r1csRelation F pp (x, encodeMatrices M) good := by
 #eval decide (spartanExtract (run good).1 = good ∧ spartanExtract (run bad).1 = bad ∧
   spartanExtract (run good).1 ≠ spartanExtract (run bad).1)
 
+/-- The output of the honest prover: its output claim and the output witness `()`. -/
+abbrev ProverOut : OracleTranscript (spartanProtocol F pp) → Type :=
+  fun _ => OracleVerifier.Output Unit OracleBundle.empty × Unit
+
+/-- **A total output decoder.** It reads the prover's claim from its output, returns the output
+witness `()` on every accepted run, and passes `()` to the extractor. With this decoder the game
+calls the extractor on every accepting run. -/
+def unitDecoder : Extractor.OutputDecoder (roles := oracleRoles) (protocol := spartanProtocol F pp)
+    (ProverOut := ProverOut) (WitOut := fun _ => Unit)
+    (OracleVerifier.Output Unit OracleBundle.empty) Unit where
+  claim _ out := some out.1
+  witness _ _ _ := some ()
+  convert _ _ _ := ()
+
+/-- Run the straight-line extractor of Spartan on the instance and the transcript of the run
+with the witness `w`. It draws no coins, and the handler `coins` is never asked. -/
+def straightLineExtract (w : R1CS.Witness F pp.toSizeR1CS) : Option (List F) :=
+  (simulateQ coins (spartanStraightLineExtractor F pp (WitOut := fun _ => Unit)
+    (x, encodeMatrices M) (run w).1 ()).run).map fun z => List.ofFn (z : Fin 2 → F)
+
+-- The straight-line extractor returns the table of the first message on both runs: `(3, 9)` on
+-- the honest run and `(3, 8)` on the run with the failing witness.
+/-- info: (some [3, 9], some [3, 8]) -/
+#guard_msgs in
+#eval (straightLineExtract good, straightLineExtract bad)
+
 /-! ### The expansion -/
 
 example : spartan F pp = fun x =>
@@ -197,9 +227,25 @@ example : (Choreo.oracleVerifier (spartan F pp)).soundness
   spartan_soundness F pp
 
 /-- At this instance the soundness error is `(4 · 2 + 2 · 2 + 1) / 17 = 13 / 17`. -/
-example : (4 * pp.ℓ_m + 2 * pp.ℓ_n + 1 : ℝ≥0) / Fintype.card F = 13 / 17 := by
-  rw [ZMod.card]
+theorem error_eq :
+    (((4 * pp.ℓ_m + 2 * pp.ℓ_n + 1 : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞) = 13 / 17 := by
+  rw [ZMod.card, ENNReal.coe_div (by norm_num)]
   norm_num
+
+/-- The error `13 / 17` is below `1`. -/
+example : (13 / 17 : ℝ≥0∞) < 1 := by
+  rw [ENNReal.div_lt_iff (by norm_num) (by norm_num)]
+  norm_num
+
+/-- **Knowledge soundness at this instance**, with the total decoder `unitDecoder`, the
+straight-line extractor and error `13 / 17`. The runs in which the verifier accepts and the
+first-message table fails R1CS for the instance have probability at most `13 / 17`. -/
+example : (Choreo.oracleVerifier (spartan F pp)).classicalKnowledgeSoundnessWith
+    (.ofStateless ⟨Choreo.uniformDraw (spartanProtocol F pp)⟩)
+    {q | r1csRelation F pp q.1 q.2} Set.univ unitDecoder (spartanStraightLineExtractor F pp)
+    (13 / 17) := by
+  rw [← error_eq]
+  exact spartan_knowledgeSoundness F pp unitDecoder
 
 /-- info: 'Spartan.spartan_rbrKnowledgeSoundness' depends on axioms:
 [propext, Classical.choice, Quot.sound] -/
@@ -210,5 +256,10 @@ example : (4 * pp.ℓ_m + 2 * pp.ℓ_n + 1 : ℝ≥0) / Fintype.card F = 13 / 17
 [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms spartan_extractAlong
+
+/-- info: 'Spartan.spartan_knowledgeSoundness' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms spartan_knowledgeSoundness
 
 end Spartan.SpartanTest

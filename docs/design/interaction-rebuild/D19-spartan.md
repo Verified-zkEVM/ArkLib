@@ -4,9 +4,9 @@
 **Implemented by:** the Spartan PR that stacks on
 [#1756](https://github.com/Verified-zkEVM/ArkLib/pull/1756) (branch
 `feat/spartan-protocol-blocks`).
-**Scope:** Spartan for R1CS written in the `protocol` notation (D15), with its completeness, its
-round-by-round soundness and knowledge soundness, its soundness and its knowledge soundness. The
-whole protocol is one
+**Scope:** Spartan for R1CS written in the `protocol` notation (D15). ArkLib proves its perfect
+completeness, its round-by-round soundness, its round-by-round knowledge soundness, its soundness
+and its knowledge soundness with a straight-line extractor. The whole protocol is one
 `protocol` block with one line per stage. The files are in the folder
 `ArkLib/ProofSystem/Spartan/Choreo/`:
 
