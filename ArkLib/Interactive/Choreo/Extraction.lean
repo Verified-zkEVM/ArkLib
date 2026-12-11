@@ -7,6 +7,7 @@ module
 
 public import ArkLib.Interactive.Choreo.Draw
 public import ArkLib.Interactive.Security.Implications.KnowledgeSoundness
+public import ArkLib.Interactive.Security.Implications.MeasuredKnowledgeSoundness
 
 /-!
 # Straight-line extraction for scripts with uniform challenges
@@ -22,6 +23,13 @@ every prover. The extractor is `KnowledgeStateFunction.oracleStraightLineExtract
 knowledge state function that the round-by-round statement provides
 (`ArkLib/Interactive/Security/Implications/KnowledgeSoundness.lean`).
 
+A script whose knowledge state function is named and has stage programs (a
+`MeasuredKnowledgeStateFunction`) also gets a cost bound for that extractor
+(`ArkLib/Interactive/Security/Implications/MeasuredKnowledgeSoundness.lean`). The extractor
+returns the run of a named program, which decodes the output witness and runs the stage programs
+along the transcript, and every execution path of that program costs at most the decoding budget
+plus the stage bounds along the transcript.
+
 ## Main definitions
 
 This module adds no definitions. The extractor is
@@ -32,6 +40,10 @@ This module adds no definitions. The extractor is
 * `Choreo.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness`: if every node error is at most
   `e` and every path of `p` meets at most `k` challenges, the oracle verifier is classically
   knowledge sound with error `k • e`.
+* `Choreo.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness`: the same error for
+  the extractor of a locally bounded measured knowledge state function, together with the program
+  that the extractor runs and the budget of that program
+  (`OracleVerifier.classicalKnowledgeSoundnessWithResources`).
 
 ## Implementation notes
 
@@ -91,6 +103,42 @@ theorem classicalKnowledgeSoundness_of_rbrKnowledgeSoundness
       (k • e) :=
   OracleVerifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness_uniform h D decode hrel hε
     hcount
+
+variable {Kind : Type} [Finite Kind] {rootBound stepBound leafBound : Kind → ℕ}
+
+/-- **Classical knowledge soundness with a measured extractor, from round-by-round knowledge
+soundness with the uniform sampler.** Let `M` be a measured knowledge state function of the
+oracle verifier `V` of `p` whose bad challenges at each node have probability at most the node
+error under the uniform sampler, and whose stage budgets are at most `rootBound`, `stepBound` and
+`leafBound`. Let the node errors be at most `e`, let every path of `p` meet at most `k`
+challenges, and let `decodeProgram` compute `decode`, with `decode` as in `hrel`. Then `V` is
+classically knowledge sound with every challenge drawn by the uniform sampler, the extractor
+`M.oracleStraightLineExtractor decode` and error `k • e`. The extractor returns the run of
+`M.straightLineProgram decodeProgram stmt tr`, and every execution path of that program costs at
+most the decoding budget, plus the leaf bound, the step bound once per move of `tr`, and the root
+bound. -/
+theorem classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness
+    (V : OracleVerifier p StmtIn StmtOut In Out)
+    (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
+      (WitOut := WitOut) (OracleVerifier.Output StmtOut Out) DecodedWit)
+    (M : MeasuredKnowledgeStateFunction Kind oracleRoles p (StmtIn × In.Data) W (fun _ => WitIn)
+      (fun stmt wit => (stmt, wit) ∈ inputRelation)
+      (fun stmt tr wit => V.validAcceptance stmt tr (Set.ofPred fun t => relOut stmt tr t wit)))
+    (bounded : M.LocallyBoundedOfNodes ⟨uniformDraw p⟩ errorAt)
+    (budget : M.stages.BudgetAtMost rootBound stepBound leafBound)
+    (decode : ∀ stmt tr, WitOut tr → Option (W stmt tr))
+    (decodeProgram : ∀ stmt tr, BudgetedProgram (decode stmt tr) (Kind → ℕ))
+    (hrel : ∀ stmt tr (out : ProverOut tr) t w, V.validAcceptance stmt tr {t} →
+      D.witness ⟨tr, out, some t⟩ t rfl = some w → (t, w) ∈ outputRelation →
+      ∃ d, decode stmt tr (D.convert tr t w) = some d ∧ relOut stmt tr t d)
+    (hε : ∀ c, errorAt c ≤ e) (hcount : ∀ path, (challengeNodesOn oracleRoles p path).card ≤ k) :
+    V.classicalKnowledgeSoundnessWithResources (.ofStateless ⟨uniformDraw p⟩) inputRelation
+      outputRelation D (M.oracleStraightLineExtractor decode) (k • e)
+      (fun stmt tr => (M.straightLineProgram decodeProgram stmt tr).program)
+      (fun stmt tr => (decodeProgram stmt tr).budget +
+        (leafBound + (completeSpine oracleRoles tr).length • stepBound + rootBound)) :=
+  OracleVerifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness_uniform M
+    bounded budget D decode decodeProgram hrel hε hcount
 
 end Choreo
 

@@ -89,7 +89,9 @@ error.
   (`KnowledgeStateFunction.escapeAlong_of_extractOutcome`).
 * **Extraction time.** The extractor runs one backward map per move. The classical interface
   charges every straight-line extractor cost `0`, and this file bounds no running time.
-  `RoundByRound/MeasuredExtraction.lean` attaches stage programs and budgets.
+  `RoundByRound/MeasuredExtraction.lean` attaches stage programs and budgets, and
+  `Implications/MeasuredKnowledgeSoundness.lean` bounds the operation counts of the extractor of
+  a measured state function with them.
 
 ## References
 
