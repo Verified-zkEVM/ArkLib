@@ -915,6 +915,7 @@ public import ArkLib.Interactive.Security.Implications.KnowledgeSoundness
 public import ArkLib.Interactive.Security.Implications.RoundByRound
 public import ArkLib.Interactive.Security.KnowledgeSoundness
 public import ArkLib.Interactive.Security.LegacyZeroKnowledge
+public import ArkLib.Interactive.Security.MeasuredKnowledgeSoundness
 public import ArkLib.Interactive.Security.Model
 public import ArkLib.Interactive.Security.OutcomeCache
 public import ArkLib.Interactive.Security.ProgrammableOracle
