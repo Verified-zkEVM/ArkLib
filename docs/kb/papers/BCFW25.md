@@ -144,10 +144,11 @@ scheme or its compiler theorem has been formalized.
     arithmetic instruction set: `Fri.Choreo.extractProgram` returns `extractPolynomial`, and
     `Fri.Choreo.profileArithmetic_extractProgram_le` bounds its instructions, scan and
     interpolation together, for each kind. The state function of the theorem does not carry this
-    budget. The named state function `Fri.Choreo.friKnowledgeStateFunction` carries it, behind a
-    guard on the size of the final polynomial that does not change the knowledge relation
-    (`Fri.Choreo.friMeasuredKnowledgeStateFunction`). Its other stages are free, and along every
-    transcript its composed extraction program costs at most `extractCostBound n s d d`.
+    budget. The measured state function `Fri.Choreo.friMeasuredKnowledgeStateFunction` carries
+    it. It pairs the named state function `Fri.Choreo.friKnowledgeStateFunction`, whose leaf has a
+    guard on the size of the final polynomial that does not change the knowledge relation, with
+    the stage programs `Fri.Choreo.friMeasuredStages`. The other stages are free, and along every
+    transcript the composed extraction program costs at most `extractCostBound n s d d`.
     Definition 4.2 bounds the extractor's running time at each round. The count covers declared
     arithmetic instructions only, and no theorem yet states knowledge soundness with this time
     bound. A straight-line or state-restoration knowledge theorem for FRI with this extractor is

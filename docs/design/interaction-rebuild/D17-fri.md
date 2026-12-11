@@ -690,10 +690,11 @@ The differences:
   algorithm has an operation bound as a measured program: `extractProgram` returns
   `extractPolynomial`, and `profileArithmetic_extractProgram_le` bounds its arithmetic
   instructions, scan and interpolation together, for each kind of instruction (section 8.6). The
-  state function of `fri_rbrKnowledgeSoundness` does not carry this budget. The named state
-  function `friKnowledgeStateFunction` of section 8.7 carries it, with a guarded leaf: its stage
-  programs compute its extraction, and along every transcript they cost at most
-  `extractCostBound n s d d` for each kind of instruction. No theorem yet states knowledge
+  state function of `fri_rbrKnowledgeSoundness` does not carry this budget. The measured state
+  function `friMeasuredKnowledgeStateFunction` of section 8.7 carries it. It pairs the named state
+  function `friKnowledgeStateFunction`, which has a guarded leaf, with the stage programs
+  `friMeasuredStages`. The stage programs compute its extraction, and along every transcript they
+  cost at most `extractCostBound n s d d` for each kind of instruction. No theorem yet states knowledge
   soundness with a time bound in the sense of Definition 4.2.
 
 The trick of `KnowledgeOfSoundness.lean` ("the input is in the language, or the soundness state
@@ -751,8 +752,10 @@ and `OracleVerifier.appendKnowledgeStateFunction`, each with a local boundedness
     inputs `(w, α, q)` with at most `e` coefficients in `q`. The query round's leaf map receives
     every final statement, including one whose final polynomial fails the degree check. A leaf
     stage of `MeasuredStages` is indexed by the statement and the transcript prefix, which fix
-    `q`, and it can choose `e := q.val.size`. A uniform cap `e = d` needs the degree-check
-    hypothesis `q.natDegree < d` (`profileArithmetic_extractProgram_le_of_natDegree_lt`).
+    `q`, and it can choose `e := q.val.size`. The program with the uniform cap `e = d` takes
+    exactly the inputs with `q.val.size ≤ d`. The degree check `q.natDegree < d` implies this
+    (`profileArithmetic_extractProgram_le_of_natDegree_lt`), and the guard of section 8.7 tests
+    it directly.
   - *Accounting.* The program charges field operations, the reads of the interpolation and
     Horner programs, and their metadata ticks. It does not charge computing fiber, fold and domain points, reading `w` and
     `α`, or index and list bookkeeping. Direct access to the supplied `q` and to the length of
@@ -803,15 +806,22 @@ instruction set, with costs in `CompPoly.ArithmeticCost`.
   the extraction along the transcript (`run_friMeasuredStages`) and its budget is at most
   `extractCostBound n s d d` (`programAlong_budget_friMeasuredStages_le`). Its additions,
   subtractions, multiplications, inversions and equality tests are each at most
-  `2 ^ n * ((k + 1) * (8 * M ^ 2 + M + 1) + d) + 8 * (2 ^ (∑ j, s j) * d) ^ 2`
+  `2 ^ n * ((k + 1) * (8 * M ^ 2 + M + 1) + d) + 8 * (2 ^ (∑ j, s j) * d) ^ 2`, where `M` is a
+  common upper bound on the fiber sizes `2 ^ s j`, as in section 8.6
   (`programAlong_budget_friMeasuredStages_le_closedForm`).
 - **Measured composition.** `ArkLib/Interactive/Security/Composition/MeasuredStages.lean` composes
   stage programs along `KnowledgeStateFunction.append`, and
   `ArkLib/Interactive/Choreo/MeasuredKnowledge.lean` does so for `bindPath`, `bind`, `repeatUp`
-  and bad events. Along `tr₁ ++ tr₂`, the composed budget is at most the budgets along `tr₁` and
-  along `tr₂` plus `|tr₁|` times a bound on the seam (`programAlong_budget_append_le`). The
-  measured form of `repeatUp` asks for zero root and leaf budgets in the rounds and a zero root
-  budget in the tail, which makes every seam free.
+  and bad events. A step program has one budget for all moves at its node, and the step at every
+  move of `tr₁` reserves a bound on the seam. Along `tr₁ ++ tr₂` the composed stage programs
+  therefore have a budget of at most the budgets along `tr₁` and along `tr₂` plus `|tr₁|` times
+  that bound (`programAlong_budget_append_le`). The named program
+  `MeasuredStages.appendProgramAlong` runs the suffix program along `tr₂` and then the prefix
+  program along `tr₁`. It computes the same extraction, and its budget is the sum of the two
+  budgets (`appendProgramAlong_budget`; `Choreo.bindPathProgramAlong_budget` and
+  `Choreo.bindProgramAlong_budget` for scripts). The measured form of `repeatUp` asks for zero
+  root and leaf budgets in the rounds and a zero root budget in the tail, which makes every seam
+  free. The seams of `fri` are free, and its budget is the same in both forms.
 - **The tests.** `ArkLibTest/ProofSystem/Fri/Choreo/Knowledge.lean` runs the composed program on
   the `ZMod 17` fixture. On the honest words, and with the input word changed at one point, it
   returns the extraction `p₀`, charges exactly the instructions of `extractProgram`, and fits the

@@ -188,9 +188,10 @@ GMW25, Corollary 5.6. Its recovery lemma states agreement on the passing positio
 corollary's binding. The proof does not use the legacy FRI specification either. The extractor,
 scan and interpolation together, is also a measured program over the arithmetic instruction set
 with a per-kind instruction budget (`Fri.Choreo.extractBudgetedProgram`,
-[D17, section 8.6](interaction-rebuild/D17-fri.md#86-what-is-not-proved)). A named state
-function for `fri` with a guarded leaf carries that program as its only charged stage
-(`Fri.Choreo.friMeasuredKnowledgeStateFunction`,
+[D17, section 8.6](interaction-rebuild/D17-fri.md#86-what-is-not-proved)). The measured state
+function `Fri.Choreo.friMeasuredKnowledgeStateFunction` pairs a named state function for `fri`
+with a guarded leaf with its stage programs, and carries that program as its only charged stage
+(
 [D17, section 8.7](interaction-rebuild/D17-fri.md#87-the-measured-state-function)). Its stage
 programs compute its extraction, and along every transcript they cost at most
 `extractCostBound n s d d` for each kind of instruction. A straight-line or state-restoration
@@ -350,7 +351,9 @@ transcript and returns the extractor's witness; its budget is the sum of the sta
 `Security/Composition/MeasuredStages` composes stage programs along
 `KnowledgeStateFunction.append`, and `Choreo/MeasuredKnowledge` does so for the named state
 functions of `bindPath`, `bind`, `repeatUp` and bad events. At an append seam the composed step
-charges the prefix step, the prefix leaf and the suffix root.
+charges the prefix step, the prefix leaf and the suffix root. On a fixed transcript `tr₁ ++ tr₂`,
+`MeasuredStages.appendProgramAlong` runs the suffix program along `tr₂` and then the prefix
+program along `tr₁`, and its budget is the sum of the two budgets.
 The state-restoration wrapper combines the probability theorem with the instruction bound
 specified in the
 [resource contract](03a-extractor-efficiency.md#state-restoration-resource-contract).
