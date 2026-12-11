@@ -116,8 +116,8 @@ scheme or its compiler theorem has been formalized.
   ArkLib restatements exist or are needed.
 - The statement uses `Code.interleavedCodeSet` raw rather than the equivalent `C ^⋈ κ` notation;
   the underlying object is the right one, so this is cosmetic.
-- **FRI round-by-round knowledge soundness is an unmeasured, per-radius instance of Definitions
-  4.1–4.2.** `Fri.Choreo.fri_rbrKnowledgeSoundness` inherits the general differences listed in
+- **FRI round-by-round knowledge soundness is an instance of ArkLib's unmeasured, per-radius
+  variant of Definitions 4.1–4.2, not of the definitions themselves.** `Fri.Choreo.fri_rbrKnowledgeSoundness` inherits the general differences listed in
   the "Differences from the papers" section of
   [`KnowledgeSoundness.lean`](../../../ArkLib/Interactive/Security/RoundByRound/KnowledgeSoundness.lean).
   For FRI they have these consequences:
@@ -128,7 +128,8 @@ scheme or its compiler theorem has been formalized.
     transcript, for example when the extracted polynomial is close to the input word but a sampled
     fold check fails.
   - *Radius.* The theorem fixes one `δ` (and one `θ`), and each instance has its own state
-    function. Definition 4.2 asks for one state function and extractor for all radii. The input
+    function. Definition 4.2 asks for one state function and extractor for every radius in its
+    range `0 < δ < δ⋆`. The input
     relation uses strict distance `< δ`, where the paper's bound is closed.
   - *Timing.* The theorem is an existential over a state function whose maps carry no time bound.
     Only the interpolation step of the extractor has an operation bound

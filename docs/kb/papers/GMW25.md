@@ -74,7 +74,8 @@ the input word at the first `D` of them, or at all of them if fewer pass. Its re
 `Fri.Choreo.extractPolynomial_spec` follows the recovery argument of Corollary 5.6, and
 `Fri.Choreo.fri_rbrKnowledgeSoundness`
 ([`Fri/Choreo/Knowledge.lean`](../../../ArkLib/ProofSystem/Fri/Choreo/Knowledge.lean)) uses it
-for round-by-round knowledge soundness with the query error `(1 - min θ δ)^l`. See the
+for round-by-round knowledge soundness with the query error `ENNReal.ofReal (1 - min θ δ) ^ l`,
+which clips `1 - min θ δ` at zero before taking the power. See the
 [FRI design record, section 8.3](../../design/interaction-rebuild/D17-fri.md#83-errors).
 
 ## Version Notes

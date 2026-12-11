@@ -539,7 +539,8 @@ function with `RBRKnowledgeTree.ofBadEvents`
 - the state of a witness `p` is "the round's input relation holds at `p`, or the round's bad event
   has happened";
 - every step map, at a prover move and at a challenge, returns its witness unchanged;
-- the leaf map turns an output witness into a witness of the round's input relation.
+- on a valid output, the leaf map gives a witness of the round's leaf state: the round's input
+  relation holds at it, or the round's bad event has happened on the transcript.
 
 The fold rounds and the final fold use the leaf map `fun _ _ p => p`: they return the candidate
 polynomial after the round unchanged. That polynomial comes from the extraction at the end of the
@@ -620,8 +621,10 @@ extractor interpolates on `D` distinct points of `S`, and the interpolant is `u`
 interpolant has degree less than `|S| < D` and agrees with the word on `S` by construction.
 
 The lemma states interpolation and agreement on `S`, and nothing more. The corollary also states
-binding: under its hypotheses (`δ ≤ θ` and `δ ≤ 1 - ρ`) enough positions pass to determine a
-unique codeword, and interpolating any `D` of them recovers it. `extractPolynomial_spec` states no
+binding. From a safe prefix, with at least one query, its lower bound on the probability that the
+query round's state becomes true gives a passing density of at least `1 - δ`. The radius
+conditions `δ ≤ θ` and `δ ≤ 1 - ρ` then give enough passing positions to determine a unique
+codeword, and interpolating any `D` of them recovers it. `extractPolynomial_spec` states no
 uniqueness. For large `θ` its hypothesis allows fewer than `D` passing positions, even none. For
 example, take the honest committed words, `d = 1` and `θ = 1`, and change the final constant by
 one. Every fold challenge is safe, the final polynomial still has degree less than `d`, and no
@@ -670,8 +673,8 @@ The differences:
   polynomial. The converse fails. The query round's leaf state can be true on a rejected
   transcript, for example when the extracted polynomial is close to the input word but some
   sampled fold check fails.
-- **The radius.** Definition 4.2 asks for one state function and one extractor for all radii,
-  with a closed proximity bound. `fri_rbrKnowledgeSoundness` is stated for one `δ` (and one `θ`),
+- **The radius.** Definition 4.2 asks for one state function and one extractor for every radius
+  in its range `0 < δ < δ⋆`, with a closed proximity bound. `fri_rbrKnowledgeSoundness` is stated for one `δ` (and one `θ`),
   and each instance asserts its own state function. The leaf algorithm `extractPolynomial` reads
   neither `θ` nor `δ`, but no theorem states that one state function serves every radius. The
   input relation uses strict distance, `< δ`, where the paper's bound is closed.
