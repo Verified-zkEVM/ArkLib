@@ -8,14 +8,20 @@ section 6) with the folder `ArkLib/ProofSystem/Sumcheck/Relative/`:
 
 - `Basic.lean`: claims, input oracles, the round protocol and the honest round message, which do
   not depend on the summand (the contents of #1719 before its round, without its round check);
-- `Summand.lean`: the structure `Summand`, its language, `oracleSummand` and `recordChallenges`;
+- `Summand.lean`: the structure `Summand`, its language, `oracleSummand`, `recordChallenges`,
+  the product `mul` and the `eq`-weighted summand `eqWeighted`;
 - `Round.lean`: `Summand.round` and its completeness and round-by-round soundness;
-- `Chain.lean`: `Summand.chain` and its completeness, round-by-round soundness and soundness.
+- `Chain.lean`: `Summand.chain` and its completeness, round-by-round soundness and soundness;
+- `ZeroCheck.lean`: the zero-check round `Summand.zeroCheckRound` and its completeness and
+  round-by-round soundness (section 6, item 1);
+- `FinalEval.lean`: the program `Summand.FinalEval` and the final check `FinalEval.finalCheck`
+  (section 6, item 3).
 
 The record also fixes what Sum-check leaves to functional commitments and to the compiler, and
 how code-presented summands (BaseFold, FRI-Binius, WHIR, Blaze) and knowledge soundness extend
 the design. Sections 1 and 2 document existing code and quote it. Sections 3 to 6 describe
-intended work: their Lean blocks are intended, not existing. Section 6 of D13 described the
+intended work: their Lean blocks are intended, not existing. The exceptions are the parts of
+section 6, items 1, 3 and 5, that name existing declarations. Section 6 of D13 described the
 layout of #1719; this record supersedes that section and leaves the rest of D13 unchanged.
 
 ## Context
@@ -36,10 +42,10 @@ Legacy ArkLib handles the second row by lifting plain Sum-check into the larger 
 witness-mode Sum-check (`ArkLib/ProofSystem/Sumcheck/Structured.lean`) for the fourth row. Each
 variant has its own definitions and proofs. This record gives Sum-check one presentation of the
 summand, which covers the first three rows with one round, one chain and one set of security
-theorems. The code instantiates the first row. The second and third rows need the `eq`-weighted
-and product summands of section 6, which need new CompPoly lemmas, and the zero-check reduction
-that draws `τ` before Sum-check starts. The record also names the extension that the fourth row
-needs (section 4).
+theorems. The code instantiates the first row. It also has the `eq`-weighted and product
+summands of section 6 and the zero-check round that draws `τ` before Sum-check starts. Composing
+that round with the Sum-check rounds is intended, not existing. The record also names the
+extension that the fourth row needs (section 4).
 
 ## Decision
 
@@ -385,21 +391,30 @@ with the per-challenge errors that `rbrStages_error_le` bounds. A knowledge-stag
 as `StageChain.RbrKnowledgeStages.iterateDown` becomes useful only for a client with nontrivial
 witnesses: `CodeSummand` (section 4) or a compiled argument (section 3).
 
-### 6. Instances and follow-ups (intended)
+### 6. Instances and follow-ups
+
+Items 1, 3 and 5 describe existing code where they name declarations in
+`ArkLib/ProofSystem/Sumcheck/Relative/`. The rest of this section is intended work.
 
 1. **The `eq`-weighted summand.** Zero-checks and Spartan weight a summand `G` of degree `degG` by
    `eq(τ, ·)`. Since the factor `1 − τ₀` needs subtraction, the weighted summand is defined over a
    commutative ring. It has degree `degG + 1`, the statement `G.Stmt k × R × (Fin k → R)` with
    `G`'s statement, a scalar `c` and the remaining coordinates of `τ`, and the oracles and
    `fixOracle` of `G`. Its summand is `c · eq(τ, ·) · G.poly g o`, and
-   `fixStmt r (g, c, τ) = (G.fixStmt r g, c · (τ₀ r + (1 − τ₀)(1 − r)), Fin.tail τ)`. Its
-   `poly_fix` needs `partialEvalFirst` to commute with products, and its degree bound needs
-   `degreeOf_mul_le`. CompPoly has neither lemma yet (`partialEvalFirst_mul`, `degreeOf_mul_le`).
-   The random choice of `τ` stays in the preceding zero-check reduction. That reduction needs the
-   Boolean domain `D = ![0, 1]`: it turns the claim that `G` vanishes on `{0, 1}^k` into the
-   Sum-check claim `∑_{y} eq(τ, y) · G(y) = 0` with `c = 1`. The sum is the multilinear extension
-   of `G` on the cube, evaluated at `τ`. If `G` is nonzero somewhere on the cube, a uniform `τ`
-   makes the sum zero with probability at most `k / |R|`, for a finite integral domain `R`. On
+   `fixStmt r (g, c, τ) = (G.fixStmt r g, c · (τ₀ r + (1 − τ₀)(1 − r)), Fin.tail τ)`. This is
+   `Summand.eqWeighted` with `eqWeighted_fixStmt` and `mem_eqWeighted_language`. Its weight is
+   `CPoly.CMvPolynomial.eqPolynomial τ` (`ArkLib/ToCompPoly/Multivariate/Eq.lean`). Its
+   `poly_fix` uses CompPoly's `CMvPolynomial.partialEvalFirst_mul`, and its degree bound uses
+   `CPoly.degreeOf_mul_le`.
+   The random choice of `τ` stays in the preceding zero-check round, `Summand.zeroCheckRound`
+   (`ZeroCheck.lean`). That round needs the Boolean domain `D = ![0, 1]`: it turns the claim that
+   `G` vanishes on `{0, 1}^k` (`zeroCheckLanguage`) into the Sum-check claim
+   `∑_{y} eq(τ, y) · G(y) = 0` with `c = 1` (`zeroCheckRound_completeness`). The sum is the
+   multilinear extension of `G` on the cube, evaluated at `τ`. If `G` is nonzero somewhere on the
+   cube, a uniform `τ` makes the sum zero with probability at most `k / |R|`, for a finite integral
+   domain `R` (`prob_mem_eqWeighted_language_le`, `zeroCheckRound_rbrSoundness`). Composing the
+   round with `G.eqWeighted.chain ![0, 1] k` is intended, not existing, and so is the rest of this
+   item. On
    another domain the Boolean weight fails: with one variable, `R = 𝔽₃` and `D = [0, 1, 2]`, the
    sum of `τ y + (1 − τ)(1 − y)` over `D` is `0` for every `τ`. There the weight is a product of
    the Lagrange basis polynomials of `D`, with degree `d − 1` in each variable. This construction
@@ -420,22 +435,27 @@ witnesses: `CodeSummand` (section 4) or a compiled argument (section 3).
    queries, let `poly x b` be the constant `b` at every arity, and let `fixOracle r` be the
    identity. This summand satisfies `poly_fix`, and two values of `b` give different true targets
    while every query program sees the same answers. Openings for this query interface cannot tell
-   them apart either. A final check is therefore a capability in addition to `Summand`:
+   them apart either. A final check is therefore a capability in addition to `Summand`,
+   `Summand.FinalEval` (`FinalEval.lean`):
 
    ```lean
-   -- intended, not existing
-   structure Summand.FinalEval (S : Summand R deg) where
-     /-- Compute the constant summand of a final claim from queries to its oracles. -/
-     eval (x : S.Stmt 0) : OracleComp (S.Oracle 0).spec R
+   structure Summand.FinalEval (S : Summand R deg) : Type 1 where
+     eval (x : S.Stmt 0) : Choreo.VerifierComp (.base (S.Oracle 0)) R
      eval_eq (x : S.Stmt 0) (o : (S.Oracle 0).Data) :
-       simulateQ ((S.Oracle 0).answer o) (eval x) = (S.poly x o).val.eval Fin.elim0
+       (eval x).eval (c := .base (S.Oracle 0)) o = ([], (S.poly x o).val.eval Fin.elim0)
    ```
 
-   For `oracleSummand`, `eval ()` is the one query at the empty point. A final stage runs
-   `eval x`, compares the result with the target, and is appended to the chain without changing
-   the existing definitions. A program `eval` exists only if the constant `S.poly x o` depends on
-   `o` only through the answers of the bundle. This is D10's extensionality criterion, applied to
-   the final claim. Spartan's first Sum-check has such a program, with
+   An earlier sketch typed `eval x` as an `OracleComp (S.Oracle 0).spec R` and stated `eval_eq`
+   through `simulateQ`. A `Choreo.VerifierComp` is the type of a `verifier runs` line, and its
+   interpreter `VerifierComp.eval` runs under `#eval`. The programs `FinalEval.oracleSummand`
+   (`eval ()` is the one query at the empty point), `FinalEval.recordChallenges`, `FinalEval.mul`
+   and `FinalEval.eqWeighted` exist. The protocol block `E.finalCheck` runs `E.eval x` and checks
+   the result against the target. It accepts exactly the claims of `S.language D 0`
+   (`decisionOn_finalCheck`), and it is perfectly complete and sound with error `0`
+   (`finalCheck_completeness`, `finalCheck_rbrSoundness`, `finalCheck_soundness`). Appending it to
+   the chain is intended, not existing. A program `eval` exists only if the constant `S.poly x o`
+   depends on `o` only through the answers of the bundle. This is D10's extensionality criterion,
+   applied to the final claim. Spartan's first Sum-check has such a program, with
    `Spartan.VirtualOracle.first` as the reference computation. That function takes the original
    `τ`, the full row point and the original matrix tables. Its counterpart at arity zero queries
    each restricted matrix table at the empty row point and every Boolean column, queries the
@@ -443,12 +463,11 @@ witnesses: `CodeSummand` (section 4) or a compiled argument (section 3).
    to each matrix table. Spartan instead has the prover send `Az(r)`, `Bz(r)` and `Cz(r)`, and
    checks them with its second Sum-check.
 4. **Spartan's handoff and second Sum-check.** This item sketches how the first chain hands its
-   final claim to Spartan's second Sum-check. Like the rest of this section it is intended work,
-   not existing code. The legacy files it cites (`ArkLib/ProofSystem/Spartan/`) fix the
-   mathematics. Write `ℓ_m` and `ℓ_n` for the numbers of row and column variables, `M_A`, `M_B`
-   and `M_C` for the multilinear extensions of the matrices, `Z` for the multilinear extension of
-   the assignment built from the public input `x` and the witness, and `ρ_A`, `ρ_B`, `ρ_C` for the
-   batching coefficients. The domain is `D = ![0, 1]`.
+   final claim to Spartan's second Sum-check. It is intended work, not existing code. The legacy
+   files it cites (`ArkLib/ProofSystem/Spartan/`) fix the mathematics. Write `ℓ_m` and `ℓ_n` for the
+   numbers of row and column variables, `M_A`, `M_B` and `M_C` for the multilinear extensions of the
+   matrices, `Z` for the multilinear extension of the assignment built from the public input `x` and
+   the witness, and `ρ_A`, `ρ_B`, `ρ_C` for the batching coefficients. The domain is `D = ![0, 1]`.
 
    - **The first chain's final claim.** The first chain runs the `eq`-weighted summand of item 1
      with `G` of item 2 and degree `3` over the `ℓ_m` row variables, from the claim with target
@@ -495,16 +514,17 @@ witnesses: `CodeSummand` (section 4) or a compiled argument (section 3).
 
    The two chains add `3 ℓ_m / |R|` and `2 ℓ_n / |R|`. With the zero-check's `ℓ_m / |R|` and
    batching's `1 / |R|`, the total is the legacy ledger `(4 ℓ_m + 2 ℓ_n + 1) / |R|`
-   (`Spartan.totalError`, `Spartan.error_ledger`). Open: the degree bounds and `poly_fix` of the
-   two Spartan summands need proofs in a Spartan port, and the degree bounds need the CompPoly
-   lemmas of item 1. The composition of the five stages into one reduction is also open.
+   (`Spartan.totalError`, `Spartan.error_ledger`). Open: the degree bounds and `poly_fix` of the two
+   Spartan summands need proofs in a Spartan port. The composition of the five stages into one
+   reduction is also open.
 5. **The product summand.** GKR and HyperPlonk multiply summands, and so does the `m · t` summand
    of `Structured.lean`, whose committed factor `t` also needs section 4. The product of summands
    `S₁` and `S₂` with degrees `deg₁` and `deg₂` has degree `deg₁ + deg₂` and the statement
    `S₁.Stmt k × S₂.Stmt k`. If the factors have independent oracles, the product uses the bundle
-   `(S₁.Oracle k).sum (S₂.Oracle k)` and fixes it with `OracleMap.par`. If they share oracles, as
-   the wiring and layer polynomials of GKR do, the product uses one bundle and fixes that agree on
-   it. The product needs the same two CompPoly lemmas as item 1.
+   `(S₁.Oracle k).sum (S₂.Oracle k)` and fixes it with `OracleMap.par`. This is `Summand.mul`,
+   with `mem_mul_language`. It uses the same two CompPoly lemmas as item 1. Intended, not
+   existing: if the factors share oracles, as the wiring and layer polynomials of GKR do, the
+   product uses one bundle and fixes that agree on it.
 6. **Out of scope.** Hachi's Sum-check (`ArkLib/Commitments/Functional/Hachi/Sumcheck/`) proves
    vector claims with special soundness. LogUp and other lookup arguments sum fractions. Neither
    fits a scalar summand, and neither is planned here.
