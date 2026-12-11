@@ -1,6 +1,7 @@
 # D21. Sum-check rounds with codecs and rules
 
-**Status:** Proposed: awaiting maintainer approval.
+**Status:** Proposed: the maintainer accepted the four design choices of section 11 on
+2026-12-11. The record is approved when PR 1 merges.
 **Implemented by:** PR 1 of section 9 (not yet opened), then the later PRs of section 9.
 **Scope:** The round of the relative Sum-check (`ArkLib/ProofSystem/Sumcheck/Relative/`) becomes
 generic in two things: how the round polynomial travels from prover to verifier (the *codec*),
@@ -703,21 +704,24 @@ and the Basefold stack need not wait for it.
 
 ## 11. Open items
 
-**Questions for the maintainer.** These are open until the maintainer answers. The record will
-state the answers here.
+**Questions for the maintainer.** The maintainer answered these four questions on 2026-12-11
+and accepted the recommendation in each.
 
 1. PR 1 scope: coefficient codecs in PR 1 and evaluation codecs in a PR 1b (recommended), or all
-   four codecs in PR 1, as the survey planned.
+   four codecs in PR 1, as the survey planned. **Answer:** PR 1 has `plain` and `omitCoeff`, and
+   PR 1b has `evals` and `evalsOmit`.
 2. The check: one decoded check for every codec (decision 1, recommended), or a check supplied by
-   each codec with a law (section 8).
+   each codec with a law (section 8). **Answer:** one decoded check for every codec.
 3. The API: new `roundWith` and `sumcheckWith` beside unchanged `round` and `sumcheck`
    (decision 5, recommended), or a default codec argument on `round` and `sumcheck`.
+   **Answer:** new `roundWith` and `sumcheckWith`, equal to `round` and `sumcheck` at
+   `Codec.plain` by `rfl`.
 4. PR 3: a separate weighted structure that pairs a summand with its grid and weights and leaves
    `Summand` unchanged (recommended), or a weight field with default `1` in `Summand`, as the
    survey proposed. The grid is an argument of the round today, not a field of `Summand`. A
    weight field would therefore also need the grid in `Summand`. A separate structure reuses
    `poly_fix` and `FinalEval`, has a weight-one specialization, and changes only the consumers
-   that choose the weighted protocol.
+   that choose the weighted protocol. **Answer:** a separate weighted structure.
 
 **Claims of the survey that are not verified.** The survey could not verify these. They stay open
 until a PR that relies on one of them checks it.
