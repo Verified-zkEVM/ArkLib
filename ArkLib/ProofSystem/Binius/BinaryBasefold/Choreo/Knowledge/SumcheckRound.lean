@@ -36,8 +36,9 @@ A challenge is bad when some `t` gives the state after it and not the state befo
 the fresh folding bad event of block `b` (`FreshBlockBadEvent`), such a `t` is close to `f⁽⁰⁾`, has
 `h ≠ hᵢ`, and has `h(r'ᵢ) = hᵢ(r'ᵢ)` (`closeToCommitment_of_badChallenge`). Closeness determines
 `t` before `r'ᵢ` is drawn (`closeToCommitment_unique`). The union over `t` therefore collapses to
-one witness (`RBRKnowledgeTree.prEvent_exists_le_add_of_unique`), for which Schwartz–Zippel gives
-`2 / |L|`. The fresh folding bad event has probability at most `|S⁽ϑ⁽ᵇ⁺¹⁾⁾| / |L|`
+one witness (VCVio's `prEvent_le_prEvent_add_prEvent_of_imp` and
+`prEvent_exists_and_le_of_subsingleton`), for which Schwartz–Zippel gives `2 / |L|`. The fresh
+folding bad event has probability at most `|S⁽ϑ⁽ᵇ⁺¹⁾⁾| / |L|`
 (`prob_incrementalFoldingBadEvent_fresh_le`), and `|S⁽ϑ⁽ᵇ⁺¹⁾⁾| = 2 ^ (ℓ + R - ϑ(b + 1))`.
 
 ## Main definitions
@@ -225,11 +226,17 @@ theorem sumcheckRound_rbrKnowledgeSoundness (hbasis : ∀ j : Fin d, β j = β' 
       roundStateAfterChallenge 𝔽q β' hrate β r b j ((s, r'), w) h y t] ≤
         roundKnowledgeError L (ϑ * (k + 1)) R ϑ b _
     have hbad := closeToCommitment_of_badChallenge 𝔽q β' hrate β r ((s, r'), w) h
-    refine (RBRKnowledgeTree.prEvent_exists_le_add_of_unique ($ᵗ L)
-      (FreshBlockBadEvent 𝔽q β' hrate b j r' w) _ (CloseToCommitment 𝔽q β' hrate β (w 0))
-      (fun _ _ => closeToCommitment_unique 𝔽q β' hrate hbasis (by omega))
-      (fun y t ht hf => (hbad y t ht.1 ht.2 hf).1) (ε := 2 / Fintype.card L)
-      fun t₀ _ => ?_).trans ?_
+    -- outside the fresh bad event, a bad witness is the unique `t` close to `f⁽⁰⁾`
+    refine (prEvent_le_prEvent_add_prEvent_of_imp ($ᵗ L)
+      (q := FreshBlockBadEvent 𝔽q β' hrate b j r' w)
+      (r := fun y => ∃ t, CloseToCommitment 𝔽q β' hrate β (w 0) t ∧
+        (¬ FreshBlockBadEvent 𝔽q β' hrate b j r' w y ∧
+          (¬ roundStateAfterMessage 𝔽q β' hrate β r b j ((s, r'), w) h t ∧
+            roundStateAfterChallenge 𝔽q β' hrate β r b j ((s, r'), w) h y t)))
+      fun y ⟨t, ht⟩ hr => by_contra fun hf => hr ⟨t, (hbad y t ht.1 ht.2 hf).1, hf, ht⟩).trans
+      ((add_le_add le_rfl (prEvent_exists_and_le_of_subsingleton ($ᵗ L)
+        (CloseToCommitment 𝔽q β' hrate β (w 0)) _ (ε := 2 / Fintype.card L) (fun t₀ _ => ?_)
+        fun _ h₁ _ h₂ => closeToCommitment_unique 𝔽q β' hrate hbasis (by omega) h₁ h₂)).trans ?_)
     · by_cases hne : h = honestMessage r t₀ r'
       · exact (prEvent_eq_zero_of_forall_not _ _ fun y hy =>
           (hbad y t₀ hy.2.1 hy.2.2 hy.1).2.1 hne).trans_le bot_le

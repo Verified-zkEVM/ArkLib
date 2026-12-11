@@ -68,8 +68,6 @@ each input statement, adds the root extraction into the input relation and gives
   `Verifier.rbrKnowledgeSoundnessOfNodes`.
 * `RBRKnowledgeCert.oracleVerifier_rbrKnowledgeSoundnessOfNodes`: the same for an oracle verifier,
   `OracleVerifier.rbrKnowledgeSoundnessOfNodes`.
-* `RBRKnowledgeTree.prEvent_exists_le_add_of_unique`: the bound of a challenge node when, outside
-  an event, at most one witness can make the challenge bad.
 
 ## Implementation notes
 
@@ -477,34 +475,6 @@ theorem stateAt_challengeBound : {p : FreeM P Unit} → {Wit : Type} → {good :
           rcases history with ⟨⟨y, hy⟩, rest⟩
           cases hy
           exact stateAt_challengeBound (k y) tail h rest
-
-/-! ### Bounds at challenge nodes -/
-
-/-- **Collapsing the union over witnesses** in the bound of a challenge node. The bound asks for
-the probability that *some* witness `w` makes the challenge `a` bad (`P a w`). Suppose that,
-outside an event `E` of the challenge, every witness with `P a w` satisfies `U w`, a predicate
-that does not read the challenge and holds for at most one witness. Then the probability is at
-most that of `E` plus `ε`, a bound on the probability that the one witness with `U` makes the
-challenge bad outside `E`.
-
-Uniqueness of the bad witness at each challenge separately would not suffice: each challenge
-could then have its own bad witness, and the union could cover every challenge. -/
-theorem prEvent_exists_le_add_of_unique {α Wit : Type} (D : ProbComp α) (E : α → Prop)
-    (P : α → Wit → Prop) (U : Wit → Prop) (hU : ∀ w w', U w → U w' → w = w')
-    (hP : ∀ a w, P a w → ¬ E a → U w) {ε : ℝ≥0∞}
-    (hε : ∀ w, U w → Pr{let a ← D}[¬ E a ∧ P a w] ≤ ε) :
-    Pr{let a ← D}[∃ w, P a w] ≤ Pr{let a ← D}[E a] + ε := by
-  classical
-  by_cases hex : ∃ w₀, U w₀
-  · obtain ⟨w₀, hw₀⟩ := hex
-    refine (prEvent_mono D _ (fun a => E a ∨ (¬ E a ∧ P a w₀)) fun a ⟨w, hw⟩ => ?_).trans
-      ((prEvent_or_le D _ _).trans (add_le_add le_rfl (hε w₀ hw₀)))
-    by_cases ha : E a
-    · exact .inl ha
-    · exact .inr ⟨ha, hU w w₀ (hP a w hw ha) hw₀ ▸ hw⟩
-  · refine (prEvent_mono D _ E fun a ⟨w, hw⟩ => ?_).trans le_self_add
-    by_contra ha
-    exact hex ⟨w, hP a w hw ha⟩
 
 end RBRKnowledgeTree
 
