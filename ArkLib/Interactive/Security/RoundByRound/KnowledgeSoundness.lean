@@ -62,6 +62,17 @@ names the bad challenges. Its `LocallyBounded` is the bound of Definition 4.2 fo
 state function, and `rbrKnowledgeSoundness_iff_exists_locallyBounded` shows that
 `rbrKnowledgeSoundness` is the existence of a locally bounded one.
 
+## Statement maps
+
+The witness types, the state and the extraction maps all take the input statement. The state
+function may therefore differ from one statement to the next, and
+`KnowledgeStateFunction.comapFamily` uses this. It takes a state function `F r` for each parameter
+`r` and builds one for statements `x` of another type. At `x`, it is `F (param x)` read at the
+statement `f x`. `rbrKnowledgeSoundness_comap` transfers round-by-round knowledge soundness along
+it. The draw and the error take no statement, and they must be the same for every `r`. A protocol
+whose later steps depend on a value of its input is a case of this: the value is the parameter,
+read from the statement.
+
 ## Oracle verifiers
 
 `OracleVerifier.rbrKnowledgeSoundness` is round-by-round knowledge soundness of the plain verifier
@@ -85,7 +96,8 @@ transcripts of the oracle protocol.
   one instance per `δ`, and each instance chooses its own state function. This gives a family
   `F_δ`, not the single state function and extractor for every `δ` that Definition 4.2 asks
   for. Putting `δ` into the statement instead gives one function, but then its maps may read
-  `δ`. No theorem here relates either encoding to Definition 4.2.
+  `δ`. `rbrKnowledgeSoundness_comap` derives the second encoding from the first, when every `δ`
+  has the same draw and error. No theorem here relates either encoding to Definition 4.2.
 * **The error.** In Definition 4.2 the error `ε_i(x, δ)` may depend on the input. Here the error
   `ε pathPrefix h history` depends on the partial transcript but takes no statement
   (`PrefixError`). One bound must therefore hold for every statement.
@@ -169,6 +181,33 @@ structure KnowledgeStateFunction (protocol : FreeM P Unit) (StmtIn : Type)
     validOutput stmt (PartialTranscriptAt.complete roles pathPrefix history) wit →
       toFun stmt pathPrefix history (extractLeaf stmt pathPrefix history wit)
 
+variable {roles} in
+/-- **A knowledge state function along statement maps, from a family.** Let `F r` be a knowledge
+state function for each parameter `r`. This is the knowledge state function for statements
+`x : StmtIn'` whose witness types, state and maps at `x` are those of `F (param x)` at the
+statement `f x`. Its input relation and valid outputs at `x` are those of the parameter `param x`
+at `f x`. For one function and no family, `KnowledgeStateFunction.comap`
+(`Composition/RoundByRoundKnowledge.lean`) also maps the witnesses. -/
+def KnowledgeStateFunction.comapFamily {protocol : FreeM P Unit} {ρ : Type*}
+    {StmtIn StmtIn' : Type} {W : ρ → StmtIn → Generic.Transcript roles protocol → Type}
+    {WitIn : ρ → StmtIn → Type} {relIn : (r : ρ) → (stmt : StmtIn) → WitIn r stmt → Prop}
+    {validOutput : (r : ρ) → (stmt : StmtIn) → (tr : Generic.Transcript roles protocol) →
+      W r stmt tr → Prop}
+    (F : (r : ρ) →
+      KnowledgeStateFunction roles protocol StmtIn (W r) (WitIn r) (relIn r) (validOutput r))
+    (param : StmtIn' → ρ) (f : StmtIn' → StmtIn) :
+    KnowledgeStateFunction roles protocol StmtIn' (fun x => W (param x) (f x))
+      (fun x => WitIn (param x) (f x)) (fun x => relIn (param x) (f x))
+      (fun x => validOutput (param x) (f x)) where
+  Witness x := (F (param x)).Witness (f x)
+  toFun x := (F (param x)).toFun (f x)
+  extractRoot x := (F (param x)).extractRoot (f x)
+  extractStep x := (F (param x)).extractStep (f x)
+  extractLeaf x := (F (param x)).extractLeaf (f x)
+  emptyTranscript x := (F (param x)).emptyTranscript (f x)
+  proverMove pathPrefix history x := (F (param x)).proverMove pathPrefix history (f x)
+  fullTranscript pathPrefix history x := (F (param x)).fullTranscript pathPrefix history (f x)
+
 /-- Round-by-round knowledge soundness for any role assignment `l`. Some knowledge state function
 `F` satisfies: for every input, every receiver cursor `pathPrefix` and every history at
 it, the challenge is bad with probability at most `ε pathPrefix h history`. A challenge is bad
@@ -201,6 +240,31 @@ abbrev rbrKnowledgeSoundnessOfNodes {P : PFunctor.{uA, 0}} (roles : PFunctor.Len
       ℝ≥0∞) : Prop :=
   rbrKnowledgeSoundness roles protocol relIn validOutput
     (PrefixDraw.ofNodes roles draw) (PrefixError.ofNodes roles ε)
+
+/-- **Round-by-round knowledge soundness along statement maps, from a family.** For every
+parameter `r`, let the protocol be round-by-round knowledge sound from `relIn r` to
+`validOutput r`, with one draw and one error for all `r`. Then it is round-by-round knowledge sound
+for statements `x : StmtIn'`, from `relIn (param x) (f x)` to `validOutput (param x) (f x)`, with
+the same draw and error. At `x`, the knowledge state function is the one for the parameter
+`param x`, read at the statement `f x` (`KnowledgeStateFunction.comapFamily`).
+
+Two cases are common. For a constant family, this is precomposition with the statement map `f`.
+For `f := id`, the parameter `param x` is part of the statement: the later steps of a protocol may
+depend on a value of its input. -/
+theorem rbrKnowledgeSoundness_comap {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly}
+    {protocol : FreeM P Unit} {ρ : Type*} {StmtIn StmtIn' : Type} {WitIn : ρ → StmtIn → Type}
+    {W : ρ → StmtIn → Generic.Transcript roles protocol → Type}
+    {relIn : (r : ρ) → (stmt : StmtIn) → WitIn r stmt → Prop}
+    {validOutput : (r : ρ) → (stmt : StmtIn) → (tr : Generic.Transcript roles protocol) →
+      W r stmt tr → Prop}
+    {draw : PrefixDraw roles ProbComp protocol} {ε : PrefixError roles protocol}
+    (param : StmtIn' → ρ) (f : StmtIn' → StmtIn)
+    (h : ∀ r, rbrKnowledgeSoundness roles protocol (relIn r) (validOutput r) draw ε) :
+    rbrKnowledgeSoundness roles protocol (WitIn := fun x => WitIn (param x) (f x))
+      (W := fun x => W (param x) (f x)) (fun x => relIn (param x) (f x))
+      (fun x => validOutput (param x) (f x)) draw ε := by
+  choose F hF using h
+  exact ⟨.comapFamily F param f, fun x => hF (param x) (f x)⟩
 
 /-- Round-by-round knowledge soundness of a plain verifier: `Interactive.rbrKnowledgeSoundness`
 for `plainRoles`.
