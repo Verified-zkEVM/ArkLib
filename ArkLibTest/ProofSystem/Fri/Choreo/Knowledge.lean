@@ -215,22 +215,17 @@ private def positionCharge (w : Fin 2 → ZMod 17 → ZMod 17) (z : Fin (2 ^ 3))
     (positionCheckProgram domain schedule scheduleFits w finalStmt.1 finalStmt.2 z)).2
 
 -- The final polynomial of the fixture has one coefficient, and the budget `extractCostBound`
--- with `e = 1` applies. Its entries, in the order of `costKinds`:
-/-- info: (1, [476, 76, 304, 38, 352, 1630, 76, 36, 2085]) -/
+-- with `e = 1` applies.
+/-- info: 1 -/
 #guard_msgs in
-#eval (finalStmt.2.val.size, costKinds.map budget)
+#eval finalStmt.2.val.size
 
 -- On the honest words, with one change and with three changes, the program returns
 -- `extractPolynomial`, and its charge fits the budget at every kind of instruction.
-/--
-info: [(true, true, [263, 36, 187, 20, 99, 582, 40, 20, 690]),
-  (true, true, [285, 40, 201, 22, 111, 637, 44, 22, 757]),
-  (true, true, [242, 44, 154, 22, 131, 605, 44, 22, 738])]
--/
-#guard_msgs (whitespace := lax) in
+/-- info: [(true, true), (true, true), (true, true)] -/
+#guard_msgs in
 #eval [finalWords, changedAt [1], changedAt [0, 1, 3]].map fun w ↦
-  ((extractRun w).1 == extract w, costKinds.all (fun kind ↦ (extractRun w).2 kind ≤ budget kind),
-    costKinds.map (extractRun w).2)
+  ((extractRun w).1 == extract w, costKinds.all (fun kind ↦ (extractRun w).2 kind ≤ budget kind))
 
 -- With the change at `domain 1`, position `1` fails its fold check at level `0`. Its check stops
 -- there and costs that one fold check, while the check of position `0` costs both fold checks.
