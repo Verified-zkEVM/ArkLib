@@ -27,9 +27,10 @@ The knowledge, state-restoration and measured-extraction results are generic def
 theorems. Sum-check, checked Sum-check and the zero-check are round-by-round knowledge sound with
 witness `Unit`, which follows from their round-by-round soundness
 (`Sumcheck.Relative.Summand.sumcheck_rbrKnowledgeSoundness`, and the checked and zero-check forms
-in `Sumcheck/Relative/Checked.lean`). The interaction-layer Sumcheck used to instantiate the
-knowledge notions by transfer from the legacy layer; a PR of 2026-12-10 removed those transfers
-with the rest of the old interaction-layer Sumcheck. What remains open: no protocol under
+in `Sumcheck/Relative/Checked.lean`). FRI is round-by-round knowledge sound with a computable
+extractor (`Fri.Choreo.fri_rbrKnowledgeSoundness`). The interaction-layer Sumcheck used to
+instantiate the knowledge notions by transfer from the legacy layer; a PR of 2026-12-10 removed
+those transfers with the rest of the old interaction-layer Sumcheck. What remains open: no protocol under
 `ArkLib/ProofSystem/` instantiates the state-restoration or measured-extraction certificates or
 proves plain (not round-by-round) interaction-layer knowledge soundness, there is no
 interaction-layer rewinding extractor, and state restoration does not yet cover an adversary
