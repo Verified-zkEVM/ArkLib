@@ -67,8 +67,8 @@ section 7.3. Each one has the new definition on the left and the legacy form on 
 * **Hypotheses.** The section variables are those of the legacy domains: a field `𝔽q` with two
   elements, an `𝔽q`-algebra `L`, and `Fact (LinearIndependent 𝔽q β')`. The encoding needs
   `β₀ = 1` as well. The new `novelEval` multiplies by `x` at level `0`, where CompPoly's novel basis
-  multiplies by `Ŵ₀(x) = x / β₀`. The legacy `fold`, `iteratedFold`, `quotientFiber` and
-  `polyToOracleFunc` take `[NeZero R]`, and the statements about them take it too.
+  multiplies by `Ŵ₀(x) = x / β₀`. The legacy `fold`, `iteratedFold` and `quotientFiber` take
+  `[NeZero R]`, and the statements about them take it too.
 * **Indices.** The new definitions index levels by natural numbers and the legacy ones by
   `Fin d`. The statements about the fold take the legacy indices `i dest : Fin d` with the
   hypotheses `(dest : ℕ) = i + m` that the legacy definitions need, instead of building them
@@ -103,13 +103,6 @@ omit [Fintype 𝔽q] hF₂ in
 /-- The characteristic of `𝔽q` is a prime, as CompPoly's domains require. -/
 local instance instFactPrimeRingCharBridge [Finite 𝔽q] : Fact (Nat.Prime (ringChar 𝔽q)) :=
   ⟨CharP.prime_ringChar 𝔽q⟩
-
-omit [Fintype L] [DecidableEq L] in
-include hF₂ in
-/-- An algebra over a field with two elements has characteristic `2`. -/
-theorem charP_two_of_algebra : CharP L 2 := by
-  have : CharP 𝔽q 2 := charP_of_card_eq_prime hF₂.out
-  exact (Algebra.charP_iff 𝔽q L 2).mp this
 
 variable {d : ℕ} [NeZero d] {β' : Fin d → L} [Fact (LinearIndependent 𝔽q β')] {β : ℕ → L}
 
@@ -152,7 +145,7 @@ omit [DecidableEq L] in
 theorem quotientMap_eq_eval_qMap (hb : ∀ j : Fin d, β j = β' j) (i : Fin d)
     (hi : (i : ℕ) + 1 < d) (x : L) :
     quotientMap β i x = (qMap 𝔽q β' i hi).eval x := by
-  have := charP_two_of_algebra 𝔽q (L := L)
+  have : CharP L 2 := (Algebra.charP_iff 𝔽q L 2).mp (charP_of_card_eq_prime hF₂.out)
   rw [qMap, eval_mul, eval_C, Polynomial.prod_poly_sub_C_eq_poly_pow_card_sub_poly_in_L,
     eval_sub, eval_pow, eval_X, hF₂.out, quotientMap,
     subspaceVanishing_eq_eval_W 𝔽q hb i, subspaceVanishing_eq_eval_W 𝔽q hb ⟨i + 1, hi⟩,
@@ -350,7 +343,7 @@ theorem encode_eq_eval_polynomialFromNovelCoeffs (hb : ∀ j : Fin d, β j = β'
     {ℓ : ℕ} (hℓ : ℓ ≤ d) (t : Input L 1 ℓ) (x : L) :
     encode β t x =
       (polynomialFromNovelCoeffsF₂ 𝔽q β' ℓ hℓ fun ω => lagrangeCoeffs t ω : L[X]).eval x := by
-  have := charP_two_of_algebra 𝔽q (L := L)
+  have : CharP L 2 := (Algebra.charP_iff 𝔽q L 2).mp (charP_of_card_eq_prime hF₂.out)
   rw [encode, novelEval_zero_eq_coset β hβ₀
     (fun j hj => subspaceVanishing_self_ne_zero 𝔽q hb (by omega))]
   exact Coset.novelEval_eq_eval_polynomialFromNovelCoeffs (𝔽q := 𝔽q) hb hℓ _ _ (fun _ => rfl) x
@@ -367,7 +360,7 @@ theorem lagrangeCoeffs_eq_eval_bitsOfIndex {ℓ : ℕ} (t : Input L 1 ℓ)
 /-- **The commitment on `S⁽⁰⁾` is the legacy first oracle**: restricted to `S⁽⁰⁾`, `encode β t`
 is `polyToOracleFunc` of `polynomialFromNovelCoeffsF₂` on the values `t(bitsOfIndex ω)`, the form
 in which the legacy relations state the first oracle. -/
-theorem encode_eq_polyToOracleFunc [Fact (β' 0 = 1)] [NeZero R]
+theorem encode_eq_polyToOracleFunc [Fact (β' 0 = 1)]
     (hb : ∀ j : Fin d, β j = β' j) {ℓ : ℕ} (h : ℓ + R < d) (t : Input L 1 ℓ) :
     (fun y : sDomain 𝔽q β' h 0 => encode β t y) =
       polyToOracleFunc 𝔽q β' (h_ℓ_add_R_rate := h) (domainIdx := 0)
