@@ -22,6 +22,8 @@ programs of their parts, and bounds their budgets.
 
 * `KnowledgeStateFunction.MeasuredStages.append`: the stage programs of
   `KnowledgeStateFunction.append`, with the seam bound `MeasuredStages.SeamAtMost`.
+* `KnowledgeStateFunction.MeasuredStages.appendProgramAlong`: the composed program along a fixed
+  transcript `tr₁ ++ tr₂`, whose budget is the sum of the budgets of the parts.
 * `KnowledgeStateFunction.MeasuredStages.condition`, `MeasuredStages.comap`,
   `MeasuredStages.restrictOutput`, `MeasuredStages.weakenInput`: the stage programs of the
   restricted state functions.
@@ -31,8 +33,13 @@ programs of their parts, and bounds their budgets.
 
 ## Main statements
 
-* `KnowledgeStateFunction.MeasuredStages.programAlong_budget_append_le`: the composed budget
-  along `tr₁ ++ tr₂`.
+* `KnowledgeStateFunction.MeasuredStages.appendProgramAlong_budget`: along `tr₁ ++ tr₂`, the
+  budget of `appendProgramAlong` is the budget of `S₁` along `tr₁` plus the budget of `S₂ tr₁`
+  along `tr₂`.
+* `KnowledgeStateFunction.MeasuredStages.run_appendProgramAlong`: `appendProgramAlong` computes
+  extraction along `tr₁ ++ tr₂`.
+* `KnowledgeStateFunction.MeasuredStages.programAlong_budget_append_le`: the budget of the stage
+  programs of `MeasuredStages.append` along `tr₁ ++ tr₂`.
 * `KnowledgeStateFunction.MeasuredStages.BudgetAtMost.append`,
   `KnowledgeStateFunction.MeasuredStages.ProtocolBudgetAtMost.append`: stage bounds of the
   composite.
@@ -57,16 +64,29 @@ hseam` composes the stage programs `S₁` of `F₁` and `S₂ tr₁` of `F₂ tr
 * The root program is the prefix root program on the optional witness. On an empty prefix
   protocol it is the seam followed by the prefix root program.
 
-A step program has one budget for every move, so the step at a prefix move is charged the seam
-whether or not that move ends the prefix: its budget is `seamBound + step₁`, where `seamBound`
-bounds the suffix root budget plus the prefix leaf budget at every completed prefix
-(`MeasuredStages.SeamAtMost`). The seam step therefore costs `step₁ + leaf₁ + root₂`.
+Two quantities differ here: the charge, which counts the instructions a run executes, and the
+budget, which bounds the charge of every run. A run executes the seam once, at the move that ends
+the prefix. The seam step therefore charges at most `step₁ + leaf₁ + root₂`, and the other prefix
+steps charge at most `step₁`. A step program has one budget for all the moves at its node,
+however, and `BudgetedProgram.contramap` keeps that budget when `programAlong` fixes the move. The
+step budget at every prefix node is therefore `seamBound + step₁`, where `seamBound` bounds the
+suffix root budget plus the prefix leaf budget at every completed prefix
+(`MeasuredStages.SeamAtMost`). Every prefix move reserves the seam in its budget, although a run
+pays for the seam only once.
+
+`MeasuredStages.appendProgramAlong` avoids the repeated reservation on a fixed transcript
+`tr₁ ++ tr₂`. It runs the suffix stage programs along `tr₂` and then, on success, the prefix stage
+programs along `tr₁` (`BudgetedProgram.optionBind`, `BudgetedProgram.comp`). Its run agrees with
+extraction by `KnowledgeStateFunction.extractAlong_append`.
 
 ### Bounds
 
-* Along `tr₁ ++ tr₂` the composed budget is at most the budget of `S₁` along `tr₁`, plus the
-  budget of `S₂ tr₁` along `tr₂`, plus `seamBound` once per move of `tr₁`. With `seamBound = 0`
-  it is at most the sum of the two budgets.
+* Along `tr₁ ++ tr₂` the budget of `appendProgramAlong` is the budget of `S₁` along `tr₁` plus the
+  budget of `S₂ tr₁` along `tr₂` (`appendProgramAlong_budget`). The seam enters once, through the
+  suffix root budget and the prefix leaf budget.
+* Along `tr₁ ++ tr₂` the stage programs of `MeasuredStages.append` have a budget of at most the
+  same sum plus `seamBound` once per move of `tr₁` (`programAlong_budget_append_le`). With
+  `seamBound = 0` it is at most the sum.
 * Stage bounds `(r₁, s₁, l₁)` and `(r₂, s₂, l₂)` give the composite the root bound
   `seamBound + r₁`, every step bound `s` with `seamBound + s₁ ≤ s` and `s₂ ≤ s`, and the leaf
   bound `l₂`. `MeasuredStages.SeamAtMost.of_budgetAtMost` gives the seam bound `r₂ + l₁`.
@@ -687,6 +707,36 @@ def append : MeasuredStages (KnowledgeStateFunction.append F₁ F₂ seam) ω wh
   step stmt _ _ pathPrefix history := appendStep S₁ S₂ seamBound hseam stmt pathPrefix history
   leaf := appendLeaf S₁ S₂
 
+/-- **The composed program along a fixed transcript `tr₁ ++ tr₂`**: the stage programs of `S₂ tr₁`
+along `tr₂`, then, on success, the stage programs of `S₁` along `tr₁`. It runs the seam (the
+suffix root program, then the prefix leaf program) once, and its budget is the sum of the two
+budgets (`appendProgramAlong_budget`). -/
+def appendProgramAlong (stmt : StmtIn) (tr₁ : Generic.Transcript roles protocol₁)
+    (tr₂ : Generic.Transcript roles (protocol₂ tr₁.path)) :
+    BudgetedProgram ((KnowledgeStateFunction.append F₁ F₂ seam).extractAlong stmt
+      (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂)) ω :=
+  (((S₁.programAlong stmt tr₁).optionBind zero_le).comp
+    ((S₂ tr₁).programAlong stmt tr₂)).congr fun w =>
+      (extractAlong_append F₁ F₂ seam stmt tr₁ tr₂ w).symm
+
+/-- `appendProgramAlong` returns the same optional input witness as extraction along
+`tr₁ ++ tr₂`. -/
+theorem run_appendProgramAlong (stmt : StmtIn) (tr₁ : Generic.Transcript roles protocol₁)
+    (tr₂ : Generic.Transcript roles (protocol₂ tr₁.path))
+    (w : W stmt (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂)) :
+    (appendProgramAlong S₁ S₂ seam stmt tr₁ tr₂).program.run w =
+      (KnowledgeStateFunction.append F₁ F₂ seam).extractAlong stmt
+        (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂) w :=
+  ((appendProgramAlong S₁ S₂ seam stmt tr₁ tr₂).realizes w).symm
+
+/-- **The budget of `appendProgramAlong`** is the budget of `S₁` along `tr₁` plus the budget of
+`S₂ tr₁` along `tr₂`. -/
+theorem appendProgramAlong_budget (stmt : StmtIn) (tr₁ : Generic.Transcript roles protocol₁)
+    (tr₂ : Generic.Transcript roles (protocol₂ tr₁.path)) :
+    (appendProgramAlong S₁ S₂ seam stmt tr₁ tr₂).budget =
+      (S₁.programAlong stmt tr₁).budget + ((S₂ tr₁).programAlong stmt tr₂).budget :=
+  add_comm _ _
+
 end appendStages
 
 section appendPure
@@ -840,8 +890,10 @@ theorem programFrom_budget_append_le :
             ((completeSpine roles tr₁).length • seamBound + seamBound) := by abel
       _ = _ := by rw [length_completeSpine_liftBind, succ_nsmul]; rfl
 
-/-- Along `tr₁ ++ tr₂`, the composed budget is at most the budget of `S₁` along `tr₁`, plus the
-budget of `S₂ tr₁` along `tr₂`, plus `seamBound` once per move of `tr₁`. -/
+/-- Along `tr₁ ++ tr₂`, the budget of the stage programs of `MeasuredStages.append` is at most the
+budget of `S₁` along `tr₁`, plus the budget of `S₂ tr₁` along `tr₂`, plus `seamBound` once per
+move of `tr₁`, since every prefix step reserves the seam. `appendProgramAlong_budget` gives the
+sum without the reservation, for the program `appendProgramAlong`. -/
 theorem programAlong_budget_append_le :
     {protocol₁ : FreeM P Unit} → {protocol₂ : Path protocol₁ → FreeM P Unit} →
     {Wmid : StmtIn → Generic.Transcript roles protocol₁ → Type} →
