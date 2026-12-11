@@ -244,12 +244,12 @@ theorem decodeCommitment_eq (hbasis : ∀ j : Fin d, β j = β' j) {f : L → L}
   rw [decodeCommitment, dite_eq_left hex]
   exact closeToCommitment_unique 𝔽q β' hrate hbasis (Nat.pos_of_neZero ϑ) hex.choose_spec ht
 
-/-- **Extraction from the final consistency** ([DP24], Construction 4.12, step 2, line 5). If the
-completed blocks are compliant and word `k` is compliant with the constant word `c` for the
-challenges of block `k`, then the input word `w 0` is close to the commitment of some `t`, and
-`t(r') = c`. The proof packages the words as legacy oracles (`finalSumcheckOracleConsistent_iff`)
-and applies the legacy decoding lemmas `exists_extractMlp_eq_some_of_finalSumcheckOracleConsistent`
-and `eval_eq_final_constant_of_extractMlp_eq_some`. -/
+/-- **Extraction from the final consistency.** If the completed blocks are compliant and word `k`
+is compliant with the constant word `c` for the challenges of block `k`, then the input word `w 0`
+is close to the commitment of some `t`, and `t(r') = c`. The proof packages the words as legacy
+oracles (`finalSumcheckOracleConsistent_iff`) and applies the legacy decoding lemmas
+`exists_extractMlp_eq_some_of_finalSumcheckOracleConsistent` and
+`eval_eq_final_constant_of_extractMlp_eq_some`. -/
 theorem exists_closeToCommitment_of_finalConsistent (hbasis : ∀ j : Fin d, β j = β' j)
     (r' : Fin (ϑ * (k + 1)) → L) (w : Fin (k + 1) → L → L) (c : L)
     (hcons : FoldingConsistent 𝔽q β' hrate k ϑ r' w)
@@ -313,11 +313,10 @@ theorem roundKnowledgeRel_decodeCommitment_of_finalKnowledgeRel
     rw [honestClaim_last, foldCoeffs_lagrangeCoeffs, ← hc]
     exact hs
 
-/-- **Round-by-round knowledge soundness of the final value** ([DP24], Construction 4.12, step 2,
-line 5; D18, section 7.4, item 3). The final value `c` is round-by-round knowledge sound from
-`roundKnowledgeRel β r k ϑ`, after the rounds of the last block, to `finalKnowledgeRel r`, whose
-witness is `Unit`, with error `0`. The extractor decodes the input word `w 0`
-(`decodeCommitment`). -/
+/-- **Round-by-round knowledge soundness of the final value** (D18, section 7.4, item 3). The
+final value `c` is round-by-round knowledge sound from `roundKnowledgeRel β r k ϑ`, after the
+rounds of the last block, to `finalKnowledgeRel r`, whose witness is `Unit`, with error `0`. The
+extractor decodes the input word `w 0` (`decodeCommitment`). -/
 theorem finalTail_rbrKnowledgeSoundness (hbasis : ∀ j : Fin d, β j = β' j)
     (r : Fin (ϑ * (k + 1)) → L) :
     (oracleVerifier (finalTail β (ϑ := ϑ) (k := k)))

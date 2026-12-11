@@ -41,7 +41,7 @@ one witness (VCVio's `prEvent_le_prEvent_add_prEvent_of_imp` and
 folding bad event has probability at most `|S⁽ϑ⁽ᵇ⁺¹⁾⁾| / |L|`
 (`prob_incrementalFoldingBadEvent_fresh_le`), and `|S⁽ϑ⁽ᵇ⁺¹⁾⁾| = 2 ^ (ℓ + R - ϑ(b + 1))`.
 
-The folding estimate is that of [DP24], section 4.4. Proposition 4.21 bounds the folding bad event
+The folding estimate is that of [DP24], section 4.3. Proposition 4.21 bounds the folding bad event
 of a block over all `ϑ` of its challenges together, with a factor `ϑ`. Round-by-round soundness
 needs a bound at each challenge. This file therefore charges the bad event to the round at which it
 first occurs, with a fixed prefix of earlier challenges. This fresh-event statement is ArkLib's
@@ -206,12 +206,11 @@ theorem closeToCommitment_of_badChallenge (r : Fin (ϑ * (k + 1)) → L) {b j : 
 
 /-! ### Round-by-round knowledge soundness of a round -/
 
-/-- **Round-by-round knowledge soundness of a Sum-check round** ([DP24], Construction 4.12, with
-the folding estimate of section 4.4; D18, section 7.4, item 1). For `b ≤ k` and `j < ϑ`, round
-`j` of block `b` is round-by-round knowledge sound from `roundKnowledgeRel β r b j` to
-`roundKnowledgeRel β r b (j + 1)`, with the uniform sampler and the error
-`2 / |L| + 2 ^ (ℓ + R - ϑ(b + 1)) / |L|` at its challenge. The extraction is the identity on the
-witness `t`. -/
+/-- **Round-by-round knowledge soundness of a Sum-check round** (D18, section 7.4, item 1). For
+`b ≤ k` and `j < ϑ`, round `j` of block `b` is round-by-round knowledge sound from
+`roundKnowledgeRel β r b j` to `roundKnowledgeRel β r b (j + 1)`, with the uniform sampler and the
+error `2 / |L| + 2 ^ (ℓ + R - ϑ(b + 1)) / |L|` at its challenge. The extraction is the identity on
+the witness `t`. -/
 theorem sumcheckRound_rbrKnowledgeSoundness (hbasis : ∀ j : Fin d, β j = β' j)
     (r : Fin (ϑ * (k + 1)) → L) {b j : ℕ} (hb : b ≤ k) (hj : j < ϑ) :
     (oracleVerifier (sumcheckRound r (ϑ * b + j) (B := (historySlot L b).bundle)))

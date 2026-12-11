@@ -203,7 +203,7 @@ def closingBadEvents (r : Fin (ϑ * (k + 1)) → L) (R γ : ℕ)
     BadEventTree oracleRoles (queryProtocol (ϑ * (k + 1) + R) γ) :=
   .oracleChallenge (ClosingBadEvent β r R γ x) fun _ => .done
 
-/-- **The bound on the query challenge** ([DP24], Proposition 4.24; D18, section 7.4, item 4).
+/-- **The bound on the query challenge** (D18, section 7.4, item 4).
 Outside `finalKnowledgeRel r`, the bad event of the query challenge has probability at most
 `(1/2 + 1/(2 · 2^R))^γ`. If the claim check fails, the event is empty. Otherwise no block has a
 folding bad event, and the words are not consistent with `c`. Through
@@ -258,12 +258,11 @@ theorem closingSteps_rbrSoundness (hbasis : ∀ j : Fin d, β j = β' j) (r : Fi
   exact fun chk hchk => hchecks _ (List.mem_cons_of_mem _
     (List.mem_flatMap.mpr ⟨m, List.mem_finRange m, hchk⟩))
 
-/-- **Round-by-round knowledge soundness of the closing steps** ([DP24], Proposition 4.24; D18,
-section 7.4, item 4). The closing steps are round-by-round knowledge sound from
-`finalKnowledgeRel r`, whose witness is `Unit`, to the output relation that holds everywhere,
-with the uniform sampler and the error `(1/2 + 1/(2 · 2^R))^γ` at the query challenge. With the
-witness `Unit`, this is `closingSteps_rbrSoundness` through
-`Choreo.rbrKnowledgeSoundness_of_rbrSoundness`. -/
+/-- **Round-by-round knowledge soundness of the closing steps** (D18, section 7.4, item 4). The
+closing steps are round-by-round knowledge sound from `finalKnowledgeRel r`, whose witness is
+`Unit`, to the output relation that holds everywhere, with the uniform sampler and the error
+`(1/2 + 1/(2 · 2^R))^γ` at the query challenge. With the witness `Unit`, this is
+`closingSteps_rbrSoundness` through `Choreo.rbrKnowledgeSoundness_of_rbrSoundness`. -/
 theorem closingSteps_rbrKnowledgeSoundness (hbasis : ∀ j : Fin d, β j = β' j)
     (r : Fin (ϑ * (k + 1)) → L) (γ : ℕ) :
     (oracleVerifier (closingSteps β (k := k) r R γ)).rbrKnowledgeSoundnessOfNodes

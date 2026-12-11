@@ -60,6 +60,11 @@ protocol
 `finalBlock β r` is `commitBlock β r k` with `prover sends c : L := honestWord β t r' 0` and
 `output (s, r', c), oracles w` in place of the oracle message.
 
+In [DP24], Construction 4.12, the rounds and the commitments are the loop of step 2. Line 6 of the
+loop commits the folded word (`commitTail`), and line 5 sends the final value `c` (`finalTail`).
+After the last block, `closingSteps` is the claim check `s_ℓ = eq̃(r, r') · c` of step 3 followed
+by the query phase of step 4.
+
 The query phase reads like [DP24], Construction 4.12, step 4. For each of the `γ` points `v`, the
 verifier walks the block starts `i = 0, ϑ, …, ϑ · k`. At `i` it reads the committed word `f⁽ⁱ⁾` at
 the `2 ^ ϑ` points of the fiber of `v` (`fiberPoint`). When `i > 0` it checks that the value
@@ -275,9 +280,8 @@ def commitTail (b : ℕ) :
     output ((s, r') : L × (Fin (ϑ * (b + 1)) → L)), oracles appendWord w g
 
 /-- **The final value `c`**: after the `ϑ` rounds of the last block, the prover sends
-`c = f⁽ℓ⁾(0, …, 0) = honestWord β t r' 0` in the clear ([DP24], Construction 4.12, step 2,
-line 5). The output statement is the final claim, all `ℓ` challenges and `c`. It is the tail of
-`finalBlock` (`finalBlock_eq_repeatUp_finalTail`). -/
+`c = f⁽ℓ⁾(0, …, 0) = honestWord β t r' 0` in the clear. The output statement is the final claim,
+all `ℓ` challenges and `c`. It is the tail of `finalBlock` (`finalBlock_eq_repeatUp_finalTail`). -/
 def finalTail :
     OracleScript (L × (Fin (ϑ * k + ϑ) → L)) (historySlot L k).bundle
       (L × (Fin (ϑ * (k + 1)) → L) × L) (historySlot L k).bundle
@@ -432,12 +436,11 @@ theorem eval_queryPhase {σ₀ σ : OracleScope} [inst : PrefixOf σ₀ σ] {n :
 
 /-! ### Binary Basefold -/
 
-/-- **The closing steps of Binary Basefold** ([DP24], Construction 4.12, the final claim check and
-the query phase of step 4). After the last block, the input is the final claim `s'`, all
-`ϑ · (k + 1)` challenges `r'` and the final value `c`, with the `k + 1` committed words `w`. The
-verifier checks `s' = eq̃(r, r') · c`, sends `γ` points of `B_{ϑ(k+1)+R}` and runs the query phase
-on the words. It is the tail of `basefold` after `finalBlock`
-(`basefold_eq_repeatUp_closingSteps`). -/
+/-- **The closing steps of Binary Basefold**: the final claim check and the query phase. After the
+last block, the input is the final claim `s'`, all `ϑ · (k + 1)` challenges `r'` and the final
+value `c`, with the `k + 1` committed words `w`. The verifier checks `s' = eq̃(r, r') · c`, sends
+`γ` points of `B_{ϑ(k+1)+R}` and runs the query phase on the words. It is the tail of `basefold`
+after `finalBlock` (`basefold_eq_repeatUp_closingSteps`). -/
 def closingSteps (r : Fin (ϑ * (k + 1)) → L) (R γ : ℕ) :
     OracleScript (L × (Fin (ϑ * (k + 1)) → L) × L) (historySlot L k).bundle Unit
       OracleBundle.empty (queryProtocol (ϑ * (k + 1) + R) γ) (Input L 1 (ϑ * (k + 1)))

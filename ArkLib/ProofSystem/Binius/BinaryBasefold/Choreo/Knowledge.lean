@@ -182,11 +182,11 @@ variable {d : ℕ} [NeZero d] (β' : Fin d → L) [Fact (LinearIndependent 𝔽q
 variable [Fact (β' 0 = 1)] {ϑ k R : ℕ} [NeZero ϑ] [NeZero R] (hrate : ϑ * (k + 1) + R < d)
 variable (β : ℕ → L)
 
-/-- **Round-by-round knowledge soundness of Binary Basefold** ([DP24], Construction 4.12; D18,
-section 7). The verifier of `basefold β R γ`, with the uniform sampler of its protocol, is
-round-by-round knowledge sound from `knowledgeRel` to the output relation that holds everywhere.
-The input relation asks of the witness `t` that `s = t(r)` and that the input word is close to the
-commitment of `t`. Its errors are `basefoldKnowledgeError`: the round error
+/-- **Round-by-round knowledge soundness of Binary Basefold** (D18, section 7). The verifier of
+`basefold β R γ`, with the uniform sampler of its protocol, is round-by-round knowledge sound from
+`knowledgeRel` to the output relation that holds everywhere. The input relation asks of the
+witness `t` that `s = t(r)` and that the input word is close to the commitment of `t`. Its errors
+are `basefoldKnowledgeError`: the round error
 `2 / |L| + 2 ^ (ℓ + R - ϑ(b + 1)) / |L|` at each challenge of block `b`, and
 `(1/2 + 1/(2 · 2^R))^γ` at the query points. Along a run they sum to at most
 `ℓ · 2 / |L| + ∑_{b ≤ k} ϑ · 2 ^ (ℓ + R - ϑ(b + 1)) / |L| + (1/2 + 1/(2 · 2^R))^γ`

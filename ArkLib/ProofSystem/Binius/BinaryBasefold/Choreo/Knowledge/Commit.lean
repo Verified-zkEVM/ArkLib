@@ -113,11 +113,11 @@ theorem roundKnowledgeRel_succ_zero_snoc_iff (β : ℕ → L) (r : Fin (ϑ * (k 
 
 /-! ### Round-by-round knowledge soundness of a commitment -/
 
-/-- **Round-by-round knowledge soundness of a commitment** ([DP24], Construction 4.12, step 2,
-line 6; D18, section 7.4, item 2). The commitment at the end of block `b` is round-by-round
-knowledge sound from `roundKnowledgeRel β r b ϑ`, after the rounds of block `b`, to
-`roundKnowledgeRel β r (b + 1) 0`, before the rounds of block `b + 1`, with error `0`. The
-extraction is the identity on the witness `t`. -/
+/-- **Round-by-round knowledge soundness of a commitment** (D18, section 7.4, item 2). The
+commitment at the end of block `b` is round-by-round knowledge sound from
+`roundKnowledgeRel β r b ϑ`, after the rounds of block `b`, to `roundKnowledgeRel β r (b + 1) 0`,
+before the rounds of block `b + 1`, with error `0`. The extraction is the identity on the
+witness `t`. -/
 theorem commitTail_rbrKnowledgeSoundness (β : ℕ → L) (r : Fin (ϑ * (k + 1)) → L) (b : ℕ) :
     (oracleVerifier (commitTail β (ϑ := ϑ) (k := k) b))
       |>.rbrKnowledgeSoundnessOfNodes (roundKnowledgeRel 𝔽q β' hrate β r b ϑ)
