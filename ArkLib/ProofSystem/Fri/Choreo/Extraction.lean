@@ -166,7 +166,8 @@ theorem extractPolynomial_spec (θ : ℝ) (w : Fin (k + 1) → F → F) (α : Fi
   set L := (List.finRange (2 ^ n)).filter p with hL
   set zs := selectedPositions ω s hs d w α q with hzs
   have hzsL : zs = L.take D := takeFilter_eq _ _ _
-  have hnodup : zs.Nodup := hzsL ▸ ((List.nodup_finRange _).filter _).sublist (List.take_sublist _ _)
+  have hnodup : zs.Nodup :=
+    hzsL ▸ ((List.nodup_finRange _).filter _).sublist (List.take_sublist _ _)
   have hinj : Set.InjOn (fun i : Fin zs.length => ω zs[i])
       ((Finset.univ : Finset (Fin zs.length)) : Set (Fin zs.length)) :=
     fun i _ j _ h => Fin.ext ((hnodup.getElem_inj_iff).1 (CosetFftDomainClass.injective ω h))
