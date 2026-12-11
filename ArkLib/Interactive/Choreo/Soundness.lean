@@ -149,11 +149,12 @@ theorem rbrSoundness_repeatUp (n : ℕ) {q : OracleProtocol}
     exact ih (fun i => body i.castSucc) _ (fun i => draw i.castSucc) (fun i => ε i.castSucc)
       (fun i => hbody i.castSucc) (rbrSoundness_bind _ _ (hbody (Fin.last n)) htail)
 
-/-- **Round-by-round soundness of a loop with uniform samplers.** If every round and the tail are
-round-by-round sound with their uniform samplers, the loop is round-by-round sound with the
-uniform sampler of its protocol. -/
+/-- **Round-by-round soundness of a loop with uniform samplers.** If each of the `n` rounds and
+the tail are round-by-round sound with their uniform samplers, the loop is round-by-round sound
+with the uniform sampler of its protocol. The theorem asks for uniform challenges in the rounds
+`i < n` and the tail only, not in the rounds `i ≥ n` of the family `p`. -/
 theorem rbrSoundness_repeatUp_uniform (n : ℕ) {q : OracleProtocol}
-    [∀ i, HasUniformChallenges (p i)] [HasUniformChallenges q]
+    [∀ i : Fin n, HasUniformChallenges (p i)] [HasUniformChallenges q]
     (body : (i : Fin n) → T i →
       Choreo .oracle (.base (B i)) (B (i + 1)) (W i) (W (i + 1)) (T (i + 1)) (p i))
     (tail : T n → Choreo .oracle (.base (B n)) Out (W n) R StmtOut q)

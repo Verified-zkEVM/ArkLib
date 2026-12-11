@@ -22,6 +22,11 @@ import ArkLib.Interactive.Choreo.Soundness
    how the loop theorem assembles the rounds' samplers and errors, not a protocol's security.
 5. Blocks that must not elaborate.
 6. The new theorems use only the standard axioms.
+
+Section 1a checks that a public line may reuse the name of the statement that a later `run` or
+`repeat` line reads. Section 4a runs a loop of two rounds and a tail with an update that depends
+on the order of the challenges, and checks the error that the loop theorem puts at each challenge.
+Section 4b builds the uniform sampler of a loop from evidence for its rounds only.
 -/
 
 open Interactive Interactive.Choreo Interaction OracleComp PFunctor
@@ -373,6 +378,112 @@ example (h) : uniformDraw (OracleProtocol.challenge F OracleProtocol.done) ⟨.i
 
 end security
 
+/-! ### 4a. A loop whose rounds and tail have different errors
+
+Two rounds and a tail, each with one challenge, a digit `r : Fin 8`. Each appends its digit to the
+claim, `c ↦ 10 * c + r`, an update whose result depends on the order of the digits. The test
+checks the value of a run and the error that `Choreo.rbrSoundness_repeatUp_uniform` puts at each
+of the three challenges: `10` and `11` at the rounds and `20` at the tail. -/
+
+section digits
+
+/-- The protocol of a round and of the tail: one digit. -/
+abbrev digitProto : OracleProtocol := OracleProtocol.challenge (Fin 8) OracleProtocol.done
+
+/-- A round, and the tail: the verifier draws a digit `r` and appends it to the claim `c`. -/
+def digitRound (_i : ℕ) : OracleScript ℕ .empty ℕ .empty digitProto :=
+  protocol
+    input c
+    verifier sends challenge r : Fin 8
+    output 10 * c + r.val
+
+/-- The loop: two rounds, then the tail. -/
+def digitLoop : OracleScript ℕ .empty ℕ .empty
+    (repeatProtocol (fun _ => digitProto) 2 digitProto) :=
+  protocol
+    input c
+    repeat i < 2 : ℕ
+      run digitRound i
+    run digitRound 2
+
+/-- The protocol of the loop, unfolded: three digits. -/
+abbrev threeDigits : OracleProtocol :=
+  OracleProtocol.challenge (Fin 8) (OracleProtocol.challenge (Fin 8) digitProto)
+
+/-- The transcript with the digits `2`, `3` and `4`, in this order. -/
+abbrev digits234 : OracleTranscript threeDigits :=
+  ⟨(2 : Fin 8), ⟨(3 : Fin 8), ⟨(4 : Fin 8), ⟨⟩⟩⟩⟩
+
+-- From `1`, the rounds append `2` and `3` and the tail appends `4`.
+/-- info: 1234 -/
+#guard_msgs in
+#eval (digitLoop 1).eval () digits234 |>.2.1
+
+example : ((digitLoop 1).eval () digits234).2.1 = 1234 := by decide
+
+/-- The errors at the three challenges, in the order of the run: `10` at round `0`, `11` at
+round `1` and `20` at the tail. -/
+def digitError : ChallengeNode oracleRoles threeDigits → ℝ≥0∞
+  | ⟨.inl _, _⟩ => 10
+  | ⟨.inr ⟨_, .inl _⟩, _⟩ => 11
+  | ⟨.inr ⟨_, .inr ⟨_, .inl _⟩⟩, _⟩ => 20
+  | ⟨.inr ⟨_, .inr ⟨_, .inr ⟨_, n⟩⟩⟩, _⟩ => n.elim
+
+/-- The errors that the loop theorem assembles from `10` and `11` at the rounds and `20` at the
+tail are `digitError`: each challenge gets the error of the round or tail that draws it. -/
+theorem repeatNodes_digitError :
+    repeatNodes (M := fun _ => ℝ≥0∞) (p := fun _ => digitProto) 2 digitProto
+        (fun i _ => ![10, 11] i) (fun _ => 20) =
+      digitError := by
+  funext c
+  rcases c with ⟨(_ | ⟨_, (_ | ⟨_, (_ | ⟨_, n⟩)⟩)⟩), h⟩
+  · rfl
+  · rfl
+  · rfl
+  · exact n.elim
+
+/-- **Round-by-round soundness of the digit loop** with the uniform sampler and the errors
+`digitError`, from round-by-round soundness of each round with its own error. The languages are
+all inputs: the test checks where the errors go, not a protocol's security. -/
+example :
+    (oracleVerifier digitLoop).rbrSoundness Set.univ Set.univ
+      ⟨uniformDraw (repeatProtocol (fun _ => digitProto) 2 digitProto)⟩ digitError := by
+  rw [← repeatNodes_digitError]
+  exact rbrSoundness_repeatUp_uniform (T := fun _ => ℕ) (B := fun _ => .empty)
+    (W := fun _ => Unit) (p := fun _ => digitProto) 2 (fun i x => digitRound i x) (digitRound 2)
+    (fun _ => Set.univ) _ (fun _ => rbrSoundness_univ _ _ _ _) (rbrSoundness_univ _ _ _ _)
+
+/-- The uniform sampler draws each digit uniformly from `Fin 8`. -/
+example (h) : uniformDraw threeDigits ⟨.inr ⟨⟨⟩, .inl ⟨⟩⟩, h⟩ = ($ᵗ Fin 8) :=
+  rfl
+
+end digits
+
+/-! ### 4b. Uniform samplers for the rounds of the loop only
+
+The family `partialRounds` draws from `Fin 2` in round `0` and from the empty type `Fin 0` in every
+later round. A loop of one round uses round `0` only. Its uniform sampler exists, and it splits
+like the loop, with evidence for round `0` alone. -/
+
+section partialRounds
+
+/-- Round `0` draws from `Fin 2`, every later round from `Fin 0`. -/
+def partialRounds (i : ℕ) : OracleProtocol :=
+  if i = 0 then OracleProtocol.challenge (Fin 2) OracleProtocol.done
+  else OracleProtocol.challenge (Fin 0) OracleProtocol.done
+
+/-- Uniform challenges in the one round of the loop. -/
+instance partialRounds_uniform : ∀ i : Fin 1, HasUniformChallenges (partialRounds i) := fun i => by
+  obtain rfl := Fin.fin_one_eq_zero i
+  exact inferInstanceAs (HasUniformChallenges (OracleProtocol.challenge (Fin 2) .done))
+
+example : uniformDraw (repeatProtocol partialRounds 1 OracleProtocol.done) =
+    repeatNodes 1 OracleProtocol.done (fun i => uniformDraw (partialRounds i))
+      (uniformDraw OracleProtocol.done) :=
+  uniformDraw_repeatProtocol _ _ _
+
+end partialRounds
+
 /-! ### 5. Blocks that must not elaborate -/
 
 section errors
@@ -437,7 +548,8 @@ run_cmd do
       ``Interactive.Choreo.soundness_of_rbrSoundness_le,
       ``Interactive.Choreo.soundness_repeatUp,
       ``Choreo.RunRepeatTests.echoLoop_eq,
-      ``Choreo.RunRepeatTests.echoLoop_perfectlyComplete] do
+      ``Choreo.RunRepeatTests.echoLoop_perfectlyComplete,
+      ``Choreo.RunRepeatTests.repeatNodes_digitError] do
     for ax in ← Lean.collectAxioms decl do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "unexpected axiom {ax} in {decl}"
