@@ -1,8 +1,9 @@
 # D18. Binary Basefold as a `protocol` block
 
 **Status:** Proposed: awaiting maintainer approval.
-**Implemented by:** the branch `feat/binary-basefold-protocol` (the protocol, its completeness and
-the tests). Round-by-round knowledge soundness (section 7) is intended, not existing.
+**Implemented by:** the branch `feat/binary-basefold-protocol` (the protocol, its completeness,
+round-by-round soundness of a block, and the tests). Round-by-round knowledge soundness
+(section 7) is intended, not existing.
 **Scope:** the evaluation IOP of Binary Basefold ([DP24], Construction 4.12) written in the
 `protocol` notation (D15), its perfect completeness, and the plan for its round-by-round knowledge
 soundness. The files are in the folder `ArkLib/ProofSystem/Binius/BinaryBasefold/Choreo/`:
@@ -14,6 +15,7 @@ soundness. The files are in the folder `ArkLib/ProofSystem/Binius/BinaryBasefold
   `Wᵢ(βᵢ) ≠ 0`: the fibers of `q⁽ⁱ⁾`, and the fold of an honest word (Lemma 4.14 on the domain).
 - `Protocol.lean`: the rounds, the blocks, the query phase and the whole protocol `basefold`.
 - `Completeness.lean`: perfect completeness of each round, each block and `basefold`.
+- `Soundness.lean`: round-by-round soundness of a Sum-check round and of a block (section 7.0).
 
 The executable test is `ArkLibTest/ProofSystem/Binius/BinaryBasefold/Choreo.lean`. It runs the
 protocol over `GF(2^8)`. Numbered references are to the May 2026 revision of [DP24] (ePrint
@@ -206,7 +208,34 @@ bookkeeping. Their mathematical content is in the reused modules.
 
 ## 7. Round-by-round knowledge soundness (intended, not existing)
 
-Nothing in this section exists yet. Every Lean block in it is intended, not existing.
+Section 7.0 describes what exists. Everything after it is intended, not existing, and so is every
+Lean block after 7.0.
+
+### 7.0 What exists: soundness of a block
+
+`Soundness.lean` proves plain round-by-round soundness of the Sum-check part. Its languages fix a
+predicate `G w t` that ties the first word `w = f⁽⁰⁾` to a multilinear `t`, with at most one `t`
+for each word (`hG`). The intended `G` is `Close` of 7.2. A statement `(s, r')` is in
+`blockLanguage r G i b` when some `t` with `G (w 0) t` has `s = honestClaim r t r'`. The main
+statement is
+
+```lean
+theorem commitBlock_rbrSoundness (r : Fin (ϑ * (k + 1)) → L)
+    (G : (L → L) → Input L 1 (ϑ * (k + 1)) → Prop) (hG : ∀ f t t', G f t → G f t' → t = t')
+    {b : ℕ} (hb : b ≤ k) :
+    (oracleVerifier (commitBlock β r b)).rbrSoundness (blockLanguage r G (ϑ * b) b)
+      (blockLanguage r G (ϑ * (b + 1)) (b + 1)) ⟨uniformDraw (blockProtocol L ϑ)⟩
+      (blockError L ϑ)
+```
+
+under `[Fintype L] [SampleableType L]`, where `blockError L ϑ` is `2 / |L|` at each of the `ϑ`
+challenges. It composes `sumcheckRound_rbrSoundness` (one bad event per round, through
+`Choreo.oracleVerifier_rbrSoundness_of_badEvents`) and `commitTail_rbrSoundness` (no challenge)
+with `Choreo.rbrSoundness_repeatUp_uniform`. The proof of a round is the Sum-check argument of
+item 1 of 7.4 without the folding bad event, and uniqueness of `t` reduces the union over
+witnesses to one event, as 7.4 plans for the knowledge tree. The languages say nothing about the
+words after `f⁽⁰⁾`. Their consistency is the business of the folding bad events and of the query
+phase, which this file does not cover.
 
 ### 7.1 The statement
 
@@ -381,7 +410,8 @@ The sizes are estimates of new Lean lines.
 3. **The relations**, `Choreo/Knowledge/Relations.lean` (about 250 lines). Section 7.2, with the
    lemma that the relation before round `0` is `knowledgeRel`.
 4. **A Sum-check round** (about 300 lines). The first stage theorem, and the template for the
-   others. The witness-union lemma of 7.5 lands with it.
+   others. The witness-union lemma of 7.5 lands with it. The Sum-check half exists as plain
+   soundness (7.0). The knowledge tree adds the extraction and the folding bad event.
 5. **The commitment and the `c` message** (about 300 lines).
 6. **The closing steps** (about 250 lines). Bad event, bound, lift to knowledge.
 7. **Composition** (about 150 lines). `commitBlock`, `finalBlock` and `basefold`.
