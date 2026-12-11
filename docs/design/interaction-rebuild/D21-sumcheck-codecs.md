@@ -2,7 +2,7 @@
 
 **Status:** Proposed: the maintainer accepted the four design choices of section 11 on
 2026-12-11. The record is approved when PR 1 merges.
-**Implemented by:** PR 1 of section 9 (not yet opened), then the later PRs of section 9.
+**Implemented by:** PR 1 of section 9 (#1781), then the later PRs of section 9.
 **Scope:** The round of the relative Sum-check (`ArkLib/ProofSystem/Sumcheck/Relative/`) becomes
 generic in two things: how the round polynomial travels from prover to verifier (the *codec*),
 and which linear identity the verifier checks on it (the *rule*). One soundness argument covers
