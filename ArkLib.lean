@@ -1139,6 +1139,7 @@ public import ArkLib.ProofSystem.ConstraintSystem.Plonk
 public import ArkLib.ProofSystem.ConstraintSystem.R1CS
 public import ArkLib.ProofSystem.Fri.Agreement
 public import ArkLib.ProofSystem.Fri.Choreo.Batched.Completeness
+public import ArkLib.ProofSystem.Fri.Choreo.Batched.Knowledge
 public import ArkLib.ProofSystem.Fri.Choreo.Batched.Protocol
 public import ArkLib.ProofSystem.Fri.Choreo.Batched.Soundness
 public import ArkLib.ProofSystem.Fri.Choreo.Completeness
