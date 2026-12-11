@@ -5,6 +5,7 @@ Authors: Alexander Hicks
 -/
 
 import ArkLib.ProofSystem.Binius.BinaryBasefold.Soundness.QueryPhaseSoundness
+import ArkLib.ProofSystem.Binius.BinaryBasefold.QueryPhase.Protocol
 
 /-!
 # The acceptance bound of one query repetition
