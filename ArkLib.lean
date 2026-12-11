@@ -824,6 +824,7 @@ public import ArkLib.Interactive.Choreo.Composition
 public import ArkLib.Interactive.Choreo.Context
 public import ArkLib.Interactive.Choreo.Draw
 public import ArkLib.Interactive.Choreo.Erase
+public import ArkLib.Interactive.Choreo.FiatShamir
 public import ArkLib.Interactive.Choreo.Knowledge
 public import ArkLib.Interactive.Choreo.Lift
 public import ArkLib.Interactive.Choreo.Notation
