@@ -18,6 +18,12 @@ public import ArkLib.Data.Misc.Basic
 Oracle-aware logic, prover, verifier, and reduction bundles for the final query round.
 Folding, completeness, and soundness proofs live in the corresponding sibling modules;
 the `QueryPhase` umbrella re-exports their public API.
+
+This file also holds the query check as an oracle computation (`queryCodeword`,
+`queryFiberPoints`, `checkSingleFoldingStep`, `checkSingleRepetition`), which the verifier runs,
+and the error `queryRbrKnowledgeError` of the query phase. Both are stated over the protocol
+specification `pSpecQuery`. The propositional form of the check, which the soundness analysis
+uses, is in `Soundness/QueryPhasePrelims.lean`, outside the legacy layer.
 -/
 
 @[expose] public section
@@ -62,6 +68,114 @@ variable {h_ℓ_add_R_rate : ℓ + 𝓡 < r}
 variable [hdiv : Fact (ϑ ∣ ℓ)]
 
 open scoped NNReal ProbabilityTheory
+
+/-! ### The error and the query check as an oracle computation -/
+
+/-- The round-by-round knowledge error of the query phase, `(1/2 + 1/(2 · 2^𝓡))^γ`, at its one
+challenge. -/
+def queryRbrKnowledgeError :
+    (pSpecQuery 𝔽q β γ_repetitions (h_ℓ_add_R_rate := h_ℓ_add_R_rate)).ChallengeIdx → ℝ≥0 :=
+  fun _ =>
+  (queryRbrKnowledgeErrorSingleRepetition (𝓡 := 𝓡))^γ_repetitions
+
+/-- The oracle computation that queries the committed oracle at position `j` at a point of its
+domain. -/
+def queryCodeword (j : Fin (toOutCodewordsCount ℓ ϑ (Fin.last ℓ)))
+    (point : (sDomain 𝔽q β h_ℓ_add_R_rate) ⟨oraclePositionToDomainIndex ℓ ϑ j, by omega⟩) :
+    OptionT (OracleComp ([]ₒ +
+      ([OracleStatement 𝔽q β (ϑ:=ϑ) (h_ℓ_add_R_rate := h_ℓ_add_R_rate) ( Fin.last ℓ)]ₒ +
+      [(pSpecQuery 𝔽q β γ_repetitions (h_ℓ_add_R_rate := h_ℓ_add_R_rate)).Message]ₒ))) L :=
+    query (spec := [OracleStatement 𝔽q β (ϑ:=ϑ) (h_ℓ_add_R_rate := h_ℓ_add_R_rate) (Fin.last ℓ)]ₒ)
+      ⟨⟨j, by omega⟩, point⟩
+
+section MonadicOracleVerification
+
+/-- The oracle computation that reads the oracle of block `k` on the whole fiber: the vector of
+its values at `getFiberPoint k v u` for `u ∈ B_ϑ`. -/
+noncomputable def queryFiberPoints
+    (k : Fin (ℓ / ϑ))
+    (v : sDomain 𝔽q β h_ℓ_add_R_rate ⟨0, by omega⟩) :
+  OptionT
+        (OracleComp
+          ([]ₒ + ([OracleStatement 𝔽q β (ϑ := ϑ) (h_ℓ_add_R_rate := h_ℓ_add_R_rate) (Fin.last ℓ)]ₒ +
+            [(pSpecQuery 𝔽q β γ_repetitions (h_ℓ_add_R_rate := h_ℓ_add_R_rate)).Message]ₒ)))
+        (Vector L (2^ϑ)) := do
+  let k_th_oracleIdx : Fin (toOutCodewordsCount ℓ ϑ (Fin.last ℓ)) :=
+    ⟨k, by simp only [toOutCodewordsCount, Fin.val_last, lt_self_iff_false, ↓reduceIte, add_zero,
+      Fin.is_lt]⟩
+  let results : Vector L (2^ϑ) ← (⟨Array.finRange (2^ϑ), by simp only [Array.size_finRange]⟩ :
+    Vector (Fin (2^ϑ)) (2^ϑ)).mapM (fun (u : Fin (2^ϑ)) => do
+    queryCodeword 𝔽q β (γ_repetitions := γ_repetitions) (ϑ:=ϑ) (h_ℓ_add_R_rate := h_ℓ_add_R_rate)
+      (j := k_th_oracleIdx) (point :=
+        getFiberPoint 𝔽q β (h_ℓ_add_R_rate := h_ℓ_add_R_rate) (k := k) (v := v) (u := u))
+  )
+  pure results
+
+/-- One block of the check as an oracle computation: read the fiber of block `k_val`; if its
+domain index `i = k_val·ϑ` is positive, fail unless `c_cur` equals the oracle's value at the
+suffix of `v` at `i`; return the fold of the fiber values by the block's challenges. -/
+noncomputable def checkSingleFoldingStep
+    (k_val : Fin (ℓ / ϑ)) (c_cur : L) (v : sDomain 𝔽q β h_ℓ_add_R_rate ⟨0, by omega⟩)
+    (stmt : FinalSumcheckStatementOut (L := L) (ℓ := ℓ)) :
+    OptionT (OracleComp ([]ₒ + ([OracleStatement 𝔽q β (ϑ:=ϑ)
+      (h_ℓ_add_R_rate := h_ℓ_add_R_rate) (Fin.last ℓ)]ₒ + [(pSpecQuery 𝔽q β
+      γ_repetitions (h_ℓ_add_R_rate := h_ℓ_add_R_rate)).Message]ₒ))) L := do
+  let i := k_val.val * ϑ
+  have h_k: k_val ≤ (ℓ/ϑ - 1) := by omega
+  have h_i_add_ϑ_le_ℓ : i + ϑ ≤ ℓ := by
+    calc i + ϑ = k_val * ϑ + ϑ := by omega
+      _ ≤ (ℓ/ϑ - 1) * ϑ + ϑ := by
+        apply Nat.add_le_add_right; apply Nat.mul_le_mul_right; omega
+      _ = ℓ/ϑ * ϑ := by
+        rw [Nat.sub_mul, one_mul, Nat.sub_add_cancel];
+        conv_lhs => rw [←one_mul ϑ]
+        apply Nat.mul_le_mul_right; omega
+      _ ≤ ℓ := by apply Nat.div_mul_le_self;
+  have h_i_lt_ℓ : i < ℓ := by
+    calc i ≤ ℓ - ϑ := by omega
+      _ < ℓ := by
+        apply Nat.sub_lt (by exact Nat.pos_of_neZero ℓ) (by exact Nat.pos_of_neZero ϑ)
+  let f_i_on_fiber ← queryFiberPoints 𝔽q β (γ_repetitions := γ_repetitions) (ϑ := ϑ)
+    (h_ℓ_add_R_rate := h_ℓ_add_R_rate) k_val v
+  -- Check consistency if i > 0
+  if h_i_pos : i > 0 then
+    let oracle_point_idx := extractMiddleFinMask 𝔽q β (h_ℓ_add_R_rate := h_ℓ_add_R_rate)
+      (v:=v) (i:=⟨i, by omega⟩) (steps:=ϑ)
+    let f_i_val := f_i_on_fiber.get oracle_point_idx
+    guard (c_cur = f_i_val)
+  -- Compute next folded value
+  let destIdx : Fin r := ⟨i + ϑ, by omega⟩
+  let next_suffix_of_v : sDomain 𝔽q β h_ℓ_add_R_rate destIdx :=
+    getChallengeSuffix (k := k_val) (v := v)
+  let cur_challenge_batch : Fin ϑ → L := fun j =>
+    stmt.challenges ⟨i + j.val, by simp only [Fin.val_last]; omega⟩
+  -- c_next = folded value at step k (logical counterpart: `logicalComputeFoldedValue`)
+  let c_next : L := pointFoldMatrixForm 𝔽q β (h_ℓ_add_R_rate := h_ℓ_add_R_rate)
+    (i:=⟨i, by omega⟩) (steps:=ϑ) (destIdx:=destIdx) (h_destIdx:=by dsimp only [destIdx])
+    (h_destIdx_le:=by omega) (r_challenges:=cur_challenge_batch) (y:=next_suffix_of_v)
+    (fiber_eval_mapping := f_i_on_fiber.get)
+  return c_next
+
+/-- One repetition of the check as an oracle computation: run `checkSingleFoldingStep` on the
+blocks `0, …, ℓ/ϑ - 1` in order, threading the carried value, and fail unless the final carried
+value equals `finalConstant`. A failed step fails the whole computation. -/
+noncomputable def checkSingleRepetition
+    (v : sDomain 𝔽q β h_ℓ_add_R_rate ⟨0, by omega⟩)
+    (stmt : FinalSumcheckStatementOut (L := L) (ℓ := ℓ)) (finalConstant : L) :
+    OptionT (OracleComp ([]ₒ + ([OracleStatement 𝔽q β (ϑ:=ϑ)
+      (h_ℓ_add_R_rate := h_ℓ_add_R_rate) (Fin.last ℓ)]ₒ + [(pSpecQuery 𝔽q β
+      γ_repetitions (h_ℓ_add_R_rate := h_ℓ_add_R_rate)).Message]ₒ))) Unit := do
+  let mut c_cur : L := 0 -- Will be initialized in first iteration
+  -- Blocks `0, …, ℓ/ϑ - 1`; a failed guard fails the whole computation.
+  for k_val in List.finRange (ℓ / ϑ) do
+    let c_next ← checkSingleFoldingStep 𝔽q β (ϑ:=ϑ)
+      (h_ℓ_add_R_rate := h_ℓ_add_R_rate) (γ_repetitions := γ_repetitions)
+        ⟨k_val, by omega⟩ c_cur v stmt
+    c_cur := c_next
+  -- Final check: c_ℓ ?= finalConstant
+  guard (c_cur = finalConstant)
+
+end MonadicOracleVerification
 
 section FinalQueryRoundIOR
 
