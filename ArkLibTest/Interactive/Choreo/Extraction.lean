@@ -1,0 +1,295 @@
+/-
+Copyright (c) 2026 ArkLib Contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Quang Dao
+-/
+import ArkLib.Interactive.Choreo.Extraction
+import ArkLib.ProofSystem.Sumcheck.Relative.Loop
+import ArkLibTest.Interactive.Choreo.FiatShamir
+
+/-!
+# Tests for straight-line extraction from round-by-round knowledge soundness
+
+The first step of the toy protocol of `ArkLibTest.Interactive.Choreo.Knowledge` sends a square
+root `w` of the claim as an oracle (`Choreo.attachWitness`). Its knowledge certificate
+(`Choreo.attachWitnessCert`) gives an explicit knowledge state function, and this file runs the
+straight-line extractor of that function on concrete outcomes.
+
+1. The knowledge state function of the first step, and its local bound.
+2. The extractor, computed: on the outcome of an accepted run over `ZMod 17` it returns the sent
+   message. The extracted witness is a square root of the claim exactly when the output claim is
+   in `committedLang`.
+3. Classical knowledge soundness of the first step with this extractor and error `0`
+   (`OracleVerifier.classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundness`).
+4. Classical knowledge soundness of the toy protocol from its round-by-round statement, for the
+   oracle verifier (`Choreo.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness`) and for the
+   plain verifier (`Verifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness_uniform`).
+5. Classical knowledge soundness of two rounds of Sum-check over `ZMod 17`, with the positive
+   error `2 / 17`.
+6. The new theorems use only the standard axioms.
+-/
+
+open Interactive Interactive.Choreo Interaction OracleComp OracleSpec PFunctor
+open scoped ENNReal
+
+namespace Choreo.ExtractionTests
+
+open Choreo.KnowledgeTests Choreo.FiatShamirTests
+
+variable {F : Type} [CommRing F]
+
+/-! ### 1. The knowledge state function of the first step -/
+
+/-- The protocol of the first step: the witness oracle alone. -/
+abbrev commitProtocol (F : Type) : OracleProtocol :=
+  OracleProtocol.oracle F (witInterface F) OracleProtocol.done
+
+/-- The knowledge state function of the first step, from its knowledge certificate. Before the
+message a witness is a square root of the claim. After the message `w` the root witness is `w`
+itself, and the output witness is `Unit`. -/
+def commitKnowledge : KnowledgeStateFunction oracleRoles (commitProtocol F)
+    (F × OracleBundle.empty.Data) (fun _ _ => Unit) (fun _ => F) squareRel
+    (fun stmt tr _ => (oracleVerifier (commitStep (F := F))).validAcceptance stmt tr
+      {out | out ∈ committedLang}) :=
+  RBRKnowledgeCert.toKnowledgeStateFunction squareRel _
+    (attachWitnessCert (witInterface F) (L := committedLang) (fun _ _ _ h => h)
+      ⟨uniformDraw (commitProtocol F)⟩ 0)
+
+/-- `commitKnowledge` is locally bounded with error `0`. The first step has no challenges. -/
+theorem commitKnowledge_bounded :
+    (commitKnowledge (F := F)).LocallyBoundedOfNodes ⟨uniformDraw (commitProtocol F)⟩ 0 :=
+  fun stmt _ _ pathPrefix h history =>
+    (attachWitnessCert (witInterface F) (L := committedLang) (fun _ _ _ h => h)
+      ⟨uniformDraw (commitProtocol F)⟩ 0 stmt).tree.stateAt_challengeBound pathPrefix h history
+
+/-! ### 2. The extractor, computed -/
+
+/-- The output decoder of the first step: no claim, and the output witness `()` for every accepted
+output. -/
+def unitDecoder : Extractor.OutputDecoder (roles := oracleRoles) (protocol := commitProtocol F)
+    (ProverOut := fun _ => Unit) (WitOut := fun _ => Unit)
+    (OracleVerifier.Output F (Committed F)) Unit where
+  claim _ _ := none
+  witness _ _ _ := some ()
+  convert _ _ _ := ()
+
+/-- The straight-line extractor of `commitKnowledge`, which decodes every output witness to
+`()`. -/
+abbrev commitExtractor :
+    Extractor.OracleStraightLine (commitProtocol F) (F × OracleBundle.empty.Data) F
+      (fun _ => Unit) :=
+  (commitKnowledge (F := F)).oracleStraightLineExtractor fun _ _ _ => some ()
+
+/-- The transcript in which the prover sends `w`. -/
+def sent (w : F) : OracleTranscript (commitProtocol F) := ⟨w, ⟨⟩⟩
+
+/-- The outcome of a run on the claim `x` in which the prover sends `w`: the verdict is the
+decision of the verifier of the first step at that transcript. -/
+def runOutcome (x w : F) : Outcome oracleRoles (commitProtocol F) (fun _ => Unit)
+    (OracleVerifier.Output F (Committed F)) :=
+  ⟨sent w, (), (oracleVerifier (commitStep (F := F))).decisionOn (x, ()) (sent w)⟩
+
+-- The verifier accepts every transcript. Its output is the claim with the sent message as the
+-- witness oracle.
+/-- info: some (9, 3) -/
+#guard_msgs in
+#eval ((oracleVerifier (commitStep (F := ZMod 17))).decisionOn (9, ()) (sent 3)).map
+  fun out => (out.1, out.2.2)
+
+-- On the claim `9` the prover sends `3`. Extraction returns `3`, a square root of `9`.
+/-- info: some 3 -/
+#guard_msgs in
+#eval (commitKnowledge (F := ZMod 17)).extractOutcome unitDecoder (fun _ _ _ => some ()) (9, ())
+  (runOutcome 9 3)
+
+-- On the claim `9` the prover sends `5`. Extraction returns `5`, which is not a square root of
+-- `9` (`5 * 5 = 8` in `ZMod 17`). The output claim `(9, ((), 5))` is not in `committedLang`, so
+-- the outcome is not valid.
+/-- info: some 5 -/
+#guard_msgs in
+#eval (commitKnowledge (F := ZMod 17)).extractOutcome unitDecoder (fun _ _ _ => some ()) (9, ())
+  (runOutcome 9 5)
+
+-- A rejected outcome gives no witness.
+/-- info: none -/
+#guard_msgs in
+#eval (commitKnowledge (F := ZMod 17)).extractOutcome unitDecoder (fun _ _ _ => some ()) (9, ())
+  ⟨sent 3, (), none⟩
+
+/-- The extractor draws no coins: on the transcript where the prover sends `w`, it returns `w`. -/
+example (x w : F) : (commitExtractor (x, ()) (sent w) ()).run = pure (some w) :=
+  rfl
+
+/-- The extracted witness is a square root of the claim exactly when the output claim of the run
+is in `committedLang`. -/
+example (x w : F) :
+    (∀ wit ∈ (commitKnowledge (F := F)).extractOutcome unitDecoder (fun _ _ _ => some ()) (x, ())
+      (runOutcome x w), squareRel (x, ()) wit) ↔ (x, ((), w)) ∈ committedLang := by
+  change (∀ wit, some w = some wit → wit * wit = x) ↔ w * w = x
+  exact ⟨fun h => h w rfl, fun h _ hw => Option.some.inj hw ▸ h⟩
+
+/-! ### 3. Knowledge soundness of the first step with the computed extractor -/
+
+/-- **Classical knowledge soundness of the first step with `commitExtractor`.** For every output
+decoder `D` with decoded witness `Unit`, the verifier of the first step is classically knowledge
+sound with the straight-line extractor `commitExtractor` and error `0`, from `squareRel` to the
+claims in `committedLang`. -/
+theorem commitStep_classicalKnowledgeSoundnessWith
+    {ProverOut : OracleTranscript (commitProtocol F) → Type}
+    (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
+      (WitOut := fun _ => Unit) (OracleVerifier.Output F (Committed F)) Unit) :
+    (oracleVerifier (commitStep (F := F))).classicalKnowledgeSoundnessWith
+      (.ofStateless ⟨uniformDraw (commitProtocol F)⟩) {z | squareRel z.1 z.2}
+      {z | z.1 ∈ committedLang} D commitExtractor 0 := by
+  have h := OracleVerifier.classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundness
+    (V := oracleVerifier (commitStep (F := F))) (inputRelation := {z | squareRel z.1 z.2})
+    (outputRelation := {z | z.1 ∈ committedLang})
+    (relOut := fun _ _ out _ => out ∈ committedLang) commitKnowledge commitKnowledge_bounded D
+    (fun _ _ _ => some ()) fun _ _ _ _ _ hw => ⟨(), rfl, hw⟩
+  rw [OracleVerifier.classicalKnowledgeSoundnessWith_iff] at h ⊢
+  exact AdversaryModel.knowledgeSoundnessWith_mono h
+    (iSup_le fun _ => (Finset.sum_eq_zero fun _ _ => rfl).le)
+
+/-! ### 4. Knowledge soundness of the toy protocol -/
+
+variable [SampleableType F]
+
+/-- **Classical knowledge soundness of the toy protocol.** For every output decoder `D` with
+decoded witness `Unit`, the verifier of the toy protocol is classically knowledge sound with every
+challenge drawn uniformly, with error `0`, from `squareRel` to the claims in `outLang`. -/
+theorem toy_classicalKnowledgeSoundness
+    {ProverOut : OracleTranscript (toyProtocol F) → Type}
+    (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
+      (WitOut := fun _ => Unit) (OracleVerifier.Output (F × F) (Committed F)) Unit) :
+    (oracleVerifier (toy (F := F))).classicalKnowledgeSoundness
+      (.ofStateless ⟨uniformDraw (toyProtocol F)⟩) {z | squareRel z.1 z.2} {z | z.1 ∈ outLang} D
+      0 :=
+  AdversaryModel.knowledgeSoundness_mono
+    (classicalKnowledgeSoundness_of_rbrKnowledgeSoundness (W := fun _ _ => Unit)
+      (relOut := fun _ _ out _ => out ∈ outLang) _ D toy_rbrKnowledgeSoundness_uniform
+      (fun _ _ _ => some ()) (fun _ _ _ _ _ hw => ⟨(), rfl, hw⟩) toy_error_le
+      toy_card_challengeNodesOn)
+    (by simp)
+
+/-- **Classical knowledge soundness of the plain toy verifier.** For every world `world` for the
+empty spec and every output decoder `D` with decoded witness `Unit`, the plain verifier of the toy
+protocol is classically knowledge sound against `world`, with challenges drawn by
+`challengeQueryImpl plainRoles (toyProtocol F).toPlain` and error `0`. -/
+theorem toy_toPlain_classicalKnowledgeSoundness
+    (world : StatefulOracle unifSpec ([]ₒ : OracleSpec PEmpty.{1})) [Nonempty world.State]
+    {ProverOut : Transcript (toyProtocol F).toPlain → Type}
+    (D : Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut)
+      (WitOut := fun _ => Unit) (OracleVerifier.Output (F × F) (Committed F)) Unit) :
+    (oracleVerifier (toy (F := F))).toPlain.classicalKnowledgeSoundness
+      (world.prod (.ofStateless (challengeQueryImpl plainRoles (toyProtocol F).toPlain)))
+      {z | squareRel z.1 z.2} {z | z.1 ∈ outLang} D 0 :=
+  AdversaryModel.knowledgeSoundness_mono
+    (Verifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness_uniform (k := 1) (e := 0)
+      (toPlain_rbrKnowledgeSoundnessOfNodes (W := fun _ _ => Unit)
+        (relOut := fun _ _ out _ => out ∈ outLang) _ world toy_rbrKnowledgeSoundness_uniform)
+      D (fun _ _ _ => some ()) (fun _ _ _ _ _ hw => ⟨(), rfl, hw⟩)
+      (fun c => toy_error_le c.erase)
+      (fun path => (OracleProtocol.card_challengeNodesOn_pathOfPlain _ path).trans_le
+        (toy_card_challengeNodesOn _)))
+    (by simp)
+
+/-! ### 5. Sum-check
+
+Two rounds of plain Sum-check over `ZMod 17`, with degree bound `1` and domain `{0, 1}`. The
+loop is round-by-round knowledge sound with error `1 / 17` at each challenge
+(`Sumcheck.Relative.Summand.sumcheck_rbrKnowledgeSoundness`), and every path meets two
+challenges. The challenges of `ZMod 17` are drawn through `ZMod.finEquiv 17`. -/
+
+section Sumcheck
+
+open Sumcheck.Relative
+
+local instance : Fact (Nat.Prime 17) := ⟨by decide⟩
+
+/-- The challenges of `ZMod 17` are drawn uniformly from `Fin 17` and mapped by `ZMod.finEquiv`. -/
+local instance : SampleableType (ZMod 17) := SampleableType.ofEquiv (ZMod.finEquiv 17).toEquiv
+
+/-- **Classical knowledge soundness of two rounds of Sum-check.** For every output decoder `D`
+with decoded witness `Unit`, the verifier of two rounds of plain Sum-check over `ZMod 17` is
+classically knowledge sound with every challenge drawn uniformly, with error `2 / 17`. The input
+relation is the Sum-check language with `2` variables left, and the output relation is the final
+language. -/
+theorem sumcheck_classicalKnowledgeSoundness
+    {ProverOut : OracleTranscript sumcheckTwo → Type}
+    (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
+      (WitOut := fun _ => Unit)
+      (OracleVerifier.Output (ZMod 17 × Unit) ((oracleSummand (ZMod 17) 1).Oracle 0)) Unit) :
+    (oracleVerifier ((oracleSummand (ZMod 17) 1).sumcheck ![0, 1] 2)).classicalKnowledgeSoundness
+      (.ofStateless ⟨uniformDraw sumcheckTwo⟩)
+      {z : _ × Unit | z.1 ∈ (oracleSummand (ZMod 17) 1).language ![0, 1] 2}
+      {z : _ × Unit | z.1 ∈ (oracleSummand (ZMod 17) 1).language ![0, 1] 0} D (2 / 17) := by
+  refine AdversaryModel.knowledgeSoundness_mono
+    (classicalKnowledgeSoundness_of_rbrKnowledgeSoundness (p := sumcheckTwo)
+      (W := fun _ _ => Unit)
+      (relOut := fun _ _ out _ => out ∈ (oracleSummand (ZMod 17) 1).language ![0, 1] 0)
+      (k := 2) (e := 1 / 17) _ D
+      ((oracleSummand (ZMod 17) 1).sumcheck_rbrKnowledgeSoundness ![0, 1] 2)
+      (fun _ _ _ => some ()) (fun _ _ _ _ _ hw => ⟨(), rfl, hw⟩)
+      (fun c => (sumcheckRbrError_le (ZMod 17) 1 2 c).trans_eq ?_) ?_) ?_
+  · simp [ZMod.card]
+  · refine fun path => (card_challengeNodesOn_repeatDownProtocol_le 2 OracleProtocol.done
+      (fun _ => 1) 0 (fun _ path => ?_) (fun _ => le_rfl) path).trans_eq rfl
+    rcases path with ⟨_, _, ⟨⟩⟩
+    rw [card_challengeNodesOn_sender (h := rfl), card_challengeNodesOn_receiver (h := rfl),
+      challengeNodesOn_pure, Finset.card_empty]
+  · rw [nsmul_eq_mul, mul_one_div]
+    norm_num
+
+end Sumcheck
+
+/-! ### 6. Axioms -/
+
+/--
+info: 'Choreo.ExtractionTests.commitStep_classicalKnowledgeSoundnessWith' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms commitStep_classicalKnowledgeSoundnessWith
+
+/--
+info: 'Choreo.ExtractionTests.toy_classicalKnowledgeSoundness' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms toy_classicalKnowledgeSoundness
+
+/--
+info: 'Choreo.ExtractionTests.toy_toPlain_classicalKnowledgeSoundness' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms toy_toPlain_classicalKnowledgeSoundness
+
+/--
+info: 'Choreo.ExtractionTests.sumcheck_classicalKnowledgeSoundness' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms sumcheck_classicalKnowledgeSoundness
+
+run_cmd do
+  for decl in [``Interactive.KnowledgeStateFunction.escapeAlong_of_badChallengeAlong,
+      ``Interactive.KnowledgeStateFunction.prEvent_badSeen_flip_le,
+      ``Interactive.KnowledgeStateFunction.escapeAlong_of_extractOutcome,
+      ``Interactive.AdversaryModel.knowledgeSoundnessWith_mono,
+      ``Interactive.AdversaryModel.knowledgeSoundness_mono,
+      ``Interactive.Verifier.prEvent_run_le_of_escape,
+      ``Interactive.Verifier.prEvent_experiment_le_of_escape,
+      ``Interactive.Verifier.classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundness,
+      ``Interactive.Verifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness,
+      ``Interactive.Verifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness_uniform,
+      ``Interactive.OracleVerifier.classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundness,
+      ``Interactive.OracleVerifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness,
+      ``Interactive.OracleVerifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness_uniform,
+      ``Interactive.Choreo.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness,
+      ``Choreo.ExtractionTests.commitKnowledge_bounded] do
+    for ax in ← Lean.collectAxioms decl do
+      unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
+        throwError "unexpected axiom {ax} in {decl}"
+
+end Choreo.ExtractionTests
