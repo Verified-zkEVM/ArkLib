@@ -24,12 +24,12 @@ the challenges `3` and then `5`.
   `f(5, 3) = 1 + 10 + 9 + 15 = 35 = 0`, and the final oracle holds `0`. The loop rejects the
   false claim `2`, and with the final check (`checkedSumcheck` with
   `FinalEval.oracleSummandRev`) it accepts `1` and rejects `2`.
-* **The final check.** On the honest transcript of `f`, the constant polynomial `1` passes both
-  round checks for the claim `1`: the messages do not depend on the oracle. The loop outputs the
-  final claim `0`, while the final oracle holds `1`. The loop's verifier accepts this transcript,
-  and the verifier with the final check rejects it. A query to the final oracle of the reversed
-  loop makes one query to `f`, at `(5, 3)`. The final check of `recordChallengesRev` over the
-  reversed summand, from the list `[6]`, accepts `1` and rejects `2`.
+* **The final check.** The test replays the honest transcript for `f`, with the claim `1`,
+  against the constant polynomial `1` as the oracle. Both round checks read the same messages and
+  targets as for `f` and pass. The loop outputs the final claim `0`, and its verifier accepts. The
+  final check compares `0` with the value `1` of the final oracle and fails. A query to the final
+  oracle of the reversed loop makes one query to `f`, at `(5, 3)`. Starting with `[6]`, the checked
+  loop over `recordChallengesRev` accepts `1` and rejects `2` at the first sum check.
 * **Recorded points.** From the empty list, `recordChallenges` records `[3, 5]` and
   `recordChallengesRev` records `[5, 3]`, over either summand. Over `oracleSummandRev`, the list
   `[5, 3]` is the point `(5, 3)` of `f` in the order of its variables.
@@ -220,9 +220,9 @@ def revTranscript : OracleTranscript (sumcheckProtocol F 1 2) :=
 /-- The constant polynomial `1` in two variables. Its sum over `{0, 1}²` is `4`. -/
 def one : Input F 1 2 := ⟨1, by decide +kernel⟩
 
--- On the honest transcript of `f`, the claim `1` about the constant `1` passes both round checks,
--- and the loop outputs the final claim `0` about the final oracle, which holds `1`. The loop's
--- verifier accepts, and the verifier with the final check rejects.
+-- Replay the honest transcript for `f` against the constant `1`. Both round checks read the same
+-- messages and targets as for `f` and pass, and the loop outputs the final claim `0`. The final
+-- oracle holds `1`. The loop's verifier accepts, and the final check rejects.
 /-- info: true -/
 #guard_msgs in
 #eval
@@ -270,7 +270,8 @@ def runCheckedRev (t : F) : Bool :=
     ((Choreo.oracleReduction (Srev.recordChallengesRev.checkedSumcheck D Erev.recordChallengesRev
       2)).runOutcome (t, ((), [6])) f ())).2.2.isSome
 
--- The final check of the record accepts `1` and rejects `2`.
+-- Starting with `[6]`, the checked loop over `recordChallengesRev` accepts `1` and rejects `2` at
+-- the first sum check: the honest first message sums to `1`.
 /-- info: true -/
 #guard_msgs in
 #eval runCheckedRev 1 && !runCheckedRev 2

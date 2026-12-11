@@ -155,22 +155,26 @@ value `f(p)` and the recorded list:
 | `eval_sumcheck_oracleSummandRev_recordChallengesRev` | `r ∘ Fin.rev` | `List.ofFn p` |
 
 A consumer picks the row that matches its binding order and the order in which it writes the
-final point. `List.ofFn_comp_rev` (`List.ofFn (r ∘ Fin.rev) = (List.ofFn r).reverse`) converts
-between the two ways of writing a reversed point. It lives in `BindingOrder.lean` for now. It
-belongs in `ArkLib/ToMathlib/List/Basic.lean`, which PR 4 does not own (section 11).
+final point. `List.ofFn_comp_rev` (`List.ofFn (r ∘ Fin.rev) = (List.ofFn r).reverse`, in
+`ArkLib/ToMathlib/List/Basic.lean`) converts between the two ways of writing a reversed point.
 
 **Tests.** Over `ZMod 7` and `{0, 1}`, on `f = 1 + 2x₀ + 3x₁ + x₀x₁` with challenges `3` and `5`:
-the reversed loop sends the messages `4` and `3 + 5X`, accepts `1` with the final claim
-`f(5, 3) = 0`, and rejects `2`. The forward loop's final claim is `f(3, 5) = 2`. The checked reversed loop
-(`checkedSumcheck` with `FinalEval.oracleSummandRev`) accepts `1` and rejects `2`. On the honest
-transcript of `f`, the constant `1` passes both round checks for the claim `1`. The loop's verifier
-accepts it with the false final claim `0`, and the checked verifier rejects it. This case therefore
-fails if the final check is skipped. A query to the final oracle of the reversed loop makes one
-query to `f`, at `(5, 3)`. The checked loop over `recordChallengesRev` with
-`FinalEval.recordChallengesRev`, from the list `[6]`, accepts `1` and rejects `2`. From the empty
-list, `recordChallenges` records `[3, 5]` and `recordChallengesRev` records `[5, 3]` over both
-summands, and from `[6]` they record `[6, 3, 5]` and `[5, 3, 6]`. `example`s instantiate all four
-rows of the table, `eval_sumcheck_poly`, the language theorem and the soundness corollary.
+
+- The reversed loop sends the messages `4` and `3 + 5X`, accepts `1` with the final claim
+  `f(5, 3) = 0`, and rejects `2`. The forward loop's final claim is `f(3, 5) = 2`.
+- The checked reversed loop (`checkedSumcheck` with `FinalEval.oracleSummandRev`) accepts `1` and
+  rejects `2`.
+- A test replays the honest transcript for `f`, with the claim `1`, against the constant
+  polynomial `1` as the oracle. Both round checks read the same messages and targets and pass, and
+  the loop's verifier accepts with the final claim `0`. The final check compares `0` with `1` and
+  fails. This case therefore fails if the final check is skipped.
+- A query to the final oracle of the reversed loop makes one query to `f`, at `(5, 3)`.
+- Starting with `[6]`, the checked loop over `recordChallengesRev` with
+  `FinalEval.recordChallengesRev` accepts `1` and rejects `2` at the first sum check.
+- From the empty list, `recordChallenges` records `[3, 5]` and `recordChallengesRev` records
+  `[5, 3]` over both summands. From `[6]` they record `[6, 3, 5]` and `[5, 3, 6]`.
+- `example`s instantiate all four rows of the table, `eval_sumcheck_poly`, the language theorem
+  and the soundness corollary.
 
 ## Status for the PR 4 row of section 9
 
@@ -178,7 +182,7 @@ rows of the table, `eval_sumcheck_poly`, the language theorem and the soundness 
 |---|---|---|---|
 | 4 | Binding order | `oracleSummandRev` with `reverseVars`, `partialEvalLast`, `fixLastVar`, its `FinalEval`, `language_oracleSummandRev` and the four security corollaries; `recordChallengesRev` with its `FinalEval`; `eval_poly_fixStmts_fixOracles` for every summand; fix and read-back theorems for both records and both orders (section 6.3). **Status:** implemented on `feat/sumcheck-binding-order`. A `Summand.rename` that keeps the statement and oracle families of `S` cannot be built from its fields (section 6.3). A general binding order for the input oracle is open (section 11) | The first-to-last and last-to-first point conventions of Jolt, Binius64, leanVM and WHIR. Jolt's window reversal, a mixed order, is prospective until the open item of section 11 checks it |
 
-## Open items for section 11
+## Open item for section 11
 
 - **A general binding order for the input oracle.** `oracleSummandAt pos`, with
   `pos : (k : ℕ) → Fin (k + 1)` the variable that the round with `k + 1` variables left binds,
@@ -190,6 +194,3 @@ rows of the table, `eval_sumcheck_poly`, the language theorem and the soundness 
   not record which variables each of Jolt's, Binius64's, leanVM's and WHIR's sum-checks binds
   first, and this PR did not check it (section 11, item 6). The first consumer that needs an order
   other than first-to-last or last-to-first should add `oracleSummandAt`.
-- **The home of `List.ofFn_comp_rev`.** The lemma needs only lists and `Fin`, and it belongs in
-  `ArkLib/ToMathlib/List/Basic.lean` with the same name and orientation. PR 4 does not own that
-  file, and the lemma stays in `BindingOrder.lean` until the maintainer moves it.
