@@ -7,29 +7,29 @@ import ArkLib.ProofSystem.Sumcheck.Relative.ZeroCheck
 import Mathlib.Algebra.Field.ZMod
 
 /-!
-# The zero-check round on two variables
+# Drawing the point of the zero-check on two variables
 
-These checks run the honest prover of `Sumcheck.Relative.Summand.zeroCheckRound` against its
+These checks run the honest prover of `Sumcheck.Relative.Summand.drawEqPoint` against its
 verifier over `ZMod 17`, for plain Sum-check with degree bound `2` (`oracleSummand F 2`), with two
-variables. The zero-check round draws the point `τ`. Two rounds of Sum-check over `G.eqWeighted`
-then run on its output claim, one after the other, with the challenges `r = (2, 7)`.
+variables. `drawEqPoint` draws the point `τ`, a single challenge in `F²`. Two rounds of Sum-check
+over `G.eqWeighted` then run on its output claim, one after the other, with the challenges
+`r = (2, 7)`.
 
 * `g = x₀ (1 - x₀) + x₁ (x₁ - 1)` vanishes on the cube `{0, 1}²` and is not zero. With
-  `τ = (3, 5)` the zero-check round outputs the claim with target `0`, scalar `1` and point `τ`,
+  `τ = (3, 5)`, `drawEqPoint` outputs the claim with target `0`, scalar `1` and point `τ`,
   and the two rounds accept it. The final scalar is
   `eq(τ, r) = (3 · 2 + (1 - 3)(1 - 2)) · (5 · 7 + (1 - 5)(1 - 7)) = 8 · 59 = 8 · 8 = 13`, the
   final oracle holds `g(2, 7) = 2 - 4 + 49 - 7 = 40 = 6`, and the final claim is `13 · 6 = 10`.
   At `r`, `fixStmts` and `fixOracles` give the same scalar and oracle.
 * `h = x₀ x₁` is nonzero at the one cube point `(1, 1)`, where it is `1`. The Sum-check claim of
-  the zero-check round is `∑ y, eq(τ, y) h(y) = eq(τ, (1, 1)) = τ₀ τ₁`. With `τ = (3, 5)` this is
-  `15`, not the target `0`, and the first Sum-check round rejects. With the root `τ = (0, 5)` it is
-  `0`: this is the bad event of the zero-check round, and the rounds accept a false input claim.
-  The final scalar is then `eq((0, 5), (2, 7)) = (0 · 2 + 1 · (1 - 2)) · 8 = -8 = 9`, and the final
-  claim is `9 · h(2, 7) = 9 · 14 = 126 = 7`.
+  `drawEqPoint` is `∑ y, eq(τ, y) h(y) = eq(τ, (1, 1)) = τ₀ τ₁`. With `τ = (3, 5)` this is
+  `15`, not the target `0`, and the first Sum-check round rejects. With `τ = (0, 5)`, a root of
+  `τ₀ τ₁`, it is `0`: this is the bad event of `drawEqPoint`, and the rounds accept a false input
+  claim. The final scalar is then `eq((0, 5), (2, 7)) = (0 · 2 + 1 · (1 - 2)) · 8 = -8 = 9`, and
+  the final claim is `9 · h(2, 7) = 9 · 14 = 126 = 7`.
 
 The values are computed by hand in `ZMod 17`. The last checks instantiate completeness and
-round-by-round soundness of the zero-check round. With `k = 2`, the round's error `k / |F|` is
-`2 / 17`.
+round-by-round soundness of `drawEqPoint`. With `k = 2`, its error `k / |F|` is `2 / 17`.
 -/
 
 namespace Sumcheck.RelativeZeroCheckTest
@@ -59,9 +59,9 @@ def g : Input F 2 2 :=
 def h : Input F 2 2 :=
   ⟨CMvPolynomial.X 0 * CMvPolynomial.X 1, by decide +kernel⟩
 
-/-- The challenge handler of the zero-check round, which answers `τ`. -/
-def tauChallenge (τ : Fin 2 → F) (c : ChallengeNode oracleRoles (zeroCheckProtocol F 2)) :
-    Id (challengeSpec oracleRoles (zeroCheckProtocol F 2) c) :=
+/-- The challenge handler of `drawEqPoint`, which answers `τ`. -/
+def tauChallenge (τ : Fin 2 → F) (c : ChallengeNode oracleRoles (eqPointProtocol F 2)) :
+    Id (challengeSpec oracleRoles (eqPointProtocol F 2) c) :=
   match c with
   | ⟨.inl _, _⟩ => pure τ
   | ⟨.inr ⟨_, c⟩, _⟩ => nomatch c
@@ -79,13 +79,13 @@ def roundChallenge (r : F) (c : ChallengeNode oracleRoles (roundProtocol F 3)) :
 def coins : QueryImpl unifSpec Id where
   toFun n := pure ⟨0, Nat.zero_lt_succ n⟩
 
-/-- Run the honest prover of the zero-check round against its verifier on the claim about the
+/-- Run the honest prover of `drawEqPoint` against its verifier on the claim about the
 oracle polynomial `p`, with the point `τ`. The result is the output claim about `G.eqWeighted`. -/
-def runZeroCheckRound (p : Input F 2 2) (τ : Fin 2 → F) :
+def runDrawEqPoint (p : Input F 2 2) (τ : Fin 2 → F) :
     Option ((F × G.eqWeighted.Stmt 2) × (G.eqWeighted.Oracle 2).Data) :=
   (simulateQ (coins + (⟨tauChallenge τ⟩ :
-      QueryImpl (challengeSpec oracleRoles (zeroCheckProtocol F 2)) Id))
-    ((Choreo.oracleReduction (G.zeroCheckRound 2)).runOutcome () p ())).2.2
+      QueryImpl (challengeSpec oracleRoles (eqPointProtocol F 2)) Id))
+    ((Choreo.oracleReduction (G.drawEqPoint 2)).runOutcome () p ())).2.2
 
 /-- Run the honest prover of one Sum-check round over `G.eqWeighted` against its verifier on the
 claim `(t, x)` with oracle data `o`, with challenge `r`. -/
@@ -96,11 +96,11 @@ def runRound (k : ℕ) (t : F) (x : G.eqWeighted.Stmt (k + 1))
       QueryImpl (challengeSpec oracleRoles (roundProtocol F 3)) Id))
     ((Choreo.oracleReduction (G.eqWeighted.round ![0, 1] k)).runOutcome (t, x) o ())).2.2
 
-/-- Run the zero-check round with the point `τ`, then two Sum-check rounds over `G.eqWeighted`
+/-- Run `drawEqPoint` with the point `τ`, then two Sum-check rounds over `G.eqWeighted`
 on its output claim, with the challenges `2` and `7`. -/
 def run (p : Input F 2 2) (τ : Fin 2 → F) :
     Option ((F × G.eqWeighted.Stmt 0) × (G.eqWeighted.Oracle 0).Data) :=
-  match runZeroCheckRound p τ with
+  match runDrawEqPoint p τ with
   | some ((t, x), o) =>
     match runRound 1 t x o 2 with
     | some ((t', x'), o') => runRound 0 t' x' o' 7
@@ -115,12 +115,12 @@ def run (p : Input F 2 2) (τ : Fin 2 → F) :
 #eval (List.all [![0, 0], ![1, 0], ![0, 1], ![1, 1]] fun y : Fin 2 → F => g.val.eval y == 0) &&
   g.val.eval ![2, 7] == 6
 
--- The zero-check round outputs the claim with target `0`, scalar `1` and point `τ = (3, 5)`, about
+-- `drawEqPoint` outputs the claim with target `0`, scalar `1` and point `τ = (3, 5)`, about
 -- the input oracle.
 /-- info: true -/
 #guard_msgs in
 #eval
-  match runZeroCheckRound g ![3, 5] with
+  match runDrawEqPoint g ![3, 5] with
   | some ((t, ((), c, τ)), o) =>
     t == 0 && c == 1 && List.ofFn τ == [3, 5] && o.val.eval ![2, 7] == 6
   | none => false
@@ -151,14 +151,14 @@ def run (p : Input F 2 2) (τ : Fin 2 → F) :
     (CMvPolynomial.eqPolynomial τ).eval (D ∘ y) * h.val.eval (D ∘ y)
   sum ![3, 5] == 15 && sum ![0, 5] == 0
 
--- With `τ = (3, 5)` the zero-check round accepts, since it makes no check, and the first Sum-check
+-- With `τ = (3, 5)`, `drawEqPoint` accepts, since it makes no check, and the first Sum-check
 -- round rejects its output claim.
 /-- info: true -/
 #guard_msgs in
-#eval (runZeroCheckRound h ![3, 5]).isSome && (run h ![3, 5]).isNone
+#eval (runDrawEqPoint h ![3, 5]).isSome && (run h ![3, 5]).isNone
 
--- With the root `τ = (0, 5)` the rounds accept the false input claim. The final scalar is
--- `eq((0, 5), (2, 7)) = 9`, and the final claim `9 · h(2, 7) = 7` is true.
+-- With `τ = (0, 5)`, a root of `τ₀ τ₁`, the rounds accept the false input claim. The final scalar
+-- is `eq((0, 5), (2, 7)) = 9`, and the final claim `9 · h(2, 7) = 7` is true.
 /-- info: true -/
 #guard_msgs in
 #eval
@@ -169,20 +169,20 @@ def run (p : Input F 2 2) (τ : Fin 2 → F) :
 
 /-! ### Security -/
 
-/-- Perfect completeness of the zero-check round over `G`, with no prover state. -/
-example (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles (zeroCheckProtocol F 2))) :
-    (Choreo.oracleReduction (G.zeroCheckRound 2)).completeness oracle
+/-- Perfect completeness of `drawEqPoint` over `G`, with no prover state. -/
+example (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles (eqPointProtocol F 2))) :
+    (Choreo.oracleReduction (G.drawEqPoint 2)).completeness oracle
       (G.zeroCheckRelation (⊤ : (k : ℕ) → G.Stmt k → (G.Oracle k).Data → Unit → Prop) 2)
       (G.eqWeighted.relation ![0, 1] (fun k x o w => (⊤ : (k : ℕ) → G.Stmt k →
         (G.Oracle k).Data → Unit → Prop) k x.1 o w) 2) 0 :=
-  G.zeroCheckRound_completeness 2 ⊤ oracle
+  G.drawEqPoint_completeness 2 ⊤ oracle
 
-/-- **Round-by-round soundness of the zero-check round over `G`** with error `2 / 17`. -/
-theorem zeroCheckRound_rbrSoundness_two_div :
-    (Choreo.oracleVerifier (G.zeroCheckRound 2)).rbrSoundness (G.zeroCheckLanguage 2)
-      (G.eqWeighted.language ![0, 1] 2) ⟨zeroCheckDraw F 2⟩
+/-- **Round-by-round soundness of `drawEqPoint` over `G`** with error `2 / 17`. -/
+theorem drawEqPoint_rbrSoundness_two_div :
+    (Choreo.oracleVerifier (G.drawEqPoint 2)).rbrSoundness (G.zeroCheckLanguage 2)
+      (G.eqWeighted.language ![0, 1] 2) ⟨eqPointDraw F 2⟩
       (fun _ => ((2 / 17 : ℝ≥0) : ℝ≥0∞)) := by
-  have h := G.zeroCheckRound_rbrSoundness 2
+  have h := G.drawEqPoint_rbrSoundness 2
   simp only [ZMod.card, Nat.cast_ofNat] at h
   exact h
 

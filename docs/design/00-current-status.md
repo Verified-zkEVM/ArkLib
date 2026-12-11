@@ -24,10 +24,12 @@ results:
   verifier and honest provers.
 
 The knowledge, state-restoration and measured-extraction results are generic definitions and
-theorems. Sum-check, checked Sum-check and the zero-check are round-by-round knowledge sound with
-witness `Unit`, which follows from their round-by-round soundness
-(`Sumcheck.Relative.Summand.sumcheck_rbrKnowledgeSoundness`, and the checked and zero-check forms
-in `Sumcheck/Relative/Checked.lean`). FRI is round-by-round knowledge sound with a computable
+theorems. Sum-check, checked Sum-check, the zero-check reduction and the zero-check are
+round-by-round knowledge sound with witness `Unit`, which follows from their round-by-round
+soundness (`Sumcheck.Relative.Summand.sumcheck_rbrKnowledgeSoundness`,
+`Sumcheck.Relative.Summand.zeroCheckReduction_rbrKnowledgeSoundness` in
+`Sumcheck/Relative/ZeroCheck.lean`, and the checked and zero-check forms in
+`Sumcheck/Relative/Checked.lean`). FRI is round-by-round knowledge sound with a computable
 extractor (`Fri.Choreo.fri_rbrKnowledgeSoundness`), and batched FRI is round-by-round knowledge
 sound with an extractor that decodes the input words noncomputably
 (`Fri.Choreo.batchedFri_rbrKnowledgeSoundness`). The interaction-layer Sumcheck used to
@@ -219,7 +221,7 @@ core contained and lists the modules under `ArkLib/ProofSystem/Sumcheck/` that s
 | Computable honest messages and original oracle | `Impl/Projection` | #1243 |
 | Relative Sumcheck at CompPoly carriers: one `Choreo` round per variable and the `k`-round chain, with perfect completeness and, over a finite integral domain `R` with uniform challenges, RBR soundness and soundness with error `k * deg` over the size of `R`; the chain outputs its final claim for a downstream check | since #1731, the theorems of the next row over `oracleSummand` | #1719 |
 | Relative Sumcheck over any summand (`Summand`: public statement, oracles and the law `poly_fix`), with the same completeness and soundness theorems for every summand; each round sends its polynomial in the clear; plain Sumcheck is `oracleSummand` ([D14](interaction-rebuild/D14-sumcheck-summands.md)) | `Summand.round` in `Sumcheck/Relative/` (#1731); the loop `Summand.sumcheck` with `Summand.sumcheck_completeness`, `Summand.sumcheck_rbrSoundness`, `Summand.sumcheck_soundness` and `Summand.sumcheck_rbrKnowledgeSoundness` in `Sumcheck/Relative/Loop.lean` (this branch, which replaces the stage chain `Summand.chain` of #1731) | #1731, this branch |
-| Sum-check with its final check and the zero-check as `Choreo` protocol blocks: `Summand.checkedSumcheck` runs the loop and then `FinalEval.finalCheck`; `Summand.zeroCheck` runs `zeroCheckRound`, the loop over `G.eqWeighted` and the final check. Both are perfectly complete and round-by-round sound, sound and round-by-round knowledge sound, with the errors composed by `Choreo.rbrSoundness_bind` and `Choreo.rbrKnowledgeSoundness_bind` | `Summand.checkedSumcheck_completeness`, `checkedSumcheck_rbrSoundness`, `checkedSumcheck_soundness`, `checkedSumcheck_rbrKnowledgeSoundness`, and the same four for `zeroCheck`, in `Sumcheck/Relative/Checked.lean` | this branch |
+| Sum-check with its final check and the zero-check as `Choreo` protocol blocks: `Summand.checkedSumcheck` runs the loop and then `FinalEval.finalCheck`; `Summand.zeroCheck` runs `zeroCheckReduction` (`drawEqPoint`, which draws `τ`, then the loop over `G.eqWeighted`) and then the final check. The two blocks and `zeroCheckReduction` are perfectly complete and round-by-round sound, sound and round-by-round knowledge sound, with the errors composed by `Choreo.rbrSoundness_bind` and `Choreo.rbrKnowledgeSoundness_bind` | `Summand.checkedSumcheck_completeness`, `checkedSumcheck_rbrSoundness`, `checkedSumcheck_soundness`, `checkedSumcheck_rbrKnowledgeSoundness`, and the same four for `zeroCheck`, in `Sumcheck/Relative/Checked.lean`; the same four for `zeroCheckReduction` in `Sumcheck/Relative/ZeroCheck.lean` | this branch |
 | Summand combinators: the product `Summand.mul` of two summands with independent oracles, and the summand `c · eq(τ, ·) · G` of zero-checks and Spartan's first Sumcheck (`Summand.eqWeighted`) for the Boolean domain, with the computable `eq` polynomial, its correspondence with `MvPolynomial.eqPolynomial`, its value, its degree bound `1` and its first variable fixed; both get the security theorems of `Summand` ([D14](interaction-rebuild/D14-sumcheck-summands.md) section 6, items 1 and 5) | `Summand.mul`, `Summand.mem_mul_language`, `Summand.eqWeighted`, `Summand.mem_eqWeighted_language`, `Summand.IsFixInvariant.eqWeighted` in `Sumcheck/Relative/Summand.lean`; `CMvPolynomial.eqPolynomial`, `CMvPolynomial.fromCMvPolynomial_eqPolynomial`, `CMvPolynomial.eval_eqPolynomial`, `CMvPolynomial.degreeOf_eqPolynomial_le`, `CMvPolynomial.partialEvalFirst_eqPolynomial` in `ToCompPoly/Multivariate/Eq.lean`; `ArkLibTest/ProofSystem/Sumcheck/Relative/Combinators.lean` | this branch |
 
 `Summand.sumcheck D k` reduces a claim with `k` variables left to a claim with none. It is a

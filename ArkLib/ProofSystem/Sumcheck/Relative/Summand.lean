@@ -21,7 +21,14 @@ records how the summand is presented to the verifier, and the protocol of
 `Sumcheck.Relative.Summand.round` and the loop `Sumcheck.Relative.Summand.sumcheck` runs over any
 summand.
 
-For each number `k` of variables left, a summand `S : Summand R deg` gives
+Notation:
+
+* `S : Summand R deg` is a summand, with degree at most `deg` in each variable.
+* `D : Fin d → R` is the grid: a claim sums the summand over the points `D ∘ x`, for
+  `x : Fin k → Fin d`.
+* `G : Summand R degG` is a summand that `eqWeighted` weights by `c · eq(τ, ·)`.
+
+For each number `k` of variables left, the summand `S` gives
 
 * a type `S.Stmt k` of public statements, which the verifier reads directly;
 * an oracle bundle `S.Oracle k`, which the verifier only queries;
