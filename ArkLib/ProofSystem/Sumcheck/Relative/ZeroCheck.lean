@@ -15,8 +15,9 @@ A zero-check proves that a summand `G` vanishes on the Boolean cube `{0, 1}^n`. 
 reduction turns this claim into a final claim about the weighted summand `G.eqWeighted` with no
 variables left, in two steps: the verifier draws a point `τ`, and Sum-check over `G.eqWeighted`
 runs on the claim `∑ y, eq(τ, y) G(y) = 0`. This file defines both steps and the reduction, and
-proves their security. `Summand.zeroCheck` (`Sumcheck/Relative/Checked.lean`) runs the final check
-after the reduction.
+proves their security. `G.zeroCheck E n` (`Sumcheck/Relative/Checked.lean`) runs the final check
+after the reduction. It needs a program `E : G.FinalEval` that evaluates the final summand of `G`
+from oracle queries.
 
 Notation:
 

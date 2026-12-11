@@ -17,6 +17,12 @@ for `k = n - 1, …, 0`, and round `k` takes the claim with `k + 1` variables le
 `k` variables left. Each round draws its challenge uniformly from `R`. `W` is the type of the
 prover's private state, which every round passes on, and it defaults to `Unit`.
 
+Notation:
+
+* `S : Summand R deg` is the summand, with degree at most `deg` in each variable.
+* `D : Fin d → R` is the grid: a claim sums the summand over the points `D ∘ x`, for
+  `x : Fin k → Fin d`.
+
 ```
 -- S.sumcheck D n W
 protocol
@@ -29,8 +35,9 @@ protocol
 ```
 
 The loop does not check its final claim. The final claim `((t, x), o)` holds when the constant
-summand `S.poly x o` is `t` (`mem_language_zero`), and `Summand.checkedSumcheck`
-(`Sumcheck/Relative/Checked.lean`) runs the final check after the loop.
+summand `S.poly x o` is `t` (`mem_language_zero`). `S.checkedSumcheck D E n`
+(`Sumcheck/Relative/Checked.lean`) runs the final check after the loop. It needs a program
+`E : S.FinalEval` that evaluates the final summand from oracle queries.
 
 Security follows from the one-round theorems through the theorems about `Choreo.repeatDown`. The
 loop is perfectly complete by `Choreo.PerfectlyComplete.repeatDown` and `round_perfectlyComplete`.
