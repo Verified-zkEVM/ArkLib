@@ -22,9 +22,10 @@ straight-line extractor of that function on concrete outcomes.
 3. Classical knowledge soundness of the first step with this extractor and error `0`
    (`OracleVerifier.classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundness`).
 4. Measured extraction for the first step. Stage programs over the instruction kinds `Instr`
-   count one `read` at the step, and a decoder program counts one `decode`. Run on accepted and
-   rejected outcomes, the measured extractor returns what `extractOutcome` returns and fits its
-   budget. The measured Choreo theorem
+   count one `read` at the step, and a decoder program counts one `decode`. When decoding
+   succeeds, `straightLineProgram` returns the sent message and charges both kinds within its
+   budget. When a charged decoder finds no witness, it returns `none`, charges the decoding and
+   runs no stage program. The measured Choreo theorem
    (`Choreo.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness`) gives knowledge
    soundness with error `0`, the program that the extractor runs, and that budget.
 5. Classical knowledge soundness of the toy protocol from its round-by-round statement, for the
@@ -161,7 +162,9 @@ theorem commitStep_classicalKnowledgeSoundnessWith
 The extractor of the first step counts two kinds of instruction: reading the message at the step,
 and decoding the output witness. Named programs for the stage maps and the decoder make the
 extractor `commitExtractor` the run of a measured program, and the measured Choreo theorem bounds
-its cost. -/
+its cost. The runtime tests call `straightLineProgram` itself and check which programs run: a
+program that charged nothing, or that ran the stage programs after decoding failed, would fail
+them. -/
 
 /-- The instructions that the measured extractor of the first step counts. -/
 inductive Instr
@@ -233,60 +236,52 @@ def commitBudget (stmt : F × OracleBundle.empty.Data) (tr : OracleTranscript (c
   (commitDecodeProgram stmt tr).budget +
     (0 + (completeSpine oracleRoles tr).length • Pi.single .read 1 + 0)
 
-/-- `commitExtractor` is the extractor of `commitMeasured`, and it returns the run of
-`commitProgram`. -/
-example : (commitExtractor (F := F)).RealizedBy commitProgram :=
-  (commitMeasured (F := F)).oracleStraightLineExtractor_realizedBy commitDecodeProgram
-
 /-- The charge of the execution path that the answers of a measured program pick on an input. -/
 def runCost {A B : Type} (M : PFunctor.FreeM.MeasuredProgram A B (Instr → ℕ)) (a : A) :
     Instr → ℕ :=
   FreeM.Path.charge M.cost (M.program (M.view a))
     (FreeM.Path.ofHandler (M.answer (M.view a)) (M.program (M.view a)))
 
-/-- Measured extraction at an outcome of a run on `stmt`: the extracted witness and the cost of
-the run of `commitProgram`. If the verifier rejects or the output decoder reads no witness, the
-extractor does not run, and the result is `none` at cost `0`. -/
-def measuredOutcome (stmt : F × OracleBundle.empty.Data)
-    (obs : Outcome oracleRoles (commitProtocol F) (fun _ => Unit)
-      (OracleVerifier.Output F (Committed F))) : Option F × (Instr → ℕ) :=
-  match h : obs.2.2 with
-  | none => (none, 0)
-  | some t =>
-    match unitDecoder.reader obs t h with
-    | none => (none, 0)
-    | some out => ((commitProgram stmt obs.1).run out, runCost (commitProgram stmt obs.1) out)
+/-- A decoder program that spends one `decode` instruction and finds no witness. -/
+def failingDecodeProgram (_ : F × OracleBundle.empty.Data)
+    (_ : OracleTranscript (commitProtocol F)) :
+    PFunctor.FreeM.BudgetedProgram (fun _ : Unit => (none : Option Unit)) (Instr → ℕ) :=
+  instruction .decode _
 
-/-- At an outcome, measured extraction returns what the extractor of `commitKnowledge` finds, and
-its cost fits `commitBudget`. -/
-def agreesAndFits [DecidableEq F] (stmt : F × OracleBundle.empty.Data)
-    (obs : Outcome oracleRoles (commitProtocol F) (fun _ => Unit)
-      (OracleVerifier.Output F (Committed F))) : Bool :=
-  decide ((measuredOutcome stmt obs).1 =
-      (commitKnowledge (F := F)).extractOutcome unitDecoder (fun _ _ _ => some ()) stmt obs) &&
-    decide (∀ k, (measuredOutcome stmt obs).2 k ≤ commitBudget stmt obs.1 k)
+/-- The program of `commitMeasured` with the failing decoder `failingDecodeProgram`. -/
+abbrev failingProgram :
+    Extractor.StraightLineProgram oracleRoles (commitProtocol F) (F × OracleBundle.empty.Data) F
+      (fun _ => Unit) (Instr → ℕ) :=
+  fun stmt tr =>
+    ((commitMeasured (F := F)).straightLineProgram failingDecodeProgram stmt tr).program
 
--- Accepted outcomes on the claim `9` over `ZMod 17`, where the prover sends `3` or `5`, and a
--- rejected outcome. Measured extraction agrees with `extractOutcome` and fits its budget.
-/-- info: true -/
-#guard_msgs in
-#eval agreesAndFits (F := ZMod 17) (9, ()) (runOutcome 9 3)
-/-- info: true -/
-#guard_msgs in
-#eval agreesAndFits (F := ZMod 17) (9, ()) (runOutcome 9 5)
-/-- info: true -/
-#guard_msgs in
-#eval agreesAndFits (F := ZMod 17) (9, ()) ⟨sent 3, (), none⟩
+/-- When decoding succeeds on the transcript where the prover sends `w`, `straightLineProgram`
+returns `w`, charges at least one `decode` and at least one `read` instruction, and fits
+`commitBudget`. -/
+def decodeSucceeds [DecidableEq F] (stmt : F × OracleBundle.empty.Data) (w : F) : Bool :=
+  let cost := runCost (commitProgram stmt (sent w)) ()
+  decide ((commitProgram stmt (sent w)).run () = some w) && decide (0 < cost .decode) &&
+    decide (0 < cost .read) && decide (∀ k, cost k ≤ commitBudget stmt (sent w) k)
 
--- On an accepted outcome, measured extraction returns the sent message.
-/-- info: true -/
-#guard_msgs in
-#eval (measuredOutcome (F := ZMod 17) (9, ()) (runOutcome 9 3)).1 = some 3
+/-- When the decoder spends its instruction and returns `none`, `straightLineProgram` returns
+`none`, charges the same `decode` instructions as a successful decoder, and runs no stage
+program: it charges no `read` instruction. -/
+def decodeFails (stmt : F × OracleBundle.empty.Data) (w : F) : Bool :=
+  let cost := runCost (failingProgram stmt (sent w)) ()
+  decide ((failingProgram stmt (sent w)).run () = none) &&
+    decide (cost .decode = (runCost (commitProgram stmt (sent w)) ()) .decode) &&
+    decide (cost .read = 0)
 
--- On a rejected outcome the extractor does not run and costs nothing.
+-- The prover sends `3` on the claim `9` over `ZMod 17`. With the decoder of `commitKnowledge`,
+-- both the decoder and the stage program charge an instruction.
 /-- info: true -/
 #guard_msgs in
-#eval (measuredOutcome (F := ZMod 17) (9, ()) ⟨sent 3, (), none⟩).2 = 0
+#eval decodeSucceeds (F := ZMod 17) (9, ()) 3
+
+-- With a charged decoder that finds no witness, the stage programs do not run.
+/-- info: true -/
+#guard_msgs in
+#eval decodeFails (F := ZMod 17) (9, ()) 3
 
 -- On every transcript of the first step over `ZMod 17`, the program returns what
 -- `commitKnowledge.extractAlong` returns.
