@@ -1103,6 +1103,7 @@ public import ArkLib.ProofSystem.Binius.BinaryBasefold.Relations
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Relations.Initial
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Soundness
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Soundness.BadBlocks
+public import ArkLib.ProofSystem.Binius.BinaryBasefold.Soundness.FoldBadEvent
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Soundness.FoldDistance
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Soundness.Incremental
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Soundness.Lift
