@@ -89,6 +89,7 @@ witness) and `data` is the data of the oracles in scope.
 | Line | Expands to |
 |---|---|
 | `input pat, oracles F, witness w` | `fun pat => withInputOracles fun F => k` |
+| `input pat, oracles F : B, witness w : W` | `fun pat => withInputOracles (In := B) (P := W) fun F => k` |
 | `prover sends oracle g : X using I := e` | `Choreo.sendOracle X I (fun w data => pure (e, w)) fun g => k` |
 | `prover sends a : X := e` | `Choreo.send X (fun w data => pure ⟨e, w⟩) fun a => k` |
 | `verifier sends challenge r : C` | `Choreo.challenge C fun r => k` |
@@ -139,6 +140,7 @@ lines after the loop.
 |---|---|
 | `run e` (last line) | `e x` |
 | `run pat, oracles G, witness w ← e` | `Choreo.bind (e x) (fun pat => withInputOracles fun G => k)` |
+| `run pat, oracles G : B, witness w : W ← e` | `Choreo.bind (e x) (fun pat => withInputOracles (In := B) (P := W) fun G => k)` |
 | `run … ← e using M` | the same, with `Choreo.mapBundle (e x) (OracleMap.weaken M)` for `e x` |
 | `repeat i < n from x₀ : T, oracles B, witness W, protocol p` with a body | `Choreo.repeatUp (T := fun (i : ℕ) => T) (B := fun (i : ℕ) => B) (W := fun (i : ℕ) => W) (p := fun (i : ℕ) => p) n (fun (i : Fin n) => body) tail x₀` |
 | `repeat downward k < n from x₀ : T, oracles B, witness W, protocol p` with a body | `Choreo.repeatDown (T := fun (k : ℕ) => T) (B := fun (k : ℕ) => B) (W := fun (k : ℕ) => W) (p := fun (k : ℕ) => p) n (fun (k : Fin n) => body) tail x₀` |
@@ -262,6 +264,18 @@ Optional parts:
 - Without `witness` on the `input` line, the prover's private state is not named, and prover
   expressions cannot refer to it by name. Without `witness` on the `output` line, the prover's
   private state at the end is its state at the start.
+- The `oracles` and `witness` clauses of an `input` line, of a `run` line and of an `input` line
+  after a loop may give types, as binders do in Lean: `input pat, oracles F : B, witness w : W`.
+  `B` is the bundle of the oracles and `W` the type of the prover's private state. The types
+  become the named arguments `In` and `P` of `withInputOracles` (rows above). A line that gives
+  only some of the types passes only those arguments, and a line with a type but no `oracles`
+  clause expands to `withInputOracles … fun _ => k`. Lean elaborates the named arguments before
+  `k`, and the lines below see `F` and `w` with these types. A script can then leave out a type
+  that Lean would otherwise need, such as the type of the whole script when a prover expression
+  reads an input oracle. A type that does not match is a type error, as for any argument, and
+  the macro inserts no cast. A line without types expands as before, and the same script with
+  and without types elaborates to terms that are equal by `rfl`. The `output` line takes no
+  types: its clauses are terms, and an ordinary ascription `(e : T)` gives a term a type.
 
 Since the words of a line are non-reserved tokens, `input`, `output` and `verifier` remain
 ordinary identifiers. `protocol` is a scoped keyword: it parses only where
@@ -299,6 +313,11 @@ conservative:
 
 - Every identifier without a dot in the input pattern counts as a variable, including constructor
   names and type names in ascriptions.
+- The types of the `oracles` and `witness` clauses of an `input` or `run` line introduce no names:
+  they are terms, which the line passes to `withInputOracles` outside the scope of its names. A
+  type cannot mention the names of the oracles and the witness of its own line, nor the name of an
+  oracle or of the witness before a `run` or `repeat` line. The macro rejects both, also as a
+  local binder.
 - The test for an occurrence of a name ignores binders. A local variable inside a prover
   expression with the name of an oracle also adds the `let` that reads the oracle's contents,
   which the local variable then shadows. In the
@@ -390,6 +409,8 @@ clause, and malformed scripts, also when another macro writes the script.
    for `OracleInterface.instProd`. After a `run` line, `verifier queries z : T := G q` may fail
    to infer the oracle slot of the bundle `G` that the script returns. A `verifier runs` line with
    `VerifierComp.query (c₀ := …) (o := …) G q` works (`ArkLibTest/Interactive/Choreo/Lift.lean`).
+   So does a type on the `run` line, `run y, oracles G : B ← e`, which fixes the bundle of `G`
+   before Lean elaborates the query line.
 2. **Round messages have no interface instance.** A Sum-check round that sends its message
    `Message R deg` as an oracle needs `using Interpreted.messageInterface (evaluate R deg)` because
    the interface depends on `evaluate`. The relative Sum-check round sends it in the clear and
