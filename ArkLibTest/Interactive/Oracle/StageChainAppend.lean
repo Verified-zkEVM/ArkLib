@@ -124,7 +124,8 @@ theorem headProvers_complete (m k : ℕ) : (headProvers S D m k).Complete 0 :=
   (StageChain.Provers.iterateDown_complete (e := 0) (ε := 0) _ _
     (fun k _ _ hPs => by
       exact StageChain.Provers.complete_cons _ _ _
-        (fun challenges => S.round_completeness D (m + k) (.ofStateless challenges))
+        (fun challenges => S.relation_top D (W := Unit) (m + k + 1) ▸ S.relation_top D (m + k) ▸
+          S.round_completeness D (m + k) ⊤ Summand.IsFixInvariant.top (.ofStateless challenges))
         fun _ => hPs)
     (by exact trivial) k).mono (by simp)
 
