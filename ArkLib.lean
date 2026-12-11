@@ -817,6 +817,7 @@ public import ArkLib.Data.Probability.KoalaBear
 public import ArkLib.Data.Probability.MaxEventProbability
 public import ArkLib.Data.Probability.Uniform
 public import ArkLib.Interactive.Choreo.Basic
+public import ArkLib.Interactive.Choreo.BindLaws
 public import ArkLib.Interactive.Choreo.Completeness
 public import ArkLib.Interactive.Choreo.Composition
 public import ArkLib.Interactive.Choreo.Context
