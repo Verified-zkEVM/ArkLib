@@ -827,6 +827,7 @@ public import ArkLib.Interactive.Choreo.Erase
 public import ArkLib.Interactive.Choreo.Knowledge
 public import ArkLib.Interactive.Choreo.KnowledgeBadEvents
 public import ArkLib.Interactive.Choreo.Lift
+public import ArkLib.Interactive.Choreo.MeasuredKnowledge
 public import ArkLib.Interactive.Choreo.Notation
 public import ArkLib.Interactive.Choreo.Projection
 public import ArkLib.Interactive.Choreo.Public
