@@ -92,6 +92,74 @@ example : (protocol
 
 end run
 
+/-! ### 1a. A public name that reuses the name of the current statement
+
+A `run` or `repeat` line reads the current statement through a fresh name. A public line before
+it may therefore reuse the name of the statement. Each script below shadows that name with a
+challenge of the same type and checks the challenge. On the statement `12` and the challenge `3`,
+each still passes `12` to the script it runs. -/
+
+section shadow
+
+/-- A script with no moves that outputs its input. -/
+def pass : OracleScript ℕ .empty ℕ .empty OracleProtocol.done :=
+  protocol
+    input y
+    output y
+
+/-- A script with no moves that adds one to its input. -/
+def addOne : OracleScript ℕ .empty ℕ .empty OracleProtocol.done :=
+  protocol
+    input y
+    output y + 1
+
+/-- The protocol of the scripts below: one challenge of type `ℕ`. -/
+abbrev oneChallenge : OracleProtocol := OracleProtocol.challenge ℕ OracleProtocol.done
+
+/-- The input `x`, shadowed by the challenge `x` before `run pass`. -/
+def shadowInput : OracleScript ℕ .empty ℕ .empty oneChallenge :=
+  protocol
+    input x
+    verifier checks "input" : x = x
+    verifier sends challenge x : ℕ
+    verifier checks "challenge" : x = x
+    run pass
+
+/-- The result `y` of a `run` line, shadowed by the challenge `y` before `run pass`. -/
+def shadowRunResult : OracleScript ℕ .empty ℕ .empty oneChallenge :=
+  protocol
+    input x
+    run y ← pass
+    verifier sends challenge y : ℕ
+    verifier checks "challenge" : y = y
+    run pass
+
+/-- The input `x`, shadowed by the challenge `x` before a loop without `from`, which starts from
+the current statement and adds one in each of its two rounds. -/
+def shadowRepeatSeed : OracleScript ℕ .empty ℕ .empty oneChallenge :=
+  protocol
+    input x
+    verifier sends challenge x : ℕ
+    verifier checks "challenge" : x = x
+    repeat _i < 2 : ℕ
+      run addOne
+    run pass
+
+/-- The transcript with the challenge `3`. -/
+abbrev challengeThree : OracleTranscript oneChallenge := ⟨(3 : ℕ), ⟨⟩⟩
+
+/-- info: (12, 12, 14) -/
+#guard_msgs in
+#eval (((shadowInput 12).eval () challengeThree).2.1,
+  ((shadowRunResult 12).eval () challengeThree).2.1,
+  ((shadowRepeatSeed 12).eval () challengeThree).2.1)
+
+example : ((shadowInput 12).eval () challengeThree).2.1 = 12 := by decide
+example : ((shadowRunResult 12).eval () challengeThree).2.1 = 12 := by decide
+example : ((shadowRepeatSeed 12).eval () challengeThree).2.1 = 14 := by decide
+
+end shadow
+
 /-! ### 2. The FRI block -/
 
 section fri

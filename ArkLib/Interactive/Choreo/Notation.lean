@@ -75,9 +75,11 @@ Optional parts:
 
 ## Running other scripts: `run` and `repeat`
 
-Two lines run other scripts inside a block. In the list, `x` is the current statement: the input
-pattern if it is a name, and otherwise a fresh name that the macro binds to the input,
-`fun x => match x with | pat => …`.
+Two lines run other scripts inside a block. In the list, `x` is the current statement, a fresh
+name that the macro binds to the input: `fun pat => let x := pat; …` if the input pattern is a
+name, and `fun x => match x with | pat => …` otherwise. A public line between the input and the
+`run` or `repeat` line may reuse the name of the input, for example
+`verifier sends challenge x : ℕ` after `input x`, and the script still runs on the input.
 
 * `run e` as the last line of a block expands to `e x`. The block's output is the output of `e`,
   and the line names nothing.
@@ -591,12 +593,18 @@ mutual
 
 /-- Bind a statement and continue with `rest`: `fun pat => withInputOracles fun F => k`, where `k`
 is the expansion of `rest` with the oracles `F` in scope and the prover's state named `W`. The
-`input` line, the part up to `←` of a `run` line and an `input` line after a loop expand to it. If
-the pattern is not a name and a later `run` or `repeat` line reads the current statement, the
-statement is bound to a fresh name `x` and matched against the pattern,
-`fun x => match x with | pat => …`, and `x` is the current statement. -/
+`input` line, the part up to `←` of a `run` line and an `input` line after a loop expand to it.
+
+If a later line reads the current statement (a `run` line, or a `repeat` line without `from`), the
+statement is bound to a fresh name `x`, and `x` is the current statement. For a name `pat` the
+expansion is `fun pat => let x := pat; …`, and for any other pattern it is
+`fun x => match x with | pat => …`. A public line between the two, such as a challenge named like
+the input, can then reuse the name of the pattern without changing the statement that the `run`
+or `repeat` line reads. `fresh` says that `pat` is a name the macro made, which no line can
+reuse, and then no extra name is bound. -/
 private meta partial def bindStatement (names : Names) (stale : Array (Name × String))
-    (pat : Term) (F W : Option Ident) (rest : List Syntax) : MacroM Term := do
+    (pat : Term) (F W : Option Ident) (rest : List Syntax) (fresh : Bool := false) :
+    MacroM Term := do
   let mut names : Names := (names.1, names.2 ++ patternVars pat)
   let mut stale := stale
   if let some F := F then
@@ -610,15 +618,20 @@ private meta partial def bindStatement (names : Names) (stale : Array (Name × S
   let wit : Ident ← match W with
     | some w => pure w
     | none => pure (mkIdent (← Macro.addMacroScope `w))
-  let rebind := !pat.raw.isIdent && rest.any readsCurrent
+  -- Only the first `run` or `repeat` line reads this statement: each such line ends the scope.
+  let usesCur := match rest.find? readsCurrent with
+    | some s => s.getKind == ``runScriptLine || (optArg s[4] 1).isNone
+    | none => false
+  let rebind := usesCur && !fresh
   let x : Ident := mkIdent (← Macro.addMacroScope `x)
   let cur : Term := if rebind then x else pat
   let body ← expand (Ctx.mk (F.map (#[·]) |>.getD #[]) wit names stale cur false) rest
   let body ← match F with
     | some F => `(withInputOracles fun $F => $body)
     | none => pure body
-  if rebind then `(fun $x => match $x:ident with | $pat => $body)
-  else `(fun $pat => $body)
+  if !rebind then `(fun $pat => $body)
+  else if pat.raw.isIdent then `(fun $pat => let $x := $pat; $body)
+  else `(fun $x => match $x:ident with | $pat => $body)
 
 /-- Expand the lines of a block after its `input` line, in the state `ctx`. -/
 private meta partial def expand (ctx : Ctx) : List Syntax → MacroM Term
@@ -696,15 +709,17 @@ private meta partial def expand (ctx : Ctx) : List Syntax → MacroM Term
 
 /-- The names that bind the output of a `run` or `repeat` line for the lines `rest` below it: the
 names of the `run` line itself, or those of an `input` line right below, or a fresh name for the
-statement. Returns them with the lines after the `input` line. -/
+statement. Returns them with the lines after the `input` line, and whether the macro made the
+name of the statement. -/
 private meta partial def outputNames (named : Option (Term × Option Ident × Option Ident))
-    (rest : List Syntax) : MacroM (Term × Option Ident × Option Ident × List Syntax) := do
-  if let some (pat, F, W) := named then return (pat, F, W, rest)
+    (rest : List Syntax) :
+    MacroM (Term × Option Ident × Option Ident × List Syntax × Bool) := do
+  if let some (pat, F, W) := named then return (pat, F, W, rest, false)
   if let s :: rest' := rest then
     if s.getKind == ``inputLine then
       let (pat, F, W) := inputParts s
-      return (pat, F, W, rest')
-  return (mkIdent (← Macro.addMacroScope `x), none, none, rest)
+      return (pat, F, W, rest', false)
+  return (mkIdent (← Macro.addMacroScope `x), none, none, rest, true)
 
 /-- Expand a `run` line `stx`, followed by the lines `rest`. -/
 private meta partial def expandRun (ctx : Ctx) (stx : Syntax) (rest : List Syntax) :
@@ -729,9 +744,9 @@ private meta partial def expandRun (ctx : Ctx) (stx : Syntax) (rest : List Synta
       Macro.throwErrorAt stx "the last line of a block is its output and names nothing: write \
         `run e`"
     return s₁
-  let (pat, F, W, rest) ← outputNames named rest
+  let (pat, F, W, rest, fresh) ← outputNames named rest
   let (names, stale) := endScope ctx.names ctx.stale
-  `(Choreo.bind $s₁ $(← bindStatement names stale pat F W rest))
+  `(Choreo.bind $s₁ $(← bindStatement names stale pat F W rest fresh))
 
 /-- Expand the body of a `repeat` line: a block that starts with an `input` line, or a single
 `run` line, which runs its script on the round's statement. `names` and `stale` are the names of
@@ -744,7 +759,7 @@ private meta partial def expandBody (names : Names) (stale : Array (Name × Stri
       let (pat, F, W) := inputParts first
       bindStatement names stale pat F W rest
     else if rest.isEmpty && isBareRun first then
-      bindStatement names stale (mkIdent (← Macro.addMacroScope `x)) none none [first]
+      bindStatement names stale (mkIdent (← Macro.addMacroScope `x)) none none [first] true
     else Macro.throwErrorAt first "the body of a `repeat` line is a single `run` line or a block \
       that starts with an `input` line"
   | [] => Macro.throwError "the body of a `repeat` line is empty"
@@ -773,8 +788,8 @@ private meta partial def expandRepeat (ctx : Ctx) (stx : Syntax) (rest : List Sy
   if rest.isEmpty then
     Macro.throwErrorAt stx "a protocol ends with an `output` line or a `run` line, not with a \
       `repeat` line"
-  let (pat, F, W', rest) ← outputNames none rest
-  let tail ← bindStatement names stale pat F W' rest
+  let (pat, F, W', rest, fresh) ← outputNames none rest
+  let tail ← bindStatement names stale pat F W' rest fresh
   `(Choreo.repeatUp (T := fun ($i : ℕ) => $T) (B := $(← family B)) (W := $(← family W))
       (p := $(← family p)) $n (fun ($i : Fin $n) => $bodyTerm) $tail $x₀)
 

@@ -117,9 +117,12 @@ get them. It skips `decision` and with it the queries after the last move. Scrip
 ### Running other scripts
 
 Two lines run other scripts inside a block (`ArkLib/Interactive/Choreo/Repeat.lean`). In the
-table, `x` is the current statement: the input pattern if it is a name, and otherwise a fresh name
-that the macro binds to the input with `fun x => match x with | pat => …`. `k` is the expansion of
-the lines after the `run` line, and `tail` that of the lines after the loop.
+table, `x` is the current statement, a fresh name that the macro binds to the input:
+`fun pat => let x := pat; …` if the input pattern is a name, and `fun x => match x with | pat => …`
+otherwise. A public line between the input and the `run` or `repeat` line may therefore reuse the
+name of the input, as in `verifier sends challenge x : ℕ` after `input x`, and the script still
+runs on the input. `k` is the expansion of the lines after the `run` line, and `tail` that of the
+lines after the loop.
 
 | `run` or `repeat` line | Expands to |
 |---|---|
