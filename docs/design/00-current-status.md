@@ -189,6 +189,17 @@ The soundness error is
 `caError G C δ δ + ∑ j, foldingError j + ENNReal.ofReal (1 - min θ δ) ^ l`. No theorem uses legacy
 batched FRI. Knowledge soundness of batched FRI is intended, not existing.
 
+Binary Basefold on the interaction layer is in `ArkLib/ProofSystem/Binius/BinaryBasefold/Choreo/`
+([D18](interaction-rebuild/D18-binary-basefold.md)). The block `basefold` runs `k` blocks of `ϑ`
+Sum-check rounds, each ending in a commitment, then the last block, the final check
+`s' = eq̃(r, r') · c` and the query phase. `basefold_perfectlyComplete` and
+`basefold_completeness` prove perfect completeness from a true claim `s = t(r)` on the commitment
+`encode β t`, for `L` of characteristic `2` with `Wⱼ(βⱼ) ≠ 0`. `commitBlock_rbrSoundness` proves
+round-by-round soundness of one block, with error `2 / |L|` at each challenge, for languages that
+tie the first committed word to at most one multilinear. Round-by-round knowledge soundness of
+`basefold` is intended, not existing; D18, section 7, plans it. No module of the block imports
+the legacy Basefold specification or the legacy layer.
+
 Sumcheck on the interaction layer is the relative Sumcheck in
 [`ArkLib/ProofSystem/Sumcheck/Relative/`](../../ArkLib/ProofSystem/Sumcheck/Relative/), which
 record [D14](interaction-rebuild/D14-sumcheck-summands.md) describes. The frozen Sumcheck
