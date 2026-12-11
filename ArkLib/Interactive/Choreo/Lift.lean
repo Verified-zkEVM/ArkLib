@@ -755,7 +755,8 @@ variable {m : Mode} {In In' Out : OracleBundle} {StmtIn StmtOut : Type}
 /-- **Perfect completeness of a state lens.** Let `s` be perfectly complete from `relIn` to
 `relOut`. Suppose every input `(stmt, w)` in `relIn'` gives an input `(stmt, get w)` in
 `relIn`. Suppose also that, for every input `(stmt, w)` in `relIn'`, every output `(o, q)` in
-`relOut` gives an output `(o, put w q)` in `relOut'`. Then the state lens of `s` is perfectly complete from `relIn'` to `relOut'`. -/
+`relOut` gives an output `(o, put w q)` in `relOut'`. Then the state lens of `s` is perfectly
+complete from `relIn'` to `relOut'`. -/
 theorem liftState {p : m.Tree} {s : StmtIn → Choreo m (.base In) Out P Q StmtOut p}
     {get : W → P} {put : W → Q → W'}
     {relIn : Set ((StmtIn × In.Data) × P)} {relOut : Set ((StmtOut × Out.Data) × Q)}
