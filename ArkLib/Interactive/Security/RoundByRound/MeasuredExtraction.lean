@@ -176,7 +176,7 @@ theorem Realizes.optionBind {M : MeasuredProgram Input (Option Result) ω}
 
 /-- A budget of `M` that is at least `0`, the cost of the `none` branch, is a budget of
 `M.optionBind`. -/
-theorem CostAtMost.optionBind [Add ω] [Zero ω] [Preorder ω]
+theorem CostAtMost.optionBind [Add ω] [Zero ω] [LE ω]
     {M : MeasuredProgram Input (Option Result) ω} {B : ω} (h : M.CostAtMost B) (h0 : 0 ≤ B) :
     M.optionBind.CostAtMost B := by
   rintro (_ | v) p
@@ -269,7 +269,7 @@ def map [Add ω] [Zero ω] [LE ω] {f : Input → Result} (g : Result → Result
 
 /-- The budgeted program for `fun o => o.bind f`, with the budget of `M`. The budget must be at
 least `0`, the cost of the `none` branch. -/
-def optionBind [Add ω] [Zero ω] [Preorder ω] {f : Input → Option Result} (M : BudgetedProgram f ω)
+def optionBind [Add ω] [Zero ω] [LE ω] {f : Input → Option Result} (M : BudgetedProgram f ω)
     (h0 : 0 ≤ M.budget) : BudgetedProgram (fun o : Option Input => o.bind f) ω :=
   ⟨M.program.optionBind, M.budget, M.realizes.optionBind, M.costAtMost.optionBind h0⟩
 
