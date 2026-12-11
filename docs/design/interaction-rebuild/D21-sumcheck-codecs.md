@@ -136,7 +136,9 @@ techniques stay outside the library.
 
 ## 4. Nodes, rules and codecs
 
-This section is the content of PR 1, with the evaluation codecs of PR 1b in section 4.4.
+This section is the content of PR 1, with the evaluation codecs of PR 1b in section 4.4. PR 1
+puts nodes, rules and codecs in `Sumcheck/Relative/Codec.lean`, the round in `CodecRound.lean`
+and the loop in `CodecLoop.lean`, next to `Round.lean` and `Loop.lean`.
 
 ### 4.1 Nodes
 
@@ -188,12 +190,14 @@ both computable:
 
 - `Message.ofFn : (Fin (deg + 1) → R) → Message R deg`, the polynomial with the given
   coefficients, from `CPolynomial.ofFn` and `coeff_ofFn` (CompPoly `Univariate/Basic.lean:207,211`)
-  and the degree bound `ofFn_mem_degreeLT` (`Univariate/Linear.lean:89`);
+  and the degree bound from `CPolynomial.degree_le_iff_coeff_zero`;
 - `Message.monomial j`, the polynomial `X ^ j`, as `Message.ofFn (Pi.single j 1)`.
 
-`Rule.apply` is linear in the underlying polynomial: it is additive and commutes with scalar
-multiplication (`Rule.apply_add`, `Rule.apply_smul`, stated on `g.val`). Each round identity of
-the survey that checks one weighted sum is a rule. The zero form of univariate skip checks
+With them come `Message.ext_coeff` (a message is determined by its coefficients up to
+`X ^ deg`), `Message.ofFn_coeff` and `evaluate_eq_sum_coeff`. `Rule.apply` is linear in the
+coefficients: `Rule.apply_eq_sum_coeff` writes `ρ.apply g` as `∑ j, cⱼ * ρ.coeffWeight j`, where
+`cⱼ` is the coefficient of `X ^ j` in `g`. Each round identity of the survey that checks one
+weighted sum is a rule. The zero form of univariate skip checks
 several identities at once and is not one (section 6.5).
 
 | Identity | Nodes | Weights | Weight on `cⱼ` (`coeffWeight`) |
@@ -337,7 +341,9 @@ theorem sumcheckWith_plain : S.sumcheckWith D .plain n W = S.sumcheck D n W := r
 ```
 
 A probe at `a99d3e97b0` elaborated `Node`, `Rule`, `Codec`, `Codec.plain`, `roundWith` as
-written above, and `roundWith_plain` by `rfl`, with `Codec.plain` an ordinary `def`. Then
+written above, and `roundWith_plain` by `rfl`, with `Codec.plain` an ordinary `def`. PR 1 makes
+`Codec.plain` and `Codec.omitCoeff` reducible (`abbrev`), so that their message types unfold
+during elaboration and instance search, and both equalities still hold by `rfl`. Then
 `Codec.plain.roundProtocol` is `roundProtocol R deg` by `rfl`, and the loop's protocol is
 `sumcheckProtocol R deg n` by `rfl`. The notation emits `Choreo.send`,
 `Choreo.challenge` and `Choreo.check "sum" (decide φ)` (`Choreo/Notation.lean:800-817`), and both
@@ -407,8 +413,10 @@ PR 1 proves, for every codec `C`:
   `Choreo.rbrKnowledgeSoundness_repeatDown_uniform` as today.
 
 The loop's error function and its bound (`sumcheckRbrError`, `sumcheckRbrError_le`,
-`sum_challengeNodesOn_sumcheckRbrError_le`) get codec versions over `C.roundProtocol`, or are
-generalized over the message type, whichever keeps today's statements unchanged.
+`sum_challengeNodesOn_sumcheckRbrError_le`) get codec versions over `C.roundProtocol`
+(`Codec.sumcheckRbrError` and its lemmas), which keeps today's statements unchanged. At the plain
+codec the error is today's by `rfl` (`Codec.sumcheckRbrError_plain`). The codec theorems draw
+their challenges with `Choreo.uniformDraw C.roundProtocol`, where today's round uses `draw`.
 
 The plain theorems keep their statements. Each may become a corollary of its codec version
 through `roundWith_plain` or `sumcheckWith_plain`, if the proof is shorter that way.
@@ -418,9 +426,10 @@ through `roundWith_plain` or `sumcheckWith_plain`, if the proof is shorter that 
 - `eval_roundWith`: the codec round, run on the transcript `⟨msg, r, ⟨⟩⟩`, has the same `eval`
   triple (check log, output claim and output oracle data) as the plain round run on
   `⟨C.decode (Rule.grid D) t msg, r, ⟨⟩⟩`. This states that a codec changes only the wire.
-- `eval_sumcheckWith`: the same for the loop. The transcript map `decodeTranscript C D t` takes
-  the initial target `t`. On `⟨msg, r, tail⟩` it emits `⟨g, r, decodeTranscript C D (g(r)) tail⟩`
-  with `g := C.decode (Rule.grid D) t msg`, and it maps the empty transcript to itself. The proof
+- `eval_sumcheckWith`: the same for the loop. The transcript map `C.decodeTranscript D n t` takes
+  the initial target `t`. On `⟨msg, r, tail⟩` it emits
+  `⟨g, r, C.decodeTranscript D n (g(r)) tail⟩` with `g := C.decode (Rule.grid D) t msg`, and it
+  maps the empty transcript to itself. The proof
   follows the recursion of the loop's read-back theorems (`Loop.lean:154-163,285-287`) with
   `Choreo.eval_bind`, and it holds on transcripts whose checks fail.
 - `check_roundWith_of_determines (hC : C.Determines (Rule.grid D))`: the check of the codec round
