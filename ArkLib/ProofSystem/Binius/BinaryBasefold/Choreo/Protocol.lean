@@ -31,7 +31,7 @@ The verifier checks `s_ℓ = eq̃(r, r') · c`, sends the query points and runs 
 -- basefold β R γ
 protocol
   input (s, r)
-  repeat b < k from (s, ![]) : (L × (Fin (ϑ * b) → L)), oracles (historySlot L b).bundle
+  repeat b < k from (s, ![]), statement (L × (Fin (ϑ * b) → L)), oracles (historySlot L b).bundle
     run commitBlock β r b
   run (s', r', c), oracles w ← finalBlock β r
   verifier checks "claim" : s' = eqTilde r r' * c
@@ -42,7 +42,7 @@ protocol
 -- commitBlock β r b
 protocol
   input x
-  repeat j < ϑ from x : (L × (Fin (ϑ * b + j) → L)), oracles (historySlot L b).bundle
+  repeat j < ϑ from x, statement (L × (Fin (ϑ * b + j) → L)), oracles (historySlot L b).bundle
     run sumcheckRound r (ϑ * b + j)
   input (s, r'), oracles w, witness t
   prover sends oracle g : L → L := honestWord β t r'
@@ -244,7 +244,7 @@ def commitBlock (r : Fin (ϑ * (k + 1)) → L) (b : ℕ) :
       (Input L 1 (ϑ * (k + 1))) (Input L 1 (ϑ * (k + 1))) :=
   protocol
     input x
-    repeat j < ϑ from x : (L × (Fin (ϑ * b + j) → L)), oracles (historySlot L b).bundle
+    repeat j < ϑ from x, statement (L × (Fin (ϑ * b + j) → L)), oracles (historySlot L b).bundle
       run sumcheckRound r (ϑ * b + j)
     input (s, r'), oracles w, witness t
     prover sends oracle g : L → L := honestWord β t r'
@@ -259,7 +259,7 @@ def finalBlock (r : Fin (ϑ * (k + 1)) → L) :
       (Input L 1 (ϑ * (k + 1))) (Input L 1 (ϑ * (k + 1))) :=
   protocol
     input x
-    repeat j < ϑ from x : (L × (Fin (ϑ * k + j) → L)), oracles (historySlot L k).bundle
+    repeat j < ϑ from x, statement (L × (Fin (ϑ * k + j) → L)), oracles (historySlot L k).bundle
       run sumcheckRound r (ϑ * k + j)
     input (s, r'), oracles w, witness t
     prover sends c : L := honestWord β t r' 0
@@ -464,7 +464,7 @@ def basefold (R γ : ℕ) :
       (basefoldProtocol L ϑ k R γ) (Input L 1 (ϑ * (k + 1))) (Input L 1 (ϑ * (k + 1))) :=
   protocol
     input (s, r)
-    repeat b < k from (s, ![]) : (L × (Fin (ϑ * b) → L)), oracles (historySlot L b).bundle
+    repeat b < k from (s, ![]), statement (L × (Fin (ϑ * b) → L)), oracles (historySlot L b).bundle
       run commitBlock β r b
     run (s', r', c), oracles w ← finalBlock β r
     verifier checks "claim" : s' = eqTilde r r' * c
