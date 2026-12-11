@@ -39,8 +39,8 @@ The relative Sum-check lives in `ArkLib/ProofSystem/Sumcheck/Relative/`. D14 des
 parts this record changes are these.
 
 - `roundProtocol R deg` (`Basic.lean:104`) is one message in `Message R deg`, then one challenge
-  in `R`. `Message R deg` (`Impl/Representation.lean:26`) is `{p : CPolynomial R // p.degree ≤
-  deg}`, a coefficient array, and `evaluate` (`:29`) is Horner evaluation.
+  in `R`. `Message R deg` (`Impl/Representation.lean:48`) is `{p : CPolynomial R // p.degree ≤
+  deg}`, a coefficient array, and `evaluate` (`:51`) is Horner evaluation.
 - `Summand.round` (`Round.lean:98`) is the round script. Quotation:
 
   ```lean
@@ -75,12 +75,13 @@ The consumers inside ArkLib are these.
   runs `(residualSummand R pp).eqWeighted.sumcheck ![0, 1] pp.ℓ_m` and
   `(batchedSummand R pp).sumcheck ![0, 1] pp.ℓ_n`. Its proofs unfold `sumcheckProtocol R (2 + 1)`
   and use the loop's read-back theorems. Its error is `(4ℓ_m + 2ℓ_n + 1) / |R|`.
-  `Spartan.sum_spartanError_le` (`Spartan/Choreo/Security.lean:175-177`) bounds the errors along
+  `Spartan.sum_spartanError_le` (`Spartan/Choreo/Security.lean:184-186`) bounds the errors along
   every path by this value, and `Spartan.spartan_soundness`
-  (`Spartan/Choreo/Security.lean:309-313`) states soundness with it. Both write the bound out.
+  (`Spartan/Choreo/Security.lean:339-343`) states soundness with it. Both write the bound out.
   `Spartan.totalError` (`ArkLib/ProofSystem/Spartan/Error.lean:21`) defines the same value in
-  `ℝ≥0`, and the two agree after coercion. The legacy Spartan (`Spartan/Security.lean:198,234`)
-  uses `Spartan.totalError`.
+  `ℝ≥0`, and the two agree after coercion: the proof of `sum_spartanError_le` rewrites the bound
+  as `Spartan.totalError` (`Spartan/Choreo/Security.lean:176-177`). The legacy Spartan, which also
+  used it, was deleted in #1775.
 - **The zero-check** (`zeroCheck`, `Checked.lean:318`) draws an eq point, runs the loop over
   `eqWeighted`, and checks the final claim. Its error is `n / |R| + n (degG + 1) / |R|`.
 - **Binary Basefold** (PR #1758, branch `feat/binary-basefold-protocol`, not on `main`) defines
@@ -90,7 +91,7 @@ The consumers inside ArkLib are these.
   `ArkLib.OracleReduction` and `Sumcheck/Spec/General`.
 
 No module of the relative layer imports `ArkLib.OracleReduction`, `ArkLib.Interactive.Legacy`,
-`Sumcheck/Spec`, `Sumcheck/Structured` or `Impl/Projection`. New modules keep that rule.
+`Sumcheck/Spec` or `Sumcheck/Structured`. New modules keep that rule.
 
 ## 3. The four axes
 
@@ -184,7 +185,7 @@ theorem Rule.apply_grid : (Rule.grid D).apply g = ∑ i, evaluate R deg g (D i)
 def Rule.coeffWeight (ρ : Rule R m) (j : Fin (deg + 1)) : R := ρ.apply (Message.monomial j)
 ```
 
-`Message` is a subtype of `CPolynomial R` with a degree bound (`Impl/Representation.lean:26`), and
+`Message` is a subtype of `CPolynomial R` with a degree bound (`Impl/Representation.lean:48`), and
 `Impl/Representation.lean` has no bounded arithmetic. PR 1 adds the two constructions it needs,
 both computable:
 
@@ -498,8 +499,8 @@ transcript and statements:
   `eqFactored`, a row-values check without `c` with its zero-error theorem, the zero-check's final
   evaluation, and new read-back and security statements.
 - The error ledger becomes `ℓ_m + 2ℓ_m + 1 + 2ℓ_n`, that is `(3ℓ_m + 2ℓ_n + 1) / |R|` (derived,
-  section 11). It needs its own expression: `Spartan.totalError` keeps its value, because the
-  legacy Spartan uses it.
+  section 11). PR 3b either gives it its own expression or changes `Spartan.totalError`, whose
+  only user is now the error proof of the Spartan script (`Spartan/Choreo/Security.lean:176-177`).
 
 ### 6.3 Binding order (PR 4)
 
@@ -514,7 +515,7 @@ Summand grids may contain `∞` nodes, and their soundness theorem assumes a com
 without zero divisors (section 5.1). The round needs the coefficient of `X₀ ^ deg` as a polynomial
 in the remaining variables. CompPoly computes it as `finSuccEquivNth 0` followed by `coeff deg`
 (`Multivariate/FinSuccEquiv.lean:146-150,225-231`), which ArkLib already uses to build round
-polynomials (`Impl/IndexedProjection.lean:69-71`). PR 5 names a wrapper for it and proves its
+polynomials (`Impl/IndexedProjection.lean:67-69`). PR 5 names a wrapper for it and proves its
 degree bound and its commutation with fixing the other variables. A read-back theorem states
 ePrint 2026/762 Prop. 3.1: on `{0, ∞}ⁿ`, a multilinear polynomial's values are its monomial
 coefficients. The projective dummy summand needs `deg ≥ 1`; at `deg = 0` its constant would be
