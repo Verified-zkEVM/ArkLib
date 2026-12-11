@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Quang Dao
 -/
 import ArkLib.ProofSystem.Binius.BinaryBasefold.Choreo.Completeness
+import ArkLib.ProofSystem.Binius.BinaryBasefold.Choreo.Soundness
 import ArkLib.Interactive.Choreo.Draw
 import ArkLib.ToCompPoly.Multivariate.Eq
 import CompPoly.Fields.Binary.Tower.Fast
@@ -16,7 +17,7 @@ These checks run Binary Basefold ([DP24], Construction 4.12), as the block
 The basis is `β_k = 2^k`, the bit `k`, with `β₀ = 1`. Numbered references are to the May 2026
 revision of [DP24] (ePrint 2024/504).
 
-1. `basefold_completeness` depends only on the standard axioms.
+1. `basefold_completeness` and `commitBlock_rbrSoundness` depend only on the standard axioms.
 2. **The algebra.** The hypothesis `Wⱼ(βⱼ) ≠ 0` of completeness holds for `j < 7`. The map `q⁽ⁱ⁾`
    drops the coordinate `i` (Lemma 4.2). Folding `f⁽¹⁾` gives `f⁽²⁾` on every point of `S⁽²⁾`
    (Lemma 4.14). After all `ℓ` challenges the honest word is the constant `t(r')`.
@@ -50,6 +51,13 @@ Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Binius.BinaryBasefold.Choreo.basefold_completeness
+
+/--
+info: 'Binius.BinaryBasefold.Choreo.commitBlock_rbrSoundness' depends on axioms: [propext,
+Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Binius.BinaryBasefold.Choreo.commitBlock_rbrSoundness
 
 namespace Binius.BinaryBasefold.ChoreoTest
 
