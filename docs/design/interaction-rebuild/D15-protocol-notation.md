@@ -258,6 +258,16 @@ The security of a block with `run` and `repeat` lines follows from that of the s
   `ArkLibTest/Interactive/Choreo/Extraction.lean` applies it to the toy block and to two rounds of
   Sum-check, with error `2 / 17`. It also runs the extractor of the first step of the toy block on
   concrete transcripts over `ZMod 17`.
+- `Choreo.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness` is the measured form.
+  It starts from a named `MeasuredKnowledgeStateFunction`, whose backward maps carry budgeted
+  stage programs, and a budgeted program for `decode`. It gives the same error for the extractor
+  `M.oracleStraightLineExtractor decode`. It also proves that the extractor returns the run of
+  `M.straightLineProgram decodeProgram stmt tr`, and it bounds the operation counts of that
+  program by the decoding budget plus the stage bounds along the transcript. The test above gives the first
+  step stage programs that count `read` and `decode` instructions, runs the measured extractor
+  on accepted and rejected outcomes, and instantiates the measured theorem with error `0`. A
+  measured form of the Choreo state-restoration theorem is intended, not existing: it needs a named
+  transfer of measured state functions from the oracle verifier to `V.toPlain`.
 - The challenge sampler is a parameter of each statement, never of the script.
   `Choreo.uniformDraw p` (`ArkLib/Interactive/Choreo/Draw.lean`) samples every challenge of `p`
   uniformly. `uniformDraw_append`, `uniformDraw_repeatProtocol` and
