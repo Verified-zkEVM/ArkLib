@@ -589,13 +589,12 @@ theorem verifyWith_accepts_of_deterministic {StmtIn : Type} {inputOracles : Orac
 `StageChain.then` concatenates a chain `c` with a suffix `k`, which gives a chain at every leaf of
 `c`. `StageChain.protocolSpec_then` states that the composed protocol spec of the concatenation is
 the append of the composed protocol spec of `c` and the composed protocol specs of the suffix
-chains.
-`StageChain.verifyOn_then` and `StageChain.outputOn_then` split the composed verifier of the
-concatenation: on a run, it decides and exports output data as the append of the composed
-verifier of `c` and the composed verifiers of the suffix chains. The concatenation and the two
-parts carry their own compatibility evidence. The certificate at the boundary between `c` and the
-suffix is new in the concatenation. The evidence of the concatenation is not built from the
-evidence of the parts. -/
+chains. `StageChain.verifyOn_then` and `StageChain.outputOn_then` split the composed verifier of the
+concatenation: on a run, it decides and exports output data as the append of the composed verifier
+of `c` and the composed verifiers of the suffix chains. The concatenation and the two parts carry
+their own compatibility evidence. The certificate at the boundary between `c` and the suffix is new
+in the concatenation. The evidence of the concatenation is not built from the evidence of the parts.
+-/
 
 section Then
 

@@ -11,14 +11,14 @@ namespace Interactive.Tests.NARGDecoder
 
 open PFunctor FreeM OracleComp OracleSpec
 
-private abbrev protocol := ProtocolSpec.narg Unit
+private abbrev protocolSpec := ProtocolSpec.narg Unit
 
 private abbrev input : Set (Bool × Unit) := {x | x.1 = true}
 
 private abbrev output : Set (Unit × Unit) := Set.univ
 
 private def decoder (stmt : Bool) :
-    Extractor.OutputDecoder (roles := plainRoles) (protocol := protocol)
+    Extractor.OutputDecoder (roles := plainRoles) (protocol := protocolSpec)
       (ProverOut := fun _ => Unit) (WitOut := fun _ => Unit) Unit Unit where
   claim _ _ := some ()
   witness _ _ _ := if stmt then some () else none
@@ -28,13 +28,13 @@ private def verifier : NARG.Verifier emptySpec Bool Unit Unit where
   verify _ _ := pure ()
 
 private def adversary (stmt : Bool) :
-    AdaptiveProver emptySpec Bool protocol (fun _ => Unit) :=
+    AdaptiveProver emptySpec Bool protocolSpec (fun _ => Unit) :=
   .ofProverStrategy ⟨stmt, pure ⟨(), pure ()⟩⟩
 
 example (stmt : Bool) : IsQueryBoundP (adversary stmt).nargProgram (fun _ => True) 0 :=
   isQueryBoundP_pure ..
 
-private def observed : Outcome plainRoles protocol (fun _ => Unit) Unit :=
+private def observed : Outcome plainRoles protocolSpec (fun _ => Unit) Unit :=
   ⟨⟨(), ()⟩, (), some ()⟩
 
 private theorem valid_iff (stmt : Bool) :
@@ -48,7 +48,7 @@ private theorem valid_iff (stmt : Bool) :
 
 private def world : StatefulOracle unifSpec emptySpec := .ofStateless ⟨fun q => nomatch q⟩
 
-private def failExtract : Extractor.StraightLine emptySpec protocol Bool Unit (fun _ => Unit) :=
+private def failExtract : Extractor.StraightLine emptySpec protocolSpec Bool Unit (fun _ => Unit) :=
   fun _ _ _ _ _ => failure
 
 /-- The zero-query prover on the true input forces an extraction failure of probability one. -/
@@ -57,7 +57,7 @@ example : ¬ NARG.Verifier.knowledgeSoundnessWith verifier world (fun _ => True)
   intro h
   have bound := (h ⟨adversary true, isQueryBoundP_pure ..⟩).2.2
   let _ : MeasurableSpace
-    (Bool × Outcome plainRoles protocol (fun _ => Unit) Unit × Option Unit) := ⊤
+    (Bool × Outcome plainRoles protocolSpec (fun _ => Unit) Unit × Option Unit) := ⊤
   let game := (world.prod (.fresh _)).experiment
     (verifier.adaptiveExtractionGame (fun x => (decoder x).reader) failExtract (adversary true))
   change 𝒟[game] {z | (decoder z.1).judgement.valid output z.2.1 ∧
@@ -67,7 +67,7 @@ example : ¬ NARG.Verifier.knowledgeSoundnessWith verifier world (fun _ => True)
   · exact one_ne_zero (le_antisymm bound zero_le)
   · exact ⟨(valid_iff true).2 rfl, by simp⟩
 
-private def extract : Extractor.StraightLine emptySpec protocol Bool Unit (fun _ => Unit) :=
+private def extract : Extractor.StraightLine emptySpec protocolSpec Bool Unit (fun _ => Unit) :=
   fun _ _ _ _ _ => pure ()
 
 /-- Both statements give the same proof, payload and accepting verdict. The extraction game
@@ -78,10 +78,10 @@ example (stmt : Bool) :
       pure (stmt, observed, if stmt then some () else none) := by
   cases stmt <;> rfl
 
-private abbrev RunOutcome := Outcome plainRoles protocol (fun _ => Unit) Unit
+private abbrev RunOutcome := Outcome plainRoles protocolSpec (fun _ => Unit) Unit
 
 private theorem observation_adaptiveExtractionGame
-    (adv : AdaptiveProver emptySpec Bool protocol (fun _ => Unit)) :
+    (adv : AdaptiveProver emptySpec Bool protocolSpec (fun _ => Unit)) :
     ExtractionInterface.observation <$>
       verifier.adaptiveExtractionGame (fun stmt => (decoder stmt).reader) extract adv =
       verifier.adaptiveRun adv := by
@@ -105,7 +105,7 @@ example (budget : ℕ) : NARG.Verifier.knowledgeSoundnessWith verifier world (fu
   rintro ⟨adv, _⟩
   let _ : MeasurableSpace (Bool × RunOutcome) := ⊤
   let _ : MeasurableSpace (Bool × RunOutcome × Option Unit) := ⊤
-  let oracle := world.prod (.fresh (challengeSpec plainRoles protocol))
+  let oracle := world.prod (.fresh (challengeSpec plainRoles protocolSpec))
   let program := verifier.adaptiveExtractionGame (fun stmt => (decoder stmt).reader) extract adv
   change @MeasureTheory.Measure.map _ _ ⊤ ⊤ ExtractionInterface.observation
         𝒟[oracle.experiment program] =

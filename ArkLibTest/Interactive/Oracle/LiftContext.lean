@@ -26,15 +26,15 @@ open scoped ENNReal
 namespace Interactive.OracleLiftContextTests
 
 /-- A challenge `r : Bool`, then an oracle message `g : Bool → Bool`. -/
-@[instance_reducible] def protocol : OracleProtocolSpec :=
+@[instance_reducible] def protocolSpec : OracleProtocolSpec :=
   .liftBind (.challenge Bool) (fun _ =>
     .liftBind (.oracle (Bool → Bool) OracleInterface.instFunction) (fun _ => .pure ⟨⟩))
 
 /-- The only path of the protocol spec. -/
-abbrev path : Path protocol := ⟨⟨⟩, ⟨⟩, ⟨⟩⟩
+abbrev path : Path protocolSpec := ⟨⟨⟩, ⟨⟩, ⟨⟩⟩
 
 /-- The verifier's view of a run with challenge `r`. -/
-def view (r : Bool) : ViewTranscript protocol := ⟨r, ⟨⟩, ⟨⟩⟩
+def view (r : Bool) : ViewTranscript protocolSpec := ⟨r, ⟨⟩, ⟨⟩⟩
 
 /-- One function `Bool → Bool`, queried pointwise. -/
 @[instance_reducible] def fn : OracleBundle :=
@@ -47,21 +47,21 @@ def view (r : Bool) : ViewTranscript protocol := ⟨r, ⟨⟩, ⟨⟩⟩
 /-! ### The inner verifier -/
 
 /-- Export the path's oracle message. -/
-def messageOut (path' : Path protocol) : OracleMap (pathBundle fn protocol path') fn := by
+def messageOut (path' : Path protocolSpec) : OracleMap (pathBundle fn protocolSpec path') fn := by
   rcases path' with ⟨⟨⟩, ⟨⟩, ⟨⟩⟩
   exact
     { f x _ := x.2.1
-      impl.toFun q := liftM ((pathBundle fn protocol path).spec.query (.inr (.inl q.2)))
+      impl.toFun q := liftM ((pathBundle fn protocolSpec path).spec.query (.inr (.inl q.2)))
       law _ _ := rfl }
 
 /-- Query the input oracle at `true`, accept with the challenge on `true`, and export the
 oracle message. -/
-def innerVerifier : OracleVerifier protocol Unit Bool fn fn where
+def innerVerifier : OracleVerifier protocolSpec Unit Bool fn fn where
   verify _ v := by
     rcases v with ⟨r, ⟨⟩, ⟨⟩⟩
-    change OptionT (OracleComp (pathBundle fn protocol path).spec) Bool
+    change OptionT (OracleComp (pathBundle fn protocolSpec path).spec) Bool
     exact OptionT.mk do
-      let a : Bool ← liftM ((pathBundle fn protocol path).spec.query (.inl ⟨⟨⟩, true⟩))
+      let a : Bool ← liftM ((pathBundle fn protocolSpec path).spec.query (.inl ⟨⟨⟩, true⟩))
       pure (if a then some r else none)
   outputMap _ v := messageOut v.path
 
@@ -89,13 +89,13 @@ def liftOracle (b : Bool) :
 
 /-- Tag `b`: project the inner input oracle from `F b`, lift the output statement `r` to
 `xor b r`, and build the output oracle from `F (!b)` and the inner output oracle. -/
-def lens : OracleStatementLens protocol Bool Unit Bool Bool fnPair fn fn fn where
+def lens : OracleStatementLens protocolSpec Bool Unit Bool Bool fnPair fn fn fn where
   stmt := { proj _ := (), lift b _ r := xor b r }
   projOracle := projOracle
   liftOracle b _ := liftOracle b
 
 /-- The lifted verifier. -/
-def outerVerifier : OracleVerifier protocol Bool Bool fnPair fn :=
+def outerVerifier : OracleVerifier protocolSpec Bool Bool fnPair fn :=
   innerVerifier.liftContext lens
 
 /-! ### A concrete run of the lifted verifier -/
@@ -106,7 +106,7 @@ def outerData : ∀ _ : Bool, Bool → Bool
   | false => id
 
 /-- The oracle message `g = id`. -/
-def message : (oracleMessageBundle protocol path).Data := (id, ())
+def message : (oracleMessageBundle protocolSpec path).Data := (id, ())
 
 /-- With tag `true`, the inner input oracle is `x ↦ not (!x) = x`, so `f true = true` and the
 lifted verifier accepts `xor true r`. -/
@@ -136,13 +136,13 @@ example (r : Bool) :
 the oracle message, agrees with the materialized output oracle at `true` (the `OracleMap`
 equation). -/
 example (r : Bool) :
-    simulateQ ((pathBundle fnPair protocol path).answer (outerData, message))
+    simulateQ ((pathBundle fnPair protocolSpec path).answer (outerData, message))
         ((outerVerifier.outputMap true (view r)).impl ⟨⟨⟩, true⟩) =
       ((outerVerifier.outputMap true (view r)).f (outerData, message) ⟨⟩ true : Bool) := rfl
 
 /-- The same routed query with tag `false` returns `F true true && g true = false`. -/
 example (r : Bool) :
-    simulateQ ((pathBundle fnPair protocol path).answer (outerData, message))
+    simulateQ ((pathBundle fnPair protocolSpec path).answer (outerData, message))
         ((outerVerifier.outputMap false (view r)).impl ⟨⟨⟩, true⟩) = (false : Bool) := rfl
 
 /-! ### Soundness through the transfer -/
@@ -161,12 +161,12 @@ def outputRelation : Set (Output × Unit) := {x | x.1.2 ⟨⟩ true = true}
 
 /-- The inner verifier never accepts an input whose oracle answers `false` at `true`. -/
 theorem innerVerifier_soundness
-    (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles protocol)) :
+    (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles protocolSpec)) :
     innerVerifier.soundness oracle innerInput.language
       outputRelation.language 0 := by
   rw [OracleVerifier.soundness_iff]
   intro ProverOut stmt hlang prover
-  let : MeasurableSpace (Outcome oracleRoles protocol ProverOut Output) := ⊤
+  let : MeasurableSpace (Outcome oracleRoles protocolSpec ProverOut Output) := ⊤
   rw [← prEvent_eq_evalDist_of_discrete]
   refine le_of_eq (prEvent_eq_zero_of_forall_mem_support _ _ fun obs hobs => ?_)
   rintro ⟨t, ht, -⟩
@@ -197,7 +197,7 @@ theorem lens_isSound :
 
 /-- Soundness with error `0` of the lifted verifier, from the inner one. -/
 theorem outerVerifier_soundness
-    (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles protocol)) :
+    (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles protocolSpec)) :
     outerVerifier.soundness oracle outerInput.language
       outputRelation.language 0 :=
   OracleVerifier.liftContext_soundness lens innerVerifier oracle lens_isSound
