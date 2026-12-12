@@ -58,14 +58,17 @@ assumptions, and the straight-line extractor returns `()` (`zeroTest_knowledgeSo
 
 ## Relation to the multilinear zero-check
 
-The Sum-check zero-check in `ArkLib/ProofSystem/Sumcheck/Relative/ZeroCheck.lean` checks the same
-kind of claim for a multivariate summand `G` on the Boolean cube. Its language is
-`Sumcheck.Relative.Summand.zeroCheckLanguage`. The verifier draws a point `τ`
+The Sum-check zero-check (`Sumcheck.Relative.Summand.zeroCheck`, in
+`ArkLib/ProofSystem/Sumcheck/Relative/Checked.lean`) checks the same kind of claim for a
+multivariate summand `G` on the Boolean cube. Its language is
+`Sumcheck.Relative.Summand.zeroCheckLanguage`. The zero-check reduction in
+`ArkLib/ProofSystem/Sumcheck/Relative/ZeroCheck.lean` starts it. The verifier draws a point `τ`
 (`Sumcheck.Relative.Summand.drawEqPoint`), and the claim becomes that the sum over the cube of
-`eq(τ, y) · G(y)` is zero. Sum-check then reduces that sum. For `k` variables over a finite
-integral domain `R`, the error at the draw of `τ` is `k / |R|`
-(`Sumcheck.Relative.Summand.drawEqPoint_rbrSoundness`). The univariate test instead divides by the
-nodal polynomial of the domain and checks one evaluation, with error `d / |F|`.
+`eq(τ, y) · G(y)` is zero. Sum-check then reduces that sum, and a final check decides the last
+claim. For `k` variables over a finite integral domain `R`, with `τ` uniform on `R^k`, the error at
+the draw of `τ` is `k / |R|` (`Sumcheck.Relative.Summand.drawEqPoint_rbrSoundness`). The univariate
+test instead divides by the nodal polynomial of the domain and checks one evaluation. When the
+domain has at most `d` points and `ζ` is uniform on `F`, its error is `d / |F|`.
 
 ## Main definitions
 

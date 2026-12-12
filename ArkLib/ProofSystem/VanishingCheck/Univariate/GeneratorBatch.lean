@@ -20,8 +20,8 @@ a field `F` vanish on a finite set `H`. The zero test takes `H` to be the points
 finite domain `D`. Any finite domain works, and the roots of unity are the main example.
 
 Generator batching reduces `k` claims that polynomials vanish on `H` to one such claim. The
-polynomials `polys i s o`, for `i < k`, are read from the statement `s` and the data `o`
-of the input oracles. The verifier draws a seed `σ` and outputs the claim that the batch
+statement `s` and the data `o` of the input oracles determine the polynomials `polys i s o`, for
+`i < k`. The verifier draws a seed `σ` and outputs the claim that the batch
 `∑ i, G σ i • polys i s o` vanishes on `H`, where `G` is a generator. Written in the `protocol`
 notation, the stage reads
 

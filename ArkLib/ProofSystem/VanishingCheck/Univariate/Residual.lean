@@ -44,8 +44,8 @@ less than `d + 1`. This is the carrier of the quotient zero test
 
 ## Main definitions
 
-* `VanishingCheck.Univariate.Residual F Stmt In d`: a polynomial of degree at most `d`, read from
-  a statement of type `Stmt` and the data of the oracles `In`. It comes with a verifier program
+* `VanishingCheck.Univariate.Residual F Stmt In d`: a polynomial of degree at most `d`, determined
+  by a statement of type `Stmt` and the data of the oracles `In`. It comes with a verifier program
   that evaluates it.
 * `VanishingCheck.Univariate.Residual.language P H`: the claims whose polynomial vanishes on the
   finite set `H`.
