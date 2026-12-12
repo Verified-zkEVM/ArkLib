@@ -307,8 +307,12 @@ because the sent values fix the rule's value, and completeness may fail. For Flo
 `0` when the eq coordinate is `α = 1`, which a uniform coordinate hits with probability `1 / |F|`.
 That bounds the completeness loss from one coordinate. Whether the honest run then fails depends
 on the omitted value and on the later challenge, and a bound over several rounds is a separate
-composition. PR 1b states completeness under `w_j ≠ 0` and leaves the probabilistic version to
-PR 3.
+composition. PR 1b states completeness under `w_j ≠ 0`, and PR 3 states completeness only for
+codecs that are lawful at every Gruen rule. The probabilistic completeness of codecs that fail at
+one value of the eq coordinate, such as `evalsOmit` at `α = 1` for Flock, is PR 3c, a named
+follow-up after PRs 1b and 3. It needs the eq point to be uniform: a union bound over the `n`
+coordinates of a uniform `τ` bounds the loss by `n / |R|` (derived, section 11, item 12), while a
+point with a coordinate equal to `1` can make the honest run fail.
 
 ### 4.5 The round and the loop
 
@@ -480,8 +484,9 @@ A weighted summand adds, for each level `k`, statement `x` and variable `j : Fin
   of the round is `(fun i => .pt (D i), weight x 0)`.
 
 The Gruen summand `eqFactored G` sums `eq(τ, x) · G(x)` with the eq factor as the weight: weights
-`1 − τ₀` and `τ₀` on the grid `![0, 1]`. Its round polynomial has degree `degG`, one less than
-`eqWeighted`'s, and its error is `degG / |R|` per round instead of `(degG + 1) / |R|`.
+`1 − τ₀` and `τ₀` on the grid `![0, 1]`. Its round polynomial has degree at most `degG`, where
+`eqWeighted`'s has degree at most `degG + 1`, and its error is `degG / |R|` per round instead of
+`(degG + 1) / |R|`.
 
 **Refinement for PR 3.** Following answer 4 of section 11, PR 3 adds a structure next to
 `Summand` and leaves `Summand` unchanged. The names below are those of the PR.
@@ -508,7 +513,7 @@ The structure extends `Summand`: `S.Stmt`, `S.poly`, `S.fixStmt`, `S.poly_fix`, 
 `WeightedSummand.relation inv k` pairs the language with an invariant, as `Summand.relation`
 does. The declarations about the language are these.
 
-- `language_eq_of_weight_eq_one`: if every weight is `1`, then
+- `language_eq_of_weight_eq_one k`: if every weight at level `k` is `1`, then
   `S.language k = S.toSummand.language S.grid k`. `Summand.toWeighted S D` is `S` with the grid
   `D` and every weight `1`, and `toWeighted_language` states
   `(S.toWeighted D).language k = S.language D k`.
@@ -553,7 +558,9 @@ data on `⟨msg, r, ⟨⟩⟩`), `eval_roundWith_eq_plain` (a codec changes only
 step of section 5.1 for rules whose nodes are points: if the decoded `g` satisfies the rule and the
 honest `h` does not, then `g` and `h` differ at some grid point `D a`, and
 `Probability.prob_agreement_of_sum_ne` on `{D a}` bounds the agreement at `r`. The hypotheses are
-those of PR 1: `R` is a finite commutative semiring satisfying `IsDomain R`.
+those of PR 1: `R` is a finite commutative semiring satisfying `IsDomain R`. The separation step
+is the lemma `prob_evaluate_eq_le_of_weighted_sum_ne`: if `∑ i, w i · h(D i) ≠ ∑ i, w i · g(D i)`,
+then `h(r) = g(r)` with probability at most `deg / |R|`.
 
 `WeightedLoop.lean` holds the loop `S.sumcheckWith C n W`, a `repeat downward` line over
 `S.roundWith C k W` on the protocol `C.sumcheckProtocol n` of PR 1, with the error
@@ -569,12 +576,16 @@ those of PR 1: `R` is a finite commutative semiring satisfying `IsDomain R`.
   with `Codec.plain` on `S.decodeTranscript C n c tr`. Because the rule of a round depends on its
   statement, the transcript map reads the whole claim `c = (t, x)`: it decodes the first message
   against `S.rule x` and `t`, and the rest against the next claim `(g(r), S.fixStmt r x)`.
-- For the plain codec, on transcripts of `sumcheckProtocol R deg n`: `eval_sumcheckWith_stmt`
-  (`S.fixStmts r x`), `eval_sumcheckWith_data` (`(S.fixOracles r).f o`),
-  `eval_sumcheckWith_target` (`sumcheckTarget`) and `eval_sumcheckWith_checks`: round `i` checks
+- For the plain codec, on transcripts of `sumcheckProtocol R deg n`: `eval_sumcheckWith_output`
+  states the output claim and oracle data at once, and its projections are
+  `eval_sumcheckWith_stmt` (`S.fixStmts r x`), `eval_sumcheckWith_data` (`(S.fixOracles r).f o`)
+  and `eval_sumcheckWith_target` (`sumcheckTarget`).
+- `eval_sumcheckWith_checks`: with the plain codec, round `i` checks
   `∑ j, weight x i j · gᵢ(D j)` against the target of round `i`, where `x` is the input
   statement. The tail-weight law turns the weight of round `i`'s own statement at its first
   variable into `weight x i`.
+- `Summand.eval_poly_fixStmts_fixOracles`: after the loop fixes every variable at `r`, the
+  constant `S.poly (S.fixStmts r x) ((S.fixOracles r).f o)` is `F(r)`, with `F = S.poly x o`.
 
 `EqFactored.lean` holds the Gruen summand.
 
@@ -600,18 +611,23 @@ the membership form `mem_eqFactored_language_iff_eqWeighted`), `mem_eqFactored_l
 `eqFactored_fixStmts` and `fixOracles_eqFactored` (after every variable is fixed, the statement
 and the oracles are those of `G`), `IsFixInvariant.eqFactored`, `FinalEval.eqFactored` (the
 program of `G` on the statement of `G`), and `rule_eqFactored`: the rule of a round at `(g, τ)` is
-`Rule.gruen (τ 0)`.
+`Rule.gruen (τ 0)`. With `eval_poly_fixStmts_fixOracles`, `mem_eqFactored_language_fixStmts`
+states that the final claim `(t, (g, τ))` fixed at `r` is true exactly when `G(r) = t`, with
+`G = G.poly g o`. `eqFactored_lawful_of_gruen` states that a codec lawful for every Gruen rule is
+lawful for the rule of every round of `eqFactored`.
 
 `Codec.lean` gains the rule `Rule.gruen α := ⟨![.pt 0, .pt 1], ![1 − α, α]⟩` over a commutative
 ring, `Rule.apply_gruen` and its weights on the coefficients, `Rule.coeffWeight_gruen_zero` (`1`)
 and `Rule.coeffWeight_gruen_of_ne_zero` (`α`). With them, `Codec.omitCoeff_zero_lawful_gruen` and
-`Codec.omitCoeff_zero_determines_gruen` (in `EqFactored.lean`) state that `Codec.omitCoeff 0` is
+`Codec.omitCoeff_zero_determines_gruen` (in the `omitCoeff` section of `Codec.lean`) state that `Codec.omitCoeff 0` is
 lawful for every Gruen rule and determines it, through `omitCoeff_lawful_iff` and
 `omitCoeff_determines_iff`. `Codec.omitCoeff_zero_decode_gruen_coeff_zero` states the recovered
 coefficient, `c₀ = t − α (c₁ + ⋯ + c_deg)`, and `eqFactored_omitCoeff_zero_lawful` and
 `eqFactored_omitCoeff_zero_determines` state the two facts for the rule of every round of
-`eqFactored`. The Gruen rounds of Binius64 and leanVM are therefore the weighted round on
-`eqFactored` with `omitCoeff 0`, and their verifier needs no check.
+`eqFactored`. The survey reports (section 11, item 6) that Binius64 and leanVM send Gruen rounds
+in this wire format. If so, their rounds are the weighted round on `eqFactored` with
+`omitCoeff 0`. Only the round's sum check is then redundant, because the decoded message always
+satisfies it. The final check is essential: it is the check that ties the last claim to `G`.
 
 `ZeroCheckGruen.lean` holds the zero-check on `eqFactored`, next to `zeroCheck` and with names
 that do not clash.
@@ -629,15 +645,20 @@ that do not clash.
   (`C.gruenZeroCheckRbrError n`). `gruenZeroCheck_omitCoeff_zero_completeness` instantiates
   completeness with `omitCoeff 0`.
 
-Tests (`ArkLibTest/ProofSystem/Sumcheck/Relative/Weighted.lean`) run, over `ZMod 7` and
-`ZMod 2`, the honest weighted round, the weighted loop and the Gruen zero-check with the plain
-codec and with `omitCoeff 0`. They check the recovered `c₀` against the honest message, and check
-that a false claim is rejected at fixed challenges: by the plain round, and by the zero-check on a
-summand that does not vanish on the cube.
+Tests (`ArkLibTest/ProofSystem/Sumcheck/Relative/Weighted.lean`) run, over `ZMod 7`, the honest
+weighted round, the weighted loop and the Gruen zero-check with the plain codec and with
+`omitCoeff 0`. They check the recovered `c₀` against the honest message, and check that a false
+claim is rejected at fixed challenges: by the plain round, and by the zero-check on a summand that
+does not vanish on the cube. They decode a compressed transcript with `decodeTranscript`, check
+that the compressed loop on it equals the plain loop on the decoded transcript, and read the check
+log and final target through `eval_sumcheckWith_checks` and `sumcheckTarget`. Over `ZMod 2` they
+check the recovery standalone, run the round and the loop directly on a summand with both codecs,
+where the plain round rejects a false claim that `omitCoeff 0` accepts, and run the zero-check.
 
-**Left open by PR 3.** The probabilistic completeness of PR 1b's `evalsOmit` under Gruen's rule,
-where the omitted node's weight `1 − α` vanishes at `α = 1` (section 4.4), needs PR 1b. Weights on
-`∞` nodes are PR 5.
+**Left open by PR 3.** PR 3's completeness theorems assume a codec that is lawful at every
+Gruen rule. The probabilistic completeness of codecs that fail at one value of the eq coordinate,
+such as PR 1b's `evalsOmit` under Gruen's rule, where the omitted node's weight `1 − α` vanishes at
+`α = 1` (section 4.4), is PR 3c, after PRs 1b and 3. Weights on `∞` nodes are PR 5.
 
 The first consumer is a weighted loop and the zero-check on `eqFactored`. Spartan's first
 Sum-check can then move to it, as its own reviewable step (PR 3b), because it changes Spartan's
@@ -824,18 +845,19 @@ Ring switching then moves to the interaction layer.
 
 ## 9. Plan
 
-The plan has ten numbered steps, plus PR 3b for Spartan's move to the Gruen form and PR 1b if
-the maintainer chooses to split PR 1. Each step is one PR. Each keeps the existing theorems with
+The plan has ten numbered steps, plus PR 3b for Spartan's move to the Gruen form, PR 3c for the
+probabilistic completeness of section 4.4, and PR 1b if the maintainer chooses to split PR 1. Each step is one PR. Each keeps the existing theorems with
 unchanged statements, unless it says otherwise. The consumer is the development each PR unblocks,
 inside ArkLib or outside it.
 
 | # | PR | Content | Consumer |
 |---|---|---|---|
 | 1 | Codecs, nodes and rules | `Node`, `evalNode`, `Rule`, `Message.ofFn`, `Message.monomial`, `Codec`, `Lawful`, `Determines`; codecs `plain` and `omitCoeff`; `roundWith`, `sumcheckWith`, their security theorems for every codec, and the read-back theorems of section 5.3; tests | Exact round messages for Jolt, WHIR, leanVM plain rounds and Binius64 plain rounds. Inside ArkLib, Spartan and the zero-check are unchanged, which checks compatibility |
-| 1b | Evaluation codecs | `evals ν`, `evalsOmit ν j`, with the interpolation of section 4.4 | An example with a finite rule and `∞` on the wire; Flock (with PR 3); ePrint 2025/1117, 2026/587, 2026/762 (with PR 5) |
+| 1b | Evaluation codecs | `evals ν`, `evalsOmit ν j`, with the interpolation of section 4.4 | An example with a finite rule and `∞` on the wire; Flock's round format (with PR 3, and PR 3c for completeness); ePrint 2025/1117, 2026/587, 2026/762 (with PR 5) |
 | 2 | Challenge type | the agreement bound on the image of `ι : Ch ↪ R`, with the ring and two-element cases; then `Ch` and `ι` in `roundWith` and its sampler, default `R` | Montgomery-subset challenges (ePrint 2026/762 §5) |
-| 3 | Weighted rules and the Gruen summand (implemented on `feat/sumcheck-weighted-gruen`) | the weighted language, tail-weight law and honest message of section 6.2; `eqFactored` with its language theorem and `FinalEval`; a weighted loop; the zero-check on `eqFactored` | The zero-check inside ArkLib; Binius64 MLE-check, leanVM eq rounds, Flock zero-check rounds, Jolt's `EqFactored` format |
+| 3 | Weighted rules and the Gruen summand (implemented on `feat/sumcheck-weighted-gruen`) | the weighted language, tail-weight law and honest message of section 6.2; `eqFactored` with its language theorem and `FinalEval`; a weighted loop; the zero-check on `eqFactored` | The zero-check inside ArkLib; Binius64 MLE-check, leanVM eq rounds, Flock zero-check rounds (soundness only, completeness with PR 3c), Jolt's `EqFactored` format |
 | 3b | Spartan on the Gruen form | the draw for `eqFactored`, the row-values check without `c`, Spartan's new read-back and security statements, and its error `(3ℓ_m + 2ℓ_n + 1) / |R|` as a new expression | Spartan (its transcript and error statements change) |
+| 3c | Probabilistic completeness under Gruen's rule | completeness, with a loss of at most `n / |R|` over a uniform eq point, of codecs that fail at one value of the eq coordinate (section 4.4); instantiated for `evalsOmit` | Flock's zero-check rounds with honest completeness |
 | 4 | Binding order | `Summand.rename` or `oracleSummandRev`, prepend and append records of challenges, final-point read-back theorems | The point conventions of Jolt (window reversal), Binius64, leanVM and WHIR |
 | 5 | Projective grid | `∞` nodes in summand grids with the ring hypothesis of section 5.1, a wrapper for the top coefficient in one variable and its lemmas, the projective `oracleSummand`, the Prop. 3.1 read-back | ePrint 2026/762, Binius64's `{0, ∞}` Sum-check, a WHIR pairing in the monomial basis |
 | 6 | Round views and univariate skip | the view structure with its checked predicate; `Summand.round` as a view; `Summand.skip κ D φ`; the sum-form skip view first; then the zero form with its vector predicate and completeness argument, the eq draw into the slice language, and the skip zero-check with Gruen App. A.4's error | Jolt's uniskip rounds, Binius64's BitAnd zero-check, Flock's zero-check and lincheck |
@@ -846,7 +868,7 @@ inside ArkLib or outside it.
 
 **Order.** PRs 1 and 4 are independent. PR 2's bound is independent, and its use in `roundWith`
 needs PR 1. PR 1b needs PR 1. PR 3 needs PR 1, because the Gruen format omits `c₀` through
-`omitCoeff 0`, and PR 3b needs PR 3. PR 5 needs PR 1. PR 6 needs PRs 1 and 3, and either PR 1b or
+`omitCoeff 0`, and PR 3b needs PR 3. PR 3c needs PRs 1b and 3. PR 5 needs PR 1. PR 6 needs PRs 1 and 3, and either PR 1b or
 CompPoly's interpolation directly. PR 7 needs PR 1, and PR 5 for projective padding. PR 8's
 `claimReduction` needs PR 7. PR 9 needs PR 3. PR 10 needs PR 6 and the decision on D14 section 4,
 and the Basefold stack need not wait for it.
@@ -907,7 +929,8 @@ until a PR that relies on one of them checks it.
    cites.
 6. The facts about Jolt, Binius64, old Binius, leanVM, WHIR and Flock, and their file and line
    citations, come from subagent reads at the pinned commits. The survey did not reopen each
-   line. Sections 3, 4 and 9 of this record use them for the codec table and the consumers.
+   line. Sections 3, 4 and 9 of this record use them for the codec table and the consumers, and
+   section 6.2 uses them for the wire format of the Gruen rounds of Binius64 and leanVM.
 7. Flock's recovery `G(0) = (C + rᵢ · G(1)) / (1 + rᵢ)` reads `rᵢ` as the round's eq coordinate,
    from the form of the identity. The subagent did not state it.
 8. What leanVM's specification means by "back-loaded", in terms of offsets, is not established.
