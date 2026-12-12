@@ -49,7 +49,7 @@ grows with the chain.
 * `StageChain.Composed.iterate_zero`, `StageChain.Composed.iterate_succ`: unfolding `iterate`.
 * `StageChain.Composed.iterateDownFree_zero`, `StageChain.Composed.iterateDownFree_succ`:
   unfolding the count-down iteration.
-* `StageChain.Composed.protocol_append`, `StageChain.Composed.draw_append`,
+* `StageChain.Composed.protocolSpec_append`, `StageChain.Composed.draw_append`,
   `StageChain.Composed.verifier_append`, `StageChain.Composed.out_append`,
   `StageChain.Composed.outputData_append`: the protocol, draws, verifier, designated output
   statement and output data of an appended chain in terms of its two parts.
@@ -121,7 +121,7 @@ variable {StmtOut : Type} {outputOracles : OracleBundle}
 /-- The composed verifier of a composed chain. -/
 abbrev verifier {StmtIn : Type} {B : OracleBundle}
     (c : StageChain.Composed StmtIn B StmtOut outputOracles) :
-    OracleVerifier c.chain.protocol StmtIn StmtOut B outputOracles :=
+    OracleVerifier c.chain.protocolSpec StmtIn StmtOut B outputOracles :=
   c.chain.verifier c.compatibility
 
 /-- The accepted statement of a composed chain, from the statement, view and path data. -/
@@ -159,19 +159,19 @@ def cons {StmtIn : Type} {B : OracleBundle} (protocol : OracleProtocolSpec) {Stm
     { out stmt v data :=
         (rest (Generic.Transcript.split protocol _ v).1.path).out
           (acc.out stmt (Generic.Transcript.split _ _ v).1
-            ((OracleVerifier.prefixRoute (protocol₂ := fun path' => (rest path').chain.protocol)
+            ((OracleVerifier.prefixRoute (protocol₂ := fun path' => (rest path').chain.protocolSpec)
               v).f data))
           (Generic.Transcript.split _ _ v).2
-          ((OracleVerifier.suffixRoute (protocol₂ := fun path' => (rest path').chain.protocol)
+          ((OracleVerifier.suffixRoute (protocol₂ := fun path' => (rest path').chain.protocolSpec)
             V stmt v).f
             data)
       outQ stmt v := do
         let m ← simulateQ
-          (OracleVerifier.prefixRoute (protocol₂ := fun path' => (rest path').chain.protocol)
+          (OracleVerifier.prefixRoute (protocol₂ := fun path' => (rest path').chain.protocolSpec)
             v).impl
           (acc.outQ stmt (Generic.Transcript.split _ _ v).1)
         simulateQ
-          (OracleVerifier.suffixRoute (protocol₂ := fun path' => (rest path').chain.protocol)
+          (OracleVerifier.suffixRoute (protocol₂ := fun path' => (rest path').chain.protocolSpec)
             V stmt v).impl
           ((rest _).accepts.outQ m (Generic.Transcript.split _ _ v).2)
       simulateQ_outQ stmt v data := (OracleMap.simulate_bind_route _ _ data _ _).trans (by
@@ -189,12 +189,12 @@ accepts the lens's lift of the inner accepted statement (`OracleVerifier.Accepts
 abbrev lift {StmtIn Si InnerOut : Type} {Bo Bi outputsI : OracleBundle}
     (inner : StageChain.Composed Si Bi InnerOut outputsI) {OuterOut : Type}
     {outputsO : OracleBundle}
-    (lens : OracleStatementLens inner.chain.protocol StmtIn Si OuterOut InnerOut Bo Bi outputsO
+    (lens : OracleStatementLens inner.chain.protocolSpec StmtIn Si OuterOut InnerOut Bo Bi outputsO
       outputsI)
-    (rest : (path : Path inner.chain.protocol) →
+    (rest : (path : Path inner.chain.protocolSpec) →
       StageChain.Composed OuterOut outputsO StmtOut outputOracles) :
     StageChain.Composed StmtIn Bo StmtOut outputOracles :=
-  .cons inner.chain.protocol (inner.verifier.liftContext lens) inner.chain.draw
+  .cons inner.chain.protocolSpec (inner.verifier.liftContext lens) inner.chain.draw
     (inner.accepts.lift lens) rest
 
 /-! ### Statement-free boundaries -/
@@ -203,8 +203,8 @@ abbrev lift {StmtIn Si InnerOut : Type} {Bo Bi outputsI : OracleBundle}
 structure Free {StmtIn : Type} {B : OracleBundle}
     (c : StageChain.Composed StmtIn B StmtOut outputOracles) where
   /-- The composed output map. -/
-  map : (v : ViewTranscript c.chain.protocol) →
-    OracleMap (pathBundle B c.chain.protocol v.path) outputOracles
+  map : (v : ViewTranscript c.chain.protocolSpec) →
+    OracleMap (pathBundle B c.chain.protocolSpec v.path) outputOracles
   /-- The composed verifier's output map is `map` at every statement. -/
   eq : ∀ stmt, c.verifier.outputMap stmt = map
 
@@ -250,7 +250,7 @@ def consFree_free {StmtIn : Type} {B : OracleBundle} (protocol : OracleProtocolS
       outputOracles)
     (free : ∀ path, (rest path).Free) :
     (consFree protocol V draw acc map hmap rest free).Free :=
-  ⟨OracleVerifier.appendOutputMap (protocol₂ := fun path => (rest path).chain.protocol) map
+  ⟨OracleVerifier.appendOutputMap (protocol₂ := fun path => (rest path).chain.protocolSpec) map
     fun path => (free path).map, fun _ => rfl⟩
 
 /-! ### Iteration -/
@@ -362,14 +362,14 @@ variable {StmtIn StmtMid : Type} {B middle : OracleBundle}
 every path of `c₁`. The input types of `c₂` are the output types of `c₁`. This is `cons` with the
 composed verifier of `c₁` as the first stage and what `c₁` accepts as its certificate. The
 protocol, the draws and the verifier are therefore the binary appends of those of `c₁` and `c₂` by
-definition (`protocol_append`, `draw_append`, `verifier_append`). The boundary certificate is
+definition (`protocolSpec_append`, `draw_append`, `verifier_append`). The boundary certificate is
 `OutputCompatibility.ofAccepts`: a query to the output oracles first runs the accepted-statement
 program of `c₁`. `appendFree` builds the same chain without that program when both parts are
 `Free`. -/
 def append (c₁ : StageChain.Composed StmtIn B StmtMid middle)
     (c₂ : StageChain.Composed StmtMid middle StmtOut outputOracles) :
     StageChain.Composed StmtIn B StmtOut outputOracles :=
-  cons c₁.chain.protocol c₁.verifier c₁.chain.draw c₁.accepts fun _ => c₂
+  cons c₁.chain.protocolSpec c₁.verifier c₁.chain.draw c₁.accepts fun _ => c₂
 
 /-- **One `Free` composed chain, then another.** `append` with the certificate
 `OutputCompatibility.ofStatementFree` of `consFree` at the boundary, for chains whose composed
@@ -380,7 +380,7 @@ security certificates of `append` therefore serve it too. -/
 def appendFree (c₁ : StageChain.Composed StmtIn B StmtMid middle) (h₁ : c₁.Free)
     (c₂ : StageChain.Composed StmtMid middle StmtOut outputOracles) (h₂ : c₂.Free) :
     StageChain.Composed StmtIn B StmtOut outputOracles :=
-  consFree c₁.chain.protocol c₁.verifier c₁.chain.draw c₁.accepts h₁.map h₁.eq (fun _ => c₂)
+  consFree c₁.chain.protocolSpec c₁.verifier c₁.chain.draw c₁.accepts h₁.map h₁.eq (fun _ => c₂)
     fun _ => h₂
 
 /-- Appending two `Free` chains with `appendFree` gives a `Free` chain. The result can be appended
@@ -388,7 +388,8 @@ again with `appendFree` and can be the tail of `iterateDownFree`. -/
 def appendFree_free (c₁ : StageChain.Composed StmtIn B StmtMid middle) (h₁ : c₁.Free)
     (c₂ : StageChain.Composed StmtMid middle StmtOut outputOracles) (h₂ : c₂.Free) :
     (appendFree c₁ h₁ c₂ h₂).Free :=
-  consFree_free c₁.chain.protocol c₁.verifier c₁.chain.draw c₁.accepts h₁.map h₁.eq (fun _ => c₂)
+  consFree_free c₁.chain.protocolSpec c₁.verifier c₁.chain.draw c₁.accepts h₁.map h₁.eq
+    (fun _ => c₂)
     fun _ => h₂
 
 variable (c₁ : StageChain.Composed StmtIn B StmtMid middle)
@@ -402,14 +403,15 @@ certificate. -/
 
 /-- The protocol of an appended chain is the protocol of `c₁`, followed at every path by the
 protocol of `c₂`. -/
-theorem protocol_append :
-    (c₁.append c₂).chain.protocol = c₁.chain.protocol.append fun _ => c₂.chain.protocol :=
+theorem protocolSpec_append :
+    (c₁.append c₂).chain.protocolSpec = c₁.chain.protocolSpec.append fun _ =>
+    c₂.chain.protocolSpec :=
   rfl
 
 /-- The draws of an appended chain combine the draws of `c₁` with those of `c₂`. -/
 theorem draw_append :
     (c₁.append c₂).chain.draw =
-      combineDraw oracleRoles c₁.chain.protocol (fun _ => c₂.chain.protocol) c₁.chain.draw
+      combineDraw oracleRoles c₁.chain.protocolSpec (fun _ => c₂.chain.protocolSpec) c₁.chain.draw
         fun _ => c₂.chain.draw :=
   rfl
 
@@ -435,14 +437,15 @@ designated output statement of `c₁`. The view and the data are split between t
 `Generic.Transcript.split`, `prefixRoute` and `suffixRoute`. Like every `out`, it is defined on
 every transcript, including those the verifier rejects. `OracleVerifier.append_verifyWith` gives
 the decision, and with it the condition under which `c₂` runs from the statement of `c₁`. -/
-theorem out_append (stmt : StmtIn) (v : ViewTranscript (c₁.append c₂).chain.protocol)
-    (data : (pathBundle B (c₁.append c₂).chain.protocol v.path).Data) :
+theorem out_append (stmt : StmtIn) (v : ViewTranscript (c₁.append c₂).chain.protocolSpec)
+    (data : (pathBundle B (c₁.append c₂).chain.protocolSpec v.path).Data) :
     (c₁.append c₂).out stmt v data =
       c₂.out
-        (c₁.out stmt (Generic.Transcript.split c₁.chain.protocol (fun _ => c₂.chain.protocol) v).1
-          ((OracleVerifier.prefixRoute (protocol₂ := fun _ => c₂.chain.protocol) v).f data))
-        (Generic.Transcript.split c₁.chain.protocol (fun _ => c₂.chain.protocol) v).2
-        ((OracleVerifier.suffixRoute (protocol₂ := fun _ => c₂.chain.protocol) c₁.verifier stmt
+        (c₁.out stmt (Generic.Transcript.split c₁.chain.protocolSpec
+          (fun _ => c₂.chain.protocolSpec) v).1
+          ((OracleVerifier.prefixRoute (protocol₂ := fun _ => c₂.chain.protocolSpec) v).f data))
+        (Generic.Transcript.split c₁.chain.protocolSpec (fun _ => c₂.chain.protocolSpec) v).2
+        ((OracleVerifier.suffixRoute (protocol₂ := fun _ => c₂.chain.protocolSpec) c₁.verifier stmt
           v).f data) :=
   rfl
 
@@ -455,15 +458,15 @@ theorem out_appendFree (h₁ : c₁.Free) (h₂ : c₂.Free) :
 
 /-- The output data of an appended chain is the output data of `c₂`, at the designated output
 statement of `c₁`, on the data that `suffixRoute` hands to `c₂`. -/
-theorem outputData_append (stmt : StmtIn) (v : ViewTranscript (c₁.append c₂).chain.protocol)
-    (data : (pathBundle B (c₁.append c₂).chain.protocol v.path).Data) :
+theorem outputData_append (stmt : StmtIn) (v : ViewTranscript (c₁.append c₂).chain.protocolSpec)
+    (data : (pathBundle B (c₁.append c₂).chain.protocolSpec v.path).Data) :
     ((c₁.append c₂).verifier.outputMap stmt v).f data =
       (c₂.verifier.outputMap
           (c₁.out stmt
-            (Generic.Transcript.split c₁.chain.protocol (fun _ => c₂.chain.protocol) v).1
-            ((OracleVerifier.prefixRoute (protocol₂ := fun _ => c₂.chain.protocol) v).f data))
-          (Generic.Transcript.split c₁.chain.protocol (fun _ => c₂.chain.protocol) v).2).f
-        ((OracleVerifier.suffixRoute (protocol₂ := fun _ => c₂.chain.protocol) c₁.verifier stmt
+            (Generic.Transcript.split c₁.chain.protocolSpec (fun _ => c₂.chain.protocolSpec) v).1
+            ((OracleVerifier.prefixRoute (protocol₂ := fun _ => c₂.chain.protocolSpec) v).f data))
+          (Generic.Transcript.split c₁.chain.protocolSpec (fun _ => c₂.chain.protocolSpec) v).2).f
+        ((OracleVerifier.suffixRoute (protocol₂ := fun _ => c₂.chain.protocolSpec) c₁.verifier stmt
           v).f data) :=
   rfl
 
@@ -472,7 +475,7 @@ maps of the two parts, at every statement. It reads neither the input statement 
 output statement of `c₁`. -/
 theorem outputMap_appendFree (h₁ : c₁.Free) (h₂ : c₂.Free) (stmt : StmtIn) :
     (appendFree c₁ h₁ c₂ h₂).verifier.outputMap stmt =
-      OracleVerifier.appendOutputMap (protocol₂ := fun _ => c₂.chain.protocol) h₁.map
+      OracleVerifier.appendOutputMap (protocol₂ := fun _ => c₂.chain.protocolSpec) h₁.map
         fun _ => h₂.map :=
   rfl
 
@@ -480,8 +483,8 @@ theorem outputMap_appendFree (h₁ : c₁.Free) (h₂ : c₂.Free) (stmt : StmtI
 `c₂` on the data that `suffixRoute` hands to it, at any statement of `c₂`, in particular at the
 designated output statement of `c₁`. -/
 theorem outputData_appendFree (h₁ : c₁.Free) (h₂ : c₂.Free) (stmt : StmtIn)
-    (v : ViewTranscript (c₁.append c₂).chain.protocol)
-    (data : (pathBundle B (c₁.append c₂).chain.protocol v.path).Data) :
+    (v : ViewTranscript (c₁.append c₂).chain.protocolSpec)
+    (data : (pathBundle B (c₁.append c₂).chain.protocolSpec v.path).Data) :
     ((appendFree c₁ h₁ c₂ h₂).verifier.outputMap stmt v).f data =
       ((c₁.append c₂).verifier.outputMap stmt v).f data := by
   rw [outputMap_appendFree, outputData_append, h₂.eq]

@@ -140,11 +140,11 @@ witness that the stage hands over. This is the prover of `OracleReduction.append
 def prover : {StmtIn : Type} → {B : OracleBundle} →
     {c : StageChain StmtIn B StmtOut outputOracles} → {Win : Type} →
     {rel : Set ((StmtIn × B.Data) × Win)} → (Ps : Provers final c Win rel) →
-    OracleProver c.protocol StmtIn B Win StmtOut outputOracles Wfin
+    OracleProver c.protocolSpec StmtIn B Win StmtOut outputOracles Wfin
   | _, _, _, _, _, .nil, stmt, data, w =>
     show OracleComp unifSpec _ from pure ((stmt, data), w)
   | _, _, .cons _ _ _ rest, _, _, .cons _ P next, stmt, data, w =>
-    Generic.ProverStrategy.append (s₂ := fun path => (rest path).protocol)
+    Generic.ProverStrategy.append (s₂ := fun path => (rest path).protocolSpec)
       (P stmt data w) fun tr mid =>
       pure ((next (Generic.Transcript.path tr)).prover mid.1.1 mid.1.2 mid.2)
 
@@ -152,7 +152,7 @@ def prover : {StmtIn : Type} → {B : OracleBundle} →
 def reduction {StmtIn : Type} {B : OracleBundle}
     {c : StageChain StmtIn B StmtOut outputOracles} {Win : Type}
     {rel : Set ((StmtIn × B.Data) × Win)} (Ps : Provers final c Win rel) (e : c.Compatibility) :
-    OracleReduction c.protocol StmtIn B Win StmtOut outputOracles Wfin :=
+    OracleReduction c.protocolSpec StmtIn B Win StmtOut outputOracles Wfin :=
   ⟨Ps.prover, c.verifier e⟩
 
 section cons
@@ -240,21 +240,21 @@ theorem nil_runOutcome (final : Set ((StmtOut × outputOracles.Data) × Wfin))
       pure ⟨⟨⟩, ((stmt, data), w), some (stmt, data)⟩ := by
   rw [OracleReduction.runOutcome, OracleVerifier.run_eq_verifyOn]
   simp only [TwoParty.Lens.run, Generic.ProverStrategy.simulate, reduction, prover,
-    StageChain.protocol]
+    StageChain.protocolSpec]
   erw [Interaction.TwoParty.Lens.runWith_pure (m := OracleComp
     (unifSpec + challengeSpec oracleRoles
-      (StageChain.nil (StmtIn := StmtOut) outputOracles).protocol))]
+      (StageChain.nil (StmtIn := StmtOut) outputOracles).protocolSpec))]
   rfl
 
 /-- The chain of no stages is complete with error `0`: it accepts its input claim, and the prover
 hands over the input witness. -/
 theorem nil_completeness (final : Set ((StmtOut × outputOracles.Data) × Wfin))
     (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles
-      (StageChain.nil (StmtIn := StmtOut) outputOracles).protocol)) :
+      (StageChain.nil (StmtIn := StmtOut) outputOracles).protocolSpec)) :
     ((Provers.nil (final := final)).reduction ⟨⟩).completeness oracle
       final final 0 := by
   let : MeasurableSpace (Outcome oracleRoles
-    (StageChain.nil (StmtIn := StmtOut) outputOracles).protocol
+    (StageChain.nil (StmtIn := StmtOut) outputOracles).protocolSpec
     (fun _ => OracleVerifier.Output StmtOut outputOracles × Wfin)
     (OracleVerifier.Output StmtOut outputOracles)) := ⊤
   refine fun stmt w hrel => ?_
@@ -276,7 +276,7 @@ theorem completeness {StmtIn : Type} {B : OracleBundle}
     {c : StageChain StmtIn B StmtOut outputOracles} {Win : Type}
     {rel : Set ((StmtIn × B.Data) × Win)} (Ps : Provers final c Win rel) :
     ∀ (e : c.Compatibility) {ε : ℝ≥0∞}, Ps.Complete ε →
-      ∀ (challenges : QueryImpl (challengeSpec oracleRoles c.protocol) ProbComp),
+      ∀ (challenges : QueryImpl (challengeSpec oracleRoles c.protocolSpec) ProbComp),
         (Ps.reduction e).completeness (.ofStateless challenges) Ps.relIn Ps.output ε := by
   induction Ps with
   | nil =>
@@ -319,7 +319,7 @@ and the witness it hands over, the chain prover of `c₂`. -/
 theorem prover_append (Ps₁ : Provers relMid c₁.chain Win rel)
     (Ps₂ : Provers final c₂.chain Wmid relMid) (stmt : StmtIn) (data : B.Data) (w : Win) :
     (Ps₁.append Ps₂).prover stmt data w =
-      Generic.ProverStrategy.append (s₂ := fun _ => c₂.chain.protocol)
+      Generic.ProverStrategy.append (s₂ := fun _ => c₂.chain.protocolSpec)
         (Ps₁.prover stmt data w) fun _ mid => pure (Ps₂.prover mid.1.1 mid.1.2 mid.2) :=
   rfl
 
@@ -339,7 +339,8 @@ implementation. The compatibility evidence `e` is arbitrary. The theorem therefo
 theorem completeness_append {ε₁ ε₂ : ℝ≥0∞} (Ps₁ : Provers relMid c₁.chain Win rel)
     (Ps₂ : Provers final c₂.chain Wmid relMid) (h₁ : Ps₁.Complete ε₁) (h₂ : Ps₂.Complete ε₂)
     (e : (c₁.append c₂).chain.Compatibility)
-    (challenges : QueryImpl (challengeSpec oracleRoles (c₁.append c₂).chain.protocol) ProbComp) :
+    (challenges : QueryImpl (challengeSpec oracleRoles (c₁.append c₂).chain.protocolSpec)
+      ProbComp) :
     ((Ps₁.append Ps₂).reduction e).completeness (.ofStateless challenges) rel final
       (ε₁ + ε₂) :=
   (Ps₁.append Ps₂).completeness e (complete_append Ps₁ Ps₂ h₁ h₂) challenges

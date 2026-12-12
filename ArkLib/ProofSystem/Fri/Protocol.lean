@@ -45,8 +45,8 @@ larger protocol runs it with a `run` line, as batched FRI does (`Fri.batchedFri`
 
 * `Fri.FinalStatement`: the output statement, the `k + 1` challenges and the final
   polynomial.
-* `Fri.friProtocolSpec`: the protocol of FRI, the fold rounds' protocols, then the final fold's
-  and the query round's.
+* `Fri.friProtocolSpec`: the protocol spec of FRI, the fold rounds' protocol specs, then the final
+  fold's and the query round's.
 * `Fri.fri`: FRI as one script.
 
 ## Main statements
@@ -78,7 +78,7 @@ variable (F k) in
 abbrev FinalStatement : Type := (Fin (k + 1) → F) × CPolynomial F
 
 variable (F n k) in
-/-- **The protocol of FRI**: `foldProtocolSpec F` for each of the `k` fold rounds, then
+/-- **The protocol spec of FRI**: `foldProtocolSpec F` for each of the `k` fold rounds, then
 `finalProtocolSpec F` for the final fold and `queryProtocolSpec n l` for the query round. -/
 abbrev friProtocolSpec (l : ℕ) : OracleProtocolSpec :=
   repeatProtocolSpec (fun _ => foldProtocolSpec F) k

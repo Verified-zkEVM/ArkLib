@@ -27,7 +27,7 @@ This file follows the FRI/Sumcheck `Spec/` convention exactly (mirroring
 files because they are structurally distinct (C6.2 is a 3-round
 yes/no test; C6.9 is a 1-round reducing protocol).
 
-## ProtocolSpec
+## Protocol
 
 ```
 Verifier input  : (v, μ₁, μ₂) explicit, (f₁, f₂) oracle.

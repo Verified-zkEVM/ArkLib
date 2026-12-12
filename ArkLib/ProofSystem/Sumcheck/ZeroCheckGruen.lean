@@ -68,7 +68,7 @@ zero-check over `G.eqWeighted` has error `n / |R| + n * (degG + 1) / |R|`.
 ## Main definitions
 
 * `Sumcheck.Codec.gruenZeroCheckReductionProtocolSpec`,
-  `Sumcheck.Codec.gruenZeroCheckProtocolSpec`: the protocols of the reduction and the
+  `Sumcheck.Codec.gruenZeroCheckProtocolSpec`: the protocol specs of the reduction and the
   zero-check.
 * `Sumcheck.Codec.gruenZeroCheckReductionRbrError`,
   `Sumcheck.Codec.gruenZeroCheckRbrError`: their round-by-round errors.
@@ -119,13 +119,13 @@ namespace Codec
 
 variable {R : Type} [CommSemiring R] {deg : ℕ} (C : Codec R deg)
 
-/-- **The protocol of `gruenZeroCheckReduction`**: `eqPointProtocolSpec`, which draws
+/-- **The protocol spec of `gruenZeroCheckReduction`**: `eqPointProtocolSpec`, which draws
 `τ : Fin n → R`, then the `n` rounds of the loop with the codec `C`. -/
 abbrev gruenZeroCheckReductionProtocolSpec (n : ℕ) : OracleProtocolSpec :=
   FreeM.append (eqPointProtocolSpec R n) fun _ => C.sumcheckProtocolSpec n
 
-/-- **The protocol of `gruenZeroCheck`**: the protocol of the reduction, then the final check,
-which has no moves. -/
+/-- **The protocol spec of `gruenZeroCheck`**: the protocol spec of the reduction, then the final
+check, which has no moves. -/
 abbrev gruenZeroCheckProtocolSpec (n : ℕ) : OracleProtocolSpec :=
   FreeM.append (C.gruenZeroCheckReductionProtocolSpec n) fun _ => OracleProtocolSpec.done
 
@@ -459,8 +459,8 @@ verifier recovers it from the claim, and on a claim that `G` vanishes on the cub
 accepts. `omitCoeff 0` is lawful for Gruen's rule (`Codec.omitCoeff_zero_lawful_gruen`). -/
 theorem gruenZeroCheck_omitCoeff_zero_completeness (n : ℕ)
     (oracle : StatefulOracle unifSpec
-      (challengeSpec oracleRoles ((Codec.omitCoeff 0 : Codec R degG).gruenZeroCheckProtocolSpec
-        n))) :
+      (challengeSpec oracleRoles
+        ((Codec.omitCoeff 0 : Codec R degG).gruenZeroCheckProtocolSpec n))) :
     (Choreo.oracleReduction (G.gruenZeroCheck (Codec.omitCoeff 0) E n)).completeness oracle
       {q | q.1 ∈ G.zeroCheckLanguage n} Set.univ 0 :=
   G.gruenZeroCheck_completeness _ E Codec.omitCoeff_zero_lawful_gruen n oracle

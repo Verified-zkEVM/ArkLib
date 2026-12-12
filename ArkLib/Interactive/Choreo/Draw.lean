@@ -47,8 +47,8 @@ produce from the samplers of the parts.
 unfold. A second instance for `repeatProtocolSpec p 0 q` gives a loop of zero rounds the tail's
 evidence for every family `p`, and so does one for `repeatDownProtocolSpec p 0 q`. The instance for
 an appended protocol builds its evidence with `UniformChallenges.append`. As a result,
-`uniformDraw_append` is a statement about `UniformChallenges.draw` and holds by induction on the
-evidence.
+`uniformDraw_append` is a statement about `UniformChallenges.draw` and holds by induction on
+the evidence.
 -/
 
 @[expose] public section

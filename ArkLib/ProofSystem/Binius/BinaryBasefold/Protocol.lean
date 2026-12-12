@@ -74,8 +74,8 @@ on the fiber to `c_{i+ϑ}`. At the end it checks `c_ℓ = c`.
 ## Main definitions
 
 * `roundProtocolSpec`, `blockProtocolSpec`, `finalProtocolSpec`, `queryProtocolSpec`,
-  `basefoldProtocolSpec`: the protocols of a round, a block with its commitment, the last block, the
-  query step and the whole construction.
+  `basefoldProtocolSpec`: the protocol specs of a round, a block with its commitment, the last
+  block, the query step and the whole construction.
 * `sumcheckRound r i`: round `i` of Sum-check on `eq̃(r, X) · t(X)`.
 * `commitBlock β r b`, `finalBlock β r`: block `b` of `ϑ` rounds with its commitment, and the last
   block with the final value `c`.
@@ -115,7 +115,7 @@ on the fiber to `c_{i+ϑ}`. At the end it checks `c_ℓ = c`.
 * **The Sum-check round.** `sumcheckRound` is written here and does not reuse
   `Sumcheck.Summand.round`. There, the round message is a function of the statement and
   of the oracle data. Here, the honest round polynomial is a function of the witness `t`, and the
-  oracle is a committed word, not the polynomial. The round has the protocol of Sum-check,
+  oracle is a committed word, not the polynomial. The round has the protocol spec of Sum-check,
   `Sumcheck.roundProtocolSpec L 2`, and the same check `"sum"`.
 * **One witness.** The prover's witness is the multilinear `t` throughout. It recomputes the round
   polynomials and the folded words from `t` and the challenges (`honestMessage`, `honestWord`).
@@ -174,31 +174,31 @@ variable {L : Type} [Field L] [DecidableEq L]
 /-! ### Protocols -/
 
 variable (L) in
-/-- The protocol of a Sum-check round: the round polynomial, a message of degree at most `2`, then
-a challenge in `L`. -/
+/-- The protocol spec of a Sum-check round: the round polynomial, a message of degree at most `2`,
+then a challenge in `L`. -/
 abbrev roundProtocolSpec : OracleProtocolSpec :=
   Sumcheck.roundProtocolSpec L 2
 
 variable (L) in
-/-- The protocol of a block with its commitment: `ϑ` Sum-check rounds, then a word `L → L`. -/
+/-- The protocol spec of a block with its commitment: `ϑ` Sum-check rounds, then a word `L → L`. -/
 abbrev blockProtocolSpec (ϑ : ℕ) : OracleProtocolSpec :=
   repeatProtocolSpec (fun _ => roundProtocolSpec L) ϑ
     (OracleProtocolSpec.oracle (L → L) OracleInterface.instFunction OracleProtocolSpec.done)
 
 variable (L) in
-/-- The protocol of the last block: `ϑ` Sum-check rounds, then the final value `c` in the
+/-- The protocol spec of the last block: `ϑ` Sum-check rounds, then the final value `c` in the
 clear. -/
 abbrev finalProtocolSpec (ϑ : ℕ) : OracleProtocolSpec :=
   repeatProtocolSpec (fun _ => roundProtocolSpec L) ϑ
     (OracleProtocolSpec.message L fun _ => OracleProtocolSpec.done)
 
-/-- The protocol of the query step: one challenge, `γ` points of `B_n`. -/
+/-- The protocol spec of the query step: one challenge, `γ` points of `B_n`. -/
 abbrev queryProtocolSpec (n γ : ℕ) : OracleProtocolSpec :=
   OracleProtocolSpec.challenge (Fin γ → Fin n → Fin 2) OracleProtocolSpec.done
 
 variable (L) in
-/-- **The protocol of Binary Basefold**: `k` blocks with their commitments, the last block, then
-the query points. -/
+/-- **The protocol spec of Binary Basefold**: `k` blocks with their commitments, the last block,
+then the query points. -/
 abbrev basefoldProtocolSpec (ϑ k R γ : ℕ) : OracleProtocolSpec :=
   repeatProtocolSpec (fun _ => blockProtocolSpec L ϑ) k
     (FreeM.append (finalProtocolSpec L ϑ) fun _ => queryProtocolSpec (ϑ * (k + 1) + R) γ)

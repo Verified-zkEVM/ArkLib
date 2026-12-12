@@ -50,15 +50,15 @@ abbrev FinalResponse {n : ℕ} (r : RoundSpec n) := r.finalMessage.getD Unit
 
 /-- Build a protocol with a prover message followed by a verifier challenge in each round,
 then append the final prover move if the round specification includes one. -/
-def protocol : {n : ℕ} → RoundSpec n → ProtocolSpec
+def protocolSpec : {n : ℕ} → RoundSpec n → ProtocolSpec
   | 0, r => endpointProtocolSpec r.finalMessage
   | _ + 1, rounds => .message (rounds.Message 0) fun _ =>
-      .challenge (rounds.Challenge 0) rounds.tail.protocol
+      .challenge (rounds.Challenge 0) rounds.tail.protocolSpec
 
 /-- A path of the protocol spec through at least one round is equivalent to the first prover message
 paired with a path of the protocol spec through the remaining protocol. -/
 def pathStep {n : ℕ} (r : RoundSpec (n + 1)) :
-    Path r.protocol ≃ r.Message 0 × Path r.tail.protocol where
+    Path r.protocolSpec ≃ r.Message 0 × Path r.tail.protocolSpec where
   toFun path' := (path'.1, path'.2.2)
   invFun p := ⟨p.1, (), p.2⟩
   left_inv := by rintro ⟨_, ⟨⟨⟩, _⟩⟩; rfl
@@ -84,7 +84,7 @@ def consTupleEquiv {n : ℕ} (A : Fin (n + 1) → Type) (F : Type) :
 
 /-- A path of the protocol spec records each round's prover message and the final response. -/
 def pathEquiv : {n : ℕ} → (r : RoundSpec n) →
-    Path r.protocol ≃ (∀ i, r.Message i) × r.FinalResponse
+    Path r.protocolSpec ≃ (∀ i, r.Message i) × r.FinalResponse
   | 0, r => (endpointPathEquiv r.finalMessage).trans (emptyTupleEquiv _ _)
   | _ + 1, r => (pathStep r).trans <|
       (Equiv.prodCongr (.refl _) r.tail.pathEquiv).trans (consTupleEquiv r.Message _)
@@ -92,8 +92,8 @@ def pathEquiv : {n : ℕ} → (r : RoundSpec n) →
 /-- A transcript through at least one round is equivalent to its first message–challenge pair
 together with a transcript of the remaining protocol. -/
 def transcriptStep {n : ℕ} (r : RoundSpec (n + 1)) :
-    Transcript r.protocol ≃
-      (r.Message 0 × r.Challenge 0) × Transcript r.tail.protocol where
+    Transcript r.protocolSpec ≃
+      (r.Message 0 × r.Challenge 0) × Transcript r.tail.protocolSpec where
   toFun tr := ((tr.1, tr.2.1), tr.2.2)
   invFun tr := ⟨tr.1.1, tr.1.2, tr.2⟩
   left_inv _ := rfl
@@ -108,14 +108,14 @@ def endpointTranscriptEquiv : (f : Option Type) →
 
 /-- A transcript records each message–challenge pair and the final response. -/
 def transcriptEquiv : {n : ℕ} → (r : RoundSpec n) →
-    Transcript r.protocol ≃ (∀ i, r.Message i × r.Challenge i) × r.FinalResponse
+    Transcript r.protocolSpec ≃ (∀ i, r.Message i × r.Challenge i) × r.FinalResponse
   | 0, r => (endpointTranscriptEquiv r.finalMessage).trans (emptyTupleEquiv _ _)
   | _ + 1, r => (transcriptStep r).trans <|
       (Equiv.prodCongr (.refl _) r.tail.transcriptEquiv).trans
         (consTupleEquiv (fun i => r.Message i × r.Challenge i) _)
 
 /-- Taking the path of the protocol spec of a transcript keeps the message in each round. -/
-theorem pathEquiv_transcript_path {n : ℕ} (r : RoundSpec n) (tr : Transcript r.protocol)
+theorem pathEquiv_transcript_path {n : ℕ} (r : RoundSpec n) (tr : Transcript r.protocolSpec)
     (i : Fin n) : (r.pathEquiv tr.path).1 i = ((r.transcriptEquiv tr).1 i).1 := by
   induction n with
   | zero => exact i.elim0
@@ -126,7 +126,7 @@ theorem pathEquiv_transcript_path {n : ℕ} (r : RoundSpec n) (tr : Transcript r
 
 /-- Taking the path of the protocol spec of a transcript keeps its final response. -/
 theorem pathEquiv_transcript_final {n : ℕ} (r : RoundSpec n) (tr : Transcript
-    r.protocol) :
+    r.protocolSpec) :
     (r.pathEquiv tr.path).2 = (r.transcriptEquiv tr).2 := by
   induction n with
   | zero =>

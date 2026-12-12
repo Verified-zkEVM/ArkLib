@@ -305,13 +305,12 @@ end ViewTranscript
 end Readable
 
 /-- The verifier's view of the full transcript `tr`: `tr` with each oracle message replaced by the
-marker `()`. Its path of the protocol spec is the path of the protocol spec of `tr` (`toView_path`).
--/
+marker `()`. The view and `tr` have the same path (`toView_path`). -/
 def toView (protocol : OracleProtocolSpec) (tr : OracleTranscript protocol) :
     ViewTranscript protocol :=
   Generic.Transcript.mapMoves eraseOracle tr
 
-/-- The view of a full transcript has the path of the protocol spec of the transcript. -/
+/-- The view and the full transcript have the same path. -/
 @[simp]
 theorem toView_path (protocol : OracleProtocolSpec) (tr : OracleTranscript protocol) :
     (toView protocol tr).path = tr.path :=

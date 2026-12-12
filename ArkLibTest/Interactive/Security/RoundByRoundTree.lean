@@ -194,12 +194,12 @@ section PlainRBR
 
 /-- Plain 1-round protocol: prover sends a degree-`deg` univariate polynomial `g`, verifier sends a
 challenge `r`. -/
-abbrev plainPolyProto (R : Type) [Semiring R] (deg : ℕ) : ProtocolSpec :=
+abbrev plainPolyProtocolSpec (R : Type) [Semiring R] (deg : ℕ) : ProtocolSpec :=
   ProtocolSpec.message R⦃≤ deg⦄[X] fun _ => ProtocolSpec.challenge R ProtocolSpec.done
 
 /-- Plain 1-round verifier checking `g(0) + g(1) = claim` and outputting `(f, r, g(r))`. -/
 def plainSumcheckVerifier (R : Type) [CommRing R] [DecidableEq R] (deg : ℕ) :
-    Verifier ([]ₒ : OracleSpec PEmpty.{1}) (plainPolyProto R deg)
+    Verifier ([]ₒ : OracleSpec PEmpty.{1}) (plainPolyProtocolSpec R deg)
       (R⦃≤ deg⦄[X] × R) (R⦃≤ deg⦄[X] × R × R) where
   verify stmt tr := OptionT.mk (pure (
     let g := tr.1
@@ -214,9 +214,9 @@ def plainInLang (R : Type) [CommRing R] (deg : ℕ) : Set (R⦃≤ deg⦄[X] × 
 def plainOutLang (R : Type) [CommRing R] (deg : ℕ) : Set (R⦃≤ deg⦄[X] × R × R) :=
   {y | y.1.1.eval y.2.1 = y.2.2}
 
-/-- Uniform challenge draw for `plainPolyProto`. -/
+/-- Uniform challenge draw for `plainPolyProtocolSpec`. -/
 def plainUniformDraw (R : Type) [Semiring R] [SampleableType R] (deg : ℕ) :
-    QueryImpl (challengeSpec plainRoles (plainPolyProto R deg)) ProbComp :=
+    QueryImpl (challengeSpec plainRoles (plainPolyProtocolSpec R deg)) ProbComp :=
   ⟨fun
     | ⟨.inl ⟨⟩, h⟩ => nomatch h
     | ⟨.inr ⟨_, .inl ⟨⟩⟩, _⟩ => (SampleableType.selectElem : ProbComp R)
@@ -283,7 +283,7 @@ private instance : Fact (Nat.Prime 5) := ⟨by decide⟩
 
 /-- Executable caller exercising `plainSumcheckVerifier` code generation over `ZMod 5`. -/
 def runPlainSumcheckVerifierZMod5 (stmt : (ZMod 5)⦃≤ 1⦄[X] × ZMod 5)
-    (tr : Transcript (plainPolyProto (ZMod 5) 1)) :
+    (tr : Transcript (plainPolyProtocolSpec (ZMod 5) 1)) :
     Option ((ZMod 5)⦃≤ 1⦄[X] × ZMod 5 × ZMod 5) :=
   simulateQ (QueryImpl.empty : QueryImpl []ₒ Id)
     (((plainSumcheckVerifier (ZMod 5) 1).verify stmt tr).run)
@@ -323,7 +323,7 @@ abbrev boolSlot : OracleSlot := ⟨C → Bool, OracleInterface.instFunction⟩
 
 /-- The protocol of `oracleMessageChoreo`: the prover sends an oracle `g : C → Bool`, then the
 verifier draws a point `z : C`. -/
-abbrev oracleMessageProto : OracleProtocolSpec :=
+abbrev oracleMessageProtocolSpec : OracleProtocolSpec :=
   OracleProtocolSpec.oracle (C → Bool) OracleInterface.instFunction
     (OracleProtocolSpec.challenge C OracleProtocolSpec.done)
 
@@ -332,7 +332,7 @@ everywhere. The honest prover sends `g = f` as an oracle. The verifier draws `z`
 `z`, checks that the answer equals `f z` and that it is `true`, outputs `z` and forwards `g`. -/
 def oracleMessageChoreo (f : C → Bool) :
     Choreo .oracle (.base OracleBundle.empty) (boolSlot C).bundle Unit Unit C
-      (oracleMessageProto C) :=
+      (oracleMessageProtocolSpec C) :=
   .sendOracle (C → Bool) OracleInterface.instFunction (fun () _ => pure (f, ())) fun hG =>
   .challenge C fun z =>
   .finish hG do
@@ -352,10 +352,10 @@ theorem eval_oracleMessageChoreo (f g : C → Bool) (z : C) (d : OracleBundle.em
 def oracleMessageLang : Set ((C → Bool) × OracleBundle.empty.Data) :=
   {x | ∀ c, x.1 c = true}
 
-/-- The uniform draw at the challenge node of `oracleMessageProto`. The root node is the oracle
-message, which is not a challenge. -/
+/-- The uniform draw at the challenge node of `oracleMessageProtocolSpec`. The root node is the
+oracle message, which is not a challenge. -/
 def oracleMessageDraw [SampleableType C] :
-    QueryImpl (challengeSpec oracleRoles (oracleMessageProto C)) ProbComp :=
+    QueryImpl (challengeSpec oracleRoles (oracleMessageProtocolSpec C)) ProbComp :=
   ⟨fun
     | ⟨.inl ⟨⟩, h⟩ => nomatch h
     | ⟨.inr ⟨⟨⟩, .inl ⟨⟩⟩, _⟩ => (SampleableType.selectElem : ProbComp C)

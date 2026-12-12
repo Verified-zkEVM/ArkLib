@@ -198,16 +198,17 @@ private def changedReveal : FinalStatement (ZMod 17) 1 :=
 /-- Uniform challenges in `ZMod 17 = Fin 17`. -/
 private instance : SampleableType (ZMod 17) := inferInstanceAs (SampleableType (Fin 17))
 
-/-- The protocol of the fixture with `l` queries. -/
-private abbrev friProto (l : ℕ) : OracleProtocolSpec := friProtocolSpec (ZMod 17) 3 1 l
+/-- The protocol spec of the fixture with `l` queries. -/
+private abbrev friFixtureProtocolSpec (l : ℕ) : OracleProtocolSpec :=
+  friProtocolSpec (ZMod 17) 3 1 l
 
 /-- The FRI block of the fixture with `l` queries. -/
 private def friScript (l : ℕ) := fri domain schedule scheduleFits 1 l
 
 /-- The whole reduction with `l` queries, from the empty statement, the evaluations of `p` and the
-witness `p`, with every challenge drawn uniformly by `uniformDraw (friProto l)`. -/
+witness `p`, with every challenge drawn uniformly by `uniformDraw (friFixtureProtocolSpec l)`. -/
 private def friOutcome (l : ℕ) (p : CPolynomial (ZMod 17)) :=
-  simulateQ (QueryImpl.id' unifSpec + QueryImpl.mk (uniformDraw (friProto l)))
+  simulateQ (QueryImpl.id' unifSpec + QueryImpl.mk (uniformDraw (friFixtureProtocolSpec l)))
     ((Choreo.oracleReduction (friScript l)).runOutcome Fin.elim0 (fun _ x ↦ p.eval x) p)
 
 /-- Whether the whole reduction accepts, with uniform challenges drawn in `IO`. -/
@@ -239,9 +240,9 @@ returns the word value, with the number of reads. -/
 private def readCounts : (Bool × ℕ) × (Bool × ℕ) × (Bool × ℕ) :=
   let outcome := Id.run (simulateQ noCoins (friOutcome 1 p₀))
   let V := Choreo.oracleVerifier (friScript 1)
-  let v := toView (friProto 1) outcome.1
-  let data : (pathBundle (historySlot (ZMod 17) 0).bundle (friProto 1) v.path).Data :=
-    (word₀, viewMessages (friProto 1) outcome.1)
+  let v := toView (friFixtureProtocolSpec 1) outcome.1
+  let data : (pathBundle (historySlot (ZMod 17) 0).bundle (friFixtureProtocolSpec 1) v.path).Data :=
+    (word₀, viewMessages (friFixtureProtocolSpec 1) outcome.1)
   let decision := ((simulateQ (countingAnswer data) ((V.verify Fin.elim0 v).run)).run 0 : Id _)
   let read (j : Fin 2) :=
     let r := ((simulateQ (countingAnswer data)
@@ -313,7 +314,8 @@ open scoped ENNReal in
 /-- Soundness of the verifier of `fri` on the fixture with two queries and radius `θ = 1 / 4`. It
 covers inputs at relative distance at least `1 / 2` from the code of degree below
 `2 ^ 2 * 1`. -/
-example : (Choreo.oracleVerifier (friScript 2)).soundness (.ofStateless ⟨uniformDraw (friProto 2)⟩)
+example : (Choreo.oracleVerifier (friScript 2)).soundness
+    (.ofStateless ⟨uniformDraw (friFixtureProtocolSpec 2)⟩)
     (proximityLanguage domain schedule 1 (1 / 2)) Set.univ
     (∑ j, (foldingError (ω := domain) schedule 1 (1 / 4) j : ℝ≥0∞) +
       ENNReal.ofReal (1 - min (1 / 4) (1 / 2)) ^ 2) :=

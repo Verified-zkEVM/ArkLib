@@ -42,7 +42,7 @@ every challenge, and sound with error `n * deg / |Ch|`, for every codec
 
 ## Main definitions
 
-* `Sumcheck.Codec.subsetSumcheckProtocolSpec`: the protocol of the loop with the codec `C`
+* `Sumcheck.Codec.subsetSumcheckProtocolSpec`: the protocol spec of the loop with the codec `C`
   and challenges in `Ch`, `n` copies of `C.subsetRoundProtocolSpec Ch`.
 * `Sumcheck.Codec.subsetSumcheckRbrError`: the round-by-round error of the loop,
   `deg / |Ch|` at the challenge of every round.
@@ -82,14 +82,15 @@ namespace Codec
 
 variable {R : Type} [CommSemiring R] {deg : ℕ} (C : Codec R deg) (Ch : Type)
 
-/-- **The protocol of the `n`-round loop with the codec `C` and challenges in `Ch`**: `n` copies
-of `C.subsetRoundProtocolSpec Ch`, in the order of `Choreo.repeatDownProtocolSpec`, with no moves
-after them. At `Ch = R` it is `C.sumcheckProtocolSpec n`, by definition
+/-- **The protocol spec of the `n`-round loop with the codec `C` and challenges in `Ch`**: `n`
+copies of `C.subsetRoundProtocolSpec Ch`, in the order of `Choreo.repeatDownProtocolSpec`, with no
+moves after them. At `Ch = R` it is `C.sumcheckProtocolSpec n`, by definition
 (`Codec.subsetSumcheckProtocolSpec_self`). -/
 abbrev subsetSumcheckProtocolSpec (n : ℕ) : OracleProtocolSpec :=
   Choreo.repeatDownProtocolSpec (fun _ => C.subsetRoundProtocolSpec Ch) n OracleProtocolSpec.done
 
-/-- At `Ch = R`, the protocol of the loop with challenges in `Ch` is `C.sumcheckProtocolSpec n`. -/
+/-- At `Ch = R`, the protocol spec of the loop with challenges in `Ch` is
+`C.sumcheckProtocolSpec n`. -/
 theorem subsetSumcheckProtocolSpec_self (n : ℕ) :
     C.subsetSumcheckProtocolSpec R n = C.sumcheckProtocolSpec n :=
   rfl

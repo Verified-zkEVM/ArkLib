@@ -81,10 +81,10 @@ of its `n` challenges, applies to it. The reduction is round-by-round sound with
 
 ## Main definitions
 
-* `Sumcheck.eqPointProtocolSpec`, `Sumcheck.eqPointDraw`: the protocol of
+* `Sumcheck.eqPointProtocolSpec`, `Sumcheck.eqPointDraw`: the protocol spec of
   `drawEqPoint`, one challenge `τ : Fin k → R`, and its uniform sampler.
 * `Sumcheck.zeroCheckReductionProtocolSpec`, `Sumcheck.zeroCheckReductionRbrError`:
-  the protocol of the reduction and its round-by-round error.
+  the protocol spec of the reduction and its round-by-round error.
 * `Sumcheck.Summand.drawEqPoint`: the step that draws `τ`, as a `Choreo` script.
 * `Sumcheck.Summand.zeroCheckReduction`: `drawEqPoint` followed by the Sum-check loop over
   `G.eqWeighted`.
@@ -141,7 +141,7 @@ section Protocol
 
 variable (R : Type) (k : ℕ)
 
-/-- **The protocol of `drawEqPoint`**: one verifier move, a single challenge whose value is a
+/-- **The protocol spec of `drawEqPoint`**: one verifier move, a single challenge whose value is a
 point `τ : Fin k → R` of `R^k`, not `k` challenges in `R`. The prover sends nothing. -/
 abbrev eqPointProtocolSpec : OracleProtocolSpec :=
   OracleProtocolSpec.challenge (Fin k → R) OracleProtocolSpec.done
@@ -169,8 +169,9 @@ section ReductionProtocol
 
 variable (R : Type) [CommSemiring R] (deg : ℕ)
 
-/-- **The protocol of `zeroCheckReduction`**: `eqPointProtocolSpec`, which draws `τ : Fin n → R`,
-then the `n` rounds of the Sum-check loop over the weighted summand, of degree `deg + 1`. -/
+/-- **The protocol spec of `zeroCheckReduction`**: `eqPointProtocolSpec`, which draws
+`τ : Fin n → R`, then the `n` rounds of the Sum-check loop over the weighted summand, of degree
+`deg + 1`. -/
 abbrev zeroCheckReductionProtocolSpec (n : ℕ) : OracleProtocolSpec :=
   PFunctor.FreeM.append (eqPointProtocolSpec R n) fun _ => sumcheckProtocolSpec R (deg + 1) n
 

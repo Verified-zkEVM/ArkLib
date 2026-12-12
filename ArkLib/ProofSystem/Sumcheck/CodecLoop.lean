@@ -42,7 +42,7 @@ challenge, and sound with error `n * deg / |R|`, for every codec (`sumcheckWith_
 
 ## Main definitions
 
-* `Sumcheck.Codec.sumcheckProtocolSpec`: the protocol of the loop with the codec `C`, `n`
+* `Sumcheck.Codec.sumcheckProtocolSpec`: the protocol spec of the loop with the codec `C`, `n`
   copies of `C.roundProtocolSpec`.
 * `Sumcheck.Codec.sumcheckRbrError`: the round-by-round error of the loop, `deg / |R|`
   at the challenge of every round.
@@ -78,9 +78,9 @@ namespace Codec
 
 variable {R : Type} [CommSemiring R] {deg : ℕ} (C : Codec R deg)
 
-/-- **The protocol of the `n`-round loop with the codec `C`**: `n` copies of `C.roundProtocolSpec`,
-in the order of `Choreo.repeatDownProtocolSpec`, with no moves after them. With the plain codec it
-is `sumcheckProtocolSpec R deg n`, by definition. -/
+/-- **The protocol spec of the `n`-round loop with the codec `C`**: `n` copies of
+`C.roundProtocolSpec`, in the order of `Choreo.repeatDownProtocolSpec`, with no moves after them.
+With the plain codec it is `sumcheckProtocolSpec R deg n`, by definition. -/
 abbrev sumcheckProtocolSpec (n : ℕ) : OracleProtocolSpec :=
   Choreo.repeatDownProtocolSpec (fun _ => C.roundProtocolSpec) n OracleProtocolSpec.done
 

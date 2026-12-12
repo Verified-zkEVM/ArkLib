@@ -382,19 +382,20 @@ theorem eval_checkQueries {c₀ c : OracleScope} [inst : PrefixOf c₀ c]
 /-! ### The scripts -/
 
 variable (F) in
-/-- The protocol of a fold round: a challenge in `F`, then an oracle word `F → F`. -/
+/-- The protocol spec of a fold round: a challenge in `F`, then an oracle word `F → F`. -/
 abbrev foldProtocolSpec : OracleProtocolSpec :=
   OracleProtocolSpec.challenge F
     (OracleProtocolSpec.oracle (F → F) OracleInterface.instFunction OracleProtocolSpec.done)
 
 variable (F) in
-/-- The protocol of the final fold: a challenge in `F`, then the final polynomial in the clear. -/
+/-- The protocol spec of the final fold: a challenge in `F`, then the final polynomial in the
+clear. -/
 abbrev finalProtocolSpec : OracleProtocolSpec :=
   OracleProtocolSpec.challenge F (OracleProtocolSpec.message (CPolynomial F) fun _ =>
     OracleProtocolSpec.done)
 
 variable (n) in
-/-- The protocol of the query round: one challenge, `l` positions of the initial domain. -/
+/-- The protocol spec of the query round: one challenge, `l` positions of the initial domain. -/
 abbrev queryProtocolSpec (l : ℕ) : OracleProtocolSpec :=
   OracleProtocolSpec.challenge (Fin l → Fin (2 ^ n)) OracleProtocolSpec.done
 

@@ -173,17 +173,17 @@ private def batchRun :=
 private instance : SampleableType (ZMod 17) := inferInstanceAs (SampleableType (Fin 17))
 
 /-- The protocol of batched FRI on the fixture with `l` queries. -/
-private abbrev bfriProto (l : ℕ) : OracleProtocolSpec := batchedFriProtocolSpec (ZMod 17)
+private abbrev bfriProtocolSpec (l : ℕ) : OracleProtocolSpec := batchedFriProtocolSpec (ZMod 17)
     (ZMod 17) 3 1 l
 
 /-- Batched FRI with `l` queries. -/
 private def bfri (l : ℕ) := batchedFri domain schedule scheduleFits 1 l gen
 
 /-- The whole reduction with `l` queries, from the words `ws` and the witness `ps`, with every
-challenge drawn uniformly by `uniformDraw (bfriProto l)`. -/
+challenge drawn uniformly by `uniformDraw (bfriProtocolSpec l)`. -/
 private def batchedOutcome (l : ℕ) (ws : Fin 2 → ZMod 17 → ZMod 17)
     (ps : Fin 2 → CPolynomial (ZMod 17)) :=
-  simulateQ (QueryImpl.id' unifSpec + QueryImpl.mk (uniformDraw (bfriProto l)))
+  simulateQ (QueryImpl.id' unifSpec + QueryImpl.mk (uniformDraw (bfriProtocolSpec l)))
     ((Choreo.oracleReduction (bfri l)).runOutcome () ws ps)
 
 /-- Whether the whole reduction accepts, with uniform challenges drawn in `IO`. -/
@@ -243,9 +243,9 @@ samples all come from `coins`. -/
 private def queryLog (coins : QueryImpl unifSpec Id) (j : Fin 2) : Bool × List Read :=
   let outcome := Id.run (simulateQ coins (batchedOutcome 1 (words polys) polys))
   let V := Choreo.oracleVerifier (bfri 1)
-  let v := toView (bfriProto 1) outcome.1
-  let data : (pathBundle (batchInput (ZMod 17) 1).bundle (bfriProto 1) v.path).Data :=
-    (words polys, viewMessages (bfriProto 1) outcome.1)
+  let v := toView (bfriProtocolSpec 1) outcome.1
+  let data : (pathBundle (batchInput (ZMod 17) 1).bundle (bfriProtocolSpec 1) v.path).Data :=
+    (words polys, viewMessages (bfriProtocolSpec 1) outcome.1)
   let r := ((simulateQ (loggingAnswer data)
     ((V.outputMap () v).impl (j, domain 5))).run [] : Id _)
   let value : ZMod 17 := r.1
@@ -489,7 +489,8 @@ open scoped ENNReal NNReal in
 applies to the changed words. At these radii every agreement test needs full agreement on its
 domain, and the reviewer's calculation outside Lean bounds the error by
 `3 / 17 + (15 / 16) ^ 8 < 1`. No Lean theorem here certifies that number. -/
-example : (Choreo.oracleVerifier (bfri 8)).soundness (.ofStateless ⟨uniformDraw (bfriProto 8)⟩)
+example : (Choreo.oracleVerifier (bfri 8)).soundness
+    (.ofStateless ⟨uniformDraw (bfriProtocolSpec 8)⟩)
     (batchedProximityLanguage domain schedule 1 (1 / 16)) Set.univ
     (ProximityGap.caError gen
         ((ReedSolomon.code domain (2 ^ (∑ j, (schedule j : ℕ)) * 1) :
@@ -517,7 +518,8 @@ queries, radii `θ = δ = 1 / 16` and the output relation `True`. The errors are
 `batchedFri_rbrSoundness`. -/
 example : (Choreo.oracleVerifier (bfri 8)).rbrKnowledgeSoundnessOfNodes
     (batchedProximityRelation domain schedule 1 (1 / 16)) (fun _ _ _ (_ : Unit) ↦ True)
-    ⟨uniformDraw (bfriProto 8)⟩ (batchedFriRbrError domain schedule 1 8 gen (1 / 16) (1 / 16)) :=
+    ⟨uniformDraw (bfriProtocolSpec 8)⟩
+    (batchedFriRbrError domain schedule 1 8 gen (1 / 16) (1 / 16)) :=
   batchedFri_rbrKnowledgeSoundness domain schedule scheduleFits 1 8 gen (1 / 16) (1 / 16) _
 
 /-! ### The radius of the input relation -/

@@ -59,8 +59,8 @@ def oracleNoChallenge {X : Type} {I : OracleInterface X}
 def messageNoChallenge {X : Type}
     (c : ChallengeNode oracleRoles (OracleProtocolSpec.message X fun _ =>
       OracleProtocolSpec.done)) :
-    Id (challengeSpec oracleRoles (OracleProtocolSpec.message X fun _ => OracleProtocolSpec.done)
-      c) :=
+    Id (challengeSpec oracleRoles
+      (OracleProtocolSpec.message X fun _ => OracleProtocolSpec.done) c) :=
   match c with
   | ⟨.inl ⟨⟩, h⟩ => nomatch h
   | ⟨.inr ⟨_, n⟩, _⟩ => n.elim

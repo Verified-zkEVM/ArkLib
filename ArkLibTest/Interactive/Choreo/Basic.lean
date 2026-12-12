@@ -38,12 +38,12 @@ section PlainTest
 
 /-- Simple 1-round plain protocol: prover sends `a : R`, verifier sends challenge `c : R`,
 verifier checks `a + 1 = stmt` and outputs `a * c`. -/
-def plainMulProto (R : Type) : ProtocolSpec :=
+def plainMulProtocolSpec (R : Type) : ProtocolSpec :=
   ProtocolSpec.message R fun _ => ProtocolSpec.challenge R ProtocolSpec.done
 
 /-- Plain choreography checking `a + 1 = stmt` and returning `a * c`. -/
 def plainMulChoreo {R : Type} [Add R] [Mul R] [One R] [DecidableEq R] (stmt : R) :
-    PlainChoreo R Unit R (plainMulProto R) :=
+    PlainChoreo R Unit R (plainMulProtocolSpec R) :=
   .plainSendDet R (fun wit => ⟨wit, ()⟩) fun a =>
   .challenge R fun c =>
   .check "witness_plus_one" (decide (a + 1 = stmt)) <|
@@ -53,7 +53,7 @@ def plainMulChoreo {R : Type} [Add R] [Mul R] [One R] [DecidableEq R] (stmt : R)
 /-- info: true -/
 #guard_msgs in
 #eval
-  let tr : Transcript (plainMulProto (ZMod 17)) := ⟨(4 : ZMod 17), ⟨(3 : ZMod 17), ⟨⟩⟩⟩
+  let tr : Transcript (plainMulProtocolSpec (ZMod 17)) := ⟨(4 : ZMod 17), ⟨(3 : ZMod 17), ⟨⟩⟩⟩
   let ev := (plainMulChoreo (5 : ZMod 17)).eval () tr
   ev.1.all VerifierCheck.holds && (ev.2.1 == (12 : ZMod 17))
 
@@ -61,7 +61,7 @@ def plainMulChoreo {R : Type} [Add R] [Mul R] [One R] [DecidableEq R] (stmt : R)
 /-- info: true -/
 #guard_msgs in
 #eval
-  let tr : Transcript (plainMulProto (ZMod 17)) := ⟨(6 : ZMod 17), ⟨(3 : ZMod 17), ⟨⟩⟩⟩
+  let tr : Transcript (plainMulProtocolSpec (ZMod 17)) := ⟨(6 : ZMod 17), ⟨(3 : ZMod 17), ⟨⟩⟩⟩
   let ev := (plainMulChoreo (5 : ZMod 17)).eval () tr
   ev.1 == [⟨"witness_plus_one", false⟩]
 
@@ -74,7 +74,7 @@ theorem plainMul_run_eq {R : Type} [Add R] [Mul R] [One R] [DecidableEq R] (stmt
 /-- The same protocol with a different honest prover: it sends `wit + wit` instead of `wit`, and
 keeps a private state of type `R` instead of `Unit`. -/
 def plainMulChoreo' {R : Type} [Add R] [Mul R] [One R] [DecidableEq R] (stmt : R) :
-    PlainChoreo R R R (plainMulProto R) :=
+    PlainChoreo R R R (plainMulProtocolSpec R) :=
   .plainSendDet R (fun wit => ⟨wit + wit, wit⟩) fun a =>
   .challenge R fun c =>
   .check "witness_plus_one" (decide (a + 1 = stmt)) <|

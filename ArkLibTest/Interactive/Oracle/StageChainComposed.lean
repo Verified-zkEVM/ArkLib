@@ -95,20 +95,20 @@ def blocks (n : ℕ) : StageChain.Composed ℕ noOracles ℕ noOracles :=
     (.nil noOracles)
 
 /-- Two step stages are two blocks of one stage each. -/
-example : (steps 2).chain.protocol =
+example : (steps 2).chain.protocolSpec =
     stepProtocolSpec.append fun _ => stepProtocolSpec.append fun _ =>
       (.pure ⟨⟩ : OracleProtocolSpec) := rfl
 
 /-- One block is two step stages. -/
-example : (blocks 1).chain.protocol = (steps 2).chain.protocol := rfl
+example : (blocks 1).chain.protocolSpec = (steps 2).chain.protocolSpec := rfl
 
 /-- The composed decision of `steps n` on a transcript, from the statement `stmt`. -/
-def runSteps (n : ℕ) (stmt : ℕ) (tr : OracleTranscript (steps n).chain.protocol) :
+def runSteps (n : ℕ) (stmt : ℕ) (tr : OracleTranscript (steps n).chain.protocolSpec) :
     Option ℕ :=
   (steps n).verifier.verifyOn stmt (fun i => i.elim) tr
 
 /-- The composed decision of `blocks n` on a transcript. -/
-def runBlocks (n : ℕ) (stmt : ℕ) (tr : OracleTranscript (blocks n).chain.protocol) : Bool :=
+def runBlocks (n : ℕ) (stmt : ℕ) (tr : OracleTranscript (blocks n).chain.protocolSpec) : Bool :=
   ((blocks n).verifier.verifyOn stmt (fun i => i.elim) tr).isSome
 
 -- From 10, challenges 3 and 4 and messages 13 and 17: both checks pass.
@@ -200,12 +200,12 @@ def queryCount {B : OracleBundle} (data : B.Data) (m : OracleMap B cells)
   ((simulateQ count (m.impl q)).run 0).2
 
 /-- The transcript with indices 2 and 3. -/
-def lookupTranscript : OracleTranscript queriedLookups.chain.protocol :=
+def lookupTranscript : OracleTranscript queriedLookups.chain.protocolSpec :=
   ⟨(2 : ℕ), (3 : ℕ), ⟨⟩⟩
 
 /-- The input oracle answers `n + 100`. -/
 def lookupData :
-    (pathBundle cells queriedLookups.chain.protocol (toView _ lookupTranscript).path).Data :=
+    (pathBundle cells queriedLookups.chain.protocolSpec (toView _ lookupTranscript).path).Data :=
   (fun _ n => n + 100, viewMessages _ lookupTranscript)
 
 -- Through `cons`, each boundary first recomputes the earlier stage's accepted statement, so one
@@ -233,7 +233,7 @@ def innerStep : StageChain.Composed ℕ cells ℕ cells :=
 
 /-- The lens answers the inner inputs with the outer ones, keeps the outer inputs as the outputs,
 and pairs the outer statement with the inner output statement. -/
-def keepLens : OracleStatementLens innerStep.chain.protocol ℕ ℕ (ℕ × ℕ) ℕ cells cells cells
+def keepLens : OracleStatementLens innerStep.chain.protocolSpec ℕ ℕ (ℕ × ℕ) ℕ cells cells cells
     cells :=
   OracleStatementLens.virtual id fun _ => OracleMap.id cells
 
@@ -348,7 +348,7 @@ theorem evensProvers_spec (n : ℕ) :
 
 /-- Perfect completeness of `n` even stages, at symbolic `n`, for every challenge sampler. -/
 example (n : ℕ)
-    (challenges : QueryImpl (challengeSpec oracleRoles (evens n).chain.protocol) ProbComp) :
+    (challenges : QueryImpl (challengeSpec oracleRoles (evens n).chain.protocolSpec) ProbComp) :
     ((evensProvers n).reduction (evens n).compatibility).completeness
       (.ofStateless challenges) isEven (evensProvers n).output 0 :=
   StageChain.Provers.completeness (evensProvers n) (evens n).compatibility

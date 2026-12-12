@@ -93,21 +93,21 @@ def branchPrefix : PlainChoreo Unit Unit Bool
   .plainSendDet Bool (fun () => ⟨true, ()⟩) fun b => .plainDone b
 
 /-- Path-indexed suffix protocol: finishes on `true`, sends one `ZMod 17` value on `false`. -/
-def branchProto : Path (ProtocolSpec.message Bool fun _ => ProtocolSpec.done) → ProtocolSpec
+def branchProtocolSpec : Path (ProtocolSpec.message Bool fun _ => ProtocolSpec.done) → ProtocolSpec
   | ⟨true, _⟩ => ProtocolSpec.done
   | ⟨false, _⟩ => ProtocolSpec.message (ZMod 17) fun _ => ProtocolSpec.done
 
 /-- Path-dependent suffix choreography exercising `Choreo.bindPath` branching. -/
 def branchSuffix :
     (path : Path (ProtocolSpec.message Bool fun _ => ProtocolSpec.done)) →
-    Bool → PlainChoreo Unit Unit (ZMod 17) (branchProto path)
+    Bool → PlainChoreo Unit Unit (ZMod 17) (branchProtocolSpec path)
   | ⟨true, _⟩, _ => .plainDone 6
   | ⟨false, _⟩, _ =>
       .plainSendDet (ZMod 17) (fun () => ⟨15, ()⟩) fun z => .plainDone (z + 1)
 
 def branchComposed :
     PlainChoreo Unit Unit (ZMod 17)
-      (FreeM.append (ProtocolSpec.message Bool fun _ => ProtocolSpec.done) branchProto) :=
+      (FreeM.append (ProtocolSpec.message Bool fun _ => ProtocolSpec.done) branchProtocolSpec) :=
   branchPrefix.bindPath branchSuffix
 
 /-- info: true -/
@@ -116,12 +116,13 @@ def branchComposed :
   let p1 := ProtocolSpec.message Bool fun _ => ProtocolSpec.done
   let trT : Transcript p1 := ⟨true, ⟨⟩⟩
   let trF : Transcript p1 := ⟨false, ⟨⟩⟩
-  let evT := branchComposed.eval () (Generic.Transcript.append p1 branchProto trT ⟨⟩)
+  let evT := branchComposed.eval () (Generic.Transcript.append p1 branchProtocolSpec trT ⟨⟩)
   let evF := branchComposed.eval ()
-    (Generic.Transcript.append p1 branchProto trF ⟨(15 : ZMod 17), ⟨⟩⟩)
+    (Generic.Transcript.append p1 branchProtocolSpec trF ⟨(15 : ZMod 17), ⟨⟩⟩)
   evT.1.isEmpty && (evT.2.1 == (6 : ZMod 17)) && evF.1.isEmpty && (evF.2.1 == (16 : ZMod 17))
 
-/-- Compiled plain verifier of `branchComposed` equals `Verifier.append` along `branchProto`. -/
+/-- Compiled plain verifier of `branchComposed` equals `Verifier.append` along
+`branchProtocolSpec`. -/
 theorem branchComposed_verifier_eq_append :
     Choreo.verifier (fun _ : Unit => branchComposed) =
       (Choreo.verifier (fun _ : Unit => branchPrefix)).append
@@ -197,13 +198,13 @@ def sumcheckRoundScript {R : Type} [CommRing R] [DecidableEq R]
     pure (vr, stmt.2 ++ [r])
 
 /-- Protocol spec for `k` Sum-check rounds over carrier `C`. -/
-def sumcheckNProto (R : Type) (C : UnivCarrier R) : ℕ → OracleProtocolSpec
+def sumcheckNProtocolSpec (R : Type) (C : UnivCarrier R) : ℕ → OracleProtocolSpec
   | 0 => OracleProtocolSpec.done
   | k + 1 =>
       FreeM.append
         (OracleProtocolSpec.oracle C.U C.toInterface
           (OracleProtocolSpec.challenge R OracleProtocolSpec.done))
-        (fun _ => sumcheckNProto R C k)
+        (fun _ => sumcheckNProtocolSpec R C k)
 
 /-- `k`-round Sumcheck built by recursive `Choreo.bind`. -/
 def sumcheckNScript {R : Type} [CommRing R] [DecidableEq R]
@@ -211,7 +212,7 @@ def sumcheckNScript {R : Type} [CommRing R] [DecidableEq R]
     (k : ℕ) → R × List R →
     Interactive.Choreo .oracle (.base (mvSlot R n).bundle) (mvSlot R n).bundle Unit Unit
       (R × List R)
-      (sumcheckNProto R C k)
+      (sumcheckNProtocolSpec R C k)
   | 0, stmt => .done stmt (OracleMap.id _)
   | k + 1, stmt =>
       (sumcheckRoundScript C n roundFn (OracleMap.id _) stmt).bind
@@ -379,7 +380,7 @@ theorem tagBind_rbrSoundness_iff
     tagPrefix tagSuffix tagCompat).rbrSoundness_iff inLang outLang draw ε
 
 /-- Path-indexed oracle suffix protocol: finishes on `true`, samples `ZMod 17` on `false`. -/
-def tagBranchProto :
+def tagBranchProtocolSpec :
     Path (OracleProtocolSpec.message Bool fun _ => OracleProtocolSpec.done) → OracleProtocolSpec
   | ⟨true, _⟩ => OracleProtocolSpec.done
   | ⟨false, _⟩ => OracleProtocolSpec.challenge (ZMod 17) OracleProtocolSpec.done
@@ -389,7 +390,7 @@ def tagBranchSuffix :
     (path : Path (OracleProtocolSpec.message Bool fun _ => OracleProtocolSpec.done)) →
     Bool →
     Interactive.Choreo .oracle (.base (mvSlot (ZMod 17) 1).bundle) (mvSlot (ZMod 17) 1).bundle
-      Unit Unit (ZMod 17) (tagBranchProto path)
+      Unit Unit (ZMod 17) (tagBranchProtocolSpec path)
   | ⟨true, _⟩, b => .finish (OracleMap.id _) (pure (if b then 1 else 0))
   | ⟨false, _⟩, b =>
       .challenge (ZMod 17) fun r => .finish (OracleMap.id _) (pure (if b then r else 0))

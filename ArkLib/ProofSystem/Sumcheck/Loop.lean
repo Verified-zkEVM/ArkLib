@@ -51,7 +51,7 @@ verifier of `S.sumcheck D n`, with `W := Unit`. The verifier is the same for eve
 
 ## Main definitions
 
-* `Sumcheck.sumcheckProtocolSpec`: the protocol of the loop, `n` copies of `roundProtocolSpec`.
+* `Sumcheck.sumcheckProtocolSpec`: the protocol spec of the loop, `n` copies of `roundProtocolSpec`.
 * `Sumcheck.sumcheckRbrError`: the round-by-round error of the loop, `deg / |R|` at the
   challenge of every round.
 * `Sumcheck.sumcheckChallenges`, `Sumcheck.sumcheckMessages`: the challenges
@@ -117,8 +117,8 @@ section Protocol
 
 variable (R : Type) [CommSemiring R] (deg : ℕ)
 
-/-- **The protocol of the `n`-round Sum-check loop**: `n` copies of `roundProtocolSpec R deg`, in
-the order of `Choreo.repeatDownProtocolSpec`, with no moves after them. -/
+/-- **The protocol spec of the `n`-round Sum-check loop**: `n` copies of `roundProtocolSpec R deg`,
+in the order of `Choreo.repeatDownProtocolSpec`, with no moves after them. -/
 abbrev sumcheckProtocolSpec (n : ℕ) : OracleProtocolSpec :=
   Choreo.repeatDownProtocolSpec (fun _ => roundProtocolSpec R deg) n OracleProtocolSpec.done
 

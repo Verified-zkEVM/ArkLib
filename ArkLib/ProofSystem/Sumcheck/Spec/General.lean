@@ -11,7 +11,7 @@ public import ArkLib.OracleReduction.Composition.Sequential.GuardedRoundByRound
 public import ArkLib.OracleReduction.Security.GuardedBridges
 
 /-!
-# The Sum-check ProtocolSpec
+# The Sum-check Protocol
 
 We define the sum-check protocol as a series of Interactive Oracle Reductions (IORs), where the
 underlying polynomials are represented using Mathlib's noncomputable types `Polynomial` and
@@ -22,7 +22,7 @@ The oracle verifier computes only with the sent univariate messages. The honest 
 materializes semantic polynomial projections and is noncomputable. The executable Sum-check is the
 interaction-layer loop `Sumcheck.Summand.sumcheck`.
 
-## ProtocolSpec Specification
+## Protocol Specification
 
 The sum-check protocol is parameterized by the following:
 - `R`: the underlying commutative semiring (for soundness, finite with `IsDomain R`)
@@ -102,7 +102,7 @@ There are some generalizations that we could consider later:
 
 * [Lund, C., Fortnow, L., Karloff, H., and Nisan, N., *Algebraic methods for interactive
     proof systems*][LFKN92]
-* [Bosshard, A.G., Bootle, J., and Sprenger, C., *Formal Verification of the Sumcheck ProtocolSpec*]
+* [Bosshard, A.G., Bootle, J., and Sprenger, C., *Formal Verification of the Sumcheck Protocol*]
     [BBS24]
 
 -/

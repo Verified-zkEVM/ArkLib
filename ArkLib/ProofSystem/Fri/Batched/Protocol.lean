@@ -140,7 +140,7 @@ theorem combineWords_f (a : Fin (m + 1) → F) (w : Fin (m + 1) → F → F) (j 
 
 variable [DecidableEq F] (S : Type)
 
-/-- The protocol of the batching round: one challenge, the seed in `S`. -/
+/-- The protocol spec of the batching round: one challenge, the seed in `S`. -/
 abbrev batchProtocolSpec : OracleProtocolSpec :=
   OracleProtocolSpec.challenge S OracleProtocolSpec.done
 
@@ -172,7 +172,7 @@ theorem eval_batchRound (G : CoreDefinitions.Generator S (Fin (m + 1)) F)
 section batchedFri
 
 variable (F S) in
-/-- The protocol of batched FRI: the seed of the batching round, then FRI's protocol. -/
+/-- The protocol spec of batched FRI: the seed of the batching round, then FRI's protocol. -/
 abbrev batchedFriProtocolSpec (n k l : ℕ) : OracleProtocolSpec :=
   FreeM.append (batchProtocolSpec S) fun _ => friProtocolSpec F n k l
 

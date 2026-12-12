@@ -18,8 +18,8 @@ append them with `StageChain.Composed.appendFree` and `StageChain.Composed.appen
 runs `m` rounds from a claim with `m` variables left down to none, as a `StageChain.Composed` built
 with `StageChain.Composed.iterateDownFree`. It is a test fixture: the library builds Sum-check as
 the `Choreo` loop `Summand.sumcheck`. `head S D m k` runs the first `k` rounds from a claim with
-`m + k` variables left and stops at a claim with `m`, and `chain S D m` runs the remaining `m`
-rounds.
+`m + k` variables left and stops at a claim with `m`, and `chain S D m` runs the remaining
+`m` rounds.
 
 The symbolic tests derive the security of the appended chains from that of the parts, with no
 transcript or index arithmetic:
@@ -107,9 +107,9 @@ theorem chainProvers_complete (m : ℕ) : (chainProvers S D m).Complete 0 :=
 
 /-- Every path of `chain S D m` meets at most `m` challenges, one per round. -/
 theorem card_challengeNodesOn_chain (m : ℕ)
-    (path : PFunctor.FreeM.Path (chain S D m).chain.protocol) :
-    (challengeNodesOn oracleRoles (chain S D m).chain.protocol path).card ≤ m := by
-  simpa using card_challengeNodesOn_countdown_le (fun k => (chain S D k).chain.protocol)
+    (path : PFunctor.FreeM.Path (chain S D m).chain.protocolSpec) :
+    (challengeNodesOn oracleRoles (chain S D m).chain.protocolSpec path).card ≤ m := by
+  simpa using card_challengeNodesOn_countdown_le (fun k => (chain S D k).chain.protocolSpec)
     (fun _ => roundProtocolSpec R deg) (fun _ => rfl) (fun _ => 1) 0
     (fun _ path => by
       rcases path with ⟨g, r, ⟨⟩⟩
@@ -193,7 +193,7 @@ theorem headProvers_complete (m k : ℕ) : (headProvers S D m k).Complete 0 :=
 /-- **Perfect completeness of `twoPart`**, from that of its parts by
 `StageChain.Provers.completeness_append`. -/
 theorem twoPart_completeness (m k : ℕ)
-    (challenges : QueryImpl (challengeSpec oracleRoles (twoPart S D m k).chain.protocol)
+    (challenges : QueryImpl (challengeSpec oracleRoles (twoPart S D m k).chain.protocolSpec)
       ProbComp) :
     (((headProvers S D m k).append (chainProvers S D m)).reduction
         (twoPart S D m k).compatibility).completeness (.ofStateless challenges)
@@ -206,7 +206,7 @@ theorem twoPart_completeness (m k : ℕ)
 
 /-- The same provers serve `twoPartQueried`, which has the same chain. -/
 theorem twoPartQueried_completeness (m k : ℕ)
-    (challenges : QueryImpl (challengeSpec oracleRoles (twoPartQueried S D m k).chain.protocol)
+    (challenges : QueryImpl (challengeSpec oracleRoles (twoPartQueried S D m k).chain.protocolSpec)
       ProbComp) :
     (((headProvers S D m k).append (chainProvers S D m)).reduction
         (twoPartQueried S D m k).compatibility).completeness (.ofStateless challenges)
@@ -226,7 +226,7 @@ def threePartProvers (m k₂ k₁ : ℕ) :
 /-- **Perfect completeness of `threePart`.** `complete_append` gives completeness with the sum of
 the errors part by part, and `StageChain.Provers.completeness` applies once. -/
 theorem threePart_completeness (m k₂ k₁ : ℕ)
-    (challenges : QueryImpl (challengeSpec oracleRoles (threePart S D m k₂ k₁).chain.protocol)
+    (challenges : QueryImpl (challengeSpec oracleRoles (threePart S D m k₂ k₁).chain.protocolSpec)
       ProbComp) :
     ((threePartProvers S D m k₂ k₁).reduction
         (threePart S D m k₂ k₁).compatibility).completeness (.ofStateless challenges)
@@ -241,9 +241,9 @@ theorem threePart_completeness (m k₂ k₁ : ℕ)
 
 /-- Every path of `head S D m k` meets at most `k` challenges, one per round. -/
 theorem card_challengeNodesOn_head (m k : ℕ)
-    (path : PFunctor.FreeM.Path (head S D m k).chain.protocol) :
-    (challengeNodesOn oracleRoles (head S D m k).chain.protocol path).card ≤ k := by
-  simpa using card_challengeNodesOn_countdown_le (fun k => (head S D m k).chain.protocol)
+    (path : PFunctor.FreeM.Path (head S D m k).chain.protocolSpec) :
+    (challengeNodesOn oracleRoles (head S D m k).chain.protocolSpec path).card ≤ k := by
+  simpa using card_challengeNodesOn_countdown_le (fun k => (head S D m k).chain.protocolSpec)
     (fun _ => roundProtocolSpec R deg) (fun _ => rfl) (fun _ => 1) 0
     (fun _ path => by
       rcases path with ⟨g, r, ⟨⟩⟩
@@ -368,8 +368,8 @@ def oneRoundChallenges (r : F)
 /-- The challenge handler of `twoPart 1 1`, which answers `r₀` in the head and `r₁` in the
 chain, combined as `StageChain.Composed.draw_append` combines the draws. -/
 def twoPartChallenges (r₀ r₁ : F) :
-    QueryImpl (challengeSpec oracleRoles (twoPart S D 1 1).chain.protocol) Id where
-  toFun := combineDraw oracleRoles (head S D 1 1).chain.protocol _ (oneRoundChallenges r₀)
+    QueryImpl (challengeSpec oracleRoles (twoPart S D 1 1).chain.protocolSpec) Id where
+  toFun := combineDraw oracleRoles (head S D 1 1).chain.protocolSpec _ (oneRoundChallenges r₀)
     fun _ => oneRoundChallenges r₁
 
 /-- The public coins, which the honest prover never reads. -/
@@ -399,16 +399,16 @@ def runTwoPart (t : F) :=
 #eval (runTwoPart 2).2.2.isNone
 
 /-- The honest transcript of `twoPart 1 1` on `f`, with challenges `3` and `5`. -/
-def honestTranscript : OracleTranscript (twoPart S D 1 1).chain.protocol :=
+def honestTranscript : OracleTranscript (twoPart S D 1 1).chain.protocolSpec :=
   ⟨roundMessage 1 D f, (3 : F), roundMessage 1 D ((fixFirstVar (3 : F)).f f), (5 : F), ⟨⟩⟩
 
 /-- Answer one query to the final oracle of an appended chain from `f` and the honest messages,
 and log every query it makes: `some x` for the input query at `x`, `none` for any other query. -/
 def finalQueryLog (c : StageChain.Composed (F × Unit) (input F 1 2) (F × Unit) (input F 1 0))
-    (tr : OracleTranscript c.chain.protocol) : F × List (Option (F × F)) :=
-  let data : (pathBundle (input F 1 2) c.chain.protocol (toView _ tr).path).Data :=
+    (tr : OracleTranscript c.chain.protocolSpec) : F × List (Option (F × F)) :=
+  let data : (pathBundle (input F 1 2) c.chain.protocolSpec (toView _ tr).path).Data :=
     (f, viewMessages _ tr)
-  let log : QueryImpl (pathBundle (input F 1 2) c.chain.protocol (toView _ tr).path).spec
+  let log : QueryImpl (pathBundle (input F 1 2) c.chain.protocolSpec (toView _ tr).path).spec
       (StateM (List (Option (F × F)))) := ⟨fun q => do
     modify (· ++ [match q with | .inl x => some (x 0, x 1) | .inr _ => none])
     pure (OracleBundle.answer _ data q)⟩
@@ -495,10 +495,10 @@ def selectShift : StageChain.Composed Unit cells ℕ cells :=
 /-- Answer the query at `n` to the final oracle of `selectShift` from the input oracle `g`, and log
 every query it makes: `some m` for the input query at `m`, `none` for any other query. -/
 def selectShiftLog (g : ℕ → ℕ) (n : ℕ) : ℕ × List (Option ℕ) :=
-  let tr : OracleTranscript selectShift.chain.protocol := ⟨⟩
-  let data : (pathBundle cells selectShift.chain.protocol (toView _ tr).path).Data :=
+  let tr : OracleTranscript selectShift.chain.protocolSpec := ⟨⟩
+  let data : (pathBundle cells selectShift.chain.protocolSpec (toView _ tr).path).Data :=
     (fun _ => g, viewMessages _ tr)
-  let log : QueryImpl (pathBundle cells selectShift.chain.protocol (toView _ tr).path).spec
+  let log : QueryImpl (pathBundle cells selectShift.chain.protocolSpec (toView _ tr).path).spec
       (StateM (List (Option ℕ))) := ⟨fun q => do
     modify (· ++ [match q with | .inl ⟨_, m⟩ => some (m : ℕ) | .inr _ => none])
     pure (OracleBundle.answer _ data q)⟩
@@ -533,7 +533,8 @@ as a composed chain of one stage. The statement is a flag and a tag. The stage s
 challenge equals the prover's guess, and keeps the tag. -/
 def taggedGuessChain (R : Type) [DecidableEq R] [SampleableType R] :
     StageChain.Composed (Bool × Bool) OracleBundle.empty (Bool × Bool) OracleBundle.empty :=
-  .cons (oracleGuessProto R) (taggedGuessVerifier R) (oracleGuessDraw R) (taggedGuessAccepts R)
+  .cons (oracleGuessProtocolSpec R) (taggedGuessVerifier R) (oracleGuessDraw R)
+    (taggedGuessAccepts R)
     fun _ => .nil _
 
 /-- The input relation, with witnesses in `Bool × ℕ`: the flag is set and the witness is the tag

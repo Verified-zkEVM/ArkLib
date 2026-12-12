@@ -88,8 +88,9 @@ example : (Unit ⊕ OracleMessageIndex accessTree leftPath.path) =
     (Unit ⊕ (PUnit ⊕ PEmpty)) := rfl
 
 -- AccessExample 8, restated: decoration restriction is removed. A cursor whose oracle edge
--- carries only a unit marker selects the future after the oracle send. The projected protocol spec
--- of that future is independent of the oracle message (`oracle_payload_shape`).
+-- carries only a unit marker selects the future after the oracle send. Transcripts of that future
+-- have the same path through the protocol spec, whatever the oracle message
+-- (`oracle_payload_shape`).
 /-- The public future after the `false`-branch send, selected without an oracle message. -/
 def afterSend : Cursor.Spine accessTree (.liftBind (.message (Fin 2)) (fun _ => .pure ⟨⟩)) :=
   .down false (.down ⟨⟩ (.root _))

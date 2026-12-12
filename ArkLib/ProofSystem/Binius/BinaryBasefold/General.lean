@@ -12,7 +12,7 @@ public import ArkLib.ProofSystem.Binius.BinaryBasefold.QueryPhase
 public import ArkLib.OracleReduction.Security.Basic
 
 /-!
-## Full Binary Basefold ProtocolSpec
+## Full Binary Basefold Protocol
 
 Sequential composition of:
 1. Core Interaction Phase (ℓ rounds of sumcheck + folding, and a final sumcheck)

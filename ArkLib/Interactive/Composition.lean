@@ -81,7 +81,7 @@ the two parts: the provers, the samplers and the verifiers.
 
 The composed decisions split the transcript or view itself with `Generic.Transcript.split`, and
 `splitOracleMessages` splits the oracle messages by recursion on the view. Neither splits the
-protocol spec path with `Path.split`, which agrees with the split transcripts only by a proof
+path of the protocol spec with `Path.split`, which agrees with the split transcripts only by a proof
 (`project_split`).
 
 The suffix protocol and the suffix verifier depend on the prefix path, but the intermediate and

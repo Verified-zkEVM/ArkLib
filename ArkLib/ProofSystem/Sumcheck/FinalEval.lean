@@ -14,8 +14,8 @@ public import ArkLib.Interactive.Security.Implications.RoundByRound
 The `k` rounds of Sum-check reduce a claim about a summand `S` with `k` variables left to a claim
 with none, and do not check that final claim. A final claim `((t, x), o)` holds when the constant
 summand `S.poly x o` is `t` (`Summand.mem_language_zero`). This file adds the step that checks it by
-queries, so that a summand with a query program gives a Sum-check reduction from a sum claim to
-acceptance.
+queries, so that a summand with a query program gives a Sum-check reduction from a sum claim
+to acceptance.
 
 Notation:
 

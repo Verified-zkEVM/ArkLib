@@ -58,7 +58,7 @@ follows from `Choreo.soundness_of_rbrSoundness_le`.
 ## Main definitions
 
 * `Sumcheck.checkedSumcheckProtocolSpec`, `Sumcheck.zeroCheckProtocolSpec`: the
-  protocols of the two blocks.
+  protocol specs of the two blocks.
 * `Sumcheck.checkedSumcheckRbrError`, `Sumcheck.zeroCheckRbrError`: their
   round-by-round errors.
 * `Sumcheck.Summand.checkedSumcheck`: the Sum-check loop followed by the final check.
@@ -107,12 +107,12 @@ section Protocol
 
 variable (R : Type) [CommSemiring R] (deg : ℕ)
 
-/-- **The protocol of `checkedSumcheck`**: the `n` rounds of the Sum-check loop, then the final
+/-- **The protocol spec of `checkedSumcheck`**: the `n` rounds of the Sum-check loop, then the final
 check, which has no moves. -/
 abbrev checkedSumcheckProtocolSpec (n : ℕ) : OracleProtocolSpec :=
   FreeM.append (sumcheckProtocolSpec R deg n) fun _ => OracleProtocolSpec.done
 
-/-- **The protocol of `zeroCheck`**: the protocol of the zero-check reduction, which draws
+/-- **The protocol spec of `zeroCheck`**: the protocol spec of the zero-check reduction, which draws
 `τ : Fin n → R` and runs the `n` rounds over the weighted summand, of degree `deg + 1`, then the
 final check, which has no moves. -/
 abbrev zeroCheckProtocolSpec (n : ℕ) : OracleProtocolSpec :=

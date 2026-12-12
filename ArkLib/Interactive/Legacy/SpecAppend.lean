@@ -10,7 +10,7 @@ public import ArkLib.OracleReduction.Composition.Sequential.Append.Basic
 /-!
 # Appended legacy protocol specifications
 
-ProtocolSpec-independent facts about an appended legacy specification `p₁ ++ₚ p₂`, used when an
+Protocol-independent facts about an appended legacy specification `p₁ ++ₚ p₂`, used when an
 interaction-layer protocol is related to a legacy protocol built by appending.
 
 * `appendRoute` answers the message queries of `p₁ ++ₚ p₂` with handlers for the two halves;

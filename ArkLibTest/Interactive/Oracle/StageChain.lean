@@ -138,7 +138,7 @@ abbrev threeProtocolSpec : OracleProtocolSpec :=
     responseProtocolSpec.append fun _ => (.pure ⟨⟩ : OracleProtocolSpec)
 
 /-- The composed protocol of the stages is the written-out protocol. -/
-example (accept : Bool) : (stages accept).protocol = threeProtocolSpec := rfl
+example (accept : Bool) : (stages accept).protocolSpec = threeProtocolSpec := rfl
 
 /-- The composed verifier of the stages is the binary append of the first verifier and the
 composed verifier of the other two. -/
@@ -430,7 +430,7 @@ def shapeMaps : shapeStages.StatementFree :=
 /-- The prover on the selected branch: on `true` it answers the challenge, on `false` it requests
 33 and sends 5. -/
 def selectedProver : (b : Bool) → (memory : Nat × Nat) →
-    OracleProverStrategy unifSpec (selected ⟨b, ⟨⟩⟩).protocol (fun _ => Nat × Nat × Nat)
+    OracleProverStrategy unifSpec (selected ⟨b, ⟨⟩⟩).protocolSpec (fun _ => Nat × Nat × Nat)
   | true, memory => close (responseProver memory)
   | false, memory => close (do
       let _ ← request 33
@@ -439,7 +439,7 @@ def selectedProver : (b : Bool) → (memory : Nat × Nat) →
 
 /-- The prover requests 30, sends `choice`, and continues on the branch it selected. -/
 def shapeProver (choice : Bool) (memory : Nat × Nat) :
-    OracleProverStrategy unifSpec shapeStages.protocol (fun _ => Nat × Nat × Nat) := do
+    OracleProverStrategy unifSpec shapeStages.protocolSpec (fun _ => Nat × Nat × Nat) := do
   let _ ← request 30
   pure ⟨choice, selectedProver choice memory⟩
 
@@ -505,7 +505,7 @@ def echoEvidence : echoStages.Compatibility :=
       echo_accepted stmt t _ ((OracleVerifier.prefixRoute v).f data) h⟩
 
 /-- The input data of a run of the echo stage: the input oracle holds 3. -/
-def echoData : (pathBundle inputs echoStages.protocol ⟨⟩).Data :=
+def echoData : (pathBundle inputs echoStages.protocolSpec ⟨⟩).Data :=
   (fun _ => 3, ())
 
 -- The composed output data is the input statement, whatever the input oracle holds.
@@ -553,7 +553,8 @@ def echoCheckEvidence : echoCheck.Compatibility :=
       echo_accepted stmt t _ ((OracleVerifier.prefixRoute v).f data) h⟩
 
 /-- The prover of the interaction-free stages returns nothing. -/
-def echoCheckProver : OracleProverStrategy unifSpec echoCheck.protocol (fun _ => Unit) := pure ()
+def echoCheckProver :
+    OracleProverStrategy unifSpec echoCheck.protocolSpec (fun _ => Unit) := pure ()
 
 /-- The verdict of the two stages on the input statement, with the final oracle's answer. -/
 def echoCheckSummary (stmt : Nat) : Option (Nat × Nat) :=
@@ -623,8 +624,8 @@ def wideMaps : wideStages.StatementFree :=
   ⟨wideVerifier.outputMap (), fun _ => rfl, fun _ => ⟨⟩⟩
 
 /-- The one-stage chain decides as the original first stage on the original input data. -/
-example (v : ViewTranscript wideStages.protocol)
-    (data : (pathBundle inputs wideStages.protocol v.path).Data) :
+example (v : ViewTranscript wideStages.protocolSpec)
+    (data : (pathBundle inputs wideStages.protocolSpec v.path).Data) :
     (wideStages.verifier wideMaps.compatibility).verifyWith () v data =
       wideVerifier.verifyWith () (Generic.Transcript.split done _ v).1
         ((OracleVerifier.prefixRoute (inputOracles := inputs) v).f data) :=
@@ -644,7 +645,7 @@ def wideNarrowMaps : wideNarrow.StatementFree :=
 
 /-- The composed verifier, exporting the original small family. -/
 def wideNarrowVerifier :
-    OracleVerifier wideNarrow.protocol Unit Bool inputs booleans :=
+    OracleVerifier wideNarrow.protocolSpec Unit Bool inputs booleans :=
   wideNarrow.verifier wideNarrowMaps.compatibility
 
 /-- The composed verifier keeps the decision. -/
@@ -652,7 +653,8 @@ example : wideNarrowVerifier.verifyWith =
     (wideNarrow.verifier wideNarrowMaps.compatibility).verifyWith := rfl
 
 /-- The prover of the interaction-free stages returns nothing. -/
-def wideNarrowProver : OracleProverStrategy unifSpec wideNarrow.protocol (fun _ => Unit) := pure ()
+def wideNarrowProver :
+    OracleProverStrategy unifSpec wideNarrow.protocolSpec (fun _ => Unit) := pure ()
 
 /-- The verdict and the final oracle's answer on the input data `answer`. -/
 def wideNarrowSummary (answer : Nat) : Option (Bool × Bool) :=
@@ -725,8 +727,8 @@ theorem sumSteps : sumStages.AcceptsDeterministically (1 ≤ ·) sumBounds :=
 /-- The composed decision folds the three decisions after all interactions. From every statement
 at least 1, it deterministically accepts a statement at least `1 + a + b`, where `a` and `b` are
 the first two messages. -/
-theorem sumStages_accepts (stmt : Nat) (h : 1 ≤ stmt) (v : ViewTranscript sumStages.protocol)
-    (data : (pathBundle inputs sumStages.protocol v.path).Data) :
+theorem sumStages_accepts (stmt : Nat) (h : 1 ≤ stmt) (v : ViewTranscript sumStages.protocolSpec)
+    (data : (pathBundle inputs sumStages.protocolSpec v.path).Data) :
     ∃ out, (sumStages.verifier sumMaps.compatibility).verifyWith stmt v data = some out ∧
       1 + (show Nat from v.path.1) + (show Nat from v.path.2.1) ≤ out := by
   rcases v with ⟨a, b, ⟨⟩⟩
@@ -766,23 +768,24 @@ abbrev splitVerifier (accept : Bool) :=
     (splitCompatible accept)
 
 /-- A run of the first two stages: the Boolean choice `true`, then the number `m`. -/
-def twoRun (m : Nat) : OracleTranscript (twoStages true).protocol := ⟨true, m, ⟨⟩⟩
+def twoRun (m : Nat) : OracleTranscript (twoStages true).protocolSpec := ⟨true, m, ⟨⟩⟩
 
 /-- A run of the third stage: the challenge 9, then the response `r`. -/
-def thirdRun (r : Nat) : OracleTranscript thirdStages.protocol := ⟨(9 : Nat), r, ⟨⟩⟩
+def thirdRun (r : Nat) : OracleTranscript thirdStages.protocolSpec := ⟨(9 : Nat), r, ⟨⟩⟩
 
 /-- The same run of the three stages. -/
-def threeRun (m r : Nat) : OracleTranscript (stages true).protocol :=
+def threeRun (m r : Nat) : OracleTranscript (stages true).protocolSpec :=
   ⟨true, m, (9 : Nat), r, ⟨⟩⟩
 
 /-- The run of the three stages is the append of the runs of the two parts, transported along
-`StageChain.protocol_then`. -/
+`StageChain.protocolSpec_then`. -/
 theorem threeRun_heq (m r : Nat) :
-    HEq (threeRun m r) (Generic.Transcript.append (twoStages true).protocol
-      (fun path => ((twoStages true).suffixAt (thirdAfterTwo true) path).protocol) (twoRun m)
+    HEq (threeRun m r) (Generic.Transcript.append (twoStages true).protocolSpec
+      (fun path => ((twoStages true).suffixAt (thirdAfterTwo true) path).protocolSpec) (twoRun m)
       (thirdRun r)) :=
   (Generic.Transcript.append_append_heq (roles := oracleRoles) branchProtocolSpec
-    (fun _ => (.pure ⟨⟩ : OracleProtocolSpec)) (fun _ _ => thirdStages.protocol) ⟨true, m, ⟨⟩⟩ ⟨⟩
+    (fun _ => (.pure ⟨⟩ : OracleProtocolSpec)) (fun _ _ => thirdStages.protocolSpec)
+    ⟨true, m, ⟨⟩⟩ ⟨⟩
     (thirdRun r) (thirdRun r) HEq.rfl).symm
 
 -- The split after the second stage: the decision of the three stages on the run.
@@ -827,7 +830,7 @@ example : (splitVerifier true).verifyOn () (fun _ => 7)
 axioms. -/
 run_cmd do
   for decl in [``Interactive.StageChain.then,
-      ``Interactive.StageChain.protocol_then,
+      ``Interactive.StageChain.protocolSpec_then,
       ``Interactive.StageChain.suffixAt_ofFun,
       ``Interactive.StageChain.verifyOn_then,
       ``Interactive.StageChain.outputOn_then,

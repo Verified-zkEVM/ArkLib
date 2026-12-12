@@ -49,7 +49,7 @@ private theorem suffix_eq_roundSpecFrom (pSpec : _root_.ProtocolSpec (2 * n + ha
     (hFinal : ∀ h : hasFinal = true, pSpec.dir ⟨2 * n, by simp [h]⟩ = .P_to_V)
     (k m : ℕ) (h : k + m = n) :
     suffix pSpec (2 * k) (2 * m + hasFinal.toNat) (by omega) =
-      (roundSpecFrom pSpec k m h).protocol := by
+      (roundSpecFrom pSpec k m h).protocolSpec := by
   induction m generalizing k with
   | zero =>
     have hk : k = n := by omega
@@ -76,7 +76,7 @@ private theorem suffix_eq_roundSpecFrom (pSpec : _root_.ProtocolSpec (2 * n + ha
       simp only [plainRound, hdir, plainPos, r, roundSpecFrom,
         toRoundSpec, Fin.val_zero, Nat.zero_add]
     have hTail : suffix pSpec (2 * k + 1 + 1) (2 * m + hasFinal.toNat) (by omega) =
-        r.tail.protocol := by
+        r.tail.protocolSpec := by
       simpa only [hNext, roundSpecFrom_tail, r] using ih (k + 1) (by omega)
     change chain (P := PlainPoly) (plainRound pSpec) (2 * k)
       (2 * (m + 1) + hasFinal.toNat) _ = _
@@ -86,7 +86,7 @@ private theorem suffix_eq_roundSpecFrom (pSpec : _root_.ProtocolSpec (2 * n + ha
     have hPair :
         (plainRound pSpec ⟨2 * k, by omega⟩, plainRound pSpec ⟨2 * k + 1, by omega⟩,
           suffix pSpec (2 * k + 1 + 1) (2 * m + hasFinal.toNat) (by omega)) =
-        (.message (r.Message 0), .challenge (r.Challenge 0), r.tail.protocol) :=
+        (.message (r.Message 0), .challenge (r.Challenge 0), r.tail.protocolSpec) :=
       Prod.ext hm (Prod.ext hc hTail)
     exact congrArg prependPair hPair
 
@@ -97,19 +97,19 @@ theorem protocol_toRoundSpec (n : ℕ) (hasFinal : Bool)
     (hMessage : ∀ i : Fin n, pSpec.dir ⟨2 * i, by have := i.isLt; omega⟩ = .P_to_V)
     (hChallenge : ∀ i : Fin n, pSpec.dir ⟨2 * i + 1, by have := i.isLt; omega⟩ = .V_to_P)
     (hFinal : ∀ h : hasFinal = true, pSpec.dir ⟨2 * n, by simp [h]⟩ = .P_to_V) :
-    protocol pSpec = (toRoundSpec n hasFinal pSpec).protocol :=
+    protocol pSpec = (toRoundSpec n hasFinal pSpec).protocolSpec :=
   suffix_eq_roundSpecFrom pSpec hMessage hChallenge hFinal 0 n (Nat.zero_add n)
 
 /-- If the legacy steps alternate prover messages and verifier challenges and any final step is
 a prover message, the salted embedding is a prover move of type `Salt` followed by the
 round-list protocol. -/
-theorem saltedProtocolSpec_toRoundSpec (Salt : Type) (n : ℕ) (hasFinal : Bool)
+theorem saltedProtocol_toRoundSpec (Salt : Type) (n : ℕ) (hasFinal : Bool)
     (pSpec : _root_.ProtocolSpec (2 * n + hasFinal.toNat))
     (hMessage : ∀ i : Fin n, pSpec.dir ⟨2 * i, by have := i.isLt; omega⟩ = .P_to_V)
     (hChallenge : ∀ i : Fin n, pSpec.dir ⟨2 * i + 1, by have := i.isLt; omega⟩ = .V_to_P)
     (hFinal : ∀ h : hasFinal = true, pSpec.dir ⟨2 * n, by simp [h]⟩ = .P_to_V) :
     saltedProtocol Salt pSpec =
-      ProtocolSpec.message Salt (fun _ => (toRoundSpec n hasFinal pSpec).protocol) :=
+      ProtocolSpec.message Salt (fun _ => (toRoundSpec n hasFinal pSpec).protocolSpec) :=
   congrArg (fun protocol => ProtocolSpec.message Salt fun _ => protocol)
     (protocol_toRoundSpec n hasFinal pSpec hMessage hChallenge hFinal)
 

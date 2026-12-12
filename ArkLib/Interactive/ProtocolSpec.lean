@@ -22,9 +22,9 @@ of rounds and the later message types may therefore depend on it. A challenge ne
 of the protocol spec. A protocol spec with a fixed list is the special case whose messages never
 branch.
 
-A run has a *path of the protocol spec*, which records only the prover's messages and so fixes which
-branch was taken, and a *transcript*, which also records the challenges. A plain verifier sees the
-whole transcript.
+A run has a *path of the protocol spec*, which records only the prover's messages and so fixes
+which branch was taken, and a *transcript*, which also records the challenges. A plain verifier
+sees the whole transcript.
 
 The nodes of a protocol spec (`Node`) are reached from the root by branches alone, so they never
 record a challenge value. The challenge nodes index the queries of the challenge oracle
@@ -77,10 +77,10 @@ only the form of an interaction. `ProverStrategy` and `Verifier` say how the mov
 For example, a round in which the prover sends a natural number and the verifier replies with a
 bit is `ProtocolSpec.message ℕ fun _ => ProtocolSpec.challenge Bool ProtocolSpec.done`.
 
-In Lean a protocol is PolyFun's free monad `FreeM PlainPoly Unit`: a tree whose nodes are
+A plain protocol spec is a tree of type `FreeM PlainPoly Unit`, PolyFun's free monad. Its nodes are
 `PlainPos.message X` or `PlainPos.challenge C`. The three cases above are abbreviations for its
 constructors, so they unfold by `rfl`, and PolyFun's generic transcripts, strategies and
-composition apply to protocols unchanged. -/
+composition apply to protocol specs unchanged. -/
 abbrev ProtocolSpec := FreeM PlainPoly Unit
 
 namespace ProtocolSpec
