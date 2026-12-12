@@ -67,7 +67,7 @@ open CompPoly Interactive Interactive.Choreo
 `ℓ ≤ m` public inputs, a primitive `(ℓ + n)`-th root of unity `ω`, and the coset labels of the
 permutation argument on the domain of the powers of `ω`. The domain has `N = ℓ + n` rows: the
 first `ℓ` rows hold the public inputs, and the other `n` rows hold the gates of `cs`. The domain
-size is at least two (GWZC19 assumes a positive number of gates). -/
+size is at least two. -/
 structure Index (F : Type) [Field F] where
   /-- The number of variables of the circuit. -/
   m : ℕ

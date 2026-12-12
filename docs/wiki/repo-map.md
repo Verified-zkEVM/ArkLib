@@ -266,7 +266,7 @@ home_page/            site assets and assembled website root
   `Sumcheck.Relative.Summand.zeroCheck` in `ProofSystem/Sumcheck/Relative/Checked.lean`, which
   runs the reduction of `ProofSystem/Sumcheck/Relative/ZeroCheck.lean` and a final check.
 
-- PLONK as a protocol block on the interaction layer lives in seven files of
+- PLONK as a protocol block on the interaction layer consists of seven files in
   `ProofSystem/Plonk/`, in the namespace `Plonk`, and imports nothing from the legacy layer.
   `Index.lean` defines `Plonk.Index`: the constraint system, the number `ℓ` of public inputs, a
   primitive `N`-th root of unity for `N = ℓ + n` rows, and the coset labels. It also defines the

@@ -82,17 +82,15 @@ end Statements
 variable {F : Type} [Field F] [DecidableEq F] (ix : Index F)
 
 /-- **The gate residual** of the wire table `a` with public input `x`:
-`q_M a₀ a₁ + q_L a₀ + q_R a₁ + q_O a₂ + q_C + PI(x)`, with the selectors of the prepared circuit
-(GWZC19, Section 8.3, round 3). Its degree is at most `3 (N - 1)`, which is within the common
-bound `4 (N - 1)`. -/
+`q_M a₀ a₁ + q_L a₀ + q_R a₁ + q_O a₂ + q_C + PI(x)`, with the selectors of the prepared circuit.
+Its degree is at most `3 (N - 1)`, which is within the common bound `4 (N - 1)`. -/
 def gateResidual (x : Fin ix.ℓ → F) (a : Wires ix) : CPolynomial.DegreeLT F (4 * (ix.N - 1) + 1) :=
   Plonk.GrandProduct.gate ix.ω ix.hω ix.prepared
     (Plonk.Assembly.publicInputPolynomial ix.domain x) a
 
-/-- **The permutation residual** in the paper's orientation, `Z · N_βγ - Z(ωX) · Q_βγ` (GWZC19,
-Section 8.3, round 3). It is the negation of the legacy recurrence residual
-`Plonk.GrandProduct.recurrence`, which has the generic orientation `Z(ωX) · Q_βγ - Z · N_βγ`. Its
-degree is at most `4 (N - 1)`. -/
+/-- **The permutation residual** in the paper's orientation, `Z · N_βγ - Z(ωX) · Q_βγ`. It is the
+negation of the legacy recurrence residual `Plonk.GrandProduct.recurrence`, which has the generic
+orientation `Z(ωX) · Q_βγ - Z · N_βγ`. Its degree is at most `4 (N - 1)`. -/
 def permResidual (β γ : F) (a : Wires ix) (Z : CPolynomial.DegreeLT F ix.N) :
     CPolynomial.DegreeLT F (4 * (ix.N - 1) + 1) :=
   let recurrence :=
