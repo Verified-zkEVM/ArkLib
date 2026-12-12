@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2026 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Quang Dao
+Authors: Quang Dao, Chung Thai Nguyen, Yuxi Zheng, Michele Orrù
 -/
 module
 
@@ -101,7 +101,7 @@ theorem StatefulOracle.cache_eq_some_of_mem_challengeLog (world : StatefulOracle
     z.2.2 e.1 = some e.2 :=
   (cache_log_invariant world program state hz).2 e he
 
-variable {StmtIn : Type} {protocol : Protocol} [DecidableEq StmtIn] [DecidableEq (ChallengeNode
+variable {StmtIn : Type} {protocol : ProtocolSpec} [DecidableEq StmtIn] [DecidableEq (ChallengeNode
     plainRoles protocol)]
 
 /-- Read a view from the challenge entries of the public log. A missing entry makes the

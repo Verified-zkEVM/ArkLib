@@ -10,10 +10,10 @@ canonical_url: https://snargsbook.org/
 related_concepts:
   - interactive-oracle-proofs
 related_modules:
-  - ArkLib/Interactive/Protocol.lean
+  - ArkLib/Interactive/ProtocolSpec.lean
   - ArkLib/Interactive/Security/Composition/Soundness.lean
   - ArkLib/OracleReduction/Security/RoundByRound.lean
-  - ArkLib/ProofSystem/Sumcheck/Soundness.lean
+  - ArkLib/ProofSystem/Sumcheck/Loop.lean
 ---
 
 # ChiesaYogev2024
@@ -41,10 +41,10 @@ source definitions, implemented results, proposed bridges and unanswered design 
 
 ## Main ArkLib Touchpoints
 
-- [Native interaction protocols](../../../ArkLib/Interactive/Protocol.lean) and the runtime
+- [Native interaction protocols](../../../ArkLib/Interactive/ProtocolSpec.lean) and the runtime
   results of [composition soundness](../../../ArkLib/Interactive/Security/Composition/Soundness.lean)
   supply execution and reduction semantics, including persistent oracle state.
-- [Sumcheck soundness](../../../ArkLib/ProofSystem/Sumcheck/Soundness.lean) is an
+- [Sum-check soundness](../../../ArkLib/ProofSystem/Sumcheck/Loop.lean) is an
   ordinary-security client, not yet a formalization of the book's whole security pipeline.
 - [Legacy round-by-round security](../../../ArkLib/OracleReduction/Security/RoundByRound.lean)
   has one fixed-prefix notion; #1413 and #1421 removed the execution-averaged and one-shot

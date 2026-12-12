@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2026 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Quang Dao
+Authors: Quang Dao, Chung Thai Nguyen, Yuxi Zheng, Michele Orrù
 -/
 module
 
@@ -24,7 +24,7 @@ namespace Interactive
 open PFunctor FreeM Interaction.TwoParty.Lens OracleSpec OracleComp MeasureTheory
 open scoped ENNReal
 
-variable {ι StmtIn : Type} {ambient : OracleSpec ι} {protocol : Protocol} {StmtOut : Type}
+variable {ι StmtIn : Type} {ambient : OracleSpec ι} {protocol : ProtocolSpec} {StmtOut : Type}
   {Out WitOut : StmtIn → Path protocol → Type} {WitIn DecodedWit : Type}
 
 local notation "RunOutcome" => SROutcome ambient StmtIn protocol Out StmtOut

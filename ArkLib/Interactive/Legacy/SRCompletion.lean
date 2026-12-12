@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2026 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: ArkLib Contributors
+Authors: Quang Dao, Chung Thai Nguyen, Yuxi Zheng, Michele Orrù
 -/
 module
 
@@ -20,9 +20,9 @@ fills both the tree path and the legacy messages with the same challenge values.
 
 namespace Interactive.Legacy
 
-open PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec ProtocolSpec
+open PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec _root_.ProtocolSpec
 
-variable {n : ℕ} {pSpec : ProtocolSpec n}
+variable {n : ℕ} {pSpec : _root_.ProtocolSpec n}
 
 private def branchMessage (j : Fin n) :
     (d : Direction) → pSpec.dir j = d → pSpec.MessagesUpTo j.castSucc →
@@ -31,7 +31,7 @@ private def branchMessage (j : Fin n) :
   | .V_to_P, h, pre, _ => pre.extend h
 
 /-- Read the messages from a suffix path and its preceding message prefix. -/
-def srPathMessagesFrom (pSpec : ProtocolSpec n) :
+def srPathMessagesFrom (pSpec : _root_.ProtocolSpec n) :
     (k m : ℕ) → (h : k + m = n) → pSpec.MessagesUpTo ⟨k, by omega⟩ →
     Path (suffix pSpec k m h) → pSpec.Messages
   | k, 0, h, pre, _ => by
@@ -42,14 +42,14 @@ def srPathMessagesFrom (pSpec : ProtocolSpec n) :
       (srPrefixStep pSpec ⟨k, by omega⟩ pre path.1) path.2
 
 /-- Read the prover messages from a legacy protocol path. -/
-def srPathMessages (pSpec : ProtocolSpec n) (path : Path (protocol pSpec)) :
+def srPathMessages (pSpec : _root_.ProtocolSpec n) (path : Path (protocol pSpec)) :
     pSpec.Messages :=
   srPathMessagesFrom pSpec 0 n (Nat.zero_add n) default path
 
 /-- If every challenge draw is pure, completion is the pure computation of the view built
 from those challenge answers and the prover messages in the path. -/
 theorem completeWith_pure {M : Type → Type} [Monad M] [LawfulMonad M]
-    (protocol : Protocol) (path : Path protocol)
+    (protocol : ProtocolSpec) (path : Path protocol)
     (draw : (c : ChallengeNode plainRoles protocol) → challengeSpec plainRoles protocol c) :
     completeWith (m := M) protocol path (fun q => pure (draw q)) =
       pure (completeWith (m := Id) protocol path draw) := by
@@ -72,7 +72,7 @@ theorem completeWith_pure {M : Type → Type} [Monad M] [LawfulMonad M]
       erw [ih () path (childDraw (m := Id) plainRoles (.challenge C) rest draw ())]
       exact LawfulApplicative.map_pure _ _
 
-private theorem completeRound_tail {T : Type} (d : Direction) (tail : Protocol)
+private theorem completeRound_tail {T : Type} (d : Direction) (tail : ProtocolSpec)
     (path : Path (.liftBind (plainPos d T) fun _ => tail))
     (draw : (c : ChallengeNode plainRoles (.liftBind (plainPos d T) fun _ => tail)) →
       challengeSpec plainRoles (.liftBind (plainPos d T) fun _ => tail) c) :
@@ -84,7 +84,7 @@ private theorem completeRound_tail {T : Type} (d : Direction) (tail : Protocol)
   · cases b
     rfl
 
-private theorem completeRound_challenge {T : Type} (d : Direction) (tail : Protocol)
+private theorem completeRound_challenge {T : Type} (d : Direction) (tail : ProtocolSpec)
     (path : Path (.liftBind (plainPos d T) fun _ => tail))
     (draw : (c : ChallengeNode plainRoles (.liftBind (plainPos d T) fun _ => tail)) →
       challengeSpec plainRoles (.liftBind (plainPos d T) fun _ => tail) c)

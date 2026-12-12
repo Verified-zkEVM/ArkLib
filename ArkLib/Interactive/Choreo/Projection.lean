@@ -56,6 +56,7 @@ becomes a statement about `jointRun`, which a concrete script's proof unfolds on
   mode, where the plain reduction's oracle spec has an extra empty summand.
 * `Choreo.oracleReduction_completeness_of_jointRun`: perfect completeness of the projected oracle
   reduction from the possible outcomes of `jointRun`.
+* `Choreo.toProverStrategy_check`: the honest prover skips a check.
 
 ## Implementation notes
 
@@ -70,10 +71,11 @@ becomes a statement about `jointRun`, which a concrete script's proof unfolds on
   `liftUnifImpl` and `liftUnif` move a computation over the challenges of a subtree to the
   challenges of the whole protocol. `drawRootChal` draws the challenge at the root.
 * The equations `Choreo.jointRunAux_finish`, `Choreo.jointRunAux_send` and their siblings
-  unfold `jointRunAux` one constructor at a time. Those for `finish`, `proverUpdate`, `check` and
+  unfold `jointRunAux` one step at a time: one equation per constructor, and `jointRunAux_check`
+  for the derived step `Choreo.check`. Those for `finish`, `proverUpdate`, `check` and
   `verifierRun` hold in both modes. Those for `send`, `sendOracle` and `challenge` are
-  stated in oracle mode, with the challenge specification written for the oracle protocol
-  (`oracleRoles`, `OracleProtocol.challenge`) rather than through `Mode.roles`, so that they
+  stated in oracle mode. They write the challenge specification for the oracle protocol
+  (`oracleRoles`, `OracleProtocolSpec.challenge`) rather than through `Mode.roles`. This way they
   apply to a concrete script's joint run. They are not `@[simp]`: a proof names the ones it
   needs (`simp only [jointRunAux_finish, …]` or `rw`). The possible outcomes then follow from
   `support_bind` and `support_simulateQ_subset`.
@@ -117,14 +119,21 @@ def toProverStrategy : {m : Mode} → {c : OracleScope} → {Out : OracleBundle}
       Strategy.joinSlot do
         let p' ← step pState d
         pure (k.toProverStrategy p' d)
-  | _, _, _, _, _, _, _, .check _ _ k, pState, d => k.toProverStrategy pState d
   | _, _, _, _, _, _, _, .verifierRun prog k, pState, d =>
       (k (prog.eval d).2).toProverStrategy pState d
+
+/-- The honest prover skips a check: its strategy is that of the rest. -/
+@[simp]
+theorem toProverStrategy_check {m : Mode} {c : OracleScope} {Out : OracleBundle}
+    {P Q StmtOut : Type} {p : m.Tree} (name : String) (ok : Bool)
+    (k : Choreo m c Out P Q StmtOut p) (pState : P) (d : c.bundle.Data) :
+    (check name ok k).toProverStrategy pState d = k.toProverStrategy pState d := by
+  cases m <;> rfl
 
 /-- The honest prover of a plain script family, as an `Interactive.Prover` with no shared
 oracles (the ambient spec `[]ₒ`). It returns the output statement and its final private state,
 and drops the output oracle data, which is empty in plain mode. -/
-def prover {StmtIn P Q StmtOut : Type} {p : Protocol}
+def prover {StmtIn P Q StmtOut : Type} {p : ProtocolSpec}
     (s : StmtIn → PlainChoreo P Q StmtOut p) :
     Prover ([]ₒ : OracleSpec PEmpty.{1}) p StmtIn P StmtOut Q :=
   fun stmt wit =>
@@ -134,21 +143,21 @@ def prover {StmtIn P Q StmtOut : Type} {p : Protocol}
 
 /-- The plain reduction of a script family: the honest prover `Choreo.prover s` with the
 verifier `Choreo.verifier s`. -/
-def reduction {StmtIn P Q StmtOut : Type} {p : Protocol}
+def reduction {StmtIn P Q StmtOut : Type} {p : ProtocolSpec}
     (s : StmtIn → PlainChoreo P Q StmtOut p) :
     Reduction ([]ₒ : OracleSpec PEmpty.{1}) p StmtIn P StmtOut Q where
   prover := prover s
   verifier := verifier s
 
 /-- The honest prover of an oracle script family, as an `Interactive.OracleProver`. -/
-def oracleProver {In Out : OracleBundle} {StmtIn P Q StmtOut : Type} {p : OracleProtocol}
+def oracleProver {In Out : OracleBundle} {StmtIn P Q StmtOut : Type} {p : OracleProtocolSpec}
     (s : StmtIn → Choreo .oracle (.base In) Out P Q StmtOut p) :
     OracleProver p StmtIn In P StmtOut Out Q :=
   fun stmt inData wit => (s stmt).toProverStrategy wit inData
 
 /-- The oracle reduction of a script family: the honest prover `Choreo.oracleProver s` with the
 oracle verifier `Choreo.oracleVerifier s`. -/
-def oracleReduction {In Out : OracleBundle} {StmtIn P Q StmtOut : Type} {p : OracleProtocol}
+def oracleReduction {In Out : OracleBundle} {StmtIn P Q StmtOut : Type} {p : OracleProtocolSpec}
     (s : StmtIn → Choreo .oracle (.base In) Out P Q StmtOut p) :
     OracleReduction p StmtIn In P StmtOut Out Q where
   prover := oracleProver s
@@ -176,9 +185,9 @@ def liftChalMessage : (m : Mode) → {X : Type} → {rest : X → m.Tree} → (x
   | .oracle, X, _, x => liftChalChild oracleRoles (a := .message X) x
 
 /-- `liftChalChild` for the subtree after an oracle message. -/
-def liftChalOracle {X : Type} {I : OracleInterface X} {rest : OracleProtocol} :
+def liftChalOracle {X : Type} {I : OracleInterface X} {rest : OracleProtocolSpec} :
     QueryImpl (unifSpec + challengeSpec oracleRoles rest)
-      (OracleComp (unifSpec + challengeSpec oracleRoles (OracleProtocol.oracle X I rest))) :=
+      (OracleComp (unifSpec + challengeSpec oracleRoles (OracleProtocolSpec.oracle X I rest))) :=
   liftChalChild oracleRoles (a := .oracle X I) (next := fun _ => rest) ()
 
 /-- `liftChalChild` for the subtree after a challenge, in mode `m`. -/
@@ -206,11 +215,11 @@ def drawRootChal : (m : Mode) → {C : Type} → {rest : m.Tree} →
   | .plain, C, rest =>
       rootDraw plainRoles (.challenge C) (fun _ => rest)
         (fun ch => liftM ((unifSpec + challengeSpec plainRoles
-          (Protocol.challenge C rest)).query (.inr ch))) rfl
+          (ProtocolSpec.challenge C rest)).query (.inr ch))) rfl
   | .oracle, C, rest =>
       rootDraw oracleRoles (.challenge C) (fun _ => rest)
         (fun ch => liftM ((unifSpec + challengeSpec oracleRoles
-          (OracleProtocol.challenge C rest)).query (.inr ch))) rfl
+          (OracleProtocolSpec.challenge C rest)).query (.inr ch))) rfl
 
 /-- **Joint execution from a point inside a script.** `s.jointRunAux pState d okSoFar` runs `s`
 from private state `pState` with oracle data `d`, where `okSoFar` is the conjunction of the
@@ -253,8 +262,6 @@ def jointRunAux {Out : OracleBundle} {Q StmtOut : Type} :
   | _, _, _, _, .proverUpdate step k, pState, d, okSoFar => do
       let p' ← liftUnif (step pState d)
       k.jointRunAux p' d okSoFar
-  | _, _, _, _, .check _ ok k, pState, d, okSoFar =>
-      k.jointRunAux pState d (okSoFar && ok)
   | _, _, _, _, .verifierRun prog k, pState, d, okSoFar =>
       let (cs, a) := prog.eval d
       (k a).jointRunAux pState d (okSoFar && cs.all VerifierCheck.holds)
@@ -299,12 +306,6 @@ theorem jointRunAux_proverUpdate {m : Mode} {P P' : Type} {p : m.Tree}
       (liftUnif (step pState d) >>= fun p' => k.jointRunAux p' d okSoFar) := by
   cases m <;> rfl
 
-/-- Joint execution of a named check: the check joins the running verdict. -/
-theorem jointRunAux_check {m : Mode} {P : Type} {p : m.Tree} (name : String) (ok : Bool)
-    (k : Choreo m c Out P Q StmtOut p) (pState : P) (d : c.bundle.Data) (okSoFar : Bool) :
-    (check name ok k).jointRunAux pState d okSoFar = k.jointRunAux pState d (okSoFar && ok) := by
-  cases m <;> rfl
-
 /-- Joint execution of a verifier step: its checks join the running verdict, and the continuation
 receives its result under total evaluation. -/
 theorem jointRunAux_verifierRun {m : Mode} {P α : Type} {p : m.Tree}
@@ -315,40 +316,50 @@ theorem jointRunAux_verifierRun {m : Mode} {P α : Type} {p : m.Tree}
         (okSoFar && (prog.eval d).1.all VerifierCheck.holds) := by
   cases m <;> rfl
 
+/-- Joint execution of a named check: the check joins the running verdict. The check is the step
+`verifierRun (VerifierComp.check name ok)`, whose rule folds `ok && true` into the verdict;
+`Bool.and_true` turns that into `ok`. -/
+theorem jointRunAux_check {m : Mode} {P : Type} {p : m.Tree} (name : String) (ok : Bool)
+    (k : Choreo m c Out P Q StmtOut p) (pState : P) (d : c.bundle.Data) (okSoFar : Bool) :
+    (check name ok k).jointRunAux pState d okSoFar = k.jointRunAux pState d (okSoFar && ok) := by
+  rw [check, jointRunAux_verifierRun]
+  simp only [VerifierComp.eval_check, List.all_cons, List.all_nil, Bool.and_true]
+
 /-- Joint execution of a public message in oracle mode: the prover samples the message, and the
 rest runs with its challenge queries lifted into the message's child. -/
 theorem jointRunAux_send {P : Type} {X : Type} {P' : X → Type}
-    {rest : X → OracleProtocol} (msg : P → c.bundle.Data → ProbComp ((x : X) × P' x))
+    {rest : X → OracleProtocolSpec} (msg : P → c.bundle.Data → ProbComp ((x : X) × P' x))
     (k : (x : X) → Choreo .oracle c Out (P' x) Q StmtOut (rest x)) (pState : P)
     (d : c.bundle.Data) (okSoFar : Bool) :
     (send (m := .oracle) X msg k).jointRunAux pState d okSoFar =
       (do
-        let ⟨x, p'⟩ ← liftUnif (m := .oracle) (p := OracleProtocol.message X rest) (msg pState d)
+        let ⟨x, p'⟩ ← liftUnif (m := .oracle) (p := OracleProtocolSpec.message X rest)
+          (msg pState d)
         let res ← simulateQ (liftChalMessage .oracle x) ((k x).jointRunAux p' d okSoFar)
         pure ⟨⟨x, res.1⟩, res.2.1, res.2.2⟩ :
-        OracleComp (unifSpec + challengeSpec oracleRoles (OracleProtocol.message X rest)) _) :=
+        OracleComp (unifSpec + challengeSpec oracleRoles (OracleProtocolSpec.message X rest)) _) :=
   rfl
 
 /-- Joint execution of an oracle message: the prover samples the message, which joins the oracle
 scope, and the rest runs with its challenge queries lifted into the message's child. -/
 theorem jointRunAux_sendOracle {P : Type} (X : Type) (I : OracleInterface X)
-    {P' : Type} {rest : OracleProtocol} (msg : P → c.bundle.Data → ProbComp (X × P'))
+    {P' : Type} {rest : OracleProtocolSpec} (msg : P → c.bundle.Data → ProbComp (X × P'))
     (k : OracleHandle (.extend c (OracleBundle.of X I)) ⟨X, I⟩ →
       Choreo .oracle (.extend c (OracleBundle.of X I)) Out P' Q StmtOut rest)
     (pState : P) (d : c.bundle.Data) (okSoFar : Bool) :
     (sendOracle X I msg k).jointRunAux pState d okSoFar =
       (do
-        let (x, p') ← liftUnif (m := .oracle) (p := OracleProtocol.oracle X I rest)
+        let (x, p') ← liftUnif (m := .oracle) (p := OracleProtocolSpec.oracle X I rest)
           (msg pState d)
         let res ← simulateQ liftChalOracle
           ((k (OracleMap.snd c.bundle (OracleBundle.of X I))).jointRunAux p' (d, x) okSoFar)
         pure ⟨⟨x, res.1⟩, res.2.1, res.2.2⟩ :
-        OracleComp (unifSpec + challengeSpec oracleRoles (OracleProtocol.oracle X I rest)) _) :=
+        OracleComp (unifSpec + challengeSpec oracleRoles (OracleProtocolSpec.oracle X I rest)) _) :=
   rfl
 
 /-- Joint execution of a challenge in oracle mode: the root challenge is drawn, and the rest runs
 with its challenge queries lifted into the node's child. -/
-theorem jointRunAux_challenge {P : Type} {C : Type} {rest : OracleProtocol}
+theorem jointRunAux_challenge {P : Type} {C : Type} {rest : OracleProtocolSpec}
     (k : C → Choreo .oracle c Out P Q StmtOut rest) (pState : P) (d : c.bundle.Data)
     (okSoFar : Bool) :
     (challenge (m := .oracle) C k).jointRunAux pState d okSoFar =
@@ -356,7 +367,8 @@ theorem jointRunAux_challenge {P : Type} {C : Type} {rest : OracleProtocol}
         let ch ← drawRootChal .oracle
         let res ← simulateQ (liftChalChallenge .oracle) ((k ch).jointRunAux pState d okSoFar)
         pure ⟨⟨ch, res.1⟩, res.2.1, res.2.2⟩ :
-        OracleComp (unifSpec + challengeSpec oracleRoles (OracleProtocol.challenge C rest)) _) :=
+        OracleComp (unifSpec + challengeSpec oracleRoles (OracleProtocolSpec.challenge C rest))
+          _) :=
   rfl
 
 /-- Coins that make no random choice lift to the same value. -/
@@ -368,7 +380,7 @@ end jointRunAux
 
 /-- Answer the joint run's queries in the oracles of a plain `Reduction.run`, which have an
 extra empty summand `[]ₒ` for the shared oracles. -/
-def liftPlainSpec (p : Protocol) :
+def liftPlainSpec (p : ProtocolSpec) :
     QueryImpl (unifSpec + challengeSpec plainRoles p)
       (OracleComp (unifSpec + (([]ₒ : OracleSpec PEmpty.{1}) + challengeSpec plainRoles p))) :=
   ⟨fun
@@ -380,7 +392,7 @@ def liftPlainSpec (p : Protocol) :
 /-- **Joint execution of a plain script** in the form `Reduction.run` returns: `some` of the
 transcript, the prover's output statement and private state, and the verifier's output statement
 when every check holds, and `none` otherwise. -/
-def plainJointRun {StmtIn P Q StmtOut : Type} {p : Protocol}
+def plainJointRun {StmtIn P Q StmtOut : Type} {p : ProtocolSpec}
     (s : StmtIn → PlainChoreo P Q StmtOut p) (stmt : StmtIn) (wit : P) :
     OptionT (OracleComp (unifSpec + (([]ₒ : OracleSpec PEmpty.{1}) +
         challengeSpec plainRoles p)))
@@ -564,7 +576,7 @@ theorem run_toProverStrategy_eq_jointRunAux :
         (liftChalMessage .plain) (fun _ => rfl)
         (fun x p' => (k x).jointRunAux p' d okSoFar)
         (fun x p' => run_toProverStrategy_eq_jointRunAux (k x) p' d okSoFar)
-      dsimp only [jointRunAux, liftUnif, Mode.Poly, Mode.roles, Mode.message, Protocol.message]
+      dsimp only [jointRunAux, liftUnif, Mode.Poly, Mode.roles, Mode.message, ProtocolSpec.message]
       convert hstep; rfl
   | .oracle, _, _, _, _, _, _, .send X msg k, pState, d, okSoFar => by
       have hstep := run_toProverStrategy_sender_step oracleRoles (a := .message X) rfl okSoFar
@@ -575,7 +587,7 @@ theorem run_toProverStrategy_eq_jointRunAux :
         (fun x p' => (k x).jointRunAux p' d okSoFar)
         (fun x p' => run_toProverStrategy_eq_jointRunAux (k x) p' d okSoFar)
       dsimp only [jointRunAux, liftUnif, Mode.Poly, Mode.roles, Mode.message,
-        OracleProtocol.message]
+        OracleProtocolSpec.message]
       convert hstep; rfl
   | .oracle, c, _, _, _, _, _, .sendOracle X I msg k, pState, d, okSoFar => by
       have hstep := run_toProverStrategy_sender_step oracleRoles (a := .oracle X I) rfl okSoFar
@@ -592,7 +604,7 @@ theorem run_toProverStrategy_eq_jointRunAux :
         (fun x p' => run_toProverStrategy_eq_jointRunAux
           (k (OracleMap.snd c.bundle (OracleBundle.of X I))) p' (d, x) okSoFar)
       rw [simulateQ_map, bind_map_left] at hstep
-      dsimp only [jointRunAux, liftUnif, Mode.Poly, Mode.roles, OracleProtocol.oracle]
+      dsimp only [jointRunAux, liftUnif, Mode.Poly, Mode.roles, OracleProtocolSpec.oracle]
       convert hstep
   | .plain, _, _, _, _, _, _, .challenge C k, pState, d, okSoFar => by
       have hstep := run_toProverStrategy_receiver_step plainRoles (a := .challenge C) rfl okSoFar
@@ -603,7 +615,7 @@ theorem run_toProverStrategy_eq_jointRunAux :
         (fun ch => (k ch).jointRunAux pState d okSoFar)
         (fun ch => run_toProverStrategy_eq_jointRunAux (k ch) pState d okSoFar)
       dsimp only [jointRunAux, drawRootChal, Mode.Poly, Mode.roles, Mode.challenge,
-        Protocol.challenge]
+        ProtocolSpec.challenge]
       convert hstep; rfl
   | .oracle, _, _, _, _, _, _, .challenge C k, pState, d, okSoFar => by
       have hstep := run_toProverStrategy_receiver_step oracleRoles (a := .challenge C) rfl okSoFar
@@ -614,7 +626,7 @@ theorem run_toProverStrategy_eq_jointRunAux :
         (fun ch => (k ch).jointRunAux pState d okSoFar)
         (fun ch => run_toProverStrategy_eq_jointRunAux (k ch) pState d okSoFar)
       dsimp only [jointRunAux, drawRootChal, Mode.Poly, Mode.roles, Mode.challenge,
-        OracleProtocol.challenge]
+        OracleProtocolSpec.challenge]
       convert hstep; rfl
   | m, _, _, _, _, _, p, .proverUpdate step k, pState, d, okSoFar => by
       simp only [toProverStrategy, jointRunAux, liftUnif, eval]
@@ -646,10 +658,6 @@ theorem run_toProverStrategy_eq_jointRunAux :
       rw [hjoin, bind_assoc]
       refine bind_congr fun p' => ?_
       exact run_toProverStrategy_eq_jointRunAux k p' d okSoFar
-  | _, _, _, _, _, _, _, .check name ok k, pState, d, okSoFar => by
-      have ih := run_toProverStrategy_eq_jointRunAux k pState d (okSoFar && ok)
-      simp only [toProverStrategy, jointRunAux, eval, List.all_cons, Bool.and_assoc] at ih ⊢
-      exact ih
   | _, _, _, _, _, _, _, .verifierRun prog k, pState, d, okSoFar => by
       have ih := run_toProverStrategy_eq_jointRunAux (k (prog.eval d).2) pState d
         (okSoFar && (prog.eval d).1.all VerifierCheck.holds)
@@ -660,7 +668,7 @@ theorem run_toProverStrategy_eq_jointRunAux :
 the projected oracle reduction gives the joint run: `(oracleReduction s).runOutcome` equals
 `jointRun s`. -/
 theorem oracleReduction_runOutcome_eq_jointRun
-    {In Out : OracleBundle} {StmtIn P Q StmtOut : Type} {p : OracleProtocol}
+    {In Out : OracleBundle} {StmtIn P Q StmtOut : Type} {p : OracleProtocolSpec}
     (s : StmtIn → Choreo .oracle (.base In) Out P Q StmtOut p)
     (stmt : StmtIn) (inData : In.Data) (wit : P) :
     (oracleReduction s).runOutcome stmt inData wit = jointRun s stmt inData wit := by
@@ -679,7 +687,7 @@ witness, lies in `relOut`, then the projected oracle reduction is complete with 
 every challenge oracle. The hypothesis is about possible outcomes only, so a concrete script's
 proof reads off the outcome of each honest run and never evaluates a challenge draw. -/
 theorem oracleReduction_completeness_of_jointRun
-    {In Out : OracleBundle} {StmtIn P Q StmtOut : Type} {p : OracleProtocol}
+    {In Out : OracleBundle} {StmtIn P Q StmtOut : Type} {p : OracleProtocolSpec}
     (s : StmtIn → Choreo .oracle (.base In) Out P Q StmtOut p)
     (relIn : Set ((StmtIn × In.Data) × P)) (relOut : Set ((StmtOut × Out.Data) × Q))
     (h : ∀ stmt w, (stmt, w) ∈ relIn → ∀ obs ∈ support (jointRun s stmt.1 stmt.2 w),
@@ -702,7 +710,7 @@ theorem oracleReduction_completeness_of_jointRun
 `(reduction s).runOutcome` is the joint run with its queries moved into the plain reduction's
 oracles (`liftPlainSpec`), its prover output and verdict reshaped to those of `Reduction`. -/
 theorem reduction_runOutcome_eq_jointRun
-    {StmtIn P Q StmtOut : Type} {p : Protocol}
+    {StmtIn P Q StmtOut : Type} {p : ProtocolSpec}
     (s : StmtIn → PlainChoreo P Q StmtOut p) (stmt : StmtIn) (wit : P) :
     (reduction s).runOutcome stmt wit =
       (fun o => ⟨o.1, (o.2.1.1.1, o.2.1.2), o.2.2.map Prod.fst⟩) <$>
@@ -746,7 +754,7 @@ theorem reduction_runOutcome_eq_jointRun
 /-- **Endpoint projection is correct (plain mode).** For every plain script family `s`,
 `(reduction s).run stmt wit` equals `plainJointRun s stmt wit`. -/
 theorem reduction_run_eq_jointRun
-    {StmtIn P Q StmtOut : Type} {p : Protocol}
+    {StmtIn P Q StmtOut : Type} {p : ProtocolSpec}
     (s : StmtIn → PlainChoreo P Q StmtOut p) (stmt : StmtIn) (wit : P) :
     (reduction s).run stmt wit = plainJointRun s stmt wit := by
   unfold Reduction.run plainJointRun

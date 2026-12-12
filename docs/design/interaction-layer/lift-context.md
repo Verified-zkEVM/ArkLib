@@ -32,8 +32,8 @@ provers do.
 
 Four differences from the legacy shapes follow from the core's types.
 
-1. **The statement lift takes the shape path.** Core output statement types are plain, but the
-   lift also receives the public shape path `p` of the run, so the outer output may depend on
+1. **The statement lift takes the path of the protocol spec.** Core output statement types are plain, but the
+   lift also receives the public path of the protocol spec `p` of the run, so the outer output may depend on
    it. A lift that does not need the path ignores `p`.
 2. **The witness lens maps the whole prover output.** An honest core prover returns a pair of
    output statement and witness, `StmtOut × WitOut`. The witness lens maps the inner pair to the
@@ -48,21 +48,21 @@ Four differences from the legacy shapes follow from the core's types.
    `OracleMap` is exactly such a pair with its law, so the core lens stores two oracle maps.
    The input map routes the inner decision's input queries to outer input queries. The output
    map builds the outer output oracles from the outer inputs and the inner outputs. Both maps
-   receive the outer input statement, and the output map also receives the shape path. Neither
+   receive the outer input statement, and the output map also receives the path of the protocol spec. Neither
    receives the verifier's view or the inner decision's result. See
    [What the oracle lens sees](#what-the-oracle-lens-sees).
 
 ### What the oracle lens sees
 
 `OracleStatementLens.projOracle` receives the outer input statement.
-`OracleStatementLens.liftOracle` receives the outer input statement and the shape path `p`. The
-shape path erases challenge values, so neither map can read a challenge. A verifier's own
+`OracleStatementLens.liftOracle` receives the outer input statement and the path of the protocol spec `p`. The
+path of the protocol spec erases challenge values, so neither map can read a challenge. A verifier's own
 `OracleVerifier.outputMap` receives the view, which contains the challenges, so it can.
 
 For example, suppose a protocol draws `r : Bool` and the inner verifier keeps an input oracle
 `f : Bool → Bool` as its output oracle, unchanged. Suppose the lifted context should export
 `x ↦ f (xor x r)`. For `r = false` and `r = true` the lens receives the same outer input
-statement, the same shape path, the same outer input data and the same inner output data, so it
+statement, the same path of the protocol spec, the same outer input data and the same inner output data, so it
 returns the same output oracle for both. It cannot build `x ↦ f (xor x r)`, which differs between
 the two runs, for example when `f = id`. A directly written `outputMap` can read `r` from the view
 and build it.
@@ -79,7 +79,7 @@ and the transfers built on it.
 - **Bundled structures or pairs of functions.** The core already bundles `OracleMap`,
   `Verifier` and `OracleVerifier` as structures with named fields. The lenses follow that
   style. PolyFun's `PFunctor.Lens` is a pair of functions too, but its fiber map is indexed by
-  positions, which does not match a lift that also takes the shape path. A named structure
+  positions, which does not match a lift that also takes the path of the protocol spec. A named structure
   also keeps error messages readable.
 - **Oracle lenses as a materialization and a simulation without a law.** This repeats the
   legacy split and would need a separate agreement proof at every use. `OracleMap` carries the
@@ -91,7 +91,7 @@ and the transfers built on it.
   restriction. A lift that needs the inner output statement must recompute it. For composition,
   `OracleVerifier.OutputCompatibility` recomputes the intermediate statement from the input
   statement and the view. The lens receives only the outer input statement and the
-  shape path, not the view, so it can recompute only values that those two determine. A value
+  path of the protocol spec, not the view, so it can recompute only values that those two determine. A value
   that depends on a challenge must be carried in the inner output oracle data (see
   [What the oracle lens sees](#what-the-oracle-lens-sees)).
 - **Classes for lens conditions.** Legacy uses the classes `Context.Lens.IsComplete`,

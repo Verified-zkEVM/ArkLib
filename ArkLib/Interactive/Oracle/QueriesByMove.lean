@@ -79,7 +79,7 @@ def Querier.role : Querier → Interaction.TwoParty.Role
 
 /-- The queries that one querier made at one partial transcript: the moves made before them, the
 querier and all its queries. -/
-structure QueriesAt {ι : Type} (spec : OracleSpec ι) (protocol : OracleProtocol) where
+structure QueriesAt {ι : Type} (spec : OracleSpec ι) (protocol : OracleProtocolSpec) where
   /-- The moves made before these queries. -/
   before : PartialTranscript oracleRoles protocol
   /-- The party that made these queries. -/
@@ -90,20 +90,20 @@ structure QueriesAt {ι : Type} (spec : OracleSpec ι) (protocol : OracleProtoco
 namespace QueriesAt
 
 /-- The two-party role of the entry's querier. -/
-def role {ι : Type} {spec : OracleSpec ι} {protocol' : OracleProtocol}
+def role {ι : Type} {spec : OracleSpec ι} {protocol' : OracleProtocolSpec}
     (entry : QueriesAt spec protocol') : Interaction.TwoParty.Role := entry.querier.role
 
 /-- Turn an entry of the child protocol reached by the move `x` into an entry of the parent
 protocol, by putting `x` in front of its partial transcript. -/
 def cons {ι : Type} {spec : OracleSpec ι} {a : OraclePos}
-    {next : OraclePoly.B a → OracleProtocol} (x : Move oracleRoles a)
+    {next : OraclePoly.B a → OracleProtocolSpec} (x : Move oracleRoles a)
     (entry : QueriesAt spec (next (oracleRoles.toFunB a x))) : QueriesAt spec (.liftBind a next) :=
   ⟨.cons x entry.before, entry.querier, entry.queries⟩
 
 end QueriesAt
 
 /-- Concatenate the queries of the entries, in execution order. -/
-def concatQueries {ι : Type} {spec : OracleSpec ι} {protocol : OracleProtocol}
+def concatQueries {ι : Type} {spec : OracleSpec ι} {protocol : OracleProtocolSpec}
     (entries : List (QueriesAt spec protocol)) : QueryLog spec := entries.flatMap (·.queries)
 
 /-! ### Wrapping each action of a strategy -/
@@ -204,7 +204,7 @@ end MoveInstrumentation
 /-- Run one participant action and log it as an entry. The entry records the partial transcript,
 the querier and the successful queries. The querier is the prover for the focal participant and
 the sampler for the counterpart. -/
-def logMove {ι : Type} {spec : OracleSpec ι} {root protocol' : OracleProtocol} {A : Type}
+def logMove {ι : Type} {spec : OracleSpec ι} {root protocol' : OracleProtocolSpec} {A : Type}
     (embed : PartialTranscript oracleRoles protocol' → PartialTranscript oracleRoles root)
     (agent : Participant)
     (p : OracleComp spec A) : WriterT (List (QueriesAt spec root)) (OracleComp spec) A :=
@@ -214,8 +214,8 @@ def logMove {ι : Type} {spec : OracleSpec ι} {root protocol' : OracleProtocol}
 
 /-- From an embedding of the partial transcripts of `.liftBind a next` into those of the root
 protocol, the embedding for the child reached by the move `x`: put `x` in front, then embed. -/
-def embedAfterMove {root : OracleProtocol} (a : OraclePos)
-    (next : OraclePoly.B a → OracleProtocol) (x : Move oracleRoles a)
+def embedAfterMove {root : OracleProtocolSpec} (a : OraclePos)
+    (next : OraclePoly.B a → OracleProtocolSpec) (x : Move oracleRoles a)
     (embed : PartialTranscript oracleRoles (.liftBind a next) →
       PartialTranscript oracleRoles root) :
     PartialTranscript oracleRoles (next (oracleRoles.toFunB a x)) →
@@ -224,7 +224,7 @@ def embedAfterMove {root : OracleProtocol} (a : OraclePos)
 
 /-- Run the strategies `p` and `c` with `TwoParty.Lens.run`, each action wrapped by `logMove`.
 The writer monad collects one entry per action. -/
-def runLoggingMoves {ι : Type} {spec : OracleSpec ι} (protocol : OracleProtocol)
+def runLoggingMoves {ι : Type} {spec : OracleSpec ι} (protocol : OracleProtocolSpec)
     {OutP OutC : OracleTranscript protocol → Type}
     (p : Focal oracleRoles (OracleComp spec) protocol OutP)
     (c : Counterpart oracleRoles (OracleComp spec) protocol OutC) :
@@ -240,7 +240,7 @@ def runLoggingMoves {ι : Type} {spec : OracleSpec ι} (protocol : OracleProtoco
 
 /-- Concatenating the queries of the logged entries gives the query log of the ordinary run. The
 proof applies `MoveInstrumentation.run_mapMovesWith`. -/
-theorem runLoggingMoves_log {ι : Type} {spec : OracleSpec ι} (protocol : OracleProtocol)
+theorem runLoggingMoves_log {ι : Type} {spec : OracleSpec ι} (protocol : OracleProtocolSpec)
     {OutP OutC : OracleTranscript protocol → Type}
     (p : Focal oracleRoles (OracleComp spec) protocol OutP)
     (c : Counterpart oracleRoles (OracleComp spec) protocol OutC) :
@@ -266,7 +266,7 @@ theorem runLoggingMoves_log {ι : Type} {spec : OracleSpec ι} (protocol : Oracl
 /-- Putting a move in front of the partial transcript of each child entry does not change the
 concatenated queries. -/
 theorem concatQueries_cons {ι : Type} {spec : OracleSpec ι} {a : OraclePos}
-    {next : OraclePoly.B a → OracleProtocol} (x : Move oracleRoles a)
+    {next : OraclePoly.B a → OracleProtocolSpec} (x : Move oracleRoles a)
     (entries : List (QueriesAt spec (next (oracleRoles.toFunB a x)))) :
     concatQueries (entries.map (QueriesAt.cons x)) = concatQueries entries := by
   induction entries with
@@ -278,7 +278,7 @@ theorem concatQueries_cons {ι : Type} {spec : OracleSpec ι} {a : OraclePos}
 /-- Keeping only the queries to the left summand of each entry commutes with concatenating the
 entries' queries in order. -/
 theorem concatQueries_fst {ι κ : Type} {a : OracleSpec ι} {b : OracleSpec κ}
-    {protocol : OracleProtocol} (entries : List (QueriesAt (a + b) protocol)) :
+    {protocol : OracleProtocolSpec} (entries : List (QueriesAt (a + b) protocol)) :
     concatQueries (entries.map (fun entry =>
       (⟨entry.before, entry.querier, entry.queries.fst⟩ : QueriesAt a protocol))) =
       (concatQueries entries).fst := by
@@ -289,12 +289,12 @@ theorem concatQueries_fst {ι κ : Type} {a : OracleSpec ι} {b : OracleSpec κ}
       congrArg (entry.queries.fst ++ ·) ih
 
 /-- Keep the entry's partial transcript, querier and public query log. -/
-def QueriesAt.publicQueries {ι : Type} {spec : OracleSpec ι} {protocol : OracleProtocol}
+def QueriesAt.publicQueries {ι : Type} {spec : OracleSpec ι} {protocol : OracleProtocolSpec}
     (entry : QueriesAt (unifSpec + spec) protocol) : QueriesAt spec protocol :=
   ⟨entry.before, entry.querier, entry.queries.publicQueries⟩
 
 /-- Projecting private coins out of each entry preserves the order of public queries. -/
-theorem concatQueries_publicQueries {ι : Type} {spec : OracleSpec ι} {protocol : OracleProtocol}
+theorem concatQueries_publicQueries {ι : Type} {spec : OracleSpec ι} {protocol : OracleProtocolSpec}
     (entries : List (QueriesAt (unifSpec + spec) protocol)) :
     concatQueries (entries.map QueriesAt.publicQueries) =
       (concatQueries entries).publicQueries := by
@@ -309,7 +309,7 @@ theorem concatQueries_publicQueries {ι : Type} {spec : OracleSpec ι} {protocol
 
 namespace OracleVerifier
 
-variable {StmtIn : Type} {protocol : OracleProtocol}
+variable {StmtIn : Type} {protocol : OracleProtocolSpec}
   {StmtOut : Type} {inputOracles : OracleBundle} {outputOracles : OracleBundle}
   {ProverOut : OracleTranscript protocol → Type}
 

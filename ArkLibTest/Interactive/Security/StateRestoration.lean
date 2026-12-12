@@ -56,27 +56,27 @@ instance : DecidableEq (Key Stmt Unit rounds) :=
 
 /-- On challenge `true` read the oracle message and return it, on `false` reject. The output
 oracle is the sent message. -/
-def verifier : OracleVerifier (protocol rounds) Nat (Fin 8)
+def verifier : OracleVerifier (protocolSpec rounds) Nat (Fin 8)
     emptyFamily
     outputFamily where
   verify _ v := by
     rcases v with ⟨⟨⟩, ⟨challenge, ⟨⟩⟩⟩
-    change OptionT (OracleComp (pathBundle emptyFamily (protocol rounds)
+    change OptionT (OracleComp (pathBundle emptyFamily (protocolSpec rounds)
       ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩).spec) (Fin 8)
     exact if (show Bool from challenge) then
-      pathLift emptyFamily (protocol := protocol rounds) ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩ (.inl ())
+      pathLift emptyFamily (protocol := protocolSpec rounds) ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩ (.inl ())
     else failure
   outputMap _ v := by
     rcases v with ⟨⟨⟩, ⟨_, ⟨⟩⟩⟩
-    change OracleMap (pathBundle emptyFamily (protocol rounds) ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩) outputFamily
+    change OracleMap (pathBundle emptyFamily (protocolSpec rounds) ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩) outputFamily
     exact
       { f := fun x _ => x.2.1
-        impl := ⟨fun q => liftM ((pathBundle emptyFamily (protocol rounds)
+        impl := ⟨fun q => liftM ((pathBundle emptyFamily (protocolSpec rounds)
           ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩).spec.query (.inr (.inl q.2)))⟩
         law := fun _ _ => rfl }
 
 /-- The transcript with message `m` and challenge `c`. -/
-def path (m : Fin 8) (c : Bool) : OracleTranscript (protocol rounds) := ⟨m, ⟨c, ⟨⟩⟩⟩
+def path (m : Fin 8) (c : Bool) : OracleTranscript (protocolSpec rounds) := ⟨m, ⟨c, ⟨⟩⟩⟩
 
 /-- The selected message 7 with salt `()`. -/
 def messages : Messages Unit rounds := ⟨(7 : Fin 8), (), PUnit.unit⟩
@@ -179,13 +179,13 @@ theorem constantOracleReplayResult_eq (c : Bool) :
 #eval constantOracleReplayResult false
 
 /-- The plain verifier always reads and returns the sent oracle message, on either challenge. -/
-def constantPlainVerifier : OracleVerifier (protocol rounds) Nat (Fin 8) emptyFamily
+def constantPlainVerifier : OracleVerifier (protocolSpec rounds) Nat (Fin 8) emptyFamily
     outputFamily where
   verify _ v := by
     rcases v with ⟨⟨⟩, ⟨_, ⟨⟩⟩⟩
-    change OptionT (OracleComp (pathBundle emptyFamily (protocol rounds)
+    change OptionT (OracleComp (pathBundle emptyFamily (protocolSpec rounds)
       ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩).spec) (Fin 8)
-    exact liftM (pathLift emptyFamily (protocol := protocol rounds)
+    exact liftM (pathLift emptyFamily (protocol := protocolSpec rounds)
       ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩ (.inl ()))
   outputMap := verifier.outputMap
 
@@ -264,13 +264,13 @@ example : Pr{let _result ← ((failure : OptionT ProbComp Bool) >>= fun coin => 
 def Rin (z : Stmt) (w : Nat) : Prop := w ≤ z.1
 
 /-- A valid output: the challenge is `true` and the witness is at most the sent message. -/
-def valid (_ : Stmt) (tr : OracleTranscript (protocol rounds)) (w : Nat) : Prop :=
+def valid (_ : Stmt) (tr : OracleTranscript (protocolSpec rounds)) (w : Nat) : Prop :=
   (show Bool from tr.2.1) = true ∧ w ≤ (show Fin 8 from tr.1).val
 
 /-- Before any move a witness is at most the input; after the message no witness is known; after
 the challenge `c` a witness is known when `c` is `true` and it is at most the message. Extraction
 adds the message at the message step and copies the witness otherwise. -/
-def knowledge : KnowledgeStateFunction oracleRoles (protocol rounds) Stmt
+def knowledge : KnowledgeStateFunction oracleRoles (protocolSpec rounds) Stmt
     (fun _ _ => Nat) (fun _ => Nat) Rin valid where
   Witness _ {_} _ _ := Nat
   toFun z {_} pathPrefix history w := match pathPrefix, history with
@@ -311,7 +311,7 @@ theorem emptyTranscript_iff (z : Stmt) (w : Nat) : knowledge.toFun z (.root _) �
 
 -- Row 2 (StateRestoration L89, fullTranscript_iff).
 /-- The leaf state on the leaf witness is the valid-output relation, on every transcript. -/
-theorem fullTranscript_iff (z : Stmt) (tr : OracleTranscript (protocol rounds)) (w : Nat) :
+theorem fullTranscript_iff (z : Stmt) (tr : OracleTranscript (protocolSpec rounds)) (w : Nat) :
     knowledge.toFun z (completeSpine oracleRoles tr) (completeMoves oracleRoles tr)
       (knowledge.leafWitness z tr w) ↔ valid z tr w := by
   rcases tr with ⟨m, ⟨c, ⟨⟩⟩⟩
@@ -325,8 +325,8 @@ theorem preserving (z : Stmt) (m : Fin 8) (w : Nat) :
     ¬ knowledge.toFun z (.down ⟨⟩ (.root _)) ⟨⟨m, rfl⟩, ⟨⟩⟩ w := id
 
 /-- The receiver cursor at the challenge, below message `m`. -/
-abbrev challengeSpine : Cursor.Spine (protocol rounds)
-    (.liftBind (OraclePos.challenge Bool) (fun _ => protocol [])) :=
+abbrev challengeSpine : Cursor.Spine (protocolSpec rounds)
+    (.liftBind (OraclePos.challenge Bool) (fun _ => protocolSpec [])) :=
   .down ⟨⟩ (.root _)
 
 -- Row 4 (StateRestoration L105, badChallenge_iff).
@@ -368,7 +368,7 @@ theorem bounded :
       exact half.le
     | down _ tail => cases tail
 
-example : rbrKnowledgeSoundnessOfNodes oracleRoles (protocol rounds)
+example : rbrKnowledgeSoundnessOfNodes oracleRoles (protocolSpec rounds)
     Rin valid (uniformDraw rounds) (uniformEps rounds (1 / 2)) :=
   ⟨knowledge, bounded⟩
 
@@ -392,11 +392,11 @@ example (table : Table Stmt Unit rounds) (htrue : table key = true) :
     omega
 
 /-- The plain output relation: the witness is at most the accepted statement. -/
-def Rout (_ : Stmt) (_ : OracleTranscript (protocol rounds)) (t : Fin 8) (w : Nat) : Prop :=
+def Rout (_ : Stmt) (_ : OracleTranscript (protocolSpec rounds)) (t : Fin 8) (w : Nat) : Prop :=
   w ≤ t.val
 
 /-- An accepted statement related to the witness is a valid output. -/
-theorem fullTranscript_of_accepted (z : Stmt) (tr : OracleTranscript (protocol rounds))
+theorem fullTranscript_of_accepted (z : Stmt) (tr : OracleTranscript (protocolSpec rounds))
     (t : Fin 8)
     (w : Nat) (accepted : verdict verifier z tr = some t) (related : Rout z tr t w) :
     valid z tr w := by
@@ -419,14 +419,14 @@ theorem actual_game_bound :
   simpa [rounds] using general
 
 /-- The oracle output relation: the witness is at most the output oracle's data. -/
-def oracleRout (_ : Stmt) (_ : OracleTranscript (protocol rounds))
+def oracleRout (_ : Stmt) (_ : OracleTranscript (protocolSpec rounds))
     (claim : Fin 8 × (Unit → Fin 8)) (w : Nat) : Prop :=
   w ≤ (claim.2 ⟨⟩).val
 
 -- Row 15 (StateRestoration L223, fullTranscript_closedAccepted_iff).
 /-- The leaf state on the leaf witness is an accepted closed claim related to the witness. -/
 theorem fullTranscript_closedAccepted_iff (z : Stmt) (tr : OracleTranscript
-    (protocol rounds)) (w : Nat) :
+    (protocolSpec rounds)) (w : Nat) :
     knowledge.toFun z (completeSpine oracleRoles tr) (completeMoves oracleRoles tr)
       (knowledge.leafWitness z tr w) ↔
       ∃ claim, closedVerdict verifier z tr = some claim ∧ oracleRout z tr claim w := by
@@ -438,7 +438,7 @@ theorem fullTranscript_closedAccepted_iff (z : Stmt) (tr : OracleTranscript
     simp [oracleRout]
 
 /-- An accepted closed claim related to the witness is a valid output. -/
-theorem fullTranscript_of_closedAccepted (z : Stmt) (tr : OracleTranscript (protocol rounds))
+theorem fullTranscript_of_closedAccepted (z : Stmt) (tr : OracleTranscript (protocolSpec rounds))
     (claim : Fin 8 × (Unit → Fin 8)) (w : Nat)
     (accepted : closedVerdict verifier z tr = some claim)
     (related : oracleRout z tr claim w) : valid z tr w :=
@@ -495,16 +495,16 @@ output witness is at most the message by its type. The adversary still outputs a
 `clampOut` reads it at the completed transcript. -/
 
 /-- The output witness family: an index bounded by the sent message. -/
-abbrev FinOut (tr : OracleTranscript (protocol rounds)) : Type :=
+abbrev FinOut (tr : OracleTranscript (protocolSpec rounds)) : Type :=
   Fin ((show Fin 8 from tr.1).val + 1)
 
 /-- A valid indexed output: the challenge is `true`. The bound is in the type. -/
-def validFin (_ : Stmt) (tr : OracleTranscript (protocol rounds)) (_ : FinOut tr) : Prop :=
+def validFin (_ : Stmt) (tr : OracleTranscript (protocolSpec rounds)) (_ : FinOut tr) : Prop :=
   (show Bool from tr.2.1) = true
 
 /-- The state function `knowledge` with the indexed output witness; the leaf map forgets the
 bound. -/
-def knowledgeFin : KnowledgeStateFunction oracleRoles (protocol rounds) Stmt
+def knowledgeFin : KnowledgeStateFunction oracleRoles (protocolSpec rounds) Stmt
     (fun _ => FinOut) (fun _ => Nat) Rin validFin where
   Witness := knowledge.Witness
   toFun := knowledge.toFun
@@ -522,7 +522,7 @@ theorem boundedFin :
   bounded
 
 /-- Reads a number as an index bounded by the sent message, clamping it to the message. -/
-def clampOut (_ : Stmt) (tr : OracleTranscript (protocol rounds)) (n : Nat) : FinOut tr :=
+def clampOut (_ : Stmt) (tr : OracleTranscript (protocolSpec rounds)) (n : Nat) : FinOut tr :=
   ⟨min n (show Fin 8 from tr.1).val, Nat.lt_succ_of_le (Nat.min_le_right _ _)⟩
 
 -- Extraction along the path from the indexed output witness 6 below message 7 is `6 + 7`.
@@ -542,7 +542,7 @@ example (table : Table Stmt Unit rounds) (htrue : table key = true) :
 
 /-- Every accepted statement related to a number is a valid indexed output of the clamped
 number. -/
-theorem fullTranscript_of_accepted_fin (z : Stmt) (tr : OracleTranscript (protocol rounds))
+theorem fullTranscript_of_accepted_fin (z : Stmt) (tr : OracleTranscript (protocolSpec rounds))
     (t : Fin 8)
     (w : Nat) (accepted : verdict verifier z tr = some t) (related : Rout z tr t w) :
     validFin z tr (clampOut z tr w) :=
@@ -570,11 +570,11 @@ abbrev IndexedWitness (z : Stmt) : Type := Nat × Fin (z.1 + 1)
 def indexedRin (z : Stmt) (w : IndexedWitness z) : Prop := Rin z w.1
 
 /-- The indexed output relation checks the same numeric witness on the completed transcript. -/
-def indexedValid (z : Stmt) (tr : OracleTranscript (protocol rounds))
+def indexedValid (z : Stmt) (tr : OracleTranscript (protocolSpec rounds))
     (w : IndexedWitness z) : Prop := valid z tr w.1
 
 /-- Backward extraction retains the statement-indexed component through every cursor. -/
-def indexedKnowledge : KnowledgeStateFunction oracleRoles (protocol rounds) Stmt
+def indexedKnowledge : KnowledgeStateFunction oracleRoles (protocolSpec rounds) Stmt
     (fun z _ => IndexedWitness z) IndexedWitness indexedRin indexedValid where
   Witness z {_} _ _ := IndexedWitness z
   toFun z {_} pathPrefix history w := knowledge.toFun z pathPrefix history w.1
@@ -588,8 +588,8 @@ def indexedKnowledge : KnowledgeStateFunction oracleRoles (protocol rounds) Stmt
 
 /-- The statement-indexed state function has the same bad-challenge events. -/
 theorem indexedBadChallenge_eq (z : Stmt) {a : OraclePos}
-    {next : OraclePoly.B a → OracleProtocol}
-    (pathPrefix : Cursor.Spine (protocol rounds) (.liftBind a next))
+    {next : OraclePoly.B a → OracleProtocolSpec}
+    (pathPrefix : Cursor.Spine (protocolSpec rounds) (.liftBind a next))
     (history : PartialTranscriptAt oracleRoles pathPrefix) :
     indexedKnowledge.badChallenge pathPrefix history z = knowledge.badChallenge pathPrefix history
       z := by
@@ -607,12 +607,12 @@ theorem indexedBounded :
   simpa only [indexedBadChallenge_eq] using bounded z a next pathPrefix h history
 
 /-- Reading the adversary's number retains a well-typed statement index. -/
-def indexedReadOut (z : Stmt) (_ : OracleTranscript (protocol rounds))
+def indexedReadOut (z : Stmt) (_ : OracleTranscript (protocolSpec rounds))
     (w : Nat) : IndexedWitness z := (w, ⟨0, Nat.zero_lt_succ _⟩)
 
 /-- The accepted verdict provides a valid statement-indexed output witness. -/
 theorem fullTranscript_of_accepted_indexed (z : Stmt) (tr : OracleTranscript
-    (protocol rounds)) (t : Fin 8)
+    (protocolSpec rounds)) (t : Fin 8)
     (w : Nat) (accepted : verdict verifier z tr = some t) (related : Rout z tr t w) :
     indexedValid z tr (indexedReadOut z tr w) := fullTranscript_of_accepted z tr t w accepted
       related
@@ -645,8 +645,8 @@ replays check that each tag equals the authored Boolean. The type-level statemen
 types follow the path has no plain counterpart and is gone. -/
 
 /-- An authored Boolean selects the output carrier before the original oracle round. -/
-abbrev selectedProtocol : OracleProtocol :=
-  .liftBind (.message Bool) fun _ => protocol rounds
+abbrev selectedProtocolSpec : OracleProtocolSpec :=
+  .liftBind (.message Bool) fun _ => protocolSpec rounds
 
 /-- The selected finite carrier has eight or nine elements. -/
 def SelectedValue : Bool → Type
@@ -690,79 +690,79 @@ so it covers both carriers. -/
   OracleBundle.ofIndexed (fun _ : PUnit => SelectedOutput) fun _ => varyingInterface
 
 /-- Read the original oracle message and return it in the selected carrier, tagged with `b`. -/
-def readSelected (b : Bool) (path : Path (protocol rounds)) :
-    OptionT (OracleComp (pathBundle emptyFamily (protocol rounds) path).spec)
+def readSelected (b : Bool) (path : Path (protocolSpec rounds)) :
+    OptionT (OracleComp (pathBundle emptyFamily (protocolSpec rounds) path).spec)
       SelectedOutput := by
   rcases path with ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩
   exact do
-    let m ← pathLift emptyFamily (protocol := protocol rounds)
+    let m ← pathLift emptyFamily (protocol := protocolSpec rounds)
       ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩ (.inl ())
     pure ⟨b, selectedMessage b m⟩
 
 /-- The varying output oracle answers from the actual sent oracle message, tagged with `b`. -/
-def varyingMap (b : Bool) (path : Path (protocol rounds)) :
-    OracleMap (pathBundle emptyFamily (protocol rounds) path) varyingFamily := by
+def varyingMap (b : Bool) (path : Path (protocolSpec rounds)) :
+    OracleMap (pathBundle emptyFamily (protocolSpec rounds) path) varyingFamily := by
   rcases path with ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩
   cases b
   · exact
       { f := fun x _ => ⟨false, selectedMessage false x.2.1⟩
         impl := ⟨fun _ => do
-          let m ← (OracleMap.snd emptyFamily (oracleMessageBundle (protocol rounds)
+          let m ← (OracleMap.snd emptyFamily (oracleMessageBundle (protocolSpec rounds)
             ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩)).impl (.inl ())
           pure ⟨false, selectedMessage false m⟩⟩
         law := fun _ _ => rfl }
   · exact
       { f := fun x _ => ⟨true, x.2.1⟩
         impl := ⟨fun _ => do
-          let m ← (OracleMap.snd emptyFamily (oracleMessageBundle (protocol rounds)
+          let m ← (OracleMap.snd emptyFamily (oracleMessageBundle (protocolSpec rounds)
             ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩)).impl (.inl ())
           pure ⟨true, selectedMessage true m⟩⟩
         law := fun _ _ => rfl }
 
 /-- Frozen output-oracle data is routed unchanged from the sent oracle message. -/
-def selectedMap (_b : Bool) (path : Path (protocol rounds)) :
-    OracleMap (pathBundle emptyFamily (protocol rounds) path) outputFamily := by
+def selectedMap (_b : Bool) (path : Path (protocolSpec rounds)) :
+    OracleMap (pathBundle emptyFamily (protocolSpec rounds) path) outputFamily := by
   rcases path with ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩
   exact
     { f := fun x _ => x.2.1
-      impl := ⟨fun q => liftM ((pathBundle emptyFamily (protocol rounds)
+      impl := ⟨fun q => liftM ((pathBundle emptyFamily (protocolSpec rounds)
         ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩).spec.query (.inr (.inl q.2)))⟩
       law := fun _ _ => rfl }
 
 /-- The suffix of the plain verifier at a fixed authored selector. -/
-def plainSuffixVerifier (b : Bool) : OracleVerifier (protocol rounds) Nat
+def plainSuffixVerifier (b : Bool) : OracleVerifier (protocolSpec rounds) Nat
     SelectedOutput emptyFamily outputFamily where
   verify _ v := readSelected b v.path
   outputMap _ v := selectedMap b v.path
 
 /-- The suffix of the rejecting verifier at a fixed authored selector. -/
-def oracleSuffixVerifier (b : Bool) : OracleVerifier (protocol rounds) Nat
+def oracleSuffixVerifier (b : Bool) : OracleVerifier (protocolSpec rounds) Nat
     SelectedOutput emptyFamily outputFamily where
   verify _ v := if (show Bool from v.2.1) then readSelected b v.path else failure
   outputMap _ v := selectedMap b v.path
 
 /-- The plain verifier has an authored statement carrier and the original output oracle. -/
-def plainVerifier : OracleVerifier selectedProtocol Nat
+def plainVerifier : OracleVerifier selectedProtocolSpec Nat
     SelectedOutput emptyFamily outputFamily where
   verify _ v := readSelected v.path.1 v.path.2
   outputMap _ v := selectedMap v.path.1 v.path.2
 
-/-- The oracle verifier rejects false challenges independently of the authored shape branch. -/
-def selectedVerifier : OracleVerifier selectedProtocol Nat
+/-- The oracle verifier rejects false challenges independently of the authored branch. -/
+def selectedVerifier : OracleVerifier selectedProtocolSpec Nat
     SelectedOutput emptyFamily outputFamily where
   verify _ v := if (show Bool from v.2.2.1) then readSelected v.path.1 v.path.2 else failure
   outputMap _ v := selectedMap v.path.1 v.path.2
 
 /-- The full transcript retains both the authored selector and the independent challenge. -/
-def selectedPath (b : Bool) (m : Fin 8) (c : Bool) : OracleTranscript selectedProtocol :=
+def selectedPath (b : Bool) (m : Fin 8) (c : Bool) : OracleTranscript selectedProtocolSpec :=
   ⟨b, path m c⟩
 
 /-- The prover authors the selector and then sends the original selected message. -/
-def selectedProver (b : Bool) : OracleProverStrategy []ₒ selectedProtocol (fun _ => PUnit) :=
+def selectedProver (b : Bool) : OracleProverStrategy []ₒ selectedProtocolSpec (fun _ => PUnit) :=
   pure ⟨b, scriptedProver rounds messages⟩
 
 /-- Replay the recorded challenge after the authored selector. -/
-def selectedAnswers (c : Bool) : QueryImpl ([]ₒ + challengeSpec oracleRoles selectedProtocol)
+def selectedAnswers (c : Bool) : QueryImpl ([]ₒ + challengeSpec oracleRoles selectedProtocolSpec)
     Id where
   toFun
   | .inl q => q.elim
@@ -783,7 +783,7 @@ theorem selectedScriptedRun_eq (b c : Bool) :
   cases b <;> cases c <;> kernel_rfl
 
 /-- The result type of a selected party run. -/
-abbrev SelectedRunResult := Outcome oracleRoles selectedProtocol (fun _ => Unit)
+abbrev SelectedRunResult := Outcome oracleRoles selectedProtocolSpec (fun _ => Unit)
   (OracleVerifier.Output SelectedOutput outputFamily)
 
 /-- The plain replay keeps the frozen message and challenge values. It reads the output value
@@ -849,26 +849,26 @@ theorem selectedVerdict (b c : Bool) (z : Stmt) (m : Fin 8) :
 
 /-- Removing the authored prefix preserves the exact plain verdict. -/
 theorem plainVerdict_prepend (b : Bool) (z : Stmt)
-    (tr : OracleTranscript (protocol rounds)) :
+    (tr : OracleTranscript (protocolSpec rounds)) :
     verdict plainVerifier z ⟨b, tr⟩ =
       verdict (plainSuffixVerifier b) z tr := by
   cases b <;> kernel_rfl
 
 /-- Removing the authored prefix preserves the exact closed verdict. -/
 theorem oracleVerdict_prepend (b : Bool) (z : Stmt)
-    (tr : OracleTranscript (protocol rounds)) :
+    (tr : OracleTranscript (protocolSpec rounds)) :
     closedVerdict selectedVerifier z ⟨b, tr⟩ =
       closedVerdict (oracleSuffixVerifier b) z tr := by
   cases b <;> kernel_rfl
 
 /-- The closed relation reads the output oracle without encoding its selected carrier. -/
-def selectedRelation (_b : Bool) (_ : Stmt) (_ : OracleTranscript (protocol rounds))
+def selectedRelation (_b : Bool) (_ : Stmt) (_ : OracleTranscript (protocolSpec rounds))
     (claim : SelectedOutput × (Unit → Fin 8)) (w : Nat) : Prop :=
   w ≤ (claim.2 ⟨⟩).val
 
 /-- The original leaf-state equivalence holds in both authored finite carriers. -/
 theorem fullTranscript_selectedClosedAccepted_iff (b : Bool) (z : Stmt)
-    (tr : OracleTranscript (protocol rounds)) (w : Nat) :
+    (tr : OracleTranscript (protocolSpec rounds)) (w : Nat) :
     knowledge.toFun z (completeSpine oracleRoles tr) (completeMoves oracleRoles tr)
       (knowledge.leafWitness z tr w) ↔
       ∃ claim, closedVerdict (oracleSuffixVerifier b) z tr = some claim ∧
@@ -884,7 +884,7 @@ theorem fullTranscript_selectedClosedAccepted_iff (b : Bool) (z : Stmt)
 
 /-- An accepted selected claim satisfies the original leaf knowledge state. -/
 theorem fullTranscript_of_selectedClosedAccepted (b : Bool) (z : Stmt)
-    (tr : OracleTranscript (protocol rounds))
+    (tr : OracleTranscript (protocolSpec rounds))
     (claim : SelectedOutput × (Unit → Fin 8)) (w : Nat)
     (accepted : closedVerdict (oracleSuffixVerifier b) z tr = some claim)
     (related : selectedRelation b z tr claim w) : valid z tr w :=
@@ -895,7 +895,7 @@ theorem fullTranscript_of_selectedClosedAccepted (b : Bool) (z : Stmt)
 def selectedClosedGame (b : Bool)
     (adv : OracleComp (oracleSpec Stmt Unit rounds) (Stmt × Messages Unit rounds × Nat)) :
     OracleComp (oracleSpec Stmt Unit rounds)
-      (Stmt × OracleTranscript selectedProtocol × Option (SelectedOutput × (Unit → Fin 8)) ×
+      (Stmt × OracleTranscript selectedProtocolSpec × Option (SelectedOutput × (Unit → Fin 8)) ×
         Nat) :=
   (fun r => ⟨r.1, ⟨b, r.2.1⟩,
     closedVerdict selectedVerifier r.1 ⟨b, r.2.1⟩, r.2.2⟩) <$>
@@ -938,13 +938,13 @@ theorem selectedGame_eval_run (b : Bool) (table : Table Stmt Unit rounds) :
   exact selectedScriptedRun_eq b (table key)
 
 /-- The plain relation keeps challenge-based acceptance while its carrier is authored. -/
-def selectedPlainRelation (_b : Bool) (_ : Stmt) (tr : OracleTranscript (protocol rounds))
+def selectedPlainRelation (_b : Bool) (_ : Stmt) (tr : OracleTranscript (protocolSpec rounds))
     (out : SelectedOutput) (w : Nat) : Prop :=
   (show Bool from tr.2.1) = true ∧ w ≤ selectedValue out
 
 /-- The always-returning plain verifier satisfies the original leaf-state relation. -/
 theorem fullTranscript_of_selectedAccepted (b : Bool) (z : Stmt)
-    (tr : OracleTranscript (protocol rounds)) (out : SelectedOutput) (w : Nat)
+    (tr : OracleTranscript (protocolSpec rounds)) (out : SelectedOutput) (w : Nat)
     (accepted : verdict (plainSuffixVerifier b) z tr = some out)
     (related : selectedPlainRelation b z tr out w) : valid z tr w := by
   rcases tr with ⟨m, ⟨c, ⟨⟩⟩⟩
@@ -954,7 +954,7 @@ theorem fullTranscript_of_selectedAccepted (b : Bool) (z : Stmt)
 def selectedPlainGame (b : Bool)
     (adv : OracleComp (oracleSpec Stmt Unit rounds) (Stmt × Messages Unit rounds × Nat)) :
     OracleComp (oracleSpec Stmt Unit rounds)
-      (Stmt × OracleTranscript selectedProtocol × Option SelectedOutput × Nat) :=
+      (Stmt × OracleTranscript selectedProtocolSpec × Option SelectedOutput × Nat) :=
   (fun r => ⟨r.1, ⟨b, r.2.1⟩, verdict plainVerifier r.1 ⟨b, r.2.1⟩, r.2.2⟩) <$>
     restoredExecution rounds adv
 
@@ -965,9 +965,9 @@ theorem selected_actual_game_bound (b : Bool) :
       (∃ out, r.2.2.1 = some out ∧ (show Bool from r.2.1.2.2.1) = true ∧
         r.2.2.2 ≤ selectedValue out) ∧
       ∀ wit ∈ knowledge.extractAlong r.1 r.2.1.2 r.2.2.2, ¬ Rin r.1 wit] ≤ 1 / 2 := by
-  let experiment : ProbComp (Stmt × OracleTranscript (protocol rounds) × Nat) :=
+  let experiment : ProbComp (Stmt × OracleTranscript (protocolSpec rounds) × Nat) :=
     ((StatefulOracle.cached _).experiment (restoredExecution rounds adversary).liftCompRight)
-  let bad : Stmt × OracleTranscript (protocol rounds) × Nat → Prop := fun r =>
+  let bad : Stmt × OracleTranscript (protocolSpec rounds) × Nat → Prop := fun r =>
     valid r.1 r.2.1 r.2.2 ∧
       ∀ wit ∈ knowledge.extractAlong r.1 r.2.1 r.2.2, ¬ Rin r.1 wit
   have h : Pr{let r ← experiment}[bad r] ≤ ((0 : Nat) + rounds.length) * (1 / 2 : ENNReal) :=
@@ -985,7 +985,7 @@ theorem selected_actual_game_bound (b : Bool) :
 
 /-- The plain frozen output-state equivalence holds at every authored branch and transcript. -/
 theorem fullTranscript_selectedAccepted_iff (b : Bool) (z : Stmt)
-    (tr : OracleTranscript (protocol rounds)) (w : Nat) :
+    (tr : OracleTranscript (protocolSpec rounds)) (w : Nat) :
     knowledge.toFun z (completeSpine oracleRoles tr) (completeMoves oracleRoles tr)
       (knowledge.leafWitness z tr w) ↔
       ∃ out, verdict (plainSuffixVerifier b) z tr = some out ∧
@@ -1008,21 +1008,21 @@ theorem fullTranscript_selectedAccepted_iff (b : Bool) (z : Stmt)
     exact related
 
 /-- Each selected protocol draws the original uniform challenge after its authored prefix. -/
-def selectedDraw : QueryImpl (challengeSpec oracleRoles selectedProtocol) ProbComp where
+def selectedDraw : QueryImpl (challengeSpec oracleRoles selectedProtocolSpec) ProbComp where
   toFun
   | ⟨.inl _, h⟩ => nomatch h
   | ⟨.inr ⟨_, n⟩, h⟩ => uniformDraw rounds ⟨n, h⟩
 
 /-- The prover authors its selector and oracle message before receiving the sampled challenge. -/
 def selectedProbProver (b : Bool) (m : Fin 8) :
-    Focal oracleRoles ProbComp selectedProtocol (fun _ => Unit) :=
+    Focal oracleRoles ProbComp selectedProtocolSpec (fun _ => Unit) :=
   pure ⟨b, pure ⟨m, pure fun _ => pure ⟨⟩⟩⟩
 
 /-- The full interaction's challenge marginal is uniform for every input, selector and message. -/
 theorem selected_fresh (_z : Nat) (b : Bool) (m : Fin 8) :
     (fun r => (show Bool from r.1.2.2.1)) <$>
-      Interaction.TwoParty.Lens.run selectedProtocol (selectedProbProver b m)
-        (sampler oracleRoles selectedProtocol selectedDraw) = ($ᵗ Bool) := by
+      Interaction.TwoParty.Lens.run selectedProtocolSpec (selectedProbProver b m)
+        (sampler oracleRoles selectedProtocolSpec selectedDraw) = ($ᵗ Bool) := by
   change (fun c : Bool => c) <$> ($ᵗ Bool) = ($ᵗ Bool)
   exact LawfulFunctor.id_map _
 
@@ -1059,7 +1059,7 @@ example (b : Bool) :
 
 /-- Additional coverage: the tag of the output oracle, and so the carrier and interface it answers
 through, follow the public path. -/
-def varyingVerifier : OracleVerifier selectedProtocol Nat SelectedOutput
+def varyingVerifier : OracleVerifier selectedProtocolSpec Nat SelectedOutput
     emptyFamily varyingFamily where
   verify _ v := readSelected v.path.1 v.path.2
   outputMap _ v := varyingMap v.path.1 v.path.2
@@ -1070,9 +1070,10 @@ example (b c : Bool) (z : Stmt) (m : Fin 8) :
       some (⟨b, selectedMessage b m⟩, fun _ => ⟨b, selectedMessage b m⟩) := by
   cases b <;> rfl
 
-/-- A full restoration game whose returned output oracle has the tag of the shape path. -/
+/-- A full restoration game whose returned output oracle has the tag of the path of the protocol
+spec. -/
 def varyingGame (b : Bool) : OracleComp (oracleSpec Stmt Unit rounds)
-    (Stmt × OracleTranscript selectedProtocol ×
+    (Stmt × OracleTranscript selectedProtocolSpec ×
       Option (SelectedOutput × (Unit → SelectedOutput)) × Nat) :=
   (fun r => ⟨r.1, ⟨b, r.2.1⟩, closedVerdict varyingVerifier r.1 ⟨b, r.2.1⟩,
     r.2.2⟩) <$> restoredExecution rounds adversary

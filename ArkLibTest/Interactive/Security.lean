@@ -54,7 +54,7 @@ theorem completeness_bounds_failure_mass :
 #check_failure Interactive.completeness trueBit trueBit judgement
   (fun _ _ => Measure.dirac true + Measure.dirac false) 0
 
-private abbrev noMoves : Protocol := .pure ()
+private abbrev noMoves : ProtocolSpec := .pure ()
 
 private abbrev emptyInputRel (_ : Unit) (_ : Empty) : Prop := False
 
@@ -211,7 +211,7 @@ example :
   · simp only [Set.indicator_of_mem ht, Set.indicator_of_mem (hmem.mp ht), Pi.one_apply]
   · rw [Set.indicator_of_notMem ht, Set.indicator_of_notMem (ht ∘ hmem.mpr)]
 
-abbrev zero : Protocol := .pure ⟨⟩
+abbrev zero : ProtocolSpec := .pure ⟨⟩
 abbrev service : OracleSpec Nat := Nat →ₒ Nat
 
 def loggedProver : ProverStrategy (unifSpec + service) zero (fun _ => Nat) := do
@@ -301,7 +301,7 @@ run_cmd do
   unless z.2.length == 1 do
     throwError "the decision log lost the message query"
 
-abbrev coin : Protocol := .liftBind (.challenge Bool) (fun _ => .pure ⟨⟩)
+abbrev coin : ProtocolSpec := .liftBind (.challenge Bool) (fun _ => .pure ⟨⟩)
 
 def draw : QueryImpl (challengeSpec plainRoles coin) ProbComp where
   toFun
@@ -621,7 +621,7 @@ contract.
 -/
 
 /-- One prover message carrying a natural number. -/
-abbrev payloadMsg : Protocol := .liftBind (.message Nat) (fun _ => .pure ⟨⟩)
+abbrev payloadMsg : ProtocolSpec := .liftBind (.message Nat) (fun _ => .pure ⟨⟩)
 
 /-- The payload of a completed transcript. -/
 def payloadOf (tr : Transcript payloadMsg) : Nat := tr.1

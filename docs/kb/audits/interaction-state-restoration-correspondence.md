@@ -34,8 +34,8 @@ The results now live in these modules under `ArkLib/Interactive/Security/`, whic
 pull requests that landed them:
 
 - ordinary soundness from round-by-round soundness: `Implications`
-  (`OracleVerifier.soundness_of_rbrSoundness_uniform`), applied by
-  `Sumcheck.indexedVerifier_soundness`;
+  (`OracleVerifier.soundness_of_rbrSoundness_uniform`, and `Choreo.soundness_of_rbrSoundness_le`
+  for Choreo blocks, which `Sumcheck.Summand.sumcheck_soundness` applies);
 - backward extraction and knowledge composition: `RoundByRound` (`KnowledgeStateFunction`),
   `KnowledgeComposition` and `KnowledgeComposition/Extraction`;
 - state restoration, private coins and per-round errors: `StateRestoration` and

@@ -45,19 +45,23 @@ their composition, state-restoration knowledge soundness, and measured extractio
 [current status](../../design/00-current-status.md#interaction-layer-security) and the
 [execution design](../../design/03-adversarial-oracle-execution.md).
 
-The Sumcheck core's passive `indexedVerifier` has a soundness theorem for every prover, with error
-`n * (deg / |R|)`. It starts from a false claim about the input polynomial oracle and bounds the
-probability that the run returns a claim satisfying the final evaluation relation
-(`indexedVerifier_soundness`, `indexedVerifier_run_soundness`). The final evaluation equality is
-an output relation, not an extra verifier query performed at the end. `indexedVerifier_rbrSoundness`
-gives round-by-round error `deg / |R|` at every challenge. A computable instance has completeness
-and soundness theorems; computability is not an efficiency claim. The witness is `Unit`, and the
-Sumcheck knowledge theorems are transfers from the legacy layer; this does not extract a hidden
-polynomial.
+The relative Sum-check (`Sumcheck.Relative.Summand.sumcheck`) has a soundness theorem for every
+prover, with error `k * deg / |R|`. It starts from a false claim with `k` variables left about a
+summand that the verifier sees through public statements and oracles, and it bounds the
+probability that the verifier outputs a true final claim (`sumcheck_soundness`). The final claim
+is an output claim about virtual oracles, not an extra verifier query performed at the end;
+`checkedSumcheck` adds that query. `sumcheck_rbrSoundness` gives round-by-round error `deg / |R|`
+at every challenge, and `sumcheck_completeness` gives perfect completeness for every challenge
+oracle, stateful or stateless (`StatefulOracle`). `scripts/SumcheckRuntime.lean` runs the loop
+over `ZMod 17`; running it is not an efficiency claim. The claims carry no witness. These theorems
+therefore do not extract a hidden polynomial.
 
-Sources: [protocol][sumcheck-protocol], [soundness][sumcheck-soundness],
-[round-by-round soundness][sumcheck-indexed], [computable instance][sumcheck-computable],
-[completeness][sumcheck-completeness].
+A PR of 2026-12-10 removed the earlier interaction-layer Sum-check core (`indexedVerifier`, its
+computable instance and its knowledge transfers from the legacy layer), which this paragraph
+described before.
+
+Sources: [loop][sumcheck-loop], [round][sumcheck-round],
+[summands][sumcheck-summand].
 
 What remains open is the use of the generic results. No protocol under `ArkLib/ProofSystem/`
 instantiates the interaction-layer knowledge or state-restoration certificates. There is no
@@ -74,7 +78,7 @@ missing layer.
 | Commitments and online Merkle extraction | VCVio deterministic binding and strong raw-digest extraction results | Encoded payload, salt/configuration, event and resource transport |
 | PCPs, Kilian and Micali | General proof-system and commitment ingredients | Source-specific constructions and theorem inventory not audited here |
 | IOPs, interactive BCS and BCS | Native oracle reductions, output interfaces, compiler design, and native state-restoration knowledge soundness for fixed-round protocols | Source-exact SR games, interactive lowering, hash-chain compiler and composed security |
-| Special soundness and RBR | Legacy transcript-tree algebra and fixed-prefix conditions; native round-by-round soundness and knowledge state functions, with Sumcheck's `indexedVerifier_rbrSoundness` | Source specialization, tree finding and probability/time bounds |
+| Special soundness and RBR | Legacy transcript-tree algebra and fixed-prefix conditions; native round-by-round soundness and knowledge state functions, with the relative Sum-check's `sumcheck_rbrSoundness` | Source specialization, tree finding and probability/time bounds |
 | Knowledge and zero knowledge | Several legacy extraction notions, modern runtime/log semantics, and native knowledge composition with measured extraction stages | Observation/timing correspondence, efficient extractors, verifier views and simulation |
 | Preprocessing, commit-and-open, witness indistinguishability | Potentially reusable general interfaces | Coverage deliberately unassessed; retain as targets |
 
@@ -127,9 +131,12 @@ determine these messages.
 
 The Sumcheck interaction layer at [`7cd7828303`][sumcheck-frozen-protocol], deleted by #1571,
 queried its round message before returning an optional challenge, with `none` closing the
-interaction. The Sumcheck core on `main` has a fixed shape instead: each round sends a polynomial
-and draws a challenge, and the passive verifier decides after the last round. A failed sum check
-leaves a `none` state that the verifier carries to rejection, so every challenge is still drawn.
+interaction. The Sumcheck core that replaced it had a fixed shape instead: each round sent a
+polynomial and drew a challenge, and the passive verifier decided after the last round. A failed
+sum check left a `none` state that the verifier carried to rejection, so every challenge was still
+drawn. The relative Sum-check on `main` keeps the fixed shape: each round of
+`Sumcheck.Relative.Summand.sumcheck` sends a message and draws a challenge, whatever the earlier
+checks decided.
 
 One possible route is a certified fixed-schedule specialization for compiler theorems. Another
 is a theorem for bounded dependent schedules with a proved fixed-round corollary. Neither is
@@ -389,14 +396,12 @@ than the formal empty/prover/full-transcript clauses.
 [cy-mixture]: https://github.com/hash-based-snargs-book/hash-based-snargs-book/blob/305fa3d9d19ee6dba135de64b3156d1760df8426/snargs-book.tex#L24122
 [cy-knowledge-sr]: https://github.com/hash-based-snargs-book/hash-based-snargs-book/blob/305fa3d9d19ee6dba135de64b3156d1760df8426/snargs-book.tex#L24162
 [type-tree]: https://github.com/Verified-zkEVM/ArkLib/blob/ace55c3e29da1fc55a321378ada55ea4f7ed8790/ArkLib/Interaction/Oracle/TypeTree.lean
-[native-protocol]: ../../../ArkLib/Interactive/Protocol.lean
+[native-protocol]: ../../../ArkLib/Interactive/ProtocolSpec.lean
 [native-rbr]: ../../../ArkLib/Interactive/Security/RoundByRound/Soundness.lean
 [runtime-soundness]: ../../../ArkLib/Interactive/Security/Composition/Soundness.lean
-[sumcheck-protocol]: ../../../ArkLib/ProofSystem/Sumcheck/Protocol.lean
-[sumcheck-soundness]: ../../../ArkLib/ProofSystem/Sumcheck/Soundness.lean
-[sumcheck-indexed]: ../../../ArkLib/ProofSystem/Sumcheck/Indexed.lean
-[sumcheck-computable]: ../../../ArkLib/ProofSystem/Sumcheck/Computable.lean
-[sumcheck-completeness]: ../../../ArkLib/ProofSystem/Sumcheck/Completeness.lean
+[sumcheck-loop]: ../../../ArkLib/ProofSystem/Sumcheck/Loop.lean
+[sumcheck-round]: ../../../ArkLib/ProofSystem/Sumcheck/Round.lean
+[sumcheck-summand]: ../../../ArkLib/ProofSystem/Sumcheck/Summand.lean
 [sumcheck-frozen-protocol]: https://github.com/Verified-zkEVM/ArkLib/blob/7cd7828303ca4077dcad586709e604a062d9b57e/ArkLib/ProofSystem/Sumcheck/Interaction/Protocol.lean
 [legacy-rbr]: https://github.com/Verified-zkEVM/ArkLib/blob/ace55c3e29da1fc55a321378ada55ea4f7ed8790/ArkLib/OracleReduction/Security/RoundByRound.lean
 [legacy-rbr-main]: ../../../ArkLib/OracleReduction/Security/RoundByRound.lean

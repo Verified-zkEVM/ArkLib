@@ -13,7 +13,7 @@ namespace Interactive.Tests.PlainSR
 
 open PFunctor FreeM OracleSpec OracleComp
 
-private def twoChallenges : Protocol :=
+private def twoChallenges : ProtocolSpec :=
   .challenge Bool (.challenge Bool .done)
 
 private def first : ChallengeNode plainRoles twoChallenges := ⟨.inl ⟨⟩, rfl⟩
@@ -72,7 +72,7 @@ run_cmd do
     throwError "the deterministic extractor should see the prover's nonempty log"
 
 /-- A Boolean prover message selects a branch with two Boolean challenges. -/
-private def branching : Protocol := .message Bool fun _ => twoChallenges
+private def branching : ProtocolSpec := .message Bool fun _ => twoChallenges
 
 private def firstAfter (msg : Bool) : ChallengeNode plainRoles branching :=
   ⟨.inr ⟨msg, first.val⟩, rfl⟩

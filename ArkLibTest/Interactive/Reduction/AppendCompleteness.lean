@@ -31,10 +31,10 @@ namespace Interactive.AppendCompletenessTests
 
 open Interaction
 
-abbrev zero : Protocol := .pure ⟨⟩
+abbrev zero : ProtocolSpec := .pure ⟨⟩
 
 /-- The suffix protocol at every prefix path. -/
-abbrev zeroSuffix : Path zero → Protocol := fun _ => zero
+abbrev zeroSuffix : Path zero → ProtocolSpec := fun _ => zero
 
 /-- A number at most `n`, tagged with `n`. -/
 abbrev TaggedWitness := (n : ℕ) × Fin (n + 1)
