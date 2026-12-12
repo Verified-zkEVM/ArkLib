@@ -5,8 +5,9 @@ section 11 on 2026-12-11, including the change of decision 8, the folder of the 
 that followed the second design review. After the review of PR 3b, the maintainer chose the
 `Univariate/` subfolder of decision 8. Decision 12 follows decision 7 of #1769.
 **Implemented by:** the stack planned in section 13: a CompPoly PR, then eight ArkLib PRs (1, 2,
-3a, 3b, 3c, 4, 5 and 6). The CompPoly PR (CompPoly#466) and ArkLib PRs 1 (#1782), 2 (#1780) and
-3a (#1779) have merged.
+3a, 3b, 3c, 4, 5 and 6). The CompPoly PR (CompPoly#466) and ArkLib PRs 1 (#1782), 2 (#1780),
+3a (#1779), 3b (#1788), 3c (#1789), 4 (#1790) and 5 (#1792) have merged. PR 6 removes the legacy
+PLONK reductions and completes the stack.
 
 ## 1. Scope
 
