@@ -128,24 +128,25 @@ variable (FC : FunctionalCommitment ambient Data I)
 
 /-- A challenge sampler draws the challenges of each opening protocol. -/
 abbrev ChallengeSampler :=
-  (q : I.Query) → QueryImpl (challengeSpec plainRoles (FC.openSpec q)) ProbComp
+  (q : I.Query) → QueryImpl (challengeSpec plainRoles (FC.openProtocolSpec q)) ProbComp
 
 /-- Sample fresh challenges with the uniform sampler from `Interactive.challengeQueryImpl`
 for each opening protocol. -/
-def ChallengeSampler.uniform [∀ q c, SampleableType (challengeSpec plainRoles (FC.openSpec q) c)] :
+def ChallengeSampler.uniform
+    [∀ q c, SampleableType (challengeSpec plainRoles (FC.openProtocolSpec q) c)] :
     FC.ChallengeSampler :=
-  fun q => Interactive.challengeQueryImpl plainRoles (FC.openSpec q)
+  fun q => Interactive.challengeQueryImpl plainRoles (FC.openProtocolSpec q)
 
 /-- Run the opening interaction for the query `q` and return the verifier's decision on
 `stmt` as a computation that has not run yet. The prover interacts with the sampler, whose
 challenges `chal q` draws with private coins. -/
 def interact (chal : FC.ChallengeSampler) (q : I.Query) (stmt : FC.PP × FC.Cm × I.spec q)
-    (P : Prover plainRoles (unifSpec + ambient) (FC.openSpec q) (fun _ => PUnit)) :
+    (P : Prover plainRoles (unifSpec + ambient) (FC.openProtocolSpec q) (fun _ => PUnit)) :
     OracleComp (unifSpec + ambient) (OracleComp (unifSpec + ambient) Bool) :=
   (fun r => Option.isSome <$>
       ((FC.verifier q).liftAmbient.decide stmt (Transcript.path r.1) (toPlainView _ r.1)).run) <$>
-    TwoParty.Lens.run (FC.openSpec q) P
-      (sampler plainRoles (FC.openSpec q) fun c => liftComp (chal q c) (unifSpec + ambient))
+    TwoParty.Lens.run (FC.openProtocolSpec q) P
+      (sampler plainRoles (FC.openProtocolSpec q) fun c => liftComp (chal q c) (unifSpec + ambient))
 
 /-! ### Correctness -/
 
@@ -239,7 +240,8 @@ theorem noConsistentData_eq_true_iff {L : ℕ} (claims : Fin L → (q : I.Query)
 /-- A claim for fixed-claim binding consists of a query `q`, a claimed answer `r` and an opening
 prover for `q`. -/
 abbrev Claim :=
-  (q : I.Query) × I.spec q × Prover plainRoles (unifSpec + ambient) (FC.openSpec q) (fun _ => PUnit)
+  (q : I.Query) × I.spec q ×
+    Prover plainRoles (unifSpec + ambient) (FC.openProtocolSpec q) (fun _ => PUnit)
 
 /-- The adversary sees the public parameters and fixes its commitment, all `L` claims and all
 opening provers before any opening runs. -/

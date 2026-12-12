@@ -34,7 +34,9 @@ example : (KZG.functionalCommitment e g₁ g₂ n).PP = ((Fin (n + 1) → G₁) 
 example : (KZG.functionalCommitment e g₁ g₂ n).Cm = G₁ := rfl
 
 /-- The KZG opening protocol at `q` is one message carrying a group element. -/
-example (q : F) : (KZG.functionalCommitment e g₁ g₂ n).openSpec q = oneMessageSpec G₁ := rfl
+example (q : F) :
+    (KZG.functionalCommitment e g₁ g₂ n).openProtocolSpec q = oneMessageProtocolSpec G₁ :=
+  rfl
 
 /-- The KZG answer to a query is the evaluation of the polynomial. -/
 example (c : Fin (n + 1) → F) (q : F) :
@@ -65,7 +67,8 @@ example : (Merkle.functionalCommitment α s).Cm = α := rfl
 
 /-- The Merkle opening protocol at a leaf index carries an authentication path. -/
 example (idx : SkeletonLeafIndex s) :
-    (Merkle.functionalCommitment α s).openSpec idx = oneMessageSpec (List.Vector α idx.depth) :=
+    (Merkle.functionalCommitment α s).openProtocolSpec idx =
+      oneMessageProtocolSpec (List.Vector α idx.depth) :=
   rfl
 
 end Merkle
