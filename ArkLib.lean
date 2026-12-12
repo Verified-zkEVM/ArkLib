@@ -876,6 +876,8 @@ public import ArkLib.Interactive.Legacy.Verifier
 public import ArkLib.Interactive.LiftContext
 public import ArkLib.Interactive.NonInteractive.Basic
 public import ArkLib.Interactive.NonInteractive.Composition
+public import ArkLib.Interactive.NonInteractive.Composition.KnowledgeHelpers
+public import ArkLib.Interactive.NonInteractive.Composition.KnowledgeSoundness
 public import ArkLib.Interactive.NonInteractive.LegacyZeroKnowledge
 public import ArkLib.Interactive.NonInteractive.Logged
 public import ArkLib.Interactive.NonInteractive.Security
