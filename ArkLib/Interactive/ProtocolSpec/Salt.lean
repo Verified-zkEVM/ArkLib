@@ -18,11 +18,18 @@ effect: the inserted message has one value.
 
 The salt enters the path before the challenge, and the Fiat–Shamir transform keys a challenge by
 the input statement and its challenge node (`keyedChallengeSpec`). Two runs that differ only in a
-salt therefore query different keys (`ChallengeNode.ne_of_salt_ne`). This is the salted
-state-restoration game of [ChiesaYogev2024, v1.2, Definitions 13.2.1–13.2.3], in which challenges
-are keyed by prefixes that include prover-chosen salts. The state-restoration game of
-`ArkLib.Interactive.Security.StateRestoration.Game` has no salt of its own, and running it on
-`p.salt S` recovers the salted game.
+salt query different keys (`ChallengeNode.ne_of_salt_ne`). A changed salt gives a different key,
+and a cache miss at that key gives a fresh uniform draw.
+
+The state-restoration game of `ArkLib.Interactive.Security.StateRestoration.Game` has no salt of
+its own. Running it on `p.salt S` gives a tree variant of the salted state-restoration game of
+[ChiesaYogev2024, v1.2, §13.2], in which the prover chooses each salt as a message. On the
+alternating tree of the book's protocol, encoding each salt as the prover message right before its
+challenge turns the book's prefix keys, which include the salts, into the keys of this game. The
+book's game also fixes the salt length and the round schedule, and its knowledge notion
+(Definition 13.2.3) asks for one time-bounded extractor for all salt sizes. The results for
+salted protocols in this library are stated for the tree game and not for the book's game, and
+their extractors have no time bound. `docs/kb/papers/ChiesaYogev2024.md` compares the two games.
 
 The verifier of the salted protocol ignores the salts: `V.ignoreSalt S` runs `V` on the transcript
 without them (`Transcript.unsalt`).
