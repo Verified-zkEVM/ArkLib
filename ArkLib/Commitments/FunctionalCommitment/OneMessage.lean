@@ -22,10 +22,15 @@ commitment from
 The opening protocol spec for `q` is `oneMessageProtocolSpec (Proof q)`: the prover sends one
 proof, and the verifier accepts when `check` returns `true`.
 
-Since one-message openings have no challenges, fixed-claim binding is the plain game of
-[CGKY25] Definition 3.17. The adversary fixes its commitment `cm` and all claims and proofs
-`(qᵢ, rᵢ, πᵢ)` before any opening runs. The adversary wins when `check` accepts every claim
-and no data agrees with all claimed answers (`plainFixedClaimBindingGame`).
+Since one-message openings have no challenges, fixed-claim binding reduces to a plain game in
+which the adversary fixes its commitment `cm` and all claims and proofs `(qᵢ, rᵢ, πᵢ)` before
+any check runs (`plainFixedClaimBindingGame`). The game is executable. It returns a
+`BindingOutcome`: the claims and whether `check` accepted every claim. The adversary wins when
+the outcome satisfies the proposition `BindingOutcome.Wins`: every claim is accepted and no data
+agrees with all claimed answers. This winning event is the event of function binding in [CGKY25]
+Definition 3.17. The advantage is the probability of the event for one adversary at fixed
+parameters. [CGKY25] bounds it over size-bounded circuits and an auxiliary-input distribution.
+`ArkLib.Commitments.FunctionalCommitment.Security` lists the differences.
 `ofPlainAdversary` and `toPlainAdversary` convert the adversaries and preserve the game.
 
 ## Main statements
@@ -38,7 +43,9 @@ and no data agrees with all claimed answers (`plainFixedClaimBindingGame`).
   setup, data choice, commitment, query choice, proof and check.
 * `FunctionalCommitment.correctness_oneMessage` shows that if every possible result of `check`
   on an honest proof is `true`, then `oneMessage` is correct with error `0` for every ambient
-  implementation and every chooser ([KZG10] Definition 5, evaluation clause).
+  implementation and every chooser. With no shared oracle and a class that contains every
+  constant chooser, this gives the acceptance of every honest evaluation opening that [KZG10]
+  Definition 5 requires.
 
 ## References
 
@@ -228,21 +235,22 @@ abbrev OneMessageAdversary (L : ℕ) :=
 
 /-- The plain fixed-claim binding game for one-message openings, which have no challenges.
 The adversary fixes the commitment and all claims and proofs before the game runs `check`.
-It wins if `check` accepts every claim and no data agrees with all claims. -/
-noncomputable def plainFixedClaimBindingGame (L : ℕ) (B : PlainAdversary ambient PP Cm Proof L) :
-    OracleComp (unifSpec + ambient) Bool := do
+The game returns the claims and whether `check` accepted every claim. The adversary wins when
+the outcome satisfies `BindingOutcome.Wins`. -/
+def plainFixedClaimBindingGame (L : ℕ) (B : PlainAdversary ambient PP Cm Proof L) :
+    OracleComp (unifSpec + ambient) (BindingOutcome I L) := do
   let pp ← setup
   let out ← B pp
   let verdicts ← Fin.mOfFn L fun i =>
     liftComp (check pp out.1 (out.2 i).1 (out.2 i).2.1 (out.2 i).2.2) (unifSpec + ambient)
-  return (decide (∀ i, verdicts i = true) &&
-    noConsistentData fun i => ⟨(out.2 i).1, (out.2 i).2.1⟩)
+  return ⟨fun i => ⟨(out.2 i).1, (out.2 i).2.1⟩, decide (∀ i, verdicts i = true)⟩
 
-/-- The probability that `B` wins the plain fixed-claim game run with `init` and `impl`. -/
+/-- The probability that `B` wins the plain fixed-claim game run with `init` and `impl`: that
+`check` accepts every claim and no data answers all claims. -/
 noncomputable def plainFixedClaimBindingAdvantage {σ : Type} (init : ProbComp σ)
     (impl : QueryImpl ambient (StateT σ ProbComp)) (L : ℕ)
     (B : PlainAdversary ambient PP Cm Proof L) : ℝ≥0∞ :=
-  Pr{let b ← runGame init impl (plainFixedClaimBindingGame setup check L B)}[b = true]
+  Pr{let o ← runGame init impl (plainFixedClaimBindingGame setup check L B)}[o.Wins]
 
 /-- Turn a plain adversary into an adversary against `oneMessage`: each opening prover sends the
 plain adversary's proof. -/

@@ -28,14 +28,22 @@ A scheme `FC : FunctionalCommitment ambient Data I` has
 Setup, commit and the honest prover run in `OracleComp (unifSpec + ambient)`: `unifSpec` gives
 them private coins and `ambient` is an oracle shared by every party, such as a random oracle.
 The verifier can query only `ambient` and cannot call the private-coin oracle. The security
-games take a challenge sampler as a parameter. The paper notions assume uniform challenges,
-which `FunctionalCommitment.ChallengeSampler.uniform` samples using
-`Interactive.challengeQueryImpl`. Group models restrict the adversary class of a security game.
+games take a challenge sampler as a parameter. The interactive functional commitments of
+[CGKY25] §3.3.2 draw uniform challenges, which `FunctionalCommitment.ChallengeSampler.uniform`
+samples using `Interactive.challengeQueryImpl`. Neither [KZG10] nor [CGKY25] Definition 3.17
+has opening challenges. Group models restrict the adversary class of a security game.
 
 `Verifier.liftAmbient` runs a verifier over `ambient` inside `unifSpec + ambient`.
 
 The security games are in `ArkLib.Commitments.FunctionalCommitment.Security`, and the
 one-message constructor is in `ArkLib.Commitments.FunctionalCommitment.OneMessage`.
+
+Schemes, provers, verifiers and games are executable programs. The winning events, advantages
+and security predicates are mathematical statements about their runs. Each security predicate
+quantifies over a given class of choosers or adversaries at fixed parameters with one error.
+`ArkLib.Commitments.FunctionalCommitment.Security` compares correctness with [KZG10] and binding
+with [CGKY25]. The paper pages `docs/kb/papers/KZG10.md` and `docs/kb/papers/CGKY25.md` record
+the comparison for each definition.
 
 ## References
 

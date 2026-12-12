@@ -7,15 +7,36 @@ Authors: Quang Dao
 import ArkLib.Commitments.FunctionalCommitment.Merkle
 import ArkLib.Commitments.Functional.KZG.FunctionalCommitment
 import ArkLib.Commitments.Functional.KZG.FunctionalCommitmentBounds
+import Mathlib.Algebra.Field.ZMod
+import Mathlib.Tactic.NormNum.Prime
+import VCVio.OracleComp.RunIO
 
 /-!
 # Functional commitment checks
 
-These examples check that the KZG and Merkle functional commitments have the intended public
-parameters, commitments and opening proofs. The examples also check that a plain fixed-claim
-adversary converts to a one-message adversary and back, and that a fixed-data chooser gives
-the fixed-data correctness game, and that the algebraic group model bound applies to the
-functional commitment adversary built from any algebraic adversary.
+The first examples check that the KZG and Merkle functional commitments have the intended public
+parameters, commitments, answers and opening proof types. One example restates the AGM bound for
+the adversary `KZG.ofAGM L M` built from any algebraic adversary `M`. It checks only that the
+bound elaborates at these types, and it does not build a concrete algebraic adversary.
+
+The executable checks run the executable KZG scheme over `ZMod 101`, with multiplication as the
+pairing and generators `1`, and a Merkle tree with the asymmetric hash `H (l, r) = l && !r`.
+Each run samples setup, commits, runs the honest prover against the verifier through
+`FunctionalCommitment.interact`, and reports the decision. An honest opening is accepted, and an
+opening of a wrong claimed value is rejected. The KZG trapdoor comes from the executable sampler
+`KZG.trapdoorSampler`, and every trapdoor gives the same decisions.
+
+The next example instantiates the generic group bound at a concrete adversary that makes no
+group operation. Its hypotheses are satisfied, and the bound evaluates to `62 / 101`.
+
+The last checks run `correctnessExperiment` on a one-bit scheme whose opening draws one Boolean
+challenge. The verifier accepts exactly when the challenge equals a function of the query, the
+commitment and the claimed answer. Two choosers with different data and two constant samplers
+give four runs, and the kernel checks each decision by `rfl`. Under one sampler the two choosers
+give different decisions, and under one chooser the two samplers do. The checks fail if the
+experiment skips the chooser or its continuation and uses default values, passes the wrong
+commitment to the continuation, or ignores the supplied sampler. They do not test the order of
+effects.
 -/
 
 open OracleComp OracleSpec Interactive Interaction FunctionalCommitment BinaryTree
@@ -43,7 +64,8 @@ example (c : Fin (n + 1) → F) (q : F) :
     (KZG.oracleInterface F n).answer c q = KZG.evaluate c q := rfl
 
 /-- The AGM bound applies to `KZG.ofAGM L M` for every algebraic adversary `M`, with no
-hypothesis on `M`. -/
+hypothesis on `M`. The example reapplies `KZG.fixedClaimBindingAdvantage_ofAGM_le_agm`. It
+checks only that the statement elaborates at these types. -/
 example [SampleableType F] [DecidableEq G₂] (he : e g₁ g₂ ≠ 0) {σ : Type} (init : ProbComp σ)
     (impl : QueryImpl emptySpec0 (StateT σ ProbComp))
     (chal : (KZG.functionalCommitment e g₁ g₂ n).ChallengeSampler) (L : ℕ)
@@ -62,8 +84,15 @@ section Merkle
 
 variable (α : Type) [DecidableEq α] (s : Skeleton)
 
+/-- The Merkle public parameters are trivial: setup returns `()`. -/
+example : (Merkle.functionalCommitment α s).PP = PUnit := rfl
+
 /-- A Merkle commitment is a root hash. -/
 example : (Merkle.functionalCommitment α s).Cm = α := rfl
+
+/-- The Merkle answer to a leaf index is the leaf value at that index. -/
+example (d : LeafData α s) (idx : SkeletonLeafIndex s) :
+    (Merkle.leafInterface α s).answer d idx = d.get idx := rfl
 
 /-- The Merkle opening protocol spec at a leaf index carries an authentication path. -/
 example (idx : SkeletonLeafIndex s) :
@@ -73,16 +102,192 @@ example (idx : SkeletonLeafIndex s) :
 
 end Merkle
 
-/-- The adaptive game recovers the fixed-data game for a one-leaf Merkle tree. -/
-example (chal : (Merkle.functionalCommitment Bool .leaf).ChallengeSampler) :
-    let FC := Merkle.functionalCommitment Bool .leaf
-    let d : LeafData Bool .leaf := .leaf true
-    let choose : FC.QueryChooser := fun _ _ => pure .ofLeaf
-    FC.correctnessGame chal (FC.fixed d choose) = FC.fixedDataCorrectnessGame chal d choose := by
-  simp only [correctnessGame_fixed]
+namespace FunctionalCommitmentTest
 
-/-- Converting a plain adversary to a one-message adversary and back gives it again. -/
-example {ι : Type} {ambient : OracleSpec.{0, 0} ι} {Data : Type} {I : OracleInterface Data}
-    {PP Cm : Type} {Proof : I.Query → Type} {L : ℕ} (B : PlainAdversary ambient PP Cm Proof L) :
-    toPlainAdversary (ofPlainAdversary B) = B :=
-  toPlainAdversary_ofPlainAdversary B
+/-! ### KZG over `ZMod 101` -/
+
+private instance : Fact (Nat.Prime 101) := ⟨by norm_num⟩
+
+private abbrev F := ZMod 101
+
+private def e : F →ₗ[F] F →ₗ[F] F :=
+  LinearMap.mk₂ F (· * ·) add_mul (fun _ _ _ => mul_assoc _ _ _) mul_add
+    (fun _ _ _ => mul_left_comm _ _ _)
+
+/-- The executable KZG scheme for polynomials of degree at most `2` over `ZMod 101`. -/
+private abbrev kzg := KZG.functionalCommitmentOfSampler e 1 1 2 (KZG.trapdoorSampler F)
+
+/-- Run setup, commit to `c`, and open the commitment at `q` to the claimed value `r`. The
+prover is the honest prover for `c`. The run returns the verifier's decision. -/
+private def kzgOpening (c : Fin 3 → F) (q r : F) : ProbComp Bool :=
+  simulateQ coinsImpl do
+    let pp ← kzg.setup
+    let (cm, aux) ← kzg.commit pp c
+    let decision ← kzg.interact (ChallengeSampler.uniform kzg) q (pp, cm, r)
+      (kzg.prover q pp cm r c aux)
+    decision
+
+-- The honest value `c(2) = 1 + 2 * 2 + 3 * 2 ^ 2 = 17` is accepted, and `18` is rejected.
+/-- info: (17, true, false) -/
+#guard_msgs in
+#eval do
+  let c : Fin 3 → F := ![1, 2, 3]
+  let honest ← OracleComp.runIO (kzgOpening c 2 17)
+  let wrong ← OracleComp.runIO (kzgOpening c 2 18)
+  return (KZG.evaluate c 2, honest, wrong)
+
+-- `padClaims` truncates a long claim list and pads a short one with `(0, 0)`.
+/-- info: ([(3, 4)], [(3, 4), (0, 0), (0, 0)]) -/
+#guard_msgs in
+#eval (KZG.padClaims 1 [((3 : F), (4 : F)), (0, 0)], KZG.padClaims 3 [((3 : F), (4 : F))])
+
+/-! ### Merkle tree with an asymmetric hash -/
+
+/-- The hash `H (l, r) = l && !r`. It is not symmetric and detects swapped children. -/
+private def hash : QueryImpl (InductiveMerkleTree.spec Bool) Id :=
+  ⟨fun x => x.1 && !x.2⟩
+
+private abbrev merkle := Merkle.functionalCommitment Bool (.internal .leaf .leaf)
+
+/-- The leaves `true` and `false`. The root is `H (true, false) = true`. -/
+private def leaves : LeafData Bool (.internal .leaf .leaf) :=
+  .internal (.leaf true) (.leaf false)
+
+/-- Commit to `leaves` and open the leaf `idx` to the claimed value `r` with the honest
+authentication path. The run returns the verifier's decision. -/
+private def merkleOpening (idx : SkeletonLeafIndex (.internal .leaf .leaf)) (r : Bool) :
+    ProbComp Bool :=
+  simulateQ (unifFwdAnswerImpl hash) do
+    let pp ← merkle.setup
+    let (cm, aux) ← merkle.commit pp leaves
+    let decision ← merkle.interact (ChallengeSampler.uniform merkle) idx (pp, cm, r)
+      (merkle.prover idx pp cm r leaves aux)
+    decision
+
+-- Each leaf opens to its value, and the altered value is rejected.
+/-- info: [(true, false), (true, false)] -/
+#guard_msgs in
+#eval do
+  let left : SkeletonLeafIndex (.internal .leaf .leaf) := .ofLeft .ofLeaf
+  let right : SkeletonLeafIndex (.internal .leaf .leaf) := .ofRight .ofLeaf
+  let leftHonest ← OracleComp.runIO (merkleOpening left true)
+  let leftWrong ← OracleComp.runIO (merkleOpening left false)
+  let rightHonest ← OracleComp.runIO (merkleOpening right false)
+  let rightWrong ← OracleComp.runIO (merkleOpening right true)
+  return [(leftHonest, leftWrong), (rightHonest, rightWrong)]
+
+/-! ### A concrete generic group bound -/
+
+open GroupModel in
+/-- A generic strategy without group operations. It claims the values `0` and `1` at the point
+`0`, outputs the handle of `ck 0` as the commitment and the first proof, and omits the second
+proof, which defaults to zero. -/
+private def genericForgery : KZG.Generic.Adversary F (List (F × F)) := fun _ =>
+  pure ⟨[(0, 0), (0, 1)], fun | .g₁ => [0, 0] | .g₂ => [] | .gₜ => []⟩
+
+/-- The executable KZG scheme for polynomials of degree at most `1` over `ZMod 101`. -/
+private abbrev kzg₁ := KZG.functionalCommitmentOfSampler e 1 1 1 (KZG.trapdoorSampler F)
+
+/-- The functional commitment adversary that makes the same two claims as `genericForgery`. It
+commits to `ck 0`, opens `(0, 0)` with the proof `ck 0` and `(0, 1)` with the proof `0`. -/
+private def forgery : kzg₁.FixedClaimAdversary 2 :=
+  ofPlainAdversary fun pp => pure (pp.1 0, ![⟨(0 : F), (0 : F), pp.1 0⟩, ⟨(0 : F), (1 : F), 0⟩])
+
+/-- The KZG projection of `forgery` is the adversary that `genericForgery` induces. -/
+private theorem toKZGAdversary_forgery (ck vk : Fin 2 → F) :
+    KZG.toKZGAdversary forgery ck vk = genericForgery.toFunctionBindingAdversary e ck vk := by
+  simp only [KZG.toKZGAdversary, forgery, toPlainAdversary_ofPlainAdversary, simulateQ_pure,
+    map_pure, KZG.Generic.Adversary.toFunctionBindingAdversary, KZG.Generic.Adversary.run,
+    GroupModel.HandleAdversary.run, GroupModel.run, genericForgery, StateT.run_pure]
+  rfl
+
+private theorem e_one_one : e 1 1 ≠ 0 := by
+  change (1 : F) * 1 ≠ 0
+  decide
+
+/-- The executable KZG scheme against `forgery`: the generic group bound with `n = 1` and
+`q = 0` is `((1 + 1) * (0 + 2 + 3) * (0 + 2 + 4) + 2) / 101 = 62 / 101`. -/
+example : kzg₁.fixedClaimBindingAdvantage (pure ()) ⟨fun t => PEmpty.elim t⟩
+      (ChallengeSampler.uniform kzg₁) 2 forgery ≤ 62 / 101 := by
+  refine (KZG.fixedClaimBindingAdvantage_le_generic_ofSampler e 1 1 e_one_one
+    (pure ()) ⟨fun t => PEmpty.elim t⟩ KZG.map_val_trapdoorSampler_evalDistEq _ forgery
+    genericForgery (fun ck vk => ?_) 0 (isQueryBoundP_pure _ _ 0)).trans_eq ?_
+  · rw [toKZGAdversary_forgery]
+  · rw [ZMod.card]
+    norm_num
+
+/-! ### A Boolean challenge through the correctness experiment
+
+The KZG and Merkle openings above have no challenges, and their runs call `interact` directly.
+The scheme `bitFC` commits to one bit by publishing it, answers every query with the data bit,
+and opens with one Boolean challenge and no prover message. Its verifier accepts exactly when
+the challenge equals `q && cm && r` for the query `q`, the commitment `cm` and the claimed answer
+`r`. The chooser `bitChooser d` picks the data `d`, and its continuation chooses the commitment
+it sees as the query. The checks run `correctnessExperiment` with the choosers for `d = true`
+and `d = false` and with the constant samplers that always draw `true` and `false`. The kernel
+checks all four decisions by `rfl`.
+
+Under one sampler the two choosers give different decisions. A run that skips the chooser and
+uses the default data and query `false`, or that uses the chooser's data and the default query,
+reaches the decision `true` only under the sampler that draws `false`. It therefore fails the
+check for `d = true` under the sampler that draws `true`. The same check fails if the run
+passes a wrong commitment to the continuation or a wrong answer to the verifier. Under one
+chooser the two samplers also give different decisions, which a run that ignores the supplied
+sampler cannot reproduce. The checks do not test the order of effects, since every computation
+in this scheme is deterministic. -/
+
+/-- The bit interface: the data is a bit, a query is a bit, and the answer is the data bit. -/
+private abbrev bitInterface : OracleInterface Bool where
+  Query := Bool
+  spec := Bool →ₒ Bool
+  answer d _ := d
+
+/-- The opening protocol spec with one Boolean challenge and no prover message. -/
+private abbrev coinProtocolSpec : ProtocolSpec := ProtocolSpec.challenge Bool ProtocolSpec.done
+
+/-- A functional commitment to one bit whose opening draws one Boolean challenge. The commitment
+is the data bit. The verifier at the query `q` accepts the statement `(pp, cm, r)` exactly when
+the challenge equals `q && cm && r`. -/
+private def bitFC : FunctionalCommitment emptySpec0 Bool bitInterface where
+  PP := Unit
+  Cm := Bool
+  Aux := Unit
+  setup := pure ()
+  commit _ d := pure (d, ())
+  openProtocolSpec _ := coinProtocolSpec
+  prover _ _ _ _ _ _ := (pure fun _ => pure ⟨⟩ : OracleComp _ (Bool → OracleComp _ PUnit))
+  verifier q := ⟨fun stmt tr => OptionT.mk (pure
+    (if (show Bool from tr.1) =
+        ((show Bool from q) && (show Bool from stmt.2.1) && (show Bool from stmt.2.2))
+      then some ⟨⟩ else none))⟩
+
+/-- The challenge sampler that always draws `b`. -/
+private def constChallenge (b : Bool) : bitFC.ChallengeSampler :=
+  fun _ => ⟨fun | ⟨.inl _, _⟩ => (pure b : ProbComp Bool)⟩
+
+/-- The chooser that picks the data `d` and then chooses the commitment it sees as the query. -/
+private def bitChooser (d : Bool) : bitFC.DataChooser :=
+  fun _ => pure (d, fun cm => pure (show Bool from cm))
+
+/-- Run the correctness experiment of `bitFC` with the chooser `bitChooser d` and the challenge
+sampler that always draws `b`. -/
+private def bitRun (d b : Bool) : ProbComp Bool :=
+  bitFC.correctnessExperiment (pure ()) ⟨fun t => PEmpty.elim t⟩ (constChallenge b)
+    (bitChooser d)
+
+/-- With the data `true` and the challenge `true`, the query, commitment and answer are `true`,
+and the verifier accepts. The kernel checks the equation by unfolding. -/
+example : bitRun true true = pure true := by rfl
+
+/-- With the data `false` and the challenge `true`, the verifier expects the challenge `false`
+and rejects. -/
+example : bitRun false true = pure false := by rfl
+
+/-- With the data `true` and the challenge `false`, the verifier expects the challenge `true`
+and rejects. -/
+example : bitRun true false = pure false := by rfl
+
+/-- With the data `false` and the challenge `false`, the verifier accepts. -/
+example : bitRun false false = pure true := by rfl
+
+end FunctionalCommitmentTest

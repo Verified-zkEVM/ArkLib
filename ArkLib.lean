@@ -84,6 +84,7 @@ public import ArkLib.Commitments.Functional.KZG.Security
 public import ArkLib.Commitments.FunctionalCommitment.Basic
 public import ArkLib.Commitments.FunctionalCommitment.JointBinding
 public import ArkLib.Commitments.FunctionalCommitment.Merkle
+public import ArkLib.Commitments.FunctionalCommitment.MerkleBinding
 public import ArkLib.Commitments.FunctionalCommitment.OneMessage
 public import ArkLib.Commitments.FunctionalCommitment.Security
 public import ArkLib.Commitments.Ordinary.Ajtai.Simple
@@ -1065,6 +1066,7 @@ public import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.Gua
 public import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.Homogeneous
 public import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.Layout
 public import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.LayoutBlockFinder
+public import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.LayoutTreeFinder
 public import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.LayoutVecTree
 public import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.NoChallenge
 public import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.Package
@@ -1358,6 +1360,11 @@ public import ArkLib.ProofSystem.VanishingCheck.Univariate.GeneratorBatch
 public import ArkLib.ProofSystem.VanishingCheck.Univariate.GrandProduct
 public import ArkLib.ProofSystem.VanishingCheck.Univariate.Residual
 public import ArkLib.ProofSystem.VanishingCheck.Univariate.ZeroTest
+public import ArkLib.ProofSystem.Whir.Claim
+public import ArkLib.ProofSystem.Whir.Constrained
+public import ArkLib.ProofSystem.Whir.LaneCode
+public import ArkLib.ProofSystem.Whir.ProductEncoding
+public import ArkLib.ProofSystem.Whir.Weight
 public import ArkLib.Relation.Basic
 public import ArkLib.Relation.OracleBundle
 public import ArkLib.Relation.OracleInterface

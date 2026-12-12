@@ -39,6 +39,10 @@ The [paper page](../../../../../../docs/kb/papers/CWYZ26.md) records the corresp
 ## Main statements
 
 * `ReedSolomon.sub_le_affinePersistenceThreshold`: `(√ρ + η / 2) n - e ≤ B`.
+* `ReedSolomon.mul_card_constraintSupport_lt_card_monomialSupport_iff`: for `M` given by (4.1),
+  the full-constraint surplus is equivalent to (4.5) with natural subtraction.
+  Theorem 4.10 of [CWYZ26] assumes both (4.1) and `M ≥ 1`. Together these conditions make
+  both factors in each term of the unknown count positive.
 * `ReedSolomon.AffineParams.surplus`: more unknowns than constraints.
 * `ReedSolomon.AffineParams.ceil_add_mul_yzBudget_le`: the budgets fit, `U + e D ≤ m A`.
 * `ReedSolomon.AffineParams.mul_yzBudget_le`: `e D ≤ m A`.
@@ -63,6 +67,7 @@ The parameters are those of Lemma 4.2 and Section 4.1 of [CWYZ26].
 Appendix A of [CWYZ26] uses them with `e = n / q₀` and the univariate degree `ρ n`.
 The sufficient surplus sums constraints over all `s < m`.
 The count (4.5) stops at `min(m - 1, M)`.
+For `1 ≤ d ≤ n` and `M` given by (4.1), the two conditions are equivalent.
 The surplus theorem proves the full-constraint inequality for these parameters.
 Its key step is the paper's condition `e D ≤ m A - U` with `U = ⌈(m + 1/2) √ρ n⌉`.
 
@@ -118,6 +123,72 @@ theorem sub_le_affinePersistenceThreshold (d n e : ℕ) (η : ℝ) :
       (affinePersistenceThreshold d n e η : ℝ) + e := by
     exact_mod_cast hle
   linarith [Nat.le_ceil ((√((d : ℝ) / n) + η / 2) * n)]
+
+/-- The full-constraint surplus is equivalent to the paper's interpolation inequality
+`n ∑_{s ≤ min(m - 1, M)} (m - s)(D - s + 1) < ∑_{j ≤ M} (m A - D - d j)(D - j + 1)`,
+for `1 ≤ d ≤ n` and `M = min D ((m A - D - 1) / d)`, with subtraction and division in `ℕ`.
+Both inequalities count the same unknowns. If also `M ≥ 1`, the formula for `M` gives
+`m A ≥ D + d M + 1` and `M ≤ D`. Thus both factors in the right-hand sum are positive
+for every `j ≤ M`.
+The constraint counts differ only when `M < min(m - 1, D)`.
+Then `m A - D - d j ≤ (M + 1 - j) d ≤ n (m - j)` for every `j ≤ M`, so both inequalities fail. -/
+theorem mul_card_constraintSupport_lt_card_monomialSupport_iff {n d A m D M : ℕ}
+    (hd : 1 ≤ d) (hdn : d ≤ n) (hM : M = min D ((m * A - D - 1) / d)) :
+    n * (constraintSupport m (D + 1)).card <
+        (monomialSupport d (m * A - D) (M + 1) (D + 1)).card ↔
+      n * ∑ s ∈ Finset.range (min (m - 1) M + 1), (m - s) * (D - s + 1) <
+        ∑ j ∈ Finset.range (M + 1), (m * A - D - d * j) * (D - j + 1) := by
+  have hMD : M ≤ D := hM ▸ min_le_left _ _
+  have hmono : (monomialSupport d (m * A - D) (M + 1) (D + 1)).card =
+      ∑ j ∈ Finset.range (M + 1), (m * A - D - d * j) * (D - j + 1) := by
+    rw [card_monomialSupport]
+    refine Finset.sum_congr rfl fun j hj ↦ ?_
+    rw [Finset.mem_range] at hj
+    rw [show D + 1 - j = D - j + 1 by omega]
+  -- The paper's constraint rows are among the full ones.
+  have hrow : ∀ s ∈ Finset.range (min (m - 1) M + 1),
+      (m - s) * (D - s + 1) = (D + 1 - s) * (m - s) := by
+    intro s hs
+    rw [Finset.mem_range] at hs
+    rw [show D + 1 - s = D - s + 1 by omega, Nat.mul_comm]
+  have hle : ∑ s ∈ Finset.range (min (m - 1) M + 1), (m - s) * (D - s + 1) ≤
+      (constraintSupport m (D + 1)).card := by
+    rw [Finset.sum_congr rfl hrow, card_constraintSupport]
+    rcases Nat.eq_zero_or_pos m with rfl | hm
+    · simp
+    · exact Finset.sum_le_sum_of_subset (Finset.range_subset_range.mpr (by omega))
+  rw [hmono]
+  refine ⟨fun h ↦ (Nat.mul_le_mul_left n hle).trans_lt h, fun h ↦ ?_⟩
+  by_cases hcase : m - 1 ≤ M ∨ M = D
+  · -- The constraint rows of order above `min(m - 1, M)` vanish.
+    convert h using 2
+    rw [Finset.sum_congr rfl hrow, card_constraintSupport]
+    rcases Nat.eq_zero_or_pos m with rfl | hm
+    · simp
+    refine (Finset.sum_subset (Finset.range_subset_range.mpr (by omega)) fun s hs hs' ↦ ?_).symm
+    rw [Finset.mem_range] at hs hs'
+    rw [show D + 1 - s = 0 by omega, zero_mul]
+  · -- Otherwise each monomial row is at most `n` times the matching constraint row.
+    exfalso
+    push Not at hcase
+    obtain ⟨hMm, hMD'⟩ := hcase
+    have hMeq : M = (m * A - D - 1) / d := by
+      rw [hM] at hMD' ⊢
+      exact min_eq_right (le_of_not_ge fun h' ↦ hMD' (min_eq_left h'))
+    have hc : m * A - D ≤ d * (M + 1) := by
+      have := Nat.lt_mul_div_succ (m * A - D - 1) (Nat.lt_of_lt_of_le Nat.zero_lt_one hd)
+      rw [← hMeq] at this
+      omega
+    refine absurd h (not_lt.mpr ?_)
+    rw [show min (m - 1) M = M by omega, Finset.mul_sum]
+    refine Finset.sum_le_sum fun j hj ↦ ?_
+    rw [Finset.mem_range] at hj
+    have h1 : m * A - D - d * j ≤ d * (M + 1 - j) := by
+      rw [Nat.mul_sub]; exact Nat.sub_le_sub_right hc _
+    have h2 : d * (M + 1 - j) ≤ n * (m - j) := Nat.mul_le_mul hdn (by omega)
+    calc (m * A - D - d * j) * (D - j + 1) ≤ n * (m - j) * (D - j + 1) :=
+          Nat.mul_le_mul_right _ (h1.trans h2)
+      _ = n * ((m - j) * (D - j + 1)) := Nat.mul_assoc _ _ _
 
 /-- The standing hypotheses on the degree `d`, the length `n`, the multiplier degree `e` and the
 slack parameter `η`. -/

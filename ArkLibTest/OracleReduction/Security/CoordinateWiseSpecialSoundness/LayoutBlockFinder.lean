@@ -17,7 +17,8 @@ second over `ZMod 3` and thresholds `(3, 2)`, so `1 + 2 + 1 = 4` children.
   vectors differing in one coordinate only, does not, and neither does a family with a repeated
   vector, whose image has three members instead of four.
 * `Block.error` and `Block.arity` read in `ℝ≥0∞` are `2/5 + 1/3` and `4`, and VCVio's block finder
-  meets its contract at these values. Over an empty alphabet the cast of the error is not the
+  meets its contract at these values (`Block.isFinder_blockFinder`), with the computable sampler
+  the points' `FinEnum` instance gives. Over an empty alphabet the cast of the error is not the
   finder's error, so the nonemptiness hypothesis of `Block.coe_error` is needed.
 * `CoordEq` unfolds to `Function.DiffersOnlyAt`.
 -/
@@ -57,9 +58,8 @@ example : ¬ IsBlockSpecialSound k (Finset.univ.image repeated') := fun h =>
 example : Function.DiffersOnlyAt (0 : Fin 2) (vec 0 0) (vec 1 0) :=
   (by decide : CoordEq (0 : Fin 2) (vec 0 0) (vec 1 0))
 
-instance (u : Fin 2) : Nonempty (alph u) := Block.Admissible.nonempty block block_admissible u
-
-noncomputable instance : SampleableType block.Point := SampleableType.piOfFintype alph
+/-- The points of the block have the computable sampler of their `FinEnum` instance. -/
+example : SampleableType block.Point := inferInstance
 
 /-- The error of the block is `2/5 + 1/3 = 11/15`. -/
 theorem error_block : block.error = 11 / 15 := by
@@ -83,14 +83,13 @@ example : ((block.arity : ℕ) : ℝ≥0∞) = 1 + (2 + 1) := by
   simp [k]
 
 /-- VCVio's block finder of the block meets the finder contract at error `11/15` and cost `4`,
-through the two casts. -/
+evaluated from the statement of `Block.isFinder_blockFinder`. -/
 example : Rewinding.IsFinder
     (fun ρ X => IsBlockSpecialSound block.threshold X ∧ ∀ c ∈ X, ρ c = true)
     (OracleComp.blockFinder (S := block.Alphabet) block.threshold)
     (((11 / 15 : ℚ≥0) : ℝ≥0) : ℝ≥0∞) 4 := by
-  have h := OracleComp.isFinder_blockFinder (S := block.Alphabet) block.threshold
-  rw [← Block.coe_error block (Block.Admissible.nonempty block block_admissible),
-    ← Block.coe_arity, error_block, show block.arity = 4 by decide] at h
+  have h := block.isFinder_blockFinder
+  rw [error_block, show block.arity = 4 by decide] at h
   exact_mod_cast h
 
 /-- A block with one coordinate over the empty alphabet and threshold `2`. -/
