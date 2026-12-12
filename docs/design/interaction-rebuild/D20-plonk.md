@@ -452,6 +452,36 @@ abbrev powerBatch (polys : Fin k → Stmt → In.Data → F<(d + 1)) (B : Residu
 - **Knowledge.** `generatorBatch_rbrKnowledgeSoundness` follows from the soundness theorem by
   `Choreo.rbrKnowledgeSoundness_of_rbrSoundness` (`Choreo/Knowledge.lean:312`), with witness `Unit`.
 
+**The shared soundness lemma (follow-up 2 on #1769).** Spartan's `batch` and the zero-check's
+`drawEqPoint` have the same shape as `generatorBatch`: the verifier draws one seed, and the output
+claim combines the input claims with the weights of a generator. The first PR of follow-up 2
+states this shape once and proves its soundness once.
+
+- `ArkLib/ProofSystem/Batching/Generator.lean` defines
+  `Batching.IsGeneratorBatch G stage inputLanguage outputLanguage`, for any oracle script `stage`
+  on `OracleProtocol.challenge S .done`, with any output and any prover state. It holds when
+  every false input claim `q` has a nonzero error vector `v` such that the output claim of `stage`
+  at a seed `σ`, read through `Choreo.eval`, lies in `outputLanguage` only when `G σ ⬝ᵥ v = 0`.
+- `Batching.IsGeneratorBatch.rbrSoundness` turns it into round-by-round soundness with error `ε` at
+  the seed, from the pointwise bound `hG` of `generatorBatch_rbrSoundness`.
+  `IsGeneratorBatch.rbrSoundness_of_isZeroEvading` takes `IsZeroEvadingGenerator G ε` instead.
+- The module lives under `ProofSystem` because `ArkLib/Interactive` does not import the
+  coding-theory library. `VanishingCheck` and `Sumcheck` both import it without importing each
+  other.
+- `generatorBatch_rbrSoundness` keeps its statement. Its proof is now
+  `isGeneratorBatch_generatorBatch` followed by the shared lemma. The error vector holds the values
+  of the family at a point of `H` where some polynomial is nonzero
+  (`Polynomial.exists_ne_zero_forall_zeroOn_generatorBatch_dotProduct`).
+- `ProximityGenerator/ZeroEvading.lean` adds the two generators of the other stages, with their
+  pointwise bounds and zero-evasion statements: `independentGenerator ℓ R` (`ρ ↦ ρ`, error
+  exactly `1 / |F|`) and `eqGenerator R k` (weights `eq(τ, y)` on `{0, 1}^k`, error `k / |F|`,
+  over any finite integral domain). The eq generator and the monomial generators both use one bound
+  for linearly independent polynomial families, `prob_dotProduct_polynomialGenerator_eq_zero_le`.
+  It needs `MvPolynomial.linearIndependent_eqPolynomial_zeroOne` (`Data/MvPolynomial/Multilinear`).
+- A later PR proves `IsGeneratorBatch` for Spartan's `batch` (error vector
+  `v - rowValuesAt pp x o`) and for `drawEqPoint` (error vector: the values of the summand on the
+  cube) and rebuilds their soundness theorems on the shared lemma.
+
 **The batch carrier.** The inputs are in `F<(d + 1)`, and the batch must stay there. The legacy
 `GeneratorBatch.batch` (`Data/Polynomial/GeneratorBatch.lean:160`) returns
 `FiniteDomainQuotient.Poly F d'` for input cutoff `d'`. Applied at `d' = d + 1`, it would return
