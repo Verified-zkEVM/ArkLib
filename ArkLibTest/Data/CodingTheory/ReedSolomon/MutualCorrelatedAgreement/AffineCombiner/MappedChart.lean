@@ -28,8 +28,9 @@ cube root. The challenges are pairs over `𝔽₃`, or any finite type sent inje
   `L x² - H` is nonzero of degree at most 3 for every admissible `H / L`, so it has at most three
   roots. The count gives at most `(7 · 2 / 3)² = 196 / 9` of the `49` challenges.
 * The agreement cut of the family `(1, X)`, the evaluation at a position and the Reed–Solomon
-  target has degree at most `2 s d h`. At the chart point of a root it vanishes exactly at the
-  agreement positions. These specialize the general chart cut to the affine factor count.
+  target has degree at most `2 s d h`. At the chart point of a root, at a center where the
+  separant is nonzero, it vanishes exactly at the agreement positions. These specialize the
+  general chart cut to the affine factor count.
 
 ## References
 
@@ -189,8 +190,9 @@ example (domain : ι ↪ E) (f g : ι → E) (c : E) (R : MvPolynomial AffineVar
     ((MvPolynomial.totalDegree_rename_le _ _).trans
       (totalDegree_affineChartTarget_le domain f g (RingHom.id E) s i))
 
--- At the chart point of a simple root `expand s P` along `α' + β' X`, the agreement cut at a
--- position vanishes exactly when `P` agrees with `f + (α' ^ s + β' ^ s x) g` there.
+-- At the chart point of a simple root `expand s P` along `α' + β' X`, at a center where the
+-- separant is nonzero, the agreement cut at a position vanishes exactly when `P` agrees with
+-- `f + (α' ^ s + β' ^ s x) g` there.
 example (domain : ι ↪ E) (f g : ι → E) (c : E) (R : MvPolynomial AffineVar E) {p r d : ℕ}
     [ExpChar E p] {α' β' : E} {P : E[X]} (hP : P.degree ≤ d)
     (hroot : multiplierEval (affineMultiplier α' β') (expand E (p ^ r) P) R = 0)

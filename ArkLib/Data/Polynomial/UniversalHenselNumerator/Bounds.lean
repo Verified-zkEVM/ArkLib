@@ -41,7 +41,7 @@ with `E(0) = 0` gives the power series `ε` with `s ε(w) = E(s² w)`, whose coe
 This file proves two facts about the recurrence.
 
 * Correctness: over an integral domain, if `s ≠ 0`, the outer degree of `Rshift` is at most
-  `d`, and `ε` has zero constant term and solves `Rshift(s² w, s ε(w)) = 0`, then
+  `d`, and the polynomial `ε` has zero constant term and solves `Rshift(s² w, s ε(w)) = 0`, then
   `ε_n = N_n` for every `n ≥ 1`.
 * Degrees: with coefficients in `MvPolynomial σ K`, if `deg A_{a,b} + b ≤ h` for `b ≤ d` and
   `deg s ≤ h - 1`, then `deg N_n ≤ 1 + (2n - 1)(h - 1)` for every `n ≥ 1`. The subtractions
@@ -123,8 +123,9 @@ variable {K : Type*} [CommRing K] [IsDomain K]
 /-- The coefficients of a root are the numerators.
 
 Let the slope `s` be the nonzero coefficient of `W ^ 0 U ^ 1`, and let the outer degree of
-`Rshift` be at most `d`. If `ε` has zero constant term and `Rshift(s² w, s ε(w)) = 0`, then
-the coefficient of `w ^ n` in `ε` is `numerators Rshift s d n` for every `n ≥ 1`. -/
+`Rshift` be at most `d`. If the polynomial `ε` has zero constant term and
+`Rshift(s² w, s ε(w)) = 0`, then the coefficient of `w ^ n` in `ε` is `numerators Rshift s d n`
+for every `n ≥ 1`. -/
 theorem eq_numerators_of_root (Rshift : K[X][X]) (s : K) (hs : s ≠ 0)
     (h01 : (Rshift.coeff 1).coeff 0 = s) {d : ℕ} (hd : Rshift.natDegree ≤ d)
     (ε : K[X]) (hε0 : ε.coeff 0 = 0)
