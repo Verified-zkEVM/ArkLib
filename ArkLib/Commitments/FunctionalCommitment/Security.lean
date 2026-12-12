@@ -70,10 +70,10 @@ papers in detail.
   sampler `chal` when there is no shared oracle (`ambient = emptySpec0`), the error is `0`, and
   `Adv` contains the constant chooser `fixed d (fun _ _ => pure q)` for every data `d` and query
   `q`. KZG10 openings have no challenges. For openings with challenges, the requirement covers
-  every challenge only if `chal` has full support, and the acceptance probability matches an
-  interactive paper definition only if `chal` is uniform. A class that omits some of these
-  choosers, or a positive error, can weaken the guarantee: the probability averages over setup
-  and the chooser, and rare failures are allowed.
+  every challenge only if `chal` has full support. A uniform `chal` matches the challenge law
+  of an interactive paper definition. A class that omits some of these choosers, or a positive
+  error, can weaken the guarantee: the probability averages over setup and the chooser, and rare
+  failures are allowed.
 * **Binding.** The winning event of the fixed-claim binding game is the event of function
   binding in [CGKY25] Definition 3.17: one commitment, every opening accepted, and no data
   consistent with all claims. Definition 3.17 bounds this event over all security parameters,

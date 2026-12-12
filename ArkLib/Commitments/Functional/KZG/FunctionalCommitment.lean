@@ -65,8 +65,12 @@ The winning event, the advantages and the security predicates are mathematical.
 
 KZG has no shared oracle, and correctness holds with error `0` for every class of choosers.
 Applied to the class of all constant choosers, it gives the evaluation clause of correctness in
-[KZG10] Definition 5 for every honest output. The scheme agrees with the
-construction of KZG as a functional commitment in [CGKY25] Construction 9.5 on honest inputs.
+[KZG10] Definition 5 for every honest output. For the same paper parameters, the same trapdoor
+and a true answer, setup, commit, the honest proof and the check agree with the construction of
+KZG as a functional commitment in [CGKY25] Construction 9.5. Agreement in distribution also
+needs a sampler with the distribution of `SDH.sampleTrapdoor`, the uniform distribution on
+nonzero field elements. A sampler that always returns `1` gives the same algorithms with a
+different setup distribution.
 
 KZG openings have one message and no challenges. The adversary fixes all claims and provers
 before any opening runs. The winning event of the fixed-claim game is the event of function
