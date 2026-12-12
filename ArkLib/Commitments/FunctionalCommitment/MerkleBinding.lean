@@ -37,7 +37,10 @@ probability is at most `q.choose 2 / Fintype.card α`.
 
 The bound counts the hash queries of the adversary, including the queries that its opening provers
 make, and at most `s.depth` hash queries of the verifier for each of the `L` claims. Private coins
-do not count.
+do not count. The query bound `IsQueryBoundP` counts repeated queries of the same input, and it
+must hold on every branch of oracle answers, including answers that a random oracle could not give
+because they disagree with earlier answers to the same input. A bound on the runs of a consistent
+random oracle alone does not suffice.
 
 ## Main statements
 
