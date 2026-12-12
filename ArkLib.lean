@@ -692,6 +692,7 @@ public import ArkLib.Data.Lattices.CyclotomicRing.Subfield.Packing
 public import ArkLib.Data.Lattices.CyclotomicRing.Subfield.TraceInnerProduct
 public import ArkLib.Data.Lattices.CyclotomicRing.Subfield.TraceVanishing
 public import ArkLib.Data.Lattices.ModuleSIS
+public import ArkLib.Data.Lattices.SignedShell
 public import ArkLib.Data.Lattices.Vectors
 public import ArkLib.Data.List.NetMult
 public import ArkLib.Data.Matrix.Basic

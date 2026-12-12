@@ -8,6 +8,7 @@ canonical_url: https://eprint.iacr.org/2026/1983
 source_metadata: ../sources/DBKVBGLZT26/metadata.yml
 status: seeded
 related_modules:
+  - ArkLib/Data/Lattices/SignedShell.lean
   - ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Layout.lean
   - ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/BlockStructure.lean
   - ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/LayoutVecTree.lean
@@ -29,6 +30,11 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
 
 ## What ArkLib Uses From This Paper
 
+- **Section 3.2 and Appendix H.2 (fixed-weight signed challenges).** Section 3.2 allows any finite
+  set of positive magnitudes. Appendix H.2 specializes to integer coefficients with exactly `a`
+  entries of magnitude one, `b` of magnitude two, and zeros elsewhere. For `w = a + b`,
+  Equation (291) on p. 154 gives the size of this base family before filtering,
+  $\binom{d}{w}\binom{w}{b}2^w$.
 - **Corollary 10.11 (heterogeneous-coordinate CWSS accounting).** A round samples a tuple over
   sets `X_{i,u}` and needs `k_{i,u}` distinct values at coordinate `u`. ArkLib renders the star
   condition as `CoordinateWise.IsBlockSpecialSoundFamily`, one star with an alphabet and a
@@ -48,6 +54,9 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
 
 ## Main ArkLib Touchpoints
 
+- `ArkLib.Lattices.SignedIndex.mem_vectors` characterizes the integer vectors in the enumeration
+  by their coefficient magnitudes and counts. `ArkLib.Lattices.SignedIndex.card_vectors` proves
+  Equation (291). [Lean module](../../../ArkLib/Data/Lattices/SignedShell.lean)
 - [`ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Layout.lean`](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/Layout.lean)
   defines blocks and layouts, with the special layouts and their arities.
 - [`ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/BlockStructure.lean`](../../../ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/BlockStructure.lean)
@@ -94,6 +103,9 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
 
 ## Known Divergences From ArkLib
 
+- The paper describes challenges in the ring and assumes `1 ≤ a + b ≤ d`. The Lean statements
+  concern their integer coefficient vectors for all natural `d`, `a`, and `b`. When `a + b = 0`,
+  the shell contains just the zero vector. When `a + b > d`, it is empty.
 - `BlockCWSSStructure` is a temporary name. It coexists with `CWSSStructure` while the consumers
   of the latter move over. Then it takes the name `CWSSStructure`, and today's structure becomes
   `HomogeneousCWSSStructure`. The star family carries the temporary name
@@ -109,6 +121,8 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
 
 ## Open Formalization Gaps
 
+- Relating the integer shell to ring elements, sampling challenges, and certifying a lower bound
+  on the number of challenges accepted by the operator-norm filter.
 - The knowledge error and expected tree size of Corollary 10.11 and Lemma 10.14 (i) as statements
   about an extractor. The block star step exists in VCVio (`OracleComp.blockFinder`); this still
   needs the multi-round block finder in VCVio and the legacy rewinding instance of
