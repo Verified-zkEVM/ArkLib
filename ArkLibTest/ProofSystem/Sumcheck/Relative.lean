@@ -7,6 +7,7 @@ import ArkLib.ProofSystem.Sumcheck.Relative.Loop
 import ArkLibTest.ProofSystem.Sumcheck.Relative.BindingOrder
 import ArkLibTest.ProofSystem.Sumcheck.Relative.Challenge
 import ArkLibTest.ProofSystem.Sumcheck.Relative.CodecEvals
+import ArkLibTest.ProofSystem.Sumcheck.Relative.Weighted
 import Mathlib.Algebra.Field.ZMod
 
 /-!
