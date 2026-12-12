@@ -25,9 +25,10 @@ committer keeps that whole tree, and the opening proof at `idx` is the authentic
 ## Main statements
 
 * `FunctionalCommitment.Merkle.correctness` gives adaptive correctness with error `0` from
-  every starting cache of the lazy random oracle ([KZG10] Definition 5, evaluation clause).
-* `FunctionalCommitment.Merkle.exists_leafData_of_agree` builds leaf data that agrees with
-  every claim when claims at the same leaf index never disagree. A binding proof uses it to
+  every starting cache of the lazy random oracle. This is the acceptance of honest evaluation
+  openings that [KZG10] Definition 5 requires, stated as a probability over the game.
+* `FunctionalCommitment.Merkle.exists_leafData_of_agree` shows that the claims are
+  `ConsistentData` when claims at the same leaf index never disagree. A binding proof uses it to
   turn a winning output into two claims that disagree at one leaf.
 
 ## References
@@ -100,7 +101,7 @@ theorem correctness [SampleableType α] (cache : (InductiveMerkleTree.spec α).Q
   refine le_of_eq (Eq.symm ?_)
   have key := (prEvent_eq_one_simulateQ_romImpl_run_iff
     ((functionalCommitment α s).correctnessGame chal chooser) cache (fun b => b = true)).2 ?_
-  · simp only [correctnessExperiment, runGame, LawfulMonad.pure_bind, StateT.run'_eq,
+  · simp only [correctnessExperiment, runGame_eq, LawfulMonad.pure_bind, StateT.run'_eq,
       Functor.map_map]
     exact key
   intro f _
@@ -119,15 +120,17 @@ theorem correctness [SampleableType α] (cache : (InductiveMerkleTree.spec α).Q
 /-! ### Leaf data from consistent claims -/
 
 omit [DecidableEq α] in
-/-- If claims at the same leaf index always claim the same value, some leaf data agrees with
-every claim. The value `x₀` fills the leaves that no claim mentions. -/
-theorem exists_leafData_of_agree {L : ℕ} (x₀ : α) (claims : Fin L → SkeletonLeafIndex s × α)
+/-- If claims at the same leaf index always claim the same value, some leaf data answers every
+claim (`ConsistentData`). The value `x₀` fills the leaves that no claim mentions. -/
+theorem exists_leafData_of_agree {L : ℕ} (x₀ : α)
+    (claims : Fin L → (q : (leafInterface α s).Query) × (leafInterface α s).spec q)
     (hagree : ∀ i j, (claims i).1 = (claims j).1 → (claims i).2 = (claims j).2) :
-    ∃ d : LeafData α s, ∀ i, d.get (claims i).1 = (claims i).2 := by
+    ConsistentData claims := by
   classical
   refine ⟨LeafData.ofFun s fun idx =>
     if hex : ∃ i, (claims i).1 = idx then (claims hex.choose).2 else x₀, fun i => ?_⟩
   have hex : ∃ j, (claims j).1 = (claims i).1 := ⟨i, rfl⟩
+  change LeafData.get _ _ = _
   rw [LeafData.get_ofFun, dite_eq_left_of_eq_true (eq_true hex)]
   exact hagree _ _ hex.choose_spec
 
