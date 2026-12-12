@@ -13,7 +13,7 @@ public import ArkLib.Interactive.Composition
 
 The adversary sends each claim after it has seen the challenges from all preceding openings.
 One prover controls the resulting interaction. The verifier checks the claims in order after
-the last opening, so its oracle calls cannot influence the prover's later claims.
+the last opening. Its oracle calls therefore cannot influence the prover's later claims.
 -/
 
 @[expose] public section
@@ -39,7 +39,7 @@ abbrev JointAdversary (L : ℕ) :=
 
 namespace JointBinding
 
-/-- The sampler draws a value for each challenge occurrence in the protocol. -/
+/-- The sampler draws a value for each challenge occurrence in the protocol spec. -/
 abbrev Draw (s : ProtocolSpec) :=
   (c : ChallengeNode plainRoles s) → OracleComp (unifSpec + ambient) (challengeSpec plainRoles s c)
 
@@ -308,11 +308,7 @@ variable (setup : OracleComp (unifSpec + ambient) PP)
 theorem noOpeningChallenges_oneMessage :
     (oneMessage setup commit prove check).NoOpeningChallenges := by
   intro q
-  constructor
-  rintro ⟨c, h⟩
-  rcases c with _ | ⟨_, c⟩
-  · cases h
-  · exact c.elim
+  infer_instance
 
 /-- On a one-message scheme the translated fixed adversary has the joint adversary's advantage. -/
 theorem fixedClaimBindingAdvantage_toFixedClaim_oneMessage {σ : Type} (init : ProbComp σ)
