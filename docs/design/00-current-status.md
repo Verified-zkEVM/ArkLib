@@ -485,7 +485,7 @@ only, an upstream limit of VCVio's `ProbComp` that the module docstring of
 ## Legacy oracle-reduction layer
 
 `ArkLib/OracleReduction/` uses `ProtocolSpec n`. The protocol developments on `main` (FRI, Binius,
-ring switching, Plonk, Hachi and others) use this layer; their status is on the public
+ring switching, Hachi and others) use this layer; their status is on the public
 [roadmap](../../ROADMAP.md). The following legacy results matter for interaction-layer design.
 
 - **One round-by-round notion.** `Verifier.rbrSoundness` and `Verifier.rbrKnowledgeSoundness`
@@ -508,7 +508,7 @@ ring switching, Plonk, Hachi and others) use this layer; their status is on the 
   round-by-round knowledge soundness for binary and finite chains. `Security/GuardedBridges.lean`
   and `Security/GuardedSoundness.lean` derive ordinary knowledge soundness and soundness from
   round-by-round guarantees of a guarded verifier, with the sum of the per-challenge errors.
-- **End-to-end protocols.** Plonk, Binary Basefold, FRI-Binius and the full Sumcheck
+- **End-to-end protocols.** Binary Basefold, FRI-Binius and the full Sumcheck
   reduction obtain ordinary knowledge soundness through these guarded interfaces; their theorems
   and error bounds are on the public [roadmap](../../ROADMAP.md). For interaction-layer design, they
   fix the statements and errors that a port must reproduce or relate to.
@@ -523,11 +523,10 @@ The preserved `archive/oracle-reduction-v2-pre-split` branch contains the earlie
 prototype and protocol ports (FRI, Spartan, Fiat–Shamir, BCS, boundary transport, security
 notions). It is a source bank, not a merge base. Its code uses pre-`TypeTree` PolyFun names and
 older VCVio semantics, so each port is rewritten and re-audited on a fresh ArkLib base.
-Plonk is end-to-end on the legacy layer. Its interaction-layer port has a first shared piece: the
-polynomial oracles of the batching and quotient components are CompPoly's
-`CPolynomial.DegreeLT`, which answers evaluation queries through
-`Relation/OracleInterface/CPolynomial.lean`. The protocol stages are not ported yet. Spartan
-exists only on the interaction layer (see above); the legacy Spartan is deleted.
+Plonk and Spartan exist only on the interaction layer. Plonk is the `protocol` block `Plonk.plonk`
+of design record D20, and the legacy Plonk reductions are deleted. The clean Plonk mathematics in
+the subfolders of `ProofSystem/Plonk/` remains. The legacy Spartan is
+deleted (see above).
 
 ## Where the remaining work is specified
 

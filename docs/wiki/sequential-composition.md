@@ -118,7 +118,7 @@ Binary Basefold's core interaction composes all its rounds this way.
 
 `Security/GuardedBridges.lean` derives ordinary knowledge
 soundness from a guarded verifier's round-by-round knowledge guarantee, with the sum of the
-per-challenge errors. Sumcheck, Packing, Binary Basefold and Plonk use the proved
+per-challenge errors. Sumcheck, Packing and Binary Basefold use the proved
 completeness interfaces above. Each client supplies its own component and honest-oracle premises.
 Binary Basefold's `General.lean` composes its actual core and query through the proved guarded
 completeness and RBR interfaces. Its completeness premise is strict honest encoding;
@@ -132,12 +132,9 @@ sumcheck. `Hachi/HonestChain.lean` contains the prefix certificates; `Hachi/Corr
 composes the commitment-input adapter, chain, and terminal check. Its folded-witness width `τ`
 and bounded decomposition are parameters of these certificates.
 
-Plonk composes its four stages with `OracleReduction.seqCompose` and
-`OracleVerifier.seqComposeGuardedForm` (`ProofSystem/Plonk/Assembly/Reduction.lean`).
-`Plonk.Assembly.oracleReduction_completeness` has completeness error `3n / |F|`, and
-`Plonk.Assembly.oracleVerifier_knowledgeSoundnessWith` has knowledge error `(7n - 3) / |F|` with the
-designated table extractor. `Plonk.Assembly.Circuit.oracleVerifier_knowledgeSoundnessWith` extracts
-the original circuit witness with error `(7(ℓ + n) - 3) / |F|`.
+PLONK is written on the interaction layer, not on this one. The block `Plonk.plonk`
+(`ProofSystem/Plonk/Protocol.lean`) composes its five stages, and `Plonk.plonk_eq_bind` states
+the composition with `Choreo.bind`.
 
 Binius derives ordinary knowledge soundness from its guarded round-by-round results:
 `Binius.BinaryBasefold.FullBinaryBasefold.fullOracleVerifier_knowledgeSoundness` for Binary
