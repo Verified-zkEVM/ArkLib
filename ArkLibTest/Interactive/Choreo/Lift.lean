@@ -43,7 +43,8 @@ open Choreo.BasicTests
 /-! ### 1. A lifted script in a block -/
 
 /-- The protocol of the inner script: one public message. -/
-abbrev msgProto : OracleProtocolSpec := OracleProtocolSpec.message ℕ fun _ => OracleProtocolSpec.done
+abbrev msgProto : OracleProtocolSpec := OracleProtocolSpec.message ℕ fun _ =>
+    OracleProtocolSpec.done
 
 /-- The protocol of the outer script: the inner protocol, then the empty tail. -/
 abbrev outerProto : OracleProtocolSpec := FreeM.append msgProto fun _ => OracleProtocolSpec.done

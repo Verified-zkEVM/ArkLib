@@ -229,8 +229,8 @@ def none : (p : FreeM P Unit) → BadEventTree roles p
 
 /-- **Appended bad events.** The bad events of `b₁` on the prefix `p₁`, followed by the bad events
 `b₂ tr₁` on the suffix `p₂ tr₁.path`. The suffix events may depend on the whole prefix transcript
-`tr₁`, not only on its shape path. Below each move of `b₁` the tree records the move in the
-transcript that it passes to `b₂`. At a leaf of `b₁` it continues with `b₂` at the empty
+`tr₁`, not only on its path of the protocol spec. Below each move of `b₁` the tree records the move
+in the transcript that it passes to `b₂`. At a leaf of `b₁` it continues with `b₂` at the empty
 transcript. -/
 def append : {p₁ : FreeM P Unit} → {p₂ : Path p₁ → FreeM P Unit} →
     (b₁ : BadEventTree roles p₁) →

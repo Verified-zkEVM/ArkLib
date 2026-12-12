@@ -11,8 +11,8 @@ public import ArkLib.Interactive.Security.Implications.RoundByRound
 /-!
 # Challenge nodes and per-round errors for plain round specifications
 
-Every shape path through a round specification meets one challenge node per round. In the
-state-restoration error bound, each adversarial query contributes at most the supremum of the
+Every path of the protocol spec through a round specification meets one challenge node per round. In
+the state-restoration error bound, each adversarial query contributes at most the supremum of the
 round errors, and completion contributes their sum. In the oracle analogue,
 `Interactive.StateRestoration.Round` specifies a query interface for each prover message and a
 sampler for each challenge.
@@ -120,7 +120,7 @@ theorem keyError_le_max {StmtIn : Type} (rounds : RoundSpec n) (errors : rounds.
     rounds.keyError errors key ≤ ⨆ i, errors i :=
   rounds.roundEps_le_max errors key.2
 
-/-- The sum of the node errors on a shape path is the sum of the round errors. -/
+/-- The sum of the node errors on a path of the protocol spec is the sum of the round errors. -/
 theorem sum_challengeNodesOn (rounds : RoundSpec n) (errors : rounds.RoundErrors)
     (path : Path rounds.protocol) :
     ∑ c ∈ challengeNodesOn plainRoles rounds.protocol path, rounds.roundEps errors c =
@@ -143,7 +143,7 @@ theorem sum_challengeNodesOn (rounds : RoundSpec n) (errors : rounds.RoundErrors
           (next := fun _ => rounds.tail.protocol) rfl _ () path
       _ = _ := by rw [ih, Fin.sum_univ_succ]
 
-/-- Every shape path meets exactly as many challenge nodes as there are rounds. -/
+/-- Every path of the protocol spec meets exactly as many challenge nodes as there are rounds. -/
 theorem card_challengeNodesOn (rounds : RoundSpec n) (path : Path rounds.protocol) :
     (challengeNodesOn plainRoles rounds.protocol path).card = n := by
   have h := rounds.sum_challengeNodesOn (fun _ => 1) path
@@ -153,7 +153,7 @@ theorem card_challengeNodesOn (rounds : RoundSpec n) (path : Path rounds.protoco
 
 /-- The bound for `Q` adversarial queries plus completion is at most `Q` times the supremum
 of the round errors plus their sum. The query term uses the supremum over challenge nodes, and
-the completion term uses the supremum of the node-error sums over shape paths. -/
+the completion term uses the supremum of the node-error sums over paths of the protocol spec. -/
 theorem srError_le_rounds (rounds : RoundSpec n) (errors : rounds.RoundErrors) (Q : ℕ) :
     Q * (⨆ c, rounds.roundEps errors c) +
         (⨆ path, ∑ c ∈ challengeNodesOn plainRoles rounds.protocol path, rounds.roundEps errors c) ≤

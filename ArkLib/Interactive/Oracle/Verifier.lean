@@ -26,8 +26,9 @@ queries no other oracle. It then either rejects or outputs a statement, together
 oracles (`outputMap`). The output oracles are implemented from the input oracles and the oracle
 messages on the path.
 
-The oracles that a decision may query depend on the shape path of the run: `pathBundle` joins the
-input oracles with the oracle messages on the path of the view. An output oracle is one
+The oracles that a decision may query depend on the path of the protocol spec of the run:
+`pathBundle` joins the input oracles with the oracle messages on the path of the view. An output
+oracle is one
 `OracleMap`: concrete data, an implementation of its queries, and the equation that the two agree.
 
 `OracleVerifier.run V stmt data prover` plays the prover against the sampler. The decision then
@@ -78,7 +79,7 @@ open Interaction
 open PFunctor FreeM Interaction.TwoParty.Lens OracleComp
 
 
-/-- The oracles that a decision at the shape path `path` may query: the input oracles
+/-- The oracles that a decision at the path of the protocol spec `path` may query: the input oracles
 `inputOracles`, followed by the oracle messages on `path`. -/
 abbrev pathBundle (inputOracles : OracleBundle)
     (protocol' : OracleProtocolSpec) (path' : Path protocol') : OracleBundle :=

@@ -63,7 +63,7 @@ def sumVerifier : _root_.OracleVerifier []ₒ Unit InStmt Unit OutSum msgChal wh
 /-- A run: message `4`, challenge `9`. -/
 def msgChalRun : OracleTranscript (oracleProtocol msgChal) := ⟨(4 : Nat), ⟨(9 : Nat), ⟨⟩⟩⟩
 
-/-- The shape path of the run. -/
+/-- The path of the protocol spec of the run. -/
 abbrev msgChalPath : Path (oracleProtocol msgChal) :=
   msgChalRun.path
 

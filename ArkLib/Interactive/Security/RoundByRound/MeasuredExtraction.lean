@@ -91,7 +91,7 @@ composed step charges the step of the prefix, the leaf of the prefix and the roo
 On a fixed transcript `tr₁ ++ tr₂`, `MeasuredStages.appendProgramAlong` runs the suffix program
 along `tr₂` and, when it returns a witness, the prefix program along `tr₁`. Its budget is the sum
 of their budgets.
-`Fri/Choreo/MeasuredKnowledge.lean` instantiates them for FRI.
+`Fri/MeasuredKnowledge.lean` instantiates them for FRI.
 
 Not here yet: a uniform extractor contract for a security game, which also needs a bound on depth
 or size, and the end-to-end straight-line and state-restoration theorems with a measured

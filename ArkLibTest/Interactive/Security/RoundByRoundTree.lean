@@ -5,7 +5,7 @@ Authors: Quang Dao
 -/
 
 import ArkLib.Interactive.Security.RoundByRound.Tree
-import ArkLib.ProofSystem.Sumcheck.Relative.Loop
+import ArkLib.ProofSystem.Sumcheck.Loop
 import Mathlib.Algebra.Field.ZMod
 import Mathlib.Algebra.Polynomial.Roots
 
@@ -15,11 +15,11 @@ import Mathlib.Algebra.Polynomial.Roots
 These tests exercise `RBRSoundnessTree` on a multi-round oracle verifier and on a plain one-round
 verifier, and check the axioms of the results.
 
-1. The relative Sum-check loop `Sumcheck.Relative.Summand.sumcheck` with `k` rounds, over any
+1. The Sum-check loop `Sumcheck.Summand.sumcheck` with `k` rounds, over any
    summand and any domain. The test proves its round-by-round soundness with error `deg / |R|` at
    every challenge through `RBRSoundnessTree.oracleVerifier_rbrSoundness`, with one tree per false
    claim that recurses on the number of rounds. The library proves the same result
-   (`Sumcheck.Relative.Summand.sumcheck_rbrSoundness` with `sumcheckRbrError_le`) by composing the
+   (`Sumcheck.Summand.sumcheck_rbrSoundness` with `sumcheckRbrError_le`) by composing the
    certificates of the rounds instead.
 2. A plain one-round polynomial-claim verifier (`PlainPoly`, `plainRoles`). The test proves its
    round-by-round soundness through `RBRSoundnessTree.verifier_rbrSoundness` and runs the verifier
@@ -32,7 +32,7 @@ verifier, and check the axioms of the results.
 
 ## Main definitions
 
-* `Security.RoundByRoundTreeTests.loopTree`: the tree of the relative Sum-check loop from a
+* `Security.RoundByRoundTreeTests.loopTree`: the tree of the Sum-check loop from a
   claim, gated by a proposition that records the checks passed so far.
 * `Security.RoundByRoundTreeTests.plainSumcheckVerifier`: the plain one-round verifier.
 * `Security.RoundByRoundTreeTests.oracleMessageChoreo`: the one-round protocol with an oracle
@@ -65,11 +65,11 @@ open Polynomial PFunctor FreeM Interactive Interaction Interaction.TwoParty.Lens
 
 namespace Security.RoundByRoundTreeTests
 
-/-! ### The relative Sum-check loop via `RBRSoundnessTree` -/
+/-! ### The Sum-check loop via `RBRSoundnessTree` -/
 
 section RelativeLoop
 
-open Sumcheck.Relative Sumcheck.Relative.Summand
+open Sumcheck Sumcheck.Summand
 open Sumcheck.Impl.Representation (Message evaluate toMessage evaluate_eq)
 
 variable {R : Type} [CommSemiring R] [DecidableEq R] [SampleableType R]
@@ -118,7 +118,7 @@ variable [IsDomain R] [Fintype R]
 /-- If the claim `((t, x), o)` with `k + 1` variables left is false, a uniform challenge `r` makes
 the first round's check on the message `g` pass and its output claim true with probability at most
 `deg / |R|`. This is the challenge bound at every round of `loopTree`. The argument is the one in
-`Sumcheck.Relative.Summand.round_rbrSoundness`: a message that passes the check differs from the
+`Sumcheck.Summand.round_rbrSoundness`: a message that passes the check differs from the
 honest message, and the two agree at `r` with probability at most `deg / |R|`. -/
 theorem prob_round_flip (k : ℕ) (t : R) (x : S.Stmt (k + 1)) (o : (S.Oracle (k + 1)).Data)
     (hfalse : ((t, x), o) ∉ S.language D (k + 1)) (g : Message R deg) :
@@ -174,7 +174,7 @@ noncomputable def loopTree : (k : ℕ) → (P : Prop) →
               ⟨⟨hP, h.1⟩, h.2⟩
 
 /-- **Round-by-round soundness of the Sum-check loop through `RBRSoundnessTree`**, with error
-`deg / |R|` at every challenge. This re-proves `Sumcheck.Relative.Summand.sumcheck_rbrSoundness`
+`deg / |R|` at every challenge. This re-proves `Sumcheck.Summand.sumcheck_rbrSoundness`
 with the constant bound of `sumcheckRbrError_le`, by `RBRSoundnessTree.oracleVerifier_rbrSoundness`
 on one tree per false claim (`loopTree`) instead of composing the rounds' certificates. -/
 theorem sumcheck_rbrSoundness_via_RBRSoundnessTree (k : ℕ) :

@@ -184,10 +184,11 @@ at each node `c` have probability at most `ε c` under `draw`, and whose stage b
 `rootBound`, `stepBound` and `leafBound`. Let `decodeProgram` compute `decode`, and let `decode`
 satisfy the condition `hrel` of `Verifier.classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundness`.
 Then `V` is classically knowledge sound against `world` with challenges drawn by `draw` and the
-extractor `M.straightLineExtractor decode`, with error the supremum over shape paths of the summed
-node errors. The extractor returns the run of `M.straightLineProgram decodeProgram stmt tr`, and
-every execution path of that program costs at most the decoding budget, plus the leaf bound, the
-step bound once per move of `tr`, and the root bound. -/
+extractor `M.straightLineExtractor decode`, with error the supremum over paths of the protocol spec
+of the summed node errors. The extractor returns the run of
+`M.straightLineProgram decodeProgram stmt tr`, and every execution path of that program costs at
+most the decoding budget, plus the leaf bound, the step bound once per move of `tr`, and the root
+bound. -/
 theorem Verifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness
     (M : MeasuredKState) (bounded : M.LocallyBoundedOfNodes draw ε)
     (budget : M.stages.BudgetAtMost rootBound stepBound leafBound)
@@ -209,7 +210,8 @@ theorem Verifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundne
     M.straightLineExtractor_realizedBy decodeProgram,
     M.straightLineProgram_costAtMost decodeProgram budget⟩
 
-/-- If every node error is at most `e` and every shape path meets at most `k` challenge nodes,
+/-- If every node error is at most `e` and every path of the protocol spec meets at most `k`
+challenge nodes,
 `Verifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness` holds with error
 `k • e`, the same extractor, program and budget. -/
 theorem Verifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness_uniform
@@ -277,10 +279,11 @@ stage budgets are at most `rootBound`, `stepBound` and `leafBound`. Let `decodeP
 `decode`, and let `decode` satisfy the condition `hrel` of
 `OracleVerifier.classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundness`. Then `V` is
 classically knowledge sound with challenges drawn by `draw` and the extractor
-`M.oracleStraightLineExtractor decode`, with error the supremum over shape paths of the summed
-node errors. The extractor returns the run of `M.straightLineProgram decodeProgram stmt tr`, and
-every execution path of that program costs at most the decoding budget, plus the leaf bound, the
-step bound once per move of the oracle transcript `tr`, and the root bound. -/
+`M.oracleStraightLineExtractor decode`, with error the supremum over paths of the protocol spec of
+the summed node errors. The extractor returns the run of
+`M.straightLineProgram decodeProgram stmt tr`, and every execution path of that program costs at
+most the decoding budget, plus the leaf bound, the step bound once per move of the oracle transcript
+`tr`, and the root bound. -/
 theorem OracleVerifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness
     (M : MeasuredOracleKState) (bounded : M.LocallyBoundedOfNodes draw ε)
     (budget : M.stages.BudgetAtMost rootBound stepBound leafBound)
@@ -302,7 +305,8 @@ theorem OracleVerifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeS
     M.oracleStraightLineExtractor_realizedBy decodeProgram,
     M.straightLineProgram_costAtMost decodeProgram budget⟩
 
-/-- If every node error is at most `e` and every shape path meets at most `k` challenge nodes,
+/-- If every node error is at most `e` and every path of the protocol spec meets at most `k`
+challenge nodes,
 `OracleVerifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness` holds with
 error `k • e`, the same extractor, program and budget. -/
 theorem OracleVerifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness_uniform

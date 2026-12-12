@@ -32,7 +32,8 @@ def srCounts (StmtIn Salt : Type) (pSpec : _root_.ProtocolSpec n) :
   | .inr (.inr _) => True
 
 /-- Decide whether a query is a keyed challenge query by its oracle slot. -/
-instance (StmtIn Salt : Type) (pSpec : _root_.ProtocolSpec n) : DecidablePred (srCounts StmtIn Salt pSpec)
+instance (StmtIn Salt : Type) (pSpec : _root_.ProtocolSpec n) : DecidablePred
+    (srCounts StmtIn Salt pSpec)
   | .inl _ | .inr (.inl _) => isFalse id
   | .inr (.inr _) => isTrue True.intro
 

@@ -37,7 +37,8 @@ checks that `repeat downward` lines expand to `Choreo.repeatDown`, and runs a lo
 down. It unfolds the loop by `rfl` and applies `Choreo.PerfectlyComplete.repeatDown`,
 `Choreo.rbrSoundness_repeatDown_uniform` and `Choreo.soundness_repeatDown` to it. Section 4d
 checks that the `protocol` clause of a `repeat` line accepts a family of `OracleProtocolSpec`s or of
-`ProtocolSpec`s as it is, and still accepts a family of `Mode.oracle.Tree`s or of `Mode.plain.Tree`s.
+`ProtocolSpec`s as it is, and still accepts a family of `Mode.oracle.Tree`s or of
+`Mode.plain.Tree`s.
 -/
 
 open Interactive Interactive.Choreo Interaction OracleComp PFunctor
@@ -187,7 +188,8 @@ abbrev foldProto (F : Type) : OracleProtocolSpec :=
 
 /-- The protocol of the stand-in final fold: a challenge, then a message. -/
 abbrev finalProto (F : Type) : OracleProtocolSpec :=
-  OracleProtocolSpec.challenge F (OracleProtocolSpec.message (List F) fun _ => OracleProtocolSpec.done)
+  OracleProtocolSpec.challenge F (OracleProtocolSpec.message (List F) fun _ =>
+    OracleProtocolSpec.done)
 
 /-- The protocol of the stand-in query round: one challenge. -/
 abbrev queryProto (n l : ℕ) : OracleProtocolSpec :=
@@ -403,7 +405,8 @@ example (n : ℕ) :
     (fun _ => Set.univ) _ (fun _ => rbrSoundness_univ _ _ _ _) (rbrSoundness_univ _ _ _ _)
 
 /-- The uniform sampler draws the root challenge of a round by `$ᵗ F`. -/
-example (h) : uniformDraw (OracleProtocolSpec.challenge F OracleProtocolSpec.done) ⟨.inl ⟨⟩, h⟩ = ($ᵗ F) :=
+example (h) : uniformDraw (OracleProtocolSpec.challenge F OracleProtocolSpec.done) ⟨.inl ⟨⟩, h⟩ =
+    ($ᵗ F) :=
   rfl
 
 end security
@@ -418,7 +421,8 @@ puts at each of the three challenges: `10` and `11` at the rounds and `20` at th
 section digits
 
 /-- The protocol of a round and of the tail: one digit. -/
-abbrev digitProto : OracleProtocolSpec := OracleProtocolSpec.challenge (Fin 8) OracleProtocolSpec.done
+abbrev digitProto : OracleProtocolSpec := OracleProtocolSpec.challenge
+    (Fin 8) OracleProtocolSpec.done
 
 /-- A round, and the tail: the verifier draws a digit `r` and appends it to the claim `c`. -/
 def digitRound (_i : ℕ) : OracleScript ℕ .empty ℕ .empty digitProto :=
@@ -722,9 +726,9 @@ end repeatDown
 The macro passes the family of a `protocol` clause to `Choreo.repeatUp` or `Choreo.repeatDown`
 before Lean knows the mode of the script. Lean infers the mode from the type of the family, through
 the unification hints `Mode.treeOracle` and `Mode.treePlain`. The tests below give the clause a
-family of `OracleProtocolSpec`s, of `Mode.oracle.Tree`s, of `ProtocolSpec`s and of `Mode.plain.Tree`s.
-Each loop equals the corresponding combinator, `Choreo.repeatUp` or `Choreo.repeatDown`, over the
-round family that the clause supplies. -/
+family of `OracleProtocolSpec`s, of `Mode.oracle.Tree`s, of `ProtocolSpec`s and of
+`Mode.plain.Tree`s. Each loop equals the corresponding combinator, `Choreo.repeatUp` or
+`Choreo.repeatDown`, over the round family that the clause supplies. -/
 
 section protocolClause
 
@@ -807,7 +811,8 @@ them with the `oracles` and `witness` clauses of the line, or of an `input` line
 -/
 #guard_msgs (whitespace := lax) in
 example : OracleScript F (wordSlot F).bundle F (wordSlot F).bundle
-    (FreeM.append (OracleProtocolSpec.challenge F OracleProtocolSpec.done) fun _ => OracleProtocolSpec.done) :=
+    (FreeM.append (OracleProtocolSpec.challenge F OracleProtocolSpec.done) fun _ =>
+      OracleProtocolSpec.done) :=
   protocol
     input x, oracles f
     run y ← s₁

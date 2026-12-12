@@ -21,13 +21,13 @@ makes. *Endpoint projection* reads off each party's program from the script [CHY
 * the prover projections `Choreo.prover`, `Choreo.oracleProver` and the reductions
   `Choreo.reduction`, `Choreo.oracleReduction`, in `ArkLib.Interactive.Choreo.Projection`.
 
-Writing both parties in one script keeps them in step: the protocol shape, the order of messages
+Writing both parties in one script keeps them in step: the protocol spec, the order of messages
 and the verifier's view are each written once, and the projections agree on them by construction.
 
 A script `Choreo m c Out P Q StmtOut p` has these indices.
 
 * `m : Mode` is `.plain` for a `ProtocolSpec` or `.oracle` for an `OracleProtocolSpec`, and
-  `p : m.Tree` is the protocol shape that the script generates.
+  `p : m.Tree` is the protocol spec that the script generates.
 * `c : OracleScope` lists the oracles in the verifier's scope: the input oracles, then one slot
   per oracle message so far. The verifier queries them through `VerifierComp`.
 * `P` and `Q` are the types of the honest prover's private state at the start and at the end.
@@ -157,17 +157,18 @@ inductive Choreo :
   through queries of the interface `I`. An interface whose answers determine `x`, such as
   `OracleInterface.instDefault`, reveals all of `x`. The prover computes `x` and its next private
   state with `msg`, as for `send`. The oracle scope gains a slot for `x`, and the rest of the script
-  `k` receives a handle to that slot, through which the verifier queries `x`. The shape `rest` of
-  the rest of the protocol is fixed at this move and does not depend on `x`; later steps may still
-  use query answers. Every interpreter passes `OracleMap.snd c.bundle (OracleBundle.of X I)`, the
-  handle to the newest slot. -/
+  `k` receives a handle to that slot, through which the verifier queries `x`. The protocol spec
+  `rest` of the rest of the protocol is fixed at this move and does not depend on `x`; later steps
+  may still use query answers. Every interpreter passes
+  `OracleMap.snd c.bundle (OracleBundle.of X I)`, the handle to the newest slot. -/
   | sendOracle {c : OracleScope} {Out : OracleBundle} {P Q StmtOut : Type}
       (X : Type) (I : OracleInterface X) {P' : Type} {rest : OracleProtocolSpec}
       (msg : P → c.bundle.Data → ProbComp (X × P'))
       (k : OracleHandle (.extend c (OracleBundle.of X I)) ⟨X, I⟩ →
         Choreo .oracle (.extend c (OracleBundle.of X I)) Out P' Q StmtOut rest) :
       Choreo .oracle c Out P Q StmtOut (OracleProtocolSpec.oracle X I rest)
-  /-- The verifier draws a public challenge `ch : C`. Later steps may use `ch`, but the shape
+  /-- The verifier draws a public challenge `ch : C`. Later steps may use `ch`, but the protocol
+  spec
   `rest` of the rest of the protocol is fixed at this move and does not depend on it. -/
   | challenge {m : Mode} {c : OracleScope} {Out : OracleBundle} {P Q StmtOut : Type}
       (C : Type) {rest : m.Tree}
@@ -255,7 +256,7 @@ abbrev plainProverUpdate {c : OracleScope} {Out : OracleBundle} {P P' Q StmtOut 
 
 /-- **A named check.** The verifier checks the Boolean `ok`, computed from the values in its
 scope, under the name `name`, and the script continues with `k`. The verifier rejects if any check
-of the script fails, and the protocol shape does not change.
+of the script fails, and the protocol spec does not change.
 
 A check is a verifier program that makes no query and returns no result. The script therefore
 writes it as the step `verifierRun` with the program `VerifierComp.check name ok`, and `Choreo`
@@ -364,7 +365,7 @@ theorem eval_mapBundle : {mode : Mode} → {c c' : OracleScope} → {Out : Oracl
 
 /-! ### The public part -/
 
-/-- **The public part of a choreography.** `s.toPublic` keeps the protocol shape, the
+/-- **The public part of a choreography.** `s.toPublic` keeps the protocol spec, the
 challenges, the oracle handles and the verifier's checks and computations of `s`, and drops the
 prover's message functions and private-state updates (`proverUpdate`). The verifier projections of
 `s` are those of `s.toPublic`. -/

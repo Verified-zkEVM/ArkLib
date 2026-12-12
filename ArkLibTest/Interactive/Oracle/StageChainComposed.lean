@@ -96,7 +96,8 @@ def blocks (n : ℕ) : StageChain.Composed ℕ noOracles ℕ noOracles :=
 
 /-- Two step stages are two blocks of one stage each. -/
 example : (steps 2).chain.protocol =
-    stepProtocolSpec.append fun _ => stepProtocolSpec.append fun _ => (.pure ⟨⟩ : OracleProtocolSpec) := rfl
+    stepProtocolSpec.append fun _ => stepProtocolSpec.append fun _ => (.pure
+      ⟨⟩ : OracleProtocolSpec) := rfl
 
 /-- One block is two step stages. -/
 example : (blocks 1).chain.protocol = (steps 2).chain.protocol := rfl

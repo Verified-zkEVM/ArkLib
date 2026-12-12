@@ -55,7 +55,7 @@ def trueOracle : OracleProtocolSpec :=
   .liftBind (.oracle (Fin 3) OracleInterface.instDefault) (fun _ => trueFuture)
 
 -- DecorationExample fixture: the old layer's receiver-owned root is re-authored as a prover
--- message, since challenges never select the shape.
+-- message, since challenges never select the protocol spec.
 /-- A public bit selects two different oracle nodes and two different public futures. -/
 def mixedTree : OracleProtocolSpec :=
   .liftBind (.message Bool) fun

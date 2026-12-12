@@ -9,9 +9,9 @@ import ArkLibTest.Interactive.Support
 /-!
 # Knowledge certificates with history-dependent challenges
 
-Two Boolean challenges have fixed shape. The second challenge is the complement of the first.
-The certificate has unit witnesses, identity backward maps and zero local errors, although its
-leaf predicate compares both bits and its earlier predicates are false.
+Two Boolean challenges have fixed protocol spec. The second challenge is the complement of the
+first. The certificate has unit witnesses, identity backward maps and zero local errors, although
+its leaf predicate compares both bits and its earlier predicates are false.
 -/
 
 open PFunctor PFunctor.FreeM Interactive Interaction Interaction.TwoParty.Lens OracleComp
@@ -91,7 +91,7 @@ abbrev oneBit : ProtocolSpec := .liftBind (.challenge Bool) fun _ => .pure ⟨�
 def suffixError (tr : Transcript oneBit) : PrefixError plainRoles oneBit :=
   fun _ _ _ => cond (show Bool from tr.1) 2 3
 
--- Both prefixes project to the same shape, but the composed local errors differ.
+-- Both prefixes project to the same protocol spec, but the composed local errors differ.
 example : Generic.Transcript.path (roles := plainRoles) (s := oneBit) ⟨true, ⟨⟩⟩ =
     Generic.Transcript.path (roles := plainRoles) (s := oneBit) ⟨false, ⟨⟩⟩ := rfl
 

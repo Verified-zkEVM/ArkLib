@@ -44,8 +44,8 @@ verifier checks "quotient"
 
 ## Main definitions
 
-* `Plonk.plonkAfterWitnessProtocolSpec ix`, `Plonk.plonkProtocolSpec ix`: the shapes of the block after
-  line 1 and of the whole block.
+* `Plonk.plonkAfterWitnessProtocolSpec ix`, `Plonk.plonkProtocolSpec ix`: the protocol specs of the
+  block after line 1 and of the whole block.
 * `Plonk.plonkAfterWitness ix`: lines 2 to 5, from the claim after round 1.
 * `Plonk.plonk ix`: the whole block.
 * `Plonk.plonkTranscript`: a full transcript from its messages `a, (β, γ), Z, α, t, ζ`.
@@ -84,25 +84,26 @@ open CompPoly Interactive Interactive.Choreo Interaction PFunctor FreeM
 
 variable {F : Type} [Field F] [DecidableEq F] (ix : Index F)
 
-/-! ### The shapes -/
+/-! ### The protocol specs -/
 
 /-- **The quotient oracle** of PLONK: a polynomial of degree less than `4 (N - 1) - |H| + 1`,
 the type of the zero test's oracle for a batch of degree at most `4 (N - 1)` on `H`. -/
 abbrev QuotientPoly : Type :=
   CPolynomial.DegreeLT F (4 * (ix.N - 1) - ix.subgroupDomain.points.card + 1)
 
-/-- **The shape of PLONK after round 1**: the challenge `(β, γ)`, the accumulator oracle `Z`, the
-challenge `α`, then the quotient oracle `t` and the challenge `ζ`. -/
+/-- **The protocol spec of PLONK after round 1**: the challenge `(β, γ)`, the accumulator oracle
+`Z`, the challenge `α`, then the quotient oracle `t` and the challenge `ζ`. -/
 abbrev plonkAfterWitnessProtocolSpec : OracleProtocolSpec :=
   FreeM.append (OracleProtocolSpec.challenge (F × F) .done) fun _ =>
     FreeM.append (VanishingCheck.Univariate.grandProductProtocolSpec F ix.N) fun _ =>
       FreeM.append (OracleProtocolSpec.challenge F .done) fun _ =>
         VanishingCheck.Univariate.zeroTestProtocolSpec F ix.subgroupDomain (4 * (ix.N - 1))
 
-/-- **The shape of PLONK**: the wire table as an oracle message, then
+/-- **The protocol spec of PLONK**: the wire table as an oracle message, then
 `plonkAfterWitnessProtocolSpec ix`. -/
 abbrev plonkProtocolSpec : OracleProtocolSpec :=
-  FreeM.append (OracleProtocolSpec.oracle (Wires ix) (wireInterface ix) OracleProtocolSpec.done) fun _ =>
+  FreeM.append (OracleProtocolSpec.oracle (Wires ix) (wireInterface ix) OracleProtocolSpec.done) fun
+    _ =>
     plonkAfterWitnessProtocolSpec ix
 
 /-! ### The blocks -/

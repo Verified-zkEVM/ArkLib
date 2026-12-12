@@ -80,7 +80,8 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle uni
     (stmt : Nat) (hstmt : stmt ∉ langIn) :
     letI : MeasurableSpace
       (Outcome plainRoles (protocol twoWay) (fun _ => Bool) Nat) := ⊤
-    𝒟[(world.prod (.ofStateless (plainChallengeImpl _root_.ProtocolSpec.challengeQueryImpl))).experiment
+    𝒟[(world.prod (.ofStateless (plainChallengeImpl
+      _root_.ProtocolSpec.challengeQueryImpl))).experiment
         ((embedVerifier lastIfTrue).runWithCoins stmt cheat)]
       {⟨_, _, decision⟩ | ∃ t, decision = some t ∧ t ∈ langOut} ≤ ε := by
   have hs := (soundness_iff world lastIfTrue langIn langOut ε).mpr h
@@ -95,7 +96,8 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle uni
     (stmt : Nat) (hstmt : stmt ∉ langIn) :
     letI : MeasurableSpace
       (Outcome plainRoles (protocol twoWay) (fun _ => Bool) Nat) := ⊤
-    𝒟[(world.prod (.ofStateless (plainChallengeImpl _root_.ProtocolSpec.challengeQueryImpl))).experiment
+    𝒟[(world.prod (.ofStateless (plainChallengeImpl
+      _root_.ProtocolSpec.challengeQueryImpl))).experiment
         ((embedVerifier lastIfTrue).runWithCoins stmt cheat)]
       {⟨_, _, decision⟩ | ∃ t, decision = some t ∧ t ∈ langOut} ≤ ε := by
   have hs := soundness_of_legacy world lastIfTrue h
@@ -222,7 +224,8 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle uni
 def coreKnowledge (samples : ∀ i, SampleableType (twoWay.Challenge i))
     (world : StatefulOracle unifSpec []ₒ) (relIn relOut : Set (Nat × Nat)) (ε : ℝ≥0) : Prop :=
   letI := samples
-  let oracle := world.prod (.ofStateless (plainChallengeImpl _root_.ProtocolSpec.challengeQueryImpl))
+  let oracle := world.prod (.ofStateless (plainChallengeImpl
+    _root_.ProtocolSpec.challengeQueryImpl))
   (embedVerifier lastIfTrue).classicalKnowledgeSoundness oracle relIn relOut
     knowledgeOutputDecoder ε
 
@@ -246,7 +249,8 @@ def afterFirst :=
 /-- After the first message `42`, the legacy prefix is at round `1` and records `42`. -/
 example : (legacyPrefix _ afterFirst).1 = 1 ∧
     (show Nat from
-      (show _root_.ProtocolSpec.Transcript 1 twoWay from (legacyPrefix _ afterFirst).2) ⟨0, by decide⟩) =
+      (show _root_.ProtocolSpec.Transcript 1 twoWay from (legacyPrefix _ afterFirst).2) ⟨0,
+        by decide⟩) =
         42 :=
   ⟨rfl, rfl⟩
 

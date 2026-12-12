@@ -57,7 +57,8 @@ private def plainTablePrefix : (protocol : ProtocolSpec) → NodeTable protocol 
       (a := PlainPos.challenge C) (next := next) () n)) ⟨q, h⟩).prepend
       (a := .challenge C) (next := next) (table ⟨.inl ⟨⟩, rfl⟩)
 
-private theorem plainTablePrefix_congr (protocol : ProtocolSpec) (q : ChallengeNode plainRoles protocol)
+private theorem plainTablePrefix_congr (protocol : ProtocolSpec)
+    (q : ChallengeNode plainRoles protocol)
     (table other : NodeTable protocol) (hagrees : ∀ n, n ≠ q → table n = other n) :
     plainTablePrefix protocol table q = plainTablePrefix protocol other q := by
   induction protocol using FreeM.rec with

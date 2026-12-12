@@ -12,8 +12,8 @@ import ArkLib.Interactive.Composition
 The bundle of a completed run consists of the input family and the oracle nodes on its path, with
 data read from the full transcript. Same-signature oracles stay distinct, an unqueried coordinate
 of a message is not observable, and a path through an uninhabited oracle node has no oracle
-message. For an appended protocol whose suffix shape is selected by a prefix message, the appended
-run's bundle answers every component oracle as the two component runs do.
+message. For an appended protocol whose suffix protocol spec is selected by a prefix message, the
+appended run's bundle answers every component oracle as the two component runs do.
 -/
 
 open PFunctor PFunctor.FreeM Interactive Interaction Interaction.TwoParty.Lens
@@ -92,15 +92,16 @@ example : IsEmpty (OracleTranscript impossible) :=
 
 /-! ## Dependent append with distinguishable oracles
 
-A prover message `Bool` selects the suffix shape: one oracle send, or a `Unit` message followed by
-two sends. The messages keep private coordinates, and all same-signature oracles stay distinct. -/
+A prover message `Bool` selects the suffix protocol spec: one oracle send, or a `Unit` message
+followed by two sends. The messages keep private coordinates, and all same-signature oracles stay
+distinct. -/
 
 /-- A prover message `Bool`, then one oracle send. -/
 def firstTree : OracleProtocolSpec :=
   .liftBind (.message Bool) fun _ =>
     .liftBind (.oracle (Nat × Nat) interface) fun _ => .pure ⟨⟩
 
-/-- The suffix shape selected by the prefix message. -/
+/-- The suffix protocol spec selected by the prefix message. -/
 def secondTree : Path firstTree → OracleProtocolSpec
   | ⟨true, _⟩ => .liftBind (.oracle (Nat × Nat) interface) fun _ => .pure ⟨⟩
   | ⟨false, _⟩ => .liftBind (.message Unit) fun _ =>
@@ -127,8 +128,9 @@ def combinedPath (branch : Bool) (hidden : Nat) : OracleTranscript combined :=
   Generic.Transcript.append firstTree secondTree (firstPath branch hidden)
     (secondPath branch hidden)
 
--- RunSourcesExample RS4: tree conversion is absent; the dependent appended shape is explicit.
-/-- Appending preserves the one-send and two-send suffix shapes selected by the message. -/
+-- RunSourcesExample RS4: tree conversion is absent; the dependent appended protocol spec is
+-- explicit.
+/-- Appending preserves the one-send and two-send suffix protocol specs selected by the message. -/
 example : combined = .liftBind (.message Bool) (fun branch =>
     .liftBind (.oracle (Nat × Nat) interface) (fun _ => match branch with
       | true => .liftBind (.oracle (Nat × Nat) interface) (fun _ => .pure ⟨⟩)
@@ -187,9 +189,10 @@ def readSplit (branch : Bool) (hidden : Nat) :
 
 -- RunSourcesExample RS9, restated: the old-layer prefix-then-suffix closing becomes the component
 -- bundle `inputs.sum ((oracleMessageBundle …).sum (oracleMessageBundle …))` with the
--- oracle messages of the two component runs. Both suffix shapes answer each oracle. Holds for every
--- hidden value.
-/-- Closing the two component runs answers each queried oracle in the selected suffix shape. -/
+-- oracle messages of the two component runs. Both suffix protocol specs answer each oracle. Holds
+-- for every hidden value.
+/-- Closing the two component runs answers each queried oracle in the selected suffix protocol spec.
+-/
 theorem readSplit_split (branch : Bool) (hidden : Nat) :
     simulateQ ((splitPathBundle branch hidden).answer (splitData branch hidden))
       (readSplit branch hidden) = if branch then [7, 11, 19] else [7, 11, 23, 29] := by
@@ -241,8 +244,8 @@ example (branch : Bool) (hidden : Nat) :
       (payloads_combined branch hidden)).trans
     (oracleMessageBundle_split_append firstTree secondTree _ _ _)
 
--- RunSourcesExample RS11, restated: in both suffix shapes, the appended run's bundle handler
--- does not depend on the private coordinates.
+-- RunSourcesExample RS11, restated: in both suffix protocol specs, the appended run's bundle
+-- handler does not depend on the private coordinates.
 example (branch : Bool) (hidden₁ hidden₂ : Nat) :
     HEq ((combinedBundle branch hidden₁).answer (combinedData branch hidden₁))
       ((combinedBundle branch hidden₂).answer (combinedData branch hidden₂)) := by
@@ -250,10 +253,10 @@ example (branch : Bool) (hidden₁ hidden₂ : Nat) :
   · rcases q with _ | _ | _ | _ | i <;> rfl
   · rcases q with _ | _ | _ | i <;> rfl
 
-/-! ## Receiver-selected shapes in the general two-party role assignment
+/-! ## Receiver-selected protocol specs in the general two-party role assignment
 
-The general role assignment permits a receiver move to select a suffix shape. Ownership comes from
-positions, without converting a separate role decoration. -/
+The general role assignment permits a receiver move to select a suffix protocol spec. Ownership
+comes from positions, without converting a separate role decoration. -/
 
 /-- A receiver bit followed by one sender pair. -/
 abbrev receiverPrefix : FreeM rolePoly0 Unit :=
@@ -267,7 +270,7 @@ abbrev receiverSuffix : Path receiverPrefix → FreeM rolePoly0 Unit
       .liftBind (.sender, Nat × Nat) fun _ =>
         .liftBind (.sender, Nat × Nat) fun _ => .pure ⟨⟩
 
-/-- The protocol whose receiver bit selects the suffix shape. -/
+/-- The protocol whose receiver bit selects the suffix protocol spec. -/
 abbrev receiverCombined := receiverPrefix.append receiverSuffix
 
 -- RunSourcesExample RS5: the generic position append lemma preserves the owner at every node.

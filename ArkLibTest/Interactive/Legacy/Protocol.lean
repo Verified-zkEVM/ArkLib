@@ -39,7 +39,8 @@ example : saltedProtocol Unit mixed = ProtocolSpec.message Unit (fun _ => protoc
 
 example : (transcriptEquiv mixed).symm (decode mixed mixedPath) = mixedPath := rfl
 
-/-- Challenge values are recorded in the transcript without changing the shape path. -/
+/-- Challenge values are recorded in the transcript without changing the path of the protocol spec.
+-/
 example : mixedPath.path =
     Generic.Transcript.path (roles := plainRoles) (s := (protocol mixed))
       ⟨(3 : Nat), ⟨true, ⟨true, ⟨(0 : Nat), ⟨(), ⟨⟩⟩⟩⟩⟩⟩ := rfl

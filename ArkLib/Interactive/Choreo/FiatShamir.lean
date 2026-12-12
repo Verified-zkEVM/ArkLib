@@ -79,7 +79,7 @@ The corollaries also take `DecidableEq` instances for the plain challenge nodes
 `ChallengeNode plainRoles p.toPlain` and for the bundled input statement `StmtIn × In.Data`. The
 cached keyed challenge oracle of the state-restoration and Fiat–Shamir games needs them to compare
 keys. Instance search often finds neither. A statement type written in its unfolded form, such as
-`(ZMod 17 × Unit) × Sumcheck.Relative.Input (ZMod 17) 1 2` for two rounds of Sum-check, often has
+`(ZMod 17 × Unit) × Sumcheck.Input (ZMod 17) 1 2` for two rounds of Sum-check, often has
 a computable instance that `inferInstanceAs` supplies. A use in a proof only can supply the node
 equality with a local instance:
 ```text

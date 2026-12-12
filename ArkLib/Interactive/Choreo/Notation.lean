@@ -156,7 +156,7 @@ of the names that the block gave its oracles and its witness before the line. Th
 stay in scope. The body of a `repeat` line has its own scope and cannot name the oracles or the
 witness of the block around it.
 
-The FRI protocol `Fri.Choreo.fri` (`ArkLib/ProofSystem/Fri/Choreo/Protocol.lean`) reads
+The FRI protocol `Fri.fri` (`ArkLib/ProofSystem/Fri/Protocol.lean`) reads
 
 ```
 protocol
@@ -170,7 +170,7 @@ protocol
 and expands to
 `fun α => Choreo.repeatUp … k (fun i x => foldRound s i x)`
 `(fun x => (finalFold s d x).bind fun y => queryRound ω s hs l y) α`
-(`Fri.Choreo.fri_eq_repeatUp`).
+(`Fri.fri_eq_repeatUp`).
 
 ## Names
 
@@ -307,13 +307,14 @@ as stated above.
   `Choreo.Public.outputMap`). The same holds for queries of the block itself before a `run` or
   `repeat` line, even one whose script sends nothing. A script whose decision makes queries should
   therefore be the last `run` line of its block when it can. The FRI test `readCounts` in
-  `ArkLibTest/ProofSystem/Fri/Choreo.lean` checks that one query to FRI's output oracles makes one
+  `ArkLibTest/ProofSystem/Fri/Protocol.lean` checks that one query to FRI's output oracles makes one
   read.
 * The macro passes the families `T`, `B`, `W` and `p` of `Choreo.repeatUp` and `Choreo.repeatDown`
   explicitly. Lean cannot infer them from the type of the body, since that needs higher-order
   unification. Lean elaborates the family of a `protocol` clause before it knows the mode of the
   script, and infers the mode from the type of the family. A family of `OracleProtocolSpec`s or of
-  `Mode.oracle.Tree`s gives `.oracle`, and a family of `ProtocolSpec`s or of `Mode.plain.Tree`s gives
+  `Mode.oracle.Tree`s gives `.oracle`, and a family of `ProtocolSpec`s or of `Mode.plain.Tree`s
+  gives
   `.plain`. For `OracleProtocolSpec` and `ProtocolSpec`, the unification hints `Mode.treeOracle` and
   `Mode.treePlain` solve the mode.
 * The word `downward` comes right after `repeat`, not after the bound `n` as in

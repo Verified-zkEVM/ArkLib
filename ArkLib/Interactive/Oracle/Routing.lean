@@ -67,7 +67,8 @@ abbrev SplitViewMessages (protocol₁ : OracleProtocolSpec)
 
 /-- Split a view of `protocol₁.append protocol₂` with `Generic.Transcript.split`, and the data for
 its oracle messages with `splitOracleMessages`. The prefix path is the path of the prefix view. -/
-def splitViewMessages (protocol₁ : OracleProtocolSpec) (protocol₂ : Path protocol₁ → OracleProtocolSpec)
+def splitViewMessages (protocol₁ : OracleProtocolSpec) (protocol₂ : Path protocol₁ →
+    OracleProtocolSpec)
     (v : ViewTranscript (protocol₁.append protocol₂))
     (x : (oracleMessageBundle (protocol₁.append protocol₂) v.path).Data) :
     SplitViewMessages protocol₁ protocol₂ :=

@@ -747,7 +747,7 @@ def plainVerifier : OracleVerifier selectedProtocolSpec Nat
   verify _ v := readSelected v.path.1 v.path.2
   outputMap _ v := selectedMap v.path.1 v.path.2
 
-/-- The oracle verifier rejects false challenges independently of the authored shape branch. -/
+/-- The oracle verifier rejects false challenges independently of the authored branch. -/
 def selectedVerifier : OracleVerifier selectedProtocolSpec Nat
     SelectedOutput emptyFamily outputFamily where
   verify _ v := if (show Bool from v.2.2.1) then readSelected v.path.1 v.path.2 else failure
@@ -1070,7 +1070,8 @@ example (b c : Bool) (z : Stmt) (m : Fin 8) :
       some (⟨b, selectedMessage b m⟩, fun _ => ⟨b, selectedMessage b m⟩) := by
   cases b <;> rfl
 
-/-- A full restoration game whose returned output oracle has the tag of the shape path. -/
+/-- A full restoration game whose returned output oracle has the tag of the path of the protocol
+spec. -/
 def varyingGame (b : Bool) : OracleComp (oracleSpec Stmt Unit rounds)
     (Stmt × OracleTranscript selectedProtocolSpec ×
       Option (SelectedOutput × (Unit → SelectedOutput)) × Nat) :=

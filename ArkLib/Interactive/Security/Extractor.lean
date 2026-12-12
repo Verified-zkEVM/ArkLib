@@ -192,7 +192,8 @@ theorem _root_.OracleComp.fst_map_withWorldQueryLog {ι κ α : Type}
 
 /-- Run a prover with private coins, recording the prover's and verifier's world queries
 in separate logs. -/
-def Verifier.runWithLog {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol : ProtocolSpec}
+def Verifier.runWithLog {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol :
+    ProtocolSpec}
     {StmtOut : Type}
     {ProverOut : Transcript protocol → Type}
     (V : Verifier ambient protocol StmtIn StmtOut) (stmt : StmtIn) (prover : ProverStrategy

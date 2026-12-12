@@ -10,7 +10,7 @@ import Mathlib.Algebra.Field.ZMod
 /-!
 # Generator batches over `ZMod 7`
 
-Two toy stages over `F = ZMod 7` have the shape of the generator batches of Spartan and of the
+Two toy stages over `F = ZMod 7` have the form of the generator batches of Spartan and of the
 Sum-check zero-check. Each is a `Choreo` script whose verifier draws one seed and outputs a claim
 that combines the input claims with the weights of a generator. The checks show that each stage is
 a generator batch (`Batching.IsGeneratorBatch`) and derive its round-by-round soundness from

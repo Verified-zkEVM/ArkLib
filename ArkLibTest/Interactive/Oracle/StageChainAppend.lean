@@ -3,7 +3,7 @@ Copyright (c) 2026 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Quang Dao
 -/
-import ArkLib.ProofSystem.Sumcheck.Relative.Round
+import ArkLib.ProofSystem.Sumcheck.Round
 import ArkLib.Interactive.Security.Composition.RoundByRoundSoundness
 import ArkLib.Interactive.Security.Composition.ChainCompleteness
 import ArkLib.Interactive.Security.Implications.RoundByRound
@@ -13,8 +13,8 @@ import Mathlib.Algebra.Field.ZMod
 /-!
 # Appending composed stage chains
 
-These tests build the relative Sum-check over a summand `S` as stage chains of
-`Sumcheck.Relative.Summand.round` and append them with `StageChain.Composed.appendFree` and
+These tests build the Sum-check over a summand `S` as stage chains of
+`Sumcheck.Summand.round` and append them with `StageChain.Composed.appendFree` and
 `StageChain.Composed.append`. `chain S D m` runs `m` rounds from a claim with `m` variables left
 down to none, as a `StageChain.Composed` built with `StageChain.Composed.iterateDownFree`. It is a
 test fixture: the library builds Sum-check as the `Choreo` loop `Summand.sumcheck`. `head S D m k`
@@ -51,7 +51,7 @@ and check that the two challenges keep the errors `1 / 2` and `1 / 3`.
 
 namespace Interactive.StageChainAppendTests
 
-open CPoly Interactive Interaction OracleComp OracleSpec Sumcheck.Relative
+open CPoly Interactive Interaction OracleComp OracleSpec Sumcheck
 open scoped ENNReal NNReal
 
 /-! ### Chains that stop early -/

@@ -157,7 +157,8 @@ def challenges (σ : Fin 2 → F) (ζ : F) :
     QueryImpl (challengeSpec oracleRoles
       (PFunctor.FreeM.append (OracleProtocolSpec.challenge (Fin 2 → F) OracleProtocolSpec.done)
         fun _ => zeroTestProtocolSpec F H 4)) Id where
-  toFun := combineDraw oracleRoles (OracleProtocolSpec.challenge (Fin 2 → F) OracleProtocolSpec.done) _
+  toFun := combineDraw oracleRoles (OracleProtocolSpec.challenge (Fin 2 →
+    F) OracleProtocolSpec.done) _
     (challengeAnswer σ) fun _ => zetaChallenge ζ
 
 /-- The public coins, which the honest prover never reads. -/
@@ -201,7 +202,8 @@ example : (Choreo.oracleVerifier batchStage).rbrSoundness
   generatorBatch_rbrSoundness G _ B _ H.points (prob_dotProduct_affineSpaceGenerator_eq_zero_le 2)
 
 example : (Choreo.oracleVerifier (zeroTest B H)).rbrSoundness (B.language H.points) Set.univ
-    ⟨Choreo.uniformDraw (zeroTestProtocolSpec F H 4)⟩ (fun _ => ((4 : ℕ) : ℝ≥0∞) / Fintype.card F) :=
+    ⟨Choreo.uniformDraw (zeroTestProtocolSpec F H 4)⟩ (fun _ =>
+      ((4 : ℕ) : ℝ≥0∞) / Fintype.card F) :=
   zeroTest_rbrSoundness B H cardH
 
 -- The security theorems of batching rest on the standard axioms only. The check accepts any

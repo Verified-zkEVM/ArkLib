@@ -23,7 +23,7 @@ challenge hits the committed value, which happens with probability `1/3`.
    update in front, and a separate theorem checks that the updated prover sends the updated
    witness.
 3. A suffix event that changes with the prefix oracle payload: two prefix transcripts with the same
-   shape path and different payloads flag different challenges.
+   path of the protocol spec and different payloads flag different challenges.
 4. Completeness of the projected oracle reduction with error `1/3`, from
    `BadEventTree.bounded_append`, `BadEventTree.bounded_none` and the uniform sampler.
 5. The private-bit fixture: an enumerated table of the challenges that a private-state-indexed
@@ -53,13 +53,16 @@ abbrev commitProtocolSpec : OracleProtocolSpec :=
   OracleProtocolSpec.oracle (ZMod 3) valInterface OracleProtocolSpec.done
 
 /-- The protocol of the second stage: one challenge. -/
-abbrev challengeProtocolSpec : OracleProtocolSpec := OracleProtocolSpec.challenge (ZMod 3) OracleProtocolSpec.done
+abbrev challengeProtocolSpec : OracleProtocolSpec := OracleProtocolSpec.challenge
+    (ZMod 3) OracleProtocolSpec.done
 
 /-- The protocol of the toy protocol: the oracle message, then the challenge. -/
-abbrev toyProtocolSpec : OracleProtocolSpec := FreeM.append commitProtocolSpec fun _ => challengeProtocolSpec
+abbrev toyProtocolSpec : OracleProtocolSpec := FreeM.append commitProtocolSpec fun _ =>
+    challengeProtocolSpec
 
 /-- The first stage: the prover sends its witness `v` as an oracle. -/
-def commitStep : OracleScript Unit OracleBundle.empty Unit Committed commitProtocolSpec (ZMod 3) Unit :=
+def commitStep : OracleScript Unit OracleBundle.empty Unit Committed commitProtocolSpec
+    (ZMod 3) Unit :=
   attachWitness valInterface
 
 /-- The second stage: the verifier draws a challenge `r` and outputs it, with the oracles
@@ -149,13 +152,15 @@ theorem toyBad_occurs_iff (v r : ZMod 3) :
   simp only [BadEventTree.occurs_none, false_or]
   exact ⟨fun h => h.elim id False.elim, .inl⟩
 
-/-- The two prefix transcripts with payloads `0` and `1` have the same shape path, since an oracle
-message is not part of the shape path. -/
-example : Generic.Transcript.path (roles := oracleRoles) (s := commitProtocolSpec) ⟨(0 : ZMod 3), ⟨⟩⟩ =
+/-- The two prefix transcripts with payloads `0` and `1` have the same path of the protocol spec,
+since an oracle message is not part of the path of the protocol spec. -/
+example : Generic.Transcript.path (roles := oracleRoles) (s := commitProtocolSpec) ⟨(0 : ZMod 3),
+    ⟨⟩⟩ =
     Generic.Transcript.path (roles := oracleRoles) (s := commitProtocolSpec) ⟨(1 : ZMod 3), ⟨⟩⟩ :=
   rfl
 
-/-- On the same shape path, the payload `0` flags the challenge `0` and the payload `1` does not. -/
+/-- On the same path of the protocol spec, the payload `0` flags the challenge `0` and the payload
+`1` does not. -/
 example : (toyBad ((), ())).Occurs (toyTranscript 0 0) ∧
     ¬ (toyBad ((), ())).Occurs (toyTranscript 1 0) := by
   rw [toyBad_occurs_iff, toyBad_occurs_iff]
@@ -177,18 +182,21 @@ bounded by the errors that `combineDraw` combines from `0` on the first stage an
 second (`BadEventTree.bounded_append`). Every path meets one challenge node, and the largest path
 sum is therefore at most `1/3`. -/
 theorem toy_completeness :
-    (oracleReduction toy).completeness (.ofStateless ⟨uniformDraw toyProtocolSpec⟩) {_z | True} outRel
+    (oracleReduction toy).completeness (.ofStateless ⟨uniformDraw toyProtocolSpec⟩) {_z | True}
+      outRel
       3⁻¹ := by
   have hb : ∀ stmt w, (stmt, w) ∈ {_z : (Unit × OracleBundle.empty.Data) × ZMod 3 | True} →
       (toyBad stmt).Bounded ⟨uniformDraw toyProtocolSpec⟩
-        (combineDraw (m := fun _ => ℝ≥0∞) oracleRoles commitProtocolSpec (fun _ => challengeProtocolSpec)
+        (combineDraw (m := fun _ => ℝ≥0∞) oracleRoles commitProtocolSpec (fun _ =>
+          challengeProtocolSpec)
           0 fun _ _ => 3⁻¹) := by
     intro stmt _ _
     rw [uniformDraw_append]
     exact BadEventTree.bounded_append _ _ _ _ _ _ (BadEventTree.bounded_none _)
       fun _ _ => challengeBad_bounded _
   have herr : (⨆ path, ∑ c ∈ challengeNodesOn oracleRoles toyProtocolSpec path,
-      combineDraw (m := fun _ => ℝ≥0∞) oracleRoles commitProtocolSpec (fun _ => challengeProtocolSpec)
+      combineDraw (m := fun _ => ℝ≥0∞) oracleRoles commitProtocolSpec (fun _ =>
+        challengeProtocolSpec)
         0 (fun _ _ => 3⁻¹) c) ≤ 3⁻¹ := by
     refine (iSup_sum_challengeNodesOn_le_nsmul (k := 1) (fun c => ?_) fun path => ?_).trans
       (one_nsmul _).le

@@ -93,7 +93,8 @@ def SentOracleMessageIndex :
   | .liftBind (.oracle _ _) _, some ⟨_, tail⟩ => PUnit ⊕ SentOracleMessageIndex tail
 
 /-- The type of the oracle message at a sent index. -/
-def SentOracleMessage : {protocol : OracleProtocolSpec} → (h : PartialTranscript oracleRoles protocol) →
+def SentOracleMessage : {protocol : OracleProtocolSpec} →
+    (h : PartialTranscript oracleRoles protocol) →
     SentOracleMessageIndex h → Type
   | .pure _, _, i => i.elim
   | .liftBind _ _, none, i => i.elim
@@ -114,7 +115,8 @@ def sentOracleMessageBundle :
     (OracleBundle.of X I).sum (sentOracleMessageBundle tail)
 
 /-- The oracle messages that were sent, as a nested pair in the order they were sent. -/
-def sentOracleMessages : {protocol : OracleProtocolSpec} → (h : PartialTranscript oracleRoles protocol)
+def sentOracleMessages : {protocol : OracleProtocolSpec} →
+    (h : PartialTranscript oracleRoles protocol)
     →
     (sentOracleMessageBundle h).Data
   | .pure _, _ => ()
@@ -185,7 +187,8 @@ inductive Le : {protocol : OracleProtocolSpec} → PartialTranscript oracleRoles
       (tail : Le h k) : Le (.cons x h) (.cons x k)
 
 /-- Every partial transcript is a prefix of itself. -/
-def Le.refl : {protocol : OracleProtocolSpec} → (h : PartialTranscript oracleRoles protocol) → Le h h
+def Le.refl : {protocol : OracleProtocolSpec} → (h : PartialTranscript oracleRoles protocol) →
+    Le h h
   | .pure _, none => .empty _
   | .pure _, some impossible => impossible.elim
   | .liftBind _ _, none => .empty _
@@ -209,7 +212,8 @@ def lift : {protocol : OracleProtocolSpec} → {h k : PartialTranscript oracleRo
     .inr (lift (h := h) (k := k) tail i)
 
 /-- Including a sent oracle message keeps its node name. -/
-theorem node_lift : {protocol : OracleProtocolSpec} → {h k : PartialTranscript oracleRoles protocol} →
+theorem node_lift : {protocol : OracleProtocolSpec} → {h k : PartialTranscript oracleRoles protocol}
+    →
     (e : Le h k) → (i : SentOracleMessageIndex h) → node k (lift e i) = node h i
   | protocol, _, _, .empty _, i => by cases protocol <;> exact PEmpty.elim i
   | _, _, _, @Le.cons (.message X) next x h k tail, i =>
@@ -263,7 +267,8 @@ theorem liftQuery_index : {protocol : OracleProtocolSpec} → {h k : PartialTran
     congrArg Sum.inr (liftQuery_index tail r)
 
 /-- An included query names exactly the node of the earlier sent oracle message. -/
-theorem liftQuery_node {protocol : OracleProtocolSpec} {h k : PartialTranscript oracleRoles protocol}
+theorem liftQuery_node {protocol : OracleProtocolSpec} {h k : PartialTranscript oracleRoles
+    protocol}
     (e : Le h k) (r : (sentOracleMessageBundle h).Query) :
     SentOracleMessageIndex.node k (SentOracleMessageIndex.ofQuery k (liftQuery e r)) =
       SentOracleMessageIndex.node h (SentOracleMessageIndex.ofQuery h r) := by

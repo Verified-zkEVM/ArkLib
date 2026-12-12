@@ -44,7 +44,8 @@ def request (tag : Nat) : OracleComp unifSpec (Fin (tag + 1)) := liftM (unifSpec
 def seven : ∀ _ : Unit, Nat := fun _ => 7
 
 /-- Record each request tag and answer it with itself; answer challenges with `draw`. -/
-def logger {protocol : OracleProtocolSpec} (draw : QueryImpl (challengeSpec oracleRoles protocol) Id) :
+def logger {protocol : OracleProtocolSpec} (draw : QueryImpl
+    (challengeSpec oracleRoles protocol) Id) :
     QueryImpl (unifSpec + challengeSpec oracleRoles protocol) (StateM (List Nat)) where
   toFun
   | .inl n => do modify (· ++ [n]); pure (Fin.last n)
@@ -856,7 +857,8 @@ theorem queries_by_move_contract : queriesByMoveSummary = pure
   kernel_rfl
 
 /-- Answer each coin query with its tag and use the designated challenge interpreter. -/
-def answerTags {protocol : OracleProtocolSpec} (draw : QueryImpl (challengeSpec oracleRoles protocol)
+def answerTags {protocol : OracleProtocolSpec} (draw : QueryImpl
+    (challengeSpec oracleRoles protocol)
     Id) :
     QueryImpl (unifSpec + challengeSpec oracleRoles protocol) Id where
   toFun

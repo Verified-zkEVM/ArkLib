@@ -6,7 +6,7 @@ Authors: Quang Dao
 
 import ArkLib.Interactive.Execution
 
-/-! Acceptance examples for shape independence, recorded challenges and terminal effects. -/
+/-! Acceptance examples for protocol spec independence, recorded challenges and terminal effects. -/
 
 open PFunctor PFunctor.FreeM Interactive Interaction Interaction.TwoParty.Lens
 

@@ -23,7 +23,7 @@ arbitrary finite domains. It is a direct enumeration and makes no running-time c
 This module owns the enumeration and the proofs that every client shares: interpretation as a sum of
 restrictions, the degree bound and the bounded message. `restrictionSum` states the first two for an
 arbitrary finite family of points, so that a client with its own points, such as
-`Sumcheck.Relative.roundPolynomial`, needs no casts through a challenge prefix.
+`Sumcheck.roundPolynomial`, needs no casts through a challenge prefix.
 -/
 
 @[expose] public section
@@ -62,7 +62,7 @@ theorem toPoly_sum {ι : Type*} (s : Finset ι) (f : ι → CPolynomial R) :
 /-- **A sum of restrictions to lines.** For points `pts x : Fin n → R`, the sum over `x` of the
 univariate polynomials obtained from `poly` by keeping variable `i` and evaluating the other `n`
 variables at `pts x`. Honest Sum-check round messages have this form: `indexedRoundPolynomial`
-takes the challenge prefix followed by `D ∘ x` as its points, and `Sumcheck.Relative` takes
+takes the challenge prefix followed by `D ∘ x` as its points, and `Sumcheck` takes
 `D ∘ x` with `i = 0`. -/
 def restrictionSum {ι : Type*} [Fintype ι] (i : Fin (n + 1)) (pts : ι → Fin n → R)
     (poly : CMvPolynomial (n + 1) R) : CPolynomial R :=

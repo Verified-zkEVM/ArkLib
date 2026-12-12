@@ -29,7 +29,7 @@ Each such challenge has probability at most its error.
   verifiers. The error is `⨆ path, ∑ c ∈ challengeNodesOn roles protocol path, ε c`, where `sig` is
   `plainRoles` for a plain verifier and `oracleRoles` for an oracle verifier. A protocol may
   branch on the prover's messages. The sum therefore runs over the challenge nodes of one
-  shape path, and the bound takes the worst path.
+  path of the protocol spec, and the bound takes the worst path.
 * The `_tsum` forms bound this by the sum of all node errors, and the `_uniform` forms by
   `k • e` when every node error is at most `e` and every path has at most `k` challenges.
 * `card_challengeNodesOn_append` splits the challenge count of a path through an appended
@@ -74,11 +74,11 @@ generic bound may read data that an oracle verifier sees only through queries in
 Chiesa and Yogev [ChiesaYogev2024, Definition 31.1.2 and Claim 31.1.3] define round-by-round
 soundness of a public-coin IOP by a local flip condition and bound its soundness error by the sum
 of the round errors. Chiesa, Manohar and Spooner [CMS19, Definition 8.4] state the local condition
-at each fixed prefix. The bound here charges only the challenge nodes on a shape path and takes the
-supremum over paths, so different public branches may contain different challenges. Each draw may
-follow any prescribed distribution, and the run may lose mass in a subprobability monad. With a
-rank-indexed error, `iSup_sum_challengeNodesOn_le_rank_sum` recovers the classical finite sum when
-the ranks are distinct along each path and lie in a fixed range.
+at each fixed prefix. The bound here charges only the challenge nodes on a path of the protocol spec
+and takes the supremum over paths, so different public branches may contain different challenges.
+Each draw may follow any prescribed distribution, and the run may lose mass in a subprobability
+monad. With a rank-indexed error, `iSup_sum_challengeNodesOn_le_rank_sum` recovers the classical
+finite sum when the ranks are distinct along each path and lie in a fixed range.
 
 ## References
 
@@ -102,7 +102,7 @@ section Escape
 
 variable {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly0)
 
-/-- The challenge nodes met along a shape path. -/
+/-- The challenge nodes met along a path of the protocol spec. -/
 def challengeNodesOn : (protocol : FreeM P Unit) → Path protocol → Finset (ChallengeNode roles
     protocol)
   | .pure _, _ => ∅
@@ -507,7 +507,7 @@ private theorem challengeActionAt_root {m : Type → Type v} [Monad m] [LawfulMo
   LawfulFunctor.id_map _
 
 /-- A run whose continuation accepts only after an escape accepts with probability at most the
-supremum, over shape paths, of the summed node errors along the path. -/
+supremum, over paths of the protocol spec, of the summed node errors along the path. -/
 theorem prEvent_run_state_le_of_local {m : Type → Type v} [Monad m] [LawfulMonad m]
     [EvalDistSemantics m] [LawfulEvalDistSemantics m]
     {ι σ β : Type} {spec : OracleSpec ι}
@@ -614,7 +614,8 @@ theorem prEvent_run_state_le_of_local {m : Type → Type v} [Monad m] [LawfulMon
 interpreted challenge programs `d` give every event the probability it has under `draw`, from
 every state, and that every flip under `draw` has probability at most its node error. Assume also
 that the continuation gives `ev` positive probability only after an escape. Then the run gives
-`ev` probability at most the supremum, over shape paths, of the summed node errors. -/
+`ev` probability at most the supremum, over paths of the protocol spec, of the summed node errors.
+-/
 theorem prEvent_run_state_le {m : Type → Type v} [Monad m] [LawfulMonad m]
     [EvalDistSemantics m] [LawfulEvalDistSemantics m]
     {ι σ β : Type} {spec : OracleSpec ι}
@@ -656,8 +657,8 @@ theorem prEvent_run_state_le {m : Type → Type v} [Monad m] [LawfulMonad m]
 /-- `prEvent_run_state_le` for a stateless interpretation `H` in any lawful monad with a
 probability semantics. If the interpreted challenge programs give every event the probability it
 has under `draw`, and every flip under `draw` has probability at most its node error, then `ev`
-has probability at most the supremum, over shape paths, of the summed node errors. The prover and
-the final continuation may fail. No attachment or losslessness is required. -/
+has probability at most the supremum, over paths of the protocol spec, of the summed node errors.
+The prover and the final continuation may fail. No attachment or losslessness is required. -/
 theorem prEvent_run_le {m : Type → Type v} [Monad m] [LawfulMonad m]
     [EvalDistSemantics m] [LawfulEvalDistSemantics m]
     {ι β : Type} {spec : OracleSpec ι}
@@ -731,10 +732,10 @@ section PrefixExecution
 variable {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly)
 
 /-- A run against prefix-dependent challenge programs (`runPrefixChallenges`) gives `ev`
-probability at most the supremum, over shape paths, of the summed node errors. The hypotheses are
-that each program `d pathPrefix h history` flips the state at its own history with probability at
-most the node error, and that `k` gives `ev` probability zero without an escape. The monad may lose
-probability mass. -/
+probability at most the supremum, over paths of the protocol spec, of the summed node errors. The
+hypotheses are that each program `d pathPrefix h history` flips the state at its own history with
+probability at most the node error, and that `k` gives `ev` probability zero without an escape. The
+monad may lose probability mass. -/
 theorem prEvent_runPrefixChallenges_le {m : Type → Type v} [Monad m] [LawfulMonad m]
     [EvalDistSemantics m] [LawfulEvalDistSemantics m] {ι β : Type} {spec : OracleSpec ι}
     (H : QueryImpl spec m) (ev : β → Prop) (protocol : FreeM P PUnit) :
@@ -812,8 +813,8 @@ theorem prEvent_runPrefixChallenges_le {m : Type → Type v} [Monad m] [LawfulMo
 
 /-- A state function bounds soundness against prefix-dependent challenge programs. On a
 statement outside the input language, `ev` has probability at most the supremum of the
-summed node errors over shape paths. The final continuation `k` is explicit and may fail. The
-premise `final` requires
+summed node errors over paths of the protocol spec. The final continuation `k` is explicit and may
+fail. The premise `final` requires
 the state function's acceptance predicate only when the final event has positive probability.
 `Verifier.soundnessUsing_of_localSoundness` proves the same link from a plain verifier's decision
 for runs with node-indexed challenges, through `prEvent_run_state_le_of_local`. -/
@@ -880,8 +881,8 @@ theorem iSup_sum_challengeNodesOn_le_rank_sum (ε : ChallengeNode roles protocol
         obtain ⟨c, hc, rfl⟩ := Finset.mem_image.mp hj
         exact hrange path c hc)
 
-/-- If every node error is at most `e` and every shape path meets at most `k` challenge nodes,
-the path supremum of summed node errors is at most `k • e`. -/
+/-- If every node error is at most `e` and every path of the protocol spec meets at most `k`
+challenge nodes, the path supremum of summed node errors is at most `k • e`. -/
 theorem iSup_sum_challengeNodesOn_le_nsmul {ε : ChallengeNode roles protocol → ℝ≥0∞} {e : ℝ≥0∞}
     {k : ℕ}
     (hε : ∀ c, ε c ≤ e) (hcount : ∀ path, (challengeNodesOn roles protocol path).card ≤ k) :
@@ -894,12 +895,12 @@ end PathBounds
 
 section Plain
 
-/-- A run of `V` gives an event on its outcome probability at most the supremum, over shape paths,
-of the summed node errors, under two conditions. First, the queries are answered by a stateful
-implementation `H`, and from every state the interpreted challenge at each receiver node makes the
-prefix family `G` go from false to true with probability at most the node error. Second, the event
-has positive probability after the verifier's decision at a transcript only if `G` escapes along
-that transcript. Plain soundness and plain knowledge soundness both reduce to this bound. -/
+/-- A run of `V` gives an event on its outcome probability at most the supremum, over paths of the
+protocol spec, of the summed node errors, under two conditions. First, the queries are answered by a
+stateful implementation `H`, and from every state the interpreted challenge at each receiver node
+makes the prefix family `G` go from false to true with probability at most the node error. Second,
+the event has positive probability after the verifier's decision at a transcript only if `G` escapes
+along that transcript. Plain soundness and plain knowledge soundness both reduce to this bound. -/
 theorem Verifier.prEvent_run_le_of_local
     {m : Type → Type v} [Monad m] [LawfulMonad m]
     [EvalDistSemantics m] [LawfulEvalDistSemantics m]
@@ -1031,7 +1032,7 @@ theorem Verifier.soundnessUsing_of_localSoundness
 
 /-- Round-by-round soundness implies `Verifier.soundnessUsing` for a stateful interpretation `H`
 whose challenge answers have the distribution of `draw` from every state (`FreshChallengesAt`).
-The error is the supremum, over shape paths, of the summed node errors. -/
+The error is the supremum, over paths of the protocol spec, of the summed node errors. -/
 theorem Verifier.soundnessUsing_of_rbrSoundness
     {m : Type → Type v} [Monad m] [LawfulMonad m]
     [EvalDistSemantics m] [LawfulEvalDistSemantics m]
@@ -1063,9 +1064,9 @@ theorem Verifier.soundnessUsing_of_rbrSoundness
     _ ≤ _ := hF stmt hlang a next pathPrefix h history
 
 /-- Round-by-round soundness implies `Verifier.soundnessWith H` when `H` answers challenges with
-the distribution of `draw` (`FreshChallenges`). The error is the supremum, over shape paths, of
-the summed node errors. The monad `m` is any lawful monad with a probability semantics, and it may
-lose probability mass. -/
+the distribution of `draw` (`FreshChallenges`). The error is the supremum, over paths of the
+protocol spec, of the summed node errors. The monad `m` is any lawful monad with a probability
+semantics, and it may lose probability mass. -/
 theorem Verifier.soundnessWith_of_rbrSoundness {m : Type → Type v} [Monad m] [LawfulMonad m]
     [EvalDistSemantics m] [LawfulEvalDistSemantics m]
     {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol : ProtocolSpec}
@@ -1131,7 +1132,7 @@ theorem Verifier.soundnessWith_of_rbrSoundness_tsum {m : Type → Type v} [Monad
 
 /-- Round-by-round soundness implies `Verifier.soundnessWith H` with error `k • e`, when `H`
 answers challenges with the distribution of `draw`, every node error is at most `e` and every
-shape path meets at most `k` challenge nodes. -/
+path of the protocol spec meets at most `k` challenge nodes. -/
 theorem Verifier.soundnessWith_of_rbrSoundness_uniform {m : Type → Type v} [Monad m] [LawfulMonad m]
     [EvalDistSemantics m] [LawfulEvalDistSemantics m]
     {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol : ProtocolSpec}
@@ -1153,7 +1154,7 @@ theorem Verifier.soundnessWith_of_rbrSoundness_uniform {m : Type → Type v} [Mo
     (iSup_sum_challengeNodesOn_le_nsmul hε hcount)
 
 /-- Round-by-round soundness implies soundness for every initial state distribution. The error is
-the supremum, over shape paths, of the sum of the node errors along the path. -/
+the supremum, over paths of the protocol spec, of the sum of the node errors along the path. -/
 theorem Verifier.soundness_of_rbrSoundness {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι}
     {protocol : ProtocolSpec} {StmtOut : Type} {V : Verifier ambient protocol StmtIn
       StmtOut}
@@ -1204,8 +1205,8 @@ theorem Verifier.soundness_of_rbrSoundness_tsum {ι : Type} {StmtIn : Type} {amb
   intro ProverOut stmt hlang p
   exact (hs ProverOut stmt hlang p).trans (iSup_sum_challengeNodesOn_le_tsum ε)
 
-/-- If every node error is at most `e` and every shape path meets at most `k` challenge nodes,
-round-by-round soundness implies soundness with error `k • e`. -/
+/-- If every node error is at most `e` and every path of the protocol spec meets at most `k`
+challenge nodes, round-by-round soundness implies soundness with error `k • e`. -/
 theorem Verifier.soundness_of_rbrSoundness_uniform {ι : Type} {StmtIn : Type}
     {ambient : OracleSpec ι}
     {protocol : ProtocolSpec} {StmtOut : Type} {V : Verifier ambient protocol StmtIn
@@ -1235,11 +1236,12 @@ variable {StmtIn : Type} {protocol : OracleProtocolSpec} {StmtOut : Type}
   {ε : ChallengeNode oracleRoles protocol → ℝ≥0∞}
 
 /-- A run of the oracle verifier `V` in which every challenge is drawn fresh from `draw` gives an
-event on its outcome probability at most the supremum, over shape paths, of the summed node errors,
-under two conditions. First, at each receiver node the challenge drawn by `draw` makes the prefix
-family `G` go from false to true with probability at most the node error. Second, the event holds
-at the outcome with the verifier's decision (`OracleVerifier.decisionOn`) only if `G` escapes along
-the transcript. Oracle soundness and oracle knowledge soundness both reduce to this bound. -/
+event on its outcome probability at most the supremum, over paths of the protocol spec, of the
+summed node errors, under two conditions. First, at each receiver node the challenge drawn by `draw`
+makes the prefix family `G` go from false to true with probability at most the node error. Second,
+the event holds at the outcome with the verifier's decision (`OracleVerifier.decisionOn`) only if
+`G` escapes along the transcript. Oracle soundness and oracle knowledge soundness both reduce to
+this bound. -/
 theorem OracleVerifier.prEvent_run_le_of_escape {ProverOut : OracleTranscript protocol → Type}
     (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles)
     (G : ∀ {t : OracleProtocolSpec}, (pathPrefix : Cursor.Spine protocol t) →
@@ -1282,9 +1284,9 @@ theorem OracleVerifier.prEvent_run_le_of_escape {ProverOut : OracleTranscript pr
     exact ite_eq_right fun accepts => (hne (escape tr out accepts)).elim
 
 /-- Round-by-round soundness of an oracle verifier implies its soundness when every challenge is
-drawn fresh from `draw`. The error is the supremum, over shape paths, of the sum of the node errors
-along the path. Acceptance is the verifier's decision on the input data and the run's oracle
-messages, with its output read through the verifier's output oracle map. -/
+drawn fresh from `draw`. The error is the supremum, over paths of the protocol spec, of the sum of
+the node errors along the path. Acceptance is the verifier's decision on the input data and the
+run's oracle messages, with its output read through the verifier's output oracle map. -/
 theorem OracleVerifier.soundness_of_rbrSoundness
     (h : V.rbrSoundness inputLanguage outputLanguage draw ε) :
     V.soundness (.ofStateless draw) inputLanguage outputLanguage
@@ -1309,8 +1311,9 @@ theorem OracleVerifier.soundness_of_rbrSoundness_tsum
   intro ProverOut stmt hlang p
   exact (hs ProverOut stmt hlang p).trans (iSup_sum_challengeNodesOn_le_tsum ε)
 
-/-- If every node error is at most `e` and every shape path meets at most `k` challenge nodes,
-round-by-round soundness of an oracle verifier implies its soundness with error `k • e`. -/
+/-- If every node error is at most `e` and every path of the protocol spec meets at most `k`
+challenge nodes, round-by-round soundness of an oracle verifier implies its soundness with error
+`k • e`. -/
 theorem OracleVerifier.soundness_of_rbrSoundness_uniform {e : ℝ≥0∞} {k : ℕ}
     (h : V.rbrSoundness inputLanguage outputLanguage draw ε) (hε : ∀ c, ε c ≤ e)
     (hcount : ∀ path, (challengeNodesOn oracleRoles protocol path).card ≤ k) :

@@ -37,9 +37,10 @@ uniform samplers the combination is again the uniform sampler (`Choreo.uniformDr
   a language `lang i` at each boundary.
 * `Choreo.rbrSoundness_repeatUp_uniform`: the same with uniform samplers, with the uniform sampler
   of the loop's protocol.
-* `Choreo.sum_challengeNodesOn_repeatNodes_le`, `Choreo.card_challengeNodesOn_repeatProtocolSpec_le`:
-  the error along a path of a loop is at most the sum of the round bounds. The number of
-  challenges along a path is at most the sum of the round counts.
+* `Choreo.sum_challengeNodesOn_repeatNodes_le`,
+  `Choreo.card_challengeNodesOn_repeatProtocolSpec_le`: the error along a path of a loop is at most
+  the sum of the round bounds. The number of challenges along a path is at most the sum of the round
+  counts.
 * `Choreo.soundness_repeatUp`: soundness of a loop with the summed error bound.
 * `Choreo.rbrSoundness_repeatDown`, `Choreo.rbrSoundness_repeatDown_uniform`,
   `Choreo.sum_challengeNodesOn_repeatDownNodes_le`,

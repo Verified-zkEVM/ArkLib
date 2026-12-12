@@ -62,7 +62,8 @@ compare the legacy probability of an event with the interaction-layer measure of
 namespace Interactive.Legacy
 
 open Interaction
-open PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec _root_.ProtocolSpec MeasureTheory
+open PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec _root_.ProtocolSpec
+  MeasureTheory
 open scoped ENNReal NNReal
 
 variable {ι : Type} {oSpec : OracleSpec ι} {n : ℕ} {pSpec : _root_.ProtocolSpec n}
@@ -375,7 +376,8 @@ theorem soundness_iff [∀ i, SampleableType (pSpec.Challenge i)]
         (Outcome plainRoles (protocol pSpec) (fun _ => StmtOut × PUnit) StmtOut) := ⊤
       let : MeasurableSpace (Outcome plainRoles (protocol pSpec) ProverOut StmtOut) := ⊤
       change 𝒟[(world.withImports.prod (.ofStateless
-          (plainChallengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec := pSpec))))).experiment
+          (plainChallengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec :=
+            pSpec))))).experiment
         (liftComp ((embedVerifier V').run stmt (embedProver (translate p') stmt ⟨⟩)) _)] _ = _
       rw [embedProver_translate]
       simp only [p']
@@ -512,7 +514,8 @@ theorem prEvent_legacy_knowledge (world : StatefulOracle unifSpec oSpec)
       letI : MeasurableSpace (Outcome plainRoles (protocol pSpec) (fun _ => StmtOut × WitOut)
         StmtOut × Option WitIn) := ⊤
       𝒟[(world.prod (.ofStateless
-          (plainChallengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec := pSpec))))).experiment
+          (plainChallengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec :=
+            pSpec))))).experiment
         (extractionGame (embedVerifier V) Interactive.Extractor.OutputReader.ofPair
           (liftExtractor E) stmt (embedProver P stmt aux))]
         {z | (knowledgeOutputDecoder (pSpec := pSpec)).judgement.valid relOut z.1 ∧
@@ -671,7 +674,8 @@ theorem extractMid_heq {StmtIn WitIn WitOut : Type} {WitMid : Fin (n + 1) → Ty
 
 /-- If a dependent pair equals `⟨j, tr⟩`, then its second component is heterogeneously equal to
 `tr`. -/
-theorem heq_snd_of_eq {p : (j : Fin (n + 1)) × _root_.ProtocolSpec.Transcript j pSpec} {j : Fin (n + 1)}
+theorem heq_snd_of_eq {p : (j : Fin (n + 1)) × _root_.ProtocolSpec.Transcript j pSpec} {j : Fin
+    (n + 1)}
     {tr : _root_.ProtocolSpec.Transcript j pSpec} (h : p = ⟨j, tr⟩) : HEq p.2 tr := by
   subst h
   rfl
@@ -937,7 +941,8 @@ the legacy error of its round. -/
 theorem rbrSoundness_of_legacyWith (hacc : L.AcceptanceAgrees impl V acc) (langIn : Set StmtIn)
     (langOut : Set StmtOut) (ε : pSpec.ChallengeIdx → ℝ≥0)
     (S : V.StateFunction init impl langIn langOut) (hS : StateTerminalCertificate S)
-    (h : ∀ stmtIn ∉ langIn, ∀ i : pSpec.ChallengeIdx, ∀ tr : _root_.ProtocolSpec.Transcript i.1.castSucc
+    (h : ∀ stmtIn ∉ langIn, ∀ i : pSpec.ChallengeIdx, ∀ tr : _root_.ProtocolSpec.Transcript
+      i.1.castSucc
       pSpec,
       Pr{let c ← $ᵗ (pSpec.Challenge i)}[
         ¬ S i.1.castSucc stmtIn tr ∧ S i.1.succ stmtIn (tr.concat c)] ≤ ε i) :
@@ -1055,7 +1060,8 @@ theorem embedExtractStep_congr {relIn : Set (StmtIn × WitIn)} {relOut : Set (St
     (K : V.KnowledgeStateFunction init impl relIn relOut E) (j : Fin n)
     {next : L.P.B (L.pos j) → FreeM L.P Unit}
     (pathPrefix : Cursor.Spine L.protocol (.liftBind (L.pos j) next))
-    (hist : PartialTranscriptAt L.l pathPrefix) (tr : _root_.ProtocolSpec.Transcript j.castSucc pSpec)
+    (hist : PartialTranscriptAt L.l pathPrefix) (tr : _root_.ProtocolSpec.Transcript j.castSucc
+      pSpec)
     (h1 : L.legacyPrefix pathPrefix hist = ⟨j.castSucc, tr⟩)
     (h2 : ∀ x, L.legacyPrefix (pathPrefix.comp (.down (L.l.toFunB _ x) (.root _)))
       (PartialTranscriptAt.snoc L.l pathPrefix hist x) = ⟨j.succ, tr.concat (L.move j x)⟩)

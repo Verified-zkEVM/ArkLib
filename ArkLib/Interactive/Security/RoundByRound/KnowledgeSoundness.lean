@@ -81,9 +81,9 @@ the history (`PrefixDraw.ofView`), in which each oracle message is a marker. The
 its witnesses and maps, and the error still read the full history. A public-coin reading also
 needs every draw to be a fresh uniform sample. No definition here assumes that.
 
-`OracleProtocolSpec.rbrKnowledgeSoundness_toPlain_iff` shows that the conditions on an oracle protocol
-and on its plain protocol are the same when the plain draw and error agree with the oracle ones at
-matching partial transcripts. `OracleVerifier.rbrKnowledgeSoundness_iff` and
+`OracleProtocolSpec.rbrKnowledgeSoundness_toPlain_iff` shows that the conditions on an oracle
+protocol and on its plain protocol are the same when the plain draw and error agree with the oracle
+ones at matching partial transcripts. `OracleVerifier.rbrKnowledgeSoundness_iff` and
 `OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_nodes` restate the oracle notions over the partial
 transcripts of the oracle protocol.
 
@@ -471,7 +471,8 @@ private theorem stepOfPlain_challenge {protocol : OracleProtocolSpec}
   rfl
 
 /-- At the oracle prefix `o = ⟨_, pathPrefix, history⟩`, `leafOfPlain` is the oracle leaf map. -/
-private theorem leafOfPlain_spec {protocol : OracleProtocolSpec} {W : OracleTranscript protocol → Type}
+private theorem leafOfPlain_spec {protocol : OracleProtocolSpec} {W : OracleTranscript protocol →
+    Type}
     (G : (Σ t : OracleProtocolSpec, Σ pathPrefix : Cursor.Spine protocol t,
       PartialTranscriptAt oracleRoles pathPrefix) → Type)
     (leaf : ∀ (pathPrefix : Cursor.Spine protocol (.pure ⟨⟩))
@@ -718,9 +719,11 @@ theorem rbrKnowledgeSoundness_iff {WitIn : (StmtIn × inputOracles.Data) → Typ
           {stmtOut | relOut stmt transcript stmtOut wit})
         (PrefixDraw.ofView draw) ε := by
   refine Iff.trans ?_ (OracleProtocolSpec.rbrKnowledgeSoundness_toPlain_iff protocol _ _ _ _ _ _
-    (fun pathPrefix history => OracleProtocolSpec.prefixDrawToPlain_prefixToPlain _ pathPrefix history
+    (fun pathPrefix history => OracleProtocolSpec.prefixDrawToPlain_prefixToPlain _ pathPrefix
+      history
       rfl rfl)
-    (fun pathPrefix history => OracleProtocolSpec.prefixDrawToPlain_prefixToPlain _ pathPrefix history
+    (fun pathPrefix history => OracleProtocolSpec.prefixDrawToPlain_prefixToPlain _ pathPrefix
+      history
       rfl rfl))
   simp only [rbrKnowledgeSoundness, Verifier.rbrKnowledgeSoundness,
     toPlain_validAcceptance_ofPlainTranscript]

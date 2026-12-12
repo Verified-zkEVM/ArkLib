@@ -50,7 +50,7 @@ open scoped ENNReal
 /-! ### Lenses -/
 
 /-- Project an outer input statement to an inner one, and lift an inner output statement at a
-shape path back to an outer one. -/
+path of the protocol spec back to an outer one. -/
 structure StatementLens {P : PFunctor.{uA, 0}} (protocol : FreeM P Unit)
     (OuterIn : Type) (InnerIn : Type) (OuterOut InnerOut : Type) where
   /-- The inner input statement. -/

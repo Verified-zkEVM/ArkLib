@@ -324,7 +324,8 @@ omit [DecidableEq F] in
 /-- A path through one challenge and no other move meets that challenge once. -/
 theorem sum_challengeNodesOn_challenge {C : Type} (e : ℝ≥0∞)
     (path : Path (OracleProtocolSpec.challenge C OracleProtocolSpec.done)) :
-    ∑ _c ∈ challengeNodesOn oracleRoles (OracleProtocolSpec.challenge C OracleProtocolSpec.done) path,
+    ∑ _c ∈ challengeNodesOn oracleRoles (OracleProtocolSpec.challenge C OracleProtocolSpec.done)
+      path,
       e = e := by
   obtain ⟨_, ⟨⟩⟩ := path
   rw [sum_challengeNodesOn_receiver (h := rfl), challengeNodesOn_pure, Finset.sum_empty, add_zero]
@@ -333,9 +334,11 @@ omit [DecidableEq F] in
 /-- A path through an oracle message and then one challenge meets that challenge once. -/
 private theorem sum_challengeNodesOn_oracle_challenge {X C : Type} {I : OracleInterface X}
     (e : ℝ≥0∞)
-    (path : Path (OracleProtocolSpec.oracle X I (OracleProtocolSpec.challenge C OracleProtocolSpec.done))) :
+    (path : Path (OracleProtocolSpec.oracle X I (OracleProtocolSpec.challenge C
+      OracleProtocolSpec.done))) :
     ∑ _c ∈ challengeNodesOn oracleRoles
-      (OracleProtocolSpec.oracle X I (OracleProtocolSpec.challenge C OracleProtocolSpec.done)) path, e = e := by
+      (OracleProtocolSpec.oracle X I (OracleProtocolSpec.challenge C OracleProtocolSpec.done)) path,
+        e = e := by
   obtain ⟨_, path⟩ := path
   rw [sum_challengeNodesOn_sender (h := rfl)]
   exact sum_challengeNodesOn_challenge e path
@@ -541,7 +544,8 @@ variable [Fintype F] [SampleableType F]
 
 omit [DecidableEq F] in
 /-- **Straight-line knowledge from a certified extractor** (the four steps of D20, section 6.3).
-Let `V` be a verifier of the shape of PLONK, and let `K` be a knowledge state function of `V` from
+Let `V` be a verifier of the protocol spec of PLONK, and let `K` be a knowledge state function of
+`V` from
 `inputRelation` that is locally bounded with the error `plonkError ix`. Suppose that backward
 extraction with `K` along every full transcript `tr` returns `e stmt tr`. Then the extractor that
 returns `e stmt tr` makes `V` knowledge sound with the decoder `plonkDecoder ix`, the output

@@ -18,7 +18,7 @@ states both results for the verifiers of `Choreo` scripts.
 
 Ordinary soundness follows from round-by-round soundness by the union bound
 (`Verifier.soundness_of_rbrSoundness`, `OracleVerifier.soundness_of_rbrSoundness`). The error is the
-supremum, over the shape paths of the protocol, of the sum of the errors of the challenge nodes on
+supremum, over the paths of the protocol spec, of the sum of the errors of the challenge nodes on
 the path. The supremum need not be attained by any path. A challenge node records the public
 messages before it, so two paths can meet the same sequence of challenges at different nodes with
 different errors. If every path meets the same sequence of challenges and the errors give the
@@ -52,7 +52,8 @@ open scoped ENNReal
 /-- **Bad events give soundness of a plain verifier.** Suppose that, for every statement outside
 `inputLanguage`, the bad events `bad stmt` are bounded by `ε` and a bad event occurs on every
 transcript that `V` accepts with an output in `outputLanguage`. Then `V` is sound against the world
-`world` with challenges drawn by `draw`. The error is the supremum, over shape paths, of the sum of
+`world` with challenges drawn by `draw`. The error is the supremum, over paths of the protocol spec,
+of the sum of
 `ε` over the challenge nodes on the path. -/
 theorem Verifier.soundness_of_badEvents {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι}
     {protocol : ProtocolSpec} {StmtOut : Type}
@@ -74,8 +75,8 @@ theorem Verifier.soundness_of_badEvents {ι : Type} {StmtIn : Type} {ambient : O
 /-- **Bad events give soundness of an oracle verifier.** Suppose that, for every input outside
 `inputLanguage`, the bad events `bad x` are bounded by `ε` and a bad event occurs on every
 transcript that `V` accepts with an output in `outputLanguage`. Then `V` is sound with challenges
-drawn by `draw`. The error is the supremum, over shape paths, of the sum of `ε` over the challenge
-nodes on the path. -/
+drawn by `draw`. The error is the supremum, over paths of the protocol spec, of the sum of `ε` over
+the challenge nodes on the path. -/
 theorem OracleVerifier.soundness_of_badEvents {protocol : OracleProtocolSpec}
     {StmtIn StmtOut : Type} {In Out : OracleBundle}
     (V : OracleVerifier protocol StmtIn StmtOut In Out)
@@ -120,8 +121,8 @@ theorem verifier_rbrSoundness_of_badEvents {σ : Type} [Nonempty σ]
 
 /-- **Bad events give soundness of the verifier of a plain script.** Under the hypotheses of
 `Choreo.verifier_rbrSoundness_of_badEvents`, `Choreo.verifier s` is sound against the world `world`
-with challenges drawn by `draw`. The error is the supremum, over shape paths, of the sum of `ε` over
-the challenge nodes on the path. -/
+with challenges drawn by `draw`. The error is the supremum, over paths of the protocol spec, of the
+sum of `ε` over the challenge nodes on the path. -/
 theorem verifier_soundness_of_badEvents {StmtIn P Q StmtOut : Type} {p : ProtocolSpec}
     (s : StmtIn → PlainChoreo P Q StmtOut p)
     (world : StatefulOracle unifSpec ([]ₒ : OracleSpec PEmpty.{1})) [Nonempty world.State]
@@ -165,8 +166,8 @@ theorem oracleVerifier_rbrSoundness_of_badEvents {In Out : OracleBundle}
 
 /-- **Bad events give soundness of the oracle verifier of a script.** Under the hypotheses of
 `Choreo.oracleVerifier_rbrSoundness_of_badEvents`, `Choreo.oracleVerifier s` is sound with
-challenges drawn by `draw`. The error is the supremum, over shape paths, of the sum of `ε` over
-the challenge nodes on the path. -/
+challenges drawn by `draw`. The error is the supremum, over paths of the protocol spec, of the sum
+of `ε` over the challenge nodes on the path. -/
 theorem oracleVerifier_soundness_of_badEvents {In Out : OracleBundle}
     {StmtIn P Q StmtOut : Type} {p : OracleProtocolSpec}
     (s : StmtIn → Choreo .oracle (.base In) Out P Q StmtOut p)

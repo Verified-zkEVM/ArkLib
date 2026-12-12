@@ -162,8 +162,8 @@ variable {P : PFunctor.{1, 0}} {roles : PFunctor.Lens P rolePoly0} {M : Type →
 
 /-- **A function on the challenge nodes of a loop.** It combines a function `f i` on the challenge
 nodes of each round's protocol `p i` with a function `g` on those of the tail's protocol `q`. A
-challenge node of `repeatProtocolSpec p n q` is a challenge node of one round or of the tail, and the
-combined function takes the value there. It follows the recursion of `repeatProtocolSpec`, with
+challenge node of `repeatProtocolSpec p n q` is a challenge node of one round or of the tail, and
+the combined function takes the value there. It follows the recursion of `repeatProtocolSpec`, with
 `combineDraw` at each step. The samplers and the round-by-round errors of a loop are such
 combinations. -/
 def repeatNodes {p : ℕ → FreeM P Unit} :
@@ -212,7 +212,8 @@ def repeatDownProtocolSpec {P : PFunctor.{1, 0}} (p : ℕ → FreeM P Unit) :
 
 /-- The protocol of a loop of no rounds that counts down is the tail's protocol. -/
 @[simp]
-theorem repeatDownProtocolSpec_zero {P : PFunctor.{1, 0}} (p : ℕ → FreeM P Unit) (q : FreeM P Unit) :
+theorem repeatDownProtocolSpec_zero {P : PFunctor.{1, 0}} (p : ℕ → FreeM P Unit)
+    (q : FreeM P Unit) :
     repeatDownProtocolSpec p 0 q = q :=
   rfl
 

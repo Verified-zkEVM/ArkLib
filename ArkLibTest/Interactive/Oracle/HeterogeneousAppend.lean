@@ -117,7 +117,8 @@ def secondProver : (choice : Bool) → (hidden : Nat) →
 
 /-- The seam requests 2, then hands over the suffix prover. -/
 def seam (mid : Nat × Bool) :
-    OracleComp unifSpec (OracleProverStrategy unifSpec branchProtocolSpec (fun _ => Nat × Nat)) := do
+    OracleComp unifSpec (OracleProverStrategy unifSpec branchProtocolSpec (fun _ => Nat × Nat)) :=
+      do
   let _ ← request 2
   pure (secondProver mid.2 mid.1)
 

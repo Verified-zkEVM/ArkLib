@@ -95,7 +95,8 @@ erase, and a function from the scope's oracle data to a plain script for oracle 
 def EraseAuxType (c : OracleScope) (Out : OracleBundle) (P Q StmtOut : Type) :
     (m : Mode) → m.Tree → Type 1
   | .plain, _ => PUnit.{2}
-  | .oracle, p => c.bundle.Data → PlainChoreo P Q (StmtOut × Out.Data) (OracleProtocolSpec.toPlain p)
+  | .oracle, p => c.bundle.Data → PlainChoreo P Q (StmtOut × Out.Data)
+    (OracleProtocolSpec.toPlain p)
 
 /-- **Oracle erasure at scope `c`.** Given the concrete data `d` of the oracle scope `c`,
 `s.eraseAux d` is the plain script on `p.toPlain` in which each oracle message is a plain message
@@ -229,15 +230,18 @@ private theorem focalToPlain_joinSlot {ι : Type} {spec : OracleSpec ι}
   | liftBind a next =>
       cases a with
       | message _ =>
-          dsimp only [OracleProtocolSpec.focalToPlain, OracleProtocolSpec.toPlain, Strategy.joinSlot]
+          dsimp only [OracleProtocolSpec.focalToPlain, OracleProtocolSpec.toPlain,
+            Strategy.joinSlot]
           rw [bind_map_left]
           exact _root_.map_bind _ _ _
       | challenge _ =>
-          dsimp only [OracleProtocolSpec.focalToPlain, OracleProtocolSpec.toPlain, Strategy.joinSlot]
+          dsimp only [OracleProtocolSpec.focalToPlain, OracleProtocolSpec.toPlain,
+            Strategy.joinSlot]
           rw [bind_map_left]
           exact _root_.map_bind _ _ _
       | oracle _ _ =>
-          dsimp only [OracleProtocolSpec.focalToPlain, OracleProtocolSpec.toPlain, Strategy.joinSlot]
+          dsimp only [OracleProtocolSpec.focalToPlain, OracleProtocolSpec.toPlain,
+            Strategy.joinSlot]
           rw [bind_map_left]
           exact _root_.map_bind _ _ _
 
@@ -307,7 +311,8 @@ private theorem toProverStrategy_eraseAux
   toProverStrategy_eraseAux_aux s d pState
 
 /-- **Erasure commutes with the prover projection.** The honest prover of the erasure of `s` is
-the plain prover (`OracleProtocolSpec.classicalProverToPlain`) of the honest oracle prover of `s`. -/
+the plain prover (`OracleProtocolSpec.classicalProverToPlain`) of the honest oracle prover of `s`.
+-/
 theorem prover_erase
     {In Out : OracleBundle} {StmtIn P Q StmtOut : Type} {p : OracleProtocolSpec}
     (s : StmtIn → Choreo .oracle (.base In) Out P Q StmtOut p)

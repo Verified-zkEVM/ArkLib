@@ -13,7 +13,8 @@ The prefix prover sends a natural-number oracle, receives a Boolean challenge an
 Boolean selector. The selector chooses a public unit-message suffix or an oracle-message suffix.
 The challenge changes the returned claim and private output independently of that choice. Witness
 carriers depend on the prefix oracle message. The tests extract on both challenges and both suffix
-shapes, identify leaf relations and close the exported oracle with data from the same execution.
+protocol specs, identify leaf relations and close the exported oracle with data from the same
+execution.
 -/
 
 open PFunctor PFunctor.FreeM Interactive Interaction Interaction.TwoParty.Lens
@@ -38,7 +39,7 @@ def noData : ∀ i, NoData i := fun i => i.elim
 @[instance_reducible] def exportFamily : OracleBundle :=
   OracleBundle.ofIndexed (fun _ : PUnit => Nat) fun _ => OracleInterface.instDefault
 
-/-- The prefix sends an oracle, draws a challenge and sends a public shape selector. -/
+/-- The prefix sends an oracle, draws a challenge and sends a public protocol-spec selector. -/
 @[instance_reducible] def firstProtocolSpec : OracleProtocolSpec :=
   .liftBind (.oracle Nat OracleInterface.instDefault) fun _ =>
     .liftBind (.challenge Bool) fun _ =>
@@ -55,8 +56,9 @@ abbrev payload : Move oracleRoles (.oracle Nat OracleInterface.instDefault) → 
 /-- A Boolean challenge. -/
 abbrev bit : Move oracleRoles (.challenge Bool) → Bool := id
 
-/-- The suffix shape depends only on the public prover selector. -/
-abbrev suffix : Path firstProtocolSpec → OracleProtocolSpec := fun path => secondProtocolSpec path.2.2.1
+/-- The suffix protocol spec depends only on the public prover selector. -/
+abbrev suffix : Path firstProtocolSpec → OracleProtocolSpec := fun path =>
+    secondProtocolSpec path.2.2.1
 
 /-- The prefix protocol followed by the selected suffix. -/
 abbrev combined : OracleProtocolSpec := firstProtocolSpec.append suffix
@@ -106,8 +108,8 @@ def secondPath (choice : Bool) (m : Nat) : OracleTranscript (secondProtocolSpec 
   · exact ⟨m, ⟨⟩⟩
   · exact ⟨(), ⟨⟩⟩
 
-/-- The composite exports the prefix oracle message on either selected suffix shape and either
-challenge. -/
+/-- The composite exports the prefix oracle message on either selected suffix protocol spec and
+either challenge. -/
 theorem composed_export_eq (n : Nat) (b choice : Bool) (m : Nat) :
     let tr := Generic.Transcript.append firstProtocolSpec suffix
       (firstPath n b choice) (secondPath choice m)
@@ -362,7 +364,8 @@ def secondState (tr₁ : OracleTranscript firstProtocolSpec) :
     KnowledgeStateFunction oracleRoles (suffix tr₁.path) Stmt
       (fun _ tr₂ => OutWitness (Generic.Transcript.append firstProtocolSpec suffix tr₁ tr₂))
       (fun _ => MidWitness tr₁) (relMid tr₁)
-      (fun stmt tr₂ w => validOutput stmt (Generic.Transcript.append firstProtocolSpec suffix tr₁ tr₂)
+      (fun stmt tr₂ w => validOutput stmt (Generic.Transcript.append firstProtocolSpec suffix tr₁
+        tr₂)
         w) := by
   rcases tr₁ with ⟨n, b, choice, ⟨⟩⟩
   cases choice
@@ -588,7 +591,8 @@ theorem second_rbrKnowledgeSoundness (tr₁ : OracleTranscript firstProtocolSpec
     rbrKnowledgeSoundnessOfNodes oracleRoles (suffix
     (Generic.Transcript.path
     tr₁)) (relMid tr₁)
-      (fun stmt tr₂ w => validOutput stmt (Generic.Transcript.append firstProtocolSpec suffix tr₁ tr₂)
+      (fun stmt tr₂ w => validOutput stmt (Generic.Transcript.append firstProtocolSpec suffix tr₁
+        tr₂)
         w)
       (secondDraw tr₁.path) (fun _ => 1) :=
   ⟨secondState tr₁, fun _ _ _ _ _ _ => prEvent_le_one _⟩

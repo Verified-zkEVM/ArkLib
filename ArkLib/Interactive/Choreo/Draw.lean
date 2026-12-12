@@ -23,7 +23,7 @@ produce from the samplers of the parts.
 ## Main definitions
 
 * `Choreo.Draw p`: a challenge sampler for the protocol `p`.
-* `Choreo.UniformChallenges p`: evidence, by the shape of `p`, that every challenge type of `p`
+* `Choreo.UniformChallenges p`: evidence, by the protocol spec `p`, that every challenge type of `p`
   has a `SampleableType` instance. `UniformChallenges.draw` draws every challenge with it.
 * `Choreo.HasUniformChallenges p`: the class that instance search fills with that evidence.
 * `Choreo.uniformDraw p`: the uniform sampler of `p`.
@@ -34,17 +34,18 @@ produce from the samplers of the parts.
   challenge of `challenge C rest` is drawn by `$ᵗ C`, by definition.
 * `Choreo.UniformChallenges.draw_append`, `Choreo.uniformDraw_append`: the uniform sampler of an
   appended protocol is `combineDraw` of the uniform samplers.
-* `Choreo.UniformChallenges.draw_repeat`, `Choreo.uniformDraw_repeatProtocolSpec`: the uniform sampler
-  of a loop's protocol is `repeatNodes` of the uniform samplers.
-* `Choreo.UniformChallenges.draw_repeatDown`, `Choreo.uniformDraw_repeatDownProtocolSpec`: the uniform
-  sampler of the protocol of a loop that counts down is `repeatDownNodes` of the uniform samplers.
+* `Choreo.UniformChallenges.draw_repeat`, `Choreo.uniformDraw_repeatProtocolSpec`: the uniform
+  sampler of a loop's protocol is `repeatNodes` of the uniform samplers.
+* `Choreo.UniformChallenges.draw_repeatDown`, `Choreo.uniformDraw_repeatDownProtocolSpec`: the
+  uniform sampler of the protocol of a loop that counts down is `repeatDownNodes` of the uniform
+  samplers.
 
 ## Implementation notes
 
 `HasUniformChallenges` has an instance for each constructor of `OracleProtocolSpec`, and one for
-`FreeM.append`, `repeatProtocolSpec` and `repeatDownProtocolSpec`, which instance search does not unfold.
-A second instance for `repeatProtocolSpec p 0 q` gives a loop of zero rounds the tail's evidence for
-every family `p`, and so does one for `repeatDownProtocolSpec p 0 q`. The
+`FreeM.append`, `repeatProtocolSpec` and `repeatDownProtocolSpec`, which instance search does not
+unfold. A second instance for `repeatProtocolSpec p 0 q` gives a loop of zero rounds the tail's
+evidence for every family `p`, and so does one for `repeatDownProtocolSpec p 0 q`. The
 instance for an appended protocol builds its evidence with `UniformChallenges.append`. As a
 result, `uniformDraw_append` is a statement about `UniformChallenges.draw` and holds by induction
 on the evidence.
@@ -64,7 +65,8 @@ challenge node of `p`. A security statement wraps it as a `QueryImpl`, `⟨draw�
 abbrev Draw (p : OracleProtocolSpec) : Type :=
   (c : ChallengeNode oracleRoles p) → ProbComp (challengeSpec oracleRoles p c)
 
-/-- **Every challenge of `p` is uniform**: evidence, by the shape of `p`, that each challenge type
+/-- **Every challenge of `p` is uniform**: evidence, by the protocol spec `p`, that each challenge
+type
 `C` of `p` has a `SampleableType` instance. The sampler `$ᵗ C` of that instance is uniform on
 `C`.
 `UniformChallenges.draw` draws every challenge with it. -/
@@ -72,7 +74,8 @@ inductive UniformChallenges : OracleProtocolSpec → Type 1 where
   /-- The protocol with no moves. -/
   | done : UniformChallenges OracleProtocolSpec.done
   /-- A public message `x : X`, then a protocol whose challenges are uniform after every `x`. -/
-  | message (X : Type) {rest : X → OracleProtocolSpec} (next : (x : X) → UniformChallenges (rest x)) :
+  | message (X : Type) {rest : X → OracleProtocolSpec} (next : (x : X) → UniformChallenges
+    (rest x)) :
       UniformChallenges (OracleProtocolSpec.message X rest)
   /-- An oracle message, then a protocol whose challenges are uniform. -/
   | oracle (X : Type) (I : OracleInterface X) {rest : OracleProtocolSpec}
@@ -103,7 +106,8 @@ theorem draw_challenge_root (C : Type) [SampleableType C] {rest : OracleProtocol
 
 /-- **Evidence for an appended protocol**, from evidence for the first protocol and for the
 second after each path of the first. -/
-def append : {p₁ : OracleProtocolSpec} → UniformChallenges p₁ → {p₂ : Path p₁ → OracleProtocolSpec} →
+def append : {p₁ : OracleProtocolSpec} → UniformChallenges p₁ → {p₂ : Path p₁ →
+    OracleProtocolSpec} →
     ((path : Path p₁) → UniformChallenges (p₂ path)) → UniformChallenges (p₁.append p₂)
   | _, .done, _, u₂ => u₂ ⟨⟩
   | _, .message X next, _, u₂ => .message X fun x => (next x).append fun path => u₂ ⟨x, path⟩
@@ -175,7 +179,7 @@ theorem draw_repeatDown {p : ℕ → OracleProtocolSpec} :
 
 end UniformChallenges
 
-/-- Instance search finds `UniformChallenges p` from the shape of `p` and the `SampleableType`
+/-- Instance search finds `UniformChallenges p` from the protocol spec `p` and the `SampleableType`
 instances of its challenge types. It is the evidence that `uniformDraw p` uses. -/
 class HasUniformChallenges (p : OracleProtocolSpec) : Type 1 where
   /-- The evidence that every challenge of `p` is uniform. -/
@@ -209,7 +213,8 @@ instance HasUniformChallenges.append (p₁ : OracleProtocolSpec) (p₂ : Path p�
 
 /-- A loop's protocol has uniform challenges if each of its `n` rounds and the tail have. The
 rounds `i ≥ n` of the family `p` do not occur in the loop and need no evidence. -/
-instance HasUniformChallenges.repeatProtocolSpec (p : ℕ → OracleProtocolSpec) (n : ℕ) (q : OracleProtocolSpec)
+instance HasUniformChallenges.repeatProtocolSpec (p : ℕ → OracleProtocolSpec) (n : ℕ)
+    (q : OracleProtocolSpec)
     [h : ∀ i : Fin n, HasUniformChallenges (p i)] [hq : HasUniformChallenges q] :
     HasUniformChallenges (repeatProtocolSpec p n q) :=
   ⟨UniformChallenges.repeat n (fun i => (h i).uniform) hq.uniform⟩
@@ -218,7 +223,8 @@ instance HasUniformChallenges.repeatProtocolSpec (p : ℕ → OracleProtocolSpec
 `p` of rounds. Instance search cannot use `HasUniformChallenges.repeatProtocolSpec` here when `p` is
 arbitrary, since it would need evidence for each round `i : Fin 0`. The two instances agree at
 `n = 0` by definition, since `UniformChallenges.repeat 0 _ uq` is `uq`. -/
-instance HasUniformChallenges.repeatProtocolSpecZero (p : ℕ → OracleProtocolSpec) (q : OracleProtocolSpec)
+instance HasUniformChallenges.repeatProtocolSpecZero (p : ℕ → OracleProtocolSpec)
+    (q : OracleProtocolSpec)
     [hq : HasUniformChallenges q] : HasUniformChallenges (Choreo.repeatProtocolSpec p 0 q) :=
   hq
 
@@ -267,7 +273,8 @@ theorem uniformDraw_repeatProtocolSpec (p : ℕ → OracleProtocolSpec) (n : ℕ
 
 /-- **The uniform sampler of the protocol of a loop that counts down** is `repeatDownNodes` of the
 uniform samplers of the rounds and the tail. It needs evidence for the rounds `k < n` only. -/
-theorem uniformDraw_repeatDownProtocolSpec (p : ℕ → OracleProtocolSpec) (n : ℕ) (q : OracleProtocolSpec)
+theorem uniformDraw_repeatDownProtocolSpec (p : ℕ → OracleProtocolSpec) (n : ℕ)
+    (q : OracleProtocolSpec)
     [∀ k : Fin n, HasUniformChallenges (p k)] [HasUniformChallenges q] :
     uniformDraw (repeatDownProtocolSpec p n q) =
       repeatDownNodes n q (fun k => uniformDraw (p k)) (uniformDraw q) :=

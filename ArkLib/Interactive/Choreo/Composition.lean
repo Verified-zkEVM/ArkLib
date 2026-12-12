@@ -34,8 +34,8 @@ its own soundness proof. `bind` composes scripts, so one script gives the compos
 verifier together.
 
 **Mode lifting.** `s.toOracleMode` is the plain script `s` as an oracle-mode script over
-`ProtocolSpec.toOracle p`, the oracle protocol with the same messages and no oracle messages. It makes
-plain and oracle scripts composable with `bind`; `Choreo.erase` goes the other way.
+`ProtocolSpec.toOracle p`, the oracle protocol with the same messages and no oracle messages. It
+makes plain and oracle scripts composable with `bind`; `Choreo.erase` goes the other way.
 
 ## Main definitions
 

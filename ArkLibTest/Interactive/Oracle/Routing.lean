@@ -109,7 +109,7 @@ def prefixVerifier :
     rcases v with ⟨⟨⟩, ⟨⟩⟩
     exact exportMap
 
-/-- The suffix bundle on its only shape path. -/
+/-- The suffix bundle on its only path of the protocol spec. -/
 abbrev suffixBundle := pathBundle exported secondProtocolSpec ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩
 
 /-- The suffix reads the export and its own message, and accepts when they agree. On acceptance
@@ -231,7 +231,8 @@ def closingCompatible :
   agrees _ _ _ _ _ := rfl
 
 /-- Both concrete pairs are sent before the challenge is received; private memory survives. -/
-def closingProver (secret : Nat) : OracleProverStrategy unifSpec closingProtocolSpec (fun _ => Nat) :=
+def closingProver (secret : Nat) : OracleProverStrategy unifSpec closingProtocolSpec (fun _ =>
+    Nat) :=
   Generic.ProverStrategy.append (s₂ := fun _ => closingSuffix)
     (do
       let _ ← request 1

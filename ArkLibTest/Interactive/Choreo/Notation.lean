@@ -71,7 +71,8 @@ variable {R : Type} [CommRing R] [DecidableEq R]
 
 /-- The oracle protocol of one Sum-check round: an oracle message, then a challenge. -/
 abbrev sumcheckRoundProto (C : UnivCarrier R) : OracleProtocolSpec :=
-  OracleProtocolSpec.oracle C.U C.toInterface (OracleProtocolSpec.challenge R OracleProtocolSpec.done)
+  OracleProtocolSpec.oracle C.U C.toInterface (OracleProtocolSpec.challenge R
+    OracleProtocolSpec.done)
 
 /-- `sumcheckRoundScript` in the notation. -/
 def sumcheckRoundPP (C : UnivCarrier R) (n : ℕ) (roundFn : EvalFn R n → List R → C.U) :
@@ -360,7 +361,8 @@ end QueryVectors
 section Run
 
 /-- The protocol of `runPP`: one public message `a : ℕ`. -/
-abbrev runProto : OracleProtocolSpec := OracleProtocolSpec.message ℕ fun _ => OracleProtocolSpec.done
+abbrev runProto : OracleProtocolSpec := OracleProtocolSpec.message ℕ fun _ =>
+    OracleProtocolSpec.done
 
 /-- A script whose honest message reads the input oracle and the witness, whose verifier queries
 the oracle before and after a check, and whose output witness uses the input statement. The
@@ -890,7 +892,8 @@ example : OracleScript ℕ natSlot.bundle ℕ natSlot.bundle OracleProtocolSpec.
 #guard_msgs (drop info) in
 #check_failure (protocol
     input x, oracles f, witness w : ℤ
-    output x, oracles f : OracleScript ℕ natSlot.bundle ℕ natSlot.bundle OracleProtocolSpec.done ℕ ℕ)
+    output x, oracles f : OracleScript ℕ natSlot.bundle ℕ natSlot.bundle OracleProtocolSpec.done ℕ
+      ℕ)
 
 example : OracleScript ℕ natSlot.bundle ℕ natSlot.bundle OracleProtocolSpec.done ℕ ℕ :=
   protocol

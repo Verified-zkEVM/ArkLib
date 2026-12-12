@@ -21,7 +21,7 @@ such a prover with error `(Q + k) · ε`, for `Q` hash queries and `k` rounds
 ## The game
 
 * **ProtocolSpec.** A fixed-round oracle protocol (`protocol rounds`): each round is an oracle
-  message followed by a challenge, and the shape never depends on a message or a challenge.
+  message followed by a challenge, and the protocol spec never depends on a message or a challenge.
 * **Challenges.** Every challenge is the answer of one cached random oracle at a salted key. A key
   holds the input and every prover message and salt up to its round, but no earlier challenge.
 * **Adversary.** It queries the oracle adaptively, then selects an input, the messages and salts,
@@ -492,7 +492,7 @@ def scriptedProver {ι : Type} {spec : OracleSpec ι} :
       pure ⟨message, pure fun _ => scriptedProver rounds messages⟩
 
 /-- Each challenge node is answered with the recorded challenge of the node's round. The protocol
-shape does not depend on moves, so the round is the node's depth. -/
+protocol spec does not depend on moves, so the round is the node's depth. -/
 def recordedChallenges : (rounds : List Round) → OracleTranscript (protocol rounds) →
     QueryImpl (challengeSpec oracleRoles (protocol rounds)) Id
   | [], _ => ⟨fun | ⟨n, _⟩ => n.elim⟩

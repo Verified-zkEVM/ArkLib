@@ -20,7 +20,7 @@ sum-check relations.
 
 The oracle verifier computes only with the sent univariate messages. The honest prover
 materializes semantic polynomial projections and is noncomputable. The executable Sum-check is the
-interaction-layer loop `Sumcheck.Relative.Summand.sumcheck`.
+interaction-layer loop `Sumcheck.Summand.sumcheck`.
 
 ## ProtocolSpec Specification
 

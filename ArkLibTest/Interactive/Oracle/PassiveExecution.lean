@@ -191,7 +191,7 @@ open Interactive.PassiveExecutionTests
 /-! ## Appended oracle verifiers
 
 The prefix sends one pair oracle and samples a challenge; the suffix always sends a second pair
-oracle. The challenge preserves the shape and changes the suffix verdict. -/
+oracle. The challenge preserves the protocol spec and changes the suffix verdict. -/
 
 /-- One pair oracle, then a challenge. -/
 def firstProtocolSpec : OracleProtocolSpec :=
@@ -298,11 +298,11 @@ def decisionLog (proceed : Bool) (draw hidden : Nat) : List (String × Nat) :=
     ((verifier proceed).runWithLog () seven (prover hidden))).run [])
 
 -- ExecutionExample 19, restated: the old-layer prefix ends with an `Option Nat` challenge that
--- selects the suffix shape. Here the prefix challenge preserves the shape, and the suffix always
--- sends its oracle. The suffix decision returns its latest answer plus the prefix value 11. With
--- the challenge drawn as 18, the verdict is `19 + 11 = 30` for every hidden value. The history is
--- the prover's requests; the decisions make none. The private output keeps the answer 14 to the
--- request made after the challenge.
+-- selects the suffix protocol spec. Here the prefix challenge preserves the protocol spec, and the
+-- suffix always sends its oracle. The suffix decision returns its latest answer plus the prefix
+-- value 11. With the challenge drawn as 18, the verdict is `19 + 11 = 30` for every hidden value.
+-- The history is the prover's requests; the decisions make none. The private output keeps the
+-- answer 14 to the request made after the challenge.
 example (hidden : Nat) :
     summary true 18 hidden =
       (⟨⟨⟩, ⟨⟩, ⟨⟩, ⟨⟩⟩, some 30, hidden + 14, [10, 14, 15]) := by
@@ -327,10 +327,10 @@ example (draw hidden : Nat) :
 
 -- ExecutionExample 22 to 24, restated: the old-layer abort comes from an `Option` challenge that
 -- selects a branch without a second send. Here the prefix decision rejects at the end with verdict
--- `none`. Because the shape is fixed, the suffix interaction still runs (request 15). Because
--- decisions are passive, they make no request. The rejecting prefix decision keeps its two reads
--- in the decision log, and the skipped suffix decision adds none. The private output keeps the
--- answer 14. Stated for every draw and hidden value.
+-- `none`. Because the protocol spec is fixed, the suffix interaction still runs (request 15).
+-- Because decisions are passive, they make no request. The rejecting prefix decision keeps its two
+-- reads in the decision log, and the skipped suffix decision adds none. The private output keeps
+-- the answer 14. Stated for every draw and hidden value.
 example (draw hidden : Nat) :
     summary false draw hidden =
       (⟨⟨⟩, ⟨⟩, ⟨⟩, ⟨⟩⟩, none, hidden + 14, [10, 14, 15]) := by

@@ -47,7 +47,8 @@ def routePart (f : QueryImpl [p₁.Message]ₒ (OracleComp spec))
       (by simp [MessageIdx.inl, _root_.ProtocolSpec.append, Fin.vappend_eq_append, Fin.append_left])
       (message_interface_inl i).symm (fun q' => f ⟨i, q'⟩) q
   | .inr i, q => OracleVerifier.queryAlongHEq inferInstance (O₂ i)
-      (by simp [MessageIdx.inr, _root_.ProtocolSpec.append, Fin.vappend_eq_append, Fin.append_right])
+      (by simp [MessageIdx.inr, _root_.ProtocolSpec.append, Fin.vappend_eq_append,
+        Fin.append_right])
       (message_interface_inr i).symm (fun q' => g ⟨i, q'⟩) q
 
 /-- Route a query along an equation naming its half. -/

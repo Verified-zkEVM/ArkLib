@@ -210,7 +210,8 @@ def Verifier.liftWorld {ι κ : Type} {verifierSpec : OracleSpec ι} {ambient : 
   ⟨fun stmt tr => OptionT.mk (liftComp (V.verify stmt tr).run ambient)⟩
 
 /-- The identity inclusion preserves the verifier. -/
-@[simp] theorem Verifier.liftWorld_self {ι : Type} {ambient : OracleSpec ι} {protocol : ProtocolSpec}
+@[simp] theorem Verifier.liftWorld_self {ι : Type} {ambient : OracleSpec ι} {protocol :
+    ProtocolSpec}
     {StmtIn : Type} {StmtOut : Type} (V : Verifier ambient protocol StmtIn
       StmtOut) :
     V.liftWorld (ambient := ambient) = V := by

@@ -483,7 +483,8 @@ end security
 
 section view
 
-variable {protocol₁ : OracleProtocolSpec} {protocol₂ : Path protocol₁ → OracleProtocolSpec} {StmtIn : Type}
+variable {protocol₁ : OracleProtocolSpec} {protocol₂ : Path protocol₁ →
+    OracleProtocolSpec} {StmtIn : Type}
   {WitIn : StmtIn → Type} {Wmid : StmtIn → OracleTranscript protocol₁ → Type}
   {W : StmtIn → OracleTranscript (protocol₁.append protocol₂) → Type}
   {relIn : (stmt : StmtIn) → WitIn stmt → Prop}

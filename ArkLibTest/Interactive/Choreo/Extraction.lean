@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Quang Dao
 -/
 import ArkLib.Interactive.Choreo.Extraction
-import ArkLib.ProofSystem.Sumcheck.Relative.Loop
+import ArkLib.ProofSystem.Sumcheck.Loop
 import ArkLibTest.Interactive.Choreo.FiatShamir
 
 /-!
@@ -231,7 +231,8 @@ abbrev commitProgram :
 
 /-- The budget of the measured Choreo theorem for the first step: the decoding budget, plus the
 leaf bound `0`, one `read` per move, and the root bound `0`. -/
-def commitBudget (stmt : F × OracleBundle.empty.Data) (tr : OracleTranscript (commitProtocolSpec F)) :
+def commitBudget (stmt : F × OracleBundle.empty.Data) (tr : OracleTranscript
+    (commitProtocolSpec F)) :
     Instr → ℕ :=
   (commitDecodeProgram stmt tr).budget +
     (0 + (completeSpine oracleRoles tr).length • Pi.single .read 1 + 0)
@@ -360,12 +361,12 @@ theorem toy_toPlain_classicalKnowledgeSoundness
 
 Two rounds of plain Sum-check over `ZMod 17`, with degree bound `1` and domain `{0, 1}`. The
 loop is round-by-round knowledge sound with error `1 / 17` at each challenge
-(`Sumcheck.Relative.Summand.sumcheck_rbrKnowledgeSoundness`), and every path meets two
+(`Sumcheck.Summand.sumcheck_rbrKnowledgeSoundness`), and every path meets two
 challenges. The challenges of `ZMod 17` are drawn through `ZMod.finEquiv 17`. -/
 
 section Sumcheck
 
-open Sumcheck.Relative
+open Sumcheck
 
 local instance : Fact (Nat.Prime 17) := ⟨by decide⟩
 

@@ -60,7 +60,8 @@ private theorem suffix_eq_roundSpecFrom (pSpec : _root_.ProtocolSpec (2 * n + ha
       have hPosition : plainRound pSpec ⟨2 * n, by simp⟩ =
           .message (pSpec.«Type» ⟨2 * n, by simp⟩) := by
         simp only [plainRound, hFinal rfl, plainPos]
-      exact congrArg (fun pos => (.liftBind pos fun _ => ProtocolSpec.done : ProtocolSpec)) hPosition
+      exact congrArg (fun pos => (.liftBind pos fun _ =>
+        ProtocolSpec.done : ProtocolSpec)) hPosition
   | succ m ih =>
     have hLength : 2 * (m + 1) + hasFinal.toNat = (2 * m + hasFinal.toNat + 1) + 1 := by
       omega

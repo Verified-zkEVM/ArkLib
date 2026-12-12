@@ -146,7 +146,8 @@ theorem prefixToPlain_prefixOfPlain : (protocol : OracleProtocolSpec) → {t : P
   | .liftBind (.oracle _ _) next, _, .down x tail, history => by
     obtain ⟨⟨y, hy⟩, rest⟩ := history
     obtain rfl : y = x := hy
-    exact congrArg (fun rest : Σ t : ProtocolSpec, Σ pathPrefix : Cursor.Spine (toPlain (next ⟨⟩)) t,
+    exact congrArg (fun rest : Σ t : ProtocolSpec, Σ pathPrefix : Cursor.Spine (toPlain (next
+      ⟨⟩)) t,
         PartialTranscriptAt plainRoles pathPrefix =>
       (⟨rest.1, .down y rest.2.1, ⟨⟨y, rfl⟩, rest.2.2⟩⟩ :
         Σ t : ProtocolSpec, Σ pathPrefix : Cursor.Spine (toPlain (.liftBind (.oracle _ _) next)) t,
@@ -229,7 +230,8 @@ theorem prefixToPlain_snoc_challenge {C : Type} {next : Unit → OracleProtocolS
 /-- `prefixOfPlain` sends the plain prefix of `pathPrefix`, extended by the prover message `x`, to
 `pathPrefix` extended by `x`. -/
 theorem prefixOfPlain_snoc_message {X : Type} {next : X → OracleProtocolSpec}
-    {protocol : OracleProtocolSpec} (pathPrefix : Cursor.Spine protocol (.liftBind (.message X) next))
+    {protocol : OracleProtocolSpec} (pathPrefix : Cursor.Spine protocol (.liftBind
+      (.message X) next))
     (history : PartialTranscriptAt oracleRoles pathPrefix) (x : X) :
     prefixOfPlain protocol ((prefixToPlain pathPrefix history).1.comp
         (.down (plainRoles.toFunB (.message X) x) (.root _)))

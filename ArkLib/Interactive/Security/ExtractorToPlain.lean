@@ -22,8 +22,8 @@ which answers each plain challenge with the oracle challenge at the erased node.
 * `Extractor.OracleStraightLine.toPlain`: a straight-line oracle extractor read on plain
   transcripts. It draws the same coins and ignores the two query logs, which are empty over
   `[]ₒ`.
-* `OracleProtocolSpec.proverOfPlain`: the oracle prover that plays a classical plain prover, with its
-  output read at the full transcript.
+* `OracleProtocolSpec.proverOfPlain`: the oracle prover that plays a classical plain prover, with
+  its output read at the full transcript.
 
 ## Main statements
 

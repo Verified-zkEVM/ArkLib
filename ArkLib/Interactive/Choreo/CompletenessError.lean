@@ -194,9 +194,9 @@ variable {In Mid Out : OracleBundle} {StmtIn P Q R StmtMid StmtOut : Type}
 /-- **Completeness from bounded bad events.** Suppose `s` is complete outside the bad events `bad`,
 and on every input in `relIn` the events of `bad stmt` are bounded by the node errors `ε` under the
 challenge sampler `draw`. Then the projected oracle reduction, with challenges drawn by `draw`, is
-complete with error the supremum, over the shape paths, of the sum of `ε` over the challenge
-nodes along the path. The protocol may have infinitely many paths, and the supremum need not be
-attained by any one path. -/
+complete with error the supremum, over the paths of the protocol spec, of the sum of `ε` over the
+challenge nodes along the path. The protocol may have infinitely many paths, and the supremum need
+not be attained by any one path. -/
 theorem completeness {p : OracleProtocolSpec}
     {s : StmtIn → Choreo .oracle (.base In) Out P Q StmtOut p}
     {relIn : Set ((StmtIn × In.Data) × P)} {relOut : Set ((StmtOut × Out.Data) × Q)}

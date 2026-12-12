@@ -27,7 +27,7 @@ relation at `leaf stmt tr w` or a bad event on `tr`.
 
 FRI is the example. Its fold rounds keep the prover's polynomial as the witness, and the query
 round computes a polynomial from the committed words at the end of the transcript
-(`Fri.Choreo.fri_rbrKnowledgeSoundness`).
+(`Fri.fri_rbrKnowledgeSoundness`).
 
 ## Main definitions
 

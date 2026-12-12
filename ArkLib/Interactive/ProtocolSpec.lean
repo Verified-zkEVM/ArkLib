@@ -8,42 +8,46 @@ module
 public import ArkLib.Interactive.Transcript
 
 /-!
-# Plain protocols
+# Plain protocol specs
 
-A plain protocol lists the moves of an interaction in order: prover messages and verifier
-challenges. Oracle protocols, which also have oracle messages, are in
-`ArkLib.Interactive.Oracle.ProtocolSpec`.
+A plain protocol spec lists the moves of an interaction in order: prover messages and verifier
+challenges. Oracle protocol specs, which also have oracle messages, are in
+`ArkLib.Interactive.Oracle.ProtocolSpec`. A protocol spec describes only the form of the
+interaction. A protocol, written as a `Choreo` script, generates a protocol spec and says how each
+party computes its moves.
 
 In the papers a `k`-round public-coin protocol is a fixed list of message and challenge types. Here
-a protocol is a tree, and a prover message may choose the rest of the protocol. The number of rounds
-and the later message types may therefore depend on it. A challenge never changes the rest of the
-protocol. A protocol with a fixed list is the special case whose messages never branch.
+a protocol spec is a tree, and a prover message may choose the rest of the protocol spec. The
+number of rounds and the later message types may therefore depend on it. A challenge never changes
+the rest of the protocol spec. A protocol spec with a fixed list is the special case whose
+messages never branch.
 
-A run has a *shape path*, which records only the prover's messages and so fixes which branch was
-taken, and a *transcript*, which also records the challenges. A plain verifier sees the whole
-transcript.
+A run has a *path of the protocol spec*, which records only the prover's messages and so fixes
+which branch was taken, and a *transcript*, which also records the challenges. A plain verifier
+sees the whole transcript.
 
-The nodes of a protocol tree (`Node`) are reached from the root by branches alone, so they never
+The nodes of a protocol spec (`Node`) are reached from the root by branches alone, so they never
 record a challenge value. The challenge nodes index the queries of the challenge oracle
 `challengeSpec`, from which a run draws its challenges.
 
 ## Main definitions
 
-* `ProtocolSpec`: a plain protocol, built with `ProtocolSpec.done`, `ProtocolSpec.message` and
+* `ProtocolSpec`: a plain protocol spec, built with `ProtocolSpec.done`, `ProtocolSpec.message` and
   `ProtocolSpec.challenge`.
-* `Transcript protocol`: the transcripts of a plain protocol, `Generic.Transcript` at `plainRoles`.
-* `Readable.Transcript`: the transcripts of a plain protocol, defined by recursion on it.
+* `Transcript protocol`: the transcripts of a plain protocol spec, `Generic.Transcript` at
+  `plainRoles`.
+* `Readable.Transcript`: the transcripts of a plain protocol spec, defined by recursion on it.
   `Readable.Transcript.equiv` identifies them with the library's `Interactive.Transcript protocol`.
-* `Node`, `ChallengeNode`: the nodes and the challenge nodes of a protocol tree.
-* `challengeSpec`: the challenge oracle of a protocol, with one query per challenge node.
+* `Node`, `ChallengeNode`: the nodes and the challenge nodes of a protocol spec.
+* `challengeSpec`: the challenge oracle of a protocol spec, with one query per challenge node.
 * `Node.appendEquiv`, `ChallengeNode.appendEquiv`: the nodes of an appended protocol are those of
   the prefix and those of the suffix after each prefix path.
 
 ## Main statements
 
 * `Transcript.done_eq`, `Transcript.message_eq`, `Transcript.challenge_eq`: the transcripts of the
-  three kinds of protocol, by `rfl`.
-* `plain_challenge_shape`: a challenge value does not change the shape path.
+  three kinds of protocol spec, by `rfl`.
+* `plain_challenge_shape`: a challenge value does not change the path of the protocol spec.
 -/
 
 @[expose] public section
@@ -56,9 +60,10 @@ open Interaction
 
 open PFunctor FreeM Interaction.TwoParty.Lens
 
-/-- A plain protocol: the order in which an interaction's moves happen and the type of each move.
+/-- A plain protocol spec: the order in which an interaction's moves happen and the type of each
+move.
 
-A protocol is built from three cases:
+A protocol spec is built from three cases:
 
 * `ProtocolSpec.done` ends the interaction;
 * `ProtocolSpec.message X rest`: the prover sends a message `x : X`, and the interaction continues
@@ -66,8 +71,9 @@ A protocol is built from three cases:
 * `ProtocolSpec.challenge C rest`: the verifier sends a challenge `c : C`, and the interaction
   continues as `rest`.
 
-A message may decide the rest of the protocol. A challenge never does. A protocol fixes only the
-shape of an interaction. `ProverStrategy` and `Verifier` say how the moves are computed.
+A message may decide the rest of the protocol spec. A challenge never does. A protocol spec
+fixes only the form of an interaction. `ProverStrategy` and `Verifier` say how the moves are
+computed.
 
 For example, a round in which the prover sends a natural number and the verifier replies with a
 bit is `ProtocolSpec.message ℕ fun _ => ProtocolSpec.challenge Bool ProtocolSpec.done`.
@@ -189,11 +195,13 @@ def equiv {protocol : ProtocolSpec} : Transcript protocol ≃ Interactive.Transc
   left_inv := ofTranscript_toTranscript
   right_inv := toTranscript_ofTranscript
 
-/-- The shape path of a readable transcript: the prover's messages, without the challenges. -/
+/-- The path of the protocol spec of a readable transcript: the prover's messages, without the
+challenges. -/
 @[reducible]
-def path {protocol : ProtocolSpec} (tr : Transcript protocol) : Path protocol := (toTranscript tr).path
+def path {protocol : ProtocolSpec} (tr : Transcript protocol) : Path protocol :=
+    (toTranscript tr).path
 
-/-- Converting a library transcript to the readable form keeps its shape path. -/
+/-- Converting a library transcript to the readable form keeps its path of the protocol spec. -/
 @[simp]
 theorem path_ofTranscript {protocol : ProtocolSpec} (tr : Interactive.Transcript protocol) :
     (ofTranscript tr).path = tr.path :=
@@ -357,7 +365,8 @@ def ChallengeNode.appendEquiv {P : PFunctor.{uA, u}} (roles : PFunctor.Lens P ro
       left_inv := fun _ => rfl
       right_inv := fun _ => rfl }))
 
-/-- Two transcripts that differ only in the first challenge have the same shape path. -/
+/-- Two transcripts that differ only in the first challenge have the same path of the protocol spec.
+-/
 theorem plain_challenge_shape (C : Type) (protocol : ProtocolSpec)
     (x y : C) (tr : Transcript protocol) :
     Generic.Transcript.path (roles := plainRoles)

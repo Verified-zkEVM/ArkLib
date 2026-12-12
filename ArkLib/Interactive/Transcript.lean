@@ -17,8 +17,9 @@ oracle
 message. With `viewRoles` it is the verifier's view, which keeps a marker in place of each oracle
 message.
 
-A transcript determines the *shape path* of the run: the branch of the protocol tree that the run
-followed. Only prover messages choose a branch, so the path omits challenges and oracle messages.
+A transcript determines the *path of the protocol spec* of the run: the branch of the protocol tree
+that the run followed. Only prover messages choose a branch, so the path omits challenges and oracle
+messages.
 
 The transcript of an appended protocol `s₁.append s₂` is a transcript of `s₁` followed by a
 transcript of the suffix `s₂ path` that its path `path` selects (`Generic.Transcript.append`,
@@ -31,8 +32,8 @@ A `PartialTranscript` records the moves of a run up to some point. The point may
 
 * `Generic.Transcript roles s`: the transcripts of the protocol `s`, recorded by the role
   assignment `roles`.
-* `Generic.Transcript.path`: the shape path of a transcript.
-* `TranscriptAt roles s path`: the transcripts whose shape path is `path`.
+* `Generic.Transcript.path`: the path of the protocol spec of a transcript.
+* `TranscriptAt roles s path`: the transcripts whose path of the protocol spec is `path`.
 * `Generic.Transcript.append`, `Generic.Transcript.split`: join and split the transcripts of an
   appended protocol.
 * `Generic.Transcript.mapMoves`: record the same moves through another role assignment.
@@ -51,9 +52,9 @@ A `PartialTranscript` records the moves of a run up to some point. The point may
 `OracleComp` over `FreeM`. Protocol authors use the short names at a fixed role assignment:
 `Transcript protocol` (`plainRoles`), `OracleTranscript protocol` (`oracleRoles`) and
 `ViewTranscript protocol` (`viewRoles`). They are reducible abbreviations of `Generic.Transcript` in
-`ArkLib.Interactive.ProtocolSpec` and `ArkLib.Interactive.Oracle.ProtocolSpec`. Statements in the core use
-the names in this file. `ofPathAlong` and `toPathAlong` are the boundary for generic PolyFun
-constructions, which should use them instead of unfolding. -/
+`ArkLib.Interactive.ProtocolSpec` and `ArkLib.Interactive.Oracle.ProtocolSpec`. Statements in the
+core use the names in this file. `ofPathAlong` and `toPathAlong` are the boundary for generic
+PolyFun constructions, which should use them instead of unfolding. -/
 
 @[expose] public section
 
@@ -87,8 +88,8 @@ def ofPathAlong {s : FreeM P α} (tr : PathAlong roles s) : Transcript roles s :
 @[reducible]
 def toPathAlong {s : FreeM P α} (tr : Transcript roles s) : PathAlong roles s := tr
 
-/-- The shape path of a transcript: the branch of the protocol tree that the run followed. It keeps
-the prover messages and drops the challenges and oracle messages. -/
+/-- The path of the protocol spec of a transcript: the branch of the protocol tree that the run
+followed. It keeps the prover messages and drops the challenges and oracle messages. -/
 @[reducible]
 def path {s : FreeM P α} (tr : Transcript roles s) : Path s :=
   projectPathAlong roles s tr
@@ -107,15 +108,15 @@ def split (s₁ : FreeM P α) (s₂ : Path s₁ → FreeM P β) (tr : Transcript
   PathAlong.split roles s₁ s₂ tr
 
 /-- Record every move of a transcript through another role assignment, with a map of the moves. The
-shape
-path stays the same (`path_mapMoves`). -/
+path of the protocol spec stays the same (`path_mapMoves`). -/
 @[reducible]
 def mapMoves {roles' : PFunctor.Lens P rolePoly.{u}} (g : PathAlong.MoveMap roles roles')
     {s : FreeM P α}
     (tr : Transcript roles s) : Transcript roles' s :=
   PathAlong.mapMoves g s tr
 
-/-- The shape path of a joined transcript is the join of the two shape paths. -/
+/-- The path of the protocol spec of a joined transcript is the join of the two paths of the
+protocol spec. -/
 @[simp]
 theorem path_append (s₁ : FreeM P α) (s₂ : Path s₁ → FreeM P β) (tr₁ : Transcript roles s₁)
     (tr₂ : Transcript roles (s₂ tr₁.path)) :
@@ -136,7 +137,7 @@ theorem append_split (s₁ : FreeM P α) (s₂ : Path s₁ → FreeM P β)
     append s₁ s₂ (split s₁ s₂ tr).1 (split s₁ s₂ tr).2 = tr :=
   PathAlong.append_split roles s₁ s₂ tr
 
-/-- Recording a transcript through another role assignment keeps its shape path. -/
+/-- Recording a transcript through another role assignment keeps its path of the protocol spec. -/
 @[simp]
 theorem path_mapMoves {roles' : PFunctor.Lens P rolePoly.{u}} (g : PathAlong.MoveMap roles roles')
     {s : FreeM P α} (tr : Transcript roles s) : (tr.mapMoves g).path = tr.path :=
@@ -146,7 +147,7 @@ end Transcript
 
 end Generic
 
-/-- The transcripts of `s` whose shape path is `path`. -/
+/-- The transcripts of `s` whose path of the protocol spec is `path`. -/
 abbrev TranscriptAt (roles : PFunctor.Lens P rolePoly.{u}) (s : FreeM P α) (path : Path s) :=
   {tr : Generic.Transcript roles s // tr.path = path}
 

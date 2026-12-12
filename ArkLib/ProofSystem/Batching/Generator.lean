@@ -21,7 +21,7 @@ input claims with the weights `G σ` of a generator `G` (`CoreDefinitions.Genera
   generator;
 * Spartan's batching of its three row claims (`Spartan.batch`), with the independent generator
   `ρ ↦ ρ` (`CoreDefinitions.independentGenerator`);
-* the first step of the Sum-check zero-check (`Sumcheck.Relative.Summand.drawEqPoint`). It
+* the first step of the Sum-check zero-check (`Sumcheck.Summand.drawEqPoint`). It
   batches the claims that a summand vanishes at each point `y` of the Boolean cube, with the eq
   generator `τ ↦ (y ↦ eq(τ, y))` (`CoreDefinitions.eqGenerator`).
 
@@ -57,9 +57,9 @@ protocol
 ## Implementation notes
 
 * **Any one-challenge script.** The stage is any script on the protocol
-  `OracleProtocolSpec.challenge S .done`, with any output statement and oracles and any type of prover
-  state. The property reads the stage only through `Choreo.eval` at the seed, the output that the
-  verifier computes. A stage with verifier checks is also covered: the property asks that the
+  `OracleProtocolSpec.challenge S .done`, with any output statement and oracles and any type of
+  prover state. The property reads the stage only through `Choreo.eval` at the seed, the output that
+  the verifier computes. A stage with verifier checks is also covered: the property asks that the
   output claim alone forces `G σ ⬝ᵥ v = 0`.
 * **The error vector is chosen per claim.** For a vanishing claim on a set `H`, `v` holds the
   values of the polynomials at a point of `H` where one of them is nonzero. For Spartan's row

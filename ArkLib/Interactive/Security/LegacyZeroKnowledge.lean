@@ -108,7 +108,8 @@ private theorem presampled_view [∀ i, Fintype (pSpec.Challenge i)]
   let : SampleableType pSpec.Challenges := SampleableType.ofFintype _
   have hp := (P.orderedChallenges_runToRound (Fin.last n) stmt wit).presample
     (impl.liftTarget (StateT Unit ProbComp)) ()
-  have liftEq : (impl.liftTarget (StateT Unit ProbComp)).addLift _root_.ProtocolSpec.challengeQueryImpl =
+  have liftEq : (impl.liftTarget (StateT Unit ProbComp)).addLift
+    _root_.ProtocolSpec.challengeQueryImpl =
       (impl + _root_.ProtocolSpec.challengeQueryImpl (pSpec := pSpec)).liftTarget
         (StateT Unit ProbComp) := by
     ext (q | q) <;> rfl

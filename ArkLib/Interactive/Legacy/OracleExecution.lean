@@ -416,7 +416,8 @@ theorem decodeFrom_succ {P : PFunctor.{1, 0}} (roles : PFunctor.Lens P rolePoly0
     (rest : Generic.Transcript roles (chain pos (k + 1) m (by omega))) :
     decodeFrom roles pos e k (m + 1) h pre ⟨d, rest⟩ =
       decodeFrom roles pos e (k + 1) m (by omega)
-        (_root_.ProtocolSpec.Transcript.concat (m := ⟨k, by omega⟩) (e ⟨k, by omega⟩ d) pre) rest := rfl
+        (_root_.ProtocolSpec.Transcript.concat (m := ⟨k, by omega⟩) (e ⟨k, by omega⟩ d) pre) rest :=
+          rfl
 
 omit Oₘ in
 /-- The round read at a node is its move. -/
@@ -428,7 +429,8 @@ theorem decodeFrom_succ_self {P : PFunctor.{1, 0}} (roles : PFunctor.Lens P role
     decodeFrom roles pos e k (m + 1) h pre ⟨d, rest⟩ ⟨k, by omega⟩ = e ⟨k, by omega⟩ d := by
   rw [decodeFrom_succ, decodeFrom_lt roles pos e (k + 1) m (by omega) _ rest ⟨k, by omega⟩
     (by simp)]
-  exact eq_of_heq (_root_.ProtocolSpec.Transcript.concat_apply_last (m := ⟨k, by omega⟩) pre _ k rfl _)
+  exact eq_of_heq (_root_.ProtocolSpec.Transcript.concat_apply_last (m := ⟨k,
+    by omega⟩) pre _ k rfl _)
 
 /-- `toOracleMove` sends the plain move of a legacy payload to the oracle move of the same
 payload. -/

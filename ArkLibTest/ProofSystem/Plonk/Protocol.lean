@@ -364,7 +364,8 @@ def βγNode : ChallengeNode oracleRoles (plonkProtocolSpec ix) :=
 def αNode : ChallengeNode oracleRoles (plonkProtocolSpec ix) :=
   ⟨.inr ⟨(), .inr ⟨(), .inr ⟨(), .inl ⟨⟩⟩⟩⟩, rfl⟩
 
-/-- The challenge node `ζ` of `plonkProtocolSpec ix`, after the wires, `(β, γ)`, `Z`, `α` and `t`. -/
+/-- The challenge node `ζ` of `plonkProtocolSpec ix`, after the wires, `(β, γ)`, `Z`, `α` and `t`.
+-/
 def ζNode : ChallengeNode oracleRoles (plonkProtocolSpec ix) :=
   ⟨.inr ⟨(), .inr ⟨(), .inr ⟨(), .inr ⟨(), .inr ⟨(), .inl ⟨⟩⟩⟩⟩⟩⟩, rfl⟩
 

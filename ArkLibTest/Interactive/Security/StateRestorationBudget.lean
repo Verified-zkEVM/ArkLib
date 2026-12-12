@@ -77,7 +77,7 @@ instance : DecidableEq (Key Stmt Unit rounds) :=
   inferInstanceAs (DecidableEq ((Stmt × Fin 8 × Unit) ⊕
     (Fin 8 × Unit × ((Stmt × Fin 8 × Unit) ⊕ (Fin 8 × Unit × Empty)))))
 
-/-- The shape of every completed transcript. -/
+/-- The path of the protocol spec of every completed transcript. -/
 abbrev shape : Path (protocol rounds) := ⟨⟨⟩, ⟨⟨⟩, ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩⟩⟩
 
 /-- Accept when either challenge is `0`, reading the second oracle message as the claim. The
@@ -819,7 +819,8 @@ open Interactive.StateRestorationTests
   (SelectedValue SelectedOutput selectedValue selectedMessage)
 
 /-- A prover-authored selector precedes the original two restoration rounds. -/
-abbrev selectedProtocolSpec : OracleProtocolSpec := .liftBind (.message Bool) fun _ => protocol rounds
+abbrev selectedProtocolSpec : OracleProtocolSpec := .liftBind (.message Bool) fun _ =>
+    protocol rounds
 
 /-- Query the second oracle message and return it in the authored carrier, tagged with `b`. -/
 def readSelected (b : Bool) (path : Path (protocol rounds)) :

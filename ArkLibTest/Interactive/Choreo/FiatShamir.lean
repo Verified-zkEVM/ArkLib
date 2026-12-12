@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Quang Dao
 -/
 import ArkLib.Interactive.Choreo.FiatShamir
-import ArkLib.ProofSystem.Sumcheck.Relative.Loop
+import ArkLib.ProofSystem.Sumcheck.Loop
 import ArkLibTest.Interactive.Choreo.Knowledge
 import Mathlib.Algebra.Field.ZMod
 
@@ -141,8 +141,8 @@ both. The example protects the corollaries for callers whose instances are not t
 abbrev coinProtocolSpec : OracleProtocolSpec :=
   OracleProtocolSpec.challenge (Fin 2) OracleProtocolSpec.done
 
-/-- A uniform sampler of each plain challenge type of `coinProtocolSpec` that swaps the two outcomes of
-the derived one. -/
+/-- A uniform sampler of each plain challenge type of `coinProtocolSpec` that swaps the two outcomes
+of the derived one. -/
 @[instance_reducible]
 def swappedSampleable :
     ∀ c : ChallengeNode plainRoles coinProtocolSpec.toPlain,
@@ -175,14 +175,14 @@ example (event : challengeSpec plainRoles coinProtocolSpec.toPlain coinNode → 
 
 Two rounds of plain Sum-check over `ZMod 17`, with degree bound `1` and domain `{0, 1}`. The
 loop is round-by-round knowledge sound with error `1 / 17` at each challenge
-(`Sumcheck.Relative.Summand.sumcheck_rbrKnowledgeSoundness`), and every path meets two
+(`Sumcheck.Summand.sumcheck_rbrKnowledgeSoundness`), and every path meets two
 challenges. The challenges of `ZMod 17` are drawn through `ZMod.finEquiv 17`. The statement type
-`(ZMod 17 × Unit) × Sumcheck.Relative.Input (ZMod 17) 1 2` has computable equality, and the
+`(ZMod 17 × Unit) × Sumcheck.Input (ZMod 17) 1 2` has computable equality, and the
 challenge nodes get the proof-only instance `Classical.decEq`. -/
 
 section Sumcheck
 
-open Sumcheck.Relative
+open Sumcheck
 
 local instance : Fact (Nat.Prime 17) := ⟨by decide⟩
 

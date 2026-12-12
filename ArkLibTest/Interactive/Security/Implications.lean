@@ -210,7 +210,8 @@ theorem afterBit_node_ne : (afterBit true).node ≠ (afterBit false).node := by
 
 -- Disposition S4 also permits the selected node to depend on the author's output.
 example
-    (G : ∀ {t : ProtocolSpec}, (pathPrefix : Cursor.Spine branchy t) → PartialTranscriptAt plainRoles
+    (G : ∀ {t : ProtocolSpec}, (pathPrefix : Cursor.Spine branchy t) →
+      PartialTranscriptAt plainRoles
       pathPrefix → Prop)
     (draw : QueryImpl (challengeSpec plainRoles branchy) ProbComp)
     (ε : ChallengeNode plainRoles branchy → ℝ≥0∞)
@@ -580,14 +581,14 @@ example {P : PFunctor.{1, 0}} {roles : PFunctor.Lens P rolePoly} {protocol : Fre
 
 namespace AdaptiveChallenges
 
-/-- Two erased Boolean challenges have one fixed shape path. -/
+/-- Two erased Boolean challenges have one fixed path of the protocol spec. -/
 abbrev protocol : ProtocolSpec := .liftBind (.challenge Bool) (fun _ =>
   .liftBind (.challenge Bool) (fun _ => .pure ⟨⟩))
 
 /-- The first challenge comes from the ambient service. -/
 abbrev ambient : OracleSpec Unit := Unit →ₒ Bool
 
-/-- The second challenge is the negation of the first, without changing shape. -/
+/-- The second challenge is the negation of the first, without changing the protocol spec. -/
 def draws : PrefixChallengePrograms plainRoles ambient protocol
   | _, _, .root _, _, _ => ambient.query ()
   | _, _, .down _ (.root _), _, history => pure (!history.1.1)

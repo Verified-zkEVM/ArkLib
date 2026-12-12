@@ -8,13 +8,13 @@ module
 public import ArkLib.Interactive.ProtocolSpec
 
 /-!
-# Oracle protocols
+# Oracle protocol specs
 
-An oracle protocol is the protocol of an IOP, an interactive oracle proof or reduction. In an
-IOP the verifier gets oracle access to some prover messages instead of reading them. An oracle
-protocol is a plain protocol with one more kind of move. In an oracle message the prover sends
-a value that the verifier never reads. The verifier may only query it through the value's
-`OracleInterface`. An oracle protocol is built from four cases:
+An oracle protocol spec is the protocol spec of an IOP, an interactive oracle proof or reduction.
+In an IOP the verifier gets oracle access to some prover messages instead of reading them. An
+oracle protocol spec is a plain protocol spec with one more kind of move. In an oracle message the
+prover sends a value that the verifier never reads. The verifier may only query it through the
+value's `OracleInterface`. An oracle protocol spec is built from four cases:
 
 * `OracleProtocolSpec.done` ends the interaction;
 * `OracleProtocolSpec.message X rest`: the prover sends a public message `x : X`, and the
@@ -24,7 +24,7 @@ a value that the verifier never reads. The verifier may only query it through th
 * `OracleProtocolSpec.challenge C rest`: the verifier sends a challenge `c : C`, and the interaction
   continues as `rest`.
 
-Only a public message may decide the rest of the protocol.
+Only a public message may decide the rest of the protocol spec.
 
 The full transcript of a run records every move, including the oracle messages
 (`OracleTranscript`). The verifier's view (`ViewTranscript`) records a marker `()` in place of each
@@ -32,14 +32,14 @@ oracle message. The `*_eq` theorems below unfold both case by case, and all of t
 
 ## Main definitions
 
-* `OracleProtocolSpec`: an oracle protocol, built with `OracleProtocolSpec.done`,
+* `OracleProtocolSpec`: an oracle protocol spec, built with `OracleProtocolSpec.done`,
   `OracleProtocolSpec.message`, `OracleProtocolSpec.oracle` and `OracleProtocolSpec.challenge`.
 * `OracleTranscript protocol`: the full transcripts of a run of `protocol`, with every move.
 * `ViewTranscript protocol`: the verifier's views of a run, with the marker `()` in place of each
   oracle message.
 * `toView protocol tr`: the verifier's view of the full transcript `tr`.
 * `Readable.OracleTranscript`, `Readable.ViewTranscript`: the full transcript and the verifier's
-  view, written by recursion on the protocol.
+  view, written by recursion on the protocol spec.
 
 ## Main statements
 
@@ -47,11 +47,12 @@ oracle message. The `*_eq` theorems below unfold both case by case, and all of t
   `OracleProtocolSpec.transcript_oracle_eq`, `OracleProtocolSpec.transcript_challenge_eq`: the full
   transcript at each kind of move.
 * `OracleProtocolSpec.viewTranscript_done_eq`, `OracleProtocolSpec.viewTranscript_message_eq`,
-  `OracleProtocolSpec.viewTranscript_oracle_eq`, `OracleProtocolSpec.viewTranscript_challenge_eq`: the
-  verifier's view at each kind of move.
+  `OracleProtocolSpec.viewTranscript_oracle_eq`, `OracleProtocolSpec.viewTranscript_challenge_eq`:
+  the verifier's view at each kind of move.
 * `Readable.OracleTranscript.equiv`, `Readable.ViewTranscript.equiv`: the readable forms are
   equivalent to the library's transcripts.
-* `oracle_payload_shape`: the value of an oracle message does not change the shape path.
+* `oracle_payload_shape`: the value of an oracle message does not change the path of the protocol
+  spec.
 -/
 
 @[expose] public section
@@ -62,12 +63,13 @@ open Interaction
 
 open PFunctor FreeM Interaction.TwoParty.Lens
 
-/-- An oracle protocol: a plain protocol that may also contain oracle messages, whose values the
-verifier can only query. The constructors `OracleProtocolSpec.done`, `OracleProtocolSpec.message`,
-`OracleProtocolSpec.oracle` and `OracleProtocolSpec.challenge` build one.
+/-- An oracle protocol spec: a plain protocol spec that may also contain oracle messages, whose
+values the verifier can only query. The constructors `OracleProtocolSpec.done`,
+`OracleProtocolSpec.message`, `OracleProtocolSpec.oracle` and `OracleProtocolSpec.challenge` build
+one.
 
 In Lean it is PolyFun's free monad over `OraclePoly`. The parameter `Result` gives the type of
-the leaves. Protocols use the default `Unit`. A tree with another result type keeps a value at
+the leaves. Protocol specs use the default `Unit`. A tree with another result type keeps a value at
 each leaf. -/
 abbrev OracleProtocolSpec (Result : Type := Unit) := FreeM OraclePoly Result
 
@@ -208,7 +210,8 @@ def ofTranscript : {protocol : OracleProtocolSpec} → Interactive.OracleTranscr
 /-- Converting a readable full transcript to the library form and back gives the same
 transcript. -/
 @[simp]
-theorem ofTranscript_toTranscript : {protocol : OracleProtocolSpec} → (tr : OracleTranscript protocol) →
+theorem ofTranscript_toTranscript : {protocol : OracleProtocolSpec} →
+    (tr : OracleTranscript protocol) →
     ofTranscript (toTranscript tr) = tr
   | OracleProtocolSpec.done, ⟨⟩ => rfl
   | OracleProtocolSpec.message _ _, ⟨x, tr⟩ => congrArg (Sigma.mk x) (ofTranscript_toTranscript tr)
@@ -233,7 +236,7 @@ def equiv {protocol : OracleProtocolSpec} : OracleTranscript protocol ≃ Intera
   left_inv := ofTranscript_toTranscript
   right_inv := toTranscript_ofTranscript
 
-/-- The shape path of a readable full transcript: the prover's public messages. -/
+/-- The path of the protocol spec of a readable full transcript: the prover's public messages. -/
 @[reducible]
 def path {protocol : OracleProtocolSpec} (tr : OracleTranscript protocol) : Path protocol :=
     (toTranscript tr).path
@@ -260,7 +263,8 @@ def ofTranscript : {protocol : OracleProtocolSpec} → Interactive.ViewTranscrip
 
 /-- Converting a readable view to the library form and back gives the same view. -/
 @[simp]
-theorem ofTranscript_toTranscript : {protocol : OracleProtocolSpec} → (tr : ViewTranscript protocol) →
+theorem ofTranscript_toTranscript : {protocol : OracleProtocolSpec} →
+    (tr : ViewTranscript protocol) →
     ofTranscript (toTranscript tr) = tr
   | OracleProtocolSpec.done, ⟨⟩ => rfl
   | OracleProtocolSpec.message _ _, ⟨x, tr⟩ => congrArg (Sigma.mk x) (ofTranscript_toTranscript tr)
@@ -284,12 +288,12 @@ def equiv {protocol : OracleProtocolSpec} : ViewTranscript protocol ≃ Interact
   left_inv := ofTranscript_toTranscript
   right_inv := toTranscript_ofTranscript
 
-/-- The shape path of a readable view: the prover's public messages. -/
+/-- The path of the protocol spec of a readable view: the prover's public messages. -/
 @[reducible]
 def path {protocol : OracleProtocolSpec} (tr : ViewTranscript protocol) : Path protocol :=
     (toTranscript tr).path
 
-/-- Converting a library view to the readable form keeps its shape path. -/
+/-- Converting a library view to the readable form keeps its path of the protocol spec. -/
 @[simp]
 theorem path_ofTranscript {protocol : OracleProtocolSpec} (tr : Interactive.ViewTranscript
     protocol) :
@@ -301,12 +305,13 @@ end ViewTranscript
 end Readable
 
 /-- The verifier's view of the full transcript `tr`: `tr` with each oracle message replaced by the
-marker `()`. Its shape path is the shape path of `tr` (`toView_path`). -/
+marker `()`. Its path of the protocol spec is the path of the protocol spec of `tr` (`toView_path`).
+-/
 def toView (protocol : OracleProtocolSpec) (tr : OracleTranscript protocol) :
     ViewTranscript protocol :=
   Generic.Transcript.mapMoves eraseOracle tr
 
-/-- The view of a full transcript has the shape path of the transcript. -/
+/-- The view of a full transcript has the path of the protocol spec of the transcript. -/
 @[simp]
 theorem toView_path (protocol : OracleProtocolSpec) (tr : OracleTranscript protocol) :
     (toView protocol tr).path = tr.path :=
@@ -345,8 +350,8 @@ theorem atView_eq : (protocol : OracleProtocolSpec) → {F : Path protocol → S
     congrArg (fun z : PSigma fun path => F ⟨⟨⟩, path⟩ => (⟨⟨⟨⟩, z.1⟩, z.2⟩ : PSigma F))
       (atView_eq (next ⟨⟩) (F := fun path => F ⟨⟨⟩, path⟩) (fun v => g ⟨⟨⟩, v⟩) tr)
 
-/-- The value of an oracle message does not change the shape path: two transcripts that differ
-only in the oracle message at the first node have the same path. -/
+/-- The value of an oracle message does not change the path of the protocol spec: two transcripts
+that differ only in the oracle message at the first node have the same path. -/
 theorem oracle_payload_shape (X : Type) (I : OracleInterface X)
     (protocol : OracleProtocolSpec) (x y : X) (tr : OracleTranscript protocol) :
     Generic.Transcript.path (roles := oracleRoles)

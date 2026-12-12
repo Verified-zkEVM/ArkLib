@@ -452,8 +452,8 @@ have probability at most `ε c` under `draw`. Suppose that `V` accepts an output
 `D` reads a witness `w` from the prover's output, and that `(t, w)` is in the output relation.
 Let `decode` then turn the conversion of `w` into a valid output witness of `F` (`hrel`). Then the
 straight-line extractor of `F` and `decode` makes `V` classically knowledge sound against `world`
-with challenges drawn by `draw`, with error the supremum over shape paths of the summed node
-errors. -/
+with challenges drawn by `draw`, with error the supremum over paths of the protocol spec of the
+summed node errors. -/
 theorem Verifier.classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundness (F : KState)
     (bounded : F.LocallyBoundedOfNodes draw ε)
     (D : Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut) (WitOut := WitOut)
@@ -501,8 +501,8 @@ theorem Verifier.classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundness (F : K
 knowledge sound over the world `world`, with challenges drawn by `draw` and error `ε c` at each
 node `c`, and `decode` turns every related witness that `D` reads from an accepted output into a
 valid output witness (`hrel`), then `V` is classically knowledge sound against `world` with
-challenges drawn by `draw`. The error is the supremum over shape paths of the summed node
-errors. -/
+challenges drawn by `draw`. The error is the supremum over paths of the protocol spec of the summed
+node errors. -/
 theorem Verifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness [Nonempty world.State]
     (h : V.rbrKnowledgeSoundnessOfNodes world.impl (fun stmt wit => (stmt, wit) ∈ inputRelation)
       relOut draw ε)
@@ -518,8 +518,9 @@ theorem Verifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness [Nonempty 
   exact ⟨F.straightLineExtractor decode,
     classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundness F bounded D decode hrel⟩
 
-/-- If every node error is at most `e` and every shape path meets at most `k` challenge nodes,
-round-by-round knowledge soundness implies classical knowledge soundness with error `k • e`. -/
+/-- If every node error is at most `e` and every path of the protocol spec meets at most `k`
+challenge nodes, round-by-round knowledge soundness implies classical knowledge soundness with error
+`k • e`. -/
 theorem Verifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness_uniform
     [Nonempty world.State] {e : ℝ≥0∞} {k : ℕ}
     (h : V.rbrKnowledgeSoundnessOfNodes world.impl (fun stmt wit => (stmt, wit) ∈ inputRelation)
@@ -581,8 +582,8 @@ Let `F` be a knowledge state function of the oracle verifier `V` whose bad chall
 reads a witness `w` from the prover's output, and that `(t, w)` is in the output relation. Let
 `decode` then turn the conversion of `w` into a valid output witness of `F` (`hrel`). Then the
 straight-line oracle extractor of `F` and `decode` makes `V` classically knowledge sound with
-challenges drawn by `draw`, with error the supremum over shape paths of the summed node
-errors. -/
+challenges drawn by `draw`, with error the supremum over paths of the protocol spec of the summed
+node errors. -/
 theorem OracleVerifier.classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundness
     (F : OracleKState) (bounded : F.LocallyBoundedOfNodes draw ε)
     (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
@@ -627,8 +628,8 @@ theorem OracleVerifier.classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundness
 If the oracle verifier `V` is round-by-round knowledge sound with challenges drawn by `draw` and
 error `ε c` at each node `c`, and `decode` turns every related witness that `D` reads from an
 accepted output into a valid output witness (`hrel`), then `V` is classically knowledge sound with
-challenges drawn by `draw`. The error is the supremum over shape paths of the summed node
-errors. -/
+challenges drawn by `draw`. The error is the supremum over paths of the protocol spec of the summed
+node errors. -/
 theorem OracleVerifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness
     (h : V.rbrKnowledgeSoundnessOfNodes (fun stmt wit => (stmt, wit) ∈ inputRelation) relOut
       draw ε)
@@ -646,9 +647,9 @@ theorem OracleVerifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness
       (OracleVerifier.classicalKnowledgeSoundnessWith_iff V _ inputRelation outputRelation D _
         _).mp (classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundness F bounded D decode hrel)⟩
 
-/-- If every node error is at most `e` and every shape path meets at most `k` challenge nodes,
-round-by-round knowledge soundness of an oracle verifier implies its classical knowledge soundness
-with error `k • e`. -/
+/-- If every node error is at most `e` and every path of the protocol spec meets at most `k`
+challenge nodes, round-by-round knowledge soundness of an oracle verifier implies its classical
+knowledge soundness with error `k • e`. -/
 theorem OracleVerifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness_uniform
     {e : ℝ≥0∞} {k : ℕ}
     (h : V.rbrKnowledgeSoundnessOfNodes (fun stmt wit => (stmt, wit) ∈ inputRelation) relOut

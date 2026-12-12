@@ -14,9 +14,10 @@ public import VCVio.OracleComp.SimSemantics.QueryImpl.Compose
 
 In an IOP the verifier's decision may query every oracle message the prover sent. Which oracle
 messages exist depends on the run, since public messages may change the rest of the protocol.
-This file collects them for one shape path.
+This file collects them for one path of the protocol spec.
 
-The oracle messages of a run are the values the prover sent at the oracle nodes on its shape path.
+The oracle messages of a run are the values the prover sent at the oracle nodes on its path of the
+protocol spec.
 `oracleMessageBundle protocol path` collects their types and query interfaces into one oracle
 bundle, and `oracleMessages protocol tr` reads their values off a full transcript. The verifier
 queries this bundle and never reads the values (`ArkLib.Interactive.Oracle.Verifier`).
@@ -64,8 +65,8 @@ open Interaction
 open PFunctor FreeM Interaction.TwoParty.Lens OracleComp
 
 
-/-- The indices of the oracle messages on a completed shape path: one index for each oracle node
-on the path, in the order of the path. -/
+/-- The indices of the oracle messages on a completed path of the protocol spec: one index for each
+oracle node on the path, in the order of the path. -/
 @[implicit_reducible]
 def OracleMessageIndex : (protocol : OracleProtocolSpec) → Path protocol → Type
   | .pure _, _ => PEmpty
@@ -96,7 +97,8 @@ def oracleMessageBundle : (protocol : OracleProtocolSpec) → Path protocol → 
     (OracleBundle.of X I).sum (oracleMessageBundle (next x) path')
 
 /-- The query specification of the oracle messages on a completed path. -/
-abbrev oracleMessageSpec (protocol : OracleProtocolSpec) (path : Path protocol) := (oracleMessageBundle
+abbrev oracleMessageSpec (protocol : OracleProtocolSpec) (path : Path protocol) :=
+    (oracleMessageBundle
     protocol path).spec
 
 /-- The oracle messages of the full transcript `tr`, in the order of the oracle nodes, as data of
@@ -201,7 +203,8 @@ theorem oracleMessageBundle_append_split : (protocol₁ : OracleProtocolSpec) �
     Prod.ext rfl (oracleMessageBundle_append_split (next x) (fun path' => protocol₂ ⟨x, path'⟩)
       path₁ path₂ data.2)
 
-/-- A completed shape path paired with data for the oracle messages at its oracle nodes. -/
+/-- A completed path of the protocol spec paired with data for the oracle messages at its oracle
+nodes. -/
 abbrev PathWithOracleMessages (protocol : OracleProtocolSpec) :=
   (path' : Path protocol) × (oracleMessageBundle protocol path').Data
 

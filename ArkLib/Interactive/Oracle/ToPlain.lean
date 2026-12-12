@@ -24,16 +24,16 @@ defined as the plain notions of its translation (`Security/Soundness.lean`).
   `message X fun _ => rest`. Its value does not select the rest of the protocol, as before.
 * `OracleProtocolSpec.transcriptEquiv` identifies the full transcripts of `protocol` with the
   transcripts of `protocol.toPlain`.
-* `OracleProtocolSpec.focalToPlain` and `OracleProtocolSpec.focalOfPlain` translate prover strategies in
-  both directions. `run_focalToPlain` and `run_focalOfPlain` show that a run against the sampler
-  gives the same transcripts. `OracleProtocolSpec.classicalProverToPlain` and
+* `OracleProtocolSpec.focalToPlain` and `OracleProtocolSpec.focalOfPlain` translate prover
+  strategies in both directions. `run_focalToPlain` and `run_focalOfPlain` show that a run against
+  the sampler gives the same transcripts. `OracleProtocolSpec.classicalProverToPlain` and
   `OracleProtocolSpec.classicalProverOfPlain` translate the classical provers, which draw private
   coins.
 * `ChallengeNode.erase` sends a challenge node of `protocol.toPlain` to the challenge node of
   `protocol` it comes from. It forgets the values of earlier oracle messages, so it is not
   injective: an oracle message of type `Bool` followed by a challenge has one oracle challenge
-  node and two plain ones. `OracleProtocolSpec.plainDraw` draws the challenge at a plain node with the
-  oracle draw at its erased node.
+  node and two plain ones. `OracleProtocolSpec.plainDraw` draws the challenge at a plain node with
+  the oracle draw at its erased node.
 * `OracleVerifier.toPlain` is the plain verifier of `protocol.toPlain` that decides like the oracle
   verifier on the input statement paired with the input oracle data. It answers the queries to the
   input oracles and to the oracle messages from that data and from the transcript.
@@ -188,7 +188,8 @@ def toOracle : ProtocolSpec → OracleProtocolSpec
 @[simp] theorem toOracle_done : toOracle ProtocolSpec.done = OracleProtocolSpec.done := rfl
 
 @[simp] theorem toOracle_message (X : Type) (rest : X → ProtocolSpec) :
-    toOracle (ProtocolSpec.message X rest) = OracleProtocolSpec.message X fun x => toOracle (rest x) := rfl
+    toOracle (ProtocolSpec.message X rest) = OracleProtocolSpec.message X fun x => toOracle
+      (rest x) := rfl
 
 @[simp] theorem toOracle_challenge (C : Type) (rest : ProtocolSpec) :
     toOracle (ProtocolSpec.challenge C rest) = OracleProtocolSpec.challenge C (toOracle rest) := rfl
@@ -682,7 +683,8 @@ theorem map_simulateQ_runWithCoins_toPlain
       V.run stmt data prover := by
   rw [OracleVerifier.run_eq, Verifier.runWithCoins, Verifier.liftWorld_self, simulateQ_bind,
     simulateQ_run_simulate_sampler, OracleProtocolSpec.routeWithCoins_routeChallenges_prover,
-    OracleProtocolSpec.routeWithCoins_routeChallenges_draw, OracleProtocolSpec.classicalProverToPlain,
+    OracleProtocolSpec.routeWithCoins_routeChallenges_draw,
+      OracleProtocolSpec.classicalProverToPlain,
     OracleProtocolSpec.simulate_focalToPlain,
     Generic.ProverStrategy.simulate_simulate, _root_.map_bind]
   have handler : (⟨fun q => simulateQ
@@ -713,7 +715,8 @@ theorem map_run_classicalProverOfPlain
         (V.toPlain.runWithCoins (stmt, data) prover) := by
   rw [OracleVerifier.run_eq, Verifier.runWithCoins, Verifier.liftWorld_self, simulateQ_bind,
     simulateQ_run_simulate_sampler, OracleProtocolSpec.routeWithCoins_routeChallenges_prover,
-    OracleProtocolSpec.routeWithCoins_routeChallenges_draw, OracleProtocolSpec.classicalProverOfPlain,
+    OracleProtocolSpec.routeWithCoins_routeChallenges_draw,
+      OracleProtocolSpec.classicalProverOfPlain,
     OracleProtocolSpec.simulate_focalOfPlain,
     Generic.ProverStrategy.simulate_simulate, _root_.map_bind]
   have handler : (⟨fun q => simulateQ

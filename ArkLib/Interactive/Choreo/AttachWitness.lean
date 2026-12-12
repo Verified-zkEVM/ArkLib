@@ -116,11 +116,13 @@ extraction map returns the sent message `w`, and the state after the message is
 def attachWitnessCert (I : OracleInterface Wit) {rel : StmtIn × In.Data → Wit → Prop}
     {L : Set (OracleVerifier.Output StmtIn (In.sum (OracleBundle.of Wit I)))}
     (hL : ∀ x d w, (x, (d, w)) ∈ L → rel (x, d) w)
-    (draw : QueryImpl (challengeSpec oracleRoles (OracleProtocolSpec.oracle Wit I OracleProtocolSpec.done))
+    (draw : QueryImpl (challengeSpec oracleRoles (OracleProtocolSpec.oracle Wit I
+      OracleProtocolSpec.done))
       ProbComp)
     (ε : ChallengeNode oracleRoles (OracleProtocolSpec.oracle Wit I OracleProtocolSpec.done) → ℝ≥0∞)
     (stmt : StmtIn × In.Data) :
-    RBRKnowledgeCert oracleRoles (OracleProtocolSpec.oracle Wit I OracleProtocolSpec.done) Wit (rel stmt)
+    RBRKnowledgeCert oracleRoles (OracleProtocolSpec.oracle Wit I OracleProtocolSpec.done) Wit
+      (rel stmt)
       (fun _ => Unit)
       (fun tr _ => (oracleVerifier (attachWitness I)).validAcceptance stmt tr {out | out ∈ L})
       draw ε :=
@@ -135,7 +137,8 @@ knowledge sound with error `0`, from `rel` to the relation with witness `Unit` t
 (`attachWitnessCert`). -/
 theorem attachWitness_rbrKnowledgeSoundness
     (hL : ∀ x d w, (x, (d, w)) ∈ L → rel (x, d) w)
-    (draw : QueryImpl (challengeSpec oracleRoles (OracleProtocolSpec.oracle Wit I OracleProtocolSpec.done))
+    (draw : QueryImpl (challengeSpec oracleRoles (OracleProtocolSpec.oracle Wit I
+      OracleProtocolSpec.done))
       ProbComp) :
     (oracleVerifier (attachWitness (StmtIn := StmtIn) (In := In) I)).rbrKnowledgeSoundnessOfNodes
       rel (fun _ _ out (_ : Unit) => out ∈ L) draw 0 :=
@@ -149,7 +152,8 @@ witness in `rel` to `L`: when no witness exists, no message `w` gives an output 
 hypothesis of `attachWitness_rbrKnowledgeSoundness`, with `w' = w`, implies this one. -/
 theorem attachWitness_rbrSoundness
     (hL : ∀ x d w, (x, (d, w)) ∈ L → ∃ w', rel (x, d) w')
-    (draw : QueryImpl (challengeSpec oracleRoles (OracleProtocolSpec.oracle Wit I OracleProtocolSpec.done))
+    (draw : QueryImpl (challengeSpec oracleRoles (OracleProtocolSpec.oracle Wit I
+      OracleProtocolSpec.done))
       ProbComp) :
     (oracleVerifier (attachWitness (StmtIn := StmtIn) (In := In) I)).rbrSoundness
       {stmt | ∃ w, rel stmt w} L draw 0 :=
@@ -181,7 +185,8 @@ theorem attachWitness_bind_extractAlong
     {outputLanguage : Set (OracleVerifier.Output StmtOut Out)}
     (hL : ∀ x d w, (x, (d, w)) ∈ L → rel (x, d) w)
     (draw₀ : QueryImpl
-      (challengeSpec oracleRoles (OracleProtocolSpec.oracle Wit I OracleProtocolSpec.done)) ProbComp)
+      (challengeSpec oracleRoles (OracleProtocolSpec.oracle Wit I OracleProtocolSpec.done))
+        ProbComp)
     {draw : QueryImpl (challengeSpec oracleRoles p) ProbComp}
     {ε : ChallengeNode oracleRoles p → ℝ≥0∞}
     (h : (oracleVerifier s).rbrSoundness L outputLanguage draw ε) :
@@ -191,7 +196,8 @@ theorem attachWitness_bind_extractAlong
         (fun stmt tr _ => (oracleVerifier fun x => (attachWitness I x).bind s).validAcceptance
           stmt tr {out | out ∈ outputLanguage}),
       F.LocallyBoundedOfNodes
-        ⟨combineDraw oracleRoles (OracleProtocolSpec.oracle Wit I OracleProtocolSpec.done) (fun _ => p)
+        ⟨combineDraw oracleRoles (OracleProtocolSpec.oracle Wit I OracleProtocolSpec.done) (fun _ =>
+          p)
           draw₀ fun _ => draw⟩
         (combineDraw (m := fun _ => ℝ≥0∞) oracleRoles
           (OracleProtocolSpec.oracle Wit I OracleProtocolSpec.done) (fun _ => p) 0 fun _ => ε) ∧

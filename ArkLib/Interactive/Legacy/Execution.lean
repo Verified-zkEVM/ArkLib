@@ -260,7 +260,7 @@ theorem prover_run_eq_foldFrom (P : _root_.Prover oSpec StmtIn WitIn StmtOut Wit
   erw [runToRound_zero, LawfulMonad.pure_bind]
   rfl
 
-/-- **Execution correspondence.** For every protocol shape, counterpart-first execution of an
+/-- **Execution correspondence.** For every protocol spec, counterpart-first execution of an
 embedded legacy reduction is the legacy run, after finalization, as programs in the legacy query
 monad. -/
 theorem finalize_observeWith_counterpartFirst
@@ -1287,7 +1287,8 @@ theorem _root_.Prover.exists_coinFree_runWithLog_le
         let b ← (finish z.1).run' z.2}[bad b] := by
   let x := (fun z => (z.1, z.2.publicQueries)) <$> ambientLogged (P.run stmt wit)
   let tail := fun z s => (finish z).run' s
-  let tree := worldDraw init >>= coinTree (expHandler impl _root_.ProtocolSpec.challengeQueryImpl) tail x
+  let tree := worldDraw init >>= coinTree (expHandler impl _root_.ProtocolSpec.challengeQueryImpl)
+    tail x
   obtain ⟨t, ht⟩ := exists_tape_prEvent_le tree bad
   refine ⟨P.fixTape t, ?_⟩
   have hr : simulateQ both tree = (do

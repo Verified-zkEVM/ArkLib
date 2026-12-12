@@ -208,7 +208,8 @@ def prefixFrom : (k m : ℕ) → (h : k + m = n) → _root_.ProtocolSpec.Transcr
   | k, _ + 1, _, pre, _, .root _, _ => ⟨⟨k, by omega⟩, pre⟩
   | k, m + 1, _, pre, _, .down _ tail, hist =>
     prefixFrom (k + 1) m (by omega)
-      (_root_.ProtocolSpec.Transcript.concat (m := ⟨k, by omega⟩) (L.move _ hist.1.1) pre) tail hist.2
+      (_root_.ProtocolSpec.Transcript.concat (m := ⟨k, by omega⟩)
+        (L.move _ hist.1.1) pre) tail hist.2
 
 /-- A terminal full prefix is the decoded completed transcript. -/
 theorem prefixFrom_complete : (k m : ℕ) → (h : k + m = n) →
@@ -269,7 +270,8 @@ theorem prefixFrom_step : (k m : ℕ) → (h : k + m = n) →
 
 /-- The legacy transcript prefix of a full prefix of a layout's tree, with its round. -/
 def legacyPrefix {t : FreeM L.P Unit} (pathPrefix : Cursor.Spine L.protocol t)
-    (hist : PartialTranscriptAt L.l pathPrefix) : (j : Fin (n + 1)) × _root_.ProtocolSpec.Transcript j
+    (hist : PartialTranscriptAt L.l pathPrefix) : (j : Fin
+      (n + 1)) × _root_.ProtocolSpec.Transcript j
       pSpec :=
   L.prefixFrom 0 n (Nat.zero_add n) default pathPrefix hist
 

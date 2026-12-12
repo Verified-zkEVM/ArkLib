@@ -3,14 +3,14 @@ Copyright (c) 2026 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Quang Dao
 -/
-import ArkLib.ProofSystem.Sumcheck.Relative.Loop
+import ArkLib.ProofSystem.Sumcheck.Loop
 import Mathlib.Algebra.Field.ZMod
 
 /-!
-# Compiled checks of the relative Sum-check
+# Compiled checks of the Sum-check
 
-This executable compiles and runs the two-round relative Sum-check
-`Sumcheck.Relative.Summand.sumcheck` over plain Sum-check (`oracleSummand`) on a small instance
+This executable compiles and runs the two-round Sum-check
+`Sumcheck.Summand.sumcheck` over plain Sum-check (`oracleSummand`) on a small instance
 over `ZMod 17`. The honest prover of the loop runs against its verifier, and deterministic
 challenge handlers answer every challenge with a fixed value and log it. The handlers are test
 fixtures, not randomness generators.
@@ -46,8 +46,8 @@ runs to its completeness experiment.
 
 namespace SumcheckRuntime
 
-open CPoly Interactive Interaction OracleComp OracleSpec Sumcheck.Relative
-  Sumcheck.Relative.Summand
+open CPoly Interactive Interaction OracleComp OracleSpec Sumcheck
+  Sumcheck.Summand
 open Sumcheck.Impl.Representation (Message evaluate)
 
 /-- The test field `ZMod 17`. -/
@@ -140,7 +140,7 @@ def check (label : String) (ok : Unit → Bool) : IO Unit := do
   unless ok () do throw (IO.userError s!"Sum-check runtime check failed: {label}")
   IO.println s!"ok: {label}"
 
-/-- The compiled checks of the relative Sum-check on `quadratic`. -/
+/-- The compiled checks of the Sum-check on `quadratic`. -/
 def runChecks : IO Unit := do
   check "Horner evaluation, including a trimmed zero leading coefficient" fun _ =>
     evaluate F 1 (affine 7 1) 3 == 5 && evaluate F 1 (affine 0 4) 9 == 4

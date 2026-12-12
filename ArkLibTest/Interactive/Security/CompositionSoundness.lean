@@ -687,7 +687,8 @@ verifiers, provers, implementations and challenge samplers. Each discharge equat
 observations, which implies the verdict equality the corollary asks for.
 -/
 
-variable {ι σ : Type} {ambient : OracleSpec ι} {protocol₁ : ProtocolSpec} {protocol₂ : Path protocol₁ →
+variable {ι σ : Type} {ambient : OracleSpec ι} {protocol₁ : ProtocolSpec} {protocol₂ : Path
+    protocol₁ →
     ProtocolSpec}
   {StmtIn StmtOut U : Type} {ProverOut : Transcript (protocol₁.append protocol₂) → Type}
 

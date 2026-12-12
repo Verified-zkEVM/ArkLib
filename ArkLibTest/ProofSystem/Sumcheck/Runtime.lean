@@ -8,10 +8,10 @@ import SumcheckRuntime
 /-!
 # Proofs about the fixtures of the Sum-check runtime
 
-`scripts/SumcheckRuntime.lean` (`lake exe sumcheck-runtime`) runs the two-round relative
-Sum-check over `ZMod 17` on the quadratic `q = x² + 3xy + 2y² + 5` and the domain `{0, 1, 2}`.
-This module proves facts about the same fixtures. The theorems here verify the initial claims and
-state the loop's soundness at this instance; the compiled checks verify the concrete runs.
+`scripts/SumcheckRuntime.lean` (`lake exe sumcheck-runtime`) runs the two-round Sum-check over
+`ZMod 17` on the quadratic `q = x² + 3xy + 2y² + 5` and the domain `{0, 1, 2}`. This module proves
+facts about the same fixtures. The theorems here verify the initial claims and state the loop's
+soundness at this instance; the compiled checks verify the concrete runs.
 
 ## Main results
 
@@ -32,7 +32,7 @@ polynomial and `norm_num`, independently of CompPoly's evaluation.
 namespace SumcheckRuntimeTest
 
 open scoped ENNReal NNReal
-open CPoly Interactive Sumcheck.Relative Sumcheck.Relative.Summand SumcheckRuntime
+open CPoly Interactive Sumcheck Sumcheck.Summand SumcheckRuntime
 
 /-- The initial claim of the honest run holds: `q` sums to `15` over `{0, 1, 2}²` in `ZMod 17`. -/
 theorem initial_mem : ((15, ()), quadratic) ∈ S.language D 2 := by
@@ -44,7 +44,7 @@ theorem false_not_mem : ((14, ()), quadratic) ∉ S.language D 2 := by
   change ¬ ∑ x : Fin 2 → Fin 3, quadratic.val.eval (D ∘ x) = 14
   decide +kernel
 
-/-- **Soundness of the runtime's loop**: `Sumcheck.Relative.Summand.sumcheck_soundness` at the
+/-- **Soundness of the runtime's loop**: `Sumcheck.Summand.sumcheck_soundness` at the
 runtime's instance, with error `2 · 2 / 17` for two rounds of degree `2` over `ZMod 17`. -/
 theorem soundness :
     (Choreo.oracleVerifier (S.sumcheck D 2)).soundness

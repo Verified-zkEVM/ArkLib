@@ -26,7 +26,8 @@ open PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec
 def ProtocolSpec.narg (ProofType : Type) : ProtocolSpec := .message ProofType fun _ => .done
 
 /-- Identify a path of the one-message protocol with the proof it carries. -/
-def ProtocolSpec.narg.pathEquiv {ProofType : Type} : Path (ProtocolSpec.narg ProofType) ≃ ProofType where
+def ProtocolSpec.narg.pathEquiv {ProofType : Type} : Path
+    (ProtocolSpec.narg ProofType) ≃ ProofType where
   toFun path := path.1
   invFun proof := ⟨proof, ()⟩
   left_inv := by rintro ⟨proof, ⟨⟩⟩; rfl

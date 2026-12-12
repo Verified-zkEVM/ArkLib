@@ -23,10 +23,11 @@ statement lens does this: it adds two oracle maps to a statement lens.
 `OracleStatementLens.virtual` is the lens for a virtual oracle: its input map computes the inner
 oracles from the outer ones and the statement, and its output map passes the outer oracles on.
 
-Both maps see the outer input statement, and the output map also sees the shape path. Neither
-sees the verifier's view or the challenge values directly. The shape path records the prover's
-public messages, however, and a prover message may depend on earlier challenges. The output map
-can therefore depend on challenges through the public messages in the path.
+Both maps see the outer input statement, and the output map also sees the path of the protocol spec.
+Neither sees the verifier's view or the challenge values directly. The path of the protocol spec
+records the prover's public messages, however, and a prover message may depend on earlier
+challenges. The output map can therefore depend on challenges through the public messages in the
+path.
 
 `OracleVerifier.liftContext` runs the inner decision with its queries to the inner input oracles
 answered through the input map and its queries to the path's oracle messages unchanged, and it
@@ -94,11 +95,11 @@ inner input queries from outer input data. The output map builds the outer outpu
 the outer input oracles and the inner output oracles.
 
 The input map receives the outer input statement. The output map receives the outer input
-statement and the shape path. Neither receives the verifier's view, and the shape path erases the
-challenge values. The path does keep the prover's public messages, which may depend on earlier
-challenges. A lifted output oracle can therefore depend on a challenge through the inner output
-oracle data (`OracleVerifier.outputMap` receives the view) or through a public message in the
-path. -/
+statement and the path of the protocol spec. Neither receives the verifier's view, and the path of
+the protocol spec erases the challenge values. The path does keep the prover's public messages,
+which may depend on earlier challenges. A lifted output oracle can therefore depend on a challenge
+through the inner output oracle data (`OracleVerifier.outputMap` receives the view) or through a
+public message in the path. -/
 structure OracleStatementLens (protocol : OracleProtocolSpec) (OuterIn : Type)
     (InnerIn : Type) (OuterOut InnerOut : Type)
     (inputsO : OracleBundle) (inputsI : OracleBundle)
@@ -109,8 +110,8 @@ structure OracleStatementLens (protocol : OracleProtocolSpec) (OuterIn : Type)
   /-- Inner input oracles, answered from outer input oracles. -/
   projOracle : OuterIn → OracleMap inputsO inputsI
   /-- Outer output oracles, built from outer input oracles and inner output oracles. The map
-  receives the outer input statement and the shape path, not the verifier's view. It sees no
-  challenge value directly, but the public messages in the path may depend on challenges. -/
+  receives the outer input statement and the path of the protocol spec, not the verifier's view. It
+  sees no challenge value directly, but the public messages in the path may depend on challenges. -/
   liftOracle : OuterIn → (path : Path protocol) →
     OracleMap (inputsO.sum outputsI) outputsO
 

@@ -107,7 +107,8 @@ def generatorBatch (G : CoreDefinitions.Generator S (Fin k) F)
     (polys : Fin k → Stmt → In.Data → CPolynomial.DegreeLT F (d + 1))
     (B : Residual F (Stmt × S) In d)
     (_hB : ∀ s σ o, (B.poly (s, σ) o).1.toPoly = ∑ i, G σ i • (polys i s o).1.toPoly) :
-    Stmt → Choreo .oracle (.base In) In Unit Unit (Stmt × S) (OracleProtocolSpec.challenge S .done) :=
+    Stmt → Choreo .oracle (.base In) In Unit Unit (Stmt × S)
+      (OracleProtocolSpec.challenge S .done) :=
   protocol
     input s, oracles o
     verifier sends challenge σ : S

@@ -24,7 +24,7 @@ The verifier's projection never runs the prover's functions. This file therefore
 minus the prover's message functions and private-state updates. A public script records exactly
 what the verifier sees and does:
 
-* the shape of the protocol (`m.Tree`, a plain `ProtocolSpec` or an `OracleProtocolSpec`);
+* the protocol spec (`m.Tree`, a plain `ProtocolSpec` or an `OracleProtocolSpec`);
 * each prover message as a bound variable, and each oracle message as a handle the verifier can
   query;
 * each challenge as a bound variable;
@@ -45,7 +45,7 @@ noncomputable still has a computable verifier, by writing its public script dire
 ## Main definitions
 
 * `Choreo.Public m c Out StmtOut p`: a public script in mode `m` over oracle scope `c`, with
-  output oracle bundle `Out` and output statement type `StmtOut`, whose protocol shape is
+  output oracle bundle `Out` and output statement type `StmtOut`, whose protocol spec is
   `p : m.Tree`.
 * `Choreo.PlainPublic`: a plain-mode public script with no input or output oracles.
 * `Choreo.Public.check`: a named check of the verifier, derived from `verifierRun`.
@@ -119,11 +119,11 @@ open PFunctor FreeM Interaction.TwoParty.Lens OracleComp
 /-! ### Public scripts -/
 
 /-- **The public part of a choreography.** A public script of mode `m` (plain or oracle) over the
-oracle scope `c` describes what the verifier sees and does in a protocol of shape `p : m.Tree`:
-the messages it receives, the challenges it draws, its checks and queries, and its output
-statement of type `StmtOut` and output oracles `Out`. It has the constructors of `Choreo` without
-the prover's message functions and private-state updates, so the verifier projections defined on
-it cannot depend on the prover. `Choreo.toPublic` forgets the prover of a full script. -/
+oracle scope `c` describes what the verifier sees and does in a protocol with protocol spec
+`p : m.Tree`: the messages it receives, the challenges it draws, its checks and queries, and its
+output statement of type `StmtOut` and output oracles `Out`. It has the constructors of `Choreo`
+without the prover's message functions and private-state updates, so the verifier projections
+defined on it cannot depend on the prover. `Choreo.toPublic` forgets the prover of a full script. -/
 inductive Public :
     (m : Mode) → (c : OracleScope) → (Out : OracleBundle) → (StmtOut : Type) → m.Tree → Type 1
   /-- The verifier's last step. It runs `decision`, whose result is the output statement, and
@@ -139,15 +139,15 @@ inductive Public :
       Public m c Out StmtOut (m.message X rest)
   /-- The prover sends `x : X` as an oracle (oracle mode only). The verifier accesses `x` only
   through queries of the interface `I`. The oracle scope gains a slot for `x`, and the rest of the
-  script receives a handle to that slot. The shape of the rest of the protocol is fixed at this
-  move and does not depend on `x`. -/
+  script receives a handle to that slot. The protocol spec of the rest of the protocol is fixed at
+  this move and does not depend on `x`. -/
   | sendOracle {c : OracleScope} {Out : OracleBundle} {StmtOut : Type}
       (X : Type) (I : OracleInterface X) {rest : OracleProtocolSpec}
       (k : OracleHandle (.extend c (OracleBundle.of X I)) ⟨X, I⟩ →
         Public .oracle (.extend c (OracleBundle.of X I)) Out StmtOut rest) :
       Public .oracle c Out StmtOut (OracleProtocolSpec.oracle X I rest)
-  /-- The verifier draws a public challenge `ch : C`, which enters its scope. The shape of the
-  rest of the protocol is fixed at this move and does not depend on `ch`. -/
+  /-- The verifier draws a public challenge `ch : C`, which enters its scope. The protocol spec of
+  the rest of the protocol is fixed at this move and does not depend on `ch`. -/
   | challenge {m : Mode} {c : OracleScope} {Out : OracleBundle} {StmtOut : Type}
       (C : Type) {rest : m.Tree} (k : C → Public m c Out StmtOut rest) :
       Public m c Out StmtOut (m.challenge C rest)
