@@ -53,6 +53,43 @@ is `Z`, and variables `1, …, c` carry the multilinear extension of `W.table`. 
 noncomputable def linearWeightPoly (W : EvaluableWeight F c) : MvPolynomial (Fin (c + 1)) F :=
   X 0 * rename Fin.succ (MLE' W.table)
 
+open ReedSolomon LinearMvExtension
+
+/-- The weighted sum on the Boolean cube is the inner product of the two tables. -/
+private lemma weightConstraint_mle (W : EvaluableWeight F c) (m : Fin (2 ^ c) → F) (σ : F) :
+    weightConstraint (MLE' m) (linearWeightPoly W) σ ↔ W.inner m = σ := by
+  unfold weightConstraint EvaluableWeight.inner
+  apply iff_of_eq
+  apply congrArg (· = σ)
+  apply Fintype.sum_equiv finFunctionFinEquiv
+  intro b
+  rw [linearWeightPoly, map_mul, eval_X, eval_rename]
+  change eval (b : Fin c → F) (MLE' m) * eval (b : Fin c → F) (MLE' W.table) = _
+  simp [MLE', mul_comm]
+
+/-- Decoding a `powLagrange` codeword recovers the multilinear extension of its message
+when the domain has at least as many points as the message has entries. -/
+private lemma decode_powLagrange (dom : Fin (2 ^ n) ↪ F) (hc : c ≤ n)
+    (m : Fin (2 ^ c) → F) {f : Fin (2 ^ n) → F} (hf : f ∈ code dom (2 ^ c))
+    (he : f = (ProductEncoding.powLagrange dom c).toLaneCode.enc m) :
+    linearMvExtension (toPolynomialLT ⟨f, hf⟩) = MLE' m := by
+  have hm : MLE' m ∈ restrictDegree (Fin c) F 1 := MLE_mem_restrictDegree _
+  have hword : f = evalOnPoints dom (powAlgHom (MLE' m)) := by
+    funext i
+    rw [he, ProductEncoding.powLagrange_enc_apply, tableEval_eq_eval_MLE']
+    exact (eval_powAlgHom _ _).symm
+  have hdeg : (powAlgHom (MLE' m)).natDegree < 2 ^ c :=
+    (natDegree_powAlgHom_le hm).trans_lt (Nat.sub_lt (by positivity) (by decide))
+  have hcard : 2 ^ c ≤ Fintype.card (Fin (2 ^ n)) := by
+    rw [Fintype.card_fin]
+    exact Nat.pow_le_pow_right (by decide) hc
+  refine powAlgHom_injOn ?_ hm ?_
+  · exact (mem_restrictDegree_iff_degreeOf_le _ _).mpr fun _ => degreeOf_linearMvExtension_le
+  · rw [powAlgHom_linearMvExtension]
+    subst hword
+    exact toPolynomial_evalWord_of_degree_lt (domain := dom) (hcode := hf)
+      (Polynomial.degree_le_natDegree.trans_lt (WithBot.coe_lt_coe.mpr hdeg)) hcard
+
 /-- A word on a smooth domain of size `2 ^ n` lies in the constrained Reed–Solomon code of the
 linear weight `W` and the value `σ` exactly when it is the `powLagrange` encoding of a message
 `m` with `W.inner m = σ`. The hypothesis `c ≤ n` makes the decoded polynomial of the encoding
@@ -63,6 +100,21 @@ theorem mem_constrainedCode_iff (domain : SmoothCosetFftDomain n F) (hc : c ≤ 
       ∃ m : Fin (2 ^ c) → F,
         f = (ProductEncoding.powLagrange (domain : Fin (2 ^ n) ↪ F) c).toLaneCode.enc m ∧
           W.inner m = σ := by
-  sorry
+  have hrange := (ProductEncoding.powLagrange (domain : Fin (2 ^ n) ↪ F) c).range_enc
+  have hmem : f ∈ code domain (2 ^ c) ↔
+      ∃ m, (ProductEncoding.powLagrange (domain : Fin (2 ^ n) ↪ F) c).toLaneCode.enc m = f :=
+    hrange ▸ LinearMap.mem_range
+  constructor
+  · rintro ⟨hf, hw⟩
+    obtain ⟨m, he⟩ := hmem.mp hf
+    refine ⟨m, he.symm, (weightConstraint_mle W m σ).mp ?_⟩
+    rw [← decode_powLagrange (f := f) (domain : Fin (2 ^ n) ↪ F) hc m hf he.symm]
+    exact hw
+  · rintro ⟨m, he, hw⟩
+    have hf := hmem.mpr ⟨m, he.symm⟩
+    refine ⟨hf, ?_⟩
+    change weightConstraint (linearMvExtension (toPolynomialLT ⟨f, hf⟩)) (linearWeightPoly W) σ
+    rw [decode_powLagrange (f := f) (domain : Fin (2 ^ n) ↪ F) hc m hf he, weightConstraint_mle]
+    exact hw
 
 end Whir

@@ -116,15 +116,45 @@ message at `x`. So reads of the committed word become linear claims on the folde
 theorem foldColumn_levelWord (C : LaneCode F c ι) (r : Fin k → F)
     (m : Fin (2 ^ (k + c)) → F) (x : ι) :
     foldColumn r (C.levelWord k m x) = C.enc (foldLanes r m) x := by
-  sorry
+  simp only [foldColumn, levelWord, enc_apply, EvaluableWeight.inner, foldLanes, tableEval,
+    Finset.mul_sum]
+  rw [Finset.sum_comm]
+  exact Finset.sum_congr rfl fun _ _ => Finset.sum_congr rfl fun _ _ => mul_left_comm _ _ _
 
 end LaneCode
+
+/-- Appending the bits of an entry to the lane bits gives its index in the original table. -/
+private theorem lane_index_append (u : Fin (2 ^ k)) (w : Fin (2 ^ c)) :
+    finFunctionFinEquiv (Fin.append (finFunctionFinEquiv.symm u) (finFunctionFinEquiv.symm w)) =
+      ⟨u.val + 2 ^ k * w.val, lane_index_lt u w⟩ := by
+  apply Fin.ext
+  rw [finFunctionFinEquiv_apply, Fin.sum_univ_add]
+  simp only [Fin.append_left, Fin.append_right, Fin.val_castAdd, Fin.val_natAdd, pow_add,
+    mul_left_comm _ (2 ^ k), ← Finset.mul_sum]
+  change (finFunctionFinEquiv (finFunctionFinEquiv.symm u)).val +
+    2 ^ k * (finFunctionFinEquiv (finFunctionFinEquiv.symm w)).val = _
+  rw [Equiv.apply_symm_apply, Equiv.apply_symm_apply]
 
 /-- Folding the lanes by `r` fixes the `k` lowest variables of `m` to `r`: the multilinear
 extension of the folded message at `r'` is that of `m` at `Fin.append r r'`. -/
 theorem tableEval_foldLanes (r : Fin k → F) (m : Fin (2 ^ (k + c)) → F) (r' : Fin c → F) :
     tableEval (foldLanes r m) r' = tableEval m (Fin.append r r') := by
-  sorry
+  let e : Fin (2 ^ k) × Fin (2 ^ c) ≃ Fin (2 ^ (k + c)) :=
+    (Equiv.prodCongr finFunctionFinEquiv.symm finFunctionFinEquiv.symm).trans
+      ((Fin.appendEquiv k c).trans finFunctionFinEquiv)
+  unfold foldLanes tableEval
+  rw [← e.sum_comp, Fintype.sum_prod_type_right]
+  simp_rw [Finset.mul_sum]
+  refine Finset.sum_congr rfl fun w _ => Finset.sum_congr rfl fun u _ => ?_
+  have hker : eqKernel (bitsOf (e (u, w))) (Fin.append r r') =
+      eqKernel (bitsOf u) r * eqKernel (bitsOf w) r' := by
+    unfold eqKernel
+    rw [Fin.prod_univ_add]
+    simp only [bitsOf, e, Equiv.trans_apply, Equiv.prodCongr_apply, Prod.map_apply,
+      Fin.appendEquiv_apply, Equiv.symm_apply_apply, Fin.append_left, Fin.append_right]
+  have hi : e (u, w) = ⟨u.val + 2 ^ k * w.val, lane_index_lt u w⟩ := lane_index_append u w
+  rw [hker, hi, mul_assoc, mul_left_comm]
+  rfl
 
 /-- The cast reading a table on `2 ^ ((k + 1) + c)` points as one on `2 ^ ((k + c) + 1)`
 points. -/
@@ -136,6 +166,14 @@ folding the result by the remaining `k` challenges. -/
 theorem foldLanes_succ (r : Fin (k + 1) → F) (m : Fin (2 ^ (k + 1 + c)) → F) :
     foldLanes r m =
       foldLanes (Fin.tail r) (restrictLow (r 0) (m ∘ Fin.cast (two_pow_succ_add_comm k c))) := by
-  sorry
+  funext w
+  unfold foldLanes
+  have h := tableEval_restrictLow (r 0) (fun u => lanes (k + 1) m u w) (Fin.tail r)
+  rw [Fin.cons_self_tail] at h
+  rw [← h]
+  congr 1
+  funext u
+  simp only [restrictLow, lanes, Function.comp_apply]
+  congr 3 <;> apply Fin.ext <;> simp only [Fin.val_cast, pow_succ] <;> ring
 
 end Whir

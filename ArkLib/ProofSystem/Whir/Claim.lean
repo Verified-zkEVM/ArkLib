@@ -75,17 +75,19 @@ def combine (γ : Fin t → F) (cls : Fin t → LinearClaim F n) : LinearClaim F
 /-- A claim holds exactly when its error is zero. -/
 theorem holds_iff_error_eq_zero (cl : LinearClaim F n) (m : Fin (2 ^ n) → F) :
     cl.Holds m ↔ cl.error m = 0 := by
-  sorry
+  exact sub_eq_zero.symm
 
 /-- The error of a combination of claims is the combination of their errors. -/
 theorem error_combine (γ : Fin t → F) (cls : Fin t → LinearClaim F n) (m : Fin (2 ^ n) → F) :
     (combine γ cls).error m = ∑ i, γ i * (cls i).error m := by
-  sorry
+  simp only [error, combine, EvaluableWeight.inner_sum, EvaluableWeight.inner_smul,
+    mul_sub, Finset.sum_sub_distrib]
 
 /-- A combination of claims that all hold also holds. -/
 theorem holds_combine (γ : Fin t → F) (cls : Fin t → LinearClaim F n) (m : Fin (2 ^ n) → F)
     (h : ∀ i, (cls i).Holds m) : (combine γ cls).Holds m := by
-  sorry
+  rw [holds_iff_error_eq_zero, error_combine]
+  exact Finset.sum_eq_zero fun i _ => by rw [(holds_iff_error_eq_zero _ _).mp (h i), mul_zero]
 
 end LinearClaim
 
