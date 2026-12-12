@@ -286,12 +286,14 @@ OutOfDomSmpl.out_of_dom_smpl_1
 OutOfDomSmpl.out_of_dom_smpl_2
 Plonk.circuitRelation
 Plonk.plonk
+Plonk.plonkBadEvents
 Plonk.plonkCircuit
 Plonk.plonkError
 Plonk.plonkExtractor
 Plonk.plonk_circuit_extractAlong
 Plonk.plonk_circuit_knowledgeSoundnessWith
 Plonk.plonk_circuit_rbrKnowledgeSoundness
+Plonk.plonk_completeOutside
 Plonk.plonk_completeness
 Plonk.plonk_completeness_circuit
 Plonk.plonk_knowledgeSoundnessWith

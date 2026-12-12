@@ -522,10 +522,10 @@ condition on an accepted run. -/
 def plonkOutputRelation : Set (OracleVerifier.Output Unit OracleBundle.empty × Unit) := Set.univ
 
 omit [DecidableEq F] in
-/-- **The knowledge event of PLONK is acceptance.** An outcome `obs` of `plonk ix` decodes to a
-valid output of `plonkOutputRelation` exactly when the verifier accepts. The knowledge theorems
-below therefore bound the probability that the verifier accepts while the extracted wire table
-fails the input relation. -/
+/-- **A PLONK output is valid exactly when the verifier accepts.** An outcome `obs` of `plonk ix`
+decodes to a valid output of `plonkOutputRelation` exactly when its verdict `obs.2.2` is `some`.
+The knowledge theorems below therefore bound the probability that the verifier accepts while the
+extracted wire table fails the input relation. -/
 theorem plonkDecoder_judgement_valid_iff
     (obs : Outcome oracleRoles (plonkProtocol ix) (fun _ => Unit)
       (OracleVerifier.Output Unit OracleBundle.empty)) :
