@@ -16,6 +16,7 @@ module
 
 public import
   ArkLib.Data.CodingTheory.ReedSolomon.MutualCorrelatedAgreement.AffineCombiner.ChartIncidence
+import Mathlib.FieldTheory.IsAlgClosed.AlgebraicClosure
 
 /-!
 # Nonpersistent challenges of one factor over an arbitrary field
@@ -89,7 +90,51 @@ theorem exists_mappedAffineNonpersistent_finset_card_le {Γ : Type*} [Finite Γ]
         A ≤ #(polynomialAgreementSet domain
           (combinedWord domain f g (affineMultiplier (ch γ).1 (ch γ).2)) P) →
         IsAffinePersistent domain f g d B (ch γ).1 (ch γ).2 P := by
-  sorry
+  classical
+  let E := AlgebraicClosure L
+  let φ := algebraMap L E
+  have : ExpChar E p := expChar_of_injective_ringHom φ.injective p
+  let fr := (iterateFrobeniusEquiv E p r).symm
+  have hR' : (map φ R).weightedTotalDegree affineYZWeight ≤ h :=
+    (Finset.sup_mono (support_map_subset φ R)).trans hR
+  obtain ⟨ex, hex, hgood⟩ := exists_chartExcluded_finset_card_le (κ := Fin 2) (ι := ι)
+    affineFamily (map φ R) p r (d := d) (B := B) (e := 1) hd (by omega) hBA hAn
+    hR' [] (fun i ↦ Polynomial.leval (φ (domain i))) (affineChartTarget domain f g φ (p ^ r))
+    (fun i ↦ totalDegree_affineChartTarget_le domain f g φ _ i)
+    (separatesDegree_leval (φ.injective.comp domain.injective) (by omega))
+    _ ((injective_frobeniusPair φ p r).comp hch)
+  refine ⟨ex, ?_, fun γ hγ P α' β' hP hα hβ hroot hsep hA ↦ ?_⟩
+  · have hAB : A - B - 1 + 1 = A - B := by omega
+    simpa [hAB] using hex
+  · have hfr (x y : L) (hxy : x ^ p ^ r = y) : fr (φ y) = φ x := by
+      rw [← hxy, map_pow, ← iterateFrobeniusEquiv_def]
+      exact RingEquiv.symm_apply_apply _ _
+    let a := ![fr (φ (ch γ).1), fr (φ (ch γ).2)]
+    -- Mapping the chosen roots gives the unique Frobenius preimages in the closure.
+    have hmap (Q : MvPolynomial AffineVar L) :
+        multiplierEval (familyMultiplier affineFamily a) (Polynomial.expand E (p ^ r) (P.map φ))
+          (map φ Q) = (multiplierEval (affineMultiplier α' β')
+            (Polynomial.expand L (p ^ r) P) Q).map φ := by
+      rw [map_multiplierEval, map_affineMultiplier, Polynomial.map_expand]
+      simp only [a, familyMultiplier_affineFamily, hfr _ _ hα, hfr _ _ hβ]
+    have hroot' : multiplierEval (familyMultiplier affineFamily a)
+        (Polynomial.expand E (p ^ r) (P.map φ)) (map φ R) = 0 := by
+      rw [hmap, hroot, Polynomial.map_zero]
+    have hsep' : multiplierEval (familyMultiplier affineFamily a)
+        (Polynomial.expand E (p ^ r) (P.map φ)) (pderiv none (map φ R)) ≠ 0 := by
+      rwa [pderiv_map, hmap, Polynomial.map_ne_zero_iff φ.injective]
+    have hA' : A ≤ {i | Polynomial.leval (φ (domain i)) (P.map φ) =
+        aeval a (affineChartTarget domain f g φ (p ^ r) i)}.ncard := by
+      refine hA.trans_eq ?_
+      rw [← Set.ncard_coe_finset]
+      congr 1
+      ext i
+      exact (eval_map_eq_aeval_affineChartTarget_iff domain f g φ p r
+        (ch γ).1 (ch γ).2 P i).symm
+    obtain ⟨c, hc, hexc⟩ := hgood γ hγ (P.map φ) (Polynomial.degree_map_le.trans hP)
+      hroot' hsep' (by simp) hA'
+    simp only [Function.comp_apply, a, fr, familyMultiplier_affineFamily] at hroot' hc
+    exact isAffinePersistent_of_mem_chartExcluded domain f g φ c (map φ R) p r hP hroot' hc hexc
 
 variable {F : Type*} [Field F]
 
@@ -120,6 +165,16 @@ theorem card_affineFactorPairs_le [Fintype F] (domain : ι ↪ F) (φ : F →+* 
     (hR : R.weightedTotalDegree affineYZWeight ≤ h) :
     (#(affineFactorPairs domain φ f g R (p ^ r) d A B) : ℚ) ≤
       h * (((Fintype.card ι * (2 * p ^ r * d * h) : ℕ) : ℚ) / ((A - B : ℕ) : ℚ)) ^ 2 := by
-  sorry
+  classical
+  have hinj : Function.Injective fun c : F × F ↦ (φ c.1, φ c.2) := by
+    intro x y hxy
+    exact Prod.ext (φ.injective (congrArg Prod.fst hxy)) (φ.injective (congrArg Prod.snd hxy))
+  obtain ⟨ex, hex, hgood⟩ := exists_mappedAffineNonpersistent_finset_card_le
+    (domain.trans ⟨φ, φ.injective⟩) f g _ hinj p r R hd hdB hBA hAn hR
+  refine le_trans (Nat.cast_le.mpr (Finset.card_le_card ?_)) hex
+  intro c hc
+  obtain ⟨P, α', β', hP, hA, hnp, hα, hβ, hroot, hsep⟩ := (Finset.mem_filter.mp hc).2
+  by_contra hce
+  exact hnp (hgood c hce P α' β' hP hα hβ hroot hsep hA)
 
 end ReedSolomon
