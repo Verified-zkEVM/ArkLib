@@ -66,7 +66,7 @@ variable (L : Layout) [∀ b u, Fintype ((L.block b).Alphabet u)]
 /-- The tree finder of a layout: VCVio's multi-round block finder `OracleComp.blockTreeFinder`,
 with one round per block of the layout, in order. It draws its coins from `unifSpec` and queries
 the acceptance oracle `accSpec` on the leaves it tries. It returns either `none` or a `VecTree` with
-`Block.arity` children at every node of a block. -/
+`(L.block b).arity` children at every node of depth `b`. -/
 def treeFinder : OracleComp (unifSpec + accSpec fun b => (L.block b).Point)
     (Option (VecTree (fun b => (L.block b).Point) fun b => (L.block b).arity)) :=
   blockTreeFinder L.depth (fun b => Fin (L.block b).width) (fun b => (L.block b).Alphabet)
@@ -79,7 +79,8 @@ error `κ = Layout.error L`; and the expected number of acceptance-oracle calls 
 `Layout.arity L`.
 
 The error is the sum of the block errors. `OracleComp.isTreeFinder_blockTreeFinder` gives the
-sharper error `1 - ∏ b, (1 - κ b)`, which stays below `1` when the sum does not. -/
+sharper error `1 - ∏ b, (1 - (L.block b).error)`, which is below `1` whenever every block error
+is, even when their sum is not. -/
 theorem isTreeFinder_treeFinder :
     IsTreeFinder (fun b => (L.block b).arity) (fun b => (L.block b).IsStar) L.treeFinder
       ((L.error : ℝ≥0) : ℝ≥0∞) (L.arity : ℝ≥0∞) := by

@@ -24,6 +24,8 @@ each (`nestedLayout`, `3 * 2 = 6` leaves). Both have the error `2/5 + 1/3 = 11/1
   `collapsedTree`, which repeats a label below a prefix.
 * The acceptance function accepts every leaf of a returned tree, so against the function that
   rejects every point the finder returns no tree.
+* The file pins the axioms of `Layout.isTreeFinder_treeFinder`,
+  `Layout.isTree_of_mem_support_runFinder_treeFinder` and `Block.isFinder_blockFinder`.
 -/
 
 open CoordinateWise CoordinateWiseLayoutTest OracleComp Rewinding
