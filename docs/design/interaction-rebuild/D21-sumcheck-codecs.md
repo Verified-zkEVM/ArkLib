@@ -1105,13 +1105,24 @@ number of variables and the same degree bound, in two parts.
    `sumOf S`. The block is perfectly complete and round-by-round sound with the generator's error
    at the seed and `deg / |R|` at every round.
 
-Members of different arities and degrees need the segments below. Dummy summands implement the four padding conventions
-the survey found: scaling (Jolt, characteristic other than 2), zero extension (Jolt in
-characteristic 2, Binius64), corner (leanVM, SWIRL) and projective (ePrint 2026/762). A batched
-Sum-check over instances of different sizes runs by *segments*: maximal runs of rounds in which
-each instance keeps one role (pending, active or finished). Offsets name the alignment, instead
-of "front-loaded", which sources use for opposite alignments. The first form is a fixed instance
-list written out segment by segment, which keeps level arithmetic local.
+**Members of different sizes and degrees (PRs 7b to 7d).** Dummy summands implement the four
+padding conventions the survey found: scaling (Jolt, characteristic other than 2), zero extension
+(Jolt in characteristic 2, Binius64), corner (leanVM, SWIRL) and projective (ePrint 2026/762).
+Padding lifts every member to the batch's variables with a factor in the variables outside its
+window, and the padded member sums to the same value. Offsets name the alignment, instead of
+"front-loaded", which sources use for opposite alignments. A fixed batch is then one
+`Summand.sum` of padded members and one loop at the maximum degree `deg`, whose codec depends on
+the level (section 11, answer 10). At level `k`, the codec sends `d_k + 1` coefficients, where
+`d_k` is the largest degree of a member at that round, and decodes by padding with zeros.
+Completeness needs a law that bounds the degree of the summand at each level by `d_k`, which
+follows from the members' degree schedules. Soundness holds with error `deg / |R|` per round
+without the law, and `d_k / |R|` with it. `Choreo.rbrSoundness_repeatDown` already takes a
+protocol and an error per level (section 2).
+
+**Segments, for a loop that stops early.** An earlier version of this section ran batches by
+*segments*: maximal runs of rounds in which each instance keeps one role (pending, active or
+finished). Answer 10 of section 11 replaces them for fixed batches. They remain the model for a
+fixed exit after a prefix of rounds (PR 7d), which stops a loop at an interior level.
 
 A segment is not simply a loop over `Summand.sum`. `Summand.poly` has exactly its level's number
 of variables (`Summand.lean:140`), and `sumcheck` always ends at level `0` (`Loop.lean:264-273`).
@@ -1243,7 +1254,7 @@ inside ArkLib or outside it.
 | 4 | Binding order | `oracleSummandRev` with `reverseVars`, `partialEvalLast`, `fixLastVar`, its `FinalEval`, `language_oracleSummandRev` and the four security corollaries; `recordChallengesRev` with its `FinalEval`; `eval_poly_fixStmts_fixOracles` for every summand; fix and read-back theorems for both records and both orders (section 6.3). **Status:** implemented. A `Summand.rename` that keeps the statement and oracle families of `S` cannot be built from its fields (section 6.3). A general binding order for the input oracle is open (section 11) | The first-to-last and last-to-first point conventions of Jolt, Binius64, leanVM and WHIR. Jolt's window reversal, a mixed order, is prospective until the open item of section 11 checks it |
 | 5 | Projective grid | `∞` nodes in summand grids with the ring hypothesis of section 5.1, a wrapper for the top coefficient in one variable and its lemmas, the projective `oracleSummand`, the Prop. 3.1 read-back | ePrint 2026/762, Binius64's `{0, ∞}` Sum-check, a WHIR pairing in the monomial basis |
 | 6 | Round views and univariate skip | the view structure with its checked predicate; `Summand.round` as a view; `Summand.skip κ D φ`; the sum-form skip view first; then the zero form with its vector predicate and completeness argument, the eq draw into the slice language, and the skip zero-check with Gruen App. A.4's error | Jolt's uniskip rounds, Binius64's BitAnd zero-check, Flock's zero-check and lincheck |
-| 7 | Batching | PR 7a: `Batching.combineClaims` with a generator and its soundness as a generator batch; `Summand.sum` and `Summand.sumOf`; the batched block of one arity, with its security theorems (section 6.6). **Status:** 7a implemented. Then the segment handoff of section 6.6, the dummy conventions, a batched block for a fixed instance list with overlapping windows of different degrees, with its security theorems; projective padding (with PR 5) as a separate unit; join-late and leave-early switches after the fixed-list proof | Every Jolt stage, Binius64's padded batches, leanVM's table Sum-check. Inside ArkLib, Spartan's `batchedSummand` could become a `Summand.sum` |
+| 7 | Batching | PR 7a: `Batching.combineClaims` with a generator and its soundness as a generator batch; `Summand.sum` and `Summand.sumOf`; the batched block of one arity, with its security theorems (section 6.6). **Status:** 7a implemented. Then, by section 11, answer 10: the loop with a codec per level for a fixed instance list with overlapping windows of different degrees, with its security theorems (7b); the padding conventions, zero extension first (7c); the fixed exit after a prefix of rounds, with a summand that sums out the unbound variables (7d); projective padding (with PR 5) as a separate unit; join-late and leave-early switches after the fixed-list proof | Every Jolt stage, Binius64's padded batches, leanVM's table Sum-check. Inside ArkLib, Spartan's `batchedSummand` could become a `Summand.sum` |
 | 8 | Claim reduction | `claimReduction` on `Summand.sum` (PR 7) and `eqWeighted`. The claim combination at one point is PR 7a's `combineClaims` with the powers generator | Jolt's stage 8, HyperPlonk's BatchEval, Binius64's `batch_eval`, Flock's merged opening (with PR 10) |
 | 9 | Shared-oracle products and GKR layers | the D14 section 6 item 5 product; a radix-2 product layer with its gate handoff and line bound first; then fraction gates and radix `2^s`, whose handoff is multilinear interpolation on a subcube at a point of `R^s`, with bound `s / |R|` for that handoff; layered `repeat` | GKR (PR #818) proved directly on the interaction layer; Binius64's prodcheck and fracaddcheck, leanVM's bus GKR, LogUp-GKR |
 | 10 | Code-presented summands | the unique-witness language of Binary Basefold on the library round script, with its own soundness proof and separate folding and query obligations (section 6.9); ring switching on the interaction layer; D14's `CodeSummand` and list argument when a consumer needs them | Binary Basefold (PR #1758 to #1762) first; then FRI-Binius, WHIR, Flock's opening |
@@ -1299,7 +1310,7 @@ and accepted the recommendation in each.
    that choose the weighted protocol. **Answer:** a separate weighted structure.
 
 **Questions on PRs 7 to 9.** The maintainer answered these on 2026-12-12 and accepted the
-recommendation in each, except the last, which is open.
+recommendation in each.
 
 5. Where the claim combination lives. **Answer:** `Batching.combineClaims` in
    `ArkLib/ProofSystem/Batching/Claims.lean`, beside `IsGeneratorBatch`, with the weights from a
@@ -1325,14 +1336,15 @@ recommendation in each, except the last, which is open.
    challenges come from a sampled ring gets its own design record when a consumer needs it. A
    shared statement that a polynomial vanishes on a finite set waits for PR 6's zero form, its
    only planned consumer (tracker issue #1769, section 2).
-10. **Open.** Batches whose members have different numbers of variables and round degrees that
-    change inside a member's window. The options are segments that also end where a member's
-    degree changes, with a cast of the degree bound, or one loop at the maximum degree whose codec
-    depends on the level and sends `d_k + 1` coefficients at level `k`. Either way, members of
-    different sizes are padded with zero extension first, and a fixed exit after a prefix of
-    rounds (`Summand.splitClaim`, the prover sends the running claim of the members that continue)
-    needs a summand that sums out the variables a segment does not bind. PRs 7b to 7d wait for
-    this decision.
+10. Batches whose members have different numbers of variables, and round degrees that change
+    inside a member's window. **Answer:** one loop at the maximum degree, whose codec depends on
+    the level and sends `d_k + 1` coefficients at level `k` (section 6.6). Members of different
+    sizes are padded to the batch's variables, with zero extension first, so a fixed batch has no
+    segment handoffs. The other option, segments that also end where a member's degree changes,
+    with a cast of the degree bound, is not taken. A fixed exit after a prefix of rounds
+    (`Summand.splitClaim`: the prover sends the running claim of the members that continue) stops
+    a loop at an interior level. It alone needs a summand that sums out the variables the prefix
+    does not bind, and it comes last (PR 7d).
 
 **Claims of the survey that are not verified.** The survey could not verify these. They stay open
 until a PR that relies on one of them checks it.
