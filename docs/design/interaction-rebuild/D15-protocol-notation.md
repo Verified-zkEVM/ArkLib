@@ -223,6 +223,12 @@ The security of a block with `run` and `repeat` lines follows from that of the s
   (`ArkLib/Interactive/Choreo/Completeness.lean`) compose perfect completeness, and
   `Choreo.PerfectlyComplete.completeness` turns it into `completeness … 0` of the oracle
   reduction.
+- `Choreo.CompleteOutside.bind` and `Choreo.CompleteOutside.precompose`
+  (`ArkLib/Interactive/Choreo/CompletenessError.lean`) compose completeness outside bad events at
+  the challenges, and `Choreo.PerfectlyComplete.completeOutside` enters a perfectly complete script
+  with no bad events. `Choreo.CompleteOutside.completeness` turns bounded bad events into
+  completeness of the oracle reduction, with the supremum over paths of the summed node errors as
+  the error.
 - `Choreo.rbrSoundness_bind`, `Choreo.rbrSoundness_bindPath`, `Choreo.rbrSoundness_repeatUp` and
   `Choreo.rbrSoundness_repeatDown` (`ArkLib/Interactive/Choreo/Soundness.lean`) compose
   round-by-round soundness with per-round errors. `Choreo.soundness_repeatUp` and

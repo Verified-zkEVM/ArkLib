@@ -15,6 +15,10 @@ A weighted sum preserves a family's common degree budget and vanishing domain. I
 fails to vanish, its evaluations at a failing domain point form a nonzero vector. Vanishing of
 the batch implies that the weights are orthogonal to this vector, so a zero-evading generator
 bounds the probability of a false batch vanishing by its zero-evasion error.
+
+`GeneratorBatch.batch` and `GeneratorBatch.batchLT` compute the weighted sum with computable
+polynomials. `batch` returns the carrier of the quotient zero test, one cutoff above its inputs.
+`batchLT` stays in the inputs' carrier `CPolynomial.DegreeLT F n`.
 -/
 
 @[expose] public section
@@ -195,5 +199,24 @@ theorem batch_natDegree_lt (hd : 0 < d) (f : Fin k → Poly F d) (w : Fin k → 
     (batch f w).val.toPoly.natDegree < d := by
   rw [batch_toPoly]
   exact Polynomial.natDegree_generatorBatch_lt hd w fun i => natDegree_toPoly_lt hd (f i)
+
+variable {n : ℕ}
+
+/-- The weighted sum `∑ i, w i • f i` of a family of polynomials of degree less than `n`, in the
+same carrier `CPolynomial.DegreeLT F n`. It uses the addition and scalar multiplication of the
+carrier, and is computable. `batch` instead returns the carrier of the quotient zero test, one
+cutoff higher. -/
+def batchLT (w : Fin k → F) (f : Fin k → CPolynomial.DegreeLT F n) : CPolynomial.DegreeLT F n :=
+  ∑ i, w i • f i
+
+/-- The batch in the inputs' carrier represents the mathematical weighted batch. The value of a
+sum in `CPolynomial.DegreeLT F n` is the sum of the values, by definition of `+` and `•` there. -/
+theorem batchLT_toPoly (w : Fin k → F) (f : Fin k → CPolynomial.DegreeLT F n) :
+    (batchLT w f).1.toPoly = Polynomial.generatorBatch (fun i => (f i).1.toPoly) w := by
+  have hval : (batchLT w f).1 = ∑ i, w i • (f i).1 :=
+    map_sum (AddMonoidHom.mk' (Subtype.val : CPolynomial.DegreeLT F n → CPolynomial F)
+      fun _ _ => rfl) _ _
+  rw [hval, CPolynomial.toPoly_sum]
+  simp only [CPolynomial.toPoly_smul, Polynomial.generatorBatch]
 
 end GeneratorBatch

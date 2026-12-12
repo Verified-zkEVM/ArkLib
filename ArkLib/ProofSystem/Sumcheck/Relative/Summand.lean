@@ -44,9 +44,9 @@ holds when `S.poly x o` sums to `t` over the grid (`Sumcheck.Relative.Summand.la
 round over `S`, the honest prover sends the round polynomial `g` of `S.poly x o` in the clear. The
 verifier checks `g` as in plain Sum-check and outputs the claim `(g(r), S.fixStmt r x)` about the
 oracles `S.fixOracle r`. The security proofs use only `S.poly_fix`. Every summand therefore has the
-security of plain Sum-check: perfect completeness and, over a finite integral domain `R` with
-uniform challenges, round-by-round soundness with error `deg / |R|` at each challenge and
-soundness with error `k * deg / |R|` over `k` rounds.
+security of plain Sum-check: perfect completeness and, over a finite commutative semiring `R`
+satisfying `IsDomain R`, with uniform challenges, round-by-round soundness with error `deg / |R|` at
+each challenge and soundness with error `k * deg / |R|` over `k` rounds.
 
 ## Main definitions
 
@@ -73,6 +73,8 @@ soundness with error `k * deg / |R|` over `k` rounds.
 * `Sumcheck.Relative.Summand.IsFixInvariant.top`, `Sumcheck.Relative.Summand.relation_top`:
   fixing a variable keeps the trivial invariant `⊤`, the invariant of a caller with no private
   prover state, and with `⊤` the relation holds exactly for the true claims.
+* `Sumcheck.Relative.Summand.eval_poly_fixStmts_fixOracles`: after every variable is fixed to
+  `r`, the constant summand is the summand before the fixes evaluated at `r`.
 * `Sumcheck.Relative.Summand.IsFixInvariant.eqWeighted`: an invariant of `G` is an invariant of
   `G.eqWeighted`.
 * `Sumcheck.Relative.Summand.mem_mul_language`: a claim about `S₁.mul S₂` holds exactly when the
@@ -198,6 +200,21 @@ order. -/
 def fixOracles : {k : ℕ} → (Fin k → R) → OracleMap (S.Oracle k) (S.Oracle 0)
   | 0, _ => OracleMap.id _
   | _ + 1, r => (fixOracles (Fin.tail r)).comp (S.fixOracle (r 0))
+
+/-- **Fixing every variable evaluates the summand at the challenges.** After every variable of the
+statement `x` and the oracle data `o` is fixed to `r 0`, …, `r (k - 1)` in this order
+(`fixStmts`, `fixOracles`), the constant summand is the summand `S.poly x o` at the point `r`. It
+follows from `poly_fix` one variable at a time. A read-back theorem about the final point of a
+particular summand specializes this statement. -/
+theorem eval_poly_fixStmts_fixOracles {k : ℕ} (r : Fin k → R) (x : S.Stmt k)
+    (o : (S.Oracle k).Data) :
+    (S.poly (S.fixStmts r x) ((S.fixOracles r).f o)).val.eval Fin.elim0 =
+      (S.poly x o).val.eval r := by
+  induction k with
+  | zero => exact congrArg (CMvPolynomial.eval · _) (Subsingleton.elim (α := Fin 0 → R) _ _)
+  | succ k ih =>
+    refine (ih (Fin.tail r) (S.fixStmt (r 0) x) ((S.fixOracle (r 0)).f o)).trans ?_
+    rw [S.poly_fix, CMvPolynomial.partialEvalFirst_eval, Fin.cons_self_tail]
 
 /-- **Record the challenges in the statement.** The statement of `S.recordChallenges` is a
 statement of `S` together with the list of challenges drawn so far, and fixing the first variable

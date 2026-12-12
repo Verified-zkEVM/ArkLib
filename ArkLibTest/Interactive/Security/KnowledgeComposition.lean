@@ -925,7 +925,10 @@ run_cmd do
       ``Interactive.OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff,
       ``Interactive.KnowledgeCompositionTests.composed_rbrKnowledgeSoundness_view,
       ``Interactive.KnowledgeCompositionTests.challenge_standalone,
-      ``Interactive.KnowledgeCompositionTests.challenge_composed] do
+      ``Interactive.KnowledgeCompositionTests.challenge_composed,
+      ``Interactive.KnowledgeStateFunction.extractFrom_comap,
+      ``Interactive.KnowledgeStateFunction.extractAlong_comap,
+      ``Interactive.KnowledgeStateFunction.extractAlong_weakenInput] do
     for ax in ← Lean.collectAxioms decl do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "unexpected axiom {ax} in {decl}"

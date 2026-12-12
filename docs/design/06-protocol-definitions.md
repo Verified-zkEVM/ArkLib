@@ -266,7 +266,11 @@ stateless sampler `draw` into soundness with error `k • e` in the experiment w
 protocol meets at most `k` challenges. For a `Choreo` block, `Choreo.PerfectlyComplete.bind` and
 `.repeatDown`, `Choreo.rbrSoundness_bind`, `Choreo.rbrSoundness_repeatDown_uniform` and their
 knowledge versions compose the blocks, and `Choreo.soundness_of_rbrSoundness_le` sums the errors
-along a path. The relative Sum-check loop (`Sumcheck.Relative.Summand.sumcheck_completeness`,
+along a path. A block that is complete only outside bad events at its challenges states
+`Choreo.CompleteOutside`, composes it with `Choreo.CompleteOutside.bind`, and gets its error from
+`Choreo.CompleteOutside.completeness`. That theorem needs the bounds of the bad events
+(`BadEventTree.Bounded`) under the chosen sampler. A client proves them on every prefix with no
+earlier bad event, including prefixes of probability zero. The relative Sum-check loop (`Sumcheck.Relative.Summand.sumcheck_completeness`,
 `sumcheck_rbrSoundness`, `sumcheck_soundness`) and its checked and zero-check forms in
 `Sumcheck/Relative/Checked.lean` are proved this way. Prove a main specification the same way: its stages are the blocks, and the
 lemmas for `repeat` and `run` compose them.
