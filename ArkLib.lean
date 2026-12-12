@@ -839,6 +839,7 @@ public import ArkLib.Data.Probability.Uniform
 public import ArkLib.Interactive.Choreo.AttachWitness
 public import ArkLib.Interactive.Choreo.Basic
 public import ArkLib.Interactive.Choreo.BindLaws
+public import ArkLib.Interactive.Choreo.CheckedSteps
 public import ArkLib.Interactive.Choreo.Completeness
 public import ArkLib.Interactive.Choreo.CompletenessError
 public import ArkLib.Interactive.Choreo.Composition
@@ -942,6 +943,7 @@ public import ArkLib.Interactive.Security.Model
 public import ArkLib.Interactive.Security.OutcomeCache
 public import ArkLib.Interactive.Security.ProgrammableOracle
 public import ArkLib.Interactive.Security.RoundByRound.BadEvents
+public import ArkLib.Interactive.Security.RoundByRound.ChallengeBounds
 public import ArkLib.Interactive.Security.RoundByRound.Extraction
 public import ArkLib.Interactive.Security.RoundByRound.KnowledgeBadEvents
 public import ArkLib.Interactive.Security.RoundByRound.KnowledgeOfSoundness
