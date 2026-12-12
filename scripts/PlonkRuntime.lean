@@ -25,9 +25,11 @@ derives every expected value by hand.
   `(β, γ, α, ζ) = (1, 4, 1, 2)` the honest quotient is `t = 2X² + 7X - 1`, the batch is `11` at
   `2`, and the verifier accepts. The legacy sign of the permutation residual gives the batch `9`.
   The verifier rejects the same messages when the transcript carries `α = 2`.
-* **Random runs over `ZMod 17`.** Each run draws its challenges at random. The honest accumulator
-  is correct when the copy denominator has no root on `H = {1, -1}`, and then the verifier must
-  accept. A run that draws a root of the denominator is counted and not checked.
+* **Random runs over `ZMod 17`.** Each run draws its challenges at random, from a fixed seed of
+  `IO.rand`, which makes the runs the same on every machine. The honest accumulator is correct
+  when the copy denominator has no root on `H = {1, -1}`, and then the verifier must accept. A run
+  that draws a root of the denominator is counted and not checked. The check fails if no run is
+  checked.
 
 ## Main definitions
 
@@ -204,14 +206,17 @@ def runChecks : IO Unit := do
     let verdict (α : K) := (Choreo.oracleVerifier (plonk signIndex)).decisionOn (Fin.elim0, ())
       (plonkTranscript signIndex zeroWires (1, 4) Z α t 2)
     (verdict 1).isSome && (verdict 2).isNone
+  IO.setRandSeed 1789
   let mut checked := 0
   for _ in List.range 40 do
     let run ← randomRun ix x wires
     let βγ : F × F := run.1.2.1
+    let α : F := run.1.2.2.2.1
+    let ζ : F := run.1.2.2.2.2.2.1
     if denominatorNonzero βγ then
       unless run.2.2.isSome do
         throw (IO.userError s!"PLONK runtime check failed: a random run rejects at \
-          (β, γ) = ({βγ.1.val}, {βγ.2.val})")
+          (β, γ, α, ζ) = ({βγ.1.val}, {βγ.2.val}, {α.val}, {ζ.val})")
       checked := checked + 1
   check s!"random honest runs accept ({checked} of 40 had no root of the denominator on H)"
     fun _ => checked > 0

@@ -297,10 +297,10 @@ noncomputable def plonkAfterWitnessError :
     (fun _ => 2 / Fintype.card F)
     fun _ _ => ((4 * (ix.N - 1) : ℕ) : ℝ≥0∞) / Fintype.card F
 
-/-- **The round-by-round error of PLONK** (D20, section 6.4): nothing for round 1, which draws no
-challenge, then `plonkAfterWitnessError ix`. Along a path, the error is `(3N - 1) / |F|` at
-`(β, γ)`, `2 / |F|` at `α`, `4 (N - 1) / |F|` at `ζ` and `0` at every other node. It is
-noncomputable only because the error is an extended real number. -/
+/-- **The round-by-round error of PLONK**: nothing for round 1, which draws no challenge, then
+`plonkAfterWitnessError ix`. Along a path, the error is `(3N - 1) / |F|` at `(β, γ)`, `2 / |F|` at
+`α`, `4 (N - 1) / |F|` at `ζ` and `0` at every other node. It is noncomputable only because the
+error is an extended real number. -/
 noncomputable def plonkError : ChallengeNode oracleRoles (plonkProtocol ix) → ℝ≥0∞ :=
   combineDraw (m := fun _ => ℝ≥0∞) oracleRoles
     (OracleProtocol.oracle (Wires ix) (wireInterface ix) OracleProtocol.done)

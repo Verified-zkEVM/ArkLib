@@ -65,8 +65,9 @@ verifier checks "quotient"
 * **The query schedule.** `Choreo.eval` does not record the number or the order of the queries.
   The test `ArkLibTest.ProofSystem.Plonk.Protocol` runs the compiled decision program and checks
   that the verifier makes six queries in the order `a₀(ζ), a₁(ζ), a₂(ζ), Z(ζ), Z(ωζ), t(ζ)`.
-* **The degree of the quotient** is written `4 (N - 1) - |H| + 1`, the type that the zero test
-  gives it. Since `|H| = N`, this is `3 (N - 1)`.
+* **The degree of the quotient** is less than `4 (N - 1) - |H| + 1`: the zero test gives the
+  quotient the type `CPolynomial.DegreeLT F (4 (N - 1) - |H| + 1)`. Since `|H| = N`, the quotient
+  has degree less than `3 (N - 1)`.
 
 ## References
 
