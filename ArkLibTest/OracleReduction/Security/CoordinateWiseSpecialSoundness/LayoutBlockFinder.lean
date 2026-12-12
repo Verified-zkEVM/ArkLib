@@ -59,6 +59,11 @@ example : Function.DiffersOnlyAt (0 : Fin 2) (vec 0 0) (vec 1 0) :=
 
 instance (u : Fin 2) : Nonempty (alph u) := Block.Admissible.nonempty block block_admissible u
 
+/-- The block finder lists each alphabet in the order of this instance. -/
+instance : ∀ u, FinEnum (alph u)
+  | 0 => inferInstanceAs (FinEnum (Fin 5))
+  | 1 => inferInstanceAs (FinEnum (Fin 3))
+
 noncomputable instance : SampleableType block.Point := SampleableType.piOfFintype alph
 
 /-- The error of the block is `2/5 + 1/3 = 11/15`. -/
@@ -89,7 +94,8 @@ example : Rewinding.IsFinder
     (OracleComp.blockFinder (S := block.Alphabet) block.threshold)
     (((11 / 15 : ℚ≥0) : ℝ≥0) : ℝ≥0∞) 4 := by
   have h := OracleComp.isFinder_blockFinder (S := block.Alphabet) block.threshold
-  rw [← Block.coe_error block (Block.Admissible.nonempty block block_admissible),
+  rw [OracleComp.blockError,
+    ← Block.coe_error block (Block.Admissible.nonempty block block_admissible),
     ← Block.coe_arity, error_block, show block.arity = 4 by decide] at h
   exact_mod_cast h
 
