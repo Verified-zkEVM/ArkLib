@@ -52,10 +52,48 @@ source definitions, implemented results, proposed bridges and unanswered design 
 - [Legacy transcript-tree extraction](../../../ArkLib/OracleReduction/Security/TranscriptTree/Composition.lean)
   contains reusable mathematical composition results, distinct from an efficient tree-finding
   algorithm with black-box prover access.
-- The [state-restoration module](../../../ArkLib/Interactive/Security/StateRestoration/KnowledgeSoundness.lean)
-  cites Definitions 23.2.1 and 23.2.3 and Theorem 31.3.1 for fixed-round protocols; see the
-  [correspondence note](../audits/interaction-state-restoration-correspondence.md).
+- The [state-restoration game][sr-game] (`srGame`) is an unsalted tree variant of the IP game
+  of Definition 13.2.1 and the IOP game of Definition 23.2.1, on arbitrary protocol specs. Both
+  cited games key each challenge by a prefix that includes a separate prover-chosen salt field
+  per round. The prover may reuse a salt or choose it from earlier answers, and two moves that
+  differ only in salt can receive different answers there. `srGame` adds no salt: a key is an
+  input statement and a challenge node. At a fixed input and fixed preceding prover messages, a
+  salt outside the messages cannot change the key. A salt encoded in a prover message changes
+  every later key. On the alternating tree of the cited protocol's messages and challenges, with
+  a fixed number of rounds, the same inputs and alphabets, and empty salts, the keys correspond
+  one to one, but no theorem proves that `srGame` specializes to the cited games.
+  [CO25](CO25.md) Definitions 3.12–3.14 are salted in the same way.
+- `Verifier.srSoundness` and `Verifier.srKnowledgeSoundness` state soundness and knowledge
+  soundness in `srGame`, and the module that proves them cites Definitions 13.2.1–13.2.3. The
+  extractors differ. Definition 13.2.3 fixes one time-bounded extractor for all salt sizes,
+  instance bounds, budgets and deterministic provers. `Verifier.srKnowledgeSoundness` allows a
+  different extractor at each budget, places no time bound on it, and gives it the completed
+  view, the converted output witness and both query logs.
+- The [round-by-round module][sr-thm] proves, for `srGame`, bounds of the form of Theorems
+  31.2.1 and 31.3.1 with `t = Q` (`Verifier.srSoundness_of_rbrSoundness_uniform`,
+  `Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness_uniform`), and a finer bound with
+  per-node errors. The bounds correspond to the cited theorems, but no theorem derives the
+  cited theorems from them. The knowledge theorems also need a compatibility premise `hrel` on
+  the terminal decoder. A deterministic extractor of the prover-message form of Construction
+  31.3.2 is covered by `Verifier.srKnowledgeSoundnessWith_of_rbrKnowledgeSoundness_of_factors`
+  under its `factors` premise. Whenever decoding succeeds and the verifier accepts with an output
+  related to the decoded witness, backward extraction must equal a given function of the
+  statement and the prover messages alone.
+- No theorem treats a game with a separate prover-chosen salt field per round. The fixed-round
+  module that modeled salted moves for oracle protocols was removed on December 12, 2026. It
+  extracted backward along the transcript and proved, for its own game, the probability bound that
+  corresponds to Theorem 31.3.1. It did not prove the extractor's running time, which
+  Definition 23.2.3 requires. Its closed-oracle variant, in which the verifier's output includes
+  output oracle data, has a partial counterpart: oracle verifiers enter the tree game through
+  `OracleVerifier.toPlain`, and `Choreo.srKnowledgeSoundness_of_rbrKnowledgeSoundness` covers oracle
+  protocols with uniform challenges and no world oracle. The [correspondence note][sr-note]
+  records both.
+
 - The [design roadmap](../../design/05-roadmap.md) lists the remaining interaction-layer work.
+
+[sr-game]: ../../../ArkLib/Interactive/Security/StateRestoration/Game.lean
+[sr-thm]: ../../../ArkLib/Interactive/Security/StateRestoration/OfRoundByRound.lean
+[sr-note]: ../audits/interaction-state-restoration-correspondence.md
 
 ## Known Divergences From ArkLib
 

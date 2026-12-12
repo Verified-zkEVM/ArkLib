@@ -5,26 +5,60 @@ Authors: Quang Dao, Chung Thai Nguyen, Yuxi Zheng, Michele Orrù
 -/
 module
 
-public import ArkLib.Interactive.Security.StateRestoration.PlainTable
-public import ArkLib.Interactive.Security.StateRestoration.PlainCost
-public import ArkLib.Interactive.Security.StateRestoration.PlainTrace
-public import ArkLib.Interactive.Security.StateRestoration.CachedBound
+public import ArkLib.Interactive.Security.StateRestoration.Notions
+public import ArkLib.Interactive.Security.StateRestoration.OfRoundByRound.Charge
 
 /-!
 # Round-by-round soundness implies state-restoration soundness
 
-For the IP state-restoration games of [ChiesaYogev2024, v1.2, Definitions 13.2.1–13.2.3] and
-[CO25, Definitions 3.12–3.14], the prover chooses its input after querying the oracle.
-A challenge key identifies the input and the preceding prover messages. The answer table
-supplies the preceding challenges. Resampling the key leaves that history unchanged.
+This is the third file in the reading order of the `StateRestoration` folder, after `Game` and
+`Notions`. It proves the main theorems for the unsalted tree variant of the state-restoration
+games of [ChiesaYogev2024, v1.2, Definitions 13.2.1–13.2.3] and [CO25, Definitions 3.12–3.14],
+where the prover chooses its input after querying the oracle. The cited games key challenges by
+prefixes that include a separate prover-chosen salt field per round. This game adds no salt, and
+two moves that differ only in salt share one cache entry unless the protocol carries the salt in
+its prover messages. The overview in `Game` compares the two games and their extractors.
 
-The error bound adds the supremum of the completion path sums to `Q` times the supremum of
-the node errors. With at most `k` challenges per path and node errors at most `e`, the error
-is at most `(Q + k) * e`. The fixed-round case gives the bounds of
-[ChiesaYogev2024, v1.2, Theorems 31.2.1 and 31.3.1] with `t = Q`. The round-by-round
-argument used here is from [CCHLRRW19]. When backward extraction depends only on the statement
-and prover messages, the deterministic extractor has the prover-message form of
+Both implications hold for the same world implementation and uniform challenge sampler. The
+round-by-round premises use `world.impl` and `challengeQueryImpl`, which samples each challenge
+uniformly. The conclusions use `Verifier.srModel`, which runs the game with the same world and a
+challenge oracle that starts from an empty cache and samples uniformly on a cache miss. None of
+the theorems here starts from a round-by-round bound under another challenge distribution.
+
+The error bound adds the supremum of the completion path sums to `Q` times the supremum of the
+node errors. With at most `k` challenges per path and node errors at most `e`, the error is at
+most `(Q + k) * e`. For a fixed number of rounds these bounds have the form of those of
+[ChiesaYogev2024, v1.2, Theorems 31.2.1 and 31.3.1] with `t = Q`. The bounds correspond, but
+this file does not derive the cited theorems from them. The round-by-round argument used here is
+from [CCHLRRW19].
+
+The knowledge theorems take a terminal decoder `decode` and a compatibility premise `hrel`: for
+every statement, transcript, output `t` that the verifier accepts from some world state, and
+external witness `w` related to `t`, `decode` succeeds on `readWitness` of `w` and gives a witness
+that satisfies `relOut` with `t`. When backward extraction on successful decodes with valid
+acceptance depends only on the statement and prover messages (the premise `factors`), the
+deterministic extractor has the prover-message form of
 [ChiesaYogev2024, v1.2, Construction 31.3.2].
+
+Each proof combines three steps, one file each under `OfRoundByRound/`:
+
+1. `Trace`: a supported run's final cache holds the completed path's answers, and each accepted
+   output lies in the support of the verifier's decision from some world state.
+2. `BadKey`: a challenge key identifies the input and the preceding prover messages, and the
+   answer table supplies the preceding challenges. Acceptance with an output in the output
+   language on a false input lands on a bad key, and resampling the key leaves its history
+   unchanged.
+3. `Charge`: the union bound over the charged keys gives the error.
+
+`Trace` and `BadKey` are independent. `Charge` uses `Trace` to reduce an event to a bad challenge
+entry in every agreeing answer table. This file supplies that implication from `BadKey`.
+
+## References
+
+* [Chiesa, A., and Yogev, E., *Building Cryptographic Proofs from Hash Functions*][ChiesaYogev2024]
+* [Chiesa, A., and Orrù, M., *A Fiat–Shamir Transformation From Duplex Sponges*][CO25]
+* [Canetti, R., Chen, Y., Holmgren, J., Lombardi, A., Rothblum, G. N., Rothblum, R. D., and
+    Wichs, D., *Fiat–Shamir: from Practice to Theory*][CCHLRRW19]
 -/
 
 @[expose] public section
@@ -47,40 +81,6 @@ variable {ι StmtIn : Type} {ambient : OracleSpec ι} {protocol : ProtocolSpec} 
 local notation "RunOutcome" => SROutcome ambient StmtIn protocol Out StmtOut
 local notation "bound" => Q * (⨆ c, ε c) + ⨆ path, ∑ c ∈ challengeNodesOn plainRoles protocol path,
     ε c
-
-/-- An event in the state-restoration game has probability at most `Q` times the supremum
-of the node errors plus the supremum of their sums along completion paths. In each supported
-fixed-table run satisfying the event, the completed transcript must contain a bad challenge.
-The corresponding node error bounds its bad-answer probability under uniform resampling. -/
-theorem srGame_prEvent_le_of_bad_entries (adv : SRProver ambient StmtIn protocol Out)
-    (hcounts : ∀ key, counts (.inr (.inr key))) (hq : IsQueryBoundP adv counts Q)
-    (event : RunOutcome → Prop) (bad : StmtIn × ChallengeNode plainRoles protocol → PlainTable
-      StmtIn protocol → Prop)
-    (hbad : ∀ key table,
-      Pr{let u ← $ᵗ keyedChallengeSpec StmtIn protocol key}[bad key (Function.update table key u)]
-        ≤ ε key.2)
-    (htrace : ∀ (obs : RunOutcome) (table : PlainTable StmtIn protocol),
-      (∀ entry ∈ obs.view.1.challengeEntries, table (obs.stmt, entry.1) = entry.2) →
-      (∀ t, obs.verdict = some t → V.validAcceptance world.impl obs.stmt obs.view.1
-        {out | out = t}) →
-      event obs → ∃ entry ∈ obs.view.1.challengeEntries, bad (obs.stmt, entry.1) table) :
-    Pr{let obs ← (world.prod (.cached _)).experiment (srGame V adv)}[event obs] ≤ bound := by
-  let p : OracleComp (unifSpec + (ambient + keyedChallengeSpec StmtIn protocol)) RunOutcome :=
-    srGame V adv
-  let error : StmtIn × ChallengeNode plainRoles protocol → ℝ≥0∞ := fun key => ε key.2
-  let costModel : CostModel (unifSpec + (ambient + keyedChallengeSpec StmtIn protocol)) ℝ≥0∞ :=
-    ⟨srQueryWeight ε⟩
-  have hcost : WorstCaseCostBound p costModel bound := srGame_worstCaseCostBound V adv hcounts hq ε
-  refine StatefulOracle.prEvent_cached_le_of_bad_queries
-    (keyed := keyedChallengeSpec StmtIn protocol) world p error bound hcost event bad hbad ?_
-  intro st table z hz he
-  have agrees := StatefulOracle.fixedTable_agrees (keyed := keyedChallengeSpec StmtIn protocol)
-    world table p st z hz
-  let so : QueryImpl (keyedChallengeSpec StmtIn protocol) ProbComp := (QueryImpl.ofFn
-    table).liftTarget ProbComp
-  obtain ⟨hits, accepts⟩ := srGame_cache_hits_and_verdict V world so adv (st, ∅) z hz
-  obtain ⟨entry, hm, hb⟩ := htrace z.1 table (fun a ha => agrees (hits a ha)) accepts he
-  exact ⟨_, by rw [hits entry hm]; exact Option.some_ne_none _, hb⟩
 
 omit [DecidableEq StmtIn] [DecidableEq (ChallengeNode plainRoles protocol)]
     [∀ q, SampleableType (challengeSpec plainRoles protocol q)] in
@@ -115,9 +115,9 @@ theorem Verifier.srSoundness_of_rbrSoundness [Nonempty world.State]
   let tag (obs : SROutcome ambient StmtIn protocol Out StmtOut) := (obs.stmt, obs)
   have hb : Pr{let obs ← game}[event (tag obs)] ≤ bound := by
     apply srGame_prEvent_le_of_bad_entries (V := V) (world := world) adv.val hcounts adv.property
-      _ F.badPlainKey (StateFunction.badPlainKey_resample_bound bounded)
+      _ F.badKey (StateFunction.badKey_resample_bound bounded)
     rintro obs table hit hv ⟨hf, t, ht, hlang⟩
-    exact F.exists_badPlainKey table hit hf
+    exact F.exists_badKey table hit hf
       (validAcceptance_of_verdict (outputLanguage := outputLanguage) obs.view
         (hv t ht) hlang)
   have hprob := (prEvent_map game tag event).le.trans hb
@@ -215,8 +215,8 @@ private theorem srKnowledgeSoundnessWith_of_agreement (F : KState)
     (srExtractionGame V witness readWitness E adv.val)] {z | event z} ≤ bound
   rw [← prEvent_eq_evalDist_of_discrete _ event, runEq, StatefulOracle.experiment_map,
     prEvent_map]
-  apply srGame_prEvent_le_of_bad_entries adv.val hcounts adv.property _ F.badPlainKey
-    (KnowledgeStateFunction.badPlainKey_resample_bound bounded)
+  apply srGame_prEvent_le_of_bad_entries adv.val hcounts adv.property _ F.badKey
+    (KnowledgeStateFunction.badKey_resample_bound bounded)
   rintro ⟨stmt, path, ⟨tr, rfl⟩, out, verdict, queries, checked⟩ table hit accepts failure
   obtain ⟨⟨t, ht, w, hw, related⟩, hf⟩ := failure
   cases verdict with
@@ -233,7 +233,7 @@ private theorem srKnowledgeSoundnessWith_of_agreement (F : KState)
       obtain ⟨state, accepted, final, hv, heq⟩ := (V.validAcceptance_iff_support ..).mp hvalid
       exact (V.validAcceptance_iff_support ..).mpr ⟨state, accepted, final, hv,
         heq.symm ▸ hout⟩
-    apply F.exists_badPlainKey table hit decoded hleaf
+    apply F.exists_badKey table hit decoded hleaf
     intro extracted hextracted hrel
     apply hf extracted _ hrel
     change ((some verdict).bind fun t =>

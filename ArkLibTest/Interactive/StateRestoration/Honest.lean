@@ -5,7 +5,6 @@ Authors: Quang Dao
 -/
 
 import ArkLib.Interactive.Security.StateRestoration.Honest
-import ArkLib.Interactive.Security.StateRestoration.LoggedCompletion
 
 /-! Acceptance examples for an honest prover that echoes its challenge. -/
 

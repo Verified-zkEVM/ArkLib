@@ -51,7 +51,9 @@ This file does not prove two results:
 * the theorem that round-by-round soundness implies SR soundness of `pSpec.addSalt` for all
   finite, non-empty salt types.
 
-The interaction layer (`Interactive.StateRestoration`) defines per-round salts directly.
+The interaction layer's game, `Interactive.srGame`, adds no salt of its own. A protocol there can
+carry salt in its prover messages, and the salt is then part of every later key. No
+interaction-layer theorem treats a separate prover-chosen salt field per round.
 
 ## Eager sampling of the SR table
 

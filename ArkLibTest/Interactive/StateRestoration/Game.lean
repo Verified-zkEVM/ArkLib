@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Quang Dao
 -/
 
-import ArkLib.Interactive.Security.StateRestoration.Plain
+import ArkLib.Interactive.Security.StateRestoration.Game
 import VCVio.OracleComp.FinRatPMF
 
 /-! Acceptance examples for query budgets, cached challenges and deterministic extraction. -/

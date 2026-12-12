@@ -186,20 +186,27 @@ entry says so, the specification is not claimed to be executable.
   ([`OracleReduction/NARG/FiatShamir/`](ArkLib/OracleReduction/NARG/FiatShamir/)).
 - **Interaction layer** ([`ArkLib/Interactive/`](ArkLib/Interactive/)): execution,
   soundness, round-by-round soundness, knowledge state functions and their composition, and
-  state-restoration knowledge soundness for fixed-round public-coin protocols with error
-  `(Q + k) * error`. No concrete protocol consumes the knowledge state functions yet, and
-  randomized state restoration is in progress (below). The old generic layer
-  (`ArkLib/Interactive/Oracle/`) has been deleted; the
+  state-restoration soundness and knowledge soundness on any protocol tree, with per-node errors
+  and the bound `(Q + k) * error`. The game is an unsalted tree variant of the cited salted
+  games. The adversary may interleave private coins with its oracle queries; a coin sampler that
+  may fail has no counterpart. FRI consumes the knowledge state functions:
+  `Fri.fri_rbrKnowledgeSoundness` proves round-by-round knowledge soundness, and
+  [`Fri/MeasuredKnowledge.lean`](ArkLib/ProofSystem/Fri/MeasuredKnowledge.lean) defines
+  `Fri.friMeasuredStages` and `Fri.friMeasuredKnowledgeStateFunction`, proves that their composed
+  program computes `extractAlong`, and bounds its cost. No production protocol instantiates the
+  state-restoration theorems yet. The old generic implementation that lived under
+  `ArkLib/Interactive/Oracle/` was retired, and that path now holds current oracle modules; the
   [migration list](docs/design/interaction-layer/migration-list.md) records its replacements. The
   [interaction-layer status page](docs/design/00-current-status.md) has the details.
 - **Measured extraction**: PolyFun's game-independent measured programs and declared instruction
   budgets (`PolyFun.PFunctor.Free.Cost.Measured`, with oracle-cost lemmas in
   `VCVio.OracleComp.QueryTracking.MeasuredProgram`), their
   [knowledge-soundness adapter](ArkLib/OracleReduction/Security/Resources.lean), and native measured
-  stages for knowledge state functions and state restoration
-  (`Interactive/Security/{MeasuredExtraction,StateRestorationBudget}.lean`).
+  stages for knowledge state functions
+  (`Interactive/Security/RoundByRound/MeasuredExtraction.lean`).
   Composition (`MeasuredStages.programAlong`) preserves the named extractor and sums its stage
-  budgets. The
+  budgets. FRI's measured stages are the production client. An end-to-end measured
+  knowledge-soundness theorem for FRI and a measured state-restoration theorem remain open. The
   [extractor-efficiency design](docs/design/03a-extractor-efficiency.md) states their accounting scope.
 - **Commitment games**: binding and extractability experiments that keep the oracle state left by
   setup ([`Commitments/Functional/Basic.lean`](ArkLib/Commitments/Functional/Basic.lean)).
@@ -209,8 +216,6 @@ entry says so, the specification is not claimed to be executable.
 - **Rewinding knowledge soundness.** A shared rewinding engine with legacy-layer and
   interaction-layer instances
   ([#1410](https://github.com/Verified-zkEVM/ArkLib/issues/1410)).
-- **Randomized state restoration.** Restoration modelled with actual cached query budgets
-  ([#1267](https://github.com/Verified-zkEVM/ArkLib/pull/1267)).
 - **Akita.** A recursive lattice polynomial commitment with checkpoint extraction
   ([#1378](https://github.com/Verified-zkEVM/ArkLib/issues/1378)).
 - **Reusable ring switching and Flock.** Interaction-layer reference-Flock conformance and the Flock

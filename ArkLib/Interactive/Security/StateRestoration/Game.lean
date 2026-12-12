@@ -1,750 +1,263 @@
 /-
 Copyright (c) 2026 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Quang Dao
+Authors: Quang Dao, Chung Thai Nguyen, Yuxi Zheng, Michele Orrù
 -/
 module
 
-public import ArkLib.Interactive.Security.RoundByRound.Prefix
-public import VCVio.OracleComp.QueryTracking.RandomOracle.FreshQuery
+public import ArkLib.Interactive.Security.Model
 
 /-!
-# The state-restoration experiment
+# The state-restoration game
 
-State restoration models what a prover can do once the challenges come from a hash function, as
-in the Fiat–Shamir transform. The prover can query the hash at any partial transcript. It can
-therefore rewind the verifier to an earlier round and try a new message. The papers' theorem is
-that round-by-round knowledge soundness with error `ε` per round gives knowledge soundness against
-such a prover with error `(Q + k) · ε`, for `Q` hash queries and `k` rounds
-(`StateRestoration/KnowledgeSoundness.lean`). This file defines the experiment.
+This file defines the state-restoration experiment for plain protocols. Its docstring is also the
+overview of the `StateRestoration` folder.
 
-## The game
+## Setting
 
-* **Protocol spec.** The protocol spec of a fixed-round oracle protocol (`protocolSpec rounds`):
-  each round is an oracle message followed by a challenge, and the protocol spec never depends on
-  a message or a challenge.
-* **Challenges.** Every challenge is the answer of one cached random oracle at a salted key. A key
-  holds the input and every prover message and salt up to its round, but no earlier challenge.
-* **Adversary.** It queries the oracle adaptively, then selects an input, the messages and salts,
-  and an output witness. Completion reads the challenges of that selection from the same oracle.
-* **Verdict.** The verifier's decision queries only the input oracles and the oracle messages,
-  and its queries are answered from the input data and the transcript's messages. Its verdict
-  is therefore a value of the completed transcript (`verdict`, `closedVerdict`), and the game
-  returns it (`verificationGame_eq`, `closedVerificationGame_eq`).
+A protocol is a tree of prover messages and verifier challenges. A challenge node fixes the
+position of a challenge and the prover messages before it. In the game the prover has one
+challenge oracle, keyed by an input statement and a challenge node (`keyedChallengeSpec`). It may
+query any node, for any input, in any order, between its private coins and world queries. It then
+commits to one input statement, one path of prover messages and an output (`SRProver`).
+Completion reads the challenges on that path from the same oracle (`complete`), and the verifier
+decides on the completed transcript (`srGame`). `srGame` is an oracle program over private coins,
+the world and the challenge oracle. `Verifier.srModel` runs it with the caller's world
+implementation and a challenge oracle that starts from an empty cache and, on a cache miss,
+samples a uniform answer with the challenge type's sampler (`StatefulOracle.cached`). The oracle
+answers a repeated query from its cache: a prover that restores an earlier state sees the same
+challenge again. A straight-line extractor (`SRExtractor`) sees the completed run and both public
+query logs.
 
-The game agrees with an ordinary run: `OracleVerifier.run` with the prover that sends the selected
-messages (`scriptedProver`) and challenges answered from the completed transcript
-(`recordedAnswers`) returns the game's transcript and verdict (`run_scriptedProver`,
-`closedVerificationGame_eval_run`).
+## Paper map
 
-Each key determines a receiver cursor (`keySpine`) and the prefix of moves reaching it
-(`keyHistory`), read from an answer table. Changing the answer at the key itself does not change
-that prefix (`keyHistory_update`).
+`srGame` is an unsalted tree variant of the state-restoration games of
+[ChiesaYogev2024, v1.2, Definitions 13.2.1 and 23.2.1] (IPs and IOPs) and
+[CO25, Definitions 3.12–3.14]. The cited games key each challenge by a prefix that includes a
+separate prover-chosen salt field per round. The prover may reuse a salt or choose it from earlier
+answers. There, two moves that differ only in salt can receive different answers. This game adds
+no salt: a key is an input statement and a challenge node. At a fixed input and fixed preceding
+prover messages, a salt outside the messages cannot change the key. A protocol can instead encode
+the salt in a prover message, and the salt then changes every later key. Intuitively, for the
+alternating tree of the cited protocol's messages and challenges, with the same inputs and
+alphabets and empty salts, the keys of the cited games and of this game correspond one to one.
+No result here proves that specialization.
+
+* `Notions` states soundness and knowledge soundness for this game, following
+  [ChiesaYogev2024, v1.2, Definitions 13.2.1–13.2.3] and [CO25, Definitions 3.12–3.14]. The
+  extractors differ. The book fixes one time-bounded extractor for all salt sizes, instance
+  bounds, query budgets and deterministic provers. `Verifier.srKnowledgeSoundness` allows a
+  different extractor at each budget, places no time bound on it, and gives it the completed
+  view, the converted output witness and both query logs.
+* `OfRoundByRound` proves that round-by-round soundness implies state-restoration soundness, and
+  the same for knowledge soundness, with the round-by-round argument of [CCHLRRW19]. The
+  round-by-round premise uses the game's world implementation and the uniform challenge sampler.
+  For a fixed number of rounds the error bounds have the form of those of
+  [ChiesaYogev2024, v1.2, Theorems 31.2.1 and 31.3.1] with `t = Q`. The bounds correspond, but
+  no result here derives the cited theorems from them. The deterministic extractor of
+  `Verifier.srKnowledgeSoundnessWith_of_rbrKnowledgeSoundness_of_factors` has the
+  prover-message form of [ChiesaYogev2024, v1.2, Construction 31.3.2]. It needs the premise
+  `factors`: whenever decoding succeeds and the verifier validly accepts with an output related to
+  the decoded witness, backward extraction equals a given function of the statement and the prover
+  messages. A path that carries salts in its prover messages exposes them to that function.
+
+## Main theorem
+
+Let the verifier be round-by-round sound with error `ε c` at each challenge node `c`, for the
+game's world implementation and the uniform challenge sampler `challengeQueryImpl`. Let the
+prover make at most `Q` keyed queries. Then the probability that the verifier accepts a false
+input with an output in the output language is at most `Q · ⨆ c, ε c` plus the supremum over
+paths of `∑ ε c` over the challenge nodes on the path (`Verifier.srSoundness_of_rbrSoundness`).
+If every node error is at most `e` and every path has at most `k` challenges, this bound is at
+most `(Q + k) · e` (`srError_le_uniform`).
+
+Round-by-round knowledge soundness, for the same world implementation and challenge sampler,
+gives the same bound for knowledge soundness
+(`Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness`) under one more premise. Three maps act
+on the prover's output. The optional payload reader `witness` reads a decoded witness from the
+prover's payload. `readWitness` converts a decoded witness into the extractor's witness type
+`WitOut`. The terminal decoder `decode` turns a value of `WitOut` into an optional terminal
+witness of the knowledge state function. The compatibility premise `hrel` asks: for every
+statement, transcript, output `t` that the verifier accepts from some world state, and external
+witness `w` with `(t, w)` in the output relation, `decode` succeeds on `readWitness` of `w` and
+gives a witness that satisfies the terminal relation `relOut` with `t`. The premise covers every
+such `w`, not only the witnesses that the payload reader returns. The theorem's extractor decodes
+the converted witness and extracts backwards along the completed transcript. Extraction preserves
+the joint distribution of the input and the outcome. It fails when the extractor returns `none`
+or returns a witness whose pair with the input is not in the input relation.
+
+## Reading order
+
+1. `Game` (this file): the experiment.
+2. `Notions`: soundness and knowledge soundness.
+3. `OfRoundByRound`: the main theorems. Its proof has three steps, one file each:
+   `OfRoundByRound/Trace` (a supported run's cache and verdict), `OfRoundByRound/BadKey`
+   (acceptance with an output in the output language on a false input lands on a bad key) and
+   `OfRoundByRound/Charge` (the union bound over the charged keys).
+
+`Completion` and `Honest` serve replay and the Fiat–Shamir compiler and extractor. `Completion`
+shows that every challenge answer of a supported completion is in the final cache
+(`complete_cache_hits`). Completion samples on a cache miss, even when the prover made no
+queries. If the cache already holds a transcript's answers, completion replays them and leaves
+the cache unchanged (`complete_cached`). If the prover's public log covers the selected path,
+completion returns the view read from the log (`complete_of_mem_support_logged_prover`). `Honest`
+shows that for an honest prover at a fixed input, the game's statement, transcript, prover output
+and verdict (`SROutcome.toOutcome`, which drops both query logs) have the distribution of the
+classical cached experiment (`Verifier.experiment_srGame_ofProverStrategy`).
+
+## Not covered
+
+* The game adds no salt of its own: a key is an input statement and a challenge node. A protocol
+  can carry salt in its prover messages, and the salt is then part of every later node. The
+  former game with a separate prover-chosen salt field per round has no dedicated theorem here.
+* Oracle verifiers enter through their plain image `OracleVerifier.toPlain`.
+* Measured extraction, which bounds the extractor's cost, is not ported to this game.
 
 ## References
 
-The game is the salted state-restoration game of [ChiesaYogev2024] (Definition 23.2.1) and of WARP
-(Definitions B.1 and B.2). The knowledge event follows the straight-line knowledge experiment of
-[ChiesaYogev2024] (Definition 23.2.3), with extraction walking backwards from the adversary's
-output witness as in WARP's Construction B.5. The bound `(Q + rounds.length) * error` corresponds
-to [ChiesaYogev2024] Theorem 31.3.1 and WARP's Theorem B.4. The game uses one cached dependent
-table in place of the papers' per-round random functions. The port record
-(`docs/design/interaction-layer/state-restoration-disposition.md`) gives the detailed
-correspondence.
-
 * [Chiesa, A., and Yogev, E., *Building Cryptographic Proofs from Hash Functions*][ChiesaYogev2024]
-* [Bünz, B., Chiesa, A., Fenzi, G., and Wang, W., *Linear time accumulation
-    schemes*][BCFW25]
+* [Chiesa, A., and Orrù, M., *A Fiat–Shamir Transformation From Duplex Sponges*][CO25]
+* [Canetti, R., Chen, Y., Holmgren, J., Lombardi, A., Rothblum, G. N., Rothblum, R. D., and
+    Wichs, D., *Fiat–Shamir: from Practice to Theory*][CCHLRRW19]
 -/
 
 @[expose] public section
 
-namespace Interactive.StateRestoration
-
-open Interaction
-open PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec
-
-/-- One round: an oracle message with its query interface, then a uniform public challenge. -/
-structure Round where
-  /-- The prover's oracle message. -/
-  Message : Type
-  /-- The verifier's public challenge. -/
-  Challenge : Type
-  /-- The query interface of the oracle message. -/
-  interface : OracleInterface Message
-  /-- The uniform sampler of the challenge alphabet. -/
-  sampleChallenge : SampleableType Challenge
-
-attribute [instance] Round.sampleChallenge
-
-/-- The protocol spec: each round is an oracle message followed by its public challenge. -/
-def protocolSpec : List Round → OracleProtocolSpec
-  | [] => .pure ⟨⟩
-  | round :: rounds => .liftBind (.oracle round.Message round.interface)
-      (fun _ => .liftBind (.challenge round.Challenge) (fun _ => protocolSpec rounds))
-
-/-- Salted keys encode their round by their depth, and retain each message and salt through that
-round. No verifier challenge is part of a key. -/
-@[reducible] def Key (Input Salt : Type) : List Round → Type
-  | [] => Empty
-  | round :: rounds => (Input × round.Message × Salt) ⊕
-      (round.Message × Salt × Key Input Salt rounds)
-
-namespace Key
-
-variable {Input Salt : Type}
-
-/-- The first-round key for this input, prover message and salt. -/
-@[match_pattern, reducible] def here {round : Round} {rounds : List Round}
-    (z : Input) (message : round.Message) (salt : Salt) : Key Input Salt (round :: rounds) :=
-  Sum.inl ⟨z, message, salt⟩
-
-/-- A later-round key, retaining this first prover message and salt. -/
-@[match_pattern, reducible] def later {round : Round} {rounds : List Round}
-    (message : round.Message) (salt : Salt) (key : Key Input Salt rounds) :
-    Key Input Salt (round :: rounds) := Sum.inr ⟨message, salt, key⟩
-
-/-- The input recorded in a key. -/
-def input : {rounds : List Round} → Key Input Salt rounds → Input
-  | [], key => nomatch key
-  | _ :: _, .inl (z, _, _) => z
-  | _ :: _, .inr (_, _, key) => key.input
-
-/-- The challenge alphabet of the key's round. -/
-@[reducible] def Challenge : {rounds : List Round} → Key Input Salt rounds → Type
-  | [], key => nomatch key
-  | round :: _, .inl _ => round.Challenge
-  | _ :: _, .inr (_, _, key) => key.Challenge
-
-/-- The rounds after the key's round. -/
-@[reducible] def remaining : {rounds : List Round} → Key Input Salt rounds → List Round
-  | [], key => nomatch key
-  | _ :: rounds, .inl _ => rounds
-  | _ :: _, .inr (_, _, key) => key.remaining
-
-/-- A key's challenge alphabet has its round's uniform sampler. -/
-instance instSampleableType {rounds : List Round} (key : Key Input Salt rounds) :
-    SampleableType key.Challenge := by
-  induction rounds with
-  | nil => exact key.elim
-  | cons round rounds ih =>
-      cases key with
-      | inl _ => exact round.sampleChallenge
-      | inr data => exact ih data.2.2
-
-end Key
-
-/-- A complete answer table of the restoration oracle. -/
-abbrev Table (Input Salt : Type) (rounds : List Round) :=
-  (key : Key Input Salt rounds) → key.Challenge
-
-/-- The prover messages and salts selected by a restoration adversary. -/
-def Messages (Salt : Type) : List Round → Type
-  | [] => PUnit
-  | round :: rounds => round.Message × Salt × Messages Salt rounds
-
-/-- The restoration oracle answers each salted key with a challenge of its round. -/
-abbrev oracleSpec (Input Salt : Type) (rounds : List Round) :
-    OracleSpec (Key Input Salt rounds) :=
-  OracleSpec.ofFn Key.Challenge
-
-variable {Input Salt W : Type}
-
-/-- Route a key of the remaining rounds through the retained first message and salt. -/
-@[simps]
-def prependQuery {round : Round} {rounds : List Round} (message : round.Message) (salt : Salt) :
-    QueryImpl (oracleSpec Input Salt rounds)
-      (OracleComp (oracleSpec Input Salt (round :: rounds))) where
-  toFun key := liftM ((oracleSpec Input Salt (round :: rounds)).query (Key.later message salt key))
-
-/-- Complete the selected messages to a transcript, reading every challenge from the oracle. -/
-def complete : (rounds : List Round) → Input → Messages Salt rounds →
-    OracleComp (oracleSpec Input Salt rounds) (OracleTranscript (protocolSpec rounds))
-  | [], _, _ => pure ⟨⟩
-  | round :: rounds, z, (message, salt, messages) => do
-      let challenge ← liftM ((oracleSpec Input Salt (round :: rounds)).query
-        (Key.here z message salt))
-      let tr ← simulateQ (prependQuery message salt) (complete rounds z messages)
-      pure ⟨message, ⟨challenge, tr⟩⟩
-
-/-- Completion makes one query per round. -/
-theorem complete_queryBound (rounds : List Round) (z : Input) (messages : Messages Salt rounds) :
-    IsTotalQueryBound (complete rounds z messages) rounds.length := by
-  induction rounds with
-  | nil => trivial
-  | cons round rounds ih =>
-      rcases messages with ⟨message, salt, messages⟩
-      simp only [complete, List.length_cons, isTotalQueryBound_query_bind_iff, Nat.add_sub_cancel]
-      refine ⟨by omega, fun challenge => ?_⟩
-      have h := (ih messages).simulateQ_of_step_le (step := 1)
-        (fun key => show IsTotalQueryBound
-          (prependQuery (Input := Input) (rounds := rounds) message salt key) 1 from by
-            change IsTotalQueryBound
-              (liftM ((oracleSpec Input Salt (round :: rounds)).query
-                (Key.later message salt key)) >>= pure) 1
-            exact ⟨by omega, fun _ => trivial⟩)
-      have hb := isTotalQueryBound_bind h (fun tr => show IsTotalQueryBound
-        (pure (⟨message, ⟨challenge, tr⟩⟩ : OracleTranscript (protocolSpec (round :: rounds))) :
-          OracleComp (oracleSpec Input Salt (round :: rounds)) _) 0 from trivial)
-      simp only [Nat.mul_one, Nat.add_zero] at hb
-      exact hb
-
-/-- The transcript completed from a complete answer table. -/
-def completedPath : (rounds : List Round) → Input → Messages Salt rounds →
-    Table Input Salt rounds → OracleTranscript (protocolSpec rounds)
-  | [], _, _, _ => ⟨⟩
-  | _ :: rounds, z, (message, salt, messages), table =>
-      ⟨message, ⟨table (Key.here z message salt),
-        completedPath rounds z messages (fun q => table (Key.later message salt q))⟩⟩
-
-/-- The keys completion queries, in order. -/
-def completionKeys : (rounds : List Round) → Input → Messages Salt rounds →
-    List (Key Input Salt rounds)
-  | [], _, _ => []
-  | _ :: rounds, z, (message, salt, messages) =>
-      Key.here z message salt :: (completionKeys rounds z messages).map (Key.later message salt)
-
-/-- Completion against a complete answer table returns the completed path. -/
-theorem complete_eval (rounds : List Round) (z : Input) (messages : Messages Salt rounds)
-    (table : Table Input Salt rounds) :
-    evalWithAnswerFn (QueryImpl.ofFn table) (complete rounds z messages) =
-      completedPath rounds z messages table := by
-  induction rounds with
-  | nil => rfl
-  | cons round rounds ih =>
-      rcases messages with ⟨message, salt, messages⟩
-      simp only [complete, evalWithAnswerFn_bind, evalWithAnswerFn_liftM_query,
-        QueryImpl.ofFn_apply, evalWithAnswerFn_simulateQ, prependQuery, completedPath]
-      exact congrArg (fun tr => (⟨message, ⟨table (Key.here z message salt), tr⟩⟩ :
-          OracleTranscript (protocolSpec (round :: rounds))))
-        (ih messages (fun q => table (Key.later message salt q)))
-
-/-- The keys of completion's query log against a table are `completionKeys`. -/
-theorem complete_log_keys (rounds : List Round) (z : Input) (messages : Messages Salt rounds)
-    (table : Table Input Salt rounds) :
-    (tableQueryLog (complete rounds z messages) table).map Sigma.fst =
-      completionKeys rounds z messages := by
-  induction rounds with
-  | nil => exact congrArg (List.map Sigma.fst) (tableQueryLog_pure _ table)
-  | cons round rounds ih =>
-      rcases messages with ⟨message, salt, messages⟩
-      simp only [complete, tableQueryLog_bind, tableQueryLog_simulateQ, prependQuery,
-        evalWithAnswerFn_liftM_query, QueryImpl.ofFn_apply, tableQueryLog_query,
-        List.singleton_append, List.map_cons, ← List.map_eq_flatMap, completionKeys]
-      erw [tableQueryLog_pure, List.append_nil]
-      congr 1
-      simpa only [List.flatMap_singleton, List.map_map, Function.comp_def] using
-        congrArg (List.map (Key.later message salt))
-          (ih messages (fun q => table (Key.later message salt q)))
-
-/-- Every key completion queries records the selected input. -/
-theorem completionKeys_input (rounds : List Round) (z : Input) (messages : Messages Salt rounds)
-    (key : Key Input Salt rounds) (hkey : key ∈ completionKeys rounds z messages) :
-    key.input = z := by
-  induction rounds with
-  | nil => exact key.elim
-  | cons round rounds ih =>
-      rcases messages with ⟨message, salt, messages⟩
-      rcases List.mem_cons.mp hkey with h | h
-      · subst key; rfl
-      · obtain ⟨q, hq, rfl⟩ := List.mem_map.mp h
-        exact ih messages q hq
-
-/-- Run the adaptive adversary, then complete its selection with the same oracle. -/
-def restoredExecution (rounds : List Round)
-    (adversary : OracleComp (oracleSpec Input Salt rounds) (Input × Messages Salt rounds × W)) :
-    OracleComp (oracleSpec Input Salt rounds)
-      (Input × OracleTranscript (protocolSpec rounds) × W) := do
-  let (z, messages, witness) ← adversary
-  let tr ← complete rounds z messages
-  pure (z, tr, witness)
-
-/-- The adversary's `Q` queries and completion together make at most `Q + rounds.length`. -/
-theorem restoredExecution_queryBound (rounds : List Round)
-    (adversary : OracleComp (oracleSpec Input Salt rounds) (Input × Messages Salt rounds × W))
-    (Q : ℕ) (bounded : IsTotalQueryBound adversary Q) :
-    IsTotalQueryBound (restoredExecution rounds adversary) (Q + rounds.length) := by
-  apply isTotalQueryBound_bind bounded
-  rintro ⟨z, messages, witness⟩
-  have h := isTotalQueryBound_bind (complete_queryBound rounds z messages)
-    (fun tr => show IsTotalQueryBound
-      (pure (z, tr, witness) : OracleComp (oracleSpec Input Salt rounds) _) 0 from trivial)
-  simpa only [Nat.add_zero] using h
-
-/-- Against a table, the restored execution returns the adversary's selection, completed. -/
-theorem restoredExecution_eval (rounds : List Round)
-    (adversary : OracleComp (oracleSpec Input Salt rounds) (Input × Messages Salt rounds × W))
-    (table : Table Input Salt rounds) :
-    evalWithAnswerFn (QueryImpl.ofFn table) (restoredExecution rounds adversary) =
-      let r := evalWithAnswerFn (QueryImpl.ofFn table) adversary
-      (r.1, completedPath rounds r.1 r.2.1 table, r.2.2) := by
-  simp only [restoredExecution, evalWithAnswerFn_bind, evalWithAnswerFn_pure, complete_eval]
-
-/-! ### Keys as receiver prefixes -/
-
-/-- The receiver cursor at the challenge of a key's round. -/
-def keySpine : {rounds : List Round} → (key : Key Input Salt rounds) →
-    Cursor.Spine (protocolSpec rounds)
-      (.liftBind (OraclePos.challenge key.Challenge) (fun _ => protocolSpec key.remaining))
-  | [], key => nomatch key
-  | _ :: _, .inl _ => .down ⟨⟩ (.root _)
-  | _ :: _, .inr (_, _, key) => .down ⟨⟩ (.down ⟨⟩ (keySpine key))
-
-/-- The full moves reaching a key's challenge: the key's messages and the table's answers at the
-key's strict ancestors. -/
-def keyHistory : {rounds : List Round} → (key : Key Input Salt rounds) →
-    Table Input Salt rounds → PartialTranscriptAt oracleRoles (keySpine key)
-  | [], key, _ => nomatch key
-  | _ :: _, .inl (_, message, _), _ => ⟨⟨message, rfl⟩, ⟨⟩⟩
-  | _ :: _, .inr (message, salt, key), table =>
-      ⟨⟨message, rfl⟩, ⟨⟨table (Key.here key.input message salt), rfl⟩,
-        keyHistory key (fun q => table (Key.later message salt q))⟩⟩
-
-/-- Changing the answer at a key leaves the prefix reaching that key unchanged. -/
-theorem keyHistory_update : {rounds : List Round} → [DecidableEq (Key Input Salt rounds)] →
-    (key : Key Input Salt rounds) → (table : Table Input Salt rounds) → (value : key.Challenge) →
-    keyHistory key (Function.update table key value) = keyHistory key table
-  | [], _, key, _, _ => key.elim
-  | _ :: _, _, .inl _, _, _ => rfl
-  | round :: rounds, _, .inr (message, salt, key), table, value => by
-    let : DecidableEq (Key Input Salt rounds) := Classical.decEq _
-    have hhere : Function.update table (Key.later message salt key) value
-        (Key.here key.input message salt) = table (Key.here key.input message salt) :=
-      Function.update_of_ne (by simp [Key.here, Key.later]) _ _
-    have htable : (fun q => Function.update table (Key.later message salt key) value
-          (Key.later message salt q)) =
-        Function.update (fun q => table (Key.later message salt q)) key value := by
-      funext q
-      by_cases hq : q = key
-      · subst q
-        simp
-      · simp [Function.update_of_ne hq, Function.update_of_ne
-          (show Key.later message salt q ≠ Key.later message salt key by
-            simpa [Key.later] using hq)]
-    change (⟨⟨message, rfl⟩, ⟨⟨Function.update table (Key.later message salt key) value
-        (Key.here key.input message salt), rfl⟩,
-        keyHistory key (fun q => Function.update table (Key.later message salt key) value
-          (Key.later message salt q))⟩⟩ :
-        PartialTranscriptAt oracleRoles (keySpine (rounds := round :: rounds)
-          (Key.later message salt key))) =
-      ⟨⟨message, rfl⟩, ⟨⟨table (Key.here key.input message salt), rfl⟩,
-        keyHistory key (fun q => table (Key.later message salt q))⟩⟩
-    rw [hhere, htable, keyHistory_update key]
-
-/-! ### Uniform challenges -/
-
-/-- Every challenge node of the protocol has its round's uniform sampler. -/
-@[instance_reducible]
-def sampleableChallenge : (rounds : List Round) →
-    (c : ChallengeNode oracleRoles (protocolSpec rounds)) →
-      SampleableType (challengeSpec oracleRoles (protocolSpec rounds) c)
-  | [], ⟨n, _⟩ => n.elim
-  | _ :: _, ⟨.inl _, h⟩ => nomatch h
-  | round :: _, ⟨.inr ⟨_, .inl _⟩, _⟩ => round.sampleChallenge
-  | _ :: rounds, ⟨.inr ⟨_, .inr ⟨_, n⟩⟩, h⟩ => sampleableChallenge rounds ⟨n, h⟩
-
-/-- The uniform challenge implementation of the protocol. -/
-def uniformDraw (rounds : List Round) :
-    QueryImpl (challengeSpec oracleRoles (protocolSpec rounds)) ProbComp :=
-  @challengeQueryImpl _ oracleRoles (protocolSpec rounds) (sampleableChallenge rounds)
-
-/-- The same local error at every challenge node. -/
-def uniformEps (rounds : List Round) (error : ENNReal) :
-    ChallengeNode oracleRoles (protocolSpec rounds) → ENNReal := fun _ => error
-
-/-- The challenge node of a key's round. -/
-def keyNode {rounds : List Round} (key : Key Input Salt rounds) :
-    ChallengeNode oracleRoles (protocolSpec rounds) :=
-  spineChallenge oracleRoles (keySpine key) rfl
-
-/-- At a key's cursor the uniform draw samples the key's challenge alphabet uniformly. -/
-theorem sampleAt_keySpine : {rounds : List Round} → (key : Key Input Salt rounds) →
-    sampleAt oracleRoles (uniformDraw rounds) (keySpine key) rfl = ($ᵗ key.Challenge)
-  | [], key => key.elim
-  | _ :: _, .inl _ => LawfulFunctor.id_map _
-  | _ :: _, .inr (_, _, key) => sampleAt_keySpine key
-
-/-! ### The verifier on the completed transcript -/
-
-section Outcome
-
-variable {protocol : OracleProtocolSpec} {I : Type} {StmtIn : Type} {A : I → Type}
-  {StmtOut : Type} {Oᵢ : ∀ i, OracleInterface (A i)}
-  {outputOracles : OracleBundle}
-
-/-- The decision of a verifier on a completed transcript. Bundle queries are answered from the
-input data and the transcript's oracle messages. -/
-def verdict (V : OracleVerifier protocol StmtIn StmtOut (.ofIndexed A Oᵢ) outputOracles)
-    (stmt : StmtIn × (∀ i, A i)) (tr : OracleTranscript protocol) : Option
-      StmtOut :=
-  V.verifyWith stmt.1 (toView _ tr) (stmt.2, viewMessages _ tr)
-
-/-- The accepted statement with the output oracle data computed from the same transcript. -/
-def closedVerdict (V : OracleVerifier protocol StmtIn StmtOut (.ofIndexed A Oᵢ) outputOracles)
-    (stmt : StmtIn × (∀ i, A i)) (tr : OracleTranscript protocol) :
-    Option (StmtOut ×
-      (outputOracles.Data)) :=
-  (verdict V stmt tr).map fun t =>
-    (t, (V.outputMap stmt.1 (toView _ tr)).f
-      (stmt.2, viewMessages _ tr))
-
-end Outcome
-
-section Verifier
-
-variable {rounds : List Round} {I StmtIn : Type} {A : I → Type}
-  {StmtOut : Type} {Oᵢ : ∀ i, OracleInterface (A i)}
-  {outputOracles : OracleBundle}
-
-/-- The state-restoration game: the adversary queries the oracle and selects a statement, messages
-and salts and an output witness; completion reads the challenges from the same oracle; the
-verifier decides on the completed transcript. -/
-def verificationGame (V : OracleVerifier (protocolSpec rounds) StmtIn StmtOut (.ofIndexed A Oᵢ)
-    outputOracles)
-    (adversary : OracleComp (oracleSpec (StmtIn × (∀ i, A i)) Salt rounds)
-      ((StmtIn × (∀ i, A i)) × Messages Salt rounds × W)) :
-    OracleComp (oracleSpec (StmtIn × (∀ i, A i)) Salt rounds)
-      ((StmtIn × (∀ i, A i)) × OracleTranscript (protocolSpec rounds) ×
-        Option StmtOut × W) := do
-  let (stmt, messages, witness) ← adversary
-  let tr ← complete rounds stmt messages
-  pure ⟨stmt, tr, verdict V stmt tr, witness⟩
-
-/-- The game with the output oracle data of the accepted statement. -/
-def closedVerificationGame (V : OracleVerifier (protocolSpec rounds) StmtIn StmtOut (.ofIndexed A
-    Oᵢ) outputOracles)
-    (adversary : OracleComp (oracleSpec (StmtIn × (∀ i, A i)) Salt rounds)
-      ((StmtIn × (∀ i, A i)) × Messages Salt rounds × W)) :
-    OracleComp (oracleSpec (StmtIn × (∀ i, A i)) Salt rounds)
-      ((StmtIn × (∀ i, A i)) × OracleTranscript (protocolSpec rounds) ×
-        Option (OracleVerifier.Output StmtOut outputOracles) × W) :=
-  do
-  let (stmt, messages, witness) ← adversary
-  let tr ← complete rounds stmt messages
-  pure ⟨stmt, tr, closedVerdict V stmt tr, witness⟩
-
-/-- The game returns the verifier's verdict on the restored execution. -/
-theorem verificationGame_eq (V : OracleVerifier (protocolSpec rounds) StmtIn StmtOut (.ofIndexed A
-    Oᵢ) outputOracles)
-    (adversary : OracleComp (oracleSpec (StmtIn × (∀ i, A i)) Salt rounds)
-      ((StmtIn × (∀ i, A i)) × Messages Salt rounds × W)) :
-    verificationGame V adversary =
-      (fun r => (⟨r.1, r.2.1, verdict V r.1 r.2.1, r.2.2⟩ :
-        (StmtIn × (∀ i, A i)) × OracleTranscript (protocolSpec rounds) ×
-          Option StmtOut × W)) <$>
-        restoredExecution rounds adversary := by
-  simp only [verificationGame, restoredExecution, _root_.map_bind, LawfulApplicative.map_pure]
-
-/-- The closed game returns the verifier's closed verdict on the restored execution. -/
-theorem closedVerificationGame_eq
-    (V : OracleVerifier (protocolSpec rounds) StmtIn StmtOut (.ofIndexed A Oᵢ) outputOracles)
-    (adversary : OracleComp (oracleSpec (StmtIn × (∀ i, A i)) Salt rounds)
-      ((StmtIn × (∀ i, A i)) × Messages Salt rounds × W)) :
-    closedVerificationGame V adversary =
-      (fun r => (⟨r.1, r.2.1, closedVerdict V r.1 r.2.1, r.2.2⟩ :
-        (StmtIn × (∀ i, A i)) × OracleTranscript (protocolSpec rounds) ×
-          Option (OracleVerifier.Output StmtOut outputOracles) × W)) <$>
-        restoredExecution rounds adversary := by
-  simp only [closedVerificationGame, restoredExecution, _root_.map_bind, LawfulApplicative.map_pure]
-
-/-- Against a complete table, the plain game completes the adversary's selected transcript. -/
-theorem verificationGame_eval
-    (V : OracleVerifier (protocolSpec rounds) StmtIn StmtOut (.ofIndexed A Oᵢ) outputOracles)
-    (adversary : OracleComp (oracleSpec (StmtIn × (∀ i, A i)) Salt rounds)
-      ((StmtIn × (∀ i, A i)) × Messages Salt rounds × W))
-    (table : Table (StmtIn × (∀ i, A i)) Salt rounds) :
-    evalWithAnswerFn (QueryImpl.ofFn table) (verificationGame V adversary) =
-      let selection := evalWithAnswerFn (QueryImpl.ofFn table) adversary
-      let tr := completedPath rounds selection.1 selection.2.1 table
-      ⟨selection.1, tr, verdict V selection.1 tr, selection.2.2⟩ := by
-  rw [verificationGame_eq, evalWithAnswerFn_map, restoredExecution_eval]
-
-/-- Against a complete table, the closed game keeps the dependent claim at the completed path. -/
-theorem closedVerificationGame_eval
-    (V : OracleVerifier (protocolSpec rounds) StmtIn StmtOut (.ofIndexed A Oᵢ) outputOracles)
-    (adversary : OracleComp (oracleSpec (StmtIn × (∀ i, A i)) Salt rounds)
-      ((StmtIn × (∀ i, A i)) × Messages Salt rounds × W))
-    (table : Table (StmtIn × (∀ i, A i)) Salt rounds) :
-    evalWithAnswerFn (QueryImpl.ofFn table) (closedVerificationGame V adversary) =
-      let selection := evalWithAnswerFn (QueryImpl.ofFn table) adversary
-      let tr := completedPath rounds selection.1 selection.2.1 table
-      ⟨selection.1, tr, closedVerdict V selection.1 tr, selection.2.2⟩ := by
-  rw [closedVerificationGame_eq, evalWithAnswerFn_map, restoredExecution_eval]
-
-end Verifier
-
-/-! ### Running the scripted prover against recorded challenges
-
-The game evaluates the verifier's verdict on a completed transcript; it runs no parties. The
-correspondence below runs the parties through `OracleVerifier.run`: the prover sends the selected
-messages, and every challenge query is answered from a recorded transcript. When that transcript
-carries the selected messages, the run returns it together with the closed verdict
-(`run_scriptedProver`). Instantiated with the transcript completed against an answer table, the
-run returns the game's transcript and verdict (`closedVerificationGame_eval_run`). -/
-
-section Replay
-
-/-- The prover that sends the selected messages and makes no query. Salts are not sent. -/
-def scriptedProver {ι : Type} {spec : OracleSpec ι} :
-    (rounds : List Round) → Messages Salt rounds →
-      OracleProverStrategy spec (protocolSpec rounds) (fun _ => PUnit)
-  | [], _ => (pure ⟨⟩ : OracleComp spec PUnit)
-  | _ :: rounds, (message, _, messages) =>
-      pure ⟨message, pure fun _ => scriptedProver rounds messages⟩
-
-/-- Each challenge node is answered with the recorded challenge of the node's round. The protocol
-protocol spec does not depend on moves, so the round is the node's depth. -/
-def recordedChallenges : (rounds : List Round) → OracleTranscript (protocolSpec rounds) →
-    QueryImpl (challengeSpec oracleRoles (protocolSpec rounds)) Id
-  | [], _ => ⟨fun | ⟨n, _⟩ => n.elim⟩
-  | _ :: rounds, ⟨_, ⟨c, tr⟩⟩ => ⟨fun
-    | ⟨.inl _, h⟩ => nomatch h
-    | ⟨.inr ⟨_, .inl _⟩, _⟩ => c
-    | ⟨.inr ⟨_, .inr ⟨_, n⟩⟩, h⟩ => recordedChallenges rounds tr ⟨n, h⟩⟩
-
-/-- The answers of a run whose prover makes no query: every challenge is read from the recorded
-transcript. -/
-@[simps]
-def recordedAnswers (rounds : List Round) (tr : OracleTranscript (protocolSpec rounds)) :
-    QueryImpl (([]ₒ : OracleSpec.{0, 0} PEmpty) + challengeSpec oracleRoles (protocolSpec rounds))
-      Id where
-  toFun
-  | .inl q => PEmpty.elim q
-  | .inr c => recordedChallenges rounds tr c
-
-/-- A transcript carries the selected messages. -/
-def MatchesMessages : (rounds : List Round) → Messages Salt rounds →
-    OracleTranscript (protocolSpec rounds) → Prop
-  | [], _, _ => True
-  | _ :: rounds, (message, _, messages), ⟨sent, ⟨_, tr⟩⟩ =>
-      message = sent ∧ MatchesMessages rounds messages tr
-
-/-- The transcript completed from a selection carries its messages. -/
-theorem completedPath_matchesMessages : (rounds : List Round) → (z : Input) →
-    (messages : Messages Salt rounds) → (table : Table Input Salt rounds) →
-    MatchesMessages rounds messages (completedPath rounds z messages table)
-  | [], _, _, _ => trivial
-  | _ :: rounds, z, (_, _, messages), _ =>
-      ⟨rfl, completedPath_matchesMessages rounds z messages _⟩
-
-/-- Every transcript in the open completion program's support carries the selected messages.
-The statement requires no consistent answer table. -/
-theorem complete_support_matches (rounds : List Round) (z : Input)
-    (messages : Messages Salt rounds) (tr : OracleTranscript (protocolSpec rounds))
-    (supported : tr ∈ support (complete rounds z messages)) :
-    MatchesMessages rounds messages tr := by
-  induction rounds with
-  | nil => trivial
-  | cons round rounds ih =>
-      rcases messages with ⟨message, salt, messages⟩
-      simp only [complete] at supported
-      obtain ⟨challenge, _, hs⟩ := OracleComp.mem_support_bind_peel _ _ supported
-      obtain ⟨tail, htail, hpure⟩ := OracleComp.mem_support_bind_peel _ _ hs
-      have same := OracleComp.eq_of_mem_support_pure _ hpure
-      subst tr
-      exact ⟨rfl, ih messages tail (support_simulateQ_subset _ _ htail)⟩
-
-/-- Interpreting the scripted prover's first move leaves a pure send of its first message. -/
-private theorem simulate_scriptedProver_cons {ι κ : Type} {source : OracleSpec ι}
-    {spec : OracleSpec κ} (impl : QueryImpl source (OracleComp spec)) (round : Round)
-    (rounds : List Round) (message : round.Message) (salt : Salt)
-    (messages : Messages Salt rounds) :
-    Generic.ProverStrategy.simulate impl (scriptedProver (spec := source) (round :: rounds)
-      (message, salt, messages)) =
-      (pure ⟨message, pure fun _ => Generic.ProverStrategy.simulate impl
-        (scriptedProver (spec := source) rounds messages)⟩ : OracleComp spec _) := rfl
-
-/-- Interpreting the scripted prover's moves leaves it the scripted prover. -/
-theorem simulate_scriptedProver {ι κ : Type} {source : OracleSpec ι} {spec : OracleSpec κ}
-    (impl : QueryImpl source (OracleComp spec)) : (rounds : List Round) →
-    (messages : Messages Salt rounds) →
-    Generic.ProverStrategy.simulate impl (scriptedProver (spec := source) rounds messages) =
-      scriptedProver rounds messages
-  | [], _ => rfl
-  | round :: rounds, (message, salt, messages) => by
-    rw [simulate_scriptedProver_cons]
-    exact congrArg (fun next : OracleProverStrategy spec (protocolSpec rounds) (fun _ => PUnit) =>
-      (pure ⟨message, pure fun _ => next⟩ : OracleComp spec
-        ((_ : round.Message) × OracleComp spec (round.Challenge →
-          OracleProverStrategy spec (protocolSpec rounds) (fun _ => PUnit)))))
-      (simulate_scriptedProver impl rounds messages)
-
-/-- The runner at a challenge node: the focal party's receive step, then the counterpart draw. -/
-private theorem run_challengeNode {m : Type → Type} [Monad m] [LawfulMonad m] (C : Type)
-    (rest : OraclePoly.B (OraclePos.challenge C) → OracleProtocolSpec)
-    {OutP OutC : OracleTranscript (.liftBind (OraclePos.challenge C) rest) → Type}
-    (p : Focal oracleRoles m (.liftBind (OraclePos.challenge C) rest) OutP)
-    (c : Counterpart oracleRoles m (.liftBind (OraclePos.challenge C) rest) OutC) :
-    TwoParty.Lens.run (l := oracleRoles) (.liftBind (OraclePos.challenge C) rest) p c = (do
-      let f ← (p : m ((x : Move oracleRoles (OraclePos.challenge C)) →
-        Focal oracleRoles m (rest (oracleRoles.toFunB _ x)) (fun tr => OutP ⟨x, tr⟩)))
-      let v ← (c : m ((x : Move oracleRoles (OraclePos.challenge C)) ×
-        Counterpart oracleRoles m (rest (oracleRoles.toFunB _ x)) (fun tr => OutC ⟨x, tr⟩)))
-      let r ← TwoParty.Lens.run (l := oracleRoles) (rest (oracleRoles.toFunB _ v.1)) (f v.1) v.2
-      pure (⟨⟨v.1, r.1⟩, r.2.1, r.2.2⟩ : (tr : OracleTranscript
-        (.liftBind (OraclePos.challenge C) rest)) × OutP tr × OutC tr)) := by
-  rw [run_node]
-  rfl
-
-/-- One round of the scripted run: the prover sends its message, the sampler draws at the first
-challenge node, and the run continues on the remaining rounds with the shifted draws. -/
-private theorem evalWithAnswerFn_run_scriptedProver_cons {κ : Type} {spec : OracleSpec κ}
-    (answers : QueryImpl spec Id) (round : Round) (rounds : List Round)
-    (message : round.Message) (salt : Salt) (messages : Messages Salt rounds)
-    (draw : (c : ChallengeNode oracleRoles (protocolSpec (round :: rounds))) →
-      OracleComp spec (challengeSpec oracleRoles (protocolSpec (round :: rounds)) c)) :
-    evalWithAnswerFn answers (Interaction.TwoParty.Lens.run (protocolSpec (round :: rounds))
-      (scriptedProver (spec := spec) (round :: rounds) (message, salt, messages))
-      (sampler oracleRoles (protocolSpec (round :: rounds)) draw)) =
-      let x := evalWithAnswerFn answers
-        (draw ⟨.inr ⟨oracleRoles.toFunB (.oracle round.Message round.interface) message, .inl ⟨⟩⟩,
-          rfl⟩)
-      let r := evalWithAnswerFn answers (Interaction.TwoParty.Lens.run (protocolSpec rounds)
-        (scriptedProver (spec := spec) rounds messages)
-        (sampler oracleRoles (protocolSpec rounds) (fun c =>
-          draw ⟨.inr ⟨oracleRoles.toFunB (.oracle round.Message round.interface) message,
-            .inr ⟨oracleRoles.toFunB (.challenge round.Challenge) x, c.val⟩⟩, c.property⟩)))
-      ⟨⟨message, ⟨x, r.1⟩⟩, r.2⟩ := by
-  refine (congrArg (evalWithAnswerFn answers)
-    (run_node (l := oracleRoles) (.oracle round.Message round.interface) _ _ _)).trans ?_
-  change evalWithAnswerFn answers (step .sender _ _ _ _) = _
-  simp only [step, Schedule.seq]
-  have prover : scriptedProver (spec := spec) (round :: rounds) (message, salt, messages) =
-      pure ⟨message, pure fun _ => scriptedProver rounds messages⟩ := rfl
-  have afterMessage : sampler oracleRoles (protocolSpec (round :: rounds)) draw =
-      pure (fun x => sampler oracleRoles
-        (FreeM.liftBind (OraclePos.challenge round.Challenge) fun _ => protocolSpec rounds :
-          OracleProtocolSpec)
-        (fun c => draw ⟨.inr ⟨oracleRoles.toFunB (.oracle round.Message round.interface) x,
-          c.val⟩, c.property⟩)) := rfl
-  rw [prover, afterMessage]
-  change evalWithAnswerFn answers (do
-      let x ← TwoParty.Lens.run (l := oracleRoles) (OutP := fun _ => PUnit) (OutC := fun _ => PUnit)
-        (FreeM.liftBind (OraclePos.challenge round.Challenge) fun _ => protocolSpec rounds :
-          OracleProtocolSpec)
-        (pure fun _ => scriptedProver (spec := spec) rounds messages)
-        (sampler oracleRoles
-          (FreeM.liftBind (OraclePos.challenge round.Challenge) fun _ => protocolSpec rounds :
-            OracleProtocolSpec)
-          (fun c => draw ⟨.inr ⟨oracleRoles.toFunB (.oracle round.Message round.interface) message,
-            c.val⟩, c.property⟩))
-      pure (⟨⟨message, x.1⟩, x.2.1, x.2.2⟩ :
-        (_ : OracleTranscript (protocolSpec (round :: rounds))) × PUnit × PUnit)) = _
-  have atChallenge : sampler oracleRoles
-      (FreeM.liftBind (OraclePos.challenge round.Challenge) fun _ => protocolSpec rounds :
-        OracleProtocolSpec)
-      (fun c => draw ⟨.inr ⟨oracleRoles.toFunB (.oracle round.Message round.interface) message,
-        c.val⟩, c.property⟩) =
-      (fun x => ⟨x, sampler oracleRoles (protocolSpec rounds) (fun c =>
-        draw ⟨.inr ⟨oracleRoles.toFunB (.oracle round.Message round.interface) message,
-          .inr ⟨oracleRoles.toFunB (.challenge round.Challenge) x, c.val⟩⟩, c.property⟩)⟩) <$>
-        draw ⟨.inr ⟨oracleRoles.toFunB (.oracle round.Message round.interface) message, .inl ⟨⟩⟩,
-          rfl⟩ :=
-    Functor.map_map _ _ _
-  rw [run_challengeNode, atChallenge]
-  simp only [evalWithAnswerFn_bind]
-  erw [evalWithAnswerFn_map]
-  rfl
-
-/-- The scripted prover against draws whose answers are the recorded challenges of a transcript
-carrying its messages returns that transcript. -/
-theorem evalWithAnswerFn_run_scriptedProver {κ : Type} {spec : OracleSpec κ}
-    (answers : QueryImpl spec Id) :
-    (rounds : List Round) → (messages : Messages Salt rounds) →
-    (tr : OracleTranscript (protocolSpec rounds)) → MatchesMessages rounds messages tr →
-    (draw : (c : ChallengeNode oracleRoles (protocolSpec rounds)) →
-      OracleComp spec (challengeSpec oracleRoles (protocolSpec rounds) c)) →
-    (∀ c, evalWithAnswerFn answers (draw c) = recordedChallenges rounds tr c) →
-    evalWithAnswerFn answers (Interaction.TwoParty.Lens.run (protocolSpec rounds)
-      (scriptedProver (spec := spec) rounds messages)
-      (sampler oracleRoles (protocolSpec rounds) draw)) = ⟨tr, ⟨⟩, ⟨⟩⟩
-  | [], _, ⟨⟩, _, _, _ => rfl
-  | round :: rounds, (message, salt, messages), ⟨_, ⟨_, tr⟩⟩, ⟨rfl, carried⟩, draw, answered => by
-    rw [evalWithAnswerFn_run_scriptedProver_cons]
-    dsimp only
-    rw [answered]
-    erw [evalWithAnswerFn_run_scriptedProver answers rounds messages tr carried _
-      (fun _ => answered _)]
-    rfl
-
-section Verifier
-
-variable {rounds : List Round} {I : Type} {StmtIn : Type} {A : I → Type}
-  {StmtOut : Type} {Oᵢ : ∀ i, OracleInterface (A i)}
-  {outputOracles : OracleBundle}
-
-/-- Running `V` against the scripted prover, with every challenge read from a transcript that
-carries the prover's messages, returns that transcript and the closed verdict on it. -/
-theorem run_scriptedProver (V : OracleVerifier (protocolSpec rounds) StmtIn StmtOut (.ofIndexed A
-    Oᵢ) outputOracles)
-    (stmt : StmtIn × (∀ i, A i)) (messages : Messages Salt rounds)
-    (tr : OracleTranscript (protocolSpec rounds)) (carried : MatchesMessages rounds messages tr) :
-    evalWithAnswerFn (recordedAnswers rounds tr)
-      (V.run stmt.1 stmt.2 (scriptedProver rounds messages)) =
-      ⟨tr, ⟨⟩, closedVerdict V stmt tr⟩ := by
-  simp only [OracleVerifier.run_eq, evalWithAnswerFn_bind, simulate_scriptedProver]
-  rw [evalWithAnswerFn_run_scriptedProver (recordedAnswers rounds tr) rounds messages tr carried _
-    (fun _ => rfl)]
-  simp only [evalWithAnswerFn_pure, closedVerdict, verdict]
-
-end Verifier
-
-section Verifier
-
-variable {rounds : List Round} {I StmtIn : Type} {A : I → Type}
-  {StmtOut : Type} {Oᵢ : ∀ i, OracleInterface (A i)}
-  {outputOracles : OracleBundle}
-
-/-- Every supported completion can be replayed by `V` and the scripted prover with its recorded
-challenges, returning the completed transcript and its closed verdict. -/
-theorem run_scriptedProver_of_mem_support
-    (V : OracleVerifier (protocolSpec rounds) StmtIn StmtOut (.ofIndexed A Oᵢ) outputOracles)
-    (stmt : StmtIn × (∀ i, A i)) (messages : Messages Salt rounds)
-    (tr : OracleTranscript (protocolSpec rounds))
-    (supported : tr ∈ support (complete rounds stmt messages)) :
-    evalWithAnswerFn (recordedAnswers rounds tr)
-      (V.run stmt.1 stmt.2 (scriptedProver rounds messages)) =
-      ⟨tr, ⟨⟩, closedVerdict V stmt tr⟩ :=
-  run_scriptedProver V stmt messages tr (complete_support_matches rounds stmt messages tr supported)
-
-/-- Against every answer table, running the scripted prover of the adversary's selection, every
-challenge read from the game's completed transcript, returns the closed game's transcript and
-verdict. -/
-theorem closedVerificationGame_eval_run
-    (V : OracleVerifier (protocolSpec rounds) StmtIn StmtOut (.ofIndexed A Oᵢ) outputOracles)
-    (adversary : OracleComp (oracleSpec (StmtIn × (∀ i, A i)) Salt rounds)
-      ((StmtIn × (∀ i, A i)) × Messages Salt rounds × W))
-    (table : Table (StmtIn × (∀ i, A i)) Salt rounds) :
-    let selection := evalWithAnswerFn (QueryImpl.ofFn table) adversary
-    let game := evalWithAnswerFn (QueryImpl.ofFn table) (closedVerificationGame V adversary)
-    evalWithAnswerFn (recordedAnswers rounds game.2.1)
-      (V.run selection.1.1 selection.1.2 (scriptedProver rounds selection.2.1)) =
-      ⟨game.2.1, ⟨⟩, game.2.2.1⟩ := by
-  dsimp only
-  rw [closedVerificationGame_eval]
-  exact run_scriptedProver V _ _ _ (completedPath_matchesMessages rounds _ _ table)
-
-/-- Against every answer table, running `V` against the scripted prover of the adversary's
-selection, with every challenge read from the game's completed transcript, returns the
-transcript and the verdict of `verificationGame`. -/
-theorem verificationGame_eval_run
-    (V : OracleVerifier (protocolSpec rounds) StmtIn StmtOut (.ofIndexed A Oᵢ) outputOracles)
-    (adversary : OracleComp (oracleSpec (StmtIn × (∀ i, A i)) Salt rounds)
-      ((StmtIn × (∀ i, A i)) × Messages Salt rounds × W))
-    (table : Table (StmtIn × (∀ i, A i)) Salt rounds) :
-    let selection := evalWithAnswerFn (QueryImpl.ofFn table) adversary
-    let game := evalWithAnswerFn (QueryImpl.ofFn table) (verificationGame V adversary)
-    let run := evalWithAnswerFn (recordedAnswers rounds game.2.1)
-      (V.run selection.1.1 selection.1.2 (scriptedProver rounds selection.2.1))
-    (⟨run.1, run.2.2.map Prod.fst⟩ : OracleTranscript (protocolSpec rounds) × Option StmtOut) =
-      ⟨game.2.1, game.2.2.1⟩ := by
-  dsimp only
-  rw [verificationGame_eval]
-  rw [run_scriptedProver V _ _ _ (completedPath_matchesMessages rounds _ _ table)]
-  simp [closedVerdict, Option.map_map, Function.comp_def]
-
-end Verifier
-
-end Replay
-
-end Interactive.StateRestoration
+namespace Interactive
+
+open Interaction PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec
+
+/-! ### Keys -/
+
+/-- The challenge specification with one query per input statement and challenge node. -/
+abbrev keyedChallengeSpec (StmtIn : Type) (protocol : ProtocolSpec) :
+    OracleSpec (StmtIn × ChallengeNode plainRoles protocol) :=
+  fun key => challengeSpec plainRoles protocol key.2
+
+section Keys
+
+variable {StmtIn : Type} {protocol : ProtocolSpec}
+
+/-- Uniform sampling of the answer to a keyed query uses the sampler for its challenge node. -/
+instance keyedChallengeSampleable [∀ q, SampleableType (challengeSpec plainRoles protocol q)]
+    (key : StmtIn × ChallengeNode plainRoles protocol) : SampleableType (keyedChallengeSpec StmtIn
+      protocol key) :=
+  ‹∀ q, SampleableType (challengeSpec plainRoles protocol q)› key.2
+
+/-- Answer an unkeyed challenge query for `stmt` by querying the corresponding keyed challenge. -/
+def keyByStatement (stmt : StmtIn) :
+    QueryImpl (challengeSpec plainRoles protocol) (OracleComp (keyedChallengeSpec StmtIn
+      protocol)) :=
+  ⟨fun q => liftM ((keyedChallengeSpec StmtIn protocol).query (stmt, q))⟩
+
+end Keys
+
+/-! ### The prover -/
+
+/-- A prover that chooses the input statement, the path of prover messages and its output. -/
+abbrev SRProver {ι : Type} (ambient : OracleSpec ι) (StmtIn : Type) (protocol : ProtocolSpec)
+    (ProverOut : StmtIn → Path protocol → Type) :=
+  OracleComp (unifSpec + (ambient + keyedChallengeSpec StmtIn protocol))
+    ((stmt : StmtIn) × (path : Path protocol) × ProverOut stmt path)
+
+/-! ### Completion -/
+
+/-- Attach a move before a transcript of the selected subtree at a given path. -/
+def TranscriptAt.prepend {a : PlainPos} {rest : PlainPoly.B a → ProtocolSpec}
+    (move : Move plainRoles a) {path : Path (rest (plainRoles.toFunB a move))}
+    (tail : TranscriptAt plainRoles (rest (plainRoles.toFunB a move)) path) :
+    TranscriptAt plainRoles (.liftBind a rest) ⟨plainRoles.toFunB a move, path⟩ :=
+  ⟨⟨move, tail.1⟩, congrArg (Sigma.mk (plainRoles.toFunB a move)) tail.2⟩
+
+/-- Fill a path with challenges drawn by the given computation at each challenge node. -/
+def completeWith {m : Type → Type} [Monad m] :
+    (protocol : ProtocolSpec) → (path : Path protocol) →
+    ((q : ChallengeNode plainRoles protocol) → m (challengeSpec plainRoles protocol q)) → m
+      (TranscriptAt plainRoles protocol path)
+  | .pure _, ⟨⟩, _ => pure ⟨⟨⟩, rfl⟩
+  | .liftBind (.message X) rest, ⟨msg, path⟩, draw =>
+    TranscriptAt.prepend (a := .message X) msg <$>
+      completeWith (rest msg) path (childDraw plainRoles (.message X) rest draw msg)
+  | .liftBind (.challenge C) rest, ⟨⟨⟩, path⟩, draw => do
+    let value ← rootDraw plainRoles (.challenge C) rest draw rfl
+    TranscriptAt.prepend (a := .challenge C) value <$>
+      completeWith (rest ()) path (childDraw plainRoles (.challenge C) rest draw ())
+
+/-- Fill a path with the challenge answers at its nodes for the statement `stmt`. -/
+def complete {StmtIn : Type} {protocol : ProtocolSpec} (stmt : StmtIn) (path : Path protocol) :
+    OracleComp (keyedChallengeSpec StmtIn protocol) (TranscriptAt plainRoles protocol path) :=
+  completeWith protocol path (keyByStatement stmt)
+
+/-! ### The experiment -/
+
+/-- The completed state-restoration run and the public queries each party made. -/
+structure SROutcome {ι : Type} (ambient : OracleSpec ι) (StmtIn : Type) (protocol : ProtocolSpec)
+    (ProverOut : StmtIn → Path protocol → Type) (StmtOut : Type) where
+  /-- The input chosen by the prover. -/
+  stmt : StmtIn
+  /-- The prover messages selected for verification. -/
+  path : Path protocol
+  /-- The transcript after completion queries the challenges on the path. -/
+  view : TranscriptAt plainRoles protocol path
+  /-- The prover's output for the selected input and path. -/
+  proverOut : ProverOut stmt path
+  /-- The verifier's output statement, or `none` on rejection. -/
+  verdict : Option StmtOut
+  /-- The prover's world and keyed challenge queries, in order. -/
+  adversaryLog : QueryLog (ambient + keyedChallengeSpec StmtIn protocol)
+  /-- The verifier's world queries during its decision. -/
+  verifierLog : QueryLog ambient
+
+section Game
+
+variable {ι κ : Type} {ambient : OracleSpec ι} {verifierSpec : OracleSpec κ}
+  {protocol : ProtocolSpec} {StmtIn : Type} {StmtOut : Type} {Out : StmtIn → Path
+    protocol → Type}
+
+/-- Run the prover, complete its selected path and record the verifier's decision. -/
+def srGame (V : Verifier verifierSpec protocol StmtIn StmtOut) (adv : SRProver ambient StmtIn
+    protocol Out)
+    (embedding : verifierSpec ⊂ₒ ambient := by
+      first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
+    OracleComp (unifSpec + (ambient + keyedChallengeSpec StmtIn protocol)) (SROutcome ambient
+      StmtIn protocol Out StmtOut) := do
+  let ⟨⟨stmt, path, out⟩, queries⟩ ← adv.withQueryLog
+  let view ← simulateQ QueryImpl.challengeWithCoins (complete stmt path)
+  let ⟨verdict, verifyLog⟩ ← simulateQ QueryImpl.verifierWithCoins
+    ((V.liftWorld embedding).verify stmt view.1).run.withQueryLog
+  return ⟨stmt, path, view, out, verdict, queries.publicQueries, verifyLog⟩
+
+/-- A straight-line extractor takes the statement, selected path, completed transcript, converted
+output witness (the result of `readWitness`) and both public query logs. It may draw private
+coins and query the world and keyed challenge cache before returning an optional input witness.
+The interface places no bound on time or queries. -/
+structure SRExtractor {ι : Type} (ambient' : OracleSpec ι) (StmtIn : Type) (protocol : ProtocolSpec)
+    (WitIn : Type) (WitOut : StmtIn → Path protocol → Type) where
+  /-- Extract an optional input witness from the completed run. -/
+  extract : (stmt : StmtIn) → (path : Path protocol) → TranscriptAt plainRoles protocol path →
+    WitOut stmt path → QueryLog (ambient' + keyedChallengeSpec StmtIn protocol) →
+    QueryLog ambient' →
+    OptionT (OracleComp (unifSpec + (ambient' + keyedChallengeSpec StmtIn protocol))) WitIn
+
+variable {WitIn : Type} {WitOut : StmtIn → Path protocol → Type}
+
+/-- Build a query-free extractor from a pure function of the input statement, selected path
+and prover's public query log. The function returns an optional input witness. -/
+def SRExtractor.ofDeterministic
+    (f : (stmt : StmtIn) → Path protocol → QueryLog (ambient + keyedChallengeSpec StmtIn protocol) →
+      Option WitIn) : SRExtractor ambient StmtIn protocol WitIn WitOut where
+  extract stmt path _ _ trace _ := OptionT.mk (pure (f stmt path trace))
+
+/-- A deterministic extractor returns its answer without making any queries. -/
+@[simp] theorem SRExtractor.ofDeterministic_extract
+    (f : (stmt : StmtIn) → Path protocol → QueryLog (ambient + keyedChallengeSpec StmtIn protocol) →
+      Option WitIn) (stmt : StmtIn) (path : Path protocol)
+    (view : TranscriptAt plainRoles protocol path)
+    (out : WitOut stmt path) (trace : QueryLog (ambient + keyedChallengeSpec StmtIn protocol))
+    (verifyLog : QueryLog ambient) :
+    ((SRExtractor.ofDeterministic f).extract stmt path view out trace verifyLog).run =
+      pure (f stmt path trace) := rfl
+
+end Game
+
+end Interactive

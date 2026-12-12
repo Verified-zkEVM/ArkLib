@@ -19,8 +19,8 @@ results:
   transcripts, and its composition across a deterministic middle claim;
 - the theorem that round-by-round knowledge soundness implies straight-line knowledge soundness,
   with the backward extraction maps as the extractor;
-- state-restoration knowledge soundness for fixed-round public-coin protocols, including oracle
-  outputs, pre-sampled private coins and per-round errors;
+- state-restoration soundness and knowledge soundness on arbitrary protocol trees, from
+  round-by-round soundness and knowledge soundness, with per-node errors;
 - measured extraction stages: operation-count budgets for the named backward witness maps, and
   the measured form of the straight-line theorem, which bounds the operation counts of its
   extractor;
@@ -47,9 +47,10 @@ to two rounds of Sum-check. `Spartan.spartan_knowledgeSoundness` applies
 `OracleVerifier.classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundness`, the form with a named
 extractor, to the whole protocol. What remains open: no protocol under `ArkLib/ProofSystem/`
 instantiates the state-restoration certificates or proves measured straight-line knowledge
-soundness. There is no interaction-layer rewinding extractor, and state restoration does not yet
-cover an adversary
-whose private randomness interleaves with its oracle queries (see
+soundness. There is no interaction-layer rewinding extractor and no state-restoration theorem
+with a measured extractor. The interaction-layer state-restoration game adds no salt of its own,
+and the former game with a separate prover-chosen salt field per round has no dedicated theorem
+now (see
 [below](#interaction-layer-security)).
 
 A rework of the interaction layer's interfaces is proposed and not yet merged. Records
@@ -126,8 +127,12 @@ commutativity assumption). It must not restore the legacy unrestricted compositi
 | Shared-ROM Merkle extraction | available | adapt the primitive theorem; do not restate its game in ArkLib |
 | Runner-produced resumable execution artifact | available | `StatefulOracle`, `StatefulOracle.RunResult`, `run`, `resume`, `GeneratedBy` in `VCVio.OracleComp.StatefulOracle.Basic`; used by `executeWithRuntime` |
 | Certified query-trace transducer specialization | **missing** | waits on the generic PolyFun transducer |
-| General conditioning/dynamic-programming facade | not needed so far | the interaction-layer state-restoration proofs use the cached `randomOracle`, `IsTotalQueryBound` and its cost-distribution lemmas directly; add a facade only for a client that needs it |
+| General conditioning/dynamic-programming facade | not needed so far | see below the table |
 | Error-bearing and cost-bearing reduction package | incomplete | `ReductionWithCost` handles cost; later clients still need explicit additive/substitution error transport |
+
+The interaction-layer state-restoration proofs use the cached `randomOracle`, `IsQueryBoundP` and
+worst-case cost bounds directly, without a general conditioning facade. Add a facade only for a
+client that needs it.
 
 A core verdict is an `Option`: `none` is rejection. An oracle verifier queries only its input and
 message oracles, with no ambient oracle, so its decision is a pure `Option` value
@@ -146,7 +151,7 @@ client lives under `ArkLib/ProofSystem/Sumcheck/`, with acceptance clients under
 `ArkLibTest/ProofSystem/Sumcheck/`. Naming follows
 [`docs/wiki/interaction-naming.md`](../wiki/interaction-naming.md).
 
-The old generic layer has been deleted. At commit `8472a86f` it consisted of
+The old generic implementation has been retired. At commit `8472a86f` it consisted of
 `ArkLib/Interactive/Oracle/`, `Interactive/Reduction.lean` and
 `Interactive/CompositionSoundness.lean`, beside the core's former `Core/` directory. Some of those
 paths now hold core modules. The
@@ -169,7 +174,7 @@ core counterpart or records why it was retired.
 | Round-by-round knowledge soundness implies straight-line knowledge soundness | `Security/Implications/KnowledgeSoundness`, `Choreo/Extraction` | this branch |
 | Knowledge composition and measured extraction | `Security/Composition/RoundByRoundKnowledge`, `Security/Composition/KnowledgeStateFunction`, `Security/RoundByRound/MeasuredExtraction` | #1482 |
 | Measured composition of state functions | `Security/Composition/MeasuredStages`, `Choreo/MeasuredKnowledge` | this branch |
-| State restoration with per-round errors | `Security/StateRestoration/Game`, `Security/StateRestoration/KnowledgeSoundness`, `Security/StateRestoration/Budget` | #1483 |
+| State restoration on protocol trees | `Security/StateRestoration/*` | #1647, #1648 |
 | Agreeing oracle verifiers | `Security/Agreement` | #1484, #1717 |
 | Embedding of legacy reductions and security transfers | `Legacy/*`; see [legacy-embedding.md](interaction-layer/legacy-embedding.md) | #1480, #1481 |
 | Context lifting along lenses, run laws and security transfers | `LiftContext`, `Oracle/LiftContext`, `Legacy/LiftContext`; see [lift-context.md](interaction-layer/lift-context.md) | this branch |
@@ -374,9 +379,13 @@ old-layer security modules to these modules.
 | Knowledge composition | `KnowledgeComposition` (`rbrKnowledgeSoundness_append_prefix`, `Verifier.rbrKnowledgeSoundness_append_prefix`, `OracleVerifier.validAcceptance_append`); `KnowledgeComposition/Extraction` (`KnowledgeStateFunction.LocallyBounded`) | #1482 |
 | Measured extraction stages | `MeasuredExtraction` (`KnowledgeStateFunction.MeasuredStages`, `MeasuredStages.programAlong`, `MeasuredKnowledgeStateFunction`) | #1482 |
 | Measured straight-line extraction | `MeasuredKnowledgeSoundness` (`Verifier.classicalKnowledgeSoundnessWithResources`, `OracleVerifier.classicalKnowledgeSoundnessWithResources`); `Implications/MeasuredKnowledgeSoundness` (`MeasuredKnowledgeStateFunction.straightLineProgram`, `Verifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness`, `OracleVerifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness`, their `_uniform` forms); `Choreo.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness` | this branch |
-| State-restoration knowledge soundness, with pre-sampled private coins | `StateRestoration` (`stateRestoration_knowledge_soundness`, `stateRestoration_oracle_knowledge_soundness` and their `privateCoins` forms) | #1483 |
-| Per-round errors | `StateRestorationBudget` (`stateRestoration_oracle_knowledge_soundness_nonuniform`, `MeasuredKnowledgeStateFunction.stateRestoration_oracle_knowledge_soundness_nonuniform`) | #1483 |
+| State-restoration soundness and knowledge soundness | see below the table | #1647, #1648 |
 | Agreeing oracle verifiers | `Agreement` | #1484 |
+
+The state-restoration row covers `StateRestoration/Notions` (`Verifier.srSoundness`,
+`Verifier.srKnowledgeSoundness`) and `StateRestoration/OfRoundByRound`
+(`Verifier.srSoundness_of_rbrSoundness`, `Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness`
+and their `_uniform` forms).
 
 **Round-by-round soundness.** A false statement can be accepted only if some challenge node on the
 run's path turns the round-by-round state from false to true. `Implications` bounds soundness by
@@ -407,18 +416,31 @@ function. The hypothesis `hrel` asks that the result is valid whenever the verif
 output statement, the output decoder reads the witness from the prover's output, and the witness
 is in the output relation.
 
-**State restoration.** Each round sends an oracle message and then draws a uniform public challenge.
-Each restoration key holds the input, the prover messages and a salt for every round up to its
-own, and challenges come from one cached random oracle. The adversary chooses the input, all
-messages and salts, and an output witness after adaptive queries, with at most `Q` queries in
-total. For `k` rounds, `stateRestoration_knowledge_soundness` bounds by `(Q + k) * error` the
-probability that the output relation holds while the named backward extraction fails.
-`stateRestoration_oracle_knowledge_soundness` gives the same bound for the closed-oracle game, in
-which rejection is unsuccessful. With per-round errors `error_j`,
-`stateRestoration_oracle_knowledge_soundness_nonuniform` gives
-`Q * max_j error_j + Σ_j error_j`. The `privateCoins` forms keep the `(Q + k) * error` bound when
-the adversary's possibly failing private coins are sampled before the fresh cached game; they do
-not cover arbitrary interleaving of coin and oracle effects.
+**State restoration.** The game (`srGame`, `Security/StateRestoration/Game.lean`) runs on any
+plain protocol spec. A restoration key is an input statement and a challenge node, which fixes the
+position and the preceding prover messages but no challenge (`keyedChallengeSpec`). One cached
+random oracle answers every key. The adversary queries private coins, the world and the keyed
+oracle in any order, then selects an input, a path of prover messages and an output. Completion
+queries the same oracle at each challenge node of the path, and the verifier runs on the
+completed view. `Verifier.srSoundness_of_rbrSoundness` and
+`Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness` bound the error by `Q` times the
+supremum of the node errors plus the supremum over paths of the sum of the node errors along the
+path, when the budget `Q` counts every keyed query. Their `_uniform` forms give `(Q + k) * e` for
+node errors at most `e` and at most `k` challenges per path. The knowledge extractor
+(`KnowledgeStateFunction.srExtractor`) decodes the output witness and runs the named backward
+maps along the completed transcript. The knowledge theorems also need the decoder premise
+`hrel`: every external witness related to an accepted output must decode to a witness that
+satisfies the terminal relation. The game adds no salt of its own. A protocol can carry salt in
+its prover messages, and the salt is then part of every later key. The game is an unsalted tree
+variant of the salted games that the [paper page](../kb/papers/ChiesaYogev2024.md) compares it
+with. Those games give each round a separate salt field that the prover chooses. No theorem proves
+that the game specializes to them. The former game with a separate prover-chosen salt field per
+round has no dedicated theorem now. An oracle verifier enters it through
+its plain form `OracleVerifier.toPlain`, whose accepted output carries the data of the output
+oracles (see **Scripts** below). The fixed-round game with salted keys (the former
+`StateRestoration/Game.lean`, `KnowledgeSoundness.lean` and `Budget.lean`) was removed on
+2026-12-12. The [disposition record](interaction-layer/state-restoration-disposition.md) lists its
+results.
 
 **Measured extraction.** `KnowledgeStateFunction.MeasuredStages` names a budgeted program for every
 extraction stage. `MeasuredStages.programAlong` composes those programs along a completed
@@ -429,9 +451,9 @@ functions of `bindPath`, `bind`, `repeatUp` and bad events. At an append seam th
 charges the prefix step, the prefix leaf and the suffix root. On a fixed transcript `tr₁ ++ tr₂`,
 `MeasuredStages.appendProgramAlong` runs the suffix program along `tr₂` and, when it returns a
 witness, the prefix program along `tr₁`, and its budget is the sum of the two budgets.
-The state-restoration wrapper combines the probability theorem with the instruction bound
-specified in the
-[resource contract](03a-extractor-efficiency.md#state-restoration-resource-contract).
+No state-restoration theorem carries a measured extractor. The
+[resource contract](03a-extractor-efficiency.md#state-restoration-resource-contract) records the
+former per-round wrapper as historical and its tree version as planned.
 `Security/MeasuredKnowledgeSoundness.lean` states classical knowledge soundness together with a
 cost bound (`Verifier.classicalKnowledgeSoundnessWithResources`). The extractor returns the run of
 a named measured program for each input statement and transcript. Every execution path of that
@@ -477,8 +499,9 @@ restoration. Fiat–Shamir knowledge soundness follows from round-by-round knowl
 through state restoration (`Verifier.fiatShamir_knowledgeSoundness_of_rbrKnowledgeSoundness` in
 `ArkLib/Interactive/FiatShamir/KnowledgeSoundness.lean`). Record
 [D12](interaction-rebuild/D12-resources-and-rewinding.md#5-rewinding-design-note) proposes the
-rewinding design. The `privateCoins` forms are the only randomized-adversary state-restoration
-results; coin sampling interleaved with oracle queries is not covered. No protocol under
+rewinding design. The former state-restoration game with a separate prover-chosen salt field per
+round has no dedicated theorem now, and no state-restoration theorem carries a measured extractor.
+No protocol under
 `ArkLib/ProofSystem/` instantiates the state-restoration certificates yet, and FRI
 (`Fri.friMeasuredKnowledgeStateFunction`) is the only protocol with measured extraction
 stages; the other clients are the acceptance examples. An end-to-end measured straight-line
@@ -518,9 +541,13 @@ ring switching, Hachi and others) use this layer; their status is on the public
   and error bounds are on the public [roadmap](../../ROADMAP.md). For interaction-layer design, they
   fix the statements and errors that a port must reproduce or relate to.
 - **Retired.** The legacy state-restoration definitions (#1409) and the duplex-sponge
-  Fiat–Shamir skeleton (#1368) were removed; state restoration now exists only in the interaction layer.
+  Fiat–Shamir skeleton (#1368) were removed. The legacy single-salt game of
+  `OracleReduction/InteractiveProof/StateRestorationSoundness.lean` remains, and
+  `Interactive/Legacy/SRTransfer.lean` and `SRReverse.lean` relate it to the interaction-layer
+  game under their table hypotheses.
 
-These legacy results do not relate the legacy-layer and interaction-layer security games. No
+Apart from the conditional single-salt transfers of `SRTransfer.lean` and `SRReverse.lean`
+above, these legacy results do not relate the legacy-layer and interaction-layer security games. No
 theorem relates the Sumcheck to the legacy Sumcheck verifier; the earlier
 `Sumcheck.LegacyEquivalence` did this for the removed compatibility verifier.
 

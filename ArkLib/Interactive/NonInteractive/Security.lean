@@ -6,8 +6,7 @@ Authors: Quang Dao, Chung Thai Nguyen, Yuxi Zheng, Michele Orrù
 module
 
 public import ArkLib.Interactive.NonInteractive.Basic
-public import ArkLib.Interactive.Security.StateRestoration.Adaptive
-public import VCVio.OracleComp.QueryTracking.QueryBound.Basic
+public import ArkLib.Interactive.Security.Adaptive
 
 /-!
 # Adaptive security of non-interactive reductions
