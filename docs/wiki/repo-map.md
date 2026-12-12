@@ -147,7 +147,8 @@ home_page/            site assets and assembled website root
   (`CompPoly.CPolynomial.DegreeLT F d`) answer evaluation queries by Horner's rule. Two legacy
   components import it: generator batching takes oracles of `DegreeLT F d`
   (`GeneratorBatch.Poly F d`), and the quotient zero test takes oracles of `DegreeLT F (d + 1)`
-  (`FiniteDomainQuotient.Poly F d`). No interaction-layer module imports it yet.
+  (`FiniteDomainQuotient.Poly F d`). On the interaction layer, the zero test of
+  `ProofSystem/VanishingCheck/Univariate/` sends its quotient as an oracle of this type.
 - `ArkLib/Data/`, `ArkLib/ToMathlib/`, and `ArkLib/ToCompPoly/` support the
   core with reusable definitions and lemmas.
 - ArkLib defines no concrete elliptic curves. For BN254 (Ethereum's alt_bn128), use
@@ -242,6 +243,21 @@ home_page/            site assets and assembled website root
   `ProofSystem/Plonk/Quotient/` checks the resulting residual through the quotient zero test.
   The multilinear (GKR-style) grand-product argument is a different protocol and is not
   formalized here.
+
+- `ProofSystem/VanishingCheck/Univariate/` holds the checks that a univariate polynomial of
+  degree at most `d` vanishes on a finite domain. The checks are `Choreo` scripts on the
+  interaction layer, in the namespace `VanishingCheck.Univariate`. `Residual.lean` defines a
+  residual: a polynomial of degree at most `d`, determined by the statement and the input
+  oracles. It comes with a verifier program that evaluates it. `GeneratorBatch.lean` reduces `k`
+  vanishing claims to one with a uniform seed and a generator, with error the generator's bound
+  (`(k - 1) / |F|` for powers). `ZeroTest.lean` reduces the claim that a residual vanishes on a
+  finite domain to one quotient oracle and one evaluation. It is perfectly complete. When the
+  domain has at most `d` points, it is round-by-round sound and knowledge sound with error
+  `d / |F|` for a uniform evaluation point. None of them imports the legacy layer.
+  `ArkLibTest/ProofSystem/VanishingCheck/Univariate/` runs them over `ZMod 13` on arbitrary
+  points, on roots of unity and with affine weights. The multilinear zero-check on the Boolean
+  cube is `Sumcheck.Relative.Summand.zeroCheck` in `ProofSystem/Sumcheck/Relative/Checked.lean`,
+  which runs the reduction of `ProofSystem/Sumcheck/Relative/ZeroCheck.lean` and a final check.
 
 - `ProofSystem/Component/GeneratorBatch.lean` batches polynomial zero tests with a single
   seed from a zero-evading generator. It provides the virtual evaluation oracle, extractor,

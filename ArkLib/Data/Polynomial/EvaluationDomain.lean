@@ -46,6 +46,8 @@ CompPoly's coefficient arrays, and `EvaluationDomain.Computable.interpolate_toPo
 * `FiniteDomainQuotient.rootsOfUnityDomain ω hω hn`: the roots of unity as a certified finite
   domain whose nodal evaluation is `z ^ n - 1`.
 * `EvaluationDomain.Computable.interpolate`: executable interpolation.
+* `EvaluationDomain.Computable.interpolateLT`: executable interpolation into
+  `CPolynomial.DegreeLT F n`, the computable polynomials of degree less than `n`.
 
 ## Main statements
 
@@ -267,16 +269,30 @@ theorem interpolate_toPoly (D : EvaluationDomain F n) (v : Fin n → F) :
     (interpolate D v).toPoly = (D.interpolate v).val := by
   exact CPolynomial.CLagrange.cinterpolate_eq_interpolate
 
-/-- The executable interpolant has degree less than the domain size. -/
+/-- The executable interpolant has degree less than the domain size. It is CompPoly's
+`CLagrange.interpolate_mem_degreeLT` on the `n` rows. -/
 theorem interpolate_mem_degreeLT (D : EvaluationDomain F n) (v : Fin n → F) :
     interpolate D v ∈ CPolynomial.degreeLT (R := F) n := by
-  rw [CPolynomial.degreeLT_toPoly, interpolate_toPoly]
-  exact (D.interpolate v).property
+  have h := CPolynomial.CLagrange.interpolate_mem_degreeLT (s := Finset.univ) D.injective.injOn v
+  rwa [Finset.card_univ, Fintype.card_fin] at h
 
-/-- The executable interpolant of `v` takes the value `v i` at the node of row `i`. -/
+/-- The executable interpolant of `v` takes the value `v i` at the node of row `i`. It is
+CompPoly's `CLagrange.eval_interpolate_at_node` at row `i`. -/
 @[simp]
 theorem eval_interpolate (D : EvaluationDomain F n) (v : Fin n → F) (i : Fin n) :
-    (interpolate D v).eval (D.node i) = v i := by
-  rw [CPolynomial.eval_toPoly, interpolate_toPoly, D.eval_interpolate]
+    (interpolate D v).eval (D.node i) = v i :=
+  CPolynomial.CLagrange.eval_interpolate_at_node v D.injective.injOn (Finset.mem_univ i)
+
+/-- The executable interpolant of `v` as a polynomial of degree less than `n`, an element of
+`CPolynomial.DegreeLT F n`. It is CompPoly's `DegreeLT.interpolate` on the rows, whose cutoff
+`Finset.univ.card` is `n`. -/
+def interpolateLT (D : EvaluationDomain F n) (v : Fin n → F) : CPolynomial.DegreeLT F n :=
+  (CPolynomial.DegreeLT.interpolate Finset.univ D.node D.injective.injOn v).castLE (by simp)
+
+/-- The polynomial of `interpolateLT D v` is the executable interpolant `interpolate D v`. -/
+@[simp]
+theorem val_interpolateLT (D : EvaluationDomain F n) (v : Fin n → F) :
+    (interpolateLT D v).1 = interpolate D v :=
+  (CPolynomial.DegreeLT.val_castLE _ _).trans (CPolynomial.DegreeLT.val_interpolate _ _ _ _)
 
 end EvaluationDomain.Computable
