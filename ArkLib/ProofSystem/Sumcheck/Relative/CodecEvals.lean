@@ -147,12 +147,20 @@ theorem inftyNodes_eq_singleton (hν : Function.Injective ν) {j : Fin n} (hj : 
   rw [mem_inftyNodes, Finset.mem_singleton]
   exact ⟨fun h => hν (h.trans hj.symm), fun h => h ▸ hj⟩
 
-/-- With distinct nodes and `ν j = ∞`, the finite nodes are all the nodes but `ν j`. -/
-theorem finiteNodes_eq_erase (hν : Function.Injective ν) {j : Fin n} (hj : ν j = .infty) :
+/-- When `ν j` is the only node at `∞`, the finite nodes are all the nodes but `ν j`. This needs
+no hypothesis on the finite nodes. -/
+theorem finiteNodes_eq_erase_of_inftyNodes_eq {j : Fin n} (h : inftyNodes ν = {j}) :
     finiteNodes ν = Finset.univ.erase j := by
   ext i
+  have hi := Finset.ext_iff.mp h i
+  rw [mem_inftyNodes, Finset.mem_singleton] at hi
   rw [mem_finiteNodes, Finset.mem_erase, and_iff_left (Finset.mem_univ i)]
-  exact ⟨fun h hij => h (hij ▸ hj), fun h hi => h (hν (hi.trans hj.symm))⟩
+  exact not_congr hi
+
+/-- With distinct nodes and `ν j = ∞`, the finite nodes are all the nodes but `ν j`. -/
+theorem finiteNodes_eq_erase (hν : Function.Injective ν) {j : Fin n} (hj : ν j = .infty) :
+    finiteNodes ν = Finset.univ.erase j :=
+  finiteNodes_eq_erase_of_inftyNodes_eq (inftyNodes_eq_singleton hν hj)
 
 /-- When no node is `∞`, every node is finite. -/
 theorem finiteNodes_eq_univ (h : ∀ i, ν i ≠ .infty) : finiteNodes ν = Finset.univ := by
@@ -278,39 +286,43 @@ theorem eval_toPoly_nodeInterpolant {ν : Fin (deg + 1) → Node R} (hν : Funct
   rw [toPoly_nodeInterpolant, Polynomial.eval_add, Polynomial.eval_mul, hx, hN, mul_zero,
     zero_add, hL]
 
-/-- **With distinct nodes and `ν j = ∞`, the interpolant has the coefficient `v j` at
-`X ^ deg`**: `N` is monic of degree `deg`, and `L` has degree less than `deg`. -/
-theorem coeff_toPoly_nodeInterpolant {ν : Fin (deg + 1) → Node R} (hν : Function.Injective ν)
-    (v : Fin (deg + 1) → R) {j : Fin (deg + 1)} (hj : ν j = .infty) :
+/-- **When `ν j` is the only node at `∞`, the interpolant has the coefficient `v j` at
+`X ^ deg`**: `N` is monic of degree `deg`, and `L` has degree less than `deg`. This needs no
+hypothesis on the finite nodes. With distinct nodes, `inftyNodes_eq_singleton` gives the
+condition from `ν j = ∞`. -/
+theorem coeff_toPoly_nodeInterpolant {ν : Fin (deg + 1) → Node R} (v : Fin (deg + 1) → R)
+    {j : Fin (deg + 1)} (hj : inftyNodes ν = {j}) :
     (nodeInterpolant ν v).toPoly.coeff deg = v j := by
   have hcard := card_finiteNodes_add_card_inftyNodes ν
-  rw [inftyNodes_eq_singleton hν hj, Finset.card_singleton] at hcard
+  rw [hj, Finset.card_singleton] at hcard
   have hfin : (finiteNodes ν).card = deg := by omega
   have hN : (Lagrange.nodal (finiteNodes ν) fun i => (ν i).point).coeff deg = 1 := by
     have h :=
       (Lagrange.nodal_monic (s := finiteNodes ν) (v := fun i => (ν i).point)).coeff_natDegree
     rwa [Lagrange.natDegree_nodal, hfin] at h
   have hL : (Lagrange.interpolate (finiteNodes ν) (fun i => (ν i).point) v).coeff deg = 0 := by
-    have h := Lagrange.degree_interpolate_lt v (injOn_point_finiteNodes hν)
-    rw [hfin] at h
-    exact Polynomial.coeff_eq_zero_of_degree_lt h
-  rw [toPoly_nodeInterpolant, inftyNodes_eq_singleton hν hj, Finset.sum_singleton,
+    rcases Nat.eq_zero_or_pos deg with h0 | hpos
+    · rw [Finset.card_eq_zero.mp (hfin.trans h0), Lagrange.interpolate_empty,
+        Polynomial.coeff_zero]
+    · exact Polynomial.coeff_eq_zero_of_natDegree_lt
+        ((natDegree_interpolate_le _ _ _).trans_lt (by omega))
+  rw [toPoly_nodeInterpolant, hj, Finset.sum_singleton,
     Polynomial.coeff_add, Polynomial.coeff_C_mul, hN, hL, mul_one, add_zero]
 
-/-- **The decoder of the values `v` at the nodes `ν`**: the coefficients of `X ^ 0, …, X ^ deg`
-of the interpolant `nodeInterpolant ν v`, a message of degree at most `deg`. It is the decoder of
-`Codec.evals ν`. The interpolant has degree at most `deg` for all nodes, and this keeps all of it
-(`val_nodeInterpolate`). With distinct nodes it takes the values `v` at the nodes
+/-- **The decoder of the values `v` at the nodes `ν`**: the interpolant `nodeInterpolant ν v`, as a
+message of degree at most `deg`. It is the decoder of `Codec.evals ν`. The interpolant has degree
+at most `deg` for all nodes (`degree_toPoly_nodeInterpolant_le`), and this bound is the proof in
+the message. With distinct nodes it takes the values `v` at the nodes
 (`evalNode_nodeInterpolate`), and it is the only message that does (`nodeInterpolate_eq_iff`). -/
 def nodeInterpolate (ν : Fin (deg + 1) → Node R) (v : Fin (deg + 1) → R) : Message R deg :=
-  Message.ofFn fun k => (nodeInterpolant ν v).coeff k
+  ⟨nodeInterpolant ν v, by
+    rw [CPolynomial.degree_toPoly]
+    exact degree_toPoly_nodeInterpolant_le ν v⟩
 
 /-- The decoded message is the interpolant, for all nodes. -/
 theorem val_nodeInterpolate (ν : Fin (deg + 1) → Node R) (v : Fin (deg + 1) → R) :
     (nodeInterpolate ν v).val = nodeInterpolant ν v :=
-  Message.val_ofFn_coeff _ (by
-    rw [CPolynomial.degree_toPoly]
-    exact degree_toPoly_nodeInterpolant_le ν v)
+  rfl
 
 /-- **The Mathlib polynomial of the decoded message**, for all nodes:
 `C a * nodal + interpolate` over the finite nodes, where `a` is the sum of the values at `∞`. -/
@@ -330,15 +342,16 @@ theorem toPoly_nodeInterpolate_of_forall_ne_infty {ν : Fin (deg + 1) → Node R
   rw [toPoly_nodeInterpolate, inftyNodes_eq_empty h, finiteNodes_eq_univ h, Finset.sum_empty,
     Polynomial.C_0, zero_mul, zero_add]
 
-/-- **With distinct nodes and `ν j = ∞`, the decoded polynomial is `a • N + L`**, where `a = v j`,
-`N = ∏ (X − xᵢ)` runs over the other nodes, and `L` interpolates the values at the other nodes. -/
+/-- **When `ν j` is the only node at `∞`, the decoded polynomial is `a • N + L`**, where `a = v j`,
+`N = ∏ (X − xᵢ)` runs over the other nodes, and `L` interpolates the values at the other nodes.
+This needs no hypothesis on the finite nodes. With distinct nodes, `inftyNodes_eq_singleton` gives
+the condition from `ν j = ∞`. -/
 theorem toPoly_nodeInterpolate_of_eq_infty {ν : Fin (deg + 1) → Node R}
-    (hν : Function.Injective ν) {j : Fin (deg + 1)} (hj : ν j = .infty) (v : Fin (deg + 1) → R) :
+    {j : Fin (deg + 1)} (hj : inftyNodes ν = {j}) (v : Fin (deg + 1) → R) :
     (nodeInterpolate ν v).val.toPoly =
       Polynomial.C (v j) * Lagrange.nodal (Finset.univ.erase j) (fun i => (ν i).point) +
         Lagrange.interpolate (Finset.univ.erase j) (fun i => (ν i).point) v := by
-  rw [toPoly_nodeInterpolate, inftyNodes_eq_singleton hν hj, finiteNodes_eq_erase hν hj,
-    Finset.sum_singleton]
+  rw [toPoly_nodeInterpolate, hj, finiteNodes_eq_erase_of_inftyNodes_eq hj, Finset.sum_singleton]
 
 /-- **The decoded polynomial takes the sent values**: with distinct nodes, the message
 `nodeInterpolate ν v` takes the value `v i` at the node `ν i`. -/
@@ -350,7 +363,7 @@ theorem evalNode_nodeInterpolate {ν : Fin (deg + 1) → Node R} (hν : Function
     exact eval_toPoly_nodeInterpolant hν v hi
   | infty =>
     rw [evalNode_infty, CPolynomial.coeff_toPoly, val_nodeInterpolate]
-    exact coeff_toPoly_nodeInterpolant hν v hi
+    exact coeff_toPoly_nodeInterpolant v (inftyNodes_eq_singleton hν hi)
 
 omit [DecidableEq R] in
 /-- **A message is determined by its values at distinct nodes.** Two polynomials of degree at
@@ -423,7 +436,7 @@ nodes. -/
 theorem coeff_nodeInterpolate (ν : Fin (deg + 1) → Node R) (v : Fin (deg + 1) → R)
     (k : Fin (deg + 1)) :
     (nodeInterpolate ν v).val.coeff k = ∑ i, v i * (nodeBasis ν i).val.coeff k := by
-  simp only [nodeBasis, nodeInterpolate, Message.coeff_ofFn_fin]
+  simp only [nodeBasis, val_nodeInterpolate]
   rw [LinearMap.pi_apply_eq_sum_univ (nodeInterpolant ν) v, CPolynomial.coeff_toPoly,
     CPolynomial.toPoly_sum, Polynomial.finsetSum_coeff]
   refine Finset.sum_congr rfl fun i _ => ?_
