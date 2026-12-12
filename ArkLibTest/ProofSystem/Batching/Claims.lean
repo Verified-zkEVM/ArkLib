@@ -74,7 +74,7 @@ def seeds₃ : List (Fin 3 → F) :=
 /-! ### Powers of one challenge -/
 
 -- At the seed `2`, the verifier outputs the weights `(1, 2, 4)` and the combined target `3`,
--- keeps the statements and the oracle data, and makes no check.
+-- keeps the oracle data, and makes no check.
 /-- info: true -/
 #guard_msgs in
 #eval
@@ -83,6 +83,16 @@ def seeds₃ : List (Fin 3 → F) :=
       (claims ![1, 2, 3])).eval ![0, 2, 4] ⟨(2 : F), ⟨⟩⟩
   checks.isEmpty && target == 3 && weights 0 == 1 && weights 1 == 2 && weights 2 == 4 &&
     data 0 == 0 && data 1 == 2 && data 2 == 4
+
+-- The verifier passes the statements through in their order. Here they are the labels
+-- `31, 41, 59`.
+/-- info: [31, 41, 59] -/
+#guard_msgs in
+#eval
+  let (_, (_, _, stmts), _) :=
+    (combineClaims (Stmt := fun _ => ℕ) (B := ValuesOracle) (powerBatchGenerator F 3) Unit
+      (fun i => ((0 : F), ![31, 41, 59] i))).eval ![0, 2, 4] ⟨(2 : F), ⟨⟩⟩
+  List.ofFn fun i => stmts i
 
 -- The combined true value at the seed `2` is `6`, not the target `3`: the combined claim is false.
 /-- info: false -/

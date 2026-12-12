@@ -1127,26 +1127,31 @@ fixed exit after a prefix of rounds (PR 7d), which stops a loop at an interior l
 A segment is not simply a loop over `Summand.sum`. `Summand.poly` has exactly its level's number
 of variables (`Summand.lean:140`), and `sumcheck` always ends at level `0` (`Loop.lean:264-273`).
 A member that starts a two-round segment with five variables ends it with three, and its
-polynomial does not enter a two-variable sum. PR 7 therefore specifies one of two handoffs.
-The first example uses a segment-local summand: for each active member, it sums over the
-member's variables that the segment does not bind, so that every member has the segment's
-number of variables, and it carries the member's residual claim at the segment's end. A partial
-loop that stops at an interior level is the other option. It still needs a common arity at its
+polynomial does not enter a two-variable sum. Before answer 10, this section left two handoffs
+open. PR 7d uses the first, a *residual-sum summand*: for each member, it sums over the member's
+variables that the prefix does not bind, so that every member has the prefix's number of
+variables, and it carries the member's residual claim at the end of the prefix. There
+`Summand.splitClaim` takes the running claim of the members that continue from the prover. The
+other option, a partial loop that stops at an interior level, still needs a common arity at its
 entrance: with two active members of residual arities five and two, a two-round partial loop can
 stop the first at three, but the two input polynomials do not enter one `Summand.sum`
-(`Summand.lean:133-149`). That option must name the padding or lift into one arity. Either
-handoff comes with a language equality at both ends of the segment, for the combined target that
-the next segment reads. A projective batch uses one degree bound for all
-members, because widening the bound changes the value at `∞`: for `p = X` it is `1` at bound `1`
-and `0` at bound `2`. Batching and projective padding are separate review units.
+(`Summand.lean:133-149`). The handoff comes with a language equality at both ends of the prefix,
+for the combined target that the rest of the batch reads. A projective batch uses one degree
+bound for all members, because widening the bound changes the value at `∞`: for `p = X` it is `1`
+at bound `1` and `0` at bound `2`. Batching and projective padding are separate review units.
 
 ### 6.7 Claim reduction (PR 8)
 
 Claims at one point are combined with one challenge by `Batching.combineClaims` with
 `powerBatchGenerator` (PR 7a, error `(m − 1) / |R|`). This record called that step
 `sameClaimPoint`. It is an instance, not a separate declaration.
-`claimReduction` combines claims at different points by a Sum-check on
-`Summand.sum ρ (fun i => eqWeighted (fᵢ, zᵢ))` and a final check with one evaluation per oracle.
+`claimReduction` combines claims about linear forms `∑ y, wᵢ(y) fᵢ(y)` whose weights `wᵢ` the
+verifier evaluates from the statement, by a Sum-check on the sum of the summands
+`Summand.mulPublic wᵢ fᵢ` (PR 8a, section 11, answer 6). Claims at different points are the
+multilinear case `wᵢ = eq(zᵢ, ·)`, with `eqWeighted (fᵢ, zᵢ)`. That case needs multilinear oracles,
+or the interpolation identity `∀ z, ∑ y, eq(z, y) f(y) = f(z)` as a hypothesis: over `ZMod 7`,
+the multilinear interpolation of the Boolean values of `X²` at `2` is `2`, not `4`. After the
+loop, a step reports the factor values at the final point (PR 8b, section 11, answer 7).
 
 ### 6.8 Shared-oracle products and GKR layers (PR 9)
 
@@ -1254,8 +1259,8 @@ inside ArkLib or outside it.
 | 4 | Binding order | `oracleSummandRev` with `reverseVars`, `partialEvalLast`, `fixLastVar`, its `FinalEval`, `language_oracleSummandRev` and the four security corollaries; `recordChallengesRev` with its `FinalEval`; `eval_poly_fixStmts_fixOracles` for every summand; fix and read-back theorems for both records and both orders (section 6.3). **Status:** implemented. A `Summand.rename` that keeps the statement and oracle families of `S` cannot be built from its fields (section 6.3). A general binding order for the input oracle is open (section 11) | The first-to-last and last-to-first point conventions of Jolt, Binius64, leanVM and WHIR. Jolt's window reversal, a mixed order, is prospective until the open item of section 11 checks it |
 | 5 | Projective grid | `∞` nodes in summand grids with the ring hypothesis of section 5.1, a wrapper for the top coefficient in one variable and its lemmas, the projective `oracleSummand`, the Prop. 3.1 read-back | ePrint 2026/762, Binius64's `{0, ∞}` Sum-check, a WHIR pairing in the monomial basis |
 | 6 | Round views and univariate skip | the view structure with its checked predicate; `Summand.round` as a view; `Summand.skip κ D φ`; the sum-form skip view first; then the zero form with its vector predicate and completeness argument, the eq draw into the slice language, and the skip zero-check with Gruen App. A.4's error | Jolt's uniskip rounds, Binius64's BitAnd zero-check, Flock's zero-check and lincheck |
-| 7 | Batching | PR 7a: `Batching.combineClaims` with a generator and its soundness as a generator batch; `Summand.sum` and `Summand.sumOf`; the batched block of one arity, with its security theorems (section 6.6). **Status:** 7a implemented. Then, by section 11, answer 10: the loop with a codec per level for a fixed instance list with overlapping windows of different degrees, with its security theorems (7b); the padding conventions, zero extension first (7c); the fixed exit after a prefix of rounds, with a summand that sums out the unbound variables (7d); projective padding (with PR 5) as a separate unit; join-late and leave-early switches after the fixed-list proof | Every Jolt stage, Binius64's padded batches, leanVM's table Sum-check. Inside ArkLib, Spartan's `batchedSummand` could become a `Summand.sum` |
-| 8 | Claim reduction | `claimReduction` on `Summand.sum` (PR 7) and `eqWeighted`. The claim combination at one point is PR 7a's `combineClaims` with the powers generator | Jolt's stage 8, HyperPlonk's BatchEval, Binius64's `batch_eval`, Flock's merged opening (with PR 10) |
+| 7 | Batching | 7a: `Batching.combineClaims` with a generator, `Summand.sum`, `Summand.sumOf` and the batched block of one arity. **Status:** 7a implemented. 7b: the loop with a codec per level; 7c: padding, zero extension first; 7d: the exit after a fixed prefix of rounds (section 6.6). Projective padding (with PR 5) and join-late and leave-early switches come later | Every Jolt stage, Binius64's padded batches, leanVM's table Sum-check. Inside ArkLib, Spartan's `batchedSummand` could become a `Summand.sum` |
+| 8 | Claim reduction | 8a: `Summand.mulPublic` and `claimReduction`, with `eqWeighted` as the case at points; 8b: the step that reports factor values (section 6.7) | Jolt's stage 8, HyperPlonk's BatchEval, Binius64's `batch_eval`, Flock's merged opening (with PR 10) |
 | 9 | Shared-oracle products and GKR layers | the D14 section 6 item 5 product; a radix-2 product layer with its gate handoff and line bound first; then fraction gates and radix `2^s`, whose handoff is multilinear interpolation on a subcube at a point of `R^s`, with bound `s / |R|` for that handoff; layered `repeat` | GKR (PR #818) proved directly on the interaction layer; Binius64's prodcheck and fracaddcheck, leanVM's bus GKR, LogUp-GKR |
 | 10 | Code-presented summands | the unique-witness language of Binary Basefold on the library round script, with its own soundness proof and separate folding and query obligations (section 6.9); ring switching on the interaction layer; D14's `CodeSummand` and list argument when a consumer needs them | Binary Basefold (PR #1758 to #1762) first; then FRI-Binius, WHIR, Flock's opening |
 
@@ -1319,9 +1324,9 @@ recommendation in each.
    6.7).
 6. Claim reduction over linear forms. **Answer:** `claimReduction` takes public weights that the
    verifier evaluates from the statement, through a summand `Summand.mulPublic w f` that keeps the
-   oracle bundle of `f` (PR 8a). `eqWeighted` keeps its definition, and a theorem connects it, so
-   Spartan does not change. The form at points needs multilinear oracles, or the interpolation
-   identity `∀ z, ∑ y, eq(z, y) f(y) = f(z)` as a hypothesis.
+   oracle bundle of `f` (PR 8a). `eqWeighted` keeps its definition, and a theorem connects it.
+   Spartan therefore does not change. The form at points needs multilinear oracles, or the
+   interpolation identity `∀ z, ∑ y, eq(z, y) f(y) = f(z)` as a hypothesis.
 7. A step that reports factor values after a final claim. **Answer:** a generic PR 8b step with a
    gate `(ι → R) → R` and one message `ι → R`, with error 0 when the summand at level 0 is the gate
    of its factors. Spartan's row-values check can become an instance later. Scaling one claim by a
@@ -1329,8 +1334,8 @@ recommendation in each.
    `β ↦ fun _ => β`.
 8. The insertion position of a product layer. **Answer:** PR 9 adds the position `pos` to the
    restriction constructor and to the handoff point together, and proves the interpolation
-   identity before the `s / |R|` bound. The layer's loop still binds first to last, so item 15
-   below stays open.
+   identity before the `s / |R|` bound. The layer's loop still binds first to last. Item 15 below
+   therefore stays open.
 9. Work outside PRs 7 to 9. **Answer:** decoded weighted rounds, with an agreement bound `δ` per
    decoded atom, become a PR 2b after PR 7a, built when a consumer needs them. A loop whose
    challenges come from a sampled ring gets its own design record when a consumer needs it. A
@@ -1339,8 +1344,8 @@ recommendation in each.
 10. Batches whose members have different numbers of variables, and round degrees that change
     inside a member's window. **Answer:** one loop at the maximum degree, whose codec depends on
     the level and sends `d_k + 1` coefficients at level `k` (section 6.6). Members of different
-    sizes are padded to the batch's variables, with zero extension first, so a fixed batch has no
-    segment handoffs. The other option, segments that also end where a member's degree changes,
+    sizes are padded to the batch's variables, with zero extension first. A fixed batch then has
+    no segment handoffs. The other option, segments that also end where a member's degree changes,
     with a cast of the degree bound, is not taken. A fixed exit after a prefix of rounds
     (`Summand.splitClaim`: the prover sends the running claim of the members that continue) stops
     a loop at an interior level. It alone needs a summand that sums out the variables the prefix

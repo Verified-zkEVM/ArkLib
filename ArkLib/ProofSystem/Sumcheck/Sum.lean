@@ -22,7 +22,7 @@ There are two forms:
 * `Sumcheck.Summand.sum a S` fixes the weights `a` in its definition;
 * `Sumcheck.Summand.sumOf S` reads the weights from the public statement, as the output of a step
   that draws them does (`Batching.combineClaims`). Fixing a variable keeps the weights
-  (`Sumcheck.Summand.sumOf_fixStmts`), so every round of Sum-check works on the same
+  (`Sumcheck.Summand.sumOf_fixStmts`). Every round of Sum-check therefore works on the same
   combination.
 
 ## Main definitions
@@ -46,9 +46,9 @@ There are two forms:
 
 ## Implementation notes
 
-* **One arity.** Every member has the same number `k` of variables left. A batch of claims with
-  different numbers of variables needs a handoff between segments of rounds (design record D21,
-  section 6.6), which this file does not provide.
+* **One arity.** Every member has the same number `k` of variables left. A fixed batch of claims
+  with different numbers of variables first pads its members to a common arity (design record
+  D21, section 6.6), which this file does not provide.
 * **One degree bound.** Every member has the degree bound `deg`. A member with a smaller bound
   enters with `deg` as its bound.
 * **The weights are scalars.** The summand of `sum a S` is `∑ i, C (a i) * S i`. Fixing a variable
@@ -94,7 +94,7 @@ def sum (a : ℓ → R) (S : ℓ → Summand R deg) : Summand R deg where
 
 /-- **The linear combination of the summands `S` with the weights in the statement.** A statement
 with `k` variables left is a pair `(a, x)` of weights `a : ℓ → R` and one statement `x i` of each
-member, and the summand at it is that of `sum a S` at `x`. Fixing a variable keeps `a`, so every
+member, and the summand at it is that of `sum a S` at `x`. Fixing a variable keeps `a`: every
 round of Sum-check works on the same combination. The oracles are those of `sum a S`. -/
 def sumOf (S : ℓ → Summand R deg) : Summand R deg where
   Stmt k := (ℓ → R) × ((i : ℓ) → (S i).Stmt k)

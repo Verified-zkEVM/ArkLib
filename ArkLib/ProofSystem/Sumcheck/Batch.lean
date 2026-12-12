@@ -64,8 +64,10 @@ round. Over `n` rounds, its soundness error is `ε + n * deg / |R|`.
 ## Implementation notes
 
 * **One arity and one degree bound.** Every member has `n` variables left and the degree bound
-  `deg`. Members with different numbers of variables need segments of rounds with handoffs between
-  them (design record D21, section 6.6), which is a later step.
+  `deg`. A fixed batch of members with different numbers of variables pads them to a common arity,
+  and members whose degree changes run in one loop at the largest degree with a codec per level
+  (design record D21, section 6.6). Both are later steps. Handoffs between segments of rounds are
+  needed only for an exit after a fixed prefix of rounds.
 * **The order of the challenges.** The verifier draws the seed after the input claims are fixed
   and before the first round message. The round-by-round error at the seed is then the
   zero-evasion error of the generator, and the rounds keep the errors of `sumcheckRbrError`.
@@ -227,8 +229,9 @@ variable {R : Type} [CommRing R] [DecidableEq R] [IsDomain R] [Fintype R] [Sampl
 
 /-- **Round-by-round soundness of `batchedSumcheck`**, with the error `batchedSumcheckRbrError`:
 `ε` at the seed and `deg / |R|` at the challenge of every round (`batchedSumcheckRbrError_le`). The
-hypothesis `hG` bounds by `ε` the probability that the weights `G σ` of a uniform seed are
-orthogonal to a fixed nonzero vector, and `R` is a finite integral domain with uniform challenges.
+hypothesis `hG` bounds by `ε` the probability that the weights `G σ` of a uniform seed have dot
+product zero with a fixed nonzero vector, and `R` is a finite integral domain with uniform
+challenges.
 From a family with a false claim, the verifier outputs a true final claim about `sumOf S` only after
 a bad challenge. It composes `Batching.combineClaims_rbrSoundness`, with the combined claim read as
 a claim about `sumOf S` (`combinedLanguage_gridSum`), and `sumcheck_rbrSoundness` over `sumOf S`
