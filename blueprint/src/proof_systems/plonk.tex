@@ -19,7 +19,7 @@ $\mathit{PI}(x)$. A wire table is three polynomials $a_0,a_1,a_2$ of degree less
 \begin{definition}[Plonk polynomial IOP]\label{def:plonk_assembly}
 \lean{Plonk.plonk, Plonk.wireRelation}
 \leanok
-\uses{def:sendsinglewitness_oracle_reduction,def:quotient_zero_test}
+\uses{def:quotient_zero_test}
 The input relation holds for a public input $x$ and a wire table when the gate residual built
 from the table and $\mathit{PI}(x)$ vanishes on $H$, and the wire values on $H$ satisfy every
 copy constraint of the prepared system. The protocol is the sequential composition of five
