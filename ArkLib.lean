@@ -817,6 +817,7 @@ public import ArkLib.Data.Probability.FiniteEntropy
 public import ArkLib.Data.Probability.Instances
 public import ArkLib.Data.Probability.KoalaBear
 public import ArkLib.Data.Probability.MaxEventProbability
+public import ArkLib.Data.Probability.SubsetAgreement
 public import ArkLib.Data.Probability.Uniform
 public import ArkLib.Interactive.Choreo.AttachWitness
 public import ArkLib.Interactive.Choreo.Basic
@@ -1304,6 +1305,8 @@ public import ArkLib.ProofSystem.Sumcheck.Relative.Checked
 public import ArkLib.ProofSystem.Sumcheck.Relative.Codec
 public import ArkLib.ProofSystem.Sumcheck.Relative.CodecLoop
 public import ArkLib.ProofSystem.Sumcheck.Relative.CodecRound
+public import ArkLib.ProofSystem.Sumcheck.Relative.CodecSubsetLoop
+public import ArkLib.ProofSystem.Sumcheck.Relative.CodecSubsetRound
 public import ArkLib.ProofSystem.Sumcheck.Relative.FinalEval
 public import ArkLib.ProofSystem.Sumcheck.Relative.Loop
 public import ArkLib.ProofSystem.Sumcheck.Relative.Round
