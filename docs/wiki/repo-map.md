@@ -266,7 +266,7 @@ home_page/            site assets and assembled website root
   `Sumcheck.Relative.Summand.zeroCheck` in `ProofSystem/Sumcheck/Relative/Checked.lean`, which
   runs the reduction of `ProofSystem/Sumcheck/Relative/ZeroCheck.lean` and a final check.
 
-- PLONK as a protocol block on the interaction layer consists of five files in
+- PLONK as a protocol block on the interaction layer consists of seven files in
   `ProofSystem/Plonk/`, in the namespace `Plonk`, and imports nothing from the legacy layer.
   `Index.lean` defines `Plonk.Index`: the constraint system, the number `ℓ` of public inputs, a
   primitive `N`-th root of unity for `N = ℓ + n` rows, and the coset labels. It also defines the
@@ -282,14 +282,25 @@ home_page/            site assets and assembled website root
   `N`-th roots of unity. It proves the read-back theorems `Plonk.eval_plonk` (the decision in
   terms of the evaluations at `ζ`) and `Plonk.eval_plonk_residuals` (the decision in terms of the
   residual polynomials). `Security.lean` proves round-by-round soundness
-  (`Plonk.plonk_rbrSoundness`), soundness with error `(7N - 3) / |F|` (`Plonk.plonk_soundness`)
-  and round-by-round knowledge soundness (`Plonk.plonk_rbrKnowledgeSoundness`) by composing the
-  theorems of the stages. `ArkLibTest/ProofSystem/Plonk/Protocol.lean` runs the honest prover and
-  the verifier over `ZMod 17`, reads back the transcript, logs the queries of the compiled
-  decision program, runs the sign fixture of design record D20, section 3.5, over `ZMod 13`, and
-  checks the node errors of `Plonk.plonk_rbrSoundness` at each challenge.
-  `scripts/PlonkRuntime.lean` (`lake exe plonk-runtime`) compiles the same runs with the uniform
-  sampler.
+  (`Plonk.plonk_rbrSoundness`), soundness with error `(7N - 3) / |F|` (`Plonk.plonk_soundness`),
+  round-by-round knowledge soundness (`Plonk.plonk_rbrKnowledgeSoundness`) and knowledge
+  soundness with the straight-line extractor `Plonk.plonkExtractor`
+  (`Plonk.plonk_knowledgeSoundnessWith`) by composing the theorems of the stages.
+  `Completeness.lean` proves completeness with error `3N / |F|` (`Plonk.plonk_completeness`) by
+  composing the completeness of the stages outside the bad fingerprint challenges.
+  `Circuit.lean` defines the reduction `Plonk.plonkCircuit`, whose prover computes the wire table
+  from the private assignment. It proves completeness, soundness and knowledge soundness of
+  `Plonk.plonkCircuit` for the circuit relation `Plonk.circuitRelation`. Its extractor
+  `Plonk.plonkCircuitExtractor` decodes the private assignment from the wire table.
+  `ArkLibTest/ProofSystem/Plonk/Protocol.lean` runs the honest prover and the verifier over
+  `ZMod 17`, reads back the transcript and logs the queries of the compiled decision program. It
+  runs both extractors on an accepted transcript, checks that a wrapper that branches on the
+  verdict returns no witness for a rejected transcript, and runs `Plonk.plonkCircuit` from a
+  private assignment. It also runs the sign fixture of design record D20, section 3.5, over
+  `ZMod 13`, and checks the node errors of `Plonk.plonk_rbrSoundness` at each challenge.
+  `scripts/PlonkRuntime.lean` (`lake exe plonk-runtime`) compiles the honest runs of `Plonk.plonk`
+  and the sign fixture with the uniform sampler. It does not run `Plonk.plonkCircuit` or the
+  extractors.
 
 - `ProofSystem/Component/GeneratorBatch.lean` batches polynomial zero tests with a single
   seed from a zero-evading generator. It provides the virtual evaluation oracle, extractor,

@@ -3,7 +3,7 @@ Copyright (c) 2026 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Quang Dao
 -/
-import ArkLib.ProofSystem.Plonk.Security
+import ArkLib.ProofSystem.Plonk.Circuit
 import Mathlib.Algebra.Field.ZMod
 
 /-!
@@ -11,10 +11,15 @@ import Mathlib.Algebra.Field.ZMod
 
 These checks run the honest prover of `Plonk.plonk` against its verifier with `#eval`, read back
 the transcript, log the queries of the compiled decision program, and run the sign fixture of
-design record D20, section 3.5. They also read the composed node error `Plonk.plonkError` of
-`Plonk.plonk_rbrSoundness` at each challenge node of the protocol over `ZMod 17`, and check that
-the security theorems of `ArkLib.ProofSystem.Plonk.Security` use only the standard axioms. Every
-expected value below is computed by hand in the comments, independently of the prover.
+design record D20, section 3.5. They run the straight-line extractors `Plonk.plonkExtractor` and
+`Plonk.plonkCircuitExtractor` on an accepted transcript. Through a wrapper that branches on the
+verdict, as the extraction game does, they check that a rejected transcript gives no witness. They
+run the circuit reduction `Plonk.plonkCircuit` honestly from a private assignment, and read the
+composed node error `Plonk.plonkError` of `Plonk.plonk_rbrSoundness` at each challenge node of the
+protocol over `ZMod 17`. Finally, they check that the theorems of
+`ArkLib.ProofSystem.Plonk.Security`, `ArkLib.ProofSystem.Plonk.Completeness` and
+`ArkLib.ProofSystem.Plonk.Circuit` use only the standard axioms. Every expected value below is
+computed by hand in the comments, independently of the prover.
 
 ## The circuit over `ZMod 17`
 
@@ -39,6 +44,11 @@ the public input `x₀`, and row `1` is the addition gate. The coset multipliers
   `(4X² - 4) + 3 (8X + 9X³) + 9 (9X² - 9) = 10X³ + 7X = 10X (X² - 1)`. The quotient is `10X`.
 * **Queries.** At `ζ = 5` the decision program reads the three wires at `5`, the accumulator at
   `5` and at `ωζ = 12`, and the quotient at `5`, in that order.
+* **Extraction.** The extractor of the wire relation returns the wire table `1`, `1`, `10 + 8X`.
+  The extractor of the circuit relation reads the output wire at row `1`, `(10 + 8X)(-1) = 2`,
+  which is the private assignment `x₁ = 2`. With `α = 4` in place of `α = 3` the batch is
+  `2X³ + 12X² + 15X + 5`, which is `1` at `ζ = 5`, while `t(5) (5² - 1) = 10`: the verifier
+  rejects.
 
 ## The sign fixture over `ZMod 13`
 
@@ -190,6 +200,63 @@ def decisionLog (tr : OracleTranscript (plonkProtocol ix)) :=
 #eval let run := decisionLog (outcome [1, 4, 3, 5]).1
   (run.1.isSome, run.2 == [.wire 0 5, .wire 1 5, .wire 2 5, .acc 5, .acc 12, .quotient 5])
 
+/-! ### Extraction and the circuit reduction -/
+
+/-- Run a straight-line extractor of `plonk ix` on the transcript `tr` with public input `x`, as
+the extraction game does: a rejected verdict gives no witness, and an accepted verdict gives the
+result of the extractor. The extractors of PLONK draw no coins, and the empty list answers any
+coin they might draw. -/
+def extractOnVerdict {W α : Type}
+    (E : Extractor.OracleStraightLine (plonkProtocol ix) ((Fin 1 → F) × OracleBundle.empty.Data)
+      W (fun _ => Unit))
+    (tr : OracleTranscript (plonkProtocol ix)) (verdict : Option α) : Option W :=
+  match verdict with
+  | none => none
+  | some _ => ((simulateQ listCoins (E (x, ()) tr ()).run).run' [] : Id _)
+
+/-- The coefficient arrays of the three wire polynomials of a wire table. -/
+def wireCoeffs (a : Wires ix) : List (Array F) :=
+  (List.finRange 3).map fun c => (a c).1.val
+
+-- On the accepted honest run, `plonkExtractor` returns the sent wire table `1`, `1`, `10 + 8X`,
+-- and `plonkCircuitExtractor` decodes the private assignment `x₁ = 2` from it: the output wire
+-- at row `1`, the gate `x₀ + x₀ = x₁`, is `(10 + 8X)(-1) = 2`.
+/-- info: (some [#[1], #[1], #[10, 8]], some [2]) -/
+#guard_msgs in
+#eval let run := outcome [1, 4, 3, 5]
+  ((extractOnVerdict (plonkExtractor ix) run.1 run.2.2).map wireCoeffs,
+    (extractOnVerdict (plonkCircuitExtractor ix) run.1 run.2.2).map List.ofFn)
+
+/-- The honest transcript with the challenge `α = 4` in place of `α = 3`. -/
+def tamperedTranscript : OracleTranscript (plonkProtocol ix) :=
+  let tr := (outcome [1, 4, 3, 5]).1
+  plonkTranscript ix wires (1, 4) tr.2.2.1 4 tr.2.2.2.2.1 5
+
+-- At `α = 4` the batch is `(4X² - 4) + 4 (8X + 9X³) + 16 (9X² - 9) = 2X³ + 12X² + 15X + 5`, which
+-- is `1` at `ζ = 5`, while `t(5) (5² - 1) = 16 · 7 = 10`. The verifier rejects, and the wrapper
+-- returns no witness without running either extractor, although the transcript still carries the
+-- satisfying wire table.
+/-- info: (false, none, none) -/
+#guard_msgs in
+#eval let verdict := (Choreo.oracleVerifier (plonk ix)).decisionOn (x, ()) tamperedTranscript
+  (verdict.isSome, (extractOnVerdict (plonkExtractor ix) tamperedTranscript verdict).map wireCoeffs,
+    (extractOnVerdict (plonkCircuitExtractor ix) tamperedTranscript verdict).map List.ofFn)
+
+/-- Run the honest prover of `plonkCircuit ix` against its verifier on `x` and the private
+assignment `x₁ = 2`, with the challenges drawn from the numbers `coins`. -/
+def circuitOutcome (coins : List ℕ) :=
+  (simulateQ listCoins
+    (simulateQ (QueryImpl.id' unifSpec + QueryImpl.mk (Choreo.uniformDraw (plonkProtocol ix)))
+      ((Choreo.oracleReduction (plonkCircuit ix)).runOutcome x () fun _ => 2))).run' coins
+
+-- From the private assignment `x₁ = 2`, the prover interpolates the wires `1`, `1`, `10 + 8X`, the
+-- verifier accepts, and `plonkCircuitExtractor` returns the assignment `x₁ = 2`.
+/-- info: (true, [#[1], #[1], #[10, 8]], some [2]) -/
+#guard_msgs in
+#eval let run := circuitOutcome [1, 4, 3, 5]
+  (run.2.2.isSome, wireCoeffs run.1.1,
+    (extractOnVerdict (plonkCircuitExtractor ix) run.1 run.2.2).map List.ofFn)
+
 /-! ### The sign fixture over `ZMod 13` -/
 
 /-- The field `ZMod 13` of the sign fixture. -/
@@ -322,7 +389,18 @@ run_cmd do
   for decl in [``Plonk.copyFingerprint_rbrSoundness, ``Plonk.grandProduct_outLanguage_eq,
       ``Plonk.sum_plonkError_le, ``Plonk.plonkAfterWitness_rbrSoundness,
       ``Plonk.plonk_rbrSoundness, ``Plonk.plonk_soundness, ``Plonk.plonk_extractAlong,
-      ``Plonk.plonk_rbrKnowledgeSoundness] do
+      ``Plonk.plonk_rbrKnowledgeSoundness, ``Plonk.copyFingerprint_completeOutside,
+      ``Plonk.fingerprintBadEvents_bounded, ``Plonk.plonkAfterWitness_completeOutside,
+      ``Plonk.plonk_completeOutside, ``Plonk.plonkBadEvents_bounded,
+      ``Plonk.sum_plonkCompletenessError_le, ``Plonk.plonk_completeness,
+      ``Plonk.classicalKnowledgeSoundnessWith_of_extractAlong,
+      ``Plonk.plonkDecoder_judgement_valid_iff,
+      ``Plonk.plonk_knowledgeSoundnessWith, ``Plonk.plonk_knowledgeSoundness,
+      ``Plonk.exists_wireRelation_iff, ``Plonk.oracleVerifier_plonkCircuit,
+      ``Plonk.plonk_completeness_circuit, ``Plonk.plonk_circuit_rbrSoundness,
+      ``Plonk.plonk_circuit_soundness, ``Plonk.plonk_circuit_extractAlong,
+      ``Plonk.plonk_circuit_rbrKnowledgeSoundness, ``Plonk.plonk_circuit_knowledgeSoundnessWith,
+      ``Plonk.plonk_circuit_knowledgeSoundness] do
     for ax in ← Lean.collectAxioms decl do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "unexpected axiom {ax} in {decl}"

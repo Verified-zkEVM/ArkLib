@@ -13,6 +13,8 @@ related_modules:
   - ArkLib/ProofSystem/Plonk/Fingerprint.lean
   - ArkLib/ProofSystem/Plonk/Protocol.lean
   - ArkLib/ProofSystem/Plonk/Security.lean
+  - ArkLib/ProofSystem/Plonk/Completeness.lean
+  - ArkLib/ProofSystem/Plonk/Circuit.lean
   - ArkLib/ProofSystem/VanishingCheck/Univariate/GrandProduct.lean
   - ArkLib/ProofSystem/Plonk/Relation/Basic.lean
   - ArkLib/Data/Polynomial/EvaluationDomain.lean
@@ -26,8 +28,9 @@ related_modules:
 
 `GWZC19` is ArkLib's reference for PLONK. ArkLib formalizes the polynomial IOP of Sections 5 to 8,
 without blinding, commitments or the opening round, as a protocol block on the interaction layer
-(`Plonk.plonk`). It proves round-by-round soundness and round-by-round knowledge soundness of the
-block for the wire relation, with soundness error `(7N - 3) / |F|`. Design record
+(`Plonk.plonk`). It proves completeness with error `3N / |F|`, round-by-round soundness, and
+round-by-round and straight-line knowledge soundness with error `(7N - 3) / |F|`, for the wire
+relation and for the circuit relation of Section 6. Design record
 [D20](../../design/interaction-rebuild/D20-plonk.md) gives the plan, the conventions (section 3.1)
 and the departures from the paper (section 12).
 
@@ -46,8 +49,21 @@ and the departures from the paper (section 12).
   the verifier's decision in terms of the evaluations at `ζ`, and `Plonk.eval_plonk_residuals`
   states it in terms of the residual polynomials.
 - [`ArkLib/ProofSystem/Plonk/Security.lean`](../../../ArkLib/ProofSystem/Plonk/Security.lean)
-  proves `Plonk.plonk_rbrSoundness`, `Plonk.plonk_soundness` and
-  `Plonk.plonk_rbrKnowledgeSoundness` by composing the theorems of the stages.
+  proves `Plonk.plonk_rbrSoundness`, `Plonk.plonk_soundness`,
+  `Plonk.plonk_rbrKnowledgeSoundness` and the straight-line `Plonk.plonk_knowledgeSoundnessWith`
+  by composing the theorems of the stages. The extractor `Plonk.plonkExtractor` reads the wire
+  table from round 1.
+- [`ArkLib/ProofSystem/Plonk/Completeness.lean`](../../../ArkLib/ProofSystem/Plonk/Completeness.lean)
+  proves `Plonk.plonk_completeness` with error `3N / |F|`. The honest prover fails only when a
+  factor `a_c(h) + β S_σc(h) + γ` of the accumulator's denominator vanishes at `(β, γ)`, the event
+  of footnote 9 of Section 5. The paper's prover aborts there. The port's prover continues with
+  division that returns `0` for a zero denominator, and the theorem claims acceptance only
+  outside that event.
+- [`ArkLib/ProofSystem/Plonk/Circuit.lean`](../../../ArkLib/ProofSystem/Plonk/Circuit.lean)
+  restates completeness, soundness and knowledge soundness for the circuit relation, whose witness
+  is an assignment of the circuit's private variables. The reduction `Plonk.plonkCircuit`
+  interpolates the wire table from the assignment, and `Plonk.plonkCircuitExtractor` decodes the
+  assignment from the wire table.
 - [`ArkLib/ProofSystem/Plonk/Index.lean`](../../../ArkLib/ProofSystem/Plonk/Index.lean),
   [`Residuals.lean`](../../../ArkLib/ProofSystem/Plonk/Residuals.lean) and
   [`Fingerprint.lean`](../../../ArkLib/ProofSystem/Plonk/Fingerprint.lean) define the common
@@ -84,8 +100,6 @@ D20, section 12, lists the departures. In short:
 
 ## Open Formalization Gaps
 
-- Completeness of the block, and knowledge soundness for the circuit relation (the witness is an
-  assignment of the circuit's variables, not the wire table), are planned in D20, section 13.
 - Blinding, zero knowledge and the compilation with a polynomial commitment scheme are not yet
   specified.
 

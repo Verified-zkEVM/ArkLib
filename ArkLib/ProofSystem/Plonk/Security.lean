@@ -13,9 +13,11 @@ public import ArkLib.ProofSystem.Plonk.Protocol
 
 This file proves that the PLONK block `Plonk.plonk` is round-by-round sound and round-by-round
 knowledge sound for the input relation `Plonk.wireRelation`. It also proves that PLONK is sound
-with error `(7N - 3) / |F|`, where `N` is the number of rows. Every proof composes the theorems
-of the five stages with `Choreo.rbrSoundness_bind` and `Choreo.attachWitness_bind_extractAlong`.
-No proof unfolds the whole script, and no proof uses the legacy PLONK reductions.
+with error `(7N - 3) / |F|`, where `N` is the number of rows, and knowledge sound with the same
+error and the computable straight-line extractor `Plonk.plonkExtractor`. Every proof composes
+the theorems of the five stages with `Choreo.rbrSoundness_bind` and
+`Choreo.attachWitness_bind_extractAlong`. No proof unfolds the whole script, and no proof uses the
+legacy PLONK reductions.
 
 ## Proof map
 
@@ -44,7 +46,11 @@ language of the grand product is the input language of the power batch: the norm
 `Choreo.soundness_of_rbrSoundness_le` and `Plonk.sum_plonkError_le` give `Plonk.plonk_soundness`.
 `Choreo.attachWitness_bind_extractAlong`, applied to `Plonk.plonkAfterWitness_rbrSoundness`, gives
 `Plonk.plonk_extractAlong`, and `Plonk.plonk_rbrKnowledgeSoundness` forgets its extractor
-equation.
+equation. `OracleVerifier.classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundness` turns the state
+function of `Plonk.plonk_extractAlong` into knowledge soundness with its straight-line extractor.
+The extractor equation identifies that extractor with `Plonk.plonkExtractor`
+(`Plonk.classicalKnowledgeSoundnessWith_of_extractAlong`), and `Plonk.sum_plonkError_le` bounds the
+error. This gives `Plonk.plonk_knowledgeSoundnessWith`.
 
 ## The error ledger
 
@@ -69,6 +75,10 @@ labeled permutation fingerprint for a uniform pair
 * `Plonk.plonkAfterWitnessError ix`: the node error of lines 2 to 5.
 * `Plonk.plonkError ix`: the node error of PLONK, `0` for round 1 and then
   `plonkAfterWitnessError ix`.
+* `Plonk.plonkExtractor ix`: the straight-line extractor that returns the wire table of round 1.
+* `Plonk.plonkDecoder ix`, `Plonk.plonkOutputRelation`: the output decoder and the output relation
+  of PLONK. On acceptance, `plonkDecoder ix` returns the unit witness, and `plonkOutputRelation`
+  imposes no further condition.
 
 ## Main statements
 
@@ -88,6 +98,14 @@ labeled permutation fingerprint for a uniform pair
   whose extractor returns the wire table of round 1, `tr.1`.
 * `Plonk.plonk_rbrKnowledgeSoundness`: round-by-round knowledge soundness from
   `wireRelation ix`.
+* `Plonk.plonkDecoder_judgement_valid_iff`: an outcome of PLONK decodes to a valid output exactly
+  when the verifier accepts.
+* `Plonk.classicalKnowledgeSoundnessWith_of_extractAlong`: knowledge soundness of a PLONK verifier
+  with error `(7N - 3) / |F|`, from a locally bounded state function whose extractor is a fixed
+  function `e stmt tr` of the statement and the transcript.
+* `Plonk.plonk_knowledgeSoundnessWith`: knowledge soundness from `wireRelation ix` with
+  `plonkExtractor ix` and error `(7N - 3) / |F|` (D20, section 6.2).
+* `Plonk.plonk_knowledgeSoundness`: knowledge soundness with some straight-line extractor.
 
 Every theorem uses the stateless uniform sampler `Choreo.uniformDraw (plonkProtocol ix)`. The
 sampler equation that `Choreo.rbrSoundness_bind` needs is `Choreo.uniformDraw_append`.
@@ -129,12 +147,6 @@ section Claims
 
 variable {ix}
 
-/-- The legacy Mathlib view `Plonk.GrandProduct.wires` of a wire table is the family of the
-Mathlib views of its polynomials. -/
-private theorem wires_eq (a : Wires ix) :
-    Plonk.GrandProduct.wires a = fun c => (a c).toPoly :=
-  funext fun c => Subtype.ext (CPolynomial.DegreeLT.coe_toPoly (a c)).symm
-
 /-- **The input relation as gates and copies.** The wire table `a` satisfies `wireRelation ix`
 with public input `x` exactly when the gate residual with public input `x` vanishes on `H` and
 the values of the wire polynomials on `H` satisfy the copy constraints of the prepared circuit
@@ -145,8 +157,9 @@ theorem wireRelation_iff (x : Fin ix.ℓ → F) (a : Wires ix) :
       Polynomial.ZeroOn ix.points (gateResidual ix x a).1.toPoly ∧
         ix.prepared.CopyConstraintsSatisfied
           (polynomialOccurrences ix.domain fun c => (a c).toPoly) := by
-  rw [wireRelation, ← wires_eq, ← Plonk.Assembly.inputRelation_iff_polynomialRelation,
-    Plonk.GrandProduct.InputRelation, EvaluationDomain.vanishes_iff_zeroOn]
+  rw [wireRelation, ← GrandProduct.wires_eq_toPoly,
+    ← Plonk.Assembly.inputRelation_iff_polynomialRelation, Plonk.GrandProduct.InputRelation,
+    EvaluationDomain.vanishes_iff_zeroOn]
   rfl
 
 /-- **Equal products give a zero fingerprint.** If the claim `((x, (β, γ)), ((), a))` lies in
@@ -159,7 +172,8 @@ theorem fingerprint_eq_zero_of_mem_fingerprintLanguage {x : Fin ix.ℓ → F} {a
       ix.labels.labelEmbedding ix.prepared.perm β γ = 0 := by
   have hprod := h.2
   rw [EvaluationDomain.prod_points, EvaluationDomain.prod_points,
-    Plonk.GrandProduct.numerator_toPoly, Plonk.GrandProduct.denominator_toPoly, wires_eq] at hprod
+    Plonk.GrandProduct.numerator_toPoly, Plonk.GrandProduct.denominator_toPoly,
+    GrandProduct.wires_eq_toPoly] at hprod
   rw [← accumulator_products_sub_eq_fingerprint ix.domain ix.prepared ix.labels]
   exact sub_eq_zero.mpr hprod
 
@@ -233,8 +247,8 @@ private theorem zeroOn_permResidual_iff (s : FingerprintStmt ix) (a : Wires ix)
         ((accumulatorFactors ix).num s ((), a)).1.toPoly
         ((accumulatorFactors ix).den s ((), a)).1.toPoly Z.1.toPoly) := by
   simp only [permResidual_toPoly, accumulatorFactors, Plonk.GrandProduct.numerator_toPoly,
-    Plonk.GrandProduct.denominator_toPoly, wires_eq, Polynomial.ZeroOn, Polynomial.eval_neg,
-    neg_eq_zero]
+    Plonk.GrandProduct.denominator_toPoly, GrandProduct.wires_eq_toPoly, Polynomial.ZeroOn,
+    Polynomial.eval_neg, neg_eq_zero]
 
 /-- The boundary residual `L₀ · (Z - 1)` vanishes on `H` exactly when `Z(1) = 1`
 (`CyclicAccumulator.vanishes_boundaryResidual_iff`): the first row sits at `ω ^ 0 = 1`. -/
@@ -308,7 +322,7 @@ noncomputable def plonkError : ChallengeNode oracleRoles (plonkProtocol ix) → 
 
 omit [DecidableEq F] in
 /-- A path through one challenge and no other move meets that challenge once. -/
-private theorem sum_challengeNodesOn_challenge {C : Type} (e : ℝ≥0∞)
+theorem sum_challengeNodesOn_challenge {C : Type} (e : ℝ≥0∞)
     (path : Path (OracleProtocol.challenge C OracleProtocol.done)) :
     ∑ _c ∈ challengeNodesOn oracleRoles (OracleProtocol.challenge C OracleProtocol.done) path,
       e = e := by
@@ -480,5 +494,117 @@ theorem plonk_rbrKnowledgeSoundness :
   exact (OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_nodes _ _ _ _ _).mpr ⟨K, hK⟩
 
 end Soundness
+
+/-! ### Straight-line knowledge -/
+
+section StraightLine
+
+/-- **The straight-line extractor of PLONK** (D20, section 6.3). On a full transcript `tr` it
+returns the wire table `tr.1` of round 1. It ignores the prover's output and draws no coins. -/
+def plonkExtractor :
+    Extractor.OracleStraightLine (plonkProtocol ix) ((Fin ix.ℓ → F) × OracleBundle.empty.Data)
+      (Wires ix) (fun _ => Unit) :=
+  fun _ tr _ => OptionT.mk (pure (some tr.1))
+
+/-- **The output decoder of PLONK** (D20, section 6.3). The verifier outputs `()` with no oracle,
+and the prover outputs `()`. The decoder reads no claim, reads the output witness `()` from every
+accepted run, and converts it to `()`. -/
+def plonkDecoder :
+    Extractor.OutputDecoder (roles := oracleRoles) («protocol» := plonkProtocol ix)
+      (ProverOut := fun _ => Unit) (WitOut := fun _ => Unit)
+      (OracleVerifier.Output Unit OracleBundle.empty) Unit where
+  claim _ _ := none
+  witness _ _ _ := some ()
+  convert _ _ _ := ()
+
+/-- **The output relation of PLONK**: every output pair. The verifier's check is the only
+condition on an accepted run. -/
+def plonkOutputRelation : Set (OracleVerifier.Output Unit OracleBundle.empty × Unit) := Set.univ
+
+omit [DecidableEq F] in
+/-- **The knowledge event of PLONK is acceptance.** An outcome `obs` of `plonk ix` decodes to a
+valid output of `plonkOutputRelation` exactly when the verifier accepts. The knowledge theorems
+below therefore bound the probability that the verifier accepts while the extracted wire table
+fails the input relation. -/
+theorem plonkDecoder_judgement_valid_iff
+    (obs : Outcome oracleRoles (plonkProtocol ix) (fun _ => Unit)
+      (OracleVerifier.Output Unit OracleBundle.empty)) :
+    (plonkDecoder ix).judgement.valid plonkOutputRelation obs ↔ obs.2.2.isSome := by
+  constructor
+  · rintro ⟨stmt, h, -⟩
+    exact Option.isSome_iff_exists.2 ⟨stmt, h⟩
+  · intro h
+    obtain ⟨stmt, hs⟩ := Option.isSome_iff_exists.1 h
+    exact ⟨stmt, hs, (), rfl, Set.mem_univ _⟩
+
+variable [Fintype F] [SampleableType F]
+
+omit [DecidableEq F] in
+/-- **Straight-line knowledge from a certified extractor** (the four steps of D20, section 6.3).
+Let `V` be a verifier of the shape of PLONK, and let `K` be a knowledge state function of `V` from
+`inputRelation` that is locally bounded with the error `plonkError ix`. Suppose that backward
+extraction with `K` along every full transcript `tr` returns `e stmt tr`. Then the extractor that
+returns `e stmt tr` makes `V` knowledge sound with the decoder `plonkDecoder ix`, the output
+relation `plonkOutputRelation` and the error `(7N - 3) / |F|`.
+
+The proof applies `OracleVerifier.classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundness` to
+`K` with the decoder map that returns `()`, rewrites its extractor with the extraction equation,
+and bounds the path sums of `plonkError ix` with `sum_plonkError_le`. -/
+theorem classicalKnowledgeSoundnessWith_of_extractAlong {WitIn : Type}
+    {V : OracleVerifier (plonkProtocol ix) (Fin ix.ℓ → F) Unit OracleBundle.empty
+      OracleBundle.empty}
+    {inputRelation : Set (((Fin ix.ℓ → F) × OracleBundle.empty.Data) × WitIn)}
+    (K : KnowledgeStateFunction oracleRoles (plonkProtocol ix)
+      ((Fin ix.ℓ → F) × OracleBundle.empty.Data) (fun _ _ => Unit) (fun _ => WitIn)
+      (fun stmt w => (stmt, w) ∈ inputRelation)
+      (fun stmt tr _ => V.validAcceptance stmt tr {out | out ∈ Set.univ}))
+    (hK : K.LocallyBoundedOfNodes ⟨uniformDraw (plonkProtocol ix)⟩ (plonkError ix))
+    (e : (Fin ix.ℓ → F) × OracleBundle.empty.Data → OracleTranscript (plonkProtocol ix) → WitIn)
+    (hext : ∀ stmt tr, K.extractAlong stmt tr () = some (e stmt tr)) :
+    V.classicalKnowledgeSoundnessWith (.ofStateless ⟨uniformDraw (plonkProtocol ix)⟩)
+      inputRelation plonkOutputRelation (plonkDecoder ix)
+      (fun stmt tr _ => OptionT.mk (pure (some (e stmt tr))))
+      ((((7 * ix.N - 3 : ℕ) : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞) := by
+  have h := OracleVerifier.classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundness
+    (outputRelation := plonkOutputRelation) (relOut := fun _ _ out (_ : Unit) => out ∈ Set.univ)
+    K hK (plonkDecoder ix) (fun _ _ _ => some ()) fun _ _ _ _ _ _ _ _ => ⟨(), rfl, trivial⟩
+  have hE : K.oracleStraightLineExtractor (WitOut := fun _ => Unit) (fun _ _ _ => some ()) =
+      fun stmt tr _ => OptionT.mk (pure (some (e stmt tr))) := by
+    funext stmt tr out
+    simp only [KnowledgeStateFunction.oracleStraightLineExtractor, Option.bind_some, hext]
+  rw [hE, OracleVerifier.classicalKnowledgeSoundnessWith_iff] at h
+  rw [OracleVerifier.classicalKnowledgeSoundnessWith_iff]
+  exact AdversaryModel.knowledgeSoundnessWith_mono h (iSup_le (sum_plonkError_le ix))
+
+/-- **Knowledge soundness of PLONK, with its extractor**, with error `(7N - 3) / |F|`, when `F` is
+finite and the challenges are uniform (D20, section 6.2). For every prover and every public input,
+the probability that the verifier accepts but `plonkExtractor ix` does not return a wire table in
+`wireRelation ix` is at most `(7N - 3) / |F|`. The extractor reads the wire table of round 1
+from the transcript.
+
+The proof applies `classicalKnowledgeSoundnessWith_of_extractAlong` to the knowledge state
+function of `plonk_extractAlong`, whose extractor returns `tr.1`. The bound keeps the exact sum of
+the node errors along each path. -/
+theorem plonk_knowledgeSoundnessWith :
+    (oracleVerifier (plonk ix)).classicalKnowledgeSoundnessWith
+      (.ofStateless ⟨uniformDraw (plonkProtocol ix)⟩)
+      {q | wireRelation ix q.1 q.2} plonkOutputRelation (plonkDecoder ix) (plonkExtractor ix)
+      ((((7 * ix.N - 3 : ℕ) : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞) := by
+  obtain ⟨K, hK, hext⟩ := plonk_extractAlong ix
+  exact classicalKnowledgeSoundnessWith_of_extractAlong ix K hK (fun _ tr => tr.1) hext
+
+/-- **Knowledge soundness of PLONK**, with error `(7N - 3) / |F|`, when `F` is finite and the
+challenges are uniform (D20, section 6.2). It forgets the extractor of
+`plonk_knowledgeSoundnessWith`. -/
+theorem plonk_knowledgeSoundness :
+    (oracleVerifier (plonk ix)).classicalKnowledgeSoundness
+      (.ofStateless ⟨uniformDraw (plonkProtocol ix)⟩)
+      {q | wireRelation ix q.1 q.2} plonkOutputRelation (plonkDecoder ix)
+      ((((7 * ix.N - 3 : ℕ) : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞) :=
+  (OracleVerifier.classicalKnowledgeSoundness_iff _ _ _ _ _ _).mpr
+    ⟨_, (OracleVerifier.classicalKnowledgeSoundnessWith_iff _ _ _ _ _ _ _).mp
+      (plonk_knowledgeSoundnessWith ix)⟩
+
+end StraightLine
 
 end Plonk
