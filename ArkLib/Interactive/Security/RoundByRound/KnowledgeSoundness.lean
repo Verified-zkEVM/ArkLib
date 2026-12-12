@@ -660,7 +660,7 @@ theorem rbrKnowledgeSoundness_toPlain_iff {StmtIn : Type} {WitIn : StmtIn → Ty
         cases e
         cases hreceiver
 
-end OracleProtocol
+end OracleProtocolSpec
 
 namespace OracleVerifier
 variable {StmtIn : Type} {protocol : OracleProtocolSpec}

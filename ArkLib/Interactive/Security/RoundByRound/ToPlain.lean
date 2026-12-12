@@ -388,6 +388,6 @@ theorem prefixDrawToPlain_prefixToPlain {m : Type → Type vDraw} {C : Type}
       (fun pathPrefix h' history' => draw (.down ⟨⟩ pathPrefix) h' ⟨history.1, history'⟩)
       tail history.2 hPlain hOracle
 
-end OracleProtocol
+end OracleProtocolSpec
 
 end Interactive

@@ -173,7 +173,7 @@ theorem owner_position_eraseNode : (protocol : OracleProtocolSpec) → (n : Node
   | .liftBind (.oracle _ _) _, .inl _ => rfl
   | .liftBind (.oracle _ _) next, .inr ⟨_, n⟩ => owner_position_eraseNode (next ⟨⟩) n
 
-end OracleProtocol
+end OracleProtocolSpec
 
 /-! ### Embedding plain protocols into oracle protocols -/
 
@@ -234,7 +234,7 @@ def ofOracleTranscript : (p : ProtocolSpec) → OracleTranscript (toOracle p) �
   | .liftBind (.challenge _) next, ⟨c, tr⟩ =>
       congrArg (Sigma.mk c) (toOracleTranscript_ofOracleTranscript (next ⟨⟩) tr)
 
-end Protocol
+end ProtocolSpec
 
 /-- The challenge node of the oracle protocol `protocol` that a challenge node of
 `protocol.toPlain` comes from. It forgets the values of the oracle messages before the node. -/
@@ -516,7 +516,7 @@ theorem run_focalOfPlain {m : Type → Type} [Monad m] [LawfulMonad m] :
       (fun c => draw ⟨.inr ⟨⟨⟩, c.val⟩, c.property⟩)
       (fun r => g ⟨⟨v.1, r.1⟩, r.2.1, r.2.2⟩)
 
-end OracleProtocol
+end OracleProtocolSpec
 
 open OracleProtocolSpec
 
@@ -636,7 +636,7 @@ def ofPlainOutcome (protocol : OracleProtocolSpec) {ProverOut : OracleTranscript
     Outcome oracleRoles protocol ProverOut S :=
   ⟨protocol.ofPlainTranscript obs.1, obs.2.1, obs.2.2⟩
 
-end OracleProtocol
+end OracleProtocolSpec
 
 /-! ### The plain verifier of an oracle verifier -/
 

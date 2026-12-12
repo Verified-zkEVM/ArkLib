@@ -144,7 +144,7 @@ theorem viewTranscript_oracle_eq (X : Type) (I : OracleInterface X) (rest : Orac
 theorem viewTranscript_challenge_eq (C : Type) (rest : OracleProtocolSpec) :
     ViewTranscript (challenge C rest) = ((_ : C) × ViewTranscript rest) := rfl
 
-end OracleProtocol
+end OracleProtocolSpec
 
 /-! ### Readable transcripts
 

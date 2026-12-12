@@ -325,7 +325,7 @@ theorem experiment_simulateQ_routeWithCoins (protocol : OracleProtocolSpec)
   exact congrArg (Prod.fst <$> ·) (StatefulOracle.experimentWithState_simulateQ oracle
     (routeChallenges protocol) program)
 
-end OracleProtocol
+end OracleProtocolSpec
 
 namespace OracleVerifier
 variable {σ : Type} {StmtIn : Type} {protocol : OracleProtocolSpec}

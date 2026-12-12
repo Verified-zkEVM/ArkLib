@@ -99,7 +99,7 @@ function of the unit type. For this reason the abbreviation is not a `match` pat
 def challenge (C : Type) (rest : ProtocolSpec) : ProtocolSpec :=
   .liftBind (.challenge C) fun _ => rest
 
-end Protocol
+end ProtocolSpec
 
 /-! ### Transcripts of plain protocols
 

@@ -165,7 +165,7 @@ theorem card_challengeNodesOn_pathOfPlain : (protocol : OracleProtocolSpec) →
         (card_challengeNodesOn_sender (roles := oracleRoles) (a := OraclePos.oracle _ _)
           (next := next) rfl ⟨⟩ _).symm)
 
-end OracleProtocol
+end OracleProtocolSpec
 
 namespace OracleVerifier
 

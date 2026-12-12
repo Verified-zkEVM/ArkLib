@@ -92,7 +92,7 @@ def proverOfPlain (protocol : OracleProtocolSpec) {ProverOut : OracleTranscript 
     (fun tr out => cast (congrArg ProverOut (protocol.ofPlainTranscript_toPlainTranscript tr)) out)
     (protocol.classicalProverOfPlain prover)
 
-end OracleProtocol
+end OracleProtocolSpec
 
 namespace Extractor
 
