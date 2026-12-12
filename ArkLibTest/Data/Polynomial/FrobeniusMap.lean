@@ -134,11 +134,11 @@ section GaloisField
 
 local notation "𝔽₄" => GaloisField 2 2
 
-noncomputable instance : Fintype 𝔽₄ := Fintype.ofFinite _
+noncomputable local instance : Fintype 𝔽₄ := Fintype.ofFinite _
 
-noncomputable instance : DecidableEq 𝔽₄ := Classical.decEq _
+noncomputable local instance : DecidableEq 𝔽₄ := Classical.decEq _
 
-theorem card_galoisField_two_two : Fintype.card 𝔽₄ = 4 := by
+private theorem card_galoisField_two_two : Fintype.card 𝔽₄ = 4 := by
   rw [Fintype.card_eq_nat_card, GaloisField.card 2 2 (by norm_num)]
   norm_num
 
@@ -157,14 +157,15 @@ example : #{fg : (Fin 2 → 𝔽₄) × (Fin 1 → 𝔽₄) |
 section SecondPairing
 
 variable (α : 𝔽₄) (hα : α ^ 2 = α + 1)
-include hα
 
 -- For `w = (α, 1)` and `δ = (1, α)` the pairing at `0` is `α + α = 0`.
 example : frobPair univ ![α, 1] ![1, α] 0 = 0 := by
   simp [frobPair, Fin.sum_univ_two, CharTwo.add_self_eq_zero]
 
+include hα
+
 -- The pairing at `1` is `α + α ^ 2 = 1`.
-theorem frobPair_galoisField_one : frobPair univ ![α, 1] ![1, α] 1 = 1 := by
+private theorem frobPair_galoisField_one : frobPair univ ![α, 1] ![1, α] 1 = 1 := by
   simp only [frobPair, Fin.sum_univ_two, Matrix.cons_val_zero, Matrix.cons_val_one,
     Matrix.cons_val_fin_one, pow_one, one_pow, mul_one, one_mul, hα, ← add_assoc,
     CharTwo.add_self_eq_zero, zero_add]
