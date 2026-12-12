@@ -28,9 +28,10 @@ A scheme `FC : FunctionalCommitment ambient Data I` has
 Setup, commit and the honest prover run in `OracleComp (unifSpec + ambient)`: `unifSpec` gives
 them private coins and `ambient` is an oracle shared by every party, such as a random oracle.
 The verifier can query only `ambient` and cannot call the private-coin oracle. The security
-games take a challenge sampler as a parameter. The paper notions assume uniform challenges,
-which `FunctionalCommitment.ChallengeSampler.uniform` samples using
-`Interactive.challengeQueryImpl`. Group models restrict the adversary class of a security game.
+games take a challenge sampler as a parameter. The interactive functional commitments of
+[CGKY25] §3.3.2 draw uniform challenges, which `FunctionalCommitment.ChallengeSampler.uniform`
+samples using `Interactive.challengeQueryImpl`. Neither [KZG10] nor [CGKY25] Definition 3.17
+has opening challenges. Group models restrict the adversary class of a security game.
 
 `Verifier.liftAmbient` runs a verifier over `ambient` inside `unifSpec + ambient`.
 

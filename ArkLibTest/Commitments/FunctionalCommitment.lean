@@ -29,11 +29,14 @@ opening of a wrong claimed value is rejected. The KZG trapdoor comes from the ex
 The next example instantiates the generic group bound at a concrete adversary that makes no
 group operation. Its hypotheses are satisfied, and the bound evaluates to `62 / 101`.
 
-The last checks run `correctnessExperiment` on a scheme whose opening draws one Boolean challenge
-and whose verifier accepts exactly when the challenge is `false`. With a constant chooser, the
-sampler that always draws `false` gives acceptance and the sampler that always draws `true`
-gives rejection. These checks protect the contract that the experiment calls the chooser and
-draws each challenge with the supplied sampler.
+The last checks run `correctnessExperiment` on a one-bit scheme whose opening draws one Boolean
+challenge. The verifier accepts exactly when the challenge equals a function of the query, the
+commitment and the claimed answer. Two choosers with different data and two constant samplers
+give four runs, and the kernel checks each decision by `rfl`. Under one sampler the two choosers
+give different decisions, and under one chooser the two samplers do. The checks fail if the
+experiment skips the chooser or its continuation and uses default values, passes the wrong
+commitment to the continuation, or ignores the supplied sampler. They do not test the order of
+effects.
 -/
 
 open OracleComp OracleSpec Interactive Interaction FunctionalCommitment BinaryTree
@@ -216,52 +219,75 @@ example : kzg₁.fixedClaimBindingAdvantage (pure ()) ⟨fun t => PEmpty.elim t�
 /-! ### A Boolean challenge through the correctness experiment
 
 The KZG and Merkle openings above have no challenges, and their runs call `interact` directly.
-This scheme has an opening with one Boolean challenge, and its verifier accepts exactly when the
-challenge is `false`. The checks run `correctnessExperiment` with a constant chooser and two
-constant challenge samplers, one that always draws `false` and one that always draws `true`.
-The kernel checks by `rfl` that the first run returns `true` and the second returns `false`.
-The checks fail if the experiment ignores the supplied sampler or bypasses the chooser. -/
+The scheme `bitFC` commits to one bit by publishing it, answers every query with the data bit,
+and opens with one Boolean challenge and no prover message. Its verifier accepts exactly when
+the challenge equals `q && cm && r` for the query `q`, the commitment `cm` and the claimed answer
+`r`. The chooser `bitChooser d` picks the data `d`, and its continuation chooses the commitment
+it sees as the query. The checks run `correctnessExperiment` with the choosers for `d = true`
+and `d = false` and with the constant samplers that always draw `true` and `false`. The kernel
+checks all four decisions by `rfl`.
 
-/-- The trivial interface: unit data, unit queries and unit answers. -/
-private abbrev unitInterface : OracleInterface Unit where
-  Query := Unit
-  spec := Unit →ₒ Unit
-  answer _ _ := ()
+Under one sampler the two choosers give different decisions. A run that skips the chooser and
+uses the default data and query `false`, or that uses the chooser's data and the default query,
+reaches the decision `true` only under the sampler that draws `false`. It therefore fails the
+check for `d = true` under the sampler that draws `true`. The same check fails if the run
+passes a wrong commitment to the continuation or a wrong answer to the verifier. Under one
+chooser the two samplers also give different decisions, which a run that ignores the supplied
+sampler cannot reproduce. The checks do not test the order of effects, since every computation
+in this scheme is deterministic. -/
+
+/-- The bit interface: the data is a bit, a query is a bit, and the answer is the data bit. -/
+private abbrev bitInterface : OracleInterface Bool where
+  Query := Bool
+  spec := Bool →ₒ Bool
+  answer d _ := d
 
 /-- The opening protocol spec with one Boolean challenge and no prover message. -/
-private abbrev coinSpec : ProtocolSpec := ProtocolSpec.challenge Bool ProtocolSpec.done
+private abbrev coinProtocolSpec : ProtocolSpec := ProtocolSpec.challenge Bool ProtocolSpec.done
 
-/-- A functional commitment with trivial setup and commitments whose opening draws one Boolean
-challenge. The verifier accepts exactly when the challenge is `false`. -/
-private def coinFC : FunctionalCommitment emptySpec0 Unit unitInterface where
+/-- A functional commitment to one bit whose opening draws one Boolean challenge. The commitment
+is the data bit. The verifier at the query `q` accepts the statement `(pp, cm, r)` exactly when
+the challenge equals `q && cm && r`. -/
+private def bitFC : FunctionalCommitment emptySpec0 Bool bitInterface where
   PP := Unit
-  Cm := Unit
+  Cm := Bool
   Aux := Unit
   setup := pure ()
-  commit _ _ := pure ((), ())
-  openProtocolSpec _ := coinSpec
+  commit _ d := pure (d, ())
+  openProtocolSpec _ := coinProtocolSpec
   prover _ _ _ _ _ _ := (pure fun _ => pure ⟨⟩ : OracleComp _ (Bool → OracleComp _ PUnit))
-  verifier _ := ⟨fun _ tr => OptionT.mk (pure (cond (show Bool from tr.1) none (some ⟨⟩)))⟩
+  verifier q := ⟨fun stmt tr => OptionT.mk (pure
+    (if (show Bool from tr.1) =
+        ((show Bool from q) && (show Bool from stmt.2.1) && (show Bool from stmt.2.2))
+      then some ⟨⟩ else none))⟩
 
 /-- The challenge sampler that always draws `b`. -/
-private def constChallenge (b : Bool) : coinFC.ChallengeSampler :=
+private def constChallenge (b : Bool) : bitFC.ChallengeSampler :=
   fun _ => ⟨fun | ⟨.inl _, _⟩ => (pure b : ProbComp Bool)⟩
 
-/-- The chooser that picks the unit data and the unit query. -/
-private def unitChooser : coinFC.DataChooser :=
-  fun _ => pure ((), fun _ => pure ())
+/-- The chooser that picks the data `d` and then chooses the commitment it sees as the query. -/
+private def bitChooser (d : Bool) : bitFC.DataChooser :=
+  fun _ => pure (d, fun cm => pure (show Bool from cm))
 
-/-- Run the correctness experiment of `coinFC` with the challenge sampler that always draws
-`b`. -/
-private def coinRun (b : Bool) : ProbComp Bool :=
-  coinFC.correctnessExperiment (pure ()) ⟨fun t => PEmpty.elim t⟩ (constChallenge b) unitChooser
+/-- Run the correctness experiment of `bitFC` with the chooser `bitChooser d` and the challenge
+sampler that always draws `b`. -/
+private def bitRun (d b : Bool) : ProbComp Bool :=
+  bitFC.correctnessExperiment (pure ()) ⟨fun t => PEmpty.elim t⟩ (constChallenge b)
+    (bitChooser d)
 
-/-- With the sampler that always draws `false`, the correctness experiment is the computation
-that returns `true`: the verifier accepts. The kernel checks the equation by unfolding. -/
-example : coinRun false = pure true := by rfl
+/-- With the data `true` and the challenge `true`, the query, commitment and answer are `true`,
+and the verifier accepts. The kernel checks the equation by unfolding. -/
+example : bitRun true true = pure true := by rfl
 
-/-- With the sampler that always draws `true`, the correctness experiment is the computation
-that returns `false`: the verifier rejects. -/
-example : coinRun true = pure false := by rfl
+/-- With the data `false` and the challenge `true`, the verifier expects the challenge `false`
+and rejects. -/
+example : bitRun false true = pure false := by rfl
+
+/-- With the data `true` and the challenge `false`, the verifier expects the challenge `true`
+and rejects. -/
+example : bitRun true false = pure false := by rfl
+
+/-- With the data `false` and the challenge `false`, the verifier accepts. -/
+example : bitRun false false = pure true := by rfl
 
 end FunctionalCommitmentTest

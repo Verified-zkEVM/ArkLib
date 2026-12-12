@@ -110,9 +110,22 @@ comparison.
   Definition 3.17 at fixed parameters.
 - **`KZG.functionalCommitmentOfSampler`** and **`KZG.functionalCommitment`**
   (`KZG/FunctionalCommitment.lean`). For the same paper parameters, the same trapdoor and a
-  true answer, their algorithms agree with Construction 9.5. Agreement in distribution also
-  needs the uniform law on nonzero trapdoors. A sampler that always returns `1` gives the same
-  algorithms with a different setup distribution. Differences:
+  true answer, their algorithms agree with Construction 9.5 (p. 66). Agreement in distribution
+  also needs the uniform law on nonzero trapdoors. When `|F| > 2`, a sampler that always returns
+  `1` gives the same algorithms with a different setup distribution. Over `F₂` the only nonzero
+  trapdoor is `1`, and that sampler is uniform. Differences:
+  - The query class follows the convention of the algorithms in §9.1, not the displayed class.
+    The data `c : Fin (n + 1) → F` are the coefficients of `X⁰` through `Xⁿ`: `n + 1`
+    coefficients of a polynomial of degree at most `n`. The answer to a point `q` is
+    `c 0 + c 1 * q + ... + c n * q ^ n`. The algorithms of Construction 9.5 publish `[1]₁`
+    through `[τ^D]₁` and commit to `[p(τ)]₁`, and Lemma 9.1 (p. 65) states the error at message
+    length `D + 1`. The proof of Lemma 5.7 (p. 39) also interpolates to degree at most `ℓ - 1`.
+    Eq. (3) (p. 8) instead defines `Q_UniPoly` with the powers `γ¹` through `γ^ℓ`, and
+    Construction 9.5 names this class as its query class. The two classes differ. Under Eq. (3)
+    every vector answers `0` at the point `0`, while the constant polynomial `1`, with
+    coefficients `![1, 0]` at `n = 1`, answers `1` there. Function binding (Definition 3.17)
+    quantifies over the functions of the query class. Its event therefore depends on the
+    convention. The KZG comparisons on this page hold under the §9.1 convention.
   - The honest prover receives the polynomial as the data, instead of from the auxiliary state.
   - The field, the two source modules, the target module, the bilinear map and the generators
     are parameters. This generalizes the paper's prime-order groups.
