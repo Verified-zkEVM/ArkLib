@@ -667,6 +667,7 @@ public import ArkLib.Data.Finset.CyclicProduct
 public import ArkLib.Data.Finset.Enumeration
 public import ArkLib.Data.Finset.PairwiseIntersection
 public import ArkLib.Data.Finset.PickSubset
+public import ArkLib.Data.Finset.QueryCount
 public import ArkLib.Data.Finset.SampleIncidence
 public import ArkLib.Data.Finset.Staircase
 public import ArkLib.Data.Finset.TupleIntersection
@@ -727,6 +728,7 @@ public import ArkLib.Data.MvPolynomial.JointDegree
 public import ArkLib.Data.MvPolynomial.LinearMvExtension
 public import ArkLib.Data.MvPolynomial.MapExponents
 public import ArkLib.Data.MvPolynomial.Multilinear
+public import ArkLib.Data.MvPolynomial.MultilinearCollision
 public import ArkLib.Data.MvPolynomial.NestedEvaluationTree
 public import ArkLib.Data.MvPolynomial.PrimeFingerprint
 public import ArkLib.Data.MvPolynomial.PrimeFingerprintProbability
@@ -747,6 +749,7 @@ public import ArkLib.Data.Polynomial.BinaryTraceQuotient
 public import ArkLib.Data.Polynomial.Bivariate
 public import ArkLib.Data.Polynomial.BivariateFactorDegrees
 public import ArkLib.Data.Polynomial.ClassicalWronskian
+public import ArkLib.Data.Polynomial.CoefficientAgreement
 public import ArkLib.Data.Polynomial.CosetChunks
 public import ArkLib.Data.Polynomial.CyclicAccumulator
 public import ArkLib.Data.Polynomial.Differential.BaseChange
@@ -1380,7 +1383,9 @@ public import ArkLib.Security.PermutationProgramming.Subdistribution
 public import ArkLib.Security.PermutationProgramming.UniformRestriction
 public import ArkLib.Security.PrivateCoins
 public import ArkLib.ToCompPoly.Multilinear.Basic
+public import ArkLib.ToCompPoly.Multilinear.Collision
 public import ArkLib.ToCompPoly.Multilinear.NestedEvaluationTree
+public import ArkLib.ToCompPoly.Multilinear.Weight
 public import ArkLib.ToCompPoly.Multivariate.Eq
 public import ArkLib.ToCompPoly.Univariate.Arithmetic
 public import ArkLib.ToCompPoly.Univariate.ArithmeticConvolutionCost
