@@ -16,33 +16,65 @@ These checks run the honest provers of the weighted round
 `G.eqFactored` of the oracle summand `G = oracleSummand K 2`. Each runs with the plain codec and
 with `omitCoeff 0`, which leaves out the constant coefficient `c₀` of every round polynomial.
 
-**Over `ZMod 7`.** Take `f = 1 + 2x₀ + 3x₁ + x₀x₁` and `τ = (3, 4)`. Since `f` is multilinear, the
-claim `∑ y, eq(τ, y) f(y)` is `f(τ) = f(3, 4) = 24 = 3`. The first round polynomial is
-`h(X) = f(X, 4) = 13 + 6X = 6 + 6X`, and Gruen's rule at `τ₀ = 3` reads
-`(1 − 3) h(0) + 3 h(1) = −12 + 36 = 24 = 3`. With `omitCoeff 0` the prover sends
-`(c₁, c₂) = (6, 0)`, and the verifier recovers `c₀ = 3 − 3 · (6 + 0) = −15 = 6`. With the
-challenge `2`, the next claim is `h(2) = 18 = 4`. The two-round loop with the challenges `2` and
-`5` ends at the claim `f(2, 5) = 30 = 2`, the value of the final oracle.
+**Over `ZMod 7`**, the checks run the round and the loop directly. Take
+`f = 1 + 2x₀ + 3x₁ + x₀x₁` and `τ = (3, 4)`. Since `f` is multilinear, the claim
+`∑ y, eq(τ, y) f(y)` is `f(τ) = f(3, 4) = 1 + 6 + 12 + 12 = 31 ≡ 3`. The first round polynomial
+is `h(X) = f(X, 4) = 13 + 6X ≡ 6 + 6X`, and Gruen's rule at `τ₀ = 3` reads
+`(1 − 3) h(0) + 3 h(1) = −12 + 36 = 24 ≡ 3`. With `omitCoeff 0` the prover sends
+`(c₁, c₂) = (6, 0)`, and the verifier recovers `c₀ = 3 − 3 · (6 + 0) = −15 ≡ 6`. With the
+challenge `2`, the next claim is `h(2) = 18 ≡ 4`. The second round polynomial is
+`f(2, X) = 5 + 5X`, the prover sends `(5, 0)`, and Gruen's rule at `4` recovers
+`c₀ = 4 − 4 · 5 = −16 ≡ 5`. The two-round loop with the challenges `2` and `5` ends at the claim
+`f(2, 5) = 30 ≡ 2`, the value of the final oracle.
+
+* `decodeTranscript` decodes the compressed transcript `((6, 0), 2, (5, 0), 5)` to the honest
+  plain transcript, with constant coefficients `6` and `5`. The second constant needs the second
+  round's target `4` and rule at `4`: the first round's target and rule would give `2`. The loop
+  with `omitCoeff 0` makes the checks and outputs that the plain loop makes on the decoded
+  transcript (`eval_sumcheckWith`).
+* On that plain transcript with the false initial target `4`, the log is `[false, true]`
+  (`eval_sumcheckWith_checks`), and the final target is still `2`.
 
 * The plain round rejects the false claim `4`: Gruen's rule gives `3`.
 * The round with `omitCoeff 0` accepts the false claim `4`, since the codec determines the rule.
   The loop then outputs a final claim that the final oracle does not satisfy.
 * `g = x₀ (1 − x₀) + x₁ (x₁ − 1)` vanishes on the cube. The zero-check with Gruen's rounds accepts
   it with `τ = (3, 5)` and the challenges `2` and `5`, and the reduction ends at the claim
-  `g(2, 5) = −2 + 20 = 18 = 4`.
-* `x₀ x₁` is `1` at `(1, 1)`. The zero-check claim `∑ y, eq(τ, y) x₀x₁(y) = τ₀ τ₁` is `15 = 1` for
+  `g(2, 5) = −2 + 20 = 18 ≡ 4`.
+* `x₀ x₁` is `1` at `(1, 1)`. The zero-check claim `∑ y, eq(τ, y) x₀x₁(y) = τ₀ τ₁` is `15 ≡ 1` for
   `τ = (3, 5)`, and the zero-check rejects with both codecs: the plain codec at the first round,
   `omitCoeff 0` at the final check. With `τ = (0, 5)`, a root of `τ₀ τ₁`, it accepts the false
   claim: this is the bad event of the draw of `τ`.
 
-**Over `ZMod 2`.** Gruen's rule at `α = 1` reads `h(1) = t`. The polynomial `1 + X + X²` has
-`h(1) = 1`. With `omitCoeff 0` the prover sends `(1, 1)`, and the verifier recovers
-`c₀ = 1 − 1 · (1 + 1) = 1`. The zero-check accepts `g` with `τ = (1, 0)`, rejects `x₀ x₁` with
-`τ = (1, 1)`, where `τ₀ τ₁ = 1`, and accepts it with `τ = (1, 0)`, where `τ₀ τ₁ = 0`.
+**Over `ZMod 2`.** Gruen's rule at `α = 1` reads `h(1) = t`. The standalone recovery check
+builds the polynomial `1 + X + X²`, which has `h(1) = 1`. With `omitCoeff 0` the prover sends
+`(1, 1)`, and the verifier recovers `c₀ = 1 − 1 · (1 + 1) = 1`. The round and the loop also run
+directly, on `f₂ = 1 + x₀ + x₀x₁` with `τ = (1, 1)`: the claim is `f₂(1, 1) = 3 ≡ 1`, the honest
+round accepts it with both codecs, the plain round rejects `0`, and the loop with the challenges
+`1` and `0` ends at `f₂(1, 0) = 2 ≡ 0`. The zero-check accepts `g` with `τ = (1, 0)`, rejects
+`x₀ x₁` with `τ = (1, 1)`, where `τ₀ τ₁ = 1`, and accepts it with `τ = (1, 0)`, where
+`τ₀ τ₁ = 0`. There the zero-check runs the round and the loop inside it.
 
 The last checks instantiate completeness and soundness of the zero-check with Gruen's rounds over
-`ZMod 7`, with error `2 / 7 + 2 · 2 / 7`, and the check of a weighted round with `omitCoeff 0`,
-which always passes.
+`ZMod 7`, with error `2 / 7 + 2 · 2 / 7`, the check of a weighted round with `omitCoeff 0`, which
+always passes, and the log of the weighted loop over the Gruen summand.
+
+## Main definitions
+
+* `roundChallenge`, `loopChallenges`, `tauChallenge`, `reductionChallenges`,
+  `zeroCheckChallenges`: challenge handlers that answer fixed challenges.
+* `runRound`, `runLoop`, `runReduction`, `runZeroCheck`: honest runs of the weighted round, the
+  weighted loop, the reduction and the zero-check over `(oracleSummand K 2).eqFactored`.
+* `f`, `g`, `corner` over `ZMod 7`, and `f₂`, `g₂`, `corner₂` over `ZMod 2`: the test inputs.
+
+## Main results
+
+* `#guard_msgs` checks of the honest runs, the recovered constant coefficients, the decoded
+  transcript and the rejected claims.
+* `eval_sumcheckWith_checks_eqFactored`: the log of the weighted loop over the Gruen summand with
+  the plain codec, round `i` checking `(1 − τᵢ) gᵢ(0) + τᵢ gᵢ(1)` against its target.
+* `example`s instantiating completeness and soundness of the zero-check with `omitCoeff 0`, the
+  completeness of a weighted round, and the check that always passes.
 -/
 
 namespace Sumcheck.RelativeWeightedTest
@@ -145,8 +177,9 @@ section Seven
 /-- The test field `ZMod 7`. -/
 abbrev F := ZMod 7
 
-/-- `7` is prime, which gives `ZMod 7` its field structure. -/
-instance : Fact (Nat.Prime 7) := ⟨by decide⟩
+/-- `7` is prime, which gives `ZMod 7` its field structure. The instance is local to this
+section. -/
+local instance : Fact (Nat.Prime 7) := ⟨by decide⟩
 
 /-- The oracle summand over `F` with degree bound `2`. -/
 abbrev G : Summand F 2 := oracleSummand F 2
@@ -157,7 +190,8 @@ abbrev E : G.FinalEval := FinalEval.oracleSummand 2
 /-- The plain codec, which sends every coefficient. -/
 abbrev plain : Codec F 2 := .plain
 
-/-- The codec that omits `c₀`, as in Binius64's MLE-check and leanVM's eq rounds. -/
+/-- The codec that omits `c₀`. D21's survey reports this wire format for Binius64's MLE-check and
+leanVM's eq rounds. -/
 abbrev omit0 : Codec F 2 := Codec.omitCoeff 0
 
 /-- `f = 1 + 2x₀ + 3x₁ + x₀x₁`. -/
@@ -261,6 +295,48 @@ def corner : Input F 2 2 :=
     (runReduction omit0 ![3, 5] 2 5 corner).isSome &&
     runZeroCheck plain ![0, 5] 2 5 corner && runZeroCheck omit0 ![0, 5] 2 5 corner
 
+/-! #### The transcript decoder and the read-back theorems -/
+
+/-- The compressed transcript of the two-round loop with `omitCoeff 0` on `f` from the claim `3`
+with `τ = (3, 4)`: the messages `(6, 0)` and `(5, 0)` and the challenges `2` and `5`. -/
+def compressed : OracleTranscript (omit0.sumcheckProtocol 2) :=
+  ⟨![6, 0], (2 : F), ![5, 0], (5 : F), ⟨⟩⟩
+
+/-- The plain transcript that `compressed` decodes to. -/
+def decoded : OracleTranscript (sumcheckProtocol F 2 2) :=
+  G.eqFactored.decodeTranscript omit0 2 (3, ((), ![3, 4])) compressed
+
+-- The decoder recovers the constant coefficients `6` and `5`, the decoded messages are the honest
+-- `6 + 6X` and `5 + 5X`, and the challenges stay `2` and `5`.
+/-- info: true -/
+#guard_msgs in
+#eval
+  let g₀ := sumcheckMessages F 2 2 decoded 0
+  let g₁ := sumcheckMessages F 2 2 decoded 1
+  g₀.val.coeff 0 == 6 && g₀.val.coeff 1 == 6 && g₀.val.coeff 2 == 0 &&
+    g₁.val.coeff 0 == 5 && g₁.val.coeff 1 == 5 && g₁.val.coeff 2 == 0 &&
+    List.ofFn (sumcheckChallenges F 2 2 decoded) == [2, 5]
+
+-- The loop with `omitCoeff 0` on the compressed transcript and the plain loop on the decoded
+-- transcript make the same checks and output the same target and statement (`eval_sumcheckWith`).
+-- Both accept, and the target is `2`.
+/-- info: true -/
+#guard_msgs in
+#eval
+  let a := (G.eqFactored.sumcheckWith omit0 2 Unit (3, ((), ![3, 4]))).eval f compressed
+  let b := (G.eqFactored.sumcheckWith .plain 2 Unit (3, ((), ![3, 4]))).eval f decoded
+  a.1 == b.1 && a.2.1.1 == b.2.1.1 && a.1.map (·.holds) == [true, true] && a.2.1.1 == 2 &&
+    a.2.2.val.eval Fin.elim0 == b.2.2.val.eval Fin.elim0
+
+-- On the decoded transcript with the false initial target `4`, the first check fails and the
+-- second passes, and the final target is still `2`, as `eval_sumcheckWith_checks` and
+-- `eval_sumcheckWith_target` state.
+/-- info: true -/
+#guard_msgs in
+#eval
+  let b := (G.eqFactored.sumcheckWith .plain 2 Unit (4, ((), ![3, 4]))).eval f decoded
+  b.1.map (·.holds) == [false, true] && b.2.1.1 == 2 && sumcheckTarget F 2 2 4 decoded == 2
+
 /-! #### Security -/
 
 /-- **Completeness of the zero-check with `omitCoeff 0`** over `G` with two variables. -/
@@ -305,6 +381,23 @@ example {R : Type} [CommRing R] [DecidableEq R] (α t : R) (msg : Fin 2 → R) :
       t - α * (msg 0 + msg 1) := by
   rw [Codec.omitCoeff_zero_decode_gruen_coeff_zero, Fin.sum_univ_two]
 
+/-- **The log of the weighted loop over the Gruen summand.** With the plain codec, on every
+transcript, round `i` checks `(1 − τᵢ) gᵢ(0) + τᵢ gᵢ(1)` against its target, where `τ` is the
+point of the input statement. It is `WeightedSummand.eval_sumcheckWith_checks` with the grid and
+the weights of `G.eqFactored`. -/
+theorem eval_sumcheckWith_checks_eqFactored {R : Type} [CommRing R] [DecidableEq R]
+    [Nontrivial R] {degG : ℕ} (G : Summand R degG) (n : ℕ) (W : Type) (t : R) (g : G.Stmt n)
+    (τ : Fin n → R) (o : (G.Oracle n).Data)
+    (tr : OracleTranscript (sumcheckProtocol R degG n)) :
+    ((G.eqFactored.sumcheckWith .plain n W (t, (g, τ))).eval o tr).1 =
+      List.ofFn fun i => ⟨"sum", decide
+        ((1 - τ i) * evaluate R degG (sumcheckMessages R degG n tr i) 0 +
+            τ i * evaluate R degG (sumcheckMessages R degG n tr i) 1 =
+          sumcheckRoundTargets R degG n t tr i)⟩ := by
+  erw [WeightedSummand.eval_sumcheckWith_checks]
+  simp only [eqFactored_weight, eqFactored_grid, Fin.sum_univ_two, Matrix.cons_val_zero,
+    Matrix.cons_val_one]
+
 /-! ### Over `ZMod 2` -/
 
 section Two
@@ -323,6 +416,33 @@ def g₂ : Input (ZMod 2) 2 2 :=
 /-- `x₀ x₁` over `ZMod 2`. -/
 def corner₂ : Input (ZMod 2) 2 2 :=
   ⟨CMvPolynomial.X 0 * CMvPolynomial.X 1, by decide +kernel⟩
+
+/-- `f₂ = 1 + x₀ + x₀ x₁` over `ZMod 2`. -/
+def f₂ : Input (ZMod 2) 2 2 :=
+  ⟨1 + CMvPolynomial.X 0 + CMvPolynomial.X 0 * CMvPolynomial.X 1, by decide +kernel⟩
+
+-- With `τ = (1, 1)` the claim is `f₂(1, 1) ≡ 1`. The honest round accepts it with both codecs
+-- and the challenge `1`, and outputs the claim `1`. The plain round rejects the false claim `0`,
+-- and the round with `omitCoeff 0` accepts it.
+/-- info: true -/
+#guard_msgs in
+#eval
+  f₂.val.eval ![1, 1] == 1 &&
+    ([plain₂, omit0₂].all fun C =>
+      match runRound C 1 ![1, 1] f₂ 1 with
+      | some ((t, _), _) => t == 1
+      | none => false) &&
+    (runRound plain₂ 0 ![1, 1] f₂ 1).isNone && (runRound omit0₂ 0 ![1, 1] f₂ 1).isSome
+
+-- The honest loop with the challenges `1` and `0` accepts with both codecs and ends at the claim
+-- `f₂(1, 0) ≡ 0`, the value of the final oracle.
+/-- info: true -/
+#guard_msgs in
+#eval
+  [plain₂, omit0₂].all fun C =>
+    match runLoop C 1 ![1, 1] f₂ 1 0 with
+    | some ((t, _), o) => t == 0 && t == f₂.val.eval ![1, 0] && o.val.eval Fin.elim0 == t
+    | none => false
 
 -- Gruen's rule at `α = 1` reads `h(1) = t`. For `h = 1 + X + X²`, the prover sends `(1, 1)` with
 -- `omitCoeff 0`, and the verifier recovers `c₀ = 1 − 1 · (1 + 1) = 1` from the claim `1`.
