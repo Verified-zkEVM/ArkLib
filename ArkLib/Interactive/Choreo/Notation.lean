@@ -50,6 +50,12 @@ witness), and `data` is the data of the oracles in scope.
 * `verifier checks "name" : φ` expands to `Choreo.check "name" (decide φ) k`.
 * `output e, oracles M, witness e'` expands to
   `Choreo.proverUpdate (fun w data => pure e') (Choreo.finish M.weaken (pure e))`.
+* `output e, oracles (M₁, …, Mₖ), witness e'`, with a tuple of `k ≥ 2` oracle maps, expands like
+  the line with `oracles M`, where `Choreo.finish` receives the right-nested pair
+  `(OracleMap.weaken M₁).pair (… ((OracleMap.weaken Mₖ₋₁).pair (OracleMap.weaken Mₖ)))`
+  (`OracleMap.pair`). If `Mᵢ` maps to the bundle `Bᵢ`, the output oracles are
+  `B₁.sum (… (Bₖ₋₁.sum Bₖ))`. The script `output x, oracles (o, Z)` thus keeps the input oracles
+  `o` and adds the oracle `Z`. A parenthesized single map `(M)` is the map `M`.
 
 In this module, a *move* is a `prover sends`, `verifier sends challenge`, `run` or `repeat` line.
 The final computation is the suffix of the block after its last move, which ends in the `output`
@@ -112,7 +118,9 @@ the `run` or `repeat` line may reuse the name of the input, for example
   the oracles in scope to the input oracles of `e`. A `run` line after an oracle message of the
   block needs it, since `e` starts from the input oracles alone. A `run` line can need it even
   without an oracle message before it, when the input oracles of `e` differ from the oracles in
-  scope.
+  scope. A tuple `using (M₁, …, Mₖ)` of `k ≥ 2` oracle maps expands as in the `oracles` clause
+  of the `output` line, to the right-nested pair of the moved maps. The line `run e using (o, Z)`
+  runs `e` on the input oracles `o` and the oracle `Z`.
 * `repeat i < n from x₀, statement T, oracles B, witness W, protocol p`, followed by an indented
   body and more lines, expands to
   `Choreo.repeatUp (T := fun (i : ℕ) => T) (B := fun (i : ℕ) => B) (W := fun (i : ℕ) => W)`
@@ -175,9 +183,14 @@ only. The names of oracles and of the witness mean different things to the two p
   occurs in the expression. Since the test for an occurrence does not look at binders, a local
   variable of the same name inside the expression also adds this `let`, which the local variable
   then shadows.
-* In a verifier line and in the `oracles M` clause of the `output` line, an oracle name stands for
-  query access, an `OracleMap` from the oracles in scope. The verifier can query it but cannot
-  read it.
+* In a verifier line, in the `oracles M` clause of the `output` line and in the `using M` clause
+  of a `run` line, an oracle name stands for query access. It is an `OracleMap` from the oracles
+  in scope at the line that names the oracle. The verifier can query it but cannot read it.
+  Lines that add oracles enlarge the scope. A verifier line queries a map through
+  `VerifierComp.query`, and the two clauses apply `OracleMap.weaken`. Both move the map to the
+  current scope. In the clauses, each component of a tuple `(M₁, …, Mₖ)` is moved on its own.
+  The output oracles `(o, Z)` therefore need no `o.weaken` for the input oracles `o`, although
+  `o` was named before the scope grew by `Z`.
 * The witness is bound only in prover expressions.
 
 A name that rebinds an oracle or the witness would therefore have two meanings. It would refer to
@@ -190,7 +203,8 @@ results) may be reused. The new value shadows the old one for both parties, as i
 The clauses of the `output` line see different names. The output statement `e` is the result of
 the verifier's final computation. It sees the answers of the queries and the results of the
 `verifier runs` lines after the last move. The `oracles M` and `witness e'` clauses lie outside
-that computation, and the macro rejects them if they mention such an answer or result.
+that computation, and the macro rejects them if they mention such an answer or result. In a
+tuple `oracles (M₁, …, Mₖ)` the check applies to every component.
 
 The types in the `oracles` and `witness` clauses of an `input` or `run` line are terms that the
 line passes to `withInputOracles`. The expansion puts them inside `fun pat =>` (or inside the
@@ -236,10 +250,10 @@ about it is correct.
 
 * **The translation.** The macro works line by line on the syntax: each line becomes the
   constructor or the verifier step that the list above gives. It also inserts the helper terms of
-  that list: `withInputOracles`, `OracleMap.weaken`, `VerifierComp.ofFn`, `decide`, and
-  `inferInstance` for an omitted `using` clause, which Lean resolves by instance search. It names
-  a check without a label by the source text of the condition. Lean elaborates the terms written
-  in a line, including any `by` blocks, as written.
+  that list: `withInputOracles`, `OracleMap.weaken`, `OracleMap.pair`, `VerifierComp.ofFn`,
+  `decide`, and `inferInstance` for an omitted `using` clause, which Lean resolves by instance
+  search. It names a check without a label by the source text of the condition. Lean elaborates
+  the terms written in a line, including any `by` blocks, as written.
 * **Information flow.** In the elaborated term, `Choreo.send` and `Choreo.sendOracle` pass the
   oracle data only to the prover's message function. The witness is an argument of the prover's
   functions only. The verifier's part of the script receives the public messages, the
@@ -327,7 +341,14 @@ as stated above.
 * `oracles M` expands to `OracleMap.weaken M`, which infers the scope that `M` starts from. A map
   built from oracle names, such as `g` or `M.comp g`, has that scope in its type. A map built
   without them, such as `OracleMap.id B`, has only a bundle in its type: give it a type of the
-  form `OracleMap c.bundle B` for a scope `c`.
+  form `OracleMap c.bundle B` for a scope `c`. The same holds for each component of a tuple
+  `oracles (M₁, …, Mₖ)` and for the `using` clause. A pair written by hand in the clause, such as
+  `oracles o.weaken.pair Z`, is itself weakened, along the identity of the current scope.
+  `OracleMap.comp_id` shows that this changes no map, but the script is then not equal by `rfl` to
+  the one with `oracles (o, Z)`.
+* The macro detects a tuple by its syntax, `(M₁, …, Mₖ)` with `k ≥ 2`, in the `oracles` clause of
+  the `output` line and in the `using` clause. An `OracleMap` is not a product, and a tuple in
+  these clauses could not elaborate before the notation accepted it.
 -/
 
 @[expose] public section
@@ -417,7 +438,8 @@ syntax (name := checkLine) &"verifier " &"checks " (str " : ")? term : protocolL
 
 /-- `output e, oracles M, witness e'`: the output statement is `e`, the output oracles are `M`
 and the prover's private state at the end is `e'`. Both clauses are optional. The statement `e`
-may use the answers of queries after the last move; the clauses `M` and `e'` may not. -/
+may use the answers of queries after the last move; the clauses `M` and `e'` may not. The oracle
+map `M` may be a tuple `(M₁, …, Mₖ)` of maps, whose output oracles are the sum of their bundles. -/
 syntax (name := outputLine) &"output " term (atomic(", " &"oracles ") term)?
   (atomic(", " &"witness ") term)? : protocolLine
 
@@ -427,8 +449,9 @@ state at its end, for the lines below. The part up to `←` is optional, and so 
 and their types. `B` is the bundle of the output oracles of `e`, and `W` is the type of the
 prover's state at its end. The oracle map `M` goes from the oracles in scope to the input oracles
 of `e`. A `run` line needs it after an oracle message of the block. It also needs it when the input
-oracles of `e` differ from the oracles in scope, even with no oracle message before it. As the
-last line of a block, `run e` is the block's output and names nothing. -/
+oracles of `e` differ from the oracles in scope, even with no oracle message before it. The map `M`
+may be a tuple `(M₁, …, Mₖ)` of maps, which runs `e` on the sum of their bundles. As the last line
+of a block, `run e` is the block's output and names nothing. -/
 syntax (name := runScriptLine) &"run "
   (atomic(term (atomic(", " &"oracles ") ident (" : " term)?)?
     (atomic(", " &"witness ") ident (" : " term)?)? " ← "))?
@@ -582,6 +605,20 @@ private meta def proverFun (oracles : Array Ident) (wit : Ident) (uses : Syntax)
     if (findIdent n.getId uses).isSome then
       body ← `(let $n := (OracleMap.weaken $n).f data; $body)
   `(fun $wit data => $body)
+
+/-- The oracle map of the `oracles` clause of an `output` line or of the `using` clause of a `run`
+line, moved to the current scope. A tuple `(M₁, …, Mₖ)` of `k ≥ 2` maps gives the right-nested
+pair of the moved maps, `(OracleMap.weaken M₁).pair (… (OracleMap.weaken Mₖ))`. Any other term
+`M`, including a parenthesized `(M)`, gives `OracleMap.weaken M`. -/
+private meta def weakenMap (M : Term) : MacroM Term := do
+  match M with
+  | `(($M₁, $Ms,*)) =>
+    let Ms : Array Term := #[M₁] ++ Ms.getElems
+    let mut acc ← `(OracleMap.weaken $(Ms.back!))
+    for Mi in Ms.pop.reverse do
+      acc ← `(OracleMap.pair (OracleMap.weaken $Mi) $acc)
+    return acc
+  | _ => `(OracleMap.weaken $M)
 
 /-- The names of a script so far. The first component lists the names of the oracles and of the
 witness in scope, each with a description for error messages. The second lists every name the
@@ -771,7 +808,7 @@ private meta partial def expand (ctx : Ctx) : List Syntax → MacroM Term
     unless isMove stx || rest.any isMove do
       let (comp, M, w) ← finalComp names stale #[] (stx :: rest)
       let out ← match M with
-        | some M => `(OracleMap.weaken $M)
+        | some M => weakenMap M
         | none => `(OracleMap.toEmpty _)
       let fin ← `(Choreo.finish $out $comp)
       return ← match w with
@@ -863,7 +900,7 @@ private meta partial def expandRun (ctx : Ctx) (stx : Syntax) (rest : List Synta
     else some (⟨stx[1][0]⟩, clauseName stx[1][1], clauseName stx[1][2])
   if let some (pat, _, _) := named then checkStale ctx.stale pat
   let s₁ ← match M with
-    | some M => `(Choreo.mapBundle ($e $(ctx.cur)) (OracleMap.weaken $M))
+    | some M => `(Choreo.mapBundle ($e $(ctx.cur)) $(← weakenMap M))
     | none =>
       if ctx.extended then
         Macro.throwErrorAt stx "a `run` line after an oracle message of the block needs \

@@ -347,7 +347,7 @@ written above, and `roundWith_plain` by `rfl`, with `Codec.plain` an ordinary `d
 during elaboration and instance search, and both equalities still hold by `rfl`. Then
 `Codec.plain.roundProtocol` is `roundProtocol R deg` by `rfl`, and the loop's protocol is
 `sumcheckProtocol R deg n` by `rfl`. The notation emits `Choreo.send`,
-`Choreo.challenge` and `Choreo.check "sum" (decide φ)` (`Choreo/Notation.lean:800-817`), and both
+`Choreo.challenge` and `Choreo.check "sum" (decide φ)` (`Choreo/Notation.lean:837-854`), and both
 checks decide the same proposition with the same `DecidableEq R` once the identity decoder
 reduces. The loop's equality holds the same way: PR 1 proves both equalities by `rfl`, and both
 also elaborate by `rfl` in a module that imports PR 1. Because the codecs are reducible, instance

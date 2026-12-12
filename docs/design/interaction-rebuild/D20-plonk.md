@@ -185,11 +185,11 @@ through the circuit endpoints of section 6.5.
 The stage blocks, written in the notation:
 
 ```lean
--- Choreo.attachWitness (wireInterface ix): line 1 (AttachWitness.lean:78)
+-- Choreo.attachWitness (wireInterface ix): line 1 (AttachWitness.lean:79)
 protocol
   input x, oracles M, witness w
   prover sends oracle z : Wires ix using wireInterface ix := w
-  output x, oracles M.weaken.pair z, witness ()
+  output x, oracles (M, z), witness ()
 
 -- copyFingerprint ix: line 2, PLONK-specific (section 4.2)
 protocol
@@ -201,7 +201,7 @@ protocol
 protocol
   input s, oracles o
   prover sends oracle Z : F<N := G.honestAccumulator s o
-  output s, oracles o.weaken.pair Z
+  output s, oracles (o, Z)
 
 -- polys.generatorBatch G B hB: line 4 with G = powerBatchGenerator F 3, generic (section 4.4)
 protocol
@@ -275,10 +275,10 @@ pointwise evaluation lemmas `eval_gate`, `eval_recurrence` and `eval_boundary`
 (`Choreo/Context.lean:263`) along the weakening `weakenT` of the input handles. `mapBundle` changes
 handles only and keeps the read sequence, and `VerifierComp.eval_mapBundle` (`:307`) carries the law
 across. The notation passes the program of a `verifier runs` line through as written
-(`Choreo/Notation.lean:248–250`). The verifier therefore makes six queries, in this order:
+(`Choreo/Notation.lean:262–264`). The verifier therefore makes six queries, in this order:
 `a₀(ζ)`, `a₁(ζ)`, `a₂(ζ)`, `Z(ζ)`, `Z(ωζ)`, `t(ζ)`.
 
-`Choreo.eval` does not see the number or order of queries (`Choreo/Notation.lean:255–266`). The test
+`Choreo.eval` does not see the number or order of queries (`Choreo/Notation.lean:269–280`). The test
 of PR 4 runs the compiled decision program `(Choreo.oracleVerifier (plonk ix)).verify x view`
 (`Choreo/Public.lean:440–450`) on a concrete view under an interpreter that records each query as a
 slot tag and a point. It asserts that the log is exactly
@@ -610,7 +610,7 @@ def circuitRelation (ix : Index F) (q : (Fin ix.ℓ → F) × OracleBundle.empty
 ```
 
 `wireLanguage` holds exactly when `wireRelation` holds for the sent table. This is the pointwise
-hypothesis `hL` of `attachWitness_bind_extractAlong` (`AttachWitness.lean:178`): membership of
+hypothesis `hL` of `attachWitness_bind_extractAlong` (`AttachWitness.lean:179`): membership of
 `(x, ((), a))` in `wireLanguage ix` gives `wireRelation ix (x, ()) a`, by definition.
 
 ### 6.2 Theorems
@@ -953,7 +953,7 @@ theorem Choreo.CompleteOutside.precompose (h : CompleteOutside s relIn relOut ba
     CompleteOutside (fun x => .proverUpdate (fun w d => pure (step (x, d) w)) (s x)) relIn' relOut bad
 ```
 
-`precompose` follows from `jointRunAux_proverUpdate`, which `AttachWitness.lean:105` already uses.
+`precompose` follows from `jointRunAux_proverUpdate`, which `AttachWitness.lean:106` already uses.
 
 **Appending bad events.** `Security/RoundByRound/BadEvents.lean` gains two constructions. Both are
 generic in the roles:
@@ -1076,7 +1076,7 @@ transcript-only family that covers both bits (two of two), with a decidable pred
 
 | After line | Claim | Honest relation | Stage theorem |
 |---|---|---|---|
-| 1 | the wires satisfy the circuit | `wireLanguage` | `attachWitness_perfectlyComplete` (`AttachWitness.lean:100`) |
+| 1 | the wires satisfy the circuit | `wireLanguage` | `attachWitness_perfectlyComplete` (`AttachWitness.lean:101`) |
 | 2 | `gate` vanishes, the products agree, no denominator factor is zero | outside `BadChallenge` | `copyFingerprint_completeOutside` |
 | 3 | `gate` vanishes, `Z(1) = 1`, the recurrence vanishes | `(accumulatorFactors ix).outLanguage H` | `grandProduct_perfectlyComplete` |
 | 4 | `B` vanishes on `H` | `(plonkBatch ix).language H` | `powerBatch_perfectlyComplete` |
@@ -1090,10 +1090,10 @@ transcript-only family that covers both bits (two of two), with a decidable pred
 its bad events (`oracleVerifier_rbrSoundness_of_badEvents`, `Security/Implications/BadEvents.lean:147`)
 between the claims of the seam table. `rbrSoundness_bind` composes lines 2 to 5 into
 `plonkAfterWitness_rbrSoundness`, with the two set equalities of section 4.6 at the seams.
-`attachWitness_rbrSoundness` (`AttachWitness.lean:149`) adds line 1.
+`attachWitness_rbrSoundness` (`AttachWitness.lean:150`) adds line 1.
 `soundness_of_rbrSoundness_le` and `sum_plonkError_le` give `plonk_soundness`.
 
-**Knowledge.** `attachWitness_bind_extractAlong` (`AttachWitness.lean:178`) applied to
+**Knowledge.** `attachWitness_bind_extractAlong` (`AttachWitness.lean:179`) applied to
 `plonkAfterWitness_rbrSoundness` and the pointwise `hL` of section 6.1 gives `plonk_extractAlong`.
 `plonk_rbrKnowledgeSoundness` forgets the extractor equation. Section 6.3 gives the straight-line
 theorems. Section 6.5 maps the certificate to the circuit relation.

@@ -48,6 +48,12 @@ Each script below is written in the `protocol` notation and checked in up to thr
     oracle or witness name of its own line, or an oracle or witness name from before a `run` line,
     and a typed name that reuses another name. The statement pattern of the line is in scope in
     its types.
+11. Tuples of oracle handles in the `oracles` clause of the `output` line and in the `using`
+    clause of a `run` line. A script with a tuple of two or three handles equals by `rfl` the
+    hand-written script with the right-nested pair of the weakened handles. A tuple component
+    that names a query answer after the last move is rejected. A run of a script with three
+    output oracles reads each component of the output data. It also answers one query to each
+    component through the verifier's output map.
 -/
 
 open Interactive Interactive.Choreo Interaction OracleComp
@@ -941,5 +947,143 @@ def typedReuseOracle : OracleScript Unit natSlot.bundle ℕ natSlot.bundle Oracl
     output f, oracles f
 
 end Typed
+
+/-! ### 11. Tuples of oracle handles -/
+
+section Tuples
+
+/-- The protocol of `pairPP`: one oracle message `ℕ → ℕ`. -/
+abbrev pairProto : OracleProtocol :=
+  OracleProtocol.oracle (ℕ → ℕ) inferInstance OracleProtocol.done
+
+/-- A script that keeps its input oracle `f` and adds the oracle `g` it sends. -/
+def pairPP : OracleScript ℕ natSlot.bundle ℕ (natSlot.bundle.sum natSlot.bundle) pairProto :=
+  protocol
+    input x, oracles f
+    prover sends oracle g : ℕ → ℕ := fun q => f q + x
+    output x, oracles (f, g)
+
+/-- The tuple `(f, g)` expands to the pair of the weakened handles. -/
+example : pairPP = (fun x => withInputOracles fun f =>
+    Choreo.sendOracle (ℕ → ℕ) inferInstance
+      (fun w data => let f := (OracleMap.weaken f).f data; pure (fun q => f q + x, w)) fun g =>
+        Choreo.finish ((OracleMap.weaken f).pair (OracleMap.weaken g)) (pure x) :
+      OracleScript ℕ natSlot.bundle ℕ (natSlot.bundle.sum natSlot.bundle) pairProto) :=
+  rfl
+
+/-- The protocol of `triplePP`: two oracle messages `ℕ → ℕ`. -/
+abbrev tripleProto : OracleProtocol :=
+  OracleProtocol.oracle (ℕ → ℕ) inferInstance
+    (OracleProtocol.oracle (ℕ → ℕ) inferInstance OracleProtocol.done)
+
+/-- A script that keeps its input oracle `f`, adds the oracles `g` and `h` it sends, and queries
+`h` after the last move. Each handle comes from a different scope. -/
+def triplePP :
+    OracleScript ℕ natSlot.bundle ℕ (natSlot.bundle.sum (natSlot.bundle.sum natSlot.bundle))
+      tripleProto :=
+  protocol
+    input x, oracles f
+    prover sends oracle g : ℕ → ℕ := fun q => f q + x
+    prover sends oracle h : ℕ → ℕ := fun q => 2 * g q
+    verifier queries a : ℕ := h (1 : ℕ)
+    output x + a, oracles (f, g, h)
+
+/-- The tuple `(f, g, h)` expands to the right-nested pair of the weakened handles. -/
+example : triplePP = (fun x => withInputOracles fun f =>
+    Choreo.sendOracle (ℕ → ℕ) inferInstance
+      (fun w data => let f := (OracleMap.weaken f).f data; pure (fun q => f q + x, w)) fun g =>
+    Choreo.sendOracle (ℕ → ℕ) inferInstance
+      (fun w data => let g := (OracleMap.weaken g).f data; pure (fun q => 2 * g q, w)) fun h =>
+        Choreo.finish ((OracleMap.weaken f).pair ((OracleMap.weaken g).pair (OracleMap.weaken h)))
+          (VerifierComp.query h (1 : ℕ) >>= fun (a : ℕ) => pure (x + a)) :
+      OracleScript ℕ natSlot.bundle ℕ (natSlot.bundle.sum (natSlot.bundle.sum natSlot.bundle))
+        tripleProto) :=
+  rfl
+
+/-- On the messages `g` and `h`, the script makes no check, outputs `x + h 1` and the oracle
+data `(f, (g, h))`. -/
+theorem eval_triplePP (x : ℕ) (f g h : ℕ → ℕ) :
+    (triplePP x).eval f ⟨g, ⟨h, ⟨⟩⟩⟩ = ([], x + h 1, (f, (g, h))) :=
+  rfl
+
+/-- A script on two input oracles that queries each at the statement `x` and outputs the sum. -/
+def sumBoth : OracleScript ℕ (natSlot.bundle.sum natSlot.bundle) ℕ .empty OracleProtocol.done :=
+  protocol
+    input x, oracles fg
+    verifier runs a : ℕ :=
+      VerifierComp.query ((OracleMap.fst natSlot.bundle natSlot.bundle).comp fg) x
+    verifier runs b : ℕ :=
+      VerifierComp.query ((OracleMap.snd natSlot.bundle natSlot.bundle).comp fg) x
+    output a + b
+
+/-- A script that sends `g` and runs `sumBoth` on its input oracle `f` and on `g`. -/
+def usingPP : OracleScript ℕ natSlot.bundle ℕ .empty pairProto :=
+  protocol
+    input x, oracles f
+    prover sends oracle g : ℕ → ℕ := fun q => f q + x
+    run sumBoth using (f, g)
+
+/-- The tuple `using (f, g)` expands to the pair of the weakened handles. -/
+example : usingPP = (fun x => withInputOracles fun f =>
+    Choreo.sendOracle (ℕ → ℕ) inferInstance
+      (fun w data => let f := (OracleMap.weaken f).f data; pure (fun q => f q + x, w)) fun g =>
+        Choreo.mapBundle (sumBoth x) ((OracleMap.weaken f).pair (OracleMap.weaken g)) :
+      OracleScript ℕ natSlot.bundle ℕ .empty pairProto) :=
+  rfl
+
+/-- On the message `g`, `sumBoth` reads `f` and `g` at `x`. -/
+theorem eval_usingPP (x : ℕ) (f g : ℕ → ℕ) :
+    (usingPP x).eval f ⟨g, ⟨⟩⟩ = ([], f x + g x, ()) :=
+  rfl
+
+-- A component of the tuple cannot name the answer `a` of a query after the last move.
+/--
+error: `a` is the answer of a query after the last move. The output statement can use it, but the
+`oracles` and `witness` clauses cannot.
+-/
+#guard_msgs (error, drop warning) in
+def finalAnswerInTuple :
+    OracleScript ℕ natSlot.bundle ℕ (natSlot.bundle.sum natSlot.bundle) pairProto :=
+  protocol
+    input x, oracles f
+    prover sends oracle g : ℕ → ℕ := fun q => f q + x
+    verifier queries a : ℕ := g (1 : ℕ)
+    output x, oracles (f, a)
+
+/-- The challenge handler of `tripleProto`, which has no challenges. -/
+def tripleChallenges : QueryImpl (challengeSpec oracleRoles tripleProto) Id where
+  toFun
+  | ⟨.inl _, h⟩ => nomatch h
+  | ⟨.inr ⟨_, .inl _⟩, h⟩ => nomatch h
+  | ⟨.inr ⟨_, .inr ⟨_, n⟩⟩, _⟩ => n.elim
+
+/-- The honest run of `triplePP` on the statement `x` and the input oracle `q ↦ 10 + q`. It
+returns four values. The first is the prover's output statement. The second and the third are the
+prover's and the verifier's output oracle data, each component read at `5`. The last are the
+answers to the query `5` to each component through the verifier's output map, against the input
+oracle and the messages of the run. -/
+def tripleRun (x : ℕ) : ℕ × List ℕ × List ℕ × List ℕ :=
+  let f : ℕ → ℕ := fun q => 10 + q
+  let o := Id.run (simulateQ (detUnifImpl + tripleChallenges)
+    ((Interactive.Choreo.oracleReduction triplePP).runOutcome x f ()))
+  let m := (Interactive.Choreo.oracleVerifier triplePP).outputMap x (toView _ o.1)
+  let answers := OracleBundle.answer (pathBundle natSlot.bundle tripleProto _)
+    (f, viewMessages _ o.1)
+  let a₁ : ℕ := Id.run (simulateQ answers (m.impl (.inl (5 : ℕ))))
+  let a₂ : ℕ := Id.run (simulateQ answers (m.impl (.inr (.inl (5 : ℕ)))))
+  let a₃ : ℕ := Id.run (simulateQ answers (m.impl (.inr (.inr (5 : ℕ)))))
+  let d := o.2.1.1.2
+  (o.2.1.1.1, [d.1 5, d.2.1 5, d.2.2 5],
+    ((o.2.2.map Prod.snd).map fun d => [d.1 5, d.2.1 5, d.2.2 5]).getD [], [a₁, a₂, a₃])
+
+-- With `x = 2` and `f q = 10 + q`: the prover sends `g q = f q + 2 = 12 + q` and
+-- `h q = 2 * g q = 24 + 2 * q`, and the output statement is `x + h 1 = 2 + 26 = 28`. At `5` the
+-- three output oracles give `f 5 = 15`, `g 5 = 17` and `h 5 = 34`, in the prover's data, in the
+-- verifier's data and as query answers.
+/-- info: true -/
+#guard_msgs in
+#eval tripleRun 2 == (28, [15, 17, 34], [15, 17, 34], [15, 17, 34])
+
+end Tuples
 
 end Choreo.NotationTests
