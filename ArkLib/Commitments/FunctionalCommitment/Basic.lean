@@ -37,6 +37,12 @@ which `FunctionalCommitment.ChallengeSampler.uniform` samples using
 The security games are in `ArkLib.Commitments.FunctionalCommitment.Security`, and the
 one-message constructor is in `ArkLib.Commitments.FunctionalCommitment.OneMessage`.
 
+Schemes, provers, verifiers and games are executable programs. The winning events, advantages
+and security predicates are mathematical statements about their runs. The security games share
+the winning events of the paper definitions but quantify over a given adversary class at fixed
+parameters with one error. The papers quantify over families of size-bounded circuits.
+`ArkLib.Commitments.FunctionalCommitment.Security` lists the differences.
+
 ## References
 
 * [Kate, A., Zaverucha, G. M., and Goldberg, I.,

@@ -7,6 +7,7 @@ module
 
 public import ArkLib.Commitments.FunctionalCommitment.Basic
 public import ArkLib.Interactive.Security.Model
+public import ArkLib.Security.PrivateCoins
 public import ToMathlib.Control.Monad.Fold
 public import VCVio.OracleComp.SimSemantics.StateT.Basic
 
@@ -18,12 +19,14 @@ commitments. Both games give the public parameters to the chooser or adversary.
 
 ## Running a game
 
-A game is a program `OracleComp (unifSpec + ambient) Bool`. `runGame init impl` interprets it in
-`StateT σ ProbComp`: `unifSpec` queries pass through to `ProbComp` and `ambient` queries go to the
-stateful implementation `impl`, whose initial state `init` samples. The same state serves every
-phase of the game. A random oracle therefore answers the commit phase and the opening phase
-consistently. Without a shared oracle (`ambient = emptySpec0`), `runGame_emptySpec0` reduces a
-game to `init` followed by the program run on coins alone (`coinsImpl`).
+A game is a program over `unifSpec + ambient`. `runGame init impl` runs it as VCVio's
+`StatefulOracle.experiment` with the handler `ambientImpl impl`, which is ArkLib's
+`QueryImpl.withUniformCoins impl`: `unifSpec` queries pass through to `ProbComp`, and `ambient`
+queries go to the stateful implementation `impl`, whose initial state `init` samples. The same
+state serves every phase of the game. A random oracle therefore answers the commit phase and the
+opening phase consistently. Without a shared oracle (`ambient = emptySpec0`),
+`runGame_emptySpec0` reduces a game to `init` followed by the program run on coins alone
+(`coinsImpl`).
 
 The verifier can query only `ambient` and cannot call the private-coin oracle. The games take a
 challenge sampler `chal` as a parameter. The paper notions assume uniform challenges, which
@@ -31,20 +34,47 @@ challenge sampler `chal` as a parameter. The paper notions assume uniform challe
 runs the prover against `chal q` and returns the verifier's decision as a computation. The
 fixed-claim binding game runs all opening interactions before it runs the decisions.
 
+## Executable runs and mathematical events
+
+The games and experiments are executable programs. The correctness game returns the verifier's
+decision. The fixed-claim binding game returns a `BindingOutcome`: the claims and whether the
+verifier accepted every opening. The winning event `BindingOutcome.Wins` is a proposition: every
+opening was accepted and the claims are not `ConsistentData`, that is, no data answers all of
+them. In general no algorithm decides whether such data exists. The game therefore reports the
+claims and leaves the event to the probability. The advantage `fixedClaimBindingAdvantage` is the
+probability of this event in `ℝ≥0∞`. The advantages and the predicates `Correctness`,
+`FixedDataCorrectness` and `FixedClaimBinding` are mathematical statements about the runs.
+
 ## Games
 
 * `correctnessExperiment` gives `pp` to the chooser, who supplies data `d` and a continuation.
   The honest committer commits to `d`, the continuation sees `cm` and chooses `q`, and the
   honest prover opens `cm` to `I.answer d q`. `Correctness Adv ε` requires acceptance with
-  probability at least `1 - ε` for every chooser in `Adv` ([KZG10] Definition 5, evaluation
-  clause).
+  probability at least `1 - ε` for every chooser in `Adv`.
 * `fixedClaimBindingExperiment L` gives `pp` to the adversary, who returns a commitment `cm`
   and fixes every claim and opening prover before any opening runs. The adversary wins when
   the verifier accepts every opening and no data agrees with all claimed answers.
   `FixedClaimBinding L Adv ε` bounds the advantage of each adversary in `Adv` by `ε`.
 
-For one-message openings, which have no challenges, fixed-claim binding is [CGKY25] Definition
-3.17. For interactive openings it is weaker than the joint game planned for a later PR.
+## Relation to the papers
+
+The winning event of the fixed-claim binding game is the event of function binding in [CGKY25]
+Definition 3.17: one commitment, every opening accepted, and no data consistent with all claims.
+`Correctness` with error `0` describes the evaluation clause of correctness in [KZG10]
+Definition 5, the acceptance of honest openings. The predicates here differ from the paper
+definitions in the following ways.
+
+* `Correctness`, `FixedDataCorrectness` and `FixedClaimBinding` quantify over a given class
+  `Adv` of choosers or adversaries at fixed parameters, with one error `ε`. The papers quantify
+  over all security parameters and over families of size-bounded circuits.
+* An empty class satisfies any bound. Every scheme, even one that always rejects or always
+  accepts, is correct and binding against the empty class.
+* Correctness averages over setup and the chooser. With positive error or a class that omits some
+  constant choosers it is weaker than the requirement that every honest opening is accepted.
+* For one-message openings, which have no challenges, the fixed-claim game has the shape of the
+  game in [CGKY25] Definition 3.17. The interactive variant, for openings with challenges, and
+  the joint game planned for a later PR are extensions that the papers do not define. For
+  interactive openings the fixed-claim game is weaker than the joint game.
 
 The planned extraction game uses the query interface. The extractor outputs data `d` at
 commitment time, and the adversary wins if the verifier accepts an opening of `(q, r)` with
@@ -70,16 +100,25 @@ variable {ι : Type} {ambient : OracleSpec.{0, 0} ι} {Data : Type} {I : OracleI
 section Run
 
 /-- The handler of a game: `unifSpec` queries pass through to `ProbComp`, and `ambient` queries
-go to `impl`. -/
-def ambientImpl {σ : Type} (impl : QueryImpl ambient (StateT σ ProbComp)) :
+go to `impl`. It is `QueryImpl.withUniformCoins impl`. -/
+abbrev ambientImpl {σ : Type} (impl : QueryImpl ambient (StateT σ ProbComp)) :
     QueryImpl (unifSpec + ambient) (StateT σ ProbComp) :=
-  (QueryImpl.ofLift unifSpec ProbComp).liftTarget (StateT σ ProbComp) + impl
+  QueryImpl.withUniformCoins impl
 
 /-- Run a game: sample the initial state with `init` and interpret the program with
-`ambientImpl impl`. -/
+`ambientImpl impl`. It is VCVio's `StatefulOracle.experiment` for the stateful oracle
+`⟨σ, init, impl⟩`. -/
 def runGame {σ α : Type} (init : ProbComp σ) (impl : QueryImpl ambient (StateT σ ProbComp))
-    (program : OracleComp (unifSpec + ambient) α) : ProbComp α := do
-  (simulateQ (ambientImpl impl) program).run' (← init)
+    (program : OracleComp (unifSpec + ambient) α) : ProbComp α :=
+  (⟨σ, init, impl⟩ : StatefulOracle unifSpec ambient).experiment program
+
+/-- A run of a game samples the initial state and interprets the program with
+`ambientImpl impl`. -/
+theorem runGame_eq {σ α : Type} (init : ProbComp σ) (impl : QueryImpl ambient (StateT σ ProbComp))
+    (program : OracleComp (unifSpec + ambient) α) :
+    runGame init impl program =
+      init >>= fun s => (simulateQ (ambientImpl impl) program).run' s :=
+  rfl
 
 /-- Every possible result of a run of a game is a possible result of the game program. -/
 theorem support_runGame_subset {σ α : Type} (init : ProbComp σ)
@@ -95,30 +134,28 @@ and the empty specification has no queries. -/
 def coinsImpl : QueryImpl (unifSpec + emptySpec0) ProbComp :=
   QueryImpl.ofLift unifSpec ProbComp + (⟨fun t => PEmpty.elim t⟩ : QueryImpl emptySpec0 ProbComp)
 
+/-- Without a shared oracle, the handler of a game is `coinsImpl` lifted to the state monad. -/
+theorem ambientImpl_emptySpec0 {σ : Type} (impl : QueryImpl emptySpec0 (StateT σ ProbComp)) :
+    ambientImpl impl = coinsImpl.liftTarget (StateT σ ProbComp) := by
+  ext (t | t)
+  · rfl
+  · exact t.elim
+
 /-- Without a shared oracle, interpreting a program with `ambientImpl impl` from any state gives
 the program run on coins alone. -/
 theorem run'_simulateQ_ambientImpl_emptySpec0 {σ α : Type}
     (impl : QueryImpl emptySpec0 (StateT σ ProbComp))
     (program : OracleComp (unifSpec + emptySpec0) α) (s : σ) :
     (simulateQ (ambientImpl impl) program).run' s = simulateQ coinsImpl program := by
-  induction program using OracleComp.inductionOn generalizing s with
-  | pure x => simp
-  | query_bind t k ih =>
-    rcases t with t | t
-    · simp only [ambientImpl, QueryImpl.ofLift_eq_id', add_apply_inl, simulateQ_bind,
-        simulateQ_query, OracleQuery.input_query, OracleQuery.cont_query, QueryImpl.add_apply_inl,
-        QueryImpl.liftTarget_apply, QueryImpl.id'_apply, LawfulFunctor.id_map,
-        StateT.run'_eq, StateT.run_bind, StateT.run_monadLift, monadLift_self,
-        LawfulMonad.bind_pure_comp, bind_map_left, _root_.map_bind, coinsImpl]
-      exact bind_congr fun u => ih u s
-    · exact t.elim
+  rw [ambientImpl_emptySpec0, simulateQ_liftTarget]
+  simp
 
 /-- Without a shared oracle, a game runs `init` and then the program on coins alone. -/
 theorem runGame_emptySpec0 {σ α : Type} (init : ProbComp σ)
     (impl : QueryImpl emptySpec0 (StateT σ ProbComp))
     (program : OracleComp (unifSpec + emptySpec0) α) :
     runGame init impl program = init >>= fun _ => simulateQ coinsImpl program := by
-  simp only [runGame, run'_simulateQ_ambientImpl_emptySpec0]
+  simp only [runGame_eq, run'_simulateQ_ambientImpl_emptySpec0]
 
 end Run
 
@@ -171,7 +208,8 @@ def correctnessExperiment {σ : Type} (init : ProbComp σ)
   runGame init impl (FC.correctnessGame chal chooser)
 
 /-- For each chooser in `Adv`, the verifier accepts the honest evaluation opening with
-probability at least `1 - ε`. -/
+probability at least `1 - ε`. The predicate holds at fixed parameters for the given class `Adv`.
+It holds trivially for an empty class. -/
 def Correctness {σ : Type} (init : ProbComp σ) (impl : QueryImpl ambient (StateT σ ProbComp))
     (chal : FC.ChallengeSampler) (Adv : Set FC.DataChooser) (ε : ℝ≥0∞) : Prop :=
   ∀ chooser ∈ Adv, 1 - ε ≤ Pr{let b ← FC.correctnessExperiment init impl chal chooser}[b = true]
@@ -224,15 +262,30 @@ theorem Correctness.toFixedData {σ : Type} {init : ProbComp σ}
 
 /-! ### Fixed-claim binding -/
 
-/-- No data is consistent with all claims `(qᵢ, rᵢ)`, as a Boolean. It is decided
-classically. -/
-noncomputable def noConsistentData {L : ℕ} (claims : Fin L → (q : I.Query) × I.spec q) : Bool :=
-  @decide (¬ ∃ d : Data, ∀ i, I.answer d (claims i).1 = (claims i).2)
-    (Classical.propDecidable _)
+section Outcome
 
-theorem noConsistentData_eq_true_iff {L : ℕ} (claims : Fin L → (q : I.Query) × I.spec q) :
-    noConsistentData claims = true ↔ ¬ ∃ d : Data, ∀ i, I.answer d (claims i).1 = (claims i).2 :=
-  @decide_eq_true_iff _ (Classical.propDecidable _)
+variable {L : ℕ}
+
+/-- Some data answers every claim `(qᵢ, rᵢ)`: there is `d` with `I.answer d qᵢ = rᵢ` for every
+`i`. It is a proposition. Deciding it may require a search over all data. -/
+def ConsistentData (claims : Fin L → (q : I.Query) × I.spec q) : Prop :=
+  ∃ d : Data, ∀ i, I.answer d (claims i).1 = (claims i).2
+
+variable (I L) in
+/-- The result of a run of a binding game: the claims `(qᵢ, rᵢ)` and whether the verifier
+accepted every opening. -/
+structure BindingOutcome where
+  /-- The claimed queries and answers. -/
+  claims : Fin L → (q : I.Query) × I.spec q
+  /-- Whether the verifier accepted every opening. -/
+  accepted : Bool
+
+/-- The adversary wins a binding game when the verifier accepted every opening and no data
+answers all claims. -/
+def BindingOutcome.Wins (o : BindingOutcome I L) : Prop :=
+  o.accepted = true ∧ ¬ ConsistentData o.claims
+
+end Outcome
 
 /-- A claim for fixed-claim binding consists of a query `q`, a claimed answer `r` and an opening
 prover for `q`. -/
@@ -245,39 +298,35 @@ opening provers before any opening runs. -/
 abbrev FixedClaimAdversary (L : ℕ) :=
   FC.PP → OracleComp (unifSpec + ambient) (FC.Cm × (Fin L → FC.Claim))
 
-/-- The adversary fixes all claims and provers before any opening runs. The game returns
-`true` if the verifier accepts every opening and no data agrees with all claims.
-For one-message openings, which have no challenges, this is the non-interactive fixed-claim
-binding game cited in the module documentation. For interactive openings it is weaker than the
-joint game planned for a later PR. -/
-noncomputable def fixedClaimBindingGame (chal : FC.ChallengeSampler) (L : ℕ)
-    (A : FC.FixedClaimAdversary L) : OracleComp (unifSpec + ambient) Bool := do
+/-- The adversary fixes all claims and provers before any opening runs. The game runs every
+opening and returns the claims and whether the verifier accepted every opening. The adversary
+wins when the outcome satisfies `BindingOutcome.Wins`. -/
+def fixedClaimBindingGame (chal : FC.ChallengeSampler) (L : ℕ)
+    (A : FC.FixedClaimAdversary L) : OracleComp (unifSpec + ambient) (BindingOutcome I L) := do
   let pp ← FC.setup
   let out ← A pp
   let decisions ← Fin.mOfFn L fun i =>
     FC.interact chal (out.2 i).1 (pp, out.1, (out.2 i).2.1) (out.2 i).2.2
   let verdicts ← Fin.mOfFn L decisions
-  return (decide (∀ i, verdicts i = true) &&
-    noConsistentData fun i => ⟨(out.2 i).1, (out.2 i).2.1⟩)
+  return ⟨fun i => ⟨(out.2 i).1, (out.2 i).2.1⟩, decide (∀ i, verdicts i = true)⟩
 
 /-- Run the fixed-claim binding game with initial state sampled by `init` and ambient handler
 `impl`. -/
-noncomputable def fixedClaimBindingExperiment {σ : Type} (init : ProbComp σ)
+def fixedClaimBindingExperiment {σ : Type} (init : ProbComp σ)
     (impl : QueryImpl ambient (StateT σ ProbComp)) (chal : FC.ChallengeSampler) (L : ℕ)
-    (A : FC.FixedClaimAdversary L) : ProbComp Bool :=
+    (A : FC.FixedClaimAdversary L) : ProbComp (BindingOutcome I L) :=
   runGame init impl (FC.fixedClaimBindingGame chal L A)
 
-/-- The probability that the adversary wins the fixed-claim binding experiment. -/
+/-- The probability that the adversary wins the fixed-claim binding experiment: that the
+verifier accepts every opening and no data answers all claims. -/
 noncomputable def fixedClaimBindingAdvantage {σ : Type} (init : ProbComp σ)
     (impl : QueryImpl ambient (StateT σ ProbComp)) (chal : FC.ChallengeSampler) (L : ℕ)
     (A : FC.FixedClaimAdversary L) : ℝ≥0∞ :=
-  Pr{let b ← FC.fixedClaimBindingExperiment init impl chal L A}[b = true]
+  Pr{let o ← FC.fixedClaimBindingExperiment init impl chal L A}[o.Wins]
 
 /-- Every adversary in `Adv` has fixed-claim binding advantage at most `ε`.
-The adversary fixes all claims and provers before any opening runs. For one-message openings,
-which have no challenges, the game is the non-interactive fixed-claim binding game cited in the
-module documentation. For interactive openings it is weaker than the joint game planned for a
-later PR. -/
+The adversary fixes all claims and provers before any opening runs. The predicate holds at fixed
+parameters for the given class `Adv`. It holds trivially for an empty class. -/
 def FixedClaimBinding {σ : Type} (init : ProbComp σ) (impl : QueryImpl ambient (StateT σ ProbComp))
     (chal : FC.ChallengeSampler) (L : ℕ) (Adv : Set (FC.FixedClaimAdversary L))
     (ε : ℝ≥0∞) : Prop :=
