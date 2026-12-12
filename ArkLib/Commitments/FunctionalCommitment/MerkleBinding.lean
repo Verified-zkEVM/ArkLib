@@ -20,8 +20,8 @@ public import VCVio.OracleComp.SimSemantics.SimulateQ.FinMOfFn
 # Fixed-claim binding for Merkle trees
 
 Two accepted openings that disagree at the same leaf reach the same root. Their paths
-therefore contain distinct hash inputs with the same answer. The verifier queries both
-inputs, so the random oracle records the collision in the cache of the winning run.
+therefore contain distinct hash inputs with the same answer. Since the verifier queries both
+inputs, the random oracle records the collision in the cache of the winning run.
 -/
 
 @[expose] public section
