@@ -105,9 +105,11 @@ bit, contiguous blocks give the lanes `[a, b]` and `[c, d]`, while `lanes` gives
   column at `x` gives the encoding of the folded message at `x` (`foldColumn_levelWord`). This is
   the identity that turns column reads into linear claims.
 - **`LinearClaim`**: a weight and a value, with combination and its error identity.
-- **Read-back to ACFY24**: for a linear weight, ACFY24's constrained Reed–Solomon code
-  (`ReedSolomon.constrainedCode`, `ArkLib/Data/CodingTheory/ReedSolomon/Constrained.lean`) is the
-  set of `powLagrange` encodings whose message satisfies the claim.
+- **Read-back to ACFY24**: on a smooth domain of size `2 ^ n` with `c ≤ n`, for a linear
+  weight, ACFY24's constrained Reed–Solomon code (`ReedSolomon.constrainedCode`,
+  `ArkLib/Data/CodingTheory/ReedSolomon/Constrained.lean`) is the set of `powLagrange` encodings
+  whose message satisfies the claim. Without `c ≤ n` the domain can be too small to determine the
+  message, and the equivalence fails.
 
 ACFY24's Construction 5.1 commits one Reed–Solomon word and folds it on fibers. It enters through a
 fiber chart, an `OracleMap` from a word on `L` to the interleaved word on `L ^ (2 ^ k)` (PR 6). On
@@ -144,11 +146,14 @@ A system is a list of stages per level, composed with `Choreo` bind and `repeatU
 ```text
 ACFY24 level   = repeat k (foldRound scalar) ; commit ; oodBlock 1 ; positions+seed ; readColumns
 Ligerito level = repeat k (foldRound scalar) ; commit ; positions subset ; reply symbols ;
-                 batchSeed independent ; readColumns
+                 readColumns ; batchSeed independent
 leanVM level   = repeat k (foldRound affine) ; commit ; oodBlock 1 ; positions+seed ; readColumns
 ```
 
-Stages read columns where the specification reads them. In Construction 5.1 the verifier reads
+Stages read columns where the specification reads them. The ACFY24 and leanVM sketches above read
+the old word before the decision phase of Construction 5.1, so they are reschedulings in the sense
+of the next sentences. The Ligerito sketch checks the expected symbols against the old rows
+before it draws the batching seed, as its verifier does. In Construction 5.1 the verifier reads
 the old word in the decision phase, and Ligerito's verifier checks the expected symbols before
 batching. Where an instance reads columns at a different point than the paper or the code, it
 states the change as a rescheduling and proves that the transcript and the decision agree with
@@ -221,7 +226,7 @@ PRs 3 to 6.
    overflow.
 3. **Claims.** Claims are linear, with executable weights, and a final weight can be returned to
    the caller instead of evaluated. For linear weights, ACFY24's constrained code is read back
-   exactly (section 3). No surveyed system uses a weight that is nonlinear in the claimed value,
+   exactly on smooth domains of size `2 ^ n` with `c ≤ n` (section 3). No surveyed system uses a weight that is nonlinear in the claimed value,
    so this plan does not formalize one.
 4. **Decoding regime.** Security proofs use Johnson-bound list decoding from the first security
    PR. Unique decoding is the case of list size 1.
