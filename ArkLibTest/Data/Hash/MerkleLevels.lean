@@ -10,6 +10,8 @@ import VCVio.CryptoFoundations.MerkleTree.Addressed.NatIndexed
 /-!
 # Acceptance tests for the level equations of Merkle trees
 
+This file tests the results of `ArkLib.Data.Hash.MerkleLevels`, ported from leanVM.
+
 The leaves are natural numbers, `leafHash` prints a leaf, and `pairHash` writes the two children in
 parentheses, so every digest shows the shape of its subtree. The tests check
 
@@ -18,6 +20,13 @@ parentheses, so every digest shows the shape of its subtree. The tests check
 * the path order against VCVio's inductive tree: on the perfect skeleton, `MerkleTree.path` is the
   reverse of `InductiveMerkleTree.generateProof` at `SkeletonLeafIndex.ofNat k i`, and it equals
   `PerfectMerkleTree.authPath` with a position-independent node hash. The roots agree as well.
+
+## References
+
+* leanVM, `formal/lean_vm/LeanVM/Protocol/ToArkLib/Merkle.lean` at commit `273ee9794`, the source
+  of the tested results.
+* VCVio, `VCVio.CryptoFoundations.MerkleTree.Inductive.Defs`, for `InductiveMerkleTree`.
+* VCVio, `VCVio.CryptoFoundations.MerkleTree.Addressed.NatIndexed`, for `PerfectMerkleTree`.
 -/
 
 namespace MerkleLevelsTest

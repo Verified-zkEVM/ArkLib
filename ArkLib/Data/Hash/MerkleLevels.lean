@@ -8,10 +8,8 @@ Copyright (c) 2026 leanEthereum
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Tom Wambsgans
 Modified for ArkLib: namespace `MerkleTree`, universe-polymorphic types, rewritten docstrings.
-Source:
-https://github.com/leanEthereum/leanVM/blob/273ee9794677b73d2051d8882ae478e30afbd937/
+Source: https://github.com/leanEthereum/leanVM/tree/273ee9794677b73d2051d8882ae478e30afbd937
 formal/lean_vm/LeanVM/Protocol/ToArkLib/Merkle.lean
-(the URL is split after the commit hash to keep lines within 100 characters)
 -/
 module
 
@@ -53,6 +51,14 @@ the perfect skeleton `BinaryTree.Skeleton.perfect k` with leaf `BinaryTree.Skele
 k i`, `MerkleTree.path` is the reverse of that list. The acceptance tests check this order and
 compare `MerkleTree.path` with VCVio's `PerfectMerkleTree.authPath`, which uses the same order and
 the same `sibling`. This file needs only Mathlib, so it does not import either.
+
+## References
+
+* leanVM, `formal/lean_vm/LeanVM/Protocol/ToArkLib/Merkle.lean` at commit `273ee9794`, the source
+  of this file.
+* VCVio, `VCVio.CryptoFoundations.MerkleTree.Inductive.Defs`, for `InductiveMerkleTree`.
+* VCVio, `VCVio.CryptoFoundations.MerkleTree.Addressed.NatIndexed`, for `PerfectMerkleTree` and
+  its `sibling`.
 -/
 
 @[expose] public section
@@ -91,8 +97,9 @@ theorem sibling_lt {k i : ℕ} (hi : i < 2 ^ (k + 1)) : sibling i < 2 ^ (k + 1) 
 theorem div_two_lt {k i : ℕ} (hi : i < 2 ^ (k + 1)) : i / 2 < 2 ^ k := by
   rw [Nat.pow_succ] at hi; omega
 
-/-- The authentication path of node `i` of a level of `2 ^ k` nodes: the sibling of `i` in this
-level, followed by the path of its parent `i / 2` in the level of parents. -/
+/-- The authentication path of node `i` of a level of `2 ^ k` nodes. For `k = 0` the level has a
+single node, which has no sibling, and the path is `[]`. For `k > 0` the path is the sibling of
+`i` in this level, followed by the path of its parent `i / 2` in the level of parents. -/
 def pathOfLevel : (k : ℕ) → Vector D (2 ^ k) → Fin (2 ^ k) → List D
   | 0, _, _ => []
   | k + 1, level, i =>
