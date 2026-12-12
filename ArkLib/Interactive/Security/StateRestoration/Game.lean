@@ -5,9 +5,7 @@ Authors: Quang Dao, Chung Thai Nguyen, Yuxi Zheng, Michele Orrù
 -/
 module
 
-public import ArkLib.Interactive.Security.CachedChallenges
-public import ArkLib.Interactive.Security.ChallengeReplay
-public import ArkLib.Interactive.Security.Extractor
+public import ArkLib.Interactive.Security.Model
 
 /-!
 # The state-restoration game

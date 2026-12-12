@@ -6,7 +6,6 @@ Authors: Quang Dao, Chung Thai Nguyen, Yuxi Zheng, Michele Orrù
 module
 
 public import ArkLib.Interactive.Security.StateRestoration.Game
-public import ArkLib.Interactive.Security.Soundness
 public import ArkLib.Interactive.Security.KnowledgeSoundness
 public import VCVio.OracleComp.QueryTracking.QueryBound.Basic
 

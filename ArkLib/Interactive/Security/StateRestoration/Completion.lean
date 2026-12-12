@@ -5,6 +5,8 @@ Authors: Quang Dao, Chung Thai Nguyen, Yuxi Zheng, Michele Orrù
 -/
 module
 
+public import ArkLib.Interactive.Security.CachedChallenges
+public import ArkLib.Interactive.Security.ChallengeReplay
 public import ArkLib.Interactive.Security.StateRestoration.Game
 public import VCVio.OracleComp.QueryTracking.RandomOracle.CachePartial
 
