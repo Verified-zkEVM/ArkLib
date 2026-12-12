@@ -5,7 +5,8 @@ section 11 on 2026-12-11, including the change of decision 8, the folder of the 
 that followed the second design review. After the review of PR 3b, the maintainer chose the
 `Univariate/` subfolder of decision 8. Decision 12 follows decision 7 of #1769.
 **Implemented by:** the stack planned in section 13: a CompPoly PR, then eight ArkLib PRs (1, 2,
-3a, 3b, 3c, 4, 5 and 6). None has merged yet.
+3a, 3b, 3c, 4, 5 and 6). The CompPoly PR (CompPoly#466) and ArkLib PRs 1 (#1782), 2 (#1780) and
+3a (#1779) have merged.
 
 ## 1. Scope
 
@@ -1381,11 +1382,11 @@ others, and decision 12 follows decision 7 of #1769, which the maintainer accept
    has executable maps in both directions that preserve the circuit relation. At `N = 1` the
    identity-label terms `k_c X` exceed the degree bound `N − 1`, and the degree estimates would
    change.
-8. **`VanishingCheck/Univariate/` holds the generic blocks.** The blocks live in
+8. **`VanishingCheck/Univariate/` holds the generic blocks.** The blocks are in
    `ArkLib/ProofSystem/VanishingCheck/Univariate/` with the namespace `VanishingCheck.Univariate`.
    Every block checks or reduces a claim that a univariate polynomial vanishes on a finite domain.
    ArkLib also has a multilinear check of the same kind of claim: the Sum-check zero-check on the
-   Boolean cube, which Spartan uses. It lives in `ProofSystem/Sumcheck/Relative/ZeroCheck.lean`
+   Boolean cube, which Spartan uses. It is in `ProofSystem/Sumcheck/Relative/ZeroCheck.lean`
    (`Sumcheck.Relative.Summand.zeroCheckLanguage`, `drawEqPoint` and `drawEqPoint_rbrSoundness`).
    It reduces the claim with the eq-weighted sum `eq(τ, y) · G(y)` and Sum-check. Hachi has a
    second multilinear zero-check in `Commitments/Functional/Hachi/ZeroCheck/`. `VanishingCheck/`
@@ -1405,7 +1406,7 @@ others, and decision 12 follows decision 7 of #1769, which the maintainer accept
 11. **The witness of the block is the wire table.** `Choreo.attachWitness` sends it, and the
     extractor returns `tr.1`. The circuit witness enters through `plonkCircuit` and the mapped
     certificate of section 6.5.
-12. **Names.** The PLONK declarations live in the namespace `Plonk` and the folder
+12. **Names.** The PLONK declarations are in the namespace `Plonk` and the folder
     `ArkLib/ProofSystem/Plonk/`, next to the legacy modules. Decision 7 of #1769, which the
     maintainer accepted, drops the `Choreo/` and `Relative/` markers from the folders and namespaces
     of interaction-layer protocols. Later ports go directly into the protocol's folder. This record
@@ -1469,7 +1470,8 @@ on PR 0 and can start at once.
      Plonk`.** The moves of section 10.3 to `ArkLib/Data/Polynomial/EvaluationDomain.lean`,
      `ArkLib/Data/Polynomial/CyclicAccumulator.lean` and `FiniteDomainQuotient.lean`, with the points
      API, `rootsOfUnityDomain` and `natDegree_recurrenceResidual_le`. Updates the legacy callers,
-     including both components and their tests, and runs `~/claude-work/check-blueprint-decls.sh`.
+     including both components and their tests, and runs the blueprint declaration check that
+     CI runs (`checkdecls` on `blueprint/lean_decls`).
      Independent of PRs 0 to 2.
    - **3b. `feat(vanishing-check): residuals, generator batching and the zero test over finite
      domains`.** `ArkLib/ProofSystem/VanishingCheck/Univariate/{Residual,GeneratorBatch,ZeroTest}.lean`
@@ -1554,8 +1556,8 @@ on PR 0 and can start at once.
    - **Docs.** Rewrites the PLONK paragraph of `docs/wiki/repo-map.md` (lines 203–252), adds the
      `VanishingCheck.Univariate` blocks to its component paragraph, and updates the component list
      in `docs/design/interaction-layer/oracle-consolidation.md:798`.
-   - **Checks.** Regenerates `ArkLib.lean` through the repository workflow and runs
-     `~/claude-work/check-blueprint-decls.sh`.
+   - **Checks.** Regenerates `ArkLib.lean` through the repository workflow and runs the blueprint
+     declaration check that CI runs (`checkdecls` on `blueprint/lean_decls`).
 
 The clean data modules of section 10.1 stay. A later cleanup may move `GrandProduct/Data.lean`,
 `Assembly/Data.lean` and the PLONK parts of `Accumulator/` next to the port's files in `Plonk/`.
