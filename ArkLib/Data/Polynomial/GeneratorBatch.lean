@@ -74,6 +74,18 @@ theorem zeroOn_generatorBatch_dotProduct {H : Finset F} {f : Fin k → F[X]}
     dotProduct w (fun i => (f i).eval ζ) = 0 := by
   simpa only [generatorBatch_eval, dotProduct] using h ζ hζ
 
+/-- **The error vector of a false family.** Suppose some polynomial of the family `f` does not
+vanish on `H`. Then a nonzero vector `v` is orthogonal to every vector of weights `w` whose batch
+vanishes on `H`. The vector `v` holds the values of the family at a point of `H` where some
+polynomial of the family is nonzero (`zeroOn_generatorBatch_dotProduct`). -/
+theorem exists_ne_zero_forall_zeroOn_generatorBatch_dotProduct {H : Finset F} {f : Fin k → F[X]}
+    (hf : ¬ ∀ i, ZeroOn H (f i)) :
+    ∃ v : Fin k → F, v ≠ 0 ∧ ∀ w, ZeroOn H (generatorBatch f w) → w ⬝ᵥ v = 0 := by
+  simp only [ZeroOn, not_forall] at hf
+  obtain ⟨i, ζ, hmem, hne⟩ := hf
+  exact ⟨fun j => (f j).eval ζ, fun h => hne (congrFun h i),
+    fun w hw => zeroOn_generatorBatch_dotProduct hmem hw⟩
+
 open ProbabilityTheory
 open scoped ProbabilityTheory ENNReal
 
@@ -86,14 +98,8 @@ theorem prob_zeroOn_generatorBatch_le_of_pointwise {F S : Type} [Field F]
       Pr{let s ← $ᵗ S}[dotProduct (G s) v = 0] ≤ ε)
     {H : Finset F} {f : Fin k → F[X]} (hf : ¬ ∀ i, ZeroOn H (f i)) :
     Pr{let s ← $ᵗ S}[ZeroOn H (generatorBatch f (G s))] ≤ ε := by
-  classical
-  simp only [ZeroOn, not_forall] at hf
-  obtain ⟨i, ζ, hmem, hne⟩ := hf
-  have hv : (fun j => (f j).eval ζ) ≠ 0 := by
-    intro h
-    exact hne (congrFun h i)
-  refine le_trans ?_ (hG _ hv)
-  exact prEvent_mono ($ᵗ S) _ _ fun s hs => zeroOn_generatorBatch_dotProduct hmem hs
+  obtain ⟨v, hv, horthogonal⟩ := exists_ne_zero_forall_zeroOn_generatorBatch_dotProduct hf
+  exact (prEvent_mono ($ᵗ S) _ _ fun s hs => horthogonal (G s) hs).trans (hG v hv)
 
 /-- A zero-evading generator batches any fixed false family with error at most its
 zero-evasion error. -/

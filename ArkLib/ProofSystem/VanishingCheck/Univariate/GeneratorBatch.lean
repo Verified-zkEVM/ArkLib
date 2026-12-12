@@ -6,11 +6,10 @@ Authors: Quang Dao
 module
 
 public import ArkLib.ProofSystem.VanishingCheck.Univariate.Residual
-public import ArkLib.Data.CodingTheory.ProximityGenerator.ZeroEvading
+public import ArkLib.ProofSystem.Batching.Generator
 public import ArkLib.Interactive.Choreo.Notation
 public import ArkLib.Interactive.Choreo.Completeness
 public import ArkLib.Interactive.Choreo.Knowledge
-public import ArkLib.Interactive.Security.RoundByRound.Tree
 
 /-!
 # Generator batching of vanishing claims
@@ -42,10 +41,12 @@ residuals. A protocol with a cheaper evaluator, such as PLONK, passes its own.
 If every polynomial vanishes on `H`, so does every batch (`generatorBatch_perfectlyComplete`).
 Suppose instead that some polynomial does not, and let `x` be a point of `H` where the
 polynomials are not all zero. The batch vanishes on `H` only for a seed whose weights are
-orthogonal to the values of the polynomials at `x`. A generator bounds
-the probability of that event for every nonzero vector of values. This bound is the error of the
-seed (`generatorBatch_rbrSoundness`). For the powers `1, α, …, α ^ (k - 1)` of a uniform field
-element, the error is `(k - 1) / |F|` (`powerBatch_rbrSoundness`).
+orthogonal to the values of the polynomials at `x`. The stage is therefore a generator batch in the
+sense of `Batching.IsGeneratorBatch`, with the values at `x` as the error vector
+(`isGeneratorBatch_generatorBatch`). A generator bounds the probability of that event for every
+nonzero vector of values, and `Batching.IsGeneratorBatch.rbrSoundness` makes this bound the error
+of the seed (`generatorBatch_rbrSoundness`). For the powers `1, α, …, α ^ (k - 1)` of a uniform
+field element, the error is `(k - 1) / |F|` (`powerBatch_rbrSoundness`).
 
 ## Main definitions
 
@@ -60,6 +61,8 @@ element, the error is `(k - 1) / |F|` (`powerBatch_rbrSoundness`).
 
 * `VanishingCheck.Univariate.generatorBatch_perfectlyComplete`: from claims in
   `familyLanguage polys H`, the stage outputs a claim in `B.language H`.
+* `VanishingCheck.Univariate.isGeneratorBatch_generatorBatch`: the stage is a generator batch
+  from `familyLanguage polys H` to `B.language H`.
 * `VanishingCheck.Univariate.generatorBatch_rbrSoundness`: round-by-round soundness with error
   `ε` at the seed, for a generator whose weights are orthogonal to each nonzero vector with
   probability at most `ε`.
@@ -148,34 +151,42 @@ theorem generatorBatch_perfectlyComplete (H : Finset F) :
   rw [hB]
   exact Polynomial.zeroOn_generatorBatch hrel (G σ)
 
+/-- **Generator batching is a generator batch** (`Batching.IsGeneratorBatch`) from the claims of
+`familyLanguage polys H` to those of `B.language H`. Suppose some polynomial `polys i` does not
+vanish at a point `x` of `H`. The error vector holds the values of the polynomials at `x`. The
+batch with the weights `G σ` vanishes on `H` only if `G σ` is orthogonal to it
+(`Polynomial.exists_ne_zero_forall_zeroOn_generatorBatch_dotProduct`). -/
+theorem isGeneratorBatch_generatorBatch (H : Finset F) :
+    Batching.IsGeneratorBatch G (generatorBatch G polys B hB) (familyLanguage polys H)
+      (B.language H) := by
+  rintro ⟨s, o⟩ hfalse
+  obtain ⟨v, hv, horthogonal⟩ :=
+    Polynomial.exists_ne_zero_forall_zeroOn_generatorBatch_dotProduct hfalse
+  refine ⟨v, hv, fun σ hσ => horthogonal (G σ) ?_⟩
+  change Polynomial.ZeroOn H (B.poly (s, σ) o).1.toPoly at hσ
+  rwa [hB] at hσ
+
 /-- **Round-by-round soundness of generator batching** on a finite set `H`, with error `ε` at the
 seed. The hypothesis `hG` bounds by `ε` the probability that the weights `G σ` of a uniform seed
 are orthogonal to a fixed nonzero vector. Suppose some polynomial `polys i` does not vanish at a
 point `x` of `H`. The batch vanishes on `H` only if `G σ` is orthogonal to the nonzero vector of
-values at `x`, which has probability at most `ε`
-(`Polynomial.prob_zeroOn_generatorBatch_le_of_pointwise`). The seed type needs only a uniform
-sampler. -/
+values at `x` (`isGeneratorBatch_generatorBatch`), which has probability at most `ε`
+(`Batching.IsGeneratorBatch.rbrSoundness`). The seed type needs only a uniform sampler. -/
 theorem generatorBatch_rbrSoundness [SampleableType S] (H : Finset F) {ε : ℝ≥0∞}
     (hG : ∀ v : Fin k → F, v ≠ 0 → Pr{let σ ← $ᵗ S}[G σ ⬝ᵥ v = 0] ≤ ε) :
     (oracleVerifier (generatorBatch G polys B hB)).rbrSoundness (familyLanguage polys H)
-      (B.language H) ⟨uniformDraw (OracleProtocol.challenge S .done)⟩ (fun _ => ε) := by
-  refine RBRSoundnessTree.oracleVerifier_rbrSoundness _ _ _ _ _ fun ⟨s, o⟩ hfalse => ?_
-  refine .oracleChallenge (fun σ => ((s, σ), o) ∈ B.language H) (fun _ => ?_)
-    fun σ => .done fun hbad hacc => hbad ?_
-  · change Pr{let σ ← $ᵗ S}[Polynomial.ZeroOn H (B.poly (s, σ) o).1.toPoly] ≤ ε
-    simp only [hB]
-    exact Polynomial.prob_zeroOn_generatorBatch_le_of_pointwise G hG hfalse
-  · rw [oracleVerifier_validAcceptance_iff, eval_generatorBatch] at hacc
-    exact hacc.2
+      (B.language H) ⟨uniformDraw (OracleProtocol.challenge S .done)⟩ (fun _ => ε) :=
+  (isGeneratorBatch_generatorBatch G polys B hB H).rbrSoundness hG
 
 /-- **Round-by-round soundness of generator batching with a zero-evading generator**: the error
-at the seed is the zero-evasion error `ε` of `G` (`Polynomial.prob_zeroOn_generatorBatch_le`). -/
+at the seed is the zero-evasion error `ε` of `G`
+(`Batching.IsGeneratorBatch.rbrSoundness_of_isZeroEvading`). -/
 theorem generatorBatch_rbrSoundness_of_isZeroEvading [SampleableType S] (H : Finset F)
     {ε : unitInterval} (hG : CoreDefinitions.IsZeroEvadingGenerator G ε) :
     (oracleVerifier (generatorBatch G polys B hB)).rbrSoundness (familyLanguage polys H)
       (B.language H) ⟨uniformDraw (OracleProtocol.challenge S .done)⟩
       (fun _ => ENNReal.ofReal ε) :=
-  generatorBatch_rbrSoundness G polys B hB H fun v hv => hG.prob_le v hv
+  (isGeneratorBatch_generatorBatch G polys B hB H).rbrSoundness_of_isZeroEvading hG
 
 /-- **Round-by-round knowledge soundness of generator batching**, with witness `Unit` and the
 error `ε` of `generatorBatch_rbrSoundness` at the seed. The input relation holds at `(q, ())` when
