@@ -1,5 +1,5 @@
 {
-  "count": 109,
+  "count": 116,
   "entries": {
     "ABF26": {
       "authors": [
@@ -274,6 +274,31 @@
       "title": "Scalable, transparent, and post-quantum secure computational integrity",
       "url": "https://eprint.iacr.org/2018/046",
       "venue": "",
+      "year": "2018"
+    },
+    "BBHR18FRI": {
+      "authors": [
+        "Eli Ben-Sasson",
+        "Iddo Bentov",
+        "Yinon Horesh",
+        "Michael Riabzev"
+      ],
+      "authors_text": "Eli Ben-Sasson and Iddo Bentov and Yinon Horesh and Michael Riabzev",
+      "doi": "10.4230/LIPIcs.ICALP.2018.14",
+      "entry_type": "inproceedings",
+      "fields": {
+        "author": "Eli Ben-Sasson and Iddo Bentov and Yinon Horesh and Michael Riabzev",
+        "booktitle": "45th International Colloquium on Automata, Languages, and Programming ({ICALP} 2018)",
+        "doi": "10.4230/LIPIcs.ICALP.2018.14",
+        "series": "Leibniz International Proceedings in Informatics (LIPIcs)",
+        "title": "Fast {Reed--Solomon} Interactive Oracle Proofs of Proximity",
+        "volume": "107",
+        "year": "2018"
+      },
+      "key": "BBHR18FRI",
+      "title": "Fast {Reed--Solomon} Interactive Oracle Proofs of Proximity",
+      "url": "",
+      "venue": "45th International Colloquium on Automata, Languages, and Programming ({ICALP} 2018)",
       "year": "2018"
     },
     "BBS24": {
@@ -684,6 +709,34 @@
       "venue": "Proceedings of the 11th Innovations in Theoretical Computer Science Conference",
       "year": "2020"
     },
+    "BertoniDPV12": {
+      "authors": [
+        "Bertoni, Guido",
+        "Daemen, Joan",
+        "Peeters, Micha{\\\"e}l",
+        "Van Assche, Gilles"
+      ],
+      "authors_text": "Bertoni, Guido and Daemen, Joan and Peeters, Micha{\\\"e}l and Van Assche, Gilles",
+      "doi": "",
+      "entry_type": "inproceedings",
+      "fields": {
+        "address": "Berlin, Heidelberg",
+        "author": "Bertoni, Guido and Daemen, Joan and Peeters, Micha{\\\"e}l and Van Assche, Gilles",
+        "booktitle": "Selected Areas in Cryptography",
+        "isbn": "978-3-642-28496-0",
+        "note": "\\url{https://keccak.team/files/SpongeDuplex.pdf}",
+        "pages": "320--337",
+        "publisher": "Springer Berlin Heidelberg",
+        "title": "Duplexing the Sponge: Single-Pass Authenticated Encryption and Other Applications",
+        "url": "https://keccak.team/files/SpongeDuplex.pdf",
+        "year": "2012"
+      },
+      "key": "BertoniDPV12",
+      "title": "Duplexing the Sponge: Single-Pass Authenticated Encryption and Other Applications",
+      "url": "https://keccak.team/files/SpongeDuplex.pdf",
+      "venue": "Selected Areas in Cryptography",
+      "year": "2012"
+    },
     "CCHLRRW19": {
       "authors": [
         "Canetti, Ran",
@@ -757,6 +810,58 @@
       "venue": "",
       "year": "2024"
     },
+    "CHY07": {
+      "authors": [
+        "Marco Carbone",
+        "Kohei Honda",
+        "Nobuko Yoshida"
+      ],
+      "authors_text": "Marco Carbone and Kohei Honda and Nobuko Yoshida",
+      "doi": "10.1007/978-3-540-71316-6_2",
+      "entry_type": "inproceedings",
+      "fields": {
+        "author": "Marco Carbone and Kohei Honda and Nobuko Yoshida",
+        "booktitle": "Programming Languages and Systems ({ESOP} 2007)",
+        "doi": "10.1007/978-3-540-71316-6_2",
+        "pages": "2--17",
+        "publisher": "Springer",
+        "series": "Lecture Notes in Computer Science",
+        "title": "Structured Communication-Centred Programming for Web Services",
+        "volume": "4421",
+        "year": "2007"
+      },
+      "key": "CHY07",
+      "title": "Structured Communication-Centred Programming for Web Services",
+      "url": "",
+      "venue": "Programming Languages and Systems ({ESOP} 2007)",
+      "year": "2007"
+    },
+    "CMP21": {
+      "authors": [
+        "Lu{\\'i}s Cruz-Filipe",
+        "Fabrizio Montesi",
+        "Marco Peressotti"
+      ],
+      "authors_text": "Lu{\\'i}s Cruz-Filipe and Fabrizio Montesi and Marco Peressotti",
+      "doi": "10.4230/LIPIcs.ITP.2021.15",
+      "entry_type": "inproceedings",
+      "fields": {
+        "author": "Lu{\\'i}s Cruz-Filipe and Fabrizio Montesi and Marco Peressotti",
+        "booktitle": "12th International Conference on Interactive Theorem Proving ({ITP} 2021)",
+        "doi": "10.4230/LIPIcs.ITP.2021.15",
+        "pages": "15:1--15:18",
+        "publisher": "Schloss Dagstuhl",
+        "series": "LIPIcs",
+        "title": "Formalising a {Turing}-Complete Choreographic Language in {Coq}",
+        "volume": "193",
+        "year": "2021"
+      },
+      "key": "CMP21",
+      "title": "Formalising a {Turing}-Complete Choreographic Language in {Coq}",
+      "url": "",
+      "venue": "12th International Conference on Interactive Theorem Proving ({ITP} 2021)",
+      "year": "2021"
+    },
     "CMS19": {
       "authors": [
         "Chiesa, Alessandro",
@@ -778,6 +883,28 @@
       "url": "https://eprint.iacr.org/2019/834",
       "venue": "Theory of Cryptography Conference (TCC)",
       "year": "2019"
+    },
+    "CO25": {
+      "authors": [
+        "Alessandro Chiesa",
+        "Michele Orr{\\`u}"
+      ],
+      "authors_text": "Alessandro Chiesa and Michele Orr{\\`u}",
+      "doi": "",
+      "entry_type": "misc",
+      "fields": {
+        "author": "Alessandro Chiesa and Michele Orr{\\`u}",
+        "howpublished": "Cryptology {ePrint} Archive, Paper 2025/536",
+        "note": "Revision of March 27, 2026",
+        "title": "A {Fiat--Shamir} Transformation From Duplex Sponges",
+        "url": "https://eprint.iacr.org/2025/536",
+        "year": "2025"
+      },
+      "key": "CO25",
+      "title": "A {Fiat--Shamir} Transformation From Duplex Sponges",
+      "url": "https://eprint.iacr.org/2025/536",
+      "venue": "",
+      "year": "2025"
     },
     "CS25": {
       "authors": [
@@ -881,13 +1008,14 @@
       "entry_type": "book",
       "fields": {
         "author": "Chiesa, Alessandro and Yogev, Eylon",
+        "note": "Version 1.2, March 25, 2026. \\url{https://snargsbook.org/}",
         "title": "Building Cryptographic Proofs from Hash Functions",
-        "url": "https://github.com/hash-based-snargs-book",
+        "url": "https://snargsbook.org/",
         "year": "2024"
       },
       "key": "ChiesaYogev2024",
       "title": "Building Cryptographic Proofs from Hash Functions",
-      "url": "https://github.com/hash-based-snargs-book",
+      "url": "https://snargsbook.org/",
       "venue": "",
       "year": "2024"
     },
@@ -1065,13 +1193,14 @@
       "fields": {
         "author": "Diamond, Benjamin E and Posen, Jim",
         "journal": "Cryptology ePrint Archive",
+        "note": "Full version, revised 14 May 2026",
         "title": "Polylogarithmic proofs for multilinears over binary towers",
-        "url": "https://eprint.iacr.org/archive/2024/504/20250922:164810",
+        "url": "https://eprint.iacr.org/archive/2024/504/20260514:234205",
         "year": "2024"
       },
       "key": "DP24",
       "title": "Polylogarithmic proofs for multilinears over binary towers",
-      "url": "https://eprint.iacr.org/archive/2024/504/20250922:164810",
+      "url": "https://eprint.iacr.org/archive/2024/504/20260514:234205",
       "venue": "Cryptology ePrint Archive",
       "year": "2024"
     },
@@ -1543,6 +1672,26 @@
       "key": "GaoKL24",
       "title": "Linear Proximity Gap for Linear Codes within the 1.5 Johnson Bound",
       "url": "https://eprint.iacr.org/2024/1810",
+      "venue": "",
+      "year": "2024"
+    },
+    "Gruen24": {
+      "authors": [
+        "Gruen, Angus"
+      ],
+      "authors_text": "Gruen, Angus",
+      "doi": "",
+      "entry_type": "misc",
+      "fields": {
+        "author": "Gruen, Angus",
+        "howpublished": "Cryptology {ePrint} Archive, Paper 2024/108",
+        "title": "Some Improvements for the {PIOP} for {ZeroCheck}",
+        "url": "https://eprint.iacr.org/2024/108",
+        "year": "2024"
+      },
+      "key": "Gruen24",
+      "title": "Some Improvements for the {PIOP} for {ZeroCheck}",
+      "url": "https://eprint.iacr.org/2024/108",
       "venue": "",
       "year": "2024"
     },
@@ -2124,6 +2273,26 @@
       "url": "",
       "venue": "Computational Complexity",
       "year": "2007"
+    },
+    "Mon23": {
+      "authors": [
+        "Fabrizio Montesi"
+      ],
+      "authors_text": "Fabrizio Montesi",
+      "doi": "10.1017/9781108981491",
+      "entry_type": "book",
+      "fields": {
+        "author": "Fabrizio Montesi",
+        "doi": "10.1017/9781108981491",
+        "publisher": "Cambridge University Press",
+        "title": "Introduction to Choreographies",
+        "year": "2023"
+      },
+      "key": "Mon23",
+      "title": "Introduction to Choreographies",
+      "url": "",
+      "venue": "",
+      "year": "2023"
     },
     "NOZ26": {
       "authors": [
