@@ -9,87 +9,28 @@ public import ArkLib.ProofSystem.Plonk.Accumulator.Basic
 public import Mathlib.Algebra.Polynomial.BigOperators
 public import Mathlib.Algebra.Polynomial.Degree.Lemmas
 
-/-! # Polynomial residuals of Plonk accumulators
+/-! # Degrees of the Plonk accumulator residuals
 
-The boundary and recurrence conditions are equivalent to vanishing of two polynomials on the
-evaluation domain. For wire, permutation and accumulator polynomials of degree `< n`, their
-degrees are at most `2(n - 1)` and, when `n ≥ 2`, `4(n - 1)`, respectively.
+For wire and permutation polynomials of degree less than `n ≥ 2`, the Plonk numerator and
+denominator have degree at most `3 (n - 1)`. The generic bound
+`CyclicAccumulator.natDegree_recurrenceResidual_le` then gives the recurrence residual degree at
+most `4 (n - 1)`.
 -/
 
 @[expose] public section
 
 namespace Plonk
 
-open Polynomial
+open Polynomial CyclicAccumulator
 open scoped BigOperators
 
 variable {F : Type} [Field F] {n : ℕ}
-
-/-- The normalized boundary condition, using noncomputable Lagrange interpolation and polynomial
-arithmetic. -/
-noncomputable def boundaryResidual (D : EvaluationDomain F n) (hn : 0 < n) (Z : F[X]) : F[X] :=
-  (D.lagrange ⟨0, hn⟩).val * (Z - 1)
-
-/-- The cyclic recurrence residual, using noncomputable Mathlib polynomial arithmetic. -/
-noncomputable def recurrenceResidual (ω : F) (N Q Z : F[X]) : F[X] :=
-  Z.comp (C ω * X) * Q - Z * N
-
-/-- The boundary residual vanishes precisely when the first row is normalized. -/
-theorem vanishes_boundaryResidual_iff (D : EvaluationDomain F n) (hn : 0 < n) (Z : F[X]) :
-    D.Vanishes (boundaryResidual D hn Z) ↔ Z.eval (D.node ⟨0, hn⟩) = 1 := by
-  constructor
-  · intro h
-    have hzero := h ⟨0, hn⟩
-    simpa [boundaryResidual, sub_eq_zero] using hzero
-  · intro h i
-    by_cases hi : i = ⟨0, hn⟩
-    · subst i
-      simp [boundaryResidual, h]
-    · simp [boundaryResidual, hi]
-
-/-- Evaluating the recurrence residual gives the multiplication-form row equation. -/
-@[simp]
-theorem eval_recurrenceResidual (ω x : F) (N Q Z : F[X]) :
-    (recurrenceResidual ω N Q Z).eval x = Z.eval (ω * x) * Q.eval x - Z.eval x * N.eval x := by
-  simp [recurrenceResidual, eval_comp]
-
-/-- The recurrence residual vanishes precisely when every row satisfies the recurrence. -/
-theorem vanishes_recurrenceResidual_iff (D : EvaluationDomain F n) (ω : F) (N Q Z : F[X]) :
-    D.Vanishes (recurrenceResidual ω N Q Z) ↔
-      ∀ i, Z.eval (ω * D.node i) * Q.eval (D.node i) =
-        Z.eval (D.node i) * N.eval (D.node i) := by
-  simp [EvaluationDomain.Vanishes, sub_eq_zero]
-
-/-- On a primitive-root domain, the normalized accumulator relation is exactly the two zero
-conditions. -/
-theorem accumulatorRelation_iff_vanishes (ω : F) (hω : IsPrimitiveRoot ω n) (hn : 0 < n)
-    (N Q Z : F[X]) :
-    AccumulatorRelation (EvaluationDomain.primitiveRoot ω hω) ω N Q Z ↔
-      (EvaluationDomain.primitiveRoot ω hω).Vanishes
-        (boundaryResidual (EvaluationDomain.primitiveRoot ω hω) hn Z) ∧
-      (EvaluationDomain.primitiveRoot ω hω).Vanishes (recurrenceResidual ω N Q Z) := by
-  rw [vanishes_boundaryResidual_iff, vanishes_recurrenceResidual_iff]
-  simp [AccumulatorRelation]
 
 private theorem natDegree_degreeLT_le (p : degreeLT F n) : p.val.natDegree ≤ n - 1 := by
   by_cases hp : p.val = 0
   · simp [hp]
   · have hlt := (natDegree_lt_iff_degree_lt hp).mpr (mem_degreeLT.mp p.property)
     omega
-
-/-- The boundary residual has degree at most `2(n - 1)`. -/
-theorem degree_boundaryResidual_le (D : EvaluationDomain F n) (hn : 0 < n)
-    (Z : degreeLT F n) :
-    (boundaryResidual D hn Z.val).degree ≤ (2 * (n - 1) : ℕ) := by
-  apply degree_le_of_natDegree_le
-  unfold boundaryResidual
-  apply natDegree_mul_le.trans
-  have hL := natDegree_degreeLT_le (D.lagrange ⟨0, hn⟩)
-  have hZ := natDegree_degreeLT_le Z
-  have hsub : (Z.val - 1).natDegree = Z.val.natDegree := by
-    simpa using (natDegree_sub_C (p := Z.val) (a := (1 : F)))
-  rw [hsub]
-  omega
 
 /-- For `n ≥ 2`, the numerator product has degree at most `3(n - 1)`. -/
 theorem degree_accumulatorNumerator_le (hn : 2 ≤ n) (a : Fin 3 → degreeLT F n)
@@ -136,16 +77,9 @@ theorem degree_accumulatorRecurrenceResidual_le (hn : 2 ≤ n)
       (accumulatorDenominator a s β γ) Z.val).degree ≤ (4 * (n - 1) : ℕ) := by
   have hN := natDegree_le_of_degree_le (degree_accumulatorNumerator_le hn a k β γ)
   have hQ := natDegree_le_of_degree_le (degree_accumulatorDenominator_le a s β γ)
-  have hZ := natDegree_degreeLT_le Z
-  have hcomp : (Z.val.comp (C ω * X)).natDegree ≤ Z.val.natDegree := by
-    apply natDegree_comp_le.trans
-    have hlin : (C ω * X).natDegree ≤ 1 := (natDegree_C_mul_le _ X).trans (by simp)
-    exact (Nat.mul_le_mul_left _ hlin).trans_eq (Nat.mul_one _)
   apply degree_le_of_natDegree_le
-  unfold recurrenceResidual
-  apply (natDegree_sub_le _ _).trans
-  apply max_le
-  · exact natDegree_mul_le.trans (by omega)
-  · exact natDegree_mul_le.trans (by omega)
+  refine (natDegree_recurrenceResidual_le ω hN hQ Z.property).trans ?_
+  rw [max_self]
+  omega
 
 end Plonk

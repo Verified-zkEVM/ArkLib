@@ -94,10 +94,10 @@ theorem gate_toPoly (pi : GeneratorBatch.Poly F n) (a : Fin 3 → GeneratorBatch
 /-- Compute the recurrence residual within the common degree budget. -/
 def recurrence (a : Fin 3 → GeneratorBatch.Poly F n) (β γ : F) (Z : GeneratorBatch.Poly F n) :
     GeneratorBatch.Poly F (residualDegree n + 1) :=
-  ⟨Computable.recurrenceResidual ω (numerator ω hω L a β γ)
+  ⟨CyclicAccumulator.Computable.recurrenceResidual ω (numerator ω hω L a β γ)
     (denominator ω hω cs L a β γ) Z.val, by
-    rw [CPolynomial.degreeLT_toPoly, mem_degreeLT, Computable.recurrenceResidual_toPoly,
-      numerator_toPoly, denominator_toPoly]
+    rw [CPolynomial.degreeLT_toPoly, mem_degreeLT,
+      CyclicAccumulator.Computable.recurrenceResidual_toPoly, numerator_toPoly, denominator_toPoly]
     refine (degree_accumulatorRecurrenceResidual_le hn (wires a)
       (permutationPolynomials (EvaluationDomain.primitiveRoot ω hω) cs L.label)
       L.multiplier β γ ω (mathPoly Z)).trans_lt ?_
@@ -108,7 +108,7 @@ def recurrence (a : Fin 3 → GeneratorBatch.Poly F n) (β γ : F) (Z : Generato
 theorem recurrence_toPoly (a : Fin 3 → GeneratorBatch.Poly F n) (β γ : F)
     (Z : GeneratorBatch.Poly F n) :
     (recurrence ω hω hn cs L a β γ Z).val.toPoly =
-      recurrenceResidual ω (accumulatorNumerator (wires a) L.multiplier β γ)
+      CyclicAccumulator.recurrenceResidual ω (accumulatorNumerator (wires a) L.multiplier β γ)
         (accumulatorDenominator (wires a)
           (permutationPolynomials (EvaluationDomain.primitiveRoot ω hω) cs L.label) β γ)
         Z.val.toPoly := by
@@ -116,17 +116,20 @@ theorem recurrence_toPoly (a : Fin 3 → GeneratorBatch.Poly F n) (β γ : F)
 
 /-- Compute the first-row normalization residual within the common degree budget. -/
 def boundary (Z : GeneratorBatch.Poly F n) : GeneratorBatch.Poly F (residualDegree n + 1) :=
-  ⟨Computable.boundaryResidual (EvaluationDomain.primitiveRoot ω hω) (by omega) Z.val, by
-    rw [CPolynomial.degreeLT_toPoly, mem_degreeLT, Computable.boundaryResidual_toPoly]
-    refine (degree_boundaryResidual_le (EvaluationDomain.primitiveRoot ω hω) (by omega)
-      (mathPoly Z)).trans_lt ?_
+  ⟨CyclicAccumulator.Computable.boundaryResidual (EvaluationDomain.primitiveRoot ω hω) (by omega)
+    Z.val, by
+    rw [CPolynomial.degreeLT_toPoly, mem_degreeLT,
+      CyclicAccumulator.Computable.boundaryResidual_toPoly]
+    refine (CyclicAccumulator.degree_boundaryResidual_le (EvaluationDomain.primitiveRoot ω hω)
+      (by omega) (mathPoly Z)).trans_lt ?_
     exact_mod_cast (show 2 * (n - 1) < residualDegree n + 1 by dsimp [residualDegree]; omega)⟩
 
 /-- The executable boundary residual represents first-row normalization. -/
 @[simp]
 theorem boundary_toPoly (Z : GeneratorBatch.Poly F n) :
     (boundary ω hω hn Z).val.toPoly =
-      boundaryResidual (EvaluationDomain.primitiveRoot ω hω) (by omega) Z.val.toPoly := by
+      CyclicAccumulator.boundaryResidual (EvaluationDomain.primitiveRoot ω hω) (by omega)
+        Z.val.toPoly := by
   simp [boundary]
 
 /-- A gate query uses only the three wire evaluations and fixed public polynomials. -/
@@ -178,11 +181,12 @@ theorem eval_recurrence (a : Fin 3 → GeneratorBatch.Poly F n) (β γ : F)
 /-- A boundary query uses the first-row indicator and one accumulator evaluation. -/
 theorem eval_boundary (Z : GeneratorBatch.Poly F n) (x : F) :
     CPolynomial.evalHorner x (boundary ω hω hn Z).val =
-      CPolynomial.evalHorner x (Computable.interpolate (EvaluationDomain.primitiveRoot ω hω)
-        (fun i => if i = ⟨0, by omega⟩ then 1 else 0)) *
+      CPolynomial.evalHorner x
+        (EvaluationDomain.Computable.interpolate (EvaluationDomain.primitiveRoot ω hω)
+          (fun i => if i = ⟨0, by omega⟩ then 1 else 0)) *
       (CPolynomial.evalHorner x Z.val - 1) := by
   simp [CPolynomial.eval_horner_eq_eval, CPolynomial.eval_toPoly, boundary,
-    Computable.boundaryResidual]
+    CyclicAccumulator.Computable.boundaryResidual]
 
 /-- Gate, recurrence and boundary residuals, in that order. -/
 def residuals (pi : GeneratorBatch.Poly F n) (a : Fin 3 → GeneratorBatch.Poly F n)
@@ -193,14 +197,16 @@ def residuals (pi : GeneratorBatch.Poly F n) (a : Fin 3 → GeneratorBatch.Poly 
 /-- Compute the honest normalized accumulator by interpolating ratio prefixes. -/
 def honestAccumulator (a : Fin 3 → GeneratorBatch.Poly F n) (β γ : F) :
     GeneratorBatch.Poly F n :=
-  ⟨Computable.honestAccumulator ω hω (numerator ω hω L a β γ) (denominator ω hω cs L a β γ),
-    Computable.honestAccumulator_mem_degreeLT ω hω _ _⟩
+  ⟨CyclicAccumulator.Computable.honestAccumulator ω hω (numerator ω hω L a β γ)
+      (denominator ω hω cs L a β γ),
+    CyclicAccumulator.Computable.honestAccumulator_mem_degreeLT ω hω _ _⟩
 
 /-- Honest coefficient-array interpolation agrees with the mathematical accumulator. -/
 @[simp]
 theorem honestAccumulator_toPoly (a : Fin 3 → GeneratorBatch.Poly F n) (β γ : F) :
     (honestAccumulator ω hω cs L a β γ).val.toPoly =
-      (Plonk.honestAccumulator ω hω (accumulatorNumerator (wires a) L.multiplier β γ)
+      (CyclicAccumulator.honestAccumulator ω hω
+        (accumulatorNumerator (wires a) L.multiplier β γ)
         (accumulatorDenominator (wires a)
           (permutationPolynomials (EvaluationDomain.primitiveRoot ω hω) cs L.label) β γ)).val := by
   simp [honestAccumulator]
@@ -228,12 +234,12 @@ theorem outputRelation_iff (pi : GeneratorBatch.Poly F n) (a : Fin 3 → Generat
     (β γ : F) (Z : GeneratorBatch.Poly F n) :
     OutputRelation ω hω hn cs L pi a β γ Z ↔
       (EvaluationDomain.primitiveRoot ω hω).Vanishes (gate ω hω cs pi a).val.toPoly ∧
-      AccumulatorRelation (EvaluationDomain.primitiveRoot ω hω) ω
+      CyclicAccumulator.AccumulatorRelation (EvaluationDomain.primitiveRoot ω hω) ω
         (accumulatorNumerator (wires a) L.multiplier β γ)
         (accumulatorDenominator (wires a)
           (permutationPolynomials (EvaluationDomain.primitiveRoot ω hω) cs L.label) β γ)
         Z.val.toPoly := by
-  rw [accumulatorRelation_iff_vanishes ω hω (by omega)]
+  rw [CyclicAccumulator.accumulatorRelation_iff_vanishes ω hω (by omega)]
   simp only [OutputRelation, residuals, Fin.forall_fin_succ, Fin.isValue,
     Matrix.cons_val_zero, gate_toPoly, Matrix.cons_val_succ,
     recurrence_toPoly, boundary_toPoly, Fin.forall_fin_zero, and_true]

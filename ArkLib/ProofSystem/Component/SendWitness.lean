@@ -38,8 +38,8 @@ witness off the tree's unique transcript (`fun _ tree _ => some (tree.onlyPath.f
 honest witnesses, decodes transcript messages, and materializes either embedded or simulated
 output oracles. Its constantly true guarded form, transcript-reading extractor, and knowledge state
 function prove zero-error round-by-round knowledge soundness from backward relation transfer.
-Forward transfer gives perfect completeness. Plonk and Spartan instantiate this adapter, as does the
-fixed-output sender via the identity adapter.
+Forward transfer gives perfect completeness. The fixed-output sender instantiates this adapter
+through the identity adapter.
 These results are `sorryAx`-free. The indexed-family oracle variant (`section OracleReduction`) is
 deferred; see the note there.
 -/

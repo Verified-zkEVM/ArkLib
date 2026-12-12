@@ -28,46 +28,6 @@ open Polynomial
 
 variable {F : Type} [Field F] {m n ℓ : ℕ}
 
-namespace EvaluationDomain
-
-/-- The unique interpolant of a column, using Mathlib's noncomputable polynomial arithmetic. -/
-noncomputable def interpolate (D : EvaluationDomain F n) (v : Fin n → F) : degreeLT F n :=
-  ⟨Lagrange.interpolate Finset.univ D.node v, mem_degreeLT.mpr (by
-    simpa using Lagrange.degree_interpolate_lt (s := Finset.univ) v D.injective.injOn)⟩
-
-@[simp]
-theorem eval_interpolate (D : EvaluationDomain F n) (v : Fin n → F) (i : Fin n) :
-    (D.interpolate v).val.eval (D.node i) = v i :=
-  Lagrange.eval_interpolate_at_node v D.injective.injOn (Finset.mem_univ i)
-
-/-- A polynomial of degree less than the domain size is determined by its node values. -/
-theorem interpolate_unique (D : EvaluationDomain F n) (v : Fin n → F)
-    (p : degreeLT F n) (hp : ∀ i, p.val.eval (D.node i) = v i) : p = D.interpolate v := by
-  apply Subtype.ext
-  exact Lagrange.eq_interpolate_of_eval_eq (s := Finset.univ) v D.injective.injOn
-    (by simpa using mem_degreeLT.mp p.property) (fun i _ => hp i)
-
-/-- Evaluation followed by interpolation recovers each degree-bounded polynomial. -/
-@[simp]
-theorem interpolate_eval (D : EvaluationDomain F n) (p : degreeLT F n) :
-    D.interpolate (fun i => p.val.eval (D.node i)) = p :=
-  (D.interpolate_unique _ p (fun _ => rfl)).symm
-
-/-- Vanishing at every node of the evaluation domain. -/
-def Vanishes (D : EvaluationDomain F n) (p : F[X]) : Prop :=
-  ∀ i, p.eval (D.node i) = 0
-
-/-- The indicator polynomial of a single row, using noncomputable interpolation. -/
-noncomputable def lagrange (D : EvaluationDomain F n) (j : Fin n) : degreeLT F n :=
-  D.interpolate (fun i => if i = j then 1 else 0)
-
-@[simp]
-theorem eval_lagrange (D : EvaluationDomain F n) (j i : Fin n) :
-    (D.lagrange j).val.eval (D.node i) = if i = j then 1 else 0 :=
-  D.eval_interpolate _ i
-
-end EvaluationDomain
-
 /-- Three degree-bounded witness columns, obtained by noncomputable interpolation. -/
 noncomputable def wirePolynomials (D : EvaluationDomain F n) (w : Fin (3 * n) → F) :
     Fin 3 → degreeLT F n :=

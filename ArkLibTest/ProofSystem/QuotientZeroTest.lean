@@ -31,8 +31,8 @@ private instance : DecidablePred (· ∈ (⊤ : Subgroup Fˣ)) := fun _ => isTru
 
 private def points : Finset F := {0, 1}
 
-private def domain : _root_.QuotientZeroTest.Domain F :=
-  _root_.QuotientZeroTest.finiteDomain F points
+private def domain : FiniteDomainQuotient.Domain F :=
+  FiniteDomainQuotient.finiteDomain points
 
 private def honestPolynomial : Poly F 2 :=
   ⟨nodal points, by
@@ -136,11 +136,11 @@ example {ι σ : Type} (oSpec : OracleSpec ι) (init : ProbComp σ)
       F domain 2 oSpec init impl (by decide)
 
 example (z : F) :
-    (_root_.QuotientZeroTest.subgroupDomain F (⊤ : Subgroup Fˣ)).evalNodal z = z ^ 4 - 1 := by
-  simp [_root_.QuotientZeroTest.subgroupDomain, F, Nat.totient_prime (by decide : Nat.Prime 5)]
+    (FiniteDomainQuotient.subgroupDomain (⊤ : Subgroup Fˣ)).evalNodal z = z ^ 4 - 1 := by
+  simp [FiniteDomainQuotient.subgroupDomain, F, Nat.totient_prime (by decide : Nat.Prime 5)]
 
 run_cmd do
-  unless (_root_.QuotientZeroTest.subgroupDomain F (⊤ : Subgroup Fˣ)).evalNodal 2 == 0 do
+  unless (FiniteDomainQuotient.subgroupDomain (⊤ : Subgroup Fˣ)).evalNodal 2 == 0 do
     throwError "Subgroup powering must vanish at a nonzero field element."
 
 end ArkLibTest.QuotientZeroTest

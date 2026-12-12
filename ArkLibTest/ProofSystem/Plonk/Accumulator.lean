@@ -10,7 +10,7 @@ import Mathlib.Algebra.Field.ZMod
 
 namespace ArkLibTest.PlonkAccumulator
 
-open Plonk
+open Plonk CyclicAccumulator
 open scoped BigOperators
 
 private abbrev F := ZMod 7

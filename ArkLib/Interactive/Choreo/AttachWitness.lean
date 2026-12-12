@@ -54,10 +54,11 @@ composition keeps this extractor (`Choreo.attachWitness_bind_extractAlong`).
 
 ## Implementation notes
 
-The output oracles `M.weaken.pair z` pair the input oracles `M`, moved to the scope after the
-message, with the handle `z` of the sent oracle (`OracleMap.pair`). The oracle scope after the
-message is already `In.sum (OracleBundle.of Wit I)`, and the paired map is the identity on its
-data. Writing it as a pair keeps the `output` line in the words of the protocol.
+The output oracles `(M, z)` are the input oracles `M` and the sent oracle `z`. The notation
+expands the tuple to `(OracleMap.weaken M).pair (OracleMap.weaken z)` (`OracleMap.pair`), which
+moves both handles to the scope after the message. That scope is already
+`In.sum (OracleBundle.of Wit I)`, and the paired map is the identity on its data. Writing the
+output oracles as a tuple keeps the `output` line in the words of the protocol.
 -/
 
 @[expose] public section
@@ -81,7 +82,7 @@ def attachWitness (I : OracleInterface Wit) :
   protocol
     input x, oracles M, witness w
     prover sends oracle z : Wit using I := w
-    output x, oracles M.weaken.pair z, witness ()
+    output x, oracles (M, z), witness ()
 
 /-- **The verifier of `attachWitness`.** On the input statement `x`, the input oracle data `d`
 and the transcript with the sent witness `w`, the verifier makes no check and outputs `x` with the
