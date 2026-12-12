@@ -30,14 +30,17 @@ gives the two codecs of this kind, over a field `R` with decidable equality.
   rule and recovers `G(0)` this way.
 
 The node hypothesis is `Function.Injective ν`: the finite nodes are distinct, and at most one node
-is `∞`. The codecs are total and computable without it, and the theorems assume it. Under it, the
+is `∞`. The codecs are total and computable without it. Some results also hold without it: the
+interpolant has degree at most `deg` (`degree_toPoly_nodeInterpolant_le`), the decoder is linear
+(`Rule.apply_nodeInterpolate`), and `evalsOmit ν j` determines the rule exactly when `wⱼ ≠ 0`
+(`Codec.evalsOmit_determines_iff`). The results that recover values assume it. Under it, the
 decoded polynomial of `evals ν` is the only polynomial of degree at most `deg` with the sent values
-at the nodes (`nodeInterpolate_eq_iff`), and `evals ν` is lawful for every rule
-(`Codec.evals_lawful`). The codec `evalsOmit ν j` is lawful exactly when `wⱼ ≠ 0`
-(`Codec.evalsOmit_lawful_iff`), and it determines the rule exactly when `wⱼ ≠ 0`, with no
-hypothesis on the nodes (`Codec.evalsOmit_determines_iff`). When `wⱼ = 0` the field's `x / 0 = 0`
-keeps the decoder total, and the round stays sound, since its soundness needs no law of the
-codec.
+at the nodes (`nodeInterpolate_eq_iff`), `evals ν` is lawful for every rule (`Codec.evals_lawful`),
+and `evalsOmit ν j` is lawful exactly when `wⱼ ≠ 0` (`Codec.evalsOmit_lawful_iff`). Without it,
+`wⱼ ≠ 0` does not make `evalsOmit ν j` lawful. With two nodes at `∞` and `deg = 1`, every basis
+polynomial is the constant `1`, and the honest message of `X` decodes to `0` at its true claim
+under the rule `g(0) = t`, although the check passes. When `wⱼ = 0` the field's `x / 0 = 0` keeps
+the decoder total, and the round stays sound, since its soundness needs no law of the codec.
 
 The rounds and loops of `CodecRound.lean` and `CodecLoop.lean` take these codecs as they are. Their
 soundness theorems hold for every codec, and this file adds the completeness corollaries and a
@@ -67,9 +70,10 @@ The design is section 4.4 of `docs/design/interaction-rebuild/D21-sumcheck-codec
 * `Sumcheck.Relative.nodeInterpolate_eq_iff`: it is the only such polynomial.
 * `Sumcheck.Relative.Codec.evals_lawful`: `evals ν` is lawful for every rule.
 * `Sumcheck.Relative.Rule.apply_eq_sum_nodeWeight`: `ρ.apply g = ∑ i, wᵢ * g(ν i)`.
-* `Sumcheck.Relative.Codec.evalsOmit_lawful_iff`,
-  `Sumcheck.Relative.Codec.evalsOmit_determines_iff`: both laws of `evalsOmit ν j` hold exactly
-  when `wⱼ ≠ 0`.
+* `Sumcheck.Relative.Codec.evalsOmit_determines_iff`: for all nodes, `evalsOmit ν j` determines
+  the rule exactly when `wⱼ ≠ 0`.
+* `Sumcheck.Relative.Codec.evalsOmit_lawful_iff`: for distinct nodes, `evalsOmit ν j` is lawful
+  exactly when `wⱼ ≠ 0`.
 * `Sumcheck.Relative.Summand.sumcheckWith_evals_completeness`,
   `Sumcheck.Relative.Summand.sumcheckWith_evalsOmit_completeness`: completeness of the loop with
   these codecs, and the same for the round.
@@ -115,10 +119,12 @@ def finiteNodes (ν : Fin n → Node R) : Finset (Fin n) :=
 def inftyNodes (ν : Fin n → Node R) : Finset (Fin n) :=
   Finset.univ.filter fun i => ν i = .infty
 
+/-- The index `i` is the index of a finite node exactly when `ν i` is not `∞`. -/
 @[simp]
 theorem mem_finiteNodes {i : Fin n} : i ∈ finiteNodes ν ↔ ν i ≠ .infty := by
   simp [finiteNodes]
 
+/-- The index `i` is the index of a node at `∞` exactly when `ν i` is `∞`. -/
 @[simp]
 theorem mem_inftyNodes {i : Fin n} : i ∈ inftyNodes ν ↔ ν i = .infty := by
   simp [inftyNodes]
@@ -196,9 +202,10 @@ theorem toPoly_finiteNodal {n : ℕ} (ν : Fin n → Node R) :
 
 /-- **The interpolant of the values `v` at the nodes `ν`**, as a computable polynomial linear in
 `v`: `a • N + L`, where `a` is the sum of the values at the nodes at `∞`, `N` is
-`finiteNodal ν`, and `L` interpolates the values at the finite nodes
-(`CompPoly.CPolynomial.CLagrange.interpolate`). With no node at `∞`, `a = 0` and the interpolant is
-`L`. With one, `a` is its value. -/
+`finiteNodal ν`, and `L` is `CompPoly.CPolynomial.CLagrange.interpolate` of the values at the
+finite nodes. `L` takes those values when the points of the finite nodes are distinct. With no node
+at `∞`, `a = 0` and the interpolant is `L`. With exactly one, `a` is its value. For every `ν` the
+interpolant has degree at most `deg` (`degree_toPoly_nodeInterpolant_le`). -/
 def nodeInterpolant (ν : Fin (deg + 1) → Node R) : (Fin (deg + 1) → R) →ₗ[R] CPolynomial R :=
   (∑ i ∈ inftyNodes ν, (LinearMap.proj i : (Fin (deg + 1) → R) →ₗ[R] R)).smulRight
       (finiteNodal ν) +
@@ -222,33 +229,39 @@ theorem toPoly_nodeInterpolant (ν : Fin (deg + 1) → Node R) (v : Fin (deg + 1
     CPolynomial.CLagrange.cinterpolate_eq_interpolate, Polynomial.smul_eq_C_mul]
 
 omit [DecidableEq R] in
-/-- A polynomial of degree less than `deg + 1` has degree at most `deg`. -/
-private theorem degree_le_of_lt_succ {p : Polynomial R}
-    (h : p.degree < ((deg + 1 : ℕ) : WithBot ℕ)) : p.degree ≤ deg :=
-  (Polynomial.degree_le_iff_coeff_zero _ _).mpr fun k hk =>
-    (Polynomial.degree_lt_iff_coeff_zero _ _).mp h k (Nat.succ_le_of_lt (by exact_mod_cast hk))
+/-- Mathlib's Lagrange interpolant over `s` has degree at most `#s − 1`, for all points: each
+basis polynomial is a product of `#s − 1` factors of degree at most `1`. -/
+private theorem natDegree_interpolate_le {ι : Type} [DecidableEq ι] (s : Finset ι)
+    (x r : ι → R) : (Lagrange.interpolate s x r).natDegree ≤ s.card - 1 := by
+  rw [Lagrange.interpolate_apply]
+  refine Polynomial.natDegree_sum_le_of_forall_le _ _ fun i hi => ?_
+  refine (Polynomial.natDegree_C_mul_le _ _).trans ?_
+  unfold Lagrange.basis
+  refine (Polynomial.natDegree_prod_le _ _).trans ?_
+  calc ∑ k ∈ s.erase i, (Lagrange.basisDivisor (x i) (x k)).natDegree
+      ≤ ∑ _k ∈ s.erase i, 1 := Finset.sum_le_sum fun k _ => by
+        unfold Lagrange.basisDivisor
+        exact (Polynomial.natDegree_C_mul_le _ _).trans (Polynomial.natDegree_X_sub_C _).le
+    _ = s.card - 1 := by rw [Finset.sum_const, smul_eq_mul, mul_one, Finset.card_erase_of_mem hi]
 
-/-- **With distinct nodes, the interpolant has degree at most `deg`.** With no node at `∞`, it is
-the Lagrange interpolant at `deg + 1` points. With one, `N` has degree `deg` and `L` degree less
-than `deg`. -/
-theorem degree_toPoly_nodeInterpolant_le {ν : Fin (deg + 1) → Node R} (hν : Function.Injective ν)
-    (v : Fin (deg + 1) → R) : (nodeInterpolant ν v).toPoly.degree ≤ deg := by
+/-- **The interpolant has degree at most `deg`**, for all nodes. `L` has degree at most one less
+than the number of finite nodes, which is at most `deg + 1`. With no node at `∞` the term `a • N`
+is `0`. With one or more, there are at most `deg` finite nodes, and `N` has degree at most
+`deg`. -/
+theorem degree_toPoly_nodeInterpolant_le (ν : Fin (deg + 1) → Node R) (v : Fin (deg + 1) → R) :
+    (nodeInterpolant ν v).toPoly.degree ≤ deg := by
   rw [toPoly_nodeInterpolant]
-  have hL := Lagrange.degree_interpolate_lt v (injOn_point_finiteNodes hν)
   have hcard := card_finiteNodes_add_card_inftyNodes ν
-  by_cases hinf : ∃ j, ν j = .infty
-  · obtain ⟨j, hj⟩ := hinf
-    rw [inftyNodes_eq_singleton hν hj, Finset.card_singleton] at hcard
-    have hfin : (finiteNodes ν).card = deg := by omega
-    rw [hfin] at hL
-    refine (Polynomial.degree_add_le _ _).trans (max_le ?_ hL.le)
-    refine Polynomial.degree_le_of_natDegree_le ((Polynomial.natDegree_C_mul_le _ _).trans ?_)
-    rw [Lagrange.natDegree_nodal, hfin]
-  · simp only [not_exists] at hinf
-    rw [inftyNodes_eq_empty hinf, Finset.sum_empty, Polynomial.C_0, zero_mul, zero_add]
-    rw [inftyNodes_eq_empty hinf, Finset.card_empty, add_zero] at hcard
-    rw [hcard] at hL
-    exact degree_le_of_lt_succ hL
+  have hL := natDegree_interpolate_le (finiteNodes ν) (fun i => (ν i).point) v
+  refine Polynomial.degree_le_of_natDegree_le
+    ((Polynomial.natDegree_add_le _ _).trans (max_le ?_ (hL.trans (by omega))))
+  by_cases hinf : inftyNodes ν = ∅
+  · rw [hinf, Finset.sum_empty, Polynomial.C_0, zero_mul, Polynomial.natDegree_zero]
+    exact Nat.zero_le _
+  · have hpos := (Finset.nonempty_iff_ne_empty.mpr hinf).card_pos
+    refine (Polynomial.natDegree_C_mul_le _ _).trans ?_
+    rw [Lagrange.natDegree_nodal]
+    omega
 
 /-- **With distinct nodes, the interpolant takes the value `v i` at a finite node `ν i = pt x`**:
 `N` vanishes there, and `L` takes the value `v i`. -/
@@ -284,37 +297,37 @@ theorem coeff_toPoly_nodeInterpolant {ν : Fin (deg + 1) → Node R} (hν : Func
   rw [toPoly_nodeInterpolant, inftyNodes_eq_singleton hν hj, Finset.sum_singleton,
     Polynomial.coeff_add, Polynomial.coeff_C_mul, hN, hL, mul_one, add_zero]
 
-/-- **The polynomial of degree at most `deg` with the values `v` at the nodes `ν`**: the
-coefficients of `X ^ 0, …, X ^ deg` of the interpolant `nodeInterpolant ν v`. It is the decoder
-of `Codec.evals ν`. With distinct nodes, the interpolant has degree at most `deg`, and this keeps
-all of it (`val_nodeInterpolate`). Without that hypothesis it still returns a message. -/
+/-- **The decoder of the values `v` at the nodes `ν`**: the coefficients of `X ^ 0, …, X ^ deg`
+of the interpolant `nodeInterpolant ν v`, a message of degree at most `deg`. It is the decoder of
+`Codec.evals ν`. The interpolant has degree at most `deg` for all nodes, and this keeps all of it
+(`val_nodeInterpolate`). With distinct nodes it takes the values `v` at the nodes
+(`evalNode_nodeInterpolate`), and it is the only message that does (`nodeInterpolate_eq_iff`). -/
 def nodeInterpolate (ν : Fin (deg + 1) → Node R) (v : Fin (deg + 1) → R) : Message R deg :=
   Message.ofFn fun k => (nodeInterpolant ν v).coeff k
 
-/-- With distinct nodes, the decoded message is the interpolant. -/
-theorem val_nodeInterpolate {ν : Fin (deg + 1) → Node R} (hν : Function.Injective ν)
-    (v : Fin (deg + 1) → R) : (nodeInterpolate ν v).val = nodeInterpolant ν v :=
+/-- The decoded message is the interpolant, for all nodes. -/
+theorem val_nodeInterpolate (ν : Fin (deg + 1) → Node R) (v : Fin (deg + 1) → R) :
+    (nodeInterpolate ν v).val = nodeInterpolant ν v :=
   Message.val_ofFn_coeff _ (by
     rw [CPolynomial.degree_toPoly]
-    exact degree_toPoly_nodeInterpolant_le hν v)
+    exact degree_toPoly_nodeInterpolant_le ν v)
 
-/-- **The Mathlib polynomial of the decoded message**, with distinct nodes:
+/-- **The Mathlib polynomial of the decoded message**, for all nodes:
 `C a * nodal + interpolate` over the finite nodes, where `a` is the sum of the values at `∞`. -/
-theorem toPoly_nodeInterpolate {ν : Fin (deg + 1) → Node R} (hν : Function.Injective ν)
-    (v : Fin (deg + 1) → R) :
+theorem toPoly_nodeInterpolate (ν : Fin (deg + 1) → Node R) (v : Fin (deg + 1) → R) :
     (nodeInterpolate ν v).val.toPoly =
       Polynomial.C (∑ i ∈ inftyNodes ν, v i) *
           Lagrange.nodal (finiteNodes ν) (fun i => (ν i).point) +
         Lagrange.interpolate (finiteNodes ν) (fun i => (ν i).point) v := by
-  rw [val_nodeInterpolate hν, toPoly_nodeInterpolant]
+  rw [val_nodeInterpolate, toPoly_nodeInterpolant]
 
-/-- **With distinct finite nodes and no node at `∞`, the decoded polynomial is Mathlib's Lagrange
-interpolant** of the values `v` at the points of the nodes. -/
+/-- **With no node at `∞`, the decoded polynomial is Mathlib's Lagrange interpolant** of the values
+`v` at the points of the nodes. It takes those values when the points are distinct. -/
 theorem toPoly_nodeInterpolate_of_forall_ne_infty {ν : Fin (deg + 1) → Node R}
-    (hν : Function.Injective ν) (h : ∀ i, ν i ≠ .infty) (v : Fin (deg + 1) → R) :
+    (h : ∀ i, ν i ≠ .infty) (v : Fin (deg + 1) → R) :
     (nodeInterpolate ν v).val.toPoly =
       Lagrange.interpolate Finset.univ (fun i => (ν i).point) v := by
-  rw [toPoly_nodeInterpolate hν, inftyNodes_eq_empty h, finiteNodes_eq_univ h, Finset.sum_empty,
+  rw [toPoly_nodeInterpolate, inftyNodes_eq_empty h, finiteNodes_eq_univ h, Finset.sum_empty,
     Polynomial.C_0, zero_mul, zero_add]
 
 /-- **With distinct nodes and `ν j = ∞`, the decoded polynomial is `a • N + L`**, where `a = v j`,
@@ -324,7 +337,7 @@ theorem toPoly_nodeInterpolate_of_eq_infty {ν : Fin (deg + 1) → Node R}
     (nodeInterpolate ν v).val.toPoly =
       Polynomial.C (v j) * Lagrange.nodal (Finset.univ.erase j) (fun i => (ν i).point) +
         Lagrange.interpolate (Finset.univ.erase j) (fun i => (ν i).point) v := by
-  rw [toPoly_nodeInterpolate hν, inftyNodes_eq_singleton hν hj, finiteNodes_eq_erase hν hj,
+  rw [toPoly_nodeInterpolate, inftyNodes_eq_singleton hν hj, finiteNodes_eq_erase hν hj,
     Finset.sum_singleton]
 
 /-- **The decoded polynomial takes the sent values**: with distinct nodes, the message
@@ -333,10 +346,10 @@ theorem evalNode_nodeInterpolate {ν : Fin (deg + 1) → Node R} (hν : Function
     (v : Fin (deg + 1) → R) (i : Fin (deg + 1)) : evalNode (nodeInterpolate ν v) (ν i) = v i := by
   cases hi : ν i with
   | pt x =>
-    rw [evalNode_pt, evaluate_eq_eval_toPoly, val_nodeInterpolate hν]
+    rw [evalNode_pt, evaluate_eq_eval_toPoly, val_nodeInterpolate]
     exact eval_toPoly_nodeInterpolant hν v hi
   | infty =>
-    rw [evalNode_infty, CPolynomial.coeff_toPoly, val_nodeInterpolate hν]
+    rw [evalNode_infty, CPolynomial.coeff_toPoly, val_nodeInterpolate]
     exact coeff_toPoly_nodeInterpolant hν v hi
 
 omit [DecidableEq R] in
@@ -490,10 +503,11 @@ theorem evals_lawful {ν : Fin (deg + 1) → Node R} (hν : Function.Injective �
 /-- **The codec that omits the value at the node `ν j`.** The prover sends the values at the
 other `deg` nodes, in order. The verifier solves the identity `∑ i, wᵢ * vᵢ = t` of the rule
 `ρ` at the claim `t` for the omitted value, `vⱼ = (t − ∑ i ≠ j, wᵢ * vᵢ) / wⱼ`, where
-`wᵢ = ρ.nodeWeight ν i`, and decodes all `deg + 1` values as `evals ν` does. It is lawful, and
-determines the rule, exactly when `wⱼ ≠ 0` (`evalsOmit_lawful_iff`,
-`evalsOmit_determines_iff`). When `wⱼ = 0`, the field's `x / 0 = 0` keeps the decoder total. It is
-reducible, so that its message type unfolds to `Fin deg → R`. -/
+`wᵢ = ρ.nodeWeight ν i`, and decodes all `deg + 1` values as `evals ν` does. For all nodes, it
+determines the rule exactly when `wⱼ ≠ 0` (`evalsOmit_determines_iff`). For distinct nodes, it is
+lawful exactly when `wⱼ ≠ 0` (`evalsOmit_lawful_iff`). With repeated nodes, `wⱼ ≠ 0` does not
+make it lawful. When `wⱼ = 0`, the field's `x / 0 = 0` keeps the decoder total. It is reducible,
+so that its message type unfolds to `Fin deg → R`. -/
 abbrev evalsOmit (ν : Fin (deg + 1) → Node R) (j : Fin (deg + 1)) : Codec R deg where
   Msg := Fin deg → R
   encode g := Fin.removeNth j fun i => evalNode g (ν i)

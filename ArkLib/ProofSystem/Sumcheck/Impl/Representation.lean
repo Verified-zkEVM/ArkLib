@@ -128,13 +128,8 @@ theorem Message.ofFn_coeff (g : Message R deg) : Message.ofFn (fun j => g.val.co
 /-- **A polynomial of degree at most `deg` is the message of its coefficients** of
 `X ^ 0, …, X ^ deg`: `Message.ofFn` drops no coefficient of it. -/
 theorem Message.val_ofFn_coeff (p : CompPoly.CPolynomial R) (hp : p.degree ≤ deg) :
-    (Message.ofFn fun j : Fin (deg + 1) => p.coeff j).val = p := by
-  refine CompPoly.CPolynomial.eq_iff_coeff.mpr fun i => ?_
-  rw [Message.coeff_ofFn]
-  split_ifs with h
-  · rfl
-  · exact ((CompPoly.CPolynomial.degree_le_iff_coeff_zero p deg).mp hp i
-      (by exact_mod_cast (by omega : deg < i))).symm
+    (Message.ofFn fun j : Fin (deg + 1) => p.coeff j).val = p :=
+  congrArg Subtype.val (Message.ofFn_coeff (R := R) (deg := deg) ⟨p, hp⟩)
 
 /-- **The monomial `X ^ j`**, for `j ≤ deg`, as a message: the message with coefficient `1` at
 `X ^ j` and coefficient `0` elsewhere. -/
@@ -172,10 +167,12 @@ theorem evaluate_monomial (j : Fin (deg + 1)) (x : R) :
   rw [Message.monomial, evaluate_ofFn]
   simp [Pi.single_apply]
 
+omit [BEq R] [LawfulBEq R] in
 /-- **Evaluation of a message is evaluation of its Mathlib polynomial**: `g(x)` is
 `g.val.toPoly.eval x`. -/
 theorem evaluate_eq_eval_toPoly (g : Message R deg) (x : R) :
     evaluate R deg g x = g.val.toPoly.eval x := by
+  classical
   rw [evaluate_eq, toMessage_val]
 
 end Sumcheck.Impl.Representation
