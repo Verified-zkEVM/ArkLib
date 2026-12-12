@@ -845,6 +845,7 @@ public import ArkLib.Interactive.Execution
 public import ArkLib.Interactive.FiatShamir.Compiler
 public import ArkLib.Interactive.FiatShamir.Completeness
 public import ArkLib.Interactive.FiatShamir.Extractor
+public import ArkLib.Interactive.FiatShamir.Grind
 public import ArkLib.Interactive.FiatShamir.KnowledgeSoundness
 public import ArkLib.Interactive.FiatShamir.Salt
 public import ArkLib.Interactive.FiatShamir.Soundness
@@ -895,6 +896,7 @@ public import ArkLib.Interactive.Oracle.SentOracles
 public import ArkLib.Interactive.Oracle.ToPlain
 public import ArkLib.Interactive.Oracle.Verifier
 public import ArkLib.Interactive.ProtocolSpec
+public import ArkLib.Interactive.ProtocolSpec.Grind
 public import ArkLib.Interactive.ProtocolSpec.Insert
 public import ArkLib.Interactive.ProtocolSpec.Salt
 public import ArkLib.Interactive.Prover
@@ -929,6 +931,7 @@ public import ArkLib.Interactive.Security.OutcomeCache
 public import ArkLib.Interactive.Security.ProgrammableOracle
 public import ArkLib.Interactive.Security.RoundByRound.BadEvents
 public import ArkLib.Interactive.Security.RoundByRound.Extraction
+public import ArkLib.Interactive.Security.RoundByRound.Grind
 public import ArkLib.Interactive.Security.RoundByRound.Insert
 public import ArkLib.Interactive.Security.RoundByRound.KnowledgeBadEvents
 public import ArkLib.Interactive.Security.RoundByRound.KnowledgeOfSoundness
@@ -945,6 +948,7 @@ public import ArkLib.Interactive.Security.RoundByRound.Tree
 public import ArkLib.Interactive.Security.Soundness
 public import ArkLib.Interactive.Security.StateRestoration.Completion
 public import ArkLib.Interactive.Security.StateRestoration.Game
+public import ArkLib.Interactive.Security.StateRestoration.Grind
 public import ArkLib.Interactive.Security.StateRestoration.Honest
 public import ArkLib.Interactive.Security.StateRestoration.Insert
 public import ArkLib.Interactive.Security.StateRestoration.Notions
