@@ -9,7 +9,7 @@ public import ArkLib.ProofSystem.Sumcheck.Relative.Codec
 public import ArkLib.ProofSystem.Sumcheck.Relative.Summand
 
 /-!
-# Weighted summands of relative Sum-check
+# Weighted summands of Sum-check
 
 A weighted Sum-check claim sums a summand `F` over a grid `D : Fin d → R` with a weight on each
 grid point of each variable:
@@ -92,7 +92,7 @@ open CPoly CompPoly Interactive
 open Sumcheck.Impl.Representation (Message evaluate evaluate_eq toMessage_val evaluate_ofFn
   evaluate_eq_sum_coeff)
 
-/-- **A weighted summand of relative Sum-check.** It is a summand `Summand R deg` together with
+/-- **A weighted summand of Sum-check.** It is a summand `Summand R deg` together with
 its grid `grid : Fin d → R` and, for each statement `x` with `k` variables left and each variable
 `j : Fin k`, the weights `weight x j : Fin d → R` of that variable on the grid. A claim `(t, x)`
 with oracle data `o` states `∑ y, (∏ j, weight x j (y j)) · F(grid ∘ y) = t`, where
@@ -197,9 +197,11 @@ section Message
 variable {R : Type} [CommSemiring R] [DecidableEq R] [Nontrivial R] (deg : ℕ)
 
 /-- **The restriction `f(X, z)` as a message**: the univariate polynomial that keeps the first
-variable of `f` and evaluates the other `k` variables at `z`. It is CompPoly's
-`Impl.Computable.restrictionSum` with the single point `z`, and has degree at most `deg` when `f`
-has degree at most `deg` in its first variable. -/
+variable of `f` and evaluates the other `k` variables at `z`. It is
+`Sumcheck.Impl.Computable.restrictionSum` with the single point `z`, which ArkLib defines from
+CompPoly's operations in `ArkLib/ProofSystem/Sumcheck/Impl/IndexedProjection.lean`. It has degree
+at most `deg` when `f` has degree at most `deg` in its first variable
+(`Impl.Computable.restrictionSum_degree_le`). -/
 def lineMessage {k : ℕ} (z : Fin k → R) (f : Input R deg (k + 1)) : Message R deg :=
   ⟨Impl.Computable.restrictionSum 0 (fun _ : Unit => z) f.val,
     Impl.Computable.restrictionSum_degree_le 0 _ f.val (f.property 0)⟩

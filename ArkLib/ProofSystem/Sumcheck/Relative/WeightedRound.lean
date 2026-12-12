@@ -9,7 +9,7 @@ public import ArkLib.ProofSystem.Sumcheck.Relative.Weighted
 public import ArkLib.ProofSystem.Sumcheck.Relative.CodecRound
 
 /-!
-# One round of weighted relative Sum-check with a codec
+# One round of weighted Sum-check with a codec
 
 `S.roundWith C k W` reduces a weighted claim about `S : WeightedSummand R deg d` with `k + 1`
 variables left to a weighted claim with `k` variables left, with the round polynomial sent
@@ -78,7 +78,7 @@ section Nontrivial
 
 variable [Nontrivial R]
 
-/-- **One round of weighted relative Sum-check over `S` with the codec `C`**, as a `Choreo` script
+/-- **One round of weighted Sum-check over `S` with the codec `C`**, as a `Choreo` script
 on the claim `(t, x)` with `k + 1` variables left and input oracles `o`. The prover sends
 `C.encode h`, where `h = S.honestMessage x o` is the honest round polynomial. The verifier reads
 the polynomial `g = C.decode (S.rule x) t msg` from the message `msg`, draws `r`, accepts when
@@ -195,8 +195,8 @@ omit [DecidableEq R] in
 of degree at most `deg` have different weighted sums `∑ i, w i · h(D i)` and `∑ i, w i · g(D i)`
 over the points `D`, they differ at some point `D a`. They are therefore different polynomials,
 and a uniform `r` makes them agree with probability at most `deg / |R|`
-(`Probability.prob_agreement_of_sum_ne` on `{D a}`). The weights may be anything, including `0`
-and repeated points. With every weight `1` it is the step of the plain round. -/
+(`Probability.prob_agreement_of_sum_ne` on `{D a}`). Weights may be zero, and grid points may
+repeat. With every weight `1` it is the step of the plain round. -/
 theorem _root_.Sumcheck.Relative.prob_evaluate_eq_le_of_weighted_sum_ne {d : ℕ} (D w : Fin d → R)
     (h g : Message R deg)
     (hne : ∑ i, w i * evaluate R deg h (D i) ≠ ∑ i, w i * evaluate R deg g (D i)) :

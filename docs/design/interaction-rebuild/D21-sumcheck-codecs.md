@@ -1,17 +1,18 @@
 # D21. Sum-check rounds with codecs and rules
 
-**Status:** Proposed: the maintainer accepted the four design choices of section 11 on
-2026-12-11. The record is approved when PR 1 merges.
-**Implemented by:** PR 1 of section 9 (#1781), then the later PRs of section 9.
+**Status:** Approved: the maintainer accepted the four design choices of section 11 on
+2026-12-11, and PR 1 has merged.
+**Implemented by:** PR 1 of section 9 (#1781, merged), then the later PRs of section 9.
 **Scope:** The round of the relative Sum-check (`ArkLib/ProofSystem/Sumcheck/Relative/`) becomes
 generic in two things: how the round polynomial travels from prover to verifier (the *codec*),
 and which linear identity the verifier checks on it (the *rule*). One soundness argument covers
 every codec, and every rule whose nodes are points of `R`. A rule with a node at `∞` also needs
 `R` to be a commutative ring without zero divisors (section 5.1). The other variations of
 production sum-checks become summand constructions with language theorems, or `protocol` blocks
-that compose existing scripts. The record ends with a plan of ten numbered PRs, plus PR 3b for
-Spartan's move to the Gruen form and PR 1b if the maintainer chooses to split PR 1, each with the
-consumer it unblocks.
+that compose existing scripts. The record ends with a plan of ten numbered PRs, plus PR 1b for
+the evaluation codecs, PR 3b for Spartan's move to the Gruen form and PR 3c for completeness under
+Gruen's rule with codecs that fail at one value of the eq coordinate. Section 9 lists them, each
+with the consumer it unblocks.
 
 Every Lean block in this record is intended, not existing, unless it is marked as a quotation.
 Quotations and line numbers refer to ArkLib `main` at `a99d3e97b0` and to CompPoly at its manifest
@@ -520,7 +521,10 @@ does. The declarations about the language are these.
 - `language_zero`: with no variables left the weights are the empty product, and
   `S.language 0 = S.toSummand.language S.grid 0`. The final check of `FinalEval` therefore
   decides the final claims of a weighted loop.
-- `lineMessage z f`, the computable message `f(X, z)` (CompPoly's `restrictionSum` at one point),
+- `lineMessage z f`, the computable message `f(X, z)` (ArkLib's
+  `Sumcheck.Impl.Computable.restrictionSum` at one point, in
+  `ArkLib/ProofSystem/Sumcheck/Impl/IndexedProjection.lean`, with its degree lemma
+  `restrictionSum_degree_le`),
   and `weightedRoundMessage D w f := Message.ofFn` of the coefficients
   `∑ y, (∏ j, w j (y j)) · coeff_i(f(X, D ∘ y))`, with `evaluate_weightedRoundMessage`.
 - `S.rule x := ⟨fun i => .pt (S.grid i), S.weight x 0⟩` and
@@ -566,7 +570,8 @@ then `h(r) = g(r)` with probability at most `deg / |R|`.
 `S.roundWith C k W` on the protocol `C.sumcheckProtocol n` of PR 1, with the error
 `C.sumcheckRbrError n` of PR 1. Its theorems are `sumcheckWith_eq_repeatDown`,
 `sumcheckWith_succ`, `oracleVerifier_sumcheckWith`, the read-back theorems, and
-`sumcheckWith_perfectlyComplete (hC : ∀ {k} (x : S.Stmt (k + 1)), C.Lawful (S.rule x))`,
+`sumcheckWith_perfectlyComplete n (hC : ∀ (k : Fin n) (x : S.Stmt (k + 1)), C.Lawful (S.rule x))`,
+which asks for a lawful codec only at the rounds the loop runs,
 `sumcheckWith_completeness`, `sumcheckWith_rbrSoundness` (through
 `Choreo.rbrSoundness_repeatDown_uniform`), `sumcheckWith_soundness` (error `n * deg / |R|`) and
 `sumcheckWith_rbrKnowledgeSoundness` (witness `Unit`, through
@@ -619,15 +624,15 @@ lawful for the rule of every round of `eqFactored`.
 `Codec.lean` gains the rule `Rule.gruen α := ⟨![.pt 0, .pt 1], ![1 − α, α]⟩` over a commutative
 ring, `Rule.apply_gruen` and its weights on the coefficients, `Rule.coeffWeight_gruen_zero` (`1`)
 and `Rule.coeffWeight_gruen_of_ne_zero` (`α`). With them, `Codec.omitCoeff_zero_lawful_gruen` and
-`Codec.omitCoeff_zero_determines_gruen` (in the `omitCoeff` section of `Codec.lean`) state that `Codec.omitCoeff 0` is
-lawful for every Gruen rule and determines it, through `omitCoeff_lawful_iff` and
-`omitCoeff_determines_iff`. `Codec.omitCoeff_zero_decode_gruen_coeff_zero` states the recovered
+`Codec.omitCoeff_zero_determines_gruen` (in the `omitCoeff` section of `Codec.lean`) state that
+`Codec.omitCoeff 0` is lawful for every Gruen rule and determines it, through `omitCoeff_lawful_iff`
+and `omitCoeff_determines_iff`. `Codec.omitCoeff_zero_decode_gruen_coeff_zero` states the recovered
 coefficient, `c₀ = t − α (c₁ + ⋯ + c_deg)`, and `eqFactored_omitCoeff_zero_lawful` and
 `eqFactored_omitCoeff_zero_determines` state the two facts for the rule of every round of
-`eqFactored`. The survey reports (section 11, item 6) that Binius64 and leanVM send Gruen rounds
-in this wire format. If so, their rounds are the weighted round on `eqFactored` with
-`omitCoeff 0`. Only the round's sum check is then redundant, because the decoded message always
-satisfies it. The final check is essential: it is the check that ties the last claim to `G`.
+`eqFactored`. The survey reports (section 11, item 6) that Binius64 and leanVM send Gruen rounds in
+this wire format. If so, their rounds are the weighted round on `eqFactored` with `omitCoeff 0`.
+Only the round's sum check is then redundant, because the decoded message always satisfies it. The
+final check is essential: it is the check that ties the last claim to `G`.
 
 `ZeroCheckGruen.lean` holds the zero-check on `eqFactored`, next to `zeroCheck` and with names
 that do not clash.
@@ -845,9 +850,10 @@ Ring switching then moves to the interaction layer.
 
 ## 9. Plan
 
-The plan has ten numbered steps, plus PR 3b for Spartan's move to the Gruen form, PR 3c for the
-probabilistic completeness of section 4.4, and PR 1b if the maintainer chooses to split PR 1. Each step is one PR. Each keeps the existing theorems with
-unchanged statements, unless it says otherwise. The consumer is the development each PR unblocks,
+The plan has ten numbered steps, plus PR 1b for the evaluation codecs (section 11, answer 1),
+PR 3b for Spartan's move to the Gruen form and PR 3c for the probabilistic completeness of
+section 4.4. Each step is one PR. Each keeps the existing theorems with unchanged statements,
+unless it says otherwise. The consumer is the development each PR unblocks,
 inside ArkLib or outside it.
 
 | # | PR | Content | Consumer |
@@ -868,10 +874,10 @@ inside ArkLib or outside it.
 
 **Order.** PRs 1 and 4 are independent. PR 2's bound is independent, and its use in `roundWith`
 needs PR 1. PR 1b needs PR 1. PR 3 needs PR 1, because the Gruen format omits `c₀` through
-`omitCoeff 0`, and PR 3b needs PR 3. PR 3c needs PRs 1b and 3. PR 5 needs PR 1. PR 6 needs PRs 1 and 3, and either PR 1b or
-CompPoly's interpolation directly. PR 7 needs PR 1, and PR 5 for projective padding. PR 8's
-`claimReduction` needs PR 7. PR 9 needs PR 3. PR 10 needs PR 6 and the decision on D14 section 4,
-and the Basefold stack need not wait for it.
+`omitCoeff 0`, and PR 3b needs PR 3. PR 3c needs PRs 1b and 3. PR 5 needs PR 1. PR 6 needs PRs 1 and
+3, and either PR 1b or CompPoly's interpolation directly. PR 7 needs PR 1, and PR 5 for projective
+padding. PR 8's `claimReduction` needs PR 7. PR 9 needs PR 3. PR 10 needs PR 6 and the decision on
+D14 section 4, and the Basefold stack need not wait for it.
 
 ## 10. Fit with ArkLib's rules, and risks
 
