@@ -13,7 +13,8 @@ public import Mathlib.LinearAlgebra.Pi
 
 A lane code of message length `2 ^ c` over the positions `ι` is a linear code given by one
 evaluable weight per position: the codeword of `m` at `x` is the inner product of the weight at
-`x` with `m`. The verifier can evaluate each of these column functionals quickly.
+`x` with `m`. The verifier evaluates each column functional it needs through the evaluator of
+the weight. The cost of that evaluator depends on the lane code.
 
 At one level of WHIR the prover holds a message `m : Fin (2 ^ (k + c)) → F`. It splits `m` into
 `2 ^ k` lanes of length `2 ^ c`, where the lane of an index is given by its lowest `k` bits:

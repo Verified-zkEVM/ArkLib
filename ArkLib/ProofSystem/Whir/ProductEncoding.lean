@@ -22,8 +22,11 @@ degree less than `2 ^ c`, so the code is the Reed–Solomon code of degree `2 ^ 
 (`ProductEncoding.range_enc`), whatever the choice of `P_l` and `coeff`. Every Reed–Solomon
 result on the domain applies to it.
 
-The weight of the functional at a point `y` factors over the bits, so the verifier evaluates
-its multilinear extension with `O(c)` field operations.
+The weight of the functional at a point `y` factors over the bits. Given the `2 * c` bit factors
+`b e l y`, the verifier evaluates its multilinear extension with `O(c)` further field operations.
+This file does not bound the cost of the bit factors themselves, which is the cost of the
+evaluators `factor l`. For `novelMonomial` the evaluator of `factor l` takes products of length
+`2 ^ l`.
 
 Three instances are used in practice:
 
@@ -32,16 +35,18 @@ Three instances are used in practice:
 * `powLagrange`: `P_l = X ^ 2 ^ l`, `b 0 l = 1 - P_l` and `b 1 l = P_l`, so `enc m x` is the
   multilinear extension of `m` at `(x, x ^ 2, x ^ 4, …)`. This is the encoding of [ACFY24].
 * `novelMonomial`: `P_l` is the normalized subspace polynomial `Ŵ_l` of [LCH14] and
-  `coeff = 1`, so `enc m x` evaluates `m` in the novel polynomial basis. Used by binary-field
-  consumers such as leanVM, with the additive NTT of [LCH14] as encoder.
+  `coeff = 1`, so `enc m x` is the novel-basis evaluation of `m` at `x`. This holds on any
+  domain over any field in which the basis is independent. Binary-field consumers such as
+  leanVM compute it on the subspace domains of characteristic two with the additive NTT of
+  [LCH14]. Linking the encoder to that algorithm is later work.
 
 ## Main definitions
 
 * `Whir.ProductEncoding F c ι`: the data `dom`, `factor`, `coeff`, with the degree and
   invertibility conditions as `Prop` fields.
 * `Whir.ProductEncoding.pointWeight E y`: the weight of the functional at any point `y : F`,
-  with its `O(c)` evaluator.
-* `Whir.ProductEncoding.evalAt E m y`: the encoded polynomial of `m` evaluated at `y`.
+  with an evaluator that takes `O(c)` field operations given the bit factors.
+* `Whir.ProductEncoding.evalAt E m y`: the message polynomial of `m` evaluated at `y`.
 * `Whir.ProductEncoding.toLaneCode E`: the lane code with column weights `pointWeight (dom x)`.
 * `Whir.ProductEncoding.powMonomial`, `powLagrange`, `novelMonomial`: the three instances.
 
@@ -49,6 +54,8 @@ Three instances are used in practice:
 
 * `Whir.ProductEncoding.range_enc`: the code of a product encoding is the Reed–Solomon code of
   degree `2 ^ c` on its domain.
+* `Whir.ProductEncoding.enc_injective`: on a domain of at least `2 ^ c` points, the encoder is
+  injective.
 * `Whir.ProductEncoding.levelWord_mem_code`: every lane of a level word is a Reed–Solomon
   codeword.
 * `Whir.ProductEncoding.powMonomial_enc_apply`, `powLagrange_enc_apply`,
@@ -105,8 +112,9 @@ private lemma prod_bit_sum (f : Fin c → Fin 2 → F) :
   exact (finFunctionFinEquiv.symm.sum_comp (fun b => ∏ l, f l (b l))).symm
 
 /-- The weight of the functional at a point `y : F`: entry `w` is `∏ l, b (w_l) l y`. Its
-multilinear extension at `r` is `∏ l, ((1 - r l) * b 0 l y + r l * b 1 l y)`, which takes
-`O(c)` field operations. -/
+multilinear extension at `r` is `∏ l, ((1 - r l) * b 0 l y + r l * b 1 l y)`. Given the bit
+factors `b e l y`, this product takes `O(c)` further field operations. The cost of the bit
+factors is that of the evaluators `E.factor l`. -/
 def pointWeight (y : F) : EvaluableWeight F c where
   table := fun w => ∏ l, E.bitFactor (finFunctionFinEquiv.symm w l) l y
   eval := fun r => ∏ l, ((1 - r l) * E.bitFactor 0 l y + r l * E.bitFactor 1 l y)
@@ -120,8 +128,12 @@ def pointWeight (y : F) : EvaluableWeight F c where
         rw [prod_bit_sum]
         simp only [f, Finset.prod_mul_distrib, tableEval, eqKernel, bitsOf]
 
-/-- The encoded polynomial of `m`, evaluated at any point `y : F`. At a point outside the domain
-this is the out-of-domain value of the codeword. -/
+/-- The message polynomial of `m`, the polynomial of degree less than `2 ^ c` whose coefficients
+in the basis `∏ l, b (w_l) l` are `m`, evaluated at any point `y : F`. At a point outside the
+domain this is the out-of-domain value of the message, not a function of the codeword: on a
+domain of fewer than `2 ^ c` points two messages can have the same codeword and different values
+at `y`. On a domain of at least `2 ^ c` points the encoder is injective (`enc_injective`), and
+the value is determined by the codeword. -/
 def evalAt (m : Fin (2 ^ c) → F) (y : F) : F :=
   (E.pointWeight y).inner m
 
@@ -129,11 +141,11 @@ def evalAt (m : Fin (2 ^ c) → F) (y : F) : F :=
 def toLaneCode : LaneCode F c ι :=
   ⟨fun x => E.pointWeight (E.dom x)⟩
 
-/-- The codeword of a product encoding at `x` is the encoded polynomial at `dom x`. -/
+/-- The codeword of a product encoding at `x` is the message polynomial at `dom x`. -/
 theorem toLaneCode_enc_apply (m : Fin (2 ^ c) → F) (x : ι) :
     E.toLaneCode.enc m x = E.evalAt m (E.dom x) := rfl
 
-/-- The encoded polynomial of `m` has degree less than `2 ^ c`. -/
+/-- The message polynomial of `m` has degree less than `2 ^ c`. -/
 theorem exists_polynomial_evalAt (m : Fin (2 ^ c) → F) :
     ∃ p ∈ Polynomial.degreeLT F (2 ^ c), ∀ y, E.evalAt m y = p.eval y := by
   choose P hdeg heval using E.factor_poly
@@ -236,6 +248,18 @@ theorem range_enc :
   · exact Submodule.map_le_iff_le_comap.mpr
       (degreeLT_le_of_exists_degree _ E.exists_product_degree)
 
+/-- On a domain of at least `2 ^ c` points the encoder of a product encoding is injective. Its
+range is the Reed–Solomon code of degree `2 ^ c`, which has dimension `2 ^ c` there, so its
+kernel is zero by rank-nullity. -/
+theorem enc_injective [Fintype ι] (h : 2 ^ c ≤ Fintype.card ι) :
+    Function.Injective E.toLaneCode.enc := by
+  rw [← LinearMap.ker_eq_bot]
+  have hr := LinearMap.finrank_range_add_finrank_ker E.toLaneCode.enc
+  rw [E.range_enc, Module.finrank_fin_fun] at hr
+  have hdim : Module.finrank F (ReedSolomon.code E.dom (2 ^ c)) = 2 ^ c :=
+    ReedSolomon.dim_eq_deg_of_le h
+  exact Submodule.finrank_eq_zero.mp (by omega)
+
 /-- Every lane of the level word of a product encoding is a Reed–Solomon codeword. -/
 theorem levelWord_mem_code (k : ℕ) (m : Fin (2 ^ (k + c)) → F) (u : Fin (2 ^ k)) :
     (fun x => E.toLaneCode.levelWord k m x u) ∈ ReedSolomon.code E.dom (2 ^ c) := by
@@ -331,14 +355,18 @@ theorem powLagrange_pointWeight (dom : ι ↪ F) (ζ : F) :
   · funext r
     rw [EvaluableWeight.eval_eq, EvaluableWeight.eval_eq, lagrange_table]
 
-/-- For `powLagrange`, the out-of-domain value of the codeword of `m` at `ζ` is
-`(EvaluableWeight.powEq ζ).inner m`. -/
+/-- For `powLagrange`, the value at `ζ` of the message polynomial of `m` is
+`(EvaluableWeight.powEq ζ).inner m`, the multilinear extension of `m` at the power point of
+`ζ`. -/
 theorem powLagrange_evalAt (dom : ι ↪ F) (m : Fin (2 ^ c) → F) (ζ : F) :
     (powLagrange dom c).evalAt m ζ = (EvaluableWeight.powEq ζ).inner m := by
   rw [evalAt, powLagrange_pointWeight]
 
-/-- The `novelMonomial` codeword at `x` is the novel-basis polynomial with coefficients `m`
-(extended by zero) at `dom x`, as computed by the additive NTT. -/
+/-- The `novelMonomial` codeword at `x` is the novel-basis evaluation at `dom x` of the
+polynomial with coefficients `m` (extended by zero). The statement holds on any domain over any
+field in which `β` is independent. On the subspace domains of a binary field, CompPoly's additive
+NTT (`network_ntt`, with `novelEval_pad` for extra rows) computes these values. Linking it to
+this encoder is a later step. -/
 theorem novelMonomial_enc_apply (dom : ι ↪ F) (β : ℕ → F)
     (hβ : AdditiveNTT.Coset.Independent β c) (m : Fin (2 ^ c) → F) (x : ι) :
     (novelMonomial dom c β hβ).toLaneCode.enc m x =

@@ -14,9 +14,10 @@ public import Mathlib.Algebra.BigOperators.Fin
 A table `T : Fin (2 ^ n) → F` is read as the values of a multilinear polynomial in `n` variables
 on the Boolean cube, where bit `i` of an index (weight `2 ^ i`) is the value of variable `i`.
 `tableEval T r` evaluates the multilinear extension of `T` at `r : Fin n → F` by the
-equality-kernel sum. This file also defines evaluable weights: a table together with a fast
-evaluator of its multilinear extension. WHIR's verifier reads its linear claims through such
-weights.
+equality-kernel sum. This file also defines evaluable weights: a table together with an
+executable evaluator of its multilinear extension, proved equal to `tableEval`. WHIR's verifier
+reads its linear claims through such weights. This file makes no claim about the cost of an
+evaluator. Each constructor states its evaluator, and its cost depends on the inputs.
 
 ## Main definitions
 
@@ -148,8 +149,8 @@ theorem tableEval_sum {ι : Type*} [Fintype ι] (T : ι → Fin (2 ^ n) → F) (
 /-! ## Evaluable weights -/
 
 /-- An evaluable weight: a table of length `2 ^ n` together with an evaluator `eval` of its
-multilinear extension. The verifier evaluates weights through `eval`, which may be much faster
-than summing over the table. -/
+multilinear extension. The verifier evaluates weights through `eval`. Its cost depends on the
+weight, and no bound on it is part of the structure. -/
 @[ext]
 structure EvaluableWeight (F : Type*) [CommRing F] (n : ℕ) where
   /-- The values of the weight on the cube. -/
