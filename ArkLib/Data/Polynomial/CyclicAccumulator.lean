@@ -54,6 +54,9 @@ mathematical polynomials.
   the honest accumulator is normalized and satisfies the recurrence.
 * `CyclicAccumulator.accumulatorRelation_iff_vanishes`: the accumulator relation holds exactly
   when both residuals vanish on the roots of unity.
+* `CyclicAccumulator.prod_eval_eq_of_zeroOn` and `CyclicAccumulator.honestAccumulator_zeroOn`:
+  the two directions above, stated with products over the finite set `rootsOfUnityPoints ω hω`
+  and with `Polynomial.ZeroOn` on that set.
 * `CyclicAccumulator.degree_boundaryResidual_le` and
   `CyclicAccumulator.natDegree_recurrenceResidual_le`: the degree budgets `2 (n - 1)` and
   `(n - 1) + max dN dQ` of the two residuals.
@@ -191,6 +194,43 @@ theorem accumulatorRelation_iff_vanishes (ω : F) (hω : IsPrimitiveRoot ω n) (
       (EvaluationDomain.primitiveRoot ω hω).Vanishes (recurrenceResidual ω N Q Z) := by
   rw [vanishes_boundaryResidual_iff, vanishes_recurrenceResidual_iff]
   simp [AccumulatorRelation]
+
+/-! ### The relation on the roots of unity as a finite set -/
+
+/-- On the roots-of-unity domain, the accumulator relation holds exactly when `Z(1) = 1` and the
+recurrence residual vanishes on the finite set `rootsOfUnityPoints ω hω`. -/
+theorem accumulatorRelation_iff_zeroOn (ω : F) (hω : IsPrimitiveRoot ω n) (N Q Z : F[X]) :
+    AccumulatorRelation (EvaluationDomain.primitiveRoot ω hω) ω N Q Z ↔
+      Z.eval 1 = 1 ∧ ZeroOn (rootsOfUnityPoints ω hω) (recurrenceResidual ω N Q Z) := by
+  rw [← EvaluationDomain.vanishes_iff_zeroOn, vanishes_recurrenceResidual_iff]
+  rfl
+
+/-- **Equal products from a normalized accumulator**, over the finite set of the `n`-th roots of
+unity. Suppose that `Z(1) = 1` and that the recurrence residual `Z(ωX) · Q - Z · N` vanishes on
+`rootsOfUnityPoints ω hω`. Then the products of `N` and `Q` over that set agree. This is
+`accumulator_products_eq`, with the products reindexed from the rows to the points
+(`EvaluationDomain.prod_points`). -/
+theorem prod_eval_eq_of_zeroOn (ω : F) (hω : IsPrimitiveRoot ω n) {N Q Z : F[X]}
+    (hZ : Z.eval 1 = 1) (hrec : ZeroOn (rootsOfUnityPoints ω hω) (recurrenceResidual ω N Q Z)) :
+    ∏ x ∈ rootsOfUnityPoints ω hω, N.eval x = ∏ x ∈ rootsOfUnityPoints ω hω, Q.eval x := by
+  rw [EvaluationDomain.prod_points, EvaluationDomain.prod_points]
+  exact accumulator_products_eq ω hω N Q Z ((accumulatorRelation_iff_zeroOn ω hω N Q Z).mpr
+    ⟨hZ, hrec⟩)
+
+/-- **The honest accumulator on the roots of unity as a finite set.** Suppose that `0 < n`, that
+`Q` is nonzero at every point of `rootsOfUnityPoints ω hω`, and that the products of `N` and `Q`
+over that set agree. Then the honest accumulator `Z` satisfies `Z(1) = 1`, and the recurrence
+residual `Z(ωX) · Q - Z · N` vanishes on that set. This is `honestAccumulator_relation`, with the
+products reindexed from the rows to the points (`EvaluationDomain.prod_points`). -/
+theorem honestAccumulator_zeroOn (ω : F) (hω : IsPrimitiveRoot ω n) (hn : 0 < n) (N Q : F[X])
+    (hQ : ∀ x ∈ rootsOfUnityPoints ω hω, Q.eval x ≠ 0)
+    (heq : ∏ x ∈ rootsOfUnityPoints ω hω, N.eval x = ∏ x ∈ rootsOfUnityPoints ω hω, Q.eval x) :
+    (honestAccumulator ω hω N Q).val.eval 1 = 1 ∧ ZeroOn (rootsOfUnityPoints ω hω)
+      (recurrenceResidual ω N Q (honestAccumulator ω hω N Q).val) := by
+  rw [EvaluationDomain.prod_points, EvaluationDomain.prod_points] at heq
+  refine (accumulatorRelation_iff_zeroOn ω hω N Q _).mp
+    (honestAccumulator_relation ω hω hn N Q (fun i => hQ _ ?_) heq)
+  exact EvaluationDomain.mem_points.mpr ⟨i, rfl⟩
 
 private theorem natDegree_degreeLT_le (p : degreeLT F n) : p.val.natDegree ≤ n - 1 := by
   by_cases hp : p.val = 0
