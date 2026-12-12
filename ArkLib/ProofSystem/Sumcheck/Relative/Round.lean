@@ -43,10 +43,10 @@ uses `inv := ⊤` and `IsFixInvariant.top`.
 If the input claim is false and the check passes, the prover's message sums to `t` over `D` and
 the honest message does not. The two messages are then different polynomials of degree at most
 `deg`. By `S.poly_fix` the output claim is true only if they agree at `r`. When `R` is a finite
-integral domain and `r` is uniform on `R`, this has probability at most `deg / |R|`. The soundness
-theorem therefore assumes `IsDomain R` and `Fintype R` and draws the challenge uniformly. Without
-`IsDomain R` the bound can fail: over `ZMod 4`, the polynomial `2X` has degree `1` and the two
-roots `0` and `2`.
+commutative semiring satisfying `IsDomain R` and `r` is uniform on `R`, this has probability at most
+`deg / |R|`. The soundness theorem therefore assumes `IsDomain R` and `Fintype R` and draws the
+challenge uniformly. Without `IsDomain R` the bound can fail: over `ZMod 4`, the polynomial `2X`
+has degree `1` and the two roots `0` and `2`.
 
 ## Main definitions
 
@@ -150,16 +150,12 @@ theorem outputMap_round (k : ℕ) (claim : R × S.Stmt (k + 1)) :
     (Choreo.oracleVerifier (S.round D k)).outputMap claim = S.roundOutputMap k := by
   -- The notation writes the output oracles as `((S.fixOracle r).comp (OracleMap.id _)).weaken`,
   -- which composes `S.fixOracle r` with two identity maps. Each identity map runs the queries
-  -- through one more `simulateQ`, and `simulateQ_ofLift_eq_self` removes it (`hid`).
-  have hid {A B : OracleBundle} (m : OracleMap A B) : m.comp (OracleMap.id A) = m := by
-    obtain ⟨f, impl, law⟩ := m
-    simp only [OracleMap.comp, OracleMap.mk.injEq]
-    exact ⟨rfl, QueryImpl.ext fun q => simulateQ_ofLift_eq_self (impl q)⟩
+  -- through one more `simulateQ`, and `OracleMap.comp_id` removes it.
   funext v
   rcases v with ⟨g, r, ⟨⟩⟩
   change (((S.fixOracle r).comp (OracleMap.id _)).comp (OracleMap.id _)).comp
     (OracleMap.fst _ _) = (S.fixOracle r).comp (OracleMap.fst _ _)
-  rw [hid, hid]
+  rw [OracleMap.comp_id, OracleMap.comp_id]
 
 /-- **Perfect completeness of one round**, for every type `W` of prover state and every invariant
 `inv` that fixing a variable keeps: from a true claim with `k + 1` variables left and a prover
@@ -206,12 +202,12 @@ section Soundness
 variable [IsDomain R] [Fintype R] [SampleableType R]
 
 /-- **Round-by-round soundness of one round**, with error `deg / |R|` at its challenge, when `R` is
-a finite integral domain and the challenge is drawn uniformly (`draw`). Let `F` be the summand of
-a false claim `(t, x)`. The prover's message `g` either fails the check, or sums to `t` over `D`
-while the honest message for `F` does not. In the second case the two messages differ. By
-`S.poly_fix` the output claim is true only if `g` agrees with the honest message at `r`, which has
-probability at most `deg / |R|` (`Probability.prob_agreement_of_sum_ne`). The bound holds for every
-summand. -/
+a finite commutative semiring satisfying `IsDomain R` and the challenge is drawn uniformly (`draw`).
+Let `F` be the summand of a false claim `(t, x)`. The prover's message `g` either fails the check,
+or sums to `t` over `D` while the honest message for `F` does not. In the second case the two
+messages differ. By `S.poly_fix` the output claim is true only if `g` agrees with the honest message
+at `r`, which has probability at most `deg / |R|` (`Probability.prob_agreement_of_sum_ne`). The
+bound holds for every summand. -/
 theorem round_rbrSoundness (k : ℕ) :
     (Choreo.oracleVerifier (S.round D k)).rbrSoundness (S.language D (k + 1))
       (S.language D k) ⟨draw R deg⟩
