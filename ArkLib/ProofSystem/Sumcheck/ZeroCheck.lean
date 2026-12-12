@@ -105,6 +105,8 @@ of its `n` challenges, applies to it. The reduction is round-by-round sound with
   `drawEqPoint` is the batch of the values of `G` on the cube with the eq generator.
 * `Sumcheck.Summand.isGeneratorBatch_drawEqPoint`: `drawEqPoint` is a generator batch for the eq
   generator.
+* `Sumcheck.Summand.prob_mem_eqWeighted_language_le`: the Schwartz–Zippel bound `k / |R|` for a
+  uniform `τ` (Spartan, Lemma 4.3).
 * `Sumcheck.Summand.drawEqPoint_rbrSoundness`: round-by-round soundness of
   `drawEqPoint`, with error `k / |R|` at its one challenge.
 * `Sumcheck.Summand.zeroCheckReduction_perfectlyComplete`,
@@ -329,9 +331,9 @@ theorem mem_eqWeighted_language_iff_dotProduct_eqGenerator {k : ℕ} (g : G.Stmt
   simp only [dotProduct, CoreDefinitions.eqGenerator, boolean_apply]
 
 /-- **`drawEqPoint` is a generator batch** for the eq generator on `{0, 1}^k`
-(`CoreDefinitions.eqGenerator`). From a claim `(g, o)` such that `G` does not vanish on the cube,
-the error vector holds the values of `G.poly g o` on the cube, which are not all zero. The output
-claim at `τ` holds only when the weights `eq(τ, ·)` are orthogonal to it
+(`CoreDefinitions.eqGenerator`). The error vector is the table of values of `G.poly g o` on the
+whole cube. If the input claim `(g, o)` that `G` vanishes on the cube is false, this vector is
+nonzero. The output claim at `τ` holds exactly when the weights `eq(τ, ·)` are orthogonal to it
 (`mem_eqWeighted_language_iff_dotProduct_eqGenerator`). -/
 theorem isGeneratorBatch_drawEqPoint (k : ℕ) :
     Batching.IsGeneratorBatch (CoreDefinitions.eqGenerator R k) (G.drawEqPoint k)
@@ -345,12 +347,27 @@ section Soundness
 
 variable [IsDomain R] [Fintype R] [SampleableType R]
 
+/-- **The Schwartz–Zippel bound of `drawEqPoint`** (Spartan, Lemma 4.3). If the claim `(g, o)`
+that `G` vanishes on the cube is false, a uniform `τ : Fin k → R` makes the claim
+`((0, (g, 1, τ)), o)` about `G.eqWeighted` true with probability at most `k / |R|`, when `R` is a
+finite integral domain. The output claim holds exactly when `eq(τ, ·)` is orthogonal to the
+nonzero vector of values of `G` on the cube (`mem_eqWeighted_language_iff_dotProduct_eqGenerator`),
+and the eq generator bounds this probability
+(`CoreDefinitions.prob_dotProduct_eqGenerator_eq_zero_le`). -/
+theorem prob_mem_eqWeighted_language_le {k : ℕ} (g : G.Stmt k) (o : (G.Oracle k).Data)
+    (h : (g, o) ∉ G.zeroCheckLanguage k) :
+    Pr{let τ ← $ᵗ (Fin k → R)}[((0, (g, 1, τ)), o) ∈ G.eqWeighted.language ![0, 1] k] ≤
+      (((k : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞) := by
+  simp_rw [G.mem_eqWeighted_language_iff_dotProduct_eqGenerator]
+  rw [ENNReal.coe_div (by simp), ENNReal.coe_natCast, ENNReal.coe_natCast]
+  exact CoreDefinitions.prob_dotProduct_eqGenerator_eq_zero_le _ fun h0 => h fun y => congrFun h0 y
+
 /-- **Round-by-round soundness of `drawEqPoint`**, with error `k / |R|` at its one challenge node,
 when `R` is a finite integral domain and the point `τ` is drawn uniformly from `R^k`
 (`eqPointDraw`). The step is a generator batch for the eq generator
-(`isGeneratorBatch_drawEqPoint`). From a claim that `G` does not vanish on the cube, the output
-claim about `G.eqWeighted` holds only when the weights `eq(τ, ·)` are orthogonal to the nonzero
-values of `G` on the cube. The Schwartz–Zippel bound of the eq generator
+(`isGeneratorBatch_drawEqPoint`). If the input claim is false, the vector of values of `G` on the
+cube is nonzero. The output claim holds exactly when `eq(τ, ·)` is orthogonal to this vector.
+The Schwartz–Zippel bound of the eq generator
 (`CoreDefinitions.prob_dotProduct_eqGenerator_eq_zero_le`) bounds this probability by `k / |R|`,
 and `Batching.IsGeneratorBatch.rbrSoundness` makes it the error of the challenge. -/
 theorem drawEqPoint_rbrSoundness (k : ℕ) :

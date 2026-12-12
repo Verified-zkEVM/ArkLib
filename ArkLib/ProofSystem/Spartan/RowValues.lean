@@ -55,6 +55,8 @@ is round-by-round sound with this error (`Batching.IsGeneratorBatch.rbrSoundness
   perfectly complete and round-by-round sound with error `0`.
 * `Spartan.isGeneratorBatch_batch`: `batch` is a generator batch for the independent generator,
   with error vector the difference between the claimed and the true row values.
+* `Spartan.prob_batchedValue_eq`: for two different vectors, the batched values agree with
+  probability exactly `1 / |R|` (Spartan, Lemma 5.1).
 * `Spartan.batch_perfectlyComplete`, `Spartan.batch_rbrSoundness`: `batch` is perfectly complete
   and round-by-round sound with error `1 / |R|`.
 
@@ -280,6 +282,24 @@ theorem isGeneratorBatch_batch {R : Type} [CommRing R] [DecidableEq R] {pp : Pub
   rw [batchedValue_eq_sum, batchedValue_eq_sum] at h
   simp only [CoreDefinitions.independentGenerator, dotProduct, Pi.sub_apply, mul_sub,
     Finset.sum_sub_distrib, h, sub_self]
+
+/-- **The batching probability** (Spartan, Lemma 5.1). For two different vectors `u ≠ v` of row
+values, uniform coefficients `ρ` give the same batched value with probability exactly `1 / |R|`,
+when `R` is a finite field. The two batched values agree exactly when `ρ ⬝ᵥ (v - u) = 0`
+(`batchedValue_eq_sum`), and the independent generator fails at the nonzero vector `v - u` with
+this probability (`CoreDefinitions.prob_dotProduct_independentGenerator_eq_zero`). -/
+theorem prob_batchedValue_eq {R : Type} [Field R] [Fintype R] [SampleableType R]
+    {u v : R1CS.MatrixIdx → R} (h : v ≠ u) :
+    Pr{let ρ ← $ᵗ (R1CS.MatrixIdx → R)}[batchedValue ρ u = batchedValue ρ v] =
+      (((1 : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞) := by
+  have hevent (ρ : R1CS.MatrixIdx → R) : batchedValue ρ u = batchedValue ρ v ↔
+      CoreDefinitions.independentGenerator R1CS.MatrixIdx R ρ ⬝ᵥ (v - u) = 0 := by
+    simp only [batchedValue_eq_sum, CoreDefinitions.independentGenerator, dotProduct,
+      Pi.sub_apply, mul_sub, Finset.sum_sub_distrib, sub_eq_zero]
+    exact eq_comm
+  simp_rw [hevent]
+  rw [ENNReal.coe_div (by simp), ENNReal.coe_one, ENNReal.coe_natCast]
+  exact CoreDefinitions.prob_dotProduct_independentGenerator_eq_zero (v - u) (sub_ne_zero.mpr h)
 
 variable (R : Type) [Field R] [DecidableEq R] [Fintype R] [SampleableType R] (pp : PublicParams)
 

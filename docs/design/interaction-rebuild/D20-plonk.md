@@ -482,9 +482,10 @@ states this shape once and proves its soundness once.
   - `Spartan.isGeneratorBatch_batch`: Spartan's `batch` with the independent generator, error vector
     `v - rowValuesAt pp x o`. `Spartan.batch_rbrSoundness` rewrites `batchDraw` to `uniformDraw`
     (`uniformDraw_batchProtocolSpec`) and applies `IsGeneratorBatch.rbrSoundness` with the bound
-    `prob_dotProduct_independentGenerator_eq_zero`. The stage-specific bounds
-    `Spartan.prob_batchedValue_eq_le` and `Spartan.Batching.independent_batch_collision_eq_inv_card`
-    are removed.
+    `prob_dotProduct_independentGenerator_eq_zero`. The stage-specific proof
+    `Spartan.prob_batchedValue_eq_le` is replaced by the corollary `Spartan.prob_batchedValue_eq`
+    (Lemma 5.1 of Spartan, the exact probability `1 / |R|`), proved from the independent
+    generator's bound. `Spartan.Batching.independent_batch_collision_eq_inv_card` is removed.
   - `Sumcheck.Summand.isGeneratorBatch_drawEqPoint`: `drawEqPoint` with `eqGenerator R k`, error
     vector the values of the summand on the cube. The bridge
     `mem_eqWeighted_language_iff_dotProduct_eqGenerator` reads the output claim as the batch
@@ -493,7 +494,9 @@ states this shape once and proves its soundness once.
   - `Sumcheck.Summand.isGeneratorBatch_drawEqFactoredPoint`: Gruen's step, with the same error
     vector through `mem_eqFactored_language_iff_eqWeighted`. `drawEqFactoredPoint_rbrSoundness`
     goes through the shared lemma too. The Schwartz–Zippel bound of the zero-check,
-    `prob_mem_eqWeighted_language_le`, is removed: the eq generator's bound is now the only proof.
+    `prob_mem_eqWeighted_language_le` (Lemma 4.3 of Spartan), keeps its statement as a corollary
+    of the bridge and `prob_dotProduct_eqGenerator_eq_zero_le`. The eq generator's bound is now
+    the only Schwartz–Zippel proof.
 
 **The batch carrier.** The inputs are in `F<(d + 1)`, and the batch must stay there. The legacy
 `GeneratorBatch.batch` (`Data/Polynomial/GeneratorBatch.lean:160`) returns
