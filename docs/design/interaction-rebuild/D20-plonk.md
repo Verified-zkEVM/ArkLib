@@ -2,7 +2,8 @@
 
 **Status:** Proposed: awaiting maintainer approval. The maintainer confirmed decisions 1 to 8 of
 section 11 on 2026-12-11, including the change of decision 8, the folder of the generic blocks,
-that followed the second design review.
+that followed the second design review. After the review of PR 3b, the maintainer chose the
+`Univariate/` subfolder of decision 8. Decision 12 follows decision 7 of #1769.
 **Implemented by:** the stack planned in section 13: a CompPoly PR, then eight ArkLib PRs (1, 2,
 3a, 3b, 3c, 4, 5 and 6). None has merged yet.
 
@@ -313,12 +314,14 @@ certified finite domain `D` (section 4.5). They are as general as the legacy com
 `hω : IsPrimitiveRoot ω N` and `hN : 0 < N`. PLONK instantiates `H` with `rootsOfUnityPoints ix.ω
 ix.hω` and `D` with `ix.subgroupDomain`.
 
-The generic blocks live in `ArkLib/ProofSystem/VanishingCheck/` (decision 8).
+The generic blocks live in `ArkLib/ProofSystem/VanishingCheck/Univariate/`, in the namespace
+`VanishingCheck.Univariate` (decision 8).
 
-### 4.1 `VanishingCheck.Residual`
+### 4.1 `VanishingCheck.Univariate.Residual`
 
-`ArkLib/ProofSystem/VanishingCheck/Residual.lean`. A residual pairs an executable polynomial of
-bounded degree with a verifier program that evaluates it, modelled on the Sum-check summand of D14:
+`ArkLib/ProofSystem/VanishingCheck/Univariate/Residual.lean`. A residual pairs an executable
+polynomial of bounded degree with a verifier program that evaluates it, modelled on the Sum-check
+summand of D14:
 
 ```lean
 /-- A polynomial of degree at most `d`, read from the statement and the oracle data, with a
@@ -343,7 +346,7 @@ degree at most `d` and no statement.
 
 ### 4.2 `copyFingerprint` (PLONK-specific)
 
-`ArkLib/ProofSystem/Plonk/Choreo/Fingerprint.lean`.
+`ArkLib/ProofSystem/Plonk/Fingerprint.lean`.
 
 - **Statements.** In: `Fin ℓ → F`. Out: `(Fin ℓ → F) × (F × F)`.
 - **Bundles.** In and out: `WireBundle ix := OracleBundle.empty.sum (OracleBundle.of (Wires ix)
@@ -364,9 +367,9 @@ degree at most `d` and no statement.
   `Accumulator/Basic.lean:58`). The fingerprint identifies the wiring through the injective labels
   (`label_injective`, `Encoding/Domain.lean:135`) and the permutation of `ix.prepared`.
 
-### 4.3 `VanishingCheck.grandProduct`
+### 4.3 `VanishingCheck.Univariate.grandProduct`
 
-`ArkLib/ProofSystem/VanishingCheck/GrandProduct.lean`. The data of the stage:
+`ArkLib/ProofSystem/VanishingCheck/Univariate/GrandProduct.lean`. The data of the stage:
 
 ```lean
 /-- A grand-product claim: an executable numerator and denominator of bounded degree, read from
@@ -401,9 +404,9 @@ structure GrandProduct (F : Type) [Field F] [DecidableEq F] (Stmt : Type) (In : 
   products differ, no `Z` with `Z(1) = 1` satisfies the recurrence: both endpoints of the
   telescoping product use `Z(1) = 1` (`accumulator_products_eq`).
 
-### 4.4 `VanishingCheck.generatorBatch` and `powerBatch`
+### 4.4 `VanishingCheck.Univariate.generatorBatch` and `powerBatch`
 
-`ArkLib/ProofSystem/VanishingCheck/GeneratorBatch.lean`. The stage takes a generator
+`ArkLib/ProofSystem/VanishingCheck/Univariate/GeneratorBatch.lean`. The stage takes a generator
 `G : Generator S (Fin k) F` over a seed type `S` (`Data/CodingTheory/ProximityGenerator/Basic.lean:65`),
 a family of `k` polynomials and one evaluator for their batch:
 
@@ -470,11 +473,11 @@ and its own `plonkBatch ix`, whose evaluator is `plonkEval ix` (section 3.4). Th
 `plonkBatch ix` at `(s, α)` is `GeneratorBatch.batchLT (powerBatchGenerator F 3 α)` of the three
 residuals, in `F<(4 (N − 1) + 1)`. `plonkBatch_toPoly` is `hB`, from `batchLT_toPoly`.
 
-### 4.5 `VanishingCheck.zeroTest`
+### 4.5 `VanishingCheck.Univariate.zeroTest`
 
-`ArkLib/ProofSystem/VanishingCheck/ZeroTest.lean`. The quotient test of GWZC19 Lemma 4.5 over a
-certified finite domain, for a residual `P : Residual F Stmt In d`. The domain is the legacy
-`QuotientZeroTest.Domain` (`Component/QuotientZeroTest.lean:35–50`), moved to
+`ArkLib/ProofSystem/VanishingCheck/Univariate/ZeroTest.lean`. The quotient test of GWZC19
+Lemma 4.5 over a certified finite domain, for a residual `P : Residual F Stmt In d`. The domain is
+the legacy `QuotientZeroTest.Domain` (`Component/QuotientZeroTest.lean:35–50`), moved to
 `Data/Polynomial/FiniteDomainQuotient.lean` by PR 3a:
 
 ```lean
@@ -566,17 +569,17 @@ empty bundle inside `WireBundle ix`.
 
 ## 5. Reading the protocol back
 
-`Plonk.Choreo.plonk_eq_bind` and `plonkAfterWitness_eq_bind` expand the block into `Choreo.bind` of
+`Plonk.plonk_eq_bind` and `plonkAfterWitness_eq_bind` expand the block into `Choreo.bind` of
 the five stages, by `rfl`, as `spartan_eq_bind` does (`Spartan/Choreo/Protocol.lean:165`).
 
-`Plonk.Choreo.eval_plonk` gives the verifier's checks and output on a full transcript
+`Plonk.eval_plonk` gives the verifier's checks and output on a full transcript
 `plonkTranscript a βγ Z α t ζ`. The list of checks is the single check `"quotient"`, written with
 the oracle answers `a_c(ζ)`, `Z(ζ)`, `Z(ωζ)` and `t(ζ)` and the verifier's own values of the fixed
 polynomials at `ζ`. The three terms appear in the paper's order and with the paper's sign: the gate
 term, `α` times `perm`, and `α²` times the boundary term. The output is `()`. Spartan's
 `eval_spartan` (`Spartan/Choreo/Protocol.lean:262–277`) is the precedent.
 
-`Plonk.Choreo.eval_plonk_residuals` states the same check through the Mathlib polynomials: the
+`Plonk.eval_plonk_residuals` states the same check through the Mathlib polynomials: the
 check holds exactly when `(gate + α perm + α² bnd).eval ζ = t.toPoly.eval ζ * (ζ ^ N − 1)`, with
 the residuals built from the Mathlib views of the oracles.
 
@@ -1216,9 +1219,9 @@ a reduction, a verifier or a security notion, and reusing them transfers no secu
 | Module | Content | Replaced by |
 |---|---|---|
 | `Plonk/SendWitness.lean` | the wire-sending stage | `Choreo.attachWitness` |
-| `Plonk/GrandProduct/{Reduction,Completeness,Security}.lean` | the permutation stage and its proofs | `copyFingerprint`, `VanishingCheck.grandProduct` |
-| `Plonk/Batch/Reduction.lean`, `Plonk/Quotient/Reduction.lean` | the batching and quotient stages | `VanishingCheck.powerBatch`, `VanishingCheck.zeroTest` |
-| `Plonk/Assembly/Reduction.lean`, `Plonk/Assembly/CircuitExtraction.lean` | the composed reduction, `oracleReduction_completeness` (:243, error `3n / \|F\|`), `oracleVerifier_rbrKnowledgeSoundnessWith` (:216), `error` (:211), `sum_error` (:276), `transcriptExtractor` (:298), `oracleVerifier_knowledgeSoundnessWith` (:310, error `(7n − 3) / \|F\|`), and the `Circuit.*` forms (`CircuitExtraction.lean:45–89`) | `Plonk.Choreo.plonk`, `plonkCircuit` and section 6 |
+| `Plonk/GrandProduct/{Reduction,Completeness,Security}.lean` | the permutation stage and its proofs | `copyFingerprint`, `VanishingCheck.Univariate.grandProduct` |
+| `Plonk/Batch/Reduction.lean`, `Plonk/Quotient/Reduction.lean` | the batching and quotient stages | `VanishingCheck.Univariate.powerBatch`, `VanishingCheck.Univariate.zeroTest` |
+| `Plonk/Assembly/Reduction.lean`, `Plonk/Assembly/CircuitExtraction.lean` | the composed reduction, `oracleReduction_completeness` (:243, error `3n / \|F\|`), `oracleVerifier_rbrKnowledgeSoundnessWith` (:216), `error` (:211), `sum_error` (:276), `transcriptExtractor` (:298), `oracleVerifier_knowledgeSoundnessWith` (:310, error `(7n − 3) / \|F\|`), and the `Circuit.*` forms (`CircuitExtraction.lean:45–89`) | `Plonk.plonk`, `plonkCircuit` and section 6 |
 
 The standalone components `Component/QuotientZeroTest.lean` and `Component/GeneratorBatch.lean` stay
 through this stack (section 10.4). `Component/QuotientZeroTest.lean` is imported by
@@ -1265,7 +1268,7 @@ abbrev rootsOfUnityPoints (ω : F) (hω : IsPrimitiveRoot ω n) : Finset F :=
 
 **Orientation.** `recurrenceResidual` keeps its generic orientation `Z(ωX) · Q − Z · N` in
 `CyclicAccumulator.lean`. `permResidual := −recurrenceResidual`, the paper-oriented difference, is a
-PLONK name. It lives in `Plonk/Choreo/Residuals.lean` (PR 4) with its executable form and its
+PLONK name. It lives in `Plonk/Residuals.lean` (PR 4) with its executable form and its
 `_toPoly`, vanishing and degree lemmas, which follow from the generic ones through negation.
 
 **Interpolation after PR 0.** PR 3a moves the executable interpolation lemmas of
@@ -1338,8 +1341,9 @@ PLONK itself keeps the evaluator path, which retains the input bundle.
 ## 11. Decisions
 
 The maintainer confirmed decisions 1 to 8 on 2026-12-11. The second design review led to a change
-of decision 8, which the maintainer confirmed the same day. Decisions 9 to 12 follow from the
-others.
+of decision 8, which the maintainer confirmed the same day. After the review of PR 3b, the
+maintainer chose the `Univariate/` subfolder of decision 8. Decisions 9 to 11 follow from the
+others, and decision 12 follows decision 7 of #1769, which the maintainer accepted.
 
 1. **Completeness error `3N / |F|` with the paper's checks.** Perfect completeness fails for a
    general circuit. If `Q_βγ(1) = 0` and `N_βγ(1) ≠ 0` for some `(β, γ)`, every `Z` violates the
@@ -1377,27 +1381,46 @@ others.
    has executable maps in both directions that preserve the circuit relation. At `N = 1` the
    identity-label terms `k_c X` exceed the degree bound `N − 1`, and the degree estimates would
    change.
-8. **`VanishingCheck/` holds the generic blocks.** The maintainer first confirmed
-   `SubgroupCheck/` for blocks over a multiplicative subgroup, and confirmed the change to
-   `VanishingCheck/` after the second review. The second review asked
+8. **`VanishingCheck/Univariate/` holds the generic blocks.** The blocks live in
+   `ArkLib/ProofSystem/VanishingCheck/Univariate/` with the namespace `VanishingCheck.Univariate`.
+   Every block checks or reduces a claim that a univariate polynomial vanishes on a finite domain.
+   ArkLib also has a multilinear check of the same kind of claim: the Sum-check zero-check on the
+   Boolean cube, which Spartan uses. It lives in `ProofSystem/Sumcheck/Relative/ZeroCheck.lean`
+   (`Sumcheck.Relative.Summand.zeroCheckLanguage`, `drawEqPoint` and `drawEqPoint_rbrSoundness`).
+   It reduces the claim with the eq-weighted sum `eq(τ, y) · G(y)` and Sum-check. Hachi has a
+   second multilinear zero-check in `Commitments/Functional/Hachi/ZeroCheck/`. `VanishingCheck/`
+   names the concept, and `Univariate/` marks the setting of these blocks. The maintainer first
+   confirmed `SubgroupCheck/` for blocks over a multiplicative subgroup. The second review asked
    that the zero test and the batch be as general as the legacy components (section 10.4). After
    that change, three of the four blocks work over any finite domain, and only the grand product
-   needs a subgroup. The name `SubgroupCheck` would then mislead. The blocks therefore live in
-   `ArkLib/ProofSystem/VanishingCheck/` with namespace `VanishingCheck`: every block reduces or
-   checks a claim that a polynomial vanishes on a finite domain. `ZeroCheck` is taken by Hachi's
-   multilinear zero check (`Commitments/Functional/Hachi/ZeroCheck/`) and by Spartan's
-   (`ProofSystem/Spartan/ZeroCheck/`). The third review also recommended `VanishingCheck/`. Lemmas over an
-   arbitrary finite domain stay in `Data/Polynomial/`, and the generic domain and accumulator
-   operations move there (section 10.3).
+   needs a subgroup. The name `SubgroupCheck` would then mislead, and the maintainer confirmed
+   `VanishingCheck/` after the second review. The third review also recommended
+   `VanishingCheck/`. After the review of PR 3b, the maintainer chose the `Univariate/` subfolder
+   to separate the univariate blocks from the multilinear zero-check. Lemmas over an arbitrary
+   finite domain stay in `Data/Polynomial/`, and the generic domain and accumulator operations
+   move there (section 10.3).
 9. **One evaluator for the batch.** `plonkEval` makes five queries and the zero test one more
    (section 3.4). The generic batch accepts this evaluator with its correctness law.
 10. **The quotient has degree less than `3N − 3`** (section 7).
 11. **The witness of the block is the wire table.** `Choreo.attachWitness` sends it, and the
     extractor returns `tr.1`. The circuit witness enters through `plonkCircuit` and the mapped
     certificate of section 6.5.
-12. **Names.** The PLONK declarations live in the namespace `Plonk.Choreo` and the folder
-    `ArkLib/ProofSystem/Plonk/Choreo/` permanently, as FRI's and Spartan's do. No rename PR follows
-    the removal of the legacy reductions.
+12. **Names.** The PLONK declarations live in the namespace `Plonk` and the folder
+    `ArkLib/ProofSystem/Plonk/`, next to the legacy modules. Decision 7 of #1769, which the
+    maintainer accepted, drops the `Choreo/` and `Relative/` markers from the folders and namespaces
+    of interaction-layer protocols. Later ports go directly into the protocol's folder. This record
+    first planned `Plonk/Choreo/` and the namespace `Plonk.Choreo`, and #1769 changes both to
+    `Plonk`. Under #1769, a port whose file name would collide with a legacy file in the same folder
+    picks another name. On `main` at `4e0b84ee98`, `Plonk/` holds the legacy `SendWitness.lean` and
+    the subfolders `Accumulator/`, `Assembly/`, `Batch/`, `Encoding/`, `GrandProduct/`, `Quotient/`
+    and `Relation/`. No umbrella file `Plonk.lean` sits beside the folder. The port's files `Index`,
+    `Residuals`, `Fingerprint`, `Protocol`, `Security` and `Circuit` therefore collide with no
+    legacy file. The port's test is `ArkLibTest/ProofSystem/Plonk/Protocol.lean`, not `Choreo.lean`.
+    The legacy tests in that folder are `Accumulator`, `Assembly`, `Encoding`, `Fingerprint`,
+    `GrandProduct` and `Relation`. At that commit, no declaration that this record plans for the
+    namespace `Plonk` exists in the legacy namespace `Plonk` (`ProofSystem/Plonk/` and
+    `ConstraintSystem/Plonk.lean`). PR 4 reruns that check. No rename PR follows the removal of the
+    legacy reductions.
 
 ## 12. Departures from the paper
 
@@ -1417,8 +1440,9 @@ others.
 ## 13. PR plan
 
 Every PR keeps the current public clients and tests building. The PLONK declarations live in
-`Plonk.Choreo` from PR 4 on, and no rename PR follows. The stack has a CompPoly PR and eight ArkLib
-PRs. PRs 2 and 3a do not depend on PR 0 and can start at once.
+the namespace `Plonk` and the folder `ArkLib/ProofSystem/Plonk/` from PR 4 on (decision 12), and
+no rename PR follows. The stack has a CompPoly PR and eight ArkLib PRs. PRs 2 and 3a do not depend
+on PR 0 and can start at once.
 
 0. **CompPoly: `feat(univariate): API for polynomials of bounded degree`.** In a CompPoly worktree
    off `origin/main` (`86af59e4b5`). Adds `CompPoly/Univariate/DegreeLT.lean` with the
@@ -1448,34 +1472,34 @@ PRs. PRs 2 and 3a do not depend on PR 0 and can start at once.
      including both components and their tests, and runs `~/claude-work/check-blueprint-decls.sh`.
      Independent of PRs 0 to 2.
    - **3b. `feat(vanishing-check): residuals, generator batching and the zero test over finite
-     domains`.** `ArkLib/ProofSystem/VanishingCheck/{Residual,GeneratorBatch,ZeroTest}.lean` with
-     the contracts of sections 4.1, 4.4 and 4.5, including the knowledge theorems,
+     domains`.** `ArkLib/ProofSystem/VanishingCheck/Univariate/{Residual,GeneratorBatch,ZeroTest}.lean`
+     with the contracts of sections 4.1, 4.4 and 4.5, including the knowledge theorems,
      `zeroTestDecoder` and `zeroTest_knowledgeSoundnessWith`, and
      `GeneratorBatch.batchLT` with `batchLT_toPoly` in `Data/Polynomial/GeneratorBatch.lean`. Adds
      `extractAlong_toKnowledgeStateFunction` to
      `Interactive/Security/RoundByRound/KnowledgeOfSoundness.lean`.
      Restates the interpolation lemmas as corollaries of PR 0 (section 10.3). Tests under
-     `ArkLibTest/ProofSystem/VanishingCheck/` run the zero test on a `finiteDomain` of arbitrary
-     points and on `rootsOfUnityDomain`, and the batch with a generator that is not a power
-     generator, as `ArkLibTest/ProofSystem/GeneratorBatch.lean` does. Depends on PRs 1 and 3a.
+     `ArkLibTest/ProofSystem/VanishingCheck/Univariate/` run the zero test on a `finiteDomain` of
+     arbitrary points and on `rootsOfUnityDomain`, and the batch with a generator that is not a
+     power generator, as `ArkLibTest/ProofSystem/GeneratorBatch.lean` does. Depends on PRs 1 and 3a.
    - **3c. `feat(vanishing-check): the grand product over a multiplicative subgroup`.**
-     `ArkLib/ProofSystem/VanishingCheck/GrandProduct.lean` with the contract of section 4.3 and its
-     test. Depends on PR 3b.
+     `ArkLib/ProofSystem/VanishingCheck/Univariate/GrandProduct.lean` with the contract of
+     section 4.3 and its test. Depends on PR 3b.
 4. **`feat(plonk): PLONK as a protocol block, with round-by-round soundness and knowledge`.**
-   `ArkLib/ProofSystem/Plonk/Choreo/{Index,Residuals,Fingerprint,Protocol,Security}.lean`.
+   `ArkLib/ProofSystem/Plonk/{Index,Residuals,Fingerprint,Protocol,Security}.lean`.
    `Residuals.lean` holds `permResidual`, `plonkResiduals`, `plonkBatch`, `plonkBatch_toPoly` and
    `plonkEval`. Theorems: `plonk_eq_bind`, `plonkAfterWitness_eq_bind`, `eval_plonk`,
    `eval_plonk_residuals`, `copyFingerprint_rbrSoundness`, `plonkAfterWitness_rbrSoundness`,
    `plonk_rbrSoundness`, `plonk_soundness`, `sum_plonkError_le`, `plonk_rbrKnowledgeSoundness`,
    `plonk_extractAlong`. The sampler equation comes from `uniformDraw_append`, and a test checks
-   the composed node errors on the actual protocol. `ArkLibTest/ProofSystem/Plonk/Choreo.lean` runs
-   the honest prover and the verifier with `#eval` over `ZMod` on a small circuit, reads back the
-   full transcript, logs the decision program of section 3.4, and runs the sign fixture of
+   the composed node errors on the actual protocol. `ArkLibTest/ProofSystem/Plonk/Protocol.lean`
+   runs the honest prover and the verifier with `#eval` over `ZMod` on a small circuit, reads back
+   the full transcript, logs the decision program of section 3.4, and runs the sign fixture of
    section 3.5 against `t = 2X² + 7X − 1`. A compiled check `scripts/PlonkRuntime.lean` (a
    `lean_exe` like `sumcheck-runtime` in `lakefile.toml`) runs the prover, the verifier and the
    sampler. Depends on PRs 1 and 3c.
 5. **`feat(plonk): completeness and straight-line knowledge soundness of PLONK, for wires and
-   circuits`.** `Plonk/Choreo/Security.lean` and `Plonk/Choreo/Circuit.lean`. Theorems:
+   circuits`.** `Plonk/Security.lean` and `Plonk/Circuit.lean`. Theorems:
    `copyFingerprint_completeOutside`, `plonk_completeness`, `plonk_knowledgeSoundnessWith`,
    `plonk_knowledgeSoundness`, `oracleVerifier_plonkCircuit`, `plonk_completeness_circuit`,
    `exists_wireRelation_iff`, `plonk_circuit_rbrSoundness`, `plonk_circuit_soundness`,
@@ -1517,21 +1541,22 @@ PRs. PRs 2 and 3a do not depend on PR 0 and can start at once.
      nodewise round-by-round knowledge soundness, the extractor equation and knowledge soundness
      with error `(7N − 3) / |F|`.
    - **Blueprint, components.** In `blueprint/src/proof_systems/simple_protocols.tex`, repoints
-     `def:quotient_zero_test` (lines 207–227) and its theorem to `VanishingCheck.zeroTest`,
-     `Residual.ofOracle`, `FiniteDomainQuotient.Domain`, `zeroTest_perfectlyComplete`,
-     `zeroTest_rbrKnowledgeSoundness` and `zeroTest_knowledgeSoundnessWith`, and states the
-     round-by-round claim as nodewise. `def:generator_batch` and its theorem (lines 233–253) stay.
+     `def:quotient_zero_test` (lines 207–227) and its theorem to
+     `VanishingCheck.Univariate.zeroTest`, `Residual.ofOracle`, `FiniteDomainQuotient.Domain`,
+     `zeroTest_perfectlyComplete`, `zeroTest_rbrKnowledgeSoundness` and
+     `zeroTest_knowledgeSoundnessWith`, and states the round-by-round claim as nodewise.
+     `def:generator_batch` and its theorem (lines 233–253) stay.
      The `SendSingleWitness` and `SendWitness` entries (lines 43–119) cite the generic
      `Component/SendWitness.lean`, which stays.
    - **Declaration index.** In `blueprint/lean_decls`, replaces lines 284–297 (`Plonk.Assembly.*`,
      `Plonk.GrandProduct.InputRelation`; `Plonk.relation` stays) and 370–373 (`QuotientZeroTest.*`).
      Lines 150–152 (`GeneratorBatch.*`) and 452–454 (`SendWitness.*`) stay.
    - **Docs.** Rewrites the PLONK paragraph of `docs/wiki/repo-map.md` (lines 203–252), adds the
-     `VanishingCheck` blocks to its component paragraph, and updates the component list in
-     `docs/design/interaction-layer/oracle-consolidation.md:798`.
+     `VanishingCheck.Univariate` blocks to its component paragraph, and updates the component list
+     in `docs/design/interaction-layer/oracle-consolidation.md:798`.
    - **Checks.** Regenerates `ArkLib.lean` through the repository workflow and runs
      `~/claude-work/check-blueprint-decls.sh`.
 
 The clean data modules of section 10.1 stay. A later cleanup may move `GrandProduct/Data.lean`,
-`Assembly/Data.lean` and the PLONK parts of `Accumulator/` next to `Plonk/Choreo/`. The follow-up of
-section 10.4 removes the two components.
+`Assembly/Data.lean` and the PLONK parts of `Accumulator/` next to the port's files in `Plonk/`.
+The follow-up of section 10.4 removes the two components.
