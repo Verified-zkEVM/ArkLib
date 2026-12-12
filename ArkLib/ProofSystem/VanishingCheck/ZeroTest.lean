@@ -47,8 +47,9 @@ If `P` vanishes on `D.points`, the honest quotient makes the check pass at every
 at most `d` points and that `ζ` is uniform on `F`. Then `t · Z` has degree at most `d`, and the
 nonzero polynomial `f - t · Z` vanishes at `ζ` with probability at most `d / |F|`
 (`zeroTest_rbrSoundness`). The assumption `|D.points| ≤ d` is necessary. For a larger domain the
-degree bound `d - |D.points|` of the quotient oracle truncates to `0`, the product `t · Z` has
-degree `|D.points| > d`, and a false claim can pass with probability above `d / |F|`. For example,
+degree bound `d - |D.points|` of the quotient oracle truncates to `0`, and for a nonzero constant
+`t` the product `t · Z` has degree `|D.points| > d`. A false claim can then pass with probability
+above `d / |F|`. For example,
 over `ZMod 13` with `d = 0` and `D.points = {0, 1}`, the false claim `f = 2` with the oracle
 `t = 1` passes at `ζ = 2` and `ζ = 12`, with probability `2 / 13`. With witness `Unit`,
 round-by-round soundness gives knowledge soundness under the same assumptions, and the
@@ -201,7 +202,8 @@ theorem zeroTest_rbrSoundness (hcard : D.points.card ≤ d) :
     rwa [CPolynomial.eval_toPoly, CPolynomial.eval_toPoly, D.evalNodal_eq] at h
 
 /-- **Round-by-round knowledge soundness of the zero test**, with witness `Unit` and the error
-`d / |F|` of `zeroTest_rbrSoundness` at `ζ`. The input relation holds at `(q, ())` when
+`d / |F|` of `zeroTest_rbrSoundness` at `ζ`, when the domain has at most `d` points and `ζ` is
+uniform. The input relation holds at `(q, ())` when
 `q ∈ P.language D.points`, and every output is valid. The extractor returns `()`
 (`Choreo.rbrKnowledgeSoundness_of_rbrSoundness`). -/
 theorem zeroTest_rbrKnowledgeSoundness (hcard : D.points.card ≤ d) :
