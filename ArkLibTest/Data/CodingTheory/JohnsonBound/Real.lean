@@ -9,17 +9,20 @@ import ArkLib.Data.CodingTheory.JohnsonBound.Real
 /-!
 # Real Johnson bound acceptance cases
 
+This file tests the results of `ArkLib.Data.CodingTheory.JohnsonBound.Real`, ported from leanVM.
+
 The first example instantiates the nondivided bound at `r = 0`, where it reads `|L| η² ≤ 1` for
-pairwise disjoint sets of at least `η n` points. The second applies the divided bound to an empty
-family. The last checks the incidence count behind both on four disjoint pairs of points.
+a nonempty family of pairwise disjoint sets of at least `η n` points. The second applies the
+divided bound to an empty family. The last applies the nondivided bound to four disjoint pairs of
+points in `Fin 8` at `r = 0` and `η = 1/4`.
 -/
 
 open Finset
 
 namespace JohnsonRealTest
 
-/-- **The case `r = 0`.** Pairwise disjoint sets of at least `η n` points number at most `1 / η²`,
-with no division by `√r`. -/
+/-- **The case `r = 0`.** A nonempty family of pairwise disjoint sets of at least `η n` points
+satisfies `|L| η² ≤ 1`, with no division by `√r`. For `η > 0` this says `|L| ≤ 1 / η²`. -/
 example {ι β : Type*} [Fintype ι] [DecidableEq ι] (L : Finset β) (T : β → Finset ι) {η : ℝ}
     (hn : 0 < Fintype.card ι) (hη : 0 ≤ η) (hL : L.Nonempty)
     (hclose : ∀ b ∈ L, η * Fintype.card ι ≤ (T b).card)
@@ -38,9 +41,23 @@ example {ι β : Type*} [Fintype ι] [DecidableEq ι] (T : β → Finset ι) {r 
 /-- Four sets `{0, 1}`, `{2, 3}`, `{4, 5}` and `{6, 7}` in `Fin 8`. -/
 def pairs : Fin 4 → Finset (Fin 8) := fun j ↦ {⟨2 * j, by omega⟩, ⟨2 * j + 1, by omega⟩}
 
-/-- The four sets are pairwise disjoint and have two points each: the case `r = 0`, `η = 1/4`
-at `n = 8`, where the bound `|L| η² ≤ 1` allows up to `16` sets. -/
-example : (∀ j, (pairs j).card = 2) ∧ ∀ j j', j ≠ j' → pairs j ∩ pairs j' = ∅ := by
+/-- Each of the four sets has two points. -/
+theorem card_pairs (j : Fin 4) : (pairs j).card = 2 := by
+  revert j
   decide
+
+/-- The four sets are pairwise disjoint. -/
+theorem inter_pairs (j j' : Fin 4) (h : j ≠ j') : pairs j ∩ pairs j' = ∅ := by
+  revert j j'
+  decide
+
+/-- **The nondivided bound on four disjoint pairs.** At `r = 0` and `η = 1/4` in `Fin 8`, every
+set has `(√0 + 1/4) 8 = 2` points and distinct sets meet in `0 · 8 = 0` points, so the four sets
+satisfy `4 (2 (1/4) √0 + (1/4)²) ≤ 1 - 0`. The bound allows up to `16` such sets. -/
+example : ((Finset.univ : Finset (Fin 4)).card : ℝ) * (2 * (1 / 4) * √0 + (1 / 4) ^ 2) ≤ 1 - 0 :=
+  card_mul_johnson_le_of_inter_card_le Finset.univ pairs (by decide) le_rfl (by norm_num)
+    Finset.univ_nonempty
+    (fun j _ ↦ by rw [card_pairs, Fintype.card_fin]; norm_num)
+    (fun j _ j' _ hne ↦ by rw [inter_pairs j j' hne]; simp)
 
 end JohnsonRealTest

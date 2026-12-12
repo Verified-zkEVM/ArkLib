@@ -7,11 +7,9 @@ Derived-source notice:
 Copyright (c) 2026 leanEthereum
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Tom Wambsgans, scaraven
-Modified for ArkLib: column-first `Code.InterleavedWord`s, agreement counted by `Code.agree`,
-codes given as sets, and the list bound restated through `Code.finset_card_le_johnson`.
-Source: leanVM (https://github.com/leanEthereum/leanVM), commit
-273ee9794677b73d2051d8882ae478e30afbd937, files
-formal/lean_vm/LeanVM/Protocol/ToArkLib/Whir/Interleaved.lean and
+Modified for ArkLib: column-first interleaved words, agreement by `Code.agree`, codes as sets.
+Source: https://github.com/leanEthereum/leanVM/tree/273ee9794677b73d2051d8882ae478e30afbd937
+formal/lean_vm/LeanVM/Protocol/ToArkLib/Whir/Interleaved.lean
 formal/lean_vm/LeanVM/Protocol/ToArkLib/Whir/Johnson.lean
 -/
 module
@@ -36,8 +34,11 @@ threshold `⌈(1 - γ) n⌉₊` is the closed ball of relative radius `γ` aroun
 (`Code.mem_interleavedAgreementList_ceil_iff`). The ball `Code.relHammingBallInterleavedCode`
 uses strict distance and excludes its boundary.
 
-If distinct interleaved codewords agree in at most `D ≤ r n` coordinates and `a ≥ (√r + η) n`,
-the list has at most `1 / (2 η √r)` members (`Code.card_interleavedAgreementList_le_johnson`).
+Let `n > 0` and `r, η > 0`. If distinct interleaved codewords agree in at most `D ≤ r n`
+coordinates and `a ≥ (√r + η) n`, the list has at most `1 / (2 η √r)` members
+(`Code.card_interleavedAgreementList_le_johnson`). This is the real Johnson bound
+`Code.finset_card_le_johnson` of `ArkLib.Data.CodingTheory.JohnsonBound.Real`, applied to the
+interleaved code.
 The Reed–Solomon instance is in
 `ArkLib.Data.CodingTheory.ReedSolomon.ListDecodability.InterleavedJohnson`.
 
@@ -59,6 +60,10 @@ The list is noncomputable, because membership in an arbitrary code `C` is not de
 * `Code.agree_le_of_mem_interleavedCodeSet`: interleaving keeps the pairwise agreement bound of
   the base code.
 * `Code.card_interleavedAgreementList_le_johnson`: the Johnson bound for the list.
+
+## References
+
+* [Johnson, S. M., *A new upper bound for error-correcting codes*][Joh62]
 -/
 
 @[expose] public section
@@ -83,8 +88,7 @@ theorem le_agree_iff_exists_rowwise {U O : InterleavedWord A κ ι} {a : ℕ} :
     exact fun i hi ↦ Finset.mem_filter.mpr ⟨Finset.mem_univ _, funext (h i hi)⟩
 
 /-- **Interleaving keeps the pairwise agreement bound.** If distinct codewords of `C` agree in at
-most `D` coordinates, so do distinct interleaved codewords of `C`: two distinct interleaved
-codewords differ in some row, and they agree at most where that row does. -/
+most `D` coordinates, so do distinct interleaved codewords of `C`. -/
 theorem agree_le_of_mem_interleavedCodeSet {C : Set (ι → A)} {D : ℕ}
     (hpair : ∀ c ∈ C, ∀ c' ∈ C, c ≠ c' → agree c c' ≤ D) {U V : InterleavedWord A κ ι}
     (hU : U ∈ interleavedCodeSet C) (hV : V ∈ interleavedCodeSet C) (hne : U ≠ V) :

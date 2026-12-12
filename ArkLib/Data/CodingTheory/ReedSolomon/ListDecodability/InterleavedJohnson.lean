@@ -7,28 +7,26 @@ Derived-source notice:
 Copyright (c) 2026 leanEthereum
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Tom Wambsgans, scaraven
-Modified for ArkLib: column-first `Code.InterleavedWord`s and `Code.interleavedAgreementList`,
-uniqueness stated through `Code.agree`, and namespace `ReedSolomon`.
-Source: leanVM (https://github.com/leanEthereum/leanVM), commit
-273ee9794677b73d2051d8882ae478e30afbd937, files
-formal/lean_vm/LeanVM/Protocol/ToArkLib/Whir/Interleaved.lean and
+Modified for ArkLib: column-first words, lists as `Code.interleavedAgreementList`.
+Source: https://github.com/leanEthereum/leanVM/tree/273ee9794677b73d2051d8882ae478e30afbd937
+formal/lean_vm/LeanVM/Protocol/ToArkLib/Whir/Interleaved.lean
 formal/lean_vm/LeanVM/Protocol/ToArkLib/Whir/Johnson.lean
 -/
 module
 
 public import ArkLib.Data.CodingTheory.HiddenDerivative.Parameters.Johnson.FiniteBounds
 public import ArkLib.Data.CodingTheory.InterleavedCode.AgreementList
-public import ArkLib.Data.CodingTheory.ReedSolomon
+public import ArkLib.Data.CodingTheory.ReedSolomon.Interleaved
 
 /-!
 # The Johnson bound for interleaved Reed–Solomon codes
 
-Consider the Reed–Solomon code `ReedSolomon.code domain (D + 1)` of polynomials of degree at most
-`D` on `n` points, and its interleaving with rows indexed by `κ`. Two distinct codewords agree in
-at most `D` coordinates, so the reduced rate `ρ₋ = D / n` (`HiddenDerivative.johnsonRhoMinus`)
-bounds their relative agreement. The Johnson bound then says that for `η > 0`, at most
-`1 / (2 η √ρ₋)` interleaved codewords agree with a fixed interleaved word in every row on a common
-set of at least `(√ρ₋ + η) n` coordinates.
+Let `n, D > 0`. Consider the Reed–Solomon code `ReedSolomon.code domain (D + 1)` of polynomials
+of degree at most `D` on `n` points, and its interleaving with rows indexed by `κ`. Two distinct
+codewords agree in at most `D` coordinates, so the reduced rate `ρ₋ = D / n`
+(`HiddenDerivative.johnsonRhoMinus`) bounds their relative agreement. The Johnson bound then says
+that for `η > 0`, at most `1 / (2 η √ρ₋)` interleaved codewords agree with a fixed interleaved
+word in every row on a common set of at least `(√ρ₋ + η) n` coordinates.
 
 `ReedSolomon.card_interleavedAgreementList_johnsonAgreement_le` states this at the threshold
 `⌈HiddenDerivative.johnsonAgreement n D η * n⌉₊`, which corresponds to the relative radius
@@ -36,24 +34,29 @@ set of at least `(√ρ₋ + η) n` coordinates.
 arbitrary finite type.
 
 No upper bound on `η` is assumed. Beyond `η = 1 - √ρ₋` the threshold exceeds `n`, so the list is
-empty. The rate `(D + 1) / n` of the code would also be a valid choice of `r`, but it gives a
-weaker bound. The degree must be positive (`0 < D`): at `ρ₋ = 0` the expression `1 / (2 η √ρ₋)` is
-`0` in Lean. For `D = 0` use `Finset.card_mul_johnson_le_of_inter_card_le` with `r = 0`.
+empty. `Code.card_interleavedAgreementList_le_johnson` accepts any `r` with `D ≤ r n` in place of
+`ρ₋`. When `D + 1 ≤ n`, one such choice is the base code rate `(D + 1) / n`. Increasing `r` raises
+the unrounded threshold `(√r + η) n` and lowers the numerical bound `1 / (2 η √r)` at fixed `η`.
+When the two thresholds round up to the same integer, the larger `r` therefore gives the smaller
+bound for the same list. The degree must be positive (`0 < D`): at `ρ₋ = 0` the expression
+`1 / (2 η √ρ₋)` is `0` in Lean. For `D = 0` use `Finset.card_mul_johnson_le_of_inter_card_le`
+with `r = 0`.
 
 ## Main statements
 
 * `ReedSolomon.eq_of_mem_interleavedCodeSet_of_agree`: two interleaved codewords of degree below
   `k` that agree in every row on `k` coordinates are equal. The coordinate type may be infinite.
-* `ReedSolomon.agree_lt_of_mem_interleavedCodeSet`: distinct interleaved codewords of degree
-  below `k` agree in fewer than `k` coordinates.
 * `ReedSolomon.card_interleavedAgreementList_code_le_johnson`: the bound `1 / (2 η √ρ₋)` at any
   threshold `a ≥ (√ρ₋ + η) n`.
 * `ReedSolomon.card_interleavedAgreementList_johnsonAgreement_le`: the same bound at the threshold
   `⌈johnsonAgreement n D η * n⌉₊` over `Fin n`.
 
+The pairwise agreement bound for distinct interleaved codewords is
+`ReedSolomon.Interleaved.agree_lt_of_mem_interleavedCodeSet`.
+
 ## References
 
-* [Joh62]
+* [Johnson, S. M., *A new upper bound for error-correcting codes*][Joh62]
 -/
 
 @[expose] public section
@@ -85,18 +88,6 @@ theorem eq_of_mem_interleavedCodeSet_of_agree (domain : ι ↪ F) {k : ℕ}
         exact h j hj r
   exact (hPU i).symm.trans (hPQ ▸ hQV i)
 
-/-- **Distinct interleaved codewords agree in fewer than `k` coordinates**, for the Reed–Solomon
-code of degree below `k`. -/
-theorem agree_lt_of_mem_interleavedCodeSet [Fintype ι] [Fintype κ] [DecidableEq F]
-    (domain : ι ↪ F) {k : ℕ} {U V : InterleavedWord F κ ι}
-    (hU : U ∈ interleavedCodeSet (code domain k : Set (ι → F)))
-    (hV : V ∈ interleavedCodeSet (code domain k : Set (ι → F))) (hne : U ≠ V) :
-    agree U V < k := by
-  apply lt_of_not_ge
-  intro hk
-  obtain ⟨S, hS, h⟩ := le_agree_iff_exists_rowwise.mp hk
-  exact hne (eq_of_mem_interleavedCodeSet_of_agree domain hU hV S hS h)
-
 end Uniqueness
 
 section Johnson
@@ -117,7 +108,7 @@ theorem card_interleavedAgreementList_code_le_johnson (domain : ι ↪ F) {D a :
   refine card_interleavedAgreementList_le_johnson _ D a hn (by positivity) hη ?_ ?_ ha O
   · rw [div_mul_cancel₀ _ hnR.ne']
   · intro U hU V hV hne
-    exact Nat.lt_succ_iff.mp (agree_lt_of_mem_interleavedCodeSet domain hU hV hne)
+    exact Nat.lt_succ_iff.mp (Interleaved.agree_lt_of_mem_interleavedCodeSet hU hV hne)
 
 /-- **Johnson bound at the threshold `⌈johnsonAgreement n D η * n⌉₊`.** For the Reed–Solomon code
 of polynomials of degree at most `D ≥ 1` on `n > 0` points and `η > 0`, every interleaved word

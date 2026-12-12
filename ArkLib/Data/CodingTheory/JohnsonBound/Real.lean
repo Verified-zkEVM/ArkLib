@@ -7,10 +7,8 @@ Derived-source notice:
 Copyright (c) 2026 leanEthereum
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Tom Wambsgans, scaraven
-Modified for ArkLib: set-system statements moved to namespace `Finset`, and the list hypotheses
-restated for an arbitrary code with `Code.agree`.
-Source: leanVM (https://github.com/leanEthereum/leanVM), commit
-273ee9794677b73d2051d8882ae478e30afbd937, file
+Modified for ArkLib: set-system bounds in `Finset`, the list bound for any code via `Code.agree`.
+Source: https://github.com/leanEthereum/leanVM/tree/273ee9794677b73d2051d8882ae478e30afbd937
 formal/lean_vm/LeanVM/Protocol/ToArkLib/Whir/Johnson.lean
 -/
 module
@@ -22,15 +20,16 @@ public import Mathlib.Analysis.SpecialFunctions.Sqrt
 /-!
 # The Johnson bound in real form
 
-Let the ambient type have `n > 0` elements, and let `r, η ≥ 0`. Take a finite family of sets,
-each with at least `(√r + η) n` elements, any two of which meet in at most `r n` elements. Then
-the family has `|L|` members with
+Let the ambient type have `n > 0` elements, and let `r, η ≥ 0`. Take a nonempty finite family
+of sets, each with at least `(√r + η) n` elements, any two of which meet in at most `r n`
+elements. Then the family has `|L|` members with
 
 `|L| (2 η √r + η²) ≤ 1 - r`.
 
-For `r, η > 0` this gives `|L| ≤ 1 / (2 η √r)`. The proof rounds the two thresholds to the
-integers `⌈(√r + η) n⌉₊` and `⌊r n⌋₊` and applies the division-free incidence count
-`Finset.card_mul_sq_sub_card_mul_le_of_inter_card_le`.
+The family must be nonempty: the empty family meets both conditions, and `0 ≤ 1 - r` fails for
+`r > 1`. For `r, η > 0` the bound gives `|L| ≤ 1 / (2 η √r)`, which also holds for the empty
+family. The proof rounds the two thresholds to the integers `⌈(√r + η) n⌉₊` and `⌊r n⌋₊` and
+applies the division-free incidence count `Finset.card_mul_sq_sub_card_mul_le_of_inter_card_le`.
 
 The first form holds at `r = 0`, where it reads `|L| η² ≤ 1`: sets of at least `η n` elements
 that are pairwise disjoint. The second form needs `r > 0`, because `1 / 0 = 0` in Lean. No upper
@@ -39,7 +38,7 @@ bound on `η` is assumed. If `(√r + η) n > n`, no set is large enough, so the
 `Code.finset_card_le_johnson` applies the bound to codewords. If distinct codewords agree in at
 most `D ≤ r n` coordinates, at most `1 / (2 η √r)` of them agree with a received word in at least
 `(√r + η) n` coordinates. The alphabet and the code are arbitrary. For the exact integral bound
-`⌊n (A - D) / (A² - n D)⌋` see `Code.finset_card_le_pairwiseJohnson`.
+`⌊n max(A - D, 0) / (A² - n D)⌋` when `n D < A²`, see `Code.finset_card_le_pairwiseJohnson`.
 
 ## Main statements
 
@@ -50,7 +49,7 @@ most `D ≤ r n` coordinates, at most `1 / (2 η √r)` of them agree with a rec
 
 ## References
 
-* [Joh62]
+* [Johnson, S. M., *A new upper bound for error-correcting codes*][Joh62]
 -/
 
 @[expose] public section

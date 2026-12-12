@@ -7,13 +7,8 @@ Derived-source notice:
 Copyright (c) 2026 leanEthereum
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Tom Wambsgans, scaraven
-Modified for ArkLib: degree bounds as `degree ≤ d`, agreement through `Polynomial.evalTuple` and
-`ReedSolomon.interleavedCommonAgreementSet`, and the Johnson count through
-`Code.pairwiseJohnsonListBound`. The affine-combiner definitions of the source are ArkLib's
-`ReedSolomon.affineMultiplier`, `ReedSolomon.IsInterleavedLossWitness` and
-`ReedSolomon.IsInterleavedAffineExceptional`, and are not repeated here.
-Source: leanVM (https://github.com/leanEthereum/leanVM), commit
-273ee9794677b73d2051d8882ae478e30afbd937, file
+Modified for ArkLib: `degree ≤ d` bounds, ArkLib agreement sets and affine-combiner definitions.
+Source: https://github.com/leanEthereum/leanVM/tree/273ee9794677b73d2051d8882ae478e30afbd937
 formal/lean_vm/LeanVM/Protocol/ToArkLib/Whir/AffineCombinerDefs.lean
 -/
 module
@@ -36,14 +31,15 @@ Fix a finite field `F`, an evaluation domain `domain : ι ↪ F` of `n` points a
   coordinates. Agreement must hold in every row of both tuples
   (`ReedSolomon.interleavedCommonAgreementSet`).
 
-The lists count tuples, not codewords. For `d ≥ n` evaluation on the domain is not injective, and
-distinct tuples can give the same codeword.
+The lists count tuples, not codewords. For `d ≥ n` and a nonempty row type, evaluation on the
+domain is not injective, and distinct tuples can give the same codeword. With no rows there is
+only one tuple at any degree.
 
 `ReedSolomon.card_pairList_le_pairwiseJohnson` bounds the pair list by the Johnson count
-`⌊n (a - d) / (a² - n d)⌋` when `n d < a²`. Two distinct pairs of degree at most `d` agree in at
-most `d` common coordinates (`ReedSolomon.card_inter_interleavedCommonAgreementSet_le`), and the
-incidence count `Finset.card_mul_sq_sub_card_mul_le_of_inter_card_le` gives the bound. The degree
-may be `0`.
+`⌊n max(a - d, 0) / (a² - n d)⌋` when `n d < a²`. Two distinct pairs of degree at most `d` agree
+in at most `d` common coordinates (`ReedSolomon.card_inter_interleavedCommonAgreementSet_le`), and
+the incidence count `Finset.card_mul_sq_sub_card_mul_le_of_inter_card_le` gives the bound. The
+degree may be `0`.
 
 The lists are noncomputable: they are the finite sets of solutions to a predicate over
 polynomials, extracted from a proof of finiteness.
@@ -137,8 +133,8 @@ theorem mem_pairList (domain : ι ↪ F) (f g : κ → ι → F) (a d : ℕ)
   simp [pairList]
 
 /-- **Johnson count for the pair list.** If `n d < a²`, at most
-`⌊n (a - d) / (a² - n d)⌋` pairs of tuples of degree at most `d` agree with `(f, g)` in every row
-on a common set of at least `a` coordinates. The degree may be `0`. -/
+`⌊n max(a - d, 0) / (a² - n d)⌋` pairs of tuples of degree at most `d` agree with `(f, g)` in
+every row on a common set of at least `a` coordinates. The degree may be `0`. -/
 theorem card_pairList_le_pairwiseJohnson (domain : ι ↪ F) (f g : κ → ι → F) (a d : ℕ)
     (hgap : Fintype.card ι * d < a * a) :
     (pairList domain f g a d).card ≤ Code.pairwiseJohnsonListBound (Fintype.card ι) d a := by

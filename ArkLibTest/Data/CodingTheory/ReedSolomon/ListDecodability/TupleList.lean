@@ -10,8 +10,13 @@ import Mathlib.Algebra.Field.ZMod
 /-!
 # Tuple-list acceptance cases
 
+This file tests the results of `ArkLib.Data.CodingTheory.ReedSolomon.ListDecodability.TupleList`,
+ported from leanVM.
+
 On the four points `0, 1, 2, 3` of `ZMod 5`, the examples evaluate the Johnson count and apply
-the pair-list bound at degree `0`, where the tuples are constants, and at degree `1`.
+the pair-list bound at degree `0`, where the tuples are constants, and at degree `1`. Two
+membership examples with one row check the common agreement set: the zero pair agrees with
+`(f, f)` on two points and with `(f, g)` on none.
 -/
 
 open Polynomial ReedSolomon
@@ -51,5 +56,27 @@ example {a : ℕ} (ha : a ≤ 4) : (0 : Fin 2 → (ZMod 5)[X]) ∈ tupleList dom
     simp
   rw [this, Code.agree_self, Fintype.card_fin]
   exact ha
+
+/-- The one-row word `[0, 0, 1, 1]`. -/
+def f : Fin 1 → Fin 4 → ZMod 5 := fun _ ↦ ![0, 0, 1, 1]
+
+/-- The one-row word `[1, 1, 0, 0]`. -/
+def g : Fin 1 → Fin 4 → ZMod 5 := fun _ ↦ ![1, 1, 0, 0]
+
+/-- **A member.** At degree `0` and threshold `2`, the zero pair agrees with `(f, f)` on the
+common set `{0, 1}` and is in the pair list. -/
+example : ((0, 0) : (Fin 1 → (ZMod 5)[X]) × (Fin 1 → (ZMod 5)[X])) ∈ pairList dom f f 2 0 := by
+  rw [mem_pairList]
+  refine ⟨fun r ↦ by simp, fun r ↦ by simp, ?_⟩
+  simp only [interleavedCommonAgreementSet, Pi.zero_apply, eval_zero]
+  decide
+
+/-- **A nonmember.** At degree `0` and threshold `2`, the zero pair has no common agreement with
+`(f, g)`, since `f` and `g` are never both zero, so it is not in the pair list. -/
+example : ((0, 0) : (Fin 1 → (ZMod 5)[X]) × (Fin 1 → (ZMod 5)[X])) ∉ pairList dom f g 2 0 := by
+  rw [mem_pairList]
+  simp only [interleavedCommonAgreementSet, Pi.zero_apply, eval_zero, not_and]
+  intro _ _
+  decide
 
 end TupleListTest

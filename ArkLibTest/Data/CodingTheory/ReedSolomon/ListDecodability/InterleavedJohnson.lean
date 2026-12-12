@@ -10,6 +10,9 @@ import Mathlib.Algebra.Field.ZMod
 /-!
 # Interleaved Reed–Solomon Johnson acceptance cases
 
+This file tests the results of
+`ArkLib.Data.CodingTheory.ReedSolomon.ListDecodability.InterleavedJohnson`, ported from leanVM.
+
 The code is the Reed–Solomon code of degree at most `1` on the four points `0, 1, 2, 3` of
 `ZMod 5`, so the reduced rate is `ρ₋ = 1/4` and `√ρ₋ = 1/2`. With `η = 1/4` the threshold
 `(√ρ₋ + η) n` is exactly `3`, and the bound `1 / (2 η √ρ₋)` is `4`. The examples apply the bound
@@ -63,6 +66,6 @@ example (U V : InterleavedWord (ZMod 5) (Fin 2) (Fin 4))
     (hU : U ∈ interleavedCodeSet (code dom 2 : Set (Fin 4 → ZMod 5)))
     (hV : V ∈ interleavedCodeSet (code dom 2 : Set (Fin 4 → ZMod 5))) (hne : U ≠ V) :
     agree U V ≤ 1 :=
-  Nat.lt_succ_iff.mp (agree_lt_of_mem_interleavedCodeSet dom hU hV hne)
+  Nat.lt_succ_iff.mp (Interleaved.agree_lt_of_mem_interleavedCodeSet hU hV hne)
 
 end InterleavedJohnsonTest

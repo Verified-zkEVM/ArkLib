@@ -9,6 +9,9 @@ import ArkLib.Data.CodingTheory.InterleavedCode.AgreementList
 /-!
 # Interleaved agreement-list acceptance cases
 
+This file tests the results of `ArkLib.Data.CodingTheory.InterleavedCode.AgreementList`, ported
+from leanVM.
+
 Words have four coordinates over `ZMod 5`, with two rows. A codeword with exactly the threshold
 number of agreements is in the list, so the list is a closed ball. Above the number of
 coordinates the list is empty. With no rows the list contains only the received word.
