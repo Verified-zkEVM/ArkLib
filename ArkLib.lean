@@ -1296,6 +1296,7 @@ public import ArkLib.ProofSystem.Sumcheck.Domain
 public import ArkLib.ProofSystem.Sumcheck.Impl.IndexedProjection
 public import ArkLib.ProofSystem.Sumcheck.Impl.Representation
 public import ArkLib.ProofSystem.Sumcheck.Relative.Basic
+public import ArkLib.ProofSystem.Sumcheck.Relative.BindingOrder
 public import ArkLib.ProofSystem.Sumcheck.Relative.Checked
 public import ArkLib.ProofSystem.Sumcheck.Relative.Codec
 public import ArkLib.ProofSystem.Sumcheck.Relative.CodecLoop
