@@ -5,6 +5,7 @@ Authors: Quang Dao
 -/
 module
 
+public import ArkLib.Interactive.Composition
 public import ArkLib.Interactive.Security.RoundByRound.Tree
 
 /-!
@@ -44,9 +45,19 @@ certificate to `Interactive.rbrSoundness`.
 * `BadEventTree.Occurs`: some challenge of a full transcript is bad.
 * `BadEventTree.Bounded draw ε`: at every challenge node and every compatible transcript prefix
   with no bad event, the challenge drawn by `draw` is bad with probability at most its error `ε`.
+* `BadEventTree.none p`: the tree of `p` with no bad events.
+* `BadEventTree.append b₁ b₂`: the bad events of `b₁` on a prefix protocol, followed by those of
+  `b₂ tr₁` on the suffix after the prefix transcript `tr₁`.
 * `RBRSoundnessTree.ofBadEvents`: the round-by-round soundness tree of a bounded bad-event tree.
 
 ## Main statements
+
+* `BadEventTree.occurs_none`, `BadEventTree.bounded_none`: no event of `BadEventTree.none p`
+  occurs, and its events are bounded by the error `0`.
+* `BadEventTree.occurs_append`: an event of `b₁.append b₂` occurs on a joined transcript exactly
+  when an event of `b₁` occurs on the prefix or an event of `b₂` occurs on the suffix.
+* `BadEventTree.bounded_append`: bounds of `b₁` and of every `b₂ tr₁` give bounds of
+  `b₁.append b₂` under the draw and the errors that `combineDraw` combines.
 
 * `rbrSoundness_of_badEvents`: bounded bad events, one of which happens on every accepted
   transcript, give `Interactive.rbrSoundness`.
@@ -204,6 +215,103 @@ theorem bounded_challenge {a : P.A} {next : P.B a → FreeM P Unit}
       Pr{let ch ← rootDraw roles a next draw hrec}[bad ch] ≤ ε ⟨.inl ⟨⟩, hrec⟩ ∧
         ∀ ch, ¬ bad ch → (k ch).Bounded (drawChild roles draw ch) (errChild roles ε ch) :=
   Iff.rfl
+
+/-! ### No bad events, and appended bad events -/
+
+/-- **No bad events.** The tree of the protocol `p` whose bad event at every challenge node is
+`False`. -/
+def none : (p : FreeM P Unit) → BadEventTree roles p
+  | .pure () => .done
+  | .liftBind a next =>
+      match h : owner roles a with
+      | .sender => .proverMove h fun x => none (next (roles.toFunB a x))
+      | .receiver => .challenge h (fun _ => False) fun ch => none (next (roles.toFunB a ch))
+
+/-- **Appended bad events.** The bad events of `b₁` on the prefix `p₁`, followed by the bad events
+`b₂ tr₁` on the suffix `p₂ tr₁.path`. The suffix events may depend on the whole prefix transcript
+`tr₁`, not only on its shape path. Below each move of `b₁` the tree records the move in the
+transcript that it passes to `b₂`. At a leaf of `b₁` it continues with `b₂` at the empty
+transcript. -/
+def append : {p₁ : FreeM P Unit} → {p₂ : Path p₁ → FreeM P Unit} →
+    (b₁ : BadEventTree roles p₁) →
+    (b₂ : (tr₁ : Generic.Transcript roles p₁) → BadEventTree roles (p₂ tr₁.path)) →
+    BadEventTree roles (FreeM.append p₁ p₂)
+  | _, _, .done, b₂ => b₂ ⟨⟩
+  | _, _, .proverMove hsender k, b₂ =>
+      .proverMove hsender fun x => (k x).append fun tr => b₂ ⟨x, tr⟩
+  | _, _, .challenge hrec bad k, b₂ =>
+      .challenge hrec bad fun ch => (k ch).append fun tr => b₂ ⟨ch, tr⟩
+
+/-- No bad event of `BadEventTree.none p` occurs on any transcript. -/
+theorem occurs_none : {p : FreeM P Unit} → (tr : Generic.Transcript roles p) →
+    ¬ (BadEventTree.none p).Occurs tr
+  | .pure (), _ => id
+  | .liftBind a next, ⟨x, tr⟩ => by
+      unfold BadEventTree.none
+      split
+      · exact occurs_none tr
+      · rintro (hbad | hocc)
+        · exact hbad
+        · exact occurs_none tr hocc
+
+/-- The bad events of `BadEventTree.none p` are bounded by the error `0`, for every draw. -/
+theorem bounded_none : {p : FreeM P Unit} → (draw : QueryImpl (challengeSpec roles p) ProbComp) →
+    (BadEventTree.none p).Bounded draw 0
+  | .pure (), _ => trivial
+  | .liftBind a next, draw => by
+      unfold BadEventTree.none
+      split
+      · exact fun x => bounded_none _
+      · refine ⟨?_, fun ch _ => bounded_none _⟩
+        simp
+
+/-- **Occurrence on an appended transcript.** A bad event of `b₁.append b₂` occurs on the joined
+transcript of `tr₁` and `tr₂` exactly when one of `b₁` occurs on `tr₁` or one of `b₂ tr₁` occurs
+on `tr₂`. -/
+theorem occurs_append : {p₁ : FreeM P Unit} → {p₂ : Path p₁ → FreeM P Unit} →
+    (b₁ : BadEventTree roles p₁) →
+    (b₂ : (tr₁ : Generic.Transcript roles p₁) → BadEventTree roles (p₂ tr₁.path)) →
+    (tr₁ : Generic.Transcript roles p₁) → (tr₂ : Generic.Transcript roles (p₂ tr₁.path)) →
+    (b₁.append b₂).Occurs (Generic.Transcript.append p₁ p₂ tr₁ tr₂) ↔
+      b₁.Occurs tr₁ ∨ (b₂ tr₁).Occurs tr₂
+  | _, _, .done, _, ⟨⟩, _ => ⟨Or.inr, fun h => h.resolve_left id⟩
+  | .liftBind a _, p₂, .proverMove _ k, b₂, ⟨x, tr₁⟩, tr₂ =>
+      occurs_append (p₂ := fun path => p₂ ⟨roles.toFunB a x, path⟩) (k x)
+        (fun tr => b₂ ⟨x, tr⟩) tr₁ tr₂
+  | .liftBind a _, p₂, .challenge _ _ k, b₂, ⟨ch, tr₁⟩, tr₂ =>
+      (or_congr_right (occurs_append (p₂ := fun path => p₂ ⟨roles.toFunB a ch, path⟩) (k ch)
+        (fun tr => b₂ ⟨ch, tr⟩) tr₁ tr₂)).trans or_assoc.symm
+
+/-- **Bounds of appended bad events.** Suppose the bad events of `b₁` are bounded by `ε₁` under
+`draw₁`, and for every prefix transcript `tr₁` on which no event of `b₁` occurs, those of
+`b₂ tr₁` are bounded by `ε₂ tr₁.path` under `draw₂ tr₁.path`. Then the bad events of
+`b₁.append b₂` are bounded by the errors that `combineDraw` combines, under the combined draw.
+The premise on `b₂` covers every such prefix, also those that `draw₁` produces with probability
+zero, because `Bounded` quantifies over every prefix with no bad event. -/
+theorem bounded_append : {p₁ : FreeM P Unit} → {p₂ : Path p₁ → FreeM P Unit} →
+    (b₁ : BadEventTree roles p₁) →
+    (b₂ : (tr₁ : Generic.Transcript roles p₁) → BadEventTree roles (p₂ tr₁.path)) →
+    (draw₁ : QueryImpl (challengeSpec roles p₁) ProbComp) →
+    (draw₂ : (path : Path p₁) → QueryImpl (challengeSpec roles (p₂ path)) ProbComp) →
+    (ε₁ : ChallengeNode roles p₁ → ℝ≥0∞) →
+    (ε₂ : (path : Path p₁) → ChallengeNode roles (p₂ path) → ℝ≥0∞) →
+    b₁.Bounded draw₁ ε₁ →
+    (∀ tr₁, ¬ b₁.Occurs tr₁ → (b₂ tr₁).Bounded (draw₂ tr₁.path) (ε₂ tr₁.path)) →
+    (b₁.append b₂).Bounded ⟨combineDraw roles p₁ p₂ draw₁ fun path => draw₂ path⟩
+      (combineDraw (m := fun _ => ℝ≥0∞) roles p₁ p₂ ε₁ ε₂)
+  | _, _, .done, _, _, _, _, _, _, h₂ => h₂ ⟨⟩ id
+  | .liftBind a _, p₂, .proverMove _ k, b₂, draw₁, draw₂, ε₁, ε₂, h₁, h₂ => fun x =>
+      bounded_append (p₂ := fun path => p₂ ⟨roles.toFunB a x, path⟩) (k x)
+        (fun tr => b₂ ⟨x, tr⟩) (drawChild roles draw₁ x)
+        (fun path => draw₂ ⟨roles.toFunB a x, path⟩) (errChild roles ε₁ x)
+        (fun path => ε₂ ⟨roles.toFunB a x, path⟩) (h₁ x) fun tr hocc => h₂ ⟨x, tr⟩ hocc
+  | .liftBind a _, p₂, .challenge _ _ k, b₂, draw₁, draw₂, ε₁, ε₂, h₁, h₂ =>
+      ⟨h₁.1, fun ch hch =>
+        bounded_append (p₂ := fun path => p₂ ⟨roles.toFunB a ch, path⟩) (k ch)
+          (fun tr => b₂ ⟨ch, tr⟩) (drawChild roles draw₁ ch)
+          (fun path => draw₂ ⟨roles.toFunB a ch, path⟩) (errChild roles ε₁ ch)
+          (fun path => ε₂ ⟨roles.toFunB a ch, path⟩) (h₁.2 ch hch) fun tr hocc =>
+            h₂ ⟨ch, tr⟩ fun h => h.elim hch hocc⟩
 
 end BadEventTree
 

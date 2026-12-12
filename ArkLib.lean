@@ -820,6 +820,7 @@ public import ArkLib.Interactive.Choreo.AttachWitness
 public import ArkLib.Interactive.Choreo.Basic
 public import ArkLib.Interactive.Choreo.BindLaws
 public import ArkLib.Interactive.Choreo.Completeness
+public import ArkLib.Interactive.Choreo.CompletenessError
 public import ArkLib.Interactive.Choreo.Composition
 public import ArkLib.Interactive.Choreo.Context
 public import ArkLib.Interactive.Choreo.Draw
@@ -1295,6 +1296,9 @@ public import ArkLib.ProofSystem.Sumcheck.Impl.Representation
 public import ArkLib.ProofSystem.Sumcheck.Relative.Basic
 public import ArkLib.ProofSystem.Sumcheck.Relative.BindingOrder
 public import ArkLib.ProofSystem.Sumcheck.Relative.Checked
+public import ArkLib.ProofSystem.Sumcheck.Relative.Codec
+public import ArkLib.ProofSystem.Sumcheck.Relative.CodecLoop
+public import ArkLib.ProofSystem.Sumcheck.Relative.CodecRound
 public import ArkLib.ProofSystem.Sumcheck.Relative.FinalEval
 public import ArkLib.ProofSystem.Sumcheck.Relative.Loop
 public import ArkLib.ProofSystem.Sumcheck.Relative.Round
