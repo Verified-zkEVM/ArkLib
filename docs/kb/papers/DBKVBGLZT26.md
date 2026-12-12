@@ -123,9 +123,11 @@ layer is milestone M0 ([#1472](https://github.com/Verified-zkEVM/ArkLib/issues/1
 
 - The knowledge error and expected tree size of Corollary 10.11 and Lemma 10.14 (i) as statements
   about an extractor. The tree finder of a layout exists (`Layout.isTreeFinder_treeFinder`, with
-  error `Layout.error` and cost `Layout.arity`); this still needs the legacy rewinding instance of
-  [#1410](https://github.com/Verified-zkEVM/ArkLib/issues/1410), which runs a prover on the
-  challenges of a tree.
+  error `Layout.error` and cost `Layout.arity`). Three pieces remain: a finder over every block of
+  every round of a `BlockCWSSStructure`, whose block index is a lexicographic sigma type and not
+  `Fin n`; the bridge from the returned `VecTree` to an accepting `ChallengeTree` of `toShape`; and
+  the legacy rewinding instance of [#1410](https://github.com/Verified-zkEVM/ArkLib/issues/1410),
+  which runs a prover on the challenges of a tree.
 - The bridge from `Layout.nested` to `Rewinding.VecTree.toNested`: the points of a nested layout
   are `Fin 1 → A b`, so the tree is transported along a round-wise equivalence first.
 - Mixed trees with a Fiat–Shamir factor, and checkpoint extraction (Definitions 10.15 and 10.16,

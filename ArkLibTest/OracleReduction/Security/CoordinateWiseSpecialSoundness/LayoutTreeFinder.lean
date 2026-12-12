@@ -111,3 +111,28 @@ and `6` for the nested one. -/
     fun z => z.1.isSome && z.2 == 6)
 
 end CoordinateWiseTreeFinderTest
+
+/--
+info: 'CoordinateWise.Layout.isTreeFinder_treeFinder' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms CoordinateWise.Layout.isTreeFinder_treeFinder
+
+/--
+info: 'CoordinateWise.Layout.isTree_of_mem_support_runFinder_treeFinder' depends on axioms:
+ [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms CoordinateWise.Layout.isTree_of_mem_support_runFinder_treeFinder
+
+/--
+info: 'CoordinateWise.Block.isFinder_blockFinder' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms CoordinateWise.Block.isFinder_blockFinder
