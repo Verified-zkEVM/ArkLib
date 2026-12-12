@@ -52,11 +52,9 @@ The decomposition is a statement about supports. Its proof is an induction on `s
 of a larger protocol. Each lift answers every query and therefore keeps the support. A check is a
 `verifierRun` step (`Choreo.check`) and needs no case of its own.
 
-Completeness with an error, where the errors of the parts add, is intended but does not exist yet.
-It needs two laws. The first writes the distribution of the joint run of `s₁.bindPath s₂` as the
-joint run of `s₁` followed by that of `s₂`. In that law, the challenge queries of each part are
-lifted into the appended protocol. The second factors the challenge oracle of `combineDraw` into the
-two samplers. Neither law is proved here.
+`ArkLib.Interactive.Choreo.CompletenessError` states completeness with an error. There a script
+is complete outside named bad events at its challenges (`Choreo.CompleteOutside`), and the bound
+on those events gives the error. Composition appends the bad events of the parts.
 -/
 
 @[expose] public section
