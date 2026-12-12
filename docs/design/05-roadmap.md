@@ -186,10 +186,11 @@ state-restoration proof; add them upstream only when one of these bridges requir
 
 The unbounded-game and measured-operation contracts are implemented. Native stage programs
 compose along a typed path with the exact extractor identity and summed instruction budget.
-That path fold survives the removal of the fixed-round state-restoration game. The role-specific
-bound and the game-return identity of the former
-[state-restoration resource contract][sr-resources] did not survive, and their tree version for
-`srGame` is planned. The remaining bounds are declared instruction bounds;
+That path fold survives the removal of the fixed-round state-restoration game, as do separate
+message and challenge step bounds (`MeasuredStages.ProtocolBudgetAtMost` in
+`Security/RoundByRound/MeasuredExtraction.lean`). The per-role sum bound and the game-return
+identity of the former [state-restoration resource contract][sr-resources] did not survive, and
+their tree version for `srGame` is planned. The remaining bounds are declared instruction bounds;
 the [accounting boundary](03a-extractor-efficiency.md#proof-and-accounting-boundary) separates them
 from complete execution and uniform implementation.
 The milestone legend is fixed across the efficiency chapters:
@@ -208,18 +209,22 @@ The milestone legend is fixed across the efficiency chapters:
 
 ### Native resource composition
 
-Before scaling E3, instantiate a production native measured certificate and prove resource closure
-under protocol append and under a change of input statement (the deleted generic layer's
-`changeInputState`). Retain the named composed extractor and instruction
+FRI instantiates a production native measured certificate (below). Before scaling E3, prove
+resource closure under protocol append and under a change of input statement (the deleted generic
+layer's `changeInputState`). Retain the named composed extractor and instruction
 budget under the [knowledge-composition interface](03-adversarial-oracle-execution.md#6-extractors-and-knowledge-composition).
 The existing per-path fold does not establish that closure. Complete
 execution additionally needs intermediate-size and conversion-cost bounds.
-Current native clients are acceptance fixtures. The measured straight-line theorems
+FRI is a concrete client: `ArkLib/ProofSystem/Fri/MeasuredKnowledge.lean` defines
+`Fri.friMeasuredStages` and `Fri.friMeasuredKnowledgeStateFunction`, proves that the composed
+program computes `extractAlong` (`Fri.run_friMeasuredStages`) and bounds its cost by
+`extractCostBound n s d d` (`Fri.programAlong_budget_friMeasuredStages_le`). The other native
+clients are acceptance fixtures. The measured straight-line theorems
 (`Verifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness`, its oracle and
-Choreo forms) bound the stage programs by one common step bound per move. Two pieces are intended,
-not existing. An end-to-end measured theorem for FRI needs the measured instantiation of FRI's
-interaction-layer round-by-round knowledge soundness (`Fri.fri_rbrKnowledgeSoundness`,
-which exists) and its stage programs. A measured form of
+Choreo forms) bound the stage programs by one common step bound per move. Two pieces remain open:
+an end-to-end measured knowledge-soundness theorem for FRI, and a measured state-restoration
+theorem. FRI's round-by-round knowledge soundness (`Fri.fri_rbrKnowledgeSoundness`) and its
+stage programs exist. A measured form of
 `Choreo.srKnowledgeSoundness_of_rbrKnowledgeSoundness` needs a named plain image of the supplied
 oracle state function, with its local bound, and a lemma that transports `extractAlong` from the
 plain image to the oracle function at `p.ofPlainTranscript tr`. Today

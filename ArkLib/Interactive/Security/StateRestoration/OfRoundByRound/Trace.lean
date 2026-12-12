@@ -11,13 +11,17 @@ public import ArkLib.Interactive.Security.Soundness
 /-!
 # Step 1: the cache and verdict of a supported run
 
-This is the first step of the proof of `Verifier.srSoundness_of_rbrSoundness`. In a supported run
-of `srGame`, completion records its challenge answers in the final cache
-(`srGame_cache_hits_and_verdict`). Verification reads only the world. The verifier can therefore
-produce the observed verdict from the world state left by the prover.
+This is the first step of the proof of `Verifier.srSoundness_of_rbrSoundness`.
+`srGame_cache_hits_and_verdict` states two facts about a supported run of `srGame`. The final
+cache holds every challenge answer of the completed transcript under its key for the chosen
+statement. Each accepted output lies in the support of the verifier's decision on that transcript
+from some world state. The proof uses the world state that the prover and completion leave behind:
+verification reads only the world, and completion leaves the world state unchanged. The exported
+statement keeps only the existence of a world state.
 
-Step 2 (`OfRoundByRound/BadKey`) uses the cache hits to find a bad key, and step 3
-(`OfRoundByRound/Charge`) uses the verdict to state the event it bounds.
+Step 3 (`OfRoundByRound/Charge`) uses both facts to reduce an event to a bad challenge entry in
+every answer table that agrees with the completed transcript. Step 2 (`OfRoundByRound/BadKey`)
+does not use this file.
 -/
 
 @[expose] public section

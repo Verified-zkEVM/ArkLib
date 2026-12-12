@@ -52,29 +52,44 @@ source definitions, implemented results, proposed bridges and unanswered design 
 - [Legacy transcript-tree extraction](../../../ArkLib/OracleReduction/Security/TranscriptTree/Composition.lean)
   contains reusable mathematical composition results, distinct from an efficient tree-finding
   algorithm with black-box prover access.
-- The [state-restoration game](../../../ArkLib/Interactive/Security/StateRestoration/Game.lean)
-  (`srGame`) is the IP game of Definition 13.2.1 on arbitrary protocol specs. It adds no salt of
-  its own; a protocol can carry a salt in its prover messages.
-  `Verifier.srSoundness` and `Verifier.srKnowledgeSoundness` state soundness and knowledge
-  soundness in it, and the module that proves them cites Definitions 13.2.1–13.2.3. The
-  [round-by-round module](../../../ArkLib/Interactive/Security/StateRestoration/OfRoundByRound.lean)
-  proves, for this tree variant of the game, the bounds of Theorems 31.2.1 and 31.3.1 with
-  `t = Q` (`Verifier.srSoundness_of_rbrSoundness_uniform`,
+- The [state-restoration game][sr-game] (`srGame`) is an unsalted tree variant of the IP game
+  of Definition 13.2.1 and the IOP game of Definition 23.2.1, on arbitrary protocol specs. Both
+  cited games key each challenge by a prefix that includes salts chosen by the prover, and two
+  moves that differ only in salt can receive different answers there. `srGame` adds no salt: a
+  key is an input statement and a challenge node. Two moves that differ only in salt share one
+  cache entry unless the protocol carries the salt in its prover messages. For a fixed number of
+  rounds and empty salts the keys correspond one to one, but no theorem proves that `srGame`
+  specializes to the cited games. [CO25](CO25.md) Definitions 3.12–3.14 are salted in the same
+  way.
+- `Verifier.srSoundness` and `Verifier.srKnowledgeSoundness` state soundness and knowledge
+  soundness in `srGame`, and the module that proves them cites Definitions 13.2.1–13.2.3. The
+  extractors differ. Definition 13.2.3 fixes one time-bounded extractor for all salt sizes,
+  instance bounds, budgets and deterministic provers. `Verifier.srKnowledgeSoundness` allows a
+  different extractor at each budget, places no time bound on it, and gives it the completed
+  view, the converted output witness and both query logs.
+- The [round-by-round module][sr-thm] proves, for `srGame`, bounds of the form of Theorems
+  31.2.1 and 31.3.1 with `t = Q` (`Verifier.srSoundness_of_rbrSoundness_uniform`,
   `Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness_uniform`), and a finer bound with
-  per-node errors. These are bounds for the tree variant, not proved specializations of the
-  paper's experiments. A deterministic extractor of the prover-message form of Construction
+  per-node errors. The bounds correspond to the cited theorems, but no theorem derives the
+  cited theorems from them. The knowledge theorems also need a compatibility premise `hrel` on
+  the terminal decoder. A deterministic extractor of the prover-message form of Construction
   31.3.2 is covered by `Verifier.srKnowledgeSoundnessWith_of_rbrKnowledgeSoundness_of_factors`
   under its `factors` premise. Whenever decoding succeeds and the verifier accepts with an output
   related to the decoded witness, backward extraction must equal a given function of the
   statement and the prover messages alone.
-- The salted game of Definition 23.2.1 has no dedicated counterpart. The fixed-round module that
-  implemented it, with Definition 23.2.3 and Theorem 31.3.1 for salted oracle protocols, was
+- No theorem treats a game with an independent salt per round. The fixed-round module that
+  implemented one, with Definition 23.2.3 and Theorem 31.3.1 for salted oracle protocols, was
   removed on December 12, 2026. Its closed-oracle variant, in which the verifier's output includes
   output oracle data, has a partial counterpart: oracle verifiers enter the tree game through
   `OracleVerifier.toPlain`, and `Choreo.srKnowledgeSoundness_of_rbrKnowledgeSoundness` covers oracle
-  protocols with uniform challenges and no world oracle. The [correspondence
-  note](../audits/interaction-state-restoration-correspondence.md) records both.
+  protocols with uniform challenges and no world oracle. The [correspondence note][sr-note]
+  records both.
+
 - The [design roadmap](../../design/05-roadmap.md) lists the remaining interaction-layer work.
+
+[sr-game]: ../../../ArkLib/Interactive/Security/StateRestoration/Game.lean
+[sr-thm]: ../../../ArkLib/Interactive/Security/StateRestoration/OfRoundByRound.lean
+[sr-note]: ../audits/interaction-state-restoration-correspondence.md
 
 ## Known Divergences From ArkLib
 

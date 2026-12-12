@@ -187,10 +187,15 @@ entry says so, the specification is not claimed to be executable.
 - **Interaction layer** ([`ArkLib/Interactive/`](ArkLib/Interactive/)): execution,
   soundness, round-by-round soundness, knowledge state functions and their composition, and
   state-restoration soundness and knowledge soundness on any protocol tree, with per-node errors
-  and the bound `(Q + k) * error`. The adversary may interleave private coins with its oracle
-  queries; a coin sampler that may fail has no counterpart. No concrete protocol consumes the
-  knowledge state functions yet. The old generic layer
-  (`ArkLib/Interactive/Oracle/`) has been deleted; the
+  and the bound `(Q + k) * error`. The game is an unsalted tree variant of the cited salted
+  games. The adversary may interleave private coins with its oracle queries; a coin sampler that
+  may fail has no counterpart. FRI consumes the knowledge state functions:
+  `Fri.fri_rbrKnowledgeSoundness` proves round-by-round knowledge soundness, and
+  [`Fri/MeasuredKnowledge.lean`](ArkLib/ProofSystem/Fri/MeasuredKnowledge.lean) defines
+  `Fri.friMeasuredStages` and `Fri.friMeasuredKnowledgeStateFunction`, proves that their composed
+  program computes `extractAlong`, and bounds its cost. No protocol instantiates the
+  state-restoration theorems yet. The old generic implementation that lived under
+  `ArkLib/Interactive/Oracle/` was retired, and that path now holds current oracle modules; the
   [migration list](docs/design/interaction-layer/migration-list.md) records its replacements. The
   [interaction-layer status page](docs/design/00-current-status.md) has the details.
 - **Measured extraction**: PolyFun's game-independent measured programs and declared instruction
@@ -200,7 +205,8 @@ entry says so, the specification is not claimed to be executable.
   stages for knowledge state functions
   (`Interactive/Security/RoundByRound/MeasuredExtraction.lean`).
   Composition (`MeasuredStages.programAlong`) preserves the named extractor and sums its stage
-  budgets. The
+  budgets. FRI's measured stages are the production client. An end-to-end measured
+  knowledge-soundness theorem for FRI and a measured state-restoration theorem remain open. The
   [extractor-efficiency design](docs/design/03a-extractor-efficiency.md) states their accounting scope.
 - **Commitment games**: binding and extractability experiments that keep the oracle state left by
   setup ([`Commitments/Functional/Basic.lean`](ArkLib/Commitments/Functional/Basic.lean)).

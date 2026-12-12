@@ -73,9 +73,15 @@ and the witness interface changed, as the last items record.
   independent salt per round.
 - **Measured extraction**
   (`MeasuredKnowledgeStateFunction.stateRestoration_oracle_knowledge_soundness_nonuniform`, its
-  `_withReadOut` form, `extractionProgram`). No state-restoration counterpart. The straight-line
-  counterpart is `Implications/MeasuredKnowledgeSoundness.lean`, with one step bound for every
-  move.
+  `_withReadOut` form, `extractionProgram`). No state-restoration theorem replaces them: the
+  per-role sum bound `leaf + k * (message + challenge) + root`, its zero and execution
+  corollaries, and the identity between the measured run and the state-restoration extractor have
+  no counterpart. Separate message and challenge step bounds survive as
+  `MeasuredStages.ProtocolBudgetAtMost` and `MeasuredStages.BudgetAtMost.protocolBudgetAtMost` in
+  `Security/RoundByRound/MeasuredExtraction.lean`, beside the general path fold
+  `MeasuredStages.programAlong` and `programAlong_budget_le`. The straight-line counterpart is
+  `Implications/MeasuredKnowledgeSoundness.lean`, with one step bound for every move. The
+  measured straight-line theorem gives no state-restoration guarantee.
 
 ## How the results reached `main`
 
@@ -102,7 +108,8 @@ pull requests that landed them:
   (`OracleVerifier.soundness_of_rbrSoundness_uniform`, and `Choreo.soundness_of_rbrSoundness_le`
   for Choreo blocks, which `Sumcheck.Summand.sumcheck_soundness` applies);
 - backward extraction and knowledge composition: `RoundByRound` (`KnowledgeStateFunction`),
-  `KnowledgeComposition` and `KnowledgeComposition/Extraction`;
+  `RoundByRound/Extraction`, `Composition/RoundByRoundKnowledge` and
+  `Composition/KnowledgeStateFunction`;
 - state restoration, private coins and per-round errors: `StateRestoration/OfRoundByRound` for
   the tree game, after the removal of the fixed-round game.
 
@@ -114,7 +121,10 @@ The tree game now covers them. These items were left open in October and remain 
 
 - a bound on extraction running time, as opposed to declared instruction counts;
 - cached-oracle costs that depend on the query history, or expected rather than worst-case costs;
-- exact adapters to the legacy layer and to the textbook statements;
+- exact adapters to the legacy layer and to the textbook statements. For the legacy single-salt
+  game, `Interactive/Legacy/SRTransfer.lean` and `SRReverse.lean` give conditional transfers in
+  both directions, under their hypotheses on the legacy table initializer. These are partial
+  transfers, not full adapters;
 - the relation between WARP's extractor, which sees the completed challenges, and ARC's
   challenge-erased extractor interface;
 - one extractor and one error bound for a whole range of proximity parameters `δ`. Indexing

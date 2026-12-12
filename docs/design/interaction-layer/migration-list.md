@@ -173,7 +173,7 @@ targets are links pinned to commit `3470fb8379`:
 - `ArkLib/Interactive/Oracle/Security/StateRestorationResources.lean`. Status: premise-required: 5
   ported, 1 premise-required. Core target:
   [`Interactive/Security/StateRestoration/Budget.lean`][ml-sr-budget],
-  [`Interactive/Security/RoundByRound/MeasuredExtraction.lean`](../../../ArkLib/Interactive/Security/RoundByRound/MeasuredExtraction.lean).
+  [`Interactive/Security/RoundByRound/MeasuredExtraction.lean`][ml-measured].
   Covering record: [state-restoration-disposition.md](state-restoration-disposition.md).
 
 ## Tests
@@ -242,6 +242,7 @@ targets are links pinned to commit `3470fb8379`:
 [ml-sr-ks]: https://github.com/Verified-zkEVM/ArkLib/blob/3470fb8379b9e195829cf3c5fb5d632792a68811/ArkLib/Interactive/Security/StateRestoration/KnowledgeSoundness.lean
 [ml-sr-budget]: https://github.com/Verified-zkEVM/ArkLib/blob/3470fb8379b9e195829cf3c5fb5d632792a68811/ArkLib/Interactive/Security/StateRestoration/Budget.lean
 [ml-sr-game]: https://github.com/Verified-zkEVM/ArkLib/blob/3470fb8379b9e195829cf3c5fb5d632792a68811/ArkLib/Interactive/Security/StateRestoration/Game.lean
+[ml-measured]: ../../../ArkLib/Interactive/Security/RoundByRound/MeasuredExtraction.lean
 
 `Terminal/Examples.lean` checks four cases of `Terminal.decodeRuntime 9`: an accepted claim, a
 rejection, a model fault 3, and missing runtime mass decoded as the caller's fault 9. In

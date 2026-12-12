@@ -26,8 +26,9 @@ charge. The lemma is generic over the keyed oracle.
 `srGame_worstCaseCostBound` charges each keyed query of the game by its node error. The game then
 costs at most the prover's query budget times the supremum of the node errors, plus the supremum
 over completion paths of the sum of the node errors on the path. `srGame_prEvent_le_of_bad_entries`
-combines the two with step 1 (`OfRoundByRound/Trace`): an event whose runs contain a bad
-challenge entry has probability at most that bound.
+combines the two with step 1 (`OfRoundByRound/Trace`). An event has probability at most that
+bound if it implies a bad challenge entry for every outcome and every answer table that satisfy
+the two conclusions of step 1.
 -/
 
 @[expose] public section
@@ -513,9 +514,13 @@ local notation "bound" => Q * (⨆ c, ε c) + ⨆ path, ∑ c ∈ challengeNodes
     ε c
 
 /-- An event in the state-restoration game has probability at most `Q` times the supremum
-of the node errors plus the supremum of their sums along completion paths. In each supported
-fixed-table run satisfying the event, the completed transcript must contain a bad challenge.
-The corresponding node error bounds its bad-answer probability under uniform resampling. -/
+of the node errors plus the supremum of their sums along completion paths. The premise `htrace`
+ranges over every outcome and every answer table that satisfy the two conclusions of
+`srGame_cache_hits_and_verdict`: the table agrees with the completed transcript's challenges,
+and each accepted output lies in the support of the verifier's decision from some world state.
+For each such pair satisfying the event, the completed transcript must contain a bad challenge.
+It asks for more than a bad challenge in each run reachable against a fixed table. The
+corresponding node error bounds the bad-answer probability under uniform resampling. -/
 theorem srGame_prEvent_le_of_bad_entries (adv : SRProver ambient StmtIn protocol Out)
     (hcounts : ∀ key, counts (.inr (.inr key))) (hq : IsQueryBoundP adv counts Q)
     (event : RunOutcome → Prop) (bad : StmtIn × ChallengeNode plainRoles protocol → AnswerTable

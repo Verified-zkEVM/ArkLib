@@ -244,9 +244,14 @@ merely because the security game mentions it.
 | Certificate | Proven connection and bound | Additional exclusions beyond the common E2 boundary |
 |---|---|---|
 | Legacy `knowledgeSoundnessWithResources`, instantiated by FRI | The named game extractor equals the deterministic measured run, with its finite natural-vector budget | Retained-history/challenge reconstruction from the statement/transcript, and other input preparation performed in the view |
-| Native measured stages and `programAlong` | Each selected stage map is realized; backward path composition returns `extractWitness` and sums the stage budgets | Choosing or constructing programs from prefixes or paths, intermediate witness sizes, carrier conversions, acquiring the path and replay |
+| Native measured stages and `programAlong` | see the note below the table | see there |
 | Former state-restoration resource theorem | historical; see the contract below | see there |
 | Native `classicalKnowledgeSoundnessWithResources` from round-by-round knowledge | The classical probability theorem for the named straight-line extractor, the identity between the extractor and the run of the decoder program followed by `programAlong`, and the decoding budget plus the stage bounds along the transcript | The native stage exclusions, the output decoder `D` of the game and the verifier's run |
+
+**Native measured stages and `programAlong`.** Each selected stage map is realized. Backward path
+composition returns `KnowledgeStateFunction.extractAlong` and sums the stage budgets. Beyond the
+common E2 boundary, these native stage exclusions apply: choosing or constructing programs from
+prefixes or paths, intermediate witness sizes, carrier conversions, acquiring the path and replay.
 
 These are selected-operation certificates, not polynomial-time bounds. In particular,
 `pure (f input)` has zero query cost independently of the computation of `f`; positive query
@@ -267,16 +272,16 @@ on 2026-12-12. Its last version is pinned at [`Budget.lean` at `3470fb8379`][sr-
 original game and extractor. For every input and completed transcript, it also proved:
 
 - for **every** adversary witness, running the composed stage program on the witness converted by
-  `readOut` returned exactly the extracted input witness;
+  `readWitness` returned exactly the extracted input witness;
 - the composed program cost at most the protocol budget on every execution path. The budget was
   built from the per-statement bounds `rootBound`, `messageBound`, `challengeBound` and
   `leafBound`: at most the leaf bound, plus `k` times the message and challenge bounds, plus the
   root bound.
 
-The theorem did not charge `readOut`.
-`stateRestoration_oracle_knowledge_soundness_nonuniform_withReadOut` also charged a program that
-realized `readOut`. `_nonuniform` referred to the round-error schedule. Statement-indexed bounds
-asserted neither a growth rate nor one uniform executable implementation.
+The theorem did not charge `readWitness`.
+`stateRestoration_oracle_knowledge_soundness_nonuniform_withReadOut` also charged a program
+`readOutProgram` that realized `readWitness`. `_nonuniform` referred to the round-error schedule.
+Statement-indexed bounds asserted neither a growth rate nor one uniform executable implementation.
 
 [sr-budget]: https://github.com/Verified-zkEVM/ArkLib/blob/3470fb8379b9e195829cf3c5fb5d632792a68811/ArkLib/Interactive/Security/StateRestoration/Budget.lean
 
@@ -286,20 +291,34 @@ extractor. What survives is the path fold: `MeasuredStages.programAlong` and
 `programAlong_budget_le` compose stage programs along a completed transcript.
 `MeasuredStages.ProtocolBudgetAtMost` supplies separate message and challenge bounds over the
 prefixes at a fixed statement, and `MeasuredStages.BudgetAtMost.protocolBudgetAtMost` turns one
-common stage bound into equal message and challenge bounds. These bound individual steps. They
-give neither the former sum by role nor the identity between a measured program and the
-state-restoration extractor.
+common stage bound into equal message and challenge bounds. Both live in
+`Security/RoundByRound/MeasuredExtraction.lean`. These bound individual steps. They give neither
+the former sum by role nor the identity between a measured program and the state-restoration
+extractor.
 
 **Current straight-line extraction.** For straight-line extraction outside state restoration,
 `Security/Implications/MeasuredKnowledgeSoundness.lean` is the current measured result:
 `MeasuredKnowledgeStateFunction.straightLineProgram` and
 `Verifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness` bound the stage
-programs by one common step bound per move.
+programs by one common step bound per move. The resource predicates they conclude,
+`Verifier.classicalKnowledgeSoundnessWithResources` and
+`OracleVerifier.classicalKnowledgeSoundnessWithResources`, are defined in
+[`Interactive/Security/MeasuredKnowledgeSoundness.lean`][measured-ks]; the stage programs are in
+[`Interactive/Security/RoundByRound/MeasuredExtraction.lean`][measured-stages].
 
-Native contracts and path composition are implemented on `main` and validated by
-acceptance fixtures; no production protocol yet instantiates the native measured certificate.
-The [native composition priorities](05-roadmap.md#native-resource-composition) own the remaining
-client and resource-closure obligations.
+[measured-ks]: ../../ArkLib/Interactive/Security/MeasuredKnowledgeSoundness.lean
+[measured-stages]: ../../ArkLib/Interactive/Security/RoundByRound/MeasuredExtraction.lean
+
+Native contracts and path composition are implemented on `main` and validated by acceptance
+fixtures. FRI is a concrete client: [`Fri/MeasuredKnowledge.lean`][fri-measured] defines
+`Fri.friMeasuredStages` and `Fri.friMeasuredKnowledgeStateFunction`, proves that the composed
+program computes `extractAlong` (`Fri.run_friMeasuredStages`) and bounds its cost by
+`extractCostBound n s d d` (`Fri.programAlong_budget_friMeasuredStages_le`). What remains open is
+an end-to-end measured knowledge-soundness theorem for FRI and a measured state-restoration
+theorem. The [native composition priorities](05-roadmap.md#native-resource-composition) own the
+remaining client and resource-closure obligations.
+
+[fri-measured]: ../../ArkLib/ProofSystem/Fri/MeasuredKnowledge.lean
 
 ## Complete execution
 

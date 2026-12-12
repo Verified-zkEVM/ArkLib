@@ -29,27 +29,55 @@ extractor (`SRExtractor`) sees the completed run and both public query logs.
 
 ## Paper map
 
-* `srGame` is the plain-protocol game of [ChiesaYogev2024, v1.2, Definition 13.2.1] and
-  [CO25, Definition 3.12]. The prover's output type may depend on the statement and the path.
+`srGame` is an unsalted tree variant of the state-restoration games of
+[ChiesaYogev2024, v1.2, Definitions 13.2.1 and 23.2.1] (IPs and IOPs) and
+[CO25, Definitions 3.12–3.14]. The cited games key each challenge by a prefix that includes
+salts chosen by the prover. There, two moves that differ only in salt can receive different
+answers. This game adds no salt: a key is an input statement and a challenge node. Two moves that
+differ only in salt share one cache entry unless the protocol carries the salt in its prover
+messages. Intuitively, for a protocol with a fixed number of rounds and empty salts, the keys of
+the cited games and of this game correspond one to one. No theorem here proves that
+specialization.
+
 * `Notions` states soundness and knowledge soundness for this game, following
-  [ChiesaYogev2024, v1.2, Definitions 13.2.1–13.2.3] and [CO25, Definitions 3.12–3.14].
+  [ChiesaYogev2024, v1.2, Definitions 13.2.1–13.2.3] and [CO25, Definitions 3.12–3.14]. The
+  extractors differ. The book fixes one time-bounded extractor for all salt sizes, instance
+  bounds, query budgets and provers. `Verifier.srKnowledgeSoundness` allows a different extractor
+  at each budget, places no time bound on it, and gives it the completed view, the converted
+  output witness and both query logs.
 * `OfRoundByRound` proves that round-by-round soundness implies state-restoration soundness, and
   the same for knowledge soundness, with the round-by-round argument of [CCHLRRW19]. For a fixed
-  number of rounds its error bounds are those of [ChiesaYogev2024, v1.2, Theorems 31.2.1 and
-  31.3.1] with `t = Q`. When backward extraction depends only on the statement and the prover
-  messages, the deterministic extractor has the prover-message form of
-  [ChiesaYogev2024, v1.2, Construction 31.3.2].
+  number of rounds its error bounds have the form of those of
+  [ChiesaYogev2024, v1.2, Theorems 31.2.1 and 31.3.1] with `t = Q`. The bounds correspond, but
+  no result here derives the cited theorems from them. The deterministic extractor of
+  `Verifier.srKnowledgeSoundnessWith_of_rbrKnowledgeSoundness_of_factors` has the
+  prover-message form of [ChiesaYogev2024, v1.2, Construction 31.3.2]. It needs the premise
+  `factors`: whenever decoding succeeds and the verifier validly accepts with an output related to
+  the decoded witness, backward extraction equals a given function of the statement and the prover
+  messages. A path that carries salts in its prover messages exposes them to that function.
 
 ## Main theorem
 
 Let the verifier be round-by-round sound with error `ε c` at each challenge node `c`. Let the
 prover make at most `Q` keyed queries. Then the probability that the verifier accepts a false
-input with an output in the output language is at most `Q · ⨆ c, ε c` plus the supremum over paths
-of `∑ ε c` over the challenge nodes on the path (`Verifier.srSoundness_of_rbrSoundness`). If
-every node error is at most `e` and every path has at most `k` challenges, this bound is at most
-`(Q + k) · e` (`srError_le_uniform`). Round-by-round knowledge soundness gives the same bound for
-knowledge soundness, with an extractor that decodes the output witness and extracts backwards
-along the completed transcript (`Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness`).
+input with an output in the output language is at most `Q · ⨆ c, ε c` plus the supremum over
+paths of `∑ ε c` over the challenge nodes on the path (`Verifier.srSoundness_of_rbrSoundness`).
+If every node error is at most `e` and every path has at most `k` challenges, this bound is at
+most `(Q + k) · e` (`srError_le_uniform`).
+
+Round-by-round knowledge soundness gives the same bound for knowledge soundness
+(`Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness`) under one more premise. Three maps act
+on the prover's output. The optional payload reader `witness` reads a decoded witness from the
+prover's payload. `readWitness` converts a decoded witness into the extractor's witness type
+`WitOut`. The terminal decoder `decode` turns a value of `WitOut` into an optional terminal
+witness of the knowledge state function. The compatibility premise `hrel` asks: for every
+statement, transcript, output `t` that the verifier accepts from some world state, and external
+witness `w` with `(t, w)` in the output relation, `decode` succeeds on `readWitness` of `w` and
+gives a witness that satisfies the terminal relation `relOut` with `t`. The premise covers every
+such `w`, not only the witnesses that the payload reader returns. The theorem's extractor decodes
+the converted witness and extracts backwards along the completed transcript. Extraction preserves
+the joint distribution of the input and the outcome. It fails when the extractor returns `none`
+or returns a witness whose pair with the input is not in the input relation.
 
 ## Reading order
 
@@ -60,17 +88,29 @@ along the completed transcript (`Verifier.srKnowledgeSoundness_of_rbrKnowledgeSo
    (acceptance on a false input lands on a bad key) and `OfRoundByRound/Charge` (the union bound
    over the charged keys).
 
-`Completion` shows that completion reads the answers the prover already cached, and `Honest` shows
-that an honest prover gives the classical experiment. The Fiat–Shamir compiler and extractor use
-these two files.
+`Completion` and `Honest` serve replay and the Fiat–Shamir compiler and extractor. `Completion`
+shows that every challenge answer of a supported completion is in the final cache
+(`complete_cache_hits`). Completion samples on a cache miss, even when the prover made no
+queries. If the cache already holds a transcript's answers, completion replays them and leaves
+the cache unchanged (`complete_cached`). If the prover's public log covers the selected path,
+completion returns the view read from the log (`complete_of_mem_support_logged_prover`). `Honest`
+shows that for an honest prover at a fixed input, the game's statement, transcript, prover output
+and verdict (`SROutcome.toOutcome`, which drops both query logs) have the distribution of the
+classical cached experiment (`Verifier.experiment_srGame_ofProverStrategy`).
 
 ## Not covered
 
-* The game adds no salt of its own: a key is an input statement and a challenge node. A protocol
-  can carry salt in its prover messages, and the salt is then part of every later node. The
-  former game with an independent salt prefix per round has no dedicated theorem here.
+* No theorem treats a game with an independent salt prefix per round. The former fixed-round game
+  of that kind was removed.
 * Oracle verifiers enter through their plain image `OracleVerifier.toPlain`.
 * Measured extraction, which bounds the extractor's cost, is not ported to this game.
+
+## References
+
+* [Chiesa, A., and Yogev, E., *Building Cryptographic Proofs from Hash Functions*][ChiesaYogev2024]
+* [Chiesa, A., and Orrù, M., *A Fiat–Shamir Transformation From Duplex Sponges*][CO25]
+* [Canetti, R., Chen, Y., Holmgren, J., Lombardi, A., Rothblum, G. N., Rothblum, R. D., and
+    Wichs, D., *Fiat–Shamir: from Practice to Theory*][CCHLRRW19]
 -/
 
 @[expose] public section

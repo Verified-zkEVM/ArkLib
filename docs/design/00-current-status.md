@@ -150,7 +150,7 @@ client lives under `ArkLib/ProofSystem/Sumcheck/`, with acceptance clients under
 `ArkLibTest/ProofSystem/Sumcheck/`. Naming follows
 [`docs/wiki/interaction-naming.md`](../wiki/interaction-naming.md).
 
-The old generic layer has been deleted. At commit `8472a86f` it consisted of
+The old generic implementation has been retired. At commit `8472a86f` it consisted of
 `ArkLib/Interactive/Oracle/`, `Interactive/Reduction.lean` and
 `Interactive/CompositionSoundness.lean`, beside the core's former `Core/` directory. Some of those
 paths now hold core modules. The
@@ -427,8 +427,12 @@ supremum of the node errors plus the supremum over paths of the sum of the node 
 path, when the budget `Q` counts every keyed query. Their `_uniform` forms give `(Q + k) * e` for
 node errors at most `e` and at most `k` challenges per path. The knowledge extractor
 (`KnowledgeStateFunction.srExtractor`) decodes the output witness and runs the named backward
-maps along the completed transcript. The game adds no salt of its own. A protocol can carry salt in
-its prover messages, and the salt is then part of every later key. The former game with an
+maps along the completed transcript. The knowledge theorems also need the decoder premise
+`hrel`: every external witness related to an accepted output must decode to a witness that
+satisfies the terminal relation. The game adds no salt of its own. A protocol can carry salt in
+its prover messages, and the salt is then part of every later key. The game is an unsalted tree
+variant of the salted games that the [paper page](../kb/papers/ChiesaYogev2024.md) compares it
+with. No theorem proves that it specializes to them. The former game with an
 independent salt prefix per round has no dedicated theorem now. An oracle verifier enters it through
 its plain form `OracleVerifier.toPlain`, whose accepted output carries the data of the output
 oracles (see **Scripts** below). The fixed-round game with salted keys (the former
@@ -540,7 +544,8 @@ ring switching, Hachi and others) use this layer; their status is on the public
   `Interactive/Legacy/SRTransfer.lean` and `SRReverse.lean` relate it to the interaction-layer
   game under their table hypotheses.
 
-These legacy results do not relate the legacy-layer and interaction-layer security games. No
+Apart from the conditional single-salt transfers of `SRTransfer.lean` and `SRReverse.lean`
+above, these legacy results do not relate the legacy-layer and interaction-layer security games. No
 theorem relates the Sumcheck to the legacy Sumcheck verifier; the earlier
 `Sumcheck.LegacyEquivalence` did this for the removed compatibility verifier.
 

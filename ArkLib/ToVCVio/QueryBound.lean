@@ -12,8 +12,8 @@ public import VCVio.OracleComp.QueryTracking.CostModel
 
 `OracleComp.IsQueryBoundP.worstCaseCostBound` turns a bound on the counted queries of a program
 into a worst-case cost bound: a program that makes at most `Q` counted queries, each costing at
-most `cap`, costs at most `Q * cap`. The state-restoration proof uses it to charge the game.
-This result should move upstream to VCVio.
+most `cap`, costs at most `Q * cap` when all uncounted queries are free. The state-restoration
+proof uses it to charge the game. This result should move upstream to VCVio.
 -/
 
 @[expose] public section

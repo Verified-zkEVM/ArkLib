@@ -296,7 +296,7 @@ half-error premise.
 ## 5. State restoration
 
 State restoration is a separate security layer for compiled protocols. The adversary queries a
-cached challenge oracle on purported prefixes; repeated keys receive the same answer. Completion
+cached challenge oracle on keys that it chooses; repeated keys receive the same answer. Completion
 re-derives each challenge of the selected path from that same oracle.
 
 The target notions include ordinary, straightline knowledge, and rewinding knowledge soundness,
@@ -308,12 +308,16 @@ state their entropy, salt, replay, budget, and loss assumptions.
 Implemented in `ArkLib/Interactive/Security/StateRestoration/`: the bridge from
 interaction-layer round-by-round (knowledge) soundness to state-restoration (knowledge) soundness,
 on any protocol tree, with uniform challenges. A restoration key is the input statement and a
-challenge node, and the node fixes the earlier prover messages. The game adds no salt of its own.
-A protocol can carry salt in its prover messages, and the salt is then part of every later key.
-The former game with an independent salt prefix per round has no dedicated theorem now. The
-adversary's budget `Q` bounds the queries that a counting predicate selects. The theorems require
-the predicate to count every keyed query, repeats included, and it may count coin or world queries
-too. The adversary's private coins are queries inside the game.
+challenge node, and the node fixes the earlier prover messages. The adversary selects the input
+and a path of prover messages. A key holds no earlier challenge values, and the adversary cannot
+choose them as part of a prefix: completion reads them from the oracle. The game adds no salt of
+its own, and is an unsalted tree variant of the salted games of the
+[SNARGs book](../kb/papers/ChiesaYogev2024.md). A protocol can carry salt in its prover messages,
+and the salt is then part of every later key. The former game with an independent salt prefix
+per round has no dedicated theorem now. The adversary's budget `Q` bounds the queries that a
+counting predicate selects. The theorems require the predicate to count every keyed query,
+repeats included, and it may count coin or world queries too. The adversary's private coins are
+queries inside the game.
 
 - `Interactive.Verifier.srSoundness_of_rbrSoundness` and
   `Interactive.Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness` (`OfRoundByRound.lean`):
@@ -326,9 +330,11 @@ too. The adversary's private coins are queries inside the game.
 The interaction-layer Fiat–Shamir transform has its bridge:
 `Verifier.fiatShamir_soundness_of_rbrSoundness` and
 `Verifier.fiatShamir_knowledgeSoundness_of_rbrKnowledgeSoundness` (`Interactive/FiatShamir/`)
-derive its soundness and knowledge soundness from these theorems. The knowledge theorem gives
-one named extractor for every budget. The legacy Fiat–Shamir transform, with one salt string, is
-treated separately in the legacy layer. Still open: rewinding knowledge soundness
+derive its soundness and knowledge soundness from these theorems. The knowledge theorem states
+that one extractor works at every budget with the uniform bound. It builds that extractor inside
+its proof, as `E.toNARG` for the completed-view extractor `E`, and concludes an existential. The
+legacy Fiat–Shamir transform, with one salt string, is treated separately in the legacy layer.
+Still open: rewinding knowledge soundness
 ([#1410](https://github.com/Verified-zkEVM/ArkLib/issues/1410)) and the bridge to BCS, which are
 tracked in the [roadmap](05-roadmap.md#rewinding-and-compiled-protocol-security).
 

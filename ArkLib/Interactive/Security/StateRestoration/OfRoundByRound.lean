@@ -12,26 +12,46 @@ public import ArkLib.Interactive.Security.StateRestoration.OfRoundByRound.Charge
 # Round-by-round soundness implies state-restoration soundness
 
 This is the third file in the reading order of the `StateRestoration` folder, after `Game` and
-`Notions`. It proves the main theorems for the IP state-restoration games of
-[ChiesaYogev2024, v1.2, Definitions 13.2.1–13.2.3] and [CO25, Definitions 3.12–3.14], where the
-prover chooses its input after querying the oracle.
+`Notions`. It proves the main theorems for the unsalted tree variant of the state-restoration
+games of [ChiesaYogev2024, v1.2, Definitions 13.2.1–13.2.3] and [CO25, Definitions 3.12–3.14],
+where the prover chooses its input after querying the oracle. The cited games key challenges by
+prefixes that include prover-chosen salts. This game adds no salt, and two moves that differ only
+in salt share one cache entry unless the protocol carries the salt in its prover messages. The
+overview in `Game` compares the two games and their extractors.
 
 The error bound adds the supremum of the completion path sums to `Q` times the supremum of the
 node errors. With at most `k` challenges per path and node errors at most `e`, the error is at
-most `(Q + k) * e`. The fixed-round case gives the bounds of
-[ChiesaYogev2024, v1.2, Theorems 31.2.1 and 31.3.1] with `t = Q`. The round-by-round argument used
-here is from [CCHLRRW19]. When backward extraction depends only on the statement and prover
-messages, the deterministic extractor has the prover-message form of
+most `(Q + k) * e`. For a fixed number of rounds these bounds have the form of those of
+[ChiesaYogev2024, v1.2, Theorems 31.2.1 and 31.3.1] with `t = Q`. The bounds correspond, but
+this file does not derive the cited theorems from them. The round-by-round argument used here is
+from [CCHLRRW19].
+
+The knowledge theorems take a terminal decoder `decode` and a compatibility premise `hrel`: for
+every statement, transcript, output `t` that the verifier accepts from some world state, and
+external witness `w` related to `t`, `decode` succeeds on `readWitness` of `w` and gives a witness
+that satisfies `relOut` with `t`. When backward extraction on successful decodes with valid
+acceptance depends only on the statement and prover messages (the premise `factors`), the
+deterministic extractor has the prover-message form of
 [ChiesaYogev2024, v1.2, Construction 31.3.2].
 
 Each proof combines three steps, one file each under `OfRoundByRound/`:
 
-1. `Trace`: a supported run's cache holds the completed path's answers, and the verifier
-   reproduces the verdict from the world state.
+1. `Trace`: a supported run's final cache holds the completed path's answers, and each accepted
+   output lies in the support of the verifier's decision from some world state.
 2. `BadKey`: a challenge key identifies the input and the preceding prover messages, and the
    answer table supplies the preceding challenges. Acceptance on a false input lands on a bad key,
    and resampling the key leaves its history unchanged.
 3. `Charge`: the union bound over the charged keys gives the error.
+
+`Trace` and `BadKey` are independent. `Charge` uses `Trace` to reduce an event to a bad challenge
+entry in every agreeing answer table. This file supplies that implication from `BadKey`.
+
+## References
+
+* [Chiesa, A., and Yogev, E., *Building Cryptographic Proofs from Hash Functions*][ChiesaYogev2024]
+* [Chiesa, A., and Orrù, M., *A Fiat–Shamir Transformation From Duplex Sponges*][CO25]
+* [Canetti, R., Chen, Y., Holmgren, J., Lombardi, A., Rothblum, G. N., Rothblum, R. D., and
+    Wichs, D., *Fiat–Shamir: from Practice to Theory*][CCHLRRW19]
 -/
 
 @[expose] public section
