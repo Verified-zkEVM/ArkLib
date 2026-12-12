@@ -441,11 +441,10 @@ abbrev powerBatch (polys : Fin k → Stmt → In.Data → F<(d + 1)) (B : Residu
   type `Fin k`, and Choreo builds the uniform sampler of the one-challenge protocol from
   `SampleableType S` alone (`HasUniformChallenges.challenge`, `Choreo/Draw.lean:199–202`, and
   `uniformDraw_challenge_root`, `:247`). The knowledge corollaries take the same instance.
-  The proof uses `prob_zeroOn_generatorBatch_le_of_pointwise` (`Data/Polynomial/GeneratorBatch.lean:78`).
-  `generatorBatch_rbrSoundness_of_isZeroEvading` takes `IsZeroEvadingGenerator G ε` instead, through
-  `prob_zeroOn_generatorBatch_le` (`:96`). For the power instance,
-  `powerBatch_rbrSoundness` has error `(k − 1) / |F|`, from
-  `prob_dotProduct_powerBatchGenerator_eq_zero_le` (`Data/CodingTheory/ProximityGenerator/ZeroEvading.lean:43`).
+  Both proofs apply the shared soundness lemma described below.
+  `generatorBatch_rbrSoundness_of_isZeroEvading` takes `IsZeroEvadingGenerator G ε` instead of the
+  pointwise bound. For the power instance, `powerBatch_rbrSoundness` has error `(k − 1) / |F|`, from
+  `prob_dotProduct_powerBatchGenerator_eq_zero_le` (`Data/CodingTheory/ProximityGenerator/ZeroEvading.lean`).
   Only this specialization takes `[Fintype F] [SampleableType F]`, which it uses to state and prove
   the bound.
   For `k = 0` there is no false input.
@@ -466,8 +465,8 @@ states this shape once and proves its soundness once.
   the seed, from the pointwise bound `hG` of `generatorBatch_rbrSoundness`.
   `IsGeneratorBatch.rbrSoundness_of_isZeroEvading` takes `IsZeroEvadingGenerator G ε` instead.
 - The module lives under `ProofSystem` because `ArkLib/Interactive` does not import the
-  coding-theory library. `VanishingCheck` and `Sumcheck` both import it without importing each
-  other.
+  coding-theory library. `VanishingCheck` and `Sumcheck` can both import it without importing
+  each other. Only `VanishingCheck` imports it until the second PR of follow-up 2.
 - `generatorBatch_rbrSoundness` keeps its statement. Its proof is now
   `isGeneratorBatch_generatorBatch` followed by the shared lemma. The error vector holds the values
   of the family at a point of `H` where some polynomial is nonzero

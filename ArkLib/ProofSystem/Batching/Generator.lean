@@ -71,7 +71,7 @@ protocol
 * **Knowledge soundness.** For witness `Unit`, round-by-round knowledge soundness follows by
   `Choreo.rbrKnowledgeSoundness_of_rbrSoundness`.
 * **The module's place.** The vanishing checks (`ProofSystem/VanishingCheck`) and Sum-check
-  (`ProofSystem/Sumcheck`) both import this module without importing each other. The framework
+  (`ProofSystem/Sumcheck`) can both import this module without importing each other. The framework
   (`ArkLib/Interactive`) does not import the coding-theory library, which defines generators.
   This module therefore lives under `ProofSystem`.
 
@@ -80,7 +80,8 @@ protocol
 * [Gabizon, A., Williamson, Z. J., and Ciobotaru, O., *PLONK: Permutations over Lagrange-bases
   for Oecumenical Noninteractive arguments of Knowledge*][GWZC19], Section 8.3.
 * [Setty, S., *Spartan: Efficient and general-purpose zkSNARKs without trusted setup*][spartan],
-  Section 4.
+  full version (ePrint 2019/550): Lemma 4.3 for the eq weights and Lemma 5.1 for the independent
+  weights of the row claims.
 -/
 
 @[expose] public section
