@@ -108,8 +108,10 @@ theorem locallyBoundedOfNodes_toKnowledgeStateFunction
 
 /-- **Extraction along a transcript returns `()`.** Backward extraction applies the root extractor
 to the result of the backward fold (`KnowledgeStateFunction.extractAlong`), and the root extractor
-of `F.toKnowledgeStateFunction` returns `some ()` whatever that result is. A straight-line extractor
-built from `F.toKnowledgeStateFunction` is therefore the constant extractor that returns `()`. -/
+of `F.toKnowledgeStateFunction` returns `some ()` whatever that result is. The straight-line
+extractor built from `F.toKnowledgeStateFunction` and an output decoder therefore returns `()`
+whenever the decoder succeeds, and `none` when it fails
+(`KnowledgeStateFunction.oracleStraightLineExtractor`). -/
 @[simp]
 theorem extractAlong_toKnowledgeStateFunction
     (F : StateFunction roles protocol StmtIn language accepts) (stmt : StmtIn)

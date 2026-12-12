@@ -42,10 +42,17 @@ the input oracles and `t`, and `OracleMap.fst` sends the evaluator's queries to 
 The stage outputs `()` with no oracles: acceptance is the whole guarantee.
 
 If `P` vanishes on `D.points`, the honest quotient makes the check pass at every point
-(`zeroTest_perfectlyComplete`). If it does not, no oracle `t` makes `f = t · Z`, and the nonzero
-polynomial `f - t · Z` of degree at most `d` vanishes at a uniform `ζ` with probability at most
-`d / |F|` (`zeroTest_rbrSoundness`). With witness `Unit`, round-by-round soundness gives knowledge
-soundness, and the straight-line extractor returns `()` (`zeroTest_knowledgeSoundnessWith`).
+(`zeroTest_perfectlyComplete`), whatever the size of the domain. If `P` does not vanish on
+`D.points`, no oracle `t` makes `f = t · Z`. The soundness statements assume that the domain has
+at most `d` points and that `ζ` is uniform on `F`. Then `t · Z` has degree at most `d`, and the
+nonzero polynomial `f - t · Z` vanishes at `ζ` with probability at most `d / |F|`
+(`zeroTest_rbrSoundness`). The assumption `|D.points| ≤ d` is necessary. For a larger domain the
+degree bound `d - |D.points|` of the quotient oracle truncates to `0`, the product `t · Z` has
+degree `|D.points| > d`, and a false claim can pass with probability above `d / |F|`. For example,
+over `ZMod 13` with `d = 0` and `D.points = {0, 1}`, the false claim `f = 2` with the oracle
+`t = 1` passes at `ζ = 2` and `ζ = 12`, with probability `2 / 13`. With witness `Unit`,
+round-by-round soundness gives knowledge soundness under the same assumptions, and the
+straight-line extractor returns `()` (`zeroTest_knowledgeSoundnessWith`).
 
 ## Main definitions
 
@@ -61,12 +68,14 @@ soundness, and the straight-line extractor returns `()` (`zeroTest_knowledgeSoun
 
 * `VanishingCheck.eval_zeroTest`: the zero test makes the one check `f(ζ) = t(ζ) · Z(ζ)`.
 * `VanishingCheck.zeroTest_perfectlyComplete`: the zero test is perfectly complete.
-* `VanishingCheck.zeroTest_rbrSoundness`: round-by-round soundness with error `d / |F|` at `ζ`.
+* `VanishingCheck.zeroTest_rbrSoundness`: round-by-round soundness with error `d / |F|` at a
+  uniform `ζ`, when `|D.points| ≤ d`.
 * `VanishingCheck.zeroTest_rbrKnowledgeSoundness`: round-by-round knowledge soundness, with
-  witness `Unit`.
-* `VanishingCheck.zeroTest_knowledgeSoundnessWith`: knowledge soundness with error `d / |F|`, with
-  the straight-line extractor that returns `()`.
-* `VanishingCheck.zeroTest_knowledgeSoundness`: knowledge soundness with error `d / |F|`.
+  witness `Unit` and the same error and assumption.
+* `VanishingCheck.zeroTest_knowledgeSoundnessWith`: knowledge soundness with error `d / |F|` when
+  `|D.points| ≤ d`, with the straight-line extractor that returns `()`.
+* `VanishingCheck.zeroTest_knowledgeSoundness`: knowledge soundness with error `d / |F|` when
+  `|D.points| ≤ d`.
 
 ## References
 
@@ -86,8 +95,9 @@ variable {F : Type} [Field F] [DecidableEq F] {Stmt : Type} {In : OracleBundle} 
 
 /-- **The honest quotient** of the claim with statement `s` and oracle data `o`: the quotient of
 `P.poly s o` by the monic nodal polynomial of `D.points` (`FiniteDomainQuotient.quotient`). It has
-degree at most `d - |D.points|`. If `P.poly s o` vanishes on `D.points`, it is the polynomial
-times the nodal polynomial (`FiniteDomainQuotient.quotient_identity`). -/
+degree at most `d - |D.points|`. If `P.poly s o` vanishes on `D.points`, then `P.poly s o = t · Z`,
+where `t` is this quotient and `Z` is the nodal polynomial of `D.points`
+(`FiniteDomainQuotient.quotient_identity`). -/
 def Residual.quotient (P : Residual F Stmt In d) (D : Domain F) (s : Stmt) (o : In.Data) :
     CPolynomial.DegreeLT F (d - D.points.card + 1) :=
   FiniteDomainQuotient.quotient D.points (P.poly s o)

@@ -244,8 +244,9 @@ home_page/            site assets and assembled website root
   from the statement and the input oracles, with a verifier program that evaluates it.
   `GeneratorBatch.lean` reduces `k` vanishing claims to one with a uniform seed and a generator,
   with error the generator's bound (`(k - 1) / |F|` for powers). `ZeroTest.lean` reduces the
-  claim that a residual vanishes on a finite domain to one quotient oracle and one evaluation,
-  with completeness, round-by-round soundness and knowledge soundness at error `d / |F|`. None of
+  claim that a residual vanishes on a finite domain to one quotient oracle and one evaluation.
+  It is perfectly complete, and when the domain has at most `d` points it is round-by-round
+  sound and knowledge sound with error `d / |F|` for a uniform evaluation point. None of
   them imports the legacy layer. `ArkLibTest/ProofSystem/VanishingCheck/` runs them over
   `ZMod 13` on arbitrary points, on roots of unity and with affine weights.
 

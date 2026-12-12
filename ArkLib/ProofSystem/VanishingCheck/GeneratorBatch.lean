@@ -86,11 +86,12 @@ def familyLanguage (polys : Fin k → Stmt → In.Data → CPolynomial.DegreeLT 
   {q | ∀ i, Polynomial.ZeroOn H (polys i q.1 q.2).1.toPoly}
 
 /-- **Generator batching**, as a `Choreo` script on a statement `s` with input oracles `o`. The
-verifier draws a seed `σ : S` and outputs the statement `(s, σ)` with the input oracles. The output
-claim is that the residual `B` vanishes at `(s, σ)`, and `hB` states that the polynomial of `B` at
-`(s, σ)` is the batch `∑ i, G σ i • polys i s o`. The stage makes no checks and sends no
-messages. The theorems about it read `G`, `polys` and `B` through its languages
-(`generatorBatch_rbrSoundness`). -/
+only message is the verifier's seed `σ : S`. The prover sends nothing, and the verifier makes no
+checks. The stage outputs the statement `(s, σ)` and forwards the input oracles `o` unchanged. The
+output claim is that the residual `B` at statement `(s, σ)` vanishes on the set `H` of the
+languages, and `hB` states that the polynomial of `B` at `(s, σ)` is the batch
+`∑ i, G σ i • polys i s o`. The theorems about the stage read `G`, `polys` and `B` through its
+languages (`generatorBatch_rbrSoundness`). -/
 def generatorBatch (G : CoreDefinitions.Generator S (Fin k) F)
     (polys : Fin k → Stmt → In.Data → CPolynomial.DegreeLT F (d + 1))
     (B : Residual F (Stmt × S) In d)
