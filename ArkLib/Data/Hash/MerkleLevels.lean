@@ -112,7 +112,7 @@ theorem getElem_parents {k : ℕ} (level : Vector D (2 ^ (k + 1))) (j : ℕ) (hj
     (parents hashPair level)[j] =
       hashPair (level[2 * j]'(by rw [Nat.pow_succ]; omega))
         (level[2 * j + 1]'(by rw [Nat.pow_succ]; omega)) := by
-  sorry
+  simp [parents]
 
 /-! ### The nodes of the tree -/
 
@@ -130,7 +130,7 @@ def nodeOfLevel : ℕ → (k : ℕ) → Vector D (2 ^ k) → ℕ → D
 /-- At height `0`, node `i` is entry `i` of the level. -/
 theorem nodeOfLevel_zero {k : ℕ} (level : Vector D (2 ^ k)) {i : ℕ} (hi : i < 2 ^ k) :
     nodeOfLevel hashPair 0 k level i = level[i] := by
-  sorry
+  simp only [nodeOfLevel, hi, ↓reduceDIte]
 
 /-- Node `p` at height `l + 1` is the hash of nodes `2 * p` and `2 * p + 1` at height `l`. -/
 theorem nodeOfLevel_succ (l k : ℕ) (level : Vector D (2 ^ k)) (p : ℕ) (hl : l < k)
@@ -138,19 +138,40 @@ theorem nodeOfLevel_succ (l k : ℕ) (level : Vector D (2 ^ k)) (p : ℕ) (hl : 
     nodeOfLevel hashPair (l + 1) k level p =
       hashPair (nodeOfLevel hashPair l k level (2 * p))
         (nodeOfLevel hashPair l k level (2 * p + 1)) := by
-  sorry
+  induction k generalizing l with
+  | zero => omega
+  | succ k ih =>
+    cases l with
+    | zero =>
+      have hp' : p < 2 ^ k := by simpa using hp
+      change nodeOfLevel hashPair 0 k (parents hashPair level) p = _
+      rw [nodeOfLevel_zero _ _ hp', getElem_parents,
+        nodeOfLevel_zero _ _ (by rw [Nat.pow_succ]; omega),
+        nodeOfLevel_zero _ _ (by rw [Nat.pow_succ]; omega)]
+    | succ l =>
+      exact ih l (parents hashPair level) (by omega) (by simpa using hp)
 
 /-- The single node at height `k` above a level of `2 ^ k` nodes is the root. -/
 theorem nodeOfLevel_top (k : ℕ) (level : Vector D (2 ^ k)) :
     nodeOfLevel hashPair k k level 0 = rootOfLevel hashPair k level := by
-  sorry
+  induction k with
+  | zero => exact nodeOfLevel_zero _ _ (Nat.two_pow_pos 0)
+  | succ k ih => exact ih (parents hashPair level)
 
 /-- Entry `l` of the authentication path of node `i` is node `sibling (i / 2 ^ l)` at height `l`:
 the path lists the siblings of the ancestors of `i`, one per level, from the bottom. -/
 theorem pathOfLevel_eq (k : ℕ) (level : Vector D (2 ^ k)) (i : Fin (2 ^ k)) :
     pathOfLevel hashPair k level i =
       (List.range k).map fun l ↦ nodeOfLevel hashPair l k level (sibling (i.val / 2 ^ l)) := by
-  sorry
+  induction k with
+  | zero => rfl
+  | succ k ih =>
+    rw [pathOfLevel, ih, List.range_succ_eq_map, List.map_cons, List.map_map,
+      Nat.pow_zero, Nat.div_one, nodeOfLevel_zero _ _ (sibling_lt i.isLt)]
+    refine congrArg _ (List.map_congr_left fun l _ ↦ ?_)
+    change nodeOfLevel hashPair l k (parents hashPair level) (sibling (i.val / 2 / 2 ^ l)) =
+      nodeOfLevel hashPair l k (parents hashPair level) (sibling (i.val / 2 ^ (l + 1)))
+    rw [Nat.div_div_eq_div_mul, ← Nat.pow_succ']
 
 end Nodes
 
