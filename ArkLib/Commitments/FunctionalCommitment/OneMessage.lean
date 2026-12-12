@@ -19,11 +19,11 @@ commitment from
 * an honest proof algorithm `prove pp cm d aux q`, with private coins;
 * a check `check pp cm q r π : OracleComp ambient Bool`, which may query the shared oracle.
 
-The opening protocol for `q` is `oneMessageProtocolSpec (Proof q)`: the prover sends one proof,
-and the verifier accepts when `check` returns `true`.
+The opening protocol spec for `q` is `oneMessageProtocolSpec (Proof q)`: the prover sends one
+proof, and the verifier accepts when `check` returns `true`.
 
-One-message openings have no challenges, so fixed-claim binding is the plain game of [CGKY25]
-Definition 3.17. The adversary fixes its commitment `cm` and all claims and proofs
+Since one-message openings have no challenges, fixed-claim binding is the plain game of
+[CGKY25] Definition 3.17. The adversary fixes its commitment `cm` and all claims and proofs
 `(qᵢ, rᵢ, πᵢ)` before any opening runs. The adversary wins when `check` accepts every claim
 and no data agrees with all claimed answers (`plainFixedClaimBindingGame`).
 `ofPlainAdversary` and `toPlainAdversary` convert the adversaries and preserve the game.
@@ -38,7 +38,7 @@ and no data agrees with all claimed answers (`plainFixedClaimBindingGame`).
   setup, data choice, commitment, query choice, proof and check.
 * `FunctionalCommitment.correctness_oneMessage` shows that if every possible result of `check`
   on an honest proof is `true`, then `oneMessage` is correct with error `0` for every ambient
-  implementation and every chooser.
+  implementation and every chooser ([KZG10] Definition 5, evaluation clause).
 
 ## References
 
@@ -226,9 +226,9 @@ abbrev OneMessageAdversary (L : ℕ) :=
   PP → OracleComp (unifSpec + ambient) (Cm × (Fin L → (q : I.Query) × I.spec q ×
     ProverStrategy (unifSpec + ambient) (oneMessageProtocolSpec (Proof q)) (fun _ => PUnit)))
 
-/-- The plain game implements [CGKY25] Definition 3.17 for one-message openings without
-challenges. The adversary fixes the commitment and all claims and proofs before the game runs
-`check`. It wins if `check` accepts every claim and no data agrees with all claims. -/
+/-- The plain fixed-claim binding game for one-message openings, which have no challenges.
+The adversary fixes the commitment and all claims and proofs before the game runs `check`.
+It wins if `check` accepts every claim and no data agrees with all claims. -/
 noncomputable def plainFixedClaimBindingGame (L : ℕ) (B : PlainAdversary ambient PP Cm Proof L) :
     OracleComp (unifSpec + ambient) Bool := do
   let pp ← setup
@@ -347,9 +347,8 @@ theorem correctnessGame_oneMessage
   exact (congrArg (· >>= id) h).trans (bind_map_left _ _ _)
 
 /-- If `check` always accepts an honest proof of an honest commitment, then `oneMessage`
-satisfies adaptive correctness with error `0` ([KZG10] Definition 5, evaluation clause). The
-result holds for every initial state computation, ambient implementation, challenge sampler
-and set of data choosers. -/
+satisfies adaptive correctness with error `0`. The result holds for every initial state
+computation, ambient implementation, challenge sampler and set of data choosers. -/
 theorem correctness_oneMessage
     (h : ∀ pp ∈ support setup, ∀ d : Data, ∀ ca ∈ support (commit pp d), ∀ q : I.Query,
       ∀ π ∈ support (prove pp ca.1 d ca.2 q),
