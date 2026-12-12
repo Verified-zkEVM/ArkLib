@@ -9,6 +9,9 @@ source_metadata: ../sources/GWZC19/metadata.yml
 status: seeded
 related_modules:
   - ArkLib/ProofSystem/Plonk/Relation/Basic.lean
+  - ArkLib/Data/Polynomial/EvaluationDomain.lean
+  - ArkLib/Data/Polynomial/CyclicAccumulator.lean
+  - ArkLib/Data/Polynomial/FiniteDomainQuotient.lean
 ---
 
 # GWZC19
@@ -30,6 +33,13 @@ formalization of the original paper.
 - [`ArkLib/ProofSystem/Plonk/Relation/Basic.lean`](../../../ArkLib/ProofSystem/Plonk/Relation/Basic.lean)
   is the current repository landing point for the Plonk formalization effort and cites `GWZC19`
   directly.
+- [`ArkLib/Data/Polynomial/EvaluationDomain.lean`](../../../ArkLib/Data/Polynomial/EvaluationDomain.lean)
+  defines the evaluation domains and the roots-of-unity domain with nodal polynomial `X ^ n - 1`.
+- [`ArkLib/Data/Polynomial/CyclicAccumulator.lean`](../../../ArkLib/Data/Polynomial/CyclicAccumulator.lean)
+  formalizes the grand-product accumulator of Sections 5 and 8.3, with the recurrence residual
+  in the orientation `Z(ωX) · Q - Z · N`, the negation of the paper's permutation residual.
+- [`ArkLib/Data/Polynomial/FiniteDomainQuotient.lean`](../../../ArkLib/Data/Polynomial/FiniteDomainQuotient.lean)
+  proves the quotient zero test of Lemma 4.5 over any finite domain.
 
 ## Version Notes
 
