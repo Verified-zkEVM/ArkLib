@@ -138,13 +138,12 @@ def ChallengeSampler.uniform
   fun q => Interactive.challengeQueryImpl plainRoles (FC.openProtocolSpec q)
 
 /-- Run the opening interaction for the query `q` and return the verifier's decision on
-`stmt` as a computation that has not run yet. The prover interacts with the sampler, whose
-challenges `chal q` draws with private coins. -/
+`stmt` and the transcript as a computation that has not run yet. The prover interacts with the
+sampler, whose challenges `chal q` draws with private coins. -/
 def interact (chal : FC.ChallengeSampler) (q : I.Query) (stmt : FC.PP × FC.Cm × I.spec q)
-    (P : Prover plainRoles (unifSpec + ambient) (FC.openProtocolSpec q) (fun _ => PUnit)) :
+    (P : ProverStrategy (unifSpec + ambient) (FC.openProtocolSpec q) (fun _ => PUnit)) :
     OracleComp (unifSpec + ambient) (OracleComp (unifSpec + ambient) Bool) :=
-  (fun r => Option.isSome <$>
-      ((FC.verifier q).liftAmbient.decide stmt (Transcript.path r.1) (toPlainView _ r.1)).run) <$>
+  (fun r => Option.isSome <$> ((FC.verifier q).liftAmbient.verify stmt r.1).run) <$>
     TwoParty.Lens.run (FC.openProtocolSpec q) P
       (sampler plainRoles (FC.openProtocolSpec q) fun c => liftComp (chal q c) (unifSpec + ambient))
 
@@ -241,7 +240,7 @@ theorem noConsistentData_eq_true_iff {L : ℕ} (claims : Fin L → (q : I.Query)
 prover for `q`. -/
 abbrev Claim :=
   (q : I.Query) × I.spec q ×
-    Prover plainRoles (unifSpec + ambient) (FC.openProtocolSpec q) (fun _ => PUnit)
+    ProverStrategy (unifSpec + ambient) (FC.openProtocolSpec q) (fun _ => PUnit)
 
 /-- The adversary sees the public parameters and fixes its commitment, all `L` claims and all
 opening provers before any opening runs. -/
