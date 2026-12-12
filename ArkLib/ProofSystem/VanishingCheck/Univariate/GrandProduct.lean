@@ -30,7 +30,7 @@ stage reads
 protocol
   input s, oracles o
   prover sends oracle Z : CPolynomial.DegreeLT F N := G.honestAccumulator ω hω s o
-  output s, oracles o.weaken.pair Z
+  output s, oracles (o, Z)
 ```
 
 The honest prover sends the interpolant of the ratio prefix products: for `i < N`, its value at
@@ -237,7 +237,7 @@ def grandProduct (ω : F) (hω : IsPrimitiveRoot ω N) :
   protocol
     input s, oracles o
     prover sends oracle Z : CPolynomial.DegreeLT F N := G.honestAccumulator ω hω s o
-    output s, oracles o.weaken.pair Z
+    output s, oracles (o, Z)
 
 end GrandProduct
 
