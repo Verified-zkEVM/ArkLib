@@ -274,6 +274,16 @@ theorem MLE_eq_zero_iff (evals : (σ → Fin 2) → R) : MLE evals = 0 ↔ ∀ x
   · intro h
     simp [MLE, h]
 
+omit [DecidableEq σ] in
+/-- **The equality polynomials of the hypercube points are linearly independent.** A combination
+`∑ x, g x • eqPolynomial x` is the multilinear extension `MLE g`, which is zero only when every
+coefficient `g x` is zero (`MLE_eq_zero_iff`). -/
+theorem linearIndependent_eqPolynomial_zeroOne :
+    LinearIndependent R fun x : σ → Fin 2 => (eqPolynomial (x : σ → R) : MvPolynomial σ R) := by
+  classical
+  refine Fintype.linearIndependent_iff.mpr fun g hg => (MLE_eq_zero_iff g).mp ?_
+  simpa only [MLE, smul_eq_C_mul, mul_comm] using hg
+
 /-! ### Uniqueness on the Boolean hypercube -/
 
 /-- A polynomial of individual degree at most one that vanishes on the Boolean hypercube is zero.
