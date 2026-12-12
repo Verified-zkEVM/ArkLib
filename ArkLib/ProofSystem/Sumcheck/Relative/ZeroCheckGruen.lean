@@ -321,7 +321,7 @@ theorem gruenZeroCheckReduction_perfectlyComplete (hC : ∀ α : R, C.Lawful (Ru
     Choreo.PerfectlyComplete (G.gruenZeroCheckReduction C n W) (G.zeroCheckRelation inv n)
       (G.eqFactored.relation (fun k x o w => inv k x.1 o w) 0) :=
   Choreo.PerfectlyComplete.bind (G.drawEqFactoredPoint_perfectlyComplete n inv)
-    (G.eqFactored.sumcheckWith_perfectlyComplete C (G.eqFactored_lawful_of_gruen C hC) n _
+    (G.eqFactored.sumcheckWith_perfectlyComplete C n (fun _ => G.eqFactored_lawful_of_gruen C hC) _
       hinv.eqFactored)
 
 /-- **Completeness of `gruenZeroCheckReduction` on the true claims**, when the codec is lawful for

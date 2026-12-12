@@ -9,7 +9,7 @@ public import ArkLib.ProofSystem.Sumcheck.Relative.WeightedRound
 public import ArkLib.ProofSystem.Sumcheck.Relative.CodecLoop
 
 /-!
-# The `n`-round weighted relative Sum-check with a codec
+# The `n`-round weighted Sum-check with a codec
 
 `S.sumcheckWith C n W` reduces a weighted claim about `S : WeightedSummand R deg d` with `n`
 variables left to a weighted claim with none, with every round polynomial sent through the codec
@@ -104,7 +104,7 @@ section Loop
 
 variable [Nontrivial R]
 
-/-- **The `n`-round weighted relative Sum-check over `S` with the codec `C`**, from weighted
+/-- **The `n`-round weighted Sum-check over `S` with the codec `C`**, from weighted
 claims with `n` variables left to weighted claims with none. It runs `S.roundWith C k W` for
 `k = n - 1, …, 0`, and each round draws its challenge from `R`. The prover's private state has
 type `W`, which defaults to `Unit`, and every round passes it on. The lines after the loop pass
@@ -271,28 +271,29 @@ theorem sumcheckWith_zero_perfectlyComplete {W : Type}
   S.toSummand.sumcheck_zero_perfectlyComplete S.grid rel
 
 /-- **Perfect completeness of the weighted loop with a codec**, when the codec is lawful for the
-rule of every statement, for every type `W` of prover state and every invariant `inv` that fixing
-a variable keeps. Each round is perfectly complete (`roundWith_perfectlyComplete`), and
-`Choreo.PerfectlyComplete.repeatDown` composes the rounds. -/
-theorem sumcheckWith_perfectlyComplete
-    (hC : ∀ {k : ℕ} (x : S.Stmt (k + 1)), C.Lawful (S.rule x)) (n : ℕ) {W : Type}
+rule of every statement at the levels `k + 1` with `k < n` that the loop runs, for every type `W`
+of prover state and every invariant `inv` that fixing a variable keeps. Each round is perfectly
+complete (`roundWith_perfectlyComplete`), and `Choreo.PerfectlyComplete.repeatDown` composes the
+rounds. -/
+theorem sumcheckWith_perfectlyComplete (n : ℕ)
+    (hC : ∀ (k : Fin n) (x : S.Stmt (k.val + 1)), C.Lawful (S.rule x)) {W : Type}
     (inv : (k : ℕ) → S.Stmt k → (S.Oracle k).Data → W → Prop) (hinv : S.IsFixInvariant inv) :
     Choreo.PerfectlyComplete (S.sumcheckWith C n W) (S.relation inv n) (S.relation inv 0) :=
   Choreo.PerfectlyComplete.repeatDown (T := fun k => R × S.Stmt k) (B := S.Oracle)
     (W := fun _ => W) (p := fun _ => C.roundProtocol) n (S.relation inv)
-    (fun k => S.roundWith_perfectlyComplete C k hC inv hinv)
+    (fun k => S.roundWith_perfectlyComplete C k (hC k) inv hinv)
     (S.sumcheckWith_zero_perfectlyComplete C (S.relation inv 0))
 
 /-- **Completeness of the weighted loop with a codec as an oracle reduction**, when the codec is
-lawful for the rules of the rounds, with error `0` for every challenge oracle `oracle`
-(`sumcheckWith_perfectlyComplete`). -/
-theorem sumcheckWith_completeness
-    (hC : ∀ {k : ℕ} (x : S.Stmt (k + 1)), C.Lawful (S.rule x)) (n : ℕ) {W : Type}
+lawful for the rules of the rounds the loop runs, with error `0` for every challenge oracle
+`oracle` (`sumcheckWith_perfectlyComplete`). -/
+theorem sumcheckWith_completeness (n : ℕ)
+    (hC : ∀ (k : Fin n) (x : S.Stmt (k.val + 1)), C.Lawful (S.rule x)) {W : Type}
     (inv : (k : ℕ) → S.Stmt k → (S.Oracle k).Data → W → Prop) (hinv : S.IsFixInvariant inv)
     (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles (C.sumcheckProtocol n))) :
     (Choreo.oracleReduction (S.sumcheckWith C n W)).completeness oracle
       (S.relation inv n) (S.relation inv 0) 0 :=
-  (S.sumcheckWith_perfectlyComplete C hC n inv hinv).completeness oracle
+  (S.sumcheckWith_perfectlyComplete C n hC inv hinv).completeness oracle
 
 end Loop
 
