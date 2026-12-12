@@ -34,7 +34,7 @@ salts chosen by the prover. There, two moves that differ only in salt can receiv
 answers. This game adds no salt: a key is an input statement and a challenge node. Two moves that
 differ only in salt share one cache entry unless the protocol carries the salt in its prover
 messages. Intuitively, for a protocol with a fixed number of rounds and empty salts, the keys of
-the cited games and of this game correspond one to one. No theorem here proves that
+the cited games and of this game correspond one to one. No result here proves that
 specialization.
 
 * `Notions` states soundness and knowledge soundness for this game, following
@@ -98,8 +98,9 @@ classical cached experiment (`Verifier.experiment_srGame_ofProverStrategy`).
 
 ## Not covered
 
-* No theorem treats a game with an independent salt prefix per round. The former fixed-round game
-  of that kind was removed.
+* The game adds no salt of its own: a key is an input statement and a challenge node. A protocol
+  can carry salt in its prover messages, and the salt is then part of every later node. The
+  former game with an independent salt prefix per round has no dedicated theorem here.
 * Oracle verifiers enter through their plain image `OracleVerifier.toPlain`.
 * Measured extraction, which bounds the extractor's cost, is not ported to this game.
 
