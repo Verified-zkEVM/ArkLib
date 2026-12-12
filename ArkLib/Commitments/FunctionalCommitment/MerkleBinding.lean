@@ -31,9 +31,9 @@ in [CGKY25] Definition 3.17.
 By `FunctionalCommitment.Merkle.exists_leafData_of_agree`, inconsistent claims contain two claims
 that give different values at the same leaf. Both openings reach the same root. Their paths
 therefore contain distinct hash inputs with the same answer. Since the verifier queries both
-inputs, the random oracle records the collision in the cache of the winning run. A run that makes
-`q` hash queries creates such a collision with probability at most
-`q.choose 2 / Fintype.card α`.
+inputs, the random oracle records the collision in the cache of the winning run. For a program
+that makes at most `q` hash queries on every path from an empty random-oracle cache, the collision
+probability is at most `q.choose 2 / Fintype.card α`.
 
 The bound counts the hash queries of the adversary, including the queries that its opening provers
 make, and at most `s.depth` hash queries of the verifier for each of the `L` claims. Private coins
