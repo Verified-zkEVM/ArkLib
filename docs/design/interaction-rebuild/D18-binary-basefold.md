@@ -241,8 +241,9 @@ bookkeeping. Their mathematical content is in the modules planned for reuse.
 
 ## 7. Round-by-round knowledge soundness (intended, not existing)
 
-Section 7.0 describes what exists, and step 1 of 7.6 is done. The rest of this section is
-intended, not existing, and so is every Lean block after 7.0.
+Section 7.0 describes what exists. Step 1 of 7.6 is done, and so is most of the bridge of 7.3,
+which says what is left of it. The rest of this section is intended, not existing, and so is
+every Lean block after 7.0.
 
 ### 7.0 What exists: soundness of a block
 
@@ -331,8 +332,9 @@ and `honestClaim r t ![]` is `t(r)` (`honestClaim_zero`).
 The existing completeness and soundness theorems (sections 5 and 7.0) do not depend on this
 bridge. It is needed only to read the legacy predicates of 7.2.
 
-The legacy predicates live on CompPoly's `sDomain 𝔽q β' h i` with `β' : Fin d → L`, an
-`F₂`-algebra `𝔽q` with two elements, `Fact (LinearIndependent 𝔽q β')` and `β' 0 = 1`. The domain
+The legacy predicates live on CompPoly's `sDomain 𝔽q β' h i` with `β' : Fin d → L`, the
+two-element ground field `𝔽q` with `Algebra 𝔽q L`, `Fact (LinearIndependent 𝔽q β')` and
+`β' 0 = 1`. The domain
 takes the hypothesis `h : ℓ + R < d`
 (`CompPoly/Fields/Binary/AdditiveNTT/Domain.lean`), strictly. When `β'` is a basis of `L`, `d` is
 the degree of `L` over `F₂`, and [DP24] allows `ℓ + R ≤ d`. A direct bridge to `sDomain`
@@ -341,36 +343,67 @@ therefore covers the strict range `ℓ + R < d` only. The endpoint `ℓ + R = d`
 results to `ℓ + R ≤ d`, or prove the needed results on the new domain. The plan claims the strict
 range first.
 
-The new words are functions `L → L` read at `domainPoint β i v`. A new module
-`Choreo/Bridge.lean` would connect them to the legacy predicates, for `β j = β' j` when `j < d`:
+The new words are functions `L → L` read at `domainPoint β i v`. The module
+`ArkLib/ProofSystem/Binius/BinaryBasefold/Choreo/Bridge.lean` (about 550 lines) connects them to
+the legacy predicates in the strict range, for `β j = β' j` when `j < d`. It imports neither the
+legacy specification nor the legacy steps and phases. The module `Choreo/BridgeQuery.lean` (about
+300 lines) adds the query phase against the legacy logical check. It imports the legacy
+query-phase soundness (`Soundness/QueryPhaseSoundness`) and, like `Bridge.lean`, none of the
+legacy specification, steps and phases. All six items are done.
 
-1. `Wⱼ(βⱼ) ≠ 0` for `j < d` follows from linear independence over `F₂`:
-   `AdditiveNTT.Coset.independent_of_linearIndependent` and `vanishing_basis_ne_zero`, through
-   `subspaceVanishing_eq_vanishing`.
-2. `subspaceVanishing β i` and `normalizedVanishing β i` agree with the polynomials `W` and
-   `normalizedW` behind `sDomain`. CompPoly's `CosetBridge.lean` proves this for
-   `AdditiveNTT.Coset.vanishing` and `normalized` (`vanishing_eq_eval_W`,
-   `normalized_eq_eval_normalizedW`), and `subspaceVanishing_eq_vanishing` carries it over. What
-   remains is `quotientMap β i` against `qMap`.
-3. `domainPoint β i` reads only the coordinates `i, …, ℓ + R - 1` of a vector
-   `v : Fin (ℓ + R) → Fin 2`. For `i > 0` it is therefore not injective on full vectors: the zero
-   vector and the vector with only coordinate `0` set have the same point. The bijection is on
-   suffix vectors. For `u : Fin (ℓ + R - i) → Fin 2`, let `padᵢ u : Fin (ℓ + R) → Fin 2` have `u`
-   as its coordinates `i, …, ℓ + R - 1` and zeros below `i`. Then `u ↦ domainPoint β i (padᵢ u)`
-   is a bijection from `Fin (ℓ + R - i) → Fin 2` onto `sDomain 𝔽q β' h i` for `i < ℓ + R`, and it
-   agrees with `sDomainFinEquiv` up to the order of coordinates.
-4. `encode β t` restricted to `S⁽⁰⁾` is `polyToOracleFunc` of `polynomialFromNovelCoeffsF₂`
-   applied to the values of `t`. `novelEval_eq_eval_polynomialFromNovelCoeffs` of `CosetBridge.lean`
-   covers the evaluation in the novel basis, once the level-`0` `novelEval` here is identified
-   with `AdditiveNTT.Coset.novelEval`.
-5. `blockFold` and `queryChecks` agree with the legacy `iteratedFold` and
-   `LogicalCheckSingleRepetition` at the corresponding points.
-6. A uniform `v` maps to a uniform point of `sDomain 𝔽q β' h 0`.
+1. **Done.** `subspaceVanishing_self_ne_zero`: `Wⱼ(βⱼ) ≠ 0` for `j < d`, from linear independence
+   over `F₂` through `AdditiveNTT.Coset.independent_of_linearIndependent`,
+   `vanishing_basis_ne_zero` and `subspaceVanishing_eq_vanishing`.
+2. **Done.** `subspaceVanishing_eq_eval_W`, `normalizedVanishing_eq_eval_normalizedW` and
+   `quotientMap_eq_eval_qMap`: `Wᵢ`, `Ŵᵢ` and `q⁽ⁱ⁾` are the evaluations of CompPoly's `W`,
+   `normalizedW` and `qMap`. The statement about `qMap` takes `i + 1 < d`, the hypothesis of
+   `qMap`.
+3. **Done.** `domainPoint β i` reads only the coordinates `i, …, ℓ + R - 1` of a vector
+   `v : Fin (ℓ + R) → Fin 2`. For `i > 0` it is therefore not injective on full vectors, and the
+   bijection is on suffix vectors. The padding `padᵢ` is `prependZeros i`, and the point of `v` as
+   an element of `sDomain 𝔽q β' h i` is the new definition `sDomainPoint` (computable).
+   `repr_sDomainPoint` gives the coordinates of `sDomainPoint` in `sDomain_basis`: coordinate `j`
+   is `v (i + j)`. `sDomainPoint_prependZeros_bijective` proves the bijection from
+   `Fin (ℓ + R - i) → Fin 2` onto `sDomain 𝔽q β' h i` for `i < ℓ + R`.
+   `sDomainFinEquiv_sDomainPoint_prependZeros` proves that `sDomainFinEquiv` sends the point of `u`
+   to `finFunctionFinEquiv u`. Deviation: the plan expected agreement up to the order of
+   coordinates. The orders agree exactly, since bit `j` of CompPoly's index is coordinate `j` of
+   `u`.
+4. **Done.** `novelEval_zero_eq_coset` identifies the level-`0` `novelEval` with
+   `AdditiveNTT.Coset.novelEval`. `encode_eq_eval_polynomialFromNovelCoeffs` states `encode β t`
+   as the evaluation of `polynomialFromNovelCoeffsF₂` on the values of `t`, and
+   `encode_eq_polyToOracleFunc` states its restriction to `S⁽⁰⁾` as `polyToOracleFunc` of that
+   polynomial. The values of `t` are `MvPolynomial.eval (bitsOfIndex ω) (fromCMvPolynomial t)`,
+   the form the legacy relations use (`lagrangeCoeffs_eq_eval_bitsOfIndex`). Added hypothesis:
+   `β 0 = 1` (`[Fact (β' 0 = 1)]` in the legacy form). The new `novelEval` multiplies by `x` at
+   level `0`, where the novel basis multiplies by `Ŵ₀(x) = x / β₀`. `polyToOracleFunc` needs
+   neither `[NeZero R]` nor `[DecidableEq 𝔽q]`, and the statement about it takes neither.
+5. **Done.** `quotientFiber_sDomainPoint`, `fold_sDomainPoint` and
+   `iteratedFold_sDomainPoint` identify the legacy `quotientFiber`, `fold` and `iteratedFold` at
+   a domain point with `setBlock`, `foldFiber` and the new `iteratedFold`.
+   `blockFold_eq_iteratedFold` states `blockFold` as the legacy `iteratedFold`.
+   `all_queryChecks_iff`, in `Choreo/Protocol.lean` since it uses only the new protocol, unfolds
+   the checks into `blockFold` equations, and `all_queryChecks_iff_iteratedFold` states that every
+   check of `queryChecks` passes iff the legacy iterated folds match the next words and `c`. The
+   statements about the legacy fold take `[NeZero R]`, which that fold needs. In
+   `BridgeQuery.lean`, `logicalCheckSingleRepetition_iff_all_queryChecks` states that
+   `LogicalCheckSingleRepetition` accepts at `sDomainPoint 𝔽q hb h 0 v` iff every check of
+   `queryChecks β w r' c v` passes, for `ℓ = ϑ · (k + 1)`. The legacy side takes the words as
+   the oracles `legacyOracles 𝔽q h w` (oracle `j` is `w j` on `S⁽ʲᶿ⁾`) and the challenges and `c`
+   as the statement `legacyFinalStatement r' s c`. The Sum-check target `s` is free, since the check
+   does not read it. `iteratedQuotientMap_sDomainPoint` identifies the legacy suffix of a query
+   point with `sDomainPoint`. Added hypotheses: `[Fact (β' 0 = 1)]`, `[DecidableEq 𝔽q]` and
+   `[NeZero ϑ]`, which the legacy check takes. `instFactDvdMulSucc` supplies its `Fact (ϑ ∣ ℓ)`.
+6. **Done.** `sDomainPoint_zero_bijective`: when `ℓ + R > 0`, `v ↦ domainPoint β 0 v` is a
+   bijection onto `S⁽⁰⁾`. `prob_sDomainPoint_zero` is the statement about distributions: for a
+   uniform `v : Fin (ℓ + R) → Fin 2`, the probability of an event of `sDomainPoint 𝔽q hb h 0 v` is
+   its probability for a uniform point of `S⁽⁰⁾`. Step 6 of 7.6 needs it, since the new verifier
+   draws `v` and `prob_logicalCheckSingleRepetition_le` draws a point of `S⁽⁰⁾`.
+   `prob_all_queryChecks_le` combines the two: if `w` is noncompliant (its legacy oracles are not
+   consistent with `legacyFinalStatement r' s c`) and no folding bad event occurs, all checks of
+   one repetition pass at a uniform `v` with probability at most `1/2 + 1/(2 · 2^R)`.
 
-The bridge is the main risk of the plan. If item 3 turns out costly, the alternative is to state
-the new relations directly on `domainPoint` and port the needed lemmas of `Code` and `Compliance`.
-That would duplicate about 1,500 lines of the legacy mathematics. The same port would also cover
-the endpoint `ℓ + R = d`.
+The endpoint `ℓ + R = d` is not covered, and the module doc records it as an open obligation.
 
 ### 7.4 The stage theorems
 
@@ -514,7 +547,8 @@ The sizes are estimates of new Lean lines.
    `FoldBadEvent` and `Extraction` contain no module under the prefixes that `Choreo/` may not
    import. `QueryPhase/Protocol`, which received the oracle computations, is a legacy module and
    stays outside what `Choreo/` imports.
-2. **The bridge**, `Choreo/Bridge.lean` (500 to 800 lines). Section 7.3.
+2. **The bridge**, `Choreo/Bridge.lean` (done, about 550 lines) and `Choreo/BridgeQuery.lean`
+   (done, about 310 lines). Section 7.3. Left: the endpoint `ℓ + R = d`.
 3. **The relations**, `Choreo/Knowledge/Relations.lean` (about 250 lines). Section 7.2, with the
    lemma that the relation before round `0` is `knowledgeRel`.
 4. **A Sum-check round** (about 300 lines). The first stage theorem, and the template for the

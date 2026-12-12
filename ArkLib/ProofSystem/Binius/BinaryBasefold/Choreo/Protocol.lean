@@ -6,6 +6,7 @@ Authors: Chung Thai Nguyen, Quang Dao, Alexander Hicks
 module
 
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Choreo.Algebra
+public import ArkLib.ProofSystem.Binius.BinaryBasefold.Choreo.Domain
 public import ArkLib.ProofSystem.Fri.Choreo.Rounds
 
 /-!
@@ -84,6 +85,8 @@ on the fiber to `c_{i+ϑ}`. At the end it checks `c_ℓ = c`.
 
 * `eval_sumcheckRound`: what a round checks and outputs on a transcript.
 * `eval_queryPhase`: the checks of the query phase, `queryChecks` for each point.
+* `all_queryChecks_iff`: the checks `queryChecks` all pass iff each folded value is the next word
+  at the point of `v`, and the last one is `c`.
 * `commitBlock_eq_repeatUp`, `finalBlock_eq_repeatUp`, `basefold_eq_repeatUp`: the expansions of
   the blocks, by `rfl`. The expansion of `basefold` ends in the closing steps after the last block,
   written as a `protocol` block.
@@ -331,6 +334,25 @@ def queryChecks (w : Fin (k + 1) → L → L) (r' : Fin (ϑ * (k + 1)) → L) (c
   (List.finRange k).map (fun b => ⟨"consistency", blockFold β w r' v b.castSucc ==
       w b.succ (fiberPoint β v (ϑ * ((b : ℕ) + 1)) ϑ (blockPos v (ϑ * ((b : ℕ) + 1))))⟩) ++
     [⟨"final", blockFold β w r' v (Fin.last k) == c⟩]
+
+variable {β} in
+/-- **The checks of the query phase**: they all pass iff the value folded from each word `b < k`
+is word `b + 1` at the point of `v` in level `ϑ · (b + 1)`, and the value folded from the last
+word is `c`. -/
+theorem all_queryChecks_iff {R : ℕ} (w : Fin (k + 1) → L → L) (r' : Fin (ϑ * (k + 1)) → L) (c : L)
+    (v : Fin (ϑ * (k + 1) + R) → Fin 2) :
+    (queryChecks β w r' c v).all VerifierCheck.holds = true ↔
+      (∀ b : Fin k, blockFold β w r' v b.castSucc = w b.succ (domainPoint β (ϑ * (b + 1)) v)) ∧
+        blockFold β w r' v (Fin.last k) = c := by
+  have hpos : ∀ b : Fin k, fiberPoint β v (ϑ * ((b : ℕ) + 1)) ϑ (blockPos v (ϑ * ((b : ℕ) + 1))) =
+      domainPoint β (ϑ * ((b : ℕ) + 1)) v := fun b => by
+    refine fiberPoint_blockPos β ?_ v
+    have := Nat.mul_le_mul_left ϑ (show (b : ℕ) + 1 + 1 ≤ k + 1 by omega)
+    rw [Nat.mul_add_one ϑ ((b : ℕ) + 1)] at this
+    omega
+  simp only [queryChecks, List.all_append, List.all_map, List.all_cons, List.all_nil,
+    Bool.and_true, Bool.and_eq_true, List.all_eq_true, List.mem_finRange, true_implies,
+    Function.comp_apply, beq_iff_eq, hpos]
 
 /-- A fold along `List.finRange k` whose state after step `b` is `V b.succ`, whatever the state
 before, and whose initial state is `V 0`. It collects the outputs `C b (V b.castSucc)` in order
