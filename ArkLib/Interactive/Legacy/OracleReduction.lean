@@ -32,7 +32,7 @@ the interaction layer queries only the input and path oracles.
 @[expose] public section
 
 namespace Interactive.Legacy
-open PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec ProtocolSpec
+open PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec _root_.ProtocolSpec
 
 /-! ### Removing the empty shared-oracle spec -/
 
@@ -100,7 +100,7 @@ theorem emptyValue_map {α β : Type} (f : α → β) (oa : OracleComp emptySpec
 
 end DropAmbient
 
-variable {n : ℕ} {pSpec : ProtocolSpec n} [Oₘ : ∀ i, OracleInterface (pSpec.Message i)]
+variable {n : ℕ} {pSpec : _root_.ProtocolSpec n} [Oₘ : ∀ i, OracleInterface (pSpec.Message i)]
 
 /-! ### The oracle prover and sampler -/
 
@@ -116,7 +116,7 @@ theorem oracle_owner_of_dir {j : Fin n} : {d : Direction} → {hd : pSpec.dir j 
   | .V_to_P, _, _ => rfl
 
 /-- The oracle tree as a layout. -/
-abbrev oracleLayout (pSpec : ProtocolSpec n) [∀ i, OracleInterface (pSpec.Message i)] :
+abbrev oracleLayout (pSpec : _root_.ProtocolSpec n) [∀ i, OracleInterface (pSpec.Message i)] :
     Layout pSpec where
   P := OraclePoly
   l := oracleRoles
@@ -144,7 +144,7 @@ abbrev oracleLegacyDraw {M : Type → Type} [Functor M]
   (oracleLayout pSpec).draw src k m h c
 
 /-- The public-coin sampler of the oracle tree, drawing each challenge from `src`. -/
-abbrev oracleLegacySampler {M : Type → Type} [Monad M] (pSpec : ProtocolSpec n)
+abbrev oracleLegacySampler {M : Type → Type} [Monad M] (pSpec : _root_.ProtocolSpec n)
     [∀ i, OracleInterface (pSpec.Message i)]
     (src : (i : pSpec.ChallengeIdx) → M (pSpec.Challenge i)) :
     Counterpart oracleRoles M (oracleProtocol pSpec) (fun _ => PUnit) :=
@@ -176,12 +176,12 @@ end Prover
 /-! ### The verifier's view -/
 
 /-- The verifier's per-round view: the challenge, or a marker for an oracle payload. -/
-abbrev viewSpec (pSpec : ProtocolSpec n) [∀ i, OracleInterface (pSpec.Message i)] :
-    ProtocolSpec n :=
+abbrev viewSpec (pSpec : _root_.ProtocolSpec n) [∀ i, OracleInterface (pSpec.Message i)] :
+    _root_.ProtocolSpec n :=
   ⟨pSpec.dir, fun j => Move viewRoles (oracleRound pSpec j)⟩
 
 /-- The verifier's views of a run are its per-round views. -/
-def viewEquiv (pSpec : ProtocolSpec n) [∀ i, OracleInterface (pSpec.Message i)] :
+def viewEquiv (pSpec : _root_.ProtocolSpec n) [∀ i, OracleInterface (pSpec.Message i)] :
     ViewTranscript (oracleProtocol pSpec) ≃ FullTranscript (viewSpec pSpec) :=
   chainEquiv (pSpec := viewSpec pSpec) viewRoles (oracleRound pSpec) (fun _ => Equiv.refl _)
 
@@ -212,7 +212,7 @@ theorem lt_of_challenge {j : Fin n} (hd : pSpec.dir j = .V_to_P) (i : pSpec.Mess
   cases this
 
 /-- Read message `i` at the node of round `j`, or from the rest of the path. -/
-def readMsgNode (j : Fin n) (rest : OracleProtocol)
+def readMsgNode (j : Fin n) (rest : OracleProtocolSpec)
     (recur : (path' : Path rest) → (oracleMessageBundle rest path').Data → (i : pSpec.MessageIdx) →
       j.val < i.1.val → pSpec.Message i) :
     (d : Direction) → (hd : pSpec.dir j = d) →
@@ -224,7 +224,7 @@ def readMsgNode (j : Fin n) (rest : OracleProtocol)
   | .V_to_P, hd, ⟨_, path'⟩, x, i, hi => recur path' x i (lt_of_challenge hd i hi)
 
 /-- Query message `i` at the node of round `j`, or in the rest of the path. -/
-def queryMsgNode (j : Fin n) (rest : OracleProtocol)
+def queryMsgNode (j : Fin n) (rest : OracleProtocolSpec)
     (recur : (path' : Path rest) → (i : pSpec.MessageIdx) → j.val < i.1.val →
       (q : (Oₘ i).Query) → OracleComp (oracleMessageSpec rest path') ((Oₘ i).Response q)) :
     (d : Direction) → (hd : pSpec.dir j = d) →
@@ -242,7 +242,7 @@ def queryMsgNode (j : Fin n) (rest : OracleProtocol)
 
 /-- If `query` answers like `read` on the rest of the path, then `queryMsgNode` answers like
 `readMsgNode` at the node of round `j`. -/
-theorem simulateQ_queryMsgNode_eq (j : Fin n) (rest : OracleProtocol)
+theorem simulateQ_queryMsgNode_eq (j : Fin n) (rest : OracleProtocolSpec)
     (read : (path' : Path rest) → (oracleMessageBundle rest path').Data → (i : pSpec.MessageIdx) →
       j.val < i.1.val → pSpec.Message i)
     (query : (path' : Path rest) → (i : pSpec.MessageIdx) → j.val < i.1.val →

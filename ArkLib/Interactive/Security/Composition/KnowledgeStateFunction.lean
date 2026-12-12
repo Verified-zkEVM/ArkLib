@@ -171,16 +171,16 @@ section View
 
 /-- Combine view draws for an oracle verifier. The suffix draw is chosen from the verifier's view
 transcript of the first stage, so oracle messages of the first stage cannot select it. -/
-def combineViewPrefixDraw {m : Type → Type v} (protocol₁ : OracleProtocol)
-    (protocol₂ : Path protocol₁ → OracleProtocol) (draw₁ : PrefixDraw viewRoles m protocol₁)
+def combineViewPrefixDraw {m : Type → Type v} (protocol₁ : OracleProtocolSpec)
+    (protocol₂ : Path protocol₁ → OracleProtocolSpec) (draw₁ : PrefixDraw viewRoles m protocol₁)
     (draw₂ : (view₁ : ViewTranscript protocol₁) → PrefixDraw viewRoles m (protocol₂ view₁.path)) :
     PrefixDraw viewRoles m (protocol₁.append protocol₂) :=
   combinePrefixDraw viewRoles protocol₁ protocol₂ draw₁ draw₂
 
 /-- Reading a combined view draw through the view is the full-prefix combination of the view
 draws, with the suffix draw chosen from the view of the first stage (`atView`). -/
-theorem ofView_combineViewPrefixDraw {m : Type → Type v} (protocol₁ : OracleProtocol)
-    (protocol₂ : Path protocol₁ → OracleProtocol) (draw₁ : PrefixDraw viewRoles m protocol₁)
+theorem ofView_combineViewPrefixDraw {m : Type → Type v} (protocol₁ : OracleProtocolSpec)
+    (protocol₂ : Path protocol₁ → OracleProtocolSpec) (draw₁ : PrefixDraw viewRoles m protocol₁)
     (draw₂ : (view₁ : ViewTranscript protocol₁) → PrefixDraw viewRoles m (protocol₂ view₁.path)) :
     (PrefixDraw.ofView (combineViewPrefixDraw protocol₁ protocol₂ draw₁ draw₂) :
       PrefixDraw oracleRoles m (protocol₁.append protocol₂)) =
@@ -215,8 +215,8 @@ theorem ofView_combineViewPrefixDraw {m : Type → Type v} (protocol₁ : Oracle
 
 /-- Append oracle-verifier samplers. Each stage draws from the verifier's view, and the suffix
 sampler is chosen from the view of the first stage. -/
-def appendViewPrefixSampler {m : Type → Type} [Monad m] (protocol₁ : OracleProtocol)
-    (protocol₂ : Path protocol₁ → OracleProtocol) (draw₁ : PrefixDraw viewRoles m protocol₁)
+def appendViewPrefixSampler {m : Type → Type} [Monad m] (protocol₁ : OracleProtocolSpec)
+    (protocol₂ : Path protocol₁ → OracleProtocolSpec) (draw₁ : PrefixDraw viewRoles m protocol₁)
     (draw₂ : (view₁ : ViewTranscript protocol₁) → PrefixDraw viewRoles m (protocol₂ view₁.path)) :
     Counterpart oracleRoles m (protocol₁.append protocol₂) (fun _ => Unit) :=
   appendPrefixSampler oracleRoles protocol₁ protocol₂ (PrefixDraw.ofView draw₁)
@@ -225,7 +225,7 @@ def appendViewPrefixSampler {m : Type → Type} [Monad m] (protocol₁ : OracleP
 
 /-- Appending view samplers is sampling with the combined view draw read through the view. -/
 theorem appendViewPrefixSampler_eq_combineViewPrefixDraw {m : Type → Type} [Monad m]
-    [LawfulMonad m] (protocol₁ : OracleProtocol) (protocol₂ : Path protocol₁ → OracleProtocol)
+    [LawfulMonad m] (protocol₁ : OracleProtocolSpec) (protocol₂ : Path protocol₁ → OracleProtocolSpec)
     (draw₁ : PrefixDraw viewRoles m protocol₁)
     (draw₂ : (view₁ : ViewTranscript protocol₁) → PrefixDraw viewRoles m (protocol₂ view₁.path)) :
     appendViewPrefixSampler protocol₁ protocol₂ draw₁ draw₂ =

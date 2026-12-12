@@ -26,13 +26,13 @@ namespace Interactive
 open PFunctor FreeM OracleComp OracleSpec
 
 /-- A prover that chooses the input statement, the path of prover messages and its output. -/
-abbrev SRProver {ι : Type} (ambient : OracleSpec ι) (StmtIn : Type) (protocol : Protocol)
+abbrev SRProver {ι : Type} (ambient : OracleSpec ι) (StmtIn : Type) (protocol : ProtocolSpec)
     (ProverOut : StmtIn → Path protocol → Type) :=
   OracleComp (unifSpec + (ambient + keyedChallengeSpec StmtIn protocol))
     ((stmt : StmtIn) × (path : Path protocol) × ProverOut stmt path)
 
 /-- The completed state-restoration run and the public queries each party made. -/
-structure SROutcome {ι : Type} (ambient : OracleSpec ι) (StmtIn : Type) (protocol : Protocol)
+structure SROutcome {ι : Type} (ambient : OracleSpec ι) (StmtIn : Type) (protocol : ProtocolSpec)
     (ProverOut : StmtIn → Path protocol → Type) (StmtOut : Type) where
   /-- The input chosen by the prover. -/
   stmt : StmtIn
@@ -50,7 +50,7 @@ structure SROutcome {ι : Type} (ambient : OracleSpec ι) (StmtIn : Type) (proto
   verifierLog : QueryLog ambient
 
 variable {ι κ : Type} {ambient : OracleSpec ι} {verifierSpec : OracleSpec κ}
-  {protocol : Protocol} {StmtIn : Type} {StmtOut : Type} {Out : StmtIn → Path
+  {protocol : ProtocolSpec} {StmtIn : Type} {StmtOut : Type} {Out : StmtIn → Path
     protocol → Type}
 
 /-- Run the prover, complete its selected path and record the verifier's decision. -/
@@ -70,7 +70,7 @@ def srGame (V : Verifier verifierSpec protocol StmtIn StmtOut) (adv : SRProver a
 output witness and both public query logs. It may draw private coins and query the world and
 keyed challenge cache before returning an optional input witness. The interface places no bound
 on time or queries. -/
-structure SRExtractor {ι : Type} (ambient' : OracleSpec ι) (StmtIn : Type) (protocol : Protocol)
+structure SRExtractor {ι : Type} (ambient' : OracleSpec ι) (StmtIn : Type) (protocol : ProtocolSpec)
     (WitIn : Type) (WitOut : StmtIn → Path protocol → Type) where
   /-- Extract an optional input witness from the completed run. -/
   extract : (stmt : StmtIn) → (path : Path protocol) → TranscriptAt plainRoles protocol path →

@@ -71,8 +71,8 @@ def h : Input F 1 2 :=
     by decide +kernel⟩
 
 /-- The challenge handler of one round with degree bound `deg`, which answers `r`. -/
-def roundChallenge (deg : ℕ) (r : F) (c : ChallengeNode oracleRoles (roundProtocol F deg)) :
-    Id (challengeSpec oracleRoles (roundProtocol F deg) c) :=
+def roundChallenge (deg : ℕ) (r : F) (c : ChallengeNode oracleRoles (roundProtocolSpec F deg)) :
+    Id (challengeSpec oracleRoles (roundProtocolSpec F deg) c) :=
   match c with
   | ⟨.inl ⟨⟩, h⟩ => nomatch h
   | ⟨.inr ⟨_, .inl ⟨⟩⟩, _⟩ => pure r
@@ -87,7 +87,7 @@ oracle data `o`, with challenge `r`. The result is the output claim, or `none` o
 def runRound {deg : ℕ} (S : Summand F deg) (k : ℕ) (t : F) (x : S.Stmt (k + 1))
     (o : (S.Oracle (k + 1)).Data) (r : F) : Option ((F × S.Stmt k) × (S.Oracle k).Data) :=
   (simulateQ (coins + (⟨roundChallenge deg r⟩ :
-      QueryImpl (challengeSpec oracleRoles (roundProtocol F deg)) Id))
+      QueryImpl (challengeSpec oracleRoles (roundProtocolSpec F deg)) Id))
     ((Choreo.oracleReduction (S.round D k)).runOutcome (t, x) o ())).2.2
 
 /-- Run the honest prover of the final check of `E` against its verifier on the final claim
@@ -95,7 +95,7 @@ def runRound {deg : ℕ} (S : Summand F deg) (k : ℕ) (t : F) (x : S.Stmt (k + 
 def runFinalCheck {deg : ℕ} {S : Summand F deg} (E : S.FinalEval) (t : F) (x : S.Stmt 0)
     (o : (S.Oracle 0).Data) : Bool :=
   (simulateQ (coins + (⟨fun c => c.val.elim⟩ :
-      QueryImpl (challengeSpec oracleRoles OracleProtocol.done) Id))
+      QueryImpl (challengeSpec oracleRoles OracleProtocolSpec.done) Id))
     ((Choreo.oracleReduction E.finalCheck).runOutcome (t, x) o ())).2.2.isSome
 
 /-- Run two rounds over `S` from the claim `(t, x)` with oracle data `o`, with the challenges `2`
@@ -206,10 +206,10 @@ and log every query it makes to the input oracles: `.inl` for a query to the fir
 `.inr` for a query to the second. The path bundle has no other oracles, since the protocol has no
 moves. -/
 def mulQueryLog : Option Unit × List (Unit ⊕ Unit) :=
-  let tr : OracleTranscript OracleProtocol.done := ⟨⟩
-  let data : (pathBundle (Smul.Oracle 0) OracleProtocol.done (toView _ tr).path).Data :=
+  let tr : OracleTranscript OracleProtocolSpec.done := ⟨⟩
+  let data : (pathBundle (Smul.Oracle 0) OracleProtocolSpec.done (toView _ tr).path).Data :=
     (mulFinal, viewMessages _ tr)
-  let log : QueryImpl (pathBundle (Smul.Oracle 0) OracleProtocol.done (toView _ tr).path).spec
+  let log : QueryImpl (pathBundle (Smul.Oracle 0) OracleProtocolSpec.done (toView _ tr).path).spec
       (StateM (List (Unit ⊕ Unit))) := ⟨fun q => do
     match q with
     | .inl (.inl _) => modify (· ++ [.inl ()])
@@ -242,8 +242,8 @@ def corner : Input F 2 2 :=
   ⟨CMvPolynomial.X 0 * CMvPolynomial.X 1, by decide +kernel⟩
 
 /-- The challenge handler of `drawEqPoint`, which answers `τ`. -/
-def tauChallenge (τ : Fin 2 → F) (c : ChallengeNode oracleRoles (eqPointProtocol F 2)) :
-    Id (challengeSpec oracleRoles (eqPointProtocol F 2) c) :=
+def tauChallenge (τ : Fin 2 → F) (c : ChallengeNode oracleRoles (eqPointProtocolSpec F 2)) :
+    Id (challengeSpec oracleRoles (eqPointProtocolSpec F 2) c) :=
   match c with
   | ⟨.inl _, _⟩ => pure τ
   | ⟨.inr ⟨_, c⟩, _⟩ => nomatch c
@@ -253,7 +253,7 @@ two Sum-check rounds over `G.eqWeighted` with the challenges `2` and `7`, and th
 of `EG.eqWeighted`. -/
 def runZeroCheck (p : Input F 2 2) (τ : Fin 2 → F) : Bool :=
   match (simulateQ (coins + (⟨tauChallenge τ⟩ :
-      QueryImpl (challengeSpec oracleRoles (eqPointProtocol F 2)) Id))
+      QueryImpl (challengeSpec oracleRoles (eqPointProtocolSpec F 2)) Id))
     ((Choreo.oracleReduction (G.drawEqPoint 2)).runOutcome () p ())).2.2 with
   | some ((t, x), o) => runChecked EG.eqWeighted t x o
   | none => false
@@ -277,7 +277,7 @@ def runZeroCheck (p : Input F 2 2) (τ : Fin 2 → F) : Bool :=
 /-! ### Security -/
 
 /-- Perfect completeness of the final check of plain Sum-check, with no prover state. -/
-example (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles OracleProtocol.done)) :
+example (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles OracleProtocolSpec.done)) :
     (Choreo.oracleReduction E.finalCheck).completeness oracle
       (S.relation D (⊤ : (k : ℕ) → S.Stmt k → (S.Oracle k).Data → Unit → Prop) 0) Set.univ 0 :=
   E.finalCheck_completeness D ⊤ oracle

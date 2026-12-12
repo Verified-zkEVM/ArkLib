@@ -170,7 +170,7 @@ private def noCoins : QueryImpl unifSpec Id where
 
 /-- The challenge `β` of a fold round. -/
 private def foldChallenge (β : ZMod 17) :
-    QueryImpl (challengeSpec oracleRoles (foldProtocol (ZMod 17))) Id where
+    QueryImpl (challengeSpec oracleRoles (foldProtocolSpec (ZMod 17))) Id where
   toFun
   | ⟨.inl _, _⟩ => pure β
   | ⟨.inr ⟨_, .inl _⟩, h⟩ => nomatch h
@@ -178,7 +178,7 @@ private def foldChallenge (β : ZMod 17) :
 
 /-- The challenge `β` of the final fold. -/
 private def finalChallenge (β : ZMod 17) :
-    QueryImpl (challengeSpec oracleRoles (finalProtocol (ZMod 17))) Id where
+    QueryImpl (challengeSpec oracleRoles (finalProtocolSpec (ZMod 17))) Id where
   toFun
   | ⟨.inl _, _⟩ => pure β
   | ⟨.inr ⟨_, .inl _⟩, h⟩ => nomatch h
@@ -309,7 +309,7 @@ private def runCharge {I R : Type} (M : PFunctor.FreeM.MeasuredProgram I R Arith
 /-- A transcript of `fri` on the fixture with two queries: the challenges `5, 7`, the folded word
 `g`, the final polynomial `q` and the query positions `zs`. -/
 private def friTranscript (g : ZMod 17 → ZMod 17) (q : CPolynomial (ZMod 17))
-    (zs : Fin 2 → Fin (2 ^ 3)) : OracleTranscript (friProtocol (ZMod 17) 3 1 2) :=
+    (zs : Fin 2 → Fin (2 ^ 3)) : OracleTranscript (friProtocolSpec (ZMod 17) 3 1 2) :=
   ⟨(5 : ZMod 17), ⟨g, ⟨(7 : ZMod 17), ⟨q, ⟨zs, ⟨⟩⟩⟩⟩⟩⟩
 
 /-- The input of `fri` with the input word `v`. -/
@@ -321,7 +321,7 @@ private def friInput (v : ZMod 17 → ZMod 17) :
 returns the extraction of `friKnowledgeStateFunction`, its result, and whether its charge fits its
 budget and the budget fits `extractCostBound 3 schedule 1 1`, at every kind of instruction. -/
 private def measuredRun (θ δ : ℝ) (v : ZMod 17 → ZMod 17)
-    (tr : OracleTranscript (friProtocol (ZMod 17) 3 1 2)) :
+    (tr : OracleTranscript (friProtocolSpec (ZMod 17) 3 1 2)) :
     Bool × Option (CPolynomial (ZMod 17)) × Bool :=
   let M := (friMeasuredStages domain schedule scheduleFits 1 2 θ δ
     (fun _ (_ : Unit) => True)).programAlong (friInput v) tr
@@ -377,7 +377,7 @@ private instance : SampleableType (ZMod 17) := inferInstanceAs (SampleableType (
 example :
     (Choreo.oracleVerifier (fri domain schedule scheduleFits 1 2)).rbrKnowledgeSoundnessOfNodes
       (proximityRelation domain schedule 1 (1 / 2)) (fun _ _ _ (_ : Unit) => True)
-      ⟨uniformDraw (friProtocol (ZMod 17) 3 1 2)⟩
+      ⟨uniformDraw (friProtocolSpec (ZMod 17) 3 1 2)⟩
       (friRbrError domain schedule 1 2 (1 / 4) (1 / 2)) :=
   fri_rbrKnowledgeSoundness domain schedule scheduleFits 1 2 (1 / 4) (1 / 2) _
 
@@ -497,15 +497,15 @@ example : ENNReal.ofReal (1 - min (1 / 8 : ℝ) (5 / 16)) ^ 8 = ENNReal.ofReal (
 example :
     (Choreo.oracleVerifier (fri domain schedule scheduleFits 1 8)).rbrKnowledgeSoundnessOfNodes
       (proximityRelation domain schedule 1 (5 / 16)) (fun _ _ _ (_ : Unit) => True)
-      ⟨uniformDraw (friProtocol (ZMod 17) 3 1 8)⟩
+      ⟨uniformDraw (friProtocolSpec (ZMod 17) 3 1 8)⟩
       (friRbrError domain schedule 1 8 (1 / 8) (5 / 16)) :=
   fri_rbrKnowledgeSoundness domain schedule scheduleFits 1 8 (1 / 8) (5 / 16) _
 
 open PFunctor FreeM in
 /-- **An error below one.** With `θ = 1 / 8`, `δ = 5 / 16` and `l = 8` queries, the errors
 `friRbrError` along every path of `fri` sum to at most `4 / 17 + 2 / 17 + (7 / 8) ^ 8 < 0.7`. -/
-example (path : Path (friProtocol (ZMod 17) 3 1 8)) :
-    ∑ c ∈ challengeNodesOn oracleRoles (friProtocol (ZMod 17) 3 1 8) path,
+example (path : Path (friProtocolSpec (ZMod 17) 3 1 8)) :
+    ∑ c ∈ challengeNodesOn oracleRoles (friProtocolSpec (ZMod 17) 3 1 8) path,
       friRbrError domain schedule 1 8 (1 / 8) (5 / 16) c < 7 / 10 := by
   refine (sum_challengeNodesOn_friRbrError_le domain schedule 1 8 (1 / 8) (5 / 16) path).trans_lt
     ?_

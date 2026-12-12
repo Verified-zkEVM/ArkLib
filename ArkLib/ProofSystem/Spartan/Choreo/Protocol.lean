@@ -32,7 +32,7 @@ treat step 1 apart (`Spartan.Choreo.Security`): it is the only stage that needs 
 
 ## Main definitions
 
-* `Spartan.spartanAfterWitnessProtocol`, `Spartan.spartanProtocol`: the shapes of the block after
+* `Spartan.spartanAfterWitnessProtocolSpec`, `Spartan.spartanProtocolSpec`: the shapes of the block after
   step 1 and of the whole block, with an instance that makes their challenges uniform.
 * `Spartan.spartanAfterWitness`: steps 2 to 7, from the claim that the residual vanishes on the
   row cube.
@@ -88,31 +88,31 @@ variable (R : Type) [CommRing R] [DecidableEq R] (pp : PublicParams)
 first Sum-check over a summand of degree `3`, the row values, the batching challenge `ρ`, then
 the `ℓ_n` rounds of the second Sum-check over a summand of degree `2` and the final check, which
 has no moves. -/
-abbrev spartanAfterWitnessProtocol : OracleProtocol :=
-  FreeM.append (eqPointProtocol R pp.ℓ_m) fun _ =>
-    FreeM.append (sumcheckProtocol R (2 + 1) pp.ℓ_m) fun _ =>
-      FreeM.append (rowValuesProtocol R) fun _ =>
-        FreeM.append (batchProtocol R) fun _ => checkedSumcheckProtocol R 2 pp.ℓ_n
+abbrev spartanAfterWitnessProtocolSpec : OracleProtocolSpec :=
+  FreeM.append (eqPointProtocolSpec R pp.ℓ_m) fun _ =>
+    FreeM.append (sumcheckProtocolSpec R (2 + 1) pp.ℓ_m) fun _ =>
+      FreeM.append (rowValuesProtocolSpec R) fun _ =>
+        FreeM.append (batchProtocolSpec R) fun _ => checkedSumcheckProtocolSpec R 2 pp.ℓ_n
 
 /-- **The shape of Spartan**: the witness table as an oracle message, then
-`spartanAfterWitnessProtocol`. -/
-abbrev spartanProtocol : OracleProtocol :=
+`spartanAfterWitnessProtocolSpec`. -/
+abbrev spartanProtocolSpec : OracleProtocolSpec :=
   FreeM.append
-    (OracleProtocol.oracle (R1CS.Witness R pp.toSizeR1CS) (witnessInterface R pp)
-      OracleProtocol.done)
-    fun _ => spartanAfterWitnessProtocol R pp
+    (OracleProtocolSpec.oracle (R1CS.Witness R pp.toSizeR1CS) (witnessInterface R pp)
+      OracleProtocolSpec.done)
+    fun _ => spartanAfterWitnessProtocolSpec R pp
 
 /-- **Every challenge of Spartan after step 1 is uniform**, which defines
-`Choreo.uniformDraw (spartanAfterWitnessProtocol R pp)`. The instance search for the whole shape
+`Choreo.uniformDraw (spartanAfterWitnessProtocolSpec R pp)`. The instance search for the whole shape
 exceeds the default size bound `synthInstance.maxSize`, and this instance splits it at the first
 two appends. It is stated for any numbers `m` and `n` of row and column variables in place of
 `pp.ℓ_m` and `pp.ℓ_n`. The general form also applies when the public parameters reduce to
 numerals. -/
 instance [SampleableType R] (m n : ℕ) : Choreo.HasUniformChallenges
-    (FreeM.append (eqPointProtocol R m) fun _ =>
-      FreeM.append (sumcheckProtocol R (2 + 1) m) fun _ =>
-        FreeM.append (rowValuesProtocol R) fun _ =>
-          FreeM.append (batchProtocol R) fun _ => checkedSumcheckProtocol R 2 n) :=
+    (FreeM.append (eqPointProtocolSpec R m) fun _ =>
+      FreeM.append (sumcheckProtocolSpec R (2 + 1) m) fun _ =>
+        FreeM.append (rowValuesProtocolSpec R) fun _ =>
+          FreeM.append (batchProtocolSpec R) fun _ => checkedSumcheckProtocolSpec R 2 n) :=
   @Choreo.HasUniformChallenges.append _ _ inferInstance fun _ =>
     @Choreo.HasUniformChallenges.append _ _ inferInstance fun _ => inferInstance
 
@@ -126,7 +126,7 @@ the first Sum-check (step 3), the row values (step 4), batching (step 5), the se
 (step 6) and the final check (step 7). The prover has no private state. -/
 def spartanAfterWitness :
     Choreo.OracleScript (R1CS.Statement R pp.toSizeR1CS) ((residualSummand R pp).Oracle pp.ℓ_m)
-      Unit OracleBundle.empty (spartanAfterWitnessProtocol R pp) Unit Unit :=
+      Unit OracleBundle.empty (spartanAfterWitnessProtocolSpec R pp) Unit Unit :=
   protocol
     input x
     run (residualSummand R pp).drawEqPoint pp.ℓ_m
@@ -148,7 +148,7 @@ matrices as tables of multilinear extensions. The prover's witness is `w`.
 7. The verifier makes four queries and one check (`batchedFinalEval`). -/
 def spartan :
     Choreo.OracleScript (R1CS.Statement R pp.toSizeR1CS) (matrixOracle R pp pp.ℓ_m) Unit
-      OracleBundle.empty (spartanProtocol R pp) (R1CS.Witness R pp.toSizeR1CS) Unit :=
+      OracleBundle.empty (spartanProtocolSpec R pp) (R1CS.Witness R pp.toSizeR1CS) Unit :=
   protocol
     input x
     run Choreo.attachWitness (witnessInterface R pp)
@@ -202,7 +202,7 @@ theorem eval_batchedFinalEval_finalCheck (W : Type) (e : R) (x : R1CS.Statement 
 After a rewrite with it, the evaluation of the second stage is a subterm that the next rewrite in
 `eval_spartan` can reach. -/
 private theorem eval_bind_oracle {c : Choreo.OracleScope} {Mid Out : OracleBundle}
-    {P Q W StmtMid StmtOut : Type} {p₁ p₂ : OracleProtocol}
+    {P Q W StmtMid StmtOut : Type} {p₁ p₂ : OracleProtocolSpec}
     (s₁ : Choreo .oracle c Mid P Q StmtMid p₁)
     (s₂ : StmtMid → Choreo .oracle (.base Mid) Out Q W StmtOut p₂) (d : c.bundle.Data)
     (tr₁ : Generic.Transcript Choreo.Mode.oracle.roles p₁)
@@ -218,9 +218,9 @@ private theorem eval_bind_oracle {c : Choreo.OracleScope} {Mid Out : OracleBundl
 `τ`, the transcript `tr₁` of the first Sum-check, the row values `v`, the batching coefficients
 `ρ` and the transcript `tr₂` of the second Sum-check. The final check has no moves. -/
 def spartanTranscript (w : R1CS.Witness R pp.toSizeR1CS) (τ : Fin pp.ℓ_m → R)
-    (tr₁ : OracleTranscript (sumcheckProtocol R (2 + 1) pp.ℓ_m)) (v ρ : R1CS.MatrixIdx → R)
-    (tr₂ : OracleTranscript (sumcheckProtocol R 2 pp.ℓ_n)) :
-    Generic.Transcript Choreo.Mode.oracle.roles (spartanProtocol R pp) :=
+    (tr₁ : OracleTranscript (sumcheckProtocolSpec R (2 + 1) pp.ℓ_m)) (v ρ : R1CS.MatrixIdx → R)
+    (tr₂ : OracleTranscript (sumcheckProtocolSpec R 2 pp.ℓ_n)) :
+    Generic.Transcript Choreo.Mode.oracle.roles (spartanProtocolSpec R pp) :=
   Generic.Transcript.append _ _ ⟨w, ⟨⟩⟩ <|
     Generic.Transcript.append _ _ ⟨τ, ⟨⟩⟩ <|
       Generic.Transcript.append _ _ tr₁ <|
@@ -232,7 +232,7 @@ omit [DecidableEq R] [Nontrivial R] in
 /-- **The extractor of Spartan**: the witness table that the prover sends as an oracle in step 1,
 read from the first message of a full transcript. It is the straight-line extractor of
 `Spartan.spartan_extractAlong`. -/
-def spartanExtract (tr : OracleTranscript (spartanProtocol R pp)) : R1CS.Witness R pp.toSizeR1CS :=
+def spartanExtract (tr : OracleTranscript (spartanProtocolSpec R pp)) : R1CS.Witness R pp.toSizeR1CS :=
   tr.1
 
 omit [DecidableEq R] [Nontrivial R] in
@@ -240,8 +240,8 @@ omit [DecidableEq R] [Nontrivial R] in
 returns `w`. -/
 @[simp]
 theorem spartanExtract_spartanTranscript (w : R1CS.Witness R pp.toSizeR1CS) (τ : Fin pp.ℓ_m → R)
-    (tr₁ : OracleTranscript (sumcheckProtocol R (2 + 1) pp.ℓ_m)) (v ρ : R1CS.MatrixIdx → R)
-    (tr₂ : OracleTranscript (sumcheckProtocol R 2 pp.ℓ_n)) :
+    (tr₁ : OracleTranscript (sumcheckProtocolSpec R (2 + 1) pp.ℓ_m)) (v ρ : R1CS.MatrixIdx → R)
+    (tr₂ : OracleTranscript (sumcheckProtocolSpec R 2 pp.ℓ_n)) :
     spartanExtract (spartanTranscript w τ tr₁ v ρ tr₂) = w :=
   rfl
 
@@ -261,8 +261,8 @@ input `x`, the index oracle data `M` and the transcript with parts `w, τ, tr₁
 It outputs `()` with no oracles. -/
 theorem eval_spartan (x : R1CS.Statement R pp.toSizeR1CS) (M : (matrixOracle R pp pp.ℓ_m).Data)
     (w : R1CS.Witness R pp.toSizeR1CS) (τ : Fin pp.ℓ_m → R)
-    (tr₁ : OracleTranscript (sumcheckProtocol R (2 + 1) pp.ℓ_m)) (v ρ : R1CS.MatrixIdx → R)
-    (tr₂ : OracleTranscript (sumcheckProtocol R 2 pp.ℓ_n)) :
+    (tr₁ : OracleTranscript (sumcheckProtocolSpec R (2 + 1) pp.ℓ_m)) (v ρ : R1CS.MatrixIdx → R)
+    (tr₂ : OracleTranscript (sumcheckProtocolSpec R 2 pp.ℓ_n)) :
     (spartan R pp x).eval M (spartanTranscript w τ tr₁ v ρ tr₂) =
       let first := ((residualSummand R pp).eqWeighted.sumcheck ![0, 1] pp.ℓ_m Unit
         (0, (x, 1, τ))).eval (M, w) tr₁
@@ -337,8 +337,8 @@ The proof rewrites the handoffs of `eval_spartan` with `eval_sumcheck_checks_boo
 restricted tables (`matrixOracle_answer_restrictOracle`, `restrictOracle_snd`). -/
 theorem eval_spartan_rounds (x : R1CS.Statement R pp.toSizeR1CS)
     (M : (matrixOracle R pp pp.ℓ_m).Data) (w : R1CS.Witness R pp.toSizeR1CS) (τ : Fin pp.ℓ_m → R)
-    (tr₁ : OracleTranscript (sumcheckProtocol R (2 + 1) pp.ℓ_m)) (v ρ : R1CS.MatrixIdx → R)
-    (tr₂ : OracleTranscript (sumcheckProtocol R 2 pp.ℓ_n)) :
+    (tr₁ : OracleTranscript (sumcheckProtocolSpec R (2 + 1) pp.ℓ_m)) (v ρ : R1CS.MatrixIdx → R)
+    (tr₂ : OracleTranscript (sumcheckProtocolSpec R 2 pp.ℓ_n)) :
     (spartan R pp x).eval M (spartanTranscript w τ tr₁ v ρ tr₂) =
       let g₁ := sumcheckMessages R (2 + 1) pp.ℓ_m tr₁
       let r_x := sumcheckChallenges R (2 + 1) pp.ℓ_m tr₁

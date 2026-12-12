@@ -21,7 +21,7 @@ namespace Interactive.LiftContextTests
 
 open Interaction
 
-abbrev zero : Protocol := .pure ⟨⟩
+abbrev zero : ProtocolSpec := .pure ⟨⟩
 
 /-- Even numbers, with the trivial witness. -/
 def evenInput : Set (ℕ × Unit) := {x | x.1 % 2 = 0}

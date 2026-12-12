@@ -87,7 +87,7 @@ reads both acceptances with `Choreo.oracleVerifier_validAcceptance_iff` and spli
 of the loop with `Choreo.eval_bind` and `eval_round`. -/
 theorem validAcceptance_sumcheck_succ (k : ℕ) (t : R) (x : S.Stmt (k + 1))
     (o : (S.Oracle (k + 1)).Data) (g : Message R deg) (r : R)
-    (tr : OracleTranscript (sumcheckProtocol R deg k))
+    (tr : OracleTranscript (sumcheckProtocolSpec R deg k))
     (h : (Choreo.oracleVerifier (S.sumcheck D (k + 1))).validAcceptance ((t, x), o) ⟨g, r, tr⟩
       (S.language D 0)) :
     ∑ i, evaluate R deg g (D i) = t ∧
@@ -102,7 +102,7 @@ theorem validAcceptance_sumcheck_succ (k : ℕ) (t : R) (x : S.Stmt (k + 1))
         ((S.sumcheck D k Unit (evaluate R deg g r, S.fixStmt r x)).eval
             ((S.fixOracle r).f o) tr).2.2) :=
     Choreo.eval_bind (S.round D k Unit (t, x)) (S.sumcheck D k Unit) o
-      (⟨g, r, ⟨⟩⟩ : OracleTranscript (roundProtocol R deg)) tr
+      (⟨g, r, ⟨⟩⟩ : OracleTranscript (roundProtocolSpec R deg)) tr
   obtain ⟨hchk, hout⟩ := (Choreo.oracleVerifier_validAcceptance_iff _ _ _ _ _).mp h
   rw [he] at hchk hout
   exact ⟨of_decide_eq_true (hchk _ (List.mem_append_left _ (List.mem_singleton_self _))),
@@ -148,10 +148,10 @@ failed check a false state, and the subtree after it needs no separate case. It 
 only because its type mentions the real error `deg / |R|`. -/
 noncomputable def loopTree : (k : ℕ) → (P : Prop) →
     (q : (R × S.Stmt k) × (S.Oracle k).Data) →
-    RBRSoundnessTree oracleRoles (sumcheckProtocol R deg k) (P ∧ q ∈ S.language D k)
+    RBRSoundnessTree oracleRoles (sumcheckProtocolSpec R deg k) (P ∧ q ∈ S.language D k)
       (fun tr => P ∧
         (Choreo.oracleVerifier (S.sumcheck D k)).validAcceptance q tr (S.language D 0))
-      ⟨Choreo.uniformDraw (sumcheckProtocol R deg k)⟩
+      ⟨Choreo.uniformDraw (sumcheckProtocolSpec R deg k)⟩
       (fun _ => (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞))
   | 0, P, q => .done fun hfalse ⟨hP, hacc⟩ => hfalse ⟨hP, by
       exact ((Choreo.oracleVerifier_validAcceptance_iff _ q.1 q.2 _ _).mp hacc).2⟩
@@ -179,7 +179,7 @@ with the constant bound of `sumcheckRbrError_le`, by `RBRSoundnessTree.oracleVer
 on one tree per false claim (`loopTree`) instead of composing the rounds' certificates. -/
 theorem sumcheck_rbrSoundness_via_RBRSoundnessTree (k : ℕ) :
     (Choreo.oracleVerifier (S.sumcheck D k)).rbrSoundness (S.language D k) (S.language D 0)
-      ⟨Choreo.uniformDraw (sumcheckProtocol R deg k)⟩
+      ⟨Choreo.uniformDraw (sumcheckProtocolSpec R deg k)⟩
       (fun _ => (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) :=
   RBRSoundnessTree.oracleVerifier_rbrSoundness _ _ _ _ _ fun q hq =>
     (loopTree S D k True q).weaken (fun _ h => hq h.2) fun _ h => ⟨trivial, h⟩
@@ -194,8 +194,8 @@ section PlainRBR
 
 /-- Plain 1-round protocol: prover sends a degree-`deg` univariate polynomial `g`, verifier sends a
 challenge `r`. -/
-abbrev plainPolyProto (R : Type) [Semiring R] (deg : ℕ) : Protocol :=
-  Protocol.message R⦃≤ deg⦄[X] fun _ => Protocol.challenge R Protocol.done
+abbrev plainPolyProto (R : Type) [Semiring R] (deg : ℕ) : ProtocolSpec :=
+  ProtocolSpec.message R⦃≤ deg⦄[X] fun _ => ProtocolSpec.challenge R ProtocolSpec.done
 
 /-- Plain 1-round verifier checking `g(0) + g(1) = claim` and outputting `(f, r, g(r))`. -/
 def plainSumcheckVerifier (R : Type) [CommRing R] [DecidableEq R] (deg : ℕ) :
@@ -323,9 +323,9 @@ abbrev boolSlot : OracleSlot := ⟨C → Bool, OracleInterface.instFunction⟩
 
 /-- The protocol of `oracleMessageChoreo`: the prover sends an oracle `g : C → Bool`, then the
 verifier draws a point `z : C`. -/
-abbrev oracleMessageProto : OracleProtocol :=
-  OracleProtocol.oracle (C → Bool) OracleInterface.instFunction
-    (OracleProtocol.challenge C OracleProtocol.done)
+abbrev oracleMessageProto : OracleProtocolSpec :=
+  OracleProtocolSpec.oracle (C → Bool) OracleInterface.instFunction
+    (OracleProtocolSpec.challenge C OracleProtocolSpec.done)
 
 /-- A one-round oracle protocol for the claim that the public function `f : C → Bool` is `true`
 everywhere. The honest prover sends `g = f` as an oracle. The verifier draws `z`, queries `g` at

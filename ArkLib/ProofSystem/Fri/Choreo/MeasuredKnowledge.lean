@@ -154,7 +154,7 @@ theorem guardedExtractProgram_budget_le (WitOut : Type)
 
 /-- The terminal condition of fold round `i` with the relations `boundaryRelationNat`. -/
 theorem foldRound_knowledgeTerminalNat (i : Fin k) (x : (Fin i → F) × (Fin (i + 1) → F → F))
-    (tr : OracleTranscript (foldProtocol F)) (p : CPolynomial F)
+    (tr : OracleTranscript (foldProtocolSpec F)) (p : CPolynomial F)
     (_ : ∀ chk ∈ ((foldRound s i x.1).eval x.2 tr).1, chk.holds = true)
     (hout : boundaryRelationNat ω s d θ δ (i + 1)
       (((foldRound s i x.1).eval x.2 tr).2.1, ((foldRound s i x.1).eval x.2 tr).2.2) p) :
@@ -165,7 +165,7 @@ theorem foldRound_knowledgeTerminalNat (i : Fin k) (x : (Fin i → F) × (Fin (i
 
 /-- The terminal condition of the final fold with the input relation `boundaryRelationNat k`. -/
 theorem finalFold_knowledgeTerminalNat (x : (Fin k → F) × (Fin (k + 1) → F → F))
-    (tr : OracleTranscript (finalProtocol F)) (p : CPolynomial F)
+    (tr : OracleTranscript (finalProtocolSpec F)) (p : CPolynomial F)
     (hchecks : ∀ chk ∈ ((finalFold s d x.1).eval x.2 tr).1, chk.holds = true)
     (hout : finalRelation ω s d θ δ
       (((finalFold s d x.1).eval x.2 tr).2.1, ((finalFold s d x.1).eval x.2 tr).2.2) p) :
@@ -177,7 +177,7 @@ theorem finalFold_knowledgeTerminalNat (x : (Fin k → F) × (Fin (k + 1) → F 
 theorem queryRound_knowledgeTerminalGuarded {WitOut : Type}
     (relOut : OracleVerifier.Output (FinalStatement F k) (historySlot F k).bundle → WitOut →
       Prop) (x : FinalStatement F k × (Fin (k + 1) → F → F))
-    (tr : OracleTranscript (queryProtocol n l)) (w : WitOut)
+    (tr : OracleTranscript (queryProtocolSpec n l)) (w : WitOut)
     (hchecks : ∀ chk ∈ ((queryRound ω s hs l x.1).eval x.2 tr).1, chk.holds = true)
     (_ : relOut (((queryRound ω s hs l x.1).eval x.2 tr).2.1,
       ((queryRound ω s hs l x.1).eval x.2 tr).2.2) w) :
@@ -238,7 +238,7 @@ def friKnowledgeStateFunction {WitOut : Type}
   KnowledgeStateFunction.weakenInput
     (repeatUpKnowledgeStateFunction (T := fun i => Fin i → F)
       (B := fun i => (historySlot F i).bundle) (W := fun _ => CPolynomial F)
-      (p := fun _ => foldProtocol F) (Wit := fun _ => CPolynomial F) (relOut := relOut) k
+      (p := fun _ => foldProtocolSpec F) (Wit := fun _ => CPolynomial F) (relOut := relOut) k
       (fun i x => foldRound s i x) (fun x => (finalFold s d x).bind (queryRound ω s hs l))
       (boundaryRelationNat ω s d θ δ) (fun i => foldRoundKnowledgeStateFunction ω s d θ δ i)
       (finalQueryKnowledgeStateFunction ω s hs d l θ δ relOut))
@@ -259,24 +259,24 @@ theorem locallyBoundedOfNodes_friKnowledgeStateFunction {WitOut : Type}
     (relOut : OracleVerifier.Output (FinalStatement F k) (historySlot F k).bundle → WitOut →
       Prop) :
     KnowledgeStateFunction.LocallyBoundedOfNodes
-      (friKnowledgeStateFunction ω s hs d l θ δ relOut) ⟨uniformDraw (friProtocol F n k l)⟩
+      (friKnowledgeStateFunction ω s hs d l θ δ relOut) ⟨uniformDraw (friProtocolSpec F n k l)⟩
       (friRbrError ω s d l θ δ) := by
   have hfold : ∀ i : Fin k, KnowledgeStateFunction.LocallyBoundedOfNodes
-      (foldRoundKnowledgeStateFunction ω s d θ δ i) ⟨uniformDraw (foldProtocol F)⟩
+      (foldRoundKnowledgeStateFunction ω s d θ δ i) ⟨uniformDraw (foldProtocolSpec F)⟩
       (fun _ => foldingError (ω := ω) s d θ i.castSucc) := fun i =>
     locallyBoundedOfNodes_badEventsKnowledgeStateFunction (foldRound s i) _ _
       (foldBadEvents ω s d θ i) _
       (fun _ => ⟨prob_foldBad_le ω s d θ i.castSucc _, fun _ _ _ => trivial⟩)
       (foldRound_knowledgeTerminalNat ω s d θ δ i)
   have hfinal : KnowledgeStateFunction.LocallyBoundedOfNodes
-      (finalFoldKnowledgeStateFunction ω s d θ δ) ⟨uniformDraw (finalProtocol F)⟩
+      (finalFoldKnowledgeStateFunction ω s d θ δ) ⟨uniformDraw (finalProtocolSpec F)⟩
       (fun _ => foldingError (ω := ω) s d θ (Fin.last k)) :=
     locallyBoundedOfNodes_badEventsKnowledgeStateFunction (finalFold s d) _ _
       (finalBadEvents ω s d θ) _
       (fun _ => ⟨prob_foldBad_le ω s d θ (Fin.last k) _, fun _ _ _ => trivial⟩)
       (finalFold_knowledgeTerminalNat ω s d θ δ)
   have hquery : KnowledgeStateFunction.LocallyBoundedOfNodes
-      (queryRoundKnowledgeStateFunction ω s hs d l θ δ relOut) ⟨uniformDraw (queryProtocol n l)⟩
+      (queryRoundKnowledgeStateFunction ω s hs d l θ δ relOut) ⟨uniformDraw (queryProtocolSpec n l)⟩
       (fun _ => ENNReal.ofReal (1 - min θ δ) ^ l) :=
     locallyBoundedOfNodes_badEventsKnowledgeStateFunction (queryRound ω s hs l) _ relOut
       (queryKnowledgeBadEvents ω s hs d l θ δ) _
@@ -284,14 +284,14 @@ theorem locallyBoundedOfNodes_friKnowledgeStateFunction {WitOut : Type}
       (queryRound_knowledgeTerminalGuarded ω s hs d l θ δ relOut)
   have htail : KnowledgeStateFunction.LocallyBoundedOfNodes
       (finalQueryKnowledgeStateFunction ω s hs d l θ δ relOut)
-      ⟨uniformDraw (FreeM.append (finalProtocol F) fun _ => queryProtocol n l)⟩
+      ⟨uniformDraw (FreeM.append (finalProtocolSpec F) fun _ => queryProtocolSpec n l)⟩
       (finalQueryError ω s d l θ δ) := by
     rw [uniformDraw_append]
     exact locallyBoundedOfNodes_bindKnowledgeStateFunction _ _ hfinal hquery
   exact fun stmt => KnowledgeStateFunction.BoundedAt.weakenInput
     (locallyBoundedOfNodes_repeatUpKnowledgeStateFunction_uniform (T := fun i => Fin i → F)
       (B := fun i => (historySlot F i).bundle) (W := fun _ => CPolynomial F)
-      (p := fun _ => foldProtocol F) (Wit := fun _ => CPolynomial F) (relOut := relOut) k
+      (p := fun _ => foldProtocolSpec F) (Wit := fun _ => CPolynomial F) (relOut := relOut) k
       (fun i x => foldRound s i x) (fun x => (finalFold s d x).bind (queryRound ω s hs l))
       (boundaryRelationNat ω s d θ δ) (Fbody := foldRoundKnowledgeStateFunction ω s d θ δ)
       (Ftail := finalQueryKnowledgeStateFunction ω s hs d l θ δ relOut)
@@ -388,7 +388,7 @@ def friMeasuredStages {WitOut : Type}
     MeasuredStages (friKnowledgeStateFunction ω s hs d l θ δ relOut) ArithmeticCost :=
   MeasuredStages.weakenInput
     (repeatUpMeasuredStages (T := fun i => Fin i → F) (B := fun i => (historySlot F i).bundle)
-      (W := fun _ => CPolynomial F) (p := fun _ => foldProtocol F)
+      (W := fun _ => CPolynomial F) (p := fun _ => foldProtocolSpec F)
       (Wit := fun _ => CPolynomial F) (relOut := relOut) k (fun i x => foldRound s i x)
       (fun x => (finalFold s d x).bind (queryRound ω s hs l)) (boundaryRelationNat ω s d θ δ)
       (fun i => foldRoundMeasuredStages ω s d θ δ i)
@@ -402,7 +402,7 @@ instruction. -/
 def friMeasuredKnowledgeStateFunction {WitOut : Type}
     (relOut : OracleVerifier.Output (FinalStatement F k) (historySlot F k).bundle → WitOut →
       Prop) :
-    MeasuredKnowledgeStateFunction ArithmeticCostKind oracleRoles (friProtocol F n k l)
+    MeasuredKnowledgeStateFunction ArithmeticCostKind oracleRoles (friProtocolSpec F n k l)
       ((Fin 0 → F) × (historySlot F 0).bundle.Data) (fun _ _ => WitOut) (fun _ => CPolynomial F)
       (proximityRelation ω s d δ)
       (fun stmt tr w => (oracleVerifier (fri ω s hs d l)).validAcceptance stmt tr
@@ -423,7 +423,7 @@ transcript. -/
 theorem run_friMeasuredStages {WitOut : Type}
     (relOut : OracleVerifier.Output (FinalStatement F k) (historySlot F k).bundle → WitOut →
       Prop) (stmt : (Fin 0 → F) × (historySlot F 0).bundle.Data)
-    (tr : OracleTranscript (friProtocol F n k l)) (w : WitOut) :
+    (tr : OracleTranscript (friProtocolSpec F n k l)) (w : WitOut) :
     ((friMeasuredStages ω s hs d l θ δ relOut).programAlong stmt tr).program.run w =
       (friKnowledgeStateFunction ω s hs d l θ δ relOut).extractAlong stmt tr w :=
   MeasuredStages.run_programAlong (friMeasuredStages ω s hs d l θ δ relOut) stmt tr w
@@ -433,7 +433,7 @@ costs at most `extractCostBound n s d d`, for each kind of instruction. -/
 theorem programAlong_budget_friMeasuredStages_le {WitOut : Type}
     (relOut : OracleVerifier.Output (FinalStatement F k) (historySlot F k).bundle → WitOut →
       Prop) (stmt : (Fin 0 → F) × (historySlot F 0).bundle.Data)
-    (tr : OracleTranscript (friProtocol F n k l)) :
+    (tr : OracleTranscript (friProtocolSpec F n k l)) :
     ((friMeasuredStages ω s hs d l θ δ relOut).programAlong stmt tr).budget ≤
       extractCostBound n s d d := by
   simpa using MeasuredStages.programAlong_budget_le _
@@ -447,7 +447,7 @@ multiplications, inversions and equality tests, where `D = 2 ^ (∑ j, s j) * d`
 theorem programAlong_budget_friMeasuredStages_le_closedForm {WitOut : Type}
     (relOut : OracleVerifier.Output (FinalStatement F k) (historySlot F k).bundle → WitOut →
       Prop) (stmt : (Fin 0 → F) × (historySlot F 0).bundle.Data)
-    (tr : OracleTranscript (friProtocol F n k l)) (M : ℕ) (hM : ∀ j, 2 ^ (s j : ℕ) ≤ M)
+    (tr : OracleTranscript (friProtocolSpec F n k l)) (M : ℕ) (hM : ∀ j, 2 ^ (s j : ℕ) ≤ M)
     {kind : ArithmeticCostKind} (hkind : kind ∈ [.add, .sub, .mul, .inv, .eq]) :
     ((friMeasuredStages ω s hs d l θ δ relOut).programAlong stmt tr).budget kind ≤
       2 ^ n * ((k + 1) * (8 * M ^ 2 + M + 1) + d) + 8 * (2 ^ (∑ j, (s j : ℕ)) * d) ^ 2 :=

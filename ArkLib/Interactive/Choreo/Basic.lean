@@ -26,7 +26,7 @@ and the verifier's view are each written once, and the projections agree on them
 
 A script `Choreo m c Out P Q StmtOut p` has these indices.
 
-* `m : Mode` is `.plain` for a `Protocol` or `.oracle` for an `OracleProtocol`, and
+* `m : Mode` is `.plain` for a `ProtocolSpec` or `.oracle` for an `OracleProtocolSpec`, and
   `p : m.Tree` is the protocol shape that the script generates.
 * `c : OracleScope` lists the oracles in the verifier's scope: the input oracles, then one slot
   per oracle message so far. The verifier queries them through `VerifierComp`.
@@ -124,14 +124,14 @@ the protocol `p`. It ends with the output statement and output oracles.
 The six constructors are the core of the language. A named check is not among them: it is the
 derived step `Choreo.check`, a `verifierRun` of one `VerifierComp.check`.
 
-* `m`: the protocol mode, `.plain` (`Protocol`) or `.oracle` (`OracleProtocol`).
+* `m`: the protocol mode, `.plain` (`ProtocolSpec`) or `.oracle` (`OracleProtocolSpec`).
 * `c`: the oracles the verifier can query so far: the input oracles, then one slot per oracle
   message. Each `sendOracle` adds a slot on the right.
 * `Out`: the output oracle bundle.
 * `P`, `Q`: the types of the honest prover's private state at the start and at the end. They are
   only type indices, so no verifier check can read a private value.
 * `StmtOut`: the output statement type.
-* `p`: the protocol (`Protocol` or `OracleProtocol`) whose moves the script describes. -/
+* `p`: the protocol (`ProtocolSpec` or `OracleProtocolSpec`) whose moves the script describes. -/
 inductive Choreo :
     (m : Mode) → (c : OracleScope) → (Out : OracleBundle) → (P Q StmtOut : Type) →
     m.Tree → Type 1
@@ -162,11 +162,11 @@ inductive Choreo :
   use query answers. Every interpreter passes `OracleMap.snd c.bundle (OracleBundle.of X I)`, the
   handle to the newest slot. -/
   | sendOracle {c : OracleScope} {Out : OracleBundle} {P Q StmtOut : Type}
-      (X : Type) (I : OracleInterface X) {P' : Type} {rest : OracleProtocol}
+      (X : Type) (I : OracleInterface X) {P' : Type} {rest : OracleProtocolSpec}
       (msg : P → c.bundle.Data → ProbComp (X × P'))
       (k : OracleHandle (.extend c (OracleBundle.of X I)) ⟨X, I⟩ →
         Choreo .oracle (.extend c (OracleBundle.of X I)) Out P' Q StmtOut rest) :
-      Choreo .oracle c Out P Q StmtOut (OracleProtocol.oracle X I rest)
+      Choreo .oracle c Out P Q StmtOut (OracleProtocolSpec.oracle X I rest)
   /-- The verifier draws a public challenge `ch : C`. Later steps may use `ch`, but the shape
   `rest` of the rest of the protocol is fixed at this move and does not depend on it. -/
   | challenge {m : Mode} {c : OracleScope} {Out : OracleBundle} {P Q StmtOut : Type}
@@ -191,7 +191,7 @@ inductive Choreo :
 
 /-- A plain-mode choreography with no input or output oracles: a script for a plain interactive
 proof. -/
-abbrev PlainChoreo (P Q StmtOut : Type) (p : Protocol) : Type 1 :=
+abbrev PlainChoreo (P Q StmtOut : Type) (p : ProtocolSpec) : Type 1 :=
   Choreo .plain (.base .empty) .empty P Q StmtOut p
 
 namespace Choreo
@@ -206,7 +206,7 @@ abbrev done {m : Mode} {c : OracleScope} {Out : OracleBundle} {Q StmtOut : Type}
 /-- The end of a plain script with no output oracles whose last step makes no queries or checks:
 the output statement is `out`. -/
 abbrev plainDone {Q StmtOut : Type} (out : StmtOut) :
-    PlainChoreo Q Q StmtOut Protocol.done :=
+    PlainChoreo Q Q StmtOut ProtocolSpec.done :=
   .finish (OracleMap.id .empty) (.pure out)
 
 /-- `send` with a deterministic message function: the prover computes the message and its next
@@ -220,34 +220,34 @@ abbrev sendDet {m : Mode} {c : OracleScope} {Out : OracleBundle} {P Q StmtOut : 
 
 /-- `send` in a plain script, with a message function that does not read the oracle data. -/
 abbrev plainSend {c : OracleScope} {Out : OracleBundle} {P Q StmtOut : Type}
-    (X : Type) {P' : X → Type} {rest : X → Protocol}
+    (X : Type) {P' : X → Type} {rest : X → ProtocolSpec}
     (msg : P → ProbComp ((x : X) × P' x))
     (k : (x : X) → Choreo .plain c Out (P' x) Q StmtOut (rest x)) :
-    Choreo .plain c Out P Q StmtOut (Protocol.message X rest) :=
+    Choreo .plain c Out P Q StmtOut (ProtocolSpec.message X rest) :=
   .send X (fun p _ => msg p) k
 
 /-- `send` in a plain script, with a deterministic message function that does not read the
 oracle data. -/
 abbrev plainSendDet {c : OracleScope} {Out : OracleBundle} {P Q StmtOut : Type}
-    (X : Type) {P' : X → Type} {rest : X → Protocol}
+    (X : Type) {P' : X → Type} {rest : X → ProtocolSpec}
     (msg : P → (x : X) × P' x)
     (k : (x : X) → Choreo .plain c Out (P' x) Q StmtOut (rest x)) :
-    Choreo .plain c Out P Q StmtOut (Protocol.message X rest) :=
+    Choreo .plain c Out P Q StmtOut (ProtocolSpec.message X rest) :=
   .send X (fun p _ => pure (msg p)) k
 
 /-- `sendOracle` with a deterministic message function and the query interface found by
 instance search. -/
 abbrev sendOracleDet {c : OracleScope} {Out : OracleBundle} {P Q StmtOut : Type}
-    (X : Type) [I : OracleInterface X] {P' : Type} {rest : OracleProtocol}
+    (X : Type) [I : OracleInterface X] {P' : Type} {rest : OracleProtocolSpec}
     (msg : P → c.bundle.Data → X × P')
     (k : OracleHandle (.extend c (OracleBundle.of X I)) ⟨X, I⟩ →
       Choreo .oracle (.extend c (OracleBundle.of X I)) Out P' Q StmtOut rest) :
-    Choreo .oracle c Out P Q StmtOut (OracleProtocol.oracle X I rest) :=
+    Choreo .oracle c Out P Q StmtOut (OracleProtocolSpec.oracle X I rest) :=
   .sendOracle X I (fun p d => pure (msg p d)) k
 
 /-- `proverUpdate` in a plain script, with an update that does not read the oracle data. -/
 abbrev plainProverUpdate {c : OracleScope} {Out : OracleBundle} {P P' Q StmtOut : Type}
-    {p : Protocol}
+    {p : ProtocolSpec}
     (step : P → ProbComp P')
     (k : Choreo .plain c Out P' Q StmtOut p) :
     Choreo .plain c Out P Q StmtOut p :=
@@ -408,13 +408,13 @@ theorem eval_toPublic : {m : Mode} → {c : OracleScope} → {Out : OracleBundle
 (`Choreo.Public.verifier`). On input statement `stmt` and transcript `tr` it accepts exactly when
 every check of `(s stmt).eval () tr` holds, and then outputs the statement that `eval`
 computes. -/
-abbrev verifier {StmtIn P Q StmtOut : Type} {p : Protocol}
+abbrev verifier {StmtIn P Q StmtOut : Type} {p : ProtocolSpec}
     (s : StmtIn → PlainChoreo P Q StmtOut p) :
     Verifier ([]ₒ : OracleSpec PEmpty.{1}) p StmtIn StmtOut :=
   Public.verifier fun stmt => (s stmt).toPublic
 
 /-- The plain verifier's decision on `tr` is the check outcome and output statement of `eval`. -/
-theorem verifier_verify_eq {StmtIn P Q StmtOut : Type} {p : Protocol}
+theorem verifier_verify_eq {StmtIn P Q StmtOut : Type} {p : ProtocolSpec}
     (s : StmtIn → PlainChoreo P Q StmtOut p) (stmt : StmtIn) (tr : Transcript p) :
     ((verifier s).verify stmt tr).run = pure (
       if ((s stmt).eval () tr).1.all VerifierCheck.holds then
@@ -425,7 +425,7 @@ theorem verifier_verify_eq {StmtIn P Q StmtOut : Type} {p : Protocol}
 
 /-- The plain verifier outputs `out` on `tr` exactly when every check of `eval` holds and the
 output statement of `eval` is `out`. This is the form soundness proofs use. -/
-theorem verifier_verify_eq_some_iff {StmtIn P Q StmtOut : Type} {p : Protocol}
+theorem verifier_verify_eq_some_iff {StmtIn P Q StmtOut : Type} {p : ProtocolSpec}
     (s : StmtIn → PlainChoreo P Q StmtOut p) (stmt : StmtIn) (tr : Transcript p)
     (out : StmtOut) :
     ((verifier s).verify stmt tr).run = pure (some out) ↔
@@ -437,7 +437,7 @@ theorem verifier_verify_eq_some_iff {StmtIn P Q StmtOut : Type} {p : Protocol}
 /-- The plain verifier accepts `tr` validly into `outputLanguage` exactly when every check of
 `eval` holds and the output statement of `eval` lies in `outputLanguage`. -/
 theorem verifier_validAcceptance_iff {σ : Type} [Nonempty σ]
-    {StmtIn P Q StmtOut : Type} {p : Protocol}
+    {StmtIn P Q StmtOut : Type} {p : ProtocolSpec}
     (s : StmtIn → PlainChoreo P Q StmtOut p)
     (impl : QueryImpl ([]ₒ : OracleSpec PEmpty.{1}) (StateT σ ProbComp))
     (stmt : StmtIn) (tr : Transcript p) (outputLanguage : Set StmtOut) :
@@ -454,14 +454,14 @@ theorem verifier_validAcceptance_iff {σ : Type} [Nonempty σ]
 (`Choreo.Public.oracleVerifier`). Its decision runs the verifier's checks and queries over the
 input oracles and the oracle messages, and its output oracles are the `outputOracles` of the
 script's `finish` leaf. -/
-abbrev oracleVerifier {In Out : OracleBundle} {StmtIn P Q StmtOut : Type} {p : OracleProtocol}
+abbrev oracleVerifier {In Out : OracleBundle} {StmtIn P Q StmtOut : Type} {p : OracleProtocolSpec}
     (s : StmtIn → Choreo .oracle (.base In) Out P Q StmtOut p) :
     OracleVerifier p StmtIn StmtOut In Out :=
   Public.oracleVerifier fun stmt => (s stmt).toPublic
 
 /-- **The acceptance certificate of `oracleVerifier s`** (`Choreo.Public.oracleAccepts` of the
 public part). Stage chains use it to compose the verifier with later stages. -/
-abbrev oracleAccepts {In Out : OracleBundle} {StmtIn P Q StmtOut : Type} {p : OracleProtocol}
+abbrev oracleAccepts {In Out : OracleBundle} {StmtIn P Q StmtOut : Type} {p : OracleProtocolSpec}
     (s : StmtIn → Choreo .oracle (.base In) Out P Q StmtOut p) :
     (oracleVerifier s).Accepts :=
   Public.oracleAccepts fun stmt => (s stmt).toPublic
@@ -470,7 +470,7 @@ abbrev oracleAccepts {In Out : OracleBundle} {StmtIn P Q StmtOut : Type} {p : Or
 transcript `tr`, `oracleVerifier s` accepts exactly when every check of `eval` holds, and then
 outputs the statement of `eval`; its output oracle data is that of `eval`. -/
 theorem oracleVerifier_verifyWith_eq
-    {In Out : OracleBundle} {StmtIn P Q StmtOut : Type} {p : OracleProtocol}
+    {In Out : OracleBundle} {StmtIn P Q StmtOut : Type} {p : OracleProtocolSpec}
     (s : StmtIn → Choreo .oracle (.base In) Out P Q StmtOut p)
     (stmt : StmtIn) (inData : In.Data) (tr : OracleTranscript p) :
     (oracleVerifier s).verifyWith stmt (toView p tr) (inData, viewMessages p tr) =
@@ -485,7 +485,7 @@ theorem oracleVerifier_verifyWith_eq
 /-- The decision of `oracleVerifier s` on a full transcript (`OracleVerifier.decisionOn`) is the
 output statement and output oracle data of `eval` if every check holds, and `none` otherwise. -/
 theorem oracleVerifier_decisionOn_eq
-    {In Out : OracleBundle} {StmtIn P Q StmtOut : Type} {p : OracleProtocol}
+    {In Out : OracleBundle} {StmtIn P Q StmtOut : Type} {p : OracleProtocolSpec}
     (s : StmtIn → Choreo .oracle (.base In) Out P Q StmtOut p)
     (stmt : StmtIn) (inData : In.Data) (tr : OracleTranscript p) :
     (oracleVerifier s).decisionOn (stmt, inData) tr =
@@ -498,7 +498,7 @@ theorem oracleVerifier_decisionOn_eq
 /-- `oracleVerifier s` outputs `out` on a full transcript exactly when every check of `eval` holds
 and the output statement of `eval` is `out`. This is the form soundness proofs use. -/
 theorem oracleVerifier_verifyWith_eq_some_iff
-    {In Out : OracleBundle} {StmtIn P Q StmtOut : Type} {p : OracleProtocol}
+    {In Out : OracleBundle} {StmtIn P Q StmtOut : Type} {p : OracleProtocolSpec}
     (s : StmtIn → Choreo .oracle (.base In) Out P Q StmtOut p)
     (stmt : StmtIn) (inData : In.Data) (tr : OracleTranscript p) (out : StmtOut) :
     (oracleVerifier s).verifyWith stmt (toView p tr) (inData, viewMessages p tr) = some out ↔
@@ -512,7 +512,7 @@ theorem oracleVerifier_verifyWith_eq_some_iff
 check of `eval` holds and the output statement and output oracle data of `eval` lie in
 `outputLanguage`. Round-by-round soundness proofs use this form. -/
 theorem oracleVerifier_validAcceptance_iff
-    {In Out : OracleBundle} {StmtIn P Q StmtOut : Type} {p : OracleProtocol}
+    {In Out : OracleBundle} {StmtIn P Q StmtOut : Type} {p : OracleProtocolSpec}
     (s : StmtIn → Choreo .oracle (.base In) Out P Q StmtOut p)
     (stmt : StmtIn) (inData : In.Data) (tr : OracleTranscript p)
     (outputLanguage : Set (OracleVerifier.Output StmtOut Out)) :

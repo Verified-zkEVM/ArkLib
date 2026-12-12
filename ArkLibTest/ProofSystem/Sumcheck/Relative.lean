@@ -56,8 +56,8 @@ def f : Input F 1 2 :=
     CMvPolynomial.X 0 * CMvPolynomial.X 1, by decide +kernel⟩
 
 /-- The challenge handler of one round, which answers `r`. -/
-def roundChallenge (r : F) (c : ChallengeNode oracleRoles (roundProtocol F 1)) :
-    Id (challengeSpec oracleRoles (roundProtocol F 1) c) :=
+def roundChallenge (r : F) (c : ChallengeNode oracleRoles (roundProtocolSpec F 1)) :
+    Id (challengeSpec oracleRoles (roundProtocolSpec F 1) c) :=
   match c with
   | ⟨.inl ⟨⟩, h⟩ => nomatch h
   | ⟨.inr ⟨_, .inl ⟨⟩⟩, _⟩ => pure r
@@ -65,9 +65,9 @@ def roundChallenge (r : F) (c : ChallengeNode oracleRoles (roundProtocol F 1)) :
 
 /-- The challenge handler of the two-round loop, which answers `r₀` and then `r₁`. -/
 def loopChallenges (r₀ r₁ : F) :
-    QueryImpl (challengeSpec oracleRoles (sumcheckProtocol F 1 2)) Id where
-  toFun := combineDraw oracleRoles (roundProtocol F 1) _ (roundChallenge r₀) fun _ =>
-    combineDraw oracleRoles (roundProtocol F 1) _ (roundChallenge r₁) fun _ c => nomatch c.val
+    QueryImpl (challengeSpec oracleRoles (sumcheckProtocolSpec F 1 2)) Id where
+  toFun := combineDraw oracleRoles (roundProtocolSpec F 1) _ (roundChallenge r₀) fun _ =>
+    combineDraw oracleRoles (roundProtocolSpec F 1) _ (roundChallenge r₁) fun _ c => nomatch c.val
 
 /-- The public coins, which the honest prover never reads. -/
 def coins : QueryImpl unifSpec Id where
@@ -77,7 +77,7 @@ def coins : QueryImpl unifSpec Id where
 challenge `r`. -/
 def runRound (t r : F) :=
   simulateQ (coins + (⟨roundChallenge r⟩ :
-      QueryImpl (challengeSpec oracleRoles (roundProtocol F 1)) Id))
+      QueryImpl (challengeSpec oracleRoles (roundProtocolSpec F 1)) Id))
     ((Choreo.oracleReduction (S.round D 1)).runOutcome (t, ()) f ())
 
 /-- Run the honest prover of the two-round loop against its verifier on the claim `t` about `f`,
@@ -128,17 +128,17 @@ def runLoop (t : F) :=
 /-! ### Queries of the final oracle -/
 
 /-- The honest transcript of the two-round loop on `f`, with challenges `3` and `5`. -/
-def honestTranscript : OracleTranscript (sumcheckProtocol F 1 2) :=
+def honestTranscript : OracleTranscript (sumcheckProtocolSpec F 1 2) :=
   ⟨roundMessage 1 D f, (3 : F), roundMessage 1 D ((fixFirstVar (3 : F)).f f), (5 : F), ⟨⟩⟩
 
 /-- Answer one query to the final oracle of the loop from `f`, and log every query it makes to
 the input oracle. Since the round messages are public, the path bundle has no other oracles. -/
 def finalQueryLog : F × List (F × F) :=
   let tr := honestTranscript
-  let data : (pathBundle (input F 1 2) (sumcheckProtocol F 1 2) (toView _ tr).path).Data :=
+  let data : (pathBundle (input F 1 2) (sumcheckProtocolSpec F 1 2) (toView _ tr).path).Data :=
     (f, viewMessages _ tr)
   let log : QueryImpl
-      (pathBundle (input F 1 2) (sumcheckProtocol F 1 2) (toView _ tr).path).spec
+      (pathBundle (input F 1 2) (sumcheckProtocolSpec F 1 2) (toView _ tr).path).spec
       (StateM (List (F × F))) := ⟨fun q => do
     match q with
     | .inl x => modify (· ++ [(x 0, x 1)])
@@ -159,9 +159,9 @@ def finalQueryLog : F × List (F × F) :=
 abbrev Srec : Summand F 1 := S.recordChallenges
 
 /-- The challenge handler of the two-round loop over `Srec`, which answers `3` and then `5`. -/
-def recChallenges : QueryImpl (challengeSpec oracleRoles (sumcheckProtocol F 1 2)) Id where
-  toFun := combineDraw oracleRoles (roundProtocol F 1) _ (roundChallenge 3) fun _ =>
-    combineDraw oracleRoles (roundProtocol F 1) _ (roundChallenge 5) fun _ c => nomatch c.val
+def recChallenges : QueryImpl (challengeSpec oracleRoles (sumcheckProtocolSpec F 1 2)) Id where
+  toFun := combineDraw oracleRoles (roundProtocolSpec F 1) _ (roundChallenge 3) fun _ =>
+    combineDraw oracleRoles (roundProtocolSpec F 1) _ (roundChallenge 5) fun _ c => nomatch c.val
 
 -- Starting from the empty list, the final statement lists the challenges `[3, 5]` in the order
 -- they were drawn, and the final claim is `f(3, 5) = 2`.
@@ -188,9 +188,9 @@ def publicSummand : Summand F 1 where
 
 /-- The challenge handler of the two-round loop over `publicSummand`, which answers `3` and then
 `5`. -/
-def pubChallenges : QueryImpl (challengeSpec oracleRoles (sumcheckProtocol F 1 2)) Id where
-  toFun := combineDraw oracleRoles (roundProtocol F 1) _ (roundChallenge 3) fun _ =>
-    combineDraw oracleRoles (roundProtocol F 1) _ (roundChallenge 5) fun _ c => nomatch c.val
+def pubChallenges : QueryImpl (challengeSpec oracleRoles (sumcheckProtocolSpec F 1 2)) Id where
+  toFun := combineDraw oracleRoles (roundProtocolSpec F 1) _ (roundChallenge 3) fun _ =>
+    combineDraw oracleRoles (roundProtocolSpec F 1) _ (roundChallenge 5) fun _ c => nomatch c.val
 
 -- With `f` public, the final statement is the constant polynomial `f(3, 5) = 2`, and the final
 -- claim is `2`.
@@ -242,9 +242,9 @@ abbrev mixedSummand : Summand F 1 where
 
 /-- The challenge handler of the two-round loop over `mixedSummand`, which answers `3` and then
 `5`. -/
-def mixedChallenges : QueryImpl (challengeSpec oracleRoles (sumcheckProtocol F 1 2)) Id where
-  toFun := combineDraw oracleRoles (roundProtocol F 1) _ (roundChallenge 3) fun _ =>
-    combineDraw oracleRoles (roundProtocol F 1) _ (roundChallenge 5) fun _ c => nomatch c.val
+def mixedChallenges : QueryImpl (challengeSpec oracleRoles (sumcheckProtocolSpec F 1 2)) Id where
+  toFun := combineDraw oracleRoles (roundProtocolSpec F 1) _ (roundChallenge 3) fun _ =>
+    combineDraw oracleRoles (roundProtocolSpec F 1) _ (roundChallenge 5) fun _ c => nomatch c.val
 
 /-- Run the honest prover of the two-round loop over `mixedSummand` against its verifier on the
 claim with target `t`, scale `s` and oracle polynomial `p`, with challenges `3` and `5`. -/
@@ -293,7 +293,7 @@ def cheat : Sumcheck.Impl.Representation.Message F 1 :=
 `r`. -/
 def runRepeated (t r : F) :=
   simulateQ (coins + (⟨roundChallenge r⟩ :
-      QueryImpl (challengeSpec oracleRoles (roundProtocol F 1)) Id))
+      QueryImpl (challengeSpec oracleRoles (roundProtocolSpec F 1)) Id))
     ((Choreo.oracleReduction (S.round Drep 0)).runOutcome (t, ()) one ())
 
 -- The honest round accepts `2`, the sum of `1` with the point `0` counted twice.

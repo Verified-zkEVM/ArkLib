@@ -172,7 +172,7 @@ theorem support_jointRunAux_bindPath_append {m : Mode} {c : OracleScope}
 outcome of the joint run whose transcript avoids the bad events `bad stmt` accepts the prover's
 output claim, and that claim with the prover's final state lies in `relOut`. The bad events read
 only the input claim and the transcript, not the prover's private state. -/
-def CompleteOutside {In Out : OracleBundle} {StmtIn P Q StmtOut : Type} {p : OracleProtocol}
+def CompleteOutside {In Out : OracleBundle} {StmtIn P Q StmtOut : Type} {p : OracleProtocolSpec}
     (s : StmtIn → Choreo .oracle (.base In) Out P Q StmtOut p)
     (relIn : Set ((StmtIn × In.Data) × P)) (relOut : Set ((StmtOut × Out.Data) × Q))
     (bad : StmtIn × In.Data → BadEventTree oracleRoles p) : Prop :=
@@ -181,7 +181,7 @@ def CompleteOutside {In Out : OracleBundle} {StmtIn P Q StmtOut : Type} {p : Ora
 
 /-- **Perfect completeness is completeness outside no bad events.** -/
 theorem PerfectlyComplete.completeOutside {In Out : OracleBundle} {StmtIn P Q StmtOut : Type}
-    {p : OracleProtocol} {s : StmtIn → Choreo .oracle (.base In) Out P Q StmtOut p}
+    {p : OracleProtocolSpec} {s : StmtIn → Choreo .oracle (.base In) Out P Q StmtOut p}
     {relIn : Set ((StmtIn × In.Data) × P)} {relOut : Set ((StmtOut × Out.Data) × Q)}
     (h : PerfectlyComplete s relIn relOut) :
     CompleteOutside s relIn relOut fun _ => BadEventTree.none p :=
@@ -197,7 +197,7 @@ challenge sampler `draw`. Then the projected oracle reduction, with challenges d
 complete with error the supremum, over the shape paths, of the sum of `ε` over the challenge
 nodes along the path. The protocol may have infinitely many paths, and the supremum need not be
 attained by any one path. -/
-theorem completeness {p : OracleProtocol}
+theorem completeness {p : OracleProtocolSpec}
     {s : StmtIn → Choreo .oracle (.base In) Out P Q StmtOut p}
     {relIn : Set ((StmtIn × In.Data) × P)} {relOut : Set ((StmtOut × Out.Data) × Q)}
     {bad : StmtIn × In.Data → BadEventTree oracleRoles p}
@@ -241,7 +241,7 @@ from `relIn` to `relMid`, and `s₂` outside `bad₂` from `relMid` to `relOut`.
 `s₂` is complete from `relIn` to `relOut` outside the appended bad events. After the prefix
 transcript `tr₁`, those are the events of `bad₂` at the claim that `Choreo.evalClaim` recovers from
 `tr₁`. -/
-theorem bind {p₁ p₂ : OracleProtocol}
+theorem bind {p₁ p₂ : OracleProtocolSpec}
     {s₁ : StmtIn → Choreo .oracle (.base In) Mid P Q StmtMid p₁}
     {s₂ : StmtMid → Choreo .oracle (.base Mid) Out Q R StmtOut p₂}
     {relIn : Set ((StmtIn × In.Data) × P)} {relMid : Set ((StmtMid × Mid.Data) × Q)}
@@ -267,7 +267,7 @@ theorem bind {p₁ p₂ : OracleProtocol}
 /-- **Completeness after a deterministic prover update.** A deterministic prover update `step`
 that maps `relIn'` into `relIn` keeps completeness outside the same bad events. The bad events read
 the input claim, which the update does not change. -/
-theorem precompose {P' : Type} {p : OracleProtocol}
+theorem precompose {P' : Type} {p : OracleProtocolSpec}
     {s : StmtIn → Choreo .oracle (.base In) Out P Q StmtOut p}
     {relIn : Set ((StmtIn × In.Data) × P)} {relIn' : Set ((StmtIn × In.Data) × P')}
     {relOut : Set ((StmtOut × Out.Data) × Q)}

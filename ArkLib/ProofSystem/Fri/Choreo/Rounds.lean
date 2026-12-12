@@ -383,19 +383,19 @@ theorem eval_checkQueries {c₀ c : OracleScope} [inst : PrefixOf c₀ c]
 
 variable (F) in
 /-- The protocol of a fold round: a challenge in `F`, then an oracle word `F → F`. -/
-abbrev foldProtocol : OracleProtocol :=
-  OracleProtocol.challenge F
-    (OracleProtocol.oracle (F → F) OracleInterface.instFunction OracleProtocol.done)
+abbrev foldProtocolSpec : OracleProtocolSpec :=
+  OracleProtocolSpec.challenge F
+    (OracleProtocolSpec.oracle (F → F) OracleInterface.instFunction OracleProtocolSpec.done)
 
 variable (F) in
 /-- The protocol of the final fold: a challenge in `F`, then the final polynomial in the clear. -/
-abbrev finalProtocol : OracleProtocol :=
-  OracleProtocol.challenge F (OracleProtocol.message (CPolynomial F) fun _ => OracleProtocol.done)
+abbrev finalProtocolSpec : OracleProtocolSpec :=
+  OracleProtocolSpec.challenge F (OracleProtocolSpec.message (CPolynomial F) fun _ => OracleProtocolSpec.done)
 
 variable (n) in
 /-- The protocol of the query round: one challenge, `l` positions of the initial domain. -/
-abbrev queryProtocol (l : ℕ) : OracleProtocol :=
-  OracleProtocol.challenge (Fin l → Fin (2 ^ n)) OracleProtocol.done
+abbrev queryProtocolSpec (l : ℕ) : OracleProtocolSpec :=
+  OracleProtocolSpec.challenge (Fin l → Fin (2 ^ n)) OracleProtocolSpec.done
 
 /-- **Fold round `i`**, for `i < k`, from the history of `i + 1` words to the history of `i + 2`.
 The statement is the list `α` of the challenges so far and the prover's witness is its current
@@ -403,7 +403,7 @@ polynomial `p`. The verifier sends `β`, and the prover sends the evaluations of
 `fold s i p β` as the new word `g`. The round makes no checks: the query round checks the fold. -/
 def foldRound (i : Fin k) :
     OracleScript (Fin i → F) (historySlot F i).bundle (Fin (i + 1) → F)
-      (historySlot F (i + 1)).bundle (foldProtocol F) (CPolynomial F) (CPolynomial F) :=
+      (historySlot F (i + 1)).bundle (foldProtocolSpec F) (CPolynomial F) (CPolynomial F) :=
   protocol
     input α, oracles f, witness p
     verifier sends challenge β : F
@@ -415,7 +415,7 @@ and the verifier checks that `q` has degree less than `d`. The output statement 
 `k + 1` challenges with `q`. The history of `k + 1` words is forwarded. -/
 def finalFold (d : ℕ+) :
     OracleScript (Fin k → F) (historySlot F k).bundle ((Fin (k + 1) → F) × CPolynomial F)
-      (historySlot F k).bundle (finalProtocol F) (CPolynomial F) (CPolynomial F) :=
+      (historySlot F k).bundle (finalProtocolSpec F) (CPolynomial F) (CPolynomial F) :=
   protocol
     input α, oracles f, witness p
     verifier sends challenge β : F
@@ -430,7 +430,7 @@ erased at runtime. It makes the points that a query reads at each level distinct
 (`fiberPoint_injective`). -/
 def queryRound (l : ℕ) :
     OracleScript ((Fin (k + 1) → F) × CPolynomial F) (historySlot F k).bundle
-      ((Fin (k + 1) → F) × CPolynomial F) (historySlot F k).bundle (queryProtocol n l)
+      ((Fin (k + 1) → F) × CPolynomial F) (historySlot F k).bundle (queryProtocolSpec n l)
       (CPolynomial F) (CPolynomial F) :=
   protocol
     input (α, q), oracles f

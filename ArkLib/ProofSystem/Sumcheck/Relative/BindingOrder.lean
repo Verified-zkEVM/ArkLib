@@ -203,7 +203,7 @@ oracle: from a claim with `n` variables left in the language of plain Sum-check,
 Sum-check with no variables left. It is `sumcheck_completeness_top` with
 `language_oracleSummandRev`. -/
 theorem oracleSummandRev_sumcheck_completeness [Nontrivial R] (n : ℕ)
-    (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles (sumcheckProtocol R deg n))) :
+    (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles (sumcheckProtocolSpec R deg n))) :
     (Choreo.oracleReduction ((oracleSummandRev R deg).sumcheck D n)).completeness oracle
       {q | q.1 ∈ (oracleSummand R deg).language D n}
       {q | q.1 ∈ (oracleSummand R deg).language D 0} 0 := by
@@ -224,7 +224,7 @@ a finite commutative semiring satisfying `IsDomain R` and the challenges are uni
 theorem oracleSummandRev_sumcheck_rbrSoundness (n : ℕ) :
     (Choreo.oracleVerifier ((oracleSummandRev R deg).sumcheck D n)).rbrSoundness
       ((oracleSummand R deg).language D n) ((oracleSummand R deg).language D 0)
-      ⟨Choreo.uniformDraw (sumcheckProtocol R deg n)⟩ (sumcheckRbrError R deg n) := by
+      ⟨Choreo.uniformDraw (sumcheckProtocolSpec R deg n)⟩ (sumcheckRbrError R deg n) := by
   have h := (oracleSummandRev R deg).sumcheck_rbrSoundness D n
   rwa [language_oracleSummandRev, language_oracleSummandRev] at h
 
@@ -234,7 +234,7 @@ challenges are uniform: binding the last variable first costs no error. It is
 `sumcheck_soundness` with `language_oracleSummandRev`. -/
 theorem oracleSummandRev_sumcheck_soundness (n : ℕ) :
     (Choreo.oracleVerifier ((oracleSummandRev R deg).sumcheck D n)).soundness
-      (.ofStateless ⟨Choreo.uniformDraw (sumcheckProtocol R deg n)⟩)
+      (.ofStateless ⟨Choreo.uniformDraw (sumcheckProtocolSpec R deg n)⟩)
       ((oracleSummand R deg).language D n) ((oracleSummand R deg).language D 0)
       ((n : ℝ≥0∞) * (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) := by
   have h := (oracleSummandRev R deg).sumcheck_soundness D n
@@ -247,7 +247,7 @@ theorem oracleSummandRev_sumcheck_rbrKnowledgeSoundness (n : ℕ) :
     (Choreo.oracleVerifier ((oracleSummandRev R deg).sumcheck D n)).rbrKnowledgeSoundnessOfNodes
       (fun c (_ : Unit) => c ∈ (oracleSummand R deg).language D n)
       (fun _ _ out (_ : Unit) => out ∈ (oracleSummand R deg).language D 0)
-      ⟨Choreo.uniformDraw (sumcheckProtocol R deg n)⟩ (sumcheckRbrError R deg n) := by
+      ⟨Choreo.uniformDraw (sumcheckProtocolSpec R deg n)⟩ (sumcheckRbrError R deg n) := by
   have h := (oracleSummandRev R deg).sumcheck_rbrKnowledgeSoundness D n
   rwa [language_oracleSummandRev, language_oracleSummandRev] at h
 
@@ -352,7 +352,7 @@ oracle data whose constant summand is `S.poly c.2 o` at `r = sumcheckChallenges 
 challenges in draw order. It combines `eval_sumcheck_stmt`, `eval_sumcheck_data` and
 `eval_poly_fixStmts_fixOracles`. -/
 theorem eval_sumcheck_poly (n : ℕ) (W : Type) (c : R × S.Stmt n) (o : (S.Oracle n).Data)
-    (tr : OracleTranscript (sumcheckProtocol R deg n)) :
+    (tr : OracleTranscript (sumcheckProtocolSpec R deg n)) :
     (S.poly ((S.sumcheck D n W c).eval o tr).2.1.2 ((S.sumcheck D n W c).eval o tr).2.2).val.eval
         Fin.elim0 = (S.poly c.2 o).val.eval (sumcheckChallenges R deg n tr) := by
   rw [eval_sumcheck_stmt, eval_sumcheck_data]
@@ -362,7 +362,7 @@ theorem eval_sumcheck_poly (n : ℕ) (W : Type) (c : R × S.Stmt n) (o : (S.Orac
 rejected one, the list in the output statement from `(t, (x, l))` is `l` followed by the challenges
 `sumcheckChallenges R deg n tr` in draw order. -/
 theorem eval_sumcheck_recordChallenges_point (n : ℕ) (W : Type) (t : R) (x : S.Stmt n)
-    (l : List R) (o : (S.Oracle n).Data) (tr : OracleTranscript (sumcheckProtocol R deg n)) :
+    (l : List R) (o : (S.Oracle n).Data) (tr : OracleTranscript (sumcheckProtocolSpec R deg n)) :
     ((S.recordChallenges.sumcheck D n W (t, (x, l))).eval o tr).2.1.2.2 =
       l ++ List.ofFn (sumcheckChallenges R deg n tr) :=
   (congrArg Prod.snd (S.recordChallenges.eval_sumcheck_stmt D n W (t, (x, l)) o tr)).trans
@@ -372,7 +372,7 @@ theorem eval_sumcheck_recordChallenges_point (n : ℕ) (W : Type) (t : R) (x : S
 a rejected one, the list in the output statement from `(t, (x, l))` is the challenges
 `sumcheckChallenges R deg n tr` in the reverse of draw order, followed by `l`. -/
 theorem eval_sumcheck_recordChallengesRev_point (n : ℕ) (W : Type) (t : R) (x : S.Stmt n)
-    (l : List R) (o : (S.Oracle n).Data) (tr : OracleTranscript (sumcheckProtocol R deg n)) :
+    (l : List R) (o : (S.Oracle n).Data) (tr : OracleTranscript (sumcheckProtocolSpec R deg n)) :
     ((S.recordChallengesRev.sumcheck D n W (t, (x, l))).eval o tr).2.1.2.2 =
       (List.ofFn (sumcheckChallenges R deg n tr)).reverse ++ l :=
   (congrArg Prod.snd (S.recordChallengesRev.eval_sumcheck_stmt D n W (t, (x, l)) o tr)).trans
@@ -382,10 +382,10 @@ theorem eval_sumcheck_recordChallengesRev_point (n : ℕ) (W : Type) (t : R) (x 
 the claim `(t, (x, l))` on the transcript `tr` and outputs `out`, then the list of `out` is `l`
 followed by the challenges in draw order. -/
 theorem point_of_verifyWith_eq_some_recordChallenges {n : ℕ} {W : Type} {t : R} {x : S.Stmt n}
-    {l : List R} {o : (S.Oracle n).Data} {tr : OracleTranscript (sumcheckProtocol R deg n)}
+    {l : List R} {o : (S.Oracle n).Data} {tr : OracleTranscript (sumcheckProtocolSpec R deg n)}
     {out : R × S.recordChallenges.Stmt 0}
     (h : (Choreo.oracleVerifier (S.recordChallenges.sumcheck D n W)).verifyWith (t, (x, l))
-      (toView (sumcheckProtocol R deg n) tr) (o, viewMessages (sumcheckProtocol R deg n) tr) =
+      (toView (sumcheckProtocolSpec R deg n) tr) (o, viewMessages (sumcheckProtocolSpec R deg n) tr) =
         some out) :
     out.2.2 = l ++ List.ofFn (sumcheckChallenges R deg n tr) := by
   rw [S.recordChallenges.output_sumcheck_eq_of_verifyWith_eq_some D h]
@@ -396,9 +396,9 @@ accepts the claim `(t, (x, l))` on the transcript `tr` and outputs `out`, then t
 the challenges in the reverse of draw order, followed by `l`. -/
 theorem point_of_verifyWith_eq_some_recordChallengesRev {n : ℕ} {W : Type} {t : R}
     {x : S.Stmt n} {l : List R} {o : (S.Oracle n).Data}
-    {tr : OracleTranscript (sumcheckProtocol R deg n)} {out : R × S.recordChallengesRev.Stmt 0}
+    {tr : OracleTranscript (sumcheckProtocolSpec R deg n)} {out : R × S.recordChallengesRev.Stmt 0}
     (h : (Choreo.oracleVerifier (S.recordChallengesRev.sumcheck D n W)).verifyWith (t, (x, l))
-      (toView (sumcheckProtocol R deg n) tr) (o, viewMessages (sumcheckProtocol R deg n) tr) =
+      (toView (sumcheckProtocolSpec R deg n) tr) (o, viewMessages (sumcheckProtocolSpec R deg n) tr) =
         some out) :
     out.2.2 = (List.ofFn (sumcheckChallenges R deg n tr)).reverse ++ l := by
   rw [S.recordChallengesRev.output_sumcheck_eq_of_verifyWith_eq_some D h]
@@ -456,7 +456,7 @@ variable {d : ℕ} (D : Fin d → R)
 loop over `oracleSummand R deg` sends the input polynomial `f` to the constant `f(r)`, where
 `r = sumcheckChallenges R deg n tr` lists the challenges in draw order. -/
 theorem eval_sumcheck_oracleSummand_data (n : ℕ) (W : Type) (c : R × Unit) (f : Input R deg n)
-    (tr : OracleTranscript (sumcheckProtocol R deg n)) :
+    (tr : OracleTranscript (sumcheckProtocolSpec R deg n)) :
     (((oracleSummand R deg).sumcheck D n W c).eval f tr).2.2.val.eval Fin.elim0 =
       f.val.eval (sumcheckChallenges R deg n tr) :=
   (congrArg (fun o : Input R deg 0 => o.val.eval Fin.elim0)
@@ -468,7 +468,7 @@ loop over `oracleSummandRev R deg` sends the input polynomial `f` to the constan
 where `r = sumcheckChallenges R deg n tr` lists the challenges in draw order: the point of `f` is
 the challenges latest first. -/
 theorem eval_sumcheck_oracleSummandRev_data (n : ℕ) (W : Type) (c : R × Unit)
-    (f : Input R deg n) (tr : OracleTranscript (sumcheckProtocol R deg n)) :
+    (f : Input R deg n) (tr : OracleTranscript (sumcheckProtocolSpec R deg n)) :
     (((oracleSummandRev R deg).sumcheck D n W c).eval f tr).2.2.val.eval Fin.elim0 =
       f.val.eval (sumcheckChallenges R deg n tr ∘ Fin.rev) :=
   (congrArg (fun o : Input R deg 0 => o.val.eval Fin.elim0)
@@ -480,7 +480,7 @@ theorem eval_sumcheck_oracleSummandRev_data (n : ℕ) (W : Type) (c : R × Unit)
 and the recorded list `p`, where `p = sumcheckChallenges R deg n tr`: the recorded list is the
 point of `f`, in the order of its variables. -/
 theorem eval_sumcheck_oracleSummand_recordChallenges (n : ℕ) (W : Type) (t : R)
-    (f : Input R deg n) (tr : OracleTranscript (sumcheckProtocol R deg n)) :
+    (f : Input R deg n) (tr : OracleTranscript (sumcheckProtocolSpec R deg n)) :
     (((oracleSummand R deg).recordChallenges.sumcheck D n W (t, ((), []))).eval f tr).2.2.val.eval
         Fin.elim0 = f.val.eval (sumcheckChallenges R deg n tr) ∧
       (((oracleSummand R deg).recordChallenges.sumcheck D n W (t, ((), []))).eval f tr).2.1.2.2 =
@@ -494,7 +494,7 @@ theorem eval_sumcheck_oracleSummand_recordChallenges (n : ℕ) (W : Type) (t : R
 and the recorded list `p` reversed, where `p = sumcheckChallenges R deg n tr`: the recorded list
 is the point of `f` from its last variable to its first. -/
 theorem eval_sumcheck_oracleSummand_recordChallengesRev (n : ℕ) (W : Type) (t : R)
-    (f : Input R deg n) (tr : OracleTranscript (sumcheckProtocol R deg n)) :
+    (f : Input R deg n) (tr : OracleTranscript (sumcheckProtocolSpec R deg n)) :
     (((oracleSummand R deg).recordChallengesRev.sumcheck D n W (t, ((), []))).eval f
         tr).2.2.val.eval Fin.elim0 = f.val.eval (sumcheckChallenges R deg n tr) ∧
       (((oracleSummand R deg).recordChallengesRev.sumcheck D n W (t, ((), []))).eval f
@@ -508,7 +508,7 @@ theorem eval_sumcheck_oracleSummand_recordChallengesRev (n : ℕ) (W : Type) (t 
 `f(p)` and the recorded list `p` reversed, where `p = sumcheckChallenges R deg n tr ∘ Fin.rev`:
 the recorded list is the point of `f` from its last variable to its first. -/
 theorem eval_sumcheck_oracleSummandRev_recordChallenges (n : ℕ) (W : Type) (t : R)
-    (f : Input R deg n) (tr : OracleTranscript (sumcheckProtocol R deg n)) :
+    (f : Input R deg n) (tr : OracleTranscript (sumcheckProtocolSpec R deg n)) :
     (((oracleSummandRev R deg).recordChallenges.sumcheck D n W (t, ((), []))).eval f
         tr).2.2.val.eval Fin.elim0 = f.val.eval (sumcheckChallenges R deg n tr ∘ Fin.rev) ∧
       (((oracleSummandRev R deg).recordChallenges.sumcheck D n W (t, ((), []))).eval f
@@ -524,7 +524,7 @@ theorem eval_sumcheck_oracleSummandRev_recordChallenges (n : ℕ) (W : Type) (t 
 `f(p)` and the recorded list `p`, where `p = sumcheckChallenges R deg n tr ∘ Fin.rev`: the
 recorded list is the point of `f`, in the order of its variables. -/
 theorem eval_sumcheck_oracleSummandRev_recordChallengesRev (n : ℕ) (W : Type) (t : R)
-    (f : Input R deg n) (tr : OracleTranscript (sumcheckProtocol R deg n)) :
+    (f : Input R deg n) (tr : OracleTranscript (sumcheckProtocolSpec R deg n)) :
     (((oracleSummandRev R deg).recordChallengesRev.sumcheck D n W (t, ((), []))).eval f
         tr).2.2.val.eval Fin.elim0 = f.val.eval (sumcheckChallenges R deg n tr ∘ Fin.rev) ∧
       (((oracleSummandRev R deg).recordChallengesRev.sumcheck D n W (t, ((), []))).eval f

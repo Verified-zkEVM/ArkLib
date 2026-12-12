@@ -48,32 +48,32 @@ variable {F : Type} [CommRing F]
 /-! ### 1. The knowledge state function of the first step -/
 
 /-- The protocol of the first step: the witness oracle alone. -/
-abbrev commitProtocol (F : Type) : OracleProtocol :=
-  OracleProtocol.oracle F (witInterface F) OracleProtocol.done
+abbrev commitProtocolSpec (F : Type) : OracleProtocolSpec :=
+  OracleProtocolSpec.oracle F (witInterface F) OracleProtocolSpec.done
 
 /-- The knowledge state function of the first step, from its knowledge certificate. Before the
 message a witness is a square root of the claim. After the message `w` the root witness is `w`
 itself, and the output witness is `Unit`. -/
-def commitKnowledge : KnowledgeStateFunction oracleRoles (commitProtocol F)
+def commitKnowledge : KnowledgeStateFunction oracleRoles (commitProtocolSpec F)
     (F × OracleBundle.empty.Data) (fun _ _ => Unit) (fun _ => F) squareRel
     (fun stmt tr _ => (oracleVerifier (commitStep (F := F))).validAcceptance stmt tr
       {out | out ∈ committedLang}) :=
   RBRKnowledgeCert.toKnowledgeStateFunction squareRel _
     (attachWitnessCert (witInterface F) (L := committedLang) (fun _ _ _ h => h)
-      ⟨uniformDraw (commitProtocol F)⟩ 0)
+      ⟨uniformDraw (commitProtocolSpec F)⟩ 0)
 
 /-- `commitKnowledge` is locally bounded with error `0`. The first step has no challenges. -/
 theorem commitKnowledge_bounded :
-    (commitKnowledge (F := F)).LocallyBoundedOfNodes ⟨uniformDraw (commitProtocol F)⟩ 0 :=
+    (commitKnowledge (F := F)).LocallyBoundedOfNodes ⟨uniformDraw (commitProtocolSpec F)⟩ 0 :=
   fun stmt _ _ pathPrefix h history =>
     (attachWitnessCert (witInterface F) (L := committedLang) (fun _ _ _ h => h)
-      ⟨uniformDraw (commitProtocol F)⟩ 0 stmt).tree.stateAt_challengeBound pathPrefix h history
+      ⟨uniformDraw (commitProtocolSpec F)⟩ 0 stmt).tree.stateAt_challengeBound pathPrefix h history
 
 /-! ### 2. The extractor, computed -/
 
 /-- The output decoder of the first step: no claim, and the output witness `()` for every accepted
 output. -/
-def unitDecoder : Extractor.OutputDecoder (roles := oracleRoles) (protocol := commitProtocol F)
+def unitDecoder : Extractor.OutputDecoder (roles := oracleRoles) (protocol := commitProtocolSpec F)
     (ProverOut := fun _ => Unit) (WitOut := fun _ => Unit)
     (OracleVerifier.Output F (Committed F)) Unit where
   claim _ _ := none
@@ -83,16 +83,16 @@ def unitDecoder : Extractor.OutputDecoder (roles := oracleRoles) (protocol := co
 /-- The straight-line extractor of `commitKnowledge`, which decodes every output witness to
 `()`. -/
 abbrev commitExtractor :
-    Extractor.OracleStraightLine (commitProtocol F) (F × OracleBundle.empty.Data) F
+    Extractor.OracleStraightLine (commitProtocolSpec F) (F × OracleBundle.empty.Data) F
       (fun _ => Unit) :=
   (commitKnowledge (F := F)).oracleStraightLineExtractor fun _ _ _ => some ()
 
 /-- The transcript in which the prover sends `w`. -/
-def sent (w : F) : OracleTranscript (commitProtocol F) := ⟨w, ⟨⟩⟩
+def sent (w : F) : OracleTranscript (commitProtocolSpec F) := ⟨w, ⟨⟩⟩
 
 /-- The outcome of a run on the claim `x` in which the prover sends `w`: the verdict is the
 decision of the verifier of the first step at that transcript. -/
-def runOutcome (x w : F) : Outcome oracleRoles (commitProtocol F) (fun _ => Unit)
+def runOutcome (x w : F) : Outcome oracleRoles (commitProtocolSpec F) (fun _ => Unit)
     (OracleVerifier.Output F (Committed F)) :=
   ⟨sent w, (), (oracleVerifier (commitStep (F := F))).decisionOn (x, ()) (sent w)⟩
 
@@ -142,11 +142,11 @@ decoder `D` with decoded witness `Unit`, the verifier of the first step is class
 sound with the straight-line extractor `commitExtractor` and error `0`, from `squareRel` to the
 claims in `committedLang`. -/
 theorem commitStep_classicalKnowledgeSoundnessWith
-    {ProverOut : OracleTranscript (commitProtocol F) → Type}
+    {ProverOut : OracleTranscript (commitProtocolSpec F) → Type}
     (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
       (WitOut := fun _ => Unit) (OracleVerifier.Output F (Committed F)) Unit) :
     (oracleVerifier (commitStep (F := F))).classicalKnowledgeSoundnessWith
-      (.ofStateless ⟨uniformDraw (commitProtocol F)⟩) {z | squareRel z.1 z.2}
+      (.ofStateless ⟨uniformDraw (commitProtocolSpec F)⟩) {z | squareRel z.1 z.2}
       {z | z.1 ∈ committedLang} D commitExtractor 0 := by
   have h := OracleVerifier.classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundness
     (V := oracleVerifier (commitStep (F := F))) (inputRelation := {z | squareRel z.1 z.2})
@@ -210,7 +210,7 @@ theorem commitStages_budgetAtMost :
   leaf _ _ _ := le_rfl
 
 /-- `commitKnowledge` with the stage programs `commitStages`. -/
-def commitMeasured : MeasuredKnowledgeStateFunction Instr oracleRoles (commitProtocol F)
+def commitMeasured : MeasuredKnowledgeStateFunction Instr oracleRoles (commitProtocolSpec F)
     (F × OracleBundle.empty.Data) (fun _ _ => Unit) (fun _ => F) squareRel
     (fun stmt tr _ => (oracleVerifier (commitStep (F := F))).validAcceptance stmt tr
       {out | out ∈ committedLang}) where
@@ -219,19 +219,19 @@ def commitMeasured : MeasuredKnowledgeStateFunction Instr oracleRoles (commitPro
 
 /-- The program of the decoder `fun _ _ _ => some ()`, with one `decode` instruction. -/
 def commitDecodeProgram (_ : F × OracleBundle.empty.Data)
-    (_ : OracleTranscript (commitProtocol F)) :
+    (_ : OracleTranscript (commitProtocolSpec F)) :
     PFunctor.FreeM.BudgetedProgram (fun _ : Unit => some ()) (Instr → ℕ) :=
   instruction .decode _
 
 /-- The program that `commitExtractor` runs at a statement and transcript. -/
 abbrev commitProgram :
-    Extractor.StraightLineProgram oracleRoles (commitProtocol F) (F × OracleBundle.empty.Data) F
+    Extractor.StraightLineProgram oracleRoles (commitProtocolSpec F) (F × OracleBundle.empty.Data) F
       (fun _ => Unit) (Instr → ℕ) :=
   fun stmt tr => ((commitMeasured (F := F)).straightLineProgram commitDecodeProgram stmt tr).program
 
 /-- The budget of the measured Choreo theorem for the first step: the decoding budget, plus the
 leaf bound `0`, one `read` per move, and the root bound `0`. -/
-def commitBudget (stmt : F × OracleBundle.empty.Data) (tr : OracleTranscript (commitProtocol F)) :
+def commitBudget (stmt : F × OracleBundle.empty.Data) (tr : OracleTranscript (commitProtocolSpec F)) :
     Instr → ℕ :=
   (commitDecodeProgram stmt tr).budget +
     (0 + (completeSpine oracleRoles tr).length • Pi.single .read 1 + 0)
@@ -244,13 +244,13 @@ def runCost {A B : Type} (M : PFunctor.FreeM.MeasuredProgram A B (Instr → ℕ)
 
 /-- A decoder program that spends one `decode` instruction and finds no witness. -/
 def failingDecodeProgram (_ : F × OracleBundle.empty.Data)
-    (_ : OracleTranscript (commitProtocol F)) :
+    (_ : OracleTranscript (commitProtocolSpec F)) :
     PFunctor.FreeM.BudgetedProgram (fun _ : Unit => (none : Option Unit)) (Instr → ℕ) :=
   instruction .decode _
 
 /-- The program of `commitMeasured` with the failing decoder `failingDecodeProgram`. -/
 abbrev failingProgram :
-    Extractor.StraightLineProgram oracleRoles (commitProtocol F) (F × OracleBundle.empty.Data) F
+    Extractor.StraightLineProgram oracleRoles (commitProtocolSpec F) (F × OracleBundle.empty.Data) F
       (fun _ => Unit) (Instr → ℕ) :=
   fun stmt tr =>
     ((commitMeasured (F := F)).straightLineProgram failingDecodeProgram stmt tr).program
@@ -297,11 +297,11 @@ with the extractor `commitExtractor` and error `0`, from `squareRel` to the clai
 `committedLang`. The extractor returns the run of `commitProgram`, and every execution path of
 that program costs at most `commitBudget`. -/
 theorem commitStep_classicalKnowledgeSoundnessWithResources
-    {ProverOut : OracleTranscript (commitProtocol F) → Type}
+    {ProverOut : OracleTranscript (commitProtocolSpec F) → Type}
     (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
       (WitOut := fun _ => Unit) (OracleVerifier.Output F (Committed F)) Unit) :
     (oracleVerifier (commitStep (F := F))).classicalKnowledgeSoundnessWithResources
-      (.ofStateless ⟨uniformDraw (commitProtocol F)⟩) {z | squareRel z.1 z.2}
+      (.ofStateless ⟨uniformDraw (commitProtocolSpec F)⟩) {z | squareRel z.1 z.2}
       {z | z.1 ∈ committedLang} D commitExtractor 0 commitProgram commitBudget := by
   have h := classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness (k := 0) (e := 0)
     (inputRelation := {z | squareRel z.1 z.2}) (outputRelation := {z | z.1 ∈ committedLang})
@@ -309,7 +309,7 @@ theorem commitStep_classicalKnowledgeSoundnessWithResources
     commitStages_budgetAtMost (fun _ _ _ => some ()) commitDecodeProgram
     (fun _ _ _ _ _ _ _ hw => ⟨(), rfl, hw⟩) (fun _ => le_rfl) fun ⟨b, path⟩ =>
       (card_challengeNodesOn_sender (roles := oracleRoles) (a := OraclePos.oracle F _)
-        (next := fun _ => OracleProtocol.done) rfl b path).le
+        (next := fun _ => OracleProtocolSpec.done) rfl b path).le
   rw [zero_nsmul] at h
   exact h
 
@@ -321,11 +321,11 @@ variable [SampleableType F]
 decoded witness `Unit`, the verifier of the toy protocol is classically knowledge sound with every
 challenge drawn uniformly, with error `0`, from `squareRel` to the claims in `outLang`. -/
 theorem toy_classicalKnowledgeSoundness
-    {ProverOut : OracleTranscript (toyProtocol F) → Type}
+    {ProverOut : OracleTranscript (toyProtocolSpec F) → Type}
     (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
       (WitOut := fun _ => Unit) (OracleVerifier.Output (F × F) (Committed F)) Unit) :
     (oracleVerifier (toy (F := F))).classicalKnowledgeSoundness
-      (.ofStateless ⟨uniformDraw (toyProtocol F)⟩) {z | squareRel z.1 z.2} {z | z.1 ∈ outLang} D
+      (.ofStateless ⟨uniformDraw (toyProtocolSpec F)⟩) {z | squareRel z.1 z.2} {z | z.1 ∈ outLang} D
       0 :=
   AdversaryModel.knowledgeSoundness_mono
     (classicalKnowledgeSoundness_of_rbrKnowledgeSoundness (W := fun _ _ => Unit)
@@ -337,14 +337,14 @@ theorem toy_classicalKnowledgeSoundness
 /-- **Classical knowledge soundness of the plain toy verifier.** For every world `world` for the
 empty spec and every output decoder `D` with decoded witness `Unit`, the plain verifier of the toy
 protocol is classically knowledge sound against `world`, with challenges drawn by
-`challengeQueryImpl plainRoles (toyProtocol F).toPlain` and error `0`. -/
+`challengeQueryImpl plainRoles (toyProtocolSpec F).toPlain` and error `0`. -/
 theorem toy_toPlain_classicalKnowledgeSoundness
     (world : StatefulOracle unifSpec ([]ₒ : OracleSpec PEmpty.{1})) [Nonempty world.State]
-    {ProverOut : Transcript (toyProtocol F).toPlain → Type}
+    {ProverOut : Transcript (toyProtocolSpec F).toPlain → Type}
     (D : Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut)
       (WitOut := fun _ => Unit) (OracleVerifier.Output (F × F) (Committed F)) Unit) :
     (oracleVerifier (toy (F := F))).toPlain.classicalKnowledgeSoundness
-      (world.prod (.ofStateless (challengeQueryImpl plainRoles (toyProtocol F).toPlain)))
+      (world.prod (.ofStateless (challengeQueryImpl plainRoles (toyProtocolSpec F).toPlain)))
       {z | squareRel z.1 z.2} {z | z.1 ∈ outLang} D 0 :=
   AdversaryModel.knowledgeSoundness_mono
     (Verifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness_uniform (k := 1) (e := 0)
@@ -352,7 +352,7 @@ theorem toy_toPlain_classicalKnowledgeSoundness
         (relOut := fun _ _ out _ => out ∈ outLang) _ world toy_rbrKnowledgeSoundness_uniform)
       D (fun _ _ _ => some ()) (fun _ _ _ _ _ _ _ hw => ⟨(), rfl, hw⟩)
       (fun c => toy_error_le c.erase)
-      (fun path => (OracleProtocol.card_challengeNodesOn_pathOfPlain _ path).trans_le
+      (fun path => (OracleProtocolSpec.card_challengeNodesOn_pathOfPlain _ path).trans_le
         (toy_card_challengeNodesOn _)))
     (by simp)
 
@@ -395,7 +395,7 @@ theorem sumcheck_classicalKnowledgeSoundness
       (fun _ _ _ => some ()) (fun _ _ _ _ _ _ _ hw => ⟨(), rfl, hw⟩)
       (fun c => (sumcheckRbrError_le (ZMod 17) 1 2 c).trans_eq ?_) ?_) ?_
   · simp [ZMod.card]
-  · refine fun path => (card_challengeNodesOn_repeatDownProtocol_le 2 OracleProtocol.done
+  · refine fun path => (card_challengeNodesOn_repeatDownProtocolSpec_le 2 OracleProtocolSpec.done
       (fun _ => 1) 0 (fun _ path => ?_) (fun _ => le_rfl) path).trans_eq rfl
     rcases path with ⟨_, _, ⟨⟩⟩
     rw [card_challengeNodesOn_sender (h := rfl), card_challengeNodesOn_receiver (h := rfl),

@@ -21,8 +21,8 @@ namespace Interactive
 
 open PFunctor FreeM OracleComp OracleSpec
 
-variable {ι StmtIn : Type} {ambient : OracleSpec ι} {protocol : Protocol} {WitIn : Type}
-  {WitOut : Transcript (Protocol.narg (Path protocol)) → Type}
+variable {ι StmtIn : Type} {ambient : OracleSpec ι} {protocol : ProtocolSpec} {WitIn : Type}
+  {WitOut : Transcript (ProtocolSpec.narg (Path protocol)) → Type}
 
 local notation "World" => ambient + keyedChallengeSpec StmtIn protocol
 
@@ -69,7 +69,7 @@ theorem FiatShamir.completeFromLog_verifierLog [DecidableEq StmtIn]
   have hn := tr.challengeEntries_nodup.map (f := Prod.mk stmt) (Prod.mk_right_injective stmt)
   simpa only [List.map_map, Function.comp_def, key] using hn
 
-private theorem log_completeWith {κ : Type} {spec : OracleSpec κ} (protocol : Protocol)
+private theorem log_completeWith {κ : Type} {spec : OracleSpec κ} (protocol : ProtocolSpec)
     (path' : Path protocol)
     (draw : (q : ChallengeNode plainRoles protocol) → OracleComp spec (challengeSpec plainRoles
       protocol q))
@@ -117,7 +117,7 @@ theorem FiatShamir.withQueryLog_complete (stmt : StmtIn) (path : Path protocol) 
 /-- Turn a Fiat–Shamir extractor into an SR extractor by reconstructing the compiled verifier's
 log from the completed view and the SR decision log. Pass the SR prover log unchanged. -/
 def Extractor.StraightLine.toSR
-    (E : Extractor.StraightLine World (Protocol.narg (Path protocol)) StmtIn WitIn WitOut) :
+    (E : Extractor.StraightLine World (ProtocolSpec.narg (Path protocol)) StmtIn WitIn WitOut) :
     SRExtractor ambient StmtIn protocol WitIn (fun _ path => WitOut ⟨path, ()⟩) where
   extract stmt path view out proverLog decision :=
     E stmt ⟨path, ()⟩ out proverLog (FiatShamir.verifierLog stmt view decision)
@@ -127,7 +127,7 @@ completion entries in the verifier log. Pass the prover log and the world portio
 log to the SR extractor. Extraction fails when a completion entry is missing. -/
 def SRExtractor.toNARG [DecidableEq StmtIn] [DecidableEq (ChallengeNode plainRoles protocol)]
     (E : SRExtractor ambient StmtIn protocol WitIn (fun _ path => WitOut ⟨path, ()⟩)) :
-    Extractor.StraightLine World (Protocol.narg (Path protocol)) StmtIn WitIn WitOut :=
+    Extractor.StraightLine World (ProtocolSpec.narg (Path protocol)) StmtIn WitIn WitOut :=
   fun stmt ⟨path, ()⟩ out proverLog verifyLog =>
     match completeFromLog stmt path verifyLog with
     | none => failure
@@ -137,7 +137,7 @@ def SRExtractor.toNARG [DecidableEq StmtIn] [DecidableEq (ChallengeNode plainRol
 and prover log. The extractor makes no queries ([CO25, Definition 3.14]). -/
 def FiatShamir.deterministicExtractor
     (f : (stmt : StmtIn) → Path protocol → QueryLog World → Option WitIn) :
-    Extractor.StraightLine World (Protocol.narg (Path protocol)) StmtIn WitIn WitOut :=
+    Extractor.StraightLine World (ProtocolSpec.narg (Path protocol)) StmtIn WitIn WitOut :=
   fun stmt tr _ log _ => OptionT.mk (pure (f stmt tr.1 log))
 
 /-- Translating a deterministic extractor to SR gives the trace-only deterministic extractor. -/

@@ -37,32 +37,32 @@ def inputData (hidden : Nat) : ∀ _ : Bool, Nat
   answer m _ := m.1
 
 /-- The prefix sends one pair oracle. -/
-@[instance_reducible] def firstProtocol : OracleProtocol :=
+@[instance_reducible] def firstProtocolSpec : OracleProtocolSpec :=
   .liftBind (.oracle (Nat × Nat) firstInterface) (fun _ => .pure ⟨⟩)
 
 /-- The suffix samples a challenge, then sends one scalar oracle. -/
-@[instance_reducible] def secondProtocol : OracleProtocol :=
+@[instance_reducible] def secondProtocolSpec : OracleProtocolSpec :=
   .liftBind (.challenge Nat) (fun _ =>
     .liftBind (.oracle Nat OracleInterface.instDefault) (fun _ => .pure ⟨⟩))
 
 /-- The prefix oracle send followed by the challenged suffix. -/
-abbrev combined : OracleProtocol := firstProtocol.append (fun _ => secondProtocol)
+abbrev combined : OracleProtocolSpec := firstProtocolSpec.append (fun _ => secondProtocolSpec)
 
 /-- One exported scalar oracle. -/
 @[instance_reducible] def exported : OracleBundle :=
   OracleBundle.ofIndexed (fun _ : PUnit => Nat) fun _ => OracleInterface.instDefault
 
 /-- The prefix bundle on its only path. -/
-abbrev prefixBundle := pathBundle inputs firstProtocol ⟨⟨⟩, ⟨⟩⟩
+abbrev prefixBundle := pathBundle inputs firstProtocolSpec ⟨⟨⟩, ⟨⟩⟩
 
 /-- Export input slot `false` plus the observable coordinate of the prefix message. -/
 def exportMap : OracleMap prefixBundle exported where
   f x _ := (show Nat from x.1 false) + (show Nat × Nat from x.2.1).1
   impl.toFun _ := do
     let a : Nat ←
-      (OracleMap.fst inputs (oracleMessageBundle firstProtocol ⟨⟨⟩, ⟨⟩⟩)).impl ⟨false, ()⟩
+      (OracleMap.fst inputs (oracleMessageBundle firstProtocolSpec ⟨⟨⟩, ⟨⟩⟩)).impl ⟨false, ()⟩
     let b : Nat ←
-      (OracleMap.snd inputs (oracleMessageBundle firstProtocol ⟨⟨⟩, ⟨⟩⟩)).impl (.inl ())
+      (OracleMap.snd inputs (oracleMessageBundle firstProtocolSpec ⟨⟨⟩, ⟨⟩⟩)).impl (.inl ())
     pure (a + b)
   law x q := by
     rfl
@@ -79,7 +79,7 @@ def exportTraceHandler (old hidden visible secret : Nat) :
     modify (· ++ [label])
     pure (prefixBundle.answer
       ((fun b => if b then hidden else old),
-        oracleMessages firstProtocol ⟨(visible, secret), ⟨⟩⟩) q)
+        oracleMessages firstProtocolSpec ⟨(visible, secret), ⟨⟩⟩) q)
 
 /-- Every exported request reads the visible input followed by the sent oracle, exactly once.
 The complete trace omits label 1, so the hidden input is never queried, even and in particular
@@ -98,29 +98,29 @@ theorem exportMap_hidden_not_queried (old hidden visible secret : Nat) :
 
 /-- The prefix decision returns the observable coordinate of its message. -/
 def prefixVerifier :
-    OracleVerifier firstProtocol Unit Nat inputs exported where
+    OracleVerifier firstProtocolSpec Unit Nat inputs exported where
   verify _ v := by
     rcases v with ⟨⟨⟩, ⟨⟩⟩
     change OptionT (OracleComp prefixBundle.spec) Nat
     exact do
-      let n : Nat ← pathLift inputs (protocol := firstProtocol) ⟨⟨⟩, ⟨⟩⟩ (.inl ())
+      let n : Nat ← pathLift inputs (protocol := firstProtocolSpec) ⟨⟨⟩, ⟨⟩⟩ (.inl ())
       pure n
   outputMap _ v := by
     rcases v with ⟨⟨⟩, ⟨⟩⟩
     exact exportMap
 
 /-- The suffix bundle on its only shape path. -/
-abbrev suffixBundle := pathBundle exported secondProtocol ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩
+abbrev suffixBundle := pathBundle exported secondProtocolSpec ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩
 
 /-- The suffix reads the export and its own message, and accepts when they agree. On acceptance
 it claims the prefix's returned value together with its own message. -/
-def suffixVerifier : OracleVerifier secondProtocol Nat (Nat × Nat) exported exported where
+def suffixVerifier : OracleVerifier secondProtocolSpec Nat (Nat × Nat) exported exported where
   verify stmt v := by
     rcases v with ⟨_, ⟨⟨⟩, ⟨⟩⟩⟩
     change OptionT (OracleComp suffixBundle.spec) (Nat × Nat)
     exact OptionT.mk do
       let e : Nat ← liftM (suffixBundle.spec.query (.inl ⟨⟨⟩, ()⟩))
-      let m : Nat ← pathLift exported (protocol := secondProtocol) ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩ (.inl ())
+      let m : Nat ← pathLift exported (protocol := secondProtocolSpec) ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩ (.inl ())
       pure (if e = m then some (stmt, m) else none)
   outputMap _ v := OracleMap.fst _ _
 
@@ -128,7 +128,7 @@ def suffixVerifier : OracleVerifier secondProtocol Nat (Nat × Nat) exported exp
 def compatible : OracleVerifier.OutputCompatibility prefixVerifier (fun _ => suffixVerifier) where
   outputMap stmt v :=
     (suffixVerifier.outputMap 0
-      (Generic.Transcript.split firstProtocol (fun _ => secondProtocol) v).2).comp
+      (Generic.Transcript.split firstProtocolSpec (fun _ => secondProtocolSpec) v).2).comp
       (OracleVerifier.suffixRoute prefixVerifier stmt v)
   agrees _ _ _ _ _ := rfl
 
@@ -137,14 +137,14 @@ def composed := prefixVerifier.append (fun _ => suffixVerifier) compatible
 
 /-- The prefix prover requests 1, sends `(20, secret)`, and keeps `secret` as private memory. -/
 def prefixProver (secret : Nat) :
-    OracleProverStrategy unifSpec firstProtocol (fun _ => Nat) := do
+    OracleProverStrategy unifSpec firstProtocolSpec (fun _ => Nat) := do
   let _ ← request 1
   pure ⟨(20, secret), pure secret⟩
 
 /-- The suffix prover requests 20 at the seam. After the challenge it requests 50, echoes the
 challenge, and keeps `memory + challenge + answer` as private output. -/
 def suffixProver (memory : Nat) :
-    OracleComp unifSpec (OracleProverStrategy unifSpec secondProtocol (fun _ => Nat)) := do
+    OracleComp unifSpec (OracleProverStrategy unifSpec secondProtocolSpec (fun _ => Nat)) := do
   let _ ← request 20
   pure (pure fun c => do
     let answer ← request 50
@@ -185,12 +185,12 @@ example (hidden secret : Nat) : resultSummary hidden secret =
   rfl
 
 /-- A fresh pair is sent before the suffix's public-coin challenge. -/
-@[instance_reducible] def closingSuffix : OracleProtocol :=
+@[instance_reducible] def closingSuffix : OracleProtocolSpec :=
   .liftBind (.oracle (Nat × Nat) firstInterface) (fun _ =>
     .liftBind (.challenge Nat) (fun _ => .pure ⟨⟩))
 
 /-- The prefix send followed by the fresh send and challenge, in that order. -/
-abbrev closingProtocol := firstProtocol.append (fun _ => closingSuffix)
+abbrev closingProtocolSpec := firstProtocolSpec.append (fun _ => closingSuffix)
 
 /-- OracleBundle after the fresh pair and challenge. -/
 abbrev closingBundle := pathBundle exported closingSuffix ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩
@@ -226,12 +226,12 @@ def closingCompatible :
     OracleVerifier.OutputCompatibility prefixVerifier (fun _ => closingVerifier) where
   outputMap stmt view :=
     (closingVerifier.outputMap 0
-      (Generic.Transcript.split firstProtocol (fun _ => closingSuffix) view).2).comp
+      (Generic.Transcript.split firstProtocolSpec (fun _ => closingSuffix) view).2).comp
         (OracleVerifier.suffixRoute prefixVerifier stmt view)
   agrees _ _ _ _ _ := rfl
 
 /-- Both concrete pairs are sent before the challenge is received; private memory survives. -/
-def closingProver (secret : Nat) : OracleProverStrategy unifSpec closingProtocol (fun _ => Nat) :=
+def closingProver (secret : Nat) : OracleProverStrategy unifSpec closingProtocolSpec (fun _ => Nat) :=
   Generic.ProverStrategy.append (s₂ := fun _ => closingSuffix)
     (do
       let _ ← request 1
@@ -243,7 +243,7 @@ def closingProver (secret : Nat) : OracleProverStrategy unifSpec closingProtocol
         pure (memory + (show Nat from challenge) + answer.val)⟩))
 
 /-- The challenge service answers 23 without querying the input or either sent pair. -/
-def closingHandler : QueryImpl (unifSpec + challengeSpec oracleRoles closingProtocol)
+def closingHandler : QueryImpl (unifSpec + challengeSpec oracleRoles closingProtocolSpec)
     (StateM (List Nat)) where
   toFun
   | .inl tag => do modify (· ++ [tag]); pure (Fin.last tag)
@@ -283,28 +283,28 @@ prefix and suffix transcripts, the routed prefix data is the prefix transcript's
 message. -/
 
 /-- The prefix transcript with observable value 20 and a private second coordinate. -/
-def prefixTranscript (secret : Nat) : OracleTranscript firstProtocol := ⟨(20, secret), ⟨⟩⟩
+def prefixTranscript (secret : Nat) : OracleTranscript firstProtocolSpec := ⟨(20, secret), ⟨⟩⟩
 
 /-- The suffix transcript with challenge 23 and scalar message 23. -/
-def suffixTranscript : OracleTranscript secondProtocol :=
+def suffixTranscript : OracleTranscript secondProtocolSpec :=
   ⟨(23 : Nat), ⟨(23 : Nat), ⟨⟩⟩⟩
 
 example (hidden secret : Nat) :
-    (⟨(Generic.Transcript.split firstProtocol (fun _ => secondProtocol)
-        (toView combined (Generic.Transcript.append firstProtocol (fun _ => secondProtocol)
+    (⟨(Generic.Transcript.split firstProtocolSpec (fun _ => secondProtocolSpec)
+        (toView combined (Generic.Transcript.append firstProtocolSpec (fun _ => secondProtocolSpec)
             (prefixTranscript secret) suffixTranscript))).1,
       (OracleVerifier.prefixRoute (inputOracles := inputs)
-        (toView combined (Generic.Transcript.append firstProtocol (fun _ => secondProtocol)
+        (toView combined (Generic.Transcript.append firstProtocolSpec (fun _ => secondProtocolSpec)
             (prefixTranscript secret) suffixTranscript))).f
         (inputData hidden, viewMessages combined
-          (Generic.Transcript.append firstProtocol (fun _ => secondProtocol)
+          (Generic.Transcript.append firstProtocolSpec (fun _ => secondProtocolSpec)
             (prefixTranscript secret) suffixTranscript))⟩ :
-      (view : ViewTranscript firstProtocol) ×
-        (pathBundle inputs firstProtocol view.path).Data) =
-      ⟨toView firstProtocol (prefixTranscript secret),
-        (inputData hidden, viewMessages firstProtocol (prefixTranscript secret))⟩ :=
+      (view : ViewTranscript firstProtocolSpec) ×
+        (pathBundle inputs firstProtocolSpec view.path).Data) =
+      ⟨toView firstProtocolSpec (prefixTranscript secret),
+        (inputData hidden, viewMessages firstProtocolSpec (prefixTranscript secret))⟩ :=
   OracleVerifier.prefixRoute_viewMessages (inputOracles := inputs) (protocol₂ := fun _ =>
-    secondProtocol)
+    secondProtocolSpec)
     (inputData hidden)
     (prefixTranscript secret) suffixTranscript
 
@@ -350,7 +350,7 @@ example {m : Type → Type v} [Monad m] [LawfulMonad m] [MonadLiftT Id m] [Lawfu
 
 /-- Split execution uses input bundles, statements and output oracle bundles in `Type`, against a
 prover over any oracle specification. -/
-example {protocol₁ : OracleProtocol} {protocol₂ : Path protocol₁ → OracleProtocol}
+example {protocol₁ : OracleProtocolSpec} {protocol₂ : Path protocol₁ → OracleProtocolSpec}
     {inputOracles : OracleBundle} {StmtIn : Type}
     {StmtOut : Type} {U : Type}
     {middle : OracleBundle}

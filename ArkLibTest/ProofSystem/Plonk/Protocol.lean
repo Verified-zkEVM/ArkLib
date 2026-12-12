@@ -63,7 +63,7 @@ permutation residual computes `0 - 1 + 10 = 9` and rejects.
 
 ## Implementation notes
 
-The challenges come from the sampler `Choreo.uniformDraw (plonkProtocol ix)`. Its calls to the
+The challenges come from the sampler `Choreo.uniformDraw (plonkProtocolSpec ix)`. Its calls to the
 uniform-selection oracle are answered from a fixed list of numbers, `listCoins`. Each field
 challenge is then the next number of the list. The decision log interprets the compiled program of
 `Choreo.oracleVerifier (plonk ix)` with a handler that records each query before it answers it
@@ -137,7 +137,7 @@ def wires : Wires ix := Plonk.Assembly.honestWires ix.domain ix.cs ix.hℓ x fun
 challenges drawn by `Choreo.uniformDraw` from the numbers `coins`. -/
 def outcome (coins : List ℕ) :=
   (simulateQ listCoins
-    (simulateQ (QueryImpl.id' unifSpec + QueryImpl.mk (Choreo.uniformDraw (plonkProtocol ix)))
+    (simulateQ (QueryImpl.id' unifSpec + QueryImpl.mk (Choreo.uniformDraw (plonkProtocolSpec ix)))
       ((Choreo.oracleReduction (plonk ix)).runOutcome x () wires))).run' coins
 
 -- The challenges are `(β, γ) = (1, 4)`, `α = 3` and `ζ = 5`, and the verifier accepts.
@@ -167,11 +167,11 @@ inductive Read where
   deriving DecidableEq, Repr
 
 /-- The oracle bundle that the decision program of `plonk ix` queries on the path of `v`. -/
-abbrev viewBundle (v : ViewTranscript (plonkProtocol ix)) : OracleBundle :=
-  pathBundle OracleBundle.empty (plonkProtocol ix) v.path
+abbrev viewBundle (v : ViewTranscript (plonkProtocolSpec ix)) : OracleBundle :=
+  pathBundle OracleBundle.empty (plonkProtocolSpec ix) v.path
 
 /-- Answer the queries of the decision program from `data` and record each one. -/
-def loggingAnswer (v : ViewTranscript (plonkProtocol ix)) (data : (viewBundle v).Data) :
+def loggingAnswer (v : ViewTranscript (plonkProtocolSpec ix)) (data : (viewBundle v).Data) :
     QueryImpl (viewBundle v).spec (StateM (List Read)) where
   toFun
   | .inl q => nomatch q
@@ -188,9 +188,9 @@ def loggingAnswer (v : ViewTranscript (plonkProtocol ix)) (data : (viewBundle v)
 
 /-- Interpret the compiled decision program of `plonk ix` on the view of `tr`, answering its
 queries from the oracle messages of `tr`. The result is the verdict and the query log. -/
-def decisionLog (tr : OracleTranscript (plonkProtocol ix)) :=
-  let v := toView (plonkProtocol ix) tr
-  ((simulateQ (loggingAnswer v ((), viewMessages (plonkProtocol ix) tr))
+def decisionLog (tr : OracleTranscript (plonkProtocolSpec ix)) :=
+  let v := toView (plonkProtocolSpec ix) tr
+  ((simulateQ (loggingAnswer v ((), viewMessages (plonkProtocolSpec ix) tr))
     ((Choreo.oracleVerifier (plonk ix)).verify x v)).run [] : Id _)
 
 -- At `ζ = 5` the program reads the three wires at `5`, then `Z` at `5` and at `ωζ = 12`, then the
@@ -207,9 +207,9 @@ the extraction game does: a rejected verdict gives no witness, and an accepted v
 result of the extractor. The extractors of PLONK draw no coins, and the empty list answers any
 coin they might draw. -/
 def extractOnVerdict {W α : Type}
-    (E : Extractor.OracleStraightLine (plonkProtocol ix) ((Fin 1 → F) × OracleBundle.empty.Data)
+    (E : Extractor.OracleStraightLine (plonkProtocolSpec ix) ((Fin 1 → F) × OracleBundle.empty.Data)
       W (fun _ => Unit))
-    (tr : OracleTranscript (plonkProtocol ix)) (verdict : Option α) : Option W :=
+    (tr : OracleTranscript (plonkProtocolSpec ix)) (verdict : Option α) : Option W :=
   match verdict with
   | none => none
   | some _ => ((simulateQ listCoins (E (x, ()) tr ()).run).run' [] : Id _)
@@ -228,7 +228,7 @@ def wireCoeffs (a : Wires ix) : List (Array F) :=
     (extractOnVerdict (plonkCircuitExtractor ix) run.1 run.2.2).map List.ofFn)
 
 /-- The honest transcript with the challenge `α = 4` in place of `α = 3`. -/
-def tamperedTranscript : OracleTranscript (plonkProtocol ix) :=
+def tamperedTranscript : OracleTranscript (plonkProtocolSpec ix) :=
   let tr := (outcome [1, 4, 3, 5]).1
   plonkTranscript ix wires (1, 4) tr.2.2.1 4 tr.2.2.2.2.1 5
 
@@ -246,7 +246,7 @@ def tamperedTranscript : OracleTranscript (plonkProtocol ix) :=
 assignment `x₁ = 2`, with the challenges drawn from the numbers `coins`. -/
 def circuitOutcome (coins : List ℕ) :=
   (simulateQ listCoins
-    (simulateQ (QueryImpl.id' unifSpec + QueryImpl.mk (Choreo.uniformDraw (plonkProtocol ix)))
+    (simulateQ (QueryImpl.id' unifSpec + QueryImpl.mk (Choreo.uniformDraw (plonkProtocolSpec ix)))
       ((Choreo.oracleReduction (plonkCircuit ix)).runOutcome x () fun _ => 2))).run' coins
 
 -- From the private assignment `x₁ = 2`, the prover interpolates the wires `1`, `1`, `10 + 8X`, the
@@ -310,12 +310,12 @@ challenges drawn from the numbers `coins`. -/
 def signOutcome (coins : List ℕ) :=
   (simulateQ listCoins
     (simulateQ
-      (QueryImpl.id' unifSpec + QueryImpl.mk (Choreo.uniformDraw (plonkProtocol signIndex)))
+      (QueryImpl.id' unifSpec + QueryImpl.mk (Choreo.uniformDraw (plonkProtocolSpec signIndex)))
       ((Choreo.oracleReduction (plonk signIndex)).runOutcome Fin.elim0 () zeroWires))).run'
     coins
 
 /-- The transcript of the sign fixture at `(β, γ, α, ζ) = (1, 4, 1, 2)`. -/
-def signTranscript : OracleTranscript (plonkProtocol signIndex) := (signOutcome [1, 4, 1, 2]).1
+def signTranscript : OracleTranscript (plonkProtocolSpec signIndex) := (signOutcome [1, 4, 1, 2]).1
 
 /-- The honest accumulator of the sign fixture. -/
 def signZ : CPolynomial.DegreeLT K signIndex.N := signTranscript.2.2.1
@@ -355,17 +355,17 @@ def signZ : CPolynomial.DegreeLT K signIndex.N := signTranscript.2.2.1
 
 /-! ### The node errors of `ZMod 17` -/
 
-/-- The challenge node `(β, γ)` of `plonkProtocol ix`. A node records the position of a move,
+/-- The challenge node `(β, γ)` of `plonkProtocolSpec ix`. A node records the position of a move,
 not its value, and the branch after an oracle message or a challenge is `()`. -/
-def βγNode : ChallengeNode oracleRoles (plonkProtocol ix) :=
+def βγNode : ChallengeNode oracleRoles (plonkProtocolSpec ix) :=
   ⟨.inr ⟨(), .inl ⟨⟩⟩, rfl⟩
 
-/-- The challenge node `α` of `plonkProtocol ix`, after the wires, `(β, γ)` and `Z`. -/
-def αNode : ChallengeNode oracleRoles (plonkProtocol ix) :=
+/-- The challenge node `α` of `plonkProtocolSpec ix`, after the wires, `(β, γ)` and `Z`. -/
+def αNode : ChallengeNode oracleRoles (plonkProtocolSpec ix) :=
   ⟨.inr ⟨(), .inr ⟨(), .inr ⟨(), .inl ⟨⟩⟩⟩⟩, rfl⟩
 
-/-- The challenge node `ζ` of `plonkProtocol ix`, after the wires, `(β, γ)`, `Z`, `α` and `t`. -/
-def ζNode : ChallengeNode oracleRoles (plonkProtocol ix) :=
+/-- The challenge node `ζ` of `plonkProtocolSpec ix`, after the wires, `(β, γ)`, `Z`, `α` and `t`. -/
+def ζNode : ChallengeNode oracleRoles (plonkProtocolSpec ix) :=
   ⟨.inr ⟨(), .inr ⟨(), .inr ⟨(), .inr ⟨(), .inr ⟨(), .inl ⟨⟩⟩⟩⟩⟩⟩, rfl⟩
 
 -- With `N = 2` and `|F| = 17`, the composed error of `plonk_rbrSoundness` is

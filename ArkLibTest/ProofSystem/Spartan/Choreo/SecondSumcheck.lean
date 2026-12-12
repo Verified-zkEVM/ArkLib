@@ -160,8 +160,8 @@ example : ((10, (x, ρ, ⟨[4, 7], rfl⟩)), restricted) ∈ H.language ![0, 1] 
 /-! ### Checked Sum-check over the batched summand -/
 
 /-- The challenge handler of one Sum-check round with degree bound `2`, which answers `r`. -/
-def roundChallenge (r : F) (c : ChallengeNode oracleRoles (roundProtocol F 2)) :
-    Id (challengeSpec oracleRoles (roundProtocol F 2) c) :=
+def roundChallenge (r : F) (c : ChallengeNode oracleRoles (roundProtocolSpec F 2)) :
+    Id (challengeSpec oracleRoles (roundProtocolSpec F 2) c) :=
   match c with
   | ⟨.inl ⟨⟩, h⟩ => nomatch h
   | ⟨.inr ⟨_, .inl ⟨⟩⟩, _⟩ => pure r
@@ -169,10 +169,10 @@ def roundChallenge (r : F) (c : ChallengeNode oracleRoles (roundProtocol F 2)) :
 
 /-- The challenge handler of checked Sum-check with two rounds of degree bound `2`, which answers
 `4` and then `7`. The final check draws no challenge. -/
-def challenges : QueryImpl (challengeSpec oracleRoles (checkedSumcheckProtocol F 2 2)) Id where
-  toFun := combineDraw oracleRoles (sumcheckProtocol F 2 2) _
-    (combineDraw oracleRoles (roundProtocol F 2) _ (roundChallenge 4) fun _ =>
-      combineDraw oracleRoles (roundProtocol F 2) _ (roundChallenge 7) fun _ c => nomatch c.val)
+def challenges : QueryImpl (challengeSpec oracleRoles (checkedSumcheckProtocolSpec F 2 2)) Id where
+  toFun := combineDraw oracleRoles (sumcheckProtocolSpec F 2 2) _
+    (combineDraw oracleRoles (roundProtocolSpec F 2) _ (roundChallenge 4) fun _ =>
+      combineDraw oracleRoles (roundProtocolSpec F 2) _ (roundChallenge 7) fun _ c => nomatch c.val)
     fun _ c => c.val.elim
 
 /-- The public coins, which the honest prover never reads. -/

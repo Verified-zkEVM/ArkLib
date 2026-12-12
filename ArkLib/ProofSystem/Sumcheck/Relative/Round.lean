@@ -97,7 +97,7 @@ after `r` is drawn. The output oracle map depends only on `r`, and the output or
 `(S.fixOracle r).f o` also depends on `o` (`outputMap_round`). -/
 def round (k : ℕ) (W : Type := Unit) :
     Choreo.OracleScript (R × S.Stmt (k + 1)) (S.Oracle (k + 1)) (R × S.Stmt k) (S.Oracle k)
-      (roundProtocol R deg) W W :=
+      (roundProtocolSpec R deg) W W :=
   protocol
     input (t, x), oracles o
     prover sends g : Message R deg := roundMessage deg D (S.poly x o)
@@ -130,15 +130,15 @@ path are the input oracles and the empty bundle, `(S.Oracle (k + 1)).sum OracleB
 map reads neither the claim nor `g`. Its output data `(S.fixOracle r).f o` depends on `r` and on
 the input oracle data `o`. -/
 def roundOutputMap (k : ℕ) :
-    (v : ViewTranscript (roundProtocol R deg)) →
-      OracleMap (pathBundle (S.Oracle (k + 1)) (roundProtocol R deg) v.path) (S.Oracle k)
+    (v : ViewTranscript (roundProtocolSpec R deg)) →
+      OracleMap (pathBundle (S.Oracle (k + 1)) (roundProtocolSpec R deg) v.path) (S.Oracle k)
   | ⟨_, r, ⟨⟩⟩ => (S.fixOracle r).comp (OracleMap.fst _ _)
 
 omit [Nontrivial R] in
 /-- **The output oracle data of a round.** On a view with the challenge `r = v.2.1`, the output
 map of the round sends the input oracle data `data.1` to `(S.fixOracle r).f data.1`. -/
-theorem roundOutputMap_f (k : ℕ) (v : ViewTranscript (roundProtocol R deg))
-    (data : (pathBundle (S.Oracle (k + 1)) (roundProtocol R deg) v.path).Data) :
+theorem roundOutputMap_f (k : ℕ) (v : ViewTranscript (roundProtocolSpec R deg))
+    (data : (pathBundle (S.Oracle (k + 1)) (roundProtocolSpec R deg) v.path).Data) :
     (S.roundOutputMap k v).f data = (S.fixOracle v.2.1).f data.1 := by
   rcases v with ⟨g, r, ⟨⟩⟩
   rfl
@@ -190,7 +190,7 @@ theorem round_perfectlyComplete (k : ℕ) {W : Type}
 `S.relation D inv (k + 1)` to `S.relation D inv k` (`round_perfectlyComplete`). -/
 theorem round_completeness (k : ℕ) {W : Type}
     (inv : (k : ℕ) → S.Stmt k → (S.Oracle k).Data → W → Prop) (hinv : S.IsFixInvariant inv)
-    (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles (roundProtocol R deg))) :
+    (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles (roundProtocolSpec R deg))) :
     (Choreo.oracleReduction (S.round D k W)).completeness oracle
       (S.relation D inv (k + 1)) (S.relation D inv k) 0 :=
   (S.round_perfectlyComplete D k inv hinv).completeness oracle

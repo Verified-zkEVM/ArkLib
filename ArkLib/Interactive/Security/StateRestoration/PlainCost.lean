@@ -18,7 +18,7 @@ namespace Interactive
 open PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec
 open scoped ENNReal
 
-variable {ι StmtIn : Type} {ambient : OracleSpec ι} {protocol : Protocol} {StmtOut : Type}
+variable {ι StmtIn : Type} {ambient : OracleSpec ι} {protocol : ProtocolSpec} {StmtOut : Type}
   {Out : StmtIn → Path protocol → Type}
 
 /-- Charge each keyed query by its node error. The prover's coins and the world are free. -/
@@ -27,7 +27,7 @@ def srQueryWeight (ε : ChallengeNode plainRoles protocol → ℝ≥0∞) :
   Sum.elim (fun _ => 0) (Sum.elim (fun _ => 0) (fun key => ε key.2))
 
 private theorem completeWith_cost {κ : Type} {spec : OracleSpec κ}
-    (cost : CostModel spec ℝ≥0∞) (protocol : Protocol) (path : Path protocol)
+    (cost : CostModel spec ℝ≥0∞) (protocol : ProtocolSpec) (path : Path protocol)
     (draw : (c : ChallengeNode plainRoles protocol) → OracleComp spec (challengeSpec plainRoles
       protocol c))
     (ε : ChallengeNode plainRoles protocol → ℝ≥0∞)

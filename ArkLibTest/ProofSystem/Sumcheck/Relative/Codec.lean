@@ -172,8 +172,8 @@ def f : Input F 1 2 :=
     CMvPolynomial.X 0 * CMvPolynomial.X 1, by decide +kernel⟩
 
 /-- The challenge handler of one round with the codec `C`, which answers `r`. -/
-def roundChallenge (r : F) (c : ChallengeNode oracleRoles C.roundProtocol) :
-    Id (challengeSpec oracleRoles C.roundProtocol c) :=
+def roundChallenge (r : F) (c : ChallengeNode oracleRoles C.roundProtocolSpec) :
+    Id (challengeSpec oracleRoles C.roundProtocolSpec c) :=
   match c with
   | ⟨.inl ⟨⟩, h⟩ => nomatch h
   | ⟨.inr ⟨_, .inl ⟨⟩⟩, _⟩ => pure r
@@ -182,9 +182,9 @@ def roundChallenge (r : F) (c : ChallengeNode oracleRoles C.roundProtocol) :
 /-- The challenge handler of the two-round loop with the codec `C`, which answers `r₀` and then
 `r₁`. -/
 def loopChallenges (r₀ r₁ : F) :
-    QueryImpl (challengeSpec oracleRoles (C.sumcheckProtocol 2)) Id where
-  toFun := combineDraw oracleRoles C.roundProtocol _ (roundChallenge r₀) fun _ =>
-    combineDraw oracleRoles C.roundProtocol _ (roundChallenge r₁) fun _ c => nomatch c.val
+    QueryImpl (challengeSpec oracleRoles (C.sumcheckProtocolSpec 2)) Id where
+  toFun := combineDraw oracleRoles C.roundProtocolSpec _ (roundChallenge r₀) fun _ =>
+    combineDraw oracleRoles C.roundProtocolSpec _ (roundChallenge r₁) fun _ c => nomatch c.val
 
 /-- The public coins, which the honest prover never reads. -/
 def coins : QueryImpl unifSpec Id where
@@ -194,7 +194,7 @@ def coins : QueryImpl unifSpec Id where
 about `f`, with challenge `r`. -/
 def runRound (t r : F) :=
   simulateQ (coins + (⟨roundChallenge r⟩ :
-      QueryImpl (challengeSpec oracleRoles C.roundProtocol) Id))
+      QueryImpl (challengeSpec oracleRoles C.roundProtocolSpec) Id))
     ((Choreo.oracleReduction (S.roundWith D C 1)).runOutcome (t, ()) f ())
 
 /-- Run the honest prover of the two-round loop with the codec `C` against its verifier on the
@@ -240,7 +240,7 @@ theorem coeffWeight_one : (Rule.grid D).coeffWeight (deg := 1) 1 = 1 :=
 /-- **Completeness of the loop with `omitCoeff 1`**: the codec is lawful for the Boolean rule
 (`Codec.omitCoeff_lawful_iff`). -/
 example (n : ℕ)
-    (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles (C.sumcheckProtocol n))) :
+    (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles (C.sumcheckProtocolSpec n))) :
     (Choreo.oracleReduction (S.sumcheckWith D C n)).completeness oracle
       (S.relation D (W := Unit) ⊤ n) (S.relation D ⊤ 0) 0 :=
   S.sumcheckWith_completeness D C ((Codec.omitCoeff_lawful_iff 1 _).mpr coeffWeight_one) n ⊤
@@ -250,7 +250,7 @@ example (n : ℕ)
 the codec. -/
 example (n : ℕ) :
     (Choreo.oracleVerifier (S.sumcheckWith D C n)).soundness
-      (.ofStateless ⟨Choreo.uniformDraw (C.sumcheckProtocol n)⟩) (S.language D n)
+      (.ofStateless ⟨Choreo.uniformDraw (C.sumcheckProtocolSpec n)⟩) (S.language D n)
       (S.language D 0) ((n : ℝ≥0∞) * (((1 : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞)) := by
   exact_mod_cast S.sumcheckWith_soundness D C n
 

@@ -357,7 +357,7 @@ end Mono
 
 section Plain
 
-variable {ι : Type} {ambient : OracleSpec ι} {protocol : Protocol} {StmtIn StmtOut : Type}
+variable {ι : Type} {ambient : OracleSpec ι} {protocol : ProtocolSpec} {StmtIn StmtOut : Type}
   {WitIn DecodedWit : Type} {ProverOut WitOut : Transcript protocol → Type}
   {W : StmtIn → Transcript protocol → Type}
 
@@ -394,7 +394,7 @@ escape of `G` at an outcome whose verdict, if it accepts, is a valid acceptance 
 theorem Verifier.prEvent_experiment_le_of_escape
     (V : Verifier ambient protocol StmtIn StmtOut) (world : StatefulOracle unifSpec ambient)
     (draw : QueryImpl (challengeSpec plainRoles protocol) ProbComp)
-    (G : ∀ {t : Protocol}, (pathPrefix : Cursor.Spine protocol t) →
+    (G : ∀ {t : ProtocolSpec}, (pathPrefix : Cursor.Spine protocol t) →
       PartialTranscriptAt plainRoles pathPrefix → Prop)
     (ε : ChallengeNode plainRoles protocol → ℝ≥0∞)
     (localBound : ∀ a next (pathPrefix : Cursor.Spine protocol (.liftBind a next))
@@ -543,7 +543,7 @@ end Plain
 
 section Oracle
 
-variable {protocol : OracleProtocol} {StmtIn StmtOut : Type}
+variable {protocol : OracleProtocolSpec} {StmtIn StmtOut : Type}
   {inputOracles outputOracles : OracleBundle} {WitIn DecodedWit : Type}
   {ProverOut WitOut : OracleTranscript protocol → Type}
   {W : StmtIn × inputOracles.Data → OracleTranscript protocol → Type}

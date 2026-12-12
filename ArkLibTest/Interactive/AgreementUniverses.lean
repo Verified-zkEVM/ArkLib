@@ -18,7 +18,7 @@ open PFunctor FreeM Interactive Interaction Interactive.OracleVerifier OracleCom
 namespace Interactive.AgreementUniversesTests
 
 variable {StmtIn : Type} {I : Type}
-  {protocol protocol' : OracleProtocol} {A : I → Type}
+  {protocol protocol' : OracleProtocolSpec} {A : I → Type}
   {StmtOut : Type} {O : ∀ i, OracleInterface (A i)}
   {outputOracles : OracleBundle}
   {V V' : OracleVerifier protocol StmtIn StmtOut (.ofIndexed A O) outputOracles}

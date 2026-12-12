@@ -35,7 +35,7 @@ def inputs : OracleBundle :=
 def inputData : inputs.Data := fun _ => 7
 
 /-- A prover message `Bool`, then two oracle sends of equal signature. -/
-def tree : OracleProtocol :=
+def tree : OracleProtocolSpec :=
   .liftBind (.message Bool) fun _ =>
     .liftBind (.oracle (Nat × Nat) interface) fun _ =>
       .liftBind (.oracle (Nat × Nat) interface) fun _ => .pure ⟨⟩
@@ -78,7 +78,7 @@ example (hidden₁ hidden₂ : Nat) :
   · exact i.elim
 
 /-- An oracle node whose carrier is uninhabited. -/
-def impossible : OracleProtocol :=
+def impossible : OracleProtocolSpec :=
   .liftBind (.oracle Empty OracleInterface.instDefault) fun _ => .pure ⟨⟩
 
 -- RunSourcesExample RS3, restated: the path through an `Empty` oracle node and its oracle index
@@ -96,12 +96,12 @@ A prover message `Bool` selects the suffix shape: one oracle send, or a `Unit` m
 two sends. The messages keep private coordinates, and all same-signature oracles stay distinct. -/
 
 /-- A prover message `Bool`, then one oracle send. -/
-def firstTree : OracleProtocol :=
+def firstTree : OracleProtocolSpec :=
   .liftBind (.message Bool) fun _ =>
     .liftBind (.oracle (Nat × Nat) interface) fun _ => .pure ⟨⟩
 
 /-- The suffix shape selected by the prefix message. -/
-def secondTree : Path firstTree → OracleProtocol
+def secondTree : Path firstTree → OracleProtocolSpec
   | ⟨true, _⟩ => .liftBind (.oracle (Nat × Nat) interface) fun _ => .pure ⟨⟩
   | ⟨false, _⟩ => .liftBind (.message Unit) fun _ =>
       .liftBind (.oracle (Nat × Nat) interface) fun _ =>

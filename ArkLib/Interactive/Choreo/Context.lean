@@ -38,8 +38,8 @@ interpreter `eval` needs no probability or oracle simulation. Its checks have na
 first-order data, so erasure (`ArkLib.Interactive.Choreo.Erase`) can turn each check into a
 `check` step of a plain script.
 
-**Modes.** `Choreo.Mode` is `.plain` for scripts of plain protocols (`Protocol`) and `.oracle`
-for scripts of oracle protocols (`OracleProtocol`). One script type covers both modes.
+**Modes.** `Choreo.Mode` is `.plain` for scripts of plain protocols (`ProtocolSpec`) and `.oracle`
+for scripts of oracle protocols (`OracleProtocolSpec`). One script type covers both modes.
 
 ## Main definitions
 
@@ -58,7 +58,7 @@ for scripts of oracle protocols (`OracleProtocol`). One script type covers both 
 * `VerifierComp.sumFin`: a verifier sum over `Fin d`.
 * `Choreo.Mode`: the protocol mode, with its move polynomial `Mode.Poly`, roles `Mode.roles` and
   protocol type `Mode.Tree`. The unification hints `Mode.treeOracle` and `Mode.treePlain` let Lean
-  infer the mode from an `OracleProtocol` or a `Protocol` where it expects a `Mode.Tree`.
+  infer the mode from an `OracleProtocolSpec` or a `ProtocolSpec` where it expects a `Mode.Tree`.
 
 ## Main statements
 
@@ -88,8 +88,8 @@ for scripts of oracle protocols (`OracleProtocol`). One script type covers both 
   relating them. The same handle term therefore serves `eval` (through `f`) and `run` (through
   `impl`).
 * `Mode.Poly .plain` reduces to `PlainPoly` and `Mode.Poly .oracle` to `OraclePoly`, so
-  `Mode.Tree .plain` is definitionally `Protocol` and `Mode.Tree .oracle` is definitionally
-  `OracleProtocol`.
+  `Mode.Tree .plain` is definitionally `ProtocolSpec` and `Mode.Tree .oracle` is definitionally
+  `OracleProtocolSpec`.
 -/
 @[expose] public section
 
@@ -571,9 +571,9 @@ Lean elaborates `for x in l do body` without `let mut` to such a loop, with
 
 end VerifierComp
 
-/-! ### Protocol mode (`Choreo.Mode`) -/
+/-! ### Mode of a protocol spec (`Choreo.Mode`) -/
 
-/-- Protocol mode: plain protocols (`PlainPoly`, `plainRoles`) or oracle protocols (`OraclePoly`,
+/-- Mode of a protocol spec: plain (`PlainPoly`, `plainRoles`) or oracle (`OraclePoly`,
 `oracleRoles`). -/
 inductive Mode : Type where
   /-- Plain protocols: every message is sent in the clear. -/
@@ -585,8 +585,8 @@ deriving DecidableEq, Repr
 namespace Mode
 
 /-- Move polynomial functor of a mode. Because `Mode.Poly .plain` reduces to `PlainPoly` and
-`Mode.Poly .oracle` reduces to `OraclePoly`, `Tree .plain` is definitionally `Protocol` and
-`Tree .oracle` is definitionally `OracleProtocol`. -/
+`Mode.Poly .oracle` reduces to `OraclePoly`, `Tree .plain` is definitionally `ProtocolSpec` and
+`Tree .oracle` is definitionally `OracleProtocolSpec`. -/
 @[reducible]
 def Poly : Mode → PFunctor.{1, 0}
   | .plain => PlainPoly
@@ -598,35 +598,36 @@ def roles : (m : Mode) → PFunctor.Lens m.Poly rolePoly0
   | .plain => plainRoles
   | .oracle => oracleRoles
 
-/-- Protocol tree type of a mode (`Protocol` for `.plain`, `OracleProtocol` for `.oracle`). -/
+/-- Protocol spec type of a mode (`ProtocolSpec` for `.plain`, `OracleProtocolSpec` for
+`.oracle`). -/
 abbrev Tree (m : Mode) : Type 1 := FreeM m.Poly Unit
 
-/-- Lean infers the mode `.oracle` from an `OracleProtocol` where it expects a `Tree m`. Unifying
-`Tree ?m` with `OracleProtocol` would otherwise fail: it reduces to `Mode.Poly ?m =?= OraclePoly`,
+/-- Lean infers the mode `.oracle` from an `OracleProtocolSpec` where it expects a `Tree m`. Unifying
+`Tree ?m` with `OracleProtocolSpec` would otherwise fail: it reduces to `Mode.Poly ?m =?= OraclePoly`,
 and Lean cannot see that only `.oracle` solves it. With this hint, a family
-`fun i => p i : ℕ → OracleProtocol` fills an argument of type `ℕ → m.Tree` before anything else
+`fun i => p i : ℕ → OracleProtocolSpec` fills an argument of type `ℕ → m.Tree` before anything else
 fixes `m`, as in the `protocol` clause of a `repeat` line. -/
 unif_hint treeOracle (m : Mode) where
   m =?= Mode.oracle
-  ⊢ Tree m =?= OracleProtocol
+  ⊢ Tree m =?= OracleProtocolSpec
 
-/-- Lean infers the mode `.plain` from a `Protocol` where it expects a `Tree m`, as
+/-- Lean infers the mode `.plain` from a `ProtocolSpec` where it expects a `Tree m`, as
 `treeOracle` does for `.oracle`. -/
 unif_hint treePlain (m : Mode) where
   m =?= Mode.plain
-  ⊢ Tree m =?= Protocol
+  ⊢ Tree m =?= ProtocolSpec
 
 /-- A public prover message of type `X`, followed by `rest`, as a protocol of mode `m`. -/
 @[reducible]
 def message : (m : Mode) → (X : Type) → (X → m.Tree) → m.Tree
-  | .plain, X, rest => Protocol.message X rest
-  | .oracle, X, rest => OracleProtocol.message X rest
+  | .plain, X, rest => ProtocolSpec.message X rest
+  | .oracle, X, rest => OracleProtocolSpec.message X rest
 
 /-- A verifier challenge of type `C`, followed by `rest`, as a protocol of mode `m`. -/
 @[reducible]
 def challenge : (m : Mode) → (C : Type) → m.Tree → m.Tree
-  | .plain, C, rest => Protocol.challenge C rest
-  | .oracle, C, rest => OracleProtocol.challenge C rest
+  | .plain, C, rest => ProtocolSpec.challenge C rest
+  | .oracle, C, rest => OracleProtocolSpec.challenge C rest
 
 end Mode
 

@@ -203,7 +203,7 @@ passes through `eraseOracle` before the draw receives it, so two histories that 
 oracle messages give the same draw. A view draw may still read earlier public messages and
 challenges, and an effectful draw may still use its ambient handler; this restriction says nothing
 about the challenge distribution. -/
-def PrefixDraw.ofView {m : Type → Type vDraw} {protocol : OracleProtocol}
+def PrefixDraw.ofView {m : Type → Type vDraw} {protocol : OracleProtocolSpec}
     (draw : PrefixDraw viewRoles m protocol) : PrefixDraw oracleRoles m protocol :=
   fun pathPrefix h history => cast (congrArg m (move_viewRoles_of_receiver h))
     (draw pathPrefix ((owner_viewRoles _).trans h) (PartialTranscriptAt.mapMoves oracleRoles
@@ -211,7 +211,7 @@ def PrefixDraw.ofView {m : Type → Type vDraw} {protocol : OracleProtocol}
       history))
 
 /-- The draw at an oracle prefix is the view draw at the erased prefix. -/
-theorem prefixSampleAt_ofView {m : Type → Type vDraw} {protocol : OracleProtocol}
+theorem prefixSampleAt_ofView {m : Type → Type vDraw} {protocol : OracleProtocolSpec}
     (draw : PrefixDraw viewRoles m protocol) {a next} (pathPrefix : Cursor.Spine protocol
       (.liftBind a next))
     (h : owner oracleRoles a = .receiver) (history : PartialTranscriptAt oracleRoles pathPrefix) :
@@ -221,7 +221,7 @@ theorem prefixSampleAt_ofView {m : Type → Type vDraw} {protocol : OracleProtoc
           (PartialTranscriptAt.mapMoves oracleRoles eraseOracle pathPrefix history)) := rfl
 
 /-- A node-indexed oracle draw as a view draw. It ignores the history. -/
-def PrefixDraw.ofNodesView {m : Type → Type vDraw} [Functor m] {protocol : OracleProtocol}
+def PrefixDraw.ofNodesView {m : Type → Type vDraw} [Functor m] {protocol : OracleProtocolSpec}
     (draw : (c : ChallengeNode oracleRoles protocol) → m (challengeSpec oracleRoles protocol c)) :
     PrefixDraw viewRoles m protocol :=
   fun pathPrefix h _ => cast (congrArg m (move_viewRoles_of_receiver
@@ -231,7 +231,7 @@ def PrefixDraw.ofNodesView {m : Type → Type vDraw} [Functor m] {protocol : Ora
 
 /-- A node-indexed oracle draw factors through the verifier's view. -/
 theorem PrefixDraw.ofView_ofNodesView {m : Type → Type vDraw} [Functor m]
-    {protocol : OracleProtocol}
+    {protocol : OracleProtocolSpec}
     (draw : (c : ChallengeNode oracleRoles protocol) → m (challengeSpec oracleRoles protocol c)) :
     (PrefixDraw.ofView (PrefixDraw.ofNodesView draw) : PrefixDraw oracleRoles m protocol) =
       (fun {a next} => PrefixDraw.ofNodes oracleRoles draw (a := a) (next := next)) := by

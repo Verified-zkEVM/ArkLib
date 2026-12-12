@@ -70,7 +70,7 @@ def roundSegment (k : ℕ)
     (ht : t.Free) :
     (c : StageChain.Composed (R × S.Stmt (k + 1)) (S.Oracle (k + 1)) (R × S.Stmt 0)
       (S.Oracle 0)) × c.Free :=
-  StageChain.Composed.consFreeSeg (roundProtocol R deg) (Choreo.oracleVerifier (S.round D k))
+  StageChain.Composed.consFreeSeg (roundProtocolSpec R deg) (Choreo.oracleVerifier (S.round D k))
     (draw R deg) (Choreo.oracleAccepts (S.round D k)) (S.roundOutputMap k)
     (S.outputMap_round D k) t ht
 
@@ -110,7 +110,7 @@ theorem card_challengeNodesOn_chain (m : ℕ)
     (path : PFunctor.FreeM.Path (chain S D m).chain.protocol) :
     (challengeNodesOn oracleRoles (chain S D m).chain.protocol path).card ≤ m := by
   simpa using card_challengeNodesOn_countdown_le (fun k => (chain S D k).chain.protocol)
-    (fun _ => roundProtocol R deg) (fun _ => rfl) (fun _ => 1) 0
+    (fun _ => roundProtocolSpec R deg) (fun _ => rfl) (fun _ => 1) 0
     (fun _ path => by
       rcases path with ⟨g, r, ⟨⟩⟩
       rw [card_challengeNodesOn_sender rfl, card_challengeNodesOn_receiver rfl,
@@ -124,7 +124,7 @@ def headSegment (m k : ℕ)
     (ht : t.Free) :
     (c : StageChain.Composed (R × S.Stmt (m + (k + 1))) (S.Oracle (m + (k + 1))) (R × S.Stmt m)
       (S.Oracle m)) × c.Free :=
-  StageChain.Composed.consFreeSeg (roundProtocol R deg)
+  StageChain.Composed.consFreeSeg (roundProtocolSpec R deg)
     (Choreo.oracleVerifier (S.round D (m + k))) (draw R deg)
     (Choreo.oracleAccepts (S.round D (m + k))) (S.roundOutputMap (m + k))
     (S.outputMap_round D (m + k)) t ht
@@ -244,7 +244,7 @@ theorem card_challengeNodesOn_head (m k : ℕ)
     (path : PFunctor.FreeM.Path (head S D m k).chain.protocol) :
     (challengeNodesOn oracleRoles (head S D m k).chain.protocol path).card ≤ k := by
   simpa using card_challengeNodesOn_countdown_le (fun k => (head S D m k).chain.protocol)
-    (fun _ => roundProtocol R deg) (fun _ => rfl) (fun _ => 1) 0
+    (fun _ => roundProtocolSpec R deg) (fun _ => rfl) (fun _ => 1) 0
     (fun _ path => by
       rcases path with ⟨g, r, ⟨⟩⟩
       rw [card_challengeNodesOn_sender rfl, card_challengeNodesOn_receiver rfl,
@@ -351,8 +351,8 @@ def f : Input F 1 2 :=
     CMvPolynomial.X 0 * CMvPolynomial.X 1, by decide +kernel⟩
 
 /-- The challenge handler of one round, which answers `r`. -/
-def roundChallenge (r : F) (c : ChallengeNode oracleRoles (roundProtocol F 1)) :
-    Id (challengeSpec oracleRoles (roundProtocol F 1) c) :=
+def roundChallenge (r : F) (c : ChallengeNode oracleRoles (roundProtocolSpec F 1)) :
+    Id (challengeSpec oracleRoles (roundProtocolSpec F 1) c) :=
   match c with
   | ⟨.inl ⟨⟩, h⟩ => nomatch h
   | ⟨.inr ⟨_, .inl ⟨⟩⟩, _⟩ => pure r
@@ -360,9 +360,9 @@ def roundChallenge (r : F) (c : ChallengeNode oracleRoles (roundProtocol F 1)) :
 
 /-- The challenge handler of one round followed by no stages, which answers `r`. -/
 def oneRoundChallenges (r : F)
-    (c : ChallengeNode oracleRoles ((roundProtocol F 1).append fun _ => .pure ⟨⟩)) :
-    Id (challengeSpec oracleRoles ((roundProtocol F 1).append fun _ => .pure ⟨⟩) c) :=
-  combineDraw oracleRoles (roundProtocol F 1) (fun _ => .pure ⟨⟩) (roundChallenge r)
+    (c : ChallengeNode oracleRoles ((roundProtocolSpec F 1).append fun _ => .pure ⟨⟩)) :
+    Id (challengeSpec oracleRoles ((roundProtocolSpec F 1).append fun _ => .pure ⟨⟩) c) :=
+  combineDraw oracleRoles (roundProtocolSpec F 1) (fun _ => .pure ⟨⟩) (roundChallenge r)
     (fun _ c => nomatch c.val) c
 
 /-- The challenge handler of `twoPart 1 1`, which answers `r₀` in the head and `r₁` in the
@@ -440,7 +440,7 @@ abbrev cellSlot (_ : PUnit) : OracleBundle :=
 @[instance_reducible] def cells : OracleBundle := OracleBundle.indexed cellSlot
 
 /-- The protocol with no rounds. -/
-abbrev noRounds : OracleProtocol := .pure ⟨⟩
+abbrev noRounds : OracleProtocolSpec := .pure ⟨⟩
 
 /-- The protocol with no rounds has no challenges. -/
 def noRoundsDraw : (c : ChallengeNode oracleRoles noRounds) →

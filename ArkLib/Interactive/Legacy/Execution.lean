@@ -27,12 +27,12 @@ Verifier embeddings place verifier queries in the world slot.
 namespace Interactive.Legacy
 
 open Interaction
-open PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec ProtocolSpec
+open PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec _root_.ProtocolSpec
 
-variable {ι : Type} {oSpec : OracleSpec ι} {n : ℕ} {pSpec : ProtocolSpec n}
+variable {ι : Type} {oSpec : OracleSpec ι} {n : ℕ} {pSpec : _root_.ProtocolSpec n}
 
 /-- Send shared-oracle queries to the left summand of the legacy ambient spec. -/
-def liftShared (oSpec : OracleSpec ι) (pSpec : ProtocolSpec n) :
+def liftShared (oSpec : OracleSpec ι) (pSpec : _root_.ProtocolSpec n) :
     QueryImpl oSpec (OracleComp (oSpec + [pSpec.Challenge]ₒ)) :=
   (QueryImpl.id' (oSpec + [pSpec.Challenge]ₒ)).restrictLeft
 
@@ -79,7 +79,7 @@ variable {StmtIn WitIn StmtOut WitOut : Type}
 /-- At a plain message node, the sampler's end returns, without effect, the sampler's end on the
 subtree chosen by the message. -/
 theorem samplerEnd_message {M : Type → Type} [Monad M] (T : Type)
-    (rest : PlainPoly.B (plainPos .P_to_V T) → Protocol)
+    (rest : PlainPoly.B (plainPos .P_to_V T) → ProtocolSpec)
     (draw : (c : ChallengeNode plainRoles (.liftBind (plainPos .P_to_V T) rest)) →
       M (challengeSpec plainRoles (.liftBind (plainPos .P_to_V T) rest) c)) :
     samplerEnd plainRoles (.liftBind (plainPos .P_to_V T) rest) draw =
@@ -89,7 +89,7 @@ theorem samplerEnd_message {M : Type → Type} [Monad M] (T : Type)
 /-- At a plain challenge node, the sampler's end draws the challenge with `draw` and pairs it
 with the sampler's end on the subtree it chooses. -/
 theorem samplerEnd_challenge {M : Type → Type} [Monad M] (T : Type)
-    (rest : PlainPoly.B (plainPos .V_to_P T) → Protocol)
+    (rest : PlainPoly.B (plainPos .V_to_P T) → ProtocolSpec)
     (draw : (c : ChallengeNode plainRoles (.liftBind (plainPos .V_to_P T) rest)) →
       M (challengeSpec plainRoles (.liftBind (plainPos .V_to_P T) rest) c)) :
     samplerEnd plainRoles (.liftBind (plainPos .V_to_P T) rest) draw =
@@ -102,7 +102,7 @@ every direction `D` and therefore applies at the node `plainPos (pSpec.dir j) _`
 theorem step_counterpartFirst_roundSlot {β : Type}
     (P : _root_.Prover oSpec StmtIn WitIn StmtOut WitOut pSpec) (j : Fin n)
     (D : Direction) (hD : pSpec.dir j = D)
-    (rest : PlainPoly.B (plainPos D (pSpec.«Type» j)) → Protocol)
+    (rest : PlainPoly.B (plainPos D (pSpec.«Type» j)) → ProtocolSpec)
     (draw : (c : ChallengeNode plainRoles (.liftBind (plainPos D (pSpec.«Type» j)) rest)) →
       OracleComp (oSpec + [pSpec.Challenge]ₒ)
         (challengeSpec plainRoles (.liftBind (plainPos D (pSpec.«Type» j)) rest) c))
@@ -154,7 +154,7 @@ whose draw at this node is the legacy challenge, is `processRound j` followed by
 theorem runWith_roundSlot {β Out : Type}
     (P : _root_.Prover oSpec StmtIn WitIn StmtOut WitOut pSpec) (j : Fin n)
     (D : Direction) (hD : pSpec.dir j = D)
-    (rest : PlainPoly.B (plainPos D (pSpec.«Type» j)) → Protocol)
+    (rest : PlainPoly.B (plainPos D (pSpec.«Type» j)) → ProtocolSpec)
     (q : (x : Move plainRoles (plainPos D (pSpec.«Type» j))) → P.PrvState j.succ →
       Interactive.ProverStrategy oSpec (rest (plainRoles.toFunB _ x)) (fun _ => Out))
     (draw : (c : ChallengeNode plainRoles (.liftBind (plainPos D (pSpec.«Type» j)) rest)) →
@@ -237,7 +237,7 @@ def observeWith (order : Schedule)
 
 /-- The legacy result of a plain reduction: the prover's transcript and outputs with the
 verifier's output statement, or `none` when the verifier rejects. -/
-abbrev LegacyResult (pSpec : ProtocolSpec n) (StmtOut WitOut : Type) :=
+abbrev LegacyResult (pSpec : _root_.ProtocolSpec n) (StmtOut WitOut : Type) :=
   Option ((FullTranscript pSpec × StmtOut × WitOut) × StmtOut)
 
 /-- Forget the rejected run and decode the transcript of an accepted one. -/
@@ -365,7 +365,7 @@ theorem stateless_query_inr (impl : QueryImpl ambient (StateT σ ProbComp))
 the two schedules give the same distribution of output and final state, for every prover. -/
 theorem distEqFrom_runWith (impl : QueryImpl ambient (StateT σ ProbComp))
     (chImpl : QueryImpl chal ProbComp) :
-    (protocol : Protocol) → {ProverOut : Transcript protocol → Type} →
+    (protocol : ProtocolSpec) → {ProverOut : Transcript protocol → Type} →
     (p : Focal plainRoles (OracleComp (ambient + chal)) protocol ProverOut) →
     (draw : (c : ChallengeNode plainRoles protocol) →
       OracleComp (ambient + chal) (challengeSpec plainRoles protocol c)) →
@@ -411,7 +411,7 @@ def Layout.challengeReindex (L : Layout pSpec) (oSpec : OracleSpec ι) :
     ⟨L.draw (challengeOracle oSpec pSpec) 0 n (Nat.zero_add n)⟩
 
 /-- Answer the challenge queries of the plain tree with the legacy challenge oracle. -/
-abbrev challengeReindex (oSpec : OracleSpec ι) (pSpec : ProtocolSpec n) :
+abbrev challengeReindex (oSpec : OracleSpec ι) (pSpec : _root_.ProtocolSpec n) :
     QueryImpl (oSpec + challengeSpec plainRoles (protocol pSpec))
       (OracleComp (oSpec + [pSpec.Challenge]ₒ)) :=
   (plainLayout pSpec).challengeReindex oSpec
@@ -662,7 +662,7 @@ observer of the sampler. -/
 theorem pureObservers_roundSlot {Out : Type}
     (P : _root_.Prover oSpec StmtIn WitIn StmtOut WitOut pSpec) (hP : PureChallengeSlots P)
     (j : Fin n) (D : Direction) (hD : pSpec.dir j = D)
-    (rest : PlainPoly.B (plainPos D (pSpec.«Type» j)) → Protocol)
+    (rest : PlainPoly.B (plainPos D (pSpec.«Type» j)) → ProtocolSpec)
     (q : (x : Move plainRoles (plainPos D (pSpec.«Type» j))) → P.PrvState j.succ →
       Interactive.ProverStrategy oSpec (rest (plainRoles.toFunB _ x)) (fun _ => Out))
     (draw : (c : ChallengeNode plainRoles (.liftBind (plainPos D (pSpec.«Type» j)) rest)) →
@@ -827,7 +827,7 @@ theorem run_withLogging_verifierWithCoins {α : Type} (x : OracleComp ambient α
       QueryImpl (unifSpec + ambient) (OracleComp (unifSpec + (ambient + chal)))) (.inr q)
 
 /-- Give a coin-using extractor the public parts of the combined legacy logs. -/
-def combinedExtractor {n : ℕ} {pSpec : ProtocolSpec n} {StmtIn WIn WOut : Type}
+def combinedExtractor {n : ℕ} {pSpec : _root_.ProtocolSpec n} {StmtIn WIn WOut : Type}
     (E : _root_.Extractor.StraightlineWithCoins ambient StmtIn WIn WOut pSpec) :
     _root_.Extractor.Straightline (unifSpec + ambient) StmtIn WIn WOut pSpec :=
   fun stmt out tr pl vl => E stmt out tr pl.publicQueries vl.publicQueries
@@ -835,7 +835,7 @@ def combinedExtractor {n : ℕ} {pSpec : ProtocolSpec n} {StmtIn WIn WOut : Type
 section KnowledgeTail
 
 variable {StmtIn StmtOut WitIn WitOut : Type}
-  {n : ℕ} {pSpec : ProtocolSpec n} {oSpec : OracleSpec ι}
+  {n : ℕ} {pSpec : _root_.ProtocolSpec n} {oSpec : OracleSpec ι}
 
 /-- Finish a logged legacy knowledge game. Run the verifier on the supplied legacy transcript.
 On acceptance, run the extractor on the input statement, transcript, output witness and both
@@ -1278,29 +1278,29 @@ theorem _root_.Prover.exists_coinFree_runWithLog_le
         let st ← init
         let z ← (simulateQ (expHandler
         ((QueryImpl.id' unifSpec).liftTarget (StateT σ ProbComp) + impl)
-        ProtocolSpec.challengeQueryImpl) (ambientLogged (P.run stmt wit))).run st
+        _root_.ProtocolSpec.challengeQueryImpl) (ambientLogged (P.run stmt wit))).run st
         let b ← (finish (z.1.1, z.1.2.publicQueries)).run' z.2}[bad b] ≤
       Pr{
         let st ← init
-        let z ← (simulateQ (expHandler impl ProtocolSpec.challengeQueryImpl)
+        let z ← (simulateQ (expHandler impl _root_.ProtocolSpec.challengeQueryImpl)
         (ambientLogged (P₀.run stmt wit))).run st
         let b ← (finish z.1).run' z.2}[bad b] := by
   let x := (fun z => (z.1, z.2.publicQueries)) <$> ambientLogged (P.run stmt wit)
   let tail := fun z s => (finish z).run' s
-  let tree := worldDraw init >>= coinTree (expHandler impl ProtocolSpec.challengeQueryImpl) tail x
+  let tree := worldDraw init >>= coinTree (expHandler impl _root_.ProtocolSpec.challengeQueryImpl) tail x
   obtain ⟨t, ht⟩ := exists_tape_prEvent_le tree bad
   refine ⟨P.fixTape t, ?_⟩
   have hr : simulateQ both tree = (do
       let st ← init
       let z ← (simulateQ (expHandler
         ((QueryImpl.id' unifSpec).liftTarget (StateT σ ProbComp) + impl)
-        ProtocolSpec.challengeQueryImpl) (ambientLogged (P.run stmt wit))).run st
+        _root_.ProtocolSpec.challengeQueryImpl) (ambientLogged (P.run stmt wit))).run st
       (finish (z.1.1, z.1.2.publicQueries)).run' z.2) := by
     simp only [tree, simulateQ_bind, uniform_worldDraw, uniform_coinTree, x, simulateQ_map,
       StateT.run_map, bind_map_left, tail]
   have hf : (simulateQ (fixed t) tree).run' 0 = (do
       let st ← init
-      let z ← (simulateQ (expHandler impl ProtocolSpec.challengeQueryImpl)
+      let z ← (simulateQ (expHandler impl _root_.ProtocolSpec.challengeQueryImpl)
         (ambientLogged ((P.fixTape t).run stmt wit))).run st
       (finish z.1).run' z.2) := by
     rw [P.run_fixTape, ambientLogged_fixProverTape]
@@ -1346,11 +1346,11 @@ private theorem prEvent_soundness_logged
     (V : _root_.Verifier oSpec StmtIn StmtOut pSpec) (langOut : Set StmtOut)
     (P : _root_.Prover oSpec StmtIn WitIn StmtOut WitOut pSpec) (stmt : StmtIn) (wit : WitIn) :
     Pr{let ⟨_, out⟩ ← OptionT.mk do
-      (simulateQ (expHandler impl ProtocolSpec.challengeQueryImpl)
+      (simulateQ (expHandler impl _root_.ProtocolSpec.challengeQueryImpl)
         ((_root_.Reduction.mk P V).run stmt wit).run).run' (← init)}[out ∈ langOut] =
     Pr{
       let st ← init
-      let z ← (simulateQ (expHandler impl ProtocolSpec.challengeQueryImpl)
+      let z ← (simulateQ (expHandler impl _root_.ProtocolSpec.challengeQueryImpl)
         (ambientLogged (P.run stmt wit))).run st
       let result ← ((Option.map (z.1.1, ·)) <$>
         simulateQ impl (V.verify stmt z.1.1.1).run).run' z.2
@@ -1402,7 +1402,7 @@ theorem _root_.Verifier.knowledgeSoundnessWith_withCoins
   rw [OptionT.prEvent_mk, legacy_exec_run]
   simp only [simulateQ_bind, run'_bind_proj, simulateQ_knowledgeTail_withCoins, prEvent_norm]
   obtain ⟨P₀, hP₀⟩ := P.exists_coinFree_runWithLog_le init impl stmt aux
-    (fun z => simulateQ (expHandler impl ProtocolSpec.challengeQueryImpl)
+    (fun z => simulateQ (expHandler impl _root_.ProtocolSpec.challengeQueryImpl)
       (knowledgeTail [pSpec.Challenge]ₒ V E stmt z))
     (fun result => result.elim False (fun r =>
       (∀ wit ∈ r.2.1, (r.1, wit) ∉ relIn) ∧ (r.2.2.1, r.2.2.2) ∈ relOut))

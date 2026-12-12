@@ -21,23 +21,23 @@ order of the challenge log and keeps private coins private.
 
 namespace Interactive.Legacy
 
-open PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec ProtocolSpec
+open PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec _root_.ProtocolSpec
 
 variable {n : ℕ} {α : Type}
 
 /-- The native budget counts each keyed challenge query and excludes private draws. -/
-def srCounts (StmtIn Salt : Type) (pSpec : ProtocolSpec n) :
+def srCounts (StmtIn Salt : Type) (pSpec : _root_.ProtocolSpec n) :
     (unifSpec + ([]ₒ + keyedChallengeSpec StmtIn (saltedProtocol Salt pSpec))).Domain → Prop
   | .inl _ | .inr (.inl _) => False
   | .inr (.inr _) => True
 
 /-- Decide whether a query is a keyed challenge query by its oracle slot. -/
-instance (StmtIn Salt : Type) (pSpec : ProtocolSpec n) : DecidablePred (srCounts StmtIn Salt pSpec)
+instance (StmtIn Salt : Type) (pSpec : _root_.ProtocolSpec n) : DecidablePred (srCounts StmtIn Salt pSpec)
   | .inl _ | .inr (.inl _) => isFalse id
   | .inr (.inr _) => isTrue True.intro
 
 /-- Ask one translated key for each keyed challenge query and decode its answer. -/
-def srLegacyRoute (StmtIn Salt : Type) (pSpec : ProtocolSpec n) :
+def srLegacyRoute (StmtIn Salt : Type) (pSpec : _root_.ProtocolSpec n) :
     QueryImpl (unifSpec + (emptySpec.{0, 0} + keyedChallengeSpec StmtIn (saltedProtocol Salt
       pSpec)))
       (OracleComp (unifSpec + (emptySpec.{0, 0} + srVerifierMessageOracle (StmtIn × Salt)
@@ -50,7 +50,7 @@ def srLegacyRoute (StmtIn Salt : Type) (pSpec : ProtocolSpec n) :
         liftM ((unifSpec + ([]ₒ + srVerifierMessageOracle (StmtIn × Salt) pSpec)).query
           (.inr (.inr (srKeyEquiv StmtIn Salt pSpec q))))⟩
 
-variable {StmtIn Salt : Type} {pSpec : ProtocolSpec n}
+variable {StmtIn Salt : Type} {pSpec : _root_.ProtocolSpec n}
 
 /-- The native budget `Q` gives the same bound on legacy moves after relabelling. -/
 theorem srLegacyRoute_queryBound
@@ -89,7 +89,7 @@ theorem simulateQ_srLegacyRoute_fixedTable
     exact LawfulApplicative.map_pure _ _
 
 /-- Relabel each query and answer in a native challenge log in order. -/
-def srTranslateLog (StmtIn Salt : Type) (pSpec : ProtocolSpec n)
+def srTranslateLog (StmtIn Salt : Type) (pSpec : _root_.ProtocolSpec n)
     (log : QueryLog (keyedChallengeSpec StmtIn (saltedProtocol Salt pSpec))) :
     QueryLog (srVerifierMessageOracle (StmtIn × Salt) pSpec) :=
   log.map fun ⟨q, value⟩ => ⟨srKeyEquiv StmtIn Salt pSpec q, srAnswerEquiv StmtIn Salt pSpec q

@@ -21,12 +21,12 @@ type and a legacy initializer with the uniform distribution on tables.
 
 namespace Interactive.Legacy
 
-open OracleComp OracleSpec ProtocolSpec MeasureTheory PFunctor.FreeM
+open OracleComp OracleSpec _root_.ProtocolSpec MeasureTheory PFunctor.FreeM
 open scoped ENNReal
 
 /-- Sample the challenge at a node from the corresponding legacy round. -/
 @[reducible]
-def srChallengeSampleable {n : ℕ} (Salt : Type) (pSpec : ProtocolSpec n)
+def srChallengeSampleable {n : ℕ} (Salt : Type) (pSpec : _root_.ProtocolSpec n)
     [sample : ∀ i, SampleableType (pSpec.Challenge i)]
     (node : ChallengeNode plainRoles (saltedProtocol Salt pSpec)) :
     SampleableType (challengeSpec plainRoles (saltedProtocol Salt pSpec) node) :=
@@ -39,7 +39,7 @@ def srChallengeSampleable {n : ℕ} (Salt : Type) (pSpec : ProtocolSpec n)
 
 section Native
 
-variable {StmtIn StmtOut W : Type} {protocol : Protocol} {Out : StmtIn → Path protocol → Type}
+variable {StmtIn StmtOut W : Type} {protocol : ProtocolSpec} {Out : StmtIn → Path protocol → Type}
   [DecidableEq StmtIn] [DecidableEq (ChallengeNode plainRoles protocol)]
   [∀ q, SampleableType (challengeSpec plainRoles protocol q)]
   (V : Interactive.Verifier []ₒ protocol StmtIn StmtOut)
@@ -90,7 +90,7 @@ end Native
 
 section Knowledge
 
-variable {StmtIn W : Type} {protocol : Protocol} {Out : StmtIn → Path protocol → Type}
+variable {StmtIn W : Type} {protocol : ProtocolSpec} {Out : StmtIn → Path protocol → Type}
   [DecidableEq StmtIn] [DecidableEq (ChallengeNode plainRoles protocol)]
   [∀ q, SampleableType (challengeSpec plainRoles protocol q)]
   (V : Interactive.Verifier []ₒ protocol StmtIn Bool)
@@ -154,7 +154,7 @@ end Knowledge
 
 section Uniform
 
-variable {StmtIn T W Salt : Type} {n : ℕ} {pSpec : ProtocolSpec n}
+variable {StmtIn T W Salt : Type} {n : ℕ} {pSpec : _root_.ProtocolSpec n}
   {Out : StmtIn → Path (saltedProtocol Salt pSpec) → Type}
 
 local notation "LegacyTableSpec" => srVerifierMessageOracle (StmtIn × Salt) pSpec

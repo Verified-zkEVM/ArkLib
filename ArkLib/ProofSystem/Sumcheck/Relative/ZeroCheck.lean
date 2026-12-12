@@ -81,9 +81,9 @@ of its `n` challenges, applies to it. The reduction is round-by-round sound with
 
 ## Main definitions
 
-* `Sumcheck.Relative.eqPointProtocol`, `Sumcheck.Relative.eqPointDraw`: the protocol of
+* `Sumcheck.Relative.eqPointProtocolSpec`, `Sumcheck.Relative.eqPointDraw`: the protocol of
   `drawEqPoint`, one challenge `τ : Fin k → R`, and its uniform sampler.
-* `Sumcheck.Relative.zeroCheckReductionProtocol`, `Sumcheck.Relative.zeroCheckReductionRbrError`:
+* `Sumcheck.Relative.zeroCheckReductionProtocolSpec`, `Sumcheck.Relative.zeroCheckReductionRbrError`:
   the protocol of the reduction and its round-by-round error.
 * `Sumcheck.Relative.Summand.drawEqPoint`: the step that draws `τ`, as a `Choreo` script.
 * `Sumcheck.Relative.Summand.zeroCheckReduction`: `drawEqPoint` followed by the Sum-check loop over
@@ -124,7 +124,7 @@ of its `n` challenges, applies to it. The reduction is round-by-round sound with
   makes no query. A query to the final oracles of the reduction therefore makes the queries of
   Sum-check and no more.
 * **Uniform challenges.** The samplers of the reduction's theorems are `Choreo.uniformDraw` of its
-  protocol. On `eqPointProtocol` it is `eqPointDraw` (`uniformDraw_eqPointProtocol`), the sampler of
+  protocol. On `eqPointProtocolSpec` it is `eqPointDraw` (`uniformDraw_eqPointProtocolSpec`), the sampler of
   `drawEqPoint_rbrSoundness`.
 -/
 
@@ -143,21 +143,21 @@ variable (R : Type) (k : ℕ)
 
 /-- **The protocol of `drawEqPoint`**: one verifier move, a single challenge whose value is a
 point `τ : Fin k → R` of `R^k`, not `k` challenges in `R`. The prover sends nothing. -/
-abbrev eqPointProtocol : OracleProtocol :=
-  OracleProtocol.challenge (Fin k → R) OracleProtocol.done
+abbrev eqPointProtocolSpec : OracleProtocolSpec :=
+  OracleProtocolSpec.challenge (Fin k → R) OracleProtocolSpec.done
 
-/-- The uniform sampler of `eqPointProtocol`: the point `τ` is drawn at once with
+/-- The uniform sampler of `eqPointProtocolSpec`: the point `τ` is drawn at once with
 `$ᵗ (Fin k → R)`. -/
 def eqPointDraw [SampleableType R] :
-    (c : ChallengeNode oracleRoles (eqPointProtocol R k)) →
-      ProbComp (challengeSpec oracleRoles (eqPointProtocol R k) c)
+    (c : ChallengeNode oracleRoles (eqPointProtocolSpec R k)) →
+      ProbComp (challengeSpec oracleRoles (eqPointProtocolSpec R k) c)
   | ⟨.inl _, _⟩ => $ᵗ (Fin k → R)
   | ⟨.inr ⟨_, c⟩, _⟩ => nomatch c
 
-/-- The uniform sampler of `eqPointProtocol` is `eqPointDraw`: the point `τ` is drawn with
+/-- The uniform sampler of `eqPointProtocolSpec` is `eqPointDraw`: the point `τ` is drawn with
 `$ᵗ (Fin k → R)`. -/
-theorem uniformDraw_eqPointProtocol [SampleableType R] :
-    Choreo.uniformDraw (eqPointProtocol R k) = eqPointDraw R k := by
+theorem uniformDraw_eqPointProtocolSpec [SampleableType R] :
+    Choreo.uniformDraw (eqPointProtocolSpec R k) = eqPointDraw R k := by
   funext c
   match c with
   | ⟨.inl _, _⟩ => rfl
@@ -169,10 +169,10 @@ section ReductionProtocol
 
 variable (R : Type) [CommSemiring R] (deg : ℕ)
 
-/-- **The protocol of `zeroCheckReduction`**: `eqPointProtocol`, which draws `τ : Fin n → R`,
+/-- **The protocol of `zeroCheckReduction`**: `eqPointProtocolSpec`, which draws `τ : Fin n → R`,
 then the `n` rounds of the Sum-check loop over the weighted summand, of degree `deg + 1`. -/
-abbrev zeroCheckReductionProtocol (n : ℕ) : OracleProtocol :=
-  PFunctor.FreeM.append (eqPointProtocol R n) fun _ => sumcheckProtocol R (deg + 1) n
+abbrev zeroCheckReductionProtocolSpec (n : ℕ) : OracleProtocolSpec :=
+  PFunctor.FreeM.append (eqPointProtocolSpec R n) fun _ => sumcheckProtocolSpec R (deg + 1) n
 
 variable [Fintype R]
 
@@ -181,16 +181,16 @@ variable [Fintype R]
 `(deg + 1) / |R|` at the challenge of every round. It is noncomputable only because the error is a
 real number. -/
 noncomputable def zeroCheckReductionRbrError (n : ℕ) :
-    ChallengeNode oracleRoles (zeroCheckReductionProtocol R deg n) → ℝ≥0∞ :=
-  combineDraw (m := fun _ => ℝ≥0∞) oracleRoles (eqPointProtocol R n)
-    (fun _ => sumcheckProtocol R (deg + 1) n)
+    ChallengeNode oracleRoles (zeroCheckReductionProtocolSpec R deg n) → ℝ≥0∞ :=
+  combineDraw (m := fun _ => ℝ≥0∞) oracleRoles (eqPointProtocolSpec R n)
+    (fun _ => sumcheckProtocolSpec R (deg + 1) n)
     (fun _ => (((n : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞))
     fun _ => sumcheckRbrError R (deg + 1) n
 
 /-- The round-by-round error of `zeroCheckReduction` is at most the larger of `n / |R|`, the error
 at `τ`, and `(deg + 1) / |R|`, the error at the challenge of every round. -/
 theorem zeroCheckReductionRbrError_le (n : ℕ)
-    (c : ChallengeNode oracleRoles (zeroCheckReductionProtocol R deg n)) :
+    (c : ChallengeNode oracleRoles (zeroCheckReductionProtocolSpec R deg n)) :
     zeroCheckReductionRbrError R deg n c ≤
       max (((n : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)
         ((((deg + 1 : ℕ) : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞) :=
@@ -202,8 +202,8 @@ open PFunctor FreeM in
 challenges of the `n` rounds once each, and the errors along it sum to at most
 `n / |R| + n * (deg + 1) / |R|`. -/
 theorem sum_challengeNodesOn_zeroCheckReductionRbrError_le (n : ℕ)
-    (path : Path (zeroCheckReductionProtocol R deg n)) :
-    ∑ c ∈ challengeNodesOn oracleRoles (zeroCheckReductionProtocol R deg n) path,
+    (path : Path (zeroCheckReductionProtocolSpec R deg n)) :
+    ∑ c ∈ challengeNodesOn oracleRoles (zeroCheckReductionProtocolSpec R deg n) path,
         zeroCheckReductionRbrError R deg n c ≤
       (((n : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞) +
         (n : ℝ≥0∞) * ((((deg + 1 : ℕ) : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞) := by
@@ -229,7 +229,7 @@ nothing. The prover's private state has type `W`, which defaults to `Unit`, and 
 on unchanged. The verifier does not depend on `W` (`oracleVerifier_drawEqPoint`). -/
 def drawEqPoint (k : ℕ) (W : Type := Unit) :
     Choreo.OracleScript (G.Stmt k) (G.Oracle k) (R × G.eqWeighted.Stmt k)
-      (G.eqWeighted.Oracle k) (eqPointProtocol R k) W W :=
+      (G.eqWeighted.Oracle k) (eqPointProtocolSpec R k) W W :=
   protocol
     input g, oracles o
     verifier sends challenge τ : Fin k → R
@@ -303,7 +303,7 @@ theorem drawEqPoint_perfectlyComplete (k : ℕ) {W : Type}
 (`drawEqPoint_perfectlyComplete`). -/
 theorem drawEqPoint_completeness (k : ℕ) {W : Type}
     (inv : (k : ℕ) → G.Stmt k → (G.Oracle k).Data → W → Prop)
-    (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles (eqPointProtocol R k))) :
+    (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles (eqPointProtocolSpec R k))) :
     (Choreo.oracleReduction (G.drawEqPoint k W)).completeness oracle
       (G.zeroCheckRelation inv k)
       (G.eqWeighted.relation ![0, 1] (fun k x o w => inv k x.1 o w) k) 0 :=
@@ -379,7 +379,7 @@ over the oracles `G.eqWeighted.Oracle 0`. The reduction does not check the final
 defaults to `Unit`. -/
 def zeroCheckReduction (n : ℕ) (W : Type := Unit) :
     Choreo.OracleScript (G.Stmt n) (G.Oracle n) (R × G.eqWeighted.Stmt 0)
-      (G.eqWeighted.Oracle 0) (zeroCheckReductionProtocol R degG n) W W :=
+      (G.eqWeighted.Oracle 0) (zeroCheckReductionProtocolSpec R degG n) W W :=
   protocol
     input g
     run G.drawEqPoint n W
@@ -411,7 +411,7 @@ final claim about `G.eqWeighted` is true. It is `zeroCheckReduction_perfectlyCom
 invariant `⊤` (`zeroCheckRelation_top`, `relation_top`). -/
 theorem zeroCheckReduction_completeness (n : ℕ)
     (oracle : StatefulOracle unifSpec
-      (challengeSpec oracleRoles (zeroCheckReductionProtocol R degG n))) :
+      (challengeSpec oracleRoles (zeroCheckReductionProtocolSpec R degG n))) :
     (Choreo.oracleReduction (G.zeroCheckReduction n)).completeness oracle
       {q | q.1 ∈ G.zeroCheckLanguage n} {q | q.1 ∈ G.eqWeighted.language ![0, 1] 0} 0 := by
   have h := (G.zeroCheckReduction_perfectlyComplete n (W := Unit) ⊤
@@ -434,11 +434,11 @@ claim about `G.eqWeighted` only after a bad challenge. It composes `drawEqPoint_
 `sumcheck_rbrSoundness` over `G.eqWeighted` with `Choreo.rbrSoundness_bind`. -/
 theorem zeroCheckReduction_rbrSoundness (n : ℕ) :
     (Choreo.oracleVerifier (G.zeroCheckReduction n)).rbrSoundness (G.zeroCheckLanguage n)
-      (G.eqWeighted.language ![0, 1] 0) ⟨Choreo.uniformDraw (zeroCheckReductionProtocol R degG n)⟩
+      (G.eqWeighted.language ![0, 1] 0) ⟨Choreo.uniformDraw (zeroCheckReductionProtocolSpec R degG n)⟩
       (zeroCheckReductionRbrError R degG n) := by
   have h := Choreo.rbrSoundness_bind (G.drawEqPoint n) (G.eqWeighted.sumcheck ![0, 1] n)
     (G.drawEqPoint_rbrSoundness n) (G.eqWeighted.sumcheck_rbrSoundness ![0, 1] n)
-  rw [zeroCheckReduction_eq_bind, Choreo.uniformDraw_append, uniformDraw_eqPointProtocol]
+  rw [zeroCheckReduction_eq_bind, Choreo.uniformDraw_append, uniformDraw_eqPointProtocolSpec]
   unfold zeroCheckReductionRbrError
   exact h
 
@@ -449,7 +449,7 @@ does not vanish on the cube, every prover makes the verifier output a true final
 to this bound along every path (`sum_challengeNodesOn_zeroCheckReductionRbrError_le`). -/
 theorem zeroCheckReduction_soundness (n : ℕ) :
     (Choreo.oracleVerifier (G.zeroCheckReduction n)).soundness
-      (.ofStateless ⟨Choreo.uniformDraw (zeroCheckReductionProtocol R degG n)⟩)
+      (.ofStateless ⟨Choreo.uniformDraw (zeroCheckReductionProtocolSpec R degG n)⟩)
       (G.zeroCheckLanguage n) (G.eqWeighted.language ![0, 1] 0)
       ((((n : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞) +
         (n : ℝ≥0∞) * ((((degG + 1 : ℕ) : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) :=
@@ -466,12 +466,12 @@ theorem zeroCheckReduction_rbrKnowledgeSoundness (n : ℕ) :
     (Choreo.oracleVerifier (G.zeroCheckReduction n)).rbrKnowledgeSoundnessOfNodes
       (fun g (_ : Unit) => g ∈ G.zeroCheckLanguage n)
       (fun _ _ out (_ : Unit) => out ∈ G.eqWeighted.language ![0, 1] 0)
-      ⟨Choreo.uniformDraw (zeroCheckReductionProtocol R degG n)⟩
+      ⟨Choreo.uniformDraw (zeroCheckReductionProtocolSpec R degG n)⟩
       (zeroCheckReductionRbrError R degG n) := by
   have h := Choreo.rbrKnowledgeSoundness_bind (G.drawEqPoint n) (G.eqWeighted.sumcheck ![0, 1] n)
     (Choreo.rbrKnowledgeSoundness_of_rbrSoundness (G.drawEqPoint_rbrSoundness n))
     (G.eqWeighted.sumcheck_rbrKnowledgeSoundness ![0, 1] n)
-  rw [zeroCheckReduction_eq_bind, Choreo.uniformDraw_append, uniformDraw_eqPointProtocol]
+  rw [zeroCheckReduction_eq_bind, Choreo.uniformDraw_append, uniformDraw_eqPointProtocolSpec]
   unfold zeroCheckReductionRbrError
   exact h
 

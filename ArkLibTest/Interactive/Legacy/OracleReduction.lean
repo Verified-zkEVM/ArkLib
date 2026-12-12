@@ -11,12 +11,12 @@ representations, an embedding and a simulation, become one interaction-layer ora
 data map is the legacy materialization and whose queries agree with it. -/
 
 open PFunctor PFunctor.FreeM OracleComp OracleSpec Interactive Interaction Interaction.TwoParty.Lens
-  ProtocolSpec
+  _root_.ProtocolSpec
 
 namespace Interactive.Legacy.Tests
 
 /-- An oracle message followed by a challenge, both natural numbers. -/
-def msgChal : ProtocolSpec 2 := ⟨!v[.P_to_V, .V_to_P], fun _ => Nat⟩
+def msgChal : _root_.ProtocolSpec 2 := ⟨!v[.P_to_V, .V_to_P], fun _ => Nat⟩
 
 instance msgChalOracles : ∀ i, OracleInterface (msgChal.Message i) :=
   fun _ => OracleInterface.instDefault

@@ -639,7 +639,7 @@ theorem extractionObservation_result (z : Stmt) (tr : OracleTranscript (protocol
   rfl
 
 /-- The protocol after the first message: the first challenge, then the second round. -/
-abbrev afterFirst : OracleProtocol :=
+abbrev afterFirst : OracleProtocolSpec :=
   .liftBind (OraclePos.challenge firstRound.Challenge) (fun _ => protocol [secondRound])
 
 /-- The root cursor of the protocol. -/
@@ -819,7 +819,7 @@ open Interactive.StateRestorationTests
   (SelectedValue SelectedOutput selectedValue selectedMessage)
 
 /-- A prover-authored selector precedes the original two restoration rounds. -/
-abbrev selectedProtocol : OracleProtocol := .liftBind (.message Bool) fun _ => protocol rounds
+abbrev selectedProtocolSpec : OracleProtocolSpec := .liftBind (.message Bool) fun _ => protocol rounds
 
 /-- Query the second oracle message and return it in the authored carrier, tagged with `b`. -/
 def readSelected (b : Bool) (path : Path (protocol rounds)) :
@@ -846,7 +846,7 @@ def suffixVerifier (b : Bool) : OracleVerifier (protocol rounds) Nat
 
 /-- The full verifier tags its statement with the authored Boolean and keeps the original output
 oracle. -/
-def verifier : OracleVerifier selectedProtocol Nat SelectedOutput
+def verifier : OracleVerifier selectedProtocolSpec Nat SelectedOutput
     emptyFamily outputFamily where
   verify _ v :=
     if (show Fin 8 from v.2.2.1) = 0 ∨ (show Fin 16 from v.2.2.2.2.1) = 0 then
@@ -855,7 +855,7 @@ def verifier : OracleVerifier selectedProtocol Nat SelectedOutput
 
 /-- The authored bit is retained alongside every original message and challenge. -/
 def selectedTranscript (b : Bool) (m₁ c₁ m₂ : Fin 8) (c₂ : Fin 16) :
-    OracleTranscript selectedProtocol := ⟨b, transcript m₁ c₁ m₂ c₂⟩
+    OracleTranscript selectedProtocolSpec := ⟨b, transcript m₁ c₁ m₂ c₂⟩
 
 /-- The accepted statement and its oracle retain the original second-message value. -/
 def returnedClaim (b : Bool) (m : Fin 8) : SelectedOutput × (Unit → Fin 8) :=
@@ -916,7 +916,7 @@ theorem fullTranscript_of_selectedClosedAccepted (b : Bool) (z : Stmt)
 
 /-- Restore the original adversary and evaluate the full selected verifier after the selector. -/
 def game (b : Bool) : OracleComp (oracleSpec Stmt Unit rounds)
-    (Stmt × OracleTranscript selectedProtocol × Option (SelectedOutput × (Unit → Fin 8)) ×
+    (Stmt × OracleTranscript selectedProtocolSpec × Option (SelectedOutput × (Unit → Fin 8)) ×
       Nat) :=
   (fun r => ⟨r.1, ⟨b, r.2.1⟩, closedVerdict verifier r.1 ⟨b, r.2.1⟩, r.2.2⟩) <$>
     restoredExecution rounds adversary
@@ -943,12 +943,12 @@ theorem actual_nonuniform_game_bound (b : Bool) :
 
 /-- The prover sends its authored selector and the original salted-message selection. -/
 def selectedProver (b : Bool) (ms : Messages Unit rounds) :
-    OracleProverStrategy []ₒ selectedProtocol (fun _ => Unit) :=
+    OracleProverStrategy []ₒ selectedProtocolSpec (fun _ => Unit) :=
   pure ⟨b, scriptedProver rounds ms⟩
 
 /-- All full-protocol challenge queries are answered from the original recorded suffix. -/
 def selectedAnswers (tr : OracleTranscript (protocol rounds)) :
-    QueryImpl ([]ₒ + challengeSpec oracleRoles selectedProtocol) Id where
+    QueryImpl ([]ₒ + challengeSpec oracleRoles selectedProtocolSpec) Id where
   toFun
   | .inl q => q.elim
   | .inr ⟨.inl _, h⟩ => nomatch h
@@ -958,11 +958,11 @@ def selectedAnswers (tr : OracleTranscript (protocol rounds)) :
 theorem selectedInteraction_eq (b : Bool) (ms : Messages Unit rounds)
     (tr : OracleTranscript (protocol rounds)) (carried : MatchesMessages rounds ms tr) :
     evalWithAnswerFn (selectedAnswers tr)
-      (Interaction.TwoParty.Lens.run selectedProtocol
+      (Interaction.TwoParty.Lens.run selectedProtocolSpec
         ((selectedProver b ms).simulate ⟨fun q =>
-          liftM (([]ₒ + challengeSpec oracleRoles selectedProtocol).query (.inl q))⟩)
-        (sampler oracleRoles selectedProtocol (fun c =>
-          liftM (([]ₒ + challengeSpec oracleRoles selectedProtocol).query (.inr c))))) =
+          liftM (([]ₒ + challengeSpec oracleRoles selectedProtocolSpec).query (.inl q))⟩)
+        (sampler oracleRoles selectedProtocolSpec (fun c =>
+          liftM (([]ₒ + challengeSpec oracleRoles selectedProtocolSpec).query (.inr c))))) =
       ⟨⟨b, tr⟩, ⟨⟩, ⟨⟩⟩ := by
   rcases tr with ⟨m₁, ⟨c₁, ⟨m₂, ⟨c₂, ⟨⟩⟩⟩⟩⟩
   rcases ms with ⟨n₁, s₁, n₂, s₂, ⟨⟩⟩

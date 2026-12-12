@@ -163,7 +163,7 @@ theorem foldRound_perfectlyComplete (i : Fin k) :
 /-- **Completeness of fold round `i`**, with error `0` for every stateless challenge
 implementation (`foldRound_perfectlyComplete`). -/
 theorem foldRound_completeness (i : Fin k)
-    (challenges : QueryImpl (challengeSpec oracleRoles (foldProtocol F)) ProbComp) :
+    (challenges : QueryImpl (challengeSpec oracleRoles (foldProtocolSpec F)) ProbComp) :
     (Choreo.oracleReduction (foldRound s i)).completeness (.ofStateless challenges)
       (foldRel ω s d i.castSucc) (foldRel ω s d i.succ) 0 :=
   (foldRound_perfectlyComplete ω s d i).completeness _
@@ -212,7 +212,7 @@ theorem finalFold_perfectlyComplete :
 /-- **Completeness of the final fold**, with error `0` for every stateless challenge implementation
 (`finalFold_perfectlyComplete`). -/
 theorem finalFold_completeness
-    (challenges : QueryImpl (challengeSpec oracleRoles (finalProtocol F)) ProbComp) :
+    (challenges : QueryImpl (challengeSpec oracleRoles (finalProtocolSpec F)) ProbComp) :
     (Choreo.oracleReduction (finalFold s d)).completeness (.ofStateless challenges)
       (foldRel ω s d (Fin.last k)) (finalRel ω s d) 0 :=
   (finalFold_perfectlyComplete ω s d).completeness _
@@ -278,7 +278,7 @@ theorem queryRound_perfectlyComplete (l : ℕ) :
 /-- **Completeness of the query round**, with error `0` for every stateless challenge
 implementation (`queryRound_perfectlyComplete`). -/
 theorem queryRound_completeness (l : ℕ)
-    (challenges : QueryImpl (challengeSpec oracleRoles (queryProtocol n l)) ProbComp) :
+    (challenges : QueryImpl (challengeSpec oracleRoles (queryProtocolSpec n l)) ProbComp) :
     (Choreo.oracleReduction (queryRound ω s hs l)).completeness (.ofStateless challenges)
       (finalRel ω s d) (finalRel ω s d) 0 :=
   (queryRound_perfectlyComplete ω s hs d l).completeness _
@@ -306,7 +306,7 @@ theorem fri_perfectlyComplete (l : ℕ) :
     PerfectlyComplete (fri ω s hs d l) (foldRel ω s d 0) (finalRel ω s d) := by
   have h := PerfectlyComplete.repeatUp (m := .oracle) (T := fun i => Fin i → F)
     (B := fun i => (historySlot F i).bundle) (W := fun _ => CPolynomial F)
-    (p := fun _ => foldProtocol F) k (body := fun i x => foldRound s i x)
+    (p := fun _ => foldProtocolSpec F) k (body := fun i x => foldRound s i x)
     (tail := fun x => (finalFold s d x).bind fun y => queryRound ω s hs l y)
     (foldRelNat ω s d)
     (fun i => by
@@ -322,7 +322,7 @@ theorem fri_perfectlyComplete (l : ℕ) :
 with error `0` from a codeword (`foldRel ω s d 0`) to the final relation `finalRel`. The proof is
 `fri_perfectlyComplete`. -/
 theorem fri_completeness (l : ℕ)
-    (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles (friProtocol F n k l))) :
+    (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles (friProtocolSpec F n k l))) :
     (Choreo.oracleReduction (fri ω s hs d l)).completeness oracle (foldRel ω s d 0)
       (finalRel ω s d) 0 :=
   (fri_perfectlyComplete ω s hs d l).completeness oracle

@@ -57,7 +57,7 @@ follows from `Choreo.soundness_of_rbrSoundness_le`.
 
 ## Main definitions
 
-* `Sumcheck.Relative.checkedSumcheckProtocol`, `Sumcheck.Relative.zeroCheckProtocol`: the
+* `Sumcheck.Relative.checkedSumcheckProtocolSpec`, `Sumcheck.Relative.zeroCheckProtocolSpec`: the
   protocols of the two blocks.
 * `Sumcheck.Relative.checkedSumcheckRbrError`, `Sumcheck.Relative.zeroCheckRbrError`: their
   round-by-round errors.
@@ -109,19 +109,19 @@ variable (R : Type) [CommSemiring R] (deg : ℕ)
 
 /-- **The protocol of `checkedSumcheck`**: the `n` rounds of the Sum-check loop, then the final
 check, which has no moves. -/
-abbrev checkedSumcheckProtocol (n : ℕ) : OracleProtocol :=
-  FreeM.append (sumcheckProtocol R deg n) fun _ => OracleProtocol.done
+abbrev checkedSumcheckProtocolSpec (n : ℕ) : OracleProtocolSpec :=
+  FreeM.append (sumcheckProtocolSpec R deg n) fun _ => OracleProtocolSpec.done
 
 /-- **The protocol of `zeroCheck`**: the protocol of the zero-check reduction, which draws
 `τ : Fin n → R` and runs the `n` rounds over the weighted summand, of degree `deg + 1`, then the
 final check, which has no moves. -/
-abbrev zeroCheckProtocol (n : ℕ) : OracleProtocol :=
-  FreeM.append (zeroCheckReductionProtocol R deg n) fun _ => OracleProtocol.done
+abbrev zeroCheckProtocolSpec (n : ℕ) : OracleProtocolSpec :=
+  FreeM.append (zeroCheckReductionProtocolSpec R deg n) fun _ => OracleProtocolSpec.done
 
 /-- The uniform sampler of the protocol with no moves is `FinalEval.finalCheckDraw`: neither
 draws anything. -/
 theorem uniformDraw_done :
-    Choreo.uniformDraw OracleProtocol.done = Summand.FinalEval.finalCheckDraw := by
+    Choreo.uniformDraw OracleProtocolSpec.done = Summand.FinalEval.finalCheckDraw := by
   funext c
   exact c.val.elim
 
@@ -131,13 +131,13 @@ variable [Fintype R]
 `deg / |R|` at the challenge of every round. The final check has no challenges. It is
 noncomputable only because the error is a real number. -/
 noncomputable def checkedSumcheckRbrError (n : ℕ) :
-    ChallengeNode oracleRoles (checkedSumcheckProtocol R deg n) → ℝ≥0∞ :=
-  combineDraw (m := fun _ => ℝ≥0∞) oracleRoles (sumcheckProtocol R deg n)
-    (fun _ => OracleProtocol.done) (sumcheckRbrError R deg n) fun _ _ => 0
+    ChallengeNode oracleRoles (checkedSumcheckProtocolSpec R deg n) → ℝ≥0∞ :=
+  combineDraw (m := fun _ => ℝ≥0∞) oracleRoles (sumcheckProtocolSpec R deg n)
+    (fun _ => OracleProtocolSpec.done) (sumcheckRbrError R deg n) fun _ _ => 0
 
 /-- The round-by-round error of `checkedSumcheck` is at most `deg / |R|` at every challenge. -/
 theorem checkedSumcheckRbrError_le (n : ℕ)
-    (c : ChallengeNode oracleRoles (checkedSumcheckProtocol R deg n)) :
+    (c : ChallengeNode oracleRoles (checkedSumcheckProtocolSpec R deg n)) :
     checkedSumcheckRbrError R deg n c ≤ (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞) :=
   combineDraw_le oracleRoles _ _ _ _ (sumcheckRbrError_le R deg n) (fun _ _ => bot_le) c
 
@@ -145,8 +145,8 @@ theorem checkedSumcheckRbrError_le (n : ℕ)
 `n * deg / |R|`: those of the loop do (`sum_challengeNodesOn_sumcheckRbrError_le`), and the final
 check has no challenges. -/
 theorem sum_challengeNodesOn_checkedSumcheckRbrError_le (n : ℕ)
-    (path : Path (checkedSumcheckProtocol R deg n)) :
-    ∑ c ∈ challengeNodesOn oracleRoles (checkedSumcheckProtocol R deg n) path,
+    (path : Path (checkedSumcheckProtocolSpec R deg n)) :
+    ∑ c ∈ challengeNodesOn oracleRoles (checkedSumcheckProtocolSpec R deg n) path,
         checkedSumcheckRbrError R deg n c ≤
       (n : ℝ≥0∞) * (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞) := by
   rw [checkedSumcheckRbrError, sum_challengeNodesOn_combineDraw]
@@ -159,14 +159,14 @@ zero-check reduction, which is `n / |R|` at the challenge `τ` and `(deg + 1) / 
 challenge of every round. The final check has no challenges. It is noncomputable only because the
 error is a real number. -/
 noncomputable def zeroCheckRbrError (n : ℕ) :
-    ChallengeNode oracleRoles (zeroCheckProtocol R deg n) → ℝ≥0∞ :=
-  combineDraw (m := fun _ => ℝ≥0∞) oracleRoles (zeroCheckReductionProtocol R deg n)
-    (fun _ => OracleProtocol.done) (zeroCheckReductionRbrError R deg n) fun _ _ => 0
+    ChallengeNode oracleRoles (zeroCheckProtocolSpec R deg n) → ℝ≥0∞ :=
+  combineDraw (m := fun _ => ℝ≥0∞) oracleRoles (zeroCheckReductionProtocolSpec R deg n)
+    (fun _ => OracleProtocolSpec.done) (zeroCheckReductionRbrError R deg n) fun _ _ => 0
 
 /-- The round-by-round error of `zeroCheck` is at most the larger of `n / |R|`, the error at `τ`,
 and `(deg + 1) / |R|`, the error at the challenge of every round. -/
 theorem zeroCheckRbrError_le (n : ℕ)
-    (c : ChallengeNode oracleRoles (zeroCheckProtocol R deg n)) :
+    (c : ChallengeNode oracleRoles (zeroCheckProtocolSpec R deg n)) :
     zeroCheckRbrError R deg n c ≤
       max (((n : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)
         ((((deg + 1 : ℕ) : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞) :=
@@ -177,8 +177,8 @@ theorem zeroCheckRbrError_le (n : ℕ)
 `n / |R| + n * (deg + 1) / |R|`: those of the zero-check reduction do
 (`sum_challengeNodesOn_zeroCheckReductionRbrError_le`), and the final check has no challenges. -/
 theorem sum_challengeNodesOn_zeroCheckRbrError_le (n : ℕ)
-    (path : Path (zeroCheckProtocol R deg n)) :
-    ∑ c ∈ challengeNodesOn oracleRoles (zeroCheckProtocol R deg n) path,
+    (path : Path (zeroCheckProtocolSpec R deg n)) :
+    ∑ c ∈ challengeNodesOn oracleRoles (zeroCheckProtocolSpec R deg n) path,
         zeroCheckRbrError R deg n c ≤
       (((n : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞) +
         (n : ℝ≥0∞) * ((((deg + 1 : ℕ) : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞) := by
@@ -210,7 +210,7 @@ target. The block outputs `()` with no oracles. The prover's private state has t
 defaults to `Unit`. -/
 def checkedSumcheck (n : ℕ) (W : Type := Unit) :
     Choreo.OracleScript (R × S.Stmt n) (S.Oracle n) Unit OracleBundle.empty
-      (checkedSumcheckProtocol R deg n) W W :=
+      (checkedSumcheckProtocolSpec R deg n) W W :=
   protocol
     input c
     run S.sumcheck D n W
@@ -236,7 +236,7 @@ oracle `oracle`: from a true claim with `n` variables left, the verifier accepts
 `checkedSumcheck_perfectlyComplete` with the invariant `⊤` (`relation_top`). -/
 theorem checkedSumcheck_completeness (n : ℕ)
     (oracle : StatefulOracle unifSpec
-      (challengeSpec oracleRoles (checkedSumcheckProtocol R deg n))) :
+      (challengeSpec oracleRoles (checkedSumcheckProtocolSpec R deg n))) :
     (Choreo.oracleReduction (S.checkedSumcheck D E n)).completeness oracle
       {q | q.1 ∈ S.language D n} Set.univ 0 := by
   have h := (S.checkedSumcheck_perfectlyComplete D E n (W := Unit) ⊤
@@ -257,7 +257,7 @@ composes `sumcheck_rbrSoundness` and `FinalEval.finalCheck_rbrSoundness` with
 `Choreo.rbrSoundness_bind`. -/
 theorem checkedSumcheck_rbrSoundness (n : ℕ) :
     (Choreo.oracleVerifier (S.checkedSumcheck D E n)).rbrSoundness (S.language D n) Set.univ
-      ⟨Choreo.uniformDraw (checkedSumcheckProtocol R deg n)⟩ (checkedSumcheckRbrError R deg n) := by
+      ⟨Choreo.uniformDraw (checkedSumcheckProtocolSpec R deg n)⟩ (checkedSumcheckRbrError R deg n) := by
   have h := Choreo.rbrSoundness_bind (S.sumcheck D n) E.finalCheck (S.sumcheck_rbrSoundness D n)
     (E.finalCheck_rbrSoundness D)
   rw [checkedSumcheck_eq_bind, Choreo.uniformDraw_append, uniformDraw_done]
@@ -271,7 +271,7 @@ makes the verifier accept with probability at most `n * deg / |R|`. The errors o
 (`sum_challengeNodesOn_checkedSumcheckRbrError_le`). -/
 theorem checkedSumcheck_soundness (n : ℕ) :
     (Choreo.oracleVerifier (S.checkedSumcheck D E n)).soundness
-      (.ofStateless ⟨Choreo.uniformDraw (checkedSumcheckProtocol R deg n)⟩) (S.language D n)
+      (.ofStateless ⟨Choreo.uniformDraw (checkedSumcheckProtocolSpec R deg n)⟩) (S.language D n)
       Set.univ ((n : ℝ≥0∞) * (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) :=
   Choreo.soundness_of_rbrSoundness_le (S.checkedSumcheck_rbrSoundness D E n)
     (sum_challengeNodesOn_checkedSumcheckRbrError_le R deg n)
@@ -284,7 +284,7 @@ with `Choreo.rbrKnowledgeSoundness_bind`. -/
 theorem checkedSumcheck_rbrKnowledgeSoundness (n : ℕ) :
     (Choreo.oracleVerifier (S.checkedSumcheck D E n)).rbrKnowledgeSoundnessOfNodes
       (fun c (_ : Unit) => c ∈ S.language D n) (fun _ _ out (_ : Unit) => out ∈ Set.univ)
-      ⟨Choreo.uniformDraw (checkedSumcheckProtocol R deg n)⟩ (checkedSumcheckRbrError R deg n) := by
+      ⟨Choreo.uniformDraw (checkedSumcheckProtocolSpec R deg n)⟩ (checkedSumcheckRbrError R deg n) := by
   have h := Choreo.rbrKnowledgeSoundness_bind (S.sumcheck D n) E.finalCheck
     (S.sumcheck_rbrKnowledgeSoundness D n)
     (Choreo.rbrKnowledgeSoundness_of_rbrSoundness (E.finalCheck_rbrSoundness D))
@@ -317,7 +317,7 @@ scalar of the claim. The block outputs `()` with no oracles. The prover's privat
 `W`, which defaults to `Unit`. -/
 def zeroCheck (n : ℕ) (W : Type := Unit) :
     Choreo.OracleScript (G.Stmt n) (G.Oracle n) Unit OracleBundle.empty
-      (zeroCheckProtocol R degG n) W W :=
+      (zeroCheckProtocolSpec R degG n) W W :=
   protocol
     input g
     run G.zeroCheckReduction n W
@@ -345,7 +345,7 @@ theorem zeroCheck_perfectlyComplete (n : ℕ) {W : Type}
 `zeroCheck_perfectlyComplete` with the invariant `⊤` (`zeroCheckRelation_top`). -/
 theorem zeroCheck_completeness (n : ℕ)
     (oracle : StatefulOracle unifSpec
-      (challengeSpec oracleRoles (zeroCheckProtocol R degG n))) :
+      (challengeSpec oracleRoles (zeroCheckProtocolSpec R degG n))) :
     (Choreo.oracleReduction (G.zeroCheck E n)).completeness oracle
       {q | q.1 ∈ G.zeroCheckLanguage n} Set.univ 0 := by
   have h := (G.zeroCheck_perfectlyComplete E n (W := Unit) ⊤
@@ -365,10 +365,10 @@ finite integral domain and the challenges are uniform. It composes
 with `Choreo.rbrSoundness_bind`. -/
 theorem zeroCheck_rbrSoundness (n : ℕ) :
     (Choreo.oracleVerifier (G.zeroCheck E n)).rbrSoundness (G.zeroCheckLanguage n) Set.univ
-      ⟨Choreo.uniformDraw (zeroCheckProtocol R degG n)⟩ (zeroCheckRbrError R degG n) := by
+      ⟨Choreo.uniformDraw (zeroCheckProtocolSpec R degG n)⟩ (zeroCheckRbrError R degG n) := by
   have h := Choreo.rbrSoundness_bind (G.zeroCheckReduction n) E.eqWeighted.finalCheck
     (G.zeroCheckReduction_rbrSoundness n) (E.eqWeighted.finalCheck_rbrSoundness ![0, 1])
-  rw [zeroCheck_eq_bind, Choreo.uniformDraw_append (zeroCheckReductionProtocol R degG n),
+  rw [zeroCheck_eq_bind, Choreo.uniformDraw_append (zeroCheckReductionProtocolSpec R degG n),
     uniformDraw_done]
   unfold zeroCheckRbrError
   exact h
@@ -380,7 +380,7 @@ errors of `zeroCheck_rbrSoundness` sum to this bound along every path
 (`sum_challengeNodesOn_zeroCheckRbrError_le`). -/
 theorem zeroCheck_soundness (n : ℕ) :
     (Choreo.oracleVerifier (G.zeroCheck E n)).soundness
-      (.ofStateless ⟨Choreo.uniformDraw (zeroCheckProtocol R degG n)⟩)
+      (.ofStateless ⟨Choreo.uniformDraw (zeroCheckProtocolSpec R degG n)⟩)
       (G.zeroCheckLanguage n) Set.univ
       ((((n : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞) +
         (n : ℝ≥0∞) * ((((degG + 1 : ℕ) : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) :=
@@ -395,11 +395,11 @@ with `Choreo.rbrKnowledgeSoundness_bind`. -/
 theorem zeroCheck_rbrKnowledgeSoundness (n : ℕ) :
     (Choreo.oracleVerifier (G.zeroCheck E n)).rbrKnowledgeSoundnessOfNodes
       (fun g (_ : Unit) => g ∈ G.zeroCheckLanguage n) (fun _ _ out (_ : Unit) => out ∈ Set.univ)
-      ⟨Choreo.uniformDraw (zeroCheckProtocol R degG n)⟩ (zeroCheckRbrError R degG n) := by
+      ⟨Choreo.uniformDraw (zeroCheckProtocolSpec R degG n)⟩ (zeroCheckRbrError R degG n) := by
   have h := Choreo.rbrKnowledgeSoundness_bind (G.zeroCheckReduction n) E.eqWeighted.finalCheck
     (G.zeroCheckReduction_rbrKnowledgeSoundness n)
     (Choreo.rbrKnowledgeSoundness_of_rbrSoundness (E.eqWeighted.finalCheck_rbrSoundness ![0, 1]))
-  rw [zeroCheck_eq_bind, Choreo.uniformDraw_append (zeroCheckReductionProtocol R degG n),
+  rw [zeroCheck_eq_bind, Choreo.uniformDraw_append (zeroCheckReductionProtocolSpec R degG n),
     uniformDraw_done]
   unfold zeroCheckRbrError
   exact h

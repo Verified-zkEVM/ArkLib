@@ -59,13 +59,13 @@ def outLang : Set (OracleVerifier.Output (F × F) (Committed F)) :=
 
 /-- The first step: the prover sends its witness as an oracle. -/
 def commitStep : OracleScript F OracleBundle.empty F (Committed F)
-    (OracleProtocol.oracle F (witInterface F) OracleProtocol.done) F Unit :=
+    (OracleProtocolSpec.oracle F (witInterface F) OracleProtocolSpec.done) F Unit :=
   attachWitness (witInterface F)
 
 /-- The second step, with witness `Unit`: the verifier sends a challenge `r`, and the output
 statement records it. -/
 def challengeStep : OracleScript F (Committed F) (F × F) (Committed F)
-    (OracleProtocol.challenge F OracleProtocol.done) :=
+    (OracleProtocolSpec.challenge F OracleProtocolSpec.done) :=
   protocol
     input c, oracles M
     verifier sends challenge r : F
@@ -73,8 +73,8 @@ def challengeStep : OracleScript F (Committed F) (F × F) (Committed F)
 
 /-- The toy protocol: send the witness, then run the challenge step. -/
 def toy : OracleScript F OracleBundle.empty (F × F) (Committed F)
-    (FreeM.append (OracleProtocol.oracle F (witInterface F) OracleProtocol.done)
-      fun _ => OracleProtocol.challenge F OracleProtocol.done) F Unit :=
+    (FreeM.append (OracleProtocolSpec.oracle F (witInterface F) OracleProtocolSpec.done)
+      fun _ => OracleProtocolSpec.challenge F OracleProtocolSpec.done) F Unit :=
   fun x => (commitStep x).bind challengeStep
 
 /-- The toy protocol written with `run` lines is `Choreo.bind` of the two steps. -/
@@ -102,7 +102,7 @@ theorem commitStep_perfectlyComplete :
 /-- The challenge step is round-by-round sound with error `0` from `committedLang` to `outLang`:
 the output claim is the input claim with the challenge added, which does not change membership. -/
 theorem challengeStep_rbrSoundness
-    (draw : QueryImpl (challengeSpec oracleRoles (OracleProtocol.challenge F OracleProtocol.done))
+    (draw : QueryImpl (challengeSpec oracleRoles (OracleProtocolSpec.challenge F OracleProtocolSpec.done))
       ProbComp) :
     (oracleVerifier (challengeStep (F := F))).rbrSoundness committedLang outLang draw 0 :=
   RBRSoundnessTree.oracleVerifier_rbrSoundness _ _ _ _ _ fun x hx =>
@@ -116,9 +116,9 @@ theorem challengeStep_rbrSoundness
 of the two steps. -/
 theorem toy_rbrKnowledgeSoundness
     (draw₁ : QueryImpl (challengeSpec oracleRoles
-      (OracleProtocol.oracle F (witInterface F) OracleProtocol.done)) ProbComp)
+      (OracleProtocolSpec.oracle F (witInterface F) OracleProtocolSpec.done)) ProbComp)
     (draw₂ : QueryImpl (challengeSpec oracleRoles
-      (OracleProtocol.challenge F OracleProtocol.done)) ProbComp) :
+      (OracleProtocolSpec.challenge F OracleProtocolSpec.done)) ProbComp) :
     (oracleVerifier (toy (F := F))).rbrKnowledgeSoundnessOfNodes squareRel
       (fun _ _ out (_ : Unit) => out ∈ outLang)
       ⟨combineDraw oracleRoles _ (fun _ => _) draw₁ fun _ => draw₂⟩
@@ -137,7 +137,7 @@ def scaledLang (a : F) : Set (OracleVerifier.Output F (Committed F)) :=
 /-- The step for a fixed scale `a`: the verifier sends a challenge `r`, and the output statement
 is `a * c + a` for the claim `c`, with `r`. -/
 def scaleStep (a : F) : OracleScript F (Committed F) (F × F) (Committed F)
-    (OracleProtocol.challenge F OracleProtocol.done) :=
+    (OracleProtocolSpec.challenge F OracleProtocolSpec.done) :=
   protocol
     input c, oracles M
     verifier sends challenge r : F
@@ -145,7 +145,7 @@ def scaleStep (a : F) : OracleScript F (Committed F) (F × F) (Committed F)
 
 /-- The script that reads the scale `a` from its input `(a, c)`. -/
 def readScale : OracleScript (F × F) (Committed F) (F × F) (Committed F)
-    (OracleProtocol.challenge F OracleProtocol.done) :=
+    (OracleProtocolSpec.challenge F OracleProtocolSpec.done) :=
   protocol
     input (a, c), oracles M
     verifier sends challenge r : F
@@ -159,7 +159,7 @@ example : readScale (F := F) = fun x => scaleStep x.1 x.2 :=
 to `outLang`: the output claim is in `outLang` exactly when the input claim is in
 `scaledLang a`. -/
 theorem scaleStep_rbrSoundness (a : F)
-    (draw : QueryImpl (challengeSpec oracleRoles (OracleProtocol.challenge F OracleProtocol.done))
+    (draw : QueryImpl (challengeSpec oracleRoles (OracleProtocolSpec.challenge F OracleProtocolSpec.done))
       ProbComp) :
     (oracleVerifier (scaleStep a)).rbrSoundness (scaledLang a) outLang draw 0 :=
   RBRSoundnessTree.oracleVerifier_rbrSoundness _ _ _ _ _ fun x hx =>
@@ -170,7 +170,7 @@ theorem scaleStep_rbrSoundness (a : F)
 input relation holds at `((a, c), M)` when `(c, M) ∈ scaledLang a`, and the output relation when
 the output claim is in `outLang`. -/
 theorem readScale_rbrKnowledgeSoundness
-    (draw : QueryImpl (challengeSpec oracleRoles (OracleProtocol.challenge F OracleProtocol.done))
+    (draw : QueryImpl (challengeSpec oracleRoles (OracleProtocolSpec.challenge F OracleProtocolSpec.done))
       ProbComp) :
     (oracleVerifier (readScale (F := F))).rbrKnowledgeSoundnessOfNodes
       (fun x (_ : Unit) => (x.1.2, x.2) ∈ scaledLang x.1.1)

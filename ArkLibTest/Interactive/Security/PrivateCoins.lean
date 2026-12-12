@@ -21,7 +21,7 @@ open scoped ENNReal
 namespace Interactive.PrivateCoinTests
 
 /-- The protocol that sends one Boolean message and terminates. -/
-abbrev tree : Protocol := .liftBind (.message Bool) fun _ => .pure ⟨⟩
+abbrev tree : ProtocolSpec := .liftBind (.message Bool) fun _ => .pure ⟨⟩
 /-- The verifier's service, with one query and a Boolean response. -/
 abbrev service : OracleSpec Unit := Unit →ₒ Bool
 /-- The world bundles the Boolean service with a natural-number oracle. -/

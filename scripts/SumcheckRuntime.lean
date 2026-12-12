@@ -81,8 +81,8 @@ def quadratic : Input F 2 2 :=
     CMvPolynomial.C 2 * CMvPolynomial.X 1 ^ 2 + CMvPolynomial.C 5, by decide +kernel⟩
 
 /-- The challenge handler of one round. It answers `r` and appends `r` to the log. -/
-def roundChallenge (r : F) (c : ChallengeNode oracleRoles (roundProtocol F 2)) :
-    StateM (List F) (challengeSpec oracleRoles (roundProtocol F 2) c) :=
+def roundChallenge (r : F) (c : ChallengeNode oracleRoles (roundProtocolSpec F 2)) :
+    StateM (List F) (challengeSpec oracleRoles (roundProtocolSpec F 2) c) :=
   match c with
   | ⟨.inl ⟨⟩, h⟩ => nomatch h
   | ⟨.inr ⟨_, .inl ⟨⟩⟩, _⟩ => do
@@ -92,9 +92,9 @@ def roundChallenge (r : F) (c : ChallengeNode oracleRoles (roundProtocol F 2)) :
 
 /-- The challenge handler of the two-round loop. It answers `r₀` and then `r₁`, and logs both. -/
 def loopChallenges (r₀ r₁ : F) :
-    QueryImpl (challengeSpec oracleRoles (sumcheckProtocol F 2 2)) (StateM (List F)) where
-  toFun := combineDraw oracleRoles (roundProtocol F 2) _ (roundChallenge r₀) fun _ =>
-    combineDraw oracleRoles (roundProtocol F 2) _ (roundChallenge r₁) fun _ c => nomatch c.val
+    QueryImpl (challengeSpec oracleRoles (sumcheckProtocolSpec F 2 2)) (StateM (List F)) where
+  toFun := combineDraw oracleRoles (roundProtocolSpec F 2) _ (roundChallenge r₀) fun _ =>
+    combineDraw oracleRoles (roundProtocolSpec F 2) _ (roundChallenge r₁) fun _ c => nomatch c.val
 
 /-- The private coin handler of the prover. The honest prover draws no private coins and never
 calls it. -/

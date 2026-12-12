@@ -84,7 +84,7 @@ after the rounds of Sum-check.
 * **Extensionality.** A program exists only if the constant `S.poly x o` depends on `o` only
   through the answers of the bundle. This is the extensionality criterion of design record D10,
   applied to the final claim.
-* **No moves.** The protocol of the final check is `OracleProtocol.done`. Its verifier never hands
+* **No moves.** The protocol of the final check is `OracleProtocolSpec.done`. Its verifier never hands
   the prover a challenge, and its only check is `"final"`. Running it after the rounds leaves the
   number of challenges on every path unchanged.
 -/
@@ -207,7 +207,7 @@ the oracles, checks that its result is `t` under the name `"final"`, and outputs
 oracles. The prover's private state has type `W`, which defaults to `Unit`, and the prover keeps
 it. The verifier does not depend on `W` (`oracleVerifier_finalCheck`). -/
 def finalCheck (W : Type := Unit) :
-    OracleScript (R × S.Stmt 0) (S.Oracle 0) Unit OracleBundle.empty OracleProtocol.done W W :=
+    OracleScript (R × S.Stmt 0) (S.Oracle 0) Unit OracleBundle.empty OracleProtocolSpec.done W W :=
   protocol
     input (t, x)
     verifier runs v := E.eval x
@@ -263,15 +263,15 @@ oracle: the reduction of the final check is complete with error `0`
 (`finalCheck_perfectlyComplete`). -/
 theorem finalCheck_completeness {W : Type}
     (inv : (k : ℕ) → S.Stmt k → (S.Oracle k).Data → W → Prop)
-    (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles OracleProtocol.done)) :
+    (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles OracleProtocolSpec.done)) :
     (oracleReduction (E.finalCheck W)).completeness oracle (S.relation D inv 0) Set.univ 0 :=
   (E.finalCheck_perfectlyComplete D inv).completeness oracle
 
-/-- The challenge sampler of a stage with no moves, `OracleProtocol.done`, which has no
+/-- The challenge sampler of a stage with no moves, `OracleProtocolSpec.done`, which has no
 challenges. -/
 def finalCheckDraw :
-    (c : ChallengeNode oracleRoles OracleProtocol.done) →
-      ProbComp (challengeSpec oracleRoles OracleProtocol.done c) :=
+    (c : ChallengeNode oracleRoles OracleProtocolSpec.done) →
+      ProbComp (challengeSpec oracleRoles OracleProtocolSpec.done c) :=
   fun c => c.val.elim
 
 /-- **Round-by-round soundness of the final check** with error `0`. The stage has no challenges,

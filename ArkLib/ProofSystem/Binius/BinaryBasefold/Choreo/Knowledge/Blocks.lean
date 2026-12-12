@@ -108,7 +108,7 @@ variable (L) in
 challenge of each of the `ϑ` rounds, placed by `Choreo.repeatNodes`. The commitment has no
 challenge. It is the knowledge counterpart of `blockError`. -/
 noncomputable def blockKnowledgeError (ℓ R ϑ b : ℕ) :
-    ChallengeNode oracleRoles (blockProtocol L ϑ) → ℝ≥0∞ :=
+    ChallengeNode oracleRoles (blockProtocolSpec L ϑ) → ℝ≥0∞ :=
   repeatNodes (M := fun _ => ℝ≥0∞) ϑ _ (fun _ => roundKnowledgeError L ℓ R ϑ b) fun _ => 0
 
 variable (L) in
@@ -117,33 +117,33 @@ variable (L) in
 challenge of each of the `ϑ` rounds, placed by `Choreo.repeatNodes`. The final value has no
 challenge. -/
 noncomputable def finalBlockKnowledgeError (ℓ R ϑ k : ℕ) :
-    ChallengeNode oracleRoles (finalProtocol L ϑ) → ℝ≥0∞ :=
+    ChallengeNode oracleRoles (finalProtocolSpec L ϑ) → ℝ≥0∞ :=
   repeatNodes (M := fun _ => ℝ≥0∞) ϑ _ (fun _ => roundKnowledgeError L ℓ R ϑ k) fun _ => 0
 
 variable (ℓ R ϑ : ℕ)
 
 /-- The error of block `b` at every challenge is at most the round error
 `2 / |L| + 2 ^ (ℓ + R - ϑ(b + 1)) / |L|`. -/
-theorem blockKnowledgeError_le (b : ℕ) (c : ChallengeNode oracleRoles (blockProtocol L ϑ)) :
+theorem blockKnowledgeError_le (b : ℕ) (c : ChallengeNode oracleRoles (blockProtocolSpec L ϑ)) :
     blockKnowledgeError L ℓ R ϑ b c ≤
       2 / Fintype.card L + 2 ^ (ℓ + R - ϑ * (b + 1)) / Fintype.card L :=
   repeatNodes_le ϑ _ _ _ (fun _ _ => le_rfl) (fun _ => bot_le) c
 
 /-- The error of the last block `k` at every challenge is at most the round error
 `2 / |L| + 2 ^ (ℓ + R - ϑ(k + 1)) / |L|`. -/
-theorem finalBlockKnowledgeError_le (k : ℕ) (c : ChallengeNode oracleRoles (finalProtocol L ϑ)) :
+theorem finalBlockKnowledgeError_le (k : ℕ) (c : ChallengeNode oracleRoles (finalProtocolSpec L ϑ)) :
     finalBlockKnowledgeError L ℓ R ϑ k c ≤
       2 / Fintype.card L + 2 ^ (ℓ + R - ϑ * (k + 1)) / Fintype.card L :=
   repeatNodes_le ϑ _ _ _ (fun _ _ => le_rfl) (fun _ => bot_le) c
 
 /-- **The errors along a path of block `b`.** Every path meets the `ϑ` challenges of the rounds once
 each, and the errors along it sum to at most `ϑ · (2 / |L| + 2 ^ (ℓ + R - ϑ(b + 1)) / |L|)`. -/
-theorem sum_challengeNodesOn_blockKnowledgeError_le (b : ℕ) (path : Path (blockProtocol L ϑ)) :
-    ∑ c ∈ challengeNodesOn oracleRoles (blockProtocol L ϑ) path, blockKnowledgeError L ℓ R ϑ b c ≤
+theorem sum_challengeNodesOn_blockKnowledgeError_le (b : ℕ) (path : Path (blockProtocolSpec L ϑ)) :
+    ∑ c ∈ challengeNodesOn oracleRoles (blockProtocolSpec L ϑ) path, blockKnowledgeError L ℓ R ϑ b c ≤
       ϑ * (2 / Fintype.card L + 2 ^ (ℓ + R - ϑ * (b + 1)) / Fintype.card L) := by
   refine (sum_challengeNodesOn_repeatNodes_le ϑ _ _ _
     (fun _ => 2 / Fintype.card L + 2 ^ (ℓ + R - ϑ * (b + 1)) / Fintype.card L) 0
-    (fun _ => Sumcheck.Relative.sum_challengeNodesOn_roundProtocol_le L 2 _)
+    (fun _ => Sumcheck.Relative.sum_challengeNodesOn_roundProtocolSpec_le L 2 _)
     (fun _ => by simp) path).trans_eq ?_
   simp only [Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul, add_zero]
 
@@ -151,13 +151,13 @@ theorem sum_challengeNodesOn_blockKnowledgeError_le (b : ℕ) (path : Path (bloc
 rounds once each, and the errors along it sum to at most
 `ϑ · (2 / |L| + 2 ^ (ℓ + R - ϑ(k + 1)) / |L|)`. -/
 theorem sum_challengeNodesOn_finalBlockKnowledgeError_le (k : ℕ)
-    (path : Path (finalProtocol L ϑ)) :
-    ∑ c ∈ challengeNodesOn oracleRoles (finalProtocol L ϑ) path,
+    (path : Path (finalProtocolSpec L ϑ)) :
+    ∑ c ∈ challengeNodesOn oracleRoles (finalProtocolSpec L ϑ) path,
         finalBlockKnowledgeError L ℓ R ϑ k c ≤
       ϑ * (2 / Fintype.card L + 2 ^ (ℓ + R - ϑ * (k + 1)) / Fintype.card L) := by
   refine (sum_challengeNodesOn_repeatNodes_le ϑ _ _ _
     (fun _ => 2 / Fintype.card L + 2 ^ (ℓ + R - ϑ * (k + 1)) / Fintype.card L) 0
-    (fun _ => Sumcheck.Relative.sum_challengeNodesOn_roundProtocol_le L 2 _)
+    (fun _ => Sumcheck.Relative.sum_challengeNodesOn_roundProtocolSpec_le L 2 _)
     (fun _ => by simp) path).trans_eq ?_
   simp only [Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul, add_zero]
 
@@ -186,11 +186,11 @@ theorem commitBlock_rbrKnowledgeSoundness (hbasis : ∀ j : Fin d, β j = β' j)
     (oracleVerifier (commitBlock β r b))
       |>.rbrKnowledgeSoundnessOfNodes (roundKnowledgeRel 𝔽q β' hrate β r b 0)
         (fun _ _ => roundKnowledgeRel 𝔽q β' hrate β r (b + 1) 0)
-        ⟨uniformDraw (blockProtocol L ϑ)⟩ (blockKnowledgeError L (ϑ * (k + 1)) R ϑ b) := by
+        ⟨uniformDraw (blockProtocolSpec L ϑ)⟩ (blockKnowledgeError L (ϑ * (k + 1)) R ϑ b) := by
   rw [commitBlock_eq_repeatUp]
   exact rbrKnowledgeSoundness_repeatUp_uniform (T := fun j => L × (Fin (ϑ * b + j) → L))
     (B := fun _ => (historySlot L b).bundle) (W := fun _ => Input L 1 (ϑ * (k + 1)))
-    (p := fun _ => roundProtocol L) (Wit := fun _ => Input L 1 (ϑ * (k + 1))) ϑ
+    (p := fun _ => roundProtocolSpec L) (Wit := fun _ => Input L 1 (ϑ * (k + 1))) ϑ
     (fun j y => sumcheckRound r (ϑ * b + j) y) (commitTail β b)
     (fun j => roundKnowledgeRel 𝔽q β' hrate β r b j)
     (fun _ => roundKnowledgeError L (ϑ * (k + 1)) R ϑ b)
@@ -213,11 +213,11 @@ theorem finalBlock_rbrKnowledgeSoundness [NeZero ϑ] (hbasis : ∀ j : Fin d, β
     (oracleVerifier (finalBlock β r))
       |>.rbrKnowledgeSoundnessOfNodes (roundKnowledgeRel 𝔽q β' hrate β r k 0)
         (fun _ _ => finalKnowledgeRel 𝔽q β' hrate r)
-        ⟨uniformDraw (finalProtocol L ϑ)⟩ (finalBlockKnowledgeError L (ϑ * (k + 1)) R ϑ k) := by
+        ⟨uniformDraw (finalProtocolSpec L ϑ)⟩ (finalBlockKnowledgeError L (ϑ * (k + 1)) R ϑ k) := by
   rw [finalBlock_eq_repeatUp_finalTail]
   exact rbrKnowledgeSoundness_repeatUp_uniform (T := fun j => L × (Fin (ϑ * k + j) → L))
     (B := fun _ => (historySlot L k).bundle) (W := fun _ => Input L 1 (ϑ * (k + 1)))
-    (p := fun _ => roundProtocol L) (Wit := fun _ => Input L 1 (ϑ * (k + 1))) ϑ
+    (p := fun _ => roundProtocolSpec L) (Wit := fun _ => Input L 1 (ϑ * (k + 1))) ϑ
     (fun j y => sumcheckRound r (ϑ * k + j) y) (finalTail β)
     (fun j => roundKnowledgeRel 𝔽q β' hrate β r k j)
     (fun _ => roundKnowledgeError L (ϑ * (k + 1)) R ϑ k)
@@ -236,7 +236,7 @@ block `b` and the tail's error at those of the tail. Block `b` goes from
 (`commitBlock_rbrKnowledgeSoundness`). Before block `0` the relation is `knowledgeRel`
 (`roundKnowledgeRel_zero_iff`). -/
 theorem repeatUp_commitBlock_rbrKnowledgeSoundness (hbasis : ∀ j : Fin d, β j = β' j)
-    (r : Fin (ϑ * (k + 1)) → L) {q : OracleProtocol} [HasUniformChallenges q]
+    (r : Fin (ϑ * (k + 1)) → L) {q : OracleProtocolSpec} [HasUniformChallenges q]
     {Out : OracleBundle} {Q StmtOut WitOut : Type}
     {relOut : OracleVerifier.Output StmtOut Out → WitOut → Prop}
     (tail : L × (Fin (ϑ * k) → L) →
@@ -246,14 +246,14 @@ theorem repeatUp_commitBlock_rbrKnowledgeSoundness (hbasis : ∀ j : Fin d, β j
       (roundKnowledgeRel 𝔽q β' hrate β r k 0) (fun _ _ => relOut) ⟨uniformDraw q⟩ εTail) :
     (oracleVerifier (Choreo.repeatUp (m := .oracle) (T := fun b => L × (Fin (ϑ * b) → L))
         (B := fun b => (historySlot L b).bundle) (W := fun _ => Input L 1 (ϑ * (k + 1)))
-        (p := fun _ => blockProtocol L ϑ) k (fun b y => commitBlock β r b y) tail))
+        (p := fun _ => blockProtocolSpec L ϑ) k (fun b y => commitBlock β r b y) tail))
       |>.rbrKnowledgeSoundnessOfNodes (roundKnowledgeRel 𝔽q β' hrate β r 0 0) (fun _ _ => relOut)
-        ⟨uniformDraw (repeatProtocol (fun _ => blockProtocol L ϑ) k q)⟩
+        ⟨uniformDraw (repeatProtocolSpec (fun _ => blockProtocolSpec L ϑ) k q)⟩
         (repeatNodes (M := fun _ => ℝ≥0∞) k q
           (fun b => blockKnowledgeError L (ϑ * (k + 1)) R ϑ b) εTail) :=
   rbrKnowledgeSoundness_repeatUp_uniform (T := fun b => L × (Fin (ϑ * b) → L))
     (B := fun b => (historySlot L b).bundle) (W := fun _ => Input L 1 (ϑ * (k + 1)))
-    (p := fun _ => blockProtocol L ϑ) (Wit := fun _ => Input L 1 (ϑ * (k + 1))) k
+    (p := fun _ => blockProtocolSpec L ϑ) (Wit := fun _ => Input L 1 (ϑ * (k + 1))) k
     (fun b y => commitBlock β r b y) tail (fun b => roundKnowledgeRel 𝔽q β' hrate β r b 0)
     (fun b => blockKnowledgeError L (ϑ * (k + 1)) R ϑ b)
     (fun b => commitBlock_rbrKnowledgeSoundness 𝔽q β' hrate β hbasis r b.isLt.le) htail

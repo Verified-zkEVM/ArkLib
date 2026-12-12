@@ -5,7 +5,7 @@ Authors: Quang Dao
 -/
 module
 
-public import ArkLib.Interactive.Oracle.Protocol
+public import ArkLib.Interactive.Oracle.ProtocolSpec
 public import ArkLib.Interactive.Prover
 
 /-!
@@ -57,7 +57,7 @@ the prover's own oracles (for an honest prover or a classical adversary, its pri
 outputs a value of type `ProverOut tr`. This is
 `Generic.ProverStrategy` at the oracle role assignment `oracleRoles`. `Readable.oracleProver_eq`
 proves it equal to `Readable.OracleProver`, which is written by recursion on the protocol. -/
-abbrev OracleProverStrategy {ι : Type} (spec : OracleSpec ι) (protocol : OracleProtocol)
+abbrev OracleProverStrategy {ι : Type} (spec : OracleSpec ι) (protocol : OracleProtocolSpec)
     (ProverOut : OracleTranscript protocol → Type) : Type :=
   Generic.ProverStrategy oracleRoles spec protocol ProverOut
 
@@ -66,33 +66,33 @@ namespace OracleProverStrategy
 variable {ι : Type} {spec : OracleSpec ι}
 
 /-- At the end of an oracle protocol, the prover computes its output. -/
-theorem done_eq (ProverOut : OracleTranscript OracleProtocol.done → Type) :
-    OracleProverStrategy spec OracleProtocol.done ProverOut =
+theorem done_eq (ProverOut : OracleTranscript OracleProtocolSpec.done → Type) :
+    OracleProverStrategy spec OracleProtocolSpec.done ProverOut =
       OracleComp spec (ProverOut ⟨⟩) := rfl
 
 /-- At a public message, the prover computes the message `x` together with its prover for the
 rest of the protocol after `x`. -/
-theorem message_eq (X : Type) (rest : X → OracleProtocol)
-    (ProverOut : OracleTranscript (OracleProtocol.message X rest) → Type) :
-    OracleProverStrategy spec (OracleProtocol.message X rest) ProverOut =
+theorem message_eq (X : Type) (rest : X → OracleProtocolSpec)
+    (ProverOut : OracleTranscript (OracleProtocolSpec.message X rest) → Type) :
+    OracleProverStrategy spec (OracleProtocolSpec.message X rest) ProverOut =
       OracleComp spec ((x : X) × OracleProverStrategy spec (rest x)
         (fun tr => ProverOut ⟨x, tr⟩)) :=
   rfl
 
 /-- At an oracle message, the prover computes the message `x` together with its prover for the
 rest of the protocol. -/
-theorem oracle_eq (X : Type) (I : OracleInterface X) (rest : OracleProtocol)
-    (ProverOut : OracleTranscript (OracleProtocol.oracle X I rest) → Type) :
-    OracleProverStrategy spec (OracleProtocol.oracle X I rest) ProverOut =
+theorem oracle_eq (X : Type) (I : OracleInterface X) (rest : OracleProtocolSpec)
+    (ProverOut : OracleTranscript (OracleProtocolSpec.oracle X I rest) → Type) :
+    OracleProverStrategy spec (OracleProtocolSpec.oracle X I rest) ProverOut =
       OracleComp spec ((x : X) × OracleProverStrategy spec rest
         (fun tr => ProverOut ⟨x, tr⟩)) :=
   rfl
 
 /-- At a challenge, the prover computes its prover for the rest of the protocol after each
 challenge `c`. -/
-theorem challenge_eq (C : Type) (rest : OracleProtocol)
-    (ProverOut : OracleTranscript (OracleProtocol.challenge C rest) → Type) :
-    OracleProverStrategy spec (OracleProtocol.challenge C rest) ProverOut =
+theorem challenge_eq (C : Type) (rest : OracleProtocolSpec)
+    (ProverOut : OracleTranscript (OracleProtocolSpec.challenge C rest) → Type) :
+    OracleProverStrategy spec (OracleProtocolSpec.challenge C rest) ProverOut =
       OracleComp spec ((c : C) → OracleProverStrategy spec rest
         (fun tr => ProverOut ⟨c, tr⟩)) :=
   rfl
@@ -111,11 +111,11 @@ transcript `tr` (`Readable.OracleTranscript`) the prover outputs a value of type
 * At `challenge C rest` it computes, for every challenge `c : C`, its prover for `rest`.
 
 The oracle and challenge cases are written with PolyFun's constructors, since
-`OracleProtocol.oracle` and `OracleProtocol.challenge` are not `match` patterns. -/
+`OracleProtocolSpec.oracle` and `OracleProtocolSpec.challenge` are not `match` patterns. -/
 def OracleProver {ι : Type} (spec : OracleSpec ι) :
-    (protocol : OracleProtocol) → (OracleTranscript protocol → Type) → Type
-  | OracleProtocol.done, ProverOut => OracleComp spec (ProverOut ⟨⟩)
-  | OracleProtocol.message X rest, ProverOut =>
+    (protocol : OracleProtocolSpec) → (OracleTranscript protocol → Type) → Type
+  | OracleProtocolSpec.done, ProverOut => OracleComp spec (ProverOut ⟨⟩)
+  | OracleProtocolSpec.message X rest, ProverOut =>
     OracleComp spec ((x : X) × OracleProver spec (rest x) (fun tr => ProverOut ⟨x, tr⟩))
   | .liftBind (.oracle X _) rest, ProverOut =>
     OracleComp spec ((x : X) × OracleProver spec (rest ()) (fun tr => ProverOut ⟨x, tr⟩))
@@ -126,12 +126,12 @@ def OracleProver {ι : Type} (spec : OracleSpec ι) :
 `OracleProverStrategy`. The library indexes the output by its own transcripts, which
 `OracleTranscript.ofTranscript` converts. -/
 theorem oracleProver_eq {ι : Type} (spec : OracleSpec ι) :
-    (protocol : OracleProtocol) → (ProverOut : OracleTranscript protocol → Type) →
+    (protocol : OracleProtocolSpec) → (ProverOut : OracleTranscript protocol → Type) →
       OracleProver spec protocol ProverOut =
         OracleProverStrategy spec protocol (fun tr => ProverOut
           (OracleTranscript.ofTranscript tr))
-  | OracleProtocol.done, _ => rfl
-  | OracleProtocol.message X rest, ProverOut =>
+  | OracleProtocolSpec.done, _ => rfl
+  | OracleProtocolSpec.message X rest, ProverOut =>
     congrArg (fun F : X → Type => OracleComp spec ((x : X) × F x))
       (funext fun x => oracleProver_eq spec (rest x) (fun tr => ProverOut ⟨x, tr⟩))
   | .liftBind (.oracle X _) rest, ProverOut =>

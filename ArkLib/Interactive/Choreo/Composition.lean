@@ -34,7 +34,7 @@ its own soundness proof. `bind` composes scripts, so one script gives the compos
 verifier together.
 
 **Mode lifting.** `s.toOracleMode` is the plain script `s` as an oracle-mode script over
-`Protocol.toOracle p`, the oracle protocol with the same messages and no oracle messages. It makes
+`ProtocolSpec.toOracle p`, the oracle protocol with the same messages and no oracle messages. It makes
 plain and oracle scripts composable with `bind`; `Choreo.erase` goes the other way.
 
 ## Main definitions
@@ -42,7 +42,7 @@ plain and oracle scripts composable with `bind`; `Choreo.erase` goes the other w
 * `Choreo.bindPath`, `Choreo.bind`: sequential composition of scripts along `FreeM.append`.
 * `Choreo.Public.bindPath`, `Choreo.Public.mapBundle`: the same composition and scope change for
   public scripts.
-* `Choreo.toOracleMode`: a plain script as an oracle-mode script over `Protocol.toOracle p`.
+* `Choreo.toOracleMode`: a plain script as an oracle-mode script over `ProtocolSpec.toOracle p`.
 
 ## Main statements
 
@@ -286,7 +286,7 @@ theorem toPublic_bind {m : Mode} {c : OracleScope} {Mid Out : OracleBundle}
 state types. Since `oracleVerifier` reads only `toPublic`, a theorem about the verifier of one
 script holds for the verifier of the other. -/
 theorem oracleVerifier_eq_of_toPublic_eq {In Out : OracleBundle}
-    {StmtIn P Q P' Q' StmtOut : Type} {p : OracleProtocol}
+    {StmtIn P Q P' Q' StmtOut : Type} {p : OracleProtocolSpec}
     (s : StmtIn → Choreo .oracle (.base In) Out P Q StmtOut p)
     (s' : StmtIn → Choreo .oracle (.base In) Out P' Q' StmtOut p)
     (h : ∀ x, (s x).toPublic = (s' x).toPublic) :
@@ -297,7 +297,7 @@ theorem oracleVerifier_eq_of_toPublic_eq {In Out : OracleBundle}
 
 /-- Plain-mode `Choreo.bindPath` has the exact same `verify` program as `Verifier.append`. -/
 theorem bindPath_verifier_verify_eq
-    {StmtIn StmtMid StmtOut P Q R : Type} {p₁ : Protocol} {p₂ : Path p₁ → Protocol}
+    {StmtIn StmtMid StmtOut P Q R : Type} {p₁ : ProtocolSpec} {p₂ : Path p₁ → ProtocolSpec}
     (s₁ : StmtIn → PlainChoreo P Q StmtMid p₁)
     (s₂ : (path : Path p₁) → StmtMid → PlainChoreo Q R StmtOut (p₂ path))
     (stmt : StmtIn) (tr : Transcript (p₁.append p₂)) :
@@ -316,7 +316,7 @@ theorem bindPath_verifier_verify_eq
 /-- Plain-mode `Choreo.bindPath` compiles to
 `(verifier s₁).append (fun path => verifier (s₂ path))`. -/
 theorem bindPath_verifier_eq_append
-    {StmtIn StmtMid StmtOut P Q R : Type} {p₁ : Protocol} {p₂ : Path p₁ → Protocol}
+    {StmtIn StmtMid StmtOut P Q R : Type} {p₁ : ProtocolSpec} {p₂ : Path p₁ → ProtocolSpec}
     (s₁ : StmtIn → PlainChoreo P Q StmtMid p₁)
     (s₂ : (path : Path p₁) → StmtMid → PlainChoreo Q R StmtOut (p₂ path)) :
     verifier (fun st => (s₁ st).bindPath s₂) =
@@ -335,7 +335,7 @@ theorem bindPath_verifier_eq_append
 
 /-- Plain-mode `Choreo.bind` has the exact same `verify` program as `Verifier.append`. -/
 theorem bind_verifier_verify_eq
-    {StmtIn StmtMid StmtOut P Q R : Type} {p₁ p₂ : Protocol}
+    {StmtIn StmtMid StmtOut P Q R : Type} {p₁ p₂ : ProtocolSpec}
     (s₁ : StmtIn → PlainChoreo P Q StmtMid p₁)
     (s₂ : StmtMid → PlainChoreo Q R StmtOut p₂)
     (stmt : StmtIn) (tr : Transcript (p₁.append fun _ => p₂)) :
@@ -345,7 +345,7 @@ theorem bind_verifier_verify_eq
 
 /-- Plain-mode `Choreo.bind` compiles to `(verifier s₁).append (fun _ => verifier s₂)`. -/
 theorem bind_verifier_eq_append
-    {StmtIn StmtMid StmtOut P Q R : Type} {p₁ p₂ : Protocol}
+    {StmtIn StmtMid StmtOut P Q R : Type} {p₁ p₂ : ProtocolSpec}
     (s₁ : StmtIn → PlainChoreo P Q StmtMid p₁)
     (s₂ : StmtMid → PlainChoreo Q R StmtOut p₂) :
     verifier (fun st => (s₁ st).bind s₂) =
@@ -356,7 +356,7 @@ theorem bind_verifier_eq_append
 
 private theorem bindPath_oracleVerifier_verify_pointwise
     {In Mid Out : OracleBundle} {StmtIn StmtMid StmtOut P Q R : Type}
-    {p₁ : OracleProtocol} {p₂ : Path p₁ → OracleProtocol}
+    {p₁ : OracleProtocolSpec} {p₂ : Path p₁ → OracleProtocolSpec}
     (s₁ : StmtIn → Choreo .oracle (.base In) Mid P Q StmtMid p₁)
     (s₂ : (path : Path p₁) → StmtMid → Choreo .oracle (.base Mid) Out Q R StmtOut (p₂ path))
     (compat : OracleVerifier.OutputCompatibility
@@ -475,7 +475,7 @@ Completeness transfers only for one prover used with both verifiers
 composed script to the appended prover. -/
 theorem bindPath_oracleVerifier_agrees_append
     {In Mid Out : OracleBundle} {StmtIn StmtMid StmtOut P Q R : Type}
-    {p₁ : OracleProtocol} {p₂ : Path p₁ → OracleProtocol}
+    {p₁ : OracleProtocolSpec} {p₂ : Path p₁ → OracleProtocolSpec}
     (s₁ : StmtIn → Choreo .oracle (.base In) Mid P Q StmtMid p₁)
     (s₂ : (path : Path p₁) → StmtMid → Choreo .oracle (.base Mid) Out Q R StmtOut (p₂ path))
     (compat : OracleVerifier.OutputCompatibility
@@ -501,7 +501,7 @@ verifiers of `s₁` and `s₂`. As in `bindPath_oracleVerifier_agrees_append`, c
 transfers only for one prover used with both verifiers. -/
 theorem bind_oracleVerifier_agrees_append
     {In Mid Out : OracleBundle} {StmtIn StmtMid StmtOut P Q R : Type}
-    {p₁ p₂ : OracleProtocol}
+    {p₁ p₂ : OracleProtocolSpec}
     (s₁ : StmtIn → Choreo .oracle (.base In) Mid P Q StmtMid p₁)
     (s₂ : StmtMid → Choreo .oracle (.base Mid) Out Q R StmtOut p₂)
     (compat : OracleVerifier.OutputCompatibility
@@ -513,7 +513,7 @@ theorem bind_oracleVerifier_agrees_append
 
 /-! ### Lifting `.plain` choreographies into `.oracle` mode (`toOracleMode`) -/
 
-/-- The type of `toOracleMode` at mode `m`: an oracle-mode script over `Protocol.toOracle p` for
+/-- The type of `toOracleMode` at mode `m`: an oracle-mode script over `ProtocolSpec.toOracle p` for
 a plain script, and `PUnit` for an oracle script, which `toOracleMode` does not lift. It is
 reducible, so that `s.toOracleMode` of a plain script has type `Choreo .oracle …` for
 elaboration. See the implementation notes of `ArkLib.Interactive.Choreo.Public` for why the
@@ -521,11 +521,11 @@ lift is mode-indexed. -/
 @[reducible]
 def ToOracleModeType (c : OracleScope) (Out : OracleBundle) (P Q StmtOut : Type) :
     (m : Mode) → m.Tree → Type 1
-  | .plain, p => Choreo .oracle c Out P Q StmtOut (Protocol.toOracle p)
+  | .plain, p => Choreo .oracle c Out P Q StmtOut (ProtocolSpec.toOracle p)
   | .oracle, _ => PUnit.{2}
 
 /-- **A plain script in oracle mode.** `s.toOracleMode` has the steps of the plain script `s`, on
-the oracle protocol `Protocol.toOracle p`, which has the messages of `p` and no oracle messages.
+the oracle protocol `ProtocolSpec.toOracle p`, which has the messages of `p` and no oracle messages.
 It lets plain and oracle scripts be composed with `bind`. -/
 def toOracleMode {c : OracleScope} {Out : OracleBundle} {P Q StmtOut : Type} :
     {m : Mode} → {p : m.Tree} →
@@ -540,7 +540,7 @@ def toOracleMode {c : OracleScope} {Out : OracleBundle} {P Q StmtOut : Type} :
 /-- The lift of a check to oracle mode is the same check on the lift of the rest. -/
 @[simp]
 theorem toOracleMode_check {c : OracleScope} {Out : OracleBundle} {P Q StmtOut : Type}
-    {p : Protocol} (name : String) (ok : Bool) (k : Choreo .plain c Out P Q StmtOut p) :
+    {p : ProtocolSpec} (name : String) (ok : Bool) (k : Choreo .plain c Out P Q StmtOut p) :
     (check name ok k).toOracleMode = check name ok k.toOracleMode :=
   rfl
 
@@ -549,7 +549,7 @@ private def EvalToOracleModeProp (c : OracleScope) (Out : OracleBundle) (P Q Stm
   | .oracle, _, _ => True
   | .plain, p, s =>
       ∀ (d : c.bundle.Data) (tr : Transcript p),
-        (toOracleMode (m := .plain) s).eval d (Protocol.toOracleTranscript p tr) = s.eval d tr
+        (toOracleMode (m := .plain) s).eval d (ProtocolSpec.toOracleTranscript p tr) = s.eval d tr
 
 private theorem eval_toOracleMode_aux {c : OracleScope} {Out : OracleBundle} {P Q StmtOut : Type} :
     {m : Mode} → {p : m.Tree} → (s : Choreo m c Out P Q StmtOut p) →
@@ -561,46 +561,46 @@ private theorem eval_toOracleMode_aux {c : OracleScope} {Out : OracleBundle} {P 
   | .plain, _, .proverUpdate _ k => fun d tr => eval_toOracleMode_aux k d tr
   | .plain, _, .verifierRun _ k => fun d tr => by
       simp only [toOracleMode, eval,
-        show (toOracleMode (m := .plain) (k _)).eval d (Protocol.toOracleTranscript _ tr) =
+        show (toOracleMode (m := .plain) (k _)).eval d (ProtocolSpec.toOracleTranscript _ tr) =
           (k _).eval d tr from eval_toOracleMode_aux (k _) d tr]
 
 /-- The lifted script evaluates as the plain script: `eval` of `s.toOracleMode` on the lifted
-transcript `Protocol.toOracleTranscript p tr` is `s.eval` on `tr`. -/
+transcript `ProtocolSpec.toOracleTranscript p tr` is `s.eval` on `tr`. -/
 theorem eval_toOracleMode {c : OracleScope} {Out : OracleBundle}
-    {P Q StmtOut : Type} {p : Protocol}
+    {P Q StmtOut : Type} {p : ProtocolSpec}
     (s : Choreo .plain c Out P Q StmtOut p) (d : c.bundle.Data) (tr : Transcript p) :
-    s.toOracleMode.eval d (Protocol.toOracleTranscript p tr) = s.eval d tr :=
+    s.toOracleMode.eval d (ProtocolSpec.toOracleTranscript p tr) = s.eval d tr :=
   eval_toOracleMode_aux s d tr
 
 /-- The verifier of the lifted script accepts a lifted transcript exactly when every check of the
 plain script's `eval` holds, and then outputs the statement of `eval`. -/
 theorem toOracleMode_oracleVerifier_verifyWith
-    {In Out : OracleBundle} {StmtIn P Q StmtOut : Type} {p : Protocol}
+    {In Out : OracleBundle} {StmtIn P Q StmtOut : Type} {p : ProtocolSpec}
     (s : StmtIn → Choreo .plain (.base In) Out P Q StmtOut p)
     (stmt : StmtIn) (inData : In.Data) (tr : Transcript p) :
     (oracleVerifier (fun st => (s st).toOracleMode)).verifyWith stmt
-        (toView (Protocol.toOracle p) (Protocol.toOracleTranscript p tr))
-        (inData, viewMessages (Protocol.toOracle p) (Protocol.toOracleTranscript p tr)) =
+        (toView (ProtocolSpec.toOracle p) (ProtocolSpec.toOracleTranscript p tr))
+        (inData, viewMessages (ProtocolSpec.toOracle p) (ProtocolSpec.toOracleTranscript p tr)) =
       (if ((s stmt).eval inData tr).1.all VerifierCheck.holds then
         some ((s stmt).eval inData tr).2.1
       else none) := by
   have h := (oracleVerifier_verifyWith_eq (fun st => (s st).toOracleMode)
-    stmt inData (Protocol.toOracleTranscript p tr)).1
+    stmt inData (ProtocolSpec.toOracleTranscript p tr)).1
   simpa only [eval_toOracleMode] using h
 
 /-- The decision of the lifted script's verifier on a lifted transcript is the output statement and
 output oracle data of the plain script's `eval` if every check holds, and `none` otherwise. -/
 theorem toOracleMode_oracleVerifier_decisionOn
-    {In Out : OracleBundle} {StmtIn P Q StmtOut : Type} {p : Protocol}
+    {In Out : OracleBundle} {StmtIn P Q StmtOut : Type} {p : ProtocolSpec}
     (s : StmtIn → Choreo .plain (.base In) Out P Q StmtOut p)
     (stmt : StmtIn) (inData : In.Data) (tr : Transcript p) :
     (oracleVerifier (fun st => (s st).toOracleMode)).decisionOn (stmt, inData)
-        (Protocol.toOracleTranscript p tr) =
+        (ProtocolSpec.toOracleTranscript p tr) =
       (if ((s stmt).eval inData tr).1.all VerifierCheck.holds then
         some (((s stmt).eval inData tr).2.1, ((s stmt).eval inData tr).2.2)
       else none) := by
   have h := oracleVerifier_decisionOn_eq (fun st => (s st).toOracleMode)
-    stmt inData (Protocol.toOracleTranscript p tr)
+    stmt inData (ProtocolSpec.toOracleTranscript p tr)
   simpa only [eval_toOracleMode] using h
 
 end Choreo

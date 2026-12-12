@@ -122,38 +122,38 @@ for the row values, `1 / |R|` at the batching challenge `ρ`, and the error
 `checkedSumcheckRbrError` of the second Sum-check (`2 / |R|` at each challenge). It is
 noncomputable only because the error is a real number. -/
 noncomputable def spartanAfterWitnessError :
-    ChallengeNode oracleRoles (spartanAfterWitnessProtocol R pp) → ℝ≥0∞ :=
-  combineDraw (m := fun _ => ℝ≥0∞) oracleRoles (eqPointProtocol R pp.ℓ_m)
-    (fun _ => FreeM.append (sumcheckProtocol R (2 + 1) pp.ℓ_m) fun _ =>
-      FreeM.append (rowValuesProtocol R) fun _ =>
-        FreeM.append (batchProtocol R) fun _ => checkedSumcheckProtocol R 2 pp.ℓ_n)
+    ChallengeNode oracleRoles (spartanAfterWitnessProtocolSpec R pp) → ℝ≥0∞ :=
+  combineDraw (m := fun _ => ℝ≥0∞) oracleRoles (eqPointProtocolSpec R pp.ℓ_m)
+    (fun _ => FreeM.append (sumcheckProtocolSpec R (2 + 1) pp.ℓ_m) fun _ =>
+      FreeM.append (rowValuesProtocolSpec R) fun _ =>
+        FreeM.append (batchProtocolSpec R) fun _ => checkedSumcheckProtocolSpec R 2 pp.ℓ_n)
     (fun _ => (((pp.ℓ_m : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) fun _ =>
-  combineDraw (m := fun _ => ℝ≥0∞) oracleRoles (sumcheckProtocol R (2 + 1) pp.ℓ_m)
-    (fun _ => FreeM.append (rowValuesProtocol R) fun _ =>
-      FreeM.append (batchProtocol R) fun _ => checkedSumcheckProtocol R 2 pp.ℓ_n)
+  combineDraw (m := fun _ => ℝ≥0∞) oracleRoles (sumcheckProtocolSpec R (2 + 1) pp.ℓ_m)
+    (fun _ => FreeM.append (rowValuesProtocolSpec R) fun _ =>
+      FreeM.append (batchProtocolSpec R) fun _ => checkedSumcheckProtocolSpec R 2 pp.ℓ_n)
     (sumcheckRbrError R (2 + 1) pp.ℓ_m) fun _ =>
-  combineDraw (m := fun _ => ℝ≥0∞) oracleRoles (rowValuesProtocol R)
-    (fun _ => FreeM.append (batchProtocol R) fun _ => checkedSumcheckProtocol R 2 pp.ℓ_n)
+  combineDraw (m := fun _ => ℝ≥0∞) oracleRoles (rowValuesProtocolSpec R)
+    (fun _ => FreeM.append (batchProtocolSpec R) fun _ => checkedSumcheckProtocolSpec R 2 pp.ℓ_n)
     (fun _ => 0) fun _ =>
-  combineDraw (m := fun _ => ℝ≥0∞) oracleRoles (batchProtocol R)
-    (fun _ => checkedSumcheckProtocol R 2 pp.ℓ_n)
+  combineDraw (m := fun _ => ℝ≥0∞) oracleRoles (batchProtocolSpec R)
+    (fun _ => checkedSumcheckProtocolSpec R 2 pp.ℓ_n)
     (fun _ => (((1 : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞))
     fun _ => checkedSumcheckRbrError R 2 pp.ℓ_n
 
 /-- **The round-by-round error of Spartan**: nothing for step 1, which has no challenge, then the
 error `spartanAfterWitnessError` of the later steps. It is noncomputable only because the error is
 a real number. -/
-noncomputable def spartanError : ChallengeNode oracleRoles (spartanProtocol R pp) → ℝ≥0∞ :=
+noncomputable def spartanError : ChallengeNode oracleRoles (spartanProtocolSpec R pp) → ℝ≥0∞ :=
   combineDraw (m := fun _ => ℝ≥0∞) oracleRoles
-    (OracleProtocol.oracle (R1CS.Witness R pp.toSizeR1CS) (witnessInterface R pp)
-      OracleProtocol.done)
-    (fun _ => spartanAfterWitnessProtocol R pp) 0 fun _ => spartanAfterWitnessError R pp
+    (OracleProtocolSpec.oracle (R1CS.Witness R pp.toSizeR1CS) (witnessInterface R pp)
+      OracleProtocolSpec.done)
+    (fun _ => spartanAfterWitnessProtocolSpec R pp) 0 fun _ => spartanAfterWitnessError R pp
 
 omit [CommRing R] [DecidableEq R] [Fintype R] in
 /-- A path through one challenge and no other move meets that challenge once. -/
 private theorem sum_challengeNodesOn_challenge {C : Type} (e : ℝ≥0∞)
-    (path : Path (OracleProtocol.challenge C OracleProtocol.done)) :
-    ∑ _c ∈ challengeNodesOn oracleRoles (OracleProtocol.challenge C OracleProtocol.done) path,
+    (path : Path (OracleProtocolSpec.challenge C OracleProtocolSpec.done)) :
+    ∑ _c ∈ challengeNodesOn oracleRoles (OracleProtocolSpec.challenge C OracleProtocolSpec.done) path,
       e = e := by
   obtain ⟨_, ⟨⟩⟩ := path
   rw [sum_challengeNodesOn_receiver (h := rfl), challengeNodesOn_pure, Finset.sum_empty, add_zero]
@@ -163,8 +163,8 @@ omit [DecidableEq R] in
 challenges of the first Sum-check, `ρ` and the `ℓ_n` challenges of the second Sum-check once
 each, and the errors along it sum to at most `(4 ℓ_m + 2 ℓ_n + 1) / |R|`
 (`Spartan.error_ledger`). -/
-theorem sum_spartanAfterWitnessError_le (path : Path (spartanAfterWitnessProtocol R pp)) :
-    ∑ c ∈ challengeNodesOn oracleRoles (spartanAfterWitnessProtocol R pp) path,
+theorem sum_spartanAfterWitnessError_le (path : Path (spartanAfterWitnessProtocolSpec R pp)) :
+    ∑ c ∈ challengeNodesOn oracleRoles (spartanAfterWitnessProtocolSpec R pp) path,
         spartanAfterWitnessError R pp c ≤
       (((4 * pp.ℓ_m + 2 * pp.ℓ_n + 1 : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞) := by
   simp only [spartanAfterWitnessError, sum_challengeNodesOn_combineDraw, Finset.sum_const_zero,
@@ -181,8 +181,8 @@ theorem sum_spartanAfterWitnessError_le (path : Path (spartanAfterWitnessProtoco
 omit [DecidableEq R] in
 /-- **The error along a path of Spartan.** Step 1 adds nothing, and the errors along every path
 sum to at most `(4 ℓ_m + 2 ℓ_n + 1) / |R|` (`sum_spartanAfterWitnessError_le`). -/
-theorem sum_spartanError_le (path : Path (spartanProtocol R pp)) :
-    ∑ c ∈ challengeNodesOn oracleRoles (spartanProtocol R pp) path, spartanError R pp c ≤
+theorem sum_spartanError_le (path : Path (spartanProtocolSpec R pp)) :
+    ∑ c ∈ challengeNodesOn oracleRoles (spartanProtocolSpec R pp) path, spartanError R pp c ≤
       (((4 * pp.ℓ_m + 2 * pp.ℓ_n + 1 : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞) := by
   simp only [spartanError, sum_challengeNodesOn_combineDraw, Pi.zero_apply,
     Finset.sum_const_zero, zero_add]
@@ -198,7 +198,7 @@ variable {R : Type} [CommRing R] [DecidableEq R] [Nontrivial R] {pp : PublicPara
 
 /-- Perfect completeness for a smaller input relation and a larger output relation. -/
 private theorem perfectlyComplete_mono {In Out : OracleBundle} {StmtIn P Q StmtOut : Type}
-    {p : OracleProtocol} {s : StmtIn → Choreo .oracle (.base In) Out P Q StmtOut p}
+    {p : OracleProtocolSpec} {s : StmtIn → Choreo .oracle (.base In) Out P Q StmtOut p}
     {relIn relIn' : Set ((StmtIn × In.Data) × P)} {relOut relOut' : Set ((StmtOut × Out.Data) × Q)}
     (h : Choreo.PerfectlyComplete s relIn relOut) (hIn : relIn' ⊆ relIn)
     (hOut : relOut ⊆ relOut') : Choreo.PerfectlyComplete s relIn' relOut' :=
@@ -260,8 +260,8 @@ and it returns this table whenever the extraction game calls it. The game calls 
 verifier accepts and the output decoder returns an output witness.
 `Spartan.spartan_knowledgeSoundness` bounds the probability of the runs in which this happens and
 the returned table fails `r1csRelation`. -/
-def spartanStraightLineExtractor {WitOut : OracleTranscript (spartanProtocol R pp) → Type} :
-    Extractor.OracleStraightLine (spartanProtocol R pp)
+def spartanStraightLineExtractor {WitOut : OracleTranscript (spartanProtocolSpec R pp) → Type} :
+    Extractor.OracleStraightLine (spartanProtocolSpec R pp)
       (R1CS.Statement R pp.toSizeR1CS × (matrixOracle R pp pp.ℓ_m).Data)
       (R1CS.Witness R pp.toSizeR1CS) WitOut :=
   fun _ tr _ => OptionT.mk (pure (some (spartanExtract tr)))
@@ -282,7 +282,7 @@ first Sum-check, `rowValues`, `batch` and the checked second Sum-check with
 `Choreo.rbrSoundness_bind`. -/
 theorem spartanAfterWitness_rbrSoundness :
     (Choreo.oracleVerifier (spartanAfterWitness R pp)).rbrSoundness (r1csLanguage R pp) Set.univ
-      ⟨Choreo.uniformDraw (spartanAfterWitnessProtocol R pp)⟩ (spartanAfterWitnessError R pp) := by
+      ⟨Choreo.uniformDraw (spartanAfterWitnessProtocolSpec R pp)⟩ (spartanAfterWitnessError R pp) := by
   have h₄ := Choreo.rbrSoundness_bind (batch R pp)
     ((batchedSummand R pp).checkedSumcheck ![0, 1] (batchedFinalEval R pp) pp.ℓ_n)
     (batch_rbrSoundness R pp)
@@ -301,8 +301,8 @@ theorem spartanAfterWitness_rbrSoundness :
         ((batchedSummand R pp).checkedSumcheck ![0, 1] (batchedFinalEval R pp) pp.ℓ_n))
     ((residualSummand R pp).drawEqPoint_rbrSoundness pp.ℓ_m) h₂
   rw [spartanAfterWitness_eq_bind, ← zeroCheckLanguage_residualSummand]
-  simp only [Choreo.uniformDraw_append, uniformDraw_eqPointProtocol,
-    uniformDraw_batchProtocol] at h₁ ⊢
+  simp only [Choreo.uniformDraw_append, uniformDraw_eqPointProtocolSpec,
+    uniformDraw_batchProtocolSpec] at h₁ ⊢
   unfold spartanAfterWitnessError
   exact h₁
 
@@ -322,7 +322,7 @@ R1CS, the verifier accepts only after a bad challenge. Step 1 is sound with erro
 `spartanAfterWitness_rbrSoundness`. -/
 theorem spartan_rbrSoundness :
     (Choreo.oracleVerifier (spartan R pp)).rbrSoundness {q | ∃ w, r1csRelation R pp q w} Set.univ
-      ⟨Choreo.uniformDraw (spartanProtocol R pp)⟩ (spartanError R pp) := by
+      ⟨Choreo.uniformDraw (spartanProtocolSpec R pp)⟩ (spartanError R pp) := by
   have h₂ := spartanAfterWitness_rbrSoundness R pp
   rw [← zeroCheckLanguage_residualSummand] at h₂
   have h := Choreo.rbrSoundness_bind (Choreo.attachWitness (witnessInterface R pp))
@@ -338,7 +338,7 @@ every prover makes the verifier accept with at most this probability. The errors
 `spartan_rbrSoundness` sum to this bound along every path (`sum_spartanError_le`). -/
 theorem spartan_soundness :
     (Choreo.oracleVerifier (spartan R pp)).soundness
-      (.ofStateless ⟨Choreo.uniformDraw (spartanProtocol R pp)⟩)
+      (.ofStateless ⟨Choreo.uniformDraw (spartanProtocolSpec R pp)⟩)
       {q | ∃ w, r1csRelation R pp q w} Set.univ
       (((4 * pp.ℓ_m + 2 * pp.ℓ_n + 1 : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞) :=
   Choreo.soundness_of_rbrSoundness_le (spartan_rbrSoundness R pp) (sum_spartanError_le R pp)
@@ -353,12 +353,12 @@ The state function is that of `Choreo.attachWitness_bind_extractAlong`: the cert
 (`Choreo.attachWitnessCert`) followed by the knowledge state function of the round-by-round
 soundness of the later steps (`spartanAfterWitness_rbrSoundness`). -/
 theorem spartan_extractAlong :
-    ∃ F : KnowledgeStateFunction oracleRoles (spartanProtocol R pp)
+    ∃ F : KnowledgeStateFunction oracleRoles (spartanProtocolSpec R pp)
         (R1CS.Statement R pp.toSizeR1CS × (matrixOracle R pp pp.ℓ_m).Data) (fun _ _ => Unit)
         (fun _ => R1CS.Witness R pp.toSizeR1CS) (r1csRelation R pp)
         (fun stmt tr _ => (Choreo.oracleVerifier (spartan R pp)).validAcceptance stmt tr
           {out | out ∈ Set.univ}),
-      F.LocallyBoundedOfNodes ⟨Choreo.uniformDraw (spartanProtocol R pp)⟩ (spartanError R pp) ∧
+      F.LocallyBoundedOfNodes ⟨Choreo.uniformDraw (spartanProtocolSpec R pp)⟩ (spartanError R pp) ∧
       ∀ stmt tr, F.extractAlong stmt tr () = some (spartanExtract tr) := by
   have h₂ := spartanAfterWitness_rbrSoundness R pp
   rw [← zeroCheckLanguage_residualSummand] at h₂
@@ -374,7 +374,7 @@ sound with error `0`, with the extractor that reads the witness from the oracle 
 theorem forgets the extractor of `spartan_extractAlong`. -/
 theorem spartan_rbrKnowledgeSoundness :
     (Choreo.oracleVerifier (spartan R pp)).rbrKnowledgeSoundnessOfNodes (r1csRelation R pp)
-      (fun _ _ out (_ : Unit) => out ∈ Set.univ) ⟨Choreo.uniformDraw (spartanProtocol R pp)⟩
+      (fun _ _ out (_ : Unit) => out ∈ Set.univ) ⟨Choreo.uniformDraw (spartanProtocolSpec R pp)⟩
       (spartanError R pp) := by
   obtain ⟨F, hF, -⟩ := spartan_extractAlong R pp
   exact (OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_nodes _ _ _ _ _).mpr ⟨F, hF⟩
@@ -394,11 +394,11 @@ returns `()`. That state function returns `spartanExtract tr` along every transc
 extractor of the implication is therefore `spartanStraightLineExtractor`. The path sums of
 `spartanError` are at most the error by `sum_spartanError_le`. -/
 theorem spartan_knowledgeSoundness
-    {ProverOut WitOut : OracleTranscript (spartanProtocol R pp) → Type} {DecodedWit : Type}
+    {ProverOut WitOut : OracleTranscript (spartanProtocolSpec R pp) → Type} {DecodedWit : Type}
     (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
       (WitOut := WitOut) (OracleVerifier.Output Unit OracleBundle.empty) DecodedWit) :
     (Choreo.oracleVerifier (spartan R pp)).classicalKnowledgeSoundnessWith
-      (.ofStateless ⟨Choreo.uniformDraw (spartanProtocol R pp)⟩)
+      (.ofStateless ⟨Choreo.uniformDraw (spartanProtocolSpec R pp)⟩)
       {q | r1csRelation R pp q.1 q.2} Set.univ D (spartanStraightLineExtractor R pp)
       (((4 * pp.ℓ_m + 2 * pp.ℓ_n + 1 : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞) := by
   obtain ⟨F, hF, hext⟩ := spartan_extractAlong R pp

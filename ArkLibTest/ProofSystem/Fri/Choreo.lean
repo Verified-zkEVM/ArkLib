@@ -90,7 +90,7 @@ private def noCoins : QueryImpl unifSpec Id where
 
 /-- The challenge `β` of a fold round. -/
 private def foldChallenge (β : ZMod 17) :
-    QueryImpl (challengeSpec oracleRoles (foldProtocol (ZMod 17))) Id where
+    QueryImpl (challengeSpec oracleRoles (foldProtocolSpec (ZMod 17))) Id where
   toFun
   | ⟨.inl _, _⟩ => pure β
   | ⟨.inr ⟨_, .inl _⟩, h⟩ => nomatch h
@@ -98,7 +98,7 @@ private def foldChallenge (β : ZMod 17) :
 
 /-- The challenge `β` of the final fold. -/
 private def finalChallenge (β : ZMod 17) :
-    QueryImpl (challengeSpec oracleRoles (finalProtocol (ZMod 17))) Id where
+    QueryImpl (challengeSpec oracleRoles (finalProtocolSpec (ZMod 17))) Id where
   toFun
   | ⟨.inl _, _⟩ => pure β
   | ⟨.inr ⟨_, .inl _⟩, h⟩ => nomatch h
@@ -106,7 +106,7 @@ private def finalChallenge (β : ZMod 17) :
 
 /-- The query positions `zs` of the query round. -/
 private def queryChallenge {l : ℕ} (zs : Fin l → Fin (2 ^ 3)) :
-    QueryImpl (challengeSpec oracleRoles (queryProtocol 3 l)) Id where
+    QueryImpl (challengeSpec oracleRoles (queryProtocolSpec 3 l)) Id where
   toFun
   | ⟨.inl _, _⟩ => pure zs
   | ⟨.inr ⟨_, c⟩, _⟩ => nomatch c
@@ -199,7 +199,7 @@ private def changedReveal : FinalStatement (ZMod 17) 1 :=
 private instance : SampleableType (ZMod 17) := inferInstanceAs (SampleableType (Fin 17))
 
 /-- The protocol of the fixture with `l` queries. -/
-private abbrev friProto (l : ℕ) : OracleProtocol := friProtocol (ZMod 17) 3 1 l
+private abbrev friProto (l : ℕ) : OracleProtocolSpec := friProtocolSpec (ZMod 17) 3 1 l
 
 /-- The FRI block of the fixture with `l` queries. -/
 private def friScript (l : ℕ) := fri domain schedule scheduleFits 1 l

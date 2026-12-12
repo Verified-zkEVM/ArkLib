@@ -312,9 +312,9 @@ as stated above.
 * The macro passes the families `T`, `B`, `W` and `p` of `Choreo.repeatUp` and `Choreo.repeatDown`
   explicitly. Lean cannot infer them from the type of the body, since that needs higher-order
   unification. Lean elaborates the family of a `protocol` clause before it knows the mode of the
-  script, and infers the mode from the type of the family. A family of `OracleProtocol`s or of
-  `Mode.oracle.Tree`s gives `.oracle`, and a family of `Protocol`s or of `Mode.plain.Tree`s gives
-  `.plain`. For `OracleProtocol` and `Protocol`, the unification hints `Mode.treeOracle` and
+  script, and infers the mode from the type of the family. A family of `OracleProtocolSpec`s or of
+  `Mode.oracle.Tree`s gives `.oracle`, and a family of `ProtocolSpec`s or of `Mode.plain.Tree`s gives
+  `.plain`. For `OracleProtocolSpec` and `ProtocolSpec`, the unification hints `Mode.treeOracle` and
   `Mode.treePlain` solve the mode.
 * The word `downward` comes right after `repeat`, not after the bound `n` as in
   `repeat k < n downward`. The bound is a term, and Lean would parse `n downward` as the
@@ -370,14 +370,14 @@ namespace Choreo
 output oracles `Out` and protocol `p`. The prover's private state has type `WitIn` at the start and
 `WitOut` at the end, both `Unit` by default. -/
 abbrev OracleScript (StmtIn : Type) (In : OracleBundle) (StmtOut : Type) (Out : OracleBundle)
-    (p : OracleProtocol) (WitIn WitOut : Type := Unit) : Type 1 :=
+    (p : OracleProtocolSpec) (WitIn WitOut : Type := Unit) : Type 1 :=
   StmtIn → Choreo .oracle (.base In) Out WitIn WitOut StmtOut p
 
 /-- **A script for a plain interactive reduction.** It takes the input statement of type
 `StmtIn` and describes a reduction with output statement type `StmtOut` and protocol `p`. The
 prover's private state has type `WitIn` at the start and `WitOut` at the end, both `Unit` by
 default. -/
-abbrev PlainScript (StmtIn StmtOut : Type) (p : Protocol) (WitIn WitOut : Type := Unit) :
+abbrev PlainScript (StmtIn StmtOut : Type) (p : ProtocolSpec) (WitIn WitOut : Type := Unit) :
     Type 1 :=
   StmtIn → PlainChoreo WitIn WitOut StmtOut p
 

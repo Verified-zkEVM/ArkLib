@@ -199,7 +199,7 @@ theorem card_acceptingSet_div_le (w : Fin (k + 1) → F → F) (α : Fin (k + 1)
 query vector `zs` is bad when every fold check passes at every query and `finalRelation` fails at
 the extracted polynomial `extractPolynomial ω s hs d w α q`. -/
 def queryKnowledgeBadEvents (x : FinalStatement F k × (Fin (k + 1) → F → F)) :
-    BadEventTree oracleRoles (queryProtocol n l) :=
+    BadEventTree oracleRoles (queryProtocolSpec n l) :=
   .oracleChallenge (fun zs => (∀ m i, foldConsistent ω s hs x.2 x.1.1 x.1.2 (zs m) i = true) ∧
     ¬ finalRelation ω s d θ δ x (extractPolynomial ω s hs d x.2 x.1.1 x.1.2)) fun _ => .done
 
@@ -242,7 +242,7 @@ input, or the round's challenge is bad (`foldBadEvents`). A close polynomial aft
 close before it, since the input word is unchanged, and a bad fold after the round is a bad fold
 before it or the round's own bad challenge. -/
 theorem foldRound_knowledgeTerminal (i : Fin k) (x : (Fin i → F) × (Fin (i + 1) → F → F))
-    (tr : OracleTranscript (foldProtocol F)) (p : CPolynomial F)
+    (tr : OracleTranscript (foldProtocolSpec F)) (p : CPolynomial F)
     (hout : boundaryRelation ω s d θ δ i.succ
       (((foldRound s i x.1).eval x.2 tr).2.1, ((foldRound s i x.1).eval x.2 tr).2.2) p) :
     boundaryRelation ω s d θ δ i.castSucc x p ∨ (foldBadEvents ω s d θ i x).Occurs tr := by
@@ -268,7 +268,7 @@ keeps the polynomial, and `foldRound_knowledgeTerminal` gives the terminal condi
 theorem foldRound_rbrKnowledgeSoundness (i : Fin k) :
     (oracleVerifier (foldRound s i)).rbrKnowledgeSoundnessOfNodes
       (boundaryRelation ω s d θ δ i.castSucc) (fun _ _ => boundaryRelation ω s d θ δ i.succ)
-      ⟨uniformDraw (foldProtocol F)⟩ (fun _ => foldingError (ω := ω) s d θ i.castSucc) :=
+      ⟨uniformDraw (foldProtocolSpec F)⟩ (fun _ => foldingError (ω := ω) s d θ i.castSucc) :=
   oracleVerifier_rbrKnowledgeSoundness_of_badEvents _ _ _ _ _ (foldBadEvents ω s d θ i)
     (fun _ _ p => p) (fun _ => ⟨prob_foldBad_le ω s d θ i.castSucc _, fun _ _ _ => trivial⟩)
     fun x tr p _ hout => foldRound_knowledgeTerminal ω s d θ δ i x tr p hout
@@ -278,7 +278,7 @@ omit [SampleableType F] in
 satisfies `finalRelation` at a polynomial `p`, then `p` satisfies `boundaryRelation k` at the input,
 or the round's challenge is bad (`finalBadEvents`). -/
 theorem finalFold_knowledgeTerminal (x : (Fin k → F) × (Fin (k + 1) → F → F))
-    (tr : OracleTranscript (finalProtocol F)) (p : CPolynomial F)
+    (tr : OracleTranscript (finalProtocolSpec F)) (p : CPolynomial F)
     (hchecks : ∀ chk ∈ ((finalFold s d x.1).eval x.2 tr).1, chk.holds = true)
     (hout : finalRelation ω s d θ δ
       (((finalFold s d x.1).eval x.2 tr).2.1, ((finalFold s d x.1).eval x.2 tr).2.2) p) :
@@ -305,7 +305,7 @@ polynomial, and `finalFold_knowledgeTerminal` gives the terminal condition. -/
 theorem finalFold_rbrKnowledgeSoundness :
     (oracleVerifier (finalFold s d)).rbrKnowledgeSoundnessOfNodes
       (boundaryRelation ω s d θ δ (Fin.last k)) (fun _ _ => finalRelation ω s d θ δ)
-      ⟨uniformDraw (finalProtocol F)⟩ (fun _ => foldingError (ω := ω) s d θ (Fin.last k)) :=
+      ⟨uniformDraw (finalProtocolSpec F)⟩ (fun _ => foldingError (ω := ω) s d θ (Fin.last k)) :=
   oracleVerifier_rbrKnowledgeSoundness_of_badEvents _ _ _ _ _ (finalBadEvents ω s d θ)
     (fun _ _ p => p)
     (fun _ => ⟨prob_foldBad_le ω s d θ (Fin.last k) _, fun _ _ _ => trivial⟩)
@@ -316,7 +316,7 @@ omit [SampleableType F] in
 `finalRelation` holds at the extracted polynomial `extractPolynomial`, or the query vector is bad
 (`queryKnowledgeBadEvents`). -/
 theorem queryRound_knowledgeTerminal (x : FinalStatement F k × (Fin (k + 1) → F → F))
-    (tr : OracleTranscript (queryProtocol n l))
+    (tr : OracleTranscript (queryProtocolSpec n l))
     (hchecks : ∀ chk ∈ ((queryRound ω s hs l x.1).eval x.2 tr).1, chk.holds = true) :
     finalRelation ω s d θ δ x (extractPolynomial ω s hs d x.2 x.1.1 x.1.2) ∨
       (queryKnowledgeBadEvents ω s hs d l θ δ x).Occurs tr := by
@@ -340,7 +340,7 @@ theorem queryRound_rbrKnowledgeSoundness {WitOut : Type}
     (relOut : OracleVerifier.Output (FinalStatement F k) (historySlot F k).bundle → WitOut →
       Prop) :
     (oracleVerifier (queryRound ω s hs l)).rbrKnowledgeSoundnessOfNodes
-      (finalRelation ω s d θ δ) (fun _ _ => relOut) ⟨uniformDraw (queryProtocol n l)⟩
+      (finalRelation ω s d θ δ) (fun _ _ => relOut) ⟨uniformDraw (queryProtocolSpec n l)⟩
       (fun _ => ENNReal.ofReal (1 - min θ δ) ^ l) :=
   oracleVerifier_rbrKnowledgeSoundness_of_badEvents _ _ _ _ _
     (queryKnowledgeBadEvents ω s hs d l θ δ)
@@ -367,10 +367,10 @@ theorem fri_rbrKnowledgeSoundness {WitOut : Type}
     (relOut : OracleVerifier.Output (FinalStatement F k) (historySlot F k).bundle → WitOut →
       Prop) :
     (oracleVerifier (fri ω s hs d l)).rbrKnowledgeSoundnessOfNodes (proximityRelation ω s d δ)
-      (fun _ _ => relOut) ⟨uniformDraw (friProtocol F n k l)⟩ (friRbrError ω s d l θ δ) := by
+      (fun _ _ => relOut) ⟨uniformDraw (friProtocolSpec F n k l)⟩ (friRbrError ω s d l θ δ) := by
   have h := rbrKnowledgeSoundness_repeatUp_uniform (T := fun i => Fin i → F)
     (B := fun i => (historySlot F i).bundle) (W := fun _ => CPolynomial F)
-    (p := fun _ => foldProtocol F) (Wit := fun _ => CPolynomial F) (relOut := relOut) k
+    (p := fun _ => foldProtocolSpec F) (Wit := fun _ => CPolynomial F) (relOut := relOut) k
     (fun i x => foldRound s i x) (fun x => (finalFold s d x).bind fun y => queryRound ω s hs l y)
     (boundaryRelationNat ω s d θ δ) (fun i _ => foldingError (ω := ω) s d θ i.castSucc)
     (εTail := finalQueryError ω s d l θ δ)

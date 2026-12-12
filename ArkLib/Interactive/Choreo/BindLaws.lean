@@ -352,7 +352,7 @@ theorem jointRunAux_done_bind (x : StmtMid) (s : StmtMid → Choreo m (.base In)
 
 /-- **Left unit, oracle verifier.** The oracle verifier of `done x` followed by `s` agrees with the
 oracle verifier of `s`. -/
-theorem oracleVerifier_done_bind_agrees {p : OracleProtocol}
+theorem oracleVerifier_done_bind_agrees {p : OracleProtocolSpec}
     (s : StmtMid → Choreo .oracle (.base In) Out Q R StmtOut p) :
     (oracleVerifier fun x => (done (c := .base In) (Q := Q) x (OracleMap.id In)).bind s).Agrees
       (oracleVerifier s) := by
@@ -413,7 +413,7 @@ end rightUnit
 /-- **Right unit, oracle verifier.** The oracle verifier of `s` followed by `done y` decides, on
 the transcript of `s` followed by the empty transcript, as the oracle verifier of `s`. -/
 theorem oracleVerifier_bind_done_decisionOn {In Mid : OracleBundle} {StmtIn P Q StmtMid : Type}
-    {p : OracleProtocol} (s : StmtIn → Choreo .oracle (.base In) Mid P Q StmtMid p)
+    {p : OracleProtocolSpec} (s : StmtIn → Choreo .oracle (.base In) Mid P Q StmtMid p)
     (x : StmtIn) (d : In.Data) (tr : OracleTranscript p) :
     (oracleVerifier fun x => (s x).bind fun y => done y (OracleMap.id Mid)).decisionOn (x, d)
         (Generic.Transcript.append p _ tr ⟨⟩) =
@@ -470,7 +470,7 @@ end assoc
 `(tr₁ ++ tr₂) ++ tr₃` as the oracle verifier of `s₁.bind fun y => (s₂ y).bind s₃` decides on
 `tr₁ ++ (tr₂ ++ tr₃)`. -/
 theorem oracleVerifier_bind_assoc_decisionOn {In Mid₁ Mid₂ Out : OracleBundle}
-    {StmtIn P Q R S T₁ T₂ T₃ : Type} {p₁ p₂ p₃ : OracleProtocol}
+    {StmtIn P Q R S T₁ T₂ T₃ : Type} {p₁ p₂ p₃ : OracleProtocolSpec}
     (s₁ : StmtIn → Choreo .oracle (.base In) Mid₁ P Q T₁ p₁)
     (s₂ : T₁ → Choreo .oracle (.base Mid₁) Mid₂ Q R T₂ p₂)
     (s₃ : T₂ → Choreo .oracle (.base Mid₂) Out R S T₃ p₃) (x : StmtIn) (d : In.Data)

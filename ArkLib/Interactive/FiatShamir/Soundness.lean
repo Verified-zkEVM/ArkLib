@@ -22,14 +22,14 @@ namespace Interactive
 
 open PFunctor FreeM OracleComp OracleSpec
 
-variable {ι StmtIn : Type} {ambient : OracleSpec ι} {protocol : Protocol}
-  {ProverOut : Transcript (Protocol.narg (Path protocol)) → Type}
+variable {ι StmtIn : Type} {ambient : OracleSpec ι} {protocol : ProtocolSpec}
+  {ProverOut : Transcript (ProtocolSpec.narg (Path protocol)) → Type}
   {Payload : StmtIn → Path protocol → Type}
 
 local notation "World" => ambient + keyedChallengeSpec StmtIn protocol
 
 /-- Run the chooser, message and output computations as one SR prover. -/
-def AdaptiveProver.toSR (adv : AdaptiveProver World StmtIn (Protocol.narg (Path protocol))
+def AdaptiveProver.toSR (adv : AdaptiveProver World StmtIn (ProtocolSpec.narg (Path protocol))
     ProverOut) :
     SRProver ambient StmtIn protocol (fun _ path' => ProverOut ⟨path', ()⟩) :=
   (fun z => ⟨z.1, z.2⟩) <$> adv.nargProgram
@@ -37,7 +37,7 @@ def AdaptiveProver.toSR (adv : AdaptiveProver World StmtIn (Protocol.narg (Path 
 /-- Choose the SR prover's statement, send its path, and pack its payload with a pure function. -/
 def SRProver.toNARG (adv : SRProver ambient StmtIn protocol Payload)
     (pack : ∀ stmt path, Payload stmt path → ProverOut ⟨path, ()⟩) :
-    AdaptiveProver World StmtIn (Protocol.narg (Path protocol)) ProverOut where
+    AdaptiveProver World StmtIn (ProtocolSpec.narg (Path protocol)) ProverOut where
   State := (path : Path protocol) × ProverOut ⟨path, ()⟩
   choose := (fun z => (z.1, ⟨z.2.1, pack z.1 z.2.1 z.2.2⟩)) <$> adv
   prover _ z := pure ⟨z.1, pure z.2⟩
@@ -60,7 +60,7 @@ variable (counts : ℕ ⊕ (ι ⊕ (StmtIn × ChallengeNode plainRoles protocol)
 
 /-- Flattening the one-message adversary preserves its budget for every query selector. -/
 theorem AdaptiveProver.isQueryBoundP_toSR_iff
-    (adv : AdaptiveProver World StmtIn (Protocol.narg (Path protocol)) ProverOut) :
+    (adv : AdaptiveProver World StmtIn (ProtocolSpec.narg (Path protocol)) ProverOut) :
     IsQueryBoundP adv.toSR counts Q ↔ IsQueryBoundP adv.nargProgram counts Q :=
   isQueryBoundP_map_iff _ _ Q
 
@@ -106,7 +106,7 @@ variable [DecidableEq StmtIn] [DecidableEq (ChallengeNode plainRoles protocol)]
   [∀ q, SampleableType (challengeSpec plainRoles protocol q)] (world : StatefulOracle unifSpec
     ambient)
 
-private theorem map_nargGame (adv : AdaptiveProver World StmtIn (Protocol.narg (Path protocol))
+private theorem map_nargGame (adv : AdaptiveProver World StmtIn (ProtocolSpec.narg (Path protocol))
     ProverOut)
     (f : StmtIn → (path' : Path protocol) → ProverOut ⟨path', ()⟩ → Option StmtOut → α) :
     (fun z => f z.1 z.2.1.1 z.2.2.1 z.2.2.2) <$>
@@ -115,7 +115,7 @@ private theorem map_nargGame (adv : AdaptiveProver World StmtIn (Protocol.narg (
       let z ← adv.nargProgram
       f z.1 z.2.1 z.2.2 <$> verifyPath V z.1 z.2.1) := by
   rw [NARG.adaptiveRun_eq,
-    Protocol.narg.experiment_prod (world.prod (.cached _)) (.fresh _) PUnit.unit rfl,
+    ProtocolSpec.narg.experiment_prod (world.prod (.cached _)) (.fresh _) PUnit.unit rfl,
     ← StatefulOracle.experiment_map]
   apply congrArg
   rw [_root_.map_bind]
@@ -127,19 +127,19 @@ private theorem map_nargGame (adv : AdaptiveProver World StmtIn (Protocol.narg (
 /-- Package the path, payload and verdict of an SR outcome as a one-message outcome. -/
 def SROutcome.nargOutcome (obs : SROutcome ambient StmtIn protocol (fun _ path => ProverOut ⟨path,
     ()⟩) StmtOut) :
-    Outcome plainRoles (Protocol.narg (Path protocol)) ProverOut StmtOut :=
+    Outcome plainRoles (ProtocolSpec.narg (Path protocol)) ProverOut StmtOut :=
   ⟨⟨obs.path, ()⟩, obs.proverOut, obs.verdict⟩
 
 /-- Projecting the SR game to its compiled outcome preserves the entire adaptive outcome
 distribution. -/
 theorem Verifier.experiment_fiatShamir_outcome
-    (adv : AdaptiveProver World StmtIn (Protocol.narg (Path protocol)) ProverOut) :
+    (adv : AdaptiveProver World StmtIn (ProtocolSpec.narg (Path protocol)) ProverOut) :
     ((world.prod (.cached _)).prod (.fresh _)).experiment (V.fiatShamir.adaptiveRun adv) =
       (fun obs => (obs.stmt, obs.nargOutcome)) <$>
         (world.prod (.cached _)).experiment (srGame V adv.toSR) := by
   let pack (stmt : StmtIn) (path' : Path protocol) (out : ProverOut ⟨path', ()⟩) (v : Option
     StmtOut) :=
-    (stmt, (⟨⟨path', ()⟩, out, v⟩ : Outcome plainRoles (Protocol.narg (Path protocol)) ProverOut
+    (stmt, (⟨⟨path', ()⟩, out, v⟩ : Outcome plainRoles (ProtocolSpec.narg (Path protocol)) ProverOut
       StmtOut))
   have h := map_nargGame V world adv pack
   change id <$> _ = _ at h
@@ -151,7 +151,7 @@ theorem Verifier.experiment_fiatShamir_outcome
 /-- The compiled and SR experiments agree on every observation of the chosen statement,
 path and verdict, including rejection. -/
 theorem Verifier.experiment_fiatShamir_toSR
-    (adv : AdaptiveProver World StmtIn (Protocol.narg (Path protocol)) ProverOut)
+    (adv : AdaptiveProver World StmtIn (ProtocolSpec.narg (Path protocol)) ProverOut)
     (f : StmtIn → (path' : Path protocol) → Option StmtOut → α) :
     (fun z => f z.1 z.2.1.1 z.2.2.2) <$>
       ((world.prod (.cached _)).prod (.fresh _)).experiment (V.fiatShamir.adaptiveRun adv) =
@@ -201,7 +201,7 @@ theorem Verifier.fiatShamir_soundness_iff_sr (inputLanguage : Set StmtIn)
   constructor
   · intro hs Payload adv
     let : MeasurableSpace (StmtIn × SROutcome ambient StmtIn protocol Payload StmtOut) := ⊤
-    let : MeasurableSpace (StmtIn × Outcome plainRoles (Protocol.narg (Path protocol))
+    let : MeasurableSpace (StmtIn × Outcome plainRoles (ProtocolSpec.narg (Path protocol))
       (fun tr => (stmt : StmtIn) × Payload stmt tr.1) StmtOut) := ⊤
     let pack (stmt : StmtIn) (path' : Path protocol) (out : Payload stmt path') : (x : StmtIn)
       × Payload x path' := ⟨stmt, out⟩
@@ -219,7 +219,7 @@ theorem Verifier.fiatShamir_soundness_iff_sr (inputLanguage : Set StmtIn)
   · intro hs ProverOut adv
     let : MeasurableSpace (StmtIn × SROutcome ambient StmtIn protocol
       (fun _ path' => ProverOut ⟨path', ()⟩) StmtOut) := ⊤
-    let : MeasurableSpace (StmtIn × Outcome plainRoles (Protocol.narg (Path protocol)) ProverOut
+    let : MeasurableSpace (StmtIn × Outcome plainRoles (ProtocolSpec.narg (Path protocol)) ProverOut
       StmtOut) := ⊤
     have hr := hs _ ⟨adv.val.toSR, (AdaptiveProver.isQueryBoundP_toSR_iff ..).mpr adv.property⟩
     refine Eq.trans_le ?_ hr

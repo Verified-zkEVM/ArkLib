@@ -91,8 +91,8 @@ section Runners
 variable {K : Type} [CommRing K] [DecidableEq K] [Nontrivial K]
 
 /-- The challenge handler of one round with the codec `C`, which answers `r`. -/
-def roundChallenge (C : Codec K 2) (r : K) (c : ChallengeNode oracleRoles C.roundProtocol) :
-    Id (challengeSpec oracleRoles C.roundProtocol c) :=
+def roundChallenge (C : Codec K 2) (r : K) (c : ChallengeNode oracleRoles C.roundProtocolSpec) :
+    Id (challengeSpec oracleRoles C.roundProtocolSpec c) :=
   match c with
   | ⟨.inl ⟨⟩, h⟩ => nomatch h
   | ⟨.inr ⟨_, .inl ⟨⟩⟩, _⟩ => pure r
@@ -101,13 +101,13 @@ def roundChallenge (C : Codec K 2) (r : K) (c : ChallengeNode oracleRoles C.roun
 /-- The challenge handler of the two-round loop with the codec `C`, which answers `r₀` and then
 `r₁`. -/
 def loopChallenges (C : Codec K 2) (r₀ r₁ : K) :
-    QueryImpl (challengeSpec oracleRoles (C.sumcheckProtocol 2)) Id where
-  toFun := combineDraw oracleRoles C.roundProtocol _ (roundChallenge C r₀) fun _ =>
-    combineDraw oracleRoles C.roundProtocol _ (roundChallenge C r₁) fun _ c => nomatch c.val
+    QueryImpl (challengeSpec oracleRoles (C.sumcheckProtocolSpec 2)) Id where
+  toFun := combineDraw oracleRoles C.roundProtocolSpec _ (roundChallenge C r₀) fun _ =>
+    combineDraw oracleRoles C.roundProtocolSpec _ (roundChallenge C r₁) fun _ c => nomatch c.val
 
 /-- The challenge handler of the draw of `τ`, which answers `τ`. -/
-def tauChallenge (τ : Fin 2 → K) (c : ChallengeNode oracleRoles (eqPointProtocol K 2)) :
-    Id (challengeSpec oracleRoles (eqPointProtocol K 2) c) :=
+def tauChallenge (τ : Fin 2 → K) (c : ChallengeNode oracleRoles (eqPointProtocolSpec K 2)) :
+    Id (challengeSpec oracleRoles (eqPointProtocolSpec K 2) c) :=
   match c with
   | ⟨.inl _, _⟩ => pure τ
   | ⟨.inr ⟨_, c⟩, _⟩ => nomatch c
@@ -115,15 +115,15 @@ def tauChallenge (τ : Fin 2 → K) (c : ChallengeNode oracleRoles (eqPointProto
 /-- The challenge handler of the zero-check reduction with Gruen's rounds and two variables, which
 answers `τ`, then `r₀` and `r₁`. -/
 def reductionChallenges (C : Codec K 2) (τ : Fin 2 → K) (r₀ r₁ : K) :
-    QueryImpl (challengeSpec oracleRoles (C.gruenZeroCheckReductionProtocol 2)) Id where
-  toFun := combineDraw oracleRoles (eqPointProtocol K 2) _ (tauChallenge τ) fun _ =>
+    QueryImpl (challengeSpec oracleRoles (C.gruenZeroCheckReductionProtocolSpec 2)) Id where
+  toFun := combineDraw oracleRoles (eqPointProtocolSpec K 2) _ (tauChallenge τ) fun _ =>
     loopChallenges C r₀ r₁
 
 /-- The challenge handler of the zero-check with Gruen's rounds and two variables: that of the
 reduction. The final check draws no challenge. -/
 def zeroCheckChallenges (C : Codec K 2) (τ : Fin 2 → K) (r₀ r₁ : K) :
-    QueryImpl (challengeSpec oracleRoles (C.gruenZeroCheckProtocol 2)) Id where
-  toFun := combineDraw oracleRoles (C.gruenZeroCheckReductionProtocol 2) _
+    QueryImpl (challengeSpec oracleRoles (C.gruenZeroCheckProtocolSpec 2)) Id where
+  toFun := combineDraw oracleRoles (C.gruenZeroCheckReductionProtocolSpec 2) _
     (reductionChallenges C τ r₀ r₁) fun _ c => c.val.elim
 
 /-- The public coins, which the honest prover never reads. -/
@@ -137,7 +137,7 @@ def runRound (C : Codec K 2) (t : K) (τ : Fin 2 → K) (p : Input K 2 2) (r : K
     Option ((K × (oracleSummand K 2).eqFactored.Stmt 1) ×
       ((oracleSummand K 2).eqFactored.Oracle 1).Data) :=
   (simulateQ (coins + (⟨roundChallenge C r⟩ :
-      QueryImpl (challengeSpec oracleRoles C.roundProtocol) Id))
+      QueryImpl (challengeSpec oracleRoles C.roundProtocolSpec) Id))
     ((Choreo.oracleReduction ((oracleSummand K 2).eqFactored.roundWith C 1)).runOutcome
       (t, ((), τ)) p ())).2.2
 
@@ -299,11 +299,11 @@ def corner : Input F 2 2 :=
 
 /-- The compressed transcript of the two-round loop with `omitCoeff 0` on `f` from the claim `3`
 with `τ = (3, 4)`: the messages `(6, 0)` and `(5, 0)` and the challenges `2` and `5`. -/
-def compressed : OracleTranscript (omit0.sumcheckProtocol 2) :=
+def compressed : OracleTranscript (omit0.sumcheckProtocolSpec 2) :=
   ⟨![6, 0], (2 : F), ![5, 0], (5 : F), ⟨⟩⟩
 
 /-- The plain transcript that `compressed` decodes to. -/
-def decoded : OracleTranscript (sumcheckProtocol F 2 2) :=
+def decoded : OracleTranscript (sumcheckProtocolSpec F 2 2) :=
   G.eqFactored.decodeTranscript omit0 2 (3, ((), ![3, 4])) compressed
 
 -- The decoder recovers the constant coefficients `6` and `5`, the decoded messages are the honest
@@ -341,7 +341,7 @@ def decoded : OracleTranscript (sumcheckProtocol F 2 2) :=
 
 /-- **Completeness of the zero-check with `omitCoeff 0`** over `G` with two variables. -/
 example (oracle : StatefulOracle unifSpec
-      (challengeSpec oracleRoles (omit0.gruenZeroCheckProtocol 2))) :
+      (challengeSpec oracleRoles (omit0.gruenZeroCheckProtocolSpec 2))) :
     (Choreo.oracleReduction (G.gruenZeroCheck omit0 E 2)).completeness oracle
       {q | q.1 ∈ G.zeroCheckLanguage 2} Set.univ 0 :=
   G.gruenZeroCheck_omitCoeff_zero_completeness E 2 oracle
@@ -350,7 +350,7 @@ example (oracle : StatefulOracle unifSpec
 `2 / 7 + 2 · 2 / 7`: `2 / 7` for the draw of `τ` and `2 / 7` for each round. -/
 example :
     (Choreo.oracleVerifier (G.gruenZeroCheck omit0 E 2)).soundness
-      (.ofStateless ⟨Choreo.uniformDraw (omit0.gruenZeroCheckProtocol 2)⟩)
+      (.ofStateless ⟨Choreo.uniformDraw (omit0.gruenZeroCheckProtocolSpec 2)⟩)
       (G.zeroCheckLanguage 2) Set.univ
       ((((2 : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞) +
         (2 : ℝ≥0∞) * (((2 : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞)) := by
@@ -358,7 +358,7 @@ example :
 
 /-- **Completeness of a weighted round of the Gruen summand with `omitCoeff 0`**: the codec is
 lawful for the rule of every round (`eqFactored_omitCoeff_zero_lawful`). -/
-example (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles omit0.roundProtocol)) :
+example (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles omit0.roundProtocolSpec)) :
     (Choreo.oracleReduction (G.eqFactored.roundWith omit0 1)).completeness oracle
       (G.eqFactored.relation (W := Unit) ⊤ 2) (G.eqFactored.relation ⊤ 1) 0 :=
   G.eqFactored.roundWith_completeness omit0 1 G.eqFactored_omitCoeff_zero_lawful ⊤
@@ -388,7 +388,7 @@ the weights of `G.eqFactored`. -/
 theorem eval_sumcheckWith_checks_eqFactored {R : Type} [CommRing R] [DecidableEq R]
     [Nontrivial R] {degG : ℕ} (G : Summand R degG) (n : ℕ) (W : Type) (t : R) (g : G.Stmt n)
     (τ : Fin n → R) (o : (G.Oracle n).Data)
-    (tr : OracleTranscript (sumcheckProtocol R degG n)) :
+    (tr : OracleTranscript (sumcheckProtocolSpec R degG n)) :
     ((G.eqFactored.sumcheckWith .plain n W (t, (g, τ))).eval o tr).1 =
       List.ofFn fun i => ⟨"sum", decide
         ((1 - τ i) * evaluate R degG (sumcheckMessages R degG n tr i) 0 +

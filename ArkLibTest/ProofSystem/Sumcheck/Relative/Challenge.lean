@@ -87,8 +87,8 @@ def f : Input F 1 2 :=
 /-! ### Runs of the round and the loop -/
 
 /-- The challenge handler of one round with challenges in `Fin 3`, which answers `c`. -/
-def roundChallenge (c : Fin 3) (q : ChallengeNode oracleRoles (C.subsetRoundProtocol (Fin 3))) :
-    Id (challengeSpec oracleRoles (C.subsetRoundProtocol (Fin 3)) q) :=
+def roundChallenge (c : Fin 3) (q : ChallengeNode oracleRoles (C.subsetRoundProtocolSpec (Fin 3))) :
+    Id (challengeSpec oracleRoles (C.subsetRoundProtocolSpec (Fin 3)) q) :=
   match q with
   | ⟨.inl ⟨⟩, h⟩ => nomatch h
   | ⟨.inr ⟨_, .inl ⟨⟩⟩, _⟩ => pure c
@@ -97,9 +97,9 @@ def roundChallenge (c : Fin 3) (q : ChallengeNode oracleRoles (C.subsetRoundProt
 /-- The challenge handler of the two-round loop with challenges in `Fin 3`, which answers `c₀`
 and then `c₁`. -/
 def loopChallenges (c₀ c₁ : Fin 3) :
-    QueryImpl (challengeSpec oracleRoles (C.subsetSumcheckProtocol (Fin 3) 2)) Id where
-  toFun := combineDraw oracleRoles (C.subsetRoundProtocol (Fin 3)) _ (roundChallenge c₀) fun _ =>
-    combineDraw oracleRoles (C.subsetRoundProtocol (Fin 3)) _ (roundChallenge c₁)
+    QueryImpl (challengeSpec oracleRoles (C.subsetSumcheckProtocolSpec (Fin 3) 2)) Id where
+  toFun := combineDraw oracleRoles (C.subsetRoundProtocolSpec (Fin 3)) _ (roundChallenge c₀) fun _ =>
+    combineDraw oracleRoles (C.subsetRoundProtocolSpec (Fin 3)) _ (roundChallenge c₁)
       fun _ c => nomatch c.val
 
 /-- The public coins, which the honest prover never reads. -/
@@ -110,7 +110,7 @@ def coins : QueryImpl unifSpec Id where
 claim `t` about `f`, with challenge `c`. -/
 def runRound (t : F) (c : Fin 3) :=
   simulateQ (coins + (⟨roundChallenge c⟩ :
-      QueryImpl (challengeSpec oracleRoles (C.subsetRoundProtocol (Fin 3))) Id))
+      QueryImpl (challengeSpec oracleRoles (C.subsetRoundProtocolSpec (Fin 3))) Id))
     ((Choreo.oracleReduction (S.roundWithSubset D C ι 1)).runOutcome (t, ()) f ())
 
 /-- Run the honest prover of the two-round loop with challenges in `Fin 3` against its verifier
@@ -156,13 +156,13 @@ abbrev C₁ : Codec F 1 := Codec.omitCoeff 1
 
 /-- A transcript of the two-round loop with `omitCoeff 1` and challenges in `Fin 3`: the
 constant `5`, the challenge `0`, the constant `3` and the challenge `2`. -/
-def compressedTranscript : OracleTranscript (C₁.subsetSumcheckProtocol (Fin 3) 2) :=
+def compressedTranscript : OracleTranscript (C₁.subsetSumcheckProtocolSpec (Fin 3) 2) :=
   ⟨![5], (0 : Fin 3), ![3], (2 : Fin 3), ⟨⟩⟩
 
 /-- The transcript of the plain loop that `compressedTranscript` reads back as from the target
 `1`: every challenge `c` becomes `ι c`, and every message decodes against the target of its
 round. -/
-def decodedTranscript : OracleTranscript (sumcheckProtocol F 1 2) :=
+def decodedTranscript : OracleTranscript (sumcheckProtocolSpec F 1 2) :=
   C₁.decodeTranscript D 2 1 (C₁.embedChallenges ι 2 compressedTranscript)
 
 -- The first message decodes against `1` to `5 + 5X`, whose value at `ι 0 = 1` is the target `3`.
@@ -219,7 +219,7 @@ theorem not_inImage_isFixInvariant : ¬ S.recordChallenges.IsFixInvariant inImag
 /-- **Completeness of the loop over `S.recordChallenges` with the invariant `inImage`**, which
 fixing a variable keeps only at the points of the image of `ι`. -/
 example (n : ℕ) (oracle : StatefulOracle unifSpec
-      (challengeSpec oracleRoles (C.subsetSumcheckProtocol (Fin 3) n))) :
+      (challengeSpec oracleRoles (C.subsetSumcheckProtocolSpec (Fin 3) n))) :
     (Choreo.oracleReduction (S.recordChallenges.sumcheckWithSubset D C ι n)).completeness oracle
       (S.recordChallenges.relation D inImage n) (S.recordChallenges.relation D inImage 0) 0 :=
   S.recordChallenges.sumcheckWithSubset_completeness D C ι (Codec.plain_lawful _) n inImage
@@ -237,7 +237,7 @@ example (t : F) (o : (S.Oracle 2).Data) (msg : C.Msg) (c : Fin 3) :
 /-- **Completeness of the loop with challenges from `ι`**: the plain codec is lawful for every
 rule. -/
 example (n : ℕ) (oracle : StatefulOracle unifSpec
-      (challengeSpec oracleRoles (C.subsetSumcheckProtocol (Fin 3) n))) :
+      (challengeSpec oracleRoles (C.subsetSumcheckProtocolSpec (Fin 3) n))) :
     (Choreo.oracleReduction (S.sumcheckWithSubset D C ι n)).completeness oracle
       (S.relation D (W := Unit) ⊤ n) (S.relation D ⊤ 0) 0 :=
   S.sumcheckWithSubset_completeness D C ι (Codec.plain_lawful _) n ⊤
@@ -246,7 +246,7 @@ example (n : ℕ) (oracle : StatefulOracle unifSpec
 /-- **Soundness of the loop with challenges from `ι`**, with error `n * 1 / 3`. -/
 example (n : ℕ) :
     (Choreo.oracleVerifier (S.sumcheckWithSubset D C ι n)).soundness
-      (.ofStateless ⟨Choreo.uniformDraw (C.subsetSumcheckProtocol (Fin 3) n)⟩) (S.language D n)
+      (.ofStateless ⟨Choreo.uniformDraw (C.subsetSumcheckProtocolSpec (Fin 3) n)⟩) (S.language D n)
       (S.language D 0) ((n : ℝ≥0∞) * (((1 : ℝ≥0) / 3 : ℝ≥0) : ℝ≥0∞)) := by
   simpa only [Fintype.card_fin, Nat.cast_one, Nat.cast_ofNat] using
     S.sumcheckWithSubset_soundness D C ι n
@@ -259,7 +259,7 @@ example (n : ℕ) : C.subsetSumcheckRbrError F n = C.sumcheckRbrError n :=
 `sumcheckWith_soundness`, with error `n * deg / |R|`. -/
 example (n : ℕ) :
     (Choreo.oracleVerifier (S.sumcheckWith D C n)).soundness
-      (.ofStateless ⟨Choreo.uniformDraw (C.sumcheckProtocol n)⟩) (S.language D n)
+      (.ofStateless ⟨Choreo.uniformDraw (C.sumcheckProtocolSpec n)⟩) (S.language D n)
       (S.language D 0) ((n : ℝ≥0∞) * ((((1 : ℕ) : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞)) :=
   S.sumcheckWithSubset_soundness D C (Function.Embedding.refl F) n
 

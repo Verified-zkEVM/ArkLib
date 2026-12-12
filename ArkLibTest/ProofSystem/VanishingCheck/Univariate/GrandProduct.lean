@@ -151,7 +151,7 @@ def honestZ (den : CPolynomial.DegreeLT F 2) : CPolynomial.DegreeLT F 4 :=
 /-! ### Honest runs -/
 
 /-- The challenge handler of the grand product. The protocol has no challenge. -/
-def noChallenge : QueryImpl (challengeSpec oracleRoles (grandProductProtocol F 4)) Id where
+def noChallenge : QueryImpl (challengeSpec oracleRoles (grandProductProtocolSpec F 4)) Id where
   toFun c := match c with
     | ⟨.inl ⟨⟩, h⟩ => nomatch h
     | ⟨.inr ⟨_, n⟩, _⟩ => n.elim

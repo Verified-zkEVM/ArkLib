@@ -22,7 +22,7 @@ namespace Interactive
 open Interaction PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec
 
 /-- Attach a move before a transcript of the selected subtree at a given path. -/
-def TranscriptAt.prepend {a : PlainPos} {rest : PlainPoly.B a → Protocol}
+def TranscriptAt.prepend {a : PlainPos} {rest : PlainPoly.B a → ProtocolSpec}
     (move : Move plainRoles a) {path : Path (rest (plainRoles.toFunB a move))}
     (tail : TranscriptAt plainRoles (rest (plainRoles.toFunB a move)) path) :
     TranscriptAt plainRoles (.liftBind a rest) ⟨plainRoles.toFunB a move, path⟩ :=
@@ -30,7 +30,7 @@ def TranscriptAt.prepend {a : PlainPos} {rest : PlainPoly.B a → Protocol}
 
 /-- Fill a path with challenges drawn by the given computation at each challenge node. -/
 def completeWith {m : Type → Type} [Monad m] :
-    (protocol : Protocol) → (path : Path protocol) →
+    (protocol : ProtocolSpec) → (path : Path protocol) →
     ((q : ChallengeNode plainRoles protocol) → m (challengeSpec plainRoles protocol q)) → m
       (TranscriptAt plainRoles protocol path)
   | .pure _, ⟨⟩, _ => pure ⟨⟨⟩, rfl⟩
@@ -45,7 +45,7 @@ def completeWith {m : Type → Type} [Monad m] :
 /-- Simulating completion interprets each challenge draw in the target monad. -/
 theorem simulateQ_completeWith {ι : Type} {spec : OracleSpec ι}
     {m : Type → Type} [Monad m] [LawfulMonad m]
-    (impl : QueryImpl spec m) (protocol : Protocol) (path : Path protocol)
+    (impl : QueryImpl spec m) (protocol : ProtocolSpec) (path : Path protocol)
     (draw : (q : ChallengeNode plainRoles protocol) → OracleComp spec (challengeSpec plainRoles
       protocol q)) :
     simulateQ impl (completeWith protocol path draw) =
@@ -66,12 +66,12 @@ theorem simulateQ_completeWith {ι : Type} {spec : OracleSpec ι}
       rw [simulateQ_map, ih]
       rfl
 
-private def viewEntries {protocol : Protocol} {path : Path protocol}
+private def viewEntries {protocol : ProtocolSpec} {path : Path protocol}
     (view : TranscriptAt plainRoles protocol path) :=
   Generic.Transcript.challengeEntries view.1
 
 private theorem challengeEntries_completeWith {m : Type → Type} [Monad m] [LawfulMonad m]
-    (protocol : Protocol) (path : Path protocol)
+    (protocol : ProtocolSpec) (path : Path protocol)
     (draw : (q : ChallengeNode plainRoles protocol) → m (challengeSpec plainRoles protocol q)) :
     viewEntries <$> completeWith protocol path draw =
       replayChallenges protocol path draw := by
@@ -107,7 +107,7 @@ private theorem challengeEntries_completeWith {m : Type → Type} [Monad m] [Law
       rw [← ih, bind_map_left, Functor.map_map, map_eq_pure_bind]
       rfl
 
-private theorem liftEntry_injective {a : PlainPos} {rest : PlainPoly.B a → Protocol}
+private theorem liftEntry_injective {a : PlainPos} {rest : PlainPoly.B a → ProtocolSpec}
     (b : PlainPoly.B a) :
     Function.Injective (ChallengeNode.liftEntry (next := rest) b (roles := plainRoles)) := by
   rintro ⟨q, v⟩ ⟨q', v'⟩ he
@@ -115,7 +115,7 @@ private theorem liftEntry_injective {a : PlainPos} {rest : PlainPoly.B a → Pro
   obtain rfl := eq_of_heq (Sigma.mk.inj_iff.mp he).2
   rfl
 
-private theorem transcript_eq_of_path_eq_of_challengeEntries_eq {protocol : Protocol}
+private theorem transcript_eq_of_path_eq_of_challengeEntries_eq {protocol : ProtocolSpec}
     {tr other : Transcript protocol} (hpath : tr.path = other.path)
     (h : tr.challengeEntries = other.challengeEntries) : tr = other := by
   induction protocol using FreeM.rec with
@@ -153,7 +153,7 @@ private theorem transcript_eq_of_path_eq_of_challengeEntries_eq {protocol : Prot
       exact congrArg (Sigma.mk x) (ih () htail (List.map_injective_iff.mpr
         (liftEntry_injective (a := .challenge C) (rest := rest) ()) hrest))
 
-private theorem completeWith_run_of_replay {protocol : Protocol} {σ : Type}
+private theorem completeWith_run_of_replay {protocol : ProtocolSpec} {σ : Type}
     (tr : Transcript protocol) (state : σ)
     (draw : (q : ChallengeNode plainRoles protocol) → StateT σ ProbComp (challengeSpec plainRoles
       protocol q))
@@ -171,13 +171,13 @@ private theorem completeWith_run_of_replay {protocol : Protocol} {σ : Type}
     exact (LawfulApplicative.map_pure _ _).symm
 
 /-- Fill a path with the challenge answers at its nodes for the statement `stmt`. -/
-def complete {StmtIn : Type} {protocol : Protocol} (stmt : StmtIn) (path : Path protocol) :
+def complete {StmtIn : Type} {protocol : ProtocolSpec} (stmt : StmtIn) (path : Path protocol) :
     OracleComp (keyedChallengeSpec StmtIn protocol) (TranscriptAt plainRoles protocol path) :=
   completeWith protocol path (keyByStatement stmt)
 
 /-- Partial completion returns a given transcript exactly when each of its challenge entries has
 a defined draw with the same value. -/
-theorem completeWith_eq_some_iff (protocol : Protocol) (path : Path protocol)
+theorem completeWith_eq_some_iff (protocol : ProtocolSpec) (path : Path protocol)
     (draw : (q : ChallengeNode plainRoles protocol) → Option (challengeSpec plainRoles protocol q))
     (view : TranscriptAt plainRoles protocol path) :
     completeWith protocol path draw = some view ↔ ∀ e ∈ view.1.challengeEntries, draw e.1 = some
@@ -226,7 +226,7 @@ theorem completeWith_eq_some_iff (protocol : Protocol) (path : Path protocol)
 
 /-- Every challenge answer in a supported completion result is stored in the final cache
 under the key for `stmt` and that challenge node. -/
-theorem complete_cache_hits {StmtIn : Type} {protocol : Protocol} [DecidableEq StmtIn]
+theorem complete_cache_hits {StmtIn : Type} {protocol : ProtocolSpec} [DecidableEq StmtIn]
     [DecidableEq (ChallengeNode plainRoles protocol)] (stmt : StmtIn) (path : Path protocol)
     (so : QueryImpl (keyedChallengeSpec StmtIn protocol) ProbComp)
     (cache : (keyedChallengeSpec StmtIn protocol).QueryCache) (z)
@@ -240,7 +240,7 @@ theorem complete_cache_hits {StmtIn : Type} {protocol : Protocol} [DecidableEq S
 
 /-- Completing a path against the world and challenge oracles gives the transcript and final
 challenge state of a run against the challenge oracle alone. The world state stays fixed. -/
-theorem StatefulOracle.runStage_complete {ι StmtIn : Type} {protocol : Protocol}
+theorem StatefulOracle.runStage_complete {ι StmtIn : Type} {protocol : ProtocolSpec}
     {ambient : OracleSpec ι} (world : StatefulOracle unifSpec ambient)
     (challenges : StatefulOracle unifSpec (keyedChallengeSpec StmtIn protocol))
     (stmt : StmtIn) (path : Path protocol)
@@ -260,7 +260,7 @@ theorem StatefulOracle.runStage_complete {ι StmtIn : Type} {protocol : Protocol
 
 section Cache
 
-variable {StmtIn : Type} {protocol : Protocol} [DecidableEq StmtIn] [DecidableEq (ChallengeNode
+variable {StmtIn : Type} {protocol : ProtocolSpec} [DecidableEq StmtIn] [DecidableEq (ChallengeNode
     plainRoles protocol)]
   [∀ q, SampleableType (challengeSpec plainRoles protocol q)]
 

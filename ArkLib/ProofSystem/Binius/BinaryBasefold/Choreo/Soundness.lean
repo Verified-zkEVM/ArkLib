@@ -103,7 +103,7 @@ abbrev blockLanguage (r : Fin ℓ → L) (G : (L → L) → Input L 1 ℓ → Pr
 challenge `r'ᵢ` is bad when the check `h(0) + h(1) = s` passes and the output claim `h(r'ᵢ)` is
 the honest claim of a witness of `w` after the challenges `r'` and `r'ᵢ`. -/
 def roundBadEvents (r : Fin ℓ → L) (G : D → Input L 1 ℓ → Prop) {i : ℕ}
-    (x : (L × (Fin i → L)) × D) : BadEventTree oracleRoles (roundProtocol L) :=
+    (x : (L × (Fin i → L)) × D) : BadEventTree oracleRoles (roundProtocolSpec L) :=
   .message fun h => .oracleChallenge (fun y =>
     evaluate L 2 h 0 + evaluate L 2 h 1 = x.1.1 ∧
       ∃ t, G x.2 t ∧ evaluate L 2 h y = honestClaim r t (Fin.snoc x.1.2 y)) fun _ => .done
@@ -115,13 +115,13 @@ variable [Fintype L]
 variable (L) in
 /-- **The round-by-round error of a Sum-check round**: `2 / |L|`, the chance that two different
 polynomials of degree at most `2` agree at a uniform point of `L`. -/
-noncomputable def roundError (_ : ChallengeNode oracleRoles (roundProtocol L)) : ℝ≥0∞ :=
+noncomputable def roundError (_ : ChallengeNode oracleRoles (roundProtocolSpec L)) : ℝ≥0∞ :=
   (((2 : ℕ) : ℝ≥0) / Fintype.card L : ℝ≥0)
 
 variable (L) in
 /-- **The round-by-round errors of a block**: `2 / |L|` at the challenge of each of the `ϑ`
 rounds, placed by `Choreo.repeatNodes`. The commitment has no challenge. -/
-noncomputable def blockError (ϑ : ℕ) : ChallengeNode oracleRoles (blockProtocol L ϑ) → ℝ≥0∞ :=
+noncomputable def blockError (ϑ : ℕ) : ChallengeNode oracleRoles (blockProtocolSpec L ϑ) → ℝ≥0∞ :=
   repeatNodes (M := fun _ => ℝ≥0∞) ϑ _ (fun _ => roundError L) fun _ => 0
 
 /-! ### One round -/
@@ -139,7 +139,7 @@ theorem sumcheckRound_rbrSoundness {B : OracleBundle} (r : Fin ℓ → L)
     (G : B.Data → Input L 1 ℓ → Prop) (hG : ∀ w t t', G w t → G w t' → t = t') {i : ℕ}
     (hi : i < ℓ) :
     (oracleVerifier (sumcheckRound r i (B := B))).rbrSoundness (claimLanguage r G i)
-      (claimLanguage r G (i + 1)) ⟨uniformDraw (roundProtocol L)⟩ (roundError L) := by
+      (claimLanguage r G (i + 1)) ⟨uniformDraw (roundProtocolSpec L)⟩ (roundError L) := by
   refine oracleVerifier_rbrSoundness_of_badEvents _ _ _ _ _ (roundBadEvents r G)
     (fun x hx h => ⟨?_, fun _ _ => trivial⟩) fun x hx tr hchecks hout => ?_
   · obtain ⟨⟨s, r'⟩, w⟩ := x
@@ -183,7 +183,7 @@ has no challenge: an output in `blockLanguage r G (ϑ * (b + 1)) (b + 1)` comes 
 theorem commitTail_rbrSoundness (r : Fin (ϑ * (k + 1)) → L)
     (G : (L → L) → Input L 1 (ϑ * (k + 1)) → Prop) (b : ℕ)
     (ε : ChallengeNode oracleRoles
-      (OracleProtocol.oracle (L → L) OracleInterface.instFunction OracleProtocol.done) → ℝ≥0∞) :
+      (OracleProtocolSpec.oracle (L → L) OracleInterface.instFunction OracleProtocolSpec.done) → ℝ≥0∞) :
     (oracleVerifier (commitTail β (k := k) b)).rbrSoundness
       (blockLanguage r G (ϑ * b + ϑ) b) (blockLanguage r G (ϑ * (b + 1)) (b + 1))
       ⟨uniformDraw _⟩ ε := by
@@ -206,13 +206,13 @@ theorem commitBlock_rbrSoundness (r : Fin (ϑ * (k + 1)) → L)
     (G : (L → L) → Input L 1 (ϑ * (k + 1)) → Prop) (hG : ∀ f t t', G f t → G f t' → t = t')
     {b : ℕ} (hb : b ≤ k) :
     (oracleVerifier (commitBlock β r b)).rbrSoundness (blockLanguage r G (ϑ * b) b)
-      (blockLanguage r G (ϑ * (b + 1)) (b + 1)) ⟨uniformDraw (blockProtocol L ϑ)⟩
+      (blockLanguage r G (ϑ * (b + 1)) (b + 1)) ⟨uniformDraw (blockProtocolSpec L ϑ)⟩
       (blockError L ϑ) := by
   have hle : ϑ * (b + 1) ≤ ϑ * (k + 1) := Nat.mul_le_mul_left ϑ (by omega)
   rw [commitBlock_eq_repeatUp]
   exact rbrSoundness_repeatUp_uniform (T := fun j => L × (Fin (ϑ * b + j) → L))
     (B := fun _ => (historySlot L b).bundle) (W := fun _ => Input L 1 (ϑ * (k + 1)))
-    (p := fun _ => roundProtocol L) ϑ (fun j y => sumcheckRound r (ϑ * b + j) y) _
+    (p := fun _ => roundProtocolSpec L) ϑ (fun j y => sumcheckRound r (ϑ * b + j) y) _
     (fun j => blockLanguage r G (ϑ * b + j) b) (fun _ => roundError L)
     (fun j => sumcheckRound_rbrSoundness (B := (historySlot L b).bundle) (i := ϑ * b + j) r
       (fun w t => G (w 0) t) (fun w t t' => hG (w 0) t t') (by

@@ -71,17 +71,17 @@ def f : Input F 1 2 :=
     CMvPolynomial.X 0 * CMvPolynomial.X 1, by decide +kernel⟩
 
 /-- The challenge handler of one round, which answers `r`. -/
-def roundChallenge (r : F) (c : ChallengeNode oracleRoles (roundProtocol F 1)) :
-    Id (challengeSpec oracleRoles (roundProtocol F 1) c) :=
+def roundChallenge (r : F) (c : ChallengeNode oracleRoles (roundProtocolSpec F 1)) :
+    Id (challengeSpec oracleRoles (roundProtocolSpec F 1) c) :=
   match c with
   | ⟨.inl ⟨⟩, h⟩ => nomatch h
   | ⟨.inr ⟨_, .inl ⟨⟩⟩, _⟩ => pure r
   | ⟨.inr ⟨_, .inr ⟨⟨⟩, n⟩⟩, _⟩ => n.elim
 
 /-- The challenge handler of the two-round loop, which answers `3` and then `5`. -/
-def loopChallenges : QueryImpl (challengeSpec oracleRoles (sumcheckProtocol F 1 2)) Id where
-  toFun := combineDraw oracleRoles (roundProtocol F 1) _ (roundChallenge 3) fun _ =>
-    combineDraw oracleRoles (roundProtocol F 1) _ (roundChallenge 5) fun _ c => nomatch c.val
+def loopChallenges : QueryImpl (challengeSpec oracleRoles (sumcheckProtocolSpec F 1 2)) Id where
+  toFun := combineDraw oracleRoles (roundProtocolSpec F 1) _ (roundChallenge 3) fun _ =>
+    combineDraw oracleRoles (roundProtocolSpec F 1) _ (roundChallenge 5) fun _ c => nomatch c.val
 
 /-- The public coins, which the honest prover never reads. -/
 def coins : QueryImpl unifSpec Id where
@@ -151,8 +151,8 @@ abbrev Erev : Srev.FinalEval := FinalEval.oracleSummandRev 1
 /-- The challenge handler of the two-round loop followed by the final check, which answers `3`
 and then `5`. -/
 def checkedChallenges :
-    QueryImpl (challengeSpec oracleRoles (checkedSumcheckProtocol F 1 2)) Id where
-  toFun := combineDraw oracleRoles (sumcheckProtocol F 1 2) _ loopChallenges fun _ c =>
+    QueryImpl (challengeSpec oracleRoles (checkedSumcheckProtocolSpec F 1 2)) Id where
+  toFun := combineDraw oracleRoles (sumcheckProtocolSpec F 1 2) _ loopChallenges fun _ c =>
     c.val.elim
 
 /-- Run the honest prover of the reversed loop with its final check on the claim `t` about `f`. The
@@ -204,7 +204,7 @@ def runChecked (t : F) : Bool :=
 /-! ### Read-back statements -/
 
 /-- The transcript of the reversed loop on `f` with challenges `3` and `5`. -/
-def revTranscript : OracleTranscript (sumcheckProtocol F 1 2) :=
+def revTranscript : OracleTranscript (sumcheckProtocolSpec F 1 2) :=
   ⟨roundMessage 1 D (reverseVars f), (3 : F),
     roundMessage 1 D (reverseVars ((fixLastVar (3 : F)).f f)), (5 : F), ⟨⟩⟩
 
@@ -244,10 +244,10 @@ makes to the input oracle. Since the round messages are public, the path bundle 
 oracles. -/
 def finalQueryLog : F × List (F × F) :=
   let tr := revTranscript
-  let data : (pathBundle (input F 1 2) (sumcheckProtocol F 1 2) (toView _ tr).path).Data :=
+  let data : (pathBundle (input F 1 2) (sumcheckProtocolSpec F 1 2) (toView _ tr).path).Data :=
     (f, viewMessages _ tr)
   let log : QueryImpl
-      (pathBundle (input F 1 2) (sumcheckProtocol F 1 2) (toView _ tr).path).spec
+      (pathBundle (input F 1 2) (sumcheckProtocolSpec F 1 2) (toView _ tr).path).spec
       (StateM (List (F × F))) := ⟨fun q => do
     match q with
     | .inl x => modify (· ++ [(x 0, x 1)])
@@ -283,7 +283,7 @@ example : Srev.recordChallenges.FinalEval := FinalEval.recordChallenges Erev
 
 /-- Reverse binding with the point recorded latest first: the final oracle holds `f(p)` and the
 recorded list is `p`, for `p` the challenges latest first. -/
-example (t : F) (tr : OracleTranscript (sumcheckProtocol F 1 2)) :
+example (t : F) (tr : OracleTranscript (sumcheckProtocolSpec F 1 2)) :
     (((oracleSummandRev F 1).recordChallengesRev.sumcheck D 2 Unit (t, ((), []))).eval f
         tr).2.2.val.eval Fin.elim0 = f.val.eval (sumcheckChallenges F 1 2 tr ∘ Fin.rev) ∧
       (((oracleSummandRev F 1).recordChallengesRev.sumcheck D 2 Unit (t, ((), []))).eval f
@@ -292,7 +292,7 @@ example (t : F) (tr : OracleTranscript (sumcheckProtocol F 1 2)) :
 
 /-- Forward binding with the point recorded in draw order: the final oracle holds `f(r)` and the
 recorded list is `r`. -/
-example (t : F) (tr : OracleTranscript (sumcheckProtocol F 1 2)) :
+example (t : F) (tr : OracleTranscript (sumcheckProtocolSpec F 1 2)) :
     (((oracleSummand F 1).recordChallenges.sumcheck D 2 Unit (t, ((), []))).eval f
         tr).2.2.val.eval Fin.elim0 = f.val.eval (sumcheckChallenges F 1 2 tr) ∧
       (((oracleSummand F 1).recordChallenges.sumcheck D 2 Unit (t, ((), []))).eval f
@@ -301,7 +301,7 @@ example (t : F) (tr : OracleTranscript (sumcheckProtocol F 1 2)) :
 
 /-- Forward binding with the point recorded latest first: the final oracle holds `f(r)` and the
 recorded list is `r` reversed. -/
-example (t : F) (tr : OracleTranscript (sumcheckProtocol F 1 2)) :
+example (t : F) (tr : OracleTranscript (sumcheckProtocolSpec F 1 2)) :
     (((oracleSummand F 1).recordChallengesRev.sumcheck D 2 Unit (t, ((), []))).eval f
         tr).2.2.val.eval Fin.elim0 = f.val.eval (sumcheckChallenges F 1 2 tr) ∧
       (((oracleSummand F 1).recordChallengesRev.sumcheck D 2 Unit (t, ((), []))).eval f
@@ -310,7 +310,7 @@ example (t : F) (tr : OracleTranscript (sumcheckProtocol F 1 2)) :
 
 /-- Reverse binding with the point recorded in draw order: the final oracle holds `f(p)` and the
 recorded list is `p` reversed, for `p` the challenges latest first. -/
-example (t : F) (tr : OracleTranscript (sumcheckProtocol F 1 2)) :
+example (t : F) (tr : OracleTranscript (sumcheckProtocolSpec F 1 2)) :
     (((oracleSummandRev F 1).recordChallenges.sumcheck D 2 Unit (t, ((), []))).eval f
         tr).2.2.val.eval Fin.elim0 = f.val.eval (sumcheckChallenges F 1 2 tr ∘ Fin.rev) ∧
       (((oracleSummandRev F 1).recordChallenges.sumcheck D 2 Unit (t, ((), []))).eval f
@@ -319,7 +319,7 @@ example (t : F) (tr : OracleTranscript (sumcheckProtocol F 1 2)) :
 
 /-- For every summand, the final summand of the loop is the input summand at the challenges in
 draw order: here the reversed summand of `f`, whose value at `r` is `f(r ∘ Fin.rev)`. -/
-example (t : F) (tr : OracleTranscript (sumcheckProtocol F 1 2)) :
+example (t : F) (tr : OracleTranscript (sumcheckProtocolSpec F 1 2)) :
     (Srev.poly ((Srev.sumcheck D 2 Unit (t, ())).eval f tr).2.1.2
         ((Srev.sumcheck D 2 Unit (t, ())).eval f tr).2.2).val.eval Fin.elim0 =
       (reverseVars f).val.eval (sumcheckChallenges F 1 2 tr) :=
@@ -333,7 +333,7 @@ example (k : ℕ) : (oracleSummandRev F 1).language D k = (oracleSummand F 1).la
 `2 · 1 / 7`. -/
 example :
     (Choreo.oracleVerifier ((oracleSummandRev F 1).sumcheck D 2)).soundness
-      (.ofStateless ⟨Choreo.uniformDraw (sumcheckProtocol F 1 2)⟩)
+      (.ofStateless ⟨Choreo.uniformDraw (sumcheckProtocolSpec F 1 2)⟩)
       ((oracleSummand F 1).language D 2) ((oracleSummand F 1).language D 0)
       ((2 : ℝ≥0∞) * (((1 : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞)) := by
   exact_mod_cast oracleSummandRev_sumcheck_soundness (R := F) (deg := 1) D 2

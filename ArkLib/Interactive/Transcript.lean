@@ -51,7 +51,7 @@ A `PartialTranscript` records the moves of a run up to some point. The point may
 `OracleComp` over `FreeM`. Protocol authors use the short names at a fixed role assignment:
 `Transcript protocol` (`plainRoles`), `OracleTranscript protocol` (`oracleRoles`) and
 `ViewTranscript protocol` (`viewRoles`). They are reducible abbreviations of `Generic.Transcript` in
-`ArkLib.Interactive.Protocol` and `ArkLib.Interactive.Oracle.Protocol`. Statements in the core use
+`ArkLib.Interactive.ProtocolSpec` and `ArkLib.Interactive.Oracle.ProtocolSpec`. Statements in the core use
 the names in this file. `ofPathAlong` and `toPathAlong` are the boundary for generic PolyFun
 constructions, which should use them instead of unfolding. -/
 

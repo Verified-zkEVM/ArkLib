@@ -70,7 +70,7 @@ run_cmd do
       decide (secondChallenge true 2 ≠ secondChallenge true 0) do
     throwError "challenge-node equality should compare rounds and their preceding messages"
 
-private def legacySpec (m : ℕ) : ProtocolSpec m where
+private def legacySpec (m : ℕ) : _root_.ProtocolSpec m where
   dir i := if (i : ℕ) % 2 = 0 then .P_to_V else .V_to_P
   «Type» i := Fin (i + 2)
 

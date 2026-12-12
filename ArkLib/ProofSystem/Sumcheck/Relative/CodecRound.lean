@@ -40,7 +40,7 @@ The design is in `docs/design/interaction-rebuild/D21-sumcheck-codecs.md`.
 
 ## Main definitions
 
-* `Sumcheck.Relative.Codec.roundProtocol`: the shape of a round with the codec `C`, one message
+* `Sumcheck.Relative.Codec.roundProtocolSpec`: the shape of a round with the codec `C`, one message
   in `C.Msg` and then one challenge in `R`.
 * `Sumcheck.Relative.Summand.roundWith`: the round with the codec `C` as a `Choreo` script.
 * `Sumcheck.Relative.Summand.roundWithOutputMap`: the output oracles of a round with a codec.
@@ -70,9 +70,9 @@ open Sumcheck.Impl.Representation (Message evaluate toMessage evaluate_eq toMess
 variable {R : Type} [CommSemiring R] {deg : ℕ}
 
 /-- **The shape of a round with the codec `C`**: the prover sends a public message in `C.Msg`,
-then the verifier sends a challenge in `R`. With the plain codec it is `roundProtocol R deg`, by
+then the verifier sends a challenge in `R`. With the plain codec it is `roundProtocolSpec R deg`, by
 definition. -/
-abbrev Codec.roundProtocol (C : Codec R deg) : OracleProtocol :=
+abbrev Codec.roundProtocolSpec (C : Codec R deg) : OracleProtocolSpec :=
   .liftBind (.message C.Msg) fun _ => .liftBind (.challenge R) fun _ => .pure ()
 
 namespace Summand
@@ -97,7 +97,7 @@ definition (`roundWith_plain`). As in `S.round`, the check line comes before the
 the check reads only the claim and `msg`, both fixed before `r` is drawn. -/
 def roundWith (k : ℕ) (W : Type := Unit) :
     Choreo.OracleScript (R × S.Stmt (k + 1)) (S.Oracle (k + 1)) (R × S.Stmt k) (S.Oracle k)
-      C.roundProtocol W W :=
+      C.roundProtocolSpec W W :=
   protocol
     input (t, x), oracles o
     prover sends msg : C.Msg := C.encode (roundMessage deg D (S.poly x o))
@@ -146,8 +146,8 @@ theorem oracleVerifier_roundWith (k : ℕ) (W : Type) :
 oracles `S.fixOracle r` over the input oracles. It is `roundOutputMap` with the message type
 `C.Msg`, and it reads neither the claim nor `msg`. -/
 def roundWithOutputMap (k : ℕ) :
-    (v : ViewTranscript C.roundProtocol) →
-      OracleMap (pathBundle (S.Oracle (k + 1)) C.roundProtocol v.path) (S.Oracle k)
+    (v : ViewTranscript C.roundProtocolSpec) →
+      OracleMap (pathBundle (S.Oracle (k + 1)) C.roundProtocolSpec v.path) (S.Oracle k)
   | ⟨_, r, ⟨⟩⟩ => (S.fixOracle r).comp (OracleMap.fst _ _)
 
 /-- **The output oracle map of a round with a codec does not depend on the claim.** For every
@@ -199,7 +199,7 @@ lawful for the grid rule, for every challenge oracle `oracle`, stateful or state
 is complete with error `0` (`roundWith_perfectlyComplete`). -/
 theorem roundWith_completeness (hC : C.Lawful (Rule.grid D)) (k : ℕ) {W : Type}
     (inv : (k : ℕ) → S.Stmt k → (S.Oracle k).Data → W → Prop) (hinv : S.IsFixInvariant inv)
-    (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles C.roundProtocol)) :
+    (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles C.roundProtocolSpec)) :
     (Choreo.oracleReduction (S.roundWith D C k W)).completeness oracle
       (S.relation D inv (k + 1)) (S.relation D inv k) 0 :=
   (S.roundWith_perfectlyComplete D C hC k inv hinv).completeness oracle
@@ -221,7 +221,7 @@ probability at most `deg / |R|` (`Probability.prob_agreement_of_sum_ne`). The th
 nothing of the codec. A codec that decodes badly can only make the honest prover fail. -/
 theorem roundWith_rbrSoundness (k : ℕ) :
     (Choreo.oracleVerifier (S.roundWith D C k)).rbrSoundness (S.language D (k + 1))
-      (S.language D k) ⟨Choreo.uniformDraw C.roundProtocol⟩
+      (S.language D k) ⟨Choreo.uniformDraw C.roundProtocolSpec⟩
       (fun _ => (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) := by
   refine RBRSoundnessTree.oracleVerifier_rbrSoundness _ _ _ _ _ fun ⟨⟨t, x⟩, o⟩ hfalse => ?_
   refine .messageKeep fun msg => ?_

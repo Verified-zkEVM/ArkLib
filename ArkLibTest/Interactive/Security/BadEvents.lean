@@ -82,10 +82,10 @@ abbrev zeroSlot : Choreo.OracleSlot :=
   ⟨R⦃≤ d⦄[X] × R⦃≤ d⦄[X], OracleInterface.instProd⟩
 
 /-- The protocol of `foldZeroTest`: a challenge `α`, an oracle message, then a challenge `z`. -/
-abbrev foldZeroProto : OracleProtocol :=
-  OracleProtocol.challenge R
-    (OracleProtocol.oracle R⦃≤ d⦄[X] inferInstance
-      (OracleProtocol.challenge R OracleProtocol.done))
+abbrev foldZeroProto : OracleProtocolSpec :=
+  OracleProtocolSpec.challenge R
+    (OracleProtocolSpec.oracle R⦃≤ d⦄[X] inferInstance
+      (OracleProtocolSpec.challenge R OracleProtocolSpec.done))
 
 /-- **The batched zero test.** The verifier folds the input polynomials `f₀, f₁` into
 `g = f₀ + α f₁` with a random `α`, checks `g` against the fold at a random point `z`, and checks
@@ -274,8 +274,8 @@ example : (2 / 5 : ℝ≥0∞) < 1 := by
 section Agree
 
 /-- The plain protocol of `agreeTest`: two challenges. -/
-abbrev agreeProto : Protocol :=
-  Protocol.challenge Bool (Protocol.challenge Bool Protocol.done)
+abbrev agreeProto : ProtocolSpec :=
+  ProtocolSpec.challenge Bool (ProtocolSpec.challenge Bool ProtocolSpec.done)
 
 /-- **The agreement test.** The verifier draws two bits `r₁, r₂`, checks that they agree, and
 outputs `r₂`. -/

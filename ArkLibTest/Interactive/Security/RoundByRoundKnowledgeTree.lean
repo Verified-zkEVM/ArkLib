@@ -68,8 +68,8 @@ variable (F : Type) [Field F] [DecidableEq F] {n d : ℕ} (dom : Fin n → F)
 
 /-- The plain fold protocol: a challenge `r : F`, then a prover message
 `q : Fin (d + 1) → F`. -/
-abbrev plainFoldProto (d : ℕ) : Protocol :=
-  Protocol.challenge F (Protocol.message (Fin (d + 1) → F) fun _ => Protocol.done)
+abbrev plainFoldProto (d : ℕ) : ProtocolSpec :=
+  ProtocolSpec.challenge F (ProtocolSpec.message (Fin (d + 1) → F) fun _ => ProtocolSpec.done)
 
 /-- The plain fold on the statement `(p₀, v₁)`: the prover holds `p₁` and sends `p₀ + r • p₁`,
 and the verifier checks `q(dom i) = p₀(dom i) + r * v₁ i` for every `i` and outputs `r`. -/
@@ -139,9 +139,9 @@ abbrev friInHandle : OracleHandle (.base (friInSlot F).bundle) (friInSlot F) :=
 
 /-- The FRI fold protocol: a challenge `α`, an oracle message `g : F → F`, then a query point
 `z`. -/
-abbrev friFoldProto : OracleProtocol :=
-  OracleProtocol.challenge F (OracleProtocol.oracle (F → F) OracleInterface.instFunction
-    (OracleProtocol.challenge F OracleProtocol.done))
+abbrev friFoldProto : OracleProtocolSpec :=
+  OracleProtocolSpec.challenge F (OracleProtocolSpec.oracle (F → F) OracleInterface.instFunction
+    (OracleProtocolSpec.challenge F OracleProtocolSpec.done))
 
 /-- The FRI fold: the honest prover sends `g = f₀ + α • f₁`, and the verifier queries `f₀`, `f₁`
 and `g` at `z`, checks `g z = f₀ z + α * f₁ z`, outputs `(α, z)` and forwards `g`. -/
@@ -314,8 +314,8 @@ end FriFold
 section PayloadWitness
 
 /-- A one-move oracle protocol: the prover sends an oracle `b : Unit → Bool`. -/
-abbrev payloadProto : OracleProtocol :=
-  OracleProtocol.oracle (Unit → Bool) OracleInterface.instFunction OracleProtocol.done
+abbrev payloadProto : OracleProtocolSpec :=
+  OracleProtocolSpec.oracle (Unit → Bool) OracleInterface.instFunction OracleProtocolSpec.done
 
 /-- The witness type after the oracle move, chosen by its payload: `ℕ` for `false` and `Bool` for
 `true`. -/

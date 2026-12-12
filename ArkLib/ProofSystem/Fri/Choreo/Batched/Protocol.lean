@@ -67,8 +67,8 @@ to a later word makes one read of the prover's message.
 
 * `Fri.Choreo.batchInput`: the oracle slot of the `m + 1` input words.
 * `Fri.Choreo.combineQuery`, `Fri.Choreo.combineWords`: the virtual combined word.
-* `Fri.Choreo.batchProtocol`, `Fri.Choreo.batchRound`: the batching round as a `Choreo` script.
-* `Fri.Choreo.batchedFriProtocol`, `Fri.Choreo.batchedFri`: batched FRI as one protocol block,
+* `Fri.Choreo.batchProtocolSpec`, `Fri.Choreo.batchRound`: the batching round as a `Choreo` script.
+* `Fri.Choreo.batchedFriProtocolSpec`, `Fri.Choreo.batchedFri`: batched FRI as one protocol block,
   the batching round followed by `Fri.Choreo.fri`.
 
 ## Main results
@@ -141,8 +141,8 @@ theorem combineWords_f (a : Fin (m + 1) → F) (w : Fin (m + 1) → F → F) (j 
 variable [DecidableEq F] (S : Type)
 
 /-- The protocol of the batching round: one challenge, the seed in `S`. -/
-abbrev batchProtocol : OracleProtocol :=
-  OracleProtocol.challenge S OracleProtocol.done
+abbrev batchProtocolSpec : OracleProtocolSpec :=
+  OracleProtocolSpec.challenge S OracleProtocolSpec.done
 
 variable {S}
 
@@ -153,7 +153,7 @@ empty list of challenges and the history of the combined word. That word is the 
 `∑ i, G x i • ps i`. The round makes no checks: FRI tests the combined word. -/
 def batchRound (G : CoreDefinitions.Generator S (Fin (m + 1)) F) :
     OracleScript Unit (batchInput F m).bundle (Fin 0 → F) (historySlot F 0).bundle
-      (batchProtocol S) (Fin (m + 1) → CPolynomial F) (CPolynomial F) :=
+      (batchProtocolSpec S) (Fin (m + 1) → CPolynomial F) (CPolynomial F) :=
   protocol
     input (), oracles f, witness ps
     verifier sends challenge x : S
@@ -173,8 +173,8 @@ section batchedFri
 
 variable (F S) in
 /-- The protocol of batched FRI: the seed of the batching round, then FRI's protocol. -/
-abbrev batchedFriProtocol (n k l : ℕ) : OracleProtocol :=
-  FreeM.append (batchProtocol S) fun _ => friProtocol F n k l
+abbrev batchedFriProtocolSpec (n k l : ℕ) : OracleProtocolSpec :=
+  FreeM.append (batchProtocolSpec S) fun _ => friProtocolSpec F n k l
 
 variable {n k : ℕ} (ω : SmoothCosetFftDomain n F) (s : Fin (k + 1) → ℕ+)
   (hs : ∑ j, (s j : ℕ) ≤ n) (d : ℕ+) (l : ℕ) (G : CoreDefinitions.Generator S (Fin (m + 1)) F)
@@ -192,7 +192,7 @@ The output is FRI's: the `k + 1` challenges of the folds, the final polynomial a
 scripts (`batchedFri_eq_bind`). -/
 def batchedFri :
     OracleScript Unit (batchInput F m).bundle (FinalStatement F k) (historySlot F k).bundle
-      (batchedFriProtocol F S n k l) (Fin (m + 1) → CPolynomial F) (CPolynomial F) :=
+      (batchedFriProtocolSpec F S n k l) (Fin (m + 1) → CPolynomial F) (CPolynomial F) :=
   protocol
     input x, witness ps
     run batchRound G

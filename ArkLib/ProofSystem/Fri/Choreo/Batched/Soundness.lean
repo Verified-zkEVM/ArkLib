@@ -141,7 +141,7 @@ variable [SampleableType F]
 /-- **The bad event of the batching round**, from the input words `x.2`: the seed `r` is bad when
 `BatchBad` holds for the input words. -/
 def batchBadEvents (x : Unit × (batchInput F m).bundle.Data) :
-    BadEventTree oracleRoles (batchProtocol S) :=
+    BadEventTree oracleRoles (batchProtocolSpec S) :=
   .oracleChallenge (fun r => BatchBad ω s d G δ x.2 r) fun _ => .done
 
 omit [SampleableType F] in
@@ -152,7 +152,7 @@ at most `caError G C δ δ` (`prob_batchBad_le`), and a seed that is not bad lea
 (`combineWords_not_mem_proximityLanguage`). -/
 theorem batchRound_rbrSoundness :
     (oracleVerifier (batchRound G)).rbrSoundness (batchedProximityLanguage ω s d δ)
-      (proximityLanguage ω s d (δ : ℝ)) ⟨uniformDraw (batchProtocol S)⟩
+      (proximityLanguage ω s d (δ : ℝ)) ⟨uniformDraw (batchProtocolSpec S)⟩
       (fun _ => caError G ((code ω (2 ^ (∑ j, (s j : ℕ)) * (d : ℕ)) :
         Submodule F (Fin (2 ^ n) → F)) : Set (Fin (2 ^ n) → F)) δ δ) := by
   refine oracleVerifier_rbrSoundness_of_badEvents _ _ _ _ _ (batchBadEvents ω s d G δ)
@@ -164,11 +164,11 @@ theorem batchRound_rbrSoundness :
   exact combineWords_not_mem_proximityLanguage ω s d G δ w r (fun h => hocc (.inl h)) hout
 
 /-- **The round-by-round errors of batched FRI**, at the challenge nodes of
-`batchedFriProtocol`: `caError G C δ δ` at the seed and FRI's errors `friRbrError` at the
+`batchedFriProtocolSpec`: `caError G C δ δ` at the seed and FRI's errors `friRbrError` at the
 challenges after it. Here `C` is the code of degree less than `2 ^ (∑ j, s j) * d`. -/
 noncomputable def batchedFriRbrError :
-    ChallengeNode oracleRoles (batchedFriProtocol F S n k l) → ℝ≥0∞ :=
-  combineDraw (m := fun _ => ℝ≥0∞) oracleRoles (batchProtocol S) _
+    ChallengeNode oracleRoles (batchedFriProtocolSpec F S n k l) → ℝ≥0∞ :=
+  combineDraw (m := fun _ => ℝ≥0∞) oracleRoles (batchProtocolSpec S) _
     (fun _ => caError G
       ((code ω (2 ^ (∑ j, (s j : ℕ)) * (d : ℕ)) : Submodule F (Fin (2 ^ n) → F)) :
         Set (Fin (2 ^ n) → F)) δ δ)
@@ -178,19 +178,19 @@ noncomputable def batchedFriRbrError :
 `caError G C δ δ + (∑ j, foldingError j + ENNReal.ofReal (1 - min θ δ) ^ l)`. Every path meets the
 seed once and then follows a path of FRI. -/
 theorem sum_challengeNodesOn_batchedFriRbrError_le
-    (path : Path (batchedFriProtocol F S n k l)) :
-    ∑ c ∈ challengeNodesOn oracleRoles (batchedFriProtocol F S n k l) path,
+    (path : Path (batchedFriProtocolSpec F S n k l)) :
+    ∑ c ∈ challengeNodesOn oracleRoles (batchedFriProtocolSpec F S n k l) path,
         batchedFriRbrError ω s d l G θ δ c ≤
       caError G ((code ω (2 ^ (∑ j, (s j : ℕ)) * (d : ℕ)) : Submodule F (Fin (2 ^ n) → F)) :
           Set (Fin (2 ^ n) → F)) δ δ +
         (∑ j, (foldingError (ω := ω) s d θ j : ℝ≥0∞) +
           ENNReal.ofReal (1 - min θ (δ : ℝ)) ^ l) := by
-  have hbatch : ∀ (e : ℝ≥0∞) (path : Path (batchProtocol S)),
-      ∑ c ∈ challengeNodesOn oracleRoles (batchProtocol S) path, (fun _ => e) c ≤ e := by
+  have hbatch : ∀ (e : ℝ≥0∞) (path : Path (batchProtocolSpec S)),
+      ∑ c ∈ challengeNodesOn oracleRoles (batchProtocolSpec S) path, (fun _ => e) c ≤ e := by
     rintro e ⟨_, ⟨⟩⟩
     rw [sum_challengeNodesOn_receiver (h := rfl), challengeNodesOn_pure, Finset.sum_empty,
       add_zero]
-  exact (sum_challengeNodesOn_combineDraw (batchProtocol S) (fun _ => friProtocol F n k l) _ _
+  exact (sum_challengeNodesOn_combineDraw (batchProtocolSpec S) (fun _ => friProtocolSpec F n k l) _ _
     path).le.trans (add_le_add (hbatch _ _) (sum_challengeNodesOn_friRbrError_le ω s d l θ δ _))
 
 /-- **Round-by-round soundness of batched FRI.** The verifier of `batchedFri`, with the uniform
@@ -201,7 +201,7 @@ later challenges (`batchedFriRbrError`). The output language is `Set.univ`. The 
 `Choreo.rbrSoundness_bind` composes it with `fri_rbrSoundness`. -/
 theorem batchedFri_rbrSoundness :
     (oracleVerifier (batchedFri ω s hs d l G)).rbrSoundness (batchedProximityLanguage ω s d δ)
-      Set.univ ⟨uniformDraw (batchedFriProtocol F S n k l)⟩
+      Set.univ ⟨uniformDraw (batchedFriProtocolSpec F S n k l)⟩
       (batchedFriRbrError ω s d l G θ δ) := by
   rw [uniformDraw_append]
   exact rbrSoundness_bind _ _ (batchRound_rbrSoundness ω s d G δ)
@@ -215,7 +215,7 @@ The output language is `Set.univ`. The theorem holds for every generator `G`, ra
 along a path (`sum_challengeNodesOn_batchedFriRbrError_le`). -/
 theorem batchedFri_soundness :
     (oracleVerifier (batchedFri ω s hs d l G)).soundness
-      (.ofStateless ⟨uniformDraw (batchedFriProtocol F S n k l)⟩)
+      (.ofStateless ⟨uniformDraw (batchedFriProtocolSpec F S n k l)⟩)
       (batchedProximityLanguage ω s d δ) Set.univ
       (caError G ((code ω (2 ^ (∑ j, (s j : ℕ)) * (d : ℕ)) : Submodule F (Fin (2 ^ n) → F)) :
           Set (Fin (2 ^ n) → F)) δ δ +

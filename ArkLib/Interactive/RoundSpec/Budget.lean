@@ -29,7 +29,7 @@ variable {n : ℕ}
 
 /-- A protocol endpoint has no challenge node. -/
 theorem noChallengeAtEndpoint (last : Option Type)
-    (c : ChallengeNode plainRoles (endpointProtocol last)) : False := by
+    (c : ChallengeNode plainRoles (endpointProtocolSpec last)) : False := by
   cases last with
   | none => exact c.val.elim
   | some X =>
@@ -131,7 +131,7 @@ theorem sum_challengeNodesOn (rounds : RoundSpec n) (errors : rounds.RoundErrors
     exact Finset.sum_eq_zero fun c _ => (noChallengeAtEndpoint rounds.finalMessage c).elim
   | succ n ih =>
     rcases path with ⟨m, ⟨⟨⟩, path⟩⟩
-    let first := Protocol.challenge (rounds.Challenge 0) rounds.tail.protocol
+    let first := ProtocolSpec.challenge (rounds.Challenge 0) rounds.tail.protocol
     calc
       _ = ∑ c ∈ challengeNodesOn plainRoles first ⟨(), path⟩,
           rounds.roundEps errors ⟨.inr ⟨m, c.val⟩, c.property⟩ :=

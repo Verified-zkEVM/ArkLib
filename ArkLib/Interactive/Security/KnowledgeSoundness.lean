@@ -171,7 +171,7 @@ theorem AdversaryModel.knowledgeSoundnessWith_ofFamily_iff
 section ClassicalPlain
 
 variable {ι κ : Type} {ambient : OracleSpec ι} {verifierSpec : OracleSpec κ}
-  {protocol : Protocol} {StmtIn WitIn : Type} {StmtOut DecodedWit : Type} {ProverOut WitOut :
+  {protocol : ProtocolSpec} {StmtIn WitIn : Type} {StmtOut DecodedWit : Type} {ProverOut WitOut :
     Transcript protocol → Type}
 
 /-- Classical knowledge soundness for a given straight-line extractor. Validity and extraction
@@ -221,7 +221,7 @@ Classical knowledge soundness of an oracle verifier `V` is the plain notion of i
 `(stmt, data)` of a statement and the data of the input oracles, so `inputRelation` relates such
 pairs to witnesses. The output claim is the verifier's output statement together with the data of
 its output oracles. A run of `V.toPlain` queries the challenge at a plain node, and
-`OracleProtocol.routeChallenges` sends that query to the challenge query of `V` at the erased
+`OracleProtocolSpec.routeChallenges` sends that query to the challenge query of `V` at the erased
 node. The output decoder and the extractor read each plain transcript as an oracle transcript
 (`Extractor.OutputDecoder.toPlain`, `Extractor.OracleStraightLine.toPlain`).
 
@@ -231,7 +231,7 @@ classical notions for the extraction games of `V` itself (`OracleVerifier.classi
 
 namespace OracleVerifier
 
-variable {protocol : OracleProtocol} {StmtIn WitIn : Type} {StmtOut DecodedWit : Type}
+variable {protocol : OracleProtocolSpec} {StmtIn WitIn : Type} {StmtOut DecodedWit : Type}
   {inputOracles outputOracles : OracleBundle} {ProverOut WitOut : OracleTranscript protocol → Type}
 
 /-- Classical knowledge soundness for a given straight-line oracle extractor:
@@ -249,7 +249,7 @@ abbrev classicalKnowledgeSoundnessWith
     (E : Extractor.OracleStraightLine protocol (StmtIn × inputOracles.Data) WitIn WitOut)
     (ε : ℝ≥0∞) : Prop :=
   V.toPlain.classicalKnowledgeSoundnessWith
-    (oracle.route (OracleProtocol.routeChallenges protocol)) inputRelation outputRelation
+    (oracle.route (OracleProtocolSpec.routeChallenges protocol)) inputRelation outputRelation
     D.toPlain E.toPlain ε
 
 /-- Classical knowledge soundness with one straight-line extractor for every tagged prover:
@@ -266,7 +266,7 @@ abbrev classicalKnowledgeSoundness
       (Output StmtOut outputOracles) DecodedWit)
     (ε : ℝ≥0∞) : Prop :=
   V.toPlain.classicalKnowledgeSoundness
-    (oracle.route (OracleProtocol.routeChallenges protocol)) inputRelation outputRelation
+    (oracle.route (OracleProtocolSpec.routeChallenges protocol)) inputRelation outputRelation
     D.toPlain ε
 
 /-- Classical knowledge soundness of an oracle verifier for a given extractor is
@@ -297,7 +297,7 @@ theorem classicalKnowledgeSoundnessWith_iff
     obtain ⟨oracleProver, hgame⟩ :=
       exists_evalDist_extractionGame_toPlain V oracle D.reader E stmt prover
     refine ⟨Interactive.classicalStraightLine_marginal WitIn V.toPlain
-      (oracle.route (OracleProtocol.routeChallenges protocol)) D.toPlain.reader E.toPlain
+      (oracle.route (OracleProtocolSpec.routeChallenges protocol)) D.toPlain.reader E.toPlain
       stmt prover, le_rfl, ?_⟩
     exact (hgame _).trans_le (h stmt oracleProver).2.2
 

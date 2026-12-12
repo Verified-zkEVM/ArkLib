@@ -45,7 +45,7 @@ larger protocol runs it with a `run` line, as batched FRI does (`Fri.Choreo.batc
 
 * `Fri.Choreo.FinalStatement`: the output statement, the `k + 1` challenges and the final
   polynomial.
-* `Fri.Choreo.friProtocol`: the protocol of FRI, the fold rounds' protocols, then the final fold's
+* `Fri.Choreo.friProtocolSpec`: the protocol of FRI, the fold rounds' protocols, then the final fold's
   and the query round's.
 * `Fri.Choreo.fri`: FRI as one script.
 
@@ -78,11 +78,11 @@ variable (F k) in
 abbrev FinalStatement : Type := (Fin (k + 1) → F) × CPolynomial F
 
 variable (F n k) in
-/-- **The protocol of FRI**: `foldProtocol F` for each of the `k` fold rounds, then
-`finalProtocol F` for the final fold and `queryProtocol n l` for the query round. -/
-abbrev friProtocol (l : ℕ) : OracleProtocol :=
-  repeatProtocol (fun _ => foldProtocol F) k
-    (FreeM.append (finalProtocol F) fun _ => queryProtocol n l)
+/-- **The protocol of FRI**: `foldProtocolSpec F` for each of the `k` fold rounds, then
+`finalProtocolSpec F` for the final fold and `queryProtocolSpec n l` for the query round. -/
+abbrev friProtocolSpec (l : ℕ) : OracleProtocolSpec :=
+  repeatProtocolSpec (fun _ => foldProtocolSpec F) k
+    (FreeM.append (finalProtocolSpec F) fun _ => queryProtocolSpec n l)
 
 variable (ω : SmoothCosetFftDomain n F) (s : Fin (k + 1) → ℕ+) (hs : ∑ j, (s j : ℕ) ≤ n)
   (d : ℕ+) (l : ℕ)
@@ -93,7 +93,7 @@ of challenges, the history of the input word and the prover's polynomial. It end
 `k + 1` challenges, the final polynomial and the history of the `k + 1` committed words. The
 schedule must fit in the domain, `hs : ∑ j, s j ≤ n` (see `Fri.Choreo.Rounds`). -/
 def fri : OracleScript (Fin 0 → F) (historySlot F 0).bundle (FinalStatement F k)
-    (historySlot F k).bundle (friProtocol F n k l) (CPolynomial F) (CPolynomial F) :=
+    (historySlot F k).bundle (friProtocolSpec F n k l) (CPolynomial F) (CPolynomial F) :=
   protocol
     input α, witness p
     repeat i < k from α, statement (Fin i → F), oracles (historySlot F i).bundle
@@ -107,7 +107,7 @@ theorem fri_eq_repeatUp :
     fri ω s hs d l = fun α =>
       Choreo.repeatUp (m := .oracle) (T := fun i => Fin i → F)
         (B := fun i => (historySlot F i).bundle) (W := fun _ => CPolynomial F)
-        (p := fun _ => foldProtocol F) k
+        (p := fun _ => foldProtocolSpec F) k
         (fun i x => foldRound s i x)
         (fun x => (finalFold s d x).bind fun y => queryRound ω s hs l y) α :=
   rfl

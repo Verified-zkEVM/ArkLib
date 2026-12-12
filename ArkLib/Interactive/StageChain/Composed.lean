@@ -144,7 +144,7 @@ with what it accepts. The compatibility certificate is `OutputCompatibility.ofAc
 first stage's accepted statement may depend on query answers and the rest may read it in its
 output maps. The whole chain accepts what the rest accepts from the first stage's accepted
 statement, with the data routed by `prefixRoute` and `suffixRoute`. -/
-def cons {StmtIn : Type} {B : OracleBundle} (protocol : OracleProtocol) {StmtMid : Type}
+def cons {StmtIn : Type} {B : OracleBundle} (protocol : OracleProtocolSpec) {StmtMid : Type}
     {middle : OracleBundle} (V : OracleVerifier protocol StmtIn StmtMid B middle)
     (draw : (c : ChallengeNode oracleRoles protocol) → ProbComp (challengeSpec
       oracleRoles protocol c))
@@ -219,7 +219,7 @@ def nil_free {StmtIn : Type} (B : OracleBundle) :
 is `appendOutputMap`, so a query to an output oracle makes the queries of `map` and of the rest's
 output map, while `ofQueried` first runs the first stage's accepted-statement program. The chain
 accepts what `cons` accepts, since the two composites decide alike. -/
-def consFree {StmtIn : Type} {B : OracleBundle} (protocol : OracleProtocol) {StmtMid : Type}
+def consFree {StmtIn : Type} {B : OracleBundle} (protocol : OracleProtocolSpec) {StmtMid : Type}
     {middle : OracleBundle} (V : OracleVerifier protocol StmtIn StmtMid B middle)
     (draw : (c : ChallengeNode oracleRoles protocol) → ProbComp (challengeSpec
       oracleRoles protocol c))
@@ -238,7 +238,7 @@ def consFree {StmtIn : Type} {B : OracleBundle} (protocol : OracleProtocol) {Stm
     (cons protocol V draw acc rest).accepts
 
 /-- A `consFree` chain is itself `Free`, so `consFree` composes. -/
-def consFree_free {StmtIn : Type} {B : OracleBundle} (protocol : OracleProtocol) {StmtMid : Type}
+def consFree_free {StmtIn : Type} {B : OracleBundle} (protocol : OracleProtocolSpec) {StmtMid : Type}
     {middle : OracleBundle} (V : OracleVerifier protocol StmtIn StmtMid B middle)
     (draw : (c : ChallengeNode oracleRoles protocol) → ProbComp (challengeSpec
       oracleRoles protocol c))
@@ -339,7 +339,7 @@ end iterateDown
 with the `Free` evidence `consFree_free` of the result. This is the segment shape that
 `iterateDownFree` takes, for protocols whose later stages do not depend on the first stage's
 path. -/
-def consFreeSeg {StmtIn : Type} {B : OracleBundle} (protocol : OracleProtocol) {StmtMid : Type}
+def consFreeSeg {StmtIn : Type} {B : OracleBundle} (protocol : OracleProtocolSpec) {StmtMid : Type}
     {middle : OracleBundle} (V : OracleVerifier protocol StmtIn StmtMid B middle)
     (draw : (c : ChallengeNode oracleRoles protocol) → ProbComp (challengeSpec
       oracleRoles protocol c))
@@ -498,7 +498,7 @@ structure StageChain.UniformStage {n : ℕ} (StmtIn : Fin (n + 1)
     → Type)
     (B : Fin (n + 1) → OracleBundle) (i : Fin n) where
   /-- The stage's protocol. -/
-  protocol : OracleProtocol
+  protocol : OracleProtocolSpec
   /-- The stage's verifier. -/
   verifier : OracleVerifier protocol (StmtIn i.castSucc) (StmtIn i.succ)
     (B i.castSucc) (B i.succ)

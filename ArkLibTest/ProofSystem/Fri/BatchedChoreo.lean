@@ -144,7 +144,7 @@ private def threeCoins : QueryImpl unifSpec Id where
 
 /-- The seed `x` of the batching round. -/
 private def batchChallenge (x : ZMod 17) :
-    QueryImpl (challengeSpec oracleRoles (batchProtocol (ZMod 17))) Id where
+    QueryImpl (challengeSpec oracleRoles (batchProtocolSpec (ZMod 17))) Id where
   toFun
   | ⟨.inl _, _⟩ => pure x
   | ⟨.inr ⟨_, c⟩, _⟩ => nomatch c
@@ -173,7 +173,7 @@ private def batchRun :=
 private instance : SampleableType (ZMod 17) := inferInstanceAs (SampleableType (Fin 17))
 
 /-- The protocol of batched FRI on the fixture with `l` queries. -/
-private abbrev bfriProto (l : ℕ) : OracleProtocol := batchedFriProtocol (ZMod 17) (ZMod 17) 3 1 l
+private abbrev bfriProto (l : ℕ) : OracleProtocolSpec := batchedFriProtocolSpec (ZMod 17) (ZMod 17) 3 1 l
 
 /-- Batched FRI with `l` queries. -/
 private def bfri (l : ℕ) := batchedFri domain schedule scheduleFits 1 l gen

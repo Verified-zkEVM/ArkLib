@@ -21,7 +21,7 @@ open scoped ENNReal ProbabilityTheory
 namespace Interactive.ZeroKnowledgeTests
 
 /-- A protocol where the prover sends one bit and the interaction ends. -/
-abbrev tree : Protocol := .liftBind (.message Bool) fun _ => .pure ⟨⟩
+abbrev tree : ProtocolSpec := .liftBind (.message Bool) fun _ => .pure ⟨⟩
 
 /-- The relation accepts either Boolean witness for the sole input statement. -/
 abbrev input : Set (Unit × Bool) := Set.univ
@@ -60,17 +60,17 @@ def revealingProof : Proof emptySpec tree Unit Bool where
 def messageView (bit : Bool) : HonestVerifierView emptySpec tree :=
   ⟨⟨bit, ⟨⟩⟩, ⟨⟨bit, ⟨⟩⟩, rfl⟩, []⟩
 
-private abbrev handler (protocol : Protocol) [∀ c, SampleableType (challengeSpec plainRoles
+private abbrev handler (protocol : ProtocolSpec) [∀ c, SampleableType (challengeSpec plainRoles
     protocol c)] :=
   QueryImpl.id' unifSpec + (emptyHandler + uniformSampleImpl (spec := challengeSpec plainRoles
     protocol))
 
-private abbrev proverHandler (protocol : Protocol) [∀ c, SampleableType (challengeSpec plainRoles
+private abbrev proverHandler (protocol : ProtocolSpec) [∀ c, SampleableType (challengeSpec plainRoles
     protocol c)] :
     QueryImpl (unifSpec + emptySpec) ProbComp :=
   ⟨fun q => simulateQ (handler protocol) (QueryImpl.proverWithCoins q)⟩
 
-private theorem simulateQ_samplePrivateUniform_evalDist_eq (protocol : Protocol) [∀ c,
+private theorem simulateQ_samplePrivateUniform_evalDist_eq (protocol : ProtocolSpec) [∀ c,
     SampleableType
     (challengeSpec plainRoles protocol c)] :
     simulateQ (proverHandler protocol) (samplePrivateUniform Bool) =ᵈ ($ᵗ Bool) := by
@@ -83,7 +83,7 @@ private theorem simulateQ_samplePrivateUniform_evalDist_eq (protocol : Protocol)
 
 /-- With the empty world, the honest-verifier experiment is direct simulation of the
 view program with `handler s`. -/
-private theorem honestVerifierView_eq_simulateQ {protocol : Protocol} [∀ c, SampleableType
+private theorem honestVerifierView_eq_simulateQ {protocol : ProtocolSpec} [∀ c, SampleableType
     (challengeSpec
     plainRoles protocol c)]
     (P : Proof emptySpec protocol Unit Bool) (stmt : Unit) (w : Bool) :
@@ -167,7 +167,7 @@ example (P : Proof emptySpec tree Bool ((b : Bool) × DependentWitness b)) :
   · exact congrArg (Sigma.mk true) (Subsingleton.elim (α := Unit) u v)
 
 /-- A bit message, a bit challenge, and a final bit message. -/
-abbrev xorTree : Protocol := .liftBind (.message Bool) fun _ =>
+abbrev xorTree : ProtocolSpec := .liftBind (.message Bool) fun _ =>
   .liftBind (.challenge Bool) fun _ => .liftBind (.message Bool) fun _ => .pure ⟨⟩
 
 /-- The sole challenge in `xorTree` can be sampled as a Boolean. -/

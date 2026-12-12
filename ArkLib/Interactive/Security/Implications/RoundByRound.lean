@@ -903,11 +903,11 @@ that transcript. Plain soundness and plain knowledge soundness both reduce to th
 theorem Verifier.prEvent_run_le_of_local
     {m : Type → Type v} [Monad m] [LawfulMonad m]
     [EvalDistSemantics m] [LawfulEvalDistSemantics m]
-    {ι σ : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol : Protocol} {StmtOut : Type}
+    {ι σ : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol : ProtocolSpec} {StmtOut : Type}
     {ProverOut : Transcript protocol → Type}
     (V : Verifier ambient protocol StmtIn StmtOut)
     (H : QueryImpl (ambient + challengeSpec plainRoles protocol) (StateT σ m))
-    (G : ∀ {t : Protocol}, (pathPrefix : Cursor.Spine protocol t) →
+    (G : ∀ {t : ProtocolSpec}, (pathPrefix : Cursor.Spine protocol t) →
       PartialTranscriptAt plainRoles pathPrefix → Prop)
     (ε : ChallengeNode plainRoles protocol → ℝ≥0∞)
     (localBound : ∀ a next (pathPrefix : Cursor.Spine protocol (.liftBind a next))
@@ -958,13 +958,13 @@ node error. -/
 theorem Verifier.prEvent_run_le_of_escape
     {m : Type → Type v} [Monad m] [LawfulMonad m]
     [EvalDistSemantics m] [LawfulEvalDistSemantics m]
-    {ι σ : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol : Protocol} {StmtOut : Type}
+    {ι σ : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol : ProtocolSpec} {StmtOut : Type}
     {ProverOut : Transcript protocol → Type}
     (V : Verifier ambient protocol StmtIn StmtOut)
     (H : QueryImpl (ambient + challengeSpec plainRoles protocol) (StateT σ m))
     {draw : QueryImpl (challengeSpec plainRoles protocol) ProbComp}
     (fresh : FreshChallengesAt H draw)
-    (G : ∀ {t : Protocol}, (pathPrefix : Cursor.Spine protocol t) →
+    (G : ∀ {t : ProtocolSpec}, (pathPrefix : Cursor.Spine protocol t) →
       PartialTranscriptAt plainRoles pathPrefix → Prop)
     (ε : ChallengeNode plainRoles protocol → ℝ≥0∞)
     (localBound : ∀ a next (pathPrefix : Cursor.Spine protocol (.liftBind a next))
@@ -1002,7 +1002,7 @@ theorem Verifier.soundnessUsing_of_localSoundness
     {m : Type → Type v} [Monad m] [LawfulMonad m]
     [EvalDistSemantics m] [LawfulEvalDistSemantics m]
     {ι σ : Type} {StmtIn : Type} {ambient : OracleSpec ι}
-    {protocol : Protocol} {StmtOut : Type} {V : Verifier ambient protocol StmtIn
+    {protocol : ProtocolSpec} {StmtOut : Type} {V : Verifier ambient protocol StmtIn
       StmtOut} {init : m σ}
     {H : QueryImpl (ambient + challengeSpec plainRoles protocol) (StateT σ m)}
     {inputLanguage : Set StmtIn} {outputLanguage : Set StmtOut}
@@ -1036,7 +1036,7 @@ theorem Verifier.soundnessUsing_of_rbrSoundness
     {m : Type → Type v} [Monad m] [LawfulMonad m]
     [EvalDistSemantics m] [LawfulEvalDistSemantics m]
     {ι σ : Type} {StmtIn : Type} {ambient : OracleSpec ι}
-    {protocol : Protocol} {StmtOut : Type} {V : Verifier ambient protocol StmtIn
+    {protocol : ProtocolSpec} {StmtOut : Type} {V : Verifier ambient protocol StmtIn
       StmtOut} {init : m σ}
     {H : QueryImpl (ambient + challengeSpec plainRoles protocol) (StateT σ m)}
     {inputLanguage : Set StmtIn} {outputLanguage : Set StmtOut}
@@ -1068,7 +1068,7 @@ the summed node errors. The monad `m` is any lawful monad with a probability sem
 lose probability mass. -/
 theorem Verifier.soundnessWith_of_rbrSoundness {m : Type → Type v} [Monad m] [LawfulMonad m]
     [EvalDistSemantics m] [LawfulEvalDistSemantics m]
-    {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol : Protocol}
+    {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol : ProtocolSpec}
     {StmtOut : Type} {V : Verifier ambient protocol StmtIn StmtOut}
     {H : QueryImpl (ambient + challengeSpec plainRoles protocol) m}
     {inputLanguage : Set StmtIn} {outputLanguage : Set StmtOut}
@@ -1114,7 +1114,7 @@ theorem Verifier.soundnessWith_of_rbrSoundness {m : Type → Type v} [Monad m] [
 when `H` answers challenges with the distribution of `draw` (`FreshChallenges`). -/
 theorem Verifier.soundnessWith_of_rbrSoundness_tsum {m : Type → Type v} [Monad m] [LawfulMonad m]
     [EvalDistSemantics m] [LawfulEvalDistSemantics m]
-    {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol : Protocol}
+    {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol : ProtocolSpec}
     {StmtOut : Type} {V : Verifier ambient protocol StmtIn StmtOut}
     {H : QueryImpl (ambient + challengeSpec plainRoles protocol) m}
     {inputLanguage : Set StmtIn} {outputLanguage : Set StmtOut}
@@ -1134,7 +1134,7 @@ answers challenges with the distribution of `draw`, every node error is at most 
 shape path meets at most `k` challenge nodes. -/
 theorem Verifier.soundnessWith_of_rbrSoundness_uniform {m : Type → Type v} [Monad m] [LawfulMonad m]
     [EvalDistSemantics m] [LawfulEvalDistSemantics m]
-    {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol : Protocol}
+    {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol : ProtocolSpec}
     {StmtOut : Type} {V : Verifier ambient protocol StmtIn StmtOut}
     {H : QueryImpl (ambient + challengeSpec plainRoles protocol) m}
     {inputLanguage : Set StmtIn} {outputLanguage : Set StmtOut}
@@ -1155,7 +1155,7 @@ theorem Verifier.soundnessWith_of_rbrSoundness_uniform {m : Type → Type v} [Mo
 /-- Round-by-round soundness implies soundness for every initial state distribution. The error is
 the supremum, over shape paths, of the sum of the node errors along the path. -/
 theorem Verifier.soundness_of_rbrSoundness {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι}
-    {protocol : Protocol} {StmtOut : Type} {V : Verifier ambient protocol StmtIn
+    {protocol : ProtocolSpec} {StmtOut : Type} {V : Verifier ambient protocol StmtIn
       StmtOut}
     {world : StatefulOracle unifSpec ambient} [Nonempty world.State]
     {inputLanguage : Set StmtIn} {outputLanguage : Set StmtOut}
@@ -1191,7 +1191,7 @@ theorem Verifier.soundness_of_rbrSoundness {ι : Type} {StmtIn : Type} {ambient 
 
 /-- Round-by-round soundness implies soundness with the sum of all node errors. -/
 theorem Verifier.soundness_of_rbrSoundness_tsum {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι}
-    {protocol : Protocol} {StmtOut : Type} {V : Verifier ambient protocol StmtIn
+    {protocol : ProtocolSpec} {StmtOut : Type} {V : Verifier ambient protocol StmtIn
       StmtOut}
     {world : StatefulOracle unifSpec ambient} [Nonempty world.State]
     {inputLanguage : Set StmtIn} {outputLanguage : Set StmtOut}
@@ -1208,7 +1208,7 @@ theorem Verifier.soundness_of_rbrSoundness_tsum {ι : Type} {StmtIn : Type} {amb
 round-by-round soundness implies soundness with error `k • e`. -/
 theorem Verifier.soundness_of_rbrSoundness_uniform {ι : Type} {StmtIn : Type}
     {ambient : OracleSpec ι}
-    {protocol : Protocol} {StmtOut : Type} {V : Verifier ambient protocol StmtIn
+    {protocol : ProtocolSpec} {StmtOut : Type} {V : Verifier ambient protocol StmtIn
       StmtOut}
     {world : StatefulOracle unifSpec ambient} [Nonempty world.State]
     {inputLanguage : Set StmtIn} {outputLanguage : Set StmtOut}
@@ -1226,7 +1226,7 @@ end Plain
 
 section OracleVerifier
 
-variable {StmtIn : Type} {protocol : OracleProtocol} {StmtOut : Type}
+variable {StmtIn : Type} {protocol : OracleProtocolSpec} {StmtOut : Type}
   {inputOracles : OracleBundle} {outputOracles : OracleBundle}
   {V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles}
   {inputLanguage : Set (StmtIn × inputOracles.Data)}
@@ -1242,7 +1242,7 @@ at the outcome with the verifier's decision (`OracleVerifier.decisionOn`) only i
 the transcript. Oracle soundness and oracle knowledge soundness both reduce to this bound. -/
 theorem OracleVerifier.prEvent_run_le_of_escape {ProverOut : OracleTranscript protocol → Type}
     (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles)
-    (G : ∀ {t : OracleProtocol}, (pathPrefix : Cursor.Spine protocol t) →
+    (G : ∀ {t : OracleProtocolSpec}, (pathPrefix : Cursor.Spine protocol t) →
       PartialTranscriptAt oracleRoles pathPrefix → Prop)
     (localBound : ∀ a next (pathPrefix : Cursor.Spine protocol (.liftBind a next))
       (h : owner oracleRoles a = .receiver) (history : PartialTranscriptAt oracleRoles pathPrefix),

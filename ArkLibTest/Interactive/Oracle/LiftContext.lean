@@ -26,7 +26,7 @@ open scoped ENNReal
 namespace Interactive.OracleLiftContextTests
 
 /-- A challenge `r : Bool`, then an oracle message `g : Bool → Bool`. -/
-@[instance_reducible] def protocol : OracleProtocol :=
+@[instance_reducible] def protocol : OracleProtocolSpec :=
   .liftBind (.challenge Bool) (fun _ =>
     .liftBind (.oracle (Bool → Bool) OracleInterface.instFunction) (fun _ => .pure ⟨⟩))
 

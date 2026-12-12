@@ -123,7 +123,7 @@ def bad₂ : CPolynomial.DegreeLT F 5 :=
 
 /-- The challenge handler of the zero test, which answers `ζ`. -/
 def zetaChallenge (D : Domain F) (ζ : F) :
-    QueryImpl (challengeSpec oracleRoles (zeroTestProtocol F D 4)) Id where
+    QueryImpl (challengeSpec oracleRoles (zeroTestProtocolSpec F D 4)) Id where
   toFun c := match c with
     | ⟨.inl ⟨⟩, h⟩ => nomatch h
     | ⟨.inr ⟨_, .inl ⟨⟩⟩, _⟩ => pure ζ
@@ -196,7 +196,7 @@ example : Choreo.PerfectlyComplete (zeroTest P D₁) {x | x.1 ∈ P.language D�
   zeroTest_perfectlyComplete P D₁
 
 example : (Choreo.oracleVerifier (zeroTest P D₂)).rbrSoundness (P.language D₂.points) Set.univ
-    ⟨Choreo.uniformDraw (zeroTestProtocol F D₂ 4)⟩ (fun _ => 4 / 13) := by
+    ⟨Choreo.uniformDraw (zeroTestProtocolSpec F D₂ 4)⟩ (fun _ => 4 / 13) := by
   rw [← error_eq]
   exact zeroTest_rbrSoundness P D₂ card₂
 

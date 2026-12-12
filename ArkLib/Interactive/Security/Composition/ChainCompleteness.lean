@@ -104,7 +104,7 @@ inductive StageChain.Provers {StmtOut : Type} {outputOracles : OracleBundle} {Wf
     {StmtIn : Type} → {B : OracleBundle} → StageChain StmtIn B StmtOut outputOracles →
       (Win : Type) → (Set ((StmtIn × B.Data) × Win)) → Type 1
   | nil : Provers final (StageChain.nil (StmtIn := StmtOut) outputOracles) Wfin final
-  | cons {StmtIn : Type} {B : OracleBundle} {protocol : OracleProtocol} {StmtMid : Type}
+  | cons {StmtIn : Type} {B : OracleBundle} {protocol : OracleProtocolSpec} {StmtMid : Type}
       {middle : OracleBundle} {V : OracleVerifier protocol StmtIn StmtMid B middle}
       {draw : (c : ChallengeNode oracleRoles protocol) → ProbComp (challengeSpec
         oracleRoles protocol c)}
@@ -157,7 +157,7 @@ def reduction {StmtIn : Type} {B : OracleBundle}
 
 section cons
 
-variable {StmtIn : Type} {B : OracleBundle} {protocol : OracleProtocol} {StmtMid : Type}
+variable {StmtIn : Type} {B : OracleBundle} {protocol : OracleProtocolSpec} {StmtMid : Type}
   {middle : OracleBundle} {V : OracleVerifier protocol StmtIn StmtMid B middle}
   {draw : (c : ChallengeNode oracleRoles protocol) → ProbComp (challengeSpec oracleRoles
     protocol c)}
@@ -205,7 +205,7 @@ def Complete :
 /-- A chain with a first stage is complete with `ε₀ + ε'` when the stage is complete with `ε₀` for
 every challenge sampler and the rest is complete with `ε'` at every path. -/
 theorem complete_cons {StmtIn : Type}
-    {B : OracleBundle} {protocol : OracleProtocol} {StmtMid : Type} {middle : OracleBundle}
+    {B : OracleBundle} {protocol : OracleProtocolSpec} {StmtMid : Type} {middle : OracleBundle}
     {V : OracleVerifier protocol StmtIn StmtMid B middle}
     {draw : (c : ChallengeNode oracleRoles protocol) → ProbComp (challengeSpec
       oracleRoles protocol c)}

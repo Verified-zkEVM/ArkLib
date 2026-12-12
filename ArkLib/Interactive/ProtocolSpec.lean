@@ -12,7 +12,7 @@ public import ArkLib.Interactive.Transcript
 
 A plain protocol lists the moves of an interaction in order: prover messages and verifier
 challenges. Oracle protocols, which also have oracle messages, are in
-`ArkLib.Interactive.Oracle.Protocol`.
+`ArkLib.Interactive.Oracle.ProtocolSpec`.
 
 In the papers a `k`-round public-coin protocol is a fixed list of message and challenge types. Here
 a protocol is a tree, and a prover message may choose the rest of the protocol. The number of rounds
@@ -29,8 +29,8 @@ record a challenge value. The challenge nodes index the queries of the challenge
 
 ## Main definitions
 
-* `Protocol`: a plain protocol, built with `Protocol.done`, `Protocol.message` and
-  `Protocol.challenge`.
+* `ProtocolSpec`: a plain protocol, built with `ProtocolSpec.done`, `ProtocolSpec.message` and
+  `ProtocolSpec.challenge`.
 * `Transcript protocol`: the transcripts of a plain protocol, `Generic.Transcript` at `plainRoles`.
 * `Readable.Transcript`: the transcripts of a plain protocol, defined by recursion on it.
   `Readable.Transcript.equiv` identifies them with the library's `Interactive.Transcript protocol`.
@@ -60,33 +60,33 @@ open PFunctor FreeM Interaction.TwoParty.Lens
 
 A protocol is built from three cases:
 
-* `Protocol.done` ends the interaction;
-* `Protocol.message X rest`: the prover sends a message `x : X`, and the interaction continues
+* `ProtocolSpec.done` ends the interaction;
+* `ProtocolSpec.message X rest`: the prover sends a message `x : X`, and the interaction continues
   as `rest x`;
-* `Protocol.challenge C rest`: the verifier sends a challenge `c : C`, and the interaction
+* `ProtocolSpec.challenge C rest`: the verifier sends a challenge `c : C`, and the interaction
   continues as `rest`.
 
 A message may decide the rest of the protocol. A challenge never does. A protocol fixes only the
 shape of an interaction. `ProverStrategy` and `Verifier` say how the moves are computed.
 
 For example, a round in which the prover sends a natural number and the verifier replies with a
-bit is `Protocol.message ℕ fun _ => Protocol.challenge Bool Protocol.done`.
+bit is `ProtocolSpec.message ℕ fun _ => ProtocolSpec.challenge Bool ProtocolSpec.done`.
 
 In Lean a protocol is PolyFun's free monad `FreeM PlainPoly Unit`: a tree whose nodes are
 `PlainPos.message X` or `PlainPos.challenge C`. The three cases above are abbreviations for its
 constructors, so they unfold by `rfl`, and PolyFun's generic transcripts, strategies and
 composition apply to protocols unchanged. -/
-abbrev Protocol := FreeM PlainPoly Unit
+abbrev ProtocolSpec := FreeM PlainPoly Unit
 
-namespace Protocol
+namespace ProtocolSpec
 
 /-- The protocol with no moves. -/
 @[match_pattern, reducible]
-def done : Protocol := .pure ()
+def done : ProtocolSpec := .pure ()
 
 /-- The prover sends a message of type `X`, and the protocol continues as `rest x`. -/
 @[match_pattern, reducible]
-def message (X : Type) (rest : X → Protocol) : Protocol :=
+def message (X : Type) (rest : X → ProtocolSpec) : ProtocolSpec :=
   .liftBind (.message X) rest
 
 /-- The verifier sends a challenge of type `C`, and the protocol continues as `rest`.
@@ -94,9 +94,9 @@ def message (X : Type) (rest : X → Protocol) : Protocol :=
 The rest of the protocol cannot depend on the challenge. Lean therefore stores `rest` under a
 function of the unit type. For this reason the abbreviation is not a `match` pattern. In a
 `match`, write the challenge case as `.liftBind (.challenge C) rest` with
-`rest : Unit → Protocol`. -/
+`rest : Unit → ProtocolSpec`. -/
 @[reducible]
-def challenge (C : Type) (rest : Protocol) : Protocol :=
+def challenge (C : Type) (rest : ProtocolSpec) : ProtocolSpec :=
   .liftBind (.challenge C) fun _ => rest
 
 end Protocol
@@ -107,21 +107,21 @@ A transcript of a plain protocol lists its moves in order. The three equations b
 
 /-- The transcript of a run of the plain protocol `protocol`: every message and challenge in order.
 It is `Generic.Transcript` at the role assignment `plainRoles`. -/
-abbrev Transcript (protocol : Protocol) : Type :=
+abbrev Transcript (protocol : ProtocolSpec) : Type :=
   Generic.Transcript plainRoles protocol
 
 /-- The transcript of `done` is empty. -/
-theorem Transcript.done_eq : Transcript Protocol.done = Unit := rfl
+theorem Transcript.done_eq : Transcript ProtocolSpec.done = Unit := rfl
 
 /-- A transcript of `message X rest` is a message `x : X` followed by a transcript of `rest x`. -/
-theorem Transcript.message_eq (X : Type) (rest : X → Protocol) :
-    Transcript (Protocol.message X rest) = ((x : X) × Transcript (rest x)) :=
+theorem Transcript.message_eq (X : Type) (rest : X → ProtocolSpec) :
+    Transcript (ProtocolSpec.message X rest) = ((x : X) × Transcript (rest x)) :=
   rfl
 
 /-- A transcript of `challenge C rest` is a challenge `c : C` followed by a transcript of
 `rest`. -/
-theorem Transcript.challenge_eq (C : Type) (rest : Protocol) :
-    Transcript (Protocol.challenge C rest) = ((_ : C) × Transcript rest) :=
+theorem Transcript.challenge_eq (C : Type) (rest : ProtocolSpec) :
+    Transcript (ProtocolSpec.challenge C rest) = ((_ : C) × Transcript rest) :=
   rfl
 
 /-! ### Readable transcripts
@@ -141,48 +141,48 @@ namespace Readable
 * At `message X rest` it is a message `x : X` followed by a transcript of `rest x`.
 * At `challenge C rest` it is a challenge `c : C` followed by a transcript of `rest`.
 
-The challenge case is written with PolyFun's constructor, since `Protocol.challenge` is not a
+The challenge case is written with PolyFun's constructor, since `ProtocolSpec.challenge` is not a
 `match` pattern. -/
-def Transcript : Protocol → Type
-  | Protocol.done => Unit
-  | Protocol.message X rest => (x : X) × Transcript (rest x)
+def Transcript : ProtocolSpec → Type
+  | ProtocolSpec.done => Unit
+  | ProtocolSpec.message X rest => (x : X) × Transcript (rest x)
   | .liftBind (.challenge C) rest => (_ : C) × Transcript (rest ())
 
 namespace Transcript
 
 /-- The library form of a readable transcript. Both forms list the same moves. -/
-def toTranscript : {protocol : Protocol} → Transcript protocol → Interactive.Transcript
+def toTranscript : {protocol : ProtocolSpec} → Transcript protocol → Interactive.Transcript
     protocol
-  | Protocol.done, _ => ⟨⟩
-  | Protocol.message _ _, ⟨x, tr⟩ => ⟨x, toTranscript tr⟩
+  | ProtocolSpec.done, _ => ⟨⟩
+  | ProtocolSpec.message _ _, ⟨x, tr⟩ => ⟨x, toTranscript tr⟩
   | .liftBind (.challenge _) _, ⟨c, tr⟩ => ⟨c, toTranscript tr⟩
 
 /-- The readable form of a library transcript. -/
-def ofTranscript : {protocol : Protocol} → Interactive.Transcript protocol → Transcript
+def ofTranscript : {protocol : ProtocolSpec} → Interactive.Transcript protocol → Transcript
     protocol
-  | Protocol.done, _ => ⟨⟩
-  | Protocol.message _ _, ⟨x, tr⟩ => ⟨x, ofTranscript tr⟩
+  | ProtocolSpec.done, _ => ⟨⟩
+  | ProtocolSpec.message _ _, ⟨x, tr⟩ => ⟨x, ofTranscript tr⟩
   | .liftBind (.challenge _) _, ⟨c, tr⟩ => ⟨c, ofTranscript tr⟩
 
 /-- Converting a readable transcript to the library form and back returns it. -/
 @[simp]
-theorem ofTranscript_toTranscript : {protocol : Protocol} → (tr : Transcript protocol) →
+theorem ofTranscript_toTranscript : {protocol : ProtocolSpec} → (tr : Transcript protocol) →
     ofTranscript (toTranscript tr) = tr
-  | Protocol.done, ⟨⟩ => rfl
-  | Protocol.message _ _, ⟨x, tr⟩ => congrArg (Sigma.mk x) (ofTranscript_toTranscript tr)
+  | ProtocolSpec.done, ⟨⟩ => rfl
+  | ProtocolSpec.message _ _, ⟨x, tr⟩ => congrArg (Sigma.mk x) (ofTranscript_toTranscript tr)
   | .liftBind (.challenge _) _, ⟨c, tr⟩ => congrArg (Sigma.mk c) (ofTranscript_toTranscript tr)
 
 /-- Converting a library transcript to the readable form and back returns it. -/
 @[simp]
-theorem toTranscript_ofTranscript : {protocol : Protocol} → (tr : Interactive.Transcript
+theorem toTranscript_ofTranscript : {protocol : ProtocolSpec} → (tr : Interactive.Transcript
     protocol) →
     toTranscript (ofTranscript tr) = tr
-  | Protocol.done, ⟨⟩ => rfl
-  | Protocol.message _ _, ⟨x, tr⟩ => congrArg (Sigma.mk x) (toTranscript_ofTranscript tr)
+  | ProtocolSpec.done, ⟨⟩ => rfl
+  | ProtocolSpec.message _ _, ⟨x, tr⟩ => congrArg (Sigma.mk x) (toTranscript_ofTranscript tr)
   | .liftBind (.challenge _) _, ⟨c, tr⟩ => congrArg (Sigma.mk c) (toTranscript_ofTranscript tr)
 
 /-- The readable transcripts are the library's transcripts. -/
-def equiv {protocol : Protocol} : Transcript protocol ≃ Interactive.Transcript
+def equiv {protocol : ProtocolSpec} : Transcript protocol ≃ Interactive.Transcript
     protocol where
   toFun := toTranscript
   invFun := ofTranscript
@@ -191,11 +191,11 @@ def equiv {protocol : Protocol} : Transcript protocol ≃ Interactive.Transcript
 
 /-- The shape path of a readable transcript: the prover's messages, without the challenges. -/
 @[reducible]
-def path {protocol : Protocol} (tr : Transcript protocol) : Path protocol := (toTranscript tr).path
+def path {protocol : ProtocolSpec} (tr : Transcript protocol) : Path protocol := (toTranscript tr).path
 
 /-- Converting a library transcript to the readable form keeps its shape path. -/
 @[simp]
-theorem path_ofTranscript {protocol : Protocol} (tr : Interactive.Transcript protocol) :
+theorem path_ofTranscript {protocol : ProtocolSpec} (tr : Interactive.Transcript protocol) :
     (ofTranscript tr).path = tr.path :=
   congrArg Interactive.Generic.Transcript.path (toTranscript_ofTranscript tr)
 
@@ -358,7 +358,7 @@ def ChallengeNode.appendEquiv {P : PFunctor.{uA, u}} (roles : PFunctor.Lens P ro
       right_inv := fun _ => rfl }))
 
 /-- Two transcripts that differ only in the first challenge have the same shape path. -/
-theorem plain_challenge_shape (C : Type) (protocol : Protocol)
+theorem plain_challenge_shape (C : Type) (protocol : ProtocolSpec)
     (x y : C) (tr : Transcript protocol) :
     Generic.Transcript.path (roles := plainRoles)
       (s := (.liftBind (.challenge C) (fun _ => protocol))) ⟨x, tr⟩ =

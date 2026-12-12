@@ -10,7 +10,7 @@ public import ArkLib.OracleReduction.Composition.Sequential.Append.Basic
 /-!
 # Appended legacy protocol specifications
 
-Protocol-independent facts about an appended legacy specification `p₁ ++ₚ p₂`, used when an
+ProtocolSpec-independent facts about an appended legacy specification `p₁ ++ₚ p₂`, used when an
 interaction-layer protocol is related to a legacy protocol built by appending.
 
 * `appendRoute` answers the message queries of `p₁ ++ₚ p₂` with handlers for the two halves;
@@ -27,13 +27,13 @@ interaction-layer protocol is related to a legacy protocol built by appending.
 @[expose] public section
 
 namespace Interactive.Legacy
-open OracleComp OracleSpec ProtocolSpec
+open OracleComp OracleSpec _root_.ProtocolSpec
 
 /-! ## Routing an appended message spec -/
 
 section Append
 
-variable {m₁ m₂ : ℕ} {p₁ : ProtocolSpec m₁} {p₂ : ProtocolSpec m₂}
+variable {m₁ m₂ : ℕ} {p₁ : _root_.ProtocolSpec m₁} {p₂ : _root_.ProtocolSpec m₂}
   [O₁ : ∀ i, OracleInterface (p₁.Message i)] [O₂ : ∀ i, OracleInterface (p₂.Message i)]
   {ι : Type} {spec : OracleSpec ι}
 
@@ -44,10 +44,10 @@ def routePart (f : QueryImpl [p₁.Message]ₒ (OracleComp spec))
     (q : OracleInterface.Query ((p₁ ++ₚ p₂).Message (MessageIdx.sumEquiv s))) →
       OracleComp spec (OracleInterface.Response q)
   | .inl i, q => OracleVerifier.queryAlongHEq inferInstance (O₁ i)
-      (by simp [MessageIdx.inl, ProtocolSpec.append, Fin.vappend_eq_append, Fin.append_left])
+      (by simp [MessageIdx.inl, _root_.ProtocolSpec.append, Fin.vappend_eq_append, Fin.append_left])
       (message_interface_inl i).symm (fun q' => f ⟨i, q'⟩) q
   | .inr i, q => OracleVerifier.queryAlongHEq inferInstance (O₂ i)
-      (by simp [MessageIdx.inr, ProtocolSpec.append, Fin.vappend_eq_append, Fin.append_right])
+      (by simp [MessageIdx.inr, _root_.ProtocolSpec.append, Fin.vappend_eq_append, Fin.append_right])
       (message_interface_inr i).symm (fun q' => g ⟨i, q'⟩) q
 
 /-- Route a query along an equation naming its half. -/
@@ -102,11 +102,11 @@ end Append
 /-! ## Challenges of an appended transcript -/
 
 /-- Challenge entries of a legacy spec: a value at each verifier-to-prover position. -/
-abbrev ChallengeFn {k : ℕ} (pSpec : ProtocolSpec k) :=
+abbrev ChallengeFn {k : ℕ} (pSpec : _root_.ProtocolSpec k) :=
   (i : Fin k) → pSpec.dir i = .V_to_P → pSpec.Type i
 
 /-- The first-part challenges of an appended transcript are those of its first part. -/
-theorem challenges_append_fst {m k : ℕ} {p₁ : ProtocolSpec m} {p₂ : ProtocolSpec k}
+theorem challenges_append_fst {m k : ℕ} {p₁ : _root_.ProtocolSpec m} {p₂ : _root_.ProtocolSpec k}
     (A : FullTranscript p₁) (B : FullTranscript p₂) :
     Challenges.fst (A ++ₜ B).challenges = A.challenges := by
   funext i
@@ -115,7 +115,7 @@ theorem challenges_append_fst {m k : ℕ} {p₁ : ProtocolSpec m} {p₂ : Protoc
     (heq_of_eq (congrFun (FullTranscript.append_fst A B) i.1))
 
 /-- The second-part challenges of an appended transcript are those of its second part. -/
-theorem challenges_append_snd {m k : ℕ} {p₁ : ProtocolSpec m} {p₂ : ProtocolSpec k}
+theorem challenges_append_snd {m k : ℕ} {p₁ : _root_.ProtocolSpec m} {p₂ : _root_.ProtocolSpec k}
     (A : FullTranscript p₁) (B : FullTranscript p₂) :
     Challenges.snd (A ++ₜ B).challenges = B.challenges := by
   funext i

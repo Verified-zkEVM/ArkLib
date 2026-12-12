@@ -40,9 +40,9 @@ open Choreo.KnowledgeTests
 variable {F : Type}
 
 /-- The protocol of the toy script: the witness oracle, then one challenge. -/
-abbrev toyProtocol (F : Type) : OracleProtocol :=
-  FreeM.append (OracleProtocol.oracle F (witInterface F) OracleProtocol.done)
-    fun _ => OracleProtocol.challenge F OracleProtocol.done
+abbrev toyProtocolSpec (F : Type) : OracleProtocolSpec :=
+  FreeM.append (OracleProtocolSpec.oracle F (witInterface F) OracleProtocolSpec.done)
+    fun _ => OracleProtocolSpec.challenge F OracleProtocolSpec.done
 
 /-! ### 1. The uniform sampler -/
 
@@ -51,7 +51,7 @@ uniform sampler of an appended protocol is the combination of the uniform sample
 (`uniformDraw_append`). -/
 theorem toy_rbrKnowledgeSoundness_uniform [CommRing F] [SampleableType F] :
     (oracleVerifier (toy (F := F))).rbrKnowledgeSoundnessOfNodes squareRel
-      (fun _ _ out (_ : Unit) => out ∈ outLang) ⟨uniformDraw (toyProtocol F)⟩
+      (fun _ _ out (_ : Unit) => out ∈ outLang) ⟨uniformDraw (toyProtocolSpec F)⟩
       (combineDraw (m := fun _ => ℝ≥0∞) oracleRoles _ (fun _ => _) 0 fun _ => 0) := by
   rw [uniformDraw_append]
   exact toy_rbrKnowledgeSoundness ⟨uniformDraw _⟩ ⟨uniformDraw _⟩
@@ -60,42 +60,42 @@ theorem toy_rbrKnowledgeSoundness_uniform [CommRing F] [SampleableType F] :
 
 /-- With the instances that the evidence gives, the plain sampler of the toy protocol is the
 transported uniform sampler, by definition. -/
-example [SampleableType F] : challengeQueryImpl plainRoles (toyProtocol F).toPlain =
-    (toyProtocol F).plainDrawImpl ⟨uniformDraw (toyProtocol F)⟩ :=
+example [SampleableType F] : challengeQueryImpl plainRoles (toyProtocolSpec F).toPlain =
+    (toyProtocolSpec F).plainDrawImpl ⟨uniformDraw (toyProtocolSpec F)⟩ :=
   rfl
 
 /-- Every path of the toy protocol meets one challenge. -/
-theorem toy_card_challengeNodesOn (path : FreeM.Path (toyProtocol F)) :
-    (challengeNodesOn oracleRoles (toyProtocol F) path).card ≤ 1 := by
+theorem toy_card_challengeNodesOn (path : FreeM.Path (toyProtocolSpec F)) :
+    (challengeNodesOn oracleRoles (toyProtocolSpec F) path).card ≤ 1 := by
   obtain ⟨b, c, path⟩ := path
   refine ((card_challengeNodesOn_sender (roles := oracleRoles) (a := OraclePos.oracle F _)
-    (next := fun _ => OracleProtocol.challenge F OracleProtocol.done) rfl b ⟨c, path⟩).trans
+    (next := fun _ => OracleProtocolSpec.challenge F OracleProtocolSpec.done) rfl b ⟨c, path⟩).trans
     ((card_challengeNodesOn_receiver (roles := oracleRoles) (a := OraclePos.challenge F)
-      (next := fun _ => OracleProtocol.done) rfl c path))).le
+      (next := fun _ => OracleProtocolSpec.done) rfl c path))).le
 
 /-- Every node error of the toy protocol is `0`. -/
-theorem toy_error_le (c : ChallengeNode oracleRoles (toyProtocol F)) :
+theorem toy_error_le (c : ChallengeNode oracleRoles (toyProtocolSpec F)) :
     combineDraw (m := fun _ => ℝ≥0∞) oracleRoles _ (fun _ => _) 0 (fun _ => 0) c ≤ 0 :=
   combineDraw_le oracleRoles _ _ _ _ (fun _ => le_rfl) (fun _ _ => le_rfl) c
 
 /-! ### 3. State restoration -/
 
 variable [CommRing F] [SampleableType F]
-  [DecidableEq (ChallengeNode plainRoles (toyProtocol F).toPlain)]
+  [DecidableEq (ChallengeNode plainRoles (toyProtocolSpec F).toPlain)]
   [DecidableEq (F × OracleBundle.empty.Data)]
   {counts : ℕ ⊕ (PEmpty.{1} ⊕ ((F × OracleBundle.empty.Data) ×
-    ChallengeNode plainRoles (toyProtocol F).toPlain)) → Prop} [DecidablePred counts]
+    ChallengeNode plainRoles (toyProtocolSpec F).toPlain)) → Prop} [DecidablePred counts]
 
 /-- **State-restoration knowledge soundness of the toy script.** The plain verifier of the toy
 script is state-restoration knowledge sound with error `0` at every budget, over every world for
 the empty spec, when all keyed challenge queries count. The output relation asks for an output
 claim in `outLang`, and the decoded witness is `Unit`. -/
 theorem toy_srKnowledgeSoundness
-    {Payload : (F × OracleBundle.empty.Data) → FreeM.Path (toyProtocol F).toPlain → Type}
+    {Payload : (F × OracleBundle.empty.Data) → FreeM.Path (toyProtocolSpec F).toPlain → Type}
     {statement : SROutcome ([]ₒ : OracleSpec PEmpty.{1}) (F × OracleBundle.empty.Data)
-      (toyProtocol F).toPlain Payload (OracleVerifier.Output (F × F) (Committed F)) →
+      (toyProtocolSpec F).toPlain Payload (OracleVerifier.Output (F × F) (Committed F)) →
       Option (OracleVerifier.Output (F × F) (Committed F))}
-    {witness : ∀ stmt path, TranscriptAt plainRoles (toyProtocol F).toPlain path →
+    {witness : ∀ stmt path, TranscriptAt plainRoles (toyProtocolSpec F).toPlain path →
       OracleVerifier.Output (F × F) (Committed F) → Payload stmt path → Option Unit}
     (world : StatefulOracle unifSpec ([]ₒ : OracleSpec PEmpty.{1})) [Nonempty world.State]
     (hcounts : ∀ key, counts (.inr (.inr key))) (Q : ℕ) :
@@ -114,10 +114,10 @@ verifier of the toy script has one extractor with error `0` at every budget, ove
 the empty spec, when all keyed challenge queries count. The decoder `D` is arbitrary, with
 decoded witness `Unit`. -/
 theorem toy_fiatShamir_knowledgeSoundness
-    {ProverOut : Transcript (Protocol.narg (FreeM.Path (toyProtocol F).toPlain)) → Type}
+    {ProverOut : Transcript (ProtocolSpec.narg (FreeM.Path (toyProtocolSpec F).toPlain)) → Type}
     (world : StatefulOracle unifSpec ([]ₒ : OracleSpec PEmpty.{1})) [Nonempty world.State]
     (D : F × OracleBundle.empty.Data → Extractor.OutputDecoder
-      (protocol := Protocol.narg (FreeM.Path (toyProtocol F).toPlain)) (roles := plainRoles)
+      (protocol := ProtocolSpec.narg (FreeM.Path (toyProtocolSpec F).toPlain)) (roles := plainRoles)
       (ProverOut := ProverOut) (WitOut := fun _ => Unit)
       (OracleVerifier.Output (F × F) (Committed F)) Unit)
     (hcounts : ∀ key, counts (.inr (.inr key))) :
@@ -138,38 +138,38 @@ programs, and `rfl` does not prove them equal, but every event has the same prob
 both. The example protects the corollaries for callers whose instances are not the derived ones. -/
 
 /-- One challenge in `Fin 2`. -/
-abbrev coinProtocol : OracleProtocol :=
-  OracleProtocol.challenge (Fin 2) OracleProtocol.done
+abbrev coinProtocolSpec : OracleProtocolSpec :=
+  OracleProtocolSpec.challenge (Fin 2) OracleProtocolSpec.done
 
-/-- A uniform sampler of each plain challenge type of `coinProtocol` that swaps the two outcomes of
+/-- A uniform sampler of each plain challenge type of `coinProtocolSpec` that swaps the two outcomes of
 the derived one. -/
 @[instance_reducible]
 def swappedSampleable :
-    ∀ c : ChallengeNode plainRoles coinProtocol.toPlain,
-      SampleableType (challengeSpec plainRoles coinProtocol.toPlain c)
+    ∀ c : ChallengeNode plainRoles coinProtocolSpec.toPlain,
+      SampleableType (challengeSpec plainRoles coinProtocolSpec.toPlain c)
   | ⟨.inl _, _⟩ => show SampleableType (Fin 2) from SampleableType.ofEquiv (Equiv.swap 0 1)
   | ⟨.inr ⟨_, n⟩, _⟩ => n.elim
 
-/-- The challenge node of `coinProtocol.toPlain`. -/
-def coinNode : ChallengeNode plainRoles coinProtocol.toPlain := ⟨.inl ⟨⟩, rfl⟩
+/-- The challenge node of `coinProtocolSpec.toPlain`. -/
+def coinNode : ChallengeNode plainRoles coinProtocolSpec.toPlain := ⟨.inl ⟨⟩, rfl⟩
 
-/-- With the swapped sampler, the plain sampler of `coinProtocol` is not the transported uniform
+/-- With the swapped sampler, the plain sampler of `coinProtocolSpec` is not the transported uniform
 sampler by definition. -/
 example : True := by
   let := swappedSampleable
   fail_if_success
-    have : challengeQueryImpl plainRoles coinProtocol.toPlain coinNode =
-        coinProtocol.plainDrawImpl ⟨uniformDraw coinProtocol⟩ coinNode := rfl
+    have : challengeQueryImpl plainRoles coinProtocolSpec.toPlain coinNode =
+        coinProtocolSpec.plainDrawImpl ⟨uniformDraw coinProtocolSpec⟩ coinNode := rfl
   trivial
 
 /-- With the swapped sampler, every event has the same probability under the plain sampler and
 the transported uniform sampler. -/
-example (event : challengeSpec plainRoles coinProtocol.toPlain coinNode → Prop) :
+example (event : challengeSpec plainRoles coinProtocolSpec.toPlain coinNode → Prop) :
     letI := swappedSampleable
-    Pr{let x ← challengeQueryImpl plainRoles coinProtocol.toPlain coinNode}[event x] =
-      Pr{let x ← coinProtocol.plainDrawImpl ⟨uniformDraw coinProtocol⟩ coinNode}[event x] :=
+    Pr{let x ← challengeQueryImpl plainRoles coinProtocolSpec.toPlain coinNode}[event x] =
+      Pr{let x ← coinProtocolSpec.plainDrawImpl ⟨uniformDraw coinProtocolSpec⟩ coinNode}[event x] :=
   letI := swappedSampleable
-  prEvent_challengeQueryImpl_toPlain coinProtocol coinNode event
+  prEvent_challengeQueryImpl_toPlain coinProtocolSpec coinNode event
 
 /-! ### 6. Sum-check
 
@@ -190,7 +190,7 @@ local instance : Fact (Nat.Prime 17) := ⟨by decide⟩
 local instance : SampleableType (ZMod 17) := SampleableType.ofEquiv (ZMod.finEquiv 17).toEquiv
 
 /-- The protocol of two rounds of Sum-check over `ZMod 17` with degree bound `1`. -/
-abbrev sumcheckTwo : OracleProtocol := sumcheckProtocol (ZMod 17) 1 2
+abbrev sumcheckTwo : OracleProtocolSpec := sumcheckProtocolSpec (ZMod 17) 1 2
 
 /-- Computable equality of the input statements of the loop. Lean finds it once the statement type
 is written as `(ZMod 17 × Unit) × Input (ZMod 17) 1 2`. -/
@@ -210,9 +210,9 @@ challenge query counts, and the decoder `D` is arbitrary, with decoded witness `
 relation is the Sum-check language with `2` variables left, and the output relation is the final
 language. -/
 theorem sumcheck_fiatShamir_knowledgeSoundness
-    {ProverOut : Transcript (Protocol.narg (FreeM.Path sumcheckTwo.toPlain)) → Type}
+    {ProverOut : Transcript (ProtocolSpec.narg (FreeM.Path sumcheckTwo.toPlain)) → Type}
     (D : (ZMod 17 × Unit) × Input (ZMod 17) 1 2 → Extractor.OutputDecoder
-      (protocol := Protocol.narg (FreeM.Path sumcheckTwo.toPlain)) (roles := plainRoles)
+      (protocol := ProtocolSpec.narg (FreeM.Path sumcheckTwo.toPlain)) (roles := plainRoles)
       (ProverOut := ProverOut) (WitOut := fun _ => Unit)
       (OracleVerifier.Output (ZMod 17 × Unit) ((oracleSummand (ZMod 17) 1).Oracle 0)) Unit) :
     NARG.Verifier.knowledgeSoundness
@@ -231,7 +231,7 @@ theorem sumcheck_fiatShamir_knowledgeSoundness
     (fun _ _ _ => some ()) (fun _ _ _ _ _ hw => ⟨(), rfl, hw⟩) (fun _ => trivial)
     (fun c => (sumcheckRbrError_le (ZMod 17) 1 2 c).trans_eq ?_) ?_
   · simp [ZMod.card]
-  · refine fun path => (card_challengeNodesOn_repeatDownProtocol_le 2 OracleProtocol.done
+  · refine fun path => (card_challengeNodesOn_repeatDownProtocolSpec_le 2 OracleProtocolSpec.done
       (fun _ => 1) 0 (fun _ path => ?_) (fun _ => le_rfl) path).trans_eq rfl
     rcases path with ⟨_, _, ⟨⟩⟩
     rw [card_challengeNodesOn_sender (h := rfl), card_challengeNodesOn_receiver (h := rfl),
@@ -264,7 +264,7 @@ info: 'Choreo.FiatShamirTests.sumcheck_fiatShamir_knowledgeSoundness' depends on
 
 run_cmd do
   for decl in [``Interactive.rbrKnowledgeSoundnessOfNodes_of_prEvent_eq,
-      ``Interactive.OracleProtocol.card_challengeNodesOn_pathOfPlain,
+      ``Interactive.OracleProtocolSpec.card_challengeNodesOn_pathOfPlain,
       ``Interactive.OracleVerifier.toPlain_validAcceptance_iff_ofPlainTranscript,
       ``Interactive.Choreo.UniformChallenges.evalDist_plainDraw,
       ``Interactive.Choreo.challengeQueryImpl_toPlain,

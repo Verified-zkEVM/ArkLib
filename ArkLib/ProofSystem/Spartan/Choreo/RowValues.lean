@@ -36,9 +36,9 @@ a nonzero linear form (`Probability.prob_dotProduct_eq_zero_le`).
 
 ## Main definitions
 
-* `Spartan.rowValuesProtocol`, `Spartan.batchProtocol`: the shapes of the two blocks, one prover
+* `Spartan.rowValuesProtocolSpec`, `Spartan.batchProtocolSpec`: the shapes of the two blocks, one prover
   message and one challenge.
-* `Spartan.batchDraw`: the uniform sampler of `batchProtocol`.
+* `Spartan.batchDraw`: the uniform sampler of `batchProtocolSpec`.
 * `Spartan.rowValues`, `Spartan.batch`: the two blocks.
 * `Spartan.rowValuesLanguage`: the claims `(x, v)` whose vector `v` is the vector of true row
   values `rowValuesAt pp x o` of the oracle data `o`.
@@ -92,26 +92,26 @@ variable (R : Type)
 
 /-- **The shape of `rowValues`**: the prover sends one public message, the vector
 `v : R1CS.MatrixIdx → R` of the three row values. The verifier sends nothing. -/
-abbrev rowValuesProtocol : OracleProtocol :=
-  OracleProtocol.message (R1CS.MatrixIdx → R) fun _ => OracleProtocol.done
+abbrev rowValuesProtocolSpec : OracleProtocolSpec :=
+  OracleProtocolSpec.message (R1CS.MatrixIdx → R) fun _ => OracleProtocolSpec.done
 
 /-- **The shape of `batch`**: the verifier sends one challenge, the coefficients
 `ρ : R1CS.MatrixIdx → R`. The prover sends nothing. -/
-abbrev batchProtocol : OracleProtocol :=
-  OracleProtocol.challenge (R1CS.MatrixIdx → R) OracleProtocol.done
+abbrev batchProtocolSpec : OracleProtocolSpec :=
+  OracleProtocolSpec.challenge (R1CS.MatrixIdx → R) OracleProtocolSpec.done
 
 variable [SampleableType R]
 
-/-- **The uniform sampler of `batchProtocol`**: the coefficients `ρ` are drawn with
+/-- **The uniform sampler of `batchProtocolSpec`**: the coefficients `ρ` are drawn with
 `$ᵗ (R1CS.MatrixIdx → R)`. -/
 def batchDraw :
-    (c : ChallengeNode oracleRoles (batchProtocol R)) →
-      ProbComp (challengeSpec oracleRoles (batchProtocol R) c)
+    (c : ChallengeNode oracleRoles (batchProtocolSpec R)) →
+      ProbComp (challengeSpec oracleRoles (batchProtocolSpec R) c)
   | ⟨.inl _, _⟩ => $ᵗ (R1CS.MatrixIdx → R)
   | ⟨.inr ⟨_, c⟩, _⟩ => nomatch c
 
-/-- The uniform sampler of `batchProtocol` is `batchDraw`. -/
-theorem uniformDraw_batchProtocol : Choreo.uniformDraw (batchProtocol R) = batchDraw R := by
+/-- The uniform sampler of `batchProtocolSpec` is `batchDraw`. -/
+theorem uniformDraw_batchProtocolSpec : Choreo.uniformDraw (batchProtocolSpec R) = batchDraw R := by
   funext c
   match c with
   | ⟨.inl _, _⟩ => rfl
@@ -134,7 +134,7 @@ def rowValues :
     Choreo.OracleScript (R × (residualSummand R pp).eqWeighted.Stmt 0)
       ((residualSummand R pp).eqWeighted.Oracle 0)
       (R1CS.Statement R pp.toSizeR1CS × (R1CS.MatrixIdx → R))
-      ((residualSummand R pp).eqWeighted.Oracle 0) (rowValuesProtocol R) Unit Unit :=
+      ((residualSummand R pp).eqWeighted.Oracle 0) (rowValuesProtocolSpec R) Unit Unit :=
   protocol
     input (t, (x, c, _)), oracles o
     prover sends v : R1CS.MatrixIdx → R := rowValuesAt pp x o
@@ -156,7 +156,7 @@ column challenges. The oracles pass through unchanged: they are the oracles of
 def batch :
     Choreo.OracleScript (R1CS.Statement R pp.toSizeR1CS × (R1CS.MatrixIdx → R))
       ((residualSummand R pp).eqWeighted.Oracle 0) (R × (batchedSummand R pp).Stmt pp.ℓ_n)
-      ((batchedSummand R pp).Oracle pp.ℓ_n) (batchProtocol R) Unit Unit :=
+      ((batchedSummand R pp).Oracle pp.ℓ_n) (batchProtocolSpec R) Unit Unit :=
   protocol
     input (x, v), oracles o
     verifier sends challenge ρ : R1CS.MatrixIdx → R
@@ -233,7 +233,7 @@ false final claim of the first Sum-check, a message `v` that passes the check
 theorem rowValues_rbrSoundness :
     (Choreo.oracleVerifier (rowValues R pp)).rbrSoundness
       ((residualSummand R pp).eqWeighted.language ![0, 1] 0) (rowValuesLanguage R pp)
-      ⟨Choreo.uniformDraw (rowValuesProtocol R)⟩ (fun _ => 0) := by
+      ⟨Choreo.uniformDraw (rowValuesProtocolSpec R)⟩ (fun _ => 0) := by
   refine RBRSoundnessTree.oracleVerifier_rbrSoundness _ _ _ _ _
     fun ⟨⟨t, x, c, τ⟩, o⟩ hfalse => ?_
   refine .messageKeep fun v => .done fun _ hacc => hfalse ?_

@@ -32,10 +32,10 @@ namespace Interactive
 open PFunctor FreeM OracleSpec OracleComp MeasureTheory
 open scoped ENNReal
 
-variable {ι StmtIn : Type} {ambient : OracleSpec ι} {protocol : Protocol} {StmtOut : Type}
+variable {ι StmtIn : Type} {ambient : OracleSpec ι} {protocol : ProtocolSpec} {StmtOut : Type}
 
 local notation "World" => ambient + keyedChallengeSpec StmtIn protocol
-local notation "compiled" => Protocol.narg (Path protocol)
+local notation "compiled" => ProtocolSpec.narg (Path protocol)
 
 private theorem log_right {ι κ A : Type} {a : OracleSpec ι} {b : OracleSpec κ}
     (p : OracleComp b A) :
@@ -65,7 +65,7 @@ theorem FiatShamir.liftComp_logged_verify (V : Verifier ambient protocol StmtIn 
     (proof : Transcript compiled) :
     liftComp (V.fiatShamir.verify stmt proof).run.withQueryLog (unifSpec + World) =
       (do
-        let path := Protocol.narg.pathEquiv proof.path
+        let path := ProtocolSpec.narg.pathEquiv proof.path
         let view ← simulateQ QueryImpl.challengeWithCoins (complete stmt path)
         let z ← simulateQ QueryImpl.verifierWithCoins (V.verify stmt view.1).run.withQueryLog
         pure (z.1, verifierLog stmt view z.2)) := by
@@ -86,7 +86,7 @@ theorem FiatShamir.liftComp_logged_verify (V : Verifier ambient protocol StmtIn 
     LawfulMonad.pure_bind]
   rfl
 
-variable {ProverOut WitOut : Transcript (Protocol.narg (Path protocol)) → Type} {WitIn :
+variable {ProverOut WitOut : Transcript (ProtocolSpec.narg (Path protocol)) → Type} {WitIn :
     Type} {DecodedWit : Type}
   {outputRelation : Set (StmtOut × DecodedWit)}
 
@@ -153,7 +153,7 @@ theorem Verifier.experiment_fiatShamir_extraction (D : Decoder)
         (world.prod (.cached _)).experiment
           (srExtractionGame V (FiatShamir.srWitness D) (FiatShamir.srReadOut D)
             E.toSR adv.toSR) := by
-  rw [NARG.adaptiveExtractionGame_eq, Protocol.narg.experiment_prod _ (.fresh _) PUnit.unit rfl,
+  rw [NARG.adaptiveExtractionGame_eq, ProtocolSpec.narg.experiment_prod _ (.fresh _) PUnit.unit rfl,
     extraction_eq, StatefulOracle.experiment_map]
 
 local notation "NObs" => Outcome plainRoles compiled ProverOut StmtOut

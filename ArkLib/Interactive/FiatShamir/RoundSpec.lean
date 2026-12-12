@@ -153,7 +153,7 @@ theorem Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness_rounds_uniform
 
 end StateRestoration
 
-variable {ProverOut WitOut : Transcript (Protocol.narg (Path rounds.protocol)) → Type}
+variable {ProverOut WitOut : Transcript (ProtocolSpec.narg (Path rounds.protocol)) → Type}
 
 /-- Round-by-round knowledge soundness with per-round errors gives adaptive Fiat–Shamir knowledge
 soundness. One extractor achieves error `Q * (⨆ i, ε i) + ∑ i, ε i` at every query budget `Q`.

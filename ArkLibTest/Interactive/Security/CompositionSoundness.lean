@@ -42,7 +42,7 @@ noncomputable section
 abbrev F := ZMod 17
 
 /-- A guess message followed by a challenge. -/
-abbrev guessTree : Protocol :=
+abbrev guessTree : ProtocolSpec :=
   .liftBind (.message F) fun _ => .liftBind (.challenge F) fun _ => .pure ⟨⟩
 
 /-- The guess is fixed before sampling; the counterpart's output records a match or `prior`. -/
@@ -179,10 +179,10 @@ instance : OracleSpec.AnswerMeasure branchSpec where
 abbrev M := OracleComp branchSpec
 
 /-- One challenge with three structural answers. -/
-def tree : Protocol := .liftBind (.challenge (Fin 3)) fun _ => .pure ⟨⟩
+def tree : ProtocolSpec := .liftBind (.challenge (Fin 3)) fun _ => .pure ⟨⟩
 
 /-- The empty suffix. -/
-def rest : Path tree → Protocol := fun _ => .pure ⟨⟩
+def rest : Path tree → ProtocolSpec := fun _ => .pure ⟨⟩
 
 /-- The prover has pure slots and the unit output. -/
 def prover : Focal plainRoles M (tree.append rest) (fun _ => Unit) := pure fun _ => pure ()
@@ -414,15 +414,15 @@ abbrev proverCoins := branchSpec
 def input : ∀ _ : Unit, Nat := fun _ => 7
 
 /-- The verifier sends a `Fin 3` challenge. -/
-def first : OracleProtocol :=
+def first : OracleProtocolSpec :=
   .liftBind (.challenge (Fin 3)) (fun _ => .pure ⟨⟩)
 
 /-- The suffix: the verifier sends a fresh `Fin 3` challenge. -/
-def second : OracleProtocol :=
+def second : OracleProtocolSpec :=
   .liftBind (.challenge (Fin 3)) (fun _ => .pure ⟨⟩)
 
 /-- The prefix challenge, then the suffix challenge. -/
-abbrev combined : OracleProtocol := first.append (fun _ => second)
+abbrev combined : OracleProtocolSpec := first.append (fun _ => second)
 
 /-- The full run interface: the prover's coins and the two challenges. -/
 abbrev full := proverCoins + challengeSpec oracleRoles combined
@@ -687,8 +687,8 @@ verifiers, provers, implementations and challenge samplers. Each discharge equat
 observations, which implies the verdict equality the corollary asks for.
 -/
 
-variable {ι σ : Type} {ambient : OracleSpec ι} {protocol₁ : Protocol} {protocol₂ : Path protocol₁ →
-    Protocol}
+variable {ι σ : Type} {ambient : OracleSpec ι} {protocol₁ : ProtocolSpec} {protocol₂ : Path protocol₁ →
+    ProtocolSpec}
   {StmtIn StmtOut U : Type} {ProverOut : Transcript (protocol₁.append protocol₂) → Type}
 
 /-- A prefix decision without ambient queries composes with a standalone-sound suffix at

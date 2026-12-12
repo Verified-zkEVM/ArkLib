@@ -269,8 +269,8 @@ abbrev script := basefold β (ϑ := ϑ) (k := k) R γ
 
 /-- The uniform challenge samplers of the protocol, run on the coins. -/
 def challenges :
-    QueryImpl (challengeSpec oracleRoles (basefoldProtocol L ϑ k R γ)) (StateM ℕ) where
-  toFun c := simulateQ coins (Choreo.uniformDraw (basefoldProtocol L ϑ k R γ) c)
+    QueryImpl (challengeSpec oracleRoles (basefoldProtocolSpec L ϑ k R γ)) (StateM ℕ) where
+  toFun c := simulateQ coins (Choreo.uniformDraw (basefoldProtocolSpec L ϑ k R γ) c)
 
 /-- The evaluation point `r`. -/
 def point (n : ℕ) : Fin n → L := fun i => el (17 * i + 29)
@@ -278,7 +278,7 @@ def point (n : ℕ) : Fin n → L := fun i => el (17 * i + 29)
 /-- Whether the verifier of `basefold` accepts against the prover `prover`, on the claim `s` with
 the committed word `f`. -/
 def accepts (s : L) (f : L → L)
-    (prover : OracleProver (basefoldProtocol L ϑ k R γ) (L × (Fin (ϑ * (k + 1)) → L))
+    (prover : OracleProver (basefoldProtocolSpec L ϑ k R γ) (L × (Fin (ϑ * (k + 1)) → L))
       (historySlot L 0).bundle (Input L 1 (ϑ * (k + 1))) Unit OracleBundle.empty
       (Input L 1 (ϑ * (k + 1)))) : Bool :=
   let t := tOf (ϑ * (k + 1))
@@ -327,7 +327,7 @@ variable (ϑ k R γ : ℕ)
 is that of `finalBlock`. -/
 def wrongFinalBlock (r : Fin (ϑ * (k + 1)) → L) :
     OracleScript (L × (Fin (ϑ * k) → L)) (historySlot L k).bundle
-      (L × (Fin (ϑ * (k + 1)) → L) × L) (historySlot L k).bundle (finalProtocol L ϑ)
+      (L × (Fin (ϑ * (k + 1)) → L) × L) (historySlot L k).bundle (finalProtocolSpec L ϑ)
       (Input L 1 (ϑ * (k + 1))) (Input L 1 (ϑ * (k + 1))) :=
   protocol
     input x
@@ -340,7 +340,7 @@ def wrongFinalBlock (r : Fin (ϑ * (k + 1)) → L) :
 /-- Binary Basefold with the wrong last block, in the text of `basefold`. -/
 def wrongBasefold :
     OracleScript (L × (Fin (ϑ * (k + 1)) → L)) (historySlot L 0).bundle Unit OracleBundle.empty
-      (basefoldProtocol L ϑ k R γ) (Input L 1 (ϑ * (k + 1))) (Input L 1 (ϑ * (k + 1))) :=
+      (basefoldProtocolSpec L ϑ k R γ) (Input L 1 (ϑ * (k + 1))) (Input L 1 (ϑ * (k + 1))) :=
   protocol
     input (s, r)
     repeat b < k from (s, ![]), statement (L × (Fin (ϑ * b) → L)), oracles (historySlot L b).bundle
@@ -439,7 +439,7 @@ open scoped Interactive.Choreo.ProtocolNotation in
 `basefold_eq_repeatUp`: the check `s_ℓ = eq̃(r, r') · c` and a query phase with no points. -/
 def closing (r : Fin 4 → L) :
     OracleScript (L × (Fin 4 → L) × L) (historySlot L 1).bundle Unit OracleBundle.empty
-      (queryProtocol 5 0) (Input L 1 4) (Input L 1 4) :=
+      (queryProtocolSpec 5 0) (Input L 1 4) (Input L 1 4) :=
   protocol
     input (s', r', c), oracles w
     verifier checks "claim" : s' = eqTilde r r' * c
@@ -474,10 +474,10 @@ example (r : Fin (ϑ * (k + 1)) → F) (s : F) :
     basefold β (ϑ := ϑ) (k := k) R γ (s, r) =
       Choreo.repeatUp (m := .oracle) (T := fun b => F × (Fin (ϑ * b) → F))
         (B := fun b => (historySlot F b).bundle) (W := fun _ => Input F 1 (ϑ * (k + 1)))
-        (p := fun _ => blockProtocol F ϑ) k
+        (p := fun _ => blockProtocolSpec F ϑ) k
         (fun b y => Choreo.repeatUp (m := .oracle) (T := fun j => F × (Fin (ϑ * b + j) → F))
           (B := fun _ => (historySlot F b).bundle) (W := fun _ => Input F 1 (ϑ * (k + 1)))
-          (p := fun _ => roundProtocol F) ϑ (fun j y => sumcheckRound r (ϑ * b + j) y)
+          (p := fun _ => roundProtocolSpec F) ϑ (fun j y => sumcheckRound r (ϑ * b + j) y)
           (commitTail β (k := k) b) y)
         (fun y => (finalBlock β r y).bind
           (protocol

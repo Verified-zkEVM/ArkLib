@@ -80,7 +80,7 @@ claim that BitZ passes to a grand-product argument, and ArkLib has no protocol t
   whose denominator is nonzero on `H`.
 * `VanishingCheck.Univariate.GrandProduct.outLanguage G ω N H`: the claims in the frame with an
   accumulator `Z` such that `Z(1) = 1` and the recurrence residual vanishes on `H`.
-* `VanishingCheck.Univariate.grandProductProtocol F N`: the protocol of the stage, one oracle
+* `VanishingCheck.Univariate.grandProductProtocolSpec F N`: the protocol of the stage, one oracle
   message.
 * `VanishingCheck.Univariate.GrandProduct.grandProduct G ω hω`: the stage, as a `Choreo` script.
 
@@ -134,9 +134,9 @@ variable {F : Type} [Field F] [DecidableEq F] {Stmt : Type} {In : OracleBundle} 
 variable (F) in
 /-- **The protocol of the grand product.** The prover sends one polynomial oracle of degree less
 than `N`, which answers evaluation queries. -/
-abbrev grandProductProtocol (N : ℕ) : OracleProtocol :=
-  OracleProtocol.oracle (CPolynomial.DegreeLT F N) CPolynomial.DegreeLT.instOracleInterface
-    OracleProtocol.done
+abbrev grandProductProtocolSpec (N : ℕ) : OracleProtocolSpec :=
+  OracleProtocolSpec.oracle (CPolynomial.DegreeLT F N) CPolynomial.DegreeLT.instOracleInterface
+    OracleProtocolSpec.done
 
 namespace GrandProduct
 
@@ -233,7 +233,7 @@ check. The stage outputs the statement `s` with the input oracles `o` paired wit
 def grandProduct (ω : F) (hω : IsPrimitiveRoot ω N) :
     OracleScript Stmt In Stmt
       (In.sum (OracleBundle.of (CPolynomial.DegreeLT F N) CPolynomial.DegreeLT.instOracleInterface))
-      (grandProductProtocol F N) Unit Unit :=
+      (grandProductProtocolSpec F N) Unit Unit :=
   protocol
     input s, oracles o
     prover sends oracle Z : CPolynomial.DegreeLT F N := G.honestAccumulator ω hω s o
@@ -271,7 +271,7 @@ The verifier draws no challenge. Let the products differ. After the oracle messa
 state stays false: if `Z(1) = 1` and the recurrence held on `H`, the products would agree
 (`GrandProduct.mem_inLanguage_of_mem_outLanguage`). The theorem needs no `0 < N`. -/
 theorem grandProduct_rbrSoundness
-    (draw : QueryImpl (challengeSpec oracleRoles (grandProductProtocol F N)) ProbComp) :
+    (draw : QueryImpl (challengeSpec oracleRoles (grandProductProtocolSpec F N)) ProbComp) :
     (oracleVerifier (G.grandProduct ω hω)).rbrSoundness
       (G.inLanguage (rootsOfUnityPoints ω hω)) (G.outLanguage ω N (rootsOfUnityPoints ω hω))
       draw 0 :=
@@ -285,7 +285,7 @@ for every challenge sampler, where `H` is the `N`-th roots of unity. The input r
 `(q, ())` when `q ∈ G.inLanguage H`, and a valid output is a claim of `G.outLanguage ω N H`. The
 extractor returns `()` (`Choreo.rbrKnowledgeSoundness_of_rbrSoundness`). -/
 theorem grandProduct_rbrKnowledgeSoundness
-    (draw : QueryImpl (challengeSpec oracleRoles (grandProductProtocol F N)) ProbComp) :
+    (draw : QueryImpl (challengeSpec oracleRoles (grandProductProtocolSpec F N)) ProbComp) :
     (oracleVerifier (G.grandProduct ω hω)).rbrKnowledgeSoundnessOfNodes
       (fun q (_ : Unit) => q ∈ G.inLanguage (rootsOfUnityPoints ω hω))
       (fun _ _ out (_ : Unit) => out ∈ G.outLanguage ω N (rootsOfUnityPoints ω hω)) draw 0 :=

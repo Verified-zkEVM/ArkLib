@@ -13,7 +13,7 @@ namespace Interactive.Tests.PlainSRHonest
 
 open PFunctor FreeM OracleSpec OracleComp
 
-private abbrev echo : Protocol := .challenge Bool (.message Bool fun _ => .done)
+private abbrev echo : ProtocolSpec := .challenge Bool (.message Bool fun _ => .done)
 
 private def root : ChallengeNode plainRoles echo := ⟨.inl ⟨⟩, rfl⟩
 

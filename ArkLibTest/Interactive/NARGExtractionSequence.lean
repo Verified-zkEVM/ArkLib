@@ -45,7 +45,7 @@ private def V : NARG.Verifier spec Unit Unit Unit where
 private abbrev R : Set (Unit × Unit) := Set.univ
 
 private abbrev Ext (P : Type) :=
-  Extractor.StraightLine spec (Protocol.narg P) Unit Unit (fun _ => Unit)
+  Extractor.StraightLine spec (ProtocolSpec.narg P) Unit Unit (fun _ => Unit)
 
 private def readBit : Ext Unit := fun _ _ _ _ _ => OptionT.mk do
   let b : Bool ← liftM ((unifSpec + spec).query (.inr none))
@@ -60,13 +60,13 @@ private def extractBoth : Ext (Unit × Unit) := fun stmt tr w pl vl => do
   readBit stmt ⟨tr.1.1, ()⟩ middle pl vl
 
 private abbrev decoder (P : Type) (stmt : Unit) :
-    Extractor.OutputDecoder (protocol := Protocol.narg P) (roles := plainRoles) (ProverOut := fun
+    Extractor.OutputDecoder (protocol := ProtocolSpec.narg P) (roles := plainRoles) (ProverOut := fun
       _ => Unit)
       (WitOut := fun _ => Unit) Unit Unit :=
   ⟨fun _ _ => some stmt, fun _ _ _ => some (), fun _ _ _ => ()⟩
 
 private abbrev RunOutcome (P : Type) :=
-  Outcome plainRoles (Protocol.narg P) (fun _ => Unit) Unit
+  Outcome plainRoles (ProtocolSpec.narg P) (fun _ => Unit) Unit
 
 private abbrev Chosen (P : Type) := Unit × (_ : P) × Unit
 
@@ -79,7 +79,7 @@ private def result {P : Type} (w : Option Unit) (x : Chosen P) :
 private def afterProver {P : Type} (v : NARG.Verifier spec Unit P Unit)
     (e : Ext P) (x : Chosen P) (pl : QueryLog spec) :
     OracleComp (unifSpec + spec) (Unit × RunOutcome P × Option Unit) := do
-  let tr : Transcript (Protocol.narg P) := ⟨x.2.1, ()⟩
+  let tr : Transcript (ProtocolSpec.narg P) := ⟨x.2.1, ()⟩
   let (verdict, vl) ← liftComp (v.verify x.1 tr).run.withQueryLog
     (unifSpec + spec)
   let w ← match verdict with
@@ -96,12 +96,12 @@ private theorem collapse {A B : Type} (p : OracleComp (unifSpec + spec) A)
   exact bind_congr fun x => h x.1 x.2
 
 private theorem joint {P : Type} (v : NARG.Verifier spec Unit P Unit)
-    (e : Ext P) (w : Option Unit) (adv : AdaptiveProver spec Unit (Protocol.narg P) (fun _ => Unit))
+    (e : Ext P) (w : Option Unit) (adv : AdaptiveProver spec Unit (ProtocolSpec.narg P) (fun _ => Unit))
     (h : ∀ x pl st, world.withImports.impl.run st (afterProver v e x pl) = pure (result w x)) :
     (world.prod (.fresh _)).experiment
         (v.adaptiveExtractionGame (fun x => (decoder P x).reader) e adv) =
       result w <$> world.experiment adv.nargProgram := by
-  rw [NARG.adaptiveExtractionGame_eq, Protocol.narg.experiment_prod world (.fresh _) PUnit.unit rfl]
+  rw [NARG.adaptiveExtractionGame_eq, ProtocolSpec.narg.experiment_prod world (.fresh _) PUnit.unit rfl]
   let k (z : Chosen P × QueryLog (unifSpec + spec)) := afterProver v e z.1 z.2.publicQueries
   have eq : NARG.extractionProgram v (fun x => (decoder P x).reader) e adv =
       adv.nargProgram.withQueryLog >>= k := by
@@ -128,7 +128,7 @@ private theorem component (e : Ext Unit)
   let a := adv.val
   have hrun : (world.prod (.fresh _)).experiment (V.adaptiveRun a) =
       accepted <$> world.experiment a.nargProgram := by
-    rw [NARG.adaptiveRun_eq, Protocol.narg.experiment_prod world (.fresh _) PUnit.unit rfl]
+    rw [NARG.adaptiveRun_eq, ProtocolSpec.narg.experiment_prod world (.fresh _) PUnit.unit rfl]
     apply collapse
     rintro ⟨⟨⟩, ⟨⟩, ⟨⟩⟩ st
     rfl
@@ -158,7 +158,7 @@ shared-register composite. -/
 private theorem sharedRegister_sequence_fails :
     ¬ NARG.Verifier.proofKnowledgeSoundnessWith (NARG.Verifier.seq V V) world counts
       R 0 extractBoth 0 := by
-  let a : AdaptiveProver spec Unit (Protocol.narg (Unit × Unit)) (fun _ => Unit) :=
+  let a : AdaptiveProver spec Unit (ProtocolSpec.narg (Unit × Unit)) (fun _ => Unit) :=
     ⟨Unit, pure ((), ()), fun _ _ => pure ⟨((), ()), pure ()⟩⟩
   let x : Chosen (Unit × Unit) := ((), ⟨((), ()), ()⟩)
   have hj := joint (NARG.Verifier.seq V V) extractBoth none a (fun _ _ _ => rfl)
@@ -197,19 +197,19 @@ private def first : NARG.Verifier bitSpec Unit Unit Bool where
 private def second : NARG.Verifier bitSpec Bool Unit Unit where
   verify _ _ := pure ()
 
-private def guessDecoder : Extractor.OutputDecoder (protocol := Protocol.narg Unit)
+private def guessDecoder : Extractor.OutputDecoder (protocol := ProtocolSpec.narg Unit)
     (roles := plainRoles) (ProverOut := fun _ => Bool) (WitOut := fun _ => Bool) Bool Bool where
   claim _ guess := some guess
   witness obs _ _ := some obs.2.1
   convert _ _ := id
 
-private def failFirst : Extractor.StraightLine bitSpec (Protocol.narg Unit)
+private def failFirst : Extractor.StraightLine bitSpec (ProtocolSpec.narg Unit)
     Unit Unit (fun _ => Bool) := fun _ _ _ _ _ => failure
 
-private def returnBit : Extractor.StraightLine bitSpec (Protocol.narg Unit)
+private def returnBit : Extractor.StraightLine bitSpec (ProtocolSpec.narg Unit)
     Bool Bool (fun _ => Unit) := fun b _ _ _ _ => pure b
 
-private def seqExtract : Extractor.StraightLine bitSpec (Protocol.narg (Unit × Unit))
+private def seqExtract : Extractor.StraightLine bitSpec (ProtocolSpec.narg (Unit × Unit))
     Unit Unit (fun _ => Unit) := fun stmt tr w pl vl => do
   let some entry := vl.head? | failure
   let b ← returnBit entry.2 ⟨tr.1.2, ()⟩ w (pl ++ vl.take 1) (vl.drop 1)
@@ -217,7 +217,7 @@ private def seqExtract : Extractor.StraightLine bitSpec (Protocol.narg (Unit × 
 
 /-- In the first extraction game, the prover supplies its output witness before the decision
 draws a fresh bit. The probability that the witness matches the accepted bit is at most one half. -/
-private theorem first_bound (adv : AdaptiveProver bitSpec Unit (Protocol.narg Unit)
+private theorem first_bound (adv : AdaptiveProver bitSpec Unit (ProtocolSpec.narg Unit)
     (fun _ => Bool)) :
     Pr{let z ← bits.experiment (NARG.extractionProgram first (fun _ => guessDecoder.reader)
       failFirst adv)}[z.2.1.2.2 = some z.2.1.2.1] ≤ (2 : ℝ≥0∞)⁻¹ := by
@@ -228,7 +228,7 @@ private theorem first_bound (adv : AdaptiveProver bitSpec Unit (Protocol.narg Un
   cases stmt
   cases p
   let result (b : Bool) : Unit ×
-      Outcome plainRoles (Protocol.narg Unit) (fun _ => Bool) Bool ×
+      Outcome plainRoles (ProtocolSpec.narg Unit) (fun _ => Bool) Bool ×
         Option Unit := ((), ⟨⟨(), ()⟩, guess, some b⟩, none)
   let draw : OracleComp (unifSpec + bitSpec) Bool :=
     liftComp (liftM (bitSpec.query ()) : OracleComp bitSpec Bool) _
@@ -246,17 +246,17 @@ private theorem first_bound (adv : AdaptiveProver bitSpec Unit (Protocol.narg Un
 
 private theorem extraction_observation {StmtIn P StmtOut Out WitOut WitIn : Type}
     (verifier : NARG.Verifier bitSpec StmtIn P StmtOut)
-    (reader : StmtIn → Extractor.OutputReader (protocol := Protocol.narg P) (roles := plainRoles)
+    (reader : StmtIn → Extractor.OutputReader (protocol := ProtocolSpec.narg P) (roles := plainRoles)
       (StmtOut := StmtOut) (ProverOut := fun _ => Out) (WitOut := fun _ => WitOut))
-    (E : Extractor.StraightLine bitSpec (Protocol.narg P) StmtIn WitIn (fun _ => WitOut))
-    (adv : AdaptiveProver bitSpec StmtIn (Protocol.narg P) (fun _ => Out))
+    (E : Extractor.StraightLine bitSpec (ProtocolSpec.narg P) StmtIn WitIn (fun _ => WitOut))
+    (adv : AdaptiveProver bitSpec StmtIn (ProtocolSpec.narg P) (fun _ => Out))
     (hE : ∀ stmt tr wout pl vl, ∃ w, (E stmt tr wout pl vl).run = pure w) :
     ExtractionInterface.observation <$>
         (bits.prod (.fresh _)).experiment (verifier.adaptiveExtractionGame reader E adv) =
       (bits.prod (.fresh _)).experiment (verifier.adaptiveRun adv) := by
   rw [NARG.adaptiveExtractionGame_eq, NARG.adaptiveRun_eq,
-    Protocol.narg.experiment_prod bits (.fresh _) PUnit.unit rfl,
-    Protocol.narg.experiment_prod bits (.fresh _) PUnit.unit rfl, ← StatefulOracle.experiment_map]
+    ProtocolSpec.narg.experiment_prod bits (.fresh _) PUnit.unit rfl,
+    ProtocolSpec.narg.experiment_prod bits (.fresh _) PUnit.unit rfl, ← StatefulOracle.experiment_map]
   congr 1
   unfold NARG.extractionProgram
   simp only [_root_.map_bind]
@@ -264,7 +264,7 @@ private theorem extraction_observation {StmtIn P StmtOut Out WitOut WitIn : Type
     rw [← loggingOracle.fst_map_run_simulateQ adv.nargProgram, bind_map_left]
   apply bind_congr
   rintro ⟨⟨stmt, p, out⟩, log⟩
-  let tr : Transcript (Protocol.narg P) := ⟨p, ()⟩
+  let tr : Transcript (ProtocolSpec.narg P) := ⟨p, ()⟩
   change _ = (liftComp (verifier.verify stmt tr).run _ >>= _)
   conv_rhs =>
     rw [← loggingOracle.fst_map_run_simulateQ
@@ -287,10 +287,10 @@ private theorem first_knowledge (Q : ℕ) :
       middle Q (fun _ => guessDecoder) failFirst 2⁻¹ := by
   intro bounded
   let adv := bounded.val
-  let : MeasurableSpace (Unit × Outcome plainRoles (Protocol.narg Unit)
+  let : MeasurableSpace (Unit × Outcome plainRoles (ProtocolSpec.narg Unit)
     (fun _ => Bool) Bool) := ⊤
   let : MeasurableSpace (Unit ×
-      Outcome plainRoles (Protocol.narg Unit) (fun _ => Bool) Bool × Option Unit) := ⊤
+      Outcome plainRoles (ProtocolSpec.narg Unit) (fun _ => Bool) Bool × Option Unit) := ⊤
   refine ⟨?_, le_rfl, ?_⟩
   · dsimp only [Verifier.adaptiveStraightLineOn, Verifier.adaptiveModelOn]
     rw [← evalDist_map _ measurable_from_top]
@@ -299,9 +299,9 @@ private theorem first_knowledge (Q : ℕ) :
         (fun _ _ _ _ _ => ⟨none, rfl⟩))
   · dsimp only [Verifier.adaptiveStraightLineOn]
     rw [NARG.adaptiveExtractionGame_eq,
-      Protocol.narg.experiment_prod bits (.fresh _) PUnit.unit rfl]
+      ProtocolSpec.narg.experiment_prod bits (.fresh _) PUnit.unit rfl]
     let event (z : Unit ×
-        Outcome plainRoles (Protocol.narg Unit) (fun _ => Bool) Bool ×
+        Outcome plainRoles (ProtocolSpec.narg Unit) (fun _ => Bool) Bool ×
           Option Unit) : Prop := z.2.1.2.2 = some z.2.1.2.1
     have hevent : {z | guessDecoder.judgement.valid middle z.2.1 ∧
         ∀ wit ∈ z.2.2, (z.1, wit) ∉ falseInput} = {z | event z} := by
@@ -315,10 +315,10 @@ private theorem second_knowledge (Q : ℕ) :
     NARG.Verifier.proofKnowledgeSoundnessWith second bits countBit middle Q returnBit 0 := by
   intro bounded
   let adv := bounded.val
-  let Outcome := Outcome plainRoles (Protocol.narg Unit) (fun _ => Unit) Unit
+  let Outcome := Outcome plainRoles (ProtocolSpec.narg Unit) (fun _ => Unit) Unit
   let : MeasurableSpace (Bool × Outcome) := ⊤
   let : MeasurableSpace (Bool × Outcome × Option Bool) := ⊤
-  let reader : Bool → Extractor.OutputReader (protocol := Protocol.narg Unit) (roles := plainRoles)
+  let reader : Bool → Extractor.OutputReader (protocol := ProtocolSpec.narg Unit) (roles := plainRoles)
       (ProverOut := fun _ => Unit) (WitOut := fun _ => Unit) (StmtOut := Unit) :=
     fun _ _ _ _ => some ()
   refine ⟨?_, le_rfl, ?_⟩
@@ -328,7 +328,7 @@ private theorem second_knowledge (Q : ℕ) :
       (extraction_observation second reader returnBit adv (fun b _ _ _ _ => ⟨some b, rfl⟩))
   · dsimp only [Verifier.adaptiveStraightLineOn]
     rw [NARG.adaptiveExtractionGame_eq,
-      Protocol.narg.experiment_prod bits (.fresh _) PUnit.unit rfl]
+      ProtocolSpec.narg.experiment_prod bits (.fresh _) PUnit.unit rfl]
     let event (z : Bool × Outcome × Option Bool) : Prop :=
       ∀ w ∈ z.2.2, z.1 ≠ w
     refine le_trans (measure_mono ?_) (b := 𝒟[bits.experiment
@@ -353,18 +353,18 @@ private theorem second_knowledge (Q : ℕ) :
       exact h.le
 
 private def fixedProver {StmtIn P W : Type} (s : StmtIn) (p : P) (w : W) :
-    AdaptiveProver bitSpec StmtIn (Protocol.narg P) (fun _ => W) :=
+    AdaptiveProver bitSpec StmtIn (ProtocolSpec.narg P) (fun _ => W) :=
   ⟨Unit, pure (s, ()), fun _ _ => pure ⟨p, pure w⟩⟩
 
 /-- No extractor gives the fresh-bit composite knowledge soundness with error below one, even
 against zero-query adversaries. -/
 private theorem composite_error {ε : ℝ≥0∞} (hε : ε < 1)
-    (E : Extractor.StraightLine bitSpec (Protocol.narg (Unit × Unit))
+    (E : Extractor.StraightLine bitSpec (ProtocolSpec.narg (Unit × Unit))
       Unit Unit (fun _ => Unit)) :
     ¬ NARG.Verifier.proofKnowledgeSoundnessWith (NARG.Verifier.seq first second)
       bits countBit falseInput 0 E ε := by
   let adv := fixedProver () ((), ()) ()
-  let Outcome := Outcome plainRoles (Protocol.narg (Unit × Unit)) (fun _ => Unit) Unit
+  let Outcome := Outcome plainRoles (ProtocolSpec.narg (Unit × Unit)) (fun _ => Unit) Unit
   let : MeasurableSpace (Unit × Outcome) := ⊤
   let : MeasurableSpace (Unit × Outcome × Option Unit) := ⊤
   let accepted : Unit × Outcome := ((), ⟨⟨((), ()), ()⟩, (), some ()⟩)
@@ -381,7 +381,7 @@ private theorem composite_error {ε : ℝ≥0∞} (hε : ε < 1)
   have hone : 𝒟[(bits.prod (.fresh _)).experiment (V.adaptiveRun adv)]
       ({accepted} : Set (Unit × Outcome)) = 1 := by
     rw [← prEvent_eq_evalDist_singleton, NARG.adaptiveRun_eq,
-      Protocol.narg.experiment_prod bits (.fresh _) PUnit.unit rfl]
+      ProtocolSpec.narg.experiment_prod bits (.fresh _) PUnit.unit rfl]
     refine prEvent_eq_one_of_forall_mem_support _ _ fun z hz => ?_
     have hz' := StatefulOracle.support_experiment_subset bits _ hz
     change z ∈ support ((liftM ((unifSpec + bitSpec).query (.inr ())) :

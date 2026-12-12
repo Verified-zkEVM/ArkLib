@@ -20,10 +20,10 @@ original oracle program. The reverse transfers use the same failure probabilitie
 
 namespace Interactive.Legacy
 
-open PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec ProtocolSpec
+open PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec _root_.ProtocolSpec
 open scoped ENNReal
 
-variable {StmtIn Salt T W : Type} {n : ℕ} {pSpec : ProtocolSpec n}
+variable {StmtIn Salt T W : Type} {n : ℕ} {pSpec : _root_.ProtocolSpec n}
 
 /-- Lowering a raised legacy prover recovers its original program. -/
 theorem lowerSRProver_raiseSRProver (P : IP.SRProver StmtIn pSpec (Salt := Salt)) :
@@ -42,7 +42,7 @@ theorem lowerSRProver_raiseSRProver (P : IP.SRProver StmtIn pSpec (Salt := Salt)
       ⟨z.1.1, ⟨z.1.2, srMessagesPath pSpec z.2⟩, ()⟩) <$> P = _
   rw [same, LawfulFunctor.id_map]
 
-private theorem srExtraction_verdict_marginal {protocol : Protocol}
+private theorem srExtraction_verdict_marginal {protocol : ProtocolSpec}
     [DecidableEq StmtIn] [DecidableEq (ChallengeNode plainRoles protocol)]
     [∀ q, SampleableType (challengeSpec plainRoles protocol q)]
     (V : Interactive.Verifier []ₒ protocol StmtIn Bool)

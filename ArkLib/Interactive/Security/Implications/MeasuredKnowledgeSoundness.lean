@@ -151,7 +151,7 @@ end MeasuredKnowledgeStateFunction
 
 section Plain
 
-variable {ι : Type} {ambient : OracleSpec ι} {protocol : Protocol} {StmtIn StmtOut : Type}
+variable {ι : Type} {ambient : OracleSpec ι} {protocol : ProtocolSpec} {StmtIn StmtOut : Type}
   {WitIn DecodedWit : Type} {ProverOut WitOut : Transcript protocol → Type}
   {W : StmtIn → Transcript protocol → Type} {Kind : Type} [Finite Kind]
 
@@ -239,7 +239,7 @@ end Plain
 
 section Oracle
 
-variable {protocol : OracleProtocol} {StmtIn StmtOut : Type}
+variable {protocol : OracleProtocolSpec} {StmtIn StmtOut : Type}
   {inputOracles outputOracles : OracleBundle} {WitIn DecodedWit : Type}
   {ProverOut WitOut : OracleTranscript protocol → Type}
   {W : StmtIn × inputOracles.Data → OracleTranscript protocol → Type} {Kind : Type} [Finite Kind]

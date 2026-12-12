@@ -55,7 +55,7 @@ transcript that `V` accepts with an output in `outputLanguage`. Then `V` is soun
 `world` with challenges drawn by `draw`. The error is the supremum, over shape paths, of the sum of
 `ε` over the challenge nodes on the path. -/
 theorem Verifier.soundness_of_badEvents {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι}
-    {protocol : Protocol} {StmtOut : Type}
+    {protocol : ProtocolSpec} {StmtOut : Type}
     (V : Verifier ambient protocol StmtIn StmtOut)
     (world : StatefulOracle unifSpec ambient) [Nonempty world.State]
     (inputLanguage : Set StmtIn) (outputLanguage : Set StmtOut)
@@ -76,7 +76,7 @@ theorem Verifier.soundness_of_badEvents {ι : Type} {StmtIn : Type} {ambient : O
 transcript that `V` accepts with an output in `outputLanguage`. Then `V` is sound with challenges
 drawn by `draw`. The error is the supremum, over shape paths, of the sum of `ε` over the challenge
 nodes on the path. -/
-theorem OracleVerifier.soundness_of_badEvents {protocol : OracleProtocol}
+theorem OracleVerifier.soundness_of_badEvents {protocol : OracleProtocolSpec}
     {StmtIn StmtOut : Type} {In Out : OracleBundle}
     (V : OracleVerifier protocol StmtIn StmtOut In Out)
     (inputLanguage : Set (StmtIn × In.Data))
@@ -101,7 +101,7 @@ for every statement outside `inputLanguage`, the bad events `bad stmt` are bound
 a bad event occurs on every transcript on which every check of the script holds and the output lies
 in `outputLanguage`. Then `Choreo.verifier s` is round-by-round sound with errors `ε`. -/
 theorem verifier_rbrSoundness_of_badEvents {σ : Type} [Nonempty σ]
-    {StmtIn P Q StmtOut : Type} {p : Protocol}
+    {StmtIn P Q StmtOut : Type} {p : ProtocolSpec}
     (s : StmtIn → PlainChoreo P Q StmtOut p)
     (impl : QueryImpl ([]ₒ : OracleSpec PEmpty.{1}) (StateT σ ProbComp))
     (inputLanguage : Set StmtIn) (outputLanguage : Set StmtOut)
@@ -122,7 +122,7 @@ theorem verifier_rbrSoundness_of_badEvents {σ : Type} [Nonempty σ]
 `Choreo.verifier_rbrSoundness_of_badEvents`, `Choreo.verifier s` is sound against the world `world`
 with challenges drawn by `draw`. The error is the supremum, over shape paths, of the sum of `ε` over
 the challenge nodes on the path. -/
-theorem verifier_soundness_of_badEvents {StmtIn P Q StmtOut : Type} {p : Protocol}
+theorem verifier_soundness_of_badEvents {StmtIn P Q StmtOut : Type} {p : ProtocolSpec}
     (s : StmtIn → PlainChoreo P Q StmtOut p)
     (world : StatefulOracle unifSpec ([]ₒ : OracleSpec PEmpty.{1})) [Nonempty world.State]
     (inputLanguage : Set StmtIn) (outputLanguage : Set StmtOut)
@@ -145,7 +145,7 @@ for every input `x` (statement and input oracle data) outside `inputLanguage`, t
 the script holds and the output statement and output oracle data lie in `outputLanguage`. Then
 `Choreo.oracleVerifier s` is round-by-round sound with errors `ε`. -/
 theorem oracleVerifier_rbrSoundness_of_badEvents {In Out : OracleBundle}
-    {StmtIn P Q StmtOut : Type} {p : OracleProtocol}
+    {StmtIn P Q StmtOut : Type} {p : OracleProtocolSpec}
     (s : StmtIn → Choreo .oracle (.base In) Out P Q StmtOut p)
     (inputLanguage : Set (StmtIn × In.Data))
     (outputLanguage : Set (OracleVerifier.Output StmtOut Out))
@@ -168,7 +168,7 @@ theorem oracleVerifier_rbrSoundness_of_badEvents {In Out : OracleBundle}
 challenges drawn by `draw`. The error is the supremum, over shape paths, of the sum of `ε` over
 the challenge nodes on the path. -/
 theorem oracleVerifier_soundness_of_badEvents {In Out : OracleBundle}
-    {StmtIn P Q StmtOut : Type} {p : OracleProtocol}
+    {StmtIn P Q StmtOut : Type} {p : OracleProtocolSpec}
     (s : StmtIn → Choreo .oracle (.base In) Out P Q StmtOut p)
     (inputLanguage : Set (StmtIn × In.Data))
     (outputLanguage : Set (OracleVerifier.Output StmtOut Out))

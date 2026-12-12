@@ -30,8 +30,8 @@ def Verifier.seq (V₁ : Verifier ambient StmtIn P₁ M) (V₂ : Verifier ambien
     StmtOut) :
     Verifier ambient StmtIn (P₁ × P₂) StmtOut where
   verify stmt tr := do
-    let a := (Protocol.narg.pathEquiv tr.path).1
-    let b := (Protocol.narg.pathEquiv tr.path).2
+    let a := (ProtocolSpec.narg.pathEquiv tr.path).1
+    let b := (ProtocolSpec.narg.pathEquiv tr.path).2
     let middle ← V₁.verify stmt ⟨a, ()⟩
     V₂.verify middle ⟨b, ()⟩
 
@@ -63,23 +63,23 @@ private def trial {P : Type} {StmtOut : Type} (V : Verifier ambient StmtIn P Stm
   let x ← a
   badVerdict inputLanguage outputLanguage x <$> checkProof V x.1 x.2
 
-private def messages {P : Type} {ProverOut : Transcript (Protocol.narg P) → Type}
-    (a : AdaptiveProver ambient StmtIn (Protocol.narg P) ProverOut) :=
+private def messages {P : Type} {ProverOut : Transcript (ProtocolSpec.narg P) → Type}
+    (a : AdaptiveProver ambient StmtIn (ProtocolSpec.narg P) ProverOut) :=
   (fun z => (z.1, z.2.1)) <$> a.nargProgram
 
 private theorem trial_probability {P : Type} {StmtOut : Type} (V : Verifier ambient StmtIn P
     StmtOut)
     (world : StatefulOracle unifSpec ambient) (inputLanguage : Set StmtIn)
     (outputLanguage : Set StmtOut)
-    {ProverOut : Transcript (Protocol.narg P) → Type}
-    (a : AdaptiveProver ambient StmtIn (Protocol.narg P) ProverOut) :
-    letI : MeasurableSpace (StmtIn × Outcome plainRoles (Protocol.narg P) ProverOut StmtOut) := ⊤
+    {ProverOut : Transcript (ProtocolSpec.narg P) → Type}
+    (a : AdaptiveProver ambient StmtIn (ProtocolSpec.narg P) ProverOut) :
+    letI : MeasurableSpace (StmtIn × Outcome plainRoles (ProtocolSpec.narg P) ProverOut StmtOut) := ⊤
     𝒟[(world.prod (.fresh _)).experiment (V.adaptiveRun a)]
-      {(stmt, ⟨transcript, _, decision⟩) : StmtIn × Outcome plainRoles (Protocol.narg P)
+      {(stmt, ⟨transcript, _, decision⟩) : StmtIn × Outcome plainRoles (ProtocolSpec.narg P)
           ProverOut StmtOut |
         badVerdict inputLanguage outputLanguage (stmt, transcript.1) decision} =
       Pr{let b ← world.experiment (trial V inputLanguage outputLanguage (messages a))}[b] := by
-  let Outcome := Outcome plainRoles (Protocol.narg P) ProverOut StmtOut
+  let Outcome := Outcome plainRoles (ProtocolSpec.narg P) ProverOut StmtOut
   let : MeasurableSpace (StmtIn × Outcome) := ⊤
   let bad (z : StmtIn × Outcome) := badVerdict inputLanguage outputLanguage (z.1, z.2.1.1) z.2.2.2
   have hm : MeasurableSet {z | bad z} := MeasurableSpace.measurableSet_top
@@ -87,7 +87,7 @@ private theorem trial_probability {P : Type} {StmtOut : Type} (V : Verifier ambi
   refine (prEvent_map _ bad id).symm.trans ?_
   apply congrArg (fun p : ProbComp Prop => Pr{let b ← p}[b])
   rw [LawfulFunctor.id_map, NARG.adaptiveRun_eq,
-    Protocol.narg.experiment_prod world (.fresh _) PUnit.unit rfl, ← StatefulOracle.experiment_map]
+    ProtocolSpec.narg.experiment_prod world (.fresh _) PUnit.unit rfl, ← StatefulOracle.experiment_map]
   apply congrArg
   rw [_root_.map_bind, trial, messages, bind_map_left]
   apply bind_congr
@@ -96,7 +96,7 @@ private theorem trial_probability {P : Type} {StmtOut : Type} (V : Verifier ambi
   rfl
 
 private def ofMessages {P : Type} (a : OracleComp (unifSpec + ambient) (StmtIn × P)) :
-    AdaptiveProver ambient StmtIn (Protocol.narg P) (fun _ => Unit) where
+    AdaptiveProver ambient StmtIn (ProtocolSpec.narg P) (fun _ => Unit) where
   State := P
   choose := a
   prover _ p := pure ⟨p, pure ()⟩

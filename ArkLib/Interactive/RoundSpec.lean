@@ -5,7 +5,7 @@ Authors: Quang Dao, Chung Thai Nguyen, Yuxi Zheng, Michele Orrù
 -/
 module
 
-public import ArkLib.Interactive.Protocol
+public import ArkLib.Interactive.ProtocolSpec
 public import Mathlib.Data.Fin.Tuple.Basic
 
 /-!
@@ -41,7 +41,7 @@ def tail {n : ℕ} (rounds : RoundSpec (n + 1)) : RoundSpec n where
   finalMessage := rounds.finalMessage
 
 /-- The moves after the last challenge. A final response adds one prover move. -/
-def endpointProtocol : Option Type → Protocol
+def endpointProtocolSpec : Option Type → ProtocolSpec
   | none => .done
   | some X => .message X fun _ => .done
 
@@ -50,8 +50,8 @@ abbrev FinalResponse {n : ℕ} (r : RoundSpec n) := r.finalMessage.getD Unit
 
 /-- Build a protocol with a prover message followed by a verifier challenge in each round,
 then append the final prover move if the round specification includes one. -/
-def protocol : {n : ℕ} → RoundSpec n → Protocol
-  | 0, r => endpointProtocol r.finalMessage
+def protocol : {n : ℕ} → RoundSpec n → ProtocolSpec
+  | 0, r => endpointProtocolSpec r.finalMessage
   | _ + 1, rounds => .message (rounds.Message 0) fun _ =>
       .challenge (rounds.Challenge 0) rounds.tail.protocol
 
@@ -66,7 +66,7 @@ def pathStep {n : ℕ} (r : RoundSpec (n + 1)) :
 
 /-- The endpoint shape path is equivalent to the final response if present, and to `Unit`
 otherwise. -/
-def endpointPathEquiv : (f : Option Type) → Path (endpointProtocol f) ≃ f.getD Unit
+def endpointPathEquiv : (f : Option Type) → Path (endpointProtocolSpec f) ≃ f.getD Unit
   | none => Equiv.refl _
   | some _ => ⟨fun path => path.1, fun x => ⟨x, ()⟩, fun _ => rfl, fun _ => rfl⟩
 
@@ -102,7 +102,7 @@ def transcriptStep {n : ℕ} (r : RoundSpec (n + 1)) :
 /-- The endpoint transcript is equivalent to the final response if present, and to `Unit`
 otherwise. -/
 def endpointTranscriptEquiv : (f : Option Type) →
-    Transcript (endpointProtocol f) ≃ f.getD Unit
+    Transcript (endpointProtocolSpec f) ≃ f.getD Unit
   | none => Equiv.refl _
   | some _ => ⟨fun tr => tr.1, fun x => ⟨x, ()⟩, fun _ => rfl, fun _ => rfl⟩
 

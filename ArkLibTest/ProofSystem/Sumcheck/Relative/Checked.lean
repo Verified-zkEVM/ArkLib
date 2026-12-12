@@ -43,7 +43,7 @@ open CPoly Interactive Interaction OracleComp OracleSpec Sumcheck.Relative
 -- The loop is `Choreo.repeatDown` over the round, with the pass-through block as its tail.
 example : S.sumcheck D 2 Unit =
     Choreo.repeatDown (T := fun k => F × S.Stmt k) (B := S.Oracle) (W := fun _ => Unit)
-      (p := fun _ => roundProtocol F 1) 2 (fun k => S.round D k Unit) (S.sumcheck D 0 Unit) :=
+      (p := fun _ => roundProtocolSpec F 1) 2 (fun k => S.round D k Unit) (S.sumcheck D 0 Unit) :=
   rfl
 
 -- The loop with two rounds is the round with two variables left, then the loop with one round.
@@ -54,7 +54,7 @@ example : S.sumcheck D 2 Unit = fun c => (S.round D 1 Unit c).bind (S.sumcheck D
 
 /-- The honest transcript of the loop with two rounds over plain Sum-check from the sum `15` of
 `f`, with the challenges `2` and `7`. -/
-def honestLoopTranscript : OracleTranscript (sumcheckProtocol F 1 2) :=
+def honestLoopTranscript : OracleTranscript (sumcheckProtocolSpec F 1 2) :=
   ⟨roundMessage 1 D f, (2 : F), roundMessage 1 D ((fixFirstVar (2 : F)).f f), (7 : F), ⟨⟩⟩
 
 -- The target of the final claim is `f(2, 7) = 6`: `sumcheckTarget` on the transcript, the target
@@ -87,7 +87,7 @@ example {out : F × S.Stmt 0}
 `oracleVerifier_sumcheck`. -/
 example :
     (Choreo.oracleVerifier (S.sumcheck D 2 Bool)).soundness
-      (.ofStateless ⟨Choreo.uniformDraw (sumcheckProtocol F 1 2)⟩) (S.language D 2)
+      (.ofStateless ⟨Choreo.uniformDraw (sumcheckProtocolSpec F 1 2)⟩) (S.language D 2)
       (S.language D 0) ((2 : ℝ≥0∞) * (((1 : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞)) := by
   rw [S.oracleVerifier_sumcheck D 2 Bool]
   exact_mod_cast S.sumcheck_soundness D 2
@@ -97,16 +97,16 @@ example :
 /-- The challenge handler of the loop with two rounds of degree bound `deg`, which answers `r₀`
 and then `r₁`. -/
 def loopChallenges (deg : ℕ) (r₀ r₁ : F) :
-    QueryImpl (challengeSpec oracleRoles (sumcheckProtocol F deg 2)) Id where
-  toFun := combineDraw oracleRoles (roundProtocol F deg) _ (roundChallenge deg r₀) fun _ =>
-    combineDraw oracleRoles (roundProtocol F deg) _ (roundChallenge deg r₁) fun _ c =>
+    QueryImpl (challengeSpec oracleRoles (sumcheckProtocolSpec F deg 2)) Id where
+  toFun := combineDraw oracleRoles (roundProtocolSpec F deg) _ (roundChallenge deg r₀) fun _ =>
+    combineDraw oracleRoles (roundProtocolSpec F deg) _ (roundChallenge deg r₁) fun _ c =>
       nomatch c.val
 
 /-- The challenge handler of checked Sum-check with two rounds, which answers `2` and then `7`.
 The final check draws no challenge. -/
 def checkedChallenges (deg : ℕ) :
-    QueryImpl (challengeSpec oracleRoles (checkedSumcheckProtocol F deg 2)) Id where
-  toFun := combineDraw oracleRoles (sumcheckProtocol F deg 2) _ (loopChallenges deg 2 7)
+    QueryImpl (challengeSpec oracleRoles (checkedSumcheckProtocolSpec F deg 2)) Id where
+  toFun := combineDraw oracleRoles (sumcheckProtocolSpec F deg 2) _ (loopChallenges deg 2 7)
     fun _ c => c.val.elim
 
 /-- Run the honest prover of `S'.checkedSumcheck D E' 2` against its verifier on the claim
@@ -145,15 +145,15 @@ def runCheckedBlock {deg : ℕ} {S' : Summand F deg} (E' : S'.FinalEval) (t : F)
 /-- The challenge handler of the zero-check reduction with two variables, which answers `τ`, then
 `2` and `7` in the loop over `G.eqWeighted`. -/
 def zeroCheckReductionChallenges (τ : Fin 2 → F) :
-    QueryImpl (challengeSpec oracleRoles (zeroCheckReductionProtocol F 2 2)) Id where
-  toFun := combineDraw oracleRoles (eqPointProtocol F 2) _ (tauChallenge τ) fun _ =>
+    QueryImpl (challengeSpec oracleRoles (zeroCheckReductionProtocolSpec F 2 2)) Id where
+  toFun := combineDraw oracleRoles (eqPointProtocolSpec F 2) _ (tauChallenge τ) fun _ =>
     loopChallenges 3 2 7
 
 /-- The challenge handler of the zero-check with two variables: that of the zero-check reduction.
 The final check draws no challenge. -/
 def zeroCheckChallenges (τ : Fin 2 → F) :
-    QueryImpl (challengeSpec oracleRoles (zeroCheckProtocol F 2 2)) Id where
-  toFun := combineDraw oracleRoles (zeroCheckReductionProtocol F 2 2) _
+    QueryImpl (challengeSpec oracleRoles (zeroCheckProtocolSpec F 2 2)) Id where
+  toFun := combineDraw oracleRoles (zeroCheckReductionProtocolSpec F 2 2) _
     (zeroCheckReductionChallenges τ) fun _ c => c.val.elim
 
 -- The zero-check reduction on `g` with `τ = (3, 5)` outputs the final claim that the parts reach
@@ -184,7 +184,7 @@ def runZeroCheckBlock (p : Input F 2 2) (τ : Fin 2 → F) : Bool :=
 /-! ### Security -/
 
 /-- Perfect completeness of the loop with two rounds over plain Sum-check. -/
-example (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles (sumcheckProtocol F 1 2))) :
+example (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles (sumcheckProtocolSpec F 1 2))) :
     (Choreo.oracleReduction (S.sumcheck D 2)).completeness oracle
       {q | q.1 ∈ S.language D 2} {q | q.1 ∈ S.language D 0} 0 :=
   S.sumcheck_completeness_top D 2 oracle
@@ -192,7 +192,7 @@ example (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles (sumcheckPr
 /-- Soundness of the loop with two rounds over plain Sum-check, with error `2 * (1 / 17)`. -/
 example :
     (Choreo.oracleVerifier (S.sumcheck D 2)).soundness
-      (.ofStateless ⟨Choreo.uniformDraw (sumcheckProtocol F 1 2)⟩) (S.language D 2)
+      (.ofStateless ⟨Choreo.uniformDraw (sumcheckProtocolSpec F 1 2)⟩) (S.language D 2)
       (S.language D 0) ((2 : ℝ≥0∞) * (((1 : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞)) := by
   exact_mod_cast S.sumcheck_soundness D 2
 
@@ -200,12 +200,12 @@ example :
 example :
     (Choreo.oracleVerifier (S.sumcheck D 2)).rbrKnowledgeSoundnessOfNodes
       (fun c (_ : Unit) => c ∈ S.language D 2) (fun _ _ out (_ : Unit) => out ∈ S.language D 0)
-      ⟨Choreo.uniformDraw (sumcheckProtocol F 1 2)⟩ (sumcheckRbrError F 1 2) :=
+      ⟨Choreo.uniformDraw (sumcheckProtocolSpec F 1 2)⟩ (sumcheckRbrError F 1 2) :=
   S.sumcheck_rbrKnowledgeSoundness D 2
 
 /-- Perfect completeness of checked Sum-check with two rounds over plain Sum-check. -/
 example (oracle :
-    StatefulOracle unifSpec (challengeSpec oracleRoles (checkedSumcheckProtocol F 1 2))) :
+    StatefulOracle unifSpec (challengeSpec oracleRoles (checkedSumcheckProtocolSpec F 1 2))) :
     (Choreo.oracleReduction (S.checkedSumcheck D E 2)).completeness oracle
       {q | q.1 ∈ S.language D 2} Set.univ 0 :=
   S.checkedSumcheck_completeness D E 2 oracle
@@ -214,7 +214,7 @@ example (oracle :
 `2 * (1 / 17)`. -/
 example :
     (Choreo.oracleVerifier (S.checkedSumcheck D E 2)).soundness
-      (.ofStateless ⟨Choreo.uniformDraw (checkedSumcheckProtocol F 1 2)⟩) (S.language D 2)
+      (.ofStateless ⟨Choreo.uniformDraw (checkedSumcheckProtocolSpec F 1 2)⟩) (S.language D 2)
       Set.univ ((2 : ℝ≥0∞) * (((1 : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞)) := by
   exact_mod_cast S.checkedSumcheck_soundness D E 2
 
@@ -222,12 +222,12 @@ example :
 example :
     (Choreo.oracleVerifier (S.checkedSumcheck D E 2)).rbrKnowledgeSoundnessOfNodes
       (fun c (_ : Unit) => c ∈ S.language D 2) (fun _ _ out (_ : Unit) => out ∈ Set.univ)
-      ⟨Choreo.uniformDraw (checkedSumcheckProtocol F 1 2)⟩ (checkedSumcheckRbrError F 1 2) :=
+      ⟨Choreo.uniformDraw (checkedSumcheckProtocolSpec F 1 2)⟩ (checkedSumcheckRbrError F 1 2) :=
   S.checkedSumcheck_rbrKnowledgeSoundness D E 2
 
 /-- Perfect completeness of the zero-check with two variables. -/
 example (oracle :
-    StatefulOracle unifSpec (challengeSpec oracleRoles (zeroCheckProtocol F 2 2))) :
+    StatefulOracle unifSpec (challengeSpec oracleRoles (zeroCheckProtocolSpec F 2 2))) :
     (Choreo.oracleReduction (G.zeroCheck EG 2)).completeness oracle
       {q | q.1 ∈ G.zeroCheckLanguage 2} Set.univ 0 :=
   G.zeroCheck_completeness EG 2 oracle
@@ -235,7 +235,7 @@ example (oracle :
 /-- Soundness of the zero-check with two variables, with error `2 / 17 + 2 * (3 / 17)`. -/
 example :
     (Choreo.oracleVerifier (G.zeroCheck EG 2)).soundness
-      (.ofStateless ⟨Choreo.uniformDraw (zeroCheckProtocol F 2 2)⟩)
+      (.ofStateless ⟨Choreo.uniformDraw (zeroCheckProtocolSpec F 2 2)⟩)
       (G.zeroCheckLanguage 2) Set.univ
       ((((2 : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞) +
         (2 : ℝ≥0∞) * (((3 : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞)) := by
@@ -274,7 +274,7 @@ example (g₀ g₁ : Sumcheck.Impl.Representation.Message F 3) :
 example :
     (Choreo.oracleVerifier (G.zeroCheck EG 2)).rbrKnowledgeSoundnessOfNodes
       (fun c (_ : Unit) => c ∈ G.zeroCheckLanguage 2) (fun _ _ out (_ : Unit) => out ∈ Set.univ)
-      ⟨Choreo.uniformDraw (zeroCheckProtocol F 2 2)⟩ (zeroCheckRbrError F 2 2) :=
+      ⟨Choreo.uniformDraw (zeroCheckProtocolSpec F 2 2)⟩ (zeroCheckRbrError F 2 2) :=
   G.zeroCheck_rbrKnowledgeSoundness EG 2
 
 end Sumcheck.RelativeCheckedTest

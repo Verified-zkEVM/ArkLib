@@ -64,11 +64,11 @@ def oneInstruction {Input Result : Type} (k : Kind) (f : Input → Result) :
     exact (add_zero _).le
 
 /-- Two public messages in `Fin 4`. -/
-abbrev twoMoves : Protocol :=
+abbrev twoMoves : ProtocolSpec :=
   .liftBind (.message (Fin 4)) fun _ => .liftBind (.message (Fin 4)) fun _ => .pure ⟨⟩
 
 /-- The empty suffix after every prefix. -/
-abbrev noMoves : Path twoMoves → Protocol := fun _ => .pure ⟨⟩
+abbrev noMoves : Path twoMoves → ProtocolSpec := fun _ => .pure ⟨⟩
 
 /-- The prefix state function: the leaf map adds `1`, the step map at move `x` doubles and adds
 `x`, and the root map is `some`. -/
@@ -91,7 +91,7 @@ def prefixState : KnowledgeStateFunction plainRoles twoMoves Unit (fun _ _ => �
 
 /-- The suffix state function on the empty protocol: the root map triples a nonzero witness and
 fails at `0`. -/
-def suffixState : KnowledgeStateFunction plainRoles (.pure ⟨⟩ : Protocol) Unit (fun _ _ => ℕ)
+def suffixState : KnowledgeStateFunction plainRoles (.pure ⟨⟩ : ProtocolSpec) Unit (fun _ _ => ℕ)
     (fun _ => ℕ) (fun _ _ => True) (fun _ _ w => w ≠ 0) where
   Witness _ {_} _ _ := ℕ
   toFun _ {_} _ _ w := w ≠ 0

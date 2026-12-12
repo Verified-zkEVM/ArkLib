@@ -81,7 +81,7 @@ open PFunctor FreeM Interaction.TwoParty.Lens OracleComp
 /-- The oracles that a decision at the shape path `path` may query: the input oracles
 `inputOracles`, followed by the oracle messages on `path`. -/
 abbrev pathBundle (inputOracles : OracleBundle)
-    (protocol' : OracleProtocol) (path' : Path protocol') : OracleBundle :=
+    (protocol' : OracleProtocolSpec) (path' : Path protocol') : OracleBundle :=
   inputOracles.sum (oracleMessageBundle protocol' path')
 
 /-- An oracle verifier of the oracle protocol `protocol`. It acts only after the interaction: its
@@ -90,7 +90,7 @@ marker in place of each oracle message. It may query the input oracles and the o
 the view's path, and it rejects or outputs a statement. It queries no other oracle. Its output
 oracles are computed from the input oracles and the oracle messages. The output statement has type
 `StmtOut`, and the output oracles form the bundle `outputOracles`. -/
-structure OracleVerifier (protocol : OracleProtocol) (StmtIn : Type) (StmtOut : Type)
+structure OracleVerifier (protocol : OracleProtocolSpec) (StmtIn : Type) (StmtOut : Type)
     (inputOracles : OracleBundle) (outputOracles : OracleBundle) where
   /-- The decision on the input statement and the view. It may query the input oracles and the
   oracle messages on the view's path, but it does not read their values. -/
@@ -112,14 +112,14 @@ interface of a decision at `path`, which also has the input oracles. The compile
 (`macro_inline`), which keeps the input bundle out of the compiled code: the bundle only fixes
 the query interface. -/
 @[macro_inline, simps]
-def pathLift (inputOracles : OracleBundle) {protocol : OracleProtocol} (path : Path protocol) :
+def pathLift (inputOracles : OracleBundle) {protocol : OracleProtocolSpec} (path : Path protocol) :
     QueryImpl (oracleMessageSpec protocol path)
       (OracleComp (pathBundle inputOracles protocol path).spec) where
   toFun q := liftM ((pathBundle inputOracles protocol path).spec.query (.inr q))
 
 /-- A program over the oracle messages, sent through `pathLift` and then answered from the input
 data and the oracle messages, is the program answered from the oracle messages alone. -/
-theorem simulateQ_pathLift {inputOracles : OracleBundle} {protocol : OracleProtocol}
+theorem simulateQ_pathLift {inputOracles : OracleBundle} {protocol : OracleProtocolSpec}
     (path : Path protocol) (x : inputOracles.Data)
     (pl : (oracleMessageBundle protocol path).Data) {α : Type}
     (oa : OracleComp (oracleMessageSpec protocol path) α) :
@@ -131,7 +131,7 @@ theorem simulateQ_pathLift {inputOracles : OracleBundle} {protocol : OracleProto
 /-- The decision with its queries to the input oracles and oracle messages answered from the
 data `data`. No query remains, so the result is a value: the statement the decision returns on
 that data and view, or `none` for a rejection. -/
-def OracleVerifier.verifyWith {protocol : OracleProtocol} {StmtIn : Type} {StmtOut : Type}
+def OracleVerifier.verifyWith {protocol : OracleProtocolSpec} {StmtIn : Type} {StmtOut : Type}
     {inputOracles : OracleBundle} {outputOracles : OracleBundle}
     (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles) (stmt : StmtIn)
     (v : ViewTranscript protocol) (data : (pathBundle inputOracles protocol v.path).Data) :
@@ -140,7 +140,7 @@ def OracleVerifier.verifyWith {protocol : OracleProtocol} {StmtIn : Type} {StmtO
 
 /-- Answering the queries of the decision from `data` in any lawful monad returns the value
 `verifyWith` of the decision on that data. -/
-theorem OracleVerifier.simulateQ_liftTarget_verify {protocol : OracleProtocol} {StmtIn : Type}
+theorem OracleVerifier.simulateQ_liftTarget_verify {protocol : OracleProtocolSpec} {StmtIn : Type}
     {StmtOut : Type} {inputOracles : OracleBundle} {outputOracles : OracleBundle}
     {m : Type → Type v} [Monad m] [LawfulMonad m]
     (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles) (stmt : StmtIn)
@@ -162,7 +162,7 @@ that data only to answer the decision's queries, for example through
 `(pathBundle inputOracles protocol v.path).answer`. Reading the oracle messages directly would
 bypass the decision's queries. -/
 def OracleVerifier.executeWith
-    {protocol : OracleProtocol} {StmtIn : Type} {StmtOut : Type}
+    {protocol : OracleProtocolSpec} {StmtIn : Type} {StmtOut : Type}
     {inputOracles : OracleBundle} {outputOracles : OracleBundle}
     {ProverOut : OracleTranscript protocol → Type} {m m' : Type → Type} [Monad m] [Monad m']
     {ITrace : Type} {DTrace : Path protocol → Type}
@@ -193,7 +193,7 @@ transcript. It makes no other query. An accepted run returns the output statemen
 of its output oracles. The run is `OracleVerifier.executeWith` with no traces, and
 `OracleVerifier.run_eq` unfolds it. -/
 def OracleVerifier.run {ι : Type} {spec : OracleSpec ι}
-    {protocol : OracleProtocol} {StmtIn : Type} {StmtOut : Type}
+    {protocol : OracleProtocolSpec} {StmtIn : Type} {StmtOut : Type}
     {inputOracles : OracleBundle} {outputOracles : OracleBundle}
     {ProverOut : OracleTranscript protocol → Type}
     (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles) (stmt : StmtIn)
@@ -213,7 +213,7 @@ def OracleVerifier.run {ι : Type} {spec : OracleSpec ι}
 /-- `OracleVerifier.run` unfolded: the interaction, then the decision on the view with its oracle
 queries answered from the input data `data` and the run's oracle messages. -/
 theorem OracleVerifier.run_eq {ι : Type} {spec : OracleSpec ι}
-    {protocol : OracleProtocol} {StmtIn : Type} {StmtOut : Type}
+    {protocol : OracleProtocolSpec} {StmtIn : Type} {StmtOut : Type}
     {inputOracles : OracleBundle} {outputOracles : OracleBundle}
     {ProverOut : OracleTranscript protocol → Type}
     (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles) (stmt : StmtIn)

@@ -298,8 +298,8 @@ def appendPrefixRun {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly0}
 
 /-- The rest of a plain run after the append boundary: the suffix interaction against the
 returned continuation, then the end decision on the whole transcript. -/
-def Verifier.suffixRun {ambient : OracleSpec.{0, 0} ι} {protocol₁ : Protocol}
-    {protocol₂ : Path protocol₁ → Protocol} {StmtIn : Type} {StmtOut : Type}
+def Verifier.suffixRun {ambient : OracleSpec.{0, 0} ι} {protocol₁ : ProtocolSpec}
+    {protocol₂ : Path protocol₁ → ProtocolSpec} {StmtIn : Type} {StmtOut : Type}
     {ProverOut : Transcript (protocol₁.append protocol₂) → Type}
     (V : Verifier ambient (protocol₁.append protocol₂) StmtIn StmtOut) (stmt : StmtIn)
     (b : RunBoundary plainRoles ambient protocol₁ protocol₂ ProverOut) :
@@ -317,8 +317,8 @@ def Verifier.suffixRun {ambient : OracleSpec.{0, 0} ι} {protocol₁ : Protocol}
 
 /-- A run on an appended plain protocol is its prefix interaction followed by the rest of the
 run at the actual boundary. The verifier is arbitrary, so this covers `Verifier.append`. -/
-theorem Verifier.run_eq_bind {ambient : OracleSpec.{0, 0} ι} {protocol₁ : Protocol}
-    {protocol₂ : Path protocol₁ → Protocol} {StmtIn : Type} {StmtOut : Type}
+theorem Verifier.run_eq_bind {ambient : OracleSpec.{0, 0} ι} {protocol₁ : ProtocolSpec}
+    {protocol₂ : Path protocol₁ → ProtocolSpec} {StmtIn : Type} {StmtOut : Type}
     {ProverOut : Transcript (protocol₁.append protocol₂) → Type}
     (V : Verifier ambient (protocol₁.append protocol₂) StmtIn StmtOut) (stmt : StmtIn)
     (prover : ProverStrategy ambient (protocol₁.append protocol₂) ProverOut) :
@@ -331,8 +331,8 @@ theorem Verifier.run_eq_bind {ambient : OracleSpec.{0, 0} ι} {protocol₁ : Pro
 /-- The rest of an oracle run after the append boundary: the suffix interaction against the
 returned continuation, then the final decision with bundle queries answered from the input data and
 the oracle messages of the whole transcript. -/
-def OracleVerifier.suffixRun {protocol₁ : OracleProtocol} {protocol₂ : Path protocol₁ →
-    OracleProtocol} {inputOracles : OracleBundle}
+def OracleVerifier.suffixRun {protocol₁ : OracleProtocolSpec} {protocol₂ : Path protocol₁ →
+    OracleProtocolSpec} {inputOracles : OracleBundle}
     {outputOracles : OracleBundle} {StmtIn : Type}
     {StmtOut : Type}
     {ProverOut : OracleTranscript (protocol₁.append protocol₂) → Type}
@@ -356,8 +356,8 @@ def OracleVerifier.suffixRun {protocol₁ : OracleProtocol} {protocol₂ : Path 
 /-- An oracle run on an appended protocol is its prefix interaction followed by the rest of the
 run at the actual boundary. The verifier is arbitrary, so this covers `OracleVerifier.append`;
 `OracleVerifier.run_append` describes the rest of that run. -/
-theorem OracleVerifier.run_eq_bind {protocol₁ : OracleProtocol}
-    {protocol₂ : Path protocol₁ → OracleProtocol} {inputOracles : OracleBundle}
+theorem OracleVerifier.run_eq_bind {protocol₁ : OracleProtocolSpec}
+    {protocol₂ : Path protocol₁ → OracleProtocolSpec} {inputOracles : OracleBundle}
     {outputOracles : OracleBundle} {StmtIn : Type}
     {StmtOut : Type}
     {ProverOut : OracleTranscript (protocol₁.append protocol₂) → Type}
@@ -404,8 +404,8 @@ success in a plain run on an appended protocol. The integral ranges over the rem
 boundaries, each of which records the prefix result and the oracle state. The suffix premise
 holds almost everywhere and includes the verifier's end decision. The verifier is arbitrary,
 so this covers `Verifier.append`. -/
-theorem Verifier.append_soundness_weighted_ae {protocol₁ : Protocol} {protocol₂ : Path protocol₁ →
-    Protocol}
+theorem Verifier.append_soundness_weighted_ae {protocol₁ : ProtocolSpec} {protocol₂ : Path protocol₁ →
+    ProtocolSpec}
     {StmtIn : Type} {StmtOut : Type} {ProverOut : Transcript
       (protocol₁.append protocol₂) → Type}
     (V : Verifier ambient (protocol₁.append protocol₂) StmtIn StmtOut)
@@ -437,7 +437,7 @@ theorem Verifier.append_soundness_weighted_ae {protocol₁ : Protocol} {protocol
 good boundary with probability at most `ε₁`. From almost every other boundary, the resumed
 run succeeds with probability at most `ε₂`. Each boundary records the prefix result and
 oracle state. The suffix runs the returned prover continuation and makes the end decision. -/
-theorem Verifier.append_soundness {protocol₁ : Protocol} {protocol₂ : Path protocol₁ → Protocol}
+theorem Verifier.append_soundness {protocol₁ : ProtocolSpec} {protocol₂ : Path protocol₁ → ProtocolSpec}
     {StmtIn : Type} {StmtOut : Type} {ProverOut : Transcript
       (protocol₁.append protocol₂) → Type}
     (V : Verifier ambient (protocol₁.append protocol₂) StmtIn StmtOut)
@@ -464,7 +464,7 @@ suffix error integrated over other boundaries. The boundary includes the prover'
 messages and the oracle state. The suffix premise holds almost everywhere and includes the
 end decision. -/
 theorem OracleVerifier.append_soundness_weighted_ae {spec : OracleSpec ι}
-    {protocol₁ : OracleProtocol} {protocol₂ : Path protocol₁ → OracleProtocol}
+    {protocol₁ : OracleProtocolSpec} {protocol₂ : Path protocol₁ → OracleProtocolSpec}
     {inputOracles : OracleBundle} {outputOracles : OracleBundle} {StmtIn : Type}
     {StmtOut : Type}
     {ProverOut : OracleTranscript (protocol₁.append protocol₂) → Type}
@@ -498,7 +498,7 @@ theorem OracleVerifier.append_soundness_weighted_ae {spec : OracleSpec ι}
 at most `ε₁ + ε₂`. The suffix premise bounds the actual run resumed from almost every boundary
 outside the exceptional set, including the end decision. -/
 theorem OracleVerifier.append_soundness_ae {spec : OracleSpec ι}
-    {protocol₁ : OracleProtocol} {protocol₂ : Path protocol₁ → OracleProtocol}
+    {protocol₁ : OracleProtocolSpec} {protocol₂ : Path protocol₁ → OracleProtocolSpec}
     {inputOracles : OracleBundle} {outputOracles : OracleBundle} {StmtIn : Type}
     {StmtOut : Type}
     {ProverOut : OracleTranscript (protocol₁.append protocol₂) → Type}
@@ -528,7 +528,7 @@ theorem OracleVerifier.append_soundness_ae {spec : OracleSpec ι}
 semantics of the full run interface. The suffix premise bounds the run from almost every boundary
 outside the exceptional set. -/
 theorem OracleVerifier.run_append_soundness_weighted_ae {spec : OracleSpec ι}
-    {protocol₁ : OracleProtocol} {protocol₂ : Path protocol₁ → OracleProtocol}
+    {protocol₁ : OracleProtocolSpec} {protocol₂ : Path protocol₁ → OracleProtocolSpec}
     {inputOracles : OracleBundle} {outputOracles : OracleBundle} {StmtIn : Type}
     {StmtOut : Type}
     {ProverOut : OracleTranscript (protocol₁.append protocol₂) → Type}
@@ -564,7 +564,7 @@ that bound to the whole run and adds the probability of the exceptional set. The
 fixed before setup. `OracleVerifier.append_soundness_runtime_ae` takes a pointwise premise
 instead. -/
 theorem OracleVerifier.append_soundness_runtime {spec : OracleSpec ι}
-    {protocol₁ : OracleProtocol} {protocol₂ : Path protocol₁ → OracleProtocol}
+    {protocol₁ : OracleProtocolSpec} {protocol₂ : Path protocol₁ → OracleProtocolSpec}
     {inputOracles : OracleBundle} {outputOracles : OracleBundle} {StmtIn : Type}
     {StmtOut : Type}
     {ProverOut : OracleTranscript (protocol₁.append protocol₂) → Type} {κ : Type} {imports :
@@ -599,8 +599,8 @@ success averaged over the non-exceptional joint boundaries. The resumed program 
 interaction against the returned continuation and the final decision. The theorem transports
 that bound to the whole run and adds the probability of the exceptional set.
 `Verifier.append_soundness_runtime_ae` takes a pointwise premise instead. -/
-theorem Verifier.append_soundness_runtime {protocol₁ : Protocol} {protocol₂ : Path protocol₁ →
-    Protocol} {StmtIn : Type} {StmtOut : Type}
+theorem Verifier.append_soundness_runtime {protocol₁ : ProtocolSpec} {protocol₂ : Path protocol₁ →
+    ProtocolSpec} {StmtIn : Type} {StmtOut : Type}
     {ProverOut : Transcript (protocol₁.append protocol₂) → Type} {κ : Type}
     {imports : OracleSpec κ}
     [EvalDistSemantics (OracleComp imports)] [LawfulEvalDistSemantics (OracleComp imports)]
@@ -631,7 +631,7 @@ theorem Verifier.append_soundness_runtime {protocol₁ : Protocol} {protocol₂ 
 almost every non-exceptional joint boundary, the resumed run succeeds with probability at most
 `error` at that boundary. -/
 theorem OracleVerifier.append_soundness_runtime_ae {spec : OracleSpec ι}
-    {protocol₁ : OracleProtocol} {protocol₂ : Path protocol₁ → OracleProtocol}
+    {protocol₁ : OracleProtocolSpec} {protocol₂ : Path protocol₁ → OracleProtocolSpec}
     {inputOracles : OracleBundle} {outputOracles : OracleBundle} {StmtIn : Type}
     {StmtOut : Type}
     {ProverOut : OracleTranscript (protocol₁.append protocol₂) → Type} {κ : Type} {imports :
@@ -663,8 +663,8 @@ theorem OracleVerifier.append_soundness_runtime_ae {spec : OracleSpec ι}
 /-- Runtime form of `Verifier.append_soundness_runtime` with a pointwise premise: from almost
 every non-exceptional joint boundary, the resumed run succeeds with probability at most `error`
 at that boundary. -/
-theorem Verifier.append_soundness_runtime_ae {protocol₁ : Protocol} {protocol₂ : Path protocol₁ →
-    Protocol} {StmtIn : Type} {StmtOut : Type}
+theorem Verifier.append_soundness_runtime_ae {protocol₁ : ProtocolSpec} {protocol₂ : Path protocol₁ →
+    ProtocolSpec} {StmtIn : Type} {StmtOut : Type}
     {ProverOut : Transcript (protocol₁.append protocol₂) → Type} {κ : Type}
     {imports : OracleSpec κ}
     [EvalDistSemantics (OracleComp imports)] [LawfulEvalDistSemantics (OracleComp imports)]
@@ -709,7 +709,7 @@ run of `V₁` against the split prover, then the standalone run of `V₂.onAccep
 verdict against the returned continuation. After a rejected prefix the suffix still interacts
 and then rejects (`Verifier.onAccept_run_none`). Queries go to the run interface of the appended
 protocol. -/
-def Verifier.boundaryDecidedRun {protocol₁ : Protocol} {protocol₂ : Path protocol₁ → Protocol}
+def Verifier.boundaryDecidedRun {protocol₁ : ProtocolSpec} {protocol₂ : Path protocol₁ → ProtocolSpec}
     {StmtIn : Type} {StmtOut U : Type}
     {ProverOut : Transcript (protocol₁.append protocol₂) → Type}
     (V₁ : Verifier ambient protocol₁ StmtIn StmtOut)
@@ -725,7 +725,7 @@ def Verifier.boundaryDecidedRun {protocol₁ : Protocol} {protocol₂ : Path pro
 
 /-- A run of `V₁.append V₂` is the prefix interaction, the suffix interaction against the
 returned continuation, the prefix decision, and the suffix decision on its result. -/
-theorem Verifier.append_run_eq {protocol₁ : Protocol} {protocol₂ : Path protocol₁ → Protocol}
+theorem Verifier.append_run_eq {protocol₁ : ProtocolSpec} {protocol₂ : Path protocol₁ → ProtocolSpec}
     {StmtIn : Type} {StmtOut U : Type}
     {ProverOut : Transcript (protocol₁.append protocol₂) → Type}
     (V₁ : Verifier ambient protocol₁ StmtIn StmtOut)
@@ -768,8 +768,8 @@ theorem Verifier.append_run_eq {protocol₁ : Protocol} {protocol₂ : Path prot
 
 /-- The boundary-decided run is the prefix interaction, the prefix decision, the suffix
 interaction against the returned continuation, and the suffix decision on its result. -/
-theorem Verifier.boundaryDecidedRun_eq {protocol₁ : Protocol} {protocol₂ : Path protocol₁ →
-    Protocol} {StmtIn : Type} {StmtOut U : Type}
+theorem Verifier.boundaryDecidedRun_eq {protocol₁ : ProtocolSpec} {protocol₂ : Path protocol₁ →
+    ProtocolSpec} {StmtIn : Type} {StmtOut U : Type}
     {ProverOut : Transcript (protocol₁.append protocol₂) → Type}
     (V₁ : Verifier ambient protocol₁ StmtIn StmtOut)
     (V₂ : (path : Path protocol₁) → Verifier ambient (protocol₂ path) StmtOut U)
@@ -790,10 +790,10 @@ theorem Verifier.boundaryDecidedRun_eq {protocol₁ : Protocol} {protocol₂ : P
       let v ← liftComp ((V₂ _).onAccept.verify mid r.1).run full
       pure ⟨Generic.Transcript.append protocol₁ protocol₂ o.1 r.1, r.2.1, v⟩) := by
   intro full toFull draw
-  have routeAmbient (t : Protocol) :
+  have routeAmbient (t : ProtocolSpec) :
       QueryImpl.ofLift ambient (OracleComp (ambient + challengeSpec plainRoles t)) =
         ⟨fun q => liftM ((ambient + challengeSpec plainRoles t).query (.inl q))⟩ := rfl
-  have routeChallenge (t : Protocol) :
+  have routeChallenge (t : ProtocolSpec) :
       QueryImpl.ofLift (challengeSpec plainRoles t)
           (OracleComp (ambient + challengeSpec plainRoles t)) =
         ⟨fun c => liftM ((ambient + challengeSpec plainRoles t).query (.inr c))⟩ := rfl
@@ -815,8 +815,8 @@ theorem Verifier.boundaryDecidedRun_eq {protocol₁ : Protocol} {protocol₂ : P
 
 /-- A prefix decision without ambient queries may be taken at the boundary: the two runs are
 equal. -/
-theorem Verifier.boundaryDecidedRun_eq_of_pure {protocol₁ : Protocol} {protocol₂ : Path protocol₁ →
-    Protocol}
+theorem Verifier.boundaryDecidedRun_eq_of_pure {protocol₁ : ProtocolSpec} {protocol₂ : Path protocol₁ →
+    ProtocolSpec}
     {StmtIn : Type} {StmtOut U : Type} {ProverOut : Transcript (protocol₁.append
       protocol₂) → Type} (V₁ : Verifier ambient protocol₁ StmtIn StmtOut)
     (V₂ : (path : Path protocol₁) → Verifier ambient (protocol₂ path) StmtOut U)
@@ -834,7 +834,7 @@ theorem Verifier.boundaryDecidedRun_eq_of_pure {protocol₁ : Protocol} {protoco
 /-- With a stateless ambient implementation the prefix decision may be taken at the boundary:
 the two experiments are equal in distribution. -/
 theorem Verifier.boundaryDecidedRun_evalDistEq_of_stateless
-    {protocol₁ : Protocol} {protocol₂ : Path protocol₁ → Protocol}
+    {protocol₁ : ProtocolSpec} {protocol₂ : Path protocol₁ → ProtocolSpec}
     {StmtIn : Type} {StmtOut U : Type} {ProverOut : Transcript (protocol₁.append
       protocol₂) → Type} (V₁ : Verifier ambient protocol₁ StmtIn StmtOut)
     (V₂ : (path : Path protocol₁) → Verifier ambient (protocol₂ path) StmtOut U)
@@ -863,8 +863,8 @@ theorem Verifier.boundaryDecidedRun_evalDistEq_of_stateless
     exact (EvalDistEq.bind_bind_swap (Y.run state) A (fun p a => (Z p.1 a).run p.2)).map Prod.fst
   exact hswap _ _ _ _
 
-private theorem append_soundness_of_standalone_run {protocol₁ : Protocol} {protocol₂ : Path
-    protocol₁ → Protocol}
+private theorem append_soundness_of_standalone_run {protocol₁ : ProtocolSpec} {protocol₂ : Path
+    protocol₁ → ProtocolSpec}
     {StmtIn : Type} {StmtOut U : Type} {ProverOut : Transcript (protocol₁.append
       protocol₂) → Type} (V₁ : Verifier ambient protocol₁ StmtIn StmtOut)
     (V₂ : (path : Path protocol₁) → Verifier ambient (protocol₂ path) StmtOut U)
@@ -925,8 +925,8 @@ implementation (`Verifier.append_soundness_of_standalone_of_stateless`). `ε₁`
 probability that the standalone prefix run accepts a statement in the middle language, and every
 suffix verifier is sound with error `ε₂` from every ambient state, even against a prover with
 private coins. The suffix models use the discrete measurable space on intermediate statements. -/
-theorem Verifier.append_soundness_of_standalone {protocol₁ : Protocol} {protocol₂ : Path protocol₁
-    → Protocol}
+theorem Verifier.append_soundness_of_standalone {protocol₁ : ProtocolSpec} {protocol₂ : Path protocol₁
+    → ProtocolSpec}
     {StmtIn : Type} {StmtOut U : Type} {ProverOut : Transcript (protocol₁.append
       protocol₂) → Type} (V₁ : Verifier ambient protocol₁ StmtIn StmtOut)
     (V₂ : (path : Path protocol₁) → Verifier ambient (protocol₂ path) StmtOut U)
@@ -963,8 +963,8 @@ theorem Verifier.append_soundness_of_standalone {protocol₁ : Protocol} {protoc
 
 /-- Composition soundness from standalone suffix soundness, when taking the prefix decision at
 the boundary leaves the distribution of the whole observation unchanged. -/
-theorem Verifier.append_soundness_of_standalone_of_evalDistEq {protocol₁ : Protocol}
-    {protocol₂ : Path protocol₁ → Protocol} {StmtIn : Type} {StmtOut U : Type}
+theorem Verifier.append_soundness_of_standalone_of_evalDistEq {protocol₁ : ProtocolSpec}
+    {protocol₂ : Path protocol₁ → ProtocolSpec} {StmtIn : Type} {StmtOut U : Type}
     {ProverOut : Transcript (protocol₁.append protocol₂) → Type}
     (V₁ : Verifier ambient protocol₁ StmtIn StmtOut)
     (V₂ : (path : Path protocol₁) → Verifier ambient (protocol₂ path) StmtOut U)
@@ -993,8 +993,8 @@ theorem Verifier.append_soundness_of_standalone_of_evalDistEq {protocol₁ : Pro
 
 /-- A prefix decision without ambient queries composes with a standalone-sound suffix at
 `ε₁ + ε₂`. -/
-theorem Verifier.append_soundness_of_standalone_of_pure {protocol₁ : Protocol}
-    {protocol₂ : Path protocol₁ → Protocol} {StmtIn : Type} {StmtOut U : Type}
+theorem Verifier.append_soundness_of_standalone_of_pure {protocol₁ : ProtocolSpec}
+    {protocol₂ : Path protocol₁ → ProtocolSpec} {StmtIn : Type} {StmtOut U : Type}
     {ProverOut : Transcript (protocol₁.append protocol₂) → Type}
     (V₁ : Verifier ambient protocol₁ StmtIn StmtOut)
     (V₂ : (path : Path protocol₁) → Verifier ambient (protocol₂ path) StmtOut U)
@@ -1021,8 +1021,8 @@ theorem Verifier.append_soundness_of_standalone_of_pure {protocol₁ : Protocol}
 
 /-- Under a stateless ambient implementation any prefix verifier composes with a standalone-sound
 suffix at `ε₁ + ε₂`. -/
-theorem Verifier.append_soundness_of_standalone_of_stateless {protocol₁ : Protocol}
-    {protocol₂ : Path protocol₁ → Protocol} {StmtIn : Type} {StmtOut U : Type}
+theorem Verifier.append_soundness_of_standalone_of_stateless {protocol₁ : ProtocolSpec}
+    {protocol₂ : Path protocol₁ → ProtocolSpec} {StmtIn : Type} {StmtOut U : Type}
     {ProverOut : Transcript (protocol₁.append protocol₂) → Type}
     (V₁ : Verifier ambient protocol₁ StmtIn StmtOut)
     (V₂ : (path : Path protocol₁) → Verifier ambient (protocol₂ path) StmtOut U)
@@ -1049,7 +1049,7 @@ theorem Verifier.append_soundness_of_standalone_of_stateless {protocol₁ : Prot
     stmt prover ε₁ ε₂ (Verifier.boundaryDecidedRun_evalDistEq_of_stateless V₁ V₂ stmt prover
       init g challenges) hprefix hsuffix
 
-private theorem liftWorld_append {protocol₁ : Protocol} {protocol₂ : Path protocol₁ → Protocol}
+private theorem liftWorld_append {protocol₁ : ProtocolSpec} {protocol₂ : Path protocol₁ → ProtocolSpec}
     {StmtIn StmtOut U : Type} (V₁ : Verifier ambient protocol₁ StmtIn StmtOut)
     (V₂ : (path : Path protocol₁) → Verifier ambient (protocol₂ path) StmtOut U) :
     (V₁.append V₂).liftWorld (ambient := unifSpec + ambient) inferInstance =
@@ -1063,8 +1063,8 @@ private theorem liftWorld_append {protocol₁ : Protocol} {protocol₂ : Path pr
   refine bind_congr fun v => ?_
   cases v <;> simp
 
-private theorem reassocRight_prefixQueries {protocol₁ : Protocol} {protocol₂ : Path protocol₁ →
-    Protocol}
+private theorem reassocRight_prefixQueries {protocol₁ : ProtocolSpec} {protocol₂ : Path protocol₁ →
+    ProtocolSpec}
     {α : Type} (program : OracleComp ((unifSpec + ambient) + challengeSpec plainRoles protocol₁)
       α) :
     simulateQ QueryImpl.reassocRight (simulateQ (prefixQueries plainRoles protocol₁ protocol₂)
@@ -1099,8 +1099,8 @@ private theorem reassocRight_prefixQueries {protocol₁ : Protocol} {protocol₂
           publicDraw c]
     congr 1
 
-private theorem reassocRight_suffixQueries {protocol₁ : Protocol} {protocol₂ : Path protocol₁ →
-    Protocol} {α : Type} (path' : Path protocol₁)
+private theorem reassocRight_suffixQueries {protocol₁ : ProtocolSpec} {protocol₂ : Path protocol₁ →
+    ProtocolSpec} {α : Type} (path' : Path protocol₁)
     (program : OracleComp ((unifSpec + ambient) + challengeSpec plainRoles (protocol₂ path')) α) :
     simulateQ QueryImpl.reassocRight (simulateQ (suffixQueries plainRoles protocol₁ protocol₂
       path') program) =
@@ -1153,8 +1153,8 @@ can change shared ambient state.
 `Verifier.append_soundness_of_soundness_of_pure` and
 `Verifier.append_soundness_of_soundness_of_stateless` discharge it when the prefix decision makes
 no ambient query or the ambient implementation keeps no state. -/
-theorem Verifier.append_soundness_of_soundness {protocol₁ : Protocol} {protocol₂ : Path protocol₁ →
-    Protocol} {StmtIn : Type} {StmtOut U : Type}
+theorem Verifier.append_soundness_of_soundness {protocol₁ : ProtocolSpec} {protocol₂ : Path protocol₁ →
+    ProtocolSpec} {StmtIn : Type} {StmtOut U : Type}
     (V₁ : Verifier ambient protocol₁ StmtIn StmtOut)
     (V₂ : (path : Path protocol₁) → Verifier ambient (protocol₂ path) StmtOut U)
     (world : StatefulOracle unifSpec ambient)
@@ -1215,8 +1215,8 @@ theorem Verifier.append_soundness_of_soundness {protocol₁ : Protocol} {protoco
 
 /-- With a prefix decision that makes no ambient query, composition soundness for
 `Verifier.soundness` holds at `ε₁ + ε₂` without a reordering premise. -/
-theorem Verifier.append_soundness_of_soundness_of_pure {protocol₁ : Protocol}
-    {protocol₂ : Path protocol₁ → Protocol} {StmtIn : Type} {StmtOut U : Type}
+theorem Verifier.append_soundness_of_soundness_of_pure {protocol₁ : ProtocolSpec}
+    {protocol₂ : Path protocol₁ → ProtocolSpec} {StmtIn : Type} {StmtOut U : Type}
     (V₁ : Verifier ambient protocol₁ StmtIn StmtOut)
     (V₂ : (path : Path protocol₁) → Verifier ambient (protocol₂ path) StmtOut U)
     (world : StatefulOracle unifSpec ambient)
@@ -1248,8 +1248,8 @@ theorem Verifier.append_soundness_of_soundness_of_pure {protocol₁ : Protocol}
 
 /-- Under a stateless ambient implementation, composition soundness for `Verifier.soundness`
 holds at `ε₁ + ε₂` for any prefix verifier, without a reordering premise. -/
-theorem Verifier.append_soundness_of_soundness_of_stateless {protocol₁ : Protocol}
-    {protocol₂ : Path protocol₁ → Protocol} {StmtIn : Type} {StmtOut U : Type}
+theorem Verifier.append_soundness_of_soundness_of_stateless {protocol₁ : ProtocolSpec}
+    {protocol₂ : Path protocol₁ → ProtocolSpec} {StmtIn : Type} {StmtOut U : Type}
     (V₁ : Verifier ambient protocol₁ StmtIn StmtOut)
     (V₂ : (path : Path protocol₁) → Verifier ambient (protocol₂ path) StmtOut U)
     (init : ProbComp σ) (g : QueryImpl ambient ProbComp)

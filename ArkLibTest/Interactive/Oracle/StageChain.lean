@@ -45,7 +45,7 @@ namespace Interactive.StageChainTests
 
 
 /-- The second stage has only message nodes. -/
-theorem branchProtocol_noChallenge : ChallengeNode oracleRoles branchProtocol → False := by
+theorem branchProtocolSpec_noChallenge : ChallengeNode oracleRoles branchProtocolSpec → False := by
   rintro ⟨n, h⟩
   rcases n with _ | ⟨b, n⟩
   · exact nomatch h
@@ -53,24 +53,24 @@ theorem branchProtocol_noChallenge : ChallengeNode oracleRoles branchProtocol �
     all_goals exact nomatch h
 
 /-- A challenge, then the prover's response. -/
-def responseProtocol : OracleProtocol :=
+def responseProtocolSpec : OracleProtocolSpec :=
   .liftBind (.challenge Nat) (fun _ => .liftBind (.message Nat) (fun _ => .pure ⟨⟩))
 
 /-- The challenge draw requests 5 and answers 9. -/
-def responseDraw : (c : ChallengeNode oracleRoles responseProtocol) →
-    ProbComp (challengeSpec oracleRoles responseProtocol c)
+def responseDraw : (c : ChallengeNode oracleRoles responseProtocolSpec) →
+    ProbComp (challengeSpec oracleRoles responseProtocolSpec c)
   | ⟨.inl _, _⟩ => do
     let _ ← request 5
     pure (9 : Nat)
   | ⟨.inr ⟨_, .inl _⟩, h⟩ => nomatch h
   | ⟨.inr ⟨_, .inr ⟨_, n⟩⟩, _⟩ => n.elim
 
-/-- The decision bundle on a path of `responseProtocol`. -/
-abbrev responseBundle (path : Path responseProtocol) :=
-  pathBundle booleans responseProtocol path
+/-- The decision bundle on a path of `responseProtocolSpec`. -/
+abbrev responseBundle (path : Path responseProtocolSpec) :=
+  pathBundle booleans responseProtocolSpec path
 
 /-- Export the negation of the `Bool` input oracle. -/
-def negate (path : Path responseProtocol) : OracleMap (responseBundle path) booleans where
+def negate (path : Path responseProtocolSpec) : OracleMap (responseBundle path) booleans where
   f x _ := !(show Bool from x.1 ())
   impl.toFun _ := do
     let b : Bool ← liftM ((responseBundle path).spec.query (.inl ⟨(), ()⟩))
@@ -81,7 +81,7 @@ def negate (path : Path responseProtocol) : OracleMap (responseBundle path) bool
 
 /-- The decision reads the input oracle, and accepts the oracle answer with the statement plus
 the response if the response is the challenge plus 1. -/
-def responseVerifier : OracleVerifier responseProtocol Nat (Bool × Nat) booleans booleans where
+def responseVerifier : OracleVerifier responseProtocolSpec Nat (Bool × Nat) booleans booleans where
   verify stmt v := OptionT.mk do
     let b : Bool ← liftM ((responseBundle v.path).spec.query (.inl ⟨(), ()⟩))
     let challenge : Nat := v.1
@@ -92,15 +92,15 @@ def responseVerifier : OracleVerifier responseProtocol Nat (Bool × Nat) boolean
 /-- The prover requests 4, answers the challenge with its successor, and adds the challenge to
 its private memory. -/
 def responseProver (memory : Nat × Nat) :
-    OracleProverStrategy unifSpec responseProtocol (fun _ => Nat × Nat × Nat) := do
+    OracleProverStrategy unifSpec responseProtocolSpec (fun _ => Nat × Nat × Nat) := do
   let _ ← request 4
   pure fun (challenge : Nat) => pure ⟨challenge + 1, pure (memory.1, memory.2, challenge)⟩
 
 /-- A prover of `protocol` followed by the empty chain's protocol, which returns the prover's
 output. -/
-def close {protocol : OracleProtocol} {Out : Type} (prover : OracleProverStrategy unifSpec protocol
+def close {protocol : OracleProtocolSpec} {Out : Type} (prover : OracleProverStrategy unifSpec protocol
     (fun _ => Out)) :
-    OracleProverStrategy unifSpec (protocol.append fun _ => (.pure ⟨⟩ : OracleProtocol))
+    OracleProverStrategy unifSpec (protocol.append fun _ => (.pure ⟨⟩ : OracleProtocolSpec))
       (fun _ => Out) :=
   Generic.ProverStrategy.append prover fun _ out => pure (pure out)
 
@@ -108,7 +108,7 @@ def close {protocol : OracleProtocol} {Out : Type} (prover : OracleProverStrateg
 
 /-- The third stage alone, closed by the empty chain. -/
 def thirdStages : StageChain Nat booleans (Bool × Nat) booleans :=
-  .cons responseProtocol responseVerifier responseDraw fun _ => .nil booleans
+  .cons responseProtocolSpec responseVerifier responseDraw fun _ => .nil booleans
 
 /-- The third stage's output map does not read its input statement. -/
 def thirdMaps : thirdStages.StatementFree :=
@@ -116,7 +116,7 @@ def thirdMaps : thirdStages.StatementFree :=
 
 /-- The second and third stages. -/
 def lastStages : StageChain Bool inputs (Bool × Nat) booleans :=
-  .cons branchProtocol secondVerifier (fun c => (branchProtocol_noChallenge c).elim)
+  .cons branchProtocolSpec secondVerifier (fun c => (branchProtocolSpec_noChallenge c).elim)
     fun _ => thirdStages
 
 /-- The output maps of the second and third stages do not read their input statements. -/
@@ -132,12 +132,12 @@ def stagesMaps (accept : Bool) : (stages accept).StatementFree :=
   ⟨(firstVerifier accept).outputMap (), fun _ => rfl, fun _ => lastMaps⟩
 
 /-- The composed protocol of the three stages, written out. -/
-abbrev threeProtocol : OracleProtocol :=
-  done.append fun _ => branchProtocol.append fun _ =>
-    responseProtocol.append fun _ => (.pure ⟨⟩ : OracleProtocol)
+abbrev threeProtocolSpec : OracleProtocolSpec :=
+  done.append fun _ => branchProtocolSpec.append fun _ =>
+    responseProtocolSpec.append fun _ => (.pure ⟨⟩ : OracleProtocolSpec)
 
 /-- The composed protocol of the stages is the written-out protocol. -/
-example (accept : Bool) : (stages accept).protocol = threeProtocol := rfl
+example (accept : Bool) : (stages accept).protocol = threeProtocolSpec := rfl
 
 /-- The composed verifier of the stages is the binary append of the first verifier and the
 composed verifier of the other two. -/
@@ -152,7 +152,7 @@ example (accept : Bool) :
 /-- The honest prover. The first prover requests 0 and passes on `hidden + 1` with the parity of
 the input. The seam requests 2 and starts the second prover on the chosen branch. The third prover
 requests 4 and answers the challenge. -/
-def prover (answer hidden : Nat) : OracleProverStrategy unifSpec threeProtocol
+def prover (answer hidden : Nat) : OracleProverStrategy unifSpec threeProtocolSpec
     (fun _ => Nat × Nat × Nat) :=
   Generic.ProverStrategy.append (firstProver (answer % 2 == 0) hidden) fun _ mid => do
     let _ ← request 2
@@ -228,7 +228,7 @@ The old-layer ordered execution of the first two stages, ported to their passive
 
 /-- The second stage alone, closed by the empty chain. -/
 def secondStages : StageChain Bool inputs Nat booleans :=
-  .cons branchProtocol secondVerifier (fun c => (branchProtocol_noChallenge c).elim)
+  .cons branchProtocolSpec secondVerifier (fun c => (branchProtocolSpec_noChallenge c).elim)
     fun _ => .nil booleans
 
 /-- The second stage's output map does not read its input statement. -/
@@ -244,12 +244,12 @@ def twoMaps (accept : Bool) : (twoStages accept).StatementFree :=
   ⟨(firstVerifier accept).outputMap (), fun _ => rfl, fun _ => secondMaps⟩
 
 /-- The composed protocol of the two stages, written out. -/
-abbrev twoProtocol : OracleProtocol :=
-  done.append fun _ => branchProtocol.append fun _ => (.pure ⟨⟩ : OracleProtocol)
+abbrev twoProtocolSpec : OracleProtocolSpec :=
+  done.append fun _ => branchProtocolSpec.append fun _ => (.pure ⟨⟩ : OracleProtocolSpec)
 
 /-- The prover of the two stages with an explicit branch choice. -/
 def twoProverWith (choice : Bool) (hidden : Nat) :
-    OracleProverStrategy unifSpec twoProtocol (fun _ => Nat × Nat) :=
+    OracleProverStrategy unifSpec twoProtocolSpec (fun _ => Nat × Nat) :=
   Generic.ProverStrategy.append (firstProver choice hidden) fun _ mid => do
     let _ ← request 2
     pure (close (secondProver mid.2 mid.1))
@@ -373,7 +373,7 @@ selects the second stage. On `true` it is the third stage above, which draws a c
 `false` it receives one `Nat` and has no challenge. -/
 
 /-- The prover sends one `Bool`. -/
-def pick : OracleProtocol :=
+def pick : OracleProtocolSpec :=
   .liftBind (.message Bool) fun _ => .pure ⟨⟩
 
 /-- The first decision accepts its input statement. It forwards the input oracle. -/
@@ -383,7 +383,7 @@ def pickVerifier :
   outputMap _ _ := OracleMap.fst _ _
 
 /-- The prover sends one `Nat`. -/
-def reply : OracleProtocol :=
+def reply : OracleProtocolSpec :=
   .liftBind (.message Nat) fun _ => .pure ⟨⟩
 
 /-- The decision reads the input oracle, and accepts its answer with the statement plus the
@@ -780,8 +780,8 @@ theorem threeRun_heq (m r : Nat) :
     HEq (threeRun m r) (Generic.Transcript.append (twoStages true).protocol
       (fun path => ((twoStages true).suffixAt (thirdAfterTwo true) path).protocol) (twoRun m)
       (thirdRun r)) :=
-  (Generic.Transcript.append_append_heq (roles := oracleRoles) branchProtocol
-    (fun _ => (.pure ⟨⟩ : OracleProtocol)) (fun _ _ => thirdStages.protocol) ⟨true, m, ⟨⟩⟩ ⟨⟩
+  (Generic.Transcript.append_append_heq (roles := oracleRoles) branchProtocolSpec
+    (fun _ => (.pure ⟨⟩ : OracleProtocolSpec)) (fun _ _ => thirdStages.protocol) ⟨true, m, ⟨⟩⟩ ⟨⟩
     (thirdRun r) (thirdRun r) HEq.rfl).symm
 
 -- The split after the second stage: the decision of the three stages on the run.

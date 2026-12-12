@@ -240,8 +240,8 @@ def f : Input F 1 2 :=
     CMvPolynomial.X 0 * CMvPolynomial.X 1, by decide +kernel⟩
 
 /-- The challenge handler of one round with the codec `C`, which answers `r`. -/
-def roundChallenge (C : Codec F 1) (r : F) (c : ChallengeNode oracleRoles C.roundProtocol) :
-    Id (challengeSpec oracleRoles C.roundProtocol c) :=
+def roundChallenge (C : Codec F 1) (r : F) (c : ChallengeNode oracleRoles C.roundProtocolSpec) :
+    Id (challengeSpec oracleRoles C.roundProtocolSpec c) :=
   match c with
   | ⟨.inl ⟨⟩, h⟩ => nomatch h
   | ⟨.inr ⟨_, .inl ⟨⟩⟩, _⟩ => pure r
@@ -250,9 +250,9 @@ def roundChallenge (C : Codec F 1) (r : F) (c : ChallengeNode oracleRoles C.roun
 /-- The challenge handler of the two-round loop with the codec `C`, which answers `r₀` and then
 `r₁`. -/
 def loopChallenges (C : Codec F 1) (r₀ r₁ : F) :
-    QueryImpl (challengeSpec oracleRoles (C.sumcheckProtocol 2)) Id where
-  toFun := combineDraw oracleRoles C.roundProtocol _ (roundChallenge C r₀) fun _ =>
-    combineDraw oracleRoles C.roundProtocol _ (roundChallenge C r₁) fun _ c => nomatch c.val
+    QueryImpl (challengeSpec oracleRoles (C.sumcheckProtocolSpec 2)) Id where
+  toFun := combineDraw oracleRoles C.roundProtocolSpec _ (roundChallenge C r₀) fun _ =>
+    combineDraw oracleRoles C.roundProtocolSpec _ (roundChallenge C r₁) fun _ c => nomatch c.val
 
 /-- The public coins, which the honest prover never reads. -/
 def coins : QueryImpl unifSpec Id where
@@ -304,7 +304,7 @@ theorem nodeWeight_boolean_zero : (Rule.grid D).nodeWeight nodes01 0 = 1 := by
 /-- **Completeness of the loop with `evals` at `(0, ∞)`.** -/
 example (n : ℕ)
     (oracle : StatefulOracle unifSpec
-      (challengeSpec oracleRoles ((Codec.evals nodes0Infty).sumcheckProtocol n))) :
+      (challengeSpec oracleRoles ((Codec.evals nodes0Infty).sumcheckProtocolSpec n))) :
     (Choreo.oracleReduction (S.sumcheckWith D (Codec.evals nodes0Infty) n)).completeness oracle
       (S.relation D (W := Unit) ⊤ n) (S.relation D ⊤ 0) 0 :=
   S.sumcheckWith_evals_completeness D injective_nodes0Infty n ⊤ IsFixInvariant.top oracle
@@ -313,7 +313,7 @@ example (n : ℕ)
 Boolean rule's weight on that value is `1`. -/
 example (n : ℕ)
     (oracle : StatefulOracle unifSpec
-      (challengeSpec oracleRoles ((Codec.evalsOmit nodes01 0).sumcheckProtocol n))) :
+      (challengeSpec oracleRoles ((Codec.evalsOmit nodes01 0).sumcheckProtocolSpec n))) :
     (Choreo.oracleReduction (S.sumcheckWith D (Codec.evalsOmit nodes01 0) n)).completeness oracle
       (S.relation D (W := Unit) ⊤ n) (S.relation D ⊤ 0) 0 :=
   S.sumcheckWith_evalsOmit_completeness D injective_nodes01 (by rw [nodeWeight_boolean_zero]; simp)

@@ -267,7 +267,7 @@ def pSpecLastBlock (d : ℕ := 2) := pSpecFoldRelaySequence (L:=L) (n:=ϑ) (d :=
 def pSpecNonLastBlocks := seqCompose fun bIdx ↦
   pSpecFullNonLastBlock 𝔽q β (ϑ:=ϑ) (h_ℓ_add_R_rate := h_ℓ_add_R_rate) bIdx
 
--- Protocol-level reductions
+-- ProtocolSpec-level reductions
 /-- The fold-and-commit prefix consists of `(ℓ / ϑ - 1)` non-last blocks and `1` last block -/
 @[reducible]
 def pSpecSumcheckFold := (pSpecNonLastBlocks 𝔽q β (ϑ:=ϑ) (h_ℓ_add_R_rate := h_ℓ_add_R_rate)) ++ₚ

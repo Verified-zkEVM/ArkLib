@@ -106,29 +106,29 @@ errors `finalBlockKnowledgeError` of the last block `k` at its `ϑ` challenges, 
 them as `Choreo.rbrKnowledgeSoundness_bind` composes the two scripts. -/
 noncomputable def finalClosingKnowledgeError (ϑ k R γ : ℕ) :
     ChallengeNode oracleRoles
-      ((finalProtocol L ϑ).append fun _ => queryProtocol (ϑ * (k + 1) + R) γ) → ℝ≥0∞ :=
-  combineDraw (m := fun _ => ℝ≥0∞) oracleRoles (finalProtocol L ϑ)
-    (fun _ => queryProtocol (ϑ * (k + 1) + R) γ) (finalBlockKnowledgeError L (ϑ * (k + 1)) R ϑ k)
+      ((finalProtocolSpec L ϑ).append fun _ => queryProtocolSpec (ϑ * (k + 1) + R) γ) → ℝ≥0∞ :=
+  combineDraw (m := fun _ => ℝ≥0∞) oracleRoles (finalProtocolSpec L ϑ)
+    (fun _ => queryProtocolSpec (ϑ * (k + 1) + R) γ) (finalBlockKnowledgeError L (ϑ * (k + 1)) R ϑ k)
     fun _ _ => closingError R γ
 
 variable (L) in
 /-- **The round-by-round knowledge errors of Binary Basefold**, at the challenge nodes of
-`basefoldProtocol`. With `ℓ = ϑ(k + 1)`, the error at each of the `ϑ` challenges of block `b ≤ k`
+`basefoldProtocolSpec`. With `ℓ = ϑ(k + 1)`, the error at each of the `ϑ` challenges of block `b ≤ k`
 is the round error `2 / |L| + 2 ^ (ℓ + R - ϑ(b + 1)) / |L|` (`blockKnowledgeError`,
 `finalBlockKnowledgeError`), and the error at the query points is `(1/2 + 1/(2 · 2^R))^γ`
 (`closingError`). `Choreo.repeatNodes` places the errors of the blocks as `basefold` places the
 blocks. Every path meets each challenge once, and the error of a whole run is their sum
 (`sum_challengeNodesOn_basefoldKnowledgeError_le`). -/
 noncomputable def basefoldKnowledgeError (ϑ k R γ : ℕ) :
-    ChallengeNode oracleRoles (basefoldProtocol L ϑ k R γ) → ℝ≥0∞ :=
+    ChallengeNode oracleRoles (basefoldProtocolSpec L ϑ k R γ) → ℝ≥0∞ :=
   repeatNodes (M := fun _ => ℝ≥0∞) k _ (fun b => blockKnowledgeError L (ϑ * (k + 1)) R ϑ b)
     (finalClosingKnowledgeError L ϑ k R γ)
 
 /-- The sum of a constant error `e` along a path of the query step is at most `e`: the path meets
 one challenge, the query points. -/
-theorem sum_challengeNodesOn_queryProtocol_le (n γ : ℕ) (e : ℝ≥0∞)
-    (path : Path (queryProtocol n γ)) :
-    ∑ c ∈ challengeNodesOn oracleRoles (queryProtocol n γ) path, (fun _ => e) c ≤ e := by
+theorem sum_challengeNodesOn_queryProtocolSpec_le (n γ : ℕ) (e : ℝ≥0∞)
+    (path : Path (queryProtocolSpec n γ)) :
+    ∑ c ∈ challengeNodesOn oracleRoles (queryProtocolSpec n γ) path, (fun _ => e) c ≤ e := by
   rcases path with ⟨_, ⟨⟩⟩
   rw [sum_challengeNodesOn_receiver (h := rfl), challengeNodesOn_pure, Finset.sum_empty, add_zero]
 
@@ -137,16 +137,16 @@ challenges of the last block and the query points once each, and the errors alon
 most `ϑ · (2 / |L| + 2 ^ (ℓ + R - ϑ(k + 1)) / |L|) + (1/2 + 1/(2 · 2^R))^γ`, with
 `ℓ = ϑ(k + 1)`. -/
 theorem sum_challengeNodesOn_finalClosingKnowledgeError_le (ϑ k R γ : ℕ)
-    (path : Path ((finalProtocol L ϑ).append fun _ => queryProtocol (ϑ * (k + 1) + R) γ)) :
+    (path : Path ((finalProtocolSpec L ϑ).append fun _ => queryProtocolSpec (ϑ * (k + 1) + R) γ)) :
     ∑ c ∈ challengeNodesOn oracleRoles _ path, finalClosingKnowledgeError L ϑ k R γ c ≤
       ϑ * (2 / Fintype.card L + 2 ^ (ϑ * (k + 1) + R - ϑ * (k + 1)) / Fintype.card L) +
         closingError R γ := by
   rw [finalClosingKnowledgeError, sum_challengeNodesOn_combineDraw]
   exact add_le_add (sum_challengeNodesOn_finalBlockKnowledgeError_le (ϑ * (k + 1)) R ϑ k _)
-    (sum_challengeNodesOn_queryProtocol_le _ _ _ _)
+    (sum_challengeNodesOn_queryProtocolSpec_le _ _ _ _)
 
 /-- **The error of Binary Basefold along a run** (D18, section 7.4). With `ℓ = ϑ(k + 1)`, every
-path of `basefoldProtocol` meets the `ϑ` challenges of each block and the query points once each.
+path of `basefoldProtocolSpec` meets the `ϑ` challenges of each block and the query points once each.
 The errors `basefoldKnowledgeError` along it sum to at most
 
   `ℓ · 2 / |L| + ∑_{b ≤ k} ϑ · 2 ^ (ℓ + R - ϑ(b + 1)) / |L| + (1/2 + 1/(2 · 2^R))^γ`.
@@ -154,8 +154,8 @@ The errors `basefoldKnowledgeError` along it sum to at most
 The first term is the Sum-check error `2 / |L|` of each of the `ℓ` rounds. The second is the
 folding error, `ϑ` times `|S⁽ϑ⁽ᵇ⁺¹⁾⁾| / |L|` for block `b`. The third is the query error. -/
 theorem sum_challengeNodesOn_basefoldKnowledgeError_le (ϑ k R γ : ℕ)
-    (path : Path (basefoldProtocol L ϑ k R γ)) :
-    ∑ c ∈ challengeNodesOn oracleRoles (basefoldProtocol L ϑ k R γ) path,
+    (path : Path (basefoldProtocolSpec L ϑ k R γ)) :
+    ∑ c ∈ challengeNodesOn oracleRoles (basefoldProtocolSpec L ϑ k R γ) path,
         basefoldKnowledgeError L ϑ k R γ c ≤
       ((ϑ * (k + 1) : ℕ) : ℝ≥0∞) * (2 / Fintype.card L) +
         ∑ b : Fin (k + 1),
@@ -200,13 +200,13 @@ commitment blocks in front. `Choreo.rbrKnowledgeSoundness_comap` and
 theorem basefold_rbrKnowledgeSoundness (hbasis : ∀ j : Fin d, β j = β' j) (γ : ℕ) :
     (oracleVerifier (basefold β (ϑ := ϑ) (k := k) R γ)).rbrKnowledgeSoundnessOfNodes
       (knowledgeRel 𝔽q β' hrate β) (fun _ _ _ (_ : Unit) => True)
-      ⟨uniformDraw (basefoldProtocol L ϑ k R γ)⟩ (basefoldKnowledgeError L ϑ k R γ) := by
+      ⟨uniformDraw (basefoldProtocolSpec L ϑ k R γ)⟩ (basefoldKnowledgeError L ϑ k R γ) := by
   -- for a fixed `r`: the last block, then the closing steps
   have htail (r : Fin (ϑ * (k + 1)) → L) :
       (oracleVerifier fun y => (finalBlock β r y).bind (closingSteps β (k := k) r R γ))
         |>.rbrKnowledgeSoundnessOfNodes (roundKnowledgeRel 𝔽q β' hrate β r k 0)
           (fun _ _ _ (_ : Unit) => True)
-          ⟨uniformDraw ((finalProtocol L ϑ).append fun _ => queryProtocol (ϑ * (k + 1) + R) γ)⟩
+          ⟨uniformDraw ((finalProtocolSpec L ϑ).append fun _ => queryProtocolSpec (ϑ * (k + 1) + R) γ)⟩
           (finalClosingKnowledgeError L ϑ k R γ) := by
     rw [uniformDraw_append]
     exact rbrKnowledgeSoundness_bind (finalBlock β r) (closingSteps β (k := k) r R γ)

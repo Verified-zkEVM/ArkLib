@@ -390,7 +390,7 @@ namespace Interactive.KnowledgeStateFunction.MeasuredStages
 open PFunctor FreeM Interaction.TwoParty.Lens OracleComp
 open Interactive.StateRestoration
 
-variable {protocol' : OracleProtocol} {StmtIn : Type} {WitIn : StmtIn → Type}
+variable {protocol' : OracleProtocolSpec} {StmtIn : Type} {WitIn : StmtIn → Type}
   {W : StmtIn → OracleTranscript protocol' → Type}
   {relIn : (stmt : StmtIn) → WitIn stmt → Prop}
   {validOutput : (stmt : StmtIn) → (tr : OracleTranscript protocol') → W stmt tr → Prop}
@@ -480,7 +480,7 @@ open Interactive.StateRestoration
 
 section ReadOut
 
-variable {Kind : Type} [Finite Kind] {protocol : OracleProtocol} {StmtIn : Type} {W : Type}
+variable {Kind : Type} [Finite Kind] {protocol : OracleProtocolSpec} {StmtIn : Type} {W : Type}
   {WitIn : StmtIn → Type} {WitOut : StmtIn → OracleTranscript protocol → Type}
   {relIn : (stmt : StmtIn) → WitIn stmt → Prop}
   {validOutput : (stmt : StmtIn) → (tr : OracleTranscript protocol) → WitOut stmt tr → Prop}

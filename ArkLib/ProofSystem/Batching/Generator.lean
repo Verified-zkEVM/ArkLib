@@ -57,7 +57,7 @@ protocol
 ## Implementation notes
 
 * **Any one-challenge script.** The stage is any script on the protocol
-  `OracleProtocol.challenge S .done`, with any output statement and oracles and any type of prover
+  `OracleProtocolSpec.challenge S .done`, with any output statement and oracles and any type of prover
   state. The property reads the stage only through `Choreo.eval` at the seed, the output that the
   verifier computes. A stage with verifier checks is also covered: the property asks that the
   output claim alone forces `G σ ⬝ᵥ v = 0`.
@@ -67,7 +67,7 @@ protocol
   `v` holds the values of the summand on the cube.
 * **The sampler is uniform.** The theorems use `Choreo.uniformDraw`, which draws the seed with
   `$ᵗ S`. A stage whose statement names its own sampler, such as `Spartan.batchDraw`, rewrites it
-  to `uniformDraw` first (`Spartan.uniformDraw_batchProtocol`).
+  to `uniformDraw` first (`Spartan.uniformDraw_batchProtocolSpec`).
 * **Knowledge soundness.** For witness `Unit`, round-by-round knowledge soundness follows by
   `Choreo.rbrKnowledgeSoundness_of_rbrSoundness`.
 * **The module's place.** The vanishing checks (`ProofSystem/VanishingCheck`) and Sum-check
@@ -100,7 +100,7 @@ is a nonzero vector `v : ℓ → F` such that the output claim of `stage` at a s
 `outputLanguage` only when the weights `G σ` are orthogonal to `v`. -/
 def IsGeneratorBatch (G : Generator S ℓ F)
     (stage :
-      StmtIn → Choreo .oracle (.base In) Out P Q StmtOut (OracleProtocol.challenge S .done))
+      StmtIn → Choreo .oracle (.base In) Out P Q StmtOut (OracleProtocolSpec.challenge S .done))
     (inputLanguage : Set (StmtIn × In.Data))
     (outputLanguage : Set (OracleVerifier.Output StmtOut Out)) : Prop :=
   ∀ q ∉ inputLanguage, ∃ v : ℓ → F, v ≠ 0 ∧
@@ -110,7 +110,7 @@ namespace IsGeneratorBatch
 
 variable [SampleableType S] {G : Generator S ℓ F}
   {stage :
-    StmtIn → Choreo .oracle (.base In) Out P Q StmtOut (OracleProtocol.challenge S .done)}
+    StmtIn → Choreo .oracle (.base In) Out P Q StmtOut (OracleProtocolSpec.challenge S .done)}
   {inputLanguage : Set (StmtIn × In.Data)}
   {outputLanguage : Set (OracleVerifier.Output StmtOut Out)}
 
@@ -121,7 +121,7 @@ fixed nonzero vector. From a false input claim with error vector `v`, the output
 theorem rbrSoundness (hstage : IsGeneratorBatch G stage inputLanguage outputLanguage)
     {ε : ℝ≥0∞} (hG : ∀ v : ℓ → F, v ≠ 0 → Pr{let σ ← $ᵗ S}[G σ ⬝ᵥ v = 0] ≤ ε) :
     (oracleVerifier stage).rbrSoundness inputLanguage outputLanguage
-      ⟨uniformDraw (OracleProtocol.challenge S .done)⟩ (fun _ => ε) := by
+      ⟨uniformDraw (OracleProtocolSpec.challenge S .done)⟩ (fun _ => ε) := by
   refine RBRSoundnessTree.oracleVerifier_rbrSoundness _ _ _ _ _ fun q hfalse => ?_
   refine .oracleChallenge (fun σ => ((stage q.1).eval q.2 ⟨σ, ⟨⟩⟩).2 ∈ outputLanguage)
     (fun _ => ?_) fun σ => .done fun hbad hacc => hbad ?_
@@ -135,11 +135,11 @@ the seed is the zero-evasion error `ε` of `G` (`CoreDefinitions.IsZeroEvadingGe
 -/
 theorem rbrSoundness_of_isZeroEvading {F : Type} [Field F] {G : Generator S ℓ F}
     {stage :
-      StmtIn → Choreo .oracle (.base In) Out P Q StmtOut (OracleProtocol.challenge S .done)}
+      StmtIn → Choreo .oracle (.base In) Out P Q StmtOut (OracleProtocolSpec.challenge S .done)}
     (hstage : IsGeneratorBatch G stage inputLanguage outputLanguage) {ε : unitInterval}
     (hG : IsZeroEvadingGenerator G ε) :
     (oracleVerifier stage).rbrSoundness inputLanguage outputLanguage
-      ⟨uniformDraw (OracleProtocol.challenge S .done)⟩ (fun _ => ENNReal.ofReal ε) :=
+      ⟨uniformDraw (OracleProtocolSpec.challenge S .done)⟩ (fun _ => ENNReal.ofReal ε) :=
   hstage.rbrSoundness hG.prob_le
 
 end IsGeneratorBatch

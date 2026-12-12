@@ -23,7 +23,7 @@ open PFunctor PFunctor.FreeM Interactive Interaction OracleComp AddProgramTest
 namespace Interactive.MeasuredExtractionTests
 
 /-- One public message in `Fin 8`. -/
-abbrev oneRound : Protocol := .liftBind (.message (Fin 8)) fun _ => .pure ⟨⟩
+abbrev oneRound : ProtocolSpec := .liftBind (.message (Fin 8)) fun _ => .pure ⟨⟩
 
 /-- Output witnesses after message `m` are numbers below `m + 1`. -/
 abbrev OutWitness (tr : Transcript oneRound) : Type := Fin (tr.1.val + 1)
@@ -80,7 +80,7 @@ example (message : Fin 8) (witness : Fin (message.val + 1)) :
 example (m : Fin 8) : (addStages.programAlong () ⟨m, ⟨⟩⟩).budget = 1 := rfl
 
 /-- On the empty protocol, an empty witness carrier needs no fabricated witness. -/
-def emptyState : KnowledgeStateFunction plainRoles (.pure ⟨⟩ : Protocol) Unit (fun _ _ => Empty)
+def emptyState : KnowledgeStateFunction plainRoles (.pure ⟨⟩ : ProtocolSpec) Unit (fun _ _ => Empty)
     (fun _ => Empty) (fun _ _ => False) (fun _ _ _ => True) where
   Witness _ {_} _ _ := Empty
   toFun _ {_} _ _ _ := False
@@ -93,14 +93,14 @@ def emptyState : KnowledgeStateFunction plainRoles (.pure ⟨⟩ : Protocol) Uni
 
 -- Disposition ME-094.
 /-- The empty protocol with no witnesses has a zero-budget extraction program. -/
-example (tr : Transcript (.pure ⟨⟩ : Protocol)) :
+example (tr : Transcript (.pure ⟨⟩ : ProtocolSpec)) :
     ((KnowledgeStateFunction.MeasuredStages.zero emptyState (ω := Nat)).programAlong () tr).budget
       = 0 := rfl
 
 -- Disposition ME-103.
 /-- Measured state functions fix natural-number profiles, needing only `[Finite Kind]`. -/
 example (Kind : Type) [Finite Kind] : Type 1 :=
-  MeasuredKnowledgeStateFunction Kind plainRoles (.pure ⟨⟩ : Protocol) Unit (fun _ _ => Empty)
+  MeasuredKnowledgeStateFunction Kind plainRoles (.pure ⟨⟩ : ProtocolSpec) Unit (fun _ _ => Empty)
     (fun _ => Empty) (fun _ _ => False) (fun _ _ _ => True)
 
 /-- At statement `n`, all witness carriers are `Fin (n + 1)`, independently of the transcript. -/
@@ -130,7 +130,7 @@ example (n : Nat) (tr : Transcript oneRound) (w : Fin (n + 1)) :
 
 section FixedCountArithmetic
 
-variable {protocol : Protocol} {StmtIn : Type} {WitIn : StmtIn → Type} {W : StmtIn → Transcript
+variable {protocol : ProtocolSpec} {StmtIn : Type} {WitIn : StmtIn → Type} {W : StmtIn → Transcript
     protocol → Type}
   {relIn : (stmt : StmtIn) → WitIn stmt → Prop}
   {validOutput : (stmt : StmtIn) → (tr : Transcript protocol) → W stmt tr → Prop}
@@ -197,7 +197,7 @@ end ReversedWeights
 example : True := by
   fail_if_success
     have measuredType :=
-      MeasuredKnowledgeStateFunction Nat plainRoles (.pure ⟨⟩ : Protocol) Unit
+      MeasuredKnowledgeStateFunction Nat plainRoles (.pure ⟨⟩ : ProtocolSpec) Unit
         (fun _ _ => Empty) (fun _ => Empty) (fun _ _ => False) (fun _ _ _ => True)
   trivial
 
@@ -205,7 +205,7 @@ end FixedCountArithmetic
 
 section ZeroStageAccounting
 
-variable {protocol : Protocol} {StmtIn : Type} {WitIn : StmtIn → Type} {W : StmtIn → Transcript
+variable {protocol : ProtocolSpec} {StmtIn : Type} {WitIn : StmtIn → Type} {W : StmtIn → Transcript
     protocol → Type}
   {relIn : (stmt : StmtIn) → WitIn stmt → Prop}
   {validOutput : (stmt : StmtIn) → (tr : Transcript protocol) → W stmt tr → Prop}

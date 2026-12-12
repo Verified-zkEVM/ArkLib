@@ -32,11 +32,11 @@ def request (tag : Nat) : OracleComp unifSpec (Fin (tag + 1)) := liftM (unifSpec
 def noData : ∀ i : PEmpty, PEmpty.elim i := fun i => i.elim
 
 /-- One scalar oracle send; both components of the composition are this protocol. -/
-def single : OracleProtocol :=
+def single : OracleProtocolSpec :=
   .liftBind (.oracle Nat OracleInterface.instDefault) (fun _ => .pure ⟨⟩)
 
 /-- The prefix send, then the suffix send. -/
-abbrev combined : OracleProtocol := single.append (fun _ => single)
+abbrev combined : OracleProtocolSpec := single.append (fun _ => single)
 
 /-- The only path of `single`. -/
 abbrev singlePath : Path single := ⟨⟨⟩, ⟨⟩⟩

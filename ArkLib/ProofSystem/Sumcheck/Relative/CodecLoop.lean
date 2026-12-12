@@ -21,7 +21,7 @@ definition (`sumcheckWith_plain`).
 protocol
   input c
   repeat downward k < n, statement R × S.Stmt k, oracles S.Oracle k, witness W,
-      protocol C.roundProtocol
+      protocol C.roundProtocolSpec
     run S.roundWith D C k W
   input c, oracles o : S.Oracle 0
   output c, oracles o
@@ -42,8 +42,8 @@ challenge, and sound with error `n * deg / |R|`, for every codec (`sumcheckWith_
 
 ## Main definitions
 
-* `Sumcheck.Relative.Codec.sumcheckProtocol`: the protocol of the loop with the codec `C`, `n`
-  copies of `C.roundProtocol`.
+* `Sumcheck.Relative.Codec.sumcheckProtocolSpec`: the protocol of the loop with the codec `C`, `n`
+  copies of `C.roundProtocolSpec`.
 * `Sumcheck.Relative.Codec.sumcheckRbrError`: the round-by-round error of the loop, `deg / |R|`
   at the challenge of every round.
 * `Sumcheck.Relative.Codec.decodeTranscript`: the transcript of the plain loop that a transcript
@@ -78,11 +78,11 @@ namespace Codec
 
 variable {R : Type} [CommSemiring R] {deg : ℕ} (C : Codec R deg)
 
-/-- **The protocol of the `n`-round loop with the codec `C`**: `n` copies of `C.roundProtocol`,
-in the order of `Choreo.repeatDownProtocol`, with no moves after them. With the plain codec it is
-`sumcheckProtocol R deg n`, by definition. -/
-abbrev sumcheckProtocol (n : ℕ) : OracleProtocol :=
-  Choreo.repeatDownProtocol (fun _ => C.roundProtocol) n OracleProtocol.done
+/-- **The protocol of the `n`-round loop with the codec `C`**: `n` copies of `C.roundProtocolSpec`,
+in the order of `Choreo.repeatDownProtocolSpec`, with no moves after them. With the plain codec it is
+`sumcheckProtocolSpec R deg n`, by definition. -/
+abbrev sumcheckProtocolSpec (n : ℕ) : OracleProtocolSpec :=
+  Choreo.repeatDownProtocolSpec (fun _ => C.roundProtocolSpec) n OracleProtocolSpec.done
 
 /-- **The transcript of the plain loop that a transcript with the codec decodes to**, from the
 input target `t`. The first message decodes against `t` to the polynomial
@@ -90,8 +90,8 @@ input target `t`. The first message decodes against `t` to the polynomial
 before it passes on, the previous decoded polynomial at the previous challenge. The challenges
 stay as they are. -/
 def decodeTranscript {d : ℕ} (D : Fin d → R) :
-    (n : ℕ) → R → OracleTranscript (C.sumcheckProtocol n) →
-      OracleTranscript (Relative.sumcheckProtocol R deg n)
+    (n : ℕ) → R → OracleTranscript (C.sumcheckProtocolSpec n) →
+      OracleTranscript (Relative.sumcheckProtocolSpec R deg n)
   | 0, _, tr => tr
   | n + 1, t, ⟨msg, r, tr⟩ =>
     let g := C.decode (Rule.grid D) t msg
@@ -99,8 +99,8 @@ def decodeTranscript {d : ℕ} (D : Fin d → R) :
 
 /-- Every path of one round with a codec meets its one challenge: the sum of a constant `e` over
 the challenges on a path is at most `e`. -/
-theorem sum_challengeNodesOn_roundProtocol_le (e : ℝ≥0∞) (path : Path C.roundProtocol) :
-    ∑ c ∈ challengeNodesOn oracleRoles C.roundProtocol path, (fun _ => e) c ≤ e := by
+theorem sum_challengeNodesOn_roundProtocolSpec_le (e : ℝ≥0∞) (path : Path C.roundProtocolSpec) :
+    ∑ c ∈ challengeNodesOn oracleRoles C.roundProtocolSpec path, (fun _ => e) c ≤ e := by
   rcases path with ⟨_, _, ⟨⟩⟩
   rw [sum_challengeNodesOn_sender (h := rfl), sum_challengeNodesOn_receiver (h := rfl),
     challengeNodesOn_pure, Finset.sum_empty, add_zero]
@@ -108,11 +108,11 @@ theorem sum_challengeNodesOn_roundProtocol_le (e : ℝ≥0∞) (path : Path C.ro
 variable [Fintype R]
 
 /-- **The round-by-round error of the loop with the codec `C`**: `deg / |R|` at the challenge of
-every round. It is `sumcheckRbrError` over the protocol `C.sumcheckProtocol n`, and it is
+every round. It is `sumcheckRbrError` over the protocol `C.sumcheckProtocolSpec n`, and it is
 noncomputable only because the error is a real number. -/
 noncomputable def sumcheckRbrError (n : ℕ) :
-    ChallengeNode oracleRoles (C.sumcheckProtocol n) → ℝ≥0∞ :=
-  Choreo.repeatDownNodes (M := fun _ => ℝ≥0∞) n OracleProtocol.done
+    ChallengeNode oracleRoles (C.sumcheckProtocolSpec n) → ℝ≥0∞ :=
+  Choreo.repeatDownNodes (M := fun _ => ℝ≥0∞) n OracleProtocolSpec.done
     (fun _ _ => (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) fun _ => 0
 
 /-- With the plain codec, the error of the loop is `sumcheckRbrError R deg n`. -/
@@ -122,18 +122,18 @@ theorem sumcheckRbrError_plain (n : ℕ) :
 
 /-- The round-by-round error of the loop with a codec is at most `deg / |R|` at every
 challenge. -/
-theorem sumcheckRbrError_le (n : ℕ) (c : ChallengeNode oracleRoles (C.sumcheckProtocol n)) :
+theorem sumcheckRbrError_le (n : ℕ) (c : ChallengeNode oracleRoles (C.sumcheckProtocolSpec n)) :
     C.sumcheckRbrError n c ≤ (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞) :=
   Choreo.repeatDownNodes_le n _ _ _ (fun _ _ => le_rfl) (fun _ => bot_le) c
 
 /-- **The error along a path of the loop with a codec.** Every path meets the `n` challenges of
 the rounds once each, and the errors along it sum to at most `n * deg / |R|`. -/
-theorem sum_challengeNodesOn_sumcheckRbrError_le (n : ℕ) (path : Path (C.sumcheckProtocol n)) :
-    ∑ c ∈ challengeNodesOn oracleRoles (C.sumcheckProtocol n) path, C.sumcheckRbrError n c ≤
+theorem sum_challengeNodesOn_sumcheckRbrError_le (n : ℕ) (path : Path (C.sumcheckProtocolSpec n)) :
+    ∑ c ∈ challengeNodesOn oracleRoles (C.sumcheckProtocolSpec n) path, C.sumcheckRbrError n c ≤
       (n : ℝ≥0∞) * (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞) := by
-  refine (Choreo.sum_challengeNodesOn_repeatDownNodes_le n OracleProtocol.done _ _
+  refine (Choreo.sum_challengeNodesOn_repeatDownNodes_le n OracleProtocolSpec.done _ _
     (fun _ => (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) 0
-    (fun _ => C.sum_challengeNodesOn_roundProtocol_le _)
+    (fun _ => C.sum_challengeNodesOn_roundProtocolSpec_le _)
     (fun path => by rcases path with ⟨⟩; simp) path).trans_eq ?_
   simp [nsmul_eq_mul]
 
@@ -155,11 +155,11 @@ to `Unit`, and every round passes it on. As in `S.sumcheck`, the lines after the
 final claim and its oracles on unchanged: the loop does not check the final claim. -/
 def sumcheckWith (n : ℕ) (W : Type := Unit) :
     Choreo.OracleScript (R × S.Stmt n) (S.Oracle n) (R × S.Stmt 0) (S.Oracle 0)
-      (C.sumcheckProtocol n) W W :=
+      (C.sumcheckProtocolSpec n) W W :=
   protocol
     input c
     repeat downward k < n, statement R × S.Stmt k, oracles S.Oracle k, witness W,
-        protocol C.roundProtocol
+        protocol C.roundProtocolSpec
       run S.roundWith D C k W
     input c, oracles o : S.Oracle 0
     output c, oracles o
@@ -173,7 +173,7 @@ the loop of no rounds, which passes the final claim and its oracles on. -/
 theorem sumcheckWith_eq_repeatDown (n : ℕ) (W : Type) :
     S.sumcheckWith D C n W =
       Choreo.repeatDown (T := fun k => R × S.Stmt k) (B := S.Oracle) (W := fun _ => W)
-        (p := fun _ => C.roundProtocol) n (fun k => S.roundWith D C k W)
+        (p := fun _ => C.roundProtocolSpec) n (fun k => S.roundWith D C k W)
         (S.sumcheckWith D C 0 W) :=
   rfl
 
@@ -192,7 +192,7 @@ theorem toPublic_sumcheckWith (n : ℕ) (W : Type) (c : R × S.Stmt n) :
     change ((S.roundWith D C n W c).bind (S.sumcheckWith D C n W)).toPublic =
       ((S.roundWith D C n Unit c).bind (S.sumcheckWith D C n Unit)).toPublic
     rw [Choreo.toPublic_bind, Choreo.toPublic_bind]
-    have h : (fun (_ : Path C.roundProtocol) mid => (S.sumcheckWith D C n W mid).toPublic) =
+    have h : (fun (_ : Path C.roundProtocolSpec) mid => (S.sumcheckWith D C n W mid).toPublic) =
         fun _ mid => (S.sumcheckWith D C n Unit mid).toPublic :=
       funext fun _ => funext ih
     rw [h]
@@ -216,7 +216,7 @@ message against the target of its round. With the read-back theorems of the plai
 `eval_sumcheck_out` and `eval_sumcheck_checks`, this describes the output and the checks of the
 loop with a codec. -/
 theorem eval_sumcheckWith (n : ℕ) (W : Type) (c : R × S.Stmt n) (o : (S.Oracle n).Data)
-    (tr : OracleTranscript (C.sumcheckProtocol n)) :
+    (tr : OracleTranscript (C.sumcheckProtocolSpec n)) :
     (S.sumcheckWith D C n W c).eval o tr =
       (S.sumcheck D n W c).eval o (C.decodeTranscript D n c.1 tr) := by
   induction n with
@@ -225,9 +225,9 @@ theorem eval_sumcheckWith (n : ℕ) (W : Type) (c : R × S.Stmt n) (o : (S.Oracl
     obtain ⟨msg, r, tr⟩ := tr
     obtain ⟨t, x⟩ := c
     have h₁ := Choreo.eval_bind (S.roundWith D C n W (t, x)) (S.sumcheckWith D C n W) o
-      (⟨msg, r, ⟨⟩⟩ : OracleTranscript C.roundProtocol) tr
+      (⟨msg, r, ⟨⟩⟩ : OracleTranscript C.roundProtocolSpec) tr
     have h₂ := Choreo.eval_bind (S.round D n W (t, x)) (S.sumcheck D n W) o
-      (⟨C.decode (Rule.grid D) t msg, r, ⟨⟩⟩ : OracleTranscript (roundProtocol R deg))
+      (⟨C.decode (Rule.grid D) t msg, r, ⟨⟩⟩ : OracleTranscript (roundProtocolSpec R deg))
       (C.decodeTranscript D n (evaluate R deg (C.decode (Rule.grid D) t msg) r) tr)
     refine h₁.trans (Eq.trans ?_ h₂.symm)
     rw [eval_roundWith, eval_round]
@@ -253,7 +253,7 @@ theorem sumcheckWith_perfectlyComplete (hC : C.Lawful (Rule.grid D)) (n : ℕ) {
     Choreo.PerfectlyComplete (S.sumcheckWith D C n W) (S.relation D inv n)
       (S.relation D inv 0) :=
   Choreo.PerfectlyComplete.repeatDown (T := fun k => R × S.Stmt k) (B := S.Oracle)
-    (W := fun _ => W) (p := fun _ => C.roundProtocol) n (S.relation D inv)
+    (W := fun _ => W) (p := fun _ => C.roundProtocolSpec) n (S.relation D inv)
     (fun k => S.roundWith_perfectlyComplete D C hC k inv hinv)
     (S.sumcheckWith_zero_perfectlyComplete D C (S.relation D inv 0))
 
@@ -262,7 +262,7 @@ the grid rule, with error `0` for every challenge oracle `oracle`
 (`sumcheckWith_perfectlyComplete`). -/
 theorem sumcheckWith_completeness (hC : C.Lawful (Rule.grid D)) (n : ℕ) {W : Type}
     (inv : (k : ℕ) → S.Stmt k → (S.Oracle k).Data → W → Prop) (hinv : S.IsFixInvariant inv)
-    (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles (C.sumcheckProtocol n))) :
+    (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles (C.sumcheckProtocolSpec n))) :
     (Choreo.oracleReduction (S.sumcheckWith D C n W)).completeness oracle
       (S.relation D inv n) (S.relation D inv 0) 0 :=
   (S.sumcheckWith_perfectlyComplete D C hC n inv hinv).completeness oracle
@@ -282,9 +282,9 @@ round is round-by-round sound (`roundWith_rbrSoundness`), and
 `Choreo.rbrSoundness_repeatDown_uniform` composes the rounds. -/
 theorem sumcheckWith_rbrSoundness (n : ℕ) :
     (Choreo.oracleVerifier (S.sumcheckWith D C n)).rbrSoundness (S.language D n)
-      (S.language D 0) ⟨Choreo.uniformDraw (C.sumcheckProtocol n)⟩ (C.sumcheckRbrError n) :=
+      (S.language D 0) ⟨Choreo.uniformDraw (C.sumcheckProtocolSpec n)⟩ (C.sumcheckRbrError n) :=
   Choreo.rbrSoundness_repeatDown_uniform (T := fun k => R × S.Stmt k) (B := S.Oracle)
-    (W := fun _ => Unit) (p := fun _ => C.roundProtocol) n (fun k => S.roundWith D C k)
+    (W := fun _ => Unit) (p := fun _ => C.roundProtocolSpec) n (fun k => S.roundWith D C k)
     (S.sumcheckWith D C 0) (S.language D) _ (fun k => S.roundWith_rbrSoundness D C k)
     (S.sumcheck_zero_rbrSoundness D)
 
@@ -294,7 +294,7 @@ a finite commutative semiring satisfying `IsDomain R` and the challenges are uni
 (`Codec.sum_challengeNodesOn_sumcheckRbrError_le`). -/
 theorem sumcheckWith_soundness (n : ℕ) :
     (Choreo.oracleVerifier (S.sumcheckWith D C n)).soundness
-      (.ofStateless ⟨Choreo.uniformDraw (C.sumcheckProtocol n)⟩) (S.language D n)
+      (.ofStateless ⟨Choreo.uniformDraw (C.sumcheckProtocolSpec n)⟩) (S.language D n)
       (S.language D 0) ((n : ℝ≥0∞) * (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) :=
   Choreo.soundness_of_rbrSoundness_le (S.sumcheckWith_rbrSoundness D C n)
     (C.sum_challengeNodesOn_sumcheckRbrError_le n)
@@ -306,9 +306,9 @@ sound by `Choreo.rbrKnowledgeSoundness_of_rbrSoundness`, and
 theorem sumcheckWith_rbrKnowledgeSoundness (n : ℕ) :
     (Choreo.oracleVerifier (S.sumcheckWith D C n)).rbrKnowledgeSoundnessOfNodes
       (fun c (_ : Unit) => c ∈ S.language D n) (fun _ _ out (_ : Unit) => out ∈ S.language D 0)
-      ⟨Choreo.uniformDraw (C.sumcheckProtocol n)⟩ (C.sumcheckRbrError n) :=
+      ⟨Choreo.uniformDraw (C.sumcheckProtocolSpec n)⟩ (C.sumcheckRbrError n) :=
   Choreo.rbrKnowledgeSoundness_repeatDown_uniform (T := fun k => R × S.Stmt k) (B := S.Oracle)
-    (W := fun _ => Unit) (p := fun _ => C.roundProtocol) (Wit := fun _ => Unit) n
+    (W := fun _ => Unit) (p := fun _ => C.roundProtocolSpec) (Wit := fun _ => Unit) n
     (fun k => S.roundWith D C k) (S.sumcheckWith D C 0) (fun k c _ => c ∈ S.language D k) _
     (fun k => Choreo.rbrKnowledgeSoundness_of_rbrSoundness (S.roundWith_rbrSoundness D C k))
     (Choreo.rbrKnowledgeSoundness_of_rbrSoundness (S.sumcheck_zero_rbrSoundness D))

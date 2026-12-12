@@ -33,8 +33,8 @@ namespace Security.RoundByRoundCompositionTests
 
 section PlainAppend
 
-abbrev plainGuessProto (R : Type) : Protocol :=
-  Protocol.message R fun _ => Protocol.challenge R Protocol.done
+abbrev plainGuessProto (R : Type) : ProtocolSpec :=
+  ProtocolSpec.message R fun _ => ProtocolSpec.challenge R ProtocolSpec.done
 
 def plainGuessVerifier (R : Type) [DecidableEq R] :
     Verifier ([]ₒ : OracleSpec PEmpty.{1}) (plainGuessProto R) Bool Bool where
@@ -251,8 +251,8 @@ end PlainAppend
 
 section StageChainIterated
 
-abbrev oracleGuessProto (R : Type) : OracleProtocol :=
-  OracleProtocol.message R fun _ => OracleProtocol.challenge R OracleProtocol.done
+abbrev oracleGuessProto (R : Type) : OracleProtocolSpec :=
+  OracleProtocolSpec.message R fun _ => OracleProtocolSpec.challenge R OracleProtocolSpec.done
 
 def oracleGuessVerifier (R : Type) [DecidableEq R] :
     OracleVerifier (oracleGuessProto R) Bool Bool OracleBundle.empty OracleBundle.empty where

@@ -165,38 +165,38 @@ namespace RBRKnowledgeTree
 /-! ### Smart constructors for `PlainPoly` and `OraclePoly` -/
 
 /-- Prover message node for a plain protocol (`PlainPoly`, `plainRoles`). -/
-abbrev plainMessage {X : Type} {next : X → Protocol} {Wit : Type} {good : Wit → Prop}
-    {W : Transcript (Protocol.message X next) → Type}
-    {validOut : (tr : Transcript (Protocol.message X next)) → W tr → Prop}
-    {draw : QueryImpl (challengeSpec plainRoles (Protocol.message X next)) ProbComp}
-    {ε : ChallengeNode plainRoles (Protocol.message X next) → ℝ≥0∞}
+abbrev plainMessage {X : Type} {next : X → ProtocolSpec} {Wit : Type} {good : Wit → Prop}
+    {W : Transcript (ProtocolSpec.message X next) → Type}
+    {validOut : (tr : Transcript (ProtocolSpec.message X next)) → W tr → Prop}
+    {draw : QueryImpl (challengeSpec plainRoles (ProtocolSpec.message X next)) ProbComp}
+    {ε : ChallengeNode plainRoles (ProtocolSpec.message X next) → ℝ≥0∞}
     (WitNext : X → Type) (goodNext : ∀ x, WitNext x → Prop) (extract : ∀ x, WitNext x → Wit)
     (hmove : ∀ x w, goodNext x w → good (extract x w))
     (k : ∀ x : X,
       RBRKnowledgeTree plainRoles (next x) (WitNext x) (goodNext x) (fun tr => W ⟨x, tr⟩)
         (fun tr => validOut ⟨x, tr⟩) (drawChild plainRoles draw x) (errChild plainRoles ε x)) :
-    RBRKnowledgeTree plainRoles (Protocol.message X next) Wit good W validOut draw ε :=
+    RBRKnowledgeTree plainRoles (ProtocolSpec.message X next) Wit good W validOut draw ε :=
   .proverMove rfl WitNext goodNext extract hmove k
 
 /-- Prover message node for a plain protocol that keeps the witness type, the predicate and the
 witness. -/
-abbrev plainMessageKeep {X : Type} {next : X → Protocol} {Wit : Type} {good : Wit → Prop}
-    {W : Transcript (Protocol.message X next) → Type}
-    {validOut : (tr : Transcript (Protocol.message X next)) → W tr → Prop}
-    {draw : QueryImpl (challengeSpec plainRoles (Protocol.message X next)) ProbComp}
-    {ε : ChallengeNode plainRoles (Protocol.message X next) → ℝ≥0∞}
+abbrev plainMessageKeep {X : Type} {next : X → ProtocolSpec} {Wit : Type} {good : Wit → Prop}
+    {W : Transcript (ProtocolSpec.message X next) → Type}
+    {validOut : (tr : Transcript (ProtocolSpec.message X next)) → W tr → Prop}
+    {draw : QueryImpl (challengeSpec plainRoles (ProtocolSpec.message X next)) ProbComp}
+    {ε : ChallengeNode plainRoles (ProtocolSpec.message X next) → ℝ≥0∞}
     (k : ∀ x : X,
       RBRKnowledgeTree plainRoles (next x) Wit good (fun tr => W ⟨x, tr⟩)
         (fun tr => validOut ⟨x, tr⟩) (drawChild plainRoles draw x) (errChild plainRoles ε x)) :
-    RBRKnowledgeTree plainRoles (Protocol.message X next) Wit good W validOut draw ε :=
+    RBRKnowledgeTree plainRoles (ProtocolSpec.message X next) Wit good W validOut draw ε :=
   .proverMove rfl (fun _ => Wit) (fun _ => good) (fun _ w => w) (fun _ _ h => h) k
 
 /-- Challenge node for a plain protocol (`PlainPoly`, `plainRoles`). -/
-abbrev plainChallenge {C : Type} {rest : Protocol} {Wit : Type} {good : Wit → Prop}
-    {W : Transcript (Protocol.challenge C rest) → Type}
-    {validOut : (tr : Transcript (Protocol.challenge C rest)) → W tr → Prop}
-    {draw : QueryImpl (challengeSpec plainRoles (Protocol.challenge C rest)) ProbComp}
-    {ε : ChallengeNode plainRoles (Protocol.challenge C rest) → ℝ≥0∞}
+abbrev plainChallenge {C : Type} {rest : ProtocolSpec} {Wit : Type} {good : Wit → Prop}
+    {W : Transcript (ProtocolSpec.challenge C rest) → Type}
+    {validOut : (tr : Transcript (ProtocolSpec.challenge C rest)) → W tr → Prop}
+    {draw : QueryImpl (challengeSpec plainRoles (ProtocolSpec.challenge C rest)) ProbComp}
+    {ε : ChallengeNode plainRoles (ProtocolSpec.challenge C rest) → ℝ≥0∞}
     (WitNext : C → Type) (goodNext : ∀ ch, WitNext ch → Prop) (extract : ∀ ch, WitNext ch → Wit)
     (hbound : Pr{let ch ← @id (ProbComp C) (draw ⟨.inl ⟨⟩, rfl⟩)}[∃ w,
       ¬ good (extract ch w) ∧ goodNext ch w] ≤ ε ⟨.inl ⟨⟩, rfl⟩)
@@ -204,73 +204,73 @@ abbrev plainChallenge {C : Type} {rest : Protocol} {Wit : Type} {good : Wit → 
       RBRKnowledgeTree plainRoles rest (WitNext ch) (goodNext ch) (fun tr => W ⟨ch, tr⟩)
         (fun tr => validOut ⟨ch, tr⟩) (drawChild plainRoles draw ch)
         (errChild plainRoles ε ch)) :
-    RBRKnowledgeTree plainRoles (Protocol.challenge C rest) Wit good W validOut draw ε :=
+    RBRKnowledgeTree plainRoles (ProtocolSpec.challenge C rest) Wit good W validOut draw ε :=
   .challenge rfl WitNext goodNext extract hbound k
 
 /-- Public prover message node for an oracle protocol (`OraclePoly`, `oracleRoles`). -/
-abbrev message {X : Type} {next : X → OracleProtocol} {Wit : Type} {good : Wit → Prop}
-    {W : OracleTranscript (OracleProtocol.message X next) → Type}
-    {validOut : (tr : OracleTranscript (OracleProtocol.message X next)) → W tr → Prop}
-    {draw : QueryImpl (challengeSpec oracleRoles (OracleProtocol.message X next)) ProbComp}
-    {ε : ChallengeNode oracleRoles (OracleProtocol.message X next) → ℝ≥0∞}
+abbrev message {X : Type} {next : X → OracleProtocolSpec} {Wit : Type} {good : Wit → Prop}
+    {W : OracleTranscript (OracleProtocolSpec.message X next) → Type}
+    {validOut : (tr : OracleTranscript (OracleProtocolSpec.message X next)) → W tr → Prop}
+    {draw : QueryImpl (challengeSpec oracleRoles (OracleProtocolSpec.message X next)) ProbComp}
+    {ε : ChallengeNode oracleRoles (OracleProtocolSpec.message X next) → ℝ≥0∞}
     (WitNext : X → Type) (goodNext : ∀ x, WitNext x → Prop) (extract : ∀ x, WitNext x → Wit)
     (hmove : ∀ x w, goodNext x w → good (extract x w))
     (k : ∀ x : X,
       RBRKnowledgeTree oracleRoles (next x) (WitNext x) (goodNext x) (fun tr => W ⟨x, tr⟩)
         (fun tr => validOut ⟨x, tr⟩) (drawChild oracleRoles draw x)
         (errChild oracleRoles ε x)) :
-    RBRKnowledgeTree oracleRoles (OracleProtocol.message X next) Wit good W validOut draw ε :=
+    RBRKnowledgeTree oracleRoles (OracleProtocolSpec.message X next) Wit good W validOut draw ε :=
   .proverMove rfl WitNext goodNext extract hmove k
 
 /-- Public prover message node for an oracle protocol that keeps the witness type, the predicate
 and the witness. -/
-abbrev messageKeep {X : Type} {next : X → OracleProtocol} {Wit : Type} {good : Wit → Prop}
-    {W : OracleTranscript (OracleProtocol.message X next) → Type}
-    {validOut : (tr : OracleTranscript (OracleProtocol.message X next)) → W tr → Prop}
-    {draw : QueryImpl (challengeSpec oracleRoles (OracleProtocol.message X next)) ProbComp}
-    {ε : ChallengeNode oracleRoles (OracleProtocol.message X next) → ℝ≥0∞}
+abbrev messageKeep {X : Type} {next : X → OracleProtocolSpec} {Wit : Type} {good : Wit → Prop}
+    {W : OracleTranscript (OracleProtocolSpec.message X next) → Type}
+    {validOut : (tr : OracleTranscript (OracleProtocolSpec.message X next)) → W tr → Prop}
+    {draw : QueryImpl (challengeSpec oracleRoles (OracleProtocolSpec.message X next)) ProbComp}
+    {ε : ChallengeNode oracleRoles (OracleProtocolSpec.message X next) → ℝ≥0∞}
     (k : ∀ x : X,
       RBRKnowledgeTree oracleRoles (next x) Wit good (fun tr => W ⟨x, tr⟩)
         (fun tr => validOut ⟨x, tr⟩) (drawChild oracleRoles draw x)
         (errChild oracleRoles ε x)) :
-    RBRKnowledgeTree oracleRoles (OracleProtocol.message X next) Wit good W validOut draw ε :=
+    RBRKnowledgeTree oracleRoles (OracleProtocolSpec.message X next) Wit good W validOut draw ε :=
   .proverMove rfl (fun _ => Wit) (fun _ => good) (fun _ w => w) (fun _ _ h => h) k
 
 /-- Oracle message node for an oracle protocol (`OraclePoly`, `oracleRoles`). -/
-abbrev oracle {X : Type} {I : OracleInterface X} {rest : OracleProtocol} {Wit : Type}
-    {good : Wit → Prop} {W : OracleTranscript (OracleProtocol.oracle X I rest) → Type}
-    {validOut : (tr : OracleTranscript (OracleProtocol.oracle X I rest)) → W tr → Prop}
-    {draw : QueryImpl (challengeSpec oracleRoles (OracleProtocol.oracle X I rest)) ProbComp}
-    {ε : ChallengeNode oracleRoles (OracleProtocol.oracle X I rest) → ℝ≥0∞}
+abbrev oracle {X : Type} {I : OracleInterface X} {rest : OracleProtocolSpec} {Wit : Type}
+    {good : Wit → Prop} {W : OracleTranscript (OracleProtocolSpec.oracle X I rest) → Type}
+    {validOut : (tr : OracleTranscript (OracleProtocolSpec.oracle X I rest)) → W tr → Prop}
+    {draw : QueryImpl (challengeSpec oracleRoles (OracleProtocolSpec.oracle X I rest)) ProbComp}
+    {ε : ChallengeNode oracleRoles (OracleProtocolSpec.oracle X I rest) → ℝ≥0∞}
     (WitNext : X → Type) (goodNext : ∀ x, WitNext x → Prop) (extract : ∀ x, WitNext x → Wit)
     (hmove : ∀ x w, goodNext x w → good (extract x w))
     (k : ∀ x : X,
       RBRKnowledgeTree oracleRoles rest (WitNext x) (goodNext x) (fun tr => W ⟨x, tr⟩)
         (fun tr => validOut ⟨x, tr⟩) (drawChild oracleRoles draw x)
         (errChild oracleRoles ε x)) :
-    RBRKnowledgeTree oracleRoles (OracleProtocol.oracle X I rest) Wit good W validOut draw ε :=
+    RBRKnowledgeTree oracleRoles (OracleProtocolSpec.oracle X I rest) Wit good W validOut draw ε :=
   .proverMove rfl WitNext goodNext extract hmove k
 
 /-- Oracle message node for an oracle protocol that keeps the witness type, the predicate and the
 witness. -/
-abbrev oracleKeep {X : Type} {I : OracleInterface X} {rest : OracleProtocol} {Wit : Type}
-    {good : Wit → Prop} {W : OracleTranscript (OracleProtocol.oracle X I rest) → Type}
-    {validOut : (tr : OracleTranscript (OracleProtocol.oracle X I rest)) → W tr → Prop}
-    {draw : QueryImpl (challengeSpec oracleRoles (OracleProtocol.oracle X I rest)) ProbComp}
-    {ε : ChallengeNode oracleRoles (OracleProtocol.oracle X I rest) → ℝ≥0∞}
+abbrev oracleKeep {X : Type} {I : OracleInterface X} {rest : OracleProtocolSpec} {Wit : Type}
+    {good : Wit → Prop} {W : OracleTranscript (OracleProtocolSpec.oracle X I rest) → Type}
+    {validOut : (tr : OracleTranscript (OracleProtocolSpec.oracle X I rest)) → W tr → Prop}
+    {draw : QueryImpl (challengeSpec oracleRoles (OracleProtocolSpec.oracle X I rest)) ProbComp}
+    {ε : ChallengeNode oracleRoles (OracleProtocolSpec.oracle X I rest) → ℝ≥0∞}
     (k : ∀ x : X,
       RBRKnowledgeTree oracleRoles rest Wit good (fun tr => W ⟨x, tr⟩)
         (fun tr => validOut ⟨x, tr⟩) (drawChild oracleRoles draw x)
         (errChild oracleRoles ε x)) :
-    RBRKnowledgeTree oracleRoles (OracleProtocol.oracle X I rest) Wit good W validOut draw ε :=
+    RBRKnowledgeTree oracleRoles (OracleProtocolSpec.oracle X I rest) Wit good W validOut draw ε :=
   .proverMove rfl (fun _ => Wit) (fun _ => good) (fun _ w => w) (fun _ _ h => h) k
 
 /-- Challenge node for an oracle protocol (`OraclePoly`, `oracleRoles`). -/
-abbrev oracleChallenge {C : Type} {rest : OracleProtocol} {Wit : Type} {good : Wit → Prop}
-    {W : OracleTranscript (OracleProtocol.challenge C rest) → Type}
-    {validOut : (tr : OracleTranscript (OracleProtocol.challenge C rest)) → W tr → Prop}
-    {draw : QueryImpl (challengeSpec oracleRoles (OracleProtocol.challenge C rest)) ProbComp}
-    {ε : ChallengeNode oracleRoles (OracleProtocol.challenge C rest) → ℝ≥0∞}
+abbrev oracleChallenge {C : Type} {rest : OracleProtocolSpec} {Wit : Type} {good : Wit → Prop}
+    {W : OracleTranscript (OracleProtocolSpec.challenge C rest) → Type}
+    {validOut : (tr : OracleTranscript (OracleProtocolSpec.challenge C rest)) → W tr → Prop}
+    {draw : QueryImpl (challengeSpec oracleRoles (OracleProtocolSpec.challenge C rest)) ProbComp}
+    {ε : ChallengeNode oracleRoles (OracleProtocolSpec.challenge C rest) → ℝ≥0∞}
     (WitNext : C → Type) (goodNext : ∀ ch, WitNext ch → Prop) (extract : ∀ ch, WitNext ch → Wit)
     (hbound : Pr{let ch ← @id (ProbComp C) (draw ⟨.inl ⟨⟩, rfl⟩)}[∃ w,
       ¬ good (extract ch w) ∧ goodNext ch w] ≤ ε ⟨.inl ⟨⟩, rfl⟩)
@@ -278,7 +278,7 @@ abbrev oracleChallenge {C : Type} {rest : OracleProtocol} {Wit : Type} {good : W
       RBRKnowledgeTree oracleRoles rest (WitNext ch) (goodNext ch) (fun tr => W ⟨ch, tr⟩)
         (fun tr => validOut ⟨ch, tr⟩) (drawChild oracleRoles draw ch)
         (errChild oracleRoles ε ch)) :
-    RBRKnowledgeTree oracleRoles (OracleProtocol.challenge C rest) Wit good W validOut draw ε :=
+    RBRKnowledgeTree oracleRoles (OracleProtocolSpec.challenge C rest) Wit good W validOut draw ε :=
   .challenge rfl WitNext goodNext extract hbound k
 
 /-! ### Weakening and cursor evaluation -/
@@ -561,7 +561,7 @@ theorem toRbrKnowledgeSoundnessOfNodes {StmtIn : Type} {WitIn : StmtIn → Type}
 `V.validAcceptance` for the output relation `relOut`, proves
 `Verifier.rbrKnowledgeSoundnessOfNodes`. -/
 theorem verifier_rbrKnowledgeSoundnessOfNodes {ι σ : Type} [Nonempty σ] {StmtIn : Type}
-    {WitIn : StmtIn → Type} {ambient : OracleSpec ι} {protocol : Protocol} {StmtOut : Type}
+    {WitIn : StmtIn → Type} {ambient : OracleSpec ι} {protocol : ProtocolSpec} {StmtOut : Type}
     {W : StmtIn → Transcript protocol → Type}
     (V : Verifier ambient protocol StmtIn StmtOut) (impl : QueryImpl ambient (StateT σ ProbComp))
     (relIn : (stmt : StmtIn) → WitIn stmt → Prop)
@@ -577,7 +577,7 @@ theorem verifier_rbrKnowledgeSoundnessOfNodes {ι σ : Type} [Nonempty σ] {Stmt
 /-- A family of certificates for an oracle verifier `V`, with output validity
 `V.validAcceptance` for the output relation `relOut`, proves
 `OracleVerifier.rbrKnowledgeSoundnessOfNodes`. -/
-theorem oracleVerifier_rbrKnowledgeSoundnessOfNodes {protocol : OracleProtocol}
+theorem oracleVerifier_rbrKnowledgeSoundnessOfNodes {protocol : OracleProtocolSpec}
     {StmtIn StmtOut : Type} {In Out : OracleBundle} {WitIn : (StmtIn × In.Data) → Type}
     {W : (StmtIn × In.Data) → OracleTranscript protocol → Type}
     (V : OracleVerifier protocol StmtIn StmtOut In Out)

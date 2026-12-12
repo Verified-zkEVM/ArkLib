@@ -36,7 +36,7 @@ open Interactive.SecurityTests
 /-! ### The general statements -/
 
 -- Disposition S2: soundness-implication-disposition.md#soundnesslean.
-example {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol : Protocol}
+example {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol : ProtocolSpec}
     {StmtOut : Type}
     (V : Verifier ambient protocol StmtIn StmtOut)
     (world : StatefulOracle unifSpec ambient) [Nonempty world.State]
@@ -50,7 +50,7 @@ example {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol : Protoc
   ⟨Verifier.soundness_of_rbrSoundness h, Verifier.soundness_of_rbrSoundness_tsum h⟩
 
 -- Disposition S3: soundness-implication-disposition.md#soundnesslean.
-example {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol : Protocol}
+example {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol : ProtocolSpec}
     {StmtOut : Type}
     (V : Verifier ambient protocol StmtIn StmtOut)
     (world : StatefulOracle unifSpec ambient) [Nonempty world.State]
@@ -63,7 +63,7 @@ example {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol : Protoc
 
 -- Disposition S2, oracle form: soundness-implication-disposition.md#soundnesslean.
 example {I : Type} {StmtIn : Type}
-    {protocol : OracleProtocol} {StmtOut : Type} {A : I → Type}
+    {protocol : OracleProtocolSpec} {StmtOut : Type} {A : I → Type}
     {O : ∀ i, OracleInterface (A i)}
     {outputOracles : OracleBundle}
     (V : OracleVerifier protocol StmtIn StmtOut (.ofIndexed A O) outputOracles)
@@ -79,7 +79,7 @@ example {I : Type} {StmtIn : Type}
 
 -- Disposition S3, oracle form: soundness-implication-disposition.md#soundnesslean.
 example {I : Type} {StmtIn : Type}
-    {protocol : OracleProtocol} {StmtOut : Type} {A : I → Type}
+    {protocol : OracleProtocolSpec} {StmtOut : Type} {A : I → Type}
     {O : ∀ i, OracleInterface (A i)}
     {outputOracles : OracleBundle}
     (V : OracleVerifier protocol StmtIn StmtOut (.ofIndexed A O) outputOracles)
@@ -94,7 +94,7 @@ example {I : Type} {StmtIn : Type}
 -- The oracle implication takes any input bundle, as `OracleVerifier.run` does; the examples above
 -- specialize it to an indexed bundle built by `OracleBundle.ofIndexed`.
 example {StmtIn : Type}
-    {protocol : OracleProtocol} {StmtOut : Type}
+    {protocol : OracleProtocolSpec} {StmtOut : Type}
     {inputOracles : OracleBundle}
     {outputOracles : OracleBundle}
     (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles)
@@ -109,7 +109,7 @@ example {StmtIn : Type}
 -- The oracle conclusion is the model soundness of the classical oracle model, with acceptance read
 -- from the verdict and the output oracle data of the outcome.
 example {I : Type} {StmtIn : Type}
-    {protocol : OracleProtocol} {StmtOut : Type} {A : I → Type}
+    {protocol : OracleProtocolSpec} {StmtOut : Type} {A : I → Type}
     {O : ∀ i, OracleInterface (A i)}
     {outputOracles : OracleBundle}
     (V : OracleVerifier protocol StmtIn StmtOut (.ofIndexed A O) outputOracles)
@@ -189,7 +189,7 @@ node, so the selected node varies with the author's output.
 -/
 
 /-- A public bit, then a challenge in `Fin 4` below either value of the bit. -/
-abbrev branchy : Protocol :=
+abbrev branchy : ProtocolSpec :=
   .liftBind (.message Bool) fun _ => .liftBind (.challenge (Fin 4)) fun _ => .pure ⟨⟩
 
 /-- The challenge node below the public bit `b`, with the bit as its full prefix. -/
@@ -210,11 +210,11 @@ theorem afterBit_node_ne : (afterBit true).node ≠ (afterBit false).node := by
 
 -- Disposition S4 also permits the selected node to depend on the author's output.
 example
-    (G : ∀ {t : Protocol}, (pathPrefix : Cursor.Spine branchy t) → PartialTranscriptAt plainRoles
+    (G : ∀ {t : ProtocolSpec}, (pathPrefix : Cursor.Spine branchy t) → PartialTranscriptAt plainRoles
       pathPrefix → Prop)
     (draw : QueryImpl (challengeSpec plainRoles branchy) ProbComp)
     (ε : ChallengeNode plainRoles branchy → ℝ≥0∞)
-    (hlocal : ∀ (a : PlainPos) (next : PlainPoly.B a → Protocol)
+    (hlocal : ∀ (a : PlainPos) (next : PlainPoly.B a → ProtocolSpec)
       (pathPrefix : Cursor.Spine branchy (.liftBind a next)) (h : owner plainRoles a = .receiver)
       (history : PartialTranscriptAt plainRoles pathPrefix),
       Pr{let x ← sampleAt plainRoles draw pathPrefix h}[¬ G pathPrefix history ∧
@@ -372,7 +372,7 @@ challenge node has error one quarter, and every path meets two of them.
 -/
 
 /-- Two challenges in `Fin 4`, one after the other. -/
-abbrev twoChallenges : Protocol :=
+abbrev twoChallenges : ProtocolSpec :=
   .liftBind (.challenge (Fin 4)) fun _ => .liftBind (.challenge (Fin 4)) fun _ => .pure ⟨⟩
 
 /-- Whether a challenge is zero. -/
@@ -581,7 +581,7 @@ example {P : PFunctor.{1, 0}} {roles : PFunctor.Lens P rolePoly} {protocol : Fre
 namespace AdaptiveChallenges
 
 /-- Two erased Boolean challenges have one fixed shape path. -/
-abbrev protocol : Protocol := .liftBind (.challenge Bool) (fun _ =>
+abbrev protocol : ProtocolSpec := .liftBind (.challenge Bool) (fun _ =>
   .liftBind (.challenge Bool) (fun _ => .pure ⟨⟩))
 
 /-- The first challenge comes from the ambient service. -/
@@ -675,7 +675,7 @@ challenges. An oracle-verifier API that exposes a prefix draw restricts it to th
 namespace OracleMessageDraw
 
 /-- A Boolean oracle message, then a Boolean challenge. -/
-abbrev protocol : OracleProtocol :=
+abbrev protocol : OracleProtocolSpec :=
   .liftBind (.oracle Bool OracleInterface.instDefault) fun _ =>
     .liftBind (.challenge Bool) fun _ => .pure ⟨⟩
 
@@ -728,7 +728,7 @@ def optionalAmbient : QueryImpl counter (OptionT ProbComp) where
 /-- Generic implication allows a target monad whose result universe is above its data. -/
 example {m : Type → Type 1} [Monad m] [LawfulMonad m] [EvalDistSemantics m]
     [LawfulEvalDistSemantics m]
-    {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol : Protocol}
+    {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol : ProtocolSpec}
     {StmtOut : Type}
     (V : Verifier ambient protocol StmtIn StmtOut) (H : QueryImpl (ambient + challengeSpec
       plainRoles protocol) m)
@@ -838,7 +838,7 @@ def handler : QueryImpl ambient (OptionT ProbComp) where
   toFun _ := failure
 
 /-- One public sender move. -/
-def protocol : Protocol := .liftBind (.message Unit) (fun _ => .pure ⟨⟩)
+def protocol : ProtocolSpec := .liftBind (.message Unit) (fun _ => .pure ⟨⟩)
 
 /-- The prover must obtain an impossible answer before sending. -/
 def prover : ProverStrategy ambient protocol (fun _ => Unit) := do

@@ -19,14 +19,14 @@ public import ArkLib.Data.MvPolynomial.EvalExcept
 import all Init.Data.Vector.FinRange
 
 /-!
-# Single round of the Sum-check Protocol
+# Single round of the Sum-check ProtocolSpec
 
 We define a single round of the sum-check protocol as a two-message oracle reduction. The simple
 round and its lifted form have perfect completeness and round-by-round knowledge soundness
 with error `deg / |R|` at every fixed prefix.
 `General.lean` composes the rounds into the full protocol.
 
-## Protocol Description
+## ProtocolSpec Description
 
 The sum-check protocol is parameterized by the following:
 - `R`: the underlying commutative semiring (for soundness, finite with `IsDomain R`)

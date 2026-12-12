@@ -41,7 +41,7 @@ also names the protocols that draw challenges from a subset.
 
 ## Main definitions
 
-* `Sumcheck.Relative.Codec.subsetRoundProtocol`: the shape of a round with the codec `C` and
+* `Sumcheck.Relative.Codec.subsetRoundProtocolSpec`: the shape of a round with the codec `C` and
   challenges in `Ch`, one message in `C.Msg` and then one challenge in `Ch`.
 * `Sumcheck.Relative.Summand.roundWithSubset`: the round with the codec `C` and challenges
   `ι c` for `c : Ch`, as a `Choreo` script.
@@ -77,13 +77,13 @@ variable {R : Type} [CommSemiring R] {deg : ℕ}
 
 /-- **The shape of a round with the codec `C` and challenges in `Ch`**: the prover sends a public
 message in `C.Msg`, then the verifier sends a challenge in `Ch`. At `Ch = R` it is
-`C.roundProtocol`, by definition (`Codec.subsetRoundProtocol_self`). -/
-abbrev Codec.subsetRoundProtocol (C : Codec R deg) (Ch : Type) : OracleProtocol :=
+`C.roundProtocolSpec`, by definition (`Codec.subsetRoundProtocolSpec_self`). -/
+abbrev Codec.subsetRoundProtocolSpec (C : Codec R deg) (Ch : Type) : OracleProtocolSpec :=
   .liftBind (.message C.Msg) fun _ => .liftBind (.challenge Ch) fun _ => .pure ()
 
-/-- At `Ch = R`, the shape of a round with challenges in `Ch` is `C.roundProtocol`. -/
-theorem Codec.subsetRoundProtocol_self (C : Codec R deg) :
-    C.subsetRoundProtocol R = C.roundProtocol :=
+/-- At `Ch = R`, the shape of a round with challenges in `Ch` is `C.roundProtocolSpec`. -/
+theorem Codec.subsetRoundProtocolSpec_self (C : Codec R deg) :
+    C.subsetRoundProtocolSpec R = C.roundProtocolSpec :=
   rfl
 
 namespace Summand
@@ -124,7 +124,7 @@ At `Ch = R` and `ι = Function.Embedding.refl R` it is `S.roundWith D C k W` by 
 (`roundWithSubset_refl`). -/
 def roundWithSubset (k : ℕ) (W : Type := Unit) :
     Choreo.OracleScript (R × S.Stmt (k + 1)) (S.Oracle (k + 1)) (R × S.Stmt k) (S.Oracle k)
-      (C.subsetRoundProtocol Ch) W W :=
+      (C.subsetRoundProtocolSpec Ch) W W :=
   protocol
     input (t, x), oracles o
     prover sends msg : C.Msg := C.encode (roundMessage deg D (S.poly x o))
@@ -203,7 +203,7 @@ when the codec is lawful for the grid rule, for every challenge oracle `oracle`,
 stateless: the reduction is complete with error `0` (`roundWithSubset_perfectlyComplete`). -/
 theorem roundWithSubset_completeness (hC : C.Lawful (Rule.grid D)) (k : ℕ) {W : Type}
     (inv : (k : ℕ) → S.Stmt k → (S.Oracle k).Data → W → Prop) (hinv : S.IsFixInvariantOn ι inv)
-    (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles (C.subsetRoundProtocol Ch))) :
+    (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles (C.subsetRoundProtocolSpec Ch))) :
     (Choreo.oracleReduction (S.roundWithSubset D C ι k W)).completeness oracle
       (S.relation D inv (k + 1)) (S.relation D inv k) 0 :=
   (S.roundWithSubset_perfectlyComplete D C ι hC k inv hinv).completeness oracle
@@ -223,7 +223,7 @@ two agree at `ι c`, which has probability at most `deg / |Ch|`
 (`Probability.prob_agreement_embedding_of_sum_ne`). The theorem assumes nothing of the codec. -/
 theorem roundWithSubset_rbrSoundness (k : ℕ) :
     (Choreo.oracleVerifier (S.roundWithSubset D C ι k)).rbrSoundness (S.language D (k + 1))
-      (S.language D k) ⟨Choreo.uniformDraw (C.subsetRoundProtocol Ch)⟩
+      (S.language D k) ⟨Choreo.uniformDraw (C.subsetRoundProtocolSpec Ch)⟩
       (fun _ => (((deg : ℝ≥0) / Fintype.card Ch : ℝ≥0) : ℝ≥0∞)) := by
   refine RBRSoundnessTree.oracleVerifier_rbrSoundness _ _ _ _ _ fun ⟨⟨t, x⟩, o⟩ hfalse => ?_
   refine .messageKeep fun msg => ?_

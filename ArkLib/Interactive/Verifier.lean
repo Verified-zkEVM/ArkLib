@@ -5,7 +5,7 @@ Authors: Quang Dao
 -/
 module
 
-public import ArkLib.Interactive.Protocol
+public import ArkLib.Interactive.ProtocolSpec
 public import VCVio.OracleComp.OracleComp
 
 /-!
@@ -39,7 +39,7 @@ open PFunctor FreeM Interaction.TwoParty.Lens OracleComp
 the input statement and the transcript, it may query `ambient`, and it rejects or outputs a
 statement of type `StmtOut`. -/
 structure Verifier {ι : Type} (ambient : OracleSpec.{0, 0} ι)
-    (protocol : Protocol) (StmtIn : Type) (StmtOut : Type) where
+    (protocol : ProtocolSpec) (StmtIn : Type) (StmtOut : Type) where
   /-- The decision on the input statement and the transcript. -/
   verify : StmtIn → Transcript protocol → OptionT (OracleComp ambient) StmtOut
 
@@ -47,7 +47,7 @@ structure Verifier {ι : Type} (ambient : OracleSpec.{0, 0} ι)
 interaction still takes place after a rejected statement and the decision then rejects
 (`Verifier.onAccept_run_none`). -/
 def Verifier.onAccept {ι : Type} {ambient : OracleSpec.{0, 0} ι}
-    {protocol : Protocol} {T U : Type} (V : Verifier ambient protocol T U) :
+    {protocol : ProtocolSpec} {T U : Type} (V : Verifier ambient protocol T U) :
     Verifier ambient protocol (Option T) U where
   verify mid tr := match mid with
     | none => failure

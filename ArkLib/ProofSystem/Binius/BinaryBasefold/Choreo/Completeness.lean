@@ -179,7 +179,7 @@ theorem commitBlock_perfectlyComplete (r : Fin (ϑ * (k + 1)) → L) {b : ℕ} (
   rw [commitBlock_eq_repeatUp]
   refine PerfectlyComplete.repeatUp (m := .oracle) (T := fun j => L × (Fin (ϑ * b + j) → L))
     (B := fun _ => (historySlot L b).bundle) (W := fun _ => Input L 1 (ϑ * (k + 1)))
-    (p := fun _ => roundProtocol L) ϑ (body := fun j y => sumcheckRound r (ϑ * b + j) y)
+    (p := fun _ => roundProtocolSpec L) ϑ (body := fun j y => sumcheckRound r (ϑ * b + j) y)
     (fun j => claimRel β ϑ r (ϑ * b + j) b)
     (fun j => sumcheckRound_perfectlyComplete r ?_ (Nat.le_add_right _ _)) ?_
   · have := j.isLt
@@ -216,7 +216,7 @@ theorem finalBlock_perfectlyComplete (r : Fin (ϑ * (k + 1)) → L) :
   rw [finalBlock_eq_repeatUp]
   refine PerfectlyComplete.repeatUp (m := .oracle) (T := fun j => L × (Fin (ϑ * k + j) → L))
     (B := fun _ => (historySlot L k).bundle) (W := fun _ => Input L 1 (ϑ * (k + 1)))
-    (p := fun _ => roundProtocol L) ϑ (body := fun j y => sumcheckRound r (ϑ * k + j) y)
+    (p := fun _ => roundProtocolSpec L) ϑ (body := fun j y => sumcheckRound r (ϑ * k + j) y)
     (fun j => claimRel β ϑ r (ϑ * k + j) k)
     (fun j => sumcheckRound_perfectlyComplete r ?_ (Nat.le_add_right _ _)) ?_
   · have := j.isLt
@@ -297,7 +297,7 @@ theorem closing_perfectlyComplete (hβ : ∀ j < ϑ * (k + 1), subspaceVanishing
         verifier runs _ := queryPhase β w r' c v
         output () :
       OracleScript (L × (Fin (ϑ * (k + 1)) → L) × L) (historySlot L k).bundle Unit
-        OracleBundle.empty (queryProtocol (ϑ * (k + 1) + R) γ) (Input L 1 (ϑ * (k + 1)))
+        OracleBundle.empty (queryProtocolSpec (ϑ * (k + 1) + R) γ) (Input L 1 (ϑ * (k + 1)))
         (Input L 1 (ϑ * (k + 1)))))
       (finalRel β ϑ r k) Set.univ := by
   rintro ⟨⟨s', r', c⟩, w⟩ t ⟨hs, hc, hw⟩ obs hobs
@@ -338,7 +338,7 @@ theorem basefold_perfectlyComplete (hβ : ∀ j < ϑ * (k + 1), subspaceVanishin
   rintro ⟨⟨s, r⟩, w⟩ t ⟨hs, hw⟩ obs hobs
   have h := PerfectlyComplete.repeatUp (m := .oracle) (T := fun b => L × (Fin (ϑ * b) → L))
     (B := fun b => (historySlot L b).bundle) (W := fun _ => Input L 1 (ϑ * (k + 1)))
-    (p := fun _ => blockProtocol L ϑ) k (body := fun b y => commitBlock β r b y)
+    (p := fun _ => blockProtocolSpec L ϑ) k (body := fun b y => commitBlock β r b y)
     (fun b => claimRel β ϑ r (ϑ * b) b)
     (fun b => commitBlock_perfectlyComplete r b.isLt.le)
     ((finalBlock_perfectlyComplete r).bind (closing_perfectlyComplete hβ R γ r))
@@ -354,7 +354,7 @@ theorem basefold_perfectlyComplete (hβ : ∀ j < ϑ * (k + 1), subspaceVanishin
 (`basefold_perfectlyComplete`). -/
 theorem basefold_completeness (hβ : ∀ j < ϑ * (k + 1), subspaceVanishing β j (β j) ≠ 0)
     (R γ : ℕ)
-    (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles (basefoldProtocol L ϑ k R γ))) :
+    (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles (basefoldProtocolSpec L ϑ k R γ))) :
     (Choreo.oracleReduction (basefold β (ϑ := ϑ) (k := k) R γ)).completeness oracle
       (inputRel β) Set.univ 0 :=
   (basefold_perfectlyComplete hβ R γ).completeness oracle

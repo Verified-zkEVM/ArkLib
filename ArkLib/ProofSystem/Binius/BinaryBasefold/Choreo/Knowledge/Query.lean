@@ -200,7 +200,7 @@ def ClosingBadEvent (r : Fin (ϑ * (k + 1)) → L) (R γ : ℕ)
 challenge. -/
 def closingBadEvents (r : Fin (ϑ * (k + 1)) → L) (R γ : ℕ)
     (x : (L × (Fin (ϑ * (k + 1)) → L) × L) × (historySlot L k).bundle.Data) :
-    BadEventTree oracleRoles (queryProtocol (ϑ * (k + 1) + R) γ) :=
+    BadEventTree oracleRoles (queryProtocolSpec (ϑ * (k + 1) + R) γ) :=
   .oracleChallenge (ClosingBadEvent β r R γ x) fun _ => .done
 
 /-- **The bound on the query challenge** (D18, section 7.4, item 4).

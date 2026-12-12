@@ -50,7 +50,7 @@ open PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec
 
 namespace OracleVerifier
 
-variable {StmtIn : Type} {protocol : OracleProtocol}
+variable {StmtIn : Type} {protocol : OracleProtocolSpec}
   {StmtOut : Type} {inputOracles : OracleBundle} {outputOracles : OracleBundle}
   {ProverOut : OracleTranscript protocol → Type}
 

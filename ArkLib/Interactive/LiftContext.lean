@@ -111,7 +111,7 @@ def Generic.ProverStrategy.liftContext {P : PFunctor.{uA, 0}} {roles : PFunctor.
   Strategy.mapOutput (lens.lift stmt wit) (prover (proj stmt) (lens.proj stmt wit))
 
 /-- Decide with the inner verifier on the projected statement and lift an accepted output. -/
-def Verifier.liftContext {ι : Type} {ambient : OracleSpec.{0, 0} ι} {protocol : Protocol}
+def Verifier.liftContext {ι : Type} {ambient : OracleSpec.{0, 0} ι} {protocol : ProtocolSpec}
     {OuterIn : Type} {InnerIn : Type} {OuterOut InnerOut : Type}
     (lens : StatementLens protocol OuterIn InnerIn OuterOut InnerOut)
     (V : Verifier ambient protocol InnerIn InnerOut) : Verifier ambient protocol OuterIn
@@ -119,7 +119,7 @@ def Verifier.liftContext {ι : Type} {ambient : OracleSpec.{0, 0} ι} {protocol 
   verify stmt tr := lens.lift stmt tr.path <$> V.verify (lens.proj stmt) tr
 
 /-- Lift both parties of a reduction along a context lens. -/
-def Reduction.liftContext {ι : Type} {ambient : OracleSpec.{0, 0} ι} {protocol : Protocol}
+def Reduction.liftContext {ι : Type} {ambient : OracleSpec.{0, 0} ι} {protocol : ProtocolSpec}
     {OuterIn InnerIn OuterWit InnerWit OuterStmtOut InnerStmtOut OuterWitOut InnerWitOut : Type}
     (lens : ContextLens plainRoles protocol OuterIn InnerIn OuterWit InnerWit OuterStmtOut
       InnerStmtOut OuterWitOut InnerWitOut)
@@ -132,7 +132,7 @@ def Reduction.liftContext {ι : Type} {ambient : OracleSpec.{0, 0} ι} {protocol
 
 /-- Running against a prover with a mapped output maps the prover output of the outcome. -/
 theorem Verifier.run_mapOutput {ι : Type} {ambient : OracleSpec.{0, 0} ι}
-    {protocol : Protocol} {StmtIn : Type} {StmtOut : Type} {A B : Transcript
+    {protocol : ProtocolSpec} {StmtIn : Type} {StmtOut : Type} {A B : Transcript
       protocol → Type}
     (V : Verifier ambient protocol StmtIn StmtOut) (stmt : StmtIn) (f : ∀ tr, A tr → B tr)
     (p : ProverStrategy ambient protocol A) :
@@ -155,7 +155,7 @@ theorem Verifier.run_mapOutput {ι : Type} {ambient : OracleSpec.{0, 0} ι}
 /-- A lifted verifier's run against any prover is the inner run on the projected statement,
 with an accepted output lifted. -/
 theorem Verifier.liftContext_run {ι : Type} {ambient : OracleSpec.{0, 0} ι}
-    {protocol : Protocol} {OuterIn : Type} {InnerIn : Type}
+    {protocol : ProtocolSpec} {OuterIn : Type} {InnerIn : Type}
     {OuterOut InnerOut : Type} {ProverOut : Transcript protocol → Type}
     (lens : StatementLens protocol OuterIn InnerIn OuterOut InnerOut)
     (V : Verifier ambient protocol InnerIn InnerOut) (stmt : OuterIn) (p : ProverStrategy
@@ -175,7 +175,7 @@ theorem Verifier.liftContext_run {ι : Type} {ambient : OracleSpec.{0, 0} ι}
 
 /-- An inner output statement is compatible with an inner input statement at a path when the
 decision can return it on some transcript with that path. -/
-def Verifier.Compatible {ι : Type} {ambient : OracleSpec.{0, 0} ι} {protocol : Protocol}
+def Verifier.Compatible {ι : Type} {ambient : OracleSpec.{0, 0} ι} {protocol : ProtocolSpec}
     {StmtIn : Type} {StmtOut : Type} (V : Verifier ambient protocol StmtIn StmtOut)
       (stmt : StmtIn) (path : Path protocol)
     (t : StmtOut) : Prop :=
@@ -183,7 +183,7 @@ def Verifier.Compatible {ι : Type} {ambient : OracleSpec.{0, 0} ι} {protocol :
 
 /-- Every accepted output of a run is compatible with its input statement. -/
 theorem Verifier.compatible_of_mem_support_run {ι : Type} {ambient : OracleSpec.{0, 0} ι}
-    {protocol : Protocol} {StmtIn : Type} {StmtOut : Type} {ProverOut : Transcript
+    {protocol : ProtocolSpec} {StmtIn : Type} {StmtOut : Type} {ProverOut : Transcript
       protocol → Type}
     (V : Verifier ambient protocol StmtIn StmtOut) (stmt : StmtIn) (p : ProverStrategy ambient
       protocol ProverOut)
@@ -197,7 +197,7 @@ theorem Verifier.compatible_of_mem_support_run {ι : Type} {ambient : OracleSpec
 /-- Every accepted output with positive acceptance probability is compatible with its input
 statement. -/
 theorem Verifier.compatible_of_mem_support_simulateQ {ι σ : Type} {ambient : OracleSpec ι}
-    {protocol : Protocol} {StmtIn : Type} {StmtOut : Type} (V : Verifier ambient
+    {protocol : ProtocolSpec} {StmtIn : Type} {StmtOut : Type} (V : Verifier ambient
       protocol StmtIn StmtOut)
     (impl : QueryImpl ambient (StateT σ ProbComp)) (stmt : StmtIn) (tr : Transcript
       protocol)
@@ -422,7 +422,7 @@ theorem prEvent_le_map_of_support {α β : Type} (mx : ProbComp α) (f : α → 
 
 section Plain
 
-variable {ι σ : Type} {ambient : OracleSpec ι} {protocol : Protocol}
+variable {ι σ : Type} {ambient : OracleSpec ι} {protocol : ProtocolSpec}
   {OuterIn : Type} {InnerIn : Type} {OuterOut InnerOut : Type}
 
 /-- The lifted decision accepts with positive probability exactly when the inner decision
@@ -459,7 +459,7 @@ private theorem Verifier.liftContext_liftWorld_coins
 /-- Run the inner reduction on the projected input. The witness lens maps the prover output,
 and the statement lens lifts each accepted output. -/
 theorem Reduction.liftContext_runOutcome {ι : Type} {ambient : OracleSpec.{0, 0} ι}
-    {protocol : Protocol}
+    {protocol : ProtocolSpec}
     {OuterIn InnerIn OuterWit InnerWit OuterStmtOut InnerStmtOut OuterWitOut InnerWitOut : Type}
     (lens : ContextLens plainRoles protocol OuterIn InnerIn OuterWit InnerWit OuterStmtOut
       InnerStmtOut OuterWitOut InnerWitOut)

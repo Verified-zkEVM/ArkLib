@@ -40,7 +40,7 @@ def noOutputMap (In : OracleBundle) : OracleMap In noOutputs where
   law _ q := q.1.elim
 
 /-- A public `Bool`, a pair oracle, a challenge, and a final pair oracle. -/
-def protocol : OracleProtocol :=
+def protocol : OracleProtocolSpec :=
   .liftBind (.message Bool) (fun _ =>
     .liftBind (.oracle (Nat × Nat) firstInterface) (fun _ =>
       .liftBind (.challenge Nat) (fun _ => pairSend)))
@@ -194,15 +194,15 @@ The prefix sends one pair oracle and samples a challenge; the suffix always send
 oracle. The challenge preserves the shape and changes the suffix verdict. -/
 
 /-- One pair oracle, then a challenge. -/
-def firstProtocol : OracleProtocol :=
+def firstProtocolSpec : OracleProtocolSpec :=
   .liftBind (.oracle (Nat × Nat) firstInterface) (fun _ =>
     .liftBind (.challenge Nat) (fun _ => .pure ⟨⟩))
 
 /-- The prefix followed by one more pair oracle. -/
-abbrev combined : OracleProtocol := firstProtocol.append (fun _ => pairSend)
+abbrev combined : OracleProtocolSpec := firstProtocolSpec.append (fun _ => pairSend)
 
 /-- The prefix bundle on its only path. -/
-abbrev prefixBundle := pathBundle inputs firstProtocol ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩
+abbrev prefixBundle := pathBundle inputs firstProtocolSpec ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩
 
 /-- The suffix bundle on its only path. -/
 abbrev suffixBundle := pathBundle inputs pairSend ⟨⟨⟩, ⟨⟩⟩
@@ -210,7 +210,7 @@ abbrev suffixBundle := pathBundle inputs pairSend ⟨⟨⟩, ⟨⟩⟩
 /-- The prefix decision reads its sent oracle and the input. It passes the sent answer on, or
 rejects. Its output map forwards the input. -/
 def firstVerifier (proceed : Bool) :
-    OracleVerifier firstProtocol Unit Nat inputs inputs where
+    OracleVerifier firstProtocolSpec Unit Nat inputs inputs where
   verify _ v := by
     rcases v with ⟨⟨⟩, _, ⟨⟩⟩
     change OptionT (OracleComp prefixBundle.spec) Nat
@@ -236,7 +236,7 @@ def compatible (proceed : Bool) :
     OracleVerifier.OutputCompatibility (firstVerifier proceed) (fun _ => secondVerifier) where
   outputMap stmt v :=
     (secondVerifier.outputMap 0
-      (Generic.Transcript.split firstProtocol (fun _ => pairSend) v).2).comp
+      (Generic.Transcript.split firstProtocolSpec (fun _ => pairSend) v).2).comp
       (OracleVerifier.suffixRoute (firstVerifier proceed) stmt v)
   agrees _ _ _ _ _ := rfl
 
@@ -247,7 +247,7 @@ def verifier (proceed : Bool) :=
 /-- The prefix prover requests 10, sends `(11, hidden)`, receives the challenge, requests 14, and
 passes on the challenge and `hidden` plus the answer. -/
 def firstProver (hidden : Nat) :
-    OracleProverStrategy unifSpec firstProtocol (fun _ => Nat × Nat) := do
+    OracleProverStrategy unifSpec firstProtocolSpec (fun _ => Nat × Nat) := do
   let _ ← request 10
   pure ⟨(11, hidden), pure fun (challenge : Nat) => do
     let response ← request 14
@@ -357,15 +357,15 @@ example : True := by
 /-! ### A sampled first suffix move follows the prefix and precedes the prover response -/
 
 /-- The prefix sends a public `Unit`. -/
-def firstPublic : OracleProtocol :=
+def firstPublic : OracleProtocolSpec :=
   .liftBind (.message Unit) (fun _ => .pure ⟨⟩)
 
 /-- The suffix samples one challenge. -/
-def secondPublic : OracleProtocol :=
+def secondPublic : OracleProtocolSpec :=
   .liftBind (.challenge Nat) (fun _ => .pure ⟨⟩)
 
 /-- The public prefix followed by the sampled suffix. -/
-abbrev combinedPublic : OracleProtocol := firstPublic.append (fun _ => secondPublic)
+abbrev combinedPublic : OracleProtocolSpec := firstPublic.append (fun _ => secondPublic)
 
 /-- The prefix decision decides 9. -/
 def firstPublicVerifier :

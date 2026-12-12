@@ -60,16 +60,16 @@ def h : Input F 2 2 :=
   ⟨CMvPolynomial.X 0 * CMvPolynomial.X 1, by decide +kernel⟩
 
 /-- The challenge handler of `drawEqPoint`, which answers `τ`. -/
-def tauChallenge (τ : Fin 2 → F) (c : ChallengeNode oracleRoles (eqPointProtocol F 2)) :
-    Id (challengeSpec oracleRoles (eqPointProtocol F 2) c) :=
+def tauChallenge (τ : Fin 2 → F) (c : ChallengeNode oracleRoles (eqPointProtocolSpec F 2)) :
+    Id (challengeSpec oracleRoles (eqPointProtocolSpec F 2) c) :=
   match c with
   | ⟨.inl _, _⟩ => pure τ
   | ⟨.inr ⟨_, c⟩, _⟩ => nomatch c
 
 /-- The challenge handler of one Sum-check round over `G.eqWeighted`, with degree bound `3`,
 which answers `r`. -/
-def roundChallenge (r : F) (c : ChallengeNode oracleRoles (roundProtocol F 3)) :
-    Id (challengeSpec oracleRoles (roundProtocol F 3) c) :=
+def roundChallenge (r : F) (c : ChallengeNode oracleRoles (roundProtocolSpec F 3)) :
+    Id (challengeSpec oracleRoles (roundProtocolSpec F 3) c) :=
   match c with
   | ⟨.inl ⟨⟩, h⟩ => nomatch h
   | ⟨.inr ⟨_, .inl ⟨⟩⟩, _⟩ => pure r
@@ -84,7 +84,7 @@ oracle polynomial `p`, with the point `τ`. The result is the output claim about
 def runDrawEqPoint (p : Input F 2 2) (τ : Fin 2 → F) :
     Option ((F × G.eqWeighted.Stmt 2) × (G.eqWeighted.Oracle 2).Data) :=
   (simulateQ (coins + (⟨tauChallenge τ⟩ :
-      QueryImpl (challengeSpec oracleRoles (eqPointProtocol F 2)) Id))
+      QueryImpl (challengeSpec oracleRoles (eqPointProtocolSpec F 2)) Id))
     ((Choreo.oracleReduction (G.drawEqPoint 2)).runOutcome () p ())).2.2
 
 /-- Run the honest prover of one Sum-check round over `G.eqWeighted` against its verifier on the
@@ -93,7 +93,7 @@ def runRound (k : ℕ) (t : F) (x : G.eqWeighted.Stmt (k + 1))
     (o : (G.eqWeighted.Oracle (k + 1)).Data) (r : F) :
     Option ((F × G.eqWeighted.Stmt k) × (G.eqWeighted.Oracle k).Data) :=
   (simulateQ (coins + (⟨roundChallenge r⟩ :
-      QueryImpl (challengeSpec oracleRoles (roundProtocol F 3)) Id))
+      QueryImpl (challengeSpec oracleRoles (roundProtocolSpec F 3)) Id))
     ((Choreo.oracleReduction (G.eqWeighted.round ![0, 1] k)).runOutcome (t, x) o ())).2.2
 
 /-- Run `drawEqPoint` with the point `τ`, then two Sum-check rounds over `G.eqWeighted`
@@ -170,7 +170,7 @@ def run (p : Input F 2 2) (τ : Fin 2 → F) :
 /-! ### Security -/
 
 /-- Perfect completeness of `drawEqPoint` over `G`, with no prover state. -/
-example (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles (eqPointProtocol F 2))) :
+example (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles (eqPointProtocolSpec F 2))) :
     (Choreo.oracleReduction (G.drawEqPoint 2)).completeness oracle
       (G.zeroCheckRelation (⊤ : (k : ℕ) → G.Stmt k → (G.Oracle k).Data → Unit → Prop) 2)
       (G.eqWeighted.relation ![0, 1] (fun k x o w => (⊤ : (k : ℕ) → G.Stmt k →

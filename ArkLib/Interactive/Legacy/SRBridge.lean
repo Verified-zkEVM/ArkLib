@@ -23,9 +23,9 @@ the selected path. The input statement, challenge answers and move budget are pr
 
 namespace Interactive.Legacy
 
-open PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec ProtocolSpec
+open PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec _root_.ProtocolSpec
 
-variable {StmtIn Salt T W : Type} {n : ℕ} {pSpec : ProtocolSpec n}
+variable {StmtIn Salt T W : Type} {n : ℕ} {pSpec : _root_.ProtocolSpec n}
   {Out : StmtIn → Path (saltedProtocol Salt pSpec) → Type}
 
 local notation "K" => keyedChallengeSpec StmtIn (saltedProtocol Salt pSpec)

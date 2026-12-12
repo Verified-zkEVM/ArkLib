@@ -73,7 +73,7 @@ on the fiber to `c_{i+ϑ}`. At the end it checks `c_ℓ = c`.
 
 ## Main definitions
 
-* `roundProtocol`, `blockProtocol`, `finalProtocol`, `queryProtocol`, `basefoldProtocol`: the
+* `roundProtocolSpec`, `blockProtocolSpec`, `finalProtocolSpec`, `queryProtocolSpec`, `basefoldProtocolSpec`: the
   protocols of a round, a block with its commitment, the last block, the query step and the whole
   construction.
 * `sumcheckRound r i`: round `i` of Sum-check on `eq̃(r, X) · t(X)`.
@@ -116,7 +116,7 @@ on the fiber to `c_{i+ϑ}`. At the end it checks `c_ℓ = c`.
   `Sumcheck.Relative.Summand.round`. There, the round message is a function of the statement and
   of the oracle data. Here, the honest round polynomial is a function of the witness `t`, and the
   oracle is a committed word, not the polynomial. The round has the protocol of Sum-check,
-  `Sumcheck.Relative.roundProtocol L 2`, and the same check `"sum"`.
+  `Sumcheck.Relative.roundProtocolSpec L 2`, and the same check `"sum"`.
 * **One witness.** The prover's witness is the multilinear `t` throughout. It recomputes the round
   polynomials and the folded words from `t` and the challenges (`honestMessage`, `honestWord`).
 * **The words.** The committed words are those of FRI (`Fri.Choreo.historySlot`,
@@ -133,7 +133,7 @@ on the fiber to `c_{i+ϑ}`. At the end it checks `c_ℓ = c`.
   Outside this range the honest prover need not pass. With `β = 0`, for example, the two points of
   a fiber coincide.
 * **Evaluation.** `Choreo.eval` of a whole `repeat` loop needs a decomposition of the transcripts
-  of `repeatProtocol`, which `ArkLib.Interactive.Choreo.Repeat` does not provide. The evaluation
+  of `repeatProtocolSpec`, which `ArkLib.Interactive.Choreo.Repeat` does not provide. The evaluation
   lemmas therefore cover the pieces: a round (`eval_sumcheckRound`), the query phase
   (`eval_queryPhase`) and the closing steps (`eval_basefold_closing`). The expansion lemmas connect
   them to the blocks.
@@ -176,32 +176,32 @@ variable {L : Type} [Field L] [DecidableEq L]
 variable (L) in
 /-- The protocol of a Sum-check round: the round polynomial, a message of degree at most `2`, then
 a challenge in `L`. -/
-abbrev roundProtocol : OracleProtocol :=
-  Sumcheck.Relative.roundProtocol L 2
+abbrev roundProtocolSpec : OracleProtocolSpec :=
+  Sumcheck.Relative.roundProtocolSpec L 2
 
 variable (L) in
 /-- The protocol of a block with its commitment: `ϑ` Sum-check rounds, then a word `L → L`. -/
-abbrev blockProtocol (ϑ : ℕ) : OracleProtocol :=
-  repeatProtocol (fun _ => roundProtocol L) ϑ
-    (OracleProtocol.oracle (L → L) OracleInterface.instFunction OracleProtocol.done)
+abbrev blockProtocolSpec (ϑ : ℕ) : OracleProtocolSpec :=
+  repeatProtocolSpec (fun _ => roundProtocolSpec L) ϑ
+    (OracleProtocolSpec.oracle (L → L) OracleInterface.instFunction OracleProtocolSpec.done)
 
 variable (L) in
 /-- The protocol of the last block: `ϑ` Sum-check rounds, then the final value `c` in the
 clear. -/
-abbrev finalProtocol (ϑ : ℕ) : OracleProtocol :=
-  repeatProtocol (fun _ => roundProtocol L) ϑ
-    (OracleProtocol.message L fun _ => OracleProtocol.done)
+abbrev finalProtocolSpec (ϑ : ℕ) : OracleProtocolSpec :=
+  repeatProtocolSpec (fun _ => roundProtocolSpec L) ϑ
+    (OracleProtocolSpec.message L fun _ => OracleProtocolSpec.done)
 
 /-- The protocol of the query step: one challenge, `γ` points of `B_n`. -/
-abbrev queryProtocol (n γ : ℕ) : OracleProtocol :=
-  OracleProtocol.challenge (Fin γ → Fin n → Fin 2) OracleProtocol.done
+abbrev queryProtocolSpec (n γ : ℕ) : OracleProtocolSpec :=
+  OracleProtocolSpec.challenge (Fin γ → Fin n → Fin 2) OracleProtocolSpec.done
 
 variable (L) in
 /-- **The protocol of Binary Basefold**: `k` blocks with their commitments, the last block, then
 the query points. -/
-abbrev basefoldProtocol (ϑ k R γ : ℕ) : OracleProtocol :=
-  repeatProtocol (fun _ => blockProtocol L ϑ) k
-    (FreeM.append (finalProtocol L ϑ) fun _ => queryProtocol (ϑ * (k + 1) + R) γ)
+abbrev basefoldProtocolSpec (ϑ k R γ : ℕ) : OracleProtocolSpec :=
+  repeatProtocolSpec (fun _ => blockProtocolSpec L ϑ) k
+    (FreeM.append (finalProtocolSpec L ϑ) fun _ => queryProtocolSpec (ϑ * (k + 1) + R) γ)
 
 /-! ### The rounds -/
 
@@ -211,7 +211,7 @@ The prover sends the honest round polynomial `hᵢ` (`honestMessage`). The verif
 `hᵢ(0) + hᵢ(1) = sᵢ`, sends `r'ᵢ` and outputs the claim `hᵢ(r'ᵢ)` with `r'ᵢ` appended to the
 challenges. The oracles are forwarded. -/
 def sumcheckRound {ℓ : ℕ} (r : Fin ℓ → L) (i : ℕ) {B : OracleBundle} :
-    OracleScript (L × (Fin i → L)) B (L × (Fin (i + 1) → L)) B (roundProtocol L)
+    OracleScript (L × (Fin i → L)) B (L × (Fin (i + 1) → L)) B (roundProtocolSpec L)
       (Input L 1 ℓ) (Input L 1 ℓ) :=
   protocol
     input (s, r'), oracles w, witness t
@@ -240,7 +240,7 @@ step 2 of the evaluation IOP, line 6, with the word folded at line 4). The histo
 words becomes the history of `b + 2`. -/
 def commitBlock (r : Fin (ϑ * (k + 1)) → L) (b : ℕ) :
     OracleScript (L × (Fin (ϑ * b) → L)) (historySlot L b).bundle
-      (L × (Fin (ϑ * (b + 1)) → L)) (historySlot L (b + 1)).bundle (blockProtocol L ϑ)
+      (L × (Fin (ϑ * (b + 1)) → L)) (historySlot L (b + 1)).bundle (blockProtocolSpec L ϑ)
       (Input L 1 (ϑ * (k + 1))) (Input L 1 (ϑ * (k + 1))) :=
   protocol
     input x
@@ -255,7 +255,7 @@ final value `c = f⁽ℓ⁾(0, …, 0)` in the clear ([DP24], Construction 4.12,
 output statement is the final claim `s_ℓ`, all `ℓ` challenges and `c`. -/
 def finalBlock (r : Fin (ϑ * (k + 1)) → L) :
     OracleScript (L × (Fin (ϑ * k) → L)) (historySlot L k).bundle
-      (L × (Fin (ϑ * (k + 1)) → L) × L) (historySlot L k).bundle (finalProtocol L ϑ)
+      (L × (Fin (ϑ * (k + 1)) → L) × L) (historySlot L k).bundle (finalProtocolSpec L ϑ)
       (Input L 1 (ϑ * (k + 1))) (Input L 1 (ϑ * (k + 1))) :=
   protocol
     input x
@@ -272,7 +272,7 @@ the history of `b + 1` words becomes the history of `b + 2`. It is the tail of `
 def commitTail (b : ℕ) :
     OracleScript (L × (Fin (ϑ * b + ϑ) → L)) (historySlot L b).bundle
       (L × (Fin (ϑ * (b + 1)) → L)) (historySlot L (b + 1)).bundle
-      (OracleProtocol.oracle (L → L) OracleInterface.instFunction OracleProtocol.done)
+      (OracleProtocolSpec.oracle (L → L) OracleInterface.instFunction OracleProtocolSpec.done)
       (Input L 1 (ϑ * (k + 1))) (Input L 1 (ϑ * (k + 1))) :=
   protocol
     input (s, r'), oracles w, witness t
@@ -285,7 +285,7 @@ all `ℓ` challenges and `c`. It is the tail of `finalBlock` (`finalBlock_eq_rep
 def finalTail :
     OracleScript (L × (Fin (ϑ * k + ϑ) → L)) (historySlot L k).bundle
       (L × (Fin (ϑ * (k + 1)) → L) × L) (historySlot L k).bundle
-      (OracleProtocol.message L fun _ => OracleProtocol.done)
+      (OracleProtocolSpec.message L fun _ => OracleProtocolSpec.done)
       (Input L 1 (ϑ * (k + 1))) (Input L 1 (ϑ * (k + 1))) :=
   protocol
     input (s, r'), oracles w, witness t
@@ -297,7 +297,7 @@ theorem commitBlock_eq_repeatUp (r : Fin (ϑ * (k + 1)) → L) (b : ℕ) :
     commitBlock β r b = fun x =>
       Choreo.repeatUp (m := .oracle) (T := fun j => L × (Fin (ϑ * b + j) → L))
         (B := fun _ => (historySlot L b).bundle)
-        (W := fun _ => Input L 1 (ϑ * (k + 1))) (p := fun _ => roundProtocol L) ϑ
+        (W := fun _ => Input L 1 (ϑ * (k + 1))) (p := fun _ => roundProtocolSpec L) ϑ
         (fun j y => sumcheckRound r (ϑ * b + j) y) (commitTail β (k := k) b) x :=
   rfl
 
@@ -307,7 +307,7 @@ theorem finalBlock_eq_repeatUp (r : Fin (ϑ * (k + 1)) → L) :
     finalBlock β r = fun x =>
       Choreo.repeatUp (m := .oracle) (T := fun j => L × (Fin (ϑ * k + j) → L))
         (B := fun _ => (historySlot L k).bundle)
-        (W := fun _ => Input L 1 (ϑ * (k + 1))) (p := fun _ => roundProtocol L) ϑ
+        (W := fun _ => Input L 1 (ϑ * (k + 1))) (p := fun _ => roundProtocolSpec L) ϑ
         (fun j y => sumcheckRound r (ϑ * k + j) y)
         (protocol
           input (s, r'), oracles w, witness t
@@ -321,7 +321,7 @@ theorem finalBlock_eq_repeatUp_finalTail (r : Fin (ϑ * (k + 1)) → L) :
     finalBlock β r = fun x =>
       Choreo.repeatUp (m := .oracle) (T := fun j => L × (Fin (ϑ * k + j) → L))
         (B := fun _ => (historySlot L k).bundle)
-        (W := fun _ => Input L 1 (ϑ * (k + 1))) (p := fun _ => roundProtocol L) ϑ
+        (W := fun _ => Input L 1 (ϑ * (k + 1))) (p := fun _ => roundProtocolSpec L) ϑ
         (fun j y => sumcheckRound r (ϑ * k + j) y) (finalTail β) x :=
   rfl
 
@@ -443,7 +443,7 @@ value `c`, with the `k + 1` committed words `w`. The verifier checks `s' = eq̃(
 after `finalBlock` (`basefold_eq_repeatUp_closingSteps`). -/
 def closingSteps (r : Fin (ϑ * (k + 1)) → L) (R γ : ℕ) :
     OracleScript (L × (Fin (ϑ * (k + 1)) → L) × L) (historySlot L k).bundle Unit
-      OracleBundle.empty (queryProtocol (ϑ * (k + 1) + R) γ) (Input L 1 (ϑ * (k + 1)))
+      OracleBundle.empty (queryProtocolSpec (ϑ * (k + 1) + R) γ) (Input L 1 (ϑ * (k + 1)))
       (Input L 1 (ϑ * (k + 1))) :=
   protocol
     input (s', r', c), oracles w
@@ -461,7 +461,7 @@ phase on the committed words.
 The construction follows the paper on the parameter range of the module documentation. -/
 def basefold (R γ : ℕ) :
     OracleScript (L × (Fin (ϑ * (k + 1)) → L)) (historySlot L 0).bundle Unit OracleBundle.empty
-      (basefoldProtocol L ϑ k R γ) (Input L 1 (ϑ * (k + 1))) (Input L 1 (ϑ * (k + 1))) :=
+      (basefoldProtocolSpec L ϑ k R γ) (Input L 1 (ϑ * (k + 1))) (Input L 1 (ϑ * (k + 1))) :=
   protocol
     input (s, r)
     repeat b < k from (s, ![]), statement (L × (Fin (ϑ * b) → L)), oracles (historySlot L b).bundle
@@ -478,7 +478,7 @@ theorem basefold_eq_repeatUp (R γ : ℕ) :
     basefold β (ϑ := ϑ) (k := k) R γ = fun (s, r) =>
       Choreo.repeatUp (m := .oracle) (T := fun b => L × (Fin (ϑ * b) → L))
         (B := fun b => (historySlot L b).bundle) (W := fun _ => Input L 1 (ϑ * (k + 1)))
-        (p := fun _ => blockProtocol L ϑ) k (fun b y => commitBlock β r b y)
+        (p := fun _ => blockProtocolSpec L ϑ) k (fun b y => commitBlock β r b y)
         (fun y => (finalBlock β r y).bind
           (protocol
             input (s', r', c), oracles w
@@ -495,7 +495,7 @@ theorem basefold_eq_repeatUp_closingSteps (R γ : ℕ) :
     basefold β (ϑ := ϑ) (k := k) R γ = fun (s, r) =>
       Choreo.repeatUp (m := .oracle) (T := fun b => L × (Fin (ϑ * b) → L))
         (B := fun b => (historySlot L b).bundle) (W := fun _ => Input L 1 (ϑ * (k + 1)))
-        (p := fun _ => blockProtocol L ϑ) k (fun b y => commitBlock β r b y)
+        (p := fun _ => blockProtocolSpec L ϑ) k (fun b y => commitBlock β r b y)
         (fun y => (finalBlock β r y).bind (closingSteps β (k := k) r R γ)) (s, ![]) :=
   rfl
 
@@ -512,7 +512,7 @@ theorem eval_basefold_closing (R γ : ℕ) (r : Fin (ϑ * (k + 1)) → L) (s' : 
         verifier runs _ := queryPhase β w r' c v
         output () :
       OracleScript (L × (Fin (ϑ * (k + 1)) → L) × L) (historySlot L k).bundle Unit
-        OracleBundle.empty (queryProtocol (ϑ * (k + 1) + R) γ) (Input L 1 (ϑ * (k + 1)))
+        OracleBundle.empty (queryProtocolSpec (ϑ * (k + 1) + R) γ) (Input L 1 (ϑ * (k + 1)))
         (Input L 1 (ϑ * (k + 1)))) (s', r', c)).eval w ⟨v, ⟨⟩⟩).1 =
       ⟨"claim", decide (s' = eqTilde r r' * c)⟩ ::
         (List.finRange γ).flatMap fun m => queryChecks β (fun j => w j) r' c (v m) := by

@@ -13,7 +13,7 @@ public import ArkLib.Interactive.Security.Soundness
 
 This file relates the classical extraction game of an oracle verifier `V` to the classical
 extraction game of its plain translation `V.toPlain`, which lives over the empty spec `[]ₒ`. The
-plain game draws its challenges from `oracle.route (OracleProtocol.routeChallenges protocol)`,
+plain game draws its challenges from `oracle.route (OracleProtocolSpec.routeChallenges protocol)`,
 which answers each plain challenge with the oracle challenge at the erased node.
 
 ## Main definitions
@@ -22,7 +22,7 @@ which answers each plain challenge with the oracle challenge at the erased node.
 * `Extractor.OracleStraightLine.toPlain`: a straight-line oracle extractor read on plain
   transcripts. It draws the same coins and ignores the two query logs, which are empty over
   `[]ₒ`.
-* `OracleProtocol.proverOfPlain`: the oracle prover that plays a classical plain prover, with its
+* `OracleProtocolSpec.proverOfPlain`: the oracle prover that plays a classical plain prover, with its
   output read at the full transcript.
 
 ## Main statements
@@ -54,7 +54,7 @@ private theorem sigma_mk_cast {T U : Type} {F : T → Type} {a b : T} (h : a = b
   subst h
   rfl
 
-namespace OracleProtocol
+namespace OracleProtocolSpec
 
 /-- Answering the coin queries of a classical plain program with its coins alone and lifting the
 result back is the program itself: the empty spec `[]ₒ` has no query. -/
@@ -72,7 +72,7 @@ theorem simulateQ_ofLift_simulateQ_coinsOfPlain {α : Type}
 
 /-- Routing a classical plain program that only draws coins gives the same coin program in the
 oracle run. -/
-theorem simulateQ_routeWithCoins_liftComp (protocol : OracleProtocol) {α : Type}
+theorem simulateQ_routeWithCoins_liftComp (protocol : OracleProtocolSpec) {α : Type}
     (program : ProbComp α) :
     simulateQ (routeChallenges protocol).routeWithCoins
         (liftComp (simulateQ (QueryImpl.ofLift unifSpec (OracleComp (unifSpec + []ₒ))) program)
@@ -84,7 +84,7 @@ theorem simulateQ_routeWithCoins_liftComp (protocol : OracleProtocol) {α : Type
 
 /-- The oracle prover that plays a classical plain prover, with its output read at the full
 transcript. -/
-def proverOfPlain (protocol : OracleProtocol) {ProverOut : OracleTranscript protocol → Type}
+def proverOfPlain (protocol : OracleProtocolSpec) {ProverOut : OracleTranscript protocol → Type}
     (prover : ProverStrategy (unifSpec + []ₒ) protocol.toPlain
       (fun tr => ProverOut (protocol.ofPlainTranscript tr))) :
     OracleProverStrategy unifSpec protocol ProverOut :=
@@ -96,7 +96,7 @@ end OracleProtocol
 
 namespace Extractor
 
-variable {protocol : OracleProtocol} {ProverOut WitOut : OracleTranscript protocol → Type}
+variable {protocol : OracleProtocolSpec} {ProverOut WitOut : OracleTranscript protocol → Type}
 
 /-- An oracle output decoder read on plain transcripts and plain outcomes of `protocol.toPlain`. -/
 def OutputDecoder.toPlain {StmtOut DecodedWit : Type}
@@ -125,7 +125,7 @@ private def OracleStraightLine.ofPlain {StmtIn WitIn : Type}
     (E : StraightLine []ₒ protocol.toPlain StmtIn WitIn
       (fun tr => WitOut (protocol.ofPlainTranscript tr))) :
     OracleStraightLine protocol StmtIn WitIn WitOut :=
-  fun stmt tr out => OptionT.mk (simulateQ OracleProtocol.coinsOfPlain
+  fun stmt tr out => OptionT.mk (simulateQ OracleProtocolSpec.coinsOfPlain
     (E stmt (protocol.toPlainTranscript tr)
       (cast (congrArg WitOut (protocol.ofPlainTranscript_toPlainTranscript tr).symm) out)
       [] []).run)
@@ -150,8 +150,8 @@ private theorem OracleStraightLine.toPlain_ofPlain {StmtIn WitIn : Type}
     rfl
   funext stmt tr out proveLog verifyLog
   rw [queryLog_emptySpec_eq_nil proveLog, queryLog_emptySpec_eq_nil verifyLog]
-  change OptionT.mk (simulateQ _ (simulateQ OracleProtocol.coinsOfPlain _)) = _
-  rw [OracleProtocol.simulateQ_ofLift_simulateQ_coinsOfPlain]
+  change OptionT.mk (simulateQ _ (simulateQ OracleProtocolSpec.coinsOfPlain _)) = _
+  rw [OracleProtocolSpec.simulateQ_ofLift_simulateQ_coinsOfPlain]
   exact congrArg OptionT.run
     (key stmt tr _ (protocol.toPlainTranscript_ofPlainTranscript tr).symm out _)
 
@@ -164,11 +164,11 @@ theorem OracleStraightLine.toPlain_surjective {StmtIn WitIn : Type} :
 
 end Extractor
 
-open OracleProtocol
+open OracleProtocolSpec
 
 namespace OracleVerifier
 
-variable {protocol : OracleProtocol}
+variable {protocol : OracleProtocolSpec}
   {StmtIn StmtOut : Type} {inputOracles outputOracles : OracleBundle}
   {ProverOut WitOut : OracleTranscript protocol → Type} {WitIn : Type}
 

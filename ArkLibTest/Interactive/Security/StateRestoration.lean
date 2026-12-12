@@ -588,7 +588,7 @@ def indexedKnowledge : KnowledgeStateFunction oracleRoles (protocol rounds) Stmt
 
 /-- The statement-indexed state function has the same bad-challenge events. -/
 theorem indexedBadChallenge_eq (z : Stmt) {a : OraclePos}
-    {next : OraclePoly.B a → OracleProtocol}
+    {next : OraclePoly.B a → OracleProtocolSpec}
     (pathPrefix : Cursor.Spine (protocol rounds) (.liftBind a next))
     (history : PartialTranscriptAt oracleRoles pathPrefix) :
     indexedKnowledge.badChallenge pathPrefix history z = knowledge.badChallenge pathPrefix history
@@ -645,7 +645,7 @@ replays check that each tag equals the authored Boolean. The type-level statemen
 types follow the path has no plain counterpart and is gone. -/
 
 /-- An authored Boolean selects the output carrier before the original oracle round. -/
-abbrev selectedProtocol : OracleProtocol :=
+abbrev selectedProtocolSpec : OracleProtocolSpec :=
   .liftBind (.message Bool) fun _ => protocol rounds
 
 /-- The selected finite carrier has eight or nine elements. -/
@@ -742,27 +742,27 @@ def oracleSuffixVerifier (b : Bool) : OracleVerifier (protocol rounds) Nat
   outputMap _ v := selectedMap b v.path
 
 /-- The plain verifier has an authored statement carrier and the original output oracle. -/
-def plainVerifier : OracleVerifier selectedProtocol Nat
+def plainVerifier : OracleVerifier selectedProtocolSpec Nat
     SelectedOutput emptyFamily outputFamily where
   verify _ v := readSelected v.path.1 v.path.2
   outputMap _ v := selectedMap v.path.1 v.path.2
 
 /-- The oracle verifier rejects false challenges independently of the authored shape branch. -/
-def selectedVerifier : OracleVerifier selectedProtocol Nat
+def selectedVerifier : OracleVerifier selectedProtocolSpec Nat
     SelectedOutput emptyFamily outputFamily where
   verify _ v := if (show Bool from v.2.2.1) then readSelected v.path.1 v.path.2 else failure
   outputMap _ v := selectedMap v.path.1 v.path.2
 
 /-- The full transcript retains both the authored selector and the independent challenge. -/
-def selectedPath (b : Bool) (m : Fin 8) (c : Bool) : OracleTranscript selectedProtocol :=
+def selectedPath (b : Bool) (m : Fin 8) (c : Bool) : OracleTranscript selectedProtocolSpec :=
   ⟨b, path m c⟩
 
 /-- The prover authors the selector and then sends the original selected message. -/
-def selectedProver (b : Bool) : OracleProverStrategy []ₒ selectedProtocol (fun _ => PUnit) :=
+def selectedProver (b : Bool) : OracleProverStrategy []ₒ selectedProtocolSpec (fun _ => PUnit) :=
   pure ⟨b, scriptedProver rounds messages⟩
 
 /-- Replay the recorded challenge after the authored selector. -/
-def selectedAnswers (c : Bool) : QueryImpl ([]ₒ + challengeSpec oracleRoles selectedProtocol)
+def selectedAnswers (c : Bool) : QueryImpl ([]ₒ + challengeSpec oracleRoles selectedProtocolSpec)
     Id where
   toFun
   | .inl q => q.elim
@@ -783,7 +783,7 @@ theorem selectedScriptedRun_eq (b c : Bool) :
   cases b <;> cases c <;> kernel_rfl
 
 /-- The result type of a selected party run. -/
-abbrev SelectedRunResult := Outcome oracleRoles selectedProtocol (fun _ => Unit)
+abbrev SelectedRunResult := Outcome oracleRoles selectedProtocolSpec (fun _ => Unit)
   (OracleVerifier.Output SelectedOutput outputFamily)
 
 /-- The plain replay keeps the frozen message and challenge values. It reads the output value
@@ -895,7 +895,7 @@ theorem fullTranscript_of_selectedClosedAccepted (b : Bool) (z : Stmt)
 def selectedClosedGame (b : Bool)
     (adv : OracleComp (oracleSpec Stmt Unit rounds) (Stmt × Messages Unit rounds × Nat)) :
     OracleComp (oracleSpec Stmt Unit rounds)
-      (Stmt × OracleTranscript selectedProtocol × Option (SelectedOutput × (Unit → Fin 8)) ×
+      (Stmt × OracleTranscript selectedProtocolSpec × Option (SelectedOutput × (Unit → Fin 8)) ×
         Nat) :=
   (fun r => ⟨r.1, ⟨b, r.2.1⟩,
     closedVerdict selectedVerifier r.1 ⟨b, r.2.1⟩, r.2.2⟩) <$>
@@ -954,7 +954,7 @@ theorem fullTranscript_of_selectedAccepted (b : Bool) (z : Stmt)
 def selectedPlainGame (b : Bool)
     (adv : OracleComp (oracleSpec Stmt Unit rounds) (Stmt × Messages Unit rounds × Nat)) :
     OracleComp (oracleSpec Stmt Unit rounds)
-      (Stmt × OracleTranscript selectedProtocol × Option SelectedOutput × Nat) :=
+      (Stmt × OracleTranscript selectedProtocolSpec × Option SelectedOutput × Nat) :=
   (fun r => ⟨r.1, ⟨b, r.2.1⟩, verdict plainVerifier r.1 ⟨b, r.2.1⟩, r.2.2⟩) <$>
     restoredExecution rounds adv
 
@@ -1008,21 +1008,21 @@ theorem fullTranscript_selectedAccepted_iff (b : Bool) (z : Stmt)
     exact related
 
 /-- Each selected protocol draws the original uniform challenge after its authored prefix. -/
-def selectedDraw : QueryImpl (challengeSpec oracleRoles selectedProtocol) ProbComp where
+def selectedDraw : QueryImpl (challengeSpec oracleRoles selectedProtocolSpec) ProbComp where
   toFun
   | ⟨.inl _, h⟩ => nomatch h
   | ⟨.inr ⟨_, n⟩, h⟩ => uniformDraw rounds ⟨n, h⟩
 
 /-- The prover authors its selector and oracle message before receiving the sampled challenge. -/
 def selectedProbProver (b : Bool) (m : Fin 8) :
-    Focal oracleRoles ProbComp selectedProtocol (fun _ => Unit) :=
+    Focal oracleRoles ProbComp selectedProtocolSpec (fun _ => Unit) :=
   pure ⟨b, pure ⟨m, pure fun _ => pure ⟨⟩⟩⟩
 
 /-- The full interaction's challenge marginal is uniform for every input, selector and message. -/
 theorem selected_fresh (_z : Nat) (b : Bool) (m : Fin 8) :
     (fun r => (show Bool from r.1.2.2.1)) <$>
-      Interaction.TwoParty.Lens.run selectedProtocol (selectedProbProver b m)
-        (sampler oracleRoles selectedProtocol selectedDraw) = ($ᵗ Bool) := by
+      Interaction.TwoParty.Lens.run selectedProtocolSpec (selectedProbProver b m)
+        (sampler oracleRoles selectedProtocolSpec selectedDraw) = ($ᵗ Bool) := by
   change (fun c : Bool => c) <$> ($ᵗ Bool) = ($ᵗ Bool)
   exact LawfulFunctor.id_map _
 
@@ -1059,7 +1059,7 @@ example (b : Bool) :
 
 /-- Additional coverage: the tag of the output oracle, and so the carrier and interface it answers
 through, follow the public path. -/
-def varyingVerifier : OracleVerifier selectedProtocol Nat SelectedOutput
+def varyingVerifier : OracleVerifier selectedProtocolSpec Nat SelectedOutput
     emptyFamily varyingFamily where
   verify _ v := readSelected v.path.1 v.path.2
   outputMap _ v := varyingMap v.path.1 v.path.2
@@ -1072,7 +1072,7 @@ example (b c : Bool) (z : Stmt) (m : Fin 8) :
 
 /-- A full restoration game whose returned output oracle has the tag of the shape path. -/
 def varyingGame (b : Bool) : OracleComp (oracleSpec Stmt Unit rounds)
-    (Stmt × OracleTranscript selectedProtocol ×
+    (Stmt × OracleTranscript selectedProtocolSpec ×
       Option (SelectedOutput × (Unit → SelectedOutput)) × Nat) :=
   (fun r => ⟨r.1, ⟨b, r.2.1⟩, closedVerdict varyingVerifier r.1 ⟨b, r.2.1⟩,
     r.2.2⟩) <$> restoredExecution rounds adversary

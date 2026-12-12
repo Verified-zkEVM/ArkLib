@@ -49,31 +49,31 @@ instance : SampleableType F := inferInstanceAs (SampleableType (Fin 17))
 
 /-- The handler of a node that sends the oracle `X` and then stops. It has no challenge. -/
 def oracleNoChallenge {X : Type} {I : OracleInterface X}
-    (c : ChallengeNode oracleRoles (OracleProtocol.oracle X I OracleProtocol.done)) :
-    Id (challengeSpec oracleRoles (OracleProtocol.oracle X I OracleProtocol.done) c) :=
+    (c : ChallengeNode oracleRoles (OracleProtocolSpec.oracle X I OracleProtocolSpec.done)) :
+    Id (challengeSpec oracleRoles (OracleProtocolSpec.oracle X I OracleProtocolSpec.done) c) :=
   match c with
   | ⟨.inl ⟨⟩, h⟩ => nomatch h
   | ⟨.inr ⟨_, n⟩, _⟩ => n.elim
 
 /-- The handler of a node that sends the message `X` and then stops. It has no challenge. -/
 def messageNoChallenge {X : Type}
-    (c : ChallengeNode oracleRoles (OracleProtocol.message X fun _ => OracleProtocol.done)) :
-    Id (challengeSpec oracleRoles (OracleProtocol.message X fun _ => OracleProtocol.done) c) :=
+    (c : ChallengeNode oracleRoles (OracleProtocolSpec.message X fun _ => OracleProtocolSpec.done)) :
+    Id (challengeSpec oracleRoles (OracleProtocolSpec.message X fun _ => OracleProtocolSpec.done) c) :=
   match c with
   | ⟨.inl ⟨⟩, h⟩ => nomatch h
   | ⟨.inr ⟨_, n⟩, _⟩ => n.elim
 
 /-- The handler of one challenge `C`, which answers `a`. -/
 def challengeAnswer {C : Type} (a : C)
-    (c : ChallengeNode oracleRoles (OracleProtocol.challenge C OracleProtocol.done)) :
-    Id (challengeSpec oracleRoles (OracleProtocol.challenge C OracleProtocol.done) c) :=
+    (c : ChallengeNode oracleRoles (OracleProtocolSpec.challenge C OracleProtocolSpec.done)) :
+    Id (challengeSpec oracleRoles (OracleProtocolSpec.challenge C OracleProtocolSpec.done) c) :=
   match c with
   | ⟨.inl _, _⟩ => pure a
   | ⟨.inr ⟨_, c⟩, _⟩ => nomatch c
 
 /-- The handler of one Sum-check round with degree bound `deg`, which answers `r`. -/
-def roundChallenge {deg : ℕ} (r : F) (c : ChallengeNode oracleRoles (roundProtocol F deg)) :
-    Id (challengeSpec oracleRoles (roundProtocol F deg) c) :=
+def roundChallenge {deg : ℕ} (r : F) (c : ChallengeNode oracleRoles (roundProtocolSpec F deg)) :
+    Id (challengeSpec oracleRoles (roundProtocolSpec F deg) c) :=
   match c with
   | ⟨.inl ⟨⟩, h⟩ => nomatch h
   | ⟨.inr ⟨_, .inl ⟨⟩⟩, _⟩ => pure r
@@ -82,26 +82,26 @@ def roundChallenge {deg : ℕ} (r : F) (c : ChallengeNode oracleRoles (roundProt
 /-- The handler of two Sum-check rounds with degree bound `deg`, which answers `r₁` and then
 `r₂`. -/
 def sumcheckChallenges (deg : ℕ) (r₁ r₂ : F) :
-    (c : ChallengeNode oracleRoles (sumcheckProtocol F deg 2)) →
-      Id (challengeSpec oracleRoles (sumcheckProtocol F deg 2) c) :=
-  combineDraw oracleRoles (roundProtocol F deg) _ (roundChallenge r₁) fun _ =>
-    combineDraw oracleRoles (roundProtocol F deg) _ (roundChallenge r₂) fun _ c => nomatch c.val
+    (c : ChallengeNode oracleRoles (sumcheckProtocolSpec F deg 2)) →
+      Id (challengeSpec oracleRoles (sumcheckProtocolSpec F deg 2) c) :=
+  combineDraw oracleRoles (roundProtocolSpec F deg) _ (roundChallenge r₁) fun _ =>
+    combineDraw oracleRoles (roundProtocolSpec F deg) _ (roundChallenge r₂) fun _ c => nomatch c.val
 
 /-- The handler of the whole of Spartan: no challenge for the witness, `τ = (3, 5)`, the row
 challenges `2` and `7`, no challenge for the row values, `ρ = (2, 3, 5)`, and the column
 challenges `4` and `7`. -/
-def challenges : QueryImpl (challengeSpec oracleRoles (spartanProtocol F pp)) Id where
+def challenges : QueryImpl (challengeSpec oracleRoles (spartanProtocolSpec F pp)) Id where
   toFun :=
     combineDraw oracleRoles
-      (OracleProtocol.oracle (R1CS.Witness F pp.toSizeR1CS) (witnessInterface F pp)
-        OracleProtocol.done) _ oracleNoChallenge fun _ =>
-    combineDraw oracleRoles (eqPointProtocol F 2) _ (challengeAnswer ![3, 5]) fun _ =>
-    combineDraw oracleRoles (sumcheckProtocol F (2 + 1) 2) _ (sumcheckChallenges (2 + 1) 2 7)
+      (OracleProtocolSpec.oracle (R1CS.Witness F pp.toSizeR1CS) (witnessInterface F pp)
+        OracleProtocolSpec.done) _ oracleNoChallenge fun _ =>
+    combineDraw oracleRoles (eqPointProtocolSpec F 2) _ (challengeAnswer ![3, 5]) fun _ =>
+    combineDraw oracleRoles (sumcheckProtocolSpec F (2 + 1) 2) _ (sumcheckChallenges (2 + 1) 2 7)
       fun _ =>
-    combineDraw oracleRoles (rowValuesProtocol F) _ messageNoChallenge fun _ =>
-    combineDraw oracleRoles (batchProtocol F) _ (challengeAnswer (matrixValues 2 3 5)) fun _ =>
-    combineDraw oracleRoles (checkedSumcheckProtocol F 2 2) _
-      (combineDraw oracleRoles (sumcheckProtocol F 2 2) _ (sumcheckChallenges 2 4 7)
+    combineDraw oracleRoles (rowValuesProtocolSpec F) _ messageNoChallenge fun _ =>
+    combineDraw oracleRoles (batchProtocolSpec F) _ (challengeAnswer (matrixValues 2 3 5)) fun _ =>
+    combineDraw oracleRoles (checkedSumcheckProtocolSpec F 2 2) _
+      (combineDraw oracleRoles (sumcheckProtocolSpec F 2 2) _ (sumcheckChallenges 2 4 7)
         fun _ c => c.val.elim)
       fun _ c => c.val.elim
 
@@ -112,7 +112,7 @@ def coins : QueryImpl unifSpec Id where
 /-- Run the honest prover of Spartan with the witness `w` against its verifier, on the public
 input `x` and the tables of the matrices `M`. -/
 def run (w : R1CS.Witness F pp.toSizeR1CS) :
-    Outcome oracleRoles (spartanProtocol F pp)
+    Outcome oracleRoles (spartanProtocolSpec F pp)
       (fun _ => OracleVerifier.Output Unit OracleBundle.empty × Unit)
       (OracleVerifier.Output Unit OracleBundle.empty) :=
   simulateQ (coins + challenges)
@@ -163,13 +163,13 @@ example : r1csRelation F pp (x, encodeMatrices M) good := by
   spartanExtract (run good).1 ≠ spartanExtract (run bad).1)
 
 /-- The output of the honest prover: its output claim and the output witness `()`. -/
-abbrev ProverOut : OracleTranscript (spartanProtocol F pp) → Type :=
+abbrev ProverOut : OracleTranscript (spartanProtocolSpec F pp) → Type :=
   fun _ => OracleVerifier.Output Unit OracleBundle.empty × Unit
 
 /-- **A total output decoder.** It reads the prover's claim from its output, returns the output
 witness `()` on every accepted run, and passes `()` to the extractor. With this decoder the game
 calls the extractor on every accepting run. -/
-def unitDecoder : Extractor.OutputDecoder (roles := oracleRoles) (protocol := spartanProtocol F pp)
+def unitDecoder : Extractor.OutputDecoder (roles := oracleRoles) (protocol := spartanProtocolSpec F pp)
     (ProverOut := ProverOut) (WitOut := fun _ => Unit)
     (OracleVerifier.Output Unit OracleBundle.empty) Unit where
   claim _ out := some out.1
@@ -207,22 +207,22 @@ example : spartanAfterWitness F pp = fun x =>
 example : Choreo.PerfectlyComplete (spartan F pp) {q | r1csRelation F pp q.1 q.2} Set.univ :=
   spartan_perfectlyComplete F pp
 
-example : ∃ E : KnowledgeStateFunction oracleRoles (spartanProtocol F pp)
+example : ∃ E : KnowledgeStateFunction oracleRoles (spartanProtocolSpec F pp)
       (R1CS.Statement F pp.toSizeR1CS × (matrixOracle F pp pp.ℓ_m).Data) (fun _ _ => Unit)
       (fun _ => R1CS.Witness F pp.toSizeR1CS) (r1csRelation F pp)
       (fun stmt tr _ => (Choreo.oracleVerifier (spartan F pp)).validAcceptance stmt tr
         {out | out ∈ Set.univ}),
-    E.LocallyBoundedOfNodes ⟨Choreo.uniformDraw (spartanProtocol F pp)⟩ (spartanError F pp) ∧
+    E.LocallyBoundedOfNodes ⟨Choreo.uniformDraw (spartanProtocolSpec F pp)⟩ (spartanError F pp) ∧
     ∀ stmt tr, E.extractAlong stmt tr () = some (spartanExtract tr) :=
   spartan_extractAlong F pp
 
 example : (Choreo.oracleVerifier (spartan F pp)).rbrKnowledgeSoundnessOfNodes (r1csRelation F pp)
-    (fun _ _ out (_ : Unit) => out ∈ Set.univ) ⟨Choreo.uniformDraw (spartanProtocol F pp)⟩
+    (fun _ _ out (_ : Unit) => out ∈ Set.univ) ⟨Choreo.uniformDraw (spartanProtocolSpec F pp)⟩
     (spartanError F pp) :=
   spartan_rbrKnowledgeSoundness F pp
 
 example : (Choreo.oracleVerifier (spartan F pp)).soundness
-    (.ofStateless ⟨Choreo.uniformDraw (spartanProtocol F pp)⟩)
+    (.ofStateless ⟨Choreo.uniformDraw (spartanProtocolSpec F pp)⟩)
     {q | ∃ w, r1csRelation F pp q w} Set.univ
     (((4 * pp.ℓ_m + 2 * pp.ℓ_n + 1 : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞) :=
   spartan_soundness F pp
@@ -242,7 +242,7 @@ example : (13 / 17 : ℝ≥0∞) < 1 := by
 straight-line extractor and error `13 / 17`. The runs in which the verifier accepts and the
 first-message table fails R1CS for the instance have probability at most `13 / 17`. -/
 example : (Choreo.oracleVerifier (spartan F pp)).classicalKnowledgeSoundnessWith
-    (.ofStateless ⟨Choreo.uniformDraw (spartanProtocol F pp)⟩)
+    (.ofStateless ⟨Choreo.uniformDraw (spartanProtocolSpec F pp)⟩)
     {q | r1csRelation F pp q.1 q.2} Set.univ unitDecoder (spartanStraightLineExtractor F pp)
     (13 / 17) := by
   rw [← error_eq]

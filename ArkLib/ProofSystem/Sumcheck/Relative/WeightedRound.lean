@@ -91,7 +91,7 @@ equals (`rule_apply`). The check line comes before the challenge line: the check
 claim and `msg`, both fixed before `r` is drawn. -/
 def roundWith (k : ℕ) (W : Type := Unit) :
     Choreo.OracleScript (R × S.Stmt (k + 1)) (S.Oracle (k + 1)) (R × S.Stmt k) (S.Oracle k)
-      C.roundProtocol W W :=
+      C.roundProtocolSpec W W :=
   protocol
     input (t, x), oracles o
     prover sends msg : C.Msg := C.encode (S.honestMessage x o)
@@ -179,7 +179,7 @@ reduction is complete with error `0` (`roundWith_perfectlyComplete`). -/
 theorem roundWith_completeness (k : ℕ) (hC : ∀ x : S.Stmt (k + 1), C.Lawful (S.rule x))
     {W : Type} (inv : (k : ℕ) → S.Stmt k → (S.Oracle k).Data → W → Prop)
     (hinv : S.IsFixInvariant inv)
-    (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles C.roundProtocol)) :
+    (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles C.roundProtocolSpec)) :
     (Choreo.oracleReduction (S.roundWith C k W)).completeness oracle
       (S.relation inv (k + 1)) (S.relation inv k) 0 :=
   (S.roundWith_perfectlyComplete C k hC inv hinv).completeness oracle
@@ -222,7 +222,7 @@ probability at most `deg / |R|` (`prob_evaluate_eq_le_of_weighted_sum_ne`). The 
 nothing of the codec. -/
 theorem roundWith_rbrSoundness (k : ℕ) :
     (Choreo.oracleVerifier (S.roundWith C k)).rbrSoundness (S.language (k + 1))
-      (S.language k) ⟨Choreo.uniformDraw C.roundProtocol⟩
+      (S.language k) ⟨Choreo.uniformDraw C.roundProtocolSpec⟩
       (fun _ => (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) := by
   refine RBRSoundnessTree.oracleVerifier_rbrSoundness _ _ _ _ _ fun ⟨⟨t, x⟩, o⟩ hfalse => ?_
   refine .messageKeep fun msg => ?_

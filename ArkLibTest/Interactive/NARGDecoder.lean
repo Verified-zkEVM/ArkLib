@@ -11,7 +11,7 @@ namespace Interactive.Tests.NARGDecoder
 
 open PFunctor FreeM OracleComp OracleSpec
 
-private abbrev protocol := Protocol.narg Unit
+private abbrev protocol := ProtocolSpec.narg Unit
 
 private abbrev input : Set (Bool × Unit) := {x | x.1 = true}
 

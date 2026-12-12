@@ -28,7 +28,7 @@ namespace Interactive
 
 open Interaction PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec
 
-variable {ι StmtIn : Type} {ambient : OracleSpec ι} {protocol : Protocol}
+variable {ι StmtIn : Type} {ambient : OracleSpec ι} {protocol : ProtocolSpec}
   {WitIn StmtOut WitOut : Type} {ProverOut : Transcript protocol → Type}
 
 /-- Run the source prover with challenges keyed by the input statement and preceding prover
@@ -47,7 +47,7 @@ def Verifier.fiatShamir (V : Verifier ambient protocol StmtIn StmtOut) :
     NARG.Verifier (ambient + keyedChallengeSpec StmtIn protocol) StmtIn (Path protocol)
       StmtOut where
   verify stmt proof := OptionT.mk do
-    let path := Protocol.narg.pathEquiv proof.path
+    let path := ProtocolSpec.narg.pathEquiv proof.path
     let route := QueryImpl.id' (ambient + keyedChallengeSpec StmtIn protocol)
     let completed ← simulateQ route.restrictRight (complete stmt path)
     simulateQ route.restrictLeft (V.verify stmt completed.1).run
@@ -65,18 +65,18 @@ def Reduction.fiatShamir (R : Reduction ambient protocol StmtIn WitIn StmtOut Wi
 /-- Package a source outcome as a one-message outcome: the proof is the source path, and the
 prover output and the verdict are the source ones. -/
 def FiatShamir.ofOutcome {Out : Type} (obs : Outcome plainRoles protocol (fun _ => Out) StmtOut) :
-    Outcome plainRoles (Protocol.narg (Path protocol)) (fun _ => Out) StmtOut :=
+    Outcome plainRoles (ProtocolSpec.narg (Path protocol)) (fun _ => Out) StmtOut :=
   ⟨⟨obs.1.path, ()⟩, obs.2.1, obs.2.2⟩
 
 /-- The lifted Fiat–Shamir decision completes the proof path with statement-keyed challenges,
 then runs the source verifier's decision on the completed transcript. -/
 theorem liftComp_fiatShamir_verify (V : Verifier ambient protocol StmtIn StmtOut) (stmt : StmtIn)
-    (proof : Transcript (Protocol.narg (Path protocol))) :
+    (proof : Transcript (ProtocolSpec.narg (Path protocol))) :
     liftComp (V.fiatShamir.verify stmt proof).run
       (unifSpec + (ambient + keyedChallengeSpec StmtIn protocol)) =
       (do
         let completed ← simulateQ QueryImpl.challengeWithCoins
-          (complete stmt (Protocol.narg.pathEquiv proof.path))
+          (complete stmt (ProtocolSpec.narg.pathEquiv proof.path))
         simulateQ QueryImpl.verifierWithCoins (V.verify stmt completed.1).run) := by
   let route := QueryImpl.ofLift (ambient + keyedChallengeSpec StmtIn protocol)
     (OracleComp (unifSpec + (ambient + keyedChallengeSpec StmtIn protocol)))
@@ -147,7 +147,7 @@ theorem Reduction.experiment_fiatShamir_cached (R : Reduction ambient protocol S
           (R.verifier.verify stmt view.1).run
         pure (FiatShamir.ofOutcome ⟨tr, out, verdict⟩)) := by
       rw [Reduction.runOutcome, NARG.Verifier.runWithCoins_eq,
-        Protocol.narg.experiment_prod keyed (.fresh _) PUnit.unit rfl]
+        ProtocolSpec.narg.experiment_prod keyed (.fresh _) PUnit.unit rfl]
       apply congrArg keyed.experiment
       simp only [Reduction.fiatShamir, bind_assoc]
       apply bind_congr

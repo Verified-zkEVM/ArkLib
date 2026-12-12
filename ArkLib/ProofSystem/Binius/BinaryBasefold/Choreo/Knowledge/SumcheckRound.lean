@@ -100,7 +100,7 @@ variable (L) in
 polynomial, the second the fresh folding bad event of block `b`, where `2 ^ (ℓ + R - ϑ(b + 1))` is
 the size of `S⁽ϑ⁽ᵇ⁺¹⁾⁾`. -/
 noncomputable def roundKnowledgeError (ℓ R ϑ b : ℕ)
-    (_ : ChallengeNode oracleRoles (roundProtocol L)) : ℝ≥0∞ :=
+    (_ : ChallengeNode oracleRoles (roundProtocolSpec L)) : ℝ≥0∞ :=
   2 / Fintype.card L + 2 ^ (ℓ + R - ϑ * (b + 1)) / Fintype.card L
 
 variable [SampleableType L]
@@ -216,7 +216,7 @@ theorem sumcheckRound_rbrKnowledgeSoundness (hbasis : ∀ j : Fin d, β j = β' 
     (oracleVerifier (sumcheckRound r (ϑ * b + j) (B := (historySlot L b).bundle)))
       |>.rbrKnowledgeSoundnessOfNodes (roundKnowledgeRel 𝔽q β' hrate β r b j)
         (fun _ _ => roundKnowledgeRel 𝔽q β' hrate β r b (j + 1))
-        ⟨uniformDraw (roundProtocol L)⟩ (roundKnowledgeError L (ϑ * (k + 1)) R ϑ b) := by
+        ⟨uniformDraw (roundProtocolSpec L)⟩ (roundKnowledgeError L (ϑ * (k + 1)) R ϑ b) := by
   have hi : ϑ * b + j < ϑ * (k + 1) := by have := blockEnd_le (ϑ := ϑ) hb; omega
   refine RBRKnowledgeCert.oracleVerifier_rbrKnowledgeSoundnessOfNodes _ _ _ _ _ fun x => ?_
   obtain ⟨⟨s, r'⟩, w⟩ := x

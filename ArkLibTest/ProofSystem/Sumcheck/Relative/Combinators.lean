@@ -57,8 +57,8 @@ def h : Input F 1 2 :=
     by decide +kernel⟩
 
 /-- The challenge handler of one round with degree bound `2`, which answers `r`. -/
-def roundChallenge (r : F) (c : ChallengeNode oracleRoles (roundProtocol F 2)) :
-    Id (challengeSpec oracleRoles (roundProtocol F 2) c) :=
+def roundChallenge (r : F) (c : ChallengeNode oracleRoles (roundProtocolSpec F 2)) :
+    Id (challengeSpec oracleRoles (roundProtocolSpec F 2) c) :=
   match c with
   | ⟨.inl ⟨⟩, h⟩ => nomatch h
   | ⟨.inr ⟨_, .inl ⟨⟩⟩, _⟩ => pure r
@@ -73,7 +73,7 @@ oracle data `o`, with challenge `r`. The result is the output claim, or `none` o
 def runRound (S : Summand F 2) (k : ℕ) (t : F) (x : S.Stmt (k + 1))
     (o : (S.Oracle (k + 1)).Data) (r : F) : Option ((F × S.Stmt k) × (S.Oracle k).Data) :=
   (simulateQ (coins + (⟨roundChallenge r⟩ :
-      QueryImpl (challengeSpec oracleRoles (roundProtocol F 2)) Id))
+      QueryImpl (challengeSpec oracleRoles (roundProtocolSpec F 2)) Id))
     ((Choreo.oracleReduction (S.round D k)).runOutcome (t, x) o ())).2.2
 
 /-- Run two rounds over `S` from the claim `(t, x)` with oracle data `o`: the first with

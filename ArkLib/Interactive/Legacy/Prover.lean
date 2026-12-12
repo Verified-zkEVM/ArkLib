@@ -31,9 +31,9 @@ The verifier's oracle embedding routes its requests to the world slot.
 @[expose] public section
 
 namespace Interactive.Legacy
-open PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec ProtocolSpec
+open PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec _root_.ProtocolSpec
 
-variable {n : ℕ} {pSpec : ProtocolSpec n}
+variable {n : ℕ} {pSpec : _root_.ProtocolSpec n}
 
 /-- A receiver node of the plain tree is a challenge round. -/
 theorem dir_eq_of_owner : {d : Direction} → {T : Type} →
@@ -53,7 +53,7 @@ theorem dir_eq_of_owner_sender : {d : Direction} → {T : Type} →
 is the node `pos j`, its runtime moves are the legacy payloads of the round, and it belongs to
 the receiver exactly when the round is a challenge round. `plainLayout` and `oracleLayout` are the
 two instances. -/
-structure Layout (pSpec : ProtocolSpec n) where
+structure Layout (pSpec : _root_.ProtocolSpec n) where
   /-- The node polynomial. -/
   P : PFunctor.{1, 0}
   /-- The ownership lens. -/
@@ -117,7 +117,7 @@ def draw {M : Type → Type} [Functor M]
 end Layout
 
 /-- The plain tree as a layout. -/
-abbrev plainLayout (pSpec : ProtocolSpec n) : Layout pSpec where
+abbrev plainLayout (pSpec : _root_.ProtocolSpec n) : Layout pSpec where
   P := PlainPoly
   l := plainRoles
   pos := plainRound pSpec
@@ -151,12 +151,12 @@ def samplerFrom {M : Type → Type} [Monad M]
 
 /-- The public-coin sampler of the plain tree, drawing each challenge from `src`. -/
 abbrev legacySampler {M : Type → Type} [Monad M]
-    (pSpec : ProtocolSpec n) (src : (i : pSpec.ChallengeIdx) → M (pSpec.Challenge i)) :
+    (pSpec : _root_.ProtocolSpec n) (src : (i : pSpec.ChallengeIdx) → M (pSpec.Challenge i)) :
     Counterpart plainRoles M (protocol pSpec) (fun _ => PUnit) :=
   samplerFrom src 0 n (Nat.zero_add n)
 
 /-- The legacy challenge oracle as a source of challenges. -/
-abbrev challengeOracle {ι : Type} (oSpec : OracleSpec ι) (pSpec : ProtocolSpec n)
+abbrev challengeOracle {ι : Type} (oSpec : OracleSpec ι) (pSpec : _root_.ProtocolSpec n)
     (i : pSpec.ChallengeIdx) : OracleComp (oSpec + [pSpec.Challenge]ₒ) (pSpec.Challenge i) :=
   liftM (pSpec.getChallenge i)
 
@@ -201,27 +201,27 @@ variable (L : Layout pSpec)
 /-- The legacy transcript prefix of a full prefix of a layout's tree from round `k`, after the
 transcript `pre` of the rounds before `k`. Each recorded move is the legacy payload of its
 round. -/
-def prefixFrom : (k m : ℕ) → (h : k + m = n) → ProtocolSpec.Transcript ⟨k, by omega⟩ pSpec →
+def prefixFrom : (k m : ℕ) → (h : k + m = n) → _root_.ProtocolSpec.Transcript ⟨k, by omega⟩ pSpec →
     {t : FreeM L.P Unit} → (pathPrefix : Cursor.Spine (L.tree k m h) t) →
-    PartialTranscriptAt L.l pathPrefix → (j : Fin (n + 1)) × ProtocolSpec.Transcript j pSpec
+    PartialTranscriptAt L.l pathPrefix → (j : Fin (n + 1)) × _root_.ProtocolSpec.Transcript j pSpec
   | k, 0, _, pre, _, .root _, _ => ⟨⟨k, by omega⟩, pre⟩
   | k, _ + 1, _, pre, _, .root _, _ => ⟨⟨k, by omega⟩, pre⟩
   | k, m + 1, _, pre, _, .down _ tail, hist =>
     prefixFrom (k + 1) m (by omega)
-      (ProtocolSpec.Transcript.concat (m := ⟨k, by omega⟩) (L.move _ hist.1.1) pre) tail hist.2
+      (_root_.ProtocolSpec.Transcript.concat (m := ⟨k, by omega⟩) (L.move _ hist.1.1) pre) tail hist.2
 
 /-- A terminal full prefix is the decoded completed transcript. -/
 theorem prefixFrom_complete : (k m : ℕ) → (h : k + m = n) →
-    (pre : ProtocolSpec.Transcript ⟨k, by omega⟩ pSpec) →
+    (pre : _root_.ProtocolSpec.Transcript ⟨k, by omega⟩ pSpec) →
     (pathPrefix : Cursor.Spine (L.tree k m h) (.pure ⟨⟩)) → (hist : PartialTranscriptAt L.l
       pathPrefix) →
     L.prefixFrom k m h pre pathPrefix hist =
       ⟨Fin.last n, decodeFrom L.l L.pos L.move k m h pre (PartialTranscriptAt.complete L.l
         pathPrefix hist)⟩
   | k, 0, h, pre, .root _, _ => by
-    change (⟨⟨k, by omega⟩, pre⟩ : (j : Fin (n + 1)) × ProtocolSpec.Transcript j pSpec) = _
+    change (⟨⟨k, by omega⟩, pre⟩ : (j : Fin (n + 1)) × _root_.ProtocolSpec.Transcript j pSpec) = _
     refine Sigma.ext (Fin.ext (by simp; omega))
-      (ProtocolSpec.Transcript.heq_ext (by simp; omega) ?_)
+      (_root_.ProtocolSpec.Transcript.heq_ext (by simp; omega) ?_)
     intro i _ _
     rfl
   | k, m + 1, h, pre, .down _ tail, hist => by
@@ -245,11 +245,11 @@ prefix `tr` before round `j`, and a move `x` extends it by the payload of `x`. A
 node, the node's legacy challenge index is `j`, and the node's draw is the legacy draw of round
 `j` up to the payload equivalence. -/
 theorem prefixFrom_step : (k m : ℕ) → (h : k + m = n) →
-    (pre : ProtocolSpec.Transcript ⟨k, by omega⟩ pSpec) →
+    (pre : _root_.ProtocolSpec.Transcript ⟨k, by omega⟩ pSpec) →
     {a : L.P.A} → {next : L.P.B a → FreeM L.P Unit} →
     (pathPrefix : Cursor.Spine (L.tree k m h) (.liftBind a next)) →
     (hist : PartialTranscriptAt L.l pathPrefix) →
-    ∃ (j : Fin n) (ha : a = L.pos j) (tr : ProtocolSpec.Transcript j.castSucc pSpec),
+    ∃ (j : Fin n) (ha : a = L.pos j) (tr : _root_.ProtocolSpec.Transcript j.castSucc pSpec),
       L.prefixFrom k m h pre pathPrefix hist = ⟨j.castSucc, tr⟩ ∧
       (∀ x, L.prefixFrom k m h pre (pathPrefix.comp (.down (L.l.toFunB a x) (.root _)))
           (PartialTranscriptAt.snoc L.l pathPrefix hist x) =
@@ -269,7 +269,7 @@ theorem prefixFrom_step : (k m : ℕ) → (h : k + m = n) →
 
 /-- The legacy transcript prefix of a full prefix of a layout's tree, with its round. -/
 def legacyPrefix {t : FreeM L.P Unit} (pathPrefix : Cursor.Spine L.protocol t)
-    (hist : PartialTranscriptAt L.l pathPrefix) : (j : Fin (n + 1)) × ProtocolSpec.Transcript j
+    (hist : PartialTranscriptAt L.l pathPrefix) : (j : Fin (n + 1)) × _root_.ProtocolSpec.Transcript j
       pSpec :=
   L.prefixFrom 0 n (Nat.zero_add n) default pathPrefix hist
 
@@ -317,7 +317,7 @@ theorem legacyPrefix_snoc_fst {a : L.P.A} {next : L.P.B a → FreeM L.P Unit}
 /-- A terminal full prefix is not a legacy prefix before the last round. -/
 theorem legacyPrefix_complete_ne (pathPrefix : Cursor.Spine L.protocol (.pure ⟨⟩))
     (hist : PartialTranscriptAt L.l pathPrefix) {j : Fin n}
-      {tr : ProtocolSpec.Transcript j.castSucc pSpec} :
+      {tr : _root_.ProtocolSpec.Transcript j.castSucc pSpec} :
     L.legacyPrefix pathPrefix hist ≠ ⟨j.castSucc, tr⟩ := fun hpre => by
   have := congrArg (fun p => p.1.val) hpre
   rw [legacyPrefix_complete] at this
@@ -327,14 +327,14 @@ theorem legacyPrefix_complete_ne (pathPrefix : Cursor.Spine L.protocol (.pure �
 end Layout
 
 /-- The legacy transcript prefix of a full prefix of the plain tree. -/
-abbrev legacyPrefix {t : Protocol} (pathPrefix : Cursor.Spine (protocol pSpec) t)
+abbrev legacyPrefix {t : ProtocolSpec} (pathPrefix : Cursor.Spine (protocol pSpec) t)
     (hist : PartialTranscriptAt plainRoles pathPrefix) : (j : Fin (n + 1))
-      × ProtocolSpec.Transcript j
+      × _root_.ProtocolSpec.Transcript j
       pSpec :=
   (plainLayout pSpec).legacyPrefix pathPrefix hist
 
 /-- The empty full prefix of the plain tree is the empty legacy transcript. -/
-theorem legacyPrefix_root (pSpec : ProtocolSpec n) :
+theorem legacyPrefix_root (pSpec : _root_.ProtocolSpec n) :
     legacyPrefix (pSpec := pSpec) (.root _) ⟨⟩ = ⟨0, default⟩ :=
   (plainLayout pSpec).legacyPrefix_root
 

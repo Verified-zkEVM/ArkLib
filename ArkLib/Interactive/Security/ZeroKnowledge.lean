@@ -31,18 +31,18 @@ open scoped ENNReal ProbabilityTheory
 
 /-- The honest verifier's view of an interaction on a fixed statement: the shape path, the
 public transcript, and the log of the world queries the verifier makes while it decides. -/
-abbrev HonestVerifierView {ι : Type} (ambient : OracleSpec ι) (protocol : Protocol) :=
+abbrev HonestVerifierView {ι : Type} (ambient : OracleSpec ι) (protocol : ProtocolSpec) :=
   (path : Path protocol) × TranscriptAt plainRoles protocol path × QueryLog ambient
 
 /-- A simulator samples an honest-verifier view from the input statement alone, or returns
 `none`. Its type places no running-time bound on the probabilistic computation. -/
 abbrev HonestVerifierSimulator {ι : Type} (ambient : OracleSpec ι) (StmtIn : Type)
-    (protocol : Protocol) :=
+    (protocol : ProtocolSpec) :=
   StmtIn → ProbComp (Option (HonestVerifierView ambient protocol))
 
 namespace Reduction
 
-variable {ι : Type} {ambient : OracleSpec ι} {protocol : Protocol}
+variable {ι : Type} {ambient : OracleSpec ι} {protocol : ProtocolSpec}
   {StmtIn WitIn StmtOut WitOut : Type}
   (R : Reduction ambient protocol StmtIn WitIn StmtOut WitOut)
 

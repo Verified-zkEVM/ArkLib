@@ -177,7 +177,7 @@ theorem batchBad_of_proximityRelation (w : Fin (m + 1) → F → F) (x : S) (p :
 /-- **The bad event of the batching round, for knowledge**, from the input `x`: the seed `r` is
 bad when `x` lies outside `batchedProximityLanguage ω s d δ` and `BatchBad` holds at `r`. -/
 def batchKnowledgeBadEvents (x : Unit × (batchInput F m).bundle.Data) :
-    BadEventTree oracleRoles (batchProtocol S) :=
+    BadEventTree oracleRoles (batchProtocolSpec S) :=
   .oracleChallenge
     (fun r => x ∉ batchedProximityLanguage ω s d δ ∧ BatchBad ω s d G δ x.2 r) fun _ => .done
 
@@ -210,7 +210,7 @@ combined word makes the seed bad (`batchBad_of_proximityRelation`), with probabi
 theorem batchRound_rbrKnowledgeSoundness :
     (oracleVerifier (batchRound G)).rbrKnowledgeSoundnessOfNodes
       (batchedProximityRelation ω s d δ) (fun _ _ => proximityRelation ω s d (δ : ℝ))
-      ⟨uniformDraw (batchProtocol S)⟩
+      ⟨uniformDraw (batchProtocolSpec S)⟩
       (fun _ => caError G ((code ω (2 ^ (∑ j, (s j : ℕ)) * (d : ℕ)) :
         Submodule F (Fin (2 ^ n) → F)) : Set (Fin (2 ^ n) → F)) δ δ) := by
   refine oracleVerifier_rbrKnowledgeSoundness_of_badEvents _ _ _ _ _
@@ -242,7 +242,7 @@ theorem batchedFri_rbrKnowledgeSoundness {WitOut : Type}
       Prop) :
     (oracleVerifier (batchedFri ω s hs d l G)).rbrKnowledgeSoundnessOfNodes
       (batchedProximityRelation ω s d δ) (fun _ _ => relOut)
-      ⟨uniformDraw (batchedFriProtocol F S n k l)⟩ (batchedFriRbrError ω s d l G θ δ) := by
+      ⟨uniformDraw (batchedFriProtocolSpec F S n k l)⟩ (batchedFriRbrError ω s d l G θ δ) := by
   rw [uniformDraw_append]
   exact rbrKnowledgeSoundness_bind _ _ (batchRound_rbrKnowledgeSoundness ω s d G δ)
     (fri_rbrKnowledgeSoundness ω s hs d l θ δ relOut)

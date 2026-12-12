@@ -5,7 +5,7 @@ Authors: Quang Dao
 -/
 module
 
-public import ArkLib.Interactive.Oracle.Protocol
+public import ArkLib.Interactive.Oracle.ProtocolSpec
 public import ArkLib.OracleReduction.ProtocolSpec.Basic
 
 /-!
@@ -28,7 +28,7 @@ Every construction is by recursion on the number of remaining rounds, starting a
 @[expose] public section
 
 namespace Interactive.Legacy
-open PFunctor FreeM Interaction.TwoParty.Lens ProtocolSpec
+open PFunctor FreeM Interaction.TwoParty.Lens _root_.ProtocolSpec
 
 variable {n : ℕ}
 
@@ -53,17 +53,17 @@ theorem chain_succ {P : PFunctor.{1, 0}} (pos : Fin n → P.A) (k m : ℕ) (h : 
 
 section Decode
 
-variable {pSpec : ProtocolSpec n} {P : PFunctor.{1, 0}} (roles : PFunctor.Lens P rolePoly0)
+variable {pSpec : _root_.ProtocolSpec n} {P : PFunctor.{1, 0}} (roles : PFunctor.Lens P rolePoly0)
   (pos : Fin n → P.A) (e : (j : Fin n) → Move roles (pos j) ≃ pSpec.«Type» j)
 
 /-- Read a legacy transcript off a runtime path, extending the transcript `pre` of the rounds
 before `k`. -/
-def decodeFrom : (k m : ℕ) → (h : k + m = n) → ProtocolSpec.Transcript ⟨k, by omega⟩ pSpec →
+def decodeFrom : (k m : ℕ) → (h : k + m = n) → _root_.ProtocolSpec.Transcript ⟨k, by omega⟩ pSpec →
     Generic.Transcript roles (chain pos k m h) → FullTranscript pSpec
   | k, 0, h, pre, _ => fun i => pre ⟨i.val, show i.val < k by omega⟩
   | k, m + 1, h, pre, ⟨d, rest⟩ =>
     decodeFrom (k + 1) m (by omega)
-      (ProtocolSpec.Transcript.concat (m := ⟨k, by omega⟩) (e ⟨k, by omega⟩ d) pre) rest
+      (_root_.ProtocolSpec.Transcript.concat (m := ⟨k, by omega⟩) (e ⟨k, by omega⟩ d) pre) rest
 
 /-- Write the rounds `k, …, n - 1` of a legacy transcript as a runtime path. -/
 def encodeFrom (tr : FullTranscript pSpec) :
@@ -73,48 +73,48 @@ def encodeFrom (tr : FullTranscript pSpec) :
 
 /-- Decoding keeps the rounds that were already in the prefix. -/
 theorem decodeFrom_lt : (k m : ℕ) → (h : k + m = n) →
-    (pre : ProtocolSpec.Transcript ⟨k, by omega⟩ pSpec) →
+    (pre : _root_.ProtocolSpec.Transcript ⟨k, by omega⟩ pSpec) →
     (p : Generic.Transcript roles (chain pos k m h)) → (i : Fin n) → (hi : i.val < k) →
     decodeFrom roles pos e k m h pre p i = pre ⟨i.val, hi⟩
   | _, 0, _, _, _, _, _ => rfl
   | k, m + 1, h, pre, ⟨d, rest⟩, i, hi => by
     refine (decodeFrom_lt (k + 1) m (by omega) _ rest i (by omega)).trans ?_
-    exact eq_of_heq (ProtocolSpec.Transcript.concat_apply_lt (m := ⟨k, by omega⟩) pre _ i.val hi _)
+    exact eq_of_heq (_root_.ProtocolSpec.Transcript.concat_apply_lt (m := ⟨k, by omega⟩) pre _ i.val hi _)
 
 /-- Decoding an encoded transcript recovers it, given a prefix that agrees with it. -/
 theorem decodeFrom_encodeFrom (tr : FullTranscript pSpec) : (k m : ℕ) → (h : k + m = n) →
-    (pre : ProtocolSpec.Transcript ⟨k, by omega⟩ pSpec) →
+    (pre : _root_.ProtocolSpec.Transcript ⟨k, by omega⟩ pSpec) →
     (∀ (i : Fin n) (hi : i.val < k), pre ⟨i.val, hi⟩ = tr i) →
     decodeFrom roles pos e k m h pre (encodeFrom roles pos e tr k m h) = tr
   | _, 0, _, _, hpre => funext fun i => hpre i (by omega)
   | k, m + 1, h, pre, hpre => by
     refine decodeFrom_encodeFrom tr (k + 1) m (by omega) _ fun i hi => ?_
     rcases Nat.lt_succ_iff_lt_or_eq.mp hi with hlt | heq
-    · exact (eq_of_heq (ProtocolSpec.Transcript.concat_apply_lt (m := ⟨k, by omega⟩) pre _ i.val hlt
+    · exact (eq_of_heq (_root_.ProtocolSpec.Transcript.concat_apply_lt (m := ⟨k, by omega⟩) pre _ i.val hlt
       _)).trans
         (hpre i hlt)
     · obtain ⟨i, hi'⟩ := i
       simp only at heq
       subst heq
-      exact eq_of_heq ((ProtocolSpec.Transcript.concat_apply_last (m := ⟨i, by omega⟩) pre _ i rfl
+      exact eq_of_heq ((_root_.ProtocolSpec.Transcript.concat_apply_last (m := ⟨i, by omega⟩) pre _ i rfl
         _).trans
         (heq_of_eq ((e _).apply_symm_apply _)))
 
 /-- Encoding a decoded path recovers it. -/
 theorem encodeFrom_decodeFrom : (k m : ℕ) → (h : k + m = n) →
-    (pre : ProtocolSpec.Transcript ⟨k, by omega⟩ pSpec) →
+    (pre : _root_.ProtocolSpec.Transcript ⟨k, by omega⟩ pSpec) →
       (p : Generic.Transcript roles (chain pos k m h)) →
     encodeFrom roles pos e (decodeFrom roles pos e k m h pre p) k m h = p
   | _, 0, _, _, _ => rfl
   | k, m + 1, h, pre, ⟨d, rest⟩ => by
     have hrest := encodeFrom_decodeFrom (k + 1) m (by omega)
-      (ProtocolSpec.Transcript.concat (m := ⟨k, by omega⟩) (e ⟨k, by omega⟩ d) pre) rest
+      (_root_.ProtocolSpec.Transcript.concat (m := ⟨k, by omega⟩) (e ⟨k, by omega⟩ d) pre) rest
     have hhead : decodeFrom roles pos e (k + 1) m (by omega)
-        (ProtocolSpec.Transcript.concat (m := ⟨k, by omega⟩) (e ⟨k, by omega⟩ d) pre) rest
+        (_root_.ProtocolSpec.Transcript.concat (m := ⟨k, by omega⟩) (e ⟨k, by omega⟩ d) pre) rest
           ⟨k, by omega⟩ =
           e ⟨k, by omega⟩ d := by
       rw [decodeFrom_lt roles pos e (k + 1) m (by omega) _ rest ⟨k, by omega⟩ (by simp)]
-      exact eq_of_heq (ProtocolSpec.Transcript.concat_apply_last (m := ⟨k, by omega⟩) pre _ k rfl _)
+      exact eq_of_heq (_root_.ProtocolSpec.Transcript.concat_apply_last (m := ⟨k, by omega⟩) pre _ k rfl _)
     simp only [encodeFrom, decodeFrom] at hrest ⊢
     rw [hrest, hhead, Equiv.symm_apply_apply]
 
@@ -150,81 +150,81 @@ def plainMoveEquiv : (d : Direction) → (T : Type) → Move plainRoles (plainPo
     owner plainRoles (plainPos .V_to_P T) = .receiver := rfl
 
 /-- The plain position of round `j`. -/
-abbrev plainRound (pSpec : ProtocolSpec n) (j : Fin n) : PlainPos :=
+abbrev plainRound (pSpec : _root_.ProtocolSpec n) (j : Fin n) : PlainPos :=
   plainPos (pSpec.dir j) (pSpec.«Type» j)
 
 /-- The legacy protocol from round `k` onwards, as a plain tree. -/
-abbrev suffix (pSpec : ProtocolSpec n) (k m : ℕ) (h : k + m = n) : Protocol :=
+abbrev suffix (pSpec : _root_.ProtocolSpec n) (k m : ℕ) (h : k + m = n) : ProtocolSpec :=
   chain (plainRound pSpec) k m h
 
 /-- The legacy protocol as a plain tree. -/
-abbrev protocol (pSpec : ProtocolSpec n) : Protocol := suffix pSpec 0 n (Nat.zero_add n)
+abbrev protocol (pSpec : _root_.ProtocolSpec n) : ProtocolSpec := suffix pSpec 0 n (Nat.zero_add n)
 
 /-- The prover sends a single salt before the first legacy round. -/
-abbrev saltedProtocol (Salt : Type) (pSpec : ProtocolSpec n) : Protocol :=
-  Protocol.message Salt fun _ => protocol pSpec
+abbrev saltedProtocol (Salt : Type) (pSpec : _root_.ProtocolSpec n) : ProtocolSpec :=
+  ProtocolSpec.message Salt fun _ => protocol pSpec
 
 /-- Read the legacy transcript off a plain runtime path, after the prefix `pre`. -/
-abbrev decodePlainFrom (pSpec : ProtocolSpec n) (k m : ℕ) (h : k + m = n)
-    (pre : ProtocolSpec.Transcript ⟨k, by omega⟩ pSpec)
+abbrev decodePlainFrom (pSpec : _root_.ProtocolSpec n) (k m : ℕ) (h : k + m = n)
+    (pre : _root_.ProtocolSpec.Transcript ⟨k, by omega⟩ pSpec)
       (p : Transcript (suffix pSpec k m h)) :
     FullTranscript pSpec :=
   decodeFrom plainRoles (plainRound pSpec) (fun _ => plainMoveEquiv _ _) k m h pre p
 
 /-- Legacy full transcripts are the runtime paths of the plain tree. -/
-def transcriptEquiv (pSpec : ProtocolSpec n) :
+def transcriptEquiv (pSpec : _root_.ProtocolSpec n) :
     Transcript (protocol pSpec) ≃ FullTranscript pSpec :=
   chainEquiv plainRoles (plainRound pSpec) (fun _ => plainMoveEquiv _ _)
 
 /-- Read the legacy full transcript off a completed plain run. -/
-abbrev decode (pSpec : ProtocolSpec n) (tr : Transcript (protocol pSpec)) :
+abbrev decode (pSpec : _root_.ProtocolSpec n) (tr : Transcript (protocol pSpec)) :
     FullTranscript pSpec :=
   transcriptEquiv pSpec tr
 
 /-- `decode` reads the transcript with `decodePlainFrom` from round `0`, after the empty
 prefix. -/
-theorem decode_eq (pSpec : ProtocolSpec n) (tr : Transcript (protocol pSpec)) :
+theorem decode_eq (pSpec : _root_.ProtocolSpec n) (tr : Transcript (protocol pSpec)) :
     decode pSpec tr = decodePlainFrom pSpec 0 n _ default tr := rfl
 
 /-! ### Oracle trees -/
 
 /-- The oracle position of round `j`, given its direction `d`. Prover messages become oracle
 payloads with their legacy query interface. -/
-def oraclePos (pSpec : ProtocolSpec n) [Oₘ : ∀ i, OracleInterface (pSpec.Message i)]
+def oraclePos (pSpec : _root_.ProtocolSpec n) [Oₘ : ∀ i, OracleInterface (pSpec.Message i)]
     (j : Fin n) : (d : Direction) → pSpec.dir j = d → OraclePos
   | .P_to_V, h => .oracle (pSpec.«Type» j) (Oₘ ⟨j, h⟩)
   | .V_to_P, _ => .challenge (pSpec.«Type» j)
 
 /-- An oracle round's runtime move is its legacy payload. -/
-def oracleMoveEquiv (pSpec : ProtocolSpec n) [∀ i, OracleInterface (pSpec.Message i)]
+def oracleMoveEquiv (pSpec : _root_.ProtocolSpec n) [∀ i, OracleInterface (pSpec.Message i)]
     (j : Fin n) : (d : Direction) → (h : pSpec.dir j = d) →
     Move oracleRoles (oraclePos pSpec j d h) ≃ pSpec.«Type» j
   | .P_to_V, _ => Equiv.refl _
   | .V_to_P, _ => Equiv.refl _
 
 /-- The oracle position of round `j`. -/
-abbrev oracleRound (pSpec : ProtocolSpec n) [∀ i, OracleInterface (pSpec.Message i)]
+abbrev oracleRound (pSpec : _root_.ProtocolSpec n) [∀ i, OracleInterface (pSpec.Message i)]
     (j : Fin n) : OraclePos :=
   oraclePos pSpec j (pSpec.dir j) rfl
 
 /-- The legacy protocol from round `k` onwards, as an oracle tree. -/
-abbrev oracleSuffix (pSpec : ProtocolSpec n) [∀ i, OracleInterface (pSpec.Message i)]
-    (k m : ℕ) (h : k + m = n) : OracleProtocol :=
+abbrev oracleSuffix (pSpec : _root_.ProtocolSpec n) [∀ i, OracleInterface (pSpec.Message i)]
+    (k m : ℕ) (h : k + m = n) : OracleProtocolSpec :=
   chain (oracleRound pSpec) k m h
 
 /-- The legacy protocol as an oracle tree. -/
-abbrev oracleProtocol (pSpec : ProtocolSpec n) [∀ i, OracleInterface (pSpec.Message i)] :
-    OracleProtocol :=
+abbrev oracleProtocol (pSpec : _root_.ProtocolSpec n) [∀ i, OracleInterface (pSpec.Message i)] :
+    OracleProtocolSpec :=
   oracleSuffix pSpec 0 n (Nat.zero_add n)
 
 /-- Legacy full transcripts are the runtime paths of the oracle tree. -/
-def oracleTranscriptEquiv (pSpec : ProtocolSpec n)
+def oracleTranscriptEquiv (pSpec : _root_.ProtocolSpec n)
     [∀ i, OracleInterface (pSpec.Message i)] :
     OracleTranscript (oracleProtocol pSpec) ≃ FullTranscript pSpec :=
   chainEquiv oracleRoles (oracleRound pSpec) (fun j => oracleMoveEquiv pSpec j _ rfl)
 
 /-- Read the legacy full transcript off a completed oracle run. -/
-abbrev oracleDecode (pSpec : ProtocolSpec n) [∀ i, OracleInterface (pSpec.Message i)]
+abbrev oracleDecode (pSpec : _root_.ProtocolSpec n) [∀ i, OracleInterface (pSpec.Message i)]
     (tr : OracleTranscript (oracleProtocol pSpec)) : FullTranscript pSpec :=
   oracleTranscriptEquiv pSpec tr
 

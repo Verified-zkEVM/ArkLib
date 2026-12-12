@@ -92,7 +92,7 @@ theorem batchRound_perfectlyComplete :
 /-- **Completeness of the batching round**, with error `0` for every stateless challenge
 implementation (`batchRound_perfectlyComplete`). -/
 theorem batchRound_completeness
-    (challenges : QueryImpl (challengeSpec oracleRoles (batchProtocol S)) ProbComp) :
+    (challenges : QueryImpl (challengeSpec oracleRoles (batchProtocolSpec S)) ProbComp) :
     (Choreo.oracleReduction (batchRound G)).completeness (.ofStateless challenges)
       (batchRel ω s d) (foldRel ω s d 0) 0 :=
   (batchRound_perfectlyComplete ω s d G).completeness _
@@ -111,7 +111,7 @@ theorem batchedFri_perfectlyComplete :
 assumes what FRI's `fri_completeness` assumes, the schedule fit `hs`, and nothing about the
 generator `G`. -/
 theorem batchedFri_completeness
-    (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles (batchedFriProtocol F S n k l))) :
+    (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles (batchedFriProtocolSpec F S n k l))) :
     (Choreo.oracleReduction (batchedFri ω s hs d l G)).completeness oracle (batchRel ω s d)
       (finalRel ω s d) 0 :=
   (batchedFri_perfectlyComplete ω s hs d l G).completeness oracle

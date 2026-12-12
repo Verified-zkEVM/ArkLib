@@ -635,7 +635,7 @@ theorem roundWith_evals_perfectlyComplete (hν : Function.Injective ν) (k : ℕ
 distinct, with error `0` for every challenge oracle `oracle`. -/
 theorem roundWith_evals_completeness (hν : Function.Injective ν) (k : ℕ) {W : Type}
     (inv : (k : ℕ) → S.Stmt k → (S.Oracle k).Data → W → Prop) (hinv : S.IsFixInvariant inv)
-    (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles (Codec.evals ν).roundProtocol)) :
+    (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles (Codec.evals ν).roundProtocolSpec)) :
     (Choreo.oracleReduction (S.roundWith D (Codec.evals ν) k W)).completeness oracle
       (S.relation D inv (k + 1)) (S.relation D inv k) 0 :=
   S.roundWith_completeness D _ (Codec.evals_lawful hν _) k inv hinv oracle
@@ -652,7 +652,7 @@ distinct, with error `0` for every challenge oracle `oracle`. -/
 theorem sumcheckWith_evals_completeness (hν : Function.Injective ν) (n : ℕ) {W : Type}
     (inv : (k : ℕ) → S.Stmt k → (S.Oracle k).Data → W → Prop) (hinv : S.IsFixInvariant inv)
     (oracle : StatefulOracle unifSpec
-      (challengeSpec oracleRoles ((Codec.evals ν).sumcheckProtocol n))) :
+      (challengeSpec oracleRoles ((Codec.evals ν).sumcheckProtocolSpec n))) :
     (Choreo.oracleReduction (S.sumcheckWith D (Codec.evals ν) n W)).completeness oracle
       (S.relation D inv n) (S.relation D inv 0) 0 :=
   S.sumcheckWith_completeness D _ (Codec.evals_lawful hν _) n inv hinv oracle
@@ -673,7 +673,7 @@ theorem roundWith_evalsOmit_completeness (hν : Function.Injective ν)
     (hw : (Rule.grid D).nodeWeight ν j ≠ 0) (k : ℕ) {W : Type}
     (inv : (k : ℕ) → S.Stmt k → (S.Oracle k).Data → W → Prop) (hinv : S.IsFixInvariant inv)
     (oracle : StatefulOracle unifSpec
-      (challengeSpec oracleRoles (Codec.evalsOmit ν j).roundProtocol)) :
+      (challengeSpec oracleRoles (Codec.evalsOmit ν j).roundProtocolSpec)) :
     (Choreo.oracleReduction (S.roundWith D (Codec.evalsOmit ν j) k W)).completeness oracle
       (S.relation D inv (k + 1)) (S.relation D inv k) 0 :=
   S.roundWith_completeness D _ ((Codec.evalsOmit_lawful_iff hν _).mpr hw) k inv hinv oracle
@@ -694,7 +694,7 @@ theorem sumcheckWith_evalsOmit_completeness (hν : Function.Injective ν)
     (hw : (Rule.grid D).nodeWeight ν j ≠ 0) (n : ℕ) {W : Type}
     (inv : (k : ℕ) → S.Stmt k → (S.Oracle k).Data → W → Prop) (hinv : S.IsFixInvariant inv)
     (oracle : StatefulOracle unifSpec
-      (challengeSpec oracleRoles ((Codec.evalsOmit ν j).sumcheckProtocol n))) :
+      (challengeSpec oracleRoles ((Codec.evalsOmit ν j).sumcheckProtocolSpec n))) :
     (Choreo.oracleReduction (S.sumcheckWith D (Codec.evalsOmit ν j) n W)).completeness oracle
       (S.relation D inv n) (S.relation D inv 0) 0 :=
   S.sumcheckWith_completeness D _ ((Codec.evalsOmit_lawful_iff hν _).mpr hw) n inv hinv oracle

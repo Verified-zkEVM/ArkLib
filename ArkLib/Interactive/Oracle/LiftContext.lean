@@ -99,7 +99,7 @@ challenge values. The path does keep the prover's public messages, which may dep
 challenges. A lifted output oracle can therefore depend on a challenge through the inner output
 oracle data (`OracleVerifier.outputMap` receives the view) or through a public message in the
 path. -/
-structure OracleStatementLens (protocol : OracleProtocol) (OuterIn : Type)
+structure OracleStatementLens (protocol : OracleProtocolSpec) (OuterIn : Type)
     (InnerIn : Type) (OuterOut InnerOut : Type)
     (inputsO : OracleBundle) (inputsI : OracleBundle)
     (outputsO : OracleBundle)
@@ -116,7 +116,7 @@ structure OracleStatementLens (protocol : OracleProtocol) (OuterIn : Type)
 
 namespace OracleStatementLens
 
-variable {protocol : OracleProtocol} {OuterIn : Type} {InnerIn : Type}
+variable {protocol : OracleProtocolSpec} {OuterIn : Type} {InnerIn : Type}
   {OuterOut InnerOut : Type}
   {inputsO : OracleBundle} {inputsI : OracleBundle}
   {outputsO : OracleBundle}
@@ -172,7 +172,7 @@ def toExtractorLens
 ones with the oracle map `virt`, which may depend on the outer statement. Its output oracles are
 the outer input oracles, and its output statement pairs the outer input statement with the inner
 output statement. -/
-def virtual {protocol : OracleProtocol} {StmtIn Si : Type} {StmtOut : Type}
+def virtual {protocol : OracleProtocolSpec} {StmtIn Si : Type} {StmtOut : Type}
     {Bo Bi : OracleBundle} {outsI : OracleBundle} (proj : StmtIn → Si)
     (virt : StmtIn → OracleMap Bo Bi) :
     OracleStatementLens protocol StmtIn Si (StmtIn × StmtOut) StmtOut Bo Bi
@@ -189,7 +189,7 @@ namespace OracleVerifier
 
 section Lift
 
-variable {protocol : OracleProtocol} {OuterIn : Type} {InnerIn : Type}
+variable {protocol : OracleProtocolSpec} {OuterIn : Type} {InnerIn : Type}
   {OuterOut InnerOut : Type}
   {inputsO : OracleBundle} {inputsI : OracleBundle}
   {outputsO : OracleBundle}
@@ -256,7 +256,7 @@ end Lift
 section Run
 
 variable {ι : Type} {spec : OracleSpec.{0, 0} ι}
-  {protocol : OracleProtocol} {OuterIn : Type} {InnerIn : Type}
+  {protocol : OracleProtocolSpec} {OuterIn : Type} {InnerIn : Type}
   {OuterOut InnerOut : Type}
   {inputsO : OracleBundle} {inputsI : OracleBundle}
   {outputsO : OracleBundle}
@@ -320,7 +320,7 @@ end Run
 
 section Security
 
-variable {protocol : OracleProtocol}
+variable {protocol : OracleProtocolSpec}
   {OuterIn : Type} {InnerIn : Type} {OuterOut InnerOut : Type}
   {inputsO : OracleBundle} {inputsI : OracleBundle}
   {outputsO : OracleBundle}

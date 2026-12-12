@@ -20,7 +20,7 @@ namespace Interactive
 
 open Interaction PFunctor FreeM Interaction.TwoParty.Lens OracleSpec OracleComp
 
-variable {ι κ StmtIn α : Type} {ambient : OracleSpec ι} {keyed : OracleSpec κ} {protocol : Protocol}
+variable {ι κ StmtIn α : Type} {ambient : OracleSpec ι} {keyed : OracleSpec κ} {protocol : ProtocolSpec}
   {Out : StmtIn → Path protocol → Type} {StmtOut : Type}
 
 private theorem runStage_verifier (world : StatefulOracle unifSpec ambient)

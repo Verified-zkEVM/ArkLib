@@ -73,7 +73,7 @@ namespace OracleVerifier
 
 section Adapters
 
-variable {protocol : OracleProtocol} {StmtIn : Type}
+variable {protocol : OracleProtocolSpec} {StmtIn : Type}
   {StmtOut : Type} {inputOracles inputOracles' : OracleBundle}
   {outputOracles : OracleBundle}
   {outputOracles' : OracleBundle}
@@ -135,7 +135,7 @@ end Adapters
 data. The equality holds after the decision's bundle queries are answered from the supplied data.
 It does not count the source queries that the map issues for each routed query; a bound on those
 is a separate statement. -/
-theorem comapInputs_run {ι : Type} {spec : OracleSpec ι} {protocol : OracleProtocol}
+theorem comapInputs_run {ι : Type} {spec : OracleSpec ι} {protocol : OracleProtocolSpec}
     {StmtIn : Type} {StmtOut : Type} {inputOracles inputOracles' : OracleBundle}
     {outputOracles : OracleBundle}
     {ProverOut : OracleTranscript protocol → Type}
@@ -150,7 +150,7 @@ theorem comapInputs_run {ι : Type} {spec : OracleSpec ι} {protocol : OraclePro
   rfl
 
 variable {inputOracles : OracleBundle}
-  {protocol₁ : OracleProtocol} {protocol₂ : Path protocol₁ → OracleProtocol} {StmtIn : Type}
+  {protocol₁ : OracleProtocolSpec} {protocol₂ : Path protocol₁ → OracleProtocolSpec} {StmtIn : Type}
   {StmtOut : Type} {U : Type}
   {middle : OracleBundle}
   {outputOracles : OracleBundle}
@@ -246,7 +246,7 @@ inductive StageChain :
       StageChain StmtIn inputOracles StmtIn inputOracles
   /-- A first stage, then the remaining stages selected by its path. -/
   | cons {StmtIn : Type} {inputOracles : OracleBundle}
-      (protocol : OracleProtocol) {StmtMid : Type} {middle : OracleBundle}
+      (protocol : OracleProtocolSpec) {StmtMid : Type} {middle : OracleBundle}
       {StmtOut : Type} {outputOracles : OracleBundle}
       (verifier : OracleVerifier protocol StmtIn StmtMid inputOracles middle)
       (draw : (c : ChallengeNode oracleRoles protocol) → ProbComp (challengeSpec
@@ -260,7 +260,7 @@ namespace StageChain
 composed protocol of the remaining stages. -/
 def protocol {StmtIn : Type} {inputOracles : OracleBundle} {StmtOut : Type}
     {outputOracles : OracleBundle} :
-    StageChain StmtIn inputOracles StmtOut outputOracles → OracleProtocol
+    StageChain StmtIn inputOracles StmtOut outputOracles → OracleProtocolSpec
   | .nil _ => .pure ⟨⟩
   | .cons protocol' _ _ rest => protocol'.append fun path' => (rest path').protocol
 
@@ -395,7 +395,7 @@ section CompositionLemmas
 
 variable {StmtIn : Type} {inputOracles : OracleBundle} {StmtOut : Type}
   {outputOracles : OracleBundle}
-  (protocol' : OracleProtocol) {StmtMid : Type} {middle : OracleBundle}
+  (protocol' : OracleProtocolSpec) {StmtMid : Type} {middle : OracleBundle}
   (V : OracleVerifier protocol' StmtIn StmtMid inputOracles middle)
   (draw₁ : (c : ChallengeNode oracleRoles protocol') → ProbComp (challengeSpec
     oracleRoles protocol' c))
@@ -472,7 +472,7 @@ end CompositionLemmas
 /-- A chain of one stage decides as that stage: its composed decision is the stage's decision at
 the split path, on the data that `prefixRoute` selects. -/
 theorem verifyWith_one {StmtIn : Type} {inputOracles : OracleBundle}
-    (protocol : OracleProtocol) {StmtOut : Type} {middle : OracleBundle}
+    (protocol : OracleProtocolSpec) {StmtOut : Type} {middle : OracleBundle}
     (V : OracleVerifier protocol StmtIn StmtOut inputOracles middle)
     (draw₁ : (c : ChallengeNode oracleRoles protocol) → ProbComp (challengeSpec
       oracleRoles protocol c))
@@ -525,7 +525,7 @@ def Boundaries.final {P : Type → Type} {StmtIn : Type} {inputOracles : OracleB
 property of the remaining stages, read at the paths of the two parts of the split transcript. -/
 theorem Boundaries.final_cons {P : Type → Type} {StmtIn : Type} {inputOracles : OracleBundle}
     {StmtMid : Type} {middle : OracleBundle} {StmtOut : Type} {outputOracles : OracleBundle}
-    (protocol : OracleProtocol)
+    (protocol : OracleProtocolSpec)
     (V : OracleVerifier protocol StmtIn StmtMid inputOracles middle)
     (draw : (c : ChallengeNode oracleRoles protocol) → ProbComp (challengeSpec
       oracleRoles protocol c))

@@ -885,7 +885,7 @@ public import ArkLib.Interactive.Oracle.Cost
 public import ArkLib.Interactive.Oracle.LiftContext
 public import ArkLib.Interactive.Oracle.LoggedExecution
 public import ArkLib.Interactive.Oracle.Message
-public import ArkLib.Interactive.Oracle.Protocol
+public import ArkLib.Interactive.Oracle.ProtocolSpec
 public import ArkLib.Interactive.Oracle.Prover
 public import ArkLib.Interactive.Oracle.QueriesByMove
 public import ArkLib.Interactive.Oracle.QueriesByMoveLemmas
@@ -895,7 +895,7 @@ public import ArkLib.Interactive.Oracle.Routing
 public import ArkLib.Interactive.Oracle.SentOracles
 public import ArkLib.Interactive.Oracle.ToPlain
 public import ArkLib.Interactive.Oracle.Verifier
-public import ArkLib.Interactive.Protocol
+public import ArkLib.Interactive.ProtocolSpec
 public import ArkLib.Interactive.Prover
 public import ArkLib.Interactive.Reduction
 public import ArkLib.Interactive.RoundSpec

@@ -20,7 +20,7 @@ such a prover with error `(Q + k) · ε`, for `Q` hash queries and `k` rounds
 
 ## The game
 
-* **Protocol.** A fixed-round oracle protocol (`protocol rounds`): each round is an oracle
+* **ProtocolSpec.** A fixed-round oracle protocol (`protocol rounds`): each round is an oracle
   message followed by a challenge, and the shape never depends on a message or a challenge.
 * **Challenges.** Every challenge is the answer of one cached random oracle at a salted key. A key
   holds the input and every prover message and salt up to its round, but no earlier challenge.
@@ -77,7 +77,7 @@ structure Round where
 attribute [instance] Round.sampleChallenge
 
 /-- The protocol: each round is an oracle message followed by its public challenge. -/
-def protocol : List Round → OracleProtocol
+def protocol : List Round → OracleProtocolSpec
   | [] => .pure ⟨⟩
   | round :: rounds => .liftBind (.oracle round.Message round.interface)
       (fun _ => .liftBind (.challenge round.Challenge) (fun _ => protocol rounds))
@@ -367,7 +367,7 @@ theorem sampleAt_keySpine : {rounds : List Round} → (key : Key Input Salt roun
 
 section Outcome
 
-variable {protocol : OracleProtocol} {I : Type} {StmtIn : Type} {A : I → Type}
+variable {protocol : OracleProtocolSpec} {I : Type} {StmtIn : Type} {A : I → Type}
   {StmtOut : Type} {Oᵢ : ∀ i, OracleInterface (A i)}
   {outputOracles : OracleBundle}
 
@@ -570,7 +570,7 @@ theorem simulate_scriptedProver {ι κ : Type} {source : OracleSpec ι} {spec : 
 
 /-- The runner at a challenge node: the focal party's receive step, then the counterpart draw. -/
 private theorem run_challengeNode {m : Type → Type} [Monad m] [LawfulMonad m] (C : Type)
-    (rest : OraclePoly.B (OraclePos.challenge C) → OracleProtocol)
+    (rest : OraclePoly.B (OraclePos.challenge C) → OracleProtocolSpec)
     {OutP OutC : OracleTranscript (.liftBind (OraclePos.challenge C) rest) → Type}
     (p : Focal oracleRoles m (.liftBind (OraclePos.challenge C) rest) OutP)
     (c : Counterpart oracleRoles m (.liftBind (OraclePos.challenge C) rest) OutC) :
@@ -613,25 +613,25 @@ private theorem evalWithAnswerFn_run_scriptedProver_cons {κ : Type} {spec : Ora
   have afterMessage : sampler oracleRoles (protocol (round :: rounds)) draw =
       pure (fun x => sampler oracleRoles
         (FreeM.liftBind (OraclePos.challenge round.Challenge) fun _ => protocol rounds :
-          OracleProtocol)
+          OracleProtocolSpec)
         (fun c => draw ⟨.inr ⟨oracleRoles.toFunB (.oracle round.Message round.interface) x,
           c.val⟩, c.property⟩)) := rfl
   rw [prover, afterMessage]
   change evalWithAnswerFn answers (do
       let x ← TwoParty.Lens.run (l := oracleRoles) (OutP := fun _ => PUnit) (OutC := fun _ => PUnit)
         (FreeM.liftBind (OraclePos.challenge round.Challenge) fun _ => protocol rounds :
-          OracleProtocol)
+          OracleProtocolSpec)
         (pure fun _ => scriptedProver (spec := spec) rounds messages)
         (sampler oracleRoles
           (FreeM.liftBind (OraclePos.challenge round.Challenge) fun _ => protocol rounds :
-            OracleProtocol)
+            OracleProtocolSpec)
           (fun c => draw ⟨.inr ⟨oracleRoles.toFunB (.oracle round.Message round.interface) message,
             c.val⟩, c.property⟩))
       pure (⟨⟨message, x.1⟩, x.2.1, x.2.2⟩ :
         (_ : OracleTranscript (protocol (round :: rounds))) × PUnit × PUnit)) = _
   have atChallenge : sampler oracleRoles
       (FreeM.liftBind (OraclePos.challenge round.Challenge) fun _ => protocol rounds :
-        OracleProtocol)
+        OracleProtocolSpec)
       (fun c => draw ⟨.inr ⟨oracleRoles.toFunB (.oracle round.Message round.interface) message,
         c.val⟩, c.property⟩) =
       (fun x => ⟨x, sampler oracleRoles (protocol rounds) (fun c =>

@@ -111,33 +111,33 @@ namespace BadEventTree
 /-! ### Constructors for `PlainPoly` and `OraclePoly` -/
 
 /-- A prover message of a plain protocol (`PlainPoly`, `plainRoles`). -/
-abbrev plainMessage {X : Type} {next : X → Protocol}
+abbrev plainMessage {X : Type} {next : X → ProtocolSpec}
     (k : ∀ x : X, BadEventTree plainRoles (next x)) :
-    BadEventTree plainRoles (Protocol.message X next) :=
+    BadEventTree plainRoles (ProtocolSpec.message X next) :=
   .proverMove rfl k
 
 /-- A challenge of a plain protocol (`PlainPoly`, `plainRoles`) with bad event `bad`. -/
-abbrev plainChallenge {C : Type} {rest : Protocol} (bad : C → Prop)
+abbrev plainChallenge {C : Type} {rest : ProtocolSpec} (bad : C → Prop)
     (k : C → BadEventTree plainRoles rest) :
-    BadEventTree plainRoles (Protocol.challenge C rest) :=
+    BadEventTree plainRoles (ProtocolSpec.challenge C rest) :=
   .challenge rfl bad k
 
 /-- A public prover message of an oracle protocol (`OraclePoly`, `oracleRoles`). -/
-abbrev message {X : Type} {next : X → OracleProtocol}
+abbrev message {X : Type} {next : X → OracleProtocolSpec}
     (k : ∀ x : X, BadEventTree oracleRoles (next x)) :
-    BadEventTree oracleRoles (OracleProtocol.message X next) :=
+    BadEventTree oracleRoles (OracleProtocolSpec.message X next) :=
   .proverMove rfl k
 
 /-- An oracle message of an oracle protocol (`OraclePoly`, `oracleRoles`). -/
-abbrev oracle {X : Type} {I : OracleInterface X} {rest : OracleProtocol}
+abbrev oracle {X : Type} {I : OracleInterface X} {rest : OracleProtocolSpec}
     (k : X → BadEventTree oracleRoles rest) :
-    BadEventTree oracleRoles (OracleProtocol.oracle X I rest) :=
+    BadEventTree oracleRoles (OracleProtocolSpec.oracle X I rest) :=
   .proverMove rfl k
 
 /-- A challenge of an oracle protocol (`OraclePoly`, `oracleRoles`) with bad event `bad`. -/
-abbrev oracleChallenge {C : Type} {rest : OracleProtocol} (bad : C → Prop)
+abbrev oracleChallenge {C : Type} {rest : OracleProtocolSpec} (bad : C → Prop)
     (k : C → BadEventTree oracleRoles rest) :
-    BadEventTree oracleRoles (OracleProtocol.challenge C rest) :=
+    BadEventTree oracleRoles (OracleProtocolSpec.challenge C rest) :=
   .challenge rfl bad k
 
 /-! ### Occurrence and bounds -/
@@ -381,7 +381,7 @@ statement outside `inputLanguage`, the bad events `bad stmt` are bounded by `ε`
 occurs on every transcript that `V` accepts with an output in `outputLanguage`. Then `V` is
 round-by-round sound with errors `ε`. -/
 theorem Verifier.rbrSoundness_of_badEvents {ι σ : Type} [Nonempty σ] {StmtIn : Type}
-    {ambient : OracleSpec ι} {protocol : Protocol} {StmtOut : Type}
+    {ambient : OracleSpec ι} {protocol : ProtocolSpec} {StmtOut : Type}
     (V : Verifier ambient protocol StmtIn StmtOut)
     (impl : QueryImpl ambient (StateT σ ProbComp))
     (inputLanguage : Set StmtIn) (outputLanguage : Set StmtOut)
@@ -398,7 +398,7 @@ theorem Verifier.rbrSoundness_of_badEvents {ι σ : Type} [Nonempty σ] {StmtIn 
 input `x` (statement and input oracle data) outside `inputLanguage`, the bad events `bad x` are
 bounded by `ε` and a bad event occurs on every transcript that `V` accepts with an output in
 `outputLanguage`. Then `V` is round-by-round sound with errors `ε`. -/
-theorem OracleVerifier.rbrSoundness_of_badEvents {protocol : OracleProtocol}
+theorem OracleVerifier.rbrSoundness_of_badEvents {protocol : OracleProtocolSpec}
     {StmtIn StmtOut : Type} {In Out : OracleBundle}
     (V : OracleVerifier protocol StmtIn StmtOut In Out)
     (inputLanguage : Set (StmtIn × In.Data))

@@ -67,8 +67,8 @@ zero-check over `G.eqWeighted` has error `n / |R| + n * (degG + 1) / |R|`.
 
 ## Main definitions
 
-* `Sumcheck.Relative.Codec.gruenZeroCheckReductionProtocol`,
-  `Sumcheck.Relative.Codec.gruenZeroCheckProtocol`: the protocols of the reduction and the
+* `Sumcheck.Relative.Codec.gruenZeroCheckReductionProtocolSpec`,
+  `Sumcheck.Relative.Codec.gruenZeroCheckProtocolSpec`: the protocols of the reduction and the
   zero-check.
 * `Sumcheck.Relative.Codec.gruenZeroCheckReductionRbrError`,
   `Sumcheck.Relative.Codec.gruenZeroCheckRbrError`: their round-by-round errors.
@@ -102,7 +102,7 @@ zero-check over `G.eqWeighted` has error `n / |R| + n * (degG + 1) / |R|`.
 * **Names.** The names carry `gruen` and `EqFactored` so that they sit beside those of
   `Summand.zeroCheckReduction` and `Summand.zeroCheck` without a clash.
 * **Uniform challenges.** The samplers of the theorems are `Choreo.uniformDraw` of the protocol.
-  On `eqPointProtocol` it is `eqPointDraw` (`uniformDraw_eqPointProtocol`), and on the final check
+  On `eqPointProtocolSpec` it is `eqPointDraw` (`uniformDraw_eqPointProtocolSpec`), and on the final check
   it is `FinalEval.finalCheckDraw` (`uniformDraw_done`).
 -/
 
@@ -119,15 +119,15 @@ namespace Codec
 
 variable {R : Type} [CommSemiring R] {deg : ℕ} (C : Codec R deg)
 
-/-- **The protocol of `gruenZeroCheckReduction`**: `eqPointProtocol`, which draws
+/-- **The protocol of `gruenZeroCheckReduction`**: `eqPointProtocolSpec`, which draws
 `τ : Fin n → R`, then the `n` rounds of the loop with the codec `C`. -/
-abbrev gruenZeroCheckReductionProtocol (n : ℕ) : OracleProtocol :=
-  FreeM.append (eqPointProtocol R n) fun _ => C.sumcheckProtocol n
+abbrev gruenZeroCheckReductionProtocolSpec (n : ℕ) : OracleProtocolSpec :=
+  FreeM.append (eqPointProtocolSpec R n) fun _ => C.sumcheckProtocolSpec n
 
 /-- **The protocol of `gruenZeroCheck`**: the protocol of the reduction, then the final check,
 which has no moves. -/
-abbrev gruenZeroCheckProtocol (n : ℕ) : OracleProtocol :=
-  FreeM.append (C.gruenZeroCheckReductionProtocol n) fun _ => OracleProtocol.done
+abbrev gruenZeroCheckProtocolSpec (n : ℕ) : OracleProtocolSpec :=
+  FreeM.append (C.gruenZeroCheckReductionProtocolSpec n) fun _ => OracleProtocolSpec.done
 
 variable [Fintype R]
 
@@ -135,16 +135,16 @@ variable [Fintype R]
 the error `C.sumcheckRbrError n` of the loop, `deg / |R|` at the challenge of every round. It is
 noncomputable only because the error is a real number. -/
 noncomputable def gruenZeroCheckReductionRbrError (n : ℕ) :
-    ChallengeNode oracleRoles (C.gruenZeroCheckReductionProtocol n) → ℝ≥0∞ :=
-  combineDraw (m := fun _ => ℝ≥0∞) oracleRoles (eqPointProtocol R n)
-    (fun _ => C.sumcheckProtocol n)
+    ChallengeNode oracleRoles (C.gruenZeroCheckReductionProtocolSpec n) → ℝ≥0∞ :=
+  combineDraw (m := fun _ => ℝ≥0∞) oracleRoles (eqPointProtocolSpec R n)
+    (fun _ => C.sumcheckProtocolSpec n)
     (fun _ => (((n : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞))
     fun _ => C.sumcheckRbrError n
 
 /-- The round-by-round error of `gruenZeroCheckReduction` is at most the larger of `n / |R|`, the
 error at `τ`, and `deg / |R|`, the error at the challenge of every round. -/
 theorem gruenZeroCheckReductionRbrError_le (n : ℕ)
-    (c : ChallengeNode oracleRoles (C.gruenZeroCheckReductionProtocol n)) :
+    (c : ChallengeNode oracleRoles (C.gruenZeroCheckReductionProtocolSpec n)) :
     C.gruenZeroCheckReductionRbrError n c ≤
       max (((n : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)
         (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞) :=
@@ -156,8 +156,8 @@ open FreeM in
 challenges of the `n` rounds once each, and the errors along it sum to at most
 `n / |R| + n * deg / |R|`. -/
 theorem sum_challengeNodesOn_gruenZeroCheckReductionRbrError_le (n : ℕ)
-    (path : Path (C.gruenZeroCheckReductionProtocol n)) :
-    ∑ c ∈ challengeNodesOn oracleRoles (C.gruenZeroCheckReductionProtocol n) path,
+    (path : Path (C.gruenZeroCheckReductionProtocolSpec n)) :
+    ∑ c ∈ challengeNodesOn oracleRoles (C.gruenZeroCheckReductionProtocolSpec n) path,
         C.gruenZeroCheckReductionRbrError n c ≤
       (((n : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞) +
         (n : ℝ≥0∞) * (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞) := by
@@ -170,14 +170,14 @@ theorem sum_challengeNodesOn_gruenZeroCheckReductionRbrError_le (n : ℕ)
 of the reduction. The final check has no challenges. It is noncomputable only because the error
 is a real number. -/
 noncomputable def gruenZeroCheckRbrError (n : ℕ) :
-    ChallengeNode oracleRoles (C.gruenZeroCheckProtocol n) → ℝ≥0∞ :=
-  combineDraw (m := fun _ => ℝ≥0∞) oracleRoles (C.gruenZeroCheckReductionProtocol n)
-    (fun _ => OracleProtocol.done) (C.gruenZeroCheckReductionRbrError n) fun _ _ => 0
+    ChallengeNode oracleRoles (C.gruenZeroCheckProtocolSpec n) → ℝ≥0∞ :=
+  combineDraw (m := fun _ => ℝ≥0∞) oracleRoles (C.gruenZeroCheckReductionProtocolSpec n)
+    (fun _ => OracleProtocolSpec.done) (C.gruenZeroCheckReductionRbrError n) fun _ _ => 0
 
 /-- The round-by-round error of `gruenZeroCheck` is at most the larger of `n / |R|`, the error at
 `τ`, and `deg / |R|`, the error at the challenge of every round. -/
 theorem gruenZeroCheckRbrError_le (n : ℕ)
-    (c : ChallengeNode oracleRoles (C.gruenZeroCheckProtocol n)) :
+    (c : ChallengeNode oracleRoles (C.gruenZeroCheckProtocolSpec n)) :
     C.gruenZeroCheckRbrError n c ≤
       max (((n : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)
         (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞) :=
@@ -190,8 +190,8 @@ open FreeM in
 (`sum_challengeNodesOn_gruenZeroCheckReductionRbrError_le`), and the final check has no
 challenges. -/
 theorem sum_challengeNodesOn_gruenZeroCheckRbrError_le (n : ℕ)
-    (path : Path (C.gruenZeroCheckProtocol n)) :
-    ∑ c ∈ challengeNodesOn oracleRoles (C.gruenZeroCheckProtocol n) path,
+    (path : Path (C.gruenZeroCheckProtocolSpec n)) :
+    ∑ c ∈ challengeNodesOn oracleRoles (C.gruenZeroCheckProtocolSpec n) path,
         C.gruenZeroCheckRbrError n c ≤
       (((n : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞) +
         (n : ℝ≥0∞) * (((deg : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞) := by
@@ -217,7 +217,7 @@ sends nothing. The prover's private state has type `W`, which defaults to `Unit`
 hands it on unchanged. -/
 def drawEqFactoredPoint (k : ℕ) (W : Type := Unit) :
     Choreo.OracleScript (G.Stmt k) (G.Oracle k) (R × G.eqFactored.Stmt k)
-      (G.eqFactored.Oracle k) (eqPointProtocol R k) W W :=
+      (G.eqFactored.Oracle k) (eqPointProtocolSpec R k) W W :=
   protocol
     input g, oracles o
     verifier sends challenge τ : Fin k → R
@@ -297,7 +297,7 @@ Gruen's rule on a polynomial of degree at most `degG`. The reduction does not ch
 defaults to `Unit`. -/
 def gruenZeroCheckReduction (n : ℕ) (W : Type := Unit) :
     Choreo.OracleScript (G.Stmt n) (G.Oracle n) (R × G.eqFactored.Stmt 0)
-      (G.eqFactored.Oracle 0) (C.gruenZeroCheckReductionProtocol n) W W :=
+      (G.eqFactored.Oracle 0) (C.gruenZeroCheckReductionProtocolSpec n) W W :=
   protocol
     input g
     run G.drawEqFactoredPoint n W
@@ -330,7 +330,7 @@ Gruen's rule at every `α`, with error `0` for every challenge oracle `oracle`: 
 It is `gruenZeroCheckReduction_perfectlyComplete` with the invariant `⊤`. -/
 theorem gruenZeroCheckReduction_completeness (hC : ∀ α : R, C.Lawful (Rule.gruen α)) (n : ℕ)
     (oracle : StatefulOracle unifSpec
-      (challengeSpec oracleRoles (C.gruenZeroCheckReductionProtocol n))) :
+      (challengeSpec oracleRoles (C.gruenZeroCheckReductionProtocolSpec n))) :
     (Choreo.oracleReduction (G.gruenZeroCheckReduction C n)).completeness oracle
       {q | q.1 ∈ G.zeroCheckLanguage n} {q | q.1 ∈ G.eqFactored.language 0} 0 := by
   have h := (G.gruenZeroCheckReduction_perfectlyComplete C hC n (W := Unit) ⊤
@@ -352,11 +352,11 @@ the challenges are uniform. It composes `drawEqFactoredPoint_rbrSoundness` and
 `WeightedSummand.sumcheckWith_rbrSoundness` with `Choreo.rbrSoundness_bind`. -/
 theorem gruenZeroCheckReduction_rbrSoundness (n : ℕ) :
     (Choreo.oracleVerifier (G.gruenZeroCheckReduction C n)).rbrSoundness (G.zeroCheckLanguage n)
-      (G.eqFactored.language 0) ⟨Choreo.uniformDraw (C.gruenZeroCheckReductionProtocol n)⟩
+      (G.eqFactored.language 0) ⟨Choreo.uniformDraw (C.gruenZeroCheckReductionProtocolSpec n)⟩
       (C.gruenZeroCheckReductionRbrError n) := by
   have h := Choreo.rbrSoundness_bind (G.drawEqFactoredPoint n) (G.eqFactored.sumcheckWith C n)
     (G.drawEqFactoredPoint_rbrSoundness n) (G.eqFactored.sumcheckWith_rbrSoundness C n)
-  rw [gruenZeroCheckReduction_eq_bind, Choreo.uniformDraw_append, uniformDraw_eqPointProtocol]
+  rw [gruenZeroCheckReduction_eq_bind, Choreo.uniformDraw_append, uniformDraw_eqPointProtocolSpec]
   unfold Codec.gruenZeroCheckReductionRbrError
   exact h
 
@@ -367,7 +367,7 @@ output a true final claim about `G.eqFactored` with at most this probability
 (`Codec.sum_challengeNodesOn_gruenZeroCheckReductionRbrError_le`). -/
 theorem gruenZeroCheckReduction_soundness (n : ℕ) :
     (Choreo.oracleVerifier (G.gruenZeroCheckReduction C n)).soundness
-      (.ofStateless ⟨Choreo.uniformDraw (C.gruenZeroCheckReductionProtocol n)⟩)
+      (.ofStateless ⟨Choreo.uniformDraw (C.gruenZeroCheckReductionProtocolSpec n)⟩)
       (G.zeroCheckLanguage n) (G.eqFactored.language 0)
       ((((n : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞) +
         (n : ℝ≥0∞) * (((degG : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) :=
@@ -383,13 +383,13 @@ theorem gruenZeroCheckReduction_rbrKnowledgeSoundness (n : ℕ) :
     (Choreo.oracleVerifier (G.gruenZeroCheckReduction C n)).rbrKnowledgeSoundnessOfNodes
       (fun g (_ : Unit) => g ∈ G.zeroCheckLanguage n)
       (fun _ _ out (_ : Unit) => out ∈ G.eqFactored.language 0)
-      ⟨Choreo.uniformDraw (C.gruenZeroCheckReductionProtocol n)⟩
+      ⟨Choreo.uniformDraw (C.gruenZeroCheckReductionProtocolSpec n)⟩
       (C.gruenZeroCheckReductionRbrError n) := by
   have h := Choreo.rbrKnowledgeSoundness_bind (G.drawEqFactoredPoint n)
     (G.eqFactored.sumcheckWith C n)
     (Choreo.rbrKnowledgeSoundness_of_rbrSoundness (G.drawEqFactoredPoint_rbrSoundness n))
     (G.eqFactored.sumcheckWith_rbrKnowledgeSoundness C n)
-  rw [gruenZeroCheckReduction_eq_bind, Choreo.uniformDraw_append, uniformDraw_eqPointProtocol]
+  rw [gruenZeroCheckReduction_eq_bind, Choreo.uniformDraw_append, uniformDraw_eqPointProtocolSpec]
   unfold Codec.gruenZeroCheckReductionRbrError
   exact h
 
@@ -413,7 +413,7 @@ the program `E` of `G` and compares its result with the target. The block output
 oracles. The prover's private state has type `W`, which defaults to `Unit`. -/
 def gruenZeroCheck (n : ℕ) (W : Type := Unit) :
     Choreo.OracleScript (G.Stmt n) (G.Oracle n) Unit OracleBundle.empty
-      (C.gruenZeroCheckProtocol n) W W :=
+      (C.gruenZeroCheckProtocolSpec n) W W :=
   protocol
     input g
     run G.gruenZeroCheckReduction C n W
@@ -445,7 +445,7 @@ rule at every `α`, with error `0` for every challenge oracle `oracle`: from a c
 vanishes on the cube, the verifier accepts (`gruenZeroCheck_perfectlyComplete` with the invariant
 `⊤`). -/
 theorem gruenZeroCheck_completeness (hC : ∀ α : R, C.Lawful (Rule.gruen α)) (n : ℕ)
-    (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles (C.gruenZeroCheckProtocol n))) :
+    (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles (C.gruenZeroCheckProtocolSpec n))) :
     (Choreo.oracleReduction (G.gruenZeroCheck C E n)).completeness oracle
       {q | q.1 ∈ G.zeroCheckLanguage n} Set.univ 0 := by
   have h := (G.gruenZeroCheck_perfectlyComplete C E hC n (W := Unit) ⊤
@@ -458,7 +458,7 @@ verifier recovers it from the claim, and on a claim that `G` vanishes on the cub
 accepts. `omitCoeff 0` is lawful for Gruen's rule (`Codec.omitCoeff_zero_lawful_gruen`). -/
 theorem gruenZeroCheck_omitCoeff_zero_completeness (n : ℕ)
     (oracle : StatefulOracle unifSpec
-      (challengeSpec oracleRoles ((Codec.omitCoeff 0 : Codec R degG).gruenZeroCheckProtocol n))) :
+      (challengeSpec oracleRoles ((Codec.omitCoeff 0 : Codec R degG).gruenZeroCheckProtocolSpec n))) :
     (Choreo.oracleReduction (G.gruenZeroCheck (Codec.omitCoeff 0) E n)).completeness oracle
       {q | q.1 ∈ G.zeroCheckLanguage n} Set.univ 0 :=
   G.gruenZeroCheck_completeness _ E Codec.omitCoeff_zero_lawful_gruen n oracle
@@ -476,12 +476,12 @@ uniform. It composes `gruenZeroCheckReduction_rbrSoundness` and `FinalEval.final
 with `Choreo.rbrSoundness_bind`, through `WeightedSummand.language_zero`. -/
 theorem gruenZeroCheck_rbrSoundness (n : ℕ) :
     (Choreo.oracleVerifier (G.gruenZeroCheck C E n)).rbrSoundness (G.zeroCheckLanguage n)
-      Set.univ ⟨Choreo.uniformDraw (C.gruenZeroCheckProtocol n)⟩ (C.gruenZeroCheckRbrError n) := by
+      Set.univ ⟨Choreo.uniformDraw (C.gruenZeroCheckProtocolSpec n)⟩ (C.gruenZeroCheckRbrError n) := by
   have h₁ := G.gruenZeroCheckReduction_rbrSoundness C n
   rw [WeightedSummand.language_zero] at h₁
   have h := Choreo.rbrSoundness_bind (G.gruenZeroCheckReduction C n) E.eqFactored.finalCheck h₁
     (E.eqFactored.finalCheck_rbrSoundness _)
-  rw [gruenZeroCheck_eq_bind, Choreo.uniformDraw_append (C.gruenZeroCheckReductionProtocol n),
+  rw [gruenZeroCheck_eq_bind, Choreo.uniformDraw_append (C.gruenZeroCheckReductionProtocolSpec n),
     uniformDraw_done]
   unfold Codec.gruenZeroCheckRbrError
   exact h
@@ -492,7 +492,7 @@ that does not vanish on the cube, every prover makes the verifier accept with at
 probability (`Codec.sum_challengeNodesOn_gruenZeroCheckRbrError_le`). -/
 theorem gruenZeroCheck_soundness (n : ℕ) :
     (Choreo.oracleVerifier (G.gruenZeroCheck C E n)).soundness
-      (.ofStateless ⟨Choreo.uniformDraw (C.gruenZeroCheckProtocol n)⟩)
+      (.ofStateless ⟨Choreo.uniformDraw (C.gruenZeroCheckProtocolSpec n)⟩)
       (G.zeroCheckLanguage n) Set.univ
       ((((n : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞) +
         (n : ℝ≥0∞) * (((degG : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) :=
@@ -505,13 +505,13 @@ when `G` vanishes on the cube for the claim `g`, and every output is valid. -/
 theorem gruenZeroCheck_rbrKnowledgeSoundness (n : ℕ) :
     (Choreo.oracleVerifier (G.gruenZeroCheck C E n)).rbrKnowledgeSoundnessOfNodes
       (fun g (_ : Unit) => g ∈ G.zeroCheckLanguage n) (fun _ _ out (_ : Unit) => out ∈ Set.univ)
-      ⟨Choreo.uniformDraw (C.gruenZeroCheckProtocol n)⟩ (C.gruenZeroCheckRbrError n) := by
+      ⟨Choreo.uniformDraw (C.gruenZeroCheckProtocolSpec n)⟩ (C.gruenZeroCheckRbrError n) := by
   have h₁ := G.gruenZeroCheckReduction_rbrKnowledgeSoundness C n
   rw [WeightedSummand.language_zero] at h₁
   have h := Choreo.rbrKnowledgeSoundness_bind (G.gruenZeroCheckReduction C n)
     E.eqFactored.finalCheck h₁
     (Choreo.rbrKnowledgeSoundness_of_rbrSoundness (E.eqFactored.finalCheck_rbrSoundness _))
-  rw [gruenZeroCheck_eq_bind, Choreo.uniformDraw_append (C.gruenZeroCheckReductionProtocol n),
+  rw [gruenZeroCheck_eq_bind, Choreo.uniformDraw_append (C.gruenZeroCheckReductionProtocolSpec n),
     uniformDraw_done]
   unfold Codec.gruenZeroCheckRbrError
   exact h

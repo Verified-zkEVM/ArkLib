@@ -37,7 +37,7 @@ section PlainBindTest
 `(x, c)`. -/
 def plainStage1 (claim : ZMod 17) :
     PlainChoreo Unit Unit (ZMod 17 × ZMod 17)
-      (Protocol.message (ZMod 17) fun _ => Protocol.challenge (ZMod 17) Protocol.done) :=
+      (ProtocolSpec.message (ZMod 17) fun _ => ProtocolSpec.challenge (ZMod 17) ProtocolSpec.done) :=
   .plainSendDet (ZMod 17) (fun () => ⟨claim, ()⟩) fun x =>
   .challenge (ZMod 17) fun c =>
   .finish (OracleMap.id .empty) do
@@ -47,7 +47,7 @@ def plainStage1 (claim : ZMod 17) :
 /-- Stage 2: prover sends `y : ZMod 17`, verifier checks `y = mid.1 + mid.2`, outputs `y`. -/
 def plainStage2 (mid : ZMod 17 × ZMod 17) :
     PlainChoreo Unit Unit (ZMod 17)
-      (Protocol.message (ZMod 17) fun _ => Protocol.done) :=
+      (ProtocolSpec.message (ZMod 17) fun _ => ProtocolSpec.done) :=
   .plainSendDet (ZMod 17) (fun () => ⟨mid.1 + mid.2, ()⟩) fun y =>
   .finish (OracleMap.id .empty) do
     VerifierComp.check "sum_ok" (decide (y = mid.1 + mid.2))
@@ -56,8 +56,8 @@ def plainStage2 (mid : ZMod 17 × ZMod 17) :
 def plainComposed (claim : ZMod 17) :
     PlainChoreo Unit Unit (ZMod 17)
       (FreeM.append
-        (Protocol.message (ZMod 17) fun _ => Protocol.challenge (ZMod 17) Protocol.done)
-        fun _ => Protocol.message (ZMod 17) fun _ => Protocol.done) :=
+        (ProtocolSpec.message (ZMod 17) fun _ => ProtocolSpec.challenge (ZMod 17) ProtocolSpec.done)
+        fun _ => ProtocolSpec.message (ZMod 17) fun _ => ProtocolSpec.done) :=
   (plainStage1 claim).bind plainStage2
 
 /-- info: true -/
@@ -88,17 +88,17 @@ theorem plainComposed_verifier_eq_append :
 
 /-- Path-dependent prefix choreography sending a boolean flag `b`. -/
 def branchPrefix : PlainChoreo Unit Unit Bool
-    (Protocol.message Bool fun _ => Protocol.done) :=
+    (ProtocolSpec.message Bool fun _ => ProtocolSpec.done) :=
   .plainSendDet Bool (fun () => ⟨true, ()⟩) fun b => .plainDone b
 
 /-- Path-indexed suffix protocol: finishes on `true`, sends one `ZMod 17` value on `false`. -/
-def branchProto : Path (Protocol.message Bool fun _ => Protocol.done) → Protocol
-  | ⟨true, _⟩ => Protocol.done
-  | ⟨false, _⟩ => Protocol.message (ZMod 17) fun _ => Protocol.done
+def branchProto : Path (ProtocolSpec.message Bool fun _ => ProtocolSpec.done) → ProtocolSpec
+  | ⟨true, _⟩ => ProtocolSpec.done
+  | ⟨false, _⟩ => ProtocolSpec.message (ZMod 17) fun _ => ProtocolSpec.done
 
 /-- Path-dependent suffix choreography exercising `Choreo.bindPath` branching. -/
 def branchSuffix :
-    (path : Path (Protocol.message Bool fun _ => Protocol.done)) →
+    (path : Path (ProtocolSpec.message Bool fun _ => ProtocolSpec.done)) →
     Bool → PlainChoreo Unit Unit (ZMod 17) (branchProto path)
   | ⟨true, _⟩, _ => .plainDone 6
   | ⟨false, _⟩, _ =>
@@ -106,13 +106,13 @@ def branchSuffix :
 
 def branchComposed :
     PlainChoreo Unit Unit (ZMod 17)
-      (FreeM.append (Protocol.message Bool fun _ => Protocol.done) branchProto) :=
+      (FreeM.append (ProtocolSpec.message Bool fun _ => ProtocolSpec.done) branchProto) :=
   branchPrefix.bindPath branchSuffix
 
 /-- info: true -/
 #guard_msgs in
 #eval
-  let p1 := Protocol.message Bool fun _ => Protocol.done
+  let p1 := ProtocolSpec.message Bool fun _ => ProtocolSpec.done
   let trT : Transcript p1 := ⟨true, ⟨⟩⟩
   let trF : Transcript p1 := ⟨false, ⟨⟩⟩
   let evT := branchComposed.eval () (Generic.Transcript.append p1 branchProto trT ⟨⟩)
@@ -184,7 +184,7 @@ def sumcheckRoundScript {R : Type} [CommRing R] [DecidableEq R]
     (stmt : R × List R) :
     Interactive.Choreo .oracle (.base (mvSlot R n).bundle) (mvSlot R n).bundle Unit Unit
       (R × List R)
-      (OracleProtocol.oracle C.U C.toInterface (OracleProtocol.challenge R OracleProtocol.done)) :=
+      (OracleProtocolSpec.oracle C.U C.toInterface (OracleProtocolSpec.challenge R OracleProtocolSpec.done)) :=
   .sendOracle C.U C.toInterface (fun () f => pure (roundFn f stmt.2, ())) fun h_g =>
   .challenge R fun r =>
   .finish h_f.weaken do
@@ -194,12 +194,12 @@ def sumcheckRoundScript {R : Type} [CommRing R] [DecidableEq R]
     let vr ← VerifierComp.query h_g r
     pure (vr, stmt.2 ++ [r])
 
-/-- Protocol shape for `k` Sumcheck rounds over carrier `C`. -/
-def sumcheckNProto (R : Type) (C : UnivCarrier R) : ℕ → OracleProtocol
-  | 0 => OracleProtocol.done
+/-- Protocol spec for `k` Sum-check rounds over carrier `C`. -/
+def sumcheckNProto (R : Type) (C : UnivCarrier R) : ℕ → OracleProtocolSpec
+  | 0 => OracleProtocolSpec.done
   | k + 1 =>
       FreeM.append
-        (OracleProtocol.oracle C.U C.toInterface (OracleProtocol.challenge R OracleProtocol.done))
+        (OracleProtocolSpec.oracle C.U C.toInterface (OracleProtocolSpec.challenge R OracleProtocolSpec.done))
         (fun _ => sumcheckNProto R C k)
 
 /-- `k`-round Sumcheck built by recursive `Choreo.bind`. -/
@@ -292,7 +292,7 @@ section AgreesTest
 /-- Prefix oracle stage: prover publicly sends a boolean bit `b`; output statement records `b`. -/
 def tagPrefix (stmt : Bool) :
     Interactive.Choreo .oracle (.base (mvSlot (ZMod 17) 1).bundle) (mvSlot (ZMod 17) 1).bundle
-      Unit Unit Bool (OracleProtocol.message Bool fun _ => OracleProtocol.done) :=
+      Unit Unit Bool (OracleProtocolSpec.message Bool fun _ => OracleProtocolSpec.done) :=
   .send Bool (fun () _ => pure ⟨stmt, ()⟩) fun b =>
   .finish (OracleMap.id _) do
     VerifierComp.check "tag_match" (decide (b = stmt))
@@ -303,7 +303,7 @@ def tagPrefix (stmt : Bool) :
 not apply, but `OutputCompatibility.ofStatement` and `Agrees` do. -/
 def tagSuffix (b : Bool) :
     Interactive.Choreo .oracle (.base (mvSlot (ZMod 17) 1).bundle) (mvSlot (ZMod 17) 1).bundle
-      Unit Unit (ZMod 17) (OracleProtocol.challenge (ZMod 17) OracleProtocol.done) :=
+      Unit Unit (ZMod 17) (OracleProtocolSpec.challenge (ZMod 17) OracleProtocolSpec.done) :=
   .challenge (ZMod 17) fun r =>
   .finish
     (if b then OracleMap.id _
@@ -326,8 +326,8 @@ def tagCompat :
     (fun stmt _ => stmt)
     (fun stmt v data t ht => by
       let v₁ := (Generic.Transcript.split
-        (OracleProtocol.message Bool fun _ => OracleProtocol.done)
-        (fun _ => OracleProtocol.challenge (ZMod 17) OracleProtocol.done) v).1
+        (OracleProtocolSpec.message Bool fun _ => OracleProtocolSpec.done)
+        (fun _ => OracleProtocolSpec.challenge (ZMod 17) OracleProtocolSpec.done) v).1
       have hv₁ : ∃ b : Bool, v₁ = ⟨b, ⟨⟩⟩ := ⟨v₁.1, by rcases v₁ with ⟨b, ⟨⟩⟩; rfl⟩
       rcases hv₁ with ⟨b, hb⟩
       change (Interactive.Choreo.oracleVerifier tagPrefix).verifyWith stmt v₁
@@ -344,8 +344,8 @@ agrees with `OracleVerifier.append`, so `OracleVerifier.soundness` transfers. -/
 theorem tagBind_soundness_iff
     (oracle : StatefulOracle unifSpec
       (challengeSpec oracleRoles
-        (FreeM.append (OracleProtocol.message Bool fun _ => OracleProtocol.done)
-          fun _ => OracleProtocol.challenge (ZMod 17) OracleProtocol.done)))
+        (FreeM.append (OracleProtocolSpec.message Bool fun _ => OracleProtocolSpec.done)
+          fun _ => OracleProtocolSpec.challenge (ZMod 17) OracleProtocolSpec.done)))
     (inLang : Set (Bool × (mvSlot (ZMod 17) 1).bundle.Data))
     (outLang : Set (OracleVerifier.Output (ZMod 17) (mvSlot (ZMod 17) 1).bundle))
     (ε : ℝ≥0∞) :
@@ -362,11 +362,11 @@ theorem tagBind_rbrSoundness_iff
     (inLang : Set (Bool × (mvSlot (ZMod 17) 1).bundle.Data))
     (outLang : Set (OracleVerifier.Output (ZMod 17) (mvSlot (ZMod 17) 1).bundle))
     (draw : QueryImpl (challengeSpec oracleRoles
-      (FreeM.append (OracleProtocol.message Bool fun _ => OracleProtocol.done)
-        fun _ => OracleProtocol.challenge (ZMod 17) OracleProtocol.done)) ProbComp)
+      (FreeM.append (OracleProtocolSpec.message Bool fun _ => OracleProtocolSpec.done)
+        fun _ => OracleProtocolSpec.challenge (ZMod 17) OracleProtocolSpec.done)) ProbComp)
     (ε : ChallengeNode oracleRoles
-      (FreeM.append (OracleProtocol.message Bool fun _ => OracleProtocol.done)
-        fun _ => OracleProtocol.challenge (ZMod 17) OracleProtocol.done) → ℝ≥0∞) :
+      (FreeM.append (OracleProtocolSpec.message Bool fun _ => OracleProtocolSpec.done)
+        fun _ => OracleProtocolSpec.challenge (ZMod 17) OracleProtocolSpec.done) → ℝ≥0∞) :
     (Interactive.Choreo.oracleVerifier (fun st => (tagPrefix st).bind tagSuffix)).rbrSoundness
         inLang outLang draw ε ↔
       ((Interactive.Choreo.oracleVerifier tagPrefix).append
@@ -377,13 +377,13 @@ theorem tagBind_rbrSoundness_iff
 
 /-- Path-indexed oracle suffix protocol: finishes on `true`, samples `ZMod 17` on `false`. -/
 def tagBranchProto :
-    Path (OracleProtocol.message Bool fun _ => OracleProtocol.done) → OracleProtocol
-  | ⟨true, _⟩ => OracleProtocol.done
-  | ⟨false, _⟩ => OracleProtocol.challenge (ZMod 17) OracleProtocol.done
+    Path (OracleProtocolSpec.message Bool fun _ => OracleProtocolSpec.done) → OracleProtocolSpec
+  | ⟨true, _⟩ => OracleProtocolSpec.done
+  | ⟨false, _⟩ => OracleProtocolSpec.challenge (ZMod 17) OracleProtocolSpec.done
 
 /-- Path-dependent oracle suffix choreography exercising `Choreo.bindPath` in `.oracle` mode. -/
 def tagBranchSuffix :
-    (path : Path (OracleProtocol.message Bool fun _ => OracleProtocol.done)) →
+    (path : Path (OracleProtocolSpec.message Bool fun _ => OracleProtocolSpec.done)) →
     Bool →
     Interactive.Choreo .oracle (.base (mvSlot (ZMod 17) 1).bundle) (mvSlot (ZMod 17) 1).bundle
       Unit Unit (ZMod 17) (tagBranchProto path)
@@ -409,8 +409,8 @@ theorem tagBranch_agrees_append :
 /-- info: true -/
 #guard_msgs in
 #eval
-  let p1 := OracleProtocol.message Bool fun _ => OracleProtocol.done
-  let p2 := OracleProtocol.challenge (ZMod 17) OracleProtocol.done
+  let p1 := OracleProtocolSpec.message Bool fun _ => OracleProtocolSpec.done
+  let p2 := OracleProtocolSpec.challenge (ZMod 17) OracleProtocolSpec.done
   let Vbind := Interactive.Choreo.oracleVerifier (fun st => (tagPrefix st).bind tagSuffix)
   let Vapp := (Interactive.Choreo.oracleVerifier tagPrefix).append
     (fun _ => Interactive.Choreo.oracleVerifier tagSuffix) tagCompat
@@ -438,7 +438,7 @@ value `u : ZMod 17`, verifier samples `shift : ZMod 17`, checks `u = 0`, and pas
 def plainPreStage (stmt : ZMod 17 × List (ZMod 17)) :
     Interactive.Choreo .plain (.base (mvSlot (ZMod 17) 1).bundle) (mvSlot (ZMod 17) 1).bundle
       Unit Unit (ZMod 17 × List (ZMod 17))
-      (Protocol.message (ZMod 17) fun _ => Protocol.challenge (ZMod 17) Protocol.done) :=
+      (ProtocolSpec.message (ZMod 17) fun _ => ProtocolSpec.challenge (ZMod 17) ProtocolSpec.done) :=
   .send (ZMod 17) (fun () _ => pure ⟨0, ()⟩) fun u =>
   .challenge (ZMod 17) fun shift =>
   .finish (OracleMap.id _) do
@@ -452,11 +452,11 @@ def mixedScript (stmt : ZMod 17 × List (ZMod 17)) :
     Interactive.Choreo .oracle (.base (mvSlot (ZMod 17) 1).bundle) (mvSlot (ZMod 17) 1).bundle
       Unit Unit (ZMod 17 × List (ZMod 17))
       (FreeM.append
-        (Protocol.toOracle
-          (Protocol.message (ZMod 17) fun _ => Protocol.challenge (ZMod 17) Protocol.done))
+        (ProtocolSpec.toOracle
+          (ProtocolSpec.message (ZMod 17) fun _ => ProtocolSpec.challenge (ZMod 17) ProtocolSpec.done))
         fun _ =>
-          OracleProtocol.oracle (PolyVec (ZMod 17) 1) (polyVecCarrier (ZMod 17) 1).toInterface
-            (OracleProtocol.challenge (ZMod 17) OracleProtocol.done)) :=
+          OracleProtocolSpec.oracle (PolyVec (ZMod 17) 1) (polyVecCarrier (ZMod 17) 1).toInterface
+            (OracleProtocolSpec.challenge (ZMod 17) OracleProtocolSpec.done)) :=
   (plainPreStage stmt).toOracleMode.bind (sumcheckRoundScript (polyVecCarrier (ZMod 17) 1) 1
     roundFn1 (OracleMap.id _))
 
@@ -465,23 +465,23 @@ private def poly1 : EvalFn (ZMod 17) 1 := ⟨fun x => 3 + 5 * x 0⟩
 /-- info: true -/
 #guard_msgs in
 #eval
-  let p1 : Protocol :=
-    Protocol.message (ZMod 17) fun _ => Protocol.challenge (ZMod 17) Protocol.done
-  let p2 : OracleProtocol :=
-    OracleProtocol.oracle (PolyVec (ZMod 17) 1) (polyVecCarrier (ZMod 17) 1).toInterface
-      (OracleProtocol.challenge (ZMod 17) OracleProtocol.done)
-  let tr1 : OracleTranscript (Protocol.toOracle p1) := Protocol.toOracleTranscript p1
+  let p1 : ProtocolSpec :=
+    ProtocolSpec.message (ZMod 17) fun _ => ProtocolSpec.challenge (ZMod 17) ProtocolSpec.done
+  let p2 : OracleProtocolSpec :=
+    OracleProtocolSpec.oracle (PolyVec (ZMod 17) 1) (polyVecCarrier (ZMod 17) 1).toInterface
+      (OracleProtocolSpec.challenge (ZMod 17) OracleProtocolSpec.done)
+  let tr1 : OracleTranscript (ProtocolSpec.toOracle p1) := ProtocolSpec.toOracleTranscript p1
     (⟨(0 : ZMod 17), ⟨(7 : ZMod 17), ⟨⟩⟩⟩)
   let tr2 : OracleTranscript p2 := ⟨roundFn1 poly1 [], ⟨(4 : ZMod 17), ⟨⟩⟩⟩
   let ev := (mixedScript (11, [])).eval poly1
-    (Generic.Transcript.append (Protocol.toOracle p1) (fun _ => p2) tr1 tr2)
+    (Generic.Transcript.append (ProtocolSpec.toOracle p1) (fun _ => p2) tr1 tr2)
   ev.1.all VerifierCheck.holds && (ev.2.1.1 == (6 : ZMod 17)) && (ev.2.1.2 == [4])
 
 /-- A `.plain` postprocessing stage lifted into `.oracle` mode for oracle-then-plain
 composition. -/
 def plainPostStage (mid : ZMod 17 × List (ZMod 17)) :
     Interactive.Choreo .plain (.base (mvSlot (ZMod 17) 1).bundle) (mvSlot (ZMod 17) 1).bundle
-      Unit Unit (ZMod 17) (Protocol.message (ZMod 17) fun _ => Protocol.done) :=
+      Unit Unit (ZMod 17) (ProtocolSpec.message (ZMod 17) fun _ => ProtocolSpec.done) :=
   .send (ZMod 17) (fun () _ => pure ⟨mid.1 + 1, ()⟩) fun z =>
   .finish (OracleMap.id _) do
     VerifierComp.check "z_eq_succ" (decide (z = mid.1 + 1))
@@ -491,24 +491,24 @@ def mixedOracleThenPlain (stmt : ZMod 17 × List (ZMod 17)) :
     Interactive.Choreo .oracle (.base (mvSlot (ZMod 17) 1).bundle) (mvSlot (ZMod 17) 1).bundle
       Unit Unit (ZMod 17)
       (FreeM.append
-        (OracleProtocol.oracle (PolyVec (ZMod 17) 1) (polyVecCarrier (ZMod 17) 1).toInterface
-          (OracleProtocol.challenge (ZMod 17) OracleProtocol.done))
-        fun _ => Protocol.toOracle (Protocol.message (ZMod 17) fun _ => Protocol.done)) :=
+        (OracleProtocolSpec.oracle (PolyVec (ZMod 17) 1) (polyVecCarrier (ZMod 17) 1).toInterface
+          (OracleProtocolSpec.challenge (ZMod 17) OracleProtocolSpec.done))
+        fun _ => ProtocolSpec.toOracle (ProtocolSpec.message (ZMod 17) fun _ => ProtocolSpec.done)) :=
   (sumcheckRoundScript (polyVecCarrier (ZMod 17) 1) 1 roundFn1 (OracleMap.id _) stmt).bind
     fun mid => (plainPostStage mid).toOracleMode
 
 /-- info: true -/
 #guard_msgs in
 #eval
-  let p1 : OracleProtocol :=
-    OracleProtocol.oracle (PolyVec (ZMod 17) 1) (polyVecCarrier (ZMod 17) 1).toInterface
-      (OracleProtocol.challenge (ZMod 17) OracleProtocol.done)
-  let p2 : Protocol := Protocol.message (ZMod 17) fun _ => Protocol.done
+  let p1 : OracleProtocolSpec :=
+    OracleProtocolSpec.oracle (PolyVec (ZMod 17) 1) (polyVecCarrier (ZMod 17) 1).toInterface
+      (OracleProtocolSpec.challenge (ZMod 17) OracleProtocolSpec.done)
+  let p2 : ProtocolSpec := ProtocolSpec.message (ZMod 17) fun _ => ProtocolSpec.done
   let tr1 : OracleTranscript p1 := ⟨roundFn1 poly1 [], ⟨(4 : ZMod 17), ⟨⟩⟩⟩
-  let tr2 : OracleTranscript (Protocol.toOracle p2) :=
-    Protocol.toOracleTranscript p2 ⟨(7 : ZMod 17), ⟨⟩⟩
+  let tr2 : OracleTranscript (ProtocolSpec.toOracle p2) :=
+    ProtocolSpec.toOracleTranscript p2 ⟨(7 : ZMod 17), ⟨⟩⟩
   let ev := (mixedOracleThenPlain (11, [])).eval poly1
-    (Generic.Transcript.append p1 (fun _ => Protocol.toOracle p2) tr1 tr2)
+    (Generic.Transcript.append p1 (fun _ => ProtocolSpec.toOracle p2) tr1 tr2)
   ev.1.all VerifierCheck.holds && (ev.2.1 == (7 : ZMod 17))
 
 end MixedPlainOracleTest
@@ -536,8 +536,8 @@ run_cmd do
       ``Interactive.OracleVerifier.Agrees.rbrSoundness_iff,
       ``Interactive.OracleVerifier.Agrees.rbrKnowledgeSoundness_iff,
       ``Interactive.OracleVerifier.suffixRoute_viewMessages,
-      ``Interactive.Protocol.toOracle,
-      ``Interactive.Protocol.toPlain_toOracle,
+      ``Interactive.ProtocolSpec.toOracle,
+      ``Interactive.ProtocolSpec.toPlain_toOracle,
       ``Interactive.Choreo.bindPath_oracleVerifier_agrees_append,
       ``Interactive.Choreo.bind_oracleVerifier_agrees_append,
       ``Interactive.Choreo.eval_toOracleMode,

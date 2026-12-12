@@ -46,7 +46,7 @@ encoding allows them.
 * `Sumcheck.Relative.fixFirstVar`: the virtual oracle `f(r, ·)`.
 * `Sumcheck.Relative.roundPolynomial`, `Sumcheck.Relative.roundMessage`: the honest round
   polynomial and the message that carries it with its degree bound.
-* `Sumcheck.Relative.roundProtocol`, `Sumcheck.Relative.draw`: the shape of one round, a public
+* `Sumcheck.Relative.roundProtocolSpec`, `Sumcheck.Relative.draw`: the shape of one round, a public
   message and then a challenge, and its uniform challenge sampler.
 
 ## Main results
@@ -101,15 +101,15 @@ def input (k : ℕ) : OracleBundle :=
 variable (R) in
 /-- **The shape of one round**: the prover sends a public message in `Message R deg`, a univariate
 polynomial of degree at most `deg`, then the verifier sends a challenge in `R`. -/
-abbrev roundProtocol : OracleProtocol :=
+abbrev roundProtocolSpec : OracleProtocolSpec :=
   .liftBind (.message (Message R deg)) fun _ => .liftBind (.challenge R) fun _ => .pure ()
 
 variable (R) in
-/-- The uniform challenge sampler of `roundProtocol`: the one challenge, after the round message,
+/-- The uniform challenge sampler of `roundProtocolSpec`: the one challenge, after the round message,
 is drawn with `$ᵗ R`. -/
 def draw [SampleableType R] :
-    (c : ChallengeNode oracleRoles (roundProtocol R deg)) →
-      ProbComp (challengeSpec oracleRoles (roundProtocol R deg) c)
+    (c : ChallengeNode oracleRoles (roundProtocolSpec R deg)) →
+      ProbComp (challengeSpec oracleRoles (roundProtocolSpec R deg) c)
   | ⟨.inl ⟨⟩, h⟩ => nomatch h
   | ⟨.inr ⟨_, .inl ⟨⟩⟩, _⟩ => $ᵗ R
   | ⟨.inr ⟨_, .inr ⟨⟨⟩, n⟩⟩, _⟩ => n.elim

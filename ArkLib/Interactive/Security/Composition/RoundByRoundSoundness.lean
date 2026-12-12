@@ -541,7 +541,7 @@ end GenericRbrSoundness
 section PlainVerifier
 
 variable {ι σ : Type} [Nonempty σ] {StmtIn : Type} {ambient : OracleSpec ι}
-  {protocol₁ : Protocol} {protocol₂ : Path protocol₁ → Protocol}
+  {protocol₁ : ProtocolSpec} {protocol₂ : Path protocol₁ → ProtocolSpec}
   {StmtOut U : Type}
 
 /-- **Round-by-round soundness composes along `Verifier.append` (plain mode).** If `V₁` is
@@ -638,7 +638,7 @@ end PlainVerifier
 
 section OracleVerifierComposition
 
-variable {StmtIn : Type} {protocol₁ : OracleProtocol} {protocol₂ : Path protocol₁ → OracleProtocol}
+variable {StmtIn : Type} {protocol₁ : OracleProtocolSpec} {protocol₂ : Path protocol₁ → OracleProtocolSpec}
   {StmtMid StmtOut : Type} {inputOracles middle outputOracles : OracleBundle}
 
 private theorem oracle_decompose_append
@@ -957,7 +957,7 @@ end OracleVerifierComposition
 the first stage meets at most `k₁` and every path of the rest at most `k₂`, whatever the path of
 the first stage. This covers `StageChain.Composed.cons`, `consFree` and `lift`. -/
 theorem StageChain.card_challengeNodesOn_cons_le {StmtIn : Type} {B : OracleBundle}
-    {protocol : OracleProtocol} {StmtMid StmtOut : Type} {middle outputOracles : OracleBundle}
+    {protocol : OracleProtocolSpec} {StmtMid StmtOut : Type} {middle outputOracles : OracleBundle}
     (V : OracleVerifier protocol StmtIn StmtMid B middle)
     (draw : (c : ChallengeNode oracleRoles protocol) →
       ProbComp (challengeSpec oracleRoles protocol c))
@@ -1002,7 +1002,7 @@ inductive StageChain.RbrSoundnessStages {StmtOut : Type} {outputOracles : Oracle
   * `ε`: the errors of `V` at its challenges.
   * `sound`: `V` is round-by-round sound from `L` to `Lmid` with draws `draw` and errors `ε`.
   * `next`: the certificates for the rest of the chain after each first-stage path. -/
-  | cons {StmtIn : Type} {B : OracleBundle} {protocol : OracleProtocol} {StmtMid : Type}
+  | cons {StmtIn : Type} {B : OracleBundle} {protocol : OracleProtocolSpec} {StmtMid : Type}
       {middle : OracleBundle} {V : OracleVerifier protocol StmtIn StmtMid B middle}
       {draw : (c : ChallengeNode oracleRoles protocol) →
         ProbComp (challengeSpec oracleRoles protocol c)}
@@ -1255,7 +1255,7 @@ inductive StageChain.RbrKnowledgeStages {StmtOut : Type} {outputOracles : Oracle
     errors `ε`.
   * `next`: the certificates for the rest of the chain after each first-stage path, starting at
     `relMid`. -/
-  | cons {StmtIn : Type} {B : OracleBundle} {protocol : OracleProtocol} {StmtMid : Type}
+  | cons {StmtIn : Type} {B : OracleBundle} {protocol : OracleProtocolSpec} {StmtMid : Type}
       {middle : OracleBundle} {V : OracleVerifier protocol StmtIn StmtMid B middle}
       {draw : (c : ChallengeNode oracleRoles protocol) →
         ProbComp (challengeSpec oracleRoles protocol c)}

@@ -12,7 +12,7 @@ public import VCVio.OracleComp.SimSemantics.StateT.Measure
 
 An experiment runs an adversarial computation, passes its output to the verifier phase, and
 interprets both in a single oracle state. The knowledge game adds a final extraction phase with
-its own interface and handler. Protocol-specific adapters decide what information reaches that
+its own interface and handler. ProtocolSpec-specific adapters decide what information reaches that
 phase and which adversaries are admissible.
 -/
 

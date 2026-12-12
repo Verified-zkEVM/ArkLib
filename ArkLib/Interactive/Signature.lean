@@ -12,7 +12,7 @@ public import PolyFun.PFunctor.Free.Path.MapMoves
 /-!
 # Interaction role assignments
 
-A protocol in ArkLib is a tree of moves (`Protocol`, `OracleProtocol`). This file fixes the kinds of
+A protocol in ArkLib is a tree of moves (`ProtocolSpec`, `OracleProtocolSpec`). This file fixes the kinds of
 move, and for each kind it says three things: which party makes the move, what type its value has,
 and whether that value selects the rest of the protocol.
 

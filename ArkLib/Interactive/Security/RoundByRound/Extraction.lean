@@ -548,7 +548,7 @@ end KnowledgeStateFunction
 
 namespace OracleVerifier
 
-variable {StmtIn StmtOut : Type} {protocol : OracleProtocol}
+variable {StmtIn StmtOut : Type} {protocol : OracleProtocolSpec}
   {inputOracles outputOracles : OracleBundle}
 
 /-- A knowledge state function for the oracle verifier `V` on the oracle protocol: its valid
