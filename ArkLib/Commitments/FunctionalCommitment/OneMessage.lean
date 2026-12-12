@@ -29,7 +29,7 @@ any check runs (`plainFixedClaimBindingGame`). The game is executable. It return
 the outcome satisfies the proposition `BindingOutcome.Wins`: every claim is accepted and no data
 agrees with all claimed answers. This winning event is the event of function binding in [CGKY25]
 Definition 3.17. The advantage is the probability of the event for one adversary at fixed
-parameters, while the paper bounds it over families of size-bounded circuits; the module
+parameters. [CGKY25] bounds it over size-bounded circuits and an auxiliary-input distribution.
 `ArkLib.Commitments.FunctionalCommitment.Security` lists the differences.
 `ofPlainAdversary` and `toPlainAdversary` convert the adversaries and preserve the game.
 
@@ -43,8 +43,9 @@ parameters, while the paper bounds it over families of size-bounded circuits; th
   setup, data choice, commitment, query choice, proof and check.
 * `FunctionalCommitment.correctness_oneMessage` shows that if every possible result of `check`
   on an honest proof is `true`, then `oneMessage` is correct with error `0` for every ambient
-  implementation and every chooser. This is the acceptance of honest evaluation openings that
-  [KZG10] Definition 5 requires, stated as a probability over the game.
+  implementation and every chooser. With no shared oracle and a class that contains every
+  constant chooser, this gives the acceptance of every honest evaluation opening that [KZG10]
+  Definition 5 requires.
 
 ## References
 

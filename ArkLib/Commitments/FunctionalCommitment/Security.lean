@@ -58,23 +58,37 @@ probability of this event in `ℝ≥0∞`. The advantages and the predicates `Co
 
 ## Relation to the papers
 
-The winning event of the fixed-claim binding game is the event of function binding in [CGKY25]
-Definition 3.17: one commitment, every opening accepted, and no data consistent with all claims.
-`Correctness` with error `0` describes the evaluation clause of correctness in [KZG10]
-Definition 5, the acceptance of honest openings. The predicates here differ from the paper
-definitions in the following ways.
+Correctness and binding relate to the papers in different ways. The paper pages
+`docs/kb/papers/KZG10.md` and `docs/kb/papers/CGKY25.md` compare each definition here with the
+papers in detail.
 
-* `Correctness`, `FixedDataCorrectness` and `FixedClaimBinding` quantify over a given class
-  `Adv` of choosers or adversaries at fixed parameters, with one error `ε`. The papers quantify
-  over all security parameters and over families of size-bounded circuits.
-* An empty class satisfies any bound. Every scheme, even one that always rejects or always
-  accepts, is correct and binding against the empty class.
-* Correctness averages over setup and the chooser. With positive error or a class that omits some
-  constant choosers it is weaker than the requirement that every honest opening is accepted.
-* For one-message openings, which have no challenges, the fixed-claim game has the shape of the
-  game in [CGKY25] Definition 3.17. The interactive variant, for openings with challenges, and
-  the joint game planned for a later PR are extensions that the papers do not define. For
-  interactive openings the fixed-claim game is weaker than the joint game.
+* **Correctness.** [KZG10] Definition 5 requires that the verifier accepts every honest opening.
+  The requirement holds for every honest output, with no adversary and no circuit budget. The
+  security notions of [KZG10], by contrast, quantify over probabilistic polynomial-time
+  adversaries.
+  `Correctness` recovers the pointwise requirement for all honest outputs when there is no shared
+  oracle (`ambient = emptySpec0`), the error is `0`, and `Adv` contains the constant chooser
+  `fixed d (fun _ _ => pure q)` for every data `d` and query `q`. A class that omits some of
+  these choosers, or a positive error, gives a weaker predicate: the probability averages over
+  setup and the chooser, and rare failures are allowed.
+* **Binding.** The winning event of the fixed-claim binding game is the event of function
+  binding in [CGKY25] Definition 3.17: one commitment, every opening accepted, and no data
+  consistent with all claims. Definition 3.17 bounds this event over all security parameters,
+  all size-bounded circuits and an independent auxiliary-input distribution. `FixedClaimBinding`
+  fixes the scheme, the parameters and `L`, bounds the advantage of each adversary in a given
+  class `Adv` by one error `ε`, and takes no auxiliary input. Auxiliary input enters through the
+  class: an adversary can hardwire the auxiliary input or sample it itself. To cover the
+  auxiliary input of Definition 3.17, `Adv` must be closed under hardwiring or sampling it. A
+  bound that holds for every hardwired value then extends to sampled auxiliary input by
+  averaging.
+* **Interactive openings.** For one-message openings, which have no challenges, the fixed-claim
+  game has the shape of the game in [CGKY25] Definition 3.17. [CGKY25] §3.3.2 gives functional
+  commitments an interactive syntax and a state-restoration binding game. The fixed-claim game
+  for openings with challenges runs a fixed list of separate opening strategies. It is not the
+  state-restoration game. It is also weaker than a joint game in which later claims may
+  depend on earlier challenges.
+* **Empty classes.** An empty class satisfies any bound. Every scheme, even one that always
+  rejects or always accepts, is correct and binding against the empty class.
 
 The planned extraction game uses the query interface. The extractor outputs data `d` at
 commitment time, and the adversary wins if the verifier accepts an opening of `(q, r)` with

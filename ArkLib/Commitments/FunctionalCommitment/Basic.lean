@@ -38,10 +38,11 @@ The security games are in `ArkLib.Commitments.FunctionalCommitment.Security`, an
 one-message constructor is in `ArkLib.Commitments.FunctionalCommitment.OneMessage`.
 
 Schemes, provers, verifiers and games are executable programs. The winning events, advantages
-and security predicates are mathematical statements about their runs. The security games share
-the winning events of the paper definitions but quantify over a given adversary class at fixed
-parameters with one error. The papers quantify over families of size-bounded circuits.
-`ArkLib.Commitments.FunctionalCommitment.Security` lists the differences.
+and security predicates are mathematical statements about their runs. Each security predicate
+quantifies over a given class of choosers or adversaries at fixed parameters with one error.
+`ArkLib.Commitments.FunctionalCommitment.Security` compares correctness with [KZG10] and binding
+with [CGKY25]. The paper pages `docs/kb/papers/KZG10.md` and `docs/kb/papers/CGKY25.md` record
+the comparison for each definition.
 
 ## References
 
