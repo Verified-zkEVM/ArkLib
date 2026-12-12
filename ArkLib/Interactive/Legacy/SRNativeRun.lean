@@ -11,7 +11,6 @@ public import ArkLib.Interactive.Legacy.Security
 public import ArkLib.Interactive.Security.StateRestoration.Completion
 public import ArkLib.Interactive.Security.StateRestoration.Notions
 public import ArkLib.OracleReduction.Composition.Sequential.NoAmbient
-public import ArkLib.OracleReduction.InteractiveProof.StateRestorationSoundness
 
 /-!
 # Fixed-table execution of the salted native game

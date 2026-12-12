@@ -1185,6 +1185,7 @@ oracle supplies them, and the adversary cannot choose them as part of a prefix.
     same error. It has the prover-message form of \cite[Construction~31.3.2]{ChiesaYogev2024}.
     \lean{Interactive.KnowledgeStateFunction.srExtractor,
       Interactive.Verifier.srKnowledgeSoundnessWith_of_rbrKnowledgeSoundness,
+      Interactive.Verifier.srKnowledgeSoundnessWith_of_rbrKnowledgeSoundness_of_factors,
       Interactive.Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness,
       Interactive.Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness_uniform,
       Interactive.Choreo.srKnowledgeSoundness_of_rbrKnowledgeSoundness}
@@ -1199,10 +1200,15 @@ oracle supplies them, and the adversary cannot choose them as part of a prefix.
     The state at the root is false, because a true root state would give a witness in the input
     relation. Prover messages carry a true state backward to a true state. The completed path
     therefore contains a challenge at which the knowledge state switches from false to true.
-    The rest of the argument is the one
-    of \Cref{thm:sr_soundness}: the key's knowledge state depends only on strictly earlier keys,
-    the local bound controls a resampled answer, and charging each query its node error gives the
-    bound.
+    The rest of the argument follows \Cref{thm:sr_soundness}, with one difference. Backward
+    extraction gives the witness at which the knowledge state switches, and that witness can depend
+    on the answer at the switching challenge and on the whole later transcript. Resampling the
+    key's answer fixes the history of the prefix and the witness predicate at the prefix, which
+    depend only on strictly earlier keys. The local bound then controls the event that some later
+    witness makes the step bad: the state before the challenge is false at the witness given by the
+    extraction step, and the state after it is true. This event contains the actual switch. Because
+    it covers every later witness, the proof holds for a completion that the adversary chooses
+    adaptively after seeing the answer. Charging each query its node error gives the bound.
 \end{proof}
 
 An oracle verifier enters the game through its plain form, which reads oracle messages as values

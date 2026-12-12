@@ -7,7 +7,6 @@ module
 
 public import ArkLib.Interactive.Security.StateRestoration.Game
 public import ArkLib.Interactive.Security.KnowledgeSoundness
-public import VCVio.OracleComp.QueryTracking.QueryBound.Basic
 
 /-!
 # State-restoration soundness and knowledge soundness for plain protocols
@@ -43,9 +42,9 @@ def SROutcome.outputJudgement
   proverStatement obs := obs.verdict.bind fun _ => statement obs
   witness obs t _ := witness obs.stmt obs.path obs.view t obs.proverOut
 
-/-- Run the extractor on the decoded output witness, the completed view and both query logs.
-Return `none` if the verifier rejects or the payload fails to decode at the completed view and
-accepted verdict. -/
+/-- Run the extractor on the converted output witness (`readWitness` applied to the payload
+reader's result), the completed view and both query logs. Return `none` if the verifier rejects
+or the payload fails to decode at the completed view and accepted verdict. -/
 def SROutcome.extractWith (obs : RunOutcome)
     (witness : ∀ stmt path, TranscriptAt plainRoles protocol path → StmtOut →
       Out stmt path → Option DecodedWit)

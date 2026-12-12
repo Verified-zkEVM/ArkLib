@@ -16,7 +16,8 @@ covers the shared extraction and measured-stage interfaces.
 > It adds no salt of its own. The [correspondence note][sr-correspondence] lists which removed
 > results have a counterpart for it.
 
-[sr-correspondence]: ../../kb/audits/interaction-state-restoration-correspondence.md#removal-of-the-fixed-round-game
+[sr-correspondence]:
+  ../../kb/audits/interaction-state-restoration-correspondence.md#removal-of-the-fixed-round-game
 
 The approved premises are:
 

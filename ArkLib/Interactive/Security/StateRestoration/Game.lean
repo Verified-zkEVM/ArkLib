@@ -83,8 +83,8 @@ or returns a witness whose pair with the input is not in the input relation.
 2. `Notions`: soundness and knowledge soundness.
 3. `OfRoundByRound`: the main theorems. Its proof has three steps, one file each:
    `OfRoundByRound/Trace` (a supported run's cache and verdict), `OfRoundByRound/BadKey`
-   (acceptance on a false input lands on a bad key) and `OfRoundByRound/Charge` (the union bound
-   over the charged keys).
+   (acceptance with an output in the output language on a false input lands on a bad key) and
+   `OfRoundByRound/Charge` (the union bound over the charged keys).
 
 `Completion` and `Honest` serve replay and the Fiat–Shamir compiler and extractor. `Completion`
 shows that every challenge answer of a supported completion is in the final cache
@@ -218,10 +218,10 @@ def srGame (V : Verifier verifierSpec protocol StmtIn StmtOut) (adv : SRProver a
     ((V.liftWorld embedding).verify stmt view.1).run.withQueryLog
   return ⟨stmt, path, view, out, verdict, queries.publicQueries, verifyLog⟩
 
-/-- A straight-line extractor takes the statement, selected path, completed transcript, decoded
-output witness and both public query logs. It may draw private coins and query the world and
-keyed challenge cache before returning an optional input witness. The interface places no bound
-on time or queries. -/
+/-- A straight-line extractor takes the statement, selected path, completed transcript, converted
+output witness (the result of `readWitness`) and both public query logs. It may draw private
+coins and query the world and keyed challenge cache before returning an optional input witness.
+The interface places no bound on time or queries. -/
 structure SRExtractor {ι : Type} (ambient' : OracleSpec ι) (StmtIn : Type) (protocol : ProtocolSpec)
     (WitIn : Type) (WitOut : StmtIn → Path protocol → Type) where
   /-- Extract an optional input witness from the completed run. -/

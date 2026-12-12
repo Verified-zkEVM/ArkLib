@@ -39,8 +39,9 @@ Each proof combines three steps, one file each under `OfRoundByRound/`:
 1. `Trace`: a supported run's final cache holds the completed path's answers, and each accepted
    output lies in the support of the verifier's decision from some world state.
 2. `BadKey`: a challenge key identifies the input and the preceding prover messages, and the
-   answer table supplies the preceding challenges. Acceptance on a false input lands on a bad key,
-   and resampling the key leaves its history unchanged.
+   answer table supplies the preceding challenges. Acceptance with an output in the output
+   language on a false input lands on a bad key, and resampling the key leaves its history
+   unchanged.
 3. `Charge`: the union bound over the charged keys gives the error.
 
 `Trace` and `BadKey` are independent. `Charge` uses `Trace` to reduce an event to a bad challenge

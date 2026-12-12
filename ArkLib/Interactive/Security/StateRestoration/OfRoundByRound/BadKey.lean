@@ -11,7 +11,7 @@ public import ArkLib.Interactive.Security.RoundByRound.Extraction
 public import ArkLib.Interactive.Security.StateRestoration.Game
 
 /-!
-# Step 2: acceptance on a false input lands on a bad key
+# Step 2: acceptance with an output in the output language on a false input lands on a bad key
 
 This is the second step of the proof of `Verifier.srSoundness_of_rbrSoundness`. An `AnswerTable`
 is a total table of answers for the keyed challenge oracle. A challenge node fixes the preceding
@@ -21,8 +21,10 @@ itself leaves that prefix unchanged.
 A key is bad (`StateFunction.badKey`) when its statement is outside the input language and the
 table's answer flips the state function from false to true at the key's prefix.
 
-* `StateFunction.exists_badKey`: an accepted transcript for a false input has a bad key among its
-  challenge entries, in every table that agrees with the transcript.
+* `StateFunction.exists_badKey`: if the state function's predicate `accepts` holds on a transcript
+  for a false input, the transcript has a bad key among its challenge entries, in every table that
+  agrees with the transcript. `Verifier.srSoundness_of_rbrSoundness` applies it with `accepts`
+  meaning acceptance with an output in the output language.
 * `StateFunction.badKey_resample_bound`: resampling one key makes it bad with probability at most
   its node error, with the other entries fixed.
 

@@ -7,7 +7,6 @@ module
 
 public import ArkLib.Interactive.NonInteractive.Basic
 public import ArkLib.Interactive.Security.Adaptive
-public import VCVio.OracleComp.QueryTracking.QueryBound.Basic
 
 /-!
 # Adaptive security of non-interactive reductions
