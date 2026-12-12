@@ -6,23 +6,47 @@ Authors: Chung Thai Nguyen, Quang Dao
 module
 
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Relations
+public import ArkLib.Data.Probability.Instances
 
 /-!
-# Binary Basefold: decoding at the final sum-check step
+# Binary Basefold: decoding the first oracle
 
-If the oracles are fold-consistent through the final constant, the first oracle decodes to a
-multilinear polynomial `t` (`exists_extractMlp_eq_some_of_finalSumcheckOracleConsistent`),
-and the final constant is `t` evaluated at the challenges
-(`eval_eq_final_constant_of_extractMlp_eq_some`): by induction along the oracles, each decoded
-oracle is the honest fold of the decoded first oracle. The final sum-check step's knowledge-state
-function uses both across its message.
+The extractor of Binary Basefold decodes the first oracle `f⁽⁰⁾` to a multilinear polynomial `t`.
+This file proves the three facts about that decoding that knowledge soundness uses. At most one
+`t` has a codeword within the unique-decoding radius of `f⁽⁰⁾`. If the oracles are fold-consistent
+through the final constant, decoding succeeds. In that case the final constant is `t` evaluated at
+the challenges: by induction along the oracles, each decoded oracle is the honest fold of the
+decoded first oracle.
+
+The statements are over the oracle statements and the final sum-check statement of `Basic` and
+the predicates of `Relations`. The file imports neither the protocol specifications (`Spec.lean`)
+nor the legacy oracle-reduction layer.
+
+## Main statements
+
+* `CoreInteraction.firstOracleWitnessConsistency_unique`: two multilinear polynomials whose
+  codewords are both unique-decoding close to the first oracle are equal.
+* `CoreInteraction.exists_extractMlp_eq_some_of_finalSumcheckOracleConsistent`: if the oracles
+  are fold-consistent through the final constant (`FinalSumcheckOracleConsistent`), decoding the
+  first oracle succeeds.
+* `CoreInteraction.eval_eq_final_constant_of_extractMlp_eq_some`: if, in addition, decoding the
+  first oracle returns `t`, the final constant is `t` evaluated at the challenges.
+
+The fold step's knowledge-state function uses the first statement. The final sum-check step's
+knowledge-state function uses the other two across its message.
+
+## References
+
+* [Diamond, B.E. and Posen, J., *Polylogarithmic proofs for multilinears over binary towers*][DP24]
+  The decoding is the knowledge extractor of the evaluation IOP of Construction 4.12. It decodes
+  within the unique-decoding radius of the code `C⁽⁰⁾`.
 -/
 
 @[expose] public section
 
 namespace Binius.BinaryBasefold.CoreInteraction
 noncomputable section
-open OracleSpec OracleComp ProtocolSpec Finset AdditiveNTT Polynomial MvPolynomial
+open Finset AdditiveNTT Polynomial MvPolynomial
 open scoped NNReal ProbabilityTheory
 
 variable {r : ℕ} [NeZero r]
@@ -41,6 +65,32 @@ variable {ℓ 𝓡 ϑ : ℕ} [NeZero ℓ] [NeZero 𝓡] [NeZero ϑ]
 variable {h_ℓ_add_R_rate : ℓ + 𝓡 < r}
 variable {𝓑 : Fin 2 ↪ L}
 variable [hdiv : Fact (ϑ ∣ ℓ)]
+
+omit [SampleableType L] [DecidableEq 𝔽q] in
+/-- The multilinear polynomial whose codeword is unique-decoding close to the first oracle is
+unique. -/
+lemma firstOracleWitnessConsistency_unique (i : Fin ℓ)
+    (oStmt : ∀ j, OracleStatement 𝔽q β (ϑ := ϑ)
+      (h_ℓ_add_R_rate := h_ℓ_add_R_rate) i.castSucc j)
+    {t₁ t₂ : MultilinearPoly L ℓ}
+    (h₁ : FirstOracleWitnessConsistent 𝔽q β (h_ℓ_add_R_rate := h_ℓ_add_R_rate)
+      t₁ (getFirstOracle 𝔽q β (h_ℓ_add_R_rate := h_ℓ_add_R_rate) oStmt))
+    (h₂ : FirstOracleWitnessConsistent 𝔽q β (h_ℓ_add_R_rate := h_ℓ_add_R_rate)
+      t₂ (getFirstOracle 𝔽q β (h_ℓ_add_R_rate := h_ℓ_add_R_rate) oStmt)) :
+    t₁ = t₂ := by
+  classical
+  have h₁_some :
+      extractMlp 𝔽q β (h_ℓ_add_R_rate := h_ℓ_add_R_rate) 0
+        (getFirstOracle 𝔽q β (h_ℓ_add_R_rate := h_ℓ_add_R_rate) oStmt) = some t₁ :=
+    (extractMlp_eq_some_iff_pairUniqueDecodingClose 𝔽q β (h_ℓ_add_R_rate := h_ℓ_add_R_rate)
+      (f := getFirstOracle 𝔽q β (h_ℓ_add_R_rate := h_ℓ_add_R_rate) oStmt) (tpoly := t₁)).2 h₁
+  have h₂_some :
+      extractMlp 𝔽q β (h_ℓ_add_R_rate := h_ℓ_add_R_rate) 0
+        (getFirstOracle 𝔽q β (h_ℓ_add_R_rate := h_ℓ_add_R_rate) oStmt) = some t₂ :=
+    (extractMlp_eq_some_iff_pairUniqueDecodingClose 𝔽q β (h_ℓ_add_R_rate := h_ℓ_add_R_rate)
+      (f := getFirstOracle 𝔽q β (h_ℓ_add_R_rate := h_ℓ_add_R_rate) oStmt) (tpoly := t₂)).2 h₂
+  rw [h₁_some] at h₂_some
+  injection h₂_some with h_t
 
 omit [SampleableType L] in
 /-- Fiberwise closeness at a source index equal to zero yields successful extraction. -/

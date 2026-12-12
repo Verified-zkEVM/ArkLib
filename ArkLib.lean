@@ -1088,12 +1088,18 @@ public import ArkLib.ProofSystem.BatchedFri.Spec.SingleRound
 public import ArkLib.ProofSystem.Batching.Generator
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Basic
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Basic.IndexAndSumcheck
+public import ArkLib.ProofSystem.Binius.BinaryBasefold.Choreo.Algebra
+public import ArkLib.ProofSystem.Binius.BinaryBasefold.Choreo.Completeness
+public import ArkLib.ProofSystem.Binius.BinaryBasefold.Choreo.Domain
+public import ArkLib.ProofSystem.Binius.BinaryBasefold.Choreo.Protocol
+public import ArkLib.ProofSystem.Binius.BinaryBasefold.Choreo.Soundness
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Code
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Commitment
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Compliance
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.CoreInteractionPhase
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.CoreInteractionPhase.Protocol
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.CoreInteractionPhase.Security
+public import ArkLib.ProofSystem.Binius.BinaryBasefold.Extraction
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.General
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Opening
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Prelude
@@ -1111,6 +1117,7 @@ public import ArkLib.ProofSystem.Binius.BinaryBasefold.Relations
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Relations.Initial
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Soundness
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Soundness.BadBlocks
+public import ArkLib.ProofSystem.Binius.BinaryBasefold.Soundness.FoldBadEvent
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Soundness.FoldDistance
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Soundness.Incremental
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Soundness.Lift
@@ -1121,7 +1128,6 @@ public import ArkLib.ProofSystem.Binius.BinaryBasefold.Spec
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Steps
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Steps.Commit
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Steps.FinalSumcheck
-public import ArkLib.ProofSystem.Binius.BinaryBasefold.Steps.FinalSumcheck.Extraction
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Steps.Fold
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Steps.Fold.Protocol
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Steps.Relay
