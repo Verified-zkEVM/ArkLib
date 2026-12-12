@@ -27,14 +27,14 @@ the oracle interfaces are written in the specification itself
 ([Trusting a specification](#trusting-a-specification)).
 
 Three observations motivate the design. First, proofs have become cheap to produce with agents,
-while definitions and theorem statements still need human review. The files a reviewer reads
-should therefore contain only definitions and statements, written so that a reviewer can check
-them against the paper line by line. Second, a protocol assembled from combinators, such as
+while definitions and theorem statements still need human review. The files a reviewer reads should
+therefore contain only definitions and statements, written so that a reviewer can check them against
+the paper line by line. Second, a protocol assembled from combinators, such as
 `(residualSummand R pp).zeroCheckChain pp.ℓ_m`, hides its messages, challenges and checks from a
 reader: reviewing that definition means reviewing the combinators. Third, seeing one protocol from
-several viewpoints shows how it works. The Sum-check builds Sum-check by iterating one
-round over a generic summand. It is a building block for other protocols and a case study in
-composition. Such views stay next to the main specification, and theorems connect them to it.
+several viewpoints shows how it works. The implementation repeats one round over a generic summand.
+It is a building block for other protocols and a case study in composition. Such views stay next to
+the main specification, and theorems connect them to it.
 
 ## The review surface
 
@@ -327,7 +327,7 @@ where a rule says otherwise.
   queries with the same output distribution, and the law, not uniqueness, is what the security
   theorems use. Every other choice that elaboration makes is a proof or an instance of a class with
   at most one instance up to equality, such as `Decidable` and `Fintype`. An earlier version of the
-  prototype found a whole sampler by instance search on the protocol spec of the protocol, with no law, and
+  prototype found a whole sampler by instance search on the protocol spec, with no law, and
   a constant sampler let a false Sum-check claim pass.
 - The public security guarantee names its experiment. Its statement uses the specification's own
   draw, as the prototype's soundness theorems do with `(sumcheckRounds …).composed.chain.draw`, or

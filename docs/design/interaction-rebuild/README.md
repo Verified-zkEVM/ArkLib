@@ -76,7 +76,7 @@ Rewinding (record D12, section 5) is a design note only; issue #1410 tracks its 
 | Record | Owns | Implemented by | Status |
 |---|---|---|---|
 | [D0](D0-tree-and-transcripts.md) | One protocol tree `FreeM P PUnit`, the lens signature into `rolePoly`, and the two transcript types `Path` and `PathAlong` (`Transcript` in the core) | P | Proposed: awaiting maintainer approval |
-| [D1](D1-signatures-and-protocol spec.md) | Plain and oracle positions, their signatures, and the rule that challenges and oracle payloads cannot select protocol spec | A | Proposed: awaiting maintainer approval |
+| [D1](D1-signatures-and-shape.md) | Plain and oracle positions, their signatures, and the rule that challenges and oracle payloads cannot select the continuation | A | Proposed: awaiting maintainer approval |
 | [D2](D2-ownership-and-universes.md) | Ownership read from the signature, the universe policy, and role-free metadata | P, A | Proposed: awaiting maintainer approval; universe policy adopted 2026-11-25, migration pending |
 | [D3](D3-transcript-indexed-state.md) | Which data is indexed by the full transcript, the verifier view transcript (`ViewTranscript s`), or the path of the protocol spec | P, A | Proposed: awaiting maintainer approval; D11 replaced its decision typing (#1701) |
 | [D4](D4-paired-run-and-passive-verifier.md) | Uniform effect slots, the two run schedules and their exchange, the legacy slot correspondence, zero rounds, swap, and the passive verifier | P, A, B | Proposed: awaiting maintainer approval |

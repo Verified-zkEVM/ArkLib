@@ -177,18 +177,18 @@ def OracleProtocolSpec.routeChallenges (protocol : OracleProtocolSpec) :
       (OracleComp (challengeSpec oracleRoles protocol))
 ```
 
-An oracle message becomes a message whose continuation ignores its value. Hence `toPlain`
-respects the fixed premise that oracle messages never select protocol spec. Because `OracleVerifier` has
-no ambient oracle
-([implementation notes, entry 29](IMPLEMENTATION-NOTES.md#29-oracle-reductions-have-no-ambient-oracle)),
-`OracleVerifier.toPlain` produces a plain verifier over the empty ambient spec `[]ₒ`, and
-`OracleProtocolSpec.routeChallenges` routes `[]ₒ + challengeSpec plainRoles protocol.toPlain` into the
-oracle protocol's challenge spec by erasing each plain challenge node. `OracleVerifier.toPlain`
-answers the oracle queries of `verify` from the input data and the message values, with
-`simulateQ` and `OracleBundle.answer`, and computes the output data with `(V.outputMap stmt v).f`
-(`OracleMap.f`, `ArkLib/Relation/OracleBundle.lean:134`). Two equivalences are targets of rework
-6: `OracleTranscript protocol ≃ Transcript protocol.toPlain`, and the equivalence between the
-prover strategies of the two protocols.
+An oracle message becomes a message whose continuation ignores its value. Hence `toPlain` respects
+the fixed premise that oracle messages never select the continuation. Because `OracleVerifier` has
+no ambient oracle ([implementation notes, entry
+29](IMPLEMENTATION-NOTES.md#29-oracle-reductions-have-no-ambient-oracle)), `OracleVerifier.toPlain`
+produces a plain verifier over the empty ambient spec `[]ₒ`, and
+`OracleProtocolSpec.routeChallenges` routes `[]ₒ + challengeSpec plainRoles protocol.toPlain` into
+the oracle protocol's challenge spec by erasing each plain challenge node. `OracleVerifier.toPlain`
+answers the oracle queries of `verify` from the input data and the message values, with `simulateQ`
+and `OracleBundle.answer`, and computes the output data with `(V.outputMap stmt v).f`
+(`OracleMap.f`, `ArkLib/Relation/OracleBundle.lean:134`). Two equivalences are targets of rework 6:
+`OracleTranscript protocol ≃ Transcript protocol.toPlain`, and the equivalence between the prover
+strategies of the two protocols.
 
 **Challenge nodes do not correspond one to one.** In `toPlain` an oracle payload becomes an
 ordinary message, and an ordinary message is a branch label, even when every branch has the same

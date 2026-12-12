@@ -8,7 +8,7 @@ and verifier-sum helpers) and PR #1719 (Sumcheck and this design record).
 #1716; `Composition.lean` in #1717),
 `ArkLib/Interactive/Security/Composition/RoundByRoundSoundness.lean` (#1718), helpers in those
 modules and in `StageChain` and the RBR implications (#1727), and
-`ArkLib/ProofSystem/Sumcheck.lean` (#1719, with this design record).
+`ArkLib/ProofSystem/Sumcheck/Relative.lean` (#1719, with this design record).
 
 Every `ArkLib/Interactive/` module keeps Lean 4.36 module structure (`module`, `public import`,
 `@[expose] public section`), satisfies the universe rule (`lake exe universe-rule`), and introduces
@@ -138,7 +138,7 @@ manual `Cursor.Spine` or `PartialTranscriptAt` induction in protocol proofs.
   `iterate`, and `ofFinThen` for multi-stage chains (`StageChain.Composed`, whose own `iterate`
   combinator landed earlier in #1633).
 
-### 6. Sumcheck (`ArkLib/ProofSystem/Sumcheck.lean`)
+### 6. Relative Sumcheck (`ArkLib/ProofSystem/Sumcheck/Relative.lean`)
 
 [D14](D14-sumcheck-summands.md) supersedes this section: it generalizes the round and the chain
 from the input polynomial to any summand and splits the file into
@@ -313,11 +313,11 @@ The following are intended, not existing:
   `Choreo.bind` the oracle verifier satisfies `Agrees` with `OracleVerifier.append` for
   every `OutputCompatibility`. The raw output maps can differ on rejecting transcripts, and
   completeness transfers for the same honest prover paired with either verifier.
-- **Coexisting Sumcheck formulations:** `Sumcheck` lived alongside `indexedVerifier` as a
-  parallel round-by-round formulation without altering `indexedVerifier` or its existing proofs.
+- **Coexisting Sumcheck formulations:** `Sumcheck.Relative` lived alongside `indexedVerifier` as a
+  parallel relative-round formulation without altering `indexedVerifier` or its existing proofs.
   A PR of 2026-12-10 removed `indexedVerifier` and the rest of the old interaction-layer
-  Sumcheck, so the Sumcheck is now the only interaction-layer Sumcheck.
-- **Executable Sumcheck:** `Sumcheck` uses the CompPoly carriers that
+  Sumcheck, so one interaction-layer Sumcheck implementation is left.
+- **Executable relative Sumcheck:** `Sumcheck.Relative` uses the CompPoly carriers that
   `Sumcheck.Computable` used (`CMvPolynomial` inputs and `Representation.Message`), so its tests run
   the honest provers against the projected verifiers. `Sumcheck.Computable` was removed in the same
   PR; the carriers stay in `Sumcheck.Impl.Representation` and CompPoly.
@@ -329,7 +329,7 @@ The following are intended, not existing:
 ## Open points
 
 1. **Relation to `indexedVerifier` (closed).** This point asked to relate
-   `(oracleSummand R deg).chain`, which replaced `Sumcheck.chain`
+   `(oracleSummand R deg).chain`, which replaced `Sumcheck.Relative.chain`
    ([D14](D14-sumcheck-summands.md)), to `indexedVerifier`, the passive verifier that carried the
    prefix of challenges in its statement. A PR of 2026-12-10 removed `indexedVerifier` instead, so
    no such relation is needed.

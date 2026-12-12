@@ -15,7 +15,7 @@ soundness. The files are in the folder `ArkLib/ProofSystem/Binius/BinaryBasefold
   `Wᵢ(βᵢ) ≠ 0`: the fibers of `q⁽ⁱ⁾`, and the fold of an honest word (Lemma 4.14 on the domain).
 - `Protocol.lean`: the rounds, the blocks, the query phase and the whole protocol `basefold`.
 - `Completeness.lean`: perfect completeness of each round, each block and `basefold`.
-- `Soundness.lean`: round-by-round soundness of a Sum-check round and of a block (section 7.0).
+- `BlockSoundness.lean`: round-by-round soundness of a Sum-check round and of a block (section 7.0).
 - `Knowledge/` and `Knowledge.lean`: round-by-round knowledge soundness of the pieces and of
   `basefold` (section 7).
 
@@ -26,10 +26,10 @@ protocol over `GF(2^8)`. Numbered references are to the May 2026 revision of [DP
 ## 1. Goal
 
 Binary Basefold should read in ArkLib as it reads in [DP24], and its security should be proved in
-the interaction layer from framework-free mathematics, as FRI is in [D17](D17-fri.md). No module
-in `Choreo/` imports `ArkLib.OracleReduction`, `ArkLib.Interactive.Legacy` or a legacy protocol
-specification (`Spec.lean`, `Steps/*`, `CoreInteractionPhase/*`, `QueryPhase/*`), and no result
-transfers from them.
+the interaction layer from framework-free mathematics, as FRI is in [D17](D17-fri.md). No
+interaction-layer Basefold module imports `ArkLib.OracleReduction`, `ArkLib.Interactive.Legacy` or
+a legacy protocol specification (`Spec.lean`, `Steps/*`, `CoreInteractionPhase/*`,
+`QueryPhase/*`), and no result transfers from them.
 
 The legacy development (about 20,000 lines in `ArkLib/ProofSystem/Binius/BinaryBasefold/`) proves
 completeness and round-by-round knowledge soundness of a sequential composition of fold, commit,
@@ -40,13 +40,13 @@ soundness of a block (7.0) do not depend on it.
 
 The first commit of the branch removes the legacy imports from that mathematics. After it, `Basic`,
 `Code`, `Compliance`, `Prelude`, `Relations`, `Soundness.FoldDistance`, `Soundness.Incremental`,
-`Soundness.Lift` and `Steps.FinalSumcheck.Extraction` depend on neither `ArkLib.OracleReduction`
-nor `ArkLib.Interactive.Legacy`. Step 1 of 7.6 then moved the rest of the mathematics that section
-7 needs out of the legacy modules. `Steps.FinalSumcheck.Extraction` is now `Extraction`, outside
-the `Steps/` prefix that `Choreo/` may not import. `Extraction`, `Soundness.FoldBadEvent`,
-`Soundness.QueryPhasePrelims`, `Soundness.BadBlocks`, `Soundness.QueryRejection` and
-`Soundness.QueryPhaseSoundness` import neither the legacy layer nor a legacy protocol
-specification.
+`Soundness.Lift` and `Steps.FinalSumcheck.Extraction` depend on neither `ArkLib.OracleReduction` nor
+`ArkLib.Interactive.Legacy`. Step 1 of 7.6 then moved the rest of the mathematics that section 7
+needs out of the legacy modules. `Steps.FinalSumcheck.Extraction` is now `Extraction`, outside the
+`Steps/` prefix that the interaction-layer Basefold modules may not import. `Extraction`,
+`Soundness.FoldBadEvent`, `Soundness.QueryPhasePrelims`, `Soundness.BadBlocks`,
+`Soundness.QueryRejection` and `Soundness.QueryPhaseSoundness` import neither the legacy layer nor a
+legacy protocol specification.
 
 ## 2. Parameters
 
@@ -121,8 +121,8 @@ these expansions.
    words from `t` and the challenges (`honestMessage`, `honestWord`).
 5. **The honest word folds coefficients.** The prover's word `f⁽ⁱ⁾` is `fold(f⁽ⁱ⁻¹⁾, r'ᵢ₋₁)` in
    the paper. Here it is the novel-basis evaluation of the coefficients folded by Lemma 4.14
-   (`honestWord`). On `S⁽ⁱ⁾` the two agree (`iteratedFold_novelEval`, `blockFold_honestHistory`).
-   Off the domain the folded word of the paper is not defined.
+   (`honestWord`). On `S⁽ⁱ⁾` the two agree (`iteratedFoldFiber_novelEval`,
+   `blockFold_honestHistory`). Off the domain the folded word of the paper is not defined.
 6. **Words are functions `L → L`.** The committed words are those of FRI (`Fri.historySlot`,
    `appendWord`, `readWord`), imported and not duplicated. The paper commits vectors indexed by
    `B_{ℓ+R-i}`. The verifier computes the point of `S⁽ⁱ⁾` from its coordinates (`fiberPoint`) and
@@ -203,8 +203,8 @@ Lemmas 4.2 and 4.14 numerically and evaluate the query phase on a corrupted seco
 
 ## 6. Mathematics planned for reuse
 
-The legacy modules fall into three groups. None of them is imported by `Choreo/` today. The
-first two groups are what section 7 plans to reuse.
+The legacy modules fall into three groups. None of them is imported by the interaction-layer
+Basefold modules today. The first two groups are what section 7 plans to reuse.
 
 **Free of the legacy layer, planned for reuse.**
 
@@ -219,9 +219,9 @@ first two groups are what section 7 plans to reuse.
 - `Soundness/Incremental`: `prob_incrementalFoldingBadEvent_fresh_le`, the folding term of the
   error of a round.
 - `Extraction`: `exists_extractMlp_eq_some_of_finalSumcheckOracleConsistent` and
-  `eval_eq_final_constant_of_extractMlp_eq_some`, for the extraction at `c`. Step 1 of 7.6 moved
-  the module from `Steps/FinalSumcheck/Extraction`, under the `Steps/` prefix that `Choreo/` may
-  not import. The decoder `extractMlp` itself (`Basic`) calls the noncomputable
+  `eval_eq_final_constant_of_extractMlp_eq_some`, for the extraction at `c`. Step 1 of 7.6 moved the
+  module from `Steps/FinalSumcheck/Extraction`, under the `Steps/` prefix that the interaction-layer
+  Basefold modules may not import. The decoder `extractMlp` itself (`Basic`) calls the noncomputable
   `BerlekampWelch.decoder`, and the new extractor does not use it (7.4, item 3).
 
 **Split from the legacy layer by step 1 of 7.6, planned for reuse.**
@@ -256,8 +256,8 @@ is done, and 7.3 says what is left of it.
 
 ### 7.0 What exists: soundness of a block
 
-`Soundness.lean` proves plain round-by-round soundness of the Sum-check part. Its languages fix a
-predicate `G w t` that ties the first word `w = f⁽⁰⁾` to a multilinear `t`, with at most one `t`
+`BlockSoundness.lean` proves plain round-by-round soundness of the Sum-check part. Its languages fix
+a predicate `G w t` that ties the first word `w = f⁽⁰⁾` to a multilinear `t`, with at most one `t`
 for each word (`hG`). The intended `G` is `Close` of 7.2. A statement `(s, r')` is in
 `blockLanguage r G i b` when some `t` with `G (w 0) t` has `s = honestClaim r t r'`. The main
 statement is
@@ -694,20 +694,20 @@ The sizes are estimates of new Lean lines.
 
 1. **Split the legacy-dependent mathematics** (done, no new lemmas). `QueryPhasePrelims` keeps
    the logical query check and no longer imports `Spec`. The oracle computations of the check
-   (`queryCodeword`, `queryFiberPoints`, `checkSingleFoldingStep`, `checkSingleRepetition`) and
-   the error `queryRbrKnowledgeError`, which are stated over `pSpecQuery`, moved to
-   `QueryPhase/Protocol`. `BadBlocks`, `QueryRejection` and `QueryPhaseSoundness` therefore
-   import neither the legacy layer nor `Spec`. `FoldStepFreshBadEvent`, the helpers it uses and
-   `hasIncrementalBadEvent_of_not_foldStepFreshBadEvent` moved from `Steps/Fold` to the new
-   module `Soundness/FoldBadEvent`. `Steps/FinalSumcheck/Extraction`, with
+   (`queryCodeword`, `queryFiberPoints`, `checkSingleFoldingStep`, `checkSingleRepetition`) and the
+   error `queryRbrKnowledgeError`, which are stated over `pSpecQuery`, moved to
+   `QueryPhase/Protocol`. `BadBlocks`, `QueryRejection` and `QueryPhaseSoundness` therefore import
+   neither the legacy layer nor `Spec`. `FoldStepFreshBadEvent`, the helpers it uses and
+   `hasIncrementalBadEvent_of_not_foldStepFreshBadEvent` moved from `Steps/Fold` to the new module
+   `Soundness/FoldBadEvent`. `Steps/FinalSumcheck/Extraction`, with
    `exists_extractMlp_eq_some_of_finalSumcheckOracleConsistent` and
    `eval_eq_final_constant_of_extractMlp_eq_some`, became the module `Extraction` at the top of
-   `BinaryBasefold/`, and `firstOracleWitnessConsistency_unique` moved there from `Steps/Fold`.
-   No declaration changed its name or statement. The legacy modules import the new homes. The
-   import closures of `QueryPhasePrelims`, `BadBlocks`, `QueryRejection`, `QueryPhaseSoundness`,
-   `FoldBadEvent` and `Extraction` contain no module under the prefixes that `Choreo/` may not
-   import. `QueryPhase/Protocol`, which received the oracle computations, is a legacy module and
-   stays outside what `Choreo/` imports.
+   `BinaryBasefold/`, and `firstOracleWitnessConsistency_unique` moved there from `Steps/Fold`. No
+   declaration changed its name or statement. The legacy modules import the new homes. The import
+   closures of `QueryPhasePrelims`, `BadBlocks`, `QueryRejection`, `QueryPhaseSoundness`,
+   `FoldBadEvent` and `Extraction` contain no module under the prefixes that the interaction-layer
+   Basefold modules may not import. `QueryPhase/Protocol`, which received the oracle computations,
+   is a legacy module and stays outside what they import.
 2. **The bridge**, `Bridge.lean` (done, about 550 lines) and `BridgeQuery.lean`
    (done, about 310 lines). Section 7.3. Left: the endpoint `ℓ + R = d`.
 3. **The relations** (done, about 340 lines), `Knowledge/Relations.lean`. Section 7.2,

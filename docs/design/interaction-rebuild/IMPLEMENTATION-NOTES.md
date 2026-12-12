@@ -350,7 +350,7 @@ through the passive append `OracleVerifier.append` (record D5).
   `OracleVerifier.comapInputs` and `OracleVerifier.mapOutputs` remain. `comapInputs_run` gives
   the same run after the bundle queries are answered from the supplied data. It does not bound
   the source queries that the routing issues, which needs a separate statement.
-- `StageChain.protocol`, `StageChain.draw` and `StageChain.run` are the composed protocol, the combined draws
+- `StageChain.protocolSpec`, `StageChain.draw` and `StageChain.run` are the composed protocol, the combined draws
   and the core run `OracleVerifier.run` of the composed verifier with the challenges answered by
   the draws. `StageChain.verifier_cons` and `StageChain.draw_cons` state that a chain with a first stage
   composes by `OracleVerifier.append` and `combineDraw`. `StageChain.run_cons` states that its run is
@@ -516,7 +516,7 @@ qualifications separately.
 
 DecorationExample row 2 is ported. The old alias is the oracle decoration of an arbitrary tree
 at independent message and query universes. Oracle positions carry their interfaces, so
-`UniverseOracleDecoration` reads the decoration of an arbitrary `OracleProtocolSpec.{uProtocolSpec, uQuery}`
+`UniverseOracleDecoration` reads the decoration of an arbitrary `OracleProtocol.{uProtocol, uQuery}`
 tree off the tree, as its path family. `universeNode` additionally attaches an arbitrary
 `OracleInterface.{0, 1} Nat` to an actual small protocol node, and the path-family assertion keeps
 its query type. Since step 5 of the D2 migration, `OracleProtocolSpec` and `OracleInterface` have no
@@ -689,7 +689,7 @@ separate error traversal is added.
 
 ## 20. State restoration under P2: authored output selection
 
-Approved premise P2 says that challenges and oracle messages never select protocol spec.
+Approved premise P2 says that challenges and oracle messages never select the continuation.
 `Path s` therefore retains public prover messages and erases challenges. The frozen fixtures'
 challenge-selected `Fin 8`/`Fin 9` statement carriers are **premise-required and retired under P2**.
 They are not a missing parent dependency, as entry 26 also records.
@@ -892,7 +892,7 @@ by the Sumcheck migration have been removed.
 The affine message construction, evaluation law and oracle-answer law in `Effects` now quantify
 over every commutative semiring. Their natural-number instances use `2 * X + 1`, and an actual
 routed query at `2` returns `5`. These deterministic assertions require no sampling instance.
-The other `ZMod 17` fixtures correspond to frozen `ProtocolSpec`, `Sequential`, `ArbitraryRounds`
+The other `ZMod 17` fixtures correspond to frozen `Protocol`, `Sequential`, `ArbitraryRounds`
 and soundness fixtures over that same field. Uniform sampling is used in the probabilistic
 soundness statements.
 
@@ -934,7 +934,7 @@ suffix bound to every computational-message prover with shared ambient state. `I
 evaluation-preserving message interpretation preserves the ambient prover effects, each challenge
 draw and the private value at the leaf. Legacy
 `Spec` projections and honest prover comparisons are isolated in `LegacyProjection` and
-`LegacyProtocolSpec`; interaction-layer security does not depend on them.
+`LegacyProtocol`; interaction-layer security does not depend on them.
 
 The routing fixture uses `Nat`, with semiring-general polynomial export and routing laws.
 Explicit deterministic handlers produce query order `[1, 3, 2, 4]`, accepted claim `(10, 10)` and
@@ -944,10 +944,10 @@ frozen early-abort trace `[3]` and output `hidden + 50`. Suffix rejection also r
 trace. Interval tests cover nonzero starts, zero counts, repeated domains and rejection.
 
 **Premises.** P1 moves all bundle queries to the final decision and makes the verifier passive: a
-sampler draws its moves. P2 prevents challenges and oracle messages from selecting protocol spec. The [exact
-disposition table](../interaction-layer/sumcheck.md#migration-disposition) names these premises on
-changed abort and protocol spec rows. It records the full endpoint ranges and exact targets; a full-run
-theorem does not replace an arbitrary interval theorem.
+sampler draws its moves. P2 prevents challenges and oracle messages from selecting the continuation.
+The [exact disposition table](../interaction-layer/sumcheck.md#migration-disposition) names these
+premises on changed abort and protocol spec rows. It records the full endpoint ranges and exact
+targets; a full-run theorem does not replace an arbitrary interval theorem.
 
 The merged parent supplies generic routing and soundness implications. Constructor, projection
 and transport equations replace this branch's added transparency commands. Existing parent
@@ -1039,9 +1039,9 @@ explicitly when constructing `challengeQueryImpl`. `OracleMap.fst` is `macro_inl
 carrier-generic verifier can project its inputs without computing the mathematical input
 family's interpreter. No attribute command changes another declaration's transparency.
 
-**Disposition.** No ledger row changes status. P1 still permits challenge distributions that
-depend on earlier public moves and confines bundle queries to the final decision. P2 still
-prevents challenges and oracle messages from selecting protocol spec. No statement or premise changes.
+**Disposition.** No ledger row changes status. P1 still permits challenge distributions that depend
+on earlier public moves and confines bundle queries to the final decision. P2 still prevents
+challenges and oracle messages from selecting the continuation. No statement or premise changes.
 
 ## 27. Reduction composition and its completeness
 

@@ -45,14 +45,14 @@ sum-check protocol formalization under `ProofSystem/Sumcheck`.
   interactive-proof object.
 - The repo uses modern Lean abstractions for oracle statements and round composition rather than the
   original paper's presentation.
-- **Indexed domain.** The relative Sum-check (`ArkLib/ProofSystem/Sumcheck/`) sums over
+- **Indexed domain.** The Sum-check (`ArkLib/ProofSystem/Sumcheck/`) sums over
   an indexed domain `D : Fin d → R`, not over a set: `sumcheckLang` and `Summand.language` sum over
   `x : Fin k → Fin d`. A point that `D` lists twice is counted twice, and the round check
   `∑ i, g(D i) = t` counts it twice as well. The modern presentation of the protocol (Thaler,
   *Proofs, Arguments, and Zero-Knowledge*, §4.1; see `Thaler2023.md`) sums over a set of distinct
   points. LFKN92 §3 itself works with the permanent: it expands into matrix minors, restricts to
   random lines, and ends by checking a one-by-one permanent.
-- **Terminal claim.** The relative Sum-check chain is a reduction. It outputs its final claim, a
+- **Terminal claim.** The Sum-check chain is a reduction. It outputs its final claim, a
   target about the summand with every variable fixed to the challenges, and does not check it. In
   the modern presentation (Thaler §4.1) the verifier ends by evaluating the polynomial at the
   random point and comparing the

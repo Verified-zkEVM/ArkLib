@@ -5,7 +5,7 @@
 chain over a summand, and their security theorems). A later branch replaced the stage chain by the
 Choreo loop `Summand.sumcheck` and added `checkedSumcheck`, `zeroCheckReduction` and
 `zeroCheck`.
-**Scope:** Replaces `ArkLib/ProofSystem/Sumcheck.lean` (#1719, [D13](D13-choreo.md)
+**Scope:** Replaces `ArkLib/ProofSystem/Sumcheck/Relative.lean` (#1719, [D13](D13-choreo.md)
 section 6) with the folder `ArkLib/ProofSystem/Sumcheck/`:
 
 - `Basic.lean`: claims, input oracles, the round protocol and the honest round message, which do
@@ -614,7 +614,7 @@ Items 1, 3 and 5 describe existing code where they name declarations in
 
 ## Consequences
 
-- **API change from #1719.** `Sumcheck.round deg D k t` becomes
+- **API change from #1719.** `Sumcheck.Relative.round deg D k t` becomes
   `(oracleSummand R deg).round D k (t, ())`, `chain D k` becomes `(oracleSummand R deg).chain D k`,
   and claims carry their public statement: the input `((t, ()), f)` replaces `(t, f)`. The
   summand-independent definitions keep their names in `Basic.lean`.

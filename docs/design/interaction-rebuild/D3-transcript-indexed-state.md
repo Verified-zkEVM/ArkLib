@@ -97,10 +97,10 @@ message, so a public message must be given a trivial oracle interface and querie
 `toVerifier` (`Basic.lean:484`) instead reads the messages in the clear; the bundled security
 interface uses it, so the two observations are distinguished only by which function is called.
 
-The interaction layer has public messages that are read as values (they may select protocol spec) and
-oracle messages that must not be. A decision typed against the full `Transcript` would receive
-oracle payloads as values, and "the decision does not read them" would be a convention rather
-than a typing fact.
+The interaction layer has public messages that are read as values (they may select the continuation)
+and oracle messages that must not be. A decision typed against the full `Transcript` would receive
+oracle payloads as values, and "the decision does not read them" would be a convention rather than a
+typing fact.
 
 The rest of this section is historical: it gives the reason for the fibre form of an earlier
 version of this record. The library now uses the free-standing view transcript, as the last

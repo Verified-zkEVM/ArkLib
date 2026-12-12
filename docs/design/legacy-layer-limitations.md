@@ -14,16 +14,16 @@ also holds the migration plan.
 
 ## The limitations
 
-- **The protocol spec is fixed in advance.** A protocol is a `ProtocolSpec n`: `n`
-  message/challenge steps, with the direction and the type of each step given as functions of the
-  step index only. The number of steps, who speaks, and the message and challenge types cannot
-  depend on earlier messages or challenges, so dependent protocols cannot be expressed directly.
-  In the interaction layer a protocol is a PolyFun free-monad tree
-  (`Interactive/ProtocolSpec.lean`), and the rest of the tree, including its roles, may depend
-  on the public messages so far. Challenges and oracle messages are recorded in the full
-  transcript but have a single continuation, so they do not select the next branch
-  (`Interactive/Signature.lean`). Sequential composition (`Interactive/Composition.lean`)
-  appends a suffix that may depend on the prefix path.
+- **The protocol spec is fixed in advance.** A legacy protocol spec is a `_root_.ProtocolSpec n`:
+  `n` message/challenge steps, with the direction and the type of each step given as functions of
+  the step index only. The number of steps, who speaks, and the message and challenge types cannot
+  depend on earlier messages or challenges, so dependent protocols cannot be expressed directly. In
+  the interaction layer a protocol spec is a PolyFun free-monad tree
+  (`Interactive/ProtocolSpec.lean`), and the rest of the tree, including its roles, may depend on
+  the public messages so far. Challenges and oracle messages are recorded in the full transcript but
+  have a single continuation, so they do not select the next branch (`Interactive/Signature.lean`).
+  Sequential composition (`Interactive/Composition.lean`) appends a suffix that may depend on the
+  prefix path.
 - **Provers are round-indexed state machines.** A legacy prover has one state type per round
   (`PrvState : Fin (n + 1) → Type`) and round-indexed `sendMessage` and `receiveChallenge`
   functions. Composing two provers concatenates their state families with `Fin.append` and moves

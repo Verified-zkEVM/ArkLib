@@ -80,11 +80,11 @@ The legacy layer fixes the protocol spec in advance. `ProtocolSpec n` (`Protocol
 a length and a sequence of directions and types, so a prover message cannot select what comes
 next, and every protocol whose round structure depends on a public message must be padded.
 
-The current interaction layer has message-dependent protocol spec, but executes oracle protocols by
-converting between two tree types. `Oracle/TypeTree.lean` defines `runtimeLens` (line 122),
-`toTypeTree` (line 151) and the path conversion `toTypeTreePath` (line 183): a protocol is
-authored as one tree and run as another, and every statement about a run must be transported
-back across the conversion. Ownership is carried by a separate role decoration (record D2).
+The current interaction layer has a message-dependent protocol spec, but executes oracle protocols
+by converting between two tree types. `Oracle/TypeTree.lean` defines `runtimeLens` (line 122),
+`toTypeTree` (line 151) and the path conversion `toTypeTreePath` (line 183): a protocol is authored
+as one tree and run as another, and every statement about a run must be transported back across the
+conversion. Ownership is carried by a separate role decoration (record D2).
 
 One tree with a lens signature removes both problems. The tree is the only thing that is run.
 The lens says who moves and what is sent, and `Transcript` versus `Path` separates what was sent
@@ -97,8 +97,8 @@ typing.
 - **Extend `ProtocolSpec`.** A fixed-length index cannot express a message that selects the
   remaining protocol without padding or encoding, and composition must reindex `Fin` sums.
 - **Keep the `TypeTree` source and a role decoration.** This is the current interaction layer.
-  It allows any move, including a challenge, to select protocol spec (record D1), and it duplicates
-  ownership outside the tree (record D2).
+  It allows any move, including a challenge, to select the continuation (record D1), and it
+  duplicates ownership outside the tree (record D2).
 - **Use a lens as a conversion between two tree types.** This is today's `runtimeLens` and
   `toTypeTree`. It is excluded: a lens here is a signature over one tree, never a change of
   representation during execution.

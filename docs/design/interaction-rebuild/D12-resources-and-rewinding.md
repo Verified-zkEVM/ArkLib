@@ -301,10 +301,10 @@ def rewindSpec (ambient : OracleSpec ι) (protocol : ProtocolSpec) (Out StmtOut 
   fun _ => Option (Resumed ambient protocol Out StmtOut)
 ```
 
-`ChallengeNode` (`ArkLib/Interactive/ProtocolSpec.lean:233`) and `challengeSpec` (`:260`) exist on
+`ChallengeNode` and `challengeSpec` (both in `ArkLib/Interactive/ProtocolSpec.lean`) exist on
 `main`. A challenge node records the prover messages before it but not the challenges, because a
-challenge never branches the tree (`ProtocolSpec.challenge`, `ProtocolSpec.lean:101`). Two visits to one
-node with different earlier challenges are different visits, hence the `id`.
+challenge never branches the tree (`ProtocolSpec.challenge`). Two visits to one node with different
+earlier challenges are different visits, hence the `id`.
 
 **The main run supplies the first handles.** The extraction experiment runs the adversary once,
 with challenges from the experiment's challenge oracle. The harness records a handle at every
@@ -467,7 +467,8 @@ docstrings state them only once proved.
 
 Targets 2 to 4 assume the following hypotheses, and fail without them:
 
-- the protocol has fixed protocol spec, with challenge rounds indexed by `Fin μ` and challenge sets `Cᵢ`;
+- the protocol has a fixed protocol spec, with challenge rounds indexed by `Fin μ` and challenge
+  sets `Cᵢ`;
 - in the main run, the challenges are independent and uniform on each `Cᵢ`, and independent of
   the frozen prover world. The finder's challenges are not of this form: the finder draws them
   with independent private coins that drive an adaptive query schedule. VCVio's threshold
@@ -585,10 +586,11 @@ needs no well-formedness side condition on extractors.
 
 Questions for the maintainer, mostly about rewinding:
 
-1. **Variable protocol spec.** VCVio's threshold finder indexes rounds by `Fin n` with a fixed challenge
-   set per round. In the interaction layer a message can change the rest of the protocol, and the
-   challenge nodes and their types then depend on the path. Either the tree extractor is stated for
-   fixed-protocol spec protocols first, or the finder is generalized to `ChallengeNode`-indexed trees.
+1. **Variable protocol spec.** VCVio's threshold finder indexes rounds by `Fin n` with a fixed
+   challenge set per round. In the interaction layer a message can change the rest of the protocol,
+   and the challenge nodes and their types then depend on the path. Either the tree extractor is
+   stated for protocols with a fixed spec first, or the finder is generalized to
+   `ChallengeNode`-indexed trees.
 2. **Root restart.** Whether a root restart operation is wanted for worlds that are not frozen,
    and which worlds those would be.
 3. **A computable harness.** The harness compares nodes with classical decidable equality.

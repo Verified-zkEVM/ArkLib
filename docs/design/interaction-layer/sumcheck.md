@@ -102,7 +102,7 @@ relation.
 | Module | Contents |
 |---|---|
 | `SingleRound` | One round: an oracle node for the round message, then one challenge in `R`. `round` is the round at `R⦃≤ deg⦄[X]`; at any message carrier `M` with evaluation `eval` the round is `Interpreted.protocol R M eval 1`. |
-| `ProtocolSpec` | `protocolOn R M eval n` and its instance `protocol R deg n`, the `n`-fold replication of the round; the honest prover as a fold with `pure` moves. |
+| `Protocol` | `protocolOn R M eval n` and its instance `protocol R deg n`, the `n`-fold replication of the round; the honest prover as a fold with `pure` moves. |
 | `Execution` | The verifier `verifierOn` over any message carrier, and its instance `verifier`: the legacy decision fold on the view's challenges, with message queries routed to oracle nodes. Closed forms of runs; the round check `roundCheck` and its accept and reject equations. |
 | `Completeness` | Perfect completeness of the interaction-layer honest prover, proved directly, for every challenge implementation. |
 | `LegacyEquivalence` | The equivalence with the embedded legacy verifier, and the transport of every security notion along it. |
@@ -117,7 +117,7 @@ relation.
 | `Indexed` | The interaction-layer indexed verifier, whose verdict and decision are the interval fold ending at the last round, its actual-run equation, the state function and interaction-layer local-to-global soundness proof. |
 | `Soundness` | `indexedVerifier` full-run, arbitrary-list and injective corollaries; actual-run committed and randomized bounds in probability and measure form. |
 | `DomainEquivalence` | Agreement of the honest projected polynomials and sum relations with the injective legacy `Spec` representation, full-run verdict and oracle-program equations, and honest interval output correspondence. |
-| `ProtocolSpec`, `Fold` | Prover folds over any message carrier, and passive final checks that abbreviate the interpreted checks at polynomial evaluation and use their actual-run and bundle-answer equations. |
+| `Protocol`, `Fold` | Prover folds over any message carrier, and passive final checks that abbreviate the interpreted checks at polynomial evaluation and use their actual-run and bundle-answer equations. |
 | `Interval`, `IntervalExecution` | Arbitrary endpoints, public midpoint transport, and one-round and empty-run equations. |
 | `IntervalCompleteness`, `IntervalAdaptive` | Support, perfect and measure completeness for every bounded interval and adaptive statement-dependent challenges. |
 | `IntervalSoundness`, `IntervalRoundSoundness` | Interaction-layer suffix RBR soundness, implication bounds, list/injective forms, full-run identity and actual one-round bounds at every variable position. |
@@ -125,7 +125,7 @@ relation.
 | `Projection`, `Behavior` | Derived projected handlers, closed execution and the unit-query bound `projectedQuery_isChargeBound`; retained arbitrary original behavior and its final evaluation relation. The polynomial soundness theorems require polynomial input data and do not apply to arbitrary behavior. |
 | `InterpretedPath`, `Interpreted`, `InterpretedExecution` | Paths of the protocol spec, transcript heads and tails, head queries, tail lifts and views for generic message trees, shared with `Tree`, `Indexed` and the legacy route; passive verification for generic message representations, the carrier transport of provers and challenge implementations (`transportFocal`, its constant-output instance `transportProver`, `transportDraw`), and effect-preserving execution interpretation. The polynomial fold in `Fold` abbreviates this verification at polynomial evaluation. |
 | `ComputableProjection`, `ComputableInterval`, `ComputableSoundness` | The connection from the CompPoly enumeration of `Impl/IndexedProjection` to the indexed projection, concrete honest interval folds, execution interpretation, completeness and interaction-layer suffix soundness. |
-| `LegacyProtocolSpec`, `Execution`, `Completeness` | Compatibility honest prover, decision, closed-form runs and direct completeness. |
+| `LegacyProtocol`, `Execution`, `Completeness` | Compatibility honest prover, decision, closed-form runs and direct completeness. |
 | `LegacyProjection`, `Composition` | Separate legacy projection and decision-fold comparisons. |
 | `LegacyEquivalence`, `LegacySoundness`, `LegacyCompleteness` | Separate execution and security comparisons with embedded legacy Sumcheck. |
 | `Knowledge`, `RoundByRound` | Compatibility knowledge and round-by-round transfers. |
@@ -375,7 +375,7 @@ two-coordinate indexed sum. Axiom checks permit only `propext`, `Classical.choic
 
 | File | Checks |
 |---|---|
-| `ProtocolSpec`, `Execution`, `Completeness` | Shape, closed-form runs, zero rounds, a bad first round followed by an honest round, completeness. |
+| `Protocol`, `Execution`, `Completeness` | Shape, closed-form runs, zero rounds, a bad first round followed by an honest round, completeness. |
 | `LegacyEquivalence` | Legacy prover runs, rejection agreement of the two decisions, zero rounds. |
 | `SingleRound` | One-round runs: accepting, rejecting, a dishonest message that passes, distributions of one-round runs; the sum of `X` over `{0, 1}`. |
 | `Soundness` | Soundness against any one-round prover; a soundness bound over `ZMod 17`; exact probabilities over `ZMod 5`; the adaptive message's endpoint and hit facts; the exclusion of `X ^ 2` from the degree-one carrier. |
@@ -993,14 +993,14 @@ sum. These proofs do not call the compatibility security theorems.
 |---|---|---|
 | `Sumcheck.Interaction.SingleRound.executeCore_projected_of_relationRound`, `ArkLib/ProofSystem/Sumcheck/Interaction/ProjectionTransport.lean:27` | C/Projection.lean: `Sumcheck.simulateQ_projectedInput; projectedExecute_closed; projectedExecute_related` | equivalent |
 
-### Production: ProtocolSpec
+### Production: Protocol
 
 | Exact source | Exact target | Status |
 |---|---|---|
 | `Sumcheck.Interaction.Native.Core.messageInterface`, `ArkLib/ProofSystem/Sumcheck/Interaction/Protocol.lean:35` | C/MessageTree.lean: `Sumcheck.Interpreted.messageInterface` | equivalent |
 | `Sumcheck.Interaction.Native.Core.protocol`, `ArkLib/ProofSystem/Sumcheck/Interaction/Protocol.lean:41` | C/MessageTree.lean: `Sumcheck.Interpreted.protocol; Interpreted.protocol_succ_eq_append` | premise-required (P2) |
-| `Sumcheck.Interaction.Native.Core.firstRoundProtocolSpec`, `ArkLib/ProofSystem/Sumcheck/Interaction/Protocol.lean:50` | C/MessageTree.lean: `Sumcheck.Interpreted.protocol; Interpreted.protocol_succ_eq_append` | premise-required (P2) |
-| `Sumcheck.Interaction.Native.Core.remainingProtocolSpec`, `ArkLib/ProofSystem/Sumcheck/Interaction/Protocol.lean:54` | C/MessageTree.lean: `Sumcheck.Interpreted.protocol; Interpreted.protocol_succ_eq_append` | premise-required (P2) |
+| `Sumcheck.Interaction.Native.Core.firstRoundProtocol`, `ArkLib/ProofSystem/Sumcheck/Interaction/Protocol.lean:50` | C/MessageTree.lean: `Sumcheck.Interpreted.protocol; Interpreted.protocol_succ_eq_append` | premise-required (P2) |
+| `Sumcheck.Interaction.Native.Core.remainingProtocol`, `ArkLib/ProofSystem/Sumcheck/Interaction/Protocol.lean:54` | C/MessageTree.lean: `Sumcheck.Interpreted.protocol; Interpreted.protocol_succ_eq_append` | premise-required (P2) |
 | `Sumcheck.Interaction.Native.Core.protocol_succ_eq_append`, `ArkLib/ProofSystem/Sumcheck/Interaction/Protocol.lean:61` | C/MessageTree.lean: `Sumcheck.Interpreted.protocol; Interpreted.protocol_succ_eq_append` | premise-required (P2) |
 | `Sumcheck.Interaction.Native.Core.FinalStatement`, `ArkLib/ProofSystem/Sumcheck/Interaction/Protocol.lean:74` | C/Types.lean: `Sumcheck.RoundStatement` at `Fin.last n` | equivalent |
 | `Sumcheck.Interaction.Native.Core.latest`, `ArkLib/ProofSystem/Sumcheck/Interaction/Protocol.lean:79` | C/InterpretedPath.lean: `Sumcheck.Interpreted.headQuery; Interpreted.simulate_head` | equivalent |
@@ -1016,8 +1016,8 @@ sum. These proofs do not call the compatibility security theorems.
 | `Sumcheck.Interaction.Native.Core.transportProver`, `ArkLib/ProofSystem/Sumcheck/Interaction/Protocol.lean:271` | C/InterpretedExecution.lean: `Sumcheck.Interpreted.transportProver; Interpreted.run_transport` | premise-required (P1, P2) |
 | `Sumcheck.Interaction.Native.Core.execute_transport`, `ArkLib/ProofSystem/Sumcheck/Interaction/Protocol.lean:290` | C/InterpretedExecution.lean: `Sumcheck.Interpreted.execute_transport; Interpreted.execute_eq_verifier` | premise-required (P1, P2) |
 | `Sumcheck.Interaction.Native.protocol`, `ArkLib/ProofSystem/Sumcheck/Interaction/Protocol.lean:333` | C/MessageTree.lean: `Sumcheck.Interpreted.protocol; Interpreted.protocol_succ_eq_append` | premise-required (P2) |
-| `Sumcheck.Interaction.Native.firstRoundProtocolSpec`, `ArkLib/ProofSystem/Sumcheck/Interaction/Protocol.lean:335` | C/MessageTree.lean: `Sumcheck.Interpreted.protocol; Interpreted.protocol_succ_eq_append` | premise-required (P2) |
-| `Sumcheck.Interaction.Native.remainingProtocolSpec`, `ArkLib/ProofSystem/Sumcheck/Interaction/Protocol.lean:337` | C/MessageTree.lean: `Sumcheck.Interpreted.protocol; Interpreted.protocol_succ_eq_append` | premise-required (P2) |
+| `Sumcheck.Interaction.Native.firstRoundProtocol`, `ArkLib/ProofSystem/Sumcheck/Interaction/Protocol.lean:335` | C/MessageTree.lean: `Sumcheck.Interpreted.protocol; Interpreted.protocol_succ_eq_append` | premise-required (P2) |
+| `Sumcheck.Interaction.Native.remainingProtocol`, `ArkLib/ProofSystem/Sumcheck/Interaction/Protocol.lean:337` | C/MessageTree.lean: `Sumcheck.Interpreted.protocol; Interpreted.protocol_succ_eq_append` | premise-required (P2) |
 | `Sumcheck.Interaction.Native.FinalStatement`, `ArkLib/ProofSystem/Sumcheck/Interaction/Protocol.lean:339` | C/Types.lean: `Sumcheck.RoundStatement` at `Fin.last n` | equivalent |
 | `Sumcheck.Interaction.Native.latest`, `ArkLib/ProofSystem/Sumcheck/Interaction/Protocol.lean:344` | C/InterpretedPath.lean: `Sumcheck.Interpreted.headQuery; Interpreted.simulate_head` | equivalent |
 | `Sumcheck.Interaction.Native.latestSum`, `ArkLib/ProofSystem/Sumcheck/Interaction/Protocol.lean:346` | C/Interpreted.lean: `Sumcheck.Interpreted.roundVerdict; Interpreted.simulate_decision` | equivalent |

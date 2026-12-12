@@ -148,12 +148,12 @@ hypotheses. Equality of terminal distributions alone proves none of the last thr
 
 ## Why
 
-The legacy layer indexes round-by-round error by `pSpec.ChallengeIdx` (`RoundByRound.lean:464`),
-a round number that exists because the protocol spec is fixed in advance. With message-dependent protocol spec
-(record D1) there is no global round index; a challenge node, reached by a public prefix, is the
-right index, and record D1 guarantees that the set of challenge nodes does not depend on challenge
-values. Legacy `StateFunction` (`RoundByRound.lean:188`, laws `toFun_empty`, `toFun_next`,
-`toFun_full`) supplies the three laws above, restated over tree prefixes.
+The legacy layer indexes round-by-round error by `pSpec.ChallengeIdx` (`RoundByRound.lean:464`), a
+round number that exists because the protocol spec is fixed in advance. With a message-dependent
+protocol spec (record D1) there is no global round index; a challenge node, reached by a public
+prefix, is the right index, and record D1 guarantees that the set of challenge nodes does not depend
+on challenge values. Legacy `StateFunction` (`RoundByRound.lean:188`, laws `toFun_empty`,
+`toFun_next`, `toFun_full`) supplies the three laws above, restated over tree prefixes.
 
 Relations are independent of protocol trees. Constraint-system clients can import them without
 importing the interaction layer.

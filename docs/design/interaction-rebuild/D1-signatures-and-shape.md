@@ -65,7 +65,7 @@ The current interaction layer lets any move select the remaining protocol. The t
 `ArkLibTest/Interactive/CompositionExecution.lean` states this as its purpose: "A public
 challenge selects the suffix tree" (line 11). Its prefix is a single receiver node (line 22), and
 `suffixTree` returns different trees on the two challenge values (lines 30–32). Under the
-commitment that challenges never change protocol spec, an ArkLib protocol of this form must be
+commitment that challenges never change the protocol spec, an ArkLib protocol of this form must be
 unwritable.
 
 Making the restriction a typing fact rather than a hypothesis matters downstream. Fiat–Shamir
@@ -94,7 +94,7 @@ public data (record D6).
 - An ArkLib protocol in which a challenge selects the suffix does not typecheck. The current
   test's generic assertions (both output pairs and the ordered effect traces) move to PolyFun
   over a fully branching receiver signature, where they are valid generic theory (PolyFun PR P).
-  ArkLib gets new tests showing that challenges preserve protocol spec while affecting state and
+  ArkLib gets new tests showing that challenges preserve the protocol spec while affecting state and
   outputs. PR D records this relocation in its migration list.
 - A protocol whose structure depends on a verifier-sampled parameter (for example a random prime)
   uses a fixed-width carrier and a decoder, not a protocol-spec-changing challenge.
@@ -102,7 +102,7 @@ public data (record D6).
   the continuation; this matches the rule that oracle protocols reach non-interactive arguments
   through BCS.
 
-**Acceptance tests (in A).** Challenges and oracle payloads do not choose protocol spec; a public
+**Acceptance tests (in A).** Challenges and oracle payloads do not choose the continuation; a public
 message can; recorded challenges still affect dependent outputs.
 
 ## Open points

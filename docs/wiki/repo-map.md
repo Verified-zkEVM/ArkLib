@@ -526,7 +526,7 @@ home_page/            site assets and assembled website root
     identifies the packing, through `CMlPolynomial.equivMvPolynomialDeg1`, with the shared
     `PackingData.packedMLE` of a monomial-coefficient `ClaimLayout`
     (`traceHeadLayout`, one opening coordinate); `Coordinates` indexes `psi` by the monomials
-    and turns the trace check into a coefficient inner product, `ProtocolSpec` is the aborting verifier
+    and turns the trace check into a coefficient inner product, `Protocol` is the aborting verifier
     with its `CheckedObservation` read-back and coordinate-wise special soundness into
     `relPolyEval`, `Completeness` proves perfect completeness (also at the message-bounded
     relations), and `Commitment` covers the honest committer. The fixed subring is used as a ring;

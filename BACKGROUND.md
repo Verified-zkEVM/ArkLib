@@ -1420,14 +1420,14 @@ and executed. Its code is in `ArkLib/Interactive/` and its design is in
 [docs/design/](docs/design/README.md); the points that matter for comparison with the literature
 are these.
 
-**Protocols are trees.** A protocol (`Interactive/ProtocolSpec.lean`) is a PolyFun free-monad
-tree with trivial leaves. A signature (`Interactive/Signature.lean`) assigns each node its
-role and its kind: a public message selects the continuation, while a challenge or an oracle
+**Protocol specs are trees.** A protocol spec (`Interactive/ProtocolSpec.lean`) is a PolyFun
+free-monad tree with trivial leaves. A signature (`Interactive/Signature.lean`) assigns each node
+its role and its kind: a public message selects the continuation, while a challenge or an oracle
 message has a single continuation and is still recorded in the full transcript. Oracle positions
 carry their query interface. Because the continuation may depend on earlier public messages, the
-number of remaining rounds and their message types can depend on the transcript so far.
-Sequential composition (`Interactive/Composition.lean`) lets the suffix depend on the
-prefix. A fixed `ProtocolSpec` cannot express such protocols directly.
+number of remaining rounds and their message types can depend on the transcript so far. Sequential
+composition (`Interactive/Composition.lean`) lets the suffix depend on the prefix. A fixed
+`_root_.ProtocolSpec n` cannot express such protocols directly.
 
 **The verifier is passive and sees oracle messages only through queries.** A prover is a PolyFun
 strategy, and a sampler draws the challenges (`Interactive/Reduction.lean`). An oracle
@@ -1449,25 +1449,23 @@ admissibility predicate on the inputs of a security notion. This is the interact
 counterpart of the guarantee-transport obligation in Section 6.4: in the legacy layer a refined
 message type imposes the promise on every prover, while here it must be stated.
 
-**Security notions.** Round-by-round soundness and knowledge
-(`Interactive/Security/RoundByRound/`) are stated over every prefix of the tree,
-including prefixes that an honest run reaches with probability zero. Each local bound fixes a
-prefix and then draws one challenge; the draw may depend on the whole earlier history.
-`Interactive/Security/Implications/RoundByRound.lean` proves that round-by-round soundness implies
-soundness, with error the supremum over paths of the protocol spec of the sum of the challenge-node errors along
-the path. Knowledge uses a `KnowledgeStateFunction` with named backward witness maps, the
-analogue of the legacy `KnowledgeStateFunction`, which generalizes WARP's knowledge-state
-formulation [BCFW25] (Section 3.2).
+**Security notions.** Round-by-round soundness and knowledge (`Interactive/Security/RoundByRound/`)
+are stated over every prefix of the tree, including prefixes that an honest run reaches with
+probability zero. Each local bound fixes a prefix and then draws one challenge; the draw may depend
+on the whole earlier history. `Interactive/Security/Implications/RoundByRound.lean` proves that
+round-by-round soundness implies soundness, with error the supremum over paths of the protocol spec
+of the sum of the challenge-node errors along the path. Knowledge uses a `KnowledgeStateFunction`
+with named backward witness maps, the analogue of the legacy `KnowledgeStateFunction`, which
+generalizes WARP's knowledge-state formulation [BCFW25] (Section 3.2).
 `Interactive/Security/Composition/RoundByRoundKnowledge.lean` composes these bounds across a
 deterministic middle claim. `Interactive/Security/StateRestoration/KnowledgeSoundness.lean` states
 `Interactive.StateRestoration.stateRestoration_knowledge_soundness` for one specified game:
-fixed-round public-coin protocols with salts, run against a cached random oracle with
-restoration. Its premises are local bounds for the knowledge state function, an explicit map
-`readOut` for the adversary's terminal witness, and a total query bound $Q$ on the adversary. Its
-conclusion bounds by $(Q + k) \cdot \varepsilon$, for $k$ rounds, the probability that the input
-is admissible, the verifier accepts with a valid output witness, and the extracted input witness
-is not valid. It is a theorem about that game, not about every interaction protocol or every
-restoration interface.
+fixed-round public-coin protocols with salts, run against a cached random oracle with restoration.
+Its premises are local bounds for the knowledge state function, an explicit map `readOut` for the
+adversary's terminal witness, and a total query bound $Q$ on the adversary. Its conclusion bounds by
+$(Q + k) \cdot \varepsilon$, for $k$ rounds, the probability that the input is admissible, the
+verifier accepts with a valid output witness, and the extracted input witness is not valid. It is a
+theorem about that game, not about every interaction protocol or every restoration interface.
 
 **Extractor efficiency is a separate obligation.** The core certificate names backward witness
 maps but imposes neither computability nor a cost bound. Cryptographic knowledge claims must attach
