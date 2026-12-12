@@ -8,8 +8,7 @@ Copyright (c) 2026 leanEthereum
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Tom Wambsgans, scaraven
 Modified for ArkLib: restated the one-factor count through `exists_chartExcluded_finset_card_le`.
-Source: https://github.com/leanEthereum/leanVM at commit
-273ee9794677b73d2051d8882ae478e30afbd937, file
+Source: https://github.com/leanEthereum/leanVM/tree/273ee9794677b73d2051d8882ae478e30afbd937
 formal/lean_vm/LeanVM/Protocol/ToArkLib/Whir/AffineCombinerLemma43.lean
 -/
 module
@@ -31,9 +30,9 @@ field `L`, which may be infinite and need not be perfect. The challenges form an
 Let `p` be the exponential characteristic of `L` and `s = p ^ r`. A challenge `γ` with pair
 `(α, β)` is counted when some `P` of degree at most `d` agrees with `f + (α + β x) g` on at
 least `A` positions, is not persistent at threshold `B`, and `expand s P` is a simple root of
-`R(X, α' + β' X, Z)` for `s`-th roots `α'` and `β'` of `α` and `β` in `L`. If `d ≤ B < A ≤ n`
-and `h` bounds the `(Y, Z)`-degree of `R`, at most `h · (n · 2 s d h / (A - B)) ^ 2` challenges
-are counted.
+`R(X, α' + β' X, Z)` for `s`-th roots `α'` and `β'` of `α` and `β` in `L`. If
+`1 ≤ d ≤ B < A ≤ n` and `h` bounds the `(Y, Z)`-degree of `R`, at most
+`h · (n · 2 s d h / (A - B)) ^ 2` challenges are counted.
 
 The proof passes to the algebraic closure of `L`, where the `s`-th roots are the Frobenius
 preimages, applies `ReedSolomon.exists_chartExcluded_finset_card_le` to the affine family

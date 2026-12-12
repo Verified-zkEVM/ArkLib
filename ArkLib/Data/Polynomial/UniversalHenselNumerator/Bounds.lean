@@ -8,8 +8,7 @@ Copyright (c) 2026 leanEthereum
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Tom Wambsgans, scaraven
 Modified for ArkLib: kept only the Hensel numerator bounds, over commutative rings and domains.
-Source: https://github.com/leanEthereum/leanVM at commit
-273ee9794677b73d2051d8882ae478e30afbd937, file
+Source: https://github.com/leanEthereum/leanVM/tree/273ee9794677b73d2051d8882ae478e30afbd937
 formal/lean_vm/LeanVM/Protocol/ToArkLib/Whir/AffineCombinerChart.lean
 -/
 module
@@ -30,18 +29,19 @@ import Mathlib.Tactic.Ring
 Let `Rshift : A[W][U]` be a polynomial in a root increment `U` (the outer variable) with
 coefficients in `A[W]`, where `W` is a parameter increment. Write `A_{a,b}` for the coefficient
 of `W ^ a U ^ b` and let `s` be a designated slope, standing for the separant `A_{0,1}`.
-The universal numerators `N_n = numerators Rshift s d n` follow the recurrence
+The universal numerators `N_n = numerators Rshift s d n` are `N₀ = 0` and, for `n ≥ 1`,
 
 `N_n = -∑_{a ≤ n, b ≤ d} A_{a,b} s ^ (2a + b - 2) [w ^ (n - a)] (∑_{1 ≤ i < n} N_i w ^ i) ^ b`.
 
 The substitution `W = s² w`, `U = s ε(w)` clears every denominator of the implicit-function
-recurrence. A root `E(W) = ∑ eᵢ Wⁱ` of `Rshift(W, E(W)) = 0` with `E(0) = 0` gives
-`ε(w) = E(s² w) / s`, whose coefficients are `εᵢ = eᵢ s ^ (2i - 1)`.
+recurrence. Over an integral domain with `s ≠ 0`, a root `E(W) = ∑ eᵢ Wⁱ` of `Rshift(W, E(W)) = 0`
+with `E(0) = 0` gives the power series `ε` with `s ε(w) = E(s² w)`, whose coefficients are
+`εᵢ = eᵢ s ^ (2i - 1)` for `i ≥ 1`.
 
 This file proves two facts about the recurrence.
 
 * Correctness: over an integral domain, if `s ≠ 0`, the outer degree of `Rshift` is at most
-  `d ≥ 1`, and `ε` has zero constant term and solves `Rshift(s² w, s ε(w)) = 0`, then
+  `d`, and `ε` has zero constant term and solves `Rshift(s² w, s ε(w)) = 0`, then
   `ε_n = N_n` for every `n ≥ 1`.
 * Degrees: with coefficients in `MvPolynomial σ K`, if `deg A_{a,b} + b ≤ h` for `b ≤ d` and
   `deg s ≤ h - 1`, then `deg N_n ≤ 1 + (2n - 1)(h - 1)` for every `n ≥ 1`. The subtractions
@@ -76,16 +76,6 @@ section Coefficients
 
 variable {K : Type*} [CommRing K]
 
-/-- Scaling the variable by `c` scales the coefficient of `X ^ a` by `c ^ a`. -/
-theorem coeff_comp_C_mul_X (p : K[X]) (c : K) (a : ℕ) :
-    (p.comp (C c * X)).coeff a = c ^ a * p.coeff a := by
-  rw [comp, eval₂_eq_sum_range, finsetSum_coeff]
-  simp only [mul_pow, ← C_pow, ← mul_assoc, ← C_mul, coeff_C_mul_X_pow]
-  rw [sum_ite_eq]
-  split
-  · ring
-  · rw [coeff_eq_zero_of_natDegree_lt (by simp_all), mul_zero]
-
 /-- Two polynomials without constant term that agree below `n` have `b`-th powers that agree
 below `n + b - 1`, for `b ≥ 1`. -/
 theorem coeff_pow_eq_of_agree {ε π : K[X]} (hε : ε.coeff 0 = 0) (hπ : π.coeff 0 = 0) {n : ℕ}
@@ -119,7 +109,7 @@ theorem coeff_eval_scaled (Rshift : K[X][X]) (s : K) {d : ℕ}
   refine sum_congr rfl fun b _ ↦ ?_
   rw [coeff_map, coe_compRingHom, coeff_mul, Nat.sum_antidiagonal_eq_sum_range_succ_mk]
   refine sum_congr rfl fun a _ ↦ ?_
-  rw [coeff_comp_C_mul_X, mul_pow, ← C_pow, coeff_C_mul]
+  rw [comp_C_mul_X_coeff, mul_pow, ← C_pow, coeff_C_mul]
   ring
 
 end Coefficients
@@ -133,14 +123,18 @@ variable {K : Type*} [CommRing K] [IsDomain K]
 /-- The coefficients of a root are the numerators.
 
 Let the slope `s` be the nonzero coefficient of `W ^ 0 U ^ 1`, and let the outer degree of
-`Rshift` be at most `d ≥ 1`. If `ε` has zero constant term and `Rshift(s² w, s ε(w)) = 0`, then
+`Rshift` be at most `d`. If `ε` has zero constant term and `Rshift(s² w, s ε(w)) = 0`, then
 the coefficient of `w ^ n` in `ε` is `numerators Rshift s d n` for every `n ≥ 1`. -/
 theorem eq_numerators_of_root (Rshift : K[X][X]) (s : K) (hs : s ≠ 0)
-    (h01 : (Rshift.coeff 1).coeff 0 = s) {d : ℕ} (hd : Rshift.natDegree ≤ d) (hd1 : 1 ≤ d)
+    (h01 : (Rshift.coeff 1).coeff 0 = s) {d : ℕ} (hd : Rshift.natDegree ≤ d)
     (ε : K[X]) (hε0 : ε.coeff 0 = 0)
     (hroot : (Rshift.map (compRingHom (C (s ^ 2) * X))).eval (C s * ε) = 0)
     (n : ℕ) (hn : 1 ≤ n) :
     ε.coeff n = numerators Rshift s d n := by
+  have hd1 : 1 ≤ d := by
+    by_contra! h
+    rw [coeff_eq_zero_of_natDegree_lt (hd.trans_lt h), coeff_zero] at h01
+    exact hs h01.symm
   induction n using Nat.strong_induction_on with
   | ind n ih =>
     obtain ⟨t, rfl⟩ : ∃ t, n = t + 1 := ⟨n - 1, by omega⟩

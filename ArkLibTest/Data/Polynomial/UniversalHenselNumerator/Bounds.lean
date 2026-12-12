@@ -11,7 +11,10 @@ import Mathlib.Tactic.IntervalCases
 import Mathlib.Tactic.NormNum
 
 /-!
-# Acceptance cases for the universal Hensel numerator bounds
+# Tests for the universal Hensel numerator bounds
+
+This file tests the results of `ArkLib.Data.Polynomial.UniversalHenselNumerator.Bounds`, ported
+from leanVM.
 
 The equation `U² + 2U - (W² + 2W) = 0` has the polynomial root `U = W`, with slope `2`. After the
 substitution `W = 4w`, `U = 2ε(w)`, the root is `ε = 2w`. Correctness then gives the first two
@@ -20,6 +23,13 @@ numerators `2` and `0`; a direct evaluation of the recurrence confirms the first
 Over `ℚ[Y]`, the equation `U² + Y U - Y² W` meets the degree hypotheses with `h = 2` and slope `Y`.
 Its first numerator is `Y²`, of total degree `2 = 1 + (2 · 1 - 1)(2 - 1)`, so the degree bound is
 attained.
+
+## References
+
+* `Polynomial.UniversalHenselNumerator.eq_numerators_of_root` gives the numerators `2` and `0`.
+* `Polynomial.UniversalHenselNumerator.totalDegree_numerators_le` gives the degree bound.
+* [Chiesa, A., Weissenberg, G., Yogev, E., and Zheng, K. Z.,
+    *Affine combiners for Reed–Solomon proximity gaps*][CWYZ26], Lemma 3.11.
 -/
 
 open Polynomial Polynomial.UniversalHenselNumerator
@@ -54,14 +64,14 @@ private theorem quadShift_root :
 -- Correctness gives the first numerator `ε₁ = 2`.
 example : numerators quadShift 2 2 1 = 2 := by
   have h := eq_numerators_of_root quadShift 2 two_ne_zero quadShift_coeff_one_zero
-    natDegree_quadShift_le (by norm_num) (C 2 * X) (by simp) quadShift_root 1 le_rfl
+    natDegree_quadShift_le (C 2 * X) (by simp) quadShift_root 1 le_rfl
   rw [← h]
   simp
 
 -- Correctness gives the second numerator `ε₂ = 0`.
 example : numerators quadShift 2 2 2 = 0 := by
   have h := eq_numerators_of_root quadShift 2 two_ne_zero quadShift_coeff_one_zero
-    natDegree_quadShift_le (by norm_num) (C 2 * X) (by simp) quadShift_root 2 (by norm_num)
+    natDegree_quadShift_le (C 2 * X) (by simp) quadShift_root 2 (by norm_num)
   rw [← h]
   simp
 

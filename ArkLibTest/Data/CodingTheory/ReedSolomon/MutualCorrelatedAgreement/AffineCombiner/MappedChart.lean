@@ -9,7 +9,11 @@ import Mathlib.Algebra.Field.ZMod
 import Mathlib.FieldTheory.RatFunc.AsPolynomial
 
 /-!
-# Acceptance cases for the one-factor count over an arbitrary field
+# Tests for the one-factor count over an arbitrary field
+
+This file tests the results of
+`ArkLib.Data.CodingTheory.ReedSolomon.MutualCorrelatedAgreement.AffineCombiner.MappedChart`,
+ported from leanVM.
 
 The words, candidates and factor live in `𝔽₃(T)`, which is infinite and not perfect: `T` has no
 cube root. The challenges are pairs over `𝔽₃`, or any finite type sent injectively into
@@ -19,6 +23,10 @@ cube root. The challenges are pairs over `𝔽₃`, or any finite type sent inje
   `1 · (3 · 2 · 3 · 1 · 1 / 1)² = 324` counted challenges at most.
 * Two challenges `(0, 0)` and `(T, 1)` of `𝔽₃(T)²` with `s = 1` give
   `1 · (3 · 2 · 1 · 1 · 1 / 1)² = 36` at most.
+* Over `𝔽₇` with all seven positions, `f = 0`, `g = x²`, `R = Z`, `s = 1`, `d = h = 1`, `B = 4`
+  and `A = 7`, the challenge `(0, 0)` is counted: the candidate `0` agrees everywhere, but
+  `L x² - H` is nonzero of degree at most 3 for every admissible `H / L`, so it has at most three
+  roots. The count gives at most `(7 · 2 / 3)² = 196 / 9` of the `49` challenges.
 * The agreement cut of the family `(1, X)`, the evaluation at a position and the Reed–Solomon
   target has degree at most `2 s d h`. At the chart point of a root it vanishes exactly at the
   agreement positions. These specialize the general chart cut to the affine factor count.
@@ -26,13 +34,13 @@ cube root. The challenges are pairs over `𝔽₃`, or any finite type sent inje
 ## References
 
 * [Chiesa, A., Weissenberg, G., Yogev, E., and Zheng, K. Z.,
-    *Affine combiners for Reed–Solomon proximity gaps*][CWYZ26]
+    *Affine combiners for Reed–Solomon proximity gaps*][CWYZ26], Claims 4.8 and 4.9.
 -/
 
 open ReedSolomon Polynomial
 open scoped Finset
 
-instance : Fact (Nat.Prime 3) := ⟨Nat.prime_three⟩
+local instance : Fact (Nat.Prime 3) := ⟨Nat.prime_three⟩
 
 /-- The rational function field `𝔽₃(T)`, infinite and not perfect. -/
 private abbrev L := RatFunc (ZMod 3)
@@ -88,6 +96,81 @@ example (f g : Fin 3 → L) (R : MvPolynomial AffineVar L)
       (by simpa using hroot) (by simpa using hsep) hA⟩
   norm_num at hex
   exact_mod_cast hex
+
+/-! ### A counted challenge over `𝔽₇` -/
+
+section Seven
+
+local instance : Fact (Nat.Prime 7) := ⟨Nat.prime_seven⟩
+
+/-- The seven positions of `𝔽₇`. -/
+private def domain7 : ZMod 7 ↪ ZMod 7 := Function.Embedding.refl _
+
+/-- The second word `g(x) = x²`. -/
+private def square7 : ZMod 7 → ZMod 7 := fun x ↦ x ^ 2
+
+/-- The factor `R = Z`. -/
+private noncomputable abbrev zFactor : MvPolynomial AffineVar (ZMod 7) := MvPolynomial.X none
+
+private theorem weightedTotalDegree_zFactor : zFactor.weightedTotalDegree affineYZWeight ≤ 1 := by
+  classical
+  rw [show zFactor = MvPolynomial.monomial (Finsupp.single none 1) 1 from rfl,
+    MvPolynomial.weightedTotalDegree_monomial _ _ _ one_ne_zero, Finsupp.weight_single]
+  simp
+
+/-- At the challenge `(0, 0)`, the candidate `0` is not persistent at threshold `4`. -/
+private theorem not_isAffinePersistent_zero :
+    ¬ IsAffinePersistent domain7 0 square7 1 4 0 0 0 := by
+  rintro ⟨H, L, hL, hLdeg, hHdeg, hcard⟩
+  have hL1 : L.natDegree ≤ 1 := natDegree_le_of_degree_le hLdeg
+  have hH1 : H.natDegree ≤ 1 := natDegree_le_of_degree_le hHdeg
+  -- `L x² - H` is nonzero of degree at most 3 and vanishes on the persistence set.
+  have hQ : L * X ^ 2 - H ≠ 0 := by
+    intro h0
+    rw [← (sub_eq_zero.mp h0), natDegree_mul_X_pow 2 hL] at hH1
+    omega
+  have hdeg : (L * X ^ 2 - H).natDegree ≤ 3 := by
+    refine (natDegree_sub_le _ _).trans (max_le ((natDegree_mul_le).trans ?_) (by omega))
+    rw [natDegree_X_pow]
+    omega
+  have hsub : (affinePersistenceSet domain7 0 square7 0 0 0 H L).val ⊆
+      (L * X ^ 2 - H).roots := by
+    intro x hx
+    have hx' := (mem_affinePersistenceSet domain7 0 square7 0 0 0 H L x).mp hx
+    rw [mem_roots hQ, IsRoot, eval_sub, eval_mul, eval_pow, eval_X]
+    simp only [domain7, square7, Function.Embedding.refl_apply] at hx'
+    rw [hx'.2.2, sub_self]
+  have := card_le_degree_of_subset_roots hsub
+  omega
+
+/-- The counted challenges for `f = 0`, `g = x²`, `R = Z`, `s = 1`, `d = 1`, `A = 7`, `B = 4`. -/
+private noncomputable abbrev pairs7 : Finset (ZMod 7 × ZMod 7) :=
+  affineFactorPairs domain7 (RingHom.id (ZMod 7)) 0 square7 zFactor (7 ^ 0) 1 7 4
+
+/-- The challenge `(0, 0)` is counted. -/
+private theorem zero_mem_pairs7 : ((0, 0) : ZMod 7 × ZMod 7) ∈ pairs7 := by
+  classical
+  have hdom : domain7.trans ⟨RingHom.id (ZMod 7), (RingHom.id (ZMod 7)).injective⟩ = domain7 :=
+    rfl
+  have hagree : polynomialAgreementSet domain7
+      (combinedWord domain7 0 square7 (affineMultiplier 0 0)) 0 = Finset.univ := by
+    ext i
+    simp [combinedWord, affineMultiplier]
+  refine Finset.mem_filter.mpr ⟨Finset.mem_univ _, 0, 0, 0, by simp, ?_, ?_, by simp, by simp,
+    by simp, by simp⟩
+  · simp only [hdom, RingHom.id_apply, hagree, Finset.card_univ, ZMod.card, le_refl]
+  · simpa only [hdom, RingHom.id_apply] using not_isAffinePersistent_zero
+
+-- The count is positive and at most `196 / 9`, below the `49` challenges.
+example : 1 ≤ #pairs7 ∧ (#pairs7 : ℚ) ≤ 196 / 9 := by
+  refine ⟨Finset.card_pos.mpr ⟨_, zero_mem_pairs7⟩, ?_⟩
+  have h := card_affineFactorPairs_le domain7 (RingHom.id (ZMod 7)) 0 square7 zFactor 7 0
+    (d := 1) (h := 1) (A := 7) (B := 4) le_rfl (by norm_num) (by norm_num) (by simp)
+    weightedTotalDegree_zFactor
+  norm_num at h
+  exact h
+
+end Seven
 
 /-! ### The agreement cut of one factor -/
 
