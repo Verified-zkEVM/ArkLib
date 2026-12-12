@@ -61,7 +61,7 @@ scheme or its compiler theorem has been formalized.
   prefix. The salted state-restoration game of Definitions B.1 and B.2 has no counterpart: the
   fixed-round module that implemented it, with Theorem B.4 and the backward extraction of
   Construction B.5, was removed on December 12, 2026. The unsalted
-  [state-restoration game](../../../ArkLib/Interactive/Security/StateRestoration/Plain.lean) on
+  [state-restoration game](../../../ArkLib/Interactive/Security/StateRestoration/Game.lean) on
   arbitrary protocol specs has the unsalted form of Theorem B.4
   (`Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness_uniform` in
   [`OfRoundByRound.lean`](../../../ArkLib/Interactive/Security/StateRestoration/OfRoundByRound.lean)),

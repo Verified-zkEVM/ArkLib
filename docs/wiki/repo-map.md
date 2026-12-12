@@ -58,10 +58,13 @@ home_page/            site assets and assembled website root
   `RBRSoundnessTree`), their knowledge counterparts (`KnowledgeTree.lean`, `RBRKnowledgeTree` and
   `RBRKnowledgeCert`), backward extraction and local bounds (`Extraction.lean`), and measured
   extraction.
-  `StateRestoration/` holds the state-restoration game on protocol specs (`Plain.lean`, with keys
-  in `Keyed.lean`), its soundness and knowledge-soundness notions (`Notions.lean`), its query cost
-  (`PlainCost.lean`) and the theorems that round-by-round soundness and knowledge soundness imply
-  them (`OfRoundByRound.lean`). `Implications/RoundByRound.lean` proves that round-by-round soundness implies
+  `StateRestoration/` holds the state-restoration game on protocol specs (`Game.lean`, whose
+  docstring is the folder overview), its soundness and knowledge-soundness notions
+  (`Notions.lean`) and the theorems that round-by-round soundness and knowledge soundness imply
+  them (`OfRoundByRound.lean`), with one file per proof step under `OfRoundByRound/`.
+  `StateRestoration/Completion.lean` and `StateRestoration/Honest.lean` hold the completion and
+  honest-run lemmas that the Fiat–Shamir compiler and extractor use. `Adaptive.lean` defines the
+  classical adaptive prover. `Implications/RoundByRound.lean` proves that round-by-round soundness implies
   soundness, `Implications/KnowledgeSoundness.lean` proves that round-by-round knowledge soundness
   implies straight-line knowledge soundness, and `Composition/` holds the composition theorems for soundness, round-by-round
   soundness (`RoundByRoundSoundness.lean`), and round-by-round knowledge soundness.

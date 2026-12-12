@@ -52,7 +52,7 @@ source definitions, implemented results, proposed bridges and unanswered design 
 - [Legacy transcript-tree extraction](../../../ArkLib/OracleReduction/Security/TranscriptTree/Composition.lean)
   contains reusable mathematical composition results, distinct from an efficient tree-finding
   algorithm with black-box prover access.
-- The [state-restoration game](../../../ArkLib/Interactive/Security/StateRestoration/Plain.lean)
+- The [state-restoration game](../../../ArkLib/Interactive/Security/StateRestoration/Game.lean)
   (`srGame`) is the IP game of Definition 13.2.1 on arbitrary protocol specs, without salts.
   `Verifier.srSoundness` and `Verifier.srKnowledgeSoundness` state soundness and knowledge
   soundness in it, and the module that proves them cites Definitions 13.2.1–13.2.3. The

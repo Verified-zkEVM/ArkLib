@@ -17,19 +17,18 @@ statement that holds only at an earlier commit names that commit.
 ## Removal of the fixed-round game
 
 On December 12, 2026 the fixed-round game (`structure Round`, `protocolSpec : List Round`, salted
-keys) was removed with `StateRestoration/Game.lean`, `KnowledgeSoundness.lean` and `Budget.lean`.
-The interaction layer now has one state-restoration game, on arbitrary protocol specs:
-`srGame` in
-[`StateRestoration/Plain.lean`](../../../ArkLib/Interactive/Security/StateRestoration/Plain.lean),
-with keys `keyedChallengeSpec` in
-[`StateRestoration/Keyed.lean`](../../../ArkLib/Interactive/Security/StateRestoration/Keyed.lean)
-and the theorems of
-[`StateRestoration/OfRoundByRound.lean`](../../../ArkLib/Interactive/Security/StateRestoration/OfRoundByRound.lean).
+keys) was removed with its files `StateRestoration/Game.lean`, `KnowledgeSoundness.lean` and
+`Budget.lean`. The interaction layer now has one state-restoration game, on arbitrary protocol
+specs: `srGame`, with keys `keyedChallengeSpec`, in the new [`StateRestoration/Game.lean`][sr-game]
+and the theorems of [`StateRestoration/OfRoundByRound.lean`][sr-thm].
 A key is an input statement and a challenge node: the node fixes the position and the preceding
 prover messages, and holds no challenge. The adversary may interleave private coins with its
 oracle queries. The sections from [WARP's probability statement](#warps-probability-statement-and-the-native-statement)
 on describe the removed game; the last version of its files is at commit
 [`3470fb8379`](https://github.com/Verified-zkEVM/ArkLib/blob/3470fb8379b9e195829cf3c5fb5d632792a68811/ArkLib/Interactive/Security/StateRestoration/Game.lean).
+
+[sr-game]: ../../../ArkLib/Interactive/Security/StateRestoration/Game.lean
+[sr-thm]: ../../../ArkLib/Interactive/Security/StateRestoration/OfRoundByRound.lean
 
 | Removed result | Counterpart for the tree game |
 |---|---|

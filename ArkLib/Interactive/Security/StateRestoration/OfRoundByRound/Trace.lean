@@ -5,13 +5,19 @@ Authors: Quang Dao, Chung Thai Nguyen, Yuxi Zheng, Michele Orrù
 -/
 module
 
-public import ArkLib.Interactive.Security.StateRestoration.Notions
+public import ArkLib.Interactive.Security.StateRestoration.Completion
+public import ArkLib.Interactive.Security.Soundness
 
 /-!
-# The completed transcript and verdict in a supported state-restoration run
+# Step 1: the cache and verdict of a supported run
 
-Completion records its challenge answers in the final cache. Verification reads only the world,
-so the verifier can produce the observed verdict from the world state left by the prover.
+This is the first step of the proof of `Verifier.srSoundness_of_rbrSoundness`. In a supported run
+of `srGame`, completion records its challenge answers in the final cache
+(`srGame_cache_hits_and_verdict`). Verification reads only the world. The verifier can therefore
+produce the observed verdict from the world state left by the prover.
+
+Step 2 (`OfRoundByRound/BadKey`) uses the cache hits to find a bad key, and step 3
+(`OfRoundByRound/Charge`) uses the verdict to state the event it bounds.
 -/
 
 @[expose] public section

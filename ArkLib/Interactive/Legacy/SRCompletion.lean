@@ -7,7 +7,7 @@ module
 
 public import ArkLib.Interactive.Legacy.SRKeys
 public import ArkLib.Interactive.Legacy.Verifier
-public import ArkLib.Interactive.Security.StateRestoration.Completion
+public import ArkLib.Interactive.Security.StateRestoration.Game
 
 /-!
 # Completing the salted legacy protocol

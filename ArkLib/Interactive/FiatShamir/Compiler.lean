@@ -6,7 +6,7 @@ Authors: Quang Dao, Chung Thai Nguyen, Yuxi Zheng, Michele Orrù
 module
 
 public import ArkLib.Interactive.NonInteractive.Basic
-public import ArkLib.Interactive.Security.StateRestoration.Completion
+public import ArkLib.Interactive.Security.StateRestoration.Honest
 
 /-!
 # The Fiat–Shamir compiler

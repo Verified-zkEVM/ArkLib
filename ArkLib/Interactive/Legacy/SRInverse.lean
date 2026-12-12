@@ -7,7 +7,7 @@ module
 
 public import ArkLib.Interactive.Legacy.SRCompletion
 public import ArkLib.Interactive.Legacy.SRRoute
-public import ArkLib.Interactive.Security.StateRestoration.Plain
+public import ArkLib.Interactive.Security.StateRestoration.Game
 
 /-!
 # Raising a single-salt state-restoration prover

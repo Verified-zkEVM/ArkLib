@@ -5,13 +5,17 @@ Authors: Quang Dao, Chung Thai Nguyen, Yuxi Zheng, Michele Orrù
 -/
 module
 
-public import ArkLib.Interactive.Security.StateRestoration.Plain
+public import ArkLib.Interactive.Security.StateRestoration.Game
 public import ArkLib.Interactive.Security.Soundness
 public import ArkLib.Interactive.Security.KnowledgeSoundness
 public import VCVio.OracleComp.QueryTracking.QueryBound.Basic
 
 /-!
 # State-restoration soundness and knowledge soundness for plain protocols
+
+This is the second file in the reading order of the `StateRestoration` folder, after `Game` and
+before `OfRoundByRound`. It states soundness (`Verifier.srSoundness`) and knowledge soundness
+(`Verifier.srKnowledgeSoundness` and `Verifier.srKnowledgeSoundnessWith`) for the game of `Game`.
 
 The adaptive model restricts the prover by its query budget. Completion and verification run
 after the prover, and extraction continues from the state left by verification.

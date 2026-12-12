@@ -6,7 +6,7 @@ Authors: Quang Dao, Chung Thai Nguyen, Yuxi Zheng, Michele Orrù
 module
 
 public import ArkLib.Interactive.Legacy.Prover
-public import ArkLib.Interactive.Security.StateRestoration.Keyed
+public import ArkLib.Interactive.Security.StateRestoration.Game
 
 /-!
 # Challenge keys for salted legacy protocols

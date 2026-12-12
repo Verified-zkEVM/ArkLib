@@ -168,7 +168,7 @@ core counterpart or records why it was retired.
 | Round-by-round knowledge soundness implies straight-line knowledge soundness | `Security/Implications/KnowledgeSoundness`, `Choreo/Extraction` | this branch |
 | Knowledge composition and measured extraction | `Security/Composition/RoundByRoundKnowledge`, `Security/Composition/KnowledgeStateFunction`, `Security/RoundByRound/MeasuredExtraction` | #1482 |
 | Measured composition of state functions | `Security/Composition/MeasuredStages`, `Choreo/MeasuredKnowledge` | this branch |
-| State restoration on protocol trees | `Security/StateRestoration/Keyed`, `Security/StateRestoration/Plain`, `Security/StateRestoration/Notions`, `Security/StateRestoration/OfRoundByRound`, `Security/StateRestoration/PlainCost` | #1647, #1648 |
+| State restoration on protocol trees | `Security/StateRestoration/*` | #1647, #1648 |
 | Agreeing oracle verifiers | `Security/Agreement` | #1484, #1717 |
 | Embedding of legacy reductions and security transfers | `Legacy/*`; see [legacy-embedding.md](interaction-layer/legacy-embedding.md) | #1480, #1481 |
 | Context lifting along lenses, run laws and security transfers | `LiftContext`, `Oracle/LiftContext`, `Legacy/LiftContext`; see [lift-context.md](interaction-layer/lift-context.md) | this branch |
@@ -405,7 +405,7 @@ function. The hypothesis `hrel` asks that the result is valid whenever the verif
 output statement, the output decoder reads the witness from the prover's output, and the witness
 is in the output relation.
 
-**State restoration.** The game (`srGame`, `Security/StateRestoration/Plain.lean`) runs on any
+**State restoration.** The game (`srGame`, `Security/StateRestoration/Game.lean`) runs on any
 plain protocol spec. A restoration key is an input statement and a challenge node, which fixes the
 position and the preceding prover messages but no challenge (`keyedChallengeSpec`). One cached
 random oracle answers every key. The adversary queries private coins, the world and the keyed
@@ -419,7 +419,8 @@ challenges per path. The knowledge extractor (`KnowledgeStateFunction.srExtracto
 output witness and runs the named backward maps along the completed transcript. Salts are not part
 of this game. An oracle verifier enters it through its plain form `OracleVerifier.toPlain`, whose
 accepted output carries the data of the output oracles (see **Scripts** below). The fixed-round
-game with salted keys (`StateRestoration/Game.lean`, `KnowledgeSoundness.lean`, `Budget.lean`) was
+game with salted keys (the former `StateRestoration/Game.lean`, `KnowledgeSoundness.lean` and
+`Budget.lean`) was
 removed on 2026-12-12; the
 [disposition record](interaction-layer/state-restoration-disposition.md) lists its results.
 

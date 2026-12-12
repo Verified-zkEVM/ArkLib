@@ -6,17 +6,33 @@ Authors: Quang Dao, Chung Thai Nguyen, Yuxi Zheng, Michele Orrù
 module
 
 public import ArkLib.Interactive.Security.Model
+public import ArkLib.Interactive.Security.StateRestoration.OfRoundByRound.BadKey
+public import ArkLib.Interactive.Security.StateRestoration.OfRoundByRound.Trace
+public import ArkLib.ToVCVio.QueryBound
+public import VCVio.OracleComp.QueryTracking.CostModel.Simulation
 public import VCVio.OracleComp.QueryTracking.RandomOracle.ExpectedFreshQueryInfinite
 
 /-!
-# Bad answers from a cached oracle
+# Step 3: the union bound over the charged keys
 
-The probability of a bad cached execution is bounded by the worst-case charge of its keyed
-queries when each key's charge bounds its bad-answer probability under uniform resampling.
-Prover coins and world queries carry zero charge.
+This is the third step of the proof of `Verifier.srSoundness_of_rbrSoundness`.
+
+`StatefulOracle.prEvent_cached_le_of_bad_queries` bounds an event in a cached experiment by the
+worst-case charge of its keyed queries. It applies when each run satisfying the event, against
+any fixed answer table, puts a bad key in its final cache, and each key's charge bounds the
+probability that it is bad under uniform resampling. Prover coins and world queries carry zero
+charge. The lemma is generic over the keyed oracle.
+
+`srGame_worstCaseCostBound` charges each keyed query of the game by its node error. The game then
+costs at most the prover's query budget times the supremum of the node errors, plus the supremum
+over completion paths of the sum of the node errors on the path. `srGame_prEvent_le_of_bad_entries`
+combines the two with step 1 (`OfRoundByRound/Trace`): an event whose runs contain a bad
+challenge entry has probability at most that bound.
 -/
 
 @[expose] public section
+
+/-! ### Bad answers from a cached oracle -/
 
 namespace Interactive.StatefulOracle
 
@@ -132,8 +148,7 @@ private theorem charge_inlineWorld_le (world : StatefulOracle unifSpec ambient)
   rw [add_zero, zero_add] at hq
   exact ⟨q, hq⟩
 
-/-- Running the inlined program against the keyed oracle gives the same eraseLog_eq_run as running
-the
+/-- Running the inlined program against the keyed oracle gives the same run as running the
 original program against the product oracle. The equality includes the result and both final
 states. -/
 theorem run_inlineWorld (world : StatefulOracle unifSpec ambient)
@@ -387,3 +402,150 @@ theorem prEvent_cached_le_of_bad_queries (world : StatefulOracle unifSpec ambien
     exact hq.trans (hbound q)
 
 end Interactive.StatefulOracle
+
+namespace Interactive
+
+/-! ### Charging the game -/
+
+section Cost
+
+open PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec
+open scoped ENNReal
+
+variable {ι StmtIn : Type} {ambient : OracleSpec ι} {protocol : ProtocolSpec} {StmtOut : Type}
+  {Out : StmtIn → Path protocol → Type}
+
+/-- Charge each keyed query by its node error. The prover's coins and the world are free. -/
+def srQueryWeight (ε : ChallengeNode plainRoles protocol → ℝ≥0∞) :
+    ℕ ⊕ (ι ⊕ (StmtIn × ChallengeNode plainRoles protocol)) → ℝ≥0∞ :=
+  Sum.elim (fun _ => 0) (Sum.elim (fun _ => 0) (fun key => ε key.2))
+
+private theorem completeWith_cost {κ : Type} {spec : OracleSpec κ}
+    (cost : CostModel spec ℝ≥0∞) (protocol : ProtocolSpec) (path : Path protocol)
+    (draw : (c : ChallengeNode plainRoles protocol) → OracleComp spec (challengeSpec plainRoles
+      protocol c))
+    (ε : ChallengeNode plainRoles protocol → ℝ≥0∞)
+    (hdraw : ∀ c, WorstCaseCostBound (draw c) cost (ε c)) :
+    WorstCaseCostBound (completeWith protocol path draw) cost
+      (∑ c ∈ challengeNodesOn plainRoles protocol path, ε c) := by
+  induction protocol using FreeM.rec with
+  | pure _ =>
+    cases path
+    rw [completeWith, challengeNodesOn, Finset.sum_empty]
+    exact (worstCaseCostBound_pure _ _ _).mpr le_rfl
+  | liftBind a rest ih =>
+    obtain ⟨branch, path⟩ := path
+    cases a with
+    | message X =>
+      rw [completeWith, worstCaseCostBound_map_iff, sum_challengeNodesOn_sender rfl]
+      exact ih branch path _ _ (fun c => hdraw (ChallengeNode.child branch c))
+    | challenge C =>
+      cases branch
+      rw [completeWith, sum_challengeNodesOn_receiver rfl]
+      refine (hdraw ⟨.inl ⟨⟩, rfl⟩).bind fun c => ?_
+      rw [worstCaseCostBound_map_iff]
+      exact ih () path _ _ (fun c => hdraw ⟨.inr ⟨(), c.val⟩, c.property⟩)
+
+private theorem complete_cost
+    (stmt : StmtIn) (path : Path protocol) (ε : ChallengeNode plainRoles protocol → ℝ≥0∞) :
+    WorstCaseCostBound (complete stmt path) ⟨fun key => ε key.2⟩
+      (∑ c ∈ challengeNodesOn plainRoles protocol path, ε c) :=
+  completeWith_cost _ protocol path _ ε fun c =>
+    worstCaseCostBound_query (spec := keyedChallengeSpec StmtIn protocol) (stmt, c) _
+
+/-- The game's worst-case query cost is bounded by the prover's query budget times the
+supremum of the node errors plus the supremum of their sums along completion paths.
+Coin and world queries carry zero charge. -/
+theorem srGame_worstCaseCostBound (V : Verifier ambient protocol StmtIn StmtOut) (adv : SRProver
+    ambient StmtIn protocol Out)
+    {counts : ℕ ⊕ (ι ⊕ (StmtIn × ChallengeNode plainRoles protocol)) → Prop}
+    [DecidablePred counts]
+    (hcounts : ∀ key, counts (.inr (.inr key))) {Q : ℕ} (hadv : IsQueryBoundP adv counts Q)
+    (ε : ChallengeNode plainRoles protocol → ℝ≥0∞) :
+    WorstCaseCostBound (srGame V adv) ⟨srQueryWeight ε⟩
+      (Q * (⨆ c, ε c) +
+        ⨆ path, ∑ c ∈ challengeNodesOn plainRoles protocol path, ε c) := by
+  unfold srGame
+  have hweight : ∀ q, srQueryWeight ε q ≤ if counts q then ⨆ c, ε c else 0 := by
+    rintro (q | q | key)
+    · exact zero_le
+    · exact zero_le
+    · simpa only [hcounts key, ite_true, srQueryWeight, Sum.elim_inr] using le_iSup ε key.2
+  apply (((isQueryBoundP_withQueryLog_iff adv counts Q).mpr hadv).worstCaseCostBound hweight).bind
+  rintro ⟨⟨stmt, path, out⟩, log⟩
+  have hcomplete := (complete_cost stmt path ε).simulateQ
+    (targetCost := ⟨srQueryWeight (ι := ι) ε⟩) QueryImpl.challengeWithCoins fun key =>
+      worstCaseCostBound_query (spec := unifSpec + (ambient + keyedChallengeSpec StmtIn protocol))
+        (.inr (.inr key)) _
+  refine (hcomplete.bind (B := 0) fun view => ?_).mono (by
+    rw [add_zero]
+    exact le_iSup (fun path => ∑ c ∈ challengeNodesOn plainRoles protocol path, ε c) path)
+  rw [← map_eq_pure_bind, worstCaseCostBound_map_iff]
+  have hzero : ∀ {α : Type} (program : OracleComp ambient α),
+      WorstCaseCostBound program ⟨fun _ => (0 : ℝ≥0∞)⟩ 0 := by
+    intro α program path'
+    exact (Path.charge_const_zero program path').le
+  exact (hzero _).simulateQ QueryImpl.verifierWithCoins fun q =>
+    worstCaseCostBound_query (spec := unifSpec + (ambient + keyedChallengeSpec StmtIn protocol))
+      (.inr (.inl q)) _
+
+end Cost
+
+/-! ### The union bound for the game -/
+
+section Game
+
+open Interaction PFunctor FreeM Interaction.TwoParty.Lens OracleSpec OracleComp MeasureTheory
+open scoped ENNReal
+
+variable {ι StmtIn : Type} {ambient : OracleSpec ι} {protocol : ProtocolSpec} {StmtOut : Type}
+  {V : Verifier ambient protocol StmtIn StmtOut} {world : StatefulOracle unifSpec ambient}
+  {inputLanguage : Set StmtIn}
+  {outputLanguage : Set StmtOut}
+  {Out WitOut : StmtIn → Path protocol → Type}
+  {ε : ChallengeNode plainRoles protocol → ℝ≥0∞} {Q k : ℕ} {e : ℝ≥0∞}
+  [DecidableEq StmtIn] [DecidableEq (ChallengeNode plainRoles protocol)]
+  [∀ q, SampleableType (challengeSpec plainRoles protocol q)]
+  {counts : ℕ ⊕ (ι ⊕ (StmtIn × ChallengeNode plainRoles protocol)) → Prop} [DecidablePred counts]
+
+local notation "RunOutcome" => SROutcome ambient StmtIn protocol Out StmtOut
+local notation "bound" => Q * (⨆ c, ε c) + ⨆ path, ∑ c ∈ challengeNodesOn plainRoles protocol path,
+    ε c
+
+/-- An event in the state-restoration game has probability at most `Q` times the supremum
+of the node errors plus the supremum of their sums along completion paths. In each supported
+fixed-table run satisfying the event, the completed transcript must contain a bad challenge.
+The corresponding node error bounds its bad-answer probability under uniform resampling. -/
+theorem srGame_prEvent_le_of_bad_entries (adv : SRProver ambient StmtIn protocol Out)
+    (hcounts : ∀ key, counts (.inr (.inr key))) (hq : IsQueryBoundP adv counts Q)
+    (event : RunOutcome → Prop) (bad : StmtIn × ChallengeNode plainRoles protocol → AnswerTable
+      StmtIn protocol → Prop)
+    (hbad : ∀ key table,
+      Pr{let u ← $ᵗ keyedChallengeSpec StmtIn protocol key}[bad key (Function.update table key u)]
+        ≤ ε key.2)
+    (htrace : ∀ (obs : RunOutcome) (table : AnswerTable StmtIn protocol),
+      (∀ entry ∈ obs.view.1.challengeEntries, table (obs.stmt, entry.1) = entry.2) →
+      (∀ t, obs.verdict = some t → V.validAcceptance world.impl obs.stmt obs.view.1
+        {out | out = t}) →
+      event obs → ∃ entry ∈ obs.view.1.challengeEntries, bad (obs.stmt, entry.1) table) :
+    Pr{let obs ← (world.prod (.cached _)).experiment (srGame V adv)}[event obs] ≤ bound := by
+  let p : OracleComp (unifSpec + (ambient + keyedChallengeSpec StmtIn protocol)) RunOutcome :=
+    srGame V adv
+  let error : StmtIn × ChallengeNode plainRoles protocol → ℝ≥0∞ := fun key => ε key.2
+  let costModel : CostModel (unifSpec + (ambient + keyedChallengeSpec StmtIn protocol)) ℝ≥0∞ :=
+    ⟨srQueryWeight ε⟩
+  have hcost : WorstCaseCostBound p costModel bound := srGame_worstCaseCostBound V adv hcounts hq ε
+  refine StatefulOracle.prEvent_cached_le_of_bad_queries
+    (keyed := keyedChallengeSpec StmtIn protocol) world p error bound hcost event bad hbad ?_
+  intro st table z hz he
+  have agrees := StatefulOracle.fixedTable_agrees (keyed := keyedChallengeSpec StmtIn protocol)
+    world table p st z hz
+  let so : QueryImpl (keyedChallengeSpec StmtIn protocol) ProbComp := (QueryImpl.ofFn
+    table).liftTarget ProbComp
+  obtain ⟨hits, accepts⟩ := srGame_cache_hits_and_verdict V world so adv (st, ∅) z hz
+  obtain ⟨entry, hm, hb⟩ := htrace z.1 table (fun a ha => agrees (hits a ha)) accepts he
+  exact ⟨_, by rw [hits entry hm]; exact Option.some_ne_none _, hb⟩
+
+end Game
+
+end Interactive
