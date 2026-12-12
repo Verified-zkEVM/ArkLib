@@ -186,9 +186,10 @@ entry says so, the specification is not claimed to be executable.
   ([`OracleReduction/NARG/FiatShamir/`](ArkLib/OracleReduction/NARG/FiatShamir/)).
 - **Interaction layer** ([`ArkLib/Interactive/`](ArkLib/Interactive/)): execution,
   soundness, round-by-round soundness, knowledge state functions and their composition, and
-  state-restoration knowledge soundness for fixed-round public-coin protocols with error
-  `(Q + k) * error`. No concrete protocol consumes the knowledge state functions yet, and
-  randomized state restoration is in progress (below). The old generic layer
+  state-restoration soundness and knowledge soundness on any protocol tree, with per-node errors
+  and the bound `(Q + k) * error`. The adversary may interleave private coins with its oracle
+  queries; a coin sampler that may fail has no counterpart. No concrete protocol consumes the
+  knowledge state functions yet. The old generic layer
   (`ArkLib/Interactive/Oracle/`) has been deleted; the
   [migration list](docs/design/interaction-layer/migration-list.md) records its replacements. The
   [interaction-layer status page](docs/design/00-current-status.md) has the details.
@@ -209,8 +210,6 @@ entry says so, the specification is not claimed to be executable.
 - **Rewinding knowledge soundness.** A shared rewinding engine with legacy-layer and
   interaction-layer instances
   ([#1410](https://github.com/Verified-zkEVM/ArkLib/issues/1410)).
-- **Randomized state restoration.** Restoration modelled with actual cached query budgets
-  ([#1267](https://github.com/Verified-zkEVM/ArkLib/pull/1267)).
 - **Akita.** A recursive lattice polynomial commitment with checkpoint extraction
   ([#1378](https://github.com/Verified-zkEVM/ArkLib/issues/1378)).
 - **Reusable ring switching and Flock.** Interaction-layer reference-Flock conformance and the Flock

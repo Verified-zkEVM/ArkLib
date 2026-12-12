@@ -186,8 +186,10 @@ state-restoration proof; add them upstream only when one of these bridges requir
 
 The unbounded-game and measured-operation contracts are implemented. Native stage programs
 compose along a typed path with the exact extractor identity and summed instruction budget.
-The [state-restoration resource contract](03a-extractor-efficiency.md#state-restoration-resource-contract)
-states the role-specific bound and game-return identity. These are declared instruction bounds;
+That path fold survives the removal of the fixed-round state-restoration game. The role-specific
+bound and the game-return identity of the former
+[state-restoration resource contract][sr-resources] did not survive, and their tree version for
+`srGame` is planned. The remaining bounds are declared instruction bounds;
 the [accounting boundary](03a-extractor-efficiency.md#proof-and-accounting-boundary) separates them
 from complete execution and uniform implementation.
 The milestone legend is fixed across the efficiency chapters:
@@ -202,13 +204,15 @@ The milestone legend is fixed across the efficiency chapters:
 | E6-count / E6-execution | Toy round-by-round operation profile / complete execution |
 | E7 | Security-parameter family policy and corollaries |
 
+[sr-resources]: 03a-extractor-efficiency.md#state-restoration-resource-contract
+
 ### Native resource composition
 
 Before scaling E3, instantiate a production native measured certificate and prove resource closure
 under protocol append and under a change of input statement (the deleted generic layer's
 `changeInputState`). Retain the named composed extractor and instruction
 budget under the [knowledge-composition interface](03-adversarial-oracle-execution.md#6-extractors-and-knowledge-composition).
-The existing per-path fold and role/depth theorems do not establish that closure. Complete
+The existing per-path fold does not establish that closure. Complete
 execution additionally needs intermediate-size and conversion-cost bounds.
 Current native clients are acceptance fixtures. The measured straight-line theorems
 (`Verifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness`, its oracle and

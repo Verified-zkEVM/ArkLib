@@ -8,13 +8,15 @@ explains the authored-selector fixtures. The [parent inventory](knowledge-compos
 covers the shared extraction and measured-stage interfaces.
 
 > **Note (2026-12-12).** The fixed-round game that this record ports to (`structure Round`,
-> `protocolSpec : List Round`, salted keys) was removed with its files `StateRestoration/Game.lean`,
-> `StateRestoration/KnowledgeSoundness.lean`, `StateRestoration/Budget.lean` and their tests.
-> Rows that cite it are historical. The interaction layer's one state-restoration game is now
-> `srGame` on arbitrary protocol specs (the new `StateRestoration/Game.lean`, theorems in
-> `StateRestoration/OfRoundByRound.lean`). The
-> [correspondence note](../../kb/audits/interaction-state-restoration-correspondence.md#removal-of-the-fixed-round-game)
-> lists which removed results have a counterpart for it.
+> `protocolSpec : List Round`, salted keys) was removed with its files
+> `StateRestoration/Game.lean`, `StateRestoration/KnowledgeSoundness.lean`,
+> `StateRestoration/Budget.lean` and their tests. Rows that cite it are historical. The
+> interaction layer's one state-restoration game is now `srGame` on arbitrary protocol specs
+> (the new `StateRestoration/Game.lean`, theorems in `StateRestoration/OfRoundByRound.lean`).
+> It adds no salt of its own. The [correspondence note][sr-correspondence] lists which removed
+> results have a counterpart for it.
+
+[sr-correspondence]: ../../kb/audits/interaction-state-restoration-correspondence.md#removal-of-the-fixed-round-game
 
 The approved premises are:
 

@@ -64,10 +64,11 @@ home_page/            site assets and assembled website root
   them (`OfRoundByRound.lean`), with one file per proof step under `OfRoundByRound/`.
   `StateRestoration/Completion.lean` and `StateRestoration/Honest.lean` hold the completion and
   honest-run lemmas that the Fiat–Shamir compiler and extractor use. `Adaptive.lean` defines the
-  classical adaptive prover. `Implications/RoundByRound.lean` proves that round-by-round soundness implies
-  soundness, `Implications/KnowledgeSoundness.lean` proves that round-by-round knowledge soundness
-  implies straight-line knowledge soundness, and `Composition/` holds the composition theorems for soundness, round-by-round
-  soundness (`RoundByRoundSoundness.lean`), and round-by-round knowledge soundness.
+  classical adaptive prover. `Implications/RoundByRound.lean` proves that round-by-round
+  soundness implies soundness, `Implications/KnowledgeSoundness.lean` proves that round-by-round
+  knowledge soundness implies straight-line knowledge soundness, and `Composition/` holds the
+  composition theorems for soundness, round-by-round soundness (`RoundByRoundSoundness.lean`),
+  and round-by-round knowledge soundness.
   `Security/Agreement.lean` transfers runs and every security notion between two oracle verifiers
   whose decisions agree (`Agrees`), and along an equality of protocol trees. Logged runs need more
   than `Agrees`: `runWithLog_eq_of_verify_eq` assumes equal decision programs and equal output
@@ -1058,10 +1059,9 @@ home_page/            site assets and assembled website root
   `MeasuredStages.programAlong` composes the stage programs along a completed transcript and
   returns the same extracted witness, and `programAlong_budget_le` bounds its budget by the
   root bound, the step bounds along the transcript and the leaf bound.
-  No state-restoration theorem carries a measured extractor: the fixed-round game that supplied
-  the
-  [role-specific resource contract](../design/03a-extractor-efficiency.md#state-restoration-resource-contract)
-  was removed on 2026-12-12. The
+  No state-restoration theorem carries a measured extractor. The fixed-round game that supplied
+  the [role-specific resource contract][sr-resources] was removed on 2026-12-12. That contract is
+  now historical, and its tree version for `srGame` is planned. The
   [common accounting boundary](../design/03a-extractor-efficiency.md#proof-and-accounting-boundary)
   applies to every count certificate, and the
   [native composition priorities](../design/05-roadmap.md#native-resource-composition) record
@@ -1071,6 +1071,8 @@ home_page/            site assets and assembled website root
   `VCVio.OracleComp.QueryTracking.DeterminedCost`
   turns the handler's recorded-cost bound into an all-path bound when every permitted response
   equals the handler's answer.
+
+  [sr-resources]: ../design/03a-extractor-efficiency.md#state-restoration-resource-contract
 - Coordinate-wise special soundness ([FMN24]/[NOZ26]) lives in
   `Security/CoordinateWiseSpecialSoundness/`: `Combinatorics` defines the `SS(S, ℓ, k)`
   combinatorics (`CoordEq`, `IsSpecialSoundFamily`), `Homogeneous` defines `CWSSStructure` and

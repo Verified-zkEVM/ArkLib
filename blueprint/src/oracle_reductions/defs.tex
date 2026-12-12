@@ -1035,13 +1035,17 @@ in any order and repeatedly, before it commits to one transcript.
     the world oracle and the challenge oracle. It queries adaptively, then selects an input
     statement \(z\), a path of prover messages through the tree, and an output. Its query budget
     \(Q\) bounds the queries that a counting predicate selects; the theorems below require the
-    predicate to count every query to the challenge oracle. The experiment then completes the selected
+    predicate to count every query to the challenge oracle, and it may count other queries too.
+    Under that requirement an adversary with budget \(Q\) makes at most \(Q\) challenge-oracle
+    queries, and repeated queries count again. The experiment then completes the selected
     path: at each challenge node of the path, in order, it queries the same oracle at the key of
     \(z\) and that node. The verifier runs on \(z\) and the completed view, may query the world
     oracle, and returns either a rejection or an output statement. The experiment records the
     adversary's and the verifier's public queries.
 
-    Salts are not part of this game: a key holds only the input statement and the challenge node.
+    The game adds no salt of its own: a key holds only the input statement and the challenge
+    node. A protocol can carry a salt in its prover messages, and the salt is then part of every
+    later challenge node.
     \lean{Interactive.keyedChallengeSpec,
       Interactive.SRProver,
       Interactive.complete,
@@ -1099,8 +1103,10 @@ in any order and repeatedly, before it commits to one transcript.
 \begin{theorem}[Round-by-Round Soundness Implies State-Restoration Soundness]
     \label{thm:sr_soundness}
     Suppose the verifier is round-by-round sound with error \(\epsilon_c\) at each challenge node
-    \(c\), under uniform challenges. Then for every adversary whose budget \(Q\) counts every
-    challenge-oracle query, the state-restoration soundness error is at most
+    \(c\), under uniform challenges, for an input language and an output language. Consider an
+    adversary that makes at most \(Q\) challenge-oracle queries, counted as in
+    \Cref{def:sr_experiment}. The probability that it selects an input outside the input language
+    and the verifier accepts with an output in the output language is at most
     \begin{equation*}
         Q \cdot \sup_c \epsilon_c + \sup_{\text{paths } p} \sum_{c \text{ on } p} \epsilon_c .
     \end{equation*}
@@ -1114,10 +1120,14 @@ in any order and repeatedly, before it commits to one transcript.
 \end{theorem}
 \begin{proof}
     \leanok
-    If the verifier accepts on an input outside the language, the completed path contains a
-    challenge at which the round-by-round state flips from false to true. The key of that
-    challenge depends only on the input and the earlier prover messages, and the earlier challenges
-    come from earlier keys, so resampling its answer leaves the state before it unchanged. The
+    Suppose the input is outside the input language and the verifier accepts the completed
+    transcript with an output in the output language. The round-by-round state is false at the
+    root, because a true root state puts the input in the language. It is true at the leaf,
+    because at a false leaf state the verifier cannot accept with an output in the output
+    language. Prover messages keep a false state false. The completed path therefore contains a
+    challenge at which the state flips from false to true. The key of that challenge depends only
+    on the input and the earlier prover messages, and the earlier challenges come from earlier
+    keys. Resampling its answer therefore leaves the state before it unchanged. The
     resampled answer is bad with probability at most the node error. Charge each challenge-oracle
     query the error of its node: the adversary's at most \(Q\) queries cost at most
     \(Q \cdot \sup_c \epsilon_c\), and completion queries each challenge node of the selected path
@@ -1127,13 +1137,19 @@ in any order and repeatedly, before it commits to one transcript.
 \begin{theorem}[State-Restoration Knowledge Soundness]
     \label{thm:sr_knowledge_soundness}
     Suppose the verifier is round-by-round knowledge sound with error \(\epsilon_c\) at each
-    challenge node \(c\): a knowledge certificate whose input state is the input relation and
-    whose terminal state relates the verifier's accepted output to the witness, locally bounded
-    with these node errors. Suppose also that a decoder turns the adversary's output witness into
-    a terminal witness and preserves the output relation on accepted outputs. Then the
-    completed-view extractor, which decodes the output witness and runs the named backward maps
-    along the completed transcript, gives state-restoration knowledge soundness at every budget
-    \(Q\) with error
+    challenge node \(c\): there is a knowledge certificate, locally bounded with these node
+    errors, whose terminal witnesses are valid when the verifier can accept with an output
+    related to them. Its states need not coincide with the relations at the endpoints. Two
+    one-way implications connect them: a true root state yields, through the root extraction map,
+    a witness in the input relation; and a valid terminal witness yields, through the leaf map, a
+    true state at the leaf. Suppose also that a decoder turns the adversary's output witness into
+    a terminal witness: whenever the verifier, from some world state, can accept the completed
+    transcript with an output that lies in the output relation with the decoded output witness,
+    decoding succeeds and gives a terminal witness related to that output. Consider adversaries
+    that make at most \(Q\) challenge-oracle queries, counted as in \Cref{def:sr_experiment}.
+    Then the completed-view extractor, which decodes the output witness and runs the named
+    backward maps along the completed transcript, gives state-restoration knowledge soundness at
+    every budget \(Q\) with error
     \begin{equation*}
         Q \cdot \sup_c \epsilon_c + \sup_{\text{paths } p} \sum_{c \text{ on } p} \epsilon_c .
     \end{equation*}
@@ -1149,8 +1165,12 @@ in any order and repeatedly, before it commits to one transcript.
 \end{theorem}
 \begin{proof}
     \leanok
-    If extraction fails on a valid terminal witness, the completed path contains a challenge at
-    which the knowledge state switches from invalid to valid. The rest of the argument is the one
+    Suppose the verifier accepts with an output related to the decoded output witness, and
+    extraction fails. Decoding gives a valid terminal witness, whose state at the leaf is true.
+    The state at the root is false, because a true root state would give a witness in the input
+    relation. Prover messages carry a true state backward to a true state. The completed path
+    therefore contains a challenge at which the knowledge state switches from false to true.
+    The rest of the argument is the one
     of \Cref{thm:sr_soundness}: the key's knowledge state depends only on strictly earlier keys,
     the local bound controls a resampled answer, and charging each query its node error gives the
     bound.
@@ -1160,10 +1180,15 @@ An oracle verifier enters the game through its plain form, which reads oracle me
 and whose accepted output is the output statement together with the data of the output oracles.
 For an oracle protocol with uniform challenges and no world oracle,
 \texttt{Choreo.srKnowledgeSoundness\_of\_rbrKnowledgeSoundness} states the
-\((Q + k) \cdot e\) bound of \Cref{thm:sr_knowledge_soundness} for that plain verifier. The
-interaction layer has no state-restoration game with salted keys and no state-restoration theorem
-with a measured extractor. The bound concerns the interaction-layer verifier; its transfer to the
-Fiat--Shamir transform is discussed in \Cref{sec:fiat_shamir_security}.
+\((Q + k) \cdot e\) bound of \Cref{thm:sr_knowledge_soundness} for that plain verifier.
+The interaction layer has one state-restoration game, the experiment of \Cref{def:sr_experiment}.
+It adds no salt of its own, and the former game with an independent salt prefix per round has no
+dedicated theorem now. No interaction-layer state-restoration theorem carries a measured
+extractor. The bound concerns the interaction-layer verifier. In the interaction layer,
+\texttt{Verifier.fiatShamir\_knowledgeSoundness\_of\_rbrKnowledgeSoundness} transfers it to the
+Fiat--Shamir transform with one named extractor for every budget. That transform is separate from
+the legacy transform with one salt string of \Cref{sec:fiat_shamir_security}, and the BCS
+transform has no such result yet.
 \texttt{docs/design/00-current-status.md} records the status of the interaction layer.
 
 \subsubsection{Query bounds}

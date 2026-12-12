@@ -58,17 +58,26 @@ scheme or its compiler theorem has been formalized.
   #1421 deleted the averaged variant.
 - [Interaction-layer round-by-round security](../../../ArkLib/Interactive/Security/RoundByRound/KnowledgeSoundness.lean):
   `KnowledgeStateFunction` and `rbrKnowledgeSoundness`, with witness carriers that read the whole
-  prefix. The salted state-restoration game of Definitions B.1 and B.2 has no counterpart: the
-  fixed-round module that implemented it, with Theorem B.4 and the backward extraction of
-  Construction B.5, was removed on December 12, 2026. The unsalted
-  [state-restoration game](../../../ArkLib/Interactive/Security/StateRestoration/Game.lean) on
-  arbitrary protocol specs has the unsalted form of Theorem B.4
-  (`Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness_uniform` in
-  [`OfRoundByRound.lean`](../../../ArkLib/Interactive/Security/StateRestoration/OfRoundByRound.lean)),
-  whose extractor `KnowledgeStateFunction.srExtractor` runs the backward maps along the completed
-  transcript as in Construction B.5. The closed-oracle form has a partial counterpart through
-  `OracleVerifier.toPlain` and `Choreo.srKnowledgeSoundness_of_rbrKnowledgeSoundness`. See the
+  prefix. The salted state-restoration game of Definitions B.1 and B.2 has no dedicated
+  counterpart: the fixed-round module that implemented it, with Theorem B.4 and the backward
+  extraction of Construction B.5, was removed on December 12, 2026. The
+  [state-restoration game][bcfw-sr-game] on arbitrary protocol specs adds no salt of its own. A
+  protocol can carry a salt in its prover messages, and the salt is then part of every later key,
+  but no theorem treats an independent salt per round. For this tree variant of the game,
+  `Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness_uniform` in
+  [`OfRoundByRound.lean`][bcfw-sr-thm] proves the bound of Theorem B.4. It is not a proved
+  specialization of the paper's experiment. With the named extractor
+  `KnowledgeStateFunction.srExtractor`, which runs the backward maps along the completed
+  transcript as in Construction B.5, the bound is
+  `Verifier.srKnowledgeSoundnessWith_of_rbrKnowledgeSoundness`. Its witness interface is
+  narrower: one input witness type and a decoded output witness. The closed-oracle form has a
+  partial counterpart through `OracleVerifier.toPlain` and
+  `Choreo.srKnowledgeSoundness_of_rbrKnowledgeSoundness`. See the
   [correspondence note](../audits/interaction-state-restoration-correspondence.md).
+
+  [bcfw-sr-game]: ../../../ArkLib/Interactive/Security/StateRestoration/Game.lean
+  [bcfw-sr-thm]: ../../../ArkLib/Interactive/Security/StateRestoration/OfRoundByRound.lean
+
 - [FRI round-by-round knowledge soundness](../../../ArkLib/ProofSystem/Fri/Knowledge.lean):
   `Fri.fri_rbrKnowledgeSoundness` instantiates the interaction-layer definition for FRI,
   with the computable extractor `Fri.extractPolynomial`. The

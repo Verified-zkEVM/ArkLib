@@ -1461,11 +1461,14 @@ generalizes WARP's knowledge-state formulation [BCFW25] (Section 3.2).
 deterministic middle claim. `Interactive/Security/StateRestoration/OfRoundByRound.lean`
 proves that round-by-round soundness and knowledge soundness imply state-restoration soundness and
 knowledge soundness on any protocol tree, against a cached random oracle with uniform challenges
-and restoration. A restoration key is the input statement and a challenge node, with no salt. With
-an error $\varepsilon_c$ at each challenge node and a total query bound $Q$ on the adversary, the
-bound is $Q \cdot \sup_c \varepsilon_c$ plus the supremum over paths of the sum of the errors along
-the path, which is at most $(Q + k) \cdot \varepsilon$ when every error is at most $\varepsilon$ and
-every path has at most $k$ challenges.
+and restoration. A restoration key is the input statement and a challenge node. The game adds no
+salt of its own; a protocol can carry a salt in its prover messages, and the salt is then part of
+every later key. The adversary's budget is a bound $Q$ on its counted oracle calls. The counting
+predicate must count every challenge-oracle query, repeats included, and may also count queries
+for private coins and to the world oracle. With an error $\varepsilon_c$ at each challenge node,
+the bound is $Q \cdot \sup_c \varepsilon_c$ plus the supremum over paths of the sum of the errors
+along the path, which is at most $(Q + k) \cdot \varepsilon$ when every error is at most
+$\varepsilon$ and every path has at most $k$ challenges.
 
 **Extractor efficiency is a separate obligation.** The core certificate names backward witness
 maps but imposes neither computability nor a cost bound. Cryptographic knowledge claims must attach

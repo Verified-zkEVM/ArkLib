@@ -299,11 +299,6 @@ State restoration is a separate security layer for compiled protocols. The adver
 cached challenge oracle on purported prefixes; repeated keys receive the same answer. Completion
 re-derives each challenge of the selected path from that same oracle.
 
-The implementation in `Interactive.StateRestoration` uses `Key Input Salt rounds`.
-A key's depth identifies its round. It contains the input and the prover-message/salt prefix
-through that round, without earlier verifier responses. `oracleSpec Input Salt rounds` gives
-that key its response type `key.Challenge`, the addressed round's challenge alphabet.
-
 The target notions include ordinary, straightline knowledge, and rewinding knowledge soundness,
 with explicit error and running-time dependence on the experiment and budget. Straightline
 extractors receive the state-restoration trace; rewinding extractors additionally receive the named
@@ -313,8 +308,12 @@ state their entropy, salt, replay, budget, and loss assumptions.
 Implemented in `ArkLib/Interactive/Security/StateRestoration/`: the bridge from
 interaction-layer round-by-round (knowledge) soundness to state-restoration (knowledge) soundness,
 on any protocol tree, with uniform challenges. A restoration key is the input statement and a
-challenge node, and the node fixes the earlier prover messages. Keys contain no salt. The adversary
-makes at most `Q` cached oracle queries, and its private coins are queries inside the game.
+challenge node, and the node fixes the earlier prover messages. The game adds no salt of its own.
+A protocol can carry salt in its prover messages, and the salt is then part of every later key.
+The former game with an independent salt prefix per round has no dedicated theorem now. The
+adversary's budget `Q` bounds the queries that a counting predicate selects. The theorems require
+the predicate to count every keyed query, repeats included, and it may count coin or world queries
+too. The adversary's private coins are queries inside the game.
 
 - `Interactive.Verifier.srSoundness_of_rbrSoundness` and
   `Interactive.Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness` (`OfRoundByRound.lean`):
@@ -324,9 +323,14 @@ makes at most `Q` cached oracle queries, and its private coins are queries insid
   bound is `(Q + k) * e`.
 - Oracle verifiers enter through `OracleVerifier.toPlain`.
 
-Still open: rewinding knowledge soundness
-([#1410](https://github.com/Verified-zkEVM/ArkLib/issues/1410)) and the bridges to Fiat–Shamir and
-BCS, which are tracked in the [roadmap](05-roadmap.md#rewinding-and-compiled-protocol-security).
+The interaction-layer Fiat–Shamir transform has its bridge:
+`Verifier.fiatShamir_soundness_of_rbrSoundness` and
+`Verifier.fiatShamir_knowledgeSoundness_of_rbrKnowledgeSoundness` (`Interactive/FiatShamir/`)
+derive its soundness and knowledge soundness from these theorems. The knowledge theorem gives
+one named extractor for every budget. The legacy Fiat–Shamir transform, with one salt string, is
+treated separately in the legacy layer. Still open: rewinding knowledge soundness
+([#1410](https://github.com/Verified-zkEVM/ArkLib/issues/1410)) and the bridge to BCS, which are
+tracked in the [roadmap](05-roadmap.md#rewinding-and-compiled-protocol-security).
 
 Cost transport reuses VCVio's `ReductionWithCost`. Additive or substitution-style advantage error
 needs the supported error-bearing reduction extension described in the
@@ -345,10 +349,10 @@ no time bound, and neither do the
 round-by-round, special-soundness and state-restoration notions. The measured contracts are not
 exceptions: legacy `knowledgeSoundnessWithResources` and interaction-layer
 `MeasuredKnowledgeStateFunction` add declared instruction budgets, not running-time guarantees.
-Native `programAlong` composes those budgets along a supplied transcript. The state-restoration wrapper
-also identifies the measured return with the game's extractor; its complete statement and
-role-specific budget are recorded in the
-[resource contract](03a-extractor-efficiency.md#state-restoration-resource-contract).
+Native `programAlong` composes those budgets along a supplied transcript. The former fixed-round
+state-restoration wrapper also identified the measured return with the game's extractor. The
+[resource contract](03a-extractor-efficiency.md#state-restoration-resource-contract) records it as
+historical; its tree version is planned.
 The [common accounting boundary](03a-extractor-efficiency.md#proof-and-accounting-boundary) and
 [native composition priorities](05-roadmap.md#native-resource-composition) delimit what remains.
 
