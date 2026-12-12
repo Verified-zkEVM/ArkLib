@@ -67,6 +67,18 @@ example :
       Polynomial.eval_X]
     decide
 
+-- With `I` the maximal ideal of a local ring, uniqueness recovers Mathlib's
+-- `IsLocalRing.eq_of_eval_eq_zero_of_not_isUnit_sub`.
+example {R : Type*} [CommRing R] [IsLocalRing R] {f : Polynomial R} {a b : R}
+    (ha : f.eval a = 0) (hb : f.eval b = 0) (h : ¬ IsUnit (a - b))
+    (h' : IsUnit (f.derivative.eval a)) : a = b := by
+  refine Polynomial.eq_of_isRoot_of_sub_mem (I := IsLocalRing.maximalIdeal R)
+    (IsLocalRing.ringJacobson_eq_maximalIdeal R).ge (a₀ := a) ?_ ha (by simp) hb ?_
+  · exact h'.map (Ideal.Quotient.mk _)
+  · have hab : a - b ∈ IsLocalRing.maximalIdeal R := by
+      simpa [IsLocalRing.mem_maximalIdeal, mem_nonunits_iff] using h
+    simpa using (Ideal.neg_mem_iff _).2 hab
+
 -- The lemma recovers the Henselian property of adically complete rings.
 example {R : Type*} [CommRing R] (I : Ideal R) [IsAdicComplete I R] : HenselianRing R I :=
   ⟨IsAdicComplete.le_jacobson I,
