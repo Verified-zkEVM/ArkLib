@@ -8,6 +8,7 @@ module
 public import Mathlib.Algebra.BigOperators.Ring.Finset
 public import Mathlib.Algebra.Order.Chebyshev
 public import Mathlib.Basic.Real.Basic
+public import Mathlib.Data.Nat.Cast.Order.Field
 public import Mathlib.Tactic.Linarith
 public import Mathlib.Tactic.NormNum
 public import Mathlib.Tactic.Positivity
@@ -29,12 +30,15 @@ It has no field, polynomial, or geometric hypotheses.
 
 A second statement counts a family whose members share labels.
 Sets with distinct labels meet in at most `D` elements, and each label has at most `M` members.
-The family then has at most `n (A - D) / (A² - nD) · M` members.
+The family then has at most `⌊n (A - D) / (A² - nD)⌋ · M` members.
+The real-valued form without the floor follows.
 
 ## Main statements
 
 * `Finset.card_mul_sq_sub_card_mul_le_of_inter_card_le`: the division-free Johnson count.
-* `Finset.card_le_of_fiber_card_le_of_inter_card_le`: the Johnson count for labelled members.
+* `Finset.card_le_div_mul_of_fiber_card_le_of_inter_card_le`: the Johnson count for labelled
+  members, with the floor of the Johnson factor.
+* `Finset.card_le_of_fiber_card_le_of_inter_card_le`: the same count in real arithmetic.
 -/
 
 @[expose] public section
@@ -231,32 +235,24 @@ theorem card_mul_sq_sub_card_mul_le_of_inter_card_le
     rw [hcastDen, hcastGap]
     simpa [L, n] using hreal)
 
-/-- A Johnson count for a family whose members are grouped by a label.
+/-- A Johnson count for a family whose members are grouped by a label, with the floor of the
+Johnson factor.
 
-Let `n` be the size of the ambient type and assume `D ≤ A` and `n D < A²`.
-
+Let `n` be the size of the ambient type and assume `n D < A²`.
 Each member `c ∈ C` has a set `S c` of at least `A` elements.
-
 Members with distinct labels have sets meeting in at most `D` elements.
-
 Each label is shared by at most `M` members.
-
-Then `C` has at most `n (A - D) / (A² - n D) · M` members, in real arithmetic. -/
-theorem card_le_of_fiber_card_le_of_inter_card_le {α β ι : Type*} [DecidableEq β] [Fintype ι]
-    [DecidableEq ι] (C : Finset α) (π : α → β) (S : α → Finset ι) {A D M : ℕ} (hDA : D ≤ A)
+Then `C` has at most `⌊n (A - D) / (A² - n D)⌋ · M` members.
+The division and the subtractions are in `ℕ`, so the quotient is the floor.
+If `A < D`, no set of `A` elements exists in the ambient type and `C` is empty. -/
+theorem card_le_div_mul_of_fiber_card_le_of_inter_card_le {α β ι : Type*} [DecidableEq β]
+    [Fintype ι] [DecidableEq ι] (C : Finset α) (π : α → β) (S : α → Finset ι) {A D M : ℕ}
     (hden : Fintype.card ι * D < A * A) (hclose : ∀ c ∈ C, A ≤ (S c).card)
     (hpair : ∀ c ∈ C, ∀ c' ∈ C, π c ≠ π c' → (S c ∩ S c').card ≤ D)
     (hfiber : ∀ c ∈ C, (C.filter fun c' ↦ π c' = π c).card ≤ M) :
-    (C.card : ℝ) ≤ Fintype.card ι * ((A : ℝ) - D) / ((A : ℝ) * A - Fintype.card ι * D) * M := by
-  have hpos : (0 : ℝ) < (A : ℝ) * A - Fintype.card ι * D := by
-    rw [sub_pos]
-    exact_mod_cast hden
+    C.card ≤ Fintype.card ι * (A - D) / (A * A - Fintype.card ι * D) * M := by
   rcases C.eq_empty_or_nonempty with rfl | ⟨c₀, -⟩
-  · simp only [card_empty, Nat.cast_zero]
-    have hAD : (0 : ℝ) ≤ (A : ℝ) - D := by
-      rw [sub_nonneg]
-      exact_mod_cast hDA
-    positivity
+  · simp
   have : Nonempty α := ⟨c₀⟩
   -- Each label class has at most `M` members.
   set T := C.image π
@@ -269,15 +265,43 @@ theorem card_le_of_fiber_card_le_of_inter_card_le {α β ι : Type*} [DecidableE
   have hJ := card_mul_sq_sub_card_mul_le_of_inter_card_le T (S ∘ rep) A D
     (fun p hp ↦ hclose _ (hrepC p hp)) fun p hp p' hp' hne ↦
       hpair _ (hrepC p hp) _ (hrepC p' hp') (by rwa [hrepπ p hp, hrepπ p' hp'])
-  -- Real arithmetic.
-  have hT : (T.card : ℝ) ≤
+  -- The number of labels is a natural number, so it is at most the floor.
+  have hT : T.card ≤ Fintype.card ι * (A - D) / (A * A - Fintype.card ι * D) :=
+    (Nat.le_div_iff_mul_le (Nat.sub_pos_of_lt hden)).mpr hJ
+  calc C.card ≤ M * T.card := hCT
+    _ ≤ M * (Fintype.card ι * (A - D) / (A * A - Fintype.card ι * D)) :=
+        Nat.mul_le_mul_left M hT
+    _ = _ := Nat.mul_comm _ _
+
+/-- A Johnson count for a family whose members are grouped by a label.
+
+Let `n` be the size of the ambient type and assume `D ≤ A` and `n D < A²`.
+
+Each member `c ∈ C` has a set `S c` of at least `A` elements.
+
+Members with distinct labels have sets meeting in at most `D` elements.
+
+Each label is shared by at most `M` members.
+
+Then `C` has at most `n (A - D) / (A² - n D) · M` members, in real arithmetic.
+`Finset.card_le_div_mul_of_fiber_card_le_of_inter_card_le` gives the stronger bound with the floor
+of the Johnson factor. -/
+theorem card_le_of_fiber_card_le_of_inter_card_le {α β ι : Type*} [DecidableEq β] [Fintype ι]
+    [DecidableEq ι] (C : Finset α) (π : α → β) (S : α → Finset ι) {A D M : ℕ} (hDA : D ≤ A)
+    (hden : Fintype.card ι * D < A * A) (hclose : ∀ c ∈ C, A ≤ (S c).card)
+    (hpair : ∀ c ∈ C, ∀ c' ∈ C, π c ≠ π c' → (S c ∩ S c').card ≤ D)
+    (hfiber : ∀ c ∈ C, (C.filter fun c' ↦ π c' = π c).card ≤ M) :
+    (C.card : ℝ) ≤ Fintype.card ι * ((A : ℝ) - D) / ((A : ℝ) * A - Fintype.card ι * D) * M := by
+  have h := card_le_div_mul_of_fiber_card_le_of_inter_card_le C π S hden hclose hpair hfiber
+  have hcast : ((Fintype.card ι * (A - D) : ℕ) : ℝ) / ((A * A - Fintype.card ι * D : ℕ) : ℝ) =
       Fintype.card ι * ((A : ℝ) - D) / ((A : ℝ) * A - Fintype.card ι * D) := by
-    rw [le_div_iff₀ hpos]
-    have hJ' : ((T.card * (A * A - Fintype.card ι * D) : ℕ) : ℝ) ≤
-        ((Fintype.card ι * (A - D) : ℕ) : ℝ) := by exact_mod_cast hJ
-    push_cast [Nat.cast_sub hden.le, Nat.cast_sub hDA] at hJ'
-    exact hJ'
-  calc (C.card : ℝ) ≤ T.card * M := by rw [mul_comm]; exact_mod_cast hCT
-    _ ≤ _ := mul_le_mul_of_nonneg_right hT (Nat.cast_nonneg M)
+    push_cast [Nat.cast_sub hden.le, Nat.cast_sub hDA]
+    rfl
+  calc (C.card : ℝ)
+      ≤ ((Fintype.card ι * (A - D) / (A * A - Fintype.card ι * D) : ℕ) : ℝ) * M := by
+        exact_mod_cast h
+    _ ≤ _ := by
+        rw [← hcast]
+        exact mul_le_mul_of_nonneg_right Nat.cast_div_le (Nat.cast_nonneg M)
 
 end Finset
