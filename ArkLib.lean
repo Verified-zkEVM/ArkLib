@@ -1299,6 +1299,7 @@ public import ArkLib.ProofSystem.Sumcheck.Relative.Basic
 public import ArkLib.ProofSystem.Sumcheck.Relative.BindingOrder
 public import ArkLib.ProofSystem.Sumcheck.Relative.Checked
 public import ArkLib.ProofSystem.Sumcheck.Relative.Codec
+public import ArkLib.ProofSystem.Sumcheck.Relative.CodecEvals
 public import ArkLib.ProofSystem.Sumcheck.Relative.CodecLoop
 public import ArkLib.ProofSystem.Sumcheck.Relative.CodecRound
 public import ArkLib.ProofSystem.Sumcheck.Relative.CodecSubsetLoop
