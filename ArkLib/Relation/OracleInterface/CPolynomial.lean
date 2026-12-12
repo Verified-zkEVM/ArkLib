@@ -16,9 +16,11 @@ is an oracle that answers an evaluation query at a point `z` with its value at `
 computes the value by Horner's rule, and its answers run under `#eval`. Whether a verifier that
 queries the oracle runs depends on the verifier's other operations.
 
-The current consumers are the legacy components in `ArkLib/ProofSystem/Component/`. Generator
-batching (`GeneratorBatch.lean`) takes oracles of `DegreeLT F d`, and the quotient zero test
-(`QuotientZeroTest.lean`) takes oracles of `DegreeLT F (d + 1)`.
+The legacy components in `ArkLib/ProofSystem/Component/` use these oracles. Generator batching
+(`GeneratorBatch.lean`) takes oracles of `DegreeLT F d`, and the quotient zero test
+(`QuotientZeroTest.lean`) takes oracles of `DegreeLT F (d + 1)`. On the interaction layer, the
+zero test `VanishingCheck.Univariate.zeroTest` sends its quotient as an oracle of `DegreeLT F n`,
+and the residual `VanishingCheck.Univariate.Residual.ofOracle` reads its polynomial from one.
 
 The Mathlib counterpart is `OracleInterface.instPolynomialDegreeLT` on `F⦃< d⦄[X]`, which answers
 with `Polynomial.eval`. The theorem `CompPoly.CPolynomial.DegreeLT.answer_eq_eval` states that the

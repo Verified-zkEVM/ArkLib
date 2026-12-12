@@ -38,7 +38,7 @@ instance : ∀ i, OracleInterface ((pSpec S).Message i)
 instance [SampleableType S] : ∀ i, SampleableType ((pSpec S).Challenge i)
   | ⟨0, _⟩ => inferInstanceAs (SampleableType S)
 
-variable (D : QuotientZeroTest.Domain F) (d k : ℕ)
+variable (D : FiniteDomainQuotient.Domain F) (d k : ℕ)
 variable (G : Generator S (Fin k) F)
 
 /-- The fixed family of input polynomial oracles. -/

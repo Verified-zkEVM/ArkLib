@@ -36,6 +36,8 @@ coefficients against the powers of the point (`evaluate_eq_sum_coeff`).
 * `Sumcheck.Impl.Representation.Message.ext_coeff`: messages with the same coefficients up to
   `X ^ deg` are equal.
 * `Sumcheck.Impl.Representation.evaluate_eq_sum_coeff`: `g(x) = ∑ j, c_j * x ^ j` over `j ≤ deg`.
+* `Sumcheck.Impl.Representation.Message.val_ofFn_coeff`: a polynomial of degree at most `deg` is
+  the message of its first `deg + 1` coefficients.
 -/
 
 @[expose] public section
@@ -123,6 +125,12 @@ theorem Message.ext_coeff {g h : Message R deg}
 theorem Message.ofFn_coeff (g : Message R deg) : Message.ofFn (fun j => g.val.coeff j) = g :=
   Message.ext_coeff fun j => Message.coeff_ofFn_fin _ j
 
+/-- **A polynomial of degree at most `deg` is the message of its coefficients** of
+`X ^ 0, …, X ^ deg`: `Message.ofFn` drops no coefficient of it. -/
+theorem Message.val_ofFn_coeff (p : CompPoly.CPolynomial R) (hp : p.degree ≤ deg) :
+    (Message.ofFn fun j : Fin (deg + 1) => p.coeff j).val = p :=
+  congrArg Subtype.val (Message.ofFn_coeff (R := R) (deg := deg) ⟨p, hp⟩)
+
 /-- **The monomial `X ^ j`**, for `j ≤ deg`, as a message: the message with coefficient `1` at
 `X ^ j` and coefficient `0` elsewhere. -/
 def Message.monomial (j : Fin (deg + 1)) : Message R deg :=
@@ -158,5 +166,13 @@ theorem evaluate_monomial (j : Fin (deg + 1)) (x : R) :
     evaluate R deg (Message.monomial j) x = x ^ (j : ℕ) := by
   rw [Message.monomial, evaluate_ofFn]
   simp [Pi.single_apply]
+
+omit [BEq R] [LawfulBEq R] in
+/-- **Evaluation of a message is evaluation of its Mathlib polynomial**: `g(x)` is
+`g.val.toPoly.eval x`. -/
+theorem evaluate_eq_eval_toPoly (g : Message R deg) (x : R) :
+    evaluate R deg g x = g.val.toPoly.eval x := by
+  classical
+  rw [evaluate_eq, toMessage_val]
 
 end Sumcheck.Impl.Representation

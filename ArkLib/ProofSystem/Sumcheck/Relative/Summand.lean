@@ -73,6 +73,8 @@ each challenge and soundness with error `k * deg / |R|` over `k` rounds.
 * `Sumcheck.Relative.Summand.IsFixInvariant.top`, `Sumcheck.Relative.Summand.relation_top`:
   fixing a variable keeps the trivial invariant `⊤`, the invariant of a caller with no private
   prover state, and with `⊤` the relation holds exactly for the true claims.
+* `Sumcheck.Relative.Summand.eval_poly_fixStmts_fixOracles`: after every variable is fixed to
+  `r`, the constant summand is the summand before the fixes evaluated at `r`.
 * `Sumcheck.Relative.Summand.IsFixInvariant.eqWeighted`: an invariant of `G` is an invariant of
   `G.eqWeighted`.
 * `Sumcheck.Relative.Summand.eval_poly_fixStmts_fixOracles`: after every variable is fixed to

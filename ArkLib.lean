@@ -733,6 +733,7 @@ public import ArkLib.Data.Polynomial.Bivariate
 public import ArkLib.Data.Polynomial.BivariateFactorDegrees
 public import ArkLib.Data.Polynomial.ClassicalWronskian
 public import ArkLib.Data.Polynomial.CosetChunks
+public import ArkLib.Data.Polynomial.CyclicAccumulator
 public import ArkLib.Data.Polynomial.Differential.BaseChange
 public import ArkLib.Data.Polynomial.Differential.Basic
 public import ArkLib.Data.Polynomial.Differential.ChainWitness
@@ -771,6 +772,7 @@ public import ArkLib.Data.Polynomial.Differential.TotalJetDegreeCount
 public import ArkLib.Data.Polynomial.Differential.Types
 public import ArkLib.Data.Polynomial.Differential.WitnessCount
 public import ArkLib.Data.Polynomial.DivisorReconstruction
+public import ArkLib.Data.Polynomial.EvaluationDomain
 public import ArkLib.Data.Polynomial.FiniteDomainQuotient
 public import ArkLib.Data.Polynomial.FoldedWronskian
 public import ArkLib.Data.Polynomial.FoldingPolynomial
@@ -815,6 +817,7 @@ public import ArkLib.Data.Probability.FiniteEntropy
 public import ArkLib.Data.Probability.Instances
 public import ArkLib.Data.Probability.KoalaBear
 public import ArkLib.Data.Probability.MaxEventProbability
+public import ArkLib.Data.Probability.SubsetAgreement
 public import ArkLib.Data.Probability.Uniform
 public import ArkLib.Interactive.Choreo.AttachWitness
 public import ArkLib.Interactive.Choreo.Basic
@@ -1223,7 +1226,6 @@ public import ArkLib.ProofSystem.Plonk.GrandProduct.Completeness
 public import ArkLib.ProofSystem.Plonk.GrandProduct.Data
 public import ArkLib.ProofSystem.Plonk.GrandProduct.Reduction
 public import ArkLib.ProofSystem.Plonk.GrandProduct.Security
-public import ArkLib.ProofSystem.Plonk.Quotient.Data
 public import ArkLib.ProofSystem.Plonk.Quotient.Reduction
 public import ArkLib.ProofSystem.Plonk.Relation.Basic
 public import ArkLib.ProofSystem.Plonk.Relation.PermutationFingerprint
@@ -1294,10 +1296,14 @@ public import ArkLib.ProofSystem.Sumcheck.Domain
 public import ArkLib.ProofSystem.Sumcheck.Impl.IndexedProjection
 public import ArkLib.ProofSystem.Sumcheck.Impl.Representation
 public import ArkLib.ProofSystem.Sumcheck.Relative.Basic
+public import ArkLib.ProofSystem.Sumcheck.Relative.BindingOrder
 public import ArkLib.ProofSystem.Sumcheck.Relative.Checked
 public import ArkLib.ProofSystem.Sumcheck.Relative.Codec
+public import ArkLib.ProofSystem.Sumcheck.Relative.CodecEvals
 public import ArkLib.ProofSystem.Sumcheck.Relative.CodecLoop
 public import ArkLib.ProofSystem.Sumcheck.Relative.CodecRound
+public import ArkLib.ProofSystem.Sumcheck.Relative.CodecSubsetLoop
+public import ArkLib.ProofSystem.Sumcheck.Relative.CodecSubsetRound
 public import ArkLib.ProofSystem.Sumcheck.Relative.EqFactored
 public import ArkLib.ProofSystem.Sumcheck.Relative.FinalEval
 public import ArkLib.ProofSystem.Sumcheck.Relative.Loop
@@ -1326,6 +1332,10 @@ public import ArkLib.ProofSystem.ToyProblem.Spec.ErasureDecoder
 public import ArkLib.ProofSystem.ToyProblem.Spec.General
 public import ArkLib.ProofSystem.ToyProblem.Spec.KnowledgeSoundness
 public import ArkLib.ProofSystem.ToyProblem.Spec.SimplifiedIOR
+public import ArkLib.ProofSystem.VanishingCheck.Univariate.GeneratorBatch
+public import ArkLib.ProofSystem.VanishingCheck.Univariate.GrandProduct
+public import ArkLib.ProofSystem.VanishingCheck.Univariate.Residual
+public import ArkLib.ProofSystem.VanishingCheck.Univariate.ZeroTest
 public import ArkLib.Relation.Basic
 public import ArkLib.Relation.OracleBundle
 public import ArkLib.Relation.OracleInterface
