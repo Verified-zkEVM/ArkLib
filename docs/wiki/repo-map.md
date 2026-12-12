@@ -200,10 +200,9 @@ home_page/            site assets and assembled website root
 - Plonk's finite mathematics is independent of both execution layers.
   `ProofSystem/ConstraintSystem/Plonk.lean` owns gates, the prefix/private relation, and the
   wiring permutation whose cycles are exactly the variable fibers. Its generic cycle construction
-  lives in `Data/Equiv/FiberCycle.lean`. `ProofSystem/Plonk/` groups each protocol stage into a
-  subfolder (`Relation`, `Encoding`, `Accumulator`, `GrandProduct`, `Batch`, `Quotient`,
-  `Assembly`), with `SendWitness.lean` at the top; it instantiates the shared
-  `SendSingleWitness.Adapter` of `ProofSystem/Component/SendWitness.lean`.
+  lives in `Data/Equiv/FiberCycle.lean`. The subfolders of `ProofSystem/Plonk/` (`Relation`,
+  `Encoding`, `Accumulator`, `GrandProduct`, `Batch`, `Assembly`) hold this mathematics, and the
+  seven files at the top of `ProofSystem/Plonk/` hold the protocol block described below.
   `Plonk/Relation/Basic.lean` connects variable and
   occurrence assignments, with public-occurrence coverage for reconstruction.
   `Plonk/Relation/Prepared.lean` prepends public equality rows, decodes private witnesses, and
@@ -223,26 +222,22 @@ home_page/            site assets and assembled website root
   at the domain's first node, and the recurrence residual `Z(ωX) · Q - Z · N`, with their degree
   budgets. `Data/Polynomial/FiniteDomainQuotient.lean`
   defines `FiniteDomainQuotient.Domain`, a finite set with a certified nodal evaluation.
-  `Plonk/Assembly/Reduction.lean` composes the wire reveal, grand product, batch and quotient zero
-  test into one oracle reduction: `Plonk.Assembly.oracleReduction_completeness` has completeness
-  error `3n / |F|` and `Plonk.Assembly.oracleVerifier_knowledgeSoundnessWith` has knowledge error
-  `(7n - 3) / |F|`. `Plonk/Assembly/CircuitExtraction.lean` extracts the original circuit witness
-  with error `(7(ℓ + n) - 3) / |F|` (`Plonk.Assembly.Circuit.oracleVerifier_knowledgeSoundnessWith`).
+  `Plonk/GrandProduct/Data.lean` defines the executable numerator, denominator and honest
+  accumulator of the permutation argument, the gate, recurrence and boundary residuals of degree
+  at most `4 (n - 1)`, and the input relation `Plonk.GrandProduct.InputRelation` of a wire table.
+  `Plonk/Batch/Data.lean` combines three residuals with the powers of a challenge under the same
+  degree bound. `Plonk/Assembly/Data.lean` interpolates the honest wire table of a circuit
+  assignment (`Plonk.Assembly.honestWires`), decodes the private assignment from a wire table
+  (`Plonk.Assembly.circuitExtractor`), and adds the three challenge errors of PLONK to
+  `(7n - 3) / |F|` (`Plonk.Assembly.error_sum`). `Plonk/Circuit.lean` and `Plonk/Security.lean`
+  use these three declarations. The multilinear (GKR-style) grand-product argument is a different
+  protocol and is not formalized here.
   Concrete cycle, satisfaction, and decoder checks live in
   `ArkLibTest/ProofSystem/Plonk/Relation.lean`;
   `ArkLibTest/ProofSystem/Plonk/Encoding.lean` checks order-four encoding over a prime field,
   including rejected gates, inconsistent copies, and incorrect public inputs.
-
-- `ProofSystem/Plonk/GrandProduct/` formalizes the Plonk permutation grand product:
-  a univariate accumulator `Z` over the multiplicative evaluation domain with `Z(1) = 1` and
-  `Z(ωx) * Q(x) = Z(x) * N(x)`. `Data.lean` defines its executable polynomials and
-  residuals; `Reduction.lean` defines the oracle reduction; `Completeness.lean` and `Security.lean`
-  prove its completeness and round-by-round knowledge bounds.
-  `ProofSystem/Plonk/Batch/` batches the three residuals through `GeneratorBatch` with
-  `powerBatchGenerator F 3`, one uniform field challenge, and knowledge error `2 / |F|`.
-  `ProofSystem/Plonk/Quotient/` checks the resulting residual through the quotient zero test.
-  The multilinear (GKR-style) grand-product argument is a different protocol and is not
-  formalized here.
+  `ArkLibTest/ProofSystem/Plonk/Assembly.lean` runs `Plonk.Assembly.honestWires` and
+  `Plonk.Assembly.circuitExtractor` over `ZMod 17`.
 
 - `ProofSystem/VanishingCheck/Univariate/` holds the checks that a univariate polynomial of
   degree at most `d` vanishes on a finite domain. The checks are `Choreo` scripts on the
@@ -312,6 +307,14 @@ home_page/            site assets and assembled website root
   zero-evasion bounds for powers, affine coordinates, and multilinear tensors live in
   `Data/CodingTheory/ProximityGenerator/ZeroEvading.lean`. `MultilinearBasic.lean` owns the
   shared tensor definitions so this theory does not depend on Reed–Solomon agreement results.
+  `Component/GeneratorBatch.lean` and `Component/QuotientZeroTest.lean` are legacy oracle
+  reductions. Their interaction-layer counterparts in `ProofSystem/VanishingCheck/Univariate/`
+  (above) are `VanishingCheck.Univariate.generatorBatch`, with its power case
+  `VanishingCheck.Univariate.powerBatch`, and `VanishingCheck.Univariate.zeroTest`.
+  The blueprint states the zero test on `VanishingCheck.Univariate.zeroTest` and generator
+  batching on `Component/GeneratorBatch.lean`, which alone exports the batch as a virtual output
+  oracle. A follow-up of design record D20, section 10.4, ports that oracle and deletes both
+  components.
 
 - `ProofSystem/Fri/FoldingSoundness.lean` and `QuerySoundness.lean` contain the algebraic
   soundness arguments; `ErrorBounds.lean` instantiates existing numerical MCA bounds.
