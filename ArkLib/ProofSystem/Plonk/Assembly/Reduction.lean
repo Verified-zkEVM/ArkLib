@@ -271,7 +271,7 @@ theorem oracleReduction_completeness :
     Fin.reduceLast, Matrix.cons_val_zero, Matrix.cons_val_succ, Fin.sum_univ_zero,
     add_zero, zero_add] using h
 
-omit [SampleableType F] in
+omit [SampleableType F] [DecidableEq F] in
 /-- Summing the three challenge errors gives exactly `(7n - 3) / |F|`. -/
 theorem sum_error : ∑ i, error ω hω hn i =
     ((7 * n - 3 : ℕ) : ℝ≥0) / Fintype.card F := by
