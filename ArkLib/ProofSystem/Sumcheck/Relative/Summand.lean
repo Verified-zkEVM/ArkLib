@@ -201,18 +201,17 @@ def fixOracles : {k : ℕ} → (Fin k → R) → OracleMap (S.Oracle k) (S.Oracl
   | 0, _ => OracleMap.id _
   | _ + 1, r => (fixOracles (Fin.tail r)).comp (S.fixOracle (r 0))
 
-/-- **The final summand is the input summand at the challenges.** After every variable of the
-statement `x` and the oracle data `o` is fixed, to `r 0`, …, `r (k - 1)` in this order, the
-constant summand is the summand `S.poly x o` at the point `r`. It follows from `poly_fix` by
-induction on `k`. With it, the read-back theorems of the loops, which name the final statement
-`S.fixStmts r x` and the final oracle data `(S.fixOracles r).f o`, give the final claim as
-`F(r) = t` for the input summand `F`. -/
+/-- **Fixing every variable evaluates the summand at the challenges.** After every variable of the
+statement `x` and the oracle data `o` is fixed to `r 0`, …, `r (k - 1)` in this order
+(`fixStmts`, `fixOracles`), the constant summand is the summand `S.poly x o` at the point `r`. It
+follows from `poly_fix` one variable at a time. A read-back theorem about the final point of a
+particular summand specializes this statement. -/
 theorem eval_poly_fixStmts_fixOracles {k : ℕ} (r : Fin k → R) (x : S.Stmt k)
     (o : (S.Oracle k).Data) :
     (S.poly (S.fixStmts r x) ((S.fixOracles r).f o)).val.eval Fin.elim0 =
       (S.poly x o).val.eval r := by
   induction k with
-  | zero => exact congrArg (fun v => (S.poly x o).val.eval v) (Subsingleton.elim _ _)
+  | zero => exact congrArg (CMvPolynomial.eval · _) (Subsingleton.elim (α := Fin 0 → R) _ _)
   | succ k ih =>
     refine (ih (Fin.tail r) (S.fixStmt (r 0) x) ((S.fixOracle (r 0)).f o)).trans ?_
     rw [S.poly_fix, CMvPolynomial.partialEvalFirst_eval, Fin.cons_self_tail]
