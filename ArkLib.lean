@@ -821,6 +821,7 @@ public import ArkLib.Interactive.Choreo.AttachWitness
 public import ArkLib.Interactive.Choreo.Basic
 public import ArkLib.Interactive.Choreo.BindLaws
 public import ArkLib.Interactive.Choreo.Completeness
+public import ArkLib.Interactive.Choreo.CompletenessError
 public import ArkLib.Interactive.Choreo.Composition
 public import ArkLib.Interactive.Choreo.Context
 public import ArkLib.Interactive.Choreo.Draw
