@@ -1420,7 +1420,7 @@ and executed. Its code is in `ArkLib/Interactive/` and its design is in
 [docs/design/](docs/design/README.md); the points that matter for comparison with the literature
 are these.
 
-**Protocols are trees.** A protocol (`Interactive/Protocol.lean`) is a PolyFun free-monad
+**Protocols are trees.** A protocol (`Interactive/ProtocolSpec.lean`) is a PolyFun free-monad
 tree with trivial leaves. A signature (`Interactive/Signature.lean`) assigns each node its
 role and its kind: a public message selects the continuation, while a challenge or an oracle
 message has a single continuation and is still recorded in the full transcript. Oracle positions
@@ -1454,7 +1454,7 @@ message type imposes the promise on every prover, while here it must be stated.
 including prefixes that an honest run reaches with probability zero. Each local bound fixes a
 prefix and then draws one challenge; the draw may depend on the whole earlier history.
 `Interactive/Security/Implications/RoundByRound.lean` proves that round-by-round soundness implies
-soundness, with error the supremum over shape paths of the sum of the challenge-node errors along
+soundness, with error the supremum over paths of the protocol spec of the sum of the challenge-node errors along
 the path. Knowledge uses a `KnowledgeStateFunction` with named backward witness maps, the
 analogue of the legacy `KnowledgeStateFunction`, which generalizes WARP's knowledge-state
 formulation [BCFW25] (Section 3.2).

@@ -487,8 +487,8 @@ SpongeSize
 SpongeUnit
 Statement.Lens
 Statement.Lens.IsSound
-Sumcheck.Relative.Summand.sumcheck_completeness_top
-Sumcheck.Relative.Summand.sumcheck_soundness
+Sumcheck.Summand.sumcheck_completeness_top
+Sumcheck.Summand.sumcheck_soundness
 Sumcheck.Spec.SingleRound.Simple.oracleReduction
 Sumcheck.Spec.SingleRound.Simple.oracleReduction_perfectCompleteness
 Sumcheck.Spec.SingleRound.Simple.oracleVerifier_rbrKnowledgeSoundness

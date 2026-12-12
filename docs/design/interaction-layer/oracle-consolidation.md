@@ -24,8 +24,8 @@ and one output bundle instead of a family `Path s → OracleBundle` (record D6).
 A PR of 2026-12-10 removed most of the Sumcheck modules that this survey cites, among them
 `Sumcheck/Types.lean`, `Sumcheck/Execution.lean`, `Sumcheck/Behavior.lean`,
 `Sumcheck/Projection.lean`, `Sumcheck/MessageTree.lean` and `Sumcheck/Computable.lean`, with the
-rest of the old interaction-layer Sumcheck. The relative Sumcheck in
-`ArkLib/ProofSystem/Sumcheck/Relative/` replaces them. The survey's file and line citations record
+rest of the old interaction-layer Sumcheck. The Sumcheck in
+`ArkLib/ProofSystem/Sumcheck/` replaces them. The survey's file and line citations record
 the code as it was when the survey was written.
 
 The Lean prototype that accompanied this proposal is no longer in the repository, because the
@@ -146,7 +146,7 @@ The inventory shows a sharp split between the two layers of ArkLib:
 
 - **`ArkLib/Relation/` (2 files):** `OracleInterface.lean` defines `OracleInterface` and 14 core
   instances; `Basic.lean` defines `OracleFamily`, `ClaimFamily`, `Problem`, and `Relation`.
-- **`ArkLib/Interactive/` core (4 files):** `Signature.lean` and `Protocol.lean` mention
+- **`ArkLib/Interactive/` core (4 files):** `Signature.lean` and `ProtocolSpec.lean` mention
   `OracleInterface` on `OraclePos.oracle`; `OracleVerifier.lean`, `Composition.lean`, and
   `StageChain.lean` carry 107 hits of `OracleFamily`, 85 of `OracleBundle`, and 94 of `OracleMap`.
 - **`ArkLib/Interactive/Oracle/` (8 files):** `BundleOps.lean` and `Cost.lean` use `OracleBundle`
@@ -677,7 +677,7 @@ OracleInterface X)` rather than one `(B : OracleBundle)`. Either form keeps `Γ`
 
 **Record D6 alignment (`docs/design/interaction-rebuild/D6-oracle-access.md`).** Design D preserves
 every semantic property of D6. Passive verifiers still query only after the run, oracle messages on
-a completed path still depend only on the public shape path `p`, `OracleMap` keeps `(f, impl, law)`
+a completed path still depend only on the public path of the protocol spec `p`, `OracleMap` keeps `(f, impl, law)`
 without ambient queries, and sequential composition routes suffix queries through `prefixRoute` and
 `suffixRoute`. The prototype's `appendSimple` takes the suffix's decision and a statement-free
 output map separately. The composite therefore exports the suffix's output data for every accepted

@@ -7,7 +7,7 @@ knowledge soundness PR (section 9.4).
 **Scope:** FRI written in the `protocol` notation (D15), with its completeness, its soundness and
 its round-by-round knowledge soundness.
 The whole protocol is one `protocol` block that calls its rounds. The files are in the folder
-`ArkLib/ProofSystem/Fri/Choreo/`:
+`ArkLib/ProofSystem/Fri/`:
 
 - `Rounds.lean`: the committed words, the query program and the three round scripts.
 - `Protocol.lean`: the whole protocol `fri`, one block that repeats the fold rounds and then runs
@@ -28,16 +28,16 @@ The whole protocol is one `protocol` block that calls its rounds. The files are 
   `Batched/Knowledge.lean`: batched FRI, one block that runs the batching round and then `fri`,
   with its completeness, soundness and round-by-round knowledge soundness (section 9).
 
-The executable tests are `ArkLibTest/ProofSystem/Fri/Choreo.lean`,
-`ArkLibTest/ProofSystem/Fri/Choreo/Knowledge.lean` and
-`ArkLibTest/ProofSystem/Fri/BatchedChoreo.lean`. Section 7 describes the soundness proof. It
+The executable tests are `ArkLibTest/ProofSystem/Fri/Protocol.lean`,
+`ArkLibTest/ProofSystem/Fri/Knowledge.lean` and
+`ArkLibTest/ProofSystem/Fri/Batched.lean`. Section 7 describes the soundness proof. It
 builds on the bad-event API of [D16](D16-security-alongside-scripts.md). Section 8 describes the
 knowledge soundness proof.
 
 ## 1. Goal
 
 FRI should read in ArkLib as it reads in a paper, and its security should be proved in the
-interaction layer from framework-free mathematics. No module in `ArkLib/ProofSystem/Fri/Choreo/`
+interaction layer from framework-free mathematics. No module in `ArkLib/ProofSystem/Fri/`
 imports the legacy layer (`ArkLib.OracleReduction`, `ArkLib.Interactive.Legacy`,
 `ArkLib.ProofSystem.Fri.Spec`, `ArkLib.ProofSystem.BatchedFri` or another legacy protocol
 specification), and no result transfers from it. The import rule is checked by
@@ -188,7 +188,7 @@ definition (`checkQueries`).
 
 ```lean
 def fri : OracleScript (Fin 0 → F) (historySlot F 0).bundle (FinalStatement F k)
-    (historySlot F k).bundle (friProtocol F n k l) (CPolynomial F) (CPolynomial F) :=
+    (historySlot F k).bundle (friProtocolSpec F n k l) (CPolynomial F) (CPolynomial F) :=
   protocol
     input α, witness p
     repeat i < k from α, statement (Fin i → F), oracles (historySlot F i).bundle
@@ -209,9 +209,9 @@ The block expands to `Choreo.repeatUp` and `Choreo.bind`, and `fri_eq_repeatUp` 
 expansion by `rfl`. Its protocol is
 
 ```lean
-abbrev friProtocol (l : ℕ) : OracleProtocol :=
-  repeatProtocol (fun _ => foldProtocol F) k
-    (FreeM.append (finalProtocol F) fun _ => queryProtocol n l)
+abbrev friProtocolSpec (l : ℕ) : OracleProtocolSpec :=
+  repeatProtocolSpec (fun _ => foldProtocolSpec F) k
+    (FreeM.append (finalProtocolSpec F) fun _ => queryProtocolSpec n l)
 ```
 
 `Choreo.repeatUp` recurses from the back: `repeatUp (n + 1)` is `repeatUp n` with round `n` placed
@@ -230,7 +230,7 @@ certificate for the query round to keep the count at one. The block needs no cer
 ### 4.5 Computability
 
 The round scripts, the block `fri`, its prover and its verifier are computable, and so is the
-uniform sampler `Choreo.uniformDraw (friProtocol F n k l)`. The test runs every round, and the
+uniform sampler `Choreo.uniformDraw (friProtocolSpec F n k l)`. The test runs every round, and the
 oracle reduction of `fri` with uniform challenges, under `#eval`.
 
 ## 5. Completeness
@@ -253,7 +253,7 @@ challenge oracle. The main theorem reads
 
 ```lean
 theorem fri_completeness (l : ℕ)
-    (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles (friProtocol F n k l))) :
+    (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles (friProtocolSpec F n k l))) :
     (Choreo.oracleReduction (fri ω s hs d l)).completeness oracle (foldRel ω s d 0)
       (finalRel ω s d) 0
 ```
@@ -326,20 +326,20 @@ The scripts and proofs also use these existing modules:
 
 ## 7. Soundness
 
-`ArkLib/ProofSystem/Fri/Choreo/Soundness.lean` proves round-by-round soundness and soundness of
+`ArkLib/ProofSystem/Fri/Soundness.lean` proves round-by-round soundness and soundness of
 the verifier of `fri` with every challenge drawn uniformly, by the sampler
-`Choreo.uniformDraw (friProtocol F n k l)`. The proof follows the block. Each round is
+`Choreo.uniformDraw (friProtocolSpec F n k l)`. The proof follows the block. Each round is
 round-by-round sound between two languages, and the composition theorems of
 `ArkLib/Interactive/Choreo/Soundness.lean` put the rounds together as the block does. The main
 statements are:
 
 ```lean
-theorem Fri.Choreo.fri_rbrSoundness :
+theorem Fri.fri_rbrSoundness :
     (oracleVerifier (fri ω s hs d l)).rbrSoundness (proximityLanguage ω s d δ) Set.univ
-      ⟨uniformDraw (friProtocol F n k l)⟩ (friRbrError ω s d l θ δ)
+      ⟨uniformDraw (friProtocolSpec F n k l)⟩ (friRbrError ω s d l θ δ)
 
-theorem Fri.Choreo.fri_soundness :
-    (oracleVerifier (fri ω s hs d l)).soundness (.ofStateless ⟨uniformDraw (friProtocol F n k l)⟩)
+theorem Fri.fri_soundness :
+    (oracleVerifier (fri ω s hs d l)).soundness (.ofStateless ⟨uniformDraw (friProtocolSpec F n k l)⟩)
       (proximityLanguage ω s d δ) Set.univ
       (∑ j, (foldingError (ω := ω) s d θ j : ℝ≥0∞) + ENNReal.ofReal (1 - min θ δ) ^ l)
 ```
@@ -474,15 +474,15 @@ errors.
 
 ## 8. Round-by-round knowledge soundness
 
-`ArkLib/ProofSystem/Fri/Choreo/Knowledge.lean` proves round-by-round knowledge soundness of the
+`ArkLib/ProofSystem/Fri/Knowledge.lean` proves round-by-round knowledge soundness of the
 verifier of `fri`, with the same sampler and the same errors as `fri_rbrSoundness`. The extractor
-is computable and is in `ArkLib/ProofSystem/Fri/Choreo/Extraction.lean`. The main statement is
+is computable and is in `ArkLib/ProofSystem/Fri/Extraction.lean`. The main statement is
 
 ```lean
-theorem Fri.Choreo.fri_rbrKnowledgeSoundness {WitOut : Type}
+theorem Fri.fri_rbrKnowledgeSoundness {WitOut : Type}
     (relOut : OracleVerifier.Output (FinalStatement F k) (historySlot F k).bundle → WitOut → Prop) :
     (oracleVerifier (fri ω s hs d l)).rbrKnowledgeSoundnessOfNodes (proximityRelation ω s d δ)
-      (fun _ _ => relOut) ⟨uniformDraw (friProtocol F n k l)⟩ (friRbrError ω s d l θ δ)
+      (fun _ _ => relOut) ⟨uniformDraw (friProtocolSpec F n k l)⟩ (friRbrError ω s d l θ δ)
 ```
 
 It holds for every `θ`, every `δ` and every output relation, with no hypothesis beyond the
@@ -556,7 +556,7 @@ leaf map ignores the output witness and runs the extractor on the round's input,
 `α`, the final polynomial `q` and the words `w`:
 
 ```lean
-def Fri.Choreo.extractPolynomial (w : Fin (k + 1) → F → F) (α : Fin (k + 1) → F)
+def Fri.extractPolynomial (w : Fin (k + 1) → F → F) (α : Fin (k + 1) → F)
     (q : CPolynomial F) : CPolynomial F
 ```
 
@@ -780,7 +780,7 @@ and `OracleVerifier.appendKnowledgeStateFunction`, each with a local boundedness
 
 ### 8.7 The measured state function
 
-`ArkLib/ProofSystem/Fri/Choreo/MeasuredKnowledge.lean` names a state function for the verifier of
+`ArkLib/ProofSystem/Fri/MeasuredKnowledge.lean` names a state function for the verifier of
 `fri` and gives it stage programs (`KnowledgeStateFunction.MeasuredStages`) over the arithmetic
 instruction set, with costs in `CompPoly.ArithmeticCost`.
 
@@ -826,7 +826,7 @@ instruction set, with costs in `CompPoly.ArithmeticCost`.
   `Choreo.bindProgramAlong_budget` for scripts). The measured form of `repeatUp` asks for zero
   root and leaf budgets in the rounds and a zero root budget in the tail, which makes every seam
   free. The seams of `fri` are free, and its budget is the same in both forms.
-- **The tests.** `ArkLibTest/ProofSystem/Fri/Choreo/Knowledge.lean` runs the composed program on
+- **The tests.** `ArkLibTest/ProofSystem/Fri/Knowledge.lean` runs the composed program on
   the `ZMod 17` fixture. On the honest words, and with the input word changed at one point, it
   returns the extraction `p₀`, charges exactly the instructions of `extractProgram`, and fits the
   budget. With a final polynomial of two coefficients the guard fails, and it returns `0` with no
@@ -837,7 +837,7 @@ instruction set, with costs in `CompPoly.ArithmeticCost`.
 Batched FRI tests `m + 1` words at once. The verifier sends a uniform seed `x : S`, and FRI runs
 on the combined word `∑ i, G x i • f i`, where `G : CoreDefinitions.Generator S (Fin (m + 1)) F`
 is a parameter. No combined word is committed: the combined word is a virtual oracle over the
-input words. The modules are in `ArkLib/ProofSystem/Fri/Choreo/Batched/`. They are not under
+input words. The modules are in `ArkLib/ProofSystem/Fri/Batched/`. They are not under
 `ArkLib/ProofSystem/BatchedFri/`, because the import checker treats every module under that prefix
 as legacy batched FRI. No module imports legacy batched FRI, and no result is transferred from it.
 
@@ -846,14 +846,14 @@ as legacy batched FRI. No module imports legacy batched FRI, and no result is tr
 ```lean
 def batchRound (G : CoreDefinitions.Generator S (Fin (m + 1)) F) :
     OracleScript Unit (batchInput F m).bundle (Fin 0 → F) (historySlot F 0).bundle
-      (batchProtocol S) (Fin (m + 1) → CPolynomial F) (CPolynomial F) :=
+      (batchProtocolSpec S) (Fin (m + 1) → CPolynomial F) (CPolynomial F) :=
   protocol
     input (), oracles f, witness ps
     verifier sends challenge x : S
     output Fin.elim0, oracles (combineWords (G x)).comp f, witness ∑ i, G x i • ps i
 ```
 
-`batchProtocol S` is `OracleProtocol.challenge S OracleProtocol.done`. The input oracle is
+`batchProtocolSpec S` is `OracleProtocolSpec.challenge S OracleProtocolSpec.done`. The input oracle is
 `batchInput F m`, the `m + 1` input words queried pointwise. It is the slot of FRI's word history
 `historySlot F m`, read here as the batch of input words rather than as the words of `m` folds.
 The output is FRI's input: the empty list of challenges and the history slot of one word. The
@@ -862,7 +862,7 @@ round makes no checks, since FRI tests the combined word. The whole protocol is 
 ```lean
 def batchedFri :
     OracleScript Unit (batchInput F m).bundle (FinalStatement F k) (historySlot F k).bundle
-      (batchedFriProtocol F S n k l) (Fin (m + 1) → CPolynomial F) (CPolynomial F) :=
+      (batchedFriProtocolSpec F S n k l) (Fin (m + 1) → CPolynomial F) (CPolynomial F) :=
   protocol
     input x, witness ps
     run batchRound G
@@ -870,8 +870,8 @@ def batchedFri :
 ```
 
 The first `run` is `Choreo.bind`: FRI starts from the statement and oracles that the batching
-round outputs (`batchedFri_eq_bind`, by `rfl`). The protocol `batchedFriProtocol F S n k l` is
-`FreeM.append (batchProtocol S) fun _ => friProtocol F n k l`. The verifier, the prover, the
+round outputs (`batchedFri_eq_bind`, by `rfl`). The protocol `batchedFriProtocolSpec F S n k l` is
+`FreeM.append (batchProtocolSpec S) fun _ => friProtocolSpec F n k l`. The verifier, the prover, the
 uniform sampler and the oracle reduction are computable, and the test runs them with `#eval`. The
 FRI scripts are unchanged.
 
@@ -901,7 +901,7 @@ def batchRel :
     (x.2 i).natDegree < foldingDegree s d 0}
 
 theorem batchedFri_completeness
-    (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles (batchedFriProtocol F S n k l))) :
+    (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles (batchedFriProtocolSpec F S n k l))) :
     (Choreo.oracleReduction (batchedFri ω s hs d l G)).completeness oracle (batchRel ω s d)
       (finalRel ω s d) 0
 ```
@@ -963,12 +963,12 @@ The theorems, with `C` as above:
 ```lean
 theorem batchedFri_rbrSoundness :
     (oracleVerifier (batchedFri ω s hs d l G)).rbrSoundness (batchedProximityLanguage ω s d δ)
-      Set.univ ⟨uniformDraw (batchedFriProtocol F S n k l)⟩
+      Set.univ ⟨uniformDraw (batchedFriProtocolSpec F S n k l)⟩
       (batchedFriRbrError ω s d l G θ δ)
 
 theorem batchedFri_soundness :
     (oracleVerifier (batchedFri ω s hs d l G)).soundness
-      (.ofStateless ⟨uniformDraw (batchedFriProtocol F S n k l)⟩)
+      (.ofStateless ⟨uniformDraw (batchedFriProtocolSpec F S n k l)⟩)
       (batchedProximityLanguage ω s d δ) Set.univ
       (caError G C δ δ + ∑ j, (foldingError (ω := ω) s d θ j : ℝ≥0∞) +
         ENNReal.ofReal (1 - min θ (δ : ℝ)) ^ l)
@@ -1000,7 +1000,7 @@ instance.
 
 ### 9.4 Knowledge soundness
 
-`ArkLib/ProofSystem/Fri/Choreo/Batched/Knowledge.lean` proves round-by-round knowledge soundness of
+`ArkLib/ProofSystem/Fri/Batched/Knowledge.lean` proves round-by-round knowledge soundness of
 the verifier of `batchedFri`, with the same sampler and the same errors as
 `batchedFri_rbrSoundness`:
 
@@ -1009,7 +1009,7 @@ theorem batchedFri_rbrKnowledgeSoundness {WitOut : Type}
     (relOut : OracleVerifier.Output (FinalStatement F k) (historySlot F k).bundle → WitOut → Prop) :
     (oracleVerifier (batchedFri ω s hs d l G)).rbrKnowledgeSoundnessOfNodes
       (batchedProximityRelation ω s d δ) (fun _ _ => relOut)
-      ⟨uniformDraw (batchedFriProtocol F S n k l)⟩ (batchedFriRbrError ω s d l G θ δ)
+      ⟨uniformDraw (batchedFriProtocolSpec F S n k l)⟩ (batchedFriRbrError ω s d l G θ δ)
 ```
 
 It holds for every generator `G`, every real `θ`, every `δ : ℝ≥0` and every output relation, with
@@ -1075,7 +1075,7 @@ checks, and the polynomials of the individual input words cannot be recovered fr
 word alone. A computable decoder, for example a list decoder for the interleaved code, is
 intended, not existing.
 
-The test (`ArkLibTest/ProofSystem/Fri/BatchedChoreo.lean`) checks the axioms of the new theorems.
+The test (`ArkLibTest/ProofSystem/Fri/Batched.lean`) checks the axioms of the new theorems.
 It proves that the honest words of the `ZMod 17` fixture satisfy `batchedProximityRelation` with
 the honest polynomials, and it instantiates `batchedFri_rbrKnowledgeSoundness` on the fixture.
 

@@ -266,15 +266,15 @@ the check (so $s \neq p$), and $p(r) = s(r)$.
 \subsection{Sum-Check in the Interaction Layer}\label{sec:sumcheck_interaction}
 
 ArkLib also formalizes sum-check in its interaction layer (\texttt{ArkLib/Interactive}), which is
-meant to replace the legacy layer used above, as the relative sum-check
-(\texttt{ArkLib/ProofSystem/Sumcheck/Relative}). Its $k$-round protocol runs one round per
+meant to replace the legacy layer used above, as the sum-check
+(\texttt{ArkLib/ProofSystem/Sumcheck}). Its $k$-round protocol runs one round per
 variable over a summand that the verifier sees through public statements and oracles, and it
 outputs a claim with no variables left about virtual oracles over the input oracles.
 
 \begin{theorem}[Interaction-layer sum-check security]
     \label{thm:sumcheck_interaction}
-    \lean{Sumcheck.Relative.Summand.sumcheck_completeness_top,
-      Sumcheck.Relative.Summand.sumcheck_soundness}
+    \lean{Sumcheck.Summand.sumcheck_completeness_top,
+      Sumcheck.Summand.sumcheck_soundness}
     \leanok
     Let $R$ be a nontrivial commutative semiring with decidable equality. For every summand and
     every challenge implementation, including one that keeps state, the honest prover takes a true

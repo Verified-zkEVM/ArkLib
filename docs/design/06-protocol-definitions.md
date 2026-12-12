@@ -32,7 +32,7 @@ should therefore contain only definitions and statements, written so that a revi
 them against the paper line by line. Second, a protocol assembled from combinators, such as
 `(residualSummand R pp).zeroCheckChain pp.ℓ_m`, hides its messages, challenges and checks from a
 reader: reviewing that definition means reviewing the combinators. Third, seeing one protocol from
-several viewpoints shows how it works. The relative Sum-check builds Sum-check by iterating one
+several viewpoints shows how it works. The Sum-check builds Sum-check by iterating one
 round over a generic summand. It is a building block for other protocols and a case study in
 composition. Such views stay next to the main specification, and theorems connect them to it.
 
@@ -67,9 +67,9 @@ Three rules keep the surface small and honest:
 
 The prototype's files do not follow this layout yet. Its Sum-check `Statements.lean` holds
 definitions, stage scripts and long proofs, and the proofs about Spartan's first stage are in
-`Spartan/Choreo/FirstStage.lean`, next to the block.
+`Spartan/FirstStage.lean`, next to the block.
 
-A second view of a protocol that is meant to be read, such as the relative Sum-check, has the same
+A second view of a protocol that is meant to be read, such as the Sum-check, has the same
 layout in its own folder. Its connection to the main specification is a theorem in the main
 specification's `Proofs/`.
 
@@ -89,8 +89,8 @@ protocols (*intended, not existing*).
 
 A specification is written with the `protocol` notation (`Interactive/Choreo/Notation.lean`).
 The notation writes a script one step per line. It is a macro: Lean expands it into a `Choreo`
-term, and the notation adds no meaning of its own. A round of the relative Sum-check on `main`
-(`Sumcheck/Relative/Round.lean`) reads
+term, and the notation adds no meaning of its own. A round of the Sum-check on `main`
+(`Sumcheck/Round.lean`) reads
 
 ```
 protocol
@@ -247,7 +247,7 @@ likewise reduces proximity of `f` to one code to proximity of the folded functio
 code.
 
 Absolute claims in the proof machinery cost three things, all seen in the interaction-layer
-Sum-check that the relative Sum-check replaced: every split of a run needs index arithmetic and
+Sum-check that the new Sum-check replaced: every split of a run needs index arithmetic and
 transports along equalities such as `count + 1 + start = count + (1 + start)`; a round-by-round
 state that refers to the last round limits soundness to suffixes of the run; and a full run, a
 partial run and a single round each need their own completeness and soundness statements. With
@@ -270,9 +270,9 @@ along a path. A block that is complete only outside bad events at its challenges
 `Choreo.CompleteOutside`, composes it with `Choreo.CompleteOutside.bind`, and gets its error from
 `Choreo.CompleteOutside.completeness`. That theorem needs the bounds of the bad events
 (`BadEventTree.Bounded`) under the chosen sampler. A client proves them on every prefix with no
-earlier bad event, including prefixes of probability zero. The relative Sum-check loop (`Sumcheck.Relative.Summand.sumcheck_completeness`,
+earlier bad event, including prefixes of probability zero. The Sum-check loop (`Sumcheck.Summand.sumcheck_completeness`,
 `sumcheck_rbrSoundness`, `sumcheck_soundness`) and its checked and zero-check forms in
-`Sumcheck/Relative/Checked.lean` are proved this way. Prove a main specification the same way: its stages are the blocks, and the
+`Sumcheck/Checked.lean` are proved this way. Prove a main specification the same way: its stages are the blocks, and the
 lemmas for `repeat` and `run` compose them.
 
 ## Trusting a specification
@@ -327,7 +327,7 @@ where a rule says otherwise.
   queries with the same output distribution, and the law, not uniqueness, is what the security
   theorems use. Every other choice that elaboration makes is a proof or an instance of a class with
   at most one instance up to equality, such as `Decidable` and `Fintype`. An earlier version of the
-  prototype found a whole sampler by instance search on the shape of the protocol, with no law, and
+  prototype found a whole sampler by instance search on the protocol spec of the protocol, with no law, and
   a constant sampler let a false Sum-check claim pass.
 - The public security guarantee names its experiment. Its statement uses the specification's own
   draw, as the prototype's soundness theorems do with `(sumcheckRounds …).composed.chain.draw`, or
@@ -497,7 +497,7 @@ resource use, and constant-time behavior.
 
 A protocol may have several specifications that show it at different levels or from different
 viewpoints: the main specification, which follows the paper; a compositional view, such as the
-relative Sum-check; an efficient implementation (previous section); or a verifier that matches a
+Sum-check; an efficient implementation (previous section); or a verifier that matches a
 specification document line by line. These views are welcome, since each one shows something
 about the protocol that the others hide.
 
@@ -533,11 +533,11 @@ The rules:
   knowledge soundness is a planned corollary for the relation with witness `Unit`, by the existing
   lemma `OracleVerifier.rbrKnowledgeSoundnessOfNodes_of_rbrSoundness`
   ([D14, section 5](interaction-rebuild/D14-sumcheck-summands.md#5-knowledge-soundness-follows-from-soundness-for-these-relations)).
-  The relative Sum-check already uses that lemma.
-  The relative Sum-check has its own proofs. The theorem that connects the two views is still
+  The Sum-check already uses that lemma.
+  The Sum-check has its own proofs. The theorem that connects the two views is still
   wanted, for what it shows about the protocol (*intended, not existing*): at the boundary before
   round `i`, the state `((c, rs), f)` of the main specification corresponds to the state
-  `((c, ()), f(rs, ·))` of the relative Sum-check. Since the two views index their boundaries
+  `((c, ()), f(rs, ·))` of the Sum-check. Since the two views index their boundaries
   differently, the connection is not an agreement theorem.
 - **State each view's purpose** in its module docstring. Two views with the same viewpoint are
   duplicates; keep one.
@@ -551,14 +551,14 @@ The interaction-layer Sum-check showed the cost of ignoring these rules. At `b03
 the same viewpoint. Two of its verifiers, `indexedVerifier` and `intervalVerifier` on the interval
 that starts at round `0` and has `n` rounds, were equal by unfolding, yet each had its own
 round-by-round soundness proof. The general `intervalVerifier` takes any start and count. The
-relative Sum-check replaces all of them.
+Sum-check replaces all of them.
 
 ## Status and plan
 
 | Protocol | Today | Target |
 |---|---|---|
-| Sum-check | `Sumcheck/Relative/`: the round as a `protocol` block; the loop `Summand.sumcheck`, a `protocol` block with one `repeat downward` line (`Loop.lean`); the summand combinators `Summand.mul` and `Summand.eqWeighted`; the final check `FinalEval.finalCheck`; and checked Sum-check and the zero-check as protocol blocks (`Checked.lean`). The round and the final check are complete, round-by-round sound and sound. The loop, checked Sum-check and the zero-check are also round-by-round knowledge sound, by `KnowledgeOfSoundness.lean` and `Choreo/Knowledge.lean`. A prototype branch writes the protocol of Thaler §4.1 and its rounds alone as `stages` blocks and proves completeness, round-by-round soundness and soundness of both directly by rounds. | `Sumcheck/Spec.lean` with the `n`-round protocol of Thaler §4.1 as one block, proved directly by rounds, with read-back theorems and knowledge soundness as a corollary; the relative Sum-check stays as the compositional view |
-| Spartan | `Spartan/Choreo/`: the whole protocol as one `protocol` block, `Spartan.spartan`, whose seven lines run the witness step, the zero-check round, the first Sum-check, the row values, the batching challenge, the second Sum-check and the final check (`Protocol.lean`); `eval_spartan` reads back the verifier's checks in the paper's order; perfect completeness, round-by-round soundness, soundness, round-by-round knowledge soundness and knowledge soundness, composed from the stages (`Security.lean`, [D19](interaction-rebuild/D19-spartan.md)). | `Spartan/Spec.lean` with the whole protocol as one block that runs Sum-check on the paper's polynomials, written out, with read-back theorems and statements for the whole protocol; the stages not yet built are written in it and marked as such |
+| Sum-check | `Sumcheck/`: the round as a `protocol` block; the loop `Summand.sumcheck`, a `protocol` block with one `repeat downward` line (`Loop.lean`); the summand combinators `Summand.mul` and `Summand.eqWeighted`; the final check `FinalEval.finalCheck`; and checked Sum-check and the zero-check as protocol blocks (`Checked.lean`). The round and the final check are complete, round-by-round sound and sound. The loop, checked Sum-check and the zero-check are also round-by-round knowledge sound, by `KnowledgeOfSoundness.lean` and `Choreo/Knowledge.lean`. A prototype branch writes the protocol of Thaler §4.1 and its rounds alone as `stages` blocks and proves completeness, round-by-round soundness and soundness of both directly by rounds. | `Sumcheck/Spec.lean` with the `n`-round protocol of Thaler §4.1 as one block, proved directly by rounds, with read-back theorems and knowledge soundness as a corollary; the Sum-check stays as the compositional view |
+| Spartan | `Spartan/`: the whole protocol as one `protocol` block, `Spartan.spartan`, whose seven lines run the witness step, the zero-check round, the first Sum-check, the row values, the batching challenge, the second Sum-check and the final check (`Protocol.lean`); `eval_spartan` reads back the verifier's checks in the paper's order; perfect completeness, round-by-round soundness, soundness, round-by-round knowledge soundness and knowledge soundness, composed from the stages (`Security.lean`, [D19](interaction-rebuild/D19-spartan.md)). | `Spartan/Spec.lean` with the whole protocol as one block that runs Sum-check on the paper's polynomials, written out, with read-back theorems and statements for the whole protocol; the stages not yet built are written in it and marked as such |
 | FRI, batched FRI | Open PRs: fold, final-fold and query rounds as `protocol` blocks, completeness and soundness | `Fri/Spec.lean` with the fold schedule as one `repeat` block, with read-back theorems and a theorem that states the query schedule |
 | Interaction layer | Definitions, statements and proofs share files | A model of protocol semantics and security notions, the composition theorems as statements, and proofs apart |
 
@@ -581,9 +581,9 @@ stated and proved. The order in which protocols move off the legacy layer is sep
    [#1737](https://github.com/Verified-zkEVM/ArkLib/pull/1737) adds to the `protocol` notation,
    with which its `queryRound` runs the query checks as a verifier program.
 5. Split the interaction layer into its model, its statements and its proofs.
-6. Prove the theorem that connects the main and the relative Sum-check.
+6. Prove the theorem that connects the main and the Sum-check.
 
-The interaction-layer Sum-check outside `Sumcheck/Relative/` was removed in
+The interaction-layer Sum-check outside `Sumcheck/` was removed in
 [#1752](https://github.com/Verified-zkEVM/ArkLib/pull/1752). Twelve of its
 modules stayed with the legacy specification. The deletion of the legacy Spartan removed three of
 them, `Impl/OracleProver`, `Impl/Projection` and `Spec/PolynomialInterface`, which only the legacy
@@ -592,7 +592,7 @@ Spartan used. The other nine stay for different reasons:
 - The blueprint's Sum-check chapter cites `Spec/General` and `Spec/SingleRound`. No module
   imports `Spec/General` except the generated umbrella `ArkLib.lean`. `Spec/SingleRound` is also
   imported by `Spec/General`, `Spec/RoundPolynomial` and two tests.
-- The relative Sum-check uses `Impl/IndexedProjection`, which imports `Impl/Representation`. Both
+- The Sum-check uses `Impl/IndexedProjection`, which imports `Impl/Representation`. Both
   move under the restructured Sum-check.
 - The legacy Binary Basefold and ring-switching developments use `Structured`,
   `Structured/RoundLemmas` and `Structured/SingleRound`. `Structured` imports `Domain`. These four

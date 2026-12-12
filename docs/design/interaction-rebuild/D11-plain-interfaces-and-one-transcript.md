@@ -17,12 +17,12 @@ namespace. Lean blocks marked "intended, not existing" specify work; the other b
 ### 1. Plain output types (rework 2)
 
 A verifier's output statement type and an oracle verifier's output oracle bundle no longer
-depend on the shape path:
+depend on the path of the protocol spec:
 
 ```lean
 -- intended, not existing (ArkLib/Interactive/Verifier.lean, Oracle/Verifier.lean)
-structure Verifier (ambient : OracleSpec ι) (protocol : Protocol) (StmtIn StmtOut : Type)
-structure OracleVerifier (protocol : OracleProtocol)
+structure Verifier (ambient : OracleSpec ι) (protocol : ProtocolSpec) (StmtIn StmtOut : Type)
+structure OracleVerifier (protocol : OracleProtocolSpec)
     (StmtIn StmtOut : Type) (inputOracles outputOracles : OracleBundle)
 ```
 
@@ -34,11 +34,11 @@ On `main` they are `StmtOut : Path protocol → Type` (`ArkLib/Interactive/Verif
 
 Rework 2 changes only the output types. The relations stay `Relation` and `Relation.Family` until
 rework 5, and rework 2 passes constant families (`fun _ => StmtOut`) where a statement takes a
-family over the shape path. Rework 5 then makes output languages `Set StmtOut` and output
+family over the path of the protocol spec. Rework 5 then makes output languages `Set StmtOut` and output
 relations `Set (StmtOut × WitOut)` (record D10), and removes the constant families.
 
 Sequential composition keeps a suffix protocol that depends on the prefix path,
-`protocol₂ : Path protocol₁ → Protocol`, and a family of suffix verifiers
+`protocol₂ : Path protocol₁ → ProtocolSpec`, and a family of suffix verifiers
 `V₂ : (path₁ : Path protocol₁) → Verifier ambient (protocol₂ path₁) StmtMid StmtOut`. The
 composed verifier has output `StmtOut`. Since no output type is indexed by a path any more,
 `splitFamily` and `OracleVerifier.splitOutputs` (`ArkLib/Interactive/Composition.lean:232` and
@@ -70,8 +70,8 @@ outputMap : StmtIn → (v : ViewTranscript protocol) →
   OracleMap (pathBundle inputOracles protocol v.path) outputOracles
 ```
 
-`PlainView`, `toPlainView` and `View` (`ArkLib/Interactive/Protocol.lean:210` and `:214`; the
-oracle `View` in `ArkLib/Interactive/Oracle/Protocol.lean:309`) are deleted, with their `split`
+`PlainView`, `toPlainView` and `View` (`ArkLib/Interactive/ProtocolSpec.lean:210` and `:214`; the
+oracle `View` in `ArkLib/Interactive/Oracle/ProtocolSpec.lean:309`) are deleted, with their `split`
 forms. The forms on `main` that already take one transcript, `Readable.Verifier.decide` and
 `Readable.OracleVerifier.decide` (`ArkLib/Interactive/Verifier.lean:79`,
 `ArkLib/Interactive/Oracle/Verifier.lean:131`), become the library forms.
@@ -90,23 +90,23 @@ A plain verifier needs no transport: its spec does not depend on the transcript.
 
 ```lean
 -- intended, not existing (ArkLib/Interactive/Reduction.lean)
-abbrev Prover (ambient : OracleSpec ι) (protocol : Protocol) (StmtIn WitIn StmtOut WitOut : Type) :=
+abbrev Prover (ambient : OracleSpec ι) (protocol : ProtocolSpec) (StmtIn WitIn StmtOut WitOut : Type) :=
   StmtIn → WitIn → ProverStrategy (unifSpec + ambient) protocol (fun _ => StmtOut × WitOut)
 
-structure Reduction (ambient : OracleSpec ι) (protocol : Protocol)
+structure Reduction (ambient : OracleSpec ι) (protocol : ProtocolSpec)
     (StmtIn WitIn StmtOut WitOut : Type) where
   prover : Prover ambient protocol StmtIn WitIn StmtOut WitOut
   verifier : Verifier ambient protocol StmtIn StmtOut
 
 -- oracle reductions have no ambient oracle (ArkLib/Interactive/Oracle/Reduction.lean)
-abbrev OracleProver (protocol : OracleProtocol)
+abbrev OracleProver (protocol : OracleProtocolSpec)
     (StmtIn : Type) (inputOracles : OracleBundle) (WitIn StmtOut : Type)
     (outputOracles : OracleBundle) (WitOut : Type) :=
   StmtIn → inputOracles.Data → WitIn →
     OracleProverStrategy unifSpec protocol
       (fun _ => OracleVerifier.Output StmtOut outputOracles × WitOut)
 
-structure OracleReduction (protocol : OracleProtocol)
+structure OracleReduction (protocol : OracleProtocolSpec)
     (StmtIn : Type) (inputOracles : OracleBundle) (WitIn : Type)
     (StmtOut : Type) (outputOracles : OracleBundle) (WitOut : Type) where
   prover : OracleProver protocol StmtIn inputOracles WitIn StmtOut outputOracles WitOut
@@ -136,7 +136,7 @@ Adversarial provers keep an arbitrary output type. Record D12 restricts soundnes
 
 ### 4. Send-then and public-coin wrappers (rework 9)
 
-**Send-then.** A protocol whose prover first sends a header `h : H` that fixes the shape and the
+**Send-then.** A protocol whose prover first sends a header `h : H` that fixes the protocol spec and the
 witness type of the rest is a message followed by a family of reductions:
 
 ```lean
@@ -164,7 +164,7 @@ An oracle protocol becomes a plain protocol by sending every oracle message in t
 
 ```lean
 -- intended, not existing (ArkLib/Interactive/Oracle/ToPlain.lean)
-def OracleProtocol.toPlain : OracleProtocol → Protocol      -- by recursion on the tree
+def OracleProtocolSpec.toPlain : OracleProtocolSpec → ProtocolSpec      -- by recursion on the tree
 theorem toPlain_message : (message X rest).toPlain = .message X (fun x => (rest x).toPlain)
 theorem toPlain_oracle : (oracle X I rest).toPlain = .message X (fun _ => rest.toPlain)
 theorem toPlain_challenge : (challenge C rest).toPlain = .challenge C rest.toPlain
@@ -172,17 +172,17 @@ theorem toPlain_challenge : (challenge C rest).toPlain = .challenge C rest.toPla
 def OracleVerifier.toPlain (V : OracleVerifier protocol StmtIn StmtOut ins outs) :
     Verifier []ₒ protocol.toPlain (StmtIn × ins.Data) (OracleVerifier.Output StmtOut outs)
 
-def OracleProtocol.routeChallenges (protocol : OracleProtocol) :
+def OracleProtocolSpec.routeChallenges (protocol : OracleProtocolSpec) :
     QueryImpl (([]ₒ : OracleSpec PEmpty.{1}) + challengeSpec plainRoles protocol.toPlain)
       (OracleComp (challengeSpec oracleRoles protocol))
 ```
 
 An oracle message becomes a message whose continuation ignores its value. Hence `toPlain`
-respects the fixed premise that oracle messages never select shape. Because `OracleVerifier` has
+respects the fixed premise that oracle messages never select protocol spec. Because `OracleVerifier` has
 no ambient oracle
 ([implementation notes, entry 29](IMPLEMENTATION-NOTES.md#29-oracle-reductions-have-no-ambient-oracle)),
 `OracleVerifier.toPlain` produces a plain verifier over the empty ambient spec `[]ₒ`, and
-`OracleProtocol.routeChallenges` routes `[]ₒ + challengeSpec plainRoles protocol.toPlain` into the
+`OracleProtocolSpec.routeChallenges` routes `[]ₒ + challengeSpec plainRoles protocol.toPlain` into the
 oracle protocol's challenge spec by erasing each plain challenge node. `OracleVerifier.toPlain`
 answers the oracle queries of `verify` from the input data and the message values, with
 `simulateQ` and `OracleBundle.answer`, and computes the output data with `(V.outputMap stmt v).f`
@@ -244,7 +244,7 @@ for.
 
 ## Rationale
 
-**The casts.** On `main` the output type is indexed by the shape path, and a run produces a
+**The casts.** On `main` the output type is indexed by the path of the protocol spec, and a run produces a
 transcript whose path is computed from it. Composition splits the appended path with
 `Path.split` (`splitFamily` reads its output there), while runs split transcripts with
 `Generic.Transcript.split` and map views with `Generic.Transcript.mapMoves`. The two give equal
@@ -292,7 +292,7 @@ equivalence. The legacy layer has used this route for special soundness.
 ## Consequences
 
 - Record D3's decision typing and record D6's path-indexed output family are replaced once
-  reworks 2 and 3 merge. So is the section "Verifier outputs are indexed by the shape path" in
+  reworks 2 and 3 merge. So is the section "Verifier outputs are indexed by the path of the protocol spec" in
   [IMPLEMENTATION-NOTES.md](IMPLEMENTATION-NOTES.md). Those records keep their other decisions.
 - `Outcome` (`ArkLib/Interactive/Execution.lean:127`) loses its path-indexed output family.
 - About 100 files change in each of reworks 2 and 3, and about 60 in rework 4 (estimates from

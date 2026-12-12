@@ -229,7 +229,7 @@ it through `toPlain` (record D11). It is one more extraction interface in the se
 
 - **A strategy at a challenge node is a continuation.** On `main`,
   `ProverStrategy.challenge_eq` (`ArkLib/Interactive/Prover.lean:106`) unfolds the strategy at
-  `Protocol.challenge C rest` to `OracleComp ambient ((c : C) → ProverStrategy ambient rest …)`.
+  `ProtocolSpec.challenge C rest` to `OracleComp ambient ((c : C) → ProverStrategy ambient rest …)`.
   The slot runs before the challenge is known and returns a function of the challenge. Record D9,
   section 4, observes that applying this function to a second challenge is rewinding to that
   node, and that quantum provers do not allow it.
@@ -274,19 +274,19 @@ oracle, `rewindSpec`.
 -- intended, not existing (ArkLib/Interactive/Security/Rewinding/Spec.lean)
 /-- A recorded visit to a challenge node. `id` tells apart visits to the same node, which
 differ in the challenges before it. -/
-structure Handle (protocol : Protocol) where
+structure Handle (protocol : ProtocolSpec) where
   node : ChallengeNode plainRoles protocol
   id : ℕ
 
 /-- A challenge for every challenge node. A resume reads it at the handle's node and at every
 later challenge node of the new run. -/
-abbrev ChallengeScript (protocol : Protocol) :=
+abbrev ChallengeScript (protocol : ProtocolSpec) :=
   (n : ChallengeNode plainRoles protocol) → challengeSpec plainRoles protocol n
 
 /-- What a resume returns: the completed transcript, the prover's output, the verdict, the
 ambient queries of the prover and of the verifier during the resume, and the handles recorded at
 the challenge nodes after the resumed one. -/
-structure Resumed (ambient : OracleSpec ι) (protocol : Protocol) (Out StmtOut : Type) where
+structure Resumed (ambient : OracleSpec ι) (protocol : ProtocolSpec) (Out StmtOut : Type) where
   transcript : Transcript protocol
   out : Out
   verdict : Option StmtOut
@@ -296,14 +296,14 @@ structure Resumed (ambient : OracleSpec ι) (protocol : Protocol) (Out StmtOut :
 
 /-- One query, `(h, script)`: resume handle `h` under `script`. The answer is `none` when `h`
 names no recorded visit, or when the resumed run fails. -/
-def rewindSpec (ambient : OracleSpec ι) (protocol : Protocol) (Out StmtOut : Type) :
+def rewindSpec (ambient : OracleSpec ι) (protocol : ProtocolSpec) (Out StmtOut : Type) :
     OracleSpec (Handle protocol × ChallengeScript protocol) :=
   fun _ => Option (Resumed ambient protocol Out StmtOut)
 ```
 
-`ChallengeNode` (`ArkLib/Interactive/Protocol.lean:233`) and `challengeSpec` (`:260`) exist on
+`ChallengeNode` (`ArkLib/Interactive/ProtocolSpec.lean:233`) and `challengeSpec` (`:260`) exist on
 `main`. A challenge node records the prover messages before it but not the challenges, because a
-challenge never branches the tree (`Protocol.challenge`, `Protocol.lean:101`). Two visits to one
+challenge never branches the tree (`ProtocolSpec.challenge`, `ProtocolSpec.lean:101`). Two visits to one
 node with different earlier challenges are different visits, hence the `id`.
 
 **The main run supplies the first handles.** The extraction experiment runs the adversary once,
@@ -399,7 +399,7 @@ honest distribution of the run, which is the model's outcome.
 
 ```lean
 -- intended, not existing
-abbrev RewindingExtractor (ambient : OracleSpec ι) (protocol : Protocol)
+abbrev RewindingExtractor (ambient : OracleSpec ι) (protocol : ProtocolSpec)
     (StmtIn Out StmtOut WitIn : Type) :=
   StmtIn → (Transcript protocol × Out × Option StmtOut) →
     (proverLog verifierLog : QueryLog ambient) → List (Handle protocol) →
@@ -467,7 +467,7 @@ docstrings state them only once proved.
 
 Targets 2 to 4 assume the following hypotheses, and fail without them:
 
-- the protocol has fixed shape, with challenge rounds indexed by `Fin μ` and challenge sets `Cᵢ`;
+- the protocol has fixed protocol spec, with challenge rounds indexed by `Fin μ` and challenge sets `Cᵢ`;
 - in the main run, the challenges are independent and uniform on each `Cᵢ`, and independent of
   the frozen prover world. The finder's challenges are not of this form: the finder draws them
   with independent private coins that drive an adaptive query schedule. VCVio's threshold
@@ -585,10 +585,10 @@ needs no well-formedness side condition on extractors.
 
 Questions for the maintainer, mostly about rewinding:
 
-1. **Variable shape.** VCVio's threshold finder indexes rounds by `Fin n` with a fixed challenge
+1. **Variable protocol spec.** VCVio's threshold finder indexes rounds by `Fin n` with a fixed challenge
    set per round. In the interaction layer a message can change the rest of the protocol, and the
    challenge nodes and their types then depend on the path. Either the tree extractor is stated for
-   fixed-shape protocols first, or the finder is generalized to `ChallengeNode`-indexed trees.
+   fixed-protocol spec protocols first, or the finder is generalized to `ChallengeNode`-indexed trees.
 2. **Root restart.** Whether a root restart operation is wanted for worlds that are not frozen,
    and which worlds those would be.
 3. **A computable harness.** The harness compares nodes with classical decidable equality.

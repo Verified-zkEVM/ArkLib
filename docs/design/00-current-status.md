@@ -24,22 +24,22 @@ results:
 - measured extraction stages: operation-count budgets for the named backward witness maps, and
   the measured form of the straight-line theorem, which bounds the operation counts of its
   extractor;
-- the relative Sumcheck with soundness, completeness, round-by-round soundness, and a computable
+- the Sumcheck with soundness, completeness, round-by-round soundness, and a computable
   verifier and honest provers.
 
 The knowledge, state-restoration and measured-extraction results are generic definitions and
 theorems. Sum-check, checked Sum-check, the zero-check reduction and the zero-check are
 round-by-round knowledge sound with witness `Unit`, which follows from their round-by-round
-soundness (`Sumcheck.Relative.Summand.sumcheck_rbrKnowledgeSoundness`,
-`Sumcheck.Relative.Summand.zeroCheckReduction_rbrKnowledgeSoundness` in
-`Sumcheck/Relative/ZeroCheck.lean`, and the checked and zero-check forms in
-`Sumcheck/Relative/Checked.lean`). FRI is round-by-round knowledge sound with a computable
-extractor (`Fri.Choreo.fri_rbrKnowledgeSoundness`), and batched FRI is round-by-round knowledge
+soundness (`Sumcheck.Summand.sumcheck_rbrKnowledgeSoundness`,
+`Sumcheck.Summand.zeroCheckReduction_rbrKnowledgeSoundness` in
+`Sumcheck/ZeroCheck.lean`, and the checked and zero-check forms in
+`Sumcheck/Checked.lean`). FRI is round-by-round knowledge sound with a computable
+extractor (`Fri.fri_rbrKnowledgeSoundness`), and batched FRI is round-by-round knowledge
 sound with an extractor that decodes the input words noncomputably
-(`Fri.Choreo.batchedFri_rbrKnowledgeSoundness`). The interaction-layer Sumcheck used to
+(`Fri.batchedFri_rbrKnowledgeSoundness`). The interaction-layer Sumcheck used to
 instantiate the knowledge notions by transfer from the legacy layer; a PR of 2026-12-10 removed
 those transfers with the rest of the old interaction-layer Sumcheck. FRI also has a measured
-knowledge state function (`Fri.Choreo.friMeasuredKnowledgeStateFunction`), whose composed
+knowledge state function (`Fri.friMeasuredKnowledgeStateFunction`), whose composed
 extraction program fits the budget `extractCostBound n s d d`.
 Two forms of one implication derive plain (not round-by-round) knowledge soundness from the
 round-by-round theorems. A test applies `Choreo.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness`
@@ -155,7 +155,7 @@ core counterpart or records why it was retired.
 
 | Area | Modules under `Interactive/` | Landed in |
 |---|---|---|
-| Signatures, protocol trees, transcripts and outcomes | `Signature`, `Protocol`, `Transcript` | #1473, #1564 |
+| Signatures, protocol trees, transcripts and outcomes | `Signature`, `ProtocolSpec`, `Transcript` | #1473, #1564 |
 | Provers, passive verifiers and plain execution | `Reduction`, `Execution`, `OracleVerifier` | #1473 |
 | Sequential composition | `Composition` | #1473 |
 | Finite heterogeneous stage chains | `StageChain` | #1477 |
@@ -182,7 +182,7 @@ Oracle bundles, their constructors and the oracle maps between them are in
 [`ArkLib/Relation/OracleBundle.lean`](../../ArkLib/Relation/OracleBundle.lean), beside
 `OracleInterface`, because they depend on no protocol tree.
 
-FRI on the interaction layer is written as `Choreo` scripts in `ArkLib/ProofSystem/Fri/Choreo/`
+FRI on the interaction layer is written as `Choreo` scripts in `ArkLib/ProofSystem/Fri/`
 ([D17](interaction-rebuild/D17-fri.md)). The whole protocol is one `protocol` block, `fri`, that
 repeats the fold rounds and then runs the final fold and the query round. `fri_completeness`
 (#1737) proves perfect completeness on codewords for every challenge oracle. `fri_rbrSoundness`
@@ -201,9 +201,9 @@ word on the first positions at which every fold check passes, following the reco
 GMW25, Corollary 5.6. Its recovery lemma states agreement on the passing positions, without the
 corollary's binding. The proof does not use the legacy FRI specification either. The extractor,
 scan and interpolation together, is also a measured program over the arithmetic instruction set
-with a per-kind instruction budget (`Fri.Choreo.extractBudgetedProgram`,
+with a per-kind instruction budget (`Fri.extractBudgetedProgram`,
 [D17, section 8.6](interaction-rebuild/D17-fri.md#86-what-is-not-proved)). The measured state
-function `Fri.Choreo.friMeasuredKnowledgeStateFunction` pairs a named state function for `fri`
+function `Fri.friMeasuredKnowledgeStateFunction` pairs a named state function for `fri`
 with a guarded leaf with its stage programs, and carries that program as its only charged stage
 (
 [D17, section 8.7](interaction-rebuild/D17-fri.md#87-the-measured-state-function)). Its stage
@@ -213,7 +213,7 @@ knowledge theorem for `fri` with this extractor and budget is intended, not exis
 straight-line form would apply `Choreo.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness`
 (#1768). The Choreo state-restoration theorem (#1765) has no measured form yet.
 
-Batched FRI on the interaction layer is in `ArkLib/ProofSystem/Fri/Choreo/Batched/`
+Batched FRI on the interaction layer is in `ArkLib/ProofSystem/Fri/Batched/`
 ([D17, section 9](interaction-rebuild/D17-fri.md#9-batched-fri), #1737). The block `batchedFri`
 runs the batching round and then `fri`. The batching round sends a seed `x`, and FRI runs on the
 virtual combined word `∑ i, G x i • f i` for a generator `G`. `batchedFri_completeness` proves
@@ -230,7 +230,7 @@ At the batching round the extractor ignores the polynomial that FRI's extractor 
 combined word and decodes the input words with `Classical.epsilon`. A computable decoder for the input words is intended, not existing. No
 theorem uses legacy batched FRI.
 
-Binary Basefold on the interaction layer is in `ArkLib/ProofSystem/Binius/BinaryBasefold/Choreo/`
+Binary Basefold on the interaction layer is in `ArkLib/ProofSystem/Binius/BinaryBasefold/`
 ([D18](interaction-rebuild/D18-binary-basefold.md)). The block `basefold` runs `k` blocks of `ϑ`
 Sum-check rounds, each ending in a commitment, then the last block, the final check
 `s' = eq̃(r, r') · c` and the query phase. `basefold_perfectlyComplete` and
@@ -247,7 +247,7 @@ error `(1/2 + 1/(2 · 2^R))^γ` (D18, section 7). No module of the block imports
 Basefold specification or the legacy layer.
 
 Spartan for R1CS on the interaction layer is written as `Choreo` scripts in
-`ArkLib/ProofSystem/Spartan/Choreo/` ([D19](interaction-rebuild/D19-spartan.md), #1760). The
+`ArkLib/ProofSystem/Spartan/` ([D19](interaction-rebuild/D19-spartan.md), #1760). The
 whole protocol is one `protocol` block, `Spartan.spartan`, with seven lines: the prover sends its
 witness as an oracle (`Choreo.attachWitness`), then the zero-check round, the first Sum-check, the
 row values, the batching challenge, the second Sum-check and the final check run in order.
@@ -270,8 +270,8 @@ same error and fresh uniform challenges. Its extractor `spartanStraightLineExtra
 `OracleVerifier.classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundness` to the state function
 of `spartan_extractAlong`.
 
-Sumcheck on the interaction layer is the relative Sumcheck in
-[`ArkLib/ProofSystem/Sumcheck/Relative/`](../../ArkLib/ProofSystem/Sumcheck/Relative/), which
+Sumcheck on the interaction layer is the Sumcheck in
+[`ArkLib/ProofSystem/Sumcheck/`](../../ArkLib/ProofSystem/Sumcheck/), which
 record [D14](interaction-rebuild/D14-sumcheck-summands.md) describes. The frozen Sumcheck
 interaction layer under `ArkLib/ProofSystem/Sumcheck/Interaction/` was deleted first; its last
 version is at commit
@@ -283,10 +283,10 @@ core contained and lists the modules under `ArkLib/ProofSystem/Sumcheck/` that s
 
 | Result | Evidence | Landed in |
 |---|---|---|
-| Relative Sumcheck at CompPoly carriers: one `Choreo` round per variable and the `k`-round chain, with perfect completeness and, over a finite integral domain `R` with uniform challenges, RBR soundness and soundness with error `k * deg` over the size of `R`; the chain outputs its final claim for a downstream check | since #1731, the theorems of the next row over `oracleSummand` | #1719 |
-| Relative Sumcheck over any summand (`Summand`: public statement, oracles and the law `poly_fix`), with the same completeness and soundness theorems for every summand; each round sends its polynomial in the clear; plain Sumcheck is `oracleSummand` ([D14](interaction-rebuild/D14-sumcheck-summands.md)) | `Summand.round` in `Sumcheck/Relative/` (#1731); the loop `Summand.sumcheck` with `Summand.sumcheck_completeness`, `Summand.sumcheck_rbrSoundness`, `Summand.sumcheck_soundness` and `Summand.sumcheck_rbrKnowledgeSoundness` in `Sumcheck/Relative/Loop.lean` (this branch, which replaces the stage chain `Summand.chain` of #1731) | #1731, this branch |
-| Sum-check with its final check and the zero-check as `Choreo` protocol blocks: `Summand.checkedSumcheck` runs the loop and then `FinalEval.finalCheck`; `Summand.zeroCheck` runs `zeroCheckReduction` (`drawEqPoint`, which draws `τ`, then the loop over `G.eqWeighted`) and then the final check. The two blocks and `zeroCheckReduction` are perfectly complete and round-by-round sound, sound and round-by-round knowledge sound, with the errors composed by `Choreo.rbrSoundness_bind` and `Choreo.rbrKnowledgeSoundness_bind` | `Summand.checkedSumcheck_completeness`, `checkedSumcheck_rbrSoundness`, `checkedSumcheck_soundness`, `checkedSumcheck_rbrKnowledgeSoundness`, and the same four for `zeroCheck`, in `Sumcheck/Relative/Checked.lean`; the same four for `zeroCheckReduction` in `Sumcheck/Relative/ZeroCheck.lean` | this branch |
-| Summand combinators: the product `Summand.mul` of two summands with independent oracles, and the summand `c · eq(τ, ·) · G` of zero-checks and Spartan's first Sumcheck (`Summand.eqWeighted`) for the Boolean domain, with the computable `eq` polynomial, its correspondence with `MvPolynomial.eqPolynomial`, its value, its degree bound `1` and its first variable fixed; both get the security theorems of `Summand` ([D14](interaction-rebuild/D14-sumcheck-summands.md) section 6, items 1 and 5) | `Summand.mul`, `Summand.mem_mul_language`, `Summand.eqWeighted`, `Summand.mem_eqWeighted_language`, `Summand.IsFixInvariant.eqWeighted` in `Sumcheck/Relative/Summand.lean`; `CMvPolynomial.eqPolynomial`, `CMvPolynomial.fromCMvPolynomial_eqPolynomial`, `CMvPolynomial.eval_eqPolynomial`, `CMvPolynomial.degreeOf_eqPolynomial_le`, `CMvPolynomial.partialEvalFirst_eqPolynomial` in `ToCompPoly/Multivariate/Eq.lean`; `ArkLibTest/ProofSystem/Sumcheck/Relative/Combinators.lean` | this branch |
+| Sumcheck at CompPoly carriers: one `Choreo` round per variable and the `k`-round chain, with perfect completeness and, over a finite integral domain `R` with uniform challenges, RBR soundness and soundness with error `k * deg` over the size of `R`; the chain outputs its final claim for a downstream check | since #1731, the theorems of the next row over `oracleSummand` | #1719 |
+| Sumcheck over any summand (`Summand`: public statement, oracles and the law `poly_fix`), with the same completeness and soundness theorems for every summand; each round sends its polynomial in the clear; plain Sumcheck is `oracleSummand` ([D14](interaction-rebuild/D14-sumcheck-summands.md)) | `Summand.round` in `Sumcheck/` (#1731); the loop `Summand.sumcheck` with `Summand.sumcheck_completeness`, `Summand.sumcheck_rbrSoundness`, `Summand.sumcheck_soundness` and `Summand.sumcheck_rbrKnowledgeSoundness` in `Sumcheck/Loop.lean` (this branch, which replaces the stage chain `Summand.chain` of #1731) | #1731, this branch |
+| Sum-check with its final check and the zero-check as `Choreo` protocol blocks: `Summand.checkedSumcheck` runs the loop and then `FinalEval.finalCheck`; `Summand.zeroCheck` runs `zeroCheckReduction` (`drawEqPoint`, which draws `τ`, then the loop over `G.eqWeighted`) and then the final check. The two blocks and `zeroCheckReduction` are perfectly complete and round-by-round sound, sound and round-by-round knowledge sound, with the errors composed by `Choreo.rbrSoundness_bind` and `Choreo.rbrKnowledgeSoundness_bind` | `Summand.checkedSumcheck_completeness`, `checkedSumcheck_rbrSoundness`, `checkedSumcheck_soundness`, `checkedSumcheck_rbrKnowledgeSoundness`, and the same four for `zeroCheck`, in `Sumcheck/Checked.lean`; the same four for `zeroCheckReduction` in `Sumcheck/ZeroCheck.lean` | this branch |
+| Summand combinators: the product `Summand.mul` of two summands with independent oracles, and the summand `c · eq(τ, ·) · G` of zero-checks and Spartan's first Sumcheck (`Summand.eqWeighted`) for the Boolean domain, with the computable `eq` polynomial, its correspondence with `MvPolynomial.eqPolynomial`, its value, its degree bound `1` and its first variable fixed; both get the security theorems of `Summand` ([D14](interaction-rebuild/D14-sumcheck-summands.md) section 6, items 1 and 5) | `Summand.mul`, `Summand.mem_mul_language`, `Summand.eqWeighted`, `Summand.mem_eqWeighted_language`, `Summand.IsFixInvariant.eqWeighted` in `Sumcheck/Summand.lean`; `CMvPolynomial.eqPolynomial`, `CMvPolynomial.fromCMvPolynomial_eqPolynomial`, `CMvPolynomial.eval_eqPolynomial`, `CMvPolynomial.degreeOf_eqPolynomial_le`, `CMvPolynomial.partialEvalFirst_eqPolynomial` in `ToCompPoly/Multivariate/Eq.lean`; `ArkLibTest/ProofSystem/Sumcheck/Combinators.lean` | this branch |
 
 `Summand.sumcheck D k` reduces a claim with `k` variables left to a claim with none. It is a
 `protocol` block whose body is one `repeat downward` line over `Summand.round`. Each round sends
@@ -308,7 +308,7 @@ claim, and the rejection of a cheating first message and of a changed second mes
 
 The legacy Sum-check had a computable honest prover (`Impl/Projection` from #1243 and
 `Impl/OracleProver`). The legacy Spartan was its only client, and both modules are deleted with
-it. `Impl/IndexedProjection` keeps the CompPoly enumeration of round polynomials that the relative
+it. `Impl/IndexedProjection` keeps the CompPoly enumeration of round polynomials that the
 Sumcheck uses. Optimized multilinear algorithms remain separate work.
 
 **Composition.** `Composition.lean` appends provers, samplers and passive verifiers. The composed
@@ -355,7 +355,7 @@ keep their indices in `Type`; ArkLib accepts both restrictions as upstream limit
 
 The deleted Sumcheck interaction layer applied the old composition theorem in
 [`Sumcheck/Interaction/Composition`](https://github.com/Verified-zkEVM/ArkLib/blob/7cd7828303ca4077dcad586709e604a062d9b57e/ArkLib/ProofSystem/Sumcheck/Interaction/Composition.lean).
-The relative Sumcheck does not use it. It composes its rounds as a stage chain, and its soundness
+The Sumcheck does not use it. It composes its rounds as a stage chain, and its soundness
 proofs go through round-by-round soundness.
 
 ### Interaction-layer security
@@ -380,9 +380,9 @@ old-layer security modules to these modules.
 
 **Round-by-round soundness.** A false statement can be accepted only if some challenge node on the
 run's path turns the round-by-round state from false to true. `Implications` bounds soundness by
-the supremum, over shape paths, of the sum of the node errors along the path. The bounds apply to
+the supremum, over paths of the protocol spec, of the sum of the node errors along the path. The bounds apply to
 any lawful monad with distribution semantics, and the run may lose mass in a subprobability monad.
-`Sumcheck.Relative.Summand.sumcheck_soundness` applies `Choreo.soundness_of_rbrSoundness_le`.
+`Sumcheck.Summand.sumcheck_soundness` applies `Choreo.soundness_of_rbrSoundness_le`.
 
 **Knowledge state functions.** A `KnowledgeStateFunction` carries intermediate witnesses and names,
 at every move, a backward map from a witness after the move to a witness before it.
@@ -396,7 +396,7 @@ round-by-round knowledge soundness implies classical straight-line knowledge sou
 (`Verifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness`,
 `OracleVerifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness`, and their `With` forms for
 a given state function). The error is the one of `Verifier.soundness_of_rbrSoundness`: the
-supremum, over shape paths, of the sum of the node errors along the path. The extractor
+supremum, over paths of the protocol spec, of the sum of the node errors along the path. The extractor
 (`KnowledgeStateFunction.straightLineExtractor`, `oracleStraightLineExtractor`) decodes the
 prover's output witness and runs the backward maps of the state function along the transcript,
 with no rewinding, coins or queries. It is computable when the backward maps and the map `decode`
@@ -480,7 +480,7 @@ through state restoration (`Verifier.fiatShamir_knowledgeSoundness_of_rbrKnowled
 rewinding design. The `privateCoins` forms are the only randomized-adversary state-restoration
 results; coin sampling interleaved with oracle queries is not covered. No protocol under
 `ArkLib/ProofSystem/` instantiates the state-restoration certificates yet, and FRI
-(`Fri.Choreo.friMeasuredKnowledgeStateFunction`) is the only protocol with measured extraction
+(`Fri.friMeasuredKnowledgeStateFunction`) is the only protocol with measured extraction
 stages; the other clients are the acceptance examples. An end-to-end measured straight-line
 theorem for FRI is intended, not existing. The Choreo state-restoration theorem has no measured
 form yet. Probability bounds use small moves
@@ -521,7 +521,7 @@ ring switching, Hachi and others) use this layer; their status is on the public
   Fiat–Shamir skeleton (#1368) were removed; state restoration now exists only in the interaction layer.
 
 These legacy results do not relate the legacy-layer and interaction-layer security games. No
-theorem relates the relative Sumcheck to the legacy Sumcheck verifier; the earlier
+theorem relates the Sumcheck to the legacy Sumcheck verifier; the earlier
 `Sumcheck.LegacyEquivalence` did this for the removed compatibility verifier.
 
 The preserved `archive/oracle-reduction-v2-pre-split` branch contains the earlier interaction-layer

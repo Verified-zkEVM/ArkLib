@@ -45,8 +45,8 @@ This directory contains various utility scripts for the ArkLib project.
   verifier, and the uniform sampler draws the challenges, from fixed numbers or from `IO.rand`. It
   checks an honest run with its accumulator and quotient, the sign fixture of design record D20
   section 3.5, a rejection under a changed batching challenge, and random honest runs.
-- **`SumcheckRuntime.lean`** (`lake exe sumcheck-runtime`) - Compiled checks of the relative
-  Sumcheck chain (`Sumcheck.Relative`) over `ZMod 17`, with CompPoly round messages and inputs. The
+- **`SumcheckRuntime.lean`** (`lake exe sumcheck-runtime`) - Compiled checks of the
+  Sumcheck chain (`Sumcheck`) over `ZMod 17`, with CompPoly round messages and inputs. The
   honest provers run against the chain verifier with challenge handlers that answer fixed values
   and log them. It emits nine checks: Horner evaluation, the grid sum and final value of a
   quadratic input, the honest first message, an accepting honest run, a run with the distinct

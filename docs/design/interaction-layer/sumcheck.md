@@ -5,15 +5,15 @@
 A PR of 2026-12-10 removed the interaction-layer Sum-check that the rest of this page describes:
 38 modules under `ArkLib/ProofSystem/Sumcheck/` (among them `Indexed`, `Interval*`, `Computable*`,
 `Execution`, `Legacy*`, `Soundness` and `RoundByRound`) and the 18 test files under
-`ArkLibTest/ProofSystem/Sumcheck/` that tested them. The relative Sum-check in
-[`ArkLib/ProofSystem/Sumcheck/Relative/`](../../../ArkLib/ProofSystem/Sumcheck/Relative) replaces
+`ArkLibTest/ProofSystem/Sumcheck/` that tested them. The Sum-check in
+[`ArkLib/ProofSystem/Sumcheck/`](../../../ArkLib/ProofSystem/Sumcheck) replaces
 them. Design record [D14](../interaction-rebuild/D14-sumcheck-summands.md) describes it:
-`Sumcheck.Relative.Summand.round` is one round over a summand presented by public statements and
-oracles, the loop `Sumcheck.Relative.Summand.sumcheck` runs `k` rounds, and
+`Sumcheck.Summand.round` is one round over a summand presented by public statements and
+oracles, the loop `Sumcheck.Summand.sumcheck` runs `k` rounds, and
 `sumcheck_completeness`, `sumcheck_rbrSoundness` and `sumcheck_soundness` give its security.
 
 These modules under `ArkLib/ProofSystem/Sumcheck/` stay, because the legacy Binius and
-ring-switching developments or the relative Sum-check import them, because the blueprint cites
+ring-switching developments or the Sum-check import them, because the blueprint cites
 them (`Spec/General`, which no module except the generated umbrella `ArkLib.lean` imports, and
 `Spec/SingleRound`), or because they prove
 facts about the legacy specification: `Domain`, `Impl/IndexedProjection`, `Impl/Representation`,
@@ -25,10 +25,10 @@ removed them. The tests `CompositionCertificates`, `LegacyVerifier`,
 `LegacyVerifier` now builds the legacy two-message transcript locally, since its former source
 `LegacyEquivalence` is removed.
 
-Two clients of the removed modules moved to the relative Sum-check:
+Two clients of the removed modules moved to the Sum-check:
 
 - `scripts/SumcheckRuntime.lean` (`lake exe sumcheck-runtime`) runs the honest prover of the
-  two-round relative loop over `ZMod 17` against its verifier, with challenge handlers that answer
+  two-round loop over `ZMod 17` against its verifier, with challenge handlers that answer
   fixed values and log them. It checks Horner evaluation, the grid sum and final value of the
   quadratic `x² + 3xy + 2y² + 5` over `{0, 1, 2}`, the honest first message, an accepting honest
   run, a run with the distinct challenges `4` and `5` that ends at `q(4, 5) = 12` and logs
@@ -36,7 +36,7 @@ Two clients of the removed modules moved to the relative Sum-check:
   second message. `ArkLibTest/ProofSystem/Sumcheck/Runtime.lean` proves that the runtime's initial
   claim is true and its false claim is false, and states the loop's soundness at that instance.
 - `ArkLibTest/Interactive/Security/RoundByRoundTree.lean` proves the round-by-round soundness of
-  the relative loop through `RBRSoundnessTree`, where it used the removed `indexedVerifier`
+  the loop through `RBRSoundnessTree`, where it used the removed `indexedVerifier`
   before.
 
 The rest of this page records the design of the removed modules and their migration from the old
@@ -102,7 +102,7 @@ relation.
 | Module | Contents |
 |---|---|
 | `SingleRound` | One round: an oracle node for the round message, then one challenge in `R`. `round` is the round at `R⦃≤ deg⦄[X]`; at any message carrier `M` with evaluation `eval` the round is `Interpreted.protocol R M eval 1`. |
-| `Protocol` | `protocolOn R M eval n` and its instance `protocol R deg n`, the `n`-fold replication of the round; the honest prover as a fold with `pure` moves. |
+| `ProtocolSpec` | `protocolOn R M eval n` and its instance `protocol R deg n`, the `n`-fold replication of the round; the honest prover as a fold with `pure` moves. |
 | `Execution` | The verifier `verifierOn` over any message carrier, and its instance `verifier`: the legacy decision fold on the view's challenges, with message queries routed to oracle nodes. Closed forms of runs; the round check `roundCheck` and its accept and reject equations. |
 | `Completeness` | Perfect completeness of the interaction-layer honest prover, proved directly, for every challenge implementation. |
 | `LegacyEquivalence` | The equivalence with the embedded legacy verifier, and the transport of every security notion along it. |
@@ -117,15 +117,15 @@ relation.
 | `Indexed` | The interaction-layer indexed verifier, whose verdict and decision are the interval fold ending at the last round, its actual-run equation, the state function and interaction-layer local-to-global soundness proof. |
 | `Soundness` | `indexedVerifier` full-run, arbitrary-list and injective corollaries; actual-run committed and randomized bounds in probability and measure form. |
 | `DomainEquivalence` | Agreement of the honest projected polynomials and sum relations with the injective legacy `Spec` representation, full-run verdict and oracle-program equations, and honest interval output correspondence. |
-| `Protocol`, `Fold` | Prover folds over any message carrier, and passive final checks that abbreviate the interpreted checks at polynomial evaluation and use their actual-run and bundle-answer equations. |
+| `ProtocolSpec`, `Fold` | Prover folds over any message carrier, and passive final checks that abbreviate the interpreted checks at polynomial evaluation and use their actual-run and bundle-answer equations. |
 | `Interval`, `IntervalExecution` | Arbitrary endpoints, public midpoint transport, and one-round and empty-run equations. |
 | `IntervalCompleteness`, `IntervalAdaptive` | Support, perfect and measure completeness for every bounded interval and adaptive statement-dependent challenges. |
 | `IntervalSoundness`, `IntervalRoundSoundness` | Interaction-layer suffix RBR soundness, implication bounds, list/injective forms, full-run identity and actual one-round bounds at every variable position. |
 | `FoldComposition`, `BehaviorComposition` | Append equations for generic folds and public intervals, preserving every prover effect, private output and arbitrary original behavior. |
 | `Projection`, `Behavior` | Derived projected handlers, closed execution and the unit-query bound `projectedQuery_isChargeBound`; retained arbitrary original behavior and its final evaluation relation. The polynomial soundness theorems require polynomial input data and do not apply to arbitrary behavior. |
-| `InterpretedPath`, `Interpreted`, `InterpretedExecution` | Shape paths, transcript heads and tails, head queries, tail lifts and views for generic message trees, shared with `Tree`, `Indexed` and the legacy route; passive verification for generic message representations, the carrier transport of provers and challenge implementations (`transportFocal`, its constant-output instance `transportProver`, `transportDraw`), and effect-preserving execution interpretation. The polynomial fold in `Fold` abbreviates this verification at polynomial evaluation. |
+| `InterpretedPath`, `Interpreted`, `InterpretedExecution` | Paths of the protocol spec, transcript heads and tails, head queries, tail lifts and views for generic message trees, shared with `Tree`, `Indexed` and the legacy route; passive verification for generic message representations, the carrier transport of provers and challenge implementations (`transportFocal`, its constant-output instance `transportProver`, `transportDraw`), and effect-preserving execution interpretation. The polynomial fold in `Fold` abbreviates this verification at polynomial evaluation. |
 | `ComputableProjection`, `ComputableInterval`, `ComputableSoundness` | The connection from the CompPoly enumeration of `Impl/IndexedProjection` to the indexed projection, concrete honest interval folds, execution interpretation, completeness and interaction-layer suffix soundness. |
-| `LegacyProtocol`, `Execution`, `Completeness` | Compatibility honest prover, decision, closed-form runs and direct completeness. |
+| `LegacyProtocolSpec`, `Execution`, `Completeness` | Compatibility honest prover, decision, closed-form runs and direct completeness. |
 | `LegacyProjection`, `Composition` | Separate legacy projection and decision-fold comparisons. |
 | `LegacyEquivalence`, `LegacySoundness`, `LegacyCompleteness` | Separate execution and security comparisons with embedded legacy Sumcheck. |
 | `Knowledge`, `RoundByRound` | Compatibility knowledge and round-by-round transfers. |
@@ -375,7 +375,7 @@ two-coordinate indexed sum. Axiom checks permit only `propext`, `Classical.choic
 
 | File | Checks |
 |---|---|
-| `Protocol`, `Execution`, `Completeness` | Shape, closed-form runs, zero rounds, a bad first round followed by an honest round, completeness. |
+| `ProtocolSpec`, `Execution`, `Completeness` | Shape, closed-form runs, zero rounds, a bad first round followed by an honest round, completeness. |
 | `LegacyEquivalence` | Legacy prover runs, rejection agreement of the two decisions, zero rounds. |
 | `SingleRound` | One-round runs: accepting, rejecting, a dishonest message that passes, distributions of one-round runs; the sum of `X` over `{0, 1}`. |
 | `Soundness` | Soundness against any one-round prover; a soundness bound over `ZMod 17`; exact probabilities over `ZMod 5`; the adaptive message's endpoint and hit facts; the exclusion of `X ^ 2` from the degree-one carrier. |
@@ -993,14 +993,14 @@ sum. These proofs do not call the compatibility security theorems.
 |---|---|---|
 | `Sumcheck.Interaction.SingleRound.executeCore_projected_of_relationRound`, `ArkLib/ProofSystem/Sumcheck/Interaction/ProjectionTransport.lean:27` | C/Projection.lean: `Sumcheck.simulateQ_projectedInput; projectedExecute_closed; projectedExecute_related` | equivalent |
 
-### Production: Protocol
+### Production: ProtocolSpec
 
 | Exact source | Exact target | Status |
 |---|---|---|
 | `Sumcheck.Interaction.Native.Core.messageInterface`, `ArkLib/ProofSystem/Sumcheck/Interaction/Protocol.lean:35` | C/MessageTree.lean: `Sumcheck.Interpreted.messageInterface` | equivalent |
 | `Sumcheck.Interaction.Native.Core.protocol`, `ArkLib/ProofSystem/Sumcheck/Interaction/Protocol.lean:41` | C/MessageTree.lean: `Sumcheck.Interpreted.protocol; Interpreted.protocol_succ_eq_append` | premise-required (P2) |
-| `Sumcheck.Interaction.Native.Core.firstRoundProtocol`, `ArkLib/ProofSystem/Sumcheck/Interaction/Protocol.lean:50` | C/MessageTree.lean: `Sumcheck.Interpreted.protocol; Interpreted.protocol_succ_eq_append` | premise-required (P2) |
-| `Sumcheck.Interaction.Native.Core.remainingProtocol`, `ArkLib/ProofSystem/Sumcheck/Interaction/Protocol.lean:54` | C/MessageTree.lean: `Sumcheck.Interpreted.protocol; Interpreted.protocol_succ_eq_append` | premise-required (P2) |
+| `Sumcheck.Interaction.Native.Core.firstRoundProtocolSpec`, `ArkLib/ProofSystem/Sumcheck/Interaction/Protocol.lean:50` | C/MessageTree.lean: `Sumcheck.Interpreted.protocol; Interpreted.protocol_succ_eq_append` | premise-required (P2) |
+| `Sumcheck.Interaction.Native.Core.remainingProtocolSpec`, `ArkLib/ProofSystem/Sumcheck/Interaction/Protocol.lean:54` | C/MessageTree.lean: `Sumcheck.Interpreted.protocol; Interpreted.protocol_succ_eq_append` | premise-required (P2) |
 | `Sumcheck.Interaction.Native.Core.protocol_succ_eq_append`, `ArkLib/ProofSystem/Sumcheck/Interaction/Protocol.lean:61` | C/MessageTree.lean: `Sumcheck.Interpreted.protocol; Interpreted.protocol_succ_eq_append` | premise-required (P2) |
 | `Sumcheck.Interaction.Native.Core.FinalStatement`, `ArkLib/ProofSystem/Sumcheck/Interaction/Protocol.lean:74` | C/Types.lean: `Sumcheck.RoundStatement` at `Fin.last n` | equivalent |
 | `Sumcheck.Interaction.Native.Core.latest`, `ArkLib/ProofSystem/Sumcheck/Interaction/Protocol.lean:79` | C/InterpretedPath.lean: `Sumcheck.Interpreted.headQuery; Interpreted.simulate_head` | equivalent |
@@ -1016,8 +1016,8 @@ sum. These proofs do not call the compatibility security theorems.
 | `Sumcheck.Interaction.Native.Core.transportProver`, `ArkLib/ProofSystem/Sumcheck/Interaction/Protocol.lean:271` | C/InterpretedExecution.lean: `Sumcheck.Interpreted.transportProver; Interpreted.run_transport` | premise-required (P1, P2) |
 | `Sumcheck.Interaction.Native.Core.execute_transport`, `ArkLib/ProofSystem/Sumcheck/Interaction/Protocol.lean:290` | C/InterpretedExecution.lean: `Sumcheck.Interpreted.execute_transport; Interpreted.execute_eq_verifier` | premise-required (P1, P2) |
 | `Sumcheck.Interaction.Native.protocol`, `ArkLib/ProofSystem/Sumcheck/Interaction/Protocol.lean:333` | C/MessageTree.lean: `Sumcheck.Interpreted.protocol; Interpreted.protocol_succ_eq_append` | premise-required (P2) |
-| `Sumcheck.Interaction.Native.firstRoundProtocol`, `ArkLib/ProofSystem/Sumcheck/Interaction/Protocol.lean:335` | C/MessageTree.lean: `Sumcheck.Interpreted.protocol; Interpreted.protocol_succ_eq_append` | premise-required (P2) |
-| `Sumcheck.Interaction.Native.remainingProtocol`, `ArkLib/ProofSystem/Sumcheck/Interaction/Protocol.lean:337` | C/MessageTree.lean: `Sumcheck.Interpreted.protocol; Interpreted.protocol_succ_eq_append` | premise-required (P2) |
+| `Sumcheck.Interaction.Native.firstRoundProtocolSpec`, `ArkLib/ProofSystem/Sumcheck/Interaction/Protocol.lean:335` | C/MessageTree.lean: `Sumcheck.Interpreted.protocol; Interpreted.protocol_succ_eq_append` | premise-required (P2) |
+| `Sumcheck.Interaction.Native.remainingProtocolSpec`, `ArkLib/ProofSystem/Sumcheck/Interaction/Protocol.lean:337` | C/MessageTree.lean: `Sumcheck.Interpreted.protocol; Interpreted.protocol_succ_eq_append` | premise-required (P2) |
 | `Sumcheck.Interaction.Native.FinalStatement`, `ArkLib/ProofSystem/Sumcheck/Interaction/Protocol.lean:339` | C/Types.lean: `Sumcheck.RoundStatement` at `Fin.last n` | equivalent |
 | `Sumcheck.Interaction.Native.latest`, `ArkLib/ProofSystem/Sumcheck/Interaction/Protocol.lean:344` | C/InterpretedPath.lean: `Sumcheck.Interpreted.headQuery; Interpreted.simulate_head` | equivalent |
 | `Sumcheck.Interaction.Native.latestSum`, `ArkLib/ProofSystem/Sumcheck/Interaction/Protocol.lean:346` | C/Interpreted.lean: `Sumcheck.Interpreted.roundVerdict; Interpreted.simulate_decision` | equivalent |

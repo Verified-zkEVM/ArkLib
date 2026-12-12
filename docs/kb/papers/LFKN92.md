@@ -45,7 +45,7 @@ sum-check protocol formalization under `ProofSystem/Sumcheck`.
   interactive-proof object.
 - The repo uses modern Lean abstractions for oracle statements and round composition rather than the
   original paper's presentation.
-- **Indexed domain.** The relative Sum-check (`ArkLib/ProofSystem/Sumcheck/Relative/`) sums over
+- **Indexed domain.** The relative Sum-check (`ArkLib/ProofSystem/Sumcheck/`) sums over
   an indexed domain `D : Fin d → R`, not over a set: `sumcheckLang` and `Summand.language` sum over
   `x : Fin k → Fin d`. A point that `D` lists twice is counted twice, and the round check
   `∑ i, g(D i) = t` counts it twice as well. The modern presentation of the protocol (Thaler,

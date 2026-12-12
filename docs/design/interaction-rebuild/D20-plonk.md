@@ -48,7 +48,7 @@ citations use the July 2025 revision of GWZC19.
 ```lean
 def plonk (ix : Index F) :
     Choreo.OracleScript (Fin ix.ℓ → F) OracleBundle.empty Unit OracleBundle.empty
-      (plonkProtocol ix) (Wires ix) Unit :=
+      (plonkProtocolSpec ix) (Wires ix) Unit :=
   protocol
     input x
     run Choreo.attachWitness (wireInterface ix)
@@ -59,7 +59,7 @@ def plonk (ix : Index F) :
 ```
 
 `plonkAfterWitness ix` is the script of lines 2 to 5, as Spartan's `spartanAfterWitness`
-(`Spartan/Choreo/Protocol.lean:127`). Section 3.3 gives the stage bodies and the unfolded moves.
+(`Spartan/Protocol.lean:127`). Section 3.3 gives the stage bodies and the unfolded moves.
 
 | Line | Stage | Moves | Paper | Reusable |
 |---|---|---|---|---|
@@ -284,7 +284,7 @@ of PR 4 runs the compiled decision program `(Choreo.oracleVerifier (plonk ix)).v
 (`Choreo/Public.lean:440–450`) on a concrete view under an interpreter that records each query as a
 slot tag and a point. It asserts that the log is exactly
 `[(wires, ⟨0, ζ⟩), (wires, ⟨1, ζ⟩), (wires, ⟨2, ζ⟩), (Z, ζ), (Z, ω ζ), (t, ζ)]`. The FRI test
-(`ArkLibTest/ProofSystem/Fri/BatchedChoreo.lean:194–219`) logs a query of the output map. PLONK's
+(`ArkLibTest/ProofSystem/Fri/Batched.lean:194–219`) logs a query of the output map. PLONK's
 output bundle is empty, and its test logs the decision program instead. Combining three separate
 residual programs would reread the wires and `Z(ζ)`, and this test catches that.
 
@@ -418,7 +418,7 @@ a family of `k` polynomials and one evaluator for their batch:
 def generatorBatch (G : Generator S (Fin k) F) (polys : Fin k → Stmt → In.Data → F<(d + 1))
     (B : Residual F (Stmt × S) In d)
     (hB : ∀ s σ o, (B.poly (s, σ) o).1.toPoly = ∑ i, G σ i • (polys i s o).1.toPoly) :
-    Stmt → Choreo .oracle (.base In) In Unit Unit (Stmt × S) (OracleProtocol.challenge S .done)
+    Stmt → Choreo .oracle (.base In) In Unit Unit (Stmt × S) (OracleProtocolSpec.challenge S .done)
 
 /-- Batching with the powers `1, α, …, α ^ (k − 1)` of one field element. -/
 abbrev powerBatch (polys : Fin k → Stmt → In.Data → F<(d + 1)) (B : Residual F (Stmt × F) In d)
@@ -458,7 +458,7 @@ states this shape once and proves its soundness once.
 
 - `ArkLib/ProofSystem/Batching/Generator.lean` defines
   `Batching.IsGeneratorBatch G stage inputLanguage outputLanguage`, for any oracle script `stage`
-  on `OracleProtocol.challenge S .done`, with any output and any prover state. It holds when
+  on `OracleProtocolSpec.challenge S .done`, with any output and any prover state. It holds when
   every false input claim `q` has a nonzero error vector `v` such that the output claim of `stage`
   at a seed `σ`, read through `Choreo.eval`, lies in `outputLanguage` only when `G σ ⬝ᵥ v = 0`.
 - `Batching.IsGeneratorBatch.rbrSoundness` turns it into round-by-round soundness with error `ε` at
@@ -603,14 +603,14 @@ empty bundle inside `WireBundle ix`.
 ## 5. Reading the protocol back
 
 `Plonk.plonk_eq_bind` and `plonkAfterWitness_eq_bind` expand the block into `Choreo.bind` of
-the five stages, by `rfl`, as `spartan_eq_bind` does (`Spartan/Choreo/Protocol.lean:165`).
+the five stages, by `rfl`, as `spartan_eq_bind` does (`Spartan/Protocol.lean:165`).
 
 `Plonk.eval_plonk` gives the verifier's checks and output on a full transcript
 `plonkTranscript a βγ Z α t ζ`. The list of checks is the single check `"quotient"`, written with
 the oracle answers `a_c(ζ)`, `Z(ζ)`, `Z(ωζ)` and `t(ζ)` and the verifier's own values of the fixed
 polynomials at `ζ`. The three terms appear in the paper's order and with the paper's sign: the gate
 term, `α` times `perm`, and `α²` times the boundary term. The output is `()`. Spartan's
-`eval_spartan` (`Spartan/Choreo/Protocol.lean:262–277`) is the precedent.
+`eval_spartan` (`Spartan/Protocol.lean:262–277`) is the precedent.
 
 `Plonk.eval_plonk_residuals` states the same check through the Mathlib polynomials: the
 check holds exactly when `(gate + α perm + α² bnd).eval ζ = t.toPoly.eval ζ * (ζ ^ N − 1)`, with
@@ -650,48 +650,48 @@ variable [Fintype F] [SampleableType F] (ix : Index F)
 
 theorem plonk_completeness :
     (Choreo.oracleReduction (plonk ix)).completeness
-      (.ofStateless ⟨Choreo.uniformDraw (plonkProtocol ix)⟩)
+      (.ofStateless ⟨Choreo.uniformDraw (plonkProtocolSpec ix)⟩)
       {q | wireRelation ix q.1 q.2} Set.univ
       ((((3 * ix.N : ℕ) : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞)
 
 theorem plonk_rbrSoundness :
     (Choreo.oracleVerifier (plonk ix)).rbrSoundness {q | ∃ a, wireRelation ix q a} Set.univ
-      ⟨Choreo.uniformDraw (plonkProtocol ix)⟩ (plonkError ix)
+      ⟨Choreo.uniformDraw (plonkProtocolSpec ix)⟩ (plonkError ix)
 
 theorem plonk_soundness :
     (Choreo.oracleVerifier (plonk ix)).soundness
-      (.ofStateless ⟨Choreo.uniformDraw (plonkProtocol ix)⟩)
+      (.ofStateless ⟨Choreo.uniformDraw (plonkProtocolSpec ix)⟩)
       {q | ∃ a, wireRelation ix q a} Set.univ
       ((((7 * ix.N - 3 : ℕ) : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞)
 
 theorem plonk_rbrKnowledgeSoundness :
     (Choreo.oracleVerifier (plonk ix)).rbrKnowledgeSoundnessOfNodes (wireRelation ix)
-      (fun _ _ out (_ : Unit) => out ∈ Set.univ) ⟨Choreo.uniformDraw (plonkProtocol ix)⟩
+      (fun _ _ out (_ : Unit) => out ∈ Set.univ) ⟨Choreo.uniformDraw (plonkProtocolSpec ix)⟩
       (plonkError ix)
 
 theorem plonk_extractAlong :
-    ∃ K : KnowledgeStateFunction oracleRoles (plonkProtocol ix)
+    ∃ K : KnowledgeStateFunction oracleRoles (plonkProtocolSpec ix)
         ((Fin ix.ℓ → F) × OracleBundle.empty.Data) (fun _ _ => Unit) (fun _ => Wires ix)
         (wireRelation ix)
         (fun stmt tr _ => (Choreo.oracleVerifier (plonk ix)).validAcceptance stmt tr
           {out | out ∈ Set.univ}),
-      K.LocallyBoundedOfNodes ⟨Choreo.uniformDraw (plonkProtocol ix)⟩ (plonkError ix) ∧
+      K.LocallyBoundedOfNodes ⟨Choreo.uniformDraw (plonkProtocolSpec ix)⟩ (plonkError ix) ∧
       ∀ stmt tr, K.extractAlong stmt tr () = some tr.1
 
 theorem plonk_knowledgeSoundnessWith :
     (Choreo.oracleVerifier (plonk ix)).classicalKnowledgeSoundnessWith
-      (.ofStateless ⟨Choreo.uniformDraw (plonkProtocol ix)⟩)
+      (.ofStateless ⟨Choreo.uniformDraw (plonkProtocolSpec ix)⟩)
       {q | wireRelation ix q.1 q.2} plonkOutputRelation (plonkDecoder ix) (plonkExtractor ix)
       ((((7 * ix.N - 3 : ℕ) : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞)
 
 theorem plonk_knowledgeSoundness :
     (Choreo.oracleVerifier (plonk ix)).classicalKnowledgeSoundness
-      (.ofStateless ⟨Choreo.uniformDraw (plonkProtocol ix)⟩)
+      (.ofStateless ⟨Choreo.uniformDraw (plonkProtocolSpec ix)⟩)
       {q | wireRelation ix q.1 q.2} plonkOutputRelation (plonkDecoder ix)
       ((((7 * ix.N - 3 : ℕ) : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞)
 ```
 
-Every theorem uses the stateless uniform sampler `.ofStateless ⟨Choreo.uniformDraw (plonkProtocol
+Every theorem uses the stateless uniform sampler `.ofStateless ⟨Choreo.uniformDraw (plonkProtocolSpec
 ix)⟩`. None quantifies over an initial ambient state or an oracle implementation, as the legacy
 completeness theorem does.
 
@@ -703,14 +703,14 @@ The extractor is a definition, not the projection of an existential:
 /-- The straight-line extractor of PLONK: it returns the wire polynomials of line 1 and draws no
 coins. -/
 def plonkExtractor (ix : Index F) :
-    Extractor.OracleStraightLine (plonkProtocol ix) ((Fin ix.ℓ → F) × OracleBundle.empty.Data)
+    Extractor.OracleStraightLine (plonkProtocolSpec ix) ((Fin ix.ℓ → F) × OracleBundle.empty.Data)
       (Wires ix) (fun _ => Unit) :=
   fun _ tr _ => OptionT.mk (pure (some tr.1))
 
 /-- The output decoder of PLONK: no claim, and the output witness `()` for every accepted
 output. -/
 def plonkDecoder (ix : Index F) :
-    Extractor.OutputDecoder (roles := oracleRoles) (protocol := plonkProtocol ix)
+    Extractor.OutputDecoder (roles := oracleRoles) (protocol := plonkProtocolSpec ix)
       (ProverOut := fun _ => Unit) (WitOut := fun _ => Unit)
       (OracleVerifier.Output Unit OracleBundle.empty) Unit where
   claim _ _ := none
@@ -733,7 +733,7 @@ The proof of `plonk_knowledgeSoundnessWith` opens the existential and rewrites:
    (`Security/Implications/KnowledgeSoundness.lean:584`) to `K`, `plonkDecoder ix` and the decoder
    `plonkDecode := fun _ _ _ => some ()`. Its premise `hrel` holds with `d := ()`. The result has
    the extractor `K.oracleStraightLineExtractor plonkDecode` (`:554`) and the error
-   `⨆ path, ∑ c ∈ challengeNodesOn oracleRoles (plonkProtocol ix) path, plonkError ix c`.
+   `⨆ path, ∑ c ∈ challengeNodesOn oracleRoles (plonkProtocolSpec ix) path, plonkError ix c`.
 3. Rewrite the extractor. `K.oracleStraightLineExtractor plonkDecode stmt tr ()` is
    `OptionT.mk (pure ((some ()).bind (K.extractAlong stmt tr)))`, which is
    `OptionT.mk (pure (some tr.1))` by the extractor equation. By function extensionality it equals
@@ -797,12 +797,12 @@ prover first interpolates the wire table:
 runs. -/
 def plonkCircuit (ix : Index F) :
     Choreo.OracleScript (Fin ix.ℓ → F) OracleBundle.empty Unit OracleBundle.empty
-      (plonkProtocol ix) (Fin (ix.m - ix.ℓ) → F) Unit :=
+      (plonkProtocolSpec ix) (Fin (ix.m - ix.ℓ) → F) Unit :=
   fun x => .proverUpdate (fun z _ => pure (honestWireTable ix x z)) (plonk ix x)
 
 /-- The circuit extractor: decode the circuit witness from the wire table of line 1. -/
 def plonkCircuitExtractor (ix : Index F) :
-    Extractor.OracleStraightLine (plonkProtocol ix) ((Fin ix.ℓ → F) × OracleBundle.empty.Data)
+    Extractor.OracleStraightLine (plonkProtocolSpec ix) ((Fin ix.ℓ → F) × OracleBundle.empty.Data)
       (Fin (ix.m - ix.ℓ) → F) (fun _ => Unit) :=
   fun stmt tr _ => OptionT.mk (pure (some (circuitWitness ix stmt.1 tr.1)))
 ```
@@ -816,7 +816,7 @@ The verifier projection drops prover updates (`toPublic`, `Choreo/Basic.lean:378
 ```lean
 theorem plonk_completeness_circuit :
     (Choreo.oracleReduction (plonkCircuit ix)).completeness
-      (.ofStateless ⟨Choreo.uniformDraw (plonkProtocol ix)⟩)
+      (.ofStateless ⟨Choreo.uniformDraw (plonkProtocolSpec ix)⟩)
       {q | circuitRelation ix q.1 q.2} Set.univ
       ((((3 * ix.N : ℕ) : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞)
 
@@ -825,38 +825,38 @@ theorem exists_wireRelation_iff (q : (Fin ix.ℓ → F) × OracleBundle.empty.Da
 
 theorem plonk_circuit_rbrSoundness :
     (Choreo.oracleVerifier (plonkCircuit ix)).rbrSoundness {q | ∃ z, circuitRelation ix q z}
-      Set.univ ⟨Choreo.uniformDraw (plonkProtocol ix)⟩ (plonkError ix)
+      Set.univ ⟨Choreo.uniformDraw (plonkProtocolSpec ix)⟩ (plonkError ix)
 
 theorem plonk_circuit_soundness :
     (Choreo.oracleVerifier (plonkCircuit ix)).soundness
-      (.ofStateless ⟨Choreo.uniformDraw (plonkProtocol ix)⟩)
+      (.ofStateless ⟨Choreo.uniformDraw (plonkProtocolSpec ix)⟩)
       {q | ∃ z, circuitRelation ix q z} Set.univ
       ((((7 * ix.N - 3 : ℕ) : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞)
 
 theorem plonk_circuit_extractAlong :
-    ∃ K : KnowledgeStateFunction oracleRoles (plonkProtocol ix)
+    ∃ K : KnowledgeStateFunction oracleRoles (plonkProtocolSpec ix)
         ((Fin ix.ℓ → F) × OracleBundle.empty.Data) (fun _ _ => Unit)
         (fun _ => Fin (ix.m - ix.ℓ) → F) (circuitRelation ix)
         (fun stmt tr _ => (Choreo.oracleVerifier (plonkCircuit ix)).validAcceptance stmt tr
           {out | out ∈ Set.univ}),
-      K.LocallyBoundedOfNodes ⟨Choreo.uniformDraw (plonkProtocol ix)⟩ (plonkError ix) ∧
+      K.LocallyBoundedOfNodes ⟨Choreo.uniformDraw (plonkProtocolSpec ix)⟩ (plonkError ix) ∧
       ∀ stmt tr, K.extractAlong stmt tr () = some (circuitWitness ix stmt.1 tr.1)
 
 theorem plonk_circuit_rbrKnowledgeSoundness :
     (Choreo.oracleVerifier (plonkCircuit ix)).rbrKnowledgeSoundnessOfNodes (circuitRelation ix)
-      (fun _ _ out (_ : Unit) => out ∈ Set.univ) ⟨Choreo.uniformDraw (plonkProtocol ix)⟩
+      (fun _ _ out (_ : Unit) => out ∈ Set.univ) ⟨Choreo.uniformDraw (plonkProtocolSpec ix)⟩
       (plonkError ix)
 
 theorem plonk_circuit_knowledgeSoundnessWith :
     (Choreo.oracleVerifier (plonkCircuit ix)).classicalKnowledgeSoundnessWith
-      (.ofStateless ⟨Choreo.uniformDraw (plonkProtocol ix)⟩)
+      (.ofStateless ⟨Choreo.uniformDraw (plonkProtocolSpec ix)⟩)
       {q | circuitRelation ix q.1 q.2} plonkOutputRelation (plonkDecoder ix)
       (plonkCircuitExtractor ix)
       ((((7 * ix.N - 3 : ℕ) : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞)
 
 theorem plonk_circuit_knowledgeSoundness :
     (Choreo.oracleVerifier (plonkCircuit ix)).classicalKnowledgeSoundness
-      (.ofStateless ⟨Choreo.uniformDraw (plonkProtocol ix)⟩)
+      (.ofStateless ⟨Choreo.uniformDraw (plonkProtocolSpec ix)⟩)
       {q | circuitRelation ix q.1 q.2} plonkOutputRelation (plonkDecoder ix)
       ((((7 * ix.N - 3 : ℕ) : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞)
 ```
@@ -949,7 +949,7 @@ event can still lead to acceptance.
 outcome of the joint run whose transcript avoids the bad events `bad stmt` accepts the prover's
 output claim, and that claim with the prover's final state lies in `relOut`. The bad events read
 only the input claim and the transcript, not the prover's private state. -/
-def Choreo.CompleteOutside {In Out : OracleBundle} {StmtIn P Q StmtOut : Type} {p : OracleProtocol}
+def Choreo.CompleteOutside {In Out : OracleBundle} {StmtIn P Q StmtOut : Type} {p : OracleProtocolSpec}
     (s : StmtIn → Choreo .oracle (.base In) Out P Q StmtOut p)
     (relIn : Set ((StmtIn × In.Data) × P)) (relOut : Set ((StmtOut × Out.Data) × Q))
     (bad : StmtIn × In.Data → BadEventTree oracleRoles p) : Prop :=
@@ -1043,7 +1043,7 @@ two new lemmas:
   (`support_jointRunAux_bindPath`, `:167`) gives only `obs.2 = o₂.2`. The strengthened induction also
   returns `obs.1 = Generic.Transcript.append p₁ p₂ o₁.1 o₂.1`. At a move, it prepends the actual
   transcript value to the induction hypothesis. At a private update or a verifier run, it keeps the
-  transcript shape.
+  transcript protocol spec.
 - `jointRunAux_claim_eq_evalClaim`: for every possible outcome `o` of a joint run, the prover's
   output claim `o.2.1.1` is `Choreo.evalClaim` of the script on `o.1`. The proof is a structural
   induction with the support hypotheses. At the leaf, the output oracle map and the evaluated
@@ -1093,9 +1093,9 @@ prefix-uniform premise above. The path sum is `3N / |F|`.
 
 **Tests of PR 2.** The tests prove completeness with an error for a small two-stage script whose
 second stage has a bad event read from the first stage's claim. One test exercises a suffix event
-that changes with a concrete prefix oracle payload while the shape path stays the same: the prefix
+that changes with a concrete prefix oracle payload while the path of the protocol spec stays the same: the prefix
 sends a value in `ZMod 3` as an oracle, and the suffix challenge is bad when it equals that value.
-Two transcripts with the same shape path and different payloads flag different challenges. The
+Two transcripts with the same path of the protocol spec and different payloads flag different challenges. The
 private-bit example is an `#eval` fixture over an enumerated challenge table. For each private bit,
 it lists the bad challenges of the private-state-indexed family (one of two) and of the
 transcript-only family that covers both bits (two of two), with a decidable predicate for "bad".
@@ -1210,7 +1210,7 @@ are deleted in the same PR. The new instance answers the same values, and keepin
 two instances for the same type. PR 1 migrates every caller of the two carriers: the legacy
 components and the legacy PLONK modules. Their membership proofs change from `natDegree` bounds to
 `degreeLT` membership through `degreeLT_toPoly`, and unused positivity hypotheses on the row count
-go away with the old carrier. The clean clients `Fri/Choreo/Batched/Completeness.lean` and
+go away with the old carrier. The clean clients `Fri/Batched/Completeness.lean` and
 `Data/CodingTheory/ReedSolomon/PowerAgreement.lean` use the mathematical batching API
 (`Polynomial.generatorBatch`, `Polynomial.powerBatch`), which does not change.
 
@@ -1359,8 +1359,8 @@ with a query implementation and a pointwise law that equates the two. `finish` a
 verifier's input and transcript oracles (`Choreo/Public.lean:338–358`). Batched FRI uses exactly
 this pattern: `combineWords` implements each query to the combined word as weighted queries to the
 input words, and `batchRound` exports it at the sampled seed
-(`Fri/Choreo/Batched/Protocol.lean:104–168`). FRI proves round-by-round soundness of that stage and
-composes it with the next verifier (`Fri/Choreo/Batched/Soundness.lean:153–161`, `:200–218`). The
+(`Fri/Batched/Protocol.lean:104–168`). FRI proves round-by-round soundness of that stage and
+composes it with the next verifier (`Fri/Batched/Soundness.lean:153–161`, `:200–218`). The
 port follows that example:
 
 1. An `OracleMap` sends the input family to one bounded batch polynomial built with `batchLT`. It
@@ -1422,8 +1422,8 @@ others, and decision 12 follows decision 7 of #1769, which the maintainer accept
    `ArkLib/ProofSystem/VanishingCheck/Univariate/` with the namespace `VanishingCheck.Univariate`.
    Every block checks or reduces a claim that a univariate polynomial vanishes on a finite domain.
    ArkLib also has a multilinear check of the same kind of claim: the Sum-check zero-check on the
-   Boolean cube. `ProofSystem/Sumcheck/Relative/ZeroCheck.lean` defines its language
-   (`Sumcheck.Relative.Summand.zeroCheckLanguage`) and the reduction `zeroCheckReduction`. The
+   Boolean cube. `ProofSystem/Sumcheck/ZeroCheck.lean` defines its language
+   (`Sumcheck.Summand.zeroCheckLanguage`) and the reduction `zeroCheckReduction`. The
    reduction draws `τ` (`drawEqPoint`, with `drawEqPoint_rbrSoundness`) and runs Sum-check on the
    claim `∑ y, eq(τ, y) · G(y) = 0`. `Summand.zeroCheck` in `Checked.lean` adds the final check.
    Spartan runs the draw and the weighted Sum-check stages itself. Hachi has a
@@ -1453,7 +1453,7 @@ others, and decision 12 follows decision 7 of #1769, which the maintainer accept
     picks another name. On `main` at `4e0b84ee98`, `Plonk/` holds the legacy `SendWitness.lean` and
     the subfolders `Accumulator/`, `Assembly/`, `Batch/`, `Encoding/`, `GrandProduct/`, `Quotient/`
     and `Relation/`. No umbrella file `Plonk.lean` sits beside the folder. The port's files `Index`,
-    `Residuals`, `Fingerprint`, `Protocol`, `Security` and `Circuit` therefore collide with no
+    `Residuals`, `Fingerprint`, `ProtocolSpec`, `Security` and `Circuit` therefore collide with no
     legacy file. The port's test is `ArkLibTest/ProofSystem/Plonk/Protocol.lean`, not `Choreo.lean`.
     The legacy tests in that folder are `Accumulator`, `Assembly`, `Encoding`, `Fingerprint`,
     `GrandProduct` and `Relation`. At that commit, no declaration that this record plans for the
@@ -1504,7 +1504,7 @@ depend on PR 0 and can start at once.
    `completeness` follows the route of section 8.1 through `RBRSoundnessTree.ofBadEvents`,
    `escapeAlong_of_accepts` and `OracleVerifier.prEvent_run_le_of_escape`. The tests are those of
    section 8.1: a two-stage script, a suffix event that changes with a prefix oracle payload on the
-   same shape path, and the private-bit `#eval` fixture. Independent of PRs 0, 1 and 3. Unblocks
+   same path of the protocol spec, and the private-bit `#eval` fixture. Independent of PRs 0, 1 and 3. Unblocks
    PR 5.
 3. **Generic blocks, in three PRs.** Each leaves the legacy tests buildable.
    - **3a. `refactor(polynomial): move the generic domain and accumulator mathematics out of

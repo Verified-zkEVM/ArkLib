@@ -45,7 +45,7 @@ their composition, state-restoration knowledge soundness, and measured extractio
 [current status](../../design/00-current-status.md#interaction-layer-security) and the
 [execution design](../../design/03-adversarial-oracle-execution.md).
 
-The relative Sum-check (`Sumcheck.Relative.Summand.sumcheck`) has a soundness theorem for every
+The relative Sum-check (`Sumcheck.Summand.sumcheck`) has a soundness theorem for every
 prover, with error `k * deg / |R|`. It starts from a false claim with `k` variables left about a
 summand that the verifier sees through public statements and oracles, and it bounds the
 probability that the verifier outputs a true final claim (`sumcheck_soundness`). The final claim
@@ -135,7 +135,7 @@ interaction. The Sumcheck core that replaced it had a fixed shape instead: each 
 polynomial and drew a challenge, and the passive verifier decided after the last round. A failed
 sum check left a `none` state that the verifier carried to rejection, so every challenge was still
 drawn. The relative Sum-check on `main` keeps the fixed shape: each round of
-`Sumcheck.Relative.Summand.sumcheck` sends a message and draws a challenge, whatever the earlier
+`Sumcheck.Summand.sumcheck` sends a message and draws a challenge, whatever the earlier
 checks decided.
 
 One possible route is a certified fixed-schedule specialization for compiler theorems. Another
@@ -396,12 +396,12 @@ than the formal empty/prover/full-transcript clauses.
 [cy-mixture]: https://github.com/hash-based-snargs-book/hash-based-snargs-book/blob/305fa3d9d19ee6dba135de64b3156d1760df8426/snargs-book.tex#L24122
 [cy-knowledge-sr]: https://github.com/hash-based-snargs-book/hash-based-snargs-book/blob/305fa3d9d19ee6dba135de64b3156d1760df8426/snargs-book.tex#L24162
 [type-tree]: https://github.com/Verified-zkEVM/ArkLib/blob/ace55c3e29da1fc55a321378ada55ea4f7ed8790/ArkLib/Interaction/Oracle/TypeTree.lean
-[native-protocol]: ../../../ArkLib/Interactive/Protocol.lean
+[native-protocol]: ../../../ArkLib/Interactive/ProtocolSpec.lean
 [native-rbr]: ../../../ArkLib/Interactive/Security/RoundByRound/Soundness.lean
 [runtime-soundness]: ../../../ArkLib/Interactive/Security/Composition/Soundness.lean
-[sumcheck-loop]: ../../../ArkLib/ProofSystem/Sumcheck/Relative/Loop.lean
-[sumcheck-round]: ../../../ArkLib/ProofSystem/Sumcheck/Relative/Round.lean
-[sumcheck-summand]: ../../../ArkLib/ProofSystem/Sumcheck/Relative/Summand.lean
+[sumcheck-loop]: ../../../ArkLib/ProofSystem/Sumcheck/Loop.lean
+[sumcheck-round]: ../../../ArkLib/ProofSystem/Sumcheck/Round.lean
+[sumcheck-summand]: ../../../ArkLib/ProofSystem/Sumcheck/Summand.lean
 [sumcheck-frozen-protocol]: https://github.com/Verified-zkEVM/ArkLib/blob/7cd7828303ca4077dcad586709e604a062d9b57e/ArkLib/ProofSystem/Sumcheck/Interaction/Protocol.lean
 [legacy-rbr]: https://github.com/Verified-zkEVM/ArkLib/blob/ace55c3e29da1fc55a321378ada55ea4f7ed8790/ArkLib/OracleReduction/Security/RoundByRound.lean
 [legacy-rbr-main]: ../../../ArkLib/OracleReduction/Security/RoundByRound.lean

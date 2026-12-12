@@ -35,7 +35,7 @@ The following go away in the Interactive layer and its consumers (Sumcheck, FRI,
   transports both the prover's output and the verifier's verdict. `pairWitness` is generic over
   an equality of dependent pairs; its caller in sequential completeness supplies the equality
   from the split of an appended transcript. In the composition uses the cast transports a
-  dependent output or witness along that split: a value indexed by the shape path, or, at
+  dependent output or witness along that split: a value indexed by the path of the protocol spec, or, at
   `Composition/Reduction.lean:95–112`, by the full suffix transcript. With plain output types
   (record D11) and plain witnesses, none of these uses remains;
 - the witness decoders of `OutputJudgement` (`ArkLib/Interactive/Security/Model.lean:87`) and
@@ -47,8 +47,8 @@ Most relations on `main` already use one witness type for every statement. `Rela
 `⟨fun _ => W, rel⟩`, the constraint-system relations use `Witness := fun _ => W i` and
 `fun _ => PUnit` (`ArkLib/ProofSystem/ConstraintSystem/Basic.lean:75` and `:84`), and the
 Sumcheck relations used `Witness _ := Unit` (for example `ArkLib/ProofSystem/Sumcheck/Indexed.lean`,
-which a PR of 2026-12-10 removed). The relative Sum-check that replaced them states its claims as a
-plain set, `Sumcheck.Relative.Summand.language`.
+which a PR of 2026-12-10 removed). The Sum-check that replaced them states its claims as a
+plain set, `Sumcheck.Summand.language`.
 The legacy layer states its relations as `Set (StmtIn × WitIn)` already
 (`ArkLib/OracleReduction/Security/Basic.lean`). A relation whose witness type truly depends on
 the statement uses one sigma type `(s : S) × W s` as its plain witness type, or a send-then
@@ -145,8 +145,8 @@ the library) checks the following in Lean:
 These build on the Sumcheck behavior relations that were on `main` when the prototype ran
 (`behaviorRoundSum`, `behaviorRoundRelation`, `behaviorRoundRelation_last` in
 `ArkLib/ProofSystem/Sumcheck/Behavior.lean`). A PR of 2026-12-10 removed that module with the rest
-of the interaction-layer Sum-check, and the relative Sum-check in
-`ArkLib/ProofSystem/Sumcheck/Relative/` replaces it.
+of the interaction-layer Sum-check, and the Sum-check in
+`ArkLib/ProofSystem/Sumcheck/` replaces it.
 
 ## Rationale
 
@@ -181,7 +181,7 @@ it, one can check that a relation written on data transfers to answers.
   statements change shape. Each changed statement is reviewed for the same meaning, not for the
   same text.
 - `Relation.language` becomes a function on sets. Statements that used `Relation.Family` over
-  the shape path take a plain output relation (record D11). The intermediate relation of a
+  the path of the protocol spec take a plain output relation (record D11). The intermediate relation of a
   dependent composition is plain as well.
 - Oracle relations in the library state whether they are on data or on answers. A relation on
   answers lists its promises.
