@@ -297,7 +297,7 @@ These codecs need a field with decidable equality, because decoding interpolates
   `ν i` and `0` at the other nodes, `∞` included. Write `wᵢ := ρ.apply Lᵢ`. Then
   `ρ.apply g = ∑ i, wᵢ · g(ν i)`, and `decode` solves for the omitted value,
   `vⱼ := (t − ∑ i ≠ j, vᵢ wᵢ) / wⱼ`, and then decodes as `evals ν` does. When `wⱼ ≠ 0`, the codec
-  is lawful and determines the rule.
+  determines the rule for all nodes, and it is lawful when the nodes are distinct.
 
 Flock sends `G(1)` and `G(∞)` under Gruen's rule. The omitted node is `0`, and
 `ρ.apply L₀ = 1 − α`, which is `1 + rᵢ` in characteristic 2. This is Flock's division (survey;
@@ -313,7 +313,13 @@ PR 3.
 **Declarations of PR 1b.** PR 1b puts these in `Sumcheck/Relative/CodecEvals.lean`, over a field
 `R` with `[DecidableEq R]`, for `ν : Fin (deg + 1) → Node R`. The node hypothesis is
 `Function.Injective ν`. It states both conditions at once: the finite nodes are distinct, and
-at most one node is `∞`. The codecs take no hypothesis, and the theorems take this one.
+at most one node is `∞`. The codecs take no hypothesis. The theorems that recover values at the
+nodes take this one: `evalNode_nodeInterpolate`, the uniqueness of the decoded polynomial, both
+laws of `evals ν`, and the law `Lawful` of `evalsOmit ν j`. The degree bound, the Mathlib form of
+the decoded polynomial, its linearity, and `Determines` for `evalsOmit ν j` hold for all nodes.
+Without the hypothesis, `wⱼ ≠ 0` does not make `evalsOmit ν j` lawful. With `deg = 1`, both
+nodes at `∞`, and the rule `g(0) = t`, every basis polynomial is the constant `1`. The honest
+message of `X` then decodes to `0` instead of `X`, although the check passes.
 
 ```lean
 /-- The point of a finite node, and `0` at `∞`. -/
@@ -353,18 +359,23 @@ Two choices that section 4.4 left open. First, `a` is the sum of the values at t
 not the value at a found index. With no `∞` node the sum is `0`. Then `a • N` vanishes and the
 interpolant is `L`, and the decoder needs no case split. With one `∞` node the sum is its value.
 Second, `nodeInterpolate` keeps the coefficients of `X ^ 0, …, X ^ deg` of the interpolant
-(`Message.ofFn`). This keeps the decoder total and computable without a degree proof. Under the
-node hypothesis the interpolant has degree at most `deg`, and nothing is dropped
-(`Message.val_ofFn_coeff`, added to `Impl/Representation.lean`).
+(`Message.ofFn`). This keeps the decoder total and computable without a degree proof. For all
+nodes the interpolant has degree at most `deg` (`degree_toPoly_nodeInterpolant_le`), and nothing
+is dropped (`val_nodeInterpolate`, through `Message.val_ofFn_coeff`, added to
+`Impl/Representation.lean`). `L` has degree at most one less than the number of finite nodes. With
+a node at `∞` there are at most `deg` finite nodes, and `N` has degree at most `deg`.
 
 The theorems, with `hν : Function.Injective ν` where marked:
 
 - `toPoly_nodeInterpolant`: the Mathlib polynomial of the interpolant is
   `C a * Lagrange.nodal (finiteNodes ν) x + Lagrange.interpolate (finiteNodes ν) x v`, through
   `CLagrange.cinterpolate_eq_interpolate`;
-- `toPoly_nodeInterpolate (hν)`, and the two cases `toPoly_nodeInterpolate_of_forall_ne_infty`
-  (Mathlib's `Lagrange.interpolate` over all nodes) and `toPoly_nodeInterpolate_of_eq_infty`
-  (`C (v j) * nodal + interpolate` over the other nodes, when `ν j = ∞`);
+- `degree_toPoly_nodeInterpolant_le` and `val_nodeInterpolate`: the interpolant has degree at most
+  `deg`, and the decoded message is the interpolant, for all nodes;
+- `toPoly_nodeInterpolate`, and the two cases `toPoly_nodeInterpolate_of_forall_ne_infty`
+  (Mathlib's `Lagrange.interpolate` over all nodes, when no node is `∞`) and
+  `toPoly_nodeInterpolate_of_eq_infty (hν)` (`C (v j) * nodal + interpolate` over the other
+  nodes, when `ν j = ∞`);
 - `evalNode_nodeInterpolate (hν)`: the decoded polynomial takes the value `v i` at `ν i`;
 - `eq_of_forall_evalNode_eq (hν)`: two messages with the same values at the nodes are equal;
 - `nodeInterpolate_eq_iff (hν)`: `nodeInterpolate ν v = g` exactly when `g` takes the values `v`
@@ -378,7 +389,7 @@ The theorems, with `hν : Function.Injective ν` where marked:
   (hν)`: the decoded polynomial keeps the sent values and takes the solved value at `ν j`;
 - `Codec.apply_evalsOmit_decode`, `Codec.evalsOmit_determines_iff`: `evalsOmit ν j` determines
   `ρ` exactly when `wⱼ ≠ 0`, with no hypothesis on `ν`;
-- `Codec.evalsOmit_lawful_iff (hν)`: it is lawful exactly when `wⱼ ≠ 0`;
+- `Codec.evalsOmit_lawful_iff (hν)`: with distinct nodes, it is lawful exactly when `wⱼ ≠ 0`;
 - the corollaries `Summand.roundWith_evals_perfectlyComplete`, `roundWith_evals_completeness`,
   `sumcheckWith_evals_perfectlyComplete` and `sumcheckWith_evals_completeness` (under `hν`), the
   four `evalsOmit` versions (under `hν` and `(Rule.grid D).nodeWeight ν j ≠ 0`), and
