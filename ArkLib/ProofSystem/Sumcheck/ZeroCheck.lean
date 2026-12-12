@@ -6,7 +6,7 @@ Authors: Quang Dao
 module
 
 public import ArkLib.ProofSystem.Sumcheck.Loop
-public import ArkLib.Data.MvPolynomial.Multilinear
+public import ArkLib.ProofSystem.Batching.Generator
 
 /-!
 # The zero-check reduction
@@ -68,12 +68,13 @@ invariant of `G` in the form that `IsFixInvariant.eqWeighted` keeps through the 
 Sum-check over `G.eqWeighted`.
 
 **Soundness.** Let `G` be nonzero at some point of the cube, and let `v y = G(![0, 1] ∘ y)` be its
-values there. The sum `∑ y, eq(τ, y) G(y)` is the multilinear extension `MLE v` evaluated at `τ`
-(`MvPolynomial.MLE_eval`). This polynomial is nonzero (`MvPolynomial.MLE_eq_zero_iff`) and has
-degree at most `1` in each of its `k` variables (`MvPolynomial.MLE_degreeOf`). By the
-Schwartz–Zippel lemma (`Probability.prob_polynomial_identity_le`) a uniform `τ` makes it zero with
-probability at most `k / |R|` (`prob_mem_eqWeighted_language_le`), when `R` is a finite integral
-domain. This is the error at the one challenge node of `drawEqPoint`
+values there. The sum `∑ y, eq(τ, y) G(y)` is the product `eq(τ, ·) ⬝ᵥ v` of the weights of the
+eq generator `CoreDefinitions.eqGenerator` with `v`
+(`mem_eqWeighted_language_iff_dotProduct_eqGenerator`). `drawEqPoint` is therefore a generator
+batch with error vector `v` (`isGeneratorBatch_drawEqPoint`, `Batching.IsGeneratorBatch`). The
+eq generator's Schwartz–Zippel bound (`CoreDefinitions.prob_dotProduct_eqGenerator_eq_zero_le`)
+says that a uniform `τ` makes the product zero with probability at most `k / |R|`, when `R` is a
+finite integral domain. This is the error at the one challenge node of `drawEqPoint`
 (`drawEqPoint_rbrSoundness`). Otherwise the Sum-check claim with target `0` is false, and the
 round-by-round soundness of Sum-check over `G.eqWeighted`, with error `(degG + 1) / |R|` at each
 of its `n` challenges, applies to it. The reduction is round-by-round sound with these errors
@@ -100,8 +101,12 @@ of its `n` challenges, applies to it. The reduction is round-by-round sound with
   `Sumcheck.Summand.drawEqPoint_completeness`: drawing `τ` is perfectly complete.
 * `Sumcheck.Summand.zeroCheckRelation_top`: with the trivial invariant, the zero-check
   relation is the zero-check language.
-* `Sumcheck.Summand.prob_mem_eqWeighted_language_le`: the Schwartz–Zippel bound
-  `k / |R|` for a uniform `τ`.
+* `Sumcheck.Summand.mem_eqWeighted_language_iff_dotProduct_eqGenerator`: the output claim of
+  `drawEqPoint` is the batch of the values of `G` on the cube with the eq generator.
+* `Sumcheck.Summand.isGeneratorBatch_drawEqPoint`: `drawEqPoint` is a generator batch for the eq
+  generator.
+* `Sumcheck.Summand.prob_mem_eqWeighted_language_le`: the Schwartz–Zippel bound `k / |R|` for a
+  uniform `τ` (Spartan, Lemma 4.3).
 * `Sumcheck.Summand.drawEqPoint_rbrSoundness`: round-by-round soundness of
   `drawEqPoint`, with error `k / |R|` at its one challenge.
 * `Sumcheck.Summand.zeroCheckReduction_perfectlyComplete`,
@@ -118,8 +123,8 @@ of its `n` challenges, applies to it. The reduction is round-by-round sound with
 
 * **The grid.** Sum-check after `drawEqPoint` runs over the grid `![0, 1]`, on which the Boolean
   weight of `eqWeighted` interpolates (`Summand.eqWeighted`). The input language reads `G` at the
-  points `![0, 1] ∘ y` of the same grid, and the multilinear extension of `MvPolynomial.MLE` reads
-  them at `fun i => (y i : R)`. The two agree because `![0, 1] b = (b : R)` for `b : Fin 2`.
+  points `![0, 1] ∘ y` of the same grid, and the eq generator `CoreDefinitions.eqGenerator` reads
+  them as `fun i => (y i : R)`. The two agree because `![0, 1] b = (b : R)` for `b : Fin 2`.
 * **Query cost.** The output oracles of `drawEqPoint` are its input oracles, and its verifier
   makes no query. A query to the final oracles of the reduction therefore makes the queries of
   Sum-check and no more.
@@ -310,58 +315,69 @@ theorem drawEqPoint_completeness (k : ℕ) {W : Type}
       (G.eqWeighted.relation ![0, 1] (fun k x o w => inv k x.1 o w) k) 0 :=
   (G.drawEqPoint_perfectlyComplete k inv).completeness oracle
 
-/-! ### The bad event of `drawEqPoint` -/
+/-! ### Soundness of `drawEqPoint` -/
+
+/-- **The claim after `drawEqPoint` as a batch with the eq generator.** The claim
+`((0, (g, 1, τ)), o)` about `G.eqWeighted` holds exactly when the weights `eq(τ, ·)` of the eq
+generator (`CoreDefinitions.eqGenerator`) are orthogonal to the values of `G.poly g o` on the
+cube. The weights of `eqWeighted` on the grid `![0, 1]` are those of the eq generator, because
+`![0, 1] b = (b : R)` for `b : Fin 2`. -/
+theorem mem_eqWeighted_language_iff_dotProduct_eqGenerator {k : ℕ} (g : G.Stmt k)
+    (τ : Fin k → R) (o : (G.Oracle k).Data) :
+    ((0, (g, 1, τ)), o) ∈ G.eqWeighted.language ![0, 1] k ↔
+      CoreDefinitions.eqGenerator R k τ ⬝ᵥ
+        (fun y => (G.poly g o).val.eval ((![0, 1] : Fin 2 → R) ∘ y)) = 0 := by
+  rw [G.mem_eqWeighted_language, one_mul]
+  simp only [dotProduct, CoreDefinitions.eqGenerator, boolean_apply]
+
+/-- **`drawEqPoint` is a generator batch** for the eq generator on `{0, 1}^k`
+(`CoreDefinitions.eqGenerator`). The error vector is the table of values of `G.poly g o` on the
+whole cube. If the input claim `(g, o)` that `G` vanishes on the cube is false, this vector is
+nonzero. The output claim at `τ` holds exactly when the weights `eq(τ, ·)` are orthogonal to it
+(`mem_eqWeighted_language_iff_dotProduct_eqGenerator`). -/
+theorem isGeneratorBatch_drawEqPoint (k : ℕ) :
+    Batching.IsGeneratorBatch (CoreDefinitions.eqGenerator R k) (G.drawEqPoint k)
+      (G.zeroCheckLanguage k) (G.eqWeighted.language ![0, 1] k) := by
+  rintro ⟨g, o⟩ hfalse
+  exact ⟨fun y => (G.poly g o).val.eval ((![0, 1] : Fin 2 → R) ∘ y),
+    fun h0 => hfalse fun y => congrFun h0 y,
+    fun τ hτ => (G.mem_eqWeighted_language_iff_dotProduct_eqGenerator g τ o).mp hτ⟩
 
 section Soundness
 
 variable [IsDomain R] [Fintype R] [SampleableType R]
 
-/-- **The Schwartz–Zippel bound of `drawEqPoint`.** If `G.poly g o` is nonzero at some point
-of the cube, a uniform `τ : Fin k → R` makes the claim `((0, (g, 1, τ)), o)` about `G.eqWeighted`
-true with probability at most `k / |R|`. The claim states that the multilinear extension of the
-values of `G` on the cube vanishes at `τ` (`MvPolynomial.MLE_eval`). This extension is a nonzero
-polynomial (`MvPolynomial.MLE_eq_zero_iff`) with degree at most `1` in each of its `k` variables
-(`MvPolynomial.MLE_degreeOf`), and `Probability.prob_polynomial_identity_le` bounds the
-probability that it vanishes. -/
+/-- **The Schwartz–Zippel bound of `drawEqPoint`** (Spartan, Lemma 4.3). If the claim `(g, o)`
+that `G` vanishes on the cube is false, a uniform `τ : Fin k → R` makes the claim
+`((0, (g, 1, τ)), o)` about `G.eqWeighted` true with probability at most `k / |R|`, when `R` is a
+finite integral domain. The output claim holds exactly when `eq(τ, ·)` is orthogonal to the
+nonzero vector of values of `G` on the cube (`mem_eqWeighted_language_iff_dotProduct_eqGenerator`),
+and the eq generator bounds this probability
+(`CoreDefinitions.prob_dotProduct_eqGenerator_eq_zero_le`). -/
 theorem prob_mem_eqWeighted_language_le {k : ℕ} (g : G.Stmt k) (o : (G.Oracle k).Data)
     (h : (g, o) ∉ G.zeroCheckLanguage k) :
     Pr{let τ ← $ᵗ (Fin k → R)}[((0, (g, 1, τ)), o) ∈ G.eqWeighted.language ![0, 1] k] ≤
       (((k : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞) := by
-  classical
-  let v : (Fin k → Fin 2) → R := fun y => (G.poly g o).val.eval ((![0, 1] : Fin 2 → R) ∘ y)
-  have hv : MvPolynomial.MLE v ≠ 0 := fun h0 =>
-    h fun y => (MvPolynomial.MLE_eq_zero_iff v).mp h0 y
-  have hmem : ∀ τ : Fin k → R, ((0, (g, 1, τ)), o) ∈ G.eqWeighted.language ![0, 1] k →
-      MvPolynomial.eval τ (MvPolynomial.MLE v) = 0 := fun τ hτ => by
-    rw [G.mem_eqWeighted_language, one_mul] at hτ
-    rw [MvPolynomial.MLE_eval, ← hτ]
-    refine Finset.sum_congr rfl fun y _ => ?_
-    rw [MvPolynomial.eqTilde_eq_prod]
-    congr 1
-    refine Finset.prod_congr rfl fun i _ => ?_
-    rw [boolean_apply]
-    ring
-  refine (prEvent_mono _ _ _ hmem).trans ?_
-  refine (Probability.prob_polynomial_identity_le (d := 2) _ hv fun i =>
-    (MvPolynomial.MLE_degreeOf v i).trans_lt one_lt_two).trans_eq ?_
-  rw [ENNReal.coe_div (by simp), ENNReal.coe_natCast, ENNReal.coe_natCast, Nat.add_one_sub_one,
-    mul_one]
+  simp_rw [G.mem_eqWeighted_language_iff_dotProduct_eqGenerator]
+  rw [ENNReal.coe_div (by simp), ENNReal.coe_natCast, ENNReal.coe_natCast]
+  exact CoreDefinitions.prob_dotProduct_eqGenerator_eq_zero_le _ fun h0 => h fun y => congrFun h0 y
 
 /-- **Round-by-round soundness of `drawEqPoint`**, with error `k / |R|` at its one challenge node,
 when `R` is a finite integral domain and the point `τ` is drawn uniformly from `R^k`
-(`eqPointDraw`). From a claim that `G` does not vanish on the cube, the output claim about
-`G.eqWeighted` states that the multilinear extension of `G` on the cube vanishes at `τ`. By the
-Schwartz–Zippel lemma it is true with probability at most `k / |R|`
-(`prob_mem_eqWeighted_language_le`). -/
+(`eqPointDraw`). The step is a generator batch for the eq generator
+(`isGeneratorBatch_drawEqPoint`). If the input claim is false, the vector of values of `G` on the
+cube is nonzero. The output claim holds exactly when `eq(τ, ·)` is orthogonal to this vector.
+The Schwartz–Zippel bound of the eq generator
+(`CoreDefinitions.prob_dotProduct_eqGenerator_eq_zero_le`) bounds this probability by `k / |R|`,
+and `Batching.IsGeneratorBatch.rbrSoundness` makes it the error of the challenge. -/
 theorem drawEqPoint_rbrSoundness (k : ℕ) :
     (Choreo.oracleVerifier (G.drawEqPoint k)).rbrSoundness (G.zeroCheckLanguage k)
       (G.eqWeighted.language ![0, 1] k) ⟨eqPointDraw R k⟩
       (fun _ => (((k : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) := by
-  refine RBRSoundnessTree.oracleVerifier_rbrSoundness _ _ _ _ _ fun ⟨g, o⟩ hfalse => ?_
-  refine .oracleChallenge (fun τ => ((0, (g, 1, τ)), o) ∈ G.eqWeighted.language ![0, 1] k)
-    (fun _ => G.prob_mem_eqWeighted_language_le g o hfalse) fun τ => .done fun hbad hacc => hbad ?_
-  rw [Choreo.oracleVerifier_validAcceptance_iff, eval_drawEqPoint] at hacc
-  exact hacc.2
+  rw [← uniformDraw_eqPointProtocolSpec]
+  refine (G.isGeneratorBatch_drawEqPoint k).rbrSoundness fun v hv => ?_
+  rw [ENNReal.coe_div (by simp), ENNReal.coe_natCast, ENNReal.coe_natCast]
+  exact CoreDefinitions.prob_dotProduct_eqGenerator_eq_zero_le v hv
 
 end Soundness
 

@@ -433,10 +433,13 @@ Items 1, 3 and 5 describe existing code where they name declarations in
    `{0, 1}^k` (`zeroCheckLanguage`) into the Sum-check claim `∑_{y} eq(τ, y) · G(y) = 0` with
    `c = 1` (`drawEqPoint_completeness`). The sum is the multilinear extension of `G` on the cube,
    evaluated at `τ`. If `G` is nonzero somewhere on the cube, a uniform `τ` makes the sum zero
-   with probability at most `k / |R|`, for a finite integral domain `R`
-   (`prob_mem_eqWeighted_language_le`, `drawEqPoint_rbrSoundness`). Composing the step with the
-   loop `G.eqWeighted.sumcheck ![0, 1] k` is `Summand.zeroCheckReduction` (`ZeroCheck.lean`),
-   which outputs the final claim about `G.eqWeighted`. Running the final check after it is
+   with probability at most `k / |R|`, for a finite integral domain `R` (Spartan, Lemma 4.3;
+   `prob_mem_eqWeighted_language_le`). The step is a generator batch for the eq generator
+   (`isGeneratorBatch_drawEqPoint`), and the eq generator's Schwartz–Zippel bound is the error of
+   `τ` (`drawEqPoint_rbrSoundness`). Composing the step
+   with the loop `G.eqWeighted.sumcheck ![0, 1] k` is `Summand.zeroCheckReduction`
+   (`ZeroCheck.lean`), which outputs the final claim about `G.eqWeighted`. Running the final
+   check after it is
    `G.zeroCheck E k` (`Checked.lean`), with soundness error `k / |R| + k * (deg + 1) / |R|`
    (`zeroCheckReduction_soundness`, `zeroCheck_soundness`). The rest of this item is intended, not existing. On
    another domain the Boolean weight fails: with one variable, `R = 𝔽₃` and `D = [0, 1, 2]`, the
@@ -522,11 +525,14 @@ Items 1, 3 and 5 describe existing code where they name declarations in
      draws `ρ_A`, `ρ_B`, `ρ_C` independently and uniformly, and the new target is
      `Spartan.batchedValue ρ v`, the left-associated sum `ρ_A v_A + ρ_B v_B + ρ_C v_C`
      (`Spartan.batchedValue_eq_sum` writes it as `∑ᵢ ρᵢ vᵢ`). If some `v_i` is wrong, the two
-     vectors differ, and over a finite field their batched values agree with probability at most
-     `1 / |R|` (`Spartan.prob_batchedValue_eq_le`). `Spartan.batch_rbrSoundness` charges this
-     error to the challenge `ρ`. This loss is separate from the Sum-check errors. Background:
-     `Spartan.Batching.independent_batch_collision_eq_inv_card` proves the matching bound for
-     the relations in `ArkLib/ProofSystem/Spartan/Batching/Relation.lean`.
+     vectors differ, and over a finite field their batched values agree with probability
+     `1 / |R|` (Spartan, Lemma 5.1; `Spartan.prob_batchedValue_eq`). The step is a generator
+     batch for the independent generator, with error vector the difference between the claimed
+     and the true row values (`Spartan.isGeneratorBatch_batch`).
+     `Spartan.batch_rbrSoundness` charges the error `1 / |R|` to the challenge `ρ`. This loss is
+     separate from the Sum-check errors. Background: `Spartan.Batching.outputRelation_iff_collision`
+     states the same collision event for the relations in
+     `ArkLib/ProofSystem/Spartan/Batching/Relation.lean`.
    - **The second summand** (`Spartan.batchedSummand`). Over the `ℓ_n` column variables, the
      second chain proves `∑_{y} (∑ᵢ ρᵢ M_i(r_x, y)) · Z(y) = ∑ᵢ ρᵢ vᵢ`
      (`Spartan.mem_language_batchedSummand_iff`). For the true row values the left side equals

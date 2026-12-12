@@ -18,12 +18,14 @@ input claims with the weights `G σ` of a generator `G` (`CoreDefinitions.Genera
 
 * the generator batching of univariate vanishing claims
   (`VanishingCheck.Univariate.generatorBatch`), with the powers of one field element or any other
-  generator;
+  generator (`VanishingCheck.Univariate.isGeneratorBatch_generatorBatch`);
 * Spartan's batching of its three row claims (`Spartan.batch`), with the independent generator
-  `ρ ↦ ρ` (`CoreDefinitions.independentGenerator`);
+  `ρ ↦ ρ` (`CoreDefinitions.independentGenerator`, `Spartan.isGeneratorBatch_batch`);
 * the first step of the Sum-check zero-check (`Sumcheck.Summand.drawEqPoint`). It
   batches the claims that a summand vanishes at each point `y` of the Boolean cube, with the eq
-  generator `τ ↦ (y ↦ eq(τ, y))` (`CoreDefinitions.eqGenerator`).
+  generator `τ ↦ (y ↦ eq(τ, y))` (`CoreDefinitions.eqGenerator`,
+  `Sumcheck.Summand.isGeneratorBatch_drawEqPoint`). The same holds for the step of the zero-check
+  with Gruen's rounds (`Sumcheck.Summand.isGeneratorBatch_drawEqFactoredPoint`).
 
 This file states the shared property of these stages and proves their round-by-round soundness
 once. A stage is a *generator batch* (`Batching.IsGeneratorBatch`) when every false input

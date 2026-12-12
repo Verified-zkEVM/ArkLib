@@ -466,7 +466,7 @@ states this shape once and proves its soundness once.
   `IsGeneratorBatch.rbrSoundness_of_isZeroEvading` takes `IsZeroEvadingGenerator G ε` instead.
 - The module lives under `ProofSystem` because `ArkLib/Interactive` does not import the
   coding-theory library. `VanishingCheck` and `Sumcheck` can both import it without importing
-  each other. Only `VanishingCheck` imports it until the second PR of follow-up 2.
+  each other. `VanishingCheck`, `Spartan/RowValues` and `Sumcheck/ZeroCheck` import it.
 - `generatorBatch_rbrSoundness` keeps its statement. Its proof is now
   `isGeneratorBatch_generatorBatch` followed by the shared lemma. The error vector holds the values
   of the family at a point of `H` where some polynomial is nonzero
@@ -477,9 +477,26 @@ states this shape once and proves its soundness once.
   over any finite integral domain). The eq generator and the monomial generators both use one bound
   for linearly independent polynomial families, `prob_dotProduct_polynomialGenerator_eq_zero_le`.
   It needs `MvPolynomial.linearIndependent_eqPolynomial_zeroOne` (`Data/MvPolynomial/Multilinear`).
-- A later PR proves `IsGeneratorBatch` for Spartan's `batch` (error vector
-  `v - rowValuesAt pp x o`) and for `drawEqPoint` (error vector: the values of the summand on the
-  cube) and rebuilds their soundness theorems on the shared lemma.
+- The second PR of follow-up 2 proves `IsGeneratorBatch` for the other two stages and rebuilds
+  their soundness theorems on the shared lemma, with unchanged statements.
+  - `Spartan.isGeneratorBatch_batch`: Spartan's `batch` with the independent generator, error vector
+    `v - rowValuesAt pp x o`. `Spartan.batch_rbrSoundness` rewrites `batchDraw` to `uniformDraw`
+    (`uniformDraw_batchProtocolSpec`) and applies `IsGeneratorBatch.rbrSoundness` with the bound
+    `prob_dotProduct_independentGenerator_eq_zero`. The stage-specific proof
+    `Spartan.prob_batchedValue_eq_le` is replaced by the corollary `Spartan.prob_batchedValue_eq`
+    (Lemma 5.1 of Spartan, the exact probability `1 / |R|`), proved from the independent
+    generator's bound. `Spartan.Batching.independent_batch_collision_eq_inv_card` is removed.
+  - `Sumcheck.Summand.isGeneratorBatch_drawEqPoint`: `drawEqPoint` with `eqGenerator R k`, error
+    vector the values of the summand on the cube. The bridge
+    `mem_eqWeighted_language_iff_dotProduct_eqGenerator` reads the output claim as the batch
+    `eq(τ, ·) ⬝ᵥ v = 0`. `drawEqPoint_rbrSoundness` applies the shared lemma with
+    `prob_dotProduct_eqGenerator_eq_zero_le`.
+  - `Sumcheck.Summand.isGeneratorBatch_drawEqFactoredPoint`: Gruen's step, with the same error
+    vector through `mem_eqFactored_language_iff_eqWeighted`. `drawEqFactoredPoint_rbrSoundness`
+    goes through the shared lemma too. The Schwartz–Zippel bound of the zero-check,
+    `prob_mem_eqWeighted_language_le` (Lemma 4.3 of Spartan), keeps its statement as a corollary
+    of the bridge and `prob_dotProduct_eqGenerator_eq_zero_le`. The eq generator's bound is now
+    the only Schwartz–Zippel proof.
 
 **The batch carrier.** The inputs are in `F<(d + 1)`, and the batch must stay there. The legacy
 `GeneratorBatch.batch` (`Data/Polynomial/GeneratorBatch.lean:160`) returns
