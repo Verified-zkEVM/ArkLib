@@ -7,7 +7,8 @@ Derived-source notice:
 Copyright (c) 2026 leanEthereum
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Tom Wambsgans
-Modified for ArkLib: new namespace and docstrings, shift-`m` corollary, `frobPhi_zero` in any ring
+Modified for ArkLib: new namespace and docstrings, shift-`m` corollary, `frobPhi_zero` in any
+characteristic
 Source: https://github.com/leanEthereum/leanVM/tree/273ee9794677b73d2051d8882ae478e30afbd937
 formal/lean_vm/LeanVM/Protocol/ToArkLib/FrobeniusMap.lean
 -/
@@ -20,7 +21,7 @@ public import Mathlib.Data.Fintype.Pi
 public import Mathlib.Data.Fintype.Prod
 import Mathlib.Algebra.CharP.Reduced
 import Mathlib.Data.Fintype.BigOperators
-import ToMathlib.Algebra.MvPolynomial.SchwartzZippel
+import ArkLib.Data.CodingTheory.ReedMuller.Grid
 
 /-!
 # The two-stage Frobenius map
@@ -47,9 +48,10 @@ Over a finite field `F` of characteristic two, the soundness count goes stage by
   $|F|^{n - 1}$ of the `f`.
 
 So the weighted sum vanishes at no more than $2 |F|^{n + m - 1}$ of the $|F|^{n + m}$ challenge
-pairs `(f, g)`, an error of $2 / |F|$. The `g_b` enter `Φ` with degree up to $2^{s (n - 1)}$, so a
-direct Schwartz–Zippel count over both challenge vectors can be weaker. The stage-by-stage count
-uses that each stage is linear in its own challenges, after the Frobenius twist of the `g_b`.
+pairs `(f, g)`, an error of at most $2 / |F|$ for a uniformly sampled challenge pair. The `g_b`
+enter `Φ` with degree up to $2^{s (n - 1)}$, so a direct Schwartz–Zippel count over both challenge
+vectors can be weaker. The stage-by-stage count uses that each stage is linear in its own
+challenges, after the Frobenius twist of the `g_b`.
 
 ## Main definitions
 
@@ -178,27 +180,10 @@ variable {F : Type*} [Field F] [Fintype F] [DecidableEq F]
 theorem card_linear_zero_le {m : ℕ} {c : Fin m → F} (hc : c ≠ 0) :
     #{h : Fin m → F | ∑ b, h b * c b = 0} ≤ Fintype.card F ^ (m - 1) := by
   classical
-  obtain ⟨b₀, hb₀⟩ := Function.ne_iff.mp hc
-  let P : MvPolynomial (Fin m) F := ∑ b, MvPolynomial.X b * MvPolynomial.C (c b)
-  have hev : ∀ h : Fin m → F, MvPolynomial.eval h P = ∑ b, h b * c b := fun h ↦ by
-    simp [P]
-  have hP : P ≠ 0 := by
-    intro h0
-    have h1 := hev (Pi.single b₀ 1)
-    rw [h0, map_zero] at h1
-    have h2 : ∑ b, (Pi.single b₀ (1 : F) : Fin m → F) b * c b = c b₀ := by
-      rw [Finset.sum_eq_single b₀ (fun b _ hb ↦ by simp [hb])
-        (fun h ↦ absurd (Finset.mem_univ _) h)]
-      simp
-    exact hb₀ (by rw [← h2, ← h1]; rfl)
-  have hdeg : P.totalDegree ≤ 1 := by
-    refine (MvPolynomial.totalDegree_finsetSum _ _).trans (Finset.sup_le fun b _ ↦ ?_)
-    refine (MvPolynomial.totalDegree_mul _ _).trans ?_
-    rw [MvPolynomial.totalDegree_C, add_zero]
-    exact (MvPolynomial.totalDegree_X b).le
-  have h := MvPolynomial.card_zeros_le_of_totalDegree_le P hP hdeg
-  simp only [hev, one_mul, Fintype.card_fin] at h
-  exact h
+  refine le_of_eq_of_le ?_ (ReedMuller.card_grid_inter_hyperplane_le (K₀ := F) c hc 0)
+  refine congrArg Finset.card (Finset.filter_congr fun h _ ↦ ?_)
+  rw [dotProduct_comm]
+  simp [dotProduct, ReedMuller.gridPoint]
 
 /-- In characteristic two, for `c ≠ 0` the map `g ↦ ∑ b, g b ^ 2 ^ t * c b`, a linear form in the
 coordinates `g b ^ 2 ^ t`, vanishes at no more than `|F| ^ (m - 1)` points. -/

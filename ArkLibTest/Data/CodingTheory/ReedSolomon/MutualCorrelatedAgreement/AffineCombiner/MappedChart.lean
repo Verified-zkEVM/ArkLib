@@ -27,6 +27,11 @@ cube root. The challenges are pairs over `𝔽₃`, or any finite type sent inje
   and `A = 7`, the challenge `(0, 0)` is counted: the candidate `0` agrees everywhere, but
   `L x² - H` is nonzero of degree at most 3 for every admissible `H / L`, so it has at most three
   roots. The count gives at most `(7 · 2 / 3)² = 196 / 9` of the `49` challenges.
+* Over `𝔽₇(T)` with the seven positions of `𝔽₇`, `f(x) = T x - (1 + x) x²`, `g = x²`,
+  `R = Z - T X⁷`, `s = 7`, `d = h = 1`, `B = 4` and `A = 7`, the challenge `(1, 1)` is counted.
+  The candidate `T X` agrees everywhere, and its expansion `T X⁷` is a root of `R` with
+  `∂R/∂Z = 1`. The cubic argument above rules out persistence. Without the expansion `T X` would
+  not be a root, so this case needs the Frobenius power.
 * The agreement cut of the family `(1, X)`, the evaluation at a position and the Reed–Solomon
   target has degree at most `2 s d h`. At the chart point of a root, at a center where the
   separant is nonzero, it vanishes exactly at the agreement positions. These specialize the
@@ -170,6 +175,81 @@ example : 1 ≤ #pairs7 ∧ (#pairs7 : ℚ) ≤ 196 / 9 := by
     weightedTotalDegree_zFactor
   norm_num at h
   exact h
+
+/-! ### A counted challenge over `𝔽₇(T)` that needs the expansion -/
+
+/-- The rational function field `𝔽₇(T)`. -/
+private abbrev L7 := RatFunc (ZMod 7)
+
+private noncomputable instance : DecidableEq L7 := Classical.decEq L7
+
+/-- The positions of `𝔽₇` inside `𝔽₇(T)`. -/
+private noncomputable def domain7T : ZMod 7 ↪ L7 :=
+  domain7.trans ⟨algebraMap (ZMod 7) L7, (algebraMap (ZMod 7) L7).injective⟩
+
+/-- The second word `g(x) = x²` over `𝔽₇(T)`. -/
+private noncomputable def squareT : ZMod 7 → L7 := fun x ↦ domain7T x ^ 2
+
+/-- The first word `f(x) = T x - (1 + x) x²`. -/
+private noncomputable def wordT : ZMod 7 → L7 :=
+  fun x ↦ RatFunc.X * domain7T x - (1 + domain7T x) * domain7T x ^ 2
+
+/-- The factor `R = Z - T X⁷`. -/
+private noncomputable abbrev expFactor : MvPolynomial AffineVar L7 :=
+  MvPolynomial.X none - MvPolynomial.C RatFunc.X * MvPolynomial.X (some 0) ^ 7
+
+private theorem weightedTotalDegree_expFactor :
+    expFactor.weightedTotalDegree affineYZWeight ≤ 1 := by
+  classical
+  refine Finset.sup_le fun m hm ↦ ?_
+  rw [expFactor, MvPolynomial.C_mul_X_pow_eq_monomial, MvPolynomial.X] at hm
+  rcases Finset.mem_union.mp (MvPolynomial.support_sub _ _ _ hm) with hm | hm <;>
+    obtain rfl := Finset.mem_singleton.mp (MvPolynomial.support_monomial_subset hm) <;>
+    rw [Finsupp.weight_single] <;> simp
+
+/-- At the challenge `(1, 1)`, the candidate `T X` is not persistent at threshold `4`. -/
+private theorem not_isAffinePersistent_T :
+    ¬ IsAffinePersistent domain7T wordT squareT 1 4 1 1 (C RatFunc.X * X) := by
+  rintro ⟨H, L, hL, hLdeg, hHdeg, hcard⟩
+  have hL1 : L.natDegree ≤ 1 := natDegree_le_of_degree_le hLdeg
+  have hH1 : H.natDegree ≤ 1 := natDegree_le_of_degree_le hHdeg
+  -- `L x² - H` is nonzero of degree at most 3 and vanishes on the persistence set.
+  have hQ : L * X ^ 2 - H ≠ 0 := by
+    intro h0
+    rw [← (sub_eq_zero.mp h0), natDegree_mul_X_pow 2 hL] at hH1
+    omega
+  have hdeg : (L * X ^ 2 - H).natDegree ≤ 3 := by
+    refine (natDegree_sub_le _ _).trans (max_le ((natDegree_mul_le).trans ?_) (by omega))
+    rw [natDegree_X_pow]
+    omega
+  have hsub : ((affinePersistenceSet domain7T wordT squareT 1 1 (C RatFunc.X * X) H L).map
+      domain7T).val ⊆ (L * X ^ 2 - H).roots := by
+    intro y hy
+    obtain ⟨x, hx, rfl⟩ := Finset.mem_map.mp (Finset.mem_val.mp hy)
+    have hx' := (mem_affinePersistenceSet domain7T wordT squareT 1 1 _ H L x).mp hx
+    rw [mem_roots hQ, IsRoot, eval_sub, eval_mul, eval_pow, eval_X, hx'.2.2, squareT, sub_self]
+  have := card_le_degree_of_subset_roots hsub
+  rw [Finset.card_map] at this
+  omega
+
+/-- The challenge `(1, 1)` is counted with the Frobenius power `s = 7`. -/
+example : ((1, 1) : ZMod 7 × ZMod 7) ∈
+    affineFactorPairs domain7 (algebraMap (ZMod 7) L7) wordT squareT expFactor (7 ^ 1) 1 7 4 := by
+  classical
+  have hdom : domain7.trans ⟨algebraMap (ZMod 7) L7, (algebraMap (ZMod 7) L7).injective⟩ =
+      domain7T := rfl
+  have hagree : polynomialAgreementSet domain7T
+      (combinedWord domain7T wordT squareT (affineMultiplier 1 1)) (C RatFunc.X * X) =
+        Finset.univ := by
+    ext i
+    simp [polynomialAgreementSet, combinedWord, affineMultiplier, wordT, squareT]
+  refine Finset.mem_filter.mpr ⟨Finset.mem_univ _, C RatFunc.X * X, 1, 1, ?_, ?_, ?_, by simp,
+    by simp, ?_, ?_⟩
+  · simpa using degree_C_mul_X_le (RatFunc.X : L7)
+  · simp only [hdom, map_one, hagree, Finset.card_univ, ZMod.card, le_refl]
+  · simpa only [hdom, map_one] using not_isAffinePersistent_T
+  · simp [multiplierEval, affineMultiplier, expFactor]
+  · simp [multiplierEval, affineMultiplier, expFactor]
 
 end Seven
 

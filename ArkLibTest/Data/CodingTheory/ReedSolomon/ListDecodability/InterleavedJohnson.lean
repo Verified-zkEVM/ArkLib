@@ -17,7 +17,8 @@ The code is the Reed–Solomon code of degree at most `1` on the four points `0,
 `ZMod 5`, so the reduced rate is `ρ₋ = 1/4` and `√ρ₋ = 1/2`. With `η = 1/4` the threshold
 `(√ρ₋ + η) n` is exactly `3`, and the bound `1 / (2 η √ρ₋)` is `4`. The examples apply the bound
 at that threshold, with two rows and with no rows, and check that the list is empty when `η = 1`
-puts the threshold above `n = 4`.
+puts the threshold above `n = 4`. With `η = 1/8` and rows indexed by `Bool`, the threshold `5/2`
+rounds up to `3` and the bound is `8`.
 -/
 
 open Code ReedSolomon ReedSolomon.HiddenDerivative
@@ -48,6 +49,30 @@ example (O : InterleavedWord (ZMod 5) (Fin 0) (Fin 4)) :
         ⌈johnsonAgreement 4 1 (1 / 4) * 4⌉₊ O).card : ℝ) ≤
       1 / (2 * (1 / 4) * √(johnsonRhoMinus 4 1)) :=
   card_interleavedAgreementList_johnsonAgreement_le dom (by decide) (by decide) (by norm_num) O
+
+private theorem sqrt_johnsonRhoMinus : √(johnsonRhoMinus 4 1) = 1 / 2 := by
+  rw [show johnsonRhoMinus 4 1 = (1 / 2) ^ 2 by norm_num [johnsonRhoMinus]]
+  exact Real.sqrt_sq (by norm_num)
+
+/-- **Rounding between integers.** With `η = 1/8` the threshold `(√ρ₋ + η) n = 5/2` rounds up to
+`3`, and the list over rows indexed by `Bool` has at most `1 / (2 η √ρ₋) = 8` members. -/
+example (O : InterleavedWord (ZMod 5) Bool (Fin 4)) :
+    ⌈johnsonAgreement 4 1 (1 / 8) * 4⌉₊ = 3 ∧
+      ((interleavedAgreementList (code dom 2 : Set (Fin 4 → ZMod 5)) 3 O).card : ℝ) ≤ 8 := by
+  have hceil : ⌈johnsonAgreement 4 1 (1 / 8) * 4⌉₊ = 3 := by
+    rw [Nat.ceil_eq_iff (by norm_num), johnsonAgreement, sqrt_johnsonRhoMinus]
+    norm_num
+  have h := card_interleavedAgreementList_johnsonAgreement_le dom (D := 1) (η := 1 / 8)
+    (by decide) (by decide) (by norm_num) O
+  rw [Nat.cast_ofNat, hceil, sqrt_johnsonRhoMinus] at h
+  exact ⟨hceil, h.trans_eq (by norm_num)⟩
+
+/-- At the zero received word, the zero codeword is in the list at threshold `3`. -/
+example : (0 : InterleavedWord (ZMod 5) Bool (Fin 4)) ∈
+    interleavedAgreementList (code dom 2 : Set (Fin 4 → ZMod 5)) 3 0 := by
+  rw [mem_interleavedAgreementList, agree_self (u := (0 : InterleavedWord (ZMod 5) Bool (Fin 4)))]
+  refine ⟨fun _ ↦ ?_, by simp⟩
+  exact Submodule.zero_mem _
 
 /-- **Above `n`.** With `η = 1` the threshold `⌈(√ρ₋ + 1) 4⌉₊` exceeds `4`, so the list is
 empty, consistent with any bound. -/

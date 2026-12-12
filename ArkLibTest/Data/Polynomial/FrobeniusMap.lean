@@ -17,11 +17,12 @@ import Mathlib.Tactic.Ring
 This file tests the results of `ArkLib.Data.Polynomial.FrobeniusMap`, ported from leanVM.
 
 It checks the Frobenius expansion at several shifts, including the degenerate shift `0` and a
-shift larger than `m`. It specializes the soundness count to the shift `s = m` and derives the error
-`2 / q`. It computes bad-challenge counts over `ZMod 2`, including a zero family, where every
-challenge pair is bad. Over `ZMod 2` the error `2 / q` is `1`, so these counts check the
-computation, not the bound. Over `GaloisField 2 2` the bound is strict: at most 32 of the 64
-challenge pairs are bad, including for a family whose first pairing vanishes.
+shift larger than `m`. It specializes the soundness count to the shift `s = m` and derives an
+error of at most `2 / q` for a uniformly sampled challenge pair. It computes bad-challenge counts
+over `ZMod 2`, including a zero family, where every challenge pair is bad. Over `ZMod 2` the bound
+`2 / q` is `1`, so these counts check the computation, not the bound. Over `GaloisField 2 2` the
+bound is strict: at most 32 of the 64 challenge pairs are bad, including for a family whose first
+pairing vanishes.
 
 ## References
 
@@ -70,14 +71,14 @@ example (f g : Fin 2 → ℤ) : frobPhi 3 f g 0 = 0 :=
 
 end Expansion
 
-/-! ### Shift `m` and the error `2 / q` -/
+/-! ### Shift `m` and the error bound `2 / q` -/
 
 section Error
 
 variable {F : Type*} [Field F] [Fintype F] [DecidableEq F] [CharP F 2]
 
--- With shift `m`, a nonzero pairing below `n * m` gives the error `2 / q` among `q ^ (n + m)`
--- challenge pairs.
+-- With shift `m`, a nonzero pairing below `n * m` gives an error of at most `2 / q` for a
+-- challenge pair sampled uniformly from the `q ^ (n + m)` pairs.
 example {ι : Type*} (S : Finset ι) (w δ : ι → F) {n m k : ℕ} (hk : k < n * m)
     (h : frobPair S w δ k ≠ 0) :
     (#{fg : (Fin n → F) × (Fin m → F) | ∑ i ∈ S, w i * frobPhi m fg.1 fg.2 (δ i) = 0} : ℚ) /
@@ -147,7 +148,7 @@ example : Fintype.card ((Fin 2 → 𝔽₄) × (Fin 1 → 𝔽₄)) = 64 := by
   simp [card_galoisField_two_two]
 
 -- One weight and one input, both equal to `1`, with the pairing at `k = 1`: at most 32 of the
--- 64 challenge pairs are bad, an error of `1 / 2 = 2 / 4`.
+-- 64 challenge pairs are bad, so `1 / 2 = 2 / 4` is an upper bound on the error.
 example : #{fg : (Fin 2 → 𝔽₄) × (Fin 1 → 𝔽₄) |
     ∑ i : Fin 1, (1 : 𝔽₄) * frobPhi 1 fg.1 fg.2 ((fun _ ↦ (1 : 𝔽₄)) i) = 0} ≤ 32 := by
   have h := card_frobPhi_zero_le_of_lt (F := 𝔽₄) univ (fun _ : Fin 1 ↦ 1) (fun _ ↦ 1)
