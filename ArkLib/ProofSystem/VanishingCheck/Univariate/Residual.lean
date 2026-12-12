@@ -33,10 +33,11 @@ that the evaluator computes the value of the polynomial and makes no checks.
 Residuals are modelled on the summands of the interaction-layer Sum-check. On the Boolean cube, a
 summand (`Sumcheck.Relative.Summand`) with its final evaluator
 (`Sumcheck.Relative.Summand.FinalEval`, in `ArkLib/ProofSystem/Sumcheck/Relative/FinalEval.lean`)
-plays the role that a residual plays here. Each is a polynomial determined by the statement and
-the oracles, with a verifier program that evaluates it.
+plays the role that a residual plays here. Both are polynomials determined by the statement and
+the oracles. A residual's evaluator computes its value at any point. The final evaluator computes
+the value of the summand after Sum-check has fixed every variable.
 
-The polynomial lives in `CPolynomial.DegreeLT F (d + 1)`, the computable polynomials of degree
+The polynomial has type `CPolynomial.DegreeLT F (d + 1)`, the computable polynomials of degree
 less than `d + 1`. This is the carrier of the quotient zero test
 (`FiniteDomainQuotient.Poly F d`), and the carrier of the oracles that
 `CPolynomial.DegreeLT.instOracleInterface` answers by evaluation.

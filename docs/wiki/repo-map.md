@@ -256,7 +256,7 @@ home_page/            site assets and assembled website root
   `d / |F|` for a uniform evaluation point. None of them imports the legacy layer.
   `ArkLibTest/ProofSystem/VanishingCheck/Univariate/` runs them over `ZMod 13` on arbitrary
   points, on roots of unity and with affine weights. The multilinear zero-check on the Boolean
-  cube lives in `ProofSystem/Sumcheck/Relative/ZeroCheck.lean`.
+  cube is in `ProofSystem/Sumcheck/Relative/ZeroCheck.lean`.
 
 - `ProofSystem/Component/GeneratorBatch.lean` batches polynomial zero tests with a single
   seed from a zero-evading generator. It provides the virtual evaluation oracle, extractor,
