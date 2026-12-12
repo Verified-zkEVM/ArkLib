@@ -1083,6 +1083,7 @@ public import ArkLib.ProofSystem.BatchedFri.EndToEnd
 public import ArkLib.ProofSystem.BatchedFri.Security
 public import ArkLib.ProofSystem.BatchedFri.Spec.General
 public import ArkLib.ProofSystem.BatchedFri.Spec.SingleRound
+public import ArkLib.ProofSystem.Batching.Claims
 public import ArkLib.ProofSystem.Batching.Generator
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Algebra
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Basic
@@ -1306,6 +1307,7 @@ public import ArkLib.ProofSystem.Stir.ProximityBound
 public import ArkLib.ProofSystem.Stir.ProximityGap
 public import ArkLib.ProofSystem.Stir.Quotienting
 public import ArkLib.ProofSystem.Sumcheck.Basic
+public import ArkLib.ProofSystem.Sumcheck.Batch
 public import ArkLib.ProofSystem.Sumcheck.BindingOrder
 public import ArkLib.ProofSystem.Sumcheck.Checked
 public import ArkLib.ProofSystem.Sumcheck.Codec
@@ -1327,6 +1329,7 @@ public import ArkLib.ProofSystem.Sumcheck.Spec.SingleRound
 public import ArkLib.ProofSystem.Sumcheck.Structured
 public import ArkLib.ProofSystem.Sumcheck.Structured.RoundLemmas
 public import ArkLib.ProofSystem.Sumcheck.Structured.SingleRound
+public import ArkLib.ProofSystem.Sumcheck.Sum
 public import ArkLib.ProofSystem.Sumcheck.Summand
 public import ArkLib.ProofSystem.Sumcheck.Weighted
 public import ArkLib.ProofSystem.Sumcheck.WeightedLoop
