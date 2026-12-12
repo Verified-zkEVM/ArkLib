@@ -1326,6 +1326,7 @@ public import ArkLib.ProofSystem.ToyProblem.Spec.General
 public import ArkLib.ProofSystem.ToyProblem.Spec.KnowledgeSoundness
 public import ArkLib.ProofSystem.ToyProblem.Spec.SimplifiedIOR
 public import ArkLib.ProofSystem.VanishingCheck.Univariate.GeneratorBatch
+public import ArkLib.ProofSystem.VanishingCheck.Univariate.GrandProduct
 public import ArkLib.ProofSystem.VanishingCheck.Univariate.Residual
 public import ArkLib.ProofSystem.VanishingCheck.Univariate.ZeroTest
 public import ArkLib.Relation.Basic

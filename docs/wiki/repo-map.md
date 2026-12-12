@@ -253,11 +253,18 @@ home_page/            site assets and assembled website root
   (`(k - 1) / |F|` for powers). `ZeroTest.lean` reduces the claim that a residual vanishes on a
   finite domain to one quotient oracle and one evaluation. It is perfectly complete. When the
   domain has at most `d` points, it is round-by-round sound and knowledge sound with error
-  `d / |F|` for a uniform evaluation point. None of them imports the legacy layer.
+  `d / |F|` for a uniform evaluation point. `GrandProduct.lean` takes the claim that a
+  numerator and a denominator have the same product over the `N`-th roots of unity. It reduces
+  the claim to an accumulator oracle `Z` with `Z(1) = 1` and a recurrence residual that vanishes
+  on the roots of unity. The prover sends the honest accumulator, and the verifier makes no
+  check. For `0 < N` the stage is perfectly complete when the denominator has no zero on the
+  roots of unity. It is round-by-round sound with error `0` for every `N`. None of them imports
+  the legacy layer.
   `ArkLibTest/ProofSystem/VanishingCheck/Univariate/` runs them over `ZMod 13` on arbitrary
-  points, on roots of unity and with affine weights. The multilinear zero-check on the Boolean
-  cube is `Sumcheck.Relative.Summand.zeroCheck` in `ProofSystem/Sumcheck/Relative/Checked.lean`,
-  which runs the reduction of `ProofSystem/Sumcheck/Relative/ZeroCheck.lean` and a final check.
+  points, on roots of unity and with affine weights, and runs the grand product on the fourth
+  roots of unity. The multilinear zero-check on the Boolean cube is
+  `Sumcheck.Relative.Summand.zeroCheck` in `ProofSystem/Sumcheck/Relative/Checked.lean`, which
+  runs the reduction of `ProofSystem/Sumcheck/Relative/ZeroCheck.lean` and a final check.
 
 - `ProofSystem/Component/GeneratorBatch.lean` batches polynomial zero tests with a single
   seed from a zero-evading generator. It provides the virtual evaluation oracle, extractor,
