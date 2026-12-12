@@ -54,13 +54,15 @@ source definitions, implemented results, proposed bridges and unanswered design 
   algorithm with black-box prover access.
 - The [state-restoration game][sr-game] (`srGame`) is an unsalted tree variant of the IP game
   of Definition 13.2.1 and the IOP game of Definition 23.2.1, on arbitrary protocol specs. Both
-  cited games key each challenge by a prefix that includes salts chosen by the prover, and two
-  moves that differ only in salt can receive different answers there. `srGame` adds no salt: a
-  key is an input statement and a challenge node. Two moves that differ only in salt share one
-  cache entry unless the protocol carries the salt in its prover messages. For a fixed number of
-  rounds and empty salts the keys correspond one to one, but no theorem proves that `srGame`
-  specializes to the cited games. [CO25](CO25.md) Definitions 3.12–3.14 are salted in the same
-  way.
+  cited games key each challenge by a prefix that includes a separate prover-chosen salt field
+  per round. The prover may reuse a salt or choose it from earlier answers, and two moves that
+  differ only in salt can receive different answers there. `srGame` adds no salt: a key is an
+  input statement and a challenge node. At a fixed input and fixed preceding prover messages, a
+  salt outside the messages cannot change the key. A salt encoded in a prover message changes
+  every later key. On the alternating tree of the cited protocol's messages and challenges, with
+  a fixed number of rounds, the same inputs and alphabets, and empty salts, the keys correspond
+  one to one, but no theorem proves that `srGame` specializes to the cited games.
+  [CO25](CO25.md) Definitions 3.12–3.14 are salted in the same way.
 - `Verifier.srSoundness` and `Verifier.srKnowledgeSoundness` state soundness and knowledge
   soundness in `srGame`, and the module that proves them cites Definitions 13.2.1–13.2.3. The
   extractors differ. Definition 13.2.3 fixes one time-bounded extractor for all salt sizes,
@@ -77,9 +79,11 @@ source definitions, implemented results, proposed bridges and unanswered design 
   under its `factors` premise. Whenever decoding succeeds and the verifier accepts with an output
   related to the decoded witness, backward extraction must equal a given function of the
   statement and the prover messages alone.
-- No theorem treats a game with an independent salt per round. The fixed-round module that
-  implemented one, with Definition 23.2.3 and Theorem 31.3.1 for salted oracle protocols, was
-  removed on December 12, 2026. Its closed-oracle variant, in which the verifier's output includes
+- No theorem treats a game with a separate prover-chosen salt field per round. The fixed-round
+  module that modeled salted moves for oracle protocols was removed on December 12, 2026. It
+  extracted backward along the transcript and proved, for its own game, the probability bound that
+  corresponds to Theorem 31.3.1. It did not prove the extractor's running time, which
+  Definition 23.2.3 requires. Its closed-oracle variant, in which the verifier's output includes
   output oracle data, has a partial counterpart: oracle verifiers enter the tree game through
   `OracleVerifier.toPlain`, and `Choreo.srKnowledgeSoundness_of_rbrKnowledgeSoundness` covers oracle
   protocols with uniform challenges and no world oracle. The [correspondence note][sr-note]

@@ -242,6 +242,13 @@ for it. `toPlain` does not identify the two keyings, because of the salts. Rewor
 game with its keys explicit, and states state-restoration results for the game they are proved
 for.
 
+> **Update, December 12, 2026.** This paragraph describes the library when the record was written.
+> The fixed-round oracle game, `Keyed.lean` and the former `Game.lean` were removed. The
+> interaction layer now has one state-restoration game, `srGame`, keyed by `keyedChallengeSpec`
+> in the new `StateRestoration/Game.lean`. Oracle verifiers enter it through `toPlain`.
+> [Current status](../00-current-status.md#interaction-layer-security) describes the game and its
+> theorems. The rationale above for keeping each game's keys explicit still applies.
+
 ## Rationale
 
 **The casts.** On `main` the output type is indexed by the path of the protocol spec, and a run produces a

@@ -195,12 +195,13 @@ assumption. A deployed argument replaces each input oracle by a commitment. That
 the compiler's job, and its obligations are the compiler's theorem:
 
 - **Functional commitments.** PR #1609 (open) defines `FunctionalCommitment ambient Data I`:
-  `setup`, a non-interactive `commit` returning `(cm, aux)`, an opening protocol `openSpec q` per
-  query `q` of the interface `I`, the honest opening `prover`, and the opening `verifier` on the
-  statement `(pp, cm, r)` for a claimed answer `r`. Its security file states correctness and
-  `FixedClaimBinding`. PR #1612 (open, stacked on #1609) adds joint function binding over a
-  chained opening protocol (`FunctionBinding`). Extraction is planned. A polynomial commitment
-  scheme for multilinear evaluation is a functional commitment whose interface `I` is evaluation.
+  `setup`, a non-interactive `commit` returning `(cm, aux)`, the protocol spec `openProtocolSpec q`
+  of the opening protocol for each query `q` of the interface `I`, the honest opening `prover`, and
+  the opening `verifier` on the statement `(pp, cm, r)` for a claimed answer `r`. Its security file
+  states correctness and `FixedClaimBinding`. PR #1612 (open, stacked on #1609) adds joint function
+  binding over a chained opening protocol (`FunctionBinding`). Extraction is planned. A polynomial
+  commitment scheme for multilinear evaluation is a functional commitment whose interface `I` is
+  evaluation.
 - **The compiler.** A functional BCS compiler takes an oracle reduction and a functional
   commitment for each oracle that the verifier queries. It commits to those oracles and turns
   every query of the verifier into an opening. [Doc 04](../04-oracle-elimination-compiler.md)

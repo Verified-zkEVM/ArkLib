@@ -53,7 +53,7 @@ This file does not prove two results:
 
 The interaction layer's game, `Interactive.srGame`, adds no salt of its own. A protocol there can
 carry salt in its prover messages, and the salt is then part of every later key. No
-interaction-layer theorem treats an independent salt per round.
+interaction-layer theorem treats a separate prover-chosen salt field per round.
 
 ## Eager sampling of the SR table
 

@@ -6,7 +6,6 @@ Authors: Quang Dao, Chung Thai Nguyen, Yuxi Zheng, Michele Orrù
 module
 
 public import ArkLib.Interactive.Security.KnowledgeSoundness
-public import ArkLib.Interactive.Security.Soundness
 
 /-!
 # Adaptive provers with fresh challenges

@@ -69,6 +69,15 @@ interaction-layer rewinding extractor, and no Fiat–Shamir or BCS bridge from s
 At `ace55c3e29`, these security results did not yet exist and this paragraph named them as the
 missing layer.
 
+> **Update, December 12, 2026.** This section predates the Fiat–Shamir bridge and the removal of
+> the fixed-round state-restoration game.
+> `Verifier.fiatShamir_knowledgeSoundness_of_rbrKnowledgeSoundness` in
+> `ArkLib/Interactive/FiatShamir/KnowledgeSoundness.lean` now gives Fiat–Shamir knowledge
+> soundness from round-by-round knowledge soundness through state restoration. The interaction
+> layer has one state-restoration game, the unsalted tree game `srGame`, and the table below
+> still names the removed fixed-round result. The
+> [current status](../../design/00-current-status.md#interaction-layer-security) describes both.
+
 ## Whole-book direction, without a false coverage claim
 
 | Book component | Current foothold | Still required or not yet audited |
@@ -280,6 +289,11 @@ certify the required independent random-function law. Its knowledge extractor ty
 logs, but the game passed empty default logs. On `main`, state restoration exists only in the
 interaction layer; the [state-restoration correspondence](interaction-state-restoration-correspondence.md)
 compares it with WARP.
+
+> **Update, December 12, 2026.** The previous sentence predates the legacy single-salt game in
+> `ArkLib/OracleReduction/InteractiveProof/StateRestorationSoundness.lean` and the Fiat–Shamir
+> bridge from the interaction layer's state-restoration game. The interaction layer's
+> fixed-round game was also removed on that date.
 
 ### 7. The compiler needs causal extraction and actual promise transport
 

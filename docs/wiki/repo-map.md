@@ -174,8 +174,16 @@ home_page/            site assets and assembled website root
 - Working on protocol statements or proofs: start in `ArkLib/ProofSystem/`.
 - Updating commitment interfaces or concrete schemes: start in `ArkLib/Commitments/`
   (`Ordinary/` for plain commit-and-open schemes whose definition comes from the VCV-io
-  `CommitmentScheme`, `Functional/` for commit-plus-oracle-evaluation schemes defined by
-  ArkLib's own `Commitment.Scheme` in `ArkLib/Commitments/Functional/Basic.lean`).
+  `CommitmentScheme`, `FunctionalCommitment/` for functional commitments on the interaction
+  layer, and `Functional/` for the legacy `Commitment.Scheme` in
+  `ArkLib/Commitments/Functional/Basic.lean` and the concrete schemes).
+- Using functional commitments from the interaction layer: start in
+  `ArkLib/Commitments/FunctionalCommitment/` (`Basic` for the interface, `Security` for the
+  correctness and binding games, `OneMessage` for one-message openings). The instances are
+  `FunctionalCommitment/Merkle` and `Functional/KZG/FunctionalCommitment`, with the KZG group
+  model bounds in `Functional/KZG/FunctionalCommitmentBounds`.
+- Working on legacy functional commitments, such as Hachi: start in
+  `ArkLib/Commitments/Functional/Basic.lean` (`Commitment.Scheme`).
 - Moving reusable helper lemmas that ideally belong upstream: start in `ArkLib/ToMathlib/`,
   or `ArkLib/ToCompPoly/`, depending on the upstream project. Generic VCVio additions go upstream
   directly; ArkLib imports their public owner modules.
@@ -460,7 +468,9 @@ home_page/            site assets and assembled website root
 - Across the PolyFun/VCVio boundary, import generic polynomial-functor and handler structure from
   PolyFun and oracle/probability specializations from VCVio. Dependency internals are not an ArkLib
   proof surface: if an ordinary import is missing a usable law, upstream that law rather than reaching through the module boundary.
-- `ArkLib/Commitments/` splits into two families by *what an opening proves*:
+- `ArkLib/Commitments/` splits into two families by *what an opening proves*: ordinary
+  commitments and functional commitments. Functional commitments have two interfaces, the
+  legacy one in `Functional/` and the interaction-layer one in `FunctionalCommitment/`:
   - `Ordinary/` — standard commitments that only **commit and open** (reveal the committed
     message). These reuse the VCV-io `CommitmentScheme` definition rather than redefining it;
     the concrete schemes are `SimpleRO` (a random-oracle commitment, `Ordinary/SimpleRO.lean`)
@@ -474,6 +484,15 @@ home_page/            site assets and assembled website root
     `Commitment.extractabilityExperiment` and `Commitment.extractability`). Hachi is a
     `Commitment.Scheme` instance. KZG is a functional scheme with its own binding games and no
     `Commitment.Scheme` instance.
+  - `FunctionalCommitment/` holds functional commitments on the interaction layer. `Basic` defines
+    the interface `FunctionalCommitment`, whose openings are interaction-layer protocols over a
+    shared oracle. `Security` defines adaptive correctness and fixed-claim binding as executable
+    games. `OneMessage` builds a scheme with a single-proof opening and reduces its binding game to
+    a plain game. `Merkle` presents VCVio's inductive Merkle tree as an instance in the random
+    oracle model, and `MerkleBinding` bounds its fixed-claim binding advantage by a birthday bound
+    on the hash queries of the game. The KZG instance lives in `Functional/KZG/`. New clients of the
+    interaction layer use this interface. `Commitment.Scheme` remains for legacy clients such as
+    Hachi.
 - KZG commitment-scheme modules live under `ArkLib/Commitments/Functional/KZG/`. The scheme uses
   VCVio's additive conventions: a field `F`, `F`-modules `G₁`, `G₂`, `Gₜ` and a bilinear pairing.
   `Basic` holds the keys, `keygen`, the computable commitment, opening and verification, and the
@@ -483,7 +502,10 @@ home_page/            site assets and assembled website root
   `ARSDH.experiment`, and `FunctionBinding/Wins` proves its answer wins pointwise in the
   trapdoor. `Security` defines the two binding games and their reduction adversaries and proves
   the game-level bounds `KZG.evalBinding_le_tsdh` and `KZG.functionBinding_le_arsdh`, with
-  corollaries over an explicit adversary class. The
+  corollaries over an explicit adversary class. `FunctionalCommitment` presents KZG as an
+  interaction-layer functional commitment with an executable trapdoor sampler, and proves its
+  correctness and the ARSDH bound for fixed-claim binding. `FunctionalCommitmentBounds`
+  transfers the AGM and generic group bounds to that game. The
   partial-fraction identity for Lagrange interpolants lives in
   `ArkLib/ToMathlib/LinearAlgebra/LagrangePartialFraction.lean`.
 - `ArkLib/Commitments/Functional/BitZ/` holds the supporting algebra and probability bounds of
@@ -993,9 +1015,11 @@ home_page/            site assets and assembled website root
   challenge (a star per block, a nested tree across blocks). `BlockStructure.lean` defines
   `BlockCWSSStructure`, a layout per round, and maps `CWSSStructure` into it with the same tree
   shape. `BlockComposition.lean` appends such structures (`BlockCWSSStructure.append`).
-  `LayoutVecTree.lean` and `LayoutBlockFinder.lean` are the only files of this folder that import
-  the VCVio rewinding finder: the first reads a tree of a layout as a structured
-  `Rewinding.VecTree`, the second relates a block's stars, error and arity to VCVio's block finder.
+  `LayoutVecTree.lean`, `LayoutBlockFinder.lean` and `LayoutTreeFinder.lean` are the only files of
+  this folder that import the VCVio rewinding finder: the first reads a tree of a layout as a
+  structured `Rewinding.VecTree`, the second relates a block's stars, error and arity to VCVio's
+  block finder, and the third runs VCVio's multi-round block finder on the blocks of a layout, with
+  the layout's error and leaf count as its error and cost.
 - `Security/UnboundedExtraction.lean` records what `Verifier.knowledgeSoundness` means without
   an extractor cost bound: the classical selector `Extractor.Straightline.choose` makes it
   equivalent to `Verifier.relationSoundness` (`Verifier.knowledgeSoundness_iff_relationSoundness`).

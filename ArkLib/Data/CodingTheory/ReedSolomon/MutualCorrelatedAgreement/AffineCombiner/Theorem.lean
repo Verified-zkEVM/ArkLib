@@ -40,17 +40,21 @@ The counting bounds have no sampler assumptions.
   challenges from a finite subset of `E`.
 * `ReedSolomon.exists_affineExceptional_finset_card_le_of_interpolation` and
   `ReedSolomon.affineMcaError_le_of_interpolation`: the bound for any interpolation parameters.
+* `ReedSolomon.affineMcaError_le_of_sum_lt`: the bound under the hypotheses of Theorem 4.10.
 * `ReedSolomon.exists_affineExceptional_finset_card_le` and `ReedSolomon.affineMcaError_le`:
   the bound `4 / (η q) + 2¹⁴ n² / (ρ³ η¹⁰ q²)` at the threshold `⌈(√ρ + η) n⌉`.
 
 ## References
 
-The general bound corresponds to Theorem 4.10 of [CWYZ26].
+The general bound corresponds to Theorem 4.10 of [CWYZ26], with the floor of the Johnson factor
+as in (4.13).
 The interpolation condition here counts the constraints of every order `s < m`, whereas (4.5)
 stops at `min(m - 1, M)`.
-For `M ≥ 1` given by (4.1), the two conditions are equivalent.
-For a smaller `M`, the condition here can be stronger.
-The [paper page](../../../../../../docs/kb/papers/CWYZ26.md) gives the argument.
+For `M` given by (4.1), the two conditions are equivalent.
+For another `M`, the condition here can be stronger.
+`ReedSolomon.affineMcaError_le_of_sum_lt` states Theorem 4.10 with its own hypotheses:
+`M` given by (4.1), `M ≥ 1`, and (4.5).
+The [paper page](../../../../../../docs/kb/papers/CWYZ26.md) records the correspondence.
 The parameter choice of Theorem 1.1 satisfies the condition.
 The final bound is Theorem 1.1 of [CWYZ26].
 
@@ -78,6 +82,16 @@ private theorem threshold_facts {d n : ℕ} {η : ℝ} (hn : 0 < n) (hη : 0 < �
   unfold affinePersistenceThreshold
   omega
 
+/-- The floored Johnson factor, times `M`, is at most the real Johnson factor times `M`. -/
+private theorem cast_div_mul_le {n d B M : ℕ} (hdB : d + 1 ≤ B) (hJ : n * (d + 1) < B ^ 2) :
+    ((n * (B - (d + 1)) / (B ^ 2 - n * (d + 1)) * M : ℕ) : ℝ) ≤
+      (n : ℝ) * ((B : ℝ) - d - 1) / ((B : ℝ) ^ 2 - n * (d + 1)) * M := by
+  rw [Nat.cast_mul (n * (B - (d + 1)) / (B ^ 2 - n * (d + 1))) M]
+  refine mul_le_mul_of_nonneg_right (Nat.cast_div_le.trans (le_of_eq ?_)) (Nat.cast_nonneg M)
+  simp only [Nat.cast_mul, Nat.cast_sub hdB, Nat.cast_sub hJ.le, Nat.cast_pow, Nat.cast_add,
+    Nat.cast_one]
+  ring
+
 variable {F : Type*} [Field F] [DecidableEq F] {ι : Type*} [Fintype ι]
 
 /-- At loss one and threshold `A = ⌈(√ρ + η)n⌉`, few challenges from `K` are exceptional.
@@ -90,7 +104,7 @@ Here `n` is the domain size, `q = |K|`, `1 ≤ d < n`, `ρ = d/n`, and `0 < η <
 The interpolation multiplicity is `m`, the `(Y, Z)`-degree budget is `D`, and the `Z`-degree
 budget is `M`.
 Set `B = ⌈(√ρ + η/2)n⌉ - 1` and assume `n(d + 1) < B²`.
-The real Johnson factor is `J = n(B - d - 1)/(B² - n(d + 1))`, without a floor.
+The Johnson factor is the floor `J = ⌊n(B - d - 1)/(B² - n(d + 1))⌋`, computed in `ℕ`.
 Set `N = D² + 4d²M²D³(n/(A - B))²`.
 The bound is `#Ex ≤ J max q (n choose 2) + N`.
 
@@ -108,10 +122,9 @@ theorem exists_affineExceptional_finset_card_map_le_of_interpolation {K E : Type
       (monomialSupport d (m * affineThreshold d (Fintype.card ι) η - D) (M + 1) (D + 1)).card)
     (hJ : Fintype.card ι * (d + 1) < affinePersistenceThreshold d (Fintype.card ι) 1 η ^ 2) :
     ∃ Ex : Finset (K × K), (#Ex : ℝ) ≤
-        (Fintype.card ι : ℝ) * ((affinePersistenceThreshold d (Fintype.card ι) 1 η : ℝ) - d - 1) /
-            ((affinePersistenceThreshold d (Fintype.card ι) 1 η : ℝ) ^ 2 -
-              Fintype.card ι * (d + 1)) *
-          max (Fintype.card K : ℝ) ((Fintype.card ι).choose 2) +
+        ((Fintype.card ι * (affinePersistenceThreshold d (Fintype.card ι) 1 η - (d + 1)) /
+            (affinePersistenceThreshold d (Fintype.card ι) 1 η ^ 2 - Fintype.card ι * (d + 1)) *
+          max (Fintype.card K) ((Fintype.card ι).choose 2) : ℕ) : ℝ) +
         (D ^ 2 + 4 * d ^ 2 * M ^ 2 * D ^ 3 * ((Fintype.card ι : ℝ) /
           (affineThreshold d (Fintype.card ι) η -
             affinePersistenceThreshold d (Fintype.card ι) 1 η : ℕ)) ^ 2) ∧
@@ -140,7 +153,9 @@ theorem exists_affineExceptional_finset_card_map_le_of_interpolation {K E : Type
   -- The persistent challenges are counted directly in `K²`.
   set Pset : Finset (K × K) := {c | ∃ P, IsAffineExceptional domain f g d A 1 (φ c.1) (φ c.2) P ∧
     IsAffinePersistent domain f g d B (φ c.1) (φ c.2) P}
-  have hpers := card_isAffineExceptional_persistent_map_le domain f g φ (A := A) hdB.le hJ
+  have hpers : (#Pset : ℝ) ≤ ((n * (B - (d + 1)) / (B ^ 2 - n * (d + 1)) *
+      max (Fintype.card K) (n.choose 2) : ℕ) : ℝ) := by
+    exact_mod_cast card_isAffineExceptional_persistent_map_le domain f g φ (A := A) hJ
   refine ⟨Pset ∪ Ex₁, ?_, fun c hc P hP ↦ ?_⟩
   · calc (#(Pset ∪ Ex₁) : ℝ) ≤ #Pset + #Ex₁ := by exact_mod_cast Finset.card_union_le _ _
       _ ≤ _ := by linarith
@@ -156,7 +171,7 @@ Here `n` is the domain size, `q` is the field size, `1 ≤ d < n`, `ρ = d/n`, a
 The interpolation multiplicity is `m`, the `(Y, Z)`-degree budget is `D`, and the `Z`-degree
 budget is `M`.
 Set `B = ⌈(√ρ + η/2)n⌉ - 1` and assume `n(d + 1) < B²`.
-The real Johnson factor is `J = n(B - d - 1)/(B² - n(d + 1))`, without a floor.
+The Johnson factor is the floor `J = ⌊n(B - d - 1)/(B² - n(d + 1))⌋`, computed in `ℕ`.
 The bound is `#Ex ≤ J max q (n choose 2) + N`, where
 `N = D² + 4d²M²D³(n/(A - B))²`.
 
@@ -173,10 +188,9 @@ theorem exists_affineExceptional_finset_card_le_of_interpolation [Fintype F] (do
       (monomialSupport d (m * affineThreshold d (Fintype.card ι) η - D) (M + 1) (D + 1)).card)
     (hJ : Fintype.card ι * (d + 1) < affinePersistenceThreshold d (Fintype.card ι) 1 η ^ 2) :
     ∃ Ex : Finset (F × F), (#Ex : ℝ) ≤
-        (Fintype.card ι : ℝ) * ((affinePersistenceThreshold d (Fintype.card ι) 1 η : ℝ) - d - 1) /
-            ((affinePersistenceThreshold d (Fintype.card ι) 1 η : ℝ) ^ 2 -
-              Fintype.card ι * (d + 1)) *
-          max (Fintype.card F : ℝ) ((Fintype.card ι).choose 2) +
+        ((Fintype.card ι * (affinePersistenceThreshold d (Fintype.card ι) 1 η - (d + 1)) /
+            (affinePersistenceThreshold d (Fintype.card ι) 1 η ^ 2 - Fintype.card ι * (d + 1)) *
+          max (Fintype.card F) ((Fintype.card ι).choose 2) : ℕ) : ℝ) +
         (D ^ 2 + 4 * d ^ 2 * M ^ 2 * D ^ 3 * ((Fintype.card ι : ℝ) /
           (affineThreshold d (Fintype.card ι) η -
             affinePersistenceThreshold d (Fintype.card ι) 1 η : ℕ)) ^ 2) ∧
@@ -193,7 +207,7 @@ Here `n` is the domain size, `q` is the field size, `1 ≤ d < n`, `ρ = d/n`, a
 The interpolation multiplicity is `m`, the `(Y, Z)`-degree budget is `D`, and the `Z`-degree
 budget is `M`.
 Set `B = ⌈(√ρ + η/2)n⌉ - 1` and assume `n(d + 1) < B²`.
-The real Johnson factor is `J = n(B - d - 1)/(B² - n(d + 1))`, without a floor, and
+The Johnson factor is the floor `J = ⌊n(B - d - 1)/(B² - n(d + 1))⌋`, computed in `ℕ`, and
 `N = D² + 4d²M²D³(n/(A - B))²`.
 
 The sufficient interpolation condition is
@@ -209,10 +223,9 @@ theorem affineMcaError_le_of_interpolation [Fintype F] (domain : ι ↪ F) {d m 
     (hJ : Fintype.card ι * (d + 1) < affinePersistenceThreshold d (Fintype.card ι) 1 η ^ 2) :
     affineMcaError domain d (affineThreshold d (Fintype.card ι) η) 1 ≤
       ENNReal.ofReal
-        ((Fintype.card ι : ℝ) * ((affinePersistenceThreshold d (Fintype.card ι) 1 η : ℝ) - d - 1) /
-            ((affinePersistenceThreshold d (Fintype.card ι) 1 η : ℝ) ^ 2 -
-              Fintype.card ι * (d + 1)) *
-          max (Fintype.card F : ℝ) ((Fintype.card ι).choose 2) / (Fintype.card F : ℝ) ^ 2 +
+        (((Fintype.card ι * (affinePersistenceThreshold d (Fintype.card ι) 1 η - (d + 1)) /
+            (affinePersistenceThreshold d (Fintype.card ι) 1 η ^ 2 - Fintype.card ι * (d + 1)) *
+          max (Fintype.card F) ((Fintype.card ι).choose 2) : ℕ) : ℝ) / (Fintype.card F : ℝ) ^ 2 +
         (D ^ 2 + 4 * d ^ 2 * M ^ 2 * D ^ 3 * ((Fintype.card ι : ℝ) /
           (affineThreshold d (Fintype.card ι) η -
             affinePersistenceThreshold d (Fintype.card ι) 1 η : ℕ)) ^ 2) /
@@ -220,6 +233,40 @@ theorem affineMcaError_le_of_interpolation [Fintype F] (domain : ι ↪ F) {d m 
   rw [← add_div]
   exact affineMcaError_le_of_forall_exists domain fun f g ↦
     exists_affineExceptional_finset_card_le_of_interpolation domain f g hd hdn hη hη1 hsurplus hJ
+
+/-- The affine MCA error bound under the paper's interpolation hypotheses.
+
+Here `n` is the domain size, `q` is the field size, `d < n`, `ρ = d/n`, and
+`0 < η < 1 - √ρ`.
+At the threshold `A = ⌈(√ρ + η)n⌉`, the `Z`-degree budget is `M = min D ⌊(mA - D - 1)/d⌋`,
+and `M ≥ 1`.
+The interpolation inequality is
+`n ∑_{s ≤ min(m - 1, M)} (m - s)(D - s + 1) < ∑_{j ≤ M} (mA - D - dj)(D - j + 1)`.
+Set `B = ⌈(√ρ + η/2)n⌉ - 1` and assume `n(d + 1) < B²`.
+The bound is that of `affineMcaError_le_of_interpolation`.
+`M ≥ 1` forces `1 ≤ d`. -/
+theorem affineMcaError_le_of_sum_lt [Fintype F] (domain : ι ↪ F) {d m D M : ℕ} {η : ℝ}
+    (hdn : d < Fintype.card ι) (hη : 0 < η) (hη1 : η < 1 - √((d : ℝ) / Fintype.card ι))
+    (hM : M = min D ((m * affineThreshold d (Fintype.card ι) η - D - 1) / d)) (hM1 : 1 ≤ M)
+    (hsum : Fintype.card ι * ∑ s ∈ Finset.range (min (m - 1) M + 1), (m - s) * (D - s + 1) <
+      ∑ j ∈ Finset.range (M + 1),
+        (m * affineThreshold d (Fintype.card ι) η - D - d * j) * (D - j + 1))
+    (hJ : Fintype.card ι * (d + 1) < affinePersistenceThreshold d (Fintype.card ι) 1 η ^ 2) :
+    affineMcaError domain d (affineThreshold d (Fintype.card ι) η) 1 ≤
+      ENNReal.ofReal
+        (((Fintype.card ι * (affinePersistenceThreshold d (Fintype.card ι) 1 η - (d + 1)) /
+            (affinePersistenceThreshold d (Fintype.card ι) 1 η ^ 2 - Fintype.card ι * (d + 1)) *
+          max (Fintype.card F) ((Fintype.card ι).choose 2) : ℕ) : ℝ) / (Fintype.card F : ℝ) ^ 2 +
+        (D ^ 2 + 4 * d ^ 2 * M ^ 2 * D ^ 3 * ((Fintype.card ι : ℝ) /
+          (affineThreshold d (Fintype.card ι) η -
+            affinePersistenceThreshold d (Fintype.card ι) 1 η : ℕ)) ^ 2) /
+          (Fintype.card F : ℝ) ^ 2) := by
+  have hd : 1 ≤ d := by
+    rcases Nat.eq_zero_or_pos d with rfl | hd
+    · simp at hM; omega
+    · exact hd
+  exact affineMcaError_le_of_interpolation domain hd hdn hη hη1
+    ((mul_card_constraintSupport_lt_card_monomialSupport_iff hd hdn.le hM).mpr hsum) hJ
 
 /-- With one point of loss, few challenges are exceptional after mapping by `φ`.
 
@@ -260,10 +307,13 @@ theorem exists_affineExceptional_finset_card_map_le {K E : Type*} [Fintype K]
     simpa using Nat.choose_le_pow_div (α := ℝ) 2 n
   have hmax : max (q : ℝ) ((n.choose 2 : ℕ) : ℝ) ≤ q + (n : ℝ) ^ 2 / 2 :=
     max_le (by linarith [sq_nonneg (n : ℝ)]) (by linarith [(Nat.cast_nonneg q : (0 : ℝ) ≤ q)])
-  have hpers : (n : ℝ) * ((B : ℝ) - d - 1) / ((B : ℝ) ^ 2 - n * (d + 1)) *
-      max (q : ℝ) ((n.choose 2 : ℕ) : ℝ) ≤ 4 * q / η + 2 * (n : ℝ) ^ 2 * (1 / η) := by
-    calc _ ≤ 4 / η * (q + (n : ℝ) ^ 2 / 2) :=
-          mul_le_mul hℓ hmax (by positivity) (by positivity)
+  have hdB : d + 1 ≤ B := hP.add_lt_persistenceThreshold.le
+  have hpers : ((n * (B - (d + 1)) / (B ^ 2 - n * (d + 1)) * max q (n.choose 2) : ℕ) : ℝ) ≤
+      4 * q / η + 2 * (n : ℝ) ^ 2 * (1 / η) := by
+    calc _ ≤ (n : ℝ) * ((B : ℝ) - d - 1) / ((B : ℝ) ^ 2 - n * (d + 1)) *
+          ((max q (n.choose 2) : ℕ) : ℝ) := cast_div_mul_le hdB hJ
+      _ ≤ 4 / η * (q + (n : ℝ) ^ 2 / 2) :=
+          mul_le_mul hℓ (by rw [Nat.cast_max]; exact hmax) (by positivity) (by positivity)
       _ = _ := by ring
   -- The nonpersistent part, by the estimates on `D`, `d M` and `n / (A - B)`.
   have hD : (D : ℝ) ≤ 9 / 2 * (n / d) * (1 / η) ^ 2 := by

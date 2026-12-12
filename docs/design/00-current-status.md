@@ -49,7 +49,8 @@ extractor, to the whole protocol. What remains open: no protocol under `ArkLib/P
 instantiates the state-restoration certificates or proves measured straight-line knowledge
 soundness. There is no interaction-layer rewinding extractor and no state-restoration theorem
 with a measured extractor. The interaction-layer state-restoration game adds no salt of its own,
-and the former game with an independent salt prefix per round has no dedicated theorem now (see
+and the former game with a separate prover-chosen salt field per round has no dedicated theorem
+now (see
 [below](#interaction-layer-security)).
 
 A rework of the interaction layer's interfaces is proposed and not yet merged. Records
@@ -432,8 +433,9 @@ maps along the completed transcript. The knowledge theorems also need the decode
 satisfies the terminal relation. The game adds no salt of its own. A protocol can carry salt in
 its prover messages, and the salt is then part of every later key. The game is an unsalted tree
 variant of the salted games that the [paper page](../kb/papers/ChiesaYogev2024.md) compares it
-with. No theorem proves that it specializes to them. The former game with an
-independent salt prefix per round has no dedicated theorem now. An oracle verifier enters it through
+with. Those games give each round a separate salt field that the prover chooses. No theorem proves
+that the game specializes to them. The former game with a separate prover-chosen salt field per
+round has no dedicated theorem now. An oracle verifier enters it through
 its plain form `OracleVerifier.toPlain`, whose accepted output carries the data of the output
 oracles (see **Scripts** below). The fixed-round game with salted keys (the former
 `StateRestoration/Game.lean`, `KnowledgeSoundness.lean` and `Budget.lean`) was removed on
@@ -497,8 +499,8 @@ restoration. Fiat–Shamir knowledge soundness follows from round-by-round knowl
 through state restoration (`Verifier.fiatShamir_knowledgeSoundness_of_rbrKnowledgeSoundness` in
 `ArkLib/Interactive/FiatShamir/KnowledgeSoundness.lean`). Record
 [D12](interaction-rebuild/D12-resources-and-rewinding.md#5-rewinding-design-note) proposes the
-rewinding design. The former state-restoration game with an independent salt prefix per round
-has no dedicated theorem now, and no state-restoration theorem carries a measured extractor.
+rewinding design. The former state-restoration game with a separate prover-chosen salt field per
+round has no dedicated theorem now, and no state-restoration theorem carries a measured extractor.
 No protocol under
 `ArkLib/ProofSystem/` instantiates the state-restoration certificates yet, and FRI
 (`Fri.friMeasuredKnowledgeStateFunction`) is the only protocol with measured extraction

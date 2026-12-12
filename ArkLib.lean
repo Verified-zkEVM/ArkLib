@@ -72,6 +72,8 @@ public import ArkLib.Commitments.Functional.KZG.Correctness
 public import ArkLib.Commitments.Functional.KZG.EvaluationBinding
 public import ArkLib.Commitments.Functional.KZG.FunctionBinding.Reduction
 public import ArkLib.Commitments.Functional.KZG.FunctionBinding.Wins
+public import ArkLib.Commitments.Functional.KZG.FunctionalCommitment
+public import ArkLib.Commitments.Functional.KZG.FunctionalCommitmentBounds
 public import ArkLib.Commitments.Functional.KZG.Generic.Adversary
 public import ArkLib.Commitments.Functional.KZG.Generic.Cost
 public import ArkLib.Commitments.Functional.KZG.Generic.Equivalence
@@ -79,6 +81,11 @@ public import ArkLib.Commitments.Functional.KZG.Generic.Program
 public import ArkLib.Commitments.Functional.KZG.Generic.Security
 public import ArkLib.Commitments.Functional.KZG.Generic.Translation
 public import ArkLib.Commitments.Functional.KZG.Security
+public import ArkLib.Commitments.FunctionalCommitment.Basic
+public import ArkLib.Commitments.FunctionalCommitment.Merkle
+public import ArkLib.Commitments.FunctionalCommitment.MerkleBinding
+public import ArkLib.Commitments.FunctionalCommitment.OneMessage
+public import ArkLib.Commitments.FunctionalCommitment.Security
 public import ArkLib.Commitments.Ordinary.Ajtai.Simple
 public import ArkLib.Commitments.Ordinary.Ajtai.Simple.Correctness
 public import ArkLib.Commitments.Ordinary.Ajtai.Simple.Scheme
@@ -1060,6 +1067,7 @@ public import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.Gua
 public import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.Homogeneous
 public import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.Layout
 public import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.LayoutBlockFinder
+public import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.LayoutTreeFinder
 public import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.LayoutVecTree
 public import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.NoChallenge
 public import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.Package
@@ -1353,6 +1361,11 @@ public import ArkLib.ProofSystem.VanishingCheck.Univariate.GeneratorBatch
 public import ArkLib.ProofSystem.VanishingCheck.Univariate.GrandProduct
 public import ArkLib.ProofSystem.VanishingCheck.Univariate.Residual
 public import ArkLib.ProofSystem.VanishingCheck.Univariate.ZeroTest
+public import ArkLib.ProofSystem.Whir.Claim
+public import ArkLib.ProofSystem.Whir.Constrained
+public import ArkLib.ProofSystem.Whir.LaneCode
+public import ArkLib.ProofSystem.Whir.ProductEncoding
+public import ArkLib.ProofSystem.Whir.Weight
 public import ArkLib.Relation.Basic
 public import ArkLib.Relation.OracleBundle
 public import ArkLib.Relation.OracleInterface

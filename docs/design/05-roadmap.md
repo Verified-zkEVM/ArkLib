@@ -209,12 +209,21 @@ The milestone legend is fixed across the efficiency chapters:
 
 ### Native resource composition
 
-FRI instantiates a production native measured certificate (below). Before scaling E3, prove
-resource closure under protocol append and under a change of input statement (the deleted generic
-layer's `changeInputState`). Retain the named composed extractor and instruction
-budget under the [knowledge-composition interface](03-adversarial-oracle-execution.md#6-extractors-and-knowledge-composition).
-The existing per-path fold does not establish that closure. Complete
-execution additionally needs intermediate-size and conversion-cost bounds.
+FRI instantiates a production native measured certificate (below).
+`ArkLib/Interactive/Security/Composition/MeasuredStages.lean` proves resource closure under a
+change of input statement (the deleted generic layer's `changeInputState`) and under protocol
+append. `KnowledgeStateFunction.MeasuredStages.comap` pulls the stage programs back along a change
+of input statement, and `MeasuredStages.programAlong_budget_comap` and
+`MeasuredStages.BudgetAtMost.comap` show that the pullback keeps the budget and the stage bounds.
+For append, `MeasuredStages.appendProgramAlong` is the composed program along `tr₁ ++ tr₂`.
+`MeasuredStages.run_appendProgramAlong` shows that it computes extraction for the composite, and
+`MeasuredStages.appendProgramAlong_budget` shows that its budget is the sum of the budgets of the
+parts. `MeasuredStages.append` gives the stage programs of the composite.
+`MeasuredStages.programAlong_budget_append_le`, `MeasuredStages.BudgetAtMost.append` and
+`MeasuredStages.ProtocolBudgetAtMost.append` bound them, with `seamBound` reserved once per move
+of the prefix transcript. Both constructions keep the named composed extractor and its budget, as
+required by the [knowledge-composition interface][knowledge-composition].
+Complete execution still needs bounds on intermediate sizes and on the cost of conversions.
 FRI is a concrete client: `ArkLib/ProofSystem/Fri/MeasuredKnowledge.lean` defines
 `Fri.friMeasuredStages` and `Fri.friMeasuredKnowledgeStateFunction`, proves that the composed
 program computes `extractAlong` (`Fri.run_friMeasuredStages`) and bounds its cost by
@@ -234,6 +243,8 @@ oracle stage programs at `p.ofPlainTranscript tr`, with no transport of measured
 and sampler facts are already public (`OracleVerifier.toPlain_validAcceptance_iff_ofPlainTranscript`,
 `Choreo.prEvent_challengeQueryImpl_toPlain`). Legacy tree/escape resource scoping is another
 priority; obtaining a tree and producing an escape remain separate from processing it.
+
+[knowledge-composition]: 03-adversarial-oracle-execution.md#6-extractors-and-knowledge-composition
 
 ### Operation and execution follow-ups
 

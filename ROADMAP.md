@@ -193,7 +193,7 @@ entry says so, the specification is not claimed to be executable.
   `Fri.fri_rbrKnowledgeSoundness` proves round-by-round knowledge soundness, and
   [`Fri/MeasuredKnowledge.lean`](ArkLib/ProofSystem/Fri/MeasuredKnowledge.lean) defines
   `Fri.friMeasuredStages` and `Fri.friMeasuredKnowledgeStateFunction`, proves that their composed
-  program computes `extractAlong`, and bounds its cost. No protocol instantiates the
+  program computes `extractAlong`, and bounds its cost. No production protocol instantiates the
   state-restoration theorems yet. The old generic implementation that lived under
   `ArkLib/Interactive/Oracle/` was retired, and that path now holds current oracle modules; the
   [migration list](docs/design/interaction-layer/migration-list.md) records its replacements. The

@@ -88,7 +88,7 @@ notion needs its own statement of what its unbounded form means, with its actual
 | Terminal knowledge soundness | `Extractor.Straightline` | Relation soundness, by the collapse above | Complete execution of the named extractor in its declared access model |
 | Round-by-round knowledge soundness | Legacy `Extractor.RoundByRound`; the backward witness maps of an interaction-layer `KnowledgeStateFunction` | The legacy notion coincides with round-by-round soundness of the induced languages when input-witness types are inhabited; interaction-layer certificates retain their local obligations | Execution of each stage on its available prefix, intermediate witness sizes, and their composition |
 | Special soundness and CWSS | `Extractor.TreeBased`, from the statement, a transcript tree and its leaf witnesses | Each structured accepting tree with valid leaf witnesses yields an input witness, or exhibits an escape event; with a classical selector, the input statement lies in the language of the input relation | Tree processing; a knowledge corollary also bounds obtaining the tree and producing any escape |
-| State-restoration knowledge soundness | `KnowledgeStateFunction.srExtractor` | below | below |
+| State-restoration knowledge soundness | `SRExtractor` | One extractor per budget; below | below |
 
 **Round-by-round knowledge soundness.** The legacy existential notion `rbrKnowledgeSoundness`
 admits a round-by-round extractor built directly by classical choice, so it carries no efficiency
@@ -124,14 +124,27 @@ ABF26 Definition A.5 bounds per-round extraction times, while its knowledge-stat
 inefficient. The terminal `Proof.knowledgeSoundness`/`Proof.soundness` specialization of the
 unbounded characterization is a separate follow-up; no equivalence for it is claimed here.
 
-**State-restoration knowledge soundness.** The extractor `KnowledgeStateFunction.srExtractor`
-decodes the output witness and applies the backward maps of an interaction-layer
-`KnowledgeStateFunction` along the completed transcript. Without a cost bound, the notion's
-content is the bound of `Verifier.srKnowledgeSoundnessWith_of_rbrKnowledgeSoundness` for that
-named extractor, and nothing about its cost. Efficient extraction also needs the cost of
-extraction together with replay and simulation of the restoration oracle. No state-restoration
-theorem carries a measured extractor now. The former fixed-round wrapper added declared stage
-accounting, not a replay or running-time bound, and the
+**State-restoration knowledge soundness.** At a fixed budget, `Verifier.srKnowledgeSoundness`
+asks for one `SRExtractor` that works for every prover within the budget. Its extraction
+experiment must preserve the joint distribution of the statement and the outcome. The probability
+of the following event must be at most the error: the verifier accepts an output, the output and
+the decoded witness lie in the output relation, and extraction fails. The extractor receives the
+statement, the path, the completed view, the converted output witness and both public query logs.
+It may draw coins and query the world and the keyed challenge oracle. The definition takes neither
+a knowledge state function nor a terminal decoder, and it permits a different extractor at each
+budget. Without a cost bound, this existential statement is the notion's content.
+
+`Verifier.srKnowledgeSoundnessWith_of_rbrKnowledgeSoundness` gives a sufficient construction. It
+takes a knowledge state function with the local bound, a terminal decoder with the compatibility
+premise `hrel` and the counting premise `hcounts`. It then certifies the same query-free extractor
+`F.srExtractor decode` at every budget. That extractor decodes the output witness and applies the
+backward maps along the completed transcript. The notion does not require this extractor. For
+example, if one fixed input witness is valid for every input, the constant extractor that returns
+it has error zero, even when a proposed terminal decoder returns `none` on every valid output.
+
+Efficient extraction also needs the cost of extraction together with replay and simulation of the
+restoration oracle. No state-restoration theorem carries a measured extractor now. The former
+fixed-round wrapper added declared stage accounting, not a replay or running-time bound, and the
 [resource contract](#state-restoration-resource-contract) records it as historical.
 
 **Special and coordinate-wise special soundness.** FMN24 requires polynomial-time extraction from a

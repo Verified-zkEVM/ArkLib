@@ -48,16 +48,27 @@ and the witness interface changed, as the last items record.
   `Verifier.srSoundness_of_rbrSoundness`, with per-node errors: `Q` times the supremum of the
   node errors plus the supremum, over paths, of the sum of the errors along a path.
 - **Named extractor.** The removed theorems bounded the failure of the caller's own backward
-  maps. The theorems above are existential. For the named plain extractor
+  maps. The two knowledge conclusions above are existential: each asserts that some extractor
+  works at the budget. The soundness conclusions quantify universally over output families and
+  bounded provers. For the named plain extractor
   `KnowledgeStateFunction.srExtractor`,
   `Verifier.srKnowledgeSoundnessWith_of_rbrKnowledgeSoundness` gives the same `Q * sup + sup`
   bound, and `srError_le_uniform` weakens it to `(Q + k) * e`.
 - **Witness and decoder.** The removed theorems allowed an input witness type that depends on
   the statement, and their output relation could inspect the selected input, the transcript and
-  the raw witness. The tree knowledge notion fixes one `WitIn : Type` and an external relation on
-  the output statement and a decoded witness. The decoder must succeed, with a related result, on
-  every related supported acceptance. A fixture whose witness type depends on the statement must
-  encode that dependence or change its decoder before either tree theorem applies.
+  the raw witness. The tree knowledge notion fixes one `WitIn : Type`, an input relation on pairs
+  of a statement and a `WitIn`, and an external relation on the output statement and a decoded
+  witness. The extractor returns an optional `WitIn`. A fixture whose input witness type depends
+  on the statement must encode it in a fixed carrier, for example a dependent pair of a statement
+  and a witness, and adapt the input relation and the root map `extractRoot` of its knowledge
+  state function. A new decoder cannot do this: the decoder returns an optional terminal witness
+  of type `W stmt tr`. Decoder changes serve only output witnesses, and the decoder must succeed,
+  with a related result, on every related supported acceptance.
+- **Verifier-free bounds** (`restoredExecution_knowledge_soundness` and
+  `restoredExecution_knowledge_soundness_nonuniform`). The removed theorems also bounded, with no
+  verifier, the event that an arbitrary terminal validity predicate `validOutput` holds and
+  `F.extractAlong` finds no valid input witness. No tree theorem states this bound: the tree
+  knowledge theorems test the output through the verifier's acceptance.
 - **Private coins** (`privateCoins` forms, coins sampled before the game). For nonfailing coins
   no separate theorem is needed: the adversary queries private coins inside the game,
   interleaved with its oracle queries. A coin sampler that may fail has no counterpart.
@@ -69,8 +80,8 @@ and the witness interface changed, as the last items record.
   `closedVerificationGame_eval_run`). No counterpart. The tree layer does not export a theorem
   that `OracleVerifier.run` on the completed transcript returns the same transcript and verdict.
 - **Salted keys.** No dedicated counterpart. Keys hold no salt of their own. A protocol that
-  sends a salt as a prover message gets salted keys from that message, but no theorem treats an
-  independent salt per round.
+  sends a salt as a prover message gets salted keys from that message, but no theorem treats a
+  separate prover-chosen salt field per round.
 - **Measured extraction**
   (`MeasuredKnowledgeStateFunction.stateRestoration_oracle_knowledge_soundness_nonuniform`, its
   `_withReadOut` form, `extractionProgram`). No state-restoration theorem replaces them: the
