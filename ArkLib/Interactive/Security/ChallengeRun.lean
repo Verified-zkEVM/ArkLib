@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2026 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Quang Dao
+Authors: Quang Dao, Chung Thai Nguyen, Yuxi Zheng, Michele Orrù
 -/
 module
 
@@ -21,7 +21,7 @@ universe uA
 
 namespace Interactive
 
-open Interaction PFunctor FreeM Interaction.TwoParty.Lens OracleComp Oracle
+open Interaction PFunctor FreeM Interaction.TwoParty.Lens OracleComp
 open StatefulOracle (keySlot)
 
 variable {ι κ : Type} {ambient : OracleSpec ι} {chal : OracleSpec κ}
@@ -51,12 +51,12 @@ at most once. This property extends to a continuation whose challenge queries ar
 every result and remaining key set. -/
 private theorem freshChallengeQueries_run_bind {P : PFunctor.{uA, 0}}
     (roles : PFunctor.Lens P rolePoly0) (protocol : FreeM P Unit) {β : Type} :
-    ∀ {ProverOut : Transcript roles protocol → Type}
-      (p : Prover roles (unifSpec + ambient) protocol ProverOut)
+    ∀ {ProverOut : Generic.Transcript roles protocol → Type}
+      (p : Generic.ProverStrategy roles (unifSpec + ambient) protocol ProverOut)
       (key : ChallengeNode roles protocol → κ)
       (decode : ∀ c, chal (key c) → challengeSpec roles protocol c)
       (allowed : Set κ) (_ : Function.Injective key) (_ : ∀ c, key c ∈ allowed)
-      (k : ((tr : Transcript roles protocol) × ProverOut tr × Unit) →
+      (k : ((tr : Generic.Transcript roles protocol) × ProverOut tr × Unit) →
         OracleComp (unifSpec + (ambient + chal)) β),
       (∀ result available, FreshKeyQueries keySlot available (k result)) →
       FreshKeyQueries keySlot allowed
@@ -80,7 +80,8 @@ private theorem freshChallengeQueries_run_bind {P : PFunctor.{uA, 0}}
       (roles.toFunB a x)
     rcases (show owner roles a = .sender ∨ owner roles a = .receiver by
       cases owner roles a <;> simp) with h | h
-    · rw [run_sampler_sender h, Prover.simulate_node, cast_focal_map h, bind_map_left]
+    · rw [run_sampler_sender h, Generic.ProverStrategy.simulate_node, cast_focal_map h,
+      bind_map_left]
       apply FreshKeyQueries.bind_left
       · rw [allQueriesSatisfy_cast_focal h]
         exact allQueriesSatisfy_simulateQ_nonChallenge _ _ proverQuery_nonChallenge
@@ -88,7 +89,8 @@ private theorem freshChallengeQueries_run_bind {P : PFunctor.{uA, 0}}
       exact ih (roles.toFunB a x) p' (key ∘ child x) (fun c => decode (child x c))
         allowed (hkey.comp (child x).injective) (fun c => hmem (child x c))
         (fun result => k ⟨⟨x, result.1⟩, result.2.1, result.2.2⟩) (fun result A => hk _ A)
-    · rw [run_sampler_receiver h, Prover.simulate_node, cast_focal_map h, bind_map_left]
+    · rw [run_sampler_receiver h, Generic.ProverStrategy.simulate_node, cast_focal_map h,
+      bind_map_left]
       apply FreshKeyQueries.bind_left
       · rw [allQueriesSatisfy_cast_focal h]
         exact allQueriesSatisfy_simulateQ_nonChallenge _ _ proverQuery_nonChallenge
@@ -113,12 +115,12 @@ private theorem freshChallengeQueries_run_bind {P : PFunctor.{uA, 0}}
 challenge keys and uses each at most once. The prover's private coin and world queries preserve
 the set of available keys. -/
 theorem freshChallengeQueries_run_keyed {P : PFunctor.{uA, 0}}
-    {roles : PFunctor.Lens P rolePoly0} {protocol : FreeM P Unit} {ProverOut : Transcript roles
-      protocol → Type}
-    (p : Prover roles (unifSpec + ambient) protocol ProverOut)
-    (key : ChallengeNode roles protocol → κ) (decode : ∀ c, chal (key c) → challengeSpec roles
-      protocol c)
-    (available : Set κ) (injective : Function.Injective key) (mem : ∀ c, key c ∈ available) :
+    {roles : PFunctor.Lens P rolePoly0} {protocol : FreeM P Unit}
+    {ProverOut : Generic.Transcript roles protocol → Type}
+    (p : Generic.ProverStrategy roles (unifSpec + ambient) protocol ProverOut)
+    (key : ChallengeNode roles protocol → κ)
+    (decode : ∀ c, chal (key c) → challengeSpec roles protocol c) (available : Set κ)
+    (injective : Function.Injective key) (mem : ∀ c, key c ∈ available) :
     FreshKeyQueries keySlot available
       (Interaction.TwoParty.Lens.run protocol (p.simulate QueryImpl.proverWithCoins)
         (sampler roles protocol fun c => decode c <$> QueryImpl.challengeWithCoins (key c))) := by
@@ -129,9 +131,9 @@ theorem freshChallengeQueries_run_keyed {P : PFunctor.{uA, 0}}
 /-- With challenge nodes as keys, the sampler queries each challenge node at most once in a run.
 The prover queries only the coin and world slots. -/
 theorem freshChallengeQueries_run {P : PFunctor.{uA, 0}}
-    {roles : PFunctor.Lens P rolePoly0} {protocol : FreeM P Unit} {ProverOut : Transcript roles
-      protocol → Type}
-    (p : Prover roles (unifSpec + ambient) protocol ProverOut) :
+    {roles : PFunctor.Lens P rolePoly0} {protocol : FreeM P Unit}
+    {ProverOut : Generic.Transcript roles protocol → Type}
+    (p : Generic.ProverStrategy roles (unifSpec + ambient) protocol ProverOut) :
     FreshKeyQueries keySlot Set.univ
       (Interaction.TwoParty.Lens.run protocol (p.simulate QueryImpl.proverWithCoins)
         (sampler roles protocol QueryImpl.challengeWithCoins)) := by

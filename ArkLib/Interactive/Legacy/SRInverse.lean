@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2026 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: ArkLib Contributors
+Authors: Quang Dao, Chung Thai Nguyen, Yuxi Zheng, Michele Orrù
 -/
 module
 
@@ -20,9 +20,9 @@ message tuple and salt determine the tree path it returns.
 
 namespace Interactive.Legacy
 
-open PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec ProtocolSpec
+open PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec _root_.ProtocolSpec
 
-variable {n : ℕ} {α : Type} {StmtIn Salt : Type} {pSpec : ProtocolSpec n}
+variable {n : ℕ} {α : Type} {StmtIn Salt : Type} {pSpec : _root_.ProtocolSpec n}
 
 local notation "K" => keyedChallengeSpec StmtIn (saltedProtocol Salt pSpec)
 local notation "L" => srVerifierMessageOracle (StmtIn × Salt) pSpec
@@ -35,7 +35,7 @@ def srInverseAnswer (q : (L).Domain) : (K).Range ((srKeyEquiv StmtIn Salt pSpec)
     (Equiv.cast (congrArg (L).Range (key.apply_symm_apply q)))
 
 /-- Answer each legacy move with one query at the corresponding salted challenge node. -/
-def srNativeRoute (StmtIn Salt : Type) (pSpec : ProtocolSpec n) :
+def srNativeRoute (StmtIn Salt : Type) (pSpec : _root_.ProtocolSpec n) :
     QueryImpl (unifSpec + (emptySpec.{0, 0} + srVerifierMessageOracle (StmtIn × Salt) pSpec))
       (OracleComp (unifSpec +
         (emptySpec.{0, 0} + keyedChallengeSpec StmtIn (saltedProtocol Salt pSpec)))) := by
@@ -93,11 +93,11 @@ theorem simulateQ_srLegacyRoute_srNativeRoute (p : OracleComp (unifSpec + ([]ₒ
     exact srRoute_roundTrip_at ((srKeyEquiv StmtIn Salt pSpec).symm q) q
       ((srKeyEquiv StmtIn Salt pSpec).apply_symm_apply q)
 
-private def srReadBranch (pSpec : ProtocolSpec n) (j : Fin n) (messages : pSpec.Messages) :
+private def srReadBranch (pSpec : _root_.ProtocolSpec n) (j : Fin n) (messages : pSpec.Messages) :
     PlainPoly.B (plainRound pSpec j) :=
   (plainBranchEquiv (pSpec.dir j) (pSpec.«Type» j)).symm (fun hd => messages ⟨j, hd⟩)
 
-private def srMessagesPathFrom (pSpec : ProtocolSpec n) (messages : pSpec.Messages) :
+private def srMessagesPathFrom (pSpec : _root_.ProtocolSpec n) (messages : pSpec.Messages) :
     (k m : ℕ) → (h : k + m = n) → Path (suffix pSpec k m h)
   | _, 0, _ => ⟨⟩
   | k, m + 1, _ =>
@@ -105,7 +105,7 @@ private def srMessagesPathFrom (pSpec : ProtocolSpec n) (messages : pSpec.Messag
       srMessagesPathFrom pSpec messages (k + 1) m (by omega)⟩
 
 /-- A legacy message tuple determines a path through the embedded plain tree. -/
-@[no_expose] def srMessagesPath (pSpec : ProtocolSpec n) (messages : pSpec.Messages) :
+@[no_expose] def srMessagesPath (pSpec : _root_.ProtocolSpec n) (messages : pSpec.Messages) :
     Path (protocol pSpec) :=
   srMessagesPathFrom pSpec messages 0 n (Nat.zero_add n)
 

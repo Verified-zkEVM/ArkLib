@@ -18,6 +18,16 @@ to 5 of section 5 together with universe migration steps 5 and 6:
   `spec` and `answer`, put `OraclePos` in `Type 1`, and added `emptySpec0`.
 - #1603 (universe step 6) finished the universe migration.
 
+A later change made verifier outputs plain: `OracleVerifier` now takes one output statement type
+and one output bundle instead of a family `Path s → OracleBundle` (record D6).
+
+A PR of 2026-12-10 removed most of the Sumcheck modules that this survey cites, among them
+`Sumcheck/Types.lean`, `Sumcheck/Execution.lean`, `Sumcheck/Behavior.lean`,
+`Sumcheck/Projection.lean`, `Sumcheck/MessageTree.lean` and `Sumcheck/Computable.lean`, with the
+rest of the old interaction-layer Sumcheck. The Sumcheck in
+`ArkLib/ProofSystem/Sumcheck/` replaces them. The survey's file and line citations record
+the code as it was when the survey was written.
+
 The Lean prototype that accompanied this proposal is no longer in the repository, because the
 definitions it prototyped now live in `ArkLib/`. Its last version, at
 [`f4fe656d73`](https://github.com/Verified-zkEVM/ArkLib/blob/f4fe656d7393e135ff460cb43934f34facb832d1/docs/design/interaction-layer/prototypes/OracleConsolidation.lean), compiled against `main` at `44d1d1d4bf`. Its Part 2 compared the
@@ -123,10 +133,10 @@ It belongs to the legacy `OracleReduction/` layer and retires with that layer. F
 | `OracleBundle.liftResponse` | `ArkLib/Interactive/Oracle/BundleOps.lean:60` | 1 / 1 | 13 | Response-universe adapter. Scheduled for deletion in universe migration step 4. |
 | `OracleBundle.Lens` / `Equiv` | `ArkLib/Interactive/Oracle/BundleOps.lean:73,141` | 1 / 1 | 24 / 11 | Single-query polynomial lens paired with `pullData`. Only production instance is `OracleBundle.Equiv.liftResponse` (`BundleOps.lean:168`); only test user is `OracleMaps.lean`. Step 4 deleted both, so neither type has a user outside `BundleOps.lean`. |
 | `OracleMap.id` / `comp` / `fst` / `snd` / `par` / `sumAssoc` / `sumAssocSymm` | `ArkLib/Interactive/Oracle/Verifier.lean:158-231` | 14 / 17 | 84 | Core bundle-level `OracleMap` combinators (`fst` carries `@[macro_inline]`). |
-| `OracleMap.withAmbient` | `ArkLib/Interactive/Composition.lean:492` | 3 / 5 | 18 | Lifts an `OracleMap` past `ambient` queries. Used in `Composition.lean`, `StageChain.lean`, `Oracle/Cost.lean`, and 5 interaction tests. |
+| `OracleMap.withAmbient` | `ArkLib/Interactive/Composition.lean:492` (historical; later removed) | 3 / 5 | 18 | Lifted an `OracleMap` past `ambient` queries before oracle verifiers dropped the ambient oracle. |
 | `OracleMap.embedding` | `ArkLib/Interactive/Oracle/Verifier.lean:239` | 5 / 13 | 43 | Slot-renaming map `In → In.reindex rename` on `OracleFamily`. |
 | `ofSumFamily` / `toSumFamily` / `familySumAssoc` / `familySumAssocSymm` / `OracleMap.sum` | `ArkLib/Interactive/Oracle/Verifier.lean:246-320` | 2 / 1 | 26+ | Representation bridges converting between `sumFamily a b` and `OracleBundle.sum a b`. Used almost exclusively inside `OracleVerifier.lean`, `Composition.lean`, `SentOracles.lean`, and `BundleFamilies.lean`. |
-| `pathLift` | `ArkLib/Interactive/Oracle/Verifier.lean:519` | 7 / 7 | 40 | `@[macro_inline]` query lift from `oracleMessageSpec` into `ambient + (pathBundle inputs s p).spec`. Currently takes `inputs : OracleFamily` even though `pathBundle` takes `OracleBundle`. |
+| `pathLift` | `ArkLib/Interactive/Oracle/Verifier.lean:519` | 7 / 7 | 40 | `@[macro_inline]` query lift from `oracleMessageSpec` into `(pathBundle inputs s p).spec` (formerly `ambient + (pathBundle inputs s p).spec`). |
 | `splitOracleMessages` / `splitPathBundle` / `prefixRoute` / `suffixRoute` | `ArkLib/Interactive/Composition.lean:474-571` | 9 / 16 | 110 | Path splitting and routing combinators for sequential verifier composition. |
 | `comapInputs` / `mapOutputs` | `ArkLib/Interactive/StageChain.lean:124,132` | 1 / 0 | 10 | Pre- and post-composition of `OracleVerifier` with `OracleMap`s, currently constrained to `OracleFamily` endpoints. |
 
@@ -136,7 +146,7 @@ The inventory shows a sharp split between the two layers of ArkLib:
 
 - **`ArkLib/Relation/` (2 files):** `OracleInterface.lean` defines `OracleInterface` and 14 core
   instances; `Basic.lean` defines `OracleFamily`, `ClaimFamily`, `Problem`, and `Relation`.
-- **`ArkLib/Interactive/` core (4 files):** `Signature.lean` and `Protocol.lean` mention
+- **`ArkLib/Interactive/` core (4 files):** `Signature.lean` and `ProtocolSpec.lean` mention
   `OracleInterface` on `OraclePos.oracle`; `OracleVerifier.lean`, `Composition.lean`, and
   `StageChain.lean` carry 107 hits of `OracleFamily`, 85 of `OracleBundle`, and 94 of `OracleMap`.
 - **`ArkLib/Interactive/Oracle/` (8 files):** `BundleOps.lean` and `Cost.lean` use `OracleBundle`
@@ -576,9 +586,9 @@ equivalences) and let elaboration and proof evidence choose the fields.
 **A test for future reworks.** Abstract over what varies across the uses, and check that the
 operations used most compute by `rfl` in the abstraction. `OracleContext` failed both tests for
 oracle data. An `m` parameter on `answer` becomes worth its cost if ArkLib needs oracle data whose
-answers are effectful, such as stateful or randomized oracles stored as data. Ambient random
-oracles do not count: they live in the verifier's `ambient` specification and go through
-`simulateQ`.
+answers are effectful, such as stateful or randomized oracles stored as data. Random oracles
+shared with a plain verifier do not count: they live in the plain verifier's `ambient`
+specification and go through `simulateQ` (oracle verifiers have no ambient oracle).
 
 ### Effectful answers
 
@@ -600,7 +610,7 @@ def merkleHandler (root : Digest) (openings : Openings) :
   guard (← Merkle.verify root i v path)
   pure v
 
-compiledDecide := simulateQ (QueryImpl.id ambient + merkleHandler roots openings) (decide …)
+compiledDecide := simulateQ (merkleHandler roots openings) (decide …)
 ```
 
 The arkworks BCS crate has the same structure: its verifier's query phase is written once against
@@ -639,17 +649,16 @@ commitment is therefore an encoding map, a proximity reduction, and BCS on the v
    soundness, `ArkLib/Interactive/Security/StateRestoration/KnowledgeSoundness.lean`, has not been reviewed and may
    change.
 3. By the test above, the handler varies across uses (ideal read, recording, checked opening) and
-   the data's semantics does not. `decide` is already generic in its handler through `simulateQ`,
+   the data's semantics does not. `verify` is already generic in its handler through `simulateQ`,
    so no interface change is needed, and the existing instances keep their pure answers.
 
 Pure bundles represent deterministic oracle data. `OracleMap.law` equates every routed answer with
 a pure function of the backing data. Neither a bundle nor an oracle map can therefore describe
 effectful behavior: a counter that changes between identical queries, fresh randomness on each call, or a
 checked opening that can reject. That behavior lives in a separate handler of type `QueryImpl spec
-m`, as in the `merkleHandler` sketch above. `OracleMap.withAmbient` adds no effects. It forwards
-the ambient queries a computation already makes and routes the computation's bundle queries through
-the map. The interface therefore stays pure: its answers describe the data, and each use supplies
-the effectful handler it needs.
+m`, as in the `merkleHandler` sketch above. `OracleMap.impl` adds no effects: it routes the
+computation's bundle queries directly through the map. The interface therefore stays pure: its
+answers describe the data, and each use supplies the effectful handler it needs.
 
 ### Answer to record D1 open point and alignment with record D6
 
@@ -668,7 +677,7 @@ OracleInterface X)` rather than one `(B : OracleBundle)`. Either form keeps `Γ`
 
 **Record D6 alignment (`docs/design/interaction-rebuild/D6-oracle-access.md`).** Design D preserves
 every semantic property of D6. Passive verifiers still query only after the run, oracle messages on
-a completed path still depend only on the public shape path `p`, `OracleMap` keeps `(f, impl, law)`
+a completed path still depend only on the public path of the protocol spec `p`, `OracleMap` keeps `(f, impl, law)`
 without ambient queries, and sequential composition routes suffix queries through `prefixRoute` and
 `suffixRoute`. The prototype's `appendSimple` takes the suffix's decision and a statement-free
 output map separately. The composite therefore exports the suffix's output data for every accepted

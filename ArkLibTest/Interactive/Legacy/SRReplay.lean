@@ -10,11 +10,11 @@ import VCVio.OracleComp.Constructions.SampleableType.Measure
 
 namespace Interactive.Legacy.ReplayTests
 
-open OracleComp OracleSpec ProtocolSpec PFunctor.FreeM
+open OracleComp OracleSpec _root_.ProtocolSpec PFunctor.FreeM
 open scoped ENNReal
 
 /-- The verifier sends a Boolean challenge, and the prover responds with a Boolean. -/
-abbrev replaySpec : ProtocolSpec 2 := ⟨!v[.V_to_P, .P_to_V], !v[Bool, Bool]⟩
+abbrev replaySpec : _root_.ProtocolSpec 2 := ⟨!v[.V_to_P, .P_to_V], !v[Bool, Bool]⟩
 
 /-- The only challenge node in the salted tree. -/
 def replayChallenge : ChallengeNode plainRoles (saltedProtocol Unit replaySpec) :=
@@ -202,12 +202,12 @@ private theorem legacyBoundOne : _root_.Verifier.StateRestoration.soundnessQuery
 
 /-- A zero-move prover succeeds with probability at most one half. -/
 example : (embedSaltedVerifier Unit (replayVerifier (StmtIn := Unit))).srSoundness srEmptyWorld
-    (srCounts Unit Unit replaySpec) ∅ (fun _ => {true}) 0 (1 / 2) :=
+    (srCounts Unit Unit replaySpec) ∅ {true} 0 (1 / 2) :=
   srSoundness_of_legacy init init_uniform replayVerifier ∅ {true} 0 (1 / 2) legacyBoundZero
 
 /-- The one-move bound is one. -/
 example : (embedSaltedVerifier Unit (replayVerifier (StmtIn := Unit))).srSoundness srEmptyWorld
-    (srCounts Unit Unit replaySpec) ∅ (fun _ => {true}) 1 1 :=
+    (srCounts Unit Unit replaySpec) ∅ {true} 1 1 :=
   srSoundness_of_legacy init init_uniform replayVerifier ∅ {true} 1 1 legacyBoundOne
 
 private abbrev ReplayProver := SRProver []ₒ Unit Tree (fun _ _ => Unit)

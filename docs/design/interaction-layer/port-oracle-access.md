@@ -17,7 +17,7 @@ The two approved premises are:
   the final decision. Each challenge comes from the supplied challenge implementation, which answers
   a `challengeSpec` query indexed by the challenge node. That index records only the challenge's
   structural location: the query carries no input and no sent oracle message. The runtime that
-  answers it may have ambient state. Fresh independent public coins are an additional assumption on
+  answers it may have state. Fresh independent public coins are an additional assumption on
   the chosen interpretation, and the types do not impose them. For example,
   [WARP §3.2](https://eprint.iacr.org/2025/753) specifies a uniformly random verifier message in
   each round.
@@ -43,9 +43,9 @@ A result that the parent already proves is linked directly instead of being copi
 | <a id="p2"></a>[2][fp2] | State, queriers, order | excluded by P1: P1 excludes verifier actions 2 and 3 before the challenge and action 6 at reception. The [queries_by_move_contract][p-step-log] test keeps all tags, passive groups and state. [actual_partial_transcripts][p-prefixes] keeps the moves of the partial transcripts. |
 | <a id="p3"></a>[3][fp3] | Setup count | ported: [setup_queries_by_move_contract][p-setup-step] records a separate setup entry with both query 9 entries. |
 | <a id="p4"></a>[4][fp4] | Final oracle message | ported: [run][p-accept], [lookup][p-payload], [actual_partial_transcripts][p-prefixes]. |
-| <a id="p5"></a>[5][fp5] | Closing, log, groups | excluded by P1: P1 excludes reception effect 1 as a separate verifier group. The [closure/log][p-close] and [decision outcomes][p-decision] tests keep the outputs and histories of the run. [log erasure and setup/log laws][lemmas-api] keep the remaining groups and closing. |
-| <a id="p6"></a>[6][fp6] | Explicit rejection | ported: [decision outcomes][p-decision]. |
-| <a id="p7"></a>[7][fp7] | Fault 17, not rejection | removed: the old verifier returned `.fault 17` itself. A core verdict is an `Option`, so a verifier cannot return a fault. [answerAll_rejects][p-total] shows that mode 1 returns `.ok none` when the handler answers every request. |
+| <a id="p5"></a>[5][fp5] | Closing, log, groups | excluded by P1: P1 excludes reception effect 1 as a separate verifier group. The [closure/log][p-close] test keeps the outputs and histories of the run. [log erasure and setup/log laws][lemmas-api] keep the remaining groups and closing. |
+| <a id="p6"></a>[6][fp6] | Explicit rejection | ported: an oracle verdict is an `Option` value (`OracleVerifier.verifyWith`), with `none` for rejection and `some` for acceptance. |
+| <a id="p7"></a>[7][fp7] | Fault 17, not rejection | removed: the old verifier returned `.fault 17` itself. A core verdict is an `Option` value, and oracle verifiers have no ambient handler that can throw a labelled fault (`verifyCatching` and the `HiddenSendRunClosingTests` fault checks were retired when oracle verifiers dropped the ambient oracle). |
 
 The parent's queries by move supply the entry data: queriers, partial transcripts, membership and
 the ordered query groups. `OracleVerifier.executeWith` runs the interaction and the final decision.
@@ -54,38 +54,25 @@ the ordered query groups. `OracleVerifier.executeWith` runs the interaction and 
 `toLog_runWithProverSetup` relates its log to the ordinary logged execution. These are parent
 declarations, and the tests here add no second executor.
 
-For row 2, passivity changes the ambient order. The old order is `[9, 9, 1, 2, 3, 4, 5, 6, 7]`.
+For row 2, passivity changes the prover-request order. The old order is `[9, 9, 1, 2, 3, 4, 5, 6, 7]`.
 The passive order is `[9, 9, 1, 4, 5, 2, 3, 6, 7]`. The [queries_by_move_contract][p-step-log]
 test checks state `2102563478` and the produced passive groups. The
 [actual_partial_transcripts][p-prefixes] test checks the challenge and oracle message values in
 the partial transcripts. The local [accepting run][p-accept] quantifies
 over oracle message, private output and challenge independently.
 
-Row 5 keeps input 7, accepted target 11, materialized answer 18, the sent-answer log and the
-ambient history `[9, 0, 1, 2]`. P1 moves reception effect 1 into the final decision together with
-effect 2. The remaining observations by move are ported through `toLog_runWithQueriesByMove`,
+Row 5 keeps input 7, accepted target 11, materialized answer 18 and the sent-answer log. P1 moves
+reception effect 1 into the final decision together with effect 2 (and after oracle verifiers
+dropped the ambient oracle, decisions make no runtime request; their bundle reads are recorded by
+`runWithLog`). The remaining observations by move are ported through `toLog_runWithQueriesByMove`,
 `map_fst_runWithQueriesByMove` and `simulateQ_toLog_runWithQueriesByMove` in
-[QueriesByMoveLemmas][lemmas-api]. The
-closing audits at L201 and L202 have those same exact targets in the
-[parent port table][parent-phase-audits].
+[QueriesByMoveLemmas][lemmas-api]. The closing audits at L201 and L202 have those same exact targets
+in the [parent port table][parent-phase-audits].
 
-Row 6 uses the closing prover and the final-decision interpreter. The test first runs the prover
-and captures the completed transcript, the private output and the prover query log. It then calls
-`OracleVerifier.decideCatching` on that transcript and the input data. Rejection is
-`Except.ok none`, and acceptance is `Except.ok (some (message, old + message))`. Both keep the same
-transcript, an arbitrary hidden private output, the prover log, the decision's log of answered
-queries and the history `[9, 0, 1, 2]`. Acceptance closes with the same run's input and message.
-
-Row 7 is removed. The old verifier's terminal action returned `.fault 17` itself. In the port,
-mode 1 requests tag 17, and the ambient handler `decisionHandler` throws 17. When the handler
-answers every request, [answerAll_rejects][p-total] shows that mode 1 returns `.ok none` and that
-the history records request 17 after `[9, 0, 1, 2]`.
-
-**Handler failure.** The first conjunct of [decision_outcomes][p-decision] checks that a handler
-failure keeps its label 17, the transcript, the private output, the prover log and the queries
-answered before the failure. The failed request has no answer, so it adds no entry to the log of
-answered queries. This check is additional coverage: no old PhasedRun assertion runs a failing
-handler. No fault is encoded as an accepted value, and `OracleVerifier.decide` is unchanged.
+Rows 6 and 7 originally used `OracleVerifier.verifyCatching` and labelled ambient-handler faults
+in `HiddenSendRunClosingTests`. Because an oracle verifier no longer takes an ambient oracle, its
+decision queries only its path bundle and returns an `Option` value (`OracleVerifier.verifyWith`)
+without effectful handler failure; `verifyCatching` and `HiddenSendRunClosingTests` were retired.
 
 ## Prefix: 8 assertions
 
@@ -155,8 +142,7 @@ permission to the routed program, and [routed_available_and_cost][q-available-co
 the cost-five bound. The actual ordered queries are checked separately. [loggedSummary_eq][q-log]
 checks them on the logged run. [composed_decisionQueries][q-decision-queries] checks the
 `decisionQueries` field of the same queries-by-move result: two reads of the prefix oracle with
-answer `a`, then one read of the suffix oracle with answer `b`. The `decision` entry's own `queries`
-field holds only the ambient projection. The [run transcript][q-run],
+answer `a`, then one read of the suffix oracle with answer `b`. The [run transcript][q-run],
 [split oracle messages][q-split], [prefix oracle message][q-prefix-payload] and
 [suffix oracle message][q-suffix-payload] stay as additional checks.
 
@@ -172,11 +158,11 @@ field holds only the ambient projection. The [run transcript][q-run],
 | <a id="r6"></a>[6][fr6] | Suffix cost five | ported: [suffix_budget][c-suffix]. |
 | <a id="r7"></a>[7][fr7] | Routed cost five | ported: [routed bound][c-suffix-routed]. |
 | <a id="r8"></a>[8][fr8] | Raw permissions | ported: [typed][r-raw-access] and `availableMap_node` in [SentOracles][sent-api]. |
-| <a id="r9"></a>[9][fr9] | Guess history | ported: ambient history, [charged run][c-history]. |
+| <a id="r9"></a>[9][fr9] | Guess history | ported: runtime history, [charged run][c-history]. |
 | <a id="r10"></a>[10][fr10] | Informed order | excluded by P1: P1 excludes the dummy-before-reveal order; [passive split][p-informed-split]. |
 | <a id="r11"></a>[11][fr11] | Setup import cost | ported: [setup_budget][c-setup]. |
 | <a id="r12"></a>[12][fr12] | Generic runtime split | excluded by P1: P1 excludes the effectful-prefix order; [all-prover passive law][run-append]. |
-| <a id="r13"></a>[13][fr13] | Logged guess history | ported: ambient projection, [log][p-guess-log]. |
+| <a id="r13"></a>[13][fr13] | Logged guess history | ported: [log][p-guess-log] (updated to `coinGuessProver` once `runWithLog` ran over `unifSpec`). |
 | <a id="r14"></a>[14][fr14] | Logged informed order | excluded by P1: P1 excludes the dummy-before-reveal order; [passive log][p-informed-log]. |
 | <a id="r15"></a>[15][fr15] | Run import cost | ported: [import_budget][c-import]. |
 | <a id="r16"></a>[16][fr16] | Joint half bound | ported: [joint][c-joint] with the input node-name and inclusion laws in [SentOracles][sent-api]. |
@@ -186,7 +172,7 @@ field holds only the ambient projection. The [run transcript][q-run],
 Rows 1, 2, 5, 8 and 16 use the input case of the parent's `queryNode`, `availableMap_node` and
 `liftNode` in [SentOracles][sent-api]. The prefix has no sent oracle: its export reads only its
 input, whose node name is `.inl` of that same input index at every partial transcript. The inclusion keeps that
-input index unchanged. The linked access and cost tests quantify over every relevant path and view,
+input index unchanged. The linked access and cost tests quantify over every relevant view,
 and use precisely that input query.
 
 Row 3's decision performs the dummy request and accepts the unit statement, and its output map is
@@ -195,9 +181,11 @@ arbitrary bundle data. The [routed export query][r-route] identifies the input o
 cost theorem uses. The delegated exact-decision and output-map obligations therefore have
 counterparts here, with the node names of the inputs supplied by the parent.
 
-For rows 9 and 13, the full trace includes a challenge event. Its ambient projection is exactly
-`[false ↦ false, true ↦ hidden]`, the final state is `(hidden, 2)` and the charge is four. The
-[parent split check][p-guess-split] and the direct logged check keep that same ambient history.
+For rows 9 and 13, after oracle verifiers dropped the ambient oracle, the suffix reveal became a
+public challenge rather than a decision request, so the guess run's charge dropped from 4 to 3 and
+the informed run's charge dropped from 7 to 6 (while the suffix cost bound dropped from 5 to 2);
+all probability statements are unchanged. The [parent split check][p-guess-split] and the logged
+check reflect the updated runtime trace.
 Under the passive schedule, row 12 is ported by the general whole-prover `OracleVerifier.run_append`
 with its [ordinary-import client][p-general-split]. It quantifies over arbitrary whole provers, not
 just the guessing and informed examples. Applying runtime execution and the pure
@@ -207,11 +195,13 @@ equality for every such prover. The exact target is the stronger
 P1 separately excludes the old effectful-prefix order.
 
 For rows 10 and 14 and the order part of row 17, the informed prover reveals at the seam before
-the passive prefix's dummy request. The ambient order is `[true ↦ hidden, false ↦ false, true ↦ hidden]`. The old order was
-`[false ↦ false, true ↦ hidden, true ↦ hidden]`. Both have final state `(hidden, 3)` and charge
-seven. The old dummy-before-reveal order needs a non-passive prefix verifier, so P1 excludes it. It
-is not an open question about which steps are allowed. The extra passive history does not port the
-former order.
+the passive prefix's decision. At the pinned commit the order was
+`[true ↦ hidden, false ↦ false, true ↦ hidden]` (charge 7) versus the old order
+`[false ↦ false, true ↦ hidden, true ↦ hidden]`. After oracle verifiers dropped the ambient oracle,
+the prefix decision reads its input without a dummy request and the suffix reveal is a public
+challenge, giving charge 6. The old dummy-before-reveal order needs a non-passive prefix verifier,
+which P1 excludes. It is not an open question about which steps are allowed. The extra passive
+history does not port the former order.
 
 The row-16 conjunction holds for every fixed guess and secret. It includes the exact prefix
 decision and export, the typed access and cost certificates, the import budget, the charged
@@ -224,13 +214,14 @@ arbitrary-prover security from access and cost certificates alone.
 
 These fixtures measure three different quantities, with different interfaces and prices. The
 doubled export's routed suffix has a completed path of cost five, which excludes a bound of four
-(QueryBounds row 17). In the hidden-bit runtime, both runs import one coin, and their ambient
-histories cost four for a fixed guess and seven for the informed prover. The success event
-compares the exported oracle answer with the accepted target. The half bound holds for the fixed
-guess because of that prover's behavior. It is not a soundness premise, and these fixture bounds
-are not a general resource contract.
+(QueryBounds row 17). In the hidden-bit runtime, both runs import one coin; after oracle verifiers
+dropped the ambient oracle, the runtime histories cost 3 for a fixed guess and 6 for the informed
+prover (previously 4 and 7 at the pinned commit). The success event compares the exported oracle
+answer with the accepted target. The half bound holds for the fixed guess because of that prover's
+behavior. It is not a soundness premise, and these fixture bounds are not a general resource
+contract.
 
-[routed_suffix_budget][c-suffix-routed] uses `OracleMap.withAmbient_worstCaseCost` to transfer
+[routed_suffix_budget][c-suffix-routed] uses `OracleMap.worstCaseCost_simulateQ` to transfer
 the suffix decision's bound through the route. Each routed bundle query costs at most the
 corresponding source query's charge.
 
@@ -311,19 +302,19 @@ in Core to apply to. The linked cursor types also select the complete correspond
 subtree, including its future, but they are not equations between removed decorations.
 
 Row 2 quantifies message and query universes independently. The old alias has the form
-`tree.OracleDecoration.{uOracle, uQuery}` for an arbitrary tree. Oracle positions in the
-interaction layer carry their interfaces, so the decoration of an arbitrary tree is read off the
-tree. [UniverseOracleDecoration][d-decoration] takes any
-`tree : OracleProtocol.{uProtocol, uQuery}` and a path and returns the tree's path family, and its
-example instantiates it at `.{0, 1}` on an arbitrary tree. `UniverseProtocol.{uProtocol, uQuery}`
-and `universeNode` add a constructed node. The small-node canary attaches an arbitrary
-`OracleInterface.{0, 1} Nat` to a real oracle position and checks the query type of its path
-family. It does not merely install the interface in the input bundle. The parent's
-[lifted_queries_by_move_contract][d-node-run] ran such a node until step 3 of the D2 migration,
-which pins the node-query universe of the verifier APIs at `0` and removed that test. The optional leaf parameter makes the message universe
-visible in the alias's domain, as in the parent `OracleProtocol`; it is an actual tree return type.
-Since step 5 of the D2 migration, `OracleProtocol`, `OraclePos` and `OracleInterface` have no
-universe parameters, and these tests check the same constructions in `Type`.
+`tree.OracleDecoration.{uOracle, uQuery}` for an arbitrary tree. Oracle positions in the interaction
+layer carry their interfaces, so the decoration of an arbitrary tree is read off the tree.
+[UniverseOracleDecoration][d-decoration] takes any `tree : OracleProtocol.{uProtocol, uQuery}` and a
+path and returns the tree's path family, and its example instantiates it at `.{0, 1}` on an
+arbitrary tree. `UniverseProtocol.{uProtocol, uQuery}` and `universeNode` add a constructed node.
+The small-node canary attaches an arbitrary `OracleInterface.{0, 1} Nat` to a real oracle position
+and checks the query type of its path family. It does not merely install the interface in the input
+bundle. The parent's [lifted_queries_by_move_contract][d-node-run] ran such a node until step 3 of
+the D2 migration, which pins the node-query universe of the verifier APIs at `0` and removed that
+test. The optional leaf parameter makes the message universe visible in the alias's domain, as in
+the parent `OracleProtocolSpec`; it is an actual tree return type. Since step 5 of the D2 migration,
+`OracleProtocolSpec`, `OraclePos` and `OracleInterface` have no universe parameters, and these tests
+check the same constructions in `Type`.
 
 ## MixedExample: 9 assertions
 
@@ -357,8 +348,8 @@ above identify their exact assertion targets. P1 excludes intermediate verifier 
 produced prover moves.
 
 Since step 5 of the D2 migration, `OraclePos`, `OraclePoly`, `oracleRoles`, `viewRoles` and
-`OracleProtocol` have no universe parameters: oracle payloads and their queries lie in `Type`. The
-oracle message bundle `oracleMessageBundle` and `pathBundle` take an `OracleProtocol`, and
+`OracleProtocolSpec` have no universe parameters: oracle payloads and their queries lie in `Type`.
+The oracle message bundle `oracleMessageBundle` and `pathBundle` take an `OracleProtocolSpec`, and
 `OracleBundle` keeps its queries, responses and data in `Type`. The earlier node-universe and
 input-data coupling entries are closed, as recorded in [implementation note 18][universes].
 
@@ -366,7 +357,8 @@ This table once listed one remaining item: the large-query result interface of t
 runner (departures entry 18). At the pinned commit,
 [OracleVerifier.runWithLog][logged-runner] returned bundle-query entries through a small
 computation monad and could not record large query indices, and `runWithAmbientLog` and
-`runWithAmbientQueriesByMove` returned only ambient decision queries. Step 4 of the D2 migration
+`runWithAmbientQueriesByMove` (later deleted when oracle reductions dropped the ambient oracle)
+returned only ambient decision queries. Step 4 of the D2 migration
 retired the item: every bundle query index now lies in `Type`, and `runWithLog` accepts every
 oracle verifier ([migration list](migration-list.md#unresolved-rows-and-options), item 1). P1 and
 P2 impose no universe restrictions. Run outputs continue to follow the parent monad's value

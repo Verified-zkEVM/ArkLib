@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: ArkLib Contributors
 -/
 
-import ArkLib.ProofSystem.Sumcheck.LegacyEquivalence
+import ArkLib.ProofSystem.Sumcheck.Spec.SingleRound
 import Mathlib.Data.ZMod.Basic
 
 /-!
@@ -19,14 +19,35 @@ A degree-one case uses `q = X + 1` with the same domain and claimed sum. Its nex
 be `r + 1` at each challenge `r`, so evaluation at a different point is observable.
 
 These tests reduce the actual legacy verifier programs, including oracle simulation. They do not
-assert a full correspondence with interaction-layer Sumcheck.
+assert a correspondence with the interaction-layer Sumcheck.
+
+## Implementation notes
+
+`simpleLegacyTranscript` builds the two-message transcript locally. It used to live in
+`Sumcheck.LegacyEquivalence`, which was removed with the old interaction-layer Sumcheck; the test
+needs only the transcript and its two projection lemmas, so it keeps them here.
 -/
 
 namespace Sumcheck.LegacyVerifierTest
 
 open Polynomial OracleComp OracleSpec
 open Spec.SingleRound
-open Sumcheck (simpleLegacyTranscript)
+
+/-- The legacy two-message transcript of one Sumcheck round: the sent polynomial `p`, then the
+challenge `r`. -/
+def simpleLegacyTranscript (R : Type) [CommSemiring R] (deg : ℕ) (p : R⦃≤ deg⦄[X]) (r : R) :
+    (Spec.SingleRound.pSpec R deg).FullTranscript :=
+  fun i => Fin.cases p (fun j => Fin.cases r (fun k => Fin.elim0 k) j) i
+
+/-- The first entry of `simpleLegacyTranscript` is the sent polynomial. -/
+@[simp]
+theorem simpleLegacyTranscript_message (R : Type) [CommSemiring R] (deg : ℕ) (p : R⦃≤ deg⦄[X])
+    (r : R) : simpleLegacyTranscript R deg p r 0 = p := rfl
+
+/-- The second entry of `simpleLegacyTranscript` is the challenge. -/
+@[simp]
+theorem simpleLegacyTranscript_challenge (R : Type) [CommSemiring R] (deg : ℕ)
+    (p : R⦃≤ deg⦄[X]) (r : R) : simpleLegacyTranscript R deg p r 1 = r := rfl
 
 noncomputable section
 

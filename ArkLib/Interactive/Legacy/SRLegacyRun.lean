@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2026 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: ArkLib Contributors
+Authors: Quang Dao, Chung Thai Nguyen, Yuxi Zheng, Michele Orrù
 -/
 module
 
@@ -22,9 +22,9 @@ The verifier's decision is a function of the statement and the reconstructed tra
 
 namespace Interactive.Legacy
 
-open OracleComp OracleSpec ProtocolSpec
+open OracleComp OracleSpec _root_.ProtocolSpec
 
-variable {StmtIn T Salt : Type} {n : ℕ} {pSpec : ProtocolSpec n}
+variable {StmtIn T Salt : Type} {n : ℕ} {pSpec : _root_.ProtocolSpec n}
 
 private theorem simulate_fixed {ι σ α : Type} {spec : OracleSpec ι}
     (impl : QueryImpl spec (StateT σ ProbComp)) (fixed : QueryImpl spec ProbComp) (s : σ)
@@ -51,7 +51,7 @@ private theorem derive_fixed (messages : pSpec.Messages) (x : StmtIn × Salt)
   have projected := congrArg (Functor.map Prod.fst) result
   simpa [StateT.run_monadLift, Functor.map_map, Function.comp_def] using projected
 
-private abbrev LegacySpec (StmtIn Salt : Type) (pSpec : ProtocolSpec n) :=
+private abbrev LegacySpec (StmtIn Salt : Type) (pSpec : _root_.ProtocolSpec n) :=
   srVerifierMessageOracle (StmtIn × Salt) pSpec
 
 private theorem run_fixed {α : Type} (table : QueryImpl (LegacySpec StmtIn Salt pSpec) Id)

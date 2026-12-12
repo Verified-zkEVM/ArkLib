@@ -41,12 +41,12 @@ unique-decoding
 
 namespace Binius.BinaryBasefold
 
-open OracleSpec OracleComp ProtocolSpec Finset AdditiveNTT Polynomial MvPolynomial
+open Finset AdditiveNTT Polynomial MvPolynomial
   Binius.BinaryBasefold
 open scoped NNReal
 open Function
 open Finset AdditiveNTT Polynomial MvPolynomial Nat Matrix
-open Code ReedSolomon BerlekampWelch ProbabilityTheory
+open Code ReedSolomon BerlekampWelch
 
 noncomputable section SoundnessTools
 

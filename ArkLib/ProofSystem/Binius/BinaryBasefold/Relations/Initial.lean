@@ -16,7 +16,7 @@ relation requires sum-check consistency, the structural invariant and first-orac
 
 @[expose] public section
 
-open OracleSpec OracleComp ProtocolSpec Finset AdditiveNTT Polynomial MvPolynomial
+open Finset AdditiveNTT Polynomial MvPolynomial
 
 namespace Binius.BinaryBasefold
 

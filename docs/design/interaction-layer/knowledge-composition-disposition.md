@@ -77,7 +77,7 @@ oracle verifier composition theorem.
 Structural equivalences use the approved Core protocol domain. P2's domain change is recorded on
 the extractor and selector rows; equivalent extraction equations do not restore challenge-selected
 shape. P1 removes effectful verifier interaction phases, while preserving final bundle access
-and the actual shared ambient state between decisions. A retired leaf adapter is distinct from
+and, for plain verifiers, the actual shared ambient state between decisions. A retired leaf adapter is distinct from
 its execution equations, which are listed separately.
 
 ## Full-prefix challenge schedules
@@ -94,16 +94,19 @@ prefix after `PartialTranscriptAt.mapMoves` erases oracle messages with `eraseOr
 draw cannot read them by construction. The local error, the state function, the witness carriers
 and the backward maps keep the full `oracleRoles` prefix. Node-indexed draws ignore history, so they
 factor through the view: `rbrKnowledgeSoundnessOfNodes_iff` identifies the node-indexed oracle
-wrapper with the view wrapper at `PrefixDraw.ofNodesView`. `PartialTranscriptAt.mapMoves` belongs
-next to PolyFun's cursor and move-map operations and lives in `RoundByRound.lean` until then.
+wrapper with the view wrapper at `PrefixDraw.ofNodesView`. The wrappers are now defined as
+round-by-round knowledge soundness of the plain verifier `V.toPlain` (implementation notes, entry
+28), and `OracleVerifier.rbrKnowledgeSoundness_iff` and `rbrKnowledgeSoundnessOfNodes_iff_nodes`
+state the forms described here. `PartialTranscriptAt.mapMoves` belongs next to PolyFun's cursor
+and move-map operations and lives in `RoundByRound.lean` until then.
 
 `combinePrefixDraw` combines both draws and errors. Before the seam it uses the first family's
 error at the first prefix. After the seam it selects the second family using the entire first
 transcript, then uses the second prefix and its history. Challenge values erased from shape still
 select this family. `appendPrefixSampler_eq_combinePrefixDraw` identifies the appended counterpart
 with this combined sampler. For oracle verifiers, [`combineViewPrefixDraw`][r250] instead selects
-the suffix draw from the shape path and the first stage's view. `ofView_combineViewPrefixDraw`
-identifies its full-prefix form with `combinePrefixDraw` applied to the view draws,
+the suffix draw from the path of the protocol spec and the first stage's view. A later change selects it from
+the first stage's view transcript alone. `ofView_combineViewPrefixDraw` identifies its full-prefix form with `combinePrefixDraw` applied to the view draws,
 [`appendViewPrefixSampler_eq_combineViewPrefixDraw`][r252] proves the sampler law, and
 [`rbrKnowledgeSoundness_append_view`][r251] composes knowledge soundness for view draws. The
 generic `combinePrefixDraw` remains for other lenses and for errors, which keep the full first
@@ -121,7 +124,7 @@ The fixed two-challenge Boolean regression in
 samples the second bit as the complement of the first, uses unit witnesses and identity backward
 maps, and proves zero error with false root/intermediate predicates and equality of the bits at the
 leaf. It sends no prover message. A second assertion checks different suffix errors for first
-transcripts with the same shape path. The view regressions in the same file send the oracle bit
+transcripts with the same path of the protocol spec. The view regressions in the same file send the oracle bit
 `true` or `false` before a challenge. The two executions have equal verifier views, and
 [`ofView_oracleBit_eq`][r254] shows that a view draw draws the challenge the same way after
 either bit. In a two-stage composition, [`combineView_oracleBit_eq`][r255] shows the same for the
@@ -203,7 +206,7 @@ restrictions apply only to measured programs, not pure backward maps. The PolyFu
 | KA-048 | [`ArkLib/Interactive/Oracle/Security/KnowledgeAppend.lean:48`][r27], `terminalState_append` | equivalent | [`ArkLib/Interactive/Core/Security/KnowledgeComposition/Extraction.lean#L1274`][r28], `toFun_leafWitness_append`. The composite leaf predicate equals the suffix leaf predicate on the supplied witness. |
 | KA-066 | [`ArkLib/Interactive/Oracle/Security/KnowledgeAppend.lean:66`][r29], `extractWitness_append` | equivalent | [`ArkLib/Interactive/Core/Security/KnowledgeComposition/Extraction.lean#L1211`][r30], `extractAlong_append`. Suffix extraction precedes prefix extraction, without witness selection. |
 | KA-088 | [`ArkLib/Interactive/Oracle/Security/KnowledgeAppend.lean:88`][r31], `isProverPreserving_append` | equivalent | [`ArkLib/Interactive/Core/Security/KnowledgeComposition/Extraction.lean#L812`][r32], `appendToFun_send`. Every sender step preserves the composed predicate. |
-| KA-111 | [`ArkLib/Interactive/Oracle/Security/KnowledgeAppend.lean:111`][r33], `appendSchedule` | premise-required (P1) | [`ArkLib/Interactive/Core/Security/KnowledgeComposition/Extraction.lean#L129`][r34], `combinePrefixDraw` and `rbrKnowledgeSoundness_append_prefix`; for oracle verifiers [`combineViewPrefixDraw`][r250] and [`rbrKnowledgeSoundness_append_view`][r251]. P1 removes only challenge selection that depends on oracle messages. The oracle suffix draw is selected by the shape path and the first stage's view, which includes earlier public challenges and prover messages. The suffix error family is selected by the complete first transcript. |
+| KA-111 | [`ArkLib/Interactive/Oracle/Security/KnowledgeAppend.lean:111`][r33], `appendSchedule` | premise-required (P1) | [`ArkLib/Interactive/Core/Security/KnowledgeComposition/Extraction.lean#L129`][r34], `combinePrefixDraw` and `rbrKnowledgeSoundness_append_prefix`; for oracle verifiers [`combineViewPrefixDraw`][r250] and [`rbrKnowledgeSoundness_append_view`][r251]. P1 removes only challenge selection that depends on oracle messages. The oracle suffix draw is selected by the path of the protocol spec and the first stage's view, which includes earlier public challenges and prover messages. A later change selects it from the first stage's view transcript alone. The suffix error family is selected by the complete first transcript. |
 | KA-130 | [`ArkLib/Interactive/Oracle/Security/KnowledgeAppend.lean:130`][r35], `isLocallyBounded_append` | equivalent | [`ArkLib/Interactive/Core/Security/KnowledgeComposition.lean#L169`][r36], `LocallyBounded.append`. The composed local error is the first error on first-protocol prefixes and the full-transcript-selected second error on the remaining prefixes. |
 
 ## ArkLib/Interactive/Oracle/Security/KnowledgeComposition.lean
@@ -212,7 +215,7 @@ restrictions apply only to measured programs, not pure backward maps. The PolyFu
 | --- | --- | --- | --- |
 | KCO-036 | [`ArkLib/Interactive/Oracle/Security/KnowledgeComposition.lean:36`][r37], `TerminalRelation.append` | equivalent | [`ArkLib/Interactive/Core/Security/KnowledgeComposition/Extraction.lean#L1274`][r38], `toFun_leafWitness_append`. Preserves any supplied suffix leaf relation equivalence on the supplied witness. |
 | KCO-071 | [`ArkLib/Interactive/Oracle/Security/KnowledgeComposition.lean:71`][r39], `withLeaf` | retired (verifier leaf attachment) | [`ArkLib/Interactive/Core/Security/RoundByRound.lean#L458`][r40], `Verifier.validAcceptance`. The verifier record already has its final decision; execution observations have separate rows. |
-| KCO-081 | [`ArkLib/Interactive/Oracle/Security/KnowledgeComposition.lean:81`][r41], `toCounterpartValue_withLeaf` | premise-required (P1) | [`ArkLib/Interactive/Core/Composition.lean#L160`][r42], `Verifier.append_decide_transcript`. Only a final decision remains; heterogeneous equality identifies the dependent outputs at equal paths. |
+| KCO-081 | [`ArkLib/Interactive/Oracle/Security/KnowledgeComposition.lean:81`][r41], `toCounterpartValue_withLeaf` | premise-required (P1) | [`ArkLib/Interactive/Core/Composition.lean#L160`][r42], `Verifier.append_decide_transcript`. Only a final decision remains; heterogeneous equality identifies the dependent outputs at equal paths. A later change replaced it with `Verifier.append_verify_transcript`, an ordinary equality: on an appended transcript, the appended verifier's decision is the prefix decision on the first part followed by the suffix decision on the second part. |
 | KCO-102 | [`ArkLib/Interactive/Oracle/Security/KnowledgeComposition.lean:102`][r43], `run_withLeaf` | premise-required (P1) | [`ArkLib/Interactive/Core/Security/KnowledgeComposition.lean#L394`][r44], `Verifier.validAcceptance_append`. Both final decisions retain the actual intermediate ambient state. |
 | KCO-121 | [`ArkLib/Interactive/Oracle/Security/KnowledgeComposition.lean:121`][r45], `withOutput` | retired (optional open-claim leaf adapter) | [`ArkLib/Interactive/Core/Security/RoundByRound.lean#L550`][r46], `OracleVerifier.validAcceptance`. Optional decisions and deterministic output maps are separate fields. |
 | KCO-131 | [`ArkLib/Interactive/Oracle/Security/KnowledgeComposition.lean:131`][r47], `executeStrategies_withOutput` | premise-required (P1) | [`ArkLib/Interactive/Core/Security/KnowledgeComposition.lean#L696`][r48], `OracleVerifier.validAcceptance_append`. Acceptance uses the actual final output bundle. |
@@ -387,7 +390,7 @@ This restriction affects sampling and probability bounds, not the frozen pure ex
 
 | ID | Forcing parent declarations | Status | Exact target and limitation |
 | --- | --- | --- | --- |
-| PROB-031 | [`ProbComp : Type → Type`, pinned VCVio `Basic.lean:31`](https://github.com/Verified-zkEVM/VCVio/blob/f8d7f8ef52b9afaf4e6d897804b9dce347cdb1db/VCVio/OracleComp/ProbComp/Basic.lean#L31); [`ArkLib/Interactive/Core/Protocol.lean#L70`][r247], `challengeSpec` (`Interactive/Protocol.lean:69–71`) | accepted upstream limit (large-move probability: `ProbComp` and shared challenge/message universe; [VCVio#1236](https://github.com/Verified-zkEVM/VCVio/pull/1236) makes `ProbComp` universe-polymorphic; the pin includes it since `f1a4a8ec`, and ArkLib has not adopted it yet) | [`ArkLib/Interactive/Core/Security/RoundByRound.lean#L141`][r248], `sampleAt`. `sampleAt`, `BoundedAt`, `LocallyBounded` and round-by-round probability bounds use the small-move instance of the general certificate. `challengeSpec` returns `Move l` in the same universe as oracle/public messages; At the previous pin `ProbComp` could not sample these moves at `u > 0`. Measured specializations also keep small stage inputs, as recorded above. |
+| PROB-031 | [`ProbComp : Type → Type`, pinned VCVio `Basic.lean:31`](https://github.com/Verified-zkEVM/VCVio/blob/f8d7f8ef52b9afaf4e6d897804b9dce347cdb1db/VCVio/OracleComp/ProbComp/Basic.lean#L31); [`ArkLib/Interactive/Core/Protocol.lean#L70`][r247], `challengeSpec` (`Interactive/ProtocolSpec.lean`) | accepted upstream limit (large-move probability: `ProbComp` and shared challenge/message universe; [VCVio#1236](https://github.com/Verified-zkEVM/VCVio/pull/1236) makes `ProbComp` universe-polymorphic; the pin includes it since `f1a4a8ec`, and ArkLib has not adopted it yet) | [`ArkLib/Interactive/Core/Security/RoundByRound.lean#L141`][r248], `sampleAt`. `sampleAt`, `BoundedAt`, `LocallyBounded` and round-by-round probability bounds use the small-move instance of the general certificate. `challengeSpec` returns `Move l` in the same universe as oracle/public messages; At the previous pin `ProbComp` could not sample these moves at `u > 0`. Measured specializations also keep small stage inputs, as recorded above. |
 
 [r1]: https://github.com/Verified-zkEVM/ArkLib/blob/8472a86fb744c8fcd22f024eba65cf494ce0a32e/ArkLib/Interaction/Oracle/Security/Knowledge.lean#L37
 [r2]: https://github.com/Verified-zkEVM/ArkLib/blob/8472a86fb744c8fcd22f024eba65cf494ce0a32e/ArkLib/Interaction/Core/Security/RoundByRound.lean#L368

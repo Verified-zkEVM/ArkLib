@@ -154,6 +154,28 @@ It also rejects `nolint` attribute heads in active code and in literal bodies. A
 or a syntax quotation that looks like a forbidden spelling also fails the gate. Put policy examples in `scripts/LintStyleFixtures`,
 which is outside those source trees.
 
+The forbidden-option rules have one exemption, in the umbrella only. `./scripts/update-lib.sh`
+ends `ArkLib.lean` with `set_option linter.style.longFile 0`. The umbrella imports every module
+and outgrows the 1500-line limit. Mathlib's `longFile` linter skips `Mathlib.lean` by module name
+for the same reason.
+
+The text gate accepts the command only when all of these hold:
+
+- the path is exactly `ArkLib.lean`;
+- the command is the file's last line, spelled exactly as above;
+- every earlier line belongs to the module header: `module`, imports, comments and blank lines.
+
+The build plugin accepts the command only when all of these hold:
+
+- the main module is `ArkLib`;
+- the command is the module's last command;
+- the source ends with exactly this line, followed by a newline.
+
+Both gates still reject every other forbidden option in the umbrella. The text gate rejects this
+command under every other path, and the plugin rejects it in every other module. The plugin does
+not check the path: Lake ties the module `ArkLib` to `ArkLib.lean` at the package root.
+`./scripts/check-imports.sh` compares the whole umbrella with the generator's output.
+
 The header policy understands the Lean module system, so `module`, `public import`, `meta import`
 and `import all` all parse, and it pins the canonical header order every file under `ArkLib/`
 follows. See [`module-system.md`](module-system.md).
@@ -288,7 +310,8 @@ CI tests the checker's behavior. It does not require zero findings from the guid
 - By default it runs `lake build` and `lake test`, rejects non-`sorry` warnings under `ArkLib/` and
   every warning under `ArkLibTest/`, runs the Lean-native source-policy gate and its plugin tests,
   runs the retired-API sweep, runs the compiled `toyproblem-runtime`, `hachi-runtime`,
-  `sumcheck-runtime`, and `fri-extractor-runtime` checks, runs the `main` of every `ArkLibTest`
+  `sumcheck-runtime`, `fri-extractor-runtime`, and `plonk-runtime` checks, runs the `main` of
+  every `ArkLibTest`
   file that defines one, checks generated imports, tests the build-timing report, checks
   documentation integrity, and lints knowledge-base inputs.
 - The lower-level scripts remain valid when you only want one specific check.
@@ -333,8 +356,9 @@ it gives the expected answer — are checked by compiled executables under `scri
 | --- | --- | --- |
 | `toyproblem-runtime` | `scripts/ToyProblemRuntime.lean` | the toy-problem launch cone |
 | `hachi-runtime` | `scripts/HachiRuntime.lean` | the nonrecursive Hachi honest-prover path |
-| `sumcheck-runtime` | `scripts/SumcheckRuntime.lean` | Eight checks of CompPoly messages and honest multivariate execution. They cover private effects in order, a failed check that rejects after both challenge draws, the retained original oracle, zero remaining rounds with a separate prover check, and one interval round after a challenge prefix. The degree bound of the quadratic input is a compile-time proof. |
+| `sumcheck-runtime` | `scripts/SumcheckRuntime.lean` | Nine checks of the Sumcheck chain over `ZMod 17` with CompPoly messages and inputs: Horner evaluation, the grid sum and final value of a quadratic input, the honest first message, an accepting honest run and its final claim, a run with the distinct challenges 4 and 5 that must end at q(4, 5) = 12, the rejection of a false initial claim, the verifier's decision on the honest transcript, and the rejection of a cheating first message and of a changed second message. |
 | `fri-extractor-runtime` | `scripts/FriExtractorRuntime.lean` | measured FRI extraction, input guards, raw interpolation corner cases, and exact small instruction counts |
+| `plonk-runtime` | `scripts/PlonkRuntime.lean` | Five checks of the PLONK protocol block: an honest run over `ZMod 17` with its accumulator and quotient, the sign fixture of design record D20 (quotient `2X² + 7X - 1`, batch `11` at `2`, legacy sign `9`), a rejection under a changed batching challenge, and random honest runs drawn by the uniform sampler. |
 
 **Put them here, not under `ArkLib/`.** A file under `ArkLib/` is picked up by the generated
 library root, so a `#eval` in one is paid on every build by everyone; and `#eval` runs in the
@@ -373,6 +397,7 @@ lake exe toyproblem-runtime
 lake exe hachi-runtime
 lake exe sumcheck-runtime
 lake exe fri-extractor-runtime
+lake exe plonk-runtime
 lake env lean --run ArkLibTest/Security/PrivateCoins.lean
 ./scripts/check-imports.sh
 uv run --no-project --python 3.12 python ./scripts/check-docs-integrity.py
@@ -497,7 +522,7 @@ export BUILD_TIMING_LOG_DIR=/tmp/build-timing
 bash scripts/build_timing_report.sh run library_build /tmp/build-timing/results.jsonl -- \
   bash -eo pipefail -c 'lake build'
 bash scripts/build_timing_report.sh run native_build /tmp/build-timing/results.jsonl -- \
-  bash -eo pipefail -c 'lake build toyproblem-runtime hachi-runtime sumcheck-runtime fri-extractor-runtime lint-style'
+  bash -eo pipefail -c 'lake build toyproblem-runtime hachi-runtime sumcheck-runtime fri-extractor-runtime plonk-runtime lint-style'
 bash scripts/build_timing_report.sh run test_path /tmp/build-timing/results.jsonl -- \
   bash -eo pipefail -c './scripts/validate.sh'
 bash scripts/build_timing_report.sh render /tmp/build-timing/results.jsonl
@@ -508,7 +533,8 @@ Read the rows in that order, because they share one tree and each leaves it warm
 - `library_build` is `lake build` on whatever the build cache left: the changed modules and their
   importers, or everything when no cache was restored.
 - `native_build` carries the `.c.o` chain that the compiled executables link — currently
-  `toyproblem-runtime`, `hachi-runtime`, `sumcheck-runtime`, `fri-extractor-runtime`, and `lint-style`.
+  `toyproblem-runtime`, `hachi-runtime`, `sumcheck-runtime`, `fri-extractor-runtime`,
+  `plonk-runtime`, and `lint-style`.
   It is the row that swings on `.lake` cache state, so a dependency bump shows its cost here. **Adding a compiled executable to
   `validate.sh` means
   adding it to this command too**, or its link cost lands in `test_path` instead.

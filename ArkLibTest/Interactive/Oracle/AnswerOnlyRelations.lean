@@ -15,7 +15,7 @@ input. Oracle maps substitute: routing through a composite map and closing with 
 closing the outer map with the evaluated inner map.
 -/
 
-open PFunctor Interactive Interaction Interactive.Oracle OracleComp
+open PFunctor Interactive Interaction OracleComp
 
 namespace Interactive.AnswerOnlyRelationsTests
 
@@ -44,16 +44,30 @@ abbrev claims : Type := Nat × tagged.Data
 def observed (c : Nat × tagged.Data) : Prop :=
   tagged.answer c.2 ⟨(), ()⟩ = c.1
 
-/-- A witness is bounded by the actual statement, so its type depends on the claim. The relation
+/-- A witness is bounded by the actual statement, so its type depends on the claim. The predicate
 reads the data only through its behavior. -/
-def answerRelation : Relation claims where
-  Witness := fun claim => Fin (claim.1 + 1)
-  rel := fun claim wit => observed claim ∧ wit.val = claim.1
+def answerPredicate (claim : claims) (wit : Fin (claim.1 + 1)) : Prop :=
+  observed claim ∧ wit.val = claim.1
+
+/-- The relation of `answerPredicate` on one witness type. A witness carries the claim it bounds,
+and the relation requires that claim to be the actual one. -/
+def answerRelation : Set (claims × ((claim : claims) × Fin (claim.1 + 1))) :=
+  {x | ∃ h : x.2.1 = x.1, answerPredicate x.1 (h ▸ x.2.2)}
+
+/-- A concrete claim is in the language exactly when its observable answer is its statement. -/
+theorem mem_answerRelation_language_iff (claim : claims) :
+    claim ∈ answerRelation.language ↔ observed claim := by
+  rw [Set.mem_language_iff]
+  constructor
+  · rintro ⟨_, _, hrel⟩
+    exact hrel.1
+  · intro h
+    exact ⟨⟨claim, ⟨claim.1, Nat.lt_succ_self _⟩⟩, rfl, h, rfl⟩
 
 -- ClaimExample 2, restated: the claim-dependent witness relation holds on the concrete claim
 -- with statement 7 and tagged data `(7, true)`.
 example : (7, fun _ => (7, true)) ∈ answerRelation.language :=
-  ⟨⟨7, by decide⟩, rfl, rfl⟩
+  (Set.mem_language_iff _ _).mpr ⟨⟨(7, fun _ => (7, true)), ⟨7, by decide⟩⟩, rfl, rfl, rfl⟩
 
 /-- Closed claims: a statement with arbitrary deterministic answers for the tagged bundle, which
 need not come from any realization. -/
@@ -62,26 +76,42 @@ abbrev closedClaims : Type := Nat × tagged.Behavior
 /-- The observable answer of a closed claim equals its statement. -/
 def observedClosed (c : Nat × tagged.Behavior) : Prop := c.2 ⟨(), ()⟩ = c.1
 
-/-- The same claim-dependent witness relation, over closed claims. -/
-def closedRelation : Relation closedClaims where
-  Witness := fun claim => Fin (claim.1 + 1)
-  rel := fun claim wit => observedClosed claim ∧ wit.val = claim.1
+/-- The same claim-dependent witness predicate, over closed claims. -/
+def closedPredicate (claim : closedClaims) (wit : Fin (claim.1 + 1)) : Prop :=
+  observedClosed claim ∧ wit.val = claim.1
+
+/-- The relation of `closedPredicate` on one witness type, encoded as `answerRelation`. -/
+def closedRelation : Set (closedClaims × ((claim : closedClaims) × Fin (claim.1 + 1))) :=
+  {x | ∃ h : x.2.1 = x.1, closedPredicate x.1 (h ▸ x.2.2)}
+
+/-- A closed claim is in the language exactly when its answer is its statement. -/
+theorem mem_closedRelation_language_iff (claim : closedClaims) :
+    claim ∈ closedRelation.language ↔ observedClosed claim := by
+  rw [Set.mem_language_iff]
+  constructor
+  · rintro ⟨_, _, hrel⟩
+    exact hrel.1
+  · intro h
+    exact ⟨⟨claim, ⟨claim.1, Nat.lt_succ_self _⟩⟩, rfl, h, rfl⟩
 
 -- The old-layer relation reads closed claims; on concrete data it is the relation above.
 example (s : Nat) (x : tagged.Data) :
     (s, x) ∈ answerRelation.language ↔
-      (s, tagged.answer x) ∈ closedRelation.language := Iff.rfl
+      (s, tagged.answer x) ∈ closedRelation.language := by
+  rw [mem_answerRelation_language_iff, mem_closedRelation_language_iff]
+  rfl
 
 -- ClaimExample 2, at the old-layer relation: the closed claim of statement 7 and tagged data
 -- `(7, true)` is in the language.
 example : (7, tagged.answer fun _ => (7, true)) ∈ closedRelation.language :=
-  ⟨⟨7, by decide⟩, rfl, rfl⟩
+  (Set.mem_language_iff _ _).mpr
+    ⟨⟨(7, tagged.answer fun _ => (7, true)), ⟨7, by decide⟩⟩, rfl, rfl, rfl⟩
 
 /-- Language membership depends on the data only through its behavior. -/
 theorem language_congr (s : Nat) (x y : tagged.Data)
     (h : tagged.answer x = tagged.answer y) :
     (s, x) ∈ answerRelation.language ↔ (s, y) ∈ answerRelation.language := by
-  simp only [Relation.mem_language, answerRelation, observed, h]
+  simp only [mem_answerRelation_language_iff, observed, h]
 
 /-- A program that queries twice answers as the identity. -/
 def repeated : OracleMap tagged tagged where

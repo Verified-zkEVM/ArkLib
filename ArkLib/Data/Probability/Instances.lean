@@ -1,11 +1,11 @@
 /-
 Copyright (c) 2024 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Quang Dao, Chung Thai Nguyen, Katerina Hristova,
-  Ilia Vlasov, Aristotle (Harmonic), Alexander Hicks
+Authors: Quang Dao, Chung Thai Nguyen, Katerina Hristova, Ilia Vlasov, Alexander Hicks
 -/
 module
 
+public import ArkLib.Data.Probability.SubsetAgreement
 public import ArkLib.Data.Probability.Uniform
 public import ArkLib.Data.MvPolynomial.Degrees
 public import ArkLib.ToMathlib.MvPolynomial.SchwartzZippel
@@ -17,6 +17,8 @@ public import CompPoly.Data.Fin.BigOperators
 ArkLib's specialized counting arguments are exposed here over VCVio's native `ProbComp`
 uniform sampler. Generic event algebra, counting formulas, transport along equivalences, and product
 sampling are provided by `SampleableType.Measure`.
+
+Parts of this file were produced with Aristotle (Harmonic).
 -/
 
 @[expose] public section
@@ -44,24 +46,18 @@ lemma prob_schwartz_zippel_single_variable
       (prEvent_eval_eq_zero_univ_le_div p hne hdeg)
 
 /-- Two distinct univariate polynomials of degree at most `d` agree at a uniform point with
-probability at most `d / |R|`: their difference has at most `d` roots. -/
+probability at most `d / |R|`: their difference has at most `d` roots. It is
+`prob_degreeLE_eval_embedding_eq_le` at the identity injection of `R`. -/
 lemma prob_polynomial_eval_eq_le
     {R : Type} [CommRing R] [NoZeroDivisors R] [Fintype R] [SampleableType R]
     {d : ℕ} {p q : Polynomial R} (hne : p ≠ q) (hp : p.natDegree ≤ d) (hq : q.natDegree ≤ d) :
     Pr{let γ ← $ᵗ R}[p.eval γ = q.eval γ] ≤ (d : ℝ≥0∞) / Fintype.card R := by
-  classical
-  have : Nontrivial R := by
-    by_contra h
-    have : Subsingleton R := not_nontrivial_iff_subsingleton.mp h
-    exact hne (Subsingleton.elim _ _)
-  have : IsDomain R := NoZeroDivisors.to_isDomain R
-  rw [SampleableType.prEvent_uniformSample]
-  gcongr
-  have hr : p - q ≠ 0 := sub_ne_zero.mpr hne
-  refine (Polynomial.card_le_degree_of_subset_roots (p := p - q) fun γ hγ => ?_).trans
-    ((Polynomial.natDegree_sub_le _ _).trans (max_le hp hq))
-  exact (Polynomial.mem_roots hr).mpr (by
-    simpa [sub_eq_zero] using (Finset.mem_filter.mp hγ).2)
+  have h := prob_degreeLE_eval_embedding_eq_le (Function.Embedding.refl R)
+    (p := ⟨p, Polynomial.mem_degreeLE.mpr (Polynomial.degree_le_of_natDegree_le hp)⟩)
+    (q := ⟨q, Polynomial.mem_degreeLE.mpr (Polynomial.degree_le_of_natDegree_le hq)⟩)
+    (fun h => hne (congrArg Subtype.val h))
+  rw [ENNReal.coe_div (by simp), ENNReal.coe_natCast, ENNReal.coe_natCast] at h
+  exact h
 
 /-- Distinct degree-bounded polynomials agree with probability at most `d / |R|`.
 The NNReal presentation is convenient for protocol error bounds. -/
@@ -76,90 +72,15 @@ lemma prob_degreeLE_eval_eq_le
     (Polynomial.natDegree_le_of_degree_le (Polynomial.mem_degreeLE.mp q.property))
 
 /-- Degree-bounded polynomials with unequal sums on a finite set agree at a uniform point
-with probability at most `d / |R|`, including over finite semiring domains. -/
+with probability at most `d / |R|`, including over finite semiring domains. It is
+`prob_agreement_embedding_of_sum_ne` at the identity injection of `R`. -/
 lemma prob_agreement_of_sum_ne
     {R : Type} [CommSemiring R] [IsDomain R] [Fintype R] [SampleableType R]
     {d : ℕ} (S : Finset R) (p q : Polynomial.degreeLE R d)
     (hne : (∑ x ∈ S, p.val.eval x) ≠ ∑ x ∈ S, q.val.eval x) :
     Pr{let r ← $ᵗ R}[p.val.eval r = q.val.eval r] ≤
-      (((d : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞) := by
-  classical
-  have hex : ∃ r : R, p.val.eval r ≠ q.val.eval r := by
-    by_contra h
-    push Not at h
-    exact hne (Finset.sum_congr rfl (fun x _ => h x))
-  have hsplit : (∃ a : R, a + 1 = 0) ∨ ∀ a : R, a = 0 ∨ a = 1 := by
-    let s : R := ∑ x : R, x
-    have hs (a : R) (ha : a ≠ 0) : a * s = s := by
-      rw [show a * s = ∑ x : R, a * x by simp [s, mul_sum]]
-      exact Fintype.sum_bijective (a * ·)
-        ⟨fun _ _ h => mul_left_cancel₀ ha h,
-          Finite.surjective_of_injective (fun _ _ h => mul_left_cancel₀ ha h)⟩
-        (a * ·) id (fun _ => rfl)
-    by_cases hz : s = 0
-    · left
-      refine ⟨∑ x ∈ (univ : Finset R).erase 1, x, ?_⟩
-      rw [sum_erase_add _ _ (mem_univ 1)]
-      exact hz
-    · right
-      intro a
-      by_cases ha : a = 0
-      · exact Or.inl ha
-      · exact Or.inr (mul_right_cancel₀ hz (by simpa using hs a ha))
-  rcases hsplit with ⟨a, ha⟩ | hb
-  · let : CommRing R :=
-      { (inferInstance : CommSemiring R) with
-        neg x := a * x
-        zsmul := @zsmulRec R _ _ ⟨fun x => a * x⟩ (fun n x => n • x)
-        zsmul_zero' x := zero_nsmul x
-        zsmul_succ' n x := by
-          change (n + 1) • x = n • x + x
-          simpa only [add_comm] using succ_nsmul' x n
-        neg_add_cancel x := by
-          change a * x + x = 0
-          calc
-            a * x + x = (a + 1) * x := by rw [add_mul, one_mul]
-            _ = 0 := by rw [ha, zero_mul] }
-    apply prob_degreeLE_eval_eq_le
-    intro h
-    subst q
-    exact hne rfl
-  · by_cases hd : d = 0
-    · subst d
-      have hp : p.val = Polynomial.C (p.val.coeff 0) :=
-        Polynomial.eq_C_of_degree_le_zero (Polynomial.mem_degreeLE.mp p.property)
-      have hq : q.val = Polynomial.C (q.val.coeff 0) :=
-        Polynomial.eq_C_of_degree_le_zero (Polynomial.mem_degreeLE.mp q.property)
-      have hz : Pr{let r ← $ᵗ R}[p.val.eval r = q.val.eval r] = 0 := by
-        apply prEvent_eq_zero_of_forall_not
-        intro r hr
-        obtain ⟨s, hs⟩ := hex
-        apply hs
-        rw [hp, hq, Polynomial.eval_C, Polynomial.eval_C] at hr ⊢
-        exact hr
-      exact hz.le.trans zero_le
-    · have hu : (univ : Finset R) = {0, 1} := by
-        ext x
-        simp only [mem_univ, mem_insert, mem_singleton, true_iff]
-        exact hb x
-      have hc : Fintype.card R = 2 := by
-        rw [← card_univ, hu]
-        simp [zero_ne_one]
-      obtain ⟨r, hr⟩ := hex
-      have hsub : univ.filter (fun x => p.val.eval x = q.val.eval x) ⊆ univ.erase r := by
-        intro x hx
-        refine mem_erase.mpr ⟨?_, mem_univ _⟩
-        intro hxr
-        subst x
-        exact hr (mem_filter.mp hx).2
-      have hcard : (univ.filter (fun x => p.val.eval x = q.val.eval x)).card ≤ d := by
-        calc
-          _ ≤ (univ.erase r).card := card_le_card hsub
-          _ = Fintype.card R - 1 := by rw [card_erase_of_mem (mem_univ r), card_univ]
-          _ ≤ d := by omega
-      rw [SampleableType.prEvent_uniformSample]
-      rw [ENNReal.coe_div (by simp), ENNReal.coe_natCast, ENNReal.coe_natCast]
-      gcongr
+      (((d : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞) :=
+  prob_agreement_embedding_of_sum_ne (Function.Embedding.refl R) S p q hne
 
 /-- The polynomial identity lemma in individual-degree form. -/
 lemma prob_polynomial_identity_le

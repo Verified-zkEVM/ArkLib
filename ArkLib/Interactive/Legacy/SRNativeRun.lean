@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2026 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: ArkLib Contributors
+Authors: Quang Dao, Chung Thai Nguyen, Yuxi Zheng, Michele Orrù
 -/
 module
 
@@ -23,9 +23,9 @@ extractor receives the same transcript and the prover's relabelled challenge log
 
 namespace Interactive.Legacy
 
-open PFunctor.FreeM OracleComp OracleSpec ProtocolSpec
+open PFunctor.FreeM OracleComp OracleSpec _root_.ProtocolSpec
 
-variable {StmtIn T W Salt : Type} {n : ℕ} {pSpec : ProtocolSpec n}
+variable {StmtIn T W Salt : Type} {n : ℕ} {pSpec : _root_.ProtocolSpec n}
 
 local notation "Tree" => saltedProtocol Salt pSpec
 local notation "LegacySpec" => srVerifierMessageOracle (StmtIn × Salt) pSpec
@@ -37,7 +37,7 @@ private abbrev nativeFixed (table : QueryImpl LegacySpec Id) :
     pSpec) table)
 
 private def fixedView (table : QueryImpl LegacySpec Id) (stmt : StmtIn) (path : Path Tree) :
-    PlainView Tree path :=
+    TranscriptAt plainRoles Tree path :=
   completeWith (m := Id) Tree path (fun c =>
     (srAnswerEquiv StmtIn Salt pSpec (stmt, c)).symm (table (srKeyEquiv StmtIn Salt pSpec (stmt,
       c))))
@@ -62,8 +62,8 @@ private theorem simulate_nativeCompletion (table : QueryImpl LegacySpec Id)
 private theorem simulate_nativeVerify (V : _root_.Verifier emptySpec.{0, 0} StmtIn T pSpec)
     (table : QueryImpl LegacySpec Id) (stmt : StmtIn) (path : Path Tree) :
     simulateQ (nativeFixed table)
-      (simulateQ QueryImpl.verifierWithCoins ((embedSaltedVerifier Salt V).decide stmt path
-        (fixedView table stmt path)).run.withQueryLog) =
+      (simulateQ QueryImpl.verifierWithCoins ((embedSaltedVerifier Salt V).verify stmt
+        (fixedView table stmt path).1).run.withQueryLog) =
       pure ((V.verify stmt ((srPathMessages pSpec path.2).transcriptOfTable (stmt, path.1)
         table)).run.runEmpty, []) := by
   change simulateQ (nativeFixed table) (simulateQ QueryImpl.verifierWithCoins
@@ -116,7 +116,7 @@ theorem srNativeSoundnessRun {Out : StmtIn → Path (saltedProtocol Salt pSpec) 
 
 /-- Run the legacy extractor on the salt, decoded transcript and relabelled prover log. -/
 def embedSRExtractor (E : IP.SRExtractor StmtIn W pSpec (Salt := Salt)) :
-    SRExtractor emptySpec.{0, 0} StmtIn Tree (fun _ => W) (fun _ _ => Unit) where
+    SRExtractor emptySpec.{0, 0} StmtIn Tree W (fun _ _ => Unit) where
   extract stmt path view _ log _ := OptionT.mk (liftComp
     (E stmt path.1 (decode pSpec view.val.2) (srTranslateLog StmtIn Salt pSpec log.snd)).run _)
 
@@ -141,7 +141,7 @@ theorem srNativeKnowledgeRun {Out : StmtIn → Path (saltedProtocol Salt pSpec) 
     Pr{let z ← (simulateQ (srFixedTableImpl
       (srTransportTable (srKeyEquiv StmtIn Salt pSpec) (srAnswerEquiv StmtIn Salt pSpec) table))
       (srExtractionGame (embedSaltedVerifier Salt V)
-        (outputRelation := (legacyRel IP.acceptRelation).const _) (fun _ _ _ _ _ => some ())
+        (fun _ _ _ _ _ => some ())
         (fun _ _ _ => id) (embedSRExtractor E) adv))}[
       relationKSFailEvent relation IP.acceptRelation (z.1, z.2.2, z.2.1.verdict, ())] =
     Pr{let z ← (do

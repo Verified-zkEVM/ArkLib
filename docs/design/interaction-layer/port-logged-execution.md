@@ -46,34 +46,25 @@ obligations directly, without inferring them from a trace equality.
 
 ## TerminalRun/Examples.lean
 
-Every outcome below comes from the same actual prover. The test adapter `decisionObserved` then
-interprets the final decision with [decideCatching] at the completed transcript's path, view and
-bundle data. The adapter runs in `ExceptT Nat` over the persistent stateful history. The state that
-holds the log of answered queries sits below the exception transformer. Because a failed request has
-no answer, it adds no entry to that log, and every earlier answered request stays in it. The private
-output comes from the completed interaction before the decision is interpreted. It is never rebuilt
-from a constant or from the fault label.
-
-The fault labels come from the handler: `decisionHandler` fails on requests 17 and 23. A core
-verdict is an `Option`, so the verifier itself cannot return a fault. [totalFaults] checks that
-modes 1 and 2 reject under a total handler.
-
-The adapter and the ordinary erasure law have different scopes. [erasure] and [audit] cover the
-ordinary logged run `runWithLog`. No theorem relates [decideCatching] to the ordinary logged
-decision at the same path, view and bundle data.
+At the pinned commit, these rows were ported through `verifyCatching` and labelled ambient-handler
+faults (`decisionHandler` failing on requests 17 and 23). When oracle verifiers dropped the ambient
+oracle, decisions became pure `Option` values (`OracleVerifier.verifyWith`) that query only their
+path bundle and cannot fail effectfully. `verifyCatching`, `decisionHandler`, and the labelled-fault
+test adapters were retired; ordinary logged execution (`runWithLog`) records the decision's bundle
+reads, and [erasure] and [audit] cover it.
 
 | Old-layer assertion | Status | Where it is ported, or what remains |
 | --- | --- | --- |
-| L57, fault history `[9, 0, 1, 2]` | ported | Under handler failure: [faults], first conjunct. |
-| L60, private output and sent-answer log on failure | ported | Under handler failure: [faults], first and second conjuncts, for arbitrary old input, message and hidden output. |
-| L66, fault label 17 | removed | The old verifier returned `.fault 17` itself. A core verdict is an `Option`, so a verifier cannot return a fault. [totalFaults] shows that mode 1 rejects under a total handler. Label 17 survives only as a handler failure, in [faults]. |
-| L68, distinct fault label 23 | removed | The old verifier returned `.fault 23` itself. A core verdict is an `Option`, so a verifier cannot return a fault. [totalFaults] shows that mode 2 rejects under a total handler. Label 23 survives only as a handler failure, in [faults]. |
-| L71, rejection and sent-answer log | ported | [faults], third conjunct returns `.ok none` and keeps the same private output and log. |
+| L57, fault history `[9, 0, 1, 2]` | retired (no-ambient) | Decisions no longer make ambient requests; `verifyCatching` was retired. |
+| L60, private output and sent-answer log on failure | retired (no-ambient) | Decisions cannot fail effectfully once the ambient oracle is removed. |
+| L66, fault label 17 | removed | The old verifier returned `.fault 17` itself. A core oracle verdict is an `Option` value (`verifyWith`), with no fault label. |
+| L68, distinct fault label 23 | removed | Same as L66: a core oracle verdict is an `Option` value, with no fault label. |
+| L71, rejection and sent-answer log | ported | Ordinary logged execution ([rejected]) returns `none` and keeps the same private output and bundle-read log. |
 | L77, input 7/message 11 closes to 18 | ported | [closing], first conjunct. |
-| L82, input 13/message 19 closes to 32 | ported | [closing], second conjunct. [faults] proves the stronger closing equation for arbitrary input and message. |
-| L86, erasure audit of the final decision | ported | [erasure] and [audit] for the ordinary rejecting and accepting run. They do not cover [decideCatching]. |
-| Former effectful reception boundary | excluded by P1 | P1 excludes effect 1 as a separate verifier reception move. [faults] keeps the chronological history with that effect in the final decision. |
-| L87, closing an optional final verdict | ported | [faults], fourth conjunct, checks the closed output `.ok (some (message, old + message))` of an actual accepting run, and [closing] checks two more. [optionalClosing] is only an equation about `Except.map`: for the closing map of any completed transcript, `Except.ok` of an optional verdict mapped by `Option.map` equals `Except.ok` of the closed verdict. It mentions no actual run. |
+| L82, input 13/message 19 closes to 32 | ported | [closing], second conjunct. |
+| L86, erasure audit of the final decision | ported | [erasure] and [audit] for the ordinary rejecting and accepting run. |
+| Former effectful reception boundary | excluded by P1 | P1 excludes effect 1 as a separate verifier reception move. |
+| L87, closing an optional final verdict | ported | [closing] checks closed outputs on actual accepting runs, and [optionalClosing] states the `Option.map` closing equation. |
 
 The [oracle bundle port table](port-oracle-bundles.md) numbers these rows TR1–TR7 and
 links them here.
@@ -87,7 +78,7 @@ that the former reception move boundary is preserved.
 | Old-layer assertion | Status | Where it is ported, or what remains |
 | --- | --- | --- |
 | L24, private output, final count 10 and three ordered requests | ported | [unitRuntime] keeps the arbitrary private output and requests 0/1/2 in one unit-response runtime execution that starts at 7. |
-| L24, ambient `Nat → Unit` responses in the exact runtime trace | ported | [unitRuntime] keeps the actual unit answers in chronological order and final state 10. Both verifier effects happen in the final decision. |
+| L24, `Nat → Unit` responses in the exact runtime trace | retired (no-ambient) | Originally ported at [unitRuntime] when decisions could make effectful requests; retired when oracle verifiers dropped the ambient oracle. |
 
 ## PhasedRun.lean
 
@@ -119,7 +110,7 @@ first move stays in that move's entry.
 | Old-layer assertion | Status | Where it is ported, or what remains |
 | --- | --- | --- |
 | L140, SR1, verifier message 23 derived from exported resources | excluded by P1 | P1 excludes the assertion that this message is computed by reading the prefix export and the suffix message. The verifier may send only a public-coin challenge. [sourceClosing] keeps the allowed observations with an independent draw. [routePassive] remains extra coverage. |
-| L140, SR1, ambient order `[1, 10, 20, 30, 40, 50, 60]` | excluded by P1 | P1 excludes decision effects 10, 30 and 40 happening before the prover's interaction completes. [sourceClosing] and [routePassive] explicitly check the different passive schedule `[1, 20, 50, 10, 30, 40, 60]`. |
+| L140, SR1, request order `[1, 10, 20, 30, 40, 50, 60]` | excluded by P1 | P1 excludes decision effects 10, 30 and 40 happening before the prover's interaction completes. [sourceClosing] and [routePassive] originally checked `[1, 20, 50, 10, 30, 40, 60]`; after oracle verifiers dropped the ambient oracle, decisions make no runtime requests and the prover history is `[1, 20, 50]`. |
 | L140, SR1, arbitrary hidden input and private memory, and actual output resources | ported | [sourceClosing] keeps the send/send/challenge order, input 7, messages 11 and 5, private result `secret + 23 + 50`, and claim/export `(23, 23)` computed from those same actual bundles. The challenge is drawn independently, so its former dependency on the bundles is excluded in the rows above. |
 | L162, SR2, exactly two ordered raw requests | ported | [rawHidden] quantifies over the old input, hidden input, visible message and private coordinate. The requests are exactly `[0, 2]` and the answer is `old + visible`. In particular, old 7 and message 11 answer 18. |
 | L162, SR2, hidden input never queried | ported | [notHidden] proves that request label 1 does not occur in that same raw execution. The handler would record it even if its answer were discarded. |
@@ -151,8 +142,8 @@ The old-layer file is named `NativeRuntime.lean`. This heading describes what it
 [sentOracles] identifies the oracle messages sent at a partial transcript, includes them in the
 bundles of longer partial transcripts, and keeps node names and typed query routing. Its `toPathBundle_data` law
 connects the bundle of sent oracles to the same transcript's `pathBundle`.
-`OracleVerifier.prefixRoute_oracleMessages` connects the append route, whose outputs use
-`splitOutputs`, to that prefix's inputs and oracle messages. [joinEntryNode], [joinEntryIsSent] and
+`OracleVerifier.prefixRoute_oracleMessages` connects the append route to that prefix's inputs
+and oracle messages. [joinEntryNode], [joinEntryIsSent] and
 [decisionEntryIsSent] exercise the node names on actual produced entries. The [oracle-access
 tests][access] supply the typed access and cost certificates.
 
@@ -195,12 +186,12 @@ links those laws next to the concrete permission and cost assertions.
 | `suffix_budget`, L102 | ported | The suffix cost certificate is ported in the oracle-access tests ([access]). |
 | `routed_suffix_budget`, L124 | ported | The routed suffix cost certificate is ported in the oracle-access tests ([access]). |
 | `routed_suffix_access`, L145 | ported | [sentOracles] supplies `IsSent`, typed query inclusion and its node-name and routing law. The access tests supply typed routed access. |
-| `actual_history`, L167 | ported | [bitPlain] keeps the two ambient requests and charge 4. Its full trace additionally keeps the challenge. |
+| `actual_history`, L167 | ported | [bitPlain] keeps the runtime history (charge 3 once the suffix reveal became a public challenge; 4 at the pinned commit). Its full trace keeps the challenges. |
 | `informed_actual_history`, L182 | excluded by P1 | P1 excludes the prefix verifier's dummy request before the prover's reveal at the seam. [bitInformed] checks reveal, dummy request, reveal and charge 7 as extra passive coverage. |
 | `setup_budget`, L197 | ported | The imported setup cost theorem is ported in the oracle-access tests ([access]). |
 | `native_split_history`, L207, passive schedule | ported | `OracleVerifier.run_append` ([appendLaw]) proves the narrower passive law: both interactions run first, then the decisions. The old lemma split the runtime execution of every prover. [bitSplit] instantiates the passive law on the hidden-bit fixture. |
 | `native_split_history`, L207, effectful prefix order | excluded by P1 | P1 excludes the prefix verifier's dummy request before the prover's suffix interaction. |
-| `native_actual_history`, L227 | ported | [bitLog] keeps the actual chronological ambient history, answers, final state and charge 4. |
+| `native_actual_history`, L227 | ported | [bitLog] originally checked the logged hidden-bit run (charge 4); after `runWithLog` specialized to `unifSpec` provers, `LoggedExecution.lean` checks a logged coin-guess run (`coinGuessProver`) and `RuntimeSoundness.lean` keeps the unlogged `bitRuntime` history (charge 3). |
 | `informed_native_history`, L235 | excluded by P1 | The same former order, dummy request before reveal, is excluded under P1. [bitInformed] is extra coverage. |
 | `native_import_budget`, L244 | ported | Import-cost reflection is ported in the oracle-access tests ([access]). |
 | `fixed_native_resource_bounds`, L258 | ported | [sentOracles] supplies `IsSent` at each partial transcript. The access tests keep the combined access, cost, history and half-bound conjunction. |
@@ -209,29 +200,29 @@ links those laws next to the concrete permission and cost assertions.
 
 ## Erasure, closing and open interface obligations
 
-[erasure] forgets both logs and keeps the completed oracle outcome. The interpreter and
+[erasure] forgets the decision log and keeps the completed oracle outcome. The interpreter and
 runtime corollaries combine this law with oracle simulation and runtime-trace erasure.
-[substitution] proves routing for an arbitrary ambient interpreter. `OracleMap.simulate_withAmbient`
-specializes it with `QueryImpl.id' ambient`.
+`OracleMap.simulate_eq` proves routing through `liftTarget` (replacing the earlier
+`OracleMap.simulate_withAmbient` once oracle verifiers dropped the ambient oracle).
 
-[decideCatching] interprets a final decision at a supplied path, view and bundle data, with
-labelled failures, and keeps the log of answered queries. It prepends each answer and reverses the
-log once at the end. Its handler has type `QueryImpl ambient (ExceptT ε m)` and it requires only `[Monad m]`.
-Its input statements and output queries lie in `Type`, as in the full-decision-log interface.
+[decideCatching] (`verifyCatching`) was retired when oracle verifiers dropped the ambient oracle,
+because a decision now queries only its path bundle and returns a pure `Option` value.
 [optionalClosing] states the optional-closing correspondence for the output map and bundle of
 any completed transcript, with input indices, input queries and output queries in `Type`.
 
 The obligations about the queries by move are ported under the passive schedule. The runner
 instruments both strategies before calling `TwoParty.Lens.run`. `OracleVerifier.executeWith`
-supplies the single interaction-and-decision sequence for the ordinary run, both aggregate logged
-runs, the queries by move and the ambient queries by move. The aggregate logged runs `runWithLog`
-and `runWithAmbientLog` log directly with `withLogging` and build no partial transcripts.
-`toLog_runWithQueriesByMove` and `toLog_runWithAmbientQueriesByMove` in [queriesByMoveLemmas] prove
-that forgetting the move boundaries gives them. Erasure follows from the general `MoveInstrumentation.run_mapMovesWith`
-law and from the writer and monad laws. The law is added next to its use because the pinned PolyFun
-lacks it. No row about the queries by move changes status.
+supplies the single interaction-and-decision sequence for the ordinary run, the aggregate logged
+run `runWithLog`, and `runWithQueriesByMove`. `runWithLog` logs directly with `withLogging` and
+builds no partial transcripts. `toLog_runWithQueriesByMove` in [queriesByMoveLemmas] proves
+that forgetting the move boundaries gives `runWithLog`. (`runWithAmbientLog`,
+`runWithAmbientQueriesByMove`, and `toAmbient_runWithQueriesByMove` were deleted when oracle
+reductions dropped the ambient oracle.) Erasure follows from the general
+`MoveInstrumentation.run_mapMovesWith` law and from the writer and monad laws. The law is added
+next to its use because the pinned PolyFun lacks it. No row about the queries by move changes
+status.
 
-[queriesByMoveLemmas] supplies ordinary, full-log and ambient-log erasure, ordered per-entry
+[queriesByMoveLemmas] supplies ordinary and full-log erasure, ordered per-entry
 concatenation and agreement under interpreters. [sentOracles] supplies the `IsSent` predicate and
 inclusion. Its general laws are weaker than the concrete checks:
 `runWithQueriesByMove_before_le` proves that the partial transcript of each recorded entry extends
@@ -245,10 +236,7 @@ assignments, as the rows marked excluded by P1 say.
 
 Step 4 of the D2 migration retired the earlier restriction on full logs with large query
 universes, which implementation note 18 records: every bundle query index now lies in `Type`.
-`runWithAmbientQueriesByMove` keeps the queries by move, with erasure to `runWithAmbientLog` and to
-the ordinary run.
-`toAmbient_runWithQueriesByMove` equates its produced entries with the full queries by move at
-small universes. [liftedQueriesByMove] executed an actual `Nat` oracle node with queries in
+[liftedQueriesByMove] executed an actual `Nat` oracle node with queries in
 `Type 1` until step 3 of the D2 migration, which pins the node-query universe of the verifier APIs
 at `0` and removed that test.
 

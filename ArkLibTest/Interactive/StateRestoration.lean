@@ -13,7 +13,7 @@ namespace Interactive.Tests.PlainSR
 
 open PFunctor FreeM OracleSpec OracleComp
 
-private def twoChallenges : Protocol :=
+private def twoChallenges : ProtocolSpec :=
   .challenge Bool (.challenge Bool .done)
 
 private def first : ChallengeNode plainRoles twoChallenges := ⟨.inl ⟨⟩, rfl⟩
@@ -44,10 +44,10 @@ example : ¬ IsQueryBoundP restoreTwice counts 1 := by
 
 /-- The extractor reads the input bit and whether the prover made any public queries. -/
 private def extractBit :
-    SRExtractor emptySpec Bool twoChallenges (fun _ => Bool) (fun _ _ => Unit) :=
+    SRExtractor emptySpec Bool twoChallenges Bool (fun _ _ => Unit) :=
   .ofDeterministic fun stmt _ log => some (stmt && log.isEmpty)
 
-example (view : PlainView twoChallenges ⟨(), (), ()⟩) :
+example (view : TranscriptAt plainRoles twoChallenges ⟨(), (), ()⟩) :
     (extractBit.extract true _ view () [] []).run = pure (some true) := rfl
 
 private def answers : QueryImpl Full Id where
@@ -58,8 +58,8 @@ private def answers : QueryImpl Full Id where
   | .inr (.inr (_, ⟨.inr ⟨_, .inl _⟩, _⟩)) => false
   | .inr (.inr (_, ⟨.inr ⟨_, .inr ⟨_, q⟩⟩, _⟩)) => nomatch q
 
-private def verifier : Verifier emptySpec twoChallenges Bool (fun _ => Bool) where
-  decide _ _ view := pure (view.1.1 && !view.1.2.1)
+private def verifier : Verifier emptySpec twoChallenges Bool Bool where
+  verify _ tr := pure (tr.1 && !tr.2.1)
 
 run_cmd do
   let obs := simulateQ answers (srGame verifier restoreTwice)
@@ -72,7 +72,7 @@ run_cmd do
     throwError "the deterministic extractor should see the prover's nonempty log"
 
 /-- A Boolean prover message selects a branch with two Boolean challenges. -/
-private def branching : Protocol := .message Bool fun _ => twoChallenges
+private def branching : ProtocolSpec := .message Bool fun _ => twoChallenges
 
 private def firstAfter (msg : Bool) : ChallengeNode plainRoles branching :=
   ⟨.inr ⟨msg, first.val⟩, rfl⟩
@@ -105,8 +105,8 @@ private instance (q : ChallengeNode plainRoles branching) :
       · exact (inferInstance : SampleableType Bool)
       · nomatch node
 
-private def branchVerifier : Verifier emptySpec branching Unit (fun _ => Bool) where
-  decide _ _ view := pure view.1.2.1
+private def branchVerifier : Verifier emptySpec branching Unit Bool where
+  verify _ tr := pure tr.2.1
 
 -- The two keys give independent draws. Completion reuses the answer at the selected key.
 run_cmd do

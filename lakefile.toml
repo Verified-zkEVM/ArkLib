@@ -25,7 +25,7 @@ rev = "e67ca152d12e319fbb1d733c5b4d5431f06ea2e8"
 [[require]]
 name = "CompPoly"
 git = "https://github.com/Verified-zkEVM/CompPoly"
-rev = "46a6c395945ff6db6b6cb4879d501cc3b7f7f5b3"
+rev = "ab99722d732540d50314d07589c202266ed0b845"
 
 [[lean_lib]]
 name = "ArkLibLintPlugin"
@@ -109,6 +109,14 @@ allowNonModules = true
 name = "SumcheckRuntime"
 srcDir = "scripts"
 roots = ["SumcheckRuntime"]
+allowNonModules = true
+
+# Compiled checks of the PLONK protocol block: the honest prover, the oracle verifier and the
+# uniform sampler over `ZMod 17` and `ZMod 13`.
+[[lean_exe]]
+name = "plonk-runtime"
+srcDir = "scripts"
+root = "PlonkRuntime"
 allowNonModules = true
 
 # Compiled edge cases and exact instruction counts for the named measured FRI extractor.

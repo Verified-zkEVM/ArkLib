@@ -11,12 +11,12 @@ import VCVio.OracleComp.EvalDist.AnswerMeasure
 
 /-! Access certificates for the hidden-bit composition of
 `ArkLibTest.Interactive.Oracle.HiddenBitFixture`. The prefix exports its input oracle and its
-decision makes one dummy request. The suffix decision reads the export as a pad and reveals the
-hidden bit. Oracle access is typing. The export is a map over the prefix bundle, which on the
-only prefix path consists of the inputs alone. The suffix decision routed by `suffixRoute` queries
-only the reveal request and the input oracle of the composed bundle. -/
+decision reads the input once. The suffix decision reads the export as a pad and claims the
+revealed bit of its view, the reveal challenge, xor the pad. Oracle access is typing. The export
+is a map over the prefix bundle, which on the only prefix path consists of the inputs alone. The
+suffix decision routed by `suffixRoute` queries only the input oracle of the composed bundle. -/
 
-open PFunctor PFunctor.FreeM Interactive Interaction Interactive.Oracle Interaction.TwoParty.Lens
+open PFunctor PFunctor.FreeM Interactive Interaction Interaction.TwoParty.Lens
   OracleComp OracleSpec
 open Interactive.HiddenBitFixture
 
@@ -25,16 +25,20 @@ namespace Interactive.HiddenBitAccessTests
 /-- The only path of the prefix. -/
 abbrev firstPath : Path bitFirst := ⟨⟨⟩, ⟨⟩⟩
 
-/-- The path of the composition on which the prover guesses `guess`. -/
-abbrev combinedPath (guess : Bool) : Path bitCombined := ⟨⟨⟩, guess, ⟨⟩⟩
+/-- The only view of the prefix: the unit challenge. -/
+abbrev firstView : ViewTranscript bitFirst := ⟨⟨⟩, ⟨⟩⟩
+
+/-- The view of the composition on which the prover guesses `guess` and the reveal challenge is
+`revealed`. -/
+abbrev combinedView (guess revealed : Bool) : ViewTranscript bitCombined :=
+  ⟨⟨⟩, guess, revealed, ⟨⟩⟩
 
 /-- The export returned by the prefix. -/
-abbrev exportMap (v : View bitFirst firstPath) := bitPrefix.outputMap () firstPath v
+abbrev exportMap := bitPrefix.outputMap () firstView
 
 -- RuntimeQueryBounds 2, restated: node names are removed. The export's only query is the input
 -- oracle `.inl ()` of the prefix bundle.
-example (v : View bitFirst firstPath) :
-    (exportMap v).impl ⟨(), ()⟩ = liftM (firstBundle.spec.query (.inl ⟨(), ()⟩)) := rfl
+example : exportMap.impl ⟨(), ()⟩ = liftM (firstBundle.spec.query (.inl ⟨(), ()⟩)) := rfl
 
 -- RuntimeQueryBounds 1, access part, restated: the export is typed over the prefix bundle.
 -- On the only prefix path this bundle has no oracle message, and the export reads the inputs
@@ -42,99 +46,90 @@ example (v : View bitFirst firstPath) :
 example : IsEmpty (OracleMessageIndex bitFirst firstPath) := inferInstanceAs (IsEmpty PEmpty)
 
 /-- The prefix export queries only its input oracle. -/
-theorem export_access (v : View bitFirst firstPath) :
-    AllQueriesSatisfy ((exportMap v).impl ⟨(), ()⟩) (fun q => q = .inl ⟨(), ()⟩) :=
+theorem export_access :
+    AllQueriesSatisfy (exportMap.impl ⟨(), ()⟩) (fun q => q = .inl ⟨(), ()⟩) :=
   (allQueriesSatisfy_query_iff (spec := firstBundle.spec) (.inl ⟨(), ()⟩) _).mpr rfl
 
 -- RuntimeQueryBounds 3, restated: the prefix output map is the embedding of the input oracle, and
--- the prefix decision makes the dummy request and accepts.
-example (v : View bitFirst firstPath) :
-    exportMap v = OracleMap.fst _ _ := rfl
+-- the prefix decision reads its input once and accepts.
+example : exportMap = OracleMap.fst _ _ := rfl
 
-example (v : View bitFirst firstPath) : (bitPrefix.decide () firstPath v).run = (do
-    let _ : Bool ← liftM ((bitAmbient + firstBundle.spec).query (.inl false))
+example : (bitPrefix.verify () firstView).run = (do
+    let _ : Bool ← liftM (firstBundle.spec.query (.inl ⟨(), ()⟩))
     pure (some ())) := rfl
 
-/-- The suffix decision reads the pad from the export, reveals the hidden bit and claims
-`hidden ^^ pad`. -/
-theorem suffix_decide (guess : Bool) (v : View bitSecond ⟨guess, ⟨⟩⟩) :
-    (bitSuffix.decide () ⟨guess, ⟨⟩⟩ v).run = (do
-      let pad : Bool ← liftM ((bitAmbient + (secondBundle guess).spec).query
-        (.inr (.inl ⟨(), ()⟩)))
-      let hidden : Bool ← liftM ((bitAmbient + (secondBundle guess).spec).query (.inl true))
-      pure (some (hidden ^^ pad))) := rfl
+/-- The suffix decision reads the pad from the export and claims `revealed ^^ pad`, where
+`revealed` is the reveal challenge of its view. -/
+theorem suffix_verify (guess revealed : Bool) :
+    (bitSuffix.verify () ⟨guess, revealed, ⟨⟩⟩).run = (do
+      let pad : Bool ← liftM ((secondBundle guess).spec.query (.inl ⟨(), ()⟩))
+      pure (some (revealed ^^ pad)) : OracleComp (secondBundle guess).spec (Option Bool)) := rfl
 
--- RuntimeQueryBounds 4, restated: the suffix decision unfolds to the pad and reveal queries
--- (`suffix_decide`), and the suffix output data is `guess ^^ pad`, with the pad read from the
+-- RuntimeQueryBounds 4, restated: the suffix decision unfolds to the pad query
+-- (`suffix_verify`), and the suffix output data is `guess ^^ pad`, with the pad read from the
 -- export.
-example (guess : Bool) (v : View bitSecond ⟨guess, ⟨⟩⟩)
-    (x : (secondBundle guess).Data) :
-    (bitSuffix.outputMap () ⟨guess, ⟨⟩⟩ v).f x () = (guess ^^ (show Bool from x.1 ())) :=
+example (guess revealed : Bool) (x : (secondBundle guess).Data) :
+    (bitSuffix.outputMap () ⟨guess, revealed, ⟨⟩⟩).f x () =
+      (guess ^^ (show Bool from x.1 ())) :=
   rfl
 
-/-- The suffix may request only the reveal, and may query only the export oracle. -/
+/-- The suffix may query only the export oracle. -/
 abbrev suffixAllowed (path' : Path bitSecond) :
-    (bitAmbient + (pathBundle bits bitSecond path').spec).Domain → Prop
-  | .inl request => request = true
-  | .inr q => q = .inl ⟨(), ()⟩
+    (pathBundle bits bitSecond path').spec.Domain → Prop :=
+  fun q => q = .inl ⟨(), ()⟩
 
--- RuntimeQueryBounds 5, restated: the ambient permission is kept. The suffix's bundle queries
--- go to the export oracle, and the suffix bundle has no other oracle on any path.
-/-- The suffix decision queries only its export oracle and the reveal request. -/
-theorem suffix_access (path : Path bitSecond) (v : View bitSecond path) :
-    AllQueriesSatisfy (bitSuffix.decide () path v).run (suffixAllowed path) := by
-  rcases path with ⟨guess, ⟨⟩⟩
-  rw [suffix_decide]
-  exact (allQueriesSatisfy_query_bind_iff _ _ _).mpr ⟨rfl, fun _ =>
-    (allQueriesSatisfy_query_bind_iff _ _ _).mpr ⟨rfl, fun _ => allQueriesSatisfy_pure _ _⟩⟩
+-- RuntimeQueryBounds 5, restated: the old-layer reveal request is now the public reveal
+-- challenge, which the decision reads from its view. The suffix's queries go to the export
+-- oracle, and the suffix bundle has no other oracle on any path.
+/-- The suffix decision queries only its export oracle. -/
+theorem suffix_access (v : ViewTranscript bitSecond) :
+    AllQueriesSatisfy (bitSuffix.verify () v).run (suffixAllowed v.path) := by
+  rcases v with ⟨guess, revealed, ⟨⟩⟩
+  rw [suffix_verify]
+  exact (allQueriesSatisfy_query_bind_iff _ _ _).mpr ⟨rfl, fun _ => allQueriesSatisfy_pure _ _⟩
 
-example (guess : Bool) : IsEmpty (OracleMessageIndex bitSecond ⟨guess, ⟨⟩⟩) :=
+example (guess : Bool) : IsEmpty (OracleMessageIndex bitSecond (secondPath guess)) :=
   inferInstanceAs (IsEmpty PEmpty)
 
-/-- The suffix route of the composition, with ambient requests kept. -/
-abbrev routeSuffix (path : Path bitCombined) (v : View bitCombined path) :=
-  (OracleVerifier.suffixRoute bitPrefix () path v).withAmbient bitAmbient
+/-- The suffix route of the composition. -/
+abbrev routeSuffix (v : ViewTranscript bitCombined) :=
+  OracleVerifier.suffixRoute bitPrefix () v
 
 /-- The suffix decision with its bundle queries routed into the composed bundle. -/
-def routedSuffix (path : Path bitCombined) (v : View bitCombined path) :
-    OracleComp (bitAmbient + (pathBundle bits bitCombined path).spec) (Option Bool) :=
-  simulateQ (routeSuffix path v)
-    (bitSuffix.decide () (Path.split bitFirst (fun _ => bitSecond) path).2
-      (View.split bitFirst (fun _ => bitSecond) path v).2).run
+def routedSuffix (v : ViewTranscript bitCombined) :
+    OracleComp (pathBundle bits bitCombined v.path).spec (Option Bool) :=
+  simulateQ (routeSuffix v).impl
+    (bitSuffix.verify () (Generic.Transcript.split bitFirst (fun _ => bitSecond) v).2).run
 
 /-- The routed export query is the input-oracle query of the composed bundle. -/
-theorem routeSuffix_export (guess : Bool) (v : View bitCombined (combinedPath guess)) :
-    routeSuffix (combinedPath guess) v (.inr (.inl ⟨(), ()⟩)) =
-      liftM ((bitAmbient + (pathBundle bits bitCombined
-        (combinedPath guess)).spec).query (.inr (.inl ⟨(), ()⟩))) := rfl
+theorem routeSuffix_export (guess revealed : Bool) :
+    (routeSuffix (combinedView guess revealed)).impl (.inl ⟨(), ()⟩) =
+      liftM ((pathBundle bits bitCombined
+        (combinedView guess revealed).path).spec.query (.inl ⟨(), ()⟩)) := rfl
 
-/-- The raw permissions: only the reveal request, and only the input oracle. -/
+/-- The raw permissions: only the input oracle. -/
 abbrev rawAllowed (path' : Path bitCombined) :
-    (bitAmbient + (pathBundle bits bitCombined path').spec).Domain → Prop
-  | .inl request => request = true
-  | .inr q => q = .inl ⟨(), ()⟩
+    (pathBundle bits bitCombined path').spec.Domain → Prop :=
+  fun q => q = .inl ⟨(), ()⟩
 
--- RuntimeQueryBounds 8, restated: on every composed path and view, the routed suffix decision
--- satisfies the raw permissions. The ambient permission is kept, and the export query becomes the
--- input-oracle query.
-/-- The routed suffix decision queries only the input oracle and the reveal request. -/
-theorem routed_suffix_access (path : Path bitCombined) (v : View bitCombined path) :
-    AllQueriesSatisfy (routedSuffix path v) (rawAllowed path) := by
-  rcases path with ⟨⟨⟩, guess, ⟨⟩⟩
-  refine (suffix_access _ _).simulateQ fun q allowed => ?_
-  rcases q with request | (⟨i, q⟩ | i)
-  · exact (allQueriesSatisfy_query_iff _ _).mpr allowed
+-- RuntimeQueryBounds 8, restated: on every composed view, the routed suffix decision satisfies
+-- the raw permissions. The export query becomes the input-oracle query.
+/-- The routed suffix decision queries only the input oracle. -/
+theorem routed_suffix_access (v : ViewTranscript bitCombined) :
+    AllQueriesSatisfy (routedSuffix v) (rawAllowed v.path) := by
+  rcases v with ⟨⟨⟩, guess, revealed, ⟨⟩⟩
+  refine (suffix_access _).simulateQ fun q allowed => ?_
+  rcases q with ⟨i, q⟩ | i
   · cases i
     cases q
-    exact (routeSuffix_export guess v).symm ▸
-      (allQueriesSatisfy_query_iff (spec := bitAmbient +
-        (pathBundle bits bitCombined (combinedPath guess)).spec)
-        (.inr (.inl ⟨(), ()⟩)) _).mpr rfl
+    rw [routeSuffix_export guess revealed]
+    exact (allQueriesSatisfy_query_iff (spec := (pathBundle bits bitCombined
+      (combinedView guess revealed).path).spec) (.inl ⟨(), ()⟩) _).mpr rfl
   · exact i.elim
 
 /-- The outcome of the hidden-bit protocol, including the materialized output oracle. -/
 abbrev BitObservation := Outcome oracleRoles bitCombined (fun _ => Nat)
-  (OracleVerifier.Output (fun _ => Bool) (fun _ => bits))
+  (OracleVerifier.Output Bool bits)
 
 /-- Compare the actual output-oracle answer with the accepted target bit. -/
 def answers (observation : BitObservation) : Option (Bool × Bool) :=

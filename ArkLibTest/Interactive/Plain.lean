@@ -6,23 +6,23 @@ Authors: Quang Dao
 
 import ArkLib.Interactive.Execution
 
-/-! Acceptance examples for shape independence, recorded challenges and terminal effects. -/
+/-! Acceptance examples for protocol spec independence, recorded challenges and terminal effects. -/
 
 open PFunctor PFunctor.FreeM Interactive Interaction Interaction.TwoParty.Lens
 
 namespace Interactive.Tests
 
-def done : Protocol := .pure ⟨⟩
-def coin : Protocol := .liftBind (.challenge Bool) (fun _ => done)
+def done : ProtocolSpec := .pure ⟨⟩
+def coin : ProtocolSpec := .liftBind (.challenge Bool) (fun _ => done)
 
-example : Transcript.path (roles := plainRoles) (s := coin) ⟨true, ⟨⟩⟩ =
-    Transcript.path (roles := plainRoles) (s := coin) ⟨false, ⟨⟩⟩ := rfl
+example : Generic.Transcript.path (roles := plainRoles) (s := coin) ⟨true, ⟨⟩⟩ =
+    Generic.Transcript.path (roles := plainRoles) (s := coin) ⟨false, ⟨⟩⟩ := rfl
 
-def branching : Protocol :=
+def branching : ProtocolSpec :=
   .liftBind (.message Bool) (fun (b : Bool) => if b = true then coin else done)
 
-example : Transcript.path (roles := plainRoles) (s := branching) ⟨false, ⟨⟩⟩ ≠
-    Transcript.path (roles := plainRoles) (s := branching) ⟨true, ⟨true, ⟨⟩⟩⟩ := by
+example : Generic.Transcript.path (roles := plainRoles) (s := branching) ⟨false, ⟨⟩⟩ ≠
+    Generic.Transcript.path (roles := plainRoles) (s := branching) ⟨true, ⟨true, ⟨⟩⟩⟩ := by
   intro h
   have := congrArg Sigma.fst h
   exact Bool.false_ne_true this

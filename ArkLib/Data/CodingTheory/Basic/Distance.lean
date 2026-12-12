@@ -1,8 +1,8 @@
 /-
 Copyright (c) 2024 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Quang Dao, Katerina Hristova, František Silváši, Julian Sutherland,
-         Ilia Vlasov, Chung Thai Nguyen, Aristotle (Harmonic)
+Authors: Quang Dao, Katerina Hristova, František Silváši, Julian Sutherland, Ilia Vlasov,
+         Chung Thai Nguyen
 -/
 module
 
@@ -118,6 +118,8 @@ public import CompPoly.Data.Nat.Bitwise
 ## TODOs
 - Implement `ENNRat (ℚ≥0∞)`, for usage in `relDistFromCode` and `relDistFromCode'`,
   as counterpart of `ENat (ℕ∞)` in `distFromCode` and `distFromCode'`.
+
+Parts of this file were produced with Aristotle (Harmonic).
 -/
 
 @[expose] public section

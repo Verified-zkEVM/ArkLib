@@ -14,20 +14,18 @@ The intermediate statement is `Bool`, the final statement is `Nat`, and the fina
 `Bool` rather than `Nat`. The prefix has no interaction nodes; its decision reads the input
 oracle, and its output map exports the input plus 11. The suffix starts with a prover `Bool`
 message that selects a `Nat` or a `Bool` second message. The suffix decision reads the exported
-oracle; the final output map exports its parity. A stateful logger detects reordered, duplicated
-or skipped effects.
+oracle; the final output map exports its parity. The provers run over `unifSpec` and tag each
+request. A stateful logger records the tags, so it detects reordered, duplicated or skipped
+requests. The decisions make no requests; the decision log of `runWithLog` records their reads.
 -/
 
-open PFunctor PFunctor.FreeM Interactive Interaction Interactive.Oracle Interaction.TwoParty.Lens
+open PFunctor PFunctor.FreeM Interactive Interaction Interaction.TwoParty.Lens
   OracleComp
-open Interactive.LoggedExecutionTests (inputs)
+open Interactive.LoggedExecutionTests (request inputs)
 open Interactive.DependentRoutingTests (done)
 
 
 namespace Interactive.HeterogeneousAppendTests
-
-/-- Tagged ambient events. -/
-abbrev ambient : OracleSpec Nat := Nat →ₒ Unit
 
 /-- A distinct scalar Boolean oracle. -/
 def booleans : OracleBundle :=
@@ -55,100 +53,96 @@ def isEven (messages : OracleBundle) :
     simp only [simulateQ_bind]
     rfl
 
-/-- The prefix decision records 1, reads the input and decides its parity, or rejects. -/
+/-- The prefix decision reads the input and decides its parity, or rejects. -/
 def firstVerifier (accept : Bool) :
-    OracleVerifier ambient done Unit (fun _ => Bool) inputs (fun _ => inputs) where
-  decide _ path _ := OptionT.mk do
-    let _ ← liftM ((ambient + (pathBundle inputs done path).spec).query (.inl 1))
-    let old : Nat ← liftM ((ambient + (pathBundle inputs done path).spec).query
-      (.inr (.inl ⟨(), ()⟩)))
+    OracleVerifier done Unit Bool inputs inputs where
+  verify _ v := OptionT.mk do
+    let old : Nat ← liftM ((pathBundle inputs done v.path).spec.query (.inl ⟨(), ()⟩))
     pure (if accept then some (old % 2 == 0) else none)
-  outputMap _ path _ := addEleven (oracleMessageBundle done path)
+  outputMap _ v := addEleven (oracleMessageBundle done v.path)
 
 /-- The second message type depends on the first message. -/
-def branchNext : Bool → OracleProtocol
+def branchNext : Bool → OracleProtocolSpec
   | true => .liftBind (.message Nat) (fun _ => .pure ⟨⟩)
   | false => .liftBind (.message Bool) (fun _ => .pure ⟨⟩)
 
 /-- A true choice sends a natural number; a false choice sends a Boolean. -/
-def branchProtocol : OracleProtocol :=
+def branchProtocolSpec : OracleProtocolSpec :=
   .liftBind (.message Bool) branchNext
 
 /-- The numeric value of the second message on either branch. -/
-def messageValue : Path branchProtocol → Nat
+def messageValue : Path branchProtocolSpec → Nat
   | ⟨true, m, ⟨⟩⟩ => show Nat from m
   | ⟨false, b, ⟨⟩⟩ => if show Bool from b then 100 else 200
 
-/-- The suffix decision records 3, reads the exported oracle, and adds the message value. -/
+/-- The suffix decision reads the exported oracle and adds the message value. -/
 def secondVerifier :
-    OracleVerifier ambient branchProtocol Bool (fun _ => Nat) inputs (fun _ => booleans) where
-  decide _ path _ := do
-    let _ ← liftM ((ambient + (pathBundle inputs branchProtocol path).spec).query
-      (.inl 3))
-    let value : Nat ← liftM
-      ((ambient + (pathBundle inputs branchProtocol path).spec).query
-        (.inr (.inl ⟨(), ()⟩)))
-    pure (messageValue path + value)
-  outputMap _ path _ := isEven (oracleMessageBundle branchProtocol path)
+    OracleVerifier branchProtocolSpec Bool Nat inputs booleans where
+  verify _ v := do
+    let value : Nat ← liftM ((pathBundle inputs branchProtocolSpec v.path).spec.query
+      (.inl ⟨(), ()⟩))
+    pure (messageValue v.path + value)
+  outputMap _ v := isEven (oracleMessageBundle branchProtocolSpec v.path)
 
 /-- The interaction-free prefix followed by the branching suffix. -/
-abbrev composedProtocol : OracleProtocol := done.append (fun _ => branchProtocol)
+abbrev composedProtocolSpec : OracleProtocolSpec := done.append (fun _ => branchProtocolSpec)
 
 /-- The suffix output map ignores the intermediate statement. -/
 def compatible (accept : Bool) :
     OracleVerifier.OutputCompatibility (firstVerifier accept) (fun _ => secondVerifier) where
-  outputMap stmt path v :=
-    (secondVerifier.outputMap false (Path.split done (fun _ => branchProtocol) path).2
-      (View.split done (fun _ => branchProtocol) path v).2).comp
-      (OracleVerifier.suffixRoute (firstVerifier accept) stmt path v)
-  agrees _ _ _ _ _ _ := rfl
+  outputMap stmt v :=
+    (secondVerifier.outputMap false
+      (Generic.Transcript.split done (fun _ => branchProtocolSpec) v).2).comp
+      (OracleVerifier.suffixRoute (firstVerifier accept) stmt v)
+  agrees _ _ _ _ _ := rfl
 
 /-- The composed oracle verifier. -/
 def composed (accept : Bool) :=
   (firstVerifier accept).append (fun _ => secondVerifier) (compatible accept)
 
-/-- The prefix prover records 0, and passes on `hidden + 1` and its branch choice. -/
+/-- The prefix prover requests 0, and passes on `hidden + 1` and its branch choice. -/
 def firstProver (choice : Bool) (hidden : Nat) :
-    Prover oracleRoles ambient done (fun _ => Nat × Bool) := do
-  liftM (ambient.query 0)
+    OracleProverStrategy unifSpec done (fun _ => Nat × Bool) := do
+  let _ ← request 0
   pure (hidden + 1, choice)
 
 /-- The suffix prover sends its choice, then a message of the chosen type. It carries its hidden
 input through either branch, as private output distinct from the verifier's statement. -/
 def secondProver : (choice : Bool) → (hidden : Nat) →
-    Prover oracleRoles ambient branchProtocol (fun _ => Nat × Nat)
+    OracleProverStrategy unifSpec branchProtocolSpec (fun _ => Nat × Nat)
   | true, memory => pure ⟨true, (pure ⟨memory, pure (memory, memory + 1)⟩ :
-      Prover oracleRoles ambient (branchNext true) (fun _ => Nat × Nat))⟩
+      OracleProverStrategy unifSpec (branchNext true) (fun _ => Nat × Nat))⟩
   | false, memory => pure ⟨false, (pure ⟨decide (memory > 0), pure (memory, memory + 1)⟩ :
-      Prover oracleRoles ambient (branchNext false) (fun _ => Nat × Nat))⟩
+      OracleProverStrategy unifSpec (branchNext false) (fun _ => Nat × Nat))⟩
 
-/-- The seam records 2, then hands over the suffix prover. -/
+/-- The seam requests 2, then hands over the suffix prover. -/
 def seam (mid : Nat × Bool) :
-    OracleComp ambient (Prover oracleRoles ambient branchProtocol (fun _ => Nat × Nat)) := do
-  liftM (ambient.query 2)
+    OracleComp unifSpec (OracleProverStrategy unifSpec branchProtocolSpec
+      (fun _ => Nat × Nat)) := do
+  let _ ← request 2
   pure (secondProver mid.2 mid.1)
 
 /-- The whole prover with an explicit branch choice. -/
 def proverWith (choice : Bool) (hidden : Nat) :
-    Prover oracleRoles ambient composedProtocol (fun _ => Nat × Nat) :=
-  Prover.append (firstProver choice hidden) (fun _ mid => seam mid)
+    OracleProverStrategy unifSpec composedProtocolSpec (fun _ => Nat × Nat) :=
+  Generic.ProverStrategy.append (firstProver choice hidden) (fun _ mid => seam mid)
 
 /-- The honest prover knows the input and chooses the branch by its parity. -/
 def prover (answer hidden : Nat) := proverWith (answer % 2 == 0) hidden
 
 /-- The composed protocol has only message nodes. -/
-theorem noChallenge : ChallengeNode oracleRoles composedProtocol → False := by
+theorem noChallenge : ChallengeNode oracleRoles composedProtocolSpec → False := by
   rintro ⟨n, h⟩
   rcases n with _ | ⟨b, n⟩
   · exact nomatch h
   · cases b <;> rcases n with _ | ⟨_, n⟩
     all_goals exact nomatch h
 
-/-- Log each ambient event. -/
+/-- Record each request tag and answer it with itself. -/
 def logger :
-    QueryImpl (ambient + challengeSpec oracleRoles composedProtocol) (StateM (List Nat)) where
+    QueryImpl (unifSpec + challengeSpec oracleRoles composedProtocolSpec) (StateM (List Nat)) where
   toFun
-  | .inl tag => modify (· ++ [tag])
+  | .inl tag => do modify (· ++ [tag]); pure (Fin.last tag)
   | .inr c => (noChallenge c).elim
 
 /-- The final statement with the final oracle's answer, the private output, and the history. -/
@@ -162,32 +156,35 @@ def summaryWith (choice accept : Bool) (answer hidden : Nat) :
 def summary (accept : Bool) (answer hidden : Nat) :=
   summaryWith (answer % 2 == 0) accept answer hidden
 
+/-- The number of reads in the composed decision log of a logged run. -/
+def decisionReads (choice accept : Bool) (answer hidden : Nat) : Nat :=
+  ((simulateQ logger ((composed accept).runWithLog () (fun _ => answer)
+    (proverWith choice hidden))).run []).1.2.length
+
 -- CompositionExample 1, the first stage on its own. The prefix verifier's run against the prefix
--- prover is the prover's event 0, then the decision's event 1. The statement is the input's
+-- prover is the prover's request 0; the decision makes no request. The statement is the input's
 -- parity, and the output data is the input plus 11. Stated for every verdict, input, choice and
 -- hidden value.
 example (accept choice : Bool) (answer hidden : Nat) :
     (firstVerifier accept).run () (fun _ => answer) (firstProver choice hidden) = (do
-      liftM ((ambient + challengeSpec oracleRoles done).query (.inl 0))
-      liftM ((ambient + challengeSpec oracleRoles done).query (.inl 1))
+      let _ ← liftM ((unifSpec + challengeSpec oracleRoles done).query (.inl 0))
       pure ⟨⟨⟩, (hidden + 1, choice),
         if accept then some (answer % 2 == 0, fun _ => answer + 11) else none⟩) := by
   cases accept <;> rfl
 
 -- CompositionExample 2, the second stage on its own, on both message types. The old-layer stage's
--- setup event 2 is the seam action, here the suffix prover's first effect. The prover's `Bool`
--- message chooses the branch. Stated for every input statement, exported value and hidden value.
+-- setup event 2 is the seam action, here the suffix prover's first request. The prover's `Bool`
+-- message chooses the branch. The decision makes no request. Stated for every input statement,
+-- exported value and hidden value.
 example (mid : Bool) (value hidden : Nat) :
     secondVerifier.run mid (fun _ => value) (Strategy.joinSlot (seam (hidden, true))) = (do
-      liftM ((ambient + challengeSpec oracleRoles branchProtocol).query (.inl 2))
-      liftM ((ambient + challengeSpec oracleRoles branchProtocol).query (.inl 3))
+      let _ ← liftM ((unifSpec + challengeSpec oracleRoles branchProtocolSpec).query (.inl 2))
       pure ⟨⟨true, hidden, ⟨⟩⟩, (hidden, hidden + 1),
         some (hidden + value, fun _ => value % 2 == 0)⟩) := rfl
 
 example (mid : Bool) (value hidden : Nat) :
     secondVerifier.run mid (fun _ => value) (Strategy.joinSlot (seam (hidden, false))) = (do
-      liftM ((ambient + challengeSpec oracleRoles branchProtocol).query (.inl 2))
-      liftM ((ambient + challengeSpec oracleRoles branchProtocol).query (.inl 3))
+      let _ ← liftM ((unifSpec + challengeSpec oracleRoles branchProtocolSpec).query (.inl 2))
       pure ⟨⟨false, decide (hidden > 0), ⟨⟩⟩, (hidden, hidden + 1),
         some ((if decide (hidden > 0) then 100 else 200) + value, fun _ => value % 2 == 0)⟩) :=
   rfl
@@ -202,15 +199,14 @@ example (accept : Bool) (answer hidden : Nat) :=
 
 -- CompositionExample 6 to 13 are also ported for the stage chain in `StageChainTests`, with a third
 -- stage. Here, the same rows for the binary composition. CompositionExample 6: the normal form of
--- the accepted run, for every branch choice, input and hidden value. The history becomes
--- `[0, 2, 1, 3]`: the prover's events, then the decisions, because both decisions are passive and
--- run after the whole interaction.
+-- the accepted run, for every branch choice, input and hidden value. The history is `[0, 2]`: the
+-- prover's requests. Both decisions are passive and make no request.
 /-- The accepted run for every branch choice, input and hidden value. -/
 theorem summaryWith_true (choice : Bool) (answer hidden : Nat) :
     summaryWith choice true answer hidden =
       (some ((if choice then hidden + 1 else 100) +
           (answer + 11), (answer + 11) % 2 == 0),
-        (hidden + 1, hidden + 1 + 1), [0, 2, 1, 3]) := by
+        (hidden + 1, hidden + 1 + 1), [0, 2]) := by
   unfold summaryWith composed
   rw [OracleVerifier.run_append]
   cases choice <;> rfl
@@ -220,11 +216,17 @@ theorem summary_true (answer hidden : Nat) :
     summary true answer hidden =
       (some ((if answer % 2 == 0 then hidden + 1 else 100) + (answer + 11),
           (answer + 11) % 2 == 0),
-        (hidden + 1, hidden + 1 + 1), [0, 2, 1, 3]) :=
+        (hidden + 1, hidden + 1 + 1), [0, 2]) :=
   summaryWith_true _ answer hidden
 
--- CompositionExample 7, restated: every effect runs exactly once, in the order `[0, 2, 1, 3]`.
-example : (summary true 7 40).2.2 = [0, 2, 1, 3] := by rw [summary_true]
+-- CompositionExample 7, restated: every request runs exactly once, in the order `[0, 2]`.
+example : (summary true 7 40).2.2 = [0, 2] := by rw [summary_true]
+
+-- Companion to CompositionExample 7: the accepted run's decision log has two reads, one by each
+-- decision. Stated for every branch choice, input and hidden value.
+example (choice : Bool) (answer hidden : Nat) : decisionReads choice true answer hidden = 2 := by
+  unfold decisionReads composed
+  cases choice <;> rfl
 
 -- CompositionExample 8: the odd input selects the `Bool` branch; the exported oracle answers
 -- 7 + 11.
@@ -255,13 +257,19 @@ example : (summary true 7 40).2.1 = (41, 42) := by
   rw [summary_true]
 
 -- CompositionExample 13, restated for the binary composition: a rejecting prefix decision yields
--- no claim and skips the suffix decision's event 3. The suffix interaction and its seam event 2
--- still run, because the composition decides after the whole interaction. Stated for every branch
--- choice, input and hidden value.
+-- no claim. The suffix interaction and its seam request 2 still run, because the composition
+-- decides after the whole interaction. Stated for every branch choice, input and hidden value.
 example (choice : Bool) (answer hidden : Nat) :
-    summaryWith choice false answer hidden = (none, (hidden + 1, hidden + 1 + 1), [0, 2, 1]) := by
+    summaryWith choice false answer hidden = (none, (hidden + 1, hidden + 1 + 1), [0, 2]) := by
   unfold summaryWith composed
   rw [OracleVerifier.run_append]
+  cases choice <;> rfl
+
+-- Companion to CompositionExample 13: the rejecting prefix decision skips the suffix decision, so
+-- the decision log has only the prefix decision's read.
+example (choice : Bool) (answer hidden : Nat) :
+    decisionReads choice false answer hidden = 1 := by
+  unfold decisionReads composed
   cases choice <;> rfl
 
 -- CompositionExample 14, restated: the old-layer lower adapter keeps the oracle output and the
@@ -274,12 +282,12 @@ example (hidden : Nat) :
 run_cmd do
   for hidden in [0, 40] do
     unless summary true 7 hidden ==
-        (some (100 + 18, true), (hidden + 1, hidden + 2), [0, 2, 1, 3]) do
+        (some (100 + 18, true), (hidden + 1, hidden + 2), [0, 2]) do
       throwError "the accepted odd-input run is wrong: {summary true 7 hidden}"
     unless summary true 20 hidden ==
-        (some (hidden + 1 + 31, false), (hidden + 1, hidden + 2), [0, 2, 1, 3]) do
+        (some (hidden + 1 + 31, false), (hidden + 1, hidden + 2), [0, 2]) do
       throwError "the accepted even-input run is wrong: {summary true 20 hidden}"
-    unless summary false 7 hidden == (none, (hidden + 1, hidden + 2), [0, 2, 1]) do
+    unless summary false 7 hidden == (none, (hidden + 1, hidden + 2), [0, 2]) do
       throwError "the rejected run is wrong: {summary false 7 hidden}"
 
 end Interactive.HeterogeneousAppendTests

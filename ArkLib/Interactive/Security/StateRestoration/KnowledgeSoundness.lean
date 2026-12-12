@@ -39,7 +39,7 @@ answer at a key is bad with probability at most the round error (`badKey_resampl
 namespace Interactive.StateRestoration
 
 open Interaction
-open PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec Oracle
+open PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec
 
 variable {Input Salt W : Type}
 
@@ -54,12 +54,12 @@ variable {StmtIn W : Type} {WitIn : StmtIn → Type}
 actual remaining transcript and the supplied output witness. Later keys restrict the same state
 function below the earlier recorded moves, preserving the suffix extraction. -/
 def BadChallengeOnCompletion {Salt : Type} :
-    {rounds : List Round} → {WitOut : StmtIn → Transcript oracleRoles (protocol rounds) → Type} →
+    {rounds : List Round} → {WitOut : StmtIn → OracleTranscript (protocolSpec rounds) → Type} →
     {WitIn : StmtIn → Type} →
     {relIn : (stmt : StmtIn) → WitIn stmt → Prop} →
-    {validOutput : (stmt : StmtIn) → (tr : Transcript oracleRoles (protocol rounds)) →
+    {validOutput : (stmt : StmtIn) → (tr : OracleTranscript (protocolSpec rounds)) →
       WitOut stmt tr → Prop} →
-    (F : KnowledgeStateFunction oracleRoles (protocol rounds)
+    (F : KnowledgeStateFunction oracleRoles (protocolSpec rounds)
       StmtIn WitOut WitIn relIn validOutput) →
     (z : StmtIn) → (messages : Messages Salt rounds) → (table : Table StmtIn Salt rounds) →
     WitOut z (completedPath rounds z messages table) → Key StmtIn Salt rounds → Prop
@@ -82,12 +82,12 @@ def BadChallengeOnCompletion {Salt : Type} :
 /-- A witness-preserving bad transition on a completed transcript belongs to one of the actual
 completion keys. This only locates the generic bad transition; it does not repeat extraction. -/
 theorem badChallengeAlong_completion {Salt : Type} :
-    {rounds : List Round} → {WitOut : StmtIn → Transcript oracleRoles (protocol rounds) → Type} →
+    {rounds : List Round} → {WitOut : StmtIn → OracleTranscript (protocolSpec rounds) → Type} →
     {WitIn : StmtIn → Type} →
     {relIn : (stmt : StmtIn) → WitIn stmt → Prop} →
-    {validOutput : (stmt : StmtIn) → (tr : Transcript oracleRoles (protocol rounds)) →
+    {validOutput : (stmt : StmtIn) → (tr : OracleTranscript (protocolSpec rounds)) →
       WitOut stmt tr → Prop} →
-    (F : KnowledgeStateFunction oracleRoles (protocol rounds)
+    (F : KnowledgeStateFunction oracleRoles (protocolSpec rounds)
       StmtIn WitOut WitIn relIn validOutput) →
     (z : StmtIn) → (messages : Messages Salt rounds) → (table : Table StmtIn Salt rounds) →
     (w : WitOut z (completedPath rounds z messages table)) →
@@ -111,10 +111,10 @@ the failing transition on the actual suffix-extracted witness.
 `KnowledgeStateFunction.extraction_failure_implies_badChallengeAlong` states the corresponding
 result for any protocol. -/
 theorem exists_badChallenge_of_extraction_failure {Salt : Type} {rounds : List Round}
-    {WitOut : StmtIn → Transcript oracleRoles (protocol rounds) → Type}
-    {validOutput : (stmt : StmtIn) → (tr : Transcript oracleRoles (protocol rounds)) →
+    {WitOut : StmtIn → OracleTranscript (protocolSpec rounds) → Type}
+    {validOutput : (stmt : StmtIn) → (tr : OracleTranscript (protocolSpec rounds)) →
       WitOut stmt tr → Prop}
-    (F : KnowledgeStateFunction oracleRoles (protocol rounds)
+    (F : KnowledgeStateFunction oracleRoles (protocolSpec rounds)
       StmtIn WitOut WitIn relIn validOutput)
     (z : StmtIn) (messages : Messages Salt rounds) (table : Table StmtIn Salt rounds)
     (w : WitOut z (completedPath rounds z messages table))
@@ -133,12 +133,12 @@ theorem exists_badChallenge_of_extraction_failure {Salt : Type} {rounds : List R
 the event that `F.LocallyBoundedOfNodes` bounds. The statement forgets the suffix witness that
 `BadChallengeOnCompletion` names. -/
 theorem BadChallengeOnCompletion.mem_badChallenge {Salt : Type} :
-    {rounds : List Round} → {WitOut : StmtIn → Transcript oracleRoles (protocol rounds) → Type} →
+    {rounds : List Round} → {WitOut : StmtIn → OracleTranscript (protocolSpec rounds) → Type} →
     {WitIn : StmtIn → Type} →
     {relIn : (stmt : StmtIn) → WitIn stmt → Prop} →
-    {validOutput : (stmt : StmtIn) → (tr : Transcript oracleRoles (protocol rounds)) →
+    {validOutput : (stmt : StmtIn) → (tr : OracleTranscript (protocolSpec rounds)) →
       WitOut stmt tr → Prop} →
-    (F : KnowledgeStateFunction oracleRoles (protocol rounds)
+    (F : KnowledgeStateFunction oracleRoles (protocolSpec rounds)
       StmtIn WitOut WitIn relIn validOutput) →
     (z : StmtIn) → (messages : Messages Salt rounds) → (table : Table StmtIn Salt rounds) →
     (w : WitOut z (completedPath rounds z messages table)) → (key : Key StmtIn Salt rounds) →
@@ -163,13 +163,13 @@ theorem BadChallengeOnCompletion.mem_badChallenge {Salt : Type} :
     exact ih
 
 variable {Salt : Type} {rounds : List Round}
-  {WitOut : StmtIn → Transcript oracleRoles (protocol rounds) → Type}
-  {validOutput : (stmt : StmtIn) → (tr : Transcript oracleRoles (protocol rounds)) →
+  {WitOut : StmtIn → OracleTranscript (protocolSpec rounds) → Type}
+  {validOutput : (stmt : StmtIn) → (tr : OracleTranscript (protocolSpec rounds)) →
     WitOut stmt tr → Prop}
 
 /-- A key whose answer is a bad challenge at its prefix. -/
 def badKey
-    (F : KnowledgeStateFunction oracleRoles (protocol rounds)
+    (F : KnowledgeStateFunction oracleRoles (protocolSpec rounds)
       StmtIn WitOut WitIn relIn validOutput)
     (key : Key StmtIn Salt rounds) (table : Table StmtIn Salt rounds) : Prop :=
   table key ∈ F.badChallenge (keySpine key) (keyHistory key table) key.input
@@ -177,9 +177,9 @@ def badKey
 /-- Resampling the answer at a key makes it bad with probability at most the error of the key's
 challenge node, for every background table. -/
 theorem badKey_resample_bound [DecidableEq (Key StmtIn Salt rounds)]
-    {F : KnowledgeStateFunction oracleRoles (protocol rounds)
+    {F : KnowledgeStateFunction oracleRoles (protocolSpec rounds)
       StmtIn WitOut WitIn relIn validOutput}
-    {ε : ChallengeNode oracleRoles (protocol rounds) → ENNReal}
+    {ε : ChallengeNode oracleRoles (protocolSpec rounds) → ENNReal}
     (bounded : F.LocallyBoundedOfNodes (uniformDraw rounds) ε)
     (key : Key StmtIn Salt rounds) (table : Table StmtIn Salt rounds) :
     Pr{let u ← $ᵗ key.Challenge}[badKey F key (Function.update table key u)] ≤
@@ -190,13 +190,9 @@ theorem badKey_resample_bound [DecidableEq (Key StmtIn Salt rounds)]
     unfold badKey
     rw [keyHistory_update, Function.update_self]
   simp_rw [event]
-  let : MeasurableSpace key.Challenge := ⊤
-  rw [prEvent_eq_evalDist_of_discrete]
-  let : MeasurableSpace (Move oracleRoles (.challenge key.Challenge)) := ⊤
-  have h := bounded key.input _ _ (keySpine key) rfl (keyHistory key table)
-  change 𝒟[(sampleAt oracleRoles (uniformDraw rounds) (keySpine key) rfl : ProbComp
-    key.Challenge)]
-    (F.badChallenge (keySpine key) (keyHistory key table) key.input) ≤ ε (keyNode key) at h
+  have h : Pr{let x ← sampleAt oracleRoles (uniformDraw rounds) (keySpine key) rfl}[
+      x ∈ F.badChallenge (keySpine key) (keyHistory key table) key.input] ≤ ε (keyNode key) :=
+    bounded key.input _ _ (keySpine key) rfl (keyHistory key table)
   rw [sampleAt_keySpine] at h
   exact h
 
@@ -204,9 +200,9 @@ theorem badKey_resample_bound [DecidableEq (Key StmtIn Salt rounds)]
 witness queries a bad key. `readWitness` reads the adversary's witness at the completed
 transcript. -/
 theorem restored_bad_trace
-    (F : KnowledgeStateFunction oracleRoles (protocol rounds)
+    (F : KnowledgeStateFunction oracleRoles (protocolSpec rounds)
       StmtIn WitOut WitIn relIn validOutput)
-    (readWitness : (stmt : StmtIn) → (tr : Transcript oracleRoles (protocol rounds))
+    (readWitness : (stmt : StmtIn) → (tr : OracleTranscript (protocolSpec rounds))
       → W → WitOut stmt tr)
     (adversary : OracleComp (oracleSpec StmtIn Salt rounds) (StmtIn × Messages Salt rounds × W))
     (table : Table StmtIn Salt rounds)
@@ -249,11 +245,11 @@ theorem restored_bad_trace
 /-- For an adversary with at most `Q` queries, the restored execution gives a valid output but
 extracts no valid input witness with probability at most `(Q + rounds.length) * error`. -/
 theorem restoredExecution_knowledge_soundness [DecidableEq (Key StmtIn Salt rounds)]
-    (F : KnowledgeStateFunction oracleRoles (protocol rounds)
+    (F : KnowledgeStateFunction oracleRoles (protocolSpec rounds)
       StmtIn WitOut WitIn relIn validOutput)
     (error : ENNReal)
     (bounded : F.LocallyBoundedOfNodes (uniformDraw rounds) (uniformEps rounds error))
-    (readWitness : (stmt : StmtIn) → (tr : Transcript oracleRoles (protocol rounds))
+    (readWitness : (stmt : StmtIn) → (tr : OracleTranscript (protocolSpec rounds))
       → W → WitOut stmt tr)
     (adversary : OracleComp (oracleSpec StmtIn Salt rounds) (StmtIn × Messages Salt rounds × W))
     (Q : ℕ) (queryBound : IsTotalQueryBound adversary Q) :
@@ -276,13 +272,13 @@ end Knowledge
 section Games
 
 variable {rounds : List Round} {I StmtIn Salt W : Type} {A : I → Type}
-  {StmtOut : Path (protocol rounds) → Type} {WitIn : StmtIn × (∀ i, A i) → Type}
+  {StmtOut : Type} {WitIn : StmtIn × (∀ i, A i) → Type}
   {Oᵢ : ∀ i, OracleInterface (A i)}
-  {outputOracles : Path (protocol rounds) → OracleBundle}
+  {outputOracles : OracleBundle}
   {relIn : (stmt : StmtIn × (∀ i, A i)) → WitIn stmt →
     Prop}
-  {WitOut : (StmtIn × (∀ i, A i)) → Transcript oracleRoles (protocol rounds) → Type}
-  {validOutput : (stmt : StmtIn × (∀ i, A i)) → (tr : Transcript oracleRoles (protocol rounds)) →
+  {WitOut : (StmtIn × (∀ i, A i)) → OracleTranscript (protocolSpec rounds) → Type}
+  {validOutput : (stmt : StmtIn × (∀ i, A i)) → (tr : OracleTranscript (protocolSpec rounds)) →
     WitOut stmt tr → Prop}
 
 /-- State-restoration knowledge soundness of a verifier. The knowledge state function's output
@@ -293,12 +289,12 @@ every adversary with at most `Q` queries, the verifier accepts a related output 
 extraction returns no valid input witness with probability at most `(Q + rounds.length) * error`.
 -/
 theorem stateRestoration_knowledge_soundness [DecidableEq (Key (StmtIn × (∀ i, A i)) Salt rounds)]
-    (V : OracleVerifier []ₒ (protocol rounds) StmtIn StmtOut (.ofIndexed A Oᵢ) outputOracles)
-    (relOut : StmtIn × (∀ i, A i) → (tr : Transcript oracleRoles (protocol rounds)) →
-      StmtOut tr.path → W → Prop)
-    (F : KnowledgeStateFunction oracleRoles (protocol rounds)
+    (V : OracleVerifier (protocolSpec rounds) StmtIn StmtOut (.ofIndexed A Oᵢ) outputOracles)
+    (relOut : StmtIn × (∀ i, A i) → (tr : OracleTranscript (protocolSpec rounds)) →
+      StmtOut → W → Prop)
+    (F : KnowledgeStateFunction oracleRoles (protocolSpec rounds)
       (StmtIn × (∀ i, A i)) WitOut WitIn relIn validOutput)
-    (readWitness : (stmt : StmtIn × (∀ i, A i)) → (tr : Transcript oracleRoles (protocol rounds))
+    (readWitness : (stmt : StmtIn × (∀ i, A i)) → (tr : OracleTranscript (protocolSpec rounds))
       → W →
       WitOut stmt tr)
     (fullTranscript : ∀ stmt tr t w, verdict V stmt tr = some t → relOut stmt tr t w →
@@ -327,12 +323,12 @@ output oracles, computed from the same transcript. The probability of a valid ou
 valid extracted input witness is at most `(Q + rounds.length) * error`. -/
 theorem stateRestoration_oracle_knowledge_soundness
     [DecidableEq (Key (StmtIn × (∀ i, A i)) Salt rounds)]
-    (V : OracleVerifier []ₒ (protocol rounds) StmtIn StmtOut (.ofIndexed A Oᵢ) outputOracles)
-    (relOut : StmtIn × (∀ i, A i) → (tr : Transcript oracleRoles (protocol rounds)) →
-      OracleVerifier.Output StmtOut outputOracles tr.path → W → Prop)
-    (F : KnowledgeStateFunction oracleRoles (protocol rounds)
+    (V : OracleVerifier (protocolSpec rounds) StmtIn StmtOut (.ofIndexed A Oᵢ) outputOracles)
+    (relOut : StmtIn × (∀ i, A i) → (tr : OracleTranscript (protocolSpec rounds)) →
+      OracleVerifier.Output StmtOut outputOracles → W → Prop)
+    (F : KnowledgeStateFunction oracleRoles (protocolSpec rounds)
       (StmtIn × (∀ i, A i)) WitOut WitIn relIn validOutput)
-    (readWitness : (stmt : StmtIn × (∀ i, A i)) → (tr : Transcript oracleRoles (protocol rounds))
+    (readWitness : (stmt : StmtIn × (∀ i, A i)) → (tr : OracleTranscript (protocolSpec rounds))
       → W →
       WitOut stmt tr)
     (fullTranscript : ∀ stmt tr claim w, closedVerdict V stmt tr = some claim →
@@ -362,12 +358,12 @@ The probability of a valid output without a valid extracted input witness is at 
 `(Q + rounds.length) * error`. -/
 theorem stateRestoration_knowledge_soundness_privateCoins
     [DecidableEq (Key (StmtIn × (∀ i, A i)) Salt rounds)]
-    (V : OracleVerifier []ₒ (protocol rounds) StmtIn StmtOut (.ofIndexed A Oᵢ) outputOracles)
-    (relOut : StmtIn × (∀ i, A i) → (tr : Transcript oracleRoles (protocol rounds)) →
-      StmtOut tr.path → W → Prop)
-    (F : KnowledgeStateFunction oracleRoles (protocol rounds)
+    (V : OracleVerifier (protocolSpec rounds) StmtIn StmtOut (.ofIndexed A Oᵢ) outputOracles)
+    (relOut : StmtIn × (∀ i, A i) → (tr : OracleTranscript (protocolSpec rounds)) →
+      StmtOut → W → Prop)
+    (F : KnowledgeStateFunction oracleRoles (protocolSpec rounds)
       (StmtIn × (∀ i, A i)) WitOut WitIn relIn validOutput)
-    (readWitness : (stmt : StmtIn × (∀ i, A i)) → (tr : Transcript oracleRoles (protocol rounds))
+    (readWitness : (stmt : StmtIn × (∀ i, A i)) → (tr : OracleTranscript (protocolSpec rounds))
       → W →
       WitOut stmt tr)
     (fullTranscript : ∀ stmt tr t w, verdict V stmt tr = some t → relOut stmt tr t w →
@@ -395,12 +391,12 @@ theorem stateRestoration_knowledge_soundness_privateCoins
 Coin failure contributes missing mass. -/
 theorem stateRestoration_oracle_knowledge_soundness_privateCoins
     [DecidableEq (Key (StmtIn × (∀ i, A i)) Salt rounds)]
-    (V : OracleVerifier []ₒ (protocol rounds) StmtIn StmtOut (.ofIndexed A Oᵢ) outputOracles)
-    (relOut : StmtIn × (∀ i, A i) → (tr : Transcript oracleRoles (protocol rounds)) →
-      OracleVerifier.Output StmtOut outputOracles tr.path → W → Prop)
-    (F : KnowledgeStateFunction oracleRoles (protocol rounds)
+    (V : OracleVerifier (protocolSpec rounds) StmtIn StmtOut (.ofIndexed A Oᵢ) outputOracles)
+    (relOut : StmtIn × (∀ i, A i) → (tr : OracleTranscript (protocolSpec rounds)) →
+      OracleVerifier.Output StmtOut outputOracles → W → Prop)
+    (F : KnowledgeStateFunction oracleRoles (protocolSpec rounds)
       (StmtIn × (∀ i, A i)) WitOut WitIn relIn validOutput)
-    (readWitness : (stmt : StmtIn × (∀ i, A i)) → (tr : Transcript oracleRoles (protocol rounds))
+    (readWitness : (stmt : StmtIn × (∀ i, A i)) → (tr : OracleTranscript (protocolSpec rounds))
       → W →
       WitOut stmt tr)
     (fullTranscript : ∀ stmt tr claim w, closedVerdict V stmt tr = some claim →

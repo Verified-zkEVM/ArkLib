@@ -5,7 +5,7 @@ Authors: Quang Dao
 -/
 module
 
-public import ArkLib.Interactive.Oracle.Protocol
+public import ArkLib.Interactive.Oracle.ProtocolSpec
 public import ArkLib.Relation.OracleBundle
 public import VCVio.OracleComp.SimSemantics.QueryImpl.Compose
 
@@ -14,12 +14,12 @@ public import VCVio.OracleComp.SimSemantics.QueryImpl.Compose
 
 In an IOP the verifier's decision may query every oracle message the prover sent. Which oracle
 messages exist depends on the run, since public messages may change the rest of the protocol.
-This file collects them for one shape path.
+This file collects them for one path of the protocol spec.
 
-The oracle messages of a run are the values the prover sent at the oracle nodes on its shape path.
-`oracleMessageBundle protocol path` collects their types and query interfaces into one oracle
-bundle, and `oracleMessages protocol tr` reads their values off a full transcript. The verifier
-queries this bundle and never reads the values (`ArkLib.Interactive.Oracle.Verifier`).
+The oracle messages of a run are the values the prover sent at the oracle nodes on its path of the
+protocol spec. `oracleMessageBundle protocol path` collects their types and query interfaces into
+one oracle bundle, and `oracleMessages protocol tr` reads their values off a full transcript. The
+verifier queries this bundle and never reads the values (`ArkLib.Interactive.Oracle.Verifier`).
 
 On an appended protocol `protocol₁.append protocol₂`, the oracle messages of a path are those of
 its prefix path followed by those of its suffix path. Two oracle maps convert between the bundle of
@@ -34,6 +34,9 @@ maps are inverse and agree with the oracle messages of an appended transcript.
   query specification `oracleMessageSpec protocol path`.
 * `oracleMessages protocol tr`: the oracle messages of the full transcript `tr`.
 * `oracleMessageImpl protocol tr`: the answers to queries to the oracle messages, read off `tr`.
+* `viewMessages protocol tr`: the oracle messages of `tr`, at the path of its view.
+* `viewMessageImpl protocol tr`: the answers to queries to the oracle messages, at the path of the
+  view of `tr`.
 * `oracleMessageBundle_append`, `oracleMessageBundle_split`: the oracle maps between the bundle
   of an appended path and the bundles of its two parts.
 * `PathWithOracleMessages protocol`: a path of `protocol` together with data for its oracle
@@ -46,6 +49,8 @@ maps are inverse and agree with the oracle messages of an appended transcript.
 * `oracleMessages_append`: the oracle messages of an appended transcript are those of its two
   parts, combined by `oracleMessageBundle_append`.
 * `oracleMessageImpl_append`: the same statement for the answers to the oracle-message queries.
+* `viewMessages_eq`, `viewMessageImpl_eq`: the oracle messages and their answers at the view's
+  path are those of the transcript.
 -/
 
 @[expose] public section
@@ -56,13 +61,13 @@ namespace Interactive
 
 open Interaction
 
-open PFunctor FreeM Interaction.TwoParty.Lens OracleComp Oracle
+open PFunctor FreeM Interaction.TwoParty.Lens OracleComp
 
 
-/-- The indices of the oracle messages on a completed shape path: one index for each oracle node
-on the path, in the order of the path. -/
+/-- The indices of the oracle messages on a completed path of the protocol spec: one index for each
+oracle node on the path, in the order of the path. -/
 @[implicit_reducible]
-def OracleMessageIndex : (protocol : OracleProtocol) → Path protocol → Type
+def OracleMessageIndex : (protocol : OracleProtocolSpec) → Path protocol → Type
   | .pure _, _ => PEmpty
   | .liftBind (.message _) next, ⟨x, path'⟩ => OracleMessageIndex (next x) path'
   | .liftBind (.challenge _) next, ⟨x, path'⟩ => OracleMessageIndex (next x) path'
@@ -71,7 +76,7 @@ def OracleMessageIndex : (protocol : OracleProtocol) → Path protocol → Type
 /-- The type of the oracle message at each oracle node of a completed path: the type `X` of the
 node `oracle X I`. -/
 @[implicit_reducible]
-def OracleMessage : (protocol : OracleProtocol) → (path' : Path protocol) → OracleMessageIndex
+def OracleMessage : (protocol : OracleProtocolSpec) → (path' : Path protocol) → OracleMessageIndex
     protocol path' → Type
   | .pure _, _ => fun i => i.elim
   | .liftBind (.message _) next, ⟨x, path'⟩ => OracleMessage (next x) path'
@@ -83,7 +88,7 @@ def OracleMessage : (protocol : OracleProtocol) → (path' : Path protocol) → 
 message, with its query interface, on the left of the bundle of the rest of the path. A path with
 no oracle node gives the empty bundle. -/
 @[implicit_reducible]
-def oracleMessageBundle : (protocol : OracleProtocol) → Path protocol → OracleBundle
+def oracleMessageBundle : (protocol : OracleProtocolSpec) → Path protocol → OracleBundle
   | .pure _, _ => OracleBundle.empty
   | .liftBind (.message _) next, ⟨x, path'⟩ => oracleMessageBundle (next x) path'
   | .liftBind (.challenge _) next, ⟨x, path'⟩ => oracleMessageBundle (next x) path'
@@ -91,12 +96,13 @@ def oracleMessageBundle : (protocol : OracleProtocol) → Path protocol → Orac
     (OracleBundle.of X I).sum (oracleMessageBundle (next x) path')
 
 /-- The query specification of the oracle messages on a completed path. -/
-abbrev oracleMessageSpec (protocol : OracleProtocol) (path : Path protocol) := (oracleMessageBundle
+abbrev oracleMessageSpec (protocol : OracleProtocolSpec) (path : Path protocol) :=
+    (oracleMessageBundle
     protocol path).spec
 
 /-- The oracle messages of the full transcript `tr`, in the order of the oracle nodes, as data of
 the bundle at `tr.path`. -/
-def oracleMessages : (protocol : OracleProtocol) → (tr : Transcript oracleRoles protocol) →
+def oracleMessages : (protocol : OracleProtocolSpec) → (tr : OracleTranscript protocol) →
     (oracleMessageBundle protocol tr.path).Data
   | .pure _, _ => ()
   | .liftBind (.message _) next, ⟨x, tr⟩ => oracleMessages (next x) tr
@@ -105,7 +111,7 @@ def oracleMessages : (protocol : OracleProtocol) → (tr : Transcript oracleRole
 
 /-- Answer the queries to the oracle messages on the path of `tr` from the messages recorded in
 `tr`. A run answers the decision's queries to the oracle messages in this way. -/
-def oracleMessageImpl (protocol : OracleProtocol) (tr : Transcript oracleRoles protocol) :
+def oracleMessageImpl (protocol : OracleProtocolSpec) (tr : OracleTranscript protocol) :
     QueryImpl (oracleMessageSpec protocol tr.path) Id :=
   (oracleMessageBundle protocol tr.path).answer (oracleMessages protocol tr)
 
@@ -113,8 +119,8 @@ def oracleMessageImpl (protocol : OracleProtocol) (tr : Transcript oracleRoles p
 from the bundles of the two parts to the bundle of the appended path. Its data map puts the
 prefix's messages before the suffix's, and it answers each query by the same query to the part
 where that message was sent. -/
-def oracleMessageBundle_append : (protocol₁ : OracleProtocol) →
-    (protocol₂ : Path protocol₁ → OracleProtocol) →
+def oracleMessageBundle_append : (protocol₁ : OracleProtocolSpec) →
+    (protocol₂ : Path protocol₁ → OracleProtocolSpec) →
     (path₁ : Path protocol₁) → (path₂ : Path (protocol₂ path₁)) →
     OracleMap ((oracleMessageBundle protocol₁ path₁).sum (oracleMessageBundle (protocol₂ path₁)
       path₂))
@@ -134,8 +140,8 @@ def oracleMessageBundle_append : (protocol₁ : OracleProtocol) →
 /-- The inverse of `oracleMessageBundle_append`: the oracle map from the bundle of an appended path
 to the bundles of its two parts. Its data map splits the messages into those of each part, and it
 answers a query to either part by the same query to the appended path. -/
-def oracleMessageBundle_split : (protocol₁ : OracleProtocol) →
-    (protocol₂ : Path protocol₁ → OracleProtocol) →
+def oracleMessageBundle_split : (protocol₁ : OracleProtocolSpec) →
+    (protocol₂ : Path protocol₁ → OracleProtocolSpec) →
     (path₁ : Path protocol₁) → (path₂ : Path (protocol₂ path₁)) →
     OracleMap (oracleMessageBundle (protocol₁.append protocol₂) (Path.append protocol₁ protocol₂
       path₁ path₂))
@@ -153,8 +159,8 @@ def oracleMessageBundle_split : (protocol₁ : OracleProtocol) →
 
 /-- Combining the oracle messages of the two parts with `oracleMessageBundle_append` and then
 splitting them with `oracleMessageBundle_split` gives back the messages of the two parts. -/
-theorem oracleMessageBundle_split_append : (protocol₁ : OracleProtocol) →
-    (protocol₂ : Path protocol₁ → OracleProtocol) → (path₁ : Path protocol₁) → (path₂ : Path
+theorem oracleMessageBundle_split_append : (protocol₁ : OracleProtocolSpec) →
+    (protocol₂ : Path protocol₁ → OracleProtocolSpec) → (path₁ : Path protocol₁) → (path₂ : Path
       (protocol₂ path₁)) →
     (x : ((oracleMessageBundle protocol₁ path₁).sum (oracleMessageBundle (protocol₂ path₁)
       path₂)).Data) →
@@ -180,8 +186,8 @@ theorem oracleMessageBundle_split_append : (protocol₁ : OracleProtocol) →
 
 /-- Splitting the oracle messages of an appended path with `oracleMessageBundle_split` and then
 combining them with `oracleMessageBundle_append` gives back the original messages. -/
-theorem oracleMessageBundle_append_split : (protocol₁ : OracleProtocol) →
-    (protocol₂ : Path protocol₁ → OracleProtocol) → (path₁ : Path protocol₁) → (path₂ : Path
+theorem oracleMessageBundle_append_split : (protocol₁ : OracleProtocolSpec) →
+    (protocol₂ : Path protocol₁ → OracleProtocolSpec) → (path₁ : Path protocol₁) → (path₂ : Path
       (protocol₂ path₁)) →
     (x : (oracleMessageBundle (protocol₁.append protocol₂) (Path.append protocol₁ protocol₂ path₁
       path₂)).Data) →
@@ -196,29 +202,75 @@ theorem oracleMessageBundle_append_split : (protocol₁ : OracleProtocol) →
     Prod.ext rfl (oracleMessageBundle_append_split (next x) (fun path' => protocol₂ ⟨x, path'⟩)
       path₁ path₂ data.2)
 
-/-- A completed shape path paired with data for the oracle messages at its oracle nodes. -/
-abbrev PathWithOracleMessages (protocol : OracleProtocol) :=
+/-- A completed path of the protocol spec paired with data for the oracle messages at its oracle
+nodes. -/
+abbrev PathWithOracleMessages (protocol : OracleProtocolSpec) :=
   (path' : Path protocol) × (oracleMessageBundle protocol path').Data
 
 /-- Put one move in front of a path with oracle messages. A public message `x` extends the path by
 `x`. A challenge and an oracle message extend the path by a marker, and an oracle message `x` is
 also put in front of the oracle messages. -/
 def PathWithOracleMessages.prepend : (a : OraclePos) →
-    (next : OraclePoly.B a → OracleProtocol) →
+    (next : OraclePoly.B a → OracleProtocolSpec) →
     (x : Move oracleRoles a) → PathWithOracleMessages (next (oracleRoles.toFunB a x)) →
       PathWithOracleMessages (.liftBind a next)
   | .message _, _, x, ⟨path', data⟩ => ⟨⟨x, path'⟩, data⟩
   | .challenge _, _, _, ⟨path', data⟩ => ⟨⟨⟨⟩, path'⟩, data⟩
   | .oracle _ _, _, x, ⟨path', data⟩ => ⟨⟨⟨⟩, path'⟩, (x, data)⟩
 
+/-- The oracle messages of the full transcript `tr`, as data of the bundle at the path of its view
+`toView protocol tr`. A decision on that view queries this bundle. The view has the path of `tr`
+only by a proof (`toView_path`), so this definition reads the messages off `tr` by the recursion
+of `oracleMessages`, at the view's path. `viewMessages_eq` relates the two. -/
+def viewMessages : (protocol : OracleProtocolSpec) → (tr : OracleTranscript protocol) →
+    (oracleMessageBundle protocol (toView protocol tr).path).Data
+  | .pure _, _ => ()
+  | .liftBind (.message _) next, ⟨x, tr⟩ => viewMessages (next x) tr
+  | .liftBind (.challenge _) next, ⟨_, tr⟩ => viewMessages (next ⟨⟩) tr
+  | .liftBind (.oracle _ _) next, ⟨x, tr⟩ => (x, viewMessages (next ⟨⟩) tr)
+
+/-- The oracle messages at the view's path are the oracle messages of the transcript. The two
+sides are paired with their paths because the paths agree only propositionally. -/
+theorem viewMessages_eq : (protocol : OracleProtocolSpec) → (tr : OracleTranscript protocol) →
+    (⟨(toView protocol tr).path, viewMessages protocol tr⟩ : PathWithOracleMessages protocol) =
+      ⟨tr.path, oracleMessages protocol tr⟩
+  | .pure _, _ => rfl
+  | .liftBind (.message _) next, ⟨x, tr⟩ =>
+    congrArg (PathWithOracleMessages.prepend (.message _) next x) (viewMessages_eq (next x) tr)
+  | .liftBind (.challenge _) next, ⟨x, tr⟩ =>
+    congrArg (PathWithOracleMessages.prepend (.challenge _) next x)
+      (viewMessages_eq (next ⟨⟩) tr)
+  | .liftBind (.oracle _ I) next, ⟨x, tr⟩ =>
+    congrArg (PathWithOracleMessages.prepend (.oracle _ I) next x)
+      (viewMessages_eq (next ⟨⟩) tr)
+
+/-- Answer the queries to the oracle messages on the path of the view of `tr` from the messages
+recorded in `tr`. A run answers the decision's queries to the oracle messages in this way.
+`viewMessageImpl_eq` relates it to `oracleMessageImpl`. -/
+def viewMessageImpl (protocol : OracleProtocolSpec) (tr : OracleTranscript protocol) :
+    QueryImpl (oracleMessageSpec protocol (toView protocol tr).path) Id :=
+  (oracleMessageBundle protocol (toView protocol tr).path).answer (viewMessages protocol tr)
+
+/-- The answers at the view's path are the answers at the transcript's path. The two sides are
+paired with their paths because the paths agree only propositionally. -/
+theorem viewMessageImpl_eq (protocol : OracleProtocolSpec) (tr : OracleTranscript protocol) :
+    (⟨(toView protocol tr).path, viewMessageImpl protocol tr⟩ :
+      (path : Path protocol) × QueryImpl (oracleMessageSpec protocol path) Id) =
+      ⟨tr.path, oracleMessageImpl protocol tr⟩ :=
+  congrArg (fun d : PathWithOracleMessages protocol =>
+      (⟨d.1, (oracleMessageBundle protocol d.1).answer d.2⟩ :
+        (path : Path protocol) × QueryImpl (oracleMessageSpec protocol path) Id))
+    (viewMessages_eq protocol tr)
+
 /-- The path and the oracle messages of an appended transcript are the appended path and the
 oracle messages of the two parts, combined by `oracleMessageBundle_append`. The two sides are
 paired with their paths because the paths agree only propositionally. -/
-theorem oracleMessages_append : (protocol₁ : OracleProtocol) →
-    (protocol₂ : Path protocol₁ → OracleProtocol) → (tr₁ : Transcript oracleRoles protocol₁) →
-    (tr₂ : Transcript oracleRoles (protocol₂ tr₁.path)) →
-    (⟨Transcript.path (Transcript.append protocol₁ protocol₂ tr₁ tr₂),
-      oracleMessages (protocol₁.append protocol₂) (Transcript.append protocol₁ protocol₂ tr₁ tr₂)⟩ :
+theorem oracleMessages_append : (protocol₁ : OracleProtocolSpec) →
+    (protocol₂ : Path protocol₁ → OracleProtocolSpec) → (tr₁ : OracleTranscript protocol₁) →
+    (tr₂ : OracleTranscript (protocol₂ tr₁.path)) →
+    (⟨Generic.Transcript.path (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂),
+      oracleMessages (protocol₁.append protocol₂)
+        (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂)⟩ :
         PathWithOracleMessages (protocol₁.append protocol₂)) =
       ⟨Path.append protocol₁ protocol₂ tr₁.path tr₂.path,
         (oracleMessageBundle_append protocol₁ protocol₂ tr₁.path tr₂.path).f
@@ -241,12 +293,12 @@ theorem oracleMessages_append : (protocol₁ : OracleProtocol) →
 through `oracleMessageBundle_append` to the part where the message was sent, and answer it there
 from that part's transcript. As in `oracleMessages_append`, both sides are paired with their
 paths. -/
-theorem oracleMessageImpl_append (protocol₁ : OracleProtocol)
-    (protocol₂ : Path protocol₁ → OracleProtocol) (tr₁ : Transcript oracleRoles protocol₁)
-    (tr₂ : Transcript oracleRoles (protocol₂ tr₁.path)) :
-    (⟨Transcript.path (Transcript.append protocol₁ protocol₂ tr₁ tr₂),
-      oracleMessageImpl (protocol₁.append protocol₂) (Transcript.append protocol₁ protocol₂ tr₁
-        tr₂)⟩ :
+theorem oracleMessageImpl_append (protocol₁ : OracleProtocolSpec)
+    (protocol₂ : Path protocol₁ → OracleProtocolSpec) (tr₁ : OracleTranscript protocol₁)
+    (tr₂ : OracleTranscript (protocol₂ tr₁.path)) :
+    (⟨Generic.Transcript.path (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂),
+      oracleMessageImpl (protocol₁.append protocol₂)
+        (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂)⟩ :
       (path : Path (protocol₁.append protocol₂)) × QueryImpl (oracleMessageSpec (protocol₁.append
         protocol₂) path) Id) =
     ⟨Path.append protocol₁ protocol₂ tr₁.path tr₂.path,
