@@ -48,6 +48,7 @@ The design and the plan of later codecs and rules are in
 * `Sumcheck.Relative.evalNode`: the value of a polynomial at a node.
 * `Sumcheck.Relative.Rule`: a weighted sum of values at nodes, with `Rule.apply`, `Rule.grid`
   and `Rule.coeffWeight`.
+* `Sumcheck.Relative.Rule.gruen`: Gruen's rule `(1 − α) g(0) + α g(1) = t`.
 * `Sumcheck.Relative.Codec`: the message type of a round with its encoder and decoder, and the
   laws `Codec.Lawful` and `Codec.Determines`.
 * `Sumcheck.Relative.Codec.plain`: the codec that sends the polynomial itself.
@@ -60,10 +61,17 @@ The design and the plan of later codecs and rules are in
 * `Sumcheck.Relative.Codec.plain_lawful`: the plain codec is lawful for every rule.
 * `Sumcheck.Relative.Rule.coeffWeight_boolean_zero` and
   `Sumcheck.Relative.Rule.coeffWeight_boolean_of_ne_zero`: the Boolean rule's weights.
+* `Sumcheck.Relative.Rule.coeffWeight_gruen_zero` and
+  `Sumcheck.Relative.Rule.coeffWeight_gruen_of_ne_zero`: Gruen's rule puts weight `1` on `c₀` and
+  `α` on `cⱼ` for `j ≥ 1`.
 * `Sumcheck.Relative.Codec.omitCoeff_decode`: the coefficient that `omitCoeff j` recovers.
 * `Sumcheck.Relative.Codec.omitCoeff_lawful_iff` and
   `Sumcheck.Relative.Codec.omitCoeff_determines_iff`: both laws hold exactly when the rule's
   weight on the omitted coefficient is `1`.
+* `Sumcheck.Relative.Codec.omitCoeff_zero_lawful_gruen`,
+  `Sumcheck.Relative.Codec.omitCoeff_zero_determines_gruen` and
+  `Sumcheck.Relative.Codec.omitCoeff_zero_decode_gruen_coeff_zero`: `omitCoeff 0` is lawful for
+  Gruen's rule and determines it, and the verifier recovers `c₀ = t − α (c₁ + ⋯ + c_deg)`.
 -/
 
 @[expose] public section
@@ -198,6 +206,40 @@ theorem apply_ofFn_insertNth (ρ : Rule R m) (j : Fin (deg + 1)) (a : R) (c : Fi
       a * ρ.coeffWeight j + ∑ i, c i * ρ.coeffWeight (j.succAbove i) := by
   rw [apply_ofFn, Fin.sum_univ_succAbove _ j]
   simp only [Fin.insertNth_apply_same, Fin.insertNth_apply_succAbove]
+
+end Rule
+
+/-! ### Gruen's rule -/
+
+namespace Rule
+
+variable {R : Type} [CommRing R] {deg : ℕ}
+
+/-- **Gruen's rule at `α`**: the identity `(1 − α) g(0) + α g(1) = t`, with the nodes `0` and `1`
+and the weights `1 − α` and `α`. It is the rule of a round of the Gruen summand
+`Summand.eqFactored`, where `α` is the round's coordinate of the `eq` point. -/
+def gruen (α : R) : Rule R 2 :=
+  ⟨![.pt 0, .pt 1], ![1 - α, α]⟩
+
+/-- Gruen's rule at `α` weighs the value at `0` by `1 − α` and the value at `1` by `α`. -/
+theorem apply_gruen (α : R) (g : Message R deg) :
+    (gruen α).apply g = (1 - α) * evaluate R deg g 0 + α * evaluate R deg g 1 := by
+  simp [apply, gruen, Fin.sum_univ_two]
+
+variable [DecidableEq R]
+
+/-- **Gruen's rule puts weight `1` on the constant coefficient**, since
+`(1 − α) · 0 ^ 0 + α · 1 ^ 0 = 1`. The codec `Codec.omitCoeff 0` is therefore lawful for Gruen's
+rule and determines it (`Codec.omitCoeff_lawful_iff`, `Codec.omitCoeff_determines_iff`). -/
+theorem coeffWeight_gruen_zero (α : R) : (gruen α).coeffWeight (0 : Fin (deg + 1)) = 1 := by
+  simp [coeffWeight, apply_gruen, evaluate_monomial]
+
+/-- **Gruen's rule puts weight `α` on the coefficient of `X ^ j` for `j ≠ 0`**, since
+`(1 − α) · 0 ^ j + α · 1 ^ j = α`. -/
+theorem coeffWeight_gruen_of_ne_zero (α : R) {j : Fin (deg + 1)} (hj : j ≠ 0) :
+    (gruen α).coeffWeight j = α := by
+  have hj' : (j : ℕ) ≠ 0 := Fin.val_ne_zero_iff.mpr hj
+  simp [coeffWeight, apply_gruen, evaluate_monomial, zero_pow hj']
 
 end Rule
 
@@ -354,6 +396,30 @@ theorem omitCoeff_lawful_iff (j : Fin (deg + 1)) (ρ : Rule R m) :
     conv_rhs => rw [← Message.ofFn_coeff g]
     exact congrArg Message.ofFn
       (Fin.insertNth_self_removeNth j fun k : Fin (deg + 1) => g.val.coeff k)
+
+/-- **`omitCoeff 0` is lawful for Gruen's rule**: the rule puts weight `1` on the constant
+coefficient (`Rule.coeffWeight_gruen_zero`, `omitCoeff_lawful_iff`). -/
+theorem omitCoeff_zero_lawful_gruen (α : R) : (omitCoeff 0 : Codec R deg).Lawful (Rule.gruen α) :=
+  (omitCoeff_lawful_iff 0 _).mpr (Rule.coeffWeight_gruen_zero α)
+
+/-- **`omitCoeff 0` determines Gruen's rule**: every decoded polynomial satisfies the rule at the
+claim, and a verifier that skips the round's check accepts the same transcripts
+(`omitCoeff_determines_iff`). -/
+theorem omitCoeff_zero_determines_gruen (α : R) :
+    (omitCoeff 0 : Codec R deg).Determines (Rule.gruen α) :=
+  (omitCoeff_determines_iff 0 _).mpr (Rule.coeffWeight_gruen_zero α)
+
+/-- **The constant coefficient that `omitCoeff 0` recovers under Gruen's rule**: from the claim
+`t` and the sent coefficients `c₁, …, c_deg`, it is `c₀ = t − α (c₁ + ⋯ + c_deg)`. -/
+theorem omitCoeff_zero_decode_gruen_coeff_zero (α t : R) (msg : Fin deg → R) :
+    ((omitCoeff 0 : Codec R deg).decode (Rule.gruen α) t msg).val.coeff 0 =
+      t - α * ∑ i, msg i := by
+  have h := omitCoeff_decode_coeff_self (0 : Fin (deg + 1)) (Rule.gruen α) t msg
+  rw [Fin.val_zero] at h
+  rw [h, Finset.mul_sum]
+  congr 1
+  refine Finset.sum_congr rfl fun i _ => ?_
+  rw [Fin.succAbove_zero, Rule.coeffWeight_gruen_of_ne_zero α (Fin.succ_ne_zero i), mul_comm]
 
 end OmitCoeff
 

@@ -1,17 +1,18 @@
 # D21. Sum-check rounds with codecs and rules
 
-**Status:** Proposed: the maintainer accepted the four design choices of section 11 on
-2026-12-11. The record is approved when PR 1 merges.
-**Implemented by:** PR 1 of section 9 (#1781), then the later PRs of section 9.
+**Status:** Approved: the maintainer accepted the four design choices of section 11 on
+2026-12-11, and PR 1 has merged.
+**Implemented by:** PR 1 of section 9 (#1781, merged), then the later PRs of section 9.
 **Scope:** The round of the relative Sum-check (`ArkLib/ProofSystem/Sumcheck/Relative/`) becomes
 generic in two things: how the round polynomial travels from prover to verifier (the *codec*),
 and which linear identity the verifier checks on it (the *rule*). One soundness argument covers
 every codec, and every rule whose nodes are points of `R`. A rule with a node at `∞` also needs
 `R` to be a commutative ring without zero divisors (section 5.1). The other variations of
 production sum-checks become summand constructions with language theorems, or `protocol` blocks
-that compose existing scripts. The record ends with a plan of ten numbered PRs, plus PR 3b for
-Spartan's move to the Gruen form and PR 1b if the maintainer chooses to split PR 1, each with the
-consumer it unblocks.
+that compose existing scripts. The record ends with a plan of ten numbered PRs, plus PR 1b for
+the evaluation codecs, PR 3b for Spartan's move to the Gruen form and PR 3c for completeness under
+Gruen's rule with codecs that fail at one value of the eq coordinate. Section 9 lists them, each
+with the consumer it unblocks.
 
 Every Lean block in this record is intended, not existing, unless it is marked as a quotation.
 Quotations and line numbers refer to ArkLib `main` at `a99d3e97b0` and to CompPoly at its manifest
@@ -297,7 +298,7 @@ These codecs need a field with decidable equality, because decoding interpolates
   `ν i` and `0` at the other nodes, `∞` included. Write `wᵢ := ρ.apply Lᵢ`. Then
   `ρ.apply g = ∑ i, wᵢ · g(ν i)`, and `decode` solves for the omitted value,
   `vⱼ := (t − ∑ i ≠ j, vᵢ wᵢ) / wⱼ`, and then decodes as `evals ν` does. When `wⱼ ≠ 0`, the codec
-  is lawful and determines the rule.
+  determines the rule for all nodes, and it is lawful when the nodes are distinct.
 
 Flock sends `G(1)` and `G(∞)` under Gruen's rule. The omitted node is `0`, and
 `ρ.apply L₀ = 1 − α`, which is `1 + rᵢ` in characteristic 2. This is Flock's division (survey;
@@ -307,8 +308,102 @@ because the sent values fix the rule's value, and completeness may fail. For Flo
 `0` when the eq coordinate is `α = 1`, which a uniform coordinate hits with probability `1 / |F|`.
 That bounds the completeness loss from one coordinate. Whether the honest run then fails depends
 on the omitted value and on the later challenge, and a bound over several rounds is a separate
-composition. PR 1b states completeness under `w_j ≠ 0` and leaves the probabilistic version to
-PR 3.
+composition. PR 1b states completeness under `w_j ≠ 0`, and PR 3 states completeness only for
+codecs that are lawful at every Gruen rule. The probabilistic completeness of codecs that fail at
+one value of the eq coordinate, such as `evalsOmit` at `α = 1` for Flock, is PR 3c, a named
+follow-up after PRs 1b and 3. It needs the eq point to be uniform: a union bound over the `n`
+coordinates of a uniform `τ` bounds the loss by `n / |R|` (derived, section 11, item 12), while a
+point with a coordinate equal to `1` can make the honest run fail.
+
+**Declarations of PR 1b.** PR 1b puts these in `Sumcheck/Relative/CodecEvals.lean`, over a field
+`R` with `[DecidableEq R]`, for `ν : Fin (deg + 1) → Node R`. The node hypothesis is
+`Function.Injective ν`. It states both conditions at once: the finite nodes are distinct, and
+at most one node is `∞`. The codecs take no hypothesis. The proofs of value recovery, uniqueness
+and `Lawful` for both codecs assume distinct nodes. The degree bound, the Mathlib form of
+the decoded polynomial, its linearity, and `Determines` for `evalsOmit ν j` hold for all nodes.
+Without the hypothesis, `wⱼ ≠ 0` does not make `evalsOmit ν j` lawful. With `deg = 1`, both
+nodes at `∞`, and the rule `g(0) = t`, every basis polynomial is the constant `1`. The honest
+message of `X` then decodes to `0` instead of `X`, although the check passes.
+
+```lean
+/-- The point of a finite node, and `0` at `∞`. -/
+def Node.point : Node R → R
+
+/-- The indices of the finite nodes, and of the nodes at `∞`. -/
+def finiteNodes (ν : Fin n → Node R) : Finset (Fin n)
+def inftyNodes (ν : Fin n → Node R) : Finset (Fin n)
+
+/-- `N = ∏ (X − xᵢ)` over the finite nodes. -/
+def finiteNodal (ν : Fin n → Node R) : CPolynomial R
+
+/-- The computable interpolant `a • N + L`, linear in the values `v`: `a` is the sum of the
+values at `∞`, and `L` is `CLagrange.interpolate` of the values at the finite nodes. -/
+def nodeInterpolant (ν : Fin (deg + 1) → Node R) : (Fin (deg + 1) → R) →ₗ[R] CPolynomial R
+
+/-- The interpolant as a message, with the degree bound as its proof. -/
+def nodeInterpolate (ν : Fin (deg + 1) → Node R) (v : Fin (deg + 1) → R) : Message R deg
+
+/-- The basis polynomial `Lᵢ`, and the weight `wᵢ = ρ.apply Lᵢ`. -/
+def nodeBasis (ν) (i : Fin (deg + 1)) : Message R deg := nodeInterpolate ν (Pi.single i 1)
+def Rule.nodeWeight (ρ : Rule R m) (ν) (i : Fin (deg + 1)) : R := ρ.apply (nodeBasis ν i)
+
+abbrev Codec.evals (ν : Fin (deg + 1) → Node R) : Codec R deg where
+  Msg := Fin (deg + 1) → R
+  encode g i := evalNode g (ν i)
+  decode _ _ v := nodeInterpolate ν v
+
+abbrev Codec.evalsOmit (ν : Fin (deg + 1) → Node R) (j : Fin (deg + 1)) : Codec R deg where
+  Msg := Fin deg → R
+  encode g := Fin.removeNth j fun i => evalNode g (ν i)
+  decode ρ t msg := nodeInterpolate ν (Fin.insertNth j
+    ((t - ∑ i, ρ.nodeWeight ν (j.succAbove i) * msg i) / ρ.nodeWeight ν j) msg)
+```
+
+Two choices that section 4.4 left open. First, `a` is the sum of the values at the `∞` nodes,
+not the value at a found index. With no `∞` node the sum is `0`. Then `a • N` vanishes and the
+interpolant is `L`, and the decoder needs no case split. With one `∞` node the sum is its value.
+Second, `nodeInterpolate` returns the interpolant itself, with no hypothesis on the nodes. For all
+nodes the interpolant has degree at most `deg` (`degree_toPoly_nodeInterpolant_le`), and this
+bound is the proof in the message (`val_nodeInterpolate` is `rfl`). `L` has degree at most one
+less than the number of finite nodes. With a node at `∞` there are at most `deg` finite nodes, and
+`N` has degree at most `deg`. The decoder stays total and computable.
+
+The theorems, with `hν : Function.Injective ν` where marked:
+
+- `toPoly_nodeInterpolant`: the Mathlib polynomial of the interpolant is
+  `C a * Lagrange.nodal (finiteNodes ν) x + Lagrange.interpolate (finiteNodes ν) x v`, through
+  `CLagrange.cinterpolate_eq_interpolate`;
+- `degree_toPoly_nodeInterpolant_le` and `val_nodeInterpolate`: the interpolant has degree at most
+  `deg`, and the decoded message is the interpolant, for all nodes;
+- `toPoly_nodeInterpolate`, and the two cases `toPoly_nodeInterpolate_of_forall_ne_infty`
+  (Mathlib's `Lagrange.interpolate` over all nodes, when no node is `∞`) and
+  `toPoly_nodeInterpolate_of_eq_infty` (`C (v j) * nodal + interpolate` over the other nodes,
+  when `inftyNodes ν = {j}`, with no hypothesis on the finite nodes);
+- `evalNode_nodeInterpolate (hν)`: the decoded polynomial takes the value `v i` at `ν i`;
+- `eq_of_forall_evalNode_eq (hν)`: two messages with the same values at the nodes are equal;
+- `nodeInterpolate_eq_iff (hν)`: `nodeInterpolate ν v = g` exactly when `g` takes the values `v`
+  at the nodes, the uniqueness of the decoded polynomial;
+- `Codec.evals_lawful (hν) ρ`: `(evals ν).Lawful ρ` for every rule;
+- `coeff_nodeInterpolate`, `Rule.apply_nodeInterpolate`: the decoder is linear, and
+  `ρ.apply (nodeInterpolate ν v) = ∑ i, wᵢ * v i`, with no hypothesis;
+- `evalNode_nodeBasis (hν)` and `Rule.apply_eq_sum_nodeWeight (hν)`:
+  `ρ.apply g = ∑ i, wᵢ * g(ν i)`;
+- `Codec.evalNode_evalsOmit_decode_succAbove (hν)` and `Codec.evalNode_evalsOmit_decode_self
+  (hν)`: the decoded polynomial keeps the sent values and takes the solved value at `ν j`;
+- `Codec.apply_evalsOmit_decode`, `Codec.evalsOmit_determines_iff`: `evalsOmit ν j` determines
+  `ρ` exactly when `wⱼ ≠ 0`, with no hypothesis on `ν`;
+- `Codec.evalsOmit_lawful_iff (hν)`: with distinct nodes, it is lawful exactly when `wⱼ ≠ 0`;
+- the corollaries `Summand.roundWith_evals_perfectlyComplete`, `roundWith_evals_completeness`,
+  `sumcheckWith_evals_perfectlyComplete` and `sumcheckWith_evals_completeness` (under `hν`), the
+  four `evalsOmit` versions (under `hν` and `(Rule.grid D).nodeWeight ν j ≠ 0`), and
+  `check_roundWith_evalsOmit` (the check always passes, under the weight condition only);
+- `sum_evaluate_nodeInterpolate_grid` and `Summand.eval_roundWith_evals_grid`: when the nodes are
+  the distinct points of the grid, the check of the round reads `∑ i, v i = t`.
+
+The soundness theorems of PR 1 apply to both codecs unchanged, since they assume nothing of the
+codec. PR 1b adds no soundness statement.
+
+The tests are in `ArkLibTest/ProofSystem/Sumcheck/Relative/CodecEvals.lean`.
 
 ### 4.5 The round and the loop
 
@@ -579,15 +674,186 @@ A weighted summand adds, for each level `k`, statement `x` and variable `j : Fin
 - **The honest message.** `h(X) = ∑ y, (∏ j, weight x j.succ (y j)) · F(X, D ∘ y)`, and the rule
   of the round is `(fun i => .pt (D i), weight x 0)`.
 
-With weight `1` the language is today's `sumcheckLang`. Section 11 asks whether the weights are a
-field of `Summand` with default `1`, or a separate structure that pairs a summand with its grid
-and weights.
-
 The Gruen summand `eqFactored G` sums `eq(τ, x) · G(x)` with the eq factor as the weight: weights
-`1 − τ₀` and `τ₀` on the grid `![0, 1]`. Its round polynomial has degree `degG`, one less than
-`eqWeighted`'s, and its error is `degG / |R|` per round instead of `(degG + 1) / |R|`. A theorem
-states that its language equals the language of `eqWeighted` with scalar `1`. Its final claim is
-`G(r) = t`, and its `FinalEval` is `G`'s.
+`1 − τ₀` and `τ₀` on the grid `![0, 1]`. Its round polynomial has degree at most `degG`, where
+`eqWeighted`'s has degree at most `degG + 1`, and its error is `degG / |R|` per round instead of
+`(degG + 1) / |R|`.
+
+**Refinement for PR 3.** Following answer 4 of section 11, PR 3 adds a structure next to
+`Summand` and leaves `Summand` unchanged. The names below are those of the PR.
+
+`Weighted.lean` holds the structure, its language and the honest message.
+
+```lean
+/-- A summand with a grid and weights on the grid, one weight function per variable. -/
+structure WeightedSummand (R : Type) [CommSemiring R] [DecidableEq R] (deg d : ℕ) : Type 1
+    extends Summand R deg where
+  grid : Fin d → R
+  weight {k : ℕ} : Stmt k → Fin k → Fin d → R
+  weight_fixStmt {k : ℕ} (r : R) (x : Stmt (k + 1)) (j : Fin k) :
+    weight (fixStmt r x) j = weight x j.succ
+
+def WeightedSummand.language (S : WeightedSummand R deg d) (k : ℕ) :
+    Set ((R × S.Stmt k) × (S.Oracle k).Data) :=
+  {q | ∑ y : Fin k → Fin d, (∏ j, S.weight q.1.2 j (y j)) *
+      (S.poly q.1.2 q.2).val.eval (S.grid ∘ y) = q.1.1}
+```
+
+The structure extends `Summand`: `S.Stmt`, `S.poly`, `S.fixStmt`, `S.poly_fix`, `S.fixStmts`,
+`S.IsFixInvariant` and the `FinalEval` of `S.toSummand` are those of the summand.
+`WeightedSummand.relation inv k` pairs the language with an invariant, as `Summand.relation`
+does. The declarations about the language are these.
+
+- `language_eq_of_weight_eq_one k`: if every weight at level `k` is `1`, then
+  `S.language k = S.toSummand.language S.grid k`. `Summand.toWeighted S D` is `S` with the grid
+  `D` and every weight `1`, and `toWeighted_language` states
+  `(S.toWeighted D).language k = S.language D k`.
+- `language_zero`: with no variables left the weights are the empty product, and
+  `S.language 0 = S.toSummand.language S.grid 0`. The final check of `FinalEval` therefore
+  decides the final claims of a weighted loop.
+- `lineMessage z f`, the computable message `f(X, z)` (ArkLib's
+  `Sumcheck.Impl.Computable.restrictionSum` at one point, in
+  `ArkLib/ProofSystem/Sumcheck/Impl/IndexedProjection.lean`, with its degree lemma
+  `restrictionSum_degree_le`),
+  and `weightedRoundMessage D w f := Message.ofFn` of the coefficients
+  `∑ y, (∏ j, w j (y j)) · coeff_i(f(X, D ∘ y))`, with `evaluate_weightedRoundMessage`.
+- `S.rule x := ⟨fun i => .pt (S.grid i), S.weight x 0⟩` and
+  `S.honestMessage x o := weightedRoundMessage S.grid (fun j => S.weight x j.succ) (S.poly x o)`,
+  for `x : S.Stmt (k + 1)`.
+- The two language laws of section 5.1. `mem_language_succ_iff`: the claim `(t, x)` with oracle
+  data `o` is true exactly when `(S.rule x).apply (S.honestMessage x o) = t`.
+  `mem_language_fix_iff`: the claim `(a, S.fixStmt r x)` with oracle data `(S.fixOracle r).f o`
+  is true exactly when `a` is the honest message at `r`. The second law is where the tail-weight
+  law enters.
+
+`WeightedRound.lean` holds the round, for any codec `C : Codec R deg`.
+
+```lean
+def WeightedSummand.roundWith (C : Codec R deg) (k : ℕ) (W : Type := Unit) :
+    Choreo.OracleScript (R × S.Stmt (k + 1)) (S.Oracle (k + 1)) (R × S.Stmt k) (S.Oracle k)
+      C.roundProtocol W W :=
+  protocol
+    input (t, x), oracles o
+    prover sends msg : C.Msg := C.encode (S.honestMessage x o)
+    verifier checks "sum" :
+      ∑ i, S.weight x 0 i * evaluate R deg (C.decode (S.rule x) t msg) (S.grid i) = t
+    verifier sends challenge r : R
+    output (evaluate R deg (C.decode (S.rule x) t msg) r, S.fixStmt r x),
+      oracles (S.fixOracle r).comp o
+```
+
+The check line writes `(S.rule x).apply g = t` as the sum it equals (`rule_apply`), as PR 1's
+round does for the grid. The theorems are `eval_roundWith` (the check log, output claim and output
+data on `⟨msg, r, ⟨⟩⟩`), `eval_roundWith_eq_plain` (a codec changes only the wire: the round with
+`C` on `⟨msg, r, ⟨⟩⟩` is the round with `Codec.plain` on the decoded message),
+`check_roundWith_of_determines`, `oracleVerifier_roundWith`,
+`roundWith_perfectlyComplete (hC : ∀ x, C.Lawful (S.rule x))`, `roundWith_completeness` and
+`roundWith_rbrSoundness` (error `deg / |R|`, no hypothesis on `C`). Soundness uses the separation
+step of section 5.1 for rules whose nodes are points: if the decoded `g` satisfies the rule and the
+honest `h` does not, then `g` and `h` differ at some grid point `D a`, and
+`Probability.prob_agreement_of_sum_ne` on `{D a}` bounds the agreement at `r`. The hypotheses are
+those of PR 1: `R` is a finite commutative semiring satisfying `IsDomain R`. The separation step
+is the lemma `prob_evaluate_eq_le_of_weighted_sum_ne`: if `∑ i, w i · h(D i) ≠ ∑ i, w i · g(D i)`,
+then `h(r) = g(r)` with probability at most `deg / |R|`.
+
+`WeightedLoop.lean` holds the loop `S.sumcheckWith C n W`, a `repeat downward` line over
+`S.roundWith C k W` on the protocol `C.sumcheckProtocol n` of PR 1, with the error
+`C.sumcheckRbrError n` of PR 1. Its theorems are `sumcheckWith_eq_repeatDown`,
+`sumcheckWith_succ`, `oracleVerifier_sumcheckWith`, the read-back theorems, and
+`sumcheckWith_perfectlyComplete n (hC : ∀ (k : Fin n) (x : S.Stmt (k + 1)), C.Lawful (S.rule x))`,
+which asks for a lawful codec only at the rounds the loop runs,
+`sumcheckWith_completeness`, `sumcheckWith_rbrSoundness` (through
+`Choreo.rbrSoundness_repeatDown_uniform`), `sumcheckWith_soundness` (error `n * deg / |R|`) and
+`sumcheckWith_rbrKnowledgeSoundness` (witness `Unit`, through
+`Choreo.rbrKnowledgeSoundness_repeatDown_uniform`). The read-back theorems are these.
+
+- `eval_sumcheckWith`: the loop with `C` on a transcript `tr` has the `eval` triple of the loop
+  with `Codec.plain` on `S.decodeTranscript C n c tr`. Because the rule of a round depends on its
+  statement, the transcript map reads the whole claim `c = (t, x)`: it decodes the first message
+  against `S.rule x` and `t`, and the rest against the next claim `(g(r), S.fixStmt r x)`.
+- For the plain codec, on transcripts of `sumcheckProtocol R deg n`: `eval_sumcheckWith_output`
+  states the output claim and oracle data at once, and its projections are
+  `eval_sumcheckWith_stmt` (`S.fixStmts r x`), `eval_sumcheckWith_data` (`(S.fixOracles r).f o`)
+  and `eval_sumcheckWith_target` (`sumcheckTarget`).
+- `eval_sumcheckWith_checks`: with the plain codec, round `i` checks
+  `∑ j, weight x i j · gᵢ(D j)` against the target of round `i`, where `x` is the input
+  statement. The tail-weight law turns the weight of round `i`'s own statement at its first
+  variable into `weight x i`.
+- `Summand.eval_poly_fixStmts_fixOracles`: after the loop fixes every variable at `r`, the
+  constant `S.poly (S.fixStmts r x) ((S.fixOracles r).f o)` is `F(r)`, with `F = S.poly x o`.
+
+`EqFactored.lean` holds the Gruen summand.
+
+```lean
+def Summand.eqFactored (G : Summand R degG) : WeightedSummand R degG 2 where
+  Stmt k := G.Stmt k × (Fin k → R)
+  Oracle := G.Oracle
+  poly x o := G.poly x.1 o
+  fixStmt r x := (G.fixStmt r x.1, Fin.tail x.2)
+  fixOracle := G.fixOracle
+  poly_fix r x o := G.poly_fix r x.1 o
+  grid := ![0, 1]
+  weight x j := ![1 - x.2 j, x.2 j]
+  weight_fixStmt _ _ _ := rfl
+```
+
+It needs a commutative ring. Unlike `eqWeighted`, the statement carries no scalar: the eq factor
+of a fixed variable leaves the claim, because the next target is `h(r)` and not `eq(τ₀, r) h(r)`.
+The declarations are `mem_eqFactored_language`, `eqFactored_language` (the language at level `k`
+is the preimage of `G.eqWeighted.language ![0, 1] k` under `(t, (g, τ)) ↦ (t, (g, 1, τ))`, with
+the membership form `mem_eqFactored_language_iff_eqWeighted`), `mem_eqFactored_language_zero`
+(the final claim states `G(r) = t`, with `G(r)` the constant `G.poly g o` after the rounds),
+`eqFactored_fixStmts` and `fixOracles_eqFactored` (after every variable is fixed, the statement
+and the oracles are those of `G`), `IsFixInvariant.eqFactored`, `FinalEval.eqFactored` (the
+program of `G` on the statement of `G`), and `rule_eqFactored`: the rule of a round at `(g, τ)` is
+`Rule.gruen (τ 0)`. With `eval_poly_fixStmts_fixOracles`, `mem_eqFactored_language_fixStmts`
+states that the final claim `(t, (g, τ))` fixed at `r` is true exactly when `G(r) = t`, with
+`G = G.poly g o`. `eqFactored_lawful_of_gruen` states that a codec lawful for every Gruen rule is
+lawful for the rule of every round of `eqFactored`.
+
+`Codec.lean` gains the rule `Rule.gruen α := ⟨![.pt 0, .pt 1], ![1 − α, α]⟩` over a commutative
+ring, `Rule.apply_gruen` and its weights on the coefficients, `Rule.coeffWeight_gruen_zero` (`1`)
+and `Rule.coeffWeight_gruen_of_ne_zero` (`α`). With them, `Codec.omitCoeff_zero_lawful_gruen` and
+`Codec.omitCoeff_zero_determines_gruen` (in the `omitCoeff` section of `Codec.lean`) state that
+`Codec.omitCoeff 0` is lawful for every Gruen rule and determines it, through `omitCoeff_lawful_iff`
+and `omitCoeff_determines_iff`. `Codec.omitCoeff_zero_decode_gruen_coeff_zero` states the recovered
+coefficient, `c₀ = t − α (c₁ + ⋯ + c_deg)`, and `eqFactored_omitCoeff_zero_lawful` and
+`eqFactored_omitCoeff_zero_determines` state the two facts for the rule of every round of
+`eqFactored`. The survey reports (section 11, item 6) that Binius64 and leanVM send Gruen rounds in
+this wire format. If so, their rounds are the weighted round on `eqFactored` with `omitCoeff 0`.
+Only the round's sum check is then redundant, because the decoded message always satisfies it. The
+final check is essential: it is the check that ties the last claim to `G`.
+
+`ZeroCheckGruen.lean` holds the zero-check on `eqFactored`, next to `zeroCheck` and with names
+that do not clash.
+
+- `G.drawEqFactoredPoint k` draws `τ` as `drawEqPoint` does and outputs `((0, (g, τ)), o)`. Its
+  security comes from that of `drawEqPoint` through `mem_eqFactored_language_iff_eqWeighted`:
+  perfect completeness, and round-by-round soundness with error `k / |R|`.
+- `G.gruenZeroCheckReduction C n` runs the draw, then `G.eqFactored.sumcheckWith C n`, on the
+  protocol `C.gruenZeroCheckReductionProtocol n` with the error
+  `C.gruenZeroCheckReductionRbrError n`. Completeness assumes
+  `hC : ∀ α, C.Lawful (Rule.gruen α)`. The reduction is round-by-round sound, sound with error
+  `n / |R| + n * degG / |R|`, and round-by-round knowledge sound with witness `Unit`, for every
+  codec.
+- `G.gruenZeroCheck C E n` adds the final check `E.eqFactored.finalCheck`, with the same errors
+  (`C.gruenZeroCheckRbrError n`). `gruenZeroCheck_omitCoeff_zero_completeness` instantiates
+  completeness with `omitCoeff 0`.
+
+Tests (`ArkLibTest/ProofSystem/Sumcheck/Relative/Weighted.lean`) run, over `ZMod 7`, the honest
+weighted round, the weighted loop and the Gruen zero-check with the plain codec and with
+`omitCoeff 0`. They check the recovered `c₀` against the honest message, and check that a false
+claim is rejected at fixed challenges: by the plain round, and by the zero-check on a summand that
+does not vanish on the cube. They decode a compressed transcript with `decodeTranscript`, check
+that the compressed loop on it equals the plain loop on the decoded transcript, and read the check
+log and final target through `eval_sumcheckWith_checks` and `sumcheckTarget`. Over `ZMod 2` they
+check the recovery standalone, run the round and the loop directly on a summand with both codecs,
+where the plain round rejects a false claim that `omitCoeff 0` accepts, and run the zero-check.
+
+**Left open by PR 3.** PR 3's completeness theorems assume a codec that is lawful at every
+Gruen rule. The probabilistic completeness of codecs that fail at one value of the eq coordinate,
+such as PR 1b's `evalsOmit` under Gruen's rule, where the omitted node's weight `1 − α` vanishes at
+`α = 1` (section 4.4), is PR 3c, after PRs 1b and 3. Weights on `∞` nodes are PR 5.
 
 The first consumer is a weighted loop and the zero-check on `eqFactored`. Spartan's first
 Sum-check can then move to it, as its own reviewable step (PR 3b), because it changes Spartan's
@@ -597,17 +863,179 @@ transcript and statements:
   row-values block reads `(t, (x, c, _))` and checks `c · (v_A · v_B − v_C) = t`
   (`Spartan/Choreo/RowValues.lean:133-142`). The Gruen block drops `c`. The step needs a draw for
   `eqFactored`, a row-values check without `c` with its zero-error theorem, the zero-check's final
-  evaluation, and new read-back and security statements.
+  evaluation, and new read-back and security statements. PR 3's `drawEqFactoredPoint` is a draw
+  for `eqFactored`.
 - The error ledger becomes `ℓ_m + 2ℓ_m + 1 + 2ℓ_n`, that is `(3ℓ_m + 2ℓ_n + 1) / |R|` (derived,
   section 11). PR 3b either gives it its own expression or changes `Spartan.totalError`, whose
   only user is now the error proof of the Spartan script (`Spartan/Choreo/Security.lean:176-177`).
 
 ### 6.3 Binding order (PR 4)
 
-A summand may present its variables in another order. `oracleSummandRev`, or a general
-`Summand.rename`, presents the oracle polynomial with renamed variables, so that the first round
-binds the last variable. `recordChallenges` gets a variant that prepends. Read-back theorems
-state the final point in each order. These cost no soundness error.
+A summand may present its variables in another order. PR 4 adds the reversed order for plain
+Sum-check, `oracleSummandRev`, and a record of the challenges that prepends,
+`recordChallengesRev`. Read-back theorems state the final point in each order. Neither costs
+soundness error.
+
+**Decision: `oracleSummandRev`, not a general `Summand.rename`.** A `Summand` fixes only its first
+variable: its fields are `fixStmt r` and `fixOracle r`, and `poly_fix` relates them to
+`partialEvalFirst r`. Presenting the variables of an arbitrary summand in another order, while
+keeping its statement and oracle families, would need a fix of another variable, and the
+structure provides none. For example, a summand whose polynomial is `X₀` with two variables left
+and a constant with one variable left can fix its first variable. Fixing its last variable leaves
+`X₀`, which its family with one variable left cannot present. A `Summand.rename` therefore cannot
+be built from the fields of `S` alone. A renaming that also changes the statement or oracle
+families is not excluded, and PR 4 does not attempt it. The reversal lives on the input oracle,
+where fixing the last variable is a virtual oracle with one query. A general binding order for the
+input oracle is possible: a family `pos : (k : ℕ) → Fin (k + 1)` that names the variable the
+round with `k + 1` variables left binds. Section 11 records it as open, because no consumer in
+the survey has been checked to need an order other than first-to-last or last-to-first.
+
+**Polynomials and the virtual oracle.**
+
+```lean
+def reverseVars {k : ℕ} (f : Input R deg k) : Input R deg k :=
+  ⟨CMvPolynomial.rename Fin.rev f.val, _⟩
+theorem eval_reverseVars (f : Input R deg k) (x : Fin k → R) :
+    (reverseVars f).val.eval x = f.val.eval (x ∘ Fin.rev)
+theorem reverseVars_reverseVars (f : Input R deg k) : reverseVars (reverseVars f) = f
+
+def partialEvalLast (r : R) (f : Input R deg (k + 1)) : Input R deg k :=
+  reverseVars ((fixFirstVar r).f (reverseVars f))
+theorem eval_partialEvalLast (r : R) (f : Input R deg (k + 1)) (x : Fin k → R) :
+    (partialEvalLast r f).val.eval x = f.val.eval (Fin.snoc x r)
+
+def fixLastVar (r : R) : OracleMap (input R deg (k + 1)) (input R deg k) where
+  f := partialEvalLast r
+  impl.toFun x := liftM ((input R deg (k + 1)).spec.query (Fin.snoc x r))
+  law f x := (eval_partialEvalLast r f x).symm
+```
+
+`reverseVars` is CompPoly's computable `CMvPolynomial.rename`. Its degree bound and evaluation
+move to Mathlib through `CPoly.fromCMvPolynomial_rename`,
+`MvPolynomial.degreeOf_rename_of_injective` and `MvPolynomial.eval_rename`.
+
+**The reversed summand.**
+
+```lean
+def oracleSummandRev : Summand R deg where
+  Stmt _ := Unit
+  Oracle := input R deg
+  poly _ f := reverseVars f
+  fixStmt _ _ := ()
+  fixOracle r := fixLastVar r
+  poly_fix := -- `reverseVars_reverseVars`
+
+theorem language_oracleSummandRev (k : ℕ) :
+    (oracleSummandRev R deg).language D k = (oracleSummand R deg).language D k
+
+def Summand.FinalEval.oracleSummandRev (deg : ℕ) : (oracleSummandRev R deg).FinalEval
+```
+
+`language_oracleSummandRev` reindexes the sum over the grid by `y ↦ y ∘ Fin.rev`. The loop's
+security theorems then hold for the reversed loop on the language of plain Sum-check, with the
+errors of the plain loop. Each corollary is the general theorem rewritten with
+`language_oracleSummandRev`:
+
+- `oracleSummandRev_sumcheck_completeness [Nontrivial R] (n) (oracle)`: completeness with error
+  `0` from `{q | q.1 ∈ (oracleSummand R deg).language D n}` to the same set at `0`;
+- `oracleSummandRev_sumcheck_rbrSoundness (n)`: error `sumcheckRbrError R deg n`;
+- `oracleSummandRev_sumcheck_soundness (n)`: error `n * deg / |R|`;
+- `oracleSummandRev_sumcheck_rbrKnowledgeSoundness (n)`: witness `Unit`, errors
+  `sumcheckRbrError R deg n`.
+
+The soundness corollaries assume what the loop's soundness theorems assume: `R` is a finite
+commutative semiring satisfying `IsDomain R`, and the challenges are uniform. The final-check
+program of the reversed summand is that of plain Sum-check, one query at the empty point. With no
+variables left, reversing changes nothing.
+
+**Records of the challenges.** `recordChallenges` (existing) appends each challenge to a list in
+the statement. `recordChallengesRev` prepends it:
+
+```lean
+def Summand.recordChallengesRev : Summand R deg where
+  Stmt k := S.Stmt k × List R
+  Oracle := S.Oracle
+  poly x o := S.poly x.1 o
+  fixStmt r x := (S.fixStmt r x.1, r :: x.2)
+  fixOracle := S.fixOracle
+  poly_fix r x o := S.poly_fix r x.1 o
+
+def Summand.FinalEval.recordChallengesRev (E : S.FinalEval) : S.recordChallengesRev.FinalEval
+```
+
+The name says what the record lists: the challenges latest first, the reverse of draw order.
+`FinalEval.recordChallengesRev` takes the summand implicitly, as `FinalEval.recordChallenges`
+does. A caller therefore switches the record order without changing the call.
+The language and fix lemmas, for both records:
+
+- `mem_recordChallenges_language`, `mem_recordChallengesRev_language`: a claim
+  `((t, (x, l)), o)` holds exactly when `((t, x), o)` holds for `S` (by `Iff.rfl`);
+- `fixStmts_recordChallenges`: `S.recordChallenges.fixStmts r (x, l) =
+  (S.fixStmts r x, l ++ List.ofFn r)`;
+- `fixStmts_recordChallengesRev`: `S.recordChallengesRev.fixStmts r (x, l) =
+  (S.fixStmts r x, (List.ofFn r).reverse ++ l)`;
+- `fixOracles_recordChallenges`, `fixOracles_recordChallengesRev` (`@[simp]`): the record has
+  the oracle maps of `S`.
+
+**Read-back theorems.** One statement covers every summand. It is added to `Summand.lean` beside
+`fixOracles`, and the loop version is in `BindingOrder.lean`:
+
+```lean
+theorem Summand.eval_poly_fixStmts_fixOracles (r : Fin k → R) (x : S.Stmt k)
+    (o : (S.Oracle k).Data) :
+    (S.poly (S.fixStmts r x) ((S.fixOracles r).f o)).val.eval Fin.elim0 =
+      (S.poly x o).val.eval r
+theorem Summand.eval_sumcheck_poly (n W c o tr) :
+    (S.poly ((S.sumcheck D n W c).eval o tr).2.1.2 ((S.sumcheck D n W c).eval o tr).2.2).val.eval
+        Fin.elim0 = (S.poly c.2 o).val.eval (sumcheckChallenges R deg n tr)
+```
+
+The first follows from `poly_fix` one variable at a time. The statements below about the two
+summands specialize it. Write `r = sumcheckChallenges R deg n tr` for the challenges in draw
+order. On every transcript, also a rejected one:
+
+- `eval_sumcheck_recordChallenges_point`: the list in the output statement from
+  `(t, (x, l))` is `l ++ List.ofFn r`;
+- `eval_sumcheck_recordChallengesRev_point`: it is `(List.ofFn r).reverse ++ l`;
+- `point_of_verifyWith_eq_some_recordChallenges` and `..._recordChallengesRev`: the same for the
+  output that the verifier accepts;
+- `eval_fixOracles_oracleSummand`, `eval_sumcheck_oracleSummand_data`: the final oracle of the
+  forward loop holds `f(r)` (`eval_poly_fixStmts_fixOracles` with the identity summand);
+- `eval_fixOracles_oracleSummandRev`, `eval_sumcheck_oracleSummandRev_data`: the final oracle of
+  the reversed loop holds `f(r ∘ Fin.rev)` (`eval_poly_fixStmts_fixOracles` with
+  `eval_reverseVars` at no variables and at the input).
+
+Four theorems combine both. Each starts from `(t, ((), []))`, and each states the final oracle
+value `f(p)` and the recorded list:
+
+| Theorem | Point `p` of `f` | Recorded list |
+|---|---|---|
+| `eval_sumcheck_oracleSummand_recordChallenges` | `r` | `List.ofFn p` |
+| `eval_sumcheck_oracleSummand_recordChallengesRev` | `r` | `(List.ofFn p).reverse` |
+| `eval_sumcheck_oracleSummandRev_recordChallenges` | `r ∘ Fin.rev` | `(List.ofFn p).reverse` |
+| `eval_sumcheck_oracleSummandRev_recordChallengesRev` | `r ∘ Fin.rev` | `List.ofFn p` |
+
+A consumer picks the row that matches its binding order and the order in which it writes the
+final point. `List.ofFn_comp_rev` (`List.ofFn (r ∘ Fin.rev) = (List.ofFn r).reverse`, in
+`ArkLib/ToMathlib/List/Basic.lean`) converts between the two ways of writing a reversed point.
+
+**Tests.** Over `ZMod 7` and `{0, 1}`, on `f = 1 + 2x₀ + 3x₁ + x₀x₁` with challenges `3` and `5`:
+
+- The reversed loop sends the messages `4` and `3 + 5X`, accepts `1` with the final claim
+  `f(5, 3) = 0`, and rejects `2`. The forward loop's final claim is `f(3, 5) = 2`.
+- The checked reversed loop (`checkedSumcheck` with `FinalEval.oracleSummandRev`) accepts `1` and
+  rejects `2`.
+- A test replays the honest transcript for `f`, with the claim `1`, against the constant
+  polynomial `1` as the oracle. Both round checks read the same messages and targets and pass, and
+  the loop's verifier accepts with the final claim `0`. The final check compares `0` with `1` and
+  fails. This case therefore fails if the final check is skipped.
+- A query to the final oracle of the reversed loop makes one query to `f`, at `(5, 3)`.
+- Starting with `[6]`, the checked loop over `recordChallengesRev` with
+  `FinalEval.recordChallengesRev` accepts `1` and rejects `2` at the first sum check.
+- From the empty list, `recordChallenges` records `[3, 5]` and `recordChallengesRev` records
+  `[5, 3]` over both summands. From `[6]` they record `[6, 3, 5]` and `[5, 3, 6]`.
+- `example`s instantiate all four rows of the table, `eval_sumcheck_poly`, the language theorem
+  and the soundness corollary.
 
 ### 6.4 Projective grid (PR 5)
 
@@ -773,19 +1201,21 @@ Ring switching then moves to the interaction layer.
 
 ## 9. Plan
 
-The plan has ten numbered steps, plus PR 3b for Spartan's move to the Gruen form and PR 1b if
-the maintainer chooses to split PR 1. Each step is one PR. Each keeps the existing theorems with
-unchanged statements, unless it says otherwise. The consumer is the development each PR unblocks,
+The plan has ten numbered steps, plus PR 1b for the evaluation codecs (section 11, answer 1),
+PR 3b for Spartan's move to the Gruen form and PR 3c for the probabilistic completeness of
+section 4.4. Each step is one PR. Each keeps the existing theorems with unchanged statements,
+unless it says otherwise. The consumer is the development each PR unblocks,
 inside ArkLib or outside it.
 
 | # | PR | Content | Consumer |
 |---|---|---|---|
 | 1 | Codecs, nodes and rules | `Node`, `evalNode`, `Rule`, `Message.ofFn`, `Message.monomial`, `Codec`, `Lawful`, `Determines`; codecs `plain` and `omitCoeff`; `roundWith`, `sumcheckWith`, their security theorems for every codec, and the read-back theorems of section 5.3; tests | Exact round messages for Jolt, WHIR, leanVM plain rounds and Binius64 plain rounds. Inside ArkLib, Spartan and the zero-check are unchanged, which checks compatibility |
-| 1b | Evaluation codecs | `evals ν`, `evalsOmit ν j`, with the interpolation of section 4.4 | An example with a finite rule and `∞` on the wire; Flock (with PR 3); ePrint 2025/1117, 2026/587, 2026/762 (with PR 5) |
+| 1b | Evaluation codecs | `evals ν`, `evalsOmit ν j`, with the interpolation of section 4.4. **Status:** implemented | An example with a finite rule and `∞` on the wire; Flock's round format (with PR 3, and PR 3c for completeness); ePrint 2025/1117, 2026/587, 2026/762 (with PR 5) |
 | 2 | Challenge type | the agreement bound on the image of `ι : Ch ↪ R`, with the ring and two-element cases; then the subset round and loop `roundWithSubset` and `sumcheckWithSubset` with a uniform sampler on `Ch`, beside `roundWith` and `sumcheckWith` for challenges from all of `R` (section 6.1). **Status:** implemented | Montgomery-subset challenges (ePrint 2026/762 §5) |
-| 3 | Weighted rules and the Gruen summand | the weighted language, tail-weight law and honest message of section 6.2; `eqFactored` with its language theorem and `FinalEval`; a weighted loop; the zero-check on `eqFactored` | The zero-check inside ArkLib; Binius64 MLE-check, leanVM eq rounds, Flock zero-check rounds, Jolt's `EqFactored` format |
+| 3 | Weighted rules and the Gruen summand | the weighted language, tail-weight law and honest message of section 6.2; `eqFactored` with its language theorem and `FinalEval`; a weighted loop; the zero-check on `eqFactored`. **Status:** implemented | The zero-check inside ArkLib; Binius64 MLE-check, leanVM eq rounds, Flock zero-check rounds (soundness only, completeness with PR 3c), Jolt's `EqFactored` format |
 | 3b | Spartan on the Gruen form | the draw for `eqFactored`, the row-values check without `c`, Spartan's new read-back and security statements, and its error `(3ℓ_m + 2ℓ_n + 1) / |R|` as a new expression | Spartan (its transcript and error statements change) |
-| 4 | Binding order | `Summand.rename` or `oracleSummandRev`, prepend and append records of challenges, final-point read-back theorems | The point conventions of Jolt (window reversal), Binius64, leanVM and WHIR |
+| 3c | Probabilistic completeness under Gruen's rule | completeness, with a loss of at most `n / |R|` over a uniform eq point, of codecs that fail at one value of the eq coordinate (section 4.4); instantiated for `evalsOmit` | Flock's zero-check rounds with honest completeness |
+| 4 | Binding order | `oracleSummandRev` with `reverseVars`, `partialEvalLast`, `fixLastVar`, its `FinalEval`, `language_oracleSummandRev` and the four security corollaries; `recordChallengesRev` with its `FinalEval`; `eval_poly_fixStmts_fixOracles` for every summand; fix and read-back theorems for both records and both orders (section 6.3). **Status:** implemented. A `Summand.rename` that keeps the statement and oracle families of `S` cannot be built from its fields (section 6.3). A general binding order for the input oracle is open (section 11) | The first-to-last and last-to-first point conventions of Jolt, Binius64, leanVM and WHIR. Jolt's window reversal, a mixed order, is prospective until the open item of section 11 checks it |
 | 5 | Projective grid | `∞` nodes in summand grids with the ring hypothesis of section 5.1, a wrapper for the top coefficient in one variable and its lemmas, the projective `oracleSummand`, the Prop. 3.1 read-back | ePrint 2026/762, Binius64's `{0, ∞}` Sum-check, a WHIR pairing in the monomial basis |
 | 6 | Round views and univariate skip | the view structure with its checked predicate; `Summand.round` as a view; `Summand.skip κ D φ`; the sum-form skip view first; then the zero form with its vector predicate and completeness argument, the eq draw into the slice language, and the skip zero-check with Gruen App. A.4's error | Jolt's uniskip rounds, Binius64's BitAnd zero-check, Flock's zero-check and lincheck |
 | 7 | Batching | `Summand.sum`, the segment handoff of section 6.6, the dummy conventions, a batched block for a fixed instance list with overlapping windows of different degrees, with its security theorems; projective padding (with PR 5) as a separate unit; join-late and leave-early switches after the fixed-list proof | Every Jolt stage, Binius64's padded batches, leanVM's table Sum-check. Inside ArkLib, Spartan's `batchedSummand` could become a `Summand.sum` |
@@ -796,10 +1226,10 @@ inside ArkLib or outside it.
 **Order.** PRs 1 and 4 are independent. PR 2's bound is independent, and its subset variants
 `roundWithSubset` and `sumcheckWithSubset` need PR 1, whose `roundWith` stays the entry point for
 challenges from all of `R`. PR 1b needs PR 1. PR 3 needs PR 1, because the Gruen format omits `c₀`
-through `omitCoeff 0`, and PR 3b needs PR 3. PR 5 needs PR 1. PR 6 needs PRs 1 and 3, and either PR
-1b or CompPoly's interpolation directly. PR 7 needs PR 1, and PR 5 for projective padding. PR 8's
-`claimReduction` needs PR 7. PR 9 needs PR 3. PR 10 needs PR 6 and the decision on D14 section 4,
-and the Basefold stack need not wait for it.
+through `omitCoeff 0`, and PR 3b needs PR 3. PR 3c needs PRs 1b and 3. PR 5 needs PR 1. PR 6 needs
+PRs 1 and 3, and either PR 1b or CompPoly's interpolation directly. PR 7 needs PR 1, and PR 5 for
+projective padding. PR 8's `claimReduction` needs PR 7. PR 9 needs PR 3. PR 10 needs PR 6 and the
+decision on D14 section 4, and the Basefold stack need not wait for it.
 
 ## 10. Fit with ArkLib's rules, and risks
 
@@ -857,7 +1287,8 @@ until a PR that relies on one of them checks it.
    cites.
 6. The facts about Jolt, Binius64, old Binius, leanVM, WHIR and Flock, and their file and line
    citations, come from subagent reads at the pinned commits. The survey did not reopen each
-   line. Sections 3, 4 and 9 of this record use them for the codec table and the consumers.
+   line. Sections 3, 4 and 9 of this record use them for the codec table and the consumers, and
+   section 6.2 uses them for the wire format of the Gruen rounds of Binius64 and leanVM.
 7. Flock's recovery `G(0) = (C + rᵢ · G(1)) / (1 + rᵢ)` reads `rᵢ` as the round's eq coordinate,
    from the form of the identity. The subagent did not state it.
 8. What leanVM's specification means by "back-loaded", in terms of offsets, is not established.
@@ -881,3 +1312,13 @@ until a PR that relies on one of them checks it.
     messages provide their part.
 14. The claim that Jolt's book is stale on the round format rests on a subagent's comparison of
     `appendix/sumcheck.md:16` with the code.
+15. **A general binding order for the input oracle.** `oracleSummandAt pos`, with `pos : (k : ℕ) →
+    Fin (k + 1)` the variable that the round with `k + 1` variables left binds, would cover every
+    order: `pos k = 0` is `oracleSummand` and `pos k = Fin.last k` is `oracleSummandRev`. Its
+    summand renames `f` along the permutation that the positions define, and its `poly_fix` needs a
+    CompPoly lemma that `partialEvalFirst` commutes with that renaming. PR 4 does not add it. A
+    mixed order cannot run as two loops instead, because the loop always ends at level `0` (section
+    6.6). The survey names a "window reversal" in Jolt. The survey did not record which variables
+    each of Jolt's, Binius64's, leanVM's and WHIR's sum-checks binds first, and this PR did not
+    check it (section 11, item 6). The first consumer that needs an order other than first-to-last
+    or last-to-first should add `oracleSummandAt`.
