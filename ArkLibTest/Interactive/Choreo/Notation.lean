@@ -971,6 +971,16 @@ example : pairPP = (fun x => withInputOracles fun f =>
       OracleScript ℕ natSlot.bundle ℕ (natSlot.bundle.sum natSlot.bundle) pairProto) :=
   rfl
 
+/-- `pairPP` with redundant parentheses around its tuple. -/
+def pairParenPP : OracleScript ℕ natSlot.bundle ℕ (natSlot.bundle.sum natSlot.bundle) pairProto :=
+  protocol
+    input x, oracles f
+    prover sends oracle g : ℕ → ℕ := fun q => f q + x
+    output x, oracles ((f, g))
+
+/-- Ordinary parentheses around a tuple change nothing. -/
+example : pairParenPP = pairPP := rfl
+
 /-- The protocol of `triplePP`: two oracle messages `ℕ → ℕ`. -/
 abbrev tripleProto : OracleProtocol :=
   OracleProtocol.oracle (ℕ → ℕ) inferInstance
@@ -997,6 +1007,42 @@ example : triplePP = (fun x => withInputOracles fun f =>
         Choreo.finish ((OracleMap.weaken f).pair ((OracleMap.weaken g).pair (OracleMap.weaken h)))
           (VerifierComp.query h (1 : ℕ) >>= fun (a : ℕ) => pure (x + a)) :
       OracleScript ℕ natSlot.bundle ℕ (natSlot.bundle.sum (natSlot.bundle.sum natSlot.bundle))
+        tripleProto) :=
+  rfl
+
+/-- `triplePP` with its tuple written as a nested pair `(f, (g, h))`. -/
+def tripleNestedPP :
+    OracleScript ℕ natSlot.bundle ℕ (natSlot.bundle.sum (natSlot.bundle.sum natSlot.bundle))
+      tripleProto :=
+  protocol
+    input x, oracles f
+    prover sends oracle g : ℕ → ℕ := fun q => f q + x
+    prover sends oracle h : ℕ → ℕ := fun q => 2 * g q
+    verifier queries a : ℕ := h (1 : ℕ)
+    output x + a, oracles (f, (g, h))
+
+/-- A component of a tuple may itself be a tuple: `(f, (g, h))` is the tuple `(f, g, h)`. -/
+example : tripleNestedPP = triplePP := rfl
+
+/-- The three handles of `triplePP` grouped to the left, `((f, g), h)`. -/
+def tripleLeftPP :
+    OracleScript ℕ natSlot.bundle ℕ ((natSlot.bundle.sum natSlot.bundle).sum natSlot.bundle)
+      tripleProto :=
+  protocol
+    input x, oracles f
+    prover sends oracle g : ℕ → ℕ := fun q => f q + x
+    prover sends oracle h : ℕ → ℕ := fun q => 2 * g q
+    output x, oracles ((f, g), h)
+
+/-- The tuple `((f, g), h)` expands to the left-nested pair of the weakened handles. -/
+example : tripleLeftPP = (fun x => withInputOracles fun f =>
+    Choreo.sendOracle (ℕ → ℕ) inferInstance
+      (fun w data => let f := (OracleMap.weaken f).f data; pure (fun q => f q + x, w)) fun g =>
+    Choreo.sendOracle (ℕ → ℕ) inferInstance
+      (fun w data => let g := (OracleMap.weaken g).f data; pure (fun q => 2 * g q, w)) fun h =>
+        Choreo.finish (((OracleMap.weaken f).pair (OracleMap.weaken g)).pair (OracleMap.weaken h))
+          (pure x) :
+      OracleScript ℕ natSlot.bundle ℕ ((natSlot.bundle.sum natSlot.bundle).sum natSlot.bundle)
         tripleProto) :=
   rfl
 

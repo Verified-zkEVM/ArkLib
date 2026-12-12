@@ -55,7 +55,9 @@ witness), and `data` is the data of the oracles in scope.
   `(OracleMap.weaken M₁).pair (… ((OracleMap.weaken Mₖ₋₁).pair (OracleMap.weaken Mₖ)))`
   (`OracleMap.pair`). If `Mᵢ` maps to the bundle `Bᵢ`, the output oracles are
   `B₁.sum (… (Bₖ₋₁.sum Bₖ))`. The script `output x, oracles (o, Z)` thus keeps the input oracles
-  `o` and adds the oracle `Z`. A parenthesized single map `(M)` is the map `M`.
+  `o` and adds the oracle `Z`. A parenthesized single map `(M)` is the map `M`. Ordinary
+  parentheses around a tuple are ignored, and a component may itself be a tuple, read by the same
+  rule: `(f, (g, h))` gives the same map as `(f, g, h)`, and `((f, g), h)` a left-nested pair.
 
 In this module, a *move* is a `prover sends`, `verifier sends challenge`, `run` or `repeat` line.
 The final computation is the suffix of the block after its last move, which ends in the `output`
@@ -347,8 +349,10 @@ as stated above.
   `OracleMap.comp_id` shows that this changes no map, but the script is then not equal by `rfl` to
   the one with `oracles (o, Z)`.
 * The macro detects a tuple by its syntax, `(M₁, …, Mₖ)` with `k ≥ 2`, in the `oracles` clause of
-  the `output` line and in the `using` clause. An `OracleMap` is not a product, and a tuple in
-  these clauses could not elaborate before the notation accepted it.
+  the `output` line and in the `using` clause. It ignores ordinary parentheses around a tuple and
+  reads each component by the same rule, so that a component may itself be a tuple. An
+  `OracleMap` is not a product, and a tuple in these clauses could not elaborate before the
+  notation accepted it.
 -/
 
 @[expose] public section
@@ -606,17 +610,26 @@ private meta def proverFun (oracles : Array Ident) (wit : Ident) (uses : Syntax)
       body ← `(let $n := (OracleMap.weaken $n).f data; $body)
   `(fun $wit data => $body)
 
+/-- The term inside the ordinary parentheses around `M`, or `M` itself. A type ascription
+`(M : T)` is not an ordinary parenthesis and stays. -/
+private meta partial def stripParens (M : Term) : Term :=
+  match M with
+  | `(($M')) => stripParens M'
+  | _ => M
+
 /-- The oracle map of the `oracles` clause of an `output` line or of the `using` clause of a `run`
 line, moved to the current scope. A tuple `(M₁, …, Mₖ)` of `k ≥ 2` maps gives the right-nested
-pair of the moved maps, `(OracleMap.weaken M₁).pair (… (OracleMap.weaken Mₖ))`. Any other term
-`M`, including a parenthesized `(M)`, gives `OracleMap.weaken M`. -/
-private meta def weakenMap (M : Term) : MacroM Term := do
-  match M with
+pair `M₁'.pair (… Mₖ')` of its components, each read by the same rule. Hence `(f, (g, h))` gives
+the same map as `(f, g, h)`, and `((f, g), h)` gives a left-nested pair. Ordinary parentheses
+around a tuple are ignored. Any other term `M`, including a parenthesized `(M)`, gives
+`OracleMap.weaken M`, with the parentheses kept. -/
+private meta partial def weakenMap (M : Term) : MacroM Term := do
+  match stripParens M with
   | `(($M₁, $Ms,*)) =>
     let Ms : Array Term := #[M₁] ++ Ms.getElems
-    let mut acc ← `(OracleMap.weaken $(Ms.back!))
+    let mut acc ← weakenMap Ms.back!
     for Mi in Ms.pop.reverse do
-      acc ← `(OracleMap.pair (OracleMap.weaken $Mi) $acc)
+      acc ← `(OracleMap.pair $(← weakenMap Mi) $acc)
     return acc
   | _ => `(OracleMap.weaken $M)
 
