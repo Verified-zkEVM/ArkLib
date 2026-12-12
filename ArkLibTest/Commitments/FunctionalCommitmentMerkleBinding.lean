@@ -25,7 +25,8 @@ A variant adversary runs one hash query in the terminal action of its first open
 query bound must count that query. The bound holds with `b = 1`, and the query bound with `b = 0`
 is false.
 
-The executable check runs the plain game with two fixed hash tables and prints the outcome.
+A kernel check shows that the plain game with the constant hash `false` ends in a win. The
+executable check runs the plain game with two fixed hash tables and prints the outcome.
 -/
 
 open OracleComp OracleSpec Interactive Interaction FunctionalCommitment BinaryTree
@@ -66,6 +67,22 @@ example : merkle.fixedClaimBindingAdvantage (pure ∅) (spec Bool).randomOracle
   refine (Merkle.fixedClaimBindingAdvantage_le_birthday Bool s 2 0 _ forgery
     forgery_queryBound).trans_eq ?_
   simp
+
+/-- The plain game against `plain` with the constant hash `false`. The handler answers coin
+queries with `0`. The game makes no coin query. -/
+private def constFalseOutcome : BindingOutcome (Merkle.leafInterface Bool s) 2 :=
+  simulateQ (⟨fun | .inl n => (0 : Fin (n + 1)) | .inr _ => false⟩ :
+      QueryImpl (unifSpec + spec Bool) Id)
+    (plainFixedClaimBindingGame (pure ⟨⟩) (Merkle.check Bool s) 2 plain)
+
+/-- With the constant hash `false`, `plain` wins: both openings accept, and no leaf data gives
+the left leaf both values `false` and `true`. -/
+example : constFalseOutcome.Wins := by
+  refine ⟨rfl, ?_⟩
+  rintro ⟨d, h⟩
+  have h0 : d.get left = false := h 0
+  have h1 : d.get left = true := h 1
+  exact Bool.false_ne_true (h0.symm.trans h1)
 
 /-! ### A hash query in a terminal action -/
 

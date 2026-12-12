@@ -481,11 +481,12 @@ home_page/            site assets and assembled website root
   - `FunctionalCommitment/` holds functional commitments on the interaction layer. `Basic` defines
     the interface `FunctionalCommitment`, whose openings are interaction-layer protocols over a
     shared oracle. `Security` defines adaptive correctness and fixed-claim binding as executable
-    games. `OneMessage` builds a scheme with a single-proof opening and reduces its binding game
-    to a plain game. `Merkle` presents VCVio's inductive Merkle tree as an instance in the random
+    games. `OneMessage` builds a scheme with a single-proof opening and reduces its binding game to
+    a plain game. `Merkle` presents VCVio's inductive Merkle tree as an instance in the random
     oracle model, and `MerkleBinding` bounds its fixed-claim binding advantage by a birthday bound
-    on the hash queries of the game. The KZG instance lives in `Functional/KZG/`. New clients of the interaction
-    layer use this interface. `Commitment.Scheme` remains for legacy clients such as Hachi.
+    on the hash queries of the game. The KZG instance lives in `Functional/KZG/`. New clients of the
+    interaction layer use this interface. `Commitment.Scheme` remains for legacy clients such as
+    Hachi.
 - KZG commitment-scheme modules live under `ArkLib/Commitments/Functional/KZG/`. The scheme uses
   VCVio's additive conventions: a field `F`, `F`-modules `G₁`, `G₂`, `Gₜ` and a bilinear pairing.
   `Basic` holds the keys, `keygen`, the computable commitment, opening and verification, and the
