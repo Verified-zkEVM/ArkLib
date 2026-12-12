@@ -21,7 +21,13 @@ and the prover knows a square root `w` of `x`. The prover first sends `w` as an 
 4. Round-by-round knowledge soundness of the toy protocol, from that of `attachWitness`, the
    challenge step's soundness (`Choreo.rbrKnowledgeSoundness_of_rbrSoundness`) and
    `Choreo.rbrKnowledgeSoundness_bind`.
-5. The new theorems use only the standard axioms.
+5. A script that reads a parameter from its input. For a fixed scale `a`, `scaleStep a` sends a
+   challenge and maps the claim `c` to `a * c + a`, which is not symmetric in `a` and `c`. The
+   script `readScale` reads `a` from its input `(a, c)` and runs `scaleStep a` on `c`. Its
+   round-by-round knowledge soundness follows from that of `scaleStep a` for every `a`, by
+   `Choreo.rbrKnowledgeSoundness_comap` and `Choreo.rbrKnowledgeSoundness_param`. The input
+   relation depends on `a`.
+6. The new theorems use only the standard axioms.
 -/
 
 open Interactive Interactive.Choreo Interaction OracleComp PFunctor
@@ -121,7 +127,59 @@ theorem toy_rbrKnowledgeSoundness
     (attachWitness_rbrKnowledgeSoundness (L := committedLang) (fun _ _ _ h => h) draw₁)
     (rbrKnowledgeSoundness_of_rbrSoundness (challengeStep_rbrSoundness draw₂))
 
-/-! ### 5. Axioms -/
+/-! ### 5. A script that reads a parameter from its input -/
+
+/-- The claims about the witness oracle for the scale `a`: the oracle holds a square root of
+`a * c + a`, for the claim `c`. -/
+def scaledLang (a : F) : Set (OracleVerifier.Output F (Committed F)) :=
+  {o | o.2.2 * o.2.2 = a * o.1 + a}
+
+/-- The step for a fixed scale `a`: the verifier sends a challenge `r`, and the output statement
+is `a * c + a` for the claim `c`, with `r`. -/
+def scaleStep (a : F) : OracleScript F (Committed F) (F × F) (Committed F)
+    (OracleProtocol.challenge F OracleProtocol.done) :=
+  protocol
+    input c, oracles M
+    verifier sends challenge r : F
+    output (a * c + a, r), oracles M
+
+/-- The script that reads the scale `a` from its input `(a, c)`. -/
+def readScale : OracleScript (F × F) (Committed F) (F × F) (Committed F)
+    (OracleProtocol.challenge F OracleProtocol.done) :=
+  protocol
+    input (a, c), oracles M
+    verifier sends challenge r : F
+    output (a * c + a, r), oracles M
+
+/-- `readScale` runs `scaleStep a` on `c`, for the scale `a` of its input `(a, c)`. -/
+example : readScale (F := F) = fun x => scaleStep x.1 x.2 :=
+  rfl
+
+/-- For every scale `a`, `scaleStep a` is round-by-round sound with error `0` from `scaledLang a`
+to `outLang`: the output claim is in `outLang` exactly when the input claim is in
+`scaledLang a`. -/
+theorem scaleStep_rbrSoundness (a : F)
+    (draw : QueryImpl (challengeSpec oracleRoles (OracleProtocol.challenge F OracleProtocol.done))
+      ProbComp) :
+    (oracleVerifier (scaleStep a)).rbrSoundness (scaledLang a) outLang draw 0 :=
+  RBRSoundnessTree.oracleVerifier_rbrSoundness _ _ _ _ _ fun x hx =>
+    .oracleChallenge (fun _ => False) (fun _ => by simp) fun r =>
+      .done fun _ hacc => hx ((oracleVerifier_validAcceptance_iff _ x.1 x.2 _ _).mp hacc).2
+
+/-- **Round-by-round knowledge soundness of `readScale`**, with witness `Unit` and error `0`. The
+input relation holds at `((a, c), M)` when `(c, M) ∈ scaledLang a`, and the output relation when
+the output claim is in `outLang`. -/
+theorem readScale_rbrKnowledgeSoundness
+    (draw : QueryImpl (challengeSpec oracleRoles (OracleProtocol.challenge F OracleProtocol.done))
+      ProbComp) :
+    (oracleVerifier (readScale (F := F))).rbrKnowledgeSoundnessOfNodes
+      (fun x (_ : Unit) => (x.1.2, x.2) ∈ scaledLang x.1.1)
+      (fun _ _ out (_ : Unit) => out ∈ outLang) draw 0 := by
+  have h (a : F) := rbrKnowledgeSoundness_comap (scaleStep a) (Prod.snd : F × F → F)
+    (rbrKnowledgeSoundness_of_rbrSoundness (scaleStep_rbrSoundness a draw))
+  exact rbrKnowledgeSoundness_param (fun a (x : F × F) => scaleStep a x.2) Prod.fst h
+
+/-! ### 6. Axioms -/
 
 run_cmd do
   for decl in [``Interactive.rbrKnowledgeSoundnessOfNodes_of_rbrSoundness,
@@ -135,11 +193,16 @@ run_cmd do
       ``Interactive.Choreo.rbrKnowledgeSoundness_repeatDown,
       ``Interactive.Choreo.rbrKnowledgeSoundness_repeatDown_uniform,
       ``Interactive.Choreo.rbrKnowledgeSoundness_of_rbrSoundness,
+      ``Interactive.rbrKnowledgeSoundness_comap,
+      ``Interactive.Choreo.rbrKnowledgeSoundness_comap,
+      ``Interactive.Choreo.rbrKnowledgeSoundness_param,
       ``Interactive.Choreo.attachWitness_perfectlyComplete,
       ``Interactive.Choreo.attachWitness_rbrKnowledgeSoundness,
       ``Choreo.KnowledgeTests.commitStep_perfectlyComplete,
       ``Choreo.KnowledgeTests.challengeStep_rbrSoundness,
-      ``Choreo.KnowledgeTests.toy_rbrKnowledgeSoundness] do
+      ``Choreo.KnowledgeTests.toy_rbrKnowledgeSoundness,
+      ``Choreo.KnowledgeTests.scaleStep_rbrSoundness,
+      ``Choreo.KnowledgeTests.readScale_rbrKnowledgeSoundness] do
     for ax in ← Lean.collectAxioms decl do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "unexpected axiom {ax} in {decl}"

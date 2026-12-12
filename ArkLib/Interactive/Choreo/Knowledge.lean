@@ -55,6 +55,11 @@ the two: the first step is knowledge sound, and the rest are sound.
 * `Choreo.rbrKnowledgeSoundness_repeatUp_uniform`: the same with uniform samplers.
 * `Choreo.rbrKnowledgeSoundness_repeatDown`, `Choreo.rbrKnowledgeSoundness_repeatDown_uniform`:
   the same for a loop that counts down, where round `k` goes from `rel (k + 1)` to `rel k`.
+* `Choreo.rbrKnowledgeSoundness_comap`: round-by-round knowledge soundness of `fun x => s (f x)`
+  from that of `s`, with the relations read at the statement `f x`.
+* `Choreo.rbrKnowledgeSoundness_param`: round-by-round knowledge soundness of a script
+  `fun x => S (param x) x` that reads a parameter from its input statement and runs a script that
+  depends on it, from that of `S r` for every parameter `r`.
 * `Choreo.rbrKnowledgeSoundness_of_rbrSoundness`: round-by-round soundness of a script gives
   round-by-round knowledge soundness with witness `Unit`, with the same sampler and errors.
 
@@ -71,6 +76,14 @@ which binds the last round to the tail, and the proof of its local bound is the 
 named composite. The proof of `rbrKnowledgeSoundness_repeatDown` is the induction of
 `rbrKnowledgeSoundness_repeatUp` with the first round bound to the rest, as `Choreo.repeatDown`
 is defined. It has no named state function yet.
+
+`rbrKnowledgeSoundness_comap` and `rbrKnowledgeSoundness_param` are the two cases of
+`Interactive.rbrKnowledgeSoundness_comap`. The verifier of `fun x => S (param x) x` at the
+statement `x` is the verifier of `S (param x)` at `x`, by definition. The knowledge state function
+may depend on the statement, and the proof uses the state function of `S (param x)` at `x`. The
+protocol, the sampler and the errors must be the same for every parameter. A script such as
+`fun (s, r) => S r (s, ![])` combines the two lemmas: `rbrKnowledgeSoundness_param` with the
+parameter `Prod.snd`, applied to `rbrKnowledgeSoundness_comap` for each `r`.
 
 ## References
 
@@ -530,6 +543,49 @@ theorem rbrKnowledgeSoundness_repeatDown_uniform (n : ℕ) {q : OracleProtocol}
     htail
 
 end repeatDown
+
+/-! ### Statement maps and parameters -/
+
+section comap
+
+variable {In Out : OracleBundle} {StmtIn P Q StmtOut : Type} {p : OracleProtocol}
+  {draw : QueryImpl (challengeSpec oracleRoles p) ProbComp} {ε : ChallengeNode oracleRoles p → ℝ≥0∞}
+
+/-- **Round-by-round knowledge soundness of a script after a statement map.** If the verifier of
+`s` is round-by-round knowledge sound from `relIn` to `relOut`, the verifier of `fun x => s (f x)`
+is round-by-round knowledge sound with the same sampler and errors. Its relations are `relIn` and
+`relOut` at the statement `f x`, with the same input oracle data. -/
+theorem rbrKnowledgeSoundness_comap {StmtIn' : Type}
+    (s : StmtIn → Choreo .oracle (.base In) Out P Q StmtOut p) (f : StmtIn' → StmtIn)
+    {WitIn : StmtIn × In.Data → Type} {W : StmtIn × In.Data → OracleTranscript p → Type}
+    {relIn : (stmt : StmtIn × In.Data) → WitIn stmt → Prop}
+    {relOut : (stmt : StmtIn × In.Data) → (tr : OracleTranscript p) →
+      OracleVerifier.Output StmtOut Out → W stmt tr → Prop}
+    (h : (oracleVerifier s).rbrKnowledgeSoundnessOfNodes relIn relOut draw ε) :
+    (oracleVerifier fun x => s (f x)).rbrKnowledgeSoundnessOfNodes
+      (fun (x : StmtIn' × In.Data) w => relIn (f x.1, x.2) w)
+      (fun (x : StmtIn' × In.Data) tr out w => relOut (f x.1, x.2) tr out w) draw ε :=
+  Interactive.rbrKnowledgeSoundness_comap (fun _ => ()) (fun x : StmtIn' × In.Data => (f x.1, x.2))
+    fun _ => h
+
+/-- **Round-by-round knowledge soundness of a script that reads a parameter from its input.** Let
+`S r` be a script for each parameter `r`, on one protocol `p`. For every `r`, let the verifier of
+`S r` be round-by-round knowledge sound from `relIn r` to `relOut r`, with one sampler and one
+error for all `r`. The script `fun x => S (param x) x` reads the parameter `param x` from its
+input statement and runs `S (param x)`. Its verifier is round-by-round knowledge sound from
+`relIn (param x)` to `relOut (param x)` at each input `x`, with the same sampler and errors. -/
+theorem rbrKnowledgeSoundness_param {ρ : Type*}
+    (S : ρ → StmtIn → Choreo .oracle (.base In) Out P Q StmtOut p) (param : StmtIn → ρ)
+    {WitIn : ρ → StmtIn × In.Data → Type} {W : ρ → StmtIn × In.Data → OracleTranscript p → Type}
+    {relIn : (r : ρ) → (stmt : StmtIn × In.Data) → WitIn r stmt → Prop}
+    {relOut : (r : ρ) → (stmt : StmtIn × In.Data) → (tr : OracleTranscript p) →
+      OracleVerifier.Output StmtOut Out → W r stmt tr → Prop}
+    (h : ∀ r, (oracleVerifier (S r)).rbrKnowledgeSoundnessOfNodes (relIn r) (relOut r) draw ε) :
+    (oracleVerifier fun x => S (param x) x).rbrKnowledgeSoundnessOfNodes
+      (fun (x : StmtIn × In.Data) => relIn (param x.1) x) (fun x => relOut (param x.1) x) draw ε :=
+  Interactive.rbrKnowledgeSoundness_comap (fun x => param x.1) id h
+
+end comap
 
 /-! ### Knowledge from soundness, for witness `Unit` -/
 
