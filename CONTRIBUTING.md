@@ -218,6 +218,48 @@ Use acceptance examples with satisfiable hypotheses that exercise the claimed be
 error bound is intended to be nontrivial, include an instance with error below one. Exercise a
 boundary or a necessary hypothesis when that distinguishes the intended statement from a weaker one.
 
+### Algorithmic Implementations
+
+Provers, verifiers, extractors, simulators, security reductions, and other algorithmic
+constructions must describe their computational steps at the stated level of abstraction.
+Make the control flow, data transformations, state updates, and oracle or sampling operations
+explicit. Do not replace those steps with classical existence tests and witness selection.
+For example:
+
+```lean
+noncomputable def chooseByExistence {α : Type} (property : α → Prop) : Option α := by
+  classical
+  exact if h : ∃ x, property x then
+    some (Classical.choose h)
+  else
+    none
+```
+
+This specifies an output satisfying `property` when one exists. It does not implement the
+construction that produces that output. The same restriction applies to classical
+unique-existence tests (`∃!`), `Exists.choose`, and equivalent shortcuts in helpers or instances.
+It covers all computational steps, including parsing, inversion, sampling, and branch decisions.
+
+A definition may be `noncomputable` in Lean and still satisfy this requirement. For example,
+a construction can explicitly traverse a transcript and update a table while using a
+noncomputable mathematical representation or probability model. Identify the source of
+noncomputability and check whether the algorithm's steps are present. Neither the keyword nor
+`Classical.choice` in an axiom report answers that question. Code generation is governed
+separately by the [computability policy](#computability).
+
+Generic constructions may take operations such as parsers or samplers as parameters with
+correctness laws. Identify these assumptions and the oracle access permitted by the model.
+A helper that selects an answer from an existence proof does not implement the operation merely
+because it has a name and a correctness theorem.
+
+Classical reasoning is permitted in proofs and mathematical specifications. Keep the
+specification distinct from the algorithmic construction and prove the contract needed by
+its consumers, such as a relation or probability law. Equality with an arbitrary classically
+chosen witness is not required unless the claimed result needs it.
+
+This requirement does not impose an efficiency bound. An explicit exhaustive algorithm can
+satisfy it; running-time and other resource bounds are separate obligations.
+
 ### Computability
 
 Make definitions computable wherever possible. Protocols, provers, verifiers, encoders,

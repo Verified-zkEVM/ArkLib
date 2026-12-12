@@ -104,16 +104,22 @@ follows it. A green build does not check these rules, so check them yourself:
 4. **Reuse**: find repeated arguments and existing library facts. Move each general lemma to the
    module of its mathematics. Keep the strength, the hypotheses, and the axiom boundaries of each
    theorem. Test the public interface with a real caller and satisfiable hypotheses.
-5. **Computability**: apply the [computability policy](../../CONTRIBUTING.md#computability), and
+5. **Algorithmic implementation**: apply the
+   [algorithmic implementation policy](../../CONTRIBUTING.md#algorithmic-implementations).
+   Trace the claimed construction through its helpers and instances. Check that its
+   computational steps are explicit and that classical existence/choice shortcuts do not
+   replace them. Identify assumed operations and the correctness contract used by the theorem.
+   A `noncomputable` marker alone is not a violation; review Lean executability separately below.
+6. **Computability**: apply the [computability policy](../../CONTRIBUTING.md#computability), and
    use [`make-computable.md`](make-computable.md) to sort the blockers. Protocols and functions
    that calculate values must run. From an ordinary caller, run concrete examples with known
    results. Include success, failure, and boundary cases, and record the results. An admitted
    body can produce code that panics.
-6. **Performance**: measure before you change a proof for speed. Use the build timings or the Lean
+7. **Performance**: measure before you change a proof for speed. Use the build timings or the Lean
    profiler to find the slow declaration and tactic. Compare the times on the same workload. Do
    not expand a stable terminal `simp` into a `simp only` list. A shorter proof is not always
    faster.
-7. **Markdown tables**: when you edit a statement table, follow the
+8. **Markdown tables**: when you edit a statement table, follow the
    [rendering check](../wiki/blueprint-and-citations.md#knowledge-base-mapping). A blank line ends
    a table, and the link and metadata checks do not find that.
 
