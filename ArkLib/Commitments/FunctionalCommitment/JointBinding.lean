@@ -11,9 +11,28 @@ public import ArkLib.Interactive.Composition
 /-!
 # Function binding for functional commitments
 
-The adversary sends each claim after it has seen the challenges from all preceding openings.
-One prover controls the resulting interaction. The verifier checks the claims in order after
-the last opening. Its oracle calls therefore cannot influence the prover's later claims.
+A joint adversary chooses one commitment and one prover for a chain of `L` openings.
+The prover sends each claim before its opening and can use challenges from earlier openings
+to choose later claims. The verifier checks the openings in order after the last interaction.
+Its oracle calls therefore cannot influence the prover's choices.
+
+The game returns a `BindingOutcome` with the claims and a flag indicating whether the verifier
+accepted every opening. The adversary wins if the verifier accepted every opening and no data
+answers all the claims. Even for `L = 0`, the game runs the prover's terminal action.
+
+## Comparison with fixed-claim binding
+
+Each translation preserves the game and the advantage for each adversary. To transfer a bound,
+the target class of the translation must contain every translated adversary from the source
+class.
+
+* `FunctionBinding.toFixedClaimBinding` applies when the joint class contains `A.toJoint` for
+  every adversary `A` in the fixed-claim class.
+* `FixedClaimBinding.toFunctionBinding` requires `h : FC.NoOpeningChallenges` and a fixed-claim
+  class that contains `A.toFixedClaim h` for every adversary `A` in the joint class.
+
+Unrestricted classes satisfy both containment conditions. For these classes the predicates
+are equivalent under `NoOpeningChallenges`, which holds for every one-message opening.
 -/
 
 @[expose] public section
@@ -81,11 +100,11 @@ def decision (pp : FC.PP) (cm : FC.Cm) (o : Opening FC) :
     OracleComp (unifSpec + ambient) Bool :=
   Option.isSome <$> ((FC.verifier o.1.1).liftAmbient.verify (pp, cm, o.1.2) o.2).run
 
-/-- The verifier checks every recorded opening before the game tests consistency. -/
-noncomputable def checkOpenings {L : ℕ} (pp : FC.PP) (cm : FC.Cm)
-    (os : Fin L → Opening FC) : OracleComp (unifSpec + ambient) Bool := do
+/-- The verifier checks every opening in order and reports the claims and joint verdict. -/
+def checkOpenings {L : ℕ} (pp : FC.PP) (cm : FC.Cm)
+    (os : Fin L → Opening FC) : OracleComp (unifSpec + ambient) (BindingOutcome I L) := do
   let verdicts ← Fin.mOfFn L fun i => decision FC pp cm (os i)
-  return decide (∀ i, verdicts i = true) && noConsistentData (fun i => (os i).1)
+  return ⟨fun i => (os i).1, decide (∀ i, verdicts i = true)⟩
 
 end JointBinding
 
@@ -94,24 +113,24 @@ open JointBinding
 /-- The adversary runs its prover once. After the full transcript is available, the verifier
 checks every opening in index order. The adversary wins if all openings pass and no data agrees
 with every claim. Even an empty chain runs the prover's terminal action. -/
-noncomputable def functionBindingGame (chal : FC.ChallengeSampler) (L : ℕ)
-    (A : FC.JointAdversary L) : OracleComp (unifSpec + ambient) Bool := do
+def functionBindingGame (chal : FC.ChallengeSampler) (L : ℕ)
+    (A : FC.JointAdversary L) : OracleComp (unifSpec + ambient) (BindingOutcome I L) := do
   let pp ← FC.setup
   let (cm, P) ← A pp
   let os ← collect FC chal L P
   checkOpenings FC pp cm os
 
 /-- The experiment interprets the game using the shared oracle state that `init` samples. -/
-noncomputable def functionBindingExperiment {σ : Type} (init : ProbComp σ)
+def functionBindingExperiment {σ : Type} (init : ProbComp σ)
     (impl : QueryImpl ambient (StateT σ ProbComp)) (chal : FC.ChallengeSampler) (L : ℕ)
-    (A : FC.JointAdversary L) : ProbComp Bool :=
+    (A : FC.JointAdversary L) : ProbComp (BindingOutcome I L) :=
   runGame init impl (FC.functionBindingGame chal L A)
 
-/-- The advantage measures the probability that the adversary wins. -/
+/-- The probability that the joint adversary wins, as defined by `BindingOutcome.Wins`. -/
 noncomputable def functionBindingAdvantage {σ : Type} (init : ProbComp σ)
     (impl : QueryImpl ambient (StateT σ ProbComp)) (chal : FC.ChallengeSampler) (L : ℕ)
     (A : FC.JointAdversary L) : ℝ≥0∞ :=
-  Pr{let b ← FC.functionBindingExperiment init impl chal L A}[b = true]
+  Pr{let o ← FC.functionBindingExperiment init impl chal L A}[o.Wins]
 
 /-- Every joint adversary in `Adv` wins with probability at most `ε`. -/
 def FunctionBinding {σ : Type} (init : ProbComp σ) (impl : QueryImpl ambient (StateT σ ProbComp))
@@ -134,12 +153,15 @@ def FixedClaimAdversary.toJoint {L : ℕ} (A : FC.FixedClaimAdversary L) : FC.Jo
 
 namespace JointBinding
 
+/-- Run the opening prover for one fixed claim against the challenge sampler. -/
 private abbrev openingRun (chal : FC.ChallengeSampler) (c : FC.Claim) :=
   TwoParty.Lens.run (FC.openProtocolSpec c.1) c.2.2 (sampler plainRoles _ (openingDraw FC chal c.1))
 
+/-- Pair a fixed claim with its opening transcript. -/
 private abbrev recorded (c : FC.Claim) (tr : Transcript (FC.openProtocolSpec c.1)) :
     Opening FC := ⟨⟨c.1, c.2.1⟩, tr⟩
 
+/-- The chained prover runs the fixed opening provers in order before invoking `g`. -/
 private theorem run_fixedProver_bind {β : Type} (chal : FC.ChallengeSampler) :
     ∀ (L : ℕ) (cs : Fin L → FC.Claim)
       (g : (Fin L → Opening FC) → OracleComp (unifSpec + ambient) β),
@@ -180,7 +202,8 @@ private theorem run_fixedProver_bind {β : Type} (chal : FC.ChallengeSampler) :
 end JointBinding
 
 /-- The joint game against a fixed adversary runs exactly the fixed-claim game, including all
-challenge draws and ambient queries. -/
+challenge draws and ambient queries. To transfer a joint bound, the joint class must contain
+the translations of all adversaries in the fixed-claim class. -/
 theorem functionBindingGame_toJoint (chal : FC.ChallengeSampler) (L : ℕ)
     (A : FC.FixedClaimAdversary L) :
     FC.functionBindingGame chal L A.toJoint =
@@ -192,7 +215,8 @@ theorem functionBindingGame_toJoint (chal : FC.ChallengeSampler) (L : ℕ)
   simp only [interact, mOfFn_map_eq_map_piMOfFn, bind_map_left, checkOpenings,
     decision, recorded, openingRun]
 
-/-- The fixed adversary has the same advantage when it sends its claims through the chain. -/
+/-- The fixed adversary keeps its advantage under `toJoint`. Joint binding implies fixed-claim
+binding when the joint class contains every such translation from the fixed-claim class. -/
 theorem functionBindingAdvantage_toJoint {σ : Type} (init : ProbComp σ)
     (impl : QueryImpl ambient (StateT σ ProbComp)) (chal : FC.ChallengeSampler) (L : ℕ)
     (A : FC.FixedClaimAdversary L) :
@@ -246,7 +270,7 @@ end Replay
 end JointBinding
 
 /-- An opening has no challenges when its sampler has no node at which it can draw.
-This includes every branch the prover can select by sending a message. -/
+The condition covers every branch that the prover can select by sending a message. -/
 def NoOpeningChallenges : Prop := ∀ q, IsEmpty (ChallengeNode plainRoles (FC.openProtocolSpec q))
 
 namespace JointBinding
@@ -270,8 +294,9 @@ def JointAdversary.toFixedClaim {L : ℕ} (A : FC.JointAdversary L)
   let os ← collect FC (emptySampler FC h) L P
   return (cm, fun i => replayClaim FC h (os i))
 
-/-- With no challenge nodes, the fixed game runs the joint prover's effects in their original
-order, and the verifier checks the same transcripts in both games. -/
+/-- Under `NoOpeningChallenges`, the fixed game runs the joint prover's effects in order and
+the verifier checks the same transcripts in both games. To transfer a fixed-claim bound, the
+fixed-claim class must contain the translations of all adversaries in the joint class. -/
 theorem fixedClaimBindingGame_toFixedClaim (chal : FC.ChallengeSampler) (L : ℕ)
     (A : FC.JointAdversary L) (h : FC.NoOpeningChallenges) :
     FC.fixedClaimBindingGame chal L (A.toFixedClaim h) =
@@ -286,8 +311,9 @@ theorem fixedClaimBindingGame_toFixedClaim (chal : FC.ChallengeSampler) (L : ℕ
   simp only [interact, replayClaim, run_replayOpening, LawfulApplicative.map_pure,
     Fin.mOfFn_pure, LawfulMonad.pure_bind, checkOpenings, decision]
 
-/-- A joint adversary against challenge-free openings keeps its advantage under translation
-to a fixed-claim adversary. -/
+/-- Under `NoOpeningChallenges`, the joint adversary keeps its advantage under `toFixedClaim`.
+Fixed-claim binding then implies joint binding when the fixed-claim class contains every such
+translation from the joint class. -/
 theorem fixedClaimBindingAdvantage_toFixedClaim {σ : Type} (init : ProbComp σ)
     (impl : QueryImpl ambient (StateT σ ProbComp)) (chal : FC.ChallengeSampler) (L : ℕ)
     (A : FC.JointAdversary L) (h : FC.NoOpeningChallenges) :
@@ -295,6 +321,32 @@ theorem fixedClaimBindingAdvantage_toFixedClaim {σ : Type} (init : ProbComp σ)
       FC.functionBindingAdvantage init impl chal L A := by
   simp only [fixedClaimBindingAdvantage, fixedClaimBindingExperiment,
     fixedClaimBindingGame_toFixedClaim, functionBindingAdvantage, functionBindingExperiment]
+
+section Binding
+
+variable {FC} {σ : Type} {init : ProbComp σ} {impl : QueryImpl ambient (StateT σ ProbComp)}
+  {chal : FC.ChallengeSampler} {L : ℕ} {J : Set (FC.JointAdversary L)}
+  {F : Set (FC.FixedClaimAdversary L)} {ε : ℝ≥0∞}
+
+/-- Joint binding implies fixed-claim binding at the same error when `J` contains every
+translation from `F` under `toJoint`. Unrestricted classes satisfy this condition. -/
+theorem FunctionBinding.toFixedClaimBinding (bound : FC.FunctionBinding init impl chal L J ε)
+    (incl : ∀ A ∈ F, A.toJoint ∈ J) : FC.FixedClaimBinding init impl chal L F ε := by
+  intro A hA
+  rw [← functionBindingAdvantage_toJoint]
+  exact bound A.toJoint (incl A hA)
+
+/-- Under `NoOpeningChallenges`, fixed-claim binding implies joint binding at the same error
+when `F` contains every translation from `J` under `toFixedClaim`. Unrestricted classes satisfy
+this containment condition. -/
+theorem FixedClaimBinding.toFunctionBinding (bound : FC.FixedClaimBinding init impl chal L F ε)
+    (h : FC.NoOpeningChallenges) (incl : ∀ A ∈ J, A.toFixedClaim h ∈ F) :
+    FC.FunctionBinding init impl chal L J ε := by
+  intro A hA
+  rw [← fixedClaimBindingAdvantage_toFixedClaim FC init impl chal L A h]
+  exact bound (A.toFixedClaim h) (incl A hA)
+
+end Binding
 
 section OneMessage
 
@@ -310,7 +362,9 @@ theorem noOpeningChallenges_oneMessage :
   intro q
   infer_instance
 
-/-- On a one-message scheme the translated fixed adversary has the joint adversary's advantage. -/
+/-- One-message openings satisfy `NoOpeningChallenges`. The translated fixed adversary has
+the joint adversary's advantage. A fixed-claim bound transfers when the fixed-claim class
+contains every such translation from the joint class. -/
 theorem fixedClaimBindingAdvantage_toFixedClaim_oneMessage {σ : Type} (init : ProbComp σ)
     (impl : QueryImpl ambient (StateT σ ProbComp))
     (chal : (oneMessage setup commit prove check).ChallengeSampler) (L : ℕ)
