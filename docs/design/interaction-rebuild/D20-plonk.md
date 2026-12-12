@@ -36,7 +36,8 @@ Every Lean block in this record is intended, not existing. Code citations are `p
 `bea0988328` (main after #1766), as merged into `feat/plonk-protocol` at `b78a516194`. #1768
 (`a99d3e97b0`) adds a measured extraction theorem. The design review checked that it leaves the
 cited extraction APIs and the round-by-round probability bridge unchanged. CompPoly
-citations are at the manifest pin `86af59e4b5`, which is also CompPoly's current `main`. Paper
+citations are at `86af59e4b5`, the manifest pin when this record was written. Since CompPoly#466
+merged, ArkLib pins CompPoly at `ab99722d73`. Paper
 citations use the July 2025 revision of GWZC19.
 
 ## 2. The block and its seams
@@ -385,8 +386,9 @@ structure GrandProduct (F : Type) [Field F] [DecidableEq F] (Stmt : Type) (In : 
 - **Statements.** In and out: `Stmt`.
 - **Bundles.** In: `In`. Out: `In.sum (OracleBundle.of F<N CPolynomial.DegreeLT.instOracleInterface)`.
 - **Moves.** One oracle message `Z : F<N`, the totalized honest accumulator
-  `Computable.honestAccumulator ω hω num den` (`Accumulator/Computable.lean:51`), with its degree
-  bound from `honestAccumulator_mem_degreeLT` (`:67`).
+  `CyclicAccumulator.Computable.honestAccumulator ω hω num den`, with its degree bound from
+  `CyclicAccumulator.Computable.honestAccumulator_mem_degreeLT`. PR 3a moved both to
+  `ArkLib/Data/Polynomial/CyclicAccumulator.lean` (`:243` and `:259` at `4e0b84ee98`).
 - **Languages.** In: `G.inLanguage H`, the claims in `G.frame` with `∏_H num = ∏_H den`. Out:
   `G.outLanguage H`, the claims `(s, (o, Z))` with `(s, o) ∈ G.frame`, `Z(1) = 1` and
   `ZeroOn H (recurrenceResidual ω N num den Z)`, in the generic orientation. Normalization is part
@@ -544,8 +546,8 @@ points `rootsOfUnityPoints ω hω` and `evalNodal z = z ^ N − 1`. Its certific
      `extractAlong_toKnowledgeStateFunction` states `extractAlong = some ()` on every transcript.
      Its proof is `rfl`: `extractAlong` applies the root extractor to the result of the backward
      fold (`Security/RoundByRound/Extraction.lean:195–200`), and the root extractor that
-     `toKnowledgeStateFunction` installs ignores that result. PR 3b rewrites with the equation, so
-     that call sites need not unfold the definitions. The extractor is then equal to the constant
+     `toKnowledgeStateFunction` installs ignores that result. PR 3b uses the equation at call sites
+     without unfolding the definitions. The extractor is then equal to the constant
      one by `funext`.
   4. The protocol has one challenge on every path, and the path sum is `d / |F|`.
 
@@ -746,7 +748,7 @@ executable adapters connect it to the wire relation:
 ```lean
 /-- The honest prover's input: interpolate the wire columns of a circuit witness. -/
 def honestWireTable (ix : Index F) (x : Fin ix.ℓ → F) (z : Fin (ix.m - ix.ℓ) → F) : Wires ix :=
-  honestWires ix.domain (by have := ix.two_le; omega) ix.cs ix.hℓ x z
+  honestWires ix.domain ix.cs ix.hℓ x z
 
 /-- The extractor's output: decode a circuit witness from extracted wires. -/
 def circuitWitness (ix : Index F) (x : Fin ix.ℓ → F) (a : Wires ix) : Fin (ix.m - ix.ℓ) → F :=
@@ -754,7 +756,8 @@ def circuitWitness (ix : Index F) (x : Fin ix.ℓ → F) (a : Wires ix) : Fin (i
 ```
 
 `honestWires` (`Assembly/Data.lean:118`) and `circuitExtractor` (`:68`) are executable already.
-After PR 1 their carrier is `F<N`.
+After PR 1 their carrier is `F<N`, and `honestWires` no longer takes a positivity proof
+(`Assembly/Data.lean:110` at `4e0b84ee98`).
 
 **The circuit reduction.** `plonkCircuit` is the block with the circuit witness as input. The
 prover first interpolates the wire table:
@@ -992,7 +995,8 @@ at claims in `relMid`. A client therefore proves the suffix bound for every clai
 
 **Why the events read the claim.** `CompleteOutside.bind` indexes the suffix events by the prefix
 transcript through the claim that prefix evaluation recovers, `Choreo.evalClaim (s₁ q.1) q.2 tr₁`.
-This is sound because the suffix events in `CompleteOutside` depend only on the input claim. The
+Indexing by the claim keeps `CompleteOutside.bind` sound, because the suffix events in
+`CompleteOutside` depend only on the input claim. The
 prefix transcript cannot select a family of suffix events that depends on the prover's private
 state, since the transcript does not carry that state. For example, let a prefix privately
 sample a bit and pass it to the suffix without a move, let the
@@ -1111,8 +1115,9 @@ coefficient equivalence `degreeLTEquiv` (`ToPoly/Degree.lean:145`) with `degreeL
 
 ### 9.1 What goes to CompPoly (PR 0)
 
-I checked CompPoly `main` at `86af59e4b5`, which is the ArkLib pin. None of the following exists
-there. They go in a new file `CompPoly/Univariate/DegreeLT.lean`:
+I checked CompPoly `main` at `86af59e4b5`, which was then the ArkLib pin. None of the following
+existed there. PR 0 (CompPoly#466, merged at `ab99722d73`) adds them in a new file
+`CompPoly/Univariate/DegreeLT.lean`:
 
 | Declaration | Content | Built from |
 |---|---|---|
@@ -1311,10 +1316,11 @@ stage: query simulation of the batch oracle from the input oracles (`simulateQ_q
 `oracleVerifier_toVerifier`, `:124`, shows the verifier returns), perfect completeness
 (`oracleReduction_perfectCompleteness`, `:177`) and fixed-prefix knowledge
 (`oracleVerifier_rbrKnowledgeSoundnessWith`, `:204–245`). Its output relation is definitionally the
-quotient test's input relation (`relOut_eq_quotient_relIn`, `:60`). These are two separate
-guarantees. The query law comes from the query implementation. The direct quotient seam comes from
-the matching output carrier and vanishing relation, not from the query implementation. Exporting a
-materialized polynomial alone would lose the query law. The follow-up keeps both guarantees.
+quotient test's input relation (`relOut_eq_quotient_relIn`, `:60`). The query law and the quotient
+seam are two separate guarantees. The query law comes from the query implementation. The direct
+quotient seam comes from the matching output carrier and vanishing relation, not from the query
+implementation. Exporting a materialized polynomial alone would lose the query law. The follow-up
+keeps both guarantees.
 
 **Follow-up.** A later PR ports the legacy batch as a component on the new layer. It needs no new
 Choreo framework. `OracleMap` (`Relation/OracleBundle.lean:133–164`) pairs materialized output data
@@ -1386,9 +1392,11 @@ others, and decision 12 follows decision 7 of #1769, which the maintainer accept
    `ArkLib/ProofSystem/VanishingCheck/Univariate/` with the namespace `VanishingCheck.Univariate`.
    Every block checks or reduces a claim that a univariate polynomial vanishes on a finite domain.
    ArkLib also has a multilinear check of the same kind of claim: the Sum-check zero-check on the
-   Boolean cube, which Spartan uses. It is in `ProofSystem/Sumcheck/Relative/ZeroCheck.lean`
-   (`Sumcheck.Relative.Summand.zeroCheckLanguage`, `drawEqPoint` and `drawEqPoint_rbrSoundness`).
-   It reduces the claim with the eq-weighted sum `eq(τ, y) · G(y)` and Sum-check. Hachi has a
+   Boolean cube. `ProofSystem/Sumcheck/Relative/ZeroCheck.lean` defines its language
+   (`Sumcheck.Relative.Summand.zeroCheckLanguage`) and the reduction `zeroCheckReduction`. The
+   reduction draws `τ` (`drawEqPoint`, with `drawEqPoint_rbrSoundness`) and runs Sum-check on the
+   claim `∑ y, eq(τ, y) · G(y) = 0`. `Summand.zeroCheck` in `Checked.lean` adds the final check.
+   Spartan runs the draw and the weighted Sum-check stages itself. Hachi has a
    second multilinear zero-check in `Commitments/Functional/Hachi/ZeroCheck/`. `VanishingCheck/`
    names the concept, and `Univariate/` marks the setting of these blocks. The maintainer first
    confirmed `SubgroupCheck/` for blocks over a multiplicative subgroup. The second review asked
@@ -1420,7 +1428,10 @@ others, and decision 12 follows decision 7 of #1769, which the maintainer accept
     The legacy tests in that folder are `Accumulator`, `Assembly`, `Encoding`, `Fingerprint`,
     `GrandProduct` and `Relation`. At that commit, no declaration that this record plans for the
     namespace `Plonk` exists in the legacy namespace `Plonk` (`ProofSystem/Plonk/` and
-    `ConstraintSystem/Plonk.lean`). PR 4 reruns that check. No rename PR follows the removal of the
+    `ConstraintSystem/Plonk.lean`). PR 4 reruns that check. Inside the namespace `Plonk`, a relative
+    name such as `GrandProduct.foo` can resolve to the legacy namespace `Plonk.GrandProduct`. PR 4
+    therefore writes reused legacy names and univariate block names in full where the two could be
+    confused. No rename PR follows the removal of the
     legacy reductions.
 
 ## 12. Departures from the paper
@@ -1440,10 +1451,10 @@ others, and decision 12 follows decision 7 of #1769, which the maintainer accept
 
 ## 13. PR plan
 
-Every PR keeps the current public clients and tests building. The PLONK declarations live in
-the namespace `Plonk` and the folder `ArkLib/ProofSystem/Plonk/` from PR 4 on (decision 12), and
-no rename PR follows. The stack has a CompPoly PR and eight ArkLib PRs. PRs 2 and 3a do not depend
-on PR 0 and can start at once.
+Every PR keeps the current public clients and tests building. PR 4 puts the PLONK files in the
+folder `ArkLib/ProofSystem/Plonk/` and their declarations in the namespace `Plonk` (decision 12),
+and no rename PR follows. The stack has a CompPoly PR and eight ArkLib PRs. PRs 2 and 3a do not
+depend on PR 0 and can start at once.
 
 0. **CompPoly: `feat(univariate): API for polynomials of bounded degree`.** In a CompPoly worktree
    off `origin/main` (`86af59e4b5`). Adds `CompPoly/Univariate/DegreeLT.lean` with the
