@@ -53,7 +53,8 @@ The list is noncomputable, because membership in an arbitrary code `C` is not de
 
 * `Code.mem_interleavedAgreementList` and `Code.mem_interleavedAgreementList_iff_exists`:
   membership through the agreement count and through a common agreement set.
-* `Code.interleavedAgreementList_subset_of_le`: the list shrinks as the threshold grows.
+* `Code.interleavedAgreementList_subset_of_le`: the list at a higher threshold is a subset of
+  the list at a lower threshold.
 * `Code.interleavedAgreementList_eq_empty_of_card_lt`: the list is empty above `n`.
 * `Code.mem_interleavedAgreementList_ceil_iff`: the list at threshold `⌈(1 - γ) n⌉₊` is the
   closed ball of relative radius `γ`.
@@ -130,7 +131,7 @@ theorem mem_interleavedAgreementList_iff_exists (C : Set (ι → A)) (a : ℕ)
       U ∈ interleavedCodeSet C ∧ ∃ S : Finset ι, a ≤ S.card ∧ ∀ i ∈ S, ∀ k, U i k = O i k := by
   rw [mem_interleavedAgreementList, le_agree_iff_exists_rowwise]
 
-/-- A larger threshold gives a smaller list. -/
+/-- The list at a higher threshold is a subset of the list at a lower threshold. -/
 theorem interleavedAgreementList_subset_of_le (C : Set (ι → A)) {a a' : ℕ} (h : a ≤ a')
     (O : InterleavedWord A κ ι) :
     interleavedAgreementList C a' O ⊆ interleavedAgreementList C a O := by

@@ -69,15 +69,11 @@ namespace Polynomial
 /-- Over a finite semiring there are finitely many polynomials of degree at most `d`. -/
 theorem finite_setOf_degree_le {R : Type*} [Semiring R] [Finite R] (d : ℕ) :
     {P : R[X] | P.degree ≤ d}.Finite := by
-  refine Set.Finite.of_finite_image (f := fun P : R[X] ↦ fun i : Fin (d + 1) ↦ P.coeff i)
-    (Set.toFinite _) fun P hP Q hQ h ↦ AddMonoidAlgebra.ext <| Finsupp.ext fun i ↦ ?_
-  by_cases hi : i ≤ d
-  · exact congrFun h ⟨i, Nat.lt_succ_of_le hi⟩
-  · have hd : d < i := lt_of_not_ge hi
-    change P.degree ≤ d at hP
-    change Q.degree ≤ d at hQ
-    rw [coeff_eq_zero_of_natDegree_lt ((natDegree_le_of_degree_le hP).trans_lt hd),
-      coeff_eq_zero_of_natDegree_lt ((natDegree_le_of_degree_le hQ).trans_lt hd)]
+  have h : Finite (degreeLT R (d + 1)) :=
+    Finite.of_equiv _ (degreeLTEquiv R (d + 1)).toEquiv.symm
+  rw [degreeLT_succ_eq_degreeLE] at h
+  exact (Set.finite_range fun p : degreeLE R d ↦ (p : R[X])).subset
+    fun p hp ↦ ⟨⟨p, mem_degreeLE.mpr hp⟩, rfl⟩
 
 /-- Over a finite semiring there are finitely many tuples, indexed by a finite type, whose
 coordinates have degree at most `d`. -/

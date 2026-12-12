@@ -41,6 +41,25 @@ example : U ∈ interleavedAgreementList Set.univ 3 O := by
   rw [mem_interleavedAgreementList, agree_U_O]
   exact ⟨fun _ ↦ Set.mem_univ _, le_rfl⟩
 
+/-- A word whose rows each agree with the matching row of `O` three times, but in different
+columns: only columns `0` and `1` agree in both rows. -/
+def V : InterleavedWord (ZMod 5) (Fin 2) (Fin 4) := !![0, 0; 1, 0; 0, 0; 3, 1]
+
+/-- The first row of `V` agrees with the first row of `O` in three coordinates. -/
+example : agree (V.transpose 0) (O.transpose 0) = 3 := by decide +kernel
+
+/-- The second row of `V` agrees with the second row of `O` in three coordinates. -/
+example : agree (V.transpose 1) (O.transpose 1) = 3 := by decide +kernel
+
+/-- `V` and `O` agree in both rows only in columns `0` and `1`. -/
+theorem agree_V_O : agree V O = 2 := by decide +kernel
+
+/-- **Simultaneous agreement.** Although each row of `V` agrees with `O` three times, the rows
+agree on a common set of only two columns, so `V` is not in the list at threshold `3`. -/
+example : V ∉ interleavedAgreementList Set.univ 3 O := by
+  rw [mem_interleavedAgreementList, agree_V_O]
+  omega
+
 /-- The same membership at relative radius `1/4`: the list at `⌈(1 - 1/4) 4⌉₊ = 3` is the
 closed ball, so `U` at distance exactly `1/4` is inside. -/
 example : (δᵣ(O, U) : ℝ) ≤ 1 / 4 := by
