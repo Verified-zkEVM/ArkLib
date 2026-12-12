@@ -343,9 +343,10 @@ theorem toPoly_nodeInterpolate_of_forall_ne_infty {ν : Fin (deg + 1) → Node R
     Polynomial.C_0, zero_mul, zero_add]
 
 /-- **When `ν j` is the only node at `∞`, the decoded polynomial is `a • N + L`**, where `a = v j`,
-`N = ∏ (X − xᵢ)` runs over the other nodes, and `L` interpolates the values at the other nodes.
-This needs no hypothesis on the finite nodes. With distinct nodes, `inftyNodes_eq_singleton` gives
-the condition from `ν j = ∞`. -/
+`N = ∏ (X − xᵢ)` runs over the other nodes, and `L` is Mathlib's `Lagrange.interpolate` over the
+other indices. The formula allows repeated finite points. When the finite points are distinct, `L`
+takes the supplied values there. With distinct nodes, `inftyNodes_eq_singleton` gives the condition
+from `ν j = ∞`. -/
 theorem toPoly_nodeInterpolate_of_eq_infty {ν : Fin (deg + 1) → Node R}
     {j : Fin (deg + 1)} (hj : inftyNodes ν = {j}) (v : Fin (deg + 1) → R) :
     (nodeInterpolate ν v).val.toPoly =
