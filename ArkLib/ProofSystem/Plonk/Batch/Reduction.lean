@@ -74,13 +74,14 @@ def outputOracles (f : ∀ i, OStmtIn F n i) (α : F) : ∀ i, OStmtOut F n i
 def output (stmt : (F × F) × ∀ i, OStmtIn F n i) (α : F) :=
   (stmt.1, outputOracles stmt.2 α)
 
+omit [DecidableEq F] in
 /-- The projected residual family satisfies exactly the component's input relation. -/
 theorem relIn_iff_component (stmt : (F × F) × ∀ i, OStmtIn F n i) (wit : Unit) :
     (stmt, wit) ∈ relIn ω hω ↔
       (((), residualFamily stmt.2), wit) ∈ GeneratorBatch.relIn F
-        (QuotientZeroTest.finiteDomain F (points ω hω))
+        (FiniteDomainQuotient.finiteDomain (rootsOfUnityPoints ω hω))
         (GrandProduct.residualDegree n + 1) 3 := by
-  exact forall_congr' fun _ => vanishes_iff_zeroOn ω hω _
+  exact forall_congr' fun _ => (EvaluationDomain.primitiveRoot ω hω).vanishes_iff_zeroOn _
 
 /-- Retaining context and tightening the generated batch preserve the output relation. -/
 theorem relOut_output_iff_component (stmt : (F × F) × ∀ i, OStmtIn F n i)
@@ -89,9 +90,9 @@ theorem relOut_output_iff_component (stmt : (F × F) × ∀ i, OStmtIn F n i)
       (GeneratorBatch.output F F (GrandProduct.residualDegree n + 1) 3
         (powerBatchGenerator F 3) ((), residualFamily stmt.2) α, wit) ∈
         GeneratorBatch.relOut F
-        (QuotientZeroTest.finiteDomain F (points ω hω))
+        (FiniteDomainQuotient.finiteDomain (rootsOfUnityPoints ω hω))
         (GrandProduct.residualDegree n + 1) :=
-  vanishes_iff_zeroOn ω hω _
+  (EvaluationDomain.primitiveRoot ω hω).vanishes_iff_zeroOn _
 
 variable {ι : Type} (oSpec : OracleSpec ι)
 
@@ -237,7 +238,8 @@ variable [SampleableType F] {σ : Type}
 def knowledgeStateFunction : (oracleVerifier (n := n) oSpec).toVerifier.KnowledgeStateFunction
     init impl (relIn ω hω) (relOut ω hω) (rbrExtractor oSpec) where
   toFun i stmt tr w :=
-    (GeneratorBatch.knowledgeStateFunction F F (QuotientZeroTest.finiteDomain F (points ω hω))
+    (GeneratorBatch.knowledgeStateFunction F F
+      (FiniteDomainQuotient.finiteDomain (rootsOfUnityPoints ω hω))
       (GrandProduct.residualDegree n + 1) 3 (powerBatchGenerator F 3) oSpec init impl)
       i ((), residualFamily stmt.2) tr w
   toFun_empty stmt w h := (relIn_iff_component ω hω stmt w).mpr h
@@ -265,7 +267,7 @@ theorem oracleReduction_perfectCompleteness :
   rw [Reduction.completeness_iff_of_guarded_verifier _ (guardedForm oSpec)]
   intro stmt wit hstmt
   have hc := GeneratorBatch.oracleReduction_perfectCompleteness F F
-    (QuotientZeroTest.finiteDomain F (points ω hω))
+    (FiniteDomainQuotient.finiteDomain (rootsOfUnityPoints ω hω))
     (GrandProduct.residualDegree n + 1) 3 (powerBatchGenerator F 3) oSpec init impl
   unfold OracleReduction.perfectCompleteness Reduction.perfectCompleteness at hc
   rw [Reduction.completeness_iff_of_guarded_verifier _
@@ -291,7 +293,7 @@ theorem oracleVerifier_rbrKnowledgeSoundnessWith :
       (fun _ => (2 : ℝ≥0) / Fintype.card F) := by
   intro stmt i tr
   apply GeneratorBatch.oracleVerifier_rbrKnowledgeSoundnessWith_of_prob_le F F
-    (QuotientZeroTest.finiteDomain F (points ω hω))
+    (FiniteDomainQuotient.finiteDomain (rootsOfUnityPoints ω hω))
     (GrandProduct.residualDegree n + 1) 3 (powerBatchGenerator F 3) oSpec init impl
     ((2 : ℝ≥0) / Fintype.card F) ?_
     ((), residualFamily stmt.2) i tr

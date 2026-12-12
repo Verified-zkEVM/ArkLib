@@ -34,6 +34,8 @@ the soundness state, and the soundness bound applies.
 * `StateFunction.locallyBoundedOfNodes_toKnowledgeStateFunction`: if a state function `F` has the
   bound of round-by-round soundness, then `F.toKnowledgeStateFunction` is locally bounded with the
   same draw and errors. A composition that names its knowledge state function uses this form.
+* `StateFunction.extractAlong_toKnowledgeStateFunction`: backward extraction with
+  `F.toKnowledgeStateFunction` returns `some ()` along every transcript.
 * `rbrKnowledgeSoundnessOfNodes_of_rbrSoundness`: for any role assignment, round-by-round
   soundness gives round-by-round knowledge soundness for the relations with witness `Unit` given
   by the languages.
@@ -103,6 +105,19 @@ theorem locallyBoundedOfNodes_toKnowledgeStateFunction
   · refine le_trans (prEvent_mono _ _ _ ?_) (hF stmt hL a next pathPrefix hr history)
     rintro challenge ⟨_, hbad, hgood⟩
     exact ⟨fun hbefore => hbad (Or.inr hbefore), hgood.resolve_left hL⟩
+
+/-- **Extraction along a transcript returns `()`.** Backward extraction applies the root extractor
+to the result of the backward fold (`KnowledgeStateFunction.extractAlong`). The root extractor of
+`F.toKnowledgeStateFunction` returns `some ()` whatever that result is. The straight-line
+extractor built from `F.toKnowledgeStateFunction` and an output decoder therefore returns `()`
+whenever the decoder succeeds, and `none` when it fails
+(`KnowledgeStateFunction.oracleStraightLineExtractor`). -/
+@[simp]
+theorem extractAlong_toKnowledgeStateFunction
+    (F : StateFunction roles protocol StmtIn language accepts) (stmt : StmtIn)
+    (tr : Generic.Transcript roles protocol) (w : Unit) :
+    F.toKnowledgeStateFunction.extractAlong stmt tr w = some () :=
+  rfl
 
 end StateFunction
 

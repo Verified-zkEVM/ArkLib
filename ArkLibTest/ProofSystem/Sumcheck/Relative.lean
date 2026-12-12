@@ -5,6 +5,7 @@ Authors: Quang Dao
 -/
 import ArkLib.ProofSystem.Sumcheck.Relative.Loop
 import ArkLibTest.ProofSystem.Sumcheck.Relative.BindingOrder
+import ArkLibTest.ProofSystem.Sumcheck.Relative.Challenge
 import Mathlib.Algebra.Field.ZMod
 
 /-!

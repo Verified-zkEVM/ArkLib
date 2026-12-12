@@ -19,31 +19,9 @@ Mathlib encoding.
 
 namespace Plonk.Computable
 
-open CompPoly
+open CompPoly EvaluationDomain.Computable
 
 variable {F : Type} [Field F] [BEq F] [LawfulBEq F] {m n ℓ : ℕ}
-
-/-- Interpolate a row column using executable coefficient arrays. -/
-def interpolate (D : EvaluationDomain F n) (v : Fin n → F) : CPolynomial F :=
-  CPolynomial.CLagrange.interpolate Finset.univ D.node v
-
-/-- Coefficient-array interpolation represents the degree-bounded mathematical interpolant. -/
-@[simp]
-theorem interpolate_toPoly (D : EvaluationDomain F n) (v : Fin n → F) :
-    (interpolate D v).toPoly = (D.interpolate v).val := by
-  exact CPolynomial.CLagrange.cinterpolate_eq_interpolate
-
-/-- The executable interpolant has degree less than the number of rows. -/
-theorem interpolate_mem_degreeLT (D : EvaluationDomain F n) (v : Fin n → F) :
-    interpolate D v ∈ CPolynomial.degreeLT (R := F) n := by
-  rw [CPolynomial.degreeLT_toPoly, interpolate_toPoly]
-  exact (D.interpolate v).property
-
-/-- The executable interpolant takes the supplied value at every row. -/
-@[simp]
-theorem eval_interpolate (D : EvaluationDomain F n) (v : Fin n → F) (i : Fin n) :
-    (interpolate D v).eval (D.node i) = v i := by
-  rw [CPolynomial.eval_toPoly, interpolate_toPoly, D.eval_interpolate]
 
 /-- Encode the five fixed selector columns. -/
 def selectorPolynomials (D : EvaluationDomain F n) (cs : ConstraintSystem F m n) :
