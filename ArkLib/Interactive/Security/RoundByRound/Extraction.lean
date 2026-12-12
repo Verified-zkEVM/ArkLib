@@ -37,8 +37,7 @@ Measured extraction, state restoration and composition build on these operations
   challenge must be false at the earlier witness that `extractStep` computes from it.
 * The second event is larger. A challenge that is bad along an actual transcript lies in it, but
   another witness may also put a challenge in it. The local bounds control this larger event, so
-  they cover every completion of the prefix. `BadChallengeOnCompletion.mem_badChallenge` in
-  `StateRestoration/KnowledgeSoundness.lean` uses this step.
+  they cover every completion of the prefix.
 * Both are the knowledge version of an escape and a flip in `Implications/RoundByRound.lean`.
 * `KnowledgeStateFunction.child` is the state function below a first move. The `_child` lemmas
   relate extraction and bad challenges below that move to those of the original function.

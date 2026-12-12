@@ -113,13 +113,6 @@ status below comes from the test rows that exercise the module, and the row says
 | `ArkLib/Interactive/Oracle/Security/KnowledgeResources/Composition.lean` | ported (7 rows) | [`Interactive/Security/RoundByRound/MeasuredExtraction.lean`](../../../ArkLib/Interactive/Security/RoundByRound/MeasuredExtraction.lean) | [knowledge-composition-disposition.md](knowledge-composition-disposition.md), rows KRC-* |
 | `ArkLib/Interactive/Oracle/Security/RoundByRound.lean` | premise-required: R1–R4 give 1 ported, 3 premise-required; RBR-168 is premise-required (P1) and RBR-212 is retired | [`Interactive/Security/Implications/RoundByRound.lean`](../../../ArkLib/Interactive/Security/Implications/RoundByRound.lean), [`Interactive/Security/RoundByRound/Soundness.lean`](../../../ArkLib/Interactive/Security/RoundByRound/Soundness.lean) | [soundness-implication-disposition.md](soundness-implication-disposition.md), rows R1–R4; [knowledge-composition-disposition.md](knowledge-composition-disposition.md), rows RBR-168 and RBR-212 |
 | `ArkLib/Interactive/Oracle/Security/Soundness.lean` | premise-required: S1–S4 give 1 ported, 3 premise-required | [`Interactive/Security/Implications/RoundByRound.lean`](../../../ArkLib/Interactive/Security/Implications/RoundByRound.lean); in [`Interactive/Security/Soundness.lean`](../../../ArkLib/Interactive/Security/Soundness.lean), classical soundness is defined through `OracleVerifier.toPlain` with unconditional `_iff` lemmas, and `OracleVerifier.validAcceptance` reads `OracleVerifier.decisionOn` directly as a value ([implementation notes, entries 28–29](../interaction-rebuild/IMPLEMENTATION-NOTES.md#28-oracle-security-through-toplain)) | [soundness-implication-disposition.md](soundness-implication-disposition.md), rows S1–S4 |
-| `ArkLib/Interactive/Oracle/Security/StateRestoration.lean` | premise-required: 30 ported, 1 premise-required, 5 retired | [`Interactive/Security/StateRestoration/KnowledgeSoundness.lean`](../../../ArkLib/Interactive/Security/StateRestoration/KnowledgeSoundness.lean) | [state-restoration-disposition.md](state-restoration-disposition.md) |
-| `ArkLib/Interactive/Oracle/Security/StateRestorationBudget.lean` | premise-required: 9 ported, 2 premise-required, 2 retired | [`Interactive/Security/StateRestoration/Budget.lean`](../../../ArkLib/Interactive/Security/StateRestoration/Budget.lean) | [state-restoration-disposition.md](state-restoration-disposition.md) |
-| `ArkLib/Interactive/Oracle/Security/StateRestorationCoins.lean` | premise-required: 2 premise-required | [`Interactive/Security/StateRestoration/KnowledgeSoundness.lean`](../../../ArkLib/Interactive/Security/StateRestoration/KnowledgeSoundness.lean) | [state-restoration-disposition.md](state-restoration-disposition.md) |
-| `ArkLib/Interactive/Oracle/Security/StateRestorationGame.lean` | premise-required: 4 premise-required, 1 retired | [`Interactive/Security/StateRestoration/Game.lean`](../../../ArkLib/Interactive/Security/StateRestoration/Game.lean) | [state-restoration-disposition.md](state-restoration-disposition.md) |
-| `ArkLib/Interactive/Oracle/Security/StateRestorationOracle.lean` | premise-required: 4 premise-required, 1 retired | [`Interactive/Security/StateRestoration/Game.lean`](../../../ArkLib/Interactive/Security/StateRestoration/Game.lean) | [state-restoration-disposition.md](state-restoration-disposition.md) |
-| `ArkLib/Interactive/Oracle/Security/StateRestorationReplay.lean` | premise-required: 4 ported, 9 premise-required, 6 retired | [`Interactive/Security/StateRestoration/Game.lean`](../../../ArkLib/Interactive/Security/StateRestoration/Game.lean) | [state-restoration-disposition.md](state-restoration-disposition.md) |
-| `ArkLib/Interactive/Oracle/Security/StateRestorationResources.lean` | premise-required: 5 ported, 1 premise-required | [`Interactive/Security/StateRestoration/Budget.lean`](../../../ArkLib/Interactive/Security/StateRestoration/Budget.lean), [`Interactive/Security/RoundByRound/MeasuredExtraction.lean`](../../../ArkLib/Interactive/Security/RoundByRound/MeasuredExtraction.lean) | [state-restoration-disposition.md](state-restoration-disposition.md) |
 | `ArkLib/Interactive/Oracle/Sequential.lean` | premise-required (P1, P2): its fragments run each verifier to a decision before the next stage | `OracleVerifier.append` in [`Interactive/Composition.lean`](../../../ArkLib/Interactive/Composition.lean); `ArkLib/Interactive/StageChain.lean` (#1477) | No module ledger. ExecutionExample rows of `port-stages.md` (#1477); [D5](../interaction-rebuild/D5-composition.md); Sumcheck clients in [sumcheck.md](sumcheck.md), production section Sequential |
 | `ArkLib/Interactive/Oracle/Source.lean` | ported (all 18 SourceExample rows) | `OracleMap` and the bundle operations in [`Relation/OracleBundle.lean`](../../../ArkLib/Relation/OracleBundle.lean) | `port-oracle-bundles.md` (#1476), section SourceExample |
 | `ArkLib/Interactive/Oracle/SourceRouting.lean` | premise-required (P1) | [`Interactive/Oracle/Routing.lean`](../../../ArkLib/Interactive/Oracle/Routing.lean) | [port-logged-execution.md](port-logged-execution.md), section SourceRoutingExample.lean; `port-oracle-bundles.md` (#1476), section SourceRoutingExample; [D6](../interaction-rebuild/D6-oracle-access.md) on `appendExported` |
@@ -150,6 +143,39 @@ status below comes from the test rows that exercise the module, and the row says
 | `ArkLib/ProofSystem/Sumcheck/Interaction/SingleRound.lean` | premise-required: 13 ported, 4 premise-required | `C/IndexedDomain`, `C/Indexed`, `C/SingleRound`, `C/Types` | [sumcheck.md](sumcheck.md), production inventory |
 | `ArkLib/ProofSystem/Sumcheck/Interaction/Soundness.lean` | retired: 10 ported, 2 retired | `C/IndexedDomain`, `C/Indexed`, `C/Soundness` | [sumcheck.md](sumcheck.md), production inventory |
 
+The rows for the following state-restoration modules sit outside the table, because their
+targets are links pinned to commit `3470fb8379`:
+
+- `ArkLib/Interactive/Oracle/Security/StateRestoration.lean`. Status: premise-required: 30 ported, 1
+  premise-required, 5 retired. Core target:
+  [`Interactive/Security/StateRestoration/KnowledgeSoundness.lean`][ml-sr-ks]. Covering record:
+  [state-restoration-disposition.md](state-restoration-disposition.md).
+- `ArkLib/Interactive/Oracle/Security/StateRestorationBudget.lean`. Status: premise-required: 9
+  ported, 2 premise-required, 2 retired. Core target:
+  [`Interactive/Security/StateRestoration/Budget.lean`][ml-sr-budget]. Covering record:
+  [state-restoration-disposition.md](state-restoration-disposition.md).
+- `ArkLib/Interactive/Oracle/Security/StateRestorationCoins.lean`. Status: premise-required: 2
+  premise-required. Core target:
+  [`Interactive/Security/StateRestoration/KnowledgeSoundness.lean`][ml-sr-ks]. Covering record:
+  [state-restoration-disposition.md](state-restoration-disposition.md).
+- `ArkLib/Interactive/Oracle/Security/StateRestorationGame.lean`. Status: premise-required: 4
+  premise-required, 1 retired. Core target:
+  [`Interactive/Security/StateRestoration/Game.lean`][ml-sr-game]. Covering record:
+  [state-restoration-disposition.md](state-restoration-disposition.md).
+- `ArkLib/Interactive/Oracle/Security/StateRestorationOracle.lean`. Status: premise-required: 4
+  premise-required, 1 retired. Core target:
+  [`Interactive/Security/StateRestoration/Game.lean`][ml-sr-game]. Covering record:
+  [state-restoration-disposition.md](state-restoration-disposition.md).
+- `ArkLib/Interactive/Oracle/Security/StateRestorationReplay.lean`. Status: premise-required: 4
+  ported, 9 premise-required, 6 retired. Core target:
+  [`Interactive/Security/StateRestoration/Game.lean`][ml-sr-game]. Covering record:
+  [state-restoration-disposition.md](state-restoration-disposition.md).
+- `ArkLib/Interactive/Oracle/Security/StateRestorationResources.lean`. Status: premise-required: 5
+  ported, 1 premise-required. Core target:
+  [`Interactive/Security/StateRestoration/Budget.lean`][ml-sr-budget],
+  [`Interactive/Security/RoundByRound/MeasuredExtraction.lean`][ml-measured].
+  Covering record: [state-restoration-disposition.md](state-restoration-disposition.md).
+
 ## Tests
 
 | Old test file | Status | Core test or target | Covering record |
@@ -174,8 +200,6 @@ status below comes from the test rows that exercise the module, and the row says
 | `ArkLibTest/Interactive/Oracle/Security/KnowledgeComposition.lean` | premise-required: 30 ported, 1 premise-required | [`Interactive/Security/KnowledgeComposition.lean`](../../../ArkLibTest/Interactive/Security/KnowledgeComposition.lean) | [knowledge-composition-disposition.md](knowledge-composition-disposition.md), rows KC-* |
 | `ArkLibTest/Interactive/Oracle/Security/MeasuredPathBudgets.lean` | ported: 20 ported | [`Interactive/Security/MeasuredPathBudgets.lean`](../../../ArkLibTest/Interactive/Security/MeasuredPathBudgets.lean) | [knowledge-composition-disposition.md](knowledge-composition-disposition.md), rows MP-* |
 | `ArkLibTest/Interactive/Oracle/Security/Soundness.lean` | premise-required: T1–T6 give 3 ported, 3 premise-required | [`Interactive/Security/Implications.lean`](../../../ArkLibTest/Interactive/Security/Implications.lean) | [soundness-implication-disposition.md](soundness-implication-disposition.md), rows T1–T6 |
-| `ArkLibTest/Interactive/Oracle/Security/StateRestoration.lean` | premise-required: 6 ported, 15 premise-required | [`Interactive/Security/StateRestoration.lean`](../../../ArkLibTest/Interactive/Security/StateRestoration.lean) | [state-restoration-disposition.md](state-restoration-disposition.md), rows SRT-* |
-| `ArkLibTest/Interactive/Oracle/Security/StateRestorationBudget.lean` | premise-required: 30 ported, 8 premise-required | [`Interactive/Security/StateRestorationBudget.lean`](../../../ArkLibTest/Interactive/Security/StateRestorationBudget.lean) | [state-restoration-disposition.md](state-restoration-disposition.md), rows SRBT-* |
 | `ArkLibTest/Interactive/Oracle/SourceExample.lean` | ported: 18 ported | `Oracle/OracleMaps.lean` (#1476) | `port-oracle-bundles.md` (#1476) |
 | `ArkLibTest/Interactive/Oracle/SourceRoutingDependentExample.lean` | premise-required (P1): the prover now sends the Boolean, because a passive verifier sends no messages. The `#check` of `executeStrategies_appendExported_close` is retired with its mechanism | [`Interactive/Oracle/DependentRouting.lean`](../../../ArkLibTest/Interactive/Oracle/DependentRouting.lean), with the same observations `(true, 13, some (0, 0))` and `(false, 29, some (7, 7))` | [D6](../interaction-rebuild/D6-oracle-access.md), Open points; [IMPLEMENTATION-NOTES.md](../interaction-rebuild/IMPLEMENTATION-NOTES.md), "Verifier outputs are plain types" |
 | `ArkLibTest/Interactive/Oracle/SourceRoutingExample.lean` | premise-required (P1). Logged table: 5 ported, 2 P1. Bundles table: 3 ported | [`Interactive/Oracle/Routing.lean`](../../../ArkLibTest/Interactive/Oracle/Routing.lean); `Oracle/ExportCost.lean` (#1476) | [port-logged-execution.md](port-logged-execution.md); `port-oracle-bundles.md` (#1476) |
@@ -200,6 +224,25 @@ status below comes from the test rows that exercise the module, and the row says
 | `ArkLibTest/ProofSystem/Sumcheck/Interaction/SourceRouting.lean` | premise-required: 5 ported, 1 premise-required, 1 retired | `T/Effects`, `T/Routing`; `C/Tree` | [sumcheck.md](sumcheck.md), Migration disposition |
 | `ArkLibTest/ProofSystem/Sumcheck/LegacyVerifier.lean` | ported (rows #3–#11 have bridge versions). The file stays: rows #1, #2, #12 and #13 test the legacy verifier itself | `T/LegacyVerifierBridge` | [sumcheck.md](sumcheck.md), "B and the kept legacy regressions" |
 | `ArkLibTest/OracleReduction/MeasuredExtraction.lean` | ported (rows ME-086 to ME-194, 11 rows). The file stays: its Search section tests the legacy layer | [`Interactive/Security/MeasuredExtraction.lean`](../../../ArkLibTest/Interactive/Security/MeasuredExtraction.lean) | [knowledge-composition-disposition.md](knowledge-composition-disposition.md), rows ME-* |
+
+The rows for the following state-restoration test files sit outside the table, because their
+targets are links pinned to commit `3470fb8379`:
+
+- `ArkLibTest/Interactive/Oracle/Security/StateRestoration.lean`. Status: premise-required: 6
+  ported, 15 premise-required. Core test or target:
+  [`Interactive/Security/StateRestoration.lean`][ml-sr-test]. Covering record:
+  [state-restoration-disposition.md](state-restoration-disposition.md), rows SRT-*.
+- `ArkLibTest/Interactive/Oracle/Security/StateRestorationBudget.lean`. Status: premise-required: 30
+  ported, 8 premise-required. Core test or target:
+  [`Interactive/Security/StateRestorationBudget.lean`][ml-sr-budget-test]. Covering record:
+  [state-restoration-disposition.md](state-restoration-disposition.md), rows SRBT-*.
+
+[ml-sr-test]: https://github.com/Verified-zkEVM/ArkLib/blob/3470fb8379b9e195829cf3c5fb5d632792a68811/ArkLibTest/Interactive/Security/StateRestoration.lean
+[ml-sr-budget-test]: https://github.com/Verified-zkEVM/ArkLib/blob/3470fb8379b9e195829cf3c5fb5d632792a68811/ArkLibTest/Interactive/Security/StateRestorationBudget.lean
+[ml-sr-ks]: https://github.com/Verified-zkEVM/ArkLib/blob/3470fb8379b9e195829cf3c5fb5d632792a68811/ArkLib/Interactive/Security/StateRestoration/KnowledgeSoundness.lean
+[ml-sr-budget]: https://github.com/Verified-zkEVM/ArkLib/blob/3470fb8379b9e195829cf3c5fb5d632792a68811/ArkLib/Interactive/Security/StateRestoration/Budget.lean
+[ml-sr-game]: https://github.com/Verified-zkEVM/ArkLib/blob/3470fb8379b9e195829cf3c5fb5d632792a68811/ArkLib/Interactive/Security/StateRestoration/Game.lean
+[ml-measured]: ../../../ArkLib/Interactive/Security/RoundByRound/MeasuredExtraction.lean
 
 `Terminal/Examples.lean` checks four cases of `Terminal.decodeRuntime 9`: an accepted claim, a
 rejection, a model fault 3, and missing runtime mass decoded as the caller's fault 9. In

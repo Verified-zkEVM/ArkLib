@@ -5,13 +5,15 @@ Authors: Quang Dao, Chung Thai Nguyen, Yuxi Zheng, Michele Orrù
 -/
 module
 
-public import ArkLib.Interactive.Security.StateRestoration.Plain
-public import ArkLib.Interactive.Security.Soundness
+public import ArkLib.Interactive.Security.StateRestoration.Game
 public import ArkLib.Interactive.Security.KnowledgeSoundness
-public import VCVio.OracleComp.QueryTracking.QueryBound.Basic
 
 /-!
 # State-restoration soundness and knowledge soundness for plain protocols
+
+This is the second file in the reading order of the `StateRestoration` folder, after `Game` and
+before `OfRoundByRound`. It states soundness (`Verifier.srSoundness`) and knowledge soundness
+(`Verifier.srKnowledgeSoundness` and `Verifier.srKnowledgeSoundnessWith`) for the game of `Game`.
 
 The adaptive model restricts the prover by its query budget. Completion and verification run
 after the prover, and extraction continues from the state left by verification.
@@ -40,9 +42,9 @@ def SROutcome.outputJudgement
   proverStatement obs := obs.verdict.bind fun _ => statement obs
   witness obs t _ := witness obs.stmt obs.path obs.view t obs.proverOut
 
-/-- Run the extractor on the decoded output witness, the completed view and both query logs.
-Return `none` if the verifier rejects or the payload fails to decode at the completed view and
-accepted verdict. -/
+/-- Run the extractor on the converted output witness (`readWitness` applied to the payload
+reader's result), the completed view and both query logs. Return `none` if the verifier rejects
+or the payload fails to decode at the completed view and accepted verdict. -/
 def SROutcome.extractWith (obs : RunOutcome)
     (witness : ∀ stmt path, TranscriptAt plainRoles protocol path → StmtOut →
       Out stmt path → Option DecodedWit)

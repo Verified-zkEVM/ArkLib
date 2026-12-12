@@ -296,13 +296,8 @@ half-error premise.
 ## 5. State restoration
 
 State restoration is a separate security layer for compiled protocols. The adversary queries a
-cached challenge oracle on purported prefixes; repeated keys receive the same answer. Completion
+cached challenge oracle on keys that it chooses; repeated keys receive the same answer. Completion
 re-derives each challenge of the selected path from that same oracle.
-
-The implementation in `Interactive.StateRestoration` uses `Key Input Salt rounds`.
-A key's depth identifies its round. It contains the input and the prover-message/salt prefix
-through that round, without earlier verifier responses. `oracleSpec Input Salt rounds` gives
-that key its response type `key.Challenge`, the addressed round's challenge alphabet.
 
 The target notions include ordinary, straightline knowledge, and rewinding knowledge soundness,
 with explicit error and running-time dependence on the experiment and budget. Straightline
@@ -310,26 +305,46 @@ extractors receive the state-restoration trace; rewinding extractors additionall
 black-box access. Bridges from round-by-round security, special soundness, and to Fiat–Shamir must
 state their entropy, salt, replay, budget, and loss assumptions.
 
-Implemented in `ArkLib/Interactive/Security/`: the bridge from interaction-layer
-round-by-round knowledge to state-restoration knowledge soundness, for fixed-round public-coin
-protocols with uniform challenge samplers. Restoration keys contain the input, prover-message prefix and salt
-prefix, and the adversary makes at most `Q` cached oracle queries.
+Implemented in `ArkLib/Interactive/Security/StateRestoration/`: the bridge from
+interaction-layer round-by-round (knowledge) soundness to state-restoration (knowledge) soundness,
+on any protocol tree, with uniform challenges. A restoration key is the input statement and a
+challenge node, and the node fixes the earlier prover messages. The adversary selects the input
+and a path of prover messages. A key holds no earlier challenge values, and the adversary cannot
+choose them as part of a prefix: completion reads them from the oracle. The game adds no salt of
+its own, and is an unsalted tree variant of the salted games of the
+[SNARGs book](../kb/papers/ChiesaYogev2024.md). A protocol can carry salt in its prover messages,
+and the salt is then part of every later key. The former game with a separate prover-chosen salt
+field per round has no dedicated theorem now. The adversary's budget `Q` bounds the queries that a
+counting predicate selects. The theorems require the predicate to count every keyed query,
+repeats included, and it may count coin or world queries too. The adversary's private coins are
+queries inside the game.
 
-- `Interactive.StateRestoration.stateRestoration_knowledge_soundness`: if the knowledge
-  state function preserves validity across prover messages and is locally bounded by `error`, the
-  named backward extractor fails on a valid output with probability at most
-  `(Q + rounds.length) * error`.
-- `stateRestoration_oracle_knowledge_soundness`: the same bound for the closed-oracle game, in
-  which rejection is unsuccessful.
-- `stateRestoration_knowledge_soundness_privateCoins` and
-  `stateRestoration_oracle_knowledge_soundness_privateCoins`: the same bound when the adversary's
-  private coins are sampled before the cached game.
-- `stateRestoration_oracle_knowledge_soundness_nonuniform` (`StateRestorationBudget.lean`): with
-  per-round errors, the bound is `Q * Finset.univ.sup errors + ∑ j, errors j`.
+- `Interactive.Verifier.srSoundness_of_rbrSoundness` and
+  `Interactive.Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness` (`OfRoundByRound.lean`):
+  with an error `ε c` at each challenge node `c`, the bound is `Q * ⨆ c, ε c` plus the supremum
+  over paths of the sum of `ε` along the path.
+- The knowledge theorems also take the decoder compatibility premise `hrel`. Take any statement
+  and transcript, any output `t` that the verifier accepts from some world state, and any
+  external witness `w` with `(t, w)` in the output relation. Then `decode` must succeed on the
+  converted witness `readWitness … t w` and return a terminal witness that satisfies `relOut`
+  with `t`. The premise covers every such `w`, not only the witnesses that the payload reader
+  returns. Round-by-round knowledge soundness and the query bound alone do not suffice, because
+  the output relation is independent of the terminal relation of the knowledge state function.
+- The `_uniform` versions: if every `ε c ≤ e` and every path has at most `k` challenge nodes, the
+  bound is `(Q + k) * e`.
+- Oracle verifiers enter through `OracleVerifier.toPlain`.
 
+The interaction-layer Fiat–Shamir transform has its bridge:
+`Verifier.fiatShamir_soundness_of_rbrSoundness` and
+`Verifier.fiatShamir_knowledgeSoundness_of_rbrKnowledgeSoundness` (`Interactive/FiatShamir/`)
+derive its soundness and knowledge soundness from these theorems. The knowledge theorem states
+that one extractor works at every budget with the uniform bound. It builds that extractor inside
+its proof, as `E.toNARG` for the completed-view extractor `E`, and concludes an existential. It
+takes the same decoder premise, with `FiatShamir.srReadOut` as the conversion. The legacy
+Fiat–Shamir transform, with one salt string, is treated separately in the legacy layer.
 Still open: rewinding knowledge soundness
-([#1410](https://github.com/Verified-zkEVM/ArkLib/issues/1410)) and the bridges to Fiat–Shamir and
-BCS, which are tracked in the [roadmap](05-roadmap.md#rewinding-and-compiled-protocol-security).
+([#1410](https://github.com/Verified-zkEVM/ArkLib/issues/1410)) and the bridge to BCS, which are
+tracked in the [roadmap](05-roadmap.md#rewinding-and-compiled-protocol-security).
 
 Cost transport reuses VCVio's `ReductionWithCost`. Additive or substitution-style advantage error
 needs the supported error-bearing reduction extension described in the
@@ -348,10 +363,10 @@ no time bound, and neither do the
 round-by-round, special-soundness and state-restoration notions. The measured contracts are not
 exceptions: legacy `knowledgeSoundnessWithResources` and interaction-layer
 `MeasuredKnowledgeStateFunction` add declared instruction budgets, not running-time guarantees.
-Native `programAlong` composes those budgets along a supplied transcript. The state-restoration wrapper
-also identifies the measured return with the game's extractor; its complete statement and
-role-specific budget are recorded in the
-[resource contract](03a-extractor-efficiency.md#state-restoration-resource-contract).
+Native `programAlong` composes those budgets along a supplied transcript. The former fixed-round
+state-restoration wrapper also identified the measured return with the game's extractor. The
+[resource contract](03a-extractor-efficiency.md#state-restoration-resource-contract) records it as
+historical; its tree version is planned.
 The [common accounting boundary](03a-extractor-efficiency.md#proof-and-accounting-boundary) and
 [native composition priorities](05-roadmap.md#native-resource-composition) delimit what remains.
 

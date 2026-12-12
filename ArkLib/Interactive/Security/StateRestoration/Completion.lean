@@ -5,14 +5,27 @@ Authors: Quang Dao, Chung Thai Nguyen, Yuxi Zheng, Michele Orrù
 -/
 module
 
-public import ArkLib.Interactive.Security.StateRestoration.Keyed
+public import ArkLib.Interactive.Security.ChallengeReplay
+public import ArkLib.Interactive.Security.StateRestoration.Game
 public import VCVio.OracleComp.QueryTracking.RandomOracle.CachePartial
 
 /-!
-# Completing a plain protocol path
+# Completion reads the cache
 
-A path fixes the prover messages and the positions of the challenges. Completion reads the
-challenge at each of those positions and combines the answers with the messages.
+`Game` defines completion: `complete stmt path` queries the keyed oracle at each challenge node on
+`path` and combines the answers with the prover messages. This file proves that completion reads
+what the cache already holds.
+
+* `completeWith_eq_some_iff` and `complete_cache_hits`: a supported completion stores each of its
+  challenge answers in the final cache.
+* `StatefulOracle.runStage_complete`: completion leaves the world state unchanged.
+* `complete_cached`: if the cache holds a transcript's challenge answers, completion returns that
+  transcript and leaves the cache unchanged.
+* `completeFromLog` reads a view from the challenge entries of the prover's public log. If the log
+  covers the selected path, completion returns that view and preserves the whole oracle state
+  (`complete_of_mem_support_logged_prover`).
+
+The Fiat–Shamir extractor and step 1 of the main proof (`OfRoundByRound/Trace`) use these lemmas.
 -/
 
 @[expose] public section
@@ -20,27 +33,6 @@ challenge at each of those positions and combines the answers with the messages.
 namespace Interactive
 
 open Interaction PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec
-
-/-- Attach a move before a transcript of the selected subtree at a given path. -/
-def TranscriptAt.prepend {a : PlainPos} {rest : PlainPoly.B a → ProtocolSpec}
-    (move : Move plainRoles a) {path : Path (rest (plainRoles.toFunB a move))}
-    (tail : TranscriptAt plainRoles (rest (plainRoles.toFunB a move)) path) :
-    TranscriptAt plainRoles (.liftBind a rest) ⟨plainRoles.toFunB a move, path⟩ :=
-  ⟨⟨move, tail.1⟩, congrArg (Sigma.mk (plainRoles.toFunB a move)) tail.2⟩
-
-/-- Fill a path with challenges drawn by the given computation at each challenge node. -/
-def completeWith {m : Type → Type} [Monad m] :
-    (protocol : ProtocolSpec) → (path : Path protocol) →
-    ((q : ChallengeNode plainRoles protocol) → m (challengeSpec plainRoles protocol q)) → m
-      (TranscriptAt plainRoles protocol path)
-  | .pure _, ⟨⟩, _ => pure ⟨⟨⟩, rfl⟩
-  | .liftBind (.message X) rest, ⟨msg, path⟩, draw =>
-    TranscriptAt.prepend (a := .message X) msg <$>
-      completeWith (rest msg) path (childDraw plainRoles (.message X) rest draw msg)
-  | .liftBind (.challenge C) rest, ⟨⟨⟩, path⟩, draw => do
-    let value ← rootDraw plainRoles (.challenge C) rest draw rfl
-    TranscriptAt.prepend (a := .challenge C) value <$>
-      completeWith (rest ()) path (childDraw plainRoles (.challenge C) rest draw ())
 
 /-- Simulating completion interprets each challenge draw in the target monad. -/
 theorem simulateQ_completeWith {ι : Type} {spec : OracleSpec ι}
@@ -170,11 +162,6 @@ private theorem completeWith_run_of_replay {protocol : ProtocolSpec} {σ : Type}
   · rw [← StateT.run_map, challengeEntries_completeWith, h]
     exact (LawfulApplicative.map_pure _ _).symm
 
-/-- Fill a path with the challenge answers at its nodes for the statement `stmt`. -/
-def complete {StmtIn : Type} {protocol : ProtocolSpec} (stmt : StmtIn) (path : Path protocol) :
-    OracleComp (keyedChallengeSpec StmtIn protocol) (TranscriptAt plainRoles protocol path) :=
-  completeWith protocol path (keyByStatement stmt)
-
 /-- Partial completion returns a given transcript exactly when each of its challenge entries has
 a defined draw with the same value. -/
 theorem completeWith_eq_some_iff (protocol : ProtocolSpec) (path : Path protocol)
@@ -280,62 +267,161 @@ theorem complete_cached (stmt : StmtIn) (tr : Transcript protocol)
       q))
       (fun _ => id) (fun e he => ⟨e.2, hit e he, rfl⟩)
 
-/-- At each support point of the keyed prover run, completion reuses the transcript's challenges
-and preserves the world state and challenge cache. -/
-theorem StatefulOracle.runStage_complete_of_mem_support_keyed_run
-    {ι : Type} {ambient : OracleSpec ι} {ProverOut : Transcript protocol → Type}
-    (world : StatefulOracle unifSpec ambient) (stmt : StmtIn)
-    (p : ProverStrategy (unifSpec + ambient) protocol ProverOut)
+end Cache
+
+/-! ### Completing from the prover's log -/
+
+section Log
+
+variable {ι κ α : Type} {ambient : OracleSpec ι} {chal : OracleSpec κ}
+  [DecidableEq κ] [∀ q, SampleableType (chal q)]
+
+private theorem cache_log_step (world : StatefulOracle unifSpec ambient)
+    (q : (unifSpec + (ambient + chal)).Domain)
+    (state : world.State × chal.QueryCache)
+    {z : (unifSpec + (ambient + chal)).Range q × (world.State × chal.QueryCache)}
+    (hz : z ∈ support ((simulateQ (world.prod (.cached chal)).withImports.impl
+      (liftM ((unifSpec + (ambient + chal)).query q))).run state)) :
+    state.2 ≤ z.2.2 ∧
+      ∀ e ∈ QueryLog.snd (QueryLog.snd
+          ([⟨q, z.1⟩] : QueryLog (unifSpec + (ambient + chal)))),
+        z.2.2 e.1 = some e.2 := by
+  rcases q with q | q | q
+  · have h := world.cache_eq_of_mem_support_run_nonKey
+      (proverQuery_nonChallenge (.inl q)) state hz
+    exact ⟨h.ge, by simp [QueryLog.snd]⟩
+  · have h := world.cache_eq_of_mem_support_run_nonKey
+      (proverQuery_nonChallenge (.inr q)) state hz
+    exact ⟨h.ge, by simp [QueryLog.snd]⟩
+  · rw [simulateQ_spec_query] at hz
+    change z ∈ support ((fun x : chal q × chal.QueryCache => (x.1, state.1, x.2)) <$>
+      (chal.randomOracle q).run state.2) at hz
+    rw [_root_.support_map] at hz
+    obtain ⟨response, hresponse, rfl⟩ := hz
+    refine ⟨QueryImpl.withCaching_cache_le uniformSampleImpl q state.2 response hresponse, ?_⟩
+    intro e he
+    have heq : e = ⟨q, response.1⟩ := by simpa [QueryLog.snd] using he
+    subst e
+    exact QueryImpl.withCaching_run_caches uniformSampleImpl q state.2 response hresponse
+
+private theorem cache_log_invariant (world : StatefulOracle unifSpec ambient)
+    (program : OracleComp (unifSpec + (ambient + chal)) α)
+    (state : world.State × chal.QueryCache)
+    {z : (α × QueryLog (unifSpec + (ambient + chal))) × (world.State × chal.QueryCache)}
+    (hz : z ∈ support ((simulateQ (world.prod (.cached chal)).withImports.impl
+      program.withQueryLog).run state)) :
+    state.2 ≤ z.2.2 ∧ ∀ e ∈ z.1.2.snd.snd, z.2.2 e.1 = some e.2 := by
+  induction program using OracleComp.inductionOn generalizing state z with
+  | pure value =>
+    rw [withQueryLog_pure, simulateQ_pure] at hz
+    erw [StateT.run_pure, mem_support_pure_iff] at hz
+    subst z
+    exact ⟨le_rfl, by simp [QueryLog.snd]⟩
+  | query_bind q next ih =>
+    rw [withQueryLog_bind] at hz
+    erw [simulateQ_bind, StateT.run_bind, mem_support_bind_iff] at hz
+    obtain ⟨step, hstep, hz⟩ := hz
+    erw [simulateQ_map, StateT.run_map, _root_.support_map] at hz
+    obtain ⟨tail, htail, rfl⟩ := hz
+    have htail' := ih step.1.1 step.2 htail
+    have recorded :
+        step.1.2 = [⟨q, step.1.1⟩] ∧ (step.1.1, step.2) ∈ support
+          ((simulateQ (world.prod (.cached chal)).withImports.impl
+            (liftM ((unifSpec + (ambient + chal)).query q))).run state) := by
+      rw [withQueryLog_query] at hstep
+      erw [simulateQ_bind, StateT.run_bind, mem_support_bind_iff] at hstep
+      obtain ⟨response, hresponse, hstep⟩ := hstep
+      rw [simulateQ_pure] at hstep
+      erw [StateT.run_pure, mem_support_pure_iff] at hstep
+      subst step
+      exact ⟨rfl, hresponse⟩
+    have hstep' := cache_log_step world q state recorded.2
+    refine ⟨hstep'.1.trans htail'.1, ?_⟩
+    intro e he
+    change e ∈ QueryLog.snd (QueryLog.snd (step.1.2 ++ tail.1.2)) at he
+    rw [QueryLog.snd_append, QueryLog.snd_append, recorded.1, List.mem_append] at he
+    exact he.elim (fun h => htail'.1 (hstep'.2 e h)) (htail'.2 e)
+
+/-- Every challenge entry in the public log of a cached run agrees with the final cache. -/
+theorem StatefulOracle.cache_eq_some_of_mem_challengeLog (world : StatefulOracle unifSpec ambient)
+    (program : OracleComp (unifSpec + (ambient + chal)) α)
+    (state : world.State × chal.QueryCache)
+    {z : (α × QueryLog (unifSpec + (ambient + chal))) × (world.State × chal.QueryCache)}
+    (hz : z ∈ support ((simulateQ (world.prod (.cached chal)).withImports.impl
+      program.withQueryLog).run state))
+    {e : (q : κ) × chal q} (he : e ∈ z.1.2.publicQueries.snd) :
+    z.2.2 e.1 = some e.2 :=
+  (cache_log_invariant world program state hz).2 e he
+
+variable {StmtIn : Type} {protocol : ProtocolSpec} [DecidableEq StmtIn] [DecidableEq (ChallengeNode
+    plainRoles protocol)]
+
+/-- Read a view from the challenge entries of the public log. A missing entry makes the
+read fail. Repeated entries use the first recorded answer. -/
+def completeFromLog (stmt : StmtIn) (path : Path protocol)
+    (log : QueryLog (ambient + keyedChallengeSpec StmtIn protocol)) :
+    Option (TranscriptAt plainRoles protocol path) :=
+  simulateQ (QueryCache.ofFn log.snd.lookup?).toPartialImpl (complete stmt path)
+
+variable [∀ q, SampleableType (challengeSpec plainRoles protocol q)]
+
+/-- When the public log covers the chosen path, completion returns the view read from the log.
+It preserves both the world state and the entire challenge cache. -/
+theorem complete_of_mem_support_logged_prover {Out : StmtIn → Path protocol → Type}
+    (world : StatefulOracle unifSpec ambient) (prover : SRProver ambient StmtIn protocol Out)
     (state : world.State × (keyedChallengeSpec StmtIn protocol).QueryCache)
-    {z : ((tr : Transcript protocol) × ProverOut tr × Unit) ×
-      (world.State × (keyedChallengeSpec StmtIn protocol).QueryCache)}
+    {z : (((stmt : StmtIn) × (path : Path protocol) × Out stmt path) ×
+      QueryLog (unifSpec + (ambient + keyedChallengeSpec StmtIn protocol))) ×
+        (world.State × (keyedChallengeSpec StmtIn protocol).QueryCache)}
     (hz : z ∈ support ((simulateQ (world.prod (.cached _)).withImports.impl
-      (keyRunByStatement stmt (Interaction.TwoParty.Lens.run protocol
-        (p.simulate QueryImpl.proverWithCoins)
-        (sampler plainRoles protocol QueryImpl.challengeWithCoins)))).run state)) :
+      prover.withQueryLog).run state))
+    {view : TranscriptAt plainRoles protocol z.1.1.2.1}
+    (covered : completeFromLog z.1.1.1 z.1.1.2.1 z.1.2.publicQueries = some view) :
     (simulateQ (world.prod (.cached _)).withImports.impl
-      (simulateQ QueryImpl.challengeWithCoins (complete stmt z.1.1.path))).run z.2 =
-      pure ((⟨z.1.1, rfl⟩ : TranscriptAt plainRoles protocol z.1.1.path), z.2) := by
-  have hit := cache_hits_of_mem_support_keyed_run world stmt p state hz
-  erw [StatefulOracle.runStage_complete world (.cached _), complete_cached stmt z.1.1 z.2.2 hit,
+      (simulateQ QueryImpl.challengeWithCoins (complete z.1.1.1 z.1.1.2.1))).run z.2 =
+      pure (view, z.2) := by
+  let log : QueryLog (keyedChallengeSpec StmtIn protocol) := z.1.2.publicQueries.snd
+  have extendsLog : (QueryCache.ofFn log.lookup? : (keyedChallengeSpec StmtIn protocol).QueryCache)
+    ≤
+      z.2.2 := by
+    intro key answer h
+    exact StatefulOracle.cache_eq_some_of_mem_challengeLog world prover state hz
+      (log.mem_of_lookup?_eq_some key answer h)
+  have replay := QueryCache.simulateQ_toPartialImpl_mono extendsLog
+    (complete z.1.1.1 z.1.1.2.1) covered
+  rw [StatefulOracle.runStage_complete world (.cached _),
+    QueryImpl.run_simulateQ_withCaching_eq_pure_of_toPartialImpl uniformSampleImpl _ replay,
     LawfulApplicative.map_pure]
 
-/-- Completing the prover's path from the statement-keyed cache before deciding gives the same
-`pack` result and final state as deciding from the prover's transcript. -/
-theorem Verifier.runStage_complete_then_verify
-    {ι κ α : Type} {ambient : OracleSpec ι} {verifierSpec : OracleSpec κ}
-    {StmtOut : Type} {ProverOut : Transcript protocol → Type}
-    (V : Verifier verifierSpec protocol StmtIn StmtOut) (world : StatefulOracle unifSpec ambient)
-      (stmt : StmtIn)
-    (p : ProverStrategy (unifSpec + ambient) protocol ProverOut)
+/-- Suppose the prover logged every challenge and answer in a view on its chosen path.
+Completion returns this view and preserves the final state of the prover stage. -/
+theorem complete_of_challengeEntries_mem_log {Out : StmtIn → Path protocol → Type}
+    (world : StatefulOracle unifSpec ambient) (prover : SRProver ambient StmtIn protocol Out)
     (state : world.State × (keyedChallengeSpec StmtIn protocol).QueryCache)
-    (pack : ∀ tr, ProverOut tr → TranscriptAt plainRoles protocol tr.path → Option StmtOut →
-      α)
-    (embedding : verifierSpec ⊂ₒ ambient := by
-      first | exact OracleSpec.SubSpec.identity _ | infer_instance) :
-    (simulateQ (world.prod (.cached _)).withImports.impl (do
-      let ⟨tr, out, _⟩ ← keyRunByStatement stmt (Interaction.TwoParty.Lens.run protocol
-        (p.simulate QueryImpl.proverWithCoins)
-        (sampler plainRoles protocol QueryImpl.challengeWithCoins))
-      let view ← simulateQ QueryImpl.challengeWithCoins (complete stmt (Generic.Transcript.path tr))
-      let verdict ← simulateQ QueryImpl.verifierWithCoins
-        ((V.liftWorld embedding).verify stmt view.1).run
-      pure (pack tr out view verdict))).run state =
+    {z : (((stmt : StmtIn) × (path : Path protocol) × Out stmt path) ×
+      QueryLog (unifSpec + (ambient + keyedChallengeSpec StmtIn protocol))) ×
+        (world.State × (keyedChallengeSpec StmtIn protocol).QueryCache)}
+    (hz : z ∈ support ((simulateQ (world.prod (.cached _)).withImports.impl
+      prover.withQueryLog).run state))
+    (view : TranscriptAt plainRoles protocol z.1.1.2.1)
+    (covered : ∀ e ∈ view.1.challengeEntries,
+      (⟨(z.1.1.1, e.1), e.2⟩ : (q : StmtIn × ChallengeNode plainRoles protocol)
+        × keyedChallengeSpec StmtIn protocol q) ∈
+        z.1.2.publicQueries.snd) :
     (simulateQ (world.prod (.cached _)).withImports.impl
-      ((fun obs : Outcome plainRoles protocol ProverOut StmtOut =>
-        pack obs.1 obs.2.1 ⟨obs.1, rfl⟩ obs.2.2) <$>
-          keyRunByStatement stmt (V.runWithCoins stmt p embedding))).run state := by
-  rw [Verifier.runWithCoins, keyRunByStatement_bind, _root_.map_bind]
-  erw [simulateQ_bind, StateT.run_bind, simulateQ_bind, StateT.run_bind]
-  apply bind_congr_of_forall_mem_support
-  rintro ⟨⟨tr, out, ⟨⟩⟩, afterProver⟩ hz
-  dsimp only
-  erw [simulateQ_bind, StateT.run_bind,
-    StatefulOracle.runStage_complete_of_mem_support_keyed_run world stmt p state hz,
-    LawfulMonad.pure_bind]
-  erw [keyRunByStatement_bind, keyRunByStatement_verifierWithCoins]
-  simp only [keyRunByStatement_pure, _root_.map_bind, LawfulApplicative.map_pure]
+      (simulateQ QueryImpl.challengeWithCoins (complete z.1.1.1 z.1.1.2.1))).run z.2 =
+      pure (view, z.2) := by
+  rcases z with ⟨⟨⟨stmt, path, out⟩, log⟩, finalState⟩
+  obtain ⟨tr, hpath⟩ := view
+  change tr.path = path at hpath
+  subst path
+  dsimp only at covered ⊢
+  rw [StatefulOracle.runStage_complete world (.cached _),
+    complete_cached stmt tr finalState.2
+      (fun e he =>
+        StatefulOracle.cache_eq_some_of_mem_challengeLog world prover state hz (covered e he))]
+  exact LawfulApplicative.map_pure _ _
 
-end Cache
+end Log
 
 end Interactive

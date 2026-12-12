@@ -73,6 +73,14 @@ The instances below are models, not new definitions of soundness:
 | Concrete runtime | a record of step and query counts | the adversary's declared bounds | needs a cost backend (section 4) |
 | Quantum query count (record D9) | `ℕ` | number of quantum random-oracle queries | D9's quantum track |
 
+> **Update, December 12, 2026.** The state-restoration row describes `main` when the record was
+> written. `stateRestoration_knowledge_soundness` and its fixed-round game were removed. The
+> query-bounded model is now `Verifier.srModel`, whose budget counts the queries that a counting
+> predicate selects, and `Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness_uniform` gives
+> error `(Q + k) * e` when the predicate counts every keyed query
+> (`StateRestoration/OfRoundByRound.lean`).
+> [Current status](../00-current-status.md#interaction-layer-security) describes the game.
+
 **Soundness quantifies over provers with output `Unit`.** Verifier-level soundness on `main`
 quantifies over every prover output family (`∀ ProverOut` in
 `ArkLib/Interactive/Security/Soundness.lean`). Since soundness never reads the prover's output,
@@ -126,6 +134,11 @@ def AdversaryModel.knowledgeSoundnessWith (M : AdversaryModel StmtIn Outcome)
   `stateRestoration_knowledge_soundness` reads the input statement
   (`ArkLib/Interactive/Security/StateRestoration/KnowledgeSoundness.lean:295`). `valid` therefore
   takes the tagged statement and the outcome.
+
+  > **Update, December 12, 2026.** That theorem and its file were removed. In the current
+  > `Verifier.srKnowledgeSoundness`, the output relation is a set of pairs of an output statement
+  > and a decoded witness. Validity can still depend on the input: the payload reader takes the
+  > input statement, which `SROutcome` records.
 
 - **Plain types.** With plain witnesses (record D10) the experiment returns a product, not
   `Σ stmt, Outcome × Option (WitIn stmt)`.

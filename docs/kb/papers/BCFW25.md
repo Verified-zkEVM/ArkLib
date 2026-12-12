@@ -58,9 +58,29 @@ scheme or its compiler theorem has been formalized.
   #1421 deleted the averaged variant.
 - [Interaction-layer round-by-round security](../../../ArkLib/Interactive/Security/RoundByRound/KnowledgeSoundness.lean):
   `KnowledgeStateFunction` and `rbrKnowledgeSoundness`, with witness carriers that read the whole
-  prefix. The [state-restoration module](../../../ArkLib/Interactive/Security/StateRestoration/KnowledgeSoundness.lean)
-  cites Theorem B.4 and Construction B.5; see the
+  prefix. The salted state-restoration game of Definitions B.1 and B.2, with a separate
+  prover-chosen salt field per round, has no dedicated counterpart. The fixed-round module that
+  modeled salted moves was removed on December 12, 2026. It used the backward extraction of
+  Construction B.5 and proved, for its own game, the probability bound that corresponds to
+  Theorem B.4, but not the theorem's bound on extraction time. The
+  [state-restoration game][bcfw-sr-game] on arbitrary protocol specs adds no salt of its own. A
+  protocol can carry a salt in its prover messages, and the salt is then part of every later key,
+  but no theorem treats a separate prover-chosen salt field per round. For this tree variant of
+  the game, `Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness_uniform` in
+  [`OfRoundByRound.lean`][bcfw-sr-thm] proves the error bound of Theorem B.4, without its
+  extraction time. It is not a proved
+  specialization of the paper's experiment. With the named extractor
+  `KnowledgeStateFunction.srExtractor`, which runs the backward maps along the completed
+  transcript as in Construction B.5, the bound is
+  `Verifier.srKnowledgeSoundnessWith_of_rbrKnowledgeSoundness`. Its witness interface is
+  narrower: one input witness type and a decoded output witness. The closed-oracle form has a
+  partial counterpart through `OracleVerifier.toPlain` and
+  `Choreo.srKnowledgeSoundness_of_rbrKnowledgeSoundness`. See the
   [correspondence note](../audits/interaction-state-restoration-correspondence.md).
+
+  [bcfw-sr-game]: ../../../ArkLib/Interactive/Security/StateRestoration/Game.lean
+  [bcfw-sr-thm]: ../../../ArkLib/Interactive/Security/StateRestoration/OfRoundByRound.lean
+
 - [FRI round-by-round knowledge soundness](../../../ArkLib/ProofSystem/Fri/Knowledge.lean):
   `Fri.fri_rbrKnowledgeSoundness` instantiates the interaction-layer definition for FRI,
   with the computable extractor `Fri.extractPolynomial`. The

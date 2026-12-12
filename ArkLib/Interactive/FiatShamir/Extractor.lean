@@ -6,7 +6,7 @@ Authors: Quang Dao, Chung Thai Nguyen, Yuxi Zheng, Michele Orrù
 module
 
 public import ArkLib.Interactive.FiatShamir.Compiler
-public import ArkLib.Interactive.Security.StateRestoration.LoggedCompletion
+public import ArkLib.Interactive.Security.Extractor
 
 /-!
 # Straight-line extractors for Fiat–Shamir

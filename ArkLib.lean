@@ -854,7 +854,6 @@ public import ArkLib.Interactive.FiatShamir.Compiler
 public import ArkLib.Interactive.FiatShamir.Completeness
 public import ArkLib.Interactive.FiatShamir.Extractor
 public import ArkLib.Interactive.FiatShamir.KnowledgeSoundness
-public import ArkLib.Interactive.FiatShamir.RoundSpec
 public import ArkLib.Interactive.FiatShamir.Soundness
 public import ArkLib.Interactive.Legacy.Execution
 public import ArkLib.Interactive.Legacy.LiftContext
@@ -866,7 +865,6 @@ public import ArkLib.Interactive.Legacy.OracleSecurity
 public import ArkLib.Interactive.Legacy.Protocol
 public import ArkLib.Interactive.Legacy.Prover
 public import ArkLib.Interactive.Legacy.PureSlots
-public import ArkLib.Interactive.Legacy.RoundSpec
 public import ArkLib.Interactive.Legacy.SRBridge
 public import ArkLib.Interactive.Legacy.SRCompletion
 public import ArkLib.Interactive.Legacy.SRInverse
@@ -906,9 +904,8 @@ public import ArkLib.Interactive.Oracle.Verifier
 public import ArkLib.Interactive.ProtocolSpec
 public import ArkLib.Interactive.Prover
 public import ArkLib.Interactive.Reduction
-public import ArkLib.Interactive.RoundSpec
-public import ArkLib.Interactive.RoundSpec.Budget
 public import ArkLib.Interactive.Sampler
+public import ArkLib.Interactive.Security.Adaptive
 public import ArkLib.Interactive.Security.Agreement
 public import ArkLib.Interactive.Security.CachedChallenges
 public import ArkLib.Interactive.Security.ChallengeReplay
@@ -947,22 +944,14 @@ public import ArkLib.Interactive.Security.RoundByRound.Soundness
 public import ArkLib.Interactive.Security.RoundByRound.ToPlain
 public import ArkLib.Interactive.Security.RoundByRound.Tree
 public import ArkLib.Interactive.Security.Soundness
-public import ArkLib.Interactive.Security.StateRestoration.Adaptive
-public import ArkLib.Interactive.Security.StateRestoration.Budget
-public import ArkLib.Interactive.Security.StateRestoration.CachedBadAnswer
-public import ArkLib.Interactive.Security.StateRestoration.CachedBound
 public import ArkLib.Interactive.Security.StateRestoration.Completion
 public import ArkLib.Interactive.Security.StateRestoration.Game
 public import ArkLib.Interactive.Security.StateRestoration.Honest
-public import ArkLib.Interactive.Security.StateRestoration.Keyed
-public import ArkLib.Interactive.Security.StateRestoration.KnowledgeSoundness
-public import ArkLib.Interactive.Security.StateRestoration.LoggedCompletion
 public import ArkLib.Interactive.Security.StateRestoration.Notions
 public import ArkLib.Interactive.Security.StateRestoration.OfRoundByRound
-public import ArkLib.Interactive.Security.StateRestoration.Plain
-public import ArkLib.Interactive.Security.StateRestoration.PlainCost
-public import ArkLib.Interactive.Security.StateRestoration.PlainTable
-public import ArkLib.Interactive.Security.StateRestoration.PlainTrace
+public import ArkLib.Interactive.Security.StateRestoration.OfRoundByRound.BadKey
+public import ArkLib.Interactive.Security.StateRestoration.OfRoundByRound.Charge
+public import ArkLib.Interactive.Security.StateRestoration.OfRoundByRound.Trace
 public import ArkLib.Interactive.Security.ZeroKnowledge
 public import ArkLib.Interactive.Signature
 public import ArkLib.Interactive.StageChain
@@ -1543,6 +1532,7 @@ public import ArkLib.ToMathlib.RingTheory.PowerSeries.SimpleRoot
 public import ArkLib.ToMathlib.RingTheory.Radical.Representative
 public import ArkLib.ToMathlib.Set.Finite
 public import ArkLib.ToVCVio.PairingDLog
+public import ArkLib.ToVCVio.QueryBound
 
 -- Like `Mathlib.lean`, this umbrella imports every module and has no length limit.
 set_option linter.style.longFile 0
