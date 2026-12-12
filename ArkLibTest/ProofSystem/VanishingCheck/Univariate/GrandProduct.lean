@@ -91,23 +91,25 @@ def recurrenceRows (den : CPolynomial.DegreeLT F 2) (Z : CPolynomial.DegreeLT F 
 /-! ### The claims -/
 
 -- The rows are `1, 5, 12, 8`, and they are the points of `H`.
-/-- info: [1, 5, 12, 8] -/
+/-- info: true -/
 #guard_msgs in
-#eval rows
+#eval rows == [1, 5, 12, 8]
 
 /-- info: true -/
 #guard_msgs in
 #eval H == {1, 5, 12, 8}
 
 -- The values of the numerator and of the two denominators on the rows.
-/-- info: ([3, 7, 1, 10], [7, 1, 10, 3], [5, 9, 3, 12]) -/
+/-- info: true -/
 #guard_msgs in
-#eval (rows.map num.1.eval, rows.map denEqual.1.eval, rows.map denOther.1.eval)
+#eval rows.map num.1.eval == [3, 7, 1, 10] && rows.map denEqual.1.eval == [7, 1, 10, 3] &&
+  rows.map denOther.1.eval == [5, 9, 3, 12]
 
 -- The products over `H`: `2` for `num` and `denEqual`, `8` for `denOther`.
-/-- info: (2, 2, 8) -/
+/-- info: true -/
 #guard_msgs in
-#eval (∏ x ∈ H, num.1.eval x, ∏ x ∈ H, denEqual.1.eval x, ∏ x ∈ H, denOther.1.eval x)
+#eval (∏ x ∈ H, num.1.eval x) == 2 && (∏ x ∈ H, denEqual.1.eval x) == 2 &&
+  (∏ x ∈ H, denOther.1.eval x) == 8
 
 -- Both denominators are nonzero on `H`: both claims are honest inputs apart from the products.
 /-- info: true -/
@@ -122,9 +124,9 @@ def honestZ (den : CPolynomial.DegreeLT F 2) : CPolynomial.DegreeLT F 4 :=
 
 -- On equal products, the accumulator takes the ratio prefix products `1, 3/7, 3, 3/10` on the
 -- rows, that is `1, 6, 3, 12` in `ZMod 13`.
-/-- info: [1, 6, 3, 12] -/
+/-- info: true -/
 #guard_msgs in
-#eval rows.map (honestZ denEqual).1.eval
+#eval rows.map (honestZ denEqual).1.eval == [1, 6, 3, 12]
 
 -- On equal products, the accumulator is normalized and satisfies the recurrence on all of `H`.
 /-- info: true -/
@@ -136,9 +138,9 @@ def honestZ (den : CPolynomial.DegreeLT F 2) : CPolynomial.DegreeLT F 4 :=
 /-- info: true -/
 #guard_msgs in
 #eval (honestZ denOther).1.eval 1 == 1
-/-- info: [1, 5, 12] -/
+/-- info: true -/
 #guard_msgs in
-#eval recurrenceRows denOther (honestZ denOther)
+#eval recurrenceRows denOther (honestZ denOther) == [1, 5, 12]
 
 -- The zero accumulator satisfies the recurrence on `H` for the claim with different products,
 -- but it is not normalized.
@@ -167,15 +169,15 @@ def run (den : CPolynomial.DegreeLT F 2) :=
 -- The verifier accepts both honest runs. The output oracle data is the numerator with the
 -- honest accumulator. For different products, the accumulator takes the ratio prefix products
 -- `1, 3/5, 3/5 · 7/9, 3/5 · 7/9 · 1/3` on the rows, that is `1, 11, 10, 12` in `ZMod 13`.
-/-- info: (some [1, 6, 3, 12], some [1, 11, 10, 12]) -/
-#guard_msgs in
-#eval ((run denEqual).2.2.map fun out => rows.map out.2.2.1.eval,
-  (run denOther).2.2.map fun out => rows.map out.2.2.1.eval)
-
--- The verifier outputs the input statement and the input oracle data.
 /-- info: true -/
 #guard_msgs in
-#eval (run denEqual).2.2.all fun out => out.1 == denEqual && out.2.1 == num
+#eval ((run denEqual).2.2.map fun out => rows.map out.2.2.1.eval) == some [1, 6, 3, 12] &&
+  ((run denOther).2.2.map fun out => rows.map out.2.2.1.eval) == some [1, 11, 10, 12]
+
+-- The verifier accepts and outputs the input statement and the input oracle data.
+/-- info: true -/
+#guard_msgs in
+#eval (run denEqual).2.2.any fun out => out.1 == denEqual && out.2.1 == num
 
 /-! ### The verifier -/
 
