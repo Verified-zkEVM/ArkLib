@@ -19,9 +19,40 @@ public import VCVio.OracleComp.SimSemantics.SimulateQ.FinMOfFn
 /-!
 # Fixed-claim binding for Merkle trees
 
-Two accepted openings that disagree at the same leaf reach the same root. Their paths
+This file bounds the fixed-claim binding advantage of the Merkle functional commitment
+(`FunctionalCommitment.Merkle.functionalCommitment`) in the random oracle model by a birthday
+bound on hash collisions.
+
+An adversary wins when its run of the game ends in an outcome that satisfies
+`BindingOutcome.Wins`: the verifier accepted every opening, and the claims are not
+`ConsistentData`, that is, no leaf data answers all of them. This is the event of function binding
+in [CGKY25] Definition 3.17.
+
+By `FunctionalCommitment.Merkle.exists_leafData_of_agree`, inconsistent claims contain two claims
+that give different values at the same leaf. Both openings reach the same root. Their paths
 therefore contain distinct hash inputs with the same answer. Since the verifier queries both
-inputs, the random oracle records the collision in the cache of the winning run.
+inputs, the random oracle records the collision in the cache of the winning run. A run that makes
+`q` hash queries creates such a collision with probability at most
+`q.choose 2 / Fintype.card α`.
+
+The bound counts the hash queries of the adversary, including the queries that its opening provers
+make, and at most `s.depth` hash queries of the verifier for each of the `L` claims. Private coins
+do not count.
+
+## Main statements
+
+* `FunctionalCommitment.Merkle.cacheHasCollision_of_conflictingPaths`: two paths from different
+  values at one leaf to one root give a collision in any cache that records both paths.
+* `FunctionalCommitment.Merkle.cacheHasCollision_of_plainGame_win`: the final cache of a winning
+  run of the plain fixed-claim game contains a collision.
+* `FunctionalCommitment.Merkle.fixedClaimBindingAdvantage_le_birthday`: an adversary that makes at
+  most `b` hash queries has fixed-claim binding advantage at most
+  `(b + L * s.depth).choose 2 / Fintype.card α` with `L` claims on a tree of shape `s`.
+
+## References
+
+* [Chiesa, A., Guan, Z., Knabenhans, C., and Yu, Z.,
+  *On the Fiat–Shamir Security of Succinct Arguments from Functional Commitments*][CGKY25]
 -/
 
 @[expose] public section
@@ -39,6 +70,7 @@ def ChainInCache (cache : (spec α).QueryCache) (leaf root : α)
   simulateQ cache.toPartialImpl (getPutativeRoot (m := OracleComp (spec α)) idx leaf proof) =
     some root
 
+/-- Answering a single hash query from the cache returns the cached answer, if any. -/
 private theorem simulateQ_partial_singleHash (cache : (spec α).QueryCache) (left right : α) :
     simulateQ cache.toPartialImpl (singleHash (m := OracleComp (spec α)) left right) =
       cache (left, right) := by
@@ -66,16 +98,17 @@ theorem cacheHasCollision_of_conflictingPaths (idx : SkeletonLeafIndex s)
     subst child₂
     exact ih hpath₁ hpath₂
 
+/-- If the cache records a path to `root` for every claim and no leaf data answers all claims,
+then the cache contains a collision. -/
 private theorem cacheHasCollision_of_inconsistentClaims {L : ℕ}
     {cache : (spec α).QueryCache} {root : α}
     (claims : Fin L → (idx : SkeletonLeafIndex s) × α × List.Vector α idx.depth)
     (hacc : ∀ i, ChainInCache cache (claims i).2.1 root (claims i).1 (claims i).2.2)
-    (hnc : ¬ ∃ d : LeafData α s, ∀ i, d.get (claims i).1 = (claims i).2.1) :
+    (hnc : ¬ ConsistentData (I := leafInterface α s) fun i => ⟨(claims i).1, (claims i).2.1⟩) :
     CacheHasCollision cache := by
   classical
   by_contra hcol
-  refine hnc (exists_leafData_of_agree α s root (fun i => ((claims i).1, (claims i).2.1))
-    fun i j hij => ?_)
+  refine hnc (exists_leafData_of_agree α s root _ fun i j hij => ?_)
   by_contra hne
   have hi := hacc i
   have hj := hacc j
@@ -86,45 +119,50 @@ private theorem cacheHasCollision_of_inconsistentClaims {L : ℕ}
   subst hij
   exact hcol (cacheHasCollision_of_conflictingPaths _ hne hi hj)
 
-/-- Whenever the plain fixed-claim game wins, its final random-oracle cache contains
-two distinct hash inputs with the same answer. -/
+/-- Whenever a run of the plain fixed-claim game from the empty cache ends with a winning
+outcome `o` (`BindingOutcome.Wins`), its final random-oracle cache contains two distinct hash
+inputs with the same answer. -/
 theorem cacheHasCollision_of_plainGame_win [DecidableEq α] [SampleableType α]
     (s : Skeleton) {L : ℕ}
     (B : PlainAdversary (spec α) PUnit α
       (I := leafInterface α s) (fun idx => List.Vector α idx.depth) L)
-    {cache : (spec α).QueryCache}
-    (hwin : (true, cache) ∈ support ((simulateQ (ambientImpl (spec α).randomOracle)
-      (plainFixedClaimBindingGame (pure ⟨⟩) (check α s) L B)).run ∅)) :
+    {o : BindingOutcome (leafInterface α s) L} {cache : (spec α).QueryCache}
+    (hrun : (o, cache) ∈ support ((simulateQ (ambientImpl (spec α).randomOracle)
+      (plainFixedClaimBindingGame (pure ⟨⟩) (check α s) L B)).run ∅))
+    (hwin : o.Wins) :
     CacheHasCollision cache := by
   simp only [plainFixedClaimBindingGame, LawfulMonad.pure_bind, simulateQ_bind, StateT.run_bind,
     simulateQ_pure, StateT.run_pure, mem_support_bind_iff, support_pure,
-    Set.mem_singleton_iff] at hwin
-  obtain ⟨⟨⟨root, claims⟩, c⟩, -, ⟨verdicts, finalCache⟩, hchecks, hresult⟩ := hwin
-  obtain ⟨hwin, hcache⟩ := Prod.mk.inj hresult
+    Set.mem_singleton_iff] at hrun
+  obtain ⟨⟨⟨root, claims⟩, c⟩, -, ⟨verdicts, finalCache⟩, hchecks, hresult⟩ := hrun
+  obtain ⟨rfl, hcache⟩ := Prod.mk.inj hresult
   change cache = finalCache at hcache
   subst finalCache
-  rw [eq_comm, Bool.and_eq_true, decide_eq_true_eq] at hwin
+  obtain ⟨hacc, hnc⟩ := hwin
+  have hall : ∀ i, verdicts i = true := of_decide_eq_true hacc
   -- Replay the whole verification batch using the hash answers in the final cache.
   let checks (i : Fin L) := check α s ⟨⟩ root (claims i).1 (claims i).2.1 (claims i).2.2
   have heq : (simulateQ (spec α).randomOracle (Fin.mOfFn L checks)).run c =
       (simulateQ (ambientImpl (spec α).randomOracle)
         (Fin.mOfFn L fun i => liftComp (checks i) (unifSpec + spec α))).run c := by
-    simp only [simulateQ_fin_mOfFn, ambientImpl, QueryImpl.simulateQ_add_liftComp_right]
+    simp only [simulateQ_fin_mOfFn, ambientImpl, QueryImpl.addLift_def,
+      QueryImpl.simulateQ_add_liftComp_right, simulateQ_liftTarget, liftM, monadLift_self]
   change (verdicts, cache) ∈ support _ at hchecks
   rw [← heq] at hchecks
   have replay := QueryImpl.simulateQ_toPartialImpl_snd_of_mem_support_run_simulateQ_withCaching
     _ (Fin.mOfFn L checks) hchecks
   rw [simulateQ_fin_mOfFn] at replay
-  refine cacheHasCollision_of_inconsistentClaims claims (root := root) (fun i => ?_)
-    ((noConsistentData_eq_true_iff _).1 hwin.2)
+  refine cacheHasCollision_of_inconsistentClaims claims (root := root) (fun i => ?_) hnc
   have hi := mem_support_mOfFn L (fun i => simulateQ cache.toPartialImpl (checks i)) verdicts
     (by rw [replay]; rfl) i
-  have haccept := (Option.mem_def.mp hi).trans (congrArg some (hwin.1 i))
+  have haccept := (Option.mem_def.mp hi).trans (congrArg some (hall i))
   simp only [checks, check, verifyProof, simulateQ_bind, simulateQ_pure] at haccept
   obtain ⟨r, hpath, hroot⟩ := Option.bind_eq_some_iff.mp haccept
   have heq : r = root := beq_iff_eq.mp (Option.some.inj hroot)
   exact heq ▸ hpath
 
+/-- If the plain adversary makes at most `b` hash queries, the plain game makes at most
+`b + L * s.depth`: each of the `L` checks makes at most `s.depth`. -/
 private theorem plainGame_queryBound
     (α : Type) [DecidableEq α] (s : Skeleton) {L b : ℕ}
     (B : PlainAdversary (spec α) PUnit α
@@ -146,10 +184,12 @@ private theorem plainGame_queryBound
   simpa only [Nat.add_zero] using
     (isQueryBoundP_bind (m := 0) hchecks fun _ _ => isQueryBoundP_pure _ _ _)
 
-private def populatedKeys [DecidableEq α] [Fintype α] (cache : (spec α).QueryCache) :
+/-- The hash inputs that have an answer in the cache. -/
+private def populatedKeys [Fintype α] (cache : (spec α).QueryCache) :
     Finset (α × α) :=
   Finset.univ.filter fun t => cache t ≠ none
 
+/-- Caching an answer for `t` adds `t` to the populated inputs. -/
 private theorem populatedKeys_cacheQuery [DecidableEq α] [Fintype α]
     (cache : (spec α).QueryCache) (t : α × α) (u : α) :
     populatedKeys (cache.cacheQuery t u) = insert t (populatedKeys cache) := by
@@ -159,6 +199,9 @@ private theorem populatedKeys_cacheQuery [DecidableEq α] [Fintype α]
     simp [populatedKeys]
   · simp [populatedKeys, h]
 
+/-- The birthday bound for a program over coins and the hash oracle, run with the lazy random
+oracle from the empty cache: if the program makes at most `q` hash queries, its final cache has a
+collision with probability at most `q.choose 2 / Fintype.card α`. Coin queries do not count. -/
 private theorem mixedBirthday {β : Type} [DecidableEq α] [Fintype α] [SampleableType α]
     (program : OracleComp (unifSpec + spec α) β) {q : ℕ}
     (hq : IsQueryBoundP program (fun t => t.isRight = true) q) :
@@ -200,7 +243,8 @@ private theorem mixedBirthday {β : Type} [DecidableEq α] [Fintype α] [Samplea
         cases t with
         | inl t => cases ht
         | inr t =>
-          rw [ambientImpl, QueryImpl.add_apply_inr, randomOracle.run_eq]
+          change Pr{let z ← ((spec α).randomOracle t).run cache}[CacheHasCollision z.2] ≤ _
+          rw [randomOracle.run_eq]
           cases hc : cache t with
           | some u =>
             rw [prEvent_eq_zero_of_forall_mem_support _ _ fun z hz => by
@@ -237,10 +281,10 @@ theorem fixedClaimBindingAdvantage_le_birthday
   change (oneMessage _ _ _ (check α s)).fixedClaimBindingAdvantage
     (pure ∅) (spec α).randomOracle chal L A ≤ _
   rw [fixedClaimBindingAdvantage_oneMessage]
-  simp only [plainFixedClaimBindingAdvantage, runGame, pure_bind, StateT.run'_eq, prEvent_map]
+  simp only [plainFixedClaimBindingAdvantage, runGame_eq, pure_bind, StateT.run'_eq, prEvent_map]
   refine (prEvent_mono_of_support _ _ _ ?_).trans
     (mixedBirthday _ (plainGame_queryBound α s (toPlainAdversary A) h))
-  rintro ⟨won, cache⟩ hrun (rfl : won = true)
-  exact cacheHasCollision_of_plainGame_win s (toPlainAdversary A) hrun
+  rintro ⟨o, cache⟩ hrun hwin
+  exact cacheHasCollision_of_plainGame_win s (toPlainAdversary A) hrun hwin
 
 end FunctionalCommitment.Merkle
