@@ -41,9 +41,10 @@ round-by-round knowledge sound from the relation before block `k`
 `Choreo.rbrKnowledgeSoundness_param` pass round-by-round knowledge soundness from each fixed `r` to
 `basefold`. The relation before block `0` is `knowledgeRel` (`roundKnowledgeRel_zero_iff`).
 
-The theorem covers the parameters of [DP24] except one endpoint. Its basis `β` agrees below `d`
-with a family `β' : Fin d → L` that is linearly independent over a field `𝔽q` with two elements
-(`hbasis`), with `β' 0 = 1`, `R ≥ 1` and `ℓ + R < d`. [DP24], section 4.1, assumes `β₀ = 1` for
+For `ℓ > 0` and a folding factor `ϑ` dividing `ℓ`, the theorem covers the parameters of [DP24]
+except one endpoint. Its basis `β` agrees below `d` with a family `β' : Fin d → L` that is linearly
+independent over a field `𝔽q` with two elements (`hbasis`), with `β' 0 = 1`, `R ≥ 1` and
+`ℓ + R < d`. [DP24], section 4.1, assumes `β₀ = 1` for
 the whole paper and allows `1 ≤ R` and `ℓ + R ≤ d` for a basis of length `d`. The endpoint
 `ℓ + R = d` is not covered, since the legacy domains `sDomain` that the relations use require
 `ℓ + R < d`.

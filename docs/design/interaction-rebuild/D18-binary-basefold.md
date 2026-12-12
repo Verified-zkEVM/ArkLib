@@ -66,7 +66,8 @@ the degree of `L`. Completeness and the soundness of a block (7.0) do not need t
 theorem `basefold_rbrKnowledgeSoundness` needs both, in the strict form: it takes `β` from a
 family `β' : Fin d → L`, linearly independent over the field with two elements, with `β' 0 = 1`
 and `ℓ + R < d` (7.1 to 7.3). [DP24], section 4.1, assumes `β₀ = 1` for the whole paper. Relative to
-the paper, the only restriction on the parameters is therefore the omitted endpoint `ℓ + R = d`.
+the paper, for `ℓ > 0` and `ϑ` dividing `ℓ`, the only restriction on the parameters is therefore
+the omitted endpoint `ℓ + R = d`.
 
 ## 3. The scripts
 
