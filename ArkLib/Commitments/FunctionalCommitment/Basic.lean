@@ -21,8 +21,8 @@ A scheme `FC : FunctionalCommitment ambient Data I` has
 * a setup algorithm returning public parameters `pp : FC.PP`;
 * a non-interactive commit algorithm returning a commitment `cm : FC.Cm` and the committer's
   auxiliary state `aux : FC.Aux`;
-* for each query `q`, an opening protocol `FC.openProtocolSpec q` on the interaction layer, with an
-  honest prover `FC.prover q` and a verifier `FC.verifier q`. The verifier's statement is
+* for each query `q`, an opening protocol spec `FC.openProtocolSpec q` on the interaction layer,
+  with an honest prover `FC.prover q` and a verifier `FC.verifier q`. The verifier's statement is
   `(pp, cm, r)` for the claimed answer `r`.
 
 Setup, commit and the honest prover run in `OracleComp (unifSpec + ambient)`: `unifSpec` gives

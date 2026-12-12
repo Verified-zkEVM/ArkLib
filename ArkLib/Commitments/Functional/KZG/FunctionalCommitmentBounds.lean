@@ -38,12 +38,12 @@ requires that the pairing `e g₁ g₂` is nonzero.
 
 ## Implementation notes
 
-Algebraicity is a property of a strategy, not of a probabilistic program, so it cannot be read
+Algebraicity is a property of a strategy, not of a probabilistic program. It cannot be read
 off an arbitrary adversary `A`. The bounds for `ofAGM L M` therefore start from the algebraic
 adversary `M` and derive the functional commitment adversary from it. The fixed-claim game
 needs exactly `L` claims, while `M` may output a list of any length. The reductions for
-`ofAGM L M` read `M`'s claims with `padClaims L`, as `ofAGM L M` does, so the bounds hold for
-every `M`. The bounds for a given `A` ask only that its projection and the induced adversary
+`ofAGM L M` read `M`'s claims with `padClaims L`, as `ofAGM L M` does. Hence the bounds hold
+for every `M`. The bounds for a given `A` ask only that its projection and the induced adversary
 have the same output distribution. The two need not be the same program.
 -/
 
@@ -83,7 +83,7 @@ def padClaims (L : ℕ) (d : List (F × F)) : List (F × F) :=
 and drops its explanations. It commits to `M`'s first `G₁` output, and opens claim `i` at
 `M`'s `i`-th claimed point and value with the proof point `AGM.point out (i + 1)`. A claim
 index beyond the end of `M`'s list gets the point and value `(0, 0)`. -/
-noncomputable def ofAGM (L : ℕ) (M : AGM.Adversary F G₁ G₂ (List (F × F))) :
+def ofAGM (L : ℕ) (M : AGM.Adversary F G₁ G₂ (List (F × F))) :
     OneMessageAdversary emptySpec0 ((Fin (n + 1) → G₁) × (Fin 2 → G₂)) G₁
       (I := oracleInterface F n) (fun _ => G₁) L := fun pp => do
   let out ← liftComp (AGM.run M pp.1 pp.2) (unifSpec + emptySpec0)
