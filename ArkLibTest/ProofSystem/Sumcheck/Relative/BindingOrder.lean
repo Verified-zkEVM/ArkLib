@@ -8,7 +8,7 @@ import ArkLib.ProofSystem.Sumcheck.Relative.Checked
 import Mathlib.Algebra.Field.ZMod
 
 /-!
-# Binding order and point order of relative Sum-check
+# Binding order and point order of Sum-check
 
 These checks run the honest prover of the two-round loop `Sumcheck.Relative.Summand.sumcheck`
 against its verifier over `ZMod 7` and the Boolean domain `{0, 1}`, on the polynomial

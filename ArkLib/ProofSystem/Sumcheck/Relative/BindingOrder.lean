@@ -11,7 +11,7 @@ public import ArkLib.ToMathlib.List.Basic
 public import CompPoly.Multivariate.Rename
 
 /-!
-# Binding order and point order of relative Sum-check
+# Binding order and point order of Sum-check
 
 Each round of the loop `Sumcheck.Relative.Summand.sumcheck` fixes the first variable of the
 summand. Over `oracleSummand`, the summand is the oracle polynomial `f` itself, and the rounds bind
