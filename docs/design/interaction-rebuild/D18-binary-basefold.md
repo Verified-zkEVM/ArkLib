@@ -457,8 +457,8 @@ legacy specification, steps and phases. All six items are done.
    level `0`, where the novel basis multiplies by `Ŵ₀(x) = x / β₀`. `polyToOracleFunc` needs
    neither `[NeZero R]` nor `[DecidableEq 𝔽q]`, and the statement about it takes neither.
 5. **Done.** `quotientFiber_sDomainPoint`, `fold_sDomainPoint` and
-   `iteratedFold_sDomainPoint` identify the legacy `quotientFiber`, `fold` and `iteratedFold` at
-   a domain point with `setBlock`, `foldFiber` and the new `iteratedFold`.
+   `iteratedFoldFiber_sDomainPoint` identify the legacy `quotientFiber`, `fold` and `iteratedFold` at
+   a domain point with `setBlock`, `foldFiber` and the new `iteratedFoldFiber`.
    `blockFold_eq_iteratedFold` states `blockFold` as the legacy `iteratedFold`.
    `all_queryChecks_iff`, in `Protocol.lean` since it uses only the new protocol, unfolds
    the checks into `blockFold` equations, and `all_queryChecks_iff_iteratedFold` states that every

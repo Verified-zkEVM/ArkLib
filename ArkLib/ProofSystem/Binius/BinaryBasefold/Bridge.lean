@@ -504,7 +504,7 @@ theorem blockFold_eq_iteratedFold (hb : ∀ j : Fin d, β j = β' j) (h : ϑ * (
   obtain ⟨i, hi'⟩ := i
   simp only at hi
   subst hi
-  exact iteratedFold_sDomainPoint 𝔽q hb h v ϑ _ dest hd hle (fun x => w b x) _
+  exact iteratedFoldFiber_sDomainPoint 𝔽q hb h v ϑ _ dest hd hle (fun x => w b x) _
 
 /-- A property of the value folded from word `b` holds iff it holds for the legacy iterated fold
 from level `ϑ · b`. -/
