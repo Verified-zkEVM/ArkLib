@@ -74,7 +74,16 @@ theorem eq_of_mem_interleavedCodeSet_of_agree (domain : ι ↪ F) {k : ℕ}
     {U V : InterleavedWord F κ ι} (hU : U ∈ interleavedCodeSet (code domain k : Set (ι → F)))
     (hV : V ∈ interleavedCodeSet (code domain k : Set (ι → F))) (S : Finset ι)
     (hS : k ≤ S.card) (h : ∀ i ∈ S, ∀ r, U i r = V i r) : U = V := by
-  sorry
+  ext i r
+  obtain ⟨P, hP, hPU⟩ := mem_code_iff_eval.mp (hU r)
+  obtain ⟨Q, hQ, hQV⟩ := mem_code_iff_eval.mp (hV r)
+  have hk : (k : WithBot ℕ) ≤ S.card := by exact_mod_cast hS
+  have hPQ : P = Q :=
+    Polynomial.eq_of_degrees_lt_of_eval_index_eq S domain.injective.injOn
+      (hP.trans_le hk) (hQ.trans_le hk) fun j hj ↦ by
+        rw [hPU, hQV]
+        exact h j hj r
+  exact (hPU i).symm.trans (hPQ ▸ hQV i)
 
 /-- **Distinct interleaved codewords agree in fewer than `k` coordinates**, for the Reed–Solomon
 code of degree below `k`. -/
@@ -83,7 +92,10 @@ theorem agree_lt_of_mem_interleavedCodeSet [Fintype ι] [Fintype κ] [DecidableE
     (hU : U ∈ interleavedCodeSet (code domain k : Set (ι → F)))
     (hV : V ∈ interleavedCodeSet (code domain k : Set (ι → F))) (hne : U ≠ V) :
     agree U V < k := by
-  sorry
+  apply lt_of_not_ge
+  intro hk
+  obtain ⟨S, hS, h⟩ := le_agree_iff_exists_rowwise.mp hk
+  exact hne (eq_of_mem_interleavedCodeSet_of_agree domain hU hV S hS h)
 
 end Uniqueness
 
@@ -101,7 +113,11 @@ theorem card_interleavedAgreementList_code_le_johnson (domain : ι ↪ F) {D a :
     (O : InterleavedWord F κ ι) :
     ((interleavedAgreementList (code domain (D + 1) : Set (ι → F)) a O).card : ℝ) ≤
       1 / (2 * η * √((D : ℝ) / Fintype.card ι)) := by
-  sorry
+  have hnR : (0 : ℝ) < Fintype.card ι := by exact_mod_cast hn
+  refine card_interleavedAgreementList_le_johnson _ D a hn (by positivity) hη ?_ ?_ ha O
+  · rw [div_mul_cancel₀ _ hnR.ne']
+  · intro U hU V hV hne
+    exact Nat.lt_succ_iff.mp (agree_lt_of_mem_interleavedCodeSet domain hU hV hne)
 
 /-- **Johnson bound at the threshold `⌈johnsonAgreement n D η * n⌉₊`.** For the Reed–Solomon code
 of polynomials of degree at most `D ≥ 1` on `n > 0` points and `η > 0`, every interleaved word
@@ -112,7 +128,11 @@ theorem card_interleavedAgreementList_johnsonAgreement_le {n : ℕ} (domain : Fi
     ((interleavedAgreementList (code domain (D + 1) : Set (Fin n → F))
         ⌈HiddenDerivative.johnsonAgreement n D η * n⌉₊ O).card : ℝ) ≤
       1 / (2 * η * √(HiddenDerivative.johnsonRhoMinus n D)) := by
-  sorry
+  have h := card_interleavedAgreementList_code_le_johnson domain hD (by simpa using hn) hη
+    (a := ⌈HiddenDerivative.johnsonAgreement n D η * n⌉₊) (by
+      simpa [HiddenDerivative.johnsonAgreement, HiddenDerivative.johnsonRhoMinus] using
+        Nat.le_ceil (HiddenDerivative.johnsonAgreement n D η * n)) O
+  simpa [HiddenDerivative.johnsonRhoMinus] using h
 
 end Johnson
 

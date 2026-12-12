@@ -73,7 +73,14 @@ variable {ι κ A : Type*} [Fintype ι] [Fintype κ] [DecidableEq A]
 coordinates exactly when some set of at least `a` coordinates carries agreement in every row. -/
 theorem le_agree_iff_exists_rowwise {U O : InterleavedWord A κ ι} {a : ℕ} :
     a ≤ agree U O ↔ ∃ S : Finset ι, a ≤ S.card ∧ ∀ i ∈ S, ∀ k, U i k = O i k := by
-  sorry
+  let : DecidablePred (fun i ↦ U i = O i) := fun i ↦ Fintype.decidablePiFintype (U i) (O i)
+  constructor
+  · intro h
+    refine ⟨Finset.univ.filter fun i ↦ U i = O i, h, ?_⟩
+    exact fun i hi ↦ congrFun (Finset.mem_filter.mp hi).2
+  · rintro ⟨S, hS, h⟩
+    refine hS.trans (Finset.card_le_card ?_)
+    exact fun i hi ↦ Finset.mem_filter.mpr ⟨Finset.mem_univ _, funext (h i hi)⟩
 
 /-- **Interleaving keeps the pairwise agreement bound.** If distinct codewords of `C` agree in at
 most `D` coordinates, so do distinct interleaved codewords of `C`: two distinct interleaved
@@ -82,7 +89,12 @@ theorem agree_le_of_mem_interleavedCodeSet {C : Set (ι → A)} {D : ℕ}
     (hpair : ∀ c ∈ C, ∀ c' ∈ C, c ≠ c' → agree c c' ≤ D) {U V : InterleavedWord A κ ι}
     (hU : U ∈ interleavedCodeSet C) (hV : V ∈ interleavedCodeSet C) (hne : U ≠ V) :
     agree U V ≤ D := by
-  sorry
+  obtain ⟨k, hk⟩ : ∃ k, U.transpose k ≠ V.transpose k := by
+    by_contra! heq
+    exact hne (Matrix.ext fun i k ↦ congrFun (heq k) i)
+  obtain ⟨S, hS, h⟩ := le_agree_iff_exists_rowwise.mp (le_refl (agree U V))
+  refine hS.trans ((Finset.card_le_card ?_).trans (hpair _ (hU k) _ (hV k) hk))
+  exact fun i hi ↦ Finset.mem_filter.mpr ⟨Finset.mem_univ _, h i hi k⟩
 
 end Agreement
 
@@ -103,7 +115,8 @@ noncomputable def interleavedAgreementList (C : Set (ι → A)) (a : ℕ)
 @[simp]
 theorem mem_interleavedAgreementList (C : Set (ι → A)) (a : ℕ) (O U : InterleavedWord A κ ι) :
     U ∈ interleavedAgreementList C a O ↔ U ∈ interleavedCodeSet C ∧ a ≤ agree U O := by
-  sorry
+  classical
+  exact Finset.mem_filter.trans (and_iff_right (Finset.mem_univ U))
 
 /-- A member of the list is an interleaved codeword that agrees with `O` in every row on a common
 set of at least `a` coordinates. -/
@@ -111,19 +124,23 @@ theorem mem_interleavedAgreementList_iff_exists (C : Set (ι → A)) (a : ℕ)
     (O U : InterleavedWord A κ ι) :
     U ∈ interleavedAgreementList C a O ↔
       U ∈ interleavedCodeSet C ∧ ∃ S : Finset ι, a ≤ S.card ∧ ∀ i ∈ S, ∀ k, U i k = O i k := by
-  sorry
+  rw [mem_interleavedAgreementList, le_agree_iff_exists_rowwise]
 
 /-- A larger threshold gives a smaller list. -/
 theorem interleavedAgreementList_subset_of_le (C : Set (ι → A)) {a a' : ℕ} (h : a ≤ a')
     (O : InterleavedWord A κ ι) :
     interleavedAgreementList C a' O ⊆ interleavedAgreementList C a O := by
-  sorry
+  intro U hU
+  obtain ⟨hC, ha⟩ := (mem_interleavedAgreementList C a' O U).mp hU
+  exact (mem_interleavedAgreementList C a O U).mpr ⟨hC, h.trans ha⟩
 
 /-- Above the number `n` of coordinates the list is empty. -/
 theorem interleavedAgreementList_eq_empty_of_card_lt (C : Set (ι → A)) {a : ℕ}
     (h : Fintype.card ι < a) (O : InterleavedWord A κ ι) :
     interleavedAgreementList C a O = ∅ := by
-  sorry
+  apply Finset.eq_empty_iff_forall_notMem.mpr
+  intro U hU
+  exact h.not_ge (((mem_interleavedAgreementList C a O U).mp hU).2.trans agree_le_card)
 
 /-- **The list at a relative radius.** For `n > 0` coordinates and a real `γ`, the list at
 threshold `⌈(1 - γ) n⌉₊` consists of the interleaved codewords within relative distance at most
@@ -132,7 +149,12 @@ theorem mem_interleavedAgreementList_ceil_iff (C : Set (ι → A)) (hn : 0 < Fin
     (γ : ℝ) (O U : InterleavedWord A κ ι) :
     U ∈ interleavedAgreementList C ⌈(1 - γ) * Fintype.card ι⌉₊ O ↔
       U ∈ interleavedCodeSet C ∧ (δᵣ(O, U) : ℝ) ≤ γ := by
-  sorry
+  have hnR : (Fintype.card ι : ℝ) ≠ 0 := by exact_mod_cast hn.ne'
+  rw [mem_interleavedAgreementList, Nat.ceil_le]
+  have h := relHammingDist_le_one_sub_div_iff hn (c := U) (y := O)
+    (x := (1 - γ) * Fintype.card ι)
+  rw [mul_div_cancel_right₀ _ hnR, sub_sub_cancel] at h
+  exact and_congr_right' h.symm
 
 /-- **Johnson bound for interleaved agreement lists.** Let there be `n > 0` coordinates and let
 `r, η > 0`. If distinct interleaved codewords of `C` agree in at most `D ≤ r n` coordinates and
@@ -147,7 +169,8 @@ theorem card_interleavedAgreementList_le_johnson (C : Set (ι → A)) (D a : ℕ
       agree U V ≤ D)
     (ha : (√r + η) * Fintype.card ι ≤ a) (O : InterleavedWord A κ ι) :
     ((interleavedAgreementList C a O).card : ℝ) ≤ 1 / (2 * η * √r) := by
-  sorry
+  exact finset_card_le_johnson (interleavedCodeSet C) O D a hn hr hη hD hpair ha _
+    fun U hU ↦ (mem_interleavedAgreementList C a O U).mp hU
 
 end List
 

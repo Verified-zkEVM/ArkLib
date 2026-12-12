@@ -73,13 +73,22 @@ namespace Polynomial
 /-- Over a finite semiring there are finitely many polynomials of degree at most `d`. -/
 theorem finite_setOf_degree_le {R : Type*} [Semiring R] [Finite R] (d : ℕ) :
     {P : R[X] | P.degree ≤ d}.Finite := by
-  sorry
+  refine Set.Finite.of_finite_image (f := fun P : R[X] ↦ fun i : Fin (d + 1) ↦ P.coeff i)
+    (Set.toFinite _) fun P hP Q hQ h ↦ AddMonoidAlgebra.ext <| Finsupp.ext fun i ↦ ?_
+  by_cases hi : i ≤ d
+  · exact congrFun h ⟨i, Nat.lt_succ_of_le hi⟩
+  · have hd : d < i := lt_of_not_ge hi
+    change P.degree ≤ d at hP
+    change Q.degree ≤ d at hQ
+    rw [coeff_eq_zero_of_natDegree_lt ((natDegree_le_of_degree_le hP).trans_lt hd),
+      coeff_eq_zero_of_natDegree_lt ((natDegree_le_of_degree_le hQ).trans_lt hd)]
 
 /-- Over a finite semiring there are finitely many tuples, indexed by a finite type, whose
 coordinates have degree at most `d`. -/
 theorem finite_setOf_forall_degree_le {R κ : Type*} [Semiring R] [Finite R] [Finite κ] (d : ℕ) :
     {P : κ → R[X] | ∀ r, (P r).degree ≤ d}.Finite := by
-  sorry
+  exact Set.Finite.pi' (t := fun _ : κ ↦ {P : R[X] | P.degree ≤ d})
+    fun _ ↦ finite_setOf_degree_le d
 
 end Polynomial
 
@@ -103,7 +112,7 @@ noncomputable def tupleList (domain : ι ↪ F) (w : ι → κ → F) (a d : ℕ
 theorem mem_tupleList (domain : ι ↪ F) (w : ι → κ → F) (a d : ℕ) (P : κ → F[X]) :
     P ∈ tupleList domain w a d ↔
       (∀ r, (P r).degree ≤ d) ∧ a ≤ Code.agree (evalTuple domain P) w := by
-  sorry
+  simp [tupleList]
 
 /-- **The pair list.** The pairs of tuples of degree at most `d` that agree with the row-first
 words `f` and `g` in every row on a common set of at least `a` coordinates.
@@ -125,7 +134,7 @@ theorem mem_pairList (domain : ι ↪ F) (f g : κ → ι → F) (a d : ℕ)
     p ∈ pairList domain f g a d ↔
       (∀ r, (p.1 r).degree ≤ d) ∧ (∀ r, (p.2 r).degree ≤ d) ∧
         a ≤ (interleavedCommonAgreementSet domain f g p.1 p.2).card := by
-  sorry
+  simp [pairList]
 
 /-- **Johnson count for the pair list.** If `n d < a²`, at most
 `⌊n (a - d) / (a² - n d)⌋` pairs of tuples of degree at most `d` agree with `(f, g)` in every row
@@ -133,6 +142,13 @@ on a common set of at least `a` coordinates. The degree may be `0`. -/
 theorem card_pairList_le_pairwiseJohnson (domain : ι ↪ F) (f g : κ → ι → F) (a d : ℕ)
     (hgap : Fintype.card ι * d < a * a) :
     (pairList domain f g a d).card ≤ Code.pairwiseJohnsonListBound (Fintype.card ι) d a := by
-  sorry
+  classical
+  rw [Code.pairwiseJohnsonListBound, Nat.le_div_iff_mul_le (Nat.sub_pos_of_lt hgap)]
+  refine Finset.card_mul_sq_sub_card_mul_le_of_inter_card_le (pairList domain f g a d)
+    (fun p ↦ interleavedCommonAgreementSet domain f g p.1 p.2) a d ?_ ?_
+  · exact fun p hp ↦ ((mem_pairList domain f g a d p).mp hp).2.2
+  · intro p hp q hq hne
+    rw [mem_pairList] at hp hq
+    exact card_inter_interleavedCommonAgreementSet_le domain f g hp.1 hp.2.1 hq.1 hq.2.1 hne
 
 end ReedSolomon
