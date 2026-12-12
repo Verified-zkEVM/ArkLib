@@ -266,18 +266,21 @@ the check (so $s \neq p$), and $p(r) = s(r)$.
 \subsection{Sum-Check in the Interaction Layer}\label{sec:sumcheck_interaction}
 
 ArkLib also formalizes sum-check in its interaction layer (\texttt{ArkLib/Interactive}), which is
-meant to replace the legacy layer used above, as a protocol tree whose
-prover strategies may keep arbitrary memory and perform effects after each challenge. The
-execution outputs an evaluation claim about the original oracle.
+meant to replace the legacy layer used above, as the sum-check
+(\texttt{ArkLib/ProofSystem/Sumcheck}). Its $k$-round protocol runs one round per
+variable over a summand that the verifier sees through public statements and oracles, and it
+outputs a claim with no variables left about virtual oracles over the input oracles.
 
 \begin{theorem}[Interaction-layer sum-check security]
     \label{thm:sumcheck_interaction}
-    \lean{Sumcheck.intervalVerifier_perfectCompleteness,
-      Sumcheck.intervalVerifier_soundness}
+    \lean{Sumcheck.Summand.sumcheck_completeness_top,
+      Sumcheck.Summand.sumcheck_soundness}
     \leanok
-    Over any commutative semiring and for any challenge distribution, from a true claim about a
-    polynomial of individual degree at most $d$, the honest execution returns a true
-    evaluation claim with probability $1$. Over a finite field $\mathbb{F}$, from a false claim with
-    $k$ rounds remaining and uniform challenges, every prover strategy makes the output claim true
-    with probability at most $k \cdot d / |\mathbb{F}|$.
+    Let $R$ be a nontrivial commutative semiring with decidable equality. For every summand and
+    every challenge implementation, including one that keeps state, the honest prover takes a true
+    claim to a true final claim and the verifier accepts, with probability $1$. Completeness needs
+    neither a sampler nor finiteness of $R$. Let $R$ moreover be a finite integral domain with a
+    uniform sampler (\texttt{SampleableType R}). Then from a false claim with $k$ variables left
+    about a summand of individual degree at most $d$, and with uniform challenges, every prover
+    makes the verifier output a true final claim with probability at most $k \cdot d / |R|$.
 \end{theorem}

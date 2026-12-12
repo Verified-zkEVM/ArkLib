@@ -11,10 +11,13 @@ needed, and the public [roadmap](../../ROADMAP.md#priority-replace-the-legacy-la
 plan.
 
 The chapters below describe the current interaction layer, which is frozen and is being replaced
-by a rebuild on one protocol tree with a lens signature and passive verifiers. The
+by a rebuild on one protocol tree with a role assignment and passive verifiers. The
 [interaction-rebuild records](interaction-rebuild/README.md) state the rebuild's design decisions,
-D0–D9, each proposed and awaiting maintainer approval. Where a record and a chapter disagree, the
-chapter describes the frozen code and the record describes its replacement.
+D0–D13, each proposed and awaiting maintainer approval. Where a record and a chapter disagree, the
+chapter describes the frozen code and the record describes its replacement. Chapter 06,
+[Protocol definitions, statements and proofs](06-protocol-definitions.md), is a target design for
+how each protocol is written, stated and proved. Its order of work covers that presentation; the
+[roadmap](05-roadmap.md) holds the separate order for migrating protocols off the legacy layer.
 
 A protocol is an interaction tree with prover and verifier strategies. The prover's continuation
 keeps its private memory. An oracle reduction returns a statement and an oracle interface: the
@@ -55,6 +58,7 @@ implementation schedule.
 | [Extractor execution backends](03b-extractor-execution.md) | Proposed complete execution bounds, backend requirements, and security-parameter families for extractors |
 | [Oracle-elimination compiler](04-oracle-elimination-compiler.md) | Backend obligations and how compilation preserves oracle guarantees |
 | [Roadmap](05-roadmap.md) | Remaining interaction-layer work, dependencies, acceptance checks, and issue links |
+| [Protocol definitions, statements and proofs](06-protocol-definitions.md) | Target design: a main specification for each protocol that reads like the paper and is proved directly by rounds from lemmas proved once, read-back theorems that state what a verifier checks and outputs on a fixed transcript and what the honest prover sends, rules for samplers and oracle interfaces, several views of one protocol connected by theorems, the layout that keeps definitions and statements apart from proofs, and data refinement for efficient implementations |
 
 Historical records keep the state of a finished campaign; their pins and status columns describe
 the date they record.

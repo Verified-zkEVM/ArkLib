@@ -20,35 +20,36 @@ section UniverseCanary
 /-- Oracle positions, in `Type 1`. -/
 abbrev UniversePosition := OraclePos
 
--- MixedExample 2, restated: oracle trees are `OracleProtocol`.
+-- MixedExample 2, restated: oracle trees are `OracleProtocolSpec`.
 /-- Oracle protocols, in `Type 1`. -/
-abbrev UniverseTypeTree := OracleProtocol
+abbrev UniverseTypeTree := OracleProtocolSpec
 
--- MixedExample 3, restated: structural branch paths are paths `Path s`.
+-- MixedExample 3, restated: structural branch paths are paths `Path protocol`.
 /-- Branch paths of an oracle protocol. -/
-abbrev UniverseBranchPath (s : OracleProtocol) := Path s
+abbrev UniverseBranchPath (protocol' : OracleProtocolSpec) := Path protocol'
 
--- MixedExample 4, restated: execution paths are full transcripts `Transcript oracleSig s`.
+-- MixedExample 4, restated: execution paths are full transcripts
+-- `OracleTranscript protocol`.
 /-- Full transcripts of an oracle protocol. -/
-abbrev UniverseExecutionPath (s : OracleProtocol) := Transcript oracleSig s
+abbrev UniverseExecutionPath (protocol : OracleProtocolSpec) := OracleTranscript protocol
 
 end UniverseCanary
 
 -- MixedExample fixture: the old layer's public node is re-authored as a prover message.
 /-- A public bit selects a `Bool` oracle message or a `Fin 3` oracle message. -/
-def mixedTree : OracleProtocol :=
+def mixedTree : OracleProtocolSpec :=
   .liftBind (.message Bool) fun
     | false => .liftBind (.oracle Bool OracleInterface.instDefault) (fun _ => .pure ⟨⟩)
     | true => .liftBind (.oracle (Fin 3) OracleInterface.instDefault) (fun _ => .pure ⟨⟩)
 
 /-- The `false` branch with oracle message `false`. -/
-def falsePayload : Transcript oracleSig mixedTree := ⟨false, false, ⟨⟩⟩
+def falsePayload : OracleTranscript mixedTree := ⟨false, false, ⟨⟩⟩
 
 /-- The `false` branch with oracle message `true`. -/
-def truePayload : Transcript oracleSig mixedTree := ⟨false, true, ⟨⟩⟩
+def truePayload : OracleTranscript mixedTree := ⟨false, true, ⟨⟩⟩
 
 /-- The `true` branch with oracle message `2 : Fin 3`. -/
-def finPayload : Transcript oracleSig mixedTree := ⟨true, (2 : Fin 3), ⟨⟩⟩
+def finPayload : OracleTranscript mixedTree := ⟨true, (2 : Fin 3), ⟨⟩⟩
 
 -- MixedExample 5, restated: the execution path is the full transcript.
 /-- Distinct oracle messages stay distinct in the full transcript. -/
@@ -56,7 +57,7 @@ example : falsePayload ≠ truePayload := by
   intro h
   cases h
 
--- MixedExample 6, restated: `toBranchPath` is `projectPathAlong oracleSig`.
+-- MixedExample 6, restated: `toBranchPath` is `projectPathAlong oracleRoles`.
 /-- Oracle messages on the same public branch have the same path. -/
 example : falsePayload.path =
     truePayload.path := rfl
@@ -77,9 +78,9 @@ example : (oracleMessages mixedTree finPayload).1 = (2 : Fin 3) := rfl
 /-- The verifier view of the `true` branch erases the oracle message. Any two oracle messages
 therefore have the same view. -/
 example (x y : Fin 3) :
-    (toView mixedTree ⟨true, x, ⟨⟩⟩).val = (toView mixedTree ⟨true, y, ⟨⟩⟩).val := rfl
+    toView mixedTree ⟨true, x, ⟨⟩⟩ = toView mixedTree ⟨true, y, ⟨⟩⟩ := rfl
 
-example : (toView mixedTree finPayload).val = ⟨true, ⟨⟩, ⟨⟩⟩ := rfl
+example : toView mixedTree finPayload = ⟨true, ⟨⟩, ⟨⟩⟩ := rfl
 
 /-- The runtime transcript contains the public branch and the complete `Fin 3` oracle message. -/
 theorem finPayload_runtime : finPayload = ⟨true, (2 : Fin 3), ⟨⟩⟩ := rfl

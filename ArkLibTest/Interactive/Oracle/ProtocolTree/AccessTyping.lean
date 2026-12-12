@@ -7,12 +7,12 @@ Authors: Quang Dao
 import ArkLib.Interactive.Oracle.Verifier
 import PolyFun.PFunctor.Free.Cursor
 
-/-! Oracle access as typing. A decision on a completed path queries the input family and the
-oracle messages of that path, `pathBundle inputs s p`. A public bit selects message types. An
-oracle exists only on paths that cross its send. Input oracles and oracle messages with the same
+/-! Oracle access as typing. A decision on a completed path queries the input family and the oracle
+messages of that path, `pathBundle inputOracles protocol path`. A public bit selects message types.
+An oracle exists only on paths that cross its send. Input oracles and oracle messages with the same
 signature stay distinct, and a non-faithful interface hides representation data. -/
 
-open PFunctor PFunctor.FreeM Interactive Interaction Interactive.Oracle OracleComp OracleSpec
+open PFunctor PFunctor.FreeM Interactive Interaction OracleComp OracleSpec
 
 namespace Interactive.AccessTypingTests
 
@@ -24,28 +24,28 @@ def inputs : OracleBundle :=
 def seven : ∀ _ : Unit, Nat := fun _ => 7
 
 /-- The part of `accessTree` before its oracle send: the public bit. -/
-def before : OracleProtocol :=
+def before : OracleProtocolSpec :=
   .liftBind (.message Bool) (fun _ => .pure ⟨⟩)
 
 /-- The part of `accessTree` after the public bit: a branch-dependent oracle send, then a public
 message. -/
-def after : Path before → OracleProtocol
+def after : Path before → OracleProtocolSpec
   | ⟨false, ⟨⟩⟩ => .liftBind (.oracle Bool OracleInterface.instDefault)
       (fun _ => .liftBind (.message (Fin 2)) (fun _ => .pure ⟨⟩))
   | ⟨true, ⟨⟩⟩ => .liftBind (.oracle (Fin 3) OracleInterface.instDefault)
       (fun _ => .liftBind (.message Bool) (fun _ => .pure ⟨⟩))
 
 /-- A public bit selects the type of the next oracle message. -/
-abbrev accessTree : OracleProtocol := before.append after
+abbrev accessTree : OracleProtocolSpec := before.append after
 
 /-- The `false` branch, with oracle message `false`. -/
-def leftPath : Transcript oracleSig accessTree := ⟨false, false, (0 : Fin 2), ⟨⟩⟩
+def leftPath : OracleTranscript accessTree := ⟨false, false, (0 : Fin 2), ⟨⟩⟩
 
 /-- The same public choices, with oracle message `true`. -/
-def rightPath : Transcript oracleSig accessTree := ⟨false, true, (0 : Fin 2), ⟨⟩⟩
+def rightPath : OracleTranscript accessTree := ⟨false, true, (0 : Fin 2), ⟨⟩⟩
 
 /-- The `true` branch, with oracle message `2 : Fin 3`. -/
-def finPath : Transcript oracleSig accessTree := ⟨true, (2 : Fin 3), false, ⟨⟩⟩
+def finPath : OracleTranscript accessTree := ⟨true, (2 : Fin 3), false, ⟨⟩⟩
 
 -- AccessExample 1, restated: a decision stopped before the send is a decision on `before`, the
 -- prefix of `accessTree`. Its bundle holds the inputs and the oracles of `before`, which has
@@ -88,16 +88,17 @@ example : (Unit ⊕ OracleMessageIndex accessTree leftPath.path) =
     (Unit ⊕ (PUnit ⊕ PEmpty)) := rfl
 
 -- AccessExample 8, restated: decoration restriction is removed. A cursor whose oracle edge
--- carries only a unit marker selects the future after the oracle send. The projected shape of that
--- future is independent of the oracle message (`oracle_payload_shape`).
+-- carries only a unit marker selects the future after the oracle send. Transcripts of that future
+-- have the same path through the protocol spec, whatever the oracle message
+-- (`oracle_payload_shape`).
 /-- The public future after the `false`-branch send, selected without an oracle message. -/
 def afterSend : Cursor.Spine accessTree (.liftBind (.message (Fin 2)) (fun _ => .pure ⟨⟩)) :=
   .down false (.down ⟨⟩ (.root _))
 
-example (x y : Bool) (tr : Transcript oracleSig (.liftBind (.message (Fin 2))
-    (fun _ => .pure ⟨⟩) : OracleProtocol)) :
-    Transcript.path (l := oracleSig) (s := (after ⟨false, ⟨⟩⟩)) ⟨x, tr⟩ =
-      Transcript.path (l := oracleSig) (s := (after ⟨false, ⟨⟩⟩)) ⟨y, tr⟩ :=
+example (x y : Bool) (tr : OracleTranscript (.liftBind (.message (Fin 2))
+    (fun _ => .pure ⟨⟩) : OracleProtocolSpec)) :
+    Generic.Transcript.path (roles := oracleRoles) (s := (after ⟨false, ⟨⟩⟩)) ⟨x, tr⟩ =
+      Generic.Transcript.path (roles := oracleRoles) (s := (after ⟨false, ⟨⟩⟩)) ⟨y, tr⟩ :=
   oracle_payload_shape Bool OracleInterface.instDefault _ x y tr
 
 -- AccessExample 9, restated: execution paths are full transcripts.
@@ -120,7 +121,7 @@ example : oracleMessageSpec accessTree leftPath.path =
   answer m _ := m.1
 
 /-- One pair send followed by the leaf. -/
-def terminalTree : OracleProtocol :=
+def terminalTree : OracleProtocolSpec :=
   .liftBind (.oracle (Nat × Nat) firstInterface) (fun _ => .pure ⟨⟩)
 
 /-- The only path of `terminalTree`. -/
@@ -174,7 +175,7 @@ example : True := by
   trivial
 
 /-- Two pair sends. -/
-def twoSends : OracleProtocol :=
+def twoSends : OracleProtocolSpec :=
   .liftBind (.oracle (Nat × Nat) firstInterface)
     (fun _ => .liftBind (.oracle (Nat × Nat) firstInterface) (fun _ => .pure ⟨⟩))
 

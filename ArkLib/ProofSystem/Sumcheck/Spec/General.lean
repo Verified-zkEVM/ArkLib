@@ -18,9 +18,9 @@ underlying polynomials are represented using Mathlib's noncomputable types `Poly
 `MvPolynomial`. See `SingleRound.lean` for a single round of the protocol, and the definition of the
 sum-check relations.
 
-The oracle verifier computes only with the sent univariate messages.
-`Sumcheck.Impl.Computable.generalOracleProver` implements the honest prover with an exact
-refinement to the semantic protocol.
+The oracle verifier computes only with the sent univariate messages. The honest prover
+materializes semantic polynomial projections and is noncomputable. The executable Sum-check is the
+interaction-layer loop `Sumcheck.Summand.sumcheck`.
 
 ## Protocol Specification
 
@@ -437,8 +437,7 @@ theorem oracleVerifier_toVerifier_eq_seqCompose :
   congr 4
   exact oracleVerifier_verify_eq_seqCompose R deg D n oSpec stmt transcript.challenges
 
-/-- The sum-check reduction with semantic polynomial projection in its honest prover.
-`Sumcheck.Impl.Computable.generalOracleProver` supplies an executable refinement. -/
+/-- The sum-check reduction with semantic polynomial projection in its honest prover. -/
 @[reducible]
 noncomputable def reduction : Reduction oSpec
     (StatementRound R n 0 × ∀ i, OracleStatement R n deg i) Unit
@@ -450,8 +449,8 @@ noncomputable def reduction : Reduction oSpec
     (pSpec := fun _ => SingleRound.pSpec R deg)
     (SingleRound.reduction R n deg D oSpec)
 
-/-- The oracle sum-check reduction. Its semantic honest prover materializes polynomial projections;
-`Sumcheck.Impl.Computable.generalOracleProver` computes the same messages and outputs. -/
+/-- The oracle sum-check reduction. Its semantic honest prover materializes polynomial
+projections. -/
 @[reducible]
 noncomputable def oracleReduction : OracleReduction oSpec
     (StatementRound R n 0) (OracleStatement R n deg) Unit

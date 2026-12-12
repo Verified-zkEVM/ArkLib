@@ -5,7 +5,7 @@ Authors: Quang Dao
 -/
 module
 
-public import ArkLib.Interactive.Security.RoundByRound.Prefix
+public import ArkLib.Interactive.Security.RoundByRound.ToPlain
 public import ArkLib.Interactive.Security.Soundness
 
 /-!
@@ -14,10 +14,9 @@ public import ArkLib.Interactive.Security.Soundness
 Round-by-round soundness is a property of the verifier. It bounds the cheating probability one
 challenge at a time instead of over the whole run. Following [CCHLRRW19] (full version, ePrint
 2018/1004, Definition 5.3), a public-coin `V` is round-by-round sound with errors `ε_i` if there
-is a state function `State(x, τ)` on inputs and partial transcripts such that, for every
-`x ∉ L`:
+is a state function `State(x, τ)` on inputs and partial transcripts such that:
 ```text
-1. State(x, ∅) is false.
+1. If x ∉ L, then State(x, ∅) is false.
 2. If State(x, τ) is false, then for every prover message a,
      Pr_c[ State(x, τ ‖ a ‖ c) is true ]  ≤  ε_i      (c the i-th challenge).
 3. If τ is complete and State(x, τ) is false, V rejects τ.
@@ -27,27 +26,43 @@ the sum of the `ε_i` (`Implications/RoundByRound.lean`).
 
 ## From the paper to the Lean definition
 
-* **Partial transcripts.** A protocol may branch on the prover's messages, so the Lean
-  definition indexes positions by a cursor `sp : Cursor.Spine s t` into the protocol `s`, and a
-  partial transcript at it is `history : PartialTranscriptAt l sp` (`RoundByRound/Prefix.lean`).
-* **The state function.** `StateFunction.toFun sp history stmt` is `State(x, τ)`. Its three
+* **Partial transcripts.** A protocol may branch on the prover's messages, so the Lean definition
+  indexes positions by a cursor `pathPrefix : Cursor.Spine protocol t` into the protocol
+  `protocol`, and a partial transcript at it is `history : PartialTranscriptAt roles pathPrefix`
+  (`RoundByRound/Prefix.lean`).
+* **The state function.** `StateFunction.toFun pathPrefix history stmt` is `State(x, τ)`. Its three
   fields are the three obligations, stated for every input:
-  * `root`: an admissible input whose state at the root is true is in the language.
-  * `send`: a false state stays false after any prover message. In the paper this is folded into
+  * The empty-transcript condition (`emptyTranscript`): an input whose state at the root
+    is true is in the language.
+  * The prover-move condition (`proverMove`): a false state stays false after any prover message.
+    In the paper this is folded into
     condition 2, where the prover's message comes before the challenge.
-  * `leaf`: at a complete transcript with a false state, the verifier does not accept.
-* **The bound.** `rbrSoundness` asks for one state function that meets condition 2 at every
-  receiver cursor and history, for every false input. The challenge `x` is drawn by `sampleAt`
-  from the handler `draw`, and the error is `ε` of that challenge node. The paper assumes a
-  public-coin protocol, whose challenges are independent and uniform (its Section 5.1). The
-  definition here holds relative to any `draw`, and the uniform handler `challengeQueryImpl`
-  is the case to compare with the paper.
+  * The full-transcript condition (`fullTranscript`): at a complete transcript with a false state,
+    the verifier does not accept.
+* **The bound.** `rbrSoundness` asks for one state function that meets condition 2 at every receiver
+  cursor and history, for every input outside the language. The paper asks for condition 2 on every
+  input. The two definitions are equivalent: on inputs in the language, a state function can be true
+  everywhere, which meets conditions 1 to 3 there. The challenge `x` is drawn by `sampleAt` from the
+  handler `draw`, and the error is `ε` of that challenge node. The paper assumes a public-coin
+  protocol, whose challenges are independent and uniform (its Section 5.1). The definition here
+  holds relative to any `draw`, and the uniform handler `challengeQueryImpl` is the case to compare
+  with the paper.
 * **Acceptance.** `accepts stmt tr` is the leaf event. `Verifier.rbrSoundness` and
   `OracleVerifier.rbrSoundness` take it to be `validAcceptance` (`Security/Soundness.lean`) with
   the output language, so condition 3 says the verifier cannot accept with a true output claim.
+  `Verifier.rbrSoundness` requires a nonempty ambient state type. With an empty state type
+  `validAcceptance` never holds, and condition 3 would hold for every verifier. The oracle
+  verifier's decision queries no oracle, so `OracleVerifier.validAcceptance` has no state.
+* **Oracle verifiers.** `OracleVerifier.rbrSoundness` is `Verifier.rbrSoundness` of the plain
+  verifier `V.toPlain` (`Oracle/ToPlain.lean`). Each plain challenge node draws and has the error
+  of its erased node. `OracleProtocolSpec.rbrSoundness_toPlain_iff` shows that the conditions on the
+  two protocols are the same, through the match of partial transcripts in
+  `RoundByRound/ToPlain.lean`, and `OracleVerifier.rbrSoundness_iff` restates the oracle notion
+  over the partial transcripts of the oracle protocol.
 
-Unlike `soundness`, there is no adversary model: the bound holds at every partial transcript,
-so it holds against every prover.
+The bound holds at every partial transcript, so it holds against every prover without an
+adversary model. `AdversaryModel.soundness` bounds the probability of the bad event over a
+full run.
 
 ## References
 
@@ -62,78 +77,220 @@ namespace Interactive
 
 open Interaction
 
-open PFunctor FreeM Interaction.TwoParty.Lens OracleComp Oracle MeasureTheory
+open PFunctor FreeM Interaction.TwoParty.Lens OracleComp
 open scoped ENNReal
 
-variable {P : PFunctor.{uA, 0}} (l : PFunctor.Lens P rolePoly0)
+variable {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly0)
 
 /-- A state function: a predicate on the input statement at every partial transcript, with
 the three obligations of round-by-round soundness. The challenge obligation is in
 `rbrSoundness`. -/
-structure StateFunction (s : FreeM P Unit) (S : Type)
-    (admissible language : S → Prop) (accepts : S → Transcript l s → Prop) where
-  /-- `State(x, τ)` at the cursor `sp` with partial transcript `τ`. -/
-  toFun : ∀ {t}, (sp : Cursor.Spine s t) → PartialTranscriptAt l sp → S → Prop
-  /-- An admissible input with a true state at the root is in the language. -/
-  root : ∀ stmt, admissible stmt → toFun (.root s) ⟨⟩ stmt → language stmt
+structure StateFunction (protocol : FreeM P Unit) (StmtIn : Type)
+    (language : Set StmtIn) (accepts : StmtIn → Generic.Transcript roles protocol →
+      Prop) where
+  /-- `State(x, τ)` at the cursor `pathPrefix` with partial transcript `τ`. -/
+  toFun : ∀ {t}, (pathPrefix : Cursor.Spine protocol t) → PartialTranscriptAt roles pathPrefix →
+    StmtIn → Prop
+  /-- Empty-transcript condition. An input with a true state is in the language. -/
+  emptyTranscript : ∀ stmt, toFun (.root protocol) ⟨⟩ stmt → stmt ∈ language
   /-- A prover message keeps a false state false. -/
-  send : ∀ {a next} (sp : Cursor.Spine s (.liftBind a next)) history stmt,
-    owner l a = .sender → ¬ toFun sp history stmt → ∀ x,
-      ¬ toFun (sp.comp (.down (l.toFunB a x) (.root _)))
-        (PartialTranscriptAt.snoc l sp history x) stmt
+  proverMove : ∀ {a next} (pathPrefix : Cursor.Spine protocol (.liftBind a next)) history stmt,
+    owner roles a = .sender → ¬ toFun pathPrefix history stmt → ∀ x,
+      ¬ toFun (pathPrefix.comp (.down (roles.toFunB a x) (.root _)))
+        (PartialTranscriptAt.snoc roles pathPrefix history x) stmt
   /-- The verifier does not accept a complete transcript with a false state. -/
-  leaf : ∀ (sp : Cursor.Spine s (.pure ⟨⟩)) history stmt,
-    ¬ toFun sp history stmt → ¬ accepts stmt (PartialTranscriptAt.complete l sp history)
+  fullTranscript : ∀ (pathPrefix : Cursor.Spine protocol (.pure ⟨⟩)) history stmt,
+    ¬ toFun pathPrefix history stmt → ¬ accepts stmt (PartialTranscriptAt.complete roles pathPrefix
+      history)
 
-/-- Round-by-round soundness for any signature lens `l`. Some state function `F` satisfies the
-challenge bound. Take an admissible false input, a receiver cursor `sp` and a history at it.
-Then the challenge drawn from `draw` turns a false `F` true with probability at most
-`ε (spineChallenge l sp h)`. -/
-def rbrSoundness {P : PFunctor.{uA, 0}} (l : PFunctor.Lens P rolePoly)
-    {S : Type} (s : FreeM P Unit)
-    (admissible language : S → Prop) (accepts : S → Transcript l s → Prop)
-    (draw : QueryImpl (challengeSpec l s) ProbComp) (ε : ChallengeNode l s → ℝ≥0∞) : Prop :=
-  ∃ F : StateFunction l s S admissible language accepts,
-    ∀ stmt, admissible stmt → ¬ language stmt →
+/-- Round-by-round soundness for any role assignment `roles`. Some state function `F` satisfies the
+challenge bound. Take `stmt ∉ language`, a receiver cursor `pathPrefix` and a history at
+it. Then the challenge drawn from `draw` turns a false `F` true with probability at most
+`ε (spineChallenge roles pathPrefix h)`. -/
+def rbrSoundness {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly)
+    {StmtIn : Type} (protocol : FreeM P Unit)
+    (language : Set StmtIn) (accepts : StmtIn → Generic.Transcript roles protocol → Prop)
+    (draw : QueryImpl (challengeSpec roles protocol) ProbComp) (ε : ChallengeNode roles protocol →
+      ℝ≥0∞) : Prop :=
+  ∃ F : StateFunction roles protocol StmtIn language accepts,
+    ∀ stmt ∉ language,
     ∀ (a : P.A) (next : P.B a → FreeM P Unit)
-      (sp : Cursor.Spine s (.liftBind a next)) (h : owner l a = .receiver)
-      (history : PartialTranscriptAt l sp),
-      letI : MeasurableSpace (Move l a) := ⊤
-      𝒟[sampleAt l draw sp h] {x | ¬ F.toFun sp history stmt ∧
-        F.toFun (sp.comp (.down (l.toFunB a x) (.root _)))
-          (PartialTranscriptAt.snoc l sp history x) stmt} ≤ ε (spineChallenge l sp h)
+      (pathPrefix : Cursor.Spine protocol (.liftBind a next)) (h : owner roles a = .receiver)
+      (history : PartialTranscriptAt roles pathPrefix),
+      Pr{let challenge ← sampleAt roles draw pathPrefix h}[
+        ¬ F.toFun pathPrefix history stmt ∧
+        F.toFun (pathPrefix.comp (.down (roles.toFunB a challenge) (.root _)))
+          (PartialTranscriptAt.snoc roles pathPrefix history challenge) stmt] ≤
+        ε (spineChallenge roles pathPrefix h)
 
-/-- Round-by-round soundness of a plain verifier. This is the definition to read first.
+/-- Round-by-round soundness of a plain verifier: `Interactive.rbrSoundness` for `plainRoles`, with
+the input language `inputLanguage`.
 
 The leaf event is `V.validAcceptance`: from some ambient state, the verifier accepts the
-completed transcript with an output in the language at its shape path. `draw` draws the
-challenges and `impl` answers the verifier's ambient queries. -/
-abbrev Verifier.rbrSoundness {ι σ : Type} {S : Type} {ambient : OracleSpec ι} {s : Protocol}
-    {T : Path s → Type} (V : Verifier ambient s S T)
+completed transcript with an output in `outputLanguage`. `draw` draws the
+challenges and `impl` answers the verifier's ambient queries. The state type `σ` is nonempty:
+with no state the verifier could never accept, and every verifier would be round-by-round sound
+with error `0`. -/
+abbrev Verifier.rbrSoundness {ι σ : Type} [Nonempty σ] {StmtIn : Type} {ambient : OracleSpec ι}
+    {protocol : ProtocolSpec}
+    {StmtOut : Type} (V : Verifier ambient protocol StmtIn StmtOut)
     (impl : QueryImpl ambient (StateT σ ProbComp))
-    (input : PromiseRelation S) (output : PromiseRelation.Family (Path s) T)
-    (draw : QueryImpl (challengeSpec plainSig s) ProbComp)
-    (ε : ChallengeNode plainSig s → ℝ≥0∞) : Prop :=
-  Interactive.rbrSoundness plainSig s (input.admissible) (input.language)
-    (fun stmt tr => V.validAcceptance impl stmt tr
-      ((output tr.path).language)) draw ε
+    (inputLanguage : Set StmtIn) (outputLanguage : Set StmtOut)
+    (draw : QueryImpl (challengeSpec plainRoles protocol) ProbComp)
+    (ε : ChallengeNode plainRoles protocol → ℝ≥0∞) : Prop :=
+  Interactive.rbrSoundness plainRoles protocol inputLanguage
+    (fun stmt transcript => V.validAcceptance impl stmt transcript outputLanguage) draw ε
+
+/-- Round-by-round soundness of an oracle protocol is round-by-round soundness of its plain
+protocol, with the same leaf event and the same per-node errors. The plain draw at a challenge
+node is the oracle draw at its erased node (`plainDrawImpl`), and so is its error. -/
+theorem OracleProtocolSpec.rbrSoundness_toPlain_iff {StmtIn : Type} (protocol : OracleProtocolSpec)
+    (language : Set StmtIn) (accepts : StmtIn → OracleTranscript protocol → Prop)
+    (draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp)
+    (ε : ChallengeNode oracleRoles protocol → ℝ≥0∞) :
+    rbrSoundness plainRoles protocol.toPlain language
+        (fun stmt transcript => accepts stmt (protocol.ofPlainTranscript transcript))
+        (protocol.plainDrawImpl draw) (fun c => ε c.erase) ↔
+      rbrSoundness oracleRoles protocol language accepts draw ε := by
+  open OracleProtocolSpec in
+  constructor
+  · rintro ⟨F, hF⟩
+    refine ⟨{ toFun := fun pathPrefix history stmt =>
+                F.toFun (prefixToPlain pathPrefix history).1 (prefixToPlain pathPrefix history).2
+                  stmt
+              emptyTranscript := F.emptyTranscript
+              proverMove := ?_
+              fullTranscript := ?_ }, ?_⟩
+    · intro a next pathPrefix history stmt hsender hfalse x
+      cases a with
+      | message X =>
+        rw [prefixToPlain_snoc_message]
+        exact F.proverMove _ _ stmt rfl hfalse x
+      | oracle X I =>
+        rw [prefixToPlain_snoc_oracle]
+        exact F.proverMove _ _ stmt rfl hfalse x
+      | challenge C => cases hsender
+    · intro pathPrefix history stmt hfalse hacc
+      refine F.fullTranscript _ _ stmt hfalse ?_
+      rwa [ofPlainTranscript_complete_prefixToPlain]
+    · intro stmt hstmt a next pathPrefix hreceiver history
+      cases a with
+      | challenge C =>
+        have bound := hF stmt hstmt _ _ (prefixToPlain pathPrefix history).1 rfl
+          (prefixToPlain pathPrefix history).2
+        rw [← sampleAt_prefixToPlain draw pathPrefix history rfl hreceiver,
+          ← erase_spineChallenge_prefixToPlain pathPrefix history rfl hreceiver]
+        refine le_of_eq_of_le (prEvent_congr _ _ _ fun challenge => ?_) bound
+        dsimp only
+        rw [prefixToPlain_snoc_challenge]
+        exact Iff.rfl
+      | message X => cases hreceiver
+      | oracle X I => cases hreceiver
+  · rintro ⟨F, hF⟩
+    -- The oracle state at the oracle prefix with the same moves.
+    have back : ∀ {t : OracleProtocolSpec} (pathPrefix : Cursor.Spine protocol t)
+        (history : PartialTranscriptAt oracleRoles pathPrefix) stmt,
+        F.toFun (prefixOfPlain protocol (prefixToPlain pathPrefix history).1
+            (prefixToPlain pathPrefix history).2).2.1
+          (prefixOfPlain protocol (prefixToPlain pathPrefix history).1
+            (prefixToPlain pathPrefix history).2).2.2 stmt ↔
+          F.toFun pathPrefix history stmt := by
+      intro t pathPrefix history stmt
+      rw [prefixOfPlain_prefixToPlain]
+    refine ⟨{ toFun := fun pathPrefix history stmt =>
+                F.toFun (prefixOfPlain protocol pathPrefix history).2.1
+                  (prefixOfPlain protocol pathPrefix history).2.2 stmt
+              emptyTranscript := fun stmt htrue =>
+                F.emptyTranscript stmt ((back (.root protocol) ⟨⟩ stmt).1 htrue)
+              proverMove := ?_
+              fullTranscript := ?_ }, ?_⟩
+    · intro a' next' pathPrefix' history' stmt hsender hfalse x
+      obtain ⟨t, pathPrefix, history, e⟩ := exists_prefixToPlain protocol pathPrefix' history'
+      rcases t with _ | ⟨a, next⟩
+      · cases e
+      cases a with
+      | message X =>
+        cases e
+        have step := congrArg (fun rest => F.toFun (prefixOfPlain protocol rest.1 rest.2).2.1
+          (prefixOfPlain protocol rest.1 rest.2).2.2 stmt)
+          (prefixToPlain_snoc_message pathPrefix history x)
+        exact fun htrue => F.proverMove pathPrefix history stmt rfl ((back _ _ _).not.1 hfalse) x
+          ((back _ _ _).1 (step.mpr htrue))
+      | oracle X I =>
+        cases e
+        have step := congrArg (fun rest => F.toFun (prefixOfPlain protocol rest.1 rest.2).2.1
+          (prefixOfPlain protocol rest.1 rest.2).2.2 stmt)
+          (prefixToPlain_snoc_oracle pathPrefix history x)
+        exact fun htrue => F.proverMove pathPrefix history stmt rfl ((back _ _ _).not.1 hfalse) x
+          ((back _ _ _).1 (step.mpr htrue))
+      | challenge C =>
+        cases e
+        cases hsender
+    · intro pathPrefix' history' stmt hfalse hacc
+      obtain ⟨t, pathPrefix, history, e⟩ := exists_prefixToPlain protocol pathPrefix' history'
+      rcases t with ⟨⟨⟩⟩ | ⟨a, next⟩
+      · cases e
+        refine F.fullTranscript pathPrefix history stmt ((back _ _ _).not.1 hfalse) ?_
+        rwa [← ofPlainTranscript_complete_prefixToPlain]
+      · cases a <;> cases e
+    · intro stmt hstmt a' next' pathPrefix' hreceiver history'
+      obtain ⟨t, pathPrefix, history, e⟩ := exists_prefixToPlain protocol pathPrefix' history'
+      rcases t with _ | ⟨a, next⟩
+      · cases e
+      cases a with
+      | challenge C =>
+        cases e
+        rw [sampleAt_prefixToPlain draw pathPrefix history _ rfl]
+        refine le_of_eq_of_le (prEvent_congr _ _ _ fun challenge => ?_)
+          ((hF stmt hstmt _ _ pathPrefix rfl history).trans_eq
+            (congrArg ε (erase_spineChallenge_prefixToPlain pathPrefix history _ rfl).symm))
+        have step := congrArg (fun rest => F.toFun (prefixOfPlain protocol rest.1 rest.2).2.1
+          (prefixOfPlain protocol rest.1 rest.2).2.2 stmt)
+          (prefixToPlain_snoc_challenge pathPrefix history challenge)
+        exact and_congr (back _ _ _).not ((Iff.of_eq step).symm.trans (back _ _ _))
+      | message X => cases e; cases hreceiver
+      | oracle X I => cases e; cases hreceiver
 
 namespace OracleVerifier
-variable {ι σ : Type} {S : Type} {ambient : OracleSpec ι} {s : OracleProtocol}
-  {T : Path s → Type} {inputs : OracleBundle}
-  {outputs : Path s → OracleBundle}
+variable {StmtIn : Type} {protocol : OracleProtocolSpec}
+  {StmtOut : Type} {inputOracles : OracleBundle}
+  {outputOracles : OracleBundle}
 
-/-- Round-by-round soundness of an oracle verifier. The input is a pair `(x, d)` with the input
-oracle data, and the leaf event is `OracleVerifier.validAcceptance`. -/
-abbrev rbrSoundness (V : OracleVerifier ambient s S T inputs outputs)
-    (impl : QueryImpl ambient (StateT σ ProbComp))
-    (input : PromiseRelation (S × inputs.Data))
-    (output : PromiseRelation.Family (Path s) (OracleVerifier.Output T outputs))
-    (draw : QueryImpl (challengeSpec oracleSig s) ProbComp)
-    (ε : ChallengeNode oracleSig s → ℝ≥0∞) : Prop :=
-  Interactive.rbrSoundness oracleSig s (input.admissible) (input.language)
-    (fun stmt tr => V.validAcceptance impl stmt tr
-      ((output tr.path).language)) draw ε
+/-- Round-by-round soundness of an oracle verifier: `Verifier.rbrSoundness` of the plain verifier
+`V.toPlain`. The plain verifier queries no oracle, so its empty spec is answered by
+`QueryImpl.empty` with the state type `Unit`. The plain challenge draw at a node is `draw` at its
+erased node (`plainDrawImpl`), and so is its error. `rbrSoundness_iff` states the same property
+over the partial transcripts of `protocol`, with the leaf event `OracleVerifier.validAcceptance`. -/
+abbrev rbrSoundness
+    (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles)
+    (inputLanguage : Set (StmtIn × inputOracles.Data))
+    (outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles))
+    (draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp)
+    (ε : ChallengeNode oracleRoles protocol → ℝ≥0∞) : Prop :=
+  V.toPlain.rbrSoundness (σ := Unit) QueryImpl.empty inputLanguage outputLanguage
+    (protocol.plainDrawImpl draw) (fun c => ε c.erase)
+
+/-- Round-by-round soundness of an oracle verifier over the partial transcripts of its own
+protocol. The input is a pair `(x, d)` with the input oracle data, and the leaf event is
+`OracleVerifier.validAcceptance`. -/
+theorem rbrSoundness_iff
+    (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles)
+    (inputLanguage : Set (StmtIn × inputOracles.Data))
+    (outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles))
+    (draw : QueryImpl (challengeSpec oracleRoles protocol) ProbComp)
+    (ε : ChallengeNode oracleRoles protocol → ℝ≥0∞) :
+    V.rbrSoundness inputLanguage outputLanguage draw ε ↔
+      Interactive.rbrSoundness oracleRoles protocol inputLanguage
+        (fun stmt transcript => V.validAcceptance stmt transcript outputLanguage) draw ε := by
+  rw [← OracleProtocolSpec.rbrSoundness_toPlain_iff]
+  have leaf : (fun stmt transcript =>
+      V.toPlain.validAcceptance (σ := Unit) QueryImpl.empty stmt transcript outputLanguage) =
+      fun stmt transcript =>
+        V.validAcceptance stmt (protocol.ofPlainTranscript transcript) outputLanguage := by
+    funext stmt transcript
+    rw [← toPlain_validAcceptance_iff (σ := Unit) V QueryImpl.empty,
+      OracleProtocolSpec.toPlainTranscript_ofPlainTranscript]
+  simp only [rbrSoundness, Verifier.rbrSoundness, leaf]
 
 end OracleVerifier
 

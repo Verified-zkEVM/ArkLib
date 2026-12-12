@@ -1,6 +1,6 @@
 # Interaction framework roadmap
 
-**Last reviewed:** 2026-11-04. This page lists the remaining design and implementation work for
+**Last reviewed:** 2026-12-08. This page lists the remaining design and implementation work for
 ArkLib's interaction layer (`ArkLib/Interactive/`). The
 [current-status page](00-current-status.md) records what has landed and the supported dependency
 versions. Protocol-level status, including the legacy-layer protocol developments, is on the
@@ -31,8 +31,11 @@ security events, and fault accounting belong to
 composition result uses a boundary that returns data and has no pending action. If a protocol needs
 an effect at that boundary, represent it as a protocol move or prove the local effect-order law.
 
-For Sumcheck, the final equality between the original polynomial oracle and the claimed value stays
-in the output oracle relation; it is not an extra final verifier query.
+In the Sumcheck loop (`Summand.sumcheck`), the final equality between the original
+polynomial oracle and the claimed value stays in the output oracle relation, and the loop makes no
+final verifier query. `Summand.checkedSumcheck` (`Sumcheck/Checked.lean`) runs the loop
+and then `FinalEval.finalCheck`, which checks the final claim with queries. The main Sum-check specification of
+[chapter 06](06-protocol-definitions.md) ends with a final query and decides the claim itself.
 
 ## Interaction-layer protocol clients
 
@@ -42,15 +45,37 @@ port a protocol.
 
 1. **Efficient Sumcheck and legacy correspondence.** Optimize the Boolean multilinear case using
    CompPoly evaluation tables, with proved message/update algorithms and separately stated costs.
-   The computable general prover alone makes no efficiency claim. Extend the single-round
-   legacy correspondence to relate the complete legacy-layer and interaction-layer security games;
-   do not treat the interaction-layer result as silently proving the legacy declarations.
+   The computable general prover alone makes no efficiency claim. Relate the Sumcheck
+   `(Sumcheck.oracleSummand R deg).chain`
+   ([D13](interaction-rebuild/D13-choreo.md), [D14](interaction-rebuild/D14-sumcheck-summands.md))
+   to the legacy Sumcheck, so that the complete legacy-layer and interaction-layer security games
+   are related; do not treat the interaction-layer result as silently proving the legacy
+   declarations. The single-round legacy correspondence and `indexedVerifier`, which earlier
+   versions of this item named, were removed with the old interaction-layer Sumcheck.
 2. **An interaction-layer knowledge client.** Instantiate `KnowledgeStateFunction` for a protocol
    with a nontrivial witness, for example a committed or hidden polynomial. State the witness
    relation explicitly and prove `OracleVerifier.rbrKnowledgeSoundness` for the actual verifier,
    with challenge draws that read only the verifier view.
+   `OracleVerifier.classicalKnowledgeSoundness_of_rbrKnowledgeSoundness`
+   (`Security/Implications/KnowledgeSoundness.lean`) gives straight-line knowledge soundness, with
+   the state function's backward maps as the extractor, under two further conditions. First, it
+   takes the node form `OracleVerifier.rbrKnowledgeSoundnessOfNodes`, in which the draw and the
+   error depend only on the challenge node. It does not cover draws that read the verifier view.
+   Second, it needs a decoder compatible with the output relation: a map `decode` from the
+   prover's output witness to an output witness of the state function, and the hypothesis `hrel`.
+   `hrel` asks that `decode` gives a valid output witness whenever the verifier accepts and the
+   output decoder reads a related witness from the prover's output. With stage programs
+   (`MeasuredKnowledgeStateFunction`) and a budgeted program for `decode`,
+   `OracleVerifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness`
+   (`Security/Implications/MeasuredKnowledgeSoundness.lean`) also bounds the operation counts of
+   that extractor. The client should name such stage programs.
 3. **FRI slice.** Use a derived virtual oracle view and prove a two-way bridge to the established
-   legacy presentation.
+   legacy presentation. The `Choreo` scripts of FRI ([D17](interaction-rebuild/D17-fri.md)) prove
+   codeword completeness in the interaction layer, and their soundness is to be proved there
+   directly. Neither result is a correspondence with legacy FRI. A two-way correspondence must
+   relate the two before legacy FRI is deleted. It covers each word restricted to its scheduled
+   domain, and the final polynomial in the public statement instead of the legacy oracle slot. This
+   requirement holds independently of the new soundness proof.
 4. **Spartan-like slice.** Use a fresh prover message and prove the corresponding two-way bridge.
 5. **Broader migration.** Port further FRI, Spartan, Plonk, BCS and Nova protocols one at a time.
    Keep the legacy security namespace until each migrated protocol has its own proved
@@ -59,6 +84,65 @@ port a protocol.
 For each slice, record the exact statement, oracle interface, prover information, success event,
 and error bound. A protocol's use of the generic API is evidence for that client; it does not
 automatically prove every legacy equivalence.
+
+## Protocol definitions
+
+[Protocol definitions, statements and proofs](06-protocol-definitions.md) gives each protocol a
+main specification that reads like the paper and is proved directly by rounds, and a small review
+surface. These items are proposed and follow the chapter's six steps, in its
+[order of work](06-protocol-definitions.md#status-and-plan). They cover how protocols are
+written, stated and proved; the migration order of the previous section is separate.
+
+1. **The `stages` notation, with `repeat` and `run`.** Two line forms that repeat a stage with a
+   round-dependent statement type and call another protocol, expanding to `Choreo.Stages`
+   combinators over `Choreo` scripts. A prototype branch has the notation, the two blocks below
+   and their security proofs. Acceptance:
+   - The main Sum-check specification is one block, an indexed-domain, passive-verifier
+     presentation of Thaler §4.1.
+   - Spartan's first stage is one block that runs the Sum-check rounds on its polynomial written
+     out.
+   - Lemmas proved once for `repeat` and `run` prove each block's completeness and round-by-round
+     soundness from one-round lemmas.
+   - An `rfl` test compares each block with its scripts composed by the combinators, written
+     without the `stages` notation.
+   - Generic transcript and acceptance lemmas exist, and each read-back proof uses them.
+   - A `repeat` whose round index is bounded, `i : Fin k`, exists for FRI's fold schedule, whose
+     fold round `foldRound` in [#1737](https://github.com/Verified-zkEVM/ArkLib/pull/1737) takes
+     `i : Fin k`.
+2. **Sum-check review surface.** `Sumcheck/Spec.lean`, `Statements.lean` and `Proofs/`, with
+   statement pinning (`#guard_msgs`) and an axiom check in `ArkLibTest`, and a CI check that no
+   `Spec.lean` imports `Proofs/`. The Sum-check stays as the compositional view, with
+   the same layout. Acceptance:
+   - `Spec.lean` states the protocol, and `Statements.lean` states its read-back theorems and
+     its security theorems.
+   - The proofs of completeness, round-by-round soundness and soundness go directly by rounds,
+     not by transfer from the Sum-check.
+     Knowledge soundness is a corollary for the relation with witness `Unit`, from
+     `OracleVerifier.rbrKnowledgeSoundnessOfNodes_of_rbrSoundness`
+     (`Security/RoundByRound/KnowledgeOfSoundness.lean`, described in
+     [D14, section 5](interaction-rebuild/D14-sumcheck-summands.md#5-knowledge-soundness-follows-from-soundness-for-these-relations)).
+   - Each proof in `Statements.lean` is one line that applies a theorem from `Proofs/`.
+   - `#guard_msgs` pins every theorem of `Statements.lean`, and the axiom check covers each.
+   - The read-back theorems state in plain mathematics what the verifier checks and outputs and
+     what the honest prover sends, and the blueprint mirrors them.
+3. **Spartan review surface.** The whole protocol in `Spartan/Spec.lean`, with the stages not yet
+   built marked, then the remaining stages built against it. Acceptance: as for Sum-check,
+   including proofs of the main specification directly by rounds, plus completeness and
+   soundness of the whole protocol stated in `Statements.lean`. The prototype's
+   first stage proves only a reduction from R1CS to evaluation claims.
+4. **FRI and batched FRI review surface.** The fold schedule as one `repeat` block, with the
+   bounded round index of item 1. The query phase needs the `verifier runs` line of
+   [#1737](https://github.com/Verified-zkEVM/ArkLib/pull/1737), with which its `queryRound` runs
+   the query checks as a verifier program. Acceptance: as for Sum-check, plus a theorem that
+   states the ordered query paths and checks.
+5. **Interaction-layer review surface.** Separate the model (protocol semantics and security
+   notions) and the composition statements from their proofs. Acceptance: a reviewer of a
+   protocol's statements needs to read only the model files of the interaction layer.
+6. **The connection of the two Sum-check views.** A theorem that connects the main and the
+   Sum-check. Acceptance: the theorem relates the state at each round boundary of the
+   main specification to the state of the Sum-check, as
+   [chapter 06](06-protocol-definitions.md#several-views-of-one-protocol) describes, and lives in
+   the main specification's `Proofs/`.
 
 ## Rewinding and compiled-protocol security
 
@@ -70,10 +154,30 @@ consumers (special soundness, coordinate-wise special soundness, Hachi). The iss
 decisions: a fixed private tape, expected and truncated run-count bounds, and public-coin
 verifiers only.
 
+Record [D12](interaction-rebuild/D12-resources-and-rewinding.md#5-rewinding-design-note) proposes
+the interaction-layer interface. A harness records handles at challenge nodes, and a
+`rewindSpec` oracle resumes a handle under a challenge script. The record also fixes the reset
+policy for each oracle, the extractor's expected and truncated resume counts, and the bounds to
+prove. It is a
+design note awaiting approval; the record lists the open questions.
+
+**Interface rework.** Records D10–D12 propose plain relations and plain interfaces, a verifier
+that decides on one transcript, oracle security through `toPlain`, resources on adversary and
+extraction models, and zero-knowledge interfaces. The
+[order of work](interaction-rebuild/README.md#interface-rework) lists the PRs. The first, the
+renames in #1698, has merged.
+
 **From state restoration to compiled protocols.** The interaction-layer state-restoration theorem
-bounds the restoration game for the interaction-layer verifier. Fiat–Shamir and BCS still need bridges that state their
-entropy, salt, replay, budget and loss assumptions, and a concrete interaction-layer verifier realization
-with its terminal witness relations for each protocol. The
+bounds the restoration game for the interaction-layer verifier. Fiat–Shamir has a bridge through
+it: `Verifier.fiatShamir_knowledgeSoundness_of_rbrKnowledgeSoundness`
+(`ArkLib/Interactive/FiatShamir/KnowledgeSoundness.lean`) gives knowledge soundness of the
+Fiat–Shamir transform of a plain verifier, with a cached keyed challenge oracle, from round-by-round
+knowledge soundness. `Choreo.fiatShamir_knowledgeSoundness_of_rbrKnowledgeSoundness`
+(`ArkLib/Interactive/Choreo/FiatShamir.lean`) applies it to the oracle verifier of a script with
+uniform challenges, and a test applies it to two rounds of Sum-check. Two pieces remain, both
+intended, not existing. Concrete protocol clients (FRI, Basefold, Spartan) need a Choreo
+round-by-round knowledge theorem and a terminal witness relation and decoder for each protocol.
+BCS needs a bridge that states its entropy, salt, replay, budget and loss assumptions. The
 [security chapter](03-adversarial-oracle-execution.md#5-state-restoration) specifies the targets.
 A causal query-trace interface and a reusable conditioning facade were not needed for the
 state-restoration proof; add them upstream only when one of these bridges requires them.
@@ -106,7 +210,20 @@ under protocol append and under a change of input statement (the deleted generic
 budget under the [knowledge-composition interface](03-adversarial-oracle-execution.md#6-extractors-and-knowledge-composition).
 The existing per-path fold and role/depth theorems do not establish that closure. Complete
 execution additionally needs intermediate-size and conversion-cost bounds.
-Current native clients are acceptance fixtures. Legacy tree/escape resource scoping is another
+Current native clients are acceptance fixtures. The measured straight-line theorems
+(`Verifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness`, its oracle and
+Choreo forms) bound the stage programs by one common step bound per move. Two pieces are intended,
+not existing. An end-to-end measured theorem for FRI needs the measured instantiation of FRI's
+interaction-layer round-by-round knowledge soundness (`Fri.fri_rbrKnowledgeSoundness`,
+which exists) and its stage programs. A measured form of
+`Choreo.srKnowledgeSoundness_of_rbrKnowledgeSoundness` needs a named plain image of the supplied
+oracle state function, with its local bound, and a lemma that transports `extractAlong` from the
+plain image to the oracle function at `p.ofPlainTranscript tr`. Today
+`OracleProtocolSpec.rbrKnowledgeSoundness_toPlain_iff` builds that image inside an existential proof,
+from the private helpers `stepOfPlain` and `leafOfPlain`. The cost proof can then run the original
+oracle stage programs at `p.ofPlainTranscript tr`, with no transport of measured stages. The world
+and sampler facts are already public (`OracleVerifier.toPlain_validAcceptance_iff_ofPlainTranscript`,
+`Choreo.prEvent_challengeQueryImpl_toPlain`). Legacy tree/escape resource scoping is another
 priority; obtaining a tree and producing an escape remain separate from processing it.
 
 ### Operation and execution follow-ups

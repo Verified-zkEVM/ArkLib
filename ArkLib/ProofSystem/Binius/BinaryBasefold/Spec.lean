@@ -6,6 +6,7 @@ Authors: Chung Thai Nguyen, Quang Dao
 module
 
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Relations
+public import ArkLib.OracleReduction.ProtocolSpec.SeqCompose
 
 /-!
 # Binary Basefold protocol specifications

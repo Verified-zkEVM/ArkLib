@@ -9,7 +9,7 @@ import PolyFun.PFunctor.Free.Cursor
 
 /-! Positions and owners on a branch-dependent oracle protocol. A public bit selects a `Bool`
 oracle node or a `Fin 3` oracle node, each followed by its own public future. Each oracle node
-carries its interface in its position, and its owner comes from the signature. -/
+carries its interface in its position, and its owner comes from the role assignment. -/
 
 open PFunctor PFunctor.FreeM Interactive Interaction Interaction.TwoParty.Lens
 
@@ -18,13 +18,13 @@ namespace Interactive.PositionsAndOwnersTests
 section UniverseCanary
 
 /-- Oracle protocols with a given leaf type, in `Type`. -/
-abbrev UniverseProtocol (Leaf : Type := Unit) :=
-  OracleProtocol Leaf
+abbrev UniverseProtocolSpec (Leaf : Type := Unit) :=
+  OracleProtocolSpec Leaf
 
 /-- An arbitrary interface attaches to an oracle node. -/
 def universeNode (Message : Type)
     (interface : OracleInterface Message) :
-    UniverseProtocol :=
+    UniverseProtocolSpec :=
   .liftBind (.oracle Message interface) (fun _ => .pure ⟨⟩)
 
 /-- The position of the node carries the interface. -/
@@ -39,25 +39,25 @@ example (interface : OracleInterface Nat) :
 end UniverseCanary
 
 /-- The public future after the `Bool` oracle node. -/
-def falseFuture : OracleProtocol :=
+def falseFuture : OracleProtocolSpec :=
   .liftBind (.message (Fin 2)) (fun _ => .pure ⟨⟩)
 
 /-- The receiver-owned public future after the `Fin 3` oracle node. -/
-def trueFuture : OracleProtocol :=
+def trueFuture : OracleProtocolSpec :=
   .liftBind (.challenge Bool) (fun _ => .pure ⟨⟩)
 
 /-- The oracle subtree selected by `false`. -/
-def falseOracle : OracleProtocol :=
+def falseOracle : OracleProtocolSpec :=
   .liftBind (.oracle Bool OracleInterface.instDefault) (fun _ => falseFuture)
 
 /-- The oracle subtree selected by `true`. -/
-def trueOracle : OracleProtocol :=
+def trueOracle : OracleProtocolSpec :=
   .liftBind (.oracle (Fin 3) OracleInterface.instDefault) (fun _ => trueFuture)
 
 -- DecorationExample fixture: the old layer's receiver-owned root is re-authored as a prover
--- message, since challenges never select the shape.
+-- message, since challenges never select the protocol spec.
 /-- A public bit selects two different oracle nodes and two different public futures. -/
-def mixedTree : OracleProtocol :=
+def mixedTree : OracleProtocolSpec :=
   .liftBind (.message Bool) fun
     | false => falseOracle
     | true => trueOracle
@@ -93,14 +93,14 @@ example : Node.position mixedTree trueNode = .oracle (Fin 3) OracleInterface.ins
 /-- The cursor through `true` selects the `Fin 3` oracle subtree. -/
 def trueOracleCursor : Cursor.Spine mixedTree trueOracle := .down true (.root _)
 
--- DecorationExample 12: the oracle node is sender-owned through the signature.
+-- DecorationExample 12: the oracle node is sender-owned through the role assignment.
 /-- Both oracle nodes are owned by the sender. -/
-example : owner oracleSig (Node.position mixedTree falseNode) = .sender := rfl
+example : owner oracleRoles (Node.position mixedTree falseNode) = .sender := rfl
 
-example : owner oracleSig (Node.position mixedTree trueNode) = .sender := rfl
+example : owner oracleRoles (Node.position mixedTree trueNode) = .sender := rfl
 
 /-- The root is the sender's branch-selecting public message. -/
-theorem root_owner : owner oracleSig (Node.position mixedTree (.inl ⟨⟩)) = .sender := rfl
+theorem root_owner : owner oracleRoles (Node.position mixedTree (.inl ⟨⟩)) = .sender := rfl
 
 /-- The public node reached through the Boolean oracle marker. -/
 def falseFutureNode : Node mixedTree := .inr ⟨false, .inr ⟨⟨⟩, .inl ⟨⟩⟩⟩
@@ -125,11 +125,11 @@ theorem trueFuture_position : Node.position mixedTree trueFutureNode = .challeng
 
 /-- Crossing the Boolean oracle marker reaches a sender-owned public future. -/
 theorem falseFuture_owner :
-    owner oracleSig (Node.position mixedTree falseFutureNode) = .sender := rfl
+    owner oracleRoles (Node.position mixedTree falseFutureNode) = .sender := rfl
 
 /-- Crossing the `Fin 3` oracle marker reaches a receiver-owned public future. -/
 theorem trueFuture_owner :
-    owner oracleSig (Node.position mixedTree trueFutureNode) = .receiver := rfl
+    owner oracleRoles (Node.position mixedTree trueFutureNode) = .receiver := rfl
 
 /-- The two oracle markers lead to distinct public position constructors. -/
 theorem future_positions_ne :

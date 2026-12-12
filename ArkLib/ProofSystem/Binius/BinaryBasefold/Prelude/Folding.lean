@@ -35,7 +35,7 @@ public import ArkLib.ProofSystem.Binius.BinaryBasefold.Prelude.Fibers
 
 namespace Binius.BinaryBasefold
 
-open OracleSpec ProtocolSpec Polynomial MvPolynomial Binius.BinaryBasefold
+open Polynomial MvPolynomial Binius.BinaryBasefold
 open scoped NNReal Polynomial
 open Finset AdditiveNTT Nat Matrix
 

@@ -9,10 +9,10 @@ forms between the layers. Nothing here changes the legacy layer. The embedding r
 
 | Module | Contents |
 |---|---|
-| `Protocol` | `protocol pSpec`, the plain tree of a legacy specification, and `oracleProtocol pSpec`, its oracle tree. Also `transcriptEquiv`, which identifies runtime paths with legacy full transcripts. |
+| `ProtocolSpec` | `protocol pSpec`, the plain tree of a legacy specification, and `oracleProtocol pSpec`, its oracle tree. Also `transcriptEquiv`, which identifies runtime paths with legacy full transcripts. |
 | `Prover` | `embedProver`, which turns a legacy prover into a focal strategy slot for slot. Also `legacySampler`, the public-coin sampler indexed by legacy challenge rounds. |
 | `Verifier` | `embedVerifier` and `embedReduction`. The verifier decides on the decoded transcript. |
-| `OracleReduction` | `embedOracleProver` and `embedOracleVerifier` on the oracle tree, for both legacy oracle-output representations. `OracleMap.ofLegacySimulation` turns a legacy output-oracle simulation into an oracle map. `supportedAnswer` picks an ambient answer from the support of an ambient implementation, so clients with `init` and `impl` can derive the required instance locally, as the Sumcheck security transfers do. |
+| `OracleReduction` | `embedOracleProver` and `embedOracleVerifier` on the oracle tree, for both legacy oracle-output representations (specialized to legacy spec `[]ₒ`). `OracleMap.ofLegacySimulation` turns a legacy output-oracle simulation into an oracle map without needing an `Inhabited` instance on response types. |
 | `Execution` | The common outcome, the execution correspondence and its logged form. |
 | `OracleExecution` | The execution correspondence on the oracle tree: transport of oracle-tree strategies to the plain tree, the transcript read off a run, and `oracleFinalize`. |
 | `Security` | The completeness, soundness and knowledge-soundness transfers, the legacy transcript prefix of a full prefix, and the round-by-round transfers. |
@@ -28,7 +28,7 @@ prover's output and the verdict `Option T`. A legacy run produces a value of `Op
 rejection is missing mass. The two are compared through
 
 ```lean
-finalize : Outcome plainSig (protocol pSpec) (fun _ => StmtOut × WitOut) StmtOut →
+finalize : Outcome plainRoles (protocol pSpec) (fun _ => StmtOut × WitOut) StmtOut →
   LegacyResult pSpec StmtOut WitOut
 -- LegacyResult = Option ((FullTranscript pSpec × StmtOut × WitOut) × StmtOut)
 ```
@@ -61,25 +61,24 @@ form is `plainChallengeImpl chImpl`.
 
 ## Security transfers
 
-Legacy relations and languages become statement problems with trivial admissibility,
-`relProblem` and `langProblem`.
+Legacy relations and languages are sets, and the interaction-layer notions take sets, so the
+bridge passes them unchanged. The embedded games below use
+`oracle := world.prod (.ofStateless (plainChallengeImpl challengeQueryImpl))`.
 
 **Completeness** (`completeness_iff`). For a legacy reduction `R`, the following are equivalent:
 
-- `(embedReduction R).completeness init impl (plainChallengeImpl challengeQueryImpl)
-  (relProblem relIn) (relProblem relOut) (fun _ o => o.1) (fun obs _ _ => obs.2.1.2)
-  (fun _ w => w) ε`
-- `R.completeness init impl relIn relOut ε`
+- `(embedReduction R).completeness oracle relIn relOut ε`
+- `R.completeness world.init world.impl relIn relOut ε`
 
-The interaction-layer judgement reads the prover's output statement and witness, and
-requires the verifier's statement to equal the prover's. This matches the legacy event
+The interaction-layer completeness takes the prover's output statement and witness directly,
+and requires the verifier's statement to equal the prover's. This matches the legacy event
 `(stmtOut, witOut) ∈ relOut ∧ prvStmtOut = stmtOut`.
 
 **Soundness** (`soundness_iff`). For a legacy verifier `V`, the following are equivalent:
 
-- `(embedVerifier V).soundness init impl (plainChallengeImpl challengeQueryImpl)
-  (langProblem langIn) (langProblem langOut) ε`
-- `V.soundness init impl langIn langOut ε`
+- `(embedVerifier V).soundness oracle langIn (fun _ => langOut) ε`
+- Legacy soundness for `V` lifted into the shared-oracle and private-coin interface, with
+  `world.init`, `world.withImports.impl`, the original languages and error `ε`.
 
 Each direction translates every adversary of one layer into the other.
 
@@ -95,18 +94,18 @@ Neither transfer needs `PureChallengeSlots`, because both use the distributional
 **Knowledge soundness** (`knowledgeSoundnessWith_iff`, `knowledgeSoundness_iff`). For a legacy
 verifier `V` and a legacy straight-line extractor `E`, the following are equivalent:
 
-- `knowledgeSoundnessWith ((embedVerifier V).classicalModel init impl
-  (plainChallengeImpl challengeQueryImpl)) (relProblem relIn) (relProblem relOut)
-  (knowledgeJudgement relOut) (classicalStraightLine (fun _ => WitIn) (embedVerifier V) init
-  impl (plainChallengeImpl challengeQueryImpl) (fun _ o => o.2)) (liftExtractor E) ε`
-- `V.knowledgeSoundnessWith init impl relIn relOut E ε`
+- `(embedVerifier V).classicalKnowledgeSoundnessWith oracle relIn relOut knowledgeOutputDecoder
+  (liftExtractor E) ε`
+- Legacy knowledge soundness for the lifted verifier and `combinedExtractor E`, with
+  `world.init`, `world.withImports.impl`, the original relations and error `ε`.
 
-The outcome and witness types carry the discrete measurable structure. The prover's output
-family is `fun _ => StmtOut × WitOut`. `knowledgeJudgement relOut` judges the verifier's
-statement with the prover's output witness, as the legacy bad event does, and the extractor
-reads that witness. `liftExtractor E` runs `E` on the decoded transcript, at the constant
-output witness family `fun _ => WitOut`, and
-`lowerExtractor` is its inverse, so the existential notions are also equivalent.
+The classical definitions put the measurable structure `⊤` on the whole extraction product
+`StmtIn × Outcome × Option WitIn`. The prover's output family is `fun _ => StmtOut × WitOut`.
+The judgement from `knowledgeOutputDecoder` checks the verifier's statement with the prover's
+output witness, as the legacy bad event does, and the extractor reads that witness.
+`liftExtractor E` runs `E` on the decoded transcript, at the constant output witness family
+`fun _ => WitOut`, and `lowerExtractor` is its inverse, so the existential notions are also
+equivalent.
 
 Both layers' games end with the same phase, `knowledgeTail`: the logged verifier run, then the
 extractor after acceptance. `legacy_exec_run` and `extractionGame_embed` are the program
@@ -125,7 +124,7 @@ the interleaving could tell the two executions apart, and a transfer would need 
 ### Round-by-round soundness and knowledge soundness
 
 The interaction layer states round-by-round notions over full prefixes `(sp, hist)`: a cursor
-spine `sp` into `protocol pSpec` with the runtime moves `hist : PartialTranscriptAt plainSig sp`. The
+spine `sp` into `protocol pSpec` with the runtime moves `hist : PartialTranscriptAt plainRoles sp`. The
 legacy layer states them over transcript prefixes `Transcript j pSpec`.
 
 `legacyPrefix sp hist : (j : Fin (n + 1)) × Transcript j pSpec` is the legacy transcript prefix
@@ -148,7 +147,7 @@ Each transfer reads the interaction-layer error at challenge node `c` as
 
 - `V.rbrSoundness init impl langIn langOut ε` and
   `hcert : ∀ S : V.StateFunction init impl langIn langOut, StateTerminalCertificate S` give
-  `(embedVerifier V).rbrSoundness impl (langProblem langIn) (langProblem langOut)
+  `(embedVerifier V).rbrSoundness impl langIn (fun _ => langOut)
   (plainChallengeImpl challengeQueryImpl) (fun c => ε (challengeRound 0 n _ c))`.
 - The converse holds for every `init`, without a certificate.
 
@@ -161,14 +160,14 @@ challenge draw.
 
 **Round-by-round knowledge soundness** (`embedVerifier_rbrKnowledgeSoundness`,
 `rbrKnowledgeSoundness_of_embedVerifier`, `rbrKnowledgeSoundness_iff`). The interaction-layer
-instance has trivial admissibility, input relation `fun stmt w => (stmt, w) ∈ relIn`, and output
-relation `fun _ t w => (t, w) ∈ relOut`, at the constant output witness family `fun _ => WitOut`.
+instance has input relation `fun stmt w => (stmt, w) ∈ relIn`, and output
+relation `fun _ _ t w => (t, w) ∈ relOut`, at the constant output witness family `fun _ => WitOut`.
 
 - `V.rbrKnowledgeSoundness init impl relIn relOut ε` and a `KnowledgeTerminalCertificate` for
   every legacy knowledge state function give
-  `(embedVerifier V).rbrKnowledgeSoundness impl (fun _ => True) (fun stmt w => (stmt, w) ∈ relIn)
-  (fun _ t w => (t, w) ∈ relOut) (plainChallengeImpl challengeQueryImpl)
-  (fun c => ε (challengeRound 0 n _ c))`. `embedKnowledgeStateFunction` uses
+  `(embedVerifier V).rbrKnowledgeSoundnessOfNodes impl (fun stmt w => (stmt, w) ∈ relIn)
+  (fun _ _ t w => (t, w) ∈ relOut) (plainChallengeImpl challengeQueryImpl)
+  (fun c => ε (challengeRound 0 n _ c))`, for a nonempty state type `σ`. `embedKnowledgeStateFunction` uses
   `WitMid (legacyPrefix sp hist).1` as the witness at a full prefix, and reindexes the legacy
   extractor `E` to give the interaction-layer extraction functions.
 - With `[Nonempty WitIn]`, the converse holds for every `init`. It does not transport extractors
@@ -211,8 +210,8 @@ transfers applied to `V.toVerifier`; the plain transfers are an ingredient of th
 The oracle tree and the plain tree have the same rounds, owners and runtime moves.
 `toPlainFrom` sends an oracle-tree strategy of either participant to the plain tree, and
 `toOraclePath` sends a plain runtime path back. The runner commutes with the transport
-(`runWith_toPlainFrom`), as do `Prover.simulate` and the sampler. The transport of the embedded
-oracle prover is the embedded plain prover (`toPlainFrom_embedOracleProver`).
+(`runWith_toPlainFrom`), as do `Generic.ProverStrategy.simulate` and the sampler. The transport of
+the embedded oracle prover is the embedded plain prover (`toPlainFrom_embedOracleProver`).
 
 On the runtime path `tr` of an actual run:
 
@@ -220,17 +219,17 @@ On the runtime path `tr` of an actual run:
   `(oracleDecode pSpec tr).challenges`.
 - `pathMessages_oracleMessages`: the data of the message oracles are
   `(oracleDecode pSpec tr).messages`.
-- `simulateQ_embedOracleVerifier_decide`: the routed decision, answered from the input data and
-  the path's oracle messages, is legacy `verify` on the decoded challenges under
-  `simOracle2 oSpec oStmt (oracleDecode pSpec tr).messages`. The ambient queries go to any
-  implementation in a lawful monad: the identity, a stateful implementation, or a logging one.
+- `embedOracleVerifier_verifyWith`: the decision, answered from the input data and the path's
+  oracle messages, equals `emptyValue` of legacy `verify` on the decoded challenges under
+  `simOracle2 []ₒ oStmt (oracleDecode pSpec tr).messages`. Because `OracleVerifier` has no ambient
+  oracle, this is a value equation.
 - `embedOracleVerifier_outputMap_f`: the output data are
   `V.materializeOutput (oracleDecode pSpec tr).challenges oStmt (oracleDecode pSpec tr).messages`.
 
 The common result is
 
 ```lean
-oracleFinalize : Outcome oracleSig (oracleProtocol pSpec)
+oracleFinalize : Outcome oracleRoles (oracleProtocol pSpec)
     (fun _ => (StmtOut × (∀ i, OStmtOut i)) × WitOut) (StmtOut × (∀ i, OStmtOut i)) →
   LegacyResult pSpec (StmtOut × (∀ i, OStmtOut i)) WitOut
 ```
@@ -274,23 +273,23 @@ notions are defined through `V.toVerifier`.
 
 ### Straight-line knowledge soundness
 
-`OracleKnowledge` states the straight-line transfers for `embedOracleVerifier V`, in the classical
-straight-line oracle interface `OracleVerifier.classicalStraightLine`, with the judgement
-`oracleKnowledgeJudgement relOut`: the verifier's output statement and output oracle data, with the
-prover's output witness. The oracle extraction game logs the decision before its input-oracle and
-message queries are answered, and gives the extractor the ambient part of that log.
+`OracleKnowledge` states the straight-line transfers for `embedOracleVerifier V` (with the legacy
+spec specialized to `[]ₒ`). Its proofs restate classical knowledge soundness of the oracle verifier
+with `OracleVerifier.classicalKnowledgeSoundnessWith_iff` in the classical straight-line oracle
+interface `OracleVerifier.classicalStraightLine`, with the judgement
+`(knowledgeOutputDecoderOn (oracleProtocol pSpec)).judgement`: the verifier's output statement and
+output oracle data, with the prover's output witness. Because `OracleVerifier` has no ambient
+oracle, the oracle extractor takes no world-query logs (`liftOracleExtractor` passes empty logs and
+answers coins through `coinsOfPlain`).
 
 - `runEq_ambientLogged_oracleProver`: for every starting state, the decoded logged prover-sampler
   run on the oracle tree agrees in distribution with the decoded logged run of the transported
   prover on the plain tree, including the transcript, prover output, shared-oracle log and final
-  shared state. With
-  `runEq_ambientLogged_prover` it reaches the legacy logged prover run.
-- `oracleExtractionGame_embed`: the oracle extraction game with a lifted legacy extractor, read as
-  a legacy result, is that logged run followed by `knowledgeTail` for `V.toVerifier`. The ambient
-  part of the decision log is the log of the legacy decision, in which `simOracle2` answers the
-  input-oracle and message queries without ambient queries. The proof uses the core's
-  `OracleVerifier.runWithLog_fst` and `simulateQ_embedOracleVerifier_decide` with a logging
-  implementation.
+  shared state. With `runEq_ambientLogged_prover` it reaches the legacy logged prover run.
+- `oracleExtractionGame_embed`: the challenge-only experiment of the oracle extraction game against
+  `adv.simulate coinsOfPlain` agrees in distribution with the legacy experiment of the logged run
+  followed by `knowledgeTail` for `V.toVerifier` (both shared-oracle logs are empty at `[]ₒ`). The
+  proof uses `embedOracleVerifier_verifyWith` and `queryLog_emptySpec0_eq_nil`.
 - `liftOracleExtractor` decodes the oracle transcript with `oracleDecode`; `lowerOracleExtractor`
   reads a legacy transcript back with `(oracleTranscriptEquiv pSpec).symm`.
 - `oracleKnowledgeSoundnessWith_iff`: a legacy straight-line extractor `E` certifies knowledge
@@ -333,22 +332,23 @@ unlogged correspondence applies unchanged (`runEq_ambientLogged_prover`).
 
 `knowledgeSoundnessWith_iff` and `knowledgeSoundness_iff` therefore have the legacy statement's
 hypotheses only. They fix an instantiation of the core notion: the prover's output family is
-`fun _ => StmtOut × WitOut`, the judgement is `knowledgeJudgement relOut` (the verifier's
+`fun _ => StmtOut × WitOut`, the judgement is `(knowledgeOutputDecoder).judgement` (the verifier's
 statement with the prover's output witness), the extractor reads that witness, and the
-outcome and witness types carry the discrete measurable structure. The access budget is `0`,
-which the classical straight-line interface meets. The qualification of entry 6 does not arise,
-because `classicalStraightLine_marginal` gives marginal preservation for every extractor.
+classical definitions put the measurable structure `⊤` on the whole extraction product. The
+access budget is `0`, which the classical straight-line interface meets. The qualification of
+entry 6 does not arise, because `classicalStraightLine_marginal` gives marginal preservation for
+every extractor.
 
 ### 15. Round-by-round transfers into the interaction layer assume all-state terminal certificates
 
 `embedVerifier_rbrSoundness`, `embedVerifier_rbrKnowledgeSoundness`, `rbrSoundness_iff`,
 `rbrKnowledgeSoundness_iff`, their oracle forms and the `Layout` transfers assume an all-state
 terminal certificate (`StateTerminalCertificate`, `KnowledgeTerminalCertificate`). The terminal
-obligation of an interaction-layer state function, `leaf`, refutes `validAcceptance`. That
+obligation of an interaction-layer state function, `fullTranscript`, refutes `validAcceptance`. That
 predicate holds when the verifier can accept *from some ambient state*. The legacy terminal
 obligation, `toFun_full`, bounds the acceptance probability from a fresh state drawn by `init`.
 A legacy state function therefore says nothing about states that `init` cannot produce, and the
-leaf obligation needs them covered. The certificate is the legacy terminal field restated for
+full-transcript condition needs them covered. The certificate is the legacy terminal field restated for
 every ambient state; the core terminal obligation is unchanged.
 
 The certificate holds when `init` can produce every ambient state (`of_support_init`), when the

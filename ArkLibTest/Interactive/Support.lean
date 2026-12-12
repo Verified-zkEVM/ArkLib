@@ -5,6 +5,7 @@ Authors: Quang Dao
 -/
 
 import Lean.Elab.Tactic.Basic
+import ArkLib.Interactive.Security.Model
 
 /-! Test-only tactics shared by the interaction-core tests. -/
 
@@ -19,3 +20,22 @@ elab "kernel_rfl" : tactic => do
   let some (_, lhs, _) := goalType.consumeMData.eq?
     | throwError "kernel_rfl: the goal is not an equality"
   goal.assign (← mkEqRefl lhs)
+
+universe u
+
+namespace Interactive.TestFixtures
+
+/-- Add deterministic coin answers to a handler for a fixture that makes no private draws. -/
+def withFixtureCoins {ι : Type} {spec : OracleSpec ι} {m : Type → Type u} [Monad m]
+    (handler : QueryImpl spec m) : QueryImpl (unifSpec + spec) m :=
+  (⟨fun n => pure ⟨0, Nat.zero_lt_succ n⟩⟩ : QueryImpl unifSpec m) + handler
+
+/-- Give a prover an unused coin slot while keeping its original world queries. -/
+def liftFixtureProver {ι : Type} {spec : OracleSpec ι} {P : PFunctor.{u, 0}}
+    {roles : PFunctor.Lens P rolePoly0} {protocol : PFunctor.FreeM P Unit}
+    {ProverOut : Generic.Transcript roles protocol → Type}
+    (p : Generic.ProverStrategy roles spec protocol ProverOut) :
+    Generic.ProverStrategy roles (unifSpec + spec) protocol ProverOut :=
+  p.simulate (QueryImpl.ofLift spec (OracleComp (unifSpec + spec)))
+
+end Interactive.TestFixtures

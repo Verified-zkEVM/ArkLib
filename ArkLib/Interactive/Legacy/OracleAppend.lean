@@ -33,7 +33,7 @@ statements relate dependent moves, paths and programs heterogeneously.
 @[expose] public section
 
 namespace Interactive.Legacy
-open PFunctor FreeM Interaction.TwoParty.Lens Oracle OracleComp OracleSpec ProtocolSpec
+open PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec _root_.ProtocolSpec
 
 /-! ## Chains -/
 
@@ -69,7 +69,7 @@ private theorem oracle_congr {X X' : Type} {I : OracleInterface X} {I' : OracleI
     (hX : X = X') (hI : HEq I I') : OraclePos.oracle X I = OraclePos.oracle X' I' := by
   subst hX; cases eq_of_heq hI; rfl
 
-variable {N N' : ℕ} (p : ProtocolSpec N) (p' : ProtocolSpec N')
+variable {N N' : ℕ} (p : _root_.ProtocolSpec N) (p' : _root_.ProtocolSpec N')
   [O : ∀ i, OracleInterface (p.Message i)] [O' : ∀ i, OracleInterface (p'.Message i)]
 
 /-- Rounds with equal directions, types and message interfaces give equal oracle positions. -/
@@ -89,7 +89,7 @@ theorem oracleRound_congr (j : Fin N) (j' : Fin N') (hd : p.dir j = p'.dir j')
 end Round
 
 section Append
-variable {a b : ℕ} (A : ProtocolSpec a) (B : ProtocolSpec b)
+variable {a b : ℕ} (A : _root_.ProtocolSpec a) (B : _root_.ProtocolSpec b)
   [OA : ∀ i, OracleInterface (A.Message i)] [OB : ∀ i, OracleInterface (B.Message i)]
 
 /-- A round of an appended specification past its first part is the round of the second part. -/
@@ -109,15 +109,16 @@ end Append
 /-! ## Decoding -/
 
 section Path
-variable {P : PFunctor.{1, 0}} (l : PFunctor.Lens P rolePoly0)
+variable {P : PFunctor.{1, 0}} (roles : PFunctor.Lens P rolePoly0)
 
 
 /-- Heterogeneously equal paths through equal nodes have heterogeneously equal moves and
 rests. -/
 theorem heq_pathAlong_liftBind {a a' : P.A} {t t' : FreeM P Unit} (ha : a = a') (ht : t = t')
-    {d : Move l a} {r : Transcript l t} {d' : Move l a'} {r' : Transcript l t'}
-    (h : HEq (⟨d, r⟩ : Transcript l (FreeM.liftBind a fun _ => t))
-      (⟨d', r'⟩ : Transcript l (FreeM.liftBind a' fun _ => t'))) :
+    {d : Move roles a} {r : Generic.Transcript roles t} {d' : Move roles a'}
+    {r' : Generic.Transcript roles t'}
+    (h : HEq (⟨d, r⟩ : Generic.Transcript roles (FreeM.liftBind a fun _ => t))
+      (⟨d', r'⟩ : Generic.Transcript roles (FreeM.liftBind a' fun _ => t'))) :
     HEq d d' ∧ HEq r r' := by
   subst ha ht
   cases eq_of_heq h
@@ -132,21 +133,23 @@ private theorem heq_of_sigma_heq {X X' Y Y' : Type} (hX : X = X') (hY : Y = Y') 
   exact ⟨HEq.rfl, HEq.rfl⟩
 
 /-- Decoding along chains of equal remaining length agrees on heterogeneously equal paths. -/
-theorem decodeFrom_congr_len {n : ℕ} {pSpec : ProtocolSpec n} (pos : Fin n → P.A)
-    (e : (j : Fin n) → Move l (pos j) ≃ pSpec.«Type» j) (k : ℕ) {m m' : ℕ} (hm : m = m')
-    (h : k + m = n) (h' : k + m' = n) (pre : ProtocolSpec.Transcript ⟨k, by omega⟩ pSpec)
-    (p : Transcript l (chain pos k m h)) (p' : Transcript l (chain pos k m' h')) (hp : HEq p p') :
-    decodeFrom l pos e k m' h' pre p' = decodeFrom l pos e k m h pre p := by
+theorem decodeFrom_congr_len {n : ℕ} {pSpec : _root_.ProtocolSpec n} (pos : Fin n → P.A)
+    (e : (j : Fin n) → Move roles (pos j) ≃ pSpec.«Type» j) (k : ℕ) {m m' : ℕ} (hm : m = m')
+    (h : k + m = n) (h' : k + m' = n) (pre : _root_.ProtocolSpec.Transcript ⟨k, by omega⟩ pSpec)
+    (p : Generic.Transcript roles (chain pos k m h))
+    (p' : Generic.Transcript roles (chain pos k m' h'))
+      (hp : HEq p p') :
+    decodeFrom roles pos e k m' h' pre p' = decodeFrom roles pos e k m h pre p := by
   subst hm; cases eq_of_heq hp; rfl
 
 end Path
 
 section Decode
-variable {N : ℕ} (p : ProtocolSpec N) [O : ∀ i, OracleInterface (p.Message i)]
+variable {N : ℕ} (p : _root_.ProtocolSpec N) [O : ∀ i, OracleInterface (p.Message i)]
 
 /-- The move equivalence of an oracle round is the identity up to the type equality. -/
 theorem oracleMoveEquiv_heq (j : Fin N) :
-    ∀ (d : Direction) (h : p.dir j = d) (x : Move oracleSig (oraclePos p j d h)),
+    ∀ (d : Direction) (h : p.dir j = d) (x : Move oracleRoles (oraclePos p j d h)),
       HEq (oracleMoveEquiv p j d h x) x
   | .P_to_V, _, _ => HEq.rfl
   | .V_to_P, _, _ => HEq.rfl
@@ -154,31 +157,31 @@ theorem oracleMoveEquiv_heq (j : Fin N) :
 end Decode
 
 section DecodeAppend
-variable {a b : ℕ} (A : ProtocolSpec a) (B : ProtocolSpec b)
+variable {a b : ℕ} (A : _root_.ProtocolSpec a) (B : _root_.ProtocolSpec b)
   [OA : ∀ i, OracleInterface (A.Message i)] [OB : ∀ i, OracleInterface (B.Message i)]
 
 /-- Reading a chain over an appended spec past its first part reads the chain over the second
 part. -/
 theorem decodeFrom_append_natAdd : ∀ (k m : ℕ) (h : a + k + m = a + b) (h' : k + m = b)
-    (pre : ProtocolSpec.Transcript ⟨a + k, by omega⟩ (A ++ₚ B))
-      (pre' : ProtocolSpec.Transcript ⟨k, by omega⟩ B)
-    (q : Transcript oracleSig (chain (oracleRound (A ++ₚ B)) (a + k) m h))
-    (q' : Transcript oracleSig (chain (oracleRound B) k m h')) (_ : HEq q q')
+    (pre : _root_.ProtocolSpec.Transcript ⟨a + k, by omega⟩ (A ++ₚ B))
+      (pre' : _root_.ProtocolSpec.Transcript ⟨k, by omega⟩ B)
+    (q : OracleTranscript (chain (oracleRound (A ++ₚ B)) (a + k) m h))
+    (q' : OracleTranscript (chain (oracleRound B) k m h')) (_ : HEq q q')
     (j : Fin b) (_ : k ≤ j.val),
-    HEq (decodeFrom oracleSig (oracleRound (A ++ₚ B))
+    HEq (decodeFrom oracleRoles (oracleRound (A ++ₚ B))
         (fun j => oracleMoveEquiv (A ++ₚ B) j _ rfl) (a + k) m h pre q (Fin.natAdd a j))
-      (decodeFrom oracleSig (oracleRound B) (fun j => oracleMoveEquiv B j _ rfl) k m h' pre' q' j)
+      (decodeFrom oracleRoles (oracleRound B) (fun j => oracleMoveEquiv B j _ rfl) k m h' pre' q' j)
   | k, 0, _, h', _, _, _, _, _, j, hj => absurd j.isLt (by omega)
   | k, m + 1, h, h', pre, pre', ⟨d, q⟩, ⟨d', q'⟩, hq, ⟨j, hjb⟩, hj => by
     obtain ⟨hd, hq⟩ := heq_of_sigma_heq
-      (congrArg (Move oracleSig) (oracleRound_append_natAdd A B ⟨k, by omega⟩))
-      (congrArg (Transcript oracleSig)
+      (congrArg (Move oracleRoles) (oracleRound_append_natAdd A B ⟨k, by omega⟩))
+      (congrArg (OracleTranscript)
         (chain_natAdd _ _ (oracleRound_append_natAdd A B) (k + 1) m (by omega) (by omega))) hq
     rcases Nat.lt_or_eq_of_le hj with hlt | rfl
     · rw [decodeFrom_succ, decodeFrom_succ]
       exact decodeFrom_append_natAdd (k + 1) m (by omega) (by omega) _ _ q q' hq ⟨j, hjb⟩ hlt
-    · refine (heq_of_eq (decodeFrom_succ_self oracleSig _ _ (a + k) m h pre d q)).trans ?_
-      refine HEq.trans ?_ (heq_of_eq (decodeFrom_succ_self oracleSig _ _ k m h' pre' d' q').symm)
+    · refine (heq_of_eq (decodeFrom_succ_self oracleRoles _ _ (a + k) m h pre d q)).trans ?_
+      refine HEq.trans ?_ (heq_of_eq (decodeFrom_succ_self oracleRoles _ _ k m h' pre' d' q').symm)
       exact (oracleMoveEquiv_heq _ _ _ _ d).trans (hd.trans (oracleMoveEquiv_heq _ _ _ _ d').symm)
 
 end DecodeAppend
@@ -188,7 +191,7 @@ end DecodeAppend
 section Routing
 
 /-- Heterogeneously equal paths through equal nodes have heterogeneously equal rests. -/
-theorem heq_path_liftBind {a a' : OraclePos} {t t' : OracleProtocol} (ha : a = a')
+theorem heq_path_liftBind {a a' : OraclePos} {t t' : OracleProtocolSpec} (ha : a = a')
     (ht : t = t') {x : OraclePoly.B a} {r : Path t} {x' : OraclePoly.B a'} {r' : Path t'}
     (h : HEq (⟨x, r⟩ : Path (FreeM.liftBind a fun _ => t))
       (⟨x', r'⟩ : Path (FreeM.liftBind a' fun _ => t'))) : HEq r r' := by
@@ -196,9 +199,10 @@ theorem heq_path_liftBind {a a' : OraclePos} {t t' : OracleProtocol} (ha : a = a
   cases eq_of_heq h
   exact HEq.rfl
 
-/-- A query to the oracle message at the root of an oracle node, at corresponding nodes. -/
+/-- Corresponding queries to the root messages of corresponding oracle nodes are heterogeneously
+equal programs. -/
 theorem heq_query_root {X X' : Type} {I : OracleInterface X} {I' : OracleInterface X'}
-    (hX : X = X') (hI : HEq I I') {t t' : OracleProtocol} (ht : t = t') {r : Path t}
+    (hX : X = X') (hI : HEq I I') {t t' : OracleProtocolSpec} (ht : t = t') {r : Path t}
     {r' : Path t'} (hr : HEq r r') {q : I.Query} {q' : I'.Query} (hq : HEq q q') :
     HEq (liftM ((oracleMessageSpec (FreeM.liftBind (OraclePos.oracle X I) fun _ => t)
           ⟨⟨⟩, r⟩).query (.inl q)) :
@@ -223,9 +227,10 @@ theorem response_eq {X X' : Type} {I : OracleInterface X} {I' : OracleInterface 
   cases eq_of_heq hq
   rfl
 
-/-- Queries past the root of an oracle node, at corresponding nodes. -/
+/-- Heterogeneously equal programs on the rests of corresponding oracle nodes stay
+heterogeneously equal when lifted past the nodes' root messages. -/
 theorem heq_simulateQ_liftRight {X X' : Type} {I : OracleInterface X}
-    {I' : OracleInterface X'} (hX : X = X') (hI : HEq I I') {t t' : OracleProtocol}
+    {I' : OracleInterface X'} (hX : X = X') (hI : HEq I I') {t t' : OracleProtocolSpec}
     (ht : t = t') {r : Path t} {r' : Path t'} (hr : HEq r r') {α α' : Type} (hα : α = α')
     {x : OracleComp (oracleMessageSpec t r) α}
     {x' : OracleComp (oracleMessageSpec t' r') α'}
@@ -242,29 +247,29 @@ theorem heq_simulateQ_liftRight {X X' : Type} {I : OracleInterface X}
   cases eq_of_heq hx
   rfl
 
-variable {N N' : ℕ} {P : ProtocolSpec N} {P' : ProtocolSpec N'}
+variable {N N' : ℕ} {P : _root_.ProtocolSpec N} {P' : _root_.ProtocolSpec N'}
   [O : ∀ i, OracleInterface (P.Message i)] [O' : ∀ i, OracleInterface (P'.Message i)]
 
 /-- Querying a message at corresponding nodes of two oracle chains gives corresponding programs,
 when the rounds and the messages correspond and so do the queries of the rest of the chains. -/
-theorem queryMsgNode_heq (j : Fin N) (j' : Fin N') {rest rest' : OracleProtocol}
+theorem queryMsgNode_heq (j : Fin N) (j' : Fin N') {rest rest' : OracleProtocolSpec}
     (hrest : rest = rest')
-    (recur : (p : Path rest) → (i : P.MessageIdx) → j.val < i.1.val →
-      (q : (O i).Query) → OracleComp (oracleMessageSpec rest p) ((O i).Response q))
-    (recur' : (p : Path rest') → (i : P'.MessageIdx) → j'.val < i.1.val →
-      (q : (O' i).Query) → OracleComp (oracleMessageSpec rest' p) ((O' i).Response q))
+    (recur : (path : Path rest) → (i : P.MessageIdx) → j.val < i.1.val →
+      (q : (O i).Query) → OracleComp (oracleMessageSpec rest path) ((O i).Response q))
+    (recur' : (path : Path rest') → (i : P'.MessageIdx) → j'.val < i.1.val →
+      (q : (O' i).Query) → OracleComp (oracleMessageSpec rest' path) ((O' i).Response q))
     (hT : P.«Type» j = P'.«Type» j') (hO : ∀ h h', HEq (O ⟨j, h⟩) (O' ⟨j', h'⟩))
     (i : P.MessageIdx) (i' : P'.MessageIdx) (hii : i.1.val = j.val ↔ i'.1.val = j'.val)
     (hTi : P.«Type» i.1 = P'.«Type» i'.1) (hOi : HEq (O i) (O' i'))
-    (hrec : ∀ p p', HEq p p' → ∀ hi hi' q q', HEq q q' →
-      HEq (recur p i hi q) (recur' p' i' hi' q')) :
+    (hrec : ∀ path path', HEq path path' → ∀ hi hi' q q', HEq q q' →
+      HEq (recur path i hi q) (recur' path' i' hi' q')) :
     ∀ (d d' : Direction) (hd : P.dir j = d) (hd' : P'.dir j' = d'), d = d' →
-      ∀ p p', HEq p p' → ∀ hi hi' q q', HEq q q' →
-        HEq (queryMsgNode j rest recur d hd p i hi q)
-          (queryMsgNode j' rest' recur' d' hd' p' i' hi' q')
-  | .V_to_P, _, hd, hd', rfl, ⟨_, p⟩, ⟨_, p'⟩, hp, hi, hi', q, q', hq =>
-    hrec p p' (heq_path_liftBind (congrArg OraclePos.challenge hT) hrest hp) _ _ q q' hq
-  | .P_to_V, _, hd, hd', rfl, ⟨b, p⟩, ⟨b', p'⟩, hp, hi, hi', q, q', hq => by
+      ∀ path path', HEq path path' → ∀ hi hi' q q', HEq q q' →
+        HEq (queryMsgNode j rest recur d hd path i hi q)
+          (queryMsgNode j' rest' recur' d' hd' path' i' hi' q')
+  | .V_to_P, _, hd, hd', rfl, ⟨_, path⟩, ⟨_, path'⟩, hp, hi, hi', q, q', hq =>
+    hrec path path' (heq_path_liftBind (congrArg OraclePos.challenge hT) hrest hp) _ _ q q' hq
+  | .P_to_V, _, hd, hd', rfl, ⟨b, path⟩, ⟨b', path'⟩, hp, hi, hi', q, q', hq => by
     have hpos : oraclePos P j .P_to_V hd = oraclePos P' j' .P_to_V hd' :=
       oracle_congr hT (hO hd hd')
     have hr := heq_path_liftBind hpos hrest hp
@@ -281,24 +286,24 @@ theorem queryMsgNode_heq (j : Fin N) (j' : Fin N') {rest rest' : OracleProtocol}
     · have hij' : ¬ i'.1.val = j'.val := fun h => hij (hii.mpr h)
       simp only [queryMsgNode, hij, hij', ↓reduceDIte]
       exact heq_simulateQ_liftRight hT (hO hd hd') hrest hr (response_eq hTi hOi hq)
-        (hrec p p' hr _ _ q q' hq)
+        (hrec path path' hr _ _ q q' hq)
 
 /-- Routing a message query at the node of its own round is the query to that node's message. -/
-theorem queryMsgNode_heq_root (j : Fin N) (rest : OracleProtocol)
-    (recur : (p : Path rest) → (i : P.MessageIdx) → j.val < i.1.val →
-      (q : (O i).Query) → OracleComp (oracleMessageSpec rest p) ((O i).Response q))
+theorem queryMsgNode_heq_root (j : Fin N) (rest : OracleProtocolSpec)
+    (recur : (path : Path rest) → (i : P.MessageIdx) → j.val < i.1.val →
+      (q : (O i).Query) → OracleComp (oracleMessageSpec rest path) ((O i).Response q))
     (d : Direction) (hd : P.dir j = d) (hdP : d = .P_to_V)
-    (p : Path (FreeM.liftBind (oraclePos P j d hd) fun _ => rest)) (i : P.MessageIdx)
+    (path : Path (FreeM.liftBind (oraclePos P j d hd) fun _ => rest)) (i : P.MessageIdx)
     (hij : i.1 = j) (hi : j.val ≤ i.1.val) (q : (O i).Query) {X : Type} {I : OracleInterface X}
-    {t : OracleProtocol} {r : Path t} {q' : I.Query} (hX : P.«Type» j = X)
-    (hI : ∀ h, HEq (O ⟨j, h⟩) I) (ht : rest = t) (hr : HEq p.2 r) (hq : HEq q q') :
-    HEq (queryMsgNode j rest recur d hd p i hi q)
+    {t : OracleProtocolSpec} {r : Path t} {q' : I.Query} (hX : P.«Type» j = X)
+    (hI : ∀ h, HEq (O ⟨j, h⟩) I) (ht : rest = t) (hr : HEq path.2 r) (hq : HEq q q') :
+    HEq (queryMsgNode j rest recur d hd path i hi q)
       (liftM ((oracleMessageSpec (FreeM.liftBind (OraclePos.oracle X I) fun _ => t)
           ⟨⟨⟩, r⟩).query (.inl q')) :
         OracleComp (oracleMessageSpec (FreeM.liftBind (OraclePos.oracle X I) fun _ => t)
           ⟨⟨⟩, r⟩) (I.Response q')) := by
   subst hdP
-  obtain ⟨b, p⟩ := p
+  obtain ⟨b, path⟩ := path
   obtain ⟨i, i2⟩ := i
   subst hij
   simp only [queryMsgNode, ↓reduceDIte]
@@ -306,70 +311,71 @@ theorem queryMsgNode_heq_root (j : Fin N) (rest : OracleProtocol)
 
 /-- Routing a message query at the node of an earlier message round routes it in the rest of the
 chain, lifted past the node's message. -/
-theorem queryMsgNode_heq_liftRight (j : Fin N) (rest : OracleProtocol)
-    (recur : (p : Path rest) → (i : P.MessageIdx) → j.val < i.1.val →
-      (q : (O i).Query) → OracleComp (oracleMessageSpec rest p) ((O i).Response q))
+theorem queryMsgNode_heq_liftRight (j : Fin N) (rest : OracleProtocolSpec)
+    (recur : (path : Path rest) → (i : P.MessageIdx) → j.val < i.1.val →
+      (q : (O i).Query) → OracleComp (oracleMessageSpec rest path) ((O i).Response q))
     (d : Direction) (hd : P.dir j = d) (hdP : d = .P_to_V)
-    (p : Path (FreeM.liftBind (oraclePos P j d hd) fun _ => rest)) (i : P.MessageIdx)
+    (path : Path (FreeM.liftBind (oraclePos P j d hd) fun _ => rest)) (i : P.MessageIdx)
     (hij : i.1.val ≠ j.val) (hi : j.val ≤ i.1.val) (q : (O i).Query) {X : Type}
-    {I : OracleInterface X} {t : OracleProtocol} {r : Path t} {α : Type}
+    {I : OracleInterface X} {t : OracleProtocolSpec} {r : Path t} {α : Type}
     {x : OracleComp (oracleMessageSpec t r) α} (hX : P.«Type» j = X)
-    (hI : ∀ h, HEq (O ⟨j, h⟩) I) (ht : rest = t) (hr : HEq p.2 r) (hα : (O i).Response q = α)
-    (hx : ∀ hlt, HEq (recur p.2 i hlt q) x) :
-    HEq (queryMsgNode j rest recur d hd p i hi q)
+    (hI : ∀ h, HEq (O ⟨j, h⟩) I) (ht : rest = t) (hr : HEq path.2 r) (hα : (O i).Response q = α)
+    (hx : ∀ hlt, HEq (recur path.2 i hlt q) x) :
+    HEq (queryMsgNode j rest recur d hd path i hi q)
       (simulateQ (liftRight (OracleBundle.of X I) (oracleMessageBundle t r)) x :
         OracleComp (oracleMessageSpec (FreeM.liftBind (OraclePos.oracle X I) fun _ => t)
           ⟨⟨⟩, r⟩) α) := by
   subst hdP
-  obtain ⟨b, p⟩ := p
+  obtain ⟨b, path⟩ := path
   simp only [queryMsgNode, hij, ↓reduceDIte]
   exact heq_simulateQ_liftRight hX (hI hd) ht hr hα (hx _)
 
 /-- Routing a message query at a challenge node routes it in the rest of the chain. -/
-theorem queryMsgNode_heq_challenge (j : Fin N) (rest : OracleProtocol)
-    (recur : (p : Path rest) → (i : P.MessageIdx) → j.val < i.1.val →
-      (q : (O i).Query) → OracleComp (oracleMessageSpec rest p) ((O i).Response q))
+theorem queryMsgNode_heq_challenge (j : Fin N) (rest : OracleProtocolSpec)
+    (recur : (path : Path rest) → (i : P.MessageIdx) → j.val < i.1.val →
+      (q : (O i).Query) → OracleComp (oracleMessageSpec rest path) ((O i).Response q))
     (d : Direction) (hd : P.dir j = d) (hdV : d = .V_to_P)
-    (p : Path (FreeM.liftBind (oraclePos P j d hd) fun _ => rest)) (i : P.MessageIdx)
+    (path : Path (FreeM.liftBind (oraclePos P j d hd) fun _ => rest)) (i : P.MessageIdx)
     (hi : j.val ≤ i.1.val) (q : (O i).Query) (hlt : j.val < i.1.val) :
-    HEq (queryMsgNode j rest recur d hd p i hi q) (recur p.2 i hlt q) := by
+    HEq (queryMsgNode j rest recur d hd path i hi q) (recur path.2 i hlt q) := by
   subst hdV
   rfl
 
 /-- Routing along chains of equal remaining length agrees on heterogeneously equal paths. -/
 theorem queryMsg_congr_len (k : ℕ) {m m' : ℕ} (hm : m = m') (h : k + m = N) (h' : k + m' = N)
-    (p : Path (oracleSuffix P k m h)) (p' : Path (oracleSuffix P k m' h')) (hp : HEq p p')
+    (path : Path (oracleSuffix P k m h)) (path' : Path (oracleSuffix P k m' h')) (hp : HEq path
+      path')
     (i : P.MessageIdx) (hi : k ≤ i.1.val) (q : (O i).Query) :
-    HEq (queryMsg k m h p i hi q) (queryMsg k m' h' p' i hi q) := by
+    HEq (queryMsg k m h path i hi q) (queryMsg k m' h' path' i hi q) := by
   subst hm; cases eq_of_heq hp; rfl
 
 end Routing
 
 section RouteAppend
-variable {a b : ℕ} (A : ProtocolSpec a) (B : ProtocolSpec b)
+variable {a b : ℕ} (A : _root_.ProtocolSpec a) (B : _root_.ProtocolSpec b)
   [OA : ∀ i, OracleInterface (A.Message i)] [OB : ∀ i, OracleInterface (B.Message i)]
 
 /-- Routing a message query of `B` within the chain of `A ++ₚ B` past `A` selects the node that
 routing within the chain of `B` selects. -/
 theorem queryMsg_append_natAdd : ∀ (k m : ℕ) (h : a + k + m = a + b) (h' : k + m = b)
-    (p : Path (oracleSuffix (A ++ₚ B) (a + k) m h))
-    (p' : Path (oracleSuffix B k m h')) (_ : HEq p p') (i : B.MessageIdx)
+    (path : Path (oracleSuffix (A ++ₚ B) (a + k) m h))
+    (path' : Path (oracleSuffix B k m h')) (_ : HEq path path') (i : B.MessageIdx)
     (hi : a + k ≤ (MessageIdx.inr (pSpec₁ := A) i).1.val) (hi' : k ≤ i.1.val)
     (q : OracleInterface.Query ((A ++ₚ B).Message (MessageIdx.inr i))) (q' : (OB i).Query)
     (_ : HEq q q'),
-    HEq (queryMsg (pSpec := A ++ₚ B) (a + k) m h p (MessageIdx.inr i) hi q)
-      (queryMsg (pSpec := B) k m h' p' i hi' q')
+    HEq (queryMsg (pSpec := A ++ₚ B) (a + k) m h path (MessageIdx.inr i) hi q)
+      (queryMsg (pSpec := B) k m h' path' i hi' q')
   | k, 0, _, h', _, _, _, i, _, hi', _, _, _ => absurd i.1.isLt (by omega)
-  | k, m + 1, h, h', p, p', hp, i, hi, hi', q, q', hq =>
+  | k, m + 1, h, h', path, path', hp, i, hi, hi', q, q', hq =>
     queryMsgNode_heq (P := A ++ₚ B) (P' := B) ⟨a + k, by omega⟩ ⟨k, by omega⟩
       (chain_natAdd _ _ (oracleRound_append_natAdd A B) (k + 1) m (by omega) (by omega)) _ _
       (Fin.vappend_right _ _ ⟨k, by omega⟩)
       (fun _ h' => (message_interface_inr (pSpec₁ := A) ⟨⟨k, by omega⟩, h'⟩).symm)
       (MessageIdx.inr i) i (by simp [MessageIdx.inr])
       (Fin.vappend_right _ _ i.1) (message_interface_inr i).symm
-      (fun p p' hp hi hi' q q' hq =>
-        queryMsg_append_natAdd (k + 1) m (by omega) (by omega) p p' hp i hi hi' q q' hq)
-      _ _ rfl rfl (Fin.vappend_right _ _ ⟨k, by omega⟩) p p' hp hi hi' q q' hq
+      (fun path path' hp hi hi' q q' hq =>
+        queryMsg_append_natAdd (k + 1) m (by omega) (by omega) path path' hp i hi hi' q q' hq)
+      _ _ rfl rfl (Fin.vappend_right _ _ ⟨k, by omega⟩) path path' hp hi hi' q q' hq
 
 end RouteAppend
 
@@ -384,7 +390,7 @@ private theorem heq_of_cast_map {α β : Type} (h : α = β) {x : ProbComp α} {
 
 /-- If every challenge of two specifications is sampled as `x`, then so is every challenge of
 their append. -/
-theorem uniform_append {a b : ℕ} (A : ProtocolSpec a) (B : ProtocolSpec b)
+theorem uniform_append {a b : ℕ} (A : _root_.ProtocolSpec a) (B : _root_.ProtocolSpec b)
     [∀ i, SampleableType (A.Challenge i)] [∀ i, SampleableType (B.Challenge i)] {X : Type}
     (x : ProbComp X) (hA : ∀ i, HEq ($ᵗ (A.Challenge i)) x) (hB : ∀ i, HEq ($ᵗ (B.Challenge i)) x) :
     ∀ i : (A ++ₚ B).ChallengeIdx, HEq ($ᵗ ((A ++ₚ B).Challenge i)) x := by
@@ -406,11 +412,11 @@ private theorem map_heq_self {X Y : Type} (hXY : X = Y) (f : X → Y) (hf : ∀ 
   subst this
   exact heq_of_eq (LawfulFunctor.id_map x)
 
-variable {N : ℕ} (p : ProtocolSpec N) [O : ∀ i, OracleInterface (p.Message i)]
+variable {N : ℕ} (p : _root_.ProtocolSpec N) [O : ∀ i, OracleInterface (p.Message i)]
 
 /-- The move type of an oracle round is the round's type. -/
 private theorem oracleMove_eq (j : Fin N) :
-    ∀ (d : Direction) (h : p.dir j = d), Move oracleSig (oraclePos p j d h) = p.«Type» j
+    ∀ (d : Direction) (h : p.dir j = d), Move oracleRoles (oraclePos p j d h) = p.«Type» j
   | .P_to_V, _ => rfl
   | .V_to_P, _ => rfl
 
@@ -423,8 +429,8 @@ theorem oracleMoveEquiv_symm_heq (j : Fin N) :
 
 /-- A challenge node of a chain of oracle rounds has the type of its legacy challenge round. -/
 theorem oracleChallengeSpec_eq : ∀ (k m : ℕ) (h : k + m = N)
-    (c : ChallengeNode oracleSig (chain (oracleRound p) k m h)),
-    challengeSpec oracleSig (chain (oracleRound p) k m h) c =
+    (c : ChallengeNode oracleRoles (chain (oracleRound p) k m h)),
+    challengeSpec oracleRoles (chain (oracleRound p) k m h) c =
       p.Challenge ((oracleLayout p).challengeRound k m h c)
   | _, 0, _, c => c.val.elim
   | k, _ + 1, _, ⟨.inl _, _⟩ => oracleMove_eq p ⟨k, by omega⟩ _ rfl
@@ -433,7 +439,7 @@ theorem oracleChallengeSpec_eq : ∀ (k m : ℕ) (h : k + m = N)
 /-- Reading a legacy challenge as a move of its challenge node is the identity up to the type
 equality. -/
 theorem oracleChallengeMove_symm_heq : ∀ (k m : ℕ) (h : k + m = N)
-    (c : ChallengeNode oracleSig (chain (oracleRound p) k m h))
+    (c : ChallengeNode oracleRoles (chain (oracleRound p) k m h))
     (y : p.Challenge ((oracleLayout p).challengeRound k m h c)),
     HEq (((oracleLayout p).challengeMove k m h c).symm y) y
   | _, 0, _, c, _ => c.val.elim
@@ -443,7 +449,7 @@ theorem oracleChallengeMove_symm_heq : ∀ (k m : ℕ) (h : k + m = N)
 /-- The reindexed challenge oracle answers a challenge node with the legacy challenge oracle at
 the node's round, up to the type equality. -/
 theorem oracleChallengeImpl_heq (chImpl : QueryImpl [p.Challenge]ₒ ProbComp)
-    (c : ChallengeNode oracleSig (oracleProtocol p)) :
+    (c : ChallengeNode oracleRoles (oracleProtocol p)) :
     HEq (oracleChallengeImpl (pSpec := p) chImpl c)
       (chImpl ⟨oracleChallengeRound 0 N (Nat.zero_add N) c, ()⟩) :=
   map_heq_self (oracleChallengeSpec_eq p 0 _ _ c).symm _ (oracleChallengeMove_symm_heq p 0 _ _ c) _

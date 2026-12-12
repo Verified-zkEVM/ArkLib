@@ -166,11 +166,11 @@ ArkLib needs one execution result that packages the returned value, final handle
 query trace or named trace regions, and the evidence used to close derived claims. Resumption must
 continue from that final state, and two sequential regions must agree with one sequential run.
 
-Implemented: VCVio's `OracleRuntime` and `RunResult` (`VCVio.OracleComp.Runtime`) pair the output,
-final state and ordered surface query log; `OracleRuntime.resume` continues from the final state and
-appends the log. A persistent runtime executes the interaction core's logged run directly as
+Implemented: VCVio's `StatefulOracle` and `StatefulOracle.RunResult`
+(`VCVio.OracleComp.StatefulOracle.Basic`) pair the output, final state and ordered surface query
+log; `StatefulOracle.resume` continues from the final state and appends the log. A persistent runtime executes the interaction core's logged run directly as
 `runtime.run (V.runWithLog stmt data prover)`. `simulateQ_toLog_runWithQueriesByMove` in
-`ArkLib/Interactive/Oracle/QueriesByMoveLaws.lean` proves that interpreting the run's queries
+`ArkLib/Interactive/Oracle/QueriesByMoveLemmas.lean` proves that interpreting the run's queries
 by move commutes with forgetting them to the full query logs, for every interpreter, stateful
 runtimes included. The deleted old layer had separate runtime and phased runners.
 
@@ -182,7 +182,7 @@ mass only when a caller supplies the named fault value; otherwise the caller pro
 has full mass before decoding a terminal outcome.
 
 The interaction core keeps missing runtime mass separate from rejection: a core verdict is an
-`Option`, and `OracleVerifier.decideCatching` in `ArkLib/Interactive/Oracle/LoggedExecution.lean`
+`Option`, and `OracleVerifier.verifyCatching` in `ArkLib/Interactive/Oracle/LoggedExecution.lean`
 keeps the label of a handler failure. The deleted old layer decoded missing mass as a named fault
 through `Terminal.observe`; the [migration list](interaction-layer/migration-list.md) records its
 retirement.

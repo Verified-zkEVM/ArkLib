@@ -12,12 +12,12 @@ message through its oracle interface. The examples cover an accepting and a reje
 prover and verifier outputs that differ, and both legacy output-oracle representations. -/
 
 open PFunctor PFunctor.FreeM OracleComp OracleSpec Interactive Interaction Interaction.TwoParty.Lens
-  ProtocolSpec
+  _root_.ProtocolSpec
 
 namespace Interactive.Legacy.OracleExecutionTests
 
 /-- A message, a challenge, then a second message. -/
-def twoWay : ProtocolSpec 3 := ⟨!v[.P_to_V, .V_to_P, .P_to_V], !v[Nat, Bool, Nat]⟩
+def twoWay : _root_.ProtocolSpec 3 := ⟨!v[.P_to_V, .V_to_P, .P_to_V], !v[Nat, Bool, Nat]⟩
 
 instance twoWayOracles : ∀ i, OracleInterface (twoWay.Message i) :=
   fun _ => OracleInterface.instDefault
@@ -127,13 +127,14 @@ example (stmt wit : Nat) (oStmt : ∀ i, InStmt i) :
   simulateQ_oracleFinalize_run copyReduction (counter_pure _ _) stmt oStmt wit
 
 /-- The distributional form, for any stateful shared oracle and challenge implementation. -/
-example {σ : Type} (init : ProbComp σ) (impl : QueryImpl []ₒ (StateT σ ProbComp))
+example (world : StatefulOracle unifSpec []ₒ)
     (chImpl : QueryImpl [twoWay.Challenge]ₒ ProbComp) (stmt wit : Nat) :
-    experiment init impl (oracleChallengeImpl chImpl)
-        (oracleFinalize <$> (embedOracleVerifier sumVerifier).run stmt five
-          (embedOracleProver sumReduction.prover stmt five wit)) =ᵈ
-      experiment init impl chImpl (sumReduction.run stmt five wit).run :=
-  experiment_oracleFinalize_run_evalDistEq init impl chImpl sumReduction stmt five wit
+    (world.prod (.ofStateless (oracleChallengeImpl chImpl))).experiment
+        (liftComp (oracleFinalize <$> (embedOracleVerifier sumVerifier).run stmt five
+          (embedOracleProver sumReduction.prover stmt five wit)) _) =ᵈ
+      (world.prod (.ofStateless chImpl)).experiment
+        (liftComp (sumReduction.run stmt five wit).run _) :=
+  experiment_oracleFinalize_run_evalDistEq world chImpl sumReduction stmt five wit
 
 /-! ### Concrete runs -/
 
@@ -149,7 +150,7 @@ def legacyAnswers (b : Bool) : QueryImpl ([]ₒ + [twoWay.Challenge]ₒ) Id :=
 
 /-- The oracle tree's challenge oracle, answered by the same constants. -/
 def oracleAnswers (b : Bool) :
-    QueryImpl ([]ₒ + challengeSpec oracleSig (oracleProtocol twoWay)) Id :=
+    QueryImpl ([]ₒ + challengeSpec oracleRoles (oracleProtocol twoWay)) Id :=
   QueryImpl.add ⟨fun q => q.elim⟩ ⟨fun c =>
     (oracleChallengeMove 0 3 (Nat.zero_add 3) c).symm
       (constChallenge b (oracleChallengeRound 0 3 (Nat.zero_add 3) c))⟩
@@ -207,26 +208,36 @@ example : copyOutputs (simulateQ (legacyAnswers true) (copyReduction.run 2 five 
 
 /-! ### Security transfers on the oracle tree -/
 
-example {σ : Type} [∀ i, SampleableType (twoWay.Challenge i)] (init : ProbComp σ)
-    (impl : QueryImpl []ₒ (StateT σ ProbComp)) (langIn : Set (Nat × ∀ i, InStmt i))
-    (langOut : Set (Nat × ∀ i, OutSum i)) (ε : NNReal)
-    (h : sumVerifier.soundness init impl langIn langOut ε)
-    (Out : Transcript oracleSig (oracleProtocol twoWay) → Type) :
-    letI : MeasurableSpace (Outcome oracleSig (oracleProtocol twoWay) Out
-      (fun _ => Nat × ∀ i, OutSum i)) := ⊤
-    Interactive.soundness ((embedOracleVerifier sumVerifier).classicalModel (Out := Out) init impl
-        (oracleChallengeImpl ProtocolSpec.challengeQueryImpl))
-      (legacyLang langIn) ((legacyLang langOut).const _)
-      (fun obs => Transcript.path obs.1) (fun obs => obs.2.2) ε :=
-  (oracleSoundness_iff init impl sumVerifier langIn langOut ε).mpr h Out
+example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle unifSpec []ₒ)
+    (langIn : Set (Nat × ∀ i, InStmt i)) (langOut : Set (Nat × ∀ i, OutSum i)) (ε : NNReal)
+    (h : (sumVerifier.toVerifier.liftOracles (targetSpec := unifSpec + []ₒ)).soundness
+      world.init world.withImports.impl langIn langOut ε)
+    (ProverOut : OracleTranscript (oracleProtocol twoWay) → Type) :
+    ((embedOracleVerifier sumVerifier).classicalModel (ProverOut := ProverOut)
+      (.ofStateless (oracleChallengeImpl _root_.ProtocolSpec.challengeQueryImpl))).soundness
+      langIn langOut
+      (fun obs => obs.2.2) ε :=
+  (oracleSoundness_iff world sumVerifier langIn langOut ε).mpr h ProverOut
+
+/-- The original legacy oracle soundness predicate transfers at the same error. -/
+example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle unifSpec []ₒ)
+    (langIn : Set (Nat × ∀ i, InStmt i)) (langOut : Set (Nat × ∀ i, OutSum i)) (ε : NNReal)
+    (h : sumVerifier.soundness world.init world.impl langIn langOut ε)
+    (ProverOut : OracleTranscript (oracleProtocol twoWay) → Type) :
+    ((embedOracleVerifier sumVerifier).classicalModel (ProverOut := ProverOut)
+      (.ofStateless (oracleChallengeImpl _root_.ProtocolSpec.challengeQueryImpl))).soundness
+      langIn langOut
+      (fun obs => obs.2.2) ε :=
+  (Interactive.OracleVerifier.soundness_iff_classicalModel _ _ _ _ _).mp
+    (oracleSoundness_of_legacy world sumVerifier h) ProverOut
 
 example [∀ i, SampleableType (twoWay.Challenge i)] (init : ProbComp Unit)
     (impl : QueryImpl []ₒ (StateT Unit ProbComp)) (langIn : Set (Nat × ∀ i, InStmt i))
     (langOut : Set (Nat × ∀ i, OutSum i)) (ε : twoWay.ChallengeIdx → NNReal)
     (h : sumVerifier.rbrSoundness init impl langIn langOut ε)
     (hinit : ∀ st, st ∈ support init) :
-    (embedOracleVerifier sumVerifier).rbrSoundness impl (legacyLang langIn)
-      ((legacyLang langOut).const _) (oracleChallengeImpl ProtocolSpec.challengeQueryImpl)
+    (embedOracleVerifier sumVerifier).rbrSoundness langIn langOut
+      (oracleChallengeImpl _root_.ProtocolSpec.challengeQueryImpl)
       (fun c => ε (oracleChallengeRound 0 3 (Nat.zero_add 3) c)) :=
   embedOracleVerifier_rbrSoundness init impl sumVerifier langIn langOut ε
     (StateTerminalCertificate.of_support_init hinit) h

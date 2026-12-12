@@ -9,708 +9,732 @@ public import ArkLib.Interactive.Oracle.Verifier
 public import PolyFun.Interaction.TwoParty.Lens.Compose
 
 /-!
-# Sequential interaction
+# Sequential composition of protocol parties
 
-Prover composition constructs the suffix in the prefix leaf action. Samplers combine without
-running decisions at the seam. Decisions fold only after the whole interaction. Oracle routing
-uses the prefix output map, and the composed decision equals the prefix decision followed by the
-suffix decision on routed data. Closure of output maps requires an explicit compatibility
-certificate for the intermediate statements the prefix decision can accept, because that decision
-may depend on ambient queries.
+Let `protocol₁` be a protocol and, for each path `path` of `protocol₁`, let `protocol₂ path` be a
+protocol. The appended protocol `protocol₁.append protocol₂` runs `protocol₁` and then the protocol
+`protocol₂ path` chosen by the path `path` that `protocol₁` took. This file appends the parties of
+the two parts: the provers, the samplers and the verifiers.
+`ArkLib.Interactive.Composition.Reduction` puts them together into `Reduction.append`, and
+`ArkLib.Interactive.Security.Composition` proves that completeness and soundness compose.
+
+* **Transcripts.** `Generic.Transcript.split` cuts a transcript of `protocol₁.append protocol₂` into
+  a transcript of `protocol₁` and a transcript of the suffix chosen by the prefix path. Both kinds
+  of verifier split their transcript or view in this way.
+* **Provers.** `Generic.ProverStrategy.append p f` runs the prover `p` on `protocol₁`. When `p`
+  finishes, the effectful function `f` computes the suffix prover from the prefix transcript and the
+  prefix output.
+* **Samplers.** `appendSampler` draws the challenges of `protocol₁`, then those of the suffix
+  chosen by the prefix path. A family of challenge draws for `protocol₁.append protocol₂` is the
+  same as one for `protocol₁` together with one for each suffix: `prefixDraw` and `suffixDraw`
+  restrict a family to the two parts, and `combineDraw` puts two families together. Hence the
+  sampler of the appended protocol is the append of the two samplers.
+* **Plain verifiers.** `Verifier.append V₁ V₂` decides once the whole interaction has finished. It
+  runs `V₁.verify` on the prefix transcript. If `V₁` accepts with an intermediate statement `mid`,
+  it runs the decision of `V₂ path₁` from `mid` on the suffix transcript, where `path₁` is the path
+  of the prefix transcript, and otherwise it rejects without running the second decision.
+* **Oracle verifiers.** `OracleVerifier.append` runs the same two decisions, but these decisions
+  query oracles. The prefix decision queries the input oracles and the prefix messages
+  (`prefixRoute`). The input oracles of the suffix decision are the output oracles of `V₁`, so its
+  queries to them go through `V₁.outputMap` (`suffixRoute`). The composed verifier also needs an
+  output map. That map sees the statement and the view, but not the intermediate
+  statement, which the prefix decision computes from the answers to its oracle queries. An
+  `OutputCompatibility` supplies such a map with a proof that it agrees with the suffix's output map
+  at the intermediate statement the prefix decision accepts with.
+
+## Main definitions
+
+* `splitOracleMessages`: split the oracle messages along the path of a view of the appended
+  protocol into those of the prefix view and those of the suffix view.
+* `Generic.ProverStrategy.append`: run a prover on `protocol₁`, then the suffix prover it computes.
+* `appendSampler`: the sampler of `protocol₁` followed by the sampler of the suffix.
+* `prefixDraw`, `suffixDraw`, `combineDraw`: restrict and combine families of challenge draws.
+* `Verifier.append`: the prefix decision followed, on acceptance, by the suffix decision.
+* `OracleVerifier.prefixRoute`, `OracleVerifier.suffixRoute`: where the oracle queries of the two
+  decisions go in the oracles of the appended protocol.
+* `OracleVerifier.OutputCompatibility`: an output map for the composed oracle verifier, with its
+  agreement with the suffix's output map.
+* `OracleVerifier.append`: the composed oracle verifier.
+
+## Main statements
+
+* `run_appendSampler`: running `Generic.ProverStrategy.append p f` against `appendSampler` runs `p`
+  against the prefix sampler, then `f`, then the suffix prover against the suffix sampler.
+* `run_splitSampler`: any prover of the appended protocol runs in the same way, through its prefix
+  part `Focal.splitPrefix`.
+* `plainSampler_append_eq`, `sampler_append_eq`: the sampler of an appended protocol is
+  `appendSampler` of the restricted draws.
+* `combineDraw_le`: a family combined from two families bounded by `e` is bounded by `e`. Read
+  at error functions, this bounds the error of an appended verifier.
+* `splitOracleMessages_eq_oracleMessageBundle_split`: on every view of the appended protocol,
+  `splitOracleMessages` is the canonical split `oracleMessageBundle_split` at the paths of the two
+  parts of the view.
+* `Verifier.append_verify_transcript`: on an appended transcript, `Verifier.append` decides on the
+  two transcripts it was built from.
+* `OracleVerifier.append_verifyWith`: with its oracle queries answered, the composed oracle decision
+  is the prefix decision followed by the suffix decision on the routed data.
+* `Verifier.support_append`: an accepted result of the composed plain decision comes from an
+  accepted result of the prefix decision and an accepted result of the suffix decision, run from
+  the ambient state where the prefix decision ended.
+
+## Implementation notes
+
+The composed decisions split the transcript or view itself with `Generic.Transcript.split`, and
+`splitOracleMessages` splits the oracle messages by recursion on the view. Neither splits the
+path of the protocol spec with `Path.split`, which agrees with the split transcripts only by a proof
+(`project_split`).
+
+The suffix protocol and the suffix verifier depend on the prefix path, but the intermediate and
+output statement types and the output oracles do not. A composed decision therefore returns the
+suffix's output without a cast.
 -/
 
 @[expose] public section
 
-universe u uA v w uV
+universe u uA v w
 
 namespace Interactive
 
 open Interaction
 
-open PFunctor FreeM Interaction.TwoParty.Lens OracleComp Oracle
+open PFunctor FreeM Interaction.TwoParty.Lens OracleComp
 
+/-! ### Splitting transcripts -/
 
--- `project_split` and `TranscriptAt.split` are generic in the polynomial and the lens; they are
--- candidates for PolyFun's path ledger, with `View.split` and `PlainView.split` remaining here.
+-- `project_split` is generic in the polynomial and the lens; it is a candidate for PolyFun's path
+-- ledger.
 
-/-- Projection commutes with the prefix decomposition of a full transcript. -/
-theorem project_split {P : PFunctor.{uA, u}} (l : PFunctor.Lens P rolePoly.{u})
-    (s₁ : FreeM P PUnit.{u + 1}) (s₂ : Path s₁ → FreeM P PUnit.{u + 1})
-    (tr : Transcript l (s₁.append s₂)) :
-    (let z := Transcript.split s₁ s₂ tr
-     (⟨Transcript.path z.1, Transcript.path z.2⟩ :
-       (p : Path s₁) × Path (s₂ p))) =
-      Path.split s₁ s₂ tr.path := by
-  let z := Transcript.split s₁ s₂ tr
-  have h := congrArg (Path.split s₁ s₂)
-    (Transcript.path_append s₁ s₂ z.1 z.2)
-  simpa only [z, Transcript.append_split, Path.split_append] using h.symm
+/-- Splitting a transcript of `protocol₁.append protocol₂` and taking the paths of the two parts
+gives the split of its path. -/
+theorem project_split {P : PFunctor.{uA, u}} (roles : PFunctor.Lens P rolePoly.{u})
+    (protocol₁ : FreeM P PUnit.{u + 1}) (protocol₂ : Path protocol₁ → FreeM P PUnit.{u + 1})
+    (tr : Generic.Transcript roles (protocol₁.append protocol₂)) :
+    (let z := Generic.Transcript.split protocol₁ protocol₂ tr
+     (⟨Generic.Transcript.path z.1, Generic.Transcript.path z.2⟩ :
+       (path' : Path protocol₁) × Path (protocol₂ path'))) =
+      Path.split protocol₁ protocol₂ tr.path := by
+  let z := Generic.Transcript.split protocol₁ protocol₂ tr
+  have h := congrArg (Path.split protocol₁ protocol₂)
+    (Generic.Transcript.path_append protocol₁ protocol₂ z.1 z.2)
+  simpa only [z, Generic.Transcript.append_split, Path.split_append] using h.symm
 
 /-- The paths of the two parts of a split transcript are the split of its path. This is
 `project_split` without its `let`, the form that rewriting needs. -/
-theorem Transcript.split_paths_eq {P : PFunctor.{uA, u}} {l : PFunctor.Lens P rolePoly.{u}}
-    {s₁ : FreeM P PUnit.{u + 1}} {s₂ : Path s₁ → FreeM P PUnit.{u + 1}}
-    (tr : Transcript l (s₁.append s₂)) :
-    (⟨(Transcript.split s₁ s₂ tr).1.path, (Transcript.split s₁ s₂ tr).2.path⟩ :
-      (p : Path s₁) × Path (s₂ p)) = Path.split s₁ s₂ tr.path :=
-  project_split l s₁ s₂ tr
+theorem Generic.Transcript.split_paths_eq {P : PFunctor.{uA, u}}
+    {roles : PFunctor.Lens P rolePoly.{u}} {protocol₁ : FreeM P PUnit.{u + 1}}
+    {protocol₂ : Path protocol₁ → FreeM P PUnit.{u + 1}}
+    (tr : Generic.Transcript roles (protocol₁.append protocol₂)) :
+    (⟨(Generic.Transcript.split protocol₁ protocol₂ tr).1.path,
+      (Generic.Transcript.split protocol₁ protocol₂ tr).2.path⟩ :
+      (path' : Path protocol₁) × Path (protocol₂ path')) = Path.split protocol₁ protocol₂ tr.path :=
+  project_split roles protocol₁ protocol₂ tr
 
-/-- Split views along the shape split. Only the view transcripts are transported. -/
-def TranscriptAt.split {P : PFunctor.{uA, u}} (l : PFunctor.Lens P rolePoly.{u})
-    (s₁ : FreeM P PUnit.{u + 1}) (s₂ : Path s₁ → FreeM P PUnit.{u + 1})
-    (p : Path (s₁.append s₂)) (v : TranscriptAt l (s₁.append s₂) p) :
-    TranscriptAt l s₁ (Path.split s₁ s₂ p).1 ×
-      TranscriptAt l (s₂ (Path.split s₁ s₂ p).1) (Path.split s₁ s₂ p).2 := by
-  rcases v with ⟨tr, rfl⟩
-  let z := Transcript.split s₁ s₂ tr
-  have h := project_split l s₁ s₂ tr
-  exact h ▸ (show TranscriptAt l s₁ (Transcript.path z.1) ×
-    TranscriptAt l (s₂ (Transcript.path z.1)) (Transcript.path z.2) from
-      (⟨z.1, rfl⟩, ⟨z.2, rfl⟩))
+/-! ### Appending plain verifiers -/
 
-/-- Splitting a transcript at a path of an appended shape splits the transcript itself, whatever
-the proof that the transcript has that path.
+/-- The plain verifier of `protocol₁.append protocol₂`. It decides once the whole interaction has
+finished: it splits the transcript with `Generic.Transcript.split`, runs `V₁` on the prefix
+transcript and, if `V₁` accepts with an intermediate statement `mid`, runs `V₂ path₁` from `mid` on
+the suffix transcript, where `path₁` is the path of the prefix transcript. If `V₁` rejects, the
+composed verifier rejects without running `V₂`.
 
-`TranscriptAt.split` transports along a shape equality, so the split of a transcript at a path
-built from a concrete transcript does not reduce. The transcripts it carries are those of
-`Transcript.split`. -/
-theorem TranscriptAt.split_val {P : PFunctor.{uA, u}} (l : PFunctor.Lens P rolePoly.{u})
-    (s₁ : FreeM P PUnit.{u + 1}) (s₂ : Path s₁ → FreeM P PUnit.{u + 1})
-    (p : Path (s₁.append s₂)) (v : TranscriptAt l (s₁.append s₂) p) :
-    (TranscriptAt.split l s₁ s₂ p v).1.1 = (Transcript.split s₁ s₂ v.1).1 ∧
-      HEq (TranscriptAt.split l s₁ s₂ p v).2.1 (Transcript.split s₁ s₂ v.1).2 := by
-  rcases v with ⟨tr, rfl⟩
-  unfold TranscriptAt.split
-  dsimp only
-  generalize project_split l s₁ s₂ tr = h
-  revert h
-  generalize Path.split s₁ s₂ tr.path = q
-  rintro rfl
-  exact ⟨rfl, HEq.rfl⟩
-
-/-- Splitting a view and its shape gives the two full transcripts with their shape certificates. -/
-theorem TranscriptAt.split_pair {P : PFunctor.{uA, u}} (l : PFunctor.Lens P rolePoly.{u})
-    (s₁ : FreeM P PUnit.{u + 1}) (s₂ : Path s₁ → FreeM P PUnit.{u + 1})
-    (p : Path (s₁.append s₂)) (v : TranscriptAt l (s₁.append s₂) p) :
-    (⟨Path.split s₁ s₂ p, TranscriptAt.split l s₁ s₂ p v⟩ :
-      (ps : (p₁ : Path s₁) × Path (s₂ p₁)) ×
-        TranscriptAt l s₁ ps.1 × TranscriptAt l (s₂ ps.1) ps.2) =
-      let z := Transcript.split s₁ s₂ v.val
-      ⟨⟨Transcript.path z.1, Transcript.path z.2⟩, ⟨z.1, rfl⟩, ⟨z.2, rfl⟩⟩ := by
-  rcases v with ⟨tr, rfl⟩
-  dsimp only [TranscriptAt.split]
-  apply Sigma.ext (project_split l s₁ s₂ tr).symm
-  exact eqRec_heq (φ := fun ps : (p₁ : Path s₁) × Path (s₂ p₁) =>
-    TranscriptAt l s₁ ps.1 × TranscriptAt l (s₂ ps.1) ps.2) (project_split l s₁ s₂ tr) _
-
-/-- Splitting the transcript of an appended run, with its view, returns the prefix and suffix
-transcripts and their own views. -/
-theorem TranscriptAt.split_append {P : PFunctor.{uA, u}} (l : PFunctor.Lens P rolePoly.{u})
-    (s₁ : FreeM P PUnit.{u + 1}) (s₂ : Path s₁ → FreeM P PUnit.{u + 1}) {X : Sort*}
-    (G : (p : Path s₁) → (q : Path (s₂ p)) → TranscriptAt l s₁ p → TranscriptAt l (s₂ p) q → X)
-    (tr₁ : Transcript l s₁) (tr₂ : Transcript l (s₂ tr₁.path)) :
-    G (Path.split s₁ s₂ (Transcript.path (Transcript.append s₁ s₂ tr₁ tr₂))).1
-      (Path.split s₁ s₂ (Transcript.path (Transcript.append s₁ s₂ tr₁ tr₂))).2
-      (TranscriptAt.split l s₁ s₂ _ ⟨Transcript.append s₁ s₂ tr₁ tr₂, rfl⟩).1
-      (TranscriptAt.split l s₁ s₂ _ ⟨Transcript.append s₁ s₂ tr₁ tr₂, rfl⟩).2 =
-    G tr₁.path tr₂.path ⟨tr₁, rfl⟩ ⟨tr₂, rfl⟩ := by
-  have key : ∀ (tr : Transcript l (s₁.append s₂)),
-      G (Path.split s₁ s₂ tr.path).1
-        (Path.split s₁ s₂ tr.path).2
-        (TranscriptAt.split l s₁ s₂ _ ⟨tr, rfl⟩).1 (TranscriptAt.split l s₁ s₂ _ ⟨tr, rfl⟩).2 =
-      G (Transcript.path (Transcript.split s₁ s₂ tr).1)
-        (Transcript.path (Transcript.split s₁ s₂ tr).2)
-        ⟨(Transcript.split s₁ s₂ tr).1, rfl⟩ ⟨(Transcript.split s₁ s₂ tr).2, rfl⟩ := by
-    intro tr
-    simp only [TranscriptAt.split]
-    generalize project_split l s₁ s₂ tr = h
-    generalize Path.split s₁ s₂ tr.path = w at h ⊢
-    subst h
-    rfl
-  rw [key, Transcript.split_append]
-
-/-- Split the oracle verifier's public view. -/
-abbrev View.split := TranscriptAt.split viewSig
-
-/-- Split a plain public transcript. -/
-abbrev PlainView.split := TranscriptAt.split plainSig
-
-/-- The output family of an appended protocol: at a path of the appended tree, the suffix's
-output at the split path. PolyFun's `Path.LiftAppend` is the same family by `liftAppend_split`;
-the split form lets a composed decision return the suffix's output without a transport. -/
-abbrev splitFamily {P : PFunctor.{uA, u}} {s₁ : FreeM P PUnit.{u + 1}}
-    {s₂ : Path s₁ → FreeM P PUnit.{u + 1}} (U : (p : Path s₁) → Path (s₂ p) → Type uV)
-    (p : Path (s₁.append s₂)) : Type uV :=
-  U (Path.split s₁ s₂ p).1 (Path.split s₁ s₂ p).2
-
-/-- Plain final decisions fold after both interactions have finished. The prefix's output type
-may depend on the prefix path, and the composite's output at an appended path is the suffix's
-output at the split path. -/
+The suffix protocol `protocol₂ path₁` and its verifier `V₂ path₁` depend on the prefix path
+`path₁`. The intermediate statement type `StmtOut` and the output statement type `U` do not. -/
 def Verifier.append {ι : Type} {ambient : OracleSpec.{0, 0} ι}
-    {s₁ : Protocol} {s₂ : Path s₁ → Protocol} {S : Type} {T : Path s₁ → Type}
-    {U : (p : Path s₁) → Path (s₂ p) → Type}
-    (V₁ : Verifier ambient s₁ S T) (V₂ : (p : Path s₁) → Verifier ambient (s₂ p) (T p) (U p)) :
-    Verifier ambient (s₁.append s₂) S (splitFamily U) where
-  decide stmt p v := do
-    let z := Path.split s₁ s₂ p
-    let views := PlainView.split s₁ s₂ p v
-    let mid ← V₁.decide stmt z.1 views.1
-    (V₂ z.1).decide mid z.2 views.2
+    {protocol₁ : ProtocolSpec} {protocol₂ : Path protocol₁ → ProtocolSpec} {StmtIn StmtOut U : Type}
+    (V₁ : Verifier ambient protocol₁ StmtIn StmtOut) (V₂ : (path : Path protocol₁)
+      → Verifier ambient (protocol₂ path) StmtOut U) :
+    Verifier ambient (protocol₁.append protocol₂) StmtIn U where
+  verify stmt tr := do
+    let parts := Generic.Transcript.split protocol₁ protocol₂ tr
+    let mid ← V₁.verify stmt parts.1
+    (V₂ parts.1.path).verify mid parts.2
 
-/-- The exact end-decided fold, including skipping the second decision on rejection. -/
-theorem Verifier.append_decide {ι : Type} {ambient : OracleSpec.{0, 0} ι}
-    {s₁ : Protocol} {s₂ : Path s₁ → Protocol} {S : Type} {T : Path s₁ → Type}
-    {U : (p : Path s₁) → Path (s₂ p) → Type}
-    (V₁ : Verifier ambient s₁ S T) (V₂ : (p : Path s₁) → Verifier ambient (s₂ p) (T p) (U p))
-    (stmt : S) (p : Path (s₁.append s₂)) (v : PlainView (s₁.append s₂) p) :
-    (V₁.append V₂).decide stmt p v = (do
-      let mid ← V₁.decide stmt (Path.split s₁ s₂ p).1 (PlainView.split s₁ s₂ p v).1
-      (V₂ (Path.split s₁ s₂ p).1).decide mid (Path.split s₁ s₂ p).2
-        (PlainView.split s₁ s₂ p v).2) := rfl
+/-- The decision of `Verifier.append`: the prefix decision on the prefix transcript, then, on
+acceptance, the suffix decision on the suffix transcript. -/
+theorem Verifier.append_verify {ι : Type} {ambient : OracleSpec.{0, 0} ι}
+    {protocol₁ : ProtocolSpec} {protocol₂ : Path protocol₁ → ProtocolSpec} {StmtIn StmtOut U : Type}
+    (V₁ : Verifier ambient protocol₁ StmtIn StmtOut) (V₂ : (path : Path protocol₁)
+      → Verifier ambient (protocol₂ path) StmtOut U)
+    (stmt : StmtIn) (tr : Transcript (protocol₁.append protocol₂)) :
+    (V₁.append V₂).verify stmt tr = (do
+      let mid ← V₁.verify stmt (Generic.Transcript.split protocol₁ protocol₂ tr).1
+      (V₂ (Generic.Transcript.split protocol₁ protocol₂ tr).1.path).verify mid
+        (Generic.Transcript.split protocol₁ protocol₂ tr).2) := rfl
 
-/-- On an appended full transcript, plain decisions use exactly the two component transcripts. -/
-theorem Verifier.append_decide_transcript {ι : Type}
+/-- On an appended transcript `Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂`, the decision
+of `Verifier.append` runs `V₁` on `tr₁` and `V₂` on `tr₂`. -/
+theorem Verifier.append_verify_transcript {ι : Type}
     {ambient : OracleSpec.{0, 0} ι}
-    {s₁ : Protocol} {s₂ : Path s₁ → Protocol} {S : Type}
-    {T : Path s₁ → Type} {U : (p : Path s₁) → Path (s₂ p) → Type}
-    (V₁ : Verifier ambient s₁ S T) (V₂ : (p : Path s₁) → Verifier ambient (s₂ p) (T p) (U p))
-    (stmt : S) (tr₁ : Transcript plainSig s₁)
-    (tr₂ : Transcript plainSig (s₂ tr₁.path)) :
-    (V₁.append V₂).decide stmt
-        (Transcript.path (Transcript.append s₁ s₂ tr₁ tr₂))
-        (toPlainView _ (Transcript.append s₁ s₂ tr₁ tr₂)) ≍ (do
-      let mid ← V₁.decide stmt tr₁.path (toPlainView s₁ tr₁)
-      (V₂ tr₁.path).decide mid tr₂.path
-        (toPlainView _ tr₂)) := by
-  let fold := fun z : (ps : (p₁ : Path s₁) × Path (s₂ p₁)) ×
-      TranscriptAt plainSig s₁ ps.1 × TranscriptAt plainSig (s₂ ps.1) ps.2 =>
-    (⟨z.1, (do
-    let mid ← V₁.decide stmt z.1.1 z.2.1
-    (V₂ z.1.1).decide mid z.1.2 z.2.2)⟩ :
-      (ps : (p₁ : Path s₁) × Path (s₂ p₁)) × OptionT (OracleComp ambient) (U ps.1 ps.2))
-  have h := TranscriptAt.split_pair plainSig s₁ s₂ _
-    (toPlainView _ (Transcript.append s₁ s₂ tr₁ tr₂))
-  dsimp only [toPlainView] at h
-  rw [Transcript.split_append] at h
-  exact (Sigma.mk.inj_iff.mp (congrArg fold h)).2
+    {protocol₁ : ProtocolSpec} {protocol₂ : Path protocol₁ → ProtocolSpec} {StmtIn : Type}
+    {StmtOut U : Type}
+    (V₁ : Verifier ambient protocol₁ StmtIn StmtOut) (V₂ : (path : Path protocol₁)
+      → Verifier ambient (protocol₂ path) StmtOut U)
+    (stmt : StmtIn) (tr₁ : Transcript protocol₁)
+    (tr₂ : Transcript (protocol₂ tr₁.path)) :
+    (V₁.append V₂).verify stmt (Generic.Transcript.append protocol₁ protocol₂ tr₁ tr₂) = (do
+      let mid ← V₁.verify stmt tr₁
+      (V₂ tr₁.path).verify mid tr₂) := by
+  rw [Verifier.append_verify, Generic.Transcript.split_append]
 
-/-- Simulating an appended decision threads the prefix's final state into the suffix. -/
+/-- With the ambient queries answered by a stateful handler, the decision of `Verifier.append` runs
+the prefix decision and then, on acceptance, the suffix decision from the state where the prefix
+decision ended. -/
 theorem Verifier.simulateQ_append_run {ι : Type} {σ : Type} {ambient : OracleSpec ι}
     {m : Type → Type v} [Monad m] [LawfulMonad m]
-    {s₁ : Protocol} {s₂ : Path s₁ → Protocol} {S : Type}
-    {T : Path s₁ → Type} {U : (p : Path s₁) → Path (s₂ p) → Type}
-    (V₁ : Verifier ambient s₁ S T) (V₂ : (p : Path s₁) → Verifier ambient (s₂ p) (T p) (U p))
-    (impl : QueryImpl ambient (StateT σ m)) (stmt : S)
-    (p : Path (s₁.append s₂)) (v : PlainView (s₁.append s₂) p) (state : σ) :
-    (simulateQ impl ((V₁.append V₂).decide stmt p v).run).run state =
-      (simulateQ impl (V₁.decide stmt (Path.split s₁ s₂ p).1
-        (PlainView.split s₁ s₂ p v).1).run).run state >>= fun
+    {protocol₁ : ProtocolSpec} {protocol₂ : Path protocol₁ → ProtocolSpec} {StmtIn : Type}
+    {StmtOut U : Type}
+    (V₁ : Verifier ambient protocol₁ StmtIn StmtOut) (V₂ : (path : Path protocol₁)
+      → Verifier ambient (protocol₂ path) StmtOut U)
+    (impl : QueryImpl ambient (StateT σ m)) (stmt : StmtIn)
+    (tr : Transcript (protocol₁.append protocol₂)) (state : σ) :
+    (simulateQ impl ((V₁.append V₂).verify stmt tr).run).run state =
+      (simulateQ impl (V₁.verify stmt (Generic.Transcript.split protocol₁ protocol₂ tr).1).run).run
+        state >>= fun
         | (none, state') => pure (none, state')
         | (some mid, state') => (simulateQ impl
-            ((V₂ (Path.split s₁ s₂ p).1).decide mid (Path.split s₁ s₂ p).2
-              (PlainView.split s₁ s₂ p v).2).run).run state' := by
+            ((V₂ (Generic.Transcript.split protocol₁ protocol₂ tr).1.path).verify mid
+              (Generic.Transcript.split protocol₁ protocol₂ tr).2).run).run state' := by
   simp only [Verifier.append, OptionT.run_bind, Option.elimM, simulateQ_bind, StateT.run_bind]
   congr 1
   funext result
   rcases result with ⟨_ | mid, state'⟩ <;> simp
 
-/-- An accepted composite result has a supported accepted middle result and one shared
-intermediate ambient state. -/
+/-- If the decision of `Verifier.append` can accept with output `out` and final state `final`, then
+the prefix decision can accept with some `mid` and end in some state `between`, and the suffix
+decision from `mid`, started in `between`, can accept with `out` and end in `final`. -/
 theorem Verifier.support_append {ι : Type} {σ : Type} {ambient : OracleSpec ι}
     {m : Type → Type v} [Monad m] [LawfulMonad m] [MonadAttach m] [LawfulMonadAttach m]
-    {s₁ : Protocol} {s₂ : Path s₁ → Protocol} {S : Type}
-    {T : Path s₁ → Type} {U : (p : Path s₁) → Path (s₂ p) → Type}
-    (V₁ : Verifier ambient s₁ S T) (V₂ : (p : Path s₁) → Verifier ambient (s₂ p) (T p) (U p))
-    (impl : QueryImpl ambient (StateT σ m)) (stmt : S)
-    (p : Path (s₁.append s₂)) (v : PlainView (s₁.append s₂) p) (state final : σ)
-    (out : splitFamily U p)
+    {protocol₁ : ProtocolSpec} {protocol₂ : Path protocol₁ → ProtocolSpec} {StmtIn : Type}
+    {StmtOut U : Type}
+    (V₁ : Verifier ambient protocol₁ StmtIn StmtOut) (V₂ : (path : Path protocol₁)
+      → Verifier ambient (protocol₂ path) StmtOut U)
+    (impl : QueryImpl ambient (StateT σ m)) (stmt : StmtIn)
+    (tr : Transcript (protocol₁.append protocol₂)) (state final : σ)
+    (out : U)
     (h : (some out, final) ∈ MonadAttach.support
-      ((simulateQ impl ((V₁.append V₂).decide stmt p v).run).run state)) :
+      ((simulateQ impl ((V₁.append V₂).verify stmt tr).run).run state)) :
     ∃ mid between,
       (some mid, between) ∈ MonadAttach.support
-        ((simulateQ impl (V₁.decide stmt (Path.split s₁ s₂ p).1
-          (PlainView.split s₁ s₂ p v).1).run).run state) ∧
+        ((simulateQ impl (V₁.verify stmt
+          (Generic.Transcript.split protocol₁ protocol₂ tr).1).run).run state) ∧
       (some out, final) ∈ MonadAttach.support
-        ((simulateQ impl ((V₂ (Path.split s₁ s₂ p).1).decide mid
-          (Path.split s₁ s₂ p).2 (PlainView.split s₁ s₂ p v).2).run).run between) := by
+        ((simulateQ impl ((V₂ (Generic.Transcript.split protocol₁ protocol₂ tr).1.path).verify mid
+          (Generic.Transcript.split protocol₁ protocol₂ tr).2).run).run between) := by
   rw [Verifier.simulateQ_append_run] at h
   obtain ⟨⟨_ | mid, between⟩, hmid, hout⟩ := LawfulMonadAttach.canReturn_bind_imp' h
   · have hn := LawfulMonadAttach.eq_of_canReturn_pure hout
     cases congrArg Prod.fst hn
   · exact ⟨mid, between, hmid, hout⟩
 
-/-- Provers compose using PolyFun's effectful suffix constructor in the leaf action. -/
-abbrev Prover.append := @Focal.compFlat
+/-! ### Appending provers and samplers -/
 
-/-- The sampler of a concatenation, with its pure prefix end, uses counterpart append. -/
-def appendSampler {P : PFunctor.{uA, 0}} {l : PFunctor.Lens P rolePoly0}
+/-- The prover of `protocol₁.append protocol₂`. `Generic.ProverStrategy.append p f` runs `p` on
+`protocol₁`. When `p` finishes with transcript `tr` and output `mid`, it runs `f tr mid`, which
+computes the suffix prover, and then runs that prover on `protocol₂ tr.path`. This is PolyFun's
+`Focal.compFlat`. -/
+abbrev Generic.ProverStrategy.append := @Focal.compFlat
+
+/-- The sampler of `protocol₁.append protocol₂`: it answers the challenges of `protocol₁` with
+`draw₁`, then those of the suffix `protocol₂ path` with `draw₂ path`, where `path` is the prefix
+path. -/
+def appendSampler {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly0}
     {m : Type → Type} [Monad m]
-    (s₁ : FreeM P Unit) (s₂ : Path s₁ → FreeM P Unit)
-    (draw₁ : (c : ChallengeNode l s₁) → m (challengeSpec l s₁ c))
-    (draw₂ : (p : Path s₁) → (c : ChallengeNode l (s₂ p)) → m (challengeSpec l (s₂ p) c)) :
-    Counterpart l m (s₁.append s₂) (fun _ => PUnit) :=
-  Counterpart.appendFlat (samplerEnd l s₁ draw₁)
-    (fun tr _ => sampler l _ (draw₂ (Transcript.path tr)))
+    (protocol₁ : FreeM P Unit) (protocol₂ : Path protocol₁ → FreeM P Unit)
+    (draw₁ : (c : ChallengeNode roles protocol₁) → m (challengeSpec roles protocol₁ c))
+    (draw₂ : (path' : Path protocol₁) → (c : ChallengeNode roles (protocol₂ path')) → m
+      (challengeSpec roles (protocol₂ path') c)) :
+    Counterpart roles m (protocol₁.append protocol₂) (fun _ => PUnit) :=
+  Counterpart.appendFlat (samplerEnd roles protocol₁ draw₁)
+    (fun tr _ => sampler roles _ (draw₂ (Generic.Transcript.path tr)))
 
-/-- Combine challenge implementations using only the canonical prefix path. -/
-def combineDraw {P : PFunctor.{uA, 0}} (l : PFunctor.Lens P rolePoly0)
+/-- Combine a family of challenge draws for `protocol₁` and, for each prefix path, one for the
+suffix, into a family for `protocol₁.append protocol₂`. A challenge node of the appended protocol
+is either a challenge node of `protocol₁` or a challenge node of one suffix. `combineDraw` is the
+inverse of the pair `prefixDraw`, `suffixDraw`. -/
+def combineDraw {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly0)
     {m : Type → Type v} :
-    (s₁ : FreeM P Unit) → (s₂ : Path s₁ → FreeM P Unit) →
-    ((c : ChallengeNode l s₁) → m (challengeSpec l s₁ c)) →
-    ((p : Path s₁) → (c : ChallengeNode l (s₂ p)) → m (challengeSpec l (s₂ p) c)) →
-    (c : ChallengeNode l (s₁.append s₂)) → m (challengeSpec l (s₁.append s₂) c)
+    (protocol₁ : FreeM P Unit) → (protocol₂ : Path protocol₁ → FreeM P Unit) →
+    ((c : ChallengeNode roles protocol₁) → m (challengeSpec roles protocol₁ c)) →
+    ((path : Path protocol₁) → (c : ChallengeNode roles (protocol₂ path)) → m (challengeSpec roles
+      (protocol₂ path) c)) →
+    (c : ChallengeNode roles (protocol₁.append protocol₂)) → m (challengeSpec roles
+      (protocol₁.append protocol₂) c)
   | .pure _, _, _, draw₂, c => draw₂ ⟨⟩ c
   | .liftBind _ _, _, draw₁, _, ⟨.inl x, h⟩ => draw₁ ⟨.inl x, h⟩
-  | .liftBind _ next, s₂, draw₁, draw₂, ⟨.inr ⟨b, c⟩, h⟩ =>
-    combineDraw l (next b) (fun p => s₂ ⟨b, p⟩)
+  | .liftBind _ next, protocol₂, draw₁, draw₂, ⟨.inr ⟨b, c⟩, h⟩ =>
+    combineDraw roles (next b) (fun path => protocol₂ ⟨b, path⟩)
       (fun c => draw₁ ⟨.inr ⟨b, c.val⟩, c.property⟩)
-      (fun p => draw₂ ⟨b, p⟩) ⟨c, h⟩
+      (fun path => draw₂ ⟨b, path⟩) ⟨c, h⟩
 
-/-- Restrict challenge draws of an appended protocol to the challenge nodes of its prefix. -/
-def prefixDraw {P : PFunctor.{uA, 0}} (l : PFunctor.Lens P rolePoly0)
+/-- Restrict a family of challenge draws for `protocol₁.append protocol₂` to the challenge nodes of
+`protocol₁`. -/
+def prefixDraw {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly0)
     {m : Type → Type v} :
-    (s₁ : FreeM P Unit) → (s₂ : Path s₁ → FreeM P Unit) →
-    ((c : ChallengeNode l (s₁.append s₂)) → m (challengeSpec l (s₁.append s₂) c)) →
-    (c : ChallengeNode l s₁) → m (challengeSpec l s₁ c)
+    (protocol₁ : FreeM P Unit) → (protocol₂ : Path protocol₁ → FreeM P Unit) →
+    ((c : ChallengeNode roles (protocol₁.append protocol₂)) → m (challengeSpec roles
+      (protocol₁.append protocol₂) c)) →
+    (c : ChallengeNode roles protocol₁) → m (challengeSpec roles protocol₁ c)
   | .pure _, _, _, c => c.val.elim
   | .liftBind _ _, _, draw, ⟨.inl x, h⟩ => draw ⟨.inl x, h⟩
-  | .liftBind _ next, s₂, draw, ⟨.inr ⟨b, c⟩, h⟩ =>
-    prefixDraw l (next b) (fun p => s₂ ⟨b, p⟩)
+  | .liftBind _ next, protocol₂, draw, ⟨.inr ⟨b, c⟩, h⟩ =>
+    prefixDraw roles (next b) (fun path' => protocol₂ ⟨b, path'⟩)
       (fun c => draw ⟨.inr ⟨b, c.val⟩, c.property⟩) ⟨c, h⟩
 
-/-- Restrict challenge draws of an appended protocol to the challenge nodes of the suffix at a
-completed prefix path. -/
-def suffixDraw {P : PFunctor.{uA, 0}} (l : PFunctor.Lens P rolePoly0)
+/-- Restrict a family of challenge draws for `protocol₁.append protocol₂` to the challenge nodes of
+the suffix `protocol₂ path`, for a prefix path `path`. -/
+def suffixDraw {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly0)
     {m : Type → Type v} :
-    (s₁ : FreeM P Unit) → (s₂ : Path s₁ → FreeM P Unit) →
-    ((c : ChallengeNode l (s₁.append s₂)) → m (challengeSpec l (s₁.append s₂) c)) →
-    (p : Path s₁) → (c : ChallengeNode l (s₂ p)) → m (challengeSpec l (s₂ p) c)
+    (protocol₁ : FreeM P Unit) → (protocol₂ : Path protocol₁ → FreeM P Unit) →
+    ((c : ChallengeNode roles (protocol₁.append protocol₂)) → m (challengeSpec roles
+      (protocol₁.append protocol₂) c)) →
+    (path : Path protocol₁) → (c : ChallengeNode roles (protocol₂ path)) → m (challengeSpec roles
+      (protocol₂ path) c)
   | .pure _, _, draw, ⟨⟩, c => draw c
-  | .liftBind _ next, s₂, draw, ⟨b, p⟩, c =>
-    suffixDraw l (next b) (fun p => s₂ ⟨b, p⟩)
-      (fun c => draw ⟨.inr ⟨b, c.val⟩, c.property⟩) p c
+  | .liftBind _ next, protocol₂, draw, ⟨b, path⟩, c =>
+    suffixDraw roles (next b) (fun path => protocol₂ ⟨b, path⟩)
+      (fun c => draw ⟨.inr ⟨b, c.val⟩, c.property⟩) path c
 
 section draws
-variable {P : PFunctor.{uA, 0}} (l : PFunctor.Lens P rolePoly0)
+variable {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly0)
   {m : Type → Type v} {m' : Type → Type w}
 
-/-- Restricting draws to the prefix commutes with transforming every draw. -/
+/-- Restricting challenge draws to the prefix commutes with applying a map to every draw. -/
 theorem prefixDraw_comp (f : ∀ {α : Type}, m α → m' α) :
-    (s₁ : FreeM P Unit) → (s₂ : Path s₁ → FreeM P Unit) →
-    (draw : (c : ChallengeNode l (s₁.append s₂)) → m (challengeSpec l (s₁.append s₂) c)) →
-    (c : ChallengeNode l s₁) →
-    prefixDraw l s₁ s₂ (fun c => f (draw c)) c = f (prefixDraw l s₁ s₂ draw c)
+    (protocol₁ : FreeM P Unit) → (protocol₂ : Path protocol₁ → FreeM P Unit) →
+    (draw : (c : ChallengeNode roles (protocol₁.append protocol₂)) → m (challengeSpec roles
+      (protocol₁.append protocol₂) c)) →
+    (c : ChallengeNode roles protocol₁) →
+    prefixDraw roles protocol₁ protocol₂ (fun c => f (draw c)) c = f (prefixDraw roles protocol₁
+      protocol₂ draw c)
   | .pure _, _, _, c => c.val.elim
   | .liftBind _ _, _, _, ⟨.inl _, _⟩ => rfl
-  | .liftBind _ next, s₂, draw, ⟨.inr ⟨b, c⟩, h⟩ =>
-    prefixDraw_comp f (next b) (fun p => s₂ ⟨b, p⟩)
+  | .liftBind _ next, protocol₂, draw, ⟨.inr ⟨b, c⟩, h⟩ =>
+    prefixDraw_comp f (next b) (fun path => protocol₂ ⟨b, path⟩)
       (fun c => draw ⟨.inr ⟨b, c.val⟩, c.property⟩) ⟨c, h⟩
 
-/-- Restricting draws to a suffix commutes with transforming every draw. -/
+/-- Restricting challenge draws to a suffix commutes with applying a map to every draw. -/
 theorem suffixDraw_comp (f : ∀ {α : Type}, m α → m' α) :
-    (s₁ : FreeM P Unit) → (s₂ : Path s₁ → FreeM P Unit) →
-    (draw : (c : ChallengeNode l (s₁.append s₂)) → m (challengeSpec l (s₁.append s₂) c)) →
-    (p : Path s₁) → (c : ChallengeNode l (s₂ p)) →
-    suffixDraw l s₁ s₂ (fun c => f (draw c)) p c = f (suffixDraw l s₁ s₂ draw p c)
+    (protocol₁ : FreeM P Unit) → (protocol₂ : Path protocol₁ → FreeM P Unit) →
+    (draw : (c : ChallengeNode roles (protocol₁.append protocol₂)) → m (challengeSpec roles
+      (protocol₁.append protocol₂) c)) →
+    (path : Path protocol₁) → (c : ChallengeNode roles (protocol₂ path)) →
+    suffixDraw roles protocol₁ protocol₂ (fun c => f (draw c)) path c = f (suffixDraw roles
+      protocol₁ protocol₂ draw path c)
   | .pure _, _, _, ⟨⟩, _ => rfl
-  | .liftBind _ next, s₂, draw, ⟨b, p⟩, c =>
-    suffixDraw_comp f (next b) (fun p => s₂ ⟨b, p⟩)
-      (fun c => draw ⟨.inr ⟨b, c.val⟩, c.property⟩) p c
+  | .liftBind _ next, protocol₂, draw, ⟨b, path⟩, c =>
+    suffixDraw_comp f (next b) (fun path => protocol₂ ⟨b, path⟩)
+      (fun c => draw ⟨.inr ⟨b, c.val⟩, c.property⟩) path c
 end draws
 
-/-- Combining the prefix and suffix restrictions of challenge draws recovers the draws. -/
+/-- Combining the prefix and suffix restrictions of a family of challenge draws gives the family
+back. -/
 theorem combineDraw_prefixDraw_suffixDraw {P : PFunctor.{uA, 0}}
-    (l : PFunctor.Lens P rolePoly0) {m : Type → Type v} :
-    (s₁ : FreeM P Unit) → (s₂ : Path s₁ → FreeM P Unit) →
-    (draw : (c : ChallengeNode l (s₁.append s₂)) → m (challengeSpec l (s₁.append s₂) c)) →
-    combineDraw l s₁ s₂ (prefixDraw l s₁ s₂ draw) (suffixDraw l s₁ s₂ draw) = draw
+    (roles : PFunctor.Lens P rolePoly0) {m : Type → Type v} :
+    (protocol₁ : FreeM P Unit) → (protocol₂ : Path protocol₁ → FreeM P Unit) →
+    (draw : (c : ChallengeNode roles (protocol₁.append protocol₂)) → m (challengeSpec roles
+      (protocol₁.append protocol₂) c)) →
+    combineDraw roles protocol₁ protocol₂ (prefixDraw roles protocol₁ protocol₂ draw)
+      (suffixDraw roles protocol₁ protocol₂ draw) = draw
   | .pure _, _, _ => rfl
-  | .liftBind _ next, s₂, draw => by
+  | .liftBind _ next, protocol₂, draw => by
     funext c
     rcases c with ⟨x | ⟨b, c⟩, h⟩
     · rfl
-    · exact congrFun (combineDraw_prefixDraw_suffixDraw l (next b) (fun p => s₂ ⟨b, p⟩)
+    · exact congrFun (combineDraw_prefixDraw_suffixDraw roles (next b) (fun path => protocol₂ ⟨b,
+      path⟩)
         (fun c => draw ⟨.inr ⟨b, c.val⟩, c.property⟩)) ⟨c, h⟩
 
 /-- Restricting combined challenge draws to the prefix recovers the prefix draws. -/
 @[simp] theorem prefixDraw_combineDraw {P : PFunctor.{uA, 0}}
-    (l : PFunctor.Lens P rolePoly0) {m : Type → Type v} :
-    (s₁ : FreeM P Unit) → (s₂ : Path s₁ → FreeM P Unit) →
-    (draw₁ : (c : ChallengeNode l s₁) → m (challengeSpec l s₁ c)) →
-    (draw₂ : (p : Path s₁) → (c : ChallengeNode l (s₂ p)) →
-        m (challengeSpec l (s₂ p) c)) →
-    prefixDraw l s₁ s₂ (combineDraw l s₁ s₂ draw₁ draw₂) = draw₁
+    (roles : PFunctor.Lens P rolePoly0) {m : Type → Type v} :
+    (protocol₁ : FreeM P Unit) → (protocol₂ : Path protocol₁ → FreeM P Unit) →
+    (draw₁ : (c : ChallengeNode roles protocol₁) → m (challengeSpec roles protocol₁ c)) →
+    (draw₂ : (path : Path protocol₁) → (c : ChallengeNode roles (protocol₂ path)) →
+        m (challengeSpec roles (protocol₂ path) c)) →
+    prefixDraw roles protocol₁ protocol₂ (combineDraw roles protocol₁ protocol₂ draw₁ draw₂) = draw₁
   | .pure _, _, _, _ => by
     funext c
     exact c.val.elim
-  | .liftBind _ next, s₂, draw₁, draw₂ => by
+  | .liftBind _ next, protocol₂, draw₁, draw₂ => by
     funext c
     rcases c with ⟨x | ⟨b, c⟩, h⟩
     · rfl
-    · exact congrFun (prefixDraw_combineDraw l (next b) (fun p => s₂ ⟨b, p⟩)
-        (fun c => draw₁ ⟨.inr ⟨b, c.val⟩, c.property⟩) (fun p => draw₂ ⟨b, p⟩)) ⟨c, h⟩
+    · exact congrFun (prefixDraw_combineDraw roles (next b) (fun path => protocol₂ ⟨b, path⟩)
+        (fun c => draw₁ ⟨.inr ⟨b, c.val⟩, c.property⟩) (fun path => draw₂ ⟨b, path⟩)) ⟨c, h⟩
 
 /-- Restricting combined challenge draws to each suffix recovers that suffix's draws. -/
 @[simp] theorem suffixDraw_combineDraw {P : PFunctor.{uA, 0}}
-    (l : PFunctor.Lens P rolePoly0) {m : Type → Type v} :
-    (s₁ : FreeM P Unit) → (s₂ : Path s₁ → FreeM P Unit) →
-    (draw₁ : (c : ChallengeNode l s₁) → m (challengeSpec l s₁ c)) →
-    (draw₂ : (p : Path s₁) → (c : ChallengeNode l (s₂ p)) →
-        m (challengeSpec l (s₂ p) c)) →
-    suffixDraw l s₁ s₂ (combineDraw l s₁ s₂ draw₁ draw₂) = draw₂
+    (roles : PFunctor.Lens P rolePoly0) {m : Type → Type v} :
+    (protocol₁ : FreeM P Unit) → (protocol₂ : Path protocol₁ → FreeM P Unit) →
+    (draw₁ : (c : ChallengeNode roles protocol₁) → m (challengeSpec roles protocol₁ c)) →
+    (draw₂ : (path : Path protocol₁) → (c : ChallengeNode roles (protocol₂ path)) →
+        m (challengeSpec roles (protocol₂ path) c)) →
+    suffixDraw roles protocol₁ protocol₂ (combineDraw roles protocol₁ protocol₂ draw₁ draw₂) = draw₂
   | .pure _, _, _, _ => rfl
-  | .liftBind _ next, s₂, draw₁, draw₂ => by
-    funext ⟨b, p⟩ c
+  | .liftBind _ next, protocol₂, draw₁, draw₂ => by
+    funext ⟨b, path⟩ c
     exact congrFun (congrFun
-      (suffixDraw_combineDraw l (next b) (fun p => s₂ ⟨b, p⟩)
-        (fun c => draw₁ ⟨.inr ⟨b, c.val⟩, c.property⟩) (fun p => draw₂ ⟨b, p⟩)) p) c
+      (suffixDraw_combineDraw roles (next b) (fun path => protocol₂ ⟨b, path⟩)
+        (fun c => draw₁ ⟨.inr ⟨b, c.val⟩, c.property⟩) (fun path => draw₂ ⟨b, path⟩)) path) c
 
-/-- Appending samplers equals sampling the appended tree with the combined implementation. -/
+/-- **A common bound on combined values.** Read `combineDraw` at a constant codomain `α`: it
+assigns to each challenge node of `protocol₁.append protocol₂` the value `ε₁` gives the node if
+it lies in `protocol₁`, and the value `ε₂ path` gives it if it lies in the suffix after the prefix
+path `path`. If both families are bounded by `e`, so is the combined family.
+
+The round-by-round error of an appended verifier is such a combination
+(`OracleVerifier.rbrSoundness_append`), so this lemma turns per-stage error bounds into a bound
+for a composed protocol (`StageChain.RbrSoundnessStages.error_le`). -/
+theorem combineDraw_le {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly0)
+    {α : Type v} [LE α] {e : α} :
+    (protocol₁ : FreeM P Unit) → (protocol₂ : Path protocol₁ → FreeM P Unit) →
+    (ε₁ : ChallengeNode roles protocol₁ → α) →
+    (ε₂ : (path : Path protocol₁) → ChallengeNode roles (protocol₂ path) → α) →
+    (∀ c, ε₁ c ≤ e) → (∀ path c, ε₂ path c ≤ e) →
+    ∀ c, combineDraw (m := fun _ => α) roles protocol₁ protocol₂ ε₁ ε₂ c ≤ e
+  | .pure _, _, _, _, _, h₂, c => h₂ ⟨⟩ c
+  | .liftBind _ _, _, _, _, h₁, _, ⟨.inl x, h⟩ => h₁ ⟨.inl x, h⟩
+  | .liftBind _ next, protocol₂, ε₁, ε₂, h₁, h₂, ⟨.inr ⟨b, c⟩, h⟩ =>
+    combineDraw_le roles (next b) (fun path => protocol₂ ⟨b, path⟩)
+      (fun c => ε₁ ⟨.inr ⟨b, c.val⟩, c.property⟩) (fun path => ε₂ ⟨b, path⟩)
+      (fun c => h₁ ⟨.inr ⟨b, c.val⟩, c.property⟩) (fun path => h₂ ⟨b, path⟩) ⟨c, h⟩
+
+/-- For a plain protocol, `appendSampler` is the sampler of the appended protocol with the combined
+challenge draws. -/
 theorem appendSampler_eq {m : Type → Type} [Monad m] [LawfulMonad m]
-    (s₁ : Protocol) (s₂ : Path s₁ → Protocol)
-    (draw₁ : (c : ChallengeNode plainSig s₁) → m (challengeSpec plainSig s₁ c))
-    (draw₂ : (p : Path s₁) → (c : ChallengeNode plainSig (s₂ p)) →
-      m (challengeSpec plainSig (s₂ p) c)) :
-    appendSampler s₁ s₂ draw₁ draw₂ = sampler plainSig (s₁.append s₂)
-      (combineDraw plainSig s₁ s₂ draw₁ draw₂) := by
-  induction s₁ using FreeM.rec with
+    (protocol₁ : ProtocolSpec) (protocol₂ : Path protocol₁ → ProtocolSpec)
+    (draw₁ : (c : ChallengeNode plainRoles protocol₁) → m (challengeSpec plainRoles protocol₁ c))
+    (draw₂ : (path : Path protocol₁) → (c : ChallengeNode plainRoles (protocol₂ path)) →
+      m (challengeSpec plainRoles (protocol₂ path) c)) :
+    appendSampler protocol₁ protocol₂ draw₁ draw₂ = sampler plainRoles (protocol₁.append protocol₂)
+      (combineDraw plainRoles protocol₁ protocol₂ draw₁ draw₂) := by
+  induction protocol₁ using FreeM.rec with
   | pure a => rfl
   | liftBind a next ih =>
     cases a <;>
       simp only [appendSampler, Counterpart.appendFlat, sampler, samplerEnd,
         samplerNode, rootDraw,
         FreeM.append_liftBind, PureEnd.graft, PureEnd.toStrategy, PureEnd.mapOutput,
-        owner, plainSig, Choice, Move, Choice.map, combineDraw,
+        owner, plainRoles, Choice, Move, Choice.map, combineDraw,
         LawfulApplicative.map_pure]
     · congr 1
       funext x
-      exact ih x (fun p => s₂ ⟨x, p⟩)
+      exact ih x (fun path => protocol₂ ⟨x, path⟩)
         (fun c => draw₁ ⟨.inr ⟨x, c.val⟩, c.property⟩)
-        (fun p => draw₂ ⟨x, p⟩)
+        (fun path => draw₂ ⟨x, path⟩)
     · erw [Functor.map_map, Functor.map_map]
       congr 1
       funext x
       congr 1
-      exact ih PUnit.unit (fun p => s₂ ⟨PUnit.unit, p⟩)
+      exact ih PUnit.unit (fun path => protocol₂ ⟨PUnit.unit, path⟩)
         (fun c => draw₁ ⟨.inr ⟨PUnit.unit, c.val⟩, c.property⟩)
-        (fun p => draw₂ ⟨PUnit.unit, p⟩)
+        (fun path => draw₂ ⟨PUnit.unit, path⟩)
 
-/-- Appending samplers equals sampling the appended tree with the combined implementation. -/
+/-- For an oracle protocol, `appendSampler` is the sampler of the appended protocol with the
+combined challenge draws. -/
 theorem appendOracleSampler_eq {m : Type → Type} [Monad m] [LawfulMonad m]
-    (s₁ : OracleProtocol) (s₂ : Path s₁ → OracleProtocol)
-    (draw₁ : (c : ChallengeNode oracleSig s₁) → m (challengeSpec oracleSig s₁ c))
-    (draw₂ : (p : Path s₁) → (c : ChallengeNode oracleSig (s₂ p)) →
-      m (challengeSpec oracleSig (s₂ p) c)) :
-    appendSampler s₁ s₂ draw₁ draw₂ = sampler oracleSig (s₁.append s₂)
-      (combineDraw oracleSig s₁ s₂ draw₁ draw₂) := by
-  induction s₁ using FreeM.rec with
+    (protocol₁ : OracleProtocolSpec) (protocol₂ : Path protocol₁ → OracleProtocolSpec)
+    (draw₁ : (c : ChallengeNode oracleRoles protocol₁) → m (challengeSpec oracleRoles protocol₁ c))
+    (draw₂ : (path : Path protocol₁) → (c : ChallengeNode oracleRoles (protocol₂ path)) →
+      m (challengeSpec oracleRoles (protocol₂ path) c)) :
+    appendSampler protocol₁ protocol₂ draw₁ draw₂ = sampler oracleRoles (protocol₁.append protocol₂)
+      (combineDraw oracleRoles protocol₁ protocol₂ draw₁ draw₂) := by
+  induction protocol₁ using FreeM.rec with
   | pure a => rfl
   | liftBind a next ih =>
     cases a <;>
       simp only [appendSampler, Counterpart.appendFlat, sampler, samplerEnd,
         samplerNode, rootDraw,
         FreeM.append_liftBind, PureEnd.graft, PureEnd.toStrategy, PureEnd.mapOutput,
-        owner, oracleSig, Choice, Move, Choice.map, combineDraw,
+        owner, oracleRoles, Choice, Move, Choice.map, combineDraw,
         LawfulApplicative.map_pure]
     · congr 1
       funext x
-      exact ih x (fun p => s₂ ⟨x, p⟩)
+      exact ih x (fun path => protocol₂ ⟨x, path⟩)
         (fun c => draw₁ ⟨.inr ⟨x, c.val⟩, c.property⟩)
-        (fun p => draw₂ ⟨x, p⟩)
+        (fun path => draw₂ ⟨x, path⟩)
     · erw [Functor.map_map, Functor.map_map]
       congr 1
       funext x
       congr 1
-      exact ih PUnit.unit (fun p => s₂ ⟨PUnit.unit, p⟩)
+      exact ih PUnit.unit (fun path => protocol₂ ⟨PUnit.unit, path⟩)
         (fun c => draw₁ ⟨.inr ⟨PUnit.unit, c.val⟩, c.property⟩)
-        (fun p => draw₂ ⟨PUnit.unit, p⟩)
+        (fun path => draw₂ ⟨PUnit.unit, path⟩)
     · congr 1
       funext x
-      exact ih PUnit.unit (fun p => s₂ ⟨PUnit.unit, p⟩)
+      exact ih PUnit.unit (fun path => protocol₂ ⟨PUnit.unit, path⟩)
         (fun c => draw₁ ⟨.inr ⟨PUnit.unit, c.val⟩, c.property⟩)
-        (fun p => draw₂ ⟨PUnit.unit, p⟩)
+        (fun path => draw₂ ⟨PUnit.unit, path⟩)
 
-/-- The sampler of an appended oracle protocol is the append of its restricted samplers. -/
+/-- The sampler of an appended oracle protocol is `appendSampler` of its prefix and suffix
+restrictions. -/
 theorem sampler_append_eq {m : Type → Type} [Monad m] [LawfulMonad m]
-    (s₁ : OracleProtocol) (s₂ : Path s₁ → OracleProtocol)
-    (draw : (c : ChallengeNode oracleSig (s₁.append s₂)) →
-      m (challengeSpec oracleSig (s₁.append s₂) c)) :
-    sampler oracleSig (s₁.append s₂) draw = appendSampler s₁ s₂
-      (prefixDraw oracleSig s₁ s₂ draw) (suffixDraw oracleSig s₁ s₂ draw) := by
+    (protocol₁ : OracleProtocolSpec) (protocol₂ : Path protocol₁ → OracleProtocolSpec)
+    (draw : (c : ChallengeNode oracleRoles (protocol₁.append protocol₂)) →
+      m (challengeSpec oracleRoles (protocol₁.append protocol₂) c)) :
+    sampler oracleRoles (protocol₁.append protocol₂) draw = appendSampler protocol₁ protocol₂
+      (prefixDraw oracleRoles protocol₁ protocol₂ draw) (suffixDraw oracleRoles protocol₁ protocol₂
+        draw) := by
   rw [appendOracleSampler_eq, combineDraw_prefixDraw_suffixDraw]
 
-/-- The sampler of an appended plain protocol is the append of its restricted samplers. -/
+/-- The sampler of an appended plain protocol is `appendSampler` of its prefix and suffix
+restrictions. -/
 theorem plainSampler_append_eq {m : Type → Type} [Monad m] [LawfulMonad m]
-    (s₁ : Protocol) (s₂ : Path s₁ → Protocol)
-    (draw : (c : ChallengeNode plainSig (s₁.append s₂)) →
-      m (challengeSpec plainSig (s₁.append s₂) c)) :
-    sampler plainSig (s₁.append s₂) draw = appendSampler s₁ s₂
-      (prefixDraw plainSig s₁ s₂ draw) (suffixDraw plainSig s₁ s₂ draw) := by
+    (protocol₁ : ProtocolSpec) (protocol₂ : Path protocol₁ → ProtocolSpec)
+    (draw : (c : ChallengeNode plainRoles (protocol₁.append protocol₂)) →
+      m (challengeSpec plainRoles (protocol₁.append protocol₂) c)) :
+    sampler plainRoles (protocol₁.append protocol₂) draw = appendSampler protocol₁ protocol₂
+      (prefixDraw plainRoles protocol₁ protocol₂ draw) (suffixDraw plainRoles protocol₁ protocol₂
+        draw) := by
   rw [appendSampler_eq, combineDraw_prefixDraw_suffixDraw]
 
-/-- Composed execution preserves seam effects in their actual order. -/
-theorem run_appendSampler {P : PFunctor.{uA, 0}} {l : PFunctor.Lens P rolePoly0}
+/-- Running `Generic.ProverStrategy.append p f` against `appendSampler` runs `p` against the prefix
+sampler, then `f` on the prefix transcript and output, then the resulting suffix prover against the
+suffix sampler. The effects happen in this order, and the transcript is the append of the two
+transcripts. -/
+theorem run_appendSampler {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly0}
     {m : Type → Type} [Monad m] [LawfulMonad m]
-    {s₁ : FreeM P Unit} {s₂ : Path s₁ → FreeM P Unit}
-    {Mid : Transcript l s₁ → Type} {Out : Transcript l (s₁.append s₂) → Type}
-    (p : Focal l m s₁ Mid)
-    (f : (tr : Transcript l s₁) → Mid tr → m (Focal l m
-      (s₂ tr.path) (fun tail => Out (Transcript.append s₁ s₂ tr tail))))
-    (draw₁ : (c : ChallengeNode l s₁) → m (challengeSpec l s₁ c))
-    (draw₂ : (p : Path s₁) → (c : ChallengeNode l (s₂ p)) → m (challengeSpec l (s₂ p) c)) :
-    TwoParty.Lens.run (s₁.append s₂) (Prover.append p f) (appendSampler s₁ s₂ draw₁ draw₂) =
+    {protocol₁ : FreeM P Unit} {protocol₂ : Path protocol₁ → FreeM P Unit}
+    {Mid : Generic.Transcript roles protocol₁ → Type}
+    {ProverOut : Generic.Transcript roles (protocol₁.append protocol₂) → Type}
+    (p : Focal roles m protocol₁ Mid)
+    (f : (tr : Generic.Transcript roles protocol₁) → Mid tr →
+      m (Focal roles m (protocol₂ tr.path)
+        (fun tail => ProverOut (Generic.Transcript.append protocol₁ protocol₂ tr tail))))
+    (draw₁ : (c : ChallengeNode roles protocol₁) → m (challengeSpec roles protocol₁ c))
+    (draw₂ : (path : Path protocol₁) → (c : ChallengeNode roles (protocol₂ path)) →
+      m (challengeSpec roles (protocol₂ path) c)) :
+    TwoParty.Lens.run (protocol₁.append protocol₂) (Generic.ProverStrategy.append p f)
+      (appendSampler protocol₁ protocol₂ draw₁ draw₂) =
       (do
-        let ⟨tr, mid, _⟩ ← Interaction.TwoParty.Lens.run s₁ p (sampler l s₁ draw₁)
+        let ⟨tr, mid, _⟩ ← Interaction.TwoParty.Lens.run protocol₁ p (sampler roles protocol₁ draw₁)
         let next ← f tr mid
         let ⟨tail, out, terminal⟩ ← Interaction.TwoParty.Lens.run _ next
-          (sampler l _ (draw₂ (Transcript.path tr)))
-        pure ⟨Transcript.append s₁ s₂ tr tail, out, terminal⟩) :=
-  run_compFlat_appendFlat p f (samplerEnd l s₁ draw₁) _
+          (sampler roles _ (draw₂ (Generic.Transcript.path tr)))
+        pure ⟨Generic.Transcript.append protocol₁ protocol₂ tr tail, out, terminal⟩) :=
+  run_compFlat_appendFlat p f (samplerEnd roles protocol₁ draw₁) _
 
-/-- An arbitrary composed prover splits with its actual continuation and private memory. -/
-theorem run_splitSampler {P : PFunctor.{uA, 0}} {l : PFunctor.Lens P rolePoly0}
+/-- Running any prover `p` of `protocol₁.append protocol₂` against `appendSampler` runs its prefix
+part `Focal.splitPrefix p` against the prefix sampler, which returns the suffix prover, and then
+runs that prover against the suffix sampler. The suffix prover keeps whatever state `p` carried
+over from the prefix. -/
+theorem run_splitSampler {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly0}
     {m : Type → Type} [Monad m] [LawfulMonad m]
-    {s₁ : FreeM P Unit} {s₂ : Path s₁ → FreeM P Unit}
-    {Out : Transcript l (s₁.append s₂) → Type}
-    (p : Focal l m (s₁.append s₂) Out)
-    (draw₁ : (c : ChallengeNode l s₁) → m (challengeSpec l s₁ c))
-    (draw₂ : (p : Path s₁) → (c : ChallengeNode l (s₂ p)) → m (challengeSpec l (s₂ p) c)) :
-    Interaction.TwoParty.Lens.run (s₁.append s₂) p (appendSampler s₁ s₂ draw₁ draw₂) = (do
-      let ⟨tr, next, _⟩ ← TwoParty.Lens.run s₁ (Focal.splitPrefix p) (sampler l s₁ draw₁)
+    {protocol₁ : FreeM P Unit} {protocol₂ : Path protocol₁ → FreeM P Unit}
+    {ProverOut : Generic.Transcript roles (protocol₁.append protocol₂) → Type}
+    (p : Focal roles m (protocol₁.append protocol₂) ProverOut)
+    (draw₁ : (c : ChallengeNode roles protocol₁) → m (challengeSpec roles protocol₁ c))
+    (draw₂ : (path' : Path protocol₁) → (c : ChallengeNode roles (protocol₂ path')) → m
+      (challengeSpec roles (protocol₂ path') c)) :
+    Interaction.TwoParty.Lens.run (protocol₁.append protocol₂) p (appendSampler protocol₁ protocol₂
+      draw₁ draw₂) = (do
+      let ⟨tr, next, _⟩ ← TwoParty.Lens.run protocol₁ (Focal.splitPrefix p) (sampler roles
+        protocol₁ draw₁)
       let ⟨tail, out, terminal⟩ ← Interaction.TwoParty.Lens.run _ next
-        (sampler l _ (draw₂ (Transcript.path tr)))
-      pure ⟨Transcript.append s₁ s₂ tr tail, out, terminal⟩) :=
-  run_appendFlat_splitPrefix p (samplerEnd l s₁ draw₁) _
+        (sampler roles _ (draw₂ (Generic.Transcript.path tr)))
+      pure ⟨Generic.Transcript.append protocol₁ protocol₂ tr tail, out, terminal⟩) :=
+  run_appendFlat_splitPrefix p (samplerEnd roles protocol₁ draw₁) _
 
-/-- Split the oracle messages of an arbitrary completed appended path. -/
-def splitOracleMessages : (s₁ : OracleProtocol) → (s₂ : Path s₁ → OracleProtocol) →
-    (p : Path (s₁.append s₂)) →
-    OracleMap (oracleMessageBundle (s₁.append s₂) p)
-      ((oracleMessageBundle s₁ (Path.split s₁ s₂ p).1).sum
-        (oracleMessageBundle (s₂ (Path.split s₁ s₂ p).1) (Path.split s₁ s₂ p).2))
-  | .pure _, s₂, p => oracleMessageBundle_split (.pure ⟨⟩) s₂ ⟨⟩ p
-  | .liftBind (.message _) next, s₂, ⟨x, p⟩ =>
-    splitOracleMessages (next x) (fun q => s₂ ⟨x, q⟩) p
-  | .liftBind (.challenge _) next, s₂, ⟨x, p⟩ =>
-    splitOracleMessages (next x) (fun q => s₂ ⟨x, q⟩) p
-  | .liftBind (.oracle X I) next, s₂, ⟨x, p⟩ =>
+/-! ### Routing oracle queries -/
+
+/-- Split the oracle messages along the path of a view of `protocol₁.append protocol₂` into those
+along the path of the prefix view and those along the path of the suffix view
+(`Generic.Transcript.split`). -/
+def splitOracleMessages : (protocol₁ : OracleProtocolSpec) → (protocol₂ : Path protocol₁ →
+    OracleProtocolSpec) →
+    (v : ViewTranscript (protocol₁.append protocol₂)) →
+    OracleMap (oracleMessageBundle (protocol₁.append protocol₂) v.path)
+      ((oracleMessageBundle protocol₁ (Generic.Transcript.split protocol₁ protocol₂ v).1.path).sum
+        (oracleMessageBundle (protocol₂ (Generic.Transcript.split protocol₁ protocol₂ v).1.path)
+          (Generic.Transcript.split protocol₁ protocol₂ v).2.path))
+  | .pure _, _, _ => OracleMap.emptyLeft _
+  | .liftBind (.message _) next, protocol₂, ⟨x, v⟩ =>
+    splitOracleMessages (next x) (fun q => protocol₂ ⟨x, q⟩) v
+  | .liftBind (.challenge _) next, protocol₂, ⟨_, v⟩ =>
+    splitOracleMessages (next ⟨⟩) (fun q => protocol₂ ⟨⟨⟩, q⟩) v
+  | .liftBind (.oracle X I) next, protocol₂, ⟨_, v⟩ =>
     (OracleMap.sumAssocSymm (OracleBundle.of X I)
-      (oracleMessageBundle (next x) (Path.split (next x) (fun q => s₂ ⟨x, q⟩) p).1)
-      (oracleMessageBundle _ (Path.split (next x) (fun q => s₂ ⟨x, q⟩) p).2)).comp
+      (oracleMessageBundle (next ⟨⟩)
+        (Generic.Transcript.split (next ⟨⟩) (fun q => protocol₂ ⟨⟨⟩, q⟩) v).1.path)
+      (oracleMessageBundle _
+        (Generic.Transcript.split (next ⟨⟩) (fun q => protocol₂ ⟨⟨⟩, q⟩) v).2.path)).comp
       ((OracleMap.id (OracleBundle.of X I)).par
-        (splitOracleMessages (next x) (fun q => s₂ ⟨x, q⟩) p))
+        (splitOracleMessages (next ⟨⟩) (fun q => protocol₂ ⟨⟨⟩, q⟩) v))
 
-/-- Preserve ambient queries while routing bundle queries through an oracle map. -/
-@[simps -isSimp]
-def OracleMap.withAmbient {ι : Type}
-    (ambient : OracleSpec ι) {In : OracleBundle}
-    {Out : OracleBundle}
-    (route : OracleMap In Out) :
-    QueryImpl (ambient + Out.spec) (OracleComp (ambient + In.spec)) where
-  toFun
-  | .inl q => liftM ((ambient + In.spec).query (.inl q))
-  | .inr q => simulateQ
-    ⟨fun r => liftM ((ambient + In.spec).query (.inr r))⟩ (route.impl q)
+/-- A path of the appended protocol `protocol₁.append protocol₂`, paired with an oracle map from
+the oracle-message bundle at that path to the bundles at the paths of the two parts of the view
+`v`. -/
+abbrev SplitOracleMap (protocol₁ : OracleProtocolSpec)
+    (protocol₂ : Path protocol₁ → OracleProtocolSpec)
+    (v : ViewTranscript (protocol₁.append protocol₂)) :=
+  (path : Path (protocol₁.append protocol₂)) ×
+    OracleMap (oracleMessageBundle (protocol₁.append protocol₂) path)
+      ((oracleMessageBundle protocol₁ (Generic.Transcript.split protocol₁ protocol₂ v).1.path).sum
+        (oracleMessageBundle (protocol₂ (Generic.Transcript.split protocol₁ protocol₂ v).1.path)
+          (Generic.Transcript.split protocol₁ protocol₂ v).2.path))
 
-/-- Routing through a map and answering from data agrees with answering from the mapped data,
-for any interpretation of the ambient queries. -/
-theorem OracleMap.simulate_withAmbient_addLift {ι : Type}
-    {ambient : OracleSpec ι} {m : Type → Type v} [Monad m] [LawfulMonad m]
-    {In : OracleBundle} {Out : OracleBundle}
-    (lift : QueryImpl ambient m) (route : OracleMap In Out) (x : In.Data)
-    {α : Type} (program : OracleComp (ambient + Out.spec) α) :
-    simulateQ (QueryImpl.addLift lift (In.answer x) :
-        QueryImpl (ambient + In.spec) m)
-        (simulateQ (route.withAmbient ambient) program) =
-      simulateQ (QueryImpl.addLift lift (Out.answer (route.f x)) :
-        QueryImpl (ambient + Out.spec) m) program := by
-  refine QueryImpl.simulateQ_simulateQ_eq_of_apply (fun q => ?_) program
-  rcases q with q | q
-  · simp [OracleMap.withAmbient]
-  · simp only [OracleMap.withAmbient, QueryImpl.addLift_def]
-    rw [QueryImpl.simulateQ_simulateQ_eq_of_apply
-      (impl := (In.answer x).liftTarget m)
-      (fun r => QueryImpl.simulateQ_add_query_right _ _ r), simulateQ_liftTarget, route.law]
-    rfl
+/-- On every view `v` of an appended protocol, `splitOracleMessages` is the canonical split
+`oracleMessageBundle_split` at the paths of the two parts of `v`: it splits every datum of the
+bundle and answers every query as the canonical split does. The source bundles of the two maps
+lie at `v.path` and at the append of the two part paths, which agree only propositionally, so each
+map is paired with its source path. A caller with paths but no view uses the path-indexed
+`oracleMessageBundle_split` directly. -/
+theorem splitOracleMessages_eq_oracleMessageBundle_split : (protocol₁ : OracleProtocolSpec) →
+    (protocol₂ : Path protocol₁ → OracleProtocolSpec) →
+    (v : ViewTranscript (protocol₁.append protocol₂)) →
+    (⟨v.path, splitOracleMessages protocol₁ protocol₂ v⟩ : SplitOracleMap protocol₁ protocol₂ v) =
+      ⟨Path.append protocol₁ protocol₂ (Generic.Transcript.split protocol₁ protocol₂ v).1.path
+          (Generic.Transcript.split protocol₁ protocol₂ v).2.path,
+        oracleMessageBundle_split protocol₁ protocol₂
+          (Generic.Transcript.split protocol₁ protocol₂ v).1.path
+          (Generic.Transcript.split protocol₁ protocol₂ v).2.path⟩
+  | .pure _, _, _ => rfl
+  | .liftBind (.message X) next, protocol₂, ⟨x, v⟩ =>
+    congrArg (fun z : SplitOracleMap (next x) (fun q => protocol₂ ⟨x, q⟩) v =>
+        (⟨⟨x, z.1⟩, z.2⟩ : SplitOracleMap (.liftBind (.message X) next) protocol₂ ⟨x, v⟩))
+      (splitOracleMessages_eq_oracleMessageBundle_split (next x) (fun q => protocol₂ ⟨x, q⟩) v)
+  | .liftBind (.challenge X) next, protocol₂, ⟨c, v⟩ =>
+    congrArg (fun z : SplitOracleMap (next ⟨⟩) (fun q => protocol₂ ⟨⟨⟩, q⟩) v =>
+        (⟨⟨⟨⟩, z.1⟩, z.2⟩ : SplitOracleMap (.liftBind (.challenge X) next) protocol₂ ⟨c, v⟩))
+      (splitOracleMessages_eq_oracleMessageBundle_split (next ⟨⟩) (fun q => protocol₂ ⟨⟨⟩, q⟩) v)
+  | .liftBind (.oracle X I) next, protocol₂, ⟨u, v⟩ =>
+    congrArg (fun z : SplitOracleMap (next ⟨⟩) (fun q => protocol₂ ⟨⟨⟩, q⟩) v =>
+        (⟨⟨⟨⟩, z.1⟩,
+          (OracleMap.sumAssocSymm (OracleBundle.of X I)
+            (oracleMessageBundle (next ⟨⟩)
+              (Generic.Transcript.split (next ⟨⟩) (fun q => protocol₂ ⟨⟨⟩, q⟩) v).1.path)
+            (oracleMessageBundle _
+              (Generic.Transcript.split (next ⟨⟩) (fun q => protocol₂ ⟨⟨⟩, q⟩) v).2.path)).comp
+            ((OracleMap.id (OracleBundle.of X I)).par z.2)⟩ :
+          SplitOracleMap (.liftBind (.oracle X I) next) protocol₂ ⟨u, v⟩))
+      (splitOracleMessages_eq_oracleMessageBundle_split (next ⟨⟩) (fun q => protocol₂ ⟨⟨⟩, q⟩) v)
 
-/-- Routing through a map and answering from data agrees with answering from the mapped data. -/
-theorem OracleMap.simulate_withAmbient {ι : Type}
-    {ambient : OracleSpec ι} {In : OracleBundle}
-    {Out : OracleBundle}
-    (route : OracleMap In Out) (x : In.Data) {α : Type}
-    (program : OracleComp (ambient + Out.spec) α) :
-    simulateQ (QueryImpl.addLift (QueryImpl.id' ambient) (In.answer x) :
-        QueryImpl (ambient + In.spec) (OracleComp ambient))
-        (simulateQ (route.withAmbient ambient) program) =
-      simulateQ (QueryImpl.addLift (QueryImpl.id' ambient)
-        (Out.answer (route.f x)) :
-        QueryImpl (ambient + Out.spec) (OracleComp ambient)) program :=
-  OracleMap.simulate_withAmbient_addLift (QueryImpl.id' ambient) route x program
+/-! ### Appending oracle verifiers -/
 
 namespace OracleVerifier
-variable {ι : Type} {ambient : OracleSpec ι}
-  {inputs : OracleBundle}
-  {s₁ : OracleProtocol} {s₂ : Path s₁ → OracleProtocol} {S : Type}
-  {T : Path s₁ → Type} {U : (p : Path s₁) → Path (s₂ p) → Type}
-  {middle : Path s₁ → OracleBundle}
-  {outputs : (p₁ : Path s₁) → Path (s₂ p₁) → OracleBundle}
+variable {inputOracles : OracleBundle}
+  {protocol₁ : OracleProtocolSpec} {protocol₂ : Path protocol₁ → OracleProtocolSpec} {StmtIn : Type}
+  {StmtOut U : Type} {middle outputOracles : OracleBundle}
 
-/-- Reassociate inputs and both sets of messages into the prefix bundle and the suffix messages. -/
-def splitPathBundle (p : Path (s₁.append s₂)) :
-    OracleMap (pathBundle inputs (s₁.append s₂) p)
-      ((pathBundle inputs s₁ (Path.split s₁ s₂ p).1).sum
-        (oracleMessageBundle _ (Path.split s₁ s₂ p).2)) :=
-  (OracleMap.sumAssocSymm inputs
-    (oracleMessageBundle s₁ (Path.split s₁ s₂ p).1)
-    (oracleMessageBundle _ (Path.split s₁ s₂ p).2)).comp
-    ((OracleMap.id inputs).par (splitOracleMessages s₁ s₂ p))
+/-- Split the oracles along the path of a view of `protocol₁.append protocol₂`, which are the input
+oracles and the messages, into those along the path of the prefix view and the messages along the
+path of the suffix view. -/
+def splitPathBundle (v : ViewTranscript (protocol₁.append protocol₂)) :
+    OracleMap (pathBundle inputOracles (protocol₁.append protocol₂) v.path)
+      ((pathBundle inputOracles protocol₁
+        (Generic.Transcript.split protocol₁ protocol₂ v).1.path).sum
+        (oracleMessageBundle _ (Generic.Transcript.split protocol₁ protocol₂ v).2.path)) :=
+  (OracleMap.sumAssocSymm inputOracles
+    (oracleMessageBundle protocol₁ (Generic.Transcript.split protocol₁ protocol₂ v).1.path)
+    (oracleMessageBundle _ (Generic.Transcript.split protocol₁ protocol₂ v).2.path)).comp
+    ((OracleMap.id inputOracles).par (splitOracleMessages protocol₁ protocol₂ v))
 
-/-- Prefix decisions see the original inputs and only prefix messages. -/
-def prefixRoute (p : Path (s₁.append s₂)) :
-    OracleMap (pathBundle inputs (s₁.append s₂) p)
-      (pathBundle inputs s₁ (Path.split s₁ s₂ p).1) :=
-  (OracleMap.fst _ _).comp (splitPathBundle (inputs := inputs) p)
+/-- Answer the oracle queries of the prefix decision from the oracles of the appended protocol: the
+input oracles and the prefix messages. -/
+def prefixRoute (v : ViewTranscript (protocol₁.append protocol₂)) :
+    OracleMap (pathBundle inputOracles (protocol₁.append protocol₂) v.path)
+      (pathBundle inputOracles protocol₁ (Generic.Transcript.split protocol₁ protocol₂ v).1.path) :=
+  (OracleMap.fst _ _).comp (splitPathBundle (inputOracles := inputOracles) v)
 
-/-- Suffix input queries use the prefix map at the prefix path; suffix message queries retain
-their own slots. -/
-def suffixRoute (V₁ : OracleVerifier ambient s₁ S T inputs middle)
-    (stmt : S) (p : Path (s₁.append s₂)) (v : View (s₁.append s₂) p) :
-    OracleMap (pathBundle inputs (s₁.append s₂) p)
-      (pathBundle (middle (Path.split s₁ s₂ p).1) _ (Path.split s₁ s₂ p).2) :=
-  ((V₁.outputMap stmt (Path.split s₁ s₂ p).1 (View.split s₁ s₂ p v).1).par
-    (OracleMap.id (oracleMessageBundle _ (Path.split s₁ s₂ p).2))).comp
-      (splitPathBundle (inputs := inputs) p)
+/-- Answer the oracle queries of the suffix decision from the oracles of the appended protocol. Its
+input oracles are the output oracles of `V₁` on the prefix view, which `V₁.outputMap` computes from
+the prefix oracles. Its messages are the suffix messages. -/
+def suffixRoute (V₁ : OracleVerifier protocol₁ StmtIn StmtOut inputOracles middle)
+    (stmt : StmtIn) (v : ViewTranscript (protocol₁.append protocol₂)) :
+    OracleMap (pathBundle inputOracles (protocol₁.append protocol₂) v.path)
+      (pathBundle middle _ (Generic.Transcript.split protocol₁ protocol₂ v).2.path) :=
+  ((V₁.outputMap stmt (Generic.Transcript.split protocol₁ protocol₂ v).1).par
+    (OracleMap.id
+      (oracleMessageBundle _ (Generic.Transcript.split protocol₁ protocol₂ v).2.path))).comp
+      (splitPathBundle (inputOracles := inputOracles) v)
 
-/-- The output oracle bundle of an appended oracle protocol: at a path of the appended tree, the
-suffix's output bundle at the split path. -/
-abbrev splitOutputs
-    (outputs : (p₁ : Path s₁) → Path (s₂ p₁) → OracleBundle)
-    (p : Path (s₁.append s₂)) : OracleBundle :=
-  outputs (Path.split s₁ s₂ p).1 (Path.split s₁ s₂ p).2
+/-- An output map for the composed oracle verifier, together with a proof that it agrees with the
+output map of the suffix verifier.
 
-/-- A composite output map must represent every intermediate statement the prefix can accept.
+The output map of an oracle verifier sees only the statement and the view. The suffix verifier's
+output map also needs the intermediate statement, which the prefix decision computes from the
+answers to its oracle queries. So the composed output map must agree with the suffix's at the
+intermediate statement that the prefix decision, with its oracle queries answered from the routed
+data, accepts with. A rejecting prefix decision imposes no condition. -/
+structure OutputCompatibility (V₁ : OracleVerifier protocol₁ StmtIn StmtOut inputOracles middle)
+    (V₂ : (path' : Path protocol₁) → OracleVerifier (protocol₂ path') StmtOut U middle
+      outputOracles) where
+  /-- The composite output map, which sees only the statement and the view. -/
+  outputMap : StmtIn → (v : ViewTranscript (protocol₁.append protocol₂)) →
+    OracleMap (pathBundle inputOracles (protocol₁.append protocol₂) v.path) outputOracles
+  /-- On the accepted intermediate statement it agrees with the suffix's map after routing. -/
+  agrees : ∀ stmt v data mid,
+    V₁.verifyWith stmt (Generic.Transcript.split protocol₁ protocol₂ v).1
+      ((prefixRoute (inputOracles := inputOracles) v).f data) = some mid →
+    (outputMap stmt v).f data =
+      ((V₂ (Generic.Transcript.split protocol₁ protocol₂ v).1.path).outputMap mid
+        (Generic.Transcript.split protocol₁ protocol₂ v).2).f ((suffixRoute V₁ stmt v).f data)
 
-The condition concerns the actual prefix decision on the same view, with its bundle queries
-answered from the routed input data and every ambient answer allowed. Statements the prefix cannot
-return impose no condition. The condition is still needed because the prefix decision can query
-ambient oracles, whereas output maps cannot.
--/
-structure OutputCompatibility (V₁ : OracleVerifier ambient s₁ S T inputs middle)
-    (V₂ : (p : Path s₁) → OracleVerifier ambient (s₂ p) (T p) (U p) (middle p) (outputs p)) where
-  /-- The composite output map, which sees only the statement, the path and the view. -/
-  outputMap : S → (p : Path (s₁.append s₂)) → View (s₁.append s₂) p →
-    OracleMap (pathBundle inputs (s₁.append s₂) p) (splitOutputs outputs p)
-  /-- On every accepted intermediate statement it agrees with the suffix's map after routing. -/
-  agrees : ∀ stmt p v data mid,
-    some mid ∈ support (V₁.decideWith stmt (Path.split s₁ s₂ p).1 (View.split s₁ s₂ p v).1
-      ((prefixRoute (inputs := inputs) p).f data)) →
-    (outputMap stmt p v).f data =
-      ((V₂ (Path.split s₁ s₂ p).1).outputMap mid (Path.split s₁ s₂ p).2
-        (View.split s₁ s₂ p v).2).f ((suffixRoute V₁ stmt p v).f data)
-
-/-- Compatibility from a public intermediate statement that every accepted prefix result equals. -/
-def OutputCompatibility.ofStatement (V₁ : OracleVerifier ambient s₁ S T inputs middle)
-    (V₂ : (p : Path s₁) → OracleVerifier ambient (s₂ p) (T p) (U p) (middle p) (outputs p))
-    (mid : S → (p : Path (s₁.append s₂)) → View (s₁.append s₂) p → T (Path.split s₁ s₂ p).1)
-    (accepted : ∀ stmt p v data t,
-      some t ∈ support (V₁.decideWith stmt (Path.split s₁ s₂ p).1 (View.split s₁ s₂ p v).1
-        ((prefixRoute (inputs := inputs) p).f data)) → t = mid stmt p v) :
+/-- An `OutputCompatibility` for the case where a function `mid` of the statement and the view
+gives every intermediate statement the prefix decision accepts with. The output map is the suffix's
+output map at that statement. -/
+def OutputCompatibility.ofStatement (V₁ : OracleVerifier protocol₁ StmtIn StmtOut
+    inputOracles middle)
+    (V₂ : (path' : Path protocol₁) → OracleVerifier (protocol₂ path') StmtOut U middle
+      outputOracles)
+    (mid : StmtIn → ViewTranscript (protocol₁.append protocol₂) → StmtOut)
+    (accepted : ∀ stmt v data t,
+      V₁.verifyWith stmt (Generic.Transcript.split protocol₁ protocol₂ v).1
+        ((prefixRoute (inputOracles := inputOracles) v).f data) = some t → t = mid stmt v) :
     OutputCompatibility V₁ V₂ where
-  outputMap stmt p v :=
-    ((V₂ (Path.split s₁ s₂ p).1).outputMap (mid stmt p v) (Path.split s₁ s₂ p).2
-      (View.split s₁ s₂ p v).2).comp (suffixRoute V₁ stmt p v)
-  agrees stmt p v data t h := by
-    rw [accepted stmt p v data t h]
+  outputMap stmt v :=
+    ((V₂ (Generic.Transcript.split protocol₁ protocol₂ v).1.path).outputMap (mid stmt v)
+      (Generic.Transcript.split protocol₁ protocol₂ v).2).comp (suffixRoute V₁ stmt v)
+  agrees stmt v data t h := by
+    rw [accepted stmt v data t h]
     rfl
 
-/-- Fold passive decisions at the end, routing all suffix bundle queries through the prefix.
-The composite's output statement and output oracle bundle at an appended path are the suffix's
-at the split path. -/
-def append (V₁ : OracleVerifier ambient s₁ S T inputs middle)
-    (V₂ : (p : Path s₁) → OracleVerifier ambient (s₂ p) (T p) (U p) (middle p) (outputs p))
+/-- The oracle verifier of `protocol₁.append protocol₂`. Its decision splits the view with
+`Generic.Transcript.split`. It runs the decision of `V₁` on the prefix view with its oracle queries
+sent through `prefixRoute` and, if `V₁` accepts with an intermediate statement `mid`, the decision
+of `V₂ path₁` from `mid` on the suffix view with its oracle queries sent through `suffixRoute`,
+where `path₁` is the path of the prefix view. Its output map is the one in `compatible`.
+
+The output statement type `U` and the output oracles `outputOracles` are those of the suffix. -/
+def append (V₁ : OracleVerifier protocol₁ StmtIn StmtOut inputOracles middle)
+    (V₂ : (path : Path protocol₁) → OracleVerifier (protocol₂ path) StmtOut U middle
+      outputOracles)
     (compatible : OutputCompatibility V₁ V₂) :
-    OracleVerifier ambient (s₁.append s₂) S (splitFamily U) inputs
-      (splitOutputs outputs) where
-  decide stmt p v := OptionT.mk do
-    let z := Path.split s₁ s₂ p
-    let views := View.split s₁ s₂ p v
-    let mid ← simulateQ ((prefixRoute (inputs := inputs) p).withAmbient ambient)
-      (V₁.decide stmt z.1 views.1).run
+    OracleVerifier (protocol₁.append protocol₂) StmtIn U inputOracles outputOracles where
+  verify stmt v := OptionT.mk do
+    let views := Generic.Transcript.split protocol₁ protocol₂ v
+    let mid ← simulateQ (prefixRoute (inputOracles := inputOracles) v).impl
+      (V₁.verify stmt views.1).run
     match mid with
     | none => pure none
     | some mid => do
-      simulateQ ((suffixRoute V₁ stmt p v).withAmbient ambient)
-        ((V₂ z.1).decide mid z.2 views.2).run
+      simulateQ (suffixRoute V₁ stmt v).impl ((V₂ views.1.path).verify mid views.2).run
   outputMap := compatible.outputMap
 
-/-- The composed decision is the prefix decision followed by the suffix decision on routed data.
-
-Ambient queries keep their order: those of the prefix decision precede those of the suffix.
--/
-theorem append_decideWith (V₁ : OracleVerifier ambient s₁ S T inputs middle)
-    (V₂ : (p : Path s₁) → OracleVerifier ambient (s₂ p) (T p) (U p) (middle p) (outputs p))
-    (compatible : OutputCompatibility V₁ V₂) (stmt : S) (p : Path (s₁.append s₂))
-    (v : View (s₁.append s₂) p)
-    (data : (pathBundle inputs (s₁.append s₂) p).Data) :
-    (V₁.append V₂ compatible).decideWith stmt p v data =
-      V₁.decideWith stmt (Path.split s₁ s₂ p).1 (View.split s₁ s₂ p v).1
-          ((prefixRoute (inputs := inputs) p).f data) >>= fun
-        | none => pure none
-        | some mid => (V₂ (Path.split s₁ s₂ p).1).decideWith mid (Path.split s₁ s₂ p).2
-            (View.split s₁ s₂ p v).2 ((suffixRoute V₁ stmt p v).f data) := by
-  simp only [decideWith, append, OptionT.run_mk, simulateQ_bind]
-  congr 1
-  · exact OracleMap.simulate_withAmbient (prefixRoute (inputs := inputs) p) data _
-  · funext mid
-    cases mid with
-    | none => simp
-    | some mid => exact OracleMap.simulate_withAmbient (suffixRoute V₁ stmt p v) data _
-
-/-- Oracle decision composition threads one ambient state through both routed decisions. -/
-theorem simulateQ_append_run {σ : Type} {m : Type → Type v} [Monad m] [LawfulMonad m]
-    (V₁ : OracleVerifier ambient s₁ S T inputs middle)
-    (V₂ : (p : Path s₁) → OracleVerifier ambient (s₂ p) (T p) (U p) (middle p) (outputs p))
-    (compatible : OutputCompatibility V₁ V₂) (impl : QueryImpl ambient (StateT σ m))
-    (stmt : S) (p : Path (s₁.append s₂)) (v : View (s₁.append s₂) p)
-    (data : (pathBundle inputs (s₁.append s₂) p).Data) (state : σ) :
-    (simulateQ impl ((V₁.append V₂ compatible).decideWith stmt p v data)).run state =
-      (simulateQ impl (V₁.decideWith stmt (Path.split s₁ s₂ p).1
-        (View.split s₁ s₂ p v).1 ((prefixRoute (inputs := inputs) p).f data))).run state >>= fun
-        | (none, state') => pure (none, state')
-        | (some mid, state') => (simulateQ impl
-            ((V₂ (Path.split s₁ s₂ p).1).decideWith mid (Path.split s₁ s₂ p).2
-              (View.split s₁ s₂ p v).2 ((suffixRoute V₁ stmt p v).f data))).run state' := by
-  rw [append_decideWith]
-  simp only [simulateQ_bind, StateT.run_bind]
-  congr 1
-  funext result
-  rcases result with ⟨_ | mid, state'⟩ <;> simp
-
-/-- Accepted oracle composition decomposes into supported accepted decisions at the same
-intermediate ambient state and the routed suffix data. -/
-theorem support_append {σ : Type} {m : Type → Type v} [Monad m] [LawfulMonad m]
-    [MonadAttach m] [LawfulMonadAttach m]
-    (V₁ : OracleVerifier ambient s₁ S T inputs middle)
-    (V₂ : (p : Path s₁) → OracleVerifier ambient (s₂ p) (T p) (U p) (middle p) (outputs p))
-    (compatible : OutputCompatibility V₁ V₂) (impl : QueryImpl ambient (StateT σ m))
-    (stmt : S) (p : Path (s₁.append s₂)) (v : View (s₁.append s₂) p)
-    (data : (pathBundle inputs (s₁.append s₂) p).Data)
-    (state final : σ) (out : splitFamily U p)
-    (h : (some out, final) ∈ MonadAttach.support
-      ((simulateQ impl ((V₁.append V₂ compatible).decideWith stmt p v data)).run state)) :
-    ∃ mid between,
-      (some mid, between) ∈ MonadAttach.support
-        ((simulateQ impl (V₁.decideWith stmt (Path.split s₁ s₂ p).1
-          (View.split s₁ s₂ p v).1 ((prefixRoute (inputs := inputs) p).f data))).run state) ∧
-      (some out, final) ∈ MonadAttach.support
-        ((simulateQ impl ((V₂ (Path.split s₁ s₂ p).1).decideWith mid
-          (Path.split s₁ s₂ p).2 (View.split s₁ s₂ p v).2
-          ((suffixRoute V₁ stmt p v).f data))).run between) := by
-  rw [simulateQ_append_run] at h
-  obtain ⟨⟨_ | mid, between⟩, hmid, hout⟩ := LawfulMonadAttach.canReturn_bind_imp' h
-  · have hn := LawfulMonadAttach.eq_of_canReturn_pure hout
-    cases congrArg Prod.fst hn
-  · exact ⟨mid, between, hmid, hout⟩
+/-- With its oracle queries answered from data, the decision of the composed oracle verifier is the
+prefix decision on the data routed by `prefixRoute`, followed, on acceptance, by the suffix decision
+on the data routed by `suffixRoute`. -/
+theorem append_verifyWith (V₁ : OracleVerifier protocol₁ StmtIn StmtOut inputOracles middle)
+    (V₂ : (path : Path protocol₁) → OracleVerifier (protocol₂ path) StmtOut U middle
+      outputOracles)
+    (compatible : OutputCompatibility V₁ V₂) (stmt : StmtIn)
+    (v : ViewTranscript (protocol₁.append protocol₂))
+    (data : (pathBundle inputOracles (protocol₁.append protocol₂) v.path).Data) :
+    (V₁.append V₂ compatible).verifyWith stmt v data =
+      (V₁.verifyWith stmt (Generic.Transcript.split protocol₁ protocol₂ v).1
+          ((prefixRoute (inputOracles := inputOracles) v).f data)).bind fun mid =>
+        (V₂ (Generic.Transcript.split protocol₁ protocol₂ v).1.path).verifyWith mid
+            (Generic.Transcript.split protocol₁ protocol₂ v).2
+            ((suffixRoute V₁ stmt v).f data) := by
+  unfold verifyWith append
+  rw [OptionT.run_mk, simulateQ_bind,
+    OracleMap.simulate_eq (prefixRoute (inputOracles := inputOracles) v) data]
+  generalize (simulateQ (r := Id) _
+    (V₁.verify stmt (Generic.Transcript.split protocol₁ protocol₂ v).1).run : Option StmtOut)
+    = result
+  rcases result with _ | mid
+  · rfl
+  · exact OracleMap.simulate_eq (suffixRoute V₁ stmt v) data _
 
 end OracleVerifier
 end Interactive

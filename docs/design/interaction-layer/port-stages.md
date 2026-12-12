@@ -17,14 +17,12 @@ The two approved premises are:
 
 - **P1 (passive verifier):** bundle queries happen only in the final decision, and a program
   indexed by the challenge node supplies each challenge. In a chain, that program is a stage's
-  `draw : (c : ChallengeNode oracleSig s) → OracleComp ambient _`. It cannot read an input or a
-  previously sent oracle. This is the structural restriction that the core enforces.
+  `draw : (c : ChallengeNode oracleRoles s) → ProbComp _` (originally `OracleComp ambient _` before
+  oracle verifiers dropped the ambient oracle). It cannot read an input or a previously sent
+  oracle. This is the structural restriction that the core enforces.
   Public-coin sampling is a separate condition that a client states when it needs it. For example,
   [WARP §3.2](https://eprint.iacr.org/2025/753) specifies a uniformly random verifier message in
-  each round. The types do not impose it: a draw runs in `OracleComp ambient`, the interface the
-  prover also uses. Under a stateful interpretation of `ambient`, a draw can return a bit that the
-  prover wrote earlier, so the condition concerns both the draws and the interpretation of
-  `ambient`.
+  each round.
 - **P2 (fixed shape):** neither a challenge nor an oracle message directly selects the protocol's
   subtree. Only the prover's public messages select the continuation. A prover can choose those
   messages after seeing a challenge, so a challenge can still affect the continuation through the
@@ -45,10 +43,10 @@ the composed rest. The old-layer executor could skip later interactions after a 
 chain runs every interaction and then folds the decisions. `StageChain.run_cons` unfolds one
 append, and `OracleVerifier.run_append` splits that append into its interactions and decisions.
 
-No row is open. `StageChain.then` concatenates two chains, and `StageChain.decideOn_then` and
+No row is open. `StageChain.then` concatenates two chains, and `StageChain.verifyOn_then` and
 `StageChain.outputOn_then` split the composed verifier of a concatenation at any stage. They port
 the split of an ordered execution at an arbitrary stage (`Composition.lean` L258). The
-reassociation laws `OracleVerifier.append_append_decideOn` and
+reassociation laws `OracleVerifier.append_append_verifyOn` and
 `OracleVerifier.append_append_outputOn` hold on runs.
 
 ## Universes
@@ -56,8 +54,8 @@ reassociation laws `OracleVerifier.append_append_decideOn` and
 The ports follow the universe policy of record D2: data lies in `Type`.
 
 - `StageChain` ([stages]) puts every statement type, oracle index type and oracle data type of a
-  chain in `Type`, which is the old-layer `ExecutionInterface.{u}` at `u = 0`. It takes
-  `ambient : OracleSpec ι` with `ι : Type`.
+  chain in `Type`, which is the old-layer `ExecutionInterface.{u}` at `u = 0`. It takes no ambient
+  oracle parameter once `OracleVerifier` dropped the ambient oracle.
 - A chain's oracle bundles have their queries in `Type`, as do the binary
   `OracleVerifier.append` and its decision laws. Step 4 of the universe migration removed the
   adapters that changed a family's query universe (`OracleFamily.liftQueries`,
@@ -71,7 +69,8 @@ The ports follow the universe policy of record D2: data lies in `Type`.
     with the same answers can charge differently. In the answer-only fixture, `repeated` issues
     two source queries for each routed query and `identity` issues one, and both give the same
     answers ([claimRow3]). A client that needs a charge bound proves it separately, for example
-    with `OracleMap.withAmbient_worstCaseCost` from #1476. The stage API does not depend on the
+    with `OracleMap.worstCaseCost_simulateQ` (originally `OracleMap.withAmbient_worstCaseCost` in
+    #1476). The stage API does not depend on the
     resource contracts of #1528.
   - The examples in `ArkLibTest/Interactive/Oracle/StageChain.lean` that used the adapters now
     chain a stage that exports a Boolean family after one that reads a natural-number family,
@@ -164,7 +163,7 @@ composition of the same two stages in `HeterogeneousAppend.lean` ([compRow3to5],
 | L285, axioms of `executeStrategies_append` | ported | [execAxioms] covers `OracleVerifier.run_append`, `run_splitSampler` and `run_appendSampler`. |
 | L292, verdict `some 30` | excluded by P1 and P2 | The old-layer prefix computes an `Option Nat` challenge from its oracle (P1), and `some` selects the branch with a second oracle send (P2). [execRow19] keeps the verdict `19 + 11 = 30` at the draw 18: the second message's answer plus the prefix value 11. [execRow19All] states the verdict for every draw on the same protocol. |
 | L295, history `[10, 11, 12, 14, 15, 16, 17]` | excluded by P1 | P1 excludes prefix verifier events 11 and 12 before the prover's response. [execRow19] keeps the seven events, each once, as `[10, 14, 15, 11, 12, 16, 17]`. |
-| L298, private output `hidden + 14` | ported | [execRow19] and [execRow19All]: the private output keeps the ambient answer 14 read after the challenge. |
+| L298, private output `hidden + 14` | ported | [execRow19] and [execRow19All]: the private output keeps the prover's answer 14 read after the challenge. |
 | L300, abort gives `none` | excluded by P1 and P2 | P2 excludes the `none` challenge that selects a branch without a second send. P1 excludes the abort, which ends the execution before the remaining interaction. [execRow22] keeps the `none` verdict, for every draw and hidden value, through a rejecting prefix decision that runs after the whole interaction. |
 | L303, abort history `[10, 11, 12, 14, 17]` | excluded by P1 and P2 | P1 excludes abort on rejection. The old-layer run stops at the abort and runs the abort branch's final action 17 instead of the remaining interaction. Under P1 every interaction runs before any decision, so the prefix verifier events 11 and 12 follow the prover's events. P2 excludes the abort branch without a second send. The port keeps the five old-layer events, each once, and the `none` verdict, with two changes. It adds event 15, the suffix send, which runs on the fixed protocol. It records event 17 in the rejecting prefix decision, as that decision's last query ([execFirstVerifier]), instead of as an abort action. [execRow22] gives `[10, 14, 15, 11, 12, 17]` for every draw and hidden value. The skipped suffix decision records neither 16 nor its own 17. |
 | L305, abort private output `hidden + 14` | ported | [execRow22]. |
@@ -181,7 +180,7 @@ composition of the same two stages in `HeterogeneousAppend.lean` ([compRow3to5],
 | --- | --- | --- |
 | L69, universe canary | retired | Removed mechanism: independent shared, statement, witness and interaction universes. [depCanary] and [depCanaryUse] kept them until step 3 of the D2 migration, which puts statements, witnesses and moves in `Type`. A family of reductions over a shared index is still a function from the index. |
 | L24 and L32, role decorations | removed | Removed mechanism: role decorations. The prover and verifier signatures assign each move to a participant. |
-| L99, `Reduction.then` over a shared index with `packAppend` outputs | removed | Removed mechanism: composition over a shared index that records the prefix path. [depComposed] composes with `Prover.append` and `Verifier.append`. Outputs are typed over the appended transcript, so `PFunctor.FreeM.Path.packAppend` is not needed. |
+| L99, `Reduction.then` over a shared index with `packAppend` outputs | removed | Removed mechanism: composition over a shared index that records the prefix path. [depComposed] composes with `Generic.ProverStrategy.append` and `Verifier.append`. Outputs are typed over the appended transcript, so `PFunctor.FreeM.Path.packAppend` is not needed. |
 | L107, the false prefix selects the `Bool` branch | ported | [depRow2]. |
 | L111, the true prefix selects the `Fin 3` branch | ported | [depRow3]. |
 | L115, both participants' results on the `Bool` branch | ported | [depRow4] and [depObserveFalse]: the path, the prover's statement 0 with unit witness, and the verifier's statement 0. |
@@ -193,7 +192,7 @@ composition of the same two stages in `HeterogeneousAppend.lean` ([compRow3to5],
 | Old-layer assertion | Status | Where it is ported, or what remains |
 | --- | --- | --- |
 | L34 `ClosedOutput`, L44 `CoreRun.closedOutput`, L54 `executeClosed` | removed | Removed mechanism: closing an open terminal claim with the run's input handler and sent messages. [oracleRun] applies the verifier's output map to the run's input data and oracle messages. CompositionExample L249 keeps the adapter's outcome ([compRow14]). |
-| L70, `ExecutionInterface` | removed | Removed mechanism: boundary records that pair a public claim with a private prover state. A chain's boundary is the statement type and the oracle family of a stage's verifier output, which may depend on the path ([stages]). The private state is the prover's output ([stagesRow12]). |
+| L70, `ExecutionInterface` | removed | Removed mechanism: boundary records that pair a public claim with a private prover state. A chain's boundary is the statement type and the oracle family of a stage's verifier output, which may depend on the path at the pinned target ([stages]). A later change made verifier outputs plain: a stage now exposes one output statement type and one output bundle, and the path selects the continuation. The private state is the prover's output ([stagesRow12]). |
 | L83, `ExecutionInterface.Claim` as a closed claim | removed | Removed mechanism: behavior-only claims at a stage boundary, which record D6 replaces by concrete data. A chain's accepted claim is a statement with concrete data, the verdict of [stagesRun]. |
 | L86, `ExecutionInterface.State` | removed | Removed mechanism: the boundary record of L70. Its public part is the claim of L83; its private part is the prover's output. |
 | L92, `ClosedStage` | excluded by P1 and P2 | P1 excludes a stage that runs its own verifier strategies to a decision before the next stage starts, with node effects and verifier-computed challenges. P2 excludes a protocol selected by the statement that the previous stage accepted, which a challenge or an oracle answer may determine. [stages] keeps a stage as a passive oracle verifier with its protocol and its challenge draws. Its output map may read the stage's input statement. [compatibility] holds a general `OutputCompatibility` certificate at every boundary, and [stagesVerifier] builds the composed verifier from it ([compose]). [echoVerifier] exports its input statement as a scalar oracle, which no statement-free map describes ([echoNotFree]). [echoEvidence] and [echoOutput] compose it. [echoCheckEvidence] and [echoCheckRows] compose it with a second stage through `OutputCompatibility.ofStatement`. Statement-free output maps are the special case [statementFree], with certificates from [statementFreeCertify]. The path, which records prover messages only, selects the next stage ([shapeTrue], [shapeFalse]). The prover sees its private state through its own output instead of a witness prepared by the executor. |
@@ -204,9 +203,9 @@ composition of the same two stages in `HeterogeneousAppend.lean` ([compRow3to5],
 | L162, `run_succ` | excluded by P1 | P1 excludes running the first stage to its decision before the rest. [runCons] keeps the split after the first stage: a chain's run is the run of the binary append of its first stage and the rest. [runAppend] splits that run into both interactions, the first decision and, after acceptance only, the rest's decision ([appendDecide]). |
 | L171, `run_succ_of_reject` | excluded by P1 | P1 excludes skipping the later interactions after a rejection. [rejectCons] keeps the rejection: a rejecting first decision makes the chain reject and skips the later decisions. [appendReject] states it for the binary append. The later interactions have run ([stagesRow13], [threeReject]). |
 | L182, `run_preserves` | excluded by P1 | P1 excludes the invariant over whole stage runs, which include each stage's interaction. [chainAccept] keeps the chain statement over the decisions. Its hypotheses are one deterministic acceptance per stage, with the predicate at that stage's boundary ([deterministicSteps]). From them, the composed decision accepts a statement with the final predicate. The predicates may differ in type at every boundary and may depend on the paths up to it ([boundaries]). The law concerns the fold of the decisions after all interactions. It is proved by induction on the chain from the binary law [appendAccept]. [sumAccepts] applies it to three stages ([sumStages], [sumSteps]). |
-| L203, `run_preserves_support` | excluded by P1 | P1, as for L182. [chainSupport] keeps the chain statement over the support of the decisions, from one hypothesis per stage ([supportSteps]), by induction from [appendSupport]. [sumSupport] applies it to the three stages. |
-| L230, `run_preserves_measure` | excluded by P1 | P1, as for L182. [chainMeasure] keeps the almost-sure chain statement over the decisions, from one hypothesis per stage ([measureSteps]), by induction from [appendMeasure]. It uses the old-layer assumptions: an answer measure on the ambient oracles and measurable, discrete statement spaces. Each boundary event carries the discrete measurable structure of its statement type ([discreteEvent]). Probabilities come from the chosen `OracleSpec.AnswerMeasure` instance on the ambient oracles. [coinAlmostSurely] applies the law to a one-stage decision that queries an ambient `Bool` and rejects on `false`, under the answer measure `alwaysTrue`, which puts all mass on `true`. The same decision can reject on its structural support ([coinRejectSupport]), so the support law does not apply ([coinNotOnSupport]). A persistent runtime with private state needs its own compatibility statement or invariant relating it to the chosen measure. |
-| L258, `run_append` | ported | [splitDecide] and [splitOutput]: the composed verifier of the concatenation `c.then k` ([then]) decides on every run as the append of the composed verifier of `c` and the composed verifiers of the suffix chains. On an accepted run it exports the same output data. A hypothesis `HEq` transports the run along [protocolThen]. The concatenation carries its own compatibility evidence, because the certificate at the cut is new in the concatenation. [appendDecideOn] and [appendOutputOn] split an appended verifier on an appended run, and [reassocDecide] and [reassocOutput] reassociate `OracleVerifier.append` on runs. The laws are `HEq`s because the two associations have different protocols. They are stated on runs, not as an equation of verifiers, because a certificate's output map agrees with the composite output map only on accepted intermediate statements. [splitTest] splits the three stages after the second stage ([splitApply]). Both sides accept the response 10 with `(true, 35)` and the decision log 1, 3, 6 ([splitAccept]), export the same output data ([splitOutputs]), and reject the response 11 ([splitReject]). These laws concern the decisions and the output data on a completed run. The prover of the concatenation is not transported to the appended protocol; a chain's run still unfolds one append at a time through [runCons] and [runAppend]. |
+| L203, `run_preserves_support` | excluded by P1 / retired (no-ambient) | P1, as for L182. Originally ported by `AcceptsOnSupport`; after oracle verifiers dropped the ambient oracle, decisions are pure values (`verifyWith`) and support acceptance coincides with `AcceptsDeterministically` (`sumStages_accepts`). |
+| L230, `run_preserves_measure` | excluded by P1 / retired (no-ambient) | P1, as for L182. Originally ported by `AcceptsAlmostSurely`, `DiscreteEvent`, and `coinAlmostSurely` when decisions could query an ambient `Bool`. Once oracle verifiers dropped the ambient oracle, decisions are pure values (`verifyWith`), so `AcceptsAlmostSurely` and `DiscreteEvent` coincide with `AcceptsDeterministically` and were deleted. |
+| L258, `run_append` | ported | [splitDecide] and [splitOutput]: the composed verifier of the concatenation `c.then k` ([then]) decides on every run as the append of the composed verifier of `c` and the composed verifiers of the suffix chains. On an accepted run it exports the same output data. A hypothesis `HEq` transports the run along [protocolThen]. The concatenation carries its own compatibility evidence, because the certificate at the cut is new in the concatenation. [appendDecideOn] and [appendOutputOn] split an appended verifier on an appended run, and [reassocDecide] and [reassocOutput] reassociate `OracleVerifier.append` on runs. The laws are equalities, and they relate the transcripts of the two associations, which have different protocols, by `HEq`. They are stated on runs, not as an equation of verifiers, because a certificate's output map agrees with the composite output map only on accepted intermediate statements. [splitTest] splits the three stages after the second stage ([splitApply]). Both sides accept the response 10 with `(true, 35)` and the decision log 1, 3, 6 ([splitAccept]), export the same output data ([splitOutputs]), and reject the response 11 ([splitReject]). These laws concern the decisions and the output data on a completed run. The prover of the concatenation is not transported to the appended protocol; a chain's run still unfolds one append at a time through [runCons] and [runAppend]. |
 
 [logged]: port-logged-execution.md
 [full]: https://github.com/Verified-zkEVM/ArkLib/blob/8472a86fb744c8fcd22f024eba65cf494ce0a32e/ArkLibTest/Interaction/Core/Oracle/LoggedExecution.lean#L606

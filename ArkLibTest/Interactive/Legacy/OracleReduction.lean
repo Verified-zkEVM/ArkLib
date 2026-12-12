@@ -11,12 +11,12 @@ representations, an embedding and a simulation, become one interaction-layer ora
 data map is the legacy materialization and whose queries agree with it. -/
 
 open PFunctor PFunctor.FreeM OracleComp OracleSpec Interactive Interaction Interaction.TwoParty.Lens
-  ProtocolSpec
+  _root_.ProtocolSpec
 
 namespace Interactive.Legacy.Tests
 
 /-- An oracle message followed by a challenge, both natural numbers. -/
-def msgChal : ProtocolSpec 2 := ⟨!v[.P_to_V, .V_to_P], fun _ => Nat⟩
+def msgChal : _root_.ProtocolSpec 2 := ⟨!v[.P_to_V, .V_to_P], fun _ => Nat⟩
 
 instance msgChalOracles : ∀ i, OracleInterface (msgChal.Message i) :=
   fun _ => OracleInterface.instDefault
@@ -61,9 +61,9 @@ def sumVerifier : _root_.OracleVerifier []ₒ Unit InStmt Unit OutSum msgChal wh
     simulateOutputQuery_eq _ _ _ _ := rfl }
 
 /-- A run: message `4`, challenge `9`. -/
-def msgChalRun : Transcript oracleSig (oracleProtocol msgChal) := ⟨(4 : Nat), ⟨(9 : Nat), ⟨⟩⟩⟩
+def msgChalRun : OracleTranscript (oracleProtocol msgChal) := ⟨(4 : Nat), ⟨(9 : Nat), ⟨⟩⟩⟩
 
-/-- The shape path of the run. -/
+/-- The path of the protocol spec of the run. -/
 abbrev msgChalPath : Path (oracleProtocol msgChal) :=
   msgChalRun.path
 
@@ -96,9 +96,9 @@ example : simulateQ ((pathBundle (family InStmt) _ msgChalPath).answer msgChalDa
 /-- The embedded oracle verifier reads the challenges from its view. -/
 example : viewChallenges (pSpec := msgChal) ⟨⟨⟩, ⟨(9 : Nat), ⟨⟩⟩⟩ ⟨1, rfl⟩ = (9 : Nat) := rfl
 
-example (stmt : Unit) (view : View (oracleProtocol msgChal) msgChalPath) :
-    (embedOracleVerifier sumVerifier).outputMap stmt msgChalPath view =
-      legacyOutputMap sumVerifier (viewChallenges view.val) msgChalPath := rfl
+example (stmt : Unit) (view : ViewTranscript (oracleProtocol msgChal)) :
+    (embedOracleVerifier sumVerifier).outputMap stmt view =
+      legacyOutputMap sumVerifier (viewChallenges view) view.path := rfl
 
 /-! ### A legacy output simulation as an oracle map -/
 
@@ -106,18 +106,19 @@ example (stmt : Unit) (view : View (oracleProtocol msgChal) msgChalPath) :
 `simulateOutputQuery` does under `simOracle2`. -/
 example {ι F A : Type} [Fintype ι] [Field F] [AddCommGroup A] [Module F A]
     (challenges : (ToyProblem.SimplifiedIOR.pSpec (F := F)).Challenges)
-    (p : Path (oracleProtocol (ToyProblem.SimplifiedIOR.pSpec (F := F))))
+    (path : Path (oracleProtocol (ToyProblem.SimplifiedIOR.pSpec (F := F))))
     (r : (pathBundle (family (ToyProblem.Spec.OracleStatement ι A))
-      (oracleProtocol (ToyProblem.SimplifiedIOR.pSpec (F := F))) p).Data)
+      (oracleProtocol (ToyProblem.SimplifiedIOR.pSpec (F := F))) path).Data)
     (q : [ToyProblem.SimplifiedIOR.OutputOracleStatement ι A]ₒ.Domain) :
     (pure (simulateQ
-        ((pathBundle (family (ToyProblem.Spec.OracleStatement ι A)) _ p).answer r)
-        ((OracleMap.ofLegacySimulation ToyProblem.SimplifiedIOR.outputSimulation challenges p).impl
+        ((pathBundle (family (ToyProblem.Spec.OracleStatement ι A)) _ path).answer r)
+        ((OracleMap.ofLegacySimulation ToyProblem.SimplifiedIOR.outputSimulation challenges
+          path).impl
           q)) : OracleComp []ₒ _) =
       simulateQ (OracleInterface.simOracle2 (T₁ := ToyProblem.Spec.OracleStatement ι A)
-        (T₂ := (ToyProblem.SimplifiedIOR.pSpec (F := F)).Message) []ₒ r.1 (pathMessages p r.2))
+        (T₂ := (ToyProblem.SimplifiedIOR.pSpec (F := F)).Message) []ₒ r.1 (pathMessages path r.2))
         (ToyProblem.SimplifiedIOR.outputSimulation.simulateOutputQuery challenges q) :=
-  simulateQ_ofLegacySimulation_impl _ challenges p r q
+  simulateQ_ofLegacySimulation_impl _ challenges path r q
 
 /-- The embedded verifier's output map is the one built from its output semantics. -/
 example (challenges : msgChal.Challenges) :

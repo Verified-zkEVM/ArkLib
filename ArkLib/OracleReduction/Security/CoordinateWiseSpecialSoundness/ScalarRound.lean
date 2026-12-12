@@ -497,8 +497,9 @@ theorem coordinateWiseSpecialSoundWith_of_mkWitness_scalar
     (hmk : ∀ s v (fam : Fin k → C) (resp : Fin k → WitOut),
       (∀ j, ((s, v, fam j), resp j) ∈ relOut) → Function.Injective fam →
       (s, mkWitness s v fam resp) ∈ relIn) :
-    Verifier.coordinateWiseSpecialSoundWith init impl (scalarStructure k hk) relIn relOut V
+    Verifier.coordinateWiseSpecialSoundWith init impl (scalarStructure k hk).toBlock relIn relOut V
       (treeExtractorScalar hk mkWitness) := by
+  refine (Verifier.coordinateWiseSpecialSoundWith_toBlock_iff init impl _ _ _ _ _).mpr ?_
   intro stmtIn tree hStruct _
   obtain ⟨v, challenges, rfl⟩ := tree_shape tree
   have harity := (scalarStructure_arity (Msg := Msg) (C := C) (k := k) hk).symm
@@ -545,10 +546,11 @@ theorem coordinateWiseSpecialSoundWithEscape_of_mkWitness_scalar
     (hmk : ∀ s v (fam : Fin k → C) (resp : Fin k → WitOut),
       (∀ j, ((s, v, fam j), resp j) ∈ relOut) → Function.Injective fam →
       escLocal s v fam resp ∨ (s, mkWitness s v fam resp) ∈ relIn) :
-    Verifier.coordinateWiseSpecialSoundWithEscape init impl (scalarStructure k hk)
+    Verifier.coordinateWiseSpecialSoundWithEscape init impl (scalarStructure k hk).toBlock
       (escEventScalar hk relOut escLocal) relIn relOut V
       (treeExtractorScalar hk mkWitness) := by
   classical
+  refine (Verifier.coordinateWiseSpecialSoundWithEscape_toBlock_iff init impl _ _ _ _ _ _).mpr ?_
   intro stmtIn tree hStruct _
   obtain ⟨v, challenges, rfl⟩ := tree_shape tree
   have harity := (scalarStructure_arity (Msg := Msg) (C := C) (k := k) hk).symm
@@ -697,10 +699,11 @@ theorem coordinateWiseSpecialSoundWithEscape_of_mkWitness_scalar_guarded
       (∀ j, check s v (fam j) = true) →
       (∀ j, (out s v (fam j), resp j) ∈ relOut) → Function.Injective fam →
       escLocal s v fam resp ∨ (s, mkWitness s v fam resp) ∈ relIn) :
-    Verifier.coordinateWiseSpecialSoundWithEscape init impl (scalarStructure k hk)
+    Verifier.coordinateWiseSpecialSoundWithEscape init impl (scalarStructure k hk).toBlock
       (escEventScalarOfValid hk (fun s v fam j w => (out s v (fam j), w) ∈ relOut) escLocal)
       relIn relOut V (treeExtractorScalarOfValid hk mkWitness) := by
   classical
+  refine (Verifier.coordinateWiseSpecialSoundWithEscape_toBlock_iff init impl _ _ _ _ _ _).mpr ?_
   intro stmtIn tree hStruct hAcc
   obtain ⟨v, challenges, rfl⟩ := tree_shape tree
   have harity := (scalarStructure_arity (Msg := Msg) (C := C) (k := k) hk).symm

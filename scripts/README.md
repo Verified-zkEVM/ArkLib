@@ -11,7 +11,8 @@ This directory contains various utility scripts for the ArkLib project.
 - **`module_times.py`** - Per-module compile-time table that travels with the CI build cache
 - **`build_timing_metadata.py`** - Versioned attribution metadata writer/validator for timing artifacts
 - **`test-build-timing-report.sh`** - Deterministic report, metadata, and workflow-policy fixtures
-- **`update-lib.sh`** - Update ArkLib.lean with all imports from source files
+- **`update-lib.sh`** - Update ArkLib.lean with all imports from source files, followed by the
+  umbrella's long-file exemption `set_option linter.style.longFile 0`
 - **`check-imports.sh`** - Check whether `ArkLib.lean` is up to date with all tracked source modules
 - **`check-warning-log.py`** - Fail on scoped warning classes found in a captured build log
 - **`AxiomSweep.lean`** (`lake exe axiomsweep`) - Kernel-level axiom/`sorry` accounting and
@@ -39,11 +40,19 @@ This directory contains various utility scripts for the ArkLib project.
   output-oracle and exact-extractor paths
 - **`FriExtractorRuntime.lean`** (`lake exe fri-extractor-runtime`) - Compiled checks of the
   measured FRI extractor, immutable-input guards, and exact arithmetic and word-read counts.
-- **`SumcheckRuntime.lean`** (`lake exe sumcheck-runtime`) - Compiled checks of CompPoly-backed
-  round messages and the honest multivariate prover in the computable interaction-core Sumcheck,
-  including continuation effects, rejection after every round has run, evaluation of the original
-  input, zero remaining rounds and one interval round after a challenge prefix. It emits eight
-  checks; the degree bound of its quadratic input is a compile-time proof.
+- **`PlonkRuntime.lean`** (`lake exe plonk-runtime`) - Compiled checks of the PLONK protocol
+  block `Plonk.plonk` over `ZMod 17` and `ZMod 13`. The honest prover runs against the oracle
+  verifier, and the uniform sampler draws the challenges, from fixed numbers or from `IO.rand`. It
+  checks an honest run with its accumulator and quotient, the sign fixture of design record D20
+  section 3.5, a rejection under a changed batching challenge, and random honest runs.
+- **`SumcheckRuntime.lean`** (`lake exe sumcheck-runtime`) - Compiled checks of the
+  Sumcheck chain (`Sumcheck`) over `ZMod 17`, with CompPoly round messages and inputs. The
+  honest provers run against the chain verifier with challenge handlers that answer fixed values
+  and log them. It emits nine checks: Horner evaluation, the grid sum and final value of a
+  quadratic input, the honest first message, an accepting honest run, a run with the distinct
+  challenges 4 and 5 that must end at q(4, 5) = 12,
+  the rejection of a false initial claim, the verifier's decision on the honest transcript, and
+  the rejection of a cheating first message and of a changed second message.
 - **`HachiRuntime.lean`** (`lake exe hachi-runtime`) - Compiled small-parameter checks that the
   nonrecursive Hachi honest-prover path executes: the balanced committer, the computable honest
   lift quotient, the concrete Ajtai lift commitment, and the terminal reveal-and-check. `--full`
@@ -71,24 +80,35 @@ This directory contains various utility scripts for the ArkLib project.
   paths. Its `restore-generated` command restores the generated KB files that CI expects.
   During a merge, that comparison accounts for the selected base and both pending parents.
 - **`test-pr-scope.py`** - Tests for `pr-scope.py` on temporary Git repositories
-- **`LintStyle.lean`** and **`LintStyle/Checks.lean`** (`lake exe lint-style`) - Lean-native,
-  exception-free source policy, including import discipline, whitespace, headers, line/file size,
+- **`LintStyle.lean`** and **`LintStyle/Checks.lean`** (`lake exe lint-style`) - Lean-native source
+  policy with no exception file, including import discipline, whitespace, headers, line/file size,
   hazardous-Unicode checks, and commented-out declarations (`ERR_COMMENT_DECL`). Delete commented
-  declaration code or restore it; keyword-led prose, strings, and block comments remain allowed.
-  The comment fixtures in `LintStyleFixtures/` run with `lake exe lint-style --self-test` and
-  `test-lint-plugin.sh`. It verifies that every tracked Lean file under `ArkLib/` and `ArkLibTest/`
-  is in the `ArkLib.lean` closure, and independently rejects forbidden option and `nolint`-attribute syntax
+  declaration code or restore it; keyword-led prose, strings, and block comments remain allowed. The
+  comment fixtures in `LintStyleFixtures/` run with `lake exe lint-style --self-test` and
+  `test-lint-plugin.sh`. The scanner verifies that every tracked Lean file under `ArkLib/` is in the
+  `ArkLib.lean` import closure. It also scans every tracked Lean file under `ArkLibTest/`.
+  Independently of the plugin, the scanner rejects forbidden option and `nolint`-attribute syntax
   even if module code captures diagnostics or mutates Lean's in-process linter registry. The same
   lexical pass rejects raised elaboration budgets (`set_option maxHeartbeats`, `maxRecDepth`, and
-  `synthInstance.*`, code `ERR_BUDGET`): make the proof cheaper instead. This
-  lexical backstop is deliberately conservative across literal bodies (and across comments for
-  forbidden options), and reserves policy-like quoted identifiers and syntax quotations;
-  suppression examples belong in the out-of-scope fixtures
+  `synthInstance.*`, code `ERR_BUDGET`): make the proof cheaper instead. This lexical backstop is
+  deliberately conservative across literal bodies (and across comments for forbidden options), and
+  reserves policy-like quoted identifiers and syntax quotations; suppression examples belong in the
+  out-of-scope fixtures. The forbidden-option rules have one exemption: the generated `ArkLib.lean`,
+  which imports every module like `Mathlib.lean`, ends with `set_option linter.style.longFile 0`.
+  The scanner accepts that command only in the path `ArkLib.lean`, and only as the file's exact last
+  line. Every earlier line must belong to the module header: `module`, imports, comments and
+  blank lines. The fixtures in
+  `LintStyleFixtures/Umbrella/` check the accepted umbrella and each rejected variant
 - **`ArkLibLintPlugin.lean`** - end-of-module Lean syntax-tree gate rejecting `set_option` linter,
   pretty-printer, profiler, and trace changes and `@[nolint]` attributes, including suppressions
   nested in tactics, terms, extensible interpolated strings, and diagnostic-capturing commands.
-  The plugin supplies precise syntax diagnostics; it is not presented as a sandbox against
-  arbitrary hostile Lean metaprogramming, so the independent source pass remains mandatory
+  The plugin supplies precise syntax diagnostics, but it is not a sandbox against arbitrary
+  hostile Lean metaprogramming. The independent source pass therefore remains mandatory. The
+  plugin accepts `set_option linter.style.longFile 0` only in the main module `ArkLib`, and only
+  as the module's last command. The source must end with exactly that line and a newline. The
+  plugin checks the module name, not the path: Lake ties the module `ArkLib` to `ArkLib.lean`.
+  `test-lint-plugin.sh` elaborates the `LintStyleFixtures/Umbrella/` fixtures as the module
+  `ArkLib` and runs an over-limit control with the 1500-line bound
 
 ### Dependency Analysis
 - **`dependency_analysis/`** - Complete dependency analysis toolkit
@@ -307,7 +327,8 @@ before and after the run; the report shows wall time beside `user + sys` CPU wor
 
 The three measurements share one tree and run in order, so each leaves it warmer than the last.
 `native_build` exists to hold the `.c.o` chain that the compiled executables link
-(`toyproblem-runtime`, `hachi-runtime`, `sumcheck-runtime`, and `fri-extractor-runtime`): that is the
+(`toyproblem-runtime`, `hachi-runtime`, `sumcheck-runtime`, `fri-extractor-runtime`, and
+`plonk-runtime`): that is the
 cost which swings on `.lake` cache state,
 and billing it separately keeps the validation wrapper's row comparable across dependency bumps.
 Any new compiled executable run by `validate.sh` has to be added to that command as well. See

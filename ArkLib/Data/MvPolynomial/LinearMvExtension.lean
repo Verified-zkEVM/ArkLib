@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2025 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Ilia Vlasov, Mirco Richter (Least Authority), Aristotle (Harmonic)
+Authors: Ilia Vlasov, Mirco Richter (Least Authority)
 -/
 module
 
@@ -26,6 +26,8 @@ resulting degree by `2^m - 1`. These facts hold over a commutative semiring.
 addition; `partialEval` uses its noncomputable polynomial constructors. `powAlgHom` and
 `powContraction` use the noncomputable `Polynomial` semiring instance. Executable polynomial
 transformations require a computational representation, with agreement proved against these views.
+
+Parts of this file were produced with Aristotle (Harmonic).
 -/
 
 @[expose] public section

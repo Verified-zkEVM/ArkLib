@@ -8,24 +8,29 @@ import ArkLib.Interactive.Oracle.LoggedExecution
 import ArkLib.Interactive.Oracle.SentOracles
 import ArkLib.Interactive.Oracle.Routing
 import ArkLibTest.Interactive.Oracle.DependentRouting
-import VCVio.OracleComp.Runtime
+import VCVio.OracleComp.StatefulOracle.Basic
 import ArkLibTest.Interactive.Support
 import ArkLibTest.Interactive.Oracle.HiddenBitFixture
 
-/-! Logged and runtime execution of passive oracle verifiers. The decision log records ambient
-queries and queries to the input and message oracles, in order and with repeats, before routing.
-A persistent runtime executes the logged run once as `runtime.run (V.runWithLog …)` and returns
-the final state and the ordered surface trace of queries and answers. A composed verifier logs the
-raw input and message queries that its routes make. -/
+/-! Logged and runtime execution of passive oracle verifiers. The decision log records the
+decision's queries to the input and message oracles, in order and with repeats, before routing. A
+persistent runtime executes the logged run once as `runtime.run (V.runWithLog …)` and returns the
+final state and the ordered surface trace of queries and answers. A composed verifier logs the raw
+input and message queries that its routes make.
 
-open PFunctor PFunctor.FreeM Interactive Interaction Interactive.Oracle Interaction.TwoParty.Lens
+An oracle verifier's decision queries nothing but its input and message oracles, so the runtimes
+below see only the prover's requests and the challenge draws. A logged run plays a prover over the
+private coins `unifSpec`. The fixture provers make their tagged requests as coin queries: the
+request `tag` is the query `unifSpec.query tag`, whose answer lies in `Fin (tag + 1)`, and the
+fixture runtimes record the tag. -/
+
+open PFunctor PFunctor.FreeM Interactive Interaction Interaction.TwoParty.Lens
   OracleComp OracleSpec
 
 namespace Interactive.LoggedExecutionTests
 
-/-- Ambient queries carry tags. Loggers answer a tag with itself; counters answer with the
-updated count. -/
-abbrev ambient : OracleSpec Nat := Nat →ₒ Nat
+/-- The tagged request `tag` of a fixture prover: the coin query `unifSpec.query tag`. -/
+def request (tag : Nat) : OracleComp unifSpec (Fin (tag + 1)) := liftM (unifSpec.query tag)
 
 /-- One scalar input slot. -/
 @[instance_reducible] def inputs : OracleBundle :=
@@ -38,25 +43,28 @@ abbrev ambient : OracleSpec Nat := Nat →ₒ Nat
 /-- The input data: the single slot holds 7. -/
 def seven : ∀ _ : Unit, Nat := fun _ => 7
 
-/-- Record each ambient tag and answer it with itself; answer challenges with `draw`. -/
-def logger {s : OracleProtocol} (draw : QueryImpl (challengeSpec oracleSig s) Id) :
-    QueryImpl (ambient + challengeSpec oracleSig s) (StateM (List Nat)) where
+/-- Record each request tag and answer it with itself; answer challenges with `draw`. -/
+def logger {protocol : OracleProtocolSpec}
+    (draw : QueryImpl (challengeSpec oracleRoles protocol) Id) :
+    QueryImpl (unifSpec + challengeSpec oracleRoles protocol) (StateM (List Nat)) where
   toFun
-  | .inl n => do modify (· ++ [n]); pure n
+  | .inl n => do modify (· ++ [n]); pure (Fin.last n)
   | .inr c => pure (draw c)
 
-/-- A runtime counting ambient queries from `start`; each answer is the updated count. Challenges
+/-- A runtime counting requests from `start`. The answer to the request `tag` is the updated count
+modulo `tag + 1`, so it is the updated count whenever the tag is at least that count. Challenges
 are answered with `draw` and leave the count alone. -/
-abbrev counter {s : OracleProtocol} (start : Nat)
-    (draw : QueryImpl (challengeSpec oracleSig s) Id) :
-    OracleRuntime []ₒ (ambient + challengeSpec oracleSig s) where
+abbrev counter {protocol : OracleProtocolSpec} (start : Nat)
+    (draw : QueryImpl (challengeSpec oracleRoles protocol) Id) :
+    StatefulOracle ([]ₒ : OracleSpec.{0, 0} PEmpty)
+      (unifSpec + challengeSpec oracleRoles protocol) where
   State := Nat
-  setup := pure start
-  handler := ⟨fun
-    | .inl _ => do
+  init := pure start
+  impl := ⟨fun
+    | .inl n => do
       let count ← get
       set (count + 1)
-      pure (count + 1)
+      pure ⟨(count + 1) % (n + 1), Nat.mod_lt _ (Nat.succ_pos n)⟩
     | .inr c => pure (draw c)⟩
 
 /-- Evaluate a computation with no imports. -/
@@ -65,9 +73,9 @@ def runImport {α : Type} (program : OracleComp []ₒ α) : α :=
 
 /-! ## One pair send: the scheduling fixture
 
-The prover makes its setup queries and query 0, then sends `(message, hidden)`. Only the first
-coordinate is observable. The decision records 1, reads the sent oracle, records 2, and accepts
-with the sent value or rejects. The output data closes to `input + sent.1`. -/
+The prover makes its setup requests and request 0, then sends `(message, hidden)`. Only the first
+coordinate is observable. The decision reads the sent oracle and accepts with the sent value or
+rejects. The output data closes to `input + sent.1`. -/
 
 /-- Only the first coordinate of a sent pair is observable. -/
 @[reducible] def firstInterface : OracleInterface (Nat × Nat) where
@@ -76,7 +84,7 @@ with the sent value or rejects. The output data closes to `input + sent.1`. -/
   answer m _ := match m with | (sent, _) => sent
 
 /-- The prover sends one pair oracle. -/
-@[instance_reducible] def pairSend : OracleProtocol :=
+@[instance_reducible] def pairSend : OracleProtocolSpec :=
   .liftBind (.oracle (Nat × Nat) firstInterface) (fun _ => .pure ⟨⟩)
 
 /-- The decision's bundle on the only path of `pairSend`. -/
@@ -91,54 +99,51 @@ def closeMap : OracleMap pairBundle exported where
     pure (a + b)
   law _ _ := rfl
 
-/-- The decision records 1, reads the sent oracle, records 2, and accepts or rejects. -/
+/-- The decision reads the sent oracle and accepts or rejects. -/
 def pairVerifier (accept : Bool) :
-    OracleVerifier ambient pairSend Unit (fun _ => Nat) inputs (fun _ => exported) where
-  decide _ p _ := by
-    rcases p with ⟨⟨⟩, ⟨⟩⟩
+    OracleVerifier pairSend Unit Nat inputs exported where
+  verify _ v := by
+    rcases v with ⟨⟨⟩, ⟨⟩⟩
+    change OptionT (OracleComp pairBundle.spec) Nat
     exact OptionT.mk do
-      let _ ← liftM ((ambient + pairBundle.spec).query (.inl 1))
-      let sent : Nat ← pathLift ambient inputs (s := pairSend) ⟨⟨⟩, ⟨⟩⟩ (.inl ())
-      let _ ← liftM ((ambient + pairBundle.spec).query (.inl 2))
+      let sent : Nat ← pathLift inputs (protocol := pairSend) ⟨⟨⟩, ⟨⟩⟩ (.inl ())
       pure (if accept then some sent else none)
-  outputMap _ p _ := by
-    rcases p with ⟨⟨⟩, ⟨⟩⟩
+  outputMap _ v := by
+    rcases v with ⟨⟨⟩, ⟨⟩⟩
     exact closeMap
 
-/-- The prover makes the `setup` queries and query 0, sends `(message, hidden)` and keeps
+/-- The prover makes the `setup` requests and request 0, sends `(message, hidden)` and keeps
 `hidden` as private output. -/
 def pairProver (setup : List Nat) (message hidden : Nat) :
-    Prover oracleSig ambient pairSend (fun _ => Nat) := do
-  for t in setup ++ [0] do let _ ← liftM (ambient.query t)
+    OracleProverStrategy unifSpec pairSend (fun _ => Nat) := do
+  for t in setup ++ [0] do let _ ← request t
   pure ⟨(message, hidden), pure hidden⟩
 
 /-- `pairSend` has no challenges. -/
-def pairChallenges : QueryImpl (challengeSpec oracleSig pairSend) Id where
+def pairChallenges : QueryImpl (challengeSpec oracleRoles pairSend) Id where
   toFun
   | ⟨.inl _, h⟩ => nomatch h
   | ⟨.inr ⟨_, n⟩, _⟩ => n.elim
 
 /-- Name and answer of each decision log entry on `pairSend`. -/
-def describePair (p : FreeM.Path pairSend) :
-    QueryLog (ambient + (pathBundle inputs pairSend p).spec) →
-      List (String × Nat) := by
-  rcases p with ⟨⟨⟩, ⟨⟩⟩
+def describePair (path : FreeM.Path pairSend) :
+    QueryLog (pathBundle inputs pairSend path).spec → List (String × Nat) := by
+  rcases path with ⟨⟨⟩, ⟨⟩⟩
   exact List.map fun
-    | ⟨.inl n, _⟩ => ("tag", n)
-    | ⟨.inr (.inl ⟨_, _⟩), a⟩ => ("input", show Nat from a)
-    | ⟨.inr (.inr (.inl _)), a⟩ => ("sent", show Nat from a)
-    | ⟨.inr (.inr (.inr n)), _⟩ => n.elim
+    | ⟨.inl ⟨_, _⟩, a⟩ => ("input", show Nat from a)
+    | ⟨.inr (.inl _), a⟩ => ("sent", show Nat from a)
+    | ⟨.inr (.inr n), _⟩ => n.elim
 
-/-- The logged run under the tag logger. -/
+/-- The logged run under the request logger. -/
 def observed (accept : Bool) (old message hidden : Nat) (setup : List Nat) :=
   (simulateQ (logger pairChallenges)
     ((pairVerifier accept).runWithLog () (fun _ => old) (pairProver setup message hidden))).run []
 
-/-- Private output, claim with output data, decision log and ambient history of a logged run. -/
+/-- Private output, claim with output data, decision log and request history of a logged run. -/
 def summary (accept : Bool) (old message hidden : Nat) (setup : List Nat) :
     Nat × Option (Nat × Nat) × List (String × Nat) × List Nat :=
   let z := observed accept old message hidden setup
-  (z.1.1.2.1, z.1.1.2.2.map (fun r => (r.1, r.2 ())), describePair _ z.1.2.2, z.2)
+  (z.1.1.2.1, z.1.1.2.2.map (fun r => (r.1, r.2 ())), describePair _ z.1.2, z.2)
 
 /-! Additional passive coverage of erasure and the one-send schedule. The port table
 separates these from the full public-message and challenge trace tested by `full_schedule`. -/
@@ -146,119 +151,32 @@ example (accept : Bool) (old message hidden : Nat) (setup : List Nat) :
     (observed accept old message hidden setup).2 =
       ((simulateQ (logger pairChallenges) ((pairVerifier accept).run () (fun _ => old)
         (pairProver setup message hidden))).run []).2 := by
-  rw [observed, ← OracleVerifier.map_fst_runWithLog, simulateQ_map]
-  rfl
+  have h := OracleVerifier.simulateQ_runWithLog_erase (pairVerifier accept)
+    (logger pairChallenges) () (fun _ => old) (pairProver setup message hidden)
+  exact congrArg (fun action => (action.run []).2) h
 
-example (hidden : Nat) : (observed true 7 11 hidden []).2 = [0, 1, 2] := rfl
+example (hidden : Nat) : (observed true 7 11 hidden []).2 = [0] := rfl
 
 /-! For every hidden value, the decision log contains one oracle read. Computing the
 output data from this run's input and sent message adds no queries. -/
 example (hidden : Nat) : summary true 7 11 hidden [] =
-    (hidden, some (11, 18), [("tag", 1), ("sent", 11), ("tag", 2)], [0, 1, 2]) := by
+    (hidden, some (11, 18), [("sent", 11)], [0]) := by
   kernel_rfl
 
-/-! A rejecting decision retains all earlier query answers, including the oracle answer 19. -/
+/-! A rejecting decision retains its oracle read and the answer 19. -/
 example (hidden : Nat) :
-    (summary false 7 19 hidden []).2 = (none, [("tag", 1), ("sent", 19), ("tag", 2)], [0, 1, 2]) :=
+    (summary false 7 19 hidden []).2 = (none, [("sent", 19)], [0]) :=
   rfl
 
-/-! Additional passive accepting and rejecting executions with a setup query. Labelled failures of
-the final decision are tested separately below. Rejection is never used as a substitute for
-failure. -/
+/-! Additional passive accepting and rejecting executions with a setup request. Rejection is
+never used as a substitute for failure. -/
 example (hidden : Nat) : summary false 7 11 hidden [9] =
-    (hidden, none, [("tag", 1), ("sent", 11), ("tag", 2)], [9, 0, 1, 2]) := by
+    (hidden, none, [("sent", 11)], [9, 0]) := by
   kernel_rfl
 
 example (hidden : Nat) : summary true 7 11 hidden [9] =
-    (hidden, some (11, 18), [("tag", 1), ("sent", 11), ("tag", 2)], [9, 0, 1, 2]) := by
+    (hidden, some (11, 18), [("sent", 11)], [9, 0]) := by
   kernel_rfl
-
-/-- A final decision reads the message before accepting, rejecting, or requesting a failure. -/
-def decisionVerifier (mode : Nat) :
-    OracleVerifier ambient pairSend Unit (fun _ => Nat) inputs (fun _ => exported) where
-  decide _ p _ := by
-    rcases p with ⟨⟨⟩, ⟨⟩⟩
-    exact OptionT.mk do
-      let _ ← liftM ((ambient + pairBundle.spec).query (.inl 1))
-      let _ ← liftM ((ambient + pairBundle.spec).query (.inl 2))
-      let sent : Nat ← pathLift ambient inputs (s := pairSend) ⟨⟨⟩, ⟨⟩⟩ (.inl ())
-      if mode = 1 then
-        let _ ← liftM ((ambient + pairBundle.spec).query (.inl 17))
-        pure none
-      else if mode = 2 then
-        let _ ← liftM ((ambient + pairBundle.spec).query (.inl 23))
-        pure none
-      else pure (if mode = 0 then none else some sent)
-  outputMap _ p _ := by
-    rcases p with ⟨⟨⟩, ⟨⟩⟩
-    exact closeMap
-
-/-- Answered ambient requests update a persistent history; two requests fail with distinct labels.
-An unanswered failing request has no query-answer entry. -/
-def decisionHandler : QueryImpl ambient (ExceptT Nat (StateM (List Nat))) where
-  toFun tag := do
-    if tag = 17 ∨ tag = 23 then throw tag
-    modify (· ++ [tag])
-    pure tag
-
-/-- Execute the actual prover, then interpret its final decision with recoverable labelled
-failure from `handler`. The private output and transcript are captured before interpreting that
-decision. -/
-def observedWith (handler : QueryImpl ambient (ExceptT Nat (StateM (List Nat))))
-    (mode old message hidden : Nat) :=
-  (do
-    let ⟨tr, out, _⟩ ← simulateQ (logger pairChallenges) (Interaction.TwoParty.Lens.run pairSend
-      ((pairProver [9] message hidden).simulate
-        ((QueryImpl.id' (ambient + challengeSpec oracleSig pairSend)).restrictLeft))
-      (sampler oracleSig pairSend
-        ((QueryImpl.id' (ambient + challengeSpec oracleSig pairSend)).restrictRight)))
-    let p := Transcript.path tr
-    let data : (pathBundle inputs pairSend p).Data := (fun _ => old, oracleMessages pairSend tr)
-    let (verdict, log) ← (decisionVerifier mode).decideCatching handler () p
-      (toView pairSend tr) data
-    pure (out, verdict.map (Option.map fun t =>
-      (t, ((decisionVerifier mode).outputMap () p (toView pairSend tr)).f data ())),
-      describePair p log) : StateM (List Nat) _).run []
-
-/-- The run of `observedWith` under the failing handler `decisionHandler`. -/
-def decisionObserved (mode old message hidden : Nat) :=
-  observedWith decisionHandler mode old message hidden
-
-/-- Both failures retain their distinct labels, all earlier effects, the source answer and the
-actual private output. Rejection and acceptance use the same execution and the same bundle. -/
-theorem decision_outcomes (old message hidden : Nat) :
-    decisionObserved 1 old message hidden =
-      ((hidden, .error 17, [("tag", 1), ("tag", 2), ("sent", message)]), [9, 0, 1, 2]) ∧
-    decisionObserved 2 old message hidden =
-      ((hidden, .error 23, [("tag", 1), ("tag", 2), ("sent", message)]), [9, 0, 1, 2]) ∧
-    decisionObserved 0 old message hidden =
-      ((hidden, .ok none, [("tag", 1), ("tag", 2), ("sent", message)]), [9, 0, 1, 2]) ∧
-    decisionObserved 3 old message hidden =
-      ((hidden, .ok (some (message, old + message)),
-        [("tag", 1), ("tag", 2), ("sent", message)]), [9, 0, 1, 2]) := by
-  exact ⟨rfl, rfl, rfl, rfl⟩
-
-/-- Closing uses the actual input and observable message, including the second accepted example. -/
-theorem decision_closing_examples (hidden : Nat) :
-    (decisionObserved 3 7 11 hidden).1.2.1 = .ok (some (11, 18)) ∧
-    (decisionObserved 3 13 19 hidden).1.2.1 = .ok (some (19, 32)) := ⟨rfl, rfl⟩
-
-/-- A total handler answers every request, including 17 and 23, and records each one. -/
-def totalHandler : QueryImpl ambient (ExceptT Nat (StateM (List Nat))) where
-  toFun tag := do
-    modify (· ++ [tag]); pure tag
-
-/-- The run of `observedWith` under the total handler `totalHandler`. -/
-def totalObserved (mode old message hidden : Nat) :=
-  observedWith totalHandler mode old message hidden
-
-/-- Under a total handler, modes 1 and 2 reject exactly like mode 0. A core verdict is an
-`Option`, so the verifier cannot return a fault itself. The labels 17 and 23 in
-`decision_outcomes` come from `decisionHandler` failing. -/
-theorem total_handler_faults_reject (old message hidden : Nat) :
-    (totalObserved 1 old message hidden).1.2.1 = .ok none ∧
-    (totalObserved 2 old message hidden).1.2.1 = .ok none ∧
-    (totalObserved 0 old message hidden).1.2.1 = .ok none := ⟨rfl, rfl, rfl⟩
 
 section CloseOptional
 
@@ -267,17 +185,19 @@ universe v
 /-- For the closing map `close` of any completed transcript, `Except.ok outcome` mapped by
 `Option.map close` equals `Except.ok (outcome.map close)`. This is an equation about `Except.map`
 alone and mentions no actual run. An absent verdict stays a rejection and creates no failure.
-`decision_outcomes` checks the closed output of actual runs. -/
-theorem close_optional_ok {ε : Type v} {ι : Type} {S : Type}
-    {ambient : OracleSpec ι} {s : OracleProtocol} {T : Path s → Type}
-    {inputs : OracleBundle}
-    {outputs : Path s → OracleBundle}
-    (V : OracleVerifier ambient s S T inputs outputs) (stmt : S) (data : inputs.Data)
-    (tr : Transcript oracleSig s) (outcome : Option (T tr.path)) :
-    let p := tr.path
-    let pathData : (pathBundle inputs s p).Data := (data, oracleMessages s tr)
-    let close := fun t => (t, (V.outputMap stmt p (toView s tr)).f pathData)
-    (Except.ok outcome : Except ε (Option (T p))).map (Option.map close) =
+The summaries above check the closed output of actual runs. -/
+theorem close_optional_ok {ε : Type v} {StmtIn : Type}
+    {protocol : OracleProtocolSpec} {StmtOut : Type}
+    {inputOracles : OracleBundle}
+    {outputOracles : OracleBundle}
+    (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles) (stmt : StmtIn)
+      (data : inputOracles.Data)
+    (tr : OracleTranscript protocol) (outcome : Option StmtOut) :
+    let view := toView protocol tr
+    let viewData : (pathBundle inputOracles protocol view.path).Data :=
+      (data, viewMessages protocol tr)
+    let close := fun t => (t, (V.outputMap stmt view).f viewData)
+    (Except.ok outcome : Except ε (Option StmtOut)).map (Option.map close) =
       Except.ok (outcome.map close) := rfl
 
 end CloseOptional
@@ -286,123 +206,71 @@ end CloseOptional
 run_cmd do
   for hidden in [0, 42] do
     unless summary true 7 11 hidden [9] ==
-        (hidden, some (11, 18), [("tag", 1), ("sent", 11), ("tag", 2)], [9, 0, 1, 2]) do
+        (hidden, some (11, 18), [("sent", 11)], [9, 0]) do
       throwError "the accepted logged run is wrong: {summary true 7 11 hidden [9]}"
     unless summary false 7 19 hidden [] ==
-        (hidden, none, [("tag", 1), ("sent", 19), ("tag", 2)], [0, 1, 2]) do
+        (hidden, none, [("sent", 19)], [0]) do
       throwError "the rejected logged run is wrong: {summary false 7 19 hidden []}"
 
-/-! A persistent counter starting at 7 records three requests and ends at 10. The actual
+/-! A persistent counter starting at 7 answers the prover's one request and ends at 8. The actual
 private output remains arbitrary and is retained by the logged outcome. -/
 example (hidden : Nat) :
     (fun result => (result.output.1.2.1, result.state, result.trace)) <$>
       (counter 7 pairChallenges).run
         ((pairVerifier true).runWithLog () (fun _ => 7) (pairProver [] 11 hidden)) =
-    pure (hidden, 10, [⟨.inl 0, (8 : Nat)⟩, ⟨.inl 1, (9 : Nat)⟩, ⟨.inl 2, (10 : Nat)⟩]) := by
+    pure (hidden, 8, [⟨.inl 0, (0 : Fin 1)⟩]) := by
   rw [OracleVerifier.runWithLog_eq]
   rfl
-
-/-- Tagged ambient requests with a unique unit response. -/
-abbrev unitAmbient : OracleSpec Nat := Nat →ₒ Unit
-
-/-- The prover makes request 0, sends the pair, and retains its arbitrary private output. -/
-def unitProver (hidden : Nat) : Prover oracleSig unitAmbient pairSend (fun _ => Nat) := do
-  let _ ← liftM (unitAmbient.query 0)
-  pure ⟨(11, hidden), pure hidden⟩
-
-/-- Both verifier effects occur in the final decision, which reads the actual sent oracle. -/
-def unitVerifier :
-    OracleVerifier unitAmbient pairSend Unit (fun _ => Nat) inputs (fun _ => exported) where
-  decide _ p _ := by
-    rcases p with ⟨⟨⟩, ⟨⟩⟩
-    exact do
-      let _ ← liftM ((unitAmbient + pairBundle.spec).query (.inl 1))
-      let sent : Nat ← pathLift unitAmbient inputs (s := pairSend) ⟨⟨⟩, ⟨⟩⟩ (.inl ())
-      let _ ← liftM ((unitAmbient + pairBundle.spec).query (.inl 2))
-      pure sent
-  outputMap _ p _ := by
-    rcases p with ⟨⟨⟩, ⟨⟩⟩
-    exact closeMap
-
-/-- A persistent counter starts at 7 and increments on each unit-response ambient request. -/
-abbrev unitCounter : OracleRuntime []ₒ (unitAmbient + challengeSpec oracleSig pairSend) where
-  State := Nat
-  setup := pure 7
-  handler := ⟨fun
-    | .inl _ => do
-      modify (· + 1)
-      pure ()
-    | .inr c => pure (pairChallenges c)⟩
-
-/-- One runtime execution retains the private output, final count 10 and all three unit answers
-in chronological order. -/
-theorem unit_runtime_trace (hidden : Nat) :
-    (fun result => (result.output.1.2.1, result.state, result.trace)) <$>
-      unitCounter.run (unitVerifier.runWithLog () seven (unitProver hidden)) =
-    pure (hidden, 10, [⟨.inl 0, ()⟩, ⟨.inl 1, ()⟩, ⟨.inl 2, ()⟩]) := by
-  rw [OracleVerifier.runWithLog_eq]
-  rfl
-
-run_cmd do
-  for hidden in [0, 42] do
-    let result := runImport (unitCounter.run (unitVerifier.runWithLog () seven (unitProver hidden)))
-    unless result.output.1.2.1 == hidden && (show Nat from result.state) == 10 do
-      throwError "the unit-response runtime lost the private output or final state"
-    unless result.trace.fst.map (fun e => (e.1, show Unit from e.2)) ==
-        [(0, ()), (1, ()), (2, ())] do
-      throwError "the unit-response runtime changed its requests or answers"
 
 /-! ## Two scalar sends from counter answers -/
 
 /-- The prover sends two scalar oracles. -/
-@[instance_reducible] def sendTwice : OracleProtocol :=
+@[instance_reducible] def sendTwice : OracleProtocolSpec :=
   .liftBind (.oracle Nat OracleInterface.instDefault) (fun _ =>
     .liftBind (.oracle Nat OracleInterface.instDefault) (fun _ => .pure ⟨⟩))
 
 /-- The decision's bundle on the only path of `sendTwice`. -/
 abbrev twiceBundle := pathBundle inputs sendTwice ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩
 
-/-- Decision programs over the ambient and the bundle of `sendTwice`. -/
-abbrev Decision := OptionT (OracleComp (ambient + twiceBundle.spec)) (List Nat)
+/-- Decision programs over the bundle of `sendTwice`. -/
+abbrev Decision := OptionT (OracleComp twiceBundle.spec) (List Nat)
 
 /-- Read the scalar input oracle. -/
-def readInput : OracleComp (ambient + twiceBundle.spec) Nat :=
-  liftM ((ambient + twiceBundle.spec).query (.inr (.inl ⟨(), ()⟩)))
+def readInput : OracleComp twiceBundle.spec Nat :=
+  liftM (twiceBundle.spec.query (.inl ⟨(), ()⟩))
 
 /-- Read the first scalar message oracle. -/
-def readFirst : OracleComp (ambient + twiceBundle.spec) Nat :=
-  pathLift ambient inputs (s := sendTwice) ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩ (.inl ())
+def readFirst : OracleComp twiceBundle.spec Nat :=
+  pathLift inputs (protocol := sendTwice) ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩ (.inl ())
 
 /-- Read the second scalar message oracle. -/
-def readSecond : OracleComp (ambient + twiceBundle.spec) Nat :=
-  pathLift ambient inputs (s := sendTwice) ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩ (.inr (.inl ()))
+def readSecond : OracleComp twiceBundle.spec Nat :=
+  pathLift inputs (protocol := sendTwice) ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩ (.inr (.inl ()))
 
 /-- A verifier on `sendTwice` running a fixed decision program; its outputs are its inputs. -/
 def twiceVerifier (program : Decision) :
-    OracleVerifier ambient sendTwice Unit (fun _ => List Nat) inputs (fun _ => inputs) where
-  decide _ p _ := by
-    rcases p with ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩
+    OracleVerifier sendTwice Unit (List Nat) inputs inputs where
+  verify _ v := by
+    rcases v with ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩
     exact program
-  outputMap _ p _ := OracleMap.fst _ _
+  outputMap _ v := OracleMap.fst _ _
 
 /-- `sendTwice` has no challenges. -/
-def twiceChallenges : QueryImpl (challengeSpec oracleSig sendTwice) Id where
+def twiceChallenges : QueryImpl (challengeSpec oracleRoles sendTwice) Id where
   toFun
   | ⟨.inl _, h⟩ => nomatch h
   | ⟨.inr ⟨_, .inl _⟩, h⟩ => nomatch h
   | ⟨.inr ⟨_, .inr ⟨_, n⟩⟩, _⟩ => n.elim
 
 /-- Name and answer of each decision log entry on `sendTwice`. -/
-def describeTwice (p : FreeM.Path sendTwice) :
-    QueryLog (ambient + (pathBundle inputs sendTwice p).spec) →
-      List (String × Nat) := by
-  rcases p with ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩
+def describeTwice (path : FreeM.Path sendTwice) :
+    QueryLog (pathBundle inputs sendTwice path).spec → List (String × Nat) := by
+  rcases path with ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩
   exact List.map fun
-    | ⟨.inl n, _⟩ => ("tag", n)
-    | ⟨.inr (.inl ⟨_, _⟩), a⟩ => ("input", show Nat from a)
-    | ⟨.inr (.inr (.inl _)), a⟩ => ("first", show Nat from a)
-    | ⟨.inr (.inr (.inr (.inl _))), a⟩ => ("second", show Nat from a)
-    | ⟨.inr (.inr (.inr (.inr n))), _⟩ => n.elim
+    | ⟨.inl ⟨_, _⟩, a⟩ => ("input", show Nat from a)
+    | ⟨.inr (.inl _), a⟩ => ("first", show Nat from a)
+    | ⟨.inr (.inr (.inl _)), a⟩ => ("second", show Nat from a)
+    | ⟨.inr (.inr (.inr n)), _⟩ => n.elim
 
 /-- The decision reads the first message, the input, then the second message twice. -/
 def readAll : Decision := do
@@ -413,26 +281,26 @@ def readAll : Decision := do
   pure [first, input, second, again]
 
 /-- A prover sending 11 and 19. -/
-def constantProver : Prover oracleSig ambient sendTwice (fun _ => Unit) :=
+def constantProver : OracleProverStrategy unifSpec sendTwice (fun _ => Unit) :=
   pure ⟨(11 : Nat), pure ⟨(19 : Nat), pure ()⟩⟩
 
 /-! The final decision queries the first send, input, and second send twice, in that order.
 This does not assert a source query between the sends. -/
 example : describeTwice _ ((simulateQ (logger twiceChallenges)
-    ((twiceVerifier readAll).runWithLog () seven constantProver)).run []).1.2.2 =
+    ((twiceVerifier readAll).runWithLog () seven constantProver)).run []).1.2 =
     [("first", 11), ("input", 7), ("second", 19), ("second", 19)] := rfl
 
 /-- A private output whose type depends on the first message actually sent. -/
-abbrev firstOut (tr : Transcript oracleSig sendTwice) := Fin (Nat.succ (show Nat from tr.1))
+abbrev firstOut (tr : OracleTranscript sendTwice) := Fin (Nat.succ (show Nat from tr.1))
 
-/-- The prover makes the `setup` queries, then sends the counter's answers to queries 1 and 2.
+/-- The prover makes the `setup` requests, then sends the counter's answers to requests 10 and 20.
 Its private output is `0 : Fin (first + 1)`. -/
-def counterProver (setup : List Nat) : Prover oracleSig ambient sendTwice firstOut := do
-  for t in setup do let _ ← liftM (ambient.query t)
-  let first : Nat ← liftM (ambient.query 1)
-  pure ⟨first, do
-    let second : Nat ← liftM (ambient.query 2)
-    pure ⟨second, pure ⟨0, Nat.zero_lt_succ first⟩⟩⟩
+def counterProver (setup : List Nat) : OracleProverStrategy unifSpec sendTwice firstOut := do
+  for t in setup do let _ ← request t
+  let first ← request 10
+  pure ⟨first.val, do
+    let second ← request 20
+    pure ⟨second.val, pure ⟨0, Nat.zero_lt_succ first.val⟩⟩⟩
 
 /-- The decision reads both messages in order. -/
 def readBoth : Decision := do
@@ -443,161 +311,164 @@ def readBoth : Decision := do
 /-- Claim, private output, decision log, final count and full trace of a counter execution. -/
 def counterSummary (setup : List Nat) :=
   (fun result => (result.output.1.2.2.map (·.1), result.output.1.2.1.val,
-      describeTwice _ result.output.2.2, result.state, result.trace)) <$>
+      describeTwice _ result.output.2, result.state, result.trace)) <$>
     (counter 0 twiceChallenges).run
       ((twiceVerifier readBoth).runWithLog () seven (counterProver setup))
 
 /-! Setup and two sends share one persistent counter. The sends are its actual answers, and
 the private output type depends on the first send. Omitting setup removes exactly one request. -/
-example : counterSummary [0] = pure (some [2, 3], 0, [("first", 2), ("second", 3)], 3,
-    [⟨.inl 0, (1 : Nat)⟩, ⟨.inl 1, (2 : Nat)⟩, ⟨.inl 2, (3 : Nat)⟩]) := rfl
+example : counterSummary [5] = pure (some [2, 3], 0, [("first", 2), ("second", 3)], 3,
+    [⟨.inl 5, (1 : Fin 6)⟩, ⟨.inl 10, (2 : Fin 11)⟩, ⟨.inl 20, (3 : Fin 21)⟩]) := rfl
 
 example : counterSummary [] = pure (some [1, 2], 0, [("first", 1), ("second", 2)], 2,
-    [⟨.inl 1, (1 : Nat)⟩, ⟨.inl 2, (2 : Nat)⟩]) := rfl
+    [⟨.inl 10, (1 : Fin 11)⟩, ⟨.inl 20, (2 : Fin 21)⟩]) := rfl
 
 -- Executable samples: the sends are the counter's answers, as the trace shows.
 run_cmd do
-  let (claim, out, log, state, trace) := runImport (counterSummary [0])
+  let (claim, out, log, state, trace) := runImport (counterSummary [5])
   unless claim == some [2, 3] && out == 0 && log == [("first", 2), ("second", 3)] && state == 3 do
     throwError "the counter execution is wrong"
-  unless trace.fst.map (fun e => (e.1, show Nat from e.2)) == [(0, 1), (1, 2), (2, 3)] do
+  unless trace.length == 3 &&
+      trace.fst.map (fun e => (e.1, e.2.val)) == [(5, 1), (10, 2), (20, 3)] do
     throwError "the counter trace is wrong"
 
 /-! ## A public message, a challenge and an oracle send -/
 
 /-- The prover sends a public bit, receives a challenge bit, then sends a scalar oracle. -/
-@[instance_reducible] def mixed : OracleProtocol :=
+@[instance_reducible] def mixed : OracleProtocolSpec :=
   .liftBind (.message Bool) (fun _ => .liftBind (.challenge Bool) (fun _ =>
     .liftBind (.oracle Nat OracleInterface.instDefault) (fun _ => .pure ⟨⟩)))
 
-/-- The prover records 9, 9 and 1 before the message, 4 before the challenge and 5 after it. -/
-def mixedProver : Prover oracleSig ambient mixed (fun _ => Nat) := do
-  for t in [9, 9, 1] do let _ ← liftM (ambient.query t)
+/-- The prover requests 9, 9 and 1 before the message, 4 before the challenge and 5 after it. -/
+def mixedProver : OracleProverStrategy unifSpec mixed (fun _ => Nat) := do
+  for t in [9, 9, 1] do let _ ← request t
   pure ⟨true, do
-    let _ ← liftM (ambient.query 4)
+    let _ ← request 4
     pure fun c => do
-      let _ ← liftM (ambient.query 5)
+      let _ ← request 5
       pure ⟨(if (show Bool from c) then 11 else 0 : Nat), pure 0⟩⟩
 
-/-- The decision records 2 and 3, reads the oracle, then records 6 and 7. -/
+/-- The decision reads the oracle sent after the challenge. -/
 def mixedVerifier :
-    OracleVerifier ambient mixed Unit (fun _ => List Nat) inputs (fun _ => inputs) where
-  decide _ p _ := by
-    rcases p with ⟨b, c, ⟨⟩, ⟨⟩⟩
+    OracleVerifier mixed Unit (List Nat) inputs inputs where
+  verify _ v := by
+    rcases v with ⟨b, _, ⟨⟩, ⟨⟩⟩
+    change OptionT (OracleComp (pathBundle inputs mixed ⟨b, ⟨⟩, ⟨⟩, ⟨⟩⟩).spec) (List Nat)
     exact do
-      for t in [2, 3] do
-        let _ ← liftM (OracleSpec.query (spec :=
-          ambient + (pathBundle inputs mixed ⟨b, c, ⟨⟩, ⟨⟩⟩).spec) (.inl t))
-      let sent : Nat ← pathLift ambient inputs (s := mixed) ⟨b, c, ⟨⟩, ⟨⟩⟩ (.inl ())
-      for t in [6, 7] do
-        let _ ← liftM (OracleSpec.query (spec :=
-          ambient + (pathBundle inputs mixed ⟨b, c, ⟨⟩, ⟨⟩⟩).spec) (.inl t))
+      let sent : Nat ← pathLift inputs (protocol := mixed) ⟨b, ⟨⟩, ⟨⟩, ⟨⟩⟩ (.inl ())
       pure [sent]
-  outputMap _ p _ := OracleMap.fst _ _
+  outputMap _ v := OracleMap.fst _ _
 
 /-- The challenge bit is `true`. -/
-def mixedChallenges : QueryImpl (challengeSpec oracleSig mixed) Id where
+def mixedChallenges : QueryImpl (challengeSpec oracleRoles mixed) Id where
   toFun
   | ⟨.inl _, h⟩ => nomatch h
   | ⟨.inr ⟨_, .inl _⟩, _⟩ => pure true
   | ⟨.inr ⟨_, .inr ⟨_, .inl _⟩⟩, h⟩ => nomatch h
   | ⟨.inr ⟨_, .inr ⟨_, .inr ⟨_, n⟩⟩⟩, _⟩ => n.elim
 
-/-- A runtime whose state appends the digit `tag + 1` for each ambient query, answering with the
+/-- A runtime whose state appends the digit `tag + 1` for each request, answering with the
 tag. -/
-abbrev digits (draw : QueryImpl (challengeSpec oracleSig mixed) Id) :
-    OracleRuntime []ₒ (ambient + challengeSpec oracleSig mixed) where
+abbrev digits (draw : QueryImpl (challengeSpec oracleRoles mixed) Id) :
+    StatefulOracle ([]ₒ : OracleSpec.{0, 0} PEmpty)
+      (unifSpec + challengeSpec oracleRoles mixed) where
   State := Nat
-  setup := pure 1
-  handler := ⟨fun
-    | .inl n => do modify (· * 10 + n + 1); pure n
+  init := pure 1
+  impl := ⟨fun
+    | .inl n => do modify (· * 10 + n + 1); pure (Fin.last n)
     | .inr c => pure (draw c)⟩
 
 /-! Additional passive scheduling coverage. The produced trace distinguishes the challenge
-from ambient requests, and the state records the order of all ambient effects. -/
+from the requests, and the state records the order of all requests. -/
 run_cmd do
   let result := runImport ((digits mixedChallenges).run
     (mixedVerifier.runWithLog () seven mixedProver))
-  unless result.trace.fst.map (·.1) == [9, 9, 1, 4, 5, 2, 3, 6, 7] do
+  unless result.trace.fst.map (·.1) == [9, 9, 1, 4, 5] do
     throwError "the surface trace is wrong: {result.trace.fst.map (·.1)}"
-  unless result.trace.length == 10 do throwError "the challenge draw is missing from the trace"
-  unless (show Nat from result.state) == 2102563478 do
+  unless result.trace.length == 6 do throwError "the challenge draw is missing from the trace"
+  unless (show Nat from result.state) == 210256 do
     throwError "the runtime state is wrong: {(show Nat from result.state)}"
   unless result.output.1.2.2.map (·.1) == some [11] do
     throwError "the decision did not read the oracle sent after the challenge"
 
 /-- The public announcement, challenge receive, oracle send and private final output all
 remain present when the verifier is passive. Equal setup requests remain separate effects. -/
-def moveProver : Prover oracleSig ambient mixed (fun _ => Nat) := do
-  let _ ← liftM (ambient.query 9)
-  let _ ← liftM (ambient.query 9)
-  let _ ← liftM (ambient.query 1)
+def moveProver : OracleProverStrategy unifSpec mixed (fun _ => Nat) := do
+  let _ ← request 9
+  let _ ← request 9
+  let _ ← request 1
   pure ⟨true, do
-    let _ ← liftM (ambient.query 4)
+    let _ ← request 4
     pure fun _ => do
-      let _ ← liftM (ambient.query 5)
+      let _ ← request 5
       pure ⟨(17 : Nat), pure 23⟩⟩
 
-/-- The decision keeps both former reception effects at the decision entry. -/
+/-- The decision reads the sent oracle twice and claims 31. -/
 def moveVerifier :
-    OracleVerifier ambient mixed Unit (fun _ => Nat) inputs (fun _ => exported) where
-  decide _ _ _ := do
-    for tag in [2, 3, 6, 7] do
-      let _ ← liftM (ambient.query tag)
-    pure 31
-  outputMap _ _ _ := OracleMap.fst _ _
+    OracleVerifier mixed Unit Nat inputs exported where
+  verify _ v := by
+    rcases v with ⟨b, _, ⟨⟩, ⟨⟩⟩
+    change OptionT (OracleComp (pathBundle inputs mixed ⟨b, ⟨⟩, ⟨⟩, ⟨⟩⟩).spec) Nat
+    exact do
+      let _ : Nat ← pathLift inputs (protocol := mixed) ⟨b, ⟨⟩, ⟨⟩, ⟨⟩⟩ (.inl ())
+      let _ : Nat ← pathLift inputs (protocol := mixed) ⟨b, ⟨⟩, ⟨⟩, ⟨⟩⟩ (.inl ())
+      pure 31
+  outputMap _ _ := OracleMap.fst _ _
 
-/-- The summary reads the prover's and the verifier's query logs, the whole transcript, the
-private output and the verdict, together with the noncommutative runtime state. No querier is
-passed as an argument. -/
+/-- The summary reads the requests from the runtime trace, the length of the decision log, the
+whole transcript, the private output and the verdict, together with the noncommutative runtime
+state. No querier is passed as an argument. -/
 def moveSummary :=
   (fun result =>
     let tr := result.output.1.1
-    (result.output.2.1.map (·.1), result.output.2.2.fst.map (·.1),
+    (result.trace.fst.map (·.1), result.output.2.length,
       tr.1, tr.2.1, tr.2.2.1, result.output.1.2.1,
       result.output.1.2.2.map (·.1), result.state)) <$>
     (digits mixedChallenges).run (moveVerifier.runWithLog () seven moveProver)
 
-/-- The prover's and the verifier's logs keep the multiplicity of setup queries and all actions.
-The transcript keeps both public directions and the final oracle message. The accumulator shows the
-order of their effects. -/
+/-- The runtime trace keeps the multiplicity of the setup requests and all later requests, and the
+decision log keeps both reads. The transcript keeps both public directions and the final oracle
+message. The accumulator shows the order of the requests. -/
 theorem move_summary_contract : moveSummary =
-    pure ([9, 9, 1, 4, 5], [2, 3, 6, 7], true, true, (17 : Nat), 23, some 31, 2102563478) := by
+    pure ([9, 9, 1, 4, 5], 2, true, true, (17 : Nat), 23, some 31, 210256) := by
   kernel_rfl
 
 /-- A public announcement, an oracle send, a challenge and a final oracle send. -/
-@[instance_reducible] def schedule : OracleProtocol :=
+@[instance_reducible] def schedule : OracleProtocolSpec :=
   .liftBind (.message Bool) (fun _ =>
     .liftBind (.oracle (Nat × Nat) firstInterface) (fun _ =>
       .liftBind (.challenge Nat) (fun _ =>
         .liftBind (.oracle (Nat × Nat) firstInterface) (fun _ => .pure ⟨⟩))))
 
 /-- The prover preserves the concrete sends and private output across the sampled challenge. -/
-def scheduleProver (hidden : Nat) : Prover oracleSig ambient schedule (fun _ => Nat × Nat) := do
-  let _ ← liftM (ambient.query 0)
+def scheduleProver (hidden : Nat) :
+    OracleProverStrategy unifSpec schedule (fun _ => Nat × Nat) := do
+  let _ ← request 0
   pure ⟨true, do
-    let _ ← liftM (ambient.query 1)
+    let _ ← request 1
     pure ⟨(11, hidden), pure fun challenge => do
-      let _ ← liftM (ambient.query 4)
+      let _ ← request 4
       pure ⟨((show Nat from challenge) + 1, 99), pure (777, hidden)⟩⟩⟩
 
 /-- The final decision reads the last message, after all sends and challenge receives. -/
-def scheduleVerifier : OracleVerifier ambient schedule Unit (fun _ => Nat) inputs
-    (fun _ => exported) where
-  decide _ p view := by
-    rcases p with ⟨b, ⟨⟨⟩, ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩⟩⟩
+def scheduleVerifier : OracleVerifier schedule Unit Nat inputs
+    exported where
+  verify _ view := by
+    rcases view with ⟨b, ⟨⟨⟩, ⟨challenge, ⟨⟨⟩, ⟨⟩⟩⟩⟩⟩
+    change OptionT (OracleComp (pathBundle inputs schedule
+      ⟨b, ⟨⟨⟩, ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩⟩⟩).spec) Nat
     exact do
-      let _ ← liftM (ambient.query 3)
-      let last : Nat ← pathLift ambient inputs (s := schedule)
+      let last : Nat ← pathLift inputs (protocol := schedule)
         ⟨b, ⟨⟨⟩, ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩⟩⟩ (.inr (.inl ()))
-      pure (if (show Bool from b) then last + (show Nat from view.val.2.2.1) else 0)
-  outputMap _ _ _ := OracleMap.fst _ _
+      pure (if (show Bool from b) then last + (show Nat from challenge) else 0)
+  outputMap _ _ := OracleMap.fst _ _
 
-/-- The challenge service records both parts of its draw, without reading the bundle. -/
-def scheduleHandler : QueryImpl (ambient + challengeSpec oracleSig schedule)
+/-- The handler records each request tag, and the challenge service records both parts of its
+draw, without reading the bundle. -/
+def scheduleHandler : QueryImpl (unifSpec + challengeSpec oracleRoles schedule)
     (StateM (List Nat)) where
   toFun
-  | .inl tag => do modify (· ++ [tag]); pure tag
+  | .inl tag => do modify (· ++ [tag]); pure (Fin.last tag)
   | .inr ⟨.inl _, h⟩ => nomatch h
   | .inr ⟨.inr ⟨_, .inl _⟩, h⟩ => nomatch h
   | .inr ⟨.inr ⟨_, .inr ⟨_, .inl _⟩⟩, _⟩ => do
@@ -606,24 +477,24 @@ def scheduleHandler : QueryImpl (ambient + challengeSpec oracleSig schedule)
   | .inr ⟨.inr ⟨_, .inr ⟨_, .inr ⟨_, .inl _⟩⟩⟩, h⟩ => nomatch h
   | .inr ⟨.inr ⟨_, .inr ⟨_, .inr ⟨_, .inr ⟨_, n⟩⟩⟩⟩, _⟩ => n.elim
 
-/-- The six-tag passive trace covers a public send, an oracle send, one challenge draw, the
-receive continuation and the final decision. Tags 5 and 2 both come from that one draw. The test
-also checks the private output and the final answer. -/
+/-- The five-tag passive trace covers a public send, an oracle send, one challenge draw and the
+receive continuation. Tags 5 and 2 both come from that one draw. The test also checks the private
+output and the final answer. -/
 theorem full_schedule (hidden : Nat) :
     (fun z => (z.1.1.2.1, z.1.1.2.2.map (·.1), z.2))
       ((simulateQ scheduleHandler (scheduleVerifier.runWithLog () seven
         (scheduleProver hidden))).run []) =
-      ((777, hidden), some 37, [0, 1, 5, 2, 4, 3]) := by
+      ((777, hidden), some 37, [0, 1, 5, 2, 4]) := by
   kernel_rfl
 
 /-! ## Composition -/
 
 /-- The prover sends one scalar oracle. -/
-@[instance_reducible] def single : OracleProtocol :=
+@[instance_reducible] def single : OracleProtocolSpec :=
   .liftBind (.oracle Nat OracleInterface.instDefault) (fun _ => .pure ⟨⟩)
 
 /-- Two consecutive scalar oracle sends. -/
-abbrev pair : OracleProtocol := single.append (fun _ => single)
+abbrev pair : OracleProtocolSpec := single.append (fun _ => single)
 
 /-- The prefix bundle on the only path of `single`. -/
 abbrev prefixBundle := pathBundle inputs single ⟨⟨⟩, ⟨⟩⟩
@@ -644,106 +515,103 @@ def messageExport : OracleMap prefixBundle exported :=
     law := fun _ _ => rfl }
 
 /-- A prefix verifier with a fixed decision program and export. -/
-def prefixVerifier (program : OptionT (OracleComp (ambient + prefixBundle.spec)) Nat)
+def prefixVerifier (program : OptionT (OracleComp prefixBundle.spec) Nat)
     (exportMap : OracleMap prefixBundle exported) :
-    OracleVerifier ambient single Unit (fun _ => Nat) inputs (fun _ => exported) where
-  decide _ p _ := by
-    rcases p with ⟨⟨⟩, ⟨⟩⟩
+    OracleVerifier single Unit Nat inputs exported where
+  verify _ v := by
+    rcases v with ⟨⟨⟩, ⟨⟩⟩
     exact program
-  outputMap _ p _ := by
-    rcases p with ⟨⟨⟩, ⟨⟩⟩
+  outputMap _ v := by
+    rcases v with ⟨⟨⟩, ⟨⟩⟩
     exact exportMap
 
 /-- The prefix decision reads its message. -/
-def readPrefix : OptionT (OracleComp (ambient + prefixBundle.spec)) Nat :=
-  liftM (pathLift ambient inputs (s := single) ⟨⟨⟩, ⟨⟩⟩ (.inl ()))
+def readPrefix : OptionT (OracleComp prefixBundle.spec) Nat :=
+  liftM (pathLift inputs (protocol := single) ⟨⟨⟩, ⟨⟩⟩ (.inl ()))
 
 /-- The suffix bundle on the only path of `single`. -/
 abbrev suffixBundle := pathBundle exported single ⟨⟨⟩, ⟨⟩⟩
 
-/-- The suffix records 3, reads the export and its own message, and claims their sum plus the
-statement. -/
+/-- The suffix reads the export and its own message, and claims their sum plus the statement. -/
 def suffixVerifier :
-    OracleVerifier ambient single Nat (fun _ => Nat) exported (fun _ => exported) where
-  decide stmt p _ := by
-    rcases p with ⟨⟨⟩, ⟨⟩⟩
+    OracleVerifier single Nat Nat exported exported where
+  verify stmt v := by
+    rcases v with ⟨⟨⟩, ⟨⟩⟩
+    change OptionT (OracleComp suffixBundle.spec) Nat
     exact do
-      let _ ← liftM ((ambient + suffixBundle.spec).query (.inl 3))
-      let e : Nat ← liftM ((ambient + suffixBundle.spec).query (.inr (.inl ⟨(), ()⟩)))
-      let m : Nat ← pathLift ambient exported (s := single) ⟨⟨⟩, ⟨⟩⟩ (.inl ())
+      let e : Nat ← liftM (suffixBundle.spec.query (.inl ⟨(), ()⟩))
+      let m : Nat ← pathLift exported (protocol := single) ⟨⟨⟩, ⟨⟩⟩ (.inl ())
       pure (stmt + e + m)
-  outputMap _ p _ := OracleMap.fst _ _
+  outputMap _ v := OracleMap.fst _ _
 
 /-- The composite output map is the suffix output map after `suffixRoute`. -/
-def compatible (V : OracleVerifier ambient single Unit (fun _ => Nat) inputs (fun _ => exported)) :
+def compatible (V : OracleVerifier single Unit Nat inputs exported) :
     OracleVerifier.OutputCompatibility V (fun _ => suffixVerifier) where
-  outputMap stmt p v :=
-    (suffixVerifier.outputMap 0 (Path.split single (fun _ => single) p).2
-      (View.split single (fun _ => single) p v).2).comp (OracleVerifier.suffixRoute V stmt p v)
-  agrees _ _ _ _ _ _ := rfl
+  outputMap stmt v :=
+    (suffixVerifier.outputMap 0 (Generic.Transcript.split single (fun _ => single) v).2).comp
+      (OracleVerifier.suffixRoute V stmt v)
+  agrees _ _ _ _ _ := rfl
 
 /-- Append the suffix verifier using its routed output map. -/
-def composed (V : OracleVerifier ambient single Unit (fun _ => Nat) inputs (fun _ => exported)) :=
+def composed (V : OracleVerifier single Unit Nat inputs exported) :=
   V.append (fun _ => suffixVerifier) (compatible V)
 
-/-- The prover sends the counter's answers to queries 1 and 2, keeping `out` as private output. -/
-def appendProver (out : Nat) : Prover oracleSig ambient pair (fun _ => Nat) :=
-  Prover.append (s₂ := fun _ => single)
-    (do let first : Nat ← liftM (ambient.query 1); pure ⟨first, pure out⟩)
+/-- The prover sends the counter's answers to requests 1 and 2, keeping `out` as private output. -/
+def appendProver (out : Nat) : OracleProverStrategy unifSpec pair (fun _ => Nat) :=
+  Generic.ProverStrategy.append (s₂ := fun _ => single)
+    (do let first ← request 1; pure ⟨first.val, pure out⟩)
     (fun _ memory => pure do
-      let second : Nat ← liftM (ambient.query 2)
-      pure ⟨second, pure memory⟩)
+      let second ← request 2
+      pure ⟨second.val, pure memory⟩)
 
 /-- `pair` has no challenges. -/
-def appendChallenges : QueryImpl (challengeSpec oracleSig pair) Id where
+def appendChallenges : QueryImpl (challengeSpec oracleRoles pair) Id where
   toFun
   | ⟨.inl _, h⟩ => nomatch h
   | ⟨.inr ⟨_, .inl _⟩, h⟩ => nomatch h
   | ⟨.inr ⟨_, .inr ⟨_, n⟩⟩, _⟩ => n.elim
 
 /-- Name and answer of each composite decision log entry. -/
-def describeAppend (p : FreeM.Path pair) :
-    QueryLog (ambient + (pathBundle inputs pair p).spec) →
-      List (String × Nat) := by
-  rcases p with ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩
+def describeAppend (path : FreeM.Path pair) :
+    QueryLog (pathBundle inputs pair path).spec → List (String × Nat) := by
+  rcases path with ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩
   exact List.map fun
-    | ⟨.inl n, _⟩ => ("tag", n)
-    | ⟨.inr (.inl ⟨_, _⟩), a⟩ => ("input", show Nat from a)
-    | ⟨.inr (.inr (.inl _)), a⟩ => ("prefix", show Nat from a)
-    | ⟨.inr (.inr (.inr (.inl _))), a⟩ => ("suffix", show Nat from a)
-    | ⟨.inr (.inr (.inr (.inr n))), _⟩ => n.elim
+    | ⟨.inl ⟨_, _⟩, a⟩ => ("input", show Nat from a)
+    | ⟨.inr (.inl _), a⟩ => ("prefix", show Nat from a)
+    | ⟨.inr (.inr (.inl _)), a⟩ => ("suffix", show Nat from a)
+    | ⟨.inr (.inr (.inr n)), _⟩ => n.elim
 
 /-- Private output, claim with output data, decision log, final count and full trace. -/
 def appendSummary
-    (V : OracleVerifier ambient single Unit (fun _ => Nat) inputs (fun _ => exported))
+    (V : OracleVerifier single Unit Nat inputs exported)
     (out : Nat) :=
   (fun result => (result.output.1.2.1, result.output.1.2.2.map (fun r => (r.1, r.2 ())),
-      describeAppend _ result.output.2.2, result.state, result.trace)) <$>
-    (counter 0 appendChallenges).run ((composed V).runWithLog () seven (appendProver out))
+      describeAppend _ result.output.2, result.state, result.trace)) <$>
+    (counter 0 appendChallenges).run
+      ((composed V).runWithLog () seven (appendProver out))
 
 /-! The composite decision reads the exported input and prefix message, followed by the
 suffix message. The returned data is the export of those same bundles. -/
 example (secret : Nat) : appendSummary (prefixVerifier (pure 0) sumExport) secret =
-    pure (secret, some (10, 8), [("tag", 3), ("input", 7), ("prefix", 1), ("suffix", 2)], 3,
-      [⟨.inl 1, (1 : Nat)⟩, ⟨.inl 2, (2 : Nat)⟩, ⟨.inl 3, (3 : Nat)⟩]) := by
+    pure (secret, some (10, 8), [("input", 7), ("prefix", 1), ("suffix", 2)], 2,
+      [⟨.inl 1, (1 : Fin 2)⟩, ⟨.inl 2, (2 : Fin 3)⟩]) := by
   kernel_rfl
 
 /-! Additional QueryBounds execution coverage: the input is a slot of an indexed bundle.
 Composition is `OracleVerifier.append`. The prefix reads its message and exports it; the suffix's
 export query reads the prefix message again. The log keeps the repeat:
-`[prefix 1, tag 3, prefix 1, suffix 2]`, the claim is `1 + 1 + 2 = 4` and the private output is 3.
--/
+`[prefix 1, prefix 1, suffix 2]`, the claim is `1 + 1 + 2 = 4` and the private output is 3. -/
 example : appendSummary (prefixVerifier readPrefix messageExport) 3 =
-    pure (3, some (4, 1), [("prefix", 1), ("tag", 3), ("prefix", 1), ("suffix", 2)], 3,
-      [⟨.inl 1, (1 : Nat)⟩, ⟨.inl 2, (2 : Nat)⟩, ⟨.inl 3, (3 : Nat)⟩]) := rfl
+    pure (3, some (4, 1), [("prefix", 1), ("prefix", 1), ("suffix", 2)], 2,
+      [⟨.inl 1, (1 : Fin 2)⟩, ⟨.inl 2, (2 : Fin 3)⟩]) := rfl
 
 -- Executable samples of the composed rows.
 run_cmd do
   for secret in [0, 13] do
     let (out, claim, log, state, _) := runImport (appendSummary (prefixVerifier (pure 0) sumExport)
       secret)
-    unless out == secret && claim == some (10, 8) && state == 3 &&
-        log == [("tag", 3), ("input", 7), ("prefix", 1), ("suffix", 2)] do
+    unless out == secret && claim == some (10, 8) && state == 2 &&
+        log == [("input", 7), ("prefix", 1), ("suffix", 2)] do
       throwError "the composed counter execution is wrong: {log}"
 
 /-- Data of the prefix bundle: input 7 and message 1. -/
@@ -771,70 +639,92 @@ example : (fun z => (z.1, z.2.map nameEntry)) (simulateQ answerPrefix
   rw [← OracleComp.withQueryLog_simulateQ]
   rfl
 
+
 /-! ## The hidden-bit runtime
 
-The fixture is `ArkLibTest.Interactive.Oracle.HiddenBitFixture`. -/
+The fixture is `ArkLibTest.Interactive.Oracle.HiddenBitFixture`. A logged run plays a prover over
+the private coins, so the logged runs below use a prover that makes no request and a runtime that
+answers coin queries with 0 and the reveal challenge with its hidden bit. The runs through the
+fixture's own runtime `bitRuntime`, whose prover may request the hidden bit, are unlogged. -/
 
 open Interactive.HiddenBitFixture
 
-/-! The logged guessing run retains the actual ambient history and charge, with the
-challenge recorded separately in the full surface trace. -/
+/-- `guessProver` as a prover over the private coins: it commits to `guess` and keeps `secret`. -/
+def coinGuessProver (guess : Bool) (secret : Nat) :
+    OracleProverStrategy unifSpec bitCombined (fun _ => Nat) :=
+  Generic.ProverStrategy.append (s₂ := fun _ => bitSecond) (pure fun _ => pure secret)
+    (fun _ memory => pure (pure ⟨guess, pure fun _ => pure memory⟩))
+
+/-- The coin surface of a logged hidden-bit run. -/
+abbrev coinFull := unifSpec + challengeSpec oracleRoles bitCombined
+
+/-- Setup samples the hidden bit. Coin queries are answered with 0, and the reveal challenge
+answers the hidden bit. -/
+abbrev coinRuntime : StatefulOracle coinSpec coinFull where
+  State := Bool
+  init := liftM (coinSpec.query ())
+  impl := ⟨fun
+    | .inl n => fun hidden => pure (⟨0, Nat.succ_pos n⟩, hidden)
+    | .inr c => fun hidden => pure (bitChallenges hidden c, hidden)⟩
+
+/-- The `Unit` challenge query of a logged run. -/
+def coinChallengeEntry : coinFull.Domain := .inr ⟨.inl ⟨⟩, rfl⟩
+
+/-- The reveal challenge query of a logged run, after the guess `guess`. -/
+def coinRevealEntry (guess : Bool) : coinFull.Domain :=
+  .inr ⟨.inr ⟨(), .inr ⟨guess, .inl ⟨⟩⟩⟩, rfl⟩
+
+/-! The logged guessing run keeps the hidden bit as the final state. The trace has the two
+challenge draws, the second answered by the hidden bit, and the decision log has the prefix's
+input read and the suffix's pad read. -/
 example (guess : Bool) (secret : Nat) :
-    (fun result => (result.state, result.trace, bitCharge result.trace.fst)) <$>
-      bitRuntime.run (bitVerifier.runWithLog () falseData (guessProver guess secret)) =
-    (fun hidden => ((hidden, 2),
-      ([⟨challengeEntry, ()⟩, ⟨.inl false, false⟩, ⟨.inl true, hidden⟩] : QueryLog bitFull), 4))
+    (fun result => (result.state, result.trace, result.output.2.length)) <$>
+      coinRuntime.run (bitVerifier.runWithLog () falseData (coinGuessProver guess secret)) =
+    (fun hidden => (hidden,
+      ([⟨coinChallengeEntry, ()⟩, ⟨coinRevealEntry guess, hidden⟩] : QueryLog coinFull), 2))
       <$> (coinSpec.query () : OracleComp coinSpec Bool) := by
   kernel_rfl
 
-/-! The informed prover reveals the hidden bit at the seam, before the final decisions.
-Its actual ordered history has charge 7 and is not a dummy-before-reveal history. -/
-example (secret : Nat) :
-    (fun result => (result.state, result.trace, bitCharge result.trace.fst)) <$>
-      bitRuntime.run (bitVerifier.runWithLog () falseData (informedProver secret)) =
-    (fun hidden => ((hidden, 3),
-      ([⟨challengeEntry, ()⟩, ⟨.inl true, hidden⟩, ⟨.inl false, false⟩, ⟨.inl true, hidden⟩] :
-        QueryLog bitFull), 7)) <$> (coinSpec.query () : OracleComp coinSpec Bool) := by
-  kernel_rfl
-
-/-- Ambient requests of the composed run, as full-surface queries. -/
-def toFull : QueryImpl bitAmbient (OracleComp bitFull) := (QueryImpl.id' bitFull).restrictLeft
+/-- Prover requests of the composed run, as full-surface queries. -/
+def toFull : QueryImpl bitRequests (OracleComp bitFull) := (QueryImpl.id' bitFull).restrictLeft
 
 /-- Challenge draws of the composed run, as full-surface queries. -/
-def fullDraw : (c : ChallengeNode oracleSig bitCombined) →
-    OracleComp bitFull (challengeSpec oracleSig bitCombined c) :=
+def fullDraw : (c : ChallengeNode oracleRoles bitCombined) →
+    OracleComp bitFull (challengeSpec oracleRoles bitCombined c) :=
   (QueryImpl.id' bitFull).restrictRight
 
 /-- The prefix stage of `OracleVerifier.run_append`: the prefix interaction, ending after the
 seam move. -/
-def boundary (prover : Prover oracleSig bitAmbient bitCombined (fun _ => Nat)) :=
+def boundary (prover : OracleProverStrategy bitRequests bitCombined (fun _ => Nat)) :=
   Interaction.TwoParty.Lens.run bitFirst (Focal.splitPrefix (prover.simulate toFull))
-    (sampler oracleSig bitFirst (prefixDraw oracleSig bitFirst (fun _ => bitSecond) fullDraw))
+    (sampler oracleRoles bitFirst (prefixDraw oracleRoles bitFirst (fun _ => bitSecond) fullDraw))
 
-/-! The split guessing run has the same charged history as the unsplit run. -/
+/-! The split guessing run makes no request. Its charged history is the `Unit` challenge and the
+reveal challenge. -/
 example (guess : Bool) (secret : Nat) :
-    (fun result => (result.state, result.trace, bitCharge result.trace.fst)) <$>
+    (fun result => (result.state, result.trace, bitCharge result.trace)) <$>
       bitRuntime.run (bitVerifier.run () falseData (guessProver guess secret)) =
-    (fun hidden => ((hidden, 2),
-      ([⟨challengeEntry, ()⟩, ⟨.inl false, false⟩, ⟨.inl true, hidden⟩] : QueryLog bitFull), 4))
+    (fun hidden => ((hidden, 0),
+      ([⟨challengeEntry, ()⟩, ⟨revealEntry guess, hidden⟩] : QueryLog bitFull), 3))
       <$> (coinSpec.query () : OracleComp coinSpec Bool) := by
   unfold bitVerifier
   rw [OracleVerifier.run_append]
   kernel_rfl
 
-/-! The split informed run retains the seam revelation before both decisions. -/
+/-! The split informed run keeps the seam request for the hidden bit before the reveal
+challenge, which then follows the guess `hidden`. -/
 example (secret : Nat) :
-    (fun result => (result.state, result.trace, bitCharge result.trace.fst)) <$>
+    (fun result => (result.state, result.trace, bitCharge result.trace)) <$>
       bitRuntime.run (bitVerifier.run () falseData (informedProver secret)) =
-    (fun hidden => ((hidden, 3),
-      ([⟨challengeEntry, ()⟩, ⟨.inl true, hidden⟩, ⟨.inl false, false⟩, ⟨.inl true, hidden⟩] :
-        QueryLog bitFull), 7)) <$> (coinSpec.query () : OracleComp coinSpec Bool) := by
+    (fun hidden => ((hidden, 1),
+      ([⟨challengeEntry, ()⟩, ⟨.inl true, hidden⟩, ⟨revealEntry hidden, hidden⟩] :
+        QueryLog bitFull), 6)) <$> (coinSpec.query () : OracleComp coinSpec Bool) := by
   unfold bitVerifier
   rw [OracleVerifier.run_append]
   kernel_rfl
 
-/-! The reveal sits in the seam move, which `Focal.splitPrefix` places in the prefix stage. At the
-boundary the informed run has state `(hidden, 1)` and trace `[challenge, true ↦ hidden]`. The
+/-! The request sits in the seam move, which `Focal.splitPrefix` places in the prefix stage. At
+the boundary the informed run has state `(hidden, 1)` and trace `[challenge, true ↦ hidden]`. The
 guess run has state `(hidden, 0)` and only the challenge. -/
 example (secret : Nat) :
     (fun result => (result.state, result.trace)) <$>
@@ -855,31 +745,29 @@ example (guess : Bool) (secret : Nat) :
 
 /-- Erasure commutes with handlers whose lawful target monad has a larger universe. -/
 example {m : Type → Type 1} [Monad m] [LawfulMonad m]
-    (handler : QueryImpl bitFull m) (guess : Bool) (secret : Nat) :
+    (handler : QueryImpl coinFull m) (guess : Bool) (secret : Nat) :
     Sigma.fst <$> simulateQ handler
-        (bitVerifier.runWithLog () falseData (guessProver guess secret)) =
-      simulateQ handler (bitVerifier.run () falseData (guessProver guess secret)) :=
+        (bitVerifier.runWithLog () falseData (coinGuessProver guess secret)) =
+      simulateQ handler (bitVerifier.run () falseData (coinGuessProver guess secret)) :=
   OracleVerifier.simulateQ_runWithLog_erase bitVerifier handler () falseData
-    (guessProver guess secret)
+    (coinGuessProver guess secret)
 
-/-- The hidden-bit runtime satisfies logged-run erasure for every guess and secret. -/
+/-- The hidden-bit coin runtime satisfies logged-run erasure for every guess and secret. -/
 example (guess : Bool) (secret : Nat) :
     (fun result => (result.output.1, result.state)) <$>
-        bitRuntime.run (bitVerifier.runWithLog () falseData (guessProver guess secret)) =
-      bitRuntime.setup >>= fun state =>
-        bitRuntime.handler.runState state
-          (bitVerifier.run () falseData (guessProver guess secret)) :=
-  OracleVerifier.runtime_runWithLog_erase bitVerifier bitRuntime () falseData
-    (guessProver guess secret)
+        coinRuntime.run (bitVerifier.runWithLog () falseData (coinGuessProver guess secret)) =
+      coinRuntime.init >>= fun state =>
+        coinRuntime.impl.runState state
+          (bitVerifier.run () falseData (coinGuessProver guess secret)) :=
+  OracleVerifier.runtime_runWithLog_erase bitVerifier coinRuntime ()
+    falseData (coinGuessProver guess secret)
 
 end Interactive.LoggedExecutionTests
 
-/-! The erasure laws, runtime erasure, recoverable final decision, logging after substitution
-and the laws of the queries by move and sent oracles use only the permitted kernel axioms. -/
+/-! The erasure lemmas, runtime erasure, logging after substitution and the lemmas of the queries
+by move and sent oracles use only the permitted kernel axioms. -/
 run_cmd do
-  for decl in [``Interactive.OracleVerifier.runWithLog_fst,
-      ``Interactive.OracleVerifier.map_fst_runWithLog,
-      ``Interactive.OracleVerifier.decideCatching,
+  for decl in [``Interactive.OracleVerifier.map_fst_runWithLog,
       ``Interactive.LoggedExecutionTests.close_optional_ok,
       ``Interactive.OracleVerifier.runtime_runWithLog_erase,
       ``Interactive.OracleVerifier.simulateQ_runWithLog_erase,
@@ -895,12 +783,20 @@ run_cmd do
 
 namespace Interactive.DependentRoutingTests
 
-/-- Observe the logged run with the statement and output oracle selected by its public Boolean.
-The dependent claim is read through that selected oracle interface. -/
+/-- Answer every coin query with 0. The composed run has no challenges. -/
+def zeroCoins : QueryImpl (unifSpec + challengeSpec oracleRoles combined) Id where
+  toFun
+  | .inl n => (⟨0, Nat.succ_pos n⟩ : Fin (n + 1))
+  | .inr ⟨.inl _, h⟩ => nomatch h
+  | .inr ⟨.inr ⟨_, c⟩, _⟩ => c.elim
+
+/-- Observe the logged run with the statement and output oracle tagged by its public Boolean.
+The claim is read after checking its tags against that Boolean. -/
 def loggedObserved (input : Nat) : Bool × Nat × Option (Nat × Nat) :=
-  let obs := (simulateQ noQueries (composite.runWithLog () (fun _ => input) (prover input))).1
-  ((Transcript.path obs.1).1, obs.2.1,
-    obs.2.2.map (readClaim (Transcript.path obs.1)))
+  let obs := (simulateQ zeroCoins
+    (composite.runWithLog () (fun _ => input) (prover (spec := unifSpec) input))).1
+  ((Generic.Transcript.path obs.1).1, obs.2.1,
+    obs.2.2.bind (readClaim (Generic.Transcript.path obs.1)))
 
 /-- Logging retains the unit statement and scalar realization of the zero branch. -/
 example : loggedObserved 0 = (true, 13, some (0, 0)) := rfl
@@ -908,17 +804,16 @@ example : loggedObserved 0 = (true, 13, some (0, 0)) := rfl
 /-- Logging retains the natural statement and pair realization of the nonzero branch. -/
 example : loggedObserved 7 = (false, 29, some (7, 7)) := rfl
 
-/-- Erasing a logged run retains the dependent outcome for every input. -/
+/-- Erasing a logged run retains the tagged outcome for every input. -/
 example (input : Nat) : loggedObserved input = observed input := by
-  have h := OracleVerifier.simulateQ_runWithLog_erase composite noQueries ()
-    (fun _ => input) (prover input)
-  change (simulateQ noQueries (composite.runWithLog () (fun _ => input) (prover input))).1 =
-    simulateQ noQueries (composite.run () (fun _ => input) (prover input)) at h
-  dsimp only [loggedObserved, observed]
-  exact congrArg (fun (obs : Outcome oracleSig combined (fun _ => Nat)
-    (OracleVerifier.Output finalStmt fun p => finalFamily p)) =>
-      ((Transcript.path obs.1).1, obs.2.1,
-    obs.2.2.map (readClaim (Transcript.path obs.1)))) h
+  have h := OracleVerifier.simulateQ_runWithLog_erase composite zeroCoins ()
+    (fun _ => input) (prover (spec := unifSpec) input)
+  dsimp only [loggedObserved]
+  rw [show (simulateQ zeroCoins (composite.runWithLog () (fun _ => input)
+      (prover (spec := unifSpec) input))).1 =
+    simulateQ zeroCoins (composite.run () (fun _ => input) (prover (spec := unifSpec) input))
+    from h]
+  cases input <;> rfl
 
 end Interactive.DependentRoutingTests
 
@@ -926,39 +821,48 @@ end Interactive.DependentRoutingTests
 universe v
 
 /-- Log erasure holds in a lawful target monad with any result universe. -/
-example {ι : Type} {S : Type} {ambient : OracleSpec ι} {s : OracleProtocol}
-    {T : FreeM.Path s → Type} {inputs : OracleBundle}
-    {outputs : FreeM.Path s → OracleBundle}
-    {Out : Transcript oracleSig s → Type} {m : Type → Type v} [Monad m] [LawfulMonad m]
-    (V : OracleVerifier ambient s S T inputs outputs)
-    (handler : QueryImpl (ambient + challengeSpec oracleSig s) m) (stmt : S)
-    (data : inputs.Data) (prover : Prover oracleSig ambient s Out) :
+example {StmtIn : Type} {protocol : OracleProtocolSpec}
+    {StmtOut : Type} {inputOracles : OracleBundle}
+    {outputOracles : OracleBundle}
+    {ProverOut : OracleTranscript protocol → Type} {m : Type → Type v} [Monad m]
+      [LawfulMonad m]
+    (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles)
+    (handler : QueryImpl (unifSpec + challengeSpec oracleRoles protocol) m)
+      (stmt : StmtIn)
+    (data : inputOracles.Data) (prover : OracleProverStrategy unifSpec protocol ProverOut) :
     Sigma.fst <$> simulateQ handler (V.runWithLog stmt data prover) =
       simulateQ handler (V.run stmt data prover) :=
   OracleVerifier.simulateQ_runWithLog_erase V handler stmt data prover
 
 namespace Interactive.LoggedExecutionTests
 
-/-- Read the queries by move from the same stateful scheduling fixture as the aggregate test. -/
+/-- Read the queries by move from the same stateful scheduling fixture as the aggregate test. Each
+entry is summarized by the length of its partial transcript, its role and its number of
+challenge draws. -/
 def queriesByMoveSummary :=
   (fun result =>
     (result.output.withDecision.map (fun entry =>
-      (entry.before.length, entry.role, entry.queries.map (·.1))),
+      (entry.before.length, entry.role, entry.queries.length)),
+      result.output.decisionQueries.length,
       result.output.outcome.2.1, result.output.outcome.2.2.map (·.1), result.state)) <$>
     (digits mixedChallenges).run (moveVerifier.runWithQueriesByMove () seven moveProver)
 
-/-- The passive schedule keeps every move boundary and gives the decision its own entry. -/
+/-- The passive schedule keeps every move boundary and gives the decision its own entry. The
+challenge draw sits in the receiver entry after the message, and the decision's two reads sit in
+its query log. -/
 theorem queries_by_move_contract : queriesByMoveSummary = pure
-    ([(0, .sender, [9, 9, 1]), (0, .receiver, []), (1, .sender, [4]), (1, .receiver, []),
-      (2, .sender, [5]), (2, .receiver, []), (3, .sender, []), (3, .receiver, []),
-      (3, .receiver, [2, 3, 6, 7])], 23, some 31, 2102563478) := by
+    ([(0, .sender, 0), (0, .receiver, 0), (1, .sender, 0), (1, .receiver, 1),
+      (2, .sender, 0), (2, .receiver, 0), (3, .sender, 0), (3, .receiver, 0),
+      (3, .receiver, 0)], 2, 23, some 31, 210256) := by
   kernel_rfl
 
-/-- Answer ambient requests by their tags and use the designated challenge interpreter. -/
-def answerTags {s : OracleProtocol} (draw : QueryImpl (challengeSpec oracleSig s) Id) :
-    QueryImpl (ambient + challengeSpec oracleSig s) Id where
+/-- Answer each coin query with its tag and use the designated challenge interpreter. -/
+def answerTags {protocol : OracleProtocolSpec}
+    (draw : QueryImpl (challengeSpec oracleRoles protocol)
+    Id) :
+    QueryImpl (unifSpec + challengeSpec oracleRoles protocol) Id where
   toFun
-  | .inl n => n
+  | .inl n => Fin.last n
   | .inr c => draw c
 
 /-- The queries by move keep the public challenges that were drawn and the hidden oracle messages
@@ -971,24 +875,25 @@ def actualQueriesByMove : OracleVerifier.QueriesByMove moveVerifier (fun _ => Na
 message. -/
 theorem actual_partial_transcripts :
     (actualQueriesByMove.withDecision[4]'(by decide)).before =
-      (some ⟨true, some ⟨true, none⟩⟩ : PartialTranscript oracleSig mixed) ∧
+      (some ⟨true, some ⟨true, none⟩⟩ : PartialTranscript oracleRoles mixed) ∧
     actualQueriesByMove.decision.before =
-      (some ⟨true, some ⟨true, some ⟨(17 : Nat), none⟩⟩⟩ : PartialTranscript oracleSig mixed) := by
+      (some ⟨true, some ⟨true, some ⟨(17 : Nat), none⟩⟩⟩ :
+        PartialTranscript oracleRoles mixed) := by
   constructor <;> kernel_rfl
 
 /-- An explicit setup keeps its own entry in front of the same sends and the final output. -/
-def moveSetup : OracleComp ambient (Prover oracleSig ambient mixed (fun _ => Nat)) := do
-  let _ ← liftM (ambient.query 9)
-  let _ ← liftM (ambient.query 9)
+def moveSetup : ProbComp (OracleProverStrategy unifSpec mixed (fun _ => Nat)) := do
+  let _ ← request 9
+  let _ ← request 9
   pure (do
-    let _ ← liftM (ambient.query 1)
+    let _ ← request 1
     pure ⟨true, do
-      let _ ← liftM (ambient.query 4)
+      let _ ← request 4
       pure fun _ => do
-        let _ ← liftM (ambient.query 5)
+        let _ ← request 5
         pure ⟨(17 : Nat), pure 23⟩⟩)
 
-/-- Execute the explicitly separate setup and interaction in the same ambient world. -/
+/-- Execute the explicitly separate setup and interaction with the same coin answers. -/
 def setupQueriesByMove : OracleVerifier.QueriesByMove moveVerifier (fun _ => Nat) :=
   simulateQ (answerTags mixedChallenges)
   (moveVerifier.runWithProverSetup () seven moveSetup)
@@ -996,83 +901,64 @@ def setupQueriesByMove : OracleVerifier.QueriesByMove moveVerifier (fun _ => Nat
 /-- The setup entry and the first send entry stay separate, and both start from the empty partial
 transcript. -/
 theorem setup_queries_by_move_contract : setupQueriesByMove.withDecision.map (fun entry =>
-    (entry.before.length, entry.role, entry.queries.map (·.1))) =
-      [(0, .sender, [9, 9]), (0, .sender, [1]), (0, .receiver, []),
-        (1, .sender, [4]), (1, .receiver, []), (2, .sender, [5]), (2, .receiver, []),
-        (3, .sender, []), (3, .receiver, []), (3, .receiver, [2, 3, 6, 7])] := by
+    (entry.before.length, entry.role, entry.queries.length)) =
+      [(0, .sender, 0), (0, .sender, 0), (0, .receiver, 0),
+        (1, .sender, 0), (1, .receiver, 1), (2, .sender, 0), (2, .receiver, 0),
+        (3, .sender, 0), (3, .receiver, 0), (3, .receiver, 0)] := by
   kernel_rfl
 
 /-- A fixed public announcement followed by a final prover move. -/
-@[instance_reducible] def fixedMessage : OracleProtocol :=
+@[instance_reducible] def fixedMessage : OracleProtocolSpec :=
   .liftBind (.message Unit) (fun _ => .pure ⟨⟩)
 
-/-- Place the same ambient request either before the message or in the final prover move. -/
-def moveQuery (early : Bool) : Prover oracleSig ambient fixedMessage (fun _ => Nat) := do
-  if early then let _ ← liftM (ambient.query 5)
+/-- Place the same request either before the message or in the final prover move. -/
+def moveQuery (early : Bool) : OracleProverStrategy unifSpec fixedMessage (fun _ => Nat) := do
+  if early then let _ ← request 5
   pure ⟨(), do
-    if !early then let _ ← liftM (ambient.query 5)
+    if !early then let _ ← request 5
     pure 7⟩
 
 /-- The decision makes no queries and exports the unchanged input. -/
 def fixedVerifier :
-    OracleVerifier ambient fixedMessage Unit (fun _ => Nat) inputs (fun _ => exported) where
-  decide _ _ _ := pure 31
-  outputMap _ _ _ := OracleMap.fst _ _
+    OracleVerifier fixedMessage Unit Nat inputs exported where
+  verify _ _ := pure 31
+  outputMap _ _ := OracleMap.fst _ _
 
 /-- Ordinary outcomes, including the whole transcript and private output, are identical. -/
 theorem moved_query_same_run :
     fixedVerifier.run () seven (moveQuery true) = fixedVerifier.run () seven (moveQuery false) := by
   kernel_rfl
 
-/-- Aggregate logs cannot tell which move made the query. -/
+/-- Aggregate logs cannot tell which move made the request. -/
 theorem moved_query_same_log :
     fixedVerifier.runWithLog () seven (moveQuery true) =
       fixedVerifier.runWithLog () seven (moveQuery false) := by
   kernel_rfl
 
-/-- The fixed-message protocol has no receiver nodes. -/
-def fixedDraw : QueryImpl (challengeSpec oracleSig fixedMessage) Id where
-  toFun
-  | ⟨.inl _, h⟩ => nomatch h
-  | ⟨.inr ⟨_, n⟩, _⟩ => n.elim
-
-/-- Log the entries of a run that answers each query with its tag; this protocol has no challenge
-nodes. -/
-def movedQueryByMove (early : Bool) : OracleVerifier.QueriesByMove fixedVerifier (fun _ => Nat) :=
-  simulateQ (answerTags fixedDraw) (fixedVerifier.runWithQueriesByMove () seven (moveQuery early))
-
-/-- The entries that make queries have different partial transcripts, although all aggregate
-outcomes coincide. -/
-theorem moved_query_different_partial_transcripts :
-    ((movedQueryByMove true).withDecision.filter (fun entry => !entry.queries.isEmpty)).map
-        (fun entry => entry.before.length) = [0] ∧
-    ((movedQueryByMove false).withDecision.filter (fun entry => !entry.queries.isEmpty)).map
-        (fun entry => entry.before.length) = [1] := by
-  constructor <;> kernel_rfl
-
 /-- Two oracle sends give a join entry and a decision entry with fixed partial transcripts. -/
-@[instance_reducible] def twoOracles : OracleProtocol :=
+@[instance_reducible] def twoOracles : OracleProtocolSpec :=
   .liftBind (.oracle Nat OracleInterface.instDefault) (fun _ =>
     .liftBind (.oracle Nat OracleInterface.instDefault) (fun _ => .pure ⟨⟩))
 
 /-- The sent oracle messages and private result are distinct. -/
-def twoOracleProver : Prover oracleSig ambient twoOracles (fun _ => Nat) :=
+def twoOracleProver : OracleProverStrategy unifSpec twoOracles (fun _ => Nat) :=
   pure ⟨(1 : Nat), pure ⟨(2 : Nat), pure 3⟩⟩
 
 /-- Read the old oracle message twice and then the fresh one, retaining the full decision log. -/
 def twoOracleVerifier :
-    OracleVerifier ambient twoOracles Unit (fun _ => Nat) inputs (fun _ => exported) where
-  decide _ p _ := by
-    rcases p with ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩
+    OracleVerifier twoOracles Unit Nat inputs exported where
+  verify _ v := by
+    rcases v with ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩
+    change OptionT (OracleComp (pathBundle inputs twoOracles ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩).spec) Nat
     exact do
-      let a : Nat ← pathLift ambient inputs (s := twoOracles) ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩ (.inl ())
-      let b : Nat ← pathLift ambient inputs (s := twoOracles) ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩ (.inl ())
-      let c : Nat ← pathLift ambient inputs (s := twoOracles) ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩ (.inr (.inl ()))
+      let a : Nat ← pathLift inputs (protocol := twoOracles) ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩ (.inl ())
+      let b : Nat ← pathLift inputs (protocol := twoOracles) ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩ (.inl ())
+      let c : Nat ← pathLift inputs (protocol := twoOracles) ⟨⟨⟩, ⟨⟨⟩, ⟨⟩⟩⟩ (.inr (.inl ()))
       pure (a + b + c)
-  outputMap _ _ _ := OracleMap.fst _ _
+  outputMap _ _ := OracleMap.fst _ _
 
 /-- This fixed two-send protocol has no challenge draws. -/
-def twoOracleDraw : QueryImpl (challengeSpec oracleSig twoOracles) Id where
+def twoOracleDraw : QueryImpl (challengeSpec oracleRoles twoOracles) Id where
   toFun
   | ⟨.inl _, h⟩ => nomatch h
   | ⟨.inr ⟨_, .inl _⟩, h⟩ => nomatch h
@@ -1084,10 +970,12 @@ def twoOracleQueriesByMove : OracleVerifier.QueriesByMove twoOracleVerifier (fun
   (twoOracleVerifier.runWithQueriesByMove () seven twoOracleProver)
 
 /-- The first prover move of the second protocol gives the passive join entry. -/
-def joinEntry : QueriesAt ambient twoOracles := twoOracleQueriesByMove.withDecision[2]'(by decide)
+def joinEntry : QueriesAt (challengeSpec oracleRoles twoOracles) twoOracles :=
+  twoOracleQueriesByMove.withDecision[2]'(by decide)
 
 /-- The final decision is its own entry under P1. -/
-def decisionEntry : QueriesAt ambient twoOracles := twoOracleQueriesByMove.decision
+def decisionEntry : QueriesAt (challengeSpec oracleRoles twoOracles) twoOracles :=
+  twoOracleQueriesByMove.decision
 
 /-- The join entry is one of the entries of the run. -/
 theorem joinEntry_mem : joinEntry ∈ twoOracleQueriesByMove.withDecision := List.getElem_mem _
@@ -1099,12 +987,12 @@ theorem decisionEntry_mem : decisionEntry ∈ twoOracleQueriesByMove.withDecisio
 /-- The join entry's partial transcript contains the first sent oracle message and stops before the
 second. -/
 theorem joinEntry_before :
-    joinEntry.before = (some ⟨(1 : Nat), none⟩ : PartialTranscript oracleSig twoOracles) := by
+    joinEntry.before = (some ⟨(1 : Nat), none⟩ : PartialTranscript oracleRoles twoOracles) := by
   kernel_rfl
 
 /-- The decision entry's partial transcript contains both concrete oracle messages. -/
 theorem decisionEntry_before : decisionEntry.before =
-    (some ⟨(1 : Nat), some ⟨(2 : Nat), none⟩⟩ : PartialTranscript oracleSig twoOracles) := by
+    (some ⟨(1 : Nat), some ⟨(2 : Nat), none⟩⟩ : PartialTranscript oracleRoles twoOracles) := by
   kernel_rfl
 
 /-- The join entry's querier is the prover, and the decision entry's querier is the verifier's
@@ -1114,7 +1002,7 @@ theorem entry_intrinsic_queriers :
   constructor <;> kernel_rfl
 
 /-- The join entry's partial transcript is below the decision entry's. -/
-def joinToDecisionLe : PartialTranscript.Le (s := twoOracles)
+def joinToDecisionLe : PartialTranscript.Le (protocol := twoOracles)
     joinEntry.before decisionEntry.before := by
   rw [joinEntry_before, decisionEntry_before]
   exact PartialTranscript.Le.cons (a := .oracle Nat OracleInterface.instDefault)
@@ -1152,7 +1040,7 @@ theorem decisionEntry_isSent :
 /-- The queries by move keep the exact old/old/fresh decision log, the private result and the closed
 verdict. -/
 theorem queries_by_move_source_log_contract :
-    twoOracleQueriesByMove.decisionQueries.snd =
+    twoOracleQueriesByMove.decisionQueries =
       [⟨.inr (.inl ()), (1 : Nat)⟩, ⟨.inr (.inl ()), (1 : Nat)⟩,
         ⟨.inr (.inr (.inl ())), (2 : Nat)⟩] ∧
     twoOracleQueriesByMove.outcome.2.1 = 3 ∧
@@ -1170,13 +1058,13 @@ example : OracleVerifier.QueriesByMove.toLog <$>
 
 end Interactive.LoggedExecutionTests
 
-/-- Forgetting the ambient queries by move recovers the parent verifier's run. -/
-example {ι : Type} {S : Type} {ambient : OracleSpec ι}
-    {s : OracleProtocol} {T : FreeM.Path s → Type}
-    {inputs : OracleBundle}
-    {outputs : FreeM.Path s → OracleBundle}
-    {Out : Transcript oracleSig s → Type}
-    (V : OracleVerifier ambient s S T inputs outputs) (stmt : S) (data : inputs.Data)
-    (prover : Prover oracleSig ambient s Out) :
-    OracleVerifier.AmbientQueriesByMove.outcome <$> V.runWithAmbientQueriesByMove stmt data prover =
-      V.run stmt data prover := V.map_fst_runWithAmbientQueriesByMove stmt data prover
+/-- Forgetting the queries by move recovers the verifier's run. -/
+example {StmtIn : Type} {protocol : OracleProtocolSpec} {StmtOut : Type}
+    {inputOracles : OracleBundle}
+    {outputOracles : OracleBundle}
+    {ProverOut : OracleTranscript protocol → Type}
+    (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles) (stmt : StmtIn)
+      (data : inputOracles.Data)
+    (prover : OracleProverStrategy unifSpec protocol ProverOut) :
+    OracleVerifier.QueriesByMove.outcome <$> V.runWithQueriesByMove stmt data prover =
+      V.run stmt data prover := V.map_fst_runWithQueriesByMove stmt data prover

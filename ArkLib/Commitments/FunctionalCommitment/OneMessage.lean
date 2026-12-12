@@ -18,8 +18,8 @@ commitment from
 * an honest proof algorithm `prove pp cm d aux q`, with private coins;
 * a check `check pp cm q r π : OracleComp ambient Bool`, which may query the shared oracle.
 
-The opening protocol for `q` is `oneMessageSpec (Proof q)`: the prover sends one proof, and the
-verifier accepts when `check` returns `true`.
+The opening protocol for `q` is `oneMessageProtocolSpec (Proof q)`: the prover sends one proof,
+and the verifier accepts when `check` returns `true`.
 
 One-message openings have no challenges, so fixed-claim binding is the plain game of [CGKY25]
 Definition 3.17. The adversary fixes its commitment `cm` and all claims and proofs
@@ -106,7 +106,8 @@ end Sequencing
 /-! ### One-message protocols -/
 
 /-- The protocol with one prover message of type `X`. -/
-abbrev oneMessageSpec (X : Type) : Protocol := .liftBind (.message X) (fun _ => .pure ⟨⟩)
+abbrev oneMessageProtocolSpec (X : Type) : ProtocolSpec :=
+  .liftBind (.message X) (fun _ => .pure ⟨⟩)
 
 section Protocol
 
@@ -114,11 +115,11 @@ variable {κ : Type} {spec : OracleSpec.{0, 0} κ} {X : Type}
 
 /-- The prover that computes its message with `prove`, sends it and does nothing at the leaf. -/
 def oneMessageProver (prove : OracleComp spec X) :
-    Prover plainSig spec (oneMessageSpec X) (fun _ => PUnit) :=
+    Prover plainRoles spec (oneMessageProtocolSpec X) (fun _ => PUnit) :=
   (fun x => (⟨x, pure ⟨⟩⟩ : (_ : X) × OracleComp spec PUnit)) <$> prove
 
 /-- Run a one-message prover through its message slot and its leaf, and return its message. -/
-def oneMessageProof (P : Prover plainSig spec (oneMessageSpec X) (fun _ => PUnit)) :
+def oneMessageProof (P : Prover plainRoles spec (oneMessageProtocolSpec X) (fun _ => PUnit)) :
     OracleComp spec X :=
   (P : OracleComp spec ((_ : X) × OracleComp spec PUnit)) >>= fun v =>
     v.2 >>= fun _ => pure v.1
@@ -133,15 +134,17 @@ theorem oneMessageProof_oneMessageProver (prove : OracleComp spec X) :
 
 /-- Running a one-message protocol against the sampler runs the prover's message slot, then its
 leaf, and draws no challenge. -/
-theorem run_oneMessageSpec_bind {β : Type}
-    (P : Prover plainSig spec (oneMessageSpec X) (fun _ => PUnit))
-    (draw : (c : ChallengeNode plainSig (oneMessageSpec X)) →
-      OracleComp spec (challengeSpec plainSig (oneMessageSpec X) c))
-    (g : ((_ : Transcript plainSig (oneMessageSpec X)) × PUnit × Unit) → OracleComp spec β) :
-    (TwoParty.Lens.run (oneMessageSpec X) P (sampler plainSig (oneMessageSpec X) draw) >>= g) =
+theorem run_oneMessageProtocolSpec_bind {β : Type}
+    (P : Prover plainRoles spec (oneMessageProtocolSpec X) (fun _ => PUnit))
+    (draw : (c : ChallengeNode plainRoles (oneMessageProtocolSpec X)) →
+      OracleComp spec (challengeSpec plainRoles (oneMessageProtocolSpec X) c))
+    (g : ((_ : Transcript plainRoles (oneMessageProtocolSpec X)) × PUnit × Unit) →
+      OracleComp spec β) :
+    (TwoParty.Lens.run (oneMessageProtocolSpec X) P
+        (sampler plainRoles (oneMessageProtocolSpec X) draw) >>= g) =
       ((P : OracleComp spec ((_ : X) × OracleComp spec PUnit)) >>= fun v =>
         v.2 >>= fun o => g ⟨⟨v.1, ⟨⟩⟩, o, ⟨⟩⟩) := by
-  refine (run_sampler_sender (l := plainSig) (a := .message X) (next := fun _ => .pure ⟨⟩) rfl
+  refine (run_sampler_sender (roles := plainRoles) (a := .message X) (next := fun _ => .pure ⟨⟩) rfl
     P draw g).trans ?_
   refine bind_congr fun v => ?_
   erw [TwoParty.Lens.run_done]
@@ -158,7 +161,7 @@ variable {PP Cm Aux : Type} {Proof : I.Query → Type}
 def oneMessageVerifier
     (check : PP → Cm → (q : I.Query) → I.spec q → Proof q → OracleComp ambient Bool)
     (q : I.Query) :
-    Verifier ambient (oneMessageSpec (Proof q)) (PP × Cm × I.spec q) (fun _ => PUnit) where
+    Verifier ambient (oneMessageProtocolSpec (Proof q)) (PP × Cm × I.spec q) (fun _ => PUnit) where
   decide stmt p _ := OptionT.mk
     ((fun b => if b then some PUnit.unit else none) <$> check stmt.1 stmt.2.1 q stmt.2.2 p.1)
 
@@ -175,7 +178,7 @@ abbrev oneMessage (setup : OracleComp (unifSpec + ambient) PP)
   Aux := Aux
   setup := setup
   commit := commit
-  openSpec q := oneMessageSpec (Proof q)
+  openProtocolSpec q := oneMessageProtocolSpec (Proof q)
   prover q pp cm _ d aux := oneMessageProver (prove pp cm d aux q)
   verifier q := oneMessageVerifier check q
 
@@ -188,13 +191,14 @@ variable (setup : OracleComp (unifSpec + ambient) PP)
 runs `check` on `π`. -/
 theorem interact_oneMessage (chal : (oneMessage setup commit prove check).ChallengeSampler)
     (q : I.Query) (stmt : PP × Cm × I.spec q)
-    (P : Prover plainSig (unifSpec + ambient) (oneMessageSpec (Proof q)) (fun _ => PUnit)) :
+    (P : Prover plainRoles (unifSpec + ambient) (oneMessageProtocolSpec (Proof q))
+      (fun _ => PUnit)) :
     (oneMessage setup commit prove check).interact chal q stmt P =
       (fun π => liftComp (check stmt.1 stmt.2.1 q stmt.2.2 π) (unifSpec + ambient)) <$>
         oneMessageProof P := by
   unfold interact
   rw [map_eq_bind_pure_comp]
-  refine (run_oneMessageSpec_bind _ _ _).trans ?_
+  refine (run_oneMessageProtocolSpec_bind _ _ _).trans ?_
   simp only [oneMessageProof, _root_.map_bind, LawfulApplicative.map_pure, Function.comp]
   refine bind_congr fun v => bind_congr fun o => ?_
   congr 1
@@ -218,7 +222,7 @@ variable (ambient PP Cm Proof) in
 before any opening runs. -/
 abbrev OneMessageAdversary (L : ℕ) :=
   PP → OracleComp (unifSpec + ambient) (Cm × (Fin L → (q : I.Query) × I.spec q ×
-    Prover plainSig (unifSpec + ambient) (oneMessageSpec (Proof q)) (fun _ => PUnit)))
+    Prover plainRoles (unifSpec + ambient) (oneMessageProtocolSpec (Proof q)) (fun _ => PUnit)))
 
 /-- The plain game implements [CGKY25] Definition 3.17 for one-message openings without
 challenges. The adversary fixes the commitment and all claims and proofs before the game runs

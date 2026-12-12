@@ -6,16 +6,15 @@ Authors: aryaethn
 module
 
 public import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.BlockStructure
-public import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.Composition
+public import ArkLib.OracleReduction.Composition.Sequential.Append
 
 /-!
   # Append of structures with a layout per round
 
   `BlockCWSSStructure.append` composes two structures with layouts along protocol append: the
   appended protocol's left challenge rounds carry the layouts of the left structure, and its right
-  challenge rounds those of the right one. It is the counterpart of `CWSSStructure.append` in
-  `Composition.lean` and follows the same construction, with `layout` and `decompose` in place of
-  the coordinate count, the alphabet and the threshold.
+  challenge rounds those of the right one, each read through its own identification of the
+  challenge with the points of its layout.
 
   ## Main results
 
@@ -35,13 +34,24 @@ public import ArkLib.OracleReduction.Security.CoordinateWiseSpecialSoundness.Com
 
 open ProtocolSpec CoordinateWise
 
+universe u v
+
+/-- Heterogeneous congruence for `Equiv` application: two heterogeneously-equal equivalences (over
+equal domains and codomains) send heterogeneously-equal arguments to heterogeneously-equal
+results. This is the cast-commutation fact underlying `BlockCWSSStructure.toShape_append`. -/
+theorem heq_equiv_apply {A A' : Type u} {B B' : Type v} (hA : A = A') (hB : B = B')
+    {e₁ : A ≃ B} {e₂ : A' ≃ B'}
+    (he : HEq e₁ e₂) {a : A} {a' : A'} (ha : HEq a a') : HEq (e₁ a) (e₂ a') := by
+  subst hA; subst hB
+  exact heq_of_eq (by rw [eq_of_heq he, eq_of_heq ha])
+
 namespace BlockCWSSStructure
 
 variable {m n : ℕ} {pSpec₁ : ProtocolSpec m} {pSpec₂ : ProtocolSpec n}
 
-/-- The component identification selected by a sum tag, as in `CWSSStructure.appendDecomposeSum`:
-the matcher branches mention only the bound index, and the boundary cast is applied once, in
-`append`. -/
+/-- Select the decomposition of the left factor for `Sum.inl` and of the right factor for
+`Sum.inr`, at the index carried by the tag. In its `decompose` field, `append` casts the selected
+equivalence to the challenge and layout point types of the appended round. -/
 def appendDecomposeSum (D₁ : BlockCWSSStructure pSpec₁) (D₂ : BlockCWSSStructure pSpec₂) :
     (s : pSpec₁.ChallengeIdx ⊕ pSpec₂.ChallengeIdx) →
       s.elim (fun i₁ => pSpec₁.Challenge i₁ ≃ (D₁.layout i₁).Point)

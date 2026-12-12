@@ -43,6 +43,15 @@ ledger. Its rows are labelled in its core tests.
 In the Sumcheck rows, `C/` means `ArkLib/ProofSystem/Sumcheck/` and `T/` means
 `ArkLibTest/ProofSystem/Sumcheck/`, as in [sumcheck.md](sumcheck.md).
 
+A later PR (2026-12-10) removed every Sumcheck target module and every Sumcheck target test named
+in these rows, among them `T/LegacyVerifierBridge`, together with the rest of the
+interaction-layer Sum-check. The Sum-check in
+[`ArkLib/ProofSystem/Sumcheck/`](../../../ArkLib/ProofSystem/Sumcheck) replaces
+them. The legacy source test `ArkLibTest/ProofSystem/Sumcheck/LegacyVerifier.lean` stays with all
+its assertions and axiom guards. It now builds its two-message transcript locally instead of
+importing `Sumcheck.simpleLegacyTranscript`. The rows still record where the old layer's content
+went at the time of this migration.
+
 ## Status values
 
 The ledgers use two vocabularies for the same four statuses. The older dispositions say
@@ -82,20 +91,20 @@ status below comes from the test rows that exercise the module, and the row says
 | `ArkLib/Interactive/CompositionSoundness.lean` | ported | [`Interactive/Security/Composition/Soundness.lean`](../../../ArkLib/Interactive/Security/Composition/Soundness.lean) | PR #1485 (merged, no ledger); the row comments in [the core test](../../../ArkLibTest/Interactive/Security/CompositionSoundness.lean) |
 | `ArkLib/Interactive/Reduction.lean` | retired (from its test: 5 ported, 3 retired) | [`Interactive/Reduction.lean`](../../../ArkLib/Interactive/Reduction.lean) and [`Interactive/Composition.lean`](../../../ArkLib/Interactive/Composition.lean) | `port-stages.md` (#1477), section Reduction/DependentExample.lean |
 | `ArkLib/Interactive/Oracle/Access.lean` | retired | None: per-node access has no replacement. Passive replacements are `pathBundle` in [`Interactive/Oracle/Verifier.lean`](../../../ArkLib/Interactive/Oracle/Verifier.lean) and `IsSent`, `SentOracleMessageIndex` in [`Interactive/Oracle/SentOracles.lean`](../../../ArkLib/Interactive/Oracle/SentOracles.lean) | [D6](../interaction-rebuild/D6-oracle-access.md), Consequences; `port-oracle-access.md` (#1478), section AccessExample (15 ported, 3 retired) |
-| `ArkLib/Interactive/Oracle/Claim.lean` | retired (from its test: 6 ported, 1 retired) | Open and closed claims are removed: a verdict is a statement with concrete data. `Problem` and its admissibility already live in `ArkLib/Relation/Basic.lean` | `port-stages.md` (#1477), section ClaimExample.lean; [D7](../interaction-rebuild/D7-security-definitions.md) for admissibility |
-| `ArkLib/Interactive/Oracle/Composition.lean` | premise-required: 3 ported, 8 premise-required (P1, two of them also P2), 4 retired | `OracleVerifier.append` and `run_append` in [`Interactive/Composition.lean`](../../../ArkLib/Interactive/Composition.lean); `ArkLib/Interactive/StageChain.lean` (#1477); the split at an arbitrary stage (L258) in `StageChain.decideOn_then`, `StageChain.outputOn_then` and [`Interactive/Oracle/Reassociation.lean`](../../../ArkLib/Interactive/Oracle/Reassociation.lean) | `port-stages.md` (#1477), section Oracle/Composition.lean |
+| `ArkLib/Interactive/Oracle/Claim.lean` | retired (from its test: 6 ported, 1 retired) | Open and closed claims are removed: a verdict is a statement with concrete data. A relation is now a plain set `Set (Stmt × Wit)` (`ArkLib/Relation/Basic.lean`) with language `Set.language` (`ArkLib/Relation/Prelude.lean`); statement admissibility was removed later | `port-stages.md` (#1477), section ClaimExample.lean; [D7](../interaction-rebuild/D7-security-definitions.md) |
+| `ArkLib/Interactive/Oracle/Composition.lean` | premise-required: 3 ported, 8 premise-required (P1, two of them also P2), 4 retired | `OracleVerifier.append` and `run_append` in [`Interactive/Composition.lean`](../../../ArkLib/Interactive/Composition.lean); `ArkLib/Interactive/StageChain.lean` (#1477); the split at an arbitrary stage (L258) in `StageChain.verifyOn_then`, `StageChain.outputOn_then` and [`Interactive/Oracle/Reassociation.lean`](../../../ArkLib/Interactive/Oracle/Reassociation.lean) | `port-stages.md` (#1477), section Oracle/Composition.lean |
 | `ArkLib/Interactive/Oracle/CompositionSoundness.lean` | ported | [`Interactive/Security/Composition/Soundness.lean`](../../../ArkLib/Interactive/Security/Composition/Soundness.lean) | PR #1485; "Oracle example row" comments in [the core test](../../../ArkLibTest/Interactive/Security/CompositionSoundness.lean) |
 | `ArkLib/Interactive/Oracle/CoreRun.lean` | premise-required (P1), from its test: 7 ported, 1 P1, 2 retired | `OracleVerifier.run` and the output map in [`Interactive/Oracle/Verifier.lean`](../../../ArkLib/Interactive/Oracle/Verifier.lean) | `port-stages.md` (#1477), section CoreRunExample.lean |
 | `ArkLib/Interactive/Oracle/Execution.lean` | premise-required (P1, P2), from its test: 12 ported, 10 P1, 3 P1 and P2, 4 retired | [`Interactive/Execution.lean`](../../../ArkLib/Interactive/Execution.lean) and [`Interactive/Oracle/Verifier.lean`](../../../ArkLib/Interactive/Oracle/Verifier.lean); the per-node `localSyntax` is retired | `port-stages.md` (#1477), section ExecutionExample.lean; [D6](../interaction-rebuild/D6-oracle-access.md), Why |
-| `ArkLib/Interactive/Oracle/LoggedExecution.lean` | premise-required (P1) | [`Interactive/Oracle/LoggedExecution.lean`](../../../ArkLib/Interactive/Oracle/LoggedExecution.lean), [`Interactive/Oracle/QueriesByMove.lean`](../../../ArkLib/Interactive/Oracle/QueriesByMove.lean), [`Interactive/Oracle/QueriesByMoveLaws.lean`](../../../ArkLib/Interactive/Oracle/QueriesByMoveLaws.lean) | [port-logged-execution.md](port-logged-execution.md) (revised by #1567); [departures.md](departures.md), entry 19 |
-| `ArkLib/Interactive/Oracle/LoggedRun.lean` | ported (from LoggedExecutionExample rows) | `runWithLog` in [`Interactive/Security/Extractor.lean`](../../../ArkLib/Interactive/Security/Extractor.lean) and its erasure laws in [`Interactive/Oracle/LoggedExecution.lean`](../../../ArkLib/Interactive/Oracle/LoggedExecution.lean) | [port-logged-execution.md](port-logged-execution.md) |
+| `ArkLib/Interactive/Oracle/LoggedExecution.lean` | premise-required (P1) | [`Interactive/Oracle/LoggedExecution.lean`](../../../ArkLib/Interactive/Oracle/LoggedExecution.lean), [`Interactive/Oracle/QueriesByMove.lean`](../../../ArkLib/Interactive/Oracle/QueriesByMove.lean), [`Interactive/Oracle/QueriesByMoveLemmas.lean`](../../../ArkLib/Interactive/Oracle/QueriesByMoveLemmas.lean) | [port-logged-execution.md](port-logged-execution.md) (revised by #1567); [departures.md](departures.md), entry 19 |
+| `ArkLib/Interactive/Oracle/LoggedRun.lean` | ported (from LoggedExecutionExample rows) | `runWithLog` in [`Interactive/Security/Extractor.lean`](../../../ArkLib/Interactive/Security/Extractor.lean) and its erasure laws in [`Interactive/Oracle/LoggedExecution.lean`](../../../ArkLib/Interactive/Oracle/LoggedExecution.lean); the oracle extraction game is related to the plain extraction game of `OracleVerifier.toPlain` in [`Interactive/Security/ExtractorToPlain.lean`](../../../ArkLib/Interactive/Security/ExtractorToPlain.lean), and classical knowledge soundness of an oracle verifier is defined through `toPlain` with unconditional `_iff` lemmas ([implementation notes, entry 28](../interaction-rebuild/IMPLEMENTATION-NOTES.md#28-oracle-security-through-toplain)) | [port-logged-execution.md](port-logged-execution.md) |
 | `ArkLib/Interactive/Oracle/PhasedExecution.lean` | retired | None: world-query segments per node are gone. Per-move logs come from [`Interactive/Oracle/QueriesByMove.lean`](../../../ArkLib/Interactive/Oracle/QueriesByMove.lean) | [D6](../interaction-rebuild/D6-oracle-access.md), Alternatives ("phased execution"); PhasedRun rows of [port-logged-execution.md](port-logged-execution.md) |
 | `ArkLib/Interactive/Oracle/PhasedRun.lean` | premise-required (P1) | [`Interactive/Oracle/QueriesByMove.lean`](../../../ArkLib/Interactive/Oracle/QueriesByMove.lean), [`Interactive/Oracle/LoggedExecution.lean`](../../../ArkLib/Interactive/Oracle/LoggedExecution.lean) | [port-logged-execution.md](port-logged-execution.md), section PhasedRun.lean; `port-oracle-access.md` (#1478), section PhasedRun |
 | `ArkLib/Interactive/Oracle/Prefix.lean` | ported (all 8 Prefix test rows) | `PartialTranscript` and `IsSent.mono` in [`Interactive/Oracle/SentOracles.lean`](../../../ArkLib/Interactive/Oracle/SentOracles.lean) | `port-oracle-access.md` (#1478), section Prefix |
-| `ArkLib/Interactive/Oracle/Protocol.lean` | ported | `OracleProtocol` in [`Interactive/Protocol.lean`](../../../ArkLib/Interactive/Protocol.lean). Ownership comes from the signature instead of a role decoration | `port-oracle-access.md` (#1478), sections DecorationExample and MixedExample |
+| `ArkLib/Interactive/Oracle/Protocol.lean` | ported | `OracleProtocolSpec` in [`Interactive/Oracle/ProtocolSpec.lean`](../../../ArkLib/Interactive/Oracle/ProtocolSpec.lean). Ownership comes from the role assignment instead of a role decoration | `port-oracle-access.md` (#1478), sections DecorationExample and MixedExample |
 | `ArkLib/Interactive/Oracle/Resource.lean` | retired: `OracleModel.satisfies_guarantee` has no core counterpart, and no ported client needs one (see [the resolved degree guarantee](#resolved-the-degree-guarantee)). From its test: 21 ported, 7 retired | `OracleBundle` and its operations in [`Relation/OracleBundle.lean`](../../../ArkLib/Relation/OracleBundle.lean). Named contexts and property-symbol languages are retired | `port-oracle-bundles.md` (#1476), sections ResourceExample and Representation changes; [sumcheck.md](sumcheck.md), Remaining work |
 | `ArkLib/Interactive/Oracle/RunSources.lean` | ported (all 12 RunSourcesExample rows) | `pathBundle` in [`Interactive/Oracle/Verifier.lean`](../../../ArkLib/Interactive/Oracle/Verifier.lean); the bundle operations in [`Relation/OracleBundle.lean`](../../../ArkLib/Relation/OracleBundle.lean) | `port-oracle-bundles.md` (#1476), section RunSourcesExample |
-| `ArkLib/Interactive/Oracle/Runtime.lean` | ported | A persistent runtime is any lawful interpreter of the logged run: `simulateQ_toLog_runWithQueriesByMove` in [`Interactive/Oracle/QueriesByMoveLaws.lean`](../../../ArkLib/Interactive/Oracle/QueriesByMoveLaws.lean) | [port-logged-execution.md](port-logged-execution.md), sections RuntimeExample.lean and Persistent-runtime tests |
+| `ArkLib/Interactive/Oracle/Runtime.lean` | ported | A persistent runtime is any lawful interpreter of the logged run: `simulateQ_toLog_runWithQueriesByMove` in [`Interactive/Oracle/QueriesByMoveLemmas.lean`](../../../ArkLib/Interactive/Oracle/QueriesByMoveLemmas.lean) | [port-logged-execution.md](port-logged-execution.md), sections RuntimeExample.lean and Persistent-runtime tests |
 | `ArkLib/Interactive/Oracle/RuntimeSoundness.lean` | premise-required (P1): the informed prover's reveal now precedes the dummy request | [`Interactive/Security/Composition/Soundness.lean`](../../../ArkLib/Interactive/Security/Composition/Soundness.lean) | PR #1485; the port comments in [the core runtime soundness test](../../../ArkLibTest/Interactive/Security/RuntimeSoundness.lean) |
 | `ArkLib/Interactive/Oracle/Security/Knowledge.lean` | premise-required: 9 ported, 2 premise-required, 1 retired | [`Interactive/Security/RoundByRound/KnowledgeSoundness.lean`](../../../ArkLib/Interactive/Security/RoundByRound/KnowledgeSoundness.lean), [`Interactive/Security/Composition/KnowledgeStateFunction.lean`](../../../ArkLib/Interactive/Security/Composition/KnowledgeStateFunction.lean) | [knowledge-composition-disposition.md](knowledge-composition-disposition.md), rows K-* |
 | `ArkLib/Interactive/Oracle/Security/KnowledgeAppend.lean` | premise-required: 5 ported, 1 premise-required | [`Interactive/Security/Composition/RoundByRoundKnowledge.lean`](../../../ArkLib/Interactive/Security/Composition/RoundByRoundKnowledge.lean) | [knowledge-composition-disposition.md](knowledge-composition-disposition.md), rows KA-* |
@@ -103,7 +112,7 @@ status below comes from the test rows that exercise the module, and the row says
 | `ArkLib/Interactive/Oracle/Security/KnowledgeResources.lean` | ported (7 rows) | [`Interactive/Security/RoundByRound/MeasuredExtraction.lean`](../../../ArkLib/Interactive/Security/RoundByRound/MeasuredExtraction.lean) | [knowledge-composition-disposition.md](knowledge-composition-disposition.md), rows KR-* |
 | `ArkLib/Interactive/Oracle/Security/KnowledgeResources/Composition.lean` | ported (7 rows) | [`Interactive/Security/RoundByRound/MeasuredExtraction.lean`](../../../ArkLib/Interactive/Security/RoundByRound/MeasuredExtraction.lean) | [knowledge-composition-disposition.md](knowledge-composition-disposition.md), rows KRC-* |
 | `ArkLib/Interactive/Oracle/Security/RoundByRound.lean` | premise-required: R1–R4 give 1 ported, 3 premise-required; RBR-168 is premise-required (P1) and RBR-212 is retired | [`Interactive/Security/Implications/RoundByRound.lean`](../../../ArkLib/Interactive/Security/Implications/RoundByRound.lean), [`Interactive/Security/RoundByRound/Soundness.lean`](../../../ArkLib/Interactive/Security/RoundByRound/Soundness.lean) | [soundness-implication-disposition.md](soundness-implication-disposition.md), rows R1–R4; [knowledge-composition-disposition.md](knowledge-composition-disposition.md), rows RBR-168 and RBR-212 |
-| `ArkLib/Interactive/Oracle/Security/Soundness.lean` | premise-required: S1–S4 give 1 ported, 3 premise-required | [`Interactive/Security/Implications/RoundByRound.lean`](../../../ArkLib/Interactive/Security/Implications/RoundByRound.lean) | [soundness-implication-disposition.md](soundness-implication-disposition.md), rows S1–S4 |
+| `ArkLib/Interactive/Oracle/Security/Soundness.lean` | premise-required: S1–S4 give 1 ported, 3 premise-required | [`Interactive/Security/Implications/RoundByRound.lean`](../../../ArkLib/Interactive/Security/Implications/RoundByRound.lean); in [`Interactive/Security/Soundness.lean`](../../../ArkLib/Interactive/Security/Soundness.lean), classical soundness is defined through `OracleVerifier.toPlain` with unconditional `_iff` lemmas, and `OracleVerifier.validAcceptance` reads `OracleVerifier.decisionOn` directly as a value ([implementation notes, entries 28–29](../interaction-rebuild/IMPLEMENTATION-NOTES.md#28-oracle-security-through-toplain)) | [soundness-implication-disposition.md](soundness-implication-disposition.md), rows S1–S4 |
 | `ArkLib/Interactive/Oracle/Security/StateRestoration.lean` | premise-required: 30 ported, 1 premise-required, 5 retired | [`Interactive/Security/StateRestoration/KnowledgeSoundness.lean`](../../../ArkLib/Interactive/Security/StateRestoration/KnowledgeSoundness.lean) | [state-restoration-disposition.md](state-restoration-disposition.md) |
 | `ArkLib/Interactive/Oracle/Security/StateRestorationBudget.lean` | premise-required: 9 ported, 2 premise-required, 2 retired | [`Interactive/Security/StateRestoration/Budget.lean`](../../../ArkLib/Interactive/Security/StateRestoration/Budget.lean) | [state-restoration-disposition.md](state-restoration-disposition.md) |
 | `ArkLib/Interactive/Oracle/Security/StateRestorationCoins.lean` | premise-required: 2 premise-required | [`Interactive/Security/StateRestoration/KnowledgeSoundness.lean`](../../../ArkLib/Interactive/Security/StateRestoration/KnowledgeSoundness.lean) | [state-restoration-disposition.md](state-restoration-disposition.md) |
@@ -114,11 +123,11 @@ status below comes from the test rows that exercise the module, and the row says
 | `ArkLib/Interactive/Oracle/Sequential.lean` | premise-required (P1, P2): its fragments run each verifier to a decision before the next stage | `OracleVerifier.append` in [`Interactive/Composition.lean`](../../../ArkLib/Interactive/Composition.lean); `ArkLib/Interactive/StageChain.lean` (#1477) | No module ledger. ExecutionExample rows of `port-stages.md` (#1477); [D5](../interaction-rebuild/D5-composition.md); Sumcheck clients in [sumcheck.md](sumcheck.md), production section Sequential |
 | `ArkLib/Interactive/Oracle/Source.lean` | ported (all 18 SourceExample rows) | `OracleMap` and the bundle operations in [`Relation/OracleBundle.lean`](../../../ArkLib/Relation/OracleBundle.lean) | `port-oracle-bundles.md` (#1476), section SourceExample |
 | `ArkLib/Interactive/Oracle/SourceRouting.lean` | premise-required (P1) | [`Interactive/Oracle/Routing.lean`](../../../ArkLib/Interactive/Oracle/Routing.lean) | [port-logged-execution.md](port-logged-execution.md), section SourceRoutingExample.lean; `port-oracle-bundles.md` (#1476), section SourceRoutingExample; [D6](../interaction-rebuild/D6-oracle-access.md) on `appendExported` |
-| `ArkLib/Interactive/Oracle/Terminal.lean` | retired | None: a core verdict is an `Option`, and a handler failure keeps its label through `decideCatching` in [`Interactive/Oracle/LoggedExecution.lean`](../../../ArkLib/Interactive/Oracle/LoggedExecution.lean) | `port-oracle-bundles.md` (#1476), section Representation changes; the Terminal/Examples row in [Tests](#tests) |
+| `ArkLib/Interactive/Oracle/Terminal.lean` | retired | None: a core oracle verdict is an `Option` value (`OracleVerifier.verifyWith`); `verifyCatching` was retired when oracle verifiers dropped the ambient oracle | `port-oracle-bundles.md` (#1476), section Representation changes; the Terminal/Examples row in [Tests](#tests) |
 | `ArkLib/Interactive/Oracle/TerminalMeasure.lean` | retired | None: the core keeps missing runtime mass separate from rejection instead of decoding it as a named fault | No module ledger and no old test imports it. [soundness-implication-disposition.md](soundness-implication-disposition.md), row T2; [D7](../interaction-rebuild/D7-security-definitions.md) |
-| `ArkLib/Interactive/Oracle/TerminalRun.lean` | premise-required (P1) | `decideCatching` in [`Interactive/Oracle/LoggedExecution.lean`](../../../ArkLib/Interactive/Oracle/LoggedExecution.lean) | [port-logged-execution.md](port-logged-execution.md), section TerminalRun/Examples.lean (revised by #1567); `port-oracle-bundles.md` (#1476), section TerminalRun/Examples |
-| `ArkLib/Interactive/Oracle/TypeTree.lean` | ported (all 9 MixedExample rows) | `oracleSig` and `OraclePos` in [`Interactive/Signature.lean`](../../../ArkLib/Interactive/Signature.lean); `OracleProtocol` in [`Interactive/Protocol.lean`](../../../ArkLib/Interactive/Protocol.lean) | `port-oracle-access.md` (#1478), section MixedExample |
-| `ArkLib/Interactive/Oracle/TypeTree/Decoration.lean` | premise-required (P2), from its test: 8 ported, 1 P2, 4 retired | Role decorations are retired: ownership is read from the signature, and oracle interfaces sit in positions | `port-oracle-access.md` (#1478), section DecorationExample; [port-bundle-universes.md](port-bundle-universes.md) for the decoration canaries |
+| `ArkLib/Interactive/Oracle/TerminalRun.lean` | retired (P1 / no-ambient) | None: an oracle verifier decision queries only its path bundle (`runWithLog` records those reads) and makes no failing ambient query | [port-logged-execution.md](port-logged-execution.md), section TerminalRun/Examples.lean (revised by #1567); `port-oracle-bundles.md` (#1476), section TerminalRun/Examples |
+| `ArkLib/Interactive/Oracle/TypeTree.lean` | ported (all 9 MixedExample rows) | `oracleRoles` and `OraclePos` in [`Interactive/Signature.lean`](../../../ArkLib/Interactive/Signature.lean); `OracleProtocolSpec` in [`Interactive/Oracle/ProtocolSpec.lean`](../../../ArkLib/Interactive/Oracle/ProtocolSpec.lean) | `port-oracle-access.md` (#1478), section MixedExample |
+| `ArkLib/Interactive/Oracle/TypeTree/Decoration.lean` | premise-required (P2), from its test: 8 ported, 1 P2, 4 retired | Role decorations are retired: ownership is read from the role assignment, and oracle interfaces sit in positions | `port-oracle-access.md` (#1478), section DecorationExample; [port-bundle-universes.md](port-bundle-universes.md) for the decoration canaries |
 | `ArkLib/Interactive/Oracle/Virtual.lean` | ported (all 3 Virtual rows) | `OracleMap` in [`Relation/OracleBundle.lean`](../../../ArkLib/Relation/OracleBundle.lean) | `port-oracle-bundles.md` (#1476), section Virtual; [D6](../interaction-rebuild/D6-oracle-access.md), Alternatives |
 | `ArkLib/Interactive/Oracle/WorldSegments.lean` | retired | None: world segments exist only for mid-run verifier queries. Per-move logs come from [`Interactive/Oracle/QueriesByMove.lean`](../../../ArkLib/Interactive/Oracle/QueriesByMove.lean) | No module ledger and no old test imports it directly. [D6](../interaction-rebuild/D6-oracle-access.md), Alternatives ("world segments") |
 | `ArkLib/ProofSystem/Sumcheck/Interaction/ArbitraryCompleteness.lean` | ported: 5 ported | `C/IntervalCompleteness` | [sumcheck.md](sumcheck.md), production inventory |
@@ -168,7 +177,7 @@ status below comes from the test rows that exercise the module, and the row says
 | `ArkLibTest/Interactive/Oracle/Security/StateRestoration.lean` | premise-required: 6 ported, 15 premise-required | [`Interactive/Security/StateRestoration.lean`](../../../ArkLibTest/Interactive/Security/StateRestoration.lean) | [state-restoration-disposition.md](state-restoration-disposition.md), rows SRT-* |
 | `ArkLibTest/Interactive/Oracle/Security/StateRestorationBudget.lean` | premise-required: 30 ported, 8 premise-required | [`Interactive/Security/StateRestorationBudget.lean`](../../../ArkLibTest/Interactive/Security/StateRestorationBudget.lean) | [state-restoration-disposition.md](state-restoration-disposition.md), rows SRBT-* |
 | `ArkLibTest/Interactive/Oracle/SourceExample.lean` | ported: 18 ported | `Oracle/OracleMaps.lean` (#1476) | `port-oracle-bundles.md` (#1476) |
-| `ArkLibTest/Interactive/Oracle/SourceRoutingDependentExample.lean` | premise-required (P1): the prover now sends the Boolean, because a passive verifier sends no messages. The `#check` of `executeStrategies_appendExported_close` is retired with its mechanism | [`Interactive/Oracle/DependentRouting.lean`](../../../ArkLibTest/Interactive/Oracle/DependentRouting.lean), with the same observations `(true, 13, some (0, 0))` and `(false, 29, some (7, 7))` | [D6](../interaction-rebuild/D6-oracle-access.md), Open points; [IMPLEMENTATION-NOTES.md](../interaction-rebuild/IMPLEMENTATION-NOTES.md), "Verifier outputs are indexed by the shape path" |
+| `ArkLibTest/Interactive/Oracle/SourceRoutingDependentExample.lean` | premise-required (P1): the prover now sends the Boolean, because a passive verifier sends no messages. The `#check` of `executeStrategies_appendExported_close` is retired with its mechanism | [`Interactive/Oracle/DependentRouting.lean`](../../../ArkLibTest/Interactive/Oracle/DependentRouting.lean), with the same observations `(true, 13, some (0, 0))` and `(false, 29, some (7, 7))` | [D6](../interaction-rebuild/D6-oracle-access.md), Open points; [IMPLEMENTATION-NOTES.md](../interaction-rebuild/IMPLEMENTATION-NOTES.md), "Verifier outputs are plain types" |
 | `ArkLibTest/Interactive/Oracle/SourceRoutingExample.lean` | premise-required (P1). Logged table: 5 ported, 2 P1. Bundles table: 3 ported | [`Interactive/Oracle/Routing.lean`](../../../ArkLibTest/Interactive/Oracle/Routing.lean); `Oracle/ExportCost.lean` (#1476) | [port-logged-execution.md](port-logged-execution.md); `port-oracle-bundles.md` (#1476) |
 | `ArkLibTest/Interactive/Oracle/Terminal/Examples.lean` | retired: the `Terminal`, `.fault` and `decodeRuntime` mechanism is gone. Three of its four cases are covered; the fourth has no core test (see below) | `decision_outcomes` and `close_optional_ok` in [`Interactive/Oracle/LoggedExecution.lean`](../../../ArkLibTest/Interactive/Oracle/LoggedExecution.lean) | None. This list is its only record |
 | `ArkLibTest/Interactive/Oracle/TerminalRun/Examples.lean` | premise-required (P1). Logged table: 9 ported, 1 P1 on this branch; 7 ported, 1 P1, 2 retired after #1567. Bundles table: 7 ported, 2 retired | [`Interactive/Oracle/LoggedExecution.lean`](../../../ArkLibTest/Interactive/Oracle/LoggedExecution.lean) | [port-logged-execution.md](port-logged-execution.md) (revised by #1567); `port-oracle-bundles.md` (#1476) |
@@ -233,15 +242,17 @@ Decision: accepted as an upstream limit. The ambient-log runners `runWithAmbient
 universe-general `pathLogResult`, and the current pin includes them. Lifting the limit means
 rebuilding `runWithLog` on `subst` and reproving its laws, which is follow-up work.
 
-Status under the policy: retired. Since step 4 every bundle query index lies in `Type`, so
+Status under the policy: retired. Since step 4 every bundle query index lies in `Type`, meaning
 `runWithLog` accepts every oracle verifier and needs no larger logging interface
 ([implementation note 18](../interaction-rebuild/IMPLEMENTATION-NOTES.md#18-run-outputs-are-tied-to-the-monad-universe)).
+`runWithAmbientLog` and `runWithAmbientQueriesByMove` were subsequently deleted when the ambient
+oracle was removed from oracle reductions ([implementation note 29](../interaction-rebuild/IMPLEMENTATION-NOTES.md#29-oracle-reductions-have-no-ambient-oracle)).
 
 **2. PROB-031: probability bounds use small moves only.**
 Row PROB-031 of [knowledge-composition-disposition.md](knowledge-composition-disposition.md)
 records it. VCVio at the previous pin `f8d7f8ef` defined `ProbComp : Type → Type`
 (`VCVio/OracleComp/ProbComp/Basic.lean`, line 31), and `challengeSpec`
-(`Interactive/Protocol.lean`, lines 69–71) returns a move in the universe
+(`Interactive/ProtocolSpec.lean`) returns a move in the universe
 that challenges share with public and oracle messages. As a result, `sampleAt`, `BoundedAt`,
 `LocallyBounded` and the round-by-round probability bounds use the small-move instance. What is
 missing is a universe-polymorphic `ProbComp`, or a challenge universe separate from the message
@@ -263,8 +274,9 @@ Status under the policy: not a limit. Challenges are data, and the policy puts e
 
 **3. VCVio cost universes.**
 `port-oracle-bundles.md` (#1476), section Cost universes, records it.
-`OracleMap.withAmbient_worstCaseCost` in `ArkLib/Interactive/Oracle/Cost.lean` (#1476) keeps
-the ambient index, both bundle-query indices, the responses and the cost carrier `ω` in `Type`.
+`OracleMap.worstCaseCost_simulateQ` in `ArkLib/Interactive/Oracle/Cost.lean` (originally
+`OracleMap.withAmbient_worstCaseCost` in #1476, before `OracleVerifier` dropped the ambient
+oracle) keeps both bundle-query indices, the responses and the cost carrier `ω` in `Type`.
 At the previous pin `f8d7f8ef` the restriction came from VCVio
 `VCVio/OracleComp/QueryTracking/CostModel.lean` (variables at line 63, `CostModel` at line 86,
 `WorstCaseCostBound` at line 217) and `CostModel/Simulation.lean` (variables at line 32). What
@@ -276,7 +288,7 @@ was missing is a VCVio cost API with explicit query-index, response and cost uni
 - retire universe-polymorphic cost bounds as out of scope.
 
 Decision: accepted as an upstream limit. The module docstring of `Interactive/Oracle/Cost.lean`, which
-holds `OracleMap.withAmbient_worstCaseCost`, documents it. VCVio PR
+holds `OracleMap.worstCaseCost_simulateQ`, documents it. VCVio PR
 [#1220](https://github.com/Verified-zkEVM/VCVio/pull/1220) generalizes the universes of the cost
 API, and the current pin includes it. Generalizing the wrapper to those universes, with results
 kept in the response universe as `simulateQ` requires, would have been a change of about ten
@@ -289,14 +301,15 @@ policy puts them in `Type`, which is what the wrapper takes.
 
 Old `Oracle/Composition.lean` L258 splits an ordered execution at an arbitrary stage.
 `port-stages.md` records it as ported. `StageChain.then` concatenates two chains, and
-`StageChain.decideOn_then` and `StageChain.outputOn_then` in
+`StageChain.verifyOn_then` and `StageChain.outputOn_then` in
 [`Interactive/StageChain.lean`](../../../ArkLib/Interactive/StageChain.lean) split the composed
-verifier of a concatenation at the cut. `OracleVerifier.append_append_decideOn` and
+verifier of a concatenation at the cut. `OracleVerifier.append_append_verifyOn` and
 `OracleVerifier.append_append_outputOn` in
 [`Interactive/Oracle/Reassociation.lean`](../../../ArkLib/Interactive/Oracle/Reassociation.lean)
-reassociate `OracleVerifier.append`. The laws are `HEq`s on completed runs: the two associations
-have different protocols, and a certificate's output map agrees with the composite output map
-only on accepted intermediate statements. They do not transport the prover of a concatenation to
+reassociate `OracleVerifier.append`. The laws are equalities on completed runs. The two
+associations have different protocols, so the laws relate their transcripts by `HEq`. The laws
+compare runs because a certificate's output map agrees with the composite output map only on
+accepted intermediate statements. They do not transport the prover of a concatenation to
 the appended protocol. A chain's run still unfolds one append at a time through
 `StageChain.run_cons` and `OracleVerifier.run_append`.
 
@@ -305,10 +318,11 @@ the appended protocol. A chain's run still unfolds one append at a time through
 Old `Sumcheck/Interaction/Closing.lean` lines 40 and 53 define `degreeModel` and
 `degreeGuarantee` through the generic `OracleModel.satisfies_guarantee` interface of old
 `Oracle/Resource.lean`. Their only client is `message_degree` (line 56), which states
-`p.val.degree ≤ deg` for a message `p`. `Sumcheck.message_degree` in
-[`Sumcheck/Indexed.lean`](../../../ArkLib/ProofSystem/Sumcheck/Indexed.lean) proves the same
-statement directly from the bound that the message type `R⦃≤ deg⦄[X]` carries, and the old
-sumcheck clients' degree facts use it. `port-oracle-bundles.md` (#1476) removes the
+`p.val.degree ≤ deg` for a message `p`. `Sumcheck.message_degree` in `Sumcheck/Indexed.lean`
+proved the same statement directly from the bound that the message type `R⦃≤ deg⦄[X]` carries,
+and the old sumcheck clients' degree facts used it. That module has since been removed with the
+rest of the interaction-layer Sum-check. In the Sum-check the message type
+`Sumcheck.Impl.Representation.Message R deg` carries the degree bound in the same way. `port-oracle-bundles.md` (#1476) removes the
 property-symbol languages of `Resource.lean` and keeps degree facts as carrier guarantees in its
 rows R23 and R24. The two declarations are therefore retired, and the core gets no counterpart of
 `OracleModel.satisfies_guarantee`. [sumcheck.md](sumcheck.md), [departures.md](departures.md) and
@@ -355,9 +369,6 @@ alias. Outside the old layer nothing uses it. Inside, old Sumcheck tests such as
 them. The alias namespace then goes too. Two docs also name the alias:
 [sumcheck.md](sumcheck.md) line 597 and
 [`docs/wiki/interaction-naming.md`](../../wiki/interaction-naming.md) line 198.
-
-The docstring of `ArkLib/ProofSystem/Sumcheck/Impl/Basic.lean`, lines 20–21, names
-`Sumcheck.Interaction.Computable` and `ComputableCompleteness` and needs new targets.
 
 ### Blueprint
 

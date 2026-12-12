@@ -53,32 +53,35 @@ theorem recorded_addProgram {A : Type} (view : A → Nat × Nat) (input : A) :
     recorded (addProgram view) input = ((view input).1 + (view input).2, 1) := rfl
 
 /-- Whether a cursor is the root. -/
-def isRoot {s t : Protocol} : Cursor.Spine s t → Bool
+def isRoot {protocol t : ProtocolSpec} : Cursor.Spine protocol t → Bool
   | .root _ => true
   | .down _ _ => false
 
 /-- A cursor extended by one move is not the root. -/
-@[simp] theorem isRoot_comp {s t u : Protocol} (sp : Cursor.Spine s t)
-    (tail : Cursor.Spine t u) (h : isRoot tail = false) : isRoot (sp.comp tail) = false := by
-  cases sp with
+@[simp] theorem isRoot_comp {protocol t u : ProtocolSpec} (pathPrefix : Cursor.Spine protocol t)
+    (tail : Cursor.Spine t u) (h : isRoot tail = false) : isRoot (pathPrefix.comp tail)
+      = false := by
+  cases pathPrefix with
   | root => exact h
   | down => rfl
 
 /-- A state function with natural-number witnesses at every prefix and natural-number output
 witnesses at every transcript, given step maps and identity root and leaf maps. Every state
 holds. -/
-def natState (s : Protocol) (step : ∀ {a next}, Cursor.Spine s (.liftBind a next) → Nat → Nat) :
-    KnowledgeStateFunction plainSig s Unit (fun _ _ => Nat) (fun _ => Nat) (fun _ => True) (fun _ _
+def natState (protocol : ProtocolSpec) (step : ∀ {a next}, Cursor.Spine protocol (.liftBind a next)
+    → Nat → Nat) :
+    KnowledgeStateFunction plainRoles protocol Unit (fun _ _ => Nat) (fun _ => Nat)
+      (fun _ _
       => True)
       (fun _ _ _ => True) where
   Witness _ {_} _ _ := Nat
   toFun _ {_} _ _ _ := True
-  extractRoot _ w := w
-  extractStep _ {_ _} sp _ _ w := step sp w
+  extractRoot _ w := some w
+  extractStep _ {_ _} pathPrefix _ _ w := step pathPrefix w
   extractLeaf _ _ _ w := w
-  root _ _ _ _ := trivial
-  send _ _ _ _ _ _ _ := trivial
-  leaf _ _ _ _ _ := trivial
+  emptyTranscript _ _ _ := ⟨_, rfl, trivial⟩
+  proverMove _ _ _ _ _ _ _ := trivial
+  fullTranscript _ _ _ _ _ := trivial
 
 /-- Adds one unless skipped. -/
 def countMap : Bool → Nat → Nat
@@ -99,40 +102,42 @@ theorem countProgram_budget_le {A : Type} (g : A → Nat) :
   | false => le_rfl
 
 /-- A chain with one unit message per requested step. -/
-def chain : Nat → Protocol
+def chain : Nat → ProtocolSpec
   | 0 => .pure ⟨⟩
   | n + 1 => .liftBind (.message Unit) (fun _ => chain n)
 
 /-- The first message chooses the remaining depth. -/
-def deep : Protocol := .liftBind (.message Nat) chain
+def deep : ProtocolSpec := .liftBind (.message Nat) chain
 
 /-- Every chain message adds one. -/
 def chainState (n : Nat) := natState (chain n) (fun _ w => w + 1)
 
 /-- The first message of `deep` is uncharged; every chain message adds one. -/
-def deepState := natState deep (fun sp w => countMap (isRoot sp) w)
+def deepState := natState deep (fun pathPrefix w => countMap (isRoot pathPrefix) w)
 
 /-- One charged addition at every chain message. -/
 def chainStages (n : Nat) : (chainState n).MeasuredStages Nat where
   root _ := BudgetedProgram.ofFun _
-  step _ _ _ sp history := countProgram (fun x : (chainState n).StageInput () sp history => x.2)
+  step _ _ _ pathPrefix history := countProgram (fun x : (chainState n).StageInput ()
+    pathPrefix history => x.2)
     false
   leaf _ _ _ := BudgetedProgram.ofFun _
 
 /-- The first stage requests no instruction; every chain stage requests one addition. -/
 def deepStages : deepState.MeasuredStages Nat where
   root _ := BudgetedProgram.ofFun _
-  step _ _ _ sp history := countProgram (fun x : deepState.StageInput () sp history => x.2) (isRoot
-    sp)
+  step _ _ _ pathPrefix history := countProgram (fun x : deepState.StageInput ()
+    pathPrefix history => x.2) (isRoot
+    pathPrefix)
   leaf _ _ _ := BudgetedProgram.ofFun _
 
 /-- The chain transcript. -/
-def chainPath : (n : Nat) → Transcript plainSig (chain n)
+def chainPath : (n : Nat) → Transcript (chain n)
   | 0 => ⟨⟩
   | n + 1 => ⟨(), chainPath n⟩
 
 /-- The transcript of `deep` whose first message is `n`. -/
-def deepPath (n : Nat) : Transcript plainSig deep := ⟨n, chainPath n⟩
+def deepPath (n : Nat) : Transcript deep := ⟨n, chainPath n⟩
 
 -- Disposition MP-063.
 /-- Every chain stage has budget at most one. -/
@@ -144,13 +149,13 @@ theorem chainStages_budgetAtMost (n : Nat) : (chainStages n).BudgetAtMost 0 1 0 
 /-- Every stage of `deep` has budget at most one. -/
 theorem deepStages_budgetAtMost : deepStages.BudgetAtMost 0 1 0 where
   root _ := le_rfl
-  step _ _ _ sp _ := countProgram_budget_le _ (isRoot sp)
+  step _ _ _ pathPrefix _ := countProgram_budget_le _ (isRoot pathPrefix)
   leaf _ _ _ := le_rfl
 
 /-- From any chain cursor, the remaining chain costs one per message. -/
-theorem chain_budgetFrom (n : Nat) : (k : Nat) → (sp : Cursor.Spine (chain n) (chain k)) →
-    (history : PartialTranscriptAt plainSig sp) →
-    ((chainStages n).programFrom () sp history (chainPath k)).budget = k
+theorem chain_budgetFrom (n : Nat) : (k : Nat) → (pathPrefix : Cursor.Spine (chain n) (chain k)) →
+    (history : PartialTranscriptAt plainRoles pathPrefix) →
+    ((chainStages n).programFrom () pathPrefix history (chainPath k)).budget = k
   | 0, _, _ => rfl
   | k + 1, _, _ => congrArg (· + 1) (chain_budgetFrom n k _ _)
 
@@ -160,15 +165,17 @@ theorem chain_budget (n : Nat) : ((chainStages n).programAlong () (chainPath n))
   chain_budgetFrom n n (.root _) ⟨⟩
 
 /-- Below the first message of `deep`, the remaining chain costs one per message. -/
-theorem deep_budgetFrom : (k : Nat) → (sp : Cursor.Spine deep (chain k)) → isRoot sp = false →
-    (history : PartialTranscriptAt plainSig sp) →
-    (deepStages.programFrom () sp history (chainPath k)).budget = k
+theorem deep_budgetFrom : (k : Nat) → (pathPrefix : Cursor.Spine deep (chain k))
+    → isRoot pathPrefix = false →
+    (history : PartialTranscriptAt plainRoles pathPrefix) →
+    (deepStages.programFrom () pathPrefix history (chainPath k)).budget = k
   | 0, _, _, _ => rfl
-  | k + 1, sp, hsp, history => by
+  | k + 1, pathPrefix, hsp, history => by
     change (deepStages.programFrom () _ _ (chainPath k)).budget +
-      (countProgram (fun x : deepState.StageInput () sp history => x.2) (isRoot sp)).budget = k + 1
+      (countProgram (fun x : deepState.StageInput () pathPrefix history => x.2)
+        (isRoot pathPrefix)).budget = k + 1
     rw [hsp]
-    exact congrArg (· + 1) (deep_budgetFrom k _ (isRoot_comp sp _ rfl) _)
+    exact congrArg (· + 1) (deep_budgetFrom k _ (isRoot_comp pathPrefix _ rfl) _)
 
 -- Disposition MP-076.
 /-- The budget along the transcript of `deep` with first message `n` is `n`. -/
@@ -178,18 +185,18 @@ theorem deep_budget (n : Nat) : (deepStages.programAlong () (deepPath n)).budget
 -- Disposition MP-081.
 /-- Locally unit-cost instruction programs can have no global composed budget. -/
 theorem no_global_budget_of_stage_bound :
-    deepStages.BudgetAtMost 0 1 0 ∧ ∀ bound : Nat, ∃ tr : Transcript plainSig deep,
+    deepStages.BudgetAtMost 0 1 0 ∧ ∀ bound : Nat, ∃ tr : Transcript deep,
       ¬ (deepStages.programAlong () tr).budget ≤ bound := by
   refine ⟨deepStages_budgetAtMost, fun bound => ⟨deepPath (bound + 1), ?_⟩⟩
   rw [deep_budget]
   exact Nat.not_succ_le_self bound
 
 /-- From any chain cursor, the recorded cost of the remaining chain is one per message. -/
-theorem chain_recordedFrom (n : Nat) : (k : Nat) → (sp : Cursor.Spine (chain n) (chain k)) →
-    (history : PartialTranscriptAt plainSig sp) → (w : Nat) →
-    (recorded ((chainStages n).programFrom () sp history (chainPath k)).program w).2 = k
+theorem chain_recordedFrom (n : Nat) : (k : Nat) → (pathPrefix : Cursor.Spine (chain n) (chain k)) →
+    (history : PartialTranscriptAt plainRoles pathPrefix) → (w : Nat) →
+    (recorded ((chainStages n).programFrom () pathPrefix history (chainPath k)).program w).2 = k
   | 0, _, _, _ => rfl
-  | k + 1, sp, history, w => by
+  | k + 1, pathPrefix, history, w => by
     refine (congrArg Prod.snd (recorded_comp _ _ w)).trans ?_
     exact congrArg (· + 1) (chain_recordedFrom n k _ _ w)
 
@@ -202,15 +209,16 @@ theorem chain_recorded_cost (n w : Nat) :
 
 /-- Below the first message of `deep`, the recorded cost of the remaining chain is one per
 message. -/
-theorem deep_recordedFrom : (k : Nat) → (sp : Cursor.Spine deep (chain k)) → isRoot sp = false →
-    (history : PartialTranscriptAt plainSig sp) → (w : Nat) →
-    (recorded (deepStages.programFrom () sp history (chainPath k)).program w).2 = k
+theorem deep_recordedFrom : (k : Nat) → (pathPrefix : Cursor.Spine deep (chain k))
+    → isRoot pathPrefix = false →
+    (history : PartialTranscriptAt plainRoles pathPrefix) → (w : Nat) →
+    (recorded (deepStages.programFrom () pathPrefix history (chainPath k)).program w).2 = k
   | 0, _, _, _, _ => rfl
-  | k + 1, sp, hsp, history, w => by
+  | k + 1, pathPrefix, hsp, history, w => by
     refine (congrArg Prod.snd (recorded_comp _ _ w)).trans ?_
-    refine congrArg₂ (· + ·) (deep_recordedFrom k _ (isRoot_comp sp _ rfl) _ w) ?_
-    change (recorded (countProgram (fun x : deepState.StageInput () sp history => x.2)
-      (isRoot sp)).program _).2 = 1
+    refine congrArg₂ (· + ·) (deep_recordedFrom k _ (isRoot_comp pathPrefix _ rfl) _ w) ?_
+    change (recorded (countProgram (fun x : deepState.StageInput () pathPrefix history => x.2)
+      (isRoot pathPrefix)).program _).2 = 1
     rw [hsp]
     rfl
 
@@ -226,7 +234,7 @@ theorem deep_recorded_cost (n w : Nat) :
 -- Disposition MP-119.
 /-- No global bound controls actual instruction cost, despite local budget one. -/
 theorem no_global_cost_bound_of_stage_bound :
-    deepStages.BudgetAtMost 0 1 0 ∧ ∀ bound : Nat, ∃ tr : Transcript plainSig deep,
+    deepStages.BudgetAtMost 0 1 0 ∧ ∀ bound : Nat, ∃ tr : Transcript deep,
       ¬ (deepStages.programAlong () tr).program.CostAtMost bound := by
   refine ⟨deepStages_budgetAtMost, fun bound => ⟨deepPath (bound + 1), fun h => ?_⟩⟩
   have cost_le := h.runAdd_le
@@ -238,65 +246,67 @@ theorem no_global_cost_bound_of_stage_bound :
 
 -- Disposition MP-137.
 /-- The path-length bound applies without unfolding the chosen branch. -/
-example (tr : Transcript plainSig deep) :
+example (tr : Transcript deep) :
     (deepStages.programAlong () tr).program.CostAtMost
-      ((completeSpine plainSig tr).length • (1 : Nat)) :=
+      ((completeSpine plainRoles tr).length • (1 : Nat)) :=
   deepStages.programAlong_costAtMost_nsmul deepStages_budgetAtMost () tr
 
 -- Disposition MP-142.
 /-- On the empty protocol, stages with zero root and leaf bounds cost nothing. -/
-example {S : Type} {Win : S → Type} {W : S → Transcript plainSig (.pure ⟨⟩ : Protocol) → Type}
-    {admissible : S → Prop} {relIn : (stmt : S) → Win stmt → Prop}
-    {validOutput : (stmt : S) → (tr : Transcript plainSig (.pure ⟨⟩ : Protocol)) → W stmt tr →
+example {StmtIn : Type} {WitIn : StmtIn → Type} {W : StmtIn → Transcript
+    (.pure ⟨⟩ : ProtocolSpec) → Type}
+    {relIn : (stmt : StmtIn) → WitIn stmt → Prop}
+    {validOutput : (stmt : StmtIn) → (tr : Transcript (.pure ⟨⟩ : ProtocolSpec))
+      → W stmt tr →
       Prop}
-    (F : KnowledgeStateFunction plainSig (.pure ⟨⟩ : Protocol) S W Win admissible relIn
+    (F : KnowledgeStateFunction plainRoles (.pure ⟨⟩ : ProtocolSpec) StmtIn W WitIn relIn
       validOutput)
     (stages : F.MeasuredStages Nat) {stepBound : Nat} (h : stages.BudgetAtMost 0 stepBound 0)
-    (stmt : S) (tr : Transcript plainSig (.pure ⟨⟩ : Protocol)) :
+    (stmt : StmtIn) (tr : Transcript (.pure ⟨⟩ : ProtocolSpec)) :
     (stages.programAlong stmt tr).program.CostAtMost 0 := by
   simpa [completeSpine, Cursor.Spine.length] using stages.programAlong_costAtMost_nsmul h stmt tr
 
 -- Disposition MP-149.
 /-- The empty transcript has length zero. -/
-example (tr : Transcript plainSig (.pure ⟨⟩ : Protocol)) :
-    (completeSpine plainSig tr).length = 0 := rfl
+example (tr : Transcript (.pure ⟨⟩ : ProtocolSpec)) :
+    (completeSpine plainRoles tr).length = 0 := rfl
 
 -- Disposition MP-152.
 /-- With a negative weight, `length • stepBound` cannot be relaxed to a larger depth cap. -/
 example :
     let F := natState (.pure ⟨⟩) (fun _ w => w)
     let stages : F.MeasuredStages Int := KnowledgeStateFunction.MeasuredStages.zero F
-    stages.BudgetAtMost 0 (-1) 0 ∧ (completeSpine plainSig (s := .pure ⟨⟩) ⟨⟩).length ≤ 1 ∧
+    stages.BudgetAtMost 0 (-1) 0 ∧ (completeSpine plainRoles (protocol := .pure ⟨⟩) ⟨⟩).length ≤ 1 ∧
       ¬ (stages.programAlong () ⟨⟩).budget ≤ (1 : Nat) • (-1 : Int) := by
   intro F stages
-  refine ⟨⟨fun _ => le_rfl, fun _ _ _ sp _ => (nomatch sp), fun _ _ _ => le_rfl⟩,
+  refine ⟨⟨fun _ => le_rfl, fun _ _ _ pathPrefix _ => (nomatch pathPrefix), fun _ _ _ => le_rfl⟩,
     Nat.zero_le 1, ?_⟩
   change ¬ (0 : Int) + 0 ≤ (1 : Nat) • (-1 : Int)
   decide
 
 /-- On the empty protocol, the leaf map doubles and the root map increments. -/
-def endpointState : KnowledgeStateFunction plainSig (.pure ⟨⟩ : Protocol) Unit
-    (fun _ _ => Nat) (fun _ => Nat) (fun _ => True) (fun _ _ => True) (fun _ _ _ => True) where
+def endpointState : KnowledgeStateFunction plainRoles (.pure ⟨⟩ : ProtocolSpec) Unit
+    (fun _ _ => Nat) (fun _ => Nat) (fun _ _ => True) (fun _ _ _ => True) where
   Witness _ {_} _ _ := Nat
   toFun _ {_} _ _ _ := True
-  extractRoot _ w := w + 1
-  extractStep _ {_ _} sp := nomatch sp
+  extractRoot _ w := some (w + 1)
+  extractStep _ {_ _} pathPrefix := nomatch pathPrefix
   extractLeaf _ _ _ w := w + w
-  root _ _ _ _ := trivial
-  send sp := nomatch sp
-  leaf _ _ _ _ _ := trivial
+  emptyTranscript _ _ _ := ⟨_, rfl, trivial⟩
+  proverMove pathPrefix := nomatch pathPrefix
+  fullTranscript _ _ _ _ _ := trivial
 
 /-- Both endpoints request one addition. -/
 def endpointStages : endpointState.MeasuredStages Nat where
-  root _ := ⟨addProgram (fun w => (w, 1)), 1, addProgram_realizes _,
-    addProgram_costAtMost_one _⟩
-  step _ _ _ sp := nomatch sp
+  root _ := (BudgetedProgram.ofFun some).comp
+    ⟨addProgram (fun w => (w, 1)), 1, addProgram_realizes _, addProgram_costAtMost_one _⟩
+  step _ _ _ pathPrefix := nomatch pathPrefix
   leaf _ _ _ := ⟨addProgram (fun w => (w, w)), 1, addProgram_realizes _,
     addProgram_costAtMost_one _⟩
 
 /-- The endpoint stages have root bound one, step bound zero and leaf bound one. -/
 theorem endpointStages_budgetAtMost : endpointStages.BudgetAtMost 1 0 1 :=
-  ⟨fun _ => le_rfl, fun _ _ _ sp => (nomatch sp), fun _ _ _ => le_rfl⟩
+  ⟨fun _ => le_rfl, fun _ _ _ pathPrefix => (nomatch pathPrefix), fun _ _ _ => le_rfl⟩
 
 /-- The general bound charges the leaf, no step and the root on the empty transcript. -/
 theorem endpoint_budget_le : (endpointStages.programAlong () ⟨⟩).budget ≤ 2 :=
@@ -311,14 +321,15 @@ example : (endpointStages.programAlong () ⟨⟩).program.CostAtMost 2 :=
 
 /-- The leaf runs first and the root second, and both additions are recorded. -/
 example (w : Nat) :
-    recorded (endpointStages.programAlong () ⟨⟩).program w = (w + w + 1, 2) := rfl
+    recorded (endpointStages.programAlong () ⟨⟩).program w = (some (w + w + 1), 2) := rfl
 
 /-- Running the root before the leaf would give eight, rather than seven. -/
-example : (recorded (endpointStages.programAlong () ⟨⟩).program 3).1 ≠ (3 + 1) + (3 + 1) := by
+example :
+    (recorded (endpointStages.programAlong () ⟨⟩).program 3).1 ≠ some ((3 + 1) + (3 + 1)) := by
   decide
 
 /-- Three unit messages. -/
-def orderedProtocol : Protocol :=
+def orderedProtocolSpec : ProtocolSpec :=
   .liftBind (.message Unit) fun _ => .liftBind (.message Unit) fun _ =>
     .liftBind (.message Unit) fun _ => .pure ⟨⟩
 
@@ -338,38 +349,40 @@ def orderedProgram {A : Type} (g : A → Nat) :
       addProgram_costAtMost_one _⟩
 
 /-- The state function whose step at depth `k` is `orderedMap k`. -/
-def orderedState := natState orderedProtocol (fun sp w => orderedMap sp.length w)
+def orderedState := natState orderedProtocolSpec
+    (fun pathPrefix w => orderedMap pathPrefix.length w)
 
 /-- The stage programs of `orderedState`. -/
 def orderedStages : orderedState.MeasuredStages Nat where
   root _ := BudgetedProgram.ofFun _
-  step _ _ _ sp history := orderedProgram (fun x : orderedState.StageInput () sp history => x.2)
-    sp.length
+  step _ _ _ pathPrefix history := orderedProgram (fun x : orderedState.StageInput ()
+    pathPrefix history => x.2)
+    pathPrefix.length
   leaf _ _ _ := BudgetedProgram.ofFun _
 
-/-- The transcript of `orderedProtocol`. -/
-def orderedPath : Transcript plainSig orderedProtocol := ⟨(), (), (), ⟨⟩⟩
+/-- The transcript of `orderedProtocolSpec`. -/
+def orderedPath : Transcript orderedProtocolSpec := ⟨(), (), (), ⟨⟩⟩
 
 /-- The extracted witness and recorded cost of the ordered extraction. -/
-def orderedObservation (w : Nat) : Nat × Nat :=
+def orderedObservation (w : Nat) : Option Nat × Nat :=
   recorded (orderedStages.programAlong () orderedPath).program w
 
 -- Disposition MP-183.
 /-- Both charged programs execute, with the intervening uncharged map, on every input. -/
-example (w : Nat) : orderedObservation w = (w + w + 6, 2) := rfl
+example (w : Nat) : orderedObservation w = (some (w + w + 6), 2) := rfl
 
 -- Disposition MP-186.
 /-- Swapping the charged stages would give eighteen, rather than twelve. -/
-example : (orderedObservation 3).1 ≠ (3 + 1 + 5) + (3 + 1 + 5) := by decide
+example : (orderedObservation 3).1 ≠ some ((3 + 1 + 5) + (3 + 1 + 5)) := by decide
 
 -- Disposition MP-189.
 /-- Omitting the zero-charge middle map would give seven, rather than twelve. -/
-example : (orderedObservation 3).1 ≠ 3 + 3 + 1 := by decide
+example : (orderedObservation 3).1 ≠ some (3 + 3 + 1) := by decide
 
 /-- Checks the ordered extraction at sample witnesses. -/
 def checkOrderedObservation : IO Unit := do
   for w in [0, 3, 19] do
-    unless orderedObservation w == (w + w + 6, 2) do
+    unless orderedObservation w == (some (w + w + 6), 2) do
       throw (IO.userError "Composed extraction changed stage order or omitted a stage")
   IO.println "Ordered extraction preserves both charged stages and the uncharged middle map."
 
@@ -379,7 +392,7 @@ def checkOrderedObservation : IO Unit := do
 #eval checkOrderedObservation
 
 -- Disposition MP-202.
-/-- info: (4, 4) -/
+/-- info: (some 4, 4) -/
 #guard_msgs in
 #eval recorded (deepStages.programAlong () (deepPath 4)).program 0
 

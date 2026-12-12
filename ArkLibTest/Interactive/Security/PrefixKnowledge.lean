@@ -9,9 +9,9 @@ import ArkLibTest.Interactive.Support
 /-!
 # Knowledge certificates with history-dependent challenges
 
-Two Boolean challenges have fixed shape. The second challenge is the complement of the first.
-The certificate has unit witnesses, identity backward maps and zero local errors, although its
-leaf predicate compares both bits and its earlier predicates are false.
+Two Boolean challenges form a fixed protocol spec. The second challenge is the complement of the
+first. The certificate has unit witnesses, identity backward maps and zero local errors, although
+its leaf predicate compares both bits and its earlier predicates are false.
 -/
 
 open PFunctor PFunctor.FreeM Interactive Interaction Interaction.TwoParty.Lens OracleComp
@@ -23,39 +23,39 @@ namespace Interactive.PrefixKnowledgeTests
 open Interaction
 
 /-- Two Boolean challenges, with no public prover messages. -/
-abbrev twoBits : Protocol :=
+abbrev twoBits : ProtocolSpec :=
   .liftBind (.challenge Bool) fun _ => .liftBind (.challenge Bool) fun _ => .pure ⟨⟩
 
 /-- The first bit is uniform; the second is the complement of the actual first bit. -/
-def draw : PrefixDraw plainSig ProbComp twoBits
+def draw : PrefixDraw plainRoles ProbComp twoBits
   | _, _, .root _, _, _ => $ᵗ Bool
   | _, _, .down _ (.root _), _, history => pure (!history.1.1)
 
 /-- Knowledge holds only at the full prefix at the leaf, when the two bits coincide. -/
 def predicate : {t : FreeM PlainPoly PUnit} →
-    (sp : Cursor.Spine twoBits t) → PartialTranscriptAt plainSig sp → Prop
+    (pathPrefix : Cursor.Spine twoBits t) → PartialTranscriptAt plainRoles pathPrefix → Prop
   | _, .root _, _ => False
   | _, .down _ (.root _), _ => False
   | _, .down _ (.down _ (.root _)), history => history.2.1.1 = history.1.1
 
 /-- Every backward map is the identity on unit witnesses. -/
-def certificate : KnowledgeStateFunction plainSig twoBits Unit (fun _ _ => Unit) (fun _ => Unit)
-    (fun _ => True) (fun _ _ => False) (fun _ tr _ => tr.2.1 = tr.1) where
+def certificate : KnowledgeStateFunction plainRoles twoBits Unit
+    (fun _ _ => Unit) (fun _ => Unit) (fun _ _ => False) (fun _ tr _ => tr.2.1 = tr.1) where
   Witness _ {_} _ _ := Unit
-  toFun _ {_} sp history _ := predicate sp history
-  extractRoot _ := id
+  toFun _ {_} pathPrefix history _ := predicate pathPrefix history
+  extractRoot _ := some
   extractStep _ {_ _} _ _ _ := id
   extractLeaf _ _ _ := id
-  root _ _ _ := False.elim
-  send sp _ _ ho := by
-    cases sp with
+  emptyTranscript _ _ := False.elim
+  proverMove pathPrefix _ _ ho := by
+    cases pathPrefix with
     | root => cases ho
     | down _ tail =>
       cases tail with
       | root => cases ho
       | down _ tail => cases tail
-  leaf sp history _ _ h := by
-    cases sp with
+  fullTranscript pathPrefix history _ _ h := by
+    cases pathPrefix with
     | down _ tail =>
       cases tail with
       | down _ tail =>
@@ -63,38 +63,41 @@ def certificate : KnowledgeStateFunction plainSig twoBits Unit (fun _ _ => Unit)
         exact h
 
 /-- The full-prefix knowledge predicate certifies zero error at both receiver nodes. -/
-theorem zero_error : rbrKnowledgeSoundness plainSig twoBits (fun (_ : Unit) => True)
-    (fun _ (_ : Unit) => False) (fun _ tr (_ : Unit) => tr.2.1 = tr.1)
+theorem zero_error : rbrKnowledgeSoundness plainRoles twoBits
+    (fun (_ _ : Unit) => False) (fun _ tr (_ : Unit) => tr.2.1 = tr.1)
     draw (fun _ _ _ => 0) := by
   refine ⟨certificate, ?_⟩
-  intro stmt _ a next sp ho history
-  cases sp with
+  intro stmt a next pathPrefix ho history
+  cases pathPrefix with
   | root =>
     cases history
-    change 𝒟[($ᵗ Bool : ProbComp Bool)] {x | ∃ _ : Unit, ¬ False ∧ False} ≤ 0
+    rw [prefixSampleAt]
+    change Pr{let x ← ($ᵗ Bool : ProbComp Bool)}[∃ _ : Unit, ¬ False ∧ False] ≤ 0
     simp
   | down _ tail =>
     cases tail with
     | root =>
       rcases history with ⟨⟨first, rfl⟩, history⟩
       cases history
-      change 𝒟[(pure (!first) : ProbComp Bool)] {x | ∃ _ : Unit, ¬ False ∧ x = first} ≤ 0
-      cases first <;> simp [evalDist_pure]
+      rw [prefixSampleAt]
+      change Pr{let x ← (pure (!first) : ProbComp Bool)}[∃ _ : Unit, ¬ False ∧ x = first] ≤ 0
+      cases first <;> simp
     | down _ tail => cases tail
 
 /-- A one-challenge protocol used on either side of the seam. -/
-abbrev oneBit : Protocol := .liftBind (.challenge Bool) fun _ => .pure ⟨⟩
+abbrev oneBit : ProtocolSpec := .liftBind (.challenge Bool) fun _ => .pure ⟨⟩
 
 /-- The suffix error may depend on the erased challenge in the first transcript. -/
-def suffixError (tr : Transcript plainSig oneBit) : PrefixError plainSig oneBit :=
+def suffixError (tr : Transcript oneBit) : PrefixError plainRoles oneBit :=
   fun _ _ _ => cond (show Bool from tr.1) 2 3
 
--- Both prefixes project to the same shape, but the composed local errors differ.
-example : Transcript.path (l := plainSig) (s := oneBit) ⟨true, ⟨⟩⟩ =
-    Transcript.path (l := plainSig) (s := oneBit) ⟨false, ⟨⟩⟩ := rfl
+-- Both prefix transcripts have the same path through the protocol spec, but the composed local
+-- errors differ.
+example : Generic.Transcript.path (roles := plainRoles) (s := oneBit) ⟨true, ⟨⟩⟩ =
+    Generic.Transcript.path (roles := plainRoles) (s := oneBit) ⟨false, ⟨⟩⟩ := rfl
 
 example (first : Bool) :
-    combinePrefixDraw plainSig oneBit (fun _ => oneBit) (fun _ _ _ => (1 : ℝ≥0∞)) suffixError
+    combinePrefixDraw plainRoles oneBit (fun _ => oneBit) (fun _ _ _ => (1 : ℝ≥0∞)) suffixError
       (.down ⟨⟩ (.root _)) rfl ⟨⟨first, rfl⟩, ⟨⟩⟩ = cond first 2 3 := rfl
 
 /-! ### Oracle verifier views
@@ -104,24 +107,24 @@ different oracle bits and have equal verifier views. A full-prefix draw can stil
 -/
 
 /-- An oracle bit followed by a challenge. -/
-abbrev oracleThenBit : OracleProtocol :=
+abbrev oracleThenBit : OracleProtocolSpec :=
   .liftBind (.oracle Bool OracleInterface.instDefault) fun _ =>
     .liftBind (.challenge Bool) fun _ => .pure ⟨⟩
 
 -- Equal views: erasing the oracle bit `true` or `false` gives the same view history.
-example : PartialTranscriptAt.mapMoves oracleSig eraseOracle (s := oracleThenBit)
+example : PartialTranscriptAt.mapMoves oracleRoles eraseOracle (protocol := oracleThenBit)
       (.down ⟨⟩ (.root _)) ⟨⟨true, rfl⟩, ⟨⟩⟩ =
-    PartialTranscriptAt.mapMoves oracleSig eraseOracle (s := oracleThenBit)
+    PartialTranscriptAt.mapMoves oracleRoles eraseOracle (protocol := oracleThenBit)
       (.down ⟨⟩ (.root _)) ⟨⟨false, rfl⟩, ⟨⟩⟩ := rfl
 
 /-- A view-restricted draw draws the challenge the same way after either oracle bit. -/
-theorem ofView_oracleBit_eq (d : PrefixDraw viewSig ProbComp oracleThenBit) :
+theorem ofView_oracleBit_eq (d : PrefixDraw viewRoles ProbComp oracleThenBit) :
     PrefixDraw.ofView d (.down ⟨⟩ (.root _)) rfl ⟨⟨true, rfl⟩, ⟨⟩⟩ =
       PrefixDraw.ofView d (.down ⟨⟩ (.root _)) rfl ⟨⟨false, rfl⟩, ⟨⟩⟩ := rfl
 
 /-- A full-prefix draw that returns the oracle bit as the challenge. -/
-def leakyDraw : PrefixDraw oracleSig ProbComp oracleThenBit := fun sp h history => by
-  cases sp with
+def leakyDraw : PrefixDraw oracleRoles ProbComp oracleThenBit := fun pathPrefix h history => by
+  cases pathPrefix with
   | root => exact nomatch h
   | down _ tail =>
     cases tail with
@@ -132,31 +135,31 @@ def leakyDraw : PrefixDraw oracleSig ProbComp oracleThenBit := fun sp h history 
 example (b : Bool) : leakyDraw (.down ⟨⟩ (.root _)) rfl ⟨⟨b, rfl⟩, ⟨⟩⟩ = pure b := rfl
 
 /-- A first stage that sends one oracle bit. -/
-abbrev oracleBit : OracleProtocol :=
+abbrev oracleBit : OracleProtocolSpec :=
   .liftBind (.oracle Bool OracleInterface.instDefault) fun _ => .pure ⟨⟩
 
 /-- A second stage with one challenge. -/
-abbrev challengeBit : OracleProtocol := .liftBind (.challenge Bool) fun _ => .pure ⟨⟩
+abbrev challengeBit : OracleProtocolSpec := .liftBind (.challenge Bool) fun _ => .pure ⟨⟩
 
 /-- The view combinator chooses the suffix draw from the first-stage view, so the suffix
 challenge is drawn the same way after either first-stage oracle bit. -/
-theorem combineView_oracleBit_eq (d₁ : PrefixDraw viewSig ProbComp oracleBit)
-    (d₂ : (p : Path oracleBit) → View oracleBit p → PrefixDraw viewSig ProbComp challengeBit) :
+theorem combineView_oracleBit_eq (d₁ : PrefixDraw viewRoles ProbComp oracleBit)
+    (d₂ : (view : ViewTranscript oracleBit) → PrefixDraw viewRoles ProbComp challengeBit) :
     PrefixDraw.ofView (combineViewPrefixDraw oracleBit (fun _ => challengeBit) d₁ d₂)
         (.down ⟨⟩ (.root _)) rfl ⟨⟨true, rfl⟩, ⟨⟩⟩ =
       PrefixDraw.ofView (combineViewPrefixDraw oracleBit (fun _ => challengeBit) d₁ d₂)
         (.down ⟨⟩ (.root _)) rfl ⟨⟨false, rfl⟩, ⟨⟩⟩ := rfl
 
 /-- A suffix draw chosen from the full first transcript, which returns its oracle bit. -/
-def leakySuffixDraw (tr₁ : Transcript oracleSig oracleBit) :
-    PrefixDraw oracleSig ProbComp challengeBit := fun sp _ _ => by
-  cases sp with
+def leakySuffixDraw (tr₁ : OracleTranscript oracleBit) :
+    PrefixDraw oracleRoles ProbComp challengeBit := fun pathPrefix _ _ => by
+  cases pathPrefix with
   | root => exact (pure tr₁.1 : ProbComp Bool)
   | down _ tail => cases tail
 
 -- The full-prefix combinator lets the first-stage oracle bit choose the suffix challenge.
-example (d₁ : PrefixDraw viewSig ProbComp oracleBit) (b : Bool) :
-    combinePrefixDraw oracleSig oracleBit (fun _ => challengeBit) (PrefixDraw.ofView d₁)
+example (d₁ : PrefixDraw viewRoles ProbComp oracleBit) (b : Bool) :
+    combinePrefixDraw oracleRoles oracleBit (fun _ => challengeBit) (PrefixDraw.ofView d₁)
       leakySuffixDraw (.down ⟨⟩ (.root _)) rfl ⟨⟨b, rfl⟩, ⟨⟩⟩ = pure b := rfl
 
 end Interactive.PrefixKnowledgeTests

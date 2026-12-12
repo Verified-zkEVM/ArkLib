@@ -21,7 +21,7 @@ A scheme `FC : FunctionalCommitment ambient Data I` has
 * a setup algorithm returning public parameters `pp : FC.PP`;
 * a non-interactive commit algorithm returning a commitment `cm : FC.Cm` and the committer's
   auxiliary state `aux : FC.Aux`;
-* for each query `q`, an opening protocol `FC.openSpec q` on the interaction layer, with an
+* for each query `q`, an opening protocol `FC.openProtocolSpec q` on the interaction layer, with an
   honest prover `FC.prover q` and a verifier `FC.verifier q`. The verifier's statement is
   `(pp, cm, r)` for the claimed answer `r`.
 
@@ -55,7 +55,7 @@ open OracleComp OracleSpec Interactive Interaction
 * `setup` samples the public parameters.
 * `commit pp d` returns a commitment and the committer's auxiliary state. Commit is a
   non-interactive algorithm.
-* `openSpec q` is the shape of the opening protocol for the query `q`.
+* `openProtocolSpec q` is the protocol spec of the opening protocol for the query `q`.
 * `prover q pp cm r d aux` is the honest opening prover for the claim that `cm` opens to `r`
   at `q`. It has private coins.
 * `verifier q` decides on the statement `(pp, cm, r)` and queries only `ambient`. -/
@@ -71,28 +71,29 @@ structure FunctionalCommitment {ι : Type} (ambient : OracleSpec.{0, 0} ι)
   setup : OracleComp (unifSpec + ambient) PP
   /-- Commit to data, returning the commitment and the auxiliary state. -/
   commit : PP → Data → OracleComp (unifSpec + ambient) (Cm × Aux)
-  /-- The shape of the opening protocol for each query. -/
-  openSpec : I.Query → Protocol
+  /-- The protocol spec of the opening protocol for each query. -/
+  openProtocolSpec : I.Query → ProtocolSpec
   /-- The honest opening prover for the claim `(pp, cm, r)` at `q`, given the data and the
   auxiliary state. -/
   prover : (q : I.Query) → PP → Cm → I.spec q → Data → Aux →
-    Prover plainSig (unifSpec + ambient) (openSpec q) (fun _ => PUnit)
+    Prover plainRoles (unifSpec + ambient) (openProtocolSpec q) (fun _ => PUnit)
   /-- The opening verifier for the claim `(pp, cm, r)` at `q`. -/
-  verifier : (q : I.Query) → Verifier ambient (openSpec q) (PP × Cm × I.spec q) (fun _ => PUnit)
+  verifier : (q : I.Query) →
+    Verifier ambient (openProtocolSpec q) (PP × Cm × I.spec q) (fun _ => PUnit)
 
 namespace Interactive
 open PFunctor FreeM
 
 /-- Run a verifier over `ambient` inside `unifSpec + ambient`. The lifted verifier calls only
 the shared oracle. -/
-def Verifier.liftAmbient {ι : Type} {ambient : OracleSpec.{0, 0} ι} {s : Protocol}
+def Verifier.liftAmbient {ι : Type} {ambient : OracleSpec.{0, 0} ι} {s : ProtocolSpec}
     {S : Type} {T : Path s → Type} (V : Verifier ambient s S T) :
-    Verifier (unifSpec + ambient) s S T where
-  decide stmt p v := OptionT.mk (liftComp (V.decide stmt p v).run (unifSpec + ambient))
+    Verifier (unifSpec + ambient) s S T :=
+  V.liftWorld (ambient := unifSpec + ambient) inferInstance
 
 /-- The lifted decision is the lifted computation of the original decision. -/
 theorem Verifier.run_decide_liftAmbient {ι : Type} {ambient : OracleSpec.{0, 0} ι}
-    {s : Protocol} {S : Type} {T : Path s → Type} (V : Verifier ambient s S T) (stmt : S)
+    {s : ProtocolSpec} {S : Type} {T : Path s → Type} (V : Verifier ambient s S T) (stmt : S)
     (p : Path s) (v : PlainView s p) :
     (V.liftAmbient.decide stmt p v).run = liftComp (V.decide stmt p v).run (unifSpec + ambient) :=
   rfl

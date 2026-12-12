@@ -19,7 +19,7 @@ below still apply; the old module names record how the old layer met them.
 
 ## 1. Worlds
 
-A world Γ is a VCVio `OracleRuntime`: a stateful query handler with an explicit initialization
+A world Γ is a VCVio `StatefulOracle`: a stateful query handler with an explicit initialization
 computation. Initialization happens once, and all parties and phases use the same persistent state
 in execution order. Δ resources are read-only and per-reduction; Γ is shared and never closed into
 a claim. Source sums and disjoint unions of named contexts do not duplicate the world. A product
@@ -33,7 +33,7 @@ rules specified by each theorem. Relations which themselves query the model rand
 outside the present scope. Common theorems may use a trivial runtime; each theorem involving a
 nontrivial world names its runtime family explicitly.
 
-The existing VCVio `OracleRuntime.runFrom_bind` and `run_bind` laws sequence programs while
+The existing VCVio `StatefulOracle.runFrom_bind` and `run_bind` laws sequence programs while
 retaining final state and concatenating query logs. `resume` continues from a previous result
 without repeating initialization. These laws supply ordinary world sequencing. A general
 operational-machine prefix-concatenation API is needed only if a concrete client cannot use that
@@ -54,7 +54,7 @@ The old layer had these run layers:
 | `LoggedRun` | Core run and verifier source-query answers in order | `LoggedRun.lean` |
 | `TerminalRun` | Logged result with explicit accept, reject, or fault, and the same input behavior | `TerminalRun.lean` |
 | `PhasedRun` | Input behavior, setup log, source observations, and world-query regions at concrete action boundaries | `PhasedRun.lean` |
-| VCVio `RunResult` | Runner output, residual world state, and ordered surface-query log | `VCVio.OracleComp.Runtime` |
+| VCVio `StatefulOracle.RunResult` | Runner output, residual world state, and ordered surface-query log | `VCVio.OracleComp.StatefulOracle.Basic` |
 
 `executeStrategiesCore` executes ordinary prover and restricted verifier strategies directly.
 `executeStrategiesLoggedRun` pairs that execution with its source log.
@@ -132,19 +132,17 @@ establish a common experiment.
 
 For a false input, ordinary reduction soundness bounds the successful-output mass of a true output
 claim. The proved plain append theorem combines a prefix truth-transition bound `ε₁` with
-a suffix bound `ε₂`, yielding `ε₁ + ε₂`. Its admissibility variant additionally charges `δ` for
-intermediate outputs outside the suffix theorem's domain, yielding `ε₁ + δ + ε₂`. The suffix
-premise covers every false, admissible prefix result, including unreachable ones, and every
-suffix strategy. The execution equation needs only a lawful monad; its probability theorem
+a suffix bound `ε₂`, yielding `ε₁ + ε₂`. The suffix premise covers every false intermediate
+statement, including unreachable ones, and every suffix strategy. The execution equation needs only a lawful monad; its probability theorem
 needs lawful distribution semantics. It does not assume independent stages, uniform challenges,
 finite message sets, or lossless execution.
 
-The restricted-oracle theorem in `Oracle/CompositionSoundness` identifies the actual intermediate
+The restricted-oracle theorem `OracleVerifier.append_soundness_weighted_ae` in
+`Security/Composition/Soundness.lean` takes a caller-supplied exceptional event. It identifies the actual intermediate
 closed claim and routes suffix queries through its exported interface. Its prefix is one ordinary
 whole prover's actual prefix, including the continuation it returns. The theorem requires suffix
-security only almost everywhere at false admissible boundary claims, and it charges false
-inadmissible claims separately from true claims. The final event observes a returned claim after
-the verifier's final action and closing with the actual execution resources.
+security only almost everywhere at false boundary claims. The final event observes a returned
+claim after the verifier's final action and closing with the actual execution resources.
 
 This result uses total deterministic source handlers and lawful probability semantics for the
 ambient oracle computation. Section 4.3 gives the separate persistent-runtime theorem and its
@@ -165,8 +163,7 @@ retains the actual residual world state, jointly distributed with those values. 
 is for the proof and does not grant the prover access to hidden fields.
 
 Let `E` be the prefix event charged as an error: a true intermediate claim reached from a false
-input, or an accepted claim outside the suffix's admissibility assumptions. If the actual suffix
-success probability after boundary `b` is bounded by `e(b)` outside `E`, the
+input. If the actual suffix success probability after boundary `b` is bounded by `e(b)` outside `E`, the
 weighted bound is
 
 ```text
@@ -194,7 +191,7 @@ no boundary output to `μ`.
 Useful sufficient forms of this premise, from easiest to reuse to most specific to an experiment,
 are:
 
-- A uniform bound for every false admissible boundary and every allowed continuation.
+- A uniform bound for every false boundary and every allowed continuation.
 - A bound restricted to boundaries in the chosen prefix program's support.
 - A bound holding almost everywhere under its actual output measure, allowing a probability-zero
   exceptional set.
@@ -257,15 +254,13 @@ become ordinary values after interpretation; their observable logs must still be
 effectful boundaries follow the scheduling requirements in
 [the claim-resource chapter](02-oracle-reduction-core.md#53-effect-order-and-terminal-computation).
 
-The proposed common-case security contract combines prefix soundness `ε₁`, the probability `δ` of
-a false intermediate claim outside the suffix's input assumptions, and suffix soundness under the
-actual remaining distribution. True intermediate claims are already charged by `ε₁`; `δ` need not
-charge them again. Splitting successful runs into true, false admissible, and false inadmissible
-intermediate claims yields the target
-`ε₁ + δ + sup ε₂`; retaining variable suffix errors gives the integral above. Add `ε_fault` when
-the exported bad event or fault guarantee requires it. The runtime theorem proves the execution and averaging step. It does not establish these
-protocol-specific error bounds automatically: clients must prove them for the actual prefix and
-suffix, including any access restrictions or runtime invariants they rely on.
+The security contract charges `ε₁` for a true intermediate claim reached from a false
+input. On false intermediate claims, the suffix error bounds success under the actual
+remaining distribution. A uniform suffix bound gives `ε₁ + ε₂`; variable suffix errors
+give the integral above. Add `ε_fault` when the exported bad event or fault guarantee
+requires it. The runtime theorem proves the execution and averaging step. Clients prove
+the error bounds for the actual prefix and suffix, including their access restrictions and
+runtime invariants.
 
 ### 4.5 Access and query budgets
 

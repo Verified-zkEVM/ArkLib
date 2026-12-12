@@ -86,13 +86,13 @@ both on `main`.
 
 | Clause | Literature-shaped contract | Legacy layer | Interaction layer |
 |---|---|---|---|
-| Initial state | Witness membership in the input relation, possibly relaxed | `toFun_empty`: a true initial state yields a related witness through `extractIn`. This is relation-based, unlike CY's scalar all-input zero law. At `ace55c3e29` it was an iff | `root`: at an admissible statement, a true root state yields a witness in `relIn` through `extractRoot` |
+| Initial state | Witness membership in the input relation, possibly relaxed | `toFun_empty`: a true initial state yields a related witness through `extractIn`. This is relation-based, unlike CY's scalar all-input zero law. At `ace55c3e29` it was an iff | `root`: from a true root state `extractRoot` returns `some` witness in `relIn`; on other states it may return `none` |
 | Prover move | Preserve falsity for the same witness | `extractMid` may change the witness even across a prover move | `extractStep` may change the witness across any move; `send` is the prover-move law |
 | Witness carrier | Witness-bearing state with source-specific typing | A round-indexed `WitMid` and a final `extractOut` | `Witness` depends on the statement, the cursor and the full prefix, oracle messages included; `extractLeaf` starts from the output witness |
 | Terminal state | Iff membership in the output relation | `toFun_full`: positive-probability related verifier output implies the final knowledge state | `leaf`: a valid output implies the leaf state; one direction only |
 | Local challenge | Every fixed prefix; existential later witness inside the sampled event | `rbrKnowledgeSoundness` has this quantifier shape. At `ace55c3e29` this was `rbrKnowledgeSoundnessWorstCase`; #1413 gave it the default name | `rbrKnowledgeSoundness` has this shape; the draw and the error may depend on the whole earlier history |
 | Execution average | Not a replacement for the local premise of the SR proof | At `ace55c3e29`, the default `rbrKnowledgeSoundness` sampled earlier prefixes. #1421 deleted that variant | No averaged variant |
-| Algorithm and resources | Deterministic extraction with explicit time bounds | Noncomputable functions are allowed, with no complexity proof | Backward maps are total functions with no computational restriction. `MeasuredExtraction` attaches declared instruction budgets, not time bounds |
+| Algorithm and resources | Deterministic extraction with explicit time bounds | Noncomputable functions are allowed, with no complexity proof | The leaf and step maps are total functions and the root map returns an `Option`, all with no computational restriction. `MeasuredExtraction` attaches declared instruction budgets, not time bounds |
 | Effects | The inspected paper clauses have a definite terminal verifier interpretation | The terminal clause runs the verifier from fresh `init`; a persistent-world specialization needs additional evidence | The verifier forms read the leaf through `validAcceptance`: positive acceptance from some ambient state |
 
 The right native target is therefore a **WARP/ABF-compatible witness-transport specialization**,
