@@ -1,0 +1,782 @@
+# D21. Sum-check rounds with codecs and rules
+
+**Status:** Proposed: the maintainer accepted the four design choices of section 11 on
+2026-12-11. The record is approved when PR 1 merges.
+**Implemented by:** PR 1 of section 9 (#1781), then the later PRs of section 9.
+**Scope:** The round of the relative Sum-check (`ArkLib/ProofSystem/Sumcheck/Relative/`) becomes
+generic in two things: how the round polynomial travels from prover to verifier (the *codec*),
+and which linear identity the verifier checks on it (the *rule*). One soundness argument covers
+every codec, and every rule whose nodes are points of `R`. A rule with a node at `∞` also needs
+`R` to be a commutative ring without zero divisors (section 5.1). The other variations of
+production sum-checks become summand constructions with language theorems, or `protocol` blocks
+that compose existing scripts. The record ends with a plan of ten numbered PRs, plus PR 3b for
+Spartan's move to the Gruen form and PR 1b if the maintainer chooses to split PR 1, each with the
+consumer it unblocks.
+
+Every Lean block in this record is intended, not existing, unless it is marked as a quotation.
+Quotations and line numbers refer to ArkLib `main` at `a99d3e97b0` and to CompPoly at its manifest
+pin `86af59e4b5`. The record builds on [D14](D14-sumcheck-summands.md), which defines summands,
+the round, the loop and their security theorems, and on [D15](D15-protocol-notation.md), which
+defines the `protocol` notation.
+
+The facts about systems outside ArkLib come from a survey written for this record. The survey is
+not in the repository. It read these pins: Jolt (`a16z/jolt` at `e81e51a9`), Binius64
+(`binius-zk/binius64` at `487127b4`), old Binius (`1b09443b`), leanVM (`leanEthereum/leanVM` at
+`e45d0e4`), WHIR (`ab4f564`) and Flock (`succinctlabs/flock` at `d5050a6b`). Research subagents
+read those repositories, and their file and line citations were not all reopened. Section 11
+lists these claims, and every other claim the survey could not verify, as open.
+
+## 1. Goal
+
+ArkLib should be able to state, in the interaction layer, the sum-checks that production systems
+run, with the messages they send and the checks they make. It should prove their security once,
+in the round, and get each system's error from that one proof. The plain protocol should stay
+readable as it is today, and Spartan and the zero-check should keep their statements.
+
+## 2. ArkLib today
+
+The relative Sum-check lives in `ArkLib/ProofSystem/Sumcheck/Relative/`. D14 describes it. The
+parts this record changes are these.
+
+- `roundProtocol R deg` (`Basic.lean:104`) is one message in `Message R deg`, then one challenge
+  in `R`. `Message R deg` (`Impl/Representation.lean:48`) is `{p : CPolynomial R // p.degree ≤
+  deg}`, a coefficient array, and `evaluate` (`:51`) is Horner evaluation.
+- `Summand.round` (`Round.lean:98`) is the round script. Quotation:
+
+  ```lean
+  def round (k : ℕ) (W : Type := Unit) :
+      Choreo.OracleScript (R × S.Stmt (k + 1)) (S.Oracle (k + 1)) (R × S.Stmt k) (S.Oracle k)
+        (roundProtocol R deg) W W :=
+    protocol
+      input (t, x), oracles o
+      prover sends g : Message R deg := roundMessage deg D (S.poly x o)
+      verifier checks "sum" : ∑ i, evaluate R deg g (D i) = t
+      verifier sends challenge r : R
+      output (evaluate R deg g r, S.fixStmt r x), oracles (S.fixOracle r).comp o
+  ```
+
+  The grid is `D : Fin d → R` (`Round.lean:80`). The theorems of the round are `eval_round`
+  (`:112`), `round_perfectlyComplete` (`:172`), `round_completeness` (`:195`) and
+  `round_rbrSoundness` (`:215`, error `deg / |R|`, through
+  `Probability.prob_agreement_of_sum_ne`).
+- `Summand.sumcheck` (`Loop.lean:264`) runs the round in a `repeat downward` line over
+  `sumcheckProtocol R deg n` (`:122`). Its security theorems are `sumcheck_perfectlyComplete`
+  (`:465`), `sumcheck_rbrSoundness` (`:515`, through `Choreo.rbrSoundness_repeatDown_uniform`),
+  `sumcheck_soundness` (`:529`, error `n * deg / |R|`) and `sumcheck_rbrKnowledgeSoundness`
+  (`:541`, witness `Unit`, through `Choreo.rbrKnowledgeSoundness_of_rbrSoundness`). Read-back
+  theorems such as `eval_sumcheck_checks` (`:399`) state what the loop checks and outputs.
+- `Choreo.rbrSoundness_repeatDown` (`Interactive/Choreo/Soundness.lean:195`) takes a sampler and
+  an error for each level. A loop whose round changes with the level therefore needs no new
+  loop theorem.
+
+The consumers inside ArkLib are these.
+
+- **Spartan** (`ArkLib/ProofSystem/Spartan/Choreo/Protocol.lean:149-160`, [D19](D19-spartan.md))
+  runs `(residualSummand R pp).eqWeighted.sumcheck ![0, 1] pp.ℓ_m` and
+  `(batchedSummand R pp).sumcheck ![0, 1] pp.ℓ_n`. Its proofs unfold `sumcheckProtocol R (2 + 1)`
+  and use the loop's read-back theorems. Its error is `(4ℓ_m + 2ℓ_n + 1) / |R|`.
+  `Spartan.sum_spartanError_le` (`Spartan/Choreo/Security.lean:184-186`) bounds the errors along
+  every path by this value, and `Spartan.spartan_soundness`
+  (`Spartan/Choreo/Security.lean:339-343`) states soundness with it. Both write the bound out.
+  `Spartan.totalError` (`ArkLib/ProofSystem/Spartan/Error.lean:21`) defines the same value in
+  `ℝ≥0`, and the two agree after coercion: the proof of `sum_spartanError_le` rewrites the bound
+  as `Spartan.totalError` (`Spartan/Choreo/Security.lean:176-177`). The legacy Spartan, which also
+  used it, was deleted in #1775.
+- **The zero-check** (`zeroCheck`, `Checked.lean:318`) draws an eq point, runs the loop over
+  `eqWeighted`, and checks the final claim. Its error is `n / |R| + n (degG + 1) / |R|`.
+- **Binary Basefold** (PR #1758, branch `feat/binary-basefold-protocol`, not on `main`) defines
+  its own round, because its honest message comes from a witness. It reuses
+  `roundProtocol L 2` and the Boolean check.
+- **GKR** (PR #818, open) is written against the legacy layer: it imports
+  `ArkLib.OracleReduction` and `Sumcheck/Spec/General`.
+
+No module of the relative layer imports `ArkLib.OracleReduction`, `ArkLib.Interactive.Legacy`,
+`Sumcheck/Spec` or `Sumcheck/Structured`. New modules keep that rule.
+
+## 3. The four axes
+
+In every system the survey read, a round has the same shape. The prover sends a univariate
+polynomial of bounded degree. The verifier checks a public linear identity on it, draws a
+challenge, and takes the polynomial's value at the challenge as the next claim. Every variation
+in practice changes one of four things.
+
+1. **The codec**: how the polynomial travels. It may travel as coefficients or as values at
+   nodes, and one entry may be omitted and recovered from the claim.
+2. **The rule**: which linear identity the verifier checks. Examples are a sum over a finite
+   grid, a sum over the projective grid `{0, ∞}` and Gruen's eq-weighted identity. A scalar
+   `Rule` expresses these weighted sums. Vanishing on a skip domain is a vector of identities,
+   which a round view checks (section 6.5).
+3. **The summand**: which polynomial is summed. Examples are another binding order, dummy
+   variables for batching, linear combinations, regrouped variables for univariate skip, and
+   products that share an oracle for GKR.
+4. **The composition**: how rounds and loops combine. Examples are the segments of a batch, claim
+   reductions and GKR layers.
+
+ArkLib adds axes 1 and 2 as parameters of the round, with one soundness argument for every codec
+and rule (section 5.1 states what it needs of `R` for each kind of rule). It adds axis 3 as
+summand constructions with language theorems, and it writes axis 4 as
+`protocol` blocks with `run` lines. None of this needs new Choreo notation.
+
+| Variation | Axis | Production users (survey) | PR |
+|---|---|---|---|
+| Compressed coefficients (one coefficient omitted) | codec | Jolt, Binius64, leanVM, WHIR | 1 |
+| Values at nodes, possibly at `∞`, possibly one omitted | codec | Flock; ePrint 2025/1117, 2026/587, 2026/762 | 1b |
+| Challenges from a subset of the field | round parameter | ePrint 2026/762 §5 | 2 |
+| Gruen's eq factor on the wire | rule and summand | Binius64, leanVM, Flock | 3 |
+| Binding order and point order | summand | all | 4 |
+| Projective grid `{0, ∞}` | rule and summand | ePrint 2026/762; Binius64 library code | 5 |
+| Univariate skip, sum and zero forms | rule, summand and round view | Jolt, Binius64, Flock | 6 |
+| Batching of different sizes, with offsets | summand and composition | Jolt, Binius64, leanVM | 7 |
+| Claim reduction | composition | Jolt, HyperPlonk, Binius64, Flock | 8 |
+| GKR layers | summand and composition | Binius64, leanVM, LogUp-GKR | 9 |
+| Code-presented summands (Basefold, FRI-Binius, WHIR) | summand and round view | Binius64, Flock | 10 |
+
+Prover-side techniques (split eq, small-value rounds, evaluation at `∞` inside the prover,
+streaming) change no message and no check. ArkLib's honest provers are specifications, and these
+techniques stay outside the library.
+
+## 4. Nodes, rules and codecs
+
+This section is the content of PR 1, with the evaluation codecs of PR 1b in section 4.4. PR 1
+puts nodes, rules and codecs in `Sumcheck/Relative/Codec.lean`, the round in `CodecRound.lean`
+and the loop in `CodecLoop.lean`, next to `Round.lean` and `Loop.lean`.
+
+### 4.1 Nodes
+
+A node is a point of `R` or `∞`. A polynomial of degree at most `deg` takes at `∞` its
+coefficient of `X ^ deg`.
+
+```lean
+/-- A node of a round rule or a codec: a point of `R`, or `∞`. -/
+inductive Node (R : Type) where
+  | pt (x : R)
+  | infty
+  deriving DecidableEq
+
+/-- The value of `g` at a node: `g(x)` at a point `x`, and the coefficient of `X ^ deg` at `∞`. -/
+def evalNode (g : Message R deg) : Node R → R
+  | .pt x => evaluate R deg g x
+  | .infty => g.val.coeff deg
+```
+
+The constructor is `infty`, not `inf`, because `inf` reads as the lattice operation in Mathlib.
+
+### 4.2 Rules
+
+A rule is a public linear identity on the round polynomial: a weighted sum of its values at
+nodes.
+
+```lean
+/-- A round rule with `m` terms: the identity `∑ i, weight i * g(node i) = t`. -/
+structure Rule (R : Type) (m : ℕ) where
+  node : Fin m → Node R
+  weight : Fin m → R
+
+/-- The left side of the rule's identity at `g`. -/
+def Rule.apply (ρ : Rule R m) (g : Message R deg) : R :=
+  ∑ i, ρ.weight i * evalNode g (ρ.node i)
+
+/-- The rule of a plain round over the grid `D`: every node a point of `D`, every weight `1`. -/
+def Rule.grid (D : Fin d → R) : Rule R d := ⟨fun i => .pt (D i), fun _ => 1⟩
+
+theorem Rule.apply_grid : (Rule.grid D).apply g = ∑ i, evaluate R deg g (D i)
+
+/-- The weight the rule puts on the coefficient of `X ^ j`. -/
+def Rule.coeffWeight (ρ : Rule R m) (j : Fin (deg + 1)) : R := ρ.apply (Message.monomial j)
+```
+
+`Message` is a subtype of `CPolynomial R` with a degree bound (`Impl/Representation.lean:48`), and
+`Impl/Representation.lean` has no bounded arithmetic. PR 1 adds the two constructions it needs,
+both computable:
+
+- `Message.ofFn : (Fin (deg + 1) → R) → Message R deg`, the polynomial with the given
+  coefficients, from `CPolynomial.ofFn` and `coeff_ofFn` (CompPoly `Univariate/Basic.lean:207,211`)
+  and the degree bound from `CPolynomial.degree_le_iff_coeff_zero`;
+- `Message.monomial j`, the polynomial `X ^ j`, as `Message.ofFn (Pi.single j 1)`.
+
+With them come `Message.ext_coeff` (a message is determined by its coefficients up to
+`X ^ deg`), `Message.ofFn_coeff` and `evaluate_eq_sum_coeff`. `Rule.apply` is linear in the
+coefficients: `Rule.apply_eq_sum_coeff` writes `ρ.apply g` as `∑ j, cⱼ * ρ.coeffWeight j`, where
+`cⱼ` is the coefficient of `X ^ j` in `g`. Each round identity of the survey that checks one
+weighted sum is a rule. The zero form of univariate skip checks
+several identities at once and is not one (section 6.5).
+
+| Identity | Nodes | Weights | Weight on `cⱼ` (`coeffWeight`) |
+|---|---|---|---|
+| Boolean: `s(0) + s(1) = C` | `pt 0, pt 1` | `1, 1` | `2` for `c₀`, `1` for `j ≥ 1` |
+| Grid `D`: `∑ s(D i) = C` | `pt (D i)` | `1` | `∑ i, D i ^ j`, with `0 ^ 0 = 1` and repeated points counted |
+| Projective: `s(0) + s(∞) = C` | `pt 0, infty` | `1, 1` | for `deg ≥ 1`: `1` for `c₀` and `c_deg`, `0` otherwise; for `deg = 0`: `2` for `c₀` |
+| Gruen: `(1 − α) s(0) + α s(1) = C` | `pt 0, pt 1` | `1 − α, α` | `1` for `c₀`, `α` for `j ≥ 1` |
+
+In PR 1 the round uses only `Rule.grid D`, the rule of today's summands. Rules with other nodes
+or weights enter the round when summands carry them: weights in PR 3 and `∞` nodes in PR 5. The
+zero form of univariate skip checks a vector of identities, and its round view supplies that
+check (PR 6, section 6.5).
+
+### 4.3 Codecs
+
+A codec fixes the message type and two maps. The honest prover encodes the round polynomial. The
+verifier decodes a message into a polynomial, using the rule and the claim.
+
+```lean
+/-- A codec for round polynomials of degree at most `deg`: what the prover sends, and how the
+verifier reads a polynomial back from it. -/
+structure Codec (R : Type) [CommSemiring R] (deg : ℕ) where
+  /-- The type of round messages. -/
+  Msg : Type
+  /-- The honest message for the round polynomial `g`. -/
+  encode : Message R deg → Msg
+  /-- The polynomial the verifier reads from the message `msg`, given the rule and the claim. -/
+  decode {m : ℕ} : Rule R m → R → Msg → Message R deg
+
+/-- The codec recovers every polynomial from its honest message and its true claim. -/
+def Codec.Lawful (C : Codec R deg) (ρ : Rule R m) : Prop :=
+  ∀ g, C.decode ρ (ρ.apply g) (C.encode g) = g
+
+/-- Every message decodes to a polynomial that satisfies the rule at the claim. -/
+def Codec.Determines (C : Codec R deg) (ρ : Rule R m) : Prop :=
+  ∀ t msg, ρ.apply (C.decode ρ t msg) = t
+```
+
+`Lawful` is a sufficient condition for perfect completeness (section 5), and the proof uses it only
+at honest messages. It is not necessary: over `𝔽₂` with `deg = 2`, a decoder that adds `X ^ 2 + X`
+to every message keeps every value on `𝔽₂`, and the grid round stays complete. Soundness needs no
+law at all. `Determines ρ` states that the check against `ρ` never fails. It holds for `omitCoeff j`
+exactly when `ρ.coeffWeight j = 1`, and for `evalsOmit ν j` when `ρ.apply Lⱼ`, the rule applied to
+the basis polynomial of the omitted node (section 4.4), is not zero. The rule's nodes need not be
+the codec's nodes. A production verifier with a compressed codec makes no check. `Determines` for
+the rule in use permits this and connects that verifier to the round, which checks. Where
+`Determines` fails, the check stays. For example, take `evalsOmit` at the nodes `(0, 1, ∞)` over
+`𝔽₅` with `deg = 2` and Gruen's rule at `α = 1`, so that the omitted value at `0` has weight `0`.
+With target `1` and both sent values zero, the decoder returns `0` and the check `g(1) = 1` fails.
+For a zero honest summand, a verifier without the check would accept this false claim and pass on a
+true one at every challenge.
+
+**Codecs in PR 1.** Both are computable.
+
+- `Codec.plain`. `Msg := Message R deg`, and `encode` and `decode` are the identity. It is lawful
+  for every rule.
+- `Codec.omitCoeff j`, for `j : Fin (deg + 1)` over a commutative ring. `Msg := Fin deg → R`.
+  `encode g` lists the coefficients of `g` except `cⱼ`. `decode ρ t msg` forms
+  `p₀ := Message.ofFn (Fin.insertNth j 0 msg)`, then returns
+  `Message.ofFn (Fin.insertNth j (t − ρ.apply p₀) msg)`. Write `w := ρ.coeffWeight j`. Decoding
+  the honest message of `g` at its true claim gives `p₀ + w cⱼ X ^ j`, and the rule applied to
+  any decoded message is `ρ.apply p₀ + w (t − ρ.apply p₀)`. Each of the two laws therefore holds
+  exactly when `w = 1` (`omitCoeff_lawful_iff`, `omitCoeff_determines_iff`). The proofs use only
+  the linearity of `Rule.apply`.
+
+| System (survey) | Rule | Codec | `coeffWeight = 1` |
+|---|---|---|---|
+| Jolt, every batched round | Boolean | `omitCoeff 1` | yes |
+| WHIR | Boolean | `omitCoeff 1` | yes |
+| leanVM, plain rounds over `GF(2¹²⁸)` | Boolean | `omitCoeff 1` | yes |
+| Binius64, plain rounds | Boolean | `omitCoeff deg` | yes, for `deg ≥ 1`, in characteristic 2 too |
+| Binius64, `{0, ∞}` rounds | projective (PR 5) | `omitCoeff deg` | yes, for `deg ≥ 1` |
+| Binius64 MLE-check, leanVM eq rounds | Gruen (PR 3) | `omitCoeff 0` | yes |
+
+The Boolean rule puts weight `2` on `c₀`, which is `0` in characteristic 2. Binary systems
+therefore never omit `c₀` from a Boolean round. The table matches what they do.
+
+### 4.4 Evaluation codecs (PR 1b)
+
+These codecs need a field with decidable equality, because decoding interpolates.
+
+- `Codec.evals ν`, for `ν : Fin (deg + 1) → Node R` with distinct finite nodes and at most one
+  `∞`. `encode g := fun i => evalNode g (ν i)`. If `∞` is not a node, `decode` interpolates the
+  `deg + 1` values with `CompPoly.CPolynomial.CLagrange.interpolate` (CompPoly
+  `Univariate/Lagrange.lean:195`). If `∞` is a node with value `a`, `decode` returns `a • N + L`.
+  Here `N := ∏ (X − xᵢ)` over the `deg` finite nodes is monic of degree `deg`, and `L` interpolates
+  the finite values with degree less than `deg`. At `deg = 0`, `N = 1` and `L = 0`. Then
+  `a • N + L` has degree at most `deg`, takes the finite values, and has coefficient `a` at
+  `X ^ deg`. It is the only such polynomial: the difference of two has coefficient `0` at
+  `X ^ deg` and `deg` distinct roots. The decoder ignores the rule and the claim, and the codec is
+  lawful for every rule. `CLagrange.cinterpolate_eq_interpolate` (`:226`) connects the computable
+  interpolation to Mathlib's `Lagrange.interpolate` for the proofs.
+- `Codec.evalsOmit ν j`. `Msg := Fin deg → R`: the values at every node but `ν j`. Let `Lᵢ` be the
+  basis polynomial of node `i`: the decoding of the unit vector at `i`, which has value `1` at
+  `ν i` and `0` at the other nodes, `∞` included. Write `wᵢ := ρ.apply Lᵢ`. Then
+  `ρ.apply g = ∑ i, wᵢ · g(ν i)`, and `decode` solves for the omitted value,
+  `vⱼ := (t − ∑ i ≠ j, vᵢ wᵢ) / wⱼ`, and then decodes as `evals ν` does. When `wⱼ ≠ 0`, the codec
+  is lawful and determines the rule.
+
+Flock sends `G(1)` and `G(∞)` under Gruen's rule. The omitted node is `0`, and
+`ρ.apply L₀ = 1 − α`, which is `1 + rᵢ` in characteristic 2. This is Flock's division (survey;
+section 11, item 7). When `ρ.apply L_j = 0`, the field's `x / 0 = 0` makes `decode` total, and
+soundness still holds, because soundness assumes no law. At such a rule `Determines` also fails,
+because the sent values fix the rule's value, and completeness may fail. For Flock the weight is
+`0` when the eq coordinate is `α = 1`, which a uniform coordinate hits with probability `1 / |F|`.
+That bounds the completeness loss from one coordinate. Whether the honest run then fails depends
+on the omitted value and on the later challenge, and a bound over several rounds is a separate
+composition. PR 1b states completeness under `w_j ≠ 0` and leaves the probabilistic version to
+PR 3.
+
+### 4.5 The round and the loop
+
+PR 1 adds a round and a loop that take a codec. Today's `round` and `sumcheck` stay as they are.
+
+```lean
+/-- The shape of a round with codec `C`: one message in `C.Msg`, then one challenge in `R`. -/
+abbrev Codec.roundProtocol (C : Codec R deg) : OracleProtocol :=
+  .liftBind (.message C.Msg) fun _ => .liftBind (.challenge R) fun _ => .pure ()
+
+def roundWith (C : Codec R deg) (k : ℕ) (W : Type := Unit) :
+    Choreo.OracleScript (R × S.Stmt (k + 1)) (S.Oracle (k + 1)) (R × S.Stmt k) (S.Oracle k)
+      C.roundProtocol W W :=
+  protocol
+    input (t, x), oracles o
+    prover sends msg : C.Msg := C.encode (roundMessage deg D (S.poly x o))
+    verifier checks "sum" : ∑ i, evaluate R deg (C.decode (Rule.grid D) t msg) (D i) = t
+    verifier sends challenge r : R
+    output (evaluate R deg (C.decode (Rule.grid D) t msg) r, S.fixStmt r x),
+      oracles (S.fixOracle r).comp o
+
+def sumcheckWith (C : Codec R deg) (n : ℕ) (W : Type := Unit) := -- `repeat downward`, as `sumcheck`
+```
+
+The check line writes `(Rule.grid D).apply g` as the sum it equals (`Rule.apply_grid`). With this
+form, `roundWith .plain` unfolds to today's round:
+
+```lean
+theorem roundWith_plain : S.roundWith D .plain k W = S.round D k W := rfl
+theorem sumcheckWith_plain : S.sumcheckWith D .plain n W = S.sumcheck D n W := rfl
+```
+
+A probe at `a99d3e97b0` elaborated `Node`, `Rule`, `Codec`, `Codec.plain`, `roundWith` as
+written above, and `roundWith_plain` by `rfl`, with `Codec.plain` an ordinary `def`. PR 1 makes
+`Codec.plain` and `Codec.omitCoeff` reducible (`abbrev`), so that their message types unfold
+during elaboration and instance search, and both equalities still hold by `rfl`. Then
+`Codec.plain.roundProtocol` is `roundProtocol R deg` by `rfl`, and the loop's protocol is
+`sumcheckProtocol R deg n` by `rfl`. The notation emits `Choreo.send`,
+`Choreo.challenge` and `Choreo.check "sum" (decide φ)` (`Choreo/Notation.lean:800-817`), and both
+checks decide the same proposition with the same `DecidableEq R` once the identity decoder
+reduces. The loop's equality holds the same way: PR 1 proves both equalities by `rfl`, and both
+also elaborate by `rfl` in a module that imports PR 1. Because the codecs are reducible, instance
+search unfolds their message types, `Message R deg` and `Fin deg → R`, and reuses the existing
+`DecidableEq` instances of those types, given `[DecidableEq R]`. Neither codec needs an instance of
+its own.
+
+## 5. Security of the generic round
+
+### 5.1 The argument
+
+Let the input claim `(t, x)` with oracle data `o` be false, and let `h` be the honest round
+polynomial. Then `(Rule.grid D).apply h ≠ t`, because the claim is the statement that this sum
+equals `t` (`sumcheckLang`). Let `msg` be any message, and let
+`g := C.decode (Rule.grid D) t msg`, which is fixed before `r` is drawn. The script draws `r`
+whether or not the check passes, and the verifier evaluates the check on the whole transcript
+(`Round.lean:94-96`). If the sum check passes, then `(Rule.grid D).apply g = t`. Hence `g` and `h`
+have different sums over `D`, and they differ at some point `D a`. Two polynomials of degree at
+most `deg` whose sums over a finite set differ agree at a uniform `r` with probability at most
+`deg / |R|` (`Probability.prob_agreement_of_sum_ne`, `ArkLib/Data/Probability/Instances.lean:81`,
+applied to the set `{D a}`, as `round_rbrSoundness` does). The output claim
+`(g(r), S.fixStmt r x)` is true exactly when `g(r) = h(r)`.
+
+The argument uses nothing about `decode`. It is today's proof of `round_rbrSoundness` with `g`
+replaced by `C.decode (Rule.grid D) t msg`. Soundness therefore holds for every codec, lawful or
+not. A codec that decodes badly can only make the honest prover fail, which `Lawful` excludes.
+
+Completeness: on a true claim, `t = (Rule.grid D).apply h`. The honest prover sends `C.encode h`,
+and `Lawful` gives `C.decode (Rule.grid D) t (C.encode h) = h`. The check passes, and the output
+claim `(h(r), S.fixStmt r x)` is true, as in `round_perfectlyComplete`.
+
+When a later PR gives the round another rule `ρ`, the argument needs three things. The first two
+are language laws: the input claim is true exactly when `ρ.apply h = t`, and the output claim at
+`r` is true exactly when it equals `h(r)`. The third is a separation step: from
+`ρ.apply g ≠ ρ.apply h`, a bound on the probability that `g(r) = h(r)`.
+
+- **Rules whose nodes are points.** Some term differs. Then `g` and `h` differ at a node, and
+  `prob_agreement_of_sum_ne` applies to that singleton, over any finite semiring domain, as
+  today. This covers weighted rules (PR 3).
+- **Rules with a node at `∞`.** The difference may sit only in the coefficient of `X ^ deg`, and
+  over a semiring two such polynomials can agree everywhere. Over the Boolean semiring (`∨` as
+  addition, `∧` as multiplication), `h = 1` and `g = 1 + X` have different top coefficients and
+  the same value at both points. These rules (PR 5) therefore need `R` to be a commutative ring
+  without zero divisors, where distinct polynomials of degree at most `deg` agree at a uniform
+  point with probability at most `deg / |R|` (`Probability.prob_degreeLE_eval_eq_le`,
+  `ArkLib/Data/Probability/Instances.lean:69`).
+- **Challenge subsets (PR 2).** The bound counts agreements on the image of `ι : Ch ↪ R`, with a
+  uniform sampler on a finite `Ch`, and becomes `deg / |Ch|`. For rules with point nodes it
+  splits as `prob_agreement_of_sum_ne` does (`Instances.lean:81-154`). Over a ring, the difference
+  of the two polynomials has at most `deg` roots in the image. Over the two-element semiring,
+  degree `0` gives no agreement after separation, and positive degree gives at most one agreement
+  on all of `R`, hence on the image. PR 2 states both cases, so that the subset bound keeps
+  today's semiring hypotheses for grid rules.
+- **Vector rules and witness rounds** need more than a scalar rule (sections 6.5 and 6.9).
+
+### 5.2 Statements
+
+PR 1 proves, for every codec `C`:
+
+- `roundWith_perfectlyComplete (hC : C.Lawful (Rule.grid D))`, with the hypotheses of
+  `round_perfectlyComplete`, and `roundWith_completeness`;
+- `roundWith_rbrSoundness`, with error `deg / |R|`, and no hypothesis on `C`;
+- `sumcheckWith_perfectlyComplete (hC : C.Lawful (Rule.grid D))` and `sumcheckWith_completeness`;
+- `sumcheckWith_rbrSoundness`, `sumcheckWith_soundness` (error `n * deg / |R|`) and
+  `sumcheckWith_rbrKnowledgeSoundness` (witness `Unit`), with no hypothesis on `C`, composed
+  through `Choreo.rbrSoundness_repeatDown_uniform` and
+  `Choreo.rbrKnowledgeSoundness_repeatDown_uniform` as today.
+
+The loop's error function and its bound (`sumcheckRbrError`, `sumcheckRbrError_le`,
+`sum_challengeNodesOn_sumcheckRbrError_le`) get codec versions over `C.roundProtocol`
+(`Codec.sumcheckRbrError` and its lemmas), which keeps today's statements unchanged. At the plain
+codec the error is today's by `rfl` (`Codec.sumcheckRbrError_plain`). The codec theorems draw
+their challenges uniformly in the soundness theorems: the round theorems with
+`Choreo.uniformDraw C.roundProtocol`, where today's round uses `draw`, and the loop theorems with
+`Choreo.uniformDraw (C.sumcheckProtocol n)`. The completeness theorems of reductions accept every
+challenge oracle, as today's do.
+
+The plain theorems keep their statements. Each may become a corollary of its codec version
+through `roundWith_plain` or `sumcheckWith_plain`, if the proof is shorter that way.
+
+### 5.3 Read-back theorems
+
+- `eval_roundWith`: the codec round, run on the transcript `⟨msg, r, ⟨⟩⟩`, has the same `eval`
+  triple (check log, output claim and output oracle data) as the plain round run on
+  `⟨C.decode (Rule.grid D) t msg, r, ⟨⟩⟩`. This states that a codec changes only the wire.
+- `eval_sumcheckWith`: the same for the loop. The transcript map `C.decodeTranscript D n t` takes
+  the number of rounds `n` and the initial target `t`. It maps the empty transcript of
+  `n = 0` rounds to itself, and for `n + 1` rounds it sets
+  `C.decodeTranscript D (n + 1) t ⟨msg, r, tail⟩ := ⟨g, r, C.decodeTranscript D n (g(r)) tail⟩`
+  with `g := C.decode (Rule.grid D) t msg`, where `tail` is a transcript of `n` rounds. The proof
+  follows the recursion of the loop's read-back theorems (`Loop.lean:154-163,285-287`) with
+  `Choreo.eval_bind`, and it holds on transcripts whose checks fail.
+- `check_roundWith_of_determines (hC : C.Determines (Rule.grid D))`: the check of the codec round
+  is always `true`. With `omitCoeff_determines_iff`, it states that a compressed verifier that
+  skips the check accepts exactly the transcripts the round accepts, with the same output. Its
+  check log differs, because it has no check.
+- Tests (`ArkLibTest/ProofSystem/Sumcheck/Relative/`), as executable checks of the recovered
+  coefficients and of the verifier's sum, and as `example`s: Jolt's recovery
+  `c₁ = t − 2c₀ − ∑_{j ≥ 2} cⱼ` for `omitCoeff 1` on the Boolean rule, and Binius64's recovery
+  `c_deg = t + ∑_{1 ≤ j < deg} cⱼ` in characteristic 2 for `omitCoeff deg`, both with
+  `deg ≥ 1`.
+
+## 6. The other axes
+
+This section fixes the shape of PRs 2 to 10. Each PR will refine its part of this section before
+it is implemented.
+
+### 6.1 Challenge type (PR 2)
+
+The round takes a challenge type `Ch` with an injection `ι : Ch ↪ R`, defaulting to `R` and the
+identity. The verifier draws `c : Ch` and uses `ι c`. The error becomes `deg / |Ch|`, from an
+agreement count on the image of `ι`, split into the ring and two-element cases of section 5.1,
+and a uniform sampler on a finite `Ch`. This covers
+the Montgomery subsets of ePrint 2026/762 §5. The bound can be developed on its own, and its use
+in `roundWith` comes after PR 1. The definitions indexed by `R` stay available, and Spartan, the
+zero-check and Basefold keep `Ch = R`.
+
+### 6.2 Weighted rules and the Gruen summand (PR 3)
+
+A weighted summand adds, for each level `k`, statement `x` and variable `j : Fin k`, a weight
+`weight x j : Fin d → R` on the grid `D`. Three things specify it.
+
+- **The language.** The claim `(t, x)` with oracle data `o` is true when
+  `∑ y : Fin k → Fin d, (∏ j, weight x j (y j)) · F(D ∘ y) = t`, with `F = S.poly x o`.
+- **The tail-weight law.** Fixing the first variable keeps the weights of the others:
+  `weight (S.fixStmt r x) j = weight x j.succ`. `poly_fix` alone does not give this. Over a
+  field of odd characteristic, with the constant `1` on a Boolean grid, weights `[1, 0]` that
+  change to `[1, 1]` after a fix change the next true sum from `1` to `2`.
+- **The honest message.** `h(X) = ∑ y, (∏ j, weight x j.succ (y j)) · F(X, D ∘ y)`, and the rule
+  of the round is `(fun i => .pt (D i), weight x 0)`.
+
+With weight `1` the language is today's `sumcheckLang`. Section 11 asks whether the weights are a
+field of `Summand` with default `1`, or a separate structure that pairs a summand with its grid
+and weights.
+
+The Gruen summand `eqFactored G` sums `eq(τ, x) · G(x)` with the eq factor as the weight: weights
+`1 − τ₀` and `τ₀` on the grid `![0, 1]`. Its round polynomial has degree `degG`, one less than
+`eqWeighted`'s, and its error is `degG / |R|` per round instead of `(degG + 1) / |R|`. A theorem
+states that its language equals the language of `eqWeighted` with scalar `1`. Its final claim is
+`G(r) = t`, and its `FinalEval` is `G`'s.
+
+The first consumer is a weighted loop and the zero-check on `eqFactored`. Spartan's first
+Sum-check can then move to it, as its own reviewable step (PR 3b), because it changes Spartan's
+transcript and statements:
+
+- `drawEqPoint` today outputs `(0, (g, 1, τ))` (`Relative/ZeroCheck.lean:230-236`), and Spartan's
+  row-values block reads `(t, (x, c, _))` and checks `c · (v_A · v_B − v_C) = t`
+  (`Spartan/Choreo/RowValues.lean:133-142`). The Gruen block drops `c`. The step needs a draw for
+  `eqFactored`, a row-values check without `c` with its zero-error theorem, the zero-check's final
+  evaluation, and new read-back and security statements.
+- The error ledger becomes `ℓ_m + 2ℓ_m + 1 + 2ℓ_n`, that is `(3ℓ_m + 2ℓ_n + 1) / |R|` (derived,
+  section 11). PR 3b either gives it its own expression or changes `Spartan.totalError`, whose
+  only user is now the error proof of the Spartan script (`Spartan/Choreo/Security.lean:176-177`).
+
+### 6.3 Binding order (PR 4)
+
+A summand may present its variables in another order. `oracleSummandRev`, or a general
+`Summand.rename`, presents the oracle polynomial with renamed variables, so that the first round
+binds the last variable. `recordChallenges` gets a variant that prepends. Read-back theorems
+state the final point in each order. These cost no soundness error.
+
+### 6.4 Projective grid (PR 5)
+
+Summand grids may contain `∞` nodes, and their soundness theorem assumes a commutative ring
+without zero divisors (section 5.1). The round needs the coefficient of `X₀ ^ deg` as a polynomial
+in the remaining variables. CompPoly computes it as `finSuccEquivNth 0` followed by `coeff deg`
+(`Multivariate/FinSuccEquiv.lean:146-150,225-231`), which ArkLib already uses to build round
+polynomials (`Impl/IndexedProjection.lean:67-69`). PR 5 names a wrapper for it and proves its
+degree bound and its commutation with fixing the other variables. A read-back theorem states
+ePrint 2026/762 Prop. 3.1: on `{0, ∞}ⁿ`, a multilinear polynomial's values are its monomial
+coefficients. The projective dummy summand needs `deg ≥ 1`; at `deg = 0` its constant would be
+counted twice.
+
+### 6.5 Round views and univariate skip (PR 6)
+
+A univariate-skip round has another degree and grid than the rounds after it. To reuse the round
+theorem, PR 6 defines the round over a *view*: the input and output statement and oracle types, the
+honest message, the rule, `fixStmt`, `fixOracle`, and the two language laws of section 5.1.
+`Summand.round` becomes the view of a summand at level `k`. The skip regrouping `Summand.skip κ D φ`
+has a language theorem, and the skip view has degree `d (|D| − 1)` on the grid `D`. The zero form
+checks that the round polynomial vanishes on `D`. Over a field, when `D` has two distinct points and
+the messages include the linear polynomials, no scalar identity `ρ.apply g = t` expresses this:
+evaluation at two distinct points has rank two on that space, and a scalar linear map has rank at
+most one. For the Boolean sum, for example, `g = 2X − 1` over a field of odd characteristic sums to
+`0` and does not vanish at `0` or `1`. A singleton `D` needs only one evaluation, which a scalar
+rule expresses. The view therefore supplies its checked predicate, or a rule typed by its claim
+space, together with the separation step of section 5.1: a false input and a passed check give a
+point of `D` where `g` and `h` differ. Soundness must not rest on the codec `vanishOn D`. The final
+evaluation off the grid must use the same regrouped polynomial as the rounds: interpolating the
+whole table and multiplying interpolated factors agree on the grid and can differ elsewhere.
+
+The skip zero-check composes three reductions. The input claim is that the regrouped polynomial
+vanishes on `D × {0, 1}^{n − κ}`. A draw of `α ∈ R^{n − κ}` reduces it to the claim that the
+eq-weighted slice `h_α(Y) = ∑_z eq(α, z) F(Y, z)` vanishes on `D`, with error `(n − κ) / |R|`.
+This draw is its own reduction, because a false grid claim alone gives no separating point: for
+one tail variable and `F(Y, Z) = Z`, the grid claim is false and `h_0 = 0`. The skip view then
+works from a false claim about `h_α`, and the Gruen rounds of PR 3 follow. The error ledger
+charges the draw before composing the skip and Gruen rounds.
+
+A Basefold round reads its honest message from a witness. Its view does not inherit the round
+theorem, because the language quantifies over witnesses (section 6.9).
+
+### 6.6 Summand transformers and batching (PR 7)
+
+`Summand.sum λ S` is the linear combination of summands `S i`, with statement
+`(i : Fin m) → (S i).Stmt k` and the product oracle bundle `OracleBundle.indexed`
+(`ArkLib/Relation/OracleBundle.lean:119`). Dummy summands implement the four padding conventions
+the survey found: scaling (Jolt, characteristic other than 2), zero extension (Jolt in
+characteristic 2, Binius64), corner (leanVM, SWIRL) and projective (ePrint 2026/762). A batched
+Sum-check over instances of different sizes runs by *segments*: maximal runs of rounds in which
+each instance keeps one role (pending, active or finished). Offsets name the alignment, instead
+of "front-loaded", which sources use for opposite alignments. The first form is a fixed instance
+list written out segment by segment, which keeps level arithmetic local.
+
+A segment is not simply a loop over `Summand.sum`. `Summand.poly` has exactly its level's number
+of variables (`Summand.lean:140`), and `sumcheck` always ends at level `0` (`Loop.lean:264-273`).
+A member that starts a two-round segment with five variables ends it with three, and its
+polynomial does not enter a two-variable sum. PR 7 therefore specifies one of two handoffs.
+The first example uses a segment-local summand: for each active member, it sums over the
+member's variables that the segment does not bind, so that every member has the segment's
+number of variables, and it carries the member's residual claim at the segment's end. A partial
+loop that stops at an interior level is the other option. It still needs a common arity at its
+entrance: with two active members of residual arities five and two, a two-round partial loop can
+stop the first at three, but the two input polynomials do not enter one `Summand.sum`
+(`Summand.lean:133-149`). That option must name the padding or lift into one arity. Either
+handoff comes with a language equality at both ends of the segment, for the combined target that
+the next segment reads. A projective batch uses one degree bound for all
+members, because widening the bound changes the value at `∞`: for `p = X` it is `1` at bound `1`
+and `0` at bound `2`. Batching and projective padding are separate review units.
+
+### 6.7 Claim reduction (PR 8)
+
+`sameClaimPoint` combines claims at one point with one challenge (error `(m − 1) / |Ch|`).
+`claimReduction` combines claims at different points by a Sum-check on
+`Summand.sum ρ (fun i => eqWeighted (fᵢ, zᵢ))` and a final check with one evaluation per oracle.
+
+### 6.8 Shared-oracle products and GKR layers (PR 9)
+
+A product of two restrictions of one oracle (D14 section 6, item 5) gives the summand of a GKR
+layer. A layer runs a Gruen loop on it. Then the prover sends the two child values, the verifier
+checks the gate at them and draws `μ`, and the next claim is the line through them at `μ`. The
+layers form a `repeat` over the layer index. A layer of radix `2^s` sends the `2^s` child values
+of a subcube, and the next claim is their multilinear interpolation at a point `μ ∈ R^s` with
+independent uniform coordinates. If a sent value differs from the honest one, the difference of
+the two interpolations is a nonzero multilinear polynomial in `s` variables, of total degree at
+most `s`. The bad event is that, after the prover fixes the child values, a false input with a
+passing gate check and a wrong corner still yields an interpolated claim equal to the true
+next-layer value at `μ`. It has probability at most `s / |R|`. This term covers the handoff
+only. The Gruen loop of the layer keeps its own error.
+
+### 6.9 Code-presented summands (PR 10)
+
+D14 section 4 proposes `CodeSummand`, a summand whose oracle is a code word with a witness, and
+defers its interface to the first consumer. In a code-presented round the honest polynomial may
+depend on the witness, and the language may quantify over several witnesses. D14 bounds the
+error by a list size and a reflection step, `listSize * deg / |R| + reflectError` (D14
+section 4). A witness argument to the honest encoder does not give the single-polynomial
+language laws of section 5.1. PR 10 therefore reuses the round script and the agreement lemma,
+and proves the language and soundness of the code relation separately.
+
+Its first consumer is Binary Basefold in the unique-witness case. At PR #1758
+(`c6b5610dbe`), `BinaryBasefold/Choreo/Soundness.lean:89-100` defines the claim language with an
+existential over the multilinear tied to the first committed word, and
+`sumcheckRound_rbrSoundness` (`:138-167`) assumes at most one such witness and proves the bound
+`2 / |L|`. At PR #1762 (`21e45174d3`), `Choreo/Knowledge/Relations.lean:246-278` proves that
+uniqueness from unique decoding under the basis and block-size hypotheses, and
+`Choreo/Knowledge/SumcheckRound.lean:35-49` charges the fresh folding bad event separately. PR 10
+reuses the library script for that unique-witness language and keeps the folding and query
+obligations separate. D14's list and reflection argument waits for a consumer that needs it.
+Ring switching then moves to the interaction layer.
+
+## 7. Decisions
+
+1. **The verifier decodes, then checks the rule.** The check line is the same for every codec:
+   the decoded polynomial satisfies the rule at the claim. Soundness then needs no law on the
+   codec, and a decoder that divides by a weight that may vanish is still sound.
+2. **`Lawful` and `Determines` are propositions about a codec and a rule, not fields of the
+   codec.** One codec, such as `omitCoeff 0`, is lawful for some rules and not others. The
+   theorems take the law they need as a hypothesis.
+3. **`encode` does not read the rule.** No codec in the survey needs the rule to encode.
+   `decode` reads the rule and the claim, because compressed codecs solve for an entry.
+4. **`Codec` has no decidable-equality field.** PR 1's verifier, sampler and error sum need no
+   equality on messages. The Fiat–Shamir corollaries of `ArkLib/Interactive/Choreo/FiatShamir.lean`
+   need decidable equality on challenge nodes, whose paths contain the earlier messages, and on
+   the input. Equality of messages is one ingredient of an executable node equality, and today's
+   plain Sum-check test supplies node equality by hand
+   (`ArkLibTest/Interactive/Choreo/FiatShamir.lean:195-204`). The codecs of PR 1 are reducible,
+   so instance search unfolds their message types (`Message R deg` and `Fin deg → R`) and reuses
+   the existing instances of those types, given `[DecidableEq R]`. A later codec that is not
+   reducible registers an instance of its own, and a generic statement that needs one takes
+   `[DecidableEq C.Msg]`.
+5. **`round` and `sumcheck` keep their definitions and statements.** The codec versions are new
+   declarations, equal to them at `Codec.plain` (section 4.5). Spartan and the zero-check change
+   nothing in PR 1.
+6. **`omitCoeff` asks for weight `1`, not for a unit weight.** Every compressed coefficient codec
+   in the survey omits an entry of weight `1`. Weight `1` needs no division and works over any
+   commutative ring. A codec that divides by a unit weight can be added when a consumer needs it.
+7. **The node at infinity is `Node.infty`** (section 4.1).
+8. **Composition uses existing notation.** Every block of section 6 is written with `prover
+   sends`, `verifier checks`, `verifier sends challenge`, `run` and `repeat`.
+
+## 8. Alternatives considered
+
+- **A codec-supplied check.** The survey's sketch gave each codec a Boolean `accepts` with the
+  law `accepts ρ t msg = true ↔ ρ.apply (decode ρ t msg) = t`. A compressed codec could then skip
+  the check, as production verifiers do. Soundness would need that law, and the codecs would no
+  longer share one check line. `Determines` and `check_roundWith_of_determines` give the same
+  information as a theorem about the uniform check.
+- **A default codec argument on `round` and `sumcheck`.** `round (C : Codec R deg := .plain)`
+  would avoid new names. Spartan's proofs rewrite with `sumcheckProtocol R (2 + 1)` and the loop's
+  read-back theorems, and a protocol written as `C.roundProtocol` would break those rewrites at
+  the default. Separate declarations with `_plain` equalities avoid the risk.
+- **The check written as `(Rule.grid D).apply g = t`.** It reads uniformly with later rules, but
+  it differs from today's check by `1 *` in each term, and `roundWith_plain` would no longer be
+  `rfl`. PR 3 writes the check through the rule when the rule gains weights.
+- **A rule field in `Summand` in PR 1.** The language of a summand is fixed by `sumcheckLang`,
+  which is the grid rule. A rule field would need a weighted language, which is PR 3.
+- **A generic message type with an evaluation map.** The removed interaction-layer Sum-check had
+  a round "at any message carrier `M` with evaluation `eval`" (`docs/design/interaction-layer/
+  sumcheck.md:101`). A fixed `eval : M → R → R` cannot evaluate a compressed wire message alone,
+  because its recovery depends on the claim. D21 keeps the claim and the rule outside the message
+  and passes them to `decode`.
+
+## 9. Plan
+
+The plan has ten numbered steps, plus PR 3b for Spartan's move to the Gruen form and PR 1b if
+the maintainer chooses to split PR 1. Each step is one PR. Each keeps the existing theorems with
+unchanged statements, unless it says otherwise. The consumer is the development each PR unblocks,
+inside ArkLib or outside it.
+
+| # | PR | Content | Consumer |
+|---|---|---|---|
+| 1 | Codecs, nodes and rules | `Node`, `evalNode`, `Rule`, `Message.ofFn`, `Message.monomial`, `Codec`, `Lawful`, `Determines`; codecs `plain` and `omitCoeff`; `roundWith`, `sumcheckWith`, their security theorems for every codec, and the read-back theorems of section 5.3; tests | Exact round messages for Jolt, WHIR, leanVM plain rounds and Binius64 plain rounds. Inside ArkLib, Spartan and the zero-check are unchanged, which checks compatibility |
+| 1b | Evaluation codecs | `evals ν`, `evalsOmit ν j`, with the interpolation of section 4.4 | An example with a finite rule and `∞` on the wire; Flock (with PR 3); ePrint 2025/1117, 2026/587, 2026/762 (with PR 5) |
+| 2 | Challenge type | the agreement bound on the image of `ι : Ch ↪ R`, with the ring and two-element cases; then `Ch` and `ι` in `roundWith` and its sampler, default `R` | Montgomery-subset challenges (ePrint 2026/762 §5) |
+| 3 | Weighted rules and the Gruen summand | the weighted language, tail-weight law and honest message of section 6.2; `eqFactored` with its language theorem and `FinalEval`; a weighted loop; the zero-check on `eqFactored` | The zero-check inside ArkLib; Binius64 MLE-check, leanVM eq rounds, Flock zero-check rounds, Jolt's `EqFactored` format |
+| 3b | Spartan on the Gruen form | the draw for `eqFactored`, the row-values check without `c`, Spartan's new read-back and security statements, and its error `(3ℓ_m + 2ℓ_n + 1) / |R|` as a new expression | Spartan (its transcript and error statements change) |
+| 4 | Binding order | `Summand.rename` or `oracleSummandRev`, prepend and append records of challenges, final-point read-back theorems | The point conventions of Jolt (window reversal), Binius64, leanVM and WHIR |
+| 5 | Projective grid | `∞` nodes in summand grids with the ring hypothesis of section 5.1, a wrapper for the top coefficient in one variable and its lemmas, the projective `oracleSummand`, the Prop. 3.1 read-back | ePrint 2026/762, Binius64's `{0, ∞}` Sum-check, a WHIR pairing in the monomial basis |
+| 6 | Round views and univariate skip | the view structure with its checked predicate; `Summand.round` as a view; `Summand.skip κ D φ`; the sum-form skip view first; then the zero form with its vector predicate and completeness argument, the eq draw into the slice language, and the skip zero-check with Gruen App. A.4's error | Jolt's uniskip rounds, Binius64's BitAnd zero-check, Flock's zero-check and lincheck |
+| 7 | Batching | `Summand.sum`, the segment handoff of section 6.6, the dummy conventions, a batched block for a fixed instance list with overlapping windows of different degrees, with its security theorems; projective padding (with PR 5) as a separate unit; join-late and leave-early switches after the fixed-list proof | Every Jolt stage, Binius64's padded batches, leanVM's table Sum-check. Inside ArkLib, Spartan's `batchedSummand` could become a `Summand.sum` |
+| 8 | Claim reduction | `sameClaimPoint` on its own; `claimReduction` on `Summand.sum` (PR 7) and `eqWeighted` | Jolt's stage 8, HyperPlonk's BatchEval, Binius64's `batch_eval`, Flock's merged opening (with PR 10) |
+| 9 | Shared-oracle products and GKR layers | the D14 section 6 item 5 product; a radix-2 product layer with its gate handoff and line bound first; then fraction gates and radix `2^s`, whose handoff is multilinear interpolation on a subcube at a point of `R^s`, with bound `s / |R|` for that handoff; layered `repeat` | GKR (PR #818) proved directly on the interaction layer; Binius64's prodcheck and fracaddcheck, leanVM's bus GKR, LogUp-GKR |
+| 10 | Code-presented summands | the unique-witness language of Binary Basefold on the library round script, with its own soundness proof and separate folding and query obligations (section 6.9); ring switching on the interaction layer; D14's `CodeSummand` and list argument when a consumer needs them | Binary Basefold (PR #1758 to #1762) first; then FRI-Binius, WHIR, Flock's opening |
+
+**Order.** PRs 1 and 4 are independent. PR 2's bound is independent, and its use in `roundWith`
+needs PR 1. PR 1b needs PR 1. PR 3 needs PR 1, because the Gruen format omits `c₀` through
+`omitCoeff 0`, and PR 3b needs PR 3. PR 5 needs PR 1. PR 6 needs PRs 1 and 3, and either PR 1b or
+CompPoly's interpolation directly. PR 7 needs PR 1, and PR 5 for projective padding. PR 8's
+`claimReduction` needs PR 7. PR 9 needs PR 3. PR 10 needs PR 6 and the decision on D14 section 4,
+and the Basefold stack need not wait for it.
+
+## 10. Fit with ArkLib's rules, and risks
+
+- **Readable specifications.** The plain round stays as it is. Each wire format is a codec
+  connected to the plain round by `eval_roundWith`. Read-back theorems state the identity checked,
+  the point order and the batched claim.
+- **Security by rounds.** Every theorem is a round theorem, or a composition through `repeat` and
+  `bind`. None transfers a result from the legacy layer.
+- **Computability.** Encoders, decoders, interpolation (CompPoly `CLagrange`), `evalNode`,
+  weights, padding factors and the skip regrouping are computable. Only errors in `ℝ≥0∞` are
+  `noncomputable`, as `sumcheckRbrError` is today.
+- **Imports.** New modules live in `Sumcheck/Relative/` and import the relative layer,
+  `Impl/Representation`, `Impl/IndexedProjection`, CompPoly and Choreo. They do not reuse
+  `Sumcheck/Domain.lean`, whose embeddings into `R` exclude `∞` and repeated nodes.
+- **Risk: weights in `Summand` (PR 3).** If the weights are a field with a default, each summand
+  built with anonymous-constructor syntax needs the field. This has not been counted. A separate
+  weighted structure avoids the risk (section 11, question 4).
+- **Risk: projective rounds over semirings (PR 5).** The separation step of section 5.1 fails for
+  `∞` nodes over semirings, which is why PR 5 assumes a ring.
+- **Risk: level arithmetic in batch role switches (PR 7).** The fixed-list form keeps the casts
+  local.
+
+## 11. Open items
+
+**Questions for the maintainer.** The maintainer answered these four questions on 2026-12-11
+and accepted the recommendation in each.
+
+1. PR 1 scope: coefficient codecs in PR 1 and evaluation codecs in a PR 1b (recommended), or all
+   four codecs in PR 1, as the survey planned. **Answer:** PR 1 has `plain` and `omitCoeff`, and
+   PR 1b has `evals` and `evalsOmit`.
+2. The check: one decoded check for every codec (decision 1, recommended), or a check supplied by
+   each codec with a law (section 8). **Answer:** one decoded check for every codec.
+3. The API: new `roundWith` and `sumcheckWith` beside unchanged `round` and `sumcheck`
+   (decision 5, recommended), or a default codec argument on `round` and `sumcheck`.
+   **Answer:** new `roundWith` and `sumcheckWith`, equal to `round` and `sumcheck` at
+   `Codec.plain` by `rfl`.
+4. PR 3: a separate weighted structure that pairs a summand with its grid and weights and leaves
+   `Summand` unchanged (recommended), or a weight field with default `1` in `Summand`, as the
+   survey proposed. The grid is an argument of the round today, not a field of `Summand`. A
+   weight field would therefore also need the grid in `Summand`. A separate structure reuses
+   `poly_fix` and `FinalEval`, has a weight-one specialization, and changes only the consumers
+   that choose the weighted protocol. **Answer:** a separate weighted structure.
+
+**Claims of the survey that are not verified.** The survey could not verify these. They stay open
+until a PR that relies on one of them checks it.
+
+1. leanVM's earlier KoalaBear design (univariate skip over a prime field) is recollection. It
+   lives only in the repository's history, which the survey did not read.
+2. Lasso's use of GKR grand products for offline memory checking is recollection.
+3. Jolt's field at `e81e51a9` (the BN254 scalar field) and the width of its challenges are
+   recollection.
+4. The LogUp-GKR description comes from SWIRL. The survey did not read the original paper by
+   Papini and Haböck.
+5. The survey did not read Posen's note on sum-check batching or the Binius blueprint that SWIRL
+   cites.
+6. The facts about Jolt, Binius64, old Binius, leanVM, WHIR and Flock, and their file and line
+   citations, come from subagent reads at the pinned commits. The survey did not reopen each
+   line. Sections 3, 4 and 9 of this record use them for the codec table and the consumers.
+7. Flock's recovery `G(0) = (C + rᵢ · G(1)) / (1 + rᵢ)` reads `rᵢ` as the round's eq coordinate,
+   from the form of the identity. The subagent did not state it.
+8. What leanVM's specification means by "back-loaded", in terms of offsets, is not established.
+9. How Jolt resolves the final claims at the uniskip point, through Lagrange-weighted rows, is not
+   verified.
+10. The ePrint numbers 2026/1329 (Flock) and 2026/2494 (AG skip) are as a subagent recorded them,
+    and so are Flock's figures for AG.
+11. The generic message carrier of the removed interaction-layer Sum-check comes from
+    `docs/design/interaction-layer/sumcheck.md:101`. The survey did not read the removed code.
+12. These are derived by hand, not proved in Lean: Spartan's error `(3ℓ_m + 2ℓ_n + 1) / |R|`
+    under Gruen; the number of skip values that suffices; the `1 / |F|` per GKR layer for the
+    line; the claim-reduction error `(m − 1) / |F| + 2ℓ / |F|`; the behaviour of casts in the
+    segment design; the costs of old Binius's join-late and leave-early switches, and the attack
+    in characteristic 2 on a join-late coefficient drawn in advance; and the probability
+    `1 / |F|` with which one eq coordinate makes Flock's omitted-node weight vanish
+    (section 4.4).
+13. Resolved: `OracleBundle.indexed` (`ArkLib/Relation/OracleBundle.lean:119`) is the dependent
+    product over an index type, with `OracleMap.reindex`, `component` and `tuple`
+    (`:238,261,268`). The Fiat–Shamir corollaries need decidable equality on challenge nodes and
+    on the input (`ArkLib/Interactive/Choreo/FiatShamir.lean:78-90`). Decision 4 says how codec
+    messages provide their part.
+14. The claim that Jolt's book is stale on the round format rests on a subagent's comparison of
+    `appendix/sumcheck.md:16` with the code.
