@@ -91,7 +91,7 @@ def Verifier.liftAmbient {ι : Type} {ambient : OracleSpec.{0, 0} ι} {s : Proto
   V.liftWorld (ambient := unifSpec + ambient) inferInstance
 
 /-- The lifted decision on a transcript is the lifted computation of the original decision. -/
-theorem Verifier.run_decide_liftAmbient {ι : Type} {ambient : OracleSpec.{0, 0} ι}
+theorem Verifier.run_verify_liftAmbient {ι : Type} {ambient : OracleSpec.{0, 0} ι}
     {s : ProtocolSpec} {S T : Type} (V : Verifier ambient s S T) (stmt : S) (tr : Transcript s) :
     (V.liftAmbient.verify stmt tr).run = liftComp (V.verify stmt tr).run (unifSpec + ambient) :=
   rfl
