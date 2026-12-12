@@ -109,8 +109,10 @@ comparison.
   commitment, claims and proofs at once. This plain game has the shape of the game of
   Definition 3.17 at fixed parameters.
 - **`KZG.functionalCommitmentOfSampler`** and **`KZG.functionalCommitment`**
-  (`KZG/FunctionalCommitment.lean`). They agree with Construction 9.5 on honest inputs.
-  Differences:
+  (`KZG/FunctionalCommitment.lean`). For the same paper parameters, the same trapdoor and a
+  true answer, their algorithms agree with Construction 9.5. Agreement in distribution also
+  needs the uniform law on nonzero trapdoors. A sampler that always returns `1` gives the same
+  algorithms with a different setup distribution. Differences:
   - The honest prover receives the polynomial as the data, instead of from the auxiliary state.
   - The field, the two source modules, the target module, the bilinear map and the generators
     are parameters. This generalizes the paper's prime-order groups.

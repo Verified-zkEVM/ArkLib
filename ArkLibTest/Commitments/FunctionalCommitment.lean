@@ -26,8 +26,14 @@ Each run samples setup, commits, runs the honest prover against the verifier thr
 opening of a wrong claimed value is rejected. The KZG trapdoor comes from the executable sampler
 `KZG.trapdoorSampler`, and every trapdoor gives the same decisions.
 
-The last example instantiates the generic group bound at a concrete adversary that makes no
+The next example instantiates the generic group bound at a concrete adversary that makes no
 group operation. Its hypotheses are satisfied, and the bound evaluates to `62 / 101`.
+
+The last checks run `correctnessExperiment` on a scheme whose opening draws one Boolean challenge
+and whose verifier accepts exactly when the challenge is `false`. With a constant chooser, the
+sampler that always draws `false` gives acceptance and the sampler that always draws `true`
+gives rejection. These checks protect the contract that the experiment calls the chooser and
+draws each challenge with the supplied sampler.
 -/
 
 open OracleComp OracleSpec Interactive Interaction FunctionalCommitment BinaryTree
@@ -206,5 +212,56 @@ example : kzg₁.fixedClaimBindingAdvantage (pure ()) ⟨fun t => PEmpty.elim t�
   · rw [toKZGAdversary_forgery]
   · rw [ZMod.card]
     norm_num
+
+/-! ### A Boolean challenge through the correctness experiment
+
+The KZG and Merkle openings above have no challenges, and their runs call `interact` directly.
+This scheme has an opening with one Boolean challenge, and its verifier accepts exactly when the
+challenge is `false`. The checks run `correctnessExperiment` with a constant chooser and two
+constant challenge samplers, one that always draws `false` and one that always draws `true`.
+The kernel checks by `rfl` that the first run returns `true` and the second returns `false`.
+The checks fail if the experiment ignores the supplied sampler or bypasses the chooser. -/
+
+/-- The trivial interface: unit data, unit queries and unit answers. -/
+private abbrev unitInterface : OracleInterface Unit where
+  Query := Unit
+  spec := Unit →ₒ Unit
+  answer _ _ := ()
+
+/-- The opening protocol spec with one Boolean challenge and no prover message. -/
+private abbrev coinSpec : ProtocolSpec := ProtocolSpec.challenge Bool ProtocolSpec.done
+
+/-- A functional commitment with trivial setup and commitments whose opening draws one Boolean
+challenge. The verifier accepts exactly when the challenge is `false`. -/
+private def coinFC : FunctionalCommitment emptySpec0 Unit unitInterface where
+  PP := Unit
+  Cm := Unit
+  Aux := Unit
+  setup := pure ()
+  commit _ _ := pure ((), ())
+  openProtocolSpec _ := coinSpec
+  prover _ _ _ _ _ _ := (pure fun _ => pure ⟨⟩ : OracleComp _ (Bool → OracleComp _ PUnit))
+  verifier _ := ⟨fun _ tr => OptionT.mk (pure (cond (show Bool from tr.1) none (some ⟨⟩)))⟩
+
+/-- The challenge sampler that always draws `b`. -/
+private def constChallenge (b : Bool) : coinFC.ChallengeSampler :=
+  fun _ => ⟨fun | ⟨.inl _, _⟩ => (pure b : ProbComp Bool)⟩
+
+/-- The chooser that picks the unit data and the unit query. -/
+private def unitChooser : coinFC.DataChooser :=
+  fun _ => pure ((), fun _ => pure ())
+
+/-- Run the correctness experiment of `coinFC` with the challenge sampler that always draws
+`b`. -/
+private def coinRun (b : Bool) : ProbComp Bool :=
+  coinFC.correctnessExperiment (pure ()) ⟨fun t => PEmpty.elim t⟩ (constChallenge b) unitChooser
+
+/-- With the sampler that always draws `false`, the correctness experiment is the computation
+that returns `true`: the verifier accepts. The kernel checks the equation by unfolding. -/
+example : coinRun false = pure true := by rfl
+
+/-- With the sampler that always draws `true`, the correctness experiment is the computation
+that returns `false`: the verifier rejects. -/
+example : coinRun true = pure false := by rfl
 
 end FunctionalCommitmentTest

@@ -7,6 +7,7 @@ module
 
 public import ArkLib.Commitments.FunctionalCommitment.OneMessage
 public import VCVio.CryptoFoundations.MerkleTree.Inductive.Completeness
+public import VCVio.CryptoFoundations.VectorCommitment.RomCompleteness
 public import ToMathlib.Data.IndexedBinaryTree.Equiv
 
 /-!
@@ -63,9 +64,8 @@ theorem simulateQ_unifFwdAnswerImpl_liftComp {β : Type}
     (oa : OracleComp (InductiveMerkleTree.spec α) β) :
     simulateQ (unifFwdAnswerImpl f) (liftComp oa (unifSpec + InductiveMerkleTree.spec α)) =
       pure (simulateQ f oa) := by
-  unfold unifFwdAnswerImpl
-  erw [QueryImpl.simulateQ_add_liftComp_right, simulateQ_liftTarget]
-  rfl
+  rw [← VectorCommitment.fixedOracleImpl_eq_unifFwdAnswerImpl f]
+  exact VectorCommitment.simulateQ_fixedOracleImpl_liftComp (fun t => f t) oa
 
 variable [DecidableEq α]
 
