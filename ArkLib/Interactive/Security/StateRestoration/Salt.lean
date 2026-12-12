@@ -16,8 +16,16 @@ This file specializes `Verifier.srSoundness_of_rbrSoundness` and
 the verifier `V.ignoreSalt S` of the salted protocol `p.salt S`
 (`ArkLib.Interactive.ProtocolSpec.Salt`). The state-restoration game on `p.salt S` keys each
 challenge by the input statement and a challenge node of the salted protocol, and that node records
-the salts before it. This is the salted game of [ChiesaYogev2024, v1.2, Definitions
-13.2.1–13.2.3].
+the salts before it. A changed salt gives a different key, and a cache miss at that key gives a
+fresh uniform draw.
+
+The game on `p.salt S` is a tree variant of the salted game of [ChiesaYogev2024, v1.2, §13.2]. The
+prover chooses each salt as a message. On the alternating tree of the book's protocol, encoding
+each salt as the prover message right before its challenge turns the book's prefix keys into the
+keys of this game. The book's game also fixes the salt length and the round schedule, and its
+knowledge notion (Definition 13.2.3) asks for one time-bounded extractor for all salt sizes. The
+theorems here are stated for the tree game and not for the book's game, and their extractors have
+no time bound. `docs/kb/papers/ChiesaYogev2024.md` compares the two games.
 
 The error bounds are those of `p`, written with the errors and paths of `p`:
 
@@ -32,6 +40,8 @@ challenges. Salting therefore costs nothing in these bounds.
   soundness of `V.ignoreSalt S`.
 * `Verifier.srKnowledgeSoundness_ignoreSalt`, `Verifier.srKnowledgeSoundness_ignoreSalt_uniform`:
   state-restoration knowledge soundness of `V.ignoreSalt S`.
+* `Verifier.srKnowledgeSoundnessWith_ignoreSalt`: the same for the extractor built from a
+  knowledge state function `F` of `V`, which runs `F` along the transcript without salts.
 
 ## References
 
@@ -98,6 +108,38 @@ variable {Out WitOut : StmtIn → Path (p.salt S) → Type}
   {witness : ∀ stmt path, TranscriptAt plainRoles (p.salt S) path → StmtOut →
     Out stmt path → Option DecodedWit}
 
+/-- **State-restoration knowledge soundness of a salted protocol, with the extractor.** Let `F` be
+a knowledge state function of `V` with uniform challenges and local error `ε c` at each challenge
+node `c` (`bounded`). Let the decoder `decode` give, from the output witness of an accepted run of
+`V.ignoreSalt S` on `tr`, a witness that satisfies `relOut` on the transcript without salts
+(`hrel`). Then at every budget `Q` the extractor
+`(F.ofInserted bounded (fun _ x => x) (fun _ _ => true) _).srExtractor decode` meets the error
+
+`Q * (⨆ c, ε c) + ⨆ path, ∑ c ∈ challengeNodesOn plainRoles p path, ε c`,
+
+when every keyed prover query counts toward `Q`. The extractor decodes the output witness and
+runs `F` backwards along the transcript without salts
+(`KnowledgeStateFunction.extractAlong_ofInserted`). -/
+theorem Verifier.srKnowledgeSoundnessWith_ignoreSalt [Nonempty world.State]
+    (F : KnowledgeStateFunction plainRoles p StmtIn W (fun _ => WitIn)
+      (fun stmt wit => (stmt, wit) ∈ inputRelation)
+      fun stmt tr w => V.validAcceptance world.impl stmt tr {t | relOut stmt tr t w})
+    (bounded : F.LocallyBoundedOfNodes (challengeQueryImpl plainRoles p) ε)
+    (decode : ∀ stmt (tr : Transcript (p.salt S)),
+      WitOut stmt tr.path → Option (W stmt (Transcript.unsalt tr)))
+    (hrel : ∀ stmt tr t w,
+      (V.ignoreSalt S).validAcceptance world.impl stmt tr {out | out = t} →
+      (t, w) ∈ outputRelation →
+      ∃ d, decode stmt tr (readWitness stmt tr.path t w) = some d ∧
+        relOut stmt (Transcript.unsalt tr) t d)
+    (hcounts : ∀ key, counts (.inr (.inr key))) (Q : ℕ) :
+    (V.ignoreSalt S).srKnowledgeSoundnessWith (Out := Out) world counts inputRelation
+      outputRelation statement witness readWitness
+      ((F.ofInserted bounded (fun _ x => x) (fun _ _ => true)
+        ProtocolSpec.InsertBound.salt).srExtractor decode) Q
+      (Q * (⨆ c, ε c) + ⨆ path, ∑ c ∈ challengeNodesOn plainRoles p path, ε c) :=
+  V.srKnowledgeSoundnessWith_ofInserted F bounded _ _ salt_uniform decode hrel hcounts Q
+
 /-- **State-restoration knowledge soundness of a salted protocol.** Let `V` be round-by-round
 knowledge sound with uniform challenges and error `ε c` at each challenge node `c`. Let the
 decoder `decode` give, from the output witness of an accepted run of `V.ignoreSalt S` on `tr`, a
@@ -106,8 +148,8 @@ state-restoration knowledge sound with error
 
 `Q * (⨆ c, ε c) + ⨆ path, ∑ c ∈ challengeNodesOn plainRoles p path, ε c`.
 
-The extractor decodes the output witness and runs the extractor of `V` backwards along the
-transcript without salts. -/
+The extractor is that of `Verifier.srKnowledgeSoundnessWith_ignoreSalt`: it decodes the output
+witness and runs the extractor of `V` backwards along the transcript without salts. -/
 theorem Verifier.srKnowledgeSoundness_ignoreSalt [Nonempty world.State]
     (h : V.rbrKnowledgeSoundnessOfNodes world.impl (fun stmt wit => (stmt, wit) ∈ inputRelation)
       relOut (challengeQueryImpl plainRoles p) ε)
@@ -121,8 +163,9 @@ theorem Verifier.srKnowledgeSoundness_ignoreSalt [Nonempty world.State]
     (hcounts : ∀ key, counts (.inr (.inr key))) :
     (V.ignoreSalt S).srKnowledgeSoundness (Out := Out) world counts inputRelation
       outputRelation statement witness readWitness Q
-      (Q * (⨆ c, ε c) + ⨆ path, ∑ c ∈ challengeNodesOn plainRoles p path, ε c) :=
-  V.srKnowledgeSoundness_ofInserted h _ _ salt_uniform decode hrel hcounts
+      (Q * (⨆ c, ε c) + ⨆ path, ∑ c ∈ challengeNodesOn plainRoles p path, ε c) := by
+  obtain ⟨F, bounded⟩ := h
+  exact ⟨_, V.srKnowledgeSoundnessWith_ignoreSalt F bounded decode hrel hcounts Q⟩
 
 /-- **State-restoration knowledge soundness of a salted protocol, uniform form.** With `ε c ≤ e`
 at every challenge node of `p` and at most `k` challenge nodes on every path of `p`, the error of

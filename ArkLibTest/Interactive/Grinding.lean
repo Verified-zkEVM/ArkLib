@@ -5,6 +5,7 @@ Authors: Quang Dao
 -/
 
 import ArkLib.Interactive.FiatShamir.Grind
+import ArkLibTest.Interactive.Security
 import VCVio.OracleComp.FinRatPMF
 
 /-! Tests for grinding. The protocol has one prover message and one Boolean challenge, and the
@@ -85,21 +86,6 @@ example (m : Bool) : ((), groundNode m false) ≠ ((), groundNode m true) := by
   intro h
   exact absurd (congrArg (fun key => key.2.nonce) h) (show false ≠ true by decide)
 
--- With one bit, the error `1 / 2` of the original protocol becomes `1 / 4`.
-example (m n : Bool) :
-    (fun c : ChallengeNode plainRoles groundSpec =>
-      (fun _ => (1 / 2 : ℝ≥0∞)) c.original * ((2 : ℝ≥0∞) ^ bits c.original)⁻¹)
-        (groundNode m n) = 1 / 4 := by
-  change (1 / 2 : ℝ≥0∞) * ((2 : ℝ≥0∞) ^ 1)⁻¹ = 1 / 4
-  rw [pow_one, one_div, one_div, ← ENNReal.mul_inv (by simp) (by simp)]
-  norm_num
-
--- With zero bits, the error is unchanged.
-example (ε : ChallengeNode plainRoles protocolSpec → ℝ≥0∞)
-    (c : ChallengeNode plainRoles protocolSpec) :
-    ε c * ((2 : ℝ≥0∞) ^ (0 : ℕ))⁻¹ = ε c := by
-  simp
-
 -- A search over two distinct fresh nonces fails with probability `(1 - 1 / 2) ^ 2 = 1 / 4`, as
 -- `FiatShamir.prEvent_searchNonce_eq_none` states.
 run_cmd do
@@ -108,6 +94,156 @@ run_cmd do
   let dist := simulateQ FinRatPMF.finRatImpl ((fun r => r.1.isNone) <$> run)
   unless dist.prob true == 1 / 4 do
     throwError "the search over two fresh nonces should fail with probability 1 / 4"
+
+-- A search that starts from a cache whose first key already passes returns that key, and leaves
+-- the key of the second nonce out of the cache: the cached answer is not a fresh attempt.
+run_cmd do
+  let firstKey : Unit × ChallengeNode plainRoles groundSpec := ((), groundNode true false)
+  let secondKey : Unit × ChallengeNode plainRoles groundSpec := ((), groundNode true true)
+  let cache : (keyedChallengeSpec Unit groundSpec).QueryCache :=
+    (∅ : (keyedChallengeSpec Unit groundSpec).QueryCache).cacheQuery firstKey
+      (show Fin 2 × Bool from (0, true))
+  let search := FiatShamir.searchNonce (StmtIn := Unit) () (groundNode true false) [false, true]
+  let run := (simulateQ (keyedChallengeSpec Unit groundSpec).randomOracle search).run cache
+  let untouched := fun (r : Option ((key : Unit × ChallengeNode plainRoles groundSpec) ×
+      (keyedChallengeSpec Unit groundSpec).Range key) ×
+      (keyedChallengeSpec Unit groundSpec).QueryCache) =>
+    (match r.1 with
+      | some ⟨key, _⟩ => decide (key = firstKey)
+      | none => false) && (r.2 secondKey).isNone
+  let dist := simulateQ FinRatPMF.finRatImpl (untouched <$> run)
+  unless dist.prob true == 1 do
+    throwError "a cached passing answer should end the search before the second nonce"
+
+/-! ### Zero bits and one-value nonces
+
+With zero bits and `PUnit` nonces, grinding is off: the verifier with grinding accepts exactly the
+transcripts that the source verifier accepts. -/
+
+/-- Zero proof-of-work bits at every node. -/
+private abbrev zeroBits : ChallengeNode plainRoles protocolSpec → ℕ := fun _ => 0
+
+/-- A nonce type with one value at every node. -/
+private abbrev unitNonce : ChallengeNode plainRoles protocolSpec → Type := fun _ => PUnit
+
+/-- The protocol with grinding switched off: zero bits and one-value nonces. -/
+private abbrev offSpec : ProtocolSpec := protocolSpec.withGrinding zeroBits unitNonce
+
+example : offSpec =
+    .message Bool fun _ => .message PUnit fun _ => .challenge (Fin 1 × Bool) .done := rfl
+
+-- Each transcript of the source protocol and its copy with the one nonce and the zero word get the
+-- same verdict.
+run_cmd do
+  let V := verifier.withGrinding zeroBits unitNonce
+  for m in [false, true] do
+    for x in [false, true] do
+      let source := (simulateQ FinRatPMF.finRatImpl (verifier.verify () ⟨m, x, ⟨⟩⟩).run).prob
+        (some ())
+      let ground : Transcript offSpec := ⟨m, PUnit.unit, (0, x), ⟨⟩⟩
+      let grinding := (simulateQ FinRatPMF.finRatImpl (V.verify () ground).run).prob (some ())
+      unless source == grinding do
+        throwError "with zero bits the verifier with grinding should agree with the source"
+
+/-! ### Fiat–Shamir security of the coin verifier with grinding
+
+`SecurityTests.coinVerifier` reads a shared counter and accepts a true statement or a true
+challenge. It is round-by-round sound and knowledge sound with error `1 / 2`, and no smaller error
+holds (`SecurityTests.coin_not_rbrSoundness`). Grinding with one bit and a Boolean nonce scales
+that error to `1 / 4`. With one challenge on every path and one counted prover query, the
+Fiat–Shamir error is `(1 + 1) * (1 / 4) = 1 / 2`. -/
+
+section Coin
+
+open SecurityTests
+
+/-- One proof-of-work bit at the challenge of the coin protocol. -/
+private abbrev coinBits : ChallengeNode plainRoles coin → ℕ := fun _ => 1
+
+/-- A Boolean nonce before the challenge of the coin protocol. -/
+private abbrev coinNonce : ChallengeNode plainRoles coin → Type := fun _ => Bool
+
+/-- The coin protocol with a Boolean nonce and a one-bit word. -/
+private abbrev coinGround : ProtocolSpec := coin.withGrinding coinBits coinNonce
+
+/-- Equality of challenge nodes of `coinGround`, which key the random oracle. -/
+private instance : DecidableEq (ChallengeNode plainRoles coinGround) := by
+  letI : DecidableEq (Node coinGround) := inferInstanceAs
+    (DecidableEq (PUnit ⊕ ((n : Bool) × (PUnit ⊕ ((_ : Unit) × PEmpty)))))
+  infer_instance
+
+/-- The challenge of `coinGround` is a uniform word and a uniform Boolean. -/
+private instance (c : ChallengeNode plainRoles coinGround) :
+    SampleableType (challengeSpec plainRoles coinGround c) := by
+  obtain ⟨(_ | ⟨_, _ | ⟨_, impossible⟩⟩), h⟩ := c
+  · contradiction
+  · exact (inferInstance : SampleableType (PowWord 1 × Bool))
+  · nomatch impossible
+
+/-- The scaled error at the challenge node: `1 / 2 * (2 ^ 1)⁻¹ = 1 / 4`. -/
+private theorem coin_grindError (c : ChallengeNode plainRoles coin) :
+    (1 / 2 : ℝ≥0∞) * ((2 : ℝ≥0∞) ^ coinBits c)⁻¹ ≤ 1 / 4 := by
+  change (1 / 2 : ℝ≥0∞) * ((2 : ℝ≥0∞) ^ 1)⁻¹ ≤ 1 / 4
+  rw [pow_one, one_div, one_div, ← ENNReal.mul_inv (by simp) (by simp)]
+  norm_num
+
+/-- One counted query and one challenge give `(1 + 1) * (1 / 4) = 1 / 2`. -/
+private theorem two_mul_quarter : ((1 + 1 : ℕ) : ℝ≥0∞) * (1 / 4) = 1 / 2 := by
+  rw [show (4 : ℝ≥0∞) = 2 * 2 by norm_num, one_div, one_div,
+    ENNReal.mul_inv (by simp) (by simp), ← mul_assoc]
+  norm_num [ENNReal.mul_inv_cancel]
+
+/-- **Fiat–Shamir soundness of the coin verifier with grinding.** With one bit of grinding, one
+challenge and one counted prover query, the Fiat–Shamir transform of the coin verifier with
+grinding is sound with error `1 / 2`. -/
+theorem coin_fiatShamir_soundness_withGrinding :
+    NARG.Verifier.soundness (coinVerifier.withGrinding coinBits coinNonce).fiatShamir
+      (counterWorld.prod (.cached _)) (fun _ => True) boolRelation.language anyOutput.language 1
+      (1 / 2) := by
+  have h := coinVerifier.fiatShamir_soundness_withGrinding (b := coinBits) (Nonce := coinNonce)
+    counterWorld (fun _ => True) 1 coin_rbrSoundness_uniform (fun _ => trivial) coin_grindError
+    card_challengeNodesOn_coin_le
+  rwa [two_mul_quarter] at h
+
+/-- The decoder of the compiled coin verifier: the accepted statement is the claim and the decoded
+witness, and the extractor's input witness is `()`. -/
+private def coinGroundDecoder :
+    Extractor.OutputDecoder (protocol := ProtocolSpec.narg (Path coinGround))
+      (roles := plainRoles) (ProverOut := fun _ => Nat) (WitOut := fun _ => Unit) Nat Nat where
+  claim _ n := some n
+  witness _ t _ := some t
+  convert _ _ _ := ()
+
+/-- **Fiat–Shamir knowledge soundness of the coin verifier with grinding.** At one counted prover
+query, the extractor built from `coinKnowledge` meets the error `1 / 2` for the concrete decoder
+`coinGroundDecoder`. -/
+theorem coin_fiatShamir_knowledgeSoundnessWith_withGrinding :
+    NARG.Verifier.knowledgeSoundnessWith (coinVerifier.withGrinding coinBits coinNonce).fiatShamir
+      (counterWorld.prod (.cached _)) (fun _ => True) boolRelation anyOutput 1
+      (fun _ => coinGroundDecoder)
+      ((coinKnowledge.ofInserted coinKnowledge_locallyBoundedOfNodes_uniform (fun _ x => x.2)
+        (fun _ x => decide (x.1 = 0)) ProtocolSpec.InsertBound.withGrinding_decide).srExtractor
+        (WitOut := fun _ _ => Unit) fun _ _ _ => some ()).toNARG (1 / 2) := by
+  have h := coinVerifier.fiatShamir_knowledgeSoundnessWith_withGrinding counterWorld
+    (fun _ => True) (fun _ => coinGroundDecoder) (inputRelation := boolRelation)
+    (outputRelation := anyOutput) (W := fun _ _ => Unit) (relOut := fun _ _ _ _ => True)
+    coinKnowledge coinKnowledge_locallyBoundedOfNodes_uniform
+    (fun _ _ _ => some ()) (fun _ _ _ _ _ _ => ⟨(), rfl, trivial⟩) (fun _ => trivial)
+    coin_grindError card_challengeNodesOn_coin_le 1
+  rwa [two_mul_quarter] at h
+
+/-- The same decoder gives one extractor for every budget `q`, with error `(q + 1) * (1 / 4)`. -/
+example : NARG.Verifier.knowledgeSoundness
+    (coinVerifier.withGrinding coinBits coinNonce).fiatShamir (counterWorld.prod (.cached _))
+    (fun _ => True) boolRelation anyOutput (fun _ => coinGroundDecoder)
+    (fun q => (q + 1 : ℕ) * (1 / 4)) :=
+  coinVerifier.fiatShamir_knowledgeSoundness_withGrinding counterWorld (fun _ => True)
+    (fun _ => coinGroundDecoder) (W := fun _ _ => Unit) (relOut := fun _ _ _ _ => True)
+    coin_rbrKnowledgeSoundness_uniform (fun _ _ _ => some ())
+    (fun _ _ _ _ _ _ => ⟨(), rfl, trivial⟩) (fun _ => trivial) coin_grindError
+    card_challengeNodesOn_coin_le
+
+end Coin
 
 #print axioms prEvent_powWord_eq_zero_and
 #print axioms rbrSoundness_withGrinding
@@ -118,6 +254,9 @@ run_cmd do
 #print axioms Verifier.srKnowledgeSoundness_withGrinding
 #print axioms Verifier.fiatShamir_soundness_withGrinding
 #print axioms Verifier.fiatShamir_knowledgeSoundness_withGrinding
+#print axioms Verifier.fiatShamir_knowledgeSoundnessWith_withGrinding
+#print axioms coin_fiatShamir_soundness_withGrinding
+#print axioms coin_fiatShamir_knowledgeSoundnessWith_withGrinding
 #print axioms FiatShamir.prEvent_searchKeys_eq_none
 #print axioms FiatShamir.prEvent_searchNonce_eq_none
 

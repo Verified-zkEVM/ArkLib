@@ -74,7 +74,9 @@ theorem rbrSoundness_salt {StmtIn : Type} {language : Set StmtIn}
 knowledge sound from `relIn` to `validOutput` with uniform challenges and error `ε c` at each
 challenge node `c`, then `p.salt S` is round-by-round knowledge sound from `relIn` to
 `validOutput` on the transcript without salts, with error `ε c.unsalt` at each challenge node `c`.
-The knowledge state function and the extractor are those of `p`, run without the salts. -/
+The knowledge state function and the extractor are those of `p`, run without the salts: the
+construction is `KnowledgeStateFunction.insertMessages`, and
+`KnowledgeStateFunction.extractAlong_insertMessages` computes its extractor. -/
 theorem rbrKnowledgeSoundnessOfNodes_salt {StmtIn : Type} {WitIn : StmtIn → Type}
     {W : StmtIn → Transcript p → Type} {relIn : (stmt : StmtIn) → WitIn stmt → Prop}
     {validOutput : (stmt : StmtIn) → (tr : Transcript p) → W stmt tr → Prop}
@@ -109,7 +111,9 @@ theorem Verifier.rbrSoundness_ignoreSalt {inputLanguage : Set StmtIn}
 round-by-round knowledge sound from `relIn` to `relOut` with uniform challenges and error `ε c` at
 each challenge node `c`, then `V.ignoreSalt S` is round-by-round knowledge sound from `relIn` to
 `relOut` on the transcript without salts, with error `ε c.unsalt` at each challenge node `c`. The
-knowledge state function and the extractor are those of `V`, run without the salts. -/
+knowledge state function and the extractor are those of `V`, run without the salts: the
+construction is `KnowledgeStateFunction.ofInserted`, and
+`KnowledgeStateFunction.extractAlong_ofInserted` computes its extractor. -/
 theorem Verifier.rbrKnowledgeSoundnessOfNodes_ignoreSalt {WitIn : StmtIn → Type}
     {W : StmtIn → Transcript p → Type} {relIn : (stmt : StmtIn) → WitIn stmt → Prop}
     {relOut : (stmt : StmtIn) → (tr : Transcript p) → StmtOut → W stmt tr → Prop}

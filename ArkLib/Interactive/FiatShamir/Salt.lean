@@ -15,8 +15,14 @@ The Fiat–Shamir transform of the verifier `V.ignoreSalt S` of a salted protoco
 (`ArkLib.Interactive.ProtocolSpec.Salt`) hashes each salt together with the statement and the
 messages before it. Its random oracle is keyed by the input statement and a challenge node of the
 salted protocol (`keyedChallengeSpec`), and two keys with the same unsalted node and different
-salts are different keys (`keyedChallenge_ne_of_salt_ne`). A prover that changes a salt therefore
-gets a fresh challenge.
+salts are different keys (`keyedChallenge_ne_of_salt_ne`). A changed salt gives a different key,
+and a cache miss at that key gives a fresh uniform draw.
+
+The theorems here go through the state-restoration game on `p.salt S`, which is a tree variant of
+the salted game of [ChiesaYogev2024, v1.2, §13.2] in which the prover chooses each salt as a
+message. The book's game also fixes the salt length and the round schedule and asks for one
+time-bounded extractor. The theorems here are not stated for that game, and their extractors have
+no time bound (`ArkLib.Interactive.Security.StateRestoration.Salt`).
 
 The soundness and knowledge soundness bounds of `V.ignoreSalt S` are those of `V`: with node error
 at most `e` and at most `k` challenges on every path of `p`, the error at budget `Q` is
@@ -30,6 +36,8 @@ at most `e` and at most `k` challenges on every path of `p`, the error at budget
   round-by-round soundness of `V`.
 * `Verifier.fiatShamir_knowledgeSoundness_ignoreSalt`: Fiat–Shamir knowledge soundness of
   `V.ignoreSalt S` from round-by-round knowledge soundness of `V`.
+* `Verifier.fiatShamir_knowledgeSoundnessWith_ignoreSalt`: the same for the extractor built from a
+  knowledge state function `F` of `V`, which runs `F` along the transcript without salts.
 
 ## References
 
@@ -80,13 +88,61 @@ theorem Verifier.fiatShamir_soundness_ignoreSalt [Nonempty world.State] (Q : ℕ
 variable {ProverOut WitOut : Transcript (ProtocolSpec.narg (Path (p.salt S))) → Type}
   {WitIn DecodedWit : Type} {outputRelation : Set (StmtOut × DecodedWit)}
 
+/-- **Fiat–Shamir knowledge soundness of a salted protocol, with the extractor.** Let `F` be a
+knowledge state function of `V` with uniform challenges and local error `ε c ≤ e` at each
+challenge node `c` (`bounded`), and let every path of `p` have at most `k` challenge nodes. Let the
+decoder `decode` give, from a valid compiled output witness of an accepted run of `V.ignoreSalt S`
+on `tr`, a witness that satisfies `relOut` on the transcript without salts (`hrel`). Then at every
+budget `Q` the Fiat–Shamir transform of `V.ignoreSalt S` meets the error `(Q + k) * e` with the
+extractor that decodes the output witness and runs `F` backwards along the transcript without
+salts (`KnowledgeStateFunction.extractAlong_ofInserted`). Every keyed prover query counts toward
+`Q`. -/
+theorem Verifier.fiatShamir_knowledgeSoundnessWith_ignoreSalt [Nonempty world.State]
+    {inputRelation : Set (StmtIn × WitIn)}
+    (D : StmtIn → Extractor.OutputDecoder (protocol := ProtocolSpec.narg (Path (p.salt S)))
+      (roles := plainRoles) (ProverOut := ProverOut) (WitOut := WitOut) StmtOut DecodedWit)
+    {W : StmtIn → Transcript p → Type}
+    {relOut : (stmt : StmtIn) → (tr : Transcript p) → StmtOut → W stmt tr → Prop}
+    {ε : ChallengeNode plainRoles p → ℝ≥0∞} {k : ℕ} {e : ℝ≥0∞}
+    (F : KnowledgeStateFunction plainRoles p StmtIn W (fun _ => WitIn)
+      (fun stmt wit => (stmt, wit) ∈ inputRelation)
+      fun stmt tr w => V.validAcceptance world.impl stmt tr {t | relOut stmt tr t w})
+    (bounded : F.LocallyBoundedOfNodes (challengeQueryImpl plainRoles p) ε)
+    (decode : ∀ stmt (tr : Transcript (p.salt S)), WitOut ⟨tr.path, ()⟩ →
+      Option (W stmt (Transcript.unsalt tr)))
+    (hrel : ∀ stmt tr t w,
+      (V.ignoreSalt S).validAcceptance world.impl stmt tr {out | out = t} →
+      (t, w) ∈ outputRelation →
+      ∃ d, decode stmt tr (FiatShamir.srReadOut D stmt tr.path t w) = some d ∧
+        relOut stmt (Transcript.unsalt tr) t d)
+    (hcounts : ∀ key, counts (.inr (.inr key))) (hε : ∀ c, ε c ≤ e)
+    (hcount : ∀ path, (challengeNodesOn plainRoles p path).card ≤ k) (Q : ℕ) :
+    NARG.Verifier.knowledgeSoundnessWith (V.ignoreSalt S).fiatShamir (world.prod (.cached _))
+      counts inputRelation outputRelation Q D
+      ((F.ofInserted bounded (fun _ x => x) (fun _ _ => true)
+        ProtocolSpec.InsertBound.salt).srExtractor
+        (WitOut := fun _ path => WitOut ⟨path, ()⟩) decode).toNARG ((Q + k : ℕ) * e) := by
+  apply ((V.ignoreSalt S).fiatShamir_knowledgeSoundness_iff_sr world counts Q inputRelation D
+    _ _).mpr
+  rw [SRExtractor.toSR_toNARG]
+  have hs := Verifier.srKnowledgeSoundnessWith_of_rbrKnowledgeSoundness (V := V.ignoreSalt S)
+    (world := world) (inputRelation := inputRelation) (outputRelation := outputRelation)
+    (statement := FiatShamir.srClaim D) (witness := FiatShamir.srWitness D)
+    (readWitness := FiatShamir.srReadOut D) (WitOut := fun _ path => WitOut ⟨path, ()⟩)
+    _ (F.locallyBoundedOfNodes_ofInserted bounded _ _ ProtocolSpec.InsertBound.salt) decode hrel
+    hcounts Q
+  exact (V.ignoreSalt S).srKnowledgeSoundnessWith_mono world counts hs le_rfl
+    (srError_le_uniform (fun c => hε c.unsalt)
+      fun path => (card_challengeNodesOn_insertMessages path).trans_le (hcount _))
+
 /-- **Fiat–Shamir knowledge soundness of a salted protocol.** Let `V` be round-by-round knowledge
 sound with uniform challenges and error `ε c ≤ e` at each challenge node `c`, and let every path
 of `p` have at most `k` challenge nodes. Let the decoder `decode` give, from a valid compiled output
 witness of an accepted run of `V.ignoreSalt S` on `tr`, a witness that satisfies `relOut` on the
 transcript without salts (`hrel`). Then the Fiat–Shamir transform of `V.ignoreSalt S` has one
-extractor with error `(Q + k) * e` at every budget `Q`. The extractor decodes the output witness
-and runs the extractor of `V` backwards along the transcript without salts. -/
+extractor with error `(Q + k) * e` at every budget `Q`, when every keyed prover query counts. The
+extractor is that of `Verifier.fiatShamir_knowledgeSoundnessWith_ignoreSalt`: it decodes the
+output witness and runs the extractor of `V` backwards along the transcript without salts. -/
 theorem Verifier.fiatShamir_knowledgeSoundness_ignoreSalt [Nonempty world.State]
     {inputRelation : Set (StmtIn × WitIn)}
     (D : StmtIn → Extractor.OutputDecoder (protocol := ProtocolSpec.narg (Path (p.salt S)))
@@ -106,10 +162,9 @@ theorem Verifier.fiatShamir_knowledgeSoundness_ignoreSalt [Nonempty world.State]
     (hcounts : ∀ key, counts (.inr (.inr key))) (hε : ∀ c, ε c ≤ e)
     (hcount : ∀ path, (challengeNodesOn plainRoles p path).card ≤ k) :
     NARG.Verifier.knowledgeSoundness (V.ignoreSalt S).fiatShamir (world.prod (.cached _)) counts
-      inputRelation outputRelation D (fun q => (q + k : ℕ) * e) :=
-  Verifier.fiatShamir_knowledgeSoundness_of_rbrKnowledgeSoundness (world := world)
-    (V := V.ignoreSalt S) (counts := counts) D (V.rbrKnowledgeSoundnessOfNodes_ignoreSalt h)
-    decode hrel hcounts (fun c => hε c.unsalt)
-    fun path => (card_challengeNodesOn_insertMessages path).trans_le (hcount _)
+      inputRelation outputRelation D (fun q => (q + k : ℕ) * e) := by
+  obtain ⟨F, bounded⟩ := h
+  exact ⟨_, V.fiatShamir_knowledgeSoundnessWith_ignoreSalt world counts D F bounded decode hrel
+    hcounts hε hcount⟩
 
 end Interactive

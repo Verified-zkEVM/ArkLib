@@ -17,8 +17,8 @@ the verifier `V.withGrinding b Nonce` of the protocol with grinding `p.withGrind
 (`ArkLib.Interactive.ProtocolSpec.Grind`). The state-restoration game on `p.withGrinding b Nonce`
 keys each challenge by the input statement and a challenge node of the protocol with grinding.
 That node records the prover messages before it, including the nonces, and not the earlier
-challenges. A new nonce gives a new key and a fresh answer. A repeated key returns the cached
-answer and still counts toward the budget `Q`.
+challenges. A new nonce gives a new key, and a cache miss at that key gives a fresh uniform
+answer. A repeated key returns the cached answer and still counts toward the budget `Q`.
 
 The error bounds are written with the errors and paths of `p`. With error `ε c` at each challenge
 node `c` of `p`, the error at budget `Q` is
@@ -41,6 +41,8 @@ node, the error is at most `(Q + k) * (e * (2 ^ bits)⁻¹)`.
   `Verifier.srKnowledgeSoundness_withGrinding_uniform`,
   `Verifier.srKnowledgeSoundness_withGrinding_of_le_bits`: state-restoration knowledge soundness
   of `V.withGrinding b Nonce`.
+* `Verifier.srKnowledgeSoundnessWith_withGrinding`: the same for the extractor built from a
+  knowledge state function `F` of `V`, which runs `F` along the transcript without grinding.
 
 ## References
 
@@ -131,6 +133,41 @@ variable {Out WitOut : StmtIn → Path (p.withGrinding b Nonce) → Type}
   {witness : ∀ stmt path, TranscriptAt plainRoles (p.withGrinding b Nonce) path → StmtOut →
     Out stmt path → Option DecodedWit}
 
+/-- **State-restoration knowledge soundness with grinding, with the extractor.** Let `F` be a
+knowledge state function of `V` with uniform challenges and local error `ε c` at each challenge
+node `c` (`bounded`). Let the decoder `decode` give, from the output witness of an accepted run of
+`V.withGrinding b Nonce` on `tr`, a witness that satisfies `relOut` on the transcript without
+grinding (`hrel`). Then at every budget `Q` the extractor
+`(F.ofInserted bounded (fun _ x => x.2) (fun _ x => decide (x.1 = 0)) _).srExtractor decode`
+meets the error
+
+`Q * (⨆ c, ε c * (2 ^ b c)⁻¹) + ⨆ path, ∑ c ∈ challengeNodesOn plainRoles p path,
+  ε c * (2 ^ b c)⁻¹`,
+
+when every keyed prover query counts toward `Q`. The extractor decodes the output witness and
+runs `F` backwards along the transcript without grinding
+(`KnowledgeStateFunction.extractAlong_ofInserted`). -/
+theorem Verifier.srKnowledgeSoundnessWith_withGrinding [Nonempty world.State]
+    (F : KnowledgeStateFunction plainRoles p StmtIn W (fun _ => WitIn)
+      (fun stmt wit => (stmt, wit) ∈ inputRelation)
+      fun stmt tr w => V.validAcceptance world.impl stmt tr {t | relOut stmt tr t w})
+    (bounded : F.LocallyBoundedOfNodes (challengeQueryImpl plainRoles p) ε)
+    (decode : ∀ stmt (tr : Transcript (p.withGrinding b Nonce)),
+      WitOut stmt tr.path → Option (W stmt (Transcript.dropGrinding tr)))
+    (hrel : ∀ stmt tr t w,
+      (V.withGrinding b Nonce).validAcceptance world.impl stmt tr {out | out = t} →
+      (t, w) ∈ outputRelation →
+      ∃ d, decode stmt tr (readWitness stmt tr.path t w) = some d ∧
+        relOut stmt (Transcript.dropGrinding tr) t d)
+    (hcounts : ∀ key, counts (.inr (.inr key))) (Q : ℕ) :
+    (V.withGrinding b Nonce).srKnowledgeSoundnessWith (Out := Out) world counts inputRelation
+      outputRelation statement witness readWitness
+      ((F.ofInserted bounded (fun _ x => x.2) (fun _ x => decide (x.1 = 0))
+        ProtocolSpec.InsertBound.withGrinding_decide).srExtractor decode) Q
+      (Q * (⨆ c, ε c * ((2 : ℝ≥0∞) ^ b c)⁻¹) +
+        ⨆ path, ∑ c ∈ challengeNodesOn plainRoles p path, ε c * ((2 : ℝ≥0∞) ^ b c)⁻¹) :=
+  V.srKnowledgeSoundnessWith_ofInserted F bounded _ _ grind_uniform decode hrel hcounts Q
+
 /-- **State-restoration knowledge soundness with grinding.** Let `V` be round-by-round knowledge
 sound with uniform challenges and error `ε c` at each challenge node `c`. Let the decoder `decode`
 give, from the output witness of an accepted run of `V.withGrinding b Nonce` on `tr`, a witness
@@ -140,8 +177,8 @@ that satisfies `relOut` on the transcript without grinding (`hrel`). Then
 `Q * (⨆ c, ε c * (2 ^ b c)⁻¹) + ⨆ path, ∑ c ∈ challengeNodesOn plainRoles p path,
   ε c * (2 ^ b c)⁻¹`.
 
-The extractor decodes the output witness and runs the extractor of `V` backwards along the
-transcript without grinding. -/
+The extractor is that of `Verifier.srKnowledgeSoundnessWith_withGrinding`: it decodes the output
+witness and runs the extractor of `V` backwards along the transcript without grinding. -/
 theorem Verifier.srKnowledgeSoundness_withGrinding [Nonempty world.State]
     (h : V.rbrKnowledgeSoundnessOfNodes world.impl (fun stmt wit => (stmt, wit) ∈ inputRelation)
       relOut (challengeQueryImpl plainRoles p) ε)
@@ -156,8 +193,9 @@ theorem Verifier.srKnowledgeSoundness_withGrinding [Nonempty world.State]
     (V.withGrinding b Nonce).srKnowledgeSoundness (Out := Out) world counts inputRelation
       outputRelation statement witness readWitness Q
       (Q * (⨆ c, ε c * ((2 : ℝ≥0∞) ^ b c)⁻¹) +
-        ⨆ path, ∑ c ∈ challengeNodesOn plainRoles p path, ε c * ((2 : ℝ≥0∞) ^ b c)⁻¹) :=
-  V.srKnowledgeSoundness_ofInserted h _ _ grind_uniform decode hrel hcounts
+        ⨆ path, ∑ c ∈ challengeNodesOn plainRoles p path, ε c * ((2 : ℝ≥0∞) ^ b c)⁻¹) := by
+  obtain ⟨F, bounded⟩ := h
+  exact ⟨_, V.srKnowledgeSoundnessWith_withGrinding F bounded decode hrel hcounts Q⟩
 
 /-- **State-restoration knowledge soundness with grinding, uniform form.** With
 `ε c * (2 ^ b c)⁻¹ ≤ e` at every challenge node of `p` and at most `k` challenge nodes on every

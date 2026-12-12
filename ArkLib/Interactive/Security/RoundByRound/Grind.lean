@@ -129,7 +129,8 @@ from `relIn` to `validOutput` with uniform challenges and error `ε c` at each c
 then `p.withGrinding b Nonce` is round-by-round knowledge sound from `relIn` to "every word is zero
 and `validOutput` holds on the transcript without grinding". Its error at a challenge node `c` is
 `ε c.original * (2 ^ b c.original)⁻¹`. The extractor is the extractor of `p`, run on the
-transcript without grinding. -/
+transcript without grinding: the construction is `KnowledgeStateFunction.insertMessages`, and
+`KnowledgeStateFunction.extractAlong_insertMessages` computes its extractor. -/
 theorem rbrKnowledgeSoundnessOfNodes_withGrinding {StmtIn : Type} {WitIn : StmtIn → Type}
     {W : StmtIn → Transcript p → Type} {relIn : (stmt : StmtIn) → WitIn stmt → Prop}
     {validOutput : (stmt : StmtIn) → (tr : Transcript p) → W stmt tr → Prop}
@@ -164,7 +165,8 @@ knowledge sound from `relIn` to `relOut` with uniform challenges and error `ε c
 node `c`, then `V.withGrinding b Nonce` is round-by-round knowledge sound from `relIn` to `relOut`
 on the transcript without grinding, with error `ε c.original * (2 ^ b c.original)⁻¹` at each
 challenge node `c`. The extractor is the extractor of `V`, run on the transcript without
-grinding. -/
+grinding: the construction is `KnowledgeStateFunction.ofInserted`, and
+`KnowledgeStateFunction.extractAlong_ofInserted` computes its extractor. -/
 theorem Verifier.rbrKnowledgeSoundnessOfNodes_withGrinding {WitIn : StmtIn → Type}
     {W : StmtIn → Transcript p → Type} {relIn : (stmt : StmtIn) → WitIn stmt → Prop}
     {relOut : (stmt : StmtIn) → (tr : Transcript p) → StmtOut → W stmt tr → Prop}
