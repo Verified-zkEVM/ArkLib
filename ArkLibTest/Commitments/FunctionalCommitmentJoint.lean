@@ -32,7 +32,7 @@ private theorem game_zero (A : FC.JointAdversary 0) :
     chainProtocolSpec, sampler, samplerEnd, TwoParty.Lens.PureEnd.toStrategy,
     bind_map_left, LawfulMonad.pure_bind, Fin.mOfFn_zero]
   refine bind_congr fun pp => bind_congr fun ⟨cm, terminal⟩ => ?_
-  erw [TwoParty.Lens.run_done]
+  erw [TwoParty.Lens.run_pure]
   have emptyClaims : (fun i : Fin 0 => (i.elim0 : JointBinding.Opening FC).1) =
       (Fin.elim0 : Fin 0 → (q : I.Query) × I.spec q) :=
     funext fun i => i.elim0
@@ -83,7 +83,7 @@ private def scheme : FunctionalCommitment (OracleSpec.emptySpec.{0, 0}) Bool boo
   commit _ _ := pure ((), ())
   openProtocolSpec _ := challengeOpeningProtocolSpec
   prover _ _ _ _ _ _ := pure fun _ => pure ⟨⟩
-  verifier _ := ⟨fun _ _ _ => pure ⟨⟩⟩
+  verifier _ := ⟨fun _ _ => pure ⟨⟩⟩
 
 /-- The adversary claims `false` first and uses the first challenge as the second claimed answer. -/
 private def adaptiveAdversary : scheme.JointAdversary 2 := fun _ =>
