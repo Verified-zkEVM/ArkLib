@@ -58,8 +58,16 @@ scheme or its compiler theorem has been formalized.
   #1421 deleted the averaged variant.
 - [Interaction-layer round-by-round security](../../../ArkLib/Interactive/Security/RoundByRound/KnowledgeSoundness.lean):
   `KnowledgeStateFunction` and `rbrKnowledgeSoundness`, with witness carriers that read the whole
-  prefix. The [state-restoration module](../../../ArkLib/Interactive/Security/StateRestoration/KnowledgeSoundness.lean)
-  cites Theorem B.4 and Construction B.5; see the
+  prefix. The salted state-restoration game of Definitions B.1 and B.2 has no counterpart: the
+  fixed-round module that implemented it, with Theorem B.4 and the backward extraction of
+  Construction B.5, was removed on December 12, 2026. The unsalted
+  [state-restoration game](../../../ArkLib/Interactive/Security/StateRestoration/Plain.lean) on
+  arbitrary protocol specs has the unsalted form of Theorem B.4
+  (`Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness_uniform` in
+  [`OfRoundByRound.lean`](../../../ArkLib/Interactive/Security/StateRestoration/OfRoundByRound.lean)),
+  whose extractor `KnowledgeStateFunction.srExtractor` runs the backward maps along the completed
+  transcript as in Construction B.5. The closed-oracle form has a partial counterpart through
+  `OracleVerifier.toPlain` and `Choreo.srKnowledgeSoundness_of_rbrKnowledgeSoundness`. See the
   [correspondence note](../audits/interaction-state-restoration-correspondence.md).
 - [FRI round-by-round knowledge soundness](../../../ArkLib/ProofSystem/Fri/Knowledge.lean):
   `Fri.fri_rbrKnowledgeSoundness` instantiates the interaction-layer definition for FRI,

@@ -310,22 +310,19 @@ extractors receive the state-restoration trace; rewinding extractors additionall
 black-box access. Bridges from round-by-round security, special soundness, and to Fiat–Shamir must
 state their entropy, salt, replay, budget, and loss assumptions.
 
-Implemented in `ArkLib/Interactive/Security/`: the bridge from interaction-layer
-round-by-round knowledge to state-restoration knowledge soundness, for fixed-round public-coin
-protocols with uniform challenge samplers. Restoration keys contain the input, prover-message prefix and salt
-prefix, and the adversary makes at most `Q` cached oracle queries.
+Implemented in `ArkLib/Interactive/Security/StateRestoration/`: the bridge from
+interaction-layer round-by-round (knowledge) soundness to state-restoration (knowledge) soundness,
+on any protocol tree, with uniform challenges. A restoration key is the input statement and a
+challenge node, and the node fixes the earlier prover messages. Keys contain no salt. The adversary
+makes at most `Q` cached oracle queries, and its private coins are queries inside the game.
 
-- `Interactive.StateRestoration.stateRestoration_knowledge_soundness`: if the knowledge
-  state function preserves validity across prover messages and is locally bounded by `error`, the
-  named backward extractor fails on a valid output with probability at most
-  `(Q + rounds.length) * error`.
-- `stateRestoration_oracle_knowledge_soundness`: the same bound for the closed-oracle game, in
-  which rejection is unsuccessful.
-- `stateRestoration_knowledge_soundness_privateCoins` and
-  `stateRestoration_oracle_knowledge_soundness_privateCoins`: the same bound when the adversary's
-  private coins are sampled before the cached game.
-- `stateRestoration_oracle_knowledge_soundness_nonuniform` (`StateRestorationBudget.lean`): with
-  per-round errors, the bound is `Q * Finset.univ.sup errors + ∑ j, errors j`.
+- `Interactive.Verifier.srSoundness_of_rbrSoundness` and
+  `Interactive.Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness` (`OfRoundByRound.lean`):
+  with an error `ε c` at each challenge node `c`, the bound is `Q * ⨆ c, ε c` plus the supremum
+  over paths of the sum of `ε` along the path.
+- The `_uniform` versions: if every `ε c ≤ e` and every path has at most `k` challenge nodes, the
+  bound is `(Q + k) * e`.
+- Oracle verifiers enter through `OracleVerifier.toPlain`.
 
 Still open: rewinding knowledge soundness
 ([#1410](https://github.com/Verified-zkEVM/ArkLib/issues/1410)) and the bridges to Fiat–Shamir and

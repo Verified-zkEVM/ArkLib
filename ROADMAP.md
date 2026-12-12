@@ -196,8 +196,8 @@ entry says so, the specification is not claimed to be executable.
   budgets (`PolyFun.PFunctor.Free.Cost.Measured`, with oracle-cost lemmas in
   `VCVio.OracleComp.QueryTracking.MeasuredProgram`), their
   [knowledge-soundness adapter](ArkLib/OracleReduction/Security/Resources.lean), and native measured
-  stages for knowledge state functions and state restoration
-  (`Interactive/Security/{MeasuredExtraction,StateRestorationBudget}.lean`).
+  stages for knowledge state functions
+  (`Interactive/Security/RoundByRound/MeasuredExtraction.lean`).
   Composition (`MeasuredStages.programAlong`) preserves the named extractor and sums its stage
   budgets. The
   [extractor-efficiency design](docs/design/03a-extractor-efficiency.md) states their accounting scope.

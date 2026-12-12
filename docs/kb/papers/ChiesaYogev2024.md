@@ -52,9 +52,23 @@ source definitions, implemented results, proposed bridges and unanswered design 
 - [Legacy transcript-tree extraction](../../../ArkLib/OracleReduction/Security/TranscriptTree/Composition.lean)
   contains reusable mathematical composition results, distinct from an efficient tree-finding
   algorithm with black-box prover access.
-- The [state-restoration module](../../../ArkLib/Interactive/Security/StateRestoration/KnowledgeSoundness.lean)
-  cites Definitions 23.2.1 and 23.2.3 and Theorem 31.3.1 for fixed-round protocols; see the
-  [correspondence note](../audits/interaction-state-restoration-correspondence.md).
+- The [state-restoration game](../../../ArkLib/Interactive/Security/StateRestoration/Plain.lean)
+  (`srGame`) is the IP game of Definition 13.2.1 on arbitrary protocol specs, without salts.
+  `Verifier.srSoundness` and `Verifier.srKnowledgeSoundness` state soundness and knowledge
+  soundness in it, and the module that proves them cites Definitions 13.2.1–13.2.3. The
+  [round-by-round module](../../../ArkLib/Interactive/Security/StateRestoration/OfRoundByRound.lean)
+  proves the unsalted bounds of Theorems 31.2.1 and 31.3.1 with `t = Q`
+  (`Verifier.srSoundness_of_rbrSoundness_uniform`,
+  `Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness_uniform`), and a finer bound with
+  per-node errors. Its deterministic extractor has the prover-message form of Construction 31.3.2
+  (`Verifier.srKnowledgeSoundnessWith_of_rbrKnowledgeSoundness_of_factors`).
+- The salted game of Definition 23.2.1 has no counterpart. The fixed-round module that implemented
+  it, with Definition 23.2.3 and Theorem 31.3.1 for salted oracle protocols, was removed on
+  December 12, 2026. Its closed-oracle variant, in which the verifier's output includes output
+  oracle data, has a partial counterpart: oracle verifiers enter the tree game through
+  `OracleVerifier.toPlain`, and `Choreo.srKnowledgeSoundness_of_rbrKnowledgeSoundness` covers
+  oracle protocols with uniform challenges and no world oracle. The
+  [correspondence note](../audits/interaction-state-restoration-correspondence.md) records both.
 - The [design roadmap](../../design/05-roadmap.md) lists the remaining interaction-layer work.
 
 ## Known Divergences From ArkLib

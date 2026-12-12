@@ -1015,32 +1015,64 @@ For oracle reductions, the security definitions are analogous to those for stand
 
 State-restoration security is developed in the interaction layer (\texttt{ArkLib/Interactive}),
 which is meant to replace the legacy oracle-reduction layer used in the rest of this chapter. It
-covers a fixed-round public-coin oracle protocol: \(k\) rounds, in each
-of which the prover sends an oracle message from a finite type and the verifier replies with a
-uniform challenge from a finite nonempty type. In the state-restoration setting the adversary may
-query challenges for any transcript prefix it likes, in any order and repeatedly, before it
-commits to one transcript.
+covers a plain protocol given by an arbitrary protocol tree: each node is a prover message or a
+verifier challenge, and a prover message may choose the rest of the tree, including the number of
+rounds. A challenge never changes the rest of the tree. Each challenge type comes with a uniform
+sampler. The verifier may also query a stateful world oracle. In the
+state-restoration setting the adversary may query challenges for any transcript prefix it likes,
+in any order and repeatedly, before it commits to one transcript.
 
 \begin{definition}[State-Restoration Experiment]
     \label{def:sr_experiment}
-    A \textbf{restoration key} for round \(j\) consists of an input, the prover messages of rounds
-    \(1, \ldots, j\), and a salt for each of those rounds. Earlier verifier challenges are not part
-    of the key. The challenge oracle answers each key with a challenge of that round, and is
-    implemented as a lazily sampled random oracle starting from an empty cache.
+    A \textbf{challenge node} of the protocol tree is the position of a challenge together with
+    the prover messages that precede it. It contains no challenge: the earlier challenges are read
+    from the oracle's answers at the earlier nodes. A \textbf{restoration key} is a pair of an input
+    statement and a challenge node. The challenge oracle answers each key with a challenge of
+    that node's type, and is implemented as a lazily sampled random oracle starting from an
+    empty cache.
 
-    A \textbf{state-restoration adversary} is an oracle computation against this challenge oracle
-    that makes at most \(Q\) queries in total and returns an input \(z\), a prover message and salt
-    for every round, and an output witness \(\WitnessValue\). The experiment then completes the selected
-    transcript by querying the same oracle once per round (so at most \(Q + k\) queries are made in
-    all), and runs the verifier on the completed path. In the closed-oracle variant, the
-    verifier returns either a rejection or an oracle claim, whose behavior is observed through the
-    accumulated oracle handler of the same path.
-    \lean{Interactive.StateRestoration.Key,
-      Interactive.StateRestoration.oracleSpec,
-      Interactive.StateRestoration.restoredExecution,
-      Interactive.StateRestoration.verificationGame,
-      Interactive.StateRestoration.closedVerificationGame}
+    A \textbf{state-restoration adversary} is an oracle computation with access to private coins,
+    the world oracle and the challenge oracle. It queries adaptively, then selects an input
+    statement \(z\), a path of prover messages through the tree, and an output. Its query budget
+    \(Q\) bounds the queries that a counting predicate selects; the theorems below require the
+    predicate to count every query to the challenge oracle. The experiment then completes the selected
+    path: at each challenge node of the path, in order, it queries the same oracle at the key of
+    \(z\) and that node. The verifier runs on \(z\) and the completed view, may query the world
+    oracle, and returns either a rejection or an output statement. The experiment records the
+    adversary's and the verifier's public queries.
+
+    Salts are not part of this game: a key holds only the input statement and the challenge node.
+    \lean{Interactive.keyedChallengeSpec,
+      Interactive.SRProver,
+      Interactive.complete,
+      Interactive.srGame,
+      Interactive.SROutcome}
     \leanok
+\end{definition}
+
+\begin{definition}[State-Restoration Soundness and Knowledge Soundness]
+    \label{def:interaction_sr_notions}
+    A verifier has \textbf{state-restoration soundness} error \(\epsilon\) against adversaries with
+    budget \(Q\), for an input language and an output language, if for every such adversary the
+    probability that it selects an input outside the input language and the verifier accepts with
+    an output in the output language is at most \(\epsilon\).
+
+    A \textbf{state-restoration extractor} is straight line: it receives the input statement, the
+    selected path, the completed view, the decoded output witness and both public query logs,
+    and it may draw private coins and query the world and the challenge oracle, sharing their
+    state with the game. A verifier has \textbf{state-restoration knowledge soundness} error
+    \(\epsilon\) at budget \(Q\) if some extractor works for every adversary with budget \(Q\):
+    extraction does not change the joint distribution of the input and the outcome, and the
+    probability that the verifier accepts an output that, with the decoded witness, lies in the
+    output relation, while the extracted witness is not in the input relation, is at most
+    \(\epsilon\). The definition places no time bound on the extractor.
+    \lean{Interactive.Verifier.srModel,
+      Interactive.Verifier.srSoundness,
+      Interactive.SRExtractor,
+      Interactive.Verifier.srKnowledgeSoundnessWith,
+      Interactive.Verifier.srKnowledgeSoundness}
+    \leanok
+    \uses{def:sr_experiment}
 \end{definition}
 
 \begin{definition}[Round-by-Round Knowledge Certificate in the Interaction Layer]
@@ -1049,81 +1081,90 @@ commits to one transcript.
     protocol tree a knowledge state (a witness type with a validity predicate) and a named map
     that transports a later witness one step backward. It is \emph{prover preserving} if prover
     messages cannot make an invalid witness valid under these maps. It is \emph{locally bounded}
-    with error \(\epsilon_j\) at round \(j\) if, at every authored transcript prefix before a
-    challenge of round \(j\), including prefixes of probability zero in an honest run, the
+    with error \(\epsilon_c\) at challenge node \(c\) if, at every authored transcript prefix
+    ending at \(c\), including prefixes of probability zero in an honest run, the
     probability over the fresh uniform challenge that some later witness is valid while its
-    backward image is invalid is at most \(\epsilon_j\). A \emph{knowledge certificate} bundles
+    backward image is invalid is at most \(\epsilon_c\). A \emph{knowledge certificate} bundles
     such an extractor with these two properties; a \emph{measured} certificate adds a budgeted
     program for each extraction stage.
     \lean{Interactive.KnowledgeStateFunction,
       Interactive.KnowledgeStateFunction.LocallyBounded,
+      Interactive.KnowledgeStateFunction.LocallyBoundedOfNodes,
       Interactive.rbrKnowledgeSoundness,
       Interactive.MeasuredKnowledgeStateFunction}
     \leanok
     \uses{def:sr_experiment}
 \end{definition}
 
+\begin{theorem}[Round-by-Round Soundness Implies State-Restoration Soundness]
+    \label{thm:sr_soundness}
+    Suppose the verifier is round-by-round sound with error \(\epsilon_c\) at each challenge node
+    \(c\), under uniform challenges. Then for every adversary whose budget \(Q\) counts every
+    challenge-oracle query, the state-restoration soundness error is at most
+    \begin{equation*}
+        Q \cdot \sup_c \epsilon_c + \sup_{\text{paths } p} \sum_{c \text{ on } p} \epsilon_c .
+    \end{equation*}
+    If every node error is at most \(e\) and every path meets at most \(k\) challenge nodes, the
+    error is at most \((Q + k) \cdot e\).
+    \lean{Interactive.Verifier.srSoundness_of_rbrSoundness,
+      Interactive.Verifier.srSoundness_of_rbrSoundness_uniform,
+      Interactive.srError_le_uniform}
+    \leanok
+    \uses{def:interaction_sr_notions}
+\end{theorem}
+\begin{proof}
+    \leanok
+    If the verifier accepts on an input outside the language, the completed path contains a
+    challenge at which the round-by-round state flips from false to true. The key of that
+    challenge depends only on the input and the earlier prover messages, and the earlier challenges
+    come from earlier keys, so resampling its answer leaves the state before it unchanged. The
+    resampled answer is bad with probability at most the node error. Charge each challenge-oracle
+    query the error of its node: the adversary's at most \(Q\) queries cost at most
+    \(Q \cdot \sup_c \epsilon_c\), and completion queries each challenge node of the selected path
+    once, costing at most the path sum.
+\end{proof}
+
 \begin{theorem}[State-Restoration Knowledge Soundness]
     \label{thm:sr_knowledge_soundness}
-    Fix a set \(Z\) of permitted inputs and an error \(\epsilon\). Suppose that, for every \(z \in Z\),
-    the interaction-layer round-by-round extractor for \(z\) is prover preserving and locally bounded with error
-    \(\epsilon\) at every round. Suppose also that its input knowledge state is the input relation
-    \(\InputRelation(z, \cdot)\), and that its terminal knowledge state on every completed path is
-    the output relation \(\OutputRelation\) of the verifier's output on that path, after a named
-    equivalence between the adversary's witness type and the terminal witness type.
-
-    Then for every state-restoration adversary making at most \(Q\) queries, the probability that
-    the selected input \(z\) lies in \(Z\), the output witness \(\WitnessValue\) is valid for the verifier's actual
-    output, and the input witness extracted backward from \(\WitnessValue\) along the completed path is invalid
-    for \(\InputRelation(z, \cdot)\), is at most
+    Suppose the verifier is round-by-round knowledge sound with error \(\epsilon_c\) at each
+    challenge node \(c\): a knowledge certificate whose input state is the input relation and
+    whose terminal state relates the verifier's accepted output to the witness, locally bounded
+    with these node errors. Suppose also that a decoder turns the adversary's output witness into
+    a terminal witness and preserves the output relation on accepted outputs. Then the
+    completed-view extractor, which decodes the output witness and runs the named backward maps
+    along the completed transcript, gives state-restoration knowledge soundness at every budget
+    \(Q\) with error
     \begin{equation*}
-        (Q + k) \cdot \epsilon .
+        Q \cdot \sup_c \epsilon_c + \sup_{\text{paths } p} \sum_{c \text{ on } p} \epsilon_c .
     \end{equation*}
-    The extractor is the named backward map, not an existentially chosen witness. The same bound
-    holds for the closed-oracle variant, where a rejection is never a valid output, and, with
-    private coins of the adversary sampled before the game, for both variants.
-    \lean{Interactive.StateRestoration.stateRestoration_knowledge_soundness,
-      Interactive.StateRestoration.stateRestoration_oracle_knowledge_soundness,
-      Interactive.StateRestoration.stateRestoration_knowledge_soundness_privateCoins,
-      Interactive.StateRestoration.stateRestoration_oracle_knowledge_soundness_privateCoins}
+    With node errors at most \(e\) and at most \(k\) challenge nodes per path, the error is at
+    most \((Q + k) \cdot e\). The extractor uses no oracle and neither query log.
+    \lean{Interactive.KnowledgeStateFunction.srExtractor,
+      Interactive.Verifier.srKnowledgeSoundnessWith_of_rbrKnowledgeSoundness,
+      Interactive.Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness,
+      Interactive.Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness_uniform,
+      Interactive.Choreo.srKnowledgeSoundness_of_rbrKnowledgeSoundness}
     \leanok
-    \uses{def:sr_experiment, def:interaction_knowledge_certificate}
+    \uses{def:interaction_sr_notions, def:interaction_knowledge_certificate}
 \end{theorem}
 \begin{proof}
     \leanok
     If extraction fails on a valid terminal witness, the completed path contains a challenge at
-    which the knowledge state switches from invalid to valid. Its key was queried by the adversary
-    or by completion. The key's knowledge state depends only on strictly earlier keys, so
-    resampling its answer leaves that state unchanged, and the local bound gives probability at
-    most \(\epsilon\) for each of the at most \(Q + k\) queries.
+    which the knowledge state switches from invalid to valid. The rest of the argument is the one
+    of \Cref{thm:sr_soundness}: the key's knowledge state depends only on strictly earlier keys,
+    the local bound controls a resampled answer, and charging each query its node error gives the
+    bound.
 \end{proof}
 
-\begin{theorem}[State-Restoration Knowledge Soundness with Per-Round Errors]
-    \label{thm:sr_knowledge_soundness_nonuniform}
-    Under the hypotheses of \Cref{thm:sr_knowledge_soundness} for the closed-oracle variant, but
-    with local error \(\epsilon_j\) at round \(j\), the bound becomes
-    \begin{equation*}
-        Q \cdot \max_j \epsilon_j + \sum_{j} \epsilon_j .
-    \end{equation*}
-    For a measured knowledge certificate whose challenge schedule has these errors and whose stage
-    budgets are at most \(B\) on every input in \(Z\), the same bound holds together with the stage
-    budget \(B\) for the same named extractor.
-    \lean{Interactive.StateRestoration.stateRestoration_oracle_knowledge_soundness_nonuniform,
-      Interactive.MeasuredKnowledgeStateFunction.stateRestoration_oracle_knowledge_soundness_nonuniform}
-    \leanok
-    \uses{thm:sr_knowledge_soundness}
-\end{theorem}
-\begin{proof}
-    \leanok
-    Charge each queried key the error of its round. The adversary's at most \(Q\) queries cost at
-    most \(Q \cdot \max_j \epsilon_j\), and completion queries one key per round, costing
-    \(\sum_j \epsilon_j\).
-\end{proof}
-
-The interaction layer states state-restoration security only in this knowledge form. The bound concerns the
-interaction-layer verifier; its transfer to the Fiat--Shamir transform is discussed in
-\Cref{sec:fiat_shamir_security}. \texttt{docs/design/00-current-status.md} records the status of
-the interaction layer.
+An oracle verifier enters the game through its plain form, which reads oracle messages as values
+and whose accepted output is the output statement together with the data of the output oracles.
+For an oracle protocol with uniform challenges and no world oracle,
+\texttt{Choreo.srKnowledgeSoundness\_of\_rbrKnowledgeSoundness} states the
+\((Q + k) \cdot e\) bound of \Cref{thm:sr_knowledge_soundness} for that plain verifier. The
+interaction layer has no state-restoration game with salted keys and no state-restoration theorem
+with a measured extractor. The bound concerns the interaction-layer verifier; its transfer to the
+Fiat--Shamir transform is discussed in \Cref{sec:fiat_shamir_security}.
+\texttt{docs/design/00-current-status.md} records the status of the interaction layer.
 
 \subsubsection{Query bounds}
 

@@ -69,7 +69,6 @@ theorem is that file's theorem for `M.toKnowledgeStateFunction`.
 * **Node kinds.** `MeasuredStages.BudgetAtMost` uses one step bound for every move. A bound with
   separate message and challenge step bounds along an arbitrary oracle protocol needs a count of
   the moves of each kind along a transcript, which does not exist yet.
-  `StateRestoration/Budget.lean` has that bound for round-list protocols.
 -/
 
 @[expose] public section

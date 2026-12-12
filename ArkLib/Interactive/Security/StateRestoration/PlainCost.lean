@@ -6,12 +6,46 @@ Authors: Quang Dao, Chung Thai Nguyen, Yuxi Zheng, Michele Orrù
 module
 
 public import ArkLib.Interactive.Security.Implications.RoundByRound
-public import ArkLib.Interactive.Security.StateRestoration.Budget
 public import ArkLib.Interactive.Security.StateRestoration.Notions
+public import VCVio.OracleComp.QueryTracking.CostModel.Simulation
 
-/-! # Query costs for plain state restoration -/
+/-!
+# Query costs for plain state restoration
+
+`OracleComp.IsQueryBoundP.worstCaseCostBound` turns a bound on the counted queries of a program
+into a worst-case cost bound. `srGame_worstCaseCostBound` uses it to charge the state-restoration
+game: each keyed query costs its node error, so the game costs at most the prover's query budget
+times the largest node error plus the largest sum of node errors along a completion path.
+-/
 
 @[expose] public section
+
+open OracleComp OracleSpec
+
+/-- A program that makes at most `Q` counted queries has worst-case cost at most `Q * cap`
+when each counted query costs at most `cap` and every other query is free. -/
+theorem OracleComp.IsQueryBoundP.worstCaseCostBound {ι α : Type} {spec : OracleSpec ι}
+    {program : OracleComp spec α} {counts : ι → Prop} [DecidablePred counts]
+    {Q : ℕ} (bounded : IsQueryBoundP program counts Q) {weight : ι → ENNReal} {cap : ENNReal}
+    (hweight : ∀ q, weight q ≤ if counts q then cap else 0) :
+    WorstCaseCostBound program ⟨weight⟩ (Q * cap) := by
+  let scale : ℕ →+o ENNReal :=
+    { toFun := fun n => n * cap
+      map_zero' := by simp
+      map_add' := by
+        intro a b
+        simp [Nat.cast_add, add_mul]
+      monotone' := by
+        intro a b hab
+        exact mul_le_mul_left (Nat.cast_le.mpr hab) cap }
+  have scaled := ((isQueryBoundP_iff_isChargeBound counts program Q).mp bounded).map scale
+  have weighted := scaled.mono_charge (c' := weight) fun q => by
+    change weight q ≤ ((if counts q then 1 else 0 : ℕ) : ENNReal) * cap
+    by_cases h : counts q <;> simpa [h] using hweight q
+  intro path
+  have h := PFunctor.FreeM.Path.charge_le_of_isChargeBound weighted path
+  rw [map_zero, zero_add] at h
+  exact h
 
 namespace Interactive
 
@@ -64,11 +98,13 @@ supremum of the node errors plus the supremum of their sums along completion pat
 Coin and world queries carry zero charge. -/
 theorem srGame_worstCaseCostBound (V : Verifier ambient protocol StmtIn StmtOut) (adv : SRProver
     ambient StmtIn protocol Out)
-    {counts : ℕ ⊕ (ι ⊕ (StmtIn × ChallengeNode plainRoles protocol)) → Prop} [DecidablePred counts]
+    {counts : ℕ ⊕ (ι ⊕ (StmtIn × ChallengeNode plainRoles protocol)) → Prop}
+    [DecidablePred counts]
     (hcounts : ∀ key, counts (.inr (.inr key))) {Q : ℕ} (hadv : IsQueryBoundP adv counts Q)
     (ε : ChallengeNode plainRoles protocol → ℝ≥0∞) :
     WorstCaseCostBound (srGame V adv) ⟨srQueryWeight ε⟩
-      (Q * (⨆ c, ε c) + ⨆ path, ∑ c ∈ challengeNodesOn plainRoles protocol path, ε c) := by
+      (Q * (⨆ c, ε c) +
+        ⨆ path, ∑ c ∈ challengeNodesOn plainRoles protocol path, ε c) := by
   unfold srGame
   have hweight : ∀ q, srQueryWeight ε q ≤ if counts q then ⨆ c, ε c else 0 := by
     rintro (q | q | key)

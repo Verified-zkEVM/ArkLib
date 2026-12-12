@@ -1,9 +1,11 @@
 # Native state restoration: source and legacy correspondence
 
-This note compares the interaction layer's state-restoration theorems with WARP and with the
-legacy oracle-reduction layer. The theorems are in
-[`Security/StateRestoration/KnowledgeSoundness`](../../../ArkLib/Interactive/Security/StateRestoration/KnowledgeSoundness.lean) and
-[`Security/StateRestoration/Budget`](../../../ArkLib/Interactive/Security/StateRestoration/Budget.lean).
+This note compares the interaction layer's fixed-round state-restoration theorems with WARP and
+with the legacy oracle-reduction layer. The theorems were in
+[`Security/StateRestoration/KnowledgeSoundness`](https://github.com/Verified-zkEVM/ArkLib/blob/3470fb8379b9e195829cf3c5fb5d632792a68811/ArkLib/Interactive/Security/StateRestoration/KnowledgeSoundness.lean) and
+[`Security/StateRestoration/Budget`](https://github.com/Verified-zkEVM/ArkLib/blob/3470fb8379b9e195829cf3c5fb5d632792a68811/ArkLib/Interactive/Security/StateRestoration/Budget.lean),
+which were removed on December 12, 2026 (see
+[the next section](#removal-of-the-fixed-round-game)).
 The maintainer has not reviewed their design, and it may change. The
 [state-restoration disposition record](../../design/interaction-layer/state-restoration-disposition.md)
 maps every declaration of the deleted first implementation to its counterpart on `main`, and
@@ -11,6 +13,32 @@ gives the authoritative correspondence with the papers.
 
 Statements about ArkLib code in this note were checked against `main` on November 25, 2026. A
 statement that holds only at an earlier commit names that commit.
+
+## Removal of the fixed-round game
+
+On December 12, 2026 the fixed-round game (`structure Round`, `protocolSpec : List Round`, salted
+keys) was removed with `StateRestoration/Game.lean`, `KnowledgeSoundness.lean` and `Budget.lean`.
+The interaction layer now has one state-restoration game, on arbitrary protocol specs:
+`srGame` in
+[`StateRestoration/Plain.lean`](../../../ArkLib/Interactive/Security/StateRestoration/Plain.lean),
+with keys `keyedChallengeSpec` in
+[`StateRestoration/Keyed.lean`](../../../ArkLib/Interactive/Security/StateRestoration/Keyed.lean)
+and the theorems of
+[`StateRestoration/OfRoundByRound.lean`](../../../ArkLib/Interactive/Security/StateRestoration/OfRoundByRound.lean).
+A key is an input statement and a challenge node: the node fixes the position and the preceding
+prover messages, and holds no challenge. The adversary may interleave private coins with its
+oracle queries. The sections from [WARP's probability statement](#warps-probability-statement-and-the-native-statement)
+on describe the removed game; the last version of its files is at commit
+[`3470fb8379`](https://github.com/Verified-zkEVM/ArkLib/blob/3470fb8379b9e195829cf3c5fb5d632792a68811/ArkLib/Interactive/Security/StateRestoration/Game.lean).
+
+| Removed result | Counterpart for the tree game |
+|---|---|
+| `(Q + k) * error` bound (`stateRestoration_knowledge_soundness`) | `Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness_uniform`, with `k` bounding the challenges on every path; soundness also has `Verifier.srSoundness_of_rbrSoundness_uniform` |
+| `Q * max + sum` bound with per-round errors | `Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness` and `Verifier.srSoundness_of_rbrSoundness`, with per-node errors: `Q` times the largest node error plus the largest sum along a path |
+| `privateCoins` forms (coins sampled before the game) | No separate theorem: the adversary queries private coins inside the game, interleaved with its oracle queries. A coin sampler that may fail has no counterpart |
+| Closed-oracle game (`closedVerificationGame`) | Partial: `OracleVerifier.toPlain` outputs the accepted statement with the data of the output oracles, and `Choreo.srKnowledgeSoundness_of_rbrKnowledgeSoundness` gives `(Q + k) * e` for it, with uniform challenges and no world oracle. No game runs an oracle verifier natively |
+| Salted keys | No counterpart |
+| Measured extraction (`MeasuredKnowledgeStateFunction.stateRestoration_oracle_knowledge_soundness_nonuniform`, its `_withReadOut` form, `extractionProgram`) | No state-restoration counterpart. The straight-line counterpart is `Implications/MeasuredKnowledgeSoundness.lean`, with one step bound for every move |
 
 ## How the results reached `main`
 
@@ -38,8 +66,8 @@ pull requests that landed them:
   for Choreo blocks, which `Sumcheck.Summand.sumcheck_soundness` applies);
 - backward extraction and knowledge composition: `RoundByRound` (`KnowledgeStateFunction`),
   `KnowledgeComposition` and `KnowledgeComposition/Extraction`;
-- state restoration, private coins and per-round errors: `StateRestoration` and
-  `StateRestorationBudget`.
+- state restoration, private coins and per-round errors: `StateRestoration/OfRoundByRound` for
+  the tree game, after the removal of the fixed-round game.
 
 [`knowledge-composition-disposition.md`](../../design/interaction-layer/knowledge-composition-disposition.md)
 and the state-restoration record above map each deleted declaration.
@@ -48,7 +76,8 @@ These items were left open in October and remain open on `main`:
 
 - a bound on extraction running time, as opposed to declared instruction counts;
 - cached-oracle costs that depend on the query history, or expected rather than worst-case costs;
-- adversaries whose private coin sampling interleaves with oracle queries;
+- adversaries whose private coin sampling interleaves with oracle queries (the tree game now
+  covers them);
 - exact adapters to the legacy layer and to the textbook statements;
 - the relation between WARP's extractor, which sees the completed challenges, and ARC's
   challenge-erased extractor interface;

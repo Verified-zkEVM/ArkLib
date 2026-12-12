@@ -936,14 +936,11 @@ public import ArkLib.Interactive.Security.RoundByRound.ToPlain
 public import ArkLib.Interactive.Security.RoundByRound.Tree
 public import ArkLib.Interactive.Security.Soundness
 public import ArkLib.Interactive.Security.StateRestoration.Adaptive
-public import ArkLib.Interactive.Security.StateRestoration.Budget
 public import ArkLib.Interactive.Security.StateRestoration.CachedBadAnswer
 public import ArkLib.Interactive.Security.StateRestoration.CachedBound
 public import ArkLib.Interactive.Security.StateRestoration.Completion
-public import ArkLib.Interactive.Security.StateRestoration.Game
 public import ArkLib.Interactive.Security.StateRestoration.Honest
 public import ArkLib.Interactive.Security.StateRestoration.Keyed
-public import ArkLib.Interactive.Security.StateRestoration.KnowledgeSoundness
 public import ArkLib.Interactive.Security.StateRestoration.LoggedCompletion
 public import ArkLib.Interactive.Security.StateRestoration.Notions
 public import ArkLib.Interactive.Security.StateRestoration.OfRoundByRound

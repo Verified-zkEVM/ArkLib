@@ -1458,14 +1458,14 @@ of the sum of the challenge-node errors along the path. Knowledge uses a `Knowle
 with named backward witness maps, the analogue of the legacy `KnowledgeStateFunction`, which
 generalizes WARP's knowledge-state formulation [BCFW25] (Section 3.2).
 `Interactive/Security/Composition/RoundByRoundKnowledge.lean` composes these bounds across a
-deterministic middle claim. `Interactive/Security/StateRestoration/KnowledgeSoundness.lean` states
-`Interactive.StateRestoration.stateRestoration_knowledge_soundness` for one specified game:
-fixed-round public-coin protocols with salts, run against a cached random oracle with restoration.
-Its premises are local bounds for the knowledge state function, an explicit map `readOut` for the
-adversary's terminal witness, and a total query bound $Q$ on the adversary. Its conclusion bounds by
-$(Q + k) \cdot \varepsilon$, for $k$ rounds, the probability that the input is admissible, the
-verifier accepts with a valid output witness, and the extracted input witness is not valid. It is a
-theorem about that game, not about every interaction protocol or every restoration interface.
+deterministic middle claim. `Interactive/Security/StateRestoration/OfRoundByRound.lean`
+proves that round-by-round soundness and knowledge soundness imply state-restoration soundness and
+knowledge soundness on any protocol tree, against a cached random oracle with uniform challenges
+and restoration. A restoration key is the input statement and a challenge node, with no salt. With
+an error $\varepsilon_c$ at each challenge node and a total query bound $Q$ on the adversary, the
+bound is $Q \cdot \sup_c \varepsilon_c$ plus the supremum over paths of the sum of the errors along
+the path, which is at most $(Q + k) \cdot \varepsilon$ when every error is at most $\varepsilon$ and
+every path has at most $k$ challenges.
 
 **Extractor efficiency is a separate obligation.** The core certificate names backward witness
 maps but imposes neither computability nor a cost bound. Cryptographic knowledge claims must attach

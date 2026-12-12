@@ -58,8 +58,10 @@ home_page/            site assets and assembled website root
   `RBRSoundnessTree`), their knowledge counterparts (`KnowledgeTree.lean`, `RBRKnowledgeTree` and
   `RBRKnowledgeCert`), backward extraction and local bounds (`Extraction.lean`), and measured
   extraction.
-  `StateRestoration/` holds the state-restoration game, its knowledge soundness and its per-round
-  budgets. `Implications/RoundByRound.lean` proves that round-by-round soundness implies
+  `StateRestoration/` holds the state-restoration game on protocol specs (`Plain.lean`, with keys
+  in `Keyed.lean`), its soundness and knowledge-soundness notions (`Notions.lean`), its query cost
+  (`PlainCost.lean`) and the theorems that round-by-round soundness and knowledge soundness imply
+  them (`OfRoundByRound.lean`). `Implications/RoundByRound.lean` proves that round-by-round soundness implies
   soundness, `Implications/KnowledgeSoundness.lean` proves that round-by-round knowledge soundness
   implies straight-line knowledge soundness, and `Composition/` holds the composition theorems for soundness, round-by-round
   soundness (`RoundByRoundSoundness.lean`), and round-by-round knowledge soundness.
@@ -1053,16 +1055,16 @@ home_page/            site assets and assembled website root
   `MeasuredStages.programAlong` composes the stage programs along a completed transcript and
   returns the same extracted witness, and `programAlong_budget_le` bounds its budget by the
   root bound, the step bounds along the transcript and the leaf bound.
-  `Interactive/Security/StateRestoration/Budget.lean` supplies the
-  [role-specific resource contract](../design/03a-extractor-efficiency.md#state-restoration-resource-contract),
-  including the identity, for every adversary witness, between the composed stage program and
-  the extracted input witness. The
+  No state-restoration theorem carries a measured extractor: the fixed-round game that supplied
+  the
+  [role-specific resource contract](../design/03a-extractor-efficiency.md#state-restoration-resource-contract)
+  was removed on 2026-12-12. The
   [common accounting boundary](../design/03a-extractor-efficiency.md#proof-and-accounting-boundary)
   applies to every count certificate, and the
   [native composition priorities](../design/05-roadmap.md#native-resource-composition) record
   the remaining client and resource-closure proofs.
   Acceptance clients are `ArkLibTest/OracleReduction/MeasuredExtraction.lean` and
-  `ArkLibTest/Interactive/Security/{MeasuredExtraction,StateRestorationBudget,MeasuredPathBudgets}.lean`.
+  `ArkLibTest/Interactive/Security/{MeasuredExtraction,MeasuredPathBudgets}.lean`.
   `VCVio.OracleComp.QueryTracking.DeterminedCost`
   turns the handler's recorded-cost bound into an all-path bound when every permitted response
   equals the handler's answer.
