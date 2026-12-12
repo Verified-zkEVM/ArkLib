@@ -29,10 +29,12 @@ opening phase consistently. Without a shared oracle (`ambient = emptySpec0`),
 (`coinsImpl`).
 
 The verifier can query only `ambient` and cannot call the private-coin oracle. The games take a
-challenge sampler `chal` as a parameter. The paper notions assume uniform challenges, which
-`ChallengeSampler.uniform` draws using `Interactive.challengeQueryImpl`. The `interact` function
-runs the prover against `chal q` and returns the verifier's decision as a computation. The
-fixed-claim binding game runs all opening interactions before it runs the decisions.
+challenge sampler `chal` as a parameter. The interactive functional commitments of [CGKY25]
+§3.3.2 draw uniform challenges, which `ChallengeSampler.uniform` draws using
+`Interactive.challengeQueryImpl`. Neither [KZG10] nor [CGKY25] Definition 3.17 has opening
+challenges. The `interact` function runs the prover against `chal q` and returns the verifier's
+decision as a computation. The fixed-claim binding game runs all opening interactions before it
+runs the decisions.
 
 ## Executable runs and mathematical events
 
@@ -62,18 +64,18 @@ Correctness and binding relate to the papers in different ways. The paper pages
 `docs/kb/papers/KZG10.md` and `docs/kb/papers/CGKY25.md` compare each definition here with the
 papers in detail.
 
-* **Correctness.** [KZG10] Definition 5 requires that the verifier accepts every honest opening.
-  The requirement holds for every honest output, with no adversary and no circuit budget. The
-  security notions of [KZG10], by contrast, quantify over probabilistic polynomial-time
-  adversaries.
+* **Correctness.** The evaluation clause of [KZG10] Definition 5 requires that the verifier
+  accepts every honest opening. The requirement holds for every honest output, with no
+  adversary and no circuit budget. The security notions of [KZG10], by contrast, quantify over
+  probabilistic polynomial-time adversaries.
   `Correctness` recovers the pointwise requirement for every honest output reachable under the
   sampler `chal` when there is no shared oracle (`ambient = emptySpec0`), the error is `0`, and
   `Adv` contains the constant chooser `fixed d (fun _ _ => pure q)` for every data `d` and query
   `q`. KZG10 openings have no challenges. For openings with challenges, the requirement covers
   every challenge only if `chal` has full support. A uniform `chal` matches the challenge law
-  of an interactive paper definition. A class that omits some of these choosers, or a positive
-  error, can weaken the guarantee: the probability averages over setup and the chooser, and rare
-  failures are allowed.
+  of the interactive functional commitments of [CGKY25] §3.3.2. A class that omits some of
+  these choosers, or a positive error, can weaken the guarantee: the probability averages over
+  setup and the chooser, and rare failures are allowed.
 * **Binding.** The winning event of the fixed-claim binding game is the event of function
   binding in [CGKY25] Definition 3.17: one commitment, every opening accepted, and no data
   consistent with all claims. Definition 3.17 bounds this event over all security parameters,

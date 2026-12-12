@@ -69,13 +69,23 @@ Applied to the class of all constant choosers, it gives the evaluation clause of
 and a true answer, setup, commit, the honest proof and the check agree with the construction of
 KZG as a functional commitment in [CGKY25] Construction 9.5. Agreement in distribution also
 needs a sampler with the distribution of `SDH.sampleTrapdoor`, the uniform distribution on
-nonzero field elements. A sampler that always returns `1` gives the same algorithms with a
-different setup distribution.
+nonzero field elements. When `|F| > 2`, a sampler that always returns `1` gives the same
+algorithms with a different setup distribution. Over a field with two elements the only nonzero
+trapdoor is `1`, and that sampler is uniform.
+
+The data `c : Fin (n + 1) → F` are the coefficients of `X⁰` through `Xⁿ`, and `evaluate c q`
+includes the constant term. This follows the algorithms of [CGKY25] §9.1, which commit to a
+polynomial of degree at most `D` with `D + 1` coefficients. The displayed query class of
+[CGKY25] Eq. (3), which Construction 9.5 names, uses the powers `1` through `ℓ` instead. Under
+Eq. (3) every vector answers `0` at the point `0`, while the constant polynomial `1` answers `1`.
+The agreement with Construction 9.5 above and with the event below holds under the §9.1
+convention.
 
 KZG openings have one message and no challenges. The adversary fixes all claims and provers
-before any opening runs. The winning event of the fixed-claim game is the event of function
-binding in [CGKY25] Definition 3.17. The binding bounds hold for each adversary at fixed
-parameters. They give no running-time estimate for the reduction, unlike [CGKY25] Lemma 9.1.
+before any opening runs. Under the §9.1 convention, the winning event of the fixed-claim game is
+the event of function binding in [CGKY25] Definition 3.17. The binding bounds hold for each
+adversary at fixed parameters. They give no running-time estimate for the reduction, unlike
+[CGKY25] Lemma 9.1.
 The quantification of [CGKY25] over size-bounded circuits and auxiliary input is not formalized.
 `ArkLib.Commitments.FunctionalCommitment.Security` lists the differences between the games and
 the paper definitions, and the paper pages `docs/kb/papers/KZG10.md` and
@@ -104,7 +114,8 @@ variable {G₁ G₂ Gₜ : Type} [AddCommGroup G₁] [Module F G₁] [AddCommGro
 variable {n : ℕ}
 
 /-- The evaluation interface of a coefficient vector: a query is a point, and the answer is the
-value of the polynomial at that point. -/
+value of the polynomial at that point. The entry `c i` is the coefficient of `X ^ i` for
+`i = 0, …, n`. The answer therefore includes the constant term `c 0`. -/
 @[reducible]
 def oracleInterface (F : Type) [Field F] [DecidableEq F] (n : ℕ) :
     OracleInterface (Fin (n + 1) → F) where
