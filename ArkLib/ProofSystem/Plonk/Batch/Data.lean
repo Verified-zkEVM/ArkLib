@@ -11,7 +11,8 @@ public import ArkLib.Data.CodingTheory.ProximityGenerator.ZeroEvading
 /-! # Plonk batching data
 
 Three residuals of degree at most `D` combine into a polynomial with the same inclusive degree
-bound. Evaluation commutes with this operation, and vanishing is interpreted on the row domain.
+bound. The row domain is `rootsOfUnityPoints ω hω`, and
+`EvaluationDomain.vanishes_iff_zeroOn` interprets vanishing on it.
 -/
 
 @[expose] public section
@@ -21,15 +22,6 @@ namespace Plonk.Batch
 open CompPoly CoreDefinitions
 
 variable {F : Type} [Field F] [DecidableEq F] {n d : ℕ}
-
-/-- The finite set of row nodes. -/
-def points (ω : F) (hω : IsPrimitiveRoot ω n) : Finset F :=
-  Finset.univ.image (EvaluationDomain.primitiveRoot ω hω).node
-
-/-- Vanishing on the indexed row domain agrees with vanishing on its finite node set. -/
-theorem vanishes_iff_zeroOn (ω : F) (hω : IsPrimitiveRoot ω n) (p : Polynomial F) :
-    (EvaluationDomain.primitiveRoot ω hω).Vanishes p ↔ Polynomial.ZeroOn (points ω hω) p := by
-  simp [EvaluationDomain.Vanishes, Polynomial.ZeroOn, points]
 
 /-- Repackage the component's actual batch with the exact inclusive residual budget. -/
 def batch (f : Fin 3 → GeneratorBatch.Poly F (d + 1)) (α : F) :

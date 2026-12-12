@@ -31,7 +31,7 @@ private abbrev F := ZMod 5
 
 private def points : Finset F := {0, 1}
 
-private def domain : QuotientZeroTest.Domain F := QuotientZeroTest.finiteDomain F points
+private def domain : FiniteDomainQuotient.Domain F := FiniteDomainQuotient.finiteDomain points
 
 private def honestFamily (_ : Fin 3) : _root_.GeneratorBatch.Poly F 3 :=
   ⟨nodal points, by
@@ -212,7 +212,7 @@ run_cmd do
 
 namespace Composition
 
-variable (F : Type) [Field F] [DecidableEq F] (D : QuotientZeroTest.Domain F) (d k : ℕ)
+variable (F : Type) [Field F] [DecidableEq F] (D : FiniteDomainQuotient.Domain F) (d k : ℕ)
 
 private def oracleIndex : Fin 3 → Type
   | 0 => Fin k

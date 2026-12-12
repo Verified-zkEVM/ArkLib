@@ -36,13 +36,14 @@ Developing the interaction layer is now the project's priority. The migration ha
    Sum-check in [`Sumcheck/Relative/`](ArkLib/ProofSystem/Sumcheck/Relative/) replaced it, and no
    theorem relates the relative Sum-check to the legacy verifier yet. `ArkLib/Interactive/Legacy/` embeds individual
    legacy protocols, provers, verifiers and oracle verifiers into the core, but no general
-   embedding of the legacy `OracleReduction` layer into the core exists yet. Plonk is complete
-   in the legacy layer (below), and its interaction-layer version is not yet written. Spartan is
-   an exception to this stage. ArkLib implements Spartan independently in
+   embedding of the legacy `OracleReduction` layer into the core exists yet. Spartan and Plonk
+   are exceptions to this stage. ArkLib implements Spartan independently in
    [`Spartan/Choreo/`](ArkLib/ProofSystem/Spartan/Choreo/), as
    [D19](docs/design/interaction-rebuild/D19-spartan.md) describes, and proves its security
    there. No theorem relates it to the legacy Spartan. ArkLib then deleted the
-   legacy Spartan.
+   legacy Spartan. Likewise, ArkLib implements Plonk in [`Plonk/`](ArkLib/ProofSystem/Plonk/), as
+   [D20](docs/design/interaction-rebuild/D20-plonk.md) describes, and deleted the legacy Plonk
+   reductions.
 3. **Delete the legacy layer.** Once the protocols are ported, delete the legacy layer as a whole.
    The interaction layer's core does not import the legacy layer: `OracleInterface` and the
    generic preliminaries that both layers use live in [`ArkLib/Relation/`](ArkLib/Relation/).
@@ -121,11 +122,15 @@ entry says so, the specification is not claimed to be executable.
   `(4 ℓ_m + 2 ℓ_n + 1) / |R|` over a finite field. The knowledge-soundness extractor is
   `Spartan.spartanStraightLineExtractor`. The block takes power-of-two R1CS sizes. ArkLib
   deleted the legacy seven-stage oracle reduction (`Spartan.oracleReduction`).
-- **Plonk** ([`ProofSystem/Plonk/`](ArkLib/ProofSystem/Plonk/)): an end-to-end oracle reduction
-  assembled from grand-product, residual-batching and quotient stages.
-  `Plonk.Assembly.oracleReduction_completeness`, with failure probability at most `3n / |F|`;
-  `Plonk.Assembly.oracleVerifier_knowledgeSoundnessWith`, with error `(7n - 3) / |F|`. The
-  reduction `Plonk.Assembly.oracleReduction` is executable.
+- **Plonk** ([`ProofSystem/Plonk/`](ArkLib/ProofSystem/Plonk/)): the unblinded polynomial IOP
+  of Plonk on the interaction layer, written as one `protocol` block, `Plonk.plonk`, for the wire
+  relation `Plonk.wireRelation`, and `Plonk.plonkCircuit` for the circuit relation
+  `Plonk.circuitRelation`. Over a finite field with `N` rows and uniform challenges:
+  `Plonk.plonk_completeness`, with error `3N / |F|`; `Plonk.plonk_rbrKnowledgeSoundness`, with
+  the error of each challenge node; `Plonk.plonk_soundness` and
+  `Plonk.plonk_knowledgeSoundnessWith`, with error `(7N - 3) / |F|`; and the same theorems for
+  `Plonk.plonkCircuit`. The prover, the verifier, the sampler and the extractors
+  `Plonk.plonkExtractor` and `Plonk.plonkCircuitExtractor` are executable.
 - **Toy problem** ([`ProofSystem/ToyProblem/`](ArkLib/ProofSystem/ToyProblem/)):
   `ToyProblem.Spec.oracleReduction_perfectCompleteness`;
   `ToyProblem.Spec.oracleVerifier_knowledgeSoundness_winningSetUpperBound`. Executable IRS and FRS
@@ -174,8 +179,7 @@ entry says so, the specification is not claimed to be executable.
   extractors ([`CoordinateWiseSpecialSoundness/`](ArkLib/OracleReduction/Security/CoordinateWiseSpecialSoundness/),
   [`TranscriptTree/`](ArkLib/OracleReduction/Security/TranscriptTree/)).
 - **Reusable components** ([`ProofSystem/Component/`](ArkLib/ProofSystem/Component/)), including
-  the witness-sending stage of Plonk (`SendWitness.lean`) and batched quotient
-  zero tests.
+  a witness-sending stage (`SendWitness.lean`) and batched quotient zero tests.
 - **Fiat-Shamir**: the canonical transform, its completeness and security theorems, and the
   duplex-sponge construction with perfect completeness and a completeness-error bound for
   protocols with nonzero completeness error
