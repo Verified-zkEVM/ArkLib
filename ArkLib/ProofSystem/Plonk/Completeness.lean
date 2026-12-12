@@ -122,9 +122,7 @@ theorem copyFingerprint_completeOutside :
   have hgood : ¬ Plonk.GrandProduct.BadChallenge ix.ω ix.hω ix.prepared ix.labels a βγ.1 βγ.2 :=
     fun hbad => hclean (Or.inl hbad)
   obtain ⟨hgate, hcopy⟩ := (wireRelation_iff x a).1 hrel
-  have hw : Plonk.GrandProduct.wires a = fun c => (a c).toPoly :=
-    funext fun c => Subtype.ext (CPolynomial.DegreeLT.coe_toPoly (a c)).symm
-  rw [← hw] at hcopy
+  rw [← GrandProduct.wires_eq_toPoly] at hcopy
   refine ⟨rfl, ⟨hgate, ?_⟩, fun h hh => ?_⟩
   · change ∏ h ∈ ix.domain.points,
         (Plonk.GrandProduct.numerator ix.ω ix.hω ix.labels a βγ.1 βγ.2).toPoly.eval h =
@@ -236,15 +234,6 @@ noncomputable def plonkCompletenessError : ChallengeNode oracleRoles (plonkProto
     (fun _ => plonkAfterWitnessProtocol ix) 0 fun _ => plonkAfterWitnessCompletenessError ix
 
 omit [DecidableEq F] in
-/-- A path through one challenge and no other move meets that challenge once. -/
-private theorem sum_challengeNodesOn_challenge' {C : Type} (e : ℝ≥0∞)
-    (path : Path (OracleProtocol.challenge C OracleProtocol.done)) :
-    ∑ _c ∈ challengeNodesOn oracleRoles (OracleProtocol.challenge C OracleProtocol.done) path,
-      e = e := by
-  obtain ⟨_, ⟨⟩⟩ := path
-  rw [sum_challengeNodesOn_receiver (h := rfl), challengeNodesOn_pure, Finset.sum_empty, add_zero]
-
-omit [DecidableEq F] in
 /-- **The completeness error along a path of PLONK.** Every path meets `(β, γ)` once, and the
 errors along it sum to `3N / |F|`. -/
 theorem sum_plonkCompletenessError_le (path : Path (plonkProtocol ix)) :
@@ -252,7 +241,7 @@ theorem sum_plonkCompletenessError_le (path : Path (plonkProtocol ix)) :
       ((((3 * ix.N : ℕ) : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞) := by
   simp only [plonkCompletenessError, plonkAfterWitnessCompletenessError,
     sum_challengeNodesOn_combineDraw, Pi.zero_apply, Finset.sum_const_zero, zero_add, add_zero,
-    sum_challengeNodesOn_challenge', le_refl]
+    sum_challengeNodesOn_challenge, le_refl]
 
 variable [SampleableType F]
 

@@ -110,9 +110,7 @@ theorem wireRelation_iff_inputRelation (q : (Fin ix.ℓ → F) × OracleBundle.e
     (a : Wires ix) :
     wireRelation ix q a ↔ Plonk.GrandProduct.InputRelation ix.ω ix.hω ix.prepared
       (Plonk.Assembly.publicInputPolynomial ix.domain q.1) a := by
-  have hw : Plonk.GrandProduct.wires a = fun c => (a c).toPoly :=
-    funext fun c => Subtype.ext (CPolynomial.DegreeLT.coe_toPoly (a c)).symm
-  rw [Plonk.Assembly.inputRelation_iff_polynomialRelation, hw]
+  rw [Plonk.Assembly.inputRelation_iff_polynomialRelation, GrandProduct.wires_eq_toPoly]
   rfl
 
 /-- **The seam of the honest prover.** If `z` satisfies the circuit relation with public input

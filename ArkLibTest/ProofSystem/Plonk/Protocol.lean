@@ -12,12 +12,13 @@ import Mathlib.Algebra.Field.ZMod
 These checks run the honest prover of `Plonk.plonk` against its verifier with `#eval`, read back
 the transcript, log the queries of the compiled decision program, and run the sign fixture of
 design record D20, section 3.5. They run the straight-line extractors `Plonk.plonkExtractor` and
-`Plonk.plonkCircuitExtractor` on an accepted and on a rejected transcript, and run the circuit
-reduction `Plonk.plonkCircuit` honestly from a private assignment. They also read the composed
-node error `Plonk.plonkError` of `Plonk.plonk_rbrSoundness` at each challenge node of the protocol
-over `ZMod 17`. Finally, they check that the theorems of `ArkLib.ProofSystem.Plonk.Security`,
-`ArkLib.ProofSystem.Plonk.Completeness` and `ArkLib.ProofSystem.Plonk.Circuit` use only the
-standard axioms. Every expected value below is
+`Plonk.plonkCircuitExtractor` on an accepted transcript. Through a wrapper that branches on the
+verdict, as the extraction game does, they check that a rejected transcript gives no witness. They
+run the circuit reduction `Plonk.plonkCircuit` honestly from a private assignment, and read the
+composed node error `Plonk.plonkError` of `Plonk.plonk_rbrSoundness` at each challenge node of the
+protocol over `ZMod 17`. Finally, they check that the theorems of
+`ArkLib.ProofSystem.Plonk.Security`, `ArkLib.ProofSystem.Plonk.Completeness` and
+`ArkLib.ProofSystem.Plonk.Circuit` use only the standard axioms. Every expected value below is
 computed by hand in the comments, independently of the prover.
 
 ## The circuit over `ZMod 17`
@@ -232,8 +233,9 @@ def tamperedTranscript : OracleTranscript (plonkProtocol ix) :=
   plonkTranscript ix wires (1, 4) tr.2.2.1 4 tr.2.2.2.2.1 5
 
 -- At `α = 4` the batch is `(4X² - 4) + 4 (8X + 9X³) + 16 (9X² - 9) = 2X³ + 12X² + 15X + 5`, which
--- is `1` at `ζ = 5`, while `t(5) (5² - 1) = 16 · 7 = 10`. The verifier rejects, and neither
--- extractor returns a witness, although the transcript still carries the satisfying wire table.
+-- is `1` at `ζ = 5`, while `t(5) (5² - 1) = 16 · 7 = 10`. The verifier rejects, and the wrapper
+-- returns no witness without running either extractor, although the transcript still carries the
+-- satisfying wire table.
 /-- info: (false, none, none) -/
 #guard_msgs in
 #eval let verdict := (Choreo.oracleVerifier (plonk ix)).decisionOn (x, ()) tamperedTranscript
@@ -392,6 +394,7 @@ run_cmd do
       ``Plonk.plonk_completeOutside, ``Plonk.plonkBadEvents_bounded,
       ``Plonk.sum_plonkCompletenessError_le, ``Plonk.plonk_completeness,
       ``Plonk.classicalKnowledgeSoundnessWith_of_extractAlong,
+      ``Plonk.plonkDecoder_judgement_valid_iff,
       ``Plonk.plonk_knowledgeSoundnessWith, ``Plonk.plonk_knowledgeSoundness,
       ``Plonk.exists_wireRelation_iff, ``Plonk.oracleVerifier_plonkCircuit,
       ``Plonk.plonk_completeness_circuit, ``Plonk.plonk_circuit_rbrSoundness,
