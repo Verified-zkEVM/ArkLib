@@ -33,7 +33,7 @@ example : (KZG.functionalCommitment e g₁ g₂ n).PP = ((Fin (n + 1) → G₁) 
 /-- A KZG commitment is one group element. -/
 example : (KZG.functionalCommitment e g₁ g₂ n).Cm = G₁ := rfl
 
-/-- The KZG opening protocol at `q` is one message carrying a group element. -/
+/-- The KZG opening protocol spec at `q` is one message carrying a group element. -/
 example (q : F) :
     (KZG.functionalCommitment e g₁ g₂ n).openProtocolSpec q = oneMessageProtocolSpec G₁ :=
   rfl
@@ -65,7 +65,7 @@ variable (α : Type) [DecidableEq α] (s : Skeleton)
 /-- A Merkle commitment is a root hash. -/
 example : (Merkle.functionalCommitment α s).Cm = α := rfl
 
-/-- The Merkle opening protocol at a leaf index carries an authentication path. -/
+/-- The Merkle opening protocol spec at a leaf index carries an authentication path. -/
 example (idx : SkeletonLeafIndex s) :
     (Merkle.functionalCommitment α s).openProtocolSpec idx =
       oneMessageProtocolSpec (List.Vector α idx.depth) :=

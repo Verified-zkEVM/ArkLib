@@ -25,7 +25,7 @@ committer keeps that whole tree, and the opening proof at `idx` is the authentic
 ## Main statements
 
 * `FunctionalCommitment.Merkle.correctness` gives adaptive correctness with error `0` from
-  every starting cache of the lazy random oracle.
+  every starting cache of the lazy random oracle ([KZG10] Definition 5, evaluation clause).
 * `FunctionalCommitment.Merkle.exists_leafData_of_agree` builds leaf data that agrees with
   every claim when claims at the same leaf index never disagree. A binding proof uses it to
   turn a winning output into two claims that disagree at one leaf.
@@ -91,9 +91,9 @@ abbrev functionalCommitment :
     (fun _ _ _ tree idx => pure (generateProof tree idx))
     (check α s)
 
-/-- The Merkle functional commitment satisfies adaptive evaluation correctness ([KZG10]
-Definition 5, evaluation clause) with error `0` under the lazy random oracle. The result holds
-for every starting cache, challenge sampler and set of data choosers. -/
+/-- The Merkle functional commitment satisfies adaptive evaluation correctness with error `0`
+under the lazy random oracle. The result holds for every starting cache, challenge sampler and
+set of data choosers. -/
 theorem correctness [SampleableType α] (cache : (InductiveMerkleTree.spec α).QueryCache)
     (chal : (functionalCommitment α s).ChallengeSampler)
     (Adv : Set (functionalCommitment α s).DataChooser) :
