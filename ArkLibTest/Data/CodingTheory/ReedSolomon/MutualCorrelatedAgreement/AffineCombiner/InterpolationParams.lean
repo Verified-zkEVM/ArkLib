@@ -11,6 +11,9 @@ import
 # Acceptance cases for the interpolation parameters
 
 A Reed–Solomon case at `e = 1` checks the exact finite budgets.
+The interpolation examples compare the full constraint count with the truncated sum in
+(4.5) of [CWYZ26] and test the choice of `M` in (4.1).
+
 A Reed–Muller example checks the constants of Theorem 7.1 in [CWYZ26] at one parameter choice.
 The paper does not work this example.
 It has `q₀ = 2⁸`, `k = 2`, `n = q₀^k = 2¹⁶`, `e = q₀^(k-1) = 2⁸`, Reed–Muller degree `64`,
@@ -124,25 +127,26 @@ example : ((16384 * 22 : ℕ) : ℝ) ≤ 3 * 65536 / (1 / 4) := by
   have h := rmParams.mul_rootBudget_le
   rwa [rm_values.2.2.2.2] at h
 
-/-! ### The paper's interpolation inequality
+/-! ### Truncating the constraint sum
 
-For `1 ≤ d ≤ n` and `M = min D ⌊(m A - D - 1) / d⌋`, the full-constraint surplus is equivalent to
-(4.5) of [CWYZ26], which counts constraints only up to order `min(m - 1, M)`.
+The full sum counts constraints for every order `s < m`. The truncated sum stops at
+`min(m - 1, M)`. For `1 ≤ d ≤ n` and `M = min D ((m A - D - 1) / d)` in `ℕ`, the unknowns
+outnumber the full set of constraints if and only if they outnumber the truncated set.
 -/
 
 section PaperInterpolation
 
 open Polynomial.SymbolicInterpolation
 
--- At `n = 2`, `d = 1`, `A = 3`, `m = 5`, `D = 1`, (4.1) gives `M = D = 1 < m - 1`.
--- (4.5) sums two constraint rows and the full count sums five. They agree: `28 < 41`.
+-- At `n = 2`, `d = 1`, `A = 3`, `m = 5`, `D = 1`, we get `M = D = 1 < m - 1`.
+-- The truncated sum has two rows and the full sum has five. Both give `28 < 41`.
 example : 2 * (constraintSupport 5 (1 + 1)).card <
     (monomialSupport 1 (5 * 3 - 1) (1 + 1) (1 + 1)).card :=
   (mul_card_constraintSupport_lt_card_monomialSupport_iff (by norm_num) (by norm_num)
     (by decide)).mpr (by decide)
 
--- `d ≤ n` is needed: at `n = 1`, `d = 3`, `A = 2`, `m = 3`, `D = 2`, (4.1) gives `M = 1`,
--- and (4.5) holds while the full-constraint surplus fails.
+-- Without `d ≤ n`, take `n = 1`, `d = 3`, `A = 2`, `m = 3`, `D = 2`. Then `M = 1`.
+-- The unknowns outnumber only the truncated constraints.
 example : 1 = min 2 ((3 * 2 - 2 - 1) / 3) ∧
     1 * ∑ s ∈ Finset.range (min (3 - 1) 1 + 1), (3 - s) * (2 - s + 1) <
       ∑ j ∈ Finset.range (1 + 1), (3 * 2 - 2 - 3 * j) * (2 - j + 1) ∧
@@ -150,8 +154,8 @@ example : 1 = min 2 ((3 * 2 - 2 - 1) / 3) ∧
       (monomialSupport 3 (3 * 2 - 2) (1 + 1) (2 + 1)).card := by
   decide
 
--- `1 ≤ d` is needed: at `d = 0`, (4.1) gives `M = 0`; with `n = 1`, `A = 2`, `m = 3`, `D = 2`,
--- (4.5) holds while the full-constraint surplus fails.
+-- At `d = 0`, division in `ℕ` gives `M = 0`. With `n = 1`, `A = 2`, `m = 3`, `D = 2`,
+-- the unknowns outnumber only the truncated constraints.
 example : 0 = min 2 ((3 * 2 - 2 - 1) / 0) ∧
     1 * ∑ s ∈ Finset.range (min (3 - 1) 0 + 1), (3 - s) * (2 - s + 1) <
       ∑ j ∈ Finset.range (0 + 1), (3 * 2 - 2 - 0 * j) * (2 - j + 1) ∧
@@ -159,8 +163,8 @@ example : 0 = min 2 ((3 * 2 - 2 - 1) / 0) ∧
       (monomialSupport 0 (3 * 2 - 2) (0 + 1) (2 + 1)).card := by
   decide
 
--- (4.1) is needed: at `n = 2`, `d = 1`, `A = 2`, `m = 1`, `D = 0`, it gives `M = 0`.
--- With `M = 1` instead, (4.5) holds while the full-constraint surplus fails.
+-- At `n = 2`, `d = 1`, `A = 2`, `m = 1`, `D = 0`, the formula gives `M = 0`.
+-- With `M = 1` instead, only the truncated inequality holds.
 example : 0 = min 0 ((1 * 2 - 0 - 1) / 1) ∧
     2 * ∑ s ∈ Finset.range (min (1 - 1) 1 + 1), (1 - s) * (0 - s + 1) <
       ∑ j ∈ Finset.range (1 + 1), (1 * 2 - 0 - 1 * j) * (0 - j + 1) ∧

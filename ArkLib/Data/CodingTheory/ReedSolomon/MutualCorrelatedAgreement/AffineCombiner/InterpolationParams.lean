@@ -40,7 +40,9 @@ The [paper page](../../../../../../docs/kb/papers/CWYZ26.md) records the corresp
 
 * `ReedSolomon.sub_le_affinePersistenceThreshold`: `(√ρ + η / 2) n - e ≤ B`.
 * `ReedSolomon.mul_card_constraintSupport_lt_card_monomialSupport_iff`: for `M` given by (4.1),
-  the full-constraint surplus is equivalent to (4.5).
+  the full-constraint surplus is equivalent to (4.5) with natural subtraction.
+  Theorem 4.10 of [CWYZ26] assumes both (4.1) and `M ≥ 1`. Together these conditions make
+  both factors in each term of the unknown count positive.
 * `ReedSolomon.AffineParams.surplus`: more unknowns than constraints.
 * `ReedSolomon.AffineParams.ceil_add_mul_yzBudget_le`: the budgets fit, `U + e D ≤ m A`.
 * `ReedSolomon.AffineParams.mul_yzBudget_le`: `e D ≤ m A`.
@@ -124,8 +126,10 @@ theorem sub_le_affinePersistenceThreshold (d n e : ℕ) (η : ℝ) :
 
 /-- The full-constraint surplus is equivalent to the paper's interpolation inequality
 `n ∑_{s ≤ min(m - 1, M)} (m - s)(D - s + 1) < ∑_{j ≤ M} (m A - D - d j)(D - j + 1)`,
-for `1 ≤ d ≤ n` and `M = min D ⌊(m A - D - 1) / d⌋`.
-Both sides count the same unknowns, and no subtraction in the right sum truncates.
+for `1 ≤ d ≤ n` and `M = min D ((m A - D - 1) / d)`, with subtraction and division in `ℕ`.
+Both inequalities count the same unknowns. If also `M ≥ 1`, the formula for `M` gives
+`m A ≥ D + d M + 1` and `M ≤ D`. Thus both factors in the right-hand sum are positive
+for every `j ≤ M`.
 The constraint counts differ only when `M < min(m - 1, D)`.
 Then `m A - D - d j ≤ (M + 1 - j) d ≤ n (m - j)` for every `j ≤ M`, so both inequalities fail. -/
 theorem mul_card_constraintSupport_lt_card_monomialSupport_iff {n d A m D M : ℕ}
