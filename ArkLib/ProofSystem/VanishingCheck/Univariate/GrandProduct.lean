@@ -17,8 +17,8 @@ public import ArkLib.Relation.OracleInterface.CPolynomial
 
 The grand product works with univariate polynomials over a field `F`. Let `ω` be a primitive
 `N`-th root of unity, and let `H = {1, ω, …, ω ^ (N - 1)}` be the subgroup of the `N`-th roots of
-unity. The stage checks the claim that a numerator `num` and a denominator `den` have the same
-product over `H`, `∏ x ∈ H, num(x) = ∏ x ∈ H, den(x)`. The statement and the input oracle data
+unity. The input claim of the stage is that a numerator `num` and a denominator `den` have the
+same product over `H`, `∏ x ∈ H, num(x) = ∏ x ∈ H, den(x)`. The statement and the input oracle data
 determine both polynomials. The prover sends one new polynomial oracle, the accumulator `Z` of
 degree less than `N`. The stage reduces the claim to two claims about `Z`. The first is the
 normalization `Z(1) = 1`. The second is that the recurrence residual `Z(ωX) · den - Z · num`
@@ -33,13 +33,15 @@ protocol
   output s, oracles o.weaken.pair Z
 ```
 
-The honest prover sends the interpolant of the ratio prefix products: its value at `ω ^ i` is
-`∏ j < i, num(ω ^ j) / den(ω ^ j)`. The verifier makes no check. The output oracles are the input
-oracles paired with `Z`. A claim also carries a frame claim, a set of statements and oracle data
-that the stage passes on unchanged. PLONK puts the vanishing of its gate residual there.
+The honest prover sends the interpolant of the ratio prefix products: for `i < N`, its value at
+`ω ^ i` is `∏ j < i, num(ω ^ j) / den(ω ^ j)`. The verifier makes no check and forwards the claim.
+The output oracles are the input oracles paired with `Z`. A claim also carries a frame claim, a
+set of statements and oracle data that the stage passes on unchanged. PLONK puts the vanishing of
+its gate residual there.
 
-If the products agree and `den` is nonzero on `H`, the honest accumulator is normalized and
-satisfies the recurrence on `H` (`grandProduct_perfectlyComplete`). The stage is round-by-round
+Let `0 < N`. If the products agree and `den` is nonzero on `H`, the honest accumulator is
+normalized and satisfies the recurrence on `H` (`grandProduct_perfectlyComplete`). The
+completeness theorem fixes `H` to be the `N`-th roots of unity. The stage is round-by-round
 sound with error `0` (`grandProduct_rbrSoundness`). The verifier draws no challenge, and no oracle
 `Z` makes a false claim true. Suppose that `Z(1) = 1` and that the recurrence
 `Z(ωx) · den(x) = Z(x) · num(x)` holds at every point `x` of `H`. Induction along the rows from
@@ -53,16 +55,18 @@ recurrence alone holds for `Z = 0`, whatever the products.
 The recurrence residual has the generic orientation `Z(ωX) · den - Z · num`
 (`CyclicAccumulator.recurrenceResidual`). PLONK's permutation residual
 `perm = Z · num - Z(ωX) · den` is its negation (GWZC19, Section 8.3, round 3). PLONK states its
-claims with `perm`, and a seam lemma converts between the two orientations.
+claims with `perm`. To batch `perm` with its other residuals, PLONK needs a lemma that converts the
+output claim of this stage into the vanishing of `perm`. A polynomial vanishes on `H` exactly when
+its negation does.
 
 ## Relation to the multivariate grand products
 
-ArkLib has no other grand-product protocol stage. The multivariate grand products in ArkLib are
-mathematics, not protocols. `MvPolynomial.grandProductPoly`, in
-`ArkLib/Data/MvPolynomial/GrandProduct.lean`, is the product of the linear fingerprints of a
-multiset, with collision bounds at a random point. `BitZ.GrandProductClaim`, in
-`ArkLib/Commitments/Functional/BitZ/FixedWitnessError.lean`, is the claim that BitZ passes to a
-grand-product argument, and ArkLib has no protocol that checks it.
+The multivariate grand products in ArkLib are mathematics, not protocols.
+`MvPolynomial.grandProductPoly`, in `ArkLib/Data/MvPolynomial/GrandProduct.lean`, is the product
+of the factors `X - fingerprint(t)` over a multiset of tuples `t`. The file bounds the probability
+that the products of two different multisets agree at a uniform point of the full grid.
+`BitZ.GrandProductClaim`, in `ArkLib/Commitments/Functional/BitZ/FixedWitnessError.lean`, is the
+claim that BitZ passes to a grand-product argument, and ArkLib has no protocol that checks it.
 
 ## Main definitions
 
@@ -138,8 +142,8 @@ namespace GrandProduct
 
 /-- **The honest accumulator** of the claim with statement `s` and oracle data `o`. Let
 `num = G.num s o` and `den = G.den s o`. The honest accumulator is the polynomial of degree less
-than `N` whose value at `ω ^ i` is the ratio prefix product `∏ j < i, num(ω ^ j) / den(ω ^ j)`
-(`CyclicAccumulator.Computable.honestAccumulator`). -/
+than `N` whose value at `ω ^ i`, for `i < N`, is the ratio prefix product
+`∏ j < i, num(ω ^ j) / den(ω ^ j)` (`CyclicAccumulator.Computable.honestAccumulator`). -/
 def honestAccumulator (G : GrandProduct F Stmt In dN dQ) (ω : F) (hω : IsPrimitiveRoot ω N)
     (s : Stmt) (o : In.Data) : CPolynomial.DegreeLT F N :=
   ⟨Computable.honestAccumulator ω hω (G.num s o).1 (G.den s o).1,
@@ -171,8 +175,9 @@ theorem mem_inLanguage (H : Finset F) (s : Stmt) (o : In.Data) :
   simp only [inLanguage, Set.mem_ofPred_eq, CPolynomial.eval_toPoly]
 
 /-- **The honest input claims of the grand product on `H`**: the claims of `G.inLanguage H` whose
-denominator is nonzero at every point of `H`. On these claims the honest accumulator exists and
-the stage is perfectly complete (`grandProduct_perfectlyComplete`). In a protocol, the stage
+denominator is nonzero at every point of `H`. When `0 < N` and `H` is the `N`-th roots of unity
+`rootsOfUnityPoints ω hω`, the honest accumulator gives an output claim on these claims, and the
+stage is perfectly complete (`grandProduct_perfectlyComplete`). In a protocol, the stage
 before the grand product makes the denominators nonzero outside a bad event at its challenge. -/
 def honestInLanguage (H : Finset F) : Set (Stmt × In.Data) :=
   {q | q ∈ G.inLanguage H ∧ ∀ x ∈ H, (G.den q.1 q.2).1.toPoly.eval x ≠ 0}
