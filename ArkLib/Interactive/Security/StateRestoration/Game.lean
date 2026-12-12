@@ -77,7 +77,7 @@ structure Round where
 
 attribute [instance] Round.sampleChallenge
 
-/-- The protocol: each round is an oracle message followed by its public challenge. -/
+/-- The protocol spec: each round is an oracle message followed by its public challenge. -/
 def protocolSpec : List Round → OracleProtocolSpec
   | [] => .pure ⟨⟩
   | round :: rounds => .liftBind (.oracle round.Message round.interface)

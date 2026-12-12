@@ -138,8 +138,8 @@ def routeOuter : OracleScript ℕ (fnSlot.bundle.sum fnSlot.bundle) (((ℕ × �
 inner verifier reads `f₁` (not `f₀`) and `g`. The suffix reads the emitted oracle `g`. -/
 theorem eval_routeOuter (x : ℕ) (f₀ f₁ g : ℕ → ℕ) :
     (routeOuter x).eval (f₀, f₁)
-        (Generic.Transcript.append routeProtocolSpec (fun _ => OracleProtocolSpec.done) ⟨g, ⟨⟩⟩
-          ⟨⟩) =
+        (Generic.Transcript.append routeProtocolSpec (fun _ => OracleProtocolSpec.done)
+          ⟨g, ⟨⟩⟩ ⟨⟩) =
       ([], (((f₁ x, g x), x), g 0), ()) :=
   rfl
 

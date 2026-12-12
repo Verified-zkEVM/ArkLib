@@ -81,7 +81,8 @@ variable (R : Type) [Field R] [DecidableEq R] (d : ℕ)
 abbrev zeroSlot : Choreo.OracleSlot :=
   ⟨R⦃≤ d⦄[X] × R⦃≤ d⦄[X], OracleInterface.instProd⟩
 
-/-- The protocol of `foldZeroTest`: a challenge `α`, an oracle message, then a challenge `z`. -/
+/-- The protocol spec of `foldZeroTest`: a challenge `α`, an oracle message, then a
+challenge `z`. -/
 abbrev foldZeroProtocolSpec : OracleProtocolSpec :=
   OracleProtocolSpec.challenge R
     (OracleProtocolSpec.oracle R⦃≤ d⦄[X] inferInstance

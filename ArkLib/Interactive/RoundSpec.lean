@@ -48,8 +48,8 @@ def endpointProtocolSpec : Option Type → ProtocolSpec
 /-- The final response type, with `Unit` when the protocol has no final response. -/
 abbrev FinalResponse {n : ℕ} (r : RoundSpec n) := r.finalMessage.getD Unit
 
-/-- Build a protocol with a prover message followed by a verifier challenge in each round,
-then append the final prover move if the round specification includes one. -/
+/-- The protocol spec with a prover message followed by a verifier challenge in each round, then
+the final prover move if the round specification includes one. -/
 def protocolSpec : {n : ℕ} → RoundSpec n → ProtocolSpec
   | 0, r => endpointProtocolSpec r.finalMessage
   | _ + 1, rounds => .message (rounds.Message 0) fun _ =>

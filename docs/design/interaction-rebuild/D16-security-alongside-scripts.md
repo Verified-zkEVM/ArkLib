@@ -68,7 +68,7 @@ of the script repeats the challenge lines:
 
 ```lean
 def foldZeroBad (x : Unit × (zeroSlot R d).bundle.Data) :
-    BadEventTree oracleRoles (foldZeroProto R d) :=
+    BadEventTree oracleRoles (foldZeroProtocolSpec R d) :=
   .oracleChallenge (fun α : R => x.2.1 + α • x.2.2 = 0) fun α =>
   .oracle fun _ =>
   .oracleChallenge (fun z : R => (x.2.1 + α • x.2.2).1.eval z = 0) fun _ =>

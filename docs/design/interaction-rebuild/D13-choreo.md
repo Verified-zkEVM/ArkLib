@@ -149,7 +149,7 @@ the run: the verifier draws `r` in every run and evaluates the check on the comp
 The text below records #1719 as merged.
 
 PR #1719 states Sumcheck as one round, repeated once per variable, in parallel with
-`indexedVerifier`. `Sumcheck` builds on `Choreo` (#1716, #1717), `RBRSoundnessTree`
+`indexedVerifier`. `Sumcheck.Relative` builds on `Choreo` (#1716, #1717), `RBRSoundnessTree`
 (#1715), `StageChain.Composed.consFree` (#1633), `StageChain.RbrSoundnessStages` (#1718), and the
 helpers of #1727 (`VerifierComp.sumFin`, `Choreo.oracleReduction_completeness_of_jointRun`, the
 count-down iterators and the error and challenge-count lemmas):

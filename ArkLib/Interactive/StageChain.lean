@@ -256,8 +256,8 @@ inductive StageChain :
 
 namespace StageChain
 
-/-- The composed protocol: the first stage's protocol, followed at each of its paths by the
-composed protocol of the remaining stages. -/
+/-- The composed protocol spec: the first stage's protocol spec, followed at each of its paths by
+the composed protocol spec of the remaining stages. -/
 def protocolSpec {StmtIn : Type} {inputOracles : OracleBundle} {StmtOut : Type}
     {outputOracles : OracleBundle} :
     StageChain StmtIn inputOracles StmtOut outputOracles → OracleProtocolSpec
@@ -587,8 +587,9 @@ theorem verifyWith_accepts_of_deterministic {StmtIn : Type} {inputOracles : Orac
 /-! ## Splitting a chain at any stage
 
 `StageChain.then` concatenates a chain `c` with a suffix `k`, which gives a chain at every leaf of
-`c`. `StageChain.protocolSpec_then` states that the composed protocol of the concatenation is the
-append of the composed protocol of `c` and the composed protocols of the suffix chains.
+`c`. `StageChain.protocolSpec_then` states that the composed protocol spec of the concatenation is
+the append of the composed protocol spec of `c` and the composed protocol specs of the suffix
+chains.
 `StageChain.verifyOn_then` and `StageChain.outputOn_then` split the composed verifier of the
 concatenation: on a run, it decides and exports output data as the append of the composed
 verifier of `c` and the composed verifiers of the suffix chains. The concatenation and the two
@@ -636,8 +637,8 @@ def «then» {StmtIn : Type} {inputOracles : OracleBundle} {StmtOut : Type}
   | .nil _, k => k
   | .cons protocol' V draw rest, k => .cons protocol' V draw fun path => (rest path).then (k path)
 
-/-- The composed protocol of a concatenation is the composed protocol of the prefix chain,
-followed at each leaf by the composed protocol of the suffix there. -/
+/-- The composed protocol spec of a concatenation is the composed protocol spec of the prefix
+chain, followed at each leaf by the composed protocol spec of the suffix there. -/
 theorem protocolSpec_then {StmtIn : Type} {inputOracles : OracleBundle} {StmtOut : Type}
     {outputOracles : OracleBundle} {StmtMid : Type} {middle : OracleBundle} :
     (c : StageChain StmtIn inputOracles StmtMid middle) →

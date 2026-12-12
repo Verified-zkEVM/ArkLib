@@ -388,8 +388,8 @@ abbrev foldProtocolSpec : OracleProtocolSpec :=
     (OracleProtocolSpec.oracle (F → F) OracleInterface.instFunction OracleProtocolSpec.done)
 
 variable (F) in
-/-- The protocol spec of the final fold: a challenge in `F`, then the final polynomial in the
-clear. -/
+/-- The protocol spec of the final fold: a challenge in `F`, then the final polynomial in
+the clear. -/
 abbrev finalProtocolSpec : OracleProtocolSpec :=
   OracleProtocolSpec.challenge F (OracleProtocolSpec.message (CPolynomial F) fun _ =>
     OracleProtocolSpec.done)

@@ -19,8 +19,8 @@ party computes its moves.
 In the papers a `k`-round public-coin protocol is a fixed list of message and challenge types. Here
 a protocol spec is a tree, and a prover message may choose the rest of the protocol spec. The number
 of rounds and the later message types may therefore depend on it. A challenge never changes the rest
-of the protocol spec. A protocol spec with a fixed list is the special case whose messages never
-branch.
+of the protocol spec. A protocol spec with a fixed list is the special case whose messages
+never branch.
 
 A run has a *path of the protocol spec*, which records only the prover's messages and so fixes
 which branch was taken, and a *transcript*, which also records the challenges. A plain verifier

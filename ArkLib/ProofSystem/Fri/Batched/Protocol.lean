@@ -172,7 +172,7 @@ theorem eval_batchRound (G : CoreDefinitions.Generator S (Fin (m + 1)) F)
 section batchedFri
 
 variable (F S) in
-/-- The protocol spec of batched FRI: the seed of the batching round, then FRI's protocol. -/
+/-- The protocol spec of batched FRI: the seed of the batching round, then FRI's protocol spec. -/
 abbrev batchedFriProtocolSpec (n k l : ℕ) : OracleProtocolSpec :=
   FreeM.append (batchProtocolSpec S) fun _ => friProtocolSpec F n k l
 
