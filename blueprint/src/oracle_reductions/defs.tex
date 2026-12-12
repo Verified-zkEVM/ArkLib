@@ -1097,9 +1097,11 @@ oracle supplies them, and the adversary cannot choose them as part of a prefix.
 
 \begin{definition}[Round-by-Round Knowledge Certificate in the Interaction Layer]
     \label{def:interaction_knowledge_certificate}
-    For an input \(z\), an \textbf{interaction-layer round-by-round extractor} assigns to each node of the
-    protocol tree a knowledge state (a witness type with a validity predicate) and a named map
-    that transports a later witness one step backward. It is \emph{prover preserving} if prover
+    For an input \(z\), an \textbf{interaction-layer round-by-round extractor} assigns to each
+    transcript prefix a knowledge state (a witness type with a validity predicate) and a named
+    map that transports a later witness one step backward. A prefix records the earlier
+    challenge values; a challenge node does not. Only the error is indexed by challenge
+    nodes. It is \emph{prover preserving} if prover
     messages cannot make an invalid witness valid under these maps. It is \emph{locally bounded}
     with error \(\epsilon_c\) at challenge node \(c\) if, at every authored transcript prefix
     ending at \(c\), including prefixes of probability zero in an honest run, the

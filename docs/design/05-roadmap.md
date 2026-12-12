@@ -222,8 +222,7 @@ parts. `MeasuredStages.append` gives the stage programs of the composite.
 `MeasuredStages.programAlong_budget_append_le`, `MeasuredStages.BudgetAtMost.append` and
 `MeasuredStages.ProtocolBudgetAtMost.append` bound them, with `seamBound` reserved once per move
 of the prefix transcript. Both constructions keep the named composed extractor and its budget, as
-required by the
-[knowledge-composition interface](03-adversarial-oracle-execution.md#6-extractors-and-knowledge-composition).
+required by the [knowledge-composition interface][knowledge-composition].
 Complete execution still needs bounds on intermediate sizes and on the cost of conversions.
 FRI is a concrete client: `ArkLib/ProofSystem/Fri/MeasuredKnowledge.lean` defines
 `Fri.friMeasuredStages` and `Fri.friMeasuredKnowledgeStateFunction`, proves that the composed
@@ -244,6 +243,8 @@ oracle stage programs at `p.ofPlainTranscript tr`, with no transport of measured
 and sampler facts are already public (`OracleVerifier.toPlain_validAcceptance_iff_ofPlainTranscript`,
 `Choreo.prEvent_challengeQueryImpl_toPlain`). Legacy tree/escape resource scoping is another
 priority; obtaining a tree and producing an escape remain separate from processing it.
+
+[knowledge-composition]: 03-adversarial-oracle-execution.md#6-extractors-and-knowledge-composition
 
 ### Operation and execution follow-ups
 

@@ -78,8 +78,10 @@ source definitions, implemented results, proposed bridges and unanswered design 
   related to the decoded witness, backward extraction must equal a given function of the
   statement and the prover messages alone.
 - No theorem treats a game with an independent salt per round. The fixed-round module that
-  implemented one, with Definition 23.2.3 and Theorem 31.3.1 for salted oracle protocols, was
-  removed on December 12, 2026. Its closed-oracle variant, in which the verifier's output includes
+  modeled salted moves for oracle protocols was removed on December 12, 2026. It extracted
+  backward along the transcript and proved, for its own game, the probability bound that
+  corresponds to Theorem 31.3.1. It did not prove the extractor's running time, which
+  Definition 23.2.3 requires. Its closed-oracle variant, in which the verifier's output includes
   output oracle data, has a partial counterpart: oracle verifiers enter the tree game through
   `OracleVerifier.toPlain`, and `Choreo.srKnowledgeSoundness_of_rbrKnowledgeSoundness` covers oracle
   protocols with uniform challenges and no world oracle. The [correspondence note][sr-note]

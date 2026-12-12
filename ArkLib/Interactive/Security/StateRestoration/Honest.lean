@@ -5,8 +5,8 @@ Authors: Quang Dao, Chung Thai Nguyen, Yuxi Zheng, Michele Orrù
 -/
 module
 
+public import ArkLib.Interactive.Security.CachedChallenges
 public import ArkLib.Interactive.Security.StateRestoration.Completion
-import ArkLib.Interactive.LiftContext
 
 /-!
 # Honest execution in the state-restoration game
