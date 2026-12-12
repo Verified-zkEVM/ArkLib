@@ -30,6 +30,10 @@ committer keeps that whole tree, and the opening proof at `idx` is the authentic
   every claim when claims at the same leaf index never disagree. A binding proof uses it to
   turn a winning output into two claims that disagree at one leaf.
 
+The module `ArkLib.Commitments.FunctionalCommitment.MerkleBinding` proves
+`FunctionalCommitment.Merkle.fixedClaimBindingAdvantage_le_birthday` by bounding the
+probability that two distinct hash inputs queried during the game receive the same answer.
+
 ## References
 
 * [Kate, A., Zaverucha, G. M., and Goldberg, I.,
