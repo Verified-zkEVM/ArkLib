@@ -483,7 +483,8 @@ home_page/            site assets and assembled website root
     shared oracle. `Security` defines adaptive correctness and fixed-claim binding as executable
     games. `OneMessage` builds a scheme with a single-proof opening and reduces its binding game
     to a plain game. `Merkle` presents VCVio's inductive Merkle tree as an instance in the random
-    oracle model. The KZG instance lives in `Functional/KZG/`. New clients of the interaction
+    oracle model, and `MerkleBinding` bounds its fixed-claim binding advantage by a birthday bound
+    on the hash queries of the game. The KZG instance lives in `Functional/KZG/`. New clients of the interaction
     layer use this interface. `Commitment.Scheme` remains for legacy clients such as Hachi.
 - KZG commitment-scheme modules live under `ArkLib/Commitments/Functional/KZG/`. The scheme uses
   VCVio's additive conventions: a field `F`, `F`-modules `G₁`, `G₂`, `Gₜ` and a bilinear pairing.
