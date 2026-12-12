@@ -853,7 +853,6 @@ public import ArkLib.Interactive.FiatShamir.Compiler
 public import ArkLib.Interactive.FiatShamir.Completeness
 public import ArkLib.Interactive.FiatShamir.Extractor
 public import ArkLib.Interactive.FiatShamir.KnowledgeSoundness
-public import ArkLib.Interactive.FiatShamir.RoundSpec
 public import ArkLib.Interactive.FiatShamir.Soundness
 public import ArkLib.Interactive.Legacy.Execution
 public import ArkLib.Interactive.Legacy.LiftContext
@@ -865,7 +864,6 @@ public import ArkLib.Interactive.Legacy.OracleSecurity
 public import ArkLib.Interactive.Legacy.Protocol
 public import ArkLib.Interactive.Legacy.Prover
 public import ArkLib.Interactive.Legacy.PureSlots
-public import ArkLib.Interactive.Legacy.RoundSpec
 public import ArkLib.Interactive.Legacy.SRBridge
 public import ArkLib.Interactive.Legacy.SRCompletion
 public import ArkLib.Interactive.Legacy.SRInverse
@@ -905,8 +903,6 @@ public import ArkLib.Interactive.Oracle.Verifier
 public import ArkLib.Interactive.ProtocolSpec
 public import ArkLib.Interactive.Prover
 public import ArkLib.Interactive.Reduction
-public import ArkLib.Interactive.RoundSpec
-public import ArkLib.Interactive.RoundSpec.Budget
 public import ArkLib.Interactive.Sampler
 public import ArkLib.Interactive.Security.Agreement
 public import ArkLib.Interactive.Security.CachedChallenges
