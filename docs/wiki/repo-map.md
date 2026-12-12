@@ -289,11 +289,13 @@ home_page/            site assets and assembled website root
   `Plonk.plonkCircuitExtractor` decodes the private assignment from the wire table.
   `ArkLibTest/ProofSystem/Plonk/Protocol.lean` runs the honest prover and the verifier over
   `ZMod 17`, reads back the transcript and logs the queries of the compiled decision program. It
-  runs both extractors on an accepted and on a rejected transcript, and runs `Plonk.plonkCircuit`
-  from a private assignment. It also runs the sign fixture of design record D20, section 3.5, over
+  runs both extractors on an accepted transcript, checks that a wrapper that branches on the
+  verdict returns no witness for a rejected transcript, and runs `Plonk.plonkCircuit` from a
+  private assignment. It also runs the sign fixture of design record D20, section 3.5, over
   `ZMod 13`, and checks the node errors of `Plonk.plonk_rbrSoundness` at each challenge.
-  `scripts/PlonkRuntime.lean` (`lake exe plonk-runtime`) compiles the same runs with the uniform
-  sampler.
+  `scripts/PlonkRuntime.lean` (`lake exe plonk-runtime`) compiles the honest runs of `Plonk.plonk`
+  and the sign fixture with the uniform sampler. It does not run `Plonk.plonkCircuit` or the
+  extractors.
 
 - `ProofSystem/Component/GeneratorBatch.lean` batches polynomial zero tests with a single
   seed from a zero-evading generator. It provides the virtual evaluation oracle, extractor,

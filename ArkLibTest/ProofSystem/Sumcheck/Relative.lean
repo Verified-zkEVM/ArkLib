@@ -4,7 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Quang Dao
 -/
 import ArkLib.ProofSystem.Sumcheck.Relative.Loop
+import ArkLibTest.ProofSystem.Sumcheck.Relative.BindingOrder
 import ArkLibTest.ProofSystem.Sumcheck.Relative.Challenge
+import ArkLibTest.ProofSystem.Sumcheck.Relative.CodecEvals
+import ArkLibTest.ProofSystem.Sumcheck.Relative.Weighted
 import Mathlib.Algebra.Field.ZMod
 
 /-!

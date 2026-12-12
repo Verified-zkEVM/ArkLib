@@ -172,9 +172,9 @@ theorem eval_plonkEval (s : PlonkBatchStmt ix) (o : (AccBundle ix).Data) (ζ : F
     VerifierComp.eval_monadPure, ← CPolynomial.eval_horner_eq_eval]
   rfl
 
-/-- The legacy Mathlib view `Plonk.GrandProduct.wires` of a wire table is the family of the
-Mathlib views of its polynomials. -/
-private theorem wires_eq (a : Wires ix) :
+/-- The family `Plonk.GrandProduct.wires a`, the view of a wire table `a` that the lemmas of
+`Plonk/GrandProduct/Data.lean` use, is the family of the Mathlib views of its polynomials. -/
+theorem GrandProduct.wires_eq_toPoly (a : Wires ix) :
     Plonk.GrandProduct.wires a = fun c => (a c).toPoly :=
   funext fun c => Subtype.ext (CPolynomial.DegreeLT.coe_toPoly (a c)).symm
 
@@ -184,7 +184,8 @@ of the wires, with public input `x`: the polynomial whose vanishing on `H` is th
 theorem gateResidual_toPoly (x : Fin ix.ℓ → F) (a : Wires ix) :
     (gateResidual ix x a).1.toPoly =
       preparedGatePolynomial ix.domain ix.cs ix.hℓ x fun c => (a c).toPoly := by
-  rw [gateResidual, Plonk.GrandProduct.gate_toPoly, wires_eq, preparedGatePolynomial]
+  rw [gateResidual, Plonk.GrandProduct.gate_toPoly, GrandProduct.wires_eq_toPoly,
+    preparedGatePolynomial]
   congr 1
   exact Subtype.ext (Plonk.Assembly.publicInputPolynomial_toPoly ix.domain x)
 
@@ -197,7 +198,8 @@ theorem permResidual_toPoly (β γ : F) (a : Wires ix) (Z : CPolynomial.DegreeLT
         (accumulatorDenominator (fun c => (a c).toPoly)
           (Plonk.permutationPolynomials ix.domain ix.prepared ix.labels.label) β γ)
         Z.1.toPoly := by
-  rw [permResidual, CPolynomial.toPoly_neg, Plonk.GrandProduct.recurrence_toPoly, wires_eq]
+  rw [permResidual, CPolynomial.toPoly_neg, Plonk.GrandProduct.recurrence_toPoly,
+    GrandProduct.wires_eq_toPoly]
 
 /-- **The permutation residual at `ζ`** is the permutation term at the values of the wires and of
 the accumulator at `ζ` and `ωζ`. -/
