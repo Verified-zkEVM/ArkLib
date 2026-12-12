@@ -1,0 +1,134 @@
+/-
+Copyright (c) 2026 ArkLib Contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Quang Dao
+-/
+module
+
+public import ArkLib.Commitments.FunctionalCommitment.OneMessage
+public import VCVio.CryptoFoundations.MerkleTree.Inductive.Completeness
+public import ToMathlib.Data.IndexedBinaryTree.Equiv
+
+/-!
+# Merkle trees as a functional commitment
+
+This file presents VCVio's inductive Merkle tree (`InductiveMerkleTree`) as a functional
+commitment in the random oracle model. The shared oracle is the hash `InductiveMerkleTree.spec α`,
+which answers a pair `(l, r) : α × α` with a hash value in `α`.
+
+For a fixed tree shape `s`, the data is a tree of leaf values `d : LeafData α s`, a query is a
+leaf index `idx`, and the answer is the leaf value `d.get idx` (`Merkle.leafInterface`). Setup
+returns `()`, the commitment is the root of the hash tree that `buildMerkleTree` computes, the
+committer keeps that whole tree, and the opening proof at `idx` is the authentication path
+`generateProof tree idx`. The verifier runs `verifyProof`, which queries the hash.
+
+## Main statements
+
+* `FunctionalCommitment.Merkle.correctness` gives adaptive correctness with error `0` from
+  every starting cache of the lazy random oracle ([KZG10] Definition 5, evaluation clause).
+* `FunctionalCommitment.Merkle.exists_leafData_of_agree` builds leaf data that agrees with
+  every claim when claims at the same leaf index never disagree. A binding proof uses it to
+  turn a winning output into two claims that disagree at one leaf.
+
+## References
+
+* [Kate, A., Zaverucha, G. M., and Goldberg, I.,
+  *Constant-Size Commitments to Polynomials and Their Applications*][KZG10]
+* [Chiesa, A., Guan, Z., Knabenhans, C., and Yu, Z.,
+  *On the Fiat–Shamir Security of Succinct Arguments from Functional Commitments*][CGKY25]
+-/
+
+@[expose] public section
+
+open OracleComp OracleSpec Interactive Interaction BinaryTree InductiveMerkleTree
+open scoped ENNReal
+
+namespace FunctionalCommitment.Merkle
+
+variable (α : Type) (s : Skeleton)
+
+/-- The leaf interface of a tree shape `s`: a query is a leaf index, and the answer is the leaf
+value at that index. -/
+@[reducible]
+def leafInterface : OracleInterface (LeafData α s) where
+  Query := SkeletonLeafIndex s
+  spec := SkeletonLeafIndex s →ₒ α
+  answer d idx := d.get idx
+
+/-- With a fixed hash table `f`, a hash computation lifted into `unifSpec + spec α` returns its
+value under `f`. -/
+theorem simulateQ_unifFwdAnswerImpl_liftComp {β : Type}
+    (f : QueryImpl (InductiveMerkleTree.spec α) Id)
+    (oa : OracleComp (InductiveMerkleTree.spec α) β) :
+    simulateQ (unifFwdAnswerImpl f) (liftComp oa (unifSpec + InductiveMerkleTree.spec α)) =
+      pure (simulateQ f oa) := by
+  unfold unifFwdAnswerImpl
+  erw [QueryImpl.simulateQ_add_liftComp_right, simulateQ_liftTarget]
+  rfl
+
+variable [DecidableEq α]
+
+/-- The Merkle check: recompute the root from the leaf value and the authentication path with
+hash queries, and compare it with the commitment. -/
+def check (_ : PUnit) (root : α) (idx : SkeletonLeafIndex s) (leaf : α)
+    (proof : List.Vector α idx.depth) : OracleComp (InductiveMerkleTree.spec α) Bool :=
+  verifyProof idx leaf root proof
+
+/-- The Merkle tree as a functional commitment over the hash oracle. Commit builds the hash tree,
+returns its root and keeps the tree; the opening proof at `idx` is the authentication path. -/
+abbrev functionalCommitment :
+    FunctionalCommitment (InductiveMerkleTree.spec α) (LeafData α s) (leafInterface α s) :=
+  oneMessage (PP := PUnit) (Cm := α) (Aux := FullData α s)
+    (Proof := fun idx => List.Vector α idx.depth)
+    (pure ⟨⟩)
+    (fun _ d => (fun tree => (tree.getRootValue, tree)) <$>
+      liftComp (buildMerkleTree (m := OracleComp (InductiveMerkleTree.spec α)) d)
+        (unifSpec + InductiveMerkleTree.spec α))
+    (fun _ _ _ tree idx => pure (generateProof tree idx))
+    (check α s)
+
+/-- The Merkle functional commitment satisfies adaptive evaluation correctness with error `0`
+under the lazy random oracle. The result holds for every starting cache, challenge sampler and
+set of data choosers. -/
+theorem correctness [SampleableType α] (cache : (InductiveMerkleTree.spec α).QueryCache)
+    (chal : (functionalCommitment α s).ChallengeSampler)
+    (Adv : Set (functionalCommitment α s).DataChooser) :
+    (functionalCommitment α s).Correctness (pure cache) (InductiveMerkleTree.spec α).randomOracle
+      chal Adv 0 := by
+  intro chooser _
+  rw [tsub_zero]
+  refine le_of_eq (Eq.symm ?_)
+  have key := (prEvent_eq_one_simulateQ_romImpl_run_iff
+    ((functionalCommitment α s).correctnessGame chal chooser) cache (fun b => b = true)).2 ?_
+  · simp only [correctnessExperiment, runGame, LawfulMonad.pure_bind, StateT.run'_eq,
+      Functor.map_map]
+    exact key
+  intro f _
+  rw [prEvent_eq_one_iff]
+  intro b hb
+  rw [correctnessGame_oneMessage] at hb
+  simp only [oneMessageCorrectnessGame, simulateQ_bind, simulateQ_pure, simulateQ_map,
+    simulateQ_unifFwdAnswerImpl_liftComp, simulateQ_buildMerkleTree, check, verifyProof,
+    simulateQ_getPutativeRoot, mem_support_bind_iff, support_pure, support_map,
+    Set.mem_singleton_iff, Set.mem_image] at hb
+  obtain ⟨-, -, ⟨d, _⟩, -, _, ⟨_, rfl, rfl⟩, idx, -, _, rfl, rfl⟩ := hb
+  change ((_ : α) == _) = true
+  rw [beq_iff_eq]
+  exact functional_completeness idx d fun left right => f (left, right)
+
+/-! ### Leaf data from consistent claims -/
+
+omit [DecidableEq α] in
+/-- If claims at the same leaf index always claim the same value, some leaf data agrees with
+every claim. The value `x₀` fills the leaves that no claim mentions. -/
+theorem exists_leafData_of_agree {L : ℕ} (x₀ : α) (claims : Fin L → SkeletonLeafIndex s × α)
+    (hagree : ∀ i j, (claims i).1 = (claims j).1 → (claims i).2 = (claims j).2) :
+    ∃ d : LeafData α s, ∀ i, d.get (claims i).1 = (claims i).2 := by
+  classical
+  refine ⟨LeafData.ofFun s fun idx =>
+    if hex : ∃ i, (claims i).1 = idx then (claims hex.choose).2 else x₀, fun i => ?_⟩
+  have hex : ∃ j, (claims j).1 = (claims i).1 := ⟨i, rfl⟩
+  rw [LeafData.get_ofFun, dite_eq_left_of_eq_true (eq_true hex)]
+  exact hagree _ _ hex.choose_spec
+
+end FunctionalCommitment.Merkle
