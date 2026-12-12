@@ -58,7 +58,8 @@ open OracleComp OracleSpec Interactive Interaction
 * `openProtocolSpec q` is the protocol spec of the opening protocol for the query `q`.
 * `prover q pp cm r d aux` is the honest opening prover for the claim that `cm` opens to `r`
   at `q`. It has private coins.
-* `verifier q` decides on the statement `(pp, cm, r)` and queries only `ambient`. -/
+* `verifier q` decides on the statement `(pp, cm, r)` and the transcript, and queries only
+  `ambient`. -/
 structure FunctionalCommitment {ι : Type} (ambient : OracleSpec.{0, 0} ι)
     (Data : Type) (I : OracleInterface Data) where
   /-- Public parameters. -/
@@ -76,26 +77,23 @@ structure FunctionalCommitment {ι : Type} (ambient : OracleSpec.{0, 0} ι)
   /-- The honest opening prover for the claim `(pp, cm, r)` at `q`, given the data and the
   auxiliary state. -/
   prover : (q : I.Query) → PP → Cm → I.spec q → Data → Aux →
-    Prover plainRoles (unifSpec + ambient) (openProtocolSpec q) (fun _ => PUnit)
-  /-- The opening verifier for the claim `(pp, cm, r)` at `q`. -/
-  verifier : (q : I.Query) →
-    Verifier ambient (openProtocolSpec q) (PP × Cm × I.spec q) (fun _ => PUnit)
+    ProverStrategy (unifSpec + ambient) (openProtocolSpec q) (fun _ => PUnit)
+  /-- The opening verifier for the claim `(pp, cm, r)` at `q`. It accepts with output
+  `PUnit.unit` or rejects. -/
+  verifier : (q : I.Query) → Verifier ambient (openProtocolSpec q) (PP × Cm × I.spec q) PUnit
 
 namespace Interactive
-open PFunctor FreeM
 
 /-- Run a verifier over `ambient` inside `unifSpec + ambient`. The lifted verifier calls only
 the shared oracle. -/
 def Verifier.liftAmbient {ι : Type} {ambient : OracleSpec.{0, 0} ι} {s : ProtocolSpec}
-    {S : Type} {T : Path s → Type} (V : Verifier ambient s S T) :
-    Verifier (unifSpec + ambient) s S T :=
+    {S T : Type} (V : Verifier ambient s S T) : Verifier (unifSpec + ambient) s S T :=
   V.liftWorld (ambient := unifSpec + ambient) inferInstance
 
-/-- The lifted decision is the lifted computation of the original decision. -/
-theorem Verifier.run_decide_liftAmbient {ι : Type} {ambient : OracleSpec.{0, 0} ι}
-    {s : ProtocolSpec} {S : Type} {T : Path s → Type} (V : Verifier ambient s S T) (stmt : S)
-    (p : Path s) (v : PlainView s p) :
-    (V.liftAmbient.decide stmt p v).run = liftComp (V.decide stmt p v).run (unifSpec + ambient) :=
+/-- The lifted decision on a transcript is the lifted computation of the original decision. -/
+theorem Verifier.run_verify_liftAmbient {ι : Type} {ambient : OracleSpec.{0, 0} ι}
+    {s : ProtocolSpec} {S T : Type} (V : Verifier ambient s S T) (stmt : S) (tr : Transcript s) :
+    (V.liftAmbient.verify stmt tr).run = liftComp (V.verify stmt tr).run (unifSpec + ambient) :=
   rfl
 
 end Interactive
