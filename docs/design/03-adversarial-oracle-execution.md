@@ -313,8 +313,8 @@ and a path of prover messages. A key holds no earlier challenge values, and the 
 choose them as part of a prefix: completion reads them from the oracle. The game adds no salt of
 its own, and is an unsalted tree variant of the salted games of the
 [SNARGs book](../kb/papers/ChiesaYogev2024.md). A protocol can carry salt in its prover messages,
-and the salt is then part of every later key. The former game with an independent salt prefix
-per round has no dedicated theorem now. The adversary's budget `Q` bounds the queries that a
+and the salt is then part of every later key. The former game with a separate prover-chosen salt
+field per round has no dedicated theorem now. The adversary's budget `Q` bounds the queries that a
 counting predicate selects. The theorems require the predicate to count every keyed query,
 repeats included, and it may count coin or world queries too. The adversary's private coins are
 queries inside the game.

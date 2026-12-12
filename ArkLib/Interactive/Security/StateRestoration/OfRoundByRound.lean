@@ -15,9 +15,15 @@ This is the third file in the reading order of the `StateRestoration` folder, af
 `Notions`. It proves the main theorems for the unsalted tree variant of the state-restoration
 games of [ChiesaYogev2024, v1.2, Definitions 13.2.1–13.2.3] and [CO25, Definitions 3.12–3.14],
 where the prover chooses its input after querying the oracle. The cited games key challenges by
-prefixes that include prover-chosen salts. This game adds no salt, and two moves that differ only
-in salt share one cache entry unless the protocol carries the salt in its prover messages. The
-overview in `Game` compares the two games and their extractors.
+prefixes that include a separate prover-chosen salt field per round. This game adds no salt, and
+two moves that differ only in salt share one cache entry unless the protocol carries the salt in
+its prover messages. The overview in `Game` compares the two games and their extractors.
+
+Both implications hold for the same world implementation and uniform challenge sampler. The
+round-by-round premises use `world.impl` and `challengeQueryImpl`, which samples each challenge
+uniformly. The conclusions use `Verifier.srModel`, which runs the game with the same world and a
+challenge oracle that starts from an empty cache and samples uniformly on a cache miss. No
+theorem here starts from a round-by-round bound under another challenge distribution.
 
 The error bound adds the supremum of the completion path sums to `Q` times the supremum of the
 node errors. With at most `k` challenges per path and node errors at most `e`, the error is at

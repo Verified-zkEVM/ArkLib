@@ -58,15 +58,15 @@ scheme or its compiler theorem has been formalized.
   #1421 deleted the averaged variant.
 - [Interaction-layer round-by-round security](../../../ArkLib/Interactive/Security/RoundByRound/KnowledgeSoundness.lean):
   `KnowledgeStateFunction` and `rbrKnowledgeSoundness`, with witness carriers that read the whole
-  prefix. The salted state-restoration game of Definitions B.1 and B.2 has no dedicated
-  counterpart. The fixed-round module that modeled salted moves was removed on December 12,
-  2026. It used the backward extraction of Construction B.5 and proved, for its own game, the
-  probability bound that corresponds to Theorem B.4, but not the theorem's bound on extraction
-  time. The
+  prefix. The salted state-restoration game of Definitions B.1 and B.2, with a separate
+  prover-chosen salt field per round, has no dedicated counterpart. The fixed-round module that
+  modeled salted moves was removed on December 12, 2026. It used the backward extraction of
+  Construction B.5 and proved, for its own game, the probability bound that corresponds to
+  Theorem B.4, but not the theorem's bound on extraction time. The
   [state-restoration game][bcfw-sr-game] on arbitrary protocol specs adds no salt of its own. A
   protocol can carry a salt in its prover messages, and the salt is then part of every later key,
-  but no theorem treats an independent salt per round. For this tree variant of the game,
-  `Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness_uniform` in
+  but no theorem treats a separate prover-chosen salt field per round. For this tree variant of
+  the game, `Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness_uniform` in
   [`OfRoundByRound.lean`][bcfw-sr-thm] proves the error bound of Theorem B.4, without its
   extraction time. It is not a proved
   specialization of the paper's experiment. With the named extractor

@@ -21,31 +21,38 @@ challenge oracle, keyed by an input statement and a challenge node (`keyedChalle
 query any node, for any input, in any order, between its private coins and world queries. It then
 commits to one input statement, one path of prover messages and an output (`SRProver`).
 Completion reads the challenges on that path from the same oracle (`complete`), and the verifier
-decides on the completed transcript (`srGame`). The oracle answers a repeated query from its
-cache: a prover that restores an earlier state sees the same challenge again. A straight-line
-extractor (`SRExtractor`) sees the completed run and both public query logs.
+decides on the completed transcript (`srGame`). `srGame` is an oracle program over private coins,
+the world and the challenge oracle. `Verifier.srModel` runs it with the caller's world
+implementation and a challenge oracle that starts from an empty cache and, on a cache miss,
+samples a uniform answer with the challenge type's sampler (`StatefulOracle.cached`). The oracle
+answers a repeated query from its cache: a prover that restores an earlier state sees the same
+challenge again. A straight-line extractor (`SRExtractor`) sees the completed run and both public
+query logs.
 
 ## Paper map
 
 `srGame` is an unsalted tree variant of the state-restoration games of
 [ChiesaYogev2024, v1.2, Definitions 13.2.1 and 23.2.1] (IPs and IOPs) and
-[CO25, Definitions 3.12–3.14]. The cited games key each challenge by a prefix that includes
-salts chosen by the prover. There, two moves that differ only in salt can receive different
-answers. This game adds no salt: a key is an input statement and a challenge node. Two moves that
-differ only in salt share one cache entry unless the protocol carries the salt in its prover
-messages. Intuitively, for a protocol with a fixed number of rounds and empty salts, the keys of
-the cited games and of this game correspond one to one. No result here proves that
-specialization.
+[CO25, Definitions 3.12–3.14]. The cited games key each challenge by a prefix that includes a
+separate prover-chosen salt field per round. The prover may reuse a salt or choose it from earlier
+answers. There, two moves that differ only in salt can receive different answers. This game adds
+no salt: a key is an input statement and a challenge node. At a fixed input and fixed preceding
+prover messages, a salt outside the messages cannot change the key. A protocol can instead encode
+the salt in a prover message, and the salt then changes every later key. Intuitively, for the
+alternating tree of the cited protocol's messages and challenges, with the same inputs and
+alphabets and empty salts, the keys of the cited games and of this game correspond one to one.
+No result here proves that specialization.
 
 * `Notions` states soundness and knowledge soundness for this game, following
   [ChiesaYogev2024, v1.2, Definitions 13.2.1–13.2.3] and [CO25, Definitions 3.12–3.14]. The
   extractors differ. The book fixes one time-bounded extractor for all salt sizes, instance
-  bounds, query budgets and provers. `Verifier.srKnowledgeSoundness` allows a different extractor
-  at each budget, places no time bound on it, and gives it the completed view, the converted
-  output witness and both query logs.
+  bounds, query budgets and deterministic provers. `Verifier.srKnowledgeSoundness` allows a
+  different extractor at each budget, places no time bound on it, and gives it the completed
+  view, the converted output witness and both query logs.
 * `OfRoundByRound` proves that round-by-round soundness implies state-restoration soundness, and
-  the same for knowledge soundness, with the round-by-round argument of [CCHLRRW19]. For a fixed
-  number of rounds its error bounds have the form of those of
+  the same for knowledge soundness, with the round-by-round argument of [CCHLRRW19]. The
+  round-by-round premise uses the game's world implementation and the uniform challenge sampler.
+  For a fixed number of rounds the error bounds have the form of those of
   [ChiesaYogev2024, v1.2, Theorems 31.2.1 and 31.3.1] with `t = Q`. The bounds correspond, but
   no result here derives the cited theorems from them. The deterministic extractor of
   `Verifier.srKnowledgeSoundnessWith_of_rbrKnowledgeSoundness_of_factors` has the
@@ -56,14 +63,16 @@ specialization.
 
 ## Main theorem
 
-Let the verifier be round-by-round sound with error `ε c` at each challenge node `c`. Let the
+Let the verifier be round-by-round sound with error `ε c` at each challenge node `c`, for the
+game's world implementation and the uniform challenge sampler `challengeQueryImpl`. Let the
 prover make at most `Q` keyed queries. Then the probability that the verifier accepts a false
 input with an output in the output language is at most `Q · ⨆ c, ε c` plus the supremum over
 paths of `∑ ε c` over the challenge nodes on the path (`Verifier.srSoundness_of_rbrSoundness`).
 If every node error is at most `e` and every path has at most `k` challenges, this bound is at
 most `(Q + k) · e` (`srError_le_uniform`).
 
-Round-by-round knowledge soundness gives the same bound for knowledge soundness
+Round-by-round knowledge soundness, for the same world implementation and challenge sampler,
+gives the same bound for knowledge soundness
 (`Verifier.srKnowledgeSoundness_of_rbrKnowledgeSoundness`) under one more premise. Three maps act
 on the prover's output. The optional payload reader `witness` reads a decoded witness from the
 prover's payload. `readWitness` converts a decoded witness into the extractor's witness type
@@ -100,7 +109,7 @@ classical cached experiment (`Verifier.experiment_srGame_ofProverStrategy`).
 
 * The game adds no salt of its own: a key is an input statement and a challenge node. A protocol
   can carry salt in its prover messages, and the salt is then part of every later node. The
-  former game with an independent salt prefix per round has no dedicated theorem here.
+  former game with a separate prover-chosen salt field per round has no dedicated theorem here.
 * Oracle verifiers enter through their plain image `OracleVerifier.toPlain`.
 * Measured extraction, which bounds the extractor's cost, is not ported to this game.
 
