@@ -6,6 +6,7 @@ Authors: Yuxi Zheng, Chung Thai Nguyen, Michele Orrù
 module
 
 public import VCVio.OracleComp.SimSemantics.StateT.Measure
+import VCVio.ProgramLogic.Tactics.Unary.Pvcgen
 
 /-!
 # Shared security-game execution
@@ -51,17 +52,7 @@ theorem run_eq_runOption (init : ProbComp σ) (impl : QueryImpl spec (StateT σ 
         let v ← verify a
         return readout a v : OptionT (OracleComp spec) O).run).run' (← init)) := by
   unfold run
-  congr 1
-  funext st
-  congr 1
-  congr 1
-  simp only [OptionT.run_bind, OptionT.run_monadLift,
-    Option.elimM, bind_map_left, Option.elim_some, OptionT.run_pure]
-  congr 1
-  funext a
-  congr 1
-  funext out
-  cases out <;> rfl
+  pvcgen
 
 /-- Run the extractor in the final shared state with explicitly supplied oracle permissions.
 Retain failure as an optional witness in the outcome. -/
@@ -85,23 +76,9 @@ theorem prEvent_runWithExtractor_eq
     (h : ∀ a v w, bad (readout a v w) ↔ base a v) :
     Pr{let out ← runWithExtractor init impl extractorImpl adversary verify extract readout}[
       bad out] = prEvent (run init impl adversary verify base) := by
-  have bindCongr {α : Type} (p : ProbComp α) (f g : α → ProbComp Prop)
-      (hfg : ∀ a, prEvent (f a) = prEvent (g a)) :
-      prEvent (p >>= f) = prEvent (p >>= g) := by
-    simpa only [id_map] using prEvent_bind_congr p f g id id
-      (fun a => by simpa only [id_map] using hfg a)
-  simp only [runWithExtractor, run, execute, simulateQ_bind, simulateQ_pure,
-    StateT.run'_eq, StateT.run_bind, StateT.run_pure, map_bind, bind_assoc, pure_bind, map_pure]
-  apply bindCongr
-  intro st
-  apply bindCongr
-  rintro ⟨a, st⟩
-  apply bindCongr
-  rintro ⟨v, st⟩
-  simp only [h]
-  simpa only [map_eq_pure_bind, bind_assoc, pure_bind, id_eq, bind_pure] using
-    (EvalDistEq.map_const ((simulateQ extractorImpl (extract a v).run).run st)
-      (base a v)).prEvent_eq id
+  simp only [runWithExtractor, run, execute, simulateQ_bind, simulateQ_pure, StateT.run'_eq,
+    StateT.run_bind, StateT.run_pure, map_bind, bind_assoc, pure_bind, map_pure, h]
+  pvcgen
 
 /-- Bound a failure event for each admissible adversary. Admissibility does not truncate runs. -/
 def Bounded {Adv : Type*} (admissible : Adv → Prop) (experiment : Adv → ProbComp O)

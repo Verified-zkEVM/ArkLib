@@ -5,6 +5,7 @@ Authors: ArkLib Contributors
 -/
 
 import ArkLib.OracleReduction.Composition.Sequential.GuardedCompleteness
+import VCVio.ProgramLogic.Tactics.Unary.Pvcgen
 
 /-!
 # Quantitative guarded composition with genuine rejection
@@ -92,11 +93,7 @@ theorem rejection_probability (stmt : ℕ) (s : σ) :
       (1 / 4 : ℝ≥0∞) := by
   rw [simulated_run]
   simp only [bind_pure_comp, guardedForm, bne_eq_false_iff_eq]
-  change Pr{let c ← $ᵗ (Fin 4)}[c = 0] = _
-  rw [SampleableType.prEvent_uniformSample]
-  have hcard : (Finset.univ.filter fun c : Fin 4 => c = 0).card = 1 := by decide
-  simp only [hcard, Fintype.card_fin]
-  norm_num
+  pvcgen
 
 /-- Each component is complete with error one quarter from every deterministic oracle state. -/
 theorem stage_completeness (s : σ) :

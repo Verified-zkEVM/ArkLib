@@ -8,6 +8,7 @@ import ArkLibTest.Interactive.Oracle.HiddenBitFixture
 import ArkLibTest.Interactive.Support
 import VCVio.OracleComp.QueryTracking.QueryBound.Simulation
 import VCVio.OracleComp.EvalDist.AnswerMeasure
+import VCVio.ProgramLogic.Tactics.Unary.Pvcgen
 
 /-! Access certificates for the hidden-bit composition of
 `ArkLibTest.Interactive.Oracle.HiddenBitFixture`. The prefix exports its input oracle and its
@@ -164,16 +165,7 @@ theorem guess_success (guess : Bool) (secret : Nat) :
   have mass := congrArg (fun program : OracleComp coinSpec (Option (Bool × Bool)) =>
     Pr{let pair ← program}[pair.map (fun pair : Bool × Bool => pair.1 = pair.2) = some True])
     (guess_answers guess secret)
-  simp only [prEvent_map] at mass
-  refine mass.trans ?_
-  simp only [Option.map_some, Option.some.injEq]
-  rw [prEvent_eq_evalDist_of_discrete,
-    OracleComp.evalDist_liftM_query_apply (spec := coinSpec) () MeasurableSet.of_discrete]
-  have event : {hidden : Bool | (guess = hidden) = True} = {guess} := by
-    ext hidden
-    simp only [Set.mem_ofPred_eq, Set.mem_singleton_iff, eq_iff_iff, true_iff, eq_comm]
-  rw [event, OracleSpec.UniformAnswerMeasure.toMeasure_singleton]
-  rfl
+  pvcgen
 
 /-- The query-informed prover's actual output-oracle answer matches the target with probability
 one; bundle access alone does not imply the fixed-guess half bound. -/

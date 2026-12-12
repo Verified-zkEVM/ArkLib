@@ -10,6 +10,7 @@ import ArkLibTest.Interactive.Oracle.HiddenBitFixture
 import VCVio.OracleComp.EvalDist.AnswerMeasure
 import VCVio.OracleComp.QueryTracking.CostModel.Simulation
 import VCVio.OracleComp.QueryTracking.QueryBound.Simulation
+import VCVio.ProgramLogic.Tactics.Unary.Pvcgen
 
 /-!
 # Guessing a hidden runtime bit
@@ -127,14 +128,7 @@ theorem guess_success (guess : Bool) (secret : Nat) :
   simp only [prEvent_map, Answer, Option.map_map, Function.comp_def] at mass
   convert mass.trans ?_ using 1
   · rfl
-  · simp only [Option.map_some, Option.some.injEq]
-    rw [prEvent_eq_evalDist_of_discrete,
-      OracleComp.evalDist_liftM_query_apply (spec := coinSpec) () MeasurableSet.of_discrete]
-    have event : {hidden : Bool | (guess = hidden) = True} = {guess} := by
-      ext hidden
-      simp only [Set.mem_ofPred_eq, Set.mem_singleton_iff, eq_iff_iff, true_iff, eq_comm]
-    rw [event, OracleSpec.UniformAnswerMeasure.toMeasure_singleton]
-    rfl
+  pvcgen
 
 /-- Run results carry the discrete measurable space. -/
 local instance : MeasurableSpace (StatefulOracle.RunResult bitRuntime Boundary) := ⊤
@@ -374,13 +368,7 @@ theorem guess_match_probability (guess : Bool) (secret : Nat) :
       guess = b.state.1] = Pr{let hidden ← (coinSpec.query () : OracleComp coinSpec Bool)}[
       guess = hidden] := by
     rw [← prefix_hidden guess secret, prEvent_map]
-  rw [hidden, prEvent_eq_evalDist_of_discrete,
-    OracleComp.evalDist_liftM_query_apply (spec := coinSpec) () MeasurableSet.of_discrete]
-  have event : {hidden : Bool | guess = hidden} = {guess} := by
-    ext hidden
-    simp only [Set.mem_ofPred_eq, Set.mem_singleton_iff, eq_comm]
-  rw [event, OracleSpec.UniformAnswerMeasure.toMeasure_singleton]
-  rfl
+  pvcgen
 
 /-- The boundary-dependent error `1` on a matching hidden bit and `0` otherwise integrates to
 `1/2` over the prefix boundary. -/

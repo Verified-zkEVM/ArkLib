@@ -8,6 +8,7 @@ module
 public import ArkLib.OracleReduction.Composition.Sequential.Append.ProverSplit
 public import ArkLib.OracleReduction.Security.KnowledgeSoundnessRun
 public import ArkLib.OracleReduction.Security.ChallengePresampling
+import VCVio.ProgramLogic.Tactics.Unary.Pvcgen
 
 /-!
 # Extractors and adversaries for ordinary composition
@@ -195,19 +196,7 @@ theorem append_prefix_bad_le (G : V₁.GuardedForm)
     obtain ⟨hc, w₂, hw₂, hfail, hrel⟩ := hr
     have he : e₂ (G.out stmt z.1.1) r.1.2.2 r.1.1 = some w₂ := hw₂
     simpa only [he, Option.getD_some] using And.intro hc (And.intro hfail hrel)
-  · have hz : Pr{let r ← (do
-        let s ← init
-        let z ← (simulateQ (impl.addLift challengeQueryImpl : QueryImpl _ (StateT σ ProbComp))
-          ((P.appendPrefix (G.out stmt)).run stmt aux)).run s
-        let r ← (simulateQ (impl.addLift challengeQueryImpl : QueryImpl _ (StateT σ ProbComp))
-          ((P.appendSuffix (Stmt₂ := Stmt₂)).run (G.out stmt z.1.1) z.1.2.2)).run z.2
-        pure (z, r))}[
-          prefixBad r] = 0 := by
-      apply prEvent_eq_zero_of_forall_not
-      rintro r ⟨_, w₂, _⟩
-      exact hW ⟨w₂⟩
-    rw [hz]
-    exact bot_le
+  pvcgen
 
 end Verifier.GuardedForm
 

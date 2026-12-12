@@ -7,6 +7,7 @@ module
 
 public import ArkLib.Interactive.Oracle.ToPlain
 public import ArkLib.Interactive.Security.Model
+import VCVio.ProgramLogic.Tactics.Unary.Pvcgen
 
 /-!
 # Soundness
@@ -276,11 +277,7 @@ theorem Verifier.validAcceptance_iff_support {ι σ : Type} {StmtIn : Type}
   unfold Verifier.validAcceptance
   simp only [← prEvent_eq_evalDist _ _ measurable_from_top, prEvent_pos_iff,
     StateT.run'_eq, _root_.support_map, Set.mem_image]
-  constructor
-  · rintro ⟨state, v, ⟨⟨result, final⟩, hr, rfl⟩, t, rfl, ht⟩
-    exact ⟨state, t, final, hr, ht⟩
-  · rintro ⟨state, t, final, hr, ht⟩
-    exact ⟨state, some t, ⟨(some t, final), hr, rfl⟩, t, rfl, ht⟩
+  pvcgen
 
 /-- `validAcceptance` is `validAcceptanceUsing` run from some ambient state. -/
 theorem Verifier.validAcceptance_iff_validAcceptanceUsing {ι σ : Type} {StmtIn : Type}

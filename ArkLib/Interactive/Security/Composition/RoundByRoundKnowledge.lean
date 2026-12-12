@@ -6,6 +6,7 @@ Authors: Quang Dao
 module
 
 public import ArkLib.Interactive.Security.Composition.KnowledgeStateFunction
+import VCVio.ProgramLogic.Tactics.Unary.Pvcgen
 
 /-!
 # Composing round-by-round knowledge bounds
@@ -688,12 +689,7 @@ theorem Verifier.rbrKnowledgeSoundness_append_of_pure_prefix {ι σ : Type} [Non
       (combinePrefixDraw (m := fun _ => ℝ≥0∞) plainRoles protocol₁ protocol₂ ε₁ ε₂) := by
   apply Verifier.rbrKnowledgeSoundness_append_prefix V₁ V₂ impl mid _ midWitness outWitness
     h₁ h₂ glue hout
-  intro stmt tr state t final h
-  rw [decision] at h
-  simp only [OptionT.run_pure, simulateQ_pure, StateT.run_pure, _root_.support_pure,
-    Set.mem_singleton_iff,
-    Prod.mk.injEq, Option.some.injEq] at h
-  exact h.1
+  pvcgen
 
 /-- `Verifier.rbrKnowledgeSoundness_append_prefix` for draws and errors indexed by challenge
 node: the composite draw and error are `combineDraw` of the stage draws and errors. -/

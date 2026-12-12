@@ -12,6 +12,7 @@ public import VCVio.OracleComp.QueryTracking.QueryBound.Simulation
 public import VCVio.OracleComp.QueryTracking.QueryLog
 public import VCVio.OracleComp.SimSemantics.OptionT.Basic
 import VCVio.OracleComp.Constructions.SampleableType.Measure
+import VCVio.ProgramLogic.Tactics.Unary.Pvcgen
 
 /-!
 # Private coins and public-query interfaces
@@ -401,10 +402,7 @@ theorem simulateQ_add_add_liftComp_right {m : Type → Type} [Monad m] [LawfulMo
     simulateQ (hc + (ha + hb)) (liftComp p (c + (a + b))) = simulateQ ha p := by
   rw [liftComp_def]
   apply QueryImpl.simulateQ_simulateQ_eq_of_apply
-  intro q
-  change simulateQ _ (liftM ((c + (a + b)).query (.inr (.inl q)))) = _
-  rw [simulateQ_spec_query]
-  rfl
+  pvcgen
 
 end OracleComp
 

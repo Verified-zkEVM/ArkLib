@@ -7,6 +7,7 @@ Authors: Quang Dao
 import ArkLib.Data.Polynomial.FiniteDomainQuotient
 import Mathlib.FieldTheory.Finite.Basic
 import Mathlib.Tactic.NormNum
+import VCVio.ProgramLogic.Tactics.Unary.Pvcgen
 
 /-!
 # Finite-domain quotient acceptance tests
@@ -56,11 +57,7 @@ example :
 /-- The same check accepts exactly one of the five possible challenges. -/
 example : Pr{let x ← $ᵗ (ZMod 5)}[(X : (ZMod 5)[X]).eval x = 0] =
     (1 / 5 : ℝ≥0∞) := by
-  simp only [eval_X]
-  rw [SampleableType.prEvent_uniformSample]
-  have hc : (Finset.univ.filter (fun x : ZMod 5 => x = 0)).card = 1 := by decide
-  rw [hc]
-  norm_num
+  pvcgen
 
 /-- Without the cardinality condition, a constant quotient can leave a residual of degree two. -/
 example :
