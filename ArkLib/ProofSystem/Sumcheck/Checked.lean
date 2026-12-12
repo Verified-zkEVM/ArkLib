@@ -258,7 +258,7 @@ composes `sumcheck_rbrSoundness` and `FinalEval.finalCheck_rbrSoundness` with
 theorem checkedSumcheck_rbrSoundness (n : ℕ) :
     (Choreo.oracleVerifier (S.checkedSumcheck D E n)).rbrSoundness (S.language D n) Set.univ
       ⟨Choreo.uniformDraw (checkedSumcheckProtocolSpec R deg n)⟩
-        (checkedSumcheckRbrError R deg n) := by
+      (checkedSumcheckRbrError R deg n) := by
   have h := Choreo.rbrSoundness_bind (S.sumcheck D n) E.finalCheck (S.sumcheck_rbrSoundness D n)
     (E.finalCheck_rbrSoundness D)
   rw [checkedSumcheck_eq_bind, Choreo.uniformDraw_append, uniformDraw_done]
@@ -286,7 +286,7 @@ theorem checkedSumcheck_rbrKnowledgeSoundness (n : ℕ) :
     (Choreo.oracleVerifier (S.checkedSumcheck D E n)).rbrKnowledgeSoundnessOfNodes
       (fun c (_ : Unit) => c ∈ S.language D n) (fun _ _ out (_ : Unit) => out ∈ Set.univ)
       ⟨Choreo.uniformDraw (checkedSumcheckProtocolSpec R deg n)⟩
-        (checkedSumcheckRbrError R deg n) := by
+      (checkedSumcheckRbrError R deg n) := by
   have h := Choreo.rbrKnowledgeSoundness_bind (S.sumcheck D n) E.finalCheck
     (S.sumcheck_rbrKnowledgeSoundness D n)
     (Choreo.rbrKnowledgeSoundness_of_rbrSoundness (E.finalCheck_rbrSoundness D))

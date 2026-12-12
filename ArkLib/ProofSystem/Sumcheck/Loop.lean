@@ -210,8 +210,8 @@ theorem sumcheckTarget_succ (n : ℕ) (t : R)
 
 /-- Every path of one round meets its one challenge: the sum of a constant `e` over the challenges
 on a path is at most `e`. -/
-theorem sum_challengeNodesOn_roundProtocolSpec_le (e : ℝ≥0∞) (path : Path
-    (roundProtocolSpec R deg)) :
+theorem sum_challengeNodesOn_roundProtocolSpec_le (e : ℝ≥0∞)
+    (path : Path (roundProtocolSpec R deg)) :
     ∑ c ∈ challengeNodesOn oracleRoles (roundProtocolSpec R deg) path, (fun _ => e) c ≤ e := by
   rcases path with ⟨_, _, ⟨⟩⟩
   rw [sum_challengeNodesOn_sender (h := rfl), sum_challengeNodesOn_receiver (h := rfl),
@@ -257,12 +257,12 @@ section Loop
 
 variable [Nontrivial R]
 
-/-- **The `n`-round Sum-check over the summand `S`**, from claims with `n` variables left
-to claims with none. It runs `S.round D k W` for `k = n - 1, …, 0`, and each round draws its
-challenge from `R`. The prover's private state has type `W`, which defaults to `Unit`, and every
-round passes it on. The lines after the loop pass the final claim and its oracles on unchanged:
-the loop does not check the final claim. The `input` line after the loop names the oracles at the
-end of the loop, those of the claim with no variables left, `S.Oracle 0`. -/
+/-- **The `n`-round Sum-check over the summand `S`**, from claims with `n` variables left to claims
+with none. It runs `S.round D k W` for `k = n - 1, …, 0`, and each round draws its challenge from
+`R`. The prover's private state has type `W`, which defaults to `Unit`, and every round passes it
+on. The lines after the loop pass the final claim and its oracles on unchanged: the loop does not
+check the final claim. The `input` line after the loop names the oracles at the end of the loop,
+those of the claim with no variables left, `S.Oracle 0`. -/
 def sumcheck (n : ℕ) (W : Type := Unit) :
     Choreo.OracleScript (R × S.Stmt n) (S.Oracle n) (R × S.Stmt 0) (S.Oracle 0)
       (sumcheckProtocolSpec R deg n) W W :=
@@ -439,8 +439,8 @@ theorem output_sumcheck_eq_of_verifyWith_eq_some {n : ℕ} {W : Type} {c : R × 
     {o : (S.Oracle n).Data} {tr : OracleTranscript (sumcheckProtocolSpec R deg n)}
     {out : R × S.Stmt 0}
     (h : (Choreo.oracleVerifier (S.sumcheck D n W)).verifyWith c
-      (toView (sumcheckProtocolSpec R deg n) tr) (o, viewMessages
-        (sumcheckProtocolSpec R deg n) tr) =
+      (toView (sumcheckProtocolSpec R deg n) tr)
+      (o, viewMessages (sumcheckProtocolSpec R deg n) tr) =
         some out) :
     out = (sumcheckTarget R deg n c.1 tr, S.fixStmts (sumcheckChallenges R deg n tr) c.2) := by
   rw [Choreo.oracleVerifier_verifyWith_eq_some_iff] at h

@@ -445,8 +445,7 @@ theorem fold_sDomainPoint (hb : ∀ j : Fin d, β j = β' j) (h : ℓ + R < d) (
 /-- **The iterated fold is the legacy `iteratedFold`**. Let `g` be a
 function on `S⁽ⁱ⁾`. The new `iteratedFoldFiber` of the values of `g` on the fiber of `v` over `m`
 levels from `i` is the legacy `iteratedFold` of `g` by the same challenges, at the point of `v` in
-`S⁽ⁱ⁺ᵐ⁾`. The proof is by induction on `m`, through `iteratedFold_first` and
-`fold_sDomainPoint`. -/
+`S⁽ⁱ⁺ᵐ⁾`. The proof is by induction on `m`, through `iteratedFold_first` and `fold_sDomainPoint`. -/
 theorem iteratedFoldFiber_sDomainPoint (hb : ∀ j : Fin d, β j = β' j) (h : ℓ + R < d)
     (v : Fin (ℓ + R) → Fin 2) :
     ∀ (m : ℕ) (i dest : Fin d) (hd : (dest : ℕ) = i + m) (hle : (dest : ℕ) ≤ ℓ)

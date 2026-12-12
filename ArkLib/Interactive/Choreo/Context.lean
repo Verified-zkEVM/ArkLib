@@ -603,12 +603,10 @@ def roles : (m : Mode) → PFunctor.Lens m.Poly rolePoly0
 abbrev Tree (m : Mode) : Type 1 := FreeM m.Poly Unit
 
 /-- Lean infers the mode `.oracle` from an `OracleProtocolSpec` where it expects a `Tree m`.
-Unifying
-`Tree ?m` with `OracleProtocolSpec` would otherwise fail: it reduces to
+Unifying `Tree ?m` with `OracleProtocolSpec` would otherwise fail: it reduces to
 `Mode.Poly ?m =?= OraclePoly`, and Lean cannot see that only `.oracle` solves it. With this hint, a
-family
-`fun i => p i : ℕ → OracleProtocolSpec` fills an argument of type `ℕ → m.Tree` before anything else
-fixes `m`, as in the `protocol` clause of a `repeat` line. -/
+family `fun i => p i : ℕ → OracleProtocolSpec` fills an argument of type `ℕ → m.Tree` before
+anything else fixes `m`, as in the `protocol` clause of a `repeat` line. -/
 unif_hint treeOracle (m : Mode) where
   m =?= Mode.oracle
   ⊢ Tree m =?= OracleProtocolSpec

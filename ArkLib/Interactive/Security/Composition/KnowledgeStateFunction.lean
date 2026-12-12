@@ -225,8 +225,8 @@ def appendViewPrefixSampler {m : Type → Type} [Monad m] (protocol₁ : OracleP
 
 /-- Appending view samplers is sampling with the combined view draw read through the view. -/
 theorem appendViewPrefixSampler_eq_combineViewPrefixDraw {m : Type → Type} [Monad m]
-    [LawfulMonad m] (protocol₁ : OracleProtocolSpec) (protocol₂ : Path protocol₁ →
-      OracleProtocolSpec)
+    [LawfulMonad m] (protocol₁ : OracleProtocolSpec)
+    (protocol₂ : Path protocol₁ → OracleProtocolSpec)
     (draw₁ : PrefixDraw viewRoles m protocol₁)
     (draw₂ : (view₁ : ViewTranscript protocol₁) → PrefixDraw viewRoles m (protocol₂ view₁.path)) :
     appendViewPrefixSampler protocol₁ protocol₂ draw₁ draw₂ =

@@ -814,10 +814,10 @@ theorem prEvent_runPrefixChallenges_le {m : Type → Type v} [Monad m] [LawfulMo
 /-- A state function bounds soundness against prefix-dependent challenge programs. On a
 statement outside the input language, `ev` has probability at most the supremum of the
 summed node errors over paths of the protocol spec. The final continuation `k` is explicit and may
-fail. The premise `final` requires
-the state function's acceptance predicate only when the final event has positive probability.
-`Verifier.soundnessUsing_of_localSoundness` proves the same link from a plain verifier's decision
-for runs with node-indexed challenges, through `prEvent_run_state_le_of_local`. -/
+fail. The premise `final` requires the state function's acceptance predicate only when the final
+event has positive probability. `Verifier.soundnessUsing_of_localSoundness` proves the same link
+from a plain verifier's decision for runs with node-indexed challenges, through
+`prEvent_run_state_le_of_local`. -/
 theorem prEvent_runPrefixChallenges_soundness {m : Type → Type v}
     [Monad m] [LawfulMonad m] [EvalDistSemantics m] [LawfulEvalDistSemantics m]
     {ι β : Type} {spec : OracleSpec ι} {protocol : FreeM P PUnit} {StmtIn : Type}

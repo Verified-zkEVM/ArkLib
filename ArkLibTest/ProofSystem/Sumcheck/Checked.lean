@@ -184,8 +184,8 @@ def runZeroCheckBlock (p : Input F 2 2) (τ : Fin 2 → F) : Bool :=
 /-! ### Security -/
 
 /-- Perfect completeness of the loop with two rounds over plain Sum-check. -/
-example (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles
-    (sumcheckProtocolSpec F 1 2))) :
+example (oracle : StatefulOracle unifSpec
+    (challengeSpec oracleRoles (sumcheckProtocolSpec F 1 2))) :
     (Choreo.oracleReduction (S.sumcheck D 2)).completeness oracle
       {q | q.1 ∈ S.language D 2} {q | q.1 ∈ S.language D 0} 0 :=
   S.sumcheck_completeness_top D 2 oracle

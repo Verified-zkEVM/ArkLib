@@ -131,8 +131,8 @@ theorem blockKnowledgeError_le (b : ℕ) (c : ChallengeNode oracleRoles (blockPr
 
 /-- The error of the last block `k` at every challenge is at most the round error
 `2 / |L| + 2 ^ (ℓ + R - ϑ(k + 1)) / |L|`. -/
-theorem finalBlockKnowledgeError_le (k : ℕ) (c : ChallengeNode oracleRoles
-    (finalProtocolSpec L ϑ)) :
+theorem finalBlockKnowledgeError_le (k : ℕ)
+    (c : ChallengeNode oracleRoles (finalProtocolSpec L ϑ)) :
     finalBlockKnowledgeError L ℓ R ϑ k c ≤
       2 / Fintype.card L + 2 ^ (ℓ + R - ϑ * (k + 1)) / Fintype.card L :=
   repeatNodes_le ϑ _ _ _ (fun _ _ => le_rfl) (fun _ => bot_le) c

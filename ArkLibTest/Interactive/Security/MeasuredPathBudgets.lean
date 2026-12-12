@@ -349,8 +349,8 @@ def orderedProgram {A : Type} (g : A → Nat) :
       addProgram_costAtMost_one _⟩
 
 /-- The state function whose step at depth `k` is `orderedMap k`. -/
-def orderedState := natState orderedProtocolSpec (fun pathPrefix w =>
-    orderedMap pathPrefix.length w)
+def orderedState := natState orderedProtocolSpec
+    (fun pathPrefix w => orderedMap pathPrefix.length w)
 
 /-- The stage programs of `orderedState`. -/
 def orderedStages : orderedState.MeasuredStages Nat where

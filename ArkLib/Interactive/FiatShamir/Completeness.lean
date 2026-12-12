@@ -30,8 +30,8 @@ compiled run starts with an empty statement-keyed cache. The output relation is 
 output relation. The one-message protocol has no challenge nodes
 of its own. -/
 theorem Reduction.fiatShamir_completeness
-    {ι : Type} {ambient : OracleSpec ι} {protocol : ProtocolSpec} {StmtIn WitIn StmtOut WitOut :
-      Type}
+    {ι : Type} {ambient : OracleSpec ι} {protocol : ProtocolSpec}
+    {StmtIn WitIn StmtOut WitOut : Type}
     [DecidableEq StmtIn] [DecidableEq (ChallengeNode plainRoles protocol)]
     [∀ q, SampleableType (challengeSpec plainRoles protocol q)]
     (R : Reduction ambient protocol StmtIn WitIn StmtOut WitOut) (world : StatefulOracle

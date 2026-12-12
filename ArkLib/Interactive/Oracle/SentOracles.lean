@@ -94,8 +94,7 @@ def SentOracleMessageIndex :
 
 /-- The type of the oracle message at a sent index. -/
 def SentOracleMessage : {protocol : OracleProtocolSpec} →
-    (h : PartialTranscript oracleRoles protocol) →
-    SentOracleMessageIndex h → Type
+    (h : PartialTranscript oracleRoles protocol) → SentOracleMessageIndex h → Type
   | .pure _, _, i => i.elim
   | .liftBind _ _, none, i => i.elim
   | .liftBind (.message _) _, some ⟨_, tail⟩, i => SentOracleMessage tail i
@@ -212,9 +211,9 @@ def lift : {protocol : OracleProtocolSpec} → {h k : PartialTranscript oracleRo
     .inr (lift (h := h) (k := k) tail i)
 
 /-- Including a sent oracle message keeps its node name. -/
-theorem node_lift : {protocol : OracleProtocolSpec} → {h k : PartialTranscript oracleRoles protocol}
-    →
-    (e : Le h k) → (i : SentOracleMessageIndex h) → node k (lift e i) = node h i
+theorem node_lift : {protocol : OracleProtocolSpec} →
+    {h k : PartialTranscript oracleRoles protocol} → (e : Le h k) → (i : SentOracleMessageIndex h) →
+    node k (lift e i) = node h i
   | protocol, _, _, .empty _, i => by cases protocol <;> exact PEmpty.elim i
   | _, _, _, @Le.cons (.message X) next x h k tail, i =>
     congrArg (fun n : Node (next x) =>
@@ -267,8 +266,8 @@ theorem liftQuery_index : {protocol : OracleProtocolSpec} → {h k : PartialTran
     congrArg Sum.inr (liftQuery_index tail r)
 
 /-- An included query names exactly the node of the earlier sent oracle message. -/
-theorem liftQuery_node {protocol : OracleProtocolSpec} {h k : PartialTranscript oracleRoles
-    protocol}
+theorem liftQuery_node {protocol : OracleProtocolSpec}
+    {h k : PartialTranscript oracleRoles protocol}
     (e : Le h k) (r : (sentOracleMessageBundle h).Query) :
     SentOracleMessageIndex.node k (SentOracleMessageIndex.ofQuery k (liftQuery e r)) =
       SentOracleMessageIndex.node h (SentOracleMessageIndex.ofQuery h r) := by

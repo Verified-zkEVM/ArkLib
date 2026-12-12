@@ -261,8 +261,8 @@ theorem oracleCompleteness_iff (world : StatefulOracle unifSpec emptySpec0)
       (fun _ => (StmtOut × (∀ i, OStmtOut i)) × WitOut) (StmtOut × (∀ i, OStmtOut i))) := ⊤
     Interactive.completeness relIn relOut OutputJudgement.ofPair
         (fun stmt wit => 𝒟[(StatefulOracle.ofStateless
-            (oracleChallengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec :=
-              pSpec)))).experiment
+            (oracleChallengeImpl (_root_.ProtocolSpec.challengeQueryImpl
+              (pSpec := pSpec)))).experiment
           ((embedOracleVerifier R.verifier).run stmt.1 stmt.2
             (Generic.ProverStrategy.simulate (QueryImpl.empty (m := OracleComp unifSpec))
               (embedOracleProver R.prover stmt.1 stmt.2 wit)))]) ε ↔
@@ -274,16 +274,16 @@ theorem oracleCompleteness_iff (world : StatefulOracle unifSpec emptySpec0)
     (fun _ => (StmtOut × (∀ i, OStmtOut i)) × WitOut) (StmtOut × (∀ i, OStmtOut i))) := ⊤
   have hout : ∀ (stmt : StmtIn × (∀ i, OStmtIn i)) (wit : WitIn),
       𝒟[(StatefulOracle.ofStateless
-            (oracleChallengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec :=
-              pSpec)))).experiment
+            (oracleChallengeImpl (_root_.ProtocolSpec.challengeQueryImpl
+              (pSpec := pSpec)))).experiment
         ((embedOracleVerifier R.verifier).run stmt.1 stmt.2
           (Generic.ProverStrategy.simulate (QueryImpl.empty (m := OracleComp unifSpec))
             (embedOracleProver R.prover stmt.1 stmt.2 wit)))]
         {obs | (OutputJudgement.ofPair (roles := oracleRoles)
           (protocol := oracleProtocol pSpec)).honest relOut obs} =
       𝒟[(world.prod (.ofStateless
-          (plainChallengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec :=
-            pSpec))))).experiment
+          (plainChallengeImpl (_root_.ProtocolSpec.challengeQueryImpl
+            (pSpec := pSpec))))).experiment
         (liftComp ((embedVerifier R.verifier.toVerifier).run stmt
           (embedProver R.prover stmt wit)) _)]
         {obs | (OutputJudgement.ofPair (roles := plainRoles)
@@ -331,8 +331,8 @@ theorem oracleSoundness_iff [∀ i, SampleableType (pSpec.Challenge i)]
     (∀ ProverOut : OracleTranscript (oracleProtocol pSpec) → Type,
       ((embedOracleVerifier V).classicalModel (ProverOut := ProverOut)
           (.ofStateless
-            (oracleChallengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec :=
-              pSpec))))).soundness
+            (oracleChallengeImpl (_root_.ProtocolSpec.challengeQueryImpl
+              (pSpec := pSpec))))).soundness
         langIn langOut
         (fun obs => obs.2.2) ε) ↔
       (V.toVerifier.liftOracles (targetSpec := unifSpec + emptySpec0)).soundness

@@ -59,8 +59,8 @@ def oracleNoChallenge {X : Type} {I : OracleInterface X}
 def messageNoChallenge {X : Type}
     (c : ChallengeNode oracleRoles (OracleProtocolSpec.message X fun _ =>
       OracleProtocolSpec.done)) :
-    Id (challengeSpec oracleRoles (OracleProtocolSpec.message X fun _ =>
-      OracleProtocolSpec.done) c) :=
+    Id (challengeSpec oracleRoles (OracleProtocolSpec.message X fun _ => OracleProtocolSpec.done)
+      c) :=
   match c with
   | ⟨.inl ⟨⟩, h⟩ => nomatch h
   | ⟨.inr ⟨_, n⟩, _⟩ => n.elim
@@ -171,8 +171,8 @@ abbrev ProverOut : OracleTranscript (spartanProtocolSpec F pp) → Type :=
 /-- **A total output decoder.** It reads the prover's claim from its output, returns the output
 witness `()` on every accepted run, and passes `()` to the extractor. With this decoder the game
 calls the extractor on every accepting run. -/
-def unitDecoder : Extractor.OutputDecoder (roles := oracleRoles) (protocol :=
-    spartanProtocolSpec F pp)
+def unitDecoder : Extractor.OutputDecoder (roles := oracleRoles)
+    (protocol := spartanProtocolSpec F pp)
     (ProverOut := ProverOut) (WitOut := fun _ => Unit)
     (OracleVerifier.Output Unit OracleBundle.empty) Unit where
   claim _ out := some out.1

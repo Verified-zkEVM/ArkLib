@@ -21,8 +21,8 @@ Ordinary soundness follows from round-by-round soundness by the union bound
 supremum, over the paths of the protocol spec, of the sum of the errors of the challenge nodes on
 the path. The supremum need not be attained by any path. A challenge node records the public
 messages before it, so two paths can meet the same sequence of challenges at different nodes with
-different errors. If every path meets the same sequence of challenges and the errors give the
-`i`-th challenge the same budget on every path, the error is the sum of these budgets.
+different errors. If every path meets the same sequence of challenges and the errors give the `i`-th
+challenge the same budget on every path, the error is the sum of these budgets.
 
 For a script `s`, the acceptance of `Choreo.verifier s` and `Choreo.oracleVerifier s` is a statement
 about `Choreo.eval`: every check of the script holds and the output lies in the output language
@@ -53,8 +53,7 @@ open scoped ENNReal
 `inputLanguage`, the bad events `bad stmt` are bounded by `ε` and a bad event occurs on every
 transcript that `V` accepts with an output in `outputLanguage`. Then `V` is sound against the world
 `world` with challenges drawn by `draw`. The error is the supremum, over paths of the protocol spec,
-of the sum of
-`ε` over the challenge nodes on the path. -/
+of the sum of `ε` over the challenge nodes on the path. -/
 theorem Verifier.soundness_of_badEvents {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι}
     {protocol : ProtocolSpec} {StmtOut : Type}
     (V : Verifier ambient protocol StmtIn StmtOut)

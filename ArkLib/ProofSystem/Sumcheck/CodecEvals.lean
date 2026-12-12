@@ -635,8 +635,8 @@ theorem roundWith_evals_perfectlyComplete (hν : Function.Injective ν) (k : ℕ
 distinct, with error `0` for every challenge oracle `oracle`. -/
 theorem roundWith_evals_completeness (hν : Function.Injective ν) (k : ℕ) {W : Type}
     (inv : (k : ℕ) → S.Stmt k → (S.Oracle k).Data → W → Prop) (hinv : S.IsFixInvariant inv)
-    (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles
-      (Codec.evals ν).roundProtocolSpec)) :
+    (oracle : StatefulOracle unifSpec
+      (challengeSpec oracleRoles (Codec.evals ν).roundProtocolSpec)) :
     (Choreo.oracleReduction (S.roundWith D (Codec.evals ν) k W)).completeness oracle
       (S.relation D inv (k + 1)) (S.relation D inv k) 0 :=
   S.roundWith_completeness D _ (Codec.evals_lawful hν _) k inv hinv oracle

@@ -228,8 +228,8 @@ noncomputable def plonkAfterWitnessCompletenessError :
 `plonkAfterWitnessCompletenessError ix`. Along every path, the error is `3N / |F|` at `(β, γ)`
 and `0` at every other node. It is noncomputable only because the error is an extended real
 number. -/
-noncomputable def plonkCompletenessError : ChallengeNode oracleRoles (plonkProtocolSpec ix) →
-    ℝ≥0∞ :=
+noncomputable def plonkCompletenessError :
+    ChallengeNode oracleRoles (plonkProtocolSpec ix) → ℝ≥0∞ :=
   combineDraw (m := fun _ => ℝ≥0∞) oracleRoles
     (OracleProtocolSpec.oracle (Wires ix) (wireInterface ix) OracleProtocolSpec.done)
     (fun _ => plonkAfterWitnessProtocolSpec ix) 0 fun _ => plonkAfterWitnessCompletenessError ix
@@ -260,7 +260,7 @@ event (`BadEventTree.bounded_none`). The copy fingerprint is bounded at every wi
 (`fingerprintBadEvents_bounded`), which is the premise of `BadEventTree.bounded_append`. -/
 theorem plonkBadEvents_bounded (q : (Fin ix.ℓ → F) × OracleBundle.empty.Data) :
     (plonkBadEvents ix q).Bounded ⟨uniformDraw (plonkProtocolSpec ix)⟩
-      (plonkCompletenessError ix) := by
+    (plonkCompletenessError ix) := by
   simp only [plonkProtocolSpec, plonkAfterWitnessProtocolSpec, uniformDraw_append]
   exact BadEventTree.bounded_append _ _ _ _ _ _ (BadEventTree.bounded_none _) fun tr _ =>
     BadEventTree.bounded_append _ _ _ _ _ _ (fingerprintBadEvents_bounded ix _) fun _ _ =>

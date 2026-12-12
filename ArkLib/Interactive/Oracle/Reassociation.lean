@@ -416,8 +416,8 @@ end OracleVerifier
 decision functions. -/
 theorem OracleVerifier.append_verify_congr
     {inputOracles : OracleBundle}
-    {protocol₁ : OracleProtocolSpec} {protocol₂ : Path protocol₁ →
-      OracleProtocolSpec} {StmtIn : Type}
+    {protocol₁ : OracleProtocolSpec} {protocol₂ : Path protocol₁ → OracleProtocolSpec}
+    {StmtIn : Type}
     {StmtOut : Type} {U : Type}
     {middle : OracleBundle}
     {outputOracles : OracleBundle}
@@ -440,8 +440,8 @@ section Reassociation
 
 variable {inputOracles : OracleBundle}
   {protocol₁ : OracleProtocolSpec} {protocol₂ : Path protocol₁ → OracleProtocolSpec}
-  {protocol₃ : (path₁ : Path protocol₁) → Path (protocol₂ path₁) →
-    OracleProtocolSpec} {StmtIn : Type}
+  {protocol₃ : (path₁ : Path protocol₁) → Path (protocol₂ path₁) → OracleProtocolSpec}
+  {StmtIn : Type}
   {StmtOut : Type} {U : Type}
   {W : Type}
   {middle : OracleBundle}

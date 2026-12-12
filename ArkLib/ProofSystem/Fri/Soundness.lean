@@ -430,17 +430,17 @@ and `ENNReal.ofReal (1 - min θ δ) ^ l` at the query vector. -/
 noncomputable def finalQueryError :
     ChallengeNode oracleRoles (FreeM.append (finalProtocolSpec F) fun _ => queryProtocolSpec n l) →
       ℝ≥0∞ :=
-  combineDraw (m := fun _ => ℝ≥0∞) oracleRoles (finalProtocolSpec F) (fun _ =>
-    queryProtocolSpec n l)
+  combineDraw (m := fun _ => ℝ≥0∞) oracleRoles (finalProtocolSpec F)
+    (fun _ => queryProtocolSpec n l)
     (fun _ => foldingError (ω := ω) s d θ (Fin.last k))
     fun _ _ => ENNReal.ofReal (1 - min θ δ) ^ l
 
 /-- **The round-by-round errors of FRI**, at the challenge nodes of `friProtocolSpec`:
 `foldingError i` at the challenge of fold round `i`, `foldingError k` at the final challenge and
-`ENNReal.ofReal (1 - min θ δ) ^ l` at the query vector. The base `1 - min θ δ` is clipped at `0`
-by `ENNReal.ofReal` before the power. `Choreo.repeatNodes` places the errors of the rounds as
-`fri` places the rounds. Every path meets each challenge once, and the error of a whole run is
-their sum (`sum_challengeNodesOn_friRbrError_le`). -/
+`ENNReal.ofReal (1 - min θ δ) ^ l` at the query vector. The base `1 - min θ δ` is clipped at `0` by
+`ENNReal.ofReal` before the power. `Choreo.repeatNodes` places the errors of the rounds as `fri`
+places the rounds. Every path meets each challenge once, and the error of a whole run is their sum
+(`sum_challengeNodesOn_friRbrError_le`). -/
 noncomputable def friRbrError : ChallengeNode oracleRoles (friProtocolSpec F n k l) → ℝ≥0∞ :=
   repeatNodes (M := fun _ => ℝ≥0∞) k _ (fun i _ => foldingError (ω := ω) s d θ i.castSucc)
     (finalQueryError ω s d l θ δ)
@@ -455,8 +455,8 @@ theorem sum_challengeNodesOn_friRbrError_le (path : Path (friProtocolSpec F n k 
     (fun i => foldingError (ω := ω) s d θ i.castSucc)
     (foldingError (ω := ω) s d θ (Fin.last k) + ENNReal.ofReal (1 - min θ δ) ^ l)
     (fun i => sum_challengeNodesOn_foldProtocolSpec_le F _) (fun path' => ?_) path).trans_eq ?_
-  · exact (sum_challengeNodesOn_combineDraw (finalProtocolSpec F) (fun _ =>
-    queryProtocolSpec n l) _ _
+  · exact (sum_challengeNodesOn_combineDraw (finalProtocolSpec F)
+    (fun _ => queryProtocolSpec n l) _ _
       path').le.trans (add_le_add (sum_challengeNodesOn_finalProtocolSpec_le F _ _)
         (sum_challengeNodesOn_queryProtocolSpec_le n l _ _))
   · rw [Fin.sum_univ_castSucc, add_assoc]
@@ -497,8 +497,8 @@ verifier of `fri`, with every challenge drawn uniformly, accepts with probabilit
 `∑ j, foldingError j + ENNReal.ofReal (1 - min θ δ) ^ l`. The output language is `Set.univ`. The
 bound is `fri_rbrSoundness` summed along a path (`sum_challengeNodesOn_friRbrError_le`). -/
 theorem fri_soundness :
-    (oracleVerifier (fri ω s hs d l)).soundness (.ofStateless ⟨uniformDraw
-      (friProtocolSpec F n k l)⟩)
+    (oracleVerifier (fri ω s hs d l)).soundness
+    (.ofStateless ⟨uniformDraw (friProtocolSpec F n k l)⟩)
       (proximityLanguage ω s d δ) Set.univ
       (∑ j, (foldingError (ω := ω) s d θ j : ℝ≥0∞) + ENNReal.ofReal (1 - min θ δ) ^ l) :=
   soundness_of_rbrSoundness_le (fri_rbrSoundness ω s hs d l θ δ)

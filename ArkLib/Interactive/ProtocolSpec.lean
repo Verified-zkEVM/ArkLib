@@ -17,14 +17,14 @@ interaction. A protocol, written as a `Choreo` script, generates a protocol spec
 party computes its moves.
 
 In the papers a `k`-round public-coin protocol is a fixed list of message and challenge types. Here
-a protocol spec is a tree, and a prover message may choose the rest of the protocol spec. The
-number of rounds and the later message types may therefore depend on it. A challenge never changes
-the rest of the protocol spec. A protocol spec with a fixed list is the special case whose
-messages never branch.
+a protocol spec is a tree, and a prover message may choose the rest of the protocol spec. The number
+of rounds and the later message types may therefore depend on it. A challenge never changes the rest
+of the protocol spec. A protocol spec with a fixed list is the special case whose messages never
+branch.
 
-A run has a *path of the protocol spec*, which records only the prover's messages and so fixes
-which branch was taken, and a *transcript*, which also records the challenges. A plain verifier
-sees the whole transcript.
+A run has a *path of the protocol spec*, which records only the prover's messages and so fixes which
+branch was taken, and a *transcript*, which also records the challenges. A plain verifier sees the
+whole transcript.
 
 The nodes of a protocol spec (`Node`) are reached from the root by branches alone, so they never
 record a challenge value. The challenge nodes index the queries of the challenge oracle
@@ -71,9 +71,8 @@ A protocol spec is built from three cases:
 * `ProtocolSpec.challenge C rest`: the verifier sends a challenge `c : C`, and the interaction
   continues as `rest`.
 
-A message may decide the rest of the protocol spec. A challenge never does. A protocol spec
-fixes only the form of an interaction. `ProverStrategy` and `Verifier` say how the moves are
-computed.
+A message may decide the rest of the protocol spec. A challenge never does. A protocol spec fixes
+only the form of an interaction. `ProverStrategy` and `Verifier` say how the moves are computed.
 
 For example, a round in which the prover sends a natural number and the verifier replies with a
 bit is `ProtocolSpec.message ℕ fun _ => ProtocolSpec.challenge Bool ProtocolSpec.done`.

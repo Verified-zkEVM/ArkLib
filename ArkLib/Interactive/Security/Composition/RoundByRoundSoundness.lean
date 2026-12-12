@@ -24,8 +24,8 @@ soundness gives soundness. Both bounds below hold for the soundness experiment i
 challenge is drawn fresh from the same `draw` as the round-by-round bounds
 (`StatefulOracle.ofStateless draw`). `OracleVerifier.soundness_of_rbrSoundness` bounds the
 soundness error by the supremum, over paths of the protocol spec, of the sum of the errors at the
-challenges on the path. `OracleVerifier.soundness_of_rbrSoundness_uniform` bounds it by `k • e`
-when every error is at most `e` and every path of the protocol spec meets at most `k` challenges.
+challenges on the path. `OracleVerifier.soundness_of_rbrSoundness_uniform` bounds it by `k • e` when
+every error is at most `e` and every path of the protocol spec meets at most `k` challenges.
 `StageChain.RbrSoundnessStages.error_le` gives the first hypothesis for a chain from a bound on
 every stage.
 
@@ -638,8 +638,8 @@ end PlainVerifier
 
 section OracleVerifierComposition
 
-variable {StmtIn : Type} {protocol₁ : OracleProtocolSpec} {protocol₂ : Path protocol₁ →
-    OracleProtocolSpec}
+variable {StmtIn : Type} {protocol₁ : OracleProtocolSpec}
+    {protocol₂ : Path protocol₁ → OracleProtocolSpec}
   {StmtMid StmtOut : Type} {inputOracles middle outputOracles : OracleBundle}
 
 private theorem oracle_decompose_append

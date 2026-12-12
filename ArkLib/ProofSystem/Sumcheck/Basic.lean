@@ -12,10 +12,9 @@ public import CompPoly.Multivariate.PartialEval
 /-!
 # Sum-check: polynomial claims, oracles and round messages
 
-This file defines the parts of Sum-check that do not depend on how the summand is
-presented to the verifier. `Sumcheck.Summand` describes that presentation, and
-`Sumcheck.Summand.round` and the loop `Sumcheck.Summand.sumcheck` are the
-protocol over a summand.
+This file defines the parts of Sum-check that do not depend on how the summand is presented to the
+verifier. `Sumcheck.Summand` describes that presentation, and `Sumcheck.Summand.round` and the loop
+`Sumcheck.Summand.sumcheck` are the protocol over a summand.
 
 Fix a commutative semiring `R`, an evaluation domain `D : Fin d → R` and a degree bound `deg`. A
 polynomial claim with `k` variables left is a pair `(t, f)` of a target `t : R` and a polynomial
@@ -46,8 +45,8 @@ encoding allows them.
 * `Sumcheck.fixFirstVar`: the virtual oracle `f(r, ·)`.
 * `Sumcheck.roundPolynomial`, `Sumcheck.roundMessage`: the honest round
   polynomial and the message that carries it with its degree bound.
-* `Sumcheck.roundProtocolSpec`, `Sumcheck.draw`: the protocol spec of one round, a public
-  message and then a challenge, and its uniform challenge sampler.
+* `Sumcheck.roundProtocolSpec`, `Sumcheck.draw`: the protocol spec of one round, a public message
+  and then a challenge, and its uniform challenge sampler.
 
 ## Main results
 

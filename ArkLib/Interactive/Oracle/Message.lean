@@ -17,10 +17,9 @@ messages exist depends on the run, since public messages may change the rest of 
 This file collects them for one path of the protocol spec.
 
 The oracle messages of a run are the values the prover sent at the oracle nodes on its path of the
-protocol spec.
-`oracleMessageBundle protocol path` collects their types and query interfaces into one oracle
-bundle, and `oracleMessages protocol tr` reads their values off a full transcript. The verifier
-queries this bundle and never reads the values (`ArkLib.Interactive.Oracle.Verifier`).
+protocol spec. `oracleMessageBundle protocol path` collects their types and query interfaces into
+one oracle bundle, and `oracleMessages protocol tr` reads their values off a full transcript. The
+verifier queries this bundle and never reads the values (`ArkLib.Interactive.Oracle.Verifier`).
 
 On an appended protocol `protocol₁.append protocol₂`, the oracle messages of a path are those of
 its prefix path followed by those of its suffix path. Two oracle maps convert between the bundle of

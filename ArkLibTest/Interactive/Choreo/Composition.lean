@@ -37,8 +37,8 @@ section PlainBindTest
 `(x, c)`. -/
 def plainStage1 (claim : ZMod 17) :
     PlainChoreo Unit Unit (ZMod 17 × ZMod 17)
-      (ProtocolSpec.message (ZMod 17) fun _ => ProtocolSpec.challenge
-        (ZMod 17) ProtocolSpec.done) :=
+      (ProtocolSpec.message (ZMod 17) fun _ => ProtocolSpec.challenge (ZMod 17)
+        ProtocolSpec.done) :=
   .plainSendDet (ZMod 17) (fun () => ⟨claim, ()⟩) fun x =>
   .challenge (ZMod 17) fun c =>
   .finish (OracleMap.id .empty) do
@@ -185,8 +185,8 @@ def sumcheckRoundScript {R : Type} [CommRing R] [DecidableEq R]
     (stmt : R × List R) :
     Interactive.Choreo .oracle (.base (mvSlot R n).bundle) (mvSlot R n).bundle Unit Unit
       (R × List R)
-      (OracleProtocolSpec.oracle C.U C.toInterface (OracleProtocolSpec.challenge R
-        OracleProtocolSpec.done)) :=
+      (OracleProtocolSpec.oracle C.U C.toInterface
+        (OracleProtocolSpec.challenge R OracleProtocolSpec.done)) :=
   .sendOracle C.U C.toInterface (fun () f => pure (roundFn f stmt.2, ())) fun h_g =>
   .challenge R fun r =>
   .finish h_f.weaken do
@@ -201,8 +201,8 @@ def sumcheckNProto (R : Type) (C : UnivCarrier R) : ℕ → OracleProtocolSpec
   | 0 => OracleProtocolSpec.done
   | k + 1 =>
       FreeM.append
-        (OracleProtocolSpec.oracle C.U C.toInterface (OracleProtocolSpec.challenge R
-          OracleProtocolSpec.done))
+        (OracleProtocolSpec.oracle C.U C.toInterface
+          (OracleProtocolSpec.challenge R OracleProtocolSpec.done))
         (fun _ => sumcheckNProto R C k)
 
 /-- `k`-round Sumcheck built by recursive `Choreo.bind`. -/
@@ -441,8 +441,8 @@ value `u : ZMod 17`, verifier samples `shift : ZMod 17`, checks `u = 0`, and pas
 def plainPreStage (stmt : ZMod 17 × List (ZMod 17)) :
     Interactive.Choreo .plain (.base (mvSlot (ZMod 17) 1).bundle) (mvSlot (ZMod 17) 1).bundle
       Unit Unit (ZMod 17 × List (ZMod 17))
-      (ProtocolSpec.message (ZMod 17) fun _ => ProtocolSpec.challenge
-        (ZMod 17) ProtocolSpec.done) :=
+      (ProtocolSpec.message (ZMod 17) fun _ => ProtocolSpec.challenge (ZMod 17)
+        ProtocolSpec.done) :=
   .send (ZMod 17) (fun () _ => pure ⟨0, ()⟩) fun u =>
   .challenge (ZMod 17) fun shift =>
   .finish (OracleMap.id _) do
@@ -457,8 +457,8 @@ def mixedScript (stmt : ZMod 17 × List (ZMod 17)) :
       Unit Unit (ZMod 17 × List (ZMod 17))
       (FreeM.append
         (ProtocolSpec.toOracle
-          (ProtocolSpec.message (ZMod 17) fun _ => ProtocolSpec.challenge
-            (ZMod 17) ProtocolSpec.done))
+          (ProtocolSpec.message (ZMod 17) fun _ => ProtocolSpec.challenge (ZMod 17)
+            ProtocolSpec.done))
         fun _ =>
           OracleProtocolSpec.oracle (PolyVec (ZMod 17) 1) (polyVecCarrier (ZMod 17) 1).toInterface
             (OracleProtocolSpec.challenge (ZMod 17) OracleProtocolSpec.done)) :=

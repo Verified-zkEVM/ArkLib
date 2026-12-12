@@ -79,8 +79,8 @@ namespace OracleVerifier
 
 section appendStages
 
-variable {StmtIn : Type} {protocol₁ : OracleProtocolSpec} {protocol₂ : Path protocol₁ →
-    OracleProtocolSpec}
+variable {StmtIn : Type} {protocol₁ : OracleProtocolSpec}
+    {protocol₂ : Path protocol₁ → OracleProtocolSpec}
   {StmtMid StmtOut : Type} {inputOracles middle outputOracles : OracleBundle}
   {ω : Type} [AddCommMonoid ω] [PartialOrder ω] [IsOrderedAddMonoid ω] [CanonicallyOrderedAdd ω]
   {WitIn : (StmtIn × inputOracles.Data) → Type}
@@ -278,8 +278,8 @@ def bindPathMeasuredStages {p₁ : OracleProtocolSpec} {p₂ : Path p₁ → Ora
 
 /-- **Stage bounds of the stages of `bindPath`**, as in
 `OracleVerifier.budgetAtMost_appendMeasuredStages`. -/
-theorem budgetAtMost_bindPathMeasuredStages {p₁ : OracleProtocolSpec} {p₂ : Path p₁ →
-    OracleProtocolSpec}
+theorem budgetAtMost_bindPathMeasuredStages {p₁ : OracleProtocolSpec}
+    {p₂ : Path p₁ → OracleProtocolSpec}
     (s₁ : StmtIn → Choreo .oracle (.base In) Mid P Q StmtMid p₁)
     (s₂ : (path : Path p₁) → StmtMid → Choreo .oracle (.base Mid) Out Q R StmtOut (p₂ path))
     {WitIn : (StmtIn × In.Data) → Type}

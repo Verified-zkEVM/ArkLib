@@ -111,8 +111,8 @@ theorem batchedFri_perfectlyComplete :
 assumes what FRI's `fri_completeness` assumes, the schedule fit `hs`, and nothing about the
 generator `G`. -/
 theorem batchedFri_completeness
-    (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles
-      (batchedFriProtocolSpec F S n k l))) :
+    (oracle : StatefulOracle unifSpec
+      (challengeSpec oracleRoles (batchedFriProtocolSpec F S n k l))) :
     (Choreo.oracleReduction (batchedFri ω s hs d l G)).completeness oracle (batchRel ω s d)
       (finalRel ω s d) 0 :=
   (batchedFri_perfectlyComplete ω s hs d l G).completeness oracle

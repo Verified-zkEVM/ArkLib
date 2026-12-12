@@ -471,8 +471,8 @@ private theorem stepOfPlain_challenge {protocol : OracleProtocolSpec}
   rfl
 
 /-- At the oracle prefix `o = ⟨_, pathPrefix, history⟩`, `leafOfPlain` is the oracle leaf map. -/
-private theorem leafOfPlain_spec {protocol : OracleProtocolSpec} {W : OracleTranscript protocol →
-    Type}
+private theorem leafOfPlain_spec {protocol : OracleProtocolSpec}
+    {W : OracleTranscript protocol → Type}
     (G : (Σ t : OracleProtocolSpec, Σ pathPrefix : Cursor.Spine protocol t,
       PartialTranscriptAt oracleRoles pathPrefix) → Type)
     (leaf : ∀ (pathPrefix : Cursor.Spine protocol (.pure ⟨⟩))

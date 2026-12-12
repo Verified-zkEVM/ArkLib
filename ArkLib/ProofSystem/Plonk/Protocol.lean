@@ -102,8 +102,8 @@ abbrev plonkAfterWitnessProtocolSpec : OracleProtocolSpec :=
 /-- **The protocol spec of PLONK**: the wire table as an oracle message, then
 `plonkAfterWitnessProtocolSpec ix`. -/
 abbrev plonkProtocolSpec : OracleProtocolSpec :=
-  FreeM.append (OracleProtocolSpec.oracle (Wires ix) (wireInterface ix) OracleProtocolSpec.done) fun
-    _ =>
+  FreeM.append (OracleProtocolSpec.oracle (Wires ix)
+    (wireInterface ix) OracleProtocolSpec.done) fun _ =>
     plonkAfterWitnessProtocolSpec ix
 
 /-! ### The blocks -/

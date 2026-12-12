@@ -202,8 +202,8 @@ example : (Choreo.oracleVerifier batchStage).rbrSoundness
   generatorBatch_rbrSoundness G _ B _ H.points (prob_dotProduct_affineSpaceGenerator_eq_zero_le 2)
 
 example : (Choreo.oracleVerifier (zeroTest B H)).rbrSoundness (B.language H.points) Set.univ
-    ⟨Choreo.uniformDraw (zeroTestProtocolSpec F H 4)⟩ (fun _ =>
-      ((4 : ℕ) : ℝ≥0∞) / Fintype.card F) :=
+    ⟨Choreo.uniformDraw (zeroTestProtocolSpec F H 4)⟩
+    (fun _ => ((4 : ℕ) : ℝ≥0∞) / Fintype.card F) :=
   zeroTest_rbrSoundness B H cardH
 
 -- The security theorems of batching rest on the standard axioms only. The check accepts any

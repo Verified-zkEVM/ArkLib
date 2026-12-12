@@ -83,13 +83,13 @@ section Nontrivial
 
 variable [Nontrivial R]
 
-/-- **One round of Sum-check over the summand `S` with the codec `C`**, as a `Choreo`
-script on the claim `(t, x)` with `k + 1` variables left and input oracles `o`. The prover sends
-`C.encode h`, where `h = roundMessage deg D (S.poly x o)` is the honest round polynomial. The
-verifier reads the polynomial `g = C.decode (Rule.grid D) t msg` from the message `msg`, draws
-`r`, accepts when `∑ i, g(D i) = t`, and outputs the claim `(g(r), S.fixStmt r x)` about the
-virtual oracles `S.fixOracle r` over `o`. The prover's private state has type `W`, which defaults
-to `Unit`, and the prover hands it on unchanged.
+/-- **One round of Sum-check over the summand `S` with the codec `C`**, as a `Choreo` script on the
+claim `(t, x)` with `k + 1` variables left and input oracles `o`. The prover sends `C.encode h`,
+where `h = roundMessage deg D (S.poly x o)` is the honest round polynomial. The verifier reads the
+polynomial `g = C.decode (Rule.grid D) t msg` from the message `msg`, draws `r`, accepts when
+`∑ i, g(D i) = t`, and outputs the claim `(g(r), S.fixStmt r x)` about the virtual oracles
+`S.fixOracle r` over `o`. The prover's private state has type `W`, which defaults to `Unit`, and the
+prover hands it on unchanged.
 
 The check is the identity of the grid rule, `(Rule.grid D).apply g = t`, written as the sum it
 equals (`Rule.apply_grid`). In this form the round with `Codec.plain` is `S.round D k W` by

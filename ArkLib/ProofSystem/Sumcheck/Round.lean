@@ -83,13 +83,13 @@ section Nontrivial
 
 variable [Nontrivial R]
 
-/-- **One round of Sum-check over the summand `S`**, as a `Choreo` script on the claim
-`(t, x)` with `k + 1` variables left and input oracles `o`. The prover sends the honest round
-polynomial `g = roundMessage deg D (S.poly x o)` in the clear. The verifier draws `r`, accepts when
+/-- **One round of Sum-check over the summand `S`**, as a `Choreo` script on the claim `(t, x)` with
+`k + 1` variables left and input oracles `o`. The prover sends the honest round polynomial
+`g = roundMessage deg D (S.poly x o)` in the clear. The verifier draws `r`, accepts when
 `∑ i, g(D i) = t`, and outputs the claim `(g(r), S.fixStmt r x)` about the virtual oracles
 `S.fixOracle r` over `o`. The verifier reads `g` and queries no oracle. The prover's private state
-has type `W`, which defaults to `Unit`, and the prover hands it on unchanged. The verifier does
-not depend on `W` (`oracleVerifier_round`).
+has type `W`, which defaults to `Unit`, and the prover hands it on unchanged. The verifier does not
+depend on `W` (`oracleVerifier_round`).
 
 The check line comes before the challenge line, which means the check reads only the claim and
 `g`, both fixed before `r` is drawn. The verifier evaluates the check on the completed transcript,

@@ -17,12 +17,11 @@ built from the public input `x` and the witness `w`, the instance is satisfied w
 `(A z) ∘ (B z) = C z`, that is, when the residual `G = Az · Bz - Cz` vanishes on the row cube
 `{0, 1}^ℓ_m`. Here `Az` is the polynomial in the `ℓ_m` row variables whose value at a row `a` of
 the cube is `(A *ᵥ z) a`, with degree at most `1` in each variable, and `G` has degree at most `2`
-in each variable. This file presents `G` as a summand of Sum-check
-(`Spartan.residualSummand`), together with the oracles it reads and the bridge between its
-zero-check and R1CS. Spartan's script (`Spartan.spartan`) runs the zero-check round
-(`Sumcheck.Summand.drawEqPoint`) on `G` and then the Sum-check loop over
-`eq(τ, ·) · G`, which reduces the claim `∑ y, eq(τ, y) G(y) = 0` to a claim about one point `r_x`
-of the row space.
+in each variable. This file presents `G` as a summand of Sum-check (`Spartan.residualSummand`),
+together with the oracles it reads and the bridge between its zero-check and R1CS. Spartan's script
+(`Spartan.spartan`) runs the zero-check round (`Sumcheck.Summand.drawEqPoint`) on `G` and then the
+Sum-check loop over `eq(τ, ·) · G`, which reduces the claim `∑ y, eq(τ, y) G(y) = 0` to a claim
+about one point `r_x` of the row space.
 
 The summand follows design record D14 (section 6, item 2):
 
@@ -326,8 +325,8 @@ theorem residualPoly_fixMatrixOracle {k : ℕ} (r : R) (P : MatrixTables R pp (k
 
 variable (R pp)
 
-/-- **Spartan's residual `G = Az · Bz - Cz` as a summand of Sum-check**, with degree
-bound `2` over the `ℓ_m` row variables (design record D14, section 6, item 2).
+/-- **Spartan's residual `G = Az · Bz - Cz` as a summand of Sum-check**, with degree bound `2` over
+the `ℓ_m` row variables (design record D14, section 6, item 2).
 
 * The statement is the public input `x`, and fixing a row variable keeps it.
 * The oracles with `k` row variables left are the matrix tables `matrixOracle R pp k` and the

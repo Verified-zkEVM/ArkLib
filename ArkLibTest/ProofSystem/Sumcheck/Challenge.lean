@@ -98,8 +98,8 @@ def roundChallenge (c : Fin 3) (q : ChallengeNode oracleRoles (C.subsetRoundProt
 and then `c₁`. -/
 def loopChallenges (c₀ c₁ : Fin 3) :
     QueryImpl (challengeSpec oracleRoles (C.subsetSumcheckProtocolSpec (Fin 3) 2)) Id where
-  toFun := combineDraw oracleRoles (C.subsetRoundProtocolSpec (Fin 3)) _
-    (roundChallenge c₀) fun _ =>
+  toFun := combineDraw oracleRoles (C.subsetRoundProtocolSpec (Fin 3)) _ (roundChallenge c₀)
+    fun _ =>
     combineDraw oracleRoles (C.subsetRoundProtocolSpec (Fin 3)) _ (roundChallenge c₁)
       fun _ c => nomatch c.val
 

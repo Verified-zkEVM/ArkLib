@@ -445,8 +445,8 @@ rule at every `α`, with error `0` for every challenge oracle `oracle`: from a c
 vanishes on the cube, the verifier accepts (`gruenZeroCheck_perfectlyComplete` with the invariant
 `⊤`). -/
 theorem gruenZeroCheck_completeness (hC : ∀ α : R, C.Lawful (Rule.gruen α)) (n : ℕ)
-    (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles
-      (C.gruenZeroCheckProtocolSpec n))) :
+    (oracle : StatefulOracle unifSpec
+      (challengeSpec oracleRoles (C.gruenZeroCheckProtocolSpec n))) :
     (Choreo.oracleReduction (G.gruenZeroCheck C E n)).completeness oracle
       {q | q.1 ∈ G.zeroCheckLanguage n} Set.univ 0 := by
   have h := (G.gruenZeroCheck_perfectlyComplete C E hC n (W := Unit) ⊤
@@ -459,8 +459,8 @@ verifier recovers it from the claim, and on a claim that `G` vanishes on the cub
 accepts. `omitCoeff 0` is lawful for Gruen's rule (`Codec.omitCoeff_zero_lawful_gruen`). -/
 theorem gruenZeroCheck_omitCoeff_zero_completeness (n : ℕ)
     (oracle : StatefulOracle unifSpec
-      (challengeSpec oracleRoles ((Codec.omitCoeff 0 : Codec R degG).gruenZeroCheckProtocolSpec n)))
-        :
+      (challengeSpec oracleRoles ((Codec.omitCoeff 0 : Codec R degG).gruenZeroCheckProtocolSpec
+        n))) :
     (Choreo.oracleReduction (G.gruenZeroCheck (Codec.omitCoeff 0) E n)).completeness oracle
       {q | q.1 ∈ G.zeroCheckLanguage n} Set.univ 0 :=
   G.gruenZeroCheck_completeness _ E Codec.omitCoeff_zero_lawful_gruen n oracle
@@ -478,8 +478,8 @@ uniform. It composes `gruenZeroCheckReduction_rbrSoundness` and `FinalEval.final
 with `Choreo.rbrSoundness_bind`, through `WeightedSummand.language_zero`. -/
 theorem gruenZeroCheck_rbrSoundness (n : ℕ) :
     (Choreo.oracleVerifier (G.gruenZeroCheck C E n)).rbrSoundness (G.zeroCheckLanguage n)
-      Set.univ ⟨Choreo.uniformDraw (C.gruenZeroCheckProtocolSpec n)⟩ (C.gruenZeroCheckRbrError n) :=
-        by
+      Set.univ ⟨Choreo.uniformDraw (C.gruenZeroCheckProtocolSpec n)⟩
+        (C.gruenZeroCheckRbrError n) := by
   have h₁ := G.gruenZeroCheckReduction_rbrSoundness C n
   rw [WeightedSummand.language_zero] at h₁
   have h := Choreo.rbrSoundness_bind (G.gruenZeroCheckReduction C n) E.eqFactored.finalCheck h₁

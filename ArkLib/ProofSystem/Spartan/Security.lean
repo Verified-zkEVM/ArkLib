@@ -283,8 +283,8 @@ first Sum-check, `rowValues`, `batch` and the checked second Sum-check with
 `Choreo.rbrSoundness_bind`. -/
 theorem spartanAfterWitness_rbrSoundness :
     (Choreo.oracleVerifier (spartanAfterWitness R pp)).rbrSoundness (r1csLanguage R pp) Set.univ
-      ⟨Choreo.uniformDraw (spartanAfterWitnessProtocolSpec R pp)⟩ (spartanAfterWitnessError R pp) :=
-        by
+      ⟨Choreo.uniformDraw (spartanAfterWitnessProtocolSpec R pp)⟩
+      (spartanAfterWitnessError R pp) := by
   have h₄ := Choreo.rbrSoundness_bind (batch R pp)
     ((batchedSummand R pp).checkedSumcheck ![0, 1] (batchedFinalEval R pp) pp.ℓ_n)
     (batch_rbrSoundness R pp)

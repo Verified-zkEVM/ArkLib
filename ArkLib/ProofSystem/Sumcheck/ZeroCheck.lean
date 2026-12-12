@@ -125,8 +125,7 @@ of its `n` challenges, applies to it. The reduction is round-by-round sound with
   Sum-check and no more.
 * **Uniform challenges.** The samplers of the reduction's theorems are `Choreo.uniformDraw` of its
   protocol. On `eqPointProtocolSpec` it is `eqPointDraw` (`uniformDraw_eqPointProtocolSpec`), the
-  sampler of
-  `drawEqPoint_rbrSoundness`.
+  sampler of `drawEqPoint_rbrSoundness`.
 -/
 
 @[expose] public section
@@ -435,8 +434,8 @@ claim about `G.eqWeighted` only after a bad challenge. It composes `drawEqPoint_
 `sumcheck_rbrSoundness` over `G.eqWeighted` with `Choreo.rbrSoundness_bind`. -/
 theorem zeroCheckReduction_rbrSoundness (n : ℕ) :
     (Choreo.oracleVerifier (G.zeroCheckReduction n)).rbrSoundness (G.zeroCheckLanguage n)
-      (G.eqWeighted.language ![0, 1] 0) ⟨Choreo.uniformDraw
-        (zeroCheckReductionProtocolSpec R degG n)⟩
+      (G.eqWeighted.language ![0, 1] 0)
+      ⟨Choreo.uniformDraw (zeroCheckReductionProtocolSpec R degG n)⟩
       (zeroCheckReductionRbrError R degG n) := by
   have h := Choreo.rbrSoundness_bind (G.drawEqPoint n) (G.eqWeighted.sumcheck ![0, 1] n)
     (G.drawEqPoint_rbrSoundness n) (G.eqWeighted.sumcheck_rbrSoundness ![0, 1] n)

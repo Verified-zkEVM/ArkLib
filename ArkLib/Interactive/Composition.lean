@@ -564,8 +564,8 @@ def splitOracleMessages : (protocol₁ : OracleProtocolSpec) → (protocol₂ : 
 /-- A path of the appended protocol `protocol₁.append protocol₂`, paired with an oracle map from
 the oracle-message bundle at that path to the bundles at the paths of the two parts of the view
 `v`. -/
-abbrev SplitOracleMap (protocol₁ : OracleProtocolSpec) (protocol₂ : Path protocol₁ →
-    OracleProtocolSpec)
+abbrev SplitOracleMap (protocol₁ : OracleProtocolSpec)
+    (protocol₂ : Path protocol₁ → OracleProtocolSpec)
     (v : ViewTranscript (protocol₁.append protocol₂)) :=
   (path : Path (protocol₁.append protocol₂)) ×
     OracleMap (oracleMessageBundle (protocol₁.append protocol₂) path)

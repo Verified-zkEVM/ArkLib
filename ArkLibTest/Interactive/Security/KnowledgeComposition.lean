@@ -364,8 +364,8 @@ def secondState (tr₁ : OracleTranscript firstProtocolSpec) :
     KnowledgeStateFunction oracleRoles (suffix tr₁.path) Stmt
       (fun _ tr₂ => OutWitness (Generic.Transcript.append firstProtocolSpec suffix tr₁ tr₂))
       (fun _ => MidWitness tr₁) (relMid tr₁)
-      (fun stmt tr₂ w => validOutput stmt (Generic.Transcript.append firstProtocolSpec suffix tr₁
-        tr₂)
+      (fun stmt tr₂ w => validOutput stmt
+        (Generic.Transcript.append firstProtocolSpec suffix tr₁ tr₂)
         w) := by
   rcases tr₁ with ⟨n, b, choice, ⟨⟩⟩
   cases choice
@@ -591,8 +591,8 @@ theorem second_rbrKnowledgeSoundness (tr₁ : OracleTranscript firstProtocolSpec
     rbrKnowledgeSoundnessOfNodes oracleRoles (suffix
     (Generic.Transcript.path
     tr₁)) (relMid tr₁)
-      (fun stmt tr₂ w => validOutput stmt (Generic.Transcript.append firstProtocolSpec suffix tr₁
-        tr₂)
+      (fun stmt tr₂ w => validOutput stmt
+        (Generic.Transcript.append firstProtocolSpec suffix tr₁ tr₂)
         w)
       (secondDraw tr₁.path) (fun _ => 1) :=
   ⟨secondState tr₁, fun _ _ _ _ _ _ => prEvent_le_one _⟩

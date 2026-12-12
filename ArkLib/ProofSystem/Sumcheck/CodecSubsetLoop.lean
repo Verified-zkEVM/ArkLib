@@ -169,8 +169,8 @@ section Loop
 
 variable [Nontrivial R]
 
-/-- **The `n`-round Sum-check over the summand `S` with the codec `C` and challenges from
-the image of `ι : Ch ↪ R`**, from claims with `n` variables left to claims with none. It runs
+/-- **The `n`-round Sum-check over the summand `S` with the codec `C` and challenges from the image
+of `ι : Ch ↪ R`**, from claims with `n` variables left to claims with none. It runs
 `S.roundWithSubset D C ι k W` for `k = n - 1, …, 0`, and each round draws its challenge `c` from
 `Ch` and uses `ι c`. The prover's private state has type `W`, which defaults to `Unit`, and every
 round passes it on. As in `S.sumcheckWith`, the lines after the loop pass the final claim and its

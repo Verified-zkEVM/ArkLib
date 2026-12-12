@@ -385,8 +385,8 @@ theorem point_of_verifyWith_eq_some_recordChallenges {n : ℕ} {W : Type} {t : R
     {l : List R} {o : (S.Oracle n).Data} {tr : OracleTranscript (sumcheckProtocolSpec R deg n)}
     {out : R × S.recordChallenges.Stmt 0}
     (h : (Choreo.oracleVerifier (S.recordChallenges.sumcheck D n W)).verifyWith (t, (x, l))
-      (toView (sumcheckProtocolSpec R deg n) tr) (o, viewMessages
-        (sumcheckProtocolSpec R deg n) tr) =
+      (toView (sumcheckProtocolSpec R deg n) tr)
+      (o, viewMessages (sumcheckProtocolSpec R deg n) tr) =
         some out) :
     out.2.2 = l ++ List.ofFn (sumcheckChallenges R deg n tr) := by
   rw [S.recordChallenges.output_sumcheck_eq_of_verifyWith_eq_some D h]
@@ -399,8 +399,8 @@ theorem point_of_verifyWith_eq_some_recordChallengesRev {n : ℕ} {W : Type} {t 
     {x : S.Stmt n} {l : List R} {o : (S.Oracle n).Data}
     {tr : OracleTranscript (sumcheckProtocolSpec R deg n)} {out : R × S.recordChallengesRev.Stmt 0}
     (h : (Choreo.oracleVerifier (S.recordChallengesRev.sumcheck D n W)).verifyWith (t, (x, l))
-      (toView (sumcheckProtocolSpec R deg n) tr) (o, viewMessages
-        (sumcheckProtocolSpec R deg n) tr) =
+      (toView (sumcheckProtocolSpec R deg n) tr)
+      (o, viewMessages (sumcheckProtocolSpec R deg n) tr) =
         some out) :
     out.2.2 = (List.ofFn (sumcheckChallenges R deg n tr)).reverse ++ l := by
   rw [S.recordChallengesRev.output_sumcheck_eq_of_verifyWith_eq_some D h]

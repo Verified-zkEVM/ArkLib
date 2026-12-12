@@ -367,8 +367,8 @@ theorem jointRunAux_challenge {P : Type} {C : Type} {rest : OracleProtocolSpec}
         let ch ← drawRootChal .oracle
         let res ← simulateQ (liftChalChallenge .oracle) ((k ch).jointRunAux pState d okSoFar)
         pure ⟨⟨ch, res.1⟩, res.2.1, res.2.2⟩ :
-        OracleComp (unifSpec + challengeSpec oracleRoles
-          (OracleProtocolSpec.challenge C rest)) _) :=
+        OracleComp (unifSpec + challengeSpec oracleRoles (OracleProtocolSpec.challenge C rest))
+          _) :=
   rfl
 
 /-- Coins that make no random choice lift to the same value. -/

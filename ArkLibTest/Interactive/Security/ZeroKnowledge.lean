@@ -65,8 +65,8 @@ private abbrev handler (protocol : ProtocolSpec) [∀ c, SampleableType (challen
   QueryImpl.id' unifSpec + (emptyHandler + uniformSampleImpl (spec := challengeSpec plainRoles
     protocol))
 
-private abbrev proverHandler (protocol : ProtocolSpec) [∀ c, SampleableType
-    (challengeSpec plainRoles
+private abbrev proverHandler (protocol : ProtocolSpec)
+    [∀ c, SampleableType (challengeSpec plainRoles
     protocol c)] :
     QueryImpl (unifSpec + emptySpec) ProbComp :=
   ⟨fun q => simulateQ (handler protocol) (QueryImpl.proverWithCoins q)⟩

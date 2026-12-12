@@ -238,8 +238,8 @@ def consFree {StmtIn : Type} {B : OracleBundle} (protocol : OracleProtocolSpec) 
     (cons protocol V draw acc rest).accepts
 
 /-- A `consFree` chain is itself `Free`, so `consFree` composes. -/
-def consFree_free {StmtIn : Type} {B : OracleBundle} (protocol : OracleProtocolSpec) {StmtMid :
-    Type}
+def consFree_free {StmtIn : Type} {B : OracleBundle} (protocol : OracleProtocolSpec)
+    {StmtMid : Type}
     {middle : OracleBundle} (V : OracleVerifier protocol StmtIn StmtMid B middle)
     (draw : (c : ChallengeNode oracleRoles protocol) → ProbComp (challengeSpec
       oracleRoles protocol c))

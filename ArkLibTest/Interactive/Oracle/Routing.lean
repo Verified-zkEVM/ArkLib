@@ -231,8 +231,8 @@ def closingCompatible :
   agrees _ _ _ _ _ := rfl
 
 /-- Both concrete pairs are sent before the challenge is received; private memory survives. -/
-def closingProver (secret : Nat) : OracleProverStrategy unifSpec closingProtocolSpec (fun _ =>
-    Nat) :=
+def closingProver (secret : Nat) :
+    OracleProverStrategy unifSpec closingProtocolSpec (fun _ => Nat) :=
   Generic.ProverStrategy.append (s₂ := fun _ => closingSuffix)
     (do
       let _ ← request 1

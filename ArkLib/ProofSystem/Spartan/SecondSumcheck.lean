@@ -21,10 +21,10 @@ three row values `v_A`, `v_B`, `v_C`, and the verifier draws batching coefficien
 (`Spartan.rowValues`, `Spartan.batch`). The second Sum-check proves the batched claim
 `∑_y (∑ᵢ ρᵢ M̃_i(r_x, y)) · Z̃(y) = ∑ᵢ ρᵢ vᵢ` over the `ℓ_n` column variables, where `Z̃` is the
 multilinear extension of the assignment `z = R1CS.𝕫 x w`. This file presents the summand
-`(∑ᵢ ρᵢ M̃_i(r_x, ·)) · Z̃` as a summand of Sum-check (`Spartan.batchedSummand`), relates
-its claims to the row values (`Spartan.mem_language_batchedSummand_iff_rowValuesAt`), and gives
-the verifier's program for its final claim (`Spartan.batchedFinalEval`): four queries and the
-arithmetic of `Spartan.terminalValue`.
+`(∑ᵢ ρᵢ M̃_i(r_x, ·)) · Z̃` as a summand of Sum-check (`Spartan.batchedSummand`), relates its claims
+to the row values (`Spartan.mem_language_batchedSummand_iff_rowValuesAt`), and gives the verifier's
+program for its final claim (`Spartan.batchedFinalEval`): four queries and the arithmetic of
+`Spartan.terminalValue`.
 
 The summand follows design record D14 (section 6, item 4):
 
@@ -427,8 +427,8 @@ theorem eval_batchedPoly_zero (ρ : R1CS.MatrixIdx → R) (pre : List R) (P : Ma
 
 variable (R pp)
 
-/-- **Spartan's second summand `(∑ᵢ ρᵢ M̃_i(r_x, ·)) · Z̃` as a summand of Sum-check**,
-with degree bound `2` over the `ℓ_n` column variables (design record D14, section 6, item 4).
+/-- **Spartan's second summand `(∑ᵢ ρᵢ M̃_i(r_x, ·)) · Z̃` as a summand of Sum-check**, with degree
+bound `2` over the `ℓ_n` column variables (design record D14, section 6, item 4).
 
 * The statement with `k` column variables left is the public input `x`, the coefficients `ρ` and
   the list `pre` of the column challenges drawn so far, with `pre.length + k = ℓ_n`. Fixing a

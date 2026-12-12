@@ -231,8 +231,8 @@ abbrev commitProgram :
 
 /-- The budget of the measured Choreo theorem for the first step: the decoding budget, plus the
 leaf bound `0`, one `read` per move, and the root bound `0`. -/
-def commitBudget (stmt : F × OracleBundle.empty.Data) (tr : OracleTranscript
-    (commitProtocolSpec F)) :
+def commitBudget (stmt : F × OracleBundle.empty.Data)
+    (tr : OracleTranscript (commitProtocolSpec F)) :
     Instr → ℕ :=
   (commitDecodeProgram stmt tr).budget +
     (0 + (completeSpine oracleRoles tr).length • Pi.single .read 1 + 0)

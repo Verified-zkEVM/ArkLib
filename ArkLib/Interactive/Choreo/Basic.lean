@@ -168,8 +168,7 @@ inductive Choreo :
         Choreo .oracle (.extend c (OracleBundle.of X I)) Out P' Q StmtOut rest) :
       Choreo .oracle c Out P Q StmtOut (OracleProtocolSpec.oracle X I rest)
   /-- The verifier draws a public challenge `ch : C`. Later steps may use `ch`, but the protocol
-  spec
-  `rest` of the rest of the protocol is fixed at this move and does not depend on it. -/
+  spec `rest` of the rest of the protocol is fixed at this move and does not depend on it. -/
   | challenge {m : Mode} {c : OracleScope} {Out : OracleBundle} {P Q StmtOut : Type}
       (C : Type) {rest : m.Tree}
       (k : C → Choreo m c Out P Q StmtOut rest) :

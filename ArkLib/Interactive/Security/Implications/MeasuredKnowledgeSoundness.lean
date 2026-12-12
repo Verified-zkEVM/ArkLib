@@ -211,9 +211,8 @@ theorem Verifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundne
     M.straightLineProgram_costAtMost decodeProgram budget⟩
 
 /-- If every node error is at most `e` and every path of the protocol spec meets at most `k`
-challenge nodes,
-`Verifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness` holds with error
-`k • e`, the same extractor, program and budget. -/
+challenge nodes, `Verifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness` holds
+with error `k • e`, the same extractor, program and budget. -/
 theorem Verifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness_uniform
     {e : ℝ≥0∞} {k : ℕ} (M : MeasuredKState) (bounded : M.LocallyBoundedOfNodes draw ε)
     (budget : M.stages.BudgetAtMost rootBound stepBound leafBound)
@@ -306,9 +305,8 @@ theorem OracleVerifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeS
     M.straightLineProgram_costAtMost decodeProgram budget⟩
 
 /-- If every node error is at most `e` and every path of the protocol spec meets at most `k`
-challenge nodes,
-`OracleVerifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness` holds with
-error `k • e`, the same extractor, program and budget. -/
+challenge nodes, `OracleVerifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness`
+holds with error `k • e`, the same extractor, program and budget. -/
 theorem OracleVerifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness_uniform
     {e : ℝ≥0∞} {k : ℕ} (M : MeasuredOracleKState) (bounded : M.LocallyBoundedOfNodes draw ε)
     (budget : M.stages.BudgetAtMost rootBound stepBound leafBound)

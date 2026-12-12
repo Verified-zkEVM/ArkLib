@@ -9,11 +9,10 @@ import Mathlib.Algebra.Field.ZMod
 /-!
 # Compiled checks of the Sum-check
 
-This executable compiles and runs the two-round Sum-check
-`Sumcheck.Summand.sumcheck` over plain Sum-check (`oracleSummand`) on a small instance
-over `ZMod 17`. The honest prover of the loop runs against its verifier, and deterministic
-challenge handlers answer every challenge with a fixed value and log it. The handlers are test
-fixtures, not randomness generators.
+This executable compiles and runs the two-round Sum-check `Sumcheck.Summand.sumcheck` over plain
+Sum-check (`oracleSummand`) on a small instance over `ZMod 17`. The honest prover of the loop runs
+against its verifier, and deterministic challenge handlers answer every challenge with a fixed value
+and log it. The handlers are test fixtures, not randomness generators.
 
 The instance is the quadratic `q = x² + 3xy + 2y² + 5` on the domain `{0, 1, 2}`. Its sum over the
 grid is `117 = 15` in `ZMod 17`. The honest first message is `g = 3X² + 9X + 8`. With the challenges

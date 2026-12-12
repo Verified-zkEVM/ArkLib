@@ -126,12 +126,12 @@ namespace Sumcheck
 
 open CPoly Interactive
 
-/-- **A summand of Sum-check, presented by public statements and oracles.** For each
-number `k` of variables left, the summand `poly x o` is a polynomial in `k` variables with degree
-at most `deg` in each variable, determined by a public statement `x : Stmt k` and the data `o` of
-the oracles `Oracle k`. Fixing the first variable to `r` maps the statement by `fixStmt r` and the
-oracles by the virtual oracle `fixOracle r`, and the summand changes from `F` to `F(r, ·)`
-(`poly_fix`). Plain Sum-check is `oracleSummand`. -/
+/-- **A summand of Sum-check, presented by public statements and oracles.** For each number `k` of
+variables left, the summand `poly x o` is a polynomial in `k` variables with degree at most `deg` in
+each variable, determined by a public statement `x : Stmt k` and the data `o` of the oracles
+`Oracle k`. Fixing the first variable to `r` maps the statement by `fixStmt r` and the oracles by
+the virtual oracle `fixOracle r`, and the summand changes from `F` to `F(r, ·)` (`poly_fix`). Plain
+Sum-check is `oracleSummand`. -/
 structure Summand (R : Type) [CommSemiring R] [DecidableEq R] (deg : ℕ) : Type 1 where
   /-- The public statement of a claim with `k` variables left, besides its target. The verifier
   reads it directly. For a summand `eq(τ, ·) · G` it holds the point `τ` and a scalar factor. -/

@@ -47,9 +47,8 @@ records what the verifier sees.
 ## Implementation notes
 
 The functor fixes the tree and its paths of the protocol spec, and the role assignment fixes what a
-transcript records.
-Keeping them apart lets `oracleRoles` and `viewRoles` share one tree, so a full transcript and the
-verifier's view of the same run have the same path of the protocol spec.
+transcript records. Keeping them apart lets `oracleRoles` and `viewRoles` share one tree, so a full
+transcript and the verifier's view of the same run have the same path of the protocol spec.
 -/
 
 @[expose] public section

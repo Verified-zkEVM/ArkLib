@@ -184,7 +184,7 @@ theorem commitTail_rbrSoundness (r : Fin (ϑ * (k + 1)) → L)
     (G : (L → L) → Input L 1 (ϑ * (k + 1)) → Prop) (b : ℕ)
     (ε : ChallengeNode oracleRoles
       (OracleProtocolSpec.oracle (L → L) OracleInterface.instFunction OracleProtocolSpec.done) →
-        ℝ≥0∞) :
+      ℝ≥0∞) :
     (oracleVerifier (commitTail β (k := k) b)).rbrSoundness
       (blockLanguage r G (ϑ * b + ϑ) b) (blockLanguage r G (ϑ * (b + 1)) (b + 1))
       ⟨uniformDraw _⟩ ε := by

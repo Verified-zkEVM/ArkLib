@@ -73,8 +73,8 @@ private theorem trial_probability {P : Type} {StmtOut : Type} (V : Verifier ambi
     (outputLanguage : Set StmtOut)
     {ProverOut : Transcript (ProtocolSpec.narg P) → Type}
     (a : AdaptiveProver ambient StmtIn (ProtocolSpec.narg P) ProverOut) :
-    letI : MeasurableSpace (StmtIn × Outcome plainRoles (ProtocolSpec.narg P) ProverOut StmtOut) :=
-      ⊤
+    letI : MeasurableSpace (StmtIn × Outcome plainRoles (ProtocolSpec.narg P) ProverOut
+      StmtOut) := ⊤
     𝒟[(world.prod (.fresh _)).experiment (V.adaptiveRun a)]
       {(stmt, ⟨transcript, _, decision⟩) : StmtIn × Outcome plainRoles (ProtocolSpec.narg P)
           ProverOut StmtOut |

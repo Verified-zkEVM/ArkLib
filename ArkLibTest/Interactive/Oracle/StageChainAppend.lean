@@ -13,13 +13,13 @@ import Mathlib.Algebra.Field.ZMod
 /-!
 # Appending composed stage chains
 
-These tests build the Sum-check over a summand `S` as stage chains of
-`Sumcheck.Summand.round` and append them with `StageChain.Composed.appendFree` and
-`StageChain.Composed.append`. `chain S D m` runs `m` rounds from a claim with `m` variables left
-down to none, as a `StageChain.Composed` built with `StageChain.Composed.iterateDownFree`. It is a
-test fixture: the library builds Sum-check as the `Choreo` loop `Summand.sumcheck`. `head S D m k`
-runs the first `k` rounds from a claim with `m + k` variables left and stops at a claim with `m`,
-and `chain S D m` runs the remaining `m` rounds.
+These tests build the Sum-check over a summand `S` as stage chains of `Sumcheck.Summand.round` and
+append them with `StageChain.Composed.appendFree` and `StageChain.Composed.append`. `chain S D m`
+runs `m` rounds from a claim with `m` variables left down to none, as a `StageChain.Composed` built
+with `StageChain.Composed.iterateDownFree`. It is a test fixture: the library builds Sum-check as
+the `Choreo` loop `Summand.sumcheck`. `head S D m k` runs the first `k` rounds from a claim with
+`m + k` variables left and stops at a claim with `m`, and `chain S D m` runs the remaining `m`
+rounds.
 
 The symbolic tests derive the security of the appended chains from that of the parts, with no
 transcript or index arithmetic:

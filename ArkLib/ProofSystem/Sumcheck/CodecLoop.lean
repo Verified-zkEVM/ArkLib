@@ -80,8 +80,7 @@ variable {R : Type} [CommSemiring R] {deg : ℕ} (C : Codec R deg)
 
 /-- **The protocol of the `n`-round loop with the codec `C`**: `n` copies of `C.roundProtocolSpec`,
 in the order of `Choreo.repeatDownProtocolSpec`, with no moves after them. With the plain codec it
-is
-`sumcheckProtocolSpec R deg n`, by definition. -/
+is `sumcheckProtocolSpec R deg n`, by definition. -/
 abbrev sumcheckProtocolSpec (n : ℕ) : OracleProtocolSpec :=
   Choreo.repeatDownProtocolSpec (fun _ => C.roundProtocolSpec) n OracleProtocolSpec.done
 
@@ -149,11 +148,11 @@ section Loop
 
 variable [Nontrivial R]
 
-/-- **The `n`-round Sum-check over the summand `S` with the codec `C`**, from claims with
-`n` variables left to claims with none. It runs `S.roundWith D C k W` for `k = n - 1, …, 0`, and
-each round draws its challenge from `R`. The prover's private state has type `W`, which defaults
-to `Unit`, and every round passes it on. As in `S.sumcheck`, the lines after the loop pass the
-final claim and its oracles on unchanged: the loop does not check the final claim. -/
+/-- **The `n`-round Sum-check over the summand `S` with the codec `C`**, from claims with `n`
+variables left to claims with none. It runs `S.roundWith D C k W` for `k = n - 1, …, 0`, and each
+round draws its challenge from `R`. The prover's private state has type `W`, which defaults to
+`Unit`, and every round passes it on. As in `S.sumcheck`, the lines after the loop pass the final
+claim and its oracles on unchanged: the loop does not check the final claim. -/
 def sumcheckWith (n : ℕ) (W : Type := Unit) :
     Choreo.OracleScript (R × S.Stmt n) (S.Oracle n) (R × S.Stmt 0) (S.Oracle 0)
       (C.sumcheckProtocolSpec n) W W :=

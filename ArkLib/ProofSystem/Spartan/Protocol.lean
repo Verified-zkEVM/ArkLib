@@ -87,8 +87,8 @@ variable (R : Type) [CommRing R] [DecidableEq R] (pp : PublicParams)
 
 /-- **The protocol spec of Spartan after step 1**: the zero-check challenge `τ`, the `ℓ_m` rounds of
 the first Sum-check over a summand of degree `3`, the row values, the batching challenge `ρ`, then
-the `ℓ_n` rounds of the second Sum-check over a summand of degree `2` and the final check, which
-has no moves. -/
+the `ℓ_n` rounds of the second Sum-check over a summand of degree `2` and the final check, which has
+no moves. -/
 abbrev spartanAfterWitnessProtocolSpec : OracleProtocolSpec :=
   FreeM.append (eqPointProtocolSpec R pp.ℓ_m) fun _ =>
     FreeM.append (sumcheckProtocolSpec R (2 + 1) pp.ℓ_m) fun _ =>
@@ -107,8 +107,7 @@ abbrev spartanProtocolSpec : OracleProtocolSpec :=
 `Choreo.uniformDraw (spartanAfterWitnessProtocolSpec R pp)`. The instance search for the whole
 protocol spec exceeds the default size bound `synthInstance.maxSize`, and this instance splits it at
 the first two appends. It is stated for any numbers `m` and `n` of row and column variables in place
-of
-`pp.ℓ_m` and `pp.ℓ_n`. The general form also applies when the public parameters reduce to
+of `pp.ℓ_m` and `pp.ℓ_n`. The general form also applies when the public parameters reduce to
 numerals. -/
 instance [SampleableType R] (m n : ℕ) : Choreo.HasUniformChallenges
     (FreeM.append (eqPointProtocolSpec R m) fun _ =>
@@ -234,8 +233,8 @@ omit [DecidableEq R] [Nontrivial R] in
 /-- **The extractor of Spartan**: the witness table that the prover sends as an oracle in step 1,
 read from the first message of a full transcript. It is the straight-line extractor of
 `Spartan.spartan_extractAlong`. -/
-def spartanExtract (tr : OracleTranscript (spartanProtocolSpec R pp)) : R1CS.Witness R pp.toSizeR1CS
-    :=
+def spartanExtract (tr : OracleTranscript (spartanProtocolSpec R pp)) :
+    R1CS.Witness R pp.toSizeR1CS :=
   tr.1
 
 omit [DecidableEq R] [Nontrivial R] in

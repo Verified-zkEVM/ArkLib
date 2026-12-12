@@ -79,8 +79,8 @@ theorem decodeFrom_lt : (k m : ℕ) → (h : k + m = n) →
   | _, 0, _, _, _, _, _ => rfl
   | k, m + 1, h, pre, ⟨d, rest⟩, i, hi => by
     refine (decodeFrom_lt (k + 1) m (by omega) _ rest i (by omega)).trans ?_
-    exact eq_of_heq (_root_.ProtocolSpec.Transcript.concat_apply_lt (m := ⟨k,
-      by omega⟩) pre _ i.val hi _)
+    exact eq_of_heq (_root_.ProtocolSpec.Transcript.concat_apply_lt (m := ⟨k, by omega⟩) pre _ i.val
+      hi _)
 
 /-- Decoding an encoded transcript recovers it, given a prefix that agrees with it. -/
 theorem decodeFrom_encodeFrom (tr : FullTranscript pSpec) : (k m : ℕ) → (h : k + m = n) →
@@ -91,15 +91,15 @@ theorem decodeFrom_encodeFrom (tr : FullTranscript pSpec) : (k m : ℕ) → (h :
   | k, m + 1, h, pre, hpre => by
     refine decodeFrom_encodeFrom tr (k + 1) m (by omega) _ fun i hi => ?_
     rcases Nat.lt_succ_iff_lt_or_eq.mp hi with hlt | heq
-    · exact (eq_of_heq (_root_.ProtocolSpec.Transcript.concat_apply_lt (m := ⟨k,
-      by omega⟩) pre _ i.val hlt
+    · exact (eq_of_heq (_root_.ProtocolSpec.Transcript.concat_apply_lt (m := ⟨k, by omega⟩) pre
+      _ i.val hlt
       _)).trans
         (hpre i hlt)
     · obtain ⟨i, hi'⟩ := i
       simp only at heq
       subst heq
-      exact eq_of_heq ((_root_.ProtocolSpec.Transcript.concat_apply_last (m := ⟨i,
-        by omega⟩) pre _ i rfl
+      exact eq_of_heq ((_root_.ProtocolSpec.Transcript.concat_apply_last (m := ⟨i, by omega⟩) pre
+        _ i rfl
         _).trans
         (heq_of_eq ((e _).apply_symm_apply _)))
 
@@ -117,8 +117,8 @@ theorem encodeFrom_decodeFrom : (k m : ℕ) → (h : k + m = n) →
           ⟨k, by omega⟩ =
           e ⟨k, by omega⟩ d := by
       rw [decodeFrom_lt roles pos e (k + 1) m (by omega) _ rest ⟨k, by omega⟩ (by simp)]
-      exact eq_of_heq (_root_.ProtocolSpec.Transcript.concat_apply_last (m := ⟨k,
-        by omega⟩) pre _ k rfl _)
+      exact eq_of_heq (_root_.ProtocolSpec.Transcript.concat_apply_last (m := ⟨k, by omega⟩) pre _ k
+        rfl _)
     simp only [encodeFrom, decodeFrom] at hrest ⊢
     rw [hrest, hhead, Equiv.symm_apply_apply]
 

@@ -405,8 +405,8 @@ example (n : ℕ) :
     (fun _ => Set.univ) _ (fun _ => rbrSoundness_univ _ _ _ _) (rbrSoundness_univ _ _ _ _)
 
 /-- The uniform sampler draws the root challenge of a round by `$ᵗ F`. -/
-example (h) : uniformDraw (OracleProtocolSpec.challenge F OracleProtocolSpec.done) ⟨.inl ⟨⟩, h⟩ =
-    ($ᵗ F) :=
+example (h) : uniformDraw (OracleProtocolSpec.challenge F OracleProtocolSpec.done)
+    ⟨.inl ⟨⟩, h⟩ = ($ᵗ F) :=
   rfl
 
 end security
@@ -421,8 +421,8 @@ puts at each of the three challenges: `10` and `11` at the rounds and `20` at th
 section digits
 
 /-- The protocol of a round and of the tail: one digit. -/
-abbrev digitProto : OracleProtocolSpec := OracleProtocolSpec.challenge
-    (Fin 8) OracleProtocolSpec.done
+abbrev digitProto : OracleProtocolSpec :=
+    OracleProtocolSpec.challenge (Fin 8) OracleProtocolSpec.done
 
 /-- A round, and the tail: the verifier draws a digit `r` and appends it to the claim `c`. -/
 def digitRound (_i : ℕ) : OracleScript ℕ .empty ℕ .empty digitProto :=

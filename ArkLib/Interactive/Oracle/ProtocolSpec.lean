@@ -10,11 +10,11 @@ public import ArkLib.Interactive.ProtocolSpec
 /-!
 # Oracle protocol specs
 
-An oracle protocol spec is the protocol spec of an IOP, an interactive oracle proof or reduction.
-In an IOP the verifier gets oracle access to some prover messages instead of reading them. An
-oracle protocol spec is a plain protocol spec with one more kind of move. In an oracle message the
-prover sends a value that the verifier never reads. The verifier may only query it through the
-value's `OracleInterface`. An oracle protocol spec is built from four cases:
+An oracle protocol spec is the protocol spec of an IOP, an interactive oracle proof or reduction. In
+an IOP the verifier gets oracle access to some prover messages instead of reading them. An oracle
+protocol spec is a plain protocol spec with one more kind of move. In an oracle message the prover
+sends a value that the verifier never reads. The verifier may only query it through the value's
+`OracleInterface`. An oracle protocol spec is built from four cases:
 
 * `OracleProtocolSpec.done` ends the interaction;
 * `OracleProtocolSpec.message X rest`: the prover sends a public message `x : X`, and the
@@ -210,8 +210,8 @@ def ofTranscript : {protocol : OracleProtocolSpec} → Interactive.OracleTranscr
 /-- Converting a readable full transcript to the library form and back gives the same
 transcript. -/
 @[simp]
-theorem ofTranscript_toTranscript : {protocol : OracleProtocolSpec} →
-    (tr : OracleTranscript protocol) →
+theorem ofTranscript_toTranscript :
+    {protocol : OracleProtocolSpec} → (tr : OracleTranscript protocol) →
     ofTranscript (toTranscript tr) = tr
   | OracleProtocolSpec.done, ⟨⟩ => rfl
   | OracleProtocolSpec.message _ _, ⟨x, tr⟩ => congrArg (Sigma.mk x) (ofTranscript_toTranscript tr)
@@ -263,8 +263,8 @@ def ofTranscript : {protocol : OracleProtocolSpec} → Interactive.ViewTranscrip
 
 /-- Converting a readable view to the library form and back gives the same view. -/
 @[simp]
-theorem ofTranscript_toTranscript : {protocol : OracleProtocolSpec} →
-    (tr : ViewTranscript protocol) →
+theorem ofTranscript_toTranscript :
+    {protocol : OracleProtocolSpec} → (tr : ViewTranscript protocol) →
     ofTranscript (toTranscript tr) = tr
   | OracleProtocolSpec.done, ⟨⟩ => rfl
   | OracleProtocolSpec.message _ _, ⟨x, tr⟩ => congrArg (Sigma.mk x) (ofTranscript_toTranscript tr)

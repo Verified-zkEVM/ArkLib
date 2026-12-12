@@ -98,8 +98,8 @@ def responseProver (memory : Nat × Nat) :
 
 /-- A prover of `protocol` followed by the empty chain's protocol, which returns the prover's
 output. -/
-def close {protocol : OracleProtocolSpec} {Out : Type} (prover : OracleProverStrategy unifSpec
-    protocol
+def close {protocol : OracleProtocolSpec} {Out : Type}
+    (prover : OracleProverStrategy unifSpec protocol
     (fun _ => Out)) :
     OracleProverStrategy unifSpec (protocol.append fun _ => (.pure ⟨⟩ : OracleProtocolSpec))
       (fun _ => Out) :=

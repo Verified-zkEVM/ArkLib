@@ -112,11 +112,11 @@ section Nontrivial
 
 variable [Nontrivial R]
 
-/-- **One round of Sum-check over the summand `S` with the codec `C` and challenges from
-the image of `ι : Ch ↪ R`**, as a `Choreo` script on the claim `(t, x)` with `k + 1` variables left
-and input oracles `o`. The prover sends `C.encode h`, where `h = roundMessage deg D (S.poly x o)`
-is the honest round polynomial. The verifier reads the polynomial `g = C.decode (Rule.grid D) t
-msg` from the message `msg`, draws `c : Ch`, accepts when `∑ i, g(D i) = t`, and outputs the claim
+/-- **One round of Sum-check over the summand `S` with the codec `C` and challenges from the image
+of `ι : Ch ↪ R`**, as a `Choreo` script on the claim `(t, x)` with `k + 1` variables left and input
+oracles `o`. The prover sends `C.encode h`, where `h = roundMessage deg D (S.poly x o)` is the
+honest round polynomial. The verifier reads the polynomial `g = C.decode (Rule.grid D) t msg` from
+the message `msg`, draws `c : Ch`, accepts when `∑ i, g(D i) = t`, and outputs the claim
 `(g(ι c), S.fixStmt (ι c) x)` about the virtual oracles `S.fixOracle (ι c)` over `o`. The prover's
 private state has type `W`, which defaults to `Unit`, and the prover hands it on unchanged.
 

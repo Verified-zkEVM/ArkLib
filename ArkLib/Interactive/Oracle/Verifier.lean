@@ -28,8 +28,8 @@ messages on the path.
 
 The oracles that a decision may query depend on the path of the protocol spec of the run:
 `pathBundle` joins the input oracles with the oracle messages on the path of the view. An output
-oracle is one
-`OracleMap`: concrete data, an implementation of its queries, and the equation that the two agree.
+oracle is one `OracleMap`: concrete data, an implementation of its queries, and the equation that
+the two agree.
 
 `OracleVerifier.run V stmt data prover` plays the prover against the sampler. The decision then
 runs on the view of the transcript (`toView`). Its input oracle queries are answered from `data`

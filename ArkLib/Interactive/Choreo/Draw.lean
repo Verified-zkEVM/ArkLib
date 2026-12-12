@@ -45,10 +45,10 @@ produce from the samplers of the parts.
 `HasUniformChallenges` has an instance for each constructor of `OracleProtocolSpec`, and one for
 `FreeM.append`, `repeatProtocolSpec` and `repeatDownProtocolSpec`, which instance search does not
 unfold. A second instance for `repeatProtocolSpec p 0 q` gives a loop of zero rounds the tail's
-evidence for every family `p`, and so does one for `repeatDownProtocolSpec p 0 q`. The
-instance for an appended protocol builds its evidence with `UniformChallenges.append`. As a
-result, `uniformDraw_append` is a statement about `UniformChallenges.draw` and holds by induction
-on the evidence.
+evidence for every family `p`, and so does one for `repeatDownProtocolSpec p 0 q`. The instance for
+an appended protocol builds its evidence with `UniformChallenges.append`. As a result,
+`uniformDraw_append` is a statement about `UniformChallenges.draw` and holds by induction on the
+evidence.
 -/
 
 @[expose] public section
@@ -66,16 +66,14 @@ abbrev Draw (p : OracleProtocolSpec) : Type :=
   (c : ChallengeNode oracleRoles p) → ProbComp (challengeSpec oracleRoles p c)
 
 /-- **Every challenge of `p` is uniform**: evidence, by the protocol spec `p`, that each challenge
-type
-`C` of `p` has a `SampleableType` instance. The sampler `$ᵗ C` of that instance is uniform on
-`C`.
-`UniformChallenges.draw` draws every challenge with it. -/
+type `C` of `p` has a `SampleableType` instance. The sampler `$ᵗ C` of that instance is uniform on
+`C`. `UniformChallenges.draw` draws every challenge with it. -/
 inductive UniformChallenges : OracleProtocolSpec → Type 1 where
   /-- The protocol with no moves. -/
   | done : UniformChallenges OracleProtocolSpec.done
   /-- A public message `x : X`, then a protocol whose challenges are uniform after every `x`. -/
-  | message (X : Type) {rest : X → OracleProtocolSpec} (next : (x : X) → UniformChallenges
-    (rest x)) :
+  | message (X : Type) {rest : X → OracleProtocolSpec}
+    (next : (x : X) → UniformChallenges (rest x)) :
       UniformChallenges (OracleProtocolSpec.message X rest)
   /-- An oracle message, then a protocol whose challenges are uniform. -/
   | oracle (X : Type) (I : OracleInterface X) {rest : OracleProtocolSpec}
@@ -106,9 +104,9 @@ theorem draw_challenge_root (C : Type) [SampleableType C] {rest : OracleProtocol
 
 /-- **Evidence for an appended protocol**, from evidence for the first protocol and for the
 second after each path of the first. -/
-def append : {p₁ : OracleProtocolSpec} → UniformChallenges p₁ → {p₂ : Path p₁ →
-    OracleProtocolSpec} →
-    ((path : Path p₁) → UniformChallenges (p₂ path)) → UniformChallenges (p₁.append p₂)
+def append : {p₁ : OracleProtocolSpec} → UniformChallenges p₁ →
+    {p₂ : Path p₁ → OracleProtocolSpec} → ((path : Path p₁) → UniformChallenges (p₂ path)) →
+    UniformChallenges (p₁.append p₂)
   | _, .done, _, u₂ => u₂ ⟨⟩
   | _, .message X next, _, u₂ => .message X fun x => (next x).append fun path => u₂ ⟨x, path⟩
   | _, .oracle X I next, _, u₂ => .oracle X I (next.append fun path => u₂ ⟨⟨⟩, path⟩)

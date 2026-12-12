@@ -102,8 +102,8 @@ theorem commitStep_perfectlyComplete :
 /-- The challenge step is round-by-round sound with error `0` from `committedLang` to `outLang`:
 the output claim is the input claim with the challenge added, which does not change membership. -/
 theorem challengeStep_rbrSoundness
-    (draw : QueryImpl (challengeSpec oracleRoles (OracleProtocolSpec.challenge F
-      OracleProtocolSpec.done))
+    (draw : QueryImpl (challengeSpec oracleRoles
+      (OracleProtocolSpec.challenge F OracleProtocolSpec.done))
       ProbComp) :
     (oracleVerifier (challengeStep (F := F))).rbrSoundness committedLang outLang draw 0 :=
   RBRSoundnessTree.oracleVerifier_rbrSoundness _ _ _ _ _ fun x hx =>
@@ -160,8 +160,8 @@ example : readScale (F := F) = fun x => scaleStep x.1 x.2 :=
 to `outLang`: the output claim is in `outLang` exactly when the input claim is in
 `scaledLang a`. -/
 theorem scaleStep_rbrSoundness (a : F)
-    (draw : QueryImpl (challengeSpec oracleRoles (OracleProtocolSpec.challenge F
-      OracleProtocolSpec.done))
+    (draw : QueryImpl (challengeSpec oracleRoles
+      (OracleProtocolSpec.challenge F OracleProtocolSpec.done))
       ProbComp) :
     (oracleVerifier (scaleStep a)).rbrSoundness (scaledLang a) outLang draw 0 :=
   RBRSoundnessTree.oracleVerifier_rbrSoundness _ _ _ _ _ fun x hx =>
@@ -172,8 +172,8 @@ theorem scaleStep_rbrSoundness (a : F)
 input relation holds at `((a, c), M)` when `(c, M) ∈ scaledLang a`, and the output relation when
 the output claim is in `outLang`. -/
 theorem readScale_rbrKnowledgeSoundness
-    (draw : QueryImpl (challengeSpec oracleRoles (OracleProtocolSpec.challenge F
-      OracleProtocolSpec.done))
+    (draw : QueryImpl (challengeSpec oracleRoles
+      (OracleProtocolSpec.challenge F OracleProtocolSpec.done))
       ProbComp) :
     (oracleVerifier (readScale (F := F))).rbrKnowledgeSoundnessOfNodes
       (fun x (_ : Unit) => (x.1.2, x.2) ∈ scaledLang x.1.1)

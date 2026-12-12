@@ -190,8 +190,8 @@ theorem sum_challengeNodesOn_batchedFriRbrError_le
     rintro e ⟨_, ⟨⟩⟩
     rw [sum_challengeNodesOn_receiver (h := rfl), challengeNodesOn_pure, Finset.sum_empty,
       add_zero]
-  exact (sum_challengeNodesOn_combineDraw (batchProtocolSpec S) (fun _ =>
-    friProtocolSpec F n k l) _ _
+  exact (sum_challengeNodesOn_combineDraw (batchProtocolSpec S)
+    (fun _ => friProtocolSpec F n k l) _ _
     path).le.trans (add_le_add (hbatch _ _) (sum_challengeNodesOn_friRbrError_le ω s d l θ δ _))
 
 /-- **Round-by-round soundness of batched FRI.** The verifier of `batchedFri`, with the uniform

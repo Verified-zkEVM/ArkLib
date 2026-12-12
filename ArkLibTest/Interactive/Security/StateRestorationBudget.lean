@@ -819,8 +819,8 @@ open Interactive.StateRestorationTests
   (SelectedValue SelectedOutput selectedValue selectedMessage)
 
 /-- A prover-authored selector precedes the original two restoration rounds. -/
-abbrev selectedProtocolSpec : OracleProtocolSpec := .liftBind (.message Bool) fun _ =>
-    protocol rounds
+abbrev selectedProtocolSpec : OracleProtocolSpec :=
+    .liftBind (.message Bool) fun _ => protocol rounds
 
 /-- Query the second oracle message and return it in the authored carrier, tagged with `b`. -/
 def readSelected (b : Bool) (path : Path (protocol rounds)) :

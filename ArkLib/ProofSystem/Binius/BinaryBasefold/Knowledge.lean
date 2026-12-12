@@ -108,8 +108,8 @@ noncomputable def finalClosingKnowledgeError (ϑ k R γ : ℕ) :
     ChallengeNode oracleRoles
       ((finalProtocolSpec L ϑ).append fun _ => queryProtocolSpec (ϑ * (k + 1) + R) γ) → ℝ≥0∞ :=
   combineDraw (m := fun _ => ℝ≥0∞) oracleRoles (finalProtocolSpec L ϑ)
-    (fun _ => queryProtocolSpec (ϑ * (k + 1) + R) γ) (finalBlockKnowledgeError L (ϑ *
-      (k + 1)) R ϑ k)
+    (fun _ => queryProtocolSpec (ϑ * (k + 1) + R) γ)
+    (finalBlockKnowledgeError L (ϑ * (k + 1)) R ϑ k)
     fun _ _ => closingError R γ
 
 variable (L) in
@@ -207,8 +207,8 @@ theorem basefold_rbrKnowledgeSoundness (hbasis : ∀ j : Fin d, β j = β' j) (�
       (oracleVerifier fun y => (finalBlock β r y).bind (closingSteps β (k := k) r R γ))
         |>.rbrKnowledgeSoundnessOfNodes (roundKnowledgeRel 𝔽q β' hrate β r k 0)
           (fun _ _ _ (_ : Unit) => True)
-          ⟨uniformDraw ((finalProtocolSpec L ϑ).append fun _ => queryProtocolSpec (ϑ *
-            (k + 1) + R) γ)⟩
+          ⟨uniformDraw ((finalProtocolSpec L ϑ).append fun _ => queryProtocolSpec
+            (ϑ * (k + 1) + R) γ)⟩
           (finalClosingKnowledgeError L ϑ k R γ) := by
     rw [uniformDraw_append]
     exact rbrKnowledgeSoundness_bind (finalBlock β r) (closingSteps β (k := k) r R γ)

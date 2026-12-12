@@ -15,10 +15,10 @@ import Mathlib.Algebra.Polynomial.Roots
 These tests exercise `RBRSoundnessTree` on a multi-round oracle verifier and on a plain one-round
 verifier, and check the axioms of the results.
 
-1. The Sum-check loop `Sumcheck.Summand.sumcheck` with `k` rounds, over any
-   summand and any domain. The test proves its round-by-round soundness with error `deg / |R|` at
-   every challenge through `RBRSoundnessTree.oracleVerifier_rbrSoundness`, with one tree per false
-   claim that recurses on the number of rounds. The library proves the same result
+1. The Sum-check loop `Sumcheck.Summand.sumcheck` with `k` rounds, over any summand and any domain.
+   The test proves its round-by-round soundness with error `deg / |R|` at every challenge through
+   `RBRSoundnessTree.oracleVerifier_rbrSoundness`, with one tree per false claim that recurses on
+   the number of rounds. The library proves the same result
    (`Sumcheck.Summand.sumcheck_rbrSoundness` with `sumcheckRbrError_le`) by composing the
    certificates of the rounds instead.
 2. A plain one-round polynomial-claim verifier (`PlainPoly`, `plainRoles`). The test proves its
@@ -32,8 +32,8 @@ verifier, and check the axioms of the results.
 
 ## Main definitions
 
-* `Security.RoundByRoundTreeTests.loopTree`: the tree of the Sum-check loop from a
-  claim, gated by a proposition that records the checks passed so far.
+* `Security.RoundByRoundTreeTests.loopTree`: the tree of the Sum-check loop from a claim, gated by a
+  proposition that records the checks passed so far.
 * `Security.RoundByRoundTreeTests.plainSumcheckVerifier`: the plain one-round verifier.
 * `Security.RoundByRoundTreeTests.oracleMessageChoreo`: the one-round protocol with an oracle
   message.
