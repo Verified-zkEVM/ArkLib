@@ -124,6 +124,52 @@ example : ((16384 * 22 : ℕ) : ℝ) ≤ 3 * 65536 / (1 / 4) := by
   have h := rmParams.mul_rootBudget_le
   rwa [rm_values.2.2.2.2] at h
 
+/-! ### The paper's interpolation inequality
+
+For `1 ≤ d ≤ n` and `M = min D ⌊(m A - D - 1) / d⌋`, the full-constraint surplus is equivalent to
+(4.5) of [CWYZ26], which counts constraints only up to order `min(m - 1, M)`.
+-/
+
+section PaperInterpolation
+
+open Polynomial.SymbolicInterpolation
+
+-- At `n = 2`, `d = 1`, `A = 3`, `m = 5`, `D = 1`, (4.1) gives `M = D = 1 < m - 1`.
+-- (4.5) sums two constraint rows and the full count sums five. They agree: `28 < 41`.
+example : 2 * (constraintSupport 5 (1 + 1)).card <
+    (monomialSupport 1 (5 * 3 - 1) (1 + 1) (1 + 1)).card :=
+  (mul_card_constraintSupport_lt_card_monomialSupport_iff (by norm_num) (by norm_num)
+    (by decide)).mpr (by decide)
+
+-- `d ≤ n` is needed: at `n = 1`, `d = 3`, `A = 2`, `m = 3`, `D = 2`, (4.1) gives `M = 1`,
+-- and (4.5) holds while the full-constraint surplus fails.
+example : 1 = min 2 ((3 * 2 - 2 - 1) / 3) ∧
+    1 * ∑ s ∈ Finset.range (min (3 - 1) 1 + 1), (3 - s) * (2 - s + 1) <
+      ∑ j ∈ Finset.range (1 + 1), (3 * 2 - 2 - 3 * j) * (2 - j + 1) ∧
+    ¬ 1 * (constraintSupport 3 (2 + 1)).card <
+      (monomialSupport 3 (3 * 2 - 2) (1 + 1) (2 + 1)).card := by
+  decide
+
+-- `1 ≤ d` is needed: at `d = 0`, (4.1) gives `M = 0`; with `n = 1`, `A = 2`, `m = 3`, `D = 2`,
+-- (4.5) holds while the full-constraint surplus fails.
+example : 0 = min 2 ((3 * 2 - 2 - 1) / 0) ∧
+    1 * ∑ s ∈ Finset.range (min (3 - 1) 0 + 1), (3 - s) * (2 - s + 1) <
+      ∑ j ∈ Finset.range (0 + 1), (3 * 2 - 2 - 0 * j) * (2 - j + 1) ∧
+    ¬ 1 * (constraintSupport 3 (2 + 1)).card <
+      (monomialSupport 0 (3 * 2 - 2) (0 + 1) (2 + 1)).card := by
+  decide
+
+-- (4.1) is needed: at `n = 2`, `d = 1`, `A = 2`, `m = 1`, `D = 0`, it gives `M = 0`.
+-- With `M = 1` instead, (4.5) holds while the full-constraint surplus fails.
+example : 0 = min 0 ((1 * 2 - 0 - 1) / 1) ∧
+    2 * ∑ s ∈ Finset.range (min (1 - 1) 1 + 1), (1 - s) * (0 - s + 1) <
+      ∑ j ∈ Finset.range (1 + 1), (1 * 2 - 0 - 1 * j) * (0 - j + 1) ∧
+    ¬ 2 * (constraintSupport 1 (0 + 1)).card <
+      (monomialSupport 1 (1 * 2 - 0) (1 + 1) (0 + 1)).card := by
+  decide
+
+end PaperInterpolation
+
 /-- info: 'ReedSolomon.sub_le_affinePersistenceThreshold' depends on axioms:
 [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
@@ -208,3 +254,8 @@ example : ((16384 * 22 : ℕ) : ℝ) ≤ 3 * 65536 / (1 / 4) := by
 [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms ReedSolomon.affineThreshold_johnson
+
+/-- info: 'ReedSolomon.mul_card_constraintSupport_lt_card_monomialSupport_iff' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms ReedSolomon.mul_card_constraintSupport_lt_card_monomialSupport_iff

@@ -40,6 +40,7 @@ The counting bounds have no sampler assumptions.
   challenges from a finite subset of `E`.
 * `ReedSolomon.exists_affineExceptional_finset_card_le_of_interpolation` and
   `ReedSolomon.affineMcaError_le_of_interpolation`: the bound for any interpolation parameters.
+* `ReedSolomon.affineMcaError_le_of_sum_lt`: the bound under the hypotheses of Theorem 4.10.
 * `ReedSolomon.exists_affineExceptional_finset_card_le` and `ReedSolomon.affineMcaError_le`:
   the bound `4 / (η q) + 2¹⁴ n² / (ρ³ η¹⁰ q²)` at the threshold `⌈(√ρ + η) n⌉`.
 
@@ -49,9 +50,11 @@ The general bound corresponds to Theorem 4.10 of [CWYZ26], with the floor of the
 as in (4.13).
 The interpolation condition here counts the constraints of every order `s < m`, whereas (4.5)
 stops at `min(m - 1, M)`.
-For `M ≥ 1` given by (4.1), the two conditions are equivalent.
-For a smaller `M`, the condition here can be stronger.
-The [paper page](../../../../../../docs/kb/papers/CWYZ26.md) gives the argument.
+For `M` given by (4.1), the two conditions are equivalent.
+For another `M`, the condition here can be stronger.
+`ReedSolomon.affineMcaError_le_of_sum_lt` states Theorem 4.10 with its own hypotheses:
+`M` given by (4.1), `M ≥ 1`, and (4.5).
+The [paper page](../../../../../../docs/kb/papers/CWYZ26.md) records the correspondence.
 The parameter choice of Theorem 1.1 satisfies the condition.
 The final bound is Theorem 1.1 of [CWYZ26].
 
@@ -230,6 +233,40 @@ theorem affineMcaError_le_of_interpolation [Fintype F] (domain : ι ↪ F) {d m 
   rw [← add_div]
   exact affineMcaError_le_of_forall_exists domain fun f g ↦
     exists_affineExceptional_finset_card_le_of_interpolation domain f g hd hdn hη hη1 hsurplus hJ
+
+/-- The affine MCA error bound under the paper's interpolation hypotheses.
+
+Here `n` is the domain size, `q` is the field size, `d < n`, `ρ = d/n`, and
+`0 < η < 1 - √ρ`.
+At the threshold `A = ⌈(√ρ + η)n⌉`, the `Z`-degree budget is `M = min D ⌊(mA - D - 1)/d⌋`,
+and `M ≥ 1`.
+The interpolation inequality is
+`n ∑_{s ≤ min(m - 1, M)} (m - s)(D - s + 1) < ∑_{j ≤ M} (mA - D - dj)(D - j + 1)`.
+Set `B = ⌈(√ρ + η/2)n⌉ - 1` and assume `n(d + 1) < B²`.
+The bound is that of `affineMcaError_le_of_interpolation`.
+`M ≥ 1` forces `1 ≤ d`. -/
+theorem affineMcaError_le_of_sum_lt [Fintype F] (domain : ι ↪ F) {d m D M : ℕ} {η : ℝ}
+    (hdn : d < Fintype.card ι) (hη : 0 < η) (hη1 : η < 1 - √((d : ℝ) / Fintype.card ι))
+    (hM : M = min D ((m * affineThreshold d (Fintype.card ι) η - D - 1) / d)) (hM1 : 1 ≤ M)
+    (hsum : Fintype.card ι * ∑ s ∈ Finset.range (min (m - 1) M + 1), (m - s) * (D - s + 1) <
+      ∑ j ∈ Finset.range (M + 1),
+        (m * affineThreshold d (Fintype.card ι) η - D - d * j) * (D - j + 1))
+    (hJ : Fintype.card ι * (d + 1) < affinePersistenceThreshold d (Fintype.card ι) 1 η ^ 2) :
+    affineMcaError domain d (affineThreshold d (Fintype.card ι) η) 1 ≤
+      ENNReal.ofReal
+        (((Fintype.card ι * (affinePersistenceThreshold d (Fintype.card ι) 1 η - (d + 1)) /
+            (affinePersistenceThreshold d (Fintype.card ι) 1 η ^ 2 - Fintype.card ι * (d + 1)) *
+          max (Fintype.card F) ((Fintype.card ι).choose 2) : ℕ) : ℝ) / (Fintype.card F : ℝ) ^ 2 +
+        (D ^ 2 + 4 * d ^ 2 * M ^ 2 * D ^ 3 * ((Fintype.card ι : ℝ) /
+          (affineThreshold d (Fintype.card ι) η -
+            affinePersistenceThreshold d (Fintype.card ι) 1 η : ℕ)) ^ 2) /
+          (Fintype.card F : ℝ) ^ 2) := by
+  have hd : 1 ≤ d := by
+    rcases Nat.eq_zero_or_pos d with rfl | hd
+    · simp at hM; omega
+    · exact hd
+  exact affineMcaError_le_of_interpolation domain hd hdn hη hη1
+    ((mul_card_constraintSupport_lt_card_monomialSupport_iff hd hdn.le hM).mpr hsum) hJ
 
 /-- With one point of loss, few challenges are exceptional after mapping by `φ`.
 

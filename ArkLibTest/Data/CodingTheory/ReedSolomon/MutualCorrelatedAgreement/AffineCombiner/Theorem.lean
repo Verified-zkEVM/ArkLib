@@ -120,6 +120,31 @@ private theorem largeDomain_error_lt_floor :
       rw [ENNReal.ofReal_div_of_pos (by positivity), ENNReal.ofReal_pow (by norm_num),
         ENNReal.ofReal_ofNat, ENNReal.ofReal_ofNat]
 
+-- Theorem 4.10 under the paper's hypotheses at the same parameters: (4.1) gives
+-- `M = min 42 ⌊(4 · 90 - 43) / 16⌋ = 19`, and (4.5) holds. The bound is again below `3/2⁶⁵`.
+open Classical in
+example : affineMcaError largeDomain 16 90 1 < (3 : ENNReal) / 2 ^ 65 := by
+  have hsqrt : √((16 : ℕ) / ((Fintype.card (Fin 100) : ℕ) : ℝ)) = 2 / 5 := by
+    simpa using sqrt_degreeFraction
+  have h := affineMcaError_le_of_sum_lt largeDomain (d := 16) (η := 1 / 2) (m := 4) (D := 42)
+    (M := 19) (by simp) (by norm_num) (by rw [hsqrt]; norm_num)
+    (by rw [Fintype.card_fin, threshold_eq]; decide) (by norm_num)
+    (by rw [Fintype.card_fin, threshold_eq]; decide)
+    (by rw [Fintype.card_fin, persistenceThreshold_eq]; norm_num)
+  rw [Fintype.card_fin, threshold_eq, persistenceThreshold_eq, field_card] at h
+  have hfloor : 100 * (64 - (16 + 1)) / (64 ^ 2 - 100 * (16 + 1)) *
+      max (2 ^ 64) (Nat.choose 100 2) = 2 ^ 64 := by
+    rw [Nat.choose_two_right, max_eq_left (by norm_num)]
+    norm_num
+  rw [hfloor] at h
+  refine h.trans_lt ?_
+  calc _ < ENNReal.ofReal ((3 : ℝ) / 2 ^ 65) := by
+        apply (ENNReal.ofReal_lt_ofReal_iff (by positivity)).mpr
+        norm_num
+    _ = _ := by
+      rw [ENNReal.ofReal_div_of_pos (by positivity), ENNReal.ofReal_pow (by norm_num),
+        ENNReal.ofReal_ofNat, ENNReal.ofReal_ofNat]
+
 -- Without the floor, the persistent term alone is `(4700/2396) · 2⁶⁴/2¹²⁸`, above `3/2⁶⁵`.
 -- So the bound above does not follow from the real Johnson factor.
 example : (3 : ℝ) / 2 ^ 65 <
@@ -192,6 +217,11 @@ axioms: [propext, Classical.choice, Quot.sound] -/
 [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms ReedSolomon.affineMcaError_le_of_interpolation
+
+/-- info: 'ReedSolomon.affineMcaError_le_of_sum_lt' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms ReedSolomon.affineMcaError_le_of_sum_lt
 
 /-- info: 'ReedSolomon.exists_affineExceptional_finset_card_le_of_interpolation' depends on
 axioms: [propext, Classical.choice, Quot.sound] -/
