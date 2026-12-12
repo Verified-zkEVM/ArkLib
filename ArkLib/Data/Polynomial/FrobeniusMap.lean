@@ -7,12 +7,9 @@ Derived-source notice:
 Copyright (c) 2026 leanEthereum
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Tom Wambsgans
-Modified for ArkLib: namespace `FrobeniusMap`, rewritten docstrings, and the corollary for the
-shift `s = m`.
-Source:
-https://github.com/leanEthereum/leanVM/blob/273ee9794677b73d2051d8882ae478e30afbd937/
+Modified for ArkLib: new namespace and docstrings, shift-`m` corollary, `frobPhi_zero` in any ring
+Source: https://github.com/leanEthereum/leanVM/tree/273ee9794677b73d2051d8882ae478e30afbd937
 formal/lean_vm/LeanVM/Protocol/ToArkLib/FrobeniusMap.lean
-(the URL is split after the commit hash to keep lines within 100 characters)
 -/
 module
 
@@ -51,8 +48,8 @@ Over a finite field `F` of characteristic two, the soundness count goes stage by
 
 So the weighted sum vanishes at no more than $2 |F|^{n + m - 1}$ of the $|F|^{n + m}$ challenge
 pairs `(f, g)`, an error of $2 / |F|$. The `g_b` enter `Φ` with degree up to $2^{s (n - 1)}$, so a
-direct Schwartz–Zippel count would be far weaker: the argument uses that each stage is linear in
-its own challenges.
+direct Schwartz–Zippel count over both challenge vectors can be weaker. The stage-by-stage count
+uses that each stage is linear in its own challenges, after the Frobenius twist of the `g_b`.
 
 ## Main definitions
 
@@ -71,6 +68,11 @@ its own challenges.
   with a nonzero pairing.
 * `FrobeniusMap.card_frobPhi_zero_le_of_lt`: the same with shift `s = m`, for a nonzero pairing at
   any exponent below `n * m`.
+
+## References
+
+* leanVM, `formal/lean_vm/LeanVM/Protocol/ToArkLib/FrobeniusMap.lean` at commit `273ee9794`, the
+  source of these definitions and results. It cites no paper.
 -/
 
 @[expose] public section
@@ -96,6 +98,11 @@ def frobPhi (s : ℕ) {n m : ℕ} (f : Fin n → R) (g : Fin m → R) (a : R) : 
 def frobPair {ι : Type*} (S : Finset ι) (w δ : ι → R) (k : ℕ) : R :=
   ∑ i ∈ S, w i * δ i ^ 2 ^ k
 
+/-- The two-stage map sends `0` to `0`. -/
+theorem frobPhi_zero (s : ℕ) {n m : ℕ} (f : Fin n → R) (g : Fin m → R) :
+    frobPhi s f g 0 = 0 := by
+  simp [frobPhi, frobPsi]
+
 variable [CharP R 2]
 
 /-- In characteristic two the inner stage is additive. -/
@@ -108,19 +115,13 @@ theorem frobPhi_add (s : ℕ) {n m : ℕ} (f : Fin n → R) (g : Fin m → R) (a
     frobPhi s f g (a + b) = frobPhi s f g a + frobPhi s f g b := by
   simp only [frobPhi, frobPsi_add, add_pow_char_pow, mul_add, Finset.sum_add_distrib]
 
-/-- In characteristic two the two-stage map sends `0` to `0`. -/
-theorem frobPhi_zero (s : ℕ) {n m : ℕ} (f : Fin n → R) (g : Fin m → R) :
-    frobPhi s f g 0 = 0 := by
-  have h := frobPhi_add s f g 0 0
-  rw [add_zero] at h
-  exact left_eq_add.mp h
-
 /-- The two-stage map as an additive homomorphism, in characteristic two. -/
 def frobPhiHom (s : ℕ) {n m : ℕ} (f : Fin n → R) (g : Fin m → R) : R →+ R where
   toFun := frobPhi s f g
   map_zero' := frobPhi_zero s f g
   map_add' := frobPhi_add s f g
 
+/-- Applying `frobPhiHom s f g` evaluates `frobPhi s f g`. -/
 @[simp]
 theorem frobPhiHom_apply (s : ℕ) {n m : ℕ} (f : Fin n → R) (g : Fin m → R) (a : R) :
     frobPhiHom s f g a = frobPhi s f g a :=
@@ -199,8 +200,8 @@ theorem card_linear_zero_le {m : ℕ} {c : Fin m → F} (hc : c ≠ 0) :
   simp only [hev, one_mul, Fintype.card_fin] at h
   exact h
 
-/-- In characteristic two, the linear form `g ↦ ∑ b, g b ^ 2 ^ t * c b` with `c ≠ 0` vanishes at no
-more than `|F| ^ (m - 1)` points, because the iterated Frobenius is injective on `F`. -/
+/-- In characteristic two, for `c ≠ 0` the map `g ↦ ∑ b, g b ^ 2 ^ t * c b`, a linear form in the
+coordinates `g b ^ 2 ^ t`, vanishes at no more than `|F| ^ (m - 1)` points. -/
 theorem card_frob_linear_zero_le [CharP F 2] {m : ℕ} (t : ℕ) {c : Fin m → F} (hc : c ≠ 0) :
     #{g : Fin m → F | ∑ b, g b ^ 2 ^ t * c b = 0} ≤ Fintype.card F ^ (m - 1) := by
   refine (Finset.card_le_card_of_injOn (fun g b ↦ g b ^ 2 ^ t) ?_ ?_).trans

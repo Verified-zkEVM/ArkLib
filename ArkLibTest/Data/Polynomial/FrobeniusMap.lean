@@ -6,20 +6,31 @@ Authors: Quang Dao
 
 import ArkLib.Data.Polynomial.FrobeniusMap
 import Mathlib.Algebra.Field.ZMod
+import Mathlib.FieldTheory.Finite.GaloisField
 import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.Positivity
 import Mathlib.Tactic.Ring
 
 /-!
-# Two-stage Frobenius map acceptance tests
+# Tests for the two-stage Frobenius map
 
-Check the Frobenius expansion at several shifts, including the degenerate shift `0` and a shift
-larger than `m`. Specialize the soundness count to the shift `s = m` and derive the error `2 / q`.
-Compute bad-challenge counts over `ZMod 2`, including a zero family, where every challenge pair is
-bad. Over `ZMod 2` the error `2 / q` is `1`, so these counts check the computation, not the bound.
+This file tests the results of `ArkLib.Data.Polynomial.FrobeniusMap`, ported from leanVM.
+
+It checks the Frobenius expansion at several shifts, including the degenerate shift `0` and a
+shift larger than `m`. It specializes the soundness count to the shift `s = m` and derives the error
+`2 / q`. It computes bad-challenge counts over `ZMod 2`, including a zero family, where every
+challenge pair is bad. Over `ZMod 2` the error `2 / q` is `1`, so these counts check the
+computation, not the bound. Over `GaloisField 2 2` the bound is strict: at most 32 of the 64
+challenge pairs are bad, including for a family whose first pairing vanishes.
+
+## References
+
+* `ArkLib.Data.Polynomial.FrobeniusMap`, the statements under test.
 -/
 
 open Finset FrobeniusMap
+
+private instance : Fact (Nat.Prime 2) := ⟨Nat.prime_two⟩
 
 /-! ### The expansion at an arbitrary shift -/
 
@@ -52,6 +63,10 @@ example (f g : Fin 2 → R) (w δ : Fin 3 → R) :
 example (s : ℕ) (f g : Fin 2 → R) (a b : R) :
     frobPhiHom s f g (a - b) = frobPhi s f g a - frobPhi s f g b := by
   rw [map_sub, frobPhiHom_apply, frobPhiHom_apply]
+
+-- `frobPhi_zero` needs no characteristic: over `ℤ` the map sends `0` to `0`.
+example (f g : Fin 2 → ℤ) : frobPhi 3 f g 0 = 0 :=
+  frobPhi_zero 3 f g
 
 end Expansion
 
@@ -87,8 +102,6 @@ end Error
 
 /-! ### Counts over `ZMod 2` -/
 
-private instance : Fact (Nat.Prime 2) := ⟨Nat.prime_two⟩
-
 -- `n = m = 1` and `δ = 1`: the sum is `f * g`, which vanishes at 3 of the 4 pairs.
 /-- info: 3 -/
 #guard_msgs in
@@ -114,3 +127,64 @@ example : #{fg : (Fin 1 → ZMod 2) × (Fin 2 → ZMod 2) |
 #guard_msgs in
 #eval #{fg : (Fin 2 → ZMod 2) × (Fin 2 → ZMod 2) |
   ∑ i : Fin 1, (1 : ZMod 2) * frobPhi 2 fg.1 fg.2 ((fun _ ↦ 0 : Fin 1 → ZMod 2) i) = 0}
+
+/-! ### A strict error bound over `GaloisField 2 2` -/
+
+section GaloisField
+
+local notation "𝔽₄" => GaloisField 2 2
+
+noncomputable instance : Fintype 𝔽₄ := Fintype.ofFinite _
+
+noncomputable instance : DecidableEq 𝔽₄ := Classical.decEq _
+
+theorem card_galoisField_two_two : Fintype.card 𝔽₄ = 4 := by
+  rw [Fintype.card_eq_nat_card, GaloisField.card 2 2 (by norm_num)]
+  norm_num
+
+-- With `n = 2` and `m = s = 1` there are `4 ^ 3 = 64` challenge pairs.
+example : Fintype.card ((Fin 2 → 𝔽₄) × (Fin 1 → 𝔽₄)) = 64 := by
+  simp [card_galoisField_two_two]
+
+-- One weight and one input, both equal to `1`, with the pairing at `k = 1`: at most 32 of the
+-- 64 challenge pairs are bad, an error of `1 / 2 = 2 / 4`.
+example : #{fg : (Fin 2 → 𝔽₄) × (Fin 1 → 𝔽₄) |
+    ∑ i : Fin 1, (1 : 𝔽₄) * frobPhi 1 fg.1 fg.2 ((fun _ ↦ (1 : 𝔽₄)) i) = 0} ≤ 32 := by
+  have h := card_frobPhi_zero_le_of_lt (F := 𝔽₄) univ (fun _ : Fin 1 ↦ 1) (fun _ ↦ 1)
+    (n := 2) (m := 1) (k := 1) (by norm_num) (by simp [frobPair])
+  rwa [card_galoisField_two_two] at h
+
+section SecondPairing
+
+variable (α : 𝔽₄) (hα : α ^ 2 = α + 1)
+include hα
+
+-- For `w = (α, 1)` and `δ = (1, α)` the pairing at `0` is `α + α = 0`.
+example : frobPair univ ![α, 1] ![1, α] 0 = 0 := by
+  simp [frobPair, Fin.sum_univ_two, CharTwo.add_self_eq_zero]
+
+-- The pairing at `1` is `α + α ^ 2 = 1`.
+theorem frobPair_galoisField_one : frobPair univ ![α, 1] ![1, α] 1 = 1 := by
+  simp only [frobPair, Fin.sum_univ_two, Matrix.cons_val_zero, Matrix.cons_val_one,
+    Matrix.cons_val_fin_one, pow_one, one_pow, mul_one, one_mul, hα, ← add_assoc,
+    CharTwo.add_self_eq_zero, zero_add]
+
+-- So only the second pairing gives the bound: at most 32 of the 64 challenge pairs are bad.
+-- (The sum is `f₁ g₀ ^ 2`, which vanishes at 28 pairs.)
+example : #{fg : (Fin 2 → 𝔽₄) × (Fin 1 → 𝔽₄) |
+    ∑ i : Fin 2, ![α, 1] i * frobPhi 1 fg.1 fg.2 (![1, α] i) = 0} ≤ 32 := by
+  have h1 : frobPair univ ![α, 1] ![1, α] 1 ≠ 0 := by
+    rw [frobPair_galoisField_one α hα]
+    exact one_ne_zero
+  have h := card_frobPhi_zero_le_of_lt (F := 𝔽₄) univ ![α, 1] ![1, α] (n := 2) (m := 1)
+    (k := 1) (by norm_num) h1
+  rwa [card_galoisField_two_two] at h
+
+end SecondPairing
+
+-- With the zero family, every pairing vanishes and all 64 challenge pairs are bad.
+example : #{fg : (Fin 2 → 𝔽₄) × (Fin 1 → 𝔽₄) |
+    ∑ i : Fin 1, (1 : 𝔽₄) * frobPhi 1 fg.1 fg.2 ((0 : Fin 1 → 𝔽₄) i) = 0} = 64 := by
+  simp [frobPhi_zero, card_galoisField_two_two]
+
+end GaloisField
