@@ -987,9 +987,11 @@ home_page/            site assets and assembled website root
   challenge (a star per block, a nested tree across blocks). `BlockStructure.lean` defines
   `BlockCWSSStructure`, a layout per round, and maps `CWSSStructure` into it with the same tree
   shape. `BlockComposition.lean` appends such structures (`BlockCWSSStructure.append`).
-  `LayoutVecTree.lean` and `LayoutBlockFinder.lean` are the only files of this folder that import
-  the VCVio rewinding finder: the first reads a tree of a layout as a structured
-  `Rewinding.VecTree`, the second relates a block's stars, error and arity to VCVio's block finder.
+  `LayoutVecTree.lean`, `LayoutBlockFinder.lean` and `LayoutTreeFinder.lean` are the only files of
+  this folder that import the VCVio rewinding finder: the first reads a tree of a layout as a
+  structured `Rewinding.VecTree`, the second relates a block's stars, error and arity to VCVio's
+  block finder, and the third runs VCVio's multi-round block finder on the blocks of a layout, with
+  the layout's error and leaf count as its error and cost.
 - `Security/UnboundedExtraction.lean` records what `Verifier.knowledgeSoundness` means without
   an extractor cost bound: the classical selector `Extractor.Straightline.choose` makes it
   equivalent to `Verifier.relationSoundness` (`Verifier.knowledgeSoundness_iff_relationSoundness`).

@@ -33,6 +33,8 @@ public import Mathlib.Data.NNRat.BigOperators
   - `CoordinateWise.Block.coe_error` and `CoordinateWise.Block.coe_arity`: on a block with nonempty
     alphabets, `Block.error` and `Block.arity` read in `ℝ≥0∞` are the error and the cost of
     `OracleComp.isFinder_blockFinder`.
+  - `CoordinateWise.Block.isFinder_blockFinder`: the finder contract at a block, at error
+    `Block.error` and cost `Block.arity`.
 
   ## References
 
@@ -142,6 +144,21 @@ theorem coe_arity : ((B.arity : ℕ) : ℝ≥0∞) = 1 + ∑ u, ((B.threshold u 
   rw [arity]
   push_cast
   ring
+
+/-- **The contract of the block finder at a block.** VCVio's block finder on the coordinates of a
+block meets its finder contract at the block's error and arity: every returned set is a block star
+of accepted points, and the error is `Block.error` and the cost `Block.arity`. The sampler of the
+points makes every alphabet nonempty, which is the hypothesis of `Block.coe_error`. -/
+theorem isFinder_blockFinder [∀ u, DecidableEq (B.Alphabet u)] [∀ u, FinEnum (B.Alphabet u)]
+    [SampleableType B.Point] :
+    Rewinding.IsFinder (fun ρ X => IsBlockSpecialSound B.threshold X ∧ ∀ c ∈ X, ρ c = true)
+      (OracleComp.blockFinder (S := B.Alphabet) B.threshold) ((B.error : ℝ≥0) : ℝ≥0∞)
+      (B.arity : ℝ≥0∞) := by
+  have hne (u : Fin B.width) : Nonempty (B.Alphabet u) :=
+    have ⟨x⟩ := SampleableType.nonempty B.Point
+    ⟨x u⟩
+  have h := OracleComp.isFinder_blockFinder (S := B.Alphabet) B.threshold
+  rwa [OracleComp.blockError, ← B.coe_error hne, ← B.coe_arity] at h
 
 end Block
 
