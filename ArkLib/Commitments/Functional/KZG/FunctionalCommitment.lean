@@ -38,8 +38,9 @@ give the same advantage. The bounds therefore hold for every sampler with the di
 is one of them (`KZG.map_val_trapdoorSampler_evalDistEq`, from VCVio's
 `SampleableType.prEvent_uniformSample_inst_irrel`).
 
-The schemes and games are executable. The winning event, the advantages and the security
-predicates are mathematical.
+The schemes and games are executable. Running them needs executable inputs, including the
+trapdoor sampler. `KZG.trapdoorSampler` provides one for fields with a `FinEnum` enumeration.
+The winning event, the advantages and the security predicates are mathematical.
 
 ## Main statements
 
@@ -59,15 +60,21 @@ predicates are mathematical.
 
 ## Relation to the papers
 
+KZG has no shared oracle, and correctness holds with error `0` for every class of choosers.
+Applied to the class of all constant choosers, it gives the evaluation clause of correctness in
+[KZG10] Definition 5 for every honest output. The scheme agrees with the
+construction of KZG as a functional commitment in [CGKY25] Construction 9.5 on honest inputs.
+
 KZG openings have one message and no challenges. The adversary fixes all claims and provers
 before any opening runs. The winning event of the fixed-claim game is the event of function
-binding in [CGKY25] Definition 3.17, and correctness with error `0` describes the evaluation
-clause of correctness in [KZG10] Definition 5. The bounds hold for each adversary at fixed
-parameters. They do not bound the running time of the reduction, and the quantification of the
-paper over families of size-bounded circuits is not formalized.
+binding in [CGKY25] Definition 3.17. The binding bounds hold for each adversary at fixed
+parameters. They give no running-time estimate for the reduction, unlike [CGKY25] Lemma 9.1.
+The quantification of [CGKY25] over size-bounded circuits and auxiliary input is not formalized.
 `ArkLib.Commitments.FunctionalCommitment.Security` lists the differences between the games and
-the paper definitions. The `ArkLib.Commitments.Functional.KZG.FunctionalCommitmentBounds`
-module transfers the algebraic and generic group model bounds to this interface.
+the paper definitions, and the paper pages `docs/kb/papers/KZG10.md` and
+`docs/kb/papers/CGKY25.md` record them for each declaration. The
+`ArkLib.Commitments.Functional.KZG.FunctionalCommitmentBounds` module transfers the algebraic and
+generic group model bounds to this interface.
 
 ## References
 

@@ -15,8 +15,9 @@ import VCVio.OracleComp.RunIO
 # Functional commitment checks
 
 The first examples check that the KZG and Merkle functional commitments have the intended public
-parameters, commitments, answers and opening proof types, and that the AGM bound applies to the
-adversary `KZG.ofAGM L M` built from any algebraic adversary `M`.
+parameters, commitments, answers and opening proof types. One example restates the AGM bound for
+the adversary `KZG.ofAGM L M` built from any algebraic adversary `M`. It checks only that the
+bound elaborates at these types, and it does not build a concrete algebraic adversary.
 
 The executable checks run the executable KZG scheme over `ZMod 101`, with multiplication as the
 pairing and generators `1`, and a Merkle tree with the asymmetric hash `H (l, r) = l && !r`.
@@ -54,7 +55,8 @@ example (c : Fin (n + 1) → F) (q : F) :
     (KZG.oracleInterface F n).answer c q = KZG.evaluate c q := rfl
 
 /-- The AGM bound applies to `KZG.ofAGM L M` for every algebraic adversary `M`, with no
-hypothesis on `M`. -/
+hypothesis on `M`. The example reapplies `KZG.fixedClaimBindingAdvantage_ofAGM_le_agm`. It
+checks only that the statement elaborates at these types. -/
 example [SampleableType F] [DecidableEq G₂] (he : e g₁ g₂ ≠ 0) {σ : Type} (init : ProbComp σ)
     (impl : QueryImpl emptySpec0 (StateT σ ProbComp))
     (chal : (KZG.functionalCommitment e g₁ g₂ n).ChallengeSampler) (L : ℕ)
@@ -73,8 +75,15 @@ section Merkle
 
 variable (α : Type) [DecidableEq α] (s : Skeleton)
 
+/-- The Merkle public parameters are trivial: setup returns `()`. -/
+example : (Merkle.functionalCommitment α s).PP = PUnit := rfl
+
 /-- A Merkle commitment is a root hash. -/
 example : (Merkle.functionalCommitment α s).Cm = α := rfl
+
+/-- The Merkle answer to a leaf index is the leaf value at that index. -/
+example (d : LeafData α s) (idx : SkeletonLeafIndex s) :
+    (Merkle.leafInterface α s).answer d idx = d.get idx := rfl
 
 /-- The Merkle opening protocol spec at a leaf index carries an authentication path. -/
 example (idx : SkeletonLeafIndex s) :

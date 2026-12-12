@@ -19,7 +19,8 @@ of `SDH.sampleTrapdoor`, such as the executable `KZG.trapdoorSampler`.
 
 The adversaries are executable programs. The advantages and the bounds are mathematical. Each
 bound holds for one adversary at fixed parameters. It does not bound the cost of the reduction,
-and the quantification of [CGKY25] over families of size-bounded circuits is not formalized.
+and the quantification of [CGKY25] over size-bounded circuits and auxiliary input is not
+formalized.
 
 ## Main definitions
 
@@ -132,7 +133,10 @@ include he in
 /-- An algebraic adversary's fixed-claim binding advantage is at most the PairingDLog success
 probability of `AGM.reduction` plus `1 / |F|`. The hypothesis `h` says that the KZG projection
 of `A` has the same output distribution as the adversary that `M` induces, on every pair of
-keys. The proof applies `AGM.functionBinding_le_pairingDLog`. -/
+keys. `h` is stronger than needed in requiring equality on every key pair, where equality on the
+keys that honest setup produces would suffice, but it must equate the joint law of the
+commitment, claims and proofs: equal separate marginals would not be enough. The proof applies
+`AGM.functionBinding_le_pairingDLog`. -/
 theorem fixedClaimBindingAdvantage_le_agm (M : AGM.Adversary F G₁ G₂ (List (F × F)))
     (h : ∀ ck vk, toKZGAdversary A ck vk =ᵈ AGM.toFunctionBindingAdversary M ck vk)
     (roots : CPolynomial F → List F)
@@ -146,8 +150,10 @@ theorem fixedClaimBindingAdvantage_le_agm (M : AGM.Adversary F G₁ G₂ (List (
 include he in
 /-- An algebraic adversary's fixed-claim binding advantage is at most the PairingDLog success
 probability of the first-claim reduction `AGM.reductionFirst` plus `1 / |F|`. The hypothesis
-`h` is as in `fixedClaimBindingAdvantage_le_agm`. The proof applies
-`AGM.functionBinding_le_pairingDLog_first`. -/
+`h` is as in `fixedClaimBindingAdvantage_le_agm`. `h` is stronger than needed in requiring
+equality on every key pair, where equality on the keys that honest setup produces would suffice,
+but it must equate the joint law of the commitment, claims and proofs: equal separate marginals
+would not be enough. The proof applies `AGM.functionBinding_le_pairingDLog_first`. -/
 theorem fixedClaimBindingAdvantage_le_agmFirst (M : AGM.Adversary F G₁ G₂ (List (F × F)))
     (h : ∀ ck vk, toKZGAdversary A ck vk =ᵈ AGM.toFunctionBindingAdversary M ck vk)
     (roots : CPolynomial F → List F)
@@ -201,7 +207,10 @@ include he in
 /-- A generic adversary with at most `q` group operations has fixed-claim binding advantage
 at most `((n + 1) * (q + 2 * n + 3) * (q + 2 * n + 4) + 2) / |F|`. The hypothesis `h` says
 that the KZG projection of `A` has the same output distribution as the adversary that `M`
-induces, on every pair of keys. The proof applies `Generic.functionBinding_le_generic`. -/
+induces, on every pair of keys. `h` is stronger than needed in requiring equality on every key
+pair, where equality on the keys that honest setup produces would suffice, but it must equate the
+joint law of the commitment, claims and proofs: equal separate marginals would not be enough.
+The proof applies `Generic.functionBinding_le_generic`. -/
 theorem fixedClaimBindingAdvantage_le_generic [DecidableEq G₁]
     (M : Generic.Adversary F (List (F × F)))
     (h : ∀ ck vk, toKZGAdversary A ck vk =ᵈ M.toFunctionBindingAdversary e ck vk)

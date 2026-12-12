@@ -25,8 +25,8 @@ committer keeps that whole tree, and the opening proof at `idx` is the authentic
 ## Main statements
 
 * `FunctionalCommitment.Merkle.correctness` gives adaptive correctness with error `0` from
-  every starting cache of the lazy random oracle. This is the acceptance of honest evaluation
-  openings that [KZG10] Definition 5 requires, stated as a probability over the game.
+  every starting cache of the lazy random oracle. It states the acceptance of honest evaluation
+  openings in [KZG10] Definition 5 as a probability over the random oracle.
 * `FunctionalCommitment.Merkle.exists_leafData_of_agree` shows that the claims are
   `ConsistentData` when claims at the same leaf index never disagree. A binding proof uses it to
   turn a winning output into two claims that disagree at one leaf.
