@@ -13,7 +13,9 @@ public import ArkLib.Data.Probability.Instances
 
 The second sumcheck claims the independent linear combination of the three row values.
 A false vector of claims survives precisely when its fixed error vector is orthogonal to the
-sampled coefficients.
+sampled coefficients (`Spartan.Batching.outputRelation_iff_collision`). Over a finite field `F`,
+uniform coefficients make this event happen with probability exactly `1 / |F|`, the error of the
+independent generator (`CoreDefinitions.prob_dotProduct_independentGenerator_eq_zero`).
 -/
 
 @[expose] public section
@@ -99,17 +101,5 @@ theorem outputRelation_iff_collision (s : InputStatement (R := R) pp)
   rw [cubeSum_eq_batchedClaim]
   simp only [errorVector, mul_sub, Finset.sum_sub_distrib, sub_eq_zero, batchedClaim]
   exact eq_comm
-
-/-- For any false input vector, exactly one field-cardinality fraction of batches are true. -/
-theorem independent_batch_collision_eq_inv_card
-    {F : Type} [Field F] [Fintype F] [SampleableType F]
-    (s : InputStatement (R := F) pp)
-    (o : ∀ i, OracleStatement (R := F) pp i)
-    (h : ¬ Evaluation.outputRelation pp s.2 o s.1) :
-    Pr{let ρ ← $ᵗ (R1CS.MatrixIdx → F)}[outputRelation pp (batch pp s ρ) o] =
-      1 / (Fintype.card F : ENNReal) := by
-  simp_rw [outputRelation_iff_collision]
-  simpa only [one_div, mul_comm] using Probability.prob_dotProduct_eq_zero_eq_inv_card
-    (errorVector pp s o) (errorVector_ne_zero pp s o h)
 
 end Spartan.Batching

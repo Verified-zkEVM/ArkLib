@@ -8,6 +8,7 @@ module
 public import ArkLib.ProofSystem.Spartan.SecondSumcheck
 public import ArkLib.Data.Probability.Instances
 public import ArkLib.Interactive.Choreo.Draw
+public import ArkLib.ProofSystem.Batching.Generator
 
 /-!
 # The row values and the batching step of Spartan
@@ -29,10 +30,11 @@ of `Spartan.spartan`):
   challenges.
 
 Both blocks are perfectly complete. `rowValues` is round-by-round sound with error `0`: from a
-false final claim, no message `v` passes the check and is the true vector. `batch` is
-round-by-round sound with error `1 / |R|` over a finite field: if some claimed row value is wrong,
-the batched value of the claimed values equals that of the true values only when `ρ` is a root of
-a nonzero linear form (`Probability.prob_dotProduct_eq_zero_le`).
+false final claim, no message `v` passes the check and is the true vector. `batch` is a generator
+batch for the independent generator `ρ ↦ ρ` (`Batching.IsGeneratorBatch`): if some claimed row
+value is wrong, the output claim holds only when `ρ` is orthogonal to the difference between the
+claimed and the true row values. Over a finite field this has probability `1 / |R|`, and `batch`
+is round-by-round sound with this error (`Batching.IsGeneratorBatch.rbrSoundness`).
 
 ## Main definitions
 
@@ -51,8 +53,8 @@ a nonzero linear form (`Probability.prob_dotProduct_eq_zero_le`).
   transcript.
 * `Spartan.rowValues_perfectlyComplete`, `Spartan.rowValues_rbrSoundness`: `rowValues` is
   perfectly complete and round-by-round sound with error `0`.
-* `Spartan.prob_batchedValue_eq_le`: for two different vectors, the batched values agree with
-  probability at most `1 / |R|`.
+* `Spartan.isGeneratorBatch_batch`: `batch` is a generator batch for the independent generator,
+  with error vector the difference between the claimed and the true row values.
 * `Spartan.batch_perfectlyComplete`, `Spartan.batch_rbrSoundness`: `batch` is perfectly complete
   and round-by-round sound with error `1 / |R|`.
 
@@ -260,45 +262,41 @@ theorem batch_perfectlyComplete :
 
 end Blocks
 
-/-! ### The bad event of `batch` -/
+/-! ### Soundness of `batch` -/
 
 section BatchSoundness
 
-variable {R : Type} [Field R] [DecidableEq R] [Fintype R] [SampleableType R] {pp : PublicParams}
+/-- **`batch` is a generator batch** for the independent generator `ρ ↦ ρ`
+(`CoreDefinitions.independentGenerator`). Take a claim `(x, v)` whose vector `v` is not the vector
+`u = rowValuesAt pp x o` of true row values. Its error vector is the nonzero difference `v - u`.
+The output claim at `ρ` holds only when `batchedValue ρ u = batchedValue ρ v`
+(`mem_language_batchedSummand_iff_rowValuesAt`), that is, when `ρ ⬝ᵥ (v - u) = 0`. -/
+theorem isGeneratorBatch_batch {R : Type} [CommRing R] [DecidableEq R] {pp : PublicParams} :
+    Batching.IsGeneratorBatch (CoreDefinitions.independentGenerator R1CS.MatrixIdx R)
+      (batch R pp) (rowValuesLanguage R pp) ((batchedSummand R pp).language ![0, 1] pp.ℓ_n) := by
+  rintro ⟨⟨x, v⟩, o⟩ hfalse
+  refine ⟨v - rowValuesAt pp x o, sub_ne_zero.mpr hfalse, fun ρ hρ => ?_⟩
+  have h := (mem_language_batchedSummand_iff_rowValuesAt _ x ρ o).mp hρ
+  rw [batchedValue_eq_sum, batchedValue_eq_sum] at h
+  simp only [CoreDefinitions.independentGenerator, dotProduct, Pi.sub_apply, mul_sub,
+    Finset.sum_sub_distrib, h, sub_self]
 
-omit [DecidableEq R] in
-/-- **The batching bound.** For two different vectors `u ≠ v` of row values, uniform coefficients
-`ρ` give the same batched value with probability at most `1 / |R|`. The difference of the two
-batched values is the linear form `ρ ↦ ∑ᵢ (vᵢ - uᵢ) ρᵢ`, which is nonzero
-(`Probability.prob_dotProduct_eq_zero_le`). -/
-theorem prob_batchedValue_eq_le {u v : R1CS.MatrixIdx → R} (h : v ≠ u) :
-    Pr{let ρ ← $ᵗ (R1CS.MatrixIdx → R)}[batchedValue ρ u = batchedValue ρ v] ≤
-      (((1 : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞) := by
-  refine (prEvent_mono _ _ _ fun ρ hρ => ?_).trans
-    ((Probability.prob_dotProduct_eq_zero_le (v - u) (sub_ne_zero.mpr h)).trans_eq ?_)
-  · rw [batchedValue_eq_sum, batchedValue_eq_sum] at hρ
-    simp only [Pi.sub_apply, sub_mul, Finset.sum_sub_distrib, sub_eq_zero]
-    simp only [mul_comm (v _), mul_comm (u _)]
-    exact hρ.symm
-  · rw [ENNReal.coe_div (by simp), ENNReal.coe_one, ENNReal.coe_natCast, one_div]
-
-variable (R pp)
+variable (R : Type) [Field R] [DecidableEq R] [Fintype R] [SampleableType R] (pp : PublicParams)
 
 /-- **Round-by-round soundness of `batch`**, with error `1 / |R|` at its challenge, when `R` is a
-finite field and `ρ` is uniform (`batchDraw`). On a claim `(x, v)` whose vector `v` is not the
-vector `u` of true row values, the output claim holds only when `batchedValue ρ u` equals
-`batchedValue ρ v` (`mem_language_batchedSummand_iff_rowValuesAt`), which has probability at most
-`1 / |R|` (`prob_batchedValue_eq_le`). -/
+finite field and `ρ` is uniform (`batchDraw`). The block is a generator batch for the independent
+generator (`isGeneratorBatch_batch`). From a claim `(x, v)` with a wrong row value, the output claim
+holds only when `ρ` is orthogonal to the nonzero error vector, which has probability exactly
+`1 / |R|` (`CoreDefinitions.prob_dotProduct_independentGenerator_eq_zero`). The shared lemma
+`Batching.IsGeneratorBatch.rbrSoundness` makes this bound the error of the challenge. -/
 theorem batch_rbrSoundness :
     (Choreo.oracleVerifier (batch R pp)).rbrSoundness (rowValuesLanguage R pp)
       ((batchedSummand R pp).language ![0, 1] pp.ℓ_n) ⟨batchDraw R⟩
       (fun _ => (((1 : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) := by
-  refine RBRSoundnessTree.oracleVerifier_rbrSoundness _ _ _ _ _ fun ⟨⟨x, v⟩, o⟩ hfalse => ?_
-  refine .oracleChallenge
-    (fun ρ => batchedValue ρ (rowValuesAt pp x o) = batchedValue ρ v)
-    (fun _ => prob_batchedValue_eq_le hfalse) fun ρ => .done fun hbad hacc => hbad ?_
-  rw [Choreo.oracleVerifier_validAcceptance_iff] at hacc
-  exact (mem_language_batchedSummand_iff_rowValuesAt _ x ρ o).mp hacc.2
+  rw [← uniformDraw_batchProtocolSpec]
+  refine isGeneratorBatch_batch.rbrSoundness fun v hv => ?_
+  rw [ENNReal.coe_div (by simp), ENNReal.coe_one, ENNReal.coe_natCast]
+  exact (CoreDefinitions.prob_dotProduct_independentGenerator_eq_zero v hv).le
 
 end BatchSoundness
 

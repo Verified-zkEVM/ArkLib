@@ -239,8 +239,9 @@ drops the `True` conjunct between the stages.
    round-by-round sound from `r1csLanguage` to acceptance, with the error
    `Spartan.spartanAfterWitnessError`. `rowValues_rbrSoundness` has error `0`: from a false final
    claim, no message `v` both passes the check and is the vector of true row values.
-   `batch_rbrSoundness` rests on `Spartan.prob_batchedValue_eq_le`: for two different vectors
-   the batched values agree with probability at most `1 / |R|`.
+   `batch_rbrSoundness` rests on `Spartan.isGeneratorBatch_batch`: `batch` is a generator batch
+   for the independent generator, and for two different vectors the batched values agree with
+   probability `1 / |R|`.
 2. Line 1 is round-by-round sound with error `0` from the instances that have a witness
    (`Choreo.attachWitness_rbrSoundness`): if the sent table puts the claim in `r1csLanguage`,
    the claim has a witness for `r1csRelation`. In Spartan that witness is the sent table.

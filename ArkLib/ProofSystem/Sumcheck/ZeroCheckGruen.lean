@@ -59,9 +59,11 @@ is lawful for Gruen's rule at every `α` (`hC : ∀ α, C.Lawful (Rule.gruen α)
 `omitCoeff 0` is (`Codec.omitCoeff_zero_lawful_gruen`), and so is the plain codec.
 
 **Soundness.** The claim about `G.eqFactored` is the claim about `G.eqWeighted` with scalar `1`
-(`Summand.mem_eqFactored_language_iff_eqWeighted`). The Schwartz–Zippel bound of `drawEqPoint`
-therefore bounds the draw of `τ` by `n / |R|` (`drawEqFactoredPoint_rbrSoundness`). Each round of
-the weighted loop has error `degG / |R|` for every codec. The reduction and the zero-check are
+(`Summand.mem_eqFactored_language_iff_eqWeighted`). The draw of `τ` is therefore a generator
+batch for the eq generator with the error vector of `drawEqPoint`, the values of `G` on the cube
+(`isGeneratorBatch_drawEqFactoredPoint`). The Schwartz–Zippel bound of the eq generator then
+bounds the error of `τ` by `n / |R|` (`drawEqFactoredPoint_rbrSoundness`). Each round of the
+weighted loop has error `degG / |R|` for every codec. The reduction and the zero-check are
 round-by-round sound with these errors, and sound with error `n / |R| + n * degG / |R|`. The
 zero-check over `G.eqWeighted` has error `n / |R| + n * (degG + 1) / |R|`.
 
@@ -80,6 +82,8 @@ zero-check over `G.eqWeighted` has error `n / |R| + n * (degG + 1) / |R|`.
 
 ## Main results
 
+* `Sumcheck.Summand.isGeneratorBatch_drawEqFactoredPoint`: the draw of `τ` is a generator batch
+  for the eq generator.
 * `Sumcheck.Summand.drawEqFactoredPoint_perfectlyComplete`,
   `Sumcheck.Summand.drawEqFactoredPoint_rbrSoundness`: security of the draw of `τ`, with
   error `k / |R|`.
@@ -258,25 +262,32 @@ theorem drawEqFactoredPoint_perfectlyComplete (k : ℕ) {W : Type}
   exact Finset.sum_eq_zero fun y _ => by
     rw [show (G.poly g o).val.eval ((![0, 1] : Fin 2 → R) ∘ y) = 0 from hzero y, mul_zero]
 
+/-- **`drawEqFactoredPoint` is a generator batch** for the eq generator on `{0, 1}^k`
+(`CoreDefinitions.eqGenerator`), with the error vector of `isGeneratorBatch_drawEqPoint`: the
+values of `G.poly g o` on the cube. The output claim about `G.eqFactored` is the claim about
+`G.eqWeighted` with scalar `1` (`mem_eqFactored_language_iff_eqWeighted`). -/
+theorem isGeneratorBatch_drawEqFactoredPoint (k : ℕ) :
+    Batching.IsGeneratorBatch (CoreDefinitions.eqGenerator R k) (G.drawEqFactoredPoint k)
+      (G.zeroCheckLanguage k) (G.eqFactored.language k) := by
+  rintro ⟨g, o⟩ hfalse
+  obtain ⟨v, hv, horthogonal⟩ := G.isGeneratorBatch_drawEqPoint k (g, o) hfalse
+  exact ⟨v, hv, fun τ hτ =>
+    horthogonal τ ((G.mem_eqFactored_language_iff_eqWeighted 0 g τ o).mp hτ)⟩
+
 /-- **Round-by-round soundness of `drawEqFactoredPoint`**, with error `k / |R|` at its one
 challenge node, when `R` is a finite integral domain and `τ` is drawn uniformly from `R^k`
-(`eqPointDraw`). The output claim about `G.eqFactored` is the claim about `G.eqWeighted` with
-scalar `1` (`mem_eqFactored_language_iff_eqWeighted`), and the Schwartz–Zippel bound
-`prob_mem_eqWeighted_language_le` bounds the probability that it is true when `G` does not vanish
-on the cube. -/
+(`eqPointDraw`). The step is a generator batch for the eq generator
+(`isGeneratorBatch_drawEqFactoredPoint`), and the Schwartz–Zippel bound of the eq generator
+(`CoreDefinitions.prob_dotProduct_eqGenerator_eq_zero_le`) is the error of the challenge
+(`Batching.IsGeneratorBatch.rbrSoundness`). -/
 theorem drawEqFactoredPoint_rbrSoundness [IsDomain R] [Fintype R] [SampleableType R] (k : ℕ) :
     (Choreo.oracleVerifier (G.drawEqFactoredPoint k)).rbrSoundness (G.zeroCheckLanguage k)
       (G.eqFactored.language k) ⟨eqPointDraw R k⟩
       (fun _ => (((k : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) := by
-  refine RBRSoundnessTree.oracleVerifier_rbrSoundness _ _ _ _ _ fun ⟨g, o⟩ hfalse => ?_
-  have hlang : (fun τ : Fin k → R => ((0, (g, τ)), o) ∈ G.eqFactored.language k) =
-      fun τ => ((0, (g, 1, τ)), o) ∈ G.eqWeighted.language ![0, 1] k :=
-    funext fun τ => propext (G.mem_eqFactored_language_iff_eqWeighted 0 g τ o)
-  refine .oracleChallenge (fun τ => ((0, (g, τ)), o) ∈ G.eqFactored.language k)
-    (fun _ => hlang ▸ G.prob_mem_eqWeighted_language_le g o hfalse)
-    fun τ => .done fun hbad hacc => hbad ?_
-  rw [Choreo.oracleVerifier_validAcceptance_iff, eval_drawEqFactoredPoint] at hacc
-  exact hacc.2
+  rw [← uniformDraw_eqPointProtocolSpec]
+  refine (G.isGeneratorBatch_drawEqFactoredPoint k).rbrSoundness fun v hv => ?_
+  rw [ENNReal.coe_div (by simp), ENNReal.coe_natCast, ENNReal.coe_natCast]
+  exact CoreDefinitions.prob_dotProduct_eqGenerator_eq_zero_le v hv
 
 /-! ### The reduction -/
 
