@@ -5,7 +5,7 @@ Authors: Quang Dao
 -/
 module
 
-public import ArkLib.Interactive.Oracle.Protocol
+public import ArkLib.Interactive.Oracle.ProtocolSpec
 public import ArkLib.Interactive.Prover
 public import VCVio.OracleComp.SimSemantics.Append
 public import VCVio.OracleComp.SimSemantics.QueryImpl.Compose
@@ -153,7 +153,7 @@ theorem sampler_node {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly0)
 
 /-- At a message node, the sampler draws nothing and continues on the sent message. -/
 theorem sampler_message {M : Type → Type} [Monad M] [LawfulApplicative M] (X : Type)
-    (rest : X → Protocol)
+    (rest : X → ProtocolSpec)
     (draw : (c : ChallengeNode plainRoles (.liftBind (PlainPos.message X) rest)) →
       M (challengeSpec plainRoles (.liftBind (PlainPos.message X) rest) c)) :
     sampler plainRoles (.liftBind (PlainPos.message X) rest) draw =
@@ -165,7 +165,7 @@ theorem sampler_message {M : Type → Type} [Monad M] [LawfulApplicative M] (X :
 
 /-- At a challenge node, the sampler draws the challenge and continues on it. -/
 theorem sampler_challenge {M : Type → Type} [Monad M] [LawfulFunctor M] (C : Type)
-    (rest : PUnit → Protocol)
+    (rest : PUnit → ProtocolSpec)
     (draw : (c : ChallengeNode plainRoles (.liftBind (PlainPos.challenge C) rest)) →
       M (challengeSpec plainRoles (.liftBind (PlainPos.challenge C) rest) c)) :
     sampler plainRoles (.liftBind (PlainPos.challenge C) rest) draw =
@@ -222,11 +222,11 @@ private theorem sampler_receiver [LawfulFunctor m] {a : P.A}
 /-- At a sender node the prover sends a move, then the rest of the protocol runs. -/
 theorem run_sampler_sender [LawfulMonad m] {β : Type} {a : P.A}
     {next : P.B a → FreeM P Unit}
-    (h : owner roles a = .sender) {ProverOut : Transcript roles (.liftBind a next) → Type}
+    (h : owner roles a = .sender) {ProverOut : Generic.Transcript roles (.liftBind a next) → Type}
     (p : Focal roles m (.liftBind a next) ProverOut)
     (d : (c : ChallengeNode roles (.liftBind a next)) → m (challengeSpec roles (.liftBind a next)
       c))
-    (g : ((tr : Transcript roles (.liftBind a next)) × ProverOut tr × Unit) → m β) :
+    (g : ((tr : Generic.Transcript roles (.liftBind a next)) × ProverOut tr × Unit) → m β) :
     (Interaction.TwoParty.Lens.run (.liftBind a next) p (sampler roles _ d) >>= g) =
       (cast (congrArg (fun r => m (Choice .focal r (Move roles a)
           (fun x => Focal roles m (next (roles.toFunB a x)) (fun tr => ProverOut ⟨x, tr⟩)))) h)
@@ -246,11 +246,11 @@ theorem run_sampler_sender [LawfulMonad m] {β : Type} {a : P.A}
 the protocol runs. -/
 theorem run_sampler_receiver [LawfulMonad m] {β : Type} {a : P.A}
     {next : P.B a → FreeM P Unit}
-    (h : owner roles a = .receiver) {ProverOut : Transcript roles (.liftBind a next) → Type}
+    (h : owner roles a = .receiver) {ProverOut : Generic.Transcript roles (.liftBind a next) → Type}
     (p : Focal roles m (.liftBind a next) ProverOut)
     (d : (c : ChallengeNode roles (.liftBind a next)) → m (challengeSpec roles (.liftBind a next)
       c))
-    (g : ((tr : Transcript roles (.liftBind a next)) × ProverOut tr × Unit) → m β) :
+    (g : ((tr : Generic.Transcript roles (.liftBind a next)) × ProverOut tr × Unit) → m β) :
     (Interaction.TwoParty.Lens.run (.liftBind a next) p (sampler roles _ d) >>= g) =
       (cast (congrArg (fun r => m (Choice .focal r (Move roles a)
           (fun x => Focal roles m (next (roles.toFunB a x)) (fun tr => ProverOut ⟨x, tr⟩)))) h)
@@ -299,7 +299,7 @@ def publicCoinSampler {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly0)
 
 /-- For a plain protocol, the counterpart of the public-coin sampler is `sampler`. -/
 theorem toCounterpart_publicCoinSampler {m : Type → Type} [Monad m] [LawfulMonad m]
-    (protocol' : Protocol) (draw : (c : ChallengeNode plainRoles protocol') → m (challengeSpec
+    (protocol' : ProtocolSpec) (draw : (c : ChallengeNode plainRoles protocol') → m (challengeSpec
       plainRoles protocol' c)) :
     (publicCoinSampler plainRoles protocol' draw).toCounterpart = sampler plainRoles protocol'
       draw := by
@@ -327,7 +327,7 @@ theorem toCounterpart_publicCoinSampler {m : Type → Type} [Monad m] [LawfulMon
 
 /-- For an oracle protocol, the counterpart of the public-coin sampler is `sampler`. -/
 theorem toCounterpart_publicCoinOracleSampler {m : Type → Type} [Monad m] [LawfulMonad m]
-    (protocol : OracleProtocol)
+    (protocol : OracleProtocolSpec)
     (draw : (c : ChallengeNode oracleRoles protocol) → m (challengeSpec oracleRoles protocol c)) :
     (publicCoinSampler oracleRoles protocol draw).toCounterpart = sampler oracleRoles protocol
       draw := by

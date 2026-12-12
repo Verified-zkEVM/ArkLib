@@ -11,11 +11,11 @@ import ArkLib.Interactive.Legacy.SRReverse
 
 namespace Interactive.Legacy.Tests
 
-open OracleComp OracleSpec ProtocolSpec PFunctor.FreeM
+open OracleComp OracleSpec _root_.ProtocolSpec PFunctor.FreeM
 open scoped ENNReal
 
 /-- A one-round protocol in which the verifier sends a Boolean challenge. -/
-abbrev srExample : ProtocolSpec 1 := ⟨!v[.V_to_P], !v[Bool]⟩
+abbrev srExample : _root_.ProtocolSpec 1 := ⟨!v[.V_to_P], !v[Bool]⟩
 
 private instance : ∀ i, Fintype (srExample.Message i) := fun i => by
   have hd := i.property
@@ -24,19 +24,19 @@ private instance : ∀ i, Fintype (srExample.Message i) := fun i => by
 
 private instance : ∀ i, Fintype (srExample.Challenge i) := fun i => by
   have h : i.val = 0 := Fin.fin_one_eq_zero _
-  unfold ProtocolSpec.Challenge
+  unfold _root_.ProtocolSpec.Challenge
   rw [h]
   exact inferInstanceAs (Fintype Bool)
 
 private instance : ∀ i, Inhabited (srExample.Challenge i) := fun i => by
   have h : i.val = 0 := Fin.fin_one_eq_zero _
-  unfold ProtocolSpec.Challenge
+  unfold _root_.ProtocolSpec.Challenge
   rw [h]
   exact inferInstanceAs (Inhabited Bool)
 
 private instance : ∀ i, SampleableType (srExample.Challenge i) := fun i => by
   have h : i.val = 0 := Fin.fin_one_eq_zero _
-  unfold ProtocolSpec.Challenge
+  unfold _root_.ProtocolSpec.Challenge
   rw [h]
   exact inferInstanceAs (SampleableType Bool)
 
@@ -101,7 +101,7 @@ private theorem legacySoundness : _root_.Verifier.StateRestoration.soundnessQuer
   simp [_root_.Verifier.StateRestoration.soundnessFailureEvent]
 
 example : (embedSaltedVerifier Unit verifier).srSoundness srEmptyWorld
-    (srCounts Unit Unit srExample) ∅ (fun _ => {true}) 1 0 :=
+    (srCounts Unit Unit srExample) ∅ {true} 1 0 :=
   srSoundness_of_legacy legacyTable legacyUniform verifier ∅ {true} 1 0 legacySoundness
 
 private def extractor :
@@ -111,9 +111,8 @@ private def extractor :
 private abbrev saltedTree := saltedProtocol Unit srExample
 
 private def decoder (_ : Unit) : Extractor.OutputDecoder
-    (roles := plainRoles) (protocol := Protocol.narg (Path saltedTree))
-    (ProverOut := fun _ => Unit) (WitOut := fun _ => Unit)
-    ((legacyRel IP.acceptRelation).const _) where
+    (roles := plainRoles) (protocol := ProtocolSpec.narg (Path saltedTree))
+    (ProverOut := fun _ => Unit) (WitOut := fun _ => Unit) Bool Unit where
   claim _ _ := some true
   witness _ _ _ := some ()
   convert _ _ := id
@@ -128,11 +127,11 @@ example (rel : Set (Unit × Unit)) (error : ℕ → ENNReal)
           IP.srKnowledgeSoundnessFailureProb legacyTable rel verifier E P ≤ error Q) :
     NARG.Verifier.knowledgeSoundness (embedSaltedVerifier Unit verifier).fiatShamir
       (srEmptyWorld.prod (.cached _)) (srCounts Unit Unit srExample)
-      (legacyRel rel) ((legacyRel IP.acceptRelation).const _) decoder error := by
+      rel IP.acceptRelation decoder error := by
   apply (Verifier.fiatShamir_knowledgeSoundness_iff_sr_uniform (protocol := saltedTree)
-    (outputRelation := (legacyRel IP.acceptRelation).const _) (ProverOut := fun _ => Unit)
+    (outputRelation := IP.acceptRelation) (ProverOut := fun _ => Unit)
     (WitOut := fun _ => Unit) srEmptyWorld (embedSaltedVerifier Unit verifier)
-    (srCounts Unit Unit srExample) (legacyRel rel) decoder error).mpr
+    (srCounts Unit Unit srExample) rel decoder error).mpr
   exact srKnowledgeSoundness_uniform_of_legacy legacyTable legacyUniform verifier rel error h
 
 private theorem legacyKnowledge :
@@ -152,8 +151,8 @@ private theorem legacyKnowledge :
 
 example :
     (embedSaltedVerifier Unit verifier).srKnowledgeSoundnessWith (Out := fun _ _ => Unit)
-      srEmptyWorld (srCounts Unit Unit srExample) (legacyRel Set.univ)
-      ((legacyRel IP.acceptRelation).const _) SROutcome.verdict
+      srEmptyWorld (srCounts Unit Unit srExample) Set.univ
+      IP.acceptRelation SROutcome.verdict
       (fun _ _ _ _ _ => some ()) (fun _ _ _ => id)
       (embedSRExtractor (plainSRExtractor extractor)) 1 0 := by
   apply srKnowledgeSoundnessWith_of_legacyPlain legacyTable legacyUniform
@@ -181,7 +180,7 @@ example : ∀ P : IP.SRProver Unit srExample (Salt := Unit),
       legacyTable legacyUniform verifier Set.univ extractor 1 0 legacyKnowledge)
 
 /-- A Boolean challenge followed by a prover message with infinitely many possible values. -/
-private abbrev natResponseSpec : ProtocolSpec 2 := ⟨!v[.V_to_P, .P_to_V], !v[Bool, Nat]⟩
+private abbrev natResponseSpec : _root_.ProtocolSpec 2 := ⟨!v[.V_to_P, .P_to_V], !v[Bool, Nat]⟩
 
 private theorem natChallengeIndex (i : natResponseSpec.ChallengeIdx) : i.val = 0 := by
   have h : i.val = 0 ∨ i.val = 1 := by omega
@@ -192,7 +191,7 @@ private theorem natChallengeIndex (i : natResponseSpec.ChallengeIdx) : i.val = 0
     exact nomatch hd
 
 private instance : ∀ i, SampleableType (natResponseSpec.Challenge i) := fun i => by
-  unfold ProtocolSpec.Challenge
+  unfold _root_.ProtocolSpec.Challenge
   rw [natChallengeIndex i]
   exact inferInstanceAs (SampleableType Bool)
 
@@ -223,7 +222,7 @@ private instance : Subsingleton NatLegacySpec.Domain := by
 
 private def natAnswerEquiv (q : NatLegacySpec.Domain) : Bool ≃ NatLegacySpec.Range q := by
   change Bool ≃ natResponseSpec.Challenge q.1
-  unfold ProtocolSpec.Challenge
+  unfold _root_.ProtocolSpec.Challenge
   rw [natChallengeIndex q.1]
   exact Equiv.refl Bool
 
@@ -257,7 +256,7 @@ private theorem natLegacySoundness : _root_.Verifier.StateRestoration.soundnessQ
   simp [_root_.Verifier.StateRestoration.soundnessFailureEvent]
 
 example : (embedSaltedVerifier Unit natVerifier).srSoundness srEmptyWorld
-    (srCounts Unit Unit natResponseSpec) ∅ (fun _ => {true}) 1 0 :=
+    (srCounts Unit Unit natResponseSpec) ∅ {true} 1 0 :=
   srSoundness_of_legacy natInitializer
     (samplesRandomFunction_map natTableEquiv) natVerifier ∅ {true} 1 0
     natLegacySoundness

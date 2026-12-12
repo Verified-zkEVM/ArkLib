@@ -6,7 +6,8 @@ Authors: Alexander Hicks
 
 module
 
-public import ArkLib.ProofSystem.Fri.Spec.Agreement
+public import ArkLib.ProofSystem.Fri.Agreement
+public import ArkLib.ProofSystem.Fri.Spec.SingleRound
 
 /-!
 # Execution semantics of FRI queries

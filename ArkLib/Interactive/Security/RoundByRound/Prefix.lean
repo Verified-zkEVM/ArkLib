@@ -46,7 +46,7 @@ namespace Interactive
 
 open Interaction
 
-open PFunctor FreeM Interaction.TwoParty.Lens OracleComp Oracle MeasureTheory
+open PFunctor FreeM Interaction.TwoParty.Lens OracleComp MeasureTheory
 open scoped ENNReal
 
 variable {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly0)
@@ -72,7 +72,7 @@ def PartialTranscriptAt.snoc {a : P.A} {next : P.B a → FreeM P Unit} :
 /-- A full prefix at a leaf is a completed transcript. -/
 def PartialTranscriptAt.complete : {protocol : FreeM P Unit} →
     (pathPrefix : Cursor.Spine protocol (.pure PUnit.unit)) → PartialTranscriptAt roles pathPrefix
-      → Transcript roles protocol
+      → Generic.Transcript roles protocol
   | _, .root _, _ => ⟨⟩
   | _, .down b tail, history => by
     rcases history with ⟨⟨x, h⟩, rest⟩
@@ -93,8 +93,8 @@ def PartialTranscriptAt.downCases {a : P.A} {next : P.B a → FreeM P Unit}
 /-- Present every move of a full prefix through a move map into another role assignment, at the
 same cursor. Each move keeps its source branch, so the cursor is unchanged.
 
-This is the prefix counterpart of `Transcript.mapMoves`. It belongs next to PolyFun's cursor and
-move-map operations (`PolyFun.PFunctor.Free.Cursor` and `PolyFun.PFunctor.Free.Path.MapMoves`)
+This is the prefix counterpart of `Generic.Transcript.mapMoves`. It belongs next to PolyFun's cursor
+and move-map operations (`PolyFun.PFunctor.Free.Cursor` and `PolyFun.PFunctor.Free.Path.MapMoves`)
 and should move there with them. -/
 def PartialTranscriptAt.mapMoves {roles' : PFunctor.Lens P rolePoly0}
     (g : PathAlong.MoveMap roles roles') :
@@ -203,7 +203,7 @@ passes through `eraseOracle` before the draw receives it, so two histories that 
 oracle messages give the same draw. A view draw may still read earlier public messages and
 challenges, and an effectful draw may still use its ambient handler; this restriction says nothing
 about the challenge distribution. -/
-def PrefixDraw.ofView {m : Type → Type vDraw} {protocol : OracleProtocol}
+def PrefixDraw.ofView {m : Type → Type vDraw} {protocol : OracleProtocolSpec}
     (draw : PrefixDraw viewRoles m protocol) : PrefixDraw oracleRoles m protocol :=
   fun pathPrefix h history => cast (congrArg m (move_viewRoles_of_receiver h))
     (draw pathPrefix ((owner_viewRoles _).trans h) (PartialTranscriptAt.mapMoves oracleRoles
@@ -211,7 +211,7 @@ def PrefixDraw.ofView {m : Type → Type vDraw} {protocol : OracleProtocol}
       history))
 
 /-- The draw at an oracle prefix is the view draw at the erased prefix. -/
-theorem prefixSampleAt_ofView {m : Type → Type vDraw} {protocol : OracleProtocol}
+theorem prefixSampleAt_ofView {m : Type → Type vDraw} {protocol : OracleProtocolSpec}
     (draw : PrefixDraw viewRoles m protocol) {a next} (pathPrefix : Cursor.Spine protocol
       (.liftBind a next))
     (h : owner oracleRoles a = .receiver) (history : PartialTranscriptAt oracleRoles pathPrefix) :
@@ -221,7 +221,7 @@ theorem prefixSampleAt_ofView {m : Type → Type vDraw} {protocol : OracleProtoc
           (PartialTranscriptAt.mapMoves oracleRoles eraseOracle pathPrefix history)) := rfl
 
 /-- A node-indexed oracle draw as a view draw. It ignores the history. -/
-def PrefixDraw.ofNodesView {m : Type → Type vDraw} [Functor m] {protocol : OracleProtocol}
+def PrefixDraw.ofNodesView {m : Type → Type vDraw} [Functor m] {protocol : OracleProtocolSpec}
     (draw : (c : ChallengeNode oracleRoles protocol) → m (challengeSpec oracleRoles protocol c)) :
     PrefixDraw viewRoles m protocol :=
   fun pathPrefix h _ => cast (congrArg m (move_viewRoles_of_receiver
@@ -231,7 +231,7 @@ def PrefixDraw.ofNodesView {m : Type → Type vDraw} [Functor m] {protocol : Ora
 
 /-- A node-indexed oracle draw factors through the verifier's view. -/
 theorem PrefixDraw.ofView_ofNodesView {m : Type → Type vDraw} [Functor m]
-    {protocol : OracleProtocol}
+    {protocol : OracleProtocolSpec}
     (draw : (c : ChallengeNode oracleRoles protocol) → m (challengeSpec oracleRoles protocol c)) :
     (PrefixDraw.ofView (PrefixDraw.ofNodesView draw) : PrefixDraw oracleRoles m protocol) =
       (fun {a next} => PrefixDraw.ofNodes oracleRoles draw (a := a) (next := next)) := by
@@ -266,17 +266,17 @@ private theorem cast_prefixSampler {m : Type → Type} [Monad m]
 
 /-- Execute a focal strategy with passive challenges selected from its full prefix. -/
 def runPrefixChallenges {ι : Type} {spec : OracleSpec.{0, 0} ι}
-    (protocol : FreeM P Unit) {ProverOut : Transcript roles protocol → Type}
+    (protocol : FreeM P Unit) {ProverOut : Generic.Transcript roles protocol → Type}
     (p : Focal roles (OracleComp spec) protocol ProverOut) (d : PrefixChallengePrograms roles spec
       protocol) :
-    OracleComp spec ((tr : Transcript roles protocol) × ProverOut tr × Unit) :=
+    OracleComp spec ((tr : Generic.Transcript roles protocol) × ProverOut tr × Unit) :=
   Interaction.TwoParty.Lens.run protocol p (prefixSampler roles protocol d)
 
 /-- `runPrefixChallenges` is `Interaction.TwoParty.Lens.run` against the passive counterpart
 `prefixSampler`. It does not restart or replay the focal strategy. -/
 theorem runPrefixChallenges_eq_run {ι : Type} {spec : OracleSpec.{0, 0} ι}
     (protocol : FreeM P Unit) :
-    ∀ {ProverOut : Transcript roles protocol → Type} (p : Focal roles (OracleComp spec)
+    ∀ {ProverOut : Generic.Transcript roles protocol → Type} (p : Focal roles (OracleComp spec)
       protocol ProverOut)
       (d : PrefixChallengePrograms roles spec protocol),
       runPrefixChallenges roles protocol p d = Interaction.TwoParty.Lens.run protocol p
@@ -285,7 +285,8 @@ theorem runPrefixChallenges_eq_run {ι : Type} {spec : OracleSpec.{0, 0} ι}
 
 /-- At a leaf, the focal strategy's output action runs before the sampler's pure final action. -/
 theorem runPrefixChallenges_done {ι : Type} {spec : OracleSpec.{0, 0} ι}
-    {ProverOut : Transcript roles (.pure PUnit.unit) → Type} (p : OracleComp spec (ProverOut ⟨⟩))
+    {ProverOut : Generic.Transcript roles (.pure PUnit.unit) → Type}
+    (p : OracleComp spec (ProverOut ⟨⟩))
     (d : PrefixChallengePrograms roles spec (.pure PUnit.unit)) :
     runPrefixChallenges roles (.pure PUnit.unit) p d = (do
       let out ← p
@@ -297,7 +298,7 @@ theorem runPrefixChallenges_done {ι : Type} {spec : OracleSpec.{0, 0} ι}
 it. -/
 theorem runPrefixChallenges_sender {ι : Type} {spec : OracleSpec.{0, 0} ι}
     {a : P.A} {next : P.B a → FreeM P Unit}
-    {ProverOut : Transcript roles (.liftBind a next) → Type} (h : owner roles a = .sender)
+    {ProverOut : Generic.Transcript roles (.liftBind a next) → Type} (h : owner roles a = .sender)
     (p : Focal roles (OracleComp spec) (.liftBind a next) ProverOut)
     (d : PrefixChallengePrograms roles spec (.liftBind a next)) :
     runPrefixChallenges roles (.liftBind a next) p d = (do
@@ -316,7 +317,7 @@ theorem runPrefixChallenges_sender {ι : Type} {spec : OracleSpec.{0, 0} ι}
 history-selected challenge is drawn. -/
 theorem runPrefixChallenges_receiver {ι : Type} {spec : OracleSpec.{0, 0} ι}
     {a : P.A} {next : P.B a → FreeM P Unit}
-    {ProverOut : Transcript roles (.liftBind a next) → Type} (h : owner roles a = .receiver)
+    {ProverOut : Generic.Transcript roles (.liftBind a next) → Type} (h : owner roles a = .receiver)
     (p : Focal roles (OracleComp spec) (.liftBind a next) ProverOut)
     (d : PrefixChallengePrograms roles spec (.liftBind a next)) :
     runPrefixChallenges roles (.liftBind a next) p d = (do

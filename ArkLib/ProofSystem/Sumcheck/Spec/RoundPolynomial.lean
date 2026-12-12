@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2026 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Elias Judin, Stefano Rocca, Aristotle (Harmonic)
+Authors: Elias Judin, Stefano Rocca
 
 Derived-source notice:
 Copyright (c) 2026 Leanth Contributors. All rights reserved.
@@ -30,6 +30,8 @@ The honest round polynomial `projectedRoundPolynomial` is a sum of coordinate-li
   [leanth PR #16](https://github.com/Verified-zkEVM/leanth/pull/16), source revision
   `23929f8c922cd4461ab22dbfaa6520f3ad23a3b2`. The underlying identities are in
   `ArkLib.Data.MvPolynomial.EvalExcept`.
+
+Parts of this file were produced with Aristotle (Harmonic).
 -/
 
 @[expose] public section

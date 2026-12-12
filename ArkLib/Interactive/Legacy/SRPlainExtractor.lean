@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2026 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: ArkLib Contributors
+Authors: Quang Dao, Chung Thai Nguyen, Yuxi Zheng, Michele Orrù
 -/
 module
 
@@ -18,10 +18,10 @@ draw private coins. Its reduction and IP representations preserve these inputs a
 
 namespace Interactive.Legacy
 
-open OracleComp OracleSpec ProtocolSpec PFunctor.FreeM
+open OracleComp OracleSpec _root_.ProtocolSpec PFunctor.FreeM
 open scoped ENNReal
 
-variable {StmtIn W Salt : Type} {n : ℕ} {pSpec : ProtocolSpec n}
+variable {StmtIn W Salt : Type} {n : ℕ} {pSpec : _root_.ProtocolSpec n}
 
 private def extractCoins : QueryImpl (unifSpec + emptySpec.{0, 0}) ProbComp :=
   unifSpec.passthrough + (⟨fun q => nomatch q⟩ : QueryImpl []ₒ ProbComp)
@@ -93,8 +93,8 @@ theorem srKnowledgeSoundnessWith_of_legacyPlain
       relation IP.acceptRelation V E (_root_.Verifier.StateRestoration.isSrChallengeMove
         (Salt := Salt)) Q ε) :
     (embedSaltedVerifier Salt V).srKnowledgeSoundnessWith (Out := Out)
-      srEmptyWorld (srCounts StmtIn Salt pSpec) (legacyRel relation)
-      ((legacyRel IP.acceptRelation).const _) SROutcome.verdict (fun _ _ _ _ _ => some ())
+      srEmptyWorld (srCounts StmtIn Salt pSpec) relation
+      IP.acceptRelation SROutcome.verdict (fun _ _ _ _ _ => some ())
       (fun _ _ _ => id) (embedSRExtractor (plainSRExtractor E)) Q ε := by
   apply srKnowledgeSoundnessWith_of_legacyReduction init hInit V relation (plainSRExtractor E) Q ε
   rw [plainSRExtractor_toReduction]
@@ -110,10 +110,10 @@ theorem srKnowledgeSoundness_uniform_of_legacyPlain
       init IP.emptyImpl
       relation IP.acceptRelation V (_root_.Verifier.StateRestoration.isSrChallengeMove
         (Salt := Salt)) error) :
-    ∃ E : SRExtractor []ₒ StmtIn (saltedProtocol Salt pSpec) (fun _ => W) (fun _ _ => Unit), ∀ Q,
+    ∃ E : SRExtractor []ₒ StmtIn (saltedProtocol Salt pSpec) W (fun _ _ => Unit), ∀ Q,
       (embedSaltedVerifier Salt V).srKnowledgeSoundnessWith (Out := Out)
-        srEmptyWorld (srCounts StmtIn Salt pSpec) (legacyRel relation)
-        ((legacyRel IP.acceptRelation).const _) SROutcome.verdict (fun _ _ _ _ _ => some ())
+        srEmptyWorld (srCounts StmtIn Salt pSpec) relation
+        IP.acceptRelation SROutcome.verdict (fun _ _ _ _ _ => some ())
         (fun _ _ _ => id) E Q (error Q) := by
   obtain ⟨E, hE⟩ := h
   exact ⟨embedSRExtractor (plainSRExtractor E), fun Q =>

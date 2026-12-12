@@ -15,6 +15,10 @@ A weighted sum preserves a family's common degree budget and vanishing domain. I
 fails to vanish, its evaluations at a failing domain point form a nonzero vector. Vanishing of
 the batch implies that the weights are orthogonal to this vector, so a zero-evading generator
 bounds the probability of a false batch vanishing by its zero-evasion error.
+
+`GeneratorBatch.batch` and `GeneratorBatch.batchLT` compute the weighted sum with computable
+polynomials. `batch` returns the carrier of the quotient zero test, one cutoff above its inputs.
+`batchLT` stays in the inputs' carrier `CPolynomial.DegreeLT F n`.
 -/
 
 @[expose] public section
@@ -70,6 +74,18 @@ theorem zeroOn_generatorBatch_dotProduct {H : Finset F} {f : Fin k → F[X]}
     dotProduct w (fun i => (f i).eval ζ) = 0 := by
   simpa only [generatorBatch_eval, dotProduct] using h ζ hζ
 
+/-- **The error vector of a false family.** Suppose some polynomial of the family `f` does not
+vanish on `H`. Then a nonzero vector `v` is orthogonal to every vector of weights `w` whose batch
+vanishes on `H`. The vector `v` holds the values of the family at a point of `H` where some
+polynomial of the family is nonzero (`zeroOn_generatorBatch_dotProduct`). -/
+theorem exists_ne_zero_forall_zeroOn_generatorBatch_dotProduct {H : Finset F} {f : Fin k → F[X]}
+    (hf : ¬ ∀ i, ZeroOn H (f i)) :
+    ∃ v : Fin k → F, v ≠ 0 ∧ ∀ w, ZeroOn H (generatorBatch f w) → w ⬝ᵥ v = 0 := by
+  simp only [ZeroOn, not_forall] at hf
+  obtain ⟨i, ζ, hmem, hne⟩ := hf
+  exact ⟨fun j => (f j).eval ζ, fun h => hne (congrFun h i),
+    fun w hw => zeroOn_generatorBatch_dotProduct hmem hw⟩
+
 open ProbabilityTheory
 open scoped ProbabilityTheory ENNReal
 
@@ -82,14 +98,8 @@ theorem prob_zeroOn_generatorBatch_le_of_pointwise {F S : Type} [Field F]
       Pr{let s ← $ᵗ S}[dotProduct (G s) v = 0] ≤ ε)
     {H : Finset F} {f : Fin k → F[X]} (hf : ¬ ∀ i, ZeroOn H (f i)) :
     Pr{let s ← $ᵗ S}[ZeroOn H (generatorBatch f (G s))] ≤ ε := by
-  classical
-  simp only [ZeroOn, not_forall] at hf
-  obtain ⟨i, ζ, hmem, hne⟩ := hf
-  have hv : (fun j => (f j).eval ζ) ≠ 0 := by
-    intro h
-    exact hne (congrFun h i)
-  refine le_trans ?_ (hG _ hv)
-  exact prEvent_mono ($ᵗ S) _ _ fun s hs => zeroOn_generatorBatch_dotProduct hmem hs
+  obtain ⟨v, hv, horthogonal⟩ := exists_ne_zero_forall_zeroOn_generatorBatch_dotProduct hf
+  exact (prEvent_mono ($ᵗ S) _ _ fun s hs => horthogonal (G s) hs).trans (hG v hv)
 
 /-- A zero-evading generator batches any fixed false family with error at most its
 zero-evasion error. -/
@@ -151,28 +161,68 @@ open CompPoly
 
 variable (F : Type*) [Field F] [BEq F] [LawfulBEq F]
 
-/-- A computable polynomial within a strict natural-degree budget. -/
-abbrev Poly (d : ℕ) := {p : CPolynomial F // p.toPoly.natDegree < d}
+/-- A computable polynomial of degree less than `d`, the carrier of the polynomials that a
+generator batch combines. It is `CPolynomial.DegreeLT F d`.
+
+The cutoff bounds the degree, not the natural degree. At `d = 0` the carrier contains the zero
+polynomial, whereas no polynomial satisfies `p.toPoly.natDegree < 0`. For `d ≥ 1` the two bounds
+agree. -/
+abbrev Poly (d : ℕ) := CPolynomial.DegreeLT F d
 
 variable {F} {d k : ℕ}
 
-/-- Compute a weighted batch within the quotient zero test's polynomial budget. -/
-abbrev batch (hd : 0 < d) (f : Fin k → Poly F d) (w : Fin k → F) :
-    FiniteDomainQuotient.Poly F d :=
-  ⟨∑ i, w i • (f i).val, by
-    rw [CPolynomial.toPoly_sum]
-    simp only [CPolynomial.toPoly_smul]
-    exact (Polynomial.natDegree_generatorBatch_lt hd w (fun i => (f i).property)).le⟩
+/-- A polynomial in `Poly F d` has natural degree less than `d`, for a positive cutoff `d`. -/
+theorem natDegree_toPoly_lt (hd : 0 < d) (p : Poly F d) : p.val.toPoly.natDegree < d := by
+  by_cases h0 : p.val.toPoly = 0
+  · rw [h0, Polynomial.natDegree_zero]
+    exact hd
+  · exact (Polynomial.natDegree_lt_iff_degree_lt h0).mpr
+      (Polynomial.mem_degreeLT.mp (CPolynomial.degreeLT_toPoly.mp p.property))
+
+/-- A weighted sum of polynomials of degree less than `d` has degree less than `d`. -/
+theorem sum_smul_mem_degreeLT (f : Fin k → Poly F d) (w : Fin k → F) :
+    ∑ i, w i • (f i).val ∈ CPolynomial.degreeLT (R := F) d := by
+  rw [CPolynomial.degreeLT_toPoly, Polynomial.mem_degreeLT, CPolynomial.toPoly_sum]
+  simp only [CPolynomial.toPoly_smul]
+  exact Polynomial.degree_generatorBatch_lt _ w d fun i =>
+    Polynomial.mem_degreeLT.mp (CPolynomial.degreeLT_toPoly.mp (f i).property)
+
+/-- The weighted sum `∑ i, w i • f i` of polynomials of degree less than `d`, computed with
+computable polynomials. It lies in the carrier of the quotient zero test, whose polynomials have
+degree at most `d`. `Polynomial.generatorBatch` is the same operation on Mathlib polynomials. -/
+abbrev batch (f : Fin k → Poly F d) (w : Fin k → F) : FiniteDomainQuotient.Poly F d :=
+  CPolynomial.DegreeLT.castLE d.le_succ ⟨∑ i, w i • (f i).val, sum_smul_mem_degreeLT f w⟩
 
 /-- The executable batch represents the mathematical weighted batch. -/
-theorem batch_toPoly (hd : 0 < d) (f : Fin k → Poly F d) (w : Fin k → F) :
-    (batch hd f w).val.toPoly = Polynomial.generatorBatch (fun i => (f i).val.toPoly) w := by
+theorem batch_toPoly (f : Fin k → Poly F d) (w : Fin k → F) :
+    (batch f w).val.toPoly = Polynomial.generatorBatch (fun i => (f i).val.toPoly) w := by
   simp [Polynomial.generatorBatch]
 
-/-- The executable batch satisfies the same strict degree budget as its inputs. -/
+/-- For a positive cutoff `d`, the executable batch has `natDegree` less than `d`, the same strict
+bound as its inputs. The hypothesis `0 < d` is needed: at `d = 0` the batch is the zero polynomial,
+whose `natDegree` is `0`. -/
 theorem batch_natDegree_lt (hd : 0 < d) (f : Fin k → Poly F d) (w : Fin k → F) :
-    (batch hd f w).val.toPoly.natDegree < d := by
+    (batch f w).val.toPoly.natDegree < d := by
   rw [batch_toPoly]
-  exact Polynomial.natDegree_generatorBatch_lt hd w (fun i => (f i).property)
+  exact Polynomial.natDegree_generatorBatch_lt hd w fun i => natDegree_toPoly_lt hd (f i)
+
+variable {n : ℕ}
+
+/-- The weighted sum `∑ i, w i • f i` of a family of polynomials of degree less than `n`, in the
+same carrier `CPolynomial.DegreeLT F n`. It uses the addition and scalar multiplication of the
+carrier, and is computable. `batch` instead returns the carrier of the quotient zero test, one
+cutoff higher. -/
+def batchLT (w : Fin k → F) (f : Fin k → CPolynomial.DegreeLT F n) : CPolynomial.DegreeLT F n :=
+  ∑ i, w i • f i
+
+/-- The batch in the inputs' carrier represents the mathematical weighted batch. The value of a
+sum in `CPolynomial.DegreeLT F n` is the sum of the values, by definition of `+` and `•` there. -/
+theorem batchLT_toPoly (w : Fin k → F) (f : Fin k → CPolynomial.DegreeLT F n) :
+    (batchLT w f).1.toPoly = Polynomial.generatorBatch (fun i => (f i).1.toPoly) w := by
+  have hval : (batchLT w f).1 = ∑ i, w i • (f i).1 :=
+    map_sum (AddMonoidHom.mk' (Subtype.val : CPolynomial.DegreeLT F n → CPolynomial F)
+      fun _ _ => rfl) _ _
+  rw [hval, CPolynomial.toPoly_sum]
+  simp only [CPolynomial.toPoly_smul, Polynomial.generatorBatch]
 
 end GeneratorBatch

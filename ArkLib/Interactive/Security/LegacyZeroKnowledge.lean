@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2026 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: ArkLib Contributors
+Authors: Quang Dao, Chung Thai Nguyen, Yuxi Zheng, Michele Orrù
 -/
 module
 
@@ -24,10 +24,10 @@ the embedded verifier's decision on that transcript adds its query log to the vi
 
 namespace Interactive.Legacy
 
-open OracleComp OracleSpec ProtocolSpec PFunctor FreeM Interaction.TwoParty.Lens Oracle
+open OracleComp OracleSpec _root_.ProtocolSpec PFunctor FreeM Interaction.TwoParty.Lens
 open scoped ENNReal ProbabilityTheory
 
-variable {n : ℕ} {pSpec : ProtocolSpec n} {ι : Type} {ambient : OracleSpec ι}
+variable {n : ℕ} {pSpec : _root_.ProtocolSpec n} {ι : Type} {ambient : OracleSpec ι}
   {StmtIn W T U : Type}
 
 /-- In every reachable prover state at round `k`, the transcript records the prescribed value
@@ -102,14 +102,15 @@ private theorem presampled_view [∀ i, Fintype (pSpec.Challenge i)]
     (stmt : StmtIn) (wit : W) :
     _root_.Reduction.honestVerifierView impl P stmt wit =ᵈ
       (fun z => ((stmt, z.1) : _root_.Reduction.IPVerifierView StmtIn pSpec)) <$>
-        simulateQ (impl + ProtocolSpec.challengeQueryImpl)
+        simulateQ (impl + _root_.ProtocolSpec.challengeQueryImpl)
           (P.runToRound (Fin.last n) stmt wit) := by
   let : Nonempty pSpec.Challenges := ⟨fun _ => default⟩
   let : SampleableType pSpec.Challenges := SampleableType.ofFintype _
   have hp := (P.orderedChallenges_runToRound (Fin.last n) stmt wit).presample
     (impl.liftTarget (StateT Unit ProbComp)) ()
-  have liftEq : (impl.liftTarget (StateT Unit ProbComp)).addLift ProtocolSpec.challengeQueryImpl =
-      (impl + ProtocolSpec.challengeQueryImpl (pSpec := pSpec)).liftTarget
+  have liftEq : (impl.liftTarget (StateT Unit ProbComp)).addLift
+    _root_.ProtocolSpec.challengeQueryImpl =
+      (impl + _root_.ProtocolSpec.challengeQueryImpl (pSpec := pSpec)).liftTarget
         (StateT Unit ProbComp) := by
     ext (q | q) <;> rfl
   rw [liftEq, simulateQ_liftTarget] at hp
@@ -132,7 +133,7 @@ private theorem fresh_reindex {α : Type} (world : StatefulOracle unifSpec ambie
     (x : OracleComp (ambient + challengeSpec plainRoles (protocol pSpec)) α) :
     (world.prod (.fresh (challengeSpec plainRoles (protocol pSpec)))).experiment (liftComp x _) =ᵈ
       (world.prod (.ofStateless
-        (plainChallengeImpl (pSpec := pSpec) ProtocolSpec.challengeQueryImpl))).experiment
+        (plainChallengeImpl (pSpec := pSpec) _root_.ProtocolSpec.challengeQueryImpl))).experiment
         (liftComp x _) := by
   apply experiment_prod_ofStateless_evalDistEq
   intro st
@@ -153,10 +154,9 @@ def encodeVerifierView (impl : QueryImpl ambient ProbComp)
     (v : _root_.Reduction.IPVerifierView StmtIn pSpec) :
     ProbComp (HonestVerifierView ambient (protocol pSpec)) := do
   let tr := (transcriptEquiv pSpec).symm v.2
-  let view := toPlainView _ tr
   let (_, log) ← simulateQ impl
-    ((embedReduction R).verifier.decide stmt tr.path view).run.withQueryLog
-  pure ⟨tr.path, view, log⟩
+    ((embedReduction R).verifier.verify stmt tr).run.withQueryLog
+  pure ⟨tr.path, ⟨tr, rfl⟩, log⟩
 
 /-- Running the embedded prover gives the encoded legacy transcript under the stateless
 handler. -/
@@ -173,7 +173,7 @@ private theorem honestTranscript_embedReduction [∀ i, Fintype (pSpec.Challenge
   let protocol' := protocol pSpec
   let p := embedProver R.prover stmt wit
   let world := StatefulOracle.ofStateless impl
-  let ch := ProtocolSpec.challengeQueryImpl (pSpec := pSpec)
+  let ch := _root_.ProtocolSpec.challengeQueryImpl (pSpec := pSpec)
   let spec := ambient + challengeSpec plainRoles protocol'
   let core := Interaction.TwoParty.Lens.run protocol'
     (p.simulate (QueryImpl.ofLift ambient (OracleComp spec)))
@@ -240,12 +240,11 @@ theorem honestVerifierView_embedReduction [∀ i, Fintype (pSpec.Challenge i)]
       LawfulMonad.pure_bind]
   have h := honestTranscript_embedReduction impl R stmt wit
   rw [experiment_eq] at h
-  let finish (tr : Interactive.Transcript plainRoles (protocol pSpec)) :
+  let finish (tr : Interactive.Transcript (protocol pSpec)) :
       ProbComp (HonestVerifierView ambient (protocol pSpec)) := do
-    let view := toPlainView _ tr
     let (_, log) ← simulateQ impl
-      ((embedReduction R).verifier.decide stmt tr.path view).run.withQueryLog
-    pure ⟨tr.path, view, log⟩
+      ((embedReduction R).verifier.verify stmt tr).run.withQueryLog
+    pure ⟨tr.path, ⟨tr, rfl⟩, log⟩
   refine EvalDistEq.trans ?_ ((h.bind_left finish).trans ?_)
   · unfold Reduction.honestVerifierView
     rw [Reduction.viewProgram_eq_bind, experiment_eq, simulateQ_bind, simulateQ_map,
@@ -271,7 +270,7 @@ theorem hvzkWith_embedReduction [∀ i, Fintype (pSpec.Challenge i)]
     (sim : _root_.Reduction.HonestVerifierSimulator StmtIn pSpec) (rel : Set (StmtIn × W))
     (error : StmtIn → ℝ≥0∞)
     (h : _root_.Reduction.honestVerifierZeroKnowledgeWithSimulator impl R.prover sim rel error) :
-    (embedReduction R).hvzkWith (.ofStateless impl) (legacyRel rel) (fun _ w => w)
+    (embedReduction R).hvzkWith (.ofStateless impl) rel
       (fun stmt => some <$> (sim stmt >>= encodeVerifierView impl R stmt)) error := by
   intro stmt wit hw
   apply le_trans _ (h stmt wit hw)

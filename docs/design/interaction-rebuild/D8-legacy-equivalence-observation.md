@@ -6,8 +6,10 @@ and execution correspondence) and ArkLib PR C (commit 3: Sumcheck equivalence).
 
 ## Decision
 
-Legacy equivalence is stated at one named result type, after explicit finalization, in the same
-ambient query monad with the same challenge oracle.
+Legacy equivalence is stated at one named result type, after explicit finalization, with the same
+challenge oracle. Plain legacy reductions keep their shared ambient query monad `oSpec`; oracle
+legacy reductions specialize the legacy spec to `[]ₒ`, because `OracleVerifier` has no ambient
+oracle ([implementation notes, entry 29](IMPLEMENTATION-NOTES.md#29-oracle-reductions-have-no-ambient-oracle)).
 
 **Common result.** For a plain legacy reduction over `pSpec : ProtocolSpec n` this is the legacy
 result carrier, `Reduction.run`'s (`OracleReduction/Execution.lean:162`):
@@ -47,7 +49,7 @@ theorem Legacy.runWith_embed (R : Reduction oSpec StmtIn WitIn StmtOut WitOut pS
 
 Legacy execution samples each challenge before running `receiveChallenge`'s effect
 (`Prover.processRound`, `OracleReduction/Execution.lean:47–61`), which is the counterpart-first
-schedule (record D4). The theorem therefore holds as program equality for every protocol shape,
+schedule (record D4). The theorem therefore holds as program equality for every protocol spec,
 including protocols that open with a challenge and protocols with consecutive challenges. The
 statement for the default `run` follows from the exchange lemma of record D4: as program equality
 when the embedded prover's slots at challenge nodes are `pure`, and in distribution for every

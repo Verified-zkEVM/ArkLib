@@ -89,10 +89,10 @@ ambient failure or missing probability mass.
   slot queries the challenge oracle for that node and sends the answer; at message and oracle
   nodes its slot is `pure` and it ignores the move; its leaf is `pure ⟨⟩`. Fiat–Shamir later
   changes only the implementation of the challenge oracle.
-- *Decision:* `decide : StmtIn → (p : Path s) → View s p → OptionT (OracleComp (oSpec +
-  [OStmtIn]ₒ + oracleMessageSpec s p)) StmtOut`, run once after the interaction on the shape path and the
+- *Decision:* `verify : StmtIn → (v : ViewTranscript s) → OptionT (OracleComp (oSpec +
+  [OStmtIn]ₒ + oracleMessageSpec s v.path)) StmtOut`, run once after the interaction on the
   verifier view of the run (record D3). Public messages and challenges are values; oracle
-  messages are reached only by queries to `oracleMessageSpec s p` (record D6).
+  messages are reached only by queries to `oracleMessageSpec s v.path` (record D6).
 
 The decision's oracle implementation is built from the same run's payloads; no other
 implementation is admitted:
@@ -101,9 +101,9 @@ implementation is admitted:
 -- intended, not existing
 def Reduction.run (R) (stmt wit) : OptionT (OracleComp (oSpec + chal)) (...) := do
   let ⟨tr, outP, ⟨⟩⟩ ← TwoParty.run (R.prover stmt wit) (sampler l s)
-  let p := tr.path
+  let v := toView s tr
   let stmtOut ← simulateQ (idImpl oSpec + inputImpl oStmt + oracleMessageImpl s tr)
-    (R.decide stmt p (toView s tr))          -- `oracleMessageImpl s tr` answers `oracleMessageSpec s p`
+    (R.verify stmt v)        -- `oracleMessageImpl s tr` answers `oracleMessageSpec s v.path`
   pure (tr, outP, stmtOut)
 ```
 
@@ -125,7 +125,7 @@ layers. Legacy execution (`Prover.processRound`, `OracleReduction/Execution.lean
 the challenge, then runs `receiveChallenge`'s effect, then applies the result to the challenge.
 That is `runWith .counterpartFirst`: at a challenge node the sampler's slot (the draw) precedes the
 prover's slot; at message nodes and at the leaf the sampler's slots are `pure`, so the order there
-is immaterial. Hence, for every protocol shape, including protocols that open with a challenge and
+is immaterial. Hence, for every protocol spec, including protocols that open with a challenge and
 protocols with consecutive challenges:
 
 - the run of an embedded legacy reduction equals `runWith .counterpartFirst` of the embedded
@@ -151,7 +151,7 @@ counterpart-first, and `hSeam` is the cost of composing under that schedule.
 
 The current interaction layer's verifier is an active counterpart that may reject in any round,
 and `legacy-layer-limitations.md` (lines 38–42) lists the legacy verifier's acting only after the
-interaction as a limitation. The rebuild reverses that judgment: the legacy shape is the intended
+interaction as a limitation. The rebuild reverses that judgment: the legacy protocol spec is the intended
 one. Under the commitment that nothing rejects early, the verifier needs no access at
 intermediate nodes, which removes the per-node access machinery (record D6).
 
@@ -163,8 +163,9 @@ intermediate nodes, which removes the per-node access machinery (record D6).
   `LawfulCommMonad` (`TwoParty/Compose.lean:57`, used at line 780).
 - **An active verifier that may reject at any round.** Excluded by the no-early-rejection
   commitment; it would also need oracle access that grows during the run.
-- **Private-coin verifiers.** Out of scope; no ArkLib protocol uses one. The decision may still
-  use randomness through the ambient oracles.
+- **Private-coin verifiers.** Out of scope; no ArkLib protocol uses one. A plain verifier's
+  decision may still use randomness through its ambient oracles; oracle verifiers have no ambient
+  oracle ([implementation notes, entry 29](IMPLEMENTATION-NOTES.md#29-oracle-reductions-have-no-ambient-oracle)).
 
 ## Consequences
 

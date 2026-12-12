@@ -34,13 +34,13 @@ After stripping away the polynomial commitment scheme, the protocol has the foll
         \item Let $T_1 = 0$, $\mu_1 = \log m$, $\ell_1 = 3$. These are parameters for the first sum-check protocol.
         \item $\IORVerifier$: Samples a random challenge $r_x \in \mathbb{F}^{\mu_1}$.
         \item \textbf{Sum-check\#1.} A sum-check protocol is executed. The verifier receives the claimed evaluation $e_x$. The prover of the sum-check has oracle access to a polynomial $G_{io, \tau}$, and the verifier has oracle access to $r_x$. The parameters for this sub-protocol are $(\mu_1, \ell_1, T_1)$.
-        \item $\IORProver$: Computes evaluations $v_A = \tilde{A}(r_x)$, $v_B = \tilde{B}(r_x)$, $v_C = \tilde{C}(r_x)$ and sends them to $\IORVerifier$. $\tilde{A}, \tilde{B}, \tilde{C}$ are multilinear extensions of the matrices $A, B, C$.
+        \item $\IORProver$: Computes $v_A = \widetilde{Az}(r_x)$, $v_B = \widetilde{Bz}(r_x)$, $v_C = \widetilde{Cz}(r_x)$ and sends them to $\IORVerifier$. Here $z$ is the assignment built from $\text{io}$ and the witness, and $\widetilde{Az}, \widetilde{Bz}, \widetilde{Cz}$ are the multilinear extensions of the matrix-vector products $Az, Bz, Cz$, evaluated at the row point $r_x$.
         \item $\IORVerifier$: Aborts if $e_x \neq (v_A \cdot v_B - v_C) \cdot \tilde{\text{eq}}(r_x, \tau)$. This is the verifier's check for the first sum-check.
         \item $\IORVerifier$: Samples random challenges $r_A, r_B, r_C \in \mathbb{F}$ and sends them to $\IORProver$.
         \item Let $T_2 = r_A \cdot v_A + r_B \cdot v_B + r_C \cdot v_C$, $\mu_2 = \log n$, $\ell_2 = 2$. These are parameters for the second sum-check protocol. Note: The image states $\mu_2 = \log m$, which is likely a typo and should be $\log n$.
         \item $\IORVerifier$: Samples a random challenge $r_y \in \mathbb{F}^{\mu_2}$.
         \item \textbf{Sum-check\#2.} Another sum-check protocol is executed. The verifier receives the claimed evaluation $e_y$.
-        \item $\IORProver$: Computes $v \leftarrow \tilde{w}(r_y[1..])$ and sends $v$ to $\IORVerifier$.
+        \item $\IORProver$: Computes $v \leftarrow \tilde{w}(r_y[1..])$ and sends $v$ to $\IORVerifier$. This step belongs to the paper's protocol. In ArkLib the prover sends no such value, and the verifier queries the witness oracle at the witness coordinates of $r_y$.
         \item This step involves a polynomial commitment evaluation proof. In our PIOP formalization, this check is not needed as the verifier has direct oracle access to $\tilde{w}$.
         \item $\IORVerifier$: This step is part of the evaluation proof check, so it is omitted.
         \item $\IORVerifier$: Computes $v_Z \leftarrow (1 - r_y[0]) \cdot \tilde{w}(r_y[1..]) + r_y[0] \cdot \widetilde{(\text{io}, 1)}(r_y[1..])$. This reconstructs the evaluation of the combined input-witness vector polynomial $\tilde{z}$.
@@ -50,81 +50,116 @@ After stripping away the polynomial commitment scheme, the protocol has the foll
     \end{enumerate}
 \end{description}
 
-\subsection{Formalization using IOR Composition}
+\subsection{Formalization in the Interaction Layer}
 
-We fix an R1CS size with $m$ constraints, $n_x$ public inputs and $n_w$ witness variables, and set
+ArkLib defines the Spartan PIOP in the interaction layer (\texttt{ArkLib/ProofSystem/Spartan}).
+It fixes public parameters $\ell_m$, $\ell_n$ and $\ell_w \le \ell_n$ and an R1CS instance with
+$2^{\ell_m}$ constraints and an assignment $z = (x, w)$ of length $2^{\ell_n}$, whose last
+$2^{\ell_w}$ entries form the witness. For arbitrary dimensions $m$, $n_x$ and $n_w$, the
+parameters
 \[
-  s = \lceil \log_2 m \rceil, \qquad t = \lceil \log_2 \max(n_x, n_w) \rceil + 1.
+  \ell_m = \lceil \log_2 m \rceil, \qquad \ell_n = \lceil \log_2 \max(n_x, n_w) \rceil + 1, \qquad
+  \ell_w = \ell_n - 1
 \]
-The formalized PIOP pads the instance to $2^s$ constraints and to public-input and witness
-vectors of length $2^{t-1}$, so that $z = (x, w)$ is indexed by $\{0,1\}^t$. It is the sequential
-composition of seven oracle reductions; the bound in brackets is the round-by-round knowledge
-error charged to each challenge of that stage, where $q = |\mathbb{F}|$.
+are large enough. The protocol takes these power-of-two sizes, and no theorem yet connects it to
+an instance of arbitrary size. The input of the protocol is the public input $x$ and an index oracle that
+presents the three matrices as tables of multilinear extensions. The prover's witness is $w$.
+The protocol is one \texttt{protocol} block with seven lines. The bound in brackets is the
+round-by-round error charged to each challenge of that line, where $q = |\mathbb{F}|$.
 
 \begin{definition}[Spartan PIOP]
     \label{def:spartan_reduction}
-    \lean{Spartan.oracleReduction, Spartan.Assembly.stage,
-      Spartan.PublicParams.forSize}
+    \lean{Spartan.spartan, Spartan.spartanAfterWitness, Spartan.spartan_eq_bind,
+      Spartan.spartanAfterWitness_eq_bind, Spartan.matrixOracle, Spartan.residualSummand,
+      Spartan.rowValues, Spartan.batch, Spartan.batchedSummand, Spartan.batchedFinalEval,
+      Spartan.eval_spartan, Spartan.PublicParams.forSize}
     \leanok
-    \uses{def:oracle_reduction, def:sendsinglewitness_adapter, def:sumcheck_single_round}
-    The Spartan oracle reduction is the composition of:
+    The Spartan PIOP runs the following stages in order:
     \begin{enumerate}
-        \item \textbf{Witness attachment} [$0$]: the prover sends the padded witness table as an
-        oracle message, an instance of the adapter of Definition~\ref{def:sendsinglewitness_adapter}.
-        \item \textbf{Zero-check} [$s/q$]: the verifier samples $\tau \in \mathbb{F}^{s}$, reducing
-        the claim that every constraint holds (the multilinear extension of the residual
-        $(Az) \circ (Bz) - Cz$ is zero) to the claim that this extension vanishes at $\tau$,
-        equivalently
-        $\sum_{x \in \{0,1\}^s} \tilde{\text{eq}}(\tau, x)\,((Az)_x (Bz)_x - (Cz)_x) = 0$.
-        \item \textbf{First sum-check} [$3/q$]: sum-check of degree $3$ in $s$ rounds, ending at a
-        point $r_x$.
-        \item \textbf{Send evaluations} [$0$]: the prover sends $v_A, v_B, v_C$, and the verifier
-        checks the first sum-check's final claim against them.
+        \item \textbf{Witness attachment} [$0$]: the prover sends its witness table as an oracle
+        message.
+        \item \textbf{Zero-check} [$\ell_m/q$]: the verifier samples $\tau \in \mathbb{F}^{\ell_m}$,
+        reducing the claim that every constraint holds (the multilinear extension of the residual
+        $(Az) \circ (Bz) - Cz$ is zero on the Boolean cube) to the claim
+        $\sum_{x \in \{0,1\}^{\ell_m}} \tilde{\text{eq}}(\tau, x)\,((Az)_x (Bz)_x - (Cz)_x) = 0$.
+        \item \textbf{First sum-check} [$3/q$]: sum-check of degree $3$ in $\ell_m$ rounds, ending
+        at a point $r_x$.
+        \item \textbf{Row values} [$0$]: the prover sends $v_A, v_B, v_C$, and the verifier
+        checks the first sum-check's final claim against
+        $\tilde{\text{eq}}(\tau, r_x)\,(v_A v_B - v_C)$.
         \item \textbf{Batching} [$1/q$]: the verifier samples one challenge consisting of three
         independent coefficients $(r_A, r_B, r_C)$, forming the claim
         $T_2 = r_A v_A + r_B v_B + r_C v_C$.
-        \item \textbf{Second sum-check} [$2/q$]: sum-check of degree $2$ in $t$ rounds, ending at
-        a point $r_y$.
-        \item \textbf{Terminal check} [$0$]: the verifier evaluates the second virtual polynomial at
-        $r_y$ through the matrix and witness oracles and compares it with the final claim.
+        \item \textbf{Second sum-check} [$2/q$]: sum-check of degree $2$ in $\ell_n$ rounds,
+        ending at a point $r_y$.
+        \item \textbf{Final check} [$0$]: the verifier queries the three matrix oracles at
+        $(r_x, r_y)$ and the witness oracle at the witness coordinates of $r_y$, and compares
+        the value of the second summand at $r_y$ with the final claim.
     \end{enumerate}
+    The two sum-checks are the interaction-layer sum-check of
+    Section~\ref{sec:sumcheck_interaction}.
 \end{definition}
 
 \begin{theorem}[Perfect completeness]
     \label{thm:spartan_completeness}
-    \lean{Spartan.perfectCompleteness}
+    \lean{Spartan.r1csRelation, Spartan.spartan_perfectlyComplete}
     \leanok
-    \uses{def:spartan_reduction, thm:sumcheck_perfect_completeness}
-    The Spartan oracle reduction is perfectly complete from the original (unpadded) R1CS
-    satisfiability relation to the trivial output relation.
+    \uses{def:spartan_reduction, thm:sumcheck_interaction}
+    If the witness $w$ satisfies the R1CS instance with public input $x$ and the matrices that
+    the index oracle presents, every honest run of the Spartan PIOP makes the verifier accept.
 \end{theorem}
 
-\begin{theorem}[Round-by-round knowledge soundness]
+\begin{theorem}[Round-by-round soundness and knowledge soundness]
     \label{thm:spartan_rbr}
-    \lean{Spartan.rbrKnowledgeSoundnessWith, Spartan.challengeError}
+    \lean{Spartan.spartanError, Spartan.spartan_rbrSoundness, Spartan.spartanExtract,
+      Spartan.spartan_extractAlong, Spartan.spartan_rbrKnowledgeSoundness}
     \leanok
-    \uses{def:spartan_reduction, thm:sumcheck_rbr_knowledge_soundness_standard}
-    The Spartan verifier is fixed-prefix round-by-round knowledge sound for the original R1CS
-    relation, with each challenge charged the error of its stage listed in
-    Definition~\ref{def:spartan_reduction}. The state function is the composition of the stage
-    state functions, retaining every earlier rejecting check.
+    \uses{def:spartan_reduction, thm:sumcheck_interaction}
+    Let $\mathbb{F}$ be a finite field and let the verifier sample its challenges uniformly.
+    Then the Spartan verifier is round-by-round sound for the instances that have no satisfying
+    witness, and round-by-round knowledge sound for the R1CS relation, with each challenge
+    charged the error of its stage listed in Definition~\ref{def:spartan_reduction}. The
+    extractor reads the witness table from the first message.
+\end{theorem}
+
+\begin{theorem}[Soundness]
+    \label{thm:spartan_soundness}
+    \lean{Spartan.totalError, Spartan.error_ledger, Spartan.sum_spartanError_le,
+      Spartan.spartan_soundness, Interactive.Choreo.soundness_of_rbrSoundness_le}
+    \leanok
+    \uses{thm:spartan_rbr}
+    Along every path of the protocol the per-challenge errors sum to at most
+    \[
+      \frac{\ell_m}{q} + \ell_m \cdot \frac{3}{q} + \frac{1}{q} + \ell_n \cdot \frac{2}{q}
+        = \frac{4\ell_m + 2\ell_n + 1}{q}.
+    \]
+    Under the assumptions of Theorem~\ref{thm:spartan_rbr}, the Spartan verifier is sound with
+    error $(4\ell_m + 2\ell_n + 1)/q$ for the instances that have no satisfying witness. The
+    soundness game draws a fresh uniform challenge at every challenge node
+    (\texttt{.ofStateless}). The proof applies the interaction-layer theorem
+    \texttt{Interactive.Choreo.soundness\_of\_rbrSoundness\_le}: if a verifier is round-by-round
+    sound and the errors along every path sum to at most $E$, it is sound with error $E$.
 \end{theorem}
 
 \begin{theorem}[Knowledge soundness]
     \label{thm:spartan_knowledge_soundness}
-    \lean{Spartan.totalError, Spartan.error_ledger, Spartan.sum_challengeError,
-      Spartan.knowledgeSoundnessWith, Spartan.straightlineExtractor,
-      Spartan.foldExtractor_eq_straightlineExtractor,
-      Spartan.knowledgeSoundnessWith_straightlineExtractor, Spartan.knowledgeSoundness,
-      Spartan.knowledgeSoundness_clipped}
+    \lean{Spartan.spartanStraightLineExtractor, Spartan.spartan_knowledgeSoundness,
+      Interactive.OracleVerifier.classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundness}
     \leanok
-    \uses{thm:spartan_rbr, thm:rbr_knowledge_soundness_implies_knowledge_soundness}
-    The per-challenge errors sum to
-    \[
-      \frac{s}{q} + s \cdot \frac{3}{q} + \frac{1}{q} + t \cdot \frac{2}{q} = \frac{4s + 2t + 1}{q}.
-    \]
-    The Spartan verifier is knowledge sound for the original R1CS relation with error
-    $(4s + 2t + 1)/q$, and also with error $\min(1, (4s + 2t + 1)/q)$. The extractor obtained by
-    folding the round-by-round extractors equals an executable straight-line extractor, which
-    restricts the first message (the padded witness table) to the original witness coordinates.
+    \uses{thm:spartan_rbr}
+    Under the assumptions of Theorem~\ref{thm:spartan_rbr}, the Spartan verifier is knowledge
+    sound for the R1CS relation with error $(4\ell_m + 2\ell_n + 1)/q$. The knowledge-soundness
+    game draws a fresh uniform challenge at every challenge node. After the verifier accepts, an
+    output decoder reads an output witness from the prover's output. The game calls the
+    extractor only when the decoder returns one. The straight-line extractor draws no coins and,
+    whenever the game calls it, returns the witness table that the prover sends in the first
+    message. The output relation relates every output to every output witness, and the statement
+    holds for every output decoder: for every prover, the runs in which the verifier accepts, the decoder returns an
+    output witness and the first-message table does not satisfy the R1CS instance have
+    probability at most the error. A decoder that returns an output witness on every accepted run
+    gives the bound on every accepting run whose first-message table does not satisfy the
+    instance. The proof applies the interaction-layer theorem
+    \texttt{Interactive.OracleVerifier.classicalKnowledgeSoundnessWith\_of\_rbrKnowledgeSoundness}
+    to the knowledge state function of Theorem~\ref{thm:spartan_rbr}, whose extractor returns
+    this witness table, and bounds the path sums as in Theorem~\ref{thm:spartan_soundness}.
 \end{theorem}

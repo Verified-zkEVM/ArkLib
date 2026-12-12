@@ -14,28 +14,28 @@ also holds the migration plan.
 
 ## The limitations
 
-- **The protocol shape is fixed in advance.** A protocol is a `ProtocolSpec n`: `n`
-  message/challenge steps, with the direction and the type of each step given as functions of the
-  step index only. The number of steps, who speaks, and the message and challenge types cannot
-  depend on earlier messages or challenges, so dependent protocols cannot be expressed directly.
-  In the interaction layer a protocol is a PolyFun free-monad tree
-  (`Interactive/Protocol.lean`), and the rest of the tree, including its roles, may depend
-  on the public messages so far. Challenges and oracle messages are recorded in the full
-  transcript but have a single continuation, so they do not select the next branch
-  (`Interactive/Signature.lean`). Sequential composition (`Interactive/Composition.lean`)
-  appends a suffix that may depend on the prefix path.
+- **The protocol spec is fixed in advance.** A legacy protocol spec is a `_root_.ProtocolSpec n`:
+  `n` message/challenge steps, with the direction and the type of each step given as functions of
+  the step index only. The number of steps, who speaks, and the message and challenge types cannot
+  depend on earlier messages or challenges, so dependent protocols cannot be expressed directly. In
+  the interaction layer a protocol spec is a PolyFun free-monad tree
+  (`Interactive/ProtocolSpec.lean`), and the rest of the tree, including its roles, may depend on
+  the public messages so far. Challenges and oracle messages are recorded in the full transcript but
+  have a single continuation, so they do not select the next branch (`Interactive/Signature.lean`).
+  Sequential composition (`Interactive/Composition.lean`) appends a suffix that may depend on the
+  prefix path.
 - **Provers are round-indexed state machines.** A legacy prover has one state type per round
   (`PrvState : Fin (n + 1) → Type`) and round-indexed `sendMessage` and `receiveChallenge`
   functions. Composing two provers concatenates their state families with `Fin.append` and moves
   states between them with dependent casts (`dcast`, in `Composition/Sequential/Append/Basic.lean`);
   reductions over protocol specs that are equal but not definitionally equal are related by the
   cast lemmas in `OracleReduction/Cast.lean` and `ProtocolSpec/Cast.lean`. In the interaction layer
-  a prover is a PolyFun focal strategy on the tree (`Prover`, in `Interactive/Reduction.lean`)
-  whose continuation keeps its private memory, and composition avoids concatenating round-indexed
-  prover-state families. The legacy receiver's effectful computation returns a pure
-  challenge-to-state function, so challenge-dependent effects must be deferred to a later action.
-  An interaction-layer prover has an effect slot at every boundary, so it can perform effects
-  depending on a received challenge immediately.
+  a prover is a PolyFun focal strategy on the tree (`ProverStrategy`, in
+  `Interactive/Prover.lean`) whose continuation keeps its private memory, and composition avoids
+  concatenating round-indexed prover-state families. The legacy receiver's effectful computation
+  returns a pure challenge-to-state function, so challenge-dependent effects must be deferred to a
+  later action. An interaction-layer prover has an effect slot at every boundary, so it can perform
+  effects depending on a received challenge immediately.
 - **The verifier acts only after the interaction.** A legacy verifier is one function of the full
   transcript (`Verifier.verify`), and each challenge is sampled uniformly from its type by the
   execution (`ProtocolSpec.challengeQueryImpl`). The verifier cannot stop the protocol early. The
@@ -60,7 +60,7 @@ also holds the migration plan.
   probability mass in the underlying computation is a separate phenomenon. The interaction core
   also returns an `Option` verdict, but keeps rejection separate from a failure of the ambient
   oracle computation (`Interactive/Execution.lean`).
-  `OracleVerifier.decideCatching` (`Interactive/Oracle/LoggedExecution.lean`) runs a decision
+  `OracleVerifier.verifyCatching` (`Interactive/Oracle/LoggedExecution.lean`) runs a decision
   under a handler with labelled failures and keeps the label of a failure apart from rejection.
   The deleted generic layer had a `Terminal` result with named fault cases; the core does not.
 - **Composition needs a bound from every oracle state.** A legacy security game draws the shared

@@ -16,8 +16,8 @@ import Mathlib.Algebra.Field.ZMod
 The honest family passes the quotient verifier for all power and affine seeds and all
 verification points. The constant family `[-1, 0, 1]` is rejected at the zero affine seed.
 Power weights hide this false family at exactly two seeds, realizing the `2/5` error. The power
-instance also exercises empty batches, verifier materialization and guarded composition
-with the quotient zero test.
+instance also exercises empty batches, a batch at cutoff `0`, verifier materialization and
+guarded composition with the quotient zero test.
 -/
 
 open CompPoly FiniteDomainQuotient CoreDefinitions OracleComp OracleSpec
@@ -31,18 +31,22 @@ private abbrev F := ZMod 5
 
 private def points : Finset F := {0, 1}
 
-private def domain : QuotientZeroTest.Domain F := QuotientZeroTest.finiteDomain F points
+private def domain : FiniteDomainQuotient.Domain F := FiniteDomainQuotient.finiteDomain points
 
 private def honestFamily (_ : Fin 3) : _root_.GeneratorBatch.Poly F 3 :=
-  ⟨nodal points, by rw [nodal_toPoly, Lagrange.natDegree_nodal]; decide⟩
+  ⟨nodal points, by
+    rw [CPolynomial.degreeLT_toPoly, Polynomial.mem_degreeLT, nodal_toPoly, Lagrange.degree_nodal]
+    exact_mod_cast (show points.card < 3 by decide)⟩
 
 private def falseFamily (i : Fin 3) : _root_.GeneratorBatch.Poly F 3 :=
-  ⟨CPolynomial.C (![(-1 : F), 0, 1] i), by simp⟩
+  ⟨CPolynomial.C (![(-1 : F), 0, 1] i), by
+    rw [CPolynomial.degreeLT_toPoly, CPolynomial.C_toPoly, Polynomial.mem_degreeLT]
+    exact Polynomial.degree_C_le.trans_lt (by decide)⟩
 
 private def affineStatement (family : Fin 3 → _root_.GeneratorBatch.Poly F 3)
     (seed : Fin 2 → F) : Unit × ∀ i, QuotientZeroTest.OStmtIn F 3 i :=
   _root_.GeneratorBatch.output F (Fin 2 → F) 3 3 (AffineSpaceGenerator F 2)
-    (by decide) ((), family) seed
+    ((), family) seed
 
 private def quotientTranscript (stmt : Unit × ∀ i, QuotientZeroTest.OStmtIn F 3 i)
     (z : F) : (QuotientZeroTest.pSpec F domain 3).FullTranscript :=
@@ -52,7 +56,7 @@ private def quotientTranscript (stmt : Unit × ∀ i, QuotientZeroTest.OStmtIn F
 run_cmd do
   for a in List.finRange 5 do
     let stmt := _root_.GeneratorBatch.output F F 3 3 (powerBatchGenerator F 3)
-      (by decide) ((), honestFamily) (a.val : F)
+      ((), honestFamily) (a.val : F)
     for z in List.finRange 5 do
       unless decide (QuotientZeroTest.check F domain 3 stmt
           (quotientTranscript stmt (z.val : F))) do
@@ -80,24 +84,24 @@ example {ι : Type} (oSpec : OracleSpec ι) :
 example {ι σ : Type} (oSpec : OracleSpec ι) (init : ProbComp σ)
     (impl : QueryImpl oSpec (StateT σ ProbComp)) :
     (_root_.GeneratorBatch.oracleVerifier F (Fin 2 → F) 3 3 (AffineSpaceGenerator F 2)
-      (by decide) oSpec).toVerifier.rbrKnowledgeSoundness init impl
+      oSpec).toVerifier.rbrKnowledgeSoundness init impl
       (_root_.GeneratorBatch.relIn F domain 3 3) (_root_.GeneratorBatch.relOut F domain 3)
       (fun _ => unitInterval.toNNReal (cappedError (1 / Fintype.card F))) :=
   _root_.GeneratorBatch.oracleVerifier_rbrKnowledgeSoundness F (Fin 2 → F)
-    domain 3 3 (AffineSpaceGenerator F 2) (by decide) oSpec init impl _
+    domain 3 3 (AffineSpaceGenerator F 2) oSpec init impl _
     (isZeroEvadingGenerator_affineSpaceGenerator 2)
 
 /-- The tensor instance's raw error remains usable without a dimension/cardinality restriction. -/
 example {ι σ : Type} (oSpec : OracleSpec ι) (init : ProbComp σ)
     (impl : QueryImpl oSpec (StateT σ ProbComp)) :
     (_root_.GeneratorBatch.oracleVerifier F (Fin 6 → F) 3 (2 ^ 6)
-      (multilinearGenerator F 6) (by decide) oSpec).toVerifier.rbrKnowledgeSoundnessWith
+      (multilinearGenerator F 6) oSpec).toVerifier.rbrKnowledgeSoundnessWith
       init impl
       (_root_.GeneratorBatch.relIn F domain 3 (2 ^ 6))
       (_root_.GeneratorBatch.relOut F domain 3) (fun _ => Unit)
       (_root_.GeneratorBatch.rbrExtractor F (Fin 6 → F) 3 (2 ^ 6) oSpec)
       (_root_.GeneratorBatch.knowledgeStateFunction F (Fin 6 → F) domain 3 (2 ^ 6)
-        (multilinearGenerator F 6) (by decide) oSpec init impl)
+        (multilinearGenerator F 6) oSpec init impl)
       (fun _ => (6 : ℝ≥0) / 5) := by
   apply _root_.GeneratorBatch.oracleVerifier_rbrKnowledgeSoundnessWith_of_prob_le
   intro v hv
@@ -112,11 +116,11 @@ private def honestTranscript : (_root_.GeneratorBatch.pSpec F).FullTranscript :=
 
 private def hidingChallenges : Finset F :=
   Finset.univ.filter fun α =>
-    ∀ z ∈ points, eval (_root_.GeneratorBatch.batch (by decide : 0 < 3)
+    ∀ z ∈ points, eval (_root_.GeneratorBatch.batch
       falseFamily (powerBatchGenerator F 3 α)) z = 0
 
 example : ∀ α : F, ∀ z ∈ points,
-    eval (_root_.GeneratorBatch.batch (by decide : 0 < 3)
+    eval (_root_.GeneratorBatch.batch
       honestFamily (powerBatchGenerator F 3 α)) z = 0 := by
   decide +kernel
 
@@ -124,7 +128,7 @@ example : hidingChallenges = {1, -1} := by decide +kernel
 
 example : hidingChallenges.card = 2 := by decide +kernel
 
-example : eval (_root_.GeneratorBatch.batch (by decide : 0 < 3)
+example : eval (_root_.GeneratorBatch.batch
     falseFamily (powerBatchGenerator F 3 0)) 0 = -1 := by
   decide +kernel
 
@@ -132,15 +136,15 @@ run_cmd do
   for a in List.finRange 5 do
     let α : F := a.val
     for z in [(0 : F), 1] do
-      unless eval (_root_.GeneratorBatch.batch (by decide : 0 < 3)
+      unless eval (_root_.GeneratorBatch.batch
           honestFamily (powerBatchGenerator F 3 α)) z == 0 do
         throwError "An honest batch must vanish on the domain."
   unless hidingChallenges == {1, -1} do
     throwError "The false family must have exactly two hiding challenges."
-  unless eval (_root_.GeneratorBatch.batch (by decide : 0 < 3)
+  unless eval (_root_.GeneratorBatch.batch
       falseFamily (powerBatchGenerator F 3 0)) 0 == -1 do
     throwError "Challenge zero must expose the false constant family."
-  unless eval (_root_.GeneratorBatch.batch (by decide : 0 < 3)
+  unless eval (_root_.GeneratorBatch.batch
       falseFamily (powerBatchGenerator F 3 2)) 3 == 3 do
     throwError "Virtual evaluation must compute minus one plus the challenge squared."
 
@@ -162,36 +166,53 @@ example :
 example {ι σ : Type} (oSpec : OracleSpec ι) (init : ProbComp σ)
     (impl : QueryImpl oSpec (StateT σ ProbComp)) :
     (_root_.GeneratorBatch.oracleVerifier F F 3 3 (powerBatchGenerator F 3)
-      (by decide) oSpec).toVerifier
+      oSpec).toVerifier
       |>.rbrKnowledgeSoundness init impl (_root_.GeneratorBatch.relIn F domain 3 3)
         (_root_.GeneratorBatch.relOut F domain 3) (fun _ => (2 : ℝ≥0) / 5) := by
   have h := _root_.GeneratorBatch.oracleVerifier_rbrKnowledgeSoundness F F
-    domain 3 3 (powerBatchGenerator F 3) (by decide) oSpec init impl _
+    domain 3 3 (powerBatchGenerator F 3) oSpec init impl _
     (isZeroEvadingGenerator_powerBatchGenerator 3)
   norm_num [F, cappedError, unitInterval.toNNReal] at h
   exact h
 
 example {ι : Type} (oSpec : OracleSpec ι) :
     (_root_.GeneratorBatch.oracleVerifier F F 3 3 (powerBatchGenerator F 3)
-      (by decide) oSpec).toVerifier.verify
+      oSpec).toVerifier.verify
       honestStatement honestTranscript =
       pure (_root_.GeneratorBatch.output F F 3 3 (powerBatchGenerator F 3)
-        (by decide) honestStatement 2) :=
+        honestStatement 2) :=
   _root_.GeneratorBatch.oracleVerifier_toVerifier F F 3 3 (powerBatchGenerator F 3)
-    (by decide) oSpec _ _
+    oSpec _ _
 
 example : _root_.GeneratorBatch.relOut F domain 3 = QuotientZeroTest.relIn F domain 3 :=
   _root_.GeneratorBatch.relOut_eq_quotient_relIn F domain 3
 
 example (α : F) :
-    eval (_root_.GeneratorBatch.batch (by decide : 0 < 1)
+    eval (_root_.GeneratorBatch.batch (d := 1)
       (fun i : Fin 0 => Fin.elim0 i) (powerBatchGenerator F 0 α)) 0 = 0 := by
   simp [eval, CPolynomial.eval_horner_eq_eval,
     CPolynomial.eval_toPoly]
 
+/-- The one-element family at cutoff `0`. The carrier `GeneratorBatch.Poly F 0` contains only the
+zero polynomial. -/
+private def zeroCutoffFamily (_ : Fin 1) : _root_.GeneratorBatch.Poly F 0 := 0
+
+/-- The oracle answer of a batch at cutoff `0`, through the `DegreeLT` instance. -/
+private def zeroCutoffAnswer (α z : F) : F :=
+  OracleInterface.answer
+    (_root_.GeneratorBatch.batch zeroCutoffFamily (powerBatchGenerator F 1 α)) z
+
+example : ∀ α z : F, zeroCutoffAnswer α z = 0 := by decide +kernel
+
+run_cmd do
+  for a in List.finRange 5 do
+    for z in List.finRange 5 do
+      unless zeroCutoffAnswer (a.val : F) (z.val : F) == 0 do
+        throwError "A batch at cutoff zero must answer zero."
+
 namespace Composition
 
-variable (F : Type) [Field F] [DecidableEq F] (D : QuotientZeroTest.Domain F) (d k : ℕ)
+variable (F : Type) [Field F] [DecidableEq F] (D : FiniteDomainQuotient.Domain F) (d k : ℕ)
 
 private def oracleIndex : Fin 3 → Type
   | 0 => Fin k
@@ -229,16 +250,16 @@ private def relation : (i : Fin 3) → Set ((Unit × ∀ j, oracleStatement F d 
   | 1 => QuotientZeroTest.relIn F D d
   | 2 => QuotientZeroTest.relOut
 
-variable (hd : 0 < d) {ι : Type} (oSpec : OracleSpec ι)
+variable {ι : Type} (oSpec : OracleSpec ι)
 
 private def verifier : (i : Fin 2) → OracleVerifier oSpec Unit
     (oracleStatement F d k i.castSucc) Unit (oracleStatement F d k i.succ)
     (protocol F D d i)
-  | 0 => _root_.GeneratorBatch.oracleVerifier F F d k (powerBatchGenerator F k) hd oSpec
+  | 0 => _root_.GeneratorBatch.oracleVerifier F F d k (powerBatchGenerator F k) oSpec
   | 1 => QuotientZeroTest.oracleVerifier F D d oSpec
 
-private def guards : ∀ i, (verifier F D d k hd oSpec i).toVerifier.GuardedForm
-  | 0 => _root_.GeneratorBatch.guardedForm F F d k (powerBatchGenerator F k) hd oSpec
+private def guards : ∀ i, (verifier F D d k oSpec i).toVerifier.GuardedForm
+  | 0 => _root_.GeneratorBatch.guardedForm F F d k (powerBatchGenerator F k) oSpec
   | 1 => QuotientZeroTest.guardedForm F D d oSpec
 
 /-- Per-challenge bounds are mathematical views using noncomputable real division. -/
@@ -253,20 +274,20 @@ variable {σ : Type} (init : ProbComp σ) (impl : QueryImpl oSpec (StateT σ Pro
 /-- The actual batching and quotient oracle verifiers compose their named guarded certificates. -/
 theorem composedCertificate (hcard : D.points.card ≤ d) :
     (OracleVerifier.seqCompose (fun _ : Fin 3 => Unit) (oracleStatement F d k)
-      (verifier F D d k hd oSpec)).toVerifier.rbrKnowledgeSoundness init impl
+      (verifier F D d k oSpec)).toVerifier.rbrKnowledgeSoundness init impl
       (_root_.GeneratorBatch.relIn F D d k) QuotientZeroTest.relOut
       (fun i =>
         let ij := ProtocolSpec.seqComposeChallengeIdxToSigma i
         challengeError F D d k ij.1 ij.2) := by
   apply OracleVerifier.seqCompose_rbrKnowledgeSoundness_of_guarded
     (fun _ : Fin 3 => Unit) (oracleStatement F d k) (fun _ => Unit)
-    (relation F D d k) (verifier F D d k hd oSpec) (guards F D d k hd oSpec)
+    (relation F D d k) (verifier F D d k oSpec) (guards F D d k oSpec)
     (challengeError F D d k)
   intro i
   fin_cases i
   · refine ⟨_, _root_.GeneratorBatch.rbrExtractor F F d k oSpec,
       _root_.GeneratorBatch.knowledgeStateFunction F F D d k (powerBatchGenerator F k)
-        hd oSpec init impl, ?_⟩
+        oSpec init impl, ?_⟩
     apply _root_.GeneratorBatch.oracleVerifier_rbrKnowledgeSoundnessWith_of_prob_le
     intro v hv
     change _ ≤ ((((k - 1 : ℕ) : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞)
@@ -299,13 +320,13 @@ theorem composedChallengeError :
 /-- Guarded composition gives ordinary knowledge soundness with both challenge errors. -/
 theorem composedKnowledgeSoundness (hcard : D.points.card ≤ d) :
     (OracleVerifier.seqCompose (fun _ : Fin 3 => Unit) (oracleStatement F d k)
-      (verifier F D d k hd oSpec)).knowledgeSoundness init impl
+      (verifier F D d k oSpec)).knowledgeSoundness init impl
       (_root_.GeneratorBatch.relIn F D d k) QuotientZeroTest.relOut
       (((k - 1 : ℕ) : ℝ≥0) / Fintype.card F + (d : ℝ≥0) / Fintype.card F) := by
   have h := OracleVerifier.knowledgeSoundness_of_rbrKnowledgeSoundness_of_guarded
     (OracleVerifier.seqComposeGuardedForm (fun _ : Fin 3 => Unit) (oracleStatement F d k)
-      (guards F D d k hd oSpec))
-    (composedCertificate F D d k hd oSpec init impl hcard)
+      (guards F D d k oSpec))
+    (composedCertificate F D d k oSpec init impl hcard)
   rw [composedChallengeError] at h
   exact h
 

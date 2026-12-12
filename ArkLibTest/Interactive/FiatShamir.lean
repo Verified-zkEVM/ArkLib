@@ -14,17 +14,17 @@ namespace Interactive.Tests.FiatShamir
 
 open PFunctor FreeM OracleSpec OracleComp
 
-private abbrev protocol : Protocol :=
+private abbrev protocolSpec : ProtocolSpec :=
   .message Bool fun _ => .challenge Bool (.message Bool fun _ => .done)
 
-private instance : DecidableEq (ChallengeNode plainRoles protocol) := by
-  letI : DecidableEq (Node protocol) := inferInstanceAs
+private instance : DecidableEq (ChallengeNode plainRoles protocolSpec) := by
+  letI : DecidableEq (Node protocolSpec) := inferInstanceAs
     (DecidableEq (PUnit ⊕ ((m : Bool) ×
       (PUnit ⊕ ((_ : Unit) × (PUnit ⊕ ((_ : Bool) × PEmpty)))))))
   infer_instance
 
-private instance (q : ChallengeNode plainRoles protocol) :
-    SampleableType (challengeSpec plainRoles protocol q) := by
+private instance (q : ChallengeNode plainRoles protocolSpec) :
+    SampleableType (challengeSpec plainRoles protocolSpec q) := by
   obtain ⟨(_ | ⟨_, _ | ⟨_, _ | ⟨_, impossible⟩⟩⟩), h⟩ := q
   · contradiction
   · exact (inferInstance : SampleableType Bool)
@@ -39,14 +39,14 @@ private def world : StatefulOracle unifSpec worldSpec where
   init := pure false
   impl := ⟨fun _ => fun seen => pure (seen, true)⟩
 
-private def reduction : Proof worldSpec protocol Unit (fun _ => Unit) where
+private def reduction : Proof worldSpec protocolSpec Unit Unit where
   prover _ _ := do
     let coin : Fin 2 ← liftM ((unifSpec + worldSpec).query (.inl 1))
     let seen : Bool ← liftM ((unifSpec + worldSpec).query (.inr ()))
-    return ⟨coin == 1, pure fun c => pure ⟨if seen then !c else c, pure ()⟩⟩
-  verifier.decide _ _ view := do
+    return ⟨coin == 1, pure fun c => pure ⟨if seen then !c else c, pure ((), ())⟩⟩
+  verifier.verify _ tr := do
     let seen : Bool ← liftM (worldSpec.query ())
-    if seen && ((show Bool from view.1.2.1) == view.1.2.2.1) then pure () else failure
+    if seen && ((show Bool from tr.2.1) == tr.2.2.1) then pure () else failure
 
 run_cmd do
   let verdicts := (fun obs => obs.2.2) <$>
@@ -54,7 +54,7 @@ run_cmd do
   unless (simulateQ FinRatPMF.finRatImpl verdicts).prob (some ()) == 1 do
     throwError "the source verifier should accept every honest transcript"
 
-private def keyedWorld := world.prod (.cached (keyedChallengeSpec Unit protocol))
+private def keyedWorld := world.prod (.cached (keyedChallengeSpec Unit protocolSpec))
 
 -- Both first messages occur with probability one half, and the verifier accepts both.
 run_cmd do
@@ -64,8 +64,8 @@ run_cmd do
   unless dist.prob (false, some ()) == 1 / 2 && dist.prob (true, some ()) == 1 / 2 do
     throwError "the compiler should preserve the fair first message and accept both branches"
 
-private def rejecting : Proof worldSpec protocol Unit (fun _ => Unit) :=
-  { reduction with verifier := ⟨fun _ _ _ => failure⟩ }
+private def rejecting : Proof worldSpec protocolSpec Unit Unit :=
+  { reduction with verifier := ⟨fun _ _ => failure⟩ }
 
 run_cmd do
   let verdicts := (fun obs => obs.2.2) <$> (keyedWorld.prod (.cached _)).experiment
@@ -76,14 +76,14 @@ run_cmd do
 example :
     (keyedWorld.prod (.cached _)).experiment (reduction.fiatShamir.runOutcome () ()) =
       (keyedWorld.prod (.fresh _)).experiment (reduction.fiatShamir.runOutcome () ()) :=
-  Protocol.narg.experiment_cached_eq_fresh (ProofType := Path protocol) keyedWorld
+  ProtocolSpec.narg.experiment_cached_eq_fresh (ProofType := Path protocolSpec) keyedWorld
     (reduction.fiatShamir.runOutcome () ())
 
 -- The adversary makes one public query in each of statement choice, proof and payload generation.
 private abbrev publicBit : OracleComp (unifSpec + worldSpec) Bool :=
   liftM ((unifSpec + worldSpec).query (.inr ()))
 
-private def adversary : AdaptiveProver worldSpec Bool (Protocol.narg Bool) (fun _ => Bool) where
+private def adversary : AdaptiveProver worldSpec Bool (ProtocolSpec.narg Bool) (fun _ => Bool) where
   State := Unit
   choose := do return (← publicBit, ())
   prover _ _ := do return ⟨← publicBit, publicBit⟩
@@ -95,8 +95,8 @@ example : ¬ IsQueryBoundP adversary.nargProgram (fun q => q.isRight) 2 := by
   simp [AdaptiveProver.nargProgram, adversary, publicBit]
 
 -- The SR prover sets the world bit. The verifier must read the updated bit in every game.
-private def srAdversary : SRProver worldSpec Unit protocol (fun _ _ => Unit) := do
-  let spec := unifSpec + (worldSpec + keyedChallengeSpec Unit protocol)
+private def srAdversary : SRProver worldSpec Unit protocolSpec (fun _ _ => Unit) := do
+  let spec := unifSpec + (worldSpec + keyedChallengeSpec Unit protocolSpec)
   let bit ← liftM (spec.query (.inr (.inl ())))
   return ⟨(), ⟨bit, (), true, ()⟩, ()⟩
 
@@ -114,14 +114,14 @@ run_cmd do
     unless dist.prob (some ()) == 1 / 2 && dist.prob none == 1 / 2 do
       throwError "the translated verifier should accept exactly when the challenge is true"
 
-private abbrev keyedSpec := worldSpec + keyedChallengeSpec Unit protocol
+private abbrev keyedSpec := worldSpec + keyedChallengeSpec Unit protocolSpec
 
-private def chooserNode : ChallengeNode plainRoles protocol := ⟨.inr ⟨true, .inl ()⟩, rfl⟩
+private def chooserNode : ChallengeNode plainRoles protocolSpec := ⟨.inr ⟨true, .inl ()⟩, rfl⟩
 
 -- The chooser sets the world bit and queries the challenge on the true branch.
 -- The proof starts on the false branch, where completion queries a different challenge key.
 private def keyedAdversary :
-    AdaptiveProver keyedSpec Unit (Protocol.narg (Path protocol)) (fun _ => Unit) where
+    AdaptiveProver keyedSpec Unit (ProtocolSpec.narg (Path protocolSpec)) (fun _ => Unit) where
   State := Bool
   choose := do
     let spec := unifSpec + keyedSpec
@@ -132,21 +132,20 @@ private def keyedAdversary :
   prover _ last := pure ⟨⟨false, (), last, ()⟩, pure ()⟩
 
 private def extraction :
-    SRExtractor worldSpec Unit protocol (fun _ => Bool × Bool) (fun _ _ => Unit) where
+    SRExtractor worldSpec Unit protocolSpec (Bool × Bool) (fun _ _ => Unit) where
   extract _ _ view _ proverLog decisionLog := do
     let some b := proverLog.snd.lookup? ((), chooserNode) | failure
     let some true := decisionLog.lookup? () | failure
     return (b, view.1.2.1)
 
 private def compiledExtractor :
-    Extractor.StraightLine (StmtIn := Unit) keyedSpec (Protocol.narg (Path protocol))
-      (fun _ => Bool × Bool) (fun _ => Unit) :=
+    Extractor.StraightLine (StmtIn := Unit) keyedSpec (ProtocolSpec.narg (Path protocolSpec))
+      (Bool × Bool) (fun _ => Unit) :=
   extraction.toNARG
 
 private def decoder :
-    Extractor.OutputDecoder (protocol := Protocol.narg (Path protocol)) (roles := plainRoles)
-      (ProverOut := fun _ => Unit) (WitOut := fun _ => Unit)
-      (NARG.Verifier.proofOutput (Path protocol) ∘ Protocol.narg.pathEquiv) where
+    Extractor.OutputDecoder (protocol := ProtocolSpec.narg (Path protocolSpec))
+      (roles := plainRoles) (ProverOut := fun _ => Unit) (WitOut := fun _ => Unit) Unit Unit where
   claim _ _ := some ()
   witness _ _ _ := some ()
   convert _ _ _ := ()
@@ -161,10 +160,9 @@ run_cmd do
     (V.fiatShamir.adaptiveExtractionGame (fun _ => decoder.reader)
       compiledExtractor keyedAdversary)
   let roundTrip := keyedWorld.experiment
-    (srExtractionGame V (outputRelation := NARG.Verifier.proofOutput (Path protocol))
-      (fun _ _ _ _ _ => some ()) (fun _ _ _ _ => ()) compiledExtractor.toSR
-        (adv.toNARG (ProverOut := fun _ => Unit) (fun _ _ => id)).toSR)
-  let observe (path : Path protocol) (verdict : Option Unit) (w : Option (Bool × Bool)) :
+    (srExtractionGame V (fun _ _ _ _ _ => some ()) (fun _ _ _ _ => ()) compiledExtractor.toSR
+      (adv.toNARG (ProverOut := fun _ => Unit) (fun _ _ => id)).toSR)
+  let observe (path : Path protocolSpec) (verdict : Option Unit) (w : Option (Bool × Bool)) :
       Bool × Bool × Option Unit × Option (Bool × Bool) :=
     (path.1, path.2.2.1, verdict, w)
   let originalOutcomes := (fun z => observe z.2.1.path z.2.1.verdict z.2.2) <$> original

@@ -22,18 +22,17 @@ def Move  (l) (a : P.A) : Type u := (l.toFunA a).2      -- what is exchanged at 
 
 Two transcript types are attached to a tree, both of which already exist in PolyFun:
 
-- `Path s` (`PFunctor/Free/Path.lean:93`) records the branch chosen at each node: the *shape
-  path*. It is what a suffix tree may depend on.
+- `Path s` (`PFunctor/Free/Path.lean:93`) records the branch chosen at each node: the *path of the protocol spec*. It is what a suffix tree may depend on.
 - `PathAlong l s` (`PFunctor/Free/Path.lean:178`) records every move, including moves whose
   branch map is constant. At a node `a` it is a move `x : Move l a` followed by a path through
   the branch `l.toFunB a x`.
 - `projectPathAlong l s : PathAlong l s → Path s` (`Path.lean:329`) forgets each move to the
   branch it selects.
 
-ArkLib's core states everything over these types through `Interaction.Core.Transcript l s`, a
+ArkLib's core states everything over these types through `Interactive.Generic.Transcript l s`, a
 reducible definition of `PathAlong l s`, and `tr.path`, which is `projectPathAlong l s tr`
-(`ArkLib/Interactive/Core/Transcript.lean`). `Transcript.append`, `Transcript.split` and
-`Transcript.mapMoves` are the matching PolyFun operations with `l` implicit, and
+(`ArkLib/Interactive/Transcript.lean`). `Generic.Transcript.append`, `Generic.Transcript.split`
+and `Generic.Transcript.mapMoves` are the matching PolyFun operations with `l` implicit, and
 `TranscriptAt l s p` is the transcripts `tr` with `tr.path = p`. The later records use these
 names; the PolyFun declarations below keep their PolyFun names.
 
@@ -77,20 +76,20 @@ every position. It is not true that every cartesian lens merely renames position
 
 ## Why
 
-The legacy layer fixes the shape in advance. `ProtocolSpec n` (`ProtocolSpec/Basic.lean:31`) is
+The legacy layer fixes the protocol spec in advance. `ProtocolSpec n` (`ProtocolSpec/Basic.lean:31`) is
 a length and a sequence of directions and types, so a prover message cannot select what comes
 next, and every protocol whose round structure depends on a public message must be padded.
 
-The current interaction layer has message-dependent shape, but executes oracle protocols by
-converting between two tree types. `Oracle/TypeTree.lean` defines `runtimeLens` (line 122),
-`toTypeTree` (line 151) and the path conversion `toTypeTreePath` (line 183): a protocol is
-authored as one tree and run as another, and every statement about a run must be transported
-back across the conversion. Ownership is carried by a separate role decoration (record D2).
+The current interaction layer has a message-dependent protocol spec, but executes oracle protocols
+by converting between two tree types. `Oracle/TypeTree.lean` defines `runtimeLens` (line 122),
+`toTypeTree` (line 151) and the path conversion `toTypeTreePath` (line 183): a protocol is authored
+as one tree and run as another, and every statement about a run must be transported back across the
+conversion. Ownership is carried by a separate role decoration (record D2).
 
 One tree with a lens signature removes both problems. The tree is the only thing that is run.
 The lens says who moves and what is sent, and `Transcript` versus `Path` separates what was sent
-from what the shape may depend on. Whether a move can select the continuation is decided by the
-lens's backward map, so record D1 can make challenges and oracle payloads shape-irrelevant by
+from what the protocol spec may depend on. Whether a move can select the continuation is decided by the
+lens's backward map, so record D1 can make challenges and oracle payloads irrelevant to the protocol spec by
 typing.
 
 ## Alternatives considered
@@ -98,8 +97,8 @@ typing.
 - **Extend `ProtocolSpec`.** A fixed-length index cannot express a message that selects the
   remaining protocol without padding or encoding, and composition must reindex `Fin` sums.
 - **Keep the `TypeTree` source and a role decoration.** This is the current interaction layer.
-  It allows any move, including a challenge, to select shape (record D1), and it duplicates
-  ownership outside the tree (record D2).
+  It allows any move, including a challenge, to select the continuation (record D1), and it
+  duplicates ownership outside the tree (record D2).
 - **Use a lens as a conversion between two tree types.** This is today's `runtimeLens` and
   `toTypeTree`. It is excluded: a lens here is a signature over one tree, never a change of
   representation during execution.
@@ -110,7 +109,7 @@ typing.
 ## Consequences
 
 - There is one execution tree. No execution step converts it to a `TypeTree` or any other tree.
-- Clients write suffix families over `Path s₁` and participant data over `Transcript l s₁`.
+- Clients write suffix families over `Path s₁` and participant data over `Generic.Transcript l s₁`.
   Moving between the two is always `tr.path`, and at the identity lens `projectPathAlong_id`.
 - The general polynomial universes stay independent of the role polynomial's universe (record
   D2).
@@ -122,7 +121,7 @@ their inverse and constructor laws.
 **Acceptance tests (in P).**
 
 - A fully branching example at the identity lens, using `projectPathAlong_id`.
-- A message/challenge signature where different challenges give the same shape path but
+- A message/challenge signature where different challenges give the same path of the protocol spec but
   different `PathAlong` transcripts and different dependent outputs.
 - A message that selects genuinely different suffix trees.
 - Append/split and product-transport round trips; replication at zero and several rounds.
