@@ -313,9 +313,8 @@ PR 3.
 **Declarations of PR 1b.** PR 1b puts these in `Sumcheck/Relative/CodecEvals.lean`, over a field
 `R` with `[DecidableEq R]`, for `ν : Fin (deg + 1) → Node R`. The node hypothesis is
 `Function.Injective ν`. It states both conditions at once: the finite nodes are distinct, and
-at most one node is `∞`. The codecs take no hypothesis. The theorems that recover values at the
-nodes take this one: `evalNode_nodeInterpolate`, the uniqueness of the decoded polynomial, both
-laws of `evals ν`, and the law `Lawful` of `evalsOmit ν j`. The degree bound, the Mathlib form of
+at most one node is `∞`. The codecs take no hypothesis. The proofs of value recovery, uniqueness
+and `Lawful` for both codecs assume distinct nodes. The degree bound, the Mathlib form of
 the decoded polynomial, its linearity, and `Determines` for `evalsOmit ν j` hold for all nodes.
 Without the hypothesis, `wⱼ ≠ 0` does not make `evalsOmit ν j` lawful. With `deg = 1`, both
 nodes at `∞`, and the rule `g(0) = t`, every basis polynomial is the constant `1`. The honest
@@ -336,7 +335,7 @@ def finiteNodal (ν : Fin n → Node R) : CPolynomial R
 values at `∞`, and `L` is `CLagrange.interpolate` of the values at the finite nodes. -/
 def nodeInterpolant (ν : Fin (deg + 1) → Node R) : (Fin (deg + 1) → R) →ₗ[R] CPolynomial R
 
-/-- The interpolant as a message: its coefficients of `X ^ 0, …, X ^ deg`. -/
+/-- The interpolant as a message, with the degree bound as its proof. -/
 def nodeInterpolate (ν : Fin (deg + 1) → Node R) (v : Fin (deg + 1) → R) : Message R deg
 
 /-- The basis polynomial `Lᵢ`, and the weight `wᵢ = ρ.apply Lᵢ`. -/
@@ -358,12 +357,11 @@ abbrev Codec.evalsOmit (ν : Fin (deg + 1) → Node R) (j : Fin (deg + 1)) : Cod
 Two choices that section 4.4 left open. First, `a` is the sum of the values at the `∞` nodes,
 not the value at a found index. With no `∞` node the sum is `0`. Then `a • N` vanishes and the
 interpolant is `L`, and the decoder needs no case split. With one `∞` node the sum is its value.
-Second, `nodeInterpolate` keeps the coefficients of `X ^ 0, …, X ^ deg` of the interpolant
-(`Message.ofFn`). This keeps the decoder total and computable without a degree proof. For all
-nodes the interpolant has degree at most `deg` (`degree_toPoly_nodeInterpolant_le`), and nothing
-is dropped (`val_nodeInterpolate`, through `Message.val_ofFn_coeff`, added to
-`Impl/Representation.lean`). `L` has degree at most one less than the number of finite nodes. With
-a node at `∞` there are at most `deg` finite nodes, and `N` has degree at most `deg`.
+Second, `nodeInterpolate` returns the interpolant itself, with no hypothesis on the nodes. For all
+nodes the interpolant has degree at most `deg` (`degree_toPoly_nodeInterpolant_le`), and this
+bound is the proof in the message (`val_nodeInterpolate` is `rfl`). `L` has degree at most one
+less than the number of finite nodes. With a node at `∞` there are at most `deg` finite nodes, and
+`N` has degree at most `deg`. The decoder stays total and computable.
 
 The theorems, with `hν : Function.Injective ν` where marked:
 
@@ -374,8 +372,8 @@ The theorems, with `hν : Function.Injective ν` where marked:
   `deg`, and the decoded message is the interpolant, for all nodes;
 - `toPoly_nodeInterpolate`, and the two cases `toPoly_nodeInterpolate_of_forall_ne_infty`
   (Mathlib's `Lagrange.interpolate` over all nodes, when no node is `∞`) and
-  `toPoly_nodeInterpolate_of_eq_infty (hν)` (`C (v j) * nodal + interpolate` over the other
-  nodes, when `ν j = ∞`);
+  `toPoly_nodeInterpolate_of_eq_infty` (`C (v j) * nodal + interpolate` over the other nodes,
+  when `inftyNodes ν = {j}`, with no hypothesis on the finite nodes);
 - `evalNode_nodeInterpolate (hν)`: the decoded polynomial takes the value `v i` at `ν i`;
 - `eq_of_forall_evalNode_eq (hν)`: two messages with the same values at the nodes are equal;
 - `nodeInterpolate_eq_iff (hν)`: `nodeInterpolate ν v = g` exactly when `g` takes the values `v`
