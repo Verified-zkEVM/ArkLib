@@ -1233,6 +1233,7 @@ public import ArkLib.ProofSystem.Plonk.Relation.Basic
 public import ArkLib.ProofSystem.Plonk.Relation.PermutationFingerprint
 public import ArkLib.ProofSystem.Plonk.Relation.Prepared
 public import ArkLib.ProofSystem.Plonk.Residuals
+public import ArkLib.ProofSystem.Plonk.Security
 public import ArkLib.ProofSystem.Plonk.SendWitness
 public import ArkLib.ProofSystem.RingSwitching.Basic
 public import ArkLib.ProofSystem.RingSwitching.Lift

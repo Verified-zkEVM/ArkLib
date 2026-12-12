@@ -266,7 +266,7 @@ home_page/            site assets and assembled website root
   `Sumcheck.Relative.Summand.zeroCheck` in `ProofSystem/Sumcheck/Relative/Checked.lean`, which
   runs the reduction of `ProofSystem/Sumcheck/Relative/ZeroCheck.lean` and a final check.
 
-- PLONK as a protocol block on the interaction layer lives in four files of
+- PLONK as a protocol block on the interaction layer lives in five files of
   `ProofSystem/Plonk/`, in the namespace `Plonk`, and imports nothing from the legacy layer.
   `Index.lean` defines `Plonk.Index`: the constraint system, the number `ℓ` of public inputs, a
   primitive `N`-th root of unity for `N = ℓ + n` rows, and the coset labels. It also defines the
@@ -281,9 +281,13 @@ home_page/            site assets and assembled website root
   wire oracle, the copy fingerprint, the grand product, the power batch and the zero test on the
   `N`-th roots of unity. It proves the read-back theorems `Plonk.eval_plonk` (the decision in
   terms of the evaluations at `ζ`) and `Plonk.eval_plonk_residuals` (the decision in terms of the
-  residual polynomials). `ArkLibTest/ProofSystem/Plonk/Protocol.lean` runs the honest prover and
+  residual polynomials). `Security.lean` proves round-by-round soundness
+  (`Plonk.plonk_rbrSoundness`), soundness with error `(7N - 3) / |F|` (`Plonk.plonk_soundness`)
+  and round-by-round knowledge soundness (`Plonk.plonk_rbrKnowledgeSoundness`) by composing the
+  theorems of the stages. `ArkLibTest/ProofSystem/Plonk/Protocol.lean` runs the honest prover and
   the verifier over `ZMod 17`, reads back the transcript, logs the queries of the compiled
-  decision program, and runs the sign fixture of design record D20, section 3.5, over `ZMod 13`.
+  decision program, runs the sign fixture of design record D20, section 3.5, over `ZMod 13`, and
+  checks the node errors of `Plonk.plonk_rbrSoundness` at each challenge.
   `scripts/PlonkRuntime.lean` (`lake exe plonk-runtime`) compiles the same runs with the uniform
   sampler.
 

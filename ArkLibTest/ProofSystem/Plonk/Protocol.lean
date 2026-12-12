@@ -3,7 +3,7 @@ Copyright (c) 2026 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Quang Dao
 -/
-import ArkLib.ProofSystem.Plonk.Protocol
+import ArkLib.ProofSystem.Plonk.Security
 import Mathlib.Algebra.Field.ZMod
 
 /-!
@@ -11,8 +11,10 @@ import Mathlib.Algebra.Field.ZMod
 
 These checks run the honest prover of `Plonk.plonk` against its verifier with `#eval`, read back
 the transcript, log the queries of the compiled decision program, and run the sign fixture of
-design record D20, section 3.5. Every expected value below is computed by hand in the comments,
-independently of the prover.
+design record D20, section 3.5. They also read the composed node error `Plonk.plonkError` of
+`Plonk.plonk_rbrSoundness` at each challenge node of the protocol over `ZMod 17`, and check that
+the security theorems of `ArkLib.ProofSystem.Plonk.Security` use only the standard axioms. Every
+expected value below is computed by hand in the comments, independently of the prover.
 
 ## The circuit over `ZMod 17`
 
@@ -283,5 +285,46 @@ def signZ : CPolynomial.DegreeLT K signIndex.N := signTranscript.2.2.1
   let verdict (α : K) := (Choreo.oracleVerifier (plonk signIndex)).decisionOn (Fin.elim0, ())
     (plonkTranscript signIndex zeroWires (1, 4) signZ α tr.2.2.2.2.1 2)
   ((verdict 1).isSome, (verdict 2).isSome)
+
+/-! ### The node errors of `ZMod 17` -/
+
+/-- The challenge node `(β, γ)` of `plonkProtocol ix`. A node records the position of a move,
+not its value, and the branch after an oracle message or a challenge is `()`. -/
+def βγNode : ChallengeNode oracleRoles (plonkProtocol ix) :=
+  ⟨.inr ⟨(), .inl ⟨⟩⟩, rfl⟩
+
+/-- The challenge node `α` of `plonkProtocol ix`, after the wires, `(β, γ)` and `Z`. -/
+def αNode : ChallengeNode oracleRoles (plonkProtocol ix) :=
+  ⟨.inr ⟨(), .inr ⟨(), .inr ⟨(), .inl ⟨⟩⟩⟩⟩, rfl⟩
+
+/-- The challenge node `ζ` of `plonkProtocol ix`, after the wires, `(β, γ)`, `Z`, `α` and `t`. -/
+def ζNode : ChallengeNode oracleRoles (plonkProtocol ix) :=
+  ⟨.inr ⟨(), .inr ⟨(), .inr ⟨(), .inr ⟨(), .inr ⟨(), .inl ⟨⟩⟩⟩⟩⟩⟩, rfl⟩
+
+-- With `N = 2` and `|F| = 17`, the composed error of `plonk_rbrSoundness` is
+-- `(3 · 2 - 1) / 17 = 5 / 17` at `(β, γ)`, `2 / 17` at `α` and `4 · (2 - 1) / 17 = 4 / 17` at
+-- `ζ` (D20, section 6.4). They sum to `11 / 17 = (7 · 2 - 3) / 17`. Each `change` reads the
+-- error of the node off `plonkError` by unfolding `combineDraw`.
+example : plonkError ix βγNode = 5 / 17 := by
+  change ((3 * ix.N - 1 : ℕ) : ENNReal) / Fintype.card F = 5 / 17
+  simp only [ZMod.card, show 3 * ix.N - 1 = 5 from rfl, Nat.cast_ofNat]
+
+example : plonkError ix αNode = 2 / 17 := by
+  change (2 : ENNReal) / Fintype.card F = 2 / 17
+  simp only [ZMod.card, Nat.cast_ofNat]
+
+example : plonkError ix ζNode = 4 / 17 := by
+  change ((4 * (ix.N - 1) : ℕ) : ENNReal) / Fintype.card F = 4 / 17
+  simp only [ZMod.card, show 4 * (ix.N - 1) = 4 from rfl, Nat.cast_ofNat]
+
+-- The security theorems rest on the standard axioms only. The check accepts any subset of them.
+run_cmd do
+  for decl in [``Plonk.copyFingerprint_rbrSoundness, ``Plonk.grandProduct_outLanguage_eq,
+      ``Plonk.sum_plonkError_le, ``Plonk.plonkAfterWitness_rbrSoundness,
+      ``Plonk.plonk_rbrSoundness, ``Plonk.plonk_soundness, ``Plonk.plonk_extractAlong,
+      ``Plonk.plonk_rbrKnowledgeSoundness] do
+    for ax in ← Lean.collectAxioms decl do
+      unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
+        throwError "unexpected axiom {ax} in {decl}"
 
 end ArkLibTest.PlonkProtocol
