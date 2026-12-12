@@ -1087,6 +1087,11 @@ public import ArkLib.ProofSystem.BatchedFri.Spec.General
 public import ArkLib.ProofSystem.BatchedFri.Spec.SingleRound
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Basic
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Basic.IndexAndSumcheck
+public import ArkLib.ProofSystem.Binius.BinaryBasefold.Choreo.Algebra
+public import ArkLib.ProofSystem.Binius.BinaryBasefold.Choreo.Completeness
+public import ArkLib.ProofSystem.Binius.BinaryBasefold.Choreo.Domain
+public import ArkLib.ProofSystem.Binius.BinaryBasefold.Choreo.Protocol
+public import ArkLib.ProofSystem.Binius.BinaryBasefold.Choreo.Soundness
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Code
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Commitment
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Compliance

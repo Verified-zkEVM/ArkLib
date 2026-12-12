@@ -230,6 +230,17 @@ At the batching round the extractor ignores the polynomial that FRI's extractor 
 combined word and decodes the input words with `Classical.epsilon`. A computable decoder for the input words is intended, not existing. No
 theorem uses legacy batched FRI.
 
+Binary Basefold on the interaction layer is in `ArkLib/ProofSystem/Binius/BinaryBasefold/Choreo/`
+([D18](interaction-rebuild/D18-binary-basefold.md)). The block `basefold` runs `k` blocks of `ϑ`
+Sum-check rounds, each ending in a commitment, then the last block, the final check
+`s' = eq̃(r, r') · c` and the query phase. `basefold_perfectlyComplete` and
+`basefold_completeness` prove perfect completeness from a true claim `s = t(r)` on the commitment
+`encode β t`, for `L` of characteristic `2` with `Wⱼ(βⱼ) ≠ 0`. `commitBlock_rbrSoundness` proves
+round-by-round soundness of one block, with error `2 / |L|` at each challenge, for languages that
+tie the first committed word to at most one multilinear. Round-by-round knowledge soundness of
+`basefold` is intended, not existing; D18, section 7, plans it. No module of the block imports
+the legacy Basefold specification or the legacy layer.
+
 Spartan for R1CS on the interaction layer is written as `Choreo` scripts in
 `ArkLib/ProofSystem/Spartan/Choreo/` ([D19](interaction-rebuild/D19-spartan.md), #1760). The
 whole protocol is one `protocol` block, `Spartan.spartan`, with seven lines: the prover sends its

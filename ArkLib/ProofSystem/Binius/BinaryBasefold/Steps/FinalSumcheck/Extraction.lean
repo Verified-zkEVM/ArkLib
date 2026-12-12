@@ -6,6 +6,7 @@ Authors: Chung Thai Nguyen, Quang Dao
 module
 
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Relations
+public import ArkLib.Data.Probability.Instances
 
 /-!
 # Binary Basefold: decoding at the final sum-check step
@@ -22,7 +23,7 @@ function uses both across its message.
 
 namespace Binius.BinaryBasefold.CoreInteraction
 noncomputable section
-open OracleSpec OracleComp ProtocolSpec Finset AdditiveNTT Polynomial MvPolynomial
+open Finset AdditiveNTT Polynomial MvPolynomial
 open scoped NNReal ProbabilityTheory
 
 variable {r : ℕ} [NeZero r]
