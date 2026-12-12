@@ -5,7 +5,7 @@ Authors: Quang Dao
 -/
 module
 
-public import ArkLib.ProofSystem.VanishingCheck.Residual
+public import ArkLib.ProofSystem.VanishingCheck.Univariate.Residual
 public import ArkLib.Data.CodingTheory.ProximityGenerator.ZeroEvading
 public import ArkLib.Interactive.Choreo.Notation
 public import ArkLib.Interactive.Choreo.Completeness
@@ -15,8 +15,12 @@ public import ArkLib.Interactive.Security.RoundByRound.Tree
 /-!
 # Generator batching of vanishing claims
 
-Generator batching reduces `k` claims that polynomials vanish on a finite set `H` to one such
-claim. The polynomials `polys i s o`, for `i < k`, are read from the statement `s` and the data `o`
+This file batches univariate residual claims: claims that polynomials of degree at most `d` over
+a field `F` vanish on a finite set `H`. The zero test takes `H` to be the points `D.points` of a
+finite domain `D`. Any finite domain works, and the roots of unity are the main example.
+
+Generator batching reduces `k` claims that polynomials vanish on `H` to one such claim. The
+polynomials `polys i s o`, for `i < k`, are read from the statement `s` and the data `o`
 of the input oracles. The verifier draws a seed `σ` and outputs the claim that the batch
 `∑ i, G σ i • polys i s o` vanishes on `H`, where `G` is a generator. Written in the `protocol`
 notation, the stage reads
@@ -32,55 +36,59 @@ protocol
 The stage makes no checks and keeps the input oracles. The output claim is about the residual `B`
 over the statement `(s, σ)`. The hypothesis `hB` states that the polynomial of `B` at `(s, σ)` is
 the batch. `B` carries the verifier's evaluator for the batch, which the zero test
-(`VanishingCheck.zeroTest`) runs. `Residual.ofBatch G R` builds `B` from `k` residuals. A protocol
-with a cheaper evaluator, such as PLONK, passes its own.
+(`VanishingCheck.Univariate.zeroTest`) runs. `Residual.ofBatch G R` builds `B` from `k`
+residuals. A protocol with a cheaper evaluator, such as PLONK, passes its own.
 
-If every polynomial vanishes on `H`, so does every batch (`generatorBatch_perfectlyComplete`). If
-some polynomial does not, the batch vanishes on `H` only for a seed whose weights are orthogonal
-to the values of the polynomials at a point of `H` where they are not all zero. A generator bounds
+If every polynomial vanishes on `H`, so does every batch (`generatorBatch_perfectlyComplete`).
+Suppose instead that some polynomial does not, and let `x` be a point of `H` where the
+polynomials are not all zero. The batch vanishes on `H` only for a seed whose weights are
+orthogonal to the values of the polynomials at `x`. A generator bounds
 the probability of that event for every nonzero vector of values. This bound is the error of the
 seed (`generatorBatch_rbrSoundness`). For the powers `1, α, …, α ^ (k - 1)` of a uniform field
 element, the error is `(k - 1) / |F|` (`powerBatch_rbrSoundness`).
 
 ## Main definitions
 
-* `VanishingCheck.familyLanguage polys H`: the claims where every polynomial `polys i` vanishes on
-  `H`.
-* `VanishingCheck.generatorBatch G polys B hB`: the batching stage, as a `Choreo` script.
-* `VanishingCheck.powerBatch polys B hB`: the batching stage with the powers of a field element.
+* `VanishingCheck.Univariate.familyLanguage polys H`: the claims where every polynomial `polys i`
+  vanishes on `H`.
+* `VanishingCheck.Univariate.generatorBatch G polys B hB`: the batching stage, as a `Choreo`
+  script.
+* `VanishingCheck.Univariate.powerBatch polys B hB`: the batching stage with the powers of a field
+  element.
 
 ## Main statements
 
-* `VanishingCheck.generatorBatch_perfectlyComplete`: from claims in `familyLanguage polys H`, the
-  stage outputs a claim in `B.language H`.
-* `VanishingCheck.generatorBatch_rbrSoundness`: round-by-round soundness with error `ε` at the
-  seed, for a generator whose weights are orthogonal to each nonzero vector with probability at
-  most `ε`.
-* `VanishingCheck.generatorBatch_rbrSoundness_of_isZeroEvading`: the same for a zero-evading
-  generator.
-* `VanishingCheck.powerBatch_rbrSoundness`: round-by-round soundness of power batching, with error
-  `(k - 1) / |F|`.
-* `VanishingCheck.generatorBatch_rbrKnowledgeSoundness`: round-by-round knowledge soundness, with
-  witness `Unit`.
+* `VanishingCheck.Univariate.generatorBatch_perfectlyComplete`: from claims in
+  `familyLanguage polys H`, the stage outputs a claim in `B.language H`.
+* `VanishingCheck.Univariate.generatorBatch_rbrSoundness`: round-by-round soundness with error
+  `ε` at the seed, for a generator whose weights are orthogonal to each nonzero vector with
+  probability at most `ε`.
+* `VanishingCheck.Univariate.generatorBatch_rbrSoundness_of_isZeroEvading`: the same for a
+  zero-evading generator.
+* `VanishingCheck.Univariate.powerBatch_rbrSoundness`: round-by-round soundness of power
+  batching, with error `(k - 1) / |F|`.
+* `VanishingCheck.Univariate.generatorBatch_rbrKnowledgeSoundness`: round-by-round knowledge
+  soundness, with witness `Unit`.
 
 ## References
 
 * [Gabizon, A., Williamson, Z. J., and Ciobotaru, O., *PLONK: Permutations over Lagrange-bases
-  for Oecumenical Noninteractive arguments of Knowledge*][GWZC19], Section 8.3, where the verifier
-  combines the gate and permutation identities with the powers of a challenge `α`.
+  for Oecumenical Noninteractive arguments of Knowledge*][GWZC19], Section 8.3. There the
+  verifier combines the gate and permutation identities with the powers of a challenge `α`.
 -/
 
 @[expose] public section
 
-namespace VanishingCheck
+namespace VanishingCheck.Univariate
 
 open scoped ENNReal ProbabilityTheory Interactive.Choreo.ProtocolNotation
 open CompPoly Interactive Interactive.Choreo Interaction OracleComp
 
 variable {F : Type} [Field F] [DecidableEq F] {Stmt S : Type} {In : OracleBundle} {d k : ℕ}
 
-/-- **The claims of a family of vanishing polynomials**: the statements `s` and oracle data `o`
-such that every polynomial `polys i s o` is zero at every point of the finite set `H`. -/
+/-- **The claims of a family of vanishing polynomials.** A claim is a statement `s` with oracle
+data `o`. It lies in the language when every polynomial `polys i s o` is zero at every point of
+the finite set `H`. -/
 def familyLanguage (polys : Fin k → Stmt → In.Data → CPolynomial.DegreeLT F (d + 1))
     (H : Finset F) : Set (Stmt × In.Data) :=
   {q | ∀ i, Polynomial.ZeroOn H (polys i q.1 q.2).1.toPoly}
@@ -89,7 +97,7 @@ def familyLanguage (polys : Fin k → Stmt → In.Data → CPolynomial.DegreeLT 
 only message is the verifier's seed `σ : S`. The prover sends nothing, and the verifier makes no
 checks. The stage outputs the statement `(s, σ)` and forwards the input oracles `o` unchanged. The
 output claim is that the residual `B` at statement `(s, σ)` vanishes on the set `H` of the
-languages, and `hB` states that the polynomial of `B` at `(s, σ)` is the batch
+languages. The hypothesis `hB` states that the polynomial of `B` at `(s, σ)` is the batch
 `∑ i, G σ i • polys i s o`. The theorems about the stage read `G`, `polys` and `B` through its
 languages (`generatorBatch_rbrSoundness`). -/
 def generatorBatch (G : CoreDefinitions.Generator S (Fin k) F)
@@ -123,8 +131,8 @@ theorem eval_generatorBatch (s : Stmt) (o : In.Data) (σ : S) :
     (generatorBatch G polys B hB s).eval o ⟨σ, ⟨⟩⟩ = ([], (s, σ), o) :=
   rfl
 
-/-- **Perfect completeness of generator batching** on a finite set `H`: from a claim where every
-polynomial `polys i` vanishes on `H`, every honest run accepts, and the output claim lies in
+/-- **Perfect completeness of generator batching** on a finite set `H`. Take a claim where every
+polynomial `polys i` vanishes on `H`. Every honest run accepts, and the output claim lies in
 `B.language H` for every seed. The batch of polynomials that vanish on `H` vanishes on `H`
 (`Polynomial.zeroOn_generatorBatch`). -/
 theorem generatorBatch_perfectlyComplete (H : Finset F) :
@@ -185,8 +193,8 @@ end Stage
 
 /-- **Round-by-round soundness of power batching** on a finite set `H`, with error
 `(k - 1) / |F|` at the seed `α`. A nonzero vector `v` is orthogonal to `1, α, …, α ^ (k - 1)`
-exactly when `α` is a root of the nonzero polynomial with coefficients `v`, of degree less than
-`k` (`prob_dotProduct_powerBatchGenerator_eq_zero_le`). -/
+exactly when `α` is a root of the polynomial with coefficients `v`. That polynomial is nonzero and
+has degree less than `k` (`prob_dotProduct_powerBatchGenerator_eq_zero_le`). -/
 theorem powerBatch_rbrSoundness [Fintype F] [SampleableType F]
     (polys : Fin k → Stmt → In.Data → CPolynomial.DegreeLT F (d + 1))
     (B : Residual F (Stmt × F) In d)
@@ -199,4 +207,4 @@ theorem powerBatch_rbrSoundness [Fintype F] [SampleableType F]
   generatorBatch_rbrSoundness _ polys B hB H
     CoreDefinitions.prob_dotProduct_powerBatchGenerator_eq_zero_le
 
-end VanishingCheck
+end VanishingCheck.Univariate

@@ -12,19 +12,29 @@ public import ArkLib.Relation.OracleInterface.CPolynomial
 /-!
 # Residuals
 
-A *residual* is a polynomial of degree at most `d` that the prover can compute from a statement
-and the data of the input oracles, together with a verifier program that computes its value at a
-point from queries to those oracles. The vanishing checks in `ArkLib/ProofSystem/VanishingCheck/`
-state their claims about residuals. The zero test (`VanishingCheck.zeroTest`) reduces the claim
-that a residual vanishes on a finite set to one query to a quotient oracle and one run of the
-residual's evaluator. Generator batching (`VanishingCheck.generatorBatch`) combines `k` residuals
-into one with the weights of a generator.
+The setting is univariate: polynomials of degree at most `d` over a field `F`, and a finite set
+of points of `F`. The vanishing checks take this set to be the points `D.points` of a finite
+domain `D`. Any finite domain works, and the roots of unity are the main example.
+
+A *residual* is a polynomial of degree at most `d` together with a verifier program. The prover
+can compute the polynomial from a statement and the data of the input oracles. The verifier
+program computes its value at a point from queries to those oracles. The vanishing checks in
+`ArkLib/ProofSystem/VanishingCheck/Univariate/` state their claims about residuals. The zero test
+(`VanishingCheck.Univariate.zeroTest`) checks the claim that a residual vanishes on a finite set.
+It reduces that claim to one query to a quotient oracle and one run of the residual's evaluator.
+Generator batching (`VanishingCheck.Univariate.generatorBatch`) combines `k` residuals into one
+with the weights of a generator.
 
 The verifier never reads the polynomial itself. It runs the evaluator, which may query several
-oracles and combine their answers, as the PLONK verifier evaluates its gate and permutation
-residuals from the wire, accumulator and index oracles. The field `eval_evalAt` states that the
-evaluator computes the value of the polynomial and makes no checks. Residuals are modelled on the
-summands of the interaction-layer Sum-check (`Sumcheck.Relative.Summand`).
+oracles and combine their answers. The PLONK verifier works this way: it evaluates its gate and
+permutation residuals from the wire, accumulator and index oracles. The field `eval_evalAt` states
+that the evaluator computes the value of the polynomial and makes no checks.
+
+Residuals are modelled on the summands of the interaction-layer Sum-check. On the Boolean cube, a
+summand (`Sumcheck.Relative.Summand`) with its final evaluator
+(`Sumcheck.Relative.Summand.FinalEval`, in `ArkLib/ProofSystem/Sumcheck/Relative/FinalEval.lean`)
+plays the role that a residual plays here. Each is a polynomial determined by the statement and
+the oracles, with a verifier program that evaluates it.
 
 The polynomial lives in `CPolynomial.DegreeLT F (d + 1)`, the computable polynomials of degree
 less than `d + 1`. This is the carrier of the quotient zero test
@@ -33,21 +43,24 @@ less than `d + 1`. This is the carrier of the quotient zero test
 
 ## Main definitions
 
-* `VanishingCheck.Residual F Stmt In d`: a polynomial of degree at most `d`, read from a statement
-  of type `Stmt` and the data of the oracles `In`, with a verifier program that evaluates it.
-* `VanishingCheck.Residual.language P H`: the claims whose polynomial vanishes on the finite set
-  `H`.
-* `VanishingCheck.Residual.ofOracle d`: one polynomial oracle of degree at most `d` and no
-  statement. The evaluator makes one query.
-* `VanishingCheck.Residual.ofBatch G R`: the weighted sum of `k` residuals `R` with the weights
-  `G σ` of a generator `G` at the seed `σ`. The evaluator runs the `k` evaluators in turn.
+* `VanishingCheck.Univariate.Residual F Stmt In d`: a polynomial of degree at most `d`, read from
+  a statement of type `Stmt` and the data of the oracles `In`. It comes with a verifier program
+  that evaluates it.
+* `VanishingCheck.Univariate.Residual.language P H`: the claims whose polynomial vanishes on the
+  finite set `H`.
+* `VanishingCheck.Univariate.Residual.ofOracle d`: one polynomial oracle of degree at most `d`
+  and no statement. The evaluator makes one query.
+* `VanishingCheck.Univariate.Residual.ofBatch G R`: the weighted sum of `k` residuals `R` with
+  the weights `G σ` of a generator `G` at the seed `σ`. The evaluator runs the `k` evaluators in
+  turn.
 
 ## Main statements
 
-* `VanishingCheck.Residual.mem_language`: a claim lies in `P.language H` exactly when the
-  polynomial of `P` vanishes at every point of `H`.
-* `VanishingCheck.Residual.ofBatch_poly_toPoly`: the polynomial of `ofBatch G R` at `(s, σ)` is
-  `∑ i, G σ i • (R i).poly s o`. It is the hypothesis `hB` of `VanishingCheck.generatorBatch`.
+* `VanishingCheck.Univariate.Residual.mem_language`: a claim lies in `P.language H` exactly when
+  the polynomial of `P` vanishes at every point of `H`.
+* `VanishingCheck.Univariate.Residual.ofBatch_poly_toPoly`: the polynomial of `ofBatch G R` at
+  `(s, σ)` is `∑ i, G σ i • (R i).poly s o`. It is the hypothesis `hB` of
+  `VanishingCheck.Univariate.generatorBatch`.
 
 ## References
 
@@ -57,19 +70,19 @@ less than `d + 1`. This is the carrier of the quotient zero test
 
 @[expose] public section
 
-namespace VanishingCheck
+namespace VanishingCheck.Univariate
 
 open CompPoly Interactive Interactive.Choreo Polynomial
 
 /-- **A residual**: a polynomial of degree at most `d`, read from the statement and the data of
-the input oracles `In`, with a verifier program that computes its value at a point from oracle
-queries and makes no checks. -/
+the input oracles `In`. It comes with a verifier program that computes its value at a point from
+oracle queries and makes no checks. -/
 structure Residual (F : Type) [Field F] [DecidableEq F] (Stmt : Type) (In : OracleBundle)
     (d : ℕ) where
   /-- The polynomial of the claim with statement `s` and oracle data `o`. -/
   poly : Stmt → In.Data → CPolynomial.DegreeLT F (d + 1)
-  /-- The verifier program that computes the value of the polynomial of the claim with statement
-  `s` at the point `z`, from queries to the oracles `In`. -/
+  /-- The verifier program of the claim with statement `s`. It computes the value of the claim's
+  polynomial at the point `z` from queries to the oracles `In`. -/
   evalAt : Stmt → F → VerifierComp (.base In) F
   /-- On the oracle data `o`, the evaluator makes no checks and returns the value of
   `poly s o` at `z`. -/
@@ -79,8 +92,8 @@ namespace Residual
 
 variable {F : Type} [Field F] [DecidableEq F] {Stmt : Type} {In : OracleBundle} {d : ℕ}
 
-/-- **The claims whose polynomial vanishes on `H`**: the statements `s` and oracle data `o` such
-that `P.poly s o` is zero at every point of the finite set `H`. -/
+/-- **The claims whose polynomial vanishes on `H`.** A claim is a statement `s` with oracle data
+`o`. It lies in the language when `P.poly s o` is zero at every point of the finite set `H`. -/
 def language (P : Residual F Stmt In d) (H : Finset F) : Set (Stmt × In.Data) :=
   {q | ZeroOn H (P.poly q.1 q.2).1.toPoly}
 
@@ -119,7 +132,7 @@ the polynomial is `∑ i, G σ i • (R i).poly s o`, computed in the residuals'
 `GeneratorBatch.batchLT`. The evaluator runs the evaluators of `R 0, …, R (k - 1)` in turn and
 returns `∑ i, G σ i * vᵢ`, where `vᵢ` is the value that the evaluator of `R i` returns. It may
 repeat a query that two residuals share. A protocol with a cheaper evaluator for its batch, such
-as PLONK, passes its own residual to `VanishingCheck.generatorBatch` instead. -/
+as PLONK, passes its own residual to `VanishingCheck.Univariate.generatorBatch` instead. -/
 def ofBatch (G : CoreDefinitions.Generator S (Fin k) F) (R : Fin k → Residual F Stmt In d) :
     Residual F (Stmt × S) In d where
   poly q o := GeneratorBatch.batchLT (G q.2) fun i => (R i).poly q.1 o
@@ -131,7 +144,7 @@ def ofBatch (G : CoreDefinitions.Generator S (Fin k) F) (R : Fin k → Residual 
       GeneratorBatch.batchLT_toPoly, generatorBatch_eval]
 
 /-- **The polynomial of a batch** at `(s, σ)` is the weighted sum `∑ i, G σ i • (R i).poly s o`.
-It is the hypothesis `hB` of `VanishingCheck.generatorBatch` for `ofBatch G R`. -/
+It is the hypothesis `hB` of `VanishingCheck.Univariate.generatorBatch` for `ofBatch G R`. -/
 theorem ofBatch_poly_toPoly (G : CoreDefinitions.Generator S (Fin k) F)
     (R : Fin k → Residual F Stmt In d) (s : Stmt) (σ : S) (o : In.Data) :
     ((ofBatch G R).poly (s, σ) o).1.toPoly = ∑ i, G σ i • ((R i).poly s o).1.toPoly :=
@@ -139,4 +152,4 @@ theorem ofBatch_poly_toPoly (G : CoreDefinitions.Generator S (Fin k) F)
 
 end Residual
 
-end VanishingCheck
+end VanishingCheck.Univariate

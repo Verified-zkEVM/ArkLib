@@ -107,8 +107,8 @@ theorem locallyBoundedOfNodes_toKnowledgeStateFunction
     exact ⟨fun hbefore => hbad (Or.inr hbefore), hgood.resolve_left hL⟩
 
 /-- **Extraction along a transcript returns `()`.** Backward extraction applies the root extractor
-to the result of the backward fold (`KnowledgeStateFunction.extractAlong`), and the root extractor
-of `F.toKnowledgeStateFunction` returns `some ()` whatever that result is. The straight-line
+to the result of the backward fold (`KnowledgeStateFunction.extractAlong`). The root extractor of
+`F.toKnowledgeStateFunction` returns `some ()` whatever that result is. The straight-line
 extractor built from `F.toKnowledgeStateFunction` and an output decoder therefore returns `()`
 whenever the decoder succeeds, and `none` when it fails
 (`KnowledgeStateFunction.oracleStraightLineExtractor`). -/

@@ -1322,9 +1322,9 @@ public import ArkLib.ProofSystem.ToyProblem.Spec.ErasureDecoder
 public import ArkLib.ProofSystem.ToyProblem.Spec.General
 public import ArkLib.ProofSystem.ToyProblem.Spec.KnowledgeSoundness
 public import ArkLib.ProofSystem.ToyProblem.Spec.SimplifiedIOR
-public import ArkLib.ProofSystem.VanishingCheck.GeneratorBatch
-public import ArkLib.ProofSystem.VanishingCheck.Residual
-public import ArkLib.ProofSystem.VanishingCheck.ZeroTest
+public import ArkLib.ProofSystem.VanishingCheck.Univariate.GeneratorBatch
+public import ArkLib.ProofSystem.VanishingCheck.Univariate.Residual
+public import ArkLib.ProofSystem.VanishingCheck.Univariate.ZeroTest
 public import ArkLib.Relation.Basic
 public import ArkLib.Relation.OracleBundle
 public import ArkLib.Relation.OracleInterface

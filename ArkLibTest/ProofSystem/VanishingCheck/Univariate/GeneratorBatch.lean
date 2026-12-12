@@ -3,8 +3,8 @@ Copyright (c) 2026 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Quang Dao
 -/
-import ArkLib.ProofSystem.VanishingCheck.GeneratorBatch
-import ArkLib.ProofSystem.VanishingCheck.ZeroTest
+import ArkLib.ProofSystem.VanishingCheck.Univariate.GeneratorBatch
+import ArkLib.ProofSystem.VanishingCheck.Univariate.ZeroTest
 import ArkLib.Data.Polynomial.EvaluationDomain
 import Mathlib.Algebra.Field.ZMod
 
@@ -12,12 +12,12 @@ import Mathlib.Algebra.Field.ZMod
 # Generator batching with affine weights over `ZMod 13`
 
 These checks batch three residuals of degree at most `4` over `ZMod 13` with the affine generator
-`AffineSpaceGenerator F 2`, which sends the seed `σ = (σ₀, σ₁)` to the weights `(1, σ₀, σ₁)`. It
-is not a power generator: its seed is a pair, and its weights are not the powers of one element.
-The first residual is the polynomial of the input oracle, and its evaluator makes one query. The
-other two are the polynomials of the statement, which the verifier evaluates in the clear.
-`Residual.ofBatch` combines them. The checks then run generator batching followed by the zero
-test of the batch on the domain `H = finiteDomain {2, 5, 9}`.
+`AffineSpaceGenerator F 2`. This generator sends the seed `σ = (σ₀, σ₁)` to the weights
+`(1, σ₀, σ₁)`. It is not a power generator: its seed is a pair, and its weights are not the
+powers of one element. The first residual is the polynomial of the input oracle, and its
+evaluator makes one query. The other two are the polynomials of the statement, which the verifier
+evaluates in the clear. `Residual.ofBatch` combines them. The checks then run generator batching
+followed by the zero test of the batch on the domain `H = finiteDomain {2, 5, 9}`.
 
 * **The honest family.** The oracle and both statement polynomials vanish on `H`. Every seed
   gives a batch that vanishes on `H`, and the composite accepts at every seed.
@@ -32,7 +32,7 @@ The examples instantiate completeness and round-by-round soundness of batching w
 generator, and round-by-round soundness of the zero test on the batch.
 -/
 
-namespace VanishingCheck.GeneratorBatchTest
+namespace VanishingCheck.Univariate.GeneratorBatchTest
 
 open scoped ENNReal
 open CompPoly Interactive Interaction OracleComp OracleSpec FiniteDomainQuotient CoreDefinitions
@@ -123,7 +123,7 @@ def vanishingSeeds (s : Stmt) : List (Fin 2 → F) :=
 #guard_msgs in
 #eval (vanishingSeeds badStmt).length == 13 && (vanishingSeeds badStmt).all (· 0 == 0)
 
--- The evaluator of the batch makes no checks and returns the value of the batch: at `(1, 3)`
+-- The evaluator of the batch makes no checks and returns the value of the batch. At `(1, 3)`
 -- and the point `7`, the batch of the false family is `oraclePoly + 1 + 3 · s₂`.
 /-- info: true -/
 #guard_msgs in
@@ -164,8 +164,8 @@ def challenges (σ : Fin 2 → F) (ζ : F) :
 def coins : QueryImpl unifSpec Id where
   toFun n := pure ⟨0, Nat.zero_lt_succ n⟩
 
-/-- Run the honest prover of batching followed by the zero test against its verifier, on the
-statement `s` and the oracle `oraclePoly`, with the seed `σ` and the point `ζ`. -/
+/-- Run the honest prover of batching followed by the zero test against its verifier. The run
+uses the statement `s` and the oracle `oraclePoly`, with the seed `σ` and the point `ζ`. -/
 def run (s : Stmt) (σ : Fin 2 → F) (ζ : F) :=
   simulateQ (coins + challenges σ ζ)
     ((Choreo.oracleReduction batchThenZeroTest).runOutcome s oraclePoly ())
@@ -207,13 +207,13 @@ example : (Choreo.oracleVerifier (zeroTest B H)).rbrSoundness (B.language H.poin
 -- The security theorems of batching rest on the standard axioms only. The check accepts any
 -- subset of them.
 run_cmd do
-  for decl in [``VanishingCheck.generatorBatch_perfectlyComplete,
-      ``VanishingCheck.generatorBatch_rbrSoundness,
-      ``VanishingCheck.generatorBatch_rbrSoundness_of_isZeroEvading,
-      ``VanishingCheck.generatorBatch_rbrKnowledgeSoundness,
-      ``VanishingCheck.powerBatch_rbrSoundness] do
+  for decl in [``VanishingCheck.Univariate.generatorBatch_perfectlyComplete,
+      ``VanishingCheck.Univariate.generatorBatch_rbrSoundness,
+      ``VanishingCheck.Univariate.generatorBatch_rbrSoundness_of_isZeroEvading,
+      ``VanishingCheck.Univariate.generatorBatch_rbrKnowledgeSoundness,
+      ``VanishingCheck.Univariate.powerBatch_rbrSoundness] do
     for ax in ← Lean.collectAxioms decl do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "unexpected axiom {ax} in {decl}"
 
-end VanishingCheck.GeneratorBatchTest
+end VanishingCheck.Univariate.GeneratorBatchTest

@@ -3,16 +3,16 @@ Copyright (c) 2026 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Quang Dao
 -/
-import ArkLib.ProofSystem.VanishingCheck.ZeroTest
+import ArkLib.ProofSystem.VanishingCheck.Univariate.ZeroTest
 import ArkLib.Data.Polynomial.EvaluationDomain
 import Mathlib.Algebra.Field.ZMod
 
 /-!
 # The zero test over `ZMod 13`
 
-These checks run the zero test `VanishingCheck.zeroTest` over `ZMod 13` on the residual
-`Residual.ofOracle 4`: one polynomial oracle of degree at most `4`, which is the polynomial of the
-claim. The checks use two domains.
+These checks run the zero test `VanishingCheck.Univariate.zeroTest` over `ZMod 13` on the
+residual `Residual.ofOracle 4`. The residual is one polynomial oracle of degree at most `4`, which
+is the polynomial of the claim. The checks use two domains.
 
 * **Arbitrary points.** `D₁ = finiteDomain {2, 5, 9}` evaluates its nodal polynomial as the
   product `(z - 2)(z - 5)(z - 9)`. The polynomial `good₁` takes the values `0, 0, 0, 4, 7` at the
@@ -35,11 +35,11 @@ outside the domain. The soundness error `d / |F| = 4 / 13` is attained. The same
 with the points `{1, 2, 5, 8}`.
 
 The examples instantiate completeness, round-by-round soundness and knowledge soundness at these
-domains, and a check with `Lean.collectAxioms` confirms that the security theorems use no axiom
-beyond `propext`, `Classical.choice` and `Quot.sound`.
+domains. A check with `Lean.collectAxioms` confirms that the security theorems use no axiom beyond
+`propext`, `Classical.choice` and `Quot.sound`.
 -/
 
-namespace VanishingCheck.ZeroTestTest
+namespace VanishingCheck.Univariate.ZeroTestTest
 
 open scoped ENNReal
 open CompPoly Interactive Interaction OracleComp OracleSpec FiniteDomainQuotient
@@ -209,12 +209,13 @@ example : (Choreo.oracleVerifier (zeroTest P D₁)).classicalKnowledgeSoundness
 
 -- The security theorems rest on the standard axioms only. The check accepts any subset of them.
 run_cmd do
-  for decl in [``VanishingCheck.zeroTest_perfectlyComplete, ``VanishingCheck.zeroTest_rbrSoundness,
-      ``VanishingCheck.zeroTest_rbrKnowledgeSoundness,
-      ``VanishingCheck.zeroTest_knowledgeSoundnessWith,
-      ``VanishingCheck.zeroTest_knowledgeSoundness] do
+  for decl in [``VanishingCheck.Univariate.zeroTest_perfectlyComplete,
+      ``VanishingCheck.Univariate.zeroTest_rbrSoundness,
+      ``VanishingCheck.Univariate.zeroTest_rbrKnowledgeSoundness,
+      ``VanishingCheck.Univariate.zeroTest_knowledgeSoundnessWith,
+      ``VanishingCheck.Univariate.zeroTest_knowledgeSoundness] do
     for ax in ← Lean.collectAxioms decl do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "unexpected axiom {ax} in {decl}"
 
-end VanishingCheck.ZeroTestTest
+end VanishingCheck.Univariate.ZeroTestTest

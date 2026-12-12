@@ -5,7 +5,7 @@ Authors: Quang Dao
 -/
 module
 
-public import ArkLib.ProofSystem.VanishingCheck.Residual
+public import ArkLib.ProofSystem.VanishingCheck.Univariate.Residual
 public import ArkLib.Interactive.Choreo.Notation
 public import ArkLib.Interactive.Choreo.Completeness
 public import ArkLib.Interactive.Choreo.Knowledge
@@ -16,8 +16,10 @@ public import ArkLib.Interactive.Security.Implications.KnowledgeSoundness
 /-!
 # The zero test over a finite domain
 
-The zero test reduces the claim that a residual `P` vanishes on the points of a finite domain `D`
-to one evaluation at a random point. Its contract is the quotient test of GWZC19, Lemma 4.5. A
+The zero test works with univariate polynomials of degree at most `d` over a field `F`. It checks
+the claim that a residual `P` vanishes on the points `D.points` of a finite domain `D`. Any finite
+domain works, and the roots of unity are the main example. The test reduces this claim to one
+evaluation at a random point. Its contract is the quotient test of GWZC19, Lemma 4.5. A
 polynomial `f` of degree at most `d` vanishes on the points `D.points` exactly when the nodal
 polynomial `Z = ∏ x ∈ D.points, (X - x)` divides it. The prover sends the quotient `t = f / Z`,
 which has degree at most `d - |D.points|`, as an oracle. The verifier draws a point `ζ`, computes
@@ -46,37 +48,48 @@ If `P` vanishes on `D.points`, the honest quotient makes the check pass at every
 `D.points`, no oracle `t` makes `f = t · Z`. The soundness statements assume that the domain has
 at most `d` points and that `ζ` is uniform on `F`. Then `t · Z` has degree at most `d`, and the
 nonzero polynomial `f - t · Z` vanishes at `ζ` with probability at most `d / |F|`
-(`zeroTest_rbrSoundness`). The assumption `|D.points| ≤ d` is necessary. For a larger domain the
-degree bound `d - |D.points|` of the quotient oracle truncates to `0`, and for a nonzero constant
-`t` the product `t · Z` has degree `|D.points| > d`. A false claim can then pass with probability
-above `d / |F|`. For example,
-over `ZMod 13` with `d = 0` and `D.points = {0, 1}`, the false claim `f = 2` with the oracle
-`t = 1` passes at `ζ = 2` and `ζ = 12`, with probability `2 / 13`. With witness `Unit`,
-round-by-round soundness gives knowledge soundness under the same assumptions, and the
-straight-line extractor returns `()` (`zeroTest_knowledgeSoundnessWith`).
+(`zeroTest_rbrSoundness`). The assumption `|D.points| ≤ d` is necessary. For a larger domain,
+the degree bound `d - |D.points|` of the quotient oracle truncates to `0`. For a nonzero constant
+`t`, the product `t · Z` has degree `|D.points| > d`. A false claim can then pass with
+probability above `d / |F|`. For example, over `ZMod 13` with `d = 0` and `D.points = {0, 1}`,
+the false claim `f = 2` with the oracle `t = 1` passes at `ζ = 2` and `ζ = 12`, with probability
+`2 / 13`. With witness `Unit`, round-by-round soundness gives knowledge soundness under the same
+assumptions, and the straight-line extractor returns `()` (`zeroTest_knowledgeSoundnessWith`).
+
+## Relation to the multilinear zero-check
+
+The Sum-check zero-check in `ArkLib/ProofSystem/Sumcheck/Relative/ZeroCheck.lean` checks the same
+kind of claim for a multivariate summand `G` on the Boolean cube. Its language is
+`Sumcheck.Relative.Summand.zeroCheckLanguage`. The verifier draws a point `τ`
+(`Sumcheck.Relative.Summand.drawEqPoint`), and the claim becomes that the sum over the cube of
+`eq(τ, y) · G(y)` is zero. Sum-check then reduces that sum. For `k` variables over a finite
+integral domain `R`, the error at the draw of `τ` is `k / |R|`
+(`Sumcheck.Relative.Summand.drawEqPoint_rbrSoundness`). The univariate test instead divides by the
+nodal polynomial of the domain and checks one evaluation, with error `d / |F|`.
 
 ## Main definitions
 
-* `VanishingCheck.Residual.quotient P D s o`: the honest prover's quotient of `P.poly s o` by the
-  nodal polynomial of `D.points`.
-* `VanishingCheck.zeroTestProtocol F D d`: the protocol of the zero test, an oracle message and
-  a challenge.
-* `VanishingCheck.zeroTest P D`: the zero test, as a `Choreo` script.
-* `VanishingCheck.zeroTestDecoder P D`: the output decoder of the zero test, which reads the
-  output witness `()` from every accepted run.
+* `VanishingCheck.Univariate.Residual.quotient P D s o`: the honest prover's quotient of
+  `P.poly s o` by the nodal polynomial of `D.points`.
+* `VanishingCheck.Univariate.zeroTestProtocol F D d`: the protocol of the zero test, an oracle
+  message and a challenge.
+* `VanishingCheck.Univariate.zeroTest P D`: the zero test, as a `Choreo` script.
+* `VanishingCheck.Univariate.zeroTestDecoder P D`: the output decoder of the zero test, which
+  reads the output witness `()` from every accepted run.
 
 ## Main statements
 
-* `VanishingCheck.eval_zeroTest`: the zero test makes the one check `f(ζ) = t(ζ) · Z(ζ)`.
-* `VanishingCheck.zeroTest_perfectlyComplete`: the zero test is perfectly complete.
-* `VanishingCheck.zeroTest_rbrSoundness`: round-by-round soundness with error `d / |F|` at a
-  uniform `ζ`, when `|D.points| ≤ d`.
-* `VanishingCheck.zeroTest_rbrKnowledgeSoundness`: round-by-round knowledge soundness, with
-  witness `Unit` and the same error and assumption.
-* `VanishingCheck.zeroTest_knowledgeSoundnessWith`: knowledge soundness with error `d / |F|` when
-  `|D.points| ≤ d`, with the straight-line extractor that returns `()`.
-* `VanishingCheck.zeroTest_knowledgeSoundness`: knowledge soundness with error `d / |F|` when
-  `|D.points| ≤ d`.
+* `VanishingCheck.Univariate.eval_zeroTest`: the zero test makes the one check
+  `f(ζ) = t(ζ) · Z(ζ)`.
+* `VanishingCheck.Univariate.zeroTest_perfectlyComplete`: the zero test is perfectly complete.
+* `VanishingCheck.Univariate.zeroTest_rbrSoundness`: round-by-round soundness with error `d / |F|`
+  at a uniform `ζ`, when `|D.points| ≤ d`.
+* `VanishingCheck.Univariate.zeroTest_rbrKnowledgeSoundness`: round-by-round knowledge soundness,
+  with witness `Unit` and the same error and assumption.
+* `VanishingCheck.Univariate.zeroTest_knowledgeSoundnessWith`: knowledge soundness with error
+  `d / |F|` when `|D.points| ≤ d`, with the straight-line extractor that returns `()`.
+* `VanishingCheck.Univariate.zeroTest_knowledgeSoundness`: knowledge soundness with error
+  `d / |F|` when `|D.points| ≤ d`.
 
 ## References
 
@@ -86,7 +99,7 @@ straight-line extractor returns `()` (`zeroTest_knowledgeSoundnessWith`).
 
 @[expose] public section
 
-namespace VanishingCheck
+namespace VanishingCheck.Univariate
 
 open scoped ENNReal ProbabilityTheory Interactive.Choreo.ProtocolNotation
 open CompPoly Interactive Interactive.Choreo Interaction OracleComp Polynomial
@@ -104,8 +117,8 @@ def Residual.quotient (P : Residual F Stmt In d) (D : Domain F) (s : Stmt) (o : 
   FiniteDomainQuotient.quotient D.points (P.poly s o)
 
 variable (F) in
-/-- **The protocol of the zero test**: the prover sends a polynomial oracle of degree at most
-`d - |D.points|`, which answers evaluation queries, and the verifier then sends a point of `F`. -/
+/-- **The protocol of the zero test.** The prover sends a polynomial oracle of degree at most
+`d - |D.points|`, which answers evaluation queries. The verifier then sends a point of `F`. -/
 abbrev zeroTestProtocol (D : Domain F) (d : ℕ) : OracleProtocol :=
   OracleProtocol.oracle (CPolynomial.DegreeLT F (d - D.points.card + 1))
     CPolynomial.DegreeLT.instOracleInterface (OracleProtocol.challenge F .done)
@@ -113,8 +126,8 @@ abbrev zeroTestProtocol (D : Domain F) (d : ℕ) : OracleProtocol :=
 /-- **The zero test** of the residual `P` on the finite domain `D`, as a `Choreo` script on a
 statement `s` with input oracles `o`. The prover sends the quotient `t` of `P.poly s o` by the
 nodal polynomial of `D.points`, as an oracle. The verifier draws a point `ζ`, runs the evaluator of
-`P` at `ζ` on the input oracles, queries `t` at `ζ`, and checks under the name `"quotient"` that
-the value of `P` is `t(ζ) · D.evalNodal ζ`. It outputs `()` with no oracles. -/
+`P` at `ζ` on the input oracles, and queries `t` at `ζ`. It then checks under the name
+`"quotient"` that the value of `P` is `t(ζ) · D.evalNodal ζ`. It outputs `()` with no oracles. -/
 def zeroTest (P : Residual F Stmt In d) (D : Domain F) :
     OracleScript Stmt In Unit OracleBundle.empty (zeroTestProtocol F D d) Unit Unit :=
   protocol
@@ -128,8 +141,8 @@ def zeroTest (P : Residual F Stmt In d) (D : Domain F) :
 
 variable (P : Residual F Stmt In d) (D : Domain F)
 
-/-- On the oracle `t` and the point `ζ`, the zero test makes the one check that the value of
-`P.poly s o` at `ζ` is `t(ζ) · D.evalNodal ζ`, and outputs `()` with no oracle data. -/
+/-- On the oracle `t` and the point `ζ`, the zero test makes one check: the value of
+`P.poly s o` at `ζ` is `t(ζ) · D.evalNodal ζ`. It outputs `()` with no oracle data. -/
 @[simp]
 theorem eval_zeroTest (s : Stmt) (o : In.Data) (t : CPolynomial.DegreeLT F (d - D.points.card + 1))
     (ζ : F) :
@@ -142,8 +155,8 @@ theorem eval_zeroTest (s : Stmt) (o : In.Data) (t : CPolynomial.DegreeLT F (d - 
   rfl
 
 /-- **The decision of the zero test.** On the claim `(s, o)`, the oracle `t` and the point `ζ`,
-the verifier accepts, with the output `()` and no oracle data, exactly when the value of
-`P.poly s o` at `ζ` is `t(ζ) · D.evalNodal ζ`. -/
+the verifier accepts exactly when the value of `P.poly s o` at `ζ` is `t(ζ) · D.evalNodal ζ`. On
+acceptance it outputs `()` with no oracle data. -/
 theorem decisionOn_zeroTest (s : Stmt) (o : In.Data)
     (t : CPolynomial.DegreeLT F (d - D.points.card + 1)) (ζ : F) :
     (oracleVerifier (zeroTest P D)).decisionOn (s, o) ⟨t, ζ, ⟨⟩⟩ =
@@ -202,8 +215,8 @@ theorem zeroTest_rbrSoundness (hcard : D.points.card ≤ d) :
     rwa [CPolynomial.eval_toPoly, CPolynomial.eval_toPoly, D.evalNodal_eq] at h
 
 /-- **Round-by-round knowledge soundness of the zero test**, with witness `Unit` and the error
-`d / |F|` of `zeroTest_rbrSoundness` at `ζ`, when the domain has at most `d` points and `ζ` is
-uniform. The input relation holds at `(q, ())` when
+`d / |F|` of `zeroTest_rbrSoundness` at `ζ`. It assumes that the domain has at most `d` points and
+that `ζ` is uniform. The input relation holds at `(q, ())` when
 `q ∈ P.language D.points`, and every output is valid. The extractor returns `()`
 (`Choreo.rbrKnowledgeSoundness_of_rbrSoundness`). -/
 theorem zeroTest_rbrKnowledgeSoundness (hcard : D.points.card ≤ d) :
@@ -281,4 +294,4 @@ theorem zeroTest_knowledgeSoundness (hcard : D.points.card ≤ d) :
 
 end Knowledge
 
-end VanishingCheck
+end VanishingCheck.Univariate
