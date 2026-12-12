@@ -107,7 +107,7 @@ labeled permutation fingerprint for a uniform pair
   `plonkExtractor ix` and error `(7N - 3) / |F|` (D20, section 6.2).
 * `Plonk.plonk_knowledgeSoundness`: knowledge soundness with some straight-line extractor.
 
-Every theorem uses the stateless uniform sampler `Choreo.uniformDraw (plonkProtocol ix)`. The
+Every theorem uses the stateless uniform sampler `Choreo.uniformDraw (plonkProtocolSpec ix)`. The
 sampler equation that `Choreo.rbrSoundness_bind` needs is `Choreo.uniformDraw_append`.
 
 ## Implementation notes
@@ -220,7 +220,7 @@ products over `H` agree. When the copy constraints fail, the products agree with
 most `(3N - 1) / |F|` (`prob_mem_fingerprintLanguage_le`). -/
 theorem copyFingerprint_rbrSoundness :
     (oracleVerifier (copyFingerprint ix)).rbrSoundness (wireLanguage ix) (fingerprintLanguage ix)
-      ⟨uniformDraw (OracleProtocol.challenge (F × F) .done)⟩
+      ⟨uniformDraw (OracleProtocolSpec.challenge (F × F) .done)⟩
       (fun _ => ((3 * ix.N - 1 : ℕ) : ℝ≥0∞) / Fintype.card F) := by
   refine RBRSoundnessTree.oracleVerifier_rbrSoundness _ _ _ _ _ fun ⟨x, ((), a)⟩ hfalse => ?_
   refine .oracleChallenge (fun βγ => ((x, βγ), ((), a)) ∈ fingerprintLanguage ix) (fun _ => ?_)
@@ -295,19 +295,19 @@ variable [Fintype F]
 challenge `α`, and `4 (N - 1) / |F|` at the point `ζ` of the zero test. It is noncomputable only
 because the error is an extended real number. -/
 noncomputable def plonkAfterWitnessError :
-    ChallengeNode oracleRoles (plonkAfterWitnessProtocol ix) → ℝ≥0∞ :=
-  combineDraw (m := fun _ => ℝ≥0∞) oracleRoles (OracleProtocol.challenge (F × F) .done)
-    (fun _ => FreeM.append (VanishingCheck.Univariate.grandProductProtocol F ix.N) fun _ =>
-      FreeM.append (OracleProtocol.challenge F .done) fun _ =>
-        VanishingCheck.Univariate.zeroTestProtocol F ix.subgroupDomain (4 * (ix.N - 1)))
+    ChallengeNode oracleRoles (plonkAfterWitnessProtocolSpec ix) → ℝ≥0∞ :=
+  combineDraw (m := fun _ => ℝ≥0∞) oracleRoles (OracleProtocolSpec.challenge (F × F) .done)
+    (fun _ => FreeM.append (VanishingCheck.Univariate.grandProductProtocolSpec F ix.N) fun _ =>
+      FreeM.append (OracleProtocolSpec.challenge F .done) fun _ =>
+        VanishingCheck.Univariate.zeroTestProtocolSpec F ix.subgroupDomain (4 * (ix.N - 1)))
     (fun _ => ((3 * ix.N - 1 : ℕ) : ℝ≥0∞) / Fintype.card F) fun _ =>
   combineDraw (m := fun _ => ℝ≥0∞) oracleRoles
-    (VanishingCheck.Univariate.grandProductProtocol F ix.N)
-    (fun _ => FreeM.append (OracleProtocol.challenge F .done) fun _ =>
-      VanishingCheck.Univariate.zeroTestProtocol F ix.subgroupDomain (4 * (ix.N - 1)))
+    (VanishingCheck.Univariate.grandProductProtocolSpec F ix.N)
+    (fun _ => FreeM.append (OracleProtocolSpec.challenge F .done) fun _ =>
+      VanishingCheck.Univariate.zeroTestProtocolSpec F ix.subgroupDomain (4 * (ix.N - 1)))
     0 fun _ =>
-  combineDraw (m := fun _ => ℝ≥0∞) oracleRoles (OracleProtocol.challenge F .done)
-    (fun _ => VanishingCheck.Univariate.zeroTestProtocol F ix.subgroupDomain (4 * (ix.N - 1)))
+  combineDraw (m := fun _ => ℝ≥0∞) oracleRoles (OracleProtocolSpec.challenge F .done)
+    (fun _ => VanishingCheck.Univariate.zeroTestProtocolSpec F ix.subgroupDomain (4 * (ix.N - 1)))
     (fun _ => 2 / Fintype.card F)
     fun _ _ => ((4 * (ix.N - 1) : ℕ) : ℝ≥0∞) / Fintype.card F
 
@@ -315,16 +315,17 @@ noncomputable def plonkAfterWitnessError :
 `plonkAfterWitnessError ix`. Along a path, the error is `(3N - 1) / |F|` at `(β, γ)`, `2 / |F|` at
 `α`, `4 (N - 1) / |F|` at `ζ` and `0` at every other node. It is noncomputable only because the
 error is an extended real number. -/
-noncomputable def plonkError : ChallengeNode oracleRoles (plonkProtocol ix) → ℝ≥0∞ :=
+noncomputable def plonkError : ChallengeNode oracleRoles (plonkProtocolSpec ix) → ℝ≥0∞ :=
   combineDraw (m := fun _ => ℝ≥0∞) oracleRoles
-    (OracleProtocol.oracle (Wires ix) (wireInterface ix) OracleProtocol.done)
-    (fun _ => plonkAfterWitnessProtocol ix) 0 fun _ => plonkAfterWitnessError ix
+    (OracleProtocolSpec.oracle (Wires ix) (wireInterface ix) OracleProtocolSpec.done)
+    (fun _ => plonkAfterWitnessProtocolSpec ix) 0 fun _ => plonkAfterWitnessError ix
 
 omit [DecidableEq F] in
 /-- A path through one challenge and no other move meets that challenge once. -/
 theorem sum_challengeNodesOn_challenge {C : Type} (e : ℝ≥0∞)
-    (path : Path (OracleProtocol.challenge C OracleProtocol.done)) :
-    ∑ _c ∈ challengeNodesOn oracleRoles (OracleProtocol.challenge C OracleProtocol.done) path,
+    (path : Path (OracleProtocolSpec.challenge C OracleProtocolSpec.done)) :
+    ∑ _c ∈ challengeNodesOn oracleRoles (OracleProtocolSpec.challenge C OracleProtocolSpec.done)
+      path,
       e = e := by
   obtain ⟨_, ⟨⟩⟩ := path
   rw [sum_challengeNodesOn_receiver (h := rfl), challengeNodesOn_pure, Finset.sum_empty, add_zero]
@@ -333,9 +334,11 @@ omit [DecidableEq F] in
 /-- A path through an oracle message and then one challenge meets that challenge once. -/
 private theorem sum_challengeNodesOn_oracle_challenge {X C : Type} {I : OracleInterface X}
     (e : ℝ≥0∞)
-    (path : Path (OracleProtocol.oracle X I (OracleProtocol.challenge C OracleProtocol.done))) :
+    (path : Path (OracleProtocolSpec.oracle X I
+      (OracleProtocolSpec.challenge C OracleProtocolSpec.done))) :
     ∑ _c ∈ challengeNodesOn oracleRoles
-      (OracleProtocol.oracle X I (OracleProtocol.challenge C OracleProtocol.done)) path, e = e := by
+      (OracleProtocolSpec.oracle X I (OracleProtocolSpec.challenge C OracleProtocolSpec.done)) path,
+      e = e := by
   obtain ⟨_, path⟩ := path
   rw [sum_challengeNodesOn_sender (h := rfl)]
   exact sum_challengeNodesOn_challenge e path
@@ -343,8 +346,8 @@ private theorem sum_challengeNodesOn_oracle_challenge {X C : Type} {I : OracleIn
 omit [DecidableEq F] in
 /-- **The error along a path of PLONK after round 1.** Every path meets `(β, γ)`, `α` and `ζ`
 once each, and the errors along it sum to `(7N - 3) / |F|` (`Plonk.Assembly.error_sum`). -/
-theorem sum_plonkAfterWitnessError_le (path : Path (plonkAfterWitnessProtocol ix)) :
-    ∑ c ∈ challengeNodesOn oracleRoles (plonkAfterWitnessProtocol ix) path,
+theorem sum_plonkAfterWitnessError_le (path : Path (plonkAfterWitnessProtocolSpec ix)) :
+    ∑ c ∈ challengeNodesOn oracleRoles (plonkAfterWitnessProtocolSpec ix) path,
         plonkAfterWitnessError ix c ≤
       ((((7 * ix.N - 3 : ℕ) : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞) := by
   simp only [plonkAfterWitnessError, sum_challengeNodesOn_combineDraw, Pi.zero_apply,
@@ -359,8 +362,8 @@ theorem sum_plonkAfterWitnessError_le (path : Path (plonkAfterWitnessProtocol ix
 omit [DecidableEq F] in
 /-- **The error along a path of PLONK.** Round 1 adds nothing, and the errors along every path
 sum to `(7N - 3) / |F|` (`sum_plonkAfterWitnessError_le`). -/
-theorem sum_plonkError_le (path : Path (plonkProtocol ix)) :
-    ∑ c ∈ challengeNodesOn oracleRoles (plonkProtocol ix) path, plonkError ix c ≤
+theorem sum_plonkError_le (path : Path (plonkProtocolSpec ix)) :
+    ∑ c ∈ challengeNodesOn oracleRoles (plonkProtocolSpec ix) path, plonkError ix c ≤
       ((((7 * ix.N - 3 : ℕ) : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞) := by
   simp only [plonkError, sum_challengeNodesOn_combineDraw, Pi.zero_apply, Finset.sum_const_zero,
     zero_add]
@@ -391,7 +394,7 @@ theorem plonkPowerBatch_rbrSoundness :
         (plonkBatch_toPoly ix))).rbrSoundness
       (VanishingCheck.Univariate.familyLanguage (plonkResiduals ix) ix.points)
       ((plonkBatch ix).language ix.points)
-      ⟨uniformDraw (OracleProtocol.challenge F .done)⟩ (fun _ => 2 / Fintype.card F) := by
+      ⟨uniformDraw (OracleProtocolSpec.challenge F .done)⟩ (fun _ => 2 / Fintype.card F) := by
   have h := VanishingCheck.Univariate.powerBatch_rbrSoundness (plonkResiduals ix) (plonkBatch ix)
     (plonkBatch_toPoly ix) ix.points
   rwa [show ((3 - 1 : ℕ) : ℝ≥0∞) = 2 by norm_num] at h
@@ -405,7 +408,7 @@ theorem plonkZeroTest_rbrSoundness :
         (VanishingCheck.Univariate.zeroTest (plonkBatch ix) ix.subgroupDomain)).rbrSoundness
       ((plonkBatch ix).language ix.points) Set.univ
       ⟨uniformDraw
-        (VanishingCheck.Univariate.zeroTestProtocol F ix.subgroupDomain (4 * (ix.N - 1)))⟩
+        (VanishingCheck.Univariate.zeroTestProtocolSpec F ix.subgroupDomain (4 * (ix.N - 1)))⟩
       (fun _ => ((4 * (ix.N - 1) : ℕ) : ℝ≥0∞) / Fintype.card F) :=
   VanishingCheck.Univariate.zeroTest_rbrSoundness (plonkBatch ix) ix.subgroupDomain
     (card_points_le ix)
@@ -421,9 +424,9 @@ after a bad challenge. The proof composes the copy fingerprint
 `grandProduct_outLanguage_eq`. -/
 theorem plonkAfterWitness_rbrSoundness :
     (oracleVerifier (plonkAfterWitness ix)).rbrSoundness (wireLanguage ix) Set.univ
-      ⟨uniformDraw (plonkAfterWitnessProtocol ix)⟩ (plonkAfterWitnessError ix) := by
+      ⟨uniformDraw (plonkAfterWitnessProtocolSpec ix)⟩ (plonkAfterWitnessError ix) := by
   have h₂ := VanishingCheck.Univariate.grandProduct_rbrSoundness (accumulatorFactors ix) ix.ω
-    ix.hω ⟨uniformDraw (VanishingCheck.Univariate.grandProductProtocol F ix.N)⟩
+    ix.hω ⟨uniformDraw (VanishingCheck.Univariate.grandProductProtocolSpec F ix.N)⟩
   rw [grandProduct_outLanguage_eq] at h₂
   have h₁ := copyFingerprint_rbrSoundness ix
   rw [copyFingerprint_outLanguage] at h₁
@@ -441,7 +444,7 @@ relation, the verifier accepts only after a bad challenge. Round 1 is sound with
 `plonkAfterWitness_rbrSoundness`. -/
 theorem plonk_rbrSoundness :
     (oracleVerifier (plonk ix)).rbrSoundness {q | ∃ a, wireRelation ix q a} Set.univ
-      ⟨uniformDraw (plonkProtocol ix)⟩ (plonkError ix) := by
+      ⟨uniformDraw (plonkProtocolSpec ix)⟩ (plonkError ix) := by
   have h := rbrSoundness_bind (attachWitness (wireInterface ix)) (plonkAfterWitness ix)
     (attachWitness_rbrSoundness (L := wireLanguage ix) (rel := wireRelation ix)
       (fun _ _ a h => ⟨a, h⟩)
@@ -455,7 +458,7 @@ uniform. Let no wire table satisfy the input relation with public input `x`. On 
 makes the verifier accept with probability at most `(7N - 3) / |F|`. The errors of
 `plonk_rbrSoundness` sum to this bound along every path (`sum_plonkError_le`). -/
 theorem plonk_soundness :
-    (oracleVerifier (plonk ix)).soundness (.ofStateless ⟨uniformDraw (plonkProtocol ix)⟩)
+    (oracleVerifier (plonk ix)).soundness (.ofStateless ⟨uniformDraw (plonkProtocolSpec ix)⟩)
       {q | ∃ a, wireRelation ix q a} Set.univ
       ((((7 * ix.N - 3 : ℕ) : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞) :=
   soundness_of_rbrSoundness_le (plonk_rbrSoundness ix) (sum_plonkError_le ix)
@@ -472,12 +475,12 @@ round 1 followed by the knowledge state function of the round-by-round soundness
 rounds (`plonkAfterWitness_rbrSoundness`). Its hypothesis `hL` holds by definition: a claim
 `(x, ((), a))` lies in `wireLanguage ix` exactly when `wireRelation ix (x, ()) a`. -/
 theorem plonk_extractAlong :
-    ∃ K : KnowledgeStateFunction oracleRoles (plonkProtocol ix)
+    ∃ K : KnowledgeStateFunction oracleRoles (plonkProtocolSpec ix)
         ((Fin ix.ℓ → F) × OracleBundle.empty.Data) (fun _ _ => Unit) (fun _ => Wires ix)
         (wireRelation ix)
         (fun stmt tr _ => (oracleVerifier (plonk ix)).validAcceptance stmt tr
           {out | out ∈ Set.univ}),
-      K.LocallyBoundedOfNodes ⟨uniformDraw (plonkProtocol ix)⟩ (plonkError ix) ∧
+      K.LocallyBoundedOfNodes ⟨uniformDraw (plonkProtocolSpec ix)⟩ (plonkError ix) ∧
       ∀ stmt tr, K.extractAlong stmt tr () = some tr.1 := by
   rw [plonk_eq_bind, uniformDraw_append]
   exact attachWitness_bind_extractAlong (plonkAfterWitness ix) (fun _ _ _ h => h) _
@@ -488,7 +491,7 @@ theorem plonk_extractAlong :
 extractor equation of `plonk_extractAlong`. -/
 theorem plonk_rbrKnowledgeSoundness :
     (oracleVerifier (plonk ix)).rbrKnowledgeSoundnessOfNodes (wireRelation ix)
-      (fun _ _ out (_ : Unit) => out ∈ Set.univ) ⟨uniformDraw (plonkProtocol ix)⟩
+      (fun _ _ out (_ : Unit) => out ∈ Set.univ) ⟨uniformDraw (plonkProtocolSpec ix)⟩
       (plonkError ix) := by
   obtain ⟨K, hK, -⟩ := plonk_extractAlong ix
   exact (OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_nodes _ _ _ _ _).mpr ⟨K, hK⟩
@@ -502,7 +505,7 @@ section StraightLine
 /-- **The straight-line extractor of PLONK** (D20, section 6.3). On a full transcript `tr` it
 returns the wire table `tr.1` of round 1. It ignores the prover's output and draws no coins. -/
 def plonkExtractor :
-    Extractor.OracleStraightLine (plonkProtocol ix) ((Fin ix.ℓ → F) × OracleBundle.empty.Data)
+    Extractor.OracleStraightLine (plonkProtocolSpec ix) ((Fin ix.ℓ → F) × OracleBundle.empty.Data)
       (Wires ix) (fun _ => Unit) :=
   fun _ tr _ => OptionT.mk (pure (some tr.1))
 
@@ -510,7 +513,7 @@ def plonkExtractor :
 and the prover outputs `()`. The decoder reads no claim, reads the output witness `()` from every
 accepted run, and converts it to `()`. -/
 def plonkDecoder :
-    Extractor.OutputDecoder (roles := oracleRoles) («protocol» := plonkProtocol ix)
+    Extractor.OutputDecoder (roles := oracleRoles) («protocol» := plonkProtocolSpec ix)
       (ProverOut := fun _ => Unit) (WitOut := fun _ => Unit)
       (OracleVerifier.Output Unit OracleBundle.empty) Unit where
   claim _ _ := none
@@ -527,7 +530,7 @@ decodes to a valid output of `plonkOutputRelation` exactly when its verdict `obs
 The knowledge theorems below therefore bound the probability that the verifier accepts while the
 extracted wire table fails the input relation. -/
 theorem plonkDecoder_judgement_valid_iff
-    (obs : Outcome oracleRoles (plonkProtocol ix) (fun _ => Unit)
+    (obs : Outcome oracleRoles (plonkProtocolSpec ix) (fun _ => Unit)
       (OracleVerifier.Output Unit OracleBundle.empty)) :
     (plonkDecoder ix).judgement.valid plonkOutputRelation obs ↔ obs.2.2.isSome := by
   constructor
@@ -541,27 +544,27 @@ variable [Fintype F] [SampleableType F]
 
 omit [DecidableEq F] in
 /-- **Straight-line knowledge from a certified extractor** (the four steps of D20, section 6.3).
-Let `V` be a verifier of the shape of PLONK, and let `K` be a knowledge state function of `V` from
-`inputRelation` that is locally bounded with the error `plonkError ix`. Suppose that backward
-extraction with `K` along every full transcript `tr` returns `e stmt tr`. Then the extractor that
-returns `e stmt tr` makes `V` knowledge sound with the decoder `plonkDecoder ix`, the output
-relation `plonkOutputRelation` and the error `(7N - 3) / |F|`.
+Let `V` be a verifier of the protocol spec of PLONK, and let `K` be a knowledge state function of
+`V` from `inputRelation` that is locally bounded with the error `plonkError ix`. Suppose that
+backward extraction with `K` along every full transcript `tr` returns `e stmt tr`. Then the
+extractor that returns `e stmt tr` makes `V` knowledge sound with the decoder `plonkDecoder ix`, the
+output relation `plonkOutputRelation` and the error `(7N - 3) / |F|`.
 
 The proof applies `OracleVerifier.classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundness` to
 `K` with the decoder map that returns `()`, rewrites its extractor with the extraction equation,
 and bounds the path sums of `plonkError ix` with `sum_plonkError_le`. -/
 theorem classicalKnowledgeSoundnessWith_of_extractAlong {WitIn : Type}
-    {V : OracleVerifier (plonkProtocol ix) (Fin ix.ℓ → F) Unit OracleBundle.empty
+    {V : OracleVerifier (plonkProtocolSpec ix) (Fin ix.ℓ → F) Unit OracleBundle.empty
       OracleBundle.empty}
     {inputRelation : Set (((Fin ix.ℓ → F) × OracleBundle.empty.Data) × WitIn)}
-    (K : KnowledgeStateFunction oracleRoles (plonkProtocol ix)
+    (K : KnowledgeStateFunction oracleRoles (plonkProtocolSpec ix)
       ((Fin ix.ℓ → F) × OracleBundle.empty.Data) (fun _ _ => Unit) (fun _ => WitIn)
       (fun stmt w => (stmt, w) ∈ inputRelation)
       (fun stmt tr _ => V.validAcceptance stmt tr {out | out ∈ Set.univ}))
-    (hK : K.LocallyBoundedOfNodes ⟨uniformDraw (plonkProtocol ix)⟩ (plonkError ix))
-    (e : (Fin ix.ℓ → F) × OracleBundle.empty.Data → OracleTranscript (plonkProtocol ix) → WitIn)
+    (hK : K.LocallyBoundedOfNodes ⟨uniformDraw (plonkProtocolSpec ix)⟩ (plonkError ix))
+    (e : (Fin ix.ℓ → F) × OracleBundle.empty.Data → OracleTranscript (plonkProtocolSpec ix) → WitIn)
     (hext : ∀ stmt tr, K.extractAlong stmt tr () = some (e stmt tr)) :
-    V.classicalKnowledgeSoundnessWith (.ofStateless ⟨uniformDraw (plonkProtocol ix)⟩)
+    V.classicalKnowledgeSoundnessWith (.ofStateless ⟨uniformDraw (plonkProtocolSpec ix)⟩)
       inputRelation plonkOutputRelation (plonkDecoder ix)
       (fun stmt tr _ => OptionT.mk (pure (some (e stmt tr))))
       ((((7 * ix.N - 3 : ℕ) : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞) := by
@@ -587,7 +590,7 @@ function of `plonk_extractAlong`, whose extractor returns `tr.1`. The bound keep
 the node errors along each path. -/
 theorem plonk_knowledgeSoundnessWith :
     (oracleVerifier (plonk ix)).classicalKnowledgeSoundnessWith
-      (.ofStateless ⟨uniformDraw (plonkProtocol ix)⟩)
+      (.ofStateless ⟨uniformDraw (plonkProtocolSpec ix)⟩)
       {q | wireRelation ix q.1 q.2} plonkOutputRelation (plonkDecoder ix) (plonkExtractor ix)
       ((((7 * ix.N - 3 : ℕ) : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞) := by
   obtain ⟨K, hK, hext⟩ := plonk_extractAlong ix
@@ -598,7 +601,7 @@ challenges are uniform (D20, section 6.2). It forgets the extractor of
 `plonk_knowledgeSoundnessWith`. -/
 theorem plonk_knowledgeSoundness :
     (oracleVerifier (plonk ix)).classicalKnowledgeSoundness
-      (.ofStateless ⟨uniformDraw (plonkProtocol ix)⟩)
+      (.ofStateless ⟨uniformDraw (plonkProtocolSpec ix)⟩)
       {q | wireRelation ix q.1 q.2} plonkOutputRelation (plonkDecoder ix)
       ((((7 * ix.N - 3 : ℕ) : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞) :=
   (OracleVerifier.classicalKnowledgeSoundness_iff _ _ _ _ _ _).mpr

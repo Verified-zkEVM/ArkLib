@@ -96,7 +96,7 @@ theorem attachWires_perfectlyComplete :
 `(β, γ)` make a factor `a_c(h) + β S_σc(h) + γ` of the denominator zero at a point `h` of `H`
 (`Plonk.GrandProduct.BadChallenge`). The event reads only the wire table `a`. -/
 def fingerprintBadEvents (q : (Fin ix.ℓ → F) × (WireBundle ix).Data) :
-    BadEventTree oracleRoles (OracleProtocol.challenge (F × F) .done) :=
+    BadEventTree oracleRoles (OracleProtocolSpec.challenge (F × F) .done) :=
   .oracleChallenge (fun βγ => Plonk.GrandProduct.BadChallenge ix.ω ix.hω ix.prepared ix.labels
     q.2.2 βγ.1 βγ.2) fun _ => .done
 
@@ -177,13 +177,13 @@ section Composition
 /-- **The bad events of PLONK after round 1** at the claim `q`: the bad event of the copy
 fingerprint (`fingerprintBadEvents`), and no bad event at the later challenges. -/
 def plonkAfterWitnessBadEvents (q : (Fin ix.ℓ → F) × (WireBundle ix).Data) :
-    BadEventTree oracleRoles (plonkAfterWitnessProtocol ix) :=
+    BadEventTree oracleRoles (plonkAfterWitnessProtocolSpec ix) :=
   (fingerprintBadEvents ix q).append fun _ => BadEventTree.none _
 
 /-- **The bad events of PLONK** on the input claim `q = (x, ())`: after the wire table `a` of
 round 1, the bad events of `plonkAfterWitnessBadEvents` at the claim `(x, ((), a))`. -/
 def plonkBadEvents (q : (Fin ix.ℓ → F) × OracleBundle.empty.Data) :
-    BadEventTree oracleRoles (plonkProtocol ix) :=
+    BadEventTree oracleRoles (plonkProtocolSpec ix) :=
   (BadEventTree.none _).append fun tr => plonkAfterWitnessBadEvents ix (q.1, (q.2, tr.1))
 
 /-- **PLONK after round 1 is complete outside its bad events**, from `wireLanguage ix` to every
@@ -217,27 +217,28 @@ variable [Fintype F]
 /-- **The node error of completeness after round 1**: `3N / |F|` at `(β, γ)` and `0` at every
 later node. It is noncomputable only because the error is an extended real number. -/
 noncomputable def plonkAfterWitnessCompletenessError :
-    ChallengeNode oracleRoles (plonkAfterWitnessProtocol ix) → ℝ≥0∞ :=
-  combineDraw (m := fun _ => ℝ≥0∞) oracleRoles (OracleProtocol.challenge (F × F) .done)
-    (fun _ => FreeM.append (VanishingCheck.Univariate.grandProductProtocol F ix.N) fun _ =>
-      FreeM.append (OracleProtocol.challenge F .done) fun _ =>
-        VanishingCheck.Univariate.zeroTestProtocol F ix.subgroupDomain (4 * (ix.N - 1)))
+    ChallengeNode oracleRoles (plonkAfterWitnessProtocolSpec ix) → ℝ≥0∞ :=
+  combineDraw (m := fun _ => ℝ≥0∞) oracleRoles (OracleProtocolSpec.challenge (F × F) .done)
+    (fun _ => FreeM.append (VanishingCheck.Univariate.grandProductProtocolSpec F ix.N) fun _ =>
+      FreeM.append (OracleProtocolSpec.challenge F .done) fun _ =>
+        VanishingCheck.Univariate.zeroTestProtocolSpec F ix.subgroupDomain (4 * (ix.N - 1)))
     (fun _ => ((((3 * ix.N : ℕ) : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞)) fun _ => 0
 
 /-- **The node error of completeness of PLONK**: nothing for round 1, then
 `plonkAfterWitnessCompletenessError ix`. Along every path, the error is `3N / |F|` at `(β, γ)`
 and `0` at every other node. It is noncomputable only because the error is an extended real
 number. -/
-noncomputable def plonkCompletenessError : ChallengeNode oracleRoles (plonkProtocol ix) → ℝ≥0∞ :=
+noncomputable def plonkCompletenessError :
+    ChallengeNode oracleRoles (plonkProtocolSpec ix) → ℝ≥0∞ :=
   combineDraw (m := fun _ => ℝ≥0∞) oracleRoles
-    (OracleProtocol.oracle (Wires ix) (wireInterface ix) OracleProtocol.done)
-    (fun _ => plonkAfterWitnessProtocol ix) 0 fun _ => plonkAfterWitnessCompletenessError ix
+    (OracleProtocolSpec.oracle (Wires ix) (wireInterface ix) OracleProtocolSpec.done)
+    (fun _ => plonkAfterWitnessProtocolSpec ix) 0 fun _ => plonkAfterWitnessCompletenessError ix
 
 omit [DecidableEq F] in
 /-- **The completeness error along a path of PLONK.** Every path meets `(β, γ)` once, and the
 errors along it sum to `3N / |F|`. -/
-theorem sum_plonkCompletenessError_le (path : Path (plonkProtocol ix)) :
-    ∑ c ∈ challengeNodesOn oracleRoles (plonkProtocol ix) path, plonkCompletenessError ix c ≤
+theorem sum_plonkCompletenessError_le (path : Path (plonkProtocolSpec ix)) :
+    ∑ c ∈ challengeNodesOn oracleRoles (plonkProtocolSpec ix) path, plonkCompletenessError ix c ≤
       ((((3 * ix.N : ℕ) : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞) := by
   simp only [plonkCompletenessError, plonkAfterWitnessCompletenessError,
     sum_challengeNodesOn_combineDraw, Pi.zero_apply, Finset.sum_const_zero, zero_add, add_zero,
@@ -249,7 +250,7 @@ variable [SampleableType F]
 uniform `(β, γ)`, a factor of the denominator vanishes on `H` with probability at most
 `3N / |F|` (`Plonk.prob_badChallenge_le`). -/
 theorem fingerprintBadEvents_bounded (q : (Fin ix.ℓ → F) × (WireBundle ix).Data) :
-    (fingerprintBadEvents ix q).Bounded ⟨uniformDraw (OracleProtocol.challenge (F × F) .done)⟩
+    (fingerprintBadEvents ix q).Bounded ⟨uniformDraw (OracleProtocolSpec.challenge (F × F) .done)⟩
       fun _ => ((((3 * ix.N : ℕ) : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞) :=
   ⟨prob_badChallenge_le ix.domain _ _, fun _ _ => trivial⟩
 
@@ -258,8 +259,9 @@ sampler, at every input claim. Round 1 and the stages after the copy fingerprint
 event (`BadEventTree.bounded_none`). The copy fingerprint is bounded at every wire table
 (`fingerprintBadEvents_bounded`), which is the premise of `BadEventTree.bounded_append`. -/
 theorem plonkBadEvents_bounded (q : (Fin ix.ℓ → F) × OracleBundle.empty.Data) :
-    (plonkBadEvents ix q).Bounded ⟨uniformDraw (plonkProtocol ix)⟩ (plonkCompletenessError ix) := by
-  simp only [plonkProtocol, plonkAfterWitnessProtocol, uniformDraw_append]
+    (plonkBadEvents ix q).Bounded ⟨uniformDraw (plonkProtocolSpec ix)⟩
+    (plonkCompletenessError ix) := by
+  simp only [plonkProtocolSpec, plonkAfterWitnessProtocolSpec, uniformDraw_append]
   exact BadEventTree.bounded_append _ _ _ _ _ _ (BadEventTree.bounded_none _) fun tr _ =>
     BadEventTree.bounded_append _ _ _ _ _ _ (fingerprintBadEvents_bounded ix _) fun _ _ =>
       BadEventTree.bounded_none _
@@ -273,7 +275,7 @@ The proof applies `Choreo.CompleteOutside.completeness` to `plonk_completeOutsid
 `plonkBadEvents_bounded`, and sums the errors along each path with
 `sum_plonkCompletenessError_le`. -/
 theorem plonk_completeness :
-    (oracleReduction (plonk ix)).completeness (.ofStateless ⟨uniformDraw (plonkProtocol ix)⟩)
+    (oracleReduction (plonk ix)).completeness (.ofStateless ⟨uniformDraw (plonkProtocolSpec ix)⟩)
       {q | wireRelation ix q.1 q.2} Set.univ
       ((((3 * ix.N : ℕ) : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞) :=
   OracleReduction.completeness_mono

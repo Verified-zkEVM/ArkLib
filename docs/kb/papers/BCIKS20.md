@@ -14,7 +14,7 @@ related_modules:
   - ArkLib/Data/CodingTheory/ProximityGap/BCIKS20
   - ArkLib/Data/Polynomial/RationalFunctions.lean
   - ArkLib/Data/CodingTheory/GuruswamiSudan
-  - ArkLib/ProofSystem/Fri/Choreo/Batched/Knowledge.lean
+  - ArkLib/ProofSystem/Fri/Batched/Knowledge.lean
 ---
 
 # BCIKS20
@@ -54,9 +54,9 @@ machinery.
 - [`ArkLib/Data/CodingTheory/ProximityGap/BCIKS20/AffineCoefficients.lean`](../../../ArkLib/Data/CodingTheory/ProximityGap/BCIKS20/AffineCoefficients.lean)
   transports uniform coefficient sampling to the affine image and exposes the coefficient-form
   correlated-agreement theorem used by Batched FRI.
-- [`ArkLib/ProofSystem/Fri/Choreo/Batched/Knowledge.lean`](../../../ArkLib/ProofSystem/Fri/Choreo/Batched/Knowledge.lean)
+- [`ArkLib/ProofSystem/Fri/Batched/Knowledge.lean`](../../../ArkLib/ProofSystem/Fri/Batched/Knowledge.lean)
   proves round-by-round knowledge soundness of interaction-layer batched FRI
-  (`Fri.Choreo.batchedFri_rbrKnowledgeSoundness`). Its input relation
+  (`Fri.batchedFri_rbrKnowledgeSoundness`). Its input relation
   `batchedProximityRelation` asks for joint agreement: one common agreement set for all input
   words, the closed `jointProximity` convention. The seed error is the closed correlated-agreement
   error `caError G C δ δ`. The

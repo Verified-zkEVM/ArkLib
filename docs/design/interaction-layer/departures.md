@@ -113,8 +113,8 @@ This entry is in
 | --- | --- |
 | [24](../interaction-rebuild/IMPLEMENTATION-NOTES.md#24-computable-sumcheck-runtime) | Computable Sumcheck runtime: the run correspondence renames challenge queries, inputs are CompPoly polynomials, and runtime rows 3, 4 and 6 require P1/P2; row 7 checks the zero-round interval verifier, and the new row 8 checks one CompPoly interval round after a challenge prefix. |
 
-Entries 23 and 24 describe Sumcheck modules that a PR of 2026-12-10 removed. The relative Sumcheck
-in `ArkLib/ProofSystem/Sumcheck/Relative/` replaces them, and `scripts/SumcheckRuntime.lean` now
+Entries 23 and 24 describe Sumcheck modules that a PR of 2026-12-10 removed. The Sumcheck
+in `ArkLib/ProofSystem/Sumcheck/` replaces them, and `scripts/SumcheckRuntime.lean` now
 runs its chain ([sumcheck.md](sumcheck.md#current-status)).
 
 ## Interaction-layer migration: entry 20

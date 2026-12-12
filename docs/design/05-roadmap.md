@@ -31,9 +31,9 @@ security events, and fault accounting belong to
 composition result uses a boundary that returns data and has no pending action. If a protocol needs
 an effect at that boundary, represent it as a protocol move or prove the local effect-order law.
 
-In the relative Sumcheck loop (`Summand.sumcheck`), the final equality between the original
+In the Sumcheck loop (`Summand.sumcheck`), the final equality between the original
 polynomial oracle and the claimed value stays in the output oracle relation, and the loop makes no
-final verifier query. `Summand.checkedSumcheck` (`Sumcheck/Relative/Checked.lean`) runs the loop
+final verifier query. `Summand.checkedSumcheck` (`Sumcheck/Checked.lean`) runs the loop
 and then `FinalEval.finalCheck`, which checks the final claim with queries. The main Sum-check specification of
 [chapter 06](06-protocol-definitions.md) ends with a final query and decides the claim itself.
 
@@ -45,8 +45,8 @@ port a protocol.
 
 1. **Efficient Sumcheck and legacy correspondence.** Optimize the Boolean multilinear case using
    CompPoly evaluation tables, with proved message/update algorithms and separately stated costs.
-   The computable general prover alone makes no efficiency claim. Relate the relative Sumcheck
-   `(Sumcheck.Relative.oracleSummand R deg).chain`
+   The computable general prover alone makes no efficiency claim. Relate the Sumcheck
+   `(Sumcheck.oracleSummand R deg).chain`
    ([D13](interaction-rebuild/D13-choreo.md), [D14](interaction-rebuild/D14-sumcheck-summands.md))
    to the legacy Sumcheck, so that the complete legacy-layer and interaction-layer security games
    are related; do not treat the interaction-layer result as silently proving the legacy
@@ -111,12 +111,12 @@ written, stated and proved; the migration order of the previous section is separ
      `i : Fin k`.
 2. **Sum-check review surface.** `Sumcheck/Spec.lean`, `Statements.lean` and `Proofs/`, with
    statement pinning (`#guard_msgs`) and an axiom check in `ArkLibTest`, and a CI check that no
-   `Spec.lean` imports `Proofs/`. The relative Sum-check stays as the compositional view, with
+   `Spec.lean` imports `Proofs/`. The Sum-check stays as the compositional view, with
    the same layout. Acceptance:
    - `Spec.lean` states the protocol, and `Statements.lean` states its read-back theorems and
      its security theorems.
    - The proofs of completeness, round-by-round soundness and soundness go directly by rounds,
-     not by transfer from the relative Sum-check.
+     not by transfer from the Sum-check.
      Knowledge soundness is a corollary for the relation with witness `Unit`, from
      `OracleVerifier.rbrKnowledgeSoundnessOfNodes_of_rbrSoundness`
      (`Security/RoundByRound/KnowledgeOfSoundness.lean`, described in
@@ -139,8 +139,8 @@ written, stated and proved; the migration order of the previous section is separ
    notions) and the composition statements from their proofs. Acceptance: a reviewer of a
    protocol's statements needs to read only the model files of the interaction layer.
 6. **The connection of the two Sum-check views.** A theorem that connects the main and the
-   relative Sum-check. Acceptance: the theorem relates the state at each round boundary of the
-   main specification to the state of the relative Sum-check, as
+   Sum-check. Acceptance: the theorem relates the state at each round boundary of the
+   main specification to the state of the Sum-check, as
    [chapter 06](06-protocol-definitions.md#several-views-of-one-protocol) describes, and lives in
    the main specification's `Proofs/`.
 
@@ -214,12 +214,12 @@ Current native clients are acceptance fixtures. The measured straight-line theor
 (`Verifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness`, its oracle and
 Choreo forms) bound the stage programs by one common step bound per move. Two pieces are intended,
 not existing. An end-to-end measured theorem for FRI needs the measured instantiation of FRI's
-interaction-layer round-by-round knowledge soundness (`Fri.Choreo.fri_rbrKnowledgeSoundness`,
+interaction-layer round-by-round knowledge soundness (`Fri.fri_rbrKnowledgeSoundness`,
 which exists) and its stage programs. A measured form of
 `Choreo.srKnowledgeSoundness_of_rbrKnowledgeSoundness` needs a named plain image of the supplied
 oracle state function, with its local bound, and a lemma that transports `extractAlong` from the
 plain image to the oracle function at `p.ofPlainTranscript tr`. Today
-`OracleProtocol.rbrKnowledgeSoundness_toPlain_iff` builds that image inside an existential proof,
+`OracleProtocolSpec.rbrKnowledgeSoundness_toPlain_iff` builds that image inside an existential proof,
 from the private helpers `stepOfPlain` and `leafOfPlain`. The cost proof can then run the original
 oracle stage programs at `p.ofPlainTranscript tr`, with no transport of measured stages. The world
 and sampler facts are already public (`OracleVerifier.toPlain_validAcceptance_iff_ofPlainTranscript`,

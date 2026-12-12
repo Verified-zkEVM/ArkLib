@@ -23,9 +23,9 @@ extractor receives the same transcript and the prover's relabelled challenge log
 
 namespace Interactive.Legacy
 
-open PFunctor.FreeM OracleComp OracleSpec ProtocolSpec
+open PFunctor.FreeM OracleComp OracleSpec _root_.ProtocolSpec
 
-variable {StmtIn T W Salt : Type} {n : ℕ} {pSpec : ProtocolSpec n}
+variable {StmtIn T W Salt : Type} {n : ℕ} {pSpec : _root_.ProtocolSpec n}
 
 local notation "Tree" => saltedProtocol Salt pSpec
 local notation "LegacySpec" => srVerifierMessageOracle (StmtIn × Salt) pSpec

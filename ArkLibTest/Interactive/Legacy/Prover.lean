@@ -10,12 +10,12 @@ function fills the matching slot of the interaction-layer prover, and the embedd
 decides with legacy `verify` on the decoded transcript. -/
 
 open PFunctor PFunctor.FreeM OracleComp OracleSpec Interactive Interaction Interaction.TwoParty.Lens
-  ProtocolSpec
+  _root_.ProtocolSpec
 
 namespace Interactive.Legacy.Tests
 
 /-- A message, a challenge, then a second message. -/
-def twoWay : ProtocolSpec 3 := ⟨!v[.P_to_V, .V_to_P, .P_to_V], !v[Nat, Bool, Nat]⟩
+def twoWay : _root_.ProtocolSpec 3 := ⟨!v[.P_to_V, .V_to_P, .P_to_V], !v[Nat, Bool, Nat]⟩
 
 /-- A legacy prover with a counter state: it sends its state, keeps or resets it on the
 challenge, sends it again, and outputs it as statement and witness. -/

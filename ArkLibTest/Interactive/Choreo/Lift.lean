@@ -43,15 +43,17 @@ open Choreo.BasicTests
 /-! ### 1. A lifted script in a block -/
 
 /-- The protocol of the inner script: one public message. -/
-abbrev msgProto : OracleProtocol := OracleProtocol.message ℕ fun _ => OracleProtocol.done
+abbrev msgProtocolSpec : OracleProtocolSpec :=
+    OracleProtocolSpec.message ℕ fun _ => OracleProtocolSpec.done
 
 /-- The protocol of the outer script: the inner protocol, then the empty tail. -/
-abbrev outerProto : OracleProtocol := FreeM.append msgProto fun _ => OracleProtocol.done
+abbrev outerProtocolSpec : OracleProtocolSpec :=
+    FreeM.append msgProtocolSpec fun _ => OracleProtocolSpec.done
 
 /-- The inner script, on the claim `t` and the witness `a`. The prover sends `t + a`, the verifier
 checks that the message is at least `t`, and both output the message. The final witness is
 `a + 1`. -/
-def inner : OracleScript ℕ .empty ℕ .empty msgProto ℕ ℕ :=
+def inner : OracleScript ℕ .empty ℕ .empty msgProtocolSpec ℕ ℕ :=
   protocol
     input t, witness a
     prover sends g : ℕ := t + a
@@ -68,13 +70,13 @@ def pairLift : ContextLift (ℕ × ℕ) ℕ (ℕ × ℕ) ℕ .empty .empty (ℕ 
   put _ w a' := (a', w.2)
 
 /-- The tail of the outer script outputs `(g + u, u)` and keeps the witness. -/
-def tail : OracleScript (ℕ × ℕ) .empty (ℕ × ℕ) .empty OracleProtocol.done (ℕ × ℕ) (ℕ × ℕ) :=
+def tail : OracleScript (ℕ × ℕ) .empty (ℕ × ℕ) .empty OracleProtocolSpec.done (ℕ × ℕ) (ℕ × ℕ) :=
   protocol
     input (g, u), witness w
     output (g + u, u), witness w
 
 /-- The outer script: the lifted `inner`, then `tail`. -/
-def outer : OracleScript (ℕ × ℕ) .empty (ℕ × ℕ) .empty outerProto (ℕ × ℕ) (ℕ × ℕ) :=
+def outer : OracleScript (ℕ × ℕ) .empty (ℕ × ℕ) .empty outerProtocolSpec (ℕ × ℕ) (ℕ × ℕ) :=
   protocol
     input x
     run y ← (inner).liftContext pairLift
@@ -92,14 +94,14 @@ section routing
 abbrev fnSlot : OracleSlot := ⟨ℕ → ℕ, OracleInterface.instFunction⟩
 
 /-- The protocol of `routeInner`: one oracle message `ℕ → ℕ`. -/
-abbrev routeProto : OracleProtocol :=
-  OracleProtocol.oracle (ℕ → ℕ) OracleInterface.instFunction OracleProtocol.done
+abbrev routeProtocolSpec : OracleProtocolSpec :=
+  OracleProtocolSpec.oracle (ℕ → ℕ) OracleInterface.instFunction OracleProtocolSpec.done
 
 /-- The inner script of the routing test, on the claim `t` and the input oracle `f`. The prover
 sends the oracle `g = (· + 20)`. The verifier outputs the ordered pair `(f t, g t)` and forwards
 `g`. The ordered pair tells the two answers apart: exchanging the handles of the two
 queries changes the output. -/
-def routeInner : OracleScript ℕ fnSlot.bundle (ℕ × ℕ) fnSlot.bundle routeProto :=
+def routeInner : OracleScript ℕ fnSlot.bundle (ℕ × ℕ) fnSlot.bundle routeProtocolSpec :=
   protocol
     input t, oracles f
     prover sends oracle g : ℕ → ℕ := fun z => z + 20
@@ -125,7 +127,7 @@ that names the scope `c₀` and the slot `o` of the query. The shorthand
 `verifier queries z : ℕ := G (0 : ℕ)` works here too, because the lifted script outputs the fixed
 bundle `fnSlot.bundle` (D15, section 8). -/
 def routeOuter : OracleScript ℕ (fnSlot.bundle.sum fnSlot.bundle) (((ℕ × ℕ) × ℕ) × ℕ) .empty
-    (FreeM.append routeProto fun _ => OracleProtocol.done) :=
+    (FreeM.append routeProtocolSpec fun _ => OracleProtocolSpec.done) :=
   protocol
     input x
     run y, oracles G ← (routeInner).liftContext routeLift
@@ -136,7 +138,8 @@ def routeOuter : OracleScript ℕ (fnSlot.bundle.sum fnSlot.bundle) (((ℕ × �
 inner verifier reads `f₁` (not `f₀`) and `g`. The suffix reads the emitted oracle `g`. -/
 theorem eval_routeOuter (x : ℕ) (f₀ f₁ g : ℕ → ℕ) :
     (routeOuter x).eval (f₀, f₁)
-        (Generic.Transcript.append routeProto (fun _ => OracleProtocol.done) ⟨g, ⟨⟩⟩ ⟨⟩) =
+        (Generic.Transcript.append routeProtocolSpec (fun _ => OracleProtocolSpec.done)
+          ⟨g, ⟨⟩⟩ ⟨⟩) =
       ([], (((f₁ x, g x), x), g 0), ()) :=
   rfl
 
@@ -144,7 +147,7 @@ theorem eval_routeOuter (x : ℕ) (f₀ f₁ g : ℕ → ℕ) :
 the oracle message `g`: its output statement, `none` if it rejects. -/
 def routeVerify (x : ℕ) (g : ℕ → ℕ) : Option (((ℕ × ℕ) × ℕ) × ℕ) :=
   ((oracleVerifier routeOuter).decisionOn (x, (fun q => 1000 + q, fun q => 100 + q))
-    (Generic.Transcript.append routeProto (fun _ => OracleProtocol.done) ⟨g, ⟨⟩⟩ ⟨⟩)).map
+    (Generic.Transcript.append routeProtocolSpec (fun _ => OracleProtocolSpec.done) ⟨g, ⟨⟩⟩ ⟨⟩)).map
     Prod.fst
 
 -- The three sources have distinct values. On `x = 7` and `g = (· + 20)`: `f₁ 7 = 107` (`f₀ 7`
@@ -155,7 +158,8 @@ def routeVerify (x : ℕ) (g : ℕ → ℕ) : Option (((ℕ × ℕ) × ℕ) × �
 
 /-- The challenge handler of the routing protocol, which has no challenges. -/
 def routeChallenges : QueryImpl
-    (challengeSpec oracleRoles (FreeM.append routeProto fun _ => OracleProtocol.done)) Id where
+    (challengeSpec oracleRoles
+      (FreeM.append routeProtocolSpec fun _ => OracleProtocolSpec.done)) Id where
   toFun
   | ⟨.inl _, h⟩ => nomatch h
   | ⟨.inr ⟨_, n⟩, _⟩ => n.elim
@@ -178,7 +182,7 @@ end routing
 /-- On the message `g`, the outer script checks `t ≤ g` and outputs `(g + u, u)`. -/
 theorem eval_outer (t u g : ℕ) :
     (outer (t, u)).eval ()
-        (Generic.Transcript.append msgProto (fun _ => OracleProtocol.done) ⟨g, ⟨⟩⟩ ⟨⟩) =
+        (Generic.Transcript.append msgProtocolSpec (fun _ => OracleProtocolSpec.done) ⟨g, ⟨⟩⟩ ⟨⟩) =
       ([⟨"ge", decide (t ≤ g)⟩], (g + u, u), ()) :=
   rfl
 
@@ -213,7 +217,7 @@ theorem outer_perfectlyComplete : PerfectlyComplete outer carried carried := by
     tail_perfectlyComplete
 
 /-- The oracle reduction of the outer script is complete with error `0`. -/
-example (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles outerProto)) :
+example (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles outerProtocolSpec)) :
     (oracleReduction outer).completeness oracle carried carried 0 :=
   outer_perfectlyComplete.completeness oracle
 
@@ -226,15 +230,17 @@ script is round-by-round sound from the outer statements whose claim is in `inne
 example {innerLang : Set (ℕ × OracleBundle.empty.Data)}
     {innerOut : Set (OracleVerifier.Output ℕ .empty)}
     {outLang : Set (OracleVerifier.Output (ℕ × ℕ) .empty)}
-    {draw₂ : QueryImpl (challengeSpec oracleRoles OracleProtocol.done) ProbComp}
-    {draw : QueryImpl (challengeSpec oracleRoles msgProto) ProbComp}
-    {ε : ChallengeNode oracleRoles msgProto → ℝ≥0∞}
-    {ε₂ : ChallengeNode oracleRoles OracleProtocol.done → ℝ≥0∞}
+    {draw₂ : QueryImpl (challengeSpec oracleRoles OracleProtocolSpec.done) ProbComp}
+    {draw : QueryImpl (challengeSpec oracleRoles msgProtocolSpec) ProbComp}
+    {ε : ChallengeNode oracleRoles msgProtocolSpec → ℝ≥0∞}
+    {ε₂ : ChallengeNode oracleRoles OracleProtocolSpec.done → ℝ≥0∞}
     (h₁ : (oracleVerifier inner).rbrSoundness innerLang innerOut draw ε)
     (h₂ : (oracleVerifier tail).rbrSoundness {o | (o.1.1, o.2) ∈ innerOut} outLang draw₂ ε₂) :
     (oracleVerifier outer).rbrSoundness {z | (z.1.1, z.2) ∈ innerLang} outLang
-      ⟨combineDraw oracleRoles msgProto (fun _ => OracleProtocol.done) draw fun _ => draw₂⟩
-      (combineDraw (m := fun _ => ℝ≥0∞) oracleRoles msgProto (fun _ => OracleProtocol.done) ε
+      ⟨combineDraw oracleRoles msgProtocolSpec (fun _ => OracleProtocolSpec.done) draw fun _ =>
+        draw₂⟩
+      (combineDraw (m := fun _ => ℝ≥0∞) oracleRoles msgProtocolSpec
+        (fun _ => OracleProtocolSpec.done) ε
         fun _ => ε₂) := by
   rw [outer_eq]
   exact rbrSoundness_bind _ _
@@ -242,8 +248,8 @@ example {innerLang : Set (ℕ × OracleBundle.empty.Data)}
 
 /-! ### 6. Runs -/
 
-/-- The challenge handler of `outerProto`, which has no challenges. -/
-def outerChallenges : QueryImpl (challengeSpec oracleRoles outerProto) Id where
+/-- The challenge handler of `outerProtocolSpec`, which has no challenges. -/
+def outerChallenges : QueryImpl (challengeSpec oracleRoles outerProtocolSpec) Id where
   toFun
   | ⟨.inl _, h⟩ => nomatch h
   | ⟨.inr ⟨_, n⟩, _⟩ => n.elim
@@ -266,7 +272,8 @@ def runOuter (t u a b : ℕ) : ℕ × (ℕ × ℕ) × (ℕ × ℕ) × Option (�
 statement, `none` if it rejects. -/
 def verifyOuter (t u g : ℕ) : Option (ℕ × ℕ) :=
   ((oracleVerifier outer).decisionOn ((t, u), ())
-    (Generic.Transcript.append msgProto (fun _ => OracleProtocol.done) ⟨g, ⟨⟩⟩ ⟨⟩)).map Prod.fst
+    (Generic.Transcript.append msgProtocolSpec (fun _ => OracleProtocolSpec.done) ⟨g, ⟨⟩⟩
+      ⟨⟩)).map Prod.fst
 
 -- The verifier accepts the message `8 ≥ 3` and rejects the message `2 < 3`.
 /-- info: true -/

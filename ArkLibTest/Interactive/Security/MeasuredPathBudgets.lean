@@ -53,12 +53,12 @@ theorem recorded_addProgram {A : Type} (view : A → Nat × Nat) (input : A) :
     recorded (addProgram view) input = ((view input).1 + (view input).2, 1) := rfl
 
 /-- Whether a cursor is the root. -/
-def isRoot {protocol t : Protocol} : Cursor.Spine protocol t → Bool
+def isRoot {protocol t : ProtocolSpec} : Cursor.Spine protocol t → Bool
   | .root _ => true
   | .down _ _ => false
 
 /-- A cursor extended by one move is not the root. -/
-@[simp] theorem isRoot_comp {protocol t u : Protocol} (pathPrefix : Cursor.Spine protocol t)
+@[simp] theorem isRoot_comp {protocol t u : ProtocolSpec} (pathPrefix : Cursor.Spine protocol t)
     (tail : Cursor.Spine t u) (h : isRoot tail = false) : isRoot (pathPrefix.comp tail)
       = false := by
   cases pathPrefix with
@@ -68,7 +68,7 @@ def isRoot {protocol t : Protocol} : Cursor.Spine protocol t → Bool
 /-- A state function with natural-number witnesses at every prefix and natural-number output
 witnesses at every transcript, given step maps and identity root and leaf maps. Every state
 holds. -/
-def natState (protocol : Protocol) (step : ∀ {a next}, Cursor.Spine protocol (.liftBind a next)
+def natState (protocol : ProtocolSpec) (step : ∀ {a next}, Cursor.Spine protocol (.liftBind a next)
     → Nat → Nat) :
     KnowledgeStateFunction plainRoles protocol Unit (fun _ _ => Nat) (fun _ => Nat)
       (fun _ _
@@ -102,12 +102,12 @@ theorem countProgram_budget_le {A : Type} (g : A → Nat) :
   | false => le_rfl
 
 /-- A chain with one unit message per requested step. -/
-def chain : Nat → Protocol
+def chain : Nat → ProtocolSpec
   | 0 => .pure ⟨⟩
   | n + 1 => .liftBind (.message Unit) (fun _ => chain n)
 
 /-- The first message chooses the remaining depth. -/
-def deep : Protocol := .liftBind (.message Nat) chain
+def deep : ProtocolSpec := .liftBind (.message Nat) chain
 
 /-- Every chain message adds one. -/
 def chainState (n : Nat) := natState (chain n) (fun _ w => w + 1)
@@ -254,21 +254,21 @@ example (tr : Transcript deep) :
 -- Disposition MP-142.
 /-- On the empty protocol, stages with zero root and leaf bounds cost nothing. -/
 example {StmtIn : Type} {WitIn : StmtIn → Type} {W : StmtIn → Transcript
-    (.pure ⟨⟩ : Protocol) → Type}
+    (.pure ⟨⟩ : ProtocolSpec) → Type}
     {relIn : (stmt : StmtIn) → WitIn stmt → Prop}
-    {validOutput : (stmt : StmtIn) → (tr : Transcript (.pure ⟨⟩ : Protocol))
+    {validOutput : (stmt : StmtIn) → (tr : Transcript (.pure ⟨⟩ : ProtocolSpec))
       → W stmt tr →
       Prop}
-    (F : KnowledgeStateFunction plainRoles (.pure ⟨⟩ : Protocol) StmtIn W WitIn relIn
+    (F : KnowledgeStateFunction plainRoles (.pure ⟨⟩ : ProtocolSpec) StmtIn W WitIn relIn
       validOutput)
     (stages : F.MeasuredStages Nat) {stepBound : Nat} (h : stages.BudgetAtMost 0 stepBound 0)
-    (stmt : StmtIn) (tr : Transcript (.pure ⟨⟩ : Protocol)) :
+    (stmt : StmtIn) (tr : Transcript (.pure ⟨⟩ : ProtocolSpec)) :
     (stages.programAlong stmt tr).program.CostAtMost 0 := by
   simpa [completeSpine, Cursor.Spine.length] using stages.programAlong_costAtMost_nsmul h stmt tr
 
 -- Disposition MP-149.
 /-- The empty transcript has length zero. -/
-example (tr : Transcript (.pure ⟨⟩ : Protocol)) :
+example (tr : Transcript (.pure ⟨⟩ : ProtocolSpec)) :
     (completeSpine plainRoles tr).length = 0 := rfl
 
 -- Disposition MP-152.
@@ -285,7 +285,7 @@ example :
   decide
 
 /-- On the empty protocol, the leaf map doubles and the root map increments. -/
-def endpointState : KnowledgeStateFunction plainRoles (.pure ⟨⟩ : Protocol) Unit
+def endpointState : KnowledgeStateFunction plainRoles (.pure ⟨⟩ : ProtocolSpec) Unit
     (fun _ _ => Nat) (fun _ => Nat) (fun _ _ => True) (fun _ _ _ => True) where
   Witness _ {_} _ _ := Nat
   toFun _ {_} _ _ _ := True
@@ -329,7 +329,7 @@ example :
   decide
 
 /-- Three unit messages. -/
-def orderedProtocol : Protocol :=
+def orderedProtocolSpec : ProtocolSpec :=
   .liftBind (.message Unit) fun _ => .liftBind (.message Unit) fun _ =>
     .liftBind (.message Unit) fun _ => .pure ⟨⟩
 
@@ -349,7 +349,8 @@ def orderedProgram {A : Type} (g : A → Nat) :
       addProgram_costAtMost_one _⟩
 
 /-- The state function whose step at depth `k` is `orderedMap k`. -/
-def orderedState := natState orderedProtocol (fun pathPrefix w => orderedMap pathPrefix.length w)
+def orderedState := natState orderedProtocolSpec
+    (fun pathPrefix w => orderedMap pathPrefix.length w)
 
 /-- The stage programs of `orderedState`. -/
 def orderedStages : orderedState.MeasuredStages Nat where
@@ -359,8 +360,8 @@ def orderedStages : orderedState.MeasuredStages Nat where
     pathPrefix.length
   leaf _ _ _ := BudgetedProgram.ofFun _
 
-/-- The transcript of `orderedProtocol`. -/
-def orderedPath : Transcript orderedProtocol := ⟨(), (), (), ⟨⟩⟩
+/-- The transcript of `orderedProtocolSpec`. -/
+def orderedPath : Transcript orderedProtocolSpec := ⟨(), (), (), ⟨⟩⟩
 
 /-- The extracted witness and recorded cost of the ordered extraction. -/
 def orderedObservation (w : Nat) : Option Nat × Nat :=

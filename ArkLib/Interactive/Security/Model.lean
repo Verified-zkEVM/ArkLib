@@ -218,7 +218,7 @@ theorem reassocRight_run {ι : Type} {ambient : OracleSpec ι} {P : PFunctor.{uA
 /-- Lifting the verifier and reassociating the resulting run gives the same coin-aware run. -/
 theorem Verifier.runWithCoins_eq_reassocRight {ι κ : Type}
     {verifierSpec : OracleSpec ι} {ambient : OracleSpec κ}
-    {protocol : Protocol} {StmtIn : Type} {StmtOut : Type} {ProverOut : Transcript
+    {protocol : ProtocolSpec} {StmtIn : Type} {StmtOut : Type} {ProverOut : Transcript
       protocol → Type}
     (V : Verifier verifierSpec protocol StmtIn StmtOut) (stmt : StmtIn) (p : ProverStrategy
       (unifSpec + ambient) protocol ProverOut)
@@ -273,7 +273,7 @@ theorem liftComp_run_liftProver {ι : Type} {ambient : OracleSpec ι} {P : PFunc
 
 /-- Giving a prover access to an unused coin slot preserves the program and its query order. -/
 theorem Verifier.runWithCoins_liftProver {ι : Type} {ambient : OracleSpec ι}
-    {protocol : Protocol} {StmtIn : Type} {StmtOut : Type} {ProverOut : Transcript
+    {protocol : ProtocolSpec} {StmtIn : Type} {StmtOut : Type} {ProverOut : Transcript
       protocol → Type}
     (V : Verifier ambient protocol StmtIn StmtOut) (stmt : StmtIn) (p : ProverStrategy ambient
       protocol ProverOut) :
@@ -293,7 +293,7 @@ theorem Verifier.runWithCoins_liftProver {ι : Type} {ambient : OracleSpec ι}
 /-- For a prover that uses only world queries, the coin-slot experiment equals the game that
 interprets `V.run` with `oracle.impl` from the same initial state distribution. -/
 theorem Verifier.experiment_runWithCoins_liftProver {ι : Type} {ambient : OracleSpec ι}
-    {protocol : Protocol} {StmtIn : Type} {StmtOut : Type} {ProverOut : Transcript
+    {protocol : ProtocolSpec} {StmtIn : Type} {StmtOut : Type} {ProverOut : Transcript
       protocol → Type}
     (V : Verifier ambient protocol StmtIn StmtOut) (stmt : StmtIn) (p : ProverStrategy ambient
       protocol ProverOut)
@@ -311,7 +311,7 @@ The verifier reaches the world through a lawful inclusion that sends distinct qu
 distinct world queries. -/
 noncomputable def Verifier.classicalModel {ι : Type} {ambient : OracleSpec ι}
     {κ : Type} {verifierSpec : OracleSpec κ}
-    {protocol' : Protocol} {StmtIn : Type} {StmtOut : Type} {ProverOut :
+    {protocol' : ProtocolSpec} {StmtIn : Type} {StmtOut : Type} {ProverOut :
       Transcript protocol' → Type}
     (V : Verifier verifierSpec protocol' StmtIn StmtOut)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol'))
@@ -335,7 +335,7 @@ tags each prover with that input and takes its outcome distribution from `V.run`
 only the input oracles and the oracle messages, which the run answers from the input data and
 the transcript. -/
 noncomputable def OracleVerifier.classicalModel
-    {protocol : OracleProtocol} {StmtIn : Type} {StmtOut : Type}
+    {protocol : OracleProtocolSpec} {StmtIn : Type} {StmtOut : Type}
     {inputOracles : OracleBundle}
     {outputOracles : OracleBundle}
     {ProverOut : OracleTranscript protocol → Type}

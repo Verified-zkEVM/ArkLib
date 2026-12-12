@@ -14,7 +14,7 @@ open PFunctor PFunctor.FreeM Interactive Interaction Interaction.TwoParty.Lens O
 
 namespace Interactive.CompositionTests
 
-abbrev done : Protocol := .pure ⟨⟩
+abbrev done : ProtocolSpec := .pure ⟨⟩
 abbrev ambient : OracleSpec Nat := Nat →ₒ PUnit
 
 def firstProver : ProverStrategy ambient done (fun _ => PUnit) := do
@@ -93,7 +93,7 @@ run_cmd do
 
 /-! Routing a suffix decision through both its input oracle and its own message oracle. -/
 
-abbrev twoStages : OracleProtocol := tree.append (fun _ => tree)
+abbrev twoStages : OracleProtocolSpec := tree.append (fun _ => tree)
 
 /-- The prefix output is either its own message or a virtual oracle computed from it. -/
 abbrev PrefixOutput :=

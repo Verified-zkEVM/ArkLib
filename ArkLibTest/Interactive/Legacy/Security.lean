@@ -12,7 +12,7 @@ through the soundness and knowledge-soundness transfers, and the legacy transcri
 full prefix with the round-by-round transfers. -/
 
 open PFunctor PFunctor.FreeM OracleComp OracleSpec Interactive Interaction Interaction.TwoParty.Lens
-  ProtocolSpec MeasureTheory
+  _root_.ProtocolSpec MeasureTheory
 open scoped NNReal
 
 namespace Interactive.Legacy.SecurityTests
@@ -23,7 +23,7 @@ open Interactive.Legacy.ExecutionTests
 example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle unifSpec []ₒ)
     (relIn : Set (Nat × Nat)) (relOut : Set (Nat × Nat)) (ε : ℝ≥0) :
     (embedReduction counterReduction).completeness
-        (world.prod (.ofStateless (plainChallengeImpl ProtocolSpec.challengeQueryImpl)))
+        (world.prod (.ofStateless (plainChallengeImpl _root_.ProtocolSpec.challengeQueryImpl)))
         relIn relOut ε ↔
       counterReduction.completeness world.init world.impl relIn relOut ε :=
   completeness_iff world counterReduction relIn relOut ε
@@ -80,7 +80,8 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle uni
     (stmt : Nat) (hstmt : stmt ∉ langIn) :
     letI : MeasurableSpace
       (Outcome plainRoles (protocol twoWay) (fun _ => Bool) Nat) := ⊤
-    𝒟[(world.prod (.ofStateless (plainChallengeImpl ProtocolSpec.challengeQueryImpl))).experiment
+    𝒟[(world.prod (.ofStateless (plainChallengeImpl
+      _root_.ProtocolSpec.challengeQueryImpl))).experiment
         ((embedVerifier lastIfTrue).runWithCoins stmt cheat)]
       {⟨_, _, decision⟩ | ∃ t, decision = some t ∧ t ∈ langOut} ≤ ε := by
   have hs := (soundness_iff world lastIfTrue langIn langOut ε).mpr h
@@ -95,7 +96,8 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle uni
     (stmt : Nat) (hstmt : stmt ∉ langIn) :
     letI : MeasurableSpace
       (Outcome plainRoles (protocol twoWay) (fun _ => Bool) Nat) := ⊤
-    𝒟[(world.prod (.ofStateless (plainChallengeImpl ProtocolSpec.challengeQueryImpl))).experiment
+    𝒟[(world.prod (.ofStateless (plainChallengeImpl
+      _root_.ProtocolSpec.challengeQueryImpl))).experiment
         ((embedVerifier lastIfTrue).runWithCoins stmt cheat)]
       {⟨_, _, decision⟩ | ∃ t, decision = some t ∧ t ∈ langOut} ≤ ε := by
   have hs := soundness_of_legacy world lastIfTrue h
@@ -138,7 +140,7 @@ example :
 example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle unifSpec []ₒ)
     (langIn langOut : Set Nat) (ε : ℝ≥0)
     (h : (embedVerifier lastIfTrue).soundness
-      (world.prod (.ofStateless (plainChallengeImpl ProtocolSpec.challengeQueryImpl)))
+      (world.prod (.ofStateless (plainChallengeImpl _root_.ProtocolSpec.challengeQueryImpl)))
       langIn langOut ε) :
     (lastIfTrue.liftOracles (targetSpec := unifSpec + []ₒ)).soundness
       world.init world.withImports.impl langIn langOut ε :=
@@ -193,7 +195,7 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle uni
       world.init world.withImports.impl relIn relOut (combinedExtractor firstMessage) ε)
     (stmt : Nat) :
     (classicalStraightLine (ProverOut := fun _ => Nat × Nat) Nat (embedVerifier lastIfTrue)
-        (world.prod (.ofStateless (plainChallengeImpl ProtocolSpec.challengeQueryImpl)))
+        (world.prod (.ofStateless (plainChallengeImpl _root_.ProtocolSpec.challengeQueryImpl)))
         knowledgeOutputDecoder).experiment
       (liftExtractor firstMessage) ⟨stmt, cheatK⟩
       {z | (knowledgeOutputDecoder (pSpec := twoWay)).judgement.valid relOut z.2.1 ∧
@@ -211,7 +213,7 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle uni
       firstMessageCoinFree ε)
     (stmt : Nat) :
     (classicalStraightLine (ProverOut := fun _ => Nat × Nat) Nat (embedVerifier lastIfTrue)
-        (world.prod (.ofStateless (plainChallengeImpl ProtocolSpec.challengeQueryImpl)))
+        (world.prod (.ofStateless (plainChallengeImpl _root_.ProtocolSpec.challengeQueryImpl)))
         knowledgeOutputDecoder).experiment
       (liftExtractor firstMessageCoinFree.withCoins) ⟨stmt, cheatK⟩
       {z | (knowledgeOutputDecoder (pSpec := twoWay)).judgement.valid relOut z.2.1 ∧
@@ -222,7 +224,8 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (world : StatefulOracle uni
 def coreKnowledge (samples : ∀ i, SampleableType (twoWay.Challenge i))
     (world : StatefulOracle unifSpec []ₒ) (relIn relOut : Set (Nat × Nat)) (ε : ℝ≥0) : Prop :=
   letI := samples
-  let oracle := world.prod (.ofStateless (plainChallengeImpl ProtocolSpec.challengeQueryImpl))
+  let oracle := world.prod (.ofStateless
+    (plainChallengeImpl _root_.ProtocolSpec.challengeQueryImpl))
   (embedVerifier lastIfTrue).classicalKnowledgeSoundness oracle relIn relOut
     knowledgeOutputDecoder ε
 
@@ -246,7 +249,8 @@ def afterFirst :=
 /-- After the first message `42`, the legacy prefix is at round `1` and records `42`. -/
 example : (legacyPrefix _ afterFirst).1 = 1 ∧
     (show Nat from
-      (show ProtocolSpec.Transcript 1 twoWay from (legacyPrefix _ afterFirst).2) ⟨0, by decide⟩) =
+      (show _root_.ProtocolSpec.Transcript 1 twoWay from (legacyPrefix _ afterFirst).2)
+      ⟨0, by decide⟩) =
         42 :=
   ⟨rfl, rfl⟩
 
@@ -261,7 +265,7 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (impl : QueryImpl []ₒ (St
     (langIn langOut : Set Nat) (ε : twoWay.ChallengeIdx → ℝ≥0)
     (h : lastIfTrue.rbrSoundness (pure ()) impl langIn langOut ε) :
     (embedVerifier lastIfTrue).rbrSoundness impl langIn langOut
-      (plainChallengeImpl ProtocolSpec.challengeQueryImpl)
+      (plainChallengeImpl _root_.ProtocolSpec.challengeQueryImpl)
       (fun c => ε (challengeRound 0 3 (Nat.zero_add 3) c)) :=
   embedVerifier_rbrSoundness (pure ()) impl lastIfTrue langIn langOut ε
     (StateTerminalCertificate.of_support_init fun _ => by simp) h
@@ -272,7 +276,7 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (init : ProbComp Unit)
     (impl : QueryImpl []ₒ (StateT Unit ProbComp)) (langIn langOut : Set Nat)
     (ε : twoWay.ChallengeIdx → ℝ≥0)
     (h : (embedVerifier lastIfTrue).rbrSoundness impl langIn langOut
-      (plainChallengeImpl ProtocolSpec.challengeQueryImpl)
+      (plainChallengeImpl _root_.ProtocolSpec.challengeQueryImpl)
       (fun c => ε (challengeRound 0 3 (Nat.zero_add 3) c))) :
     lastIfTrue.rbrSoundness init impl langIn langOut ε :=
   rbrSoundness_of_embedVerifier init impl lastIfTrue langIn langOut ε h
@@ -283,7 +287,7 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (impl : QueryImpl []ₒ (St
     (relIn relOut : Set (Nat × Nat)) (ε : twoWay.ChallengeIdx → ℝ≥0) :
     Verifier.rbrKnowledgeSoundnessOfNodes (embedVerifier lastIfTrue) impl
         (fun stmt w => (stmt, w) ∈ relIn) (fun _ _ t w => (t, w) ∈ relOut)
-        (plainChallengeImpl ProtocolSpec.challengeQueryImpl)
+        (plainChallengeImpl _root_.ProtocolSpec.challengeQueryImpl)
         (fun c => ε (challengeRound 0 3 (Nat.zero_add 3) c)) ↔
       lastIfTrue.rbrKnowledgeSoundness (pure ()) impl relIn relOut ε :=
   rbrKnowledgeSoundness_iff (pure ()) impl lastIfTrue relIn relOut ε
@@ -317,7 +321,7 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (impl : QueryImpl []ₒ (St
     (langIn langOut : Set Nat) (ε : twoWay.ChallengeIdx → ℝ≥0)
     (h : lastIfTrue.rbrSoundness (pure false) impl langIn langOut ε) :
     (embedVerifier lastIfTrue).rbrSoundness impl langIn langOut
-      (plainChallengeImpl ProtocolSpec.challengeQueryImpl)
+      (plainChallengeImpl _root_.ProtocolSpec.challengeQueryImpl)
       (fun c => ε (challengeRound 0 3 (Nat.zero_add 3) c)) :=
   embedVerifier_rbrSoundness (pure false) impl lastIfTrue langIn langOut ε
     (StateTerminalCertificate.of_guarded lastIfTrueGuarded) h
@@ -328,7 +332,7 @@ example [∀ i, SampleableType (twoWay.Challenge i)] (impl : QueryImpl []ₒ (St
     (relIn relOut : Set (Nat × Nat)) (ε : twoWay.ChallengeIdx → ℝ≥0) :
     Verifier.rbrKnowledgeSoundnessOfNodes (embedVerifier lastIfTrue) impl
         (fun stmt w => (stmt, w) ∈ relIn) (fun _ _ t w => (t, w) ∈ relOut)
-        (plainChallengeImpl ProtocolSpec.challengeQueryImpl)
+        (plainChallengeImpl _root_.ProtocolSpec.challengeQueryImpl)
         (fun c => ε (challengeRound 0 3 (Nat.zero_add 3) c)) ↔
       lastIfTrue.rbrKnowledgeSoundness (pure false) impl relIn relOut ε :=
   rbrKnowledgeSoundness_iff (pure false) impl lastIfTrue relIn relOut ε

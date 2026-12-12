@@ -44,8 +44,8 @@ verifier checks "quotient"
 
 ## Main definitions
 
-* `Plonk.plonkAfterWitnessProtocol ix`, `Plonk.plonkProtocol ix`: the shapes of the block after
-  line 1 and of the whole block.
+* `Plonk.plonkAfterWitnessProtocolSpec ix`, `Plonk.plonkProtocolSpec ix`: the protocol specs of the
+  block after line 1 and of the whole block.
 * `Plonk.plonkAfterWitness ix`: lines 2 to 5, from the claim after round 1.
 * `Plonk.plonk ix`: the whole block.
 * `Plonk.plonkTranscript`: a full transcript from its messages `a, (β, γ), Z, α, t, ζ`.
@@ -84,26 +84,27 @@ open CompPoly Interactive Interactive.Choreo Interaction PFunctor FreeM
 
 variable {F : Type} [Field F] [DecidableEq F] (ix : Index F)
 
-/-! ### The shapes -/
+/-! ### The protocol specs -/
 
 /-- **The quotient oracle** of PLONK: a polynomial of degree less than `4 (N - 1) - |H| + 1`,
 the type of the zero test's oracle for a batch of degree at most `4 (N - 1)` on `H`. -/
 abbrev QuotientPoly : Type :=
   CPolynomial.DegreeLT F (4 * (ix.N - 1) - ix.subgroupDomain.points.card + 1)
 
-/-- **The shape of PLONK after round 1**: the challenge `(β, γ)`, the accumulator oracle `Z`, the
-challenge `α`, then the quotient oracle `t` and the challenge `ζ`. -/
-abbrev plonkAfterWitnessProtocol : OracleProtocol :=
-  FreeM.append (OracleProtocol.challenge (F × F) .done) fun _ =>
-    FreeM.append (VanishingCheck.Univariate.grandProductProtocol F ix.N) fun _ =>
-      FreeM.append (OracleProtocol.challenge F .done) fun _ =>
-        VanishingCheck.Univariate.zeroTestProtocol F ix.subgroupDomain (4 * (ix.N - 1))
+/-- **The protocol spec of PLONK after round 1**: the challenge `(β, γ)`, the accumulator oracle
+`Z`, the challenge `α`, then the quotient oracle `t` and the challenge `ζ`. -/
+abbrev plonkAfterWitnessProtocolSpec : OracleProtocolSpec :=
+  FreeM.append (OracleProtocolSpec.challenge (F × F) .done) fun _ =>
+    FreeM.append (VanishingCheck.Univariate.grandProductProtocolSpec F ix.N) fun _ =>
+      FreeM.append (OracleProtocolSpec.challenge F .done) fun _ =>
+        VanishingCheck.Univariate.zeroTestProtocolSpec F ix.subgroupDomain (4 * (ix.N - 1))
 
-/-- **The shape of PLONK**: the wire table as an oracle message, then
-`plonkAfterWitnessProtocol ix`. -/
-abbrev plonkProtocol : OracleProtocol :=
-  FreeM.append (OracleProtocol.oracle (Wires ix) (wireInterface ix) OracleProtocol.done) fun _ =>
-    plonkAfterWitnessProtocol ix
+/-- **The protocol spec of PLONK**: the wire table as an oracle message, then
+`plonkAfterWitnessProtocolSpec ix`. -/
+abbrev plonkProtocolSpec : OracleProtocolSpec :=
+  FreeM.append (OracleProtocolSpec.oracle (Wires ix)
+    (wireInterface ix) OracleProtocolSpec.done) fun _ =>
+    plonkAfterWitnessProtocolSpec ix
 
 /-! ### The blocks -/
 
@@ -112,7 +113,7 @@ fingerprint draws `(β, γ)`, the grand product sends the accumulator `Z`, the p
 and the zero test sends the quotient `t`, draws `ζ` and makes the check `"quotient"`. -/
 def plonkAfterWitness :
     OracleScript (Fin ix.ℓ → F) (WireBundle ix) Unit OracleBundle.empty
-      (plonkAfterWitnessProtocol ix) :=
+      (plonkAfterWitnessProtocolSpec ix) :=
   protocol
     input x
     run copyFingerprint ix
@@ -131,7 +132,7 @@ input oracle, and the prover's witness is the wire table `a`.
 5. The prover sends the quotient `t`, the verifier draws `ζ`, makes six queries and checks the
    batched identity at `ζ` (the zero test of `Plonk.plonkBatch` on `H`). -/
 def plonk :
-    OracleScript (Fin ix.ℓ → F) OracleBundle.empty Unit OracleBundle.empty (plonkProtocol ix)
+    OracleScript (Fin ix.ℓ → F) OracleBundle.empty Unit OracleBundle.empty (plonkProtocolSpec ix)
       (Wires ix) Unit :=
   protocol
     input x
@@ -165,7 +166,7 @@ theorem plonkAfterWitness_eq_bind :
 `βγ = (β, γ)`, the accumulator `Z`, the challenge `α`, the quotient `t` and the point `ζ`. -/
 def plonkTranscript (a : Wires ix) (βγ : F × F) (Z : CPolynomial.DegreeLT F ix.N) (α : F)
     (t : QuotientPoly ix) (ζ : F) :
-    Generic.Transcript Choreo.Mode.oracle.roles (plonkProtocol ix) :=
+    Generic.Transcript Choreo.Mode.oracle.roles (plonkProtocolSpec ix) :=
   Generic.Transcript.append _ _ ⟨a, ⟨⟩⟩ <|
     Generic.Transcript.append _ _ ⟨βγ, ⟨⟩⟩ <|
       Generic.Transcript.append _ _ ⟨Z, ⟨⟩⟩ <|
@@ -177,7 +178,7 @@ variable {ix}
 After a rewrite with it, the evaluation of the second stage is a subterm that the next rewrite in
 `eval_plonk_batch` can reach. -/
 private theorem eval_bind_oracle {c : Choreo.OracleScope} {Mid Out : OracleBundle}
-    {P Q W StmtMid StmtOut : Type} {p₁ p₂ : OracleProtocol}
+    {P Q W StmtMid StmtOut : Type} {p₁ p₂ : OracleProtocolSpec}
     (s₁ : Choreo .oracle c Mid P Q StmtMid p₁)
     (s₂ : StmtMid → Choreo .oracle (.base Mid) Out Q W StmtOut p₂) (d : c.bundle.Data)
     (tr₁ : Generic.Transcript Choreo.Mode.oracle.roles p₁)

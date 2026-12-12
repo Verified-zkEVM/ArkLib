@@ -38,12 +38,12 @@ section PlainTest
 
 /-- Simple 1-round plain protocol: prover sends `a : R`, verifier sends challenge `c : R`,
 verifier checks `a + 1 = stmt` and outputs `a * c`. -/
-def plainMulProto (R : Type) : Protocol :=
-  Protocol.message R fun _ => Protocol.challenge R Protocol.done
+def plainMulProtocolSpec (R : Type) : ProtocolSpec :=
+  ProtocolSpec.message R fun _ => ProtocolSpec.challenge R ProtocolSpec.done
 
 /-- Plain choreography checking `a + 1 = stmt` and returning `a * c`. -/
 def plainMulChoreo {R : Type} [Add R] [Mul R] [One R] [DecidableEq R] (stmt : R) :
-    PlainChoreo R Unit R (plainMulProto R) :=
+    PlainChoreo R Unit R (plainMulProtocolSpec R) :=
   .plainSendDet R (fun wit => ⟨wit, ()⟩) fun a =>
   .challenge R fun c =>
   .check "witness_plus_one" (decide (a + 1 = stmt)) <|
@@ -53,7 +53,7 @@ def plainMulChoreo {R : Type} [Add R] [Mul R] [One R] [DecidableEq R] (stmt : R)
 /-- info: true -/
 #guard_msgs in
 #eval
-  let tr : Transcript (plainMulProto (ZMod 17)) := ⟨(4 : ZMod 17), ⟨(3 : ZMod 17), ⟨⟩⟩⟩
+  let tr : Transcript (plainMulProtocolSpec (ZMod 17)) := ⟨(4 : ZMod 17), ⟨(3 : ZMod 17), ⟨⟩⟩⟩
   let ev := (plainMulChoreo (5 : ZMod 17)).eval () tr
   ev.1.all VerifierCheck.holds && (ev.2.1 == (12 : ZMod 17))
 
@@ -61,7 +61,7 @@ def plainMulChoreo {R : Type} [Add R] [Mul R] [One R] [DecidableEq R] (stmt : R)
 /-- info: true -/
 #guard_msgs in
 #eval
-  let tr : Transcript (plainMulProto (ZMod 17)) := ⟨(6 : ZMod 17), ⟨(3 : ZMod 17), ⟨⟩⟩⟩
+  let tr : Transcript (plainMulProtocolSpec (ZMod 17)) := ⟨(6 : ZMod 17), ⟨(3 : ZMod 17), ⟨⟩⟩⟩
   let ev := (plainMulChoreo (5 : ZMod 17)).eval () tr
   ev.1 == [⟨"witness_plus_one", false⟩]
 
@@ -74,7 +74,7 @@ theorem plainMul_run_eq {R : Type} [Add R] [Mul R] [One R] [DecidableEq R] (stmt
 /-- The same protocol with a different honest prover: it sends `wit + wit` instead of `wit`, and
 keeps a private state of type `R` instead of `Unit`. -/
 def plainMulChoreo' {R : Type} [Add R] [Mul R] [One R] [DecidableEq R] (stmt : R) :
-    PlainChoreo R R R (plainMulProto R) :=
+    PlainChoreo R R R (plainMulProtocolSpec R) :=
   .plainSendDet R (fun wit => ⟨wit + wit, wit⟩) fun a =>
   .challenge R fun c =>
   .check "witness_plus_one" (decide (a + 1 = stmt)) <|
@@ -152,8 +152,8 @@ def sumcheckRoundScript {R : Type} [CommRing R] [DecidableEq R]
     (stmt : R × List R) :
     Interactive.Choreo .oracle (.base (mvSlot R n).bundle) (mvSlot R n).bundle Unit Unit
       (R × List R)
-      (OracleProtocol.oracle C.U C.toInterface
-        (OracleProtocol.challenge R OracleProtocol.done)) :=
+      (OracleProtocolSpec.oracle C.U C.toInterface
+        (OracleProtocolSpec.challenge R OracleProtocolSpec.done)) :=
   .sendOracle C.U C.toInterface (fun () f => pure (roundFn f stmt.2, ())) fun h_g =>
   .challenge R fun r =>
   .finish h_f.weaken do
@@ -200,8 +200,8 @@ def mlOutRel (R : Type) [CommRing R] :
 `Choreo.oracleReduction_runOutcome_eq_jointRun`. -/
 theorem sumcheckRound_perfectCompleteness {R : Type} [CommRing R] [DecidableEq R]
     (draw : QueryImpl (challengeSpec oracleRoles
-      (OracleProtocol.oracle (PolyVec R 1) (polyVecCarrier R 1).toInterface
-        (OracleProtocol.challenge R OracleProtocol.done))) ProbComp)
+      (OracleProtocolSpec.oracle (PolyVec R 1) (polyVecCarrier R 1).toInterface
+        (OracleProtocolSpec.challenge R OracleProtocolSpec.done))) ProbComp)
     (hdraw_lossless : ∀ c,
       letI : MeasurableSpace (challengeSpec oracleRoles _ c) := ⊤
       𝒟[draw c] Set.univ = 1) :
@@ -221,8 +221,8 @@ theorem sumcheckRound_perfectCompleteness {R : Type} [CommRing R] [DecidableEq R
     Interactive.Choreo.oracleReduction_runOutcome_eq_jointRun _ stmt f ()
   dsimp only [OracleReduction.completeness, completeness]
   rw [hproj]
-  let proto := OracleProtocol.oracle (PolyVec R 1) (polyVecCarrier R 1).toInterface
-    (OracleProtocol.challenge R OracleProtocol.done)
+  let proto := OracleProtocolSpec.oracle (PolyVec R 1) (polyVecCarrier R 1).toInterface
+    (OracleProtocolSpec.challenge R OracleProtocolSpec.done)
   let mkOut (r : R) :
       Outcome oracleRoles proto
         (fun _ => OracleVerifier.Output (R × List R) (mvSlot R 1).bundle × Unit)
@@ -347,7 +347,7 @@ def batchedFriBatchScript {D F : Type} [CommSemiring F] (k : ℕ) :
     Unit →
     Interactive.Choreo .oracle
       (.base (OracleBundle.indexed fun (_ : Fin k) => (wordSlot D F).bundle))
-      (wordSlot D F).bundle Unit Unit F (OracleProtocol.challenge F OracleProtocol.done) :=
+      (wordSlot D F).bundle Unit Unit F (OracleProtocolSpec.challenge F OracleProtocolSpec.done) :=
   fun () =>
     let hs : Fin k → OracleHandle (.base _) (wordSlot D F) :=
       fun i => OracleMap.component (fun _ => (wordSlot D F).bundle) i
@@ -364,7 +364,7 @@ private def friInData :
 /-- info: true -/
 #guard_msgs in
 #eval
-  let p := OracleProtocol.challenge (ZMod 17) OracleProtocol.done
+  let p := OracleProtocolSpec.challenge (ZMod 17) OracleProtocolSpec.done
   let tr : OracleTranscript p := ⟨(5 : ZMod 17), ⟨⟩⟩
   let v : ViewTranscript p := ⟨(5 : ZMod 17), ⟨⟩⟩
   let ev := (batchedFriBatchScript (D := ZMod 17) (F := ZMod 17) 2 ()).eval friInData tr
@@ -398,7 +398,7 @@ theorem sumcheckRound_erase_prover_eq {R : Type} [CommRing R] [DecidableEq R]
     Interactive.Choreo.prover
         (Interactive.Choreo.erase (sumcheckRoundScript C n roundFn (OracleMap.id _)))
         (stmt, inData) () =
-      OracleProtocol.classicalProverToPlain _
+      OracleProtocolSpec.classicalProverToPlain _
         (Interactive.Choreo.oracleProver
           (sumcheckRoundScript C n roundFn (OracleMap.id _)) stmt inData ()) :=
   Interactive.Choreo.prover_erase _ stmt inData ()
@@ -408,9 +408,9 @@ theorem sumcheckRound_erase_prover_eq {R : Type} [CommRing R] [DecidableEq R]
 #guard_msgs in
 #eval
   let s := sumcheckRoundScript (polyVecCarrier (ZMod 17) 1) 1 testRoundFn (OracleMap.id _)
-  let tr : Transcript (OracleProtocol.oracle (PolyVec (ZMod 17) 1)
+  let tr : Transcript (OracleProtocolSpec.oracle (PolyVec (ZMod 17) 1)
       (polyVecCarrier (ZMod 17) 1).toInterface
-      (OracleProtocol.challenge (ZMod 17) OracleProtocol.done)).toPlain :=
+      (OracleProtocolSpec.challenge (ZMod 17) OracleProtocolSpec.done)).toPlain :=
     ⟨testRoundFn testF [], ⟨(4 : ZMod 17), ⟨⟩⟩⟩
   let v1 := (Interactive.Choreo.oracleVerifier s).toPlain.verify ((11, []), testF) tr
   let v2 := (Interactive.Choreo.verifier (Interactive.Choreo.erase s)).verify ((11, []), testF) tr
@@ -432,14 +432,14 @@ end EraseCheck
 
 section CoverageTests
 
-example : Interactive.Choreo.Mode.Tree .plain = Protocol := rfl
-example : Interactive.Choreo.Mode.Tree .oracle = OracleProtocol := rfl
+example : Interactive.Choreo.Mode.Tree .plain = ProtocolSpec := rfl
+example : Interactive.Choreo.Mode.Tree .oracle = OracleProtocolSpec := rfl
 
 example (c : OracleScope) (α : Type) : Type 1 := VerifierComp c α
 example (m : Interactive.Choreo.Mode) (c : OracleScope) (Out : OracleBundle)
     (P Q StmtOut : Type) (p : m.Tree) : Type 1 :=
   Interactive.Choreo m c Out P Q StmtOut p
-example (P Q StmtOut : Type) (p : Protocol) : Type 1 :=
+example (P Q StmtOut : Type) (p : ProtocolSpec) : Type 1 :=
   Interactive.PlainChoreo P Q StmtOut p
 
 /-- Indexed bundle pairing `mvSlot (ZMod 17) 1` at index `0` with `OracleBundle.empty` at `1`. -/
@@ -466,10 +466,10 @@ def detUnifImpl : QueryImpl unifSpec Id where
   toFun n := pure ⟨min 3 n, Nat.lt_succ_of_le (Nat.min_le_right 3 n)⟩
 
 /-- Plain protocol tree for `plainCoinScript`. -/
-abbrev plainCoinTree : Protocol :=
-  Protocol.message ℕ fun _ =>
-    Protocol.challenge ℕ
-      (Protocol.message ℕ fun _ => Protocol.done)
+abbrev plainCoinTree : ProtocolSpec :=
+  ProtocolSpec.message ℕ fun _ =>
+    ProtocolSpec.challenge ℕ
+      (ProtocolSpec.message ℕ fun _ => ProtocolSpec.done)
 
 /-- Plain-mode script exercising `plainProverUpdate`, `plainSend`, `sendDet`, `.verifierRun`,
 `.check`, and `.challenge`. -/
@@ -527,10 +527,10 @@ abbrev richOutBundle : OracleBundle :=
   OracleBundle.of (PolyVec (ZMod 17) 1) (polyVecCarrier (ZMod 17) 1).toInterface
 
 /-- Oracle protocol tree for `richOracleScript`. -/
-abbrev richOracleTree : OracleProtocol :=
-  OracleProtocol.oracle (PolyVec (ZMod 17) 1) (polyVecCarrier (ZMod 17) 1).toInterface
-    (OracleProtocol.message (ZMod 17) fun _ =>
-      OracleProtocol.challenge (ZMod 17) OracleProtocol.done)
+abbrev richOracleTree : OracleProtocolSpec :=
+  OracleProtocolSpec.oracle (PolyVec (ZMod 17) 1) (polyVecCarrier (ZMod 17) 1).toInterface
+    (OracleProtocolSpec.message (ZMod 17) fun _ =>
+      OracleProtocolSpec.challenge (ZMod 17) OracleProtocolSpec.done)
 
 /-- Oracle script exercising `.sendOracle`, `sendDet`, `.challenge`, and `.finish`. -/
 def sendOracleSmoke (stmt : ZMod 17) :
@@ -628,8 +628,8 @@ end CoverageTests
 section PublicTest
 
 /-- The protocol of `evalPublic`: one oracle message, a function `EvalFn (ZMod 17) 1`. -/
-abbrev evalTree : OracleProtocol :=
-  OracleProtocol.oracle (EvalFn (ZMod 17) 1) inferInstance OracleProtocol.done
+abbrev evalTree : OracleProtocolSpec :=
+  OracleProtocolSpec.oracle (EvalFn (ZMod 17) 1) inferInstance OracleProtocolSpec.done
 
 /-- The verifier's final step: query the oracle message at `![0]`, check that the answer is the
 statement, and output the answer. -/

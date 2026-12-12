@@ -68,13 +68,13 @@ variable (F : Type) [Field F] [DecidableEq F] {n d : ℕ} (dom : Fin n → F)
 
 /-- The plain fold protocol: a challenge `r : F`, then a prover message
 `q : Fin (d + 1) → F`. -/
-abbrev plainFoldProto (d : ℕ) : Protocol :=
-  Protocol.challenge F (Protocol.message (Fin (d + 1) → F) fun _ => Protocol.done)
+abbrev plainFoldProtocolSpec (d : ℕ) : ProtocolSpec :=
+  ProtocolSpec.challenge F (ProtocolSpec.message (Fin (d + 1) → F) fun _ => ProtocolSpec.done)
 
 /-- The plain fold on the statement `(p₀, v₁)`: the prover holds `p₁` and sends `p₀ + r • p₁`,
 and the verifier checks `q(dom i) = p₀(dom i) + r * v₁ i` for every `i` and outputs `r`. -/
 def plainFoldChoreo (stmt : (Fin (d + 1) → F) × (Fin n → F)) :
-    PlainChoreo (Fin (d + 1) → F) Unit F (plainFoldProto F d) :=
+    PlainChoreo (Fin (d + 1) → F) Unit F (plainFoldProtocolSpec F d) :=
   .challenge F fun r =>
   .plainSendDet (Fin (d + 1) → F) (fun p₁ => ⟨stmt.1 + r • p₁, ()⟩) fun q =>
   .check "fold_eval"
@@ -87,12 +87,12 @@ def plainFoldRelIn (stmt : (Fin (d + 1) → F) × (Fin n → F)) (p₁ : Fin (d 
 
 /-- The output relation: the output witness is the polynomial the prover sent. -/
 def plainFoldRelOut (_stmt : (Fin (d + 1) → F) × (Fin n → F))
-    (tr : Transcript (plainFoldProto F d)) (_r : F) (q : Fin (d + 1) → F) : Prop :=
+    (tr : Transcript (plainFoldProtocolSpec F d)) (_r : F) (q : Fin (d + 1) → F) : Prop :=
   q = tr.2.1
 
-/-- The uniform draw at the single challenge node of `plainFoldProto`. -/
+/-- The uniform draw at the single challenge node of `plainFoldProtocolSpec`. -/
 def plainFoldDraw [SampleableType F] (d : ℕ) :
-    QueryImpl (challengeSpec plainRoles (plainFoldProto F d)) ProbComp :=
+    QueryImpl (challengeSpec plainRoles (plainFoldProtocolSpec F d)) ProbComp :=
   ⟨fun
     | ⟨.inl ⟨⟩, _⟩ => (SampleableType.selectElem : ProbComp F)
     | ⟨.inr ⟨_, .inl ⟨⟩⟩, h⟩ => nomatch h
@@ -139,15 +139,15 @@ abbrev friInHandle : OracleHandle (.base (friInSlot F).bundle) (friInSlot F) :=
 
 /-- The FRI fold protocol: a challenge `α`, an oracle message `g : F → F`, then a query point
 `z`. -/
-abbrev friFoldProto : OracleProtocol :=
-  OracleProtocol.challenge F (OracleProtocol.oracle (F → F) OracleInterface.instFunction
-    (OracleProtocol.challenge F OracleProtocol.done))
+abbrev friFoldProtocolSpec : OracleProtocolSpec :=
+  OracleProtocolSpec.challenge F (OracleProtocolSpec.oracle (F → F) OracleInterface.instFunction
+    (OracleProtocolSpec.challenge F OracleProtocolSpec.done))
 
 /-- The FRI fold: the honest prover sends `g = f₀ + α • f₁`, and the verifier queries `f₀`, `f₁`
 and `g` at `z`, checks `g z = f₀ z + α * f₁ z`, outputs `(α, z)` and forwards `g`. -/
 def friFoldChoreo (_ : Unit) :
     Choreo .oracle (.base (friInSlot F).bundle) (friOutSlot F).bundle Unit Unit (F × F)
-      (friFoldProto F) :=
+      (friFoldProtocolSpec F) :=
   .challenge F fun α =>
   .sendOracle (F → F) OracleInterface.instFunction
     (fun () f => pure (fun x => f.1 x + α * f.2 x, ())) fun hG =>
@@ -185,13 +185,13 @@ def friRelIn (d : ℕ) (stmt : Unit × ((F → F) × (F → F)))
 
 /-- The output relation: the forwarded oracle is the evaluation of `q`. -/
 def friRelOut (d : ℕ) (_stmt : Unit × ((F → F) × (F → F)))
-    (_tr : OracleTranscript (friFoldProto F))
+    (_tr : OracleTranscript (friFoldProtocolSpec F))
     (out : OracleVerifier.Output (F × F) (friOutSlot F).bundle) (q : Fin (d + 1) → F) : Prop :=
   ∀ x, out.2 x = evalCoeffs q x
 
-/-- Uniform draws at both challenge nodes of `friFoldProto`. -/
+/-- Uniform draws at both challenge nodes of `friFoldProtocolSpec`. -/
 def friFoldDraw [SampleableType F] :
-    QueryImpl (challengeSpec oracleRoles (friFoldProto F)) ProbComp :=
+    QueryImpl (challengeSpec oracleRoles (friFoldProtocolSpec F)) ProbComp :=
   ⟨fun
     | ⟨.inl ⟨⟩, _⟩ => (SampleableType.selectElem : ProbComp F)
     | ⟨.inr ⟨_, .inl ⟨⟩⟩, h⟩ => nomatch h
@@ -200,7 +200,7 @@ def friFoldDraw [SampleableType F] :
 
 /-- The error at each challenge node: `1 / |F|` at the fold challenge `α`, and `(|F| - 1) / |F|`
 at the query point `z`. -/
-noncomputable def friFoldErr [Fintype F] : ChallengeNode oracleRoles (friFoldProto F) → ℝ≥0∞
+noncomputable def friFoldErr [Fintype F] : ChallengeNode oracleRoles (friFoldProtocolSpec F) → ℝ≥0∞
   | ⟨.inl ⟨⟩, _⟩ => (Fintype.card F : ℝ≥0∞)⁻¹
   | ⟨.inr ⟨_, .inr ⟨⟨⟩, .inl ⟨⟩⟩⟩, _⟩ => ((Fintype.card F - 1 : ℕ) : ℝ≥0∞) / Fintype.card F
   | ⟨.inr ⟨_, .inl ⟨⟩⟩, h⟩ => nomatch h
@@ -266,12 +266,12 @@ private theorem friFold_bad_unique {enumF : List F} (hEnum : ∀ x, x ∈ enumF)
 `α` and above `(|F| - 1) / |F|` at `z`. The error is a parameter so that `#eval` can run the
 extractor with a computable error. -/
 def friFoldCert [Fintype F] [SampleableType F] (d : ℕ) (enumF : List F)
-    (hEnum : ∀ x, x ∈ enumF) (ε : ChallengeNode oracleRoles (friFoldProto F) → ℝ≥0∞)
+    (hEnum : ∀ x, x ∈ enumF) (ε : ChallengeNode oracleRoles (friFoldProtocolSpec F) → ℝ≥0∞)
     (hεα : (Fintype.card F : ℝ≥0∞)⁻¹ ≤ ε ⟨.inl ⟨⟩, rfl⟩)
     (hεz : ∀ α g, ((Fintype.card F - 1 : ℕ) : ℝ≥0∞) / Fintype.card F ≤
       errChild oracleRoles (errChild oracleRoles ε α) g ⟨.inl ⟨⟩, rfl⟩)
     (stmt : Unit × ((F → F) × (F → F))) :
-    RBRKnowledgeCert oracleRoles (friFoldProto F) ((Fin (d + 1) → F) × (Fin (d + 1) → F))
+    RBRKnowledgeCert oracleRoles (friFoldProtocolSpec F) ((Fin (d + 1) → F) × (Fin (d + 1) → F))
       (friRelIn F d stmt) (fun _ => Fin (d + 1) → F)
       (fun tr q => (Choreo.oracleVerifier (friFoldChoreo F)).validAcceptance stmt tr
         {out | friRelOut F d stmt tr out q})
@@ -314,8 +314,8 @@ end FriFold
 section PayloadWitness
 
 /-- A one-move oracle protocol: the prover sends an oracle `b : Unit → Bool`. -/
-abbrev payloadProto : OracleProtocol :=
-  OracleProtocol.oracle (Unit → Bool) OracleInterface.instFunction OracleProtocol.done
+abbrev payloadProtocolSpec : OracleProtocolSpec :=
+  OracleProtocolSpec.oracle (Unit → Bool) OracleInterface.instFunction OracleProtocolSpec.done
 
 /-- The witness type after the oracle move, chosen by its payload: `ℕ` for `false` and `Bool` for
 `true`. -/
@@ -333,14 +333,14 @@ def payloadLeaf : (c : Bool) → ℕ → PayloadWit c
   | false, n => n
   | true, n => n == 0
 
-/-- The draw of `payloadProto`, which has no challenge node. -/
-def payloadDraw : QueryImpl (challengeSpec oracleRoles payloadProto) ProbComp :=
+/-- The draw of `payloadProtocolSpec`, which has no challenge node. -/
+def payloadDraw : QueryImpl (challengeSpec oracleRoles payloadProtocolSpec) ProbComp :=
   ⟨fun
     | ⟨.inl ⟨⟩, h⟩ => nomatch h
     | ⟨.inr ⟨_, n⟩, _⟩ => n.elim⟩
 
 /-- A tree whose oracle move selects the child witness type and maps by the payload `b ()`. -/
-def payloadTree : RBRKnowledgeTree oracleRoles payloadProto ℕ (fun _ => True) (fun _ => ℕ)
+def payloadTree : RBRKnowledgeTree oracleRoles payloadProtocolSpec ℕ (fun _ => True) (fun _ => ℕ)
     (fun _ _ => True) payloadDraw (fun _ => 0) :=
   .oracle (fun b => PayloadWit (b ())) (fun _ _ => True) (fun b => payloadExtract (b ()))
     (fun _ _ _ => trivial) fun b => .done (payloadLeaf (b ())) fun _ _ => trivial

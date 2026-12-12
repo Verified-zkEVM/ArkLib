@@ -68,7 +68,7 @@ of the script repeats the challenge lines:
 
 ```lean
 def foldZeroBad (x : Unit × (zeroSlot R d).bundle.Data) :
-    BadEventTree oracleRoles (foldZeroProto R d) :=
+    BadEventTree oracleRoles (foldZeroProtocolSpec R d) :=
   .oracleChallenge (fun α : R => x.2.1 + α • x.2.2 = 0) fun α =>
   .oracle fun _ =>
   .oracleChallenge (fun z : R => (x.2.1 + α • x.2.2).1.eval z = 0) fun _ =>
@@ -124,7 +124,7 @@ the state `s` to `s ∨ bad ch`. Every theorem goes through it and then through
 The oracle form of the main theorem is
 
 ```lean
-theorem OracleVerifier.rbrSoundness_of_badEvents {protocol : OracleProtocol}
+theorem OracleVerifier.rbrSoundness_of_badEvents {protocol : OracleProtocolSpec}
     {StmtIn StmtOut : Type} {In Out : OracleBundle}
     (V : OracleVerifier protocol StmtIn StmtOut In Out)
     (inputLanguage : Set (StmtIn × In.Data))
@@ -163,7 +163,7 @@ theorem OracleVerifier.rbrSoundness_of_badEvents {protocol : OracleProtocol}
 The union bound is `Verifier.soundness_of_rbrSoundness` and `OracleVerifier.soundness_of_rbrSoundness`
 (`ArkLib/Interactive/Security/Implications/RoundByRound.lean`). The bad-event corollaries add no
 second union bound. Their error is `⨆ path, ∑ c ∈ challengeNodesOn roles protocol path, ε c`, the
-supremum over shape paths of the sum of the errors of the challenge nodes on the path. The
+supremum over paths of the protocol spec of the sum of the errors of the challenge nodes on the path. The
 supremum need not be attained: a protocol can let the prover send a number `n : ℕ` and then draw
 one challenge with error `n / (n + 1)`, so the supremum is `1` and no path reaches it.
 
@@ -178,8 +178,8 @@ shows this for `foldZeroTest`, whose error is `(1 + d) / |R|`.
 ## 4. FRI
 
 This section maps the legacy FRI proof (`ArkLib/ProofSystem/Fri/Spec/`) onto `BadEventTree`. The
-native proof exists: `Fri.Choreo.fri_rbrSoundness` and `Fri.Choreo.fri_soundness` in
-`ArkLib/ProofSystem/Fri/Choreo/Soundness.lean` follow this mapping, one round at a time, and
+native proof exists: `Fri.fri_rbrSoundness` and `Fri.fri_soundness` in
+`ArkLib/ProofSystem/Fri/Soundness.lean` follow this mapping, one round at a time, and
 [D17, section 7](D17-fri.md#7-soundness) describes them. The legacy files are cited for the
 argument only. The native modules do not import them, and no result transfers from them.
 
@@ -252,8 +252,8 @@ proves perfect completeness from a statement about every outcome of the honest j
 `jointRun`. A proof of that statement follows the script. Each `verifier checks` line gives one
 obligation: the check holds on the honest messages. The `output` line gives one obligation: the
 output lies in the output relation. Existing
-proofs discharge these obligations by hand, as `Sumcheck.Relative.Summand.round_completeness` in
-`ArkLib/ProofSystem/Sumcheck/Relative/Round.lean` does. A theorem that states them as one
+proofs discharge these obligations by hand, as `Sumcheck.Summand.round_completeness` in
+`ArkLib/ProofSystem/Sumcheck/Round.lean` does. A theorem that states them as one
 hypothesis per check is intended (section 7).
 
 ## 6. Sequential composition

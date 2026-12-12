@@ -12,9 +12,9 @@ public import PolyFun.PFunctor.Free.Path.MapMoves
 /-!
 # Interaction role assignments
 
-A protocol in ArkLib is a tree of moves (`Protocol`, `OracleProtocol`). This file fixes the kinds of
-move, and for each kind it says three things: which party makes the move, what type its value has,
-and whether that value selects the rest of the protocol.
+A protocol in ArkLib is a tree of moves (`ProtocolSpec`, `OracleProtocolSpec`). This file fixes the
+kinds of move, and for each kind it says three things: which party makes the move, what type its
+value has, and whether that value selects the rest of the protocol.
 
 A plain protocol has two kinds of move: a prover message and a verifier challenge. An oracle
 protocol adds an oracle message, which the prover sends and the verifier may only query, through an
@@ -23,8 +23,8 @@ protocol adds an oracle message, which the prover sends and the verifier may onl
 The kinds of move are the positions of a polynomial functor, and the directions at a position are
 the branches after that move. A prover message of type `X` has one branch for each `x : X`, so the
 rest of the protocol may depend on the message. A challenge and an oracle message have a single
-branch, so the rest of the protocol depends on neither. The branches taken by a run form its *shape
-path*.
+branch, so the rest of the protocol depends on neither. The branches taken by a run form its *path
+of the protocol spec*.
 
 A *role assignment* is a lens from that polynomial functor into PolyFun's `rolePoly`, whose
 positions are
@@ -46,10 +46,9 @@ records what the verifier sees.
 
 ## Implementation notes
 
-The functor fixes the tree and its shape paths, and the role assignment fixes what a transcript
-records.
-Keeping them apart lets `oracleRoles` and `viewRoles` share one tree, so a full transcript and the
-verifier's view of the same run have the same shape path.
+The functor fixes the tree and its paths of the protocol spec, and the role assignment fixes what a
+transcript records. Keeping them apart lets `oracleRoles` and `viewRoles` share one tree, so a full
+transcript and the verifier's view of the same run have the same path of the protocol spec.
 -/
 
 @[expose] public section
@@ -131,7 +130,7 @@ def viewRoles : PFunctor.Lens OraclePoly rolePoly0 where
 /-- The map from a full oracle transcript (`oracleRoles`) to the verifier's view of the same run
 (`viewRoles`). It replaces each oracle message by the marker and keeps every other move. The
 protocol
-tree and the shape path stay the same. -/
+tree and the path of the protocol spec stay the same. -/
 def eraseOracle : FreeM.PathAlong.MoveMap oracleRoles viewRoles where
   map
     | .message _, x => x

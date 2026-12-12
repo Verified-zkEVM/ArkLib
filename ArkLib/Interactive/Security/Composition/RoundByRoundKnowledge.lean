@@ -483,7 +483,8 @@ end security
 
 section view
 
-variable {protocol₁ : OracleProtocol} {protocol₂ : Path protocol₁ → OracleProtocol} {StmtIn : Type}
+variable {protocol₁ : OracleProtocolSpec} {protocol₂ : Path protocol₁ → OracleProtocolSpec}
+    {StmtIn : Type}
   {WitIn : StmtIn → Type} {Wmid : StmtIn → OracleTranscript protocol₁ → Type}
   {W : StmtIn → OracleTranscript (protocol₁.append protocol₂) → Type}
   {relIn : (stmt : StmtIn) → WitIn stmt → Prop}
@@ -522,7 +523,7 @@ end view
 ambient state that `V₁`'s decision left, `V₂`'s decision accepts `mid` with an output in
 `outputLanguage`. -/
 theorem Verifier.validAcceptance_append {ι σ : Type} {StmtIn : Type}
-    {ambient : OracleSpec ι} {protocol₁ : Protocol} {protocol₂ : Path protocol₁ → Protocol}
+    {ambient : OracleSpec ι} {protocol₁ : ProtocolSpec} {protocol₂ : Path protocol₁ → ProtocolSpec}
     {StmtOut : Type} {U : Type}
     (V₁ : Verifier ambient protocol₁ StmtIn StmtOut)
     (V₂ : (path : Path protocol₁) → Verifier ambient (protocol₂ path) StmtOut U)
@@ -560,7 +561,7 @@ prefix decision may make ambient queries. The suffix hypothesis concerns only th
 and its own output relation. -/
 theorem Verifier.rbrKnowledgeSoundness_append_prefix {ι σ : Type} [Nonempty σ] {StmtIn : Type}
     {ambient : OracleSpec ι}
-    {protocol₁ : Protocol} {protocol₂ : Path protocol₁ → Protocol}
+    {protocol₁ : ProtocolSpec} {protocol₂ : Path protocol₁ → ProtocolSpec}
     {StmtOut : Type} {U : Type}
     {WitIn : StmtIn → Type} {Wmid : StmtIn → Transcript protocol₁ → Type}
     {WitIn₂ : (tr₁ : Transcript protocol₁) →
@@ -641,7 +642,7 @@ theorem Verifier.rbrKnowledgeSoundness_append_prefix {ι σ : Type} [Nonempty σ
 decision returns the intermediate statement `mid stmt tr₁` without effects. -/
 theorem Verifier.rbrKnowledgeSoundness_append_of_pure_prefix {ι σ : Type} [Nonempty σ]
     {StmtIn : Type} {ambient : OracleSpec ι}
-    {protocol₁ : Protocol} {protocol₂ : Path protocol₁ → Protocol}
+    {protocol₁ : ProtocolSpec} {protocol₂ : Path protocol₁ → ProtocolSpec}
     {StmtOut : Type} {U : Type}
     {WitIn : StmtIn → Type} {Wmid : StmtIn → Transcript protocol₁ → Type}
     {WitIn₂ : (tr₁ : Transcript protocol₁) →
@@ -698,7 +699,7 @@ theorem Verifier.rbrKnowledgeSoundness_append_of_pure_prefix {ι σ : Type} [Non
 node: the composite draw and error are `combineDraw` of the stage draws and errors. -/
 theorem Verifier.rbrKnowledgeSoundness_append {ι σ : Type} [Nonempty σ] {StmtIn : Type}
     {ambient : OracleSpec ι}
-    {protocol₁ : Protocol} {protocol₂ : Path protocol₁ → Protocol}
+    {protocol₁ : ProtocolSpec} {protocol₂ : Path protocol₁ → ProtocolSpec}
     {StmtOut : Type} {U : Type}
     {WitIn : StmtIn → Type} {Wmid : StmtIn → Transcript protocol₁ → Type}
     {WitIn₂ : (tr₁ : Transcript protocol₁) →
@@ -758,7 +759,7 @@ theorem Verifier.rbrKnowledgeSoundness_append {ι σ : Type} [Nonempty σ] {Stmt
 challenge node: the composite draw and error are `combineDraw` of the stage draws and errors. -/
 theorem Verifier.rbrKnowledgeSoundness_append_of_pure {ι σ : Type} [Nonempty σ] {StmtIn : Type}
     {ambient : OracleSpec ι}
-    {protocol₁ : Protocol} {protocol₂ : Path protocol₁ → Protocol}
+    {protocol₁ : ProtocolSpec} {protocol₂ : Path protocol₁ → ProtocolSpec}
     {StmtOut : Type} {U : Type}
     {WitIn : StmtIn → Type} {Wmid : StmtIn → Transcript protocol₁ → Type}
     {WitIn₂ : (tr₁ : Transcript protocol₁) →
@@ -816,7 +817,7 @@ theorem Verifier.rbrKnowledgeSoundness_append_of_pure {ι σ : Type} [Nonempty �
 `V₁`'s decision accepts the routed prefix data with some intermediate statement `mid`, and `V₂`'s
 decision accepts `mid` and the routed suffix data with an output in `outputLanguage`. -/
 theorem OracleVerifier.validAcceptance_append {StmtIn : Type}
-    {protocol₁ : OracleProtocol} {protocol₂ : Path protocol₁ → OracleProtocol}
+    {protocol₁ : OracleProtocolSpec} {protocol₂ : Path protocol₁ → OracleProtocolSpec}
     {StmtOut : Type} {U : Type}
     {inputOracles : OracleBundle}
     {middle : OracleBundle}

@@ -3,7 +3,7 @@
 **Status:** Approved: the maintainer accepted the four design choices of section 11 on
 2026-12-11, and PR 1 has merged.
 **Implemented by:** PR 1 of section 9 (#1781, merged), then the later PRs of section 9.
-**Scope:** The round of the relative Sum-check (`ArkLib/ProofSystem/Sumcheck/Relative/`) becomes
+**Scope:** The round of the Sum-check (`ArkLib/ProofSystem/Sumcheck/`) becomes
 generic in two things: how the round polynomial travels from prover to verifier (the *codec*),
 and which linear identity the verifier checks on it (the *rule*). One soundness argument covers
 every codec, and every rule whose nodes are points of `R`. A rule with a node at `∞` also needs
@@ -36,10 +36,10 @@ readable as it is today, and Spartan and the zero-check should keep their statem
 
 ## 2. ArkLib today
 
-The relative Sum-check lives in `ArkLib/ProofSystem/Sumcheck/Relative/`. D14 describes it. The
+The Sum-check lives in `ArkLib/ProofSystem/Sumcheck/`. D14 describes it. The
 parts this record changes are these.
 
-- `roundProtocol R deg` (`Basic.lean:104`) is one message in `Message R deg`, then one challenge
+- `roundProtocolSpec R deg` (`Basic.lean:104`) is one message in `Message R deg`, then one challenge
   in `R`. `Message R deg` (`Impl/Representation.lean:48`) is `{p : CPolynomial R // p.degree ≤
   deg}`, a coefficient array, and `evaluate` (`:51`) is Horner evaluation.
 - `Summand.round` (`Round.lean:98`) is the round script. Quotation:
@@ -47,7 +47,7 @@ parts this record changes are these.
   ```lean
   def round (k : ℕ) (W : Type := Unit) :
       Choreo.OracleScript (R × S.Stmt (k + 1)) (S.Oracle (k + 1)) (R × S.Stmt k) (S.Oracle k)
-        (roundProtocol R deg) W W :=
+        (roundProtocolSpec R deg) W W :=
     protocol
       input (t, x), oracles o
       prover sends g : Message R deg := roundMessage deg D (S.poly x o)
@@ -61,7 +61,7 @@ parts this record changes are these.
   `round_rbrSoundness` (`:215`, error `deg / |R|`, through
   `Probability.prob_agreement_of_sum_ne`).
 - `Summand.sumcheck` (`Loop.lean:264`) runs the round in a `repeat downward` line over
-  `sumcheckProtocol R deg n` (`:122`). Its security theorems are `sumcheck_perfectlyComplete`
+  `sumcheckProtocolSpec R deg n` (`:122`). Its security theorems are `sumcheck_perfectlyComplete`
   (`:465`), `sumcheck_rbrSoundness` (`:515`, through `Choreo.rbrSoundness_repeatDown_uniform`),
   `sumcheck_soundness` (`:529`, error `n * deg / |R|`) and `sumcheck_rbrKnowledgeSoundness`
   (`:541`, witness `Unit`, through `Choreo.rbrKnowledgeSoundness_of_rbrSoundness`). Read-back
@@ -72,26 +72,26 @@ parts this record changes are these.
 
 The consumers inside ArkLib are these.
 
-- **Spartan** (`ArkLib/ProofSystem/Spartan/Choreo/Protocol.lean:149-160`, [D19](D19-spartan.md))
+- **Spartan** (`ArkLib/ProofSystem/Spartan/Protocol.lean:149-160`, [D19](D19-spartan.md))
   runs `(residualSummand R pp).eqWeighted.sumcheck ![0, 1] pp.ℓ_m` and
-  `(batchedSummand R pp).sumcheck ![0, 1] pp.ℓ_n`. Its proofs unfold `sumcheckProtocol R (2 + 1)`
+  `(batchedSummand R pp).sumcheck ![0, 1] pp.ℓ_n`. Its proofs unfold `sumcheckProtocolSpec R (2 + 1)`
   and use the loop's read-back theorems. Its error is `(4ℓ_m + 2ℓ_n + 1) / |R|`.
-  `Spartan.sum_spartanError_le` (`Spartan/Choreo/Security.lean:184-186`) bounds the errors along
+  `Spartan.sum_spartanError_le` (`Spartan/Security.lean:184-186`) bounds the errors along
   every path by this value, and `Spartan.spartan_soundness`
-  (`Spartan/Choreo/Security.lean:339-343`) states soundness with it. Both write the bound out.
+  (`Spartan/Security.lean:339-343`) states soundness with it. Both write the bound out.
   `Spartan.totalError` (`ArkLib/ProofSystem/Spartan/Error.lean:21`) defines the same value in
   `ℝ≥0`, and the two agree after coercion: the proof of `sum_spartanError_le` rewrites the bound
-  as `Spartan.totalError` (`Spartan/Choreo/Security.lean:176-177`). The legacy Spartan, which also
+  as `Spartan.totalError` (`Spartan/Security.lean:176-177`). The legacy Spartan, which also
   used it, was deleted in #1775.
 - **The zero-check** (`zeroCheck`, `Checked.lean:318`) draws an eq point, runs the loop over
   `eqWeighted`, and checks the final claim. Its error is `n / |R| + n (degG + 1) / |R|`.
 - **Binary Basefold** (PR #1758, branch `feat/binary-basefold-protocol`, not on `main`) defines
   its own round, because its honest message comes from a witness. It reuses
-  `roundProtocol L 2` and the Boolean check.
+  `roundProtocolSpec L 2` and the Boolean check.
 - **GKR** (PR #818, open) is written against the legacy layer: it imports
   `ArkLib.OracleReduction` and `Sumcheck/Spec/General`.
 
-No module of the relative layer imports `ArkLib.OracleReduction`, `ArkLib.Interactive.Legacy`,
+No module of the Sum-check layer imports `ArkLib.OracleReduction`, `ArkLib.Interactive.Legacy`,
 `Sumcheck/Spec` or `Sumcheck/Structured`. New modules keep that rule.
 
 ## 3. The four axes
@@ -139,7 +139,7 @@ techniques stay outside the library.
 ## 4. Nodes, rules and codecs
 
 This section is the content of PR 1, with the evaluation codecs of PR 1b in section 4.4. PR 1
-puts nodes, rules and codecs in `Sumcheck/Relative/Codec.lean`, the round in `CodecRound.lean`
+puts nodes, rules and codecs in `Sumcheck/Codec.lean`, the round in `CodecRound.lean`
 and the loop in `CodecLoop.lean`, next to `Round.lean` and `Loop.lean`.
 
 ### 4.1 Nodes
@@ -315,7 +315,7 @@ follow-up after PRs 1b and 3. It needs the eq point to be uniform: a union bound
 coordinates of a uniform `τ` bounds the loss by `n / |R|` (derived, section 11, item 12), while a
 point with a coordinate equal to `1` can make the honest run fail.
 
-**Declarations of PR 1b.** PR 1b puts these in `Sumcheck/Relative/CodecEvals.lean`, over a field
+**Declarations of PR 1b.** PR 1b puts these in `Sumcheck/CodecEvals.lean`, over a field
 `R` with `[DecidableEq R]`, for `ν : Fin (deg + 1) → Node R`. The node hypothesis is
 `Function.Injective ν`. It states both conditions at once: the finite nodes are distinct, and
 at most one node is `∞`. The codecs take no hypothesis. The proofs of value recovery, uniqueness
@@ -403,20 +403,20 @@ The theorems, with `hν : Function.Injective ν` where marked:
 The soundness theorems of PR 1 apply to both codecs unchanged, since they assume nothing of the
 codec. PR 1b adds no soundness statement.
 
-The tests are in `ArkLibTest/ProofSystem/Sumcheck/Relative/CodecEvals.lean`.
+The tests are in `ArkLibTest/ProofSystem/Sumcheck/CodecEvals.lean`.
 
 ### 4.5 The round and the loop
 
 PR 1 adds a round and a loop that take a codec. Today's `round` and `sumcheck` stay as they are.
 
 ```lean
-/-- The shape of a round with codec `C`: one message in `C.Msg`, then one challenge in `R`. -/
-abbrev Codec.roundProtocol (C : Codec R deg) : OracleProtocol :=
+/-- The protocol spec of a round with codec `C`: one message in `C.Msg`, then one challenge in `R`. -/
+abbrev Codec.roundProtocolSpec (C : Codec R deg) : OracleProtocolSpec :=
   .liftBind (.message C.Msg) fun _ => .liftBind (.challenge R) fun _ => .pure ()
 
 def roundWith (C : Codec R deg) (k : ℕ) (W : Type := Unit) :
     Choreo.OracleScript (R × S.Stmt (k + 1)) (S.Oracle (k + 1)) (R × S.Stmt k) (S.Oracle k)
-      C.roundProtocol W W :=
+      C.roundProtocolSpec W W :=
   protocol
     input (t, x), oracles o
     prover sends msg : C.Msg := C.encode (roundMessage deg D (S.poly x o))
@@ -440,8 +440,8 @@ A probe at `a99d3e97b0` elaborated `Node`, `Rule`, `Codec`, `Codec.plain`, `roun
 written above, and `roundWith_plain` by `rfl`, with `Codec.plain` an ordinary `def`. PR 1 makes
 `Codec.plain` and `Codec.omitCoeff` reducible (`abbrev`), so that their message types unfold
 during elaboration and instance search, and both equalities still hold by `rfl`. Then
-`Codec.plain.roundProtocol` is `roundProtocol R deg` by `rfl`, and the loop's protocol is
-`sumcheckProtocol R deg n` by `rfl`. The notation emits `Choreo.send`,
+`Codec.plain.roundProtocolSpec` is `roundProtocolSpec R deg` by `rfl`, and the loop's protocol is
+`sumcheckProtocolSpec R deg n` by `rfl`. The notation emits `Choreo.send`,
 `Choreo.challenge` and `Choreo.check "sum" (decide φ)` (`Choreo/Notation.lean:837-854`), and both
 checks decide the same proposition with the same `DecidableEq R` once the identity decoder
 reduces. The loop's equality holds the same way: PR 1 proves both equalities by `rfl`, and both
@@ -512,12 +512,12 @@ PR 1 proves, for every codec `C`:
   `Choreo.rbrKnowledgeSoundness_repeatDown_uniform` as today.
 
 The loop's error function and its bound (`sumcheckRbrError`, `sumcheckRbrError_le`,
-`sum_challengeNodesOn_sumcheckRbrError_le`) get codec versions over `C.roundProtocol`
+`sum_challengeNodesOn_sumcheckRbrError_le`) get codec versions over `C.roundProtocolSpec`
 (`Codec.sumcheckRbrError` and its lemmas), which keeps today's statements unchanged. At the plain
 codec the error is today's by `rfl` (`Codec.sumcheckRbrError_plain`). The codec theorems draw
 their challenges uniformly in the soundness theorems: the round theorems with
-`Choreo.uniformDraw C.roundProtocol`, where today's round uses `draw`, and the loop theorems with
-`Choreo.uniformDraw (C.sumcheckProtocol n)`. The completeness theorems of reductions accept every
+`Choreo.uniformDraw C.roundProtocolSpec`, where today's round uses `draw`, and the loop theorems with
+`Choreo.uniformDraw (C.sumcheckProtocolSpec n)`. The completeness theorems of reductions accept every
 challenge oracle, as today's do.
 
 The plain theorems keep their statements. Each may become a corollary of its codec version
@@ -539,7 +539,7 @@ through `roundWith_plain` or `sumcheckWith_plain`, if the proof is shorter that 
   is always `true`. With `omitCoeff_determines_iff`, it states that a compressed verifier that
   skips the check accepts exactly the transcripts the round accepts, with the same output. Its
   check log differs, because it has no check.
-- Tests (`ArkLibTest/ProofSystem/Sumcheck/Relative/`), as executable checks of the recovered
+- Tests (`ArkLibTest/ProofSystem/Sumcheck/`), as executable checks of the recovered
   coefficients and of the verifier's sum, and as `example`s: Jolt's recovery
   `c₁ = t − 2c₀ − ∑_{j ≥ 2} cⱼ` for `omitCoeff 1` on the Boolean rule, and Binius64's recovery
   `c_deg = t + ∑_{1 ≤ j < deg} cⱼ` in characteristic 2 for `omitCoeff deg`, both with
@@ -599,18 +599,18 @@ two-element case, degree `0` gives no agreement, and positive degree gives at mo
 on `R`, hence at most one in `Ch`. `Instances.lean` also proves `prob_polynomial_eval_eq_le` as the
 ring case at the identity. The root count then has one proof.
 
-The round and the loop live in new files `Sumcheck/Relative/CodecSubsetRound.lean` and
+The round and the loop live in new files `Sumcheck/CodecSubsetRound.lean` and
 `CodecSubsetLoop.lean`. The names say "subset", because the challenges range over the image of
 `ι`.
 
 ```lean
 /-- One message in `C.Msg`, then one challenge in `Ch`. -/
-abbrev Codec.subsetRoundProtocol (C : Codec R deg) (Ch : Type) : OracleProtocol :=
+abbrev Codec.subsetRoundProtocolSpec (C : Codec R deg) (Ch : Type) : OracleProtocolSpec :=
   .liftBind (.message C.Msg) fun _ => .liftBind (.challenge Ch) fun _ => .pure ()
 
 def roundWithSubset (ι : Ch ↪ R) (k : ℕ) (W : Type := Unit) :
     Choreo.OracleScript (R × S.Stmt (k + 1)) (S.Oracle (k + 1)) (R × S.Stmt k) (S.Oracle k)
-      (C.subsetRoundProtocol Ch) W W :=
+      (C.subsetRoundProtocolSpec Ch) W W :=
   protocol
     input (t, x), oracles o
     prover sends msg : C.Msg := C.encode (roundMessage deg D (S.poly x o))
@@ -626,8 +626,8 @@ def sumcheckWithSubset (ι : Ch ↪ R) (n : ℕ) (W : Type := Unit)
 `ι` has no default value: a default would also have to fix the implicit type `Ch`. The default
 case is `roundWith` itself. At `Ch = R` and `ι = Function.Embedding.refl R` the subset round and
 loop are `roundWith` and `sumcheckWith` by `rfl` (`roundWithSubset_refl`,
-`sumcheckWithSubset_refl`), and so are the protocols (`Codec.subsetRoundProtocol_self`,
-`Codec.subsetSumcheckProtocol_self`) and the error (`Codec.subsetSumcheckRbrError_self`).
+`sumcheckWithSubset_refl`), and so are the protocols (`Codec.subsetRoundProtocolSpec_self`,
+`Codec.subsetSumcheckProtocolSpec_self`) and the error (`Codec.subsetSumcheckRbrError_self`).
 
 Statements, for every codec `C`:
 
@@ -644,7 +644,7 @@ Statements, for every codec `C`:
   fails. `IsFixInvariant.isFixInvariantOn` turns the old hypothesis into the new one;
 - soundness, over a finite commutative semiring `R` satisfying `IsDomain R` (`[Finite R]`), with
   `[Fintype Ch] [SampleableType Ch]` and no hypothesis on `C`: `roundWithSubset_rbrSoundness`
-  (error `deg / |Ch|`, sampler `Choreo.uniformDraw (C.subsetRoundProtocol Ch)`),
+  (error `deg / |Ch|`, sampler `Choreo.uniformDraw (C.subsetRoundProtocolSpec Ch)`),
   `sumcheckWithSubset_rbrSoundness` (error `C.subsetSumcheckRbrError Ch n`),
   `sumcheckWithSubset_soundness` (error `n * deg / |Ch|`) and
   `sumcheckWithSubset_rbrKnowledgeSoundness` (witness `Unit`).
@@ -655,7 +655,7 @@ theorems. `CodecRound.lean` and `CodecLoop.lean` stay unchanged, because `CodecS
 imports `CodecRound.lean` for `eval_roundWith` and `check_roundWith_of_determines`. Restating
 PR 1's theorems as corollaries would need the shared proofs in a module below both. `roundWith` and
 `sumcheckWith` stay the entry points for challenges from all of `R`.
-The tests (`ArkLibTest/ProofSystem/Sumcheck/Relative/Challenge.lean`) run the subset round and loop
+The tests (`ArkLibTest/ProofSystem/Sumcheck/Challenge.lean`) run the subset round and loop
 over `ZMod 7` with `Ch = Fin 3` and `ι = ![1, 2, 4]`, the nonzero squares. They read back a
 two-round transcript with `omitCoeff 1` as a plain transcript, check an invariant that holds only
 on the image of `ι`, and state that the error at `Ch = R` is PR 1's.
@@ -731,7 +731,7 @@ does. The declarations about the language are these.
 ```lean
 def WeightedSummand.roundWith (C : Codec R deg) (k : ℕ) (W : Type := Unit) :
     Choreo.OracleScript (R × S.Stmt (k + 1)) (S.Oracle (k + 1)) (R × S.Stmt k) (S.Oracle k)
-      C.roundProtocol W W :=
+      C.roundProtocolSpec W W :=
   protocol
     input (t, x), oracles o
     prover sends msg : C.Msg := C.encode (S.honestMessage x o)
@@ -757,7 +757,7 @@ is the lemma `prob_evaluate_eq_le_of_weighted_sum_ne`: if `∑ i, w i · h(D i) 
 then `h(r) = g(r)` with probability at most `deg / |R|`.
 
 `WeightedLoop.lean` holds the loop `S.sumcheckWith C n W`, a `repeat downward` line over
-`S.roundWith C k W` on the protocol `C.sumcheckProtocol n` of PR 1, with the error
+`S.roundWith C k W` on the protocol `C.sumcheckProtocolSpec n` of PR 1, with the error
 `C.sumcheckRbrError n` of PR 1. Its theorems are `sumcheckWith_eq_repeatDown`,
 `sumcheckWith_succ`, `oracleVerifier_sumcheckWith`, the read-back theorems, and
 `sumcheckWith_perfectlyComplete n (hC : ∀ (k : Fin n) (x : S.Stmt (k + 1)), C.Lawful (S.rule x))`,
@@ -771,7 +771,7 @@ which asks for a lawful codec only at the rounds the loop runs,
   with `Codec.plain` on `S.decodeTranscript C n c tr`. Because the rule of a round depends on its
   statement, the transcript map reads the whole claim `c = (t, x)`: it decodes the first message
   against `S.rule x` and `t`, and the rest against the next claim `(g(r), S.fixStmt r x)`.
-- For the plain codec, on transcripts of `sumcheckProtocol R deg n`: `eval_sumcheckWith_output`
+- For the plain codec, on transcripts of `sumcheckProtocolSpec R deg n`: `eval_sumcheckWith_output`
   states the output claim and oracle data at once, and its projections are
   `eval_sumcheckWith_stmt` (`S.fixStmts r x`), `eval_sumcheckWith_data` (`(S.fixOracles r).f o`)
   and `eval_sumcheckWith_target` (`sumcheckTarget`).
@@ -831,7 +831,7 @@ that do not clash.
   security comes from that of `drawEqPoint` through `mem_eqFactored_language_iff_eqWeighted`:
   perfect completeness, and round-by-round soundness with error `k / |R|`.
 - `G.gruenZeroCheckReduction C n` runs the draw, then `G.eqFactored.sumcheckWith C n`, on the
-  protocol `C.gruenZeroCheckReductionProtocol n` with the error
+  protocol `C.gruenZeroCheckReductionProtocolSpec n` with the error
   `C.gruenZeroCheckReductionRbrError n`. Completeness assumes
   `hC : ∀ α, C.Lawful (Rule.gruen α)`. The reduction is round-by-round sound, sound with error
   `n / |R| + n * degG / |R|`, and round-by-round knowledge sound with witness `Unit`, for every
@@ -840,7 +840,7 @@ that do not clash.
   (`C.gruenZeroCheckRbrError n`). `gruenZeroCheck_omitCoeff_zero_completeness` instantiates
   completeness with `omitCoeff 0`.
 
-Tests (`ArkLibTest/ProofSystem/Sumcheck/Relative/Weighted.lean`) run, over `ZMod 7`, the honest
+Tests (`ArkLibTest/ProofSystem/Sumcheck/Weighted.lean`) run, over `ZMod 7`, the honest
 weighted round, the weighted loop and the Gruen zero-check with the plain codec and with
 `omitCoeff 0`. They check the recovered `c₀` against the honest message, and check that a false
 claim is rejected at fixed challenges: by the plain round, and by the zero-check on a summand that
@@ -859,15 +859,15 @@ The first consumer is a weighted loop and the zero-check on `eqFactored`. Sparta
 Sum-check can then move to it, as its own reviewable step (PR 3b), because it changes Spartan's
 transcript and statements:
 
-- `drawEqPoint` today outputs `(0, (g, 1, τ))` (`Relative/ZeroCheck.lean:230-236`), and Spartan's
+- `drawEqPoint` today outputs `(0, (g, 1, τ))` (`ZeroCheck.lean:230-236`), and Spartan's
   row-values block reads `(t, (x, c, _))` and checks `c · (v_A · v_B − v_C) = t`
-  (`Spartan/Choreo/RowValues.lean:133-142`). The Gruen block drops `c`. The step needs a draw for
+  (`Spartan/RowValues.lean:133-142`). The Gruen block drops `c`. The step needs a draw for
   `eqFactored`, a row-values check without `c` with its zero-error theorem, the zero-check's final
   evaluation, and new read-back and security statements. PR 3's `drawEqFactoredPoint` is a draw
   for `eqFactored`.
 - The error ledger becomes `ℓ_m + 2ℓ_m + 1 + 2ℓ_n`, that is `(3ℓ_m + 2ℓ_n + 1) / |R|` (derived,
   section 11). PR 3b either gives it its own expression or changes `Spartan.totalError`, whose
-  only user is now the error proof of the Spartan script (`Spartan/Choreo/Security.lean:176-177`).
+  only user is now the error proof of the Spartan script (`Spartan/Security.lean:176-177`).
 
 ### 6.3 Binding order (PR 4)
 
@@ -1137,12 +1137,12 @@ language laws of section 5.1. PR 10 therefore reuses the round script and the ag
 and proves the language and soundness of the code relation separately.
 
 Its first consumer is Binary Basefold in the unique-witness case. At PR #1758
-(`c6b5610dbe`), `BinaryBasefold/Choreo/Soundness.lean:89-100` defines the claim language with an
+(`c6b5610dbe`), `BinaryBasefold/BlockSoundness.lean:89-100` defines the claim language with an
 existential over the multilinear tied to the first committed word, and
 `sumcheckRound_rbrSoundness` (`:138-167`) assumes at most one such witness and proves the bound
-`2 / |L|`. At PR #1762 (`21e45174d3`), `Choreo/Knowledge/Relations.lean:246-278` proves that
+`2 / |L|`. At PR #1762 (`21e45174d3`), `Knowledge/Relations.lean:246-278` proves that
 uniqueness from unique decoding under the basis and block-size hypotheses, and
-`Choreo/Knowledge/SumcheckRound.lean:35-49` charges the fresh folding bad event separately. PR 10
+`Knowledge/SumcheckRound.lean:35-49` charges the fresh folding bad event separately. PR 10
 reuses the library script for that unique-witness language and keeps the folding and query
 obligations separate. D14's list and reflection argument waits for a consumer that needs it.
 Ring switching then moves to the interaction layer.
@@ -1185,8 +1185,8 @@ Ring switching then moves to the interaction layer.
   longer share one check line. `Determines` and `check_roundWith_of_determines` give the same
   information as a theorem about the uniform check.
 - **A default codec argument on `round` and `sumcheck`.** `round (C : Codec R deg := .plain)`
-  would avoid new names. Spartan's proofs rewrite with `sumcheckProtocol R (2 + 1)` and the loop's
-  read-back theorems, and a protocol written as `C.roundProtocol` would break those rewrites at
+  would avoid new names. Spartan's proofs rewrite with `sumcheckProtocolSpec R (2 + 1)` and the loop's
+  read-back theorems, and a protocol written as `C.roundProtocolSpec` would break those rewrites at
   the default. Separate declarations with `_plain` equalities avoid the risk.
 - **The check written as `(Rule.grid D).apply g = t`.** It reads uniformly with later rules, but
   it differs from today's check by `1 *` in each term, and `roundWith_plain` would no longer be
@@ -1241,7 +1241,7 @@ decision on D14 section 4, and the Basefold stack need not wait for it.
 - **Computability.** Encoders, decoders, interpolation (CompPoly `CLagrange`), `evalNode`,
   weights, padding factors and the skip regrouping are computable. Only errors in `ℝ≥0∞` are
   `noncomputable`, as `sumcheckRbrError` is today.
-- **Imports.** New modules live in `Sumcheck/Relative/` and import the relative layer,
+- **Imports.** New modules live in `Sumcheck/` and import the Sum-check layer,
   `Impl/Representation`, `Impl/IndexedProjection`, CompPoly and Choreo. They do not reuse
   `Sumcheck/Domain.lean`, whose embeddings into `R` exclude `∞` and repeated nodes.
 - **Risk: weights in `Summand` (PR 3).** If the weights are a field with a default, each summand

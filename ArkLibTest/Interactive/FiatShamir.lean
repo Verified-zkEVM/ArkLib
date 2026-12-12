@@ -14,7 +14,7 @@ namespace Interactive.Tests.FiatShamir
 
 open PFunctor FreeM OracleSpec OracleComp
 
-private abbrev protocol : Protocol :=
+private abbrev protocol : ProtocolSpec :=
   .message Bool fun _ => .challenge Bool (.message Bool fun _ => .done)
 
 private instance : DecidableEq (ChallengeNode plainRoles protocol) := by
@@ -76,14 +76,14 @@ run_cmd do
 example :
     (keyedWorld.prod (.cached _)).experiment (reduction.fiatShamir.runOutcome () ()) =
       (keyedWorld.prod (.fresh _)).experiment (reduction.fiatShamir.runOutcome () ()) :=
-  Protocol.narg.experiment_cached_eq_fresh (ProofType := Path protocol) keyedWorld
+  ProtocolSpec.narg.experiment_cached_eq_fresh (ProofType := Path protocol) keyedWorld
     (reduction.fiatShamir.runOutcome () ())
 
 -- The adversary makes one public query in each of statement choice, proof and payload generation.
 private abbrev publicBit : OracleComp (unifSpec + worldSpec) Bool :=
   liftM ((unifSpec + worldSpec).query (.inr ()))
 
-private def adversary : AdaptiveProver worldSpec Bool (Protocol.narg Bool) (fun _ => Bool) where
+private def adversary : AdaptiveProver worldSpec Bool (ProtocolSpec.narg Bool) (fun _ => Bool) where
   State := Unit
   choose := do return (← publicBit, ())
   prover _ _ := do return ⟨← publicBit, publicBit⟩
@@ -121,7 +121,7 @@ private def chooserNode : ChallengeNode plainRoles protocol := ⟨.inr ⟨true, 
 -- The chooser sets the world bit and queries the challenge on the true branch.
 -- The proof starts on the false branch, where completion queries a different challenge key.
 private def keyedAdversary :
-    AdaptiveProver keyedSpec Unit (Protocol.narg (Path protocol)) (fun _ => Unit) where
+    AdaptiveProver keyedSpec Unit (ProtocolSpec.narg (Path protocol)) (fun _ => Unit) where
   State := Bool
   choose := do
     let spec := unifSpec + keyedSpec
@@ -139,12 +139,12 @@ private def extraction :
     return (b, view.1.2.1)
 
 private def compiledExtractor :
-    Extractor.StraightLine (StmtIn := Unit) keyedSpec (Protocol.narg (Path protocol))
+    Extractor.StraightLine (StmtIn := Unit) keyedSpec (ProtocolSpec.narg (Path protocol))
       (Bool × Bool) (fun _ => Unit) :=
   extraction.toNARG
 
 private def decoder :
-    Extractor.OutputDecoder (protocol := Protocol.narg (Path protocol)) (roles := plainRoles)
+    Extractor.OutputDecoder (protocol := ProtocolSpec.narg (Path protocol)) (roles := plainRoles)
       (ProverOut := fun _ => Unit) (WitOut := fun _ => Unit) Unit Unit where
   claim _ _ := some ()
   witness _ _ _ := some ()

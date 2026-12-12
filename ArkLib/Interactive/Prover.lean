@@ -5,7 +5,7 @@ Authors: Quang Dao
 -/
 module
 
-public import ArkLib.Interactive.Protocol
+public import ArkLib.Interactive.ProtocolSpec
 public import VCVio.OracleComp.SimSemantics.Append
 public import VCVio.OracleComp.SimSemantics.QueryImpl.Compose
 
@@ -82,7 +82,7 @@ abbrev Generic.ProverStrategy {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P ro
 /-- A prover for the plain protocol `protocol`: `Generic.ProverStrategy` at the role assignment
 `plainRoles`. Every step is an oracle computation in `ambient`. After the full transcript `tr` the
 prover outputs a value of type `ProverOut tr`. -/
-abbrev ProverStrategy {ι : Type} (ambient : OracleSpec ι) (protocol : Protocol)
+abbrev ProverStrategy {ι : Type} (ambient : OracleSpec ι) (protocol : ProtocolSpec)
     (ProverOut : Transcript protocol → Type) := Generic.ProverStrategy plainRoles ambient
       protocol ProverOut
 
@@ -91,23 +91,23 @@ section Plain
 variable {ι : Type} {ambient : OracleSpec ι}
 
 /-- At the end of a plain protocol, the prover computes its output. -/
-theorem ProverStrategy.done_eq (ProverOut : Transcript Protocol.done → Type) :
-    ProverStrategy ambient Protocol.done ProverOut = OracleComp ambient (ProverOut ⟨⟩) := rfl
+theorem ProverStrategy.done_eq (ProverOut : Transcript ProtocolSpec.done → Type) :
+    ProverStrategy ambient ProtocolSpec.done ProverOut = OracleComp ambient (ProverOut ⟨⟩) := rfl
 
 /-- At a message, the prover computes the message `x` together with its prover for the rest of
 the protocol after `x`. -/
-theorem ProverStrategy.message_eq (X : Type) (rest : X → Protocol)
-    (ProverOut : Transcript (Protocol.message X rest) → Type) :
-    ProverStrategy ambient (Protocol.message X rest) ProverOut =
+theorem ProverStrategy.message_eq (X : Type) (rest : X → ProtocolSpec)
+    (ProverOut : Transcript (ProtocolSpec.message X rest) → Type) :
+    ProverStrategy ambient (ProtocolSpec.message X rest) ProverOut =
       OracleComp ambient ((x : X) × ProverStrategy ambient (rest x) (fun tr => ProverOut ⟨x,
         tr⟩)) :=
   rfl
 
 /-- At a challenge, the prover computes its prover for the rest of the protocol after each
 challenge `c`. -/
-theorem ProverStrategy.challenge_eq (C : Type) (rest : Protocol)
-    (ProverOut : Transcript (Protocol.challenge C rest) → Type) :
-    ProverStrategy ambient (Protocol.challenge C rest) ProverOut =
+theorem ProverStrategy.challenge_eq (C : Type) (rest : ProtocolSpec)
+    (ProverOut : Transcript (ProtocolSpec.challenge C rest) → Type) :
+    ProverStrategy ambient (ProtocolSpec.challenge C rest) ProverOut =
       OracleComp ambient ((c : C) → ProverStrategy ambient rest (fun tr => ProverOut ⟨c, tr⟩)) :=
   rfl
 
@@ -123,12 +123,12 @@ that it is the type `ProverStrategy` used by the library.
 * At `message X rest` it computes a message `x : X` and its prover for `rest x`.
 * At `challenge C rest` it computes, for every challenge `c : C`, its prover for `rest`.
 
-The challenge case is written with PolyFun's constructor, since `Protocol.challenge` is not a
+The challenge case is written with PolyFun's constructor, since `ProtocolSpec.challenge` is not a
 `match` pattern. -/
 def Prover {ι : Type} (ambient : OracleSpec ι) :
-    (protocol : Protocol) → (Transcript protocol → Type) → Type
-  | Protocol.done, ProverOut => OracleComp ambient (ProverOut ⟨⟩)
-  | Protocol.message X rest, ProverOut =>
+    (protocol : ProtocolSpec) → (Transcript protocol → Type) → Type
+  | ProtocolSpec.done, ProverOut => OracleComp ambient (ProverOut ⟨⟩)
+  | ProtocolSpec.message X rest, ProverOut =>
     OracleComp ambient ((x : X) × Prover ambient (rest x) (fun tr => ProverOut ⟨x, tr⟩))
   | .liftBind (.challenge C) rest, ProverOut =>
     OracleComp ambient ((c : C) → Prover ambient (rest ()) (fun tr => ProverOut ⟨c, tr⟩))
@@ -136,12 +136,12 @@ def Prover {ι : Type} (ambient : OracleSpec ι) :
 /-- The readable prover `Readable.Prover` is the library's `ProverStrategy`. The
 library indexes the output by its own transcripts, which `Transcript.ofTranscript` converts. -/
 theorem prover_eq {ι : Type} (ambient : OracleSpec ι) :
-    (protocol : Protocol) → (ProverOut : Transcript protocol → Type) →
+    (protocol : ProtocolSpec) → (ProverOut : Transcript protocol → Type) →
       Prover ambient protocol ProverOut =
         ProverStrategy ambient protocol (fun tr => ProverOut
           (Transcript.ofTranscript tr))
-  | Protocol.done, _ => rfl
-  | Protocol.message X rest, ProverOut =>
+  | ProtocolSpec.done, _ => rfl
+  | ProtocolSpec.message X rest, ProverOut =>
     congrArg (fun F : X → Type => OracleComp ambient ((x : X) × F x))
       (funext fun x => prover_eq ambient (rest x) (fun tr => ProverOut ⟨x, tr⟩))
   | .liftBind (.challenge C) rest, ProverOut =>

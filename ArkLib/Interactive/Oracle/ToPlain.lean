@@ -20,39 +20,39 @@ acceptance, classical knowledge soundness and the round-by-round notions of an o
 defined as the plain notions of its translation (`Security/Soundness.lean`).
 `Security/ExtractorToPlain.lean` relates the extraction games of the two verifiers.
 
-* `OracleProtocol.toPlain` turns each oracle message `oracle X I rest` into the public message
+* `OracleProtocolSpec.toPlain` turns each oracle message `oracle X I rest` into the public message
   `message X fun _ => rest`. Its value does not select the rest of the protocol, as before.
-* `OracleProtocol.transcriptEquiv` identifies the full transcripts of `protocol` with the
+* `OracleProtocolSpec.transcriptEquiv` identifies the full transcripts of `protocol` with the
   transcripts of `protocol.toPlain`.
-* `OracleProtocol.focalToPlain` and `OracleProtocol.focalOfPlain` translate prover strategies in
-  both directions. `run_focalToPlain` and `run_focalOfPlain` show that a run against the sampler
-  gives the same transcripts. `OracleProtocol.classicalProverToPlain` and
-  `OracleProtocol.classicalProverOfPlain` translate the classical provers, which draw private
+* `OracleProtocolSpec.focalToPlain` and `OracleProtocolSpec.focalOfPlain` translate prover
+  strategies in both directions. `run_focalToPlain` and `run_focalOfPlain` show that a run against
+  the sampler gives the same transcripts. `OracleProtocolSpec.classicalProverToPlain` and
+  `OracleProtocolSpec.classicalProverOfPlain` translate the classical provers, which draw private
   coins.
 * `ChallengeNode.erase` sends a challenge node of `protocol.toPlain` to the challenge node of
   `protocol` it comes from. It forgets the values of earlier oracle messages, so it is not
   injective: an oracle message of type `Bool` followed by a challenge has one oracle challenge
-  node and two plain ones. `OracleProtocol.plainDraw` draws the challenge at a plain node with the
-  oracle draw at its erased node.
+  node and two plain ones. `OracleProtocolSpec.plainDraw` draws the challenge at a plain node with
+  the oracle draw at its erased node.
 * `OracleVerifier.toPlain` is the plain verifier of `protocol.toPlain` that decides like the oracle
   verifier on the input statement paired with the input oracle data. It answers the queries to the
   input oracles and to the oracle messages from that data and from the transcript.
 * `OracleVerifier.map_simulateQ_runWithCoins_toPlain` and
   `OracleVerifier.map_run_classicalProverOfPlain` show that the classical run of `V.toPlain` is
-  the run of `V`, once `OracleProtocol.routeChallenges` sends each challenge query of the plain
+  the run of `V`, once `OracleProtocolSpec.routeChallenges` sends each challenge query of the plain
   run to the oracle challenge query at its erased node.
 
 ## Main definitions
 
-* `OracleProtocol.toPlain`, `OracleProtocol.toPlainTranscript`,
-  `OracleProtocol.ofPlainTranscript`, `OracleProtocol.transcriptEquiv`.
-* `OracleProtocol.eraseNode`, `ChallengeNode.erase`, `OracleProtocol.plainDraw`,
-  `OracleProtocol.plainDrawImpl`, `OracleProtocol.routeChallenges`.
-* `OracleProtocol.focalToPlain`, `OracleProtocol.focalOfPlain`,
-  `OracleProtocol.classicalProverToPlain`, `OracleProtocol.classicalProverOfPlain`,
-  `OracleProtocol.ofPlainOutcome`.
-* `Protocol.toOracle`, `Protocol.toOracleTranscript`, `Protocol.ofOracleTranscript`,
-  `Protocol.toPlain_toOracle`: embed a plain protocol into `OracleProtocol` with zero oracle
+* `OracleProtocolSpec.toPlain`, `OracleProtocolSpec.toPlainTranscript`,
+  `OracleProtocolSpec.ofPlainTranscript`, `OracleProtocolSpec.transcriptEquiv`.
+* `OracleProtocolSpec.eraseNode`, `ChallengeNode.erase`, `OracleProtocolSpec.plainDraw`,
+  `OracleProtocolSpec.plainDrawImpl`, `OracleProtocolSpec.routeChallenges`.
+* `OracleProtocolSpec.focalToPlain`, `OracleProtocolSpec.focalOfPlain`,
+  `OracleProtocolSpec.classicalProverToPlain`, `OracleProtocolSpec.classicalProverOfPlain`,
+  `OracleProtocolSpec.ofPlainOutcome`.
+* `ProtocolSpec.toOracle`, `ProtocolSpec.toOracleTranscript`, `ProtocolSpec.ofOracleTranscript`,
+  `ProtocolSpec.toPlain_toOracle`: embed a plain protocol into `OracleProtocolSpec` with zero oracle
   moves.
 * `OracleVerifier.decisionOn`, `OracleVerifier.toPlain`.
 -/
@@ -67,39 +67,39 @@ open Interaction
 
 open PFunctor FreeM Interaction.TwoParty.Lens OracleComp
 
-namespace OracleProtocol
+namespace OracleProtocolSpec
 
 /-! ### The plain protocol -/
 
 /-- The plain protocol of an oracle protocol: each oracle message of type `X` becomes a public
 message of type `X` whose value does not select the rest of the protocol. Public messages and
 challenges stay as they are. -/
-def toPlain : OracleProtocol → Protocol
+def toPlain : OracleProtocolSpec → ProtocolSpec
   | .pure u => .pure u
   | .liftBind (.message X) next => .liftBind (.message X) fun x => toPlain (next x)
   | .liftBind (.challenge C) next => .liftBind (.challenge C) fun _ => toPlain (next ⟨⟩)
   | .liftBind (.oracle X _) next => .liftBind (.message X) fun _ => toPlain (next ⟨⟩)
 
 @[simp]
-theorem toPlain_done : done.toPlain = Protocol.done := rfl
+theorem toPlain_done : done.toPlain = ProtocolSpec.done := rfl
 
 @[simp]
-theorem toPlain_message (X : Type) (rest : X → OracleProtocol) :
-    (message X rest).toPlain = Protocol.message X fun x => (rest x).toPlain := rfl
+theorem toPlain_message (X : Type) (rest : X → OracleProtocolSpec) :
+    (message X rest).toPlain = ProtocolSpec.message X fun x => (rest x).toPlain := rfl
 
 @[simp]
-theorem toPlain_oracle (X : Type) (I : OracleInterface X) (rest : OracleProtocol) :
-    (oracle X I rest).toPlain = Protocol.message X fun _ => rest.toPlain := rfl
+theorem toPlain_oracle (X : Type) (I : OracleInterface X) (rest : OracleProtocolSpec) :
+    (oracle X I rest).toPlain = ProtocolSpec.message X fun _ => rest.toPlain := rfl
 
 @[simp]
-theorem toPlain_challenge (C : Type) (rest : OracleProtocol) :
-    (challenge C rest).toPlain = Protocol.challenge C rest.toPlain := rfl
+theorem toPlain_challenge (C : Type) (rest : OracleProtocolSpec) :
+    (challenge C rest).toPlain = ProtocolSpec.challenge C rest.toPlain := rfl
 
 /-! ### Transcripts -/
 
 /-- A full transcript of `protocol` as a transcript of `protocol.toPlain`. Each move keeps its
 value. -/
-def toPlainTranscript : (protocol : OracleProtocol) → OracleTranscript protocol →
+def toPlainTranscript : (protocol : OracleProtocolSpec) → OracleTranscript protocol →
     Transcript protocol.toPlain
   | .pure _, _ => ⟨⟩
   | .liftBind (.message _) next, ⟨x, tr⟩ => ⟨x, toPlainTranscript (next x) tr⟩
@@ -108,7 +108,7 @@ def toPlainTranscript : (protocol : OracleProtocol) → OracleTranscript protoco
 
 /-- A transcript of `protocol.toPlain` as a full transcript of `protocol`. Each move keeps its
 value. -/
-def ofPlainTranscript : (protocol : OracleProtocol) → Transcript protocol.toPlain →
+def ofPlainTranscript : (protocol : OracleProtocolSpec) → Transcript protocol.toPlain →
     OracleTranscript protocol
   | .pure _, _ => ⟨⟩
   | .liftBind (.message _) next, ⟨x, tr⟩ => ⟨x, ofPlainTranscript (next x) tr⟩
@@ -116,7 +116,7 @@ def ofPlainTranscript : (protocol : OracleProtocol) → Transcript protocol.toPl
   | .liftBind (.oracle _ _) next, ⟨x, tr⟩ => ⟨x, ofPlainTranscript (next ⟨⟩) tr⟩
 
 @[simp]
-theorem ofPlainTranscript_toPlainTranscript : (protocol : OracleProtocol) →
+theorem ofPlainTranscript_toPlainTranscript : (protocol : OracleProtocolSpec) →
     (tr : OracleTranscript protocol) →
     ofPlainTranscript protocol (toPlainTranscript protocol tr) = tr
   | .pure _, ⟨⟩ => rfl
@@ -128,7 +128,7 @@ theorem ofPlainTranscript_toPlainTranscript : (protocol : OracleProtocol) →
     congrArg (Sigma.mk x) (ofPlainTranscript_toPlainTranscript (next ⟨⟩) tr)
 
 @[simp]
-theorem toPlainTranscript_ofPlainTranscript : (protocol : OracleProtocol) →
+theorem toPlainTranscript_ofPlainTranscript : (protocol : OracleProtocolSpec) →
     (tr : Transcript protocol.toPlain) →
     toPlainTranscript protocol (ofPlainTranscript protocol tr) = tr
   | .pure _, ⟨⟩ => rfl
@@ -140,7 +140,7 @@ theorem toPlainTranscript_ofPlainTranscript : (protocol : OracleProtocol) →
     congrArg (Sigma.mk x) (toPlainTranscript_ofPlainTranscript (next ⟨⟩) tr)
 
 /-- The full transcripts of an oracle protocol are the transcripts of its plain protocol. -/
-def transcriptEquiv (protocol : OracleProtocol) :
+def transcriptEquiv (protocol : OracleProtocolSpec) :
     OracleTranscript protocol ≃ Transcript protocol.toPlain where
   toFun := toPlainTranscript protocol
   invFun := ofPlainTranscript protocol
@@ -152,7 +152,7 @@ def transcriptEquiv (protocol : OracleProtocol) :
 /-- The node of `protocol` that a node of `protocol.toPlain` comes from. A node of the plain
 protocol below a former oracle message records the message's value, and the oracle node records
 only the marker, so this map forgets that value. -/
-def eraseNode : (protocol : OracleProtocol) → Node protocol.toPlain → Node protocol
+def eraseNode : (protocol : OracleProtocolSpec) → Node protocol.toPlain → Node protocol
   | .pure _, n => n.elim
   | .liftBind (.message _) _, .inl u => .inl u
   | .liftBind (.message _) next, .inr ⟨x, n⟩ => .inr ⟨x, eraseNode (next x) n⟩
@@ -162,7 +162,7 @@ def eraseNode : (protocol : OracleProtocol) → Node protocol.toPlain → Node p
   | .liftBind (.oracle _ _) next, .inr ⟨_, n⟩ => .inr ⟨⟨⟩, eraseNode (next ⟨⟩) n⟩
 
 /-- A node and its erased node have the same owner. -/
-theorem owner_position_eraseNode : (protocol : OracleProtocol) → (n : Node protocol.toPlain) →
+theorem owner_position_eraseNode : (protocol : OracleProtocolSpec) → (n : Node protocol.toPlain) →
     owner oracleRoles ((eraseNode protocol n).position protocol) =
       owner plainRoles (n.position protocol.toPlain)
   | .pure _, n => n.elim
@@ -173,51 +173,52 @@ theorem owner_position_eraseNode : (protocol : OracleProtocol) → (n : Node pro
   | .liftBind (.oracle _ _) _, .inl _ => rfl
   | .liftBind (.oracle _ _) next, .inr ⟨_, n⟩ => owner_position_eraseNode (next ⟨⟩) n
 
-end OracleProtocol
+end OracleProtocolSpec
 
 /-! ### Embedding plain protocols into oracle protocols -/
 
-namespace Protocol
+namespace ProtocolSpec
 
-/-- Embed a plain `Protocol` into `OracleProtocol` with zero `.oracle` moves. -/
-def toOracle : Protocol → OracleProtocol
+/-- Embed a plain `ProtocolSpec` into `OracleProtocolSpec` with zero `.oracle` moves. -/
+def toOracle : ProtocolSpec → OracleProtocolSpec
   | .pure u => .pure u
   | .liftBind (.message X) next => .liftBind (.message X) fun x => toOracle (next x)
   | .liftBind (.challenge C) next => .liftBind (.challenge C) fun _ => toOracle (next ⟨⟩)
 
-@[simp] theorem toOracle_done : toOracle Protocol.done = OracleProtocol.done := rfl
+@[simp] theorem toOracle_done : toOracle ProtocolSpec.done = OracleProtocolSpec.done := rfl
 
-@[simp] theorem toOracle_message (X : Type) (rest : X → Protocol) :
-    toOracle (Protocol.message X rest) = OracleProtocol.message X fun x => toOracle (rest x) := rfl
+@[simp] theorem toOracle_message (X : Type) (rest : X → ProtocolSpec) :
+    toOracle (ProtocolSpec.message X rest) = OracleProtocolSpec.message X fun x => toOracle
+      (rest x) := rfl
 
-@[simp] theorem toOracle_challenge (C : Type) (rest : Protocol) :
-    toOracle (Protocol.challenge C rest) = OracleProtocol.challenge C (toOracle rest) := rfl
+@[simp] theorem toOracle_challenge (C : Type) (rest : ProtocolSpec) :
+    toOracle (ProtocolSpec.challenge C rest) = OracleProtocolSpec.challenge C (toOracle rest) := rfl
 
 /-- Erasing `p.toOracle` recovers `p`. -/
-@[simp] theorem toPlain_toOracle : (p : Protocol) → (toOracle p).toPlain = p
+@[simp] theorem toPlain_toOracle : (p : ProtocolSpec) → (toOracle p).toPlain = p
   | .pure () => rfl
   | .liftBind (.message _) next =>
-      congrArg (Protocol.message _) (funext fun x => toPlain_toOracle (next x))
+      congrArg (ProtocolSpec.message _) (funext fun x => toPlain_toOracle (next x))
   | .liftBind (.challenge C) next => by
-      simp only [toOracle, OracleProtocol.toPlain]
+      simp only [toOracle, OracleProtocolSpec.toPlain]
       congr 1
       funext u
       cases u
       exact toPlain_toOracle (next _)
 
 /-- Map a transcript of `p` to an `OracleTranscript p.toOracle`. -/
-def toOracleTranscript : (p : Protocol) → Transcript p → OracleTranscript (toOracle p)
+def toOracleTranscript : (p : ProtocolSpec) → Transcript p → OracleTranscript (toOracle p)
   | .pure _, _ => ⟨⟩
   | .liftBind (.message _) next, ⟨x, tr⟩ => ⟨x, toOracleTranscript (next x) tr⟩
   | .liftBind (.challenge _) next, ⟨c, tr⟩ => ⟨c, toOracleTranscript (next ⟨⟩) tr⟩
 
 /-- Map an `OracleTranscript p.toOracle` back to a plain `Transcript p`. -/
-def ofOracleTranscript : (p : Protocol) → OracleTranscript (toOracle p) → Transcript p
+def ofOracleTranscript : (p : ProtocolSpec) → OracleTranscript (toOracle p) → Transcript p
   | .pure _, _ => ⟨⟩
   | .liftBind (.message _) next, ⟨x, tr⟩ => ⟨x, ofOracleTranscript (next x) tr⟩
   | .liftBind (.challenge _) next, ⟨c, tr⟩ => ⟨c, ofOracleTranscript (next ⟨⟩) tr⟩
 
-@[simp] theorem ofOracleTranscript_toOracleTranscript : (p : Protocol) → (tr : Transcript p) →
+@[simp] theorem ofOracleTranscript_toOracleTranscript : (p : ProtocolSpec) → (tr : Transcript p) →
     ofOracleTranscript p (toOracleTranscript p tr) = tr
   | .pure _, ⟨⟩ => rfl
   | .liftBind (.message _) next, ⟨x, tr⟩ =>
@@ -225,7 +226,7 @@ def ofOracleTranscript : (p : Protocol) → OracleTranscript (toOracle p) → Tr
   | .liftBind (.challenge _) next, ⟨c, tr⟩ =>
       congrArg (Sigma.mk c) (ofOracleTranscript_toOracleTranscript (next ⟨⟩) tr)
 
-@[simp] theorem toOracleTranscript_ofOracleTranscript : (p : Protocol) →
+@[simp] theorem toOracleTranscript_ofOracleTranscript : (p : ProtocolSpec) →
     (tr : OracleTranscript (toOracle p)) →
     toOracleTranscript p (ofOracleTranscript p tr) = tr
   | .pure _, ⟨⟩ => rfl
@@ -234,20 +235,20 @@ def ofOracleTranscript : (p : Protocol) → OracleTranscript (toOracle p) → Tr
   | .liftBind (.challenge _) next, ⟨c, tr⟩ =>
       congrArg (Sigma.mk c) (toOracleTranscript_ofOracleTranscript (next ⟨⟩) tr)
 
-end Protocol
+end ProtocolSpec
 
 /-- The challenge node of the oracle protocol `protocol` that a challenge node of
 `protocol.toPlain` comes from. It forgets the values of the oracle messages before the node. -/
-def ChallengeNode.erase {protocol : OracleProtocol}
+def ChallengeNode.erase {protocol : OracleProtocolSpec}
     (c : ChallengeNode plainRoles protocol.toPlain) : ChallengeNode oracleRoles protocol :=
-  ⟨OracleProtocol.eraseNode protocol c.1,
-    (OracleProtocol.owner_position_eraseNode protocol c.1).trans c.2⟩
+  ⟨OracleProtocolSpec.eraseNode protocol c.1,
+    (OracleProtocolSpec.owner_position_eraseNode protocol c.1).trans c.2⟩
 
-namespace OracleProtocol
+namespace OracleProtocolSpec
 
 /-- The challenge draws of `protocol.toPlain` given by the draws `draw` of `protocol`: the draw at
 a plain challenge node is the draw at its erased node (`ChallengeNode.erase`). -/
-def plainDraw {m : Type → Type v} : (protocol : OracleProtocol) →
+def plainDraw {m : Type → Type v} : (protocol : OracleProtocolSpec) →
     ((c : ChallengeNode oracleRoles protocol) → m (challengeSpec oracleRoles protocol c)) →
     (c : ChallengeNode plainRoles protocol.toPlain) →
       m (challengeSpec plainRoles protocol.toPlain c)
@@ -263,7 +264,7 @@ def plainDraw {m : Type → Type v} : (protocol : OracleProtocol) →
     plainDraw (next ⟨⟩) (fun c => draw ⟨.inr ⟨⟨⟩, c.val⟩, c.property⟩) ⟨n, h⟩
 
 /-- `plainDraw` for a query implementation of the challenge oracle. -/
-def plainDrawImpl {m : Type → Type v} (protocol : OracleProtocol)
+def plainDrawImpl {m : Type → Type v} (protocol : OracleProtocolSpec)
     (draw : QueryImpl (challengeSpec oracleRoles protocol) m) :
     QueryImpl (challengeSpec plainRoles protocol.toPlain) m :=
   ⟨plainDraw protocol fun c => draw c⟩
@@ -271,7 +272,7 @@ def plainDrawImpl {m : Type → Type v} (protocol : OracleProtocol)
 /-- Answer the queries of a run of `protocol.toPlain` with the challenge oracle of a run of
 `protocol`. The plain verifier `OracleVerifier.toPlain` lives over the empty spec `[]ₒ`, which has
 no query, and the challenge query at a plain node becomes the challenge query at its erased node. -/
-def routeChallenges (protocol : OracleProtocol) :
+def routeChallenges (protocol : OracleProtocolSpec) :
     QueryImpl (([]ₒ : OracleSpec PEmpty.{1}) + challengeSpec plainRoles protocol.toPlain)
       (OracleComp (challengeSpec oracleRoles protocol)) :=
   ⟨fun
@@ -284,7 +285,7 @@ def routeChallenges (protocol : OracleProtocol) :
 /-- A prover strategy of `protocol` as a prover strategy of `protocol.toPlain`. It makes the same
 moves, and its output after a plain transcript is its output after the full transcript with the
 same moves. -/
-def focalToPlain {m : Type → Type} [Functor m] : (protocol : OracleProtocol) →
+def focalToPlain {m : Type → Type} [Functor m] : (protocol : OracleProtocolSpec) →
     {Out : OracleTranscript protocol → Type} →
     Focal oracleRoles m protocol Out →
     Focal plainRoles m protocol.toPlain (fun tr => Out (ofPlainTranscript protocol tr))
@@ -299,7 +300,7 @@ def focalToPlain {m : Type → Type} [Functor m] : (protocol : OracleProtocol) �
 /-- A prover strategy of `protocol.toPlain` as a prover strategy of `protocol`. It makes the same
 moves, and its output after a full transcript is its output after the plain transcript with the
 same moves. -/
-def focalOfPlain {m : Type → Type} [Functor m] : (protocol : OracleProtocol) →
+def focalOfPlain {m : Type → Type} [Functor m] : (protocol : OracleProtocolSpec) →
     {Out : Transcript protocol.toPlain → Type} →
     Focal plainRoles m protocol.toPlain Out →
     Focal oracleRoles m protocol (fun tr => Out (toPlainTranscript protocol tr))
@@ -313,7 +314,7 @@ def focalOfPlain {m : Type → Type} [Functor m] : (protocol : OracleProtocol) �
 
 /-- Answering the queries of `focalToPlain` answers the queries of the oracle prover. -/
 theorem simulate_focalToPlain {ι : Type} {spec : OracleSpec ι} {n : Type → Type} [Monad n]
-    [LawfulMonad n] (impl : QueryImpl spec n) : (protocol : OracleProtocol) →
+    [LawfulMonad n] (impl : QueryImpl spec n) : (protocol : OracleProtocolSpec) →
     {Out : OracleTranscript protocol → Type} →
     (prover : OracleProverStrategy spec protocol Out) →
     Generic.ProverStrategy.simulate impl (focalToPlain protocol prover) =
@@ -355,7 +356,7 @@ theorem simulate_focalToPlain {ι : Type} {spec : OracleSpec ι} {n : Type → T
 
 /-- Answering the queries of `focalOfPlain` answers the queries of the plain prover. -/
 theorem simulate_focalOfPlain {ι : Type} {spec : OracleSpec ι} {n : Type → Type} [Monad n]
-    [LawfulMonad n] (impl : QueryImpl spec n) : (protocol : OracleProtocol) →
+    [LawfulMonad n] (impl : QueryImpl spec n) : (protocol : OracleProtocolSpec) →
     {Out : Transcript protocol.toPlain → Type} →
     (prover : ProverStrategy spec protocol.toPlain Out) →
     Generic.ProverStrategy.simulate impl (focalOfPlain protocol prover) =
@@ -397,7 +398,7 @@ theorem simulate_focalOfPlain {ι : Type} {spec : OracleSpec ι} {n : Type → T
 sampler of `protocol` with the draws `draw`. It is stated with a continuation `g` that reads the
 full transcript. -/
 theorem run_focalToPlain {m : Type → Type} [Monad m] [LawfulMonad m] :
-    (protocol : OracleProtocol) → {Out : OracleTranscript protocol → Type} →
+    (protocol : OracleProtocolSpec) → {Out : OracleTranscript protocol → Type} →
     (prover : Focal oracleRoles m protocol Out) →
     (draw : (c : ChallengeNode oracleRoles protocol) →
       m (challengeSpec oracleRoles protocol c)) →
@@ -460,7 +461,7 @@ the transcripts and outputs of a run of `prover` against the sampler of `protoco
 the draws `plainDraw protocol draw`. It is stated with a continuation `g` that reads the plain
 transcript. -/
 theorem run_focalOfPlain {m : Type → Type} [Monad m] [LawfulMonad m] :
-    (protocol : OracleProtocol) → {Out : Transcript protocol.toPlain → Type} →
+    (protocol : OracleProtocolSpec) → {Out : Transcript protocol.toPlain → Type} →
     (prover : Focal plainRoles m protocol.toPlain Out) →
     (draw : (c : ChallengeNode oracleRoles protocol) →
       m (challengeSpec oracleRoles protocol c)) →
@@ -516,19 +517,19 @@ theorem run_focalOfPlain {m : Type → Type} [Monad m] [LawfulMonad m] :
       (fun c => draw ⟨.inr ⟨⟨⟩, c.val⟩, c.property⟩)
       (fun r => g ⟨⟨v.1, r.1⟩, r.2.1, r.2.2⟩)
 
-end OracleProtocol
+end OracleProtocolSpec
 
-open OracleProtocol
+open OracleProtocolSpec
 
 /-! ### Answering the queries of a plain run -/
 
-namespace OracleProtocol
+namespace OracleProtocolSpec
 
 section Route
 
 /-- `plainDraw` commutes with any map applied to every draw. -/
 theorem plainDraw_map {m : Type → Type v} {n : Type → Type v'} (F : {α : Type} → m α → n α) :
-    (protocol : OracleProtocol) →
+    (protocol : OracleProtocolSpec) →
     (draw : (c : ChallengeNode oracleRoles protocol) → m (challengeSpec oracleRoles protocol c)) →
     (c : ChallengeNode plainRoles protocol.toPlain) →
     plainDraw protocol (fun c => F (draw c)) c = F (plainDraw protocol draw c)
@@ -548,7 +549,7 @@ theorem plainDraw_map {m : Type → Type v} {n : Type → Type v'} (F : {α : Ty
 /-- The routing of a plain run, applied to the private coins and the challenges of a classical
 run: a coin query stays a coin query, and the challenge query at a plain node becomes the
 challenge query at its erased node. -/
-theorem routeWithCoins_routeChallenges_draw (protocol : OracleProtocol) :
+theorem routeWithCoins_routeChallenges_draw (protocol : OracleProtocolSpec) :
     (fun c => simulateQ (routeChallenges protocol).routeWithCoins
         (QueryImpl.challengeWithCoins (ambient := []ₒ)
           (chal := challengeSpec plainRoles protocol.toPlain) c)) =
@@ -566,7 +567,7 @@ theorem routeWithCoins_routeChallenges_draw (protocol : OracleProtocol) :
 
 /-- The routing of a plain run sends the prover's coin queries to the coin queries of the oracle
 run. The empty spec has no query. -/
-theorem routeWithCoins_routeChallenges_prover (protocol : OracleProtocol) :
+theorem routeWithCoins_routeChallenges_prover (protocol : OracleProtocolSpec) :
     (⟨fun q => simulateQ (routeChallenges protocol).routeWithCoins
         (QueryImpl.proverWithCoins (ambient := []ₒ)
           (chal := challengeSpec plainRoles protocol.toPlain) q)⟩ :
@@ -595,7 +596,7 @@ def coinsOfPlain : QueryImpl (unifSpec + ([]ₒ : OracleSpec PEmpty.{1})) (Oracl
 
 /-- A classical prover of `protocol` as a classical prover of `protocol.toPlain`: the same moves
 with the same coins. -/
-def classicalProverToPlain (protocol : OracleProtocol)
+def classicalProverToPlain (protocol : OracleProtocolSpec)
     {ProverOut : OracleTranscript protocol → Type}
     (prover : OracleProverStrategy unifSpec protocol ProverOut) :
     ProverStrategy (unifSpec + []ₒ) protocol.toPlain
@@ -604,7 +605,7 @@ def classicalProverToPlain (protocol : OracleProtocol)
 
 /-- A classical prover of `protocol.toPlain` as a classical prover of `protocol`: the same moves
 with the same coins. -/
-def classicalProverOfPlain (protocol : OracleProtocol)
+def classicalProverOfPlain (protocol : OracleProtocolSpec)
     {ProverOut : Transcript protocol.toPlain → Type}
     (prover : ProverStrategy (unifSpec + []ₒ) protocol.toPlain ProverOut) :
     OracleProverStrategy unifSpec protocol (fun tr => ProverOut (protocol.toPlainTranscript tr)) :=
@@ -612,7 +613,7 @@ def classicalProverOfPlain (protocol : OracleProtocol)
 
 /-- Lifting the coin queries of a prover into `unifSpec + []ₒ` and then answering them by its coins
 alone gives the prover back. -/
-theorem simulate_coinsOfPlain_simulate_ofLift {protocol : OracleProtocol}
+theorem simulate_coinsOfPlain_simulate_ofLift {protocol : OracleProtocolSpec}
     {ProverOut : OracleTranscript protocol → Type}
     (prover : OracleProverStrategy unifSpec protocol ProverOut) :
     Generic.ProverStrategy.simulate coinsOfPlain
@@ -629,20 +630,20 @@ theorem simulate_coinsOfPlain_simulate_ofLift {protocol : OracleProtocol}
   rw [handler, Generic.ProverStrategy.simulate_id']
 
 /-- The oracle outcome with the transcript, prover output and verdict of a plain outcome. -/
-def ofPlainOutcome (protocol : OracleProtocol) {ProverOut : OracleTranscript protocol → Type}
+def ofPlainOutcome (protocol : OracleProtocolSpec) {ProverOut : OracleTranscript protocol → Type}
     {S : Type}
     (obs : Outcome plainRoles protocol.toPlain
       (fun tr => ProverOut (protocol.ofPlainTranscript tr)) S) :
     Outcome oracleRoles protocol ProverOut S :=
   ⟨protocol.ofPlainTranscript obs.1, obs.2.1, obs.2.2⟩
 
-end OracleProtocol
+end OracleProtocolSpec
 
 /-! ### The plain verifier of an oracle verifier -/
 
 namespace OracleVerifier
 
-variable {protocol : OracleProtocol}
+variable {protocol : OracleProtocolSpec}
   {StmtIn StmtOut : Type} {inputOracles outputOracles : OracleBundle}
 
 /-- The decision of `V` on the full transcript `tr`, for the input statement `stmt.1` with input
@@ -681,9 +682,10 @@ theorem map_simulateQ_runWithCoins_toPlain
         (V.toPlain.runWithCoins (stmt, data) (protocol.classicalProverToPlain prover)) =
       V.run stmt data prover := by
   rw [OracleVerifier.run_eq, Verifier.runWithCoins, Verifier.liftWorld_self, simulateQ_bind,
-    simulateQ_run_simulate_sampler, OracleProtocol.routeWithCoins_routeChallenges_prover,
-    OracleProtocol.routeWithCoins_routeChallenges_draw, OracleProtocol.classicalProverToPlain,
-    OracleProtocol.simulate_focalToPlain,
+    simulateQ_run_simulate_sampler, OracleProtocolSpec.routeWithCoins_routeChallenges_prover,
+    OracleProtocolSpec.routeWithCoins_routeChallenges_draw,
+      OracleProtocolSpec.classicalProverToPlain,
+    OracleProtocolSpec.simulate_focalToPlain,
     Generic.ProverStrategy.simulate_simulate, _root_.map_bind]
   have handler : (⟨fun q => simulateQ
       (QueryImpl.ofLift unifSpec (OracleComp (unifSpec + challengeSpec oracleRoles protocol)) +
@@ -694,7 +696,7 @@ theorem map_simulateQ_runWithCoins_toPlain
     ext q
     exact simulateQ_spec_query _ (Sum.inl q)
   rw [handler]
-  refine Eq.trans ?_ (OracleProtocol.run_focalToPlain protocol _ _ _)
+  refine Eq.trans ?_ (OracleProtocolSpec.run_focalToPlain protocol _ _ _)
   refine bind_congr fun r => ?_
   obtain ⟨tr, out, ⟨⟩⟩ := r
   simp only [simulateQ_bind, simulateQ_pure, toPlain_verify, _root_.map_bind]
@@ -712,14 +714,15 @@ theorem map_run_classicalProverOfPlain
       simulateQ (routeChallenges protocol).routeWithCoins
         (V.toPlain.runWithCoins (stmt, data) prover) := by
   rw [OracleVerifier.run_eq, Verifier.runWithCoins, Verifier.liftWorld_self, simulateQ_bind,
-    simulateQ_run_simulate_sampler, OracleProtocol.routeWithCoins_routeChallenges_prover,
-    OracleProtocol.routeWithCoins_routeChallenges_draw, OracleProtocol.classicalProverOfPlain,
-    OracleProtocol.simulate_focalOfPlain,
+    simulateQ_run_simulate_sampler, OracleProtocolSpec.routeWithCoins_routeChallenges_prover,
+    OracleProtocolSpec.routeWithCoins_routeChallenges_draw,
+      OracleProtocolSpec.classicalProverOfPlain,
+    OracleProtocolSpec.simulate_focalOfPlain,
     Generic.ProverStrategy.simulate_simulate, _root_.map_bind]
   have handler : (⟨fun q => simulateQ
       (⟨fun q => liftM ((unifSpec + challengeSpec oracleRoles protocol).query (.inl q))⟩ :
         QueryImpl unifSpec (OracleComp (unifSpec + challengeSpec oracleRoles protocol)))
-      (OracleProtocol.coinsOfPlain q)⟩ :
+      (OracleProtocolSpec.coinsOfPlain q)⟩ :
         QueryImpl (unifSpec + []ₒ) (OracleComp (unifSpec + challengeSpec oracleRoles protocol))) =
       QueryImpl.ofLift unifSpec (OracleComp (unifSpec + challengeSpec oracleRoles protocol)) +
         QueryImpl.empty (m := OracleComp (unifSpec + challengeSpec oracleRoles protocol)) := by
@@ -728,11 +731,11 @@ theorem map_run_classicalProverOfPlain
     · exact simulateQ_spec_query _ q
     · exact q.elim
   rw [handler]
-  refine Eq.trans ?_ (OracleProtocol.run_focalOfPlain protocol _ _ _)
+  refine Eq.trans ?_ (OracleProtocolSpec.run_focalOfPlain protocol _ _ _)
   refine bind_congr fun r => ?_
   obtain ⟨tr, out, ⟨⟩⟩ := r
   simp only [simulateQ_bind, simulateQ_pure, toPlain_verify,
-    OracleProtocol.ofPlainTranscript_toPlainTranscript]
+    OracleProtocolSpec.ofPlainTranscript_toPlainTranscript]
   rfl
 
 end OracleVerifier

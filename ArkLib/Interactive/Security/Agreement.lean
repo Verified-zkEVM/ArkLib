@@ -81,7 +81,7 @@ open PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec
 /-! ## Agreement -/
 
 section Agree
-variable {StmtIn : Type} {protocol : OracleProtocol}
+variable {StmtIn : Type} {protocol : OracleProtocolSpec}
   {StmtOut : Type} {inputOracles : OracleBundle}
   {outputOracles : OracleBundle}
 
@@ -144,7 +144,7 @@ theorem Agrees.iff_toPlain_eq : Agrees V V' ↔ V.toPlain = V'.toPlain := by
   refine ⟨Agrees.toPlain_eq, fun h stmt data tr => ?_⟩
   have hv := congrArg (fun W => (W.verify (stmt, data) (protocol.toPlainTranscript tr)).run) h
   simp only [toPlain_verify, OracleComp.pure_inj,
-    OracleProtocol.ofPlainTranscript_toPlainTranscript] at hv
+    OracleProtocolSpec.ofPlainTranscript_toPlainTranscript] at hv
   exact hv
 
 /-- Verifiers whose decisions on every completed run are the same program, and whose output data
@@ -162,7 +162,7 @@ theorem Agrees.of_verify_eq
 end Agree
 
 section Run
-variable {StmtIn : Type} {protocol : OracleProtocol}
+variable {StmtIn : Type} {protocol : OracleProtocolSpec}
   {StmtOut : Type} {inputOracles : OracleBundle}
   {outputOracles : OracleBundle}
   {V V' : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles}
@@ -189,7 +189,7 @@ theorem Agrees.run_eq (h : Agrees V V') (stmt : StmtIn) (data : inputOracles.Dat
 end Run
 
 section Classical
-variable {StmtIn : Type} {protocol : OracleProtocol}
+variable {StmtIn : Type} {protocol : OracleProtocolSpec}
   {StmtOut : Type} {inputOracles : OracleBundle}
   {outputOracles : OracleBundle}
   {V V' : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles}
@@ -197,7 +197,7 @@ variable {StmtIn : Type} {protocol : OracleProtocol}
 /-- Verifiers whose decisions on every completed run are the same program, and whose output data
 agree, have equal logged runs against the same prover with private coins. They return the same
 outcome and the same decision log. -/
-theorem runWithLog_eq_of_verify_eq {protocol : OracleProtocol}
+theorem runWithLog_eq_of_verify_eq {protocol : OracleProtocolSpec}
     {StmtOut : Type} {outputOracles : OracleBundle}
     {inputOracles : OracleBundle}
     {V V' : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles}
@@ -371,7 +371,7 @@ end Classical
 
 section Cast
 variable {StmtIn : Type}
-  {protocol protocol' : OracleProtocol} {StmtOut : Type}
+  {protocol protocol' : OracleProtocolSpec} {StmtOut : Type}
   {inputOracles : OracleBundle}
   {outputOracles : OracleBundle}
 
@@ -461,7 +461,7 @@ end Cast
 
 section RunCast
 variable {StmtIn : Type}
-  {protocol protocol' : OracleProtocol} {StmtOut : Type}
+  {protocol protocol' : OracleProtocolSpec} {StmtOut : Type}
   {inputOracles : OracleBundle}
   {outputOracles : OracleBundle}
 
@@ -490,7 +490,7 @@ end RunCast
 
 section ClassicalCast
 variable {StmtIn : Type}
-  {protocol protocol' : OracleProtocol} {StmtOut : Type}
+  {protocol protocol' : OracleProtocolSpec} {StmtOut : Type}
   {inputOracles : OracleBundle}
   {outputOracles : OracleBundle}
 

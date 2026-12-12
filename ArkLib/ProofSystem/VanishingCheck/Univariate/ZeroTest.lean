@@ -58,15 +58,15 @@ assumptions, and the straight-line extractor returns `()` (`zeroTest_knowledgeSo
 
 ## Relation to the multilinear zero-check
 
-The Sum-check zero-check (`Sumcheck.Relative.Summand.zeroCheck`, in
-`ArkLib/ProofSystem/Sumcheck/Relative/Checked.lean`) checks the same kind of claim for a
+The Sum-check zero-check (`Sumcheck.Summand.zeroCheck`, in
+`ArkLib/ProofSystem/Sumcheck/Checked.lean`) checks the same kind of claim for a
 multivariate summand `G` on the Boolean cube. Its language is
-`Sumcheck.Relative.Summand.zeroCheckLanguage`. The zero-check reduction in
-`ArkLib/ProofSystem/Sumcheck/Relative/ZeroCheck.lean` starts it. The verifier draws a point `τ`
-(`Sumcheck.Relative.Summand.drawEqPoint`), and the claim becomes that the sum over the cube of
+`Sumcheck.Summand.zeroCheckLanguage`. The zero-check reduction in
+`ArkLib/ProofSystem/Sumcheck/ZeroCheck.lean` starts it. The verifier draws a point `τ`
+(`Sumcheck.Summand.drawEqPoint`), and the claim becomes that the sum over the cube of
 `eq(τ, y) · G(y)` is zero. Sum-check then reduces that sum, and a final check decides the last
 claim. For `k` variables over a finite integral domain `R`, with `τ` uniform on `R^k`, the error at
-the draw of `τ` is `k / |R|` (`Sumcheck.Relative.Summand.drawEqPoint_rbrSoundness`). The univariate
+the draw of `τ` is `k / |R|` (`Sumcheck.Summand.drawEqPoint_rbrSoundness`). The univariate
 test instead divides by the nodal polynomial of the domain and checks one evaluation. When the
 domain has at most `d` points and `ζ` is uniform on `F`, its error is `d / |F|`.
 
@@ -74,7 +74,7 @@ domain has at most `d` points and `ζ` is uniform on `F`, its error is `d / |F|`
 
 * `VanishingCheck.Univariate.Residual.quotient P D s o`: the honest prover's quotient of
   `P.poly s o` by the nodal polynomial of `D.points`.
-* `VanishingCheck.Univariate.zeroTestProtocol F D d`: the protocol of the zero test, an oracle
+* `VanishingCheck.Univariate.zeroTestProtocolSpec F D d`: the protocol of the zero test, an oracle
   message and a challenge.
 * `VanishingCheck.Univariate.zeroTest P D`: the zero test, as a `Choreo` script.
 * `VanishingCheck.Univariate.zeroTestDecoder P D`: the output decoder of the zero test, which
@@ -122,9 +122,9 @@ def Residual.quotient (P : Residual F Stmt In d) (D : Domain F) (s : Stmt) (o : 
 variable (F) in
 /-- **The protocol of the zero test.** The prover sends a polynomial oracle of degree at most
 `d - |D.points|`, which answers evaluation queries. The verifier then sends a point of `F`. -/
-abbrev zeroTestProtocol (D : Domain F) (d : ℕ) : OracleProtocol :=
-  OracleProtocol.oracle (CPolynomial.DegreeLT F (d - D.points.card + 1))
-    CPolynomial.DegreeLT.instOracleInterface (OracleProtocol.challenge F .done)
+abbrev zeroTestProtocolSpec (D : Domain F) (d : ℕ) : OracleProtocolSpec :=
+  OracleProtocolSpec.oracle (CPolynomial.DegreeLT F (d - D.points.card + 1))
+    CPolynomial.DegreeLT.instOracleInterface (OracleProtocolSpec.challenge F .done)
 
 /-- **The zero test** of the residual `P` on the finite domain `D`, as a `Choreo` script on a
 statement `s` with input oracles `o`. The prover sends the quotient `t` of `P.poly s o` by the
@@ -132,7 +132,7 @@ nodal polynomial of `D.points`, as an oracle. The verifier draws a point `ζ`, r
 `P` at `ζ` on the input oracles, and queries `t` at `ζ`. It then checks under the name
 `"quotient"` that the value of `P` is `t(ζ) · D.evalNodal ζ`. It outputs `()` with no oracles. -/
 def zeroTest (P : Residual F Stmt In d) (D : Domain F) :
-    OracleScript Stmt In Unit OracleBundle.empty (zeroTestProtocol F D d) Unit Unit :=
+    OracleScript Stmt In Unit OracleBundle.empty (zeroTestProtocolSpec F D d) Unit Unit :=
   protocol
     input s, oracles o
     prover sends oracle t : CPolynomial.DegreeLT F (d - D.points.card + 1) := P.quotient D s o
@@ -205,7 +205,7 @@ at `ζ` only if `f(ζ) = t(ζ) · Z(ζ)`, which has probability at most `d / |F|
 degree of `t · Z` by `d`. -/
 theorem zeroTest_rbrSoundness (hcard : D.points.card ≤ d) :
     (oracleVerifier (zeroTest P D)).rbrSoundness (P.language D.points) Set.univ
-      ⟨uniformDraw (zeroTestProtocol F D d)⟩ (fun _ => (d : ℝ≥0∞) / Fintype.card F) := by
+      ⟨uniformDraw (zeroTestProtocolSpec F D d)⟩ (fun _ => (d : ℝ≥0∞) / Fintype.card F) := by
   refine RBRSoundnessTree.oracleVerifier_rbrSoundness _ _ _ _ _ fun ⟨s, o⟩ hfalse => ?_
   refine .oracleKeep fun t => ?_
   let good (ζ : F) : Prop := (P.poly s o).1.toPoly.eval ζ =
@@ -225,7 +225,7 @@ that `ζ` is uniform. The input relation holds at `(q, ())` when
 theorem zeroTest_rbrKnowledgeSoundness (hcard : D.points.card ≤ d) :
     (oracleVerifier (zeroTest P D)).rbrKnowledgeSoundnessOfNodes
       (fun q (_ : Unit) => q ∈ P.language D.points) (fun _ _ out (_ : Unit) => out ∈ Set.univ)
-      ⟨uniformDraw (zeroTestProtocol F D d)⟩ (fun _ => (d : ℝ≥0∞) / Fintype.card F) :=
+      ⟨uniformDraw (zeroTestProtocolSpec F D d)⟩ (fun _ => (d : ℝ≥0∞) / Fintype.card F) :=
   rbrKnowledgeSoundness_of_rbrSoundness (zeroTest_rbrSoundness P D hcard)
 
 end Soundness
@@ -234,7 +234,7 @@ end Soundness
 claim, reads the output witness `()` from every accepted run, and converts it to `()`. The
 residual `P` fixes the degree `d` in the type of the protocol. -/
 def zeroTestDecoder (_P : Residual F Stmt In d) (D : Domain F) :
-    Extractor.OutputDecoder (roles := oracleRoles) («protocol» := zeroTestProtocol F D d)
+    Extractor.OutputDecoder (roles := oracleRoles) («protocol» := zeroTestProtocolSpec F D d)
       (ProverOut := fun _ => Unit) (WitOut := fun _ => Unit)
       (OracleVerifier.Output Unit OracleBundle.empty) Unit where
   claim _ _ := none
@@ -268,7 +268,7 @@ theorem zeroTest_knowledgeSoundnessWith (hcard : D.points.card ≤ d) :
     (V := oracleVerifier (zeroTest P D)) (inputRelation := {q | q.1 ∈ P.language D.points})
     (outputRelation := Set.univ) (relOut := fun _ _ out (_ : Unit) => out ∈ Set.univ)
     S.toKnowledgeStateFunction (S.locallyBoundedOfNodes_toKnowledgeStateFunction
-      (draw := ⟨uniformDraw (zeroTestProtocol F D d)⟩)
+      (draw := ⟨uniformDraw (zeroTestProtocolSpec F D d)⟩)
       (ε := fun _ => (d : ℝ≥0∞) / Fintype.card F) hS)
     (zeroTestDecoder P D) (fun _ _ _ => some ()) fun _ _ _ _ _ _ _ _ => ⟨(), rfl, trivial⟩
   have hE : S.toKnowledgeStateFunction.oracleStraightLineExtractor (fun _ _ (_ : Unit) => some ()) =

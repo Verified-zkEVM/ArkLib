@@ -23,9 +23,9 @@ draws). The composed error function is therefore not a sum: the sum happens when
 soundness gives soundness. Both bounds below hold for the soundness experiment in which every
 challenge is drawn fresh from the same `draw` as the round-by-round bounds
 (`StatefulOracle.ofStateless draw`). `OracleVerifier.soundness_of_rbrSoundness` bounds the
-soundness error by the supremum, over shape paths of the protocol, of the sum of the errors at the
-challenges on the path. `OracleVerifier.soundness_of_rbrSoundness_uniform` bounds it by `k • e`
-when every error is at most `e` and every shape path meets at most `k` challenges.
+soundness error by the supremum, over paths of the protocol spec, of the sum of the errors at the
+challenges on the path. `OracleVerifier.soundness_of_rbrSoundness_uniform` bounds it by `k • e` when
+every error is at most `e` and every path of the protocol spec meets at most `k` challenges.
 `StageChain.RbrSoundnessStages.error_le` gives the first hypothesis for a chain from a bound on
 every stage.
 
@@ -541,7 +541,7 @@ end GenericRbrSoundness
 section PlainVerifier
 
 variable {ι σ : Type} [Nonempty σ] {StmtIn : Type} {ambient : OracleSpec ι}
-  {protocol₁ : Protocol} {protocol₂ : Path protocol₁ → Protocol}
+  {protocol₁ : ProtocolSpec} {protocol₂ : Path protocol₁ → ProtocolSpec}
   {StmtOut U : Type}
 
 /-- **Round-by-round soundness composes along `Verifier.append` (plain mode).** If `V₁` is
@@ -638,7 +638,8 @@ end PlainVerifier
 
 section OracleVerifierComposition
 
-variable {StmtIn : Type} {protocol₁ : OracleProtocol} {protocol₂ : Path protocol₁ → OracleProtocol}
+variable {StmtIn : Type} {protocol₁ : OracleProtocolSpec}
+    {protocol₂ : Path protocol₁ → OracleProtocolSpec}
   {StmtMid StmtOut : Type} {inputOracles middle outputOracles : OracleBundle}
 
 private theorem oracle_decompose_append
@@ -957,28 +958,28 @@ end OracleVerifierComposition
 the first stage meets at most `k₁` and every path of the rest at most `k₂`, whatever the path of
 the first stage. This covers `StageChain.Composed.cons`, `consFree` and `lift`. -/
 theorem StageChain.card_challengeNodesOn_cons_le {StmtIn : Type} {B : OracleBundle}
-    {protocol : OracleProtocol} {StmtMid StmtOut : Type} {middle outputOracles : OracleBundle}
+    {protocol : OracleProtocolSpec} {StmtMid StmtOut : Type} {middle outputOracles : OracleBundle}
     (V : OracleVerifier protocol StmtIn StmtMid B middle)
     (draw : (c : ChallengeNode oracleRoles protocol) →
       ProbComp (challengeSpec oracleRoles protocol c))
     (rest : (path : Path protocol) → StageChain StmtMid middle StmtOut outputOracles)
     {k₁ k₂ : ℕ} (h₁ : ∀ path, (challengeNodesOn oracleRoles protocol path).card ≤ k₁)
-    (h₂ : ∀ path₁ path, (challengeNodesOn oracleRoles (rest path₁).protocol path).card ≤ k₂)
-    (path : Path (StageChain.cons protocol V draw rest).protocol) :
-    (challengeNodesOn oracleRoles (StageChain.cons protocol V draw rest).protocol path).card ≤
+    (h₂ : ∀ path₁ path, (challengeNodesOn oracleRoles (rest path₁).protocolSpec path).card ≤ k₂)
+    (path : Path (StageChain.cons protocol V draw rest).protocolSpec) :
+    (challengeNodesOn oracleRoles (StageChain.cons protocol V draw rest).protocolSpec path).card ≤
       k₁ + k₂ :=
   (card_challengeNodesOn_append (roles := oracleRoles) protocol
-    (fun path => (rest path).protocol) path).trans_le (add_le_add (h₁ _) (h₂ _ _))
+    (fun path => (rest path).protocolSpec) path).trans_le (add_le_add (h₁ _) (h₂ _ _))
 
 /-- Every path of an appended chain meets at most `k₁ + k₂` challenges, if every path of `c₁` meets
 at most `k₁` and every path of `c₂` at most `k₂`. -/
 theorem StageChain.Composed.card_challengeNodesOn_append_le {StmtIn StmtMid StmtOut : Type}
     {B middle outputOracles : OracleBundle} (c₁ : StageChain.Composed StmtIn B StmtMid middle)
     (c₂ : StageChain.Composed StmtMid middle StmtOut outputOracles) {k₁ k₂ : ℕ}
-    (h₁ : ∀ path, (challengeNodesOn oracleRoles c₁.chain.protocol path).card ≤ k₁)
-    (h₂ : ∀ path, (challengeNodesOn oracleRoles c₂.chain.protocol path).card ≤ k₂)
-    (path : Path (c₁.append c₂).chain.protocol) :
-    (challengeNodesOn oracleRoles (c₁.append c₂).chain.protocol path).card ≤ k₁ + k₂ :=
+    (h₁ : ∀ path, (challengeNodesOn oracleRoles c₁.chain.protocolSpec path).card ≤ k₁)
+    (h₂ : ∀ path, (challengeNodesOn oracleRoles c₂.chain.protocolSpec path).card ≤ k₂)
+    (path : Path (c₁.append c₂).chain.protocolSpec) :
+    (challengeNodesOn oracleRoles (c₁.append c₂).chain.protocolSpec path).card ≤ k₁ + k₂ :=
   StageChain.card_challengeNodesOn_cons_le c₁.verifier c₁.chain.draw (fun _ => c₂.chain) h₁
     (fun _ => h₂) path
 
@@ -1002,7 +1003,7 @@ inductive StageChain.RbrSoundnessStages {StmtOut : Type} {outputOracles : Oracle
   * `ε`: the errors of `V` at its challenges.
   * `sound`: `V` is round-by-round sound from `L` to `Lmid` with draws `draw` and errors `ε`.
   * `next`: the certificates for the rest of the chain after each first-stage path. -/
-  | cons {StmtIn : Type} {B : OracleBundle} {protocol : OracleProtocol} {StmtMid : Type}
+  | cons {StmtIn : Type} {B : OracleBundle} {protocol : OracleProtocolSpec} {StmtMid : Type}
       {middle : OracleBundle} {V : OracleVerifier protocol StmtIn StmtMid B middle}
       {draw : (c : ChallengeNode oracleRoles protocol) →
         ProbComp (challengeSpec oracleRoles protocol c)}
@@ -1025,15 +1026,15 @@ every stage. -/
 def error : {StmtIn : Type} → {B : OracleBundle} →
     {c : StageChain StmtIn B StmtOut outputOracles} → {L : Set (StmtIn × B.Data)} →
     StageChain.RbrSoundnessStages finalLang c L →
-    ChallengeNode oracleRoles c.protocol → ℝ≥0∞
+    ChallengeNode oracleRoles c.protocolSpec → ℝ≥0∞
   | _, _, .nil _, _, .nil, ch => ch.val.elim
   | _, _, .cons protocol _ _ rest, _, .cons _ _ ε _ next, ch =>
-      combineDraw (m := fun _ => ℝ≥0∞) oracleRoles protocol (fun path => (rest path).protocol)
+      combineDraw (m := fun _ => ℝ≥0∞) oracleRoles protocol (fun path => (rest path).protocolSpec)
         ε (fun path => (next path).error) ch
 
 private theorem nil_rbrSoundness (finalLang : Set (OracleVerifier.Output StmtOut outputOracles))
     (draw : QueryImpl (challengeSpec oracleRoles
-      (StageChain.nil (StmtIn := StmtOut) outputOracles).protocol) ProbComp) :
+      (StageChain.nil (StmtIn := StmtOut) outputOracles).protocolSpec) ProbComp) :
     (StageChain.nilVerifier (StmtIn := StmtOut) outputOracles).rbrSoundness
       finalLang finalLang draw (fun ch => ch.val.elim) := by
   rw [OracleVerifier.rbrSoundness_iff]
@@ -1119,7 +1120,7 @@ theorem error_le {e : ℝ≥0∞} : {StmtIn : Type} → {B : OracleBundle} →
     (S : StageChain.RbrSoundnessStages finalLang c L) → S.StageErrorsLE e → ∀ ch, S.error ch ≤ e
   | _, _, _, _, .nil, _, ch => ch.val.elim
   | _, _, .cons protocol _ _ rest, _, .cons _ _ ε _ next, h, ch =>
-    combineDraw_le oracleRoles protocol (fun path => (rest path).protocol) ε
+    combineDraw_le oracleRoles protocol (fun path => (rest path).protocolSpec) ε
       (fun path => (next path).error) h.1 (fun path => error_le (next path) (h.2 path)) ch
 
 /-- **Soundness of a chain from round-by-round soundness of its stages.** If every stage's error is
@@ -1132,7 +1133,7 @@ theorem soundness {StmtIn : Type} {B : OracleBundle}
     (c : StageChain.Composed StmtIn B StmtOut outputOracles) {L : Set (StmtIn × B.Data)}
     (S : StageChain.RbrSoundnessStages finalLang c.chain L) {e : ℝ≥0∞} {k : ℕ}
     (he : S.StageErrorsLE e)
-    (hcount : ∀ path, (challengeNodesOn oracleRoles c.chain.protocol path).card ≤ k) :
+    (hcount : ∀ path, (challengeNodesOn oracleRoles c.chain.protocolSpec path).card ≤ k) :
     c.verifier.soundness (.ofStateless ⟨c.chain.draw⟩) L finalLang (k • e) :=
   OracleVerifier.soundness_of_rbrSoundness_uniform (S.composed c) (S.error_le he) hcount
 
@@ -1159,8 +1160,8 @@ keeps the error of the stage that draws it. -/
 theorem error_append (S₁ : StageChain.RbrSoundnessStages Lmid c₁.chain L)
     (S₂ : StageChain.RbrSoundnessStages finalLang c₂.chain Lmid) :
     (S₁.append S₂).error =
-      combineDraw (m := fun _ => ℝ≥0∞) oracleRoles c₁.chain.protocol
-        (fun _ => c₂.chain.protocol) S₁.error fun _ => S₂.error :=
+      combineDraw (m := fun _ => ℝ≥0∞) oracleRoles c₁.chain.protocolSpec
+        (fun _ => c₂.chain.protocolSpec) S₁.error fun _ => S₂.error :=
   rfl
 
 /-- If every stage of both parts has error at most `e`, so does every stage of the appended
@@ -1188,8 +1189,8 @@ theorem soundness_append {e : ℝ≥0∞} {k₁ k₂ : ℕ}
     (S₁ : StageChain.RbrSoundnessStages Lmid c₁.chain L)
     (S₂ : StageChain.RbrSoundnessStages finalLang c₂.chain Lmid) (he₁ : S₁.StageErrorsLE e)
     (he₂ : S₂.StageErrorsLE e)
-    (hcount₁ : ∀ path, (challengeNodesOn oracleRoles c₁.chain.protocol path).card ≤ k₁)
-    (hcount₂ : ∀ path, (challengeNodesOn oracleRoles c₂.chain.protocol path).card ≤ k₂)
+    (hcount₁ : ∀ path, (challengeNodesOn oracleRoles c₁.chain.protocolSpec path).card ≤ k₁)
+    (hcount₂ : ∀ path, (challengeNodesOn oracleRoles c₂.chain.protocolSpec path).card ≤ k₂)
     (e' : (c₁.append c₂).chain.Compatibility) :
     ((c₁.append c₂).chain.verifier e').soundness (.ofStateless ⟨(c₁.append c₂).chain.draw⟩) L
       finalLang ((k₁ + k₂) • e) :=
@@ -1255,7 +1256,7 @@ inductive StageChain.RbrKnowledgeStages {StmtOut : Type} {outputOracles : Oracle
     errors `ε`.
   * `next`: the certificates for the rest of the chain after each first-stage path, starting at
     `relMid`. -/
-  | cons {StmtIn : Type} {B : OracleBundle} {protocol : OracleProtocol} {StmtMid : Type}
+  | cons {StmtIn : Type} {B : OracleBundle} {protocol : OracleProtocolSpec} {StmtMid : Type}
       {middle : OracleBundle} {V : OracleVerifier protocol StmtIn StmtMid B middle}
       {draw : (c : ChallengeNode oracleRoles protocol) →
         ProbComp (challengeSpec oracleRoles protocol c)}
@@ -1281,23 +1282,23 @@ def error : {StmtIn : Type} → {B : OracleBundle} →
     {c : StageChain StmtIn B StmtOut outputOracles} → {Win : Type} →
     {rel : OracleVerifier.Output StmtIn B → Win → Prop} →
     StageChain.RbrKnowledgeStages relFin c Win rel →
-    ChallengeNode oracleRoles c.protocol → ℝ≥0∞
+    ChallengeNode oracleRoles c.protocolSpec → ℝ≥0∞
   | _, _, .nil _, _, _, .nil, ch => ch.val.elim
   | _, _, .cons protocol _ _ rest, _, _, .cons _ _ ε _ next, ch =>
-      combineDraw (m := fun _ => ℝ≥0∞) oracleRoles protocol (fun path => (rest path).protocol)
+      combineDraw (m := fun _ => ℝ≥0∞) oracleRoles protocol (fun path => (rest path).protocolSpec)
         ε (fun path => (next path).error) ch
 
 private theorem nil_rbrKnowledgeSoundness
     (relFin : OracleVerifier.Output StmtOut outputOracles → Wfin → Prop)
     (draw : QueryImpl (challengeSpec oracleRoles
-      (StageChain.nil (StmtIn := StmtOut) outputOracles).protocol) ProbComp) :
+      (StageChain.nil (StmtIn := StmtOut) outputOracles).protocolSpec) ProbComp) :
     (StageChain.nilVerifier (StmtIn := StmtOut) outputOracles).rbrKnowledgeSoundnessOfNodes
       (WitIn := fun _ => Wfin) (W := fun _ _ => Wfin)
       (fun stmt w => relFin stmt w) (fun _ _ out w => relFin out w)
       draw (fun ch => ch.val.elim) := by
   rw [OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_nodes]
   let F : KnowledgeStateFunction oracleRoles
-      (StageChain.nil (StmtIn := StmtOut) outputOracles).protocol
+      (StageChain.nil (StmtIn := StmtOut) outputOracles).protocolSpec
       (OracleVerifier.Output StmtOut outputOracles)
       (fun _ _ => Wfin) (fun _ => Wfin) (fun stmt w => relFin stmt w)
       (fun stmt tr w => (StageChain.nilVerifier outputOracles).validAcceptance stmt tr
@@ -1407,8 +1408,8 @@ stage, that draws it (`combineDraw`). -/
 theorem error_append (K₁ : StageChain.RbrKnowledgeStages relMid c₁.chain Win rel)
     (K₂ : StageChain.RbrKnowledgeStages relFin c₂.chain Wmid relMid) :
     (K₁.append K₂).error =
-      combineDraw (m := fun _ => ℝ≥0∞) oracleRoles c₁.chain.protocol
-        (fun _ => c₂.chain.protocol) K₁.error fun _ => K₂.error :=
+      combineDraw (m := fun _ => ℝ≥0∞) oracleRoles c₁.chain.protocolSpec
+        (fun _ => c₂.chain.protocolSpec) K₁.error fun _ => K₂.error :=
   rfl
 
 /-- **Round-by-round knowledge soundness of an appended chain**, from the stages of its two parts,

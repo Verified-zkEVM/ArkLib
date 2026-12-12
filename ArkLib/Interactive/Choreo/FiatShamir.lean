@@ -40,7 +40,7 @@ The oracle statement is, by definition, round-by-round knowledge soundness of th
 
 ## Main definitions
 
-* `OracleProtocol.pathOfPlain`: the path of `p` that a path of `p.toPlain` comes from.
+* `OracleProtocolSpec.pathOfPlain`: the path of `p` that a path of `p.toPlain` comes from.
 * `Choreo.UniformChallenges.plainSampleable`: the `SampleableType` instances of the challenge types
   of `p.toPlain` that evidence for `p` gives. The instance
   `Choreo.HasUniformChallenges.sampleablePlain` lets instance search find them.
@@ -49,7 +49,7 @@ The oracle statement is, by definition, round-by-round knowledge soundness of th
 
 * `rbrKnowledgeSoundnessOfNodes_of_prEvent_eq`: round-by-round knowledge soundness moves between
   two samplers that give every event at every node the same probability.
-* `OracleProtocol.card_challengeNodesOn_pathOfPlain`: a path of `p.toPlain` meets as many
+* `OracleProtocolSpec.card_challengeNodesOn_pathOfPlain`: a path of `p.toPlain` meets as many
   challenges as the path of `p` it comes from.
 * `Choreo.challengeQueryImpl_toPlain`: with the instances that `HasUniformChallenges p` gives, the
   plain sampler of `p.toPlain` is `p.plainDrawImpl ⟨uniformDraw p⟩`.
@@ -79,7 +79,7 @@ The corollaries also take `DecidableEq` instances for the plain challenge nodes
 `ChallengeNode plainRoles p.toPlain` and for the bundled input statement `StmtIn × In.Data`. The
 cached keyed challenge oracle of the state-restoration and Fiat–Shamir games needs them to compare
 keys. Instance search often finds neither. A statement type written in its unfolded form, such as
-`(ZMod 17 × Unit) × Sumcheck.Relative.Input (ZMod 17) 1 2` for two rounds of Sum-check, often has
+`(ZMod 17 × Unit) × Sumcheck.Input (ZMod 17) 1 2` for two rounds of Sum-check, often has
 a computable instance that `inferInstanceAs` supplies. A use in a proof only can supply the node
 equality with a local instance:
 ```text
@@ -128,12 +128,12 @@ theorem rbrKnowledgeSoundnessOfNodes_of_prEvent_eq {P : PFunctor.{uA, 0}}
   simp only [prefixSampleAt_ofNodes, sampleAt]
   exact (hmap (spineChallenge roles pathPrefix h) _ _).symm
 
-namespace OracleProtocol
+namespace OracleProtocolSpec
 
 /-- The path of `protocol` that a path of `protocol.toPlain` comes from. A path of the plain
 protocol records the value of each former oracle message, and a path of `protocol` records only
 the marker `⟨⟩`. This map forgets the value. -/
-def pathOfPlain : (protocol : OracleProtocol) → Path protocol.toPlain → Path protocol
+def pathOfPlain : (protocol : OracleProtocolSpec) → Path protocol.toPlain → Path protocol
   | .pure _, _ => ⟨⟩
   | .liftBind (.message _) next, ⟨x, path⟩ => ⟨x, pathOfPlain (next x) path⟩
   | .liftBind (.challenge _) next, ⟨_, path⟩ => ⟨⟨⟩, pathOfPlain (next ⟨⟩) path⟩
@@ -141,7 +141,7 @@ def pathOfPlain : (protocol : OracleProtocol) → Path protocol.toPlain → Path
 
 /-- A path of `protocol.toPlain` meets as many challenge nodes as the path of `protocol` it comes
 from. -/
-theorem card_challengeNodesOn_pathOfPlain : (protocol : OracleProtocol) →
+theorem card_challengeNodesOn_pathOfPlain : (protocol : OracleProtocolSpec) →
     (path : Path protocol.toPlain) →
     (challengeNodesOn plainRoles protocol.toPlain path).card =
       (challengeNodesOn oracleRoles protocol (pathOfPlain protocol path)).card
@@ -165,11 +165,11 @@ theorem card_challengeNodesOn_pathOfPlain : (protocol : OracleProtocol) →
         (card_challengeNodesOn_sender (roles := oracleRoles) (a := OraclePos.oracle _ _)
           (next := next) rfl ⟨⟩ _).symm)
 
-end OracleProtocol
+end OracleProtocolSpec
 
 namespace OracleVerifier
 
-variable {protocol : OracleProtocol} {StmtIn StmtOut : Type} {In Out : OracleBundle}
+variable {protocol : OracleProtocolSpec} {StmtIn StmtOut : Type} {In Out : OracleBundle}
 
 /-- Valid acceptance of the plain verifier `V.toPlain`, over any implementation of the empty spec
 with a nonempty state, is valid acceptance of `V` at the oracle transcript of the plain
@@ -194,7 +194,7 @@ namespace UniformChallenges
 
 /-- **The transported uniform sampler is uniform.** At every challenge node `c` of `p.toPlain`,
 the draw of `p.plainDrawImpl ⟨u.draw⟩` has the uniform distribution on the challenge type. -/
-theorem evalDist_plainDraw {p : OracleProtocol} (u : UniformChallenges p)
+theorem evalDist_plainDraw {p : OracleProtocolSpec} (u : UniformChallenges p)
     (c : ChallengeNode plainRoles p.toPlain)
     [MeasurableSpace (challengeSpec plainRoles p.toPlain c)]
     [MeasurableSingletonClass (challengeSpec plainRoles p.toPlain c)] :
@@ -219,7 +219,7 @@ are uniform. At each challenge node `c` of `p.toPlain`, the sampler is the draw 
 `p.plainDrawImpl ⟨u.draw⟩` at `c`, which is `$ᵗ C` with the instance recorded for the erased
 node. -/
 @[instance_reducible]
-def plainSampleable {p : OracleProtocol} (u : UniformChallenges p)
+def plainSampleable {p : OracleProtocolSpec} (u : UniformChallenges p)
     (c : ChallengeNode plainRoles p.toPlain) :
     SampleableType (challengeSpec plainRoles p.toPlain c) where
   selectElem := p.plainDrawImpl ⟨u.draw⟩ c
@@ -229,7 +229,7 @@ end UniformChallenges
 
 /-- Instance search finds a `SampleableType` instance for each challenge type of `p.toPlain` from
 the evidence `HasUniformChallenges p`. -/
-instance HasUniformChallenges.sampleablePlain (p : OracleProtocol) [h : HasUniformChallenges p]
+instance HasUniformChallenges.sampleablePlain (p : OracleProtocolSpec) [h : HasUniformChallenges p]
     (c : ChallengeNode plainRoles p.toPlain) :
     SampleableType (challengeSpec plainRoles p.toPlain c) :=
   h.uniform.plainSampleable c
@@ -239,14 +239,14 @@ instance HasUniformChallenges.sampleablePlain (p : OracleProtocol) [h : HasUnifo
 `challengeQueryImpl plainRoles p.toPlain` of the state-restoration and Fiat–Shamir theorems is
 `p.plainDrawImpl ⟨uniformDraw p⟩`, the sampler of `OracleVerifier.rbrKnowledgeSoundnessOfNodes`
 with the uniform sampler of `p`. -/
-theorem challengeQueryImpl_toPlain (p : OracleProtocol) [HasUniformChallenges p] :
+theorem challengeQueryImpl_toPlain (p : OracleProtocolSpec) [HasUniformChallenges p] :
     challengeQueryImpl plainRoles p.toPlain = p.plainDrawImpl ⟨uniformDraw p⟩ :=
   rfl
 
 /-- **The plain sampler and the transported uniform sampler give every event the same
 probability**, for any `SampleableType` instances of the challenge types of `p.toPlain`. Both draw
 each challenge uniformly. -/
-theorem prEvent_challengeQueryImpl_toPlain (p : OracleProtocol) [HasUniformChallenges p]
+theorem prEvent_challengeQueryImpl_toPlain (p : OracleProtocolSpec) [HasUniformChallenges p]
     [∀ c, SampleableType (challengeSpec plainRoles p.toPlain c)]
     (c : ChallengeNode plainRoles p.toPlain) (event : challengeSpec plainRoles p.toPlain c → Prop) :
     Pr{let x ← challengeQueryImpl plainRoles p.toPlain c}[event x] =
@@ -259,7 +259,7 @@ theorem prEvent_challengeQueryImpl_toPlain (p : OracleProtocol) [HasUniformChall
 
 section PlainVerifier
 
-variable {p : OracleProtocol} [HasUniformChallenges p]
+variable {p : OracleProtocolSpec} [HasUniformChallenges p]
   [∀ c, SampleableType (challengeSpec plainRoles p.toPlain c)]
   {StmtIn StmtOut : Type} {In Out : OracleBundle}
 
@@ -302,7 +302,7 @@ end PlainVerifier
 
 section Corollaries
 
-variable {p : OracleProtocol} [HasUniformChallenges p]
+variable {p : OracleProtocolSpec} [HasUniformChallenges p]
   [∀ c, SampleableType (challengeSpec plainRoles p.toPlain c)]
   [DecidableEq (ChallengeNode plainRoles p.toPlain)]
   {StmtIn StmtOut : Type} {In Out : OracleBundle} [DecidableEq (StmtIn × In.Data)]
@@ -350,7 +350,7 @@ theorem srKnowledgeSoundness_of_rbrKnowledgeSoundness
     (fun stmt tr t w hacc hw => hrel stmt tr t w
       ((OracleVerifier.toPlain_validAcceptance_iff_ofPlainTranscript V _ stmt tr _).mp hacc) hw)
     hcounts (fun c => hε c.erase)
-    (fun path => (OracleProtocol.card_challengeNodesOn_pathOfPlain p path).trans_le
+    (fun path => (OracleProtocolSpec.card_challengeNodesOn_pathOfPlain p path).trans_le
       (hcount _))
 
 /-- **Fiat–Shamir knowledge soundness from round-by-round knowledge soundness with the uniform
@@ -361,10 +361,10 @@ k) * e` at every budget `Q`. All keyed challenge queries must count toward the b
 `decode` must turn every valid output witness that `D` decodes from an accepted proof into an output
 witness of `relOut` at the oracle transcript (`hrel`). -/
 theorem fiatShamir_knowledgeSoundness_of_rbrKnowledgeSoundness
-    {ProverOut WitOut : Transcript (Protocol.narg (Path p.toPlain)) → Type}
+    {ProverOut WitOut : Transcript (ProtocolSpec.narg (Path p.toPlain)) → Type}
     (V : OracleVerifier p StmtIn StmtOut In Out)
     (world : StatefulOracle unifSpec ([]ₒ : OracleSpec PEmpty.{1})) [Nonempty world.State]
-    (D : StmtIn × In.Data → Extractor.OutputDecoder (protocol := Protocol.narg (Path p.toPlain))
+    (D : StmtIn × In.Data → Extractor.OutputDecoder (protocol := ProtocolSpec.narg (Path p.toPlain))
       (roles := plainRoles) (ProverOut := ProverOut) (WitOut := WitOut)
       (OracleVerifier.Output StmtOut Out) DecodedWit)
     (h : V.rbrKnowledgeSoundnessOfNodes (fun stmt wit => (stmt, wit) ∈ inputRelation) relOut
@@ -384,7 +384,7 @@ theorem fiatShamir_knowledgeSoundness_of_rbrKnowledgeSoundness
     (fun stmt tr t w hacc hw => hrel stmt tr t w
       ((OracleVerifier.toPlain_validAcceptance_iff_ofPlainTranscript V _ stmt tr _).mp hacc) hw)
     hcounts (fun c => hε c.erase)
-    (fun path => (OracleProtocol.card_challengeNodesOn_pathOfPlain p path).trans_le
+    (fun path => (OracleProtocolSpec.card_challengeNodesOn_pathOfPlain p path).trans_le
       (hcount _))
 
 end Corollaries

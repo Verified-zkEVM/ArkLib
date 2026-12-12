@@ -22,7 +22,7 @@ namespace Interactive
 open Interaction PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec
 
 variable {ι κ : Type} {ambient : OracleSpec ι} {verifierSpec : OracleSpec κ}
-  {protocol' : Protocol} {StmtIn : Type} {StmtOut : Type} {Out : StmtIn → Path
+  {protocol' : ProtocolSpec} {StmtIn : Type} {StmtOut : Type} {Out : StmtIn → Path
     protocol' → Type}
 
 /-- Use the messages and output of a prover strategy that plays the protocol on a fixed

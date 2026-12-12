@@ -112,7 +112,7 @@ the verifier of `s₁` and state functions `F₂ path` of the verifiers of `s₂
 function `OracleVerifier.appendKnowledgeStateFunction` of the appended verifiers, with the valid
 outputs of the composed script (`Choreo.bindPath_oracleVerifier_agrees_append`). The witness maps
 and the side conditions are those of `rbrKnowledgeSoundness_bindPath_general`. -/
-def bindPathKnowledgeStateFunction {p₁ : OracleProtocol} {p₂ : Path p₁ → OracleProtocol}
+def bindPathKnowledgeStateFunction {p₁ : OracleProtocolSpec} {p₂ : Path p₁ → OracleProtocolSpec}
     (s₁ : StmtIn → Choreo .oracle (.base In) Mid P Q StmtMid p₁)
     (s₂ : (path : Path p₁) → StmtMid → Choreo .oracle (.base Mid) Out Q R StmtOut (p₂ path))
     {WitIn : (StmtIn × In.Data) → Type}
@@ -152,8 +152,8 @@ def bindPathKnowledgeStateFunction {p₁ : OracleProtocol} {p₂ : Path p₁ →
 
 /-- **The state function of `bindPath` is locally bounded** with the combined samplers and errors,
 if the state functions of the parts are. -/
-theorem locallyBoundedOfNodes_bindPathKnowledgeStateFunction {p₁ : OracleProtocol}
-    {p₂ : Path p₁ → OracleProtocol}
+theorem locallyBoundedOfNodes_bindPathKnowledgeStateFunction {p₁ : OracleProtocolSpec}
+    {p₂ : Path p₁ → OracleProtocolSpec}
     (s₁ : StmtIn → Choreo .oracle (.base In) Mid P Q StmtMid p₁)
     (s₂ : (path : Path p₁) → StmtMid → Choreo .oracle (.base Mid) Out Q R StmtOut (p₂ path))
     {WitIn : (StmtIn × In.Data) → Type}
@@ -206,8 +206,8 @@ witness of `s₂` at that claim to an output witness of `s₁`, and `glue` says 
 relations. `outWitness` maps an output witness of the composition to one of `s₂`, and `hout` says
 that it preserves the output relations. The sampler and the error at each challenge node are those
 of the part that contains the node. -/
-theorem rbrKnowledgeSoundness_bindPath_general {p₁ : OracleProtocol}
-    {p₂ : Path p₁ → OracleProtocol}
+theorem rbrKnowledgeSoundness_bindPath_general {p₁ : OracleProtocolSpec}
+    {p₂ : Path p₁ → OracleProtocolSpec}
     (s₁ : StmtIn → Choreo .oracle (.base In) Mid P Q StmtMid p₁)
     (s₂ : (path : Path p₁) → StmtMid → Choreo .oracle (.base Mid) Out Q R StmtOut (p₂ path))
     {WitIn : (StmtIn × In.Data) → Type}
@@ -260,7 +260,7 @@ variable {WitIn WitMid WitOut : Type} {relIn : StmtIn × In.Data → WitIn → P
 /-- **The knowledge state function of `bind`.** From state functions of the verifiers of `s₁`, from
 `relIn` to `relMid`, and of `s₂`, from `relMid` to `relOut`, with fixed witness types, this is
 `bindPathKnowledgeStateFunction` with identity witness maps. -/
-def bindKnowledgeStateFunction {p₁ p₂ : OracleProtocol}
+def bindKnowledgeStateFunction {p₁ p₂ : OracleProtocolSpec}
     (s₁ : StmtIn → Choreo .oracle (.base In) Mid P Q StmtMid p₁)
     (s₂ : StmtMid → Choreo .oracle (.base Mid) Out Q R StmtOut p₂)
     (F₁ : (oracleVerifier s₁).KnowledgeStateFunction (W := fun _ _ => WitMid) relIn
@@ -275,7 +275,7 @@ def bindKnowledgeStateFunction {p₁ p₂ : OracleProtocol}
 
 /-- **The state function of `bind` is locally bounded** with the combined samplers and errors, if
 the state functions of the parts are. -/
-theorem locallyBoundedOfNodes_bindKnowledgeStateFunction {p₁ p₂ : OracleProtocol}
+theorem locallyBoundedOfNodes_bindKnowledgeStateFunction {p₁ p₂ : OracleProtocolSpec}
     (s₁ : StmtIn → Choreo .oracle (.base In) Mid P Q StmtMid p₁)
     (s₂ : StmtMid → Choreo .oracle (.base Mid) Out Q R StmtOut p₂)
     {F₁ : (oracleVerifier s₁).KnowledgeStateFunction (W := fun _ _ => WitMid) relIn
@@ -300,7 +300,7 @@ of `s₁`'s protocol, the verifier of `s₂ path` must be round-by-round knowled
 to `relOut`. The relations read the claim and the witness only, and the witness types `WitIn`,
 `WitMid` and `WitOut` are fixed. At each challenge node, the sampler and the error of the
 composition are those of the part that contains the node. -/
-theorem rbrKnowledgeSoundness_bindPath {p₁ : OracleProtocol} {p₂ : Path p₁ → OracleProtocol}
+theorem rbrKnowledgeSoundness_bindPath {p₁ : OracleProtocolSpec} {p₂ : Path p₁ → OracleProtocolSpec}
     (s₁ : StmtIn → Choreo .oracle (.base In) Mid P Q StmtMid p₁)
     (s₂ : (path : Path p₁) → StmtMid → Choreo .oracle (.base Mid) Out Q R StmtOut (p₂ path))
     {draw₁ : QueryImpl (challengeSpec oracleRoles p₁) ProbComp}
@@ -322,7 +322,7 @@ theorem rbrKnowledgeSoundness_bindPath {p₁ : OracleProtocol} {p₂ : Path p₁
 round-by-round knowledge sound from `relIn` to `relOut` if the verifiers of the parts are. The
 verifier of `s₁` must be round-by-round knowledge sound from `relIn` to `relMid`, and that of `s₂`
 from `relMid` to `relOut`. `combineDraw` combines the samplers and the errors. -/
-theorem rbrKnowledgeSoundness_bind {p₁ p₂ : OracleProtocol}
+theorem rbrKnowledgeSoundness_bind {p₁ p₂ : OracleProtocolSpec}
     (s₁ : StmtIn → Choreo .oracle (.base In) Mid P Q StmtMid p₁)
     (s₂ : StmtMid → Choreo .oracle (.base Mid) Out Q R StmtOut p₂)
     {draw₁ : QueryImpl (challengeSpec oracleRoles p₁) ProbComp}
@@ -348,7 +348,7 @@ end bind
 
 section repeatUp
 
-variable {T : ℕ → Type} {B : ℕ → OracleBundle} {W : ℕ → Type} {p : ℕ → OracleProtocol}
+variable {T : ℕ → Type} {B : ℕ → OracleBundle} {W : ℕ → Type} {p : ℕ → OracleProtocolSpec}
   {Out : OracleBundle} {R StmtOut : Type} {Wit : ℕ → Type} {WitOut : Type}
   {relOut : OracleVerifier.Output StmtOut Out → WitOut → Prop}
 
@@ -357,7 +357,7 @@ of the rounds, from `rel i` to `rel (i + 1)`, and a state function `Ftail` of th
 tail, from `rel n` to `relOut`, this is the state function of `repeatUp n body tail` from `rel 0`
 to `relOut`. It recurses as `repeatUp` does: the last round and the tail compose with
 `bindKnowledgeStateFunction` into a new tail. -/
-def repeatUpKnowledgeStateFunction : (n : ℕ) → {q : OracleProtocol} →
+def repeatUpKnowledgeStateFunction : (n : ℕ) → {q : OracleProtocolSpec} →
     (body : (i : Fin n) → T i →
       Choreo .oracle (.base (B i)) (B (i + 1)) (W i) (W (i + 1)) (T (i + 1)) (p i)) →
     (tail : T n → Choreo .oracle (.base (B n)) Out (W n) R StmtOut q) →
@@ -375,7 +375,7 @@ def repeatUpKnowledgeStateFunction : (n : ℕ) → {q : OracleProtocol} →
 
 /-- **The state function of a loop is locally bounded** with the samplers and errors of
 `Choreo.repeatNodes`, if the state functions of the rounds and of the tail are. -/
-theorem locallyBoundedOfNodes_repeatUpKnowledgeStateFunction (n : ℕ) {q : OracleProtocol}
+theorem locallyBoundedOfNodes_repeatUpKnowledgeStateFunction (n : ℕ) {q : OracleProtocolSpec}
     (body : (i : Fin n) → T i →
       Choreo .oracle (.base (B i)) (B (i + 1)) (W i) (W (i + 1)) (T (i + 1)) (p i))
     (tail : T n → Choreo .oracle (.base (B n)) Out (W n) R StmtOut q)
@@ -404,7 +404,7 @@ theorem locallyBoundedOfNodes_repeatUpKnowledgeStateFunction (n : ℕ) {q : Orac
 /-- **The state function of a loop is locally bounded with uniform samplers**, if the state
 functions of the rounds and of the tail are locally bounded with theirs. -/
 theorem locallyBoundedOfNodes_repeatUpKnowledgeStateFunction_uniform (n : ℕ)
-    {q : OracleProtocol} [∀ i : Fin n, HasUniformChallenges (p i)] [HasUniformChallenges q]
+    {q : OracleProtocolSpec} [∀ i : Fin n, HasUniformChallenges (p i)] [HasUniformChallenges q]
     (body : (i : Fin n) → T i →
       Choreo .oracle (.base (B i)) (B (i + 1)) (W i) (W (i + 1)) (T (i + 1)) (p i))
     (tail : T n → Choreo .oracle (.base (B n)) Out (W n) R StmtOut q)
@@ -420,8 +420,8 @@ theorem locallyBoundedOfNodes_repeatUpKnowledgeStateFunction_uniform (n : ℕ)
     (htail : KnowledgeStateFunction.LocallyBoundedOfNodes Ftail ⟨uniformDraw q⟩ εTail) :
     KnowledgeStateFunction.LocallyBoundedOfNodes
       (repeatUpKnowledgeStateFunction n body tail rel Fbody Ftail)
-      ⟨uniformDraw (repeatProtocol p n q)⟩ (repeatNodes (M := fun _ => ℝ≥0∞) n q ε εTail) := by
-  rw [uniformDraw_repeatProtocol]
+      ⟨uniformDraw (repeatProtocolSpec p n q)⟩ (repeatNodes (M := fun _ => ℝ≥0∞) n q ε εTail) := by
+  rw [uniformDraw_repeatProtocolSpec]
   exact locallyBoundedOfNodes_repeatUpKnowledgeStateFunction n body tail rel
     (fun i => ⟨uniformDraw (p i)⟩) ε hbody htail
 
@@ -432,7 +432,7 @@ witnesses of type `Wit i`. Let the verifier of the tail be round-by-round knowle
 `rel n` to `relOut`. Then the verifier of the loop is round-by-round knowledge sound from `rel 0`
 to `relOut`. At each challenge node, its sampler and its error are those of the round or the tail
 that contains the node (`Choreo.repeatNodes`). -/
-theorem rbrKnowledgeSoundness_repeatUp (n : ℕ) {q : OracleProtocol}
+theorem rbrKnowledgeSoundness_repeatUp (n : ℕ) {q : OracleProtocolSpec}
     (body : (i : Fin n) → T i →
       Choreo .oracle (.base (B i)) (B (i + 1)) (W i) (W (i + 1)) (T (i + 1)) (p i))
     (tail : T n → Choreo .oracle (.base (B n)) Out (W n) R StmtOut q)
@@ -461,7 +461,7 @@ theorem rbrKnowledgeSoundness_repeatUp (n : ℕ) {q : OracleProtocol}
 rounds and the tail are round-by-round knowledge sound with their uniform samplers, the loop is
 round-by-round knowledge sound with the uniform sampler of its protocol. The relations are those of
 `rbrKnowledgeSoundness_repeatUp`. -/
-theorem rbrKnowledgeSoundness_repeatUp_uniform (n : ℕ) {q : OracleProtocol}
+theorem rbrKnowledgeSoundness_repeatUp_uniform (n : ℕ) {q : OracleProtocolSpec}
     [∀ i : Fin n, HasUniformChallenges (p i)] [HasUniformChallenges q]
     (body : (i : Fin n) → T i →
       Choreo .oracle (.base (B i)) (B (i + 1)) (W i) (W (i + 1)) (T (i + 1)) (p i))
@@ -474,9 +474,9 @@ theorem rbrKnowledgeSoundness_repeatUp_uniform (n : ℕ) {q : OracleProtocol}
     (htail : (oracleVerifier tail).rbrKnowledgeSoundnessOfNodes (rel n) (fun _ _ => relOut)
       ⟨uniformDraw q⟩ εTail) :
     (oracleVerifier (repeatUp n body tail)).rbrKnowledgeSoundnessOfNodes (rel 0)
-      (fun _ _ => relOut) ⟨uniformDraw (repeatProtocol p n q)⟩
+      (fun _ _ => relOut) ⟨uniformDraw (repeatProtocolSpec p n q)⟩
       (repeatNodes (M := fun _ => ℝ≥0∞) n q ε εTail) := by
-  rw [uniformDraw_repeatProtocol]
+  rw [uniformDraw_repeatProtocolSpec]
   exact rbrKnowledgeSoundness_repeatUp n body tail rel (fun i => ⟨uniformDraw (p i)⟩) ε hbody
     htail
 
@@ -484,7 +484,7 @@ end repeatUp
 
 section repeatDown
 
-variable {T : ℕ → Type} {B : ℕ → OracleBundle} {W : ℕ → Type} {p : ℕ → OracleProtocol}
+variable {T : ℕ → Type} {B : ℕ → OracleBundle} {W : ℕ → Type} {p : ℕ → OracleProtocolSpec}
   {Out : OracleBundle} {R StmtOut : Type} {Wit : ℕ → Type} {WitOut : Type}
   {relOut : OracleVerifier.Output StmtOut Out → WitOut → Prop}
 
@@ -495,7 +495,7 @@ at boundary `k` to the witnesses of type `Wit k`. Let the verifier of the tail b
 knowledge sound from `rel 0` to `relOut`. Then the verifier of the loop is round-by-round
 knowledge sound from `rel n` to `relOut`. At each challenge node, its sampler and its error are
 those of the round or the tail that contains the node (`Choreo.repeatDownNodes`). -/
-theorem rbrKnowledgeSoundness_repeatDown (n : ℕ) {q : OracleProtocol}
+theorem rbrKnowledgeSoundness_repeatDown (n : ℕ) {q : OracleProtocolSpec}
     (body : (k : Fin n) → T (k + 1) →
       Choreo .oracle (.base (B (k + 1))) (B k) (W (k + 1)) (W k) (T k) (p k))
     (tail : T 0 → Choreo .oracle (.base (B 0)) Out (W 0) R StmtOut q)
@@ -523,7 +523,7 @@ theorem rbrKnowledgeSoundness_repeatDown (n : ℕ) {q : OracleProtocol}
 each of the `n` rounds and the tail are round-by-round knowledge sound with their uniform
 samplers, the loop is round-by-round knowledge sound with the uniform sampler of its protocol. The
 relations are those of `rbrKnowledgeSoundness_repeatDown`. -/
-theorem rbrKnowledgeSoundness_repeatDown_uniform (n : ℕ) {q : OracleProtocol}
+theorem rbrKnowledgeSoundness_repeatDown_uniform (n : ℕ) {q : OracleProtocolSpec}
     [∀ k : Fin n, HasUniformChallenges (p k)] [HasUniformChallenges q]
     (body : (k : Fin n) → T (k + 1) →
       Choreo .oracle (.base (B (k + 1))) (B k) (W (k + 1)) (W k) (T k) (p k))
@@ -536,9 +536,9 @@ theorem rbrKnowledgeSoundness_repeatDown_uniform (n : ℕ) {q : OracleProtocol}
     (htail : (oracleVerifier tail).rbrKnowledgeSoundnessOfNodes (rel 0) (fun _ _ => relOut)
       ⟨uniformDraw q⟩ εTail) :
     (oracleVerifier (repeatDown n body tail)).rbrKnowledgeSoundnessOfNodes (rel n)
-      (fun _ _ => relOut) ⟨uniformDraw (repeatDownProtocol p n q)⟩
+      (fun _ _ => relOut) ⟨uniformDraw (repeatDownProtocolSpec p n q)⟩
       (repeatDownNodes (M := fun _ => ℝ≥0∞) n q ε εTail) := by
-  rw [uniformDraw_repeatDownProtocol]
+  rw [uniformDraw_repeatDownProtocolSpec]
   exact rbrKnowledgeSoundness_repeatDown n body tail rel (fun k => ⟨uniformDraw (p k)⟩) ε hbody
     htail
 
@@ -548,7 +548,7 @@ end repeatDown
 
 section comap
 
-variable {In Out : OracleBundle} {StmtIn P Q StmtOut : Type} {p : OracleProtocol}
+variable {In Out : OracleBundle} {StmtIn P Q StmtOut : Type} {p : OracleProtocolSpec}
   {draw : QueryImpl (challengeSpec oracleRoles p) ProbComp} {ε : ChallengeNode oracleRoles p → ℝ≥0∞}
 
 /-- **Round-by-round knowledge soundness of a script after a statement map.** If the verifier of
@@ -595,7 +595,7 @@ witness `Unit`.** If the verifier of `s` is round-by-round sound from `inputLang
 relation holds at `(stmt, ())` when `stmt ∈ inputLanguage`, and the output relation at `(out, ())`
 when `out ∈ outputLanguage`. The extractor returns `()`. -/
 theorem rbrKnowledgeSoundness_of_rbrSoundness {In Out : OracleBundle}
-    {StmtIn P Q StmtOut : Type} {p : OracleProtocol}
+    {StmtIn P Q StmtOut : Type} {p : OracleProtocolSpec}
     {s : StmtIn → Choreo .oracle (.base In) Out P Q StmtOut p}
     {inputLanguage : Set (StmtIn × In.Data)}
     {outputLanguage : Set (OracleVerifier.Output StmtOut Out)}

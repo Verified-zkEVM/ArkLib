@@ -49,7 +49,7 @@ theorem Legacy.runWith_embed (R : Reduction oSpec StmtIn WitIn StmtOut WitOut pS
 
 Legacy execution samples each challenge before running `receiveChallenge`'s effect
 (`Prover.processRound`, `OracleReduction/Execution.lean:47–61`), which is the counterpart-first
-schedule (record D4). The theorem therefore holds as program equality for every protocol shape,
+schedule (record D4). The theorem therefore holds as program equality for every protocol spec,
 including protocols that open with a challenge and protocols with consecutive challenges. The
 statement for the default `run` follows from the exchange lemma of record D4: as program equality
 when the embedded prover's slots at challenge nodes are `pure`, and in distribution for every

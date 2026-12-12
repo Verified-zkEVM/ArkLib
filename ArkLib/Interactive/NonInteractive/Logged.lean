@@ -20,24 +20,24 @@ namespace Interactive
 open PFunctor FreeM Interaction.TwoParty.Lens OracleSpec OracleComp
 
 variable {ι StmtIn P α : Type} {world : OracleSpec ι} {StmtOut : Type}
-  {ProverOut WitOut : Transcript (Protocol.narg P) → Type} {WitIn : Type}
+  {ProverOut WitOut : Transcript (ProtocolSpec.narg P) → Type} {WitIn : Type}
 
-private def send (p : ProverStrategy (unifSpec + world) (Protocol.narg P) ProverOut) :
+private def send (p : ProverStrategy (unifSpec + world) (ProtocolSpec.narg P) ProverOut) :
     OracleComp (unifSpec + world) ((path : P) × ProverOut ⟨path, ()⟩) := do
   let ⟨proof, finish⟩ ← p
   return ⟨proof, ← finish⟩
 
-private theorem nargRun (p : ProverStrategy (unifSpec + world) (Protocol.narg P) ProverOut) :
-    run (Protocol.narg P) (p.simulate QueryImpl.proverWithCoins)
+private theorem nargRun (p : ProverStrategy (unifSpec + world) (ProtocolSpec.narg P) ProverOut) :
+    run (ProtocolSpec.narg P) (p.simulate QueryImpl.proverWithCoins)
         (sampler plainRoles _ QueryImpl.challengeWithCoins) =
       simulateQ QueryImpl.proverWithCoins
         ((fun z => (⟨⟨z.1, ()⟩, z.2, ()⟩ :
-          (tr : Transcript (Protocol.narg P)) × ProverOut tr × Unit)) <$> send p) := by
+          (tr : Transcript (ProtocolSpec.narg P)) × ProverOut tr × Unit)) <$> send p) := by
   conv_lhs => rw [← _root_.bind_pure (run _ _ _)]
-  simp only [Protocol.narg, Protocol.message]
+  simp only [ProtocolSpec.narg, ProtocolSpec.message]
   erw [run_sampler_sender (roles := plainRoles) (a := PlainPos.message P)
-    (next := fun _ => Protocol.done) (ProverOut := ProverOut) rfl]
-  let spec := unifSpec + (world + challengeSpec plainRoles (Protocol.narg P))
+    (next := fun _ => ProtocolSpec.done) (ProverOut := ProverOut) rfl]
+  let spec := unifSpec + (world + challengeSpec plainRoles (ProtocolSpec.narg P))
   change (((fun v => (⟨v.1, simulateQ QueryImpl.proverWithCoins v.2⟩ :
     (proof : P) × OracleComp spec (ProverOut ⟨proof, ()⟩))) <$>
     simulateQ QueryImpl.proverWithCoins p) >>= _) = _
@@ -70,22 +70,22 @@ private theorem logged_decision {κ : Type} {chal : OracleSpec κ} (p : OracleCo
 
 namespace NARG
 
-local notation "compiledProtocol" => Protocol.narg P
-local notation "RunOutcome" => Outcome plainRoles compiledProtocol ProverOut StmtOut
+local notation "compiledProtocolSpec" => ProtocolSpec.narg P
+local notation "RunOutcome" => Outcome plainRoles compiledProtocolSpec ProverOut StmtOut
 
 /-- Run and log the flattened prover and the verifier's decision. If the verifier accepts and
 the output reader returns a witness, pass that witness and the public query logs to the extractor.
 Return the statement, outcome and optional extracted witness. -/
 def extractionProgram (V : NARG.Verifier world StmtIn P StmtOut)
-    (reader : StmtIn → Extractor.OutputReader (protocol := compiledProtocol) (ProverOut :=
+    (reader : StmtIn → Extractor.OutputReader (protocol := compiledProtocolSpec) (ProverOut :=
       ProverOut)
       (WitOut := WitOut)
       (StmtOut := StmtOut))
-    (E : Extractor.StraightLine world compiledProtocol StmtIn WitIn WitOut)
-    (adv : AdaptiveProver world StmtIn compiledProtocol ProverOut) :
+    (E : Extractor.StraightLine world compiledProtocolSpec StmtIn WitIn WitOut)
+    (adv : AdaptiveProver world StmtIn compiledProtocolSpec ProverOut) :
     OracleComp (unifSpec + world) (StmtIn × RunOutcome × Option WitIn) := do
   let (z, log) ← adv.nargProgram.withQueryLog
-  let tr : Transcript compiledProtocol := ⟨z.2.1, ()⟩
+  let tr : Transcript compiledProtocolSpec := ⟨z.2.1, ()⟩
   let (verdict, decision) ← liftComp (V.verify z.1 tr).run.withQueryLog
     (unifSpec + world)
   let obs : RunOutcome := ⟨tr, z.2.2, verdict⟩
@@ -95,7 +95,7 @@ def extractionProgram (V : NARG.Verifier world StmtIn P StmtOut)
         (E z.1 tr out log.publicQueries decision).run
   pure (z.1, obs, wit)
 
-private theorem nargProgram_eq (adv : AdaptiveProver world StmtIn compiledProtocol ProverOut) :
+private theorem nargProgram_eq (adv : AdaptiveProver world StmtIn compiledProtocolSpec ProverOut) :
     adv.nargProgram = (do
       let (stmt, state) ← adv.choose
       Prod.mk stmt <$> send (adv.prover stmt state)) := by
@@ -109,12 +109,12 @@ private theorem nargProgram_eq (adv : AdaptiveProver world StmtIn compiledProtoc
 /-- The one-message adaptive extraction game equals the flattened program with its private
 coin and world queries routed to the game's interface. -/
 theorem adaptiveExtractionGame_eq (V : NARG.Verifier world StmtIn P StmtOut)
-    (reader : StmtIn → Extractor.OutputReader (protocol := compiledProtocol) (ProverOut :=
+    (reader : StmtIn → Extractor.OutputReader (protocol := compiledProtocolSpec) (ProverOut :=
       ProverOut)
       (WitOut := WitOut)
       (StmtOut := StmtOut))
-    (E : Extractor.StraightLine world compiledProtocol StmtIn WitIn WitOut)
-    (adv : AdaptiveProver world StmtIn compiledProtocol ProverOut) :
+    (E : Extractor.StraightLine world compiledProtocolSpec StmtIn WitIn WitOut)
+    (adv : AdaptiveProver world StmtIn compiledProtocolSpec ProverOut) :
     V.adaptiveExtractionGame reader E adv =
       simulateQ QueryImpl.proverWithCoins (extractionProgram V reader E adv) := by
   unfold Interactive.Verifier.adaptiveExtractionGame extractionProgram
@@ -150,10 +150,10 @@ theorem adaptiveExtractionGame_eq (V : NARG.Verifier world StmtIn P StmtOut)
 
 /-- The one-message adaptive run chooses its statement, proof and payload before the decision. -/
 theorem adaptiveRun_eq (V : NARG.Verifier world StmtIn P StmtOut) (adv : AdaptiveProver world StmtIn
-    compiledProtocol ProverOut) :
+    compiledProtocolSpec ProverOut) :
     V.adaptiveRun adv = simulateQ QueryImpl.proverWithCoins (do
       let (stmt, ⟨p, out⟩) ← adv.nargProgram
-      let tr : Transcript compiledProtocol := ⟨p, ()⟩
+      let tr : Transcript compiledProtocolSpec := ⟨p, ()⟩
       let v ← liftComp (V.verify stmt tr).run (unifSpec + world)
       pure (stmt, (⟨tr, out, v⟩ : RunOutcome))) := by
   unfold Interactive.Verifier.adaptiveRun AdaptiveProver.nargProgram

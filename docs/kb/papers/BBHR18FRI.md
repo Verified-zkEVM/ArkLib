@@ -8,10 +8,10 @@ canonical_url: https://doi.org/10.4230/LIPIcs.ICALP.2018.14
 source_metadata: ../sources/BBHR18FRI/metadata.yml
 status: seeded
 related_modules:
-  - ArkLib/ProofSystem/Fri/Choreo/Rounds.lean
-  - ArkLib/ProofSystem/Fri/Choreo/Protocol.lean
-  - ArkLib/ProofSystem/Fri/Choreo/Completeness.lean
-  - ArkLib/ProofSystem/Fri/Choreo/Soundness.lean
+  - ArkLib/ProofSystem/Fri/Rounds.lean
+  - ArkLib/ProofSystem/Fri/Protocol.lean
+  - ArkLib/ProofSystem/Fri/Completeness.lean
+  - ArkLib/ProofSystem/Fri/Soundness.lean
 ---
 
 # BBHR18FRI
@@ -31,7 +31,7 @@ before the next word is committed. Every consistency read happens after the fina
 
 ## Main ArkLib Touchpoints
 
-- `ArkLib/ProofSystem/Fri/Choreo/` and design record D17
+- `ArkLib/ProofSystem/Fri/` and design record D17
   (`docs/design/interaction-rebuild/D17-fri.md`): FRI as one `protocol` block over `Choreo`
   round scripts, with completeness, round-by-round soundness and soundness.
 - The legacy specification `ArkLib/ProofSystem/Fri/Spec/` follows the same parameters.

@@ -1,8 +1,8 @@
-# D13. Mode-indexed choreographies (`Choreo`), `RBRSoundnessTree`, and relative Sumcheck
+# D13. Mode-indexed choreographies (`Choreo`), `RBRSoundnessTree`, and Sumcheck
 
 **Status:** Proposed: awaiting maintainer approval.
 **Implemented by:** PRs #1715–#1718 (building on #1714 and #1722), PR #1727 (iteration, error
-and verifier-sum helpers) and PR #1719 (relative Sumcheck and this design record).
+and verifier-sum helpers) and PR #1719 (Sumcheck and this design record).
 **Scope:** Adds `ArkLib/Interactive/Security/RoundByRound/Tree.lean` (#1715),
 `ArkLib/Interactive/Choreo/` (`Context.lean`, `Basic.lean`, `Projection.lean`, `Erase.lean` in
 #1716; `Composition.lean` in #1717),
@@ -13,7 +13,7 @@ modules and in `StageChain` and the RBR implications (#1727), and
 Every `ArkLib/Interactive/` module keeps Lean 4.36 module structure (`module`, `public import`,
 `@[expose] public section`), satisfies the universe rule (`lake exe universe-rule`), and introduces
 zero new protocol trees or ad-hoc executors: `Choreo` indexes directly over PolyFun's
-`FreeM PlainPoly Unit` (`Protocol`) and `FreeM OraclePoly Unit` (`OracleProtocol`).
+`FreeM PlainPoly Unit` (`ProtocolSpec`) and `FreeM OraclePoly Unit` (`OracleProtocolSpec`).
 Unlike records D0–D12 (which specified work before implementation), this record documents code
 from PRs #1715–#1718, #1727 and #1719; the Lean block below quotes
 `ArkLib/Interactive/Choreo/Context.lean`.
@@ -39,16 +39,16 @@ abbrev Mode.Tree (m : Mode) : Type 1 := FreeM m.Poly Unit
 
 Both `PlainPoly` and `OraclePoly` live in `PFunctor.{1, 0}` and both `plainRoles` and `oracleRoles`
 target `rolePoly0 : PFunctor.{1, 0}`. Consequently, `Mode.Tree .plain` is definitionally
-`Protocol`, and `Mode.Tree .oracle` is definitionally `OracleProtocol`, with no universe lift.
+`ProtocolSpec`, and `Mode.Tree .oracle` is definitionally `OracleProtocolSpec`, with no universe lift.
 
 - **Binders vs. private state (`Context.lean`, `Basic.lean`).** Every public message, verifier
   challenge, oracle handle (`OracleHandle c o`), and query result (`VerifierComp.query`) enters
   scope as an ordinary Lean binder. Only the honest prover's private state is tracked as a type index
-  `P → Q` (`Choreo m c Out P Q StmtOut p`). Lean's typing enforces two facts. The protocol shape
+  `P → Q` (`Choreo m c Out P Q StmtOut p`). Lean's typing enforces two facts. The protocol spec
   fixed at a challenge or an oracle message does not depend on that challenge or payload. Verifier
   checks (`VerifierComp`, `verifierRun`, and `check`, which is defined as a `verifierRun` of one
   `VerifierComp.check`) never read prover state. A later public message
-  can still select the shape, whatever the prover computed it from.
+  can still select the protocol spec, whatever the prover computed it from.
 - **Linear oracle scopes (`OracleScope`, `PrefixOf`).** Extending an oracle scope at `.sendOracle`
   produces `.extend c B`. `PrefixOf` resolves linearly along `.extend` chains without unfolding
   bundle sums. Thus `VerifierComp.query h q` and `OracleMap.weaken` operate on first-order
@@ -74,7 +74,7 @@ target `rolePoly0 : PFunctor.{1, 0}`. Consequently, `Mode.Tree .plain` is defini
 threading `d : c.bundle.Data` through the oracle scope. Because `d` updates on the right at each
 `.sendOracle`, `.sendOracle` erases definitionally to `.send` on `p.toPlain` with zero casts. The module proves `Choreo.toPlain_oracleVerifier_eq_verifier_erase`
 (`(Choreo.oracleVerifier s).toPlain = Choreo.verifier (Choreo.erase s)`) and `Choreo.prover_erase`
-(relating `Choreo.prover (Choreo.erase s)` to `OracleProtocol.classicalProverToPlain`).
+(relating `Choreo.prover (Choreo.erase s)` to `OracleProtocolSpec.classicalProverToPlain`).
 
 ### 3. Generic `RBRSoundnessTree` (`Security/RoundByRound/Tree.lean`)
 
@@ -116,7 +116,7 @@ manual `Cursor.Spine` or `PartialTranscriptAt` induction in protocol proofs.
   - `Choreo.bindPath_oracleVerifier_agrees_append` and
     `Choreo.bind_oracleVerifier_agrees_append`: hold for every `OutputCompatibility`
     passed to `OracleVerifier.append`. `Choreo.bind` itself takes none.
-- `Protocol.toOracle` (`ArkLib/Interactive/Oracle/ToPlain.lean`) and `Choreo.toOracleMode`: embed
+- `ProtocolSpec.toOracle` (`ArkLib/Interactive/Oracle/ToPlain.lean`) and `Choreo.toOracleMode`: embed
   `.plain` choreographies into `.oracle` mode at `p.toOracle` so that plain and oracle stages
   compose via `Choreo.bind`.
 
@@ -142,13 +142,13 @@ manual `Cursor.Spine` or `PartialTranscriptAt` induction in protocol proofs.
 
 [D14](D14-sumcheck-summands.md) supersedes this section: it generalizes the round and the chain
 from the input polynomial to any summand and splits the file into
-`ArkLib/ProofSystem/Sumcheck/Relative/`. D14's round sends its polynomial in the clear. Its
+`ArkLib/ProofSystem/Sumcheck/`. D14's round sends its polynomial in the clear. Its
 script places the sum check before the challenge line, which means the check reads only data fixed
 before the challenge `r` is drawn: the claim and the round polynomial. A failed check does not stop
 the run: the verifier draws `r` in every run and evaluates the check on the completed transcript.
 The text below records #1719 as merged.
 
-PR #1719 states Sumcheck as one relative round, repeated once per variable, in parallel with
+PR #1719 states Sumcheck as one round, repeated once per variable, in parallel with
 `indexedVerifier`. `Sumcheck.Relative` builds on `Choreo` (#1716, #1717), `RBRSoundnessTree`
 (#1715), `StageChain.Composed.consFree` (#1633), `StageChain.RbrSoundnessStages` (#1718), and the
 helpers of #1727 (`VerifierComp.sumFin`, `Choreo.oracleReduction_completeness_of_jointRun`, the
@@ -283,8 +283,8 @@ The following are intended, not existing:
 ## Alternatives considered
 
 1. **Separate `Choreo` protocol trees.** Defining a dedicated `Choreo` interaction tree with a
-   translation pass to `Protocol` / `OracleProtocol` would duplicate transcripts, execution, and
-   security definitions. Indexing `Choreo` directly over `Mode.Tree` (`Protocol` and `OracleProtocol`)
+   translation pass to `ProtocolSpec` / `OracleProtocolSpec` would duplicate transcripts, execution, and
+   security definitions. Indexing `Choreo` directly over `Mode.Tree` (`ProtocolSpec` and `OracleProtocolSpec`)
    avoids duplicate interaction types.
 2. **Mathlib carriers with a hand-written executable verifier.** An earlier version of #1719 used
    Mathlib polynomials and a noncomputable honest round polynomial, so the projected verifier
@@ -316,7 +316,7 @@ The following are intended, not existing:
 - **Coexisting Sumcheck formulations:** `Sumcheck.Relative` lived alongside `indexedVerifier` as a
   parallel relative-round formulation without altering `indexedVerifier` or its existing proofs.
   A PR of 2026-12-10 removed `indexedVerifier` and the rest of the old interaction-layer
-  Sumcheck, so the relative Sumcheck is now the only interaction-layer Sumcheck.
+  Sumcheck, so one interaction-layer Sumcheck implementation is left.
 - **Executable relative Sumcheck:** `Sumcheck.Relative` uses the CompPoly carriers that
   `Sumcheck.Computable` used (`CMvPolynomial` inputs and `Representation.Message`), so its tests run
   the honest provers against the projected verifiers. `Sumcheck.Computable` was removed in the same

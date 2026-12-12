@@ -17,8 +17,8 @@ related_modules:
   - ArkLib/ProofSystem/Fri/Spec/Extraction/Program.lean
   - ArkLib/ProofSystem/Fri/Spec/Extraction/FullCost.lean
   - ArkLib/ProofSystem/Fri/Spec/Extraction/ClosedCost.lean
-  - ArkLib/ProofSystem/Fri/Choreo/Extraction.lean
-  - ArkLib/ProofSystem/Fri/Choreo/Knowledge.lean
+  - ArkLib/ProofSystem/Fri/Extraction.lean
+  - ArkLib/ProofSystem/Fri/Knowledge.lean
 ---
 
 # GMW25
@@ -67,13 +67,13 @@ operations and immutable accesses, not machine runtime, field bit complexity, or
 workspace. See the [proof and specification audit](../audits/fri-soundness.md) for the
 formulas and exact cost model.
 
-On the interaction layer, `Fri.Choreo.extractPolynomial`
-([`Fri/Choreo/Extraction.lean`](../../../ArkLib/ProofSystem/Fri/Choreo/Extraction.lean)) follows
+On the interaction layer, `Fri.extractPolynomial`
+([`Fri/Extraction.lean`](../../../ArkLib/ProofSystem/Fri/Extraction.lean)) follows
 the same construction: it scans the positions at which every fold check passes and interpolates
 the input word at the first `D` of them, or at all of them if fewer pass. Its recovery lemma
-`Fri.Choreo.extractPolynomial_spec` follows the recovery argument of Corollary 5.6, and
-`Fri.Choreo.fri_rbrKnowledgeSoundness`
-([`Fri/Choreo/Knowledge.lean`](../../../ArkLib/ProofSystem/Fri/Choreo/Knowledge.lean)) uses it
+`Fri.extractPolynomial_spec` follows the recovery argument of Corollary 5.6, and
+`Fri.fri_rbrKnowledgeSoundness`
+([`Fri/Knowledge.lean`](../../../ArkLib/ProofSystem/Fri/Knowledge.lean)) uses it
 for round-by-round knowledge soundness with the query error `ENNReal.ofReal (1 - min θ δ) ^ l`,
 which clips `1 - min θ δ` at zero before taking the power. See the
 [FRI design record, section 8.3](../../design/interaction-rebuild/D17-fri.md#83-errors).
@@ -99,7 +99,7 @@ algebraic instruction bounds without a machine-level polynomial-time adequacy th
 repetitions are allowed, making the query-error term one and the total bound vacuous; the paper's
 probability-to-binding deduction assumes a positive repetition count.
 
-`Fri.Choreo.extractPolynomial_spec` proves less than Corollary 5.6. Suppose no fold is bad, the
+`Fri.extractPolynomial_spec` proves less than Corollary 5.6. Suppose no fold is bad, the
 final polynomial has degree below the final bound, and at least a `1 - θ` fraction of the
 positions pass. The lemma states that the extracted polynomial then has degree less than `D` and
 agrees with the input word at every passing position. It states no binding or uniqueness. Its

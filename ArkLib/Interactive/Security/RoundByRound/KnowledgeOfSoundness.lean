@@ -149,7 +149,7 @@ is round-by-round knowledge sound with the same draw and errors. The input relat
 `(stmt, ())` when `stmt ∈ inputLanguage`. The output relation holds at `(out, ())` when
 `out ∈ outputLanguage`. The extractor returns `()`. -/
 theorem OracleVerifier.rbrKnowledgeSoundnessOfNodes_of_rbrSoundness {StmtIn StmtOut : Type}
-    {protocol : OracleProtocol} {inputOracles outputOracles : OracleBundle}
+    {protocol : OracleProtocolSpec} {inputOracles outputOracles : OracleBundle}
     {V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles}
     {inputLanguage : Set (StmtIn × inputOracles.Data)}
     {outputLanguage : Set (OracleVerifier.Output StmtOut outputOracles)}
@@ -167,7 +167,7 @@ is round-by-round knowledge sound with the same draw and errors, for the input r
 `fun stmt _ => stmt ∈ inputLanguage` and the output relation
 `fun _ _ out _ => out ∈ outputLanguage`. The extractor returns `()`. -/
 theorem Verifier.rbrKnowledgeSoundnessOfNodes_of_rbrSoundness {ι σ : Type} [Nonempty σ]
-    {StmtIn StmtOut : Type} {ambient : OracleSpec ι} {protocol : Protocol}
+    {StmtIn StmtOut : Type} {ambient : OracleSpec ι} {protocol : ProtocolSpec}
     {V : Verifier ambient protocol StmtIn StmtOut} {impl : QueryImpl ambient (StateT σ ProbComp)}
     {inputLanguage : Set StmtIn} {outputLanguage : Set StmtOut}
     {draw : QueryImpl (challengeSpec plainRoles protocol) ProbComp}

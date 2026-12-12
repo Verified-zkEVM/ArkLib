@@ -27,7 +27,7 @@ relation at `leaf stmt tr w` or a bad event on `tr`.
 
 FRI is the example. Its fold rounds keep the prover's polynomial as the witness, and the query
 round computes a polynomial from the committed words at the end of the transcript
-(`Fri.Choreo.fri_rbrKnowledgeSoundness`).
+(`Fri.fri_rbrKnowledgeSoundness`).
 
 ## Main definitions
 
@@ -345,7 +345,7 @@ hypotheses of `rbrKnowledgeSoundnessOfNodes_of_badEvents`, with the valid output
 `V.validAcceptance` for the output relation `relOut`, `V` is round-by-round knowledge sound with
 errors `ε`. -/
 theorem Verifier.rbrKnowledgeSoundnessOfNodes_of_badEvents {ι σ : Type} [Nonempty σ]
-    {StmtIn Wit : Type} {ambient : OracleSpec ι} {protocol : Protocol} {StmtOut : Type}
+    {StmtIn Wit : Type} {ambient : OracleSpec ι} {protocol : ProtocolSpec} {StmtOut : Type}
     {W : StmtIn → Transcript protocol → Type}
     (V : Verifier ambient protocol StmtIn StmtOut) (impl : QueryImpl ambient (StateT σ ProbComp))
     (relIn : StmtIn → Wit → Prop)
@@ -366,7 +366,7 @@ theorem Verifier.rbrKnowledgeSoundnessOfNodes_of_badEvents {ι σ : Type} [Nonem
 hypotheses of `rbrKnowledgeSoundnessOfNodes_of_badEvents`, for inputs `x` (statement and input
 oracle data) and with the valid output `V.validAcceptance` for the output relation `relOut`, `V`
 is round-by-round knowledge sound with errors `ε`. -/
-theorem OracleVerifier.rbrKnowledgeSoundnessOfNodes_of_badEvents {protocol : OracleProtocol}
+theorem OracleVerifier.rbrKnowledgeSoundnessOfNodes_of_badEvents {protocol : OracleProtocolSpec}
     {StmtIn StmtOut Wit : Type} {In Out : OracleBundle}
     {W : (StmtIn × In.Data) → OracleTranscript protocol → Type}
     (V : OracleVerifier protocol StmtIn StmtOut In Out)

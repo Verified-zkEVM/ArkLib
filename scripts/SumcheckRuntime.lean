@@ -3,17 +3,16 @@ Copyright (c) 2026 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Quang Dao
 -/
-import ArkLib.ProofSystem.Sumcheck.Relative.Loop
+import ArkLib.ProofSystem.Sumcheck.Loop
 import Mathlib.Algebra.Field.ZMod
 
 /-!
-# Compiled checks of the relative Sum-check
+# Compiled checks of the Sum-check
 
-This executable compiles and runs the two-round relative Sum-check
-`Sumcheck.Relative.Summand.sumcheck` over plain Sum-check (`oracleSummand`) on a small instance
-over `ZMod 17`. The honest prover of the loop runs against its verifier, and deterministic
-challenge handlers answer every challenge with a fixed value and log it. The handlers are test
-fixtures, not randomness generators.
+This executable compiles and runs the two-round Sum-check `Sumcheck.Summand.sumcheck` over plain
+Sum-check (`oracleSummand`) on a small instance over `ZMod 17`. The honest prover of the loop runs
+against its verifier, and deterministic challenge handlers answer every challenge with a fixed value
+and log it. The handlers are test fixtures, not randomness generators.
 
 The instance is the quadratic `q = x² + 3xy + 2y² + 5` on the domain `{0, 1, 2}`. Its sum over the
 grid is `117 = 15` in `ZMod 17`. The honest first message is `g = 3X² + 9X + 8`. With the challenges
@@ -46,8 +45,8 @@ runs to its completeness experiment.
 
 namespace SumcheckRuntime
 
-open CPoly Interactive Interaction OracleComp OracleSpec Sumcheck.Relative
-  Sumcheck.Relative.Summand
+open CPoly Interactive Interaction OracleComp OracleSpec Sumcheck
+  Sumcheck.Summand
 open Sumcheck.Impl.Representation (Message evaluate)
 
 /-- The test field `ZMod 17`. -/
@@ -81,8 +80,8 @@ def quadratic : Input F 2 2 :=
     CMvPolynomial.C 2 * CMvPolynomial.X 1 ^ 2 + CMvPolynomial.C 5, by decide +kernel⟩
 
 /-- The challenge handler of one round. It answers `r` and appends `r` to the log. -/
-def roundChallenge (r : F) (c : ChallengeNode oracleRoles (roundProtocol F 2)) :
-    StateM (List F) (challengeSpec oracleRoles (roundProtocol F 2) c) :=
+def roundChallenge (r : F) (c : ChallengeNode oracleRoles (roundProtocolSpec F 2)) :
+    StateM (List F) (challengeSpec oracleRoles (roundProtocolSpec F 2) c) :=
   match c with
   | ⟨.inl ⟨⟩, h⟩ => nomatch h
   | ⟨.inr ⟨_, .inl ⟨⟩⟩, _⟩ => do
@@ -92,9 +91,9 @@ def roundChallenge (r : F) (c : ChallengeNode oracleRoles (roundProtocol F 2)) :
 
 /-- The challenge handler of the two-round loop. It answers `r₀` and then `r₁`, and logs both. -/
 def loopChallenges (r₀ r₁ : F) :
-    QueryImpl (challengeSpec oracleRoles (sumcheckProtocol F 2 2)) (StateM (List F)) where
-  toFun := combineDraw oracleRoles (roundProtocol F 2) _ (roundChallenge r₀) fun _ =>
-    combineDraw oracleRoles (roundProtocol F 2) _ (roundChallenge r₁) fun _ c => nomatch c.val
+    QueryImpl (challengeSpec oracleRoles (sumcheckProtocolSpec F 2 2)) (StateM (List F)) where
+  toFun := combineDraw oracleRoles (roundProtocolSpec F 2) _ (roundChallenge r₀) fun _ =>
+    combineDraw oracleRoles (roundProtocolSpec F 2) _ (roundChallenge r₁) fun _ c => nomatch c.val
 
 /-- The private coin handler of the prover. The honest prover draws no private coins and never
 calls it. -/
@@ -140,7 +139,7 @@ def check (label : String) (ok : Unit → Bool) : IO Unit := do
   unless ok () do throw (IO.userError s!"Sum-check runtime check failed: {label}")
   IO.println s!"ok: {label}"
 
-/-- The compiled checks of the relative Sum-check on `quadratic`. -/
+/-- The compiled checks of the Sum-check on `quadratic`. -/
 def runChecks : IO Unit := do
   check "Horner evaluation, including a trimmed zero leading coefficient" fun _ =>
     evaluate F 1 (affine 7 1) 3 == 5 && evaluate F 1 (affine 0 4) 9 == 4

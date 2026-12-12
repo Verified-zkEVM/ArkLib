@@ -23,11 +23,11 @@ open Interaction PFunctor FreeM OracleComp OracleSpec
 open Interaction.TwoParty.Lens
 
 /-- The challenge specification with one query per input statement and challenge node. -/
-abbrev keyedChallengeSpec (StmtIn : Type) (protocol : Protocol) :
+abbrev keyedChallengeSpec (StmtIn : Type) (protocol : ProtocolSpec) :
     OracleSpec (StmtIn × ChallengeNode plainRoles protocol) :=
   fun key => challengeSpec plainRoles protocol key.2
 
-variable {ι α StmtIn : Type} {ambient : OracleSpec ι} {protocol : Protocol}
+variable {ι α StmtIn : Type} {ambient : OracleSpec ι} {protocol : ProtocolSpec}
 
 /-- Uniform sampling of the answer to a keyed query uses the sampler for its challenge node. -/
 instance keyedChallengeSampleable [∀ q, SampleableType (challengeSpec plainRoles protocol q)]

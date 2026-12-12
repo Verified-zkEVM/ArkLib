@@ -62,37 +62,37 @@ def firstVerifier (accept : Bool) :
   outputMap _ v := addEleven (oracleMessageBundle done v.path)
 
 /-- The second message type depends on the first message. -/
-def branchNext : Bool → OracleProtocol
+def branchNext : Bool → OracleProtocolSpec
   | true => .liftBind (.message Nat) (fun _ => .pure ⟨⟩)
   | false => .liftBind (.message Bool) (fun _ => .pure ⟨⟩)
 
 /-- A true choice sends a natural number; a false choice sends a Boolean. -/
-def branchProtocol : OracleProtocol :=
+def branchProtocolSpec : OracleProtocolSpec :=
   .liftBind (.message Bool) branchNext
 
 /-- The numeric value of the second message on either branch. -/
-def messageValue : Path branchProtocol → Nat
+def messageValue : Path branchProtocolSpec → Nat
   | ⟨true, m, ⟨⟩⟩ => show Nat from m
   | ⟨false, b, ⟨⟩⟩ => if show Bool from b then 100 else 200
 
 /-- The suffix decision reads the exported oracle and adds the message value. -/
 def secondVerifier :
-    OracleVerifier branchProtocol Bool Nat inputs booleans where
+    OracleVerifier branchProtocolSpec Bool Nat inputs booleans where
   verify _ v := do
-    let value : Nat ← liftM ((pathBundle inputs branchProtocol v.path).spec.query
+    let value : Nat ← liftM ((pathBundle inputs branchProtocolSpec v.path).spec.query
       (.inl ⟨(), ()⟩))
     pure (messageValue v.path + value)
-  outputMap _ v := isEven (oracleMessageBundle branchProtocol v.path)
+  outputMap _ v := isEven (oracleMessageBundle branchProtocolSpec v.path)
 
 /-- The interaction-free prefix followed by the branching suffix. -/
-abbrev composedProtocol : OracleProtocol := done.append (fun _ => branchProtocol)
+abbrev composedProtocolSpec : OracleProtocolSpec := done.append (fun _ => branchProtocolSpec)
 
 /-- The suffix output map ignores the intermediate statement. -/
 def compatible (accept : Bool) :
     OracleVerifier.OutputCompatibility (firstVerifier accept) (fun _ => secondVerifier) where
   outputMap stmt v :=
     (secondVerifier.outputMap false
-      (Generic.Transcript.split done (fun _ => branchProtocol) v).2).comp
+      (Generic.Transcript.split done (fun _ => branchProtocolSpec) v).2).comp
       (OracleVerifier.suffixRoute (firstVerifier accept) stmt v)
   agrees _ _ _ _ _ := rfl
 
@@ -109,7 +109,7 @@ def firstProver (choice : Bool) (hidden : Nat) :
 /-- The suffix prover sends its choice, then a message of the chosen type. It carries its hidden
 input through either branch, as private output distinct from the verifier's statement. -/
 def secondProver : (choice : Bool) → (hidden : Nat) →
-    OracleProverStrategy unifSpec branchProtocol (fun _ => Nat × Nat)
+    OracleProverStrategy unifSpec branchProtocolSpec (fun _ => Nat × Nat)
   | true, memory => pure ⟨true, (pure ⟨memory, pure (memory, memory + 1)⟩ :
       OracleProverStrategy unifSpec (branchNext true) (fun _ => Nat × Nat))⟩
   | false, memory => pure ⟨false, (pure ⟨decide (memory > 0), pure (memory, memory + 1)⟩ :
@@ -117,20 +117,21 @@ def secondProver : (choice : Bool) → (hidden : Nat) →
 
 /-- The seam requests 2, then hands over the suffix prover. -/
 def seam (mid : Nat × Bool) :
-    OracleComp unifSpec (OracleProverStrategy unifSpec branchProtocol (fun _ => Nat × Nat)) := do
+    OracleComp unifSpec (OracleProverStrategy unifSpec branchProtocolSpec
+      (fun _ => Nat × Nat)) := do
   let _ ← request 2
   pure (secondProver mid.2 mid.1)
 
 /-- The whole prover with an explicit branch choice. -/
 def proverWith (choice : Bool) (hidden : Nat) :
-    OracleProverStrategy unifSpec composedProtocol (fun _ => Nat × Nat) :=
+    OracleProverStrategy unifSpec composedProtocolSpec (fun _ => Nat × Nat) :=
   Generic.ProverStrategy.append (firstProver choice hidden) (fun _ mid => seam mid)
 
 /-- The honest prover knows the input and chooses the branch by its parity. -/
 def prover (answer hidden : Nat) := proverWith (answer % 2 == 0) hidden
 
 /-- The composed protocol has only message nodes. -/
-theorem noChallenge : ChallengeNode oracleRoles composedProtocol → False := by
+theorem noChallenge : ChallengeNode oracleRoles composedProtocolSpec → False := by
   rintro ⟨n, h⟩
   rcases n with _ | ⟨b, n⟩
   · exact nomatch h
@@ -139,7 +140,7 @@ theorem noChallenge : ChallengeNode oracleRoles composedProtocol → False := by
 
 /-- Record each request tag and answer it with itself. -/
 def logger :
-    QueryImpl (unifSpec + challengeSpec oracleRoles composedProtocol) (StateM (List Nat)) where
+    QueryImpl (unifSpec + challengeSpec oracleRoles composedProtocolSpec) (StateM (List Nat)) where
   toFun
   | .inl tag => do modify (· ++ [tag]); pure (Fin.last tag)
   | .inr c => (noChallenge c).elim
@@ -177,13 +178,13 @@ example (accept choice : Bool) (answer hidden : Nat) :
 -- exported value and hidden value.
 example (mid : Bool) (value hidden : Nat) :
     secondVerifier.run mid (fun _ => value) (Strategy.joinSlot (seam (hidden, true))) = (do
-      let _ ← liftM ((unifSpec + challengeSpec oracleRoles branchProtocol).query (.inl 2))
+      let _ ← liftM ((unifSpec + challengeSpec oracleRoles branchProtocolSpec).query (.inl 2))
       pure ⟨⟨true, hidden, ⟨⟩⟩, (hidden, hidden + 1),
         some (hidden + value, fun _ => value % 2 == 0)⟩) := rfl
 
 example (mid : Bool) (value hidden : Nat) :
     secondVerifier.run mid (fun _ => value) (Strategy.joinSlot (seam (hidden, false))) = (do
-      let _ ← liftM ((unifSpec + challengeSpec oracleRoles branchProtocol).query (.inl 2))
+      let _ ← liftM ((unifSpec + challengeSpec oracleRoles branchProtocolSpec).query (.inl 2))
       pure ⟨⟨false, decide (hidden > 0), ⟨⟩⟩, (hidden, hidden + 1),
         some ((if decide (hidden > 0) then 100 else 200) + value, fun _ => value % 2 == 0)⟩) :=
   rfl

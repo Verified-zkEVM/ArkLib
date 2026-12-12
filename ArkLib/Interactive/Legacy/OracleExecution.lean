@@ -49,9 +49,9 @@ prover's spec is a parameter of the runs.
 namespace Interactive.Legacy
 
 open Interaction
-open PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec ProtocolSpec
+open PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec _root_.ProtocolSpec
 
-variable {n : ℕ} {pSpec : ProtocolSpec n} [Oₘ : ∀ i, OracleInterface (pSpec.Message i)]
+variable {n : ℕ} {pSpec : _root_.ProtocolSpec n} [Oₘ : ∀ i, OracleInterface (pSpec.Message i)]
 
 /-! ### Transport from the oracle tree to the plain tree -/
 
@@ -122,8 +122,8 @@ theorem bind_pure_bind_pure {M : Type → Type} [Monad M] [LawfulMonad M] {α β
 
 /-- One node of the runner commutes with the transport, given that the rest of the tree does. -/
 theorem runWith_node_toPlain {M : Type → Type} [Monad M] [LawfulMonad M] (order : Schedule)
-    (j : Fin n) (D : Direction) (hD : pSpec.dir j = D) (restO : OracleProtocol)
-    (restP : Protocol) (g : Transcript restP → OracleTranscript restO)
+    (j : Fin n) (D : Direction) (hD : pSpec.dir j = D) (restO : OracleProtocolSpec)
+    (restP : ProtocolSpec) (g : Transcript restP → OracleTranscript restO)
     {OutP OutC : OracleTranscript (.liftBind (oraclePos pSpec j D hD) fun _ => restO) → Type}
     (p : Focal oracleRoles M (.liftBind (oraclePos pSpec j D hD) fun _ => restO) OutP)
     (c : Counterpart oracleRoles M (.liftBind (oraclePos pSpec j D hD) fun _ => restO) OutC)
@@ -284,7 +284,7 @@ theorem map_oracleLegacyDraw {M : Type → Type} [Functor M] [LawfulFunctor M]
 /-- At an oracle payload node, the sampler returns, without effect, the sampler of the rest of
 the tree. -/
 theorem oracle_sampler_payload {M : Type → Type} [Monad M] [LawfulMonad M] (j : Fin n)
-    (hD : pSpec.dir j = .P_to_V) (rest : OracleProtocol)
+    (hD : pSpec.dir j = .P_to_V) (rest : OracleProtocolSpec)
     (draw : (c : ChallengeNode oracleRoles
         (.liftBind (oraclePos pSpec j .P_to_V hD) fun _ => rest)) →
       M (challengeSpec oracleRoles (.liftBind (oraclePos pSpec j .P_to_V hD) fun _ => rest) c)) :
@@ -297,7 +297,7 @@ theorem oracle_sampler_payload {M : Type → Type} [Monad M] [LawfulMonad M] (j 
 /-- At a challenge node of the oracle tree, the sampler draws the challenge with `draw` and pairs
 it with the sampler of the rest of the tree. -/
 theorem oracle_sampler_challenge {M : Type → Type} [Monad M] [LawfulMonad M] (j : Fin n)
-    (hD : pSpec.dir j = .V_to_P) (rest : OracleProtocol)
+    (hD : pSpec.dir j = .V_to_P) (rest : OracleProtocolSpec)
     (draw : (c : ChallengeNode oracleRoles
         (.liftBind (oraclePos pSpec j .V_to_P hD) fun _ => rest)) →
       M (challengeSpec oracleRoles (.liftBind (oraclePos pSpec j .V_to_P hD) fun _ => rest) c)) :
@@ -310,7 +310,7 @@ theorem oracle_sampler_challenge {M : Type → Type} [Monad M] [LawfulMonad M] (
 
 /-- One node of the sampler commutes with the transport. -/
 theorem sampler_node_toPlain {M : Type → Type} [Monad M] [LawfulMonad M] (j : Fin n)
-    (D : Direction) (hD : pSpec.dir j = D) (restO : OracleProtocol) (restP : Protocol)
+    (D : Direction) (hD : pSpec.dir j = D) (restO : OracleProtocolSpec) (restP : ProtocolSpec)
     (drawO : (c : ChallengeNode oracleRoles (.liftBind (oraclePos pSpec j D hD) fun _ => restO)) →
       M (challengeSpec oracleRoles (.liftBind (oraclePos pSpec j D hD) fun _ => restO) c))
     (drawP : (c : ChallengeNode plainRoles
@@ -411,24 +411,26 @@ omit Oₘ in
 and decodes the rest from round `k + 1`. -/
 theorem decodeFrom_succ {P : PFunctor.{1, 0}} (roles : PFunctor.Lens P rolePoly0)
     (pos : Fin n → P.A) (e : (j : Fin n) → Move roles (pos j) ≃ pSpec.«Type» j) (k m : ℕ)
-    (h : k + (m + 1) = n) (pre : ProtocolSpec.Transcript ⟨k, by omega⟩ pSpec)
+    (h : k + (m + 1) = n) (pre : _root_.ProtocolSpec.Transcript ⟨k, by omega⟩ pSpec)
       (d : Move roles (pos ⟨k, by omega⟩))
     (rest : Generic.Transcript roles (chain pos (k + 1) m (by omega))) :
     decodeFrom roles pos e k (m + 1) h pre ⟨d, rest⟩ =
       decodeFrom roles pos e (k + 1) m (by omega)
-        (ProtocolSpec.Transcript.concat (m := ⟨k, by omega⟩) (e ⟨k, by omega⟩ d) pre) rest := rfl
+        (_root_.ProtocolSpec.Transcript.concat (m := ⟨k, by omega⟩) (e ⟨k, by omega⟩ d) pre) rest :=
+        rfl
 
 omit Oₘ in
 /-- The round read at a node is its move. -/
 theorem decodeFrom_succ_self {P : PFunctor.{1, 0}} (roles : PFunctor.Lens P rolePoly0)
     (pos : Fin n → P.A) (e : (j : Fin n) → Move roles (pos j) ≃ pSpec.«Type» j) (k m : ℕ)
-    (h : k + (m + 1) = n) (pre : ProtocolSpec.Transcript ⟨k, by omega⟩ pSpec)
+    (h : k + (m + 1) = n) (pre : _root_.ProtocolSpec.Transcript ⟨k, by omega⟩ pSpec)
       (d : Move roles (pos ⟨k, by omega⟩))
     (rest : Generic.Transcript roles (chain pos (k + 1) m (by omega))) :
     decodeFrom roles pos e k (m + 1) h pre ⟨d, rest⟩ ⟨k, by omega⟩ = e ⟨k, by omega⟩ d := by
   rw [decodeFrom_succ, decodeFrom_lt roles pos e (k + 1) m (by omega) _ rest ⟨k, by omega⟩
     (by simp)]
-  exact eq_of_heq (ProtocolSpec.Transcript.concat_apply_last (m := ⟨k, by omega⟩) pre _ k rfl _)
+  exact eq_of_heq (_root_.ProtocolSpec.Transcript.concat_apply_last (m := ⟨k, by omega⟩) pre _ k
+    rfl _)
 
 /-- `toOracleMove` sends the plain move of a legacy payload to the oracle move of the same
 payload. -/
@@ -476,8 +478,8 @@ theorem mapMoves_chain_succ {P : PFunctor.{1, 0}} {roles roles' : PFunctor.Lens 
 
 /-- The challenges of the verifier's view of a path from round `k` are the decoded ones. -/
 theorem viewChallenge_decodeFrom : (k m : ℕ) → (h : k + m = n) →
-    (preV : ProtocolSpec.Transcript ⟨k, by omega⟩ (viewSpec pSpec)) →
-      (pre : ProtocolSpec.Transcript ⟨k, by omega⟩ pSpec) →
+    (preV : _root_.ProtocolSpec.Transcript ⟨k, by omega⟩ (viewSpec pSpec)) →
+      (pre : _root_.ProtocolSpec.Transcript ⟨k, by omega⟩ pSpec) →
     (tr : OracleTranscript (oracleSuffix pSpec k m h)) → (i : pSpec.ChallengeIdx) →
     k ≤ i.1.val →
     viewChallenge i.1 _ rfl i.2 (decodeFrom viewRoles (oracleRound pSpec) (fun _ => Equiv.refl _)
@@ -503,7 +505,7 @@ theorem viewChallenges_toView (tr : OracleTranscript (oracleProtocol pSpec)) :
 
 /-- One node of the message reader reads the decoded transcript. -/
 theorem readMsgNode_decode (j : Fin n) (D : Direction) (hD : pSpec.dir j = D)
-    (rest : OracleProtocol)
+    (rest : OracleProtocolSpec)
     (recur : (path' : Path rest) → (oracleMessageBundle rest path').Data → (i : pSpec.MessageIdx) →
       j.val < i.1.val → pSpec.Message i)
     (x : Move oracleRoles (oraclePos pSpec j D hD)) (tr : OracleTranscript rest)
@@ -530,7 +532,7 @@ theorem readMsgNode_decode (j : Fin n) (D : Direction) (hD : pSpec.dir j = D)
 
 /-- The messages held by the oracle data of a path from round `k` are the decoded ones. -/
 theorem readMsg_decodeFrom : (k m : ℕ) → (h : k + m = n) →
-    (pre : ProtocolSpec.Transcript ⟨k, by omega⟩ pSpec) →
+    (pre : _root_.ProtocolSpec.Transcript ⟨k, by omega⟩ pSpec) →
     (tr : OracleTranscript (oracleSuffix pSpec k m h)) → (i : pSpec.MessageIdx) →
     (hi : k ≤ i.1.val) →
     readMsg k m h tr.path (oracleMessages _ tr) i hi =
@@ -599,7 +601,7 @@ section Run
 variable {ι : Type} {oSpec : OracleSpec ι}
 
 /-- Answer the challenge queries of the oracle tree with the legacy challenge oracle. -/
-abbrev oracleChallengeReindex (oSpec : OracleSpec ι) (pSpec : ProtocolSpec n)
+abbrev oracleChallengeReindex (oSpec : OracleSpec ι) (pSpec : _root_.ProtocolSpec n)
     [∀ i, OracleInterface (pSpec.Message i)] :
     QueryImpl (oSpec + challengeSpec oracleRoles (oracleProtocol pSpec))
       (OracleComp (oSpec + [pSpec.Challenge]ₒ)) :=
@@ -716,7 +718,7 @@ omit Oₘ in
 /-- Answering the prover's queries through `F` inside the run of an oracle verifier is the run
 against the prover simulated by `F`. -/
 theorem simulateQ_oracleVerifier_run_simulate {κ : Type} {spec : OracleSpec κ}
-    {protocol : OracleProtocol} (F : QueryImpl oSpec (OracleComp spec))
+    {protocol : OracleProtocolSpec} (F : QueryImpl oSpec (OracleComp spec))
     (V : Interactive.OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles)
     (stmt : StmtIn) (data : inputOracles.Data) {ProverOut : OracleTranscript protocol → Type}
     (p : Interactive.OracleProverStrategy oSpec protocol ProverOut) :

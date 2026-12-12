@@ -19,9 +19,9 @@ and the preceding prover messages, which are exactly the data in a legacy challe
 
 namespace Interactive.Legacy
 
-open PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec ProtocolSpec
+open PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec _root_.ProtocolSpec
 
-variable {n : ℕ} {pSpec : ProtocolSpec n}
+variable {n : ℕ} {pSpec : _root_.ProtocolSpec n}
 
 /-- At a plain position, a branch supplies a value exactly when the prover sends a message. -/
 def plainBranchEquiv (d : Direction) (T : Type) :
@@ -34,7 +34,7 @@ def plainBranchEquiv (d : Direction) (T : Type) :
       fun _ => by funext h; cases h⟩
 
 /-- Append the branch at a plain round to the prefix of prover messages. -/
-def srPrefixStep (pSpec : ProtocolSpec n) (j : Fin n)
+def srPrefixStep (pSpec : _root_.ProtocolSpec n) (j : Fin n)
     (pre : pSpec.MessagesUpTo j.castSucc) (x : PlainPoly.B (plainRound pSpec j)) :
     pSpec.MessagesUpTo j.succ := fun ⟨i, hi⟩ =>
   Fin.lastCases
@@ -44,7 +44,7 @@ def srPrefixStep (pSpec : ProtocolSpec n) (j : Fin n)
     (fun r h => pre ⟨r, h⟩) i hi
 
 /-- Split the messages through round `j` into the preceding prefix and the branch at `j`. -/
-def srPrefixEquiv (pSpec : ProtocolSpec n) (j : Fin n) :
+def srPrefixEquiv (pSpec : _root_.ProtocolSpec n) (j : Fin n) :
     (pSpec.MessagesUpTo j.castSucc × PlainPoly.B (plainRound pSpec j)) ≃
       pSpec.MessagesUpTo j.succ where
   toFun pp := srPrefixStep pSpec j pp.1 pp.2
@@ -178,7 +178,7 @@ private theorem srLabelFrom_node : (k m : ℕ) → (h : k + m = n) →
       rfl
 
 /-- A challenge node of the salted tree consists of a salt and an embedded challenge node. -/
-def saltNodeEquiv (Salt : Type) (pSpec : ProtocolSpec n) :
+def saltNodeEquiv (Salt : Type) (pSpec : _root_.ProtocolSpec n) :
     ChallengeNode plainRoles (saltedProtocol Salt pSpec) ≃
       Salt × ChallengeNode plainRoles (protocol pSpec) where
   toFun
@@ -191,7 +191,7 @@ def saltNodeEquiv (Salt : Type) (pSpec : ProtocolSpec n) :
   right_inv _ := rfl
 
 /-- Relabel a salted, statement-keyed challenge as a legacy round, context and message prefix. -/
-def srKeyEquiv (StmtIn Salt : Type) (pSpec : ProtocolSpec n) :
+def srKeyEquiv (StmtIn Salt : Type) (pSpec : _root_.ProtocolSpec n) :
     (keyedChallengeSpec StmtIn (saltedProtocol Salt pSpec)).Domain ≃
       (srVerifierMessageOracle (StmtIn × Salt) pSpec).Domain where
   toFun q :=
@@ -223,7 +223,7 @@ def srKeyEquiv (StmtIn Salt : Type) (pSpec : ProtocolSpec n) :
     exact congrArg mkKey (srLabelFrom_node 0 n (Nat.zero_add n) i (Nat.zero_le _) pre)
 
 /-- The answer at a salted node is the legacy challenge at the relabelled round. -/
-def srAnswerEquiv (StmtIn Salt : Type) (pSpec : ProtocolSpec n)
+def srAnswerEquiv (StmtIn Salt : Type) (pSpec : _root_.ProtocolSpec n)
     (q : (keyedChallengeSpec StmtIn (saltedProtocol Salt pSpec)).Domain) :
     (keyedChallengeSpec StmtIn (saltedProtocol Salt pSpec)).Range q ≃
       (srVerifierMessageOracle (StmtIn × Salt) pSpec).Range (srKeyEquiv StmtIn Salt pSpec q) :=
@@ -232,7 +232,7 @@ def srAnswerEquiv (StmtIn Salt : Type) (pSpec : ProtocolSpec n)
   | ⟨_, ⟨.inr ⟨_, node⟩, h⟩⟩ => challengeMove 0 n (Nat.zero_add n) ⟨node, h⟩
 
 /-- Translate a node beneath the salt using the original round chain and the empty prefix. -/
-theorem srKeyEquiv_apply_child (StmtIn Salt : Type) (pSpec : ProtocolSpec n) (stmt : StmtIn)
+theorem srKeyEquiv_apply_child (StmtIn Salt : Type) (pSpec : _root_.ProtocolSpec n) (stmt : StmtIn)
     (salt : Salt)
     (node : ChallengeNode plainRoles (protocol pSpec)) :
     srKeyEquiv StmtIn Salt pSpec (stmt, ChallengeNode.child (P := PlainPoly) (roles := plainRoles)

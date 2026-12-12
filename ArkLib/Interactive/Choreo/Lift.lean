@@ -391,28 +391,28 @@ theorem jointRunAux_mapStmt {StmtOut StmtOut' : Type} (f : StmtOut → StmtOut')
 /-- The frame leaves the oracle verifier of a script family unchanged. -/
 @[simp]
 theorem oracleVerifier_frame (F : Type) {In Out : OracleBundle} {StmtIn P Q StmtOut : Type}
-    {p : OracleProtocol} (s : StmtIn → Choreo .oracle (.base In) Out P Q StmtOut p) :
+    {p : OracleProtocolSpec} (s : StmtIn → Choreo .oracle (.base In) Out P Q StmtOut p) :
     oracleVerifier (fun x => (s x).frame F) = oracleVerifier s := by
   simp only [oracleVerifier, toPublic_frame]
 
 /-- The state lens leaves the oracle verifier of a script family unchanged. -/
 @[simp]
 theorem oracleVerifier_liftState {In Out : OracleBundle} {StmtIn P Q StmtOut W W' : Type}
-    {p : OracleProtocol} (s : StmtIn → Choreo .oracle (.base In) Out P Q StmtOut p)
+    {p : OracleProtocolSpec} (s : StmtIn → Choreo .oracle (.base In) Out P Q StmtOut p)
     (get : W → P) (put : W → Q → W') :
     oracleVerifier (fun x => (s x).liftState get put) = oracleVerifier s := by
   simp only [oracleVerifier, toPublic_liftState]
 
 /-- The frame leaves the plain verifier of a script family unchanged. -/
 @[simp]
-theorem verifier_frame (F : Type) {StmtIn P Q StmtOut : Type} {p : Protocol}
+theorem verifier_frame (F : Type) {StmtIn P Q StmtOut : Type} {p : ProtocolSpec}
     (s : StmtIn → PlainChoreo P Q StmtOut p) :
     verifier (fun x => (s x).frame F) = verifier s := by
   simp only [verifier, toPublic_frame]
 
 /-- The state lens leaves the plain verifier of a script family unchanged. -/
 @[simp]
-theorem verifier_liftState {StmtIn P Q StmtOut W W' : Type} {p : Protocol}
+theorem verifier_liftState {StmtIn P Q StmtOut W W' : Type} {p : ProtocolSpec}
     (s : StmtIn → PlainChoreo P Q StmtOut p) (get : W → P) (put : W → Q → W') :
     verifier (fun x => (s x).liftState get put) = verifier s := by
   simp only [verifier, toPublic_liftState]
@@ -422,7 +422,7 @@ theorem verifier_liftState {StmtIn P Q StmtOut W W' : Type} {p : Protocol}
 /-- The oracle verifier of `s.mapStmt f` decides as the oracle verifier of `s`, with an accepted
 output statement mapped by `f`. -/
 theorem oracleVerifier_mapStmt_decisionOn {In Out : OracleBundle}
-    {StmtIn P Q StmtOut StmtOut' : Type} {p : OracleProtocol}
+    {StmtIn P Q StmtOut StmtOut' : Type} {p : OracleProtocolSpec}
     (s : StmtIn → Choreo .oracle (.base In) Out P Q StmtOut p) (f : StmtOut → StmtOut')
     (stmt : StmtIn) (inData : In.Data) (tr : OracleTranscript p) :
     (oracleVerifier fun x => (s x).mapStmt f).decisionOn (stmt, inData) tr =
@@ -434,7 +434,7 @@ theorem oracleVerifier_mapStmt_decisionOn {In Out : OracleBundle}
 oracle verifier of `s.mapStmt f` is the run of the oracle verifier of `s` with an accepted output
 statement mapped by `f`. Compare `OracleVerifier.run_mapOutput`, which maps the prover's output. -/
 theorem oracleVerifier_mapStmt_run {ι : Type} {spec : OracleSpec.{0, 0} ι} {In Out : OracleBundle}
-    {StmtIn P Q StmtOut StmtOut' : Type} {p : OracleProtocol}
+    {StmtIn P Q StmtOut StmtOut' : Type} {p : OracleProtocolSpec}
     {ProverOut : OracleTranscript p → Type}
     (s : StmtIn → Choreo .oracle (.base In) Out P Q StmtOut p) (f : StmtOut → StmtOut')
     (stmt : StmtIn) (inData : In.Data) (prover : OracleProverStrategy spec p ProverOut) :
@@ -502,7 +502,7 @@ def ofState {S T : Type} {In : OracleBundle} (get : W → P) (put : W → Q → 
 projects the statement with `proj` and the input oracles with `oracles`, lifts the output
 statement with `lift` and passes the inner output oracles on. -/
 def toOracleStatementLens (L : ContextLift OuterIn InnerIn OuterOut InnerOut In In' W P W' Q)
-    (p : OracleProtocol) (Out : OracleBundle) :
+    (p : OracleProtocolSpec) (Out : OracleBundle) :
     OracleStatementLens p OuterIn InnerIn OuterOut InnerOut In In' Out Out where
   stmt := ⟨L.proj, fun x _ t => L.lift x t⟩
   projOracle := L.oracles
@@ -512,7 +512,7 @@ def toOracleStatementLens (L : ContextLift OuterIn InnerIn OuterOut InnerOut In 
 prover's state with `get`. In the prover's output, it lifts the output statement with `lift` and
 the final state with `put`, and keeps the output oracle data unchanged. -/
 def toWitnessLens (L : ContextLift OuterIn InnerIn OuterOut InnerOut In In' W P W' Q)
-    (p : OracleProtocol) (Out : OracleBundle) :
+    (p : OracleProtocolSpec) (Out : OracleBundle) :
     WitnessLens oracleRoles p (OuterIn × In.Data) W P
       (OracleVerifier.Output OuterOut Out × W') (OracleVerifier.Output InnerOut Out × Q) where
   proj x w := L.get x.1 w
@@ -522,7 +522,7 @@ def toWitnessLens (L : ContextLift OuterIn InnerIn OuterOut InnerOut In In' W P 
 data with `oracles`. -/
 @[simp]
 theorem toOracleStatementLens_proj
-    (L : ContextLift OuterIn InnerIn OuterOut InnerOut In In' W P W' Q) (p : OracleProtocol)
+    (L : ContextLift OuterIn InnerIn OuterOut InnerOut In In' W P W' Q) (p : OracleProtocolSpec)
     (Out : OracleBundle) (x : OuterIn × In.Data) :
     (L.toOracleStatementLens p Out).toStatementLens.proj x = (L.proj x.1, (L.oracles x.1).f x.2) :=
   rfl
@@ -531,7 +531,7 @@ theorem toOracleStatementLens_proj
 keeps the output oracle data. -/
 @[simp]
 theorem toOracleStatementLens_lift
-    (L : ContextLift OuterIn InnerIn OuterOut InnerOut In In' W P W' Q) (p : OracleProtocol)
+    (L : ContextLift OuterIn InnerIn OuterOut InnerOut In In' W P W' Q) (p : OracleProtocolSpec)
     (Out : OracleBundle) (x : OuterIn × In.Data) (path : Path p)
     (o : OracleVerifier.Output InnerOut Out) :
     (L.toOracleStatementLens p Out).toStatementLens.lift x path o = (L.lift x.1 o.1, o.2) :=
@@ -555,7 +555,7 @@ def liftContext {m : Mode} {In In' Out : OracleBundle}
 /-- `Choreo.liftContext` for an `OracleScript`, so that a `run` line can write
 `run y ← (e).liftContext L`. -/
 abbrev OracleScript.liftContext {In In' Out : OracleBundle}
-    {OuterIn InnerIn OuterOut InnerOut W P W' Q : Type} {p : OracleProtocol}
+    {OuterIn InnerIn OuterOut InnerOut W P W' Q : Type} {p : OracleProtocolSpec}
     (s : OracleScript InnerIn In' InnerOut Out p P Q)
     (L : ContextLift OuterIn InnerIn OuterOut InnerOut In In' W P W' Q) :
     OracleScript OuterIn In OuterOut Out p W W' :=
@@ -564,7 +564,7 @@ abbrev OracleScript.liftContext {In In' Out : OracleBundle}
 /-- `Choreo.liftContext` for a `PlainScript`, so that a `run` line can write
 `run y ← (e).liftContext L`. -/
 abbrev PlainScript.liftContext {OuterIn InnerIn OuterOut InnerOut W P W' Q : Type}
-    {p : Protocol} (s : PlainScript InnerIn InnerOut p P Q)
+    {p : ProtocolSpec} (s : PlainScript InnerIn InnerOut p P Q)
     (L : ContextLift OuterIn InnerIn OuterOut InnerOut .empty .empty W P W' Q) :
     PlainScript OuterIn OuterOut p W W' :=
   Choreo.liftContext s L
@@ -602,7 +602,7 @@ theorem jointRun_liftContext {p : m.Tree}
 
 /-- **The verifier bridge.** The oracle verifier of a lifted script family agrees with the oracle
 verifier of `s` lifted along the oracle statement lens of `L`. -/
-theorem oracleVerifier_liftContext_agrees {p : OracleProtocol}
+theorem oracleVerifier_liftContext_agrees {p : OracleProtocolSpec}
     (s : InnerIn → Choreo .oracle (.base In') Out P Q InnerOut p)
     (L : ContextLift OuterIn InnerIn OuterOut InnerOut In In' W P W' Q) :
     (oracleVerifier (liftContext s L)).Agrees
@@ -622,7 +622,7 @@ of the lifted verifier against the lifted prover. The verifier is the oracle ver
 lifted along the oracle statement lens of `L`. The prover is the honest prover of `s`, lifted along
 the oracle statement lens and the witness lens of `L`. This is the form of
 `OracleVerifier.liftContext_completeness`. -/
-theorem oracleReduction_liftContext_runOutcome {p : OracleProtocol}
+theorem oracleReduction_liftContext_runOutcome {p : OracleProtocolSpec}
     (s : InnerIn → Choreo .oracle (.base In') Out P Q InnerOut p)
     (L : ContextLift OuterIn InnerIn OuterOut InnerOut In In' W P W' Q) (x : OuterIn)
     (d : In.Data) (w : W) :
@@ -644,7 +644,7 @@ end liftContext
 section security
 
 variable {In In' Out : OracleBundle} {OuterIn InnerIn OuterOut InnerOut W P W' Q : Type}
-  {p : OracleProtocol}
+  {p : OracleProtocolSpec}
 
 /-- **Soundness of a lifted script.** Let the oracle verifier of `s` be sound with error `ε`. Let
 the statement lens of `L` be sound for the outputs that the verifier of `s` can return. Then the

@@ -6,7 +6,7 @@
 `VerifierComp` (`ArkLib/Interactive/Choreo/Context.lean`), and the `protocol` notation
 (`ArkLib/Interactive/Choreo/Notation.lean`), which writes a `Choreo` script one step per line.
 The tests are in `ArkLibTest/Interactive/Choreo/Notation.lean`. The library writes
-`Sumcheck.Relative.Summand.round` (`ArkLib/ProofSystem/Sumcheck/Relative/Round.lean`,
+`Sumcheck.Summand.round` (`ArkLib/ProofSystem/Sumcheck/Round.lean`,
 [D14](D14-sumcheck-summands.md)) in the notation. Section 9 lists intended work (not existing).
 
 ## 1. Goal
@@ -180,12 +180,12 @@ lines after the loop.
   later use of the names the block gave its oracles and witness before the line. Public names stay
   in scope.
 
-The FRI protocol `Fri.Choreo.fri` (`ArkLib/ProofSystem/Fri/Choreo/Protocol.lean`, D17) is one
+The FRI protocol `Fri.fri` (`ArkLib/ProofSystem/Fri/Protocol.lean`, D17) is one
 block:
 
 ```lean
 def fri : OracleScript (Fin 0 → F) (historySlot F 0).bundle (FinalStatement F k)
-    (historySlot F k).bundle (friProtocol F n k l) (CPolynomial F) (CPolynomial F) :=
+    (historySlot F k).bundle (friProtocolSpec F n k l) (CPolynomial F) (CPolynomial F) :=
   protocol
     input α, witness p
     repeat i < k from α, statement (Fin i → F), oracles (historySlot F i).bundle
@@ -197,14 +197,14 @@ def fri : OracleScript (Fin 0 → F) (historySlot F 0).bundle (FinalStatement F 
 The `repeat` line runs the `k` fold rounds. Before round `i` the statement is the list of
 challenges `Fin i → F` and the oracles are the history of `i + 1` words, both functions of the
 counter. The last two lines are the loop's tail: the final fold, bound to the query round. The
-input line names no oracles, since the first fold round reads them. `Fri.Choreo.fri_eq_repeatUp`
+input line names no oracles, since the first fold round reads them. `Fri.fri_eq_repeatUp`
 states the expansion by `rfl`:
 
 ```lean
 fri ω s hs d l = fun α =>
   Choreo.repeatUp (m := .oracle) (T := fun i => Fin i → F)
     (B := fun i => (historySlot F i).bundle) (W := fun _ => CPolynomial F)
-    (p := fun _ => foldProtocol F) k
+    (p := fun _ => foldProtocolSpec F) k
     (fun i x => foldRound s i x)
     (fun x => (finalFold s d x).bind fun y => queryRound ω s hs l y) α
 ```
@@ -214,7 +214,7 @@ the block's decision. A `run` line before other lines becomes `Choreo.bind`. `Ch
 the decision of its script into a `verifierRun` step, and the output oracle map replays the
 queries of that step (see the paragraph above). A script whose decision makes queries, such as
 FRI's query round, should therefore be the last `run` line of its block.
-`ArkLibTest/ProofSystem/Fri/Choreo.lean` checks that one query to FRI's output oracles makes one
+`ArkLibTest/ProofSystem/Fri/Protocol.lean` checks that one query to FRI's output oracles makes one
 read.
 
 The security of a block with `run` and `repeat` lines follows from that of the scripts it runs:
@@ -283,32 +283,32 @@ The security of a block with `run` and `repeat` lines follows from that of the s
 - A measured form of the Choreo state-restoration theorem is intended, not existing. It needs a
   named plain image of the supplied oracle state function, with its local bound, and a lemma that
   transports `extractAlong` from that image to the oracle function at `p.ofPlainTranscript tr`.
-  `OracleProtocol.rbrKnowledgeSoundness_toPlain_iff` builds the image only inside an existential
+  `OracleProtocolSpec.rbrKnowledgeSoundness_toPlain_iff` builds the image only inside an existential
   proof, from the private helpers `stepOfPlain` and `leafOfPlain`. The cost proof can run the
   original oracle stage programs at `p.ofPlainTranscript tr`. The world and sampler facts are
   public already (`OracleVerifier.toPlain_validAcceptance_iff_ofPlainTranscript`,
   `Choreo.prEvent_challengeQueryImpl_toPlain`).
 - The challenge sampler is a parameter of each statement, never of the script.
   `Choreo.uniformDraw p` (`ArkLib/Interactive/Choreo/Draw.lean`) samples every challenge of `p`
-  uniformly. `uniformDraw_append`, `uniformDraw_repeatProtocol` and
-  `uniformDraw_repeatDownProtocol` state that it splits like the protocol.
+  uniformly. `uniformDraw_append`, `uniformDraw_repeatProtocolSpec` and
+  `uniformDraw_repeatDownProtocolSpec` state that it splits like the protocol.
 
 FRI is the worked example. Each round is proved secure on its own, and the proofs of `fri` compose
 them as the block composes the rounds (D17 §5 and §7):
 
-- `Fri.Choreo.fri_completeness` applies `PerfectlyComplete.repeatUp` to the fold rounds and
+- `Fri.fri_completeness` applies `PerfectlyComplete.repeatUp` to the fold rounds and
   `PerfectlyComplete.bind` to the final fold and the query round, through the boundary relations
   `foldRel ω s d i`.
-- `Fri.Choreo.fri_rbrSoundness` applies `rbrSoundness_bind` to the final fold and the query
+- `Fri.fri_rbrSoundness` applies `rbrSoundness_bind` to the final fold and the query
   round, and `rbrSoundness_repeatUp_uniform` to the fold rounds. It goes through the boundary
   languages `boundaryLanguage ω s d θ δ i` and `finalLanguage ω s d θ δ`, with the sampler
-  `uniformDraw (friProtocol F n k l)`. `Fri.Choreo.fri_soundness` sums the errors along a path.
+  `uniformDraw (friProtocolSpec F n k l)`. `Fri.fri_soundness` sums the errors along a path.
 - The composition theorems index the relations and languages of a loop by `ℕ`, and FRI's are
   indexed by the boundary `i ≤ k`. A small wrapper (`foldRelNat`, `boundaryLanguageNat`) extends
   them past `k`, and a lemma rewrites it back at every boundary that FRI meets. The statements of
   the main theorems have no cast.
 
-Batched FRI (`Fri.Choreo.batchedFri`) is two `run` lines, `run batchRound G` and then
+Batched FRI (`Fri.batchedFri`) is two `run` lines, `run batchRound G` and then
 `run fri ω s hs d l`, and its theorems compose the batching round with FRI's by `bind`.
 
 Optional parts:
@@ -485,7 +485,7 @@ clause, and malformed scripts, also when another macro writes the script.
    A `verifier runs` line with `VerifierComp.query (c₀ := …) (o := …) G q` also works.
 2. **Round messages have no interface instance.** A Sum-check round that sends its message
    `Message R deg` as an oracle needs `using Interpreted.messageInterface (evaluate R deg)` because
-   the interface depends on `evaluate`. The relative Sum-check round sends it in the clear and
+   the interface depends on `evaluate`. The Sum-check round sends it in the clear and
    needs no interface. A named instance for `Message R deg` would remove the clause.
 3. **The leak error names `f.f`**, because the data map of `OracleMap` is a field named `f`.
    Renaming the fields `f`, `impl` and `law` would make the message clearer.
@@ -509,9 +509,9 @@ clause, and malformed scripts, also when another macro writes the script.
    the body by higher-order unification. A hand-written call of `repeatUp` or `repeatDown` needs
    them too. Lean elaborates the family of a `protocol` clause before it knows the mode of the
    script, and infers the mode from the type of the family. The family can have the type
-   `ℕ → OracleProtocol` or `ℕ → Protocol` as it is: the unification hints `Mode.treeOracle` and
+   `ℕ → OracleProtocolSpec` or `ℕ → ProtocolSpec` as it is: the unification hints `Mode.treeOracle` and
    `Mode.treePlain` (`Choreo/Context.lean`) let Lean solve `Mode.Tree ?m` against
-   `OracleProtocol` and `Protocol`. The Sum-check loop writes `protocol roundProtocol R deg`.
+   `OracleProtocolSpec` and `ProtocolSpec`. The Sum-check loop writes `protocol roundProtocolSpec R deg`.
 
 ## 9. Intended work (not existing)
 

@@ -12,10 +12,10 @@ public import VCVio.EvalDist.DiscreteTVDist
 /-!
 # Statistical honest-verifier zero knowledge
 
-The honest verifier's view is the shape path, the public transcript and the log of the world
-queries that the verifier makes while it decides, with their answers. The verifier has no private
-coins, so these determine everything it computes. The log matters because the verifier can read
-world state that the prover wrote: a view without it can hide what the verifier learns.
+The honest verifier's view is the path of the protocol spec, the public transcript and the log of
+the world queries that the verifier makes while it decides, with their answers. The verifier has no
+private coins, so these determine everything it computes. The log matters because the verifier can
+read world state that the prover wrote: a view without it can hide what the verifier learns.
 
 The simulator samples a view from the input statement alone, or fails. A simulator that fails on
 a related statement is charged for it, since the honest view never fails. Failure lets a
@@ -29,20 +29,21 @@ namespace Interactive
 open Interaction PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec
 open scoped ENNReal ProbabilityTheory
 
-/-- The honest verifier's view of an interaction on a fixed statement: the shape path, the
-public transcript, and the log of the world queries the verifier makes while it decides. -/
-abbrev HonestVerifierView {ι : Type} (ambient : OracleSpec ι) (protocol : Protocol) :=
+/-- The honest verifier's view of an interaction on a fixed statement: the path of the protocol
+spec, the public transcript, and the log of the world queries the verifier makes while it decides.
+-/
+abbrev HonestVerifierView {ι : Type} (ambient : OracleSpec ι) (protocol : ProtocolSpec) :=
   (path : Path protocol) × TranscriptAt plainRoles protocol path × QueryLog ambient
 
 /-- A simulator samples an honest-verifier view from the input statement alone, or returns
 `none`. Its type places no running-time bound on the probabilistic computation. -/
 abbrev HonestVerifierSimulator {ι : Type} (ambient : OracleSpec ι) (StmtIn : Type)
-    (protocol : Protocol) :=
+    (protocol : ProtocolSpec) :=
   StmtIn → ProbComp (Option (HonestVerifierView ambient protocol))
 
 namespace Reduction
 
-variable {ι : Type} {ambient : OracleSpec ι} {protocol : Protocol}
+variable {ι : Type} {ambient : OracleSpec ι} {protocol : ProtocolSpec}
   {StmtIn WitIn StmtOut WitOut : Type}
   (R : Reduction ambient protocol StmtIn WitIn StmtOut WitOut)
 

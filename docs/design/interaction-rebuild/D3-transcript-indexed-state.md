@@ -1,4 +1,4 @@
-# D3. Transcript-indexed state, shape-indexed trees, and the verifier view
+# D3. Transcript-indexed state, protocol-spec-indexed trees, and the verifier view
 
 **Status:** Proposed: awaiting maintainer approval.
 **Implemented by:** PolyFun PR P (output families over `PathAlong`; the generic transcript map
@@ -11,15 +11,15 @@ them.
 
 | Observation | Type | Contains | Indexes |
 |---|---|---|---|
-| Shape path | `p : Path s` | Public messages (the branches taken) | Suffix trees, the oracle family `oracleMessageSpec s p` (record D6) |
+| Path of the protocol spec | `p : Path s` | Public messages (the branches taken) | Suffix trees, the oracle family `oracleMessageSpec s p` (record D6) |
 | Verifier view | `ViewTranscript s` | Public messages and challenges as values; oracle positions as `PUnit` markers | The verifier's decision, the output oracle map |
 | Full transcript | `Generic.Transcript l s` | Every move, including oracle payloads | Party outputs, strategy state, bookkeeping claims, state functions and extractors |
 
-**Outputs and state are indexed by the full transcript; trees by the shape path.** A party's
+**Outputs and state are indexed by the full transcript; trees by the path of the protocol spec.** A party's
 output family is `OutputP : Generic.Transcript l s → Type u` (and `OutputC` for the counterpart), so an
 output may depend on challenges and on oracle payloads. A suffix tree is `s₂ : Path s₁ → FreeM P
 PUnit` (record D0), so it cannot. Challenge-dependent state (for example Sumcheck's running
-target) is carried in the strategy and its outputs, never in the shape.
+target) is carried in the strategy and its outputs, never in the protocol spec.
 
 **The generic transcript map belongs to PolyFun.** PolyFun PR P adds a map of transcripts
 between two lenses over the same polynomial functor, along a move map that respects branches
@@ -74,7 +74,7 @@ proof (`Generic.Transcript.path_mapMoves`). One definition, `viewMessages` in
 `ArkLib/Interactive/Oracle/Message.lean`, reads the oracle messages of `tr` at the view's path by
 recursion on the protocol, and `viewMessages_eq` relates it to `oracleMessages` at `tr.path`.
 Every statement about the oracle messages of a run reaches the transport through these two. The
-one other transport is `atView` in `ArkLib/Interactive/Oracle/Protocol.lean`. It reads a function
+one other transport is `atView` in `ArkLib/Interactive/Oracle/ProtocolSpec.lean`. It reads a function
 of view transcripts at the path of a full transcript `tr`, and `atView_eq` relates it to the
 function at `toView s tr`. The round-by-round composition theorems use it to choose the suffix
 challenge draw from the view of the prefix transcript.
@@ -97,10 +97,10 @@ message, so a public message must be given a trivial oracle interface and querie
 `toVerifier` (`Basic.lean:484`) instead reads the messages in the clear; the bundled security
 interface uses it, so the two observations are distinguished only by which function is called.
 
-The interaction layer has public messages that are read as values (they may select shape) and
-oracle messages that must not be. A decision typed against the full `Transcript` would receive
-oracle payloads as values, and "the decision does not read them" would be a convention rather
-than a typing fact.
+The interaction layer has public messages that are read as values (they may select the continuation)
+and oracle messages that must not be. A decision typed against the full `Transcript` would receive
+oracle payloads as values, and "the decision does not read them" would be a convention rather than a
+typing fact.
 
 The rest of this section is historical: it gives the reason for the fibre form of an earlier
 version of this record. The library now uses the free-standing view transcript, as the last
@@ -117,7 +117,7 @@ it. Passing `p` explicitly and keeping the equation inside the fibre indexes the
 oracle implementation of record D6 by the same `p`.
 
 An earlier version of this record adopted that fibre, `View s p`, for this reason. While output
-types were indexed by the shape path, the casts reached about 15 public lemmas. Output types are
+types were indexed by the path of the protocol spec, the casts reached about 15 public lemmas. Output types are
 now plain (record D6), so the library uses the free-standing view transcript. Composition splits
 the view transcript itself (record D5), and the routing layer reads the oracle data at the path of
 the resulting view. The identification of the two paths lives in `viewMessages` and its lemmas,
@@ -136,12 +136,12 @@ and in `atView` for the suffix challenge draw.
   of data. `viewMessages` reads the oracle messages of `tr` at the path of `toView s tr`.
   `viewMessages_eq` relates them to the messages at `tr.path` (see the end of the section above).
   The historical rationale explains why an earlier version rejected this form.
-- **Decision on the shape path plus a separate list of challenges** (the legacy form, adapted).
+- **Decision on the path of the protocol spec plus a separate list of challenges** (the legacy form, adapted).
   Challenges sit at tree nodes whose existence depends on earlier public messages, so "the list of
-  challenges" is itself a dependent type over the shape path; the view transcript supplies it.
+  challenges" is itself a dependent type over the path of the protocol spec; the view transcript supplies it.
 - **A second tree for the verifier, converted from the protocol tree.** Excluded: no lens is used
   as a conversion between tree types.
-- **Indexing state by the shape path.** Loses challenge dependence, which Sumcheck's running
+- **Indexing state by the path of the protocol spec.** Loses challenge dependence, which Sumcheck's running
   target needs.
 
 ## Consequences
@@ -158,7 +158,7 @@ and in `atView` for the suffix challenge draw.
 
 **Acceptance tests.** In A: a decision written against the view transcript that cannot read an
 oracle payload as a value; a recorded challenge changes a dependent output without changing the
-shape path; `toView` on a mixed message/oracle/challenge tree, and a run that calls the decision on
+path of the protocol spec; `toView` on a mixed message/oracle/challenge tree, and a run that calls the decision on
 `toView` with no cast. In P: `mapMoves_id` and `projectPathAlong_mapMoves`.
 
 ## Open points

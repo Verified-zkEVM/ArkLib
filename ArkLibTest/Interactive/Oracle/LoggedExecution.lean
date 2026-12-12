@@ -44,7 +44,8 @@ def request (tag : Nat) : OracleComp unifSpec (Fin (tag + 1)) := liftM (unifSpec
 def seven : ∀ _ : Unit, Nat := fun _ => 7
 
 /-- Record each request tag and answer it with itself; answer challenges with `draw`. -/
-def logger {protocol : OracleProtocol} (draw : QueryImpl (challengeSpec oracleRoles protocol) Id) :
+def logger {protocol : OracleProtocolSpec}
+    (draw : QueryImpl (challengeSpec oracleRoles protocol) Id) :
     QueryImpl (unifSpec + challengeSpec oracleRoles protocol) (StateM (List Nat)) where
   toFun
   | .inl n => do modify (· ++ [n]); pure (Fin.last n)
@@ -53,7 +54,7 @@ def logger {protocol : OracleProtocol} (draw : QueryImpl (challengeSpec oracleRo
 /-- A runtime counting requests from `start`. The answer to the request `tag` is the updated count
 modulo `tag + 1`, so it is the updated count whenever the tag is at least that count. Challenges
 are answered with `draw` and leave the count alone. -/
-abbrev counter {protocol : OracleProtocol} (start : Nat)
+abbrev counter {protocol : OracleProtocolSpec} (start : Nat)
     (draw : QueryImpl (challengeSpec oracleRoles protocol) Id) :
     StatefulOracle ([]ₒ : OracleSpec.{0, 0} PEmpty)
       (unifSpec + challengeSpec oracleRoles protocol) where
@@ -83,7 +84,7 @@ rejects. The output data closes to `input + sent.1`. -/
   answer m _ := match m with | (sent, _) => sent
 
 /-- The prover sends one pair oracle. -/
-@[instance_reducible] def pairSend : OracleProtocol :=
+@[instance_reducible] def pairSend : OracleProtocolSpec :=
   .liftBind (.oracle (Nat × Nat) firstInterface) (fun _ => .pure ⟨⟩)
 
 /-- The decision's bundle on the only path of `pairSend`. -/
@@ -186,7 +187,7 @@ universe v
 alone and mentions no actual run. An absent verdict stays a rejection and creates no failure.
 The summaries above check the closed output of actual runs. -/
 theorem close_optional_ok {ε : Type v} {StmtIn : Type}
-    {protocol : OracleProtocol} {StmtOut : Type}
+    {protocol : OracleProtocolSpec} {StmtOut : Type}
     {inputOracles : OracleBundle}
     {outputOracles : OracleBundle}
     (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles) (stmt : StmtIn)
@@ -224,7 +225,7 @@ example (hidden : Nat) :
 /-! ## Two scalar sends from counter answers -/
 
 /-- The prover sends two scalar oracles. -/
-@[instance_reducible] def sendTwice : OracleProtocol :=
+@[instance_reducible] def sendTwice : OracleProtocolSpec :=
   .liftBind (.oracle Nat OracleInterface.instDefault) (fun _ =>
     .liftBind (.oracle Nat OracleInterface.instDefault) (fun _ => .pure ⟨⟩))
 
@@ -334,7 +335,7 @@ run_cmd do
 /-! ## A public message, a challenge and an oracle send -/
 
 /-- The prover sends a public bit, receives a challenge bit, then sends a scalar oracle. -/
-@[instance_reducible] def mixed : OracleProtocol :=
+@[instance_reducible] def mixed : OracleProtocolSpec :=
   .liftBind (.message Bool) (fun _ => .liftBind (.challenge Bool) (fun _ =>
     .liftBind (.oracle Nat OracleInterface.instDefault) (fun _ => .pure ⟨⟩)))
 
@@ -433,7 +434,7 @@ theorem move_summary_contract : moveSummary =
   kernel_rfl
 
 /-- A public announcement, an oracle send, a challenge and a final oracle send. -/
-@[instance_reducible] def schedule : OracleProtocol :=
+@[instance_reducible] def schedule : OracleProtocolSpec :=
   .liftBind (.message Bool) (fun _ =>
     .liftBind (.oracle (Nat × Nat) firstInterface) (fun _ =>
       .liftBind (.challenge Nat) (fun _ =>
@@ -489,11 +490,11 @@ theorem full_schedule (hidden : Nat) :
 /-! ## Composition -/
 
 /-- The prover sends one scalar oracle. -/
-@[instance_reducible] def single : OracleProtocol :=
+@[instance_reducible] def single : OracleProtocolSpec :=
   .liftBind (.oracle Nat OracleInterface.instDefault) (fun _ => .pure ⟨⟩)
 
 /-- Two consecutive scalar oracle sends. -/
-abbrev pair : OracleProtocol := single.append (fun _ => single)
+abbrev pair : OracleProtocolSpec := single.append (fun _ => single)
 
 /-- The prefix bundle on the only path of `single`. -/
 abbrev prefixBundle := pathBundle inputs single ⟨⟨⟩, ⟨⟩⟩
@@ -820,7 +821,7 @@ end Interactive.DependentRoutingTests
 universe v
 
 /-- Log erasure holds in a lawful target monad with any result universe. -/
-example {StmtIn : Type} {protocol : OracleProtocol}
+example {StmtIn : Type} {protocol : OracleProtocolSpec}
     {StmtOut : Type} {inputOracles : OracleBundle}
     {outputOracles : OracleBundle}
     {ProverOut : OracleTranscript protocol → Type} {m : Type → Type v} [Monad m]
@@ -856,7 +857,8 @@ theorem queries_by_move_contract : queriesByMoveSummary = pure
   kernel_rfl
 
 /-- Answer each coin query with its tag and use the designated challenge interpreter. -/
-def answerTags {protocol : OracleProtocol} (draw : QueryImpl (challengeSpec oracleRoles protocol)
+def answerTags {protocol : OracleProtocolSpec}
+    (draw : QueryImpl (challengeSpec oracleRoles protocol)
     Id) :
     QueryImpl (unifSpec + challengeSpec oracleRoles protocol) Id where
   toFun
@@ -906,7 +908,7 @@ theorem setup_queries_by_move_contract : setupQueriesByMove.withDecision.map (fu
   kernel_rfl
 
 /-- A fixed public announcement followed by a final prover move. -/
-@[instance_reducible] def fixedMessage : OracleProtocol :=
+@[instance_reducible] def fixedMessage : OracleProtocolSpec :=
   .liftBind (.message Unit) (fun _ => .pure ⟨⟩)
 
 /-- Place the same request either before the message or in the final prover move. -/
@@ -934,7 +936,7 @@ theorem moved_query_same_log :
   kernel_rfl
 
 /-- Two oracle sends give a join entry and a decision entry with fixed partial transcripts. -/
-@[instance_reducible] def twoOracles : OracleProtocol :=
+@[instance_reducible] def twoOracles : OracleProtocolSpec :=
   .liftBind (.oracle Nat OracleInterface.instDefault) (fun _ =>
     .liftBind (.oracle Nat OracleInterface.instDefault) (fun _ => .pure ⟨⟩))
 
@@ -1057,7 +1059,7 @@ example : OracleVerifier.QueriesByMove.toLog <$>
 end Interactive.LoggedExecutionTests
 
 /-- Forgetting the queries by move recovers the verifier's run. -/
-example {StmtIn : Type} {protocol : OracleProtocol} {StmtOut : Type}
+example {StmtIn : Type} {protocol : OracleProtocolSpec} {StmtOut : Type}
     {inputOracles : OracleBundle}
     {outputOracles : OracleBundle}
     {ProverOut : OracleTranscript protocol → Type}

@@ -94,8 +94,8 @@ empty ambient spec `[]ₒ` and reads the input oracle data and the oracle messag
 its erased node (`ChallengeNode.erase`), and an error `ε` on oracle challenge nodes becomes
 `fun c => ε c.erase`. The general knowledge form `rbrKnowledgeSoundness` takes a draw that
 depends on the view and an error on full prefixes, and `prefixDrawToPlain` moves both to the
-matching plain prefixes. `OracleProtocol.rbrSoundness_toPlain_iff` and
-`OracleProtocol.rbrKnowledgeSoundness_toPlain_iff` prove that the per-node conditions on the two
+matching plain prefixes. `OracleProtocolSpec.rbrSoundness_toPlain_iff` and
+`OracleProtocolSpec.rbrKnowledgeSoundness_toPlain_iff` prove that the per-node conditions on the two
 protocols are the same, preserving each oracle notion's meaning. Classical oracle runs use a
 challenge-only oracle `StatefulOracle unifSpec (challengeSpec oracleRoles protocol)` routed along
 `routeChallenges protocol`. In classical knowledge soundness the output decoder and the
@@ -110,7 +110,7 @@ reductions.
 transfer needs every interaction-layer adversary translated into a legacy prover. By the slot
 correspondence of record D4 this translation is exact, slot for slot, against
 `runWith .counterpartFirst`, the schedule legacy execution uses (`Prover.processRound`,
-`OracleReduction/Execution.lean:47–61`), for every protocol shape. B's execution equivalence
+`OracleReduction/Execution.lean:47–61`), for every protocol spec. B's execution equivalence
 (record D8) is likewise a program equality against `runWith .counterpartFirst`.
 
 What remains is the move from that schedule to the default `run`, by the exchange lemma of record
@@ -148,12 +148,12 @@ hypotheses. Equality of terminal distributions alone proves none of the last thr
 
 ## Why
 
-The legacy layer indexes round-by-round error by `pSpec.ChallengeIdx` (`RoundByRound.lean:464`),
-a round number that exists because the shape is fixed in advance. With message-dependent shape
-(record D1) there is no global round index; a challenge node, reached by a public prefix, is the
-right index, and record D1 guarantees that the set of challenge nodes does not depend on challenge
-values. Legacy `StateFunction` (`RoundByRound.lean:188`, laws `toFun_empty`, `toFun_next`,
-`toFun_full`) supplies the three laws above, restated over tree prefixes.
+The legacy layer indexes round-by-round error by `pSpec.ChallengeIdx` (`RoundByRound.lean:464`), a
+round number that exists because the protocol spec is fixed in advance. With a message-dependent
+protocol spec (record D1) there is no global round index; a challenge node, reached by a public
+prefix, is the right index, and record D1 guarantees that the set of challenge nodes does not depend
+on challenge values. Legacy `StateFunction` (`RoundByRound.lean:188`, laws `toFun_empty`,
+`toFun_next`, `toFun_full`) supplies the three laws above, restated over tree prefixes.
 
 Relations are independent of protocol trees. Constraint-system clients can import them without
 importing the interaction layer.

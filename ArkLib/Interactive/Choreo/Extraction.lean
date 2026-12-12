@@ -71,7 +71,7 @@ open scoped ENNReal
 
 namespace Choreo
 
-variable {p : OracleProtocol} [HasUniformChallenges p]
+variable {p : OracleProtocolSpec} [HasUniformChallenges p]
   {StmtIn StmtOut : Type} {In Out : OracleBundle}
   {WitIn DecodedWit : Type} {W : (StmtIn × In.Data) → OracleTranscript p → Type}
   {ProverOut WitOut : OracleTranscript p → Type}

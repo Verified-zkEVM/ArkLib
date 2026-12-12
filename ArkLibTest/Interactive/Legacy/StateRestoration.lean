@@ -11,11 +11,11 @@ import ArkLib.Interactive.Legacy.SRReverse
 
 namespace Interactive.Legacy.Tests
 
-open OracleComp OracleSpec ProtocolSpec PFunctor.FreeM
+open OracleComp OracleSpec _root_.ProtocolSpec PFunctor.FreeM
 open scoped ENNReal
 
 /-- A one-round protocol in which the verifier sends a Boolean challenge. -/
-abbrev srExample : ProtocolSpec 1 := ⟨!v[.V_to_P], !v[Bool]⟩
+abbrev srExample : _root_.ProtocolSpec 1 := ⟨!v[.V_to_P], !v[Bool]⟩
 
 private instance : ∀ i, Fintype (srExample.Message i) := fun i => by
   have hd := i.property
@@ -24,19 +24,19 @@ private instance : ∀ i, Fintype (srExample.Message i) := fun i => by
 
 private instance : ∀ i, Fintype (srExample.Challenge i) := fun i => by
   have h : i.val = 0 := Fin.fin_one_eq_zero _
-  unfold ProtocolSpec.Challenge
+  unfold _root_.ProtocolSpec.Challenge
   rw [h]
   exact inferInstanceAs (Fintype Bool)
 
 private instance : ∀ i, Inhabited (srExample.Challenge i) := fun i => by
   have h : i.val = 0 := Fin.fin_one_eq_zero _
-  unfold ProtocolSpec.Challenge
+  unfold _root_.ProtocolSpec.Challenge
   rw [h]
   exact inferInstanceAs (Inhabited Bool)
 
 private instance : ∀ i, SampleableType (srExample.Challenge i) := fun i => by
   have h : i.val = 0 := Fin.fin_one_eq_zero _
-  unfold ProtocolSpec.Challenge
+  unfold _root_.ProtocolSpec.Challenge
   rw [h]
   exact inferInstanceAs (SampleableType Bool)
 
@@ -111,7 +111,7 @@ private def extractor :
 private abbrev saltedTree := saltedProtocol Unit srExample
 
 private def decoder (_ : Unit) : Extractor.OutputDecoder
-    (roles := plainRoles) (protocol := Protocol.narg (Path saltedTree))
+    (roles := plainRoles) (protocol := ProtocolSpec.narg (Path saltedTree))
     (ProverOut := fun _ => Unit) (WitOut := fun _ => Unit) Bool Unit where
   claim _ _ := some true
   witness _ _ _ := some ()
@@ -180,7 +180,7 @@ example : ∀ P : IP.SRProver Unit srExample (Salt := Unit),
       legacyTable legacyUniform verifier Set.univ extractor 1 0 legacyKnowledge)
 
 /-- A Boolean challenge followed by a prover message with infinitely many possible values. -/
-private abbrev natResponseSpec : ProtocolSpec 2 := ⟨!v[.V_to_P, .P_to_V], !v[Bool, Nat]⟩
+private abbrev natResponseSpec : _root_.ProtocolSpec 2 := ⟨!v[.V_to_P, .P_to_V], !v[Bool, Nat]⟩
 
 private theorem natChallengeIndex (i : natResponseSpec.ChallengeIdx) : i.val = 0 := by
   have h : i.val = 0 ∨ i.val = 1 := by omega
@@ -191,7 +191,7 @@ private theorem natChallengeIndex (i : natResponseSpec.ChallengeIdx) : i.val = 0
     exact nomatch hd
 
 private instance : ∀ i, SampleableType (natResponseSpec.Challenge i) := fun i => by
-  unfold ProtocolSpec.Challenge
+  unfold _root_.ProtocolSpec.Challenge
   rw [natChallengeIndex i]
   exact inferInstanceAs (SampleableType Bool)
 
@@ -222,7 +222,7 @@ private instance : Subsingleton NatLegacySpec.Domain := by
 
 private def natAnswerEquiv (q : NatLegacySpec.Domain) : Bool ≃ NatLegacySpec.Range q := by
   change Bool ≃ natResponseSpec.Challenge q.1
-  unfold ProtocolSpec.Challenge
+  unfold _root_.ProtocolSpec.Challenge
   rw [natChallengeIndex q.1]
   exact Equiv.refl Bool
 

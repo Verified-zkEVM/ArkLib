@@ -79,7 +79,8 @@ namespace OracleVerifier
 
 section appendStages
 
-variable {StmtIn : Type} {protocol₁ : OracleProtocol} {protocol₂ : Path protocol₁ → OracleProtocol}
+variable {StmtIn : Type} {protocol₁ : OracleProtocolSpec}
+    {protocol₂ : Path protocol₁ → OracleProtocolSpec}
   {StmtMid StmtOut : Type} {inputOracles middle outputOracles : OracleBundle}
   {ω : Type} [AddCommMonoid ω] [PartialOrder ω] [IsOrderedAddMonoid ω] [CanonicallyOrderedAdd ω]
   {WitIn : (StmtIn × inputOracles.Data) → Type}
@@ -240,7 +241,7 @@ variable {In Mid Out : OracleBundle} {StmtIn StmtMid StmtOut P Q R : Type}
 /-- **The stage programs of `bindPathKnowledgeStateFunction`**: the stages of the appended oracle
 verifiers (`OracleVerifier.appendMeasuredStages`), with the valid outputs of the composed
 script. -/
-def bindPathMeasuredStages {p₁ : OracleProtocol} {p₂ : Path p₁ → OracleProtocol}
+def bindPathMeasuredStages {p₁ : OracleProtocolSpec} {p₂ : Path p₁ → OracleProtocolSpec}
     (s₁ : StmtIn → Choreo .oracle (.base In) Mid P Q StmtMid p₁)
     (s₂ : (path : Path p₁) → StmtMid → Choreo .oracle (.base Mid) Out Q R StmtOut (p₂ path))
     {WitIn : (StmtIn × In.Data) → Type}
@@ -277,7 +278,8 @@ def bindPathMeasuredStages {p₁ : OracleProtocol} {p₂ : Path p₁ → OracleP
 
 /-- **Stage bounds of the stages of `bindPath`**, as in
 `OracleVerifier.budgetAtMost_appendMeasuredStages`. -/
-theorem budgetAtMost_bindPathMeasuredStages {p₁ : OracleProtocol} {p₂ : Path p₁ → OracleProtocol}
+theorem budgetAtMost_bindPathMeasuredStages {p₁ : OracleProtocolSpec}
+    {p₂ : Path p₁ → OracleProtocolSpec}
     (s₁ : StmtIn → Choreo .oracle (.base In) Mid P Q StmtMid p₁)
     (s₂ : (path : Path p₁) → StmtMid → Choreo .oracle (.base Mid) Out Q R StmtOut (p₂ path))
     {WitIn : (StmtIn × In.Data) → Type}
@@ -320,8 +322,8 @@ theorem budgetAtMost_bindPathMeasuredStages {p₁ : OracleProtocol} {p₂ : Path
 /-- **The composed program along a fixed transcript `tr₁ ++ tr₂`** of
 `bindPathKnowledgeStateFunction`: `OracleVerifier.appendProgramAlong` for the oracle verifiers of
 the two scripts. -/
-def bindPathProgramAlong {p₁ : OracleProtocol}
-    {p₂ : Path p₁ → OracleProtocol}
+def bindPathProgramAlong {p₁ : OracleProtocolSpec}
+    {p₂ : Path p₁ → OracleProtocolSpec}
     (s₁ : StmtIn → Choreo .oracle (.base In) Mid P Q StmtMid p₁)
     (s₂ : (path : Path p₁) → StmtMid → Choreo .oracle (.base Mid) Out Q R StmtOut (p₂ path))
     {WitIn : (StmtIn × In.Data) → Type}
@@ -357,8 +359,8 @@ def bindPathProgramAlong {p₁ : OracleProtocol}
 
 /-- **The budget of `bindPathProgramAlong`** is the budget of `S₁` along `tr₁` plus the budget of
 `S₂ tr₁.path` along `tr₂` at the accepted claim. -/
-theorem bindPathProgramAlong_budget {p₁ : OracleProtocol}
-    {p₂ : Path p₁ → OracleProtocol}
+theorem bindPathProgramAlong_budget {p₁ : OracleProtocolSpec}
+    {p₂ : Path p₁ → OracleProtocolSpec}
     (s₁ : StmtIn → Choreo .oracle (.base In) Mid P Q StmtMid p₁)
     (s₂ : (path : Path p₁) → StmtMid → Choreo .oracle (.base Mid) Out Q R StmtOut (p₂ path))
     {WitIn : (StmtIn × In.Data) → Type}
@@ -400,7 +402,7 @@ variable {WitIn WitMid WitOut : Type} {relIn : StmtIn × In.Data → WitIn → P
 
 /-- **The stage programs of `bindKnowledgeStateFunction`**: `bindPathMeasuredStages` with identity
 witness maps and the same suffix stages on every path. -/
-def bindMeasuredStages {p₁ p₂ : OracleProtocol}
+def bindMeasuredStages {p₁ p₂ : OracleProtocolSpec}
     (s₁ : StmtIn → Choreo .oracle (.base In) Mid P Q StmtMid p₁)
     (s₂ : StmtMid → Choreo .oracle (.base Mid) Out Q R StmtOut p₂)
     {F₁ : (oracleVerifier s₁).KnowledgeStateFunction (W := fun _ _ => WitMid) relIn
@@ -417,7 +419,7 @@ def bindMeasuredStages {p₁ p₂ : OracleProtocol}
     seamBound hseam
 
 /-- **Stage bounds of the stages of `bind`**, as in `budgetAtMost_bindPathMeasuredStages`. -/
-theorem budgetAtMost_bindMeasuredStages {p₁ p₂ : OracleProtocol}
+theorem budgetAtMost_bindMeasuredStages {p₁ p₂ : OracleProtocolSpec}
     (s₁ : StmtIn → Choreo .oracle (.base In) Mid P Q StmtMid p₁)
     (s₂ : StmtMid → Choreo .oracle (.base Mid) Out Q R StmtOut p₂)
     {F₁ : (oracleVerifier s₁).KnowledgeStateFunction (W := fun _ _ => WitMid) relIn
@@ -442,7 +444,7 @@ theorem budgetAtMost_bindMeasuredStages {p₁ p₂ : OracleProtocol}
 /-- **The composed program along a fixed transcript `tr₁ ++ tr₂`** of
 `bindKnowledgeStateFunction`: `bindPathProgramAlong` with identity witness maps and the same
 suffix stages on every path. -/
-def bindProgramAlong {p₁ p₂ : OracleProtocol}
+def bindProgramAlong {p₁ p₂ : OracleProtocolSpec}
     (s₁ : StmtIn → Choreo .oracle (.base In) Mid P Q StmtMid p₁)
     (s₂ : StmtMid → Choreo .oracle (.base Mid) Out Q R StmtOut p₂)
     {F₁ : (oracleVerifier s₁).KnowledgeStateFunction (W := fun _ _ => WitMid) relIn
@@ -461,7 +463,7 @@ def bindProgramAlong {p₁ p₂ : OracleProtocol}
 
 /-- **The budget of `bindProgramAlong`** is the budget of `S₁` along `tr₁` plus the budget of
 `S₂` along `tr₂` at the accepted claim. -/
-theorem bindProgramAlong_budget {p₁ p₂ : OracleProtocol}
+theorem bindProgramAlong_budget {p₁ p₂ : OracleProtocolSpec}
     (s₁ : StmtIn → Choreo .oracle (.base In) Mid P Q StmtMid p₁)
     (s₂ : StmtMid → Choreo .oracle (.base Mid) Out Q R StmtOut p₂)
     {F₁ : (oracleVerifier s₁).KnowledgeStateFunction (W := fun _ _ => WitMid) relIn
@@ -482,7 +484,7 @@ theorem bindProgramAlong_budget {p₁ p₂ : OracleProtocol}
 /-- With zero root and leaf budgets in the first stages and a zero root budget in the second, the
 seam of `bind` is free: the composed stages have a zero root budget, the common step bound, and
 the leaf bound of the second stages. -/
-theorem budgetAtMost_bindMeasuredStages_zero {p₁ p₂ : OracleProtocol}
+theorem budgetAtMost_bindMeasuredStages_zero {p₁ p₂ : OracleProtocolSpec}
     (s₁ : StmtIn → Choreo .oracle (.base In) Mid P Q StmtMid p₁)
     (s₂ : StmtMid → Choreo .oracle (.base Mid) Out Q R StmtOut p₂)
     {F₁ : (oracleVerifier s₁).KnowledgeStateFunction (W := fun _ _ => WitMid) relIn
@@ -500,7 +502,7 @@ theorem budgetAtMost_bindMeasuredStages_zero {p₁ p₂ : OracleProtocol}
 omit [CanonicallyOrderedAdd ω] in
 /-- With zero root and leaf budgets in the first stages and a zero root budget in the second, the
 seam of `bind` costs nothing. -/
-theorem appendSeamAtMost_zero {p₁ p₂ : OracleProtocol}
+theorem appendSeamAtMost_zero {p₁ p₂ : OracleProtocolSpec}
     (s₁ : StmtIn → Choreo .oracle (.base In) Mid P Q StmtMid p₁)
     (s₂ : StmtMid → Choreo .oracle (.base Mid) Out Q R StmtOut p₂)
     {F₁ : (oracleVerifier s₁).KnowledgeStateFunction (W := fun _ _ => WitMid) relIn
@@ -519,7 +521,7 @@ end bind
 
 section repeatUp
 
-variable {T : ℕ → Type} {B : ℕ → OracleBundle} {W : ℕ → Type} {p : ℕ → OracleProtocol}
+variable {T : ℕ → Type} {B : ℕ → OracleBundle} {W : ℕ → Type} {p : ℕ → OracleProtocolSpec}
   {Out : OracleBundle} {R StmtOut : Type} {Wit : ℕ → Type} {WitOut : Type}
   {relOut : OracleVerifier.Output StmtOut Out → WitOut → Prop}
   {ω : Type} [AddCommMonoid ω] [PartialOrder ω] [IsOrderedAddMonoid ω] [CanonicallyOrderedAdd ω]
@@ -528,7 +530,7 @@ variable {T : ℕ → Type} {B : ℕ → OracleBundle} {W : ℕ → Type} {p : �
 and leaf budgets and tail stages with a zero root budget. They recurse as the state function does:
 the stages of the last round and of the tail compose with `bindMeasuredStages` into the stages of
 a new tail, at the free seam of `appendSeamAtMost_zero`. -/
-def repeatUpMeasuredStages : (n : ℕ) → {q : OracleProtocol} →
+def repeatUpMeasuredStages : (n : ℕ) → {q : OracleProtocolSpec} →
     (body : (i : Fin n) → T i →
       Choreo .oracle (.base (B i)) (B (i + 1)) (W i) (W (i + 1)) (T (i + 1)) (p i)) →
     (tail : T n → Choreo .oracle (.base (B n)) Out (W n) R StmtOut q) →
@@ -552,7 +554,7 @@ def repeatUpMeasuredStages : (n : ℕ) → {q : OracleProtocol} →
 /-- **Stage bounds of the stages of a loop.** With zero root and leaf budgets in the rounds and a
 zero root budget in the tail, the loop has a zero root budget, the common step bound, and the leaf
 bound of the tail. -/
-theorem budgetAtMost_repeatUpMeasuredStages (n : ℕ) {q : OracleProtocol}
+theorem budgetAtMost_repeatUpMeasuredStages (n : ℕ) {q : OracleProtocolSpec}
     (body : (i : Fin n) → T i →
       Choreo .oracle (.base (B i)) (B (i + 1)) (W i) (W (i + 1)) (T (i + 1)) (p i))
     (tail : T n → Choreo .oracle (.base (B n)) Out (W n) R StmtOut q)
@@ -576,7 +578,7 @@ end repeatUp
 
 section badEvents
 
-variable {In Out : OracleBundle} {StmtIn P Q StmtOut Wit WitOut : Type} {p : OracleProtocol}
+variable {In Out : OracleBundle} {StmtIn P Q StmtOut Wit WitOut : Type} {p : OracleProtocolSpec}
   {ω : Type} [AddCommMonoid ω] [Preorder ω]
 
 /-- **The stage programs of `badEventsKnowledgeStateFunction`**: `MeasuredStages.ofBadEvents`

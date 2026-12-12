@@ -137,15 +137,15 @@ def vanishingSeeds (s : Stmt) : List (Fin 2 → F) :=
 
 /-- The handler of one challenge `C`, which answers `a`. -/
 def challengeAnswer {C : Type} (a : C)
-    (c : ChallengeNode oracleRoles (OracleProtocol.challenge C OracleProtocol.done)) :
-    Id (challengeSpec oracleRoles (OracleProtocol.challenge C OracleProtocol.done) c) :=
+    (c : ChallengeNode oracleRoles (OracleProtocolSpec.challenge C OracleProtocolSpec.done)) :
+    Id (challengeSpec oracleRoles (OracleProtocolSpec.challenge C OracleProtocolSpec.done) c) :=
   match c with
   | ⟨.inl _, _⟩ => pure a
   | ⟨.inr ⟨_, c⟩, _⟩ => nomatch c
 
 /-- The handler of the zero test, which answers `ζ`. -/
-def zetaChallenge (ζ : F) (c : ChallengeNode oracleRoles (zeroTestProtocol F H 4)) :
-    Id (challengeSpec oracleRoles (zeroTestProtocol F H 4) c) :=
+def zetaChallenge (ζ : F) (c : ChallengeNode oracleRoles (zeroTestProtocolSpec F H 4)) :
+    Id (challengeSpec oracleRoles (zeroTestProtocolSpec F H 4) c) :=
   match c with
   | ⟨.inl ⟨⟩, h⟩ => nomatch h
   | ⟨.inr ⟨_, .inl ⟨⟩⟩, _⟩ => pure ζ
@@ -155,9 +155,10 @@ def zetaChallenge (ζ : F) (c : ChallengeNode oracleRoles (zeroTestProtocol F H 
 point `ζ`. -/
 def challenges (σ : Fin 2 → F) (ζ : F) :
     QueryImpl (challengeSpec oracleRoles
-      (PFunctor.FreeM.append (OracleProtocol.challenge (Fin 2 → F) OracleProtocol.done)
-        fun _ => zeroTestProtocol F H 4)) Id where
-  toFun := combineDraw oracleRoles (OracleProtocol.challenge (Fin 2 → F) OracleProtocol.done) _
+      (PFunctor.FreeM.append (OracleProtocolSpec.challenge (Fin 2 → F) OracleProtocolSpec.done)
+        fun _ => zeroTestProtocolSpec F H 4)) Id where
+  toFun := combineDraw oracleRoles (OracleProtocolSpec.challenge (Fin 2 →
+    F) OracleProtocolSpec.done) _
     (challengeAnswer σ) fun _ => zetaChallenge ζ
 
 /-- The public coins, which the honest prover never reads. -/
@@ -196,12 +197,13 @@ example : Choreo.PerfectlyComplete batchStage
 
 example : (Choreo.oracleVerifier batchStage).rbrSoundness
     (familyLanguage (fun i => (R i).poly) H.points) (B.language H.points)
-    ⟨Choreo.uniformDraw (OracleProtocol.challenge (Fin 2 → F) OracleProtocol.done)⟩
+    ⟨Choreo.uniformDraw (OracleProtocolSpec.challenge (Fin 2 → F) OracleProtocolSpec.done)⟩
     (fun _ => 1 / Fintype.card F) :=
   generatorBatch_rbrSoundness G _ B _ H.points (prob_dotProduct_affineSpaceGenerator_eq_zero_le 2)
 
 example : (Choreo.oracleVerifier (zeroTest B H)).rbrSoundness (B.language H.points) Set.univ
-    ⟨Choreo.uniformDraw (zeroTestProtocol F H 4)⟩ (fun _ => ((4 : ℕ) : ℝ≥0∞) / Fintype.card F) :=
+    ⟨Choreo.uniformDraw (zeroTestProtocolSpec F H 4)⟩
+    (fun _ => ((4 : ℕ) : ℝ≥0∞) / Fintype.card F) :=
   zeroTest_rbrSoundness B H cardH
 
 -- The security theorems of batching rest on the standard axioms only. The check accepts any

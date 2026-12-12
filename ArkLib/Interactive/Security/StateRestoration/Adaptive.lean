@@ -29,7 +29,7 @@ open scoped ENNReal
 
 /-- A prover that chooses the input statement before interacting. -/
 structure AdaptiveProver {ι : Type} (ambient : OracleSpec ι) (StmtIn : Type)
-    (protocol : Protocol) (ProverOut : Transcript protocol → Type) where
+    (protocol : ProtocolSpec) (ProverOut : Transcript protocol → Type) where
   /-- The prover's private state after choosing a statement. -/
   State : Type
   /-- Choose a statement and an initial prover state using private coins and world queries. -/
@@ -38,7 +38,7 @@ structure AdaptiveProver {ι : Type} (ambient : OracleSpec ι) (StmtIn : Type)
   prover : StmtIn → State → ProverStrategy (unifSpec + ambient) protocol ProverOut
 
 variable {ι κ : Type} {ambient : OracleSpec ι} {verifierSpec : OracleSpec κ}
-  {StmtIn : Type} {protocol : Protocol} {StmtOut : Type} {ProverOut WitOut :
+  {StmtIn : Type} {protocol : ProtocolSpec} {StmtOut : Type} {ProverOut WitOut :
     Transcript protocol → Type}
   {WitIn DecodedWit : Type}
 

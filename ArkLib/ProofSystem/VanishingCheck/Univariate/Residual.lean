@@ -31,8 +31,8 @@ permutation residuals from the wire, accumulator and index oracles. The field `e
 that the evaluator computes the value of the polynomial and makes no checks.
 
 Residuals are modelled on the summands of the interaction-layer Sum-check. On the Boolean cube, a
-summand (`Sumcheck.Relative.Summand`) with its final evaluator
-(`Sumcheck.Relative.Summand.FinalEval`, in `ArkLib/ProofSystem/Sumcheck/Relative/FinalEval.lean`)
+summand (`Sumcheck.Summand`) with its final evaluator
+(`Sumcheck.Summand.FinalEval`, in `ArkLib/ProofSystem/Sumcheck/FinalEval.lean`)
 plays the role that a residual plays here. Both are polynomials determined by the statement and
 the oracles. A residual's evaluator computes its value at any point. The final evaluator computes
 the value of the summand after Sum-check has fixed every variable.

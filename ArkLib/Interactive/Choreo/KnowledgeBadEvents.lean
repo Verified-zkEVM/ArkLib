@@ -60,7 +60,7 @@ namespace Choreo
 
 section badEvents
 
-variable {In Out : OracleBundle} {StmtIn P Q StmtOut Wit WitOut : Type} {p : OracleProtocol}
+variable {In Out : OracleBundle} {StmtIn P Q StmtOut Wit WitOut : Type} {p : OracleProtocolSpec}
 
 /-- **The bad-event knowledge state function of a script.** This is
 `KnowledgeStateFunction.ofBadEvents` for `Choreo.oracleVerifier s`: the witness type is `Wit` at

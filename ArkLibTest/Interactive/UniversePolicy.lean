@@ -48,7 +48,7 @@ def checkMonomorphic (names : List Lean.Name) : Lean.Elab.Command.CommandElabM U
       unless ci.levelParams.isEmpty do
         throwError "{n} has universe parameters {ci.levelParams}"
 
-run_cmd checkMonomorphic [``Interactive.Protocol, ``Interactive.OracleProtocol,
+run_cmd checkMonomorphic [``Interactive.ProtocolSpec, ``Interactive.OracleProtocolSpec,
     ``Interactive.PlainPos, ``Interactive.PlainPoly, ``Interactive.OraclePos,
     ``Interactive.OraclePoly, ``Interactive.plainRoles, ``Interactive.oracleRoles,
     ``Interactive.viewRoles, ``Interactive.eraseOracle, ``Interactive.rolePoly0,
@@ -65,16 +65,16 @@ theorem zeroComp_eq : zeroComp = pure 3 := rfl
 run_cmd checkMonomorphic [``zeroComp, ``zeroComp_eq]
 
 /-- A protocol with one message and one challenge, written with no annotation. -/
-def twoMoves : Protocol :=
+def twoMoves : ProtocolSpec :=
   .liftBind (.message Nat) fun _ => .liftBind (.challenge Bool) fun _ => .pure ⟨⟩
 
 /-- Its transcripts are data in `Type`. -/
 example : Type := Transcript twoMoves
 
 /-- The protocol types are the free monads over the position polynomials, at `Type 1`. -/
-example : (Protocol : Type 1) = FreeM PlainPoly Unit := rfl
+example : (ProtocolSpec : Type 1) = FreeM PlainPoly Unit := rfl
 
-example : (OracleProtocol : Type 1) = FreeM OraclePoly Unit := rfl
+example : (OracleProtocolSpec : Type 1) = FreeM OraclePoly Unit := rfl
 
 /-- The role assignments land in the role polynomial at `Type`. -/
 example : (plainRoles : PFunctor.Lens PlainPoly rolePoly0) = plainRoles := rfl
@@ -210,7 +210,7 @@ example {P : PFunctor.{1, 0}} (roles : PFunctor.Lens P rolePoly0)
 
 /-- Soundness of a plain run interpreted in a monad `Type → Type 1` with no annotation. -/
 example {m : Type → Type 1} [Monad m] [EvalDistSemantics m] {ι StmtIn : Type}
-    {ambient : OracleSpec ι} {protocol : Protocol} {StmtOut : Type} (V : Verifier
+    {ambient : OracleSpec ι} {protocol : ProtocolSpec} {StmtOut : Type} (V : Verifier
       ambient protocol StmtIn StmtOut)
     (run : {α : Type} → OracleComp (ambient + challengeSpec plainRoles protocol) α → m α)
     (inputLanguage : Set StmtIn) (outputLanguage : Set StmtOut)
@@ -239,7 +239,7 @@ abbrev bigInputSlot (_ : Bool) : OracleBundle := OracleBundle.of Nat natInterfac
 def bigInputs : OracleBundle := OracleBundle.indexed bigInputSlot
 
 /-- The oracle protocol with no rounds. -/
-abbrev oracleDone : OracleProtocol := .pure ⟨⟩
+abbrev oracleDone : OracleProtocolSpec := .pure ⟨⟩
 
 /-- Routing through an oracle map agrees with materialized data. -/
 theorem reindex_simulate_eq (x : Bool → Nat) {α : Type}
@@ -362,10 +362,10 @@ theorem typeQueryAppend_verifyWith (stmt : Unit)
 /-! ### Leaf types of oracle protocols -/
 
 /-- The default leaves retain the original protocol carrier by definitional equality. -/
-example : OracleProtocol = FreeM OraclePoly Unit := rfl
+example : OracleProtocolSpec = FreeM OraclePoly Unit := rfl
 
 /-- A nontrivial leaf type is an actual return type of the authored tree. -/
-def returningTree : OracleProtocol Nat := .pure 23
+def returningTree : OracleProtocolSpec Nat := .pure 23
 
 /-- The explicit leaf parameter stores a value that can be read from the tree. -/
 example : (match returningTree with | .pure n => n | .liftBind _ _ => 0) = 23 := rfl

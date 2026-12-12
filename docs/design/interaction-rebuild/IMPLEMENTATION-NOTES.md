@@ -12,7 +12,7 @@ not departures.
 Records D1 and D4 left open where an oracle payload's query interface lives and how challenges are
 named. The code carries the interface in the oracle position (`OraclePos.oracle X interface` in
 `Signature.lean`) and indexes challenges by structural node occurrences (`Node`, `ChallengeNode`
-in `Protocol.lean`). This resolves the open choice without a separate decoration, and node
+in `ProtocolSpec.lean`). This resolves the open choice without a separate decoration, and node
 occurrences name each challenge independently of any transcript. Positions lie in `Type 1`,
 and moves, oracle payloads and oracle queries lie in `Type` (entry 18).
 
@@ -132,7 +132,7 @@ separately. The split and append operations are in `Interactive/Transcript.lean`
 remains in ArkLib, marked as a candidate for PolyFun; it is derived from `Generic.Transcript.path_append`, `Generic.Transcript.append_split` and
 `Generic.Transcript.split_append`,
 which restate PolyFun's laws of the same names. The same holds for
-`Node.appendEquiv` and `ChallengeNode.appendEquiv` in `Protocol.lean`, which split the node
+`Node.appendEquiv` and `ChallengeNode.appendEquiv` in `ProtocolSpec.lean`, which split the node
 occurrences and challenge nodes of an appended protocol into prefix and suffix-fibre parts. They
 stay local to avoid a further PolyFun API change and repin beyond the merged lens work this slice
 pins to; moving them to PolyFun is a follow-up.
@@ -173,7 +173,7 @@ records the reasons.
 
 **Retained runner contract.** Run outputs lie in `Type`: the output statement `StmtOut`, the
 output oracle data `outputs.Data` returned by a run, prover outputs, extracted
-witnesses and the state `σ` of a security experiment. `Protocol` and `OracleProtocol` have no
+witnesses and the state `σ` of a security experiment. `ProtocolSpec` and `OracleProtocolSpec` have no
 universe parameters, and positions lie in `Type 1`. Moves and returned
 values lie in `Type`. The prover's monad is `OracleComp ambient : Type → Type`, with the ambient
 index and responses in `Type`. A generic runner keeps its result universe, `m : Type → Type v`.
@@ -181,7 +181,7 @@ index and responses in `Type`. A generic runner keeps its result universe, `m : 
 the value universe to equal the response universe. A run output in another universe would need a
 `ULift` adapter or a monad on a larger universe, which record D2 rejects.
 
-`OracleProtocol` takes the tree's actual leaf type as a parameter, defaulting to `Unit`.
+`OracleProtocolSpec` takes the tree's actual leaf type as a parameter, defaulting to `Unit`.
 All execution, path-bundle and security APIs use those default trivial leaves, preserving their
 previous carriers by definitional equality. An explicit leaf type describes return values in the
 authored `FreeM` tree. The parameter is used by the tree representation and is not a phantom:
@@ -195,7 +195,7 @@ indexed family of oracles is the bundle `OracleBundle.ofIndexed A O`, and `Oracl
 renames its indices. Record D6 describes outputs that form an indexed family of oracles as the
 bundle `OracleBundle.ofIndexed A O`. The oracle
 messages on a path form the bundle `oracleMessageBundle s p`, built from `OracleBundle.empty`,
-`OracleBundle.sum` and `OracleBundle.of`. It and `splitOracleMessages` take an `OracleProtocol`,
+`OracleBundle.sum` and `OracleBundle.of`. It and `splitOracleMessages` take an `OracleProtocolSpec`,
 as the verifier APIs do. The R26/R27 client `ArkLibTest/Interactive/Oracle/BundleFamilies.lean`
 still checks the named and visible query carriers, the whole-context data, the verifiers and the
 shared run, now in `Type`. Its assertions of independent universes are retired under the policy
@@ -288,7 +288,7 @@ languages `Set T` and output relations `Set (T × W)`. A run whose claim should 
 message tags the claim with that message, and one oracle holding tagged data covers the
 interfaces of every branch. `ArkLibTest/Interactive/Oracle/DependentRouting.lean` ports the
 frozen layer's dependent routing example this way. An earlier version indexed these types by the
-shape path (`StmtOut : Path s → Type`, `outputs : Path s → OracleBundle`). The library passed
+path of the protocol spec (`StmtOut : Path s → Type`, `outputs : Path s → OracleBundle`). The library passed
 constant families, and the few tests whose output types followed the path now use tags.
 
 ### Relations are sets
@@ -350,10 +350,10 @@ through the passive append `OracleVerifier.append` (record D5).
   `OracleVerifier.comapInputs` and `OracleVerifier.mapOutputs` remain. `comapInputs_run` gives
   the same run after the bundle queries are answered from the supplied data. It does not bound
   the source queries that the routing issues, which needs a separate statement.
-- `StageChain.protocol`, `StageChain.draw` and `StageChain.run` are the composed protocol, the combined draws
-  and the core run `OracleVerifier.run` of the composed verifier with the challenges answered by
-  the draws. `StageChain.verifier_cons` and `StageChain.draw_cons` state that a chain with a first stage
-  composes by `OracleVerifier.append` and `combineDraw`. `StageChain.run_cons` states that its run is
+- `StageChain.protocolSpec`, `StageChain.draw` and `StageChain.run` are the composed protocol
+  spec, the combined draws and the core run `OracleVerifier.run` of the composed verifier with the
+  challenges answered by the draws. `StageChain.verifier_cons` and `StageChain.draw_cons` state that
+  a chain with a first stage composes by `OracleVerifier.append` and `combineDraw`. `StageChain.run_cons` states that its run is
   the run of the binary append of the first stage and the composed rest.
   `OracleVerifier.run_append` splits that run into both interactions and both decisions.
 - The decision laws are `StageChain.verifyWith_nil` (no stages accept the input statement, and
@@ -519,7 +519,7 @@ at independent message and query universes. Oracle positions carry their interfa
 `UniverseOracleDecoration` reads the decoration of an arbitrary `OracleProtocol.{uProtocol, uQuery}`
 tree off the tree, as its path family. `universeNode` additionally attaches an arbitrary
 `OracleInterface.{0, 1} Nat` to an actual small protocol node, and the path-family assertion keeps
-its query type. Since step 5 of the D2 migration, `OracleProtocol` and `OracleInterface` have no
+its query type. Since step 5 of the D2 migration, `OracleProtocolSpec` and `OracleInterface` have no
 universe parameters, so `universeNode` and the universe sections of `PositionsAndOwners.lean` and
 `MixedTranscripts.lean` check these constructions in `Type`.
 
@@ -654,9 +654,9 @@ names is therefore what the policy requires, not a remaining limitation. `challe
 
 The composition fixture sends a public prover selector after the Boolean challenge. That selector
 chooses a public unit-message suffix or an oracle-message suffix under P2. Both challenge values
-remain available on each selected shape. `Fin (n + 1)` carriers that depend on the oracle message,
+remain available on each selected protocol spec. `Fin (n + 1)` carriers that depend on the oracle message,
 extraction composition, leaf relations and the exported oracle from the same execution are checked on
-both shapes. The selector change is premise-required under P2, not missing parent support.
+both protocol specs. The selector change is premise-required under P2, not missing parent support.
 
 Until step 6 of the D2 migration, the ordinary-import universe canary `UniverseCanary.lean`
 composed with `Type` itself as the output and seam carrier. It also tested both verifier wrappers
@@ -669,7 +669,7 @@ The axiom collectors check the new laws against `propext`, `Classical.choice` an
 ### Restoration under P2
 
 The frozen restoration fixture's `Out` chooses `Fin 8` or `Fin 9` from a Boolean challenge.
-Its replacement is **premise-required under P2**: challenges cannot select output shape.
+Its replacement is **premise-required under P2**: challenges cannot select output protocol spec.
 The child restoration branch (#1483) selects `Fin 8` versus `Fin 9` by a public prover message.
 It must retain the plain replay's payload return on both challenge values and keep oracle
 rejection separate. This branch corrects the disposition; the child owns the restoration fixture.
@@ -689,7 +689,7 @@ separate error traversal is added.
 
 ## 20. State restoration under P2: authored output selection
 
-Approved premise P2 says that challenges and oracle messages never select protocol shape.
+Approved premise P2 says that challenges and oracle messages never select the continuation.
 `Path s` therefore retains public prover messages and erases challenges. The frozen fixtures'
 challenge-selected `Fin 8`/`Fin 9` statement carriers are **premise-required and retired under P2**.
 They are not a missing parent dependency, as entry 26 also records.
@@ -848,9 +848,9 @@ Inherited universe constraints remain in [entry 18](#18-run-outputs-are-tied-to-
 
 Entries 22–24 describe the interaction-layer Sumcheck core as it was when it was written. A PR of
 2026-12-10 removed that core (among others `Indexed`, `Interval*`, `Fold`, `Execution`,
-`Computable*`, `Legacy*` and `Soundness` under `ArkLib/ProofSystem/Sumcheck/`). The relative
-Sumcheck in `ArkLib/ProofSystem/Sumcheck/Relative/` replaces it, and
-`scripts/SumcheckRuntime.lean` now runs the relative chain. The module names in these entries
+`Computable*`, `Legacy*` and `Soundness` under `ArkLib/ProofSystem/Sumcheck/`). The
+Sumcheck in `ArkLib/ProofSystem/Sumcheck/` replaces it, and
+`scripts/SumcheckRuntime.lean` now runs the Sum-check chain. The module names in these entries
 refer to the removed code; [sumcheck.md](../interaction-layer/sumcheck.md#current-status) lists
 what stays.
 
@@ -877,7 +877,7 @@ interaction layer final decision with repeated points and target two. The intera
 #1488 implements interval endpoints with `intervalVerifier`, built from the interaction-layer
 `foldVerifier`.
 The exact-row Sumcheck disposition gives interval execution, projection and append targets;
-their full-run corollaries preserve the parent statements. P1 and P2 explain changed abort and shape assertions.
+their full-run corollaries preserve the parent statements. P1 and P2 explain changed abort and protocol spec assertions.
 The generic `OracleModel.satisfies_guarantee` interface has no Core counterpart. The Sumcheck
 rows that used it, `degreeModel` and `degreeGuarantee`, are retired: their only client,
 `message_degree`, reads the bound from the message type.
@@ -944,10 +944,10 @@ frozen early-abort trace `[3]` and output `hidden + 50`. Suffix rejection also r
 trace. Interval tests cover nonzero starts, zero counts, repeated domains and rejection.
 
 **Premises.** P1 moves all bundle queries to the final decision and makes the verifier passive: a
-sampler draws its moves. P2 prevents challenges and oracle messages from selecting shape. The [exact
-disposition table](../interaction-layer/sumcheck.md#migration-disposition) names these premises on
-changed abort and shape rows. It records the full endpoint ranges and exact targets; a full-run
-theorem does not replace an arbitrary interval theorem.
+sampler draws its moves. P2 prevents challenges and oracle messages from selecting the continuation.
+The [exact disposition table](../interaction-layer/sumcheck.md#migration-disposition) names these
+premises on changed abort and protocol spec rows. It records the full endpoint ranges and exact
+targets; a full-run theorem does not replace an arbitrary interval theorem.
 
 The merged parent supplies generic routing and soundness implications. Constructor, projection
 and transport equations replace this branch's added transparency commands. Existing parent
@@ -1039,9 +1039,9 @@ explicitly when constructing `challengeQueryImpl`. `OracleMap.fst` is `macro_inl
 carrier-generic verifier can project its inputs without computing the mathematical input
 family's interpreter. No attribute command changes another declaration's transparency.
 
-**Disposition.** No ledger row changes status. P1 still permits challenge distributions that
-depend on earlier public moves and confines bundle queries to the final decision. P2 still
-prevents challenges and oracle messages from selecting shape. No statement or premise changes.
+**Disposition.** No ledger row changes status. P1 still permits challenge distributions that depend
+on earlier public moves and confines bundle queries to the final decision. P2 still prevents
+challenges and oracle messages from selecting the continuation. No statement or premise changes.
 
 ## 27. Reduction composition and its completeness
 
@@ -1095,8 +1095,8 @@ by challenge node, are pulled back along `ChallengeNode.erase`.
 **Translation.** [`Oracle/ToPlain.lean`](../../../ArkLib/Interactive/Oracle/ToPlain.lean)
 defines the translation.
 
-- `OracleProtocol.toPlain` turns each oracle message `oracle X I rest` into the public message
-  `message X fun _ => rest`, keeping shape independent of the message value.
+- `OracleProtocolSpec.toPlain` turns each oracle message `oracle X I rest` into the public message
+  `message X fun _ => rest`, keeping protocol spec independent of the message value.
   `transcriptEquiv : OracleTranscript protocol ≃ Transcript protocol.toPlain` identifies the full
   transcripts, with `toPlainTranscript` and `ofPlainTranscript` as its two directions.
 - `OracleVerifier.toPlain V : Verifier []ₒ protocol.toPlain (StmtIn × inputOracles.Data)
@@ -1143,8 +1143,8 @@ output relation read the oracle transcript through `ofPlainTranscript`.
 | `OracleVerifier.classicalKnowledgeSoundnessWith V oracle L L' D E` | `V.toPlain.classicalKnowledgeSoundnessWith (oracle.route (routeChallenges protocol)) L L' D.toPlain E.toPlain` | `classicalKnowledgeSoundnessWith_iff` |
 | `OracleVerifier.classicalKnowledgeSoundness V oracle L L' D` | `V.toPlain.classicalKnowledgeSoundness (oracle.route (routeChallenges protocol)) L L' D.toPlain` | `classicalKnowledgeSoundness_iff` |
 
-**Round-by-round pullback.** `OracleProtocol.rbrSoundness_toPlain_iff` and
-`OracleProtocol.rbrKnowledgeSoundness_toPlain_iff` prove that the per-node conditions on an oracle
+**Round-by-round pullback.** `OracleProtocolSpec.rbrSoundness_toPlain_iff` and
+`OracleProtocolSpec.rbrKnowledgeSoundness_toPlain_iff` prove that the per-node conditions on an oracle
 protocol and on its plain protocol are the same. A plain prefix is matched with an oracle prefix,
 its challenge is drawn with the oracle draw at the erased node, and its error is the oracle error
 there. The proofs move state functions, and for knowledge also witnesses and extractors, along the
@@ -1162,7 +1162,7 @@ Oracle completeness already takes inputs as pairs `(x, d)`, and no duplicate bec
 decoder `D` and, in the fixed-extractor form, a straight-line oracle extractor `E`. The plain
 forms read each plain transcript as an oracle transcript: `Extractor.OutputDecoder.toPlain` and
 `Extractor.OracleStraightLine.toPlain` compose with `ofPlainTranscript`, and
-`OracleProtocol.ofPlainOutcome` reads a plain outcome as an oracle outcome.
+`OracleProtocolSpec.ofPlainOutcome` reads a plain outcome as an oracle outcome.
 [`Security/ExtractorToPlain.lean`](../../../ArkLib/Interactive/Security/ExtractorToPlain.lean)
 relates the two extraction games. For an oracle prover `P`, the extraction game of `P` against `V`
 gives each set of outcomes and extracted witnesses the probability that the plain game of

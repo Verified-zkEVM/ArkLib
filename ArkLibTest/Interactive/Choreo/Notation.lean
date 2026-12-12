@@ -70,13 +70,14 @@ section SumcheckRound
 variable {R : Type} [CommRing R] [DecidableEq R]
 
 /-- The oracle protocol of one Sum-check round: an oracle message, then a challenge. -/
-abbrev sumcheckRoundProto (C : UnivCarrier R) : OracleProtocol :=
-  OracleProtocol.oracle C.U C.toInterface (OracleProtocol.challenge R OracleProtocol.done)
+abbrev sumcheckRoundProtocolSpec (C : UnivCarrier R) : OracleProtocolSpec :=
+  OracleProtocolSpec.oracle C.U C.toInterface
+    (OracleProtocolSpec.challenge R OracleProtocolSpec.done)
 
 /-- `sumcheckRoundScript` in the notation. -/
 def sumcheckRoundPP (C : UnivCarrier R) (n : ℕ) (roundFn : EvalFn R n → List R → C.U) :
     OracleScript (R × List R) (mvSlot R n).bundle (R × List R) (mvSlot R n).bundle
-      (sumcheckRoundProto C) :=
+      (sumcheckRoundProtocolSpec C) :=
   protocol
     input (t, xs), oracles f
     prover sends oracle g : C.U using C.toInterface := roundFn f xs
@@ -116,7 +117,7 @@ queries `g` at every point of `D` and checks that the answers sum to `t`. -/
 def sumcheckRoundDomainPP (C : UnivCarrier R) (n : ℕ) (roundFn : EvalFn R n → List R → C.U)
     {d : ℕ} (D : Fin d → R) :
     OracleScript (R × List R) (mvSlot R n).bundle (R × List R) (mvSlot R n).bundle
-      (sumcheckRoundProto C) :=
+      (sumcheckRoundProtocolSpec C) :=
   protocol
     input (t, xs), oracles f
     prover sends oracle g : C.U using C.toInterface := roundFn f xs
@@ -149,7 +150,7 @@ variable (F : Type) [Field F] [DecidableEq F]
 
 /-- `friFoldChoreo` in the notation. -/
 def friFoldPP :
-    OracleScript Unit (friInSlot F).bundle (F × F) (friOutSlot F).bundle (friFoldProto F) :=
+    OracleScript Unit (friInSlot F).bundle (F × F) (friOutSlot F).bundle (friFoldProtocolSpec F) :=
   protocol
     input (), oracles f
     verifier sends challenge α : F
@@ -171,7 +172,7 @@ example (f : (F → F) × (F → F)) (α z : F) (g : F → F) :
 `OracleInterface.instFunction`, and the evaluation is the same. The prover's expression reads the
 input oracles through the dotted names `f.fst` and `f.snd`. -/
 def friFoldInferredPP :
-    OracleScript Unit (friInSlot F).bundle (F × F) (friOutSlot F).bundle (friFoldProto F) :=
+    OracleScript Unit (friInSlot F).bundle (F × F) (friOutSlot F).bundle (friFoldProtocolSpec F) :=
   protocol
     input (), oracles f
     verifier sends challenge α : F
@@ -214,7 +215,8 @@ local macro "quotedFriFold" : term => `(
 /-- The macro writes the same script as `friFoldInferredPP`. -/
 example :
     (quotedFriFold :
-      OracleScript Unit (friInSlot ℚ).bundle (ℚ × ℚ) (friOutSlot ℚ).bundle (friFoldProto ℚ)) =
+      OracleScript Unit (friInSlot ℚ).bundle (ℚ × ℚ)
+        (friOutSlot ℚ).bundle (friFoldProtocolSpec ℚ)) =
       friFoldInferredPP ℚ :=
   rfl
 
@@ -226,7 +228,7 @@ variable (F : Type) [Field F] [DecidableEq F] {n d : ℕ} (dom : Fin n → F)
 
 /-- `plainFoldChoreo` in the notation. The prover holds `p₁` until the end. -/
 def plainFoldPP :
-    PlainScript ((Fin (d + 1) → F) × (Fin n → F)) F (plainFoldProto F d) (Fin (d + 1) → F) :=
+    PlainScript ((Fin (d + 1) → F) × (Fin n → F)) F (plainFoldProtocolSpec F d) (Fin (d + 1) → F) :=
   protocol
     input (p₀, v₁), witness p₁
     verifier sends challenge r : F
@@ -235,7 +237,7 @@ def plainFoldPP :
     output r, witness ()
 
 /-- The notation's fold and `plainFoldChoreo` have the same evaluation. -/
-example (p₀ : Fin (d + 1) → F) (v₁ : Fin n → F) (tr : Transcript (plainFoldProto F d)) :
+example (p₀ : Fin (d + 1) → F) (v₁ : Fin n → F) (tr : Transcript (plainFoldProtocolSpec F d)) :
     (plainFoldPP F dom (p₀, v₁)).eval () tr = (plainFoldChoreo F dom (p₀, v₁)).eval () tr :=
   rfl
 
@@ -248,8 +250,9 @@ theorem eval_plainFoldPP (p₀ : Fin (d + 1) → F) (v₁ : Fin n → F) (r : F)
         r, ()) :=
   rfl
 
-/-- The challenge handler that answers the one challenge of `plainFoldProto` with `r`. -/
-def plainFoldChallenge (r : F) : QueryImpl (challengeSpec plainRoles (plainFoldProto F d)) Id :=
+/-- The challenge handler that answers the one challenge of `plainFoldProtocolSpec` with `r`. -/
+def plainFoldChallenge (r : F) :
+    QueryImpl (challengeSpec plainRoles (plainFoldProtocolSpec F d)) Id :=
   ⟨fun
     | ⟨.inl ⟨⟩, _⟩ => pure r
     | ⟨.inr ⟨_, .inl ⟨⟩⟩, h⟩ => nomatch h
@@ -260,12 +263,12 @@ def plainFoldChallenge (r : F) : QueryImpl (challengeSpec plainRoles (plainFoldP
 the challenge, the two coefficients of the message, the prover's output statement and the
 verifier's output statement. The public `v₁` is `p₁(2)`. No public value equals a coefficient of
 `p₁`, and a message computed from a public value in place of `p₁` would therefore differ. -/
-def plainFoldRun (s : PlainScript ((Fin 2 → ℚ) × (Fin 1 → ℚ)) ℚ (plainFoldProto ℚ 1)
+def plainFoldRun (s : PlainScript ((Fin 2 → ℚ) × (Fin 1 → ℚ)) ℚ (plainFoldProtocolSpec ℚ 1)
     (Fin 2 → ℚ)) :
     Option (ℚ × ℚ × ℚ × ℚ × ℚ) :=
   let handler : QueryImpl
       (unifSpec + (([]ₒ : OracleSpec PEmpty.{1}) +
-        challengeSpec plainRoles (plainFoldProto ℚ 1))) Id :=
+        challengeSpec plainRoles (plainFoldProtocolSpec ℚ 1))) Id :=
     detUnifImpl + ((⟨fun q => q.elim⟩ : QueryImpl ([]ₒ : OracleSpec PEmpty.{1}) Id) +
       plainFoldChallenge ℚ 3)
   (Id.run (simulateQ handler
@@ -288,10 +291,10 @@ end PlainFold
 /-! ### 5. A check without a name -/
 
 /-- The plain protocol with one message `a : ℕ`. -/
-abbrev oneMessageProto : Protocol := Protocol.message ℕ fun _ => Protocol.done
+abbrev oneMessageProtocolSpec : ProtocolSpec := ProtocolSpec.message ℕ fun _ => ProtocolSpec.done
 
 /-- A script whose check has no name. -/
-def unnamedCheckPP : PlainScript ℕ ℕ oneMessageProto ℕ ℕ :=
+def unnamedCheckPP : PlainScript ℕ ℕ oneMessageProtocolSpec ℕ ℕ :=
   protocol
     input t, witness w
     prover sends a : ℕ := w
@@ -302,7 +305,7 @@ def unnamedCheckPP : PlainScript ℕ ℕ oneMessageProto ℕ ℕ :=
 /-- info: true -/
 #guard_msgs in
 #eval
-  let tr : Transcript oneMessageProto := ⟨(4 : ℕ), ⟨⟩⟩
+  let tr : Transcript oneMessageProtocolSpec := ⟨(4 : ℕ), ⟨⟩⟩
   ((unnamedCheckPP 5).eval () tr).1.map (fun c => (c.name, c.holds)) == [("a + 1 = t", true)]
 
 /-! ### 6. Query lines over `i < n` with answer types -/
@@ -316,7 +319,7 @@ abbrev natSlot : OracleSlot := ⟨ℕ → ℕ, inferInstance⟩
 both with the answer type `ℕ`. -/
 def queryVectorPP :
     OracleScript Unit natSlot.bundle (ℕ × ℕ) .empty
-      (OracleProtocol.challenge ℕ OracleProtocol.done) :=
+      (OracleProtocolSpec.challenge ℕ OracleProtocolSpec.done) :=
   protocol
     input (), oracles f
     verifier queries a i : ℕ := f i.val for i < 2
@@ -342,7 +345,7 @@ abbrev depInterface : OracleInterface ((i : Fin 2) → depAnswer i) where
 abbrev depSlot : OracleSlot := ⟨(i : Fin 2) → depAnswer i, depInterface⟩
 
 /-- A query line over `i < 2` whose answer type `depAnswer i` depends on `i`. -/
-def dependentQueryPP : OracleScript Unit depSlot.bundle (ℕ × Bool) .empty OracleProtocol.done :=
+def dependentQueryPP : OracleScript Unit depSlot.bundle (ℕ × Bool) .empty OracleProtocolSpec.done :=
   protocol
     input (), oracles f
     verifier queries a i : depAnswer i := f i for i < 2
@@ -360,13 +363,14 @@ end QueryVectors
 section Run
 
 /-- The protocol of `runPP`: one public message `a : ℕ`. -/
-abbrev runProto : OracleProtocol := OracleProtocol.message ℕ fun _ => OracleProtocol.done
+abbrev runProtocolSpec : OracleProtocolSpec :=
+    OracleProtocolSpec.message ℕ fun _ => OracleProtocolSpec.done
 
 /-- A script whose honest message reads the input oracle and the witness, whose verifier queries
 the oracle before and after a check, and whose output witness uses the input statement. The
 input statement `t`, the query answers `x` and `y` and the witness `w` are all distinct in the
 runs below. -/
-def runPP : OracleScript ℕ natSlot.bundle ℕ natSlot.bundle runProto ℕ ℕ :=
+def runPP : OracleScript ℕ natSlot.bundle ℕ natSlot.bundle runProtocolSpec ℕ ℕ :=
   protocol
     input t, oracles f, witness w
     prover sends a : ℕ := f w + w
@@ -380,8 +384,8 @@ theorem eval_runPP (t : ℕ) (f : ℕ → ℕ) (a : ℕ) :
     (runPP t).eval f ⟨a, ⟨⟩⟩ = ([⟨"first", decide (f 1 = t + 1)⟩], f 1 + f a, f) :=
   rfl
 
-/-- The challenge handler of `runProto`, which has no challenges. -/
-def runChallenges : QueryImpl (challengeSpec oracleRoles runProto) Id where
+/-- The challenge handler of `runProtocolSpec`, which has no challenges. -/
+def runChallenges : QueryImpl (challengeSpec oracleRoles runProtocolSpec) Id where
   toFun
   | ⟨.inl _, h⟩ => nomatch h
   | ⟨.inr ⟨_, n⟩, _⟩ => n.elim
@@ -456,7 +460,7 @@ def foldCheck {c₀ c₁ c : OracleScope} [PrefixOf c₀ c] [PrefixOf c₁ c]
 
 /-- `friFoldPP` with its queries and its check in the program `foldCheck`. -/
 def friFoldRunPP :
-    OracleScript Unit (friInSlot F).bundle (F × F) (friOutSlot F).bundle (friFoldProto F) :=
+    OracleScript Unit (friInSlot F).bundle (F × F) (friOutSlot F).bundle (friFoldProtocolSpec F) :=
   protocol
     input (), oracles f
     verifier sends challenge α : F
@@ -484,7 +488,7 @@ def sumNext {c₀ c : OracleScope} [PrefixOf c₀ c] (f : OracleHandle c₀ natS
 challenge `r`. The first result is public and goes into the output statement. -/
 def runAroundMovePP :
     OracleScript ℕ natSlot.bundle (ℕ × ℕ) .empty
-      (OracleProtocol.challenge ℕ OracleProtocol.done) :=
+      (OracleProtocolSpec.challenge ℕ OracleProtocolSpec.done) :=
   protocol
     input x, oracles f
     verifier runs s : ℕ := sumNext f x
@@ -520,7 +524,7 @@ but is expected to have type
 -/
 #guard_msgs (error, drop warning, substring := true) in
 def leakOracle :
-    OracleScript Unit (friInSlot F).bundle (F × F) (friOutSlot F).bundle (friFoldProto F) :=
+    OracleScript Unit (friInSlot F).bundle (F × F) (friOutSlot F).bundle (friFoldProtocolSpec F) :=
   protocol
     input (), oracles f
     verifier sends challenge α : F
@@ -535,7 +539,7 @@ def leakOracle :
 /-- error: Unknown identifier `p₁` -/
 #guard_msgs (error, drop warning) in
 def leakWitness {n d : ℕ} :
-    PlainScript ((Fin (d + 1) → F) × (Fin n → F)) F (plainFoldProto F d) (Fin (d + 1) → F) :=
+    PlainScript ((Fin (d + 1) → F) × (Fin n → F)) F (plainFoldProtocolSpec F d) (Fin (d + 1) → F) :=
   protocol
     input (p₀, _v₁), witness p₁
     verifier sends challenge r : F
@@ -545,7 +549,7 @@ def leakWitness {n d : ℕ} :
 
 /-- error: a protocol ends with an `output` line or a `run` line -/
 #guard_msgs (error, drop warning) in
-def noOutput : PlainScript ℕ ℕ oneMessageProto ℕ ℕ :=
+def noOutput : PlainScript ℕ ℕ oneMessageProtocolSpec ℕ ℕ :=
   protocol
     input t, witness w
     prover sends a : ℕ := w
@@ -553,7 +557,7 @@ def noOutput : PlainScript ℕ ℕ oneMessageProto ℕ ℕ :=
 
 /-- error: `output` must be the last line -/
 #guard_msgs (error, drop warning) in
-def outputNotLast : PlainScript ℕ ℕ oneMessageProto ℕ ℕ :=
+def outputNotLast : PlainScript ℕ ℕ oneMessageProtocolSpec ℕ ℕ :=
   protocol
     input t, witness w
     output t
@@ -564,7 +568,7 @@ def outputNotLast : PlainScript ℕ ℕ oneMessageProto ℕ ℕ :=
 def wrongIndex {R : Type} [CommRing R] (C : UnivCarrier R) (n : ℕ)
     (roundFn : EvalFn R n → List R → C.U) {d : ℕ} (D : Fin d → R) :
     OracleScript (R × List R) (mvSlot R n).bundle (R × List R) (mvSlot R n).bundle
-      (sumcheckRoundProto C) :=
+      (sumcheckRoundProtocolSpec C) :=
   protocol
     input (_t, xs), oracles f
     prover sends oracle g : C.U using C.toInterface := roundFn f xs
@@ -581,7 +585,7 @@ witness, because prover expressions and verifier lines read it differently.
 #guard_msgs (error, drop warning) in
 def reuseWitness :
     PlainScript Unit (ℕ × ℕ)
-      (Protocol.message ℕ fun _ => Protocol.message ℕ fun _ => Protocol.done) ℕ ℕ :=
+      (ProtocolSpec.message ℕ fun _ => ProtocolSpec.message ℕ fun _ => ProtocolSpec.done) ℕ ℕ :=
   protocol
     input (), witness w
     prover sends w : ℕ := w + 1
@@ -594,7 +598,7 @@ error: `f` already names an oracle. A script cannot reuse the name of an oracle 
 witness, because prover expressions and verifier lines read it differently.
 -/
 #guard_msgs (error, drop warning) in
-def reuseOracle : OracleScript Unit natSlot.bundle ℕ natSlot.bundle OracleProtocol.done :=
+def reuseOracle : OracleScript Unit natSlot.bundle ℕ natSlot.bundle OracleProtocolSpec.done :=
   protocol
     input (), oracles f
     verifier queries f : ℕ := f (5 : ℕ)
@@ -608,8 +612,8 @@ own, because prover expressions and verifier lines read it differently.
 #guard_msgs (error, drop warning) in
 def oracleReusesChallenge :
     OracleScript Unit natSlot.bundle ℕ natSlot.bundle
-      (OracleProtocol.challenge ℕ
-        (OracleProtocol.oracle (ℕ → ℕ) inferInstance OracleProtocol.done)) :=
+      (OracleProtocolSpec.challenge ℕ
+        (OracleProtocolSpec.oracle (ℕ → ℕ) inferInstance OracleProtocolSpec.done)) :=
   protocol
     input (), oracles f
     verifier sends challenge g : ℕ
@@ -622,7 +626,7 @@ error: `w` already names a value of this script. An oracle or the witness needs 
 own, because prover expressions and verifier lines read it differently.
 -/
 #guard_msgs (error, drop warning) in
-def witnessReusesInput : PlainScript ℕ ℕ Protocol.done ℕ ℕ :=
+def witnessReusesInput : PlainScript ℕ ℕ ProtocolSpec.done ℕ ℕ :=
   protocol
     input w, witness w
     output w
@@ -635,7 +639,7 @@ error: `a` is the answer of a query after the last move. The output statement ca
 -/
 #guard_msgs (error, drop warning) in
 def finalAnswerInWitness :
-    OracleScript ℕ natSlot.bundle ℕ natSlot.bundle OracleProtocol.done ℕ ℕ :=
+    OracleScript ℕ natSlot.bundle ℕ natSlot.bundle OracleProtocolSpec.done ℕ ℕ :=
   protocol
     input a, oracles f, witness w
     verifier queries a : ℕ := f (4 : ℕ)
@@ -655,7 +659,7 @@ error: `w` already names a value of this script. An oracle or the witness needs 
 own, because prover expressions and verifier lines read it differently.
 -/
 #guard_msgs (error, drop warning) in
-def quotedSplit : PlainScript ℕ ℕ oneMessageProto ℕ ℕ :=
+def quotedSplit : PlainScript ℕ ℕ oneMessageProtocolSpec ℕ ℕ :=
   quotedWitnessReusesInput
 
 /-- A script written by a macro, whose `witness` clause uses `a.succ`, a dotted name headed by the
@@ -674,7 +678,7 @@ error: `a` is the answer of a query after the last move. The output statement ca
 -/
 #guard_msgs (error, drop warning) in
 def quotedFinalAnswerInWitness :
-    OracleScript ℕ natSlot.bundle ℕ natSlot.bundle OracleProtocol.done ℕ ℕ :=
+    OracleScript ℕ natSlot.bundle ℕ natSlot.bundle OracleProtocolSpec.done ℕ ℕ :=
   quotedFinalAnswer
 
 -- The result of a `verifier runs` line cannot reuse the name of an oracle.
@@ -683,7 +687,7 @@ error: `f` already names an oracle. A script cannot reuse the name of an oracle 
 witness, because prover expressions and verifier lines read it differently.
 -/
 #guard_msgs (error, drop warning) in
-def runReusesOracle : OracleScript ℕ natSlot.bundle ℕ natSlot.bundle OracleProtocol.done :=
+def runReusesOracle : OracleScript ℕ natSlot.bundle ℕ natSlot.bundle OracleProtocolSpec.done :=
   protocol
     input x, oracles f
     verifier runs f := sumNext f x
@@ -692,7 +696,7 @@ def runReusesOracle : OracleScript ℕ natSlot.bundle ℕ natSlot.bundle OracleP
 -- A program is a verifier line and cannot mention the witness `w`.
 /-- error: Unknown identifier `w` -/
 #guard_msgs (error, drop warning) in
-def runLeaksWitness : OracleScript ℕ natSlot.bundle ℕ natSlot.bundle OracleProtocol.done ℕ ℕ :=
+def runLeaksWitness : OracleScript ℕ natSlot.bundle ℕ natSlot.bundle OracleProtocolSpec.done ℕ ℕ :=
   protocol
     input x, oracles f, witness w
     verifier runs a := sumNext f (x + w)
@@ -705,7 +709,7 @@ use it, but the `oracles` and `witness` clauses cannot.
 -/
 #guard_msgs (error, drop warning) in
 def finalRunInWitness :
-    OracleScript ℕ natSlot.bundle ℕ natSlot.bundle OracleProtocol.done ℕ ℕ :=
+    OracleScript ℕ natSlot.bundle ℕ natSlot.bundle OracleProtocolSpec.done ℕ ℕ :=
   protocol
     input a, oracles f, witness w
     verifier runs a := sumNext f 4
@@ -718,13 +722,13 @@ end Rejected
 section Typed
 
 /-- The protocol of `typedPP`: one oracle message `ℕ → ℕ`. -/
-abbrev oneOracleProto : OracleProtocol :=
-  OracleProtocol.oracle (ℕ → ℕ) inferInstance OracleProtocol.done
+abbrev oneOracleProtocolSpec : OracleProtocolSpec :=
+  OracleProtocolSpec.oracle (ℕ → ℕ) inferInstance OracleProtocolSpec.done
 
 /-- A hand-written script: on the statement `t`, the input oracle `f` and the witness `w`, the
 prover sends the oracle `z ↦ f z + w.1 * t`, and the verifier outputs its value at `t`. -/
 def typedHand : OracleScript ℕ natSlot.bundle ℕ (OracleBundle.of (ℕ → ℕ) inferInstance)
-    oneOracleProto (ℕ × ℕ) (ℕ × ℕ) :=
+    oneOracleProtocolSpec (ℕ × ℕ) (ℕ × ℕ) :=
   fun t => withInputOracles fun f =>
     Choreo.sendOracle (ℕ → ℕ) inferInstance
       (fun w data => let f := (OracleMap.weaken f).f data; pure (fun z => f z + w.1 * t, w))
@@ -732,7 +736,7 @@ def typedHand : OracleScript ℕ natSlot.bundle ℕ (OracleBundle.of (ℕ → �
 
 /-- `typedHand` in the notation, with types on the `oracles` and `witness` clauses. -/
 def typedPP : OracleScript ℕ natSlot.bundle ℕ (OracleBundle.of (ℕ → ℕ) inferInstance)
-    oneOracleProto (ℕ × ℕ) (ℕ × ℕ) :=
+    oneOracleProtocolSpec (ℕ × ℕ) (ℕ × ℕ) :=
   protocol
     input t, oracles f : natSlot.bundle, witness w : ℕ × ℕ
     prover sends oracle g : ℕ → ℕ := fun z => f z + w.1 * t
@@ -746,7 +750,7 @@ example : typedPP = (protocol
     verifier queries v : ℕ := g t
     output v, oracles g :
       OracleScript ℕ natSlot.bundle ℕ (OracleBundle.of (ℕ → ℕ) inferInstance)
-        oneOracleProto (ℕ × ℕ) (ℕ × ℕ)) :=
+        oneOracleProtocolSpec (ℕ × ℕ) (ℕ × ℕ)) :=
   rfl
 
 /-- The script in the notation is `typedHand`. -/
@@ -783,7 +787,7 @@ example : (protocol
 example : (protocol
     input t, witness w : ℕ × ℕ
     prover sends a : ℕ := w.1 + w.2
-    output a + t : PlainScript ℕ ℕ oneMessageProto (ℕ × ℕ) (ℕ × ℕ)) =
+    output a + t : PlainScript ℕ ℕ oneMessageProtocolSpec (ℕ × ℕ) (ℕ × ℕ)) =
     fun t => Choreo.send ℕ (fun w _ => pure ⟨w.1 + w.2, w⟩) fun a =>
       Choreo.finish (OracleMap.toEmpty _) (pure (a + t)) :=
   rfl
@@ -796,14 +800,14 @@ example : (protocol
     verifier queries z : ℕ := G y
     output y + z, oracles G, witness v + 1 :
       OracleScript ℕ natSlot.bundle ℕ natSlot.bundle
-        (PFunctor.FreeM.append runProto fun _ => OracleProtocol.done) ℕ ℕ) =
+        (PFunctor.FreeM.append runProtocolSpec fun _ => OracleProtocolSpec.done) ℕ ℕ) =
     fun t => (runPP t).bind fun y => withInputOracles fun G =>
       Choreo.proverUpdate (fun v _ => pure (v + 1)) (Choreo.finish (OracleMap.weaken G)
         (VerifierComp.query G y >>= fun z => pure (y + z))) :=
   rfl
 
 /-- A script that forwards its input oracles, for any bundle `B`. -/
-def passThrough {B : OracleBundle} : OracleScript Unit B Unit B OracleProtocol.done :=
+def passThrough {B : OracleBundle} : OracleScript Unit B Unit B OracleProtocolSpec.done :=
   protocol
     input (), oracles f
     output (), oracles f
@@ -838,7 +842,7 @@ example : (protocol
     run _, oracles G ← passThrough
     verifier queries a : depAnswer 0 := G (0 : Fin 2)
     output (a : ℕ) : OracleScript Unit depSlot.bundle ℕ .empty
-      (PFunctor.FreeM.append OracleProtocol.done fun _ => OracleProtocol.done)) =
+      (PFunctor.FreeM.append OracleProtocolSpec.done fun _ => OracleProtocolSpec.done)) =
     typedPassThrough :=
   rfl
 
@@ -855,12 +859,12 @@ def FirstWitness.score (_ : FirstWitness) : ℕ := 1
 def SecondWitness.score (_ : SecondWitness) : ℕ := 2
 
 /-- A type can change how Lean resolves a name below it. Both scripts below have the type
-`PlainScript Unit ℕ oneMessageProto FirstWitness FirstWitness`. Without a type on the `witness`
-clause, `w.score` is `FirstWitness.score w`. -/
+`PlainScript Unit ℕ oneMessageProtocolSpec FirstWitness FirstWitness`. Without a type on the
+`witness` clause, `w.score` is `FirstWitness.score w`. -/
 example : (protocol
     input (), witness w
     prover sends a : ℕ := w.score
-    output a : PlainScript Unit ℕ oneMessageProto FirstWitness FirstWitness) =
+    output a : PlainScript Unit ℕ oneMessageProtocolSpec FirstWitness FirstWitness) =
     fun _ => Choreo.send ℕ (fun w _ => pure ⟨FirstWitness.score w, w⟩) fun a =>
       Choreo.finish (OracleMap.toEmpty _) (pure a) :=
   rfl
@@ -869,7 +873,7 @@ example : (protocol
 example : (protocol
     input (), witness w : SecondWitness
     prover sends a : ℕ := w.score
-    output a : PlainScript Unit ℕ oneMessageProto FirstWitness FirstWitness) =
+    output a : PlainScript Unit ℕ oneMessageProtocolSpec FirstWitness FirstWitness) =
     fun _ => withInputOracles fun _ =>
       Choreo.send ℕ (fun w _ => pure ⟨SecondWitness.score w, w⟩) fun a =>
         Choreo.finish (OracleMap.toEmpty _) (pure a) :=
@@ -880,9 +884,9 @@ example : (protocol
 #guard_msgs (drop info) in
 #check_failure (protocol
     input x, oracles f : depSlot.bundle
-    output x, oracles f : OracleScript ℕ natSlot.bundle ℕ natSlot.bundle OracleProtocol.done)
+    output x, oracles f : OracleScript ℕ natSlot.bundle ℕ natSlot.bundle OracleProtocolSpec.done)
 
-example : OracleScript ℕ natSlot.bundle ℕ natSlot.bundle OracleProtocol.done :=
+example : OracleScript ℕ natSlot.bundle ℕ natSlot.bundle OracleProtocolSpec.done :=
   protocol
     input x, oracles f : natSlot.bundle
     output x, oracles f
@@ -890,9 +894,10 @@ example : OracleScript ℕ natSlot.bundle ℕ natSlot.bundle OracleProtocol.done
 #guard_msgs (drop info) in
 #check_failure (protocol
     input x, oracles f, witness w : ℤ
-    output x, oracles f : OracleScript ℕ natSlot.bundle ℕ natSlot.bundle OracleProtocol.done ℕ ℕ)
+    output x, oracles f : OracleScript ℕ natSlot.bundle ℕ natSlot.bundle OracleProtocolSpec.done
+      ℕ ℕ)
 
-example : OracleScript ℕ natSlot.bundle ℕ natSlot.bundle OracleProtocol.done ℕ ℕ :=
+example : OracleScript ℕ natSlot.bundle ℕ natSlot.bundle OracleProtocolSpec.done ℕ ℕ :=
   protocol
     input x, oracles f, witness w : ℕ
     output x, oracles f
@@ -903,7 +908,7 @@ error: `f` is the name that this line gives the oracles. A type in the line cann
 because Lean elaborates the types before the line binds its oracles and its witness.
 -/
 #guard_msgs (error, drop warning) in
-def typeNamesOracle : OracleScript ℕ natSlot.bundle ℕ natSlot.bundle OracleProtocol.done ℕ ℕ :=
+def typeNamesOracle : OracleScript ℕ natSlot.bundle ℕ natSlot.bundle OracleProtocolSpec.done ℕ ℕ :=
   protocol
     input x, oracles f, witness w : (OracleMap.weaken f).Data
     output x, oracles f
@@ -917,7 +922,7 @@ them with the `oracles` and `witness` clauses of the line, or of an `input` line
 #guard_msgs (error, drop warning) in
 def typeNamesStale :
     OracleScript ℕ natSlot.bundle ℕ natSlot.bundle
-      (PFunctor.FreeM.append runProto fun _ => OracleProtocol.done) ℕ ℕ :=
+      (PFunctor.FreeM.append runProtocolSpec fun _ => OracleProtocolSpec.done) ℕ ℕ :=
   protocol
     input x, oracles f
     run y, oracles G : f.Out, witness w ← runPP
@@ -929,7 +934,7 @@ error: `w` already names a value of this script. An oracle or the witness needs 
 own, because prover expressions and verifier lines read it differently.
 -/
 #guard_msgs (error, drop warning) in
-def typedWitnessReusesInput : PlainScript ℕ ℕ Protocol.done ℕ ℕ :=
+def typedWitnessReusesInput : PlainScript ℕ ℕ ProtocolSpec.done ℕ ℕ :=
   protocol
     input w, witness w : ℕ
     output w
@@ -940,7 +945,7 @@ error: `f` already names an oracle. A script cannot reuse the name of an oracle 
 witness, because prover expressions and verifier lines read it differently.
 -/
 #guard_msgs (error, drop warning) in
-def typedReuseOracle : OracleScript Unit natSlot.bundle ℕ natSlot.bundle OracleProtocol.done :=
+def typedReuseOracle : OracleScript Unit natSlot.bundle ℕ natSlot.bundle OracleProtocolSpec.done :=
   protocol
     input (), oracles f : natSlot.bundle
     verifier queries f : ℕ := f (5 : ℕ)
@@ -953,11 +958,11 @@ end Typed
 section Tuples
 
 /-- The protocol of `pairPP`: one oracle message `ℕ → ℕ`. -/
-abbrev pairProto : OracleProtocol :=
-  OracleProtocol.oracle (ℕ → ℕ) inferInstance OracleProtocol.done
+abbrev pairProtocolSpec : OracleProtocolSpec :=
+  OracleProtocolSpec.oracle (ℕ → ℕ) inferInstance OracleProtocolSpec.done
 
 /-- A script that keeps its input oracle `f` and adds the oracle `g` it sends. -/
-def pairPP : OracleScript ℕ natSlot.bundle ℕ (natSlot.bundle.sum natSlot.bundle) pairProto :=
+def pairPP : OracleScript ℕ natSlot.bundle ℕ (natSlot.bundle.sum natSlot.bundle) pairProtocolSpec :=
   protocol
     input x, oracles f
     prover sends oracle g : ℕ → ℕ := fun q => f q + x
@@ -968,11 +973,12 @@ example : pairPP = (fun x => withInputOracles fun f =>
     Choreo.sendOracle (ℕ → ℕ) inferInstance
       (fun w data => let f := (OracleMap.weaken f).f data; pure (fun q => f q + x, w)) fun g =>
         Choreo.finish ((OracleMap.weaken f).pair (OracleMap.weaken g)) (pure x) :
-      OracleScript ℕ natSlot.bundle ℕ (natSlot.bundle.sum natSlot.bundle) pairProto) :=
+      OracleScript ℕ natSlot.bundle ℕ (natSlot.bundle.sum natSlot.bundle) pairProtocolSpec) :=
   rfl
 
 /-- `pairPP` with redundant parentheses around its tuple. -/
-def pairParenPP : OracleScript ℕ natSlot.bundle ℕ (natSlot.bundle.sum natSlot.bundle) pairProto :=
+def pairParenPP : OracleScript ℕ natSlot.bundle ℕ (natSlot.bundle.sum natSlot.bundle)
+    pairProtocolSpec :=
   protocol
     input x, oracles f
     prover sends oracle g : ℕ → ℕ := fun q => f q + x
@@ -982,15 +988,15 @@ def pairParenPP : OracleScript ℕ natSlot.bundle ℕ (natSlot.bundle.sum natSlo
 example : pairParenPP = pairPP := rfl
 
 /-- The protocol of `triplePP`: two oracle messages `ℕ → ℕ`. -/
-abbrev tripleProto : OracleProtocol :=
-  OracleProtocol.oracle (ℕ → ℕ) inferInstance
-    (OracleProtocol.oracle (ℕ → ℕ) inferInstance OracleProtocol.done)
+abbrev tripleProtocolSpec : OracleProtocolSpec :=
+  OracleProtocolSpec.oracle (ℕ → ℕ) inferInstance
+    (OracleProtocolSpec.oracle (ℕ → ℕ) inferInstance OracleProtocolSpec.done)
 
 /-- A script that keeps its input oracle `f`, adds the oracles `g` and `h` it sends, and queries
 `h` after the last move. Each handle comes from a different scope. -/
 def triplePP :
     OracleScript ℕ natSlot.bundle ℕ (natSlot.bundle.sum (natSlot.bundle.sum natSlot.bundle))
-      tripleProto :=
+      tripleProtocolSpec :=
   protocol
     input x, oracles f
     prover sends oracle g : ℕ → ℕ := fun q => f q + x
@@ -1007,13 +1013,13 @@ example : triplePP = (fun x => withInputOracles fun f =>
         Choreo.finish ((OracleMap.weaken f).pair ((OracleMap.weaken g).pair (OracleMap.weaken h)))
           (VerifierComp.query h (1 : ℕ) >>= fun (a : ℕ) => pure (x + a)) :
       OracleScript ℕ natSlot.bundle ℕ (natSlot.bundle.sum (natSlot.bundle.sum natSlot.bundle))
-        tripleProto) :=
+        tripleProtocolSpec) :=
   rfl
 
 /-- `triplePP` with its tuple written as a nested pair `(f, (g, h))`. -/
 def tripleNestedPP :
     OracleScript ℕ natSlot.bundle ℕ (natSlot.bundle.sum (natSlot.bundle.sum natSlot.bundle))
-      tripleProto :=
+      tripleProtocolSpec :=
   protocol
     input x, oracles f
     prover sends oracle g : ℕ → ℕ := fun q => f q + x
@@ -1027,7 +1033,7 @@ example : tripleNestedPP = triplePP := rfl
 /-- The three handles of `triplePP` grouped to the left, `((f, g), h)`. -/
 def tripleLeftPP :
     OracleScript ℕ natSlot.bundle ℕ ((natSlot.bundle.sum natSlot.bundle).sum natSlot.bundle)
-      tripleProto :=
+      tripleProtocolSpec :=
   protocol
     input x, oracles f
     prover sends oracle g : ℕ → ℕ := fun q => f q + x
@@ -1043,7 +1049,7 @@ example : tripleLeftPP = (fun x => withInputOracles fun f =>
         Choreo.finish (((OracleMap.weaken f).pair (OracleMap.weaken g)).pair (OracleMap.weaken h))
           (pure x) :
       OracleScript ℕ natSlot.bundle ℕ ((natSlot.bundle.sum natSlot.bundle).sum natSlot.bundle)
-        tripleProto) :=
+        tripleProtocolSpec) :=
   rfl
 
 /-- On the messages `g` and `h`, the script makes no check, outputs `x + h 1` and the oracle
@@ -1053,7 +1059,7 @@ theorem eval_triplePP (x : ℕ) (f g h : ℕ → ℕ) :
   rfl
 
 /-- A script on two input oracles that queries each at the statement `x` and outputs the sum. -/
-def sumBoth : OracleScript ℕ (natSlot.bundle.sum natSlot.bundle) ℕ .empty OracleProtocol.done :=
+def sumBoth : OracleScript ℕ (natSlot.bundle.sum natSlot.bundle) ℕ .empty OracleProtocolSpec.done :=
   protocol
     input x, oracles fg
     verifier runs a : ℕ :=
@@ -1063,7 +1069,7 @@ def sumBoth : OracleScript ℕ (natSlot.bundle.sum natSlot.bundle) ℕ .empty Or
     output a + b
 
 /-- A script that sends `g` and runs `sumBoth` on its input oracle `f` and on `g`. -/
-def usingPP : OracleScript ℕ natSlot.bundle ℕ .empty pairProto :=
+def usingPP : OracleScript ℕ natSlot.bundle ℕ .empty pairProtocolSpec :=
   protocol
     input x, oracles f
     prover sends oracle g : ℕ → ℕ := fun q => f q + x
@@ -1074,7 +1080,7 @@ example : usingPP = (fun x => withInputOracles fun f =>
     Choreo.sendOracle (ℕ → ℕ) inferInstance
       (fun w data => let f := (OracleMap.weaken f).f data; pure (fun q => f q + x, w)) fun g =>
         Choreo.mapBundle (sumBoth x) ((OracleMap.weaken f).pair (OracleMap.weaken g)) :
-      OracleScript ℕ natSlot.bundle ℕ .empty pairProto) :=
+      OracleScript ℕ natSlot.bundle ℕ .empty pairProtocolSpec) :=
   rfl
 
 /-- On the message `g`, `sumBoth` reads `f` and `g` at `x`. -/
@@ -1089,15 +1095,15 @@ error: `a` is the answer of a query after the last move. The output statement ca
 -/
 #guard_msgs (error, drop warning) in
 def finalAnswerInTuple :
-    OracleScript ℕ natSlot.bundle ℕ (natSlot.bundle.sum natSlot.bundle) pairProto :=
+    OracleScript ℕ natSlot.bundle ℕ (natSlot.bundle.sum natSlot.bundle) pairProtocolSpec :=
   protocol
     input x, oracles f
     prover sends oracle g : ℕ → ℕ := fun q => f q + x
     verifier queries a : ℕ := g (1 : ℕ)
     output x, oracles (f, a)
 
-/-- The challenge handler of `tripleProto`, which has no challenges. -/
-def tripleChallenges : QueryImpl (challengeSpec oracleRoles tripleProto) Id where
+/-- The challenge handler of `tripleProtocolSpec`, which has no challenges. -/
+def tripleChallenges : QueryImpl (challengeSpec oracleRoles tripleProtocolSpec) Id where
   toFun
   | ⟨.inl _, h⟩ => nomatch h
   | ⟨.inr ⟨_, .inl _⟩, h⟩ => nomatch h
@@ -1113,7 +1119,7 @@ def tripleRun (x : ℕ) : ℕ × List ℕ × List ℕ × List ℕ :=
   let o := Id.run (simulateQ (detUnifImpl + tripleChallenges)
     ((Interactive.Choreo.oracleReduction triplePP).runOutcome x f ()))
   let m := (Interactive.Choreo.oracleVerifier triplePP).outputMap x (toView _ o.1)
-  let answers := OracleBundle.answer (pathBundle natSlot.bundle tripleProto _)
+  let answers := OracleBundle.answer (pathBundle natSlot.bundle tripleProtocolSpec _)
     (f, viewMessages _ o.1)
   let a₁ : ℕ := Id.run (simulateQ answers (m.impl (.inl (5 : ℕ))))
   let a₂ : ℕ := Id.run (simulateQ answers (m.impl (.inr (.inl (5 : ℕ)))))

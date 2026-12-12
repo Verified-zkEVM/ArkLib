@@ -5,15 +5,15 @@
 A PR of 2026-12-10 removed the interaction-layer Sum-check that the rest of this page describes:
 38 modules under `ArkLib/ProofSystem/Sumcheck/` (among them `Indexed`, `Interval*`, `Computable*`,
 `Execution`, `Legacy*`, `Soundness` and `RoundByRound`) and the 18 test files under
-`ArkLibTest/ProofSystem/Sumcheck/` that tested them. The relative Sum-check in
-[`ArkLib/ProofSystem/Sumcheck/Relative/`](../../../ArkLib/ProofSystem/Sumcheck/Relative) replaces
+`ArkLibTest/ProofSystem/Sumcheck/` that tested them. The Sum-check in
+[`ArkLib/ProofSystem/Sumcheck/`](../../../ArkLib/ProofSystem/Sumcheck) replaces
 them. Design record [D14](../interaction-rebuild/D14-sumcheck-summands.md) describes it:
-`Sumcheck.Relative.Summand.round` is one round over a summand presented by public statements and
-oracles, the loop `Sumcheck.Relative.Summand.sumcheck` runs `k` rounds, and
+`Sumcheck.Summand.round` is one round over a summand presented by public statements and
+oracles, the loop `Sumcheck.Summand.sumcheck` runs `k` rounds, and
 `sumcheck_completeness`, `sumcheck_rbrSoundness` and `sumcheck_soundness` give its security.
 
 These modules under `ArkLib/ProofSystem/Sumcheck/` stay, because the legacy Binius and
-ring-switching developments or the relative Sum-check import them, because the blueprint cites
+ring-switching developments or the Sum-check import them, because the blueprint cites
 them (`Spec/General`, which no module except the generated umbrella `ArkLib.lean` imports, and
 `Spec/SingleRound`), or because they prove
 facts about the legacy specification: `Domain`, `Impl/IndexedProjection`, `Impl/Representation`,
@@ -25,10 +25,10 @@ removed them. The tests `CompositionCertificates`, `LegacyVerifier`,
 `LegacyVerifier` now builds the legacy two-message transcript locally, since its former source
 `LegacyEquivalence` is removed.
 
-Two clients of the removed modules moved to the relative Sum-check:
+Two clients of the removed modules moved to the Sum-check:
 
 - `scripts/SumcheckRuntime.lean` (`lake exe sumcheck-runtime`) runs the honest prover of the
-  two-round relative loop over `ZMod 17` against its verifier, with challenge handlers that answer
+  two-round loop over `ZMod 17` against its verifier, with challenge handlers that answer
   fixed values and log them. It checks Horner evaluation, the grid sum and final value of the
   quadratic `x² + 3xy + 2y² + 5` over `{0, 1, 2}`, the honest first message, an accepting honest
   run, a run with the distinct challenges `4` and `5` that ends at `q(4, 5) = 12` and logs
@@ -36,7 +36,7 @@ Two clients of the removed modules moved to the relative Sum-check:
   second message. `ArkLibTest/ProofSystem/Sumcheck/Runtime.lean` proves that the runtime's initial
   claim is true and its false claim is false, and states the loop's soundness at that instance.
 - `ArkLibTest/Interactive/Security/RoundByRoundTree.lean` proves the round-by-round soundness of
-  the relative loop through `RBRSoundnessTree`, where it used the removed `indexedVerifier`
+  the loop through `RBRSoundnessTree`, where it used the removed `indexedVerifier`
   before.
 
 The rest of this page records the design of the removed modules and their migration from the old
@@ -123,7 +123,7 @@ relation.
 | `IntervalSoundness`, `IntervalRoundSoundness` | Interaction-layer suffix RBR soundness, implication bounds, list/injective forms, full-run identity and actual one-round bounds at every variable position. |
 | `FoldComposition`, `BehaviorComposition` | Append equations for generic folds and public intervals, preserving every prover effect, private output and arbitrary original behavior. |
 | `Projection`, `Behavior` | Derived projected handlers, closed execution and the unit-query bound `projectedQuery_isChargeBound`; retained arbitrary original behavior and its final evaluation relation. The polynomial soundness theorems require polynomial input data and do not apply to arbitrary behavior. |
-| `InterpretedPath`, `Interpreted`, `InterpretedExecution` | Shape paths, transcript heads and tails, head queries, tail lifts and views for generic message trees, shared with `Tree`, `Indexed` and the legacy route; passive verification for generic message representations, the carrier transport of provers and challenge implementations (`transportFocal`, its constant-output instance `transportProver`, `transportDraw`), and effect-preserving execution interpretation. The polynomial fold in `Fold` abbreviates this verification at polynomial evaluation. |
+| `InterpretedPath`, `Interpreted`, `InterpretedExecution` | Paths of the protocol spec, transcript heads and tails, head queries, tail lifts and views for generic message trees, shared with `Tree`, `Indexed` and the legacy route; passive verification for generic message representations, the carrier transport of provers and challenge implementations (`transportFocal`, its constant-output instance `transportProver`, `transportDraw`), and effect-preserving execution interpretation. The polynomial fold in `Fold` abbreviates this verification at polynomial evaluation. |
 | `ComputableProjection`, `ComputableInterval`, `ComputableSoundness` | The connection from the CompPoly enumeration of `Impl/IndexedProjection` to the indexed projection, concrete honest interval folds, execution interpretation, completeness and interaction-layer suffix soundness. |
 | `LegacyProtocol`, `Execution`, `Completeness` | Compatibility honest prover, decision, closed-form runs and direct completeness. |
 | `LegacyProjection`, `Composition` | Separate legacy projection and decision-fold comparisons. |

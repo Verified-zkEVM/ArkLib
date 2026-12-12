@@ -34,7 +34,7 @@ namespace Interactive
 open Interaction PFunctor FreeM Interaction.TwoParty.Lens OracleSpec OracleComp MeasureTheory
 open scoped ENNReal
 
-variable {ι StmtIn : Type} {ambient : OracleSpec ι} {protocol : Protocol} {StmtOut : Type}
+variable {ι StmtIn : Type} {ambient : OracleSpec ι} {protocol : ProtocolSpec} {StmtOut : Type}
   {V : Verifier ambient protocol StmtIn StmtOut} {world : StatefulOracle unifSpec ambient}
   {inputLanguage : Set StmtIn}
   {outputLanguage : Set StmtOut}

@@ -27,7 +27,7 @@ At each challenge node, the sampler and the error are those of the part that con
 node. A composition combines the samplers and the errors of its parts with `combineDraw`, and a
 loop combines them with `Choreo.repeatNodes` (`Choreo.repeatDownNodes` if it counts down). For
 uniform samplers the combination is again the uniform sampler (`Choreo.uniformDraw_append`,
-`Choreo.uniformDraw_repeatProtocol`, `Choreo.uniformDraw_repeatDownProtocol`).
+`Choreo.uniformDraw_repeatProtocolSpec`, `Choreo.uniformDraw_repeatDownProtocolSpec`).
 
 ## Main statements
 
@@ -37,13 +37,14 @@ uniform samplers the combination is again the uniform sampler (`Choreo.uniformDr
   a language `lang i` at each boundary.
 * `Choreo.rbrSoundness_repeatUp_uniform`: the same with uniform samplers, with the uniform sampler
   of the loop's protocol.
-* `Choreo.sum_challengeNodesOn_repeatNodes_le`, `Choreo.card_challengeNodesOn_repeatProtocol_le`:
-  the error along a path of a loop is at most the sum of the round bounds. The number of
-  challenges along a path is at most the sum of the round counts.
+* `Choreo.sum_challengeNodesOn_repeatNodes_le`,
+  `Choreo.card_challengeNodesOn_repeatProtocolSpec_le`: the error along a path of a loop is at most
+  the sum of the round bounds. The number of challenges along a path is at most the sum of the round
+  counts.
 * `Choreo.soundness_repeatUp`: soundness of a loop with the summed error bound.
 * `Choreo.rbrSoundness_repeatDown`, `Choreo.rbrSoundness_repeatDown_uniform`,
   `Choreo.sum_challengeNodesOn_repeatDownNodes_le`,
-  `Choreo.card_challengeNodesOn_repeatDownProtocol_le`, `Choreo.soundness_repeatDown`: the same
+  `Choreo.card_challengeNodesOn_repeatDownProtocolSpec_le`, `Choreo.soundness_repeatDown`: the same
   for a loop that counts down, with a language `lang k` at each boundary and `lang n` at the
   start.
 * `Choreo.soundness_of_rbrSoundness_le`: soundness from round-by-round soundness and a bound on the
@@ -79,7 +80,7 @@ sound from `inputLanguage` to `outputLanguage` if the verifiers of the parts are
 protocol, the verifier of `s₂ path` must be round-by-round sound from `midLanguage` to
 `outputLanguage`. At each challenge node, the sampler and the error of the composition are those
 of the part that contains the node. -/
-theorem rbrSoundness_bindPath {p₁ : OracleProtocol} {p₂ : Path p₁ → OracleProtocol}
+theorem rbrSoundness_bindPath {p₁ : OracleProtocolSpec} {p₂ : Path p₁ → OracleProtocolSpec}
     (s₁ : StmtIn → Choreo .oracle (.base In) Mid P Q StmtMid p₁)
     (s₂ : (path : Path p₁) → StmtMid → Choreo .oracle (.base Mid) Out Q R StmtOut (p₂ path))
     {inputLanguage : Set (StmtIn × In.Data)}
@@ -105,7 +106,7 @@ round-by-round sound from `inputLanguage` to `outputLanguage` if the verifiers o
 The verifier of `s₁` must be round-by-round sound from `inputLanguage` to `midLanguage`, and that
 of `s₂` from `midLanguage` to `outputLanguage`. `combineDraw` combines the samplers and the
 errors. -/
-theorem rbrSoundness_bind {p₁ p₂ : OracleProtocol}
+theorem rbrSoundness_bind {p₁ p₂ : OracleProtocolSpec}
     (s₁ : StmtIn → Choreo .oracle (.base In) Mid P Q StmtMid p₁)
     (s₂ : StmtMid → Choreo .oracle (.base Mid) Out Q R StmtOut p₂)
     {inputLanguage : Set (StmtIn × In.Data)}
@@ -127,7 +128,7 @@ end bind
 
 section repeatUp
 
-variable {T : ℕ → Type} {B : ℕ → OracleBundle} {W : ℕ → Type} {p : ℕ → OracleProtocol}
+variable {T : ℕ → Type} {B : ℕ → OracleBundle} {W : ℕ → Type} {p : ℕ → OracleProtocolSpec}
   {Out : OracleBundle} {R StmtOut : Type}
 
 /-- **Round-by-round soundness of a loop.** For every `i < n`, let the verifier of round `i` be
@@ -136,7 +137,7 @@ the errors `ε i`. Let the verifier of the tail be round-by-round sound from `la
 `outputLanguage`. Then the verifier of the loop is round-by-round sound from `lang 0` to
 `outputLanguage`. At each challenge node, its sampler and its error are those of the round or the
 tail that contains the node (`Choreo.repeatNodes`). -/
-theorem rbrSoundness_repeatUp (n : ℕ) {q : OracleProtocol}
+theorem rbrSoundness_repeatUp (n : ℕ) {q : OracleProtocolSpec}
     (body : (i : Fin n) → T i →
       Choreo .oracle (.base (B i)) (B (i + 1)) (W i) (W (i + 1)) (T (i + 1)) (p i))
     (tail : T n → Choreo .oracle (.base (B n)) Out (W n) R StmtOut q)
@@ -162,7 +163,7 @@ theorem rbrSoundness_repeatUp (n : ℕ) {q : OracleProtocol}
 the tail are round-by-round sound with their uniform samplers, the loop is round-by-round sound
 with the uniform sampler of its protocol. The theorem asks for uniform challenges in the rounds
 `i < n` and the tail only, not in the rounds `i ≥ n` of the family `p`. -/
-theorem rbrSoundness_repeatUp_uniform (n : ℕ) {q : OracleProtocol}
+theorem rbrSoundness_repeatUp_uniform (n : ℕ) {q : OracleProtocolSpec}
     [∀ i : Fin n, HasUniformChallenges (p i)] [HasUniformChallenges q]
     (body : (i : Fin n) → T i →
       Choreo .oracle (.base (B i)) (B (i + 1)) (W i) (W (i + 1)) (T (i + 1)) (p i))
@@ -175,15 +176,15 @@ theorem rbrSoundness_repeatUp_uniform (n : ℕ) {q : OracleProtocol}
       (oracleVerifier (body i)).rbrSoundness (lang i) (lang (i + 1)) ⟨uniformDraw (p i)⟩ (ε i))
     (htail : (oracleVerifier tail).rbrSoundness (lang n) outputLanguage ⟨uniformDraw q⟩ εTail) :
     (oracleVerifier (repeatUp n body tail)).rbrSoundness (lang 0) outputLanguage
-      ⟨uniformDraw (repeatProtocol p n q)⟩ (repeatNodes (M := fun _ => ℝ≥0∞) n q ε εTail) := by
-  rw [uniformDraw_repeatProtocol]
+      ⟨uniformDraw (repeatProtocolSpec p n q)⟩ (repeatNodes (M := fun _ => ℝ≥0∞) n q ε εTail) := by
+  rw [uniformDraw_repeatProtocolSpec]
   exact rbrSoundness_repeatUp n body tail lang (fun i => ⟨uniformDraw (p i)⟩) ε hbody htail
 
 end repeatUp
 
 section repeatDown
 
-variable {T : ℕ → Type} {B : ℕ → OracleBundle} {W : ℕ → Type} {p : ℕ → OracleProtocol}
+variable {T : ℕ → Type} {B : ℕ → OracleBundle} {W : ℕ → Type} {p : ℕ → OracleProtocolSpec}
   {Out : OracleBundle} {R StmtOut : Type}
 
 /-- **Round-by-round soundness of a loop that counts down.** For every `k < n`, let the verifier
@@ -192,7 +193,7 @@ sampler `draw k` and the errors `ε k`. Let the verifier of the tail be round-by
 `lang 0` to `outputLanguage`. Then the verifier of the loop is round-by-round sound from `lang n`
 to `outputLanguage`. At each challenge node, its sampler and its error are those of the round or
 the tail that contains the node (`Choreo.repeatDownNodes`). -/
-theorem rbrSoundness_repeatDown (n : ℕ) {q : OracleProtocol}
+theorem rbrSoundness_repeatDown (n : ℕ) {q : OracleProtocolSpec}
     (body : (k : Fin n) → T (k + 1) →
       Choreo .oracle (.base (B (k + 1))) (B k) (W (k + 1)) (W k) (T k) (p k))
     (tail : T 0 → Choreo .oracle (.base (B 0)) Out (W 0) R StmtOut q)
@@ -221,7 +222,7 @@ theorem rbrSoundness_repeatDown (n : ℕ) {q : OracleProtocol}
 round-by-round sound with the uniform sampler of its protocol. The theorem asks for uniform
 challenges in the rounds `k < n` and the tail only, not in the rounds `k ≥ n` of the family
 `p`. -/
-theorem rbrSoundness_repeatDown_uniform (n : ℕ) {q : OracleProtocol}
+theorem rbrSoundness_repeatDown_uniform (n : ℕ) {q : OracleProtocolSpec}
     [∀ k : Fin n, HasUniformChallenges (p k)] [HasUniformChallenges q]
     (body : (k : Fin n) → T (k + 1) →
       Choreo .oracle (.base (B (k + 1))) (B k) (W (k + 1)) (W k) (T k) (p k))
@@ -234,9 +235,9 @@ theorem rbrSoundness_repeatDown_uniform (n : ℕ) {q : OracleProtocol}
       (oracleVerifier (body k)).rbrSoundness (lang (k + 1)) (lang k) ⟨uniformDraw (p k)⟩ (ε k))
     (htail : (oracleVerifier tail).rbrSoundness (lang 0) outputLanguage ⟨uniformDraw q⟩ εTail) :
     (oracleVerifier (repeatDown n body tail)).rbrSoundness (lang n) outputLanguage
-      ⟨uniformDraw (repeatDownProtocol p n q)⟩
+      ⟨uniformDraw (repeatDownProtocolSpec p n q)⟩
       (repeatDownNodes (M := fun _ => ℝ≥0∞) n q ε εTail) := by
-  rw [uniformDraw_repeatDownProtocol]
+  rw [uniformDraw_repeatDownProtocolSpec]
   exact rbrSoundness_repeatDown n body tail lang (fun k => ⟨uniformDraw (p k)⟩) ε hbody htail
 
 end repeatDown
@@ -257,7 +258,7 @@ theorem sum_challengeNodesOn_repeatNodes_le {p : ℕ → FreeM P Unit} :
     (εTail : ChallengeNode roles q → ℝ≥0∞) → (e : Fin n → ℝ≥0∞) → (eTail : ℝ≥0∞) →
     (∀ (i : Fin n) path, ∑ c ∈ challengeNodesOn roles (p i) path, ε i c ≤ e i) →
     (∀ path, ∑ c ∈ challengeNodesOn roles q path, εTail c ≤ eTail) →
-    ∀ path, ∑ c ∈ challengeNodesOn roles (repeatProtocol p n q) path,
+    ∀ path, ∑ c ∈ challengeNodesOn roles (repeatProtocolSpec p n q) path,
       repeatNodes (M := fun _ => ℝ≥0∞) n q ε εTail c ≤ ∑ i, e i + eTail
   | 0, _, _, _, _, _, _, htail, path => by simpa using htail path
   | n + 1, q, ε, εTail, e, eTail, hbody, htail, path => by
@@ -276,14 +277,14 @@ theorem sum_challengeNodesOn_repeatNodes_le {p : ℕ → FreeM P Unit} :
 /-- **The number of challenges along a path of a loop.** Suppose every path of round `i`'s
 protocol meets at most `k i` challenges, and every path of the tail's at most `kTail`. Then every
 path of the loop's protocol meets at most `∑ i, k i + kTail`. -/
-theorem card_challengeNodesOn_repeatProtocol_le {p : ℕ → FreeM P Unit} :
+theorem card_challengeNodesOn_repeatProtocolSpec_le {p : ℕ → FreeM P Unit} :
     (n : ℕ) → (q : FreeM P Unit) → (k : Fin n → ℕ) → (kTail : ℕ) →
     (∀ (i : Fin n) path, (challengeNodesOn roles (p i) path).card ≤ k i) →
     (∀ path, (challengeNodesOn roles q path).card ≤ kTail) →
-    ∀ path, (challengeNodesOn roles (repeatProtocol p n q) path).card ≤ ∑ i, k i + kTail
+    ∀ path, (challengeNodesOn roles (repeatProtocolSpec p n q) path).card ≤ ∑ i, k i + kTail
   | 0, _, _, _, _, htail, path => by simpa using htail path
   | n + 1, q, k, kTail, hbody, htail, path => by
-      have h := card_challengeNodesOn_repeatProtocol_le n (FreeM.append (p n) fun _ => q)
+      have h := card_challengeNodesOn_repeatProtocolSpec_le n (FreeM.append (p n) fun _ => q)
         (fun i => k i.castSucc) (k (Fin.last n) + kTail) (fun i => hbody i.castSucc)
         (fun path' => by
           rw [card_challengeNodesOn_append]
@@ -302,13 +303,13 @@ theorem sum_challengeNodesOn_repeatDownNodes_le {p : ℕ → FreeM P Unit} :
     (εTail : ChallengeNode roles q → ℝ≥0∞) → (e : Fin n → ℝ≥0∞) → (eTail : ℝ≥0∞) →
     (∀ (k : Fin n) path, ∑ c ∈ challengeNodesOn roles (p k) path, ε k c ≤ e k) →
     (∀ path, ∑ c ∈ challengeNodesOn roles q path, εTail c ≤ eTail) →
-    ∀ path, ∑ c ∈ challengeNodesOn roles (repeatDownProtocol p n q) path,
+    ∀ path, ∑ c ∈ challengeNodesOn roles (repeatDownProtocolSpec p n q) path,
       repeatDownNodes (M := fun _ => ℝ≥0∞) n q ε εTail c ≤ ∑ k, e k + eTail
   | 0, _, _, _, _, _, _, htail, path => by simpa using htail path
   | n + 1, q, ε, εTail, e, eTail, hbody, htail, path => by
       have h := sum_challengeNodesOn_repeatDownNodes_le n q (fun k => ε k.castSucc) εTail
         (fun k => e k.castSucc) eTail (fun k => hbody k.castSucc) htail
-      refine (sum_challengeNodesOn_combineDraw (p n) (fun _ => repeatDownProtocol p n q)
+      refine (sum_challengeNodesOn_combineDraw (p n) (fun _ => repeatDownProtocolSpec p n q)
         (ε (Fin.last n)) (fun _ => repeatDownNodes (M := fun _ => ℝ≥0∞) n q
           (fun k => ε k.castSucc) εTail) path).le.trans ?_
       rw [Fin.sum_univ_castSucc, add_right_comm, add_comm _ (e (Fin.last n))]
@@ -317,16 +318,16 @@ theorem sum_challengeNodesOn_repeatDownNodes_le {p : ℕ → FreeM P Unit} :
 /-- **The number of challenges along a path of a loop that counts down.** Suppose every path of
 round `k`'s protocol meets at most `c k` challenges, and every path of the tail's at most `cTail`.
 Then every path of the loop's protocol meets at most `∑ k, c k + cTail`. -/
-theorem card_challengeNodesOn_repeatDownProtocol_le {p : ℕ → FreeM P Unit} :
+theorem card_challengeNodesOn_repeatDownProtocolSpec_le {p : ℕ → FreeM P Unit} :
     (n : ℕ) → (q : FreeM P Unit) → (c : Fin n → ℕ) → (cTail : ℕ) →
     (∀ (k : Fin n) path, (challengeNodesOn roles (p k) path).card ≤ c k) →
     (∀ path, (challengeNodesOn roles q path).card ≤ cTail) →
-    ∀ path, (challengeNodesOn roles (repeatDownProtocol p n q) path).card ≤ ∑ k, c k + cTail
+    ∀ path, (challengeNodesOn roles (repeatDownProtocolSpec p n q) path).card ≤ ∑ k, c k + cTail
   | 0, _, _, _, _, htail, path => by simpa using htail path
   | n + 1, q, c, cTail, hbody, htail, path => by
-      have h := card_challengeNodesOn_repeatDownProtocol_le n q (fun k => c k.castSucc) cTail
+      have h := card_challengeNodesOn_repeatDownProtocolSpec_le n q (fun k => c k.castSucc) cTail
         (fun k => hbody k.castSucc) htail
-      refine (card_challengeNodesOn_append (p n) (fun _ => repeatDownProtocol p n q)
+      refine (card_challengeNodesOn_append (p n) (fun _ => repeatDownProtocolSpec p n q)
         path).le.trans ?_
       rw [Fin.sum_univ_castSucc, Nat.add_right_comm, Nat.add_comm _ (c (Fin.last n))]
       exact Nat.add_le_add (hbody (Fin.last n) _) (h _)
@@ -337,7 +338,7 @@ end paths
 
 section soundness
 
-variable {StmtIn : Type} {protocol : OracleProtocol} {StmtOut : Type}
+variable {StmtIn : Type} {protocol : OracleProtocolSpec} {StmtOut : Type}
   {inputOracles outputOracles : OracleBundle}
 
 /-- **Soundness from round-by-round soundness and a path bound.** Suppose the errors sum to at
@@ -357,7 +358,7 @@ theorem soundness_of_rbrSoundness_le
   intro ProverOut stmt hlang prover
   exact (hs ProverOut stmt hlang prover).trans (iSup_le hE)
 
-variable {T : ℕ → Type} {B : ℕ → OracleBundle} {W : ℕ → Type} {p : ℕ → OracleProtocol}
+variable {T : ℕ → Type} {B : ℕ → OracleBundle} {W : ℕ → Type} {p : ℕ → OracleProtocolSpec}
   {Out : OracleBundle} {R : Type}
 
 /-- **Soundness of a loop with summed errors.** Assume the hypotheses of `rbrSoundness_repeatUp`.
@@ -365,7 +366,7 @@ Suppose the errors of round `i` sum to at most `e i` along every path of its pro
 errors of the tail sum to at most `eTail` along every path of the tail's protocol. Then the loop is
 sound from `lang 0` to `outputLanguage` with error `∑ i, e i + eTail`. The soundness is for the
 stateless challenge oracle of the combined sampler. -/
-theorem soundness_repeatUp (n : ℕ) {q : OracleProtocol}
+theorem soundness_repeatUp (n : ℕ) {q : OracleProtocolSpec}
     (body : (i : Fin n) → T i →
       Choreo .oracle (.base (B i)) (B (i + 1)) (W i) (W (i + 1)) (T (i + 1)) (p i))
     (tail : T n → Choreo .oracle (.base (B n)) Out (W n) R StmtOut q)
@@ -392,7 +393,7 @@ of its protocol. Suppose the errors of the tail sum to at most `eTail` along eve
 tail's protocol. Then the loop is sound from `lang n` to `outputLanguage` with error
 `∑ k, e k + eTail`. The soundness is for the stateless challenge oracle of the combined
 sampler. -/
-theorem soundness_repeatDown (n : ℕ) {q : OracleProtocol}
+theorem soundness_repeatDown (n : ℕ) {q : OracleProtocolSpec}
     (body : (k : Fin n) → T (k + 1) →
       Choreo .oracle (.base (B (k + 1))) (B k) (W (k + 1)) (W k) (T k) (p k))
     (tail : T 0 → Choreo .oracle (.base (B 0)) Out (W 0) R StmtOut q)

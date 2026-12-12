@@ -169,8 +169,8 @@ messages for unvisited branches or assert that arbitrary structural paths are in
 ## Sumcheck oracle roles
 
 This section and the next two describe the deleted Sumcheck interaction layer. The Sumcheck core
-that replaced it was removed in turn; the relative Sumcheck in
-`ArkLib/ProofSystem/Sumcheck/Relative/` is now the interaction-layer Sumcheck.
+that replaced it was removed in turn; the Sumcheck in
+`ArkLib/ProofSystem/Sumcheck/` is now the interaction-layer Sumcheck.
 
 The single-round verifier checks the sent polynomial and evaluates it for the next target. Its
 `outputOracle` instead retains the input oracle. This distinction allows a dishonest message to
@@ -297,7 +297,7 @@ hypotheses remain necessary when a theorem asserts that a record came from execu
 
 ## Oracle protocols as plain protocols
 
-`OracleProtocol.toPlain` sends each oracle message as a public message of the same type whose
+`OracleProtocolSpec.toPlain` sends each oracle message as a public message of the same type whose
 value does not select the rest of the protocol. `toPlainTranscript` and `ofPlainTranscript` are
 the two directions of `transcriptEquiv`. `focalToPlain` and `focalOfPlain` translate prover
 strategies, and `classicalProverToPlain` and `classicalProverOfPlain` translate classical provers
@@ -308,7 +308,7 @@ the node of the oracle protocol that a plain node comes from: they forget the va
 oracle messages. `plainDraw`, `plainDrawImpl`, and `routeChallenges` draw or route a plain
 challenge at its erased node. For partial transcripts, `prefixToPlain` and `prefixOfPlain` match
 oracle and plain prefixes, and `prefixDrawToPlain` moves a prefix draw or a prefix error.
-`OracleProtocol.ofPlainOutcome` reads a plain outcome as an oracle outcome, and
+`OracleProtocolSpec.ofPlainOutcome` reads a plain outcome as an oracle outcome, and
 `Extractor.OutputDecoder.toPlain` and `Extractor.OracleStraightLine.toPlain` read an oracle
 decoder or extractor on plain transcripts. Classical soundness, classical knowledge soundness, and
 the round-by-round notions of an oracle verifier are defined through `OracleVerifier.toPlain`.
@@ -317,7 +317,7 @@ the round-by-round notions of an oracle verifier are defined through `OracleVeri
 `Verifier.validAcceptance` for `V.toPlain`. Lemmas that state the oracle notions directly end in
 `_iff` (`soundness_iff_classicalModel`, `rbrSoundness_iff`, `classicalKnowledgeSoundness_iff`).
 Lemmas that compare the conditions on the two protocols end in `_toPlain_iff`
-(`OracleProtocol.rbrSoundness_toPlain_iff`).
+(`OracleProtocolSpec.rbrSoundness_toPlain_iff`).
 [Implementation notes, entries 28 and 29](../design/interaction-rebuild/IMPLEMENTATION-NOTES.md#28-oracle-security-through-toplain)
 list the definitions and `_iff` lemmas.
 

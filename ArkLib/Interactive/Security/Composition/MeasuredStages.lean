@@ -992,7 +992,7 @@ end appendBounds
 
 section appendOracle
 
-variable {protocol₁ : OracleProtocol} {protocol₂ : Path protocol₁ → OracleProtocol}
+variable {protocol₁ : OracleProtocolSpec} {protocol₂ : Path protocol₁ → OracleProtocolSpec}
   {Wmid : StmtIn → Generic.Transcript oracleRoles protocol₁ → Type}
   {W : StmtIn → Generic.Transcript oracleRoles (protocol₁.append protocol₂) → Type}
   {WitIn : StmtIn → Type} {relIn : (stmt : StmtIn) → WitIn stmt → Prop}

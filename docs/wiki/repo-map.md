@@ -38,8 +38,8 @@ home_page/            site assets and assembled website root
   the [migration list](../design/interaction-layer/migration-list.md) records the replacement of
   each module. Protocols are PolyFun `FreeM` trees whose roles come from the
   `plainSig` and `oracleSig` lenses (`Signature.lean`). Each core definition has its own file:
-  `Protocol.lean`, `Transcript.lean`, `Prover.lean`, `Verifier.lean`, `Reduction.lean` and the
-  challenge sampler `Sampler.lean`. The oracle versions are in `Oracle/`: `Protocol.lean`,
+  `ProtocolSpec.lean`, `Transcript.lean`, `Prover.lean`, `Verifier.lean`, `Reduction.lean` and the
+  challenge sampler `Sampler.lean`. The oracle versions are in `Oracle/`: `ProtocolSpec.lean`,
   `Message.lean` (the oracle messages of a run), `Prover.lean`, `Verifier.lean` (oracle
   verifiers with routed input and message oracles and no ambient oracle, deciding as pure values
   via `OracleVerifier.verifyWith`) and `Reduction.lean`. Beside each core
@@ -81,8 +81,8 @@ home_page/            site assets and assembled website root
   ([legacy embedding](../design/interaction-layer/legacy-embedding.md)), including the oracle
   tree of appended specifications (`Legacy/OracleAppend.lean`) and pure challenge slots
   (`Legacy/PureSlots.lean`). Its acceptance tests live in `ArkLibTest/Interactive/`.
-- `ProofSystem/Sumcheck/` contains the interaction-layer Sumcheck in `Relative/`, which states
-  Sumcheck as one relative `Choreo` round per variable at CompPoly carriers, over any summand.
+- `ProofSystem/Sumcheck/` contains the interaction-layer Sumcheck, which states
+  Sumcheck as one `Choreo` round per variable at CompPoly carriers, over any summand.
   `Summand.lean` presents the summand by a public statement and oracles (`Summand`, with plain
   Sumcheck as `oracleSummand`), `Round.lean` defines the round (`Summand.round`, which sends its
   polynomial in the clear and whose output oracles `S.fixOracle r` fix the first variable), and
@@ -100,7 +100,7 @@ home_page/            site assets and assembled website root
   round polynomials (`IndexedProjection`). A PR of 2026-12-10 removed the earlier
   interaction-layer Sumcheck core (`indexedVerifier` and its modules);
   [the Sumcheck design page](../design/interaction-layer/sumcheck.md) records what it contained.
-  Tests live in `ArkLibTest/ProofSystem/Sumcheck/`: `Relative.lean`, `Runtime.lean` (the claims
+  Tests live in `ArkLibTest/ProofSystem/Sumcheck/`: `Summand.lean`, `Runtime.lean` (the claims
   that `scripts/SumcheckRuntime.lean` runs), `LegacyVerifier.lean` (regressions of the legacy
   single-round verifier), `Spec/RoundPolynomial.lean`, `PolynomialOwners.lean` and
   `CompositionCertificates.lean`.
@@ -187,7 +187,7 @@ home_page/            site assets and assembled website root
   batching claims, and `Error.lean` the error ledger `Spartan.totalError ℓ_m ℓ_n |R|`, which is
   `(4 * ℓ_m + 2 * ℓ_n + 1) / |R|`. The legacy Spartan reductions on the `ArkLib.OracleReduction`
   layer are deleted.
-- `ProofSystem/Spartan/Choreo/` is Spartan on the interaction layer
+- `ProofSystem/Spartan/` is Spartan on the interaction layer
   ([D19](../design/interaction-rebuild/D19-spartan.md)). `FirstSumcheck.lean` and
   `SecondSumcheck.lean` define the two Sum-check summands, `RowValues.lean` the row-values and
   batching blocks, `Protocol.lean` the whole protocol `Spartan.spartan` as one `protocol` block
@@ -196,7 +196,7 @@ home_page/            site assets and assembled website root
   files imports the legacy layer.
 - `ProofSystem/Sumcheck/Impl/Representation.lean` connects finite coefficient computations to the
   mathematical polynomial representations, and `Impl/IndexedProjection.lean` enumerates the
-  honest round polynomials of a CompPoly polynomial for the relative Sumcheck.
+  honest round polynomials of a CompPoly polynomial for the Sumcheck.
 - Plonk's finite mathematics is independent of both execution layers.
   `ProofSystem/ConstraintSystem/Plonk.lean` owns gates, the prefix/private relation, and the
   wiring permutation whose cycles are exactly the variable fibers. Its generic cycle construction
@@ -258,8 +258,8 @@ home_page/            site assets and assembled website root
   `ArkLibTest/ProofSystem/VanishingCheck/Univariate/` runs them over `ZMod 13` on arbitrary
   points, on roots of unity and with affine weights, and runs the grand product on the fourth
   roots of unity. The multilinear zero-check on the Boolean cube is
-  `Sumcheck.Relative.Summand.zeroCheck` in `ProofSystem/Sumcheck/Relative/Checked.lean`, which
-  runs the reduction of `ProofSystem/Sumcheck/Relative/ZeroCheck.lean` and a final check.
+  `Sumcheck.Summand.zeroCheck` in `ProofSystem/Sumcheck/Checked.lean`, which
+  runs the reduction of `ProofSystem/Sumcheck/ZeroCheck.lean` and a final check.
 
 - PLONK as a protocol block on the interaction layer consists of seven files in
   `ProofSystem/Plonk/`, in the namespace `Plonk`, and imports nothing from the legacy layer.
@@ -1324,7 +1324,7 @@ an oracle FRI-style fold via `RBRKnowledgeCert`, with extraction run over `ZMod 
 completeness tests), `Choreo/Composition.lean` (plain and oracle `Choreo.bind`,
 `Agrees`, and `toOracleMode` tests), and `Choreo/CompletenessError.lean` (completeness of a
 two-stage oracle script outside a bad event that reads the first stage's oracle payload, with
-error `1/3` over `ZMod 3`). `ArkLibTest/ProofSystem/Sumcheck/Relative.lean` runs
-the honest provers of one relative Sumcheck round and of a two-round chain over `ZMod 7`, checks
+error `1/3` over `ZMod 3`). `ArkLibTest/ProofSystem/Sumcheck/Summand.lean` runs
+the honest provers of one Sumcheck round and of a two-round chain over `ZMod 7`, checks
 that the verifiers reject a wrong claim, and checks that `recordChallenges` lists the challenges
 in the final statement.

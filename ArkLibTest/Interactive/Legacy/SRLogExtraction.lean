@@ -10,7 +10,7 @@ import ArkLibTest.Interactive.Legacy.SRReplay
 
 namespace Interactive.Legacy.LogExtractionTests
 
-open OracleComp OracleSpec ProtocolSpec PFunctor.FreeM
+open OracleComp OracleSpec _root_.ProtocolSpec PFunctor.FreeM
 open ReplayTests (replaySpec replayChallenge replayVerifier)
 
 private abbrev saltedTree := saltedProtocol Unit replaySpec
@@ -29,7 +29,7 @@ private theorem challengeAtZero (round : replaySpec.ChallengeIdx) : round.val = 
 
 private theorem challengeBool (round : replaySpec.ChallengeIdx) :
     replaySpec.Challenge round = Bool := by
-  rw [ProtocolSpec.Challenge, challengeAtZero round]
+  rw [_root_.ProtocolSpec.Challenge, challengeAtZero round]
   rfl
 
 private def fixedTable (bit : Bool) : QueryImpl LegacySpec Id :=

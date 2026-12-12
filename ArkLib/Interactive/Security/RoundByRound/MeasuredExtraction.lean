@@ -91,7 +91,7 @@ composed step charges the step of the prefix, the leaf of the prefix and the roo
 On a fixed transcript `tr₁ ++ tr₂`, `MeasuredStages.appendProgramAlong` runs the suffix program
 along `tr₂` and, when it returns a witness, the prefix program along `tr₁`. Its budget is the sum
 of their budgets.
-`Fri/Choreo/MeasuredKnowledge.lean` instantiates them for FRI.
+`Fri/MeasuredKnowledge.lean` instantiates them for FRI.
 
 Not here yet: a uniform extractor contract for a security game, which also needs a bound on depth
 or size, and the end-to-end straight-line and state-restoration theorems with a measured
@@ -527,7 +527,7 @@ end Interactive
 namespace Interactive.KnowledgeStateFunction.MeasuredStages
 open PFunctor FreeM Interaction.TwoParty.Lens
 
-variable {protocol : OracleProtocol} {StmtIn : Type} {WitIn : StmtIn → Type}
+variable {protocol : OracleProtocolSpec} {StmtIn : Type} {WitIn : StmtIn → Type}
   {W : StmtIn → OracleTranscript protocol → Type}
   {relIn : (stmt : StmtIn) → WitIn stmt → Prop}
   {validOutput : (stmt : StmtIn) → (tr : OracleTranscript protocol) → W stmt tr → Prop}
@@ -548,7 +548,7 @@ structure ProtocolBudgetAtMost [AddCommMonoid ω] [Preorder ω] (stages : Measur
   /-- The root budget is bounded. -/
   root : (stages.root stmt).budget ≤ rootBound
   /-- Every step budget is bounded by the bound of its node's kind. -/
-  step : ∀ {a : OraclePos} {next : OraclePoly.B a → OracleProtocol}
+  step : ∀ {a : OraclePos} {next : OraclePoly.B a → OracleProtocolSpec}
     (pathPrefix : Cursor.Spine protocol (.liftBind a next)) (history : PartialTranscriptAt
       oracleRoles pathPrefix),
     (stages.step stmt pathPrefix history).budget ≤ stepBound messageBound challengeBound a

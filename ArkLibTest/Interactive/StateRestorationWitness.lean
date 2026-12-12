@@ -22,7 +22,7 @@ namespace Interactive.Tests.SRWitness
 open PFunctor FreeM OracleComp OracleSpec MeasureTheory
 open scoped ENNReal
 
-private abbrev s := Protocol.done
+private abbrev s := ProtocolSpec.done
 
 private def verifier : Verifier emptySpec s Unit Bool where
   verify _ _ := pure true
@@ -96,7 +96,7 @@ example : ¬ judgement.valid output (obs true false) := by
 
 namespace Branch
 
-private abbrev protocol : Protocol := .message Bool fun _ => .done
+private abbrev protocol : ProtocolSpec := .message Bool fun _ => .done
 
 /-- The statement of a branch: `Unit` after `true`, `Empty` after `false`. -/
 private abbrev BranchTarget : Bool → Type
@@ -177,7 +177,7 @@ end Branch
 
 namespace Coin
 
-private abbrev protocol : Protocol := .challenge Bool .done
+private abbrev protocol : ProtocolSpec := .challenge Bool .done
 
 private instance : DecidableEq (ChallengeNode plainRoles protocol) := by
   rintro ⟨(_ | ⟨_, tail⟩), _⟩ ⟨(_ | ⟨_, other⟩), _⟩

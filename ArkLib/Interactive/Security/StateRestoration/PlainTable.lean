@@ -24,28 +24,28 @@ open Interaction PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec 
 open scoped ENNReal
 
 /-- A total answer table for the statement-keyed oracle of a plain protocol. -/
-abbrev PlainTable (StmtIn : Type) (protocol : Protocol) :=
+abbrev PlainTable (StmtIn : Type) (protocol : ProtocolSpec) :=
   (key : StmtIn × ChallengeNode plainRoles protocol) → keyedChallengeSpec StmtIn protocol key
 
-private abbrev NodeTable (protocol : Protocol) :=
+private abbrev NodeTable (protocol : ProtocolSpec) :=
   (q : ChallengeNode plainRoles protocol) → challengeSpec plainRoles protocol q
 
 /-- The history selected by a table at a given challenge node. -/
-private structure PlainTablePrefix (protocol : Protocol) (q : ChallengeNode plainRoles
+private structure PlainTablePrefix (protocol : ProtocolSpec) (q : ChallengeNode plainRoles
     protocol) where
-  next : PlainPoly.B (q.val.position protocol) → Protocol
+  next : PlainPoly.B (q.val.position protocol) → ProtocolSpec
   spine : Cursor.Spine protocol (.liftBind (q.val.position protocol) next)
   history : PartialTranscriptAt plainRoles spine
   node_eq : spineChallenge plainRoles spine q.property = q
 
-private def PlainTablePrefix.prepend {a : PlainPos} {next : PlainPoly.B a → Protocol}
+private def PlainTablePrefix.prepend {a : PlainPos} {next : PlainPoly.B a → ProtocolSpec}
     (x : Move plainRoles a) {q : ChallengeNode plainRoles (next (plainRoles.toFunB a x))}
     (tail : PlainTablePrefix (next (plainRoles.toFunB a x)) q) :
     PlainTablePrefix (.liftBind a next) (ChallengeNode.child (plainRoles.toFunB a x) q) :=
   ⟨tail.next, .down _ tail.spine, ⟨⟨x, rfl⟩, tail.history⟩,
     congrArg (ChallengeNode.child (plainRoles.toFunB a x)) tail.node_eq⟩
 
-private def plainTablePrefix : (protocol : Protocol) → NodeTable protocol →
+private def plainTablePrefix : (protocol : ProtocolSpec) → NodeTable protocol →
     (q : ChallengeNode plainRoles protocol) → PlainTablePrefix protocol q
   | .pure _, _, ⟨q, _⟩ => q.elim
   | .liftBind _ next, _, ⟨.inl _, _⟩ => ⟨next, .root _, ⟨⟩, rfl⟩
@@ -57,7 +57,8 @@ private def plainTablePrefix : (protocol : Protocol) → NodeTable protocol →
       (a := PlainPos.challenge C) (next := next) () n)) ⟨q, h⟩).prepend
       (a := .challenge C) (next := next) (table ⟨.inl ⟨⟩, rfl⟩)
 
-private theorem plainTablePrefix_congr (protocol : Protocol) (q : ChallengeNode plainRoles protocol)
+private theorem plainTablePrefix_congr (protocol : ProtocolSpec)
+    (q : ChallengeNode plainRoles protocol)
     (table other : NodeTable protocol) (hagrees : ∀ n, n ≠ q → table n = other n) :
     plainTablePrefix protocol table q = plainTablePrefix protocol other q := by
   induction protocol using FreeM.rec with
@@ -79,7 +80,7 @@ private theorem plainTablePrefix_congr (protocol : Protocol) (q : ChallengeNode 
         rw [ht, hagrees _ (Ne.symm (ChallengeNode.child_ne_root (roles := plainRoles)
           (a := PlainPos.challenge C) (next := next) () ⟨q, h⟩ rfl))]
 
-private theorem sampleAt_plainTablePrefix {protocol : Protocol}
+private theorem sampleAt_plainTablePrefix {protocol : ProtocolSpec}
     [∀ q, SampleableType (challengeSpec plainRoles protocol q)]
     (table : NodeTable protocol) (q : ChallengeNode plainRoles protocol) :
     sampleAt plainRoles (challengeQueryImpl plainRoles protocol) (plainTablePrefix protocol table
@@ -96,7 +97,7 @@ private theorem sampleAt_plainTablePrefix {protocol : Protocol}
     exact LawfulFunctor.id_map _
   exact transport n q pfx.node_eq
 
-variable {StmtIn : Type} {protocol : Protocol}
+variable {StmtIn : Type} {protocol : ProtocolSpec}
 
 /-- Test the answer at a node against a predicate of the full prefix reconstructed from the
 table. -/
@@ -142,24 +143,24 @@ private theorem badPlainEntry_resample_bound
   rw [sampleAt_plainTablePrefix, p.node_eq] at h
   exact h
 
-private abbrev PrefixTest (protocol : Protocol) :=
+private abbrev PrefixTest (protocol : ProtocolSpec) :=
   ∀ {a next} (pathPrefix : Cursor.Spine protocol (.liftBind a next)),
     PartialTranscriptAt plainRoles pathPrefix → Move plainRoles a → Prop
 
-private def PrefixTest.child {a : PlainPos} {next : PlainPoly.B a → Protocol}
+private def PrefixTest.child {a : PlainPos} {next : PlainPoly.B a → ProtocolSpec}
     (B : PrefixTest (.liftBind a next)) (x : Move plainRoles a) :
     PrefixTest (next (plainRoles.toFunB a x)) :=
   fun {_ _} pathPrefix history y => B (.down (plainRoles.toFunB a x) pathPrefix) ⟨⟨x, rfl⟩,
     history⟩ y
 
-private def PrefixTest.Along : (protocol : Protocol) → PrefixTest protocol → Transcript
+private def PrefixTest.Along : (protocol : ProtocolSpec) → PrefixTest protocol → Transcript
     protocol → Prop
   | .pure _, _, _ => False
   | .liftBind a next, B, ⟨x, tr⟩ =>
     (owner plainRoles a = .receiver ∧ B (.root _) ⟨⟩ x) ∨
       Along (next (plainRoles.toFunB a x)) (B.child x) tr
 
-private theorem PrefixTest.Along.exists_entry (protocol : Protocol) (B : PrefixTest protocol)
+private theorem PrefixTest.Along.exists_entry (protocol : ProtocolSpec) (B : PrefixTest protocol)
     (tr : Transcript protocol) (table : NodeTable protocol)
     (hit : ∀ e ∈ tr.challengeEntries, table e.1 = e.2)
     (bad : PrefixTest.Along protocol B tr) :
@@ -221,7 +222,7 @@ private def flipTest
     G (pathPrefix.comp (.down (plainRoles.toFunB _ x) (.root _)))
       (PartialTranscriptAt.snoc plainRoles pathPrefix history x)
 
-private theorem escapeAlong_toPrefixTest (protocol : Protocol)
+private theorem escapeAlong_toPrefixTest (protocol : ProtocolSpec)
     (G : ∀ {t}, (pathPrefix : Cursor.Spine protocol t) → PartialTranscriptAt plainRoles pathPrefix
       → Prop)
     (tr : Transcript protocol) (bad : EscapeAlong plainRoles protocol G tr) :
@@ -258,7 +259,7 @@ theorem badPlainKey_resample_bound
     {F : StateFunction plainRoles protocol StmtIn language accepts}
     {ε : ChallengeNode plainRoles protocol → ENNReal}
     (bounded : ∀ stmt ∉ language,
-      ∀ (a : PlainPos) (next : PlainPoly.B a → Protocol)
+      ∀ (a : PlainPos) (next : PlainPoly.B a → ProtocolSpec)
         (pathPrefix : Cursor.Spine protocol (.liftBind a next)) (h : owner plainRoles a = .receiver)
         (history : PartialTranscriptAt plainRoles pathPrefix),
         Pr{let x ←

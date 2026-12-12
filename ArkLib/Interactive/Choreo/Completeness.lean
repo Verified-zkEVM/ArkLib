@@ -107,7 +107,7 @@ theorem support_simulateQ_liftChalChallenge (m : Mode) {C : Type} {rest : m.Tree
 
 /-- The lift of the sub-run after an oracle message keeps its support. -/
 theorem support_simulateQ_liftChalOracle {X : Type} {I : OracleInterface X}
-    {rest : OracleProtocol} {α : Type}
+    {rest : OracleProtocolSpec} {α : Type}
     (oa : OracleComp (unifSpec + challengeSpec oracleRoles rest) α) :
     support (simulateQ (liftChalOracle (X := X) (I := I)) oa) = support oa :=
   support_simulateQ_liftChalChild oracleRoles (a := .oracle X I) (next := fun _ => rest) () oa
@@ -260,7 +260,7 @@ variable {m : Mode} {In Mid Out : OracleBundle} {StmtIn P Q R StmtMid StmtOut : 
 /-- **Perfect completeness gives completeness of the oracle reduction.** A perfectly complete
 oracle script projects to an oracle reduction that is complete with error `0` for every challenge
 oracle. -/
-theorem completeness {p : OracleProtocol}
+theorem completeness {p : OracleProtocolSpec}
     {s : StmtIn → Choreo .oracle (.base In) Out P Q StmtOut p}
     {relIn : Set ((StmtIn × In.Data) × P)} {relOut : Set ((StmtOut × Out.Data) × Q)}
     (h : PerfectlyComplete s relIn relOut)

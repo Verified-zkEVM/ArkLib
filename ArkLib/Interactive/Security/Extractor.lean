@@ -192,7 +192,8 @@ theorem _root_.OracleComp.fst_map_withWorldQueryLog {ι κ α : Type}
 
 /-- Run a prover with private coins, recording the prover's and verifier's world queries
 in separate logs. -/
-def Verifier.runWithLog {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol : Protocol}
+def Verifier.runWithLog {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι}
+    {protocol : ProtocolSpec}
     {StmtOut : Type}
     {ProverOut : Transcript protocol → Type}
     (V : Verifier ambient protocol StmtIn StmtOut) (stmt : StmtIn) (prover : ProverStrategy
@@ -211,7 +212,7 @@ def Verifier.runWithLog {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι} {p
 /-- The interaction log is the world component of the coin-free query log. The verifier logs
 the world queries made by its decision. -/
 theorem Verifier.runWithLog_eq {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol :
-    Protocol}
+    ProtocolSpec}
     {StmtOut : Type} {ProverOut : Transcript protocol → Type}
     (V : Verifier ambient protocol StmtIn StmtOut) (stmt : StmtIn) (prover : ProverStrategy
       (unifSpec + ambient) protocol ProverOut) :
@@ -233,7 +234,7 @@ private theorem bind_logged {ι α β : Type} {spec : OracleSpec ι}
 
 /-- Dropping the logs from `runWithLog` gives `Verifier.runWithCoins`. -/
 theorem Verifier.runWithLog_fst {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol :
-    Protocol}
+    ProtocolSpec}
     {StmtOut : Type}
     {ProverOut : Transcript protocol → Type}
     (V : Verifier ambient protocol StmtIn StmtOut) (stmt : StmtIn) (prover : ProverStrategy
@@ -257,7 +258,7 @@ namespace Extractor
 prover's output witness of type `WitOut tr`, the prover's query log and the verifier's query log.
 It can draw private coins, query the world and return failure. It receives only the data from
 the completed run. -/
-abbrev StraightLine {ι : Type} (ambient : OracleSpec ι) (protocol : Protocol)
+abbrev StraightLine {ι : Type} (ambient : OracleSpec ι) (protocol : ProtocolSpec)
     (StmtIn WitIn : Type) (WitOut : Transcript protocol → Type) :=
   (stmt : StmtIn) → (tr : Transcript protocol) → WitOut tr → QueryLog ambient → QueryLog
     ambient →
@@ -265,14 +266,14 @@ abbrev StraightLine {ι : Type} (ambient : OracleSpec ι) (protocol : Protocol)
 
 /-- A straight-line extractor that does not see the query logs: it receives the input
 statement, the transcript `tr` and the prover's output witness of type `WitOut tr`. -/
-abbrev TranscriptOnly {ι : Type} (ambient : OracleSpec ι) (protocol : Protocol)
+abbrev TranscriptOnly {ι : Type} (ambient : OracleSpec ι) (protocol : ProtocolSpec)
     (StmtIn WitIn : Type) (WitOut : Transcript protocol → Type) :=
   (stmt : StmtIn) → (tr : Transcript protocol) → WitOut tr →
     OptionT (OracleComp (unifSpec + ambient)) WitIn
 
 /-- A transcript-only extractor as a straight-line extractor that ignores the logs. -/
 def TranscriptOnly.withLogs {ι : Type} {StmtIn : Type} {ambient : OracleSpec ι} {protocol :
-    Protocol}
+    ProtocolSpec}
     {WitIn : Type} {WitOut : Transcript protocol → Type}
     (E : TranscriptOnly ambient protocol StmtIn WitIn WitOut) :
     StraightLine ambient protocol StmtIn WitIn WitOut := fun stmt tr out _ _ => E stmt tr out
@@ -333,7 +334,7 @@ def Extractor.OutputDecoder.reader {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens
 and successful decoding, give `E` the transcript, decoded output witness and both world query logs.
 The input witness is `none` if the verifier rejects, decoding fails or extraction fails. -/
 def extractionGame {ι κ : Type} {StmtIn : Type} {ambient : OracleSpec ι}
-    {verifierSpec : OracleSpec κ} {protocol : Protocol}
+    {verifierSpec : OracleSpec κ} {protocol : ProtocolSpec}
     {StmtOut : Type}
     {ProverOut WitOut : Transcript protocol → Type} {WitIn : Type}
     (V : Verifier verifierSpec protocol StmtIn StmtOut)
@@ -356,7 +357,7 @@ def extractionGame {ι κ : Type} {StmtIn : Type} {ambient : OracleSpec ι}
 or failed decoding, extraction gives no witness. After acceptance and successful decoding, the
 extraction result comes from `E` on the decoded witness and some logs. -/
 theorem mem_support_extractionGame {ι κ : Type} {StmtIn : Type} {ambient : OracleSpec ι}
-    {verifierSpec : OracleSpec κ} {protocol : Protocol}
+    {verifierSpec : OracleSpec κ} {protocol : ProtocolSpec}
     {StmtOut : Type}
     {ProverOut WitOut : Transcript protocol → Type} {WitIn : Type}
     (V : Verifier verifierSpec protocol StmtIn StmtOut)
@@ -416,7 +417,7 @@ The extractor resumes from the joint oracle state, including updates from challe
 It can draw private coins and query the world. The interface assigns cost `0`. -/
 noncomputable def classicalStraightLine {ι κ : Type} {StmtIn : Type} {ambient : OracleSpec ι}
     {verifierSpec : OracleSpec κ}
-    {protocol : Protocol} {StmtOut : Type} {ProverOut WitOut : Transcript
+    {protocol : ProtocolSpec} {StmtOut : Type} {ProverOut WitOut : Transcript
       protocol → Type}
     (WitIn : Type)
     (V : Verifier verifierSpec protocol StmtIn StmtOut)
@@ -440,7 +441,7 @@ noncomputable def classicalStraightLine {ι κ : Type} {StmtIn : Type} {ambient 
 /-- The tagged classical interface for straight-line extractors that ignore the logs. -/
 noncomputable def classicalTranscriptOnly {ι κ : Type} {StmtIn : Type} {ambient : OracleSpec ι}
     {verifierSpec : OracleSpec κ}
-    {protocol : Protocol} {StmtOut : Type} {ProverOut WitOut : Transcript
+    {protocol : ProtocolSpec} {StmtOut : Type} {ProverOut WitOut : Transcript
       protocol → Type}
     (WitIn : Type)
     (V : Verifier verifierSpec protocol StmtIn StmtOut)
@@ -479,7 +480,7 @@ theorem run'_bind_map_const {ι σ α γ : Type} {β : α → Type} {spec : Orac
 its outcome marginal. The extractor queries the ambient oracle only after the outcome is fixed. -/
 theorem classicalStraightLine_marginal {ι κ : Type} {StmtIn : Type} {ambient : OracleSpec ι}
     {verifierSpec : OracleSpec κ}
-    {protocol : Protocol} {StmtOut : Type} {ProverOut WitOut : Transcript
+    {protocol : ProtocolSpec} {StmtOut : Type} {ProverOut WitOut : Transcript
       protocol → Type}
     (WitIn : Type)
     (V : Verifier verifierSpec protocol StmtIn StmtOut)
@@ -524,7 +525,7 @@ theorem classicalStraightLine_marginal {ι κ : Type} {StmtIn : Type} {ambient :
 as its outcome marginal. -/
 theorem classicalTranscriptOnly_marginal {ι κ : Type} {StmtIn : Type} {ambient : OracleSpec ι}
     {verifierSpec : OracleSpec κ}
-    {protocol : Protocol} {StmtOut : Type} {ProverOut WitOut : Transcript
+    {protocol : ProtocolSpec} {StmtOut : Type} {ProverOut WitOut : Transcript
       protocol → Type}
     (WitIn : Type)
     (V : Verifier verifierSpec protocol StmtIn StmtOut)
@@ -546,7 +547,7 @@ theorem classicalTranscriptOnly_marginal {ι κ : Type} {StmtIn : Type} {ambient
 distribution of the statement and outcome. -/
 theorem classicalStraightLine_marginal_tagged {ι κ : Type} {StmtIn : Type} {ambient : OracleSpec ι}
     {verifierSpec : OracleSpec κ}
-    {protocol : Protocol} {StmtOut : Type} {ProverOut WitOut : Transcript
+    {protocol : ProtocolSpec} {StmtOut : Type} {ProverOut WitOut : Transcript
       protocol → Type}
     (WitIn : Type)
     (V : Verifier verifierSpec protocol StmtIn StmtOut)
@@ -575,7 +576,7 @@ distribution of the statement and outcome. -/
 theorem classicalTranscriptOnly_marginal_tagged {ι κ : Type} {StmtIn : Type} {ambient : OracleSpec
     ι}
     {verifierSpec : OracleSpec κ}
-    {protocol : Protocol} {StmtOut : Type} {ProverOut WitOut : Transcript
+    {protocol : ProtocolSpec} {StmtOut : Type} {ProverOut WitOut : Transcript
       protocol → Type}
     (WitIn : Type)
     (V : Verifier verifierSpec protocol StmtIn StmtOut)
@@ -643,7 +644,7 @@ theorem map_fst_run_addLift_withLogging {ι ι' α : Type} {κ : Type} {ambient 
 namespace OracleVerifier
 
 section Logged
-variable {StmtIn : Type} {protocol : OracleProtocol}
+variable {StmtIn : Type} {protocol : OracleProtocolSpec}
   {StmtOut : Type} {inputOracles : OracleBundle}
   {outputOracles : OracleBundle} {ProverOut : OracleTranscript protocol → Type}
 
@@ -727,14 +728,14 @@ oracle messages, and the input statement is a pair `(x, d)` with the input oracl
 extractor can draw private coins and return failure (`none`). An oracle verifier queries only its
 input and message oracles, whose values the extractor already reads, so there is no query log to
 pass. -/
-abbrev OracleStraightLine (protocol : OracleProtocol) (StmtIn WitIn : Type)
+abbrev OracleStraightLine (protocol : OracleProtocolSpec) (StmtIn WitIn : Type)
     (WitOut : OracleTranscript protocol → Type) :=
   (stmt : StmtIn) → (tr : OracleTranscript protocol) → WitOut tr → OptionT ProbComp WitIn
 
 end Extractor
 
 namespace OracleVerifier
-variable {StmtIn : Type} {protocol : OracleProtocol}
+variable {StmtIn : Type} {protocol : OracleProtocolSpec}
   {StmtOut : Type} {inputOracles : OracleBundle}
   {outputOracles : OracleBundle}
   {ProverOut WitOut : OracleTranscript protocol → Type}

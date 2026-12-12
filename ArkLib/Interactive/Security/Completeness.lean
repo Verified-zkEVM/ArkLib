@@ -152,7 +152,7 @@ with `stmtOut' = stmtOut`, and `(stmtOut, witOut) ∈ outputRelation`.
 
 `oracle` specifies the initial state and answers both ambient and challenge queries. Answering a
 private coin query uses a uniform draw and leaves the oracle state unchanged. -/
-abbrev Reduction.completeness {ι : Type} {ambient : OracleSpec ι} {protocol : Protocol}
+abbrev Reduction.completeness {ι : Type} {ambient : OracleSpec ι} {protocol : ProtocolSpec}
     {StmtIn WitIn StmtOut WitOut : Type}
     (R : Reduction ambient protocol StmtIn WitIn StmtOut WitOut)
     (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol))
@@ -175,7 +175,7 @@ abbrev Reduction.completeness {ι : Type} {ambient : OracleSpec ι} {protocol : 
 The honest prover's steps query only its private coins `unifSpec`, so `oracle` answers only the
 challenge queries. -/
 abbrev OracleReduction.completeness
-    {protocol : OracleProtocol} {StmtIn : Type} {inputOracles : OracleBundle} {WitIn : Type}
+    {protocol : OracleProtocolSpec} {StmtIn : Type} {inputOracles : OracleBundle} {WitIn : Type}
     {StmtOut : Type} {outputOracles : OracleBundle} {WitOut : Type}
     (R : OracleReduction protocol StmtIn inputOracles WitIn StmtOut outputOracles WitOut)
     (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles protocol))
@@ -189,7 +189,7 @@ abbrev OracleReduction.completeness
     (fun stmt wit => 𝒟[oracle.experiment (R.runOutcome stmt.1 stmt.2 wit)]) ε
 
 /-- `Reduction.completeness` with error `ε` implies it with any larger error. -/
-theorem Reduction.completeness_mono {ι : Type} {ambient : OracleSpec ι} {protocol : Protocol}
+theorem Reduction.completeness_mono {ι : Type} {ambient : OracleSpec ι} {protocol : ProtocolSpec}
     {StmtIn WitIn StmtOut WitOut : Type}
     {R : Reduction ambient protocol StmtIn WitIn StmtOut WitOut}
     {oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol)}
@@ -200,7 +200,7 @@ theorem Reduction.completeness_mono {ι : Type} {ambient : OracleSpec ι} {proto
 
 /-- `OracleReduction.completeness` with error `ε` implies it with any larger error. -/
 theorem OracleReduction.completeness_mono
-    {protocol : OracleProtocol} {StmtIn : Type} {inputOracles : OracleBundle} {WitIn : Type}
+    {protocol : OracleProtocolSpec} {StmtIn : Type} {inputOracles : OracleBundle} {WitIn : Type}
     {StmtOut : Type} {outputOracles : OracleBundle} {WitOut : Type}
     {R : OracleReduction protocol StmtIn inputOracles WitIn StmtOut outputOracles WitOut}
     {oracle : StatefulOracle unifSpec (challengeSpec oracleRoles protocol)}

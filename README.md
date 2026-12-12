@@ -65,7 +65,7 @@ does not by itself prove a theorem about the other.
 - The **interaction layer**, [`ArkLib/Interactive/`](ArkLib/Interactive/), represents
   a protocol as an interaction tree, built on the polynomial functors and interaction trees of
   [PolyFun](https://github.com/Verified-zkEVM/PolyFun). It avoids the legacy layer's limitations
-  and can express more protocols, in particular protocols whose shape depends on earlier
+  and can express more protocols, in particular protocols whose protocol spec depends on earlier
   messages. It is meant to replace the legacy layer.
 
 [ROADMAP.md](ROADMAP.md#priority-replace-the-legacy-layer) records what each layer formalizes and
@@ -73,7 +73,7 @@ how far the migration has progressed. [Current status](docs/design/00-current-st
 interaction layer's implemented interfaces and remaining gaps, and the
 [design documents](docs/design/README.md) specify it.
 
-The legacy layer has structural limits that the interaction layer removes: the protocol shape is
+The legacy layer has structural limits that the interaction layer removes: the protocol spec is
 fixed in advance, provers are round-indexed state machines composed with casts, oracles must be
 concrete data, and composition needs a bound from every oracle state. Two limits remain in part:
 the interaction layer's verifier also decides only after the interaction, and its verdict is also

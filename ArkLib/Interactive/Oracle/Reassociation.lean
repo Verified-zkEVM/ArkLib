@@ -91,7 +91,7 @@ namespace OracleVerifier
 
 section Transcripts
 
-variable {protocol : OracleProtocol} {StmtIn : Type}
+variable {protocol : OracleProtocolSpec} {StmtIn : Type}
   {StmtOut : Type} {inputOracles : OracleBundle}
   {outputOracles : OracleBundle}
 
@@ -112,15 +112,15 @@ def outputOn (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOrac
 end Transcripts
 
 variable {inputOracles : OracleBundle}
-  {protocol₁ : OracleProtocol} {protocol₂ : Path protocol₁ → OracleProtocol} {StmtIn : Type}
+  {protocol₁ : OracleProtocolSpec} {protocol₂ : Path protocol₁ → OracleProtocolSpec} {StmtIn : Type}
   {StmtOut : Type} {U : Type}
   {middle : OracleBundle}
   {outputOracles : OracleBundle}
 
 /-- The prefix path of an appended run, the prefix view with the prefix bundle data, and the suffix
 view at that path with the suffix oracle messages. -/
-abbrev SplitRun (inputOracles : OracleBundle) (protocol₁ : OracleProtocol)
-    (protocol₂ : Path protocol₁ → OracleProtocol) :=
+abbrev SplitRun (inputOracles : OracleBundle) (protocol₁ : OracleProtocolSpec)
+    (protocol₂ : Path protocol₁ → OracleProtocolSpec) :=
   (path₁ : Path protocol₁) ×
     ((view₁ : ViewTranscript protocol₁) × (pathBundle inputOracles protocol₁ view₁.path).Data) ×
     ((view₂ : ViewTranscript (protocol₂ path₁)) ×
@@ -399,7 +399,7 @@ end Helpers
 
 namespace OracleVerifier
 
-variable {protocol : OracleProtocol} {StmtIn : Type}
+variable {protocol : OracleProtocolSpec} {StmtIn : Type}
   {StmtOut : Type} {inputOracles : OracleBundle}
   {outputOracles : OracleBundle}
 
@@ -416,7 +416,8 @@ end OracleVerifier
 decision functions. -/
 theorem OracleVerifier.append_verify_congr
     {inputOracles : OracleBundle}
-    {protocol₁ : OracleProtocol} {protocol₂ : Path protocol₁ → OracleProtocol} {StmtIn : Type}
+    {protocol₁ : OracleProtocolSpec} {protocol₂ : Path protocol₁ → OracleProtocolSpec}
+    {StmtIn : Type}
     {StmtOut : Type} {U : Type}
     {middle : OracleBundle}
     {outputOracles : OracleBundle}
@@ -438,8 +439,9 @@ namespace OracleVerifier
 section Reassociation
 
 variable {inputOracles : OracleBundle}
-  {protocol₁ : OracleProtocol} {protocol₂ : Path protocol₁ → OracleProtocol}
-  {protocol₃ : (path₁ : Path protocol₁) → Path (protocol₂ path₁) → OracleProtocol} {StmtIn : Type}
+  {protocol₁ : OracleProtocolSpec} {protocol₂ : Path protocol₁ → OracleProtocolSpec}
+  {protocol₃ : (path₁ : Path protocol₁) → Path (protocol₂ path₁) → OracleProtocolSpec}
+  {StmtIn : Type}
   {StmtOut : Type} {U : Type}
   {W : Type}
   {middle : OracleBundle}

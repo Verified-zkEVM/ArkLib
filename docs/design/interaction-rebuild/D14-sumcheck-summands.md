@@ -1,12 +1,12 @@
-# D14. Summands of relative Sum-check, and the boundary with commitments
+# D14. Summands of Sum-check, and the boundary with commitments
 
 **Status:** Proposed: awaiting maintainer approval.
-**Implemented by:** #1731 (`Sumcheck.Relative.Summand`, the round and the
+**Implemented by:** #1731 (`Sumcheck.Summand`, the round and the
 chain over a summand, and their security theorems). A later branch replaced the stage chain by the
 Choreo loop `Summand.sumcheck` and added `checkedSumcheck`, `zeroCheckReduction` and
 `zeroCheck`.
 **Scope:** Replaces `ArkLib/ProofSystem/Sumcheck/Relative.lean` (#1719, [D13](D13-choreo.md)
-section 6) with the folder `ArkLib/ProofSystem/Sumcheck/Relative/`:
+section 6) with the folder `ArkLib/ProofSystem/Sumcheck/`:
 
 - `Basic.lean`: claims, input oracles, the round protocol and the honest round message, which do
   not depend on the summand (the contents of #1719 before its round, without its round check);
@@ -59,7 +59,7 @@ summands of section 6 and the step `drawEqPoint` that draws `τ` before Sum-chec
 
 ### 1. A summand is a polynomial computed from public data and oracle data
 
-`ArkLib/ProofSystem/Sumcheck/Relative/Summand.lean` defines:
+`ArkLib/ProofSystem/Sumcheck/Summand.lean` defines:
 
 ```lean
 structure Summand (R : Type) [CommSemiring R] [DecidableEq R] (deg : ℕ) : Type 1 where
@@ -108,7 +108,7 @@ left, written in the `protocol` notation of [D15](D15-protocol-notation.md):
 ```lean
 def round (k : ℕ) :
     Choreo.OracleScript (R × S.Stmt (k + 1)) (S.Oracle (k + 1)) (R × S.Stmt k) (S.Oracle k)
-      (roundProtocol R deg) :=
+      (roundProtocolSpec R deg) :=
   protocol
     input (t, x), oracles o
     prover sends g : Message R deg := roundMessage deg D (S.poly x o)
@@ -415,7 +415,7 @@ witnesses: `CodeSummand` (section 4) or a compiled argument (section 3).
 ### 6. Instances and follow-ups
 
 Items 1, 3 and 5 describe existing code where they name declarations in
-`ArkLib/ProofSystem/Sumcheck/Relative/`. The rest of this section is intended work.
+`ArkLib/ProofSystem/Sumcheck/`. The rest of this section is intended work.
 
 1. **The `eq`-weighted summand.** Zero-checks and Spartan weight a summand `G` of degree `degG` by
    `eq(τ, ·)`. Since the factor `1 − τ₀` needs subtraction, the weighted summand is defined over a
@@ -448,7 +448,7 @@ Items 1, 3 and 5 describe existing code where they name declarations in
    the other. A weighted summand over such a `D` therefore needs another weight or a deduplicated
    domain.
 2. **Spartan's first Sum-check.** Here `G = Az · Bz − Cz`, which the port defines as
-   `Spartan.residualSummand` in `ArkLib/ProofSystem/Spartan/Choreo/FirstSumcheck.lean`
+   `Spartan.residualSummand` in `ArkLib/ProofSystem/Spartan/FirstSumcheck.lean`
    ([D19](D19-spartan.md)). The oracles of `G` are the three matrix tables and the witness table
    (`Spartan.matrixOracle` and `Spartan.witnessOracle`). `Az`, `Bz` and `Cz` are not oracles. `G.poly` computes them by
    contracting the matrix tables with the assignment built from the public input and the witness,
@@ -490,7 +490,7 @@ Items 1, 3 and 5 describe existing code where they name declarations in
 4. **Spartan's handoff and second Sum-check.** This item describes how the first Sum-check hands
    its final claim to Spartan's second Sum-check. The blocks `Spartan.rowValues` and
    `Spartan.batch`, the summand `Spartan.batchedSummand` and the final check
-   `Spartan.batchedFinalEval` in `ArkLib/ProofSystem/Spartan/Choreo/` implement it, and
+   `Spartan.batchedFinalEval` in `ArkLib/ProofSystem/Spartan/` implement it, and
    [D19](D19-spartan.md) records them. The background files under `ArkLib/ProofSystem/Spartan/`
    that the item cites fix the mathematics. The new blocks import the retained ones:
    `Algebra/Realization`, `Batching/Relation`, and `Evaluation/Relation` through
@@ -620,7 +620,7 @@ Items 1, 3 and 5 describe existing code where they name declarations in
   summand-independent definitions keep their names in `Basic.lean`.
 - **Security for every summand.** A new summand proves `poly_fix` and gets completeness,
   round-by-round soundness and soundness from section 2.
-- **Tests.** `ArkLibTest/ProofSystem/Sumcheck/Relative.lean` runs the two-round loop over
+- **Tests.** `ArkLibTest/ProofSystem/Sumcheck/Summand.lean` runs the two-round loop over
   `oracleSummand`, over its `recordChallenges`, over a public summand whose statement is the
   polynomial, and over a mixed summand `s · f` with a public scale `s` and the oracle `f`. It
   checks that the final statement lists the challenges `[3, 5]` in the second case and is the
@@ -635,7 +635,7 @@ Items 1, 3 and 5 describe existing code where they name declarations in
 
 1. **Relation to `indexedVerifier`** (carried over from D13; closed). A PR of 2026-12-10 removed
    `indexedVerifier` with the rest of the old interaction-layer Sumcheck, so
-   the relative Sum-check needs no relation to it.
+   the Sum-check needs no relation to it.
 2. **The interface of `CodeSummand`** (section 4), to be fixed against Binary BaseFold or WHIR:
    the distance and radius of `Near` at each stage, the list bound, the form of the reflection
    theorem, and whether the language is existential or a promise.

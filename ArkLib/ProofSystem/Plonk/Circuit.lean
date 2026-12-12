@@ -152,14 +152,14 @@ prover update interpolates the wire table `honestWireTable ix x z`, and the bloc
 on it. -/
 def plonkCircuit :
     OracleScript (Fin ix.ℓ → F) OracleBundle.empty Unit OracleBundle.empty
-      (plonkProtocol ix) (Fin (ix.m - ix.ℓ) → F) Unit :=
+      (plonkProtocolSpec ix) (Fin (ix.m - ix.ℓ) → F) Unit :=
   fun x => .proverUpdate (fun z _ => pure (honestWireTable ix x z)) (plonk ix x)
 
 /-- **The circuit extractor.** On a full transcript `tr` with public input `x`, it decodes the
 circuit witness `circuitWitness ix x tr.1` from the wire table of round 1. It ignores the
 prover's output and draws no coins. -/
 def plonkCircuitExtractor :
-    Extractor.OracleStraightLine (plonkProtocol ix) ((Fin ix.ℓ → F) × OracleBundle.empty.Data)
+    Extractor.OracleStraightLine (plonkProtocolSpec ix) ((Fin ix.ℓ → F) × OracleBundle.empty.Data)
       (Fin (ix.m - ix.ℓ) → F) (fun _ => Unit) :=
   fun stmt tr _ => OptionT.mk (pure (some (circuitWitness ix stmt.1 tr.1)))
 
@@ -186,7 +186,7 @@ The proof maps the circuit relation into `wireRelation ix` with `honestWireTable
 errors are those of `plonk_completeness`. -/
 theorem plonk_completeness_circuit :
     (oracleReduction (plonkCircuit ix)).completeness
-      (.ofStateless ⟨uniformDraw (plonkProtocol ix)⟩)
+      (.ofStateless ⟨uniformDraw (plonkProtocolSpec ix)⟩)
       {q | circuitRelation ix q.1 q.2} Set.univ
       ((((3 * ix.N : ℕ) : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞) :=
   OracleReduction.completeness_mono
@@ -208,7 +208,7 @@ satisfying private assignment, the verifier accepts only after a bad challenge. 
 `plonk_rbrSoundness` for the same verifier and the same input language. -/
 theorem plonk_circuit_rbrSoundness :
     (oracleVerifier (plonkCircuit ix)).rbrSoundness {q | ∃ z, circuitRelation ix q z} Set.univ
-      ⟨uniformDraw (plonkProtocol ix)⟩ (plonkError ix) := by
+      ⟨uniformDraw (plonkProtocolSpec ix)⟩ (plonkError ix) := by
   rw [oracleVerifier_plonkCircuit, circuitLanguage_eq]
   exact plonk_rbrSoundness ix
 
@@ -218,7 +218,7 @@ every prover makes the verifier accept with probability at most `(7N - 3) / |F|`
 `plonk_soundness` for the same verifier and the same input language. -/
 theorem plonk_circuit_soundness :
     (oracleVerifier (plonkCircuit ix)).soundness
-      (.ofStateless ⟨uniformDraw (plonkProtocol ix)⟩)
+      (.ofStateless ⟨uniformDraw (plonkProtocolSpec ix)⟩)
       {q | ∃ z, circuitRelation ix q z} Set.univ
       ((((7 * ix.N - 3 : ℕ) : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞) := by
   rw [oracleVerifier_plonkCircuit, circuitLanguage_eq]
@@ -235,12 +235,12 @@ extracted wire table with `circuitWitness`, and `weakenInput` replaces the image
 `wireRelation ix` under the decoding with the circuit relation (`circuitRelation_circuitWitness`).
 Both keep the states, the step maps and the local bounds. -/
 theorem plonk_circuit_extractAlong :
-    ∃ K : KnowledgeStateFunction oracleRoles (plonkProtocol ix)
+    ∃ K : KnowledgeStateFunction oracleRoles (plonkProtocolSpec ix)
         ((Fin ix.ℓ → F) × OracleBundle.empty.Data) (fun _ _ => Unit)
         (fun _ => Fin (ix.m - ix.ℓ) → F) (circuitRelation ix)
         (fun stmt tr _ => (oracleVerifier (plonkCircuit ix)).validAcceptance stmt tr
           {out | out ∈ Set.univ}),
-      K.LocallyBoundedOfNodes ⟨uniformDraw (plonkProtocol ix)⟩ (plonkError ix) ∧
+      K.LocallyBoundedOfNodes ⟨uniformDraw (plonkProtocolSpec ix)⟩ (plonkError ix) ∧
       ∀ stmt tr, K.extractAlong stmt tr () = some (circuitWitness ix stmt.1 tr.1) := by
   obtain ⟨K, hK, hext⟩ := plonk_extractAlong ix
   have hin : ∀ stmt z, (∃ a, wireRelation ix (id stmt) a ∧ circuitWitness ix stmt.1 a = z) →
@@ -260,7 +260,7 @@ theorem plonk_circuit_extractAlong :
 extractor equation of `plonk_circuit_extractAlong`. -/
 theorem plonk_circuit_rbrKnowledgeSoundness :
     (oracleVerifier (plonkCircuit ix)).rbrKnowledgeSoundnessOfNodes (circuitRelation ix)
-      (fun _ _ out (_ : Unit) => out ∈ Set.univ) ⟨uniformDraw (plonkProtocol ix)⟩
+      (fun _ _ out (_ : Unit) => out ∈ Set.univ) ⟨uniformDraw (plonkProtocolSpec ix)⟩
       (plonkError ix) := by
   obtain ⟨K, hK, -⟩ := plonk_circuit_extractAlong ix
   exact (OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_nodes _ _ _ _ _).mpr ⟨K, hK⟩
@@ -273,7 +273,7 @@ prover and every public input, the probability that the verifier accepts but
 knowledge state function of `plonk_circuit_extractAlong`. -/
 theorem plonk_circuit_knowledgeSoundnessWith :
     (oracleVerifier (plonkCircuit ix)).classicalKnowledgeSoundnessWith
-      (.ofStateless ⟨uniformDraw (plonkProtocol ix)⟩)
+      (.ofStateless ⟨uniformDraw (plonkProtocolSpec ix)⟩)
       {q | circuitRelation ix q.1 q.2} plonkOutputRelation (plonkDecoder ix)
       (plonkCircuitExtractor ix)
       ((((7 * ix.N - 3 : ℕ) : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞) := by
@@ -286,7 +286,7 @@ theorem plonk_circuit_knowledgeSoundnessWith :
 `plonk_circuit_knowledgeSoundnessWith`. -/
 theorem plonk_circuit_knowledgeSoundness :
     (oracleVerifier (plonkCircuit ix)).classicalKnowledgeSoundness
-      (.ofStateless ⟨uniformDraw (plonkProtocol ix)⟩)
+      (.ofStateless ⟨uniformDraw (plonkProtocolSpec ix)⟩)
       {q | circuitRelation ix q.1 q.2} plonkOutputRelation (plonkDecoder ix)
       ((((7 * ix.N - 3 : ℕ) : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞) :=
   (OracleVerifier.classicalKnowledgeSoundness_iff _ _ _ _ _ _).mpr

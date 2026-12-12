@@ -99,7 +99,7 @@ abbrev StraightLineProgram {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P roleP
 /-- The straight-line extractor `E` returns, as a pure computation, the run of `program stmt tr`
 on its output witness, for every statement, transcript and pair of query logs. Such an extractor
 draws no coins, makes no queries and ignores the logs. -/
-def StraightLine.RealizedBy {ι : Type} {ambient : OracleSpec ι} {protocol : Protocol}
+def StraightLine.RealizedBy {ι : Type} {ambient : OracleSpec ι} {protocol : ProtocolSpec}
     {StmtIn WitIn : Type} {WitOut : Transcript protocol → Type} {ω : Type}
     (E : StraightLine ambient protocol StmtIn WitIn WitOut)
     (program : StraightLineProgram plainRoles protocol StmtIn WitIn WitOut ω) : Prop :=
@@ -109,7 +109,7 @@ def StraightLine.RealizedBy {ι : Type} {ambient : OracleSpec ι} {protocol : Pr
 /-- The straight-line oracle extractor `E` returns, as a pure computation, the run of
 `program stmt tr` on its output witness, for every statement and oracle transcript. Such an
 extractor draws no coins. -/
-def OracleStraightLine.RealizedBy {protocol : OracleProtocol} {StmtIn WitIn : Type}
+def OracleStraightLine.RealizedBy {protocol : OracleProtocolSpec} {StmtIn WitIn : Type}
     {WitOut : OracleTranscript protocol → Type} {ω : Type}
     (E : OracleStraightLine protocol StmtIn WitIn WitOut)
     (program : StraightLineProgram oracleRoles protocol StmtIn WitIn WitOut ω) : Prop :=
@@ -120,7 +120,7 @@ end Extractor
 section ClassicalPlain
 
 variable {ι κ : Type} {ambient : OracleSpec ι} {verifierSpec : OracleSpec κ}
-  {protocol : Protocol} {StmtIn WitIn : Type} {StmtOut DecodedWit : Type}
+  {protocol : ProtocolSpec} {StmtIn WitIn : Type} {StmtOut DecodedWit : Type}
   {ProverOut WitOut : Transcript protocol → Type} {Kind : Type}
 
 /-- **Knowledge soundness with a measured extractor.** The straight-line extractor `E` makes `V`
@@ -198,7 +198,7 @@ end ClassicalPlain
 
 namespace OracleVerifier
 
-variable {protocol : OracleProtocol} {StmtIn WitIn : Type} {StmtOut DecodedWit : Type}
+variable {protocol : OracleProtocolSpec} {StmtIn WitIn : Type} {StmtOut DecodedWit : Type}
   {inputOracles outputOracles : OracleBundle} {ProverOut WitOut : OracleTranscript protocol → Type}
   {Kind : Type}
 

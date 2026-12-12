@@ -302,19 +302,19 @@ in Core to apply to. The linked cursor types also select the complete correspond
 subtree, including its future, but they are not equations between removed decorations.
 
 Row 2 quantifies message and query universes independently. The old alias has the form
-`tree.OracleDecoration.{uOracle, uQuery}` for an arbitrary tree. Oracle positions in the
-interaction layer carry their interfaces, so the decoration of an arbitrary tree is read off the
-tree. [UniverseOracleDecoration][d-decoration] takes any
-`tree : OracleProtocol.{uProtocol, uQuery}` and a path and returns the tree's path family, and its
-example instantiates it at `.{0, 1}` on an arbitrary tree. `UniverseProtocol.{uProtocol, uQuery}`
-and `universeNode` add a constructed node. The small-node canary attaches an arbitrary
-`OracleInterface.{0, 1} Nat` to a real oracle position and checks the query type of its path
-family. It does not merely install the interface in the input bundle. The parent's
-[lifted_queries_by_move_contract][d-node-run] ran such a node until step 3 of the D2 migration,
-which pins the node-query universe of the verifier APIs at `0` and removed that test. The optional leaf parameter makes the message universe
-visible in the alias's domain, as in the parent `OracleProtocol`; it is an actual tree return type.
-Since step 5 of the D2 migration, `OracleProtocol`, `OraclePos` and `OracleInterface` have no
-universe parameters, and these tests check the same constructions in `Type`.
+`tree.OracleDecoration.{uOracle, uQuery}` for an arbitrary tree. Oracle positions in the interaction
+layer carry their interfaces, so the decoration of an arbitrary tree is read off the tree.
+[UniverseOracleDecoration][d-decoration] takes any `tree : OracleProtocol.{uProtocol, uQuery}` and a
+path and returns the tree's path family, and its example instantiates it at `.{0, 1}` on an
+arbitrary tree. `UniverseProtocol.{uProtocol, uQuery}` and `universeNode` add a constructed node.
+The small-node canary attaches an arbitrary `OracleInterface.{0, 1} Nat` to a real oracle position
+and checks the query type of its path family. It does not merely install the interface in the input
+bundle. The parent's [lifted_queries_by_move_contract][d-node-run] ran such a node until step 3 of
+the D2 migration, which pins the node-query universe of the verifier APIs at `0` and removed that
+test. The optional leaf parameter makes the message universe visible in the alias's domain, as in
+the parent `OracleProtocolSpec`; it is an actual tree return type. Since step 5 of the D2 migration,
+`OracleProtocolSpec`, `OraclePos` and `OracleInterface` have no universe parameters, and these tests
+check the same constructions in `Type`.
 
 ## MixedExample: 9 assertions
 
@@ -348,8 +348,8 @@ above identify their exact assertion targets. P1 excludes intermediate verifier 
 produced prover moves.
 
 Since step 5 of the D2 migration, `OraclePos`, `OraclePoly`, `oracleRoles`, `viewRoles` and
-`OracleProtocol` have no universe parameters: oracle payloads and their queries lie in `Type`. The
-oracle message bundle `oracleMessageBundle` and `pathBundle` take an `OracleProtocol`, and
+`OracleProtocolSpec` have no universe parameters: oracle payloads and their queries lie in `Type`.
+The oracle message bundle `oracleMessageBundle` and `pathBundle` take an `OracleProtocolSpec`, and
 `OracleBundle` keeps its queries, responses and data in `Type`. The earlier node-universe and
 input-data coupling entries are closed, as recorded in [implementation note 18][universes].
 

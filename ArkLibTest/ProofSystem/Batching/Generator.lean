@@ -10,7 +10,7 @@ import Mathlib.Algebra.Field.ZMod
 /-!
 # Generator batches over `ZMod 7`
 
-Two toy stages over `F = ZMod 7` have the shape of the generator batches of Spartan and of the
+Two toy stages over `F = ZMod 7` have the form of the generator batches of Spartan and of the
 Sum-check zero-check. Each is a `Choreo` script whose verifier draws one seed and outputs a claim
 that combines the input claims with the weights of a generator. The checks show that each stage is
 a generator batch (`Batching.IsGeneratorBatch`) and derive its round-by-round soundness from
@@ -60,7 +60,7 @@ def targetLanguage : Set (OracleVerifier.Output ((Fin 3 → F) × F) ValuesOracl
 
 /-- The verifier draws weights `ρ` and outputs the target `ρ ⬝ᵥ c` of the claimed values. -/
 def batchValues : OracleScript (Fin 3 → F) ValuesOracle ((Fin 3 → F) × F) ValuesOracle
-    (OracleProtocol.challenge (Fin 3 → F) OracleProtocol.done) :=
+    (OracleProtocolSpec.challenge (Fin 3 → F) OracleProtocolSpec.done) :=
   protocol
     input c, oracles t
     verifier sends challenge ρ : Fin 3 → F
@@ -80,7 +80,7 @@ theorem isGeneratorBatch_batchValues :
 /-- Round-by-round soundness of `batchValues`, with the exact error `1 / 7` of the independent
 generator at the seed. -/
 example : (oracleVerifier batchValues).rbrSoundness valuesLanguage targetLanguage
-    ⟨uniformDraw (OracleProtocol.challenge (Fin 3 → F) OracleProtocol.done)⟩
+    ⟨uniformDraw (OracleProtocolSpec.challenge (Fin 3 → F) OracleProtocolSpec.done)⟩
     (fun _ => 1 / Fintype.card F) :=
   isGeneratorBatch_batchValues.rbrSoundness fun v hv =>
     (prob_dotProduct_independentGenerator_eq_zero v hv).le
@@ -112,7 +112,7 @@ def eqWeightedLanguage : Set (OracleVerifier.Output (Fin 2 → F) TableOracle) :
 
 /-- The verifier draws a point `τ` and outputs it with the table. -/
 def drawPoint : OracleScript Unit TableOracle (Fin 2 → F) TableOracle
-    (OracleProtocol.challenge (Fin 2 → F) OracleProtocol.done) :=
+    (OracleProtocolSpec.challenge (Fin 2 → F) OracleProtocolSpec.done) :=
   protocol
     input (), oracles t
     verifier sends challenge τ : Fin 2 → F
@@ -126,13 +126,13 @@ theorem isGeneratorBatch_drawPoint :
 /-- Round-by-round soundness of `drawPoint`, with the error `2 / 7` of the eq generator at the
 seed. -/
 example : (oracleVerifier drawPoint).rbrSoundness vanishingLanguage eqWeightedLanguage
-    ⟨uniformDraw (OracleProtocol.challenge (Fin 2 → F) OracleProtocol.done)⟩
+    ⟨uniformDraw (OracleProtocolSpec.challenge (Fin 2 → F) OracleProtocolSpec.done)⟩
     (fun _ => (2 : ℝ≥0∞) / Fintype.card F) := by
   exact_mod_cast isGeneratorBatch_drawPoint.rbrSoundness prob_dotProduct_eqGenerator_eq_zero_le
 
 /-- The same, with the zero-evasion error of the eq generator, capped at one. -/
 example : (oracleVerifier drawPoint).rbrSoundness vanishingLanguage eqWeightedLanguage
-    ⟨uniformDraw (OracleProtocol.challenge (Fin 2 → F) OracleProtocol.done)⟩
+    ⟨uniformDraw (OracleProtocolSpec.challenge (Fin 2 → F) OracleProtocolSpec.done)⟩
     (fun _ => ENNReal.ofReal (cappedError (2 / Fintype.card F : NNReal))) :=
   isGeneratorBatch_drawPoint.rbrSoundness_of_isZeroEvading (isZeroEvadingGenerator_eqGenerator 2)
 

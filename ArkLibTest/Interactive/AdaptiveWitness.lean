@@ -17,7 +17,7 @@ namespace Interactive.AdaptiveWitnessTests
 open Interaction PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec MeasureTheory
 
 local notation "empty" => ([]ₒ : OracleSpec PEmpty)
-local notation "zero" => Protocol.done
+local notation "zero" => ProtocolSpec.done
 local notation "RunOutcome" => Outcome plainRoles zero (fun _ => Bool) Unit
 
 local instance : MeasurableSpace Unit := ⊤

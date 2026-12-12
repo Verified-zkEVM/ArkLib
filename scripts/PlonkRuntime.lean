@@ -54,11 +54,11 @@ def listCoins : QueryImpl unifSpec (StateM (List ℕ)) where
       pure ⟨c % (n + 1), Nat.mod_lt _ (Nat.succ_pos n)⟩
 
 /-- The honest run of `plonk ix` on the public input `x` and the wires `a`, as a computation over
-the uniform-selection oracle. The sampler `Choreo.uniformDraw (plonkProtocol ix)` draws the
+the uniform-selection oracle. The sampler `Choreo.uniformDraw (plonkProtocolSpec ix)` draws the
 challenges. -/
 def honestRun {F : Type} [Field F] [DecidableEq F] [SampleableType F] (ix : Index F)
     (x : Fin ix.ℓ → F) (a : Wires ix) :=
-  simulateQ (QueryImpl.id' unifSpec + QueryImpl.mk (Choreo.uniformDraw (plonkProtocol ix)))
+  simulateQ (QueryImpl.id' unifSpec + QueryImpl.mk (Choreo.uniformDraw (plonkProtocolSpec ix)))
     ((Choreo.oracleReduction (plonk ix)).runOutcome x () a)
 
 /-- Run `honestRun ix x a` with the challenges drawn from the numbers `coins`. -/

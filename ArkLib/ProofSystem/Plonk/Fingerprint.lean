@@ -68,7 +68,7 @@ with the wire table `a` as oracle, the verifier draws `(β, γ) : F × F`. The s
 and outputs the statement `(x, (β, γ))` with the wire table unchanged. -/
 def copyFingerprint :
     OracleScript (Fin ix.ℓ → F) (WireBundle ix) (FingerprintStmt ix) (WireBundle ix)
-      (OracleProtocol.challenge (F × F) .done) :=
+      (OracleProtocolSpec.challenge (F × F) .done) :=
   protocol
     input x, oracles a
     verifier sends challenge βγ : F × F
