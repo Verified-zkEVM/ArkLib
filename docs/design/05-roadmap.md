@@ -213,8 +213,9 @@ execution additionally needs intermediate-size and conversion-cost bounds.
 Current native clients are acceptance fixtures. The measured straight-line theorems
 (`Verifier.classicalKnowledgeSoundnessWithResources_of_rbrKnowledgeSoundness`, its oracle and
 Choreo forms) bound the stage programs by one common step bound per move. Two pieces are intended,
-not existing. An end-to-end measured theorem for FRI waits for FRI's interaction-layer
-round-by-round knowledge soundness and its stage programs. A measured form of
+not existing. An end-to-end measured theorem for FRI needs the measured instantiation of FRI's
+interaction-layer round-by-round knowledge soundness (`Fri.Choreo.fri_rbrKnowledgeSoundness`,
+which exists) and its stage programs. A measured form of
 `Choreo.srKnowledgeSoundness_of_rbrKnowledgeSoundness` needs a named plain image of the supplied
 oracle state function, with its local bound, and a lemma that transports `extractAlong` from the
 plain image to the oracle function at `p.ofPlainTranscript tr`. Today

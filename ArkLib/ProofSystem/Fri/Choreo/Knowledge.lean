@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2026 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Quang Dao
+Authors: Alexander Hicks, Quang Dao
 -/
 module
 
@@ -43,6 +43,9 @@ the code" replaced by "`p` is a close witness":
 
 * `Fri.Choreo.proximityLanguage_eq`: the language of `proximityRelation` is `proximityLanguage`.
 * `Fri.Choreo.prob_queryKnowledgeBad_le`: the query bound for knowledge soundness.
+* `Fri.Choreo.foldRound_knowledgeTerminal`, `Fri.Choreo.finalFold_knowledgeTerminal`,
+  `Fri.Choreo.queryRound_knowledgeTerminal`: the terminal condition of each round's bad-event
+  state function.
 * `Fri.Choreo.foldRound_rbrKnowledgeSoundness`, `Fri.Choreo.finalFold_rbrKnowledgeSoundness`,
   `Fri.Choreo.queryRound_rbrKnowledgeSoundness`: round-by-round knowledge soundness of each round.
 * `Fri.Choreo.fri_rbrKnowledgeSoundness`: round-by-round knowledge soundness of `fri`.
@@ -64,8 +67,11 @@ the code" replaced by "`p` is a close witness":
   "Differences from the papers"). For FRI the differences are: the endpoint conditions are one-way
   through the typed root and leaf maps, and the query round's leaf state can be true on a rejected
   transcript; each `δ` gets its own state function, and the input relation uses strict distance;
-  the maps carry no time bound, and only the interpolation step has an operation bound
-  (`extractPolynomial_interpolationCost_le`). D17, section 8.4 gives the mapping.
+  the maps carry no time bound. The query round's leaf algorithm `extractPolynomial` has an
+  operation bound as a measured program (`profileArithmetic_extractProgram_le` in
+  `ExtractionCost.lean`), but the state functions of this module do not carry it.
+  `MeasuredKnowledge.lean` names a state function for `fri` with a guarded leaf and gives it
+  stage programs within an explicit operation budget. D17, section 8.4 gives the mapping.
 
 ## References
 
@@ -229,18 +235,17 @@ theorem prob_queryKnowledgeBad_le (x : FinalStatement F k × (Fin (k + 1) → F 
 
 /-! ### The rounds -/
 
-/-- **Round-by-round knowledge soundness of fold round `i`**, from `boundaryRelation i` to
-`boundaryRelation (i + 1)`, with the uniform sampler and error `foldingError i`. The extractor
-keeps the polynomial. A close polynomial after the round is close before it, since the input word
-is unchanged, and a bad fold after the round is a bad fold before it or the round's own bad
-challenge (`foldBadEvents`). -/
-theorem foldRound_rbrKnowledgeSoundness (i : Fin k) :
-    (oracleVerifier (foldRound s i)).rbrKnowledgeSoundnessOfNodes
-      (boundaryRelation ω s d θ δ i.castSucc) (fun _ _ => boundaryRelation ω s d θ δ i.succ)
-      ⟨uniformDraw (foldProtocol F)⟩ (fun _ => foldingError (ω := ω) s d θ i.castSucc) := by
-  refine oracleVerifier_rbrKnowledgeSoundness_of_badEvents _ _ _ _ _ (foldBadEvents ω s d θ i)
-    (fun _ _ p => p) (fun _ => ⟨prob_foldBad_le ω s d θ i.castSucc _, fun _ _ _ => trivial⟩)
-    fun x tr p _ hout => ?_
+omit [SampleableType F] in
+/-- **The terminal condition of fold round `i`.** If the output of the round satisfies
+`boundaryRelation (i + 1)` at a polynomial `p`, then `p` satisfies `boundaryRelation i` at the
+input, or the round's challenge is bad (`foldBadEvents`). A close polynomial after the round is
+close before it, since the input word is unchanged, and a bad fold after the round is a bad fold
+before it or the round's own bad challenge. -/
+theorem foldRound_knowledgeTerminal (i : Fin k) (x : (Fin i → F) × (Fin (i + 1) → F → F))
+    (tr : OracleTranscript (foldProtocol F)) (p : CPolynomial F)
+    (hout : boundaryRelation ω s d θ δ i.succ
+      (((foldRound s i x.1).eval x.2 tr).2.1, ((foldRound s i x.1).eval x.2 tr).2.2) p) :
+    boundaryRelation ω s d θ δ i.castSucc x p ∨ (foldBadEvents ω s d θ i x).Occurs tr := by
   obtain ⟨α, w⟩ := x
   obtain ⟨β, g, ⟨⟩⟩ := tr
   change ProximityWitness ω s d δ (Fin.snoc (α := fun _ => F → F) w g 0) p ∨
@@ -257,18 +262,27 @@ theorem foldRound_rbrKnowledgeSoundness (i : Fin k) :
       rw [Fin.snoc_castSucc, Fin.snoc_castSucc] at hj
       exact .inl (.inr ⟨j, hj⟩)
 
-/-- **Round-by-round knowledge soundness of the final fold**, from `boundaryRelation k` to
-`finalRelation`, with the uniform sampler and error `foldingError k`. The extractor keeps the
-polynomial. When the degree check passes, the output relation gives a close polynomial, a bad fold
-before the round, or the round's own bad challenge (`finalBadEvents`). -/
-theorem finalFold_rbrKnowledgeSoundness :
-    (oracleVerifier (finalFold s d)).rbrKnowledgeSoundnessOfNodes
-      (boundaryRelation ω s d θ δ (Fin.last k)) (fun _ _ => finalRelation ω s d θ δ)
-      ⟨uniformDraw (finalProtocol F)⟩ (fun _ => foldingError (ω := ω) s d θ (Fin.last k)) := by
-  refine oracleVerifier_rbrKnowledgeSoundness_of_badEvents _ _ _ _ _ (finalBadEvents ω s d θ)
-    (fun _ _ p => p)
-    (fun _ => ⟨prob_foldBad_le ω s d θ (Fin.last k) _, fun _ _ _ => trivial⟩)
-    fun x tr p hchecks hout => ?_
+/-- **Round-by-round knowledge soundness of fold round `i`**, from `boundaryRelation i` to
+`boundaryRelation (i + 1)`, with the uniform sampler and error `foldingError i`. The extractor
+keeps the polynomial, and `foldRound_knowledgeTerminal` gives the terminal condition. -/
+theorem foldRound_rbrKnowledgeSoundness (i : Fin k) :
+    (oracleVerifier (foldRound s i)).rbrKnowledgeSoundnessOfNodes
+      (boundaryRelation ω s d θ δ i.castSucc) (fun _ _ => boundaryRelation ω s d θ δ i.succ)
+      ⟨uniformDraw (foldProtocol F)⟩ (fun _ => foldingError (ω := ω) s d θ i.castSucc) :=
+  oracleVerifier_rbrKnowledgeSoundness_of_badEvents _ _ _ _ _ (foldBadEvents ω s d θ i)
+    (fun _ _ p => p) (fun _ => ⟨prob_foldBad_le ω s d θ i.castSucc _, fun _ _ _ => trivial⟩)
+    fun x tr p _ hout => foldRound_knowledgeTerminal ω s d θ δ i x tr p hout
+
+omit [SampleableType F] in
+/-- **The terminal condition of the final fold.** If the degree check passes and the output
+satisfies `finalRelation` at a polynomial `p`, then `p` satisfies `boundaryRelation k` at the input,
+or the round's challenge is bad (`finalBadEvents`). -/
+theorem finalFold_knowledgeTerminal (x : (Fin k → F) × (Fin (k + 1) → F → F))
+    (tr : OracleTranscript (finalProtocol F)) (p : CPolynomial F)
+    (hchecks : ∀ chk ∈ ((finalFold s d x.1).eval x.2 tr).1, chk.holds = true)
+    (hout : finalRelation ω s d θ δ
+      (((finalFold s d x.1).eval x.2 tr).2.1, ((finalFold s d x.1).eval x.2 tr).2.2) p) :
+    boundaryRelation ω s d θ δ (Fin.last k) x p ∨ (finalBadEvents ω s d θ x).Occurs tr := by
   obtain ⟨α, w⟩ := x
   obtain ⟨β, q, ⟨⟩⟩ := tr
   rw [eval_finalFold] at hchecks hout
@@ -285,6 +299,36 @@ theorem finalFold_rbrKnowledgeSoundness :
       exact .inl (.inr ⟨j, hj⟩)
   · exact absurd (by simpa using hchecks _ List.mem_cons_self) hdeg
 
+/-- **Round-by-round knowledge soundness of the final fold**, from `boundaryRelation k` to
+`finalRelation`, with the uniform sampler and error `foldingError k`. The extractor keeps the
+polynomial, and `finalFold_knowledgeTerminal` gives the terminal condition. -/
+theorem finalFold_rbrKnowledgeSoundness :
+    (oracleVerifier (finalFold s d)).rbrKnowledgeSoundnessOfNodes
+      (boundaryRelation ω s d θ δ (Fin.last k)) (fun _ _ => finalRelation ω s d θ δ)
+      ⟨uniformDraw (finalProtocol F)⟩ (fun _ => foldingError (ω := ω) s d θ (Fin.last k)) :=
+  oracleVerifier_rbrKnowledgeSoundness_of_badEvents _ _ _ _ _ (finalBadEvents ω s d θ)
+    (fun _ _ p => p)
+    (fun _ => ⟨prob_foldBad_le ω s d θ (Fin.last k) _, fun _ _ _ => trivial⟩)
+    fun x tr p hchecks hout => finalFold_knowledgeTerminal ω s d θ δ x tr p hchecks hout
+
+omit [SampleableType F] in
+/-- **The terminal condition of the query round.** If every fold check passes, then
+`finalRelation` holds at the extracted polynomial `extractPolynomial`, or the query vector is bad
+(`queryKnowledgeBadEvents`). -/
+theorem queryRound_knowledgeTerminal (x : FinalStatement F k × (Fin (k + 1) → F → F))
+    (tr : OracleTranscript (queryProtocol n l))
+    (hchecks : ∀ chk ∈ ((queryRound ω s hs l x.1).eval x.2 tr).1, chk.holds = true) :
+    finalRelation ω s d θ δ x (extractPolynomial ω s hs d x.2 x.1.1 x.1.2) ∨
+      (queryKnowledgeBadEvents ω s hs d l θ δ x).Occurs tr := by
+  by_cases hrel : finalRelation ω s d θ δ x (extractPolynomial ω s hs d x.2 x.1.1 x.1.2)
+  · exact .inl hrel
+  obtain ⟨⟨α, q⟩, w⟩ := x
+  obtain ⟨zs, ⟨⟩⟩ := tr
+  rw [eval_queryRound] at hchecks
+  refine .inr (.inl ⟨fun m i => ?_, hrel⟩)
+  simpa using hchecks _ (List.mem_flatMap.mpr ⟨m, List.mem_finRange m,
+    List.mem_map.mpr ⟨i, List.mem_finRange i, rfl⟩⟩)
+
 omit [SampleableType F] in
 /-- **Round-by-round knowledge soundness of the query round**, from `finalRelation` to any output
 relation `relOut`, with the uniform sampler and error `ENNReal.ofReal (1 - min θ δ) ^ l`. This is
@@ -297,20 +341,12 @@ theorem queryRound_rbrKnowledgeSoundness {WitOut : Type}
       Prop) :
     (oracleVerifier (queryRound ω s hs l)).rbrKnowledgeSoundnessOfNodes
       (finalRelation ω s d θ δ) (fun _ _ => relOut) ⟨uniformDraw (queryProtocol n l)⟩
-      (fun _ => ENNReal.ofReal (1 - min θ δ) ^ l) := by
-  refine oracleVerifier_rbrKnowledgeSoundness_of_badEvents _ _ _ _ _
+      (fun _ => ENNReal.ofReal (1 - min θ δ) ^ l) :=
+  oracleVerifier_rbrKnowledgeSoundness_of_badEvents _ _ _ _ _
     (queryKnowledgeBadEvents ω s hs d l θ δ)
     (fun x _ _ => extractPolynomial ω s hs d x.2 x.1.1 x.1.2)
     (fun x => ⟨prob_queryKnowledgeBad_le ω s hs d l θ δ x, fun _ _ => trivial⟩)
-    fun x tr _ hchecks _ => ?_
-  by_cases hrel : finalRelation ω s d θ δ x (extractPolynomial ω s hs d x.2 x.1.1 x.1.2)
-  · exact .inl hrel
-  obtain ⟨⟨α, q⟩, w⟩ := x
-  obtain ⟨zs, ⟨⟩⟩ := tr
-  rw [eval_queryRound] at hchecks
-  refine .inr (.inl ⟨fun m i => ?_, hrel⟩)
-  simpa using hchecks _ (List.mem_flatMap.mpr ⟨m, List.mem_finRange m,
-    List.mem_map.mpr ⟨i, List.mem_finRange i, rfl⟩⟩)
+    fun x tr _ hchecks _ => queryRound_knowledgeTerminal ω s hs d l θ δ x tr hchecks
 
 /-! ### The whole protocol -/
 
