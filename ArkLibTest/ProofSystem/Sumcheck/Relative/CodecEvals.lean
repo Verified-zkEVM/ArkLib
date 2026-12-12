@@ -25,9 +25,10 @@ over `ZMod 7` on the round polynomial `g = 3 + 5X + X²`. Its values are `g(0) =
 * **`evalsOmit` omitting a later value, with a rule point outside the nodes.** At the nodes
   `(0, ∞, 1)` with the value at `∞` omitted, the prover sends `(3, 2)`. The rule `g(2) = t` has
   weight `2` on the value at `∞`, the claim is `g(2) = 3`, and the verifier recovers `g`.
-* **Failure of `Determines` at zero weight** (D21 section 4.3). Over `ZMod 5` at the nodes `(0, 1, ∞)` with
-  `deg = 2`, Gruen's rule at `α = 1` puts weight `0` on the omitted value at `0`. With the claim
-  `1` and both sent values `0`, the decoder returns `0`, and the check `g(1) = 1` fails.
+* **Failure of `Determines` at zero weight** (D21 section 4.3). Over `ZMod 5` at the nodes
+  `(0, 1, ∞)` with `deg = 2`, Gruen's rule at `α = 1` puts weight `0` on the omitted value at `0`.
+  With the claim `1` and both sent values `0`, the decoder returns `0`, and the check `g(1) = 1`
+  fails.
 * **The protocol.** The honest prover of the two-round loop of
   `ArkLibTest/ProofSystem/Sumcheck/Relative.lean`, on `f = 1 + 2x₀ + 3x₁ + x₀x₁` with sum `1` over
   `{0, 1}²`, runs with `evals` at `(0, ∞)` and with `evalsOmit` at `(0, 1)` omitting the value at
