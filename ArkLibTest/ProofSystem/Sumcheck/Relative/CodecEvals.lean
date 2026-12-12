@@ -22,7 +22,10 @@ over `ZMod 7` on the round polynomial `g = 3 + 5X + X²`. Its values are `g(0) =
   the nodes `(0, 1, ∞)` with the value at `0` omitted, the prover sends `(2, 1)`. The claim is
   `−3 · 3 + 4 · 2 = 6`, the weight on `g(0)` is `1 − α = 4`, and the verifier recovers
   `g(0) = (6 − 4 · 2) / 4 = 3`.
-* **Where `Determines` fails** (D21 section 4.3). Over `ZMod 5` at the nodes `(0, 1, ∞)` with
+* **`evalsOmit` omitting a later value, with a rule point outside the nodes.** At the nodes
+  `(0, ∞, 1)` with the value at `∞` omitted, the prover sends `(3, 2)`. The rule `g(2) = t` has
+  weight `2` on the value at `∞`, the claim is `g(2) = 3`, and the verifier recovers `g`.
+* **Failure of `Determines` at zero weight** (D21 section 4.3). Over `ZMod 5` at the nodes `(0, 1, ∞)` with
   `deg = 2`, Gruen's rule at `α = 1` puts weight `0` on the omitted value at `0`. With the claim
   `1` and both sent values `0`, the decoder returns `0`, and the check `g(1) = 1` fails.
 * **The protocol.** The honest prover of the two-round loop of
@@ -32,12 +35,13 @@ over `ZMod 7` on the round polynomial `g = 3 + 5X + X²`. Its values are `g(0) =
 
 ## Main definitions
 
-* `g`, `nodes012`, `nodes01Infty`, `gruen`: the round polynomial, the nodes and Gruen's rule.
+* `g`, `nodes012`, `nodes01Infty`, `nodes0Infty1`, `gruen`: the round polynomial, the nodes and
+  Gruen's rule.
 * `S`, `f`, `runLoop`: the protocol checks.
 
 ## Main results
 
-* `injective_nodes012`, `injective_nodes01Infty`: the nodes are distinct.
+* `injective_nodes012`, `injective_nodes01Infty`, `injective_nodes0Infty1`: the nodes are distinct.
 * `nodeWeight_gruen_one`: over `ZMod 5`, Gruen's rule at `α = 1` puts weight `0` on the value at
   `0`, and an `example` concludes that `evalsOmit` does not determine it.
 * The `example`s after the protocol runs instantiate completeness of the loop with both codecs,
@@ -154,7 +158,29 @@ theorem injective_nodes01Infty : Function.Injective nodes01Infty := by decide
   ρ.apply g == 6 && ρ.nodeWeight nodes01Infty 0 == 1 - 4 && ρ.nodeWeight nodes01Infty 2 == 0 &&
     v 0 == 2 && v 1 == 1 && sameCoeffs h g && ρ.apply h == 6
 
-/-! ### Where `Determines` fails -/
+/-! ### `evalsOmit` omitting a later value -/
+
+/-- The nodes `(0, ∞, 1)`, with `∞` at index `1`. -/
+def nodes0Infty1 : Fin 3 → Node F := ![.pt 0, .infty, .pt 1]
+
+/-- The nodes `(0, ∞, 1)` are distinct. -/
+theorem injective_nodes0Infty1 : Function.Injective nodes0Infty1 := by decide
+
+-- At `(0, ∞, 1)` with the value at `∞` (index `1`) omitted, the prover sends `(g(0), g(1)) =
+-- (3, 2)`. The rule `g(2) = t` evaluates at a point outside the nodes. The basis polynomial of
+-- the omitted value is `X (X − 1)`, and its weight is its value `2 · 1 = 2` at `2`. The claim is
+-- `g(2) = 3`, and the verifier recovers the coefficients `(3, 5, 1)` of `g`.
+/-- info: true -/
+#guard_msgs in
+#eval
+  let ρ := Rule.grid (![2] : Fin 1 → F)
+  let C := Codec.evalsOmit nodes0Infty1 1
+  let v := C.encode g
+  let h := C.decode ρ 3 v
+  ρ.apply g == 3 && ρ.nodeWeight nodes0Infty1 1 == 2 && v 0 == 3 && v 1 == 2 &&
+    sameCoeffs h g && ρ.apply h == 3
+
+/-! ### Failure of `Determines` at zero weight -/
 
 section Determines
 
