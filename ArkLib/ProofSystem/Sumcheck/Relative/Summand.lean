@@ -77,8 +77,6 @@ each challenge and soundness with error `k * deg / |R|` over `k` rounds.
   `r`, the constant summand is the summand before the fixes evaluated at `r`.
 * `Sumcheck.Relative.Summand.IsFixInvariant.eqWeighted`: an invariant of `G` is an invariant of
   `G.eqWeighted`.
-* `Sumcheck.Relative.Summand.eval_poly_fixStmts_fixOracles`: after every variable is fixed to
-  `r`, the constant summand is the input summand at `r`.
 * `Sumcheck.Relative.Summand.mem_mul_language`: a claim about `S₁.mul S₂` holds exactly when the
   product of the two summands sums to the target.
 * `Sumcheck.Relative.Summand.mem_eqWeighted_language`: a claim `((t, (g, c, τ)), o)` about
