@@ -350,15 +350,17 @@ through the passive append `OracleVerifier.append` (record D5).
   `OracleVerifier.comapInputs` and `OracleVerifier.mapOutputs` remain. `comapInputs_run` gives
   the same run after the bundle queries are answered from the supplied data. It does not bound
   the source queries that the routing issues, which needs a separate statement.
-- `StageChain.protocolSpec`, `StageChain.draw` and `StageChain.run` are the composed protocol
-  spec, the combined draws and the core run `OracleVerifier.run` of the composed verifier with the
+- `StageChain.protocolSpec`, `StageChain.draw` and `StageChain.run` are the composed protocol spec,
+  the combined draws and the core run `OracleVerifier.run` of the composed verifier with the
   challenges answered by the draws. `StageChain.verifier_cons` and `StageChain.draw_cons` state that
-  a chain with a first stage composes by `OracleVerifier.append` and `combineDraw`. `StageChain.run_cons` states that its run is
-  the run of the binary append of the first stage and the composed rest.
-  `OracleVerifier.run_append` splits that run into both interactions and both decisions.
+  a chain with a first stage composes by `OracleVerifier.append` and `combineDraw`.
+  `StageChain.run_cons` states that its run is the run of the binary append of the first stage and
+  the composed rest. `OracleVerifier.run_append` splits that run into both interactions and both
+  decisions.
 - The decision laws are `StageChain.verifyWith_nil` (no stages accept the input statement, and
-  `StageChain.outputData_nil` forwards the input data), `StageChain.verifyWith_one` (one stage decides as
-  that stage) and `StageChain.verifyWith_cons_of_reject` (a rejecting first decision rejects).
+  `StageChain.outputData_nil` forwards the input data), `StageChain.verifyWith_one` (one stage
+  decides as that stage) and `StageChain.verifyWith_cons_of_reject` (a rejecting first decision
+  rejects).
 - The chain laws derive a property of the composed decision from one hypothesis per stage
   boundary. The predicates may differ in type at every boundary and may depend on the paths up to
   it (`StageChain.Boundaries`). There are three chain laws:

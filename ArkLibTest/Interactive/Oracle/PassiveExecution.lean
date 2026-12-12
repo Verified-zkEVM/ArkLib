@@ -40,19 +40,19 @@ def noOutputMap (In : OracleBundle) : OracleMap In noOutputs where
   law _ q := q.1.elim
 
 /-- A public `Bool`, a pair oracle, a challenge, and a final pair oracle. -/
-def protocol : OracleProtocolSpec :=
+def protocolSpec : OracleProtocolSpec :=
   .liftBind (.message Bool) (fun _ =>
     .liftBind (.oracle (Nat × Nat) firstInterface) (fun _ =>
       .liftBind (.challenge Nat) (fun _ => pairSend)))
 
-/-- The decision bundle on a path of `protocol`. -/
+/-- The decision bundle on a path of `protocolSpec`. -/
 abbrev pathData (announced : Bool) :=
-  pathBundle inputs protocol ⟨announced, ⟨⟩, ⟨⟩, ⟨⟩, ⟨⟩⟩
+  pathBundle inputs protocolSpec ⟨announced, ⟨⟩, ⟨⟩, ⟨⟩, ⟨⟩⟩
 
 /-- The decision reads the first sent oracle, the input and the final sent oracle. It accepts the
 latest answer plus the challenge if the challenge is the input plus the first answer and the prover
 announced `true`, and decides 0 on `false`. -/
-def verifier : OracleVerifier protocol Unit Nat inputs noOutputs where
+def verifier : OracleVerifier protocolSpec Unit Nat inputs noOutputs where
   verify _ v := by
     rcases v with ⟨announced, ⟨⟩, challenge, ⟨⟩, ⟨⟩⟩
     change OptionT (OracleComp (pathData announced).spec) Nat
@@ -63,11 +63,11 @@ def verifier : OracleVerifier protocol Unit Nat inputs noOutputs where
       let challenge : Nat := challenge
       pure (if challenge = old + sent then
         some (if show Bool from announced then latest + challenge else 0) else none)
-  outputMap _ v := noOutputMap (pathBundle inputs protocol v.path)
+  outputMap _ v := noOutputMap (pathBundle inputs protocolSpec v.path)
 
 /-- The prover announces `true`, requests 1, sends `(11, hidden)`, receives the challenge,
 requests 4, sends `(challenge + 1, 99)`, and keeps `(777, hidden)` as private output. -/
-def prover (hidden : Nat) : OracleProverStrategy unifSpec protocol (fun _ => Nat × Nat) :=
+def prover (hidden : Nat) : OracleProverStrategy unifSpec protocolSpec (fun _ => Nat × Nat) :=
   pure ⟨true, do
     let _ ← request 1
     pure ⟨(11, hidden), pure fun (challenge : Nat) => do
@@ -75,7 +75,7 @@ def prover (hidden : Nat) : OracleProverStrategy unifSpec protocol (fun _ => Nat
       pure ⟨(challenge + 1, 99), pure (777, hidden)⟩⟩⟩
 
 /-- Record each request tag and answer it with itself; answer the only challenge with `draw`. -/
-def logger (draw : Nat) : QueryImpl (unifSpec + challengeSpec oracleRoles protocol)
+def logger (draw : Nat) : QueryImpl (unifSpec + challengeSpec oracleRoles protocolSpec)
     (StateM (List Nat)) where
   toFun
   | .inl tag => do modify (· ++ [tag]); pure (Fin.last tag)
@@ -85,9 +85,9 @@ def logger (draw : Nat) : QueryImpl (unifSpec + challengeSpec oracleRoles protoc
   | .inr ⟨.inr ⟨_, .inr ⟨_, .inr ⟨_, .inl _⟩⟩⟩, h⟩ => nomatch h
   | .inr ⟨.inr ⟨_, .inr ⟨_, .inr ⟨_, .inr ⟨_, n⟩⟩⟩⟩, _⟩ => n.elim
 
-/-- Name and answer of each decision log entry on a path of `protocol`. -/
-def describe (path : Path protocol) :
-    QueryLog (pathBundle inputs protocol path).spec → List (String × Nat) := by
+/-- Name and answer of each decision log entry on a path of `protocolSpec`. -/
+def describe (path : Path protocolSpec) :
+    QueryLog (pathBundle inputs protocolSpec path).spec → List (String × Nat) := by
   rcases path with ⟨announced, ⟨⟩, ⟨⟩, ⟨⟩, ⟨⟩⟩
   exact List.map fun
     | ⟨.inl ⟨_, _⟩, a⟩ => ("input", show Nat from a)
@@ -100,8 +100,8 @@ def observed (hidden : Nat) :=
   (simulateQ (logger 18) (verifier.run () seven (prover hidden))).run []
 
 /-- The verifier's view of the run's transcript, with the verdict. -/
-def publicResult (hidden : Nat) : ViewTranscript protocol × Option Nat :=
-  (toView protocol (observed hidden).1.1, (observed hidden).1.2.2.map Prod.fst)
+def publicResult (hidden : Nat) : ViewTranscript protocolSpec × Option Nat :=
+  (toView protocolSpec (observed hidden).1.1, (observed hidden).1.2.2.map Prod.fst)
 
 -- ExecutionExample 1, restated: the old-layer verifier computes its challenge 7 + 11 by querying.
 -- Challenges are sampled, and the sampler draws 18. The decision checks it against the queried
@@ -162,17 +162,17 @@ example : OracleVerifier pairSend Unit Nat inputs noOutputs where
 -- decision's bundle queries are answered from the input and this run's oracle messages.
 example (hidden : Nat) :
     verifier.run () seven (prover hidden) = (do
-      let ⟨tr, out, _⟩ ← Interaction.TwoParty.Lens.run protocol
+      let ⟨tr, out, _⟩ ← Interaction.TwoParty.Lens.run protocolSpec
         ((prover hidden).simulate
-          ⟨fun q => liftM ((unifSpec + challengeSpec oracleRoles protocol).query (.inl q))⟩)
-        (sampler oracleRoles protocol (fun c =>
-          liftM ((unifSpec + challengeSpec oracleRoles protocol).query (.inr c))))
-      let view := toView protocol tr
+          ⟨fun q => liftM ((unifSpec + challengeSpec oracleRoles protocolSpec).query (.inl q))⟩)
+        (sampler oracleRoles protocolSpec (fun c =>
+          liftM ((unifSpec + challengeSpec oracleRoles protocolSpec).query (.inr c))))
+      let view := toView protocolSpec tr
       let verdict : Option Nat := simulateQ
-        ((pathBundle inputs protocol view.path).answer (seven, viewMessages protocol tr))
+        ((pathBundle inputs protocolSpec view.path).answer (seven, viewMessages protocolSpec tr))
         (verifier.verify () view).run
       pure ⟨tr, out, verdict.map fun t => (t,
-        (verifier.outputMap () view).f (seven, viewMessages protocol tr))⟩) :=
+        (verifier.outputMap () view).f (seven, viewMessages protocolSpec tr))⟩) :=
   rfl
 
 run_cmd do

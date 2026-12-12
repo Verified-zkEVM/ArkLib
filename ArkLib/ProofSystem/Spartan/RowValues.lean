@@ -56,7 +56,8 @@ is round-by-round sound with this error (`Batching.IsGeneratorBatch.rbrSoundness
 * `Spartan.isGeneratorBatch_batch`: `batch` is a generator batch for the independent generator,
   with error vector the difference between the claimed and the true row values.
 * `Spartan.prob_batchedValue_eq`: for two different vectors, the batched values agree with
-  probability exactly `1 / |R|` (Spartan, Lemma 5.1).
+  probability exactly `1 / |R|`. This sharpens Spartan, Lemma 5.1, which gives `1 / |R|` as an
+  upper bound.
 * `Spartan.batch_perfectlyComplete`, `Spartan.batch_rbrSoundness`: `batch` is perfectly complete
   and round-by-round sound with error `1 / |R|`.
 
@@ -283,11 +284,12 @@ theorem isGeneratorBatch_batch {R : Type} [CommRing R] [DecidableEq R] {pp : Pub
   simp only [CoreDefinitions.independentGenerator, dotProduct, Pi.sub_apply, mul_sub,
     Finset.sum_sub_distrib, h, sub_self]
 
-/-- **The batching probability** (Spartan, Lemma 5.1). For two different vectors `u ≠ v` of row
-values, uniform coefficients `ρ` give the same batched value with probability exactly `1 / |R|`,
-when `R` is a finite field. The two batched values agree exactly when `ρ ⬝ᵥ (v - u) = 0`
-(`batchedValue_eq_sum`), and the independent generator fails at the nonzero vector `v - u` with
-this probability (`CoreDefinitions.prob_dotProduct_independentGenerator_eq_zero`). -/
+/-- **The batching probability**, a sharpening of Spartan, Lemma 5.1. For two different vectors
+`u ≠ v` of row values, uniform coefficients `ρ` give the same batched value with probability
+exactly `1 / |R|`, when `R` is a finite field. The paper states `1 / |R|` as an upper bound. The
+two batched values agree exactly when `ρ ⬝ᵥ (v - u) = 0` (`batchedValue_eq_sum`), and the
+independent generator fails at the nonzero vector `v - u` with this probability
+(`CoreDefinitions.prob_dotProduct_independentGenerator_eq_zero`). -/
 theorem prob_batchedValue_eq {R : Type} [Field R] [Fintype R] [SampleableType R]
     {u v : R1CS.MatrixIdx → R} (h : v ≠ u) :
     Pr{let ρ ← $ᵗ (R1CS.MatrixIdx → R)}[batchedValue ρ u = batchedValue ρ v] =

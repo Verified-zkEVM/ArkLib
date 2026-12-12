@@ -96,7 +96,7 @@ example : ¬ judgement.valid output (obs true false) := by
 
 namespace Branch
 
-private abbrev protocol : ProtocolSpec := .message Bool fun _ => .done
+private abbrev protocolSpec : ProtocolSpec := .message Bool fun _ => .done
 
 /-- The statement of a branch: `Unit` after `true`, `Empty` after `false`. -/
 private abbrev BranchTarget : Bool → Type
@@ -106,32 +106,33 @@ private abbrev BranchTarget : Bool → Type
 /-- The output statement: a Boolean tagging a statement of its branch. -/
 private abbrev Target := (b : Bool) × BranchTarget b
 
-private def branchVerifier : Verifier emptySpec protocol Unit Target where
+private def branchVerifier : Verifier emptySpec protocolSpec Unit Target where
   verify _ v := match v.path with
     | ⟨true, _⟩ => pure ⟨true, ()⟩
     | ⟨false, _⟩ => failure
 
-private abbrev Payload (_ : Unit) (_ : Path protocol) := Unit
+private abbrev Payload (_ : Unit) (_ : Path protocolSpec) := Unit
 
-private def choose (b : Bool) : SRProver emptySpec Unit protocol Payload :=
+private def choose (b : Bool) : SRProver emptySpec Unit protocolSpec Payload :=
   pure ⟨(), ⟨b, ()⟩, ()⟩
 
-private instance : IsEmpty (ChallengeNode plainRoles protocol) := by
+private instance : IsEmpty (ChallengeNode plainRoles protocolSpec) := by
   constructor
   rintro ⟨node, h⟩
   rcases node with ⟨⟩ | ⟨_, rest⟩
   · contradiction
   · nomatch rest
 
-private instance : DecidableEq (ChallengeNode plainRoles protocol) := fun q => isEmptyElim q
+private instance : DecidableEq (ChallengeNode plainRoles protocolSpec) := fun q => isEmptyElim q
 
-private instance (q : ChallengeNode plainRoles protocol) :
-    SampleableType (challengeSpec plainRoles protocol q) := isEmptyElim q
+private instance (q : ChallengeNode plainRoles protocolSpec) :
+    SampleableType (challengeSpec plainRoles protocolSpec q) := isEmptyElim q
 
-private abbrev counts (_ : (unifSpec + (emptySpec + keyedChallengeSpec Unit protocol)).Domain) :=
+private abbrev counts
+    (_ : (unifSpec + (emptySpec + keyedChallengeSpec Unit protocolSpec)).Domain) :=
   True
 
-private abbrev Record := SROutcome emptySpec Unit protocol Payload Target
+private abbrev Record := SROutcome emptySpec Unit protocolSpec Payload Target
 
 private instance : MeasurableSpace Record := ⊤
 
@@ -147,8 +148,8 @@ private def claim (obs : Record) : Option Target :=
   | ⟨true, _⟩ => some ⟨true, ()⟩
   | ⟨false, _⟩ => none
 
-private def branchDecode (_ : Unit) (path : Path protocol)
-    (_ : TranscriptAt plainRoles protocol path) (_ : Target)
+private def branchDecode (_ : Unit) (path : Path protocolSpec)
+    (_ : TranscriptAt plainRoles protocolSpec path) (_ : Target)
     (w : Payload () path) : Option Unit := some w
 
 private def branchJudgement := SROutcome.outputJudgement claim branchDecode
@@ -166,7 +167,7 @@ example : observed <$>
 example : (fun obs : Record => (obs.path.1, obs.verdict.map Sigma.fst)) <$>
     srGame branchVerifier (bounded true).val = pure (true, some true) := rfl
 
-example (E : SRExtractor emptySpec Unit protocol Unit Payload)
+example (E : SRExtractor emptySpec Unit protocolSpec Unit Payload)
     (h : branchVerifier.srKnowledgeSoundnessWith world counts input branchOutput claim
       branchDecode (fun _ _ _ w => w) E 0 0) :
     branchVerifier.srKnowledgeSoundness world counts input branchOutput claim branchDecode
@@ -177,35 +178,36 @@ end Branch
 
 namespace Coin
 
-private abbrev protocol : ProtocolSpec := .challenge Bool .done
+private abbrev protocolSpec : ProtocolSpec := .challenge Bool .done
 
-private instance : DecidableEq (ChallengeNode plainRoles protocol) := by
+private instance : DecidableEq (ChallengeNode plainRoles protocolSpec) := by
   rintro ⟨(_ | ⟨_, tail⟩), _⟩ ⟨(_ | ⟨_, other⟩), _⟩
   · exact isTrue rfl
   · exact other.elim
   · exact tail.elim
   · exact tail.elim
 
-private instance (q : ChallengeNode plainRoles protocol) :
-    SampleableType (challengeSpec plainRoles protocol q) :=
+private instance (q : ChallengeNode plainRoles protocolSpec) :
+    SampleableType (challengeSpec plainRoles protocolSpec q) :=
   match q with
   | ⟨.inl _, _⟩ => inferInstanceAs (SampleableType Bool)
   | ⟨.inr ⟨_, tail⟩, _⟩ => tail.elim
 
-private abbrev counts (_ : (unifSpec + (emptySpec + keyedChallengeSpec Unit protocol)).Domain) :=
+private abbrev counts
+    (_ : (unifSpec + (emptySpec + keyedChallengeSpec Unit protocolSpec)).Domain) :=
   True
 
-private abbrev Payload (_ : Unit) (_ : Path protocol) := Bool
+private abbrev Payload (_ : Unit) (_ : Path protocolSpec) := Bool
 
-private abbrev Record := SROutcome emptySpec Unit protocol Payload Unit
+private abbrev Record := SROutcome emptySpec Unit protocolSpec Payload Unit
 
-private def accept : Verifier emptySpec protocol Unit Unit where
+private def accept : Verifier emptySpec protocolSpec Unit Unit where
   verify _ _ := pure ()
 
 private def output : Set (Unit × Bool) := {x | x.2 = true}
 
-private def decode (_ : Unit) (path : Path protocol)
-    (view : TranscriptAt plainRoles protocol path) (_ : Unit) (payload : Bool) : Option Bool :=
+private def decode (_ : Unit) (path : Path protocolSpec)
+    (view : TranscriptAt plainRoles protocolSpec path) (_ : Unit) (payload : Bool) : Option Bool :=
   some (Bool.xor payload view.val.1)
 
 private def judgement := SROutcome.outputJudgement (SROutcome.verdict : Record → _) decode
@@ -219,16 +221,16 @@ private theorem valid_iff (payload challenge : Bool) :
   cases payload <;> cases challenge <;>
     simp [judgement, OutputJudgement.valid, SROutcome.outputJudgement, obs, decode, output]
 
-private def prover (payload : Bool) : SRProver emptySpec Unit protocol Payload :=
+private def prover (payload : Bool) : SRProver emptySpec Unit protocolSpec Payload :=
   pure ⟨(), ⟨(), ()⟩, payload⟩
 
 private def failExtract :
-    SRExtractor emptySpec Unit protocol Unit (fun _ _ => Unit) :=
+    SRExtractor emptySpec Unit protocolSpec Unit (fun _ _ => Unit) :=
   .ofDeterministic fun _ _ _ => none
 
 private abbrev Result := Unit × Record × Option Unit
 
-private def game (adv : SRProver emptySpec Unit protocol Payload) : ProbComp Result :=
+private def game (adv : SRProver emptySpec Unit protocolSpec Payload) : ProbComp Result :=
   (world.prod (.cached _)).experiment
     (srExtractionGame accept decode (fun _ _ _ _ => ()) failExtract adv)
 
@@ -242,7 +244,7 @@ private theorem game_eq (payload : Bool) :
   change Fin 2 at answer
   fin_cases answer <;> rfl
 
-private def returnBit : SRExtractor emptySpec Unit protocol Bool Payload where
+private def returnBit : SRExtractor emptySpec Unit protocolSpec Bool Payload where
   extract _ _ _ bit _ _ := OptionT.mk (pure (some bit))
 
 /-- With payload `false`, extraction returns the challenge from the same completion. -/
@@ -271,7 +273,7 @@ example (ε : ℝ≥0∞) :
       decode (fun _ _ _ _ => ()) failExtract 0 ε ↔ 1 / 2 ≤ ε := by
   let : MeasurableSpace Result := ⊤
   have hbad : MeasurableSet {z : Result | bad z} := MeasurableSpace.measurableSet_top
-  have hmeasure (adv : SRProver emptySpec Unit protocol Payload) :
+  have hmeasure (adv : SRProver emptySpec Unit protocolSpec Payload) :
       𝒟[game adv] {z | bad z} = Pr{let z ← game adv}[bad z] :=
     (prEvent_eq_evalDist _ _ (measurableSet_setOfPred.mp hbad)).symm
   constructor
@@ -293,26 +295,26 @@ example (ε : ℝ≥0∞) :
       have hq := ((isQueryBoundP_query_bind_iff counts q next 0).mp hbound).1
       exact hq.elim (fun h => (h trivial).elim) (fun h => (Nat.lt_irrefl 0 h).elim)
 
-private def challenge (tr : Transcript protocol) : Bool := tr.1
+private def challenge (tr : Transcript protocolSpec) : Bool := tr.1
 
-private def acceptTrue : Verifier emptySpec protocol Unit Unit where
+private def acceptTrue : Verifier emptySpec protocolSpec Unit Unit where
   verify _ tr := OptionT.mk (pure (if challenge tr = true then some () else none))
 
-private abbrev Witness (_ : Unit) (tr : Transcript protocol) :=
+private abbrev Witness (_ : Unit) (tr : Transcript protocolSpec) :=
   { _u : Unit // challenge tr = true }
 
-private def decodeRBR (stmt : Unit) (tr : Transcript protocol) (_ : Unit) :
+private def decodeRBR (stmt : Unit) (tr : Transcript protocolSpec) (_ : Unit) :
     Option (Witness stmt tr) :=
   if h : challenge tr = true then some ⟨(), h⟩ else none
 
 private abbrev unitRelation : Set (Unit × Unit) := Set.univ
 
-private def relOut (stmt : Unit) (tr : Transcript protocol) (_ : Unit)
+private def relOut (stmt : Unit) (tr : Transcript protocolSpec) (_ : Unit)
     (_ : Witness stmt tr) : Prop := True
 
 private theorem rbr :
     acceptTrue.rbrKnowledgeSoundnessOfNodes world.impl (fun stmt wit => (stmt, wit) ∈ unitRelation)
-      relOut (challengeQueryImpl plainRoles protocol) (fun _ => 0) := by
+      relOut (challengeQueryImpl plainRoles protocolSpec) (fun _ => 0) := by
   refine ⟨{
     Witness := fun _ {_} _ _ => Unit
     toFun := fun _ {_} _ _ _ => True

@@ -484,8 +484,9 @@ states this shape once and proves its soundness once.
     (`uniformDraw_batchProtocolSpec`) and applies `IsGeneratorBatch.rbrSoundness` with the bound
     `prob_dotProduct_independentGenerator_eq_zero`. The stage-specific proof
     `Spartan.prob_batchedValue_eq_le` is replaced by the corollary `Spartan.prob_batchedValue_eq`
-    (Lemma 5.1 of Spartan, the exact probability `1 / |R|`), proved from the independent
-    generator's bound. `Spartan.Batching.independent_batch_collision_eq_inv_card` is removed.
+    (the exact probability `1 / |R|`, a sharpening of Spartan's Lemma 5.1, which states it as an
+    upper bound), proved from the independent generator's bound.
+    `Spartan.Batching.independent_batch_collision_eq_inv_card` is removed.
   - `Sumcheck.Summand.isGeneratorBatch_drawEqPoint`: `drawEqPoint` with `eqGenerator R k`, error
     vector the values of the summand on the cube. The bridge
     `mem_eqWeighted_language_iff_dotProduct_eqGenerator` reads the output claim as the batch
