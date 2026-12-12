@@ -27,52 +27,52 @@ variable {ι : Type} {ambient : OracleSpec.{0, 0} ι} {Data : Type} {I : OracleI
 variable (FC : FunctionalCommitment ambient Data I)
 
 /-- The prover sends a query and claimed answer before each opening. -/
-def chain : ℕ → Protocol
+def chainProtocolSpec : ℕ → ProtocolSpec
   | 0 => .pure ()
   | k + 1 => .liftBind (.message ((q : I.Query) × I.spec q)) fun qr =>
-      (FC.openSpec qr.1).append fun _ => chain k
+      (FC.openProtocolSpec qr.1).append fun _ => chainProtocolSpec k
 
 /-- The adversary chooses a commitment and one prover for the entire chain. -/
 abbrev JointAdversary (L : ℕ) :=
   FC.PP → OracleComp (unifSpec + ambient)
-    (FC.Cm × Prover plainRoles (unifSpec + ambient) (FC.chain L) (fun _ => PUnit))
+    (FC.Cm × Prover plainRoles (unifSpec + ambient) (FC.chainProtocolSpec L) (fun _ => PUnit))
 
 namespace JointBinding
 
 /-- The sampler draws a value for each challenge occurrence in the protocol. -/
-abbrev Draw (s : Protocol) :=
+abbrev Draw (s : ProtocolSpec) :=
   (c : ChallengeNode plainRoles s) → OracleComp (unifSpec + ambient) (challengeSpec plainRoles s c)
 
 /-- The opening sampler uses the game's private coins. -/
 abbrev openingDraw (chal : FC.ChallengeSampler) (q : I.Query) :
-    Draw (ambient := ambient) (FC.openSpec q) :=
+    Draw (ambient := ambient) (FC.openProtocolSpec q) :=
   fun c => liftComp (chal q c) (unifSpec + ambient)
 
 /-- The chain uses the sampler for the query sent at each claim node. -/
 def chainDraw (chal : FC.ChallengeSampler) :
-    (L : ℕ) → Draw (ambient := ambient) (FC.chain L)
+    (L : ℕ) → Draw (ambient := ambient) (FC.chainProtocolSpec L)
   | 0, c => c.val.elim
   | _ + 1, ⟨.inl _, h⟩ => nomatch h
   | k + 1, ⟨.inr ⟨qr, c⟩, h⟩ =>
-    combineDraw plainRoles (FC.openSpec qr.1) (fun _ => FC.chain k)
+    combineDraw plainRoles (FC.openProtocolSpec qr.1) (fun _ => FC.chainProtocolSpec k)
       (openingDraw FC chal qr.1) (fun _ => chainDraw chal k) ⟨c, h⟩
 
 /-- Each completed opening records the claim and its protocol transcript. -/
 abbrev Opening :=
-  (qr : (q : I.Query) × I.spec q) × Transcript plainRoles (FC.openSpec qr.1)
+  (qr : (q : I.Query) × I.spec q) × Transcript plainRoles (FC.openProtocolSpec qr.1)
 
 /-- The claim messages and opening transcripts partition the chain transcript in index order. -/
-def openings : (L : ℕ) → Transcript plainRoles (FC.chain L) → Fin L → Opening FC
+def openings : (L : ℕ) → Transcript plainRoles (FC.chainProtocolSpec L) → Fin L → Opening FC
   | 0, _ => Fin.elim0
   | k + 1, ⟨qr, tr⟩ =>
-    let parts := Transcript.split (FC.openSpec qr.1) (fun _ => FC.chain k) tr
+    let parts := Transcript.split (FC.openProtocolSpec qr.1) (fun _ => FC.chainProtocolSpec k) tr
     Fin.cons ⟨qr, parts.1⟩ (openings k parts.2)
 
 /-- The joint prover runs once and supplies the transcript of every opening. -/
 def collect (chal : FC.ChallengeSampler) (L : ℕ)
-    (P : Prover plainRoles (unifSpec + ambient) (FC.chain L) (fun _ => PUnit)) :
+    (P : Prover plainRoles (unifSpec + ambient) (FC.chainProtocolSpec L) (fun _ => PUnit)) :
     OracleComp (unifSpec + ambient) (Fin L → Opening FC) :=
-  (fun r => openings FC L r.1) <$> TwoParty.Lens.run (FC.chain L) P
+  (fun r => openings FC L r.1) <$> TwoParty.Lens.run (FC.chainProtocolSpec L) P
     (sampler plainRoles _ (chainDraw FC chal L))
 
 /-- The verifier checks a single recorded opening. -/
@@ -120,10 +120,10 @@ def FunctionBinding {σ : Type} (init : ProbComp σ) (impl : QueryImpl ambient (
 
 /-- The prover follows a list of claims and opening strategies fixed in advance. -/
 def JointBinding.fixedProver : (L : ℕ) → (Fin L → FC.Claim) →
-    Prover plainRoles (unifSpec + ambient) (FC.chain L) (fun _ => PUnit)
+    Prover plainRoles (unifSpec + ambient) (FC.chainProtocolSpec L) (fun _ => PUnit)
   | 0, _ => pure ⟨⟩
   | k + 1, cs => pure ⟨⟨(cs 0).1, (cs 0).2.1⟩,
-      Prover.append (s₁ := FC.openSpec (cs 0).1) (s₂ := fun _ => FC.chain k)
+      Prover.append (s₁ := FC.openProtocolSpec (cs 0).1) (s₂ := fun _ => FC.chainProtocolSpec k)
         (Out := fun _ => PUnit) (cs 0).2.2 fun _ _ =>
           pure (fixedProver k fun i => cs i.succ)⟩
 
@@ -135,20 +135,20 @@ def FixedClaimAdversary.toJoint {L : ℕ} (A : FC.FixedClaimAdversary L) : FC.Jo
 namespace JointBinding
 
 private abbrev openingRun (chal : FC.ChallengeSampler) (c : FC.Claim) :=
-  TwoParty.Lens.run (FC.openSpec c.1) c.2.2 (sampler plainRoles _ (openingDraw FC chal c.1))
+  TwoParty.Lens.run (FC.openProtocolSpec c.1) c.2.2 (sampler plainRoles _ (openingDraw FC chal c.1))
 
-private abbrev recorded (c : FC.Claim) (tr : Transcript plainRoles (FC.openSpec c.1)) :
+private abbrev recorded (c : FC.Claim) (tr : Transcript plainRoles (FC.openProtocolSpec c.1)) :
     Opening FC := ⟨⟨c.1, c.2.1⟩, tr⟩
 
 private theorem run_fixedProver_bind {β : Type} (chal : FC.ChallengeSampler) :
     ∀ (L : ℕ) (cs : Fin L → FC.Claim)
       (g : (Fin L → Opening FC) → OracleComp (unifSpec + ambient) β),
-    (TwoParty.Lens.run (FC.chain L) (fixedProver FC L cs)
+    (TwoParty.Lens.run (FC.chainProtocolSpec L) (fixedProver FC L cs)
       (sampler plainRoles _ (chainDraw FC chal L)) >>= fun r => g (openings FC L r.1)) =
     (piMOfFn L (fun i => openingRun FC chal (cs i)) >>= fun runs =>
       g (fun i => recorded FC (cs i) (runs i).1))
   | 0, cs, g => by
-    simp only [chain, fixedProver, piMOfFn, LawfulMonad.pure_bind]
+    simp only [chainProtocolSpec, fixedProver, piMOfFn, LawfulMonad.pure_bind]
     erw [TwoParty.Lens.run_done]
     change (pure PUnit.unit >>= fun _ => (pure () : OracleComp (unifSpec + ambient) Unit) >>=
       fun _ => pure _) >>= _ = _
@@ -158,11 +158,11 @@ private theorem run_fixedProver_bind {β : Type} (chal : FC.ChallengeSampler) :
     exact i.elim0
   | k + 1, cs, g => by
     refine (run_sampler_sender (roles := plainRoles) (a := .message ((q : I.Query) × I.spec q))
-      (next := fun qr => (FC.openSpec qr.1).append fun _ => FC.chain k)
+      (next := fun qr => (FC.openProtocolSpec qr.1).append fun _ => FC.chainProtocolSpec k)
       rfl _ _ _).trans ?_
     simp only [fixedProver]
     change (TwoParty.Lens.run _
-      (Prover.append (s₁ := FC.openSpec (cs 0).1) (s₂ := fun _ => FC.chain k)
+      (Prover.append (s₁ := FC.openProtocolSpec (cs 0).1) (s₂ := fun _ => FC.chainProtocolSpec k)
         (Out := fun _ => PUnit) (cs 0).2.2 (fun _ _ => pure (fixedProver FC k fun i => cs i.succ)))
       (sampler plainRoles _ (combineDraw plainRoles _ _ (openingDraw FC chal (cs 0).1)
         (fun _ => chainDraw FC chal k))) >>= _) = _
@@ -209,7 +209,7 @@ variable {m : Type → Type} [Monad m]
 
 /-- The replay prover sends the recorded messages of an opening with no challenge nodes. -/
 def replayOpening :
-    (s : Protocol) → IsEmpty (ChallengeNode plainRoles s) → Transcript plainRoles s →
+    (s : ProtocolSpec) → IsEmpty (ChallengeNode plainRoles s) → Transcript plainRoles s →
       Focal plainRoles m s (fun _ => PUnit)
   | .pure _, _, _ => pure ⟨⟩
   | .liftBind (.message _) next, h, ⟨x, tr⟩ =>
@@ -217,7 +217,7 @@ def replayOpening :
   | .liftBind (.challenge _) _, h, _ => (h.false ⟨.inl ⟨⟩, rfl⟩).elim
 
 /-- The runner recovers the recorded transcript without oracle calls. -/
-private theorem run_replayOpening [LawfulMonad m] (s : Protocol)
+private theorem run_replayOpening [LawfulMonad m] (s : ProtocolSpec)
     (h : IsEmpty (ChallengeNode plainRoles s)) (tr : Transcript plainRoles s)
     (draw : (c : ChallengeNode plainRoles s) → m (challengeSpec plainRoles s c)) :
     TwoParty.Lens.run s (replayOpening s h tr) (sampler plainRoles s draw) =
@@ -246,7 +246,7 @@ end JointBinding
 
 /-- An opening has no challenges when its sampler has no node at which it can draw.
 This includes every branch the prover can select by sending a message. -/
-def NoOpeningChallenges : Prop := ∀ q, IsEmpty (ChallengeNode plainRoles (FC.openSpec q))
+def NoOpeningChallenges : Prop := ∀ q, IsEmpty (ChallengeNode plainRoles (FC.openProtocolSpec q))
 
 namespace JointBinding
 

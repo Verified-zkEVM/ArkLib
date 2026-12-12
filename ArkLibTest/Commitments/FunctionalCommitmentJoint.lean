@@ -29,7 +29,7 @@ private theorem game_zero (A : FC.JointAdversary 0) :
       let _ ← terminal
       return noConsistentData (I := I) (L := 0) Fin.elim0) := by
   simp only [functionBindingGame, JointBinding.collect, JointBinding.checkOpenings,
-    chain, sampler, samplerEnd, TwoParty.Lens.PureEnd.toStrategy,
+    chainProtocolSpec, sampler, samplerEnd, TwoParty.Lens.PureEnd.toStrategy,
     bind_map_left, LawfulMonad.pure_bind, Fin.mOfFn_zero]
   refine bind_congr fun pp => bind_congr fun ⟨cm, terminal⟩ => ?_
   erw [TwoParty.Lens.run_done]
@@ -72,7 +72,7 @@ end EmptyChain
   spec _ := Bool
   answer d _ := d
 
-private def challengeOpening : Protocol :=
+private def challengeOpeningProtocolSpec : ProtocolSpec :=
   .liftBind (.challenge Bool) (fun _ => .pure ())
 
 private def scheme : FunctionalCommitment (OracleSpec.emptySpec.{0, 0}) Bool boolInterface where
@@ -81,7 +81,7 @@ private def scheme : FunctionalCommitment (OracleSpec.emptySpec.{0, 0}) Bool boo
   Aux := Unit
   setup := pure ()
   commit _ _ := pure ((), ())
-  openSpec _ := challengeOpening
+  openProtocolSpec _ := challengeOpeningProtocolSpec
   prover _ _ _ _ _ _ := pure fun _ => pure ⟨⟩
   verifier _ := ⟨fun _ _ _ => pure ⟨⟩⟩
 
