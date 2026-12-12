@@ -733,6 +733,7 @@ public import ArkLib.Data.Polynomial.Bivariate
 public import ArkLib.Data.Polynomial.BivariateFactorDegrees
 public import ArkLib.Data.Polynomial.ClassicalWronskian
 public import ArkLib.Data.Polynomial.CosetChunks
+public import ArkLib.Data.Polynomial.CyclicAccumulator
 public import ArkLib.Data.Polynomial.Differential.BaseChange
 public import ArkLib.Data.Polynomial.Differential.Basic
 public import ArkLib.Data.Polynomial.Differential.ChainWitness
@@ -771,6 +772,7 @@ public import ArkLib.Data.Polynomial.Differential.TotalJetDegreeCount
 public import ArkLib.Data.Polynomial.Differential.Types
 public import ArkLib.Data.Polynomial.Differential.WitnessCount
 public import ArkLib.Data.Polynomial.DivisorReconstruction
+public import ArkLib.Data.Polynomial.EvaluationDomain
 public import ArkLib.Data.Polynomial.FiniteDomainQuotient
 public import ArkLib.Data.Polynomial.FoldedWronskian
 public import ArkLib.Data.Polynomial.FoldingPolynomial
@@ -820,6 +822,7 @@ public import ArkLib.Interactive.Choreo.AttachWitness
 public import ArkLib.Interactive.Choreo.Basic
 public import ArkLib.Interactive.Choreo.BindLaws
 public import ArkLib.Interactive.Choreo.Completeness
+public import ArkLib.Interactive.Choreo.CompletenessError
 public import ArkLib.Interactive.Choreo.Composition
 public import ArkLib.Interactive.Choreo.Context
 public import ArkLib.Interactive.Choreo.Draw
@@ -1222,7 +1225,6 @@ public import ArkLib.ProofSystem.Plonk.GrandProduct.Completeness
 public import ArkLib.ProofSystem.Plonk.GrandProduct.Data
 public import ArkLib.ProofSystem.Plonk.GrandProduct.Reduction
 public import ArkLib.ProofSystem.Plonk.GrandProduct.Security
-public import ArkLib.ProofSystem.Plonk.Quotient.Data
 public import ArkLib.ProofSystem.Plonk.Quotient.Reduction
 public import ArkLib.ProofSystem.Plonk.Relation.Basic
 public import ArkLib.ProofSystem.Plonk.Relation.PermutationFingerprint
@@ -1294,6 +1296,9 @@ public import ArkLib.ProofSystem.Sumcheck.Impl.IndexedProjection
 public import ArkLib.ProofSystem.Sumcheck.Impl.Representation
 public import ArkLib.ProofSystem.Sumcheck.Relative.Basic
 public import ArkLib.ProofSystem.Sumcheck.Relative.Checked
+public import ArkLib.ProofSystem.Sumcheck.Relative.Codec
+public import ArkLib.ProofSystem.Sumcheck.Relative.CodecLoop
+public import ArkLib.ProofSystem.Sumcheck.Relative.CodecRound
 public import ArkLib.ProofSystem.Sumcheck.Relative.FinalEval
 public import ArkLib.ProofSystem.Sumcheck.Relative.Loop
 public import ArkLib.ProofSystem.Sumcheck.Relative.Round

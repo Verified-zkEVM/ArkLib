@@ -6,7 +6,6 @@ Authors: Quang Dao
 module
 
 public import ArkLib.ProofSystem.Plonk.Batch.Reduction
-public import ArkLib.ProofSystem.Plonk.Quotient.Data
 public import ArkLib.OracleReduction.LiftContext.Purity
 
 /-! # Plonk quotient, evaluation and terminal check
@@ -29,13 +28,9 @@ local instance : ∀ i, OracleInterface (QuotientZeroTest.OStmtOut i) :=
 variable {F : Type} [Field F] [DecidableEq F] {n : ℕ}
   (ω : F) (hω : IsPrimitiveRoot ω n) (hn : 2 ≤ n)
 
-/-- The row-domain vanishing polynomial is evaluated by powering. -/
-def domain : QuotientZeroTest.Domain F where
-  points := Batch.points ω hω
-  evalNodal z := z ^ n - 1
-  evalNodal_eq z := by
-    rw [nodal_eq ω hω (by omega)]
-    simp
+/-- The row domain, which evaluates its vanishing polynomial by powering. -/
+def domain : FiniteDomainQuotient.Domain F :=
+  FiniteDomainQuotient.rootsOfUnityDomain ω hω (by omega)
 
 /-- Quotient first, then one uniform evaluation challenge. -/
 abbrev pSpec := QuotientZeroTest.pSpec F (domain ω hω hn) (GrandProduct.residualDegree n)
@@ -134,7 +129,7 @@ instance lensComplete :
       (relOut (F := F) (n := n)) QuotientZeroTest.relOut
       ((QuotientZeroTest.oracleReduction F (domain ω hω hn) (GrandProduct.residualDegree n)
         oSpec).toReduction.compatContext (contextLens (F := F) (n := n)).toLens.toContext) where
-  proj_complete _ _ h := (Batch.vanishes_iff_zeroOn ω hω _).mp h
+  proj_complete _ _ h := ((EvaluationDomain.primitiveRoot ω hω).vanishes_iff_zeroOn _).mp h
   lift_complete _ _ _ _ _ _ _ := trivial
 
 instance lensKnowledgeSound : Extractor.Lens.IsKnowledgeSound
@@ -146,7 +141,8 @@ instance lensKnowledgeSound : Extractor.Lens.IsKnowledgeSound
     (fun _ _ => True)
     ⟨(statementLens (F := F) (n := n)).toLens, inverseWitness (F := F) (n := n)⟩ where
   proj_knowledgeSound _ _ _ _ _ := Or.inl trivial
-  lift_knowledgeSound _ _ _ _ h := (Batch.vanishes_iff_zeroOn ω hω _).mpr h
+  lift_knowledgeSound _ _ _ _ h :=
+    ((EvaluationDomain.primitiveRoot ω hω).vanishes_iff_zeroOn _).mpr h
 
 variable {σ : Type} (init : ProbComp σ) (impl : QueryImpl oSpec (StateT σ ProbComp))
 
@@ -186,8 +182,8 @@ theorem oracleVerifier_rbrKnowledgeSoundnessWith :
       (fun _ => (GrandProduct.residualDegree n : ℝ≥0) / Fintype.card F) := by
   apply OracleVerifier.liftContext_rbrKnowledgeSoundnessWith
   apply QuotientZeroTest.oracleVerifier_rbrKnowledgeSoundnessWith
-  change (Batch.points ω hω).card ≤ GrandProduct.residualDegree n
-  rw [points_card]
+  change (rootsOfUnityPoints ω hω).card ≤ GrandProduct.residualDegree n
+  rw [EvaluationDomain.card_points]
   unfold GrandProduct.residualDegree
   omega
 

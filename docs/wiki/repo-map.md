@@ -71,7 +71,12 @@ home_page/            site assets and assembled website root
   `verifier`, `oracleVerifier`, and `oracleAccepts` (`Public.lean`), step-by-step choreographies
   and their verifier projections through `toPublic` (`Basic.lean`), prover and reduction projections with joint execution
   (`Projection.lean`), and oracle-bundle erasure (`Erase.lean`). `Choreo/Composition.lean` adds
-  sequential composition (`bindPath`, `bind`) and `toOracleMode`. `Legacy/` embeds legacy protocol
+  sequential composition (`bindPath`, `bind`) and `toOracleMode`. `Choreo/Completeness.lean`
+  composes perfect completeness. `Choreo/CompletenessError.lean` states completeness outside bad
+  events at the challenges (`CompleteOutside`), composes it, and bounds the completeness error by
+  the bad events' probabilities. Those bounds (`BadEventTree.Bounded`) are taken under the chosen
+  sampler, and a client proves them on every prefix with no earlier bad event, including prefixes
+  of probability zero. `Legacy/` embeds legacy protocol
   specifications
   ([legacy embedding](../design/interaction-layer/legacy-embedding.md)), including the oracle
   tree of appended specifications (`Legacy/OracleAppend.lean`) and pure challenge slots
@@ -202,12 +207,21 @@ home_page/            site assets and assembled website root
   occurrence assignments, with public-occurrence coverage for reconstruction.
   `Plonk/Relation/Prepared.lean` prepends public equality rows, decodes private witnesses, and
   separates their baked-in constants into cleared selectors and an explicit public-input term.
-  `Plonk/Encoding/Domain.lean` supplies injective evaluation nodes and disjoint coset labels.
+  `Plonk/Encoding/Domain.lean` supplies disjoint coset labels over an evaluation domain.
   `Plonk/Encoding/Basic.lean` identifies occurrence columns with degree-bounded polynomials,
   proves the prepared gate and copy relation equivalence, and reconstructs private witnesses.
   `Plonk/Encoding/Computable.lean` refines the encoding through CompPoly coefficient arrays.
   `Plonk/Relation/PermutationFingerprint.lean` characterizes copy constraints by labeled product
-  fingerprints, and `Plonk/Accumulator/` defines the cyclic numerator and denominator accumulators.
+  fingerprints, and `Plonk/Accumulator/` defines the Plonk numerator and denominator and their
+  degree bounds.
+  The generic mathematics lives outside `Plonk/`. `Data/Polynomial/EvaluationDomain.lean` defines
+  evaluation domains (injective node families), interpolation, the node set as a `Finset`, the
+  roots-of-unity points with nodal polynomial `X ^ n - 1`, and the certified
+  `FiniteDomainQuotient.rootsOfUnityDomain`. `Data/Polynomial/CyclicAccumulator.lean` defines the
+  normalized cyclic accumulator, its honest interpolant, the boundary residual `L₀ · (Z - 1)`
+  at the domain's first node, and the recurrence residual `Z(ωX) · Q - Z · N`, with their degree
+  budgets. `Data/Polynomial/FiniteDomainQuotient.lean`
+  defines `FiniteDomainQuotient.Domain`, a finite set with a certified nodal evaluation.
   `Plonk/Assembly/Reduction.lean` composes the wire reveal, grand product, batch and quotient zero
   test into one oracle reduction: `Plonk.Assembly.oracleReduction_completeness` has completeness
   error `3n / |F|` and `Plonk.Assembly.oracleVerifier_knowledgeSoundnessWith` has knowledge error
@@ -1245,8 +1259,10 @@ oracles), `Composition.lean` (routed composed oracle queries), `Security.lean`
 `Security/RoundByRoundKnowledgeTree.lean` (round-by-round knowledge soundness of a plain fold and
 an oracle FRI-style fold via `RBRKnowledgeCert`, with extraction run over `ZMod 5`),
 `Choreo/Basic.lean` (choreographic projection, joint execution, erasure, transport, and
-completeness tests), and `Choreo/Composition.lean` (plain and oracle `Choreo.bind`,
-`Agrees`, and `toOracleMode` tests). `ArkLibTest/ProofSystem/Sumcheck/Relative.lean` runs
+completeness tests), `Choreo/Composition.lean` (plain and oracle `Choreo.bind`,
+`Agrees`, and `toOracleMode` tests), and `Choreo/CompletenessError.lean` (completeness of a
+two-stage oracle script outside a bad event that reads the first stage's oracle payload, with
+error `1/3` over `ZMod 3`). `ArkLibTest/ProofSystem/Sumcheck/Relative.lean` runs
 the honest provers of one relative Sumcheck round and of a two-round chain over `ZMod 7`, checks
 that the verifiers reject a wrong claim, and checks that `recordChallenges` lists the challenges
 in the final statement.
