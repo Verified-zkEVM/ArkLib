@@ -253,6 +253,7 @@ public import ArkLib.Data.CodingTheory.HiddenDerivative.Parameters.WeightedSuppo
 public import ArkLib.Data.CodingTheory.HiddenDerivative.Substitution
 public import ArkLib.Data.CodingTheory.HiddenDerivative.Variables
 public import ArkLib.Data.CodingTheory.InterleavedCode
+public import ArkLib.Data.CodingTheory.InterleavedCode.AgreementList
 public import ArkLib.Data.CodingTheory.InterleavedCode.ExactAgreement
 public import ArkLib.Data.CodingTheory.InterleavedCode.Projection
 public import ArkLib.Data.CodingTheory.JohnsonBound.Basic
@@ -261,6 +262,7 @@ public import ArkLib.Data.CodingTheory.JohnsonBound.Expectations
 public import ArkLib.Data.CodingTheory.JohnsonBound.Family
 public import ArkLib.Data.CodingTheory.JohnsonBound.Lemmas
 public import ArkLib.Data.CodingTheory.JohnsonBound.Pairwise
+public import ArkLib.Data.CodingTheory.JohnsonBound.Real
 public import ArkLib.Data.CodingTheory.ListDecodability
 public import ArkLib.Data.CodingTheory.ListDecodability.AgreementBound
 public import ArkLib.Data.CodingTheory.ListDecodability.AgreementRadius
@@ -437,7 +439,9 @@ public import
 public import ArkLib.Data.CodingTheory.ReedSolomon.ListDecodability.FirstOrder.Profile
 public import ArkLib.Data.CodingTheory.ReedSolomon.ListDecodability.FirstOrder.Uniform
 public import ArkLib.Data.CodingTheory.ReedSolomon.ListDecodability.HiddenDerivativeBound
+public import ArkLib.Data.CodingTheory.ReedSolomon.ListDecodability.InterleavedJohnson
 public import ArkLib.Data.CodingTheory.ReedSolomon.ListDecodability.PairwiseJohnson
+public import ArkLib.Data.CodingTheory.ReedSolomon.ListDecodability.TupleList
 public import ArkLib.Data.CodingTheory.ReedSolomon.ListSpecification
 public import ArkLib.Data.CodingTheory.ReedSolomon.Multilinear
 public import ArkLib.Data.CodingTheory.ReedSolomon.Multiplicity
