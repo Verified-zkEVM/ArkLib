@@ -37,7 +37,7 @@ core KZG definitions.
   defines functional commitments and their correctness games on the interaction layer.
   `Basic.lean`, `Security.lean`, `OneMessage.lean` and `Merkle.lean` cite `KZG10` for the
   correctness clause.
-- [`ArkLib/Commitments/Functional/KZG/FunctionalCommitment.lean`](../../../ArkLib/Commitments/Functional/KZG/FunctionalCommitment.lean)
+- [`ArkLib/Commitments/Functional/KZG/FunctionalCommitment.lean`][kzg-fc]
   presents KZG as an interaction-layer functional commitment and proves its correctness.
 
 ## Interaction-Layer Functional Commitments
@@ -66,9 +66,13 @@ event of [CGKY25](CGKY25.md) Definition 3.17. That page records the binding comp
     chooser in the class `Adv`, the verifier accepts with probability at least `1 - ε`.
   - With no shared oracle, error `0` and a class that contains every constant data and query
     pair (the chooser `fixed d (fun _ _ => pure q)` for every `d` and `q`), `Correctness`
-    recovers the pointwise requirement for all honest outputs. In this case an adaptive chooser
-    can do no better than the constant ones.
-  - A class that omits some constant pairs, or a positive error, gives a weaker predicate. The
+    recovers the pointwise requirement for every honest output reachable under the challenge
+    sampler. KZG openings have no challenges. The requirement therefore covers every honest
+    output. For an opening with challenges, a sampler without full support leaves some
+    challenges unchecked: a verifier that rejects one challenge branch can still satisfy the
+    predicate when the sampler never draws that branch. Matching a paper's interactive
+    distribution also needs uniform challenges.
+  - A class that omits some constant pairs, or a positive error, can weaken the guarantee. The
     probability averages over setup and the chooser, and a positive error allows rare failures.
     An empty class satisfies the predicate for every scheme.
   - The chooser is adaptive. It sees the public parameters before it chooses the data, and the
@@ -121,3 +125,5 @@ event of [CGKY25](CGKY25.md) Definition 3.17. That page records the binding comp
 
 - Source metadata: [`../sources/KZG10/metadata.yml`](../sources/KZG10/metadata.yml)
 - Public reference: [`blueprint/src/references.bib`](../../../blueprint/src/references.bib)
+
+[kzg-fc]: ../../../ArkLib/Commitments/Functional/KZG/FunctionalCommitment.lean

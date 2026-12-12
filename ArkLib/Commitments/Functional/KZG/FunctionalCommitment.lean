@@ -26,7 +26,10 @@ a nonzero trapdoor `τ` and returns the committer key `committerKey g₁ τ n` a
 `FunctionalCommitment.oneMessage` from a sampler `sampleTrapdoor : ProbComp {x : F // x ≠ 0}`
 of nonzero trapdoors. It is executable when the sampler is. `KZG.trapdoorSampler F` is an
 executable sampler for a field with a `FinEnum` enumeration, such as `ZMod p`: it draws a
-uniform index into the enumeration of the nonzero elements.
+uniform index into the enumeration of the nonzero elements. Mathlib builds that enumeration by
+filtering the whole field. This is fine for small test fields and impractical for cryptographic
+ones. For a large field, pass an efficient sampler to `functionalCommitmentOfSampler` and prove
+that its law is uniform on the nonzero elements, as `trapdoorSampler_evalDistEq` does here.
 
 `KZG.functionalCommitment` is the specialization to `KZG.sdhTrapdoorSampler F`, the sampler of
 VCVio's `SDH.sampleTrapdoor`. It is noncomputable because that sampler uses VCVio's

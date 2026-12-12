@@ -66,11 +66,14 @@ papers in detail.
   The requirement holds for every honest output, with no adversary and no circuit budget. The
   security notions of [KZG10], by contrast, quantify over probabilistic polynomial-time
   adversaries.
-  `Correctness` recovers the pointwise requirement for all honest outputs when there is no shared
-  oracle (`ambient = emptySpec0`), the error is `0`, and `Adv` contains the constant chooser
-  `fixed d (fun _ _ => pure q)` for every data `d` and query `q`. A class that omits some of
-  these choosers, or a positive error, gives a weaker predicate: the probability averages over
-  setup and the chooser, and rare failures are allowed.
+  `Correctness` recovers the pointwise requirement for every honest output reachable under the
+  sampler `chal` when there is no shared oracle (`ambient = emptySpec0`), the error is `0`, and
+  `Adv` contains the constant chooser `fixed d (fun _ _ => pure q)` for every data `d` and query
+  `q`. KZG10 openings have no challenges. For openings with challenges, the requirement covers
+  every challenge only if `chal` has full support, and the acceptance probability matches an
+  interactive paper definition only if `chal` is uniform. A class that omits some of these
+  choosers, or a positive error, can weaken the guarantee: the probability averages over setup
+  and the chooser, and rare failures are allowed.
 * **Binding.** The winning event of the fixed-claim binding game is the event of function
   binding in [CGKY25] Definition 3.17: one commitment, every opening accepted, and no data
   consistent with all claims. Definition 3.17 bounds this event over all security parameters,
