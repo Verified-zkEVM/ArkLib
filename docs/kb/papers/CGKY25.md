@@ -52,9 +52,9 @@ is an active coverage target, not an already proved consequence of that KZG clie
   defines functional commitments on the interaction layer (`Basic.lean`), their correctness and
   fixed-claim binding games (`Security.lean`), the one-message constructor (`OneMessage.lean`)
   and the Merkle instance (`Merkle.lean`).
-- [`KZG/FunctionalCommitment.lean`](../../../ArkLib/Commitments/Functional/KZG/FunctionalCommitment.lean)
+- [`KZG/FunctionalCommitment.lean`][kzg-fc]
   and
-  [`KZG/FunctionalCommitmentBounds.lean`](../../../ArkLib/Commitments/Functional/KZG/FunctionalCommitmentBounds.lean)
+  [`KZG/FunctionalCommitmentBounds.lean`][kzg-fc-bounds]
   present KZG as an interaction-layer functional commitment and transfer its ARSDH, AGM and
   generic group bounds to the fixed-claim binding game.
 
@@ -99,8 +99,9 @@ comparison.
     bound. At `L = 0` every check succeeds, and a win means that `Data` is empty.
   - §3.3.2 gives functional commitments an interactive syntax and a state-restoration binding
     game. For openings with challenges, the fixed-claim game runs a fixed list of separate
-    opening strategies, and it is not that game. No later claim can depend on an earlier
-    challenge, except through a writable shared oracle. No state-restoration, joint or batched
+    opening strategies, and it is not that game. All claims are fixed before the first opening.
+    Later prover actions can use information that earlier provers write to the shared oracle.
+    No state-restoration, joint or batched
     binding result follows.
 - **`FunctionalCommitment.oneMessage`** (`FunctionalCommitment/OneMessage.lean`).
   `fixedClaimBindingGame_oneMessage` and `fixedClaimBindingGame_ofPlainAdversary` identify the
@@ -183,3 +184,6 @@ comparison.
 
 - Source metadata: [`../sources/CGKY25/metadata.yml`](../sources/CGKY25/metadata.yml)
 - Public reference: [`blueprint/src/references.bib`](../../../blueprint/src/references.bib)
+
+[kzg-fc]: ../../../ArkLib/Commitments/Functional/KZG/FunctionalCommitment.lean
+[kzg-fc-bounds]: ../../../ArkLib/Commitments/Functional/KZG/FunctionalCommitmentBounds.lean
