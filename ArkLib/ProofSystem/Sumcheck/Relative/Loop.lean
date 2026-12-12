@@ -509,9 +509,9 @@ theorem sumcheck_zero_rbrSoundness :
   exact ((Choreo.oracleVerifier_validAcceptance_iff _ x.1 x.2 _ _).mp hacc).2
 
 /-- **Round-by-round soundness of the loop**, with the error `sumcheckRbrError`, which is at most
-`deg / |R|` at every challenge (`sumcheckRbrError_le`), when `R` is a finite integral domain and
-the challenges are uniform. Each round is round-by-round sound (`round_rbrSoundness`), and
-`Choreo.rbrSoundness_repeatDown_uniform` composes the rounds. -/
+`deg / |R|` at every challenge (`sumcheckRbrError_le`), when `R` is a finite commutative semiring
+satisfying `IsDomain R` and the challenges are uniform. Each round is round-by-round sound
+(`round_rbrSoundness`), and `Choreo.rbrSoundness_repeatDown_uniform` composes the rounds. -/
 theorem sumcheck_rbrSoundness (n : ℕ) :
     (Choreo.oracleVerifier (S.sumcheck D n)).rbrSoundness (S.language D n) (S.language D 0)
       ⟨Choreo.uniformDraw (sumcheckProtocol R deg n)⟩ (sumcheckRbrError R deg n) :=
@@ -521,10 +521,10 @@ theorem sumcheck_rbrSoundness (n : ℕ) :
     (fun k => uniformDraw_roundProtocol R deg ▸ S.round_rbrSoundness D k)
     (S.sumcheck_zero_rbrSoundness D)
 
-/-- **Soundness of the loop**, with error `n * deg / |R|`, when `R` is a finite integral domain and
-the challenges are uniform. Let the input claim be false, with `n` variables left. Then every
-prover makes the verifier output a true final claim with probability at most `n * deg / |R|`. The
-errors of `sumcheck_rbrSoundness` sum to this bound along every path
+/-- **Soundness of the loop**, with error `n * deg / |R|`, when `R` is a finite commutative semiring
+satisfying `IsDomain R` and the challenges are uniform. Let the input claim be false, with `n`
+variables left. Then every prover makes the verifier output a true final claim with probability at
+most `n * deg / |R|`. The errors of `sumcheck_rbrSoundness` sum to this bound along every path
 (`sum_challengeNodesOn_sumcheckRbrError_le`). -/
 theorem sumcheck_soundness (n : ℕ) :
     (Choreo.oracleVerifier (S.sumcheck D n)).soundness

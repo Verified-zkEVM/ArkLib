@@ -249,12 +249,12 @@ section Soundness
 
 variable [IsDomain R] [Fintype R] [SampleableType R]
 
-/-- **Round-by-round soundness of `checkedSumcheck`**, with the error
-`checkedSumcheckRbrError`, which is at most `deg / |R|` at every challenge
-(`checkedSumcheckRbrError_le`), when `R` is a finite integral domain and the challenges are
-uniform. From a false claim, the verifier accepts with an output in `Set.univ`, that is, at all,
-only after a bad challenge. It composes `sumcheck_rbrSoundness` and
-`FinalEval.finalCheck_rbrSoundness` with `Choreo.rbrSoundness_bind`. -/
+/-- **Round-by-round soundness of `checkedSumcheck`**, with the error `checkedSumcheckRbrError`,
+which is at most `deg / |R|` at every challenge (`checkedSumcheckRbrError_le`), when `R` is a finite
+commutative semiring satisfying `IsDomain R` and the challenges are uniform. From a false claim, the
+verifier accepts with an output in `Set.univ`, that is, at all, only after a bad challenge. It
+composes `sumcheck_rbrSoundness` and `FinalEval.finalCheck_rbrSoundness` with
+`Choreo.rbrSoundness_bind`. -/
 theorem checkedSumcheck_rbrSoundness (n : ℕ) :
     (Choreo.oracleVerifier (S.checkedSumcheck D E n)).rbrSoundness (S.language D n) Set.univ
       ⟨Choreo.uniformDraw (checkedSumcheckProtocol R deg n)⟩ (checkedSumcheckRbrError R deg n) := by

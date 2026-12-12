@@ -156,16 +156,12 @@ input oracles, which is `roundWithOutputMap`. -/
 theorem outputMap_roundWith (k : ℕ) (claim : R × S.Stmt (k + 1)) :
     (Choreo.oracleVerifier (S.roundWith D C k)).outputMap claim = S.roundWithOutputMap C k := by
   -- As in `outputMap_round`, the notation composes `S.fixOracle r` with two identity maps, and
-  -- `simulateQ_ofLift_eq_self` removes them (`hid`).
-  have hid {A B : OracleBundle} (m : OracleMap A B) : m.comp (OracleMap.id A) = m := by
-    obtain ⟨f, impl, law⟩ := m
-    simp only [OracleMap.comp, OracleMap.mk.injEq]
-    exact ⟨rfl, QueryImpl.ext fun q => simulateQ_ofLift_eq_self (impl q)⟩
+  -- `OracleMap.comp_id` removes them.
   funext v
   rcases v with ⟨msg, r, ⟨⟩⟩
   change (((S.fixOracle r).comp (OracleMap.id _)).comp (OracleMap.id _)).comp
     (OracleMap.fst _ _) = (S.fixOracle r).comp (OracleMap.fst _ _)
-  rw [hid, hid]
+  rw [OracleMap.comp_id, OracleMap.comp_id]
 
 /-- **Perfect completeness of one round with a codec**, when the codec is lawful for the grid
 rule, for every type `W` of prover state and every invariant `inv` that fixing a variable keeps.
