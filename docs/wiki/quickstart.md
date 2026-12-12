@@ -310,7 +310,8 @@ CI tests the checker's behavior. It does not require zero findings from the guid
 - By default it runs `lake build` and `lake test`, rejects non-`sorry` warnings under `ArkLib/` and
   every warning under `ArkLibTest/`, runs the Lean-native source-policy gate and its plugin tests,
   runs the retired-API sweep, runs the compiled `toyproblem-runtime`, `hachi-runtime`,
-  `sumcheck-runtime`, and `fri-extractor-runtime` checks, runs the `main` of every `ArkLibTest`
+  `sumcheck-runtime`, `fri-extractor-runtime`, and `plonk-runtime` checks, runs the `main` of
+  every `ArkLibTest`
   file that defines one, checks generated imports, tests the build-timing report, checks
   documentation integrity, and lints knowledge-base inputs.
 - The lower-level scripts remain valid when you only want one specific check.
@@ -357,6 +358,7 @@ it gives the expected answer — are checked by compiled executables under `scri
 | `hachi-runtime` | `scripts/HachiRuntime.lean` | the nonrecursive Hachi honest-prover path |
 | `sumcheck-runtime` | `scripts/SumcheckRuntime.lean` | Nine checks of the relative Sumcheck chain over `ZMod 17` with CompPoly messages and inputs: Horner evaluation, the grid sum and final value of a quadratic input, the honest first message, an accepting honest run and its final claim, a run with the distinct challenges 4 and 5 that must end at q(4, 5) = 12, the rejection of a false initial claim, the verifier's decision on the honest transcript, and the rejection of a cheating first message and of a changed second message. |
 | `fri-extractor-runtime` | `scripts/FriExtractorRuntime.lean` | measured FRI extraction, input guards, raw interpolation corner cases, and exact small instruction counts |
+| `plonk-runtime` | `scripts/PlonkRuntime.lean` | Five checks of the PLONK protocol block: an honest run over `ZMod 17` with its accumulator and quotient, the sign fixture of design record D20 (quotient `2X² + 7X - 1`, batch `11` at `2`, legacy sign `9`), a rejection under a changed batching challenge, and random honest runs drawn by the uniform sampler. |
 
 **Put them here, not under `ArkLib/`.** A file under `ArkLib/` is picked up by the generated
 library root, so a `#eval` in one is paid on every build by everyone; and `#eval` runs in the
@@ -395,6 +397,7 @@ lake exe toyproblem-runtime
 lake exe hachi-runtime
 lake exe sumcheck-runtime
 lake exe fri-extractor-runtime
+lake exe plonk-runtime
 lake env lean --run ArkLibTest/Security/PrivateCoins.lean
 ./scripts/check-imports.sh
 uv run --no-project --python 3.12 python ./scripts/check-docs-integrity.py
@@ -519,7 +522,7 @@ export BUILD_TIMING_LOG_DIR=/tmp/build-timing
 bash scripts/build_timing_report.sh run library_build /tmp/build-timing/results.jsonl -- \
   bash -eo pipefail -c 'lake build'
 bash scripts/build_timing_report.sh run native_build /tmp/build-timing/results.jsonl -- \
-  bash -eo pipefail -c 'lake build toyproblem-runtime hachi-runtime sumcheck-runtime fri-extractor-runtime lint-style'
+  bash -eo pipefail -c 'lake build toyproblem-runtime hachi-runtime sumcheck-runtime fri-extractor-runtime plonk-runtime lint-style'
 bash scripts/build_timing_report.sh run test_path /tmp/build-timing/results.jsonl -- \
   bash -eo pipefail -c './scripts/validate.sh'
 bash scripts/build_timing_report.sh render /tmp/build-timing/results.jsonl
@@ -530,7 +533,8 @@ Read the rows in that order, because they share one tree and each leaves it warm
 - `library_build` is `lake build` on whatever the build cache left: the changed modules and their
   importers, or everything when no cache was restored.
 - `native_build` carries the `.c.o` chain that the compiled executables link — currently
-  `toyproblem-runtime`, `hachi-runtime`, `sumcheck-runtime`, `fri-extractor-runtime`, and `lint-style`.
+  `toyproblem-runtime`, `hachi-runtime`, `sumcheck-runtime`, `fri-extractor-runtime`,
+  `plonk-runtime`, and `lint-style`.
   It is the row that swings on `.lake` cache state, so a dependency bump shows its cost here. **Adding a compiled executable to
   `validate.sh` means
   adding it to this command too**, or its link cost lands in `test_path` instead.
