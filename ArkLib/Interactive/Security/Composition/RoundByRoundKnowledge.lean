@@ -44,6 +44,10 @@ its stage's error. The proofs glue the two knowledge state functions with
   `KnowledgeStateFunction.restrictOutput` requires stronger valid outputs, and
   `KnowledgeStateFunction.weakenInput` accepts a weaker input relation. Each keeps the local bound
   of the state function it restricts.
+* **Extraction through restrictions.** `KnowledgeStateFunction.extractAlong_comap` reads the
+  extractor of a pulled-back state function as the extractor of the original one, at the image
+  statement and with the input map applied. `KnowledgeStateFunction.extractAlong_weakenInput`
+  says that weakening the input relation leaves the extractor unchanged.
 
 ## References
 
@@ -152,6 +156,66 @@ def weakenInput (F : KnowledgeStateFunction roles protocol StmtIn W WitIn relIn 
     (F.emptyTranscript stmt w h).imp fun _ h => ⟨h.1, hin stmt _ h.2⟩
   proverMove := F.proverMove
   fullTranscript := F.fullTranscript
+
+/-! ### Extraction after a restriction -/
+
+section extraction
+
+variable {StmtIn' : Type} {WitIn' : StmtIn' → Type}
+  {W' : StmtIn' → Generic.Transcript roles protocol → Type} {f : StmtIn' → StmtIn}
+  {inputMap : ∀ stmt, WitIn (f stmt) → WitIn' stmt}
+  {outputMap : ∀ stmt tr, W' stmt tr → W (f stmt) tr}
+  {validOutput' : (stmt : StmtIn') → (tr : Generic.Transcript roles protocol) → W' stmt tr → Prop}
+
+/-- **Backward extraction from a cursor after `comap`.** Below any cursor, backward extraction
+with `F.comap f inputMap outputMap hout` at the statement `stmt` is backward extraction with `F`
+at the statement `f stmt`, from the output witness that `outputMap` gives. -/
+theorem extractFrom_comap
+    (F : KnowledgeStateFunction roles protocol StmtIn W WitIn relIn validOutput)
+    (hout : ∀ stmt tr w, validOutput' stmt tr w →
+      validOutput (f stmt) tr (outputMap stmt tr w)) (stmt : StmtIn') :
+    {t : FreeM P Unit} → (pathPrefix : Cursor.Spine protocol t) →
+    (history : PartialTranscriptAt roles pathPrefix) → (tr : Generic.Transcript roles t) →
+    (w : W' stmt (PartialTranscriptAt.completeWith roles pathPrefix history tr)) →
+    (F.comap f inputMap outputMap hout).extractFrom stmt pathPrefix history tr w =
+      F.extractFrom (f stmt) pathPrefix history tr (outputMap stmt _ w)
+  | .pure _, _, _, _, _ => rfl
+  | .liftBind _ _, pathPrefix, history, ⟨x, tr⟩, w =>
+      congrArg (F.extractStep (f stmt) pathPrefix history x)
+        (extractFrom_comap F hout stmt _ (PartialTranscriptAt.snoc roles pathPrefix history x) tr
+          w)
+
+/-- **Backward extraction after `comap`.** Along a full transcript `tr`, backward extraction with
+`F.comap f inputMap outputMap hout` from the output witness `w` runs backward extraction with `F`
+at the statement `f stmt` from the output witness `outputMap stmt tr w`, and maps the extracted
+input witness with `inputMap stmt`. -/
+theorem extractAlong_comap
+    (F : KnowledgeStateFunction roles protocol StmtIn W WitIn relIn validOutput)
+    (hout : ∀ stmt tr w, validOutput' stmt tr w →
+      validOutput (f stmt) tr (outputMap stmt tr w))
+    (stmt : StmtIn') (tr : Generic.Transcript roles protocol) (w : W' stmt tr) :
+    (F.comap f inputMap outputMap hout).extractAlong stmt tr w =
+      (F.extractAlong (f stmt) tr (outputMap stmt tr w)).map (inputMap stmt) := by
+  have hcast : ∀ {tr₁ tr₂ : Generic.Transcript roles protocol} (e : tr₁ = tr₂) (w : W' stmt tr₁),
+      outputMap stmt tr₂ (cast (congrArg (W' stmt) e) w) =
+        cast (congrArg (W (f stmt)) e) (outputMap stmt tr₁ w) := by
+    intro _ _ e _
+    subst e
+    rfl
+  simp only [extractAlong]
+  rw [extractFrom_comap F hout stmt, hcast (PartialTranscriptAt.completeWith_root roles tr).symm]
+  rfl
+
+/-- **Backward extraction after `weakenInput`** is backward extraction with `F`: the restriction
+keeps the witnesses and the maps. -/
+theorem extractAlong_weakenInput
+    (F : KnowledgeStateFunction roles protocol StmtIn W WitIn relIn validOutput)
+    {relIn' : (stmt : StmtIn) → WitIn stmt → Prop} (hin : ∀ stmt w, relIn stmt w → relIn' stmt w)
+    (stmt : StmtIn) (tr : Generic.Transcript roles protocol) (w : W stmt tr) :
+    (F.weakenInput hin).extractAlong stmt tr w = F.extractAlong stmt tr w :=
+  rfl
+
+end extraction
 
 end restrict
 

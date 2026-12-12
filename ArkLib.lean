@@ -1218,6 +1218,8 @@ public import ArkLib.ProofSystem.Plonk.Assembly.Data
 public import ArkLib.ProofSystem.Plonk.Assembly.Reduction
 public import ArkLib.ProofSystem.Plonk.Batch.Data
 public import ArkLib.ProofSystem.Plonk.Batch.Reduction
+public import ArkLib.ProofSystem.Plonk.Circuit
+public import ArkLib.ProofSystem.Plonk.Completeness
 public import ArkLib.ProofSystem.Plonk.Encoding.Basic
 public import ArkLib.ProofSystem.Plonk.Encoding.Computable
 public import ArkLib.ProofSystem.Plonk.Encoding.Domain
