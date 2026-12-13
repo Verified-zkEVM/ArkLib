@@ -51,7 +51,7 @@ Sum-check, and a final claim on the message is evaluated or handed to the caller
 
 namespace Whir
 
-open Interactive Interactive.Choreo
+open Interactive Interactive.Choreo OracleComp
 open scoped Interactive.Choreo.ProtocolNotation
 
 variable {F : Type} [Field F] {c : ℕ}
@@ -86,8 +86,12 @@ oracle data and the message. The sent message is the prover's message. -/
 theorem finalMessage_perfectlyComplete {X : Type} {B : OracleBundle}
     (inv : X → B.Data → (Fin (2 ^ c) → F) → Prop) :
     Choreo.PerfectlyComplete (finalMessage (c := c) (F := F) (B := B) (X := X))
-      {x | inv x.1.1 x.1.2 x.2} {x | inv x.1.1.1 x.1.2 x.2 ∧ x.1.1.2 = x.2} :=
-  sorry
+      {x | inv x.1.1 x.1.2 x.2} {x | inv x.1.1.1 x.1.2 x.2 ∧ x.1.1.2 = x.2} := by
+  rintro ⟨x, o⟩ m hin obs hobs
+  simp only [jointRun, finalMessage, withInputOracles, jointRunAux_send, liftUnif_pure,
+    pure_bind, jointRunAux_finish, simulateQ_pure, mem_support_pure_iff] at hobs
+  subst obs
+  exact ⟨rfl, hin, sub_eq_zero.mp (sub_self m)⟩
 
 /-! ## The final checks -/
 
@@ -120,8 +124,12 @@ state passes through. -/
 theorem finalCheck_perfectlyComplete [DecidableEq F] {B : OracleBundle} {W : Type}
     (inv : (Fin (2 ^ c) → F) → B.Data → W → Prop) :
     Choreo.PerfectlyComplete (finalCheck (c := c) (F := F) (B := B) (W := W))
-      {x | AllHold x.1.1.1 x.1.1.2 ∧ inv x.1.1.2 x.1.2 x.2} {x | inv x.1.1 x.1.2 x.2} :=
-  sorry
+      {x | AllHold x.1.1.1 x.1.1.2 ∧ inv x.1.1.2 x.1.2 x.2} {x | inv x.1.1 x.1.2 x.2} := by
+  rintro ⟨⟨cls, msg⟩, o⟩ w ⟨hcls, hi⟩ obs hobs
+  simp only [jointRun, finalCheck, withInputOracles, jointRunAux_finish,
+    mem_support_pure_iff] at hobs
+  subst obs
+  exact ⟨by rw [decide_eq_true hcls]; rfl, hi⟩
 
 /-- **The final check with a batching seed.** The verifier draws the seed `ρ` of the schedule `B`
 and checks that the combination of the first `t` pending claims holds on the message. The output is
@@ -155,8 +163,13 @@ theorem finalCheckBatched_perfectlyComplete [DecidableEq F] {O : OracleBundle} {
     {C : Type} {t : ℕ} (B : BatchSchedule F C t)
     (inv : (Fin (2 ^ c) → F) → O.Data → W → Prop) :
     Choreo.PerfectlyComplete (finalCheckBatched (c := c) (O := O) (W := W) B)
-      {x | AllHold x.1.1.1 x.1.1.2 ∧ inv x.1.1.2 x.1.2 x.2} {x | inv x.1.1 x.1.2 x.2} :=
-  sorry
+      {x | AllHold x.1.1.1 x.1.1.2 ∧ inv x.1.1.2 x.1.2 x.2} {x | inv x.1.1 x.1.2 x.2} := by
+  rintro ⟨⟨cls, msg⟩, o⟩ w ⟨hcls, hi⟩ obs hobs
+  simp only [jointRun, finalCheckBatched, withInputOracles, jointRunAux_challenge,
+    jointRunAux_finish, simulateQ_pure, pure_bind, mem_support_bind_iff,
+    mem_support_pure_iff] at hobs
+  obtain ⟨ρ, -, rfl⟩ := hobs
+  exact ⟨by rw [decide_eq_true (AllHold.combine_nth hcls (B.coeffs ρ))]; rfl, hi⟩
 
 /-! ## The Sum-check tail -/
 
@@ -231,7 +244,12 @@ theorem terminal_perfectlyComplete [DecidableEq F] (mode : TerminalMode) {B : Or
     {W : Type} (inv : LinearClaim F c → (Fin (2 ^ c) → F) → B.Data → W → Prop) :
     Choreo.PerfectlyComplete (terminal (c := c) (F := F) (B := B) (W := W) mode)
       {x | x.1.1.1.Holds x.1.1.2 ∧ inv x.1.1.1 x.1.1.2 x.1.2 x.2}
-      {x | x.1.1.1.Holds x.1.1.2 ∧ inv x.1.1.1 x.1.1.2 x.1.2 x.2} :=
-  sorry
+      {x | x.1.1.1.Holds x.1.1.2 ∧ inv x.1.1.1 x.1.1.2 x.1.2 x.2} := by
+  rintro ⟨⟨cl, msg⟩, o⟩ w ⟨hcl, hi⟩ obs hobs
+  have hok : mode = TerminalMode.deferred ∨ cl.Holds msg := Or.inr hcl
+  simp only [jointRun, terminal, withInputOracles, jointRunAux_finish,
+    mem_support_pure_iff] at hobs
+  subst obs
+  exact ⟨by rw [decide_eq_true hok]; rfl, hcl, hi⟩
 
 end Whir

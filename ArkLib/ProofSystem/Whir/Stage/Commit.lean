@@ -46,7 +46,7 @@ sends the overflow coefficients separately would be a different stage.
 
 namespace Whir
 
-open Interactive Interactive.Choreo
+open Interactive Interactive.Choreo OracleComp
 open scoped Interactive.Choreo.ProtocolNotation
 
 variable {F : Type} [Field F] {ι' : Type} {c' : ℕ}
@@ -84,7 +84,11 @@ theorem commit_perfectlyComplete {X : Type} {B : OracleBundle} (C' : EvaluableCo
     (inv : X → B.Data → (Fin (2 ^ (k' + c')) → F) → Prop) :
     Choreo.PerfectlyComplete (commit (B := B) C' k')
       {x | inv x.1.1 x.1.2 x.2}
-      {x | inv x.1.1 x.1.2.1 x.2 ∧ x.1.2.2 = C'.interleavedWord k' x.2} :=
-  sorry
+      {x | inv x.1.1 x.1.2.1 x.2 ∧ x.1.2.2 = C'.interleavedWord k' x.2} := by
+  rintro ⟨x, o⟩ m hin obs hobs
+  simp only [jointRun, commit, withInputOracles, jointRunAux_sendOracle, liftUnif_pure,
+    pure_bind, jointRunAux_finish, simulateQ_pure, mem_support_pure_iff] at hobs
+  subst obs
+  exact ⟨rfl, hin, rfl⟩
 
 end Whir

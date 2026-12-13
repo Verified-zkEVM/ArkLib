@@ -344,3 +344,236 @@ open Sumcheck.CodecTest in
 example : tail S D C 2 Unit = S.sumcheckWith D C 2 Unit := tail_eq_sumcheckWith S D C 2 Unit
 
 end WhirStageTest
+
+/-! ## Axiom dependencies -/
+
+/--
+info: 'Whir.LinearClaim.holds_cast' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.LinearClaim.holds_cast
+
+/--
+info: 'Whir.allHold_append' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.allHold_append
+
+/--
+info: 'Whir.FoldingRound.consistent_interleavedWord' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.FoldingRound.consistent_interleavedWord
+
+/--
+info: 'Whir.foldRound_perfectlyComplete' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.foldRound_perfectlyComplete
+
+/--
+info: 'Whir.foldLoop_perfectlyComplete' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.foldLoop_perfectlyComplete
+
+/--
+info: 'Whir.foldLoop_consistent_perfectlyComplete' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.foldLoop_consistent_perfectlyComplete
+
+/--
+info: 'Whir.commit_perfectlyComplete' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.commit_perfectlyComplete
+
+/--
+info: 'Whir.agreeOnWeights_iff_oodAnswer' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.agreeOnWeights_iff_oodAnswer
+
+/--
+info: 'Whir.oodBlock_perfectlyComplete' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.oodBlock_perfectlyComplete
+
+/--
+info: 'Whir.oodSeq_perfectlyComplete' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.oodSeq_perfectlyComplete
+
+/--
+info: 'Whir.positions_perfectlyComplete' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.positions_perfectlyComplete
+
+/--
+info: 'Whir.AllHold.combine_nth' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.AllHold.combine_nth
+
+/--
+info: 'Whir.batchSeed_perfectlyComplete' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.batchSeed_perfectlyComplete
+
+/--
+info: 'Whir.reply_perfectlyComplete' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.reply_perfectlyComplete
+
+/--
+info: 'Whir.readColumns_perfectlyComplete' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.readColumns_perfectlyComplete
+
+/--
+info: 'Whir.finalMessage_perfectlyComplete' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.finalMessage_perfectlyComplete
+
+/--
+info: 'Whir.finalCheck_perfectlyComplete' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.finalCheck_perfectlyComplete
+
+/--
+info: 'Whir.finalCheckBatched_perfectlyComplete' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.finalCheckBatched_perfectlyComplete
+
+/--
+info: 'Whir.tail_perfectlyComplete' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.tail_perfectlyComplete
+
+/--
+info: 'Whir.terminal_perfectlyComplete' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.terminal_perfectlyComplete
+
+/--
+info: 'Whir.eval_foldRound' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.eval_foldRound
+
+/--
+info: 'Whir.eval_commit' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.eval_commit
+
+/--
+info: 'Whir.eval_oodBlock' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.eval_oodBlock
+
+/--
+info: 'Whir.eval_oodStep' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.eval_oodStep
+
+/--
+info: 'Whir.eval_positions' depends on axioms:
+[propext, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.eval_positions
+
+/--
+info: 'Whir.eval_batchSeed' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.eval_batchSeed
+
+/--
+info: 'Whir.eval_reply' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.eval_reply
+
+/--
+info: 'Whir.eval_readColumns' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.eval_readColumns
+
+/--
+info: 'Whir.eval_finalMessage' depends on axioms:
+[propext, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.eval_finalMessage
+
+/--
+info: 'Whir.eval_finalCheck' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.eval_finalCheck
+
+/--
+info: 'Whir.eval_finalCheckBatched' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.eval_finalCheckBatched
+
+/--
+info: 'Whir.tail_eq_sumcheckWith' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.tail_eq_sumcheckWith
+
+/--
+info: 'Whir.eval_terminal' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.eval_terminal

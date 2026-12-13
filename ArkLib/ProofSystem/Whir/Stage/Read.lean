@@ -54,7 +54,7 @@ own domain, which these stages never mention.
 
 namespace Whir
 
-open Interactive Interactive.Choreo
+open Interactive Interactive.Choreo OracleComp
 open scoped Interactive.Choreo.ProtocolNotation
 
 variable {F : Type} [Field F] {ι : Type} {c : ℕ}
@@ -88,8 +88,12 @@ the positions. -/
 theorem reply_perfectlyComplete {B : OracleBundle} (C : EvaluableCode F c ι)
     (inv : List ι → B.Data → (Fin (2 ^ c) → F) → Prop) :
     Choreo.PerfectlyComplete (reply (B := B) C) {x | inv x.1.1 x.1.2 x.2}
-      {x | inv x.1.1.1 x.1.2 x.2 ∧ x.1.1.2 = x.1.1.1.map (C.enc x.2)} :=
-  sorry
+      {x | inv x.1.1.1 x.1.2 x.2 ∧ x.1.1.2 = x.1.1.1.map (C.enc x.2)} := by
+  rintro ⟨pos, o⟩ m hin obs hobs
+  simp only [jointRun, reply, withInputOracles, jointRunAux_send, liftUnif_pure,
+    pure_bind, jointRunAux_finish, simulateQ_pure, mem_support_pure_iff] at hobs
+  subst obs
+  exact ⟨rfl, hin, rfl⟩
 
 /-! ## Reading the old word -/
 
@@ -172,7 +176,31 @@ theorem readColumns_perfectlyComplete [DecidableEq F] (R : FoldingRound F ι c)
     Choreo.PerfectlyComplete
       (readColumns (W := Fin (2 ^ c) → F) R E.dom E.toEvaluableCode k)
       {x | ReadOk R E x.1.1 x.1.2 x.2 ∧ inv x.1.2 x.2}
-      {x | AllHold x.1.1.claims x.2 ∧ inv x.1.2 x.2} :=
-  sorry
+      {x | AllHold x.1.1.claims x.2 ∧ inv x.1.2 x.2} := by
+  rintro ⟨st, f⟩ m ⟨⟨hfold, hcls, hann⟩, hi⟩ obs hobs
+  have hvals : readValues E.dom st (fun i => f (st.positions.get i)) =
+      st.positions.map (E.toEvaluableCode.enc m) := by
+    unfold readValues
+    simp_rw [show ∀ x, R.foldList (E.dom x) st.history (f x) = E.toEvaluableCode.enc m x
+      from hfold]
+    exact List.ofFn_getElem_eq_map _ _
+  have hok : AnnouncedOk st.expected (st.positions.map (E.toEvaluableCode.enc m)) := by
+    cases he : st.expected with
+    | none => trivial
+    | some syms => exact hann syms he
+  have heval := eval_readColumns (W := Fin (2 ^ c) → F) R E.dom E.toEvaluableCode k st f
+  rw [hvals, decide_eq_true hok] at heval
+  simp only [readColumns, withInputOracles, Choreo.eval, Prod.mk.injEq] at heval
+  obtain ⟨hchecks, hout, -⟩ := heval
+  simp only [jointRun, readColumns, withInputOracles, jointRunAux_finish,
+    mem_support_pure_iff] at hobs
+  subst obs
+  rw [hchecks, hout]
+  refine ⟨rfl, (allHold_append _ _ _).mpr ⟨hcls, ?_⟩, hi⟩
+  unfold readClaims
+  rw [← List.map_prod_left_eq_zip, List.map_map]
+  intro cl hcl
+  obtain ⟨x, -, rfl⟩ := List.mem_map.mp hcl
+  rfl
 
 end Whir
