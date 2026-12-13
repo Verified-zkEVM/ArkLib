@@ -5,14 +5,14 @@ Authors: Quang Dao
 -/
 module
 
-public import ArkLib.ProofSystem.Whir.LaneCode
+public import ArkLib.ProofSystem.Whir.EvaluableCode
 public import ArkLib.Data.CodingTheory.ReedSolomon
 public import CompPoly.Fields.Binary.AdditiveNTT.Coset
 public import Mathlib.LinearAlgebra.Matrix.Determinant.Basic
 public import Mathlib.LinearAlgebra.Matrix.Notation
 
 /-!
-# Product encodings: Reed–Solomon codes as lane codes
+# Product encodings: Reed–Solomon codes as evaluable codes
 
 A product encoding of message length `2 ^ c` over a domain `dom : ι ↪ F` encodes `m` as
 `enc m x = ∑ w, m w * ∏ l, b (w_l) l (dom x)`, where `w_l` is bit `l` of `w` and
@@ -25,16 +25,16 @@ result on the domain applies to it.
 The weight of the functional at a point `y` factors over the bits. Given the `2 * c` bit factors
 `b e l y`, the verifier evaluates its multilinear extension with `O(c)` further field operations.
 This file does not bound the cost of the bit factors themselves, which is the cost of the
-evaluators `factor l`. For `novelMonomial` the evaluator of `factor l` takes products of length
+evaluators `factor l`. For `novelBasis` the evaluator of `factor l` takes products of length
 `2 ^ l`.
 
 Three instances are used in practice:
 
-* `powMonomial`: `P_l = X ^ 2 ^ l` and `coeff = 1`, so `enc m x = ∑ w, m w * x ^ w`. Used by the
+* `monomial`: `P_l = X ^ 2 ^ l` and `coeff = 1`, so `enc m x = ∑ w, m w * x ^ w`. Used by the
   reference WHIR implementation, Plonky3 and most prime-field systems.
-* `powLagrange`: `P_l = X ^ 2 ^ l`, `b 0 l = 1 - P_l` and `b 1 l = P_l`, so `enc m x` is the
+* `powMultilinear`: `P_l = X ^ 2 ^ l`, `b 0 l = 1 - P_l` and `b 1 l = P_l`, so `enc m x` is the
   multilinear extension of `m` at `(x, x ^ 2, x ^ 4, …)`. This is the encoding of [ACFY24].
-* `novelMonomial`: `P_l` is the normalized subspace polynomial `Ŵ_l` of [LCH14] and
+* `novelBasis`: `P_l` is the normalized subspace polynomial `Ŵ_l` of [LCH14] and
   `coeff = 1`, so `enc m x` is the novel-basis evaluation of `m` at `x`. This holds on any
   domain over any field in which the basis is independent. Binary-field consumers such as
   leanVM compute it on the subspace domains of characteristic two with the additive NTT of
@@ -47,8 +47,9 @@ Three instances are used in practice:
 * `Whir.ProductEncoding.pointWeight E y`: the weight of the functional at any point `y : F`,
   with an evaluator that takes `O(c)` field operations given the bit factors.
 * `Whir.ProductEncoding.evalAt E m y`: the message polynomial of `m` evaluated at `y`.
-* `Whir.ProductEncoding.toLaneCode E`: the lane code with column weights `pointWeight (dom x)`.
-* `Whir.ProductEncoding.powMonomial`, `powLagrange`, `novelMonomial`: the three instances.
+* `Whir.ProductEncoding.toEvaluableCode E`: the evaluable code with column weights
+  `pointWeight (dom x)`.
+* `Whir.ProductEncoding.monomial`, `powMultilinear`, `novelBasis`: the three instances.
 
 ## Main statements
 
@@ -56,11 +57,11 @@ Three instances are used in practice:
   degree `2 ^ c` on its domain.
 * `Whir.ProductEncoding.enc_injective`: on a domain of at least `2 ^ c` points, the encoder is
   injective.
-* `Whir.ProductEncoding.levelWord_mem_code`: every lane of a level word is a Reed–Solomon
-  codeword.
-* `Whir.ProductEncoding.powMonomial_enc_apply`, `powLagrange_enc_apply`,
-  `novelMonomial_enc_apply`: the encoders of the instances in closed form.
-* `Whir.ProductEncoding.powLagrange_pointWeight`: for `powLagrange`, the weight at an
+* `Whir.ProductEncoding.interleavedWord_mem_code`: every row of an interleaved word is a
+  Reed–Solomon codeword.
+* `Whir.ProductEncoding.monomial_enc_apply`, `powMultilinear_enc_apply`,
+  `novelBasis_enc_apply`: the encoders of the instances in closed form.
+* `Whir.ProductEncoding.powMultilinear_pointWeight`: for `powMultilinear`, the weight at an
   out-of-domain point `ζ` is the power equality weight `EvaluableWeight.powEq ζ`.
 
 ## References
@@ -137,13 +138,13 @@ the value is determined by the codeword. -/
 def evalAt (m : Fin (2 ^ c) → F) (y : F) : F :=
   (E.pointWeight y).inner m
 
-/-- The lane code of a product encoding: the column weight at `x` is the weight at `dom x`. -/
-def toLaneCode : LaneCode F c ι :=
+/-- The evaluable code of a product encoding: the column weight at `x` is the weight at `dom x`. -/
+def toEvaluableCode : EvaluableCode F c ι :=
   ⟨fun x => E.pointWeight (E.dom x)⟩
 
 /-- The codeword of a product encoding at `x` is the message polynomial at `dom x`. -/
-theorem toLaneCode_enc_apply (m : Fin (2 ^ c) → F) (x : ι) :
-    E.toLaneCode.enc m x = E.evalAt m (E.dom x) := rfl
+theorem toEvaluableCode_enc_apply (m : Fin (2 ^ c) → F) (x : ι) :
+    E.toEvaluableCode.enc m x = E.evalAt m (E.dom x) := rfl
 
 /-- The message polynomial of `m` has degree less than `2 ^ c`. -/
 theorem exists_polynomial_evalAt (m : Fin (2 ^ c) → F) :
@@ -183,17 +184,17 @@ private lemma recover_factor (l : Fin c) (b : Fin 2) (y : F) :
 /-- Each product of the original factors has an encoding, obtained by multiplying the
 corresponding rows of the inverse matrices entrywise across the bits. -/
 private lemma factor_product_mem_range (b : Fin c → Fin 2) :
-    (fun x => ∏ l, E.factor l (E.dom x) ^ (b l).val) ∈ LinearMap.range E.toLaneCode.enc := by
+    (fun x => ∏ l, E.factor l (E.dom x) ^ (b l).val) ∈ LinearMap.range E.toEvaluableCode.enc := by
   refine ⟨fun w => ∏ l, (E.coeff l)⁻¹ (b l) (finFunctionFinEquiv.symm w l), ?_⟩
   funext x
   simp_rw [← E.recover_factor, prod_bit_sum]
-  simp only [toLaneCode_enc_apply, evalAt, EvaluableWeight.inner, pointWeight,
+  simp only [toEvaluableCode_enc_apply, evalAt, EvaluableWeight.inner, pointWeight,
     Finset.prod_mul_distrib]
 
 /-- The product indexed by `w` is nonzero and its degree is the binary expansion of `w`. -/
 private lemma exists_product_degree (w : Fin (2 ^ c)) :
     ∃ q : F[X], q.degree = w.val ∧
-      ReedSolomon.evalOnPoints E.dom q ∈ LinearMap.range E.toLaneCode.enc := by
+      ReedSolomon.evalOnPoints E.dom q ∈ LinearMap.range E.toEvaluableCode.enc := by
   choose P hdeg heval using E.factor_poly
   let b := finFunctionFinEquiv.symm w
   have hn : ∀ l ∈ Finset.univ, P l ^ (b l).val ≠ 0 := by
@@ -240,7 +241,7 @@ private lemma degreeLT_le_of_exists_degree {n : ℕ} (S : Submodule F F[X])
 
 /-- The code of a product encoding is the Reed–Solomon code of degree `2 ^ c` on its domain. -/
 theorem range_enc :
-    LinearMap.range E.toLaneCode.enc = ReedSolomon.code E.dom (2 ^ c) := by
+    LinearMap.range E.toEvaluableCode.enc = ReedSolomon.code E.dom (2 ^ c) := by
   apply le_antisymm
   · rintro _ ⟨m, rfl⟩
     obtain ⟨p, hp, heval⟩ := E.exists_polynomial_evalAt m
@@ -252,25 +253,25 @@ theorem range_enc :
 range is the Reed–Solomon code of degree `2 ^ c`, which has dimension `2 ^ c` there, so its
 kernel is zero by rank-nullity. -/
 theorem enc_injective [Fintype ι] (h : 2 ^ c ≤ Fintype.card ι) :
-    Function.Injective E.toLaneCode.enc := by
+    Function.Injective E.toEvaluableCode.enc := by
   rw [← LinearMap.ker_eq_bot]
-  have hr := LinearMap.finrank_range_add_finrank_ker E.toLaneCode.enc
+  have hr := LinearMap.finrank_range_add_finrank_ker E.toEvaluableCode.enc
   rw [E.range_enc, Module.finrank_fin_fun] at hr
   have hdim : Module.finrank F (ReedSolomon.code E.dom (2 ^ c)) = 2 ^ c :=
     ReedSolomon.dim_eq_deg_of_le h
   exact Submodule.finrank_eq_zero.mp (by omega)
 
-/-- Every lane of the level word of a product encoding is a Reed–Solomon codeword. -/
-theorem levelWord_mem_code (k : ℕ) (m : Fin (2 ^ (k + c)) → F) (u : Fin (2 ^ k)) :
-    (fun x => E.toLaneCode.levelWord k m x u) ∈ ReedSolomon.code E.dom (2 ^ c) := by
+/-- Every row of the interleaved word of a product encoding is a Reed–Solomon codeword. -/
+theorem interleavedWord_mem_code (k : ℕ) (m : Fin (2 ^ (k + c)) → F) (u : Fin (2 ^ k)) :
+    (fun x => E.toEvaluableCode.interleavedWord k m x u) ∈ ReedSolomon.code E.dom (2 ^ c) := by
   rw [← E.range_enc]
-  exact ⟨lanes k m u, rfl⟩
+  exact ⟨rows k m u, rfl⟩
 
 /-! ## Instances -/
 
 /-- The monomial encoding over the power factors: `P_l = X ^ 2 ^ l` and `coeff = 1`, so
 `enc m x = ∑ w, m w * x ^ w`. -/
-def powMonomial (dom : ι ↪ F) (c : ℕ) : ProductEncoding F c ι where
+def monomial (dom : ι ↪ F) (c : ℕ) : ProductEncoding F c ι where
   dom := dom
   factor := fun l x => x ^ 2 ^ (l : ℕ)
   coeff := fun _ => 1
@@ -279,7 +280,7 @@ def powMonomial (dom : ι ↪ F) (c : ℕ) : ProductEncoding F c ι where
 
 /-- The multilinear encoding over the power factors: `P_l = X ^ 2 ^ l`, `b 0 l = 1 - P_l` and
 `b 1 l = P_l`, so `enc m x` is the multilinear extension of `m` at `(x, x ^ 2, x ^ 4, …)`. -/
-def powLagrange (dom : ι ↪ F) (c : ℕ) : ProductEncoding F c ι where
+def powMultilinear (dom : ι ↪ F) (c : ℕ) : ProductEncoding F c ι where
   dom := dom
   factor := fun l x => x ^ 2 ^ (l : ℕ)
   coeff := fun _ => !![1, -1; 0, 1]
@@ -290,7 +291,7 @@ def powLagrange (dom : ι ↪ F) (c : ℕ) : ProductEncoding F c ι where
 `P_l = AdditiveNTT.Coset.normalized β l` and `coeff = 1`, so `enc m x` evaluates `m` in the
 novel polynomial basis. The independence of `β 0, …, β (c - 1)` makes each `Ŵ_l` a polynomial
 of degree exactly `2 ^ l`. -/
-def novelMonomial (dom : ι ↪ F) (c : ℕ) (β : ℕ → F) (hβ : AdditiveNTT.Coset.Independent β c) :
+def novelBasis (dom : ι ↪ F) (c : ℕ) (β : ℕ → F) (hβ : AdditiveNTT.Coset.Independent β c) :
     ProductEncoding F c ι where
   dom := dom
   factor := fun l x => AdditiveNTT.Coset.normalized β l x
@@ -315,69 +316,70 @@ private lemma bitFactor_one (h : ∀ l, E.coeff l = 1) (e : Fin 2) (l : Fin c) (
     E.bitFactor e l y = E.factor l y ^ e.val := by
   fin_cases e <;> simp [bitFactor, h]
 
-/-- The `powMonomial` codeword at `x` is `∑ w, m w * (dom x) ^ w`. -/
-theorem powMonomial_enc_apply (dom : ι ↪ F) (m : Fin (2 ^ c) → F) (x : ι) :
-    (powMonomial dom c).toLaneCode.enc m x = ∑ w, m w * dom x ^ (w : ℕ) := by
-  rw [toLaneCode_enc_apply]
+/-- The `monomial` codeword at `x` is `∑ w, m w * (dom x) ^ w`. -/
+theorem monomial_enc_apply (dom : ι ↪ F) (m : Fin (2 ^ c) → F) (x : ι) :
+    (monomial dom c).toEvaluableCode.enc m x = ∑ w, m w * dom x ^ (w : ℕ) := by
+  rw [toEvaluableCode_enc_apply]
   unfold evalAt EvaluableWeight.inner
   refine Finset.sum_congr rfl fun w _ => ?_
   rw [mul_comm]
   congr 1
-  simp only [pointWeight, bitFactor_one (powMonomial dom c) (fun _ => rfl)]
-  simp only [powMonomial, ← pow_mul, Finset.prod_pow_eq_pow_sum]
+  simp only [pointWeight, bitFactor_one (monomial dom c) (fun _ => rfl)]
+  simp only [monomial, ← pow_mul, Finset.prod_pow_eq_pow_sum]
   congr 1
   simp_rw [mul_comm (2 ^ _ : ℕ)]
   exact congrArg Fin.val (finFunctionFinEquiv.apply_symm_apply w)
 
 /-- A Lagrange factor is the equality kernel in one variable. -/
 private lemma lagrange_table (dom : ι ↪ F) (ζ : F) :
-    ((powLagrange dom c).pointWeight ζ).table = (EvaluableWeight.powEq ζ).table := by
+    ((powMultilinear dom c).pointWeight ζ).table = (EvaluableWeight.powEq ζ).table := by
   funext w
   simp only [pointWeight, EvaluableWeight.powEq, EvaluableWeight.eq, eqKernel, bitsOf]
   refine Finset.prod_congr rfl fun l _ => ?_
   generalize finFunctionFinEquiv.symm w l = e
-  fin_cases e <;> simp [bitFactor, powLagrange, sub_eq_add_neg]
+  fin_cases e <;> simp [bitFactor, powMultilinear, sub_eq_add_neg]
 
-/-- The `powLagrange` codeword at `x` is the multilinear extension of `m` at the power point
+/-- The `powMultilinear` codeword at `x` is the multilinear extension of `m` at the power point
 `(dom x, (dom x) ^ 2, (dom x) ^ 4, …)`. -/
-theorem powLagrange_enc_apply (dom : ι ↪ F) (m : Fin (2 ^ c) → F) (x : ι) :
-    (powLagrange dom c).toLaneCode.enc m x = tableEval m (fun l => dom x ^ 2 ^ (l : ℕ)) := by
-  rw [toLaneCode_enc_apply, evalAt, ← EvaluableWeight.inner_powEq]
+theorem powMultilinear_enc_apply (dom : ι ↪ F) (m : Fin (2 ^ c) → F) (x : ι) :
+    (powMultilinear dom c).toEvaluableCode.enc m x =
+      tableEval m (fun l => dom x ^ 2 ^ (l : ℕ)) := by
+  rw [toEvaluableCode_enc_apply, evalAt, ← EvaluableWeight.inner_powEq]
   unfold EvaluableWeight.inner
   rw [lagrange_table]
   rfl
 
-/-- For `powLagrange`, the weight at any point `ζ` is the power equality weight at `ζ`. -/
-theorem powLagrange_pointWeight (dom : ι ↪ F) (ζ : F) :
-    (powLagrange dom c).pointWeight ζ = EvaluableWeight.powEq ζ := by
+/-- For `powMultilinear`, the weight at any point `ζ` is the power equality weight at `ζ`. -/
+theorem powMultilinear_pointWeight (dom : ι ↪ F) (ζ : F) :
+    (powMultilinear dom c).pointWeight ζ = EvaluableWeight.powEq ζ := by
   apply EvaluableWeight.ext
   · exact lagrange_table dom ζ
   · funext r
     rw [EvaluableWeight.eval_eq, EvaluableWeight.eval_eq, lagrange_table]
 
-/-- For `powLagrange`, the value at `ζ` of the message polynomial of `m` is
+/-- For `powMultilinear`, the value at `ζ` of the message polynomial of `m` is
 `(EvaluableWeight.powEq ζ).inner m`, the multilinear extension of `m` at the power point of
 `ζ`. -/
-theorem powLagrange_evalAt (dom : ι ↪ F) (m : Fin (2 ^ c) → F) (ζ : F) :
-    (powLagrange dom c).evalAt m ζ = (EvaluableWeight.powEq ζ).inner m := by
-  rw [evalAt, powLagrange_pointWeight]
+theorem powMultilinear_evalAt (dom : ι ↪ F) (m : Fin (2 ^ c) → F) (ζ : F) :
+    (powMultilinear dom c).evalAt m ζ = (EvaluableWeight.powEq ζ).inner m := by
+  rw [evalAt, powMultilinear_pointWeight]
 
-/-- The `novelMonomial` codeword at `x` is the novel-basis evaluation at `dom x` of the
+/-- The `novelBasis` codeword at `x` is the novel-basis evaluation at `dom x` of the
 polynomial with coefficients `m` (extended by zero). The statement holds on any domain over any
 field in which `β` is independent. On the subspace domains of a binary field, CompPoly's additive
 NTT (`network_ntt`, with `novelEval_pad` for extra rows) computes these values. Linking it to
 this encoder is a later step. -/
-theorem novelMonomial_enc_apply (dom : ι ↪ F) (β : ℕ → F)
+theorem novelBasis_enc_apply (dom : ι ↪ F) (β : ℕ → F)
     (hβ : AdditiveNTT.Coset.Independent β c) (m : Fin (2 ^ c) → F) (x : ι) :
-    (novelMonomial dom c β hβ).toLaneCode.enc m x =
+    (novelBasis dom c β hβ).toEvaluableCode.enc m x =
       AdditiveNTT.Coset.novelEval β c (fun k => if h : k < 2 ^ c then m ⟨k, h⟩ else 0)
         (dom x) := by
-  rw [toLaneCode_enc_apply, evalAt, EvaluableWeight.inner, AdditiveNTT.Coset.novelEval,
+  rw [toEvaluableCode_enc_apply, evalAt, EvaluableWeight.inner, AdditiveNTT.Coset.novelEval,
     ← Fin.sum_univ_eq_sum_range]
   refine Finset.sum_congr rfl fun w _ => ?_
   simp only [w.isLt, dite_true, smul_eq_mul]
   congr 1
-  simp only [pointWeight, bitFactor_one (novelMonomial dom c β hβ) (fun _ => rfl)]
+  simp only [pointWeight, bitFactor_one (novelBasis dom c β hβ) (fun _ => rfl)]
   rw [AdditiveNTT.Coset.novel, ← Fin.prod_univ_eq_prod_range]
   refine Finset.prod_congr rfl fun l _ => ?_
   simp only [Nat.testBit_eq_decide_div_mod_eq, decide_eq_true_eq]
