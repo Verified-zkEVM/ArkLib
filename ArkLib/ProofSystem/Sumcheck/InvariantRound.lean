@@ -150,7 +150,7 @@ def toRule (dom : WeightedDomain F) : Rule F dom.length :=
 /-- The rule of a domain applied to a message is the weighted sum over the domain. -/
 theorem apply_toRule (dom : WeightedDomain F) (g : Message F d) :
     dom.toRule.apply g = dom.sum g := by
-  sorry
+  exact Fin.sum_univ_fun_getElem dom fun p => p.2 * evaluate F d g p.1
 
 /-- **The plain domain**: the points `0` and `1` with unit weights. -/
 def plain : WeightedDomain F := [(0, 1), (1, 1)]
@@ -158,7 +158,7 @@ def plain : WeightedDomain F := [(0, 1), (1, 1)]
 /-- The plain domain sums a message over `{0, 1}`. -/
 theorem sum_plain (g : Message F d) :
     (plain : WeightedDomain F).sum g = evaluate F d g 0 + evaluate F d g 1 := by
-  sorry
+  simp [plain, sum]
 
 /-- **The normalized domain at `α`**: the points `0` and `1` with the weights `1 - α` and `α`, a
 cofactor of the equality factor of a coordinate `α` of an equality point. -/
@@ -167,7 +167,8 @@ def eqNormalized {F : Type} [CommRing F] (α : F) : WeightedDomain F := [(0, 1 -
 /-- The rule of the normalized domain at `α` is Gruen's rule at `α`. -/
 theorem apply_toRule_eqNormalized {F : Type} [CommRing F] {d : ℕ} (α : F) (g : Message F d) :
     (eqNormalized α).toRule.apply g = (Rule.gruen α).apply g := by
-  sorry
+  rw [apply_toRule, Rule.apply_gruen]
+  simp [eqNormalized, sum]
 
 end WeightedDomain
 
@@ -295,17 +296,17 @@ def rounds (n : ℕ) :
 /-- A round is its message followed by its challenge. -/
 theorem round_eq_bind :
     Φ.round C k = fun s => (Φ.sendMsg C k s).bind (Φ.drawChallenge C k) := by
-  sorry
+  rfl
 
 /-- The loop of no rounds passes the claim and its oracles on. -/
 theorem rounds_zero (c : F × Stmt 0) :
     (Φ.rounds C 0 c).eval = fun o _ => ([], c, o) := by
-  sorry
+  rfl
 
 /-- The loop peels its first round off the front. -/
 theorem rounds_succ (n : ℕ) :
     Φ.rounds C (n + 1) = fun c => (Φ.round C n c).bind (Φ.rounds C n) := by
-  sorry
+  rfl
 
 /-! ### The relation between the message and the challenge -/
 
@@ -327,7 +328,9 @@ theorem decoded_encode {n : ℕ} (hk : k < n) (H : Φ.Consistent n)
     (hC : ∀ x, C.Lawful (Φ.domain k x).toRule)
     (t : F) (x : Stmt (k + 1)) (o : In.Data) (w : W) (ht : t = Φ.claim (k + 1) x o w) :
     Φ.decoded C k ((t, x), C.encode (Φ.poly k x o w)) = Φ.poly k x o w := by
-  sorry
+  have h := hC x (Φ.poly k x o w)
+  rw [WeightedDomain.apply_toRule, H.check k hk, ← ht] at h
+  exact h
 
 /-! ### Completeness -/
 
@@ -337,28 +340,45 @@ for the rule of every domain. -/
 theorem sendMsg_perfectlyComplete {n : ℕ} (hk : k < n) (H : Φ.Honest n)
     (hC : ∀ x, C.Lawful (Φ.domain k x).toRule) :
     Choreo.PerfectlyComplete (Φ.sendMsg C k) (Φ.rel (k + 1)) (Φ.relMid C k) := by
-  sorry
+  apply Choreo.sendChecked_perfectlyComplete
+  rintro ⟨t, x⟩ o w h
+  exact ⟨rfl, h, Φ.decoded_encode C k hk H.toConsistent hC t x o w h.2⟩
 
 /-- **Completeness of the challenge of a round**, when the family is honest and the codec is
 lawful for the rule of every domain: the honest polynomial passes the check, and every challenge
 carries the claim into the relation of the next stage. -/
 theorem drawChallenge_perfectlyComplete {n : ℕ} (hk : k < n) (H : Φ.Honest n) :
     Choreo.PerfectlyComplete (Φ.drawChallenge C k) (Φ.relMid C k) (Φ.rel k) := by
-  sorry
+  apply Choreo.sampleChallenge_perfectlyComplete
+  intro s o w h
+  have hpoly : Φ.decoded C k s = Φ.poly k s.1.2 o w := h.2
+  refine ⟨decide_eq_true ?_, fun r => ⟨H.inv_fix k hk _ o w r h.1.1, ?_⟩⟩
+  · rw [hpoly, H.check k hk]
+    exact h.1.2.symm
+  · change evaluate F d (Φ.decoded C k s) r = Φ.claim k (Φ.fix k r s.1.2) o w
+    rw [hpoly, H.next k hk]
 
 /-- **Perfect completeness of a round**, when the family is honest and the codec is lawful for
 the rule of every domain. -/
 theorem round_perfectlyComplete {n : ℕ} (hk : k < n) (H : Φ.Honest n)
     (hC : ∀ x, C.Lawful (Φ.domain k x).toRule) :
     Choreo.PerfectlyComplete (Φ.round C k) (Φ.rel (k + 1)) (Φ.rel k) := by
-  sorry
+  exact (Φ.sendMsg_perfectlyComplete C k hk H hC).bind
+    (Φ.drawChallenge_perfectlyComplete C k hk H)
 
 /-- **Perfect completeness of the loop**, when the family is honest and the codec is lawful for
 the rule of every domain. -/
 theorem rounds_perfectlyComplete (n : ℕ) (H : Φ.Honest n)
     (hC : ∀ k < n, ∀ x, C.Lawful (Φ.domain k x).toRule) :
     Choreo.PerfectlyComplete (Φ.rounds C n) (Φ.rel n) (Φ.rel 0) := by
-  sorry
+  refine Choreo.PerfectlyComplete.repeatDown (T := fun k => F × Stmt k) (B := fun _ => In)
+    (W := fun _ => W) (p := fun _ => C.roundProtocolSpec) (tail := Φ.rounds C 0) n Φ.rel
+    (fun k => Φ.round_perfectlyComplete C k k.isLt H (hC k k.isLt)) ?_
+  intro stmt w hrel obs hobs
+  simp only [rounds, Choreo.repeatDown, Choreo.jointRun, Choreo.withInputOracles] at hobs
+  erw [Choreo.jointRunAux_finish, support_pure, Set.mem_singleton_iff] at hobs
+  subst hobs
+  exact ⟨rfl, hrel⟩
 
 /-- **Completeness of the loop as an oracle reduction**, with error `0` for every challenge
 oracle. -/
@@ -366,7 +386,7 @@ theorem rounds_completeness (n : ℕ) (H : Φ.Honest n)
     (hC : ∀ k < n, ∀ x, C.Lawful (Φ.domain k x).toRule)
     (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles (C.sumcheckProtocolSpec n))) :
     (Choreo.oracleReduction (Φ.rounds C n)).completeness oracle (Φ.rel n) (Φ.rel 0) 0 := by
-  sorry
+  exact (Φ.rounds_perfectlyComplete C n H hC).completeness oracle
 
 /-! ### Knowledge soundness -/
 
@@ -391,7 +411,40 @@ theorem card_sampleBadChallenge_le {n : ℕ} (hk : k < n) (H : Φ.Consistent n) 
     (s : MidStmt Stmt C k)
     (o : In.Data) (hc : Φ.passes C k s = true) :
     Nat.card {r // sampleBadChallenge (Φ.relMid C k) (Φ.rel k) (Φ.advance C k) s o r} ≤ d := by
-  sorry
+  let Bad := {r // sampleBadChallenge (Φ.relMid C k) (Φ.rel k) (Φ.advance C k) s o r}
+  let := Fintype.ofFinite Bad
+  change Nat.card Bad ≤ d
+  rw [Nat.card_eq_fintype_card]
+  by_contra! hcard
+  obtain ⟨r⟩ := Fintype.card_pos_iff.mp (lt_of_le_of_lt (Nat.zero_le d) hcard)
+  obtain ⟨w, hmid, _⟩ := r.property
+  have hout (a : Bad) : ((Φ.advance C k s a, o), w) ∈ Φ.rel k := by
+    obtain ⟨w', _, ha⟩ := a.property
+    rwa [Subsingleton.elim w w']
+  by_cases hi : Φ.inv (k + 1) s.1.2 o w
+  · have hdeg (g : Message F d) : g.val.toPoly.natDegree ≤ d := by
+      apply Polynomial.natDegree_le_of_degree_le
+      rw [← CPolynomial.degree_toPoly]
+      exact g.property
+    have heq : Φ.decoded C k s = Φ.poly k s.1.2 o w := by
+      refine Subtype.ext (CPolynomial.toPoly_inj.mp ?_)
+      refine Polynomial.eq_of_natDegree_lt_card_of_eval_eq _ _
+        (f := fun a : Bad => a.val) Subtype.val_injective ?_
+        ((max_le (hdeg _) (hdeg _)).trans_lt hcard)
+      intro a
+      rw [← Impl.Representation.evaluate_eq_eval_toPoly,
+        ← Impl.Representation.evaluate_eq_eval_toPoly, H.next k hk]
+      exact (hout a).2
+    apply hmid
+    refine ⟨⟨hi, ?_⟩, heq⟩
+    have hsum := of_decide_eq_true hc
+    rw [heq, H.check k hk] at hsum
+    exact hsum.symm
+  · apply hcard.not_ge
+    rw [← Nat.card_eq_fintype_card]
+    refine le_trans ?_ (S k hk s.1.2 o w hi)
+    exact Nat.card_le_card_of_injective (fun a : Bad => ⟨a.val, (hout a).1⟩)
+      fun _ _ h => Subtype.ext (congrArg Subtype.val h :)
 
 variable [SampleableType F]
 
@@ -428,7 +481,8 @@ state function of a round extracts the output state `w` as the input state `w`. 
 theorem roundKnowledgeStateFunction_extractAlong (stmt : (F × Stmt (k + 1)) × In.Data)
     (tr : OracleTranscript C.roundProtocolSpec) (w : W) :
     (Φ.roundKnowledgeStateFunction C k).extractAlong stmt tr w = some w := by
-  sorry
+  obtain ⟨_, _, ⟨⟩⟩ := tr
+  rfl
 
 omit [DecidableEq F] in
 /-- **Knowledge soundness of the message of a round** at every error: its protocol has no
@@ -441,7 +495,9 @@ theorem sendMsg_rbrKnowledgeSoundness
     (Choreo.oracleVerifier (Φ.sendMsg C k)).rbrKnowledgeSoundnessOfNodes
       (fun c (w : W) => (c, w) ∈ Φ.rel (k + 1)) (fun _ _ o (w : W) => (o, w) ∈ Φ.relMid C k)
       draw ε := by
-  sorry
+  refine (OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_exists_locallyBounded ..).mpr
+    ⟨Φ.sendMsgKnowledgeStateFunction C k, ?_⟩
+  exact Choreo.sendCheckedKnowledgeStateFunction_locallyBounded _ draw ε
 
 /-- **Knowledge soundness of the challenge of a round** at error `d / |F|`, when the family is
 consistent and sound. -/
@@ -451,7 +507,7 @@ theorem drawChallenge_rbrKnowledgeSoundness {n : ℕ} (hk : k < n) (H : Φ.Consi
       (fun c (w : W) => (c, w) ∈ Φ.relMid C k) (fun _ _ o (w : W) => (o, w) ∈ Φ.rel k)
       ⟨Choreo.uniformDraw (OracleProtocolSpec.challenge F OracleProtocolSpec.done)⟩
       (fun _ => (d : ℝ≥0∞) / (Nat.card F : ℝ≥0∞)) := by
-  sorry
+  exact Choreo.sampleChallenge_rbrKnowledgeSoundness d (Φ.card_sampleBadChallenge_le C k hk H S)
 
 /-- **Round-by-round knowledge soundness of a round**, at error `d / |F|` for its one challenge,
 for every codec, when the family is consistent and sound and the prover state is a subsingleton.
@@ -463,7 +519,25 @@ theorem round_rbrKnowledgeSoundness [Fintype F] {n : ℕ} (hk : k < n) (H : Φ.C
       (fun c (w : W) => (c, w) ∈ Φ.rel (k + 1)) (fun _ _ o (w : W) => (o, w) ∈ Φ.rel k)
       ⟨Choreo.uniformDraw C.roundProtocolSpec⟩
       (fun _ => (((d : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞)) := by
-  sorry
+  let p := OracleProtocolSpec.message C.Msg fun _ => OracleProtocolSpec.done
+  let q := OracleProtocolSpec.challenge F OracleProtocolSpec.done
+  have h₁ : (Φ.sendMsgKnowledgeStateFunction C k).LocallyBoundedOfNodes
+      ⟨Choreo.uniformDraw p⟩ (fun _ => 0) :=
+    Choreo.sendCheckedKnowledgeStateFunction_locallyBounded _ _ _
+  have h₂ : (Φ.drawChallengeKnowledgeStateFunction C k).LocallyBoundedOfNodes
+      ⟨Choreo.uniformDraw q⟩ (fun _ => (d : ℝ≥0∞) / Nat.card F) :=
+    Choreo.sampleChallengeKnowledgeStateFunction_locallyBounded d
+      (Φ.card_sampleBadChallenge_le C k hk H S)
+  refine (OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_exists_locallyBounded ..).mpr
+    ⟨Φ.roundKnowledgeStateFunction C k, ?_⟩
+  rw [show Choreo.uniformDraw C.roundProtocolSpec = _ from
+    Choreo.uniformDraw_append p (fun _ => q)]
+  apply (Choreo.locallyBoundedOfNodes_bindKnowledgeStateFunction
+    (Φ.sendMsg C k) (Φ.drawChallenge C k) h₁ h₂).mono
+  refine combineDraw_le oracleRoles p (fun _ => q) _ _ (fun _ => bot_le) ?_
+  intro _ _
+  rw [Nat.card_eq_fintype_card, ENNReal.coe_div (by simp), ENNReal.coe_natCast,
+    ENNReal.coe_natCast]
 
 /-- The loop of no rounds is knowledge sound at error `0`: the claim and the prover state pass on
 unchanged. -/
@@ -471,7 +545,9 @@ theorem rounds_zero_rbrKnowledgeSoundness :
     (Choreo.oracleVerifier (Φ.rounds C 0)).rbrKnowledgeSoundnessOfNodes
       (fun c (w : W) => (c, w) ∈ Φ.rel 0) (fun _ _ o (w : W) => (o, w) ∈ Φ.rel 0)
       ⟨Choreo.uniformDraw (C.sumcheckProtocolSpec 0)⟩ (fun _ => 0) := by
-  sorry
+  refine RBRKnowledgeCert.oracleVerifier_rbrKnowledgeSoundnessOfNodes _ _ _ _ _ fun x => ?_
+  refine .ofTree <| .done id fun w hacc => ?_
+  exact ((Choreo.oracleVerifier_validAcceptance_iff _ x.1 x.2 _ _).mp hacc).2
 
 /-- **Round-by-round knowledge soundness of the loop**, with the error `C.sumcheckRbrError n`,
 which is at most `d / |F|` at every challenge (`Codec.sumcheckRbrError_le`) and sums to at most
@@ -482,7 +558,12 @@ theorem rounds_rbrKnowledgeSoundness [Fintype F] (n : ℕ) (H : Φ.Consistent n)
     (Choreo.oracleVerifier (Φ.rounds C n)).rbrKnowledgeSoundnessOfNodes
       (fun c (w : W) => (c, w) ∈ Φ.rel n) (fun _ _ o (w : W) => (o, w) ∈ Φ.rel 0)
       ⟨Choreo.uniformDraw (C.sumcheckProtocolSpec n)⟩ (C.sumcheckRbrError n) := by
-  sorry
+  exact Choreo.rbrKnowledgeSoundness_repeatDown_uniform (T := fun k => F × Stmt k)
+    (B := fun _ => In) (W := fun _ => W) (p := fun _ => C.roundProtocolSpec)
+    (Wit := fun _ => W) n (fun k => Φ.round C k) (Φ.rounds C 0)
+    (fun k c w => (c, w) ∈ Φ.rel k) _
+    (fun k => Φ.round_rbrKnowledgeSoundness C k k.isLt H S)
+    (Φ.rounds_zero_rbrKnowledgeSoundness C)
 
 end Soundness
 
@@ -507,29 +588,29 @@ abbrev coeffs : Codec F d where
 `g` (`Message.ofFn_coeff`), whatever the rule and the claim. -/
 theorem coeffs_decode_encode {m : ℕ} (ρ : Rule F m) (t : F) (g : Message F d) :
     (coeffs : Codec F d).decode ρ t ((coeffs : Codec F d).encode g) = g := by
-  sorry
+  exact Message.ofFn_coeff g
 
 /-- **The literal wire is lawful for every rule.** -/
 theorem coeffs_lawful {m : ℕ} (ρ : Rule F m) : (coeffs : Codec F d).Lawful ρ := by
-  sorry
+  exact fun g => coeffs_decode_encode ρ _ g
 
 /-- **Every wire message is the coefficients of what it decodes to**: the coefficients of
 `Message.ofFn c` up to `X ^ d` are `c`. -/
 theorem coeffs_encode_decode {m : ℕ} (ρ : Rule F m) (t : F) (c : Fin (d + 1) → F) :
     (coeffs : Codec F d).encode ((coeffs : Codec F d).decode ρ t c) = c := by
-  sorry
+  exact funext (Message.coeff_ofFn_fin c)
 
 /-- **The value of a decoded message** at `x` is `∑ j, c j * x ^ j` (`evaluate_ofFn`). -/
 theorem evaluate_coeffs_decode {m : ℕ} (ρ : Rule F m) (t : F) (c : Fin (d + 1) → F) (x : F) :
     evaluate F d ((coeffs : Codec F d).decode ρ t c) x = ∑ j, c j * x ^ (j : ℕ) := by
-  sorry
+  exact Impl.Representation.evaluate_ofFn c x
 
 /-- **A computable polynomial of degree at most `d` travels whole**: the message that decodes
 from its coefficients has it as its polynomial (`Message.val_ofFn_coeff`). -/
 theorem coeffs_decode_val {m : ℕ} (ρ : Rule F m) (t : F) (p : CompPoly.CPolynomial F)
     (hp : p.degree ≤ d) :
     ((coeffs : Codec F d).decode ρ t fun j : Fin (d + 1) => p.coeff j).val = p := by
-  sorry
+  exact Message.val_ofFn_coeff p hp
 
 end Codec
 

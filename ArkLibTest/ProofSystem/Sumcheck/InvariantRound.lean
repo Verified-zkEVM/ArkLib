@@ -15,8 +15,7 @@ on the two-round Sum-check of `f = 1 + 2x₀ + 3x₁ + x₀x₁` over `ZMod 7` a
 * **The family `Φ`.** The statement at `k` variables left lists the challenges drawn so far, the
   honest polynomials are the partial sums of `f`, and the invariant says that the list has
   `2 - k` challenges. The claim is `1` at the start, `5 + 5r₀` after the challenge `r₀`, and
-  `f(r₀, r₁)` at the end. The family is consistent, honest and sound for the two rounds. The
-  proofs are `sorry` in this file, since they are not the point of the checks.
+  `f(r₀, r₁)` at the end. The family is consistent, honest and sound for the two rounds.
 * **The honest run.** With the challenges `3` and `5` and the message of `Codec.coeffs`, the
   prover sends `(5, 5)` and then `(0, 6)`, and the verifier outputs the claim `f(3, 5) = 2`.
 * **A wrong claim.** The check of the first round rejects the claim `2`, since the honest
@@ -70,12 +69,35 @@ def Φ : InvariantFamily F (fun _ => List F) OracleBundle.empty Unit 1 where
 /-- **The family is honest for two rounds**: the honest polynomials sum to the claim and evaluate
 to the next one, and the length of the list of challenges keeps pace with the stage. -/
 theorem Φ_honest : Φ.Honest 2 := by
-  sorry
+  refine ⟨⟨?_, ?_⟩, ?_⟩
+  · intro k hk x o w
+    rcases (show k = 0 ∨ k = 1 by omega) with rfl | rfl
+    · simp [Φ, WeightedDomain.sum_plain, Impl.Representation.evaluate_ofFn, Fin.sum_univ_two]
+      ring
+    · simp only [Φ, WeightedDomain.sum_plain, Impl.Representation.evaluate_ofFn]
+      decide
+  · intro k hk x o w r
+    rcases (show k = 0 ∨ k = 1 by omega) with rfl | rfl
+    · simp [Φ, f₇, Impl.Representation.evaluate_ofFn, Fin.sum_univ_two, List.head?_eq_getElem?]
+      ring
+    · simp [Φ, Impl.Representation.evaluate_ofFn, Fin.sum_univ_two]
+  · intro k hk x o w r h
+    change x.length + (k + 1) = 2 at h
+    change (r :: x).length + k = 2
+    simp only [List.length_cons]
+    omega
 
 /-- **The family is sound for two rounds**: a broken invariant is never restored by a challenge,
 so there are no bad challenges, and `0 ≤ 1`. -/
 theorem Φ_sound : Φ.Sound 2 := by
-  sorry
+  intro k hk x o w h
+  have : IsEmpty {r // Φ.inv k (Φ.fix k r x) o w} := by
+    refine ⟨fun ⟨r, hr⟩ => h ?_⟩
+    change (r :: x).length + k = 2 at hr
+    change x.length + (k + 1) = 2
+    simp only [List.length_cons] at hr
+    omega
+  simp
 
 /-! ### The honest run -/
 
@@ -171,7 +193,8 @@ example : (Codec.coeffs : Codec F 1).Lawful (Φ.domain 1 []).toRule :=
 /-- The wire message reads back as the polynomial that it lists, at every claim. -/
 example (t : F) (c : Fin 2 → F) (x : F) :
     evaluate F 1 (C.decode (Φ.domain 1 []).toRule t c) x = c 0 + c 1 * x := by
-  sorry
+  rw [Codec.evaluate_coeffs_decode, Fin.sum_univ_two]
+  simp
 
 /-! ### The error bound -/
 
@@ -212,43 +235,57 @@ theorem rounds_complete :
 /-! ### Axioms of the main theorems -/
 
 /--
+info: 'Sumcheck.InvariantFamily.card_sampleBadChallenge_le' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Sumcheck.InvariantFamily.card_sampleBadChallenge_le
+
+/--
+info: 'Sumcheck.InvariantFamily.round_perfectlyComplete' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Sumcheck.InvariantFamily.round_perfectlyComplete
+
+/--
 info: 'Sumcheck.InvariantRoundTest.round_error' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound]
+[propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Sumcheck.InvariantRoundTest.round_error
 
 /--
 info: 'Sumcheck.InvariantRoundTest.rounds_error' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound]
+[propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Sumcheck.InvariantRoundTest.rounds_error
 
 /--
 info: 'Sumcheck.InvariantRoundTest.rounds_complete' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound]
+[propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Sumcheck.InvariantRoundTest.rounds_complete
 
 /--
 info: 'Sumcheck.InvariantFamily.round_rbrKnowledgeSoundness' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound]
+[propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Sumcheck.InvariantFamily.round_rbrKnowledgeSoundness
 
 /--
 info: 'Sumcheck.InvariantFamily.rounds_rbrKnowledgeSoundness' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound]
+[propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Sumcheck.InvariantFamily.rounds_rbrKnowledgeSoundness
 
 /--
 info: 'Sumcheck.InvariantFamily.roundKnowledgeStateFunction_extractAlong' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound]
+[propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Sumcheck.InvariantFamily.roundKnowledgeStateFunction_extractAlong

@@ -207,7 +207,13 @@ abbrev C₂ : Codec (ZMod 2) 1 := Codec.divCoeff 0
 /-- `Φ₂` is consistent for one round: the honest polynomial `X` sums to `1` over `{0, 1}` and
 evaluates to the challenge. -/
 theorem Φ₂_consistent : Φ₂.Consistent 1 := by
-  sorry
+  constructor
+  · intro k hk x o w
+    obtain rfl : k = 0 := Nat.eq_zero_of_le_zero (Nat.le_of_lt_succ hk)
+    simp [Φ₂, WeightedDomain.sum_plain, gZ2, Impl.Representation.evaluate_ofFn, Fin.sum_univ_two]
+  · intro k hk x o w r
+    obtain rfl : k = 0 := Nat.eq_zero_of_le_zero (Nat.le_of_lt_succ hk)
+    simp [Φ₂, gZ2, Impl.Representation.evaluate_ofFn, Fin.sum_univ_two]
 
 -- The check of the verifier: the honest message passes at the true claim `1` and fails at the
 -- false claim `0`, since the decoded polynomial `X` sums to `1`.
@@ -288,57 +294,77 @@ theorem uncheckedDraw_not_sound
       (fun c (w : Unit) => (c, w) ∈ Φ₂.relMid C₂ 0) (fun _ _ o (w : Unit) => (o, w) ∈ Φ₂.rel 0)
       draw ε) :
     1 ≤ ε ⟨.inl ⟨⟩, rfl⟩ := by
-  sorry
+  refine Choreo.sampleChallenge_one_le (check := fun _ => true) (f := Φ₂.advance C₂ 0)
+    hsound ((0, []), ![1]) () ?_ rfl ?_
+  · intro w h
+    exact zero_ne_one (α := ZMod 2) h.1.2
+  · intro r
+    refine ⟨(), trivial, ?_⟩
+    change evaluate (ZMod 2) 1 (C₂.decode (Φ₂.domain 0 []).toRule 0 ![1]) r = r
+    have hw : (Φ₂.domain 0 []).toRule.coeffWeight (0 : Fin 2) = 0 := by
+      rw [WeightedDomain.toRule_coeffWeight]
+      change (1 : ZMod 2) * 0 ^ 0 + (1 * 1 ^ 0 + 0) = 0
+      decide
+    rw [Codec.divCoeff_decode, hw, div_zero, Impl.Representation.evaluate_ofFn,
+      Fin.sum_univ_two]
+    simp
 
 end ZeroWeight
 
 /-! ### Axioms of the main theorems -/
 
 /--
+info: 'Sumcheck.CodecFieldTest.uncheckedDraw_not_sound' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Sumcheck.CodecFieldTest.uncheckedDraw_not_sound
+
+/--
 info: 'Sumcheck.Codec.divCoeff_decode_encode' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound]
+[propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Sumcheck.Codec.divCoeff_decode_encode
 
 /--
 info: 'Sumcheck.Codec.divCoeff_lawful_iff' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound]
+[propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Sumcheck.Codec.divCoeff_lawful_iff
 
 /--
 info: 'Sumcheck.Codec.divCoeff_determines_iff' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound]
+[propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Sumcheck.Codec.divCoeff_determines_iff
 
 /--
 info: 'Sumcheck.Codec.divCoeff_not_determines_of_eq_zero' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound]
+[propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Sumcheck.Codec.divCoeff_not_determines_of_eq_zero
 
 /--
 info: 'Sumcheck.Summand.check_roundWith_divCoeff_of_eq_zero' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound]
+[propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Sumcheck.Summand.check_roundWith_divCoeff_of_eq_zero
 
 /--
 info: 'Sumcheck.InvariantFamily.round_divCoeff_perfectlyComplete' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound]
+[propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Sumcheck.InvariantFamily.round_divCoeff_perfectlyComplete
 
 /--
 info: 'Sumcheck.InvariantFamily.round_divCoeff_rbrKnowledgeSoundness' depends on axioms:
-[propext, sorryAx, Classical.choice, Quot.sound]
+[propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Sumcheck.InvariantFamily.round_divCoeff_rbrKnowledgeSoundness
