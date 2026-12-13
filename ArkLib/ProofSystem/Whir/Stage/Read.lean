@@ -43,7 +43,8 @@ own domain, which these stages never mention.
 * `Whir.eval_reply`, `Whir.eval_readColumns`: the checks and outputs of the stages.
 * `Whir.reply_perfectlyComplete`: the announced symbols are the encodings of the message.
 * `Whir.readColumns_perfectlyComplete`: if the old word folds to the encoding of the message, the
-  read checks pass and the new claims hold on the message.
+  read checks pass and the new claims hold on the message. The position map and the evaluable code
+  are arbitrary, so the theorem covers linear codes that are not product encodings.
 
 ## References
 
@@ -162,36 +163,36 @@ theorem eval_readColumns [DecidableEq F] {W : Type} (R : FoldingRound F ι c) (d
   rfl
 
 /-- **The honest read relation.** The old word `f` has the columns that fold to the encoding of the
-message `m` under the challenges of the statement, the pending claims hold on `m`, and the
-announced symbols, if any, are the encodings of `m` at the positions. -/
-def ReadOk (R : FoldingRound F ι c) (E : ProductEncoding F c ι) {k : ℕ}
+message `m` under the challenges of the statement (`FoldingRound.Consistent`), the pending claims
+hold on `m`, and the announced symbols, if any, are the encodings of `m` at the positions. -/
+def ReadOk (R : FoldingRound F ι c) (dom : ι → F) (C : EvaluableCode F c ι) {k : ℕ}
     (st : ReadStmt R) (f : ι → Fin (2 ^ k) → F) (m : Fin (2 ^ c) → F) : Prop :=
-  R.Consistent E st.history f m ∧ AllHold st.claims m ∧
-    ∀ syms, st.expected = some syms → syms = st.positions.map (E.toEvaluableCode.enc m)
+  R.Consistent dom C st.history f m ∧ AllHold st.claims m ∧
+    ∀ syms, st.expected = some syms → syms = st.positions.map (C.enc m)
 
 /-- **Perfect completeness of `readColumns`.** If the old word is consistent with the message and
 the pending claims and announced symbols are the honest ones, then every check passes and the new
 claims hold on the message. The invariant `inv` on the old word and the message passes through, so
 the stage composes with the others. -/
 theorem readColumns_perfectlyComplete [DecidableEq F] (R : FoldingRound F ι c)
-    (E : ProductEncoding F c ι) (k : ℕ)
+    (dom : ι → F) (C : EvaluableCode F c ι) (k : ℕ)
     (inv : (ι → Fin (2 ^ k) → F) → (Fin (2 ^ c) → F) → Prop) :
     Choreo.PerfectlyComplete
-      (readColumns (W := Fin (2 ^ c) → F) R E.dom E.toEvaluableCode k)
-      {x | ReadOk R E x.1.1 x.1.2 x.2 ∧ inv x.1.2 x.2}
+      (readColumns (W := Fin (2 ^ c) → F) R dom C k)
+      {x | ReadOk R dom C x.1.1 x.1.2 x.2 ∧ inv x.1.2 x.2}
       {x | AllHold x.1.1.claims x.2 ∧ inv x.1.2 x.2} := by
   rintro ⟨st, f⟩ m ⟨⟨hfold, hcls, hann⟩, hi⟩ obs hobs
-  have hvals : readValues E.dom st (fun i => f (st.positions.get i)) =
-      st.positions.map (E.toEvaluableCode.enc m) := by
+  have hvals : readValues dom st (fun i => f (st.positions.get i)) =
+      st.positions.map (C.enc m) := by
     unfold readValues
-    simp_rw [show ∀ x, R.foldList (E.dom x) st.history (f x) = E.toEvaluableCode.enc m x
+    simp_rw [show ∀ x, R.foldList (dom x) st.history (f x) = C.enc m x
       from hfold]
     exact List.ofFn_getElem_eq_map _ _
-  have hok : AnnouncedOk st.expected (st.positions.map (E.toEvaluableCode.enc m)) := by
+  have hok : AnnouncedOk st.expected (st.positions.map (C.enc m)) := by
     cases he : st.expected with
     | none => trivial
     | some syms => exact hann syms he
-  have heval := eval_readColumns (W := Fin (2 ^ c) → F) R E.dom E.toEvaluableCode k st f
+  have heval := eval_readColumns (W := Fin (2 ^ c) → F) R dom C k st f
   rw [hvals, decide_eq_true hok] at heval
   simp only [readColumns, withInputOracles, Choreo.eval, Prod.mk.injEq] at heval
   obtain ⟨hchecks, hout, -⟩ := heval

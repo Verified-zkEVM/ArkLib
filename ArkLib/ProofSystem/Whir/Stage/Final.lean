@@ -86,6 +86,7 @@ theorem eval_finalMessage {X : Type} {B : OracleBundle} (x : X) (o : B.Data)
     (finalMessage (c := c) (F := F) (B := B) x).eval o ⟨msg, ⟨⟩⟩ = ([], (x, msg), o) :=
   rfl
 
+omit [Field F] in
 /-- **Perfect completeness of `finalMessage`**, for every invariant `inv` of the statement, the
 oracle data and the message. The sent message is the prover's message. -/
 theorem finalMessage_perfectlyComplete {X : Type} {B : OracleBundle}
@@ -96,7 +97,7 @@ theorem finalMessage_perfectlyComplete {X : Type} {B : OracleBundle}
   simp only [jointRun, finalMessage, withInputOracles, jointRunAux_send, liftUnif_pure,
     pure_bind, jointRunAux_finish, simulateQ_pure, mem_support_pure_iff] at hobs
   subst obs
-  exact ⟨rfl, hin, sub_eq_zero.mp (sub_self m)⟩
+  exact ⟨rfl, hin, rfl⟩
 
 /-! ## The final checks -/
 

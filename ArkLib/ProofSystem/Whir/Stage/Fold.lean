@@ -197,7 +197,8 @@ theorem FoldingRound.consistent_interleavedWord (R : FoldingRound F ι c) (E : P
     (hC : ∀ j, R.Complete E j) (hist : List (R.PreChal × R.Chal)) (k D : ℕ)
     (hlen : hist.length = k) (hD : D + k * R.growth ≤ 2 ^ c) (m : Fin (2 ^ (k + c)) → F)
     (hm : RowsSupportLT k D m) :
-    R.Consistent E hist (E.toEvaluableCode.interleavedWord k m) (R.foldMsgs hist m) := by
+    R.Consistent E.dom E.toEvaluableCode hist (E.toEvaluableCode.interleavedWord k m)
+      (R.foldMsgs hist m) := by
   induction hist generalizing k D with
   | nil =>
     subst k
@@ -336,7 +337,8 @@ theorem foldLoop_consistent_perfectlyComplete {B : OracleBundle} (R : FoldingRou
         word x.1.2 = E.toEvaluableCode.interleavedWord k x.2 ∧ inv x.1.2}
       {x | x.1.1.claim.Holds x.2 ∧
         RowsSupportLT 0 (D + k * R.growth) (castMsg (Nat.zero_add c).symm x.2) ∧
-        x.1.1.history.length = k ∧ R.Consistent E x.1.1.history (word x.1.2) x.2 ∧ inv x.1.2} := by
+        x.1.1.history.length = k ∧
+        R.Consistent E.dom E.toEvaluableCode x.1.1.history (word x.1.2) x.2 ∧ inv x.1.2} := by
   rintro ⟨s, o⟩ m ⟨hcl, hm, he, hw, hi⟩ obs hobs
   obtain ⟨hok, hclaim, hrows, hlen, m₀, ⟨hword, hinv⟩, hm₀, hfold⟩ :=
     foldLoop_perfectlyComplete (B := B) R E hC k D hD

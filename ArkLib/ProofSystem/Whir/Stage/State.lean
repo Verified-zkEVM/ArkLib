@@ -177,11 +177,12 @@ def foldList (z : F) : List (R.PreChal × R.Chal) → {n : ℕ} → (Fin (2 ^ n)
   | p :: hs, _ + 1, col => foldList z hs (R.foldColumn p.1 p.2 z col)
 
 /-- The word `f` is consistent with the message `m` under the challenges `hist`: folding the column
-of `f` at every position `x` by `hist` gives the encoding of `m` at `x`. This is the relation
-between the old word and the folded message after a folding loop. -/
-def Consistent (E : ProductEncoding F c ι) (hist : List (R.PreChal × R.Chal)) {k : ℕ}
-    (f : ι → Fin (2 ^ k) → F) (m : Fin (2 ^ c) → F) : Prop :=
-  ∀ x, R.foldList (E.dom x) hist (f x) = E.toEvaluableCode.enc m x
+of `f` at every position `x` by `hist`, with `dom x` as the field value of `x`, gives the encoding
+of `m` under the evaluable code `C` at `x`. This is the relation between the old word and the
+folded message after a folding loop. The code need not be a product encoding. -/
+def Consistent (dom : ι → F) (C : EvaluableCode F c ι) (hist : List (R.PreChal × R.Chal))
+    {k : ℕ} (f : ι → Fin (2 ^ k) → F) (m : Fin (2 ^ c) → F) : Prop :=
+  ∀ x, R.foldList (dom x) hist (f x) = C.enc m x
 
 end FoldingRound
 

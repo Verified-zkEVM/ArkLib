@@ -19,10 +19,10 @@ verifier (`Choreo.oracleReduction`) with fixed challenges.
   loop is consistent with the old word: its folded columns are the encoding of the folded message.
 * `commit` and `commitOverflow`: the committed word is the level word of the message, or of its low
   part, and the overflow is sent in the clear. Both run through `Choreo.oracleReduction`.
-* `oodBlock`, `oodSeq`, `positions` and the three batching stages `batchSeed`, `batchSeedOfList`
-  and `batchSeedFor`.
-* `reply`, `readColumns` and `finalMessage`, `finalCheck`, the three `finalCheckBatched` stages,
-  and `terminal`.
+* `oodBlock`, `oodStep`, `oodSeq`, `positions` and the three batching stages `batchSeed`,
+  `batchSeedOfList` and `batchSeedFor`.
+* `reply`, `readColumns` (also with a repetition code that is not a product encoding) and
+  `finalMessage`, `finalCheck`, the three `finalCheckBatched` stages, and `terminal`.
 * `tail`, the Sum-check loop, over `ZMod 17` with its own codec, grid and oracle.
 
 Every stage with a check has a failing case: a false claim, a wrong announced symbol, or a wrong
@@ -134,9 +134,11 @@ def loopOk (R : FoldingRound F17 (Fin 6) 2) (pre₁ : R.PreChal) (ch₁ : R.Chal
   loopOk aff17 PUnit.unit ((3, 5) : F17 × F17) PUnit.unit ((2, 6) : F17 × F17) cl17 m17,
   loopOk sc17 PUnit.unit (3 : F17) PUnit.unit (4 : F17) bad17 m17)
 
-instance : DecidableEq aff17.PreChal := inferInstanceAs (DecidableEq PUnit)
+/-- Equality of the pre-challenges of `aff17`, which form a singleton. -/
+local instance : DecidableEq aff17.PreChal := inferInstanceAs (DecidableEq PUnit)
 
-instance : DecidableEq aff17.Chal := inferInstanceAs (DecidableEq (F17 × F17))
+/-- Equality of the challenges of `aff17`, which compares two field elements componentwise. -/
+local instance : DecidableEq aff17.Chal := inferInstanceAs (DecidableEq (F17 × F17))
 
 /-- A claim that holds on `m17'`. -/
 def clAff17 : LinearClaim F17 4 := ⟨cl17.weight, cl17.weight.inner m17'⟩
@@ -451,6 +453,50 @@ def honestSyms : List F17 := [0, 3].map (E17.toEvaluableCode.enc folded3)
 #guard_msgs in
 #eval (readOk (some honestSyms), readOk none, readOk (some (honestSyms.map (· + 1))),
   readOk (some []))
+
+/-! ## `readColumns` with a code that is not a product encoding -/
+
+/-- The repetition code on `18` positions with no message bits: the weight at every position is
+the one weight of the message of length `1`. -/
+def rep18 : EvaluableCode F17 0 (Fin 18) := ⟨fun _ => EvaluableWeight.eq Fin.elim0⟩
+
+/-- The scalar folding round with no row bits left. -/
+abbrev sc0 : FoldingRound F17 (Fin 18) 0 := FoldingRound.scalar F17 (Fin 18) 0
+
+/-- The read statement of the repetition code: no challenges, positions `17` and `0`, and the
+announced symbols `exp`. -/
+def repSt (exp : List F17) : ReadStmt sc0 := ⟨[], [17, 0], some exp, []⟩
+
+/-- The checks and the claims of the read of the old word `fun _ _ => 7` of the message `![7]`
+with the announced symbols `exp`. The position map is constant `0`. -/
+def repOut (exp : List F17) :=
+  (readColumns (W := Unit) sc0 (fun _ => 0) rep18 0 (repSt exp)).eval (fun _ _ => (7 : F17)) ⟨⟩
+
+-- The honest read passes, with two claims that hold on the message `(7)`. A wrong announced symbol
+-- fails the check.
+/-- info: (true, 2, true, false) -/
+#guard_msgs in
+#eval ((repOut [7, 7]).1.all (·.holds), (repOut [7, 7]).2.1.claims.length,
+  decide (AllHold (repOut [7, 7]).2.1.claims ![(7 : F17)]), (repOut [7, 8]).1.all (·.holds))
+
+/-- The honest read relation holds for the repetition code, which is not a product encoding, so
+`readColumns_perfectlyComplete` applies to it. -/
+example : ReadOk (k := 0) sc0 (fun _ => 0) rep18 (repSt [7, 7]) (fun _ _ => (7 : F17))
+    ![(7 : F17)] := by
+  refine ⟨?_, ?_, ?_⟩
+  · unfold FoldingRound.Consistent
+    decide
+  · intro cl hcl
+    simp [repSt] at hcl
+  · intro syms h
+    simp only [repSt, Option.some.injEq] at h
+    subst h
+    decide
+
+/-- No product encoding of messages of length `1` exists on `18` positions over `ZMod 17`, since
+the domain would embed the `18` positions into the `17` field elements. -/
+example : IsEmpty (ProductEncoding F17 0 (Fin 18)) :=
+  ⟨fun E => by simpa using Fintype.card_le_of_embedding E.dom⟩
 
 /-! ## `finalMessage` and the final checks -/
 
@@ -939,3 +985,10 @@ info: 'Whir.oodSeqClaims_succ' depends on axioms:
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Whir.oodSeqClaims_succ
+
+/--
+info: 'Whir.oodStep_perfectlyComplete' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.oodStep_perfectlyComplete

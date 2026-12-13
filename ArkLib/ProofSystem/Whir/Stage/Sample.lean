@@ -44,8 +44,8 @@ sample adds claims at its answers, and the batching stage combines them.
 * `Whir.eval_oodBlock`, `Whir.eval_oodStep`, `Whir.eval_oodSeq`, `Whir.eval_positions`,
   `Whir.eval_batchSeed`, `Whir.eval_batchSeedOfList`, `Whir.eval_batchSeedFor`: the checks and
   outputs of each stage on a transcript.
-* `Whir.oodBlock_perfectlyComplete`, `Whir.oodSeq_perfectlyComplete`: honest answers give claims
-  that hold.
+* `Whir.oodBlock_perfectlyComplete`, `Whir.oodStep_perfectlyComplete`,
+  `Whir.oodSeq_perfectlyComplete`: honest answers give claims that hold.
 * `Whir.positions_perfectlyComplete`: the output positions are the ordered sample of a challenge.
 * `Whir.batchSeed_perfectlyComplete`, `Whir.batchSeedOfList_perfectlyComplete`,
   `Whir.batchSeedFor_perfectlyComplete`: the combination of claims that hold is a claim that
@@ -267,6 +267,20 @@ theorem eval_oodSeq {B : OracleBundle} (P : OutOfDomainSample F n Chal Idx) (s :
     (oodSeq (B := B) P s idx cls).eval o tr = ([], cls ++ oodSeqClaims P idx s tr, o) :=
   eval_repeatUp_oodStep P idx s _ cls o tr
 
+/-- **Perfect completeness of `oodStep`.** If the pending claims hold on the message, then they
+still hold after the honest answer of the step is added. The invariant `inv` on the oracle data
+and the message passes through. -/
+theorem oodStep_perfectlyComplete {B : OracleBundle} (P : OutOfDomainSample F n Chal Idx)
+    (idx : List Idx) (inv : B.Data → (Fin (2 ^ n) → F) → Prop) :
+    Choreo.PerfectlyComplete (oodStep (B := B) P idx)
+      {x | AllHold x.1.1 x.2 ∧ inv x.1.2 x.2} {x | AllHold x.1.1 x.2 ∧ inv x.1.2 x.2} := by
+  rintro ⟨cls, o⟩ m ⟨hcls, hi⟩ obs hobs
+  simp only [jointRun, oodStep, withInputOracles, jointRunAux_challenge, jointRunAux_send,
+    liftUnif_pure, pure_bind, jointRunAux_finish, simulateQ_pure, mem_support_bind_iff,
+    mem_support_pure_iff] at hobs
+  obtain ⟨z, -, rfl⟩ := hobs
+  exact ⟨rfl, (allHold_append _ _ _).mpr ⟨hcls, allHold_oodClaims P idx z m⟩, hi⟩
+
 /-- **Perfect completeness of `oodSeq`.** If the pending claims hold on the message, then they
 still hold after the honest answers of every step are added. The invariant `inv` on the oracle
 data and the message passes through. -/
@@ -279,12 +293,8 @@ theorem oodSeq_perfectlyComplete {B : OracleBundle} (P : OutOfDomainSample F n C
     (B := fun _ => B) (W := fun _ => Fin (2 ^ n) → F)
     (p := fun _ => oodStepSpec F Chal idx.length) s
     (fun _ => {x | AllHold x.1.1 x.2 ∧ inv x.1.2 x.2}) ?_ ?_
-  · rintro i ⟨cls, o⟩ m ⟨hcls, hi⟩ obs hobs
-    simp only [jointRun, oodStep, withInputOracles, jointRunAux_challenge, jointRunAux_send,
-      liftUnif_pure, pure_bind, jointRunAux_finish, simulateQ_pure, mem_support_bind_iff,
-      mem_support_pure_iff] at hobs
-    obtain ⟨z, -, rfl⟩ := hobs
-    exact ⟨rfl, (allHold_append _ _ _).mpr ⟨hcls, allHold_oodClaims P idx z m⟩, hi⟩
+  · intro _
+    exact oodStep_perfectlyComplete P idx inv
   · intro stmt m hin obs hobs
     simp only [jointRun, withInputOracles, jointRunAux_finish, mem_support_pure_iff] at hobs
     subst obs
