@@ -194,9 +194,9 @@ example : ¬ (Codec.divCoeff 0 : Codec (ZMod 2) 1).Determines bool2 :=
   Codec.divCoeff_not_determines_of_eq_zero 0 _ bool2_weight
 
 /-- Over `ZMod 2`, `divCoeff j` for the Boolean rule is lawful exactly when `j ≠ 0`. -/
-example : (Codec.divCoeff 0 : Codec (ZMod 2) 1).Lawful bool2 ↔ False := by
+example (j : Fin 2) : (Codec.divCoeff j : Codec (ZMod 2) 1).Lawful bool2 ↔ j ≠ 0 := by
   rw [Codec.divCoeff_lawful_boolean_iff]
-  decide
+  simp [show (2 : ZMod 2) = 0 by decide]
 
 /-! #### The checked round and the unchecked round -/
 
@@ -242,7 +242,9 @@ def uncheckedDraw :
     Choreo.OracleScript (InvariantFamily.MidStmt (fun _ => List (ZMod 2)) C₂ 0) OracleBundle.empty
       (ZMod 2 × List (ZMod 2)) OracleBundle.empty
       (OracleProtocolSpec.challenge (ZMod 2) OracleProtocolSpec.done) Unit Unit :=
-  Choreo.sampleChallenge (ZMod 2) (fun _ => true) (Φ₂.advance C₂ 0)
+  protocol
+    input s
+    run Choreo.sampleChallenge (ZMod 2) (fun _ => true) (Φ₂.advance C₂ 0)
 
 /-- The round of `Φ₂` with the check removed: the message of `Φ₂.round`, then `uncheckedDraw`. -/
 def uncheckedRound :

@@ -31,15 +31,15 @@ on the two-round Sum-check of `f = 1 + 2x₀ + 3x₁ + x₀x₁` over `ZMod 7` a
 * `Ψ`: a one-round family over `ZMod 7` whose domain `[(0, 1), (1, x)]` depends on the public
   statement `x`, and whose invariant `x = 0` is restored by exactly one challenge.
 * `Ω`: a one-round family over `ZMod 7` with unit statements and witness, the claim `1` and the
-  honest polynomial `0`, which is consistent for no number of rounds.
+  honest polynomial `0`, which is inconsistent for every positive number of rounds.
 
 ## Main results
 
 * `Φ_honest`, `Φ_sound`: the laws of the family, as examples of `Honest` and `Sound`.
 * `round_error`, `rounds_error`: the knowledge error `1 / 7` of a round and of the loop.
 * `Ψ_honest`, `Ψ_sound`, `Ψ_round_error`: the laws of `Ψ` and the bound `1 / 7` for its round.
-* `Ω_not_consistent`, `Ω_sendMsg_complete`: `Ω` has no consistent horizon, yet its literal message
-  step is complete (`sendMsg_coeffs_perfectlyComplete`).
+* `Ω_not_consistent`, `Ω_sendMsg_complete`: `Ω` is inconsistent for every positive number of
+  rounds, yet its literal message step is complete (`sendMsg_coeffs_perfectlyComplete`).
 
 ## References
 

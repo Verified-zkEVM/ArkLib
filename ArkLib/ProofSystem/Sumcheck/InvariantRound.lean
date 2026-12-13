@@ -292,14 +292,18 @@ omit [DecidableEq F] in
 verifier records it in the statement. The oracles and the prover state pass through. -/
 def sendMsg : Choreo.OracleScript (F × Stmt (k + 1)) In (MidStmt Stmt C k) In
     (OracleProtocolSpec.message C.Msg fun _ => OracleProtocolSpec.done) W W :=
-  sendChecked C.Msg (fun s o w => C.encode (Φ.poly k s.2 o w)) (fun _ _ => true)
-    (fun s m => (s, m))
+  protocol
+    input s
+    run sendChecked C.Msg (fun s o w => C.encode (Φ.poly k s.2 o w)) (fun _ _ => true)
+      (fun s m => (s, m))
 
 /-- **The challenge of a round**: the verifier rejects unless `Φ.passes C k` holds, draws `r`, and
 outputs `Φ.advance C k s r`. The oracles and the prover state pass through. -/
 def drawChallenge : Choreo.OracleScript (MidStmt Stmt C k) In (F × Stmt k) In
     (OracleProtocolSpec.challenge F OracleProtocolSpec.done) W W :=
-  sampleChallenge F (Φ.passes C k) (Φ.advance C k)
+  protocol
+    input s
+    run sampleChallenge F (Φ.passes C k) (Φ.advance C k)
 
 /-- **One round of Sum-check with an invariant**, from the claim `(t, x)` with `k + 1` variables
 left to a claim with `k` variables left, with the polynomial sent through the codec `C`. The
@@ -370,6 +374,8 @@ lawful for the rule of every domain. -/
 theorem sendMsg_perfectlyComplete {n : ℕ} (hk : k < n) (H : Φ.Consistent n)
     (hC : ∀ x, C.Lawful (Φ.domain k x).toRule) :
     Choreo.PerfectlyComplete (Φ.sendMsg C k) (Φ.rel (k + 1)) (Φ.relMid C k) := by
+  unfold sendMsg
+  dsimp only
   apply Choreo.sendChecked_perfectlyComplete
   rintro ⟨t, x⟩ o w h
   exact ⟨rfl, h, Φ.decoded_encode C k hk H hC t x o w h.2⟩
@@ -486,8 +492,10 @@ input claim in the relation at the same state, so the extractor keeps the state.
 def sendMsgKnowledgeStateFunction :
     (Choreo.oracleVerifier (Φ.sendMsg C k)).KnowledgeStateFunction
       (fun c (w : W) => (c, w) ∈ Φ.rel (k + 1))
-      (fun _ _ o (w : W) => (o, w) ∈ Φ.relMid C k) :=
-  Choreo.sendCheckedKnowledgeStateFunction fun _ _ _ _ _ h => h.1
+      (fun _ _ o (w : W) => (o, w) ∈ Φ.relMid C k) := by
+  unfold sendMsg
+  dsimp only
+  exact Choreo.sendCheckedKnowledgeStateFunction fun _ _ _ _ _ h => h.1
 
 omit [Finite F] [Subsingleton W] in
 /-- **The knowledge state function of the challenge of a round**, from the checked challenge
@@ -531,6 +539,7 @@ theorem sendMsg_rbrKnowledgeSoundness
       draw ε := by
   refine (OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_exists_locallyBounded ..).mpr
     ⟨Φ.sendMsgKnowledgeStateFunction C k, ?_⟩
+  dsimp only [sendMsgKnowledgeStateFunction, sendMsg, id]
   exact Choreo.sendCheckedKnowledgeStateFunction_locallyBounded _ draw ε
 
 /-- **Knowledge soundness of the challenge of a round** at error `d / |F|`, when the family is
@@ -554,8 +563,9 @@ theorem roundKnowledgeStateFunction_locallyBounded [Fintype F] {n : ℕ} (hk : k
   let p := OracleProtocolSpec.message C.Msg fun _ => OracleProtocolSpec.done
   let q := OracleProtocolSpec.challenge F OracleProtocolSpec.done
   have h₁ : (Φ.sendMsgKnowledgeStateFunction C k).LocallyBoundedOfNodes
-      ⟨Choreo.uniformDraw p⟩ (fun _ => 0) :=
-    Choreo.sendCheckedKnowledgeStateFunction_locallyBounded _ _ _
+      ⟨Choreo.uniformDraw p⟩ (fun _ => 0) := by
+    dsimp only [sendMsgKnowledgeStateFunction, sendMsg, id]
+    exact Choreo.sendCheckedKnowledgeStateFunction_locallyBounded _ _ _
   have h₂ : (Φ.drawChallengeKnowledgeStateFunction C k).LocallyBoundedOfNodes
       ⟨Choreo.uniformDraw q⟩ (fun _ => (d : ℝ≥0∞) / Nat.card F) :=
     Choreo.sampleChallengeKnowledgeStateFunction_locallyBounded d
@@ -729,14 +739,17 @@ namespace InvariantFamily
 
 /-- **Completeness of the literal message step, for every family.** The prover sends the
 coefficients of the honest polynomial, and the verifier records them. The relation between the
-message and the challenge holds whatever the claim is: the coefficients read back as the honest
-polynomial (`Codec.coeffs_decode_encode`), and no check has run yet. It needs no consistency of the
-family, unlike `sendMsg_perfectlyComplete`, which serves every lawful codec. -/
+message and the challenge holds, for every input in the stage relation. The decoder recovers the
+honest polynomial independently of the claim, so the family need not be consistent
+(`Codec.coeffs_decode_encode`). Unlike `sendMsg_perfectlyComplete`, it holds without consistency of
+the family and serves only the literal wire. -/
 theorem sendMsg_coeffs_perfectlyComplete {R : Type} [CommSemiring R] [DecidableEq R]
     {Stmt : ℕ → Type} {In : OracleBundle} {W : Type} {d : ℕ}
     (A : InvariantFamily R Stmt In W d) (k : ℕ) :
     Choreo.PerfectlyComplete (A.sendMsg Codec.coeffs k)
       (A.rel (k + 1)) (A.relMid Codec.coeffs k) := by
+  unfold sendMsg
+  dsimp only
   apply Choreo.sendChecked_perfectlyComplete
   rintro ⟨t, x⟩ o w h
   exact ⟨rfl, h, Codec.coeffs_decode_encode _ _ _⟩
