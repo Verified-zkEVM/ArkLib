@@ -101,6 +101,11 @@ factor is `8 · 3 / 9 = 8/3`, floored to `2`. With `q = 29 > C(8, 2) = 28` the p
 example : Code.pairwiseJohnsonListBound 8 2 5 = 2 ∧ integerPersistentCount 29 8 1 5 = 58 := by
   decide
 
+/-- The persistent term takes the maximum with `C(n, 2)`. At `q = 13`, `n = 8`, `d = 1`, `B = 5` the
+Johnson factor is `2` and the larger factor is `C(8, 2) = 28`, so the term is `56`. Using only `q`
+would give `26`. -/
+example : integerPersistentCount 13 8 1 5 = 56 := by decide
+
 /-! Over a field of `2⁶⁴` elements the persistent term of the worked example is `8 · 2⁶⁴`, since
 `2⁶⁴ > C(2²⁰, 2)`. `decide` exceeds the recursion depth on `Nat.choose (2²⁰) 2`, so these
 checks use `#eval`. -/
@@ -109,13 +114,15 @@ checks use `#eval`. -/
 #guard_msgs in
 #eval integerPersistentCount (2 ^ 64) (2 ^ 20) (2 ^ 18) 560000 = 8 * 2 ^ 64
 
-/-- info: 1280060223766573570646040973705 / 279458089 -/
+/-- info: true -/
 #guard_msgs in
-#eval integerNonpersistentCount (2 ^ 20) (2 ^ 18) 576717 3 49 560000
+#eval decide (integerNonpersistentCount (2 ^ 20) (2 ^ 18) 576717 3 49 560000 =
+  1280060223766573570646040973705 / 279458089)
 
-/-- info: 1321300958543461142131274748297 / 279458089 -/
+/-- info: true -/
 #guard_msgs in
-#eval integerAffineCount (2 ^ 64) (2 ^ 20) (2 ^ 18) 576717 3 49 560000
+#eval decide (integerAffineCount (2 ^ 64) (2 ^ 20) (2 ^ 18) 576717 3 49 560000 =
+  1321300958543461142131274748297 / 279458089)
 
 /-! Over a field of `2⁶⁴` elements the worked example gives an affine MCA error below `2⁻⁵⁵`. -/
 
