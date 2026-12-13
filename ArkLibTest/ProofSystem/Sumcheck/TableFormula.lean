@@ -18,6 +18,9 @@ and the restriction helpers of `ArkLib.ToCompPoly.Multilinear.Restriction`.
 * **Both binding orders.** The claims at the middle stage differ between `highFirst` and
   `lowFirst`, and the honest round polynomials at the nodes `0, 1, 2` take them. The partial
   sums agree with the sums over the restricted tables.
+* **A challenge-dependent invariant.** For one variable and the zero table, the invariant is
+  false before the challenge and says `r = 0` after it. A challenge restores it at one value,
+  `d = 1`, and the final relation tells `r = 0` from `r = 1`.
 * **No variable.** With `n = 0`, the claim is the summand and the weighted sum is the summand at
   the empty point.
 * **Characteristic two.** Over `GF(4)` the nodes `0, 1, α` are injective, and the honest
@@ -26,6 +29,8 @@ and the restriction helpers of `ArkLib.ToCompPoly.Multilinear.Restriction`.
 ## Main definitions
 
 * `T₇`: the product of two tables on two variables over `ZMod 7`.
+* `T₁`, `invR`, `Φ₁`: the zero table on one variable, an invariant that reads the challenge, and
+  the family of that invariant.
 * `T₀`: a table formula with no variable.
 * `T₄`: the square of a table on two variables over `GF(4)`.
 
@@ -54,7 +59,8 @@ instance : Fact (Nat.Prime 7) := ⟨by decide⟩
 
 /-! ### Two tables over `ZMod 7` -/
 
-/-- The first table, `[1, 2, 3, 4]`, with the entry `b₀ + 2 b₁` at the Boolean point `(b₀, b₁)`. -/
+/-- The first table, `[1, 2, 3, 4]`. The Boolean point `(b₀, b₁)` has the index `b₀ + 2 b₁`, and
+its entry is `1 + b₀ + 2 b₁`. -/
 def tab₀ : CMlPolynomialEval F 2 := #v[1, 2, 3, 4]
 
 /-- The second table, `[2, 0, 1, 5]`. -/
@@ -148,13 +154,14 @@ def z₇ : Vector F 2 := #v[3, 5]
   let r₁ := restrictBot 1 (k := 1) tab₁ #v[3]
   T₇.claim .lowFirst unitWeights 1 () z₇ () () == r₀[0] * r₁[0] + r₀[1] * r₁[1]
 
--- Binding the top coordinate of `[1, 2, 3, 4]` at `5` is `(1 - 5) [1, 2] + 5 [3, 4] = [4, 4]`
--- over `ZMod 7`, and binding the bottom coordinate at `5` is
--- `[(1 - 5) 1 + 5 · 2, (1 - 5) 3 + 5 · 4] = [6, 8] = [6, 1]`.
+-- Binding the top coordinate of `[1, 2, 3, 4]` at `5` is
+-- `(1 - 5) [1, 2] + 5 [3, 4] = [11, 12] = [4, 5]` over `ZMod 7`, and binding the bottom coordinate
+-- at `5` is `[(1 - 5) 1 + 5 · 2, (1 - 5) 3 + 5 · 4] = [6, 8] = [6, 1]`. The helper `bindBot` is
+-- CompPoly's `evalMleLayer`.
 /-- info: true -/
 #guard_msgs in
-#eval bindTop (n := 1) tab₀ 5 == #v[(1 - 5) * 1 + 5 * 3, (1 - 5) * 2 + 5 * 4] &&
-  bindBot (n := 1) tab₀ 5 == #v[(1 - 5) * 1 + 5 * 2, (1 - 5) * 3 + 5 * 4]
+#eval bindTop (n := 1) tab₀ 5 == #v[4, 5] && bindBot (n := 1) tab₀ 5 == #v[6, 1] &&
+  bindBot (n := 1) tab₀ 5 == evalMleLayer tab₀ 5
 
 -- The restrictions read the claim of the multilinear extensions: the extension of the top
 -- restriction at the free coordinate is the extension at the point with the challenge on top.
@@ -188,6 +195,74 @@ def z₇ : Vector F 2 := #v[3, 5]
   evaluate F 2 hi 4 == T₇.summand () () () #v[0, 4] + T₇.summand () () () #v[1, 4] &&
     evaluate F 2 lo 4 == T₇.summand () () () #v[4, 0] + T₇.summand () () () #v[4, 1] &&
     evaluate F 2 hi 0 + evaluate F 2 hi 1 == 4 && evaluate F 2 lo 0 + evaluate F 2 lo 1 == 4
+
+/-! ### A challenge-dependent invariant -/
+
+section Invariant
+
+/-- **A table formula with one variable and the zero table.** Its summand is `0` everywhere, so
+the target `0` is the weighted sum. -/
+def T₁ : TableFormula F Unit OracleBundle.empty Unit 1 1 where
+  tables _ _ _ _ := #v[0, 0]
+  formula _ _ v := v[0]
+
+/-- The nodes `0, 1` of `ZMod 7`, for degree `d = 1`. -/
+def ν₁ : Fin 2 → F := ![0, 1]
+
+/-- **An invariant that reads the challenge.** It is false with one variable left, and with none
+left it says that the bound coordinate of the point is `0`, the challenge `r = 0`. -/
+def invR : (k : ℕ) → Unit × Vector F 1 → OracleBundle.empty.Data → Unit → Prop
+  | 0, s, _, _ => s.2[0] = 0
+  | _ + 1, _, _, _ => False
+
+/-- The family of the zero table with the invariant `invR`, binding the only coordinate. -/
+abbrev Φ₁ := T₁.familyInv .highFirst unitWeights ν₁ invR
+
+-- The round binds coordinate `0`, so the point after the challenge `r` is `(r)`.
+/-- info: true -/
+#guard_msgs in
+#eval (List.range 7).all fun r =>
+  (BindOrder.highFirst.bind 1 0 (r : F) #v[5] == #v[(r : F)]) &&
+    (BindOrder.lowFirst.bind 1 0 (r : F) #v[5] == #v[(r : F)])
+
+/-- **A challenge restores the invariant at one value at most**, the bound `d = 1`: only `r = 0`
+makes the bound coordinate `0`. The invariant fails before the challenge, so no fixed side
+condition models this family. -/
+theorem Φ₁_sound : Φ₁.Sound 1 := by
+  intro k hk x o w _
+  obtain rfl : k = 0 := by omega
+  have hsub : Subsingleton {r : F // Φ₁.inv 0 (Φ₁.fix 0 r x) o w} :=
+    ⟨fun a b => Subtype.ext (by
+      have ha : a.val = 0 := by
+        simpa [Φ₁, TableFormula.familyInv, invR, BindOrder.bind, BindOrder.bound] using a.2
+      have hb : b.val = 0 := by
+        simpa [Φ₁, TableFormula.familyInv, invR, BindOrder.bind, BindOrder.bound] using b.2
+      rw [ha, hb])⟩
+  exact Finite.card_le_one_iff_subsingleton.mpr hsub
+
+/-- **With one variable left, the relation is empty**: the invariant `invR` is false there. -/
+theorem Φ₁_rel_one (p : ((F × (Unit × Vector F 1)) × OracleBundle.empty.Data) × Unit) :
+    p ∉ Φ₁.rel 1 :=
+  fun h => ((T₁.mem_rel_n_inv .highFirst unitWeights ν₁ invR p).mp h).1
+
+/-- **The final relation tells the challenge `r = 0` from `r = 1`.** The claim `0` at the point
+`(0)` is in the relation with no variable left. -/
+theorem Φ₁_rel_zero_challenge_zero : (((0, ((), #v[0])), ()), ()) ∈ Φ₁.rel 0 := by
+  refine (T₁.mem_rel_zero_inv .highFirst unitWeights ν₁ invR _).mpr ⟨by simp [invR], ?_⟩
+  decide
+
+/-- The same claim at the point `(1)` is not in the relation: the challenge `r = 1` breaks the
+invariant. -/
+theorem Φ₁_rel_zero_challenge_one : (((0, ((), #v[1])), ()), ()) ∉ Φ₁.rel 0 := fun h => by
+  have := ((T₁.mem_rel_zero_inv .highFirst unitWeights ν₁ invR _).mp h).1
+  simp [invR] at this
+
+/-- **The family of `invR` is consistent**, from the degree bound, although the invariant changes
+along the rounds. -/
+example (hV : ∀ x o w, IndividualDegreeLE (T₁.summand x o w) 1) : Φ₁.Consistent 1 :=
+  T₁.familyInv_consistent .highFirst unitWeights ν₁ hV (by decide) invR
+
+end Invariant
 
 /-! ### No variable -/
 
@@ -299,6 +374,62 @@ info: 'Sumcheck.TableFormulaTest.ν₄_injective' depends on axioms:
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Sumcheck.TableFormulaTest.ν₄_injective
+
+/--
+info: 'Sumcheck.TableFormulaTest.Φ₁_sound' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Sumcheck.TableFormulaTest.Φ₁_sound
+
+/--
+info: 'Sumcheck.TableFormulaTest.Φ₁_rel_zero_challenge_zero' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Sumcheck.TableFormulaTest.Φ₁_rel_zero_challenge_zero
+
+/--
+info: 'Sumcheck.TableFormula.claim_n' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Sumcheck.TableFormula.claim_n
+
+/--
+info: 'Sumcheck.TableFormula.claim_zero' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Sumcheck.TableFormula.claim_zero
+
+/--
+info: 'CompPoly.CMlPolynomialEval.evalMle_bindTop' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms CompPoly.CMlPolynomialEval.evalMle_bindTop
+
+/--
+info: 'CompPoly.CMlPolynomialEval.evalMle_bindBot' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms CompPoly.CMlPolynomialEval.evalMle_bindBot
+
+/--
+info: 'Sumcheck.TableFormula.familyInv_consistent' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Sumcheck.TableFormula.familyInv_consistent
+
+/--
+info: 'Sumcheck.TableFormula.roundsInv_rbrKnowledgeSoundness' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Sumcheck.TableFormula.roundsInv_rbrKnowledgeSoundness
 
 /--
 info: 'CompPoly.CMlPolynomialEval.evalMle_restrictTop' depends on axioms:

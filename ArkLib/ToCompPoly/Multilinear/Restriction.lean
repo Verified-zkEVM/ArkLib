@@ -19,7 +19,8 @@ binds variables, and its iteration over a vector of challenges.
 
 * `bindTop t r` sets the highest coordinate to `r`. Entry `i` of the result is
   `(1 - r) * t[i] + r * t[i + 2 ^ n]`.
-* `bindBot t r` sets the lowest coordinate to `r`. Entry `i` of the result is
+* `bindBot t r` sets the lowest coordinate to `r`. It is `CMlPolynomialEval.evalMleLayer`, the
+  interpolation layer of CompPoly's evaluation. Entry `i` of the result is
   `(1 - r) * t[2 * i] + r * t[2 * i + 1]`.
 * `restrictTop j t c` sets the `j` highest coordinates, the first challenge `c[0]` to the highest.
 * `restrictBot j t c` sets the `j` lowest coordinates, the first challenge `c[0]` to the lowest.
@@ -33,7 +34,6 @@ challenges (`evalMle_bindTop`, `evalMle_bindBot`, `evalMle_restrictTop`, `evalMl
   coordinate, the highest or the lowest.
 * `CompPoly.CMlPolynomialEval.restrictTop`, `CompPoly.CMlPolynomialEval.restrictBot`: the
   restriction of `j` coordinates, from the highest or from the lowest.
-* `CompPoly.CMlPolynomialEval.consPoint`: the point with one coordinate put in front.
 * `CompPoly.CMlPolynomialEval.cast`: a table read with another, equal number of variables.
 
 ## Main statements
@@ -67,18 +67,12 @@ def bindTop {n : ℕ} (t : CMlPolynomialEval R (n + 1)) (r : R) : CMlPolynomialE
     (1 - r) * t[i.val]'(by have := i.isLt; rw [pow_succ]; omega) +
       r * t[i.val + 2 ^ n]'(by have := i.isLt; rw [pow_succ]; omega)
 
-/-- **Set the lowest coordinate of a table to `r`.** Entry `i` of the result is
+/-- **Set the lowest coordinate of a table to `r`.** It is the interpolation layer
+`CMlPolynomialEval.evalMleLayer`. Entry `i` of the result is
 `(1 - r) * t[2 * i] + r * t[2 * i + 1]`: the entries with the lowest bit `0` and `1`, combined by
 the line through them. -/
-def bindBot {n : ℕ} (t : CMlPolynomialEval R (n + 1)) (r : R) : CMlPolynomialEval R n :=
-  Vector.ofFn fun i : Fin (2 ^ n) =>
-    (1 - r) * t[2 * i.val]'(by have := i.isLt; rw [pow_succ]; omega) +
-      r * t[2 * i.val + 1]'(by have := i.isLt; rw [pow_succ]; omega)
-
-/-- **The point with the coordinate `r` put in front**: `r` is coordinate `0`, and the
-coordinates of `z` follow. -/
-def consPoint {n : ℕ} (r : R) (z : Vector R n) : Vector R (n + 1) :=
-  Vector.ofFn (Fin.cons r fun j : Fin n => z[j])
+abbrev bindBot {n : ℕ} (t : CMlPolynomialEval R (n + 1)) (r : R) : CMlPolynomialEval R n :=
+  evalMleLayer t r
 
 /-- **Set the `j` highest coordinates of a table to the challenges `c`.** The first challenge
 `c[0]` is set to the highest coordinate, `c[1]` to the next, and so on. -/
@@ -108,7 +102,7 @@ theorem getElem_bindBot {n : ℕ} (t : CMlPolynomialEval R (n + 1)) (r : R) (i :
     (bindBot t r)[i] =
       (1 - r) * t[2 * i]'(by rw [pow_succ]; omega) +
         r * t[2 * i + 1]'(by rw [pow_succ]; omega) := by
-  simp [bindBot]
+  simp [bindBot, evalMleLayer, evalMleStep, Vector.get_eq_getElem]
 
 /-- Interpolating opposite ends of the table commutes. -/
 private theorem bindBot_bindTop {n : ℕ} (t : CMlPolynomialEval R (n + 1 + 1)) (r s : R) :
@@ -138,19 +132,12 @@ theorem evalMle_bindTop {n : ℕ} (t : CMlPolynomialEval R (n + 1)) (r : R) (z :
       split_ifs <;> first | rfl | omega
     change evalMle (bindBot (bindTop t r) z.head) z.tail = _
     rw [bindBot_bindTop, ih, evalMle_succ t, hh, ht]
-    rfl
 
 /-- **The value of a table with its lowest coordinate set to `r`** at `z` is the value of the table
 at `z` preceded by `r`. -/
 theorem evalMle_bindBot {n : ℕ} (t : CMlPolynomialEval R (n + 1)) (r : R) (z : Vector R n) :
-    evalMle (bindBot t r) z = evalMle t (consPoint r z) := by
-  have hh : (consPoint r z).head = r := by
-    simp [Vector.head, consPoint, Fin.cons]
-  have ht : (consPoint r z).tail = z := by
-    ext i hi
-    simp [consPoint, Nat.add_comm, Fin.cons]
-  rw [evalMle_succ t, hh, ht]
-  rfl
+    evalMle (bindBot t r) z = evalMle t (Vector.cons r z) := by
+  rw [evalMle_succ t, Vector.head_cons, Vector.tail_cons]
 
 /-- **The value of a table with its `j` highest coordinates set to `c`** at `z` is the value of the
 table at `z` followed by the challenges, the last challenge first: the first challenge is the
@@ -187,12 +174,20 @@ theorem evalMle_restrictBot {k : ℕ} (j : ℕ) (t : CMlPolynomialEval R (k + j)
     congr 1
     ext i hi
     cases i with
-    | zero => simp [consPoint, Fin.cons, Vector.getElem_append]
+    | zero =>
+      have h0 : (Vector.cons c[0] (Vector.cast (Nat.add_comm j k)
+          ((Vector.ofFn fun i : Fin j => c[i.val + 1]) ++ z)))[0] = c[0] := by
+        simpa [Vector.head] using Vector.head_cons c[0] (Vector.cast (Nat.add_comm j k)
+          ((Vector.ofFn fun i : Fin j => c[i.val + 1]) ++ z))
+      simp only [h0, Vector.getElem_cast, Vector.getElem_append]
+      simp
     | succ i =>
       have hs (r : R) (v : Vector R (k + j)) :
-          (consPoint r v)[i + 1] = v[i] := by
-        rw [consPoint, Vector.getElem_ofFn]
-        rfl
+          (Vector.cons r v)[i + 1] = v[i] := by
+        have h := congrArg (fun u : Vector R (k + j) => u[i]) (Vector.tail_cons r v)
+        simp only [Vector.tail_eq_cast_extract, Vector.getElem_cast,
+          Vector.getElem_extract] at h
+        simpa [Nat.add_comm 1 i] using h
       simp only [hs, Vector.getElem_cast, Vector.getElem_append, Vector.getElem_ofFn,
         Nat.succ_lt_succ_iff, Nat.succ_sub_succ_eq_sub]
 

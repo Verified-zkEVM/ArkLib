@@ -7,9 +7,13 @@ Derived-source notice:
 Copyright (c) 2026 leanEthereum
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Tom Wambsgans, scaraven
-Modified for ArkLib: tables in the prover state, both binding orders and any injective nodes
+Modified for ArkLib: tables in the prover state, both binding orders, any injective nodes, the
+degree predicates `DegreeLEAt` and `IndividualDegreeLE` on Mathlib polynomials, and the bit and
+cube weights `bitWeight` and `cubeWeight` over a natural number index
 Source: https://github.com/leanEthereum/leanVM/tree/273ee9794677b73d2051d8882ae478e30afbd937
 formal/lean_vm/LeanVM/Protocol/ToArkLib/Sumcheck.lean
+formal/lean_vm/LeanVM/Protocol/ToCompPoly/IndividualDegree.lean
+formal/lean_vm/LeanVM/Protocol/ToCompPoly/WeightedCube.lean
 -/
 module
 
@@ -58,12 +62,14 @@ weighted sum, over the free coordinates only, of the summand at the point that t
 
 *Interpolation.* The honest round polynomial (`TableFormula.poly`) is the interpolant of the next
 claim at the `d + 1` nodes `ν` (`Sumcheck.nodeInterpolate`). Its degree is at most `d` by
-construction. It equals the next claim as a function of the round's coordinate exactly when the
-summand has degree at most `d` in each variable (`IndividualDegreeLE`). Then the next claim is a
-polynomial of degree at most `d`, and `d + 1` distinct nodes determine it
-(`Sumcheck.nodeInterpolate_eq_iff`). The nodes are arbitrary and injective. A field of
-characteristic two has no nodes `0, 1, …, d`, and nothing here needs them. The wire is the codec
-`C`: `Codec.coeffs`, `Codec.evals`, or another lawful codec for the Boolean rule of each round.
+construction. When the summand has degree at most `d` in each variable (`IndividualDegreeLE`), the
+next claim is a polynomial of degree at most `d` in the round's coordinate, and `d + 1` distinct
+nodes determine it (`Sumcheck.nodeInterpolate_eq_iff`). So the honest polynomial takes the next
+claim at every challenge (`TableFormula.evaluate_poly`). The degree bound is a sufficient
+condition, not a necessary one: an interpolation can also succeed by cancellation. The nodes are
+arbitrary and injective. The integer nodes `0, 1, …, d` collide in a field of characteristic two
+once `d ≥ 2`, and nothing here needs them. The wire is the codec `C`: `Codec.coeffs`,
+`Codec.evals`, or another lawful codec for the Boolean rule of each round.
 
 The family does not construct a computable summand polynomial from a degree bound on a function.
 A function with a degree bound has no executable polynomial. The round polynomial is built
@@ -71,11 +77,19 @@ instead from the claim at the nodes, with the proof of its degree inside the mes
 (`Sumcheck.nodeInterpolate`).
 
 *Restricted tables* (`CompPoly.CMlPolynomialEval.restrictTop`, `restrictBot`). After `j` rounds,
-the honest prover holds each table restricted to the `j` bound coordinates, a table with `2 ^ k`
-entries for the `k` free coordinates. The claim is the weighted sum, over the Boolean points of the
-free coordinates, of the formula at the point and the entries of the restricted tables
-(`TableFormula.claim_highFirst_eq_sum_restrictTop`,
-`TableFormula.claim_lowFirst_eq_sum_restrictBot`).
+each table restricted to the `j` bound coordinates is a table with `2 ^ k` entries for the `k` free
+coordinates. The claim has an equivalent expression in them: the weighted sum, over the Boolean
+points of the free coordinates, of the formula at the point and the entries of the restricted
+tables (`TableFormula.claim_highFirst_eq_sum_restrictTop`,
+`TableFormula.claim_lowFirst_eq_sum_restrictBot`). The honest prover of this file does not fold the
+tables. It evaluates the original tables, read from the prover state, and carries the state
+unchanged. The identities show that this agrees with a prover that folds.
+
+*Challenge-dependent invariants.* The invariant of `InvariantFamily` may read the stage and the
+statement, so it may depend on the challenges already bound. `TableFormula.familyInv` takes the
+invariant as a parameter. `TableFormula.family` is the case of a side condition `side x o w` that no
+challenge changes. A family with a changing invariant needs its own soundness hypothesis, since a
+challenge may restore a broken invariant at up to `d` values.
 
 ## Main definitions
 
@@ -85,11 +99,15 @@ free coordinates, of the formula at the point and the entries of the restricted 
 * `Sumcheck.BindOrder`: the order in which the rounds bind the coordinates.
 * `Sumcheck.TableFormula.weightedSum`, `Sumcheck.TableFormula.claim`: the weighted sum over the
   cube, and the running claim.
-* `Sumcheck.TableFormula.poly`, `Sumcheck.TableFormula.domain`, `Sumcheck.TableFormula.family`: the
-  honest round polynomial, the weighted domain of a round, and the family of claims.
-* `Sumcheck.TableFormula.relIn`: the input relation of the sumcheck.
+* `Sumcheck.TableFormula.poly`, `Sumcheck.TableFormula.domain`, `Sumcheck.TableFormula.familyInv`,
+  `Sumcheck.TableFormula.family`: the honest round polynomial, the weighted domain of a round, the
+  family of claims with an invariant that may read the challenges, and its case of a fixed side
+  condition.
+* `Sumcheck.TableFormula.relInInv`, `Sumcheck.TableFormula.relIn`: the input relation of the
+  sumcheck, for an invariant and for a fixed side condition.
 * `Sumcheck.IndividualDegreeLE`: a function of a point has degree at most `d` in each coordinate.
-* `Sumcheck.TableFormula.rounds`: the `n` rounds with the codec `C`.
+* `Sumcheck.TableFormula.rounds`, `Sumcheck.TableFormula.roundsInv`: the `n` rounds with the codec
+  `C`, for a fixed side condition and for an invariant.
 
 ## Main statements
 
@@ -103,12 +121,19 @@ free coordinates, of the formula at the point and the entries of the restricted 
   challenge.
 * `Sumcheck.TableFormula.family_honest`, `Sumcheck.TableFormula.family_sound`: the family is honest
   and sound, for every injective set of nodes.
+* `Sumcheck.TableFormula.familyInv_consistent`: the family of any invariant is consistent, since
+  the honest polynomial does not read the invariant.
+* `Sumcheck.TableFormula.mem_rel_n_inv`, `Sumcheck.TableFormula.mem_rel_zero_inv`: the relation of
+  the family of an invariant with all and with no variable left.
 * `Sumcheck.TableFormula.rounds_perfectlyComplete`,
   `Sumcheck.TableFormula.rounds_rbrKnowledgeSoundness`: completeness and round-by-round knowledge
   soundness of the rounds, with the named knowledge state function
   `Sumcheck.TableFormula.roundsKnowledgeStateFunction`.
 * `Sumcheck.TableFormula.roundsKnowledgeStateFunction_extractAlong`: the extractor returns the
   output state as the input state.
+* `Sumcheck.TableFormula.roundsInv_knowledgeStateFunction`,
+  `Sumcheck.TableFormula.roundsInv_rbrKnowledgeSoundness`: the same for the rounds of an invariant,
+  from a soundness hypothesis on the invariant.
 
 ## Implementation notes
 
@@ -298,23 +323,42 @@ def poly (k : ℕ) (x : X) (z : Vector F n) (o : In.Data) (w : W) : Message F d 
   nodeInterpolate (fun i => Node.pt (ν i)) fun i =>
     claim T ord wt k x (ord.bind n k (ν i) z) o w
 
-/-- **The family of claims of the table Sum-check.** The statement with `k` variables left is the
-pair `(x, z)` of the public data and the point. The true claim, the honest polynomial and the side
-condition read the tables from the oracle data and the prover's state. The side condition is
-`side x o w`, which no challenge changes. -/
-def family (side : X → In.Data → W → Prop) :
+/-- **The family of claims of the table Sum-check, with an invariant.** The statement with `k`
+variables left is the pair `(x, z)` of the public data and the point. The true claim and the honest
+polynomial read the tables from the oracle data and the prover's state. The invariant `inv k s o w`
+is arbitrary, so it may depend on the challenges bound in the point of `s`. -/
+def familyInv (inv : (k : ℕ) → X × Vector F n → In.Data → W → Prop) :
     InvariantFamily F (fun _ => X × Vector F n) In W d where
   claim k s o w := claim T ord wt k s.1 s.2 o w
   poly k s o w := poly T ord wt ν k s.1 s.2 o w
   domain k s := domain ord wt k s.1
   fix k r s := (s.1, ord.bind n k r s.2)
-  inv _ s o w := side s.1 o w
+  inv := inv
+
+/-- **The family of claims of the table Sum-check.** It is the family with the invariant
+`side x o w`, a side condition that no challenge changes. -/
+def family (side : X → In.Data → W → Prop) :
+    InvariantFamily F (fun _ => X × Vector F n) In W d :=
+  T.familyInv ord wt ν fun _ s o w => side s.1 o w
+
+/-- **The input relation for an invariant**: the invariant holds with `n` variables left, and the
+claimed sum is the weighted sum of the summand over the cube. The point `z` of the statement is
+not read by the claim. -/
+def relInInv (inv : (k : ℕ) → X × Vector F n → In.Data → W → Prop) :
+    Set (((F × (X × Vector F n)) × In.Data) × W) :=
+  {p | inv n p.1.1.2 p.1.2 p.2 ∧ p.1.1.1 = T.weightedSum wt p.1.1.2.1 p.1.2 p.2}
 
 /-- **The input relation**: the claimed sum is the weighted sum of the summand over the cube, and
 the side condition holds. The point `z` of the statement is not read. -/
 def relIn (side : X → In.Data → W → Prop) :
     Set (((F × (X × Vector F n)) × In.Data) × W) :=
   {p | side p.1.1.2.1 p.1.2 p.2 ∧ p.1.1.1 = T.weightedSum wt p.1.1.2.1 p.1.2 p.2}
+
+omit [DecidableEq F] in
+/-- **The input relation for a fixed side condition** is that of the invariant `side x o w`. -/
+theorem relIn_eq_relInInv (side : X → In.Data → W → Prop) :
+    T.relIn wt side = T.relInInv wt fun _ s o w => side s.1 o w :=
+  rfl
 
 end TableFormula
 
@@ -559,12 +603,39 @@ theorem sum_domain_poly (hV : ∀ x o w, IndividualDegreeLE (T.summand x o w) d)
 
 /-! ### The laws of the family -/
 
+/-- **The family of any invariant is consistent**, when the summand has degree at most `d` in each
+coordinate and the nodes are distinct. The honest polynomial and the claims do not read the
+invariant, so consistency follows from `sum_domain_poly` and `evaluate_poly`. -/
+theorem familyInv_consistent (hV : ∀ x o w, IndividualDegreeLE (T.summand x o w) d)
+    (hν : Function.Injective ν) (inv : (k : ℕ) → X × Vector F n → In.Data → W → Prop) :
+    (T.familyInv ord wt ν inv).Consistent n where
+  check := fun _ hk s => T.sum_domain_poly ord wt ν hV hν hk s.1 s.2
+  next := fun _ hk s => T.evaluate_poly ord wt ν hV hν hk s.1 s.2
+
+/-- **The relation of the family of an invariant with `n` variables left**: the invariant holds,
+and the claim is the weighted sum of the summand over the cube. -/
+theorem mem_rel_n_inv (inv : (k : ℕ) → X × Vector F n → In.Data → W → Prop)
+    (p : ((F × (X × Vector F n)) × In.Data) × W) :
+    p ∈ (T.familyInv ord wt ν inv).rel n ↔ p ∈ T.relInInv wt inv := by
+  simp only [InvariantFamily.rel, InvariantFamily.Rel, relInInv, Set.mem_ofPred_eq, familyInv,
+    claim_n]
+
+/-- **The relation of the family of an invariant with no variable left**: the invariant holds, and
+the claim is the summand at the final point. -/
+theorem mem_rel_zero_inv (inv : (k : ℕ) → X × Vector F n → In.Data → W → Prop)
+    (p : ((F × (X × Vector F n)) × In.Data) × W) :
+    p ∈ (T.familyInv ord wt ν inv).rel 0 ↔
+      inv 0 p.1.1.2 p.1.2 p.2 ∧
+        p.1.1.1 = T.summand p.1.1.2.1 p.1.2 p.2 p.1.1.2.2 := by
+  simp only [InvariantFamily.rel, InvariantFamily.Rel, Set.mem_ofPred_eq, familyInv, claim_zero]
+
 variable (side : X → In.Data → W → Prop)
 
 /-- **The input relation is the relation of the family** with `n` variables left. -/
 theorem rel_n : (T.family ord wt ν side).rel n = T.relIn wt side := by
   ext p
-  simp only [InvariantFamily.rel, InvariantFamily.Rel, relIn, Set.mem_ofPred_eq, family, claim_n]
+  simp only [InvariantFamily.rel, InvariantFamily.Rel, relIn, Set.mem_ofPred_eq, family,
+    familyInv, claim_n]
 
 /-- **The relation of the family with no variable left**: the side condition holds, and the claim
 is the summand at the final point. -/
@@ -572,7 +643,8 @@ theorem mem_rel_zero (p : ((F × (X × Vector F n)) × In.Data) × W) :
     p ∈ (T.family ord wt ν side).rel 0 ↔
       side p.1.1.2.1 p.1.2 p.2 ∧
         p.1.1.1 = T.summand p.1.1.2.1 p.1.2 p.2 p.1.1.2.2 := by
-  simp only [InvariantFamily.rel, InvariantFamily.Rel, Set.mem_ofPred_eq, family, claim_zero]
+  simp only [InvariantFamily.rel, InvariantFamily.Rel, Set.mem_ofPred_eq, family, familyInv,
+    claim_zero]
 
 /-- **The family is honest** for the `n` rounds, when the summand has degree at most `d` in each
 coordinate and the nodes are distinct: the honest polynomial passes the check and takes the next
@@ -665,6 +737,64 @@ theorem rounds_rbrKnowledgeSoundness (hV : ∀ x o w, IndividualDegreeLE (T.summ
   exact (OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_exists_locallyBounded ..).mpr
     ⟨T.roundsKnowledgeStateFunction ord wt ν side C,
       T.roundsKnowledgeStateFunction_locallyBounded ord wt ν side C hV hν⟩
+
+end TableFormula
+
+/-! ### The rounds of an invariant -/
+
+namespace TableFormula
+
+variable {F : Type} [Field F] [DecidableEq F] {X : Type} {In : OracleBundle} {W : Type}
+  {n m d : ℕ} (T : TableFormula F X In W n m) (ord : BindOrder) (wt : CoordWeights F X n)
+  (ν : Fin (d + 1) → F) (inv : (k : ℕ) → X × Vector F n → In.Data → W → Prop) (C : Codec F d)
+
+/-- **The `n` rounds of the table Sum-check for an invariant**, with the codec `C`: the loop
+`InvariantFamily.rounds` of `familyInv`. -/
+abbrev roundsInv := (T.familyInv ord wt ν inv).rounds C n
+
+variable [SampleableType F]
+
+/-- **The knowledge state function of the rounds of an invariant**: that of
+`InvariantFamily.rounds`, between the relation with `n` variables left and the relation with no
+variable left. -/
+def roundsInv_knowledgeStateFunction :
+    (Choreo.oracleVerifier (T.roundsInv ord wt ν inv C)).KnowledgeStateFunction
+      (W := fun _ _ => W) (fun c (w : W) => (c, w) ∈ (T.familyInv ord wt ν inv).rel n)
+      (fun _ _ o (w : W) => (o, w) ∈ (T.familyInv ord wt ν inv).rel 0) :=
+  (T.familyInv ord wt ν inv).roundsKnowledgeStateFunction C n
+
+/-- **The extractor of the rounds of an invariant keeps the prover state.** Along every transcript,
+the knowledge state function extracts the output state `w` as the input state `w`. -/
+theorem roundsInv_knowledgeStateFunction_extractAlong (stmt : (F × (X × Vector F n)) × In.Data)
+    (tr : OracleTranscript (C.sumcheckProtocolSpec n)) (w : W) :
+    (T.roundsInv_knowledgeStateFunction ord wt ν inv C).extractAlong stmt tr w = some w :=
+  (T.familyInv ord wt ν inv).roundsKnowledgeStateFunction_extractAlong C n stmt tr w
+
+variable [Fintype F] [Subsingleton W]
+
+/-- **The knowledge state function of the rounds of an invariant is locally bounded** at the error
+`C.sumcheckRbrError n`, when the invariant is sound: a challenge restores a broken invariant at
+up to `d` values at most. -/
+theorem roundsInv_knowledgeStateFunction_locallyBounded
+    (hV : ∀ x o w, IndividualDegreeLE (T.summand x o w) d) (hν : Function.Injective ν)
+    (hsound : (T.familyInv ord wt ν inv).Sound n) :
+    (T.roundsInv_knowledgeStateFunction ord wt ν inv C).LocallyBoundedOfNodes
+      ⟨Choreo.uniformDraw (C.sumcheckProtocolSpec n)⟩ (C.sumcheckRbrError n) :=
+  (T.familyInv ord wt ν inv).roundsKnowledgeStateFunction_locallyBounded C n
+    (T.familyInv_consistent ord wt ν hV hν inv) hsound
+
+/-- **Round-by-round knowledge soundness of the rounds of an invariant**, at the error
+`C.sumcheckRbrError n`, when the invariant is sound. It is the existential form of
+`roundsInv_knowledgeStateFunction_locallyBounded`. -/
+theorem roundsInv_rbrKnowledgeSoundness (hV : ∀ x o w, IndividualDegreeLE (T.summand x o w) d)
+    (hν : Function.Injective ν) (hsound : (T.familyInv ord wt ν inv).Sound n) :
+    (Choreo.oracleVerifier (T.roundsInv ord wt ν inv C)).rbrKnowledgeSoundnessOfNodes
+      (fun c (w : W) => (c, w) ∈ (T.familyInv ord wt ν inv).rel n)
+      (fun _ _ o (w : W) => (o, w) ∈ (T.familyInv ord wt ν inv).rel 0)
+      ⟨Choreo.uniformDraw (C.sumcheckProtocolSpec n)⟩ (C.sumcheckRbrError n) :=
+  (OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_exists_locallyBounded ..).mpr
+    ⟨T.roundsInv_knowledgeStateFunction ord wt ν inv C,
+      T.roundsInv_knowledgeStateFunction_locallyBounded ord wt ν inv C hV hν hsound⟩
 
 end TableFormula
 
