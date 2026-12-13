@@ -37,9 +37,15 @@ list, `k` is the expansion of the remaining lines. `w` is the prover's private s
 witness), and `data` is the data of the oracles in scope.
 
 * `input pat, oracles F, witness w` expands to `fun pat => withInputOracles fun F => k`.
-* `prover sends oracle g : X using I := e` expands to
-  `Choreo.sendOracle X I (fun w data => pure (e, w)) fun g => k`.
-* `prover sends a : X := e` expands to `Choreo.send X (fun w data => pure ⟨e, w⟩) fun a => k`.
+* `prover sends oracle g : X using I := e, witness w'` expands to
+  `Choreo.sendOracle X I (fun w data => pure (e, w')) fun g => k`.
+* `prover sends a : X := e, witness w'` expands to
+  `Choreo.send X (P' := fun _ => _) (fun w data => pure ⟨e, w'⟩) fun a => k`.
+* `prover samples pat ← e₀`, right above a `prover sends` line, draws `pat` at random from the
+  computation `e₀ : ProbComp _`. With the line below it, it expands to
+  `Choreo.send X (P' := fun _ => _) (fun w data => (fun pat => ⟨e, w'⟩) <$> e₀) fun a => k`,
+  and to `Choreo.sendOracle X I (fun w data => (fun pat => (e, w')) <$> e₀) fun g => k` for a
+  `prover sends oracle` line.
 * `verifier sends challenge r : C` expands to `Choreo.challenge C fun r => k`.
 * `verifier queries a := h q` expands to
   `Choreo.verifierRun (VerifierComp.query h q) fun a => k`.
@@ -72,6 +78,10 @@ queries and checks become its steps:
 Optional parts:
 
 * `using I` may be left out when `X` has an `OracleInterface` instance.
+* The clause `witness w'` of a `prover sends` line gives the prover's private state after the
+  move. Without it, the state does not change (`w'` is `w`). The type of `w'` may differ from the
+  type of `w`. The lines below keep the name that the `input` or `run` line gave the state, and it
+  has the new type. The clause works with and without a `prover samples` line above.
 * A query line may give the answer type, `verifier queries a : T := h q`. A query line over
   `i < n` may give the type of each answer, `verifier queries a i : T := h q for i < n`, where `T`
   may depend on `i`; the answers then have type `(i : Fin n) → T`.
@@ -179,8 +189,9 @@ the witness. They also name messages, oracles, challenges, query answers and the
 `verifier runs` lines. A query line over `i < n` names its index, which is bound in that line
 only. The names of oracles and of the witness mean different things to the two parties.
 
-* In a prover expression (the `:= e` of a `prover sends` line and the `witness e'` of the `output`
-  line), an oracle name stands for the oracle's contents. The prover function reads them from the
+* In a prover expression (the computation of a `prover samples` line, the `:= e` and `witness w'`
+  of a `prover sends` line, and the `witness e'` of the `output` line), an oracle name stands for
+  the oracle's contents. The prover function reads them from the
   data of the oracles in scope, `let F := (OracleMap.weaken F).f data`, for each oracle whose name
   occurs in the expression. Since the test for an occurrence does not look at binders, a local
   variable of the same name inside the expression also adds this `let`, which the local variable
@@ -194,6 +205,13 @@ only. The names of oracles and of the witness mean different things to the two p
   The output oracles `(o, Z)` therefore need no `o.weaken` for the input oracles `o`, although
   `o` was named before the scope grew by `Z`.
 * The witness is bound only in prover expressions.
+
+The variables of the pattern of a `prover samples` line are visible in the `prover sends` line
+right below it only, including its `witness` clause. They are not names of the script: the macro
+rejects a later line that mentions one, unless the `prover sends` line gives its message or oracle
+the same name. A sampled variable cannot reuse the name of an oracle or of the witness. The
+`prover sends` line may rebind the name of a sampled variable as its message, as in
+`prover sends m : M := m`.
 
 A name that rebinds an oracle or the witness would therefore have two meanings. It would refer to
 the private value in prover expressions and to the public value in verifier lines. The macro
@@ -295,10 +313,18 @@ as stated above.
 
 * Since the words of a line are non-reserved tokens, `input`, `output` and `verifier` remain
   ordinary identifiers outside the notation.
-* The notation does not yet cover prover randomness, prover-state updates before the `output`
-  line, or named components of a product oracle. A query to a product oracle may need its answer
-  type, as in `verifier queries f₀z : F := f (Sum.inl z)`, where `F` is the answer type of the
-  left component.
+* The notation does not yet cover named components of a product oracle. A query to a product
+  oracle may need its answer type, as in `verifier queries f₀z : F := f (Sum.inl z)`, where `F` is
+  the answer type of the left component.
+* A `prover samples` line has no expansion of its own: the `prover sends` line right below it
+  expands with it into one `Choreo.send` or `Choreo.sendOracle` step, whose message function maps
+  the pattern over the draw. This is why the line must be followed by a `prover sends` line. The
+  variables of the pattern go to the names that later lines may not mention (the stale names of
+  `run` and `repeat` lines), except the name of the message. A `prover sends` line with a `witness`
+  clause and no `prover samples` line above it uses `pure` in place of the draw.
+  `Choreo.send` types the next state by a family `P' : X → Type`, which the macro sets to
+  `fun _ => _`, a state type that does not depend on the message. `Choreo.sendOracle` takes a plain
+  type `P'`.
 * A `run` line as the last line of a block is the script itself, not `Choreo.bind` with a script
   that only outputs. The decision of the script, its final computation, stays the decision of the
   block. A `run` line before other lines becomes `Choreo.bind`, which turns the decision of its
@@ -404,15 +430,25 @@ prover's private state. -/
 syntax (name := inputLine) &"input " term:max (atomic(", " &"oracles ") ident (" : " term)?)?
   (atomic(", " &"witness ") ident (" : " term)?)? : protocolLine
 
-/-- `prover sends oracle g : X using I := e`: the prover sends `e : X` as an oracle, which the
-verifier may query through the interface `I` but cannot read. Later lines refer to it as `g`.
-`using I` may be left out when `X` has an `OracleInterface` instance. -/
+/-- `prover sends oracle g : X using I := e, witness w'`: the prover sends `e : X` as an oracle,
+which the verifier may query through the interface `I` but cannot read. Later lines refer to it as
+`g`. `using I` may be left out when `X` has an `OracleInterface` instance. The optional clause
+`witness w'` sets the prover's private state after the move to `w'`, whose type may differ from the
+type of the state before. -/
 syntax (name := sendOracleLine) &"prover " &"sends " &"oracle " ident " : " term
-  (" using " term)? " := " term : protocolLine
+  (" using " term)? " := " term (atomic(", " &"witness ") term)? : protocolLine
 
-/-- `prover sends a : X := e`: the prover sends the public message `e : X`, which later lines
-refer to as `a`. -/
-syntax (name := sendLine) &"prover " &"sends " ident " : " term " := " term : protocolLine
+/-- `prover sends a : X := e, witness w'`: the prover sends the public message `e : X`, which
+later lines refer to as `a`. The optional clause `witness w'` sets the prover's private state after
+the move to `w'`, whose type may differ from the type of the state before. -/
+syntax (name := sendLine) &"prover " &"sends " ident " : " term " := " term
+  (atomic(", " &"witness ") term)? : protocolLine
+
+/-- `prover samples pat ← e`: the prover draws `pat` at random from the computation `e`, which may
+read the oracles in scope and the prover's private state. The line right below it is a
+`prover sends` line, and only that line (with its `witness` clause) can use the variables of `pat`.
+-/
+syntax (name := samplesLine) &"prover " &"samples " term:max " ← " term : protocolLine
 
 /-- `verifier sends challenge r : C`: the verifier sends a challenge `r : C`. -/
 syntax (name := challengeLine) &"verifier " &"sends " &"challenge " ident " : " term :
@@ -508,7 +544,8 @@ variables of the pattern, and also constructor names such as `none` and type nam
 if the pattern has them. -/
 private meta partial def patternVars (s : Syntax) : Array Name :=
   match s with
-  | .ident _ _ v _ => if v.eraseMacroScopes.isAtomic then #[v] else #[]
+  | .ident _ _ v _ =>
+    if !v.isAnonymous && v.eraseMacroScopes.isAtomic then #[v] else #[]
   | .node _ _ args => args.foldl (fun acc a => acc ++ patternVars a) #[]
   | _ => #[]
 
@@ -638,15 +675,24 @@ witness in scope, each with a description for error messages. The second lists e
 lines have introduced. -/
 private abbrev Names := Array (Name × String) × Array Name
 
+/-- The description of a variable of a `prover samples` pattern in `stale`. -/
+private meta def sampledDesc : String := "a value that a `prover samples` line sampled"
+
 /-- Reject an identifier in `stx` that refers to a name of `stale`. These are the names of the
-oracles and the witness of a scope that a `run` or `repeat` line has ended. -/
+oracles and the witness of a scope that a `run` or `repeat` line has ended, and the variables of
+a `prover samples` line, which only the `prover sends` line right below it can use. -/
 private meta def checkStale (stale : Array (Name × String)) (stx : Syntax) : MacroM Unit := do
   for (n, what) in stale do
     if let some occ := findIdent n stx then
-      Macro.throwErrorAt occ s!"`{n.eraseMacroScopes}` names {what} before a `run` or \
-        `repeat` line. After such a line, the oracles in scope are the output oracles of the \
-        script it runs, and the prover's state is the state at its end. Name them with the \
-        `oracles` and `witness` clauses of the line, or of an `input` line after a loop."
+      if what == sampledDesc then
+        Macro.throwErrorAt occ s!"`{n.eraseMacroScopes}` names {what}. Only the `prover sends` \
+          line right below a `prover samples` line can use its variables. Send the value, or \
+          update the witness, in that line."
+      else
+        Macro.throwErrorAt occ s!"`{n.eraseMacroScopes}` names {what} before a `run` or \
+          `repeat` line. After such a line, the oracles in scope are the output oracles of the \
+          script it runs, and the prover's state is the state at its end. Name them with the \
+          `oracles` and `witness` clauses of the line, or of an `input` line after a loop."
 
 /-- The verifier's final computation, from the lines after the last move: their queries and
 checks, then the output statement of the `output` line. `finals` are the answers of the queries
@@ -832,29 +878,12 @@ private meta partial def expand (ctx : Ctx) : List Syntax → MacroM Term
       expandRun ctx stx rest
     else if kind == ``repeatLine then
       expandRepeat ctx stx rest
+    else if kind == ``samplesLine then
+      expandSamples ctx stx rest
     else
     checkStale stale stx
-    if kind == ``sendOracleLine then
-      let g : Ident := ⟨stx[3]⟩
-      checkFresh names g true
-      let X : Term := ⟨stx[5]⟩
-      let e : Term := ⟨stx[8]⟩
-      let I : Term ← match optArg stx[6] 1 with
-        | some I => pure ⟨I⟩
-        | none => `(inferInstance)
-      let msg ← proverFun oracles wit e (← `(pure ($e, $wit)))
-      let ctx' := { ctx with oracles := oracles.push g }
-      let k ← expand { ctx' with names := addPrivate names g.getId "an oracle", extended := true }
-        rest
-      `(Choreo.sendOracle $X $I $msg fun $g => $k)
-    else if kind == ``sendLine then
-      let a : Ident := ⟨stx[2]⟩
-      checkFresh names a false
-      let X : Term := ⟨stx[4]⟩
-      let e : Term := ⟨stx[6]⟩
-      let msg ← proverFun oracles wit e (← `(pure ⟨$e, $wit⟩))
-      let k ← expand { ctx with names := addPublic names a.getId } rest
-      `(Choreo.send $X (P' := fun _ => _) $msg fun $a => $k)
+    if kind == ``sendOracleLine || kind == ``sendLine then
+      expandSend ctx stx none rest
     else if kind == ``challengeLine then
       let r : Ident := ⟨stx[3]⟩
       checkFresh names r false
@@ -886,6 +915,62 @@ private meta partial def expand (ctx : Ctx) : List Syntax → MacroM Term
       let k ← expand { ctx with names } rest
       `(Choreo.verifierRun $(⟨stx[5]⟩) fun $binder => $k)
     else Macro.throwErrorAt stx "unexpected line"
+
+/-- Expand a `prover sends` or `prover sends oracle` line `stx`, followed by the lines `rest`. If
+`sample` is `(pat, e₀, vars)`, a `prover samples pat ← e₀` line sits right above, and `vars` are the
+variables of `pat`. The message and the next state are then computed from the draw `pat ← e₀`. The
+variables `vars` are in scope in the line only, unless the line names its message like one. -/
+private meta partial def expandSend (ctx : Ctx) (stx : Syntax)
+    (sample : Option (Term × Term × Array Name)) (rest : List Syntax) : MacroM Term := do
+  let { oracles, wit, names, stale, .. } := ctx
+  checkStale stale stx
+  let isOracle := stx.getKind == ``sendOracleLine
+  let a : Ident := ⟨stx[if isOracle then 3 else 2]⟩
+  let X : Term := ⟨stx[if isOracle then 5 else 4]⟩
+  let e : Term := ⟨stx[if isOracle then 8 else 6]⟩
+  let w' : Option Term := (optArg stx[if isOracle then 9 else 7] 2).map (⟨·⟩)
+  checkFresh names a isOracle
+  let wnew : Term := w'.getD wit
+  let result : Term ← if isOracle then `(($e, $wnew)) else `(⟨$e, $wnew⟩)
+  let (comp, uses) ← match sample with
+    | some (pat, e₀, _) =>
+      pure (← `((fun $pat => $result) <$> $e₀), Syntax.node .none `null #[e, e₀, wnew])
+    | none => pure (← `(pure $result), Syntax.node .none `null #[e, wnew])
+  let msg ← proverFun oracles wit uses comp
+  let sampled : Array (Name × String) :=
+    ((sample.map (·.2.2)).getD #[]).filterMap fun v =>
+      if v == a.getId then none else some (v, sampledDesc)
+  let ctx' := { ctx with stale := stale ++ sampled }
+  if isOracle then
+    let ctx' := { ctx' with oracles := oracles.push a, extended := true }
+    let k ← expand { ctx' with names := addPrivate names a.getId "an oracle" } rest
+    let I : Term ← match optArg stx[6] 1 with
+      | some I => pure ⟨I⟩
+      | none => `(inferInstance)
+    `(Choreo.sendOracle $X $I $msg fun $a => $k)
+  else
+    let k ← expand { ctx' with names := addPublic names a.getId } rest
+    `(Choreo.send $X (P' := fun _ => _) $msg fun $a => $k)
+
+/-- Expand a `prover samples` line `stx`, followed by the lines `rest`. The line right below it is
+a `prover sends` line, which expands together with it (see `expandSend`). The variables of the
+pattern become stale for the lines after that. -/
+private meta partial def expandSamples (ctx : Ctx) (stx : Syntax) (rest : List Syntax) :
+    MacroM Term := do
+  let pat : Term := ⟨stx[2]⟩
+  let e₀ : Term := ⟨stx[4]⟩
+  let some next := rest.head? | Macro.throwErrorAt stx "a `prover samples` line is followed by a \
+    `prover sends` line"
+  unless next.getKind == ``sendLine || next.getKind == ``sendOracleLine do
+    Macro.throwErrorAt next "a `prover samples` line is followed by a `prover sends` line"
+  checkStale ctx.stale e₀
+  let vars := patternVars pat
+  for v in vars do
+    if let some (_, what) := ctx.names.1.find? (·.1 == v) then
+      Macro.throwErrorAt pat s!"`{v.eraseMacroScopes}` already names {what}. A sampled value \
+        cannot reuse the name of an oracle or of the witness."
+  let stale := ctx.stale.filter fun (n, _) => !vars.contains n
+  expandSend { ctx with stale } next (some (pat, e₀, vars)) rest.tail
 
 /-- The names that bind the output of a `run` or `repeat` line for the lines `rest` below it.
 These are the names of the `run` line itself, or those of an `input` line right below, or a fresh
@@ -994,7 +1079,13 @@ private meta partial def checkBlock (first : Syntax) (rest : List Syntax) : Macr
           `repeat` line or a `run` line that names nothing"
     if prev.getKind == ``outputLine then
       Macro.throwErrorAt prev "`output` must be the last line"
+    if prev.getKind == ``samplesLine then
+      unless s.getKind == ``sendLine || s.getKind == ``sendOracleLine do
+        Macro.throwErrorAt prev "a `prover samples` line must be followed by a `prover sends` \
+          line"
     prev := s
+  if prev.getKind == ``samplesLine then
+    Macro.throwErrorAt prev "a `prover samples` line must be followed by a `prover sends` line"
   unless prev.getKind == ``outputLine || prev.getKind == ``runScriptLine do
     Macro.throwErrorAt prev "a protocol ends with an `output` line or a `run` line"
 
