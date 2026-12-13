@@ -94,10 +94,10 @@ the same for the folded word at level `j` and the updated claim.
 * **The extractor.** `foldRoundExtract` takes a list `elems` of field elements and walks through
   the messages over `elems` in enumeration order (`messageList`). It returns the first message that
   is a candidate for the word and folds to the output witness, or `0` if there is none. The
-  extractor is computable, so the state function is too. If `elems` lists every field element
-  and the bad event does not occur, then `NonExceptionalWitnessLift` shows that a qualifying
-  message exists, the search finds one (`foldRoundExtract_spec`), and it satisfies the input
-  relation (`foldRound_knowledgeTerminal`). The theorems that need a complete list take it as
+  extractor is computable, so the state function is too. Under the hypotheses of
+  `foldRound_knowledgeTerminal`, if the output witness satisfies the folded candidate relation
+  and no bad event occurs, the search finds an input candidate that folds to the witness and
+  satisfies the input claim. The theorems that need a complete list take it as
   `elems` with `helems`, and the soundness theorems use the list of `Fintype F`.
 * **The read-back.** The equation `K.extractAlong x tr w = some (leaf x tr w)` for a bad-event
   state function is `Choreo.badEventsKnowledgeStateFunction_extractAlong`, which

@@ -10,7 +10,7 @@ import Mathlib.Algebra.Field.ZMod
 /-!
 # Tests of the WHIR security statements
 
-Checks of `ArkLib.ProofSystem.Whir.Security` over `ZMod 17`.
+Checks of `ArkLib.ProofSystem.Whir.Security` over `ZMod 17` and `ZMod 3`.
 
 * **The candidate list.** `candidates` is a computable filter. On a six-point domain with the
   encoding of lines `m 0 + m 1 * x`, a word that follows one line on three points and another line
@@ -19,6 +19,7 @@ Checks of `ArkLib.ProofSystem.Whir.Security` over `ZMod 17`.
 * **An out-of-domain sample that separates.** The two lines meet at one point of the field. At any
   other challenge the answers differ, and no two candidates collide (`oodCollision`). The answers
   of the first line leave only that line among the candidates, so `MultiCandidate` fails.
+  Even that line fails `oodOutRel` when `keep` is false.
 * **An out-of-domain sample that collides.** At the point where the lines meet, both give the same
   answer, so both lines satisfy the claims of the answer, `MultiCandidate` holds, and
   `oodCollision_of_multiCandidate` gives the collision.
@@ -28,6 +29,8 @@ Checks of `ArkLib.ProofSystem.Whir.Security` over `ZMod 17`.
   candidate that folds to the target, returns `0` when no candidate does, and takes the threshold
   `A - R.loss` of a fold with positive loss. `foldRoundKnowledgeStateFunction` compiles without
   `noncomputable`.
+* **The folding loop.** A single scalar round on a one-point domain tests knowledge soundness,
+  the error at each challenge node, and extraction along the zero transcript.
 * **Sequences and blocks of samples.** The error of a two-step sequence is the sample error at the
   first challenge and `0` at the second. A block of two samples has the error `1 / 289`.
 * **The overflow read-back.** The extractor of `commitOverflow` returns the low entries followed by
@@ -172,6 +175,13 @@ example : ¬ oodOutRel (B := OracleBundle.empty) E1.toEvaluableCode 0 3 (fun _ =
   · exact hkeep
   · exact not_multiCandidate_at_four (B := OracleBundle.empty) () hmulti
 
+/-- At `4`, even the surviving line fails the output relation when `keep` is false. -/
+example : ¬ oodOutRel (B := OracleBundle.empty) E1.toEvaluableCode 0 3 (fun _ => w)
+    (fun _ _ => False) (oodClaims P1 [()] 4 (oodAnswer P1 [()] 4 (line 1 2)), ()) (line 1 2) := by
+  rintro (⟨_, hkeep⟩ | hmulti)
+  · exact hkeep
+  · exact not_multiCandidate_at_four (B := OracleBundle.empty) () hmulti
+
 /-- Every message has rows below `2 ^ c`, so with `d + 1 = 2 ^ c` the degree hypothesis of the
 folding round is no restriction on the message. -/
 example (m : Fin (2 ^ (3 + 2)) → F17) : RowsSupportLT 3 (2 ^ 2) m := rowsSupportLT_two_pow 3 m
@@ -300,6 +310,74 @@ def foldRoundKnowledgeStateFunction_computable := @Whir.foldRoundKnowledgeStateF
     candidates E3.toEvaluableCode 1 2 f3' ∧
   R3loss.foldMessage pre3loss r3loss (castMsg (Nat.add_right_comm 0 1 1)
     (ext3 R3loss pre3loss msg3loss r3loss 3 f3' w3)) = w3)
+
+/-! ## One scalar round on a one-point domain -/
+
+namespace OnePoint
+
+open Interactive.Choreo
+
+/-- The scalar fold of two constant rows over `ZMod 3`. -/
+private abbrev R := FoldingRound.scalar F3 (Fin 1) 0
+
+local instance : SampleableType R.PreChal := inferInstanceAs (SampleableType PUnit.{1})
+local instance : SampleableType R.Chal := inferInstanceAs (SampleableType F3)
+local instance : Subsingleton R.PreChal := inferInstanceAs (Subsingleton PUnit.{1})
+
+/-- The encoding evaluates each constant at zero. -/
+private def E : ProductEncoding F3 0 (Fin 1) :=
+  ProductEncoding.monomial ⟨fun _ => 0, fun _ _ _ => Subsingleton.elim _ _⟩ 0
+
+/-- Every column at every level is zero. -/
+private def word (j : ℕ) (_ : FoldStmt R (j + 0) × OracleBundle.empty.Data) :
+    Fin 1 → Fin (2 ^ j) → F3 := 0
+
+/-- A scalar fold of zero columns gives zero columns for every challenge. -/
+private theorem word_compat (j : ℕ) : FoldWordCompat R E j (word (j + 1)) (word j) := by
+  intro _ _ _ _ ch _
+  change F3 at ch
+  change (0 : Fin (2 ^ j) → F3) = partialEvalLow ch 0
+  funext u
+  simp [partialEvalLow]
+
+/-- Folding the recovered constant rows agrees with folding their evaluations. -/
+private theorem row_compat (j : ℕ) : R.RowLiftCompat E j 0 :=
+  FoldingRound.RowLiftCompat.of_growth_zero (FoldingRound.scalar_complete E j) rfl
+
+/-- One scalar round is knowledge sound at threshold one with a singleton candidate list. -/
+example :
+    (oracleVerifier (foldLoop (B := OracleBundle.empty) R 1)).rbrKnowledgeSoundnessOfNodes
+      (W := fun _ _ => Fin (2 ^ 0) → F3)
+      (foldRel R E 1 1 (word 1)) (fun _ _ => foldLoopOutRel R E 1 (word 0))
+      ⟨uniformDraw (foldLoopSpec R 1)⟩
+      (foldLoopError R 1 fun j =>
+        foldChalError R (interleavedScalarMcaError E.dom (2 ^ j) 0 1 0) 1) := by
+  have hsec := FoldingRound.scalar_securityProperties E
+  refine foldLoop_rbrKnowledgeSoundness (B := OracleBundle.empty) R E hsec 0 rfl (by decide)
+    1 (fun _ => 1) (fun _ => rfl) word (fun j => row_compat j) (fun j => word_compat j)
+    (fun j => interleavedScalarMcaError E.dom (2 ^ j) 0 1 0) (fun _ => 1)
+    (fun j => FoldingRound.McaBoundAt.of_subsingleton R (hsec.mca j 0 1)) ?_
+  intro j _
+  fin_cases j
+  exact (show (candidates E.toEvaluableCode 1 1 0).card = 1 by decide).le
+
+/-- The pre-challenge has zero error even with a positive challenge budget. -/
+example : foldLoopError R 1 (fun _ => 2 / 3) ⟨.inl ⟨⟩, rfl⟩ = 0 := rfl
+
+/-- The challenge after the prover's message carries the entire budget. -/
+example (msg : R.Msg) : foldLoopError R 1 (fun _ => 2 / 3)
+    ⟨.inr ⟨⟨⟩, .inr ⟨msg, .inl ⟨⟩⟩⟩, rfl⟩ = 2 / 3 := rfl
+
+-- On the zero transcript the loop extracts the zero input message from the zero witness.
+/-- info: true -/
+#guard_msgs in
+#eval (foldLoopKnowledgeStateFunction (B := OracleBundle.empty) R E 0 rfl (by decide) 1
+  (fun _ => 1) (fun _ => rfl) word (fun j => row_compat j)
+  (fun j => (FoldingRound.scalar_securityProperties E).nonExceptionalWitnessLift j 0 1)
+  (fun j => word_compat j) elems3 elems3_complete).extractAlong (⟨⟨0, 0⟩, []⟩, ())
+    ⟨PUnit.unit, ((0 : F3), (0 : F3)), (0 : F3), ⟨⟩⟩ 0 == some 0
+
+end OnePoint
 
 /-! ## Sequences and blocks of out-of-domain samples -/
 

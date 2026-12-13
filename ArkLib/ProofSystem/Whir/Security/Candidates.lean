@@ -33,8 +33,8 @@ accessors of the same relation.
 * `Whir.CandidateRel C k A word claims`: a message is a candidate for the word of the input and
   satisfies every pending claim.
 * `Whir.MultiCandidate C k A word claims x`: at the input `x`, two distinct messages satisfy
-  `CandidateRel`. It is the failure of uniqueness, and the stages that make a candidate unique
-  state their output as "the message is a candidate, or `MultiCandidate` holds".
+  `CandidateRel`. The sampling output requires the witness to satisfy both `CandidateRel` and
+  `keep`, or two distinct messages to satisfy `CandidateRel`.
 
 ## Main statements
 
