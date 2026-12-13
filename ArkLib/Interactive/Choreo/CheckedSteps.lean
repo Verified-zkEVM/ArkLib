@@ -25,9 +25,10 @@ public import VCVio.OracleComp.Constructions.SampleableType.Measure
 /-!
 # Checked one-step scripts
 
-This file defines three small oracle scripts that pass the input oracles and the witness through
-unchanged, and states their completeness and round-by-round knowledge soundness. Each is one step
-of a larger protocol, joined to the others by `Choreo.bind`.
+This file defines three small oracle scripts and states their completeness and round-by-round
+knowledge soundness. Each is one step of a larger protocol, joined to the others by `Choreo.bind`.
+The two checked steps `sendChecked` and `sampleChallenge` pass the input oracles and the witness
+through unchanged.
 
 * `Choreo.sendChecked M honest check out`: the prover sends a message `m : M`, the verifier checks
   `check s m` on the statement `s`, and the output statement is `out s m`.
@@ -40,18 +41,19 @@ of a larger protocol, joined to the others by `Choreo.bind`.
 A message carries no challenge, so `sendChecked` is knowledge sound at every error when the check
 and the output relation imply the input relation at the same witness. Conversely, every knowledge
 state function maps a passing message with an output in the output relation to some input
-witness, possibly a different one. So if some passing message carries a statement with no witness
-into the output relation, no knowledge state function exists at all. The challenge step is
-knowledge sound at error `N / |C|` when at most `N` challenges are bad. For a statement that
-passes the check and has no witness, every error at the challenge is at least the probability
-that the challenge carries the statement into the output relation. Decoding the first message
-keeps knowledge soundness at the same errors when the draw and the error after the first message
-do not depend on it. The decoder need not be injective. Completeness needs `dec s (enc s m) = m`.
+witness, possibly a different one. So if some message passes the check on a statement with no
+witness, and its output claim is in the output relation at some witness, no knowledge state
+function exists at all. The challenge step is knowledge sound at error `N / |C|` when the challenge
+is drawn uniformly from `C` and at most `N` challenges are bad. For a statement that passes the
+check and has no witness, every error at the challenge is at least the probability that the
+challenge carries the statement into the output relation. Decoding the first message keeps
+knowledge soundness at the same errors when the draw and the error after the first message do not
+depend on it. The decoder need not be injective. Completeness needs `dec s (enc s m) = m`.
 
-In every statement the input relation `relIn` and the output relation `relOut` are sets of pairs
-of a claim and a witness. A claim is a statement with the data of the input oracles. The oracle
-verifier's input relation is `fun x w => (x, w) ∈ relIn`, and its output relation is
-`fun _ _ out w => (out, w) ∈ relOut`.
+In every statement about the two checked steps, the input relation `relIn` and the output
+relation `relOut` are sets of pairs of a claim and a witness. A claim is a statement with the data
+of the input oracles. The oracle verifier's input relation is `fun x w => (x, w) ∈ relIn`, and its
+output relation is `fun _ _ out w => (out, w) ∈ relOut`.
 
 ## Main definitions
 
@@ -67,23 +69,28 @@ verifier's input relation is `fun x w => (x, w) ∈ relIn`, and its output relat
 * `Choreo.sendChecked_perfectlyComplete`, `Choreo.sendChecked_rbrKnowledgeSoundness`: completeness
   and knowledge soundness at every error of the checked message.
 * `Choreo.sendChecked_reflect`, `Choreo.sendChecked_not_rbrKnowledgeSoundness`: every knowledge
-  state function of the checked message reflects a passing message into the input relation, so a
-  passing message from a claim with no witness rules out knowledge soundness.
+  state function of the checked message reflects a passing message into the input relation. So a
+  message that passes the check on a claim with no witness, and whose output claim is in the
+  output relation at some witness, rules out knowledge soundness.
 * `Choreo.sampleChallenge_perfectlyComplete`, `Choreo.sampleChallenge_rbrKnowledgeSoundness`:
-  completeness and knowledge soundness at error `N / |C|` of the checked challenge.
+  completeness of the checked challenge, and knowledge soundness at error `N / |C|` when the
+  challenge is drawn uniformly.
 * `Choreo.card_sampleBadChallenge_le_of_unit`: with the witness `Unit`, the bad challenges are
   those that carry a claim outside the input relation into the output relation.
-* `Choreo.sampleChallenge_prEvent_escape_le`, `Choreo.sampleChallenge_one_le`: the error of every
-  knowledge soundness statement of the checked challenge bounds the probability that a challenge
-  carries a claim with no witness into the output relation, and is at least `1` when every
-  challenge does.
+* `Choreo.sampleChallenge_prEvent_escape_le`, `Choreo.sampleChallenge_one_le`: for a claim with
+  no witness that passes the check, the error of every knowledge soundness statement of the
+  checked challenge bounds the probability that a challenge carries the claim into the output
+  relation, and is at least `1` when every challenge does.
 * `Choreo.sendDecoded_perfectlyComplete`, `Choreo.sendDecoded_rbrKnowledgeSoundness`: decoding the
-  first message keeps completeness and knowledge soundness.
+  first message keeps completeness, and keeps the error bound of knowledge soundness when the
+  draws and errors after the first message match.
 
 ## Implementation notes
 
-* The checks are `Choreo.check` steps named `"sendChecked"` and `"sampleChallenge"`. The output
-  oracles are `OracleMap.id`, the input oracles unchanged.
+* The checks of the two checked steps are `Choreo.check` steps named `"sendChecked"` and
+  `"sampleChallenge"`. Their output oracles are `OracleMap.id`, the input oracles unchanged. In
+  `sendDecoded`, the prover's `msg` may change its private state and the continuation `k` may
+  change the output oracles.
 * The verifier of `sampleChallenge` checks the statement before it draws the challenge. Neither
   `check` nor `f` reads the oracle data, which a verifier reaches only through queries.
 * Knowledge soundness of `sendChecked` holds at every node error: its protocol has no challenge
@@ -279,7 +286,7 @@ drawn uniformly from the finite type `C`. Suppose that every statement passing t
 most `N` bad challenges at every input oracle data. Then the oracle verifier of the checked
 challenge is round-by-round knowledge sound with the error `N / |C|` at its challenge. The
 extractor keeps the witness. -/
-theorem sampleChallenge_rbrKnowledgeSoundness [SampleableType C] [Finite C] (N : ℕ)
+theorem sampleChallenge_rbrKnowledgeSoundness [SampleableType C] (N : ℕ)
     (hN : ∀ s d, check s = true → Nat.card {c // sampleBadChallenge relIn relOut f s d c} ≤ N) :
     (oracleVerifier (sampleChallenge (Wit := Wit) C check f)).rbrKnowledgeSoundnessOfNodes
       (fun x w => (x, w) ∈ relIn) (fun _ _ o w => (o, w) ∈ relOut)
@@ -442,8 +449,12 @@ its first message as it is (`sendFirst`) be round-by-round knowledge sound with 
 `draw` and the node errors `ε`. Let the decoded script have the node draw `draw'` and the node
 errors `ε'`, and suppose that below every wire message `m'` and every message `m` they restrict to
 the draw and errors that `draw` and `ε` have below `m`. Then the decoded script is round-by-round
-knowledge sound with `draw'` and `ε'`, for every decoder `dec`, injective or not. Its state
-function after the wire message `m'` is that of the original after `dec s m'`. -/
+knowledge sound with `draw'` and `ε'`, for every decoder `dec`, injective or not.
+
+Unlike leanVM's `Security.decode`, the theorem only asserts that a bounded state function exists.
+The proof chooses, below the wire message `m'`, a knowledge tree that starts with the root
+predicate of the original's branch at `dec s m'`. The conclusion does not say that the extractors
+after the first message agree. -/
 theorem sendDecoded_rbrKnowledgeSoundness {Wit WitOut M' : Type} {enc : StmtIn → M → M'}
     {dec : StmtIn → M' → M} {msg : StmtIn → P → In.Data → ProbComp (M × P')}
     {k : StmtIn → M → Choreo .oracle (.base In) Out P' Q StmtOut rest}

@@ -23,7 +23,9 @@ This file tests `ArkLib.Interactive.Choreo.CheckedSteps`, ported from leanVM.
    bound `N / |C|` with `N = |C|` attains it.
 5. **A decoder that is not injective.** The wire message is a natural number, read as its parity.
    The wire messages `0` and `2` decode to the same message, and the decoded script is complete
-   and knowledge sound at the original's errors.
+   and knowledge sound at the original's errors. A second suffix draws a uniform bit `c` after
+   the bit `b` and outputs `b && c`. From the empty input relation into the claim `true`, the
+   original is knowledge sound at error `1 / 2`, and the parity decoder keeps that error.
 6. **Regression tests for the results that ArkLib already has.** The uniform root draw (leanVM's
    front verifiers), the composition of two checked steps (leanVM's `Append`), a step that maps
    the statement and sends nothing (leanVM's `PassThrough`) and a query followed by a check
@@ -263,6 +265,54 @@ example {relIn : Unit × OracleBundle.empty.Data → Unit → Prop}
   sendDecoded_rbrKnowledgeSoundness
     (fun _ _ => QueryImpl.ext fun q => PEmpty.elim q.val)
     (fun _ _ => funext fun q => PEmpty.elim q.val) h
+
+/-- After the bit `b`, the verifier draws a bit `c` and outputs `b && c`. -/
+def andAfter (_ : Unit) (b : Bool) :
+    Choreo .oracle (.base OracleBundle.empty) OracleBundle.empty Unit Unit Bool
+      (OracleProtocolSpec.challenge Bool OracleProtocolSpec.done) :=
+  .challenge Bool fun c => .done (b && c) (OracleMap.id _)
+
+/-- The protocol of a first message of type `X` followed by a challenge bit. -/
+abbrev msgThenBit (X : Type) : OracleProtocolSpec :=
+  OracleProtocolSpec.message X fun _ => OracleProtocolSpec.challenge Bool OracleProtocolSpec.done
+
+/-- The script that reads its bit on the wire through `decBit` and then draws a challenge. -/
+def wireAndStep : OracleScript Unit OracleBundle.empty Bool OracleBundle.empty (msgThenBit ℕ)
+    Unit Unit :=
+  sendDecoded ℕ encBit decBit sendTrue andAfter
+
+/-- **The original bound.** From the empty input relation, the output `b && c` is `true` only if
+the uniform challenge `c` is `true`, so the script that sends its bit as it is has error `1 / 2`. -/
+theorem andFirst_rbrKnowledgeSoundness :
+    (oracleVerifier (sendFirst Bool sendTrue andAfter)).rbrKnowledgeSoundnessOfNodes
+      (fun _ (_ : Unit) => False) (fun _ _ o w => (o, w) ∈ trueRel)
+      ⟨uniformDraw (msgThenBit Bool)⟩ (fun _ => 1 / 2) := by
+  refine RBRKnowledgeCert.oracleVerifier_rbrKnowledgeSoundnessOfNodes _ _ _ _ _ ?_
+  rintro ⟨s, d⟩
+  refine .ofTree <| .messageKeep fun b => .oracleChallenge (fun _ => Unit)
+    (fun c w => ((b && c, d), w) ∈ trueRel) (fun _ => id) ?_ fun c => .done id ?_
+  · change Pr{let c ← ($ᵗ Bool : ProbComp Bool)}[∃ w : Unit, ¬ False ∧
+        ((b && c, d), w) ∈ trueRel] ≤ 1 / 2
+    calc
+      _ ≤ Pr{let c ← ($ᵗ Bool : ProbComp Bool)}[c = true] :=
+        prEvent_mono _ _ _ fun c ⟨_, _, h⟩ => by
+          change (b && c) = true at h
+          rw [Bool.and_eq_true] at h
+          exact h.2
+      _ = 1 / 2 := by
+        rw [SampleableType.prEvent_uniformSample_eq_singleton, Fintype.card_bool, Nat.cast_ofNat,
+          one_div]
+  · intro w hv
+    exact ((oracleVerifier_validAcceptance_iff _ _ _ _ _).mp hv).2
+
+/-- **The bound through the parity decoder.** The decoded script keeps the error `1 / 2` at its
+challenge: the draws and errors below every wire message and every bit are those of the
+challenge bit. -/
+example : (oracleVerifier wireAndStep).rbrKnowledgeSoundnessOfNodes
+    (fun _ (_ : Unit) => False) (fun _ _ o w => (o, w) ∈ trueRel)
+    ⟨uniformDraw (msgThenBit ℕ)⟩ (fun _ => 1 / 2) :=
+  sendDecoded_rbrKnowledgeSoundness (fun _ _ => rfl) (fun _ _ => rfl)
+    andFirst_rbrKnowledgeSoundness
 
 /-! ### 6. Regression tests for results ArkLib already has -/
 
