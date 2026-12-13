@@ -15,6 +15,7 @@ module
 
 public import ArkLib.Data.MvPolynomial.Multilinear
 public import Mathlib.Data.Nat.Choose.Basic
+import ArkLib.Data.Finset.QueryCount
 import ToMathlib.Algebra.MvPolynomial.SchwartzZippel
 
 /-!
@@ -75,16 +76,18 @@ variable {R σ : Type*} [CommRing R] [Fintype σ] [DecidableEq σ]
 each variable occurs with degree at most one. -/
 theorem totalDegree_MLE_le (evals : (σ → Fin 2) → R) :
     (MLE evals).totalDegree ≤ Fintype.card σ := by
-  sorry
+  exact totalDegree_le_card_of_degreeOf_le_one _ (MLE_degreeOf evals)
 
 /-- Distinct tables on the cube `σ → Fin 2` have distinct multilinear extensions. -/
 theorem MLE_injective : Function.Injective (MLE : ((σ → Fin 2) → R) → MvPolynomial σ R) := by
-  sorry
+  intro v v' h
+  funext b
+  rw [← MLE_eval_zeroOne b v, h, MLE_eval_zeroOne]
 
 /-- Distinct tables indexed by `Fin (2 ^ n)` have distinct multilinear extensions. -/
 theorem MLE'_injective {n : ℕ} :
     Function.Injective (MLE' : (Fin (2 ^ n) → R) → MvPolynomial (Fin n) R) := by
-  sorry
+  exact MLE_injective.comp finFunctionFinEquiv.surjective.injective_comp_right
 
 end CommRing
 
@@ -101,7 +104,10 @@ theorem card_eval_MLE_eq_le [DecidableEq F] {σ : Type*} [Fintype σ] [Decidable
     {v v' : (σ → Fin 2) → F} (hne : v ≠ v') :
     (univ.filter fun z : σ → F ↦ eval z (MLE v) = eval z (MLE v')).card ≤
       Fintype.card σ * Fintype.card F ^ (Fintype.card σ - 1) := by
-  sorry
+  have hne₀ := sub_ne_zero.mpr (MLE_injective.ne hne)
+  have hdeg := (totalDegree_sub (MLE v) (MLE v')).trans
+    (max_le (totalDegree_MLE_le v) (totalDegree_MLE_le v'))
+  simpa only [eval_sub, sub_eq_zero] using card_zeros_le_of_totalDegree_le _ hne₀ hdeg
 
 /-- **Schwartz–Zippel for multilinear extensions, integer-indexed tables.** Two distinct tables
 `v ≠ v'` of length `2 ^ κ` have equal multilinear extensions at no more than `κ q ^ (κ - 1)`
@@ -111,7 +117,10 @@ theorem card_eval_MLE'_eq_le [DecidableEq F] {κ : ℕ} {v v' : Fin (2 ^ κ) →
     (hne : v ≠ v') :
     (univ.filter fun z : Fin κ → F ↦ eval z (MLE' v) = eval z (MLE' v')).card ≤
       κ * Fintype.card F ^ (κ - 1) := by
-  sorry
+  have h := card_eval_MLE_eq_le (σ := Fin κ) (v := v ∘ finFunctionFinEquiv)
+    (v' := v' ∘ finFunctionFinEquiv) (finFunctionFinEquiv.surjective.injective_comp_right.ne hne)
+  rw [Fintype.card_fin] at h
+  exact h
 
 /-- **Out-of-domain collisions in a finite set.** For a finite set `L` of tables of length
 `2 ^ κ`, at no more than `choose |L| 2 * (κ q ^ (κ - 1))` points `z : Fin κ → F` do two distinct
@@ -122,7 +131,21 @@ theorem card_eval_MLE'_collision_le {κ : ℕ} (L : Finset (Fin (2 ^ κ) → F))
     (univ.filter fun z : Fin κ → F ↦
         ∃ v ∈ L, ∃ v' ∈ L, v ≠ v' ∧ eval z (MLE' v) = eval z (MLE' v')).card ≤
       L.card.choose 2 * (κ * Fintype.card F ^ (κ - 1)) := by
-  sorry
+  classical
+  let bad (P : Finset (Fin (2 ^ κ) → F)) (z : Fin κ → F) :=
+    ∀ v ∈ P, ∀ v' ∈ P, eval z (MLE' v) = eval z (MLE' v')
+  rw [← card_powersetCard]
+  refine le_trans ?_ (card_filter_exists_le (L.powersetCard 2) bad ?_)
+  · refine card_le_card fun z hz ↦ ?_
+    obtain ⟨v, hv, v', hv', hne, heq⟩ := (mem_filter.mp hz).2
+    refine mem_filter.mpr ⟨mem_univ _, {v, v'}, mem_powersetCard.mpr ?_, ?_⟩
+    · exact ⟨insert_subset hv (singleton_subset_iff.mpr hv'), card_pair hne⟩
+    · simp only [bad, mem_insert, mem_singleton]
+      rintro a (rfl | rfl) b (rfl | rfl) <;> simp [heq]
+  · intro P hP
+    obtain ⟨v, v', hne, rfl⟩ := card_eq_two.mp (mem_powersetCard.mp hP).2
+    refine (card_le_card fun z hz ↦ ?_).trans (card_eval_MLE'_eq_le hne)
+    exact mem_filter.mpr ⟨mem_univ _, (mem_filter.mp hz).2 v (by simp) v' (by simp)⟩
 
 /-- **Out-of-domain collisions in a decoded list.** Let `dec` map each candidate of a finite list
 `L` to a table of length `2 ^ κ`, injectively on `L`. Then at no more than
@@ -135,7 +158,12 @@ theorem card_eval_MLE'_collision_image_le {X : Type*} {κ : ℕ} (L : Finset X)
     (univ.filter fun z : Fin κ → F ↦
         ∃ U ∈ L, ∃ U' ∈ L, U ≠ U' ∧ eval z (MLE' (dec U)) = eval z (MLE' (dec U'))).card ≤
       L.card.choose 2 * (κ * Fintype.card F ^ (κ - 1)) := by
-  sorry
+  classical
+  rw [← card_image_of_injOn hinj]
+  refine (card_le_card fun z hz ↦ ?_).trans (card_eval_MLE'_collision_le (L.image dec))
+  obtain ⟨U, hU, U', hU', hne, heq⟩ := (mem_filter.mp hz).2
+  exact mem_filter.mpr ⟨mem_univ _, dec U, mem_image_of_mem _ hU, dec U',
+    mem_image_of_mem _ hU', fun h ↦ hne (hinj hU hU' h), heq⟩
 
 end Domain
 

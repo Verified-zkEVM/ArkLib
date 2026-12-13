@@ -16,6 +16,8 @@ module
 public import Mathlib.Algebra.Polynomial.OfFn
 public import Mathlib.Data.Fintype.Card
 import ArkLib.Data.Polynomial.PointCollision
+import Mathlib.Algebra.BigOperators.Fin
+import Mathlib.Tactic.Ring
 
 /-!
 # Agreement of polynomials given by coefficient vectors
@@ -68,7 +70,7 @@ variable {R : Type*} [CommSemiring R] [DecidableEq R]
 /-- The polynomial with coefficient vector `c` evaluates at `x` to `∑ i, c i * x ^ i`. -/
 theorem eval_ofFn {J : ℕ} (c : Fin J → R) (x : R) :
     (ofFn J c).eval x = ∑ i : Fin J, c i * x ^ (i : ℕ) := by
-  sorry
+  simp only [ofFn_eq_sum_monomial, eval_finsetSum, eval_monomial]
 
 end Semiring
 
@@ -80,14 +82,27 @@ variable {R : Type*} [CommRing R] [IsDomain R] [Fintype R] [DecidableEq R]
 `∑ t, d t * λ ^ t = 0` at no more than `J - 1` values of `λ`. -/
 theorem card_powerBatch_eq_zero_le {J : ℕ} (d : Fin J → R) (h : ∃ t, d t ≠ 0) :
     (univ.filter fun l : R ↦ ∑ t : Fin J, d t * l ^ (t : ℕ) = 0).card ≤ J - 1 := by
-  sorry
+  obtain ⟨t, ht⟩ := h
+  have hne : ofFn J d ≠ 0 := by
+    intro heq
+    have hc := ofFn_coeff_eq_val_of_lt d t.isLt
+    rw [heq, coeff_zero] at hc
+    exact ht hc.symm
+  have hd := Nat.le_pred_of_lt (ofFn_natDegree_lt (Nat.zero_lt_of_lt t.isLt) d)
+  refine card_le_of_eval_eq hne hd (by simp) _ fun x hx ↦ ?_
+  rw [eval_ofFn, eval_zero]
+  exact (mem_filter.mp hx).2
 
 /-- **Low-degree agreement count.** Two distinct coefficient vectors `c ≠ c'` of length `d + 1`
 give polynomials `∑ i, c i X ^ i` and `∑ i, c' i X ^ i` that agree at no more than `d` points. -/
 theorem card_polyEval_eq_le {d : ℕ} (c c' : Fin (d + 1) → R) (hne : c ≠ c') :
     (univ.filter fun x : R ↦ ∑ i : Fin (d + 1), c i * x ^ (i : ℕ) =
         ∑ i : Fin (d + 1), c' i * x ^ (i : ℕ)).card ≤ d := by
-  sorry
+  have hdeg (v : Fin (d + 1) → R) : (ofFn (d + 1) v).natDegree ≤ d :=
+    Nat.le_of_lt_succ (ofFn_natDegree_lt (Nat.succ_pos d) v)
+  refine card_le_of_eval_eq ((injective_ofFn _).ne hne) (hdeg c) (hdeg c') _ fun x hx ↦ ?_
+  rw [eval_ofFn, eval_ofFn]
+  exact (mem_filter.mp hx).2
 
 /-- **Quadratic agreement count.** Two distinct polynomials of degree at most `2`, given by their
 coefficient vectors `c ≠ c'` in Horner form `c₀ + x (c₁ + x c₂)`, agree at no more than `2`
@@ -95,7 +110,11 @@ points. -/
 theorem card_quadratic_eq_le (c c' : Fin 3 → R) (hne : c ≠ c') :
     (univ.filter fun x : R ↦
         c 0 + x * (c 1 + x * c 2) = c' 0 + x * (c' 1 + x * c' 2)).card ≤ 2 := by
-  sorry
+  have hform (e : Fin 3 → R) (x : R) :
+      e 0 + x * (e 1 + x * e 2) = ∑ i : Fin 3, e i * x ^ (i : ℕ) := by
+    simp only [Fin.sum_univ_three, Fin.val_zero, Fin.val_one, Fin.val_two]
+    ring
+  simpa only [hform] using card_polyEval_eq_le (d := 2) c c' hne
 
 end Domain
 

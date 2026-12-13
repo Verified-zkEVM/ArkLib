@@ -58,6 +58,14 @@ open Finset
 
 variable {F : Type*} [CommRing F] [IsDomain F] [Fintype F]
 
+omit [IsDomain F] [Fintype F] in
+/-- Reading both vectors as functions identifies CompPoly evaluation with evaluation of `MLE'`. -/
+private theorem evalMle_eq_eval_MLE' {κ : ℕ} (g : CMlPolynomialEval F κ) (z : Vector F κ) :
+    evalMle g z = MvPolynomial.eval (arrayVectorEquivFin F κ z)
+      (MvPolynomial.MLE' (arrayVectorEquivFin F (2 ^ κ) g)) := by
+  rw [eval_mle_eq_eval, ← eval_ofFn_eq_MvPolynomial_MLE']
+  simp only [arrayVectorEquivFin, Equiv.coe_fn_mk, Vector.ofFn_getElem]
+
 /-- **Schwartz–Zippel for CompPoly tables.** Two distinct tables `g ≠ g'` on `κ` variables have
 equal multilinear extensions at no more than `κ q ^ (κ - 1)` points `z : Vector F κ`, where
 `q = |F|`. -/
@@ -65,7 +73,11 @@ theorem card_evalMle_eq_le [DecidableEq F] {κ : ℕ} {g g' : CMlPolynomialEval 
     (hne : g ≠ g') :
     (univ.filter fun z : Vector F κ ↦ evalMle g z = evalMle g' z).card ≤
       κ * Fintype.card F ^ (κ - 1) := by
-  sorry
+  have hv := (arrayVectorEquivFin F (2 ^ κ)).injective.ne hne
+  refine le_of_eq_of_le (card_equiv (arrayVectorEquivFin F κ) ?_)
+    (MvPolynomial.card_eval_MLE'_eq_le (κ := κ) hv)
+  intro z
+  simp only [mem_filter, mem_univ, evalMle_eq_eval_MLE']
 
 /-- **Out-of-domain collisions in a finite set of tables.** For a finite set `L` of tables on `κ`
 variables, at no more than `choose |L| 2 * (κ q ^ (κ - 1))` points `z : Vector F κ` do two
@@ -75,7 +87,12 @@ theorem card_ood_collision_le {κ : ℕ} (L : Finset (CMlPolynomialEval F κ))
     (univ.filter fun z : Vector F κ ↦
         ∃ g ∈ L, ∃ g' ∈ L, g ≠ g' ∧ evalMle g z = evalMle g' z).card ≤
       L.card.choose 2 * (κ * Fintype.card F ^ (κ - 1)) := by
-  sorry
+  classical
+  let e := arrayVectorEquivFin F (2 ^ κ)
+  refine le_of_eq_of_le (card_equiv (arrayVectorEquivFin F κ) ?_)
+    (MvPolynomial.card_eval_MLE'_collision_image_le (κ := κ) L e e.injective.injOn)
+  intro z
+  simp only [mem_filter, mem_univ, evalMle_eq_eval_MLE', e]
 
 /-- **Out-of-domain collisions in a decoded list.** Let `dec` map each candidate of a finite list
 `L` to a table on `κ` variables, injectively on `L`. Then at no more than
@@ -88,6 +105,12 @@ theorem card_ood_collision_image_le {X : Type*} {κ : ℕ} (L : Finset X)
     (univ.filter fun z : Vector F κ ↦
         ∃ U ∈ L, ∃ U' ∈ L, U ≠ U' ∧ evalMle (dec U) z = evalMle (dec U') z).card ≤
       L.card.choose 2 * (κ * Fintype.card F ^ (κ - 1)) := by
-  sorry
+  classical
+  let e := arrayVectorEquivFin F (2 ^ κ)
+  have hinj' : Set.InjOn (e ∘ dec) L := e.injective.comp_injOn hinj
+  refine le_of_eq_of_le (card_equiv (arrayVectorEquivFin F κ) ?_)
+    (MvPolynomial.card_eval_MLE'_collision_image_le (κ := κ) L (e ∘ dec) hinj')
+  intro z
+  simp only [mem_filter, mem_univ, evalMle_eq_eval_MLE', Function.comp_apply, e]
 
 end CompPoly.CMlPolynomialEval

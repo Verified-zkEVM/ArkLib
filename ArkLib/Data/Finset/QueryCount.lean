@@ -15,6 +15,7 @@ module
 
 public import Mathlib.Data.Fintype.Pi
 import Mathlib.Algebra.Order.BigOperators.Group.Finset
+import Mathlib.Data.Fintype.BigOperators
 
 /-!
 # Counting query vectors and bad challenges
@@ -56,14 +57,17 @@ Distinct points of `Q` may be sent to the same point of `ι`. -/
 theorem card_filter_forall_mem {Q ι : Type*} [Fintype Q] [DecidableEq Q] [Fintype ι]
     (A : Finset ι) [DecidablePred fun x : Q → ι ↦ ∀ q, x q ∈ A] :
     (univ.filter fun x : Q → ι ↦ ∀ q, x q ∈ A).card = A.card ^ Fintype.card Q := by
-  sorry
+  have h : (univ.filter fun x : Q → ι ↦ ∀ q, x q ∈ A) = Fintype.piFinset fun _ ↦ A := by
+    ext x
+    simp
+  rw [h, Fintype.card_piFinset, prod_const, card_univ]
 
 /-- **Query count for `t` queries.** Exactly `|A| ^ t` query vectors `x : Fin t → ι` land in `A`
 at every query. For `t = 0` the count is `1`: the empty query vector lands in every set. -/
 theorem card_filter_forall_mem_fin {ι : Type*} [Fintype ι] (A : Finset ι)
     (t : ℕ) [DecidablePred fun x : Fin t → ι ↦ ∀ q, x q ∈ A] :
     (univ.filter fun x : Fin t → ι ↦ ∀ q, x q ∈ A).card = A.card ^ t := by
-  sorry
+  rw [card_filter_forall_mem, Fintype.card_fin]
 
 /-! ## Union bound -/
 
@@ -75,6 +79,12 @@ theorem card_filter_exists_le {X G : Type*} [Fintype G] (L : Finset X)
     [DecidablePred fun s ↦ ∃ U ∈ L, bad U s] {N : ℕ}
     (h : ∀ U ∈ L, (univ.filter (bad U)).card ≤ N) :
     (univ.filter fun s ↦ ∃ U ∈ L, bad U s).card ≤ L.card * N := by
-  sorry
+  classical
+  calc
+    _ ≤ (L.biUnion fun U ↦ univ.filter (bad U)).card := by
+      refine card_le_card fun s hs ↦ ?_
+      obtain ⟨U, hU, hb⟩ := (mem_filter.mp hs).2
+      exact mem_biUnion.mpr ⟨U, hU, mem_filter.mpr ⟨mem_univ _, hb⟩⟩
+    _ ≤ L.card * N := card_biUnion_le_card_mul L _ N h
 
 end Finset

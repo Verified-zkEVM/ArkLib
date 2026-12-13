@@ -111,7 +111,7 @@ example : (univ.filter fun z : Vector (ZMod 5) 1 ↦
 
 /-! ### Decoded lists -/
 
-/-- A decoder from `Fin 4` that is injective on `{0, 1, 2}` but sends `3` to the table of `0`. -/
+/-- A decoder from `Fin 4` that is injective on `{0, 1, 2}` but sends `3` to the table of `x`. -/
 private def decode : Fin 4 → CMlPolynomialEval (ZMod 5) 1 := ![lineX, lineZero, lineOneSubX, lineX]
 
 /-- info: 3 -/

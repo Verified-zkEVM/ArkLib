@@ -70,7 +70,8 @@ variable {n : ℕ}
 `r` it is `∏ k, (p[k] * r[k] + (1 - p[k]) * (1 - r[k]))`. -/
 theorem evalMle_lagrangeBasis (p r : Vector S n) :
     evalMle (lagrangeBasis p) r = ∏ k : Fin n, (p[k] * r[k] + (1 - p[k]) * (1 - r[k])) := by
-  sorry
+  rw [eval_mle_eq_eval]
+  exact eqTilde_eq_prod p r
 
 /-- **Pairing with the equality weight.** The inner product `∑ i, (lagrangeBasis p)[i] * φ t[i]`
 of the equality weight at `p : Vector S n` with a table `t` over `R`, read through `φ : R →+* S`,
@@ -78,7 +79,10 @@ is the multilinear extension of `t` evaluated at `p` through `φ`. -/
 theorem sum_lagrangeBasis_mul_map_eq_eval₂Mle (φ : R →+* S) (p : Vector S n)
     (t : CMlPolynomialEval R n) :
     ∑ i : Fin (2 ^ n), (lagrangeBasis p)[i] * φ t[i] = eval₂Mle t φ p := by
-  sorry
+  rw [eval₂Mle, eval_mle_eq_eval, eval, Vector.dotProduct_eq_root_dotProduct]
+  simp only [dotProduct, CMlPolynomialEval.map, Fin.getElem_fin, Vector.getElem_map,
+    Vector.get_eq_getElem]
+  exact Finset.sum_congr rfl fun i _ ↦ mul_comm _ _
 
 end CompPoly.CMlPolynomialEval
 
@@ -88,13 +92,13 @@ namespace MvPolynomial
 multilinear extension of the table mapped along `φ`. -/
 theorem map_MLE {σ : Type*} [Fintype σ] [DecidableEq σ] (φ : R →+* S)
     (evals : (σ → Fin 2) → R) : map φ (MLE evals) = MLE (φ ∘ evals) := by
-  sorry
+  simp [MLE_expanded, map_sum, map_prod]
 
 /-- Mapping the coefficients of the multilinear extension of an integer-indexed table along `φ`
 gives the multilinear extension of the table mapped along `φ`. -/
 theorem map_MLE' {n : ℕ} (φ : R →+* S) (v : Fin (2 ^ n) → R) :
     map φ (MLE' v) = MLE' (φ ∘ v) := by
-  sorry
+  exact map_MLE φ (v ∘ finFunctionFinEquiv)
 
 /-- **Pairing with the equality weight, integer-indexed tables.** The equality weight at
 `p : Fin n → S` has entry `eqTilde (bits j) p` at `j`, where `bits j` lists the bits of `j` lowest
@@ -104,6 +108,7 @@ theorem sum_eqTilde_mul_map_eq_eval₂_MLE' {n : ℕ} (φ : R →+* S) (v : Fin 
     (p : Fin n → S) :
     ∑ j : Fin (2 ^ n), eqTilde (finFunctionFinEquiv.symm j : Fin n → S) p * φ (v j) =
       eval₂ φ p (MLE' v) := by
-  sorry
+  rw [eval₂_eq_eval_map, map_MLE', MLE'_eval]
+  rfl
 
 end MvPolynomial
