@@ -355,6 +355,7 @@ public import ArkLib.Data.CodingTheory.ProximityGap.CapacityBounds.Subfield.Mome
 public import ArkLib.Data.CodingTheory.ProximityGap.CapacityBounds.SubspaceDesign
 public import ArkLib.Data.CodingTheory.ProximityGap.CapacityBounds.UniqueDecoding
 public import ArkLib.Data.CodingTheory.ProximityGap.CapacityBounds.UniqueDecoding.Internal
+public import ArkLib.Data.CodingTheory.ProximityGap.CurveDecoding
 public import ArkLib.Data.CodingTheory.ProximityGap.DG25.Basic
 public import ArkLib.Data.CodingTheory.ProximityGap.DG25.MainResults
 public import ArkLib.Data.CodingTheory.ProximityGap.DG25.ReedSolomon
