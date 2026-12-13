@@ -46,6 +46,25 @@ theorem workedExample {ι : Type*} [Fintype ι] (hn : Fintype.card ι = 2 ^ 20) 
   have h := hB.toFreeThresholdParams
   rwa [show integerRootBudget (2 ^ 18) 576717 3 49 = 6 by decide] at h
 
+/-- At `η = 1/20`, the worked example has agreement threshold `576717` and persistence
+threshold `550502`. -/
+example : affineThreshold (2 ^ 18) (2 ^ 20) (1 / 20) = 576717 ∧
+    affinePersistenceThreshold (2 ^ 18) (2 ^ 20) 1 (1 / 20) = 550502 := by
+  have hsqrt : Real.sqrt (((2 ^ 18 : ℕ) : ℝ) / ((2 ^ 20 : ℕ) : ℝ)) = 1 / 2 := by
+    rw [Real.sqrt_eq_iff_mul_self_eq_of_pos (by norm_num)]
+    norm_num
+  rw [affineThreshold, affinePersistenceThreshold, hsqrt]
+  constructor
+  · rw [Nat.ceil_eq_iff (by norm_num)]
+    norm_num
+  · change _ = 550503 - 1
+    congr 1
+    rw [Nat.ceil_eq_iff (by norm_num)]
+    norm_num
+
+/-- The worked example is admissible at the threshold derived from `η = 1/20`. -/
+example : IntegerAffineParams (2 ^ 20) (2 ^ 18) 576717 3 49 550502 := by decide
+
 /-- The worked example is admissible at `B = 540000`. -/
 example : IntegerAffineParams (2 ^ 20) (2 ^ 18) 576717 3 49 540000 := by decide
 
@@ -76,7 +95,15 @@ example : ¬ FreeThresholdParams 8 1 7 4 1 1 1 := by decide
 threshold. -/
 example : ¬ FreeThresholdParams 8 1 7 7 1 1 1 := by decide
 
+/-- At `A = 8` and `D = 2`, a budget of `M = 1` suffices even though the integer budget is 2. -/
+example : FreeThresholdParams 8 1 8 5 1 2 1 ∧ integerRootBudget 1 8 1 2 = 2 := by decide
+
 /-! ## The count -/
+
+-- Reducing the root budget from 2 to 1 strictly improves the count.
+/-- info: true -/
+#guard_msgs in
+#eval decide (freeAffineCount 101 8 1 8 2 1 5 < integerAffineCount 101 8 1 8 1 2 5)
 
 /-- The integer count is the free count at the integer root budget `M = 6`. -/
 example : integerAffineCount (2 ^ 64) (2 ^ 20) (2 ^ 18) 576717 3 49 560000 =
@@ -94,6 +121,12 @@ example : Code.pairwiseJohnsonListBound (2 ^ 20) (2 ^ 18 + 1) 540000 = 17 := by 
 
 /-- The Johnson factor at `B = 2¹⁹ + 1` is `2³⁸`, because `B² - n (d + 1) = 1`. -/
 example : Code.pairwiseJohnsonListBound (2 ^ 20) (2 ^ 18 + 1) (2 ^ 19 + 1) = 2 ^ 38 := by decide
+
+-- At fixed budgets, B = 540000 improves on the threshold derived from η = 1/20.
+/-- info: true -/
+#guard_msgs in
+#eval decide (freeAffineCount (2 ^ 64) (2 ^ 20) (2 ^ 18) 576717 49 6 540000 <
+  freeAffineCount (2 ^ 64) (2 ^ 20) (2 ^ 18) 576717 49 6 550502)
 
 -- The count at `B = 540000` is smaller than at `B = 560000`.
 /-- info: true -/
