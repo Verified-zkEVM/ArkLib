@@ -167,20 +167,13 @@ theorem eval_foldLoop {B : OracleBundle} (R : FoldingRound F ι c) (k : ℕ)
   induction k with
   | zero => rfl
   | succ k ih =>
-    obtain ⟨pre', msg', ch', rest⟩ := tr
-    let pre : R.PreChal := pre'
-    let msg : R.Msg := msg'
-    let ch : R.Chal := ch'
-    refine (Choreo.eval_bind (foldRoundOf (B := B) R k (Nat.add_right_comm k 1 c) s) _ o
-      ⟨pre, ⟨msg, ⟨ch, ⟨⟩⟩⟩⟩ rest).trans ?_
-    have h : (foldRoundOf (B := B) R k (Nat.add_right_comm k 1 c) s).eval o
-        ⟨pre, ⟨msg, ⟨ch, ⟨⟩⟩⟩⟩ =
-        ([], ⟨R.updateClaim pre ch msg (s.claim.cast (Nat.add_right_comm k 1 c)),
-          s.history ++ [(pre, ch)]⟩, o) := rfl
-    rw [h]
-    have := ih ⟨R.updateClaim pre ch msg (s.claim.cast (Nat.add_right_comm k 1 c)),
-          s.history ++ [(pre, ch)]⟩ rest
-    exact this
+    obtain ⟨pre, msg, ch, rest⟩ := tr
+    change R.PreChal at pre
+    change R.Chal at ch
+    refine (Choreo.eval_bind (foldRoundOf (B := B) R k (Nat.add_right_comm k 1 c) s)
+      (foldLoop R k) o ⟨pre, msg, ch, ⟨⟩⟩ rest).trans ?_
+    exact ih ⟨R.updateClaim pre ch msg (s.claim.cast (Nat.add_right_comm k 1 c)),
+      s.history ++ [(pre, ch)]⟩ rest
 
 /-- The folding rounds of a list of challenges applied to a message with `k` row bits, oldest
 round first. The result is the message with no row bits. A list that is longer or shorter than

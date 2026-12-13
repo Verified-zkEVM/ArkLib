@@ -35,7 +35,7 @@ to commit such a message.
 
 ## Main definitions
 
-* `Whir.commitSpec C' k'`: the protocol spec of the stage, one oracle message.
+* `Whir.commitSpec F ι' k'`: the protocol spec of the stage, one oracle message.
 * `Whir.commit C' k'`: the stage. It passes the statement on and adds the word of the message.
 * `Whir.lowPart`, `Whir.highPart`: the first `n` and the last `ℓ` coefficients of a message with
   `n + ℓ` coefficients.

@@ -287,8 +287,8 @@ theorem tail_eq_sumcheckWith (S : Summand R deg) (D : Fin d → R) (C : Codec R 
 codec decodes. It is `Summand.eval_sumcheckWith`. -/
 theorem eval_tail (S : Summand R deg) (D : Fin d → R) (C : Codec R deg) (n : ℕ) {W : Type}
     (c : R × S.Stmt n) (o : (S.Oracle n).Data) (tr : OracleTranscript (C.sumcheckProtocolSpec n)) :
-    (tail S D C n W c).eval o tr = (S.sumcheck D n W c).eval o (C.decodeTranscript D n c.1 tr) :=
-  S.eval_sumcheckWith D C n W c o tr
+    (tail S D C n W c).eval o tr = (S.sumcheck D n W c).eval o (C.decodeTranscript D n c.1 tr) := by
+  rw [tail_eq_sumcheckWith, S.eval_sumcheckWith]
 
 /-- **Perfect completeness of the tail**, when the codec is lawful for the grid rule, for every
 invariant that fixing a variable keeps. It is `Summand.sumcheckWith_perfectlyComplete`. -/

@@ -256,10 +256,8 @@ private theorem eval_repeatUp_oodStep {B Out : OracleBundle} (P : OutOfDomainSam
     generalize oodSeqRun P idx s _ tr = r
     obtain ⟨cl, z, ans, rest⟩ := r
     refine (Choreo.eval_bind (oodStep P idx (cls ++ cl)) tail o ⟨z, ⟨ans, ⟨⟩⟩⟩ rest).trans ?_
-    have h : (oodStep (B := B) P idx (cls ++ cl)).eval o ⟨z, ⟨ans, ⟨⟩⟩⟩ =
-        ([], cls ++ cl ++ oodClaims P idx z ans, o) := rfl
-    rw [h, List.append_assoc]
-    simp
+    rw [eval_oodStep (B := B) P idx (cls ++ cl) o z ans, List.append_assoc]
+    rfl
 
 /-- On every transcript, `oodSeq` makes no check, appends the claims of the steps in order to the
 pending claims, and passes the oracle data on. -/

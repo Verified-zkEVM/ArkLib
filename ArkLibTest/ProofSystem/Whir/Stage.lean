@@ -6,8 +6,6 @@ Authors: Quang Dao
 import ArkLib.ProofSystem.Whir.Stage
 import ArkLib.ProofSystem.Whir.FoldingRound.Scalar
 import ArkLib.ProofSystem.Whir.FoldingRound.Affine
-import ArkLib.ProofSystem.Whir.PositionSampler
-import ArkLib.ProofSystem.Whir.BatchSchedule
 import Mathlib.Algebra.Field.ZMod
 
 /-!
@@ -55,7 +53,7 @@ def E17 : ProductEncoding F17 2 (Fin 6) := ProductEncoding.monomial dom17 2
 def m17 : Fin (2 ^ 4) → F17 := fun i => ((i.val * i.val + 3 * i.val + 5 : ℕ) : F17)
 
 /-- The message `m17` with entries at indices `≥ 8` cut to zero, so that its rows have room for
-an affine fold. -/
+two affine folds. -/
 def m17' : Fin (2 ^ 4) → F17 := fun i => if i.val < 8 then m17 i else 0
 
 /-- A claim that holds on `m17`. -/
@@ -143,6 +141,11 @@ instance : DecidableEq aff17.Chal := inferInstanceAs (DecidableEq (F17 × F17))
 /-- A claim that holds on `m17'`. -/
 def clAff17 : LinearClaim F17 4 := ⟨cl17.weight, cl17.weight.inner m17'⟩
 
+-- The affine loop starts with two supported coefficients per row and can grow by two.
+example : RowsSupportLT (c := 2) 2 2 m17' ∧ 2 + 2 * aff17.growth ≤ 2 ^ 2 := by
+  unfold RowsSupportLT
+  decide
+
 /-- The honest transcript of two affine rounds on `m17'`, with the challenge `c₁` in the first round
 and `c₀` in the second round. -/
 def affTranscript (c₁ c₀ : F17 × F17) : OracleTranscript (foldLoopSpec aff17 2) :=
@@ -183,6 +186,16 @@ def affConsistent (c₁ c₀ : F17 × F17) (hist : List (aff17.PreChal × aff17.
   let m₂ := aff17.foldMessage PUnit.unit (2, 6) (aff17.foldMessage PUnit.unit (3, 5) m17)
   decide (∀ x, aff17.foldList (E17.dom x) out.2.1.history
     (E17.toEvaluableCode.interleavedWord 2 m17 x) = E17.toEvaluableCode.enc m₂ x)
+
+-- With no rounds, the loop preserves an existing history and the input oracle.
+/-- info: (true, true, true, true) -/
+#guard_msgs in
+#eval
+  let s := (affOut (3, 5) (2, 6)).1.2.1
+  let w := E17.toEvaluableCode.interleavedWord 2 m17'
+  let out := (foldLoop (B := (wordSlot F17 (Fin 6) 2).bundle) aff17 0 s).eval w ⟨⟩
+  (out.1.isEmpty, out.2.1.claim.value == s.claim.value, decide (out.2.1.history = s.history),
+    decide (out.2.2 = w))
 
 /-! ## `commit` -/
 
@@ -296,7 +309,7 @@ def blockOk (z : Fin 2 → F17) (ans : Fin 2 → Fin 1 → F17) : Bool :=
 #eval (blockOk ![3, 5] fun i => oodAnswer ood17 [()] (![3, 5] i) m4,
   blockOk ![3, 5] fun i => oodAnswer ood17 [()] (![3, 5] i) m4 + fun _ => 1)
 
-/-- The sequence of two steps on the honest transcript. -/
+/-- Whether both answers give true claims when the second answer is `ans₁`. -/
 def seqOk (ans₁ : Fin 1 → F17) : Bool :=
   let tr : OracleTranscript (oodSeqSpec F17 F17 2 1) :=
     ⟨(3 : F17), oodAnswer ood17 [()] 3 m4, (5 : F17), ans₁, ⟨⟩⟩
@@ -306,6 +319,18 @@ def seqOk (ans₁ : Fin 1 → F17) : Bool :=
 /-- info: (true, false) -/
 #guard_msgs in
 #eval (seqOk (oodAnswer ood17 [()] 5 m4), seqOk (oodAnswer ood17 [()] 5 m4 + fun _ => 1))
+
+-- Arbitrary answers appear in transcript order after the pending claim, even if false.
+/-- info: (true, true, true, true) -/
+#guard_msgs in
+#eval
+  let w := E17.toEvaluableCode.interleavedWord 2 m17
+  let tr : OracleTranscript (oodSeqSpec F17 F17 2 1) :=
+    ⟨(3 : F17), ![7], (5 : F17), ![11], ⟨⟩⟩
+  let out := (oodSeq (B := (wordSlot F17 (Fin 6) 2).bundle) ood17 2 [()] pend4).eval w tr
+  let empty := (oodSeq (B := .empty) ood17 0 [()] pend4).eval () ⟨⟩
+  (out.1.isEmpty, out.2.1.map (·.value) == [cl4.value, 7, 11], decide (out.2.2 = w),
+    empty.1.isEmpty && empty.2.1.map (·.value) == [cl4.value])
 
 /-! ## `positions` -/
 
@@ -332,21 +357,24 @@ def cl17' : LinearClaim F17 4 :=
 /-- The power schedule, for every number of claims. -/
 abbrev sched17 (t : ℕ) : BatchSchedule F17 F17 t := BatchSchedule.power F17 t
 
-/-- Whether the combined claim of `batchSeedFor` on the list `cls` holds on `m17` at the seed `ρ`.
-The schedule is the one for the length of the list, so a false claim anywhere in the list, also
-the last one, fails the combined claim at a seed where its coefficient is nonzero. -/
+/-- Whether the combined claim of `batchSeedFor` holds on `m17` at seed `ρ`. A zero coefficient
+can mask an error, and errors from different claims can cancel. -/
 def batchOk (cls : List (LinearClaim F17 4)) (ρ : F17) : Bool :=
   let out := (batchSeedFor (O := .empty) (W := Unit) (C := fun _ => F17) sched17 cls ()).eval ()
     ⟨ρ, ⟨⟩⟩
   out.1.isEmpty && holds out.2.1 m17
 
 -- At the seed `3` the false last claim is caught, since its coefficient is `3 ^ 2`. At the seed `0`
--- only the first coefficient is nonzero, so the same list passes, which is why a test of a false
--- claim needs a nonzero seed.
+-- only the first coefficient is nonzero, so the same list passes.
 /-- info: (true, false, true) -/
 #guard_msgs in
 #eval (batchOk [cl17, cl17, cl17'] 3, batchOk [cl17, cl17', bad17] 3,
   batchOk [cl17, cl17', bad17] 0)
+
+-- With two identical errors, the coefficients 1 and 16 sum to zero in the test field.
+/-- info: (true, true, false) -/
+#guard_msgs in
+#eval (batchOk [cl17, bad17] 0, batchOk [bad17, bad17] 16, batchOk [bad17, bad17] 3)
 
 -- The false claim at another place is caught as well.
 /-- info: (false, false) -/
@@ -890,3 +918,24 @@ info: 'Whir.foldLoopEval_succ' depends on axioms:
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Whir.foldLoopEval_succ
+
+/--
+info: 'Whir.foldLoopEval_zero' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.foldLoopEval_zero
+
+/--
+info: 'Whir.oodSeqClaims_zero' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.oodSeqClaims_zero
+
+/--
+info: 'Whir.oodSeqClaims_succ' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.oodSeqClaims_succ
