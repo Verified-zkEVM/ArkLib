@@ -34,12 +34,13 @@ The interpolation has
 A tuple is admissible when `1 ≤ d`, `A ≤ n`, `1 ≤ m`, `1 ≤ M`, there are fewer equations than
 unknowns, `d + 1 < B < A` and `n (d + 1) < B²`.
 
-At an admissible tuple, the count of exceptional challenges is
+At an admissible tuple, the number of exceptional challenges is at most
 `J max(q, C(n, 2)) + D² + 4 d² M² D³ (n / (A - B))²`, where
 `J = ⌊n (B - d - 1) / (B² - n (d + 1))⌋` is the pairwise Johnson quotient
 `Code.pairwiseJohnsonListBound n (d + 1) B` in `ℕ`. Only `J` is floored, and the floor comes
-before the multiplication by `max(q, C(n, 2))`. Divided by `q²`, the count is the affine MCA
-error. `ReedSolomon.card_interleavedAffineExceptional_le_integerAffineCount` proves the bound.
+before the multiplication by `max(q, C(n, 2))`. Dividing this bound by `q²` gives an upper bound
+on the affine MCA error. `ReedSolomon.card_interleavedAffineExceptional_le_integerAffineCount`
+proves the bound on the number of challenges.
 
 ## Main definitions
 
@@ -145,7 +146,11 @@ def integerAffineCount (q n d A m D B : ℕ) : ℚ :=
 theorem card_monomialSupport_integerRootBudget (d A m D : ℕ) :
     #(monomialSupport d (m * A - D) (integerRootBudget d A m D + 1) (D + 1)) =
       interpolationUnknowns d A m D := by
-  sorry
+  rw [card_monomialSupport, interpolationUnknowns]
+  refine sum_congr rfl fun j hj ↦ ?_
+  have hMD : integerRootBudget d A m D ≤ D := min_le_left _ _
+  rw [mem_range] at hj
+  rw [show D + 1 - j = D - j + 1 by omega]
 
 /-- At admissible parameters, the interpolation monomials outnumber the constraints of every
 order below `m` on `n` points. This is the condition of
@@ -153,6 +158,13 @@ order below `m` on `n` points. This is the condition of
 theorem IntegerAffineParams.surplus {n d A m D B : ℕ} (h : IntegerAffineParams n d A m D B) :
     n * #(constraintSupport m (D + 1)) <
       #(monomialSupport d (m * A - D) (integerRootBudget d A m D + 1) (D + 1)) := by
-  sorry
+  have hdn : d ≤ n := calc
+    d ≤ d + 1 := Nat.le_succ d
+    _ ≤ B := h.add_one_lt_persistenceThreshold.le
+    _ ≤ A := h.persistenceThreshold_lt.le
+    _ ≤ n := h.threshold_le
+  have hM : integerRootBudget d A m D = min D ((m * A - D - 1) / d) := rfl
+  exact (mul_card_constraintSupport_lt_card_monomialSupport_iff h.one_le_degree hdn hM).mpr
+    h.equations_lt_unknowns
 
 end ReedSolomon

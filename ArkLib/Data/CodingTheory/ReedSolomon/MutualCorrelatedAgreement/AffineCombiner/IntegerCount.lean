@@ -36,7 +36,8 @@ every exceptional candidate is persistent at `B`. The persistent challenges numb
 `J max(q, C(n, 2))`.
 
 For interleaved words with `t` rows over a finite field `F`, the bound holds with `q = |F|` for
-every `t`, including `t = 0`. The rows pack into one word over the degree-`t` extension of `F`.
+every `t`. When `t = 0`, the empty witness tuples lose no agreement points, so no challenge is
+exceptional. When `t > 0`, the rows pack into one word over a degree-`t` extension of `F`.
 The challenges stay in `F`, so the count keeps `q = |F|`.
 
 ## Main statements
@@ -87,7 +88,14 @@ theorem exists_finset_card_le_forall_isAffinePersistent_of_integerAffineParams
     ∃ Ex : Finset (F × F), (#Ex : ℚ) ≤ integerNonpersistentCount (Fintype.card ι) d A m D B ∧
       ∀ c ∉ Ex, ∀ P, IsAffineExceptional domain f g d A 1 c.1 c.2 P →
         IsAffinePersistent domain f g d B c.1 c.2 P := by
-  sorry
+  obtain ⟨Q, hQ, -⟩ := exists_isAffineInterpolant domain f g h.surplus
+  have hdB : d ≤ B := (Nat.le_succ d).trans h.add_one_lt_persistenceThreshold.le
+  obtain ⟨Ex, hEx, hgood⟩ := exists_finset_card_le_forall_isAffinePersistent_of_interpolant
+    domain f g hQ h.one_le_degree hdB h.persistenceThreshold_lt h.threshold_le
+  refine ⟨Ex, (Rat.cast_le (K := ℝ)).mp ?_, hgood⟩
+  unfold integerNonpersistentCount
+  push_cast
+  exact hEx
 
 end OneWord
 
@@ -116,7 +124,33 @@ theorem exists_affineExceptional_finset_card_map_le_of_surplus (domain : ι ↪ 
         (integerPersistentCount (Fintype.card K) (Fintype.card ι) d B : ℝ) +
           (D ^ 2 + 4 * d ^ 2 * M ^ 2 * D ^ 3 * ((Fintype.card ι : ℝ) / (A - B : ℕ)) ^ 2) ∧
       ∀ c ∉ Ex, ∀ P, ¬ IsAffineExceptional domain f g d A 1 (φ c.1) (φ c.2) P := by
-  sorry
+  classical
+  have hdB : d ≤ B := by
+    by_contra! h
+    exact hJ.not_ge (Nat.mul_le_mul (hBA.le.trans hAn) (h.le.trans (Nat.le_succ d)))
+  obtain ⟨Q, hQ, -⟩ := exists_isAffineInterpolant domain f g hsurplus
+  obtain ⟨Ex, hEx, hgood⟩ := exists_finset_card_le_forall_isAffinePersistent_of_interpolant
+    domain f g hQ hd hdB hBA hAn
+  -- Restrict the nonpersistent challenges to the image of K² in E².
+  let ψ := φ.prodMap φ
+  let S := Ex.preimage ψ ψ.injective.injOn
+  have hS : (#S : ℝ) ≤ #Ex := by
+    rw [Nat.cast_le, Finset.card_preimage]
+    exact Finset.card_filter_le _ _
+  -- Count the persistent challenges in K² to retain the factor |K|.
+  let T : Finset (K × K) := {c | ∃ P, IsAffineExceptional domain f g d A 1 (φ c.1) (φ c.2) P ∧
+    IsAffinePersistent domain f g d B (φ c.1) (φ c.2) P}
+  have hT : #T ≤ integerPersistentCount (Fintype.card K) (Fintype.card ι) d B := by
+    simpa only [T, integerPersistentCount, Code.pairwiseJohnsonListBound, sq] using
+      card_isAffineExceptional_persistent_map_le domain f g φ (A := A) (B := B) (by rwa [sq])
+  refine ⟨T ∪ S, ?_, fun c hc P hP ↦ ?_⟩
+  · calc
+      (#(T ∪ S) : ℝ) ≤ #T + #S := by exact_mod_cast Finset.card_union_le T S
+      _ ≤ _ := add_le_add (Nat.cast_le.mpr hT) (hS.trans hEx)
+  · have hcEx : ψ c ∉ Ex :=
+      fun hc' ↦ hc (Finset.mem_union_right _ (Finset.mem_preimage.mpr hc'))
+    exact hc (Finset.mem_union_left _
+      (Finset.mem_filter.mpr ⟨Finset.mem_univ _, P, hP, hgood _ hcEx P hP⟩))
 
 /-- At loss one and admissible integer parameters, few challenges from `K` are exceptional.
 
@@ -130,11 +164,19 @@ theorem exists_affineExceptional_finset_card_map_le_of_integerAffineParams (doma
     ∃ Ex : Finset (K × K),
       (#Ex : ℚ) ≤ integerAffineCount (Fintype.card K) (Fintype.card ι) d A m D B ∧
         ∀ c ∉ Ex, ∀ P, ¬ IsAffineExceptional domain f g d A 1 (φ c.1) (φ c.2) P := by
-  sorry
+  obtain ⟨Ex, hEx, hgood⟩ := exists_affineExceptional_finset_card_map_le_of_surplus
+    domain f g φ h.one_le_degree h.persistenceThreshold_lt h.threshold_le h.surplus
+    h.mul_lt_persistenceThreshold_sq
+  refine ⟨Ex, (Rat.cast_le (K := ℝ)).mp ?_, hgood⟩
+  unfold integerAffineCount integerNonpersistentCount
+  push_cast
+  exact hEx
 
 end Map
 
 section Interleaved
+
+open scoped FiniteField
 
 variable {F : Type*} [Field F] [Fintype F] [DecidableEq F] {t : ℕ}
 
@@ -150,7 +192,20 @@ theorem exists_interleavedAffineExceptional_finset_card_le_of_integerAffineParam
     ∃ S : Finset (F × F),
       (#S : ℚ) ≤ integerAffineCount (Fintype.card F) (Fintype.card ι) d A m D B ∧
         ∀ c ∉ S, ∀ P, ¬ IsInterleavedAffineExceptional domain f g d A 1 c.1 c.2 P := by
-  sorry
+  classical
+  rcases Nat.eq_zero_or_pos t with rfl | ht
+  · refine ⟨∅, ?_, fun c _ P hP ↦ hP.2.2 P P (fun r ↦ r.elim0) (fun r ↦ r.elim0)
+      ⟨fun r ↦ r.elim0, by simp [interleavedAgreementLoss]⟩⟩
+    rw [Finset.card_empty, Nat.cast_zero]
+    unfold integerAffineCount integerNonpersistentCount
+    positivity
+  · have : NeZero t := ⟨ht.ne'⟩
+    let E := FiniteField.Extension F (ringChar F) t
+    let b := FiniteField.Extension.finBasis F t
+    let φ : F ↪ E := ⟨algebraMap F E, (algebraMap F E).injective⟩
+    obtain ⟨S, hS, hgood⟩ := exists_affineExceptional_finset_card_map_le_of_integerAffineParams
+      (domain.trans φ) (fun i ↦ ∑ r, f r i • b r) (fun i ↦ ∑ r, g r i • b r) φ h
+    exact ⟨S, hS, fun c hc P hP ↦ hgood c hc _ (hP.pack b)⟩
 
 open Classical in
 /-- At shared loss one and admissible integer parameters, at most
@@ -162,7 +217,13 @@ theorem card_interleavedAffineExceptional_le_integerAffineCount (domain : ι ↪
     (f g : Fin t → ι → F) {d A m D B : ℕ} (h : IntegerAffineParams (Fintype.card ι) d A m D B) :
     (#{c : F × F | ∃ P, IsInterleavedAffineExceptional domain f g d A 1 c.1 c.2 P} : ℚ) ≤
       integerAffineCount (Fintype.card F) (Fintype.card ι) d A m D B := by
-  sorry
+  obtain ⟨S, hS, hgood⟩ :=
+    exists_interleavedAffineExceptional_finset_card_le_of_integerAffineParams domain f g h
+  refine le_trans (Nat.cast_le.mpr (Finset.card_le_card ?_)) hS
+  intro c hc
+  obtain ⟨P, hP⟩ := (Finset.mem_filter.mp hc).2
+  by_contra hcS
+  exact hgood c hcS P hP
 
 /-- At shared loss one and admissible integer parameters, the interleaved affine MCA error is at
 most `integerAffineCount q n d A m D B / q²`.
@@ -174,7 +235,10 @@ theorem interleavedAffineMcaError_le_integerAffineCount (domain : ι ↪ F) (t :
     interleavedAffineMcaError domain t d A 1 ≤
       ENNReal.ofReal ((integerAffineCount (Fintype.card F) (Fintype.card ι) d A m D B : ℝ) /
         (Fintype.card F : ℝ) ^ 2) := by
-  sorry
+  refine interleavedAffineMcaError_le_of_forall_exists domain fun f g ↦ ?_
+  obtain ⟨S, hS, hgood⟩ :=
+    exists_interleavedAffineExceptional_finset_card_le_of_integerAffineParams domain f g h
+  exact ⟨S, by simpa using (Rat.cast_le (K := ℝ)).mpr hS, hgood⟩
 
 end Interleaved
 

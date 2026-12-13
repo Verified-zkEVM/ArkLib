@@ -55,7 +55,14 @@ of the worked example is below `2⁻⁵⁴` for any number of rows. The numerica
 `#eval` check in the test of `IntegerParams`. -/
 example (hn : Fintype.card ι = 2 ^ 20) (hq : Fintype.card F = 2 ^ 64) (domain : ι ↪ F) (t : ℕ) :
     interleavedAffineMcaError domain t (2 ^ 18) 576717 1 < 2⁻¹ ^ 54 := by
-  sorry
+  refine lt_of_le_of_lt
+    (interleavedAffineMcaError_le_integerAffineCount domain t (workedExample hn)) ?_
+  rw [← ENNReal.ofReal_ofNat 2, ← ENNReal.ofReal_inv_of_pos (by norm_num),
+    ← ENNReal.ofReal_pow (by positivity), ENNReal.ofReal_lt_ofReal_iff (by positivity)]
+  unfold integerAffineCount integerPersistentCount
+  -- Expand the binomial coefficient before substituting the domain size.
+  rw [Nat.choose_two_right, hn, hq]
+  norm_num [Code.pairwiseJohnsonListBound, integerNonpersistentCount, integerRootBudget]
 
 /-- With no rows, the count gives the empty set of exceptional challenges a bound. -/
 example (hn : Fintype.card ι = 2 ^ 20) (domain : ι ↪ F) (f g : Fin 0 → ι → F) :
