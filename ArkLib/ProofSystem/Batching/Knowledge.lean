@@ -7,8 +7,7 @@ Derived-source notice:
 Copyright (c) 2026 leanEthereum
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Tom Wambsgans
-Modified for ArkLib: batching is `Batching.combineClaims` with any generator and any prover state,
-and knowledge soundness has a named state function with the identity extractor
+Modified for ArkLib: generalized batching to any generator and named the identity extractor.
 Source: https://github.com/leanEthereum/leanVM/tree/273ee9794677b73d2051d8882ae478e30afbd937
 formal/lean_vm/LeanVM/Protocol/ToArkLib/Typed/Batch.lean
 -/
@@ -58,8 +57,8 @@ seeds are bad (`Batching.card_badSeed_combineByPowers_le`).
   `σ`.
 * `Batching.BadSeed G relIn relOut c o σ`: some state outside the input relation at `(c, o)` puts
   the combined claim at `σ` in the output relation.
-* `Batching.HasTrueVector G relIn relOut`: each claim has a vector fixed before the state and the
-  seed that every bad pair contradicts the targets with.
+* `Batching.HasTrueVector G relIn relOut`: each claim has a vector fixed before the state and
+  seed. For every bad pair, this vector differs from the targets but has the same weighted sum.
 * `Batching.combineClaimsKnowledgeStateFunction G relIn relOut`: the knowledge state function of
   `combineClaims G W`, whose extractor keeps the state.
 * `Batching.combineByPowers F k W`: `combineClaims` with the powers generator of `k` weights.
