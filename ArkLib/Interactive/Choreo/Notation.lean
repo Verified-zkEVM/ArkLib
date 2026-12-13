@@ -212,7 +212,8 @@ rejects a later line that mentions one, unless the `prover sends` line gives its
 the same name. A sampled variable cannot reuse the name of an oracle or of the witness. The
 `prover sends` line may rebind the name of a sampled variable as its message, as in
 `prover sends m : M := m`. The message type `X` and the interface `I` of `using I` are outside the
-draw, so they cannot mention a sampled variable, nor a name that an earlier draw made stale.
+draw, so they cannot mention a sampled variable, nor a name that an earlier draw made stale. A
+sampled variable of the body of a `repeat` line, also of a nested loop, stays stale after the loop.
 
 The pattern of a `prover samples` line is an identifier, `_`, an anonymous constructor `⟨p, …⟩`, a
 tuple `(p, …)`, a parenthesized pattern or an ascription `(p : T)`, built from these. The macro
@@ -800,7 +801,9 @@ private structure Ctx where
   wit : Ident
   /-- The names of the script so far. -/
   names : Names
-  /-- The names of the oracles and witnesses of scopes that a `run` or `repeat` line has ended. -/
+  /-- The names that later lines may not mention: the oracles and witnesses of scopes that a `run`
+  or `repeat` line has ended, and the sampled variables after their `prover sends` line (see
+  `checkStale`). -/
   stale : Array (Name × String)
   /-- The current statement, which a `run` or `repeat` line runs its script on. -/
   cur : Term
@@ -831,7 +834,7 @@ that the macro passes to `withInputOracles`, inside the binder of the line's sta
 outside the binders of its oracles and its witness. It may mention the variables of the pattern
 and earlier public names. It must not mention the names of the line's oracles and witness, nor a
 name of `stale`: the name of an oracle or of the witness of a scope that a `run` or `repeat` line
-has ended. A type introduces no names. -/
+has ended, or a sampled variable (see `checkStale`). A type introduces no names. -/
 private meta def checkClauseTypes (stale : Array (Name × String))
     (clauses : List (Option ClauseName × String)) : MacroM Unit := do
   for (c, _) in clauses do
@@ -856,6 +859,26 @@ private meta def withClauses (F W : Option ClauseName) (body : Term) : MacroM Te
   | some B, none => `(withInputOracles (In := $B) fun $binder => $body)
   | none, some T => `(withInputOracles (P := $T) fun $binder => $body)
   | none, none => if F.isSome then `(withInputOracles fun $binder => $body) else pure body
+
+/-- The sampled variables that stay stale at the end of the lines `lines` of a block, in the order
+of the lines: a `prover samples` line makes its variables stale after the `prover sends` line below
+it, unless that line gives its message one of those names, and a later draw of a name makes it
+usable again for its own send. The lines of the body of a `repeat` line count too. `stale` are the
+sampled variables that are stale before `lines`. -/
+private meta partial def sampledStale (stale : Array (Name × String)) :
+    List Syntax → MacroM (Array (Name × String))
+  | [] => pure stale
+  | s :: rest => do
+    if s.getKind == ``samplesLine then
+      let (vars, _) ← patternBinders s[2]
+      let sent : Option Name := rest.head?.map fun next =>
+        (if next.getKind == ``sendOracleLine then next[3] else next[2]).getId
+      let kept := stale.filter fun (n, _) => !vars.contains n
+      sampledStale (kept ++ (vars.filter (some · != sent)).map (·, sampledDesc)) rest
+    else if s.getKind == ``repeatLine then
+      let inside ← sampledStale #[] (s[s.getNumArgs - 1].getArgs.toList)
+      sampledStale (stale ++ inside) rest
+    else sampledStale stale rest
 
 mutual
 
@@ -1072,16 +1095,18 @@ private meta partial def expandRun (ctx : Ctx) (stx : Syntax) (rest : List Synta
 /-- Expand the body of a `repeat` line. The body is a block that starts with an `input` line, or a
 single `run` line, which runs its script on the round's statement. `names` and `stale` are the
 names of the block around the loop. Its oracles and witness are stale, since the body has its own
-scope. -/
+scope. Returns the expansion with the sampled variables that are stale at the end of the body,
+including those of nested loops: the lines after the loop may not mention them either. -/
 private meta partial def expandBody (names : Names) (stale : Array (Name × String)) :
-    List Syntax → MacroM Term
+    List Syntax → MacroM (Term × Array (Name × String))
   | first :: rest => do
     if first.getKind == ``inputLine then
       checkBlock first rest
       let (pat, F, W) := inputParts first
-      bindStatement names stale pat F W rest
+      return (← bindStatement names stale pat F W rest, ← sampledStale #[] rest)
     else if rest.isEmpty && isBareRun first then
-      bindStatement names stale (mkIdent (← Macro.addMacroScope `x)) none none [first] true
+      let x ← Macro.addMacroScope `x
+      return (← bindStatement names stale (mkIdent x) none none [first] true, #[])
     else Macro.throwErrorAt first "the body of a `repeat` line is a single `run` line or a block \
       that starts with an `input` line"
   | [] => Macro.throwError "the body of a `repeat` line is empty"
@@ -1107,12 +1132,12 @@ private meta partial def expandRepeat (ctx : Ctx) (stx : Syntax) (rest : List Sy
     | some t => `(fun ($i : ℕ) => $t)
     | none => `(Function.const ℕ _)
   let (names, stale) := endScope ctx.names ctx.stale
-  let bodyTerm ← expandBody names stale body
+  let (bodyTerm, sampled) ← expandBody names stale body
   if rest.isEmpty then
     Macro.throwErrorAt stx "a protocol ends with an `output` line or a `run` line, not with a \
       `repeat` line"
   let (pat, F, W', rest, fresh) ← outputNames none rest
-  let tail ← bindStatement names stale pat F W' rest fresh
+  let tail ← bindStatement names (stale ++ sampled) pat F W' rest fresh
   if downward then
     `(Choreo.repeatDown (T := fun ($i : ℕ) => $T) (B := $(← family B)) (W := $(← family W))
         (p := $(← family p)) $n (fun ($i : Fin $n) => $bodyTerm) $tail $x₀)
