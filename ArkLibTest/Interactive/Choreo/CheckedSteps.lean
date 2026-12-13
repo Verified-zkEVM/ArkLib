@@ -158,6 +158,10 @@ example : ((orStep false).eval () ⟨false, ⟨⟩⟩).2.1 = false := by decide
 example : Nat.card {c // sampleBadChallenge trueRel trueRel (fun s c => s || c) false () c} = 1 :=
   by simp [sampleBadChallenge, trueRel]
 
+/-- From the claim `true`, no challenge is bad. -/
+example : Nat.card {c // sampleBadChallenge trueRel trueRel (fun s c => s || c) true () c} = 0 :=
+  by simp [sampleBadChallenge, trueRel]
+
 /-- With the witness `Unit`, the count of bad challenges equals the count of challenges that carry
 the claim into the output relation when `s = false`, and no challenge is bad when `s = true`. -/
 example (s : Bool) :
