@@ -18,7 +18,7 @@ the two instances:
 
 * a salted protocol inserts the salt `S c` and keeps the challenge type, `Ch c = C`;
 * a protocol with grinding inserts a nonce and extends the challenge by a proof-of-work word,
-  `Ch c = PowWord (b c) × C`.
+  `Ch c = (g c).Word × C`, where `g c` is the proof-of-work check at `c`.
 
 Setting `S c = PUnit` inserts a message with one value, which carries no information.
 

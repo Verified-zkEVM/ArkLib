@@ -10,7 +10,9 @@ import VCVio.OracleComp.FinRatPMF
 
 /-! Tests for grinding. The protocol has one prover message and one Boolean challenge, and the
 verifier accepts when the challenge equals the message. Grinding inserts a Boolean nonce before the
-challenge and extends the challenge by a proof-of-work word of one bit. -/
+challenge and extends the challenge by a proof-of-work word. Most tests use the check
+`GrindingCheck.powWord 1`, a word of one bit that passes when it is zero. The last tests use a
+64-bit word that passes below a threshold, as spongefish does. -/
 
 namespace Interactive.Tests.Grinding
 
@@ -20,11 +22,13 @@ open scoped ENNReal
 private abbrev protocolSpec : ProtocolSpec :=
   .message Bool fun _ => .challenge Bool .done
 
-private abbrev bits : ChallengeNode plainRoles protocolSpec → ℕ := fun _ => 1
+/-- One proof-of-work bit at the challenge node. -/
+private abbrev check : ChallengeNode plainRoles protocolSpec → GrindingCheck :=
+  fun _ => .powWord 1
 
 private abbrev nonceTy : ChallengeNode plainRoles protocolSpec → Type := fun _ => Bool
 
-private abbrev groundSpec : ProtocolSpec := protocolSpec.withGrinding bits nonceTy
+private abbrev groundSpec : ProtocolSpec := protocolSpec.withGrinding check nonceTy
 
 -- The protocol with grinding sends the message, then the nonce, then the word and the challenge.
 example : groundSpec =
@@ -53,14 +57,15 @@ private abbrev worldSpec : OracleSpec Unit := fun _ => Bool
 private def verifier : Verifier worldSpec protocolSpec Unit Unit where
   verify _ tr := if (show Bool from tr.1) == (show Bool from tr.2.1) then pure () else failure
 
-private def acceptProb (V : Verifier worldSpec groundSpec Unit Unit) (tr : Transcript groundSpec) :
+/-- The probability that the verifier `V` accepts the transcript `tr`. -/
+private def acceptProb {q : ProtocolSpec} (V : Verifier worldSpec q Unit Unit) (tr : Transcript q) :
     ℚ :=
   (simulateQ FinRatPMF.finRatImpl (V.verify () tr).run).prob (some ())
 
 -- The verifier with grinding accepts when the word is zero and the challenge equals the message,
 -- whatever the nonce. It rejects a nonzero word and a challenge that differs from the message.
 run_cmd do
-  let V := verifier.withGrinding bits nonceTy
+  let V := verifier.withGrinding check nonceTy
   let accepted : List (Transcript groundSpec) :=
     [⟨true, false, (0, true), ⟨⟩⟩, ⟨true, true, (0, true), ⟨⟩⟩, ⟨false, true, (0, false), ⟨⟩⟩]
   let rejected : List (Transcript groundSpec) :=
@@ -115,35 +120,75 @@ run_cmd do
   unless dist.prob true == 1 do
     throwError "a cached passing answer should end the search before the second nonce"
 
-/-! ### Zero bits and one-value nonces
+/-! ### Grinding switched off
 
-With zero bits and `PUnit` nonces, grinding is off: the verifier with grinding accepts exactly the
-transcripts that the source verifier accepts. -/
+With the check `GrindingCheck.off` and `PUnit` nonces, grinding is off: the verifier with grinding
+accepts exactly the transcripts that the source verifier accepts. The check of zero bits also
+passes every word. -/
 
-/-- Zero proof-of-work bits at every node. -/
-private abbrev zeroBits : ChallengeNode plainRoles protocolSpec → ℕ := fun _ => 0
+-- The word of zero bits has one value, and it passes.
+example : ∀ w, (GrindingCheck.powWord 0).pass w = true := by decide
+
+/-- The check that is off at every node. -/
+private abbrev offCheck : ChallengeNode plainRoles protocolSpec → GrindingCheck :=
+  fun _ => .off
 
 /-- A nonce type with one value at every node. -/
 private abbrev unitNonce : ChallengeNode plainRoles protocolSpec → Type := fun _ => PUnit
 
-/-- The protocol with grinding switched off: zero bits and one-value nonces. -/
-private abbrev offSpec : ProtocolSpec := protocolSpec.withGrinding zeroBits unitNonce
+/-- The protocol with grinding switched off: one-value words and one-value nonces. -/
+private abbrev offSpec : ProtocolSpec := protocolSpec.withGrinding offCheck unitNonce
 
 example : offSpec =
-    .message Bool fun _ => .message PUnit fun _ => .challenge (Fin 1 × Bool) .done := rfl
+    .message Bool fun _ => .message PUnit fun _ => .challenge (PUnit × Bool) .done := rfl
 
--- Each transcript of the source protocol and its copy with the one nonce and the zero word get the
+-- Each transcript of the source protocol and its copy with the one nonce and the one word get the
 -- same verdict.
 run_cmd do
-  let V := verifier.withGrinding zeroBits unitNonce
+  let V := verifier.withGrinding offCheck unitNonce
   for m in [false, true] do
     for x in [false, true] do
       let source := (simulateQ FinRatPMF.finRatImpl (verifier.verify () ⟨m, x, ⟨⟩⟩).run).prob
         (some ())
-      let ground : Transcript offSpec := ⟨m, PUnit.unit, (0, x), ⟨⟩⟩
+      let ground : Transcript offSpec := ⟨m, PUnit.unit, (PUnit.unit, x), ⟨⟩⟩
       let grinding := (simulateQ FinRatPMF.finRatImpl (V.verify () ground).run).prob (some ())
       unless source == grinding do
-        throwError "with zero bits the verifier with grinding should agree with the source"
+        throwError "with grinding off the verifier with grinding should agree with the source"
+
+/-! ### A threshold check on a 64-bit word
+
+spongefish reads the proof-of-work answer as a 64-bit number and accepts it below a threshold.
+With the threshold `2 ^ 62` a uniform word passes with probability `2 ^ 62 / 2 ^ 64 = 1 / 4`. -/
+
+/-- The threshold check with a 64-bit word and the threshold `2 ^ 62`. -/
+private abbrev thresholdCheck : ChallengeNode plainRoles protocolSpec → GrindingCheck :=
+  fun _ => .threshold (2 ^ 64) (2 ^ 62)
+
+/-- The protocol with a Boolean nonce and a 64-bit word that passes below `2 ^ 62`. -/
+private abbrev thresholdSpec : ProtocolSpec := protocolSpec.withGrinding thresholdCheck nonceTy
+
+example : thresholdSpec =
+    .message Bool fun _ => .message Bool fun _ => .challenge (Fin (2 ^ 64) × Bool) .done := rfl
+
+-- A uniform 64-bit word is below `2 ^ 62` with probability `1 / 4`.
+example : Pr{let w ← $ᵗ (GrindingCheck.threshold (2 ^ 64) (2 ^ 62)).Word}[
+    (GrindingCheck.threshold (2 ^ 64) (2 ^ 62)).pass w = true] = 1 / 4 := by
+  rw [GrindingCheck.prEvent_threshold_pass _ _ (by norm_num), Nat.cast_pow, Nat.cast_pow,
+    Nat.cast_ofNat, show (2 : ℝ≥0∞) ^ 64 = 2 ^ 62 * 4 by norm_num]
+  conv_lhs => arg 1; rw [← mul_one ((2 : ℝ≥0∞) ^ 62)]
+  exact ENNReal.mul_div_mul_left _ _ (by simp) (by simp)
+
+-- The verifier accepts the words `5` and `2 ^ 62 - 1` and rejects the words `2 ^ 62` and
+-- `2 ^ 64 - 1`. It rejects a challenge that differs from the message whatever the word.
+/-- info: [1, 1, 0, 0, 0] -/
+#guard_msgs in
+#eval
+  let V := verifier.withGrinding thresholdCheck nonceTy
+  let transcripts : List (Transcript thresholdSpec) :=
+    [⟨true, false, (5, true), ⟨⟩⟩, ⟨false, true, (4611686018427387903, false), ⟨⟩⟩,
+      ⟨true, false, (4611686018427387904, true), ⟨⟩⟩,
+      ⟨true, true, (18446744073709551615, true), ⟨⟩⟩, ⟨true, false, (5, false), ⟨⟩⟩]
+  transcripts.map (acceptProb V)
 
 /-! ### Fiat–Shamir security of the coin verifier with grinding
 
@@ -158,13 +203,13 @@ section Coin
 open SecurityTests
 
 /-- One proof-of-work bit at the challenge of the coin protocol. -/
-private abbrev coinBits : ChallengeNode plainRoles coin → ℕ := fun _ => 1
+private abbrev coinCheck : ChallengeNode plainRoles coin → GrindingCheck := fun _ => .powWord 1
 
 /-- A Boolean nonce before the challenge of the coin protocol. -/
 private abbrev coinNonce : ChallengeNode plainRoles coin → Type := fun _ => Bool
 
 /-- The coin protocol with a Boolean nonce and a one-bit word. -/
-private abbrev coinGround : ProtocolSpec := coin.withGrinding coinBits coinNonce
+private abbrev coinGround : ProtocolSpec := coin.withGrinding coinCheck coinNonce
 
 /-- Equality of challenge nodes of `coinGround`, which key the random oracle. -/
 private instance : DecidableEq (ChallengeNode plainRoles coinGround) := by
@@ -180,11 +225,13 @@ private instance (c : ChallengeNode plainRoles coinGround) :
   · exact (inferInstance : SampleableType (PowWord 1 × Bool))
   · nomatch impossible
 
-/-- The scaled error at the challenge node: `1 / 2 * (2 ^ 1)⁻¹ = 1 / 4`. -/
+/-- The scaled error at the challenge node: the word passes with probability `(2 ^ 1)⁻¹`, and
+`1 / 2 * (2 ^ 1)⁻¹ = 1 / 4`. -/
 private theorem coin_grindError (c : ChallengeNode plainRoles coin) :
-    (1 / 2 : ℝ≥0∞) * ((2 : ℝ≥0∞) ^ coinBits c)⁻¹ ≤ 1 / 4 := by
-  change (1 / 2 : ℝ≥0∞) * ((2 : ℝ≥0∞) ^ 1)⁻¹ ≤ 1 / 4
-  rw [pow_one, one_div, one_div, ← ENNReal.mul_inv (by simp) (by simp)]
+    (1 / 2 : ℝ≥0∞) * Pr{let w ← $ᵗ (coinCheck c).Word}[(coinCheck c).pass w = true] ≤ 1 / 4 := by
+  rw [show Pr{let w ← $ᵗ (coinCheck c).Word}[(coinCheck c).pass w = true] =
+      ((2 : ℝ≥0∞) ^ 1)⁻¹ from GrindingCheck.prEvent_powWord_pass 1,
+    pow_one, one_div, one_div, ← ENNReal.mul_inv (by simp) (by simp)]
   norm_num
 
 /-- One counted query and one challenge give `(1 + 1) * (1 / 4) = 1 / 2`. -/
@@ -197,10 +244,10 @@ private theorem two_mul_quarter : ((1 + 1 : ℕ) : ℝ≥0∞) * (1 / 4) = 1 / 2
 challenge and one counted prover query, the Fiat–Shamir transform of the coin verifier with
 grinding is sound with error `1 / 2`. -/
 theorem coin_fiatShamir_soundness_withGrinding :
-    NARG.Verifier.soundness (coinVerifier.withGrinding coinBits coinNonce).fiatShamir
+    NARG.Verifier.soundness (coinVerifier.withGrinding coinCheck coinNonce).fiatShamir
       (counterWorld.prod (.cached _)) (fun _ => True) boolRelation.language anyOutput.language 1
       (1 / 2) := by
-  have h := coinVerifier.fiatShamir_soundness_withGrinding (b := coinBits) (Nonce := coinNonce)
+  have h := coinVerifier.fiatShamir_soundness_withGrinding (g := coinCheck) (Nonce := coinNonce)
     counterWorld (fun _ => True) 1 coin_rbrSoundness_uniform (fun _ => trivial) coin_grindError
     card_challengeNodesOn_coin_le
   rwa [two_mul_quarter] at h
@@ -218,11 +265,11 @@ private def coinGroundDecoder :
 query, the extractor built from `coinKnowledge` meets the error `1 / 2` for the concrete decoder
 `coinGroundDecoder`. -/
 theorem coin_fiatShamir_knowledgeSoundnessWith_withGrinding :
-    NARG.Verifier.knowledgeSoundnessWith (coinVerifier.withGrinding coinBits coinNonce).fiatShamir
+    NARG.Verifier.knowledgeSoundnessWith (coinVerifier.withGrinding coinCheck coinNonce).fiatShamir
       (counterWorld.prod (.cached _)) (fun _ => True) boolRelation anyOutput 1
       (fun _ => coinGroundDecoder)
       ((coinKnowledge.ofInserted coinKnowledge_locallyBoundedOfNodes_uniform (fun _ x => x.2)
-        (fun _ x => decide (x.1 = 0)) ProtocolSpec.InsertBound.withGrinding_decide).srExtractor
+        (fun c x => (coinCheck c).pass x.1) ProtocolSpec.InsertBound.withGrinding).srExtractor
         (WitOut := fun _ _ => Unit) fun _ _ _ => some ()).toNARG (1 / 2) := by
   have h := coinVerifier.fiatShamir_knowledgeSoundnessWith_withGrinding counterWorld
     (fun _ => True) (fun _ => coinGroundDecoder) (inputRelation := boolRelation)
@@ -234,7 +281,7 @@ theorem coin_fiatShamir_knowledgeSoundnessWith_withGrinding :
 
 /-- The same decoder gives one extractor for every budget `q`, with error `(q + 1) * (1 / 4)`. -/
 example : NARG.Verifier.knowledgeSoundness
-    (coinVerifier.withGrinding coinBits coinNonce).fiatShamir (counterWorld.prod (.cached _))
+    (coinVerifier.withGrinding coinCheck coinNonce).fiatShamir (counterWorld.prod (.cached _))
     (fun _ => True) boolRelation anyOutput (fun _ => coinGroundDecoder)
     (fun q => (q + 1 : ℕ) * (1 / 4)) :=
   coinVerifier.fiatShamir_knowledgeSoundness_withGrinding counterWorld (fun _ => True)
@@ -245,6 +292,9 @@ example : NARG.Verifier.knowledgeSoundness
 
 end Coin
 
+#print axioms GrindingCheck.prEvent_pass_and
+#print axioms GrindingCheck.prEvent_powWord_pass
+#print axioms GrindingCheck.prEvent_threshold_pass
 #print axioms prEvent_powWord_eq_zero_and
 #print axioms rbrSoundness_withGrinding
 #print axioms rbrKnowledgeSoundnessOfNodes_withGrinding

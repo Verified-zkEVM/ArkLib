@@ -11,29 +11,32 @@ public import ArkLib.Interactive.Security.StateRestoration.Grind
 /-!
 # Fiat–Shamir with grinding
 
-The Fiat–Shamir transform of the verifier `V.withGrinding b Nonce`
+The Fiat–Shamir transform of the verifier `V.withGrinding g Nonce`
 (`ArkLib.Interactive.ProtocolSpec.Grind`) is the argument with grinding. Its random oracle is keyed
 by the input statement and a challenge node of the protocol with grinding (`keyedChallengeSpec`).
 The node records the prover messages before it, including the nonce sent right before it. Each
 answer carries a proof-of-work word next to the challenge, and the verifier rejects unless every
-word is zero.
+word passes the test of its check `g c`.
 
 ## Soundness
 
 The soundness and knowledge soundness bounds are those of `V` with each node error `ε c` scaled by
-`(2 ^ b c)⁻¹`: with scaled node error at most `e` and at most `k` challenges on every path of `p`,
-the error at budget `Q` is `(Q + k) * e`. With `ε c ≤ e` and at least `bits` bits at every node,
-the error is at most `(Q + k) * (e * (2 ^ bits)⁻¹)`.
+the pass probability `Pr[(g c).pass w]` of a uniform word `w`: with scaled node error at most `e`
+and at most `k` challenges on every path of `p`, the error at budget `Q` is `(Q + k) * e`. With
+`ε c ≤ e` and a pass probability of at most `(2 ^ bits)⁻¹` at every node, the error is at most
+`(Q + k) * (e * (2 ^ bits)⁻¹)`. The check `GrindingCheck.powWord (b c)` has the pass probability
+`(2 ^ b c)⁻¹` (`GrindingCheck.prEvent_powWord_pass`).
 
 ## Searching for a nonce
 
-An honest prover with grinding must find, at each challenge node, a nonce whose answer has a zero
-word. It tries nonces one after another: each new nonce gives a new key
+An honest prover with grinding must find, at each challenge node, a nonce whose answer has a
+passing word. It tries nonces one after another: each new nonce gives a new key
 (`ChallengeNode.replaceInserted_injective`), and the answer at a new key is a fresh uniform draw.
 `FiatShamir.searchNonce stmt c nonces` queries the keys of the nonces in `nonces` in order and
-stops at the first answer with a zero word. When the nonces are distinct and none of their keys is
-in the cache, the search fails with probability exactly `(1 - (2 ^ b c.original)⁻¹) ^ T`, where
-`T` is the number of nonces (`FiatShamir.prEvent_searchNonce_eq_none`). The search may also
+stops at the first answer with a passing word. When the nonces are distinct and none of their keys
+is in the cache, the search fails with probability exactly `(1 - δ) ^ T`, where `δ` is the pass
+probability of the check at `c.original` and `T` is the number of nonces
+(`FiatShamir.prEvent_searchNonce_eq_none`). The search may also
 start from a cache that holds other keys, which is the situation in the middle of a run. A key
 that is already in the cache returns its cached answer and is not a fresh attempt.
 
@@ -47,23 +50,23 @@ grinding, which would run the search at every node, or prove its completeness.
 ## Main definitions
 
 * `FiatShamir.searchKeys`: query keys of a random oracle in order until an answer passes a check.
-* `FiatShamir.powPasses`: the proof-of-work word of a random-oracle answer is zero.
+* `FiatShamir.grindPasses`: the proof-of-work word of a random-oracle answer passes its test.
 * `FiatShamir.searchNonce`: the nonce search at one challenge node.
 
 ## Main statements
 
 * `Verifier.fiatShamir_soundness_withGrinding`,
   `Verifier.fiatShamir_soundness_withGrinding_of_le_bits`: Fiat–Shamir soundness of
-  `V.withGrinding b Nonce` from round-by-round soundness of `V`.
+  `V.withGrinding g Nonce` from round-by-round soundness of `V`.
 * `Verifier.fiatShamir_knowledgeSoundness_withGrinding`,
   `Verifier.fiatShamir_knowledgeSoundness_withGrinding_of_le_bits`: Fiat–Shamir knowledge
-  soundness of `V.withGrinding b Nonce` from round-by-round knowledge soundness of `V`.
+  soundness of `V.withGrinding g Nonce` from round-by-round knowledge soundness of `V`.
 * `Verifier.fiatShamir_knowledgeSoundnessWith_withGrinding`: the same for the extractor built from
   a knowledge state function `F` of `V`, which runs `F` along the transcript without grinding.
 * `FiatShamir.prEvent_searchKeys_eq_none`: on distinct fresh keys, the search fails with the
   product of the per-key failure probabilities.
 * `FiatShamir.prEvent_searchNonce_eq_none`: the nonce search with `T` distinct fresh nonces fails
-  with probability `(1 - (2 ^ b c.original)⁻¹) ^ T`.
+  with probability `(1 - δ) ^ T`, where `δ` is the pass probability of the check.
 
 ## References
 
@@ -82,61 +85,66 @@ open scoped ENNReal
 section Soundness
 
 variable {ι StmtIn : Type} {ambient : OracleSpec ι} {p : ProtocolSpec}
-  {b : ChallengeNode plainRoles p → ℕ} {Nonce : ChallengeNode plainRoles p → Type}
+  {g : ChallengeNode plainRoles p → GrindingCheck} {Nonce : ChallengeNode plainRoles p → Type}
   {StmtOut : Type}
-  [DecidableEq StmtIn] [DecidableEq (ChallengeNode plainRoles (p.withGrinding b Nonce))]
+  [DecidableEq StmtIn] [DecidableEq (ChallengeNode plainRoles (p.withGrinding g Nonce))]
   [∀ c, SampleableType (challengeSpec plainRoles p c)]
-  [∀ c, SampleableType (challengeSpec plainRoles (p.withGrinding b Nonce) c)]
+  [∀ c, SampleableType (challengeSpec plainRoles (p.withGrinding g Nonce) c)]
   (world : StatefulOracle unifSpec ambient) (V : Verifier ambient p StmtIn StmtOut)
-  (counts : ℕ ⊕ (ι ⊕ (StmtIn × ChallengeNode plainRoles (p.withGrinding b Nonce))) → Prop)
+  (counts : ℕ ⊕ (ι ⊕ (StmtIn × ChallengeNode plainRoles (p.withGrinding g Nonce))) → Prop)
   [DecidablePred counts]
 
 /-- **Fiat–Shamir soundness with grinding.** Let `V` be round-by-round sound with uniform
-challenges and error `ε c` at each challenge node `c`, with `ε c * (2 ^ b c)⁻¹ ≤ e`, and let every
-path of `p` have at most `k` challenge nodes. Then the Fiat–Shamir transform of
-`V.withGrinding b Nonce` is sound with error `(Q + k) * e` at budget `Q`, when every keyed
+challenges and error `ε c` at each challenge node `c`, with `ε c * Pr[(g c).pass w] ≤ e`, and let
+every path of `p` have at most `k` challenge nodes. Then the Fiat–Shamir transform of
+`V.withGrinding g Nonce` is sound with error `(Q + k) * e` at budget `Q`, when every keyed
 challenge query counts. -/
 theorem Verifier.fiatShamir_soundness_withGrinding [Nonempty world.State] (Q : ℕ)
     {inputLanguage : Set StmtIn} {outputLanguage : Set StmtOut}
     {ε : ChallengeNode plainRoles p → ℝ≥0∞} {k : ℕ} {e : ℝ≥0∞}
     (h : V.rbrSoundness world.impl inputLanguage outputLanguage (challengeQueryImpl plainRoles p) ε)
-    (hcounts : ∀ key, counts (.inr (.inr key))) (hε : ∀ c, ε c * ((2 : ℝ≥0∞) ^ b c)⁻¹ ≤ e)
+    (hcounts : ∀ key, counts (.inr (.inr key)))
+    (hε : ∀ c, ε c * Pr{let w ← $ᵗ (g c).Word}[(g c).pass w = true] ≤ e)
     (hcount : ∀ path, (challengeNodesOn plainRoles p path).card ≤ k) :
-    NARG.Verifier.soundness (V.withGrinding b Nonce).fiatShamir (world.prod (.cached _)) counts
+    NARG.Verifier.soundness (V.withGrinding g Nonce).fiatShamir (world.prod (.cached _)) counts
       inputLanguage outputLanguage Q ((Q + k : ℕ) * e) :=
-  (V.withGrinding b Nonce).fiatShamir_soundness_of_rbrSoundness counts Q world
+  (V.withGrinding g Nonce).fiatShamir_soundness_of_rbrSoundness counts Q world
     (V.rbrSoundness_withGrinding h) hcounts (fun c => hε c.original)
     fun path => (card_challengeNodesOn_insertMessages path).trans_le (hcount _)
 
-/-- **Fiat–Shamir soundness with grinding, minimum bit count.** With `ε c ≤ e` and at least
-`bits` bits at every challenge node of `p`, the Fiat–Shamir transform of `V.withGrinding b Nonce`
-is sound with error `(Q + k) * (e * (2 ^ bits)⁻¹)` at budget `Q`. -/
+/-- **Fiat–Shamir soundness with grinding, minimum bit count.** With `ε c ≤ e` and a pass
+probability `Pr[(g c).pass w]` of at most `(2 ^ bits)⁻¹` at every challenge node of `p`, the
+Fiat–Shamir transform of `V.withGrinding g Nonce` is sound with error
+`(Q + k) * (e * (2 ^ bits)⁻¹)` at budget `Q`. -/
 theorem Verifier.fiatShamir_soundness_withGrinding_of_le_bits [Nonempty world.State] (Q : ℕ)
     {inputLanguage : Set StmtIn} {outputLanguage : Set StmtOut}
     {ε : ChallengeNode plainRoles p → ℝ≥0∞} {k bits : ℕ} {e : ℝ≥0∞}
     (h : V.rbrSoundness world.impl inputLanguage outputLanguage (challengeQueryImpl plainRoles p) ε)
-    (hcounts : ∀ key, counts (.inr (.inr key))) (hε : ∀ c, ε c ≤ e) (hb : ∀ c, bits ≤ b c)
+    (hcounts : ∀ key, counts (.inr (.inr key))) (hε : ∀ c, ε c ≤ e)
+    (hpass : ∀ c, Pr{let w ← $ᵗ (g c).Word}[(g c).pass w = true] ≤
+      ((2 : ℝ≥0∞) ^ bits)⁻¹)
     (hcount : ∀ path, (challengeNodesOn plainRoles p path).card ≤ k) :
-    NARG.Verifier.soundness (V.withGrinding b Nonce).fiatShamir (world.prod (.cached _)) counts
+    NARG.Verifier.soundness (V.withGrinding g Nonce).fiatShamir (world.prod (.cached _)) counts
       inputLanguage outputLanguage Q ((Q + k : ℕ) * (e * ((2 : ℝ≥0∞) ^ bits)⁻¹)) :=
-  V.fiatShamir_soundness_withGrinding world counts Q h hcounts (grindError_le hε hb) hcount
+  V.fiatShamir_soundness_withGrinding world counts Q h hcounts
+    (fun c => mul_le_mul' (hε c) (hpass c)) hcount
 
-variable {ProverOut WitOut : Transcript (ProtocolSpec.narg (Path (p.withGrinding b Nonce))) → Type}
+variable {ProverOut WitOut : Transcript (ProtocolSpec.narg (Path (p.withGrinding g Nonce))) → Type}
   {WitIn DecodedWit : Type} {outputRelation : Set (StmtOut × DecodedWit)}
 
 /-- **Fiat–Shamir knowledge soundness with grinding, with the extractor.** Let `F` be a knowledge
 state function of `V` with uniform challenges and local error `ε c` at each challenge node `c`
-(`bounded`), with `ε c * (2 ^ b c)⁻¹ ≤ e`, and let every path of `p` have at most `k` challenge
+(`bounded`), with `ε c * Pr[(g c).pass w] ≤ e`, and let every path of `p` have at most `k` challenge
 nodes. Let the decoder `decode` give, from a valid compiled output witness of an accepted run of
-`V.withGrinding b Nonce` on `tr`, a witness that satisfies `relOut` on the transcript without
-grinding (`hrel`). Then at every budget `Q` the Fiat–Shamir transform of `V.withGrinding b Nonce`
+`V.withGrinding g Nonce` on `tr`, a witness that satisfies `relOut` on the transcript without
+grinding (`hrel`). Then at every budget `Q` the Fiat–Shamir transform of `V.withGrinding g Nonce`
 meets the error `(Q + k) * e` with the extractor that decodes the output witness and runs `F`
 backwards along the transcript without grinding (`KnowledgeStateFunction.extractAlong_ofInserted`).
 Every keyed prover query counts toward `Q`. -/
 theorem Verifier.fiatShamir_knowledgeSoundnessWith_withGrinding [Nonempty world.State]
     {inputRelation : Set (StmtIn × WitIn)}
     (D : StmtIn → Extractor.OutputDecoder
-      (protocol := ProtocolSpec.narg (Path (p.withGrinding b Nonce))) (roles := plainRoles)
+      (protocol := ProtocolSpec.narg (Path (p.withGrinding g Nonce))) (roles := plainRoles)
       (ProverOut := ProverOut) (WitOut := WitOut) StmtOut DecodedWit)
     {W : StmtIn → Transcript p → Type}
     {relOut : (stmt : StmtIn) → (tr : Transcript p) → StmtOut → W stmt tr → Prop}
@@ -145,96 +153,100 @@ theorem Verifier.fiatShamir_knowledgeSoundnessWith_withGrinding [Nonempty world.
       (fun stmt wit => (stmt, wit) ∈ inputRelation)
       fun stmt tr w => V.validAcceptance world.impl stmt tr {t | relOut stmt tr t w})
     (bounded : F.LocallyBoundedOfNodes (challengeQueryImpl plainRoles p) ε)
-    (decode : ∀ stmt (tr : Transcript (p.withGrinding b Nonce)), WitOut ⟨tr.path, ()⟩ →
+    (decode : ∀ stmt (tr : Transcript (p.withGrinding g Nonce)), WitOut ⟨tr.path, ()⟩ →
       Option (W stmt (Transcript.dropGrinding tr)))
     (hrel : ∀ stmt tr t w,
-      (V.withGrinding b Nonce).validAcceptance world.impl stmt tr {out | out = t} →
+      (V.withGrinding g Nonce).validAcceptance world.impl stmt tr {out | out = t} →
       (t, w) ∈ outputRelation →
       ∃ d, decode stmt tr (FiatShamir.srReadOut D stmt tr.path t w) = some d ∧
         relOut stmt (Transcript.dropGrinding tr) t d)
-    (hcounts : ∀ key, counts (.inr (.inr key))) (hε : ∀ c, ε c * ((2 : ℝ≥0∞) ^ b c)⁻¹ ≤ e)
+    (hcounts : ∀ key, counts (.inr (.inr key)))
+    (hε : ∀ c, ε c * Pr{let w ← $ᵗ (g c).Word}[(g c).pass w = true] ≤ e)
     (hcount : ∀ path, (challengeNodesOn plainRoles p path).card ≤ k) (Q : ℕ) :
-    NARG.Verifier.knowledgeSoundnessWith (V.withGrinding b Nonce).fiatShamir
+    NARG.Verifier.knowledgeSoundnessWith (V.withGrinding g Nonce).fiatShamir
       (world.prod (.cached _)) counts inputRelation outputRelation Q D
-      ((F.ofInserted bounded (fun _ x => x.2) (fun _ x => decide (x.1 = 0))
-        ProtocolSpec.InsertBound.withGrinding_decide).srExtractor
+      ((F.ofInserted bounded (fun _ x => x.2) (fun c x => (g c).pass x.1)
+        ProtocolSpec.InsertBound.withGrinding).srExtractor
         (WitOut := fun _ path => WitOut ⟨path, ()⟩) decode).toNARG ((Q + k : ℕ) * e) := by
-  apply ((V.withGrinding b Nonce).fiatShamir_knowledgeSoundness_iff_sr world counts Q
+  apply ((V.withGrinding g Nonce).fiatShamir_knowledgeSoundness_iff_sr world counts Q
     inputRelation D _ _).mpr
   rw [SRExtractor.toSR_toNARG]
   have hs := Verifier.srKnowledgeSoundnessWith_of_rbrKnowledgeSoundness
-    (V := V.withGrinding b Nonce) (world := world) (inputRelation := inputRelation)
+    (V := V.withGrinding g Nonce) (world := world) (inputRelation := inputRelation)
     (outputRelation := outputRelation) (statement := FiatShamir.srClaim D)
     (witness := FiatShamir.srWitness D) (readWitness := FiatShamir.srReadOut D)
     (WitOut := fun _ path => WitOut ⟨path, ()⟩) _
-    (F.locallyBoundedOfNodes_ofInserted bounded _ _
-      ProtocolSpec.InsertBound.withGrinding_decide) decode hrel hcounts Q
-  exact (V.withGrinding b Nonce).srKnowledgeSoundnessWith_mono world counts hs le_rfl
+    (F.locallyBoundedOfNodes_ofInserted bounded _ _ ProtocolSpec.InsertBound.withGrinding) decode
+    hrel hcounts Q
+  exact (V.withGrinding g Nonce).srKnowledgeSoundnessWith_mono world counts hs le_rfl
     (srError_le_uniform (fun c => hε c.original)
       fun path => (card_challengeNodesOn_insertMessages path).trans_le (hcount _))
 
 /-- **Fiat–Shamir knowledge soundness with grinding.** Let `V` be round-by-round knowledge sound
 with uniform challenges and error `ε c` at each challenge node `c`, with
-`ε c * (2 ^ b c)⁻¹ ≤ e`, and let every path of `p` have at most `k` challenge nodes. Let the
+`ε c * Pr[(g c).pass w] ≤ e`, and let every path of `p` have at most `k` challenge nodes. Let the
 decoder `decode` give, from a valid compiled output witness of an accepted run of
-`V.withGrinding b Nonce` on `tr`, a witness that satisfies `relOut` on the transcript without
-grinding (`hrel`). Then the Fiat–Shamir transform of `V.withGrinding b Nonce` has one extractor
+`V.withGrinding g Nonce` on `tr`, a witness that satisfies `relOut` on the transcript without
+grinding (`hrel`). Then the Fiat–Shamir transform of `V.withGrinding g Nonce` has one extractor
 with error `(Q + k) * e` at every budget `Q`, when every keyed prover query counts. The extractor
 is that of `Verifier.fiatShamir_knowledgeSoundnessWith_withGrinding`: it decodes the output
 witness and runs the extractor of `V` backwards along the transcript without grinding. -/
 theorem Verifier.fiatShamir_knowledgeSoundness_withGrinding [Nonempty world.State]
     {inputRelation : Set (StmtIn × WitIn)}
     (D : StmtIn → Extractor.OutputDecoder
-      (protocol := ProtocolSpec.narg (Path (p.withGrinding b Nonce))) (roles := plainRoles)
+      (protocol := ProtocolSpec.narg (Path (p.withGrinding g Nonce))) (roles := plainRoles)
       (ProverOut := ProverOut) (WitOut := WitOut) StmtOut DecodedWit)
     {W : StmtIn → Transcript p → Type}
     {relOut : (stmt : StmtIn) → (tr : Transcript p) → StmtOut → W stmt tr → Prop}
     {ε : ChallengeNode plainRoles p → ℝ≥0∞} {k : ℕ} {e : ℝ≥0∞}
     (h : V.rbrKnowledgeSoundnessOfNodes world.impl (fun stmt wit => (stmt, wit) ∈ inputRelation)
       relOut (challengeQueryImpl plainRoles p) ε)
-    (decode : ∀ stmt (tr : Transcript (p.withGrinding b Nonce)), WitOut ⟨tr.path, ()⟩ →
+    (decode : ∀ stmt (tr : Transcript (p.withGrinding g Nonce)), WitOut ⟨tr.path, ()⟩ →
       Option (W stmt (Transcript.dropGrinding tr)))
     (hrel : ∀ stmt tr t w,
-      (V.withGrinding b Nonce).validAcceptance world.impl stmt tr {out | out = t} →
+      (V.withGrinding g Nonce).validAcceptance world.impl stmt tr {out | out = t} →
       (t, w) ∈ outputRelation →
       ∃ d, decode stmt tr (FiatShamir.srReadOut D stmt tr.path t w) = some d ∧
         relOut stmt (Transcript.dropGrinding tr) t d)
-    (hcounts : ∀ key, counts (.inr (.inr key))) (hε : ∀ c, ε c * ((2 : ℝ≥0∞) ^ b c)⁻¹ ≤ e)
+    (hcounts : ∀ key, counts (.inr (.inr key)))
+    (hε : ∀ c, ε c * Pr{let w ← $ᵗ (g c).Word}[(g c).pass w = true] ≤ e)
     (hcount : ∀ path, (challengeNodesOn plainRoles p path).card ≤ k) :
-    NARG.Verifier.knowledgeSoundness (V.withGrinding b Nonce).fiatShamir (world.prod (.cached _))
+    NARG.Verifier.knowledgeSoundness (V.withGrinding g Nonce).fiatShamir (world.prod (.cached _))
       counts inputRelation outputRelation D (fun q => (q + k : ℕ) * e) := by
   obtain ⟨F, bounded⟩ := h
   exact ⟨_, V.fiatShamir_knowledgeSoundnessWith_withGrinding world counts D F bounded decode hrel
     hcounts hε hcount⟩
 
-/-- **Fiat–Shamir knowledge soundness with grinding, minimum bit count.** With `ε c ≤ e` and at
-least `bits` bits at every challenge node of `p`, the extractor of
-`Verifier.fiatShamir_knowledgeSoundness_withGrinding` has error `(Q + k) * (e * (2 ^ bits)⁻¹)` at
-every budget `Q`, when every keyed prover query counts. -/
+/-- **Fiat–Shamir knowledge soundness with grinding, minimum bit count.** With `ε c ≤ e` and a
+pass probability `Pr[(g c).pass w]` of at most `(2 ^ bits)⁻¹` at every challenge node of `p`, the
+extractor of `Verifier.fiatShamir_knowledgeSoundness_withGrinding` has error
+`(Q + k) * (e * (2 ^ bits)⁻¹)` at every budget `Q`, when every keyed prover query counts. -/
 theorem Verifier.fiatShamir_knowledgeSoundness_withGrinding_of_le_bits [Nonempty world.State]
     {inputRelation : Set (StmtIn × WitIn)}
     (D : StmtIn → Extractor.OutputDecoder
-      (protocol := ProtocolSpec.narg (Path (p.withGrinding b Nonce))) (roles := plainRoles)
+      (protocol := ProtocolSpec.narg (Path (p.withGrinding g Nonce))) (roles := plainRoles)
       (ProverOut := ProverOut) (WitOut := WitOut) StmtOut DecodedWit)
     {W : StmtIn → Transcript p → Type}
     {relOut : (stmt : StmtIn) → (tr : Transcript p) → StmtOut → W stmt tr → Prop}
     {ε : ChallengeNode plainRoles p → ℝ≥0∞} {k bits : ℕ} {e : ℝ≥0∞}
     (h : V.rbrKnowledgeSoundnessOfNodes world.impl (fun stmt wit => (stmt, wit) ∈ inputRelation)
       relOut (challengeQueryImpl plainRoles p) ε)
-    (decode : ∀ stmt (tr : Transcript (p.withGrinding b Nonce)), WitOut ⟨tr.path, ()⟩ →
+    (decode : ∀ stmt (tr : Transcript (p.withGrinding g Nonce)), WitOut ⟨tr.path, ()⟩ →
       Option (W stmt (Transcript.dropGrinding tr)))
     (hrel : ∀ stmt tr t w,
-      (V.withGrinding b Nonce).validAcceptance world.impl stmt tr {out | out = t} →
+      (V.withGrinding g Nonce).validAcceptance world.impl stmt tr {out | out = t} →
       (t, w) ∈ outputRelation →
       ∃ d, decode stmt tr (FiatShamir.srReadOut D stmt tr.path t w) = some d ∧
         relOut stmt (Transcript.dropGrinding tr) t d)
-    (hcounts : ∀ key, counts (.inr (.inr key))) (hε : ∀ c, ε c ≤ e) (hb : ∀ c, bits ≤ b c)
+    (hcounts : ∀ key, counts (.inr (.inr key))) (hε : ∀ c, ε c ≤ e)
+    (hpass : ∀ c, Pr{let w ← $ᵗ (g c).Word}[(g c).pass w = true] ≤
+      ((2 : ℝ≥0∞) ^ bits)⁻¹)
     (hcount : ∀ path, (challengeNodesOn plainRoles p path).card ≤ k) :
-    NARG.Verifier.knowledgeSoundness (V.withGrinding b Nonce).fiatShamir (world.prod (.cached _))
+    NARG.Verifier.knowledgeSoundness (V.withGrinding g Nonce).fiatShamir (world.prod (.cached _))
       counts inputRelation outputRelation D
         (fun q => (q + k : ℕ) * (e * ((2 : ℝ≥0∞) ^ bits)⁻¹)) :=
   V.fiatShamir_knowledgeSoundness_withGrinding world counts D h decode hrel hcounts
-    (grindError_le hε hb) hcount
+    (fun c => mul_le_mul' (hε c) (hpass c)) hcount
 
 end Soundness
 
@@ -293,59 +305,66 @@ theorem prEvent_searchKeys_eq_none (ok : ∀ t, spec.Range t → Bool) :
 
 end SearchKeys
 
-variable {StmtIn : Type} {p : ProtocolSpec} {b : ChallengeNode plainRoles p → ℕ}
+variable {StmtIn : Type} {p : ProtocolSpec} {g : ChallengeNode plainRoles p → GrindingCheck}
   {Nonce : ChallengeNode plainRoles p → Type}
 
-/-- The proof-of-work word of a random-oracle answer at a key of the protocol with grinding is
-zero. -/
-def powPasses (key : StmtIn × ChallengeNode plainRoles (p.withGrinding b Nonce))
-    (u : keyedChallengeSpec StmtIn (p.withGrinding b Nonce) key) : Bool :=
-  decide ((cast (ChallengeNode.challengeSpec_withGrinding key.2) u).1 = 0)
+/-- The proof-of-work word of a random-oracle answer at a key of the protocol with grinding passes
+the test of the check at the challenge node of the key. -/
+def grindPasses (key : StmtIn × ChallengeNode plainRoles (p.withGrinding g Nonce))
+    (u : keyedChallengeSpec StmtIn (p.withGrinding g Nonce) key) : Bool :=
+  (g key.2.original).pass (cast (ChallengeNode.challengeSpec_withGrinding key.2) u).1
 
 /-- **The nonce search at one challenge node.** Try the nonces `nonces` in order at the challenge
-node `c` for the statement `stmt`, and stop at the first answer whose proof-of-work word is zero.
+node `c` for the statement `stmt`, and stop at the first answer whose proof-of-work word passes.
 The key of a nonce `n` is `(stmt, c.replaceInserted n)`: the same moves as `c` with `n` as the
 nonce right before the challenge. -/
-def searchNonce (stmt : StmtIn) (c : ChallengeNode plainRoles (p.withGrinding b Nonce))
+def searchNonce (stmt : StmtIn) (c : ChallengeNode plainRoles (p.withGrinding g Nonce))
     (nonces : List (Nonce c.original)) :
-    OracleComp (keyedChallengeSpec StmtIn (p.withGrinding b Nonce))
-      (Option ((key : StmtIn × ChallengeNode plainRoles (p.withGrinding b Nonce)) ×
-        keyedChallengeSpec StmtIn (p.withGrinding b Nonce) key)) :=
-  searchKeys powPasses (nonces.map fun n => (stmt, c.replaceInserted n))
+    OracleComp (keyedChallengeSpec StmtIn (p.withGrinding g Nonce))
+      (Option ((key : StmtIn × ChallengeNode plainRoles (p.withGrinding g Nonce)) ×
+        keyedChallengeSpec StmtIn (p.withGrinding g Nonce) key)) :=
+  searchKeys grindPasses (nonces.map fun n => (stmt, c.replaceInserted n))
 
 variable [∀ c, SampleableType (challengeSpec plainRoles p c)]
 
-/-- A fresh answer at a key fails the proof-of-work check with probability
-`1 - (2 ^ b c.original)⁻¹`, where `c` is the challenge node of the key. -/
-theorem prEvent_powPasses_eq_false
-    (key : StmtIn × ChallengeNode plainRoles (p.withGrinding b Nonce)) :
-    Pr{let u ← $ᵗ (keyedChallengeSpec StmtIn (p.withGrinding b Nonce) key)}[
-      powPasses key u = false] = 1 - ((2 : ℝ≥0∞) ^ b key.2.original)⁻¹ := by
-  refine (prEvent_uniformSample_cast (α := keyedChallengeSpec StmtIn (p.withGrinding b Nonce) key)
+/-- A fresh answer at a key fails the proof-of-work check with probability one minus the pass
+probability of the check `g c.original`, where `c` is the challenge node of the key. -/
+theorem prEvent_grindPasses_eq_false
+    (key : StmtIn × ChallengeNode plainRoles (p.withGrinding g Nonce)) :
+    Pr{let u ← $ᵗ (keyedChallengeSpec StmtIn (p.withGrinding g Nonce) key)}[
+      grindPasses key u = false] =
+      1 - Pr{let w ← $ᵗ (g key.2.original).Word}[(g key.2.original).pass w = true] := by
+  refine (prEvent_uniformSample_cast (α := keyedChallengeSpec StmtIn (p.withGrinding g Nonce) key)
     (ChallengeNode.challengeSpec_withGrinding key.2)
-    (fun y => decide (y.1 = 0) = false)).trans ?_
-  simp only [decide_eq_false_iff_not]
-  rw [prEvent_not_eq_one_sub, prEvent_powWord_eq_zero]
+    (fun y => (g key.2.original).pass y.1 = false)).trans ?_
+  simp only [← Bool.not_eq_true]
+  rw [prEvent_not_eq_one_sub, GrindingCheck.prEvent_pass_fst]
 
-variable [DecidableEq StmtIn] [DecidableEq (ChallengeNode plainRoles (p.withGrinding b Nonce))]
+variable [DecidableEq StmtIn] [DecidableEq (ChallengeNode plainRoles (p.withGrinding g Nonce))]
 
-/-- **The nonce search fails with probability `(1 - (2 ^ b)⁻¹) ^ T`.** Let `nonces` be `T`
-distinct nonces at the challenge node `c`, and let none of their keys be in the cache. Then the
-search finds no zero word with probability `(1 - (2 ^ b c.original)⁻¹) ^ T`. Each nonce gives a
-new key, and each new key gets a fresh uniform answer. -/
+/-- **The nonce search fails with probability `(1 - δ) ^ T`.** Let `nonces` be `T` distinct
+nonces at the challenge node `c`, and let none of their keys be in the cache. Then the search finds
+no passing word with probability `(1 - δ) ^ T`, where `δ` is the probability that a uniform word of
+the check `g c.original` passes. Each nonce gives a new key, and each new key gets a fresh uniform
+answer. For `GrindingCheck.powWord bits` the pass probability is `(2 ^ bits)⁻¹`. -/
 theorem prEvent_searchNonce_eq_none (stmt : StmtIn)
-    (c : ChallengeNode plainRoles (p.withGrinding b Nonce)) (nonces : List (Nonce c.original))
-    (hn : nonces.Nodup) (cache : (keyedChallengeSpec StmtIn (p.withGrinding b Nonce)).QueryCache)
+    (c : ChallengeNode plainRoles (p.withGrinding g Nonce)) (nonces : List (Nonce c.original))
+    (hn : nonces.Nodup) (cache : (keyedChallengeSpec StmtIn (p.withGrinding g Nonce)).QueryCache)
     (hfresh : ∀ n ∈ nonces, cache (stmt, c.replaceInserted n) = none) :
-    Pr{let r ← (simulateQ (keyedChallengeSpec StmtIn (p.withGrinding b Nonce)).randomOracle
+    Pr{let r ← (simulateQ (keyedChallengeSpec StmtIn (p.withGrinding g Nonce)).randomOracle
         (searchNonce stmt c nonces)).run cache}[r.1 = none] =
-      (1 - ((2 : ℝ≥0∞) ^ b c.original)⁻¹) ^ nonces.length := by
+      (1 - Pr{let w ← $ᵗ (g c.original).Word}[(g c.original).pass w = true]) ^
+        nonces.length := by
   rw [searchNonce, prEvent_searchKeys_eq_none _ _
     (hn.map fun _ _ h => c.replaceInserted_injective (congrArg Prod.snd h)) cache
     fun t ht => by
       obtain ⟨n, hn, rfl⟩ := List.mem_map.mp ht
       exact hfresh n hn]
-  simp [List.map_map, Function.comp_def, prEvent_powPasses_eq_false]
+  simp only [List.map_map, Function.comp_def, prEvent_grindPasses_eq_false]
+  rw [List.map_congr_left fun n _ =>
+      congrArg (fun c' => 1 - Pr{let w ← $ᵗ (g c').Word}[(g c').pass w = true])
+        (c.original_replaceInserted n),
+    List.map_const', List.prod_replicate]
 
 end FiatShamir
 
