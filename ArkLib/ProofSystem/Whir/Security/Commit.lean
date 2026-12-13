@@ -17,7 +17,9 @@ check, and the new oracle is not constrained by the relations of this file. So t
 round-by-round knowledge sound with error `0` for every input relation `rel`, with the output
 relation that forgets the new word.
 
-* `commit` keeps the prover's message as its state, and the extractor is the identity.
+* `commit` keeps the prover's state, and the extractor is the identity. The knowledge witness has
+  an arbitrary type `W`, so a relation can be about the statement alone (`W = Unit`) or about a
+  message with auxiliary evidence. The prover's state is the table of `2 ^ (k' + c')` entries.
 * `commitOverflow` sends the high part of the message in the clear and keeps the low part as its
   state. The output relation asks `rel` of the message that the output witness and the clear high
   part make up together, and the extractor appends the high part of the transcript to the output
@@ -45,8 +47,10 @@ relation that forgets the new word.
   `commitOverflow` it is `fun out w => rel (out.1.1, out.2.1) (Fin.append w out.1.2)`. The output
   statement is the input statement with the high part `out.1.2`.
 * **Leaf of the overflow stage.** The leaf is `fun _ tr w => Fin.append w tr.2.1`, built from the
-  clear message of the transcript. An identity leaf is impossible, since the output witness has
-  `2 ^ (k' + c')` coefficients and the input witness has `ℓ` more.
+  clear message of the transcript. Positive overflow, `0 < ℓ`, needs the clear high part to rebuild
+  the witness: the output witness has `2 ^ (k' + c')` coefficients and the input witness has `ℓ`
+  more, so an identity leaf cannot work. At `ℓ = 0` the same `Fin.append` also works. It appends
+  the empty high part.
 * **Errors.** The protocols have no challenge node, so every error function is the zero function.
 
 ## References
@@ -87,41 +91,37 @@ omit [Field F] in
 /-- A message is its low part followed by its high part. -/
 @[simp]
 theorem append_lowPart_highPart {n ℓ : ℕ} (m : Fin (n + ℓ) → F) :
-    Fin.append (lowPart m) (highPart m) = m := by
-  funext i
-  refine Fin.addCases (fun j => ?_) (fun j => ?_) i
-  · simp [lowPart]
-  · simp [highPart]
+    Fin.append (lowPart m) (highPart m) = m := Fin.append_castAdd_natAdd
 
 /-! ## The commit stage -/
 
 /-- **The state function of `commit`**: the bad-event state function with no bad event. It carries
-the witness back unchanged. The input relation `rel` holds at the witness, and the output relation
-`fun out w => rel (out.1, out.2.1) w` asks the same of the output witness at the statement and the
-old oracle data. -/
-def commitKnowledgeStateFunction {X : Type} {B : OracleBundle} (C' : EvaluableCode F c' ι')
-    (k' : ℕ) (rel : X × B.Data → (Fin (2 ^ (k' + c')) → F) → Prop) :
+the witness back unchanged. The witness type `W` is arbitrary: it can be the prover's message, a
+message paired with auxiliary evidence, or `Unit` for a relation on the statement alone. The input
+relation `rel` holds at the witness, and the output relation `fun out w => rel (out.1, out.2.1) w`
+asks the same of the output witness at the statement and the old oracle data. -/
+def commitKnowledgeStateFunction {X : Type} {B : OracleBundle} {W : Type}
+    (C' : EvaluableCode F c' ι') (k' : ℕ) (rel : X × B.Data → W → Prop) :
     (oracleVerifier (commit (B := B) C' k')).KnowledgeStateFunction
-      (W := fun _ _ => Fin (2 ^ (k' + c')) → F) rel (fun _ _ out w => rel (out.1, out.2.1) w) :=
+      (W := fun _ _ => W) rel (fun _ _ out w => rel (out.1, out.2.1) w) :=
   badEventsKnowledgeStateFunction (commit (B := B) C' k') rel
     (fun out w => rel (out.1, out.2.1) w) (fun _ => .oracle fun _ => .done) (fun _ _ w => w)
     (fun _ _ _ _ h => Or.inl h)
 
 /-- **The extractor of `commit`** is the identity: along every transcript it returns the output
 witness. -/
-theorem commitKnowledgeStateFunction_extractAlong {X : Type} {B : OracleBundle}
-    (C' : EvaluableCode F c' ι') (k' : ℕ) (rel : X × B.Data → (Fin (2 ^ (k' + c')) → F) → Prop)
-    (x : X × B.Data) (tr : OracleTranscript (commitSpec F ι' k'))
-    (w : Fin (2 ^ (k' + c')) → F) :
+theorem commitKnowledgeStateFunction_extractAlong {X : Type} {B : OracleBundle} {W : Type}
+    (C' : EvaluableCode F c' ι') (k' : ℕ) (rel : X × B.Data → W → Prop)
+    (x : X × B.Data) (tr : OracleTranscript (commitSpec F ι' k')) (w : W) :
     (commitKnowledgeStateFunction C' k' rel).extractAlong x tr w = some w := by
   unfold commitKnowledgeStateFunction
   rw [badEventsKnowledgeStateFunction_extractAlong]
 
-/-- **Round-by-round knowledge soundness of `commit`**, from any relation `rel` to the relation
-`fun out w => rel (out.1, out.2.1) w`, with the uniform sampler and error `0`. The stage has no
-challenge and no check, and the extractor is the identity. -/
-theorem commit_rbrKnowledgeSoundness {X : Type} {B : OracleBundle} (C' : EvaluableCode F c' ι')
-    (k' : ℕ) (rel : X × B.Data → (Fin (2 ^ (k' + c')) → F) → Prop) :
+/-- **Round-by-round knowledge soundness of `commit`**, from any relation `rel` on any witness
+type `W` to the relation `fun out w => rel (out.1, out.2.1) w`, with the uniform sampler and error
+`0`. The stage has no challenge and no check, and the extractor is the identity. -/
+theorem commit_rbrKnowledgeSoundness {X : Type} {B : OracleBundle} {W : Type}
+    (C' : EvaluableCode F c' ι') (k' : ℕ) (rel : X × B.Data → W → Prop) :
     (oracleVerifier (commit (B := B) C' k')).rbrKnowledgeSoundnessOfNodes rel
       (fun _ _ out w => rel (out.1, out.2.1) w) ⟨uniformDraw (commitSpec F ι' k')⟩
       (fun _ => 0) := by
