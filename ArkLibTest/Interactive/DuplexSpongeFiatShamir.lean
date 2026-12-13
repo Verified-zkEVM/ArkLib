@@ -19,7 +19,7 @@ private instance : SpongeSize UInt8 where
 
 private abbrev Word := Vector UInt8 1
 
-private def echoProtocol (len : Nat) : Protocol :=
+private def echoProtocol (len : Nat) : ProtocolSpec :=
   .message (Vector UInt8 len) fun _ =>
     .challenge (Vector UInt8 len) (.message (Vector UInt8 len) fun _ => .done)
 
@@ -91,7 +91,7 @@ private def runProver :=
   (simulateQ (privateImpl + publicImpl) (compiled.prover () ())).run #[]
 
 private def runVerifier (proof : DuplexSponge.Proof UInt8 2 protocol) :=
-  let tr : Transcript (Protocol.narg _) := ⟨proof, ()⟩
+  let tr : Transcript (ProtocolSpec.narg _) := ⟨proof, ()⟩
   (simulateQ publicImpl (compiled.verifier.verify () tr).run).run #[]
 
 -- The compiler's explicit source lift keeps private and ambient queries out of all public
@@ -124,7 +124,7 @@ run_cmd do
 
 /-! The prover and verifier both process a trailing verifier message. -/
 
-private def trailingProtocol : Protocol := .message Word fun _ => .challenge Word .done
+private def trailingProtocol : ProtocolSpec := .message Word fun _ => .challenge Word .done
 
 private def trailingCodec : DuplexSponge.Codec trailingProtocol UInt8 where
   messageSize _ := 1
@@ -172,7 +172,7 @@ private def trailingCompiled :=
     2 (liftM (ambient.query ()))
 
 private def runTrailingVerifier (proof : DuplexSponge.Proof UInt8 2 trailingProtocol) :=
-  let tr : Transcript (Protocol.narg _) := ⟨proof, ()⟩
+  let tr : Transcript (ProtocolSpec.narg _) := ⟨proof, ()⟩
   (simulateQ publicImpl
     (trailingCompiled.verifier.verify () tr).run).run #[]
 
@@ -191,7 +191,7 @@ run_cmd do
 
 /-! When the first move is a verifier message, the prover squeezes it immediately after salting. -/
 
-private def leadingProtocol : Protocol := .challenge Word (.message Word fun _ => .done)
+private def leadingProtocol : ProtocolSpec := .challenge Word (.message Word fun _ => .done)
 
 private def leadingCodec : DuplexSponge.Codec leadingProtocol UInt8 where
   messageSize _ := 1
@@ -239,7 +239,7 @@ private def leadingCompiled :=
     2 (liftM (ambient.query ()))
 
 private def runLeadingVerifier (proof : DuplexSponge.Proof UInt8 2 leadingProtocol) :=
-  let tr : Transcript (Protocol.narg _) := ⟨proof, ()⟩
+  let tr : Transcript (ProtocolSpec.narg _) := ⟨proof, ()⟩
   (simulateQ publicImpl
     (leadingCompiled.verifier.verify () tr).run).run #[]
 
@@ -258,11 +258,11 @@ run_cmd do
 
 /-! The first prover message selects whether the reduction has a final verifier message. -/
 
-private def branchingTail : Bool → Protocol
+private def branchingTail : Bool → ProtocolSpec
   | false => .done
   | true => .challenge Word .done
 
-private def branchingProtocol : Protocol := .message Bool branchingTail
+private def branchingProtocol : ProtocolSpec := .message Bool branchingTail
 
 private def branchWord (b : Bool) : Word := #v[if b then 13 else 12]
 
@@ -356,7 +356,7 @@ run_cmd do
       let result ← finish
       pure (proof, result)
     let ((proof, proverOut), proverTrace) := (simulateQ (privateImpl + publicImpl) program).run #[]
-    let tr : Transcript (Protocol.narg _) := ⟨proof, ()⟩
+    let tr : Transcript (ProtocolSpec.narg _) := ⟨proof, ()⟩
     let (verified, verifierTrace) :=
       (simulateQ publicImpl (branchingCompiled.verifier.verify () tr).run).run #[]
     let word : Word := if branch then #v[14] else #v[0]
@@ -411,7 +411,7 @@ run_cmd do
     let (out, proverTrace) :=
       (simulateQ (widePrivateImpl + widePublicImpl) (wideCompiled.prover stmt ())).run #[]
     let proof := out.1
-    let tr : Transcript (Protocol.narg _) := ⟨proof, ()⟩
+    let tr : Transcript (ProtocolSpec.narg _) := ⟨proof, ()⟩
     let (accepted, verifierTrace) :=
       (simulateQ widePublicImpl (wideCompiled.verifier.verify stmt tr).run).run #[]
     let capacity : UInt8 := if stmt then 1 else 0

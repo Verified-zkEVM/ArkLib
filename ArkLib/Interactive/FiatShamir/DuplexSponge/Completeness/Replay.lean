@@ -38,14 +38,14 @@ namespace Interactive.DuplexSponge
 
 open Interaction PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec
 
-variable {ι StmtIn U : Type} {ambient : OracleSpec ι} {protocol : Protocol}
+variable {ι StmtIn U : Type} {ambient : OracleSpec ι} {protocol : ProtocolSpec}
   [SpongeUnit U] [SpongeSize U]
 
 /-- The deterministic verifier message at a node. Replay the absorbs and squeezes along its
 prefix, then decode the squeeze at the node. -/
 def fixedChallenge
     (p : QueryImpl (forwardPermutationOracle (CanonicalSpongeState U)) Id) :
-    (protocol : Protocol) → Codec protocol U → CanonicalDuplexSponge U →
+    (protocol : ProtocolSpec) → Codec protocol U → CanonicalDuplexSponge U →
       (q : ChallengeNode plainRoles protocol) → challengeSpec plainRoles protocol q
   | .pure _, _, _, ⟨q, _⟩ => q.elim
   | .liftBind (.message _) _, _, _, ⟨.inl _, h⟩ => nomatch h
@@ -151,7 +151,7 @@ variable [SpongeUnit U]
 answers, leaving all source queries in the oracle computation. -/
 def runProverTranscript (forward : QueryImpl (forwardPermutationOracle
     (CanonicalSpongeState U)) Id) :
-    (protocol : Protocol) → (codec : Codec protocol U) →
+    (protocol : ProtocolSpec) → (codec : Codec protocol U) →
     (prover : ProverStrategy (unifSpec + ambient) protocol (fun _ => Out)) →
     (sponge : CanonicalDuplexSponge U) →
     OracleComp (unifSpec + ambient) (Interactive.Transcript protocol × Out)
@@ -179,7 +179,7 @@ same terminal output. -/
 theorem simulateQ_runProverSponge_eq_map
     (impl : QueryImpl (unifSpec + ambient) m)
     (f : QueryImpl (duplexSpongeOracle StmtIn U) Id) :
-    (protocol : Protocol) → (codec : Codec protocol U) →
+    (protocol : ProtocolSpec) → (codec : Codec protocol U) →
     (prover : ProverStrategy (unifSpec + ambient) protocol (fun _ => Out)) →
     (sponge : CanonicalDuplexSponge U) →
     simulateQ (fixedSpongeImpl impl f) (runProverSponge protocol codec prover sponge) =
@@ -210,7 +210,7 @@ theorem simulateQ_runProverSponge_eq_map
 message in the honest transcript. Source queries may choose any response in their support. -/
 theorem completeSponge_eq_of_mem_support_runProverTranscript
     (forward : QueryImpl (forwardPermutationOracle (CanonicalSpongeState U)) Id) :
-    (protocol : Protocol) → (codec : Codec protocol U) →
+    (protocol : ProtocolSpec) → (codec : Codec protocol U) →
     (prover : ProverStrategy (unifSpec + ambient) protocol (fun _ => Out)) →
     (sponge : CanonicalDuplexSponge U) →
     {obs : Interactive.Transcript protocol × Out} →
@@ -247,7 +247,7 @@ theorem completeSponge_eq_of_mem_support_runProverTranscript
 
 private theorem run_fixedChallenge_bind {α : Type}
     (forward : QueryImpl (forwardPermutationOracle (CanonicalSpongeState U)) Id) :
-    (protocol : Protocol) → (codec : Codec protocol U) →
+    (protocol : ProtocolSpec) → (codec : Codec protocol U) →
     (prover : ProverStrategy (unifSpec + ambient) protocol (fun _ => Out)) →
     (sponge : CanonicalDuplexSponge U) →
     (g : Interactive.Transcript protocol × Out → OracleComp (unifSpec + ambient) α) →
@@ -282,7 +282,7 @@ private theorem run_fixedChallenge_bind {α : Type}
 deterministic verifier-message sampler derived from the sponge. -/
 theorem runProverTranscript_eq_run_fixedChallenge
     (forward : QueryImpl (forwardPermutationOracle (CanonicalSpongeState U)) Id)
-    (protocol : Protocol) (codec : Codec protocol U)
+    (protocol : ProtocolSpec) (codec : Codec protocol U)
     (prover : ProverStrategy (unifSpec + ambient) protocol (fun _ => Out))
     (sponge : CanonicalDuplexSponge U) :
     runProverTranscript forward protocol codec prover sponge =
@@ -298,7 +298,7 @@ theorem runProverTranscript_eq_run_fixedChallenge
 
 /-- Interpreting the source verifier messages with a fixed sponge gives the replay transcript,
 followed by the source verifier in the same ambient computation. -/
-theorem simulateQ_runOutcome_fixedChallenge {protocol : Protocol} {WitIn StmtOut WitOut : Type}
+theorem simulateQ_runOutcome_fixedChallenge {protocol : ProtocolSpec} {WitIn StmtOut WitOut : Type}
     {δ : Nat} (f : DuplexSpongeOracleFamily StmtIn U) (codec : Codec protocol U)
     (R : Interactive.Reduction ambient protocol StmtIn WitIn StmtOut WitOut)
     (stmt : StmtIn) (wit : WitIn) (salt : Vector U δ) :

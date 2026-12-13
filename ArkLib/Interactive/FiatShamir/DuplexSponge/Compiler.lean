@@ -39,10 +39,10 @@ namespace Interactive.DuplexSponge
 open Interaction PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec
 
 /-- The salt and prover-message path sent as one non-interactive proof. -/
-abbrev Proof (U : Type) (δ : Nat) (protocol : Protocol) := Vector U δ × Path protocol
+abbrev Proof (U : Type) (δ : Nat) (protocol : ProtocolSpec) := Vector U δ × Path protocol
 
 variable {ι StmtIn U : Type} {ambient : OracleSpec ι}
-  {protocol : Protocol} [SpongeUnit U] [SpongeSize U]
+  {protocol : ProtocolSpec} [SpongeUnit U] [SpongeSize U]
   {StmtOut WitOut : Type}
 
 /-- Embed the source prover's private coins and ambient queries in the first two oracle slots.
@@ -64,7 +64,7 @@ def liftForwardPermutation {α : Type}
     (.inr (.inr (.inr (.inl q))))⟩ : QueryImpl _ _) p
 
 /-- Traverse every move of the source prover's chosen path and compute its terminal output. -/
-def runProverSponge {Out : Type} : (protocol : Protocol) →
+def runProverSponge {Out : Type} : (protocol : ProtocolSpec) →
     (codec : Codec protocol U) →
     (prover : ProverStrategy (unifSpec + ambient) protocol (fun _ => Out)) →
     (sponge : CanonicalDuplexSponge U) →
@@ -106,7 +106,7 @@ def Verifier.duplexSpongeFiatShamirForward (V : Verifier ambient protocol StmtIn
     NARG.Verifier (ambient + duplexSpongeForwardOracle StmtIn U)
       StmtIn (Proof U δ protocol) StmtOut where
   verify stmt proof := OptionT.mk do
-    let payload := Protocol.narg.pathEquiv proof.path
+    let payload := ProtocolSpec.narg.pathEquiv proof.path
     let route := QueryImpl.id' (ambient + duplexSpongeForwardOracle StmtIn U)
     let (view, _) ← simulateQ route.restrictRight
       (completeFromStart protocol codec stmt payload.1 payload.2)

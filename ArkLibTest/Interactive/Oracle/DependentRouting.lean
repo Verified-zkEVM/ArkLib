@@ -51,13 +51,13 @@ abbrev inputSlot (_ : Unit) : OracleBundle := OracleBundle.of Nat natInterface
 def inputFamily : OracleBundle := OracleBundle.indexed inputSlot
 
 /-- The prefix has no rounds. -/
-abbrev done : OracleProtocol := .pure ⟨⟩
+abbrev done : OracleProtocolSpec := .pure ⟨⟩
 
 /-- The suffix receives one public Boolean from the prover. -/
-abbrev suffix : OracleProtocol := .liftBind (.message Bool) (fun _ => .pure ⟨⟩)
+abbrev suffix : OracleProtocolSpec := .liftBind (.message Bool) (fun _ => .pure ⟨⟩)
 
 /-- The composed protocol. -/
-abbrev combined : OracleProtocol := done.append (fun _ => suffix)
+abbrev combined : OracleProtocolSpec := done.append (fun _ => suffix)
 
 /-- The statement of a branch: `Unit` after `true`, a natural number after `false`. -/
 def branchStmt : Bool → Type

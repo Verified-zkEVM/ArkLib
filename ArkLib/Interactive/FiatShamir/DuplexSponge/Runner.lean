@@ -26,7 +26,7 @@ variable {U : Type} [SpongeUnit U] [SpongeSize U]
 
 /-- Complete a proof path with duplex-sponge challenges, carrying the exact sponge state
 and cursors through every interaction node. -/
-def completeSponge : (protocol : Protocol) → (codec : Codec protocol U) →
+def completeSponge : (protocol : ProtocolSpec) → (codec : Codec protocol U) →
     (path : Path protocol) → (sponge : CanonicalDuplexSponge U) →
     OracleComp (forwardPermutationOracle (CanonicalSpongeState U))
       (TranscriptAt plainRoles protocol path × CanonicalDuplexSponge U)
@@ -44,7 +44,7 @@ def completeSponge : (protocol : Protocol) → (codec : Codec protocol U) →
     pure (⟨⟨challenge, view.1⟩, congrArg (Sigma.mk ()) view.2⟩, final)
 
 /-- Initialize from the statement hash, absorb the proof salt, then complete the path. -/
-def completeFromStart {StmtIn : Type} {δ : Nat} (protocol : Protocol)
+def completeFromStart {StmtIn : Type} {δ : Nat} (protocol : ProtocolSpec)
     (codec : Codec protocol U) (stmt : StmtIn) (salt : Vector U δ)
     (path : Path protocol) :
     OracleComp (duplexSpongeForwardOracle StmtIn U)

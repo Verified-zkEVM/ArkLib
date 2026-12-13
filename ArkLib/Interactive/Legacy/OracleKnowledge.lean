@@ -42,7 +42,7 @@ noncomputable section
 namespace Interactive.Legacy
 
 open Interaction
-open PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec ProtocolSpec
+open PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec _root_.ProtocolSpec
 open MeasureTheory
 open scoped ENNReal NNReal
 
@@ -50,7 +50,7 @@ open scoped ENNReal NNReal
 
 section LoggedProver
 
-variable {n : ℕ} {pSpec : ProtocolSpec n} [Oₘ : ∀ i, OracleInterface (pSpec.Message i)]
+variable {n : ℕ} {pSpec : _root_.ProtocolSpec n} [Oₘ : ∀ i, OracleInterface (pSpec.Message i)]
   {ι : Type} {oSpec : OracleSpec ι} {σ : Type}
 
 /-- **Logged prover phase on the oracle tree.** For every starting state, the decoded logged
@@ -91,7 +91,7 @@ theorem runEq_ambientLogged_oracleProver (impl : QueryImpl oSpec (StateT σ Prob
 
 end LoggedProver
 
-variable {n : ℕ} {pSpec : ProtocolSpec n} [Oₘ : ∀ i, OracleInterface (pSpec.Message i)]
+variable {n : ℕ} {pSpec : _root_.ProtocolSpec n} [Oₘ : ∀ i, OracleInterface (pSpec.Message i)]
   {StmtIn WitIn StmtOut WitOut : Type}
   {ιₛᵢ : Type} {OStmtIn : ιₛᵢ → Type} [Oₛᵢ : ∀ i, OracleInterface (OStmtIn i)]
   {ιₛₒ : Type} {OStmtOut : ιₛₒ → Type} [Oₛₒ : ∀ i, OracleInterface (OStmtOut i)]
@@ -108,7 +108,7 @@ def liftOracleExtractor
       (StmtIn × ∀ i, OStmtIn i) WitIn WitOut pSpec) :
     Interactive.Extractor.OracleStraightLine (oracleProtocol pSpec)
       (StmtIn × ∀ i, OStmtIn i) WitIn (fun _ => WitOut) :=
-  fun stmt tr w => OptionT.mk (simulateQ OracleProtocol.coinsOfPlain
+  fun stmt tr w => OptionT.mk (simulateQ OracleProtocolSpec.coinsOfPlain
     (E stmt w (oracleDecode pSpec tr) [] []).run)
 
 /-- The legacy view of an interaction-layer straight-line extractor on the oracle tree. It ignores
@@ -133,7 +133,7 @@ omit Oₛᵢ Oₛₒ in
     (impl := QueryImpl.id' unifSpec), simulateQ_id']
   · rfl
   · intro q
-    change simulateQ OracleProtocol.coinsOfPlain (liftM (unifSpec.query q)) = _
+    change simulateQ OracleProtocolSpec.coinsOfPlain (liftM (unifSpec.query q)) = _
     rw [OracleComp.liftM_eq_liftM_liftM, OracleQuery.liftM_add_left_query, simulateQ_spec_query]
     rfl
 
@@ -176,7 +176,7 @@ theorem oracleExtractionGame_embed (world : StatefulOracle unifSpec emptySpec0)
         ((fun z => z.1.2.2.map fun t => ((stmt, oStmt), z.2, t, z.1.2.1.2)) <$>
           (embedOracleVerifier V).extractionGame Interactive.Extractor.OutputReader.ofPair
             (liftOracleExtractor E) (stmt, oStmt)
-            (Generic.ProverStrategy.simulate OracleProtocol.coinsOfPlain adv)) =ᵈ
+            (Generic.ProverStrategy.simulate OracleProtocolSpec.coinsOfPlain adv)) =ᵈ
       (world.withImports.prod (.ofStateless (oracleChallengeImpl chImpl))).experiment
         (liftComp (((fun z => ((oracleDecode pSpec z.1.1, z.1.2.1), z.2)) <$> ambientLogged
           (Interaction.TwoParty.Lens.run (oracleProtocol pSpec)
@@ -210,7 +210,7 @@ theorem oracleExtractionGame_embed (world : StatefulOracle unifSpec emptySpec0)
         (simulateQ (QueryImpl.add
           (⟨fun q => simulateQ ⟨fun t => liftM
             ((unifSpec + challengeSpec oracleRoles (oracleProtocol pSpec)).query (.inl t))⟩
-            (OracleProtocol.coinsOfPlain q)⟩ :
+            (OracleProtocolSpec.coinsOfPlain q)⟩ :
             QueryImpl CoinWorld
               (OracleComp (unifSpec + challengeSpec oracleRoles (oracleProtocol pSpec))))
           (⟨fun c => liftM ((unifSpec + challengeSpec oracleRoles (oracleProtocol pSpec)).query
@@ -221,7 +221,7 @@ theorem oracleExtractionGame_embed (world : StatefulOracle unifSpec emptySpec0)
     intro α x
     refine QueryImpl.simulateQ_simulateQ_eq_of_apply ?_ x
     rintro ((q | q) | c)
-    · simp [QueryImpl.add_apply_eq, OracleProtocol.coinsOfPlain]
+    · simp [QueryImpl.add_apply_eq, OracleProtocolSpec.coinsOfPlain]
     · exact PEmpty.elim q
     · simp [QueryImpl.add_apply_eq]
   have hcoins : ∀ {α : Type} (x : ProbComp α),
@@ -248,9 +248,9 @@ theorem oracleExtractionGame_embed (world : StatefulOracle unifSpec emptySpec0)
   -- The extraction game with the output reader `ofPair` runs the extractor on every accepted run.
   have hgame : (embedOracleVerifier V).extractionGame Interactive.Extractor.OutputReader.ofPair
       (liftOracleExtractor E) (stmt, oStmt)
-        (Generic.ProverStrategy.simulate OracleProtocol.coinsOfPlain adv) =
+        (Generic.ProverStrategy.simulate OracleProtocolSpec.coinsOfPlain adv) =
       (embedOracleVerifier V).run stmt oStmt
-          (Generic.ProverStrategy.simulate OracleProtocol.coinsOfPlain adv) >>= fun obs =>
+          (Generic.ProverStrategy.simulate OracleProtocolSpec.coinsOfPlain adv) >>= fun obs =>
         Prod.mk obs <$> (match obs.2.2 with
           | none => pure none
           | some _ => liftComp (liftOracleExtractor E (stmt, oStmt) obs.1 obs.2.1.2).run
@@ -272,7 +272,7 @@ theorem oracleExtractionGame_embed (world : StatefulOracle unifSpec emptySpec0)
           oracleChallengeImpl chImpl)
         (liftComp (combinedExtractor E (stmt, oStmt) out.2 (oracleDecode pSpec tr) log₁ log₂).run
           (CoinWorld + challengeSpec oracleRoles (oracleProtocol pSpec))) =
-      simulateQ OracleProtocol.coinsOfPlain
+      simulateQ OracleProtocolSpec.coinsOfPlain
         (E (stmt, oStmt) out.2 (oracleDecode pSpec tr) [] []).run := by
     intro log₁ log₂
     rw [QueryImpl.simulateQ_liftComp_left_eq_of_apply _
@@ -297,7 +297,7 @@ theorem oracleExtractionGame_embed (world : StatefulOracle unifSpec emptySpec0)
 /-- Decode a legacy oracle prover's output on an oracle tree. Validity and extraction use the same
 output witness. -/
 def knowledgeOutputDecoderOn {J T WOut : Type} {B : J → Type}
-    (protocol : OracleProtocol) :
+    (protocol : OracleProtocolSpec) :
     Interactive.Extractor.OutputDecoder (roles := oracleRoles) (protocol := protocol)
       (ProverOut := fun _ => (T × (∀ j, B j)) × WOut) (WitOut := fun _ => WOut)
       (T × ∀ j, B j) WOut where
@@ -325,7 +325,7 @@ theorem prEvent_legacy_oracleKnowledge {Aux : Type}
       (fun _ => (StmtOut × (∀ i, OStmtOut i)) × WitOut))
     (hadv : toPlainFrom .focal 0 n (Nat.zero_add n) adv = embedProver P (stmt, oStmt) aux) :
     Pr{let r ← OptionT.mk ((world.withImports.prod
-          (.ofStateless (ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))).experiment
+          (.ofStateless (_root_.ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))).experiment
         (liftComp (ambientLogged (P.run (stmt, oStmt) aux) >>=
           knowledgeTail [pSpec.Challenge]ₒ (V.toVerifier.liftOracles (targetSpec := CoinWorld))
             (combinedExtractor E) (stmt, oStmt)) _))}[
@@ -334,31 +334,31 @@ theorem prEvent_legacy_oracleKnowledge {Aux : Type}
         (fun _ => (StmtOut × (∀ i, OStmtOut i)) × WitOut)
         (StmtOut × (∀ i, OStmtOut i)) × Option WitIn) := ⊤
       𝒟[(StatefulOracle.ofStateless
-          (oracleChallengeImpl ProtocolSpec.challengeQueryImpl)).experiment
+          (oracleChallengeImpl _root_.ProtocolSpec.challengeQueryImpl)).experiment
         ((embedOracleVerifier V).extractionGame Interactive.Extractor.OutputReader.ofPair
           (liftOracleExtractor E) (stmt, oStmt)
-          (Generic.ProverStrategy.simulate OracleProtocol.coinsOfPlain adv))]
+          (Generic.ProverStrategy.simulate OracleProtocolSpec.coinsOfPlain adv))]
         {z | (knowledgeOutputDecoderOn (oracleProtocol pSpec)).judgement.valid relOut z.1 ∧
           ∀ wit ∈ z.2, ((stmt, oStmt), wit) ∉ relIn} := by
   let : MeasurableSpace (Outcome oracleRoles (oracleProtocol pSpec)
     (fun _ => (StmtOut × (∀ i, OStmtOut i)) × WitOut) (StmtOut × (∀ i, OStmtOut i)) ×
       Option WitIn) := ⊤
   have hprover := runEq_ambientLogged_oracleProver world.withImports.impl
-    ProtocolSpec.challengeQueryImpl adv
+    _root_.ProtocolSpec.challengeQueryImpl adv
   rw [hadv] at hprover
   have hrun :
       (StatefulOracle.ofStateless
-        (oracleChallengeImpl ProtocolSpec.challengeQueryImpl)).experiment
+        (oracleChallengeImpl _root_.ProtocolSpec.challengeQueryImpl)).experiment
       ((fun z => z.1.2.2.map fun t => ((stmt, oStmt), z.2, t, z.1.2.1.2)) <$>
         (embedOracleVerifier V).extractionGame Interactive.Extractor.OutputReader.ofPair
           (liftOracleExtractor E) (stmt, oStmt)
-          (Generic.ProverStrategy.simulate OracleProtocol.coinsOfPlain adv)) =ᵈ
+          (Generic.ProverStrategy.simulate OracleProtocolSpec.coinsOfPlain adv)) =ᵈ
       (world.withImports.prod
-        (.ofStateless (ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))).experiment
+        (.ofStateless (_root_.ProtocolSpec.challengeQueryImpl (pSpec := pSpec)))).experiment
         (liftComp (ambientLogged (P.run (stmt, oStmt) aux) >>=
           knowledgeTail [pSpec.Challenge]ₒ (V.toVerifier.liftOracles (targetSpec := CoinWorld))
             (combinedExtractor E) (stmt, oStmt)) _) := by
-    refine (oracleExtractionGame_embed world ProtocolSpec.challengeQueryImpl V E stmt oStmt
+    refine (oracleExtractionGame_embed world _root_.ProtocolSpec.challengeQueryImpl V E stmt oStmt
       adv).trans ?_
     refine experiment_prod_ofStateless_evalDistEq world.withImports _ _ ?_
     exact RunEq.bind (fun st => (hprover st).trans
@@ -394,7 +394,7 @@ theorem oracleKnowledgeSoundnessWith_iff (world : StatefulOracle unifSpec emptyS
       WitIn WitOut pSpec)
     (ε : ℝ≥0) :
     (embedOracleVerifier V).classicalKnowledgeSoundnessWith
-      (.ofStateless (oracleChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec))))
+      (.ofStateless (oracleChallengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec := pSpec))))
       relIn relOut (knowledgeOutputDecoderOn (oracleProtocol pSpec)) (liftOracleExtractor E) ε ↔
       (V.toVerifier.liftOracles (targetSpec := CoinWorld)).knowledgeSoundnessWith
         world.init world.withImports.impl relIn relOut (combinedExtractor E) ε := by
@@ -409,13 +409,13 @@ theorem oracleKnowledgeSoundnessWith_iff (world : StatefulOracle unifSpec emptyS
       aux P (embedOracleProver P stmt.1 stmt.2 aux)
       (toPlainFrom_embedOracleProver P stmt.1 stmt.2 aux)
     rw [StatefulOracle.experiment_prod_ofStateless] at hp
-    exact le_of_eq_of_le hp (h stmt (Generic.ProverStrategy.simulate OracleProtocol.coinsOfPlain
+    exact le_of_eq_of_le hp (h stmt (Generic.ProverStrategy.simulate OracleProtocolSpec.coinsOfPlain
       (embedOracleProver P stmt.1 stmt.2 aux))).2.2
   · intro h stmt adv
     have hm := Interactive.OracleVerifier.classicalStraightLine_marginal
       (ProverOut := fun _ => (StmtOut × (∀ i, OStmtOut i)) × WitOut) (WitOut := fun _ => WitOut)
       WitIn (embedOracleVerifier V)
-      (.ofStateless (oracleChallengeImpl ProtocolSpec.challengeQueryImpl))
+      (.ofStateless (oracleChallengeImpl _root_.ProtocolSpec.challengeQueryImpl))
       Interactive.Extractor.OutputReader.ofPair (liftOracleExtractor E) stmt adv
     refine ⟨hm, le_rfl, ?_⟩
     let adv' : Interactive.OracleProverStrategy CoinWorld (oracleProtocol pSpec)
@@ -428,7 +428,7 @@ theorem oracleKnowledgeSoundnessWith_iff (world : StatefulOracle unifSpec emptyS
       (translate (toPlainFrom .focal 0 n (Nat.zero_add n) adv')) adv'
       (embedProver_translate (toPlainFrom .focal 0 n (Nat.zero_add n) adv') (stmt.1, stmt.2)).symm
     rw [StatefulOracle.experiment_prod_ofStateless] at hp
-    simp only [adv', OracleProtocol.simulate_coinsOfPlain_simulate_ofLift] at hp
+    simp only [adv', OracleProtocolSpec.simulate_coinsOfPlain_simulate_ofLift] at hp
     exact le_of_eq_of_le hp.symm h'
 
 /-- **Existential knowledge-soundness transfer for oracle verifiers.** The embedded oracle
@@ -441,7 +441,7 @@ theorem oracleKnowledgeSoundness_iff (world : StatefulOracle unifSpec emptySpec0
     (relIn : Set ((StmtIn × ∀ i, OStmtIn i) × WitIn))
     (relOut : Set ((StmtOut × ∀ i, OStmtOut i) × WitOut)) (ε : ℝ≥0) :
     (embedOracleVerifier V).classicalKnowledgeSoundness
-      (.ofStateless (oracleChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec))))
+      (.ofStateless (oracleChallengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec := pSpec))))
       relIn relOut (knowledgeOutputDecoderOn (oracleProtocol pSpec)) ε ↔
       ∃ E : _root_.Extractor.StraightlineWithCoins emptySpec0 (StmtIn × ∀ i, OStmtIn i) WitIn
         WitOut pSpec, (V.toVerifier.liftOracles (targetSpec := CoinWorld)).knowledgeSoundnessWith
@@ -469,7 +469,7 @@ theorem oracleKnowledgeSoundnessWith_of_legacy (world : StatefulOracle unifSpec 
     (ε : ℝ≥0)
     (h : V.knowledgeSoundnessWith world.init world.impl relIn relOut E ε) :
     (embedOracleVerifier V).classicalKnowledgeSoundnessWith
-      (.ofStateless (oracleChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec))))
+      (.ofStateless (oracleChallengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec := pSpec))))
       relIn relOut (knowledgeOutputDecoderOn (oracleProtocol pSpec))
       (liftOracleExtractor E.withCoins) ε :=
   (oracleKnowledgeSoundnessWith_iff world V relIn relOut E.withCoins ε).mpr
@@ -483,7 +483,7 @@ theorem oracleKnowledgeSoundness_of_legacy (world : StatefulOracle unifSpec empt
     (relOut : Set ((StmtOut × ∀ i, OStmtOut i) × WitOut)) (ε : ℝ≥0)
     (h : V.knowledgeSoundness world.init world.impl relIn relOut ε) :
     (embedOracleVerifier V).classicalKnowledgeSoundness
-      (.ofStateless (oracleChallengeImpl (ProtocolSpec.challengeQueryImpl (pSpec := pSpec))))
+      (.ofStateless (oracleChallengeImpl (_root_.ProtocolSpec.challengeQueryImpl (pSpec := pSpec))))
       relIn relOut (knowledgeOutputDecoderOn (oracleProtocol pSpec)) ε := by
   obtain ⟨E, hE⟩ := h
   exact ⟨(liftOracleExtractor E.withCoins).toPlain,
@@ -493,7 +493,7 @@ theorem oracleKnowledgeSoundness_of_legacy (world : StatefulOracle unifSpec empt
 
 section TreeTransport
 variable {J StmtOut' WIn WOut : Type} {StmtIn' : Type} {I : Type}
-  {protocol protocol' : OracleProtocol} {A : I → Type} {B : J → Type}
+  {protocol protocol' : OracleProtocolSpec} {A : I → Type} {B : J → Type}
   {Oᵢ : ∀ i, OracleInterface (A i)} {Oₒ : ∀ j, OracleInterface (B j)}
 
 /-- Transporting a verifier and its challenge oracle along a tree equality preserves knowledge

@@ -34,7 +34,7 @@ open Interaction PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec
 open MeasureTheory
 open scoped ENNReal
 
-variable {ι StmtIn U : Type} {ambient : OracleSpec ι} {protocol : Protocol}
+variable {ι StmtIn U : Type} {ambient : OracleSpec ι} {protocol : ProtocolSpec}
   [SpongeUnit U] [SpongeSize U] {WitIn StmtOut WitOut : Type}
 
 private abbrev runRouting (f : DuplexSpongeOracleFamily StmtIn U) :
@@ -147,7 +147,7 @@ private theorem simulateQ_fixed_verify {δ : Nat}
 and the verifier's verdict are preserved. -/
 def ofOutcome {δ : Nat} {Out : Type} (salt : Vector U δ)
     (obs : Outcome plainRoles protocol (fun _ => Out) StmtOut) :
-    Outcome plainRoles (Protocol.narg (Proof U δ protocol)) (fun _ => Out) StmtOut :=
+    Outcome plainRoles (ProtocolSpec.narg (Proof U δ protocol)) (fun _ => Out) StmtOut :=
   ⟨⟨(salt, obs.1.path), ()⟩, obs.2.1, obs.2.2⟩
 
 private theorem experiment_compiled {δ : Nat}
@@ -163,7 +163,7 @@ private theorem experiment_compiled {δ : Nat}
         pure (ofOutcome salt ⟨tr, out, verdict⟩)) := by
   let compiled := fixedSpongeWorld world f
   rw [Interactive.Reduction.runOutcome, NARG.Verifier.runWithCoins_eq,
-    Protocol.narg.experiment_prod compiled (.fresh _) PUnit.unit rfl]
+    ProtocolSpec.narg.experiment_prod compiled (.fresh _) PUnit.unit rfl]
   simp only [compiled, fixedSpongeWorld, experiment_route]
   apply congrArg world.experiment
   change simulateQ (runRouting f) _ = _
@@ -217,7 +217,7 @@ theorem Reduction.duplexSpongeFiatShamir_completeness_fixed {δ : Nat}
   have hbound := h stmt stmt wit ⟨hrel, rfl⟩
   dsimp only at hbound ⊢
   let _ : MeasurableSpace (Outcome plainRoles protocol (fun _ => StmtOut × WitOut) StmtOut) := ⊤
-  let _ : MeasurableSpace (Outcome plainRoles (Protocol.narg (Proof U δ protocol))
+  let _ : MeasurableSpace (Outcome plainRoles (ProtocolSpec.narg (Proof U δ protocol))
       (fun _ => StmtOut × WitOut) StmtOut) := ⊤
   have hf : @Measurable _ _ ⊤ ⊤ (ofOutcome (protocol := protocol)
     (Out := StmtOut × WitOut) (StmtOut := StmtOut) salt) :=
@@ -302,7 +302,7 @@ private theorem support_experiment_route_subset_fresh
   exact ⟨initial, hi, by simp⟩
 
 private theorem perfectCompleteness_route_of_fresh
-    {ι StmtIn WitIn StmtOut WitOut : Type} {ambient : OracleSpec ι} {protocol : Protocol}
+    {ι StmtIn WitIn StmtOut WitOut : Type} {ambient : OracleSpec ι} {protocol : ProtocolSpec}
     [∀ c, SampleableType (challengeSpec plainRoles protocol c)]
     (R : Reduction ambient protocol StmtIn WitIn StmtOut WitOut)
     (world : StatefulOracle unifSpec ambient)

@@ -237,7 +237,7 @@ admission debt; native-compiler trust is never allowlisted.
 
 `Interactive.DuplexSponge.Reduction.duplexSpongeFiatShamir`, in
 `ArkLib/Interactive/FiatShamir/DuplexSponge/Compiler.lean`, compiles a reduction over
-`Protocol` into a salted one-message `NARG.Reduction`. It accepts prover-message-dependent
+`ProtocolSpec` into a salted one-message `NARG.Reduction`. It accepts prover-message-dependent
 branches and preserves the source `StmtOut` and `WitOut`.
 
 The honest prover absorbs the salt, then runs the selected branch to completion. At a prover

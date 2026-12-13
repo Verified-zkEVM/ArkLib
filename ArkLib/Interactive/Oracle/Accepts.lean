@@ -92,8 +92,8 @@ statement, with its queries answered through `suffixRoute`. The hypothesis `simu
 that `midQ`
 computes `mid`, and `accepted` says that every statement the prefix decision accepts is `mid`.
 `OutputCompatibility.ofStatement` is the case of a program without queries. -/
-def OutputCompatibility.ofQueried {inputOracles : OracleBundle} {protocol₁ : OracleProtocol}
-    {protocol₂ : Path protocol₁ → OracleProtocol} {StmtIn : Type} {StmtOut : Type}
+def OutputCompatibility.ofQueried {inputOracles : OracleBundle} {protocol₁ : OracleProtocolSpec}
+    {protocol₂ : Path protocol₁ → OracleProtocolSpec} {StmtIn : Type} {StmtOut : Type}
     {U : Type} {middle : OracleBundle}
     {outputOracles : OracleBundle}
     (V₁ : OracleVerifier protocol₁ StmtIn StmtOut inputOracles middle)
@@ -128,7 +128,7 @@ statement, the view transcript and the path data; the query program `outQ` that 
 from the path bundle (`simulateQ_outQ`); and the fact that every statement the decision accepts
 is `out`
 (`accepted`). -/
-structure Accepts {protocol : OracleProtocol} {StmtIn : Type} {StmtOut : Type} {B :
+structure Accepts {protocol : OracleProtocolSpec} {StmtIn : Type} {StmtOut : Type} {B :
     OracleBundle}
     {outs : OracleBundle} (V : OracleVerifier protocol StmtIn StmtOut B
       outs) : Type where
@@ -146,7 +146,7 @@ structure Accepts {protocol : OracleProtocol} {StmtIn : Type} {StmtOut : Type} {
 
 namespace Accepts
 
-variable {protocol : OracleProtocol} {StmtIn : Type} {StmtOut : Type} {B :
+variable {protocol : OracleProtocolSpec} {StmtIn : Type} {StmtOut : Type} {B :
     OracleBundle}
   {outs : OracleBundle}
 
@@ -201,8 +201,8 @@ with an acceptance certificate `acc`, and any suffix verifiers `V₂`, this is
 `OutputCompatibility.ofQueried` with the intermediate statement computed by `acc`: the composed
 output map runs `acc.outQ` on the prefix part of the view, and applies the suffix's output map at
 the statement it returns. -/
-def OutputCompatibility.ofAccepts {inputOracles : OracleBundle} {protocol₁ : OracleProtocol}
-    {protocol₂ : Path protocol₁ → OracleProtocol} {StmtIn StmtOut U : Type}
+def OutputCompatibility.ofAccepts {inputOracles : OracleBundle} {protocol₁ : OracleProtocolSpec}
+    {protocol₂ : Path protocol₁ → OracleProtocolSpec} {StmtIn StmtOut U : Type}
     {middle outputOracles : OracleBundle}
     (V₁ : OracleVerifier protocol₁ StmtIn StmtOut inputOracles middle)
     (V₂ : (path' : Path protocol₁) → OracleVerifier (protocol₂ path') StmtOut

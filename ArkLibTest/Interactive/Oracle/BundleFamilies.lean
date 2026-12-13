@@ -323,12 +323,12 @@ def viewVerifier {Response : (n : Name) → Query n → Type}
     (answer : ∀ n, Realization n → (q : Query n) → Response n q)
     {Index : Type} (name : Index → Name) {Visible : Type} (select : Visible → Index)
     (x : Visible) (query : Query (name (select x))) :
-    OracleVerifier (.pure ⟨⟩ : OracleProtocol)
+    OracleVerifier (.pure ⟨⟩ : OracleProtocolSpec)
       PUnit (Response (name (select x)) query)
       (viewBundle answer name select) noOutputs where
   verify _ v := liftM
     ((pathBundle (viewBundle answer name select)
-        (.pure ⟨⟩ : OracleProtocol) v.path).spec.query (.inl ⟨x, query⟩))
+        (.pure ⟨⟩ : OracleProtocolSpec) v.path).spec.query (.inl ⟨x, query⟩))
   outputMap _ _ :=
     { f := fun _ x => x.elim
       impl := ⟨fun query => query.1.elim⟩
@@ -338,7 +338,7 @@ def viewVerifier {Response : (n : Name) → Query n → Type}
 abbrev namedVerifier {Response : (n : Name) → Query n → Type}
     (answer : ∀ n, Realization n → (q : Query n) → Response n q)
     {Index : Type} (name : Index → Name) (x : Index) (query : Query (name x)) :
-    OracleVerifier (.pure ⟨⟩ : OracleProtocol)
+    OracleVerifier (.pure ⟨⟩ : OracleProtocolSpec)
       PUnit (Response (name x) query) (namedBundle answer name)
       noOutputs :=
   viewVerifier answer name id x query

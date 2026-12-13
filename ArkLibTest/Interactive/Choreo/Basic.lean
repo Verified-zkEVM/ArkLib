@@ -23,6 +23,8 @@ import Mathlib.Data.ZMod.Basic
    equals the verifier of a script whose honest prover is noncomputable.
 6. Axiom-cleanliness guards (`Lean.collectAxioms`).
 7. `VerifierComp.sumFin` on an empty domain and with passing and failing checks.
+8. `for` loops in `VerifierComp`: a loop with a `let mut` counter, evaluated directly and through
+   `VerifierComp.eval_forIn`, and nested loops without state evaluated by `simp`.
 -/
 
 open Interactive Choreo Interaction PFunctor FreeM Interaction.TwoParty.Lens OracleComp
@@ -36,12 +38,12 @@ section PlainTest
 
 /-- Simple 1-round plain protocol: prover sends `a : R`, verifier sends challenge `c : R`,
 verifier checks `a + 1 = stmt` and outputs `a * c`. -/
-def plainMulProto (R : Type) : Protocol :=
-  Protocol.message R fun _ => Protocol.challenge R Protocol.done
+def plainMulProtocolSpec (R : Type) : ProtocolSpec :=
+  ProtocolSpec.message R fun _ => ProtocolSpec.challenge R ProtocolSpec.done
 
 /-- Plain choreography checking `a + 1 = stmt` and returning `a * c`. -/
 def plainMulChoreo {R : Type} [Add R] [Mul R] [One R] [DecidableEq R] (stmt : R) :
-    PlainChoreo R Unit R (plainMulProto R) :=
+    PlainChoreo R Unit R (plainMulProtocolSpec R) :=
   .plainSendDet R (fun wit => ⟨wit, ()⟩) fun a =>
   .challenge R fun c =>
   .check "witness_plus_one" (decide (a + 1 = stmt)) <|
@@ -51,7 +53,7 @@ def plainMulChoreo {R : Type} [Add R] [Mul R] [One R] [DecidableEq R] (stmt : R)
 /-- info: true -/
 #guard_msgs in
 #eval
-  let tr : Transcript (plainMulProto (ZMod 17)) := ⟨(4 : ZMod 17), ⟨(3 : ZMod 17), ⟨⟩⟩⟩
+  let tr : Transcript (plainMulProtocolSpec (ZMod 17)) := ⟨(4 : ZMod 17), ⟨(3 : ZMod 17), ⟨⟩⟩⟩
   let ev := (plainMulChoreo (5 : ZMod 17)).eval () tr
   ev.1.all VerifierCheck.holds && (ev.2.1 == (12 : ZMod 17))
 
@@ -59,7 +61,7 @@ def plainMulChoreo {R : Type} [Add R] [Mul R] [One R] [DecidableEq R] (stmt : R)
 /-- info: true -/
 #guard_msgs in
 #eval
-  let tr : Transcript (plainMulProto (ZMod 17)) := ⟨(6 : ZMod 17), ⟨(3 : ZMod 17), ⟨⟩⟩⟩
+  let tr : Transcript (plainMulProtocolSpec (ZMod 17)) := ⟨(6 : ZMod 17), ⟨(3 : ZMod 17), ⟨⟩⟩⟩
   let ev := (plainMulChoreo (5 : ZMod 17)).eval () tr
   ev.1 == [⟨"witness_plus_one", false⟩]
 
@@ -72,7 +74,7 @@ theorem plainMul_run_eq {R : Type} [Add R] [Mul R] [One R] [DecidableEq R] (stmt
 /-- The same protocol with a different honest prover: it sends `wit + wit` instead of `wit`, and
 keeps a private state of type `R` instead of `Unit`. -/
 def plainMulChoreo' {R : Type} [Add R] [Mul R] [One R] [DecidableEq R] (stmt : R) :
-    PlainChoreo R R R (plainMulProto R) :=
+    PlainChoreo R R R (plainMulProtocolSpec R) :=
   .plainSendDet R (fun wit => ⟨wit + wit, wit⟩) fun a =>
   .challenge R fun c =>
   .check "witness_plus_one" (decide (a + 1 = stmt)) <|
@@ -150,8 +152,8 @@ def sumcheckRoundScript {R : Type} [CommRing R] [DecidableEq R]
     (stmt : R × List R) :
     Interactive.Choreo .oracle (.base (mvSlot R n).bundle) (mvSlot R n).bundle Unit Unit
       (R × List R)
-      (OracleProtocol.oracle C.U C.toInterface
-        (OracleProtocol.challenge R OracleProtocol.done)) :=
+      (OracleProtocolSpec.oracle C.U C.toInterface
+        (OracleProtocolSpec.challenge R OracleProtocolSpec.done)) :=
   .sendOracle C.U C.toInterface (fun () f => pure (roundFn f stmt.2, ())) fun h_g =>
   .challenge R fun r =>
   .finish h_f.weaken do
@@ -198,8 +200,8 @@ def mlOutRel (R : Type) [CommRing R] :
 `Choreo.oracleReduction_runOutcome_eq_jointRun`. -/
 theorem sumcheckRound_perfectCompleteness {R : Type} [CommRing R] [DecidableEq R]
     (draw : QueryImpl (challengeSpec oracleRoles
-      (OracleProtocol.oracle (PolyVec R 1) (polyVecCarrier R 1).toInterface
-        (OracleProtocol.challenge R OracleProtocol.done))) ProbComp)
+      (OracleProtocolSpec.oracle (PolyVec R 1) (polyVecCarrier R 1).toInterface
+        (OracleProtocolSpec.challenge R OracleProtocolSpec.done))) ProbComp)
     (hdraw_lossless : ∀ c,
       letI : MeasurableSpace (challengeSpec oracleRoles _ c) := ⊤
       𝒟[draw c] Set.univ = 1) :
@@ -219,8 +221,8 @@ theorem sumcheckRound_perfectCompleteness {R : Type} [CommRing R] [DecidableEq R
     Interactive.Choreo.oracleReduction_runOutcome_eq_jointRun _ stmt f ()
   dsimp only [OracleReduction.completeness, completeness]
   rw [hproj]
-  let proto := OracleProtocol.oracle (PolyVec R 1) (polyVecCarrier R 1).toInterface
-    (OracleProtocol.challenge R OracleProtocol.done)
+  let proto := OracleProtocolSpec.oracle (PolyVec R 1) (polyVecCarrier R 1).toInterface
+    (OracleProtocolSpec.challenge R OracleProtocolSpec.done)
   let mkOut (r : R) :
       Outcome oracleRoles proto
         (fun _ => OracleVerifier.Output (R × List R) (mvSlot R 1).bundle × Unit)
@@ -345,7 +347,7 @@ def batchedFriBatchScript {D F : Type} [CommSemiring F] (k : ℕ) :
     Unit →
     Interactive.Choreo .oracle
       (.base (OracleBundle.indexed fun (_ : Fin k) => (wordSlot D F).bundle))
-      (wordSlot D F).bundle Unit Unit F (OracleProtocol.challenge F OracleProtocol.done) :=
+      (wordSlot D F).bundle Unit Unit F (OracleProtocolSpec.challenge F OracleProtocolSpec.done) :=
   fun () =>
     let hs : Fin k → OracleHandle (.base _) (wordSlot D F) :=
       fun i => OracleMap.component (fun _ => (wordSlot D F).bundle) i
@@ -362,7 +364,7 @@ private def friInData :
 /-- info: true -/
 #guard_msgs in
 #eval
-  let p := OracleProtocol.challenge (ZMod 17) OracleProtocol.done
+  let p := OracleProtocolSpec.challenge (ZMod 17) OracleProtocolSpec.done
   let tr : OracleTranscript p := ⟨(5 : ZMod 17), ⟨⟩⟩
   let v : ViewTranscript p := ⟨(5 : ZMod 17), ⟨⟩⟩
   let ev := (batchedFriBatchScript (D := ZMod 17) (F := ZMod 17) 2 ()).eval friInData tr
@@ -396,7 +398,7 @@ theorem sumcheckRound_erase_prover_eq {R : Type} [CommRing R] [DecidableEq R]
     Interactive.Choreo.prover
         (Interactive.Choreo.erase (sumcheckRoundScript C n roundFn (OracleMap.id _)))
         (stmt, inData) () =
-      OracleProtocol.classicalProverToPlain _
+      OracleProtocolSpec.classicalProverToPlain _
         (Interactive.Choreo.oracleProver
           (sumcheckRoundScript C n roundFn (OracleMap.id _)) stmt inData ()) :=
   Interactive.Choreo.prover_erase _ stmt inData ()
@@ -406,9 +408,9 @@ theorem sumcheckRound_erase_prover_eq {R : Type} [CommRing R] [DecidableEq R]
 #guard_msgs in
 #eval
   let s := sumcheckRoundScript (polyVecCarrier (ZMod 17) 1) 1 testRoundFn (OracleMap.id _)
-  let tr : Transcript (OracleProtocol.oracle (PolyVec (ZMod 17) 1)
+  let tr : Transcript (OracleProtocolSpec.oracle (PolyVec (ZMod 17) 1)
       (polyVecCarrier (ZMod 17) 1).toInterface
-      (OracleProtocol.challenge (ZMod 17) OracleProtocol.done)).toPlain :=
+      (OracleProtocolSpec.challenge (ZMod 17) OracleProtocolSpec.done)).toPlain :=
     ⟨testRoundFn testF [], ⟨(4 : ZMod 17), ⟨⟩⟩⟩
   let v1 := (Interactive.Choreo.oracleVerifier s).toPlain.verify ((11, []), testF) tr
   let v2 := (Interactive.Choreo.verifier (Interactive.Choreo.erase s)).verify ((11, []), testF) tr
@@ -430,14 +432,14 @@ end EraseCheck
 
 section CoverageTests
 
-example : Interactive.Choreo.Mode.Tree .plain = Protocol := rfl
-example : Interactive.Choreo.Mode.Tree .oracle = OracleProtocol := rfl
+example : Interactive.Choreo.Mode.Tree .plain = ProtocolSpec := rfl
+example : Interactive.Choreo.Mode.Tree .oracle = OracleProtocolSpec := rfl
 
 example (c : OracleScope) (α : Type) : Type 1 := VerifierComp c α
 example (m : Interactive.Choreo.Mode) (c : OracleScope) (Out : OracleBundle)
     (P Q StmtOut : Type) (p : m.Tree) : Type 1 :=
   Interactive.Choreo m c Out P Q StmtOut p
-example (P Q StmtOut : Type) (p : Protocol) : Type 1 :=
+example (P Q StmtOut : Type) (p : ProtocolSpec) : Type 1 :=
   Interactive.PlainChoreo P Q StmtOut p
 
 /-- Indexed bundle pairing `mvSlot (ZMod 17) 1` at index `0` with `OracleBundle.empty` at `1`. -/
@@ -464,10 +466,10 @@ def detUnifImpl : QueryImpl unifSpec Id where
   toFun n := pure ⟨min 3 n, Nat.lt_succ_of_le (Nat.min_le_right 3 n)⟩
 
 /-- Plain protocol tree for `plainCoinScript`. -/
-abbrev plainCoinTree : Protocol :=
-  Protocol.message ℕ fun _ =>
-    Protocol.challenge ℕ
-      (Protocol.message ℕ fun _ => Protocol.done)
+abbrev plainCoinTree : ProtocolSpec :=
+  ProtocolSpec.message ℕ fun _ =>
+    ProtocolSpec.challenge ℕ
+      (ProtocolSpec.message ℕ fun _ => ProtocolSpec.done)
 
 /-- Plain-mode script exercising `plainProverUpdate`, `plainSend`, `sendDet`, `.verifierRun`,
 `.check`, and `.challenge`. -/
@@ -525,10 +527,10 @@ abbrev richOutBundle : OracleBundle :=
   OracleBundle.of (PolyVec (ZMod 17) 1) (polyVecCarrier (ZMod 17) 1).toInterface
 
 /-- Oracle protocol tree for `richOracleScript`. -/
-abbrev richOracleTree : OracleProtocol :=
-  OracleProtocol.oracle (PolyVec (ZMod 17) 1) (polyVecCarrier (ZMod 17) 1).toInterface
-    (OracleProtocol.message (ZMod 17) fun _ =>
-      OracleProtocol.challenge (ZMod 17) OracleProtocol.done)
+abbrev richOracleTree : OracleProtocolSpec :=
+  OracleProtocolSpec.oracle (PolyVec (ZMod 17) 1) (polyVecCarrier (ZMod 17) 1).toInterface
+    (OracleProtocolSpec.message (ZMod 17) fun _ =>
+      OracleProtocolSpec.challenge (ZMod 17) OracleProtocolSpec.done)
 
 /-- Oracle script exercising `.sendOracle`, `sendDet`, `.challenge`, and `.finish`. -/
 def sendOracleSmoke (stmt : ZMod 17) :
@@ -626,8 +628,8 @@ end CoverageTests
 section PublicTest
 
 /-- The protocol of `evalPublic`: one oracle message, a function `EvalFn (ZMod 17) 1`. -/
-abbrev evalTree : OracleProtocol :=
-  OracleProtocol.oracle (EvalFn (ZMod 17) 1) inferInstance OracleProtocol.done
+abbrev evalTree : OracleProtocolSpec :=
+  OracleProtocolSpec.oracle (EvalFn (ZMod 17) 1) inferInstance OracleProtocolSpec.done
 
 /-- The verifier's final step: query the oracle message at `![0]`, check that the answer is the
 statement, and output the answer. -/
@@ -702,6 +704,121 @@ example : (VerifierComp.sumFin 3 checkedSummand).eval d =
 
 end SumFinTests
 
+/-! ### 8. `for` loops -/
+
+section ForLoopTests
+
+variable {c : OracleScope} (d : c.bundle.Data)
+
+/-- A loop with a mutable counter. Each iteration checks that the counter is below `3`, then adds
+`x` to it. The program returns the counter. Since each check reads the counter, the checks show
+whether the state reaches each iteration in list order. -/
+def countBelowThree (l : List ℕ) : VerifierComp c ℕ := do
+  let mut acc := 0
+  for x in l do
+    VerifierComp.check "below_three" (decide (acc < 3))
+    acc := acc + x
+  return acc
+
+/-- The scope with no oracles, whose data is `()`, for running the loops on concrete data. -/
+abbrev noOracles : OracleScope := .base OracleBundle.empty
+
+-- On `[2, 1, 1]` the counter is `0`, `2` and `3` before the three iterations. The third check
+-- therefore fails, and the counter ends at `4`. A loop that dropped the state would give other
+-- checks, and so would the order `[1, 1, 2]`, whose checks all hold (next example). The order
+-- `[1, 2, 1]` gives the same checks and counter as `[2, 1, 1]`. These examples therefore do not
+-- pin the order of the iterations. The symbolic examples below do.
+example : VerifierComp.eval (c := noOracles) () (countBelowThree [2, 1, 1]) =
+    ([⟨"below_three", true⟩, ⟨"below_three", true⟩, ⟨"below_three", false⟩], 4) := by
+  decide
+
+-- On `[1, 1, 2]` the counter is `0`, `1` and `2` before the three iterations. Every check
+-- therefore holds.
+example : VerifierComp.eval (c := noOracles) () (countBelowThree [1, 1, 2]) =
+    ([⟨"below_three", true⟩, ⟨"below_three", true⟩, ⟨"below_three", true⟩], 4) := by
+  decide
+
+-- `eval_forIn` predicts the same result. After rewriting the loop with it, the right-hand side is
+-- a fold over the iterations, which computes to the checks and the counter above. `simp`
+-- discharges the hypothesis that the body never stops the loop.
+example : VerifierComp.eval (c := noOracles) () (countBelowThree [2, 1, 1]) =
+    ([⟨"below_three", true⟩, ⟨"below_three", true⟩, ⟨"below_three", false⟩], 4) := by
+  simp only [countBelowThree, VerifierComp.eval_monadBind]
+  rw [VerifierComp.eval_forIn _ _ _ _ (by simp)]
+  decide
+
+/-- Two nested loops without state, as in FRI's query phase: for each pair `(x, y)`, check that
+`x < y` and that `x + y` is even. -/
+def checkPairs (l m : List ℕ) : VerifierComp c Unit := do
+  for x in l do
+    for y in m do
+      VerifierComp.check "lt" (decide (x < y))
+      VerifierComp.check "even" (decide (2 ∣ x + y))
+
+-- On any lists, the checks are those of the pairs in the order of the loops. `simp` proves this
+-- with the loop lemmas.
+example (l m : List ℕ) : (checkPairs l m).eval d =
+    (l.flatMap fun x => m.flatMap fun y => [⟨"lt", decide (x < y)⟩, ⟨"even", decide (2 ∣ x + y)⟩],
+      ()) := by
+  simp [checkPairs]
+
+-- A concrete instance of the nested loops: the pairs `(0, 1)`, `(0, 2)`, `(1, 1)`, `(1, 2)`.
+example : VerifierComp.eval (c := noOracles) () (checkPairs [0, 1] [1, 2]) =
+    ([⟨"lt", true⟩, ⟨"even", false⟩, ⟨"lt", true⟩, ⟨"even", true⟩,
+      ⟨"lt", false⟩, ⟨"even", true⟩, ⟨"lt", true⟩, ⟨"even", false⟩], ()) := by
+  decide
+
+/-- A loop whose body branches on its element, with a mutable claim, as a Basefold-style claim
+loop does. Each iteration reads a value with the arbitrary program `read`. For a block `0` it
+checks that the value equals the claim and adds the value to the claim. For any other block it
+checks that the value differs from the claim and multiplies the claim by the value. -/
+def conditionalClaim (read : ℕ → VerifierComp c ℕ) (l : List ℕ) : VerifierComp c ℕ := do
+  let mut claim := 0
+  for block in l do
+    let v ← read block
+    if block = 0 then
+      VerifierComp.check "zero" (decide (v = claim))
+      claim := claim + v
+    else
+      VerifierComp.check "nonzero" (decide (v ≠ claim))
+      claim := claim * v
+  return claim
+
+/-- One iteration of `conditionalClaim`, written in ordinary Lean on the checks so far and the
+claim. It adds the checks of the read, then the check of the branch, and updates the claim. -/
+def conditionalClaimStep (read : ℕ → VerifierComp c ℕ) (r : List VerifierCheck × ℕ)
+    (block : ℕ) : List VerifierCheck × ℕ :=
+  if block = 0 then
+    (r.1 ++ ((read block).eval d).1 ++ [⟨"zero", decide (((read block).eval d).2 = r.2)⟩],
+      r.2 + ((read block).eval d).2)
+  else
+    (r.1 ++ ((read block).eval d).1 ++ [⟨"nonzero", decide (((read block).eval d).2 ≠ r.2)⟩],
+      r.2 * ((read block).eval d).2)
+
+-- On any list and any reads, the loop makes the checks of `conditionalClaimStep` in list order
+-- and returns the last claim. `simp [conditionalClaim]` alone leaves the loop unevaluated. Lean
+-- elaborates the `if` to a separate `ForInStep.yield` under each branch. `simp` cannot discharge
+-- the hypothesis of `eval_forIn` that the body never stops the loop. The proof therefore rewrites
+-- with `eval_forIn` by hand and proves its hypothesis by cases on the condition. It then compares
+-- the two folds pointwise with `List.foldl_ext` and the same case split.
+example (read : ℕ → VerifierComp c ℕ) (l : List ℕ) :
+    (conditionalClaim read l).eval d = l.foldl (conditionalClaimStep d read) ([], 0) := by
+  simp only [conditionalClaim, VerifierComp.eval_monadBind]
+  rw [VerifierComp.eval_forIn _ _ _ _ fun block _ _ => by by_cases h : block = 0 <;> simp [h]]
+  simp only [VerifierComp.eval_monadPure, List.append_nil, Prod.mk.eta]
+  exact List.foldl_ext _ _ _ fun r block _ => by
+    by_cases h : block = 0 <;> simp [h, conditionalClaimStep]
+
+-- A concrete instance: the reads return the block plus one, and the claim goes `0`, `1`, `2`,
+-- `3`. The two checks of block `0` fail, since the reads `1` differ from the claims `0` and `2`.
+-- The check of block `1` holds, since the read `2` differs from the claim `1`.
+example : VerifierComp.eval (c := noOracles) ()
+    (conditionalClaim (fun b => pure (b + 1)) [0, 1, 0]) =
+      ([⟨"zero", false⟩, ⟨"nonzero", true⟩, ⟨"zero", false⟩], 3) := by
+  decide
+
+end ForLoopTests
+
 end Choreo.BasicTests
 
 /-! ### 6. Axiom checks -/
@@ -709,6 +826,10 @@ end Choreo.BasicTests
 run_cmd do
   for decl in [``Interactive.Choreo.VerifierComp.simulate_run,
       ``Interactive.Choreo.VerifierComp.simulate_value,
+      ``Interactive.Choreo.VerifierComp.eval_forIn,
+      ``Interactive.Choreo.VerifierComp.eval_forIn_unit,
+      ``Interactive.Choreo.VerifierComp.eval_foldlM,
+      ``Interactive.Choreo.VerifierComp.eval_foldlM_unit,
       ``Interactive.Choreo.eval_mapBundle,
       ``Interactive.Choreo.verifier_verify_eq_some_iff,
       ``Interactive.Choreo.verifier_validAcceptance_iff,

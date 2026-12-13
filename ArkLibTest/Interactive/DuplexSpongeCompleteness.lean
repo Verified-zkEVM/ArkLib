@@ -21,7 +21,7 @@ private instance : SpongeSize UInt8 where
 
 private abbrev Word := Vector UInt8 1
 
-private def protocol : Protocol := .challenge Word .done
+private def protocol : ProtocolSpec := .challenge Word .done
 
 private def noMessage {α : Sort _} (node : MessageNode protocol) : α :=
   match node with
@@ -63,7 +63,7 @@ private theorem source_complete (f : DuplexSpongeOracleFamily Unit UInt8) (salt 
   rw [simulateQ_runOutcome_fixedChallenge]
   generalize fixedForwardImpl f.realizationAnswer = forward
   generalize fixedSpongeStart f () salt = sponge
-  simp only [source, protocol, Protocol.challenge, Protocol.done,
+  simp only [source, protocol, ProtocolSpec.challenge, ProtocolSpec.done,
     runProverTranscript]
   let root : ChallengeNode plainRoles protocol := ⟨.inl (), rfl⟩
   let msg := codec.decode root
