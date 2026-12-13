@@ -1335,6 +1335,7 @@ public import ArkLib.ProofSystem.Sumcheck.BindingOrder
 public import ArkLib.ProofSystem.Sumcheck.Checked
 public import ArkLib.ProofSystem.Sumcheck.Codec
 public import ArkLib.ProofSystem.Sumcheck.CodecEvals
+public import ArkLib.ProofSystem.Sumcheck.CodecField
 public import ArkLib.ProofSystem.Sumcheck.CodecLoop
 public import ArkLib.ProofSystem.Sumcheck.CodecRound
 public import ArkLib.ProofSystem.Sumcheck.CodecSubsetLoop
@@ -1344,6 +1345,7 @@ public import ArkLib.ProofSystem.Sumcheck.EqFactored
 public import ArkLib.ProofSystem.Sumcheck.FinalEval
 public import ArkLib.ProofSystem.Sumcheck.Impl.IndexedProjection
 public import ArkLib.ProofSystem.Sumcheck.Impl.Representation
+public import ArkLib.ProofSystem.Sumcheck.InvariantRound
 public import ArkLib.ProofSystem.Sumcheck.Loop
 public import ArkLib.ProofSystem.Sumcheck.Round
 public import ArkLib.ProofSystem.Sumcheck.Spec.General
