@@ -44,11 +44,19 @@ whose omitted coefficient is nonzero (`Codec.divCoeff_not_lawful_of_eq_zero`).
 Soundness of a round needs nothing of the codec, as long as the round keeps its check. A round with
 `divCoeff j` is round-by-round sound at every weight, including the weight zero
 (`Summand.roundWith_divCoeff_rbrSoundness`, `WeightedSummand.roundWith_divCoeff_rbrSoundness`,
-`InvariantFamily.round_divCoeff_rbrKnowledgeSoundness`). At weight zero the check then rejects a
-wrong claim, and the checked verifier cannot skip it
-(`Summand.check_roundWith_divCoeff_of_eq_zero`). A verifier that skips the check, as production
-verifiers do when the codec determines the rule, accepts what the decoder produces, and at weight
-zero that is a polynomial that does not satisfy the rule.
+`InvariantFamily.round_divCoeff_rbrKnowledgeSoundness`). At weight zero the check rejects a claim
+that differs from the sent coefficients against their weights
+(`Summand.check_roundWith_divCoeff_of_eq_zero`). A claim equal to that weighted sum still passes,
+since the decoder drops the omitted coefficient and cannot tell the claims apart. A verifier that
+skips the check, as production verifiers do when the codec determines the rule, accepts what the
+decoder produces, and at weight zero that can be a polynomial that does not satisfy the rule.
+
+The round with an invariant also transports along the wire. Any knowledge state function of the
+round with the literal wire `Codec.coeffs`, between any relations and at any error, gives one for
+the round with `divCoeff j`, with the same error and the original extractor read on the decoded
+message (`InvariantFamily.round_divCoeff_rbrKnowledgeSoundness_transport`). It needs no hypothesis
+on the weight. It specializes `InvariantFamily.round_rbrKnowledgeSoundness_transport`, which is the
+transport of leanVM's `Sumcheck.Wire.transport`.
 
 ## Main definitions
 
@@ -69,7 +77,9 @@ zero that is a polynomial that does not satisfy the rule.
   `Sumcheck.WeightedSummand.roundWith_divCoeff_perfectlyComplete`,
   `Sumcheck.WeightedSummand.roundWith_divCoeff_rbrSoundness`,
   `Sumcheck.InvariantFamily.round_divCoeff_perfectlyComplete`,
-  `Sumcheck.InvariantFamily.round_divCoeff_rbrKnowledgeSoundness`: the rounds with `divCoeff`.
+  `Sumcheck.InvariantFamily.round_divCoeff_rbrKnowledgeSoundness`,
+  `Sumcheck.InvariantFamily.round_divCoeff_rbrKnowledgeSoundness_transport`: the rounds with
+  `divCoeff`.
 
 ## References
 
@@ -289,11 +299,13 @@ theorem Summand.roundWith_divCoeff_rbrSoundness [Fintype F] [SampleableType F] (
       (fun _ => (((deg : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞)) := by
   exact S.roundWith_rbrSoundness D (Codec.divCoeff j) k
 
-/-- **At weight zero the check of a round with `divCoeff j` rejects a wrong claim.** Suppose that
-the rule's weight on `X ^ j` is `0` and that the sent coefficients against their weights do not
-sum to the claim `t`. The decoded polynomial then sums to that other value
-(`Codec.apply_divCoeff_decode_of_eq_zero`), and the round's one check is `false` on every
-transcript. A verifier that skips the check would accept it. -/
+/-- **At weight zero the check of a round with `divCoeff j` rejects a claim that the message does
+not sum to.** Suppose that the rule's weight on `X ^ j` is `0` and that the sent coefficients
+against their weights do not sum to the claim `t`. The decoded polynomial then sums to that other
+value (`Codec.apply_divCoeff_decode_of_eq_zero`), and the round's one check is `false` on every
+transcript. A verifier that skips the check would accept such a message. When the sent
+coefficients do sum to `t`, the check passes whatever the omitted coefficient was, so the check
+does not detect a wrong claim in that case. -/
 theorem Summand.check_roundWith_divCoeff_of_eq_zero (S : Summand F deg) (D : Fin d → F)
     (j : Fin (deg + 1)) (hw : (Rule.grid D).coeffWeight j = 0) (k : ℕ) (W : Type) (t : F)
     (x : S.Stmt (k + 1)) (o : (S.Oracle (k + 1)).Data) (msg : Fin deg → F) (r : F)
@@ -346,6 +358,26 @@ theorem InvariantFamily.round_divCoeff_rbrKnowledgeSoundness [Fintype F] [Sample
       ⟨Choreo.uniformDraw (Codec.divCoeff j : Codec F deg).roundProtocolSpec⟩
       (fun _ => (((deg : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞)) := by
   exact Φ.round_rbrKnowledgeSoundness (Codec.divCoeff j) k hk H S
+
+/-- **Transport of knowledge soundness from the literal wire to `divCoeff j`.** If the round with
+`Codec.coeffs` is round-by-round knowledge sound between any relations at the error `e` for its
+challenge, then so is the round with `divCoeff j`, at the same error and between the same
+relations. It needs no hypothesis on the weight of `X ^ j`, on the family or on the prover state,
+and its extractor reads the original one on the decoded message
+(`InvariantFamily.roundTransportKnowledgeStateFunction_extractAlong`). This is leanVM's
+`Sumcheck.Wire.transport`, at the decoder `divCoeff j`. -/
+theorem InvariantFamily.round_divCoeff_rbrKnowledgeSoundness_transport [SampleableType F]
+    {Stmt : ℕ → Type} {In : OracleBundle} {W : Type} (Φ : InvariantFamily F Stmt In W deg)
+    (j : Fin (deg + 1)) (k : ℕ) {Wit WitOut : Type}
+    {relIn : (F × Stmt (k + 1)) × In.Data → Wit → Prop}
+    {relOut : OracleVerifier.Output (F × Stmt k) In → WitOut → Prop} {e : ℝ≥0∞}
+    (h : (Choreo.oracleVerifier (Φ.round Codec.coeffs k)).rbrKnowledgeSoundnessOfNodes
+      relIn (fun _ _ => relOut)
+      ⟨Choreo.uniformDraw (Codec.coeffs : Codec F deg).roundProtocolSpec⟩ (fun _ => e)) :
+    (Choreo.oracleVerifier (Φ.round (Codec.divCoeff j) k)).rbrKnowledgeSoundnessOfNodes
+      relIn (fun _ _ => relOut)
+      ⟨Choreo.uniformDraw (Codec.divCoeff j : Codec F deg).roundProtocolSpec⟩ (fun _ => e) := by
+  exact Φ.round_rbrKnowledgeSoundness_transport (Codec.divCoeff j) k h
 
 end Rounds
 

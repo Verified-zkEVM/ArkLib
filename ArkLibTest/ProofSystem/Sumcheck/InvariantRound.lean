@@ -27,11 +27,20 @@ on the two-round Sum-check of `f = 1 + 2x₀ + 3x₁ + x₀x₁` over `ZMod 7` a
 
 * `f₇`, `Φ`: the polynomial and the family.
 * `runRound` and `runLoop`: the honest prover against the verifier of one round and of the loop.
+* `Ψ`: a one-round family over `ZMod 7` whose domain `[(0, 1), (1, x)]` depends on the public
+  statement `x`, and whose invariant `x = 0` is restored by exactly one challenge.
 
 ## Main results
 
 * `Φ_honest`, `Φ_sound`: the laws of the family, as examples of `Honest` and `Sound`.
 * `round_error`, `rounds_error`: the knowledge error `1 / 7` of a round and of the loop.
+* `Ψ_honest`, `Ψ_sound`, `Ψ_round_error`: the laws of `Ψ` and the bound `1 / 7` for its round.
+
+## References
+
+* `ArkLib.ProofSystem.Sumcheck.InvariantRound`: the module under test.
+* `ArkLib.ProofSystem.Sumcheck.CodecField`: the zero-weight and unchecked-round checks of the same
+  family shape.
 -/
 
 namespace Sumcheck.InvariantRoundTest
@@ -87,8 +96,8 @@ theorem Φ_honest : Φ.Honest 2 := by
     simp only [List.length_cons]
     omega
 
-/-- **The family is sound for two rounds**: a broken invariant is never restored by a challenge,
-so there are no bad challenges, and `0 ≤ 1`. -/
+/-- **The family is sound for two rounds**: no challenge restores a broken length invariant, so
+the restoring set is empty and `0 ≤ 1`. -/
 theorem Φ_sound : Φ.Sound 2 := by
   intro k hk x o w h
   have : IsEmpty {r // Φ.inv k (Φ.fix k r x) o w} := by
@@ -175,6 +184,19 @@ def runLoop (t : F) :=
   !Φ.passes C 1 (((2, []), C.encode (Φ.poly 1 [] () ()))) &&
   !Φ.passes C 1 (((1, []), ![5, 4]))
 
+-- A wrong claim that passes the check, and the tight one-point bound. At the first round, with
+-- history `[]`, the claim `2` and the message `![5, 6]` pass: the polynomial `5 + 6X` sums to
+-- `5 + 11 = 2`, while the true claim is `1`. The next claim `5 + 6r` is the true claim `5 + 5r`
+-- about `[r]` only at `r = 0`. So exactly one challenge is bad, and `d = 1` is tight.
+/-- info: true -/
+#guard_msgs in
+#eval
+  let s : InvariantFamily.MidStmt (fun _ => List F) C 1 := ((2, []), ![5, 6])
+  Φ.passes C 1 s &&
+    ((List.finRange 7).filter fun r =>
+      (Φ.advance C 1 s (r : F)).1 == Φ.claim 1 (Φ.advance C 1 s (r : F)).2 () ()) ==
+      [0]
+
 /-! ### The literal coefficient wire -/
 
 -- The wire message is the list of coefficients, and decoding it reads the polynomial back, at
@@ -186,7 +208,8 @@ def runLoop (t : F) :=
   C.encode g 0 == 0 && C.encode g 1 == 6 &&
     (C.decode (Φ.domain 0 [3]).toRule 4 (C.encode g)).val.coeff 1 == 6
 
-/-- The wire round trip over every commutative semiring, from `Codec.coeffs_lawful`. -/
+/-- The literal wire is lawful for the rule of the Boolean domain of the `ZMod 7` family, from
+`Codec.coeffs_lawful`. -/
 example : (Codec.coeffs : Codec F 1).Lawful (Φ.domain 1 []).toRule :=
   Codec.coeffs_lawful _
 
@@ -231,6 +254,95 @@ theorem rounds_error :
 theorem rounds_complete :
     Choreo.PerfectlyComplete (Φ.rounds C 2) (Φ.rel 2) (Φ.rel 0) :=
   Φ.rounds_perfectlyComplete C 2 Φ_honest fun _ _ _ => Codec.coeffs_lawful _
+
+/-! ### A domain that depends on the statement -/
+
+/-- **A one-round family whose domain depends on the public statement `x`.** The domain is
+`[(0, 1), (1, x)]`, the honest polynomial is `x X`, the claim is `x ^ 2`, the statement after the
+challenge `r` is `x * r`, and the next claim is that statement. The invariant is that the current
+statement is `0`. -/
+def Ψ : InvariantFamily F (fun _ => F) OracleBundle.empty Unit 1 where
+  claim k x _ _ := match k with
+    | 0 => x
+    | _ + 1 => x ^ 2
+  poly _ x _ _ := Message.ofFn ![0, x]
+  domain _ x := [(0, 1), (1, x)]
+  fix _ r x := x * r
+  inv _ x _ _ := x = 0
+
+/-- **`Ψ` is honest for one round**: the polynomial `x X` sums to `x ^ 2` over the domain, it
+evaluates to `x r` at `r`, and the statement `x * r` is `0` when `x` is. -/
+theorem Ψ_honest : Ψ.Honest 1 := by
+  refine ⟨⟨?_, ?_⟩, ?_⟩
+  · intro k hk x o w
+    obtain rfl : k = 0 := Nat.eq_zero_of_le_zero (Nat.le_of_lt_succ hk)
+    simp [Ψ, WeightedDomain.sum, Impl.Representation.evaluate_ofFn, Fin.sum_univ_two, sq]
+  · intro k hk x o w r
+    obtain rfl : k = 0 := Nat.eq_zero_of_le_zero (Nat.le_of_lt_succ hk)
+    simp [Ψ, Impl.Representation.evaluate_ofFn, Fin.sum_univ_two]
+  · intro k hk x o w r h
+    change x = 0 at h
+    change x * r = 0
+    rw [h, zero_mul]
+
+/-- **`Ψ` is sound for one round**: if the statement `x` is not `0`, the statement `x * r` is `0`
+only at `r = 0`, which is one challenge, and `d = 1`. -/
+theorem Ψ_sound : Ψ.Sound 1 := by
+  intro k hk x o w h
+  have hx : x ≠ 0 := h
+  have : Subsingleton {r : F // Ψ.inv k (Ψ.fix k r x) o w} := by
+    refine ⟨fun a b => Subtype.ext ?_⟩
+    have ha : x * a.val = 0 := a.property
+    have hb : x * b.val = 0 := b.property
+    rw [(mul_eq_zero.mp ha).resolve_left hx, (mul_eq_zero.mp hb).resolve_left hx]
+  exact Finite.card_le_one_iff_subsingleton.mpr this
+
+/-- **A round of `Ψ` has knowledge error `1 / 7`**, one `d / |F|` for its challenge. -/
+theorem Ψ_round_error :
+    (Choreo.oracleVerifier (Ψ.round C 0)).rbrKnowledgeSoundnessOfNodes
+      (fun c (w : Unit) => (c, w) ∈ Ψ.rel 1) (fun _ _ o (w : Unit) => (o, w) ∈ Ψ.rel 0)
+      ⟨Choreo.uniformDraw C.roundProtocolSpec⟩
+      (fun _ => (((1 : ℝ≥0) / Fintype.card F : ℝ≥0) : ℝ≥0∞)) :=
+  Ψ.round_rbrKnowledgeSoundness C 0 (n := 1) (by norm_num) Ψ_honest.toConsistent Ψ_sound
+
+/-- Run the honest prover of the round of `Ψ` on the claim `t` about the statement `x`, with
+challenge `r`. -/
+def runΨ (t x r : F) :=
+  simulateQ (coins + (⟨roundChallenge r⟩ :
+      QueryImpl (challengeSpec oracleRoles C.roundProtocolSpec) Id))
+    ((Choreo.oracleReduction (Ψ.round C 0)).runOutcome (t, x) () ())
+
+-- At `x = 2`, the polynomial is `2X`, the domain is `[(0, 1), (1, 2)]`, and the weighted sum is
+-- `1 · 0 + 2 · 2 = 4 = x ^ 2`. The message passes at the claim `4` and fails at the claim `2`,
+-- which is the sum over the Boolean domain `[(0, 1), (1, 1)]`.
+/-- info: true -/
+#guard_msgs in
+#eval
+  let msg := C.encode (Ψ.poly 0 2 () ())
+  Ψ.passes C 0 ((4, 2), msg) && !Ψ.passes C 0 ((2, 2), msg) &&
+    WeightedDomain.plain.sum (Ψ.poly 0 2 () ()) == 2 && (Ψ.domain 0 2).sum (Ψ.poly 0 2 () ()) == 4
+
+-- The invariant `x = 0` fails at `x = 2` and is restored by exactly one challenge, `r = 0`, which
+-- makes the statement `2 * r = 0`. The next claim is `2 r`.
+/-- info: true -/
+#guard_msgs in
+#eval
+  let s : InvariantFamily.MidStmt (fun _ => F) C 0 := ((4, 2), C.encode (Ψ.poly 0 2 () ()))
+  !decide ((2 : F) = 0) &&
+    ((List.range 7).filter fun r => decide ((Ψ.advance C 0 s (r : F)).2 = 0)) == [0] &&
+    (List.range 7).all fun r => (Ψ.advance C 0 s (r : F)).1 == 2 * (r : F)
+
+-- The honest run at `x = 2`, the claim `4` and the challenge `0` accepts and outputs the claim
+-- `0` about the statement `0`. A wrong claim `3` is rejected.
+/-- info: true -/
+#guard_msgs in
+#eval match (runΨ 4 2 0).2.2 with
+  | some ((claim, stmt), _) => claim == 0 && stmt == 0
+  | none => false
+
+/-- info: true -/
+#guard_msgs in
+#eval (runΨ 3 2 0).2.2.isNone
 
 /-! ### Axioms of the main theorems -/
 
@@ -289,5 +401,12 @@ info: 'Sumcheck.InvariantFamily.roundKnowledgeStateFunction_extractAlong' depend
 -/
 #guard_msgs (whitespace := lax) in
 #print axioms Sumcheck.InvariantFamily.roundKnowledgeStateFunction_extractAlong
+
+/--
+info: 'Sumcheck.InvariantRoundTest.Ψ_round_error' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Sumcheck.InvariantRoundTest.Ψ_round_error
 
 end Sumcheck.InvariantRoundTest

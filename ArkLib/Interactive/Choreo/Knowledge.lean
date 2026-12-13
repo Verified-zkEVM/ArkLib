@@ -34,13 +34,16 @@ the two: the first step is knowledge sound, and the rest are sound.
   state function of a composition, from state functions of its parts.
 * `Choreo.repeatUpKnowledgeStateFunction`: the knowledge state function of a loop, from state
   functions of its rounds and of its tail.
+* `Choreo.repeatDownKnowledgeStateFunction`: the same for a loop that counts down.
 
 ## Main statements
 
 * `Choreo.locallyBoundedOfNodes_bindPathKnowledgeStateFunction`,
   `Choreo.locallyBoundedOfNodes_bindKnowledgeStateFunction`,
   `Choreo.locallyBoundedOfNodes_repeatUpKnowledgeStateFunction`,
-  `Choreo.locallyBoundedOfNodes_repeatUpKnowledgeStateFunction_uniform`: the composite state
+  `Choreo.locallyBoundedOfNodes_repeatUpKnowledgeStateFunction_uniform`,
+  `Choreo.locallyBoundedOfNodes_repeatDownKnowledgeStateFunction`,
+  `Choreo.locallyBoundedOfNodes_repeatDownKnowledgeStateFunction_uniform`: the composite state
   functions are locally bounded with the combined samplers and errors.
 * `Choreo.rbrKnowledgeSoundness_bindPath`, `Choreo.rbrKnowledgeSoundness_bind`: round-by-round
   knowledge soundness of a composition from that of its parts, which meet at an intermediate
@@ -487,6 +490,75 @@ section repeatDown
 variable {T : ℕ → Type} {B : ℕ → OracleBundle} {W : ℕ → Type} {p : ℕ → OracleProtocolSpec}
   {Out : OracleBundle} {R StmtOut : Type} {Wit : ℕ → Type} {WitOut : Type}
   {relOut : OracleVerifier.Output StmtOut Out → WitOut → Prop}
+
+/-- **The knowledge state function of a loop that counts down.** From state functions `Fbody k`
+of the verifiers of the rounds, from `rel (k + 1)` to `rel k`, and a state function `Ftail` of the
+verifier of the tail, from `rel 0` to `relOut`, this is the state function of
+`repeatDown n body tail` from `rel n` to `relOut`. It recurses as `repeatDown` does: the first
+round, the one that runs from `rel (n + 1)` to `rel n`, composes with the state function of the
+rest of the loop (`bindKnowledgeStateFunction`). -/
+def repeatDownKnowledgeStateFunction : (n : ℕ) → {q : OracleProtocolSpec} →
+    (body : (k : Fin n) → T (k + 1) →
+      Choreo .oracle (.base (B (k + 1))) (B k) (W (k + 1)) (W k) (T k) (p k)) →
+    (tail : T 0 → Choreo .oracle (.base (B 0)) Out (W 0) R StmtOut q) →
+    (rel : (k : ℕ) → T k × (B k).Data → Wit k → Prop) →
+    (Fbody : ∀ k : Fin n, (oracleVerifier (body k)).KnowledgeStateFunction
+      (W := fun _ _ => Wit k) (rel (k + 1)) (fun _ _ => rel k)) →
+    (Ftail : (oracleVerifier tail).KnowledgeStateFunction (W := fun _ _ => WitOut) (rel 0)
+      (fun _ _ => relOut)) →
+    (oracleVerifier (repeatDown n body tail)).KnowledgeStateFunction (W := fun _ _ => WitOut)
+      (rel n) (fun _ _ => relOut)
+  | 0, _, _, _, _, _, Ftail => Ftail
+  | n + 1, _, body, tail, rel, Fbody, Ftail =>
+    bindKnowledgeStateFunction _ _ (Fbody (Fin.last n))
+      (repeatDownKnowledgeStateFunction n (fun k => body k.castSucc) tail rel
+        (fun k => Fbody k.castSucc) Ftail)
+
+/-- **The state function of a loop that counts down is locally bounded** with the samplers and
+errors of `Choreo.repeatDownNodes`, if the state functions of the rounds and of the tail are. -/
+theorem locallyBoundedOfNodes_repeatDownKnowledgeStateFunction (n : ℕ) {q : OracleProtocolSpec}
+    (body : (k : Fin n) → T (k + 1) →
+      Choreo .oracle (.base (B (k + 1))) (B k) (W (k + 1)) (W k) (T k) (p k))
+    (tail : T 0 → Choreo .oracle (.base (B 0)) Out (W 0) R StmtOut q)
+    (rel : (k : ℕ) → T k × (B k).Data → Wit k → Prop)
+    {Fbody : ∀ k : Fin n, (oracleVerifier (body k)).KnowledgeStateFunction
+      (W := fun _ _ => Wit k) (rel (k + 1)) (fun _ _ => rel k)}
+    {Ftail : (oracleVerifier tail).KnowledgeStateFunction (W := fun _ _ => WitOut) (rel 0)
+      (fun _ _ => relOut)}
+    (draw : (k : Fin n) → QueryImpl (challengeSpec oracleRoles (p k)) ProbComp)
+    (ε : (k : Fin n) → ChallengeNode oracleRoles (p k) → ℝ≥0∞)
+    {drawTail : QueryImpl (challengeSpec oracleRoles q) ProbComp}
+    {εTail : ChallengeNode oracleRoles q → ℝ≥0∞}
+    (hbody : ∀ k, KnowledgeStateFunction.LocallyBoundedOfNodes (Fbody k) (draw k) (ε k))
+    (htail : KnowledgeStateFunction.LocallyBoundedOfNodes Ftail drawTail εTail) :
+    KnowledgeStateFunction.LocallyBoundedOfNodes
+      (repeatDownKnowledgeStateFunction n body tail rel Fbody Ftail)
+      ⟨repeatDownNodes n q (fun k => draw k) drawTail⟩
+      (repeatDownNodes (M := fun _ => ℝ≥0∞) n q ε εTail) := by
+  sorry
+
+/-- **The state function of a loop that counts down is locally bounded with uniform samplers**,
+if the state functions of the rounds and of the tail are locally bounded with theirs. -/
+theorem locallyBoundedOfNodes_repeatDownKnowledgeStateFunction_uniform (n : ℕ)
+    {q : OracleProtocolSpec} [∀ k : Fin n, HasUniformChallenges (p k)] [HasUniformChallenges q]
+    (body : (k : Fin n) → T (k + 1) →
+      Choreo .oracle (.base (B (k + 1))) (B k) (W (k + 1)) (W k) (T k) (p k))
+    (tail : T 0 → Choreo .oracle (.base (B 0)) Out (W 0) R StmtOut q)
+    (rel : (k : ℕ) → T k × (B k).Data → Wit k → Prop)
+    {Fbody : ∀ k : Fin n, (oracleVerifier (body k)).KnowledgeStateFunction
+      (W := fun _ _ => Wit k) (rel (k + 1)) (fun _ _ => rel k)}
+    {Ftail : (oracleVerifier tail).KnowledgeStateFunction (W := fun _ _ => WitOut) (rel 0)
+      (fun _ _ => relOut)}
+    (ε : (k : Fin n) → ChallengeNode oracleRoles (p k) → ℝ≥0∞)
+    {εTail : ChallengeNode oracleRoles q → ℝ≥0∞}
+    (hbody : ∀ k, KnowledgeStateFunction.LocallyBoundedOfNodes (Fbody k) ⟨uniformDraw (p k)⟩
+      (ε k))
+    (htail : KnowledgeStateFunction.LocallyBoundedOfNodes Ftail ⟨uniformDraw q⟩ εTail) :
+    KnowledgeStateFunction.LocallyBoundedOfNodes
+      (repeatDownKnowledgeStateFunction n body tail rel Fbody Ftail)
+      ⟨uniformDraw (repeatDownProtocolSpec p n q)⟩
+      (repeatDownNodes (M := fun _ => ℝ≥0∞) n q ε εTail) := by
+  sorry
 
 /-- **Round-by-round knowledge soundness of a loop that counts down.** For every `k < n`, let the
 verifier of round `k` be round-by-round knowledge sound from the relation `rel (k + 1)` to

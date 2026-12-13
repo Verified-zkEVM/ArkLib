@@ -20,9 +20,10 @@ the codec that omits one coefficient and recovers it by dividing by the rule's w
 * **Characteristic two.** In `GF(4)`, Gruen's rule at the generator `α` puts weight `α` on `c₁`,
   which is neither `0` nor `1`, and `divCoeff 1` recovers `c₁`. Over `ZMod 2` the Boolean rule
   puts weight `2 = 0` on `c₀`, so `divCoeff 0` is not lawful and does not determine the rule.
-* **A zero weight.** The round with the check rejects a wrong claim, since the decoded polynomial
-  does not sum to it. The round without the check accepts the wrong claim and outputs a claim that
-  lies in the next relation, so it is not knowledge sound.
+* **A zero weight.** The round with the check rejects a claim that differs from the sent
+  coefficients against their weights, and it passes a claim that equals that sum, whatever the
+  omitted coefficient was. The round without the check accepts the false claim and outputs a
+  claim that lies in the next relation, so it is not knowledge sound.
 
 ## Main definitions
 
@@ -38,6 +39,13 @@ the codec that omits one coefficient and recovers it by dividing by the rule's w
 * `uncheckedDraw_not_sound`: no knowledge soundness of the unchecked draw below error one.
 * Examples that instantiate `divCoeff_lawful_iff`, `divCoeff_determines_iff`,
   `divCoeff_lawful_boolean_iff` and `divCoeff_lawful_gruen_iff` at each field.
+
+## References
+
+* `ArkLib.ProofSystem.Sumcheck.CodecField`: the module under test, with the codec `divCoeff`, the
+  zero-weight cases and the rounds with `divCoeff`.
+* `ArkLib.ProofSystem.Sumcheck.InvariantRound`: the round with an invariant that the zero-weight
+  family `Φ₂` instantiates.
 -/
 
 namespace Sumcheck.CodecFieldTest
@@ -215,12 +223,19 @@ theorem Φ₂_consistent : Φ₂.Consistent 1 := by
     obtain rfl : k = 0 := Nat.eq_zero_of_le_zero (Nat.le_of_lt_succ hk)
     simp [Φ₂, gZ2, Impl.Representation.evaluate_ofFn, Fin.sum_univ_two]
 
--- The check of the verifier: the honest message passes at the true claim `1` and fails at the
--- false claim `0`, since the decoded polynomial `X` sums to `1`.
+-- The check of the verifier: the honest message `![1]` passes at the true claim `1` and fails at
+-- the false claim `0`, since the decoded polynomial `X` sums to `1`.
 /-- info: true -/
 #guard_msgs in
 #eval Φ₂.passes C₂ 0 (((1, []), C₂.encode gZ2)) &&
   !Φ₂.passes C₂ 0 (((0, []), C₂.encode gZ2))
+
+-- The check does not detect every wrong claim. The message `![0]` decodes to `0`, the decoder
+-- drops the omitted coefficient at weight `0`, and the decoded polynomial sums to the false
+-- claim `0`, while the true claim is `1`. The same message fails at the claim `1`.
+/-- info: true -/
+#guard_msgs in
+#eval Φ₂.passes C₂ 0 (((0, []), ![0])) && !Φ₂.passes C₂ 0 (((1, []), ![0]))
 
 /-- The draw of a round of `Φ₂` with the check removed. -/
 def uncheckedDraw :
