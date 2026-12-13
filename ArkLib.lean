@@ -1556,6 +1556,7 @@ public import ArkLib.ToMathlib.RingTheory.Polynomial.GenericZeroPattern
 public import ArkLib.ToMathlib.RingTheory.PowerSeries.SimpleRoot
 public import ArkLib.ToMathlib.RingTheory.Radical.Representative
 public import ArkLib.ToMathlib.Set.Finite
+public import ArkLib.ToVCVio.AcceptedScan
 public import ArkLib.ToVCVio.PairingDLog
 public import ArkLib.ToVCVio.QueryBound
 

@@ -34,7 +34,8 @@ run on the transcript without grinding.
 * `GrindingCheck.prEvent_pass_and`, `GrindingCheck.prEvent_pass_fst`: the word of a uniform pair
   passes with the pass probability of the check, independently of the challenge.
 * `GrindingCheck.prEvent_powWord_pass`, `GrindingCheck.prEvent_threshold_pass`,
-  `GrindingCheck.prEvent_off_pass`: the pass probabilities `(2 ^ bits)⁻¹`, `t / N` and `1`.
+  `GrindingCheck.prEvent_off_pass`: the pass probabilities `(2 ^ bits)⁻¹`, `t / N` (for `t ≤ N`,
+  with `N ≠ 0`) and `1`.
 * `GrindingCheck.prEvent_powWord_pass_le`: a word of at least `bits` bits passes with probability
   at most `(2 ^ bits)⁻¹`.
 * `ProtocolSpec.InsertBound.withGrinding`: uniform draws meet the hypothesis of the transfer with
@@ -83,7 +84,8 @@ theorem prEvent_powWord_pass (bits : ℕ) :
   rw [SampleableType.prEvent_uniformSample_eq_singleton]
   simp [PowWord]
 
-/-- A uniform word below `N` is below `t` with probability `t / N`, when `t ≤ N`. -/
+/-- A uniform word below `N` is below `t` with probability `t / N`, when `t ≤ N`. The instance
+`NeZero N` gives `N ≠ 0`. For `t > N` every word passes and the probability is `1`, not `t / N`. -/
 theorem prEvent_threshold_pass (N t : ℕ) [NeZero N] (ht : t ≤ N) :
     Pr{let w ← $ᵗ (threshold N t).Word}[(threshold N t).pass w = true] =
       (t : ℝ≥0∞) / N := by

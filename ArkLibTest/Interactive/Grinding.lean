@@ -122,9 +122,11 @@ run_cmd do
 
 /-! ### Grinding switched off
 
-With the check `GrindingCheck.off` and `PUnit` nonces, grinding is off: the verifier with grinding
-accepts exactly the transcripts that the source verifier accepts. The check of zero bits also
-passes every word. -/
+With the check `GrindingCheck.off` and `PUnit` nonces, the verifier with grinding accepts exactly
+the transcripts that the source verifier accepts. The check of zero bits also passes every word,
+and with it the verifier with grinding runs the source verifier on every transcript
+(`Verifier.withGrinding_powWord_zero_verify`). The protocol specs still differ: the transcript
+with grinding carries the one nonce and the one word. -/
 
 -- The word of zero bits has one value, and it passes.
 example : ∀ w, (GrindingCheck.powWord 0).pass w = true := by decide
@@ -141,6 +143,13 @@ private abbrev offSpec : ProtocolSpec := protocolSpec.withGrinding offCheck unit
 
 example : offSpec =
     .message Bool fun _ => .message PUnit fun _ => .challenge (PUnit × Bool) .done := rfl
+
+-- With zero bits at every node and `PUnit` nonces, the verifier with grinding runs the source
+-- verifier on the transcript without grinding, for every statement and transcript.
+example (tr : Transcript (protocolSpec.withGrinding (fun _ => .powWord 0) unitNonce)) :
+    (verifier.withGrinding (fun _ => .powWord 0) unitNonce).verify () tr =
+      verifier.verify () (Transcript.dropGrinding tr) :=
+  Verifier.withGrinding_powWord_zero_verify verifier () tr
 
 -- Each transcript of the source protocol and its copy with the one nonce and the one word get the
 -- same verdict.
@@ -268,9 +277,8 @@ theorem coin_fiatShamir_knowledgeSoundnessWith_withGrinding :
     NARG.Verifier.knowledgeSoundnessWith (coinVerifier.withGrinding coinCheck coinNonce).fiatShamir
       (counterWorld.prod (.cached _)) (fun _ => True) boolRelation anyOutput 1
       (fun _ => coinGroundDecoder)
-      ((coinKnowledge.ofInserted coinKnowledge_locallyBoundedOfNodes_uniform (fun _ x => x.2)
-        (fun c x => (coinCheck c).pass x.1) ProtocolSpec.InsertBound.withGrinding).srExtractor
-        (WitOut := fun _ _ => Unit) fun _ _ _ => some ()).toNARG (1 / 2) := by
+      (coinKnowledge.srExtractorOfInserted (fun _ x => x.2) (WitOut := fun _ _ => Unit)
+        fun _ _ _ => some ()).toNARG (1 / 2) := by
   have h := coinVerifier.fiatShamir_knowledgeSoundnessWith_withGrinding counterWorld
     (fun _ => True) (fun _ => coinGroundDecoder) (inputRelation := boolRelation)
     (outputRelation := anyOutput) (W := fun _ _ => Unit) (relOut := fun _ _ _ _ => True)
@@ -290,6 +298,98 @@ example : NARG.Verifier.knowledgeSoundness
     (fun _ _ _ _ _ _ => ⟨(), rfl, trivial⟩) (fun _ => trivial) coin_grindError
     card_challengeNodesOn_coin_le
 
+-- The nonce search lemma holds for the sampler of `coinGround` declared above, which this file's
+-- random oracle uses.
+example (c : ChallengeNode plainRoles coinGround) (nonces : List (coinNonce c.original))
+    (hn : nonces.Nodup) (cache : (keyedChallengeSpec Bool coinGround).QueryCache)
+    (hfresh : ∀ n ∈ nonces, cache (false, c.replaceInserted n) = none) :
+    Pr{let r ← (simulateQ (keyedChallengeSpec Bool coinGround).randomOracle
+        (FiatShamir.searchNonce false c nonces)).run cache}[r.1 = none] =
+      (1 - Pr{let w ← $ᵗ (coinCheck c.original).Word}[(coinCheck c.original).pass w = true]) ^
+        nonces.length :=
+  FiatShamir.prEvent_searchNonce_eq_none false c nonces hn cache hfresh
+
+/-! ### Running the extractor
+
+The extractor of the knowledge results, `KnowledgeStateFunction.srExtractorOfInserted`, takes no
+error bound. The coin errors `1 / 2` and `1 / 4` have no executable code, but the extractor for
+the coin protocol with one bit of grinding still compiles as an ordinary definition and runs. -/
+
+/-- Run a program that makes no query: answer every query with `none`. -/
+private def runQueryFree {ι : Type} {spec : OracleSpec ι} {α : Type}
+    (oa : OptionT (OracleComp spec) α) : Option (Option α) :=
+  simulateQ (⟨fun _ => none⟩ : QueryImpl spec Option) oa.run
+
+/-- Extraction with `coinKnowledge` along a transcript with grinding, from the output witness
+`()`, at the false statement. -/
+def coinGroundExtract (tr : Transcript coinGround) : Option Unit :=
+  coinKnowledge.extractOfInserted (fun _ x => x.2) (WitOut := fun _ _ => Unit)
+    (fun _ _ _ => some ()) false tr ()
+
+/-- The Fiat–Shamir extractor of `coin_fiatShamir_knowledgeSoundnessWith_withGrinding`. -/
+def coinGroundExtractor : Extractor.StraightLine (counter + keyedChallengeSpec Bool coinGround)
+    (ProtocolSpec.narg (Path coinGround)) Bool Unit (fun _ => Unit) :=
+  (coinKnowledge.srExtractorOfInserted (fun _ x => x.2) (WitOut := fun _ _ => Unit)
+    fun _ _ _ => some ()).toNARG
+
+/-- A knowledge state function of the coin protocol whose extracted witness depends on the
+transcript: the input witness is the output witness exclusive-or the challenge. Its state is
+always true. It tests extraction only, and it carries no security claim. -/
+def coinXorKnowledge : KnowledgeStateFunction plainRoles coin Bool (fun _ _ => Bool)
+    (fun _ => Bool) (fun _ _ => True) (fun _ _ _ => True) where
+  Witness _ {_} _ _ := Bool
+  toFun _ {_} _ _ _ := True
+  extractRoot _ w := some w
+  extractStep _ {_ _} pathPrefix _ x w := by
+    cases pathPrefix with
+    | root => exact (show Bool from w) != (show Bool from x)
+    | down _ tail => cases tail
+  extractLeaf _ _ _ w := w
+  emptyTranscript _ w _ := ⟨w, rfl, trivial⟩
+  proverMove _ _ _ _ _ _ _ := trivial
+  fullTranscript _ _ _ _ _ := trivial
+
+/-- Extraction with `coinXorKnowledge` after grinding: the decoder returns the output witness `w`,
+and the extractor returns `w` exclusive-or the challenge of the transcript without grinding. -/
+def coinXorExtract (tr : Transcript coinGround) (w : Bool) : Option Bool :=
+  coinXorKnowledge.extractOfInserted (fun _ x => x.2) (WitOut := fun _ _ => Bool)
+    (fun _ _ out => some out) false tr w
+
+/-- The Fiat–Shamir extractor built from `coinXorKnowledge`. -/
+def coinXorExtractor : Extractor.StraightLine (counter + keyedChallengeSpec Bool coinGround)
+    (ProtocolSpec.narg (Path coinGround)) Bool Bool (fun _ => Bool) :=
+  (coinXorKnowledge.srExtractorOfInserted (fun _ x => x.2) (WitOut := fun _ _ => Bool)
+    fun _ _ out => some out).toNARG
+
+-- The extracted witness follows the challenge and ignores the nonce and the word.
+/-- info: [some false, some true, some true, some false] -/
+#guard_msgs in
+#eval [coinXorExtract ⟨false, (0, false), ⟨⟩⟩ false, coinXorExtract ⟨true, (1, true), ⟨⟩⟩ false,
+  coinXorExtract ⟨false, (0, false), ⟨⟩⟩ true, coinXorExtract ⟨true, (0, true), ⟨⟩⟩ true]
+
+-- The Fiat–Shamir extractors read the completed transcript from the verifier log. They return the
+-- witness when the log holds the challenge entry, and fail when it does not.
+/-- info: [some (some true), some (some false), some none] -/
+#guard_msgs in
+#eval
+  let tr₁ : Transcript coinGround := ⟨false, (0, true), ⟨⟩⟩
+  let tr₂ : Transcript coinGround := ⟨true, (1, true), ⟨⟩⟩
+  [runQueryFree (coinXorExtractor false ⟨tr₁.path, ()⟩ false []
+      (FiatShamir.verifierLog false ⟨tr₁, rfl⟩ [])),
+    runQueryFree (coinXorExtractor false ⟨tr₂.path, ()⟩ true []
+      (FiatShamir.verifierLog false ⟨tr₂, rfl⟩ [])),
+    runQueryFree (coinXorExtractor false ⟨tr₁.path, ()⟩ false [] [])]
+
+-- The extractor of `coin_fiatShamir_knowledgeSoundnessWith_withGrinding` runs as well.
+/-- info: (some PUnit.unit, some (some PUnit.unit), some none) -/
+#guard_msgs in
+#eval
+  let tr : Transcript coinGround := ⟨true, (1, false), ⟨⟩⟩
+  (coinGroundExtract tr,
+    runQueryFree (coinGroundExtractor false ⟨tr.path, ()⟩ () []
+      (FiatShamir.verifierLog false ⟨tr, rfl⟩ [])),
+    runQueryFree (coinGroundExtractor false ⟨tr.path, ()⟩ () [] []))
+
 end Coin
 
 #print axioms GrindingCheck.prEvent_pass_and
@@ -307,7 +407,9 @@ end Coin
 #print axioms Verifier.fiatShamir_knowledgeSoundnessWith_withGrinding
 #print axioms coin_fiatShamir_soundness_withGrinding
 #print axioms coin_fiatShamir_knowledgeSoundnessWith_withGrinding
-#print axioms FiatShamir.prEvent_searchKeys_eq_none
+#print axioms OracleComp.AcceptedScan.prEvent_searchKeys_eq_none
+#print axioms Verifier.withGrinding_powWord_zero_verify
+#print axioms KnowledgeStateFunction.srExtractor_ofInserted
 #print axioms FiatShamir.prEvent_searchNonce_eq_none
 
 end Interactive.Tests.Grinding

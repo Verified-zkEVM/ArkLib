@@ -41,7 +41,11 @@ challenge through `π`. At an inserted message the state and the witness do not 
   a tree of `p`. It is computable.
 * `KnowledgeStateFunction.insertMessages`, `KnowledgeStateFunction.ofInserted`: the knowledge
   state function of the new protocol, from a locally bounded knowledge state function `F` of `p`
-  or of a verifier `V`. Both are computable.
+  or of a verifier `V`. Both take the draws and errors as data. A client cannot compile them
+  when its errors have no executable code, such as `1 / 2 : ℝ≥0∞`. Such a client runs the
+  extractor of `F` on the original transcript instead
+  (`KnowledgeStateFunction.extractAlong_insertMessages`), as
+  `KnowledgeStateFunction.srExtractorOfInserted` in `StateRestoration/Insert` does.
 
 ## Main statements
 
@@ -351,8 +355,9 @@ theorem extractAlong_insertMessagesCert
 function `F` of `p` and its local bounds `hF`, the knowledge state function of
 `p.insertMessages S Ch` with the same input relation, output witnesses
 `W stmt (Transcript.original π tr)`, and valid outputs that pass every gate and are valid for `F`
-on the original transcript. It is computable. Its state at a node is the state of `F` at the
-original node together with the gates of the challenges so far.
+on the original transcript. Its state at a node is the state of `F` at the original node together
+with the gates of the challenges so far. It takes the draws and errors as data. Its extractor is
+that of `F` on the original transcript, which runs without them.
 `KnowledgeStateFunction.locallyBoundedOfNodes_insertMessages` gives its local bounds and
 `KnowledgeStateFunction.extractAlong_insertMessages` its extractor. -/
 def insertMessages (F : KnowledgeStateFunction plainRoles p StmtIn W WitIn relIn validOutput)

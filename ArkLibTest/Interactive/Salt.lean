@@ -134,9 +134,8 @@ theorem coin_fiatShamir_knowledgeSoundnessWith_ignoreSalt :
     NARG.Verifier.knowledgeSoundnessWith (coinVerifier.ignoreSalt coinSaltTy).fiatShamir
       (counterWorld.prod (.cached _)) (fun _ => True) boolRelation anyOutput 0
       (fun _ => coinSaltedDecoder)
-      ((coinKnowledge.ofInserted coinKnowledge_locallyBoundedOfNodes_uniform (fun _ x => x)
-        (fun _ _ => true) ProtocolSpec.InsertBound.salt).srExtractor
-        (WitOut := fun _ _ => Unit) fun _ _ _ => some ()).toNARG (1 / 2) := by
+      (coinKnowledge.srExtractorOfInserted (fun _ x => x) (WitOut := fun _ _ => Unit)
+        fun _ _ _ => some ()).toNARG (1 / 2) := by
   have h := coinVerifier.fiatShamir_knowledgeSoundnessWith_ignoreSalt (S := coinSaltTy)
     counterWorld (fun _ => True) (fun _ => coinSaltedDecoder) (inputRelation := boolRelation)
     (outputRelation := anyOutput) (W := fun _ _ => Unit) (relOut := fun _ _ _ _ => True)
@@ -170,5 +169,6 @@ end Coin
 #print axioms Verifier.fiatShamir_knowledgeSoundnessWith_ignoreSalt
 #print axioms coin_fiatShamir_soundness_ignoreSalt
 #print axioms coin_fiatShamir_knowledgeSoundnessWith_ignoreSalt
+#print axioms KnowledgeStateFunction.srExtractor_ofInserted
 
 end Interactive.Tests.Salt

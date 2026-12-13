@@ -19,26 +19,31 @@ Deployed systems differ in both:
 * The word is a number below `2 ^ bits` and passes when it is zero (`GrindingCheck.powWord`). A
   uniform word passes with probability `(2 ^ bits)⁻¹`.
 * The word is a 64-bit hash output and passes when it is below a threshold `t`
-  (`GrindingCheck.threshold`, as in spongefish). A uniform word passes with probability
-  `t / 2 ^ 64`, and the number of bits may be fractional.
+  (`GrindingCheck.threshold`, as in spongefish). For `t ≤ 2 ^ 64` a uniform word passes with
+  probability `t / 2 ^ 64`, and the number of bits may be fractional.
 * The word is a field element and passes when its residue modulo `2 ^ bits` is zero, as in
   Plonky3. A uniform word passes with probability close to `(2 ^ bits)⁻¹`, but not equal to it.
 
-In the Fiat–Shamir transform each new nonce gives a new random-oracle key, and a cache miss at
-that key gives a fresh uniform answer. A fresh answer passes with probability
-`Pr[(g c).pass w]` for a uniform word `w`. An honest prover with enough unused nonces expects to
-try about `1 / Pr[(g c).pass w]` of them. A prover can run out of nonces: with `Nonce c = PUnit`
-there is one key, and when its answer fails the test every retry returns the same answer. A
-cheating prover can only use answers whose word passes. This multiplies its round-by-round error
-at `c` by the pass probability. A repeated query to a cached key returns the cached answer and
-gives the prover nothing new.
+In the Fiat–Shamir transform each new nonce gives a new random-oracle key, and a cache miss at that
+key gives a fresh uniform answer. A fresh answer passes with probability `δ = Pr[(g c).pass w]` for
+a uniform word `w`. When `δ > 0`, an honest prover with enough unused nonces expects to try about
+`1 / δ` of them. When `δ = 0`, as for `GrindingCheck.threshold N 0`, no number of attempts succeeds.
+A prover can run out of nonces: with `Nonce c = PUnit` there is one key for each fixed statement and
+preceding prefix of the protocol with grinding, and when its answer fails the test every retry
+returns the same answer. Earlier messages and nonces are part of that prefix. Two different earlier
+nonces give two different keys above the same node of `p`, even when the nonce at `c` is `PUnit`. A
+cheating prover can only use answers whose word passes. This multiplies its round-by-round error at
+`c` by the pass probability. A repeated query to a cached key returns the cached answer and gives
+the prover nothing new.
 
 `p.withGrinding g Nonce` is the protocol spec `p` with a prover message of type `Nonce c` before
 each challenge node `c`, and with the challenge `(g c).Word × C` in place of the challenge `C` of
 `p`. It is the instance of `ProtocolSpec.insertMessages` (`ArkLib.Interactive.ProtocolSpec.Insert`)
 that inserts the nonces and extends the challenges by the words. The check `GrindingCheck.off` has
-one word, which always passes. With `Nonce c = PUnit` as well, the node keeps its original
-behavior: grinding is off there.
+one word, which always passes, and so does the check `GrindingCheck.powWord 0`. With
+`Nonce c = PUnit` as well, the verifier at that node decides as `V` does
+(`Verifier.withGrinding_powWord_zero_verify`). The protocol spec still has the one-value nonce and
+the one-value word, and the random-oracle keys are those of the protocol with grinding.
 
 The verifier `V.withGrinding g Nonce` rejects unless every word passes its test, and then runs
 `V` on the transcript without the nonces and words (`Transcript.dropGrinding`). It is a device
@@ -70,6 +75,8 @@ fails the test.
   `g c.original` and a challenge of `p` at `c.original`.
 * `Verifier.withGrinding_verify`: `V.withGrinding g Nonce` rejects unless every word passes its
   test, and otherwise runs `V` on the transcript without grinding.
+* `Verifier.withGrinding_powWord_zero_verify`: with zero bits at every node, the verifier with
+  grinding runs `V` on the transcript without grinding.
 
 ## References
 
@@ -111,7 +118,8 @@ abbrev powWord (bits : ℕ) : GrindingCheck where
   pass w := decide (w = 0)
 
 /-- The threshold check: the word is a number below `N`, and it passes when it is below `t`. A
-uniform word passes with probability `t / N` when `t ≤ N`. With `N = 2 ^ 64` this is the check of
+uniform word passes with probability `t / N` when `t ≤ N` (`N ≠ 0` by `NeZero N`). With `N = 2 ^ 64`
+this is the check of
 spongefish, where `t` need not be a power of two. -/
 abbrev threshold (N t : ℕ) [NeZero N] : GrindingCheck where
   Word := Fin N
@@ -177,5 +185,29 @@ theorem Verifier.withGrinding_verify {ι : Type} {ambient : OracleSpec.{0, 0} ι
         V.verify stmt (Transcript.dropGrinding tr)
       else failure :=
   rfl
+
+/-- **Zero bits of grinding.** When every check is `GrindingCheck.powWord 0`, every word has one
+value and passes. The verifier `V.withGrinding (fun _ => .powWord 0) Nonce` then runs `V` on the
+transcript without grinding, whatever the nonces. With `Nonce c = PUnit` the transcript with
+grinding adds one nonce and one word of one value at each challenge node. The protocol spec, its
+random-oracle keys and its games still differ from those of `p`. -/
+theorem Verifier.withGrinding_powWord_zero_verify {ι : Type} {ambient : OracleSpec.{0, 0} ι}
+    {StmtIn StmtOut : Type} (V : Verifier ambient p StmtIn StmtOut) (stmt : StmtIn)
+    (tr : Transcript (p.withGrinding (fun _ => .powWord 0) Nonce)) :
+    (V.withGrinding (fun _ => .powWord 0) Nonce).verify stmt tr =
+      V.verify stmt (Transcript.dropGrinding tr) := by
+  have hword : ∀ w : (GrindingCheck.powWord 0).Word, (GrindingCheck.powWord 0).pass w = true := by
+    decide
+  have hpass : (fun (c : ChallengeNode plainRoles p)
+      (x : (GrindingCheck.powWord 0).Word × challengeSpec plainRoles p c) =>
+        (GrindingCheck.powWord 0).pass x.1) = fun _ _ => true :=
+    funext fun _ => funext fun x => hword x.1
+  have hgates := (congrArg (fun f => Transcript.checkGates f tr) hpass).trans
+    (Transcript.checkGates_true tr)
+  rw [Verifier.withGrinding_verify]
+  split
+  · rfl
+  · rename_i hfail
+    exact absurd hgates hfail
 
 end Interactive
