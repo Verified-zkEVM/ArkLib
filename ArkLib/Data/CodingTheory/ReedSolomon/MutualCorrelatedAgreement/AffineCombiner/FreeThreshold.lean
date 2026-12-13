@@ -116,7 +116,8 @@ theorem freeThresholdParams_iff (n d A B m D M : ℕ) :
       1 ≤ d ∧ B < A ∧ A ≤ n ∧
         n * #(constraintSupport m (D + 1)) < #(monomialSupport d (m * A - D) (M + 1) (D + 1)) ∧
         n * (d + 1) < B * B := by
-  sorry
+  exact ⟨fun ⟨hd, hBA, hAn, hs, hJ⟩ ↦ ⟨hd, hBA, hAn, hs, hJ⟩,
+    fun ⟨hd, hBA, hAn, hs, hJ⟩ ↦ ⟨hd, hBA, hAn, hs, hJ⟩⟩
 
 /-- Admissibility is decidable, so a small parameter tuple is checked by `decide`. -/
 instance (n d A B m D M : ℕ) : Decidable (FreeThresholdParams n d A B m D M) :=
@@ -126,44 +127,55 @@ instance (n d A B m D M : ℕ) : Decidable (FreeThresholdParams n d A B m D M) :
 count. -/
 theorem FreeThresholdParams.mul_degree_lt_sq {n d A B m D M : ℕ}
     (h : FreeThresholdParams n d A B m D M) : n * d < (A - 1) * (A - 1) := by
-  sorry
+  have hB := Nat.le_sub_one_of_lt h.persistenceThreshold_lt
+  calc
+    n * d ≤ n * (d + 1) := Nat.mul_le_mul_left n (Nat.le_succ d)
+    _ < B * B := h.mul_lt_persistenceThreshold_sq
+    _ ≤ (A - 1) * (A - 1) := Nat.mul_le_mul hB hB
 
 /-- Free-threshold parameters give the Johnson condition `n d < (A - 1)²` in the form of the
 equal-degree and linear-claim bounds. -/
 theorem FreeThresholdParams.mul_degree_lt_pow_two {n d A B m D M : ℕ}
     (h : FreeThresholdParams n d A B m D M) : n * d < (A - 1) ^ 2 := by
-  sorry
+  rw [sq]
+  exact h.mul_degree_lt_sq
 
 /-- Free-threshold parameters have a persistence threshold above the degree bound. -/
 theorem FreeThresholdParams.degree_le_persistenceThreshold {n d A B m D M : ℕ}
     (h : FreeThresholdParams n d A B m D M) : d ≤ B := by
-  sorry
+  by_contra! hBd
+  have hBn := h.persistenceThreshold_lt.le.trans h.threshold_le
+  exact h.mul_lt_persistenceThreshold_sq.not_ge
+    (Nat.mul_le_mul hBn (hBd.le.trans (Nat.le_succ d)))
 
 /-- Admissible integer parameters give free-threshold parameters at `M = integerRootBudget`. -/
 theorem IntegerAffineParams.toFreeThresholdParams {n d A m D B : ℕ}
     (h : IntegerAffineParams n d A m D B) :
     FreeThresholdParams n d A B m D (integerRootBudget d A m D) := by
-  sorry
+  exact ⟨h.one_le_degree, h.persistenceThreshold_lt, h.threshold_le, h.surplus,
+    h.mul_lt_persistenceThreshold_sq⟩
 
 /-- The `η`-derived parameters at multiplier degree one give free-threshold parameters, with
 `B = ⌈(√ρ + η / 2) n⌉ - 1`. -/
 theorem AffineParams.toFreeThresholdParams {d n : ℕ} {η : ℝ} (h : AffineParams d n 1 η) :
     FreeThresholdParams n d (affineThreshold d n η) (affinePersistenceThreshold d n 1 η)
       (affineMultiplicity η) (affineYZBudget d n η) (affineRootBudget d n 1 η) := by
-  sorry
+  refine ⟨h.one_le, h.persistenceThreshold_lt, h.threshold_le, ?_, ?_⟩
+  · simpa only [one_mul] using h.surplus
+  · simpa only [sq] using h.card_mul_add_lt_sq
 
 /-- The nonpersistent terms of the integer count are the free terms at
 `M = integerRootBudget d A m D`. -/
 theorem integerNonpersistentCount_eq_freeNonpersistentCount (n d A m D B : ℕ) :
     integerNonpersistentCount n d A m D B =
       freeNonpersistentCount n d A D (integerRootBudget d A m D) B := by
-  sorry
+  rfl
 
 /-- The integer count is the free count at `M = integerRootBudget d A m D`. -/
 theorem integerAffineCount_eq_freeAffineCount (q n d A m D B : ℕ) :
     integerAffineCount q n d A m D B =
       freeAffineCount q n d A D (integerRootBudget d A m D) B := by
-  sorry
+  rfl
 
 /-- The free count in `ℝ`, in the form of
 `ReedSolomon.exists_affineExceptional_finset_card_map_le_of_surplus`. -/
@@ -172,7 +184,9 @@ theorem freeAffineCount_cast_real (q n d A D M B : ℕ) :
       (integerPersistentCount q n d B : ℝ) +
         ((D : ℝ) ^ 2 + 4 * (d : ℝ) ^ 2 * (M : ℝ) ^ 2 * (D : ℝ) ^ 3 *
           ((n : ℝ) / ((A - B : ℕ) : ℝ)) ^ 2) := by
-  sorry
+  unfold freeAffineCount freeNonpersistentCount
+  push_cast
+  rfl
 
 /-! ## One word -/
 
@@ -192,7 +206,14 @@ theorem exists_finset_card_le_forall_isAffinePersistent_of_freeThresholdParams
     ∃ Ex : Finset (F × F), (#Ex : ℚ) ≤ freeNonpersistentCount (Fintype.card ι) d A D M B ∧
       ∀ c ∉ Ex, ∀ P, IsAffineExceptional domain f g d A 1 c.1 c.2 P →
         IsAffinePersistent domain f g d B c.1 c.2 P := by
-  sorry
+  obtain ⟨Q, hQ, -⟩ := exists_isAffineInterpolant domain f g h.surplus
+  obtain ⟨Ex, hEx, hgood⟩ := exists_finset_card_le_forall_isAffinePersistent_of_interpolant
+    domain f g hQ h.one_le_degree h.degree_le_persistenceThreshold h.persistenceThreshold_lt
+    h.threshold_le
+  refine ⟨Ex, (Rat.cast_le (K := ℝ)).mp ?_, hgood⟩
+  unfold freeNonpersistentCount
+  push_cast
+  exact hEx
 
 end OneWord
 
@@ -213,7 +234,17 @@ theorem exists_affineExceptional_finset_card_map_le_of_freeThresholdParams (doma
     ∃ Ex : Finset (K × K),
       (#Ex : ℚ) ≤ freeAffineCount (Fintype.card K) (Fintype.card ι) d A D M B ∧
         ∀ c ∉ Ex, ∀ P, ¬ IsAffineExceptional domain f g d A 1 (φ c.1) (φ c.2) P := by
-  sorry
+  obtain ⟨Ex, hEx, hgood⟩ := exists_affineExceptional_finset_card_map_le_of_surplus
+    domain f g φ h.one_le_degree h.persistenceThreshold_lt h.threshold_le h.surplus
+    h.mul_lt_persistenceThreshold_sq
+  refine ⟨Ex, (Rat.cast_le (K := ℝ)).mp ?_, hgood⟩
+  rwa [Rat.cast_natCast, freeAffineCount_cast_real]
+
+/-- If two finite sets satisfy the same condition, one meets the smaller size bound. -/
+private theorem exists_finset_card_le_min {α : Type*} {P : Finset α → Prop} {a b : ℚ}
+    (ha : ∃ S : Finset α, (#S : ℚ) ≤ a ∧ P S) (hb : ∃ S : Finset α, (#S : ℚ) ≤ b ∧ P S) :
+    ∃ S : Finset α, (#S : ℚ) ≤ min a b ∧ P S :=
+  min_rec' (fun x ↦ ∃ S : Finset α, (#S : ℚ) ≤ x ∧ P S) ha hb
 
 /-- Two admissible persistence thresholds give the smaller of the two counts.
 
@@ -228,7 +259,9 @@ theorem exists_affineExceptional_finset_card_map_le_min (domain : ι ↪ E) (f g
       (#Ex : ℚ) ≤ min (freeAffineCount (Fintype.card K) (Fintype.card ι) d A D₁ M₁ B₁)
         (freeAffineCount (Fintype.card K) (Fintype.card ι) d A D₂ M₂ B₂) ∧
         ∀ c ∉ Ex, ∀ P, ¬ IsAffineExceptional domain f g d A 1 (φ c.1) (φ c.2) P := by
-  sorry
+  apply exists_finset_card_le_min
+  · exact exists_affineExceptional_finset_card_map_le_of_freeThresholdParams domain f g φ h₁
+  · exact exists_affineExceptional_finset_card_map_le_of_freeThresholdParams domain f g φ h₂
 
 end Map
 
@@ -243,7 +276,7 @@ theorem exists_affineExceptional_finset_card_le_of_freeThresholdParams (domain :
     ∃ Ex : Finset (F × F),
       (#Ex : ℚ) ≤ freeAffineCount (Fintype.card F) (Fintype.card ι) d A D M B ∧
         ∀ c ∉ Ex, ∀ P, ¬ IsAffineExceptional domain f g d A 1 c.1 c.2 P := by
-  sorry
+  exact exists_affineExceptional_finset_card_map_le_of_freeThresholdParams domain f g (.refl F) h
 
 /-- At loss one and free-threshold parameters, the affine MCA error is at most
 `freeAffineCount q n d A D M B / q²`, where `n` is the domain size and `q = |F|`. -/
@@ -252,13 +285,18 @@ theorem affineMcaError_le_of_freeThresholdParams (domain : ι ↪ F) {d A B m D 
     affineMcaError domain d A 1 ≤
       ENNReal.ofReal ((freeAffineCount (Fintype.card F) (Fintype.card ι) d A D M B : ℝ) /
         (Fintype.card F : ℝ) ^ 2) := by
-  sorry
+  refine affineMcaError_le_of_forall_exists domain fun f g ↦ ?_
+  obtain ⟨Ex, hEx, hgood⟩ :=
+    exists_affineExceptional_finset_card_le_of_freeThresholdParams domain f g h
+  exact ⟨Ex, by simpa using (Rat.cast_le (K := ℝ)).mpr hEx, hgood⟩
 
 end Error
 
 /-! ## Interleaved words -/
 
 section Interleaved
+
+open scoped FiniteField
 
 variable {ι : Type*} [Fintype ι] {F : Type*} [Field F] [Fintype F] [DecidableEq F] {t : ℕ}
 
@@ -274,7 +312,20 @@ theorem exists_interleavedAffineExceptional_finset_card_le_of_freeThresholdParam
     ∃ S : Finset (F × F),
       (#S : ℚ) ≤ freeAffineCount (Fintype.card F) (Fintype.card ι) d A D M B ∧
         ∀ c ∉ S, ∀ P, ¬ IsInterleavedAffineExceptional domain f g d A 1 c.1 c.2 P := by
-  sorry
+  classical
+  rcases Nat.eq_zero_or_pos t with rfl | ht
+  · refine ⟨∅, ?_, fun c _ P hP ↦ hP.2.2 P P (fun r ↦ r.elim0) (fun r ↦ r.elim0)
+      ⟨fun r ↦ r.elim0, by simp [interleavedAgreementLoss]⟩⟩
+    rw [Finset.card_empty, Nat.cast_zero]
+    unfold freeAffineCount freeNonpersistentCount
+    positivity
+  · have : NeZero t := ⟨ht.ne'⟩
+    let E := FiniteField.Extension F (ringChar F) t
+    let b := FiniteField.Extension.finBasis F t
+    let φ : F ↪ E := ⟨algebraMap F E, (algebraMap F E).injective⟩
+    obtain ⟨S, hS, hgood⟩ := exists_affineExceptional_finset_card_map_le_of_freeThresholdParams
+      (domain.trans φ) (fun i ↦ ∑ r, f r i • b r) (fun i ↦ ∑ r, g r i • b r) φ h
+    exact ⟨S, hS, fun c hc P hP ↦ hgood c hc _ (hP.pack b)⟩
 
 open Classical in
 /-- At shared loss one and free-threshold parameters, at most `freeAffineCount q n d A D M B`
@@ -286,7 +337,12 @@ theorem card_interleavedAffineExceptional_le_freeAffineCount (domain : ι ↪ F)
     (h : FreeThresholdParams (Fintype.card ι) d A B m D M) :
     (#{c : F × F | ∃ P, IsInterleavedAffineExceptional domain f g d A 1 c.1 c.2 P} : ℚ) ≤
       freeAffineCount (Fintype.card F) (Fintype.card ι) d A D M B := by
-  sorry
+  obtain ⟨S, hS, hgood⟩ :=
+    exists_interleavedAffineExceptional_finset_card_le_of_freeThresholdParams domain f g h
+  refine le_trans (Nat.cast_le.mpr (Finset.card_le_card ?_)) hS
+  intro c hc
+  obtain ⟨P, hP⟩ := (Finset.mem_filter.mp hc).2
+  exact by_contra fun hcS ↦ hgood c hcS P hP
 
 /-- At shared loss one and free-threshold parameters, the interleaved affine MCA error is at most
 `freeAffineCount q n d A D M B / q²`.
@@ -297,7 +353,9 @@ theorem interleavedAffineMcaError_le_freeAffineCount (domain : ι ↪ F) (t : �
     interleavedAffineMcaError domain t d A 1 ≤
       ENNReal.ofReal ((freeAffineCount (Fintype.card F) (Fintype.card ι) d A D M B : ℝ) /
         (Fintype.card F : ℝ) ^ 2) := by
-  sorry
+  refine iSup_le fun w ↦ ENNReal.ofReal_le_ofReal (div_le_div_of_nonneg_right ?_ (sq_nonneg _))
+  simpa using (Rat.cast_le (K := ℝ)).mpr
+    (card_interleavedAffineExceptional_le_freeAffineCount domain w.1 w.2 h)
 
 /-- Two admissible persistence thresholds give the smaller of the two interleaved counts. -/
 theorem card_interleavedAffineExceptional_le_min (domain : ι ↪ F) (f g : Fin t → ι → F)
@@ -308,7 +366,9 @@ theorem card_interleavedAffineExceptional_le_min (domain : ι ↪ F) (f g : Fin 
       (#S : ℚ) ≤ min (freeAffineCount (Fintype.card F) (Fintype.card ι) d A D₁ M₁ B₁)
         (freeAffineCount (Fintype.card F) (Fintype.card ι) d A D₂ M₂ B₂) ∧
         ∀ c ∉ S, ∀ P, ¬ IsInterleavedAffineExceptional domain f g d A 1 c.1 c.2 P := by
-  sorry
+  apply exists_finset_card_le_min
+  · exact exists_interleavedAffineExceptional_finset_card_le_of_freeThresholdParams domain f g h₁
+  · exact exists_interleavedAffineExceptional_finset_card_le_of_freeThresholdParams domain f g h₂
 
 end Interleaved
 
@@ -334,7 +394,9 @@ theorem card_foldBadR_le_freeAffineCount (domain : ι ↪ F) (f g : Fin t → ι
       freeAffineCount (Fintype.card F) (Fintype.card ι) d A D M B +
         2 * (Code.pairwiseJohnsonListBound (Fintype.card ι) d (A - 1) : ℚ) *
           (Fintype.card F : ℚ) := by
-  sorry
+  refine le_trans ?_ (add_le_add
+    (card_interleavedAffineExceptional_le_freeAffineCount domain g f h) le_rfl)
+  exact_mod_cast card_foldBadR_le domain f g h.mul_degree_lt_sq Λ₀ Λ₁ c Bp hviol u₀ v c₀ c₁
 
 end Fold
 
@@ -356,7 +418,10 @@ theorem interleavedEqualDegreeMcaError_le_of_freeThresholdParams (domain : ι �
         (Fintype.card F : ℝ) ^ 2 +
         ((⌊(Fintype.card ι : ℝ) * ((A : ℝ) - 1 - d) /
           (((A : ℝ) - 1) ^ 2 - Fintype.card ι * d)⌋₊ : ℕ) : ℝ) / Fintype.card F) := by
-  sorry
+  refine (interleavedEqualDegreeMcaError_le_interleavedAffineMcaError_add domain t
+    h.mul_degree_lt_pow_two).trans ?_
+  rw [ENNReal.ofReal_add (by rw [freeAffineCount_cast_real]; positivity) (by positivity)]
+  exact add_le_add_left (interleavedAffineMcaError_le_freeAffineCount domain t h) _
 
 /-- At free-threshold parameters, the equal-degree error at loss one is at most
 `freeAffineCount q n d A D M B / q² + ℓ₀ / q`, with `ℓ₀` as in
@@ -368,7 +433,8 @@ theorem equalDegreeMcaError_le_of_freeThresholdParams (domain : ι ↪ F) {d A B
         (Fintype.card F : ℝ) ^ 2 +
         ((⌊(Fintype.card ι : ℝ) * ((A : ℝ) - 1 - d) /
           (((A : ℝ) - 1) ^ 2 - Fintype.card ι * d)⌋₊ : ℕ) : ℝ) / Fintype.card F) := by
-  sorry
+  rw [← interleavedEqualDegreeMcaError_one]
+  exact interleavedEqualDegreeMcaError_le_of_freeThresholdParams domain 1 h
 
 /-- At free-threshold parameters, the linear-claim error at loss one is at most
 `freeAffineCount q n d A D M B / q² + ℓ₀ / q`, with `ℓ₀` as in
@@ -380,7 +446,9 @@ theorem linearClaimMcaError_le_of_freeThresholdParams (domain : ι ↪ F) {d A B
         (Fintype.card F : ℝ) ^ 2 +
         ((⌊(Fintype.card ι : ℝ) * ((A : ℝ) - 1 - d) /
           (((A : ℝ) - 1) ^ 2 - Fintype.card ι * d)⌋₊ : ℕ) : ℝ) / Fintype.card F) := by
-  sorry
+  refine (linearClaimMcaError_le_affineMcaError_add domain h.mul_degree_lt_pow_two).trans ?_
+  rw [ENNReal.ofReal_add (by rw [freeAffineCount_cast_real]; positivity) (by positivity)]
+  exact add_le_add_left (affineMcaError_le_of_freeThresholdParams domain h) _
 
 end Errors
 

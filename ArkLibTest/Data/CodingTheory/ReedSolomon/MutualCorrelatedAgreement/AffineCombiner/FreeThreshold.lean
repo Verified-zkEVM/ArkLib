@@ -207,4 +207,81 @@ example (hn : Fintype.card ι = 2 ^ 20) (domain : ι ↪ F) :
   exact equalDegreeMcaError_le_of_freeThresholdParams domain
     (workedExample hn (B := 540000) (by decide))
 
+/-! ## Axioms -/
+
+/-- info: 'ReedSolomon.IntegerAffineParams.toFreeThresholdParams' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms ReedSolomon.IntegerAffineParams.toFreeThresholdParams
+
+/-- info: 'ReedSolomon.AffineParams.toFreeThresholdParams' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms ReedSolomon.AffineParams.toFreeThresholdParams
+
+/-- info: 'ReedSolomon.exists_finset_card_le_forall_isAffinePersistent_of_freeThresholdParams'
+depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms ReedSolomon.exists_finset_card_le_forall_isAffinePersistent_of_freeThresholdParams
+
+/-- info: 'ReedSolomon.exists_affineExceptional_finset_card_map_le_of_freeThresholdParams'
+depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms ReedSolomon.exists_affineExceptional_finset_card_map_le_of_freeThresholdParams
+
+/-- info: 'ReedSolomon.exists_affineExceptional_finset_card_map_le_min' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms ReedSolomon.exists_affineExceptional_finset_card_map_le_min
+
+/-- info: 'ReedSolomon.exists_affineExceptional_finset_card_le_of_freeThresholdParams'
+depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms ReedSolomon.exists_affineExceptional_finset_card_le_of_freeThresholdParams
+
+/-- info: 'ReedSolomon.affineMcaError_le_of_freeThresholdParams' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms ReedSolomon.affineMcaError_le_of_freeThresholdParams
+
+/-- info: 'ReedSolomon.exists_interleavedAffineExceptional_finset_card_le_of_freeThresholdParams'
+depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms ReedSolomon.exists_interleavedAffineExceptional_finset_card_le_of_freeThresholdParams
+
+/-- info: 'ReedSolomon.card_interleavedAffineExceptional_le_freeAffineCount' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms ReedSolomon.card_interleavedAffineExceptional_le_freeAffineCount
+
+/-- info: 'ReedSolomon.interleavedAffineMcaError_le_freeAffineCount' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms ReedSolomon.interleavedAffineMcaError_le_freeAffineCount
+
+/-- info: 'ReedSolomon.card_interleavedAffineExceptional_le_min' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms ReedSolomon.card_interleavedAffineExceptional_le_min
+
+/-- info: 'ReedSolomon.card_foldBadR_le_freeAffineCount' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms ReedSolomon.card_foldBadR_le_freeAffineCount
+
+/-- info: 'ReedSolomon.interleavedEqualDegreeMcaError_le_of_freeThresholdParams' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms ReedSolomon.interleavedEqualDegreeMcaError_le_of_freeThresholdParams
+
+/-- info: 'ReedSolomon.equalDegreeMcaError_le_of_freeThresholdParams' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms ReedSolomon.equalDegreeMcaError_le_of_freeThresholdParams
+
+/-- info: 'ReedSolomon.linearClaimMcaError_le_of_freeThresholdParams' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms ReedSolomon.linearClaimMcaError_le_of_freeThresholdParams
+
 end FreeThresholdTest
