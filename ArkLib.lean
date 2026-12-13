@@ -1120,6 +1120,7 @@ public import ArkLib.ProofSystem.BatchedFri.Spec.General
 public import ArkLib.ProofSystem.BatchedFri.Spec.SingleRound
 public import ArkLib.ProofSystem.Batching.Claims
 public import ArkLib.ProofSystem.Batching.Generator
+public import ArkLib.ProofSystem.Batching.Knowledge
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Algebra
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Basic
 public import ArkLib.ProofSystem.Binius.BinaryBasefold.Basic.IndexAndSumcheck
