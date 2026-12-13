@@ -104,7 +104,8 @@ structure Law [DecidableEq F] [Fintype C] (B : BatchSchedule F C t) : Prop where
 theorem Law.evasion_prob_le [DecidableEq F] [Fintype C] {B : BatchSchedule F C t} (hB : B.Law)
     (v : Fin t → F) (hv : B.Reach v) (hne : v ≠ 0) :
     (B.evasionCount v : ℚ) / Fintype.card C ≤ B.error := by
-  sorry
+  exact div_le_div_of_nonneg_right (Nat.cast_le.mpr (hB.zero_evasion v hv hne))
+    (Nat.cast_nonneg _)
 
 /-! ## Powers of one challenge -/
 
@@ -112,7 +113,9 @@ theorem Law.evasion_prob_le [DecidableEq F] [Fintype C] {B : BatchSchedule F C t
 `t - 1` values of `ρ`. This is `Polynomial.card_powerBatch_eq_zero_le`. -/
 theorem power_evasion_le [DecidableEq F] [Fintype F] (t : ℕ) (v : Fin t → F) (hne : v ≠ 0) :
     (univ.filter fun ρ : F => ∑ i : Fin t, ρ ^ (i : ℕ) * v i = 0).card ≤ t - 1 := by
-  sorry
+  obtain ⟨i, hi⟩ := Function.ne_iff.mp hne
+  simpa only [mul_comm _ (v _)] using
+    Polynomial.card_powerBatch_eq_zero_le v ⟨i, hi⟩
 
 /-- The powers of one challenge. The seed is `ρ : F`, claim `i` has the coefficient `ρ ^ i`, and
 every error vector is reachable. The zero-evasion error is `(t - 1) / |F|` (`power_law`). -/
@@ -137,7 +140,7 @@ theorem power_error [Fintype F] (t : ℕ) :
 /-- The powers schedule is the proximity generator `powerBatchGenerator`. -/
 theorem power_coeffs_eq_generator {F : Type} [Field F] (t : ℕ) :
     (power F t).coeffs = CoreDefinitions.powerBatchGenerator F t := by
-  sorry
+  rfl
 
 /-! ## Independent coefficients -/
 
@@ -145,7 +148,27 @@ theorem power_coeffs_eq_generator {F : Type} [Field F] (t : ℕ) :
 `|F| ^ t` coefficient vectors `ρ` have `∑ i, ρ i * v i = 0`. -/
 theorem independent_evasion_le [DecidableEq F] [Fintype F] (t : ℕ) (v : Fin t → F) (hne : v ≠ 0) :
     (univ.filter fun ρ : Fin t → F => ∑ i, ρ i * v i = 0).card ≤ Fintype.card F ^ (t - 1) := by
-  sorry
+  obtain ⟨j, hj⟩ := Function.ne_iff.mp hne
+  let I := (univ : Finset (Fin t)).erase j
+  let restrict (ρ : Fin t → F) (i : I) := ρ i
+  have hcard : (univ : Finset (I → F)).card = Fintype.card F ^ (t - 1) := by
+    simp [I]
+  rw [← hcard]
+  refine card_le_card_of_injOn restrict (fun _ _ => mem_univ _) ?_
+  intro ρ hρ σ hσ heq
+  have hrest (i : Fin t) (hi : i ∈ I) : ρ i = σ i := congrFun heq ⟨i, hi⟩
+  funext i
+  by_cases hi : i = j
+  · subst i
+    have hsum : ∑ i, ρ i * v i = ∑ i, σ i * v i :=
+      (mem_filter.mp hρ).2.trans (mem_filter.mp hσ).2.symm
+    rw [← sum_erase_add _ _ (mem_univ j), ← sum_erase_add _ (fun i => σ i * v i)
+      (mem_univ j)] at hsum
+    have he : ∑ i ∈ I, ρ i * v i = ∑ i ∈ I, σ i * v i :=
+      sum_congr rfl fun k hk => by rw [hrest k hk]
+    rw [he] at hsum
+    exact mul_right_cancel₀ hj (add_left_cancel hsum)
+  · exact hrest i (mem_erase.mpr ⟨hi, mem_univ _⟩)
 
 /-- Independent coefficients. The seed is the vector `ρ : Fin t → F` of coefficients, and every
 error vector is reachable. The zero-evasion error is `1 / |F|` (`independent_law`). -/
@@ -166,7 +189,11 @@ theorem independent_coeffs [Fintype F] (t : ℕ) (ρ : Fin t → F) :
 /-- The error of independent coefficients is `1 / |F|` when there is at least one claim. -/
 theorem independent_error_le [Fintype F] {t : ℕ} (ht : 1 ≤ t) :
     (independent F t).error ≤ 1 / Fintype.card F := by
-  sorry
+  obtain _ | t := t
+  · omega
+  simp only [error, independent, Nat.succ_sub_one, Fintype.card_fun, Fintype.card_fin,
+    Nat.cast_mul, Nat.cast_pow, pow_succ]
+  rw [div_mul_eq_div_div, div_self (by positivity)]
 
 /-! ## The equality tensor -/
 
@@ -178,7 +205,8 @@ theorem eqTensor_evasion_le [DecidableEq F] [Fintype F] (κ : ℕ) (v : Fin (2 ^
     (hne : v ≠ 0) :
     (univ.filter fun τ : Fin κ → F => ∑ j, eqKernel (bitsOf j) τ * v j = 0).card ≤
       κ * Fintype.card F ^ (κ - 1) := by
-  sorry
+  simpa only [← tableEval_eq_eval_MLE', tableEval_zero] using!
+    MvPolynomial.card_eval_MLE'_eq_le hne
 
 /-- The equality tensor on the Boolean cube. The `2 ^ κ` claims are indexed by the points of the
 cube, the seed is `τ : Fin κ → F`, and claim `j` has the coefficient `eqKernel (bitsOf j) τ`.
@@ -202,7 +230,12 @@ theorem eqTensor_coeffs [Fintype F] (κ : ℕ) (τ : Fin κ → F) (j : Fin (2 ^
 /-- The error of the equality tensor is at most `κ / |F|`. -/
 theorem eqTensor_error_le [Fintype F] [Nonempty F] (κ : ℕ) :
     (eqTensor F κ).error ≤ κ / Fintype.card F := by
-  sorry
+  cases κ with
+  | zero => simp [error, eqTensor]
+  | succ κ =>
+    simp only [error, eqTensor, Nat.succ_sub_one, Fintype.card_fun, Fintype.card_fin,
+      Nat.cast_mul, Nat.cast_pow, pow_succ]
+    rw [div_mul_eq_div_div, mul_div_cancel_right₀ _ (by positivity)]
 
 end BatchSchedule
 

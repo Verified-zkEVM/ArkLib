@@ -80,7 +80,7 @@ def collisions {Chal Idx : Type} [Fintype Chal] [Fintype Idx] (P : Probe F 2 Cha
 #guard_msgs in
 #eval collisions monoProbe msg msgQuad
 
--- A pair at the exact bound for the multilinear probe: the difference `X₀ X₁` of `msg` and
+-- A pair one below the multilinear probe bound: the difference `X₀ X₁` of `msg` and
 -- `msgCubic` vanishes on `17 + 17 - 1 = 33` of the `289` points, and the bound is
 -- `2 * 17 = 34`.
 /-- info: (33, 34) -/
@@ -141,6 +141,12 @@ def positions {ι C : Type} [LinearOrder ι] (S : PositionSampler ι C) (c : C) 
 #eval ((PositionSampler.iid (Fin 4) 2).missCount {0, 1, 2},
   (PositionSampler.subset (Fin 4) 2).missCount {0, 1, 2},
   (PositionSampler.full (Fin 4)).missCount {0, 1, 2})
+
+-- The empty subset always misses. A subset larger than the domain has no challenges.
+/-- info: (1, 0) -/
+#guard_msgs in
+#eval ((PositionSampler.subset (Fin 0) 0).missCount ∅,
+  (PositionSampler.subset (Fin 2) 3).missCount univ)
 
 -- Only when `good` is the whole domain does the full sampler miss, with probability one.
 /-- info: (1, 16) -/
@@ -209,3 +215,159 @@ example (v : Fin (2 ^ 2) → F) (hv : v ≠ 0) : tensorB.evasionCount v ≤ 2 * 
   (BatchSchedule.eqTensor_law 2).zero_evasion v trivial hv
 
 end WhirLawsTest
+
+/-! ## Axiom checks -/
+
+/--
+info: 'Whir.Probe.Law.collision_le' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.Probe.Law.collision_le
+
+/--
+info: 'Whir.Probe.Law.collision_prob_le' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.Probe.Law.collision_prob_le
+
+/--
+info: 'Whir.ProductEncoding.card_evalAt_agree_le' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.ProductEncoding.card_evalAt_agree_le
+
+/--
+info: 'Whir.Probe.ofProductEncoding_law' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.Probe.ofProductEncoding_law
+
+/--
+info: 'Whir.Probe.powMonomialProbe_law' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.Probe.powMonomialProbe_law
+
+/--
+info: 'Whir.Probe.powLagrangeProbe_law' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.Probe.powLagrangeProbe_law
+
+/--
+info: 'Whir.Probe.novelMonomialProbe_law' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.Probe.novelMonomialProbe_law
+
+/--
+info: 'Whir.Probe.eqProbe_law' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.Probe.eqProbe_law
+
+/--
+info: 'Whir.Probe.block_law' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.Probe.block_law
+
+/--
+info: 'Whir.PositionSampler.Law.card_miss_exists_le' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.PositionSampler.Law.card_miss_exists_le
+
+/--
+info: 'Whir.PositionSampler.iid_law' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.PositionSampler.iid_law
+
+/--
+info: 'Whir.PositionSampler.dedup_law' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.PositionSampler.dedup_law
+
+/--
+info: 'Whir.PositionSampler.subset_law' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.PositionSampler.subset_law
+
+/--
+info: 'Whir.PositionSampler.full_law' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.PositionSampler.full_law
+
+/--
+info: 'Whir.PositionSampler.full_miss_eq_zero' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.PositionSampler.full_miss_eq_zero
+
+/--
+info: 'Whir.BatchSchedule.Law.evasion_prob_le' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.BatchSchedule.Law.evasion_prob_le
+
+/--
+info: 'Whir.BatchSchedule.power_law' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.BatchSchedule.power_law
+
+/--
+info: 'Whir.BatchSchedule.power_coeffs_eq_generator' depends on axioms:
+[propext, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.BatchSchedule.power_coeffs_eq_generator
+
+/--
+info: 'Whir.BatchSchedule.independent_law' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.BatchSchedule.independent_law
+
+/--
+info: 'Whir.BatchSchedule.independent_error_le' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.BatchSchedule.independent_error_le
+
+/--
+info: 'Whir.BatchSchedule.eqTensor_law' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.BatchSchedule.eqTensor_law
+
+/--
+info: 'Whir.BatchSchedule.eqTensor_error_le' depends on axioms:
+[propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs (whitespace := lax) in
+#print axioms Whir.BatchSchedule.eqTensor_error_le

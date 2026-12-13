@@ -112,7 +112,21 @@ theorem Law.collision_le [DecidableEq F] [Fintype Chal] [Fintype Idx]
     (univ.filter fun z : Chal =>
       ∃ m ∈ L, ∃ m' ∈ L, m ≠ m' ∧ AgreeOn (P.weights z) m m').card ≤
         L.card.choose 2 * P.pairBound := by
-  sorry
+  classical
+  let bad (A : Finset (Fin (2 ^ c) → F)) (z : Chal) :=
+    ∀ m ∈ A, ∀ m' ∈ A, AgreeOn (P.weights z) m m'
+  rw [← card_powersetCard]
+  refine le_trans ?_ (card_filter_exists_le (L.powersetCard 2) bad ?_)
+  · refine card_le_card fun z hz => ?_
+    obtain ⟨m, hm, m', hm', hne, h⟩ := (mem_filter.mp hz).2
+    refine mem_filter.mpr ⟨mem_univ _, {m, m'}, mem_powersetCard.mpr ?_, ?_⟩
+    · exact ⟨insert_subset hm (singleton_subset_iff.mpr hm'), card_pair hne⟩
+    · simp only [bad, mem_insert, mem_singleton]
+      rintro a (rfl | rfl) b (rfl | rfl) j <;> simp [h j]
+  · intro A hA
+    obtain ⟨m, m', hne, rfl⟩ := card_eq_two.mp (mem_powersetCard.mp hA).2
+    refine (card_le_card fun z hz => ?_).trans (_hP.pair_le m m' hne)
+    exact mem_filter.mpr ⟨mem_univ _, (mem_filter.mp hz).2 m (by simp) m' (by simp)⟩
 
 /-- The collision probability of a probe on a list of `n` messages is at most `P.error n`:
 the count of colliding challenges, as a fraction of the challenge space. -/
@@ -121,7 +135,8 @@ theorem Law.collision_prob_le [DecidableEq F] [Fintype Chal] [Fintype Idx]
     ((univ.filter fun z : Chal =>
       ∃ m ∈ L, ∃ m' ∈ L, m ≠ m' ∧ AgreeOn (P.weights z) m m').card : ℚ) /
         Fintype.card Chal ≤ P.error L.card := by
-  sorry
+  exact div_le_div_of_nonneg_right (Nat.cast_le.mpr (_hP.collision_le L))
+    (Nat.cast_nonneg _)
 
 end Probe
 
@@ -136,7 +151,15 @@ variable (`Polynomial.card_polyEval_eq_le`, with the change of basis of the enco
 theorem card_evalAt_agree_le [Fintype F] [DecidableEq F] (E : ProductEncoding F c ι)
     {m m' : Fin (2 ^ c) → F} (hne : m ≠ m') :
     (univ.filter fun y : F => E.evalAt m y = E.evalAt m' y).card ≤ 2 ^ c - 1 := by
-  sorry
+  let A := univ.filter fun y : F => E.evalAt m y = E.evalAt m' y
+  let E' : ProductEncoding F c A :=
+    ⟨⟨Subtype.val, Subtype.val_injective⟩, E.factor, E.coeff, E.factor_poly, E.coeff_det⟩
+  apply Nat.le_pred_of_lt
+  by_contra! h
+  apply hne
+  apply E'.enc_injective (by rwa [Fintype.card_coe])
+  funext y
+  exact (mem_filter.mp y.property).2
 
 end ProductEncoding
 
@@ -211,7 +234,10 @@ theorem card_eqProbe_pair_le [DecidableEq F] [Fintype F] (κ : ℕ) {m m' : Fin 
     (univ.filter fun z : Fin κ → F =>
       AgreeOn (fun _ : Unit => EvaluableWeight.eq z) m m').card ≤
         κ * Fintype.card F ^ (κ - 1) := by
-  sorry
+  refine (card_le_card fun z hz => ?_).trans (MvPolynomial.card_eval_MLE'_eq_le hne)
+  refine mem_filter.mpr ⟨mem_univ _, ?_⟩
+  rw [← tableEval_eq_eval_MLE', ← tableEval_eq_eval_MLE']
+  exact (mem_filter.mp hz).2 ()
 
 /-- The multilinear probe at `z : Fin κ → F`. The weight is `EvaluableWeight.eq z`, so the
 answer is the multilinear value of the message at `z`. Two distinct messages collide at no more
@@ -256,7 +282,12 @@ theorem block_pair_le [DecidableEq F] [Fintype Chal] [Fintype Idx] {P : Probe F 
     (hP : P.Law) (s : ℕ) (m m' : Fin (2 ^ c) → F) (hne : m ≠ m') :
     (univ.filter fun z : Fin s → Chal => AgreeOn ((P.block s).weights z) m m').card ≤
       P.pairBound ^ s := by
-  sorry
+  classical
+  let A := univ.filter fun z : Chal => AgreeOn (P.weights z) m m'
+  refine le_trans ?_ (Nat.pow_le_pow_left (hP.pair_le m m' hne) s)
+  rw [← card_filter_forall_mem_fin A s]
+  refine card_le_card fun z hz => mem_filter.mpr ⟨mem_univ _, fun i => ?_⟩
+  exact mem_filter.mpr ⟨mem_univ _, fun j => (mem_filter.mp hz).2 (i, j)⟩
 
 /-- **Law of a block.** A block of `s` probes that obey the law obeys it with the bound
 `pairBound ^ s`. -/

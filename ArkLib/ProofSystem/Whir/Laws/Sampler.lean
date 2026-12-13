@@ -11,6 +11,9 @@ public import Mathlib.Data.Fintype.Pi
 public import Mathlib.Data.Fintype.Powerset
 public import Mathlib.Data.Multiset.Dedup
 public import Mathlib.Data.Rat.Defs
+import Mathlib.Algebra.Order.Field.Rat
+import Mathlib.Data.Fintype.BigOperators
+import Mathlib.Tactic.Positivity
 
 /-!
 # Position samplers
@@ -100,13 +103,19 @@ structure Law [Fintype C] [DecidableEq ι] [Fintype ι] (S : PositionSampler ι 
 
 variable [Fintype ι] [DecidableEq ι] [Fintype C]
 
+/-- On a finite domain one can count misses by checking every position for membership. -/
+private theorem missCount_eq (S : PositionSampler ι C) (good : Finset ι) :
+    S.missCount good = (univ.filter fun c => ∀ q ∈ S.sample c, q ∈ good).card := by
+  exact congrArg Finset.card (filter_congr_decidable _ _ _)
+
 /-- **Union bound over candidates.** Let `good U` be the set of positions where the candidate `U`
 agrees with the word. If at most `N` challenges have all their positions in `good U`, for each
 member `U` of a finite list `L`, then at most `|L| * N` challenges do so for some member. -/
 theorem Law.card_miss_exists_le {S : PositionSampler ι C} (_hS : S.Law) {X : Type*}
     (L : Finset X) (good : X → Finset ι) {N : ℕ} (h : ∀ U ∈ L, S.missCount (good U) ≤ N) :
     (univ.filter fun c : C => ∃ U ∈ L, ∀ q ∈ S.sample c, q ∈ good U).card ≤ L.card * N := by
-  sorry
+  simp_rw [missCount_eq] at h
+  exact card_filter_exists_le L (fun U c => ∀ q ∈ S.sample c, q ∈ good U) h
 
 /-- The density `(g / |ι|) ^ s` of a set of `g` good positions, raised to the number of
 queries. -/
@@ -127,7 +136,13 @@ def iid (ι : Type*) [Fintype ι] (s : ℕ) : PositionSampler ι (Fin s → ι) 
 every query into `good`, so the miss fraction is `(|good| / |ι|) ^ s`. -/
 theorem iid_miss_le (s : ℕ) (good : Finset ι) :
     ((iid ι s).missCount good : ℚ) / Fintype.card (Fin s → ι) ≤ densityPow ι s good.card := by
-  sorry
+  have h : (iid ι s).missCount good = good.card ^ s := by
+    rw [← card_filter_forall_mem_fin good s]
+    unfold missCount
+    congr 1
+    ext c
+    simp [iid, List.mem_ofFn]
+  simp [h, densityPow, div_pow]
 
 /-- `iid` obeys the sampler law. -/
 theorem iid_law (s : ℕ) : (iid ι s).Law where
@@ -147,7 +162,13 @@ def dedup (ι : Type*) [Fintype ι] [DecidableEq ι] (s : ℕ) : PositionSampler
 in the sample, so the miss fraction is that of `iid`. -/
 theorem dedup_miss_le (s : ℕ) (good : Finset ι) :
     ((dedup ι s).missCount good : ℚ) / Fintype.card (Fin s → ι) ≤ densityPow ι s good.card := by
-  sorry
+  have h : (dedup ι s).missCount good = (iid ι s).missCount good := by
+    unfold missCount
+    congr 1
+    ext c
+    simp [dedup, iid]
+  rw [h]
+  exact iid_miss_le s good
 
 /-- `dedup` obeys the sampler law. -/
 theorem dedup_law (s : ℕ) : (dedup ι s).Law where
@@ -167,13 +188,54 @@ def subset (ι : Type*) [Fintype ι] (s : ℕ) :
   queries := s
   miss := densityPow ι s
 
+/-- Drawing only good positions is at most as likely without replacement as with replacement. -/
+private theorem choose_ratio_le {g n : ℕ} (s : ℕ) (h : g ≤ n) :
+    (g.choose s : ℚ) / n.choose s ≤ ((g : ℚ) / n) ^ s := by
+  by_cases hs : s ≤ n
+  · have hn : 0 < n ^ s := by
+      cases s with
+      | zero => simp
+      | succ s => exact Nat.pow_pos (by omega)
+    rw [div_pow, ← Nat.cast_pow, ← Nat.cast_pow,
+      div_le_div_iff₀ (Nat.cast_pos.mpr (Nat.choose_pos hs)) (Nat.cast_pos.mpr hn)]
+    norm_cast
+    clear hs hn
+    induction s with
+    | zero => simp
+    | succ s ih =>
+      have hstep : (g - s) * n ≤ (n - s) * g := by
+        rw [Nat.sub_mul, Nat.sub_mul, Nat.mul_comm n g]
+        exact Nat.sub_le_sub_left (Nat.mul_le_mul_left s h) _
+      apply Nat.le_of_mul_le_mul_left _ (show 0 < s + 1 from Nat.succ_pos s)
+      calc
+        _ = (g.choose (s + 1) * (s + 1)) * (n ^ s * n) := by rw [pow_succ]; ac_rfl
+        _ = (g.choose s * n ^ s) * ((g - s) * n) := by rw [Nat.choose_succ_right_eq]; ac_rfl
+        _ ≤ (g ^ s * n.choose s) * ((n - s) * g) := Nat.mul_le_mul ih hstep
+        _ = (g ^ s * g) * (n.choose s * (n - s)) := by ac_rfl
+        _ = (s + 1) * (g ^ (s + 1) * n.choose (s + 1)) := by
+          rw [pow_succ, ← Nat.choose_succ_right_eq]
+          ac_rfl
+  · rw [Nat.choose_eq_zero_of_lt (lt_of_not_ge hs), Nat.cast_zero, div_zero]
+    positivity
+
 /-- **Miss law of uniform subsets.** Exactly `choose |good| s` of the `choose |ι| s` subsets of
 size `s` lie in `good`. This fraction is at most `(|good| / |ι|) ^ s`. -/
 theorem subset_miss_le (s : ℕ) (good : Finset ι) :
     ((subset ι s).missCount good : ℚ) /
       Fintype.card (powersetCard s (univ : Finset ι) : Finset (Finset ι)) ≤
         densityPow ι s good.card := by
-  sorry
+  have hcount : (subset ι s).missCount good = good.card.choose s := by
+    rw [missCount_eq, ← card_powersetCard]
+    refine card_bij (fun c _ => c.val) ?_ (fun _ _ _ _ h => Subtype.ext h) ?_
+    · intro c hc
+      exact mem_powersetCard.mpr
+        ⟨fun _ hq => (mem_filter.mp hc).2 _ hq, (mem_powersetCard.mp c.property).2⟩
+    · intro a ha
+      obtain ⟨hsub, hcard⟩ := mem_powersetCard.mp ha
+      refine ⟨⟨a, mem_powersetCard.mpr ⟨subset_univ _, hcard⟩⟩, ?_, rfl⟩
+      exact mem_filter.mpr ⟨mem_univ _, fun _ hq => hsub hq⟩
+  rw [hcount, Fintype.card_coe, card_powersetCard, card_univ]
+  exact choose_ratio_le s good.card_le_univ
 
 /-- `subset` obeys the sampler law. -/
 theorem subset_law (s : ℕ) : (subset ι s).Law where
@@ -197,7 +259,14 @@ def full (ι : Type*) [Fintype ι] : PositionSampler ι Unit where
 `good` is the whole domain. -/
 theorem full_miss_le (good : Finset ι) :
     ((full ι).missCount good : ℚ) / Fintype.card Unit ≤ fullMiss ι good.card := by
-  sorry
+  by_cases h : good = univ
+  · subst good
+    simp [full, missCount, fullMiss]
+  · have hlt := good.card_lt_iff_ne_univ.mpr h
+    have hmiss : ¬ ∀ q ∈ (univ : Finset ι).val, q ∈ good :=
+      fun hall => h (Subset.antisymm (subset_univ _) fun q hq => hall q hq)
+    simp only [fullMiss, hlt, ↓reduceIte, missCount, full, hmiss, filter_false]
+    simp
 
 /-- `full` obeys the sampler law. -/
 theorem full_law : (full ι).Law where
@@ -207,7 +276,8 @@ theorem full_law : (full ι).Law where
 /-- Full enumeration misses a proper subset of the domain with probability zero. -/
 theorem full_miss_eq_zero (good : Finset ι) (h : good ≠ univ) :
     (full ι).missCount good = 0 := by
-  sorry
+  have hle := full_miss_le good
+  simpa [fullMiss, good.card_lt_iff_ne_univ.mpr h] using hle
 
 end PositionSampler
 
