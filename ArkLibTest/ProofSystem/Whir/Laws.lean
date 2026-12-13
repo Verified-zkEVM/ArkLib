@@ -9,10 +9,28 @@ import ArkLib.ProofSystem.Whir.Laws.Sampler
 import ArkLibTest.ProofSystem.Whir.LaneCode
 import Mathlib.Algebra.Field.ZMod
 
-/-! Small-field checks of the probe, position sampler and batching laws of
-`ArkLib.ProofSystem.Whir.Laws.Probe`, `ArkLib.ProofSystem.Whir.Laws.Sampler` and
-`ArkLib.ProofSystem.Whir.Laws.Batching`, over `ZMod 17`. Each check evaluates the executable
-parameter and counts the challenges that violate the property the law bounds. -/
+/-!
+# Tests for the probe, position sampler and batching laws
+
+These tests cover `ArkLib.ProofSystem.Whir.Laws.Probe`, `ArkLib.ProofSystem.Whir.Laws.Sampler`
+and `ArkLib.ProofSystem.Whir.Laws.Batching` over `ZMod 17`. The file contains four kinds of check.
+
+* **Value checks** evaluate the executable parameters: probe weights and evaluators, sampled
+  positions, and batching coefficients.
+* **Event counts** count the challenges in the event that a law bounds, for example the
+  challenges at which two messages collide or all positions miss. Some counts meet the bound
+  exactly, and none exceeds it.
+* **Law applications** apply a `Law` structure to a concrete instance, to check that the stated
+  bound holds on that input.
+* **Axiom checks** print the axioms of the main theorems, which must be among `propext`,
+  `Classical.choice` and `Quot.sound`.
+
+## References
+
+* `ArkLib.ProofSystem.Whir.Laws.Probe`
+* `ArkLib.ProofSystem.Whir.Laws.Sampler`
+* `ArkLib.ProofSystem.Whir.Laws.Batching`
+-/
 
 namespace WhirLawsTest
 
@@ -20,14 +38,7 @@ open Whir Finset
 
 private instance : Fact (Nat.Prime 17) := ⟨by decide⟩
 
-/-- The field of the checks. -/
-abbrev F := ZMod 17
-
-/-- The powers `2 ^ i` for `i < 8`: the subgroup of order `8` of the units of `F`. -/
-def dom : Fin 8 ↪ F := ⟨fun i => (2 : F) ^ (i : ℕ), by decide⟩
-
-/-- A message of length `2 ^ 2`. -/
-def msg : Fin (2 ^ 2) → F := ![3, 1, 4, 1]
+open WhirTest (F dom msg)
 
 /-- `msg` plus `X ^ 3`: the difference has the single root `0`. -/
 def msgCubic : Fin (2 ^ 2) → F := ![3, 1, 4, 2]

@@ -38,8 +38,9 @@ pair collide. A union bound over the pairs of a finite list gives the bound for 
 * `Whir.Probe F c Chal Idx`: a probe over the challenge space `Chal` with answer indices `Idx`,
   with its pairwise collision bound.
 * `Whir.Probe.Law`: the pairwise collision law of a probe.
-* `Whir.Probe.error`: the collision probability bound for a list of a given size, as a
-  rational number.
+* `Whir.Probe.error`: the collision count bound for a list of a given size divided by the size
+  of the challenge space, as a rational number. For a uniform draw from a nonempty challenge
+  space, it bounds the probability of a collision.
 * `Whir.Probe.ofProductEncoding E`: the univariate probe at a point `y : F`. The weight is
   `E.pointWeight y`, so the answer is `E.evalAt m y`. For `powMonomial`, `powLagrange` and
   `novelMonomial` the instances are `powMonomialProbe`, `powLagrangeProbe` and
@@ -111,7 +112,8 @@ structure Law [DecidableEq F] [Fintype Chal] [Fintype Idx] (P : Probe F c Chal I
     (univ.filter fun z : Chal => AgreeOn (P.weights z) m m').card ≤ P.pairBound
 
 /-- The collision error of a probe for a candidate list of `n` messages, as a fraction of the
-challenge space: `choose n 2 * pairBound / |Chal|`. -/
+challenge space: `choose n 2 * pairBound / |Chal|`. For a uniform draw from a nonempty challenge
+space, it bounds the probability of a collision. -/
 def error [Fintype Chal] (P : Probe F c Chal Idx) (n : ℕ) : ℚ :=
   (n.choose 2 * P.pairBound : ℕ) / Fintype.card Chal
 
@@ -138,8 +140,9 @@ theorem Law.collision_le [DecidableEq F] [Fintype Chal] [Fintype Idx]
     refine (card_le_card fun z hz => ?_).trans (_hP.pair_le m m' hne)
     exact mem_filter.mpr ⟨mem_univ _, (mem_filter.mp hz).2 m (by simp) m' (by simp)⟩
 
-/-- The collision probability of a probe on a list of `n` messages is at most `P.error n`:
-the count of colliding challenges, as a fraction of the challenge space. -/
+/-- The count of colliding challenges for a list of `n` messages, divided by the size of the
+challenge space, is at most `P.error n`. For a uniform draw from a nonempty challenge space, this
+bounds the probability of a collision. -/
 theorem Law.collision_prob_le [DecidableEq F] [Fintype Chal] [Fintype Idx]
     {P : Probe F c Chal Idx} (_hP : P.Law) (L : Finset (Fin (2 ^ c) → F)) :
     ((univ.filter fun z : Chal =>

@@ -30,7 +30,9 @@ when the prover learns it. The schedule itself states only the coefficients and 
 * `Whir.BatchSchedule F C t`: a seed space `C`, coefficients `coeffs : C → Fin t → F`, a
   predicate `Reach` on the error vectors a prover can produce, and a bound `errCount`.
 * `Whir.BatchSchedule.Law`: the zero-evasion law of a schedule.
-* `Whir.BatchSchedule.error`: the zero-evasion error as a fraction of the seed space.
+* `Whir.BatchSchedule.error`: the zero-evasion count bound divided by the size of the seed space.
+  For a uniform draw from a nonempty seed space, it bounds the probability that a reachable
+  nonzero error vector vanishes.
 * `Whir.BatchSchedule.power F t`: the powers `1, ρ, …, ρ ^ (t - 1)` of one challenge `ρ : F`.
 * `Whir.BatchSchedule.independent F t`: independent coefficients, whose seed is the vector of
   coefficients. Its error is at most `1 / |F|` when `1 ≤ t`.
@@ -104,7 +106,9 @@ structure Law [DecidableEq F] [Fintype C] (B : BatchSchedule F C t) : Prop where
   /-- At most `errCount` seeds make a reachable nonzero error vector vanish. -/
   zero_evasion : ∀ v : Fin t → F, B.Reach v → v ≠ 0 → B.evasionCount v ≤ B.errCount
 
-/-- The probability that a reachable nonzero error vector vanishes is at most `B.error`. -/
+/-- The count of seeds at which a reachable nonzero error vector vanishes, divided by the size of
+the seed space, is at most `B.error`. For a uniform draw from a nonempty seed space, this bounds
+the probability that the error vector vanishes. -/
 theorem Law.evasion_prob_le [DecidableEq F] [Fintype C] {B : BatchSchedule F C t} (hB : B.Law)
     (v : Fin t → F) (hv : B.Reach v) (hne : v ≠ 0) :
     (B.evasionCount v : ℚ) / Fintype.card C ≤ B.error := by
@@ -233,7 +237,7 @@ theorem eqTensor_coeffs [Fintype F] (κ : ℕ) (τ : Fin κ → F) (j : Fin (2 ^
     (eqTensor F κ).coeffs τ j = eqKernel (bitsOf j) τ := rfl
 
 /-- The error of the equality tensor is at most `κ / |F|`. -/
-theorem eqTensor_error_le [Fintype F] [Nonempty F] (κ : ℕ) :
+theorem eqTensor_error_le [Fintype F] (κ : ℕ) :
     (eqTensor F κ).error ≤ κ / Fintype.card F := by
   cases κ with
   | zero => simp [error, eqTensor]
