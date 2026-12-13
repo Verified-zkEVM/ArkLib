@@ -24,7 +24,7 @@ namespace Interactive.DependentWitnessTests
 
 open Interaction
 
-abbrev zero : Protocol := .pure ⟨⟩
+abbrev zero : ProtocolSpec := .pure ⟨⟩
 
 /-- A number at most `n`, tagged with `n`. -/
 abbrev HalfWitness := (n : ℕ) × Fin (n + 1)

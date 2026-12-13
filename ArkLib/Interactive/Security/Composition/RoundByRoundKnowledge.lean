@@ -16,7 +16,13 @@ composition is round-by-round knowledge sound from `R_in` to `R_out`, and each c
 its stage's error. The proofs glue the two knowledge state functions with
 `KnowledgeStateFunction.append` (`Composition/KnowledgeStateFunction.lean`).
 
-## The results
+## Main definitions
+
+* `KnowledgeStateFunction.condition`, `KnowledgeStateFunction.comap`,
+  `KnowledgeStateFunction.restrictOutput`, `KnowledgeStateFunction.weakenInput`: restrictions of
+  a state function, each with a `BoundedAt` lemma.
+
+## Main statements
 
 * **Any role assignment.** `rbrKnowledgeSoundness_append_prefix` composes the security
   statements. Its seam relates the suffix input relation to the prefix output relation, for
@@ -33,6 +39,20 @@ its stage's error. The proofs glue the two knowledge state functions with
 * **Oracle verifiers.** There is no standalone oracle-verifier theorem.
   `OracleVerifier.validAcceptance_append` splits a composed acceptance into accepted prefix and
   suffix decisions on the routed oracle data. A client combines it with the relation-level theorems.
+* **Restrictions.** `KnowledgeStateFunction.condition` conjoins a statement predicate,
+  `KnowledgeStateFunction.comap` pulls back statements and witnesses, and
+  `KnowledgeStateFunction.restrictOutput` requires stronger valid outputs, and
+  `KnowledgeStateFunction.weakenInput` accepts a weaker input relation. Each keeps the local bound
+  of the state function it restricts.
+* **Extraction through restrictions.** `KnowledgeStateFunction.extractAlong_comap` reads the
+  extractor of a pulled-back state function as the extractor of the original one, at the image
+  statement and with the input map applied. `KnowledgeStateFunction.extractAlong_weakenInput`
+  says that weakening the input relation leaves the extractor unchanged.
+
+## References
+
+* [Bünz, B., Chiesa, A., Fenzi, G., Wang, W., *Linear-Time Accumulation Schemes*, ePrint
+  2025/753][BCFW25]
 -/
 
 @[expose] public section
@@ -106,6 +126,97 @@ def comap {StmtIn' : Type} {WitIn' : StmtIn' → Type}
   fullTranscript pathPrefix history stmt w h := F.fullTranscript pathPrefix history (f stmt) _
     (hout stmt _ w h)
 
+/-- Require valid output witnesses that give valid output witnesses of `F`. The witnesses, the
+states and the maps stay those of `F`. -/
+def restrictOutput (F : KnowledgeStateFunction roles protocol StmtIn W WitIn relIn validOutput)
+    {validOutput' : (stmt : StmtIn) → (tr : Generic.Transcript roles protocol) → W stmt tr → Prop}
+    (hout : ∀ stmt tr w, validOutput' stmt tr w → validOutput stmt tr w) :
+    KnowledgeStateFunction roles protocol StmtIn W WitIn relIn validOutput' where
+  Witness := F.Witness
+  toFun := F.toFun
+  extractRoot := F.extractRoot
+  extractStep := F.extractStep
+  extractLeaf := F.extractLeaf
+  emptyTranscript := F.emptyTranscript
+  proverMove := F.proverMove
+  fullTranscript pathPrefix history stmt w h :=
+    F.fullTranscript pathPrefix history stmt w (hout stmt _ w h)
+
+/-- Accept a weaker input relation. The witnesses, the states and the maps stay those of `F`. -/
+def weakenInput (F : KnowledgeStateFunction roles protocol StmtIn W WitIn relIn validOutput)
+    {relIn' : (stmt : StmtIn) → WitIn stmt → Prop}
+    (hin : ∀ stmt w, relIn stmt w → relIn' stmt w) :
+    KnowledgeStateFunction roles protocol StmtIn W WitIn relIn' validOutput where
+  Witness := F.Witness
+  toFun := F.toFun
+  extractRoot := F.extractRoot
+  extractStep := F.extractStep
+  extractLeaf := F.extractLeaf
+  emptyTranscript stmt w h :=
+    (F.emptyTranscript stmt w h).imp fun _ h => ⟨h.1, hin stmt _ h.2⟩
+  proverMove := F.proverMove
+  fullTranscript := F.fullTranscript
+
+/-! ### Extraction after a restriction -/
+
+section extraction
+
+variable {StmtIn' : Type} {WitIn' : StmtIn' → Type}
+  {W' : StmtIn' → Generic.Transcript roles protocol → Type} {f : StmtIn' → StmtIn}
+  {inputMap : ∀ stmt, WitIn (f stmt) → WitIn' stmt}
+  {outputMap : ∀ stmt tr, W' stmt tr → W (f stmt) tr}
+  {validOutput' : (stmt : StmtIn') → (tr : Generic.Transcript roles protocol) → W' stmt tr → Prop}
+
+/-- **Backward extraction from a cursor after `comap`.** Below any cursor, backward extraction
+with `F.comap f inputMap outputMap hout` at the statement `stmt` is backward extraction with `F`
+at the statement `f stmt`, from the output witness that `outputMap` gives. -/
+theorem extractFrom_comap
+    (F : KnowledgeStateFunction roles protocol StmtIn W WitIn relIn validOutput)
+    (hout : ∀ stmt tr w, validOutput' stmt tr w →
+      validOutput (f stmt) tr (outputMap stmt tr w)) (stmt : StmtIn') :
+    {t : FreeM P Unit} → (pathPrefix : Cursor.Spine protocol t) →
+    (history : PartialTranscriptAt roles pathPrefix) → (tr : Generic.Transcript roles t) →
+    (w : W' stmt (PartialTranscriptAt.completeWith roles pathPrefix history tr)) →
+    (F.comap f inputMap outputMap hout).extractFrom stmt pathPrefix history tr w =
+      F.extractFrom (f stmt) pathPrefix history tr (outputMap stmt _ w)
+  | .pure _, _, _, _, _ => rfl
+  | .liftBind _ _, pathPrefix, history, ⟨x, tr⟩, w =>
+      congrArg (F.extractStep (f stmt) pathPrefix history x)
+        (extractFrom_comap F hout stmt _ (PartialTranscriptAt.snoc roles pathPrefix history x) tr
+          w)
+
+/-- **Backward extraction after `comap`.** Along a full transcript `tr`, backward extraction with
+`F.comap f inputMap outputMap hout` from the output witness `w` runs backward extraction with `F`
+at the statement `f stmt` from the output witness `outputMap stmt tr w`, and maps the extracted
+input witness with `inputMap stmt`. -/
+theorem extractAlong_comap
+    (F : KnowledgeStateFunction roles protocol StmtIn W WitIn relIn validOutput)
+    (hout : ∀ stmt tr w, validOutput' stmt tr w →
+      validOutput (f stmt) tr (outputMap stmt tr w))
+    (stmt : StmtIn') (tr : Generic.Transcript roles protocol) (w : W' stmt tr) :
+    (F.comap f inputMap outputMap hout).extractAlong stmt tr w =
+      (F.extractAlong (f stmt) tr (outputMap stmt tr w)).map (inputMap stmt) := by
+  have hcast : ∀ {tr₁ tr₂ : Generic.Transcript roles protocol} (e : tr₁ = tr₂) (w : W' stmt tr₁),
+      outputMap stmt tr₂ (cast (congrArg (W' stmt) e) w) =
+        cast (congrArg (W (f stmt)) e) (outputMap stmt tr₁ w) := by
+    intro _ _ e _
+    subst e
+    rfl
+  simp only [extractAlong]
+  rw [extractFrom_comap F hout stmt, hcast (PartialTranscriptAt.completeWith_root roles tr).symm]
+  rfl
+
+/-- **Backward extraction after `weakenInput`** is backward extraction with `F`: the restriction
+keeps the witnesses and the maps. -/
+theorem extractAlong_weakenInput
+    (F : KnowledgeStateFunction roles protocol StmtIn W WitIn relIn validOutput)
+    {relIn' : (stmt : StmtIn) → WitIn stmt → Prop} (hin : ∀ stmt w, relIn stmt w → relIn' stmt w)
+    (stmt : StmtIn) (tr : Generic.Transcript roles protocol) (w : W stmt tr) :
+    (F.weakenInput hin).extractAlong stmt tr w = F.extractAlong stmt tr w :=
+  rfl
+
+end extraction
+
 end restrict
 
 variable {P : PFunctor.{uA, 0}} {roles : PFunctor.Lens P rolePoly}
@@ -143,6 +254,22 @@ theorem BoundedAt.comap {StmtIn' : Type} {WitIn' : StmtIn' → Type}
     {draw : PrefixDraw roles ProbComp protocol} {ε : PrefixError roles protocol} {stmt : StmtIn'}
     (h : F.BoundedAt draw ε (f stmt)) :
     (F.comap f inputMap outputMap hout).BoundedAt draw ε stmt := h
+
+/-- Restricting the valid outputs keeps the local bound. -/
+theorem BoundedAt.restrictOutput
+    {F : KnowledgeStateFunction roles protocol StmtIn W WitIn relIn validOutput}
+    {validOutput' : (stmt : StmtIn) → (tr : Generic.Transcript roles protocol) → W stmt tr → Prop}
+    {hout : ∀ stmt tr w, validOutput' stmt tr w → validOutput stmt tr w}
+    {draw : PrefixDraw roles ProbComp protocol} {ε : PrefixError roles protocol} {stmt : StmtIn}
+    (h : F.BoundedAt draw ε stmt) : (F.restrictOutput hout).BoundedAt draw ε stmt := h
+
+/-- Weakening the input relation keeps the local bound. -/
+theorem BoundedAt.weakenInput
+    {F : KnowledgeStateFunction roles protocol StmtIn W WitIn relIn validOutput}
+    {relIn' : (stmt : StmtIn) → WitIn stmt → Prop}
+    {hin : ∀ stmt w, relIn stmt w → relIn' stmt w}
+    {draw : PrefixDraw roles ProbComp protocol} {ε : PrefixError roles protocol} {stmt : StmtIn}
+    (h : F.BoundedAt draw ε stmt) : (F.weakenInput hin).BoundedAt draw ε stmt := h
 
 end restrictBounds
 
@@ -356,7 +483,8 @@ end security
 
 section view
 
-variable {protocol₁ : OracleProtocol} {protocol₂ : Path protocol₁ → OracleProtocol} {StmtIn : Type}
+variable {protocol₁ : OracleProtocolSpec} {protocol₂ : Path protocol₁ → OracleProtocolSpec}
+    {StmtIn : Type}
   {WitIn : StmtIn → Type} {Wmid : StmtIn → OracleTranscript protocol₁ → Type}
   {W : StmtIn → OracleTranscript (protocol₁.append protocol₂) → Type}
   {relIn : (stmt : StmtIn) → WitIn stmt → Prop}
@@ -395,7 +523,7 @@ end view
 ambient state that `V₁`'s decision left, `V₂`'s decision accepts `mid` with an output in
 `outputLanguage`. -/
 theorem Verifier.validAcceptance_append {ι σ : Type} {StmtIn : Type}
-    {ambient : OracleSpec ι} {protocol₁ : Protocol} {protocol₂ : Path protocol₁ → Protocol}
+    {ambient : OracleSpec ι} {protocol₁ : ProtocolSpec} {protocol₂ : Path protocol₁ → ProtocolSpec}
     {StmtOut : Type} {U : Type}
     (V₁ : Verifier ambient protocol₁ StmtIn StmtOut)
     (V₂ : (path : Path protocol₁) → Verifier ambient (protocol₂ path) StmtOut U)
@@ -433,7 +561,7 @@ prefix decision may make ambient queries. The suffix hypothesis concerns only th
 and its own output relation. -/
 theorem Verifier.rbrKnowledgeSoundness_append_prefix {ι σ : Type} [Nonempty σ] {StmtIn : Type}
     {ambient : OracleSpec ι}
-    {protocol₁ : Protocol} {protocol₂ : Path protocol₁ → Protocol}
+    {protocol₁ : ProtocolSpec} {protocol₂ : Path protocol₁ → ProtocolSpec}
     {StmtOut : Type} {U : Type}
     {WitIn : StmtIn → Type} {Wmid : StmtIn → Transcript protocol₁ → Type}
     {WitIn₂ : (tr₁ : Transcript protocol₁) →
@@ -514,7 +642,7 @@ theorem Verifier.rbrKnowledgeSoundness_append_prefix {ι σ : Type} [Nonempty σ
 decision returns the intermediate statement `mid stmt tr₁` without effects. -/
 theorem Verifier.rbrKnowledgeSoundness_append_of_pure_prefix {ι σ : Type} [Nonempty σ]
     {StmtIn : Type} {ambient : OracleSpec ι}
-    {protocol₁ : Protocol} {protocol₂ : Path protocol₁ → Protocol}
+    {protocol₁ : ProtocolSpec} {protocol₂ : Path protocol₁ → ProtocolSpec}
     {StmtOut : Type} {U : Type}
     {WitIn : StmtIn → Type} {Wmid : StmtIn → Transcript protocol₁ → Type}
     {WitIn₂ : (tr₁ : Transcript protocol₁) →
@@ -571,7 +699,7 @@ theorem Verifier.rbrKnowledgeSoundness_append_of_pure_prefix {ι σ : Type} [Non
 node: the composite draw and error are `combineDraw` of the stage draws and errors. -/
 theorem Verifier.rbrKnowledgeSoundness_append {ι σ : Type} [Nonempty σ] {StmtIn : Type}
     {ambient : OracleSpec ι}
-    {protocol₁ : Protocol} {protocol₂ : Path protocol₁ → Protocol}
+    {protocol₁ : ProtocolSpec} {protocol₂ : Path protocol₁ → ProtocolSpec}
     {StmtOut : Type} {U : Type}
     {WitIn : StmtIn → Type} {Wmid : StmtIn → Transcript protocol₁ → Type}
     {WitIn₂ : (tr₁ : Transcript protocol₁) →
@@ -631,7 +759,7 @@ theorem Verifier.rbrKnowledgeSoundness_append {ι σ : Type} [Nonempty σ] {Stmt
 challenge node: the composite draw and error are `combineDraw` of the stage draws and errors. -/
 theorem Verifier.rbrKnowledgeSoundness_append_of_pure {ι σ : Type} [Nonempty σ] {StmtIn : Type}
     {ambient : OracleSpec ι}
-    {protocol₁ : Protocol} {protocol₂ : Path protocol₁ → Protocol}
+    {protocol₁ : ProtocolSpec} {protocol₂ : Path protocol₁ → ProtocolSpec}
     {StmtOut : Type} {U : Type}
     {WitIn : StmtIn → Type} {Wmid : StmtIn → Transcript protocol₁ → Type}
     {WitIn₂ : (tr₁ : Transcript protocol₁) →
@@ -689,7 +817,7 @@ theorem Verifier.rbrKnowledgeSoundness_append_of_pure {ι σ : Type} [Nonempty �
 `V₁`'s decision accepts the routed prefix data with some intermediate statement `mid`, and `V₂`'s
 decision accepts `mid` and the routed suffix data with an output in `outputLanguage`. -/
 theorem OracleVerifier.validAcceptance_append {StmtIn : Type}
-    {protocol₁ : OracleProtocol} {protocol₂ : Path protocol₁ → OracleProtocol}
+    {protocol₁ : OracleProtocolSpec} {protocol₂ : Path protocol₁ → OracleProtocolSpec}
     {StmtOut : Type} {U : Type}
     {inputOracles : OracleBundle}
     {middle : OracleBundle}

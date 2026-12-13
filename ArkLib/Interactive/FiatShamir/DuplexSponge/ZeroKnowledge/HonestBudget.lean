@@ -34,7 +34,7 @@ def rateBlocks (U : Type) [SpongeSize U] (n : Nat) : Nat :=
 
 /-- Every branch of the codec fits within the given honest permutation budget, before salt
 absorption. Each occurrence spends the rate blocks of its encoded length. -/
-def Codec.HasHonestBudget : (protocol : Protocol) → Codec protocol U → Nat → Prop
+def Codec.HasHonestBudget : (protocol : ProtocolSpec) → Codec protocol U → Nat → Prop
   | .pure _, _, _ => True
   | .liftBind (.message X) rest, codec, bound =>
       let length := codec.messageSize ⟨.inl (), rfl⟩
@@ -113,7 +113,7 @@ private theorem routeProgram_forward {α : Type}
 
 /-- Every move on the prover's sampled path uses its branch budget. The terminal computation
 is included and makes no counted permutation call. -/
-private theorem runProverSpongeTagged_bound {Out : Type} : (protocol : Protocol) →
+private theorem runProverSpongeTagged_bound {Out : Type} : (protocol : ProtocolSpec) →
     (codec : Codec protocol U) → (bound : Nat) → Codec.HasHonestBudget protocol codec bound →
     (prover : ProverStrategy (unifSpec + ambient) protocol (fun _ => Out)) →
     (sponge : CanonicalDuplexSponge U) →
@@ -170,7 +170,7 @@ private theorem runProverSpongeTagged_bound {Out : Type} : (protocol : Protocol)
 
 /-- The complete tagged prover, including salt absorption, makes at most
 `⌈δ / R⌉ + bound` permutation calls on every execution. -/
-theorem runProverFromStartTagged_bound {δ : Nat} {Out : Type} {protocol : Protocol}
+theorem runProverFromStartTagged_bound {δ : Nat} {Out : Type} {protocol : ProtocolSpec}
     (codec : Codec protocol U) (bound : Nat) (hbound : Codec.HasHonestBudget protocol codec bound)
     (sampleSalt : OracleComp (unifSpec + ambient) (Vector U δ)) (stmt : StmtIn)
     (prover : ProverStrategy (unifSpec + ambient) protocol (fun _ => Out)) :

@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2026 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Quang Dao
+Authors: Quang Dao, Chung Thai Nguyen, Yuxi Zheng, Michele Orrù
 -/
 module
 
@@ -27,7 +27,7 @@ cache is the initial cache updated with the transcript's challenge entries. An i
 cache ends with exactly those entries. -/
 theorem Verifier.cache_eq_of_mem_support_runWithCoins {ν : Type}
     {verifierSpec : OracleSpec ν}
-    {protocol : Protocol} {StmtIn : Type} {StmtOut : Type} {ProverOut : Transcript
+    {protocol : ProtocolSpec} {StmtIn : Type} {StmtOut : Type} {ProverOut : Transcript
       protocol → Type}
     [DecidableEq (ChallengeNode plainRoles protocol)] [∀ q, SampleableType (challengeSpec
       plainRoles protocol q)]
@@ -61,7 +61,7 @@ theorem Verifier.cache_eq_of_mem_support_runWithCoins {ν : Type}
 recorded challenge entries and the same cache. -/
 theorem Verifier.replayChallenges_of_mem_support_runWithCoins {ν : Type}
     {verifierSpec : OracleSpec ν}
-    {protocol : Protocol} {StmtIn : Type} {StmtOut : Type} {ProverOut : Transcript
+    {protocol : ProtocolSpec} {StmtIn : Type} {StmtOut : Type} {ProverOut : Transcript
       protocol → Type}
     [DecidableEq (ChallengeNode plainRoles protocol)] [∀ q, SampleableType (challengeSpec
       plainRoles protocol q)]

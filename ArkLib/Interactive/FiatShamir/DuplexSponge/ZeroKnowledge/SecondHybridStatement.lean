@@ -46,7 +46,7 @@ private theorem start_squeezePos (hash : QueryImpl (StmtIn →ₒ Vector U (Spon
 /-- The honest prover against fixed oracles, recording its programmed edges. -/
 noncomputable def hybridCore (ambImpl : QueryImpl ambient ProbComp)
     (hash : QueryImpl (StmtIn →ₒ Vector U (SpongeSize.C U)) Id)
-    (p : Equiv.Perm (CanonicalSpongeState U)) {δ : Nat} (protocol : Protocol)
+    (p : Equiv.Perm (CanonicalSpongeState U)) {δ : Nat} (protocol : ProtocolSpec)
     (codec : Codec protocol U) (stmt : StmtIn) {Out : Type}
     (prover : ProverStrategy (unifSpec + ambient) protocol (fun _ => Out)) :
     ProbComp (Proof U δ protocol × PermutationProgram U) := do
@@ -61,7 +61,7 @@ section Bound
 noncomputable local instance : SampleableType U := SampleableType.ofFintype _
 
 omit [SpongeUnit U] [SpongeSize U] [FinEnum U] in
-private theorem decode_tv_uniform_le {protocol : Protocol}
+private theorem decode_tv_uniform_le {protocol : ProtocolSpec}
     {codec : Codec protocol U}
     [∀ c, SampleableType (challengeSpec plainRoles protocol c)]
     (bias : Codec.PathBias protocol codec)
@@ -73,7 +73,7 @@ private theorem decode_tv_uniform_le {protocol : Protocol}
 omit [VCVCompatible U] in
 private theorem simulatedCore_swap {δ : Nat}
     (hash : QueryImpl (StmtIn →ₒ Vector U (SpongeSize.C U)) Id)
-    (p : Equiv.Perm (CanonicalSpongeState U)) (protocol : Protocol)
+    (p : Equiv.Perm (CanonicalSpongeState U)) (protocol : ProtocolSpec)
     (codec : Codec protocol U) (sampler : ChallengeSampler protocol codec)
     (viewSimulator : HonestVerifierSimulator ambient StmtIn protocol) (stmt : StmtIn) :
     simulatedCore hash p (δ := δ) protocol codec sampler viewSimulator stmt =ᵈ (do
@@ -113,7 +113,7 @@ private theorem simulatedCore_swap {δ : Nat}
     exact OracleComp.EvalDistEq.bind_bind_swap _ _ (fun view sponge => finish salt sponge view)
 
 private theorem leadingSponge_tv_le (ambImpl : QueryImpl ambient ProbComp)
-    (p : Equiv.Perm (CanonicalSpongeState U)) {δ : Nat} (protocol : Protocol)
+    (p : Equiv.Perm (CanonicalSpongeState U)) {δ : Nat} (protocol : ProtocolSpec)
     (codec : Codec protocol U) (sampler : ChallengeSampler protocol codec)
     [∀ c, SampleableType (challengeSpec plainRoles protocol c)]
     {WitIn StmtOut WitOut : Type} (R : Reduction ambient protocol StmtIn WitIn StmtOut WitOut)
@@ -184,7 +184,7 @@ private theorem leadingSponge_tv_le (ambImpl : QueryImpl ambient ProbComp)
 native honest-verifier view distance and the codec's decoder-bias allowances. -/
 theorem hybridCore_tv_simulatedCore_le (ambImpl : QueryImpl ambient ProbComp)
     (hash : QueryImpl (StmtIn →ₒ Vector U (SpongeSize.C U)) Id)
-    (p : Equiv.Perm (CanonicalSpongeState U)) {δ : Nat} (protocol : Protocol)
+    (p : Equiv.Perm (CanonicalSpongeState U)) {δ : Nat} (protocol : ProtocolSpec)
     (codec : Codec protocol U) (sampler : ChallengeSampler protocol codec)
     [∀ c, SampleableType (challengeSpec plainRoles protocol c)]
     {WitIn StmtOut WitOut : Type} (R : Reduction ambient protocol StmtIn WitIn StmtOut WitOut)

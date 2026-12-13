@@ -162,7 +162,7 @@ schedule by the exchange lemma of record D4.
   (`hreorder` above). That comparison holds without commuting effects in the two common cases: a
   prefix decision without ambient queries, and a stateless ambient implementation. Composed oracle
   reductions require no such premise because oracle verifiers have no ambient oracle.
-- Sumcheck is a replicated single round with challenge-independent shape (record D1).
+- Sumcheck is a replicated single round with challenge-independent protocol spec (record D1).
 
 **Acceptance tests.** In P, with a stateful monad whose trace exposes effect order, at three seams
 (an empty prefix, a prefix ending in a send, a prefix ending in a receive): leaf actions run

@@ -12,7 +12,7 @@ present. Oracle access is therefore static: three pieces of data over a *complet
 nothing that grows during a run.
 
 **1. Oracles along a completed path.** For an oracle signature, the oracle messages along a run
-form a family indexed by the shape path:
+form a family indexed by the path of the protocol spec:
 
 ```lean
 -- intended, not existing
@@ -27,7 +27,7 @@ theorem oracleMessageImpl_append : oracleMessageImpl (append tr₁ tr₂) ≅ or
 ```
 
 The index set depends on the path, because public messages select the suffix, but only through
-the shape path, which the verifier reads from its view `v` as `v.path` (record D3). An oracle
+the path of the protocol spec, which the verifier reads from its view `v` as `v.path` (record D3). An oracle
 verifier has no ambient oracle ([implementation notes, entry 29](IMPLEMENTATION-NOTES.md#29-oracle-reductions-have-no-ambient-oracle)).
 Its decision is typed
 `StmtIn → (v : ViewTranscript s) → OptionT (OracleComp ([OStmtIn]ₒ + oracleMessageSpec s v.path)) StmtOut`.
@@ -54,7 +54,7 @@ outputMap : StmtIn → (v : ViewTranscript s) → OracleMap (OStmtIn + oracleMes
 
 The output map may read the input statement and the verifier view (challenges and public
 messages). Its source, the input oracle statements and the oracle messages on `v.path`, depends on
-the shape path `v.path`. Its target does not: the output statement type `StmtOut` and the output
+the path of the protocol spec `v.path`. Its target does not: the output statement type `StmtOut` and the output
 family `OStmtOut` are the same at every path (see the open points below). Neither `verify` nor
 `outputMap.impl` takes an ambient oracle spec: both query only the input oracle statements and the
 oracle messages on `v.path` ([implementation notes, entry 29](IMPLEMENTATION-NOTES.md#29-oracle-reductions-have-no-ambient-oracle)).
@@ -78,7 +78,7 @@ a reindexing. The routing law states that the composed decision equals the prefi
 followed by the suffix decision on the routed oracles, and that routing through `impl` agrees with
 answering from `f` applied to the materialized prefix data.
 
-**Accepted restriction.** A suffix's *shape* depends only on the public path and the input
+**Accepted restriction.** A suffix's *protocol spec* depends only on the public path and the input
 statement, never on a value the prefix verifier obtains by an oracle query. No ArkLib protocol
 needs more.
 
@@ -173,7 +173,7 @@ same run; `oracleMessageFamily_append` on a composed oracle protocol.
   `OracleBundle.ofIndexed A O` (this record first named `OracleFamily` and
   `OracleBundle.ofFamily`, which consolidation PR 5 deleted). A public message changes the claim
   through a tag (Decision, item 2). An earlier version of this record indexed both types by the
-  shape path.
+  path of the protocol spec.
 - **Security through the plain verifier, not open.** Classical soundness, classical knowledge
   soundness, round-by-round soundness and round-by-round knowledge soundness of an oracle verifier
   are the plain notions of `OracleVerifier.toPlain` (`ArkLib/Interactive/Oracle/ToPlain.lean`),
@@ -181,7 +181,7 @@ same run; `oracleMessageFamily_append` on a composed oracle protocol.
   `V.decisionOn` directly as a value (`validAcceptance_iff_verifyWith`,
   `toPlain_validAcceptance_iff`). The `Using`/`With` oracle soundness and acceptance forms were
   removed when the ambient oracle was dropped from `OracleVerifier`.
-  `OracleProtocol.toPlain` sends each oracle message as a public message whose value does not
+  `OracleProtocolSpec.toPlain` sends each oracle message as a public message whose value does not
   select the rest of the protocol, and the plain verifier answers its oracle queries from the
   input data and the transcript. The static oracle access of this record is unchanged: `verify`
   still queries only the path bundle, and query complexity and zero knowledge keep their oracle

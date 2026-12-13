@@ -38,8 +38,8 @@ interpreter `eval` needs no probability or oracle simulation. Its checks have na
 first-order data, so erasure (`ArkLib.Interactive.Choreo.Erase`) can turn each check into a
 `check` step of a plain script.
 
-**Modes.** `Choreo.Mode` is `.plain` for scripts of plain protocols (`Protocol`) and `.oracle`
-for scripts of oracle protocols (`OracleProtocol`). One script type covers both modes.
+**Modes.** `Choreo.Mode` is `.plain` for scripts of plain protocols (`ProtocolSpec`) and `.oracle`
+for scripts of oracle protocols (`OracleProtocolSpec`). One script type covers both modes.
 
 ## Main definitions
 
@@ -50,18 +50,23 @@ for scripts of oracle protocols (`OracleProtocol`). One script type covers both 
   oracle map out of the oracles of `c₀`, to `c`.
 * `VerifierCheck`: a named Boolean check.
 * `VerifierComp`: verifier programs with queries and named checks, and their interpreters
-  `VerifierComp.eval`, `VerifierComp.run` and `VerifierComp.value`.
+  `VerifierComp.eval`, `VerifierComp.run` and `VerifierComp.value`. The `Monad` instance of
+  `VerifierComp c` and core's `ForIn` instance for lists let programs use `do` notation, including
+  `for` loops with `let mut` state. The `LawfulMonad` instance enables core's rewrites of such
+  programs (`pure_bind`, `bind_assoc`, `bind_pure_comp` and the loop lemmas) in proofs.
 * `VerifierComp.ofFn`: verifier computations indexed by `Fin n`, with their results as a function.
 * `VerifierComp.sumFin`: a verifier sum over `Fin d`.
 * `Choreo.Mode`: the protocol mode, with its move polynomial `Mode.Poly`, roles `Mode.roles` and
-  protocol type `Mode.Tree`.
+  protocol type `Mode.Tree`. The unification hints `Mode.treeOracle` and `Mode.treePlain` let Lean
+  infer the mode from an `OracleProtocolSpec` or a `ProtocolSpec` where it expects a `Mode.Tree`.
 
 ## Main statements
 
 * `VerifierComp.simulate_run`, `VerifierComp.simulate_value`: the oracle interpreters agree with
   `eval`.
-* `VerifierComp.eval_bind`, `VerifierComp.eval_mapBundle`: `eval` commutes with `bind` and with a
-  change of scope.
+* `VerifierComp.eval_bind`, `VerifierComp.eval_map`, `VerifierComp.eval_mapBundle`: `eval`
+  commutes with `bind`, with `map` and with a change of scope. `eval_map` handles the mapped form
+  `f <$> p` that core's rewrite `bind_pure_comp` produces.
 * `VerifierComp.eval_ofFn`: the checks and the results of verifier computations indexed by
   `Fin n`.
 * `VerifierComp.eval_ofFn_of_checks_eq_nil`: verifier computations indexed by `Fin n` that make no
@@ -69,6 +74,10 @@ for scripts of oracle protocols (`OracleProtocol`). One script type covers both 
 * `VerifierComp.eval_sumFin`: the checks and the value of a verifier sum.
 * `VerifierComp.eval_sumFin_of_checks_eq_nil`: a verifier sum whose summands make no checks makes
   no checks, and its value is the sum of the summands' values.
+* `VerifierComp.eval_forIn`, `VerifierComp.eval_forIn_unit`: a `for` loop without `break` makes
+  the checks of its iterations in list order, and returns the state after the last iteration.
+* `VerifierComp.eval_foldlM`, `VerifierComp.eval_foldlM_unit`: the same for `List.foldlM`, the form
+  to which `simp` rewrites a loop whose body is one program followed by `pure`.
 
 ## Implementation notes
 
@@ -79,8 +88,8 @@ for scripts of oracle protocols (`OracleProtocol`). One script type covers both 
   relating them. The same handle term therefore serves `eval` (through `f`) and `run` (through
   `impl`).
 * `Mode.Poly .plain` reduces to `PlainPoly` and `Mode.Poly .oracle` to `OraclePoly`, so
-  `Mode.Tree .plain` is definitionally `Protocol` and `Mode.Tree .oracle` is definitionally
-  `OracleProtocol`.
+  `Mode.Tree .plain` is definitionally `ProtocolSpec` and `Mode.Tree .oracle` is definitionally
+  `OracleProtocolSpec`.
 -/
 @[expose] public section
 
@@ -177,19 +186,21 @@ structure VerifierCheck where
 deriving DecidableEq, Repr
 
 /-- **A verifier program over the oracle scope `c`.** It queries oracles in scope, makes named
-Boolean checks, and returns a value of type `α`; it is a monad, so programs are written in `do`
-notation with `VerifierComp.query` and `VerifierComp.check`. Its pure interpreter
+Boolean checks, and returns a value of type `α`. The monad instance supports `do` notation with
+`VerifierComp.query` and `VerifierComp.check`. Every query in the program goes
+through a handle at the scope `c` itself: `VerifierComp.query` moves a handle made at an earlier
+scope to `c` with `OracleMap.weaken` before it builds the query. Its pure interpreter
 `VerifierComp.eval` computes the checks and the result from concrete oracle data; the oracle
 interpreters `VerifierComp.run` and `VerifierComp.value` agree with it
 (`VerifierComp.simulate_run`, `VerifierComp.simulate_value`). -/
 inductive VerifierComp (c : OracleScope) : Type → Type 1 where
   /-- Return `a` with no queries or checks. -/
   | pure {α : Type} (a : α) : VerifierComp c α
-  /-- Query the handle `h`, made at the earlier scope `c₀`, at `q`, and continue with the
-  answer. Programs use the helper `VerifierComp.query`, which continues with `pure`. -/
-  | queryThen {c₀ : OracleScope} (inst : PrefixOf c₀ c) {o : OracleSlot}
-      (h : OracleHandle c₀ o) (q : o.Query) {α : Type} (k : o.Resp q → VerifierComp c α) :
-      VerifierComp c α
+  /-- Query the handle `h` at `q`, and continue with the answer. The handle answers from the
+  oracles of the scope `c` itself. Programs use the helper `VerifierComp.query`, which accepts a
+  handle from an earlier scope, moves it to `c`, and continues with `pure`. -/
+  | queryThen {o : OracleSlot} (h : OracleHandle c o) (q : o.Query) {α : Type}
+      (k : o.Resp q → VerifierComp c α) : VerifierComp c α
   /-- Check `ok` under the name `name`, then continue with `k`. The interpreters treat a failed
   check differently: `eval` records it and evaluates `k`, `run` rejects without running `k` (so it
   makes no later query), and `value` ignores it and evaluates `k`. Programs use the helper
@@ -202,7 +213,7 @@ namespace VerifierComp
 def bind {c : OracleScope} {α β : Type} :
     VerifierComp c α → (α → VerifierComp c β) → VerifierComp c β
   | .pure a, f => f a
-  | .queryThen inst h q k, f => .queryThen inst h q fun r => bind (k r) f
+  | .queryThen h q k, f => .queryThen h q fun r => bind (k r) f
   | .checkThen name ok k, f => .checkThen name ok (bind k f)
 
 /-- `VerifierComp c` is a monad with `pure` and `VerifierComp.bind`. -/
@@ -210,11 +221,36 @@ instance (c : OracleScope) : Monad (VerifierComp c) where
   pure := VerifierComp.pure
   bind := VerifierComp.bind
 
+/-- Binding a program to `pure` gives the program back. -/
+private theorem bind_pure_right {c : OracleScope} {α : Type} :
+    (p : VerifierComp c α) → p.bind VerifierComp.pure = p
+  | .pure _ => rfl
+  | .queryThen _ _ k => congrArg _ (funext fun r => bind_pure_right (k r))
+  | .checkThen _ _ k => congrArg _ (bind_pure_right k)
+
+/-- `VerifierComp.bind` is associative. -/
+private theorem bind_bind {c : OracleScope} {α β γ : Type} :
+    (p : VerifierComp c α) → (f : α → VerifierComp c β) → (g : β → VerifierComp c γ) →
+    (p.bind f).bind g = p.bind fun a => (f a).bind g
+  | .pure _, _, _ => rfl
+  | .queryThen _ _ k, f, g => congrArg _ (funext fun r => bind_bind (k r) f g)
+  | .checkThen _ _ k, f, g => congrArg _ (bind_bind k f g)
+
+/-- `VerifierComp c` is a lawful monad. Core's lemmas about `do` blocks and `for` loops, which need
+`LawfulMonad`, therefore apply to verifier programs. For example, `simp` turns a `for` loop whose
+body is one program followed by `pure` into a `List.foldlM`, which `VerifierComp.eval_foldlM`
+evaluates. -/
+instance (c : OracleScope) : LawfulMonad (VerifierComp c) := LawfulMonad.mk'
+  (id_map := bind_pure_right)
+  (pure_bind := fun _ _ => rfl)
+  (bind_assoc := bind_bind)
+
 /-- Query the oracle that the handle `h` selects at `q`, and return the answer. The handle may
-come from an earlier scope `c₀`; the instance `PrefixOf c₀ c` moves it to the current scope. -/
+come from an earlier scope `c₀`. The instance `PrefixOf c₀ c` moves it to the current scope with
+`OracleMap.weaken`, and the program stores the moved handle in `queryThen`. -/
 def query {c₀ c : OracleScope} [inst : PrefixOf c₀ c] {o : OracleSlot}
     (h : OracleHandle c₀ o) (q : o.Query) : VerifierComp c (o.Resp q) :=
-  .queryThen inst h q .pure
+  .queryThen h.weaken q .pure
 
 /-- The named check `ok` as a program that returns `()`: `checkThen name ok (pure ())`. A
 verifier that makes this check rejects if `ok` is false; `checkThen` says how each interpreter
@@ -227,8 +263,7 @@ def check {c : OracleScope} (name : String) (ok : Bool) : VerifierComp c Unit :=
 def mapBundle {c c' : OracleScope} {α : Type} :
     VerifierComp c α → OracleMap c'.bundle c.bundle → VerifierComp c' α
   | .pure a, _ => .pure a
-  | .queryThen inst h q k, m =>
-      .queryThen (PrefixOf.refl c') ((h.comp inst.map).comp m) q fun r => (k r).mapBundle m
+  | .queryThen h q k, m => .queryThen (h.comp m) q fun r => (k r).mapBundle m
   | .checkThen name ok k, m => .checkThen name ok (k.mapBundle m)
 
 /-- **The pure interpreter.** `prog.eval d` answers each query of `prog` from the concrete oracle
@@ -237,8 +272,8 @@ every returned check holds. -/
 def eval {c : OracleScope} {α : Type} (d : c.bundle.Data) :
     VerifierComp c α → List VerifierCheck × α
   | .pure a => ([], a)
-  | .queryThen inst (o := o) h q k =>
-      let ans : o.Resp q := o.I.answer (h.f (inst.map.f d)) q
+  | .queryThen (o := o) h q k =>
+      let ans : o.Resp q := o.I.answer (h.f d) q
       (k ans).eval d
   | .checkThen name ok k =>
       let (cs, a) := k.eval d
@@ -250,8 +285,8 @@ by `route`, and returns `none` (rejects) at the first failed check. -/
 def run {FullB : OracleBundle} {c : OracleScope} (route : OracleMap FullB c.bundle) {α : Type} :
     VerifierComp c α → OptionT (OracleComp FullB.spec) α
   | .pure a => OptionT.mk (Pure.pure (some a))
-  | .queryThen inst h q k => OptionT.mk do
-      let ans ← ((h.comp inst.map).comp route).impl q
+  | .queryThen h q k => OptionT.mk do
+      let ans ← (h.comp route).impl q
       ((k ans).run route).run
   | .checkThen _ ok k => OptionT.mk do
       if ok then (k.run route).run else Pure.pure none
@@ -263,8 +298,8 @@ projections use it where a value is needed without the checks: the output oracle
 def value {FullB : OracleBundle} {c : OracleScope} (route : OracleMap FullB c.bundle)
     {α : Type} : VerifierComp c α → OracleComp FullB.spec α
   | .pure a => Pure.pure a
-  | .queryThen inst h q k => do
-      let ans ← ((h.comp inst.map).comp route).impl q
+  | .queryThen h q k => do
+      let ans ← (h.comp route).impl q
       (k ans).value route
   | .checkThen _ _ k => k.value route
 
@@ -273,7 +308,7 @@ theorem eval_mapBundle {c c' : OracleScope} {α : Type}
     (m : OracleMap c'.bundle c.bundle) (d' : c'.bundle.Data) : (prog : VerifierComp c α) →
     (prog.mapBundle m).eval d' = prog.eval (m.f d')
   | .pure _ => rfl
-  | .queryThen _ _ _ k => eval_mapBundle m d' (k _)
+  | .queryThen _ _ k => eval_mapBundle m d' (k _)
   | .checkThen name ok k => by
       simp only [mapBundle, eval, eval_mapBundle m d' k]
 
@@ -287,12 +322,10 @@ theorem simulate_run {FullB : OracleBundle} {c : OracleScope} (route : OracleMap
         some (prog.eval (route.f fullData)).2
       else none
   | .pure _ => rfl
-  | .queryThen inst (o := o) h q k => by
+  | .queryThen (o := o) h q k => by
       simp only [run, OptionT.run_mk, simulateQ_bind]
-      have hlaw := ((h.comp inst.map).comp route).law fullData q
-      rw [hlaw]
-      exact simulate_run route fullData
-        (k (o.I.answer (h.f (inst.map.f (route.f fullData))) q))
+      rw [(h.comp route).law fullData q]
+      exact simulate_run route fullData (k (o.I.answer (h.f (route.f fullData)) q))
   | .checkThen name ok k => by
       simp only [run, OptionT.run_mk, eval]
       cases ok
@@ -305,12 +338,10 @@ theorem simulate_value {FullB : OracleBundle} {c : OracleScope} (route : OracleM
     (fullData : FullB.Data) {α : Type} : (prog : VerifierComp c α) →
     simulateQ (FullB.answer fullData) (prog.value route) = (prog.eval (route.f fullData)).2
   | .pure _ => rfl
-  | .queryThen inst (o := o) h q k => by
+  | .queryThen (o := o) h q k => by
       simp only [value, simulateQ_bind]
-      have hlaw := ((h.comp inst.map).comp route).law fullData q
-      rw [hlaw]
-      exact simulate_value route fullData
-        (k (o.I.answer (h.f (inst.map.f (route.f fullData))) q))
+      rw [(h.comp route).law fullData q]
+      exact simulate_value route fullData (k (o.I.answer (h.f (route.f fullData)) q))
   | .checkThen _ _ k => simulate_value route fullData k
 
 /-- `VerifierComp.eval` distributes over `VerifierComp.bind`. -/
@@ -321,7 +352,7 @@ theorem simulate_value {FullB : OracleBundle} {c : OracleScope} (route : OracleM
       let (cs₂, b) := (f a).eval d
       (cs₁ ++ cs₂, b)
   | .pure a, f => rfl
-  | .queryThen _ _ _ k, f => eval_bind d (k _) f
+  | .queryThen _ _ k, f => eval_bind d (k _) f
   | .checkThen name ok k, f => by
       simp only [bind, eval, eval_bind d k f, List.cons_append]
 
@@ -342,6 +373,14 @@ before those of `f`, which runs on the result of `p`. -/
       let (cs₂, b) := (f a).eval d
       (cs₁ ++ cs₂, b) :=
   eval_bind d p f
+
+/-- `f <$> p` makes the checks of `p` and returns `f` of its result. -/
+@[simp] theorem eval_map {c : OracleScope} {α β : Type} (d : c.bundle.Data) (f : α → β)
+    (p : VerifierComp c α) :
+    (f <$> p).eval d = ((p.eval d).1, f (p.eval d).2) := by
+  rw [← LawfulMonad.bind_pure_comp, eval_monadBind]
+  rcases p.eval d with ⟨cs, a⟩
+  simp
 
 /-- `VerifierComp.query h q` makes no checks and evaluates to the answer to `q` of the oracle data
 that `h` selects. -/
@@ -438,11 +477,103 @@ theorem eval_sumFin_of_checks_eq_nil {c : OracleScope} {R : Type} [AddCommMonoid
   rw [eval_sumFin]
   simp [hcs]
 
+/-! ### `for` loops
+
+A verifier program may loop over a list with `for x in l do`, and may carry state across the
+iterations with `let mut`. Lean elaborates such a loop to `forIn l init body`, where the body
+returns `ForInStep.yield s` with the state `s` for the next iteration (or `ForInStep.done s` on
+`break`). The lemmas below evaluate loops without `break`, in the two forms in which they appear
+in proofs:
+
+* `eval_forIn` and `eval_forIn_unit` evaluate `forIn` itself. They apply to a loop whose body
+  makes binds before its final `pure`, which `simp` leaves as `forIn`.
+* `eval_foldlM` and `eval_foldlM_unit` evaluate `List.foldlM`. When the body is a single program
+  followed by `pure`, `simp` rewrites the loop to `List.foldlM` with core's
+  `List.forIn_yield_eq_foldlM`. -/
+
+/-- **Evaluating a monadic left fold.** `l.foldlM f init` makes the checks of `f s x` for the
+elements `x` of `l`, in order. Here `s` is the state that the earlier steps returned, starting at
+`init`. The fold returns the state after the last step. -/
+@[simp] theorem eval_foldlM {c : OracleScope} {α σ : Type} (d : c.bundle.Data)
+    (f : σ → α → VerifierComp c σ) (l : List α) (init : σ) :
+    (l.foldlM f init).eval d =
+      l.foldl (fun r x => (r.1 ++ ((f r.2 x).eval d).1, ((f r.2 x).eval d).2)) ([], init) := by
+  suffices h : ∀ (cs : List VerifierCheck) (init : σ),
+      (cs ++ ((l.foldlM f init).eval d).1, ((l.foldlM f init).eval d).2) =
+        l.foldl (fun r x => (r.1 ++ ((f r.2 x).eval d).1, ((f r.2 x).eval d).2)) (cs, init) by
+    simpa using h [] init
+  induction l with
+  | nil => intro cs init; simp
+  | cons x l ih =>
+    intro cs init
+    simp only [List.foldlM_cons, eval_monadBind, List.foldl_cons, ← ih, List.append_assoc]
+
+/-- **Evaluating a monadic fold without state.** When each step `f x` ignores the state and
+returns `()`, `l.foldlM` makes the checks of `f x` for the elements `x` of `l`, in order. `simp`
+produces this form from a loop `for x in l do f x`. -/
+@[simp high] theorem eval_foldlM_unit {c : OracleScope} {α : Type} (d : c.bundle.Data)
+    (f : α → VerifierComp c Unit) (l : List α) :
+    (l.foldlM (fun _ x => f x) ()).eval d = (l.flatMap fun x => ((f x).eval d).1, ()) := by
+  induction l with
+  | nil => rfl
+  | cons x l ih => simp only [List.foldlM_cons, eval_monadBind, ih, List.flatMap_cons]
+
+/-- **Evaluating a `for` loop.** Suppose the body `f` of the loop `forIn l init f` never stops the
+loop: it returns `ForInStep.yield`, never `ForInStep.done`. Then the loop makes the checks of
+`f x s` for the elements `x` of `l`, in order. Here `s` is the state that the earlier iterations
+returned, starting at `init`. The loop returns the state after the last iteration.
+
+Lean elaborates `for x in l do` with `let mut` state to such a loop. `simp` discharges the
+hypothesis `hf` for a body that ends in `pure (ForInStep.yield _)` and has no `break`.
+
+A body that branches with `if b then … else …` yields separately in each branch, and `simp` then
+cannot discharge `hf` and leaves the loop unevaluated. The read-back is then done by hand. Expose
+the loop with `simp only [program, VerifierComp.eval_monadBind]`, and rewrite with
+`eval_forIn _ _ _ _ fun x _ _ => by by_cases h : b <;> simp [h]`. Then compare the fold with the
+intended one pointwise, with `List.foldl_ext` and the same case split. The example
+`conditionalClaim` in `ArkLibTest/Interactive/Choreo/Basic.lean` follows these steps. -/
+@[simp] theorem eval_forIn {c : OracleScope} {α σ : Type} (d : c.bundle.Data) (l : List α)
+    (init : σ) (f : α → σ → VerifierComp c (ForInStep σ))
+    (hf : ∀ x ∈ l, ∀ s, ∃ s', ((f x s).eval d).2 = .yield s') :
+    (forIn l init f).eval d =
+      l.foldl (fun r x => (r.1 ++ ((f x r.2).eval d).1, ((f x r.2).eval d).2.value))
+        ([], init) := by
+  suffices h : ∀ (cs : List VerifierCheck) (init : σ),
+      (cs ++ ((forIn l init f).eval d).1, ((forIn l init f).eval d).2) =
+        l.foldl (fun r x => (r.1 ++ ((f x r.2).eval d).1, ((f x r.2).eval d).2.value))
+          (cs, init) by
+    simpa using h [] init
+  induction l with
+  | nil => intro cs init; simp
+  | cons x l ih =>
+    intro cs init
+    obtain ⟨s', hs'⟩ := hf x List.mem_cons_self init
+    rw [List.forIn_cons, eval_monadBind]
+    simp only [hs', List.foldl_cons, ForInStep.value_yield]
+    rw [← ih fun y hy => hf y (List.mem_cons_of_mem _ hy)]
+    simp
+
+/-- **Evaluating a `for` loop without state.** If the body `f` of the loop `forIn l () f` never
+stops the loop, the loop makes the checks of `f x ()` for the elements `x` of `l`, in order.
+
+Lean elaborates `for x in l do body` without `let mut` to such a loop, with
+`f x () = do body; pure (ForInStep.yield ())`. -/
+@[simp high] theorem eval_forIn_unit {c : OracleScope} {α : Type} (d : c.bundle.Data)
+    (l : List α) (f : α → Unit → VerifierComp c (ForInStep Unit))
+    (hf : ∀ x ∈ l, ((f x ()).eval d).2 = .yield ()) :
+    (forIn l () f).eval d = (l.flatMap fun x => ((f x ()).eval d).1, ()) := by
+  induction l with
+  | nil => rfl
+  | cons x l ih =>
+    rw [List.forIn_cons, eval_monadBind]
+    simp only [hf x List.mem_cons_self, List.flatMap_cons]
+    rw [ih fun y hy => hf y (List.mem_cons_of_mem _ hy)]
+
 end VerifierComp
 
-/-! ### Protocol mode (`Choreo.Mode`) -/
+/-! ### Mode of a protocol spec (`Choreo.Mode`) -/
 
-/-- Protocol mode: plain protocols (`PlainPoly`, `plainRoles`) or oracle protocols (`OraclePoly`,
+/-- Mode of a protocol spec: plain (`PlainPoly`, `plainRoles`) or oracle (`OraclePoly`,
 `oracleRoles`). -/
 inductive Mode : Type where
   /-- Plain protocols: every message is sent in the clear. -/
@@ -454,8 +585,8 @@ deriving DecidableEq, Repr
 namespace Mode
 
 /-- Move polynomial functor of a mode. Because `Mode.Poly .plain` reduces to `PlainPoly` and
-`Mode.Poly .oracle` reduces to `OraclePoly`, `Tree .plain` is definitionally `Protocol` and
-`Tree .oracle` is definitionally `OracleProtocol`. -/
+`Mode.Poly .oracle` reduces to `OraclePoly`, `Tree .plain` is definitionally `ProtocolSpec` and
+`Tree .oracle` is definitionally `OracleProtocolSpec`. -/
 @[reducible]
 def Poly : Mode → PFunctor.{1, 0}
   | .plain => PlainPoly
@@ -467,20 +598,36 @@ def roles : (m : Mode) → PFunctor.Lens m.Poly rolePoly0
   | .plain => plainRoles
   | .oracle => oracleRoles
 
-/-- Protocol tree type of a mode (`Protocol` for `.plain`, `OracleProtocol` for `.oracle`). -/
+/-- Protocol spec type of a mode (`ProtocolSpec` for `.plain`, `OracleProtocolSpec` for
+`.oracle`). -/
 abbrev Tree (m : Mode) : Type 1 := FreeM m.Poly Unit
+
+/-- Lean infers the mode `.oracle` from an `OracleProtocolSpec` where it expects a `Tree m`.
+Unifying `Tree ?m` with `OracleProtocolSpec` would otherwise fail: it reduces to
+`Mode.Poly ?m =?= OraclePoly`, and Lean cannot see that only `.oracle` solves it. With this hint, a
+family `fun i => p i : ℕ → OracleProtocolSpec` fills an argument of type `ℕ → m.Tree` before
+anything else fixes `m`, as in the `protocol` clause of a `repeat` line. -/
+unif_hint treeOracle (m : Mode) where
+  m =?= Mode.oracle
+  ⊢ Tree m =?= OracleProtocolSpec
+
+/-- Lean infers the mode `.plain` from a `ProtocolSpec` where it expects a `Tree m`, as
+`treeOracle` does for `.oracle`. -/
+unif_hint treePlain (m : Mode) where
+  m =?= Mode.plain
+  ⊢ Tree m =?= ProtocolSpec
 
 /-- A public prover message of type `X`, followed by `rest`, as a protocol of mode `m`. -/
 @[reducible]
 def message : (m : Mode) → (X : Type) → (X → m.Tree) → m.Tree
-  | .plain, X, rest => Protocol.message X rest
-  | .oracle, X, rest => OracleProtocol.message X rest
+  | .plain, X, rest => ProtocolSpec.message X rest
+  | .oracle, X, rest => OracleProtocolSpec.message X rest
 
 /-- A verifier challenge of type `C`, followed by `rest`, as a protocol of mode `m`. -/
 @[reducible]
 def challenge : (m : Mode) → (C : Type) → m.Tree → m.Tree
-  | .plain, C, rest => Protocol.challenge C rest
-  | .oracle, C, rest => OracleProtocol.challenge C rest
+  | .plain, C, rest => ProtocolSpec.challenge C rest
+  | .oracle, C, rest => OracleProtocolSpec.challenge C rest
 
 end Mode
 

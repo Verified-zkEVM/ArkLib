@@ -404,7 +404,7 @@ theorem tagged_prefixCandidate_or_safe
     (auxImpl : QueryImpl (TaggedProver.Full ambient StmtIn U) (StateT σ ProbComp))
     (origin : CanonicalDuplexSponge U) (hOrigin : origin.absorbPos = 0)
     (initial : History) {n : Nat} (word : Vector U n)
-    {Out : Type} (protocol : Protocol) (codec : Codec protocol U)
+    {Out : Type} (protocol : ProtocolSpec) (codec : Codec protocol U)
     (prover : ProverStrategy (unifSpec + ambient) protocol (fun _ => Out))
     (sp : CanonicalDuplexSponge U) (s : σ) (h : History) (f : Bool)
     (suffix : List U) (harmed : sp.squeezePos = Fin.last (SpongeSize.R U))

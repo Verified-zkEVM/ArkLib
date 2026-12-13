@@ -42,7 +42,7 @@ a recorded capacity collision, an empty program, or a fresh program. The fixed h
 may be chosen after the adversary but before drawing the honest salt. -/
 theorem fromStart_fullSalt_candidate_or_safe
     (auxImpl : QueryImpl (TaggedProver.Full ambient StmtIn U) (StateT σ ProbComp))
-    {protocol : Protocol} {Out : Type} (codec : Codec protocol U)
+    {protocol : ProtocolSpec} {Out : Type} (codec : Codec protocol U)
     {δ : Nat} (sampleSalt : OracleComp (unifSpec + ambient) (Vector U δ)) (stmt : StmtIn)
     (prover : ProverStrategy (unifSpec + ambient) protocol (fun _ => Out))
     (s : σ) (h : History) (hProg : h.programmed = []) (root : Vector U (SpongeSize.C U))
@@ -132,7 +132,7 @@ noncomputable local instance : SampleableType State := SampleableType.ofFintype 
 Conditional on a chooser forest and fixed root, its candidate event costs at most `Q / |U|^δ`. -/
 theorem tagged_fullSalt_candidate_le
     (auxImpl : QueryImpl (TaggedProver.Full ambient StmtIn U) (StateT σ ProbComp))
-    {δ : Nat} {protocol : Protocol} {Out : Type} (codec : Codec protocol U) (stmt : StmtIn)
+    {δ : Nat} {protocol : ProtocolSpec} {Out : Type} (codec : Codec protocol U) (stmt : StmtIn)
     (prover : ProverStrategy (unifSpec + ambient) protocol (fun _ => Out)) (s : σ)
     (h : History) (root : Vector U (SpongeSize.C U))
     (Q : Nat) (hlen : h.original.length ≤ Q) (forest : CapacityForest h.original capacity rateList)
@@ -180,7 +180,7 @@ noncomputable local instance : SampleableType (CanonicalSpongeState U) :=
 contributes `Q² / |U|^C` for the forest, the monitored honest execution contributes
 `H (2Q + H) / |U|^C`, and a replay of the initial programming input costs `Q / |U|^δ`. -/
 theorem zkRealExp_tv_programmedHonestGame_le_fullSalt
-    {δ : Nat} {protocol : Protocol} (codec : Codec protocol U)
+    {δ : Nat} {protocol : ProtocolSpec} (codec : Codec protocol U)
     {WitIn StmtOut WitOut : Type}
     (R : Interactive.Reduction ambient protocol StmtIn WitIn StmtOut WitOut)
     {inputRelation : Set (StmtIn × WitIn)}

@@ -26,7 +26,7 @@ def noInputs : OracleBundle :=
 def noData : ∀ i : PEmpty, PEmpty.elim i := fun i => i.elim
 
 /-- The prover sends a public bit, receives a challenge bit, then sends a hidden scalar. -/
-def phased : OracleProtocol :=
+def phased : OracleProtocolSpec :=
   .liftBind (.message Bool) (fun _ => .liftBind (.challenge Bool) (fun _ =>
     .liftBind (.oracle Nat OracleInterface.instDefault) (fun _ => .pure ⟨⟩)))
 

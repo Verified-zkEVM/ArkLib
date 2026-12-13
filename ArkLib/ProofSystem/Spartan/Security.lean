@@ -5,269 +5,417 @@ Authors: Quang Dao
 -/
 module
 
+public import ArkLib.Interactive.Security.Implications.KnowledgeSoundness
 public import ArkLib.ProofSystem.Spartan.Protocol
 public import ArkLib.ProofSystem.Spartan.Error
 
 /-!
-# Knowledge soundness of Spartan
+# Security of Spartan
 
-The fixed-prefix certificate composes the named stage extractors. Its input relation is the
-original R1CS relation. The guarded bridge folds this extractor along the actual transcript.
-`straightlineExtractor` is the executable endpoint: it recovers the input witness from the
-attached witness table and equals the certified fold on every transcript. The semantic
-sumcheck certificates and knowledge predicates remain noncomputable.
+This file proves that `Spartan.spartan` is perfectly complete and round-by-round knowledge sound
+for R1CS, and that it is sound and knowledge sound with error
+`(4 ℓ_m + 2 ℓ_n + 1) / |R|`. Every proof composes the
+theorems of the stages with `Choreo.PerfectlyComplete.bind`, `Choreo.rbrSoundness_bind` and
+`Choreo.attachWitness_bind_extractAlong`. No proof unfolds the whole script.
+
+The input relation `Spartan.r1csRelation` holds at `((x, M), w)` when the witness `w` satisfies
+the R1CS instance with public input `x` and the matrices that the tables `M` present. The proof
+splits Spartan after step 1, in which the prover sends its witness as an oracle:
+
+* Step 1 is knowledge sound with error `0` (`Choreo.attachWitness_rbrKnowledgeSoundness`). Its
+  extractor reads the witness from the oracle message.
+* Steps 2 to 7 have no private witness. They are round-by-round sound from `r1csLanguage` to
+  acceptance (`Spartan.spartanAfterWitness_rbrSoundness`). The errors are those of the stages:
+  `ℓ_m / |R|` at the zero-check challenge `τ`, `3 / |R|` at each challenge of the first Sum-check,
+  `1 / |R|` at the batching challenge `ρ` and `2 / |R|` at each challenge of the second
+  Sum-check. With witness `Unit`, this soundness gives knowledge soundness with the same errors
+  (`StateFunction.toKnowledgeStateFunction`).
+
+`Choreo.attachWitness_bind_extractAlong` composes the two parts into one named knowledge state
+function. Its extractor is `Spartan.spartanExtract`, which reads the witness table from the first
+message (`Spartan.spartan_extractAlong`).
+
+Along every path the errors sum to `(4 ℓ_m + 2 ℓ_n + 1) / |R|`, the bound of `Spartan.totalError`
+(`Spartan.error_ledger`). Soundness follows by `Choreo.soundness_of_rbrSoundness_le`. Knowledge
+soundness follows by `OracleVerifier.classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundness`,
+with the straight-line extractor `Spartan.spartanStraightLineExtractor`, which returns
+`Spartan.spartanExtract`.
+
+## Main definitions
+
+* `Spartan.r1csRelation`: the input relation of Spartan.
+* `Spartan.spartanAfterWitnessError`, `Spartan.spartanError`: the round-by-round errors of the
+  part after step 1 and of the whole protocol.
+* `Spartan.spartanStraightLineExtractor`: the straight-line extractor, which draws no coins and
+  returns the witness table sent in step 1.
+
+## Main statements
+
+* `Spartan.spartan_perfectlyComplete`: perfect completeness from `r1csRelation`.
+* `Spartan.spartanAfterWitness_rbrSoundness`: round-by-round soundness of steps 2 to 7, from
+  `r1csLanguage`.
+* `Spartan.spartan_rbrSoundness`: round-by-round soundness of the whole protocol, from the
+  claims that have a witness in `r1csRelation`.
+* `Spartan.spartan_extractAlong`: a locally bounded knowledge state function from
+  `r1csRelation` whose extractor is `Spartan.spartanExtract`, the witness table sent in step 1.
+* `Spartan.spartan_rbrKnowledgeSoundness`: round-by-round knowledge soundness from
+  `r1csRelation`, as a corollary.
+* `Spartan.sum_spartanError_le`: the errors along a path sum to `(4 ℓ_m + 2 ℓ_n + 1) / |R|`.
+* `Spartan.spartan_soundness`: soundness with that error.
+* `Spartan.spartan_knowledgeSoundness`: classical knowledge soundness with that error and the
+  extractor `Spartan.spartanStraightLineExtractor`.
+
+## Implementation notes
+
+* **Soundness over a field.** The batching bound (`Spartan.batch_rbrSoundness`) needs a field,
+  so the soundness theorems assume `[Field R]` with `R` finite and challenges drawn uniformly.
+* **The errors follow the composition.** `spartanAfterWitnessError` nests `combineDraw` in the
+  order of the binds in `spartanAfterWitness_eq_bind`. With this nesting the composed theorem of
+  `Choreo.rbrSoundness_bind` has exactly this error, and no rewriting of errors is needed.
+* **Completeness with the trivial invariant.** The Sum-check stages are complete for any
+  invariant of the summand. Spartan uses the invariant `⊤`, and a private monotonicity lemma
+  drops the `True` conjunct between the stages.
 -/
 
 @[expose] public section
 
 namespace Spartan
 
-open OracleComp OracleSpec ProtocolSpec Realization
-open scoped NNReal
+open scoped ENNReal NNReal
+open CPoly Interactive Interaction OracleComp PFunctor FreeM Sumcheck
+  Sumcheck.Summand
 
-variable {R : Type} [Field R] [DecidableEq R] [Fintype R] [SampleableType R]
-    (sz : R1CS.Size) {ι : Type} (oSpec : OracleSpec ι)
-    {σ : Type} (init : ProbComp σ) (impl : QueryImpl oSpec (StateT σ ProbComp))
+/-! ### The input relation -/
 
-local notation "params" => PublicParams.forSize sz
+section Relation
 
-local instance : ∀ i, OracleInterface (R1CS.OracleStatement R sz i) :=
-  WitnessAttachment.sourceOracleInterface sz
+variable (R : Type) [CommRing R] [DecidableEq R] (pp : PublicParams)
 
-namespace Assembly
+/-- **The input relation of Spartan.** The relation holds at `((x, M), w)` when the witness `w`
+satisfies the R1CS instance with public input `x` and the matrices that the tables `M` present
+(`decodeMatrices`). -/
+def r1csRelation (input : R1CS.Statement R pp.toSizeR1CS × (matrixOracle R pp pp.ℓ_m).Data)
+    (w : R1CS.Witness R pp.toSizeR1CS) : Prop :=
+  R1CS.relation R pp.toSizeR1CS input.1 (decodeMatrices input.2) w
 
-/-- The intermediate witness families of the seven certificates. The sumcheck families are
-selected from their proved existential certificates. -/
-noncomputable def intermediateWitness : (i : Fin 7) → Fin (length sz i + 1) → Type
-  | 0 => fun _ => R1CS.Witness R (params).toSizeR1CS
-  | 1 => fun _ => Unit
-  | 2 => FirstSumcheck.intermediateWitness (R := R) params oSpec init impl
-  | 3 => fun _ => Unit
-  | 4 => fun _ => Unit
-  | 5 => SecondSumcheck.intermediateWitness (R := R) params oSpec init impl
-  | 6 => fun _ => Unit
+variable {R pp}
 
-/-- Each named stage extractor, including the attachment's restriction of the sent table.
-The sumcheck extractors use a nonconstructively selected proved certificate. -/
-noncomputable def extractor : (i : Fin 7) → Extractor.RoundByRound oSpec
-    (Statement (R := R) sz i.castSucc × (∀ j, Oracles (R := R) sz i.castSucc j))
-    (Witness (R := R) sz i.castSucc) (Witness (R := R) sz i.succ)
-    (stageSpec (R := R) sz i) (intermediateWitness (R := R) sz oSpec init impl i)
-  | 0 => WitnessAttachment.rbrExtractor (R := R) sz oSpec
-  | 1 => ZeroCheck.rbrExtractor params oSpec
-  | 2 => FirstSumcheck.rbrExtractor params oSpec init impl
-  | 3 => Extractor.RoundByRound.unit
-  | 4 => Batching.rbrExtractor params oSpec
-  | 5 => SecondSumcheck.rbrExtractor params oSpec init impl
-  | 6 => Extractor.RoundByRound.unit
+/-- **The relation on encoded matrices.** For the tables `encodeMatrices M` of given matrices `M`,
+`r1csRelation` is the R1CS relation of `M`. -/
+theorem r1csRelation_encodeMatrices (x : R1CS.Statement R pp.toSizeR1CS)
+    (M : ∀ i, R1CS.OracleStatement R pp.toSizeR1CS i) (w : R1CS.Witness R pp.toSizeR1CS) :
+    r1csRelation R pp (x, encodeMatrices M) w ↔ R1CS.relation R pp.toSizeR1CS x M w := by
+  unfold r1csRelation
+  rw [decodeMatrices_encodeMatrices]
 
-/-- Stage knowledge predicates for the retained relations. Their semantic sumcheck views and
-chosen inner certificates are noncomputable. -/
-noncomputable def knowledgeState : (i : Fin 7) →
-    (stage (R := R) sz oSpec i).verifier.toVerifier.KnowledgeStateFunction init impl
-      (relation (R := R) sz i.castSucc) (relation (R := R) sz i.succ)
-      (extractor (R := R) sz oSpec init impl i)
-  | 0 => WitnessAttachment.knowledgeStateFunction (R := R) sz oSpec init impl
-  | 1 => ZeroCheck.knowledgeStateFunction params oSpec
-  | 2 => FirstSumcheck.knowledgeStateFunction params oSpec init impl
-  | 3 => SendEvaluations.knowledgeStateFunction params oSpec init impl
-  | 4 => Batching.knowledgeStateFunction params oSpec init impl
-  | 5 => SecondSumcheck.knowledgeStateFunction params oSpec init impl
-  | 6 => Terminal.knowledgeStateFunction params oSpec init impl
+end Relation
 
-/-- Per-challenge errors, with real division used only in the security statement. -/
-noncomputable def error : (i : Fin 7) → (stageSpec (R := R) sz i).ChallengeIdx → ℝ≥0
-  | 0 => fun _ => 0
-  | 1 => fun _ => ((params).ℓ_m : ℝ≥0) / Fintype.card R
-  | 2 => fun _ => 3 / (Fintype.card R : ℝ≥0)
-  | 3 => fun _ => 0
-  | 4 => fun _ => 1 / (Fintype.card R : ℝ≥0)
-  | 5 => fun _ => 2 / (Fintype.card R : ℝ≥0)
-  | 6 => fun _ => 0
+/-! ### The errors -/
 
-/-- Each stage satisfies its named fixed-prefix certificate at the displayed error. -/
-theorem stageCertificate (i : Fin 7) :
-    (stage (R := R) sz oSpec i).verifier.toVerifier.rbrKnowledgeSoundnessWith
-      init impl (relation (R := R) sz i.castSucc) (relation (R := R) sz i.succ)
-      (intermediateWitness (R := R) sz oSpec init impl i)
-      (extractor (R := R) sz oSpec init impl i) (knowledgeState (R := R) sz oSpec init impl i)
-      (error sz i) := by
-  fin_cases i
-  · exact WitnessAttachment.rbrKnowledgeSoundnessWith sz oSpec init impl
-  · exact ZeroCheck.challenge_rbrKnowledgeSoundnessWith params oSpec
-  · exact FirstSumcheck.rbrKnowledgeSoundnessWith params oSpec init impl
-  · exact SendEvaluations.verifier_rbrKnowledgeSoundnessWith params oSpec init impl
-  · exact Batching.batch_rbrKnowledgeSoundnessWith (F := R) params oSpec init impl
-  · exact SecondSumcheck.rbrKnowledgeSoundnessWith params oSpec init impl
-  · exact Terminal.finalVerifier_rbrKnowledgeSoundnessWith params oSpec init impl
+section Error
 
-end Assembly
+variable (R : Type) [CommRing R] [DecidableEq R] [Fintype R] (pp : PublicParams)
 
-/-- The composed backward extractor. Noncomputability is confined to the semantic guards and
-chosen sumcheck certificates; witness attachment reads the actual sent table. -/
-noncomputable def rbrExtractor :=
-  Extractor.RoundByRound.seqCompose
-    (fun i => Assembly.Statement (R := R) sz i × (∀ j, Assembly.Oracles (R := R) sz i j))
-    (Assembly.Witness (R := R) sz)
-    (fun i => (Assembly.stage (R := R) sz oSpec i).verifier.toVerifier)
-    (Assembly.stageGuardedForm (R := R) sz oSpec) (Assembly.extractor (R := R) sz oSpec init impl)
+/-- **The round-by-round error of Spartan after step 1**: `ℓ_m / |R|` at the zero-check challenge
+`τ`, the error `sumcheckRbrError` of the first Sum-check (`3 / |R|` at each challenge), nothing
+for the row values, `1 / |R|` at the batching challenge `ρ`, and the error
+`checkedSumcheckRbrError` of the second Sum-check (`2 / |R|` at each challenge). It is
+noncomputable only because the error is a real number. -/
+noncomputable def spartanAfterWitnessError :
+    ChallengeNode oracleRoles (spartanAfterWitnessProtocolSpec R pp) → ℝ≥0∞ :=
+  combineDraw (m := fun _ => ℝ≥0∞) oracleRoles (eqPointProtocolSpec R pp.ℓ_m)
+    (fun _ => FreeM.append (sumcheckProtocolSpec R (2 + 1) pp.ℓ_m) fun _ =>
+      FreeM.append (rowValuesProtocolSpec R) fun _ =>
+        FreeM.append (batchProtocolSpec R) fun _ => checkedSumcheckProtocolSpec R 2 pp.ℓ_n)
+    (fun _ => (((pp.ℓ_m : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞)) fun _ =>
+  combineDraw (m := fun _ => ℝ≥0∞) oracleRoles (sumcheckProtocolSpec R (2 + 1) pp.ℓ_m)
+    (fun _ => FreeM.append (rowValuesProtocolSpec R) fun _ =>
+      FreeM.append (batchProtocolSpec R) fun _ => checkedSumcheckProtocolSpec R 2 pp.ℓ_n)
+    (sumcheckRbrError R (2 + 1) pp.ℓ_m) fun _ =>
+  combineDraw (m := fun _ => ℝ≥0∞) oracleRoles (rowValuesProtocolSpec R)
+    (fun _ => FreeM.append (batchProtocolSpec R) fun _ => checkedSumcheckProtocolSpec R 2 pp.ℓ_n)
+    (fun _ => 0) fun _ =>
+  combineDraw (m := fun _ => ℝ≥0∞) oracleRoles (batchProtocolSpec R)
+    (fun _ => checkedSumcheckProtocolSpec R 2 pp.ℓ_n)
+    (fun _ => (((1 : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞))
+    fun _ => checkedSumcheckRbrError R 2 pp.ℓ_n
 
-omit [DecidableEq R] [Fintype R] [SampleableType R] in
-/-- The first message of the assembled transcript is the attached padded witness table. -/
-theorem firstMessage_type (h : 0 < Fin.vsum (Assembly.length sz)) :
-    (pSpec (R := R) sz).Type ⟨0, h⟩ =
-      R1CS.Witness R (PublicParams.forSize sz).toSizeR1CS :=
-  Fin.vflatten_embedSum (fun i => (Assembly.stageSpec (R := R) sz i).Type)
-    0 ⟨0, by change 0 < 1; decide⟩
+/-- **The round-by-round error of Spartan**: nothing for step 1, which has no challenge, then the
+error `spartanAfterWitnessError` of the later steps. It is noncomputable only because the error is
+a real number. -/
+noncomputable def spartanError : ChallengeNode oracleRoles (spartanProtocolSpec R pp) → ℝ≥0∞ :=
+  combineDraw (m := fun _ => ℝ≥0∞) oracleRoles
+    (OracleProtocolSpec.oracle (R1CS.Witness R pp.toSizeR1CS) (witnessInterface R pp)
+      OracleProtocolSpec.done)
+    (fun _ => spartanAfterWitnessProtocolSpec R pp) 0 fun _ => spartanAfterWitnessError R pp
 
-/-- Recover the original R1CS witness by restricting the first transcript message, the
-attached padded witness table. This executable extractor makes no oracle queries. -/
-def straightlineExtractor : Extractor.Straightline oSpec
-    (R1CS.Statement R sz × (∀ i, R1CS.OracleStatement R sz i))
-    (R1CS.Witness R sz) Unit (pSpec (R := R) sz) :=
-  fun _ _ tr _ _ => pure (pullbackWitness sz
-    (cast (firstMessage_type (R := R) sz _) (tr ⟨0, by change 0 < 1 + _; omega⟩)))
+omit [CommRing R] [DecidableEq R] [Fintype R] in
+/-- A path through one challenge and no other move meets that challenge once. -/
+private theorem sum_challengeNodesOn_challenge {C : Type} (e : ℝ≥0∞)
+    (path : Path (OracleProtocolSpec.challenge C OracleProtocolSpec.done)) :
+    ∑ _c ∈ challengeNodesOn oracleRoles (OracleProtocolSpec.challenge C OracleProtocolSpec.done)
+      path,
+      e = e := by
+  obtain ⟨_, ⟨⟩⟩ := path
+  rw [sum_challengeNodesOn_receiver (h := rfl), challengeNodesOn_pure, Finset.sum_empty, add_zero]
 
-private theorem foldPrefix_eq_pullbackWitness
-    (s : R1CS.Statement R sz × (∀ i, R1CS.OracleStatement R sz i))
-    (k : Fin (Fin.vsum (Assembly.length sz) + 1)) (hk : 0 < k.val)
-    (tr : (pSpec (R := R) sz).Transcript k)
-    (w : Extractor.RoundByRound.seqComposeWitMid (Assembly.Witness (R := R) sz)
-      (Assembly.intermediateWitness (R := R) sz oSpec init impl) k) :
-    (rbrExtractor (R := R) sz oSpec init impl).foldPrefix s k tr w =
-      pullbackWitness sz
-        (cast (firstMessage_type (R := R) sz (lt_of_lt_of_le hk k.is_le)) (tr ⟨0, hk⟩)) := by
-  induction k using Fin.induction with
-  | zero => simp at hk
-  | succ k ih =>
-    erw [Extractor.RoundByRound.foldPrefix_succ]
-    by_cases hzero : k.val = 0
-    · rcases k with ⟨k, hk'⟩
-      change k = 0 at hzero
-      subst k
-      rfl
-    · exact ih (by change 0 < k.val; omega) _ _
+omit [DecidableEq R] in
+/-- **The error along a path of Spartan after step 1.** Every path meets `τ`, the `ℓ_m`
+challenges of the first Sum-check, `ρ` and the `ℓ_n` challenges of the second Sum-check once
+each, and the errors along it sum to at most `(4 ℓ_m + 2 ℓ_n + 1) / |R|`
+(`Spartan.error_ledger`). -/
+theorem sum_spartanAfterWitnessError_le (path : Path (spartanAfterWitnessProtocolSpec R pp)) :
+    ∑ c ∈ challengeNodesOn oracleRoles (spartanAfterWitnessProtocolSpec R pp) path,
+        spartanAfterWitnessError R pp c ≤
+      (((4 * pp.ℓ_m + 2 * pp.ℓ_n + 1 : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞) := by
+  simp only [spartanAfterWitnessError, sum_challengeNodesOn_combineDraw, Finset.sum_const_zero,
+    zero_add]
+  refine (add_le_add (sum_challengeNodesOn_challenge _ _).le
+    (add_le_add (sum_challengeNodesOn_sumcheckRbrError_le R (2 + 1) pp.ℓ_m _)
+      (add_le_add (sum_challengeNodesOn_challenge _ _).le
+        (sum_challengeNodesOn_checkedSumcheckRbrError_le R 2 pp.ℓ_n _)))).trans_eq ?_
+  rw [show (4 * pp.ℓ_m + 2 * pp.ℓ_n + 1 : ℝ≥0) / Fintype.card R =
+      totalError pp.ℓ_m pp.ℓ_n (Fintype.card R) from rfl, ← error_ledger]
+  push_cast
+  ring
 
-/-- For every transcript, the certified backward fold equals the executable extractor. -/
-theorem foldExtractor_eq_straightlineExtractor :
-    (rbrExtractor (R := R) sz oSpec init impl).foldExtractor =
-      straightlineExtractor (R := R) sz oSpec := by
-  funext s w tr proverLog verifierLog
-  unfold Extractor.RoundByRound.foldExtractor straightlineExtractor
-  congr 1
-  exact foldPrefix_eq_pullbackWitness sz oSpec init impl s (Fin.last _)
-    (by change 0 < 1 + _; omega) tr _
+omit [DecidableEq R] in
+/-- **The error along a path of Spartan.** Step 1 adds nothing, and the errors along every path
+sum to at most `(4 ℓ_m + 2 ℓ_n + 1) / |R|` (`sum_spartanAfterWitnessError_le`). -/
+theorem sum_spartanError_le (path : Path (spartanProtocolSpec R pp)) :
+    ∑ c ∈ challengeNodesOn oracleRoles (spartanProtocolSpec R pp) path, spartanError R pp c ≤
+      (((4 * pp.ℓ_m + 2 * pp.ℓ_n + 1 : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞) := by
+  simp only [spartanError, sum_challengeNodesOn_combineDraw, Pi.zero_apply,
+    Finset.sum_const_zero, zero_add]
+  exact sum_spartanAfterWitnessError_le R pp _
 
-/-- The composed knowledge invariant, retaining every earlier rejecting guard.
-The constituent guards and sumcheck certificate choices are noncomputable. -/
-noncomputable def knowledgeStateFunction :=
-  OracleVerifier.seqComposeKnowledgeStateFunction (Assembly.Statement (R := R) sz)
-    (Assembly.Oracles (R := R) sz) (Assembly.Witness (R := R) sz) (Assembly.relation (R := R) sz)
-    (fun i => (Assembly.stage (R := R) sz oSpec i).verifier)
-    (Assembly.stageGuardedForm (R := R) sz oSpec)
-    (Assembly.extractor (R := R) sz oSpec init impl)
-    (Assembly.knowledgeState (R := R) sz oSpec init impl)
+end Error
 
-/-- The challenge schedule routes each challenge to its stage's error. Real-valued bounds
-are noncomputable and do not occur in the executable protocol. -/
-noncomputable def challengeError (i : (pSpec (R := R) sz).ChallengeIdx) : ℝ≥0 :=
-  let ij := seqComposeChallengeIdxToSigma i
-  Assembly.error (R := R) sz ij.1 ij.2
+/-! ### Completeness -/
 
-/-- The seven-stage verifier has a named fixed-prefix knowledge certificate for the original
-R1CS relation, with each combined challenge charged exactly its component error. -/
-theorem rbrKnowledgeSoundnessWith :
-    (oracleReduction (R := R) sz oSpec).verifier.toVerifier.rbrKnowledgeSoundnessWith
-      init impl (WitnessAttachment.relIn sz) (Terminal.relOut params) _
-      (rbrExtractor (R := R) sz oSpec init impl)
-      (knowledgeStateFunction (R := R) sz oSpec init impl)
-      (challengeError (R := R) sz) := by
-  exact OracleVerifier.seqCompose_rbrKnowledgeSoundnessWith_of_guarded
-    (Assembly.Statement (R := R) sz) (Assembly.Oracles (R := R) sz)
-    (Assembly.Witness (R := R) sz) (Assembly.relation (R := R) sz)
-    (fun i => (Assembly.stage (R := R) sz oSpec i).verifier)
-    (Assembly.stageGuardedForm (R := R) sz oSpec)
-    (Assembly.extractor (R := R) sz oSpec init impl)
-    (Assembly.knowledgeState (R := R) sz oSpec init impl)
-    (Assembly.error (R := R) sz) (Assembly.stageCertificate (R := R) sz oSpec init impl)
+section Completeness
 
-omit [DecidableEq R] [SampleableType R] in
-/-- The routed challenge schedule sums to the exact Spartan error ledger. -/
-theorem sum_challengeError :
-    ∑ i, challengeError (R := R) sz i =
-      totalError (params).ℓ_m (params).ℓ_n (Fintype.card R) := by
-  have sumcheck (d n : ℕ) (e : ℝ≥0) :
-      (∑ _ : (Sumcheck.Spec.pSpec R d n).ChallengeIdx, e) = n * e := by
-    have h := sum_seqComposeChallengeIdxToSigma
-      (pSpec := fun _ : Fin n => Sumcheck.Spec.SingleRound.pSpec R d) (fun _ _ => e)
-    have hc : Fintype.card (Sumcheck.Spec.SingleRound.pSpec R d).ChallengeIdx = 1 := by
-      change Fintype.card (Sumcheck.Spec.SingleRound.pSpec ℤ 0).ChallengeIdx = 1
-      decide
-    simpa only [Finset.sum_const, Finset.card_univ, hc, one_smul, Fintype.card_fin,
-      nsmul_eq_mul] using h
-  unfold challengeError
-  rw [sum_seqComposeChallengeIdxToSigma]
-  simp only [Fin.sum_univ_succ, Fin.sum_univ_zero]
-  change (∑ _ : (WitnessAttachment.pSpec (R := R) sz).ChallengeIdx, (0 : ℝ≥0)) +
-    ((∑ _ : (RandomEvaluation.pSpec R (params).ℓ_m).ChallengeIdx,
-      ((params).ℓ_m : ℝ≥0) / Fintype.card R) +
-    ((∑ _ : (Sumcheck.Spec.pSpec R 3 (params).ℓ_m).ChallengeIdx,
-      3 / (Fintype.card R : ℝ≥0)) +
-    ((∑ _ : (SendEvaluations.pSpec R).ChallengeIdx, (0 : ℝ≥0)) +
-    ((∑ _ : (Batching.pSpec R).ChallengeIdx, 1 / (Fintype.card R : ℝ≥0)) +
-    ((∑ _ : (Sumcheck.Spec.pSpec R 2 (params).ℓ_n).ChallengeIdx,
-      2 / (Fintype.card R : ℝ≥0)) +
-    ((∑ _ : (!p[] : ProtocolSpec 0).ChallengeIdx, (0 : ℝ≥0)) + 0)))))) = _
-  simp only [Finset.sum_const_zero, add_zero, zero_add, sumcheck]
-  have hz : Fintype.card (RandomEvaluation.pSpec R (params).ℓ_m).ChallengeIdx = 1 :=
-    Fintype.card_unique
-  have hb : Fintype.card (Batching.pSpec R).ChallengeIdx = 1 := Fintype.card_unique
-  simpa only [Finset.sum_const, Finset.card_univ, hz, hb, one_smul, add_assoc] using
-    error_ledger (params).ℓ_m (params).ℓ_n (Fintype.card R)
+variable {R : Type} [CommRing R] [DecidableEq R] [Nontrivial R] {pp : PublicParams}
 
-/-- Folding the specified composed extractor gives ordinary knowledge soundness with error
-`(4s + 2t + 1) / |R|` for satisfiability of the original R1CS instance. -/
-theorem knowledgeSoundnessWith :
-    (oracleReduction (R := R) sz oSpec).verifier.knowledgeSoundnessWith init impl
-      (WitnessAttachment.relIn sz) (Terminal.relOut params)
-      (rbrExtractor (R := R) sz oSpec init impl).foldExtractor
-      (totalError (params).ℓ_m (params).ℓ_n (Fintype.card R)) := by
-  rw [← sum_challengeError (R := R) sz]
-  exact OracleVerifier.knowledgeSoundnessWith_of_rbrKnowledgeSoundnessWith_of_guarded
-    (guardedForm (R := R) sz oSpec) (knowledgeStateFunction (R := R) sz oSpec init impl)
-    (rbrKnowledgeSoundnessWith (R := R) sz oSpec init impl)
+/-- Perfect completeness for a smaller input relation and a larger output relation. -/
+private theorem perfectlyComplete_mono {In Out : OracleBundle} {StmtIn P Q StmtOut : Type}
+    {p : OracleProtocolSpec} {s : StmtIn → Choreo .oracle (.base In) Out P Q StmtOut p}
+    {relIn relIn' : Set ((StmtIn × In.Data) × P)} {relOut relOut' : Set ((StmtOut × Out.Data) × Q)}
+    (h : Choreo.PerfectlyComplete s relIn relOut) (hIn : relIn' ⊆ relIn)
+    (hOut : relOut ⊆ relOut') : Choreo.PerfectlyComplete s relIn' relOut' :=
+  fun stmt w hw obs hobs =>
+    let ⟨hacc, hrel⟩ := h stmt w (hIn hw) obs hobs
+    ⟨hacc, hOut hrel⟩
 
-/-- The executable first-message extractor is knowledge sound for the original R1CS relation
-with the exact additive error `(4s + 2t + 1) / |R|`. -/
-theorem knowledgeSoundnessWith_straightlineExtractor :
-    (oracleReduction (R := R) sz oSpec).verifier.knowledgeSoundnessWith init impl
-      (WitnessAttachment.relIn sz) (Terminal.relOut params)
-      (straightlineExtractor (R := R) sz oSpec)
-      (totalError (params).ℓ_m (params).ℓ_n (Fintype.card R)) := by
-  rw [← foldExtractor_eq_straightlineExtractor sz oSpec init impl]
-  exact knowledgeSoundnessWith (R := R) sz oSpec init impl
+variable (R pp)
 
-/-- Spartan is knowledge sound for the original R1CS relation with additive error
-`(4s + 2t + 1) / |R|`. -/
-theorem knowledgeSoundness :
-    (oracleReduction (R := R) sz oSpec).verifier.knowledgeSoundness init impl
-      (WitnessAttachment.relIn sz) (Terminal.relOut params)
-      (totalError (params).ℓ_m (params).ℓ_n (Fintype.card R)) :=
-  OracleVerifier.knowledgeSoundness_of_with init impl
-    (knowledgeSoundnessWith_straightlineExtractor (R := R) sz oSpec init impl)
+/-- **Perfect completeness of Spartan after step 1.** From a claim `(x, (M, z))` in which the
+witness table `z` satisfies R1CS for `x` and the matrices of `M`, every honest run accepts. It
+composes the completeness of the zero-check round, the first Sum-check, `rowValues`, `batch` and
+the checked second Sum-check, all with the invariant `⊤`. -/
+theorem spartanAfterWitness_perfectlyComplete :
+    Choreo.PerfectlyComplete (spartanAfterWitness R pp)
+      {q | q.1 ∈ (residualSummand R pp).zeroCheckLanguage pp.ℓ_m} Set.univ := by
+  have h₁ := (residualSummand R pp).drawEqPoint_perfectlyComplete pp.ℓ_m
+    (W := Unit) ⊤
+  rw [zeroCheckRelation_top] at h₁
+  have h₂ := (residualSummand R pp).eqWeighted.sumcheck_perfectlyComplete ![0, 1] pp.ℓ_m
+    (fun k x o w => (⊤ : (k : ℕ) → (residualSummand R pp).Stmt k →
+      ((residualSummand R pp).Oracle k).Data → Unit → Prop) k x.1 o w)
+    (IsFixInvariant.eqWeighted (residualSummand R pp) (inv := ⊤) IsFixInvariant.top)
+  have h₃ := perfectlyComplete_mono (rowValues_perfectlyComplete (R := R) (pp := pp))
+    (relIn' := (residualSummand R pp).eqWeighted.relation ![0, 1]
+      (fun k x o w => (⊤ : (k : ℕ) → (residualSummand R pp).Stmt k →
+        ((residualSummand R pp).Oracle k).Data → Unit → Prop) k x.1 o w) 0)
+    (fun _ hq => hq.1) le_rfl
+  have h₅ := (batchedSummand R pp).checkedSumcheck_perfectlyComplete ![0, 1]
+    (batchedFinalEval R pp) pp.ℓ_n (W := Unit) ⊤ IsFixInvariant.top
+  rw [relation_top] at h₅
+  rw [spartanAfterWitness_eq_bind]
+  exact h₁.bind (h₂.bind (h₃.bind (batch_perfectlyComplete.bind h₅)))
 
-/-- The executable extractor also satisfies the error bound clipped at one. -/
-theorem knowledgeSoundness_clipped :
-    (oracleReduction (R := R) sz oSpec).verifier.knowledgeSoundness init impl
-      (WitnessAttachment.relIn sz) (Terminal.relOut params)
-      (min 1 (totalError (params).ℓ_m (params).ℓ_n (Fintype.card R))) := by
-  apply OracleVerifier.knowledgeSoundness_of_with init impl
-    (verifier := (oracleReduction (R := R) sz oSpec).verifier)
-    (extractor := straightlineExtractor (R := R) sz oSpec)
-  intro Aux stmt aux prover
-  have h := knowledgeSoundnessWith_straightlineExtractor (R := R) sz oSpec init impl
-    Aux stmt aux prover
-  rw [ENNReal.coe_min, ENNReal.coe_one]
-  exact le_min (prEvent_le_one _) h
+/-- **Perfect completeness of Spartan.** From an instance `(x, M)` and a witness `w` in
+`r1csRelation`, every honest run of `spartan` makes the verifier accept. Step 1 is complete from
+`r1csRelation` to `r1csLanguage` (`mem_zeroCheckLanguage_residualSummand_iff`), and the later
+steps by `spartanAfterWitness_perfectlyComplete`. -/
+theorem spartan_perfectlyComplete :
+    Choreo.PerfectlyComplete (spartan R pp) {q | r1csRelation R pp q.1 q.2} Set.univ := by
+  rw [spartan_eq_bind]
+  exact (Choreo.attachWitness_perfectlyComplete
+    (L := (residualSummand R pp).zeroCheckLanguage pp.ℓ_m)
+    fun x d w h => (mem_zeroCheckLanguage_residualSummand_iff R pp x d w).mpr h).bind
+    (spartanAfterWitness_perfectlyComplete R pp)
+
+end Completeness
+
+/-! ### The straight-line extractor -/
+
+section Extractor
+
+variable (R : Type) [CommRing R] (pp : PublicParams)
+
+/-- **The straight-line extractor of Spartan.** On the input `(x, M)`, a full transcript `tr` and
+any output witness of the prover, it draws no coins and returns `spartanExtract tr`, the witness
+table that the prover sends as an oracle in step 1. It ignores the input and the output witness,
+and it returns this table whenever the extraction game calls it. The game calls it only after the
+verifier accepts and the output decoder returns an output witness.
+`Spartan.spartan_knowledgeSoundness` bounds the probability of the runs in which this happens and
+the returned table fails `r1csRelation`. -/
+def spartanStraightLineExtractor {WitOut : OracleTranscript (spartanProtocolSpec R pp) → Type} :
+    Extractor.OracleStraightLine (spartanProtocolSpec R pp)
+      (R1CS.Statement R pp.toSizeR1CS × (matrixOracle R pp pp.ℓ_m).Data)
+      (R1CS.Witness R pp.toSizeR1CS) WitOut :=
+  fun _ tr _ => OptionT.mk (pure (some (spartanExtract tr)))
+
+end Extractor
+
+/-! ### Soundness and knowledge soundness -/
+
+section Soundness
+
+variable (R : Type) [Field R] [DecidableEq R] [Fintype R] [SampleableType R] (pp : PublicParams)
+
+/-- **Round-by-round soundness of Spartan after step 1**, with the error
+`spartanAfterWitnessError`, when `R` is a finite field and the challenges are uniform. From a
+claim `(x, (M, z))` in which `z` does not satisfy R1CS for `x` and `M`, the verifier accepts only
+after a bad challenge. It composes the round-by-round soundness of the zero-check round, the
+first Sum-check, `rowValues`, `batch` and the checked second Sum-check with
+`Choreo.rbrSoundness_bind`. -/
+theorem spartanAfterWitness_rbrSoundness :
+    (Choreo.oracleVerifier (spartanAfterWitness R pp)).rbrSoundness (r1csLanguage R pp) Set.univ
+      ⟨Choreo.uniformDraw (spartanAfterWitnessProtocolSpec R pp)⟩
+      (spartanAfterWitnessError R pp) := by
+  have h₄ := Choreo.rbrSoundness_bind (batch R pp)
+    ((batchedSummand R pp).checkedSumcheck ![0, 1] (batchedFinalEval R pp) pp.ℓ_n)
+    (batch_rbrSoundness R pp)
+    ((batchedSummand R pp).checkedSumcheck_rbrSoundness ![0, 1] (batchedFinalEval R pp) pp.ℓ_n)
+  have h₃ := Choreo.rbrSoundness_bind (rowValues R pp)
+    (fun c => (batch R pp c).bind
+      ((batchedSummand R pp).checkedSumcheck ![0, 1] (batchedFinalEval R pp) pp.ℓ_n))
+    rowValues_rbrSoundness h₄
+  have h₂ := Choreo.rbrSoundness_bind ((residualSummand R pp).eqWeighted.sumcheck ![0, 1] pp.ℓ_m)
+    (fun c => (rowValues R pp c).bind fun c => (batch R pp c).bind
+      ((batchedSummand R pp).checkedSumcheck ![0, 1] (batchedFinalEval R pp) pp.ℓ_n))
+    ((residualSummand R pp).eqWeighted.sumcheck_rbrSoundness ![0, 1] pp.ℓ_m) h₃
+  have h₁ := Choreo.rbrSoundness_bind ((residualSummand R pp).drawEqPoint pp.ℓ_m)
+    (fun c => ((residualSummand R pp).eqWeighted.sumcheck ![0, 1] pp.ℓ_m Unit c).bind fun c =>
+      (rowValues R pp c).bind fun c => (batch R pp c).bind
+        ((batchedSummand R pp).checkedSumcheck ![0, 1] (batchedFinalEval R pp) pp.ℓ_n))
+    ((residualSummand R pp).drawEqPoint_rbrSoundness pp.ℓ_m) h₂
+  rw [spartanAfterWitness_eq_bind, ← zeroCheckLanguage_residualSummand]
+  simp only [Choreo.uniformDraw_append, uniformDraw_eqPointProtocolSpec,
+    uniformDraw_batchProtocolSpec] at h₁ ⊢
+  unfold spartanAfterWitnessError
+  exact h₁
+
+omit [Fintype R] [SampleableType R] in
+/-- The witness sent in step 1 satisfies R1CS for the input claim when the output claim of step 1
+is in `r1csLanguage`. -/
+private theorem r1csRelation_of_mem (x : R1CS.Statement R pp.toSizeR1CS)
+    (d : (matrixOracle R pp pp.ℓ_m).Data) (w : R1CS.Witness R pp.toSizeR1CS)
+    (h : (x, (d, w)) ∈ (residualSummand R pp).zeroCheckLanguage pp.ℓ_m) :
+    r1csRelation R pp (x, d) w :=
+  (mem_zeroCheckLanguage_residualSummand_iff R pp x d w).mp h
+
+/-- **Round-by-round soundness of Spartan**, with the error `spartanError`, when `R` is a finite
+field and the challenges are uniform. From an instance `(x, M)` for which no witness satisfies
+R1CS, the verifier accepts only after a bad challenge. Step 1 is sound with error `0`
+(`Choreo.attachWitness_rbrSoundness`), and the later steps by
+`spartanAfterWitness_rbrSoundness`. -/
+theorem spartan_rbrSoundness :
+    (Choreo.oracleVerifier (spartan R pp)).rbrSoundness {q | ∃ w, r1csRelation R pp q w} Set.univ
+      ⟨Choreo.uniformDraw (spartanProtocolSpec R pp)⟩ (spartanError R pp) := by
+  have h₂ := spartanAfterWitness_rbrSoundness R pp
+  rw [← zeroCheckLanguage_residualSummand] at h₂
+  have h := Choreo.rbrSoundness_bind (Choreo.attachWitness (witnessInterface R pp))
+    (spartanAfterWitness R pp)
+    (Choreo.attachWitness_rbrSoundness (fun x d w h => ⟨w, r1csRelation_of_mem R pp x d w h⟩)
+      ⟨Choreo.uniformDraw _⟩) h₂
+  rw [spartan_eq_bind, Choreo.uniformDraw_append]
+  exact h
+
+/-- **Soundness of Spartan**, with error `(4 ℓ_m + 2 ℓ_n + 1) / |R|`, when `R` is a finite field
+and the challenges are uniform: on an instance `(x, M)` for which no witness satisfies R1CS,
+every prover makes the verifier accept with at most this probability. The errors of
+`spartan_rbrSoundness` sum to this bound along every path (`sum_spartanError_le`). -/
+theorem spartan_soundness :
+    (Choreo.oracleVerifier (spartan R pp)).soundness
+      (.ofStateless ⟨Choreo.uniformDraw (spartanProtocolSpec R pp)⟩)
+      {q | ∃ w, r1csRelation R pp q w} Set.univ
+      (((4 * pp.ℓ_m + 2 * pp.ℓ_n + 1 : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞) :=
+  Choreo.soundness_of_rbrSoundness_le (spartan_rbrSoundness R pp) (sum_spartanError_le R pp)
+
+/-- **The certified extractor of Spartan.** When `R` is a finite field and the challenges are
+uniform, the verifier of Spartan has a knowledge state function `F` from `r1csRelation` that is
+locally bounded with the error `spartanError`, and whose extractor is `spartanExtract`: along every
+full transcript `tr`, `F.extractAlong stmt tr ()` is `some (spartanExtract tr)`, the witness
+table sent in step 1.
+
+The state function is that of `Choreo.attachWitness_bind_extractAlong`: the certificate of step 1
+(`Choreo.attachWitnessCert`) followed by the knowledge state function of the round-by-round
+soundness of the later steps (`spartanAfterWitness_rbrSoundness`). -/
+theorem spartan_extractAlong :
+    ∃ F : KnowledgeStateFunction oracleRoles (spartanProtocolSpec R pp)
+        (R1CS.Statement R pp.toSizeR1CS × (matrixOracle R pp pp.ℓ_m).Data) (fun _ _ => Unit)
+        (fun _ => R1CS.Witness R pp.toSizeR1CS) (r1csRelation R pp)
+        (fun stmt tr _ => (Choreo.oracleVerifier (spartan R pp)).validAcceptance stmt tr
+          {out | out ∈ Set.univ}),
+      F.LocallyBoundedOfNodes ⟨Choreo.uniformDraw (spartanProtocolSpec R pp)⟩ (spartanError R pp) ∧
+      ∀ stmt tr, F.extractAlong stmt tr () = some (spartanExtract tr) := by
+  have h₂ := spartanAfterWitness_rbrSoundness R pp
+  rw [← zeroCheckLanguage_residualSummand] at h₂
+  rw [spartan_eq_bind, Choreo.uniformDraw_append]
+  exact Choreo.attachWitness_bind_extractAlong (spartanAfterWitness R pp)
+    (r1csRelation_of_mem R pp) _ h₂
+
+/-- **Round-by-round knowledge soundness of Spartan**, from `r1csRelation`, with the error
+`spartanError`, when `R` is a finite field and the challenges are uniform. Step 1 is knowledge
+sound with error `0`, with the extractor that reads the witness from the oracle message
+(`Choreo.attachWitness_rbrKnowledgeSoundness`). The later steps are round-by-round sound
+(`spartanAfterWitness_rbrSoundness`), which gives knowledge soundness with witness `Unit`. The
+theorem forgets the extractor of `spartan_extractAlong`. -/
+theorem spartan_rbrKnowledgeSoundness :
+    (Choreo.oracleVerifier (spartan R pp)).rbrKnowledgeSoundnessOfNodes (r1csRelation R pp)
+      (fun _ _ out (_ : Unit) => out ∈ Set.univ) ⟨Choreo.uniformDraw (spartanProtocolSpec R pp)⟩
+      (spartanError R pp) := by
+  obtain ⟨F, hF, -⟩ := spartan_extractAlong R pp
+  exact (OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_nodes _ _ _ _ _).mpr ⟨F, hF⟩
+
+/-- **Knowledge soundness of Spartan**, with the straight-line extractor
+`spartanStraightLineExtractor` and error `(4 ℓ_m + 2 ℓ_n + 1) / |R|`, when `R` is a finite field
+and the game draws every challenge fresh and uniformly. Fix any output decoder `D`. The output
+relation is `Set.univ`. For every prover and every input `(x, M)`, consider the runs in which the
+verifier accepts, `D` returns an output witness, and the witness table of the first message,
+`spartanExtract tr`, fails `r1csRelation` for `(x, M)`. These runs have probability at most the
+error. With a decoder that returns an output witness on every accepted run, the bound covers every
+accepting run whose first-message table fails `r1csRelation`.
+
+The proof applies `OracleVerifier.classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundness` to
+the knowledge state function of `spartan_extractAlong`, with the output-witness decoder that
+returns `()`. That state function returns `spartanExtract tr` along every transcript `tr`. The
+extractor of the implication is therefore `spartanStraightLineExtractor`. The path sums of
+`spartanError` are at most the error by `sum_spartanError_le`. -/
+theorem spartan_knowledgeSoundness
+    {ProverOut WitOut : OracleTranscript (spartanProtocolSpec R pp) → Type} {DecodedWit : Type}
+    (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut)
+      (WitOut := WitOut) (OracleVerifier.Output Unit OracleBundle.empty) DecodedWit) :
+    (Choreo.oracleVerifier (spartan R pp)).classicalKnowledgeSoundnessWith
+      (.ofStateless ⟨Choreo.uniformDraw (spartanProtocolSpec R pp)⟩)
+      {q | r1csRelation R pp q.1 q.2} Set.univ D (spartanStraightLineExtractor R pp)
+      (((4 * pp.ℓ_m + 2 * pp.ℓ_n + 1 : ℝ≥0) / Fintype.card R : ℝ≥0) : ℝ≥0∞) := by
+  obtain ⟨F, hF, hext⟩ := spartan_extractAlong R pp
+  have h := OracleVerifier.classicalKnowledgeSoundnessWith_of_rbrKnowledgeSoundness
+    (V := Choreo.oracleVerifier (spartan R pp)) (inputRelation := {q | r1csRelation R pp q.1 q.2})
+    (outputRelation := Set.univ) (relOut := fun _ _ out (_ : Unit) => out ∈ Set.univ) F hF D
+    (fun _ _ _ => some ()) fun _ _ _ _ _ _ _ _ => ⟨(), rfl, trivial⟩
+  have hE : F.oracleStraightLineExtractor (fun _ _ _ => some ()) =
+      spartanStraightLineExtractor R pp (WitOut := WitOut) := by
+    funext stmt tr out
+    simp [KnowledgeStateFunction.oracleStraightLineExtractor, spartanStraightLineExtractor, hext]
+  rw [hE, OracleVerifier.classicalKnowledgeSoundnessWith_iff] at h
+  rw [OracleVerifier.classicalKnowledgeSoundnessWith_iff]
+  exact AdversaryModel.knowledgeSoundnessWith_mono h (iSup_le (sum_spartanError_le R pp))
+
+end Soundness
 
 end Spartan

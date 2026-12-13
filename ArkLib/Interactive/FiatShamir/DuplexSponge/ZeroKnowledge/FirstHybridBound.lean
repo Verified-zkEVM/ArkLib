@@ -19,7 +19,21 @@ public import ArkLib.Interactive.FiatShamir.DuplexSponge.ZeroKnowledge.Monitored
 
 The first transition fails when the lazy permutation table contains an invalid programmed
 edge. For an empty salt, a point-probability bound on the first prover message controls
-replays of its first block. With salt, the corresponding bound uses first-block salt guessing.
+replays of its first block. With salt, the corresponding bound uses first-block salt guessing,
+yielding `Q / |U|^(min δ R) + H (2Q + H) / |U|^C`.
+
+This bound corrects two gaps in [CO25, Claim 7.6]:
+* The printed collision term `(t_p + t_p⁻¹) · L_V / |Σ|^{r+c}` vanishes when the adversary makes
+  `Q = 0` permutation queries, which is false: with `R = C = 1` over bits there are only two
+  states with rate bit `0`, so three consecutive `0` rate bits force the permutation orbit into a
+  cycle on those two states and the fourth rate bit cannot be `1` (probability `0` vs `1/16` under
+  independent programmed blocks). The term `H (2Q + H) / |U|^C` remains positive for `H > 0`.
+* The printed salt entropy exponent `min{δ, c}` is corrected to `min δ R`, since the salt is
+  absorbed into the rate of the first permutation call while `h(x)` is public.
+
+## References
+
+* [Chiesa, A. and Orrù, M., *A Fiat–Shamir Transformation From Duplex Sponges*][CO25]
 -/
 
 @[expose] public section
@@ -295,7 +309,7 @@ theorem chooser_state (world : StatefulOracle unifSpec ambient)
       · simp only [LazyTable.logImpl, StateT.run_mk, support_map,
           Set.mem_image, PermutationTrace.lazyImpl] at hw
         obtain ⟨_, ⟨p, _, rfl⟩, rfl⟩ := hw
-        simp [PermutationTrace.record]
+        simp [RandomPermutation.record]
       · simp [lazyCall] at ht
     · obtain ⟨tr, pg⟩ := st
       rcases t with q | q | q
@@ -316,7 +330,7 @@ private theorem salt_hit_le {σ : Type}
     (auxImpl : QueryImpl (TaggedProver.Full ambient StmtIn U) (StateT σ ProbComp))
     (hcoin : ∀ n s, (auxImpl (.inl n)).run s =
       (fun r => (r, s)) <$> (query (spec := unifSpec) n : ProbComp _))
-    {δ : Nat} (protocol : Protocol) (codec : Codec protocol U) (stmt : StmtIn)
+    {δ : Nat} (protocol : ProtocolSpec) (codec : Codec protocol U) (stmt : StmtIn)
     {Out : Type}
     (prover : ProverStrategy (unifSpec + ambient) protocol (fun _ => Out)) (s : σ)
     (h : CapacityMonitor.History (CanonicalSpongeState U)) (guesses : Finset (List U))
@@ -342,7 +356,7 @@ private theorem salt_hit_le {σ : Type}
 edges leaves a bad table with probability at most the salt and capacity terms. -/
 private theorem prover_bad_le (world : StatefulOracle unifSpec ambient)
     (hash : QueryImpl (StmtIn →ₒ Vector U (SpongeSize.C U)) Id) {δ : Nat}
-    (protocol : Protocol) (codec : Codec protocol U) (stmt : StmtIn)
+    (protocol : ProtocolSpec) (codec : Codec protocol U) (stmt : StmtIn)
     {Out : Type}
     (prover : ProverStrategy (unifSpec + ambient) protocol (fun _ => Out))
     (Q H : Nat)
@@ -404,7 +418,7 @@ private theorem prover_bad_le (world : StatefulOracle unifSpec ambient)
 permutation calls, and a tagged honest prover making at most `H` permutation calls, the first
 hybrid endpoint leaves a bad dual table with probability at most
 `Q / |U|^(min δ R) + H (2Q + H) / |U|^C`, for every ambient state and statement hash. -/
-private theorem hybridEndpoint_bad_le {δ : Nat} (protocol : Protocol)
+private theorem hybridEndpoint_bad_le {δ : Nat} (protocol : ProtocolSpec)
     (codec : Codec protocol U)
     {WitIn StmtOut WitOut : Type}
     (R : Interactive.Reduction ambient protocol StmtIn WitIn StmtOut WitOut)
@@ -458,7 +472,7 @@ private theorem hybridEndpoint_bad_le {δ : Nat} (protocol : Protocol)
   exact prover_bad_le world hash protocol codec stmt _ Q H (hH _ _) s1 st1 hprog hlen
 
 /-- The first-hybrid bad-table bound in the real-valued form charged by the first transition. -/
-private theorem hybridEndpoint_bad_toReal_le {δ : Nat} (protocol : Protocol)
+private theorem hybridEndpoint_bad_toReal_le {δ : Nat} (protocol : ProtocolSpec)
     (codec : Codec protocol U)
     {WitIn StmtOut WitOut : Type}
     (R : Interactive.Reduction ambient protocol StmtIn WitIn StmtOut WitOut)
@@ -492,7 +506,7 @@ private theorem hybridEndpoint_bad_toReal_le {δ : Nat} (protocol : Protocol)
 /-- **First hybrid transition.** Under the salt and capacity query budgets, the
 real game and the programmed honest game are within
 `Q / |U|^(min δ R) + H (2Q + H) / |U|^C` in total variation. -/
-theorem zkRealExp_tv_programmedHonestGame_le_bound {δ : Nat} (protocol : Protocol)
+theorem zkRealExp_tv_programmedHonestGame_le_bound {δ : Nat} (protocol : ProtocolSpec)
     (codec : Codec protocol U)
     {WitIn StmtOut WitOut : Type}
     (R : Interactive.Reduction ambient protocol StmtIn WitIn StmtOut WitOut)
@@ -528,7 +542,7 @@ noncomputable def lazyChooser {α : Type} (world : StatefulOracle unifSpec ambie
             (PermutationTrace.emptyTrace, []))
 
 /-- Run the tagged honest prover from a reached chooser state. -/
-noncomputable def lazyHonest {δ : Nat} {protocol : Protocol}
+noncomputable def lazyHonest {δ : Nat} {protocol : ProtocolSpec}
     (codec : Codec protocol U)
     (sampleSalt : OracleComp (unifSpec + ambient) (Vector U δ))
     (stmt : StmtIn) {Out : Type}
@@ -547,7 +561,7 @@ noncomputable def lazyHonest {δ : Nat} {protocol : Protocol}
 omit [FinEnum U] [VCVCompatible StmtIn] in
 /-- Split the first-hybrid loss into a bad chooser prefix and a continuation bound on its
 complement. -/
-theorem hybridEndpoint_bad_le_of_chooser {δ : Nat} (protocol : Protocol)
+theorem hybridEndpoint_bad_le_of_chooser {δ : Nat} (protocol : ProtocolSpec)
     (codec : Codec protocol U)
     (sampleSalt : OracleComp (unifSpec + ambient) (Vector U δ))
     {WitIn StmtOut WitOut : Type}
@@ -597,7 +611,7 @@ theorem hybridEndpoint_bad_le_of_chooser {δ : Nat} (protocol : Protocol)
 
 omit [FinEnum U] in
 /-- The first transition with a separate chooser loss and conditional honest loss. -/
-theorem zkRealExp_tv_programmedHonestGame_le_of_chooser {δ : Nat} (protocol : Protocol)
+theorem zkRealExp_tv_programmedHonestGame_le_of_chooser {δ : Nat} (protocol : ProtocolSpec)
     (codec : Codec protocol U)
     (sampleSalt : OracleComp (unifSpec + ambient) (Vector U δ))
     {WitIn StmtOut WitOut : Type}
@@ -627,7 +641,7 @@ theorem zkRealExp_tv_programmedHonestGame_le_of_chooser {δ : Nat} (protocol : P
 omit [FinEnum U] in
 /-- Bound the bad-table event in the actual lazy honest continuation by a proof-level event and
 the capacity monitor. The support-wise classification relates the proof event to traversal. -/
-theorem lazyHonest_bad_le_of_candidate {δ : Nat} {protocol : Protocol}
+theorem lazyHonest_bad_le_of_candidate {δ : Nat} {protocol : ProtocolSpec}
     (world : StatefulOracle unifSpec ambient)
     (hash : QueryImpl (StmtIn →ₒ Vector U (SpongeSize.C U)) Id)
     (codec : Codec protocol U)
@@ -758,13 +772,13 @@ theorem lazyChooser_forestFailure_le (world : StatefulOracle unifSpec ambient)
 /-- With empty salt, the chooser forest reduces the first-block replay event to a finite set
 of possible first prover messages. Bound the first transition by their point probabilities. -/
 theorem zkRealExp_tv_programmedHonestGame_le_entropy
-    {X : Type} (rest : X → Protocol)
-    (codec : Codec (Protocol.message X rest) U)
+    {X : Type} (rest : X → ProtocolSpec)
+    (codec : Codec (ProtocolSpec.message X rest) U)
     {WitIn StmtOut WitOut : Type}
-    (R : Interactive.Reduction ambient (Protocol.message X rest) StmtIn WitIn StmtOut WitOut)
+    (R : Interactive.Reduction ambient (ProtocolSpec.message X rest) StmtIn WitIn StmtOut WitOut)
     {inputRelation : Set (StmtIn × WitIn)}
     (adv : ZKDistinguisher (ambient + duplexSpongeOracle StmtIn U) inputRelation
-      (Proof U 0 (Protocol.message X rest)) Output)
+      (Proof U 0 (ProtocolSpec.message X rest)) Output)
     (ambImpl : QueryImpl ambient ProbComp) (Q H : Nat) (μ : ℝ≥0)
     (hQ : adv.choose.IsQueryBoundP
       (fun q => publicPermutationQuery (ambient := ambient) (StmtIn := StmtIn) (U := U) q = true) Q)

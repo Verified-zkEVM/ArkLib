@@ -1,0 +1,274 @@
+/-
+Copyright (c) 2026 ArkLib Contributors. All rights reserved.
+Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Quang Dao
+-/
+module
+
+public import ArkLib.Interactive.Security.KnowledgeSoundness
+public import PolyFun.PFunctor.Free.Cost.Measured
+
+/-!
+# Knowledge soundness with a measured extractor
+
+Classical knowledge soundness (`Security/KnowledgeSoundness.lean`) bounds the error of a named
+straight-line extractor, and its interface charges every straight-line extractor cost `0`. The
+book's definition also bounds the extraction time. This file states knowledge soundness together
+with a cost bound for the extractor. The statement names the extractor, a measured program
+(`PFunctor.FreeM.MeasuredProgram`) for each input statement and transcript whose run is the
+extractor's result, and a budget on every execution path of each program.
+
+[ChiesaYogev2024] Definition 23.1.6 asks for an extractor `E` with error `κ` and extraction time
+`et(x)`. `Verifier.classicalKnowledgeSoundnessWithResources` states the error for the named
+extractor `E` as `Verifier.classicalKnowledgeSoundnessWith` does. In place of `et`, it bounds the
+declared instructions of a named program that computes what `E` returns.
+
+## Main definitions
+
+* `Extractor.StraightLineProgram`: a measured program for each input statement and transcript,
+  from the extractor's output witness to an optional input witness.
+* `Extractor.StraightLine.RealizedBy` and `Extractor.OracleStraightLine.RealizedBy`: the
+  extractor returns the run of the program at its statement and transcript, without coins or
+  queries and without reading the query logs.
+* `Verifier.classicalKnowledgeSoundnessWithResources` and
+  `OracleVerifier.classicalKnowledgeSoundnessWithResources`: classical knowledge soundness for a
+  named extractor, a program family that realizes the extractor, and a count budget for every
+  execution path of each program.
+
+## Main statements
+
+* `Verifier.classicalKnowledgeSoundnessWithResources.knowledgeSoundnessWith` and
+  `.knowledgeSoundness` forget the programs. The oracle forms are the same.
+* `Verifier.classicalKnowledgeSoundnessWithResources.mono` and its oracle form keep the statement
+  for every larger budget.
+
+`Implications/MeasuredKnowledgeSoundness.lean` proves the statement for the extractor of a
+measured knowledge state function.
+
+## Implementation notes
+
+* **The program's input.** A straight-line extractor receives the input statement, the
+  transcript, the output witness that the output decoder reads from the prover's output, and the
+  query logs. The statement and the transcript select the program, and the program takes the
+  output witness as its input. A program realizes only an extractor that ignores the query logs,
+  draws no coins and makes no queries.
+* **The budget.** The budget is a count `Kind → ℕ` for each statement and transcript, added and
+  compared pointwise, as in `MeasuredKnowledgeStateFunction`. A scalar count uses `Unit → ℕ`. A
+  budget that grows with the transcript, such as one count per move, bounds extraction only
+  together with a bound on the transcript.
+* **What is not charged.** The budget bounds the declared operations of the named programs,
+  under the accounting of `PFunctor.FreeM.MeasuredProgram`. It does not charge the selection of
+  a program from the statement and the transcript, the program's view of its input, the answers
+  to its operations or the code between them. It also does not charge the verifier's run that
+  produces the transcript, or the output decoder, which reads the extractor's input from the
+  prover's output before the extractor runs.
+* **Named programs.** Every function has a program with no operations and budget `0`
+  (`PFunctor.FreeM.MeasuredProgram.ofFun`). The statement "some program that realizes `E` costs
+  at most `B`" therefore adds nothing to knowledge soundness. The definitions here take the
+  program as an argument, and a cost bound is evidence only for that program and its stated
+  instruction set.
+
+## References
+
+* [Chiesa, A., and Yogev, E., *Building Cryptographic Proofs from Hash Functions*][ChiesaYogev2024]
+-/
+
+@[expose] public section
+
+universe uA
+
+namespace Interactive
+
+open Interaction
+
+open PFunctor FreeM Interaction.TwoParty.Lens OracleComp OracleSpec
+open scoped ENNReal
+
+namespace Extractor
+
+/-- A measured program for a deterministic straight-line extractor at each input statement
+`stmt` and transcript `tr`. The program computes an optional input witness from the extractor's
+output witness of type `WitOut tr`. The statement and the transcript select the program without
+charge. -/
+abbrev StraightLineProgram {P : PFunctor.{uA, 0}} (roles : PFunctor.Lens P rolePoly)
+    (protocol : FreeM P Unit) (StmtIn WitIn : Type)
+    (WitOut : Generic.Transcript roles protocol → Type) (ω : Type) : Type 1 :=
+  (stmt : StmtIn) → (tr : Generic.Transcript roles protocol) →
+    MeasuredProgram (WitOut tr) (Option WitIn) ω
+
+/-- The straight-line extractor `E` returns, as a pure computation, the run of `program stmt tr`
+on its output witness, for every statement, transcript and pair of query logs. Such an extractor
+draws no coins, makes no queries and ignores the logs. -/
+def StraightLine.RealizedBy {ι : Type} {ambient : OracleSpec ι} {protocol : ProtocolSpec}
+    {StmtIn WitIn : Type} {WitOut : Transcript protocol → Type} {ω : Type}
+    (E : StraightLine ambient protocol StmtIn WitIn WitOut)
+    (program : StraightLineProgram plainRoles protocol StmtIn WitIn WitOut ω) : Prop :=
+  ∀ stmt tr out (proveLog verifyLog : QueryLog ambient),
+    (E stmt tr out proveLog verifyLog).run = pure ((program stmt tr).run out)
+
+/-- The straight-line oracle extractor `E` returns, as a pure computation, the run of
+`program stmt tr` on its output witness, for every statement and oracle transcript. Such an
+extractor draws no coins. -/
+def OracleStraightLine.RealizedBy {protocol : OracleProtocolSpec} {StmtIn WitIn : Type}
+    {WitOut : OracleTranscript protocol → Type} {ω : Type}
+    (E : OracleStraightLine protocol StmtIn WitIn WitOut)
+    (program : StraightLineProgram oracleRoles protocol StmtIn WitIn WitOut ω) : Prop :=
+  ∀ stmt tr out, (E stmt tr out).run = pure ((program stmt tr).run out)
+
+end Extractor
+
+section ClassicalPlain
+
+variable {ι κ : Type} {ambient : OracleSpec ι} {verifierSpec : OracleSpec κ}
+  {protocol : ProtocolSpec} {StmtIn WitIn : Type} {StmtOut DecodedWit : Type}
+  {ProverOut WitOut : Transcript protocol → Type} {Kind : Type}
+
+/-- **Knowledge soundness with a measured extractor.** The straight-line extractor `E` makes `V`
+classically knowledge sound with error `ε` (`Verifier.classicalKnowledgeSoundnessWith`), `E`
+returns the run of `program stmt tr` at every statement `stmt` and transcript `tr`, and every
+execution path of `program stmt tr` costs at most `budget stmt tr`.
+
+The budget counts the declared operations of `program` only. It does not charge the selection of
+the program from the statement and the transcript, the program's view of its input, the answers
+to its operations, the code between them, or the output decoder `D`, which runs before the
+extractor. Every extractor that ignores the logs and returns a pure value has a program with
+budget `0`. The statement is therefore evidence only for the named `program`. -/
+def Verifier.classicalKnowledgeSoundnessWithResources
+    (V : Verifier verifierSpec protocol StmtIn StmtOut)
+    (oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol))
+    (inputRelation : Set (StmtIn × WitIn)) (outputRelation : Set (StmtOut × DecodedWit))
+    (D : Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut) (WitOut := WitOut)
+      StmtOut DecodedWit)
+    (E : Extractor.StraightLine ambient protocol StmtIn WitIn WitOut) (ε : ℝ≥0∞)
+    (program : Extractor.StraightLineProgram plainRoles protocol StmtIn WitIn WitOut (Kind → ℕ))
+    (budget : StmtIn → Transcript protocol → Kind → ℕ)
+    (embedding : verifierSpec ⊂ₒ ambient := by
+      first | exact OracleSpec.SubSpec.identity _ | infer_instance)
+    (lawful : @LawfulSubSpec _ _ verifierSpec ambient embedding := by
+      first | exact OracleSpec.SubSpec.identity_lawful _ | infer_instance)
+    (injective : Function.Injective embedding.onQuery := by
+      first | exact Function.injective_id | exact Sum.inl_injective | exact Sum.inr_injective) :
+    Prop :=
+  V.classicalKnowledgeSoundnessWith oracle inputRelation outputRelation D E ε embedding lawful
+      injective ∧
+    E.RealizedBy program ∧ ∀ stmt tr, (program stmt tr).CostAtMost (budget stmt tr)
+
+namespace Verifier.classicalKnowledgeSoundnessWithResources
+
+variable {V : Verifier verifierSpec protocol StmtIn StmtOut}
+  {oracle : StatefulOracle unifSpec (ambient + challengeSpec plainRoles protocol)}
+  {inputRelation : Set (StmtIn × WitIn)} {outputRelation : Set (StmtOut × DecodedWit)}
+  {D : Extractor.OutputDecoder (roles := plainRoles) (ProverOut := ProverOut) (WitOut := WitOut)
+    StmtOut DecodedWit}
+  {E : Extractor.StraightLine ambient protocol StmtIn WitIn WitOut} {ε : ℝ≥0∞}
+  {program : Extractor.StraightLineProgram plainRoles protocol StmtIn WitIn WitOut (Kind → ℕ)}
+  {budget : StmtIn → Transcript protocol → Kind → ℕ} {embedding : verifierSpec ⊂ₒ ambient}
+  {lawful : @LawfulSubSpec _ _ verifierSpec ambient embedding}
+  {injective : Function.Injective embedding.onQuery}
+
+/-- Knowledge soundness with a measured extractor gives knowledge soundness for the same
+extractor. -/
+theorem knowledgeSoundnessWith
+    (h : V.classicalKnowledgeSoundnessWithResources oracle inputRelation outputRelation D E ε
+      program budget embedding lawful injective) :
+    V.classicalKnowledgeSoundnessWith oracle inputRelation outputRelation D E ε embedding lawful
+      injective :=
+  h.1
+
+/-- Knowledge soundness with a measured extractor gives knowledge soundness. -/
+theorem knowledgeSoundness
+    (h : V.classicalKnowledgeSoundnessWithResources oracle inputRelation outputRelation D E ε
+      program budget embedding lawful injective) :
+    V.classicalKnowledgeSoundness oracle inputRelation outputRelation D ε embedding lawful
+      injective :=
+  ⟨E, h.1⟩
+
+/-- Knowledge soundness with a measured extractor holds for every larger budget. -/
+theorem mono
+    (h : V.classicalKnowledgeSoundnessWithResources oracle inputRelation outputRelation D E ε
+      program budget embedding lawful injective)
+    {budget' : StmtIn → Transcript protocol → Kind → ℕ} (hle : budget ≤ budget') :
+    V.classicalKnowledgeSoundnessWithResources oracle inputRelation outputRelation D E ε
+      program budget' embedding lawful injective :=
+  ⟨h.1, h.2.1, fun stmt tr => (h.2.2 stmt tr).mono (hle stmt tr)⟩
+
+end Verifier.classicalKnowledgeSoundnessWithResources
+
+end ClassicalPlain
+
+namespace OracleVerifier
+
+variable {protocol : OracleProtocolSpec} {StmtIn WitIn : Type} {StmtOut DecodedWit : Type}
+  {inputOracles outputOracles : OracleBundle} {ProverOut WitOut : OracleTranscript protocol → Type}
+  {Kind : Type}
+
+/-- **Knowledge soundness of an oracle verifier with a measured extractor.** The straight-line
+oracle extractor `E` makes `V` classically knowledge sound with error `ε`
+(`OracleVerifier.classicalKnowledgeSoundnessWith`), `E` returns the run of `program stmt tr` at
+every input `stmt` and oracle transcript `tr`, and every execution path of `program stmt tr`
+costs at most `budget stmt tr`. The input is a statement together with the data of the input
+oracles, and the oracle transcript contains the prover's oracle messages.
+
+The budget counts the declared operations of `program` only, with the exclusions of
+`Verifier.classicalKnowledgeSoundnessWithResources`. -/
+def classicalKnowledgeSoundnessWithResources
+    (V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles)
+    (oracle : StatefulOracle unifSpec (challengeSpec oracleRoles protocol))
+    (inputRelation : Set ((StmtIn × inputOracles.Data) × WitIn))
+    (outputRelation : Set (Output StmtOut outputOracles × DecodedWit))
+    (D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut) (WitOut := WitOut)
+      (Output StmtOut outputOracles) DecodedWit)
+    (E : Extractor.OracleStraightLine protocol (StmtIn × inputOracles.Data) WitIn WitOut)
+    (ε : ℝ≥0∞)
+    (program : Extractor.StraightLineProgram oracleRoles protocol (StmtIn × inputOracles.Data)
+      WitIn WitOut (Kind → ℕ))
+    (budget : StmtIn × inputOracles.Data → OracleTranscript protocol → Kind → ℕ) : Prop :=
+  V.classicalKnowledgeSoundnessWith oracle inputRelation outputRelation D E ε ∧
+    E.RealizedBy program ∧ ∀ stmt tr, (program stmt tr).CostAtMost (budget stmt tr)
+
+namespace classicalKnowledgeSoundnessWithResources
+
+variable {V : OracleVerifier protocol StmtIn StmtOut inputOracles outputOracles}
+  {oracle : StatefulOracle unifSpec (challengeSpec oracleRoles protocol)}
+  {inputRelation : Set ((StmtIn × inputOracles.Data) × WitIn)}
+  {outputRelation : Set (Output StmtOut outputOracles × DecodedWit)}
+  {D : Extractor.OutputDecoder (roles := oracleRoles) (ProverOut := ProverOut) (WitOut := WitOut)
+    (Output StmtOut outputOracles) DecodedWit}
+  {E : Extractor.OracleStraightLine protocol (StmtIn × inputOracles.Data) WitIn WitOut}
+  {ε : ℝ≥0∞}
+  {program : Extractor.StraightLineProgram oracleRoles protocol (StmtIn × inputOracles.Data)
+    WitIn WitOut (Kind → ℕ)}
+  {budget : StmtIn × inputOracles.Data → OracleTranscript protocol → Kind → ℕ}
+
+/-- Knowledge soundness of an oracle verifier with a measured extractor gives its knowledge
+soundness for the same extractor. -/
+theorem knowledgeSoundnessWith
+    (h : V.classicalKnowledgeSoundnessWithResources oracle inputRelation outputRelation D E ε
+      program budget) :
+    V.classicalKnowledgeSoundnessWith oracle inputRelation outputRelation D E ε :=
+  h.1
+
+/-- Knowledge soundness of an oracle verifier with a measured extractor gives its knowledge
+soundness. -/
+theorem knowledgeSoundness
+    (h : V.classicalKnowledgeSoundnessWithResources oracle inputRelation outputRelation D E ε
+      program budget) :
+    V.classicalKnowledgeSoundness oracle inputRelation outputRelation D ε :=
+  ⟨E.toPlain, h.1⟩
+
+/-- Knowledge soundness of an oracle verifier with a measured extractor holds for every larger
+budget. -/
+theorem mono
+    (h : V.classicalKnowledgeSoundnessWithResources oracle inputRelation outputRelation D E ε
+      program budget)
+    {budget' : StmtIn × inputOracles.Data → OracleTranscript protocol → Kind → ℕ}
+    (hle : budget ≤ budget') :
+    V.classicalKnowledgeSoundnessWithResources oracle inputRelation outputRelation D E ε
+      program budget' :=
+  ⟨h.1, h.2.1, fun stmt tr => (h.2.2 stmt tr).mono (hle stmt tr)⟩
+
+end classicalKnowledgeSoundnessWithResources
+
+end OracleVerifier
+
+end Interactive

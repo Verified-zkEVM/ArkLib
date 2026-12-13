@@ -24,7 +24,9 @@ The degree bound on `P` is supplied by exceptionality, rather than the persisten
 Write `n` for the domain size and `q` for the field size.
 For candidates of degree at most `d`, distinct rational pairs have persistence sets with
 at most `d + 1` common points.
-Under `d + 1 ≤ B` and `n (d + 1) < B²`, the Johnson bound limits the number of pairs.
+Under `n (d + 1) < B²`, the Johnson bound limits the number of pairs to the natural floor
+`⌊n (B - d - 1) / (B² - n (d + 1))⌋₊`, the ordinary floor clamped at zero.
+If `B < d + 1`, then `B > n` and no candidate is persistent.
 Each pair accounts for at most `max q (n choose 2)` exceptional challenges with agreement loss one.
 
 The count is stated for challenges drawn from a finite type `K` through an injective map
@@ -33,7 +35,8 @@ Subfields are the main example, and the identity embedding gives the single-fiel
 Then `q` is `|K|`, while words and candidates stay over `E`.
 This form serves the interleaved count of Theorem 5.2 of [CWYZ26].
 
-The count formalizes Lemma 4.5 of [CWYZ26].
+The count formalizes Lemma 4.5 of [CWYZ26]. For `B ≥ d + 1`, the natural floor agrees with
+the floor in (4.13).
 It bounds all persistent exceptional challenges, including any excluded challenges from the
 paper's interpolation argument.
 The [paper page](../../../../../../docs/kb/papers/CWYZ26.md) records the statement correspondence.
@@ -168,18 +171,19 @@ private theorem card_inter_affinePersistenceSet_le {domain : ι ↪ F} {f g : ι
 open Classical in
 /-- Let `φ : K ↪ E` be an injective map from a finite type, such as a subfield.
 Let `n = |ι|` and `q = |K|`.
-Assume `d + 1 ≤ B` and `n (d + 1) < B²`, and set `ℓ = n (B - d - 1) / (B² - n (d + 1))`.
+Assume `n (d + 1) < B²`, and set `ℓ = ⌊n (B - d - 1) / (B² - n (d + 1))⌋₊`.
 Count the challenges `(α, β) ∈ K²` for which `(φ α, φ β)` has a persistent exceptional candidate.
 The agreement loss is one.
 There are at most `ℓ · max q (n choose 2)` such challenges.
-The count is cast to `ℝ`, and the arithmetic defining `ℓ` is real arithmetic. -/
+The division and the subtractions are in `ℕ`. Thus `ℓ` is the natural floor of the real
+Johnson factor. If `B < d + 1`, then `B > n` and both `ℓ` and the count are zero. -/
 theorem card_isAffineExceptional_persistent_map_le {K E : Type*} [Fintype K] [Field E]
-    [DecidableEq E] (domain : ι ↪ E) (f g : ι → E) (φ : K ↪ E) {d A B : ℕ} (hdB : d + 1 ≤ B)
+    [DecidableEq E] (domain : ι ↪ E) (f g : ι → E) (φ : K ↪ E) {d A B : ℕ}
     (hJ : Fintype.card ι * (d + 1) < B ^ 2) :
-    (#{c : K × K | ∃ P, IsAffineExceptional domain f g d A 1 (φ c.1) (φ c.2) P ∧
-        IsAffinePersistent domain f g d B (φ c.1) (φ c.2) P} : ℝ) ≤
-      (Fintype.card ι : ℝ) * ((B : ℝ) - d - 1) / ((B : ℝ) ^ 2 - Fintype.card ι * (d + 1)) *
-        max (Fintype.card K : ℝ) ((Fintype.card ι).choose 2) := by
+    #{c : K × K | ∃ P, IsAffineExceptional domain f g d A 1 (φ c.1) (φ c.2) P ∧
+        IsAffinePersistent domain f g d B (φ c.1) (φ c.2) P} ≤
+      Fintype.card ι * (B - (d + 1)) / (B ^ 2 - Fintype.card ι * (d + 1)) *
+        max (Fintype.card K) ((Fintype.card ι).choose 2) := by
   set C : Finset (K × K) := {c : K × K | ∃ P,
     IsAffineExceptional domain f g d A 1 (φ c.1) (φ c.2) P ∧
       IsAffinePersistent domain f g d B (φ c.1) (φ c.2) P}
@@ -195,9 +199,10 @@ theorem card_isAffineExceptional_persistent_map_le {K E : Type*} [Fintype K] [Fi
   choose P H L hdata using hdata
   set π : K × K → RatFunc E × RatFunc E := fun c ↦
     persistentPair (φ c.1) (φ c.2) (P c) (H c) (L c)
-  have h := card_le_of_fiber_card_le_of_inter_card_le C π
-    (fun c ↦ affinePersistenceSet domain f g (φ c.1) (φ c.2) (P c) (H c) (L c)) (M := M) hdB
-    (by rw [← sq]; exact hJ) (fun c hc ↦ (hdata c hc).2.2.2.2) (fun c hc c' hc' hne ↦
+  rw [sq] at hJ ⊢
+  exact card_le_div_mul_of_fiber_card_le_of_inter_card_le C π
+    (fun c ↦ affinePersistenceSet domain f g (φ c.1) (φ c.2) (P c) (H c) (L c)) (M := M) hJ
+    (fun c hc ↦ (hdata c hc).2.2.2.2) (fun c hc c' hc' hne ↦
       card_inter_affinePersistenceSet_le (hdata c hc).1.1 (hdata c' hc').1.1 (hdata c hc).2.1
         (hdata c' hc').2.1 (hdata c hc).2.2.1 (hdata c' hc').2.2.1 (hdata c hc).2.2.2.1
         (hdata c' hc').2.2.2.1 hne) fun c hc ↦ by
@@ -209,6 +214,5 @@ theorem card_isAffineExceptional_persistent_map_le {K E : Type*} [Fintype K] [Fi
     rw [← hc'.2]
     simp only [π, persistentPair]
     ring
-  convert h using 2 <;> push_cast [M] <;> ring
 
 end ReedSolomon

@@ -20,24 +20,24 @@ section UniverseCanary
 /-- Oracle positions, in `Type 1`. -/
 abbrev UniversePosition := OraclePos
 
--- MixedExample 2, restated: oracle trees are `OracleProtocol`.
+-- MixedExample 2, restated: oracle trees are `OracleProtocolSpec`.
 /-- Oracle protocols, in `Type 1`. -/
-abbrev UniverseTypeTree := OracleProtocol
+abbrev UniverseTypeTree := OracleProtocolSpec
 
 -- MixedExample 3, restated: structural branch paths are paths `Path protocol`.
 /-- Branch paths of an oracle protocol. -/
-abbrev UniverseBranchPath (protocol' : OracleProtocol) := Path protocol'
+abbrev UniverseBranchPath (protocol' : OracleProtocolSpec) := Path protocol'
 
 -- MixedExample 4, restated: execution paths are full transcripts
 -- `OracleTranscript protocol`.
 /-- Full transcripts of an oracle protocol. -/
-abbrev UniverseExecutionPath (protocol : OracleProtocol) := OracleTranscript protocol
+abbrev UniverseExecutionPath (protocol : OracleProtocolSpec) := OracleTranscript protocol
 
 end UniverseCanary
 
 -- MixedExample fixture: the old layer's public node is re-authored as a prover message.
 /-- A public bit selects a `Bool` oracle message or a `Fin 3` oracle message. -/
-def mixedTree : OracleProtocol :=
+def mixedTree : OracleProtocolSpec :=
   .liftBind (.message Bool) fun
     | false => .liftBind (.oracle Bool OracleInterface.instDefault) (fun _ => .pure ⟨⟩)
     | true => .liftBind (.oracle (Fin 3) OracleInterface.instDefault) (fun _ => .pure ⟨⟩)

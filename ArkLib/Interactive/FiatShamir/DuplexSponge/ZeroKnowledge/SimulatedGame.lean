@@ -210,7 +210,7 @@ omit [VCVCompatible StmtIn] [VCVCompatible U] [DecidableEq U] in
 /-- A sampled view compiles against the fixed hash and permutation. -/
 theorem compileView_fixed (ambImpl : QueryImpl ambient ProbComp)
     (hash : QueryImpl (StmtIn →ₒ Vector U (SpongeSize.C U)) Id)
-    (p : Equiv.Perm (CanonicalSpongeState U)) (protocol : Protocol) {δ : Nat}
+    (p : Equiv.Perm (CanonicalSpongeState U)) (protocol : ProtocolSpec) {δ : Nat}
     (codec : Codec protocol U) (sampler : ChallengeSampler protocol codec)
     (sampleSalt : ProbComp (Vector U δ)) (stmt : StmtIn)
     (view : HonestVerifierView ambient protocol) :
@@ -257,7 +257,7 @@ theorem compileView_fixed (ambImpl : QueryImpl ambient ProbComp)
   exact congrArg (· >>= _) (hcompile _)
 
 /-- The simulator before packaging its program, carrying view-simulation failure through. -/
-def simulatorCore {δ : Nat} (protocol : Protocol) (codec : Codec protocol U)
+def simulatorCore {δ : Nat} (protocol : ProtocolSpec) (codec : Codec protocol U)
     (sampler : ChallengeSampler protocol codec)
     (viewSimulator : HonestVerifierSimulator ambient StmtIn protocol) (stmt : StmtIn) :
     OracleComp (unifSpec + (ambient + duplexSpongeOracle StmtIn U))
@@ -268,7 +268,7 @@ def simulatorCore {δ : Nat} (protocol : Protocol) (codec : Codec protocol U)
 
 /-- The simulator core with all hash and permutation queries answered by fixed oracles. -/
 def simulatedCore (hash : QueryImpl (StmtIn →ₒ Vector U (SpongeSize.C U)) Id)
-    (p : Equiv.Perm (CanonicalSpongeState U)) {δ : Nat} (protocol : Protocol)
+    (p : Equiv.Perm (CanonicalSpongeState U)) {δ : Nat} (protocol : ProtocolSpec)
     (codec : Codec protocol U) (sampler : ChallengeSampler protocol codec)
     (viewSimulator : HonestVerifierSimulator ambient StmtIn protocol) (stmt : StmtIn) :
     ProbComp (Option (Proof U δ protocol × PermutationProgram U)) := do
@@ -284,7 +284,7 @@ omit [VCVCompatible StmtIn] [VCVCompatible U] [DecidableEq U] in
 /-- The simulator core returns failure or compiles the sampled view against fixed oracles. -/
 theorem simCore_fixed (ambImpl : QueryImpl ambient ProbComp)
     (hash : QueryImpl (StmtIn →ₒ Vector U (SpongeSize.C U)) Id)
-    (p : Equiv.Perm (CanonicalSpongeState U)) (protocol : Protocol) {δ : Nat}
+    (p : Equiv.Perm (CanonicalSpongeState U)) (protocol : ProtocolSpec) {δ : Nat}
     (codec : Codec protocol U) (sampler : ChallengeSampler protocol codec)
     (viewSimulator : HonestVerifierSimulator ambient StmtIn protocol) (stmt : StmtIn) :
     simulateQ (fixedImpl ambImpl hash p)

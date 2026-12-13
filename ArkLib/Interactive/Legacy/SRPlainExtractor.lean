@@ -1,7 +1,7 @@
 /-
 Copyright (c) 2026 ArkLib Contributors. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: ArkLib Contributors
+Authors: Quang Dao, Chung Thai Nguyen, Yuxi Zheng, Michele Orrù
 -/
 module
 
@@ -18,10 +18,10 @@ draw private coins. Its reduction and IP representations preserve these inputs a
 
 namespace Interactive.Legacy
 
-open OracleComp OracleSpec ProtocolSpec PFunctor.FreeM
+open OracleComp OracleSpec _root_.ProtocolSpec PFunctor.FreeM
 open scoped ENNReal
 
-variable {StmtIn W Salt : Type} {n : ℕ} {pSpec : ProtocolSpec n}
+variable {StmtIn W Salt : Type} {n : ℕ} {pSpec : _root_.ProtocolSpec n}
 
 private def extractCoins : QueryImpl (unifSpec + emptySpec.{0, 0}) ProbComp :=
   unifSpec.passthrough + (⟨fun q => nomatch q⟩ : QueryImpl []ₒ ProbComp)

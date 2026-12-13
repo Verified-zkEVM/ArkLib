@@ -48,7 +48,7 @@ def coinsForward (p : Equiv.Perm (CanonicalSpongeState U)) :
   QueryImpl.id' unifSpec + fixedForward p
 
 /-- The simulator's transcript compilation against a fixed permutation. -/
-def compileFixed (p : Equiv.Perm (CanonicalSpongeState U)) (protocol : Protocol)
+def compileFixed (p : Equiv.Perm (CanonicalSpongeState U)) (protocol : ProtocolSpec)
     (codec : Codec protocol U) (sampler : ChallengeSampler protocol codec)
     (tr : Transcript protocol) (sponge : CanonicalDuplexSponge U) :
     ProbComp (PermutationProgram U) :=
@@ -57,7 +57,7 @@ def compileFixed (p : Equiv.Perm (CanonicalSpongeState U)) (protocol : Protocol)
 /-- Record the fresh states answering challenge squeezes during the full honest walk. -/
 noncomputable def hybridSponge (impl : QueryImpl (unifSpec + ambient) ProbComp)
     (p : Equiv.Perm (CanonicalSpongeState U)) :
-    (protocol : Protocol) → (codec : Codec protocol U) →
+    (protocol : ProtocolSpec) → (codec : Codec protocol U) →
     {ProverOut : Transcript protocol → Type} →
     ProverStrategy (unifSpec + ambient) protocol ProverOut →
     CanonicalDuplexSponge U → ProbComp (Path protocol × PermutationProgram U)
@@ -81,7 +81,7 @@ noncomputable def hybridSponge (impl : QueryImpl (unifSpec + ambient) ProbComp)
 /-- Run the source prover with drawn challenges, programming their encoded preimages. -/
 def simulatedSponge (impl : QueryImpl (unifSpec + ambient) ProbComp)
     (p : Equiv.Perm (CanonicalSpongeState U)) :
-    (protocol : Protocol) → (codec : Codec protocol U) →
+    (protocol : ProtocolSpec) → (codec : Codec protocol U) →
     ChallengeSampler protocol codec →
     {ProverOut : Transcript protocol → Type} →
     ProverStrategy (unifSpec + ambient) protocol ProverOut →
@@ -109,7 +109,7 @@ def simulatedSponge (impl : QueryImpl (unifSpec + ambient) ProbComp)
 
 omit [VCVCompatible U] in
 private theorem compileFixed_message (p : Equiv.Perm (CanonicalSpongeState U)) {X : Type}
-    {rest : X → Protocol} (codec : Codec (.message X rest) U)
+    {rest : X → ProtocolSpec} (codec : Codec (.message X rest) U)
     (sampler : ChallengeSampler (.message X rest) codec)
     (message : X) (tr : Transcript (rest message)) (sponge : CanonicalDuplexSponge U) :
     compileFixed p (.message X rest) codec sampler ⟨message, tr⟩ sponge = (do
@@ -120,7 +120,7 @@ private theorem compileFixed_message (p : Equiv.Perm (CanonicalSpongeState U)) {
 
 omit [VCVCompatible U] in
 private theorem compileFixed_challenge (p : Equiv.Perm (CanonicalSpongeState U)) {C : Type}
-    {rest : Unit → Protocol} (codec : Codec (.liftBind (.challenge C) rest) U)
+    {rest : Unit → ProtocolSpec} (codec : Codec (.liftBind (.challenge C) rest) U)
     (sampler : ChallengeSampler (.liftBind (.challenge C) rest) codec)
     (challenge : C) (tr : Transcript (rest ())) (sponge : CanonicalDuplexSponge U) :
     compileFixed p (.liftBind (.challenge C) rest) codec sampler ⟨challenge, tr⟩ sponge = (do
@@ -135,7 +135,7 @@ omit [VCVCompatible U] in
 /-- Interleaved simulation and honest interaction followed by compilation have the same law. -/
 theorem simulatedSponge_evalDistEq (impl : QueryImpl (unifSpec + ambient) ProbComp)
     (p : Equiv.Perm (CanonicalSpongeState U)) :
-    (protocol : Protocol) → (codec : Codec protocol U) →
+    (protocol : ProtocolSpec) → (codec : Codec protocol U) →
     (sampler : ChallengeSampler protocol codec) →
     {ProverOut : Transcript protocol → Type} →
     (prover : ProverStrategy (unifSpec + ambient) protocol ProverOut) →
@@ -148,7 +148,7 @@ theorem simulatedSponge_evalDistEq (impl : QueryImpl (unifSpec + ambient) ProbCo
       pure (tr.path, program))
   | .pure u, codec, sampler, _, prover, draw, sponge => by
     cases u
-    have h : compileFixed p Protocol.done codec sampler ⟨⟩ sponge = pure [] := rfl
+    have h : compileFixed p ProtocolSpec.done codec sampler ⟨⟩ sponge = pure [] := rfl
     simp only [simulatedSponge, interact, bind_assoc, LawfulMonad.pure_bind, h]
     exact EvalDistEq.rfl
   | .liftBind (.message X) rest, codec, sampler, _, prover, draw, sponge => by
@@ -159,7 +159,7 @@ theorem simulatedSponge_evalDistEq (impl : QueryImpl (unifSpec + ambient) ProbCo
     have h := (simulatedSponge_evalDistEq impl p (rest step.1) (codec.child step.1)
       (sampler.child step.1) step.2 (fun c => draw ⟨.inr ⟨step.1, c.val⟩, c.property⟩)
       next).bind_left (fun r =>
-      (pure ((⟨step.1, r.1⟩ : Path (Protocol.message X rest)), r.2) : ProbComp _))
+      (pure ((⟨step.1, r.1⟩ : Path (ProtocolSpec.message X rest)), r.2) : ProbComp _))
     simp only [bind_assoc, LawfulMonad.pure_bind] at h
     exact h
   | .liftBind (.challenge C) rest, codec, sampler, _, prover, draw, sponge => by
@@ -174,7 +174,7 @@ theorem simulatedSponge_evalDistEq (impl : QueryImpl (unifSpec + ambient) ProbCo
     have h := (simulatedSponge_evalDistEq impl p (rest ()) (codec.child ()) (sampler.child ())
       (continuations challenge) (fun c => draw ⟨.inr ⟨(), c.val⟩, c.property⟩)
       output.sponge).bind_left
-      (fun r => (pure ((⟨⟨⟩, r.1⟩ : Path (.liftBind (.challenge C) rest : Protocol)),
+      (fun r => (pure ((⟨⟨⟩, r.1⟩ : Path (.liftBind (.challenge C) rest : ProtocolSpec)),
         output.program ++ r.2) : ProbComp _))
     simp only [bind_assoc, LawfulMonad.pure_bind] at h
     exact h
@@ -210,7 +210,7 @@ theorem absorb_squeezePos (p : Equiv.Perm (CanonicalSpongeState U)) :
 /-- A uniformly sampled preimage of a challenge under the decoder. Noncomputable through
 `UniformPreimage.sampleUniformPreimage`; the simulator uses the executable
 `ChallengeSampler.uniform` instead. -/
-noncomputable def preimageSampler {protocol : Protocol} (codec : Codec protocol U)
+noncomputable def preimageSampler {protocol : ProtocolSpec} (codec : Codec protocol U)
     (node : ChallengeNode plainRoles protocol)
     (challenge : Move plainRoles (node.val.position protocol)) :
     ProbComp (Vector U (codec.challengeSize node)) := by
@@ -219,14 +219,14 @@ noncomputable def preimageSampler {protocol : Protocol} (codec : Codec protocol 
     (UniformPreimage.preimage_nonempty _ (codec.decode_surjective node) challenge)
 
 /-- The challenge sampler draws a uniform encoded preimage of each challenge. -/
-def SamplesUniformPreimages {protocol : Protocol} (codec : Codec protocol U)
+def SamplesUniformPreimages {protocol : ProtocolSpec} (codec : Codec protocol U)
     (sampler : ChallengeSampler protocol codec) : Prop :=
   ∀ node challenge, Subtype.val <$> sampler.sample node challenge =ᵈ
     preimageSampler codec node challenge
 
 omit [SpongeUnit U] [SpongeSize U] [FinEnum U] [Nonempty U] in
 /-- The uniform challenge sampler draws uniform decoder preimages. -/
-theorem samplesUniformPreimages_uniform {protocol : Protocol} (codec : Codec protocol U)
+theorem samplesUniformPreimages_uniform {protocol : ProtocolSpec} (codec : Codec protocol U)
     [∀ node : ChallengeNode plainRoles protocol,
       DecidableEq (Move plainRoles (node.val.position protocol))]
     [∀ node : ChallengeNode plainRoles protocol,
@@ -247,7 +247,7 @@ theorem samplesUniformPreimages_uniform {protocol : Protocol} (codec : Codec pro
 omit [SpongeUnit U] [SpongeSize U] [FinEnum U] in
 /-- Drawing a challenge and then a uniform preimage, rather than a uniform encoded word, costs
 the distance between the drawn challenge and the decoded uniform word. -/
-private theorem tv_uniform_decode_preimage_le {protocol : Protocol} (codec : Codec protocol U)
+private theorem tv_uniform_decode_preimage_le {protocol : ProtocolSpec} (codec : Codec protocol U)
     (node : ChallengeNode plainRoles protocol)
     (draw : ProbComp (Move plainRoles (node.val.position protocol))) {β : Type}
     (next : Move plainRoles (node.val.position protocol) →
@@ -275,7 +275,7 @@ private theorem tv_uniform_decode_preimage_le {protocol : Protocol} (codec : Cod
 positive prover-message encodings starts each challenge squeeze at an exhausted cursor. -/
 theorem hybridSponge_tv_simulatedSponge_le (impl : QueryImpl (unifSpec + ambient) ProbComp)
     (p : Equiv.Perm (CanonicalSpongeState U)) :
-    (protocol : Protocol) → (codec : Codec protocol U) →
+    (protocol : ProtocolSpec) → (codec : Codec protocol U) →
     (sampler : ChallengeSampler protocol codec) →
     {ProverOut : Transcript protocol → Type} →
     (prover : ProverStrategy (unifSpec + ambient) protocol ProverOut) →
@@ -331,21 +331,22 @@ theorem hybridSponge_tv_simulatedSponge_le (impl : QueryImpl (unifSpec + ambient
       let keep (challenge : C) (output : ProgramBlocksOutput U) := do
         let r ← simulatedSponge impl p (rest ()) (codec.child ()) (sampler.child ())
           (continuations challenge) (fun c => draw ⟨.inr ⟨(), c.val⟩, c.property⟩) output.sponge
-        pure ((⟨⟨⟩, r.1⟩ : Path (.liftBind (.challenge C) rest : Protocol)), output.program ++ r.2)
+        pure ((⟨⟨⟩, r.1⟩ : Path (.liftBind (.challenge C) rest : ProtocolSpec)),
+          output.program ++ r.2)
       let mixed : ProbComp
-          (Path (.liftBind (.challenge C) rest : Protocol) × PermutationProgram U) := do
+          (Path (.liftBind (.challenge C) rest : ProtocolSpec) × PermutationProgram U) := do
         let encoded ← $ᵗ (Vector U len)
         let output ← programBlocks len sponge encoded
         keep (codec.decode root encoded) output
       rw [List.sum_cons, NNReal.coe_add, add_comm]
       refine (discreteTVDist.triangle _ mixed _).trans (add_le_add ?_ ?_)
       · let : MeasurableSpace
-            (Path (.liftBind (.challenge C) rest : Protocol) × PermutationProgram U) := ⊤
+            (Path (.liftBind (.challenge C) rest : ProtocolSpec) × PermutationProgram U) := ⊤
         have hlaw := evalDist_uniform_programBlocks_bind len sponge (Or.inl haligned)
           (fun encoded output => do
             let r ← hybridSponge impl p (rest ()) (codec.child ())
               (continuations (codec.decode root encoded)) output.sponge
-            pure ((⟨⟨⟩, r.1⟩ : Path (.liftBind (.challenge C) rest : Protocol)),
+            pure ((⟨⟨⟩, r.1⟩ : Path (.liftBind (.challenge C) rest : ProtocolSpec)),
               output.program ++ r.2))
         refine le_of_eq_of_le (discreteTVDist.congr_evalDistEq
           (evalDistEq_iff_evalDist_eq.mpr hlaw.symm) EvalDistEq.rfl) ?_
