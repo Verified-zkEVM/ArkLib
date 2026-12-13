@@ -218,7 +218,7 @@ abbrev aff17 : FoldingRound F17 (Fin 6) 2 := FoldingRound.affine F17 (Fin 6) 2 X
 #guard_msgs in
 #eval ((survivors aff17 1 PUnit.unit bad17 m17 (aff17.honestMsg PUnit.unit bad17.weight m17),
   survivors aff17 1 PUnit.unit cl17 m17
-    (let h := aff17.honestMsg PUnit.unit cl17.weight m17 ; { h with c₁ := h.c₁ + 1 })))
+    (let h := aff17.honestMsg PUnit.unit cl17.weight m17; { h with c₁ := h.c₁ + 1 })))
 
 /-! ### Equal-degree affine fold -/
 
@@ -252,7 +252,7 @@ abbrev eq17 : FoldingRound F17 (Fin 6) 2 := FoldingRound.equalDegreeAffine F17 (
 #guard_msgs in
 #eval ((survivors eq17 1 (7 : F17) bad17 m17 (eq17.honestMsg (7 : F17) bad17.weight m17),
   survivors eq17 1 (7 : F17) cl17 m17
-    (let h := eq17.honestMsg (7 : F17) cl17.weight m17 ; { h with u₀ := h.u₀ + 1 })))
+    (let h := eq17.honestMsg (7 : F17) cl17.weight m17; { h with u₀ := h.u₀ + 1 })))
 
 -- With `θ = 0` the equal-degree fold is the deployed fold.
 /-- info: true -/
