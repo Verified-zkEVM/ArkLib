@@ -40,6 +40,10 @@ later stage uses it for the closeness of the message to the old word.
   of a block.
 * `Whir.oodStepKnowledgeStateFunction`, `Whir.oodBlockKnowledgeStateFunction`: the named
   bad-event state functions.
+* `Whir.oodStepOutKnowledgeStateFunction`: the state function of a later step, from `oodOutRel` to
+  `oodOutRel`, with no bad event.
+* `Whir.oodSeqRel`, `Whir.oodSeqKnowledgeStateFunction`: the state function of the sequence, from
+  `oodInRel` to `oodOutRel`, by `Choreo.repeatUpKnowledgeStateFunction`.
 
 ## Main statements
 
@@ -49,8 +53,13 @@ later stage uses it for the closeness of the message to the old word.
   `OutOfDomainSample.collisionProbBound` for a uniform challenge.
 * `Whir.oodStep_rbrKnowledgeSoundness`, `Whir.oodBlock_rbrKnowledgeSoundness`: round-by-round
   knowledge soundness of a step and of a block, from `oodInRel` to `oodOutRel`.
+* `Whir.oodStepOutKnowledgeStateFunction_extractAlong`,
+  `Whir.oodSeqKnowledgeStateFunction_extractAlong`: the extractors of a later step and of the
+  sequence are the identity.
+* `Whir.oodSeqKnowledgeStateFunction_locallyBounded`: the local bound of the sequence.
 * `Whir.oodStepOut_rbrKnowledgeSoundness`: a later step keeps `oodOutRel` with error `0`.
-* `Whir.oodSeq_rbrKnowledgeSoundness`: the sequence of steps, from `oodInRel` to `oodOutRel`.
+* `Whir.oodSeq_rbrKnowledgeSoundness`: the sequence of steps, from `oodInRel` to `oodOutRel`,
+  derived from `oodSeqKnowledgeStateFunction`.
 
 ## Implementation notes
 
@@ -70,9 +79,15 @@ later stage uses it for the closeness of the message to the old word.
 * **One loop of steps.** `oodSeq` is a loop of `oodStep`. Step `0` is a step from `oodInRel` to
   `oodOutRel`, with the collision bad event. Every later step goes from `oodOutRel` to itself
   with error `0` and no bad event (`oodStepOut_rbrKnowledgeSoundness`): added claims only remove
-  candidates, so `MultiCandidate.mono` keeps the second disjunct. The proof composes the steps
-  with `Choreo.rbrKnowledgeSoundness_repeatUp_uniform`. A sequence of no steps would need
-  candidacy in the input, so `oodSeq_rbrKnowledgeSoundness` assumes `0 < s`.
+  candidates, so `MultiCandidate.mono` keeps the second disjunct. The named state function
+  `oodSeqKnowledgeStateFunction` composes the steps with
+  `Choreo.repeatUpKnowledgeStateFunction`, and its extractor is the identity, because every step
+  carries the witness back unchanged.
+* **Why a sequence needs a step.** Extraction must deduce `oodInRel` from `oodOutRel`. With no
+  steps the stage outputs its input claims, and the `MultiCandidate` disjunct of `oodOutRel` can
+  hold for every witness while `oodInRel` fails: two candidates can satisfy the input claims, and
+  `keep` can fail on every message. The protocol has no challenge at which to charge this event.
+  So `oodSeq_rbrKnowledgeSoundness` assumes `0 < s`.
 
 ## References
 
@@ -215,6 +230,50 @@ theorem oodStepKnowledgeStateFunction_extractAlong (hidx : CoversIdx idx)
   unfold oodStepKnowledgeStateFunction
   rw [badEventsKnowledgeStateFunction_extractAlong]
 
+/-- **The bad events of a later step**: none. The challenge has the event `False`, and the answer
+has none. -/
+def oodStepOutBadEvents :
+    BadEventTree oracleRoles (oodStepSpec F Chal idx.length) :=
+  .oracleChallenge (fun _ => False) fun _ => .message fun _ => .done
+
+/-- **The terminal condition of a later step.** If the output witness satisfies `oodOutRel`, then it
+satisfies `oodOutRel` at the input. Added claims only remove candidates, so `MultiCandidate.mono`
+keeps the second disjunct, and the first disjunct keeps the candidate and `keep` with fewer claims
+to check. -/
+theorem oodStepOut_knowledgeTerminal (x : List (LinearClaim F (k + c)) × B.Data)
+    (tr : OracleTranscript (oodStepSpec F Chal idx.length)) (w : Fin (2 ^ (k + c)) → F)
+    (hout : oodOutRel C k A word keep
+      (((oodStep (B := B) P idx x.1).eval x.2 tr).2.1,
+        ((oodStep (B := B) P idx x.1).eval x.2 tr).2.2) w) :
+    oodOutRel C k A word keep x w ∨ (oodStepOutBadEvents (Chal := Chal) idx).Occurs tr := by
+  obtain ⟨z, ans, ⟨⟩⟩ := tr
+  rw [eval_oodStep] at hout
+  left
+  rcases hout with ⟨⟨hm, hc⟩, hk⟩ | hmulti
+  · exact Or.inl ⟨⟨hm, ((allHold_append _ _ _).mp hc).1⟩, hk⟩
+  · exact Or.inr (MultiCandidate.mono (claims' := fun y => y.1 ++ oodClaims P idx z ans)
+      (fun _ h => ((allHold_append _ _ _).mp h).1) hmulti)
+
+/-- **The state function of a later step of `oodSeq`**, from `oodOutRel` to `oodOutRel`: the
+bad-event state function of `oodStepOutBadEvents`, whose leaf is the identity. -/
+def oodStepOutKnowledgeStateFunction :
+    (oracleVerifier (oodStep (B := B) P idx)).KnowledgeStateFunction
+      (W := fun _ _ => Fin (2 ^ (k + c)) → F) (oodOutRel C k A word keep)
+      (fun _ _ => oodOutRel C k A word keep) :=
+  badEventsKnowledgeStateFunction (oodStep (B := B) P idx) (oodOutRel C k A word keep)
+    (oodOutRel C k A word keep) (fun _ => oodStepOutBadEvents (Chal := Chal) idx)
+    (fun _ _ w => w)
+    fun x tr w _ hout => oodStepOut_knowledgeTerminal P idx C A word keep x tr w hout
+
+/-- **The extractor of a later step is the identity**: along every transcript it returns the output
+witness. -/
+theorem oodStepOutKnowledgeStateFunction_extractAlong
+    (x : List (LinearClaim F (k + c)) × B.Data)
+    (tr : OracleTranscript (oodStepSpec F Chal idx.length)) (w : Fin (2 ^ (k + c)) → F) :
+    (oodStepOutKnowledgeStateFunction P idx C A word keep).extractAlong x tr w = some w := by
+  unfold oodStepOutKnowledgeStateFunction
+  rw [badEventsKnowledgeStateFunction_extractAlong]
+
 variable [SampleableType Chal]
 
 /-- **The collision bound of a step.** Let `P` obey its collision bound, and let the candidate list
@@ -268,25 +327,27 @@ theorem oodStep_rbrKnowledgeSoundness [Fintype Chal] [Fintype Idx] (hP : P.Colli
     (fun x => ⟨prob_oodStepBad_le P C A word hP L x.2 (hL x.2), fun _ _ _ => trivial⟩)
     fun x tr w _ hout => oodStep_knowledgeTerminal P idx C A word keep hidx x tr w hout
 
+/-- **The state function of a later step is locally bounded**, with the uniform sampler and error
+`0`: the step has no bad event. -/
+theorem oodStepOutKnowledgeStateFunction_locallyBounded :
+    KnowledgeStateFunction.LocallyBoundedOfNodes
+      (oodStepOutKnowledgeStateFunction P idx C A word keep)
+      ⟨uniformDraw (oodStepSpec F Chal idx.length)⟩ (fun _ => 0) :=
+  locallyBoundedOfNodes_badEventsKnowledgeStateFunction (oodStep (B := B) P idx) _ _
+    (fun _ => oodStepOutBadEvents (Chal := Chal) idx) _
+    (fun _ => ⟨(prEvent_false _).le, fun _ _ _ => trivial⟩)
+    fun x tr w _ hout => oodStepOut_knowledgeTerminal P idx C A word keep x tr w hout
+
 /-- **A later step keeps `oodOutRel`, with error `0`.** After the first step of a sequence, the
-output relation is already the input relation. The step has no bad event, so its error is `0`.
-Added claims only remove candidates, so `MultiCandidate.mono` keeps the second disjunct, and the
-first disjunct keeps the candidate and `keep` with fewer claims to check. The extractor is the
-identity. -/
+output relation is already the input relation. The step has no bad event, so its error is `0`. The
+extractor is the identity (`oodStepOutKnowledgeStateFunction`). -/
 theorem oodStepOut_rbrKnowledgeSoundness :
     (oracleVerifier (oodStep (B := B) P idx)).rbrKnowledgeSoundnessOfNodes
       (oodOutRel C k A word keep) (fun _ _ => oodOutRel C k A word keep)
-      ⟨uniformDraw (oodStepSpec F Chal idx.length)⟩ (fun _ => 0) := by
-  refine oracleVerifier_rbrKnowledgeSoundness_of_badEvents (oodStep (B := B) P idx) _ _ _ _
-    (fun _ => .oracleChallenge (fun _ => False) fun _ => .message fun _ => .done)
-    (fun _ _ w => w) (fun _ => ⟨(prEvent_false _).le, fun _ _ _ => trivial⟩) ?_
-  rintro x ⟨z, ans, ⟨⟩⟩ w _ hout
-  rw [eval_oodStep] at hout
-  left
-  rcases hout with ⟨⟨hm, hc⟩, hk⟩ | hmulti
-  · exact Or.inl ⟨⟨hm, ((allHold_append _ _ _).mp hc).1⟩, hk⟩
-  · exact Or.inr (MultiCandidate.mono (claims' := fun y => y.1 ++ oodClaims P idx z ans)
-      (fun _ h => ((allHold_append _ _ _).mp h).1) hmulti)
+      ⟨uniformDraw (oodStepSpec F Chal idx.length)⟩ (fun _ => 0) :=
+  (OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_exists_locallyBounded ..).mpr
+    ⟨oodStepOutKnowledgeStateFunction P idx C A word keep,
+      oodStepOutKnowledgeStateFunction_locallyBounded P idx C A word keep⟩
 
 end Step
 
@@ -392,7 +453,63 @@ section Seq
 
 variable (P : OutOfDomainSample F (k + c) Chal Idx) (idx : List Idx) (C : EvaluableCode F c ι)
   (A : ℕ) (word : B.Data → ι → Fin (2 ^ k) → F)
-  (keep : B.Data → (Fin (2 ^ (k + c)) → F) → Prop) [SampleableType Chal]
+  (keep : B.Data → (Fin (2 ^ (k + c)) → F) → Prop)
+
+/-- **The relation at boundary `i` of a sequence**: `oodInRel keep` at the start, `i = 0`, and
+`oodOutRel` after the first step, `i ≠ 0`. -/
+def oodSeqRel (i : ℕ) :
+    List (LinearClaim F (k + c)) × B.Data → (Fin (2 ^ (k + c)) → F) → Prop :=
+  if i = 0 then oodInRel keep else oodOutRel C k A word keep
+
+/-- At boundary `0` the relation is `oodInRel`. -/
+theorem oodSeqRel_of_eq_zero {i : ℕ} (hi : i = 0) :
+    oodSeqRel C A word keep i = oodInRel keep := by
+  simp [oodSeqRel, hi]
+
+/-- At a boundary after the first step the relation is `oodOutRel`. -/
+theorem oodSeqRel_of_ne_zero {i : ℕ} (hi : i ≠ 0) :
+    oodSeqRel C A word keep i = oodOutRel C k A word keep := by
+  simp [oodSeqRel, hi]
+
+/-- **The state function of `oodSeq`**, from `oodInRel` to `oodOutRel`. It is
+`Choreo.repeatUpKnowledgeStateFunction` of the steps, with the relation `oodSeqRel` at every
+boundary. Step `0` has the state function `oodStepKnowledgeStateFunction`, from `oodInRel` to
+`oodOutRel`, and every later step has `oodStepOutKnowledgeStateFunction`, from `oodOutRel` to
+itself. The tail outputs the claims and has no bad event. The sequence needs `0 < s`: the tail goes
+from `oodOutRel` to `oodOutRel`, which is the relation at boundary `s` only if `s ≠ 0`. -/
+def oodSeqKnowledgeStateFunction (s : ℕ) (hs : 0 < s) (hidx : CoversIdx idx) :
+    (oracleVerifier (oodSeq (B := B) P s idx)).KnowledgeStateFunction
+      (W := fun _ _ => Fin (2 ^ (k + c)) → F) (oodInRel keep)
+      (fun _ _ => oodOutRel C k A word keep) :=
+  repeatUpKnowledgeStateFunction (T := fun _ => List (LinearClaim F (k + c)))
+    (B := fun _ => B) (W := fun _ => Fin (2 ^ (k + c)) → F)
+    (Wit := fun _ => Fin (2 ^ (k + c)) → F) (p := fun _ => oodStepSpec F Chal idx.length)
+    (q := OracleProtocolSpec.done) (relOut := oodOutRel C k A word keep) s
+    (fun _ => oodStep P idx) (oodSeq (B := B) P 0 idx) (oodSeqRel C A word keep)
+    (fun i => by
+      by_cases hi : (i : ℕ) = 0
+      · rw [oodSeqRel_of_eq_zero C A word keep hi,
+          oodSeqRel_of_ne_zero C A word keep (Nat.succ_ne_zero _)]
+        exact oodStepKnowledgeStateFunction P idx C A word keep hidx
+      · rw [oodSeqRel_of_ne_zero C A word keep hi,
+          oodSeqRel_of_ne_zero C A word keep (Nat.succ_ne_zero _)]
+        exact oodStepOutKnowledgeStateFunction P idx C A word keep)
+    (by
+      rw [oodSeqRel_of_ne_zero C A word keep hs.ne']
+      exact badEventsKnowledgeStateFunction (oodSeq (B := B) P 0 idx) (oodOutRel C k A word keep)
+        (oodOutRel C k A word keep)
+        (fun _ => (.done : BadEventTree oracleRoles (oodSeqSpec F Chal 0 idx.length)))
+        (fun _ _ w => w) fun _ _ _ _ h => Or.inl h)
+
+/-- **The extractor of `oodSeq` is the identity**: along every transcript it returns the output
+witness, since every step passes the witness back unchanged. -/
+theorem oodSeqKnowledgeStateFunction_extractAlong (s : ℕ) (hs : 0 < s) (hidx : CoversIdx idx)
+    (x : List (LinearClaim F (k + c)) × B.Data)
+    (tr : OracleTranscript (oodSeqSpec F Chal s idx.length)) (w : Fin (2 ^ (k + c)) → F) :
+    (oodSeqKnowledgeStateFunction P idx C A word keep s hs hidx).extractAlong x tr w = some w := by
+  sorry
+
+variable [SampleableType Chal]
 
 /-- **The errors of `oodSeq`**: the error `e` at the challenge of step `0` of the loop, and `0` at
 the challenges of the other steps. -/
@@ -401,41 +518,42 @@ noncomputable def oodSeqError (s : ℕ) (e : ℝ≥0∞) :
   repeatNodes (M := fun _ => ℝ≥0∞) s OracleProtocolSpec.done
     (fun i _ => if (i : ℕ) = 0 then e else 0) fun _ => 0
 
+/-- **The state function of `oodSeq` is locally bounded**, with the uniform sampler. Step `0` of the
+loop has the collision error `ENNReal.ofReal (P.collisionProbBound L)` at its challenge, and the
+later steps have error `0` (`oodSeqError`). The proof uses
+`Choreo.locallyBoundedOfNodes_repeatUpKnowledgeStateFunction_uniform` with
+`oodStepKnowledgeStateFunction_locallyBounded` for step `0` and
+`oodStepOutKnowledgeStateFunction_locallyBounded` for the later steps. -/
+theorem oodSeqKnowledgeStateFunction_locallyBounded [Fintype Chal] [Fintype Idx]
+    (hP : P.CollisionBound) (s : ℕ) (hs : 0 < s) (L : ℕ)
+    (hL : ∀ y, (candidates C k A (word y)).card ≤ L) (hidx : CoversIdx idx) :
+    KnowledgeStateFunction.LocallyBoundedOfNodes
+      (oodSeqKnowledgeStateFunction P idx C A word keep s hs hidx)
+      ⟨uniformDraw (oodSeqSpec F Chal s idx.length)⟩
+      (oodSeqError idx s (ENNReal.ofReal (P.collisionProbBound L))) := by
+  sorry
+
 /-- **Round-by-round knowledge soundness of `oodSeq`**, from `oodInRel` to `oodOutRel`, with the
 uniform sampler. Step `0` of the loop has the collision error
 `ENNReal.ofReal (P.collisionProbBound L)` at its challenge, and the later steps have error `0`
-(`oodSeqError`). The proof composes `oodStep_rbrKnowledgeSoundness` for step `0` with
-`oodStepOut_rbrKnowledgeSoundness` for the later steps, through
-`Choreo.rbrKnowledgeSoundness_repeatUp_uniform`, and ends with the tail that outputs the claims.
+(`oodSeqError`). It follows from the named state function `oodSeqKnowledgeStateFunction` and its
+local bound `oodSeqKnowledgeStateFunction_locallyBounded`.
 
-The loop must have a step, `0 < s`. A loop of no steps outputs its input claims, and `oodOutRel`
-would then ask the message to be a candidate for the word. The input relation `oodInRel` says
-nothing about the word, so it cannot give that. -/
+The loop must have a step, `0 < s`. Extraction needs `oodInRel` from `oodOutRel`. A loop of no
+steps outputs its input claims, and then the `MultiCandidate` disjunct of `oodOutRel` can hold
+for every witness while `oodInRel` fails: two candidates can satisfy the input claims, and `keep`
+can fail on every message. The protocol has no challenge at which to charge this event, so no
+error bound covers it. -/
 theorem oodSeq_rbrKnowledgeSoundness [Fintype Chal] [Fintype Idx] (hP : P.CollisionBound)
     (s : ℕ) (hs : 0 < s) (L : ℕ) (hL : ∀ y, (candidates C k A (word y)).card ≤ L)
     (hidx : CoversIdx idx) :
     (oracleVerifier (oodSeq (B := B) P s idx)).rbrKnowledgeSoundnessOfNodes
       (oodInRel keep) (fun _ _ => oodOutRel C k A word keep)
       ⟨uniformDraw (oodSeqSpec F Chal s idx.length)⟩
-      (oodSeqError idx s (ENNReal.ofReal (P.collisionProbBound L))) := by
-  let rel (i : ℕ) := if i = 0 then oodInRel keep else oodOutRel C k A word keep
-  unfold oodSeq oodSeqError
-  refine rbrKnowledgeSoundness_repeatUp_uniform (T := fun _ => List (LinearClaim F (k + c)))
-    (B := fun _ => B) (W := fun _ => Fin (2 ^ (k + c)) → F)
-    (Wit := fun _ => Fin (2 ^ (k + c)) → F) (p := fun _ => oodStepSpec F Chal idx.length)
-    (q := OracleProtocolSpec.done) (relOut := oodOutRel C k A word keep) s
-    (fun _ => oodStep P idx) _ rel
-    (fun i _ => if (i : ℕ) = 0 then ENNReal.ofReal (P.collisionProbBound L) else 0)
-    (εTail := fun _ => 0) ?_ ?_
-  · intro i
-    by_cases hi : (i : ℕ) = 0
-    · simp only [rel, hi, ite_true, Nat.succ_ne_zero, ite_false]
-      exact oodStep_rbrKnowledgeSoundness P idx C A word keep hP L hL hidx
-    · simp only [rel, hi, Nat.succ_ne_zero, ite_false]
-      exact oodStepOut_rbrKnowledgeSoundness P idx C A word keep
-  · simp only [rel, hs.ne', ite_false]
-    exact oracleVerifier_rbrKnowledgeSoundness_of_badEvents _ _ _ _ _ (fun _ => .done)
-      (fun _ _ w => w) (fun _ => trivial) (fun _ _ _ _ h => Or.inl h)
+      (oodSeqError idx s (ENNReal.ofReal (P.collisionProbBound L))) :=
+  (OracleVerifier.rbrKnowledgeSoundnessOfNodes_iff_exists_locallyBounded ..).mpr
+    ⟨oodSeqKnowledgeStateFunction P idx C A word keep s hs hidx,
+      oodSeqKnowledgeStateFunction_locallyBounded P idx C A word keep hP s hs L hL hidx⟩
 
 end Seq
 

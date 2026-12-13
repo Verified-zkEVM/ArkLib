@@ -28,6 +28,8 @@ accessors of the same relation.
 
 * `Whir.candidates C k A f`: the messages whose interleaved word agrees with `f` on at least `A`
   positions.
+* `Whir.messageList elems n`: the messages `Fin n → F` over a list of field elements, in a fixed
+  order. A search for the first candidate with a property walks through it.
 * `Whir.CandidateRel C k A word claims`: a message is a candidate for the word of the input and
   satisfies every pending claim.
 * `Whir.MultiCandidate C k A word claims x`: at the input `x`, two distinct messages satisfy
@@ -37,6 +39,7 @@ accessors of the same relation.
 ## Main statements
 
 * `Whir.mem_candidates`: membership is an agreement count.
+* `Whir.mem_messageList`: a complete list of field elements gives a complete list of messages.
 * `Whir.EvaluableCode.interleavedWord_injective`: an injective encoder has an injective
   interleaved word.
 * `Whir.image_candidates_eq_interleavedAgreementList`: the interleaved words of the candidates
@@ -84,6 +87,27 @@ theorem mem_candidates [Fintype F] [Fintype ι] [DecidableEq F] (C : EvaluableCo
     (k A : ℕ) (f : ι → Fin (2 ^ k) → F) (m : Fin (2 ^ (k + c)) → F) :
     m ∈ candidates C k A f ↔ A ≤ #(univ.filter fun x => C.interleavedWord k m x = f x) := by
   simp [candidates]
+
+omit [Field F] in
+/-- **The messages over a list of field elements.** Given a list `elems` of field elements, the
+list of all functions `Fin n → F` with values in `elems`, in lexicographic order of the entries.
+If `elems` lists every element of the field, so does `messageList elems n` for the functions
+(`mem_messageList`). This is an ordered enumeration of the messages that a computable search can
+walk through. -/
+def messageList (elems : List F) : (n : ℕ) → List (Fin n → F)
+  | 0 => [Fin.elim0]
+  | n + 1 => elems.flatMap fun a => (messageList elems n).map (Fin.cons a)
+
+omit [Field F] in
+/-- **A complete list of field elements gives a complete list of messages.** If every field
+element is in `elems`, then every message `m : Fin n → F` is in `messageList elems n`. -/
+theorem mem_messageList {elems : List F} (helems : ∀ a, a ∈ elems) {n : ℕ} (m : Fin n → F) :
+    m ∈ messageList elems n := by
+  induction n with
+  | zero => exact List.mem_singleton.mpr (funext fun i => i.elim0)
+  | succ n ih =>
+    simp only [messageList, List.mem_flatMap, List.mem_map]
+    exact ⟨m 0, helems _, Fin.tail m, ih _, Fin.cons_self_tail m⟩
 
 /-- **An injective encoder has an injective interleaved word.** Two messages with the same
 interleaved word have the same rows, and a message is determined by its rows. -/
