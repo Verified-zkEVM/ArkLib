@@ -29,7 +29,9 @@ expresses soundness against the query-bounded adversary.
 [ChiesaYogev2024, Definition 7.1.5] bounds randomized extraction time and gives the extractor
 both public logs. [CO25, Definition 3.6] requires a deterministic polynomial-time extractor given
 the statement, proof and prover's public log. Claims with those resources require the corresponding
-restrictions on the same extractor across budgets.
+restrictions on the same extractor across budgets. `NonInteractive/MeasuredSecurity.lean` adds
+one such restriction, `NARG.Verifier.knowledgeSoundnessWithResources`: the extractor is the run of
+a measured program whose cost is bounded in the number of counted prover queries.
 -/
 
 @[expose] public section

@@ -366,7 +366,9 @@ exceptions: legacy `knowledgeSoundnessWithResources` and interaction-layer
 Native `programAlong` composes those budgets along a supplied transcript. The former fixed-round
 state-restoration wrapper also identified the measured return with the game's extractor. The
 [resource contract](03a-extractor-efficiency.md#state-restoration-resource-contract) records it as
-historical; its tree version is planned.
+historical. Its tree version, `Verifier.srKnowledgeSoundnessWithResources`, identifies the
+extractor with the run of a named program for every query budget and has a Fiat–Shamir
+corollary.
 The [common accounting boundary](03a-extractor-efficiency.md#proof-and-accounting-boundary) and
 [native composition priorities](05-roadmap.md#native-resource-composition) delimit what remains.
 
