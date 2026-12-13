@@ -115,43 +115,47 @@ theorem eval_finalCheck [DecidableEq F] {B : OracleBundle} {W : Type}
   rfl
 
 /-- **Perfect completeness of `finalCheck`.** If every pending claim holds on the message that the
-prover sent, the check passes. -/
-theorem finalCheck_perfectlyComplete [DecidableEq F] {B : OracleBundle} {W : Type} :
+prover sent, the check passes. The invariant `inv` on the message, the oracle data and the prover's
+state passes through. -/
+theorem finalCheck_perfectlyComplete [DecidableEq F] {B : OracleBundle} {W : Type}
+    (inv : (Fin (2 ^ c) → F) → B.Data → W → Prop) :
     Choreo.PerfectlyComplete (finalCheck (c := c) (F := F) (B := B) (W := W))
-      {x | AllHold x.1.1.1 x.1.1.2} Set.univ :=
+      {x | AllHold x.1.1.1 x.1.1.2 ∧ inv x.1.1.2 x.1.2 x.2} {x | inv x.1.1 x.1.2 x.2} :=
   sorry
 
-/-- **The final check with a batching seed.** The verifier draws the seed `ρ` of the schedule
-`B t` and checks that the combination of the first `t` pending claims holds on the message. The
-output is the message. -/
-def finalCheckBatched [DecidableEq F] {O : OracleBundle} {W : Type} (C : ℕ → Type)
-    (B : ∀ t, BatchSchedule F (C t) t) (t : ℕ) :
+/-- **The final check with a batching seed.** The verifier draws the seed `ρ` of the schedule `B`
+and checks that the combination of the first `t` pending claims holds on the message. The output is
+the message. -/
+def finalCheckBatched [DecidableEq F] {O : OracleBundle} {W : Type} {C : Type} {t : ℕ}
+    (B : BatchSchedule F C t) :
     Choreo.OracleScript (List (LinearClaim F c) × (Fin (2 ^ c) → F)) O (Fin (2 ^ c) → F) O
-      (batchSeedSpec C t) W W :=
+      (batchSeedSpec C) W W :=
   protocol
     input (cls, msg), oracles o
-    verifier sends challenge ρ : C t
+    verifier sends challenge ρ : C
     verifier checks "combined claim" :
-      (LinearClaim.combine ((B t).coeffs ρ) (fun i => LinearClaim.nth cls i)).Holds msg
+      (LinearClaim.combine (B.coeffs ρ) (fun i => LinearClaim.nth cls i)).Holds msg
     output msg, oracles o
 
 /-- On the seed `ρ`, `finalCheckBatched` makes one check, that the combined claim holds on the
 message, and outputs the message. -/
 @[simp]
-theorem eval_finalCheckBatched [DecidableEq F] {O : OracleBundle} {W : Type} (C : ℕ → Type)
-    (B : ∀ t, BatchSchedule F (C t) t) (t : ℕ) (cls : List (LinearClaim F c))
-    (msg : Fin (2 ^ c) → F) (o : O.Data) (ρ : C t) :
-    (finalCheckBatched (O := O) (W := W) C B t (cls, msg)).eval o ⟨ρ, ⟨⟩⟩ =
-      ([⟨"combined claim", decide ((LinearClaim.combine ((B t).coeffs ρ)
+theorem eval_finalCheckBatched [DecidableEq F] {O : OracleBundle} {W : Type} {C : Type} {t : ℕ}
+    (B : BatchSchedule F C t) (cls : List (LinearClaim F c)) (msg : Fin (2 ^ c) → F)
+    (o : O.Data) (ρ : C) :
+    (finalCheckBatched (O := O) (W := W) B (cls, msg)).eval o ⟨ρ, ⟨⟩⟩ =
+      ([⟨"combined claim", decide ((LinearClaim.combine (B.coeffs ρ)
         (fun i => LinearClaim.nth cls i)).Holds msg)⟩], msg, o) :=
   rfl
 
 /-- **Perfect completeness of `finalCheckBatched`.** If every pending claim holds on the message,
-the combined check passes at every seed. -/
+the combined check passes at every seed. The invariant `inv` on the message, the oracle data and
+the prover's state passes through. -/
 theorem finalCheckBatched_perfectlyComplete [DecidableEq F] {O : OracleBundle} {W : Type}
-    (C : ℕ → Type) (B : ∀ t, BatchSchedule F (C t) t) (t : ℕ) :
-    Choreo.PerfectlyComplete (finalCheckBatched (c := c) (O := O) (W := W) C B t)
-      {x | AllHold x.1.1.1 x.1.1.2} Set.univ :=
+    {C : Type} {t : ℕ} (B : BatchSchedule F C t)
+    (inv : (Fin (2 ^ c) → F) → O.Data → W → Prop) :
+    Choreo.PerfectlyComplete (finalCheckBatched (c := c) (O := O) (W := W) B)
+      {x | AllHold x.1.1.1 x.1.1.2 ∧ inv x.1.1.2 x.1.2 x.2} {x | inv x.1.1 x.1.2 x.2} :=
   sorry
 
 /-! ## The Sum-check tail -/
@@ -221,11 +225,13 @@ theorem eval_terminal [DecidableEq F] (mode : TerminalMode) {B : OracleBundle} {
   rfl
 
 /-- **Perfect completeness of `terminal`.** If the final claim holds on the message, the check
-passes in both modes. -/
+passes in both modes. The invariant `inv` on the claim, the message, the oracle data and the
+prover's state is preserved. -/
 theorem terminal_perfectlyComplete [DecidableEq F] (mode : TerminalMode) {B : OracleBundle}
-    {W : Type} :
+    {W : Type} (inv : LinearClaim F c → (Fin (2 ^ c) → F) → B.Data → W → Prop) :
     Choreo.PerfectlyComplete (terminal (c := c) (F := F) (B := B) (W := W) mode)
-      {x | x.1.1.1.Holds x.1.1.2} {x | x.1.1.1.Holds x.1.1.2} :=
+      {x | x.1.1.1.Holds x.1.1.2 ∧ inv x.1.1.1 x.1.1.2 x.1.2 x.2}
+      {x | x.1.1.1.Holds x.1.1.2 ∧ inv x.1.1.1 x.1.1.2 x.1.2 x.2} :=
   sorry
 
 end Whir

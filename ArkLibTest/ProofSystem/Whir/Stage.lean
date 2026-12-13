@@ -46,12 +46,12 @@ abbrev F17 := ZMod 17
 def dom17 : Fin 6 ↪ F17 := ⟨fun i => (i.val : F17) + 1, by decide⟩
 
 /-- The monomial encoding of messages of length `2 ^ 2` on `dom17`. -/
-def E17 : ProductEncoding F17 2 (Fin 6) := ProductEncoding.powMonomial dom17 2
+def E17 : ProductEncoding F17 2 (Fin 6) := ProductEncoding.monomial dom17 2
 
-/-- A message of `2 ^ 4` entries: two lane bits and two message bits. -/
+/-- A message of `2 ^ 4` entries: two row bits and two message bits. -/
 def m17 : Fin (2 ^ 4) → F17 := fun i => ((i.val * i.val + 3 * i.val + 5 : ℕ) : F17)
 
-/-- The message `m17` with entries at indices `≥ 8` cut to zero, so that its lanes have room for
+/-- The message `m17` with entries at indices `≥ 8` cut to zero, so that its rows have room for
 an affine fold. -/
 def m17' : Fin (2 ^ 4) → F17 := fun i => if i.val < 8 then m17 i else 0
 
@@ -67,7 +67,7 @@ abbrev sc17 : FoldingRound F17 (Fin 6) 2 := FoldingRound.scalar F17 (Fin 6) 2
 
 /-- The deployed affine folding round. -/
 abbrev aff17 : FoldingRound F17 (Fin 6) 2 :=
-  FoldingRound.affine F17 (Fin 6) 2 (XShift.pow F17 2)
+  FoldingRound.affine F17 (Fin 6) 2 (MulX.monomial F17 2)
 
 /-- The decidable test that a claim holds. -/
 def holds {n : ℕ} (cl : LinearClaim F17 n) (m : Fin (2 ^ n) → F17) : Bool := decide (cl.Holds m)
@@ -133,18 +133,19 @@ def loopOk (R : FoldingRound F17 (Fin 6) 2) (pre₁ : R.PreChal) (ch₁ : R.Chal
 
 /-- The word that `commit` adds as an oracle is the level word of the message. -/
 def commitOk : Bool :=
-  let w := E17.toLaneCode.levelWord 2 m17
-  let out := (commit (X := Unit) (B := .empty) E17.toLaneCode 2 ()).eval () ⟨w, ⟨⟩⟩
+  let w := E17.toEvaluableCode.interleavedWord 2 m17
+  let out := (commit (X := Unit) (B := .empty) E17.toEvaluableCode 2 ()).eval () ⟨w, ⟨⟩⟩
   out.1.isEmpty && decide (out.2.2.2 = w)
 
 /-- info: true -/
 #guard_msgs in
 #eval commitOk
 
--- The committed word has the claimed shape: six positions, four lanes each.
+-- The committed word has the claimed shape: six positions, four rows each.
 /-- info: (6, 4) -/
 #guard_msgs in
-#eval (List.length (List.finRange 6), List.length (List.ofFn (E17.toLaneCode.levelWord 2 m17 0)))
+#eval (List.length (List.finRange 6),
+  List.length (List.ofFn (E17.toEvaluableCode.interleavedWord 2 m17 0)))
 
 /-! ## Out-of-domain stages -/
 
@@ -203,13 +204,13 @@ def order17 : PositionOrder pos17 := ⟨fun c => List.ofFn c, fun _ => rfl⟩
 def cl17' : LinearClaim F17 4 :=
   ⟨EvaluableWeight.eq ![1, 0, 1, 1], (EvaluableWeight.eq ![1, 0, 1, 1]).inner m17⟩
 
-/-- The power schedule on every number of claims. -/
-abbrev sched17 : ∀ t, BatchSchedule F17 F17 t := fun t => BatchSchedule.power F17 t
+/-- The power schedule on two claims. -/
+abbrev sched17 : BatchSchedule F17 F17 2 := BatchSchedule.power F17 2
 
 /-- The combined claim of the seed `ρ` holds on `m17`, so a false claim among the batched claims
 fails it. -/
 def batchOk (cls : List (LinearClaim F17 4)) (ρ : F17) : Bool :=
-  let out := (batchSeed (O := .empty) (W := Unit) (fun _ => F17) sched17 2 cls).eval () ⟨ρ, ⟨⟩⟩
+  let out := (batchSeed (O := .empty) (W := Unit) sched17 cls).eval () ⟨ρ, ⟨⟩⟩
   out.1.isEmpty && holds out.2.1 m17
 
 /-- info: (true, false, false) -/
@@ -224,41 +225,46 @@ def batchOk (cls : List (LinearClaim F17 4)) (ρ : F17) : Bool :=
 /-! ## `reply` and `readColumns` -/
 
 /-- The announced symbols at positions `0` and `3`. -/
-def syms17 : List F17 := [0, 3].map (E17.toLaneCode.enc m4)
+def syms17 : List F17 := [0, 3].map (E17.toEvaluableCode.enc m4)
 
 /-- info: ([], true) -/
 #guard_msgs in
 #eval
-  let out := (reply (B := .empty) E17.toLaneCode [0, 3]).eval () ⟨syms17, ⟨⟩⟩
+  let out := (reply (B := .empty) E17.toEvaluableCode [0, 3]).eval () ⟨syms17, ⟨⟩⟩
   (out.1, out.2.1 == ([0, 3], syms17))
 
 /-- A message with three bits, which one scalar fold takes to `2` bits. -/
 def m3 : Fin (2 ^ (1 + 2)) → F17 := fun i => ((i.val ^ 3 + 2 * i.val + 1 : ℕ) : F17)
 
-/-- The old word, with one lane bit. -/
-def word3 : Fin 6 → Fin (2 ^ 1) → F17 := E17.toLaneCode.levelWord 1 m3
+/-- The old word, with one row bit. -/
+def word3 : Fin 6 → Fin (2 ^ 1) → F17 := E17.toEvaluableCode.interleavedWord 1 m3
 
 /-- The message of the old word, folded by `3`. -/
 def folded3 : Fin (2 ^ 2) → F17 := sc17.foldMessage PUnit.unit (3 : F17) m3
 
 /-- The read statement: one round with challenge `3`, positions `0` and `3`, and the announced
-symbols `exp`. -/
-def readSt (exp : List F17) : ReadStmt sc17 :=
+symbols `exp`, if any. -/
+def readSt (exp : Option (List F17)) : ReadStmt sc17 :=
   ⟨[(PUnit.unit, (3 : F17))], [0, 3], exp, []⟩
 
 /-- The checks and the claims of the read with the announced symbols `exp`. -/
-def readOut (exp : List F17) :=
-  (readColumns (W := Unit) sc17 E17.dom E17.toLaneCode 1 (readSt exp)).eval word3 ⟨⟩
+def readOut (exp : Option (List F17)) :=
+  (readColumns (W := Unit) sc17 E17.dom E17.toEvaluableCode 1 (readSt exp)).eval word3 ⟨⟩
 
 /-- The folded columns give the claims, which hold on the folded message, and the announced symbols
 pass the check. -/
-def readOk (exp : List F17) : Bool × Bool :=
+def readOk (exp : Option (List F17)) : Bool × Bool :=
   ((readOut exp).1.all (·.holds), decide (AllHold (readOut exp).2.1.claims folded3))
 
-/-- info: ((true, true), (true, true), false, true) -/
+/-- The honest announced symbols: the encodings of the folded message at the positions. -/
+def honestSyms : List F17 := [0, 3].map (E17.toEvaluableCode.enc folded3)
+
+-- Honest symbols and no symbols pass. A wrong symbol fails, and so does `some []`, since the
+-- statement has positions.
+/-- info: ((true, true), (true, true), (false, true), false, true) -/
 #guard_msgs in
-#eval (readOk ([0, 3].map (E17.toLaneCode.enc folded3)), readOk [],
-  readOk ([0, 3].map (E17.toLaneCode.enc folded3) |>.map (· + 1)))
+#eval (readOk (some honestSyms), readOk none, readOk (some (honestSyms.map (· + 1))),
+  readOk (some []))
 
 /-! ## `finalMessage` and the final checks -/
 
@@ -283,7 +289,7 @@ def finalChecks (cls : List (LinearClaim F17 2)) (msg : Fin (2 ^ 2) → F17) : L
 /-- The check of `finalCheckBatched` on the pending claims, at the seed `ρ`. -/
 def finalBatched (cls : List (LinearClaim F17 2)) (msg : Fin (2 ^ 2) → F17) (ρ : F17) :
     List Bool :=
-  ((finalCheckBatched (O := .empty) (W := Unit) (fun _ => F17) sched17 2 (cls, msg)).eval ()
+  ((finalCheckBatched (O := .empty) (W := Unit) sched17 (cls, msg)).eval ()
     ⟨ρ, ⟨⟩⟩).1.map (·.holds)
 
 /-- info: ([true], [false]) -/

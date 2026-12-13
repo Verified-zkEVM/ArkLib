@@ -22,7 +22,7 @@ positions.
 * `oodSeq P s idx` draws the same `s` samples one after the other, each with its own answer.
 * `positions S O` draws a challenge of a position sampler and outputs the positions of its
   ordered list.
-* `batchSeed C B t` draws the seed of a batching schedule and combines the pending claims into
+* `batchSeed B` draws the seed of a batching schedule and combines the pending claims into
   one claim.
 
 The pending claims are a `List (LinearClaim F n)` on the message of `n` bits. An out-of-domain
@@ -87,9 +87,9 @@ def CoversIdx (idx : List Idx) : Prop :=
 /-- **Agreement on the claims of an answer is agreement of the sample.** If the list `idx` covers
 all answer indices, two messages have the same inner product with every weight of the challenge
 `z` exactly when they have the same inner product with the weights of the claims of `idx`. -/
-theorem agreeOn_iff_oodAnswer (P : OutOfDomainSample F n Chal Idx) (idx : List Idx)
+theorem agreeOnWeights_iff_oodAnswer (P : OutOfDomainSample F n Chal Idx) (idx : List Idx)
     (hidx : CoversIdx idx) (z : Chal) (m m' : Fin (2 ^ n) → F) :
-    AgreeOn (P.weights z) m m' ↔ oodAnswer P idx z m = oodAnswer P idx z m' :=
+    AgreeOnWeights (P.weights z) m m' ↔ oodAnswer P idx z m = oodAnswer P idx z m' :=
   sorry
 
 /-- **The protocol spec of `oodBlock`**: the verifier draws `s` challenges together, and the prover
@@ -123,11 +123,12 @@ theorem eval_oodBlock {B : OracleBundle} (P : OutOfDomainSample F n Chal Idx) (s
   rfl
 
 /-- **Perfect completeness of `oodBlock`.** If the pending claims hold on the message, then they
-still hold after the honest answers are added. -/
+still hold after the honest answers are added. The invariant `inv` on the oracle data and the
+message passes through. -/
 theorem oodBlock_perfectlyComplete {B : OracleBundle} (P : OutOfDomainSample F n Chal Idx)
-    (s : ℕ) (idx : List Idx) :
+    (s : ℕ) (idx : List Idx) (inv : B.Data → (Fin (2 ^ n) → F) → Prop) :
     Choreo.PerfectlyComplete (oodBlock (B := B) P s idx)
-      {x | AllHold x.1.1 x.2} {x | AllHold x.1.1 x.2} :=
+      {x | AllHold x.1.1 x.2 ∧ inv x.1.2 x.2} {x | AllHold x.1.1 x.2 ∧ inv x.1.2 x.2} :=
   sorry
 
 /-- **The protocol spec of one out-of-domain step**: the verifier draws a challenge, and the prover
@@ -175,11 +176,12 @@ def oodSeq {B : OracleBundle} (P : OutOfDomainSample F n Chal Idx) (s : ℕ) (id
     output cls, oracles o
 
 /-- **Perfect completeness of `oodSeq`.** If the pending claims hold on the message, then they
-still hold after the honest answers of every step are added. -/
+still hold after the honest answers of every step are added. The invariant `inv` on the oracle
+data and the message passes through. -/
 theorem oodSeq_perfectlyComplete {B : OracleBundle} (P : OutOfDomainSample F n Chal Idx)
-    (s : ℕ) (idx : List Idx) :
+    (s : ℕ) (idx : List Idx) (inv : B.Data → (Fin (2 ^ n) → F) → Prop) :
     Choreo.PerfectlyComplete (oodSeq (B := B) P s idx)
-      {x | AllHold x.1.1 x.2} {x | AllHold x.1.1 x.2} :=
+      {x | AllHold x.1.1 x.2 ∧ inv x.1.2 x.2} {x | AllHold x.1.1 x.2 ∧ inv x.1.2 x.2} :=
   sorry
 
 /-! ## Positions -/
@@ -227,39 +229,37 @@ theorem positions_perfectlyComplete {X : Type} {B : OracleBundle} {W : Type} {ι
 
 /-! ## Batching -/
 
-/-- **The protocol spec of `batchSeed`**: the verifier draws one seed of the schedule for `t`
-claims. -/
-abbrev batchSeedSpec (C : ℕ → Type) (t : ℕ) : OracleProtocolSpec :=
-  OracleProtocolSpec.challenge (C t) OracleProtocolSpec.done
+/-- **The protocol spec of `batchSeed`**: the verifier draws one seed of the schedule, from the
+seed space `C`. -/
+abbrev batchSeedSpec (C : Type) : OracleProtocolSpec :=
+  OracleProtocolSpec.challenge C OracleProtocolSpec.done
 
-/-- **The batching stage.** The verifier draws the seed `ρ` of the schedule `B t` and combines the
-first `t` pending claims with the coefficients `(B t).coeffs ρ`. A missing claim, when the list is
-shorter than `t`, is the zero claim. The number `t` is the number of pending claims in a system,
-which the stage cannot read from the statement because the protocol spec fixes the seed space. -/
-def batchSeed {O : OracleBundle} {W : Type} (C : ℕ → Type) (B : ∀ t, BatchSchedule F (C t) t)
-    (t : ℕ) :
-    Choreo.OracleScript (List (LinearClaim F n)) O (LinearClaim F n) O (batchSeedSpec C t) W W :=
+/-- **The batching stage.** The verifier draws the seed `ρ` of the schedule `B` and combines the
+first `t` pending claims with the coefficients `B.coeffs ρ`. A missing claim, when the list is
+shorter than `t`, is the zero claim. -/
+def batchSeed {O : OracleBundle} {W : Type} {C : Type} {t : ℕ} (B : BatchSchedule F C t) :
+    Choreo.OracleScript (List (LinearClaim F n)) O (LinearClaim F n) O (batchSeedSpec C) W W :=
   protocol
     input cls, oracles o
-    verifier sends challenge ρ : C t
-    output LinearClaim.combine ((B t).coeffs ρ) (fun i => LinearClaim.nth cls i), oracles o
+    verifier sends challenge ρ : C
+    output LinearClaim.combine (B.coeffs ρ) (fun i => LinearClaim.nth cls i), oracles o
 
 /-- On the seed `ρ`, the batching stage makes no check and outputs the combination of the pending
 claims with the coefficients of the seed. -/
 @[simp]
-theorem eval_batchSeed {O : OracleBundle} {W : Type} (C : ℕ → Type)
-    (B : ∀ t, BatchSchedule F (C t) t) (t : ℕ) (cls : List (LinearClaim F n)) (o : O.Data)
-    (ρ : C t) :
-    (batchSeed (n := n) (O := O) (W := W) C B t cls).eval o ⟨ρ, ⟨⟩⟩ =
-      ([], LinearClaim.combine ((B t).coeffs ρ) (fun i => LinearClaim.nth cls i), o) :=
+theorem eval_batchSeed {O : OracleBundle} {W : Type} {C : Type} {t : ℕ} (B : BatchSchedule F C t)
+    (cls : List (LinearClaim F n)) (o : O.Data) (ρ : C) :
+    (batchSeed (n := n) (O := O) (W := W) B cls).eval o ⟨ρ, ⟨⟩⟩ =
+      ([], LinearClaim.combine (B.coeffs ρ) (fun i => LinearClaim.nth cls i), o) :=
   rfl
 
 /-- **Perfect completeness of `batchSeed`.** If the pending claims hold on the message, then the
-combined claim holds on it, at every seed. -/
-theorem batchSeed_perfectlyComplete {O : OracleBundle} (C : ℕ → Type)
-    (B : ∀ t, BatchSchedule F (C t) t) (t : ℕ) :
-    Choreo.PerfectlyComplete (batchSeed (n := n) (O := O) (W := Fin (2 ^ n) → F) C B t)
-      {x | AllHold x.1.1 x.2} {x | x.1.1.Holds x.2} :=
+combined claim holds on it, at every seed. The invariant `inv` on the oracle data and the message
+passes through. -/
+theorem batchSeed_perfectlyComplete {O : OracleBundle} {C : Type} {t : ℕ}
+    (B : BatchSchedule F C t) (inv : O.Data → (Fin (2 ^ n) → F) → Prop) :
+    Choreo.PerfectlyComplete (batchSeed (n := n) (O := O) (W := Fin (2 ^ n) → F) B)
+      {x | AllHold x.1.1 x.2 ∧ inv x.1.2 x.2} {x | x.1.1.Holds x.2 ∧ inv x.1.2 x.2} :=
   sorry
 
 end Whir

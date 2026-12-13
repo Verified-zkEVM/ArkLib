@@ -14,18 +14,20 @@ public import ArkLib.ProofSystem.Whir.FoldingRound
 The WHIR stages (`ArkLib/ProofSystem/Whir/Stage/`) are small scripts that compose with `run` and
 `repeat`. This file holds the data they share. It holds no stage and no protocol.
 
-A committed word of one level has `k` lane bits. It is a function `ι → Fin (2 ^ k) → F`, and a
-query at a position `x : ι` returns the whole column at `x`, the `2 ^ k` lane values there. This is
-the shape of `LaneCode.levelWord`. A stage that reads the word queries one column per position.
+A committed word of one level has `k` row bits. It is a function `ι → Fin (2 ^ k) → F`, and a
+query at a position `x : ι` returns the whole column at `x`, the `2 ^ k` row values there. This is
+the shape of `EvaluableCode.interleavedWord`. A stage that reads the word queries one column per
+position.
 
 A folding round pairs the claim with the challenges drawn so far, since reading a column of the
 old word later needs them: folding the column by the same challenges gives the value of the folded
-message at that position (`LaneCode.foldColumn_levelWord`). The statement of a read stage keeps
-those challenges, the sampled positions, the symbols the prover announced and the pending claims.
+message at that position (`EvaluableCode.foldColumn_interleavedWord`). The statement of a read
+stage keeps those challenges, the sampled positions, the symbols the prover announced and the
+pending claims.
 
 ## Main definitions
 
-* `Whir.wordInterface`, `Whir.wordSlot`: the oracle interface and slot of a word with `k` lane
+* `Whir.wordInterface`, `Whir.wordSlot`: the oracle interface and slot of a word with `k` row
   bits, queried one column at a time.
 * `Whir.LinearClaim.cast`, `Whir.castMsg`: the same claim and message with another count of bits.
 * `Whir.AllHold`: every claim of a list holds on a message.
@@ -56,15 +58,15 @@ universe u
 
 /-! ## Word oracles -/
 
-/-- The query interface of a word with `k` lane bits over the positions `ι`. A query is a position
-`x`, and the answer is the column at `x`, the `2 ^ k` lane values there. -/
+/-- The query interface of a word with `k` row bits over the positions `ι`. A query is a position
+`x`, and the answer is the column at `x`, the `2 ^ k` row values there. -/
 @[reducible]
 def wordInterface (F : Type) (ι : Type) (k : ℕ) : OracleInterface (ι → Fin (2 ^ k) → F) where
   Query := ι
   spec := ι →ₒ (Fin (2 ^ k) → F)
   answer w x := w x
 
-/-- The oracle slot of a word with `k` lane bits over the positions `ι`, queried one column at a
+/-- The oracle slot of a word with `k` row bits over the positions `ι`, queried one column at a
 time through `wordInterface`. -/
 @[reducible]
 def wordSlot (F : Type) (ι : Type) (k : ℕ) : OracleSlot :=
@@ -163,10 +165,10 @@ namespace FoldingRound
 
 variable (R : FoldingRound F ι c)
 
-/-- A column of lane values folded by the challenges of a list, oldest first, at the position with
-field value `z`. Each challenge folds one lane bit, and the result is the value of the one lane
-left. If the list is longer or shorter than the lane bits, the result is junk. An honest transcript
-has as many challenges as lane bits. -/
+/-- A column of row values folded by the challenges of a list, oldest first, at the position with
+field value `z`. Each challenge folds one row bit, and the result is the value of the one row
+left. If the list is longer or shorter than the row bits, the result is junk. An honest transcript
+has as many challenges as row bits. -/
 def foldList (z : F) : List (R.PreChal × R.Chal) → {n : ℕ} → (Fin (2 ^ n) → F) → F
   | [], n, col => col ⟨0, Nat.two_pow_pos n⟩
   | _ :: _, 0, col => col ⟨0, Nat.two_pow_pos 0⟩
@@ -177,7 +179,7 @@ of `f` at every position `x` by `hist` gives the encoding of `m` at `x`. This is
 between the old word and the folded message after a folding loop. -/
 def Consistent (E : ProductEncoding F c ι) (hist : List (R.PreChal × R.Chal)) {k : ℕ}
     (f : ι → Fin (2 ^ k) → F) (m : Fin (2 ^ c) → F) : Prop :=
-  ∀ x, R.foldList (E.dom x) hist (f x) = E.toLaneCode.enc m x
+  ∀ x, R.foldList (E.dom x) hist (f x) = E.toEvaluableCode.enc m x
 
 end FoldingRound
 
@@ -191,15 +193,16 @@ variable {F : Type} [Field F] {ι : Type} {c : ℕ}
 
 /-- The statement of the read phase of a level, after the folding loop of the level. It holds the
 challenges of the loop, the positions of the old word that the verifier reads, the symbols the
-prover announced for them (empty in systems where the prover announces none) and the pending
+prover announced for them (`none` in systems where the prover announces none) and the pending
 claims on the folded message. -/
 structure ReadStmt (R : FoldingRound F ι c) where
   /-- The challenges of the folding loop, oldest first. -/
   history : List (R.PreChal × R.Chal)
   /-- The positions of the old word that the verifier reads. -/
   positions : List ι
-  /-- The values the prover announced for the folded message at the positions, in order. -/
-  expected : List F
+  /-- The values the prover announced for the folded message at the positions, in order, or `none`
+  if the prover announced nothing. -/
+  expected : Option (List F)
   /-- The pending claims on the folded message. -/
   claims : List (LinearClaim F c)
 
