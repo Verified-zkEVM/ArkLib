@@ -25,11 +25,13 @@ import ArkLib.ToMathlib.Finset.AffineZeros
 # The two affine fold rules with headroom
 
 An affine fold combines the lane pair `(F, G) = (f_{2u}, f_{2u+1})` into the lane
-`G + (α + β X) F` of the folded word. It raises the degree by one, so the lanes need headroom:
-a level whose committed messages have `c₀` message bits works with lane messages of `c ≥ c₀` bits,
-and the folds of the level act exactly on those messages. The entries at indices `≥ 2 ^ c₀` are
-the overflow coefficients, which the commit stage sends. The fold never drops a coefficient while
-the lanes stay below `2 ^ c - 1` (`Whir.LanesBelow`). The prover also sends the claim correction.
+`G + (α + β X) F` of the folded word. It can raise the maximum input degree by at most one, so
+the lanes need headroom: a level whose committed messages have `c₀` message bits works with lane
+messages of `c ≥ c₀` bits, and the folds of the level act exactly on those messages. The entries
+at indices `≥ 2 ^ c₀` are the overflow coefficients, which the commit stage sends. The fold never
+drops a coefficient while the lanes stay below `2 ^ c - 1` (`Whir.LanesBelow`). For a level that
+starts with `2 ^ c₀` coefficients per lane, `k` affine rounds fit when `2 ^ c₀ + k ≤ 2 ^ c`, so
+choose the working width `c` at least that large. The prover also sends the claim correction.
 
 Both rules use the same polynomial arithmetic, packaged as `Whir.XShift`: multiplication by `X`
 on a lane message of `2 ^ c` coefficients. `XShift.Spec` constrains it only on messages with
@@ -573,9 +575,10 @@ theorem equalDegree_lawful (X : XShift F c) (E : ProductEncoding F c ι) (hX : X
     fun j d A => equalDegree_mcaBound X E.dom j d A,
     fun j d A => equalDegree_exceptionalSound X E.dom j d A⟩
 
-/-- The equal-degree fold has the error of the affine fold plus the Johnson list term
-`⌊n (A - 1 - d) / ((A - 1)² - n d)⌋ / q`, when `n d < (A - 1)²`, for the domain size `n` and the
-field size `q`. -/
+/-- The equal-degree fold has the error of the affine fold plus a Johnson list term. For domain
+size `n` and field size `q`, assume `n d < (A - 1)²` in ℕ. The equal-degree error is at most the
+affine error plus `⌊n (A - 1 - d) / ((A - 1)² - n d)⌋₊ / q`. Compute the quotient inside the floor
+in ℝ and take its floor in ℕ. -/
 theorem equalDegree_mcaBound_of_affine (X : XShift F c) (dom : ι ↪ F) (j d A : ℕ)
     (hJ : Fintype.card ι * d < (A - 1) ^ 2) :
     (equalDegree F ι c X).McaBound dom j d A
